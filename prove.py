@@ -161837,48 +161837,38 @@ console.log(JSON.stringify(out));
 def prove_falso_annullo():
     """IL FALSO ANNULLO (29 nov 2026, cantiere falso-annullo, Andrea, da un
     utente: «chi compra sats invia gli euro e dopo chiama Revolut per far
-    annullare il pagamento»). Due difese, scritte approvate da Andrea.
-    Chi paga DA UN CONTO (bonifico, istantaneo, Revolut, Satispay, Wise,
-    PayPal, TWINT) ha nel riquadro una riga «Causale: <codice>» col suo
-    «Copia», se chi vende non ne ha scritta una sua: il codice e' l'id
-    dello scambio (le prime 8 cifre del Lightning, il numero dell'on-chain),
-    senza parole cripto. Chi vende, nel «Liberi i sats?» (Lightning e
-    on-chain, le due conferme), legge di controllare causale, carta e nome.
-    Contanti, tabacchino, posta e monete non cambiano.
-    Il banco ESEGUE i pezzi veri in node: il giudice dei metodi, il codice,
-    il testo con la causale, il riquadro vero di chi compra."""
-    print("\n[il falso annullo: la causale col codice e l'avviso a chi vende]")
+    annullare il pagamento»). Chi vende, nel «Liberi i sats?» (Lightning e
+    le due conferme on-chain, quindi anche «Non hai sats?»), legge di
+    controllare che non sia una carta e il nome di chi ha pagato — solo
+    se si paga DA UN CONTO (bonifico, istantaneo, Revolut, Satispay, Wise,
+    PayPal, TWINT). Contanti, tabacchino, posta e monete non cambiano.
+    LA CAUSALE COL CODICE DELLO SCAMBIO NON C'E' PIU' (29 nov 2026, sera,
+    Andrea: «mi sembra una frizione inutile»): il riquadro di chi paga e'
+    tornato quello di prima, e una sentinella lo dice.
+    Il banco ESEGUE i pezzi veri in node: il giudice dei metodi, l'avviso,
+    il riquadro vero di chi compra."""
+    print("\n[il falso annullo: l'avviso a chi vende, senza la causale col codice]")
     mini = open("miniapp.html", encoding="utf-8").read()
     m = mini.replace("\r\n", "\n")
-    AVVISO = ("Controlla che sia un trasferimento da conto con causale {c}, non un "
-              "pagamento con carta: quello si può annullare dopo. Se il nome di chi ti "
-              "ha pagato non torna con lo scambio, non liberare e apri una disputa.")
-    # dove si legge: le due conferme on-chain, quella del Lightning, il
-    # riquadro di chi compra e la riga dell'on-chain
-    prova("il riquadro di chi compra aggiunge la causale", True,
-          "if (o && typeof recapitoConCausaleP2P === 'function') testo = recapitoConCausaleP2P(testo, o);" in m)
-    prova("la pagina on-chain di chi compra scrive la causale sotto il recapito", True,
-          "? `<br>Causale: <b>${esc(codiceCausaleP2P(o))}</b>` : '')" in m)
+    AVVISO = ("Controlla che sia un trasferimento da conto, non un pagamento con carta: "
+              "quello si può annullare dopo. Se il nome di chi ti ha pagato non torna con "
+              "lo scambio, non liberare e apri una disputa.")
     lib = m[m.index("\nfunction liberaOnchainP2P("):]
     lib = lib[:lib.index("\n}\n")]
     prova("on-chain: le due conferme portano l'avviso", 2,
           len(re.findall(r"\(falso \? '\\n\\n' \+ falso : ''\)", lib)))
     prova("Lightning: il «Liberi i sats?» porta l'avviso", True,
           "+ (typeof avvisoFalsoAnnulloP2P === 'function' && avvisoFalsoAnnulloP2P(o) ? '\\n\\n' + avvisoFalsoAnnulloP2P(o) : '')," in m)
+    prova("la causale col codice non torna (Andrea: «frizione inutile»)", [],
+          [n for n in ("recapitoConCausaleP2P", "codiceCausaleP2P") if n in m])
     forme = pezzo_js(m, "const P2P_FORME_RECAPITO = [", "\n];\n") + "\n];\n"
     js = (
         pezzo_js(m, "const esc = s => String(s ?? '').replace(", ";\n") + ";\n"
         "const bottoneCopiaPiccolo = () => '<piccolo>';\n"
-        "const fmtSoldiP2P = x => String(x);\n"
         + forme
         + pezzo_js(m, "function formaRecapito(metodo){", "\n}\n") + "\n}\n"
         + pezzo_js(m, "function metodoSceltoP2P(o){", "\n}\n") + "\n}\n"
-        + pezzo_js(m, "function causaleDaTestoP2P(testo){", "\n}\n") + "\n}\n"
-        + pezzo_js(m, "const FORMA_CAUSALE_SEPA = ", "\n}\n") + "\n}\n"
-        + pezzo_js(m, "function giudiceCausaleSepaP2P(v, max){", "\n}\n") + "\n}\n"
         + pezzo_js(m, "const FORME_DA_CONTO_P2P = [", "\n}\n") + "\n}\n"
-        + pezzo_js(m, "function codiceCausaleP2P(o){", "\n}\n") + "\n}\n"
-        + pezzo_js(m, "function recapitoConCausaleP2P(testo, o){", "\n}\n") + "\n}\n"
         + pezzo_js(m, "function avvisoFalsoAnnulloP2P(o){", "\n}\n") + "\n}\n"
         + pezzo_js(m, "function rigaDato(et, v, op){", "\n}\n") + "\n}\n"
         + pezzo_js(m, "function bottoneCopia(v, aria){", "\n}\n") + "\n}\n"
@@ -161889,8 +161879,7 @@ def prove_falso_annullo():
         + pezzo_js(m, "function daIncollareP2P(r){", "\n}\n") + "\n}\n"
         + r"""
 const UUID = '9f2b98c6-1a2b-4c3d-8e9f-0123456789ab';
-const IBAN = 'IT60X0542811101000000123456';
-const SEPA = 'Bonifico SEPA\nIntestatario: Mario Rossi\nIBAN: ' + IBAN;
+const SEPA = 'Bonifico SEPA\nIntestatario: Mario Rossi\nIBAN: IT60X0542811101000000123456';
 const out = {};
 out.metodi = [['SEPA'], ['SEPA Instant'], ['Revolut', 'Satispay'], ['Wise'], ['PayPal'],
               ['TWINT'], ['Bonifico CH'], ['Contanti'], ['SEPA', 'Contanti'],
@@ -161899,21 +161888,15 @@ out.metodi = [['SEPA'], ['SEPA Instant'], ['Revolut', 'Satispay'], ['Wise'], ['P
 /* la scelta di chi prende vince: Revolut fra Revolut e Contanti */
 out.scelto = pagatoDaContoP2P({id: UUID, metodi: ['Revolut', 'Contanti'], metodoScelto: 'Revolut'});
 out.sceltoContanti = pagatoDaContoP2P({id: UUID, metodi: ['Revolut', 'Contanti'], metodoScelto: 'Contanti'});
-out.codici = [codiceCausaleP2P({id: UUID}), codiceCausaleP2P({id: 57}), codiceCausaleP2P({}), codiceCausaleP2P(null)];
-out.giudice = giudiceCausaleSepaP2P(codiceCausaleP2P({id: UUID}), 140);
-out.conSepa = recapitoConCausaleP2P(SEPA, {id: UUID, metodi: ['SEPA']});
-out.suaVince = recapitoConCausaleP2P(SEPA + '\nCausale: regalo', {id: UUID, metodi: ['SEPA']});
-out.revtag = recapitoConCausaleP2P('Revolut: @mario', {id: UUID, metodi: ['Revolut']});
-out.contanti = recapitoConCausaleP2P('Piazza Duomo', {id: UUID, metodi: ['Contanti']});
-out.vuoto = recapitoConCausaleP2P('', {id: UUID, metodi: ['SEPA']});
-out.onchain = recapitoConCausaleP2P(SEPA, {id: 57, metodi: ['SEPA']});
-const html = riquadroRecapitoP2P(SEPA, '', {id: UUID, metodi: ['SEPA']});
-out.copie = (html.match(/data-v="([^"]*)"/g) || []).map(x => x.slice(8, -1));
-out.senzaO = riquadroRecapitoP2P(SEPA).indexOf('Causale') < 0;
-out.htmlContanti = riquadroRecapitoP2P('Piazza Duomo', '📍 Dove vedervi', {id: UUID, metodi: ['Contanti']}).indexOf('Causale') < 0;
+out.nulla = pagatoDaContoP2P(null);
+/* il riquadro di chi paga: con lo scambio in mano niente riga in piu' */
+out.riquadro = riquadroRecapitoP2P(SEPA, '', {id: UUID, metodi: ['SEPA']}) === riquadroRecapitoP2P(SEPA);
+out.senzaCausale = riquadroRecapitoP2P(SEPA, '', {id: UUID, metodi: ['SEPA']}).indexOf('Causale') < 0;
 out.avviso = avvisoFalsoAnnulloP2P({id: UUID, metodi: ['Revolut']});
+out.avvisoOnchain = avvisoFalsoAnnulloP2P({id: 57, metodi: ['SEPA']});
 out.avvisoContanti = avvisoFalsoAnnulloP2P({id: UUID, metodi: ['Contanti']});
 out.avvisoTabacchino = avvisoFalsoAnnulloP2P({id: UUID, metodi: ['Contanti al tabacchino']});
+out.avvisoNulla = avvisoFalsoAnnulloP2P(null);
 console.log(JSON.stringify(out));
 """)
     out = _node_banco(js)
@@ -161923,27 +161906,14 @@ console.log(JSON.stringify(out));
     prova("i metodi da conto sì, contanti/tabacchino/posta/monete e i misti no",
           [True, True, True, True, True, True, True, False, False, False, False, False, False],
           out.get("metodi"))
-    prova("la scelta di chi prende vince sull'elenco", [True, False],
-          [out.get("scelto"), out.get("sceltoContanti")])
-    prova("il codice: 8 cifre del Lightning, il numero dell'on-chain", ["9f2b98c6", "57", "", ""],
-          out.get("codici"))
-    prova("il codice passa il giudice della causale SEPA", "", out.get("giudice"))
-    prova("il bonifico prende la riga «Causale:» col codice in fondo",
-          "Bonifico SEPA\nIntestatario: Mario Rossi\nIBAN: IT60X0542811101000000123456\nCausale: 9f2b98c6",
-          out.get("conSepa"))
-    prova("la causale di chi vende vince", "Bonifico SEPA\nIntestatario: Mario Rossi\nIBAN: "
-          "IT60X0542811101000000123456\nCausale: regalo", out.get("suaVince"))
-    prova("anche Revolut col RevTag", "Revolut: @mario\nCausale: 9f2b98c6", out.get("revtag"))
-    prova("i contanti e il vuoto non cambiano", ["Piazza Duomo", ""],
-          [out.get("contanti"), out.get("vuoto")])
-    prova("on-chain: il numero dello scambio", True,
-          str(out.get("onchain", "")).endswith("\nCausale: 57"))
-    prova("nel riquadro il codice ha il suo «Copia»", True, "9f2b98c6" in (out.get("copie") or []))
-    prova("senza lo scambio (e coi contanti) niente riga", [True, True],
-          [out.get("senzaO"), out.get("htmlContanti")])
-    prova("l'avviso a chi vende, parola per parola", AVVISO.format(c="9f2b98c6"), out.get("avviso"))
-    prova("contanti e tabacchino: niente avviso", ["", ""],
-          [out.get("avvisoContanti"), out.get("avvisoTabacchino")])
+    prova("la scelta di chi prende vince sull'elenco", [True, False, False],
+          [out.get("scelto"), out.get("sceltoContanti"), out.get("nulla")])
+    prova("il riquadro di chi paga è quello di prima, senza «Causale»", [True, True],
+          [out.get("riquadro"), out.get("senzaCausale")])
+    prova("l'avviso a chi vende, parola per parola (Lightning e on-chain)", [AVVISO, AVVISO],
+          [out.get("avviso"), out.get("avvisoOnchain")])
+    prova("contanti, tabacchino e niente scambio: niente avviso", ["", "", ""],
+          [out.get("avvisoContanti"), out.get("avvisoTabacchino"), out.get("avvisoNulla")])
 
 
 def prove_causale_sepa():
