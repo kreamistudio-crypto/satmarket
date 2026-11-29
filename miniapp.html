@@ -18805,6 +18805,16 @@ document.getElementById('cartello')?.remove();</script>
     <div id="viaEuroCorpo"></div>
   </div>
 
+  <!-- ============ IL LINK E IL QR DI PAGAMENTO (29 nov 2026, cantiere
+       link-pagamento) ============
+       Il foglio di chi vende: prima dell'ok del moderatore la richiesta,
+       dopo il QR dell'annuncio coi tre tasti. Lo apre apriLinkPagamento. -->
+  <div class="sheet" id="linkPagSheet" role="dialog" aria-modal="true" aria-labelledby="linkPagTit">
+    <div class="grab"></div>
+    <h3 id="linkPagTit">🔗 Link e QR di pagamento</h3>
+    <div id="linkPagCorpo"></div>
+  </div>
+
   <!-- ============ LA SCELTA DELLA RETE AL «PAGA» (2 nov 2026) ============
        Prima del foglio della fattura, a chi vede l'on-chain: i due tasti
        grandi della scelta del + del P2P. Lo apre `apriSceltaPagaRete`
@@ -22321,6 +22331,13 @@ function mapOrder(o){
     /* consegnato da solo dai CODICI PRONTI (24 nov 2026): qui un link
        a un bot di Telegram diventa toccabile (`linkBotToccabile`) */
     dallaScorta:o.dalla_scorta === true,
+    /* IL LINK DI PAGAMENTO (29 nov 2026): l'ora in cui partono i sats di
+       un ordine nelle 72 ore (0 = nessuna), e a chi ha pagato in euro il
+       rimborso al mittente ({nome, euro, riavuti} o null) */
+    attesaLink:Math.max(0, Math.floor(Number(o.attesa_link) || 0)),
+    rimborsoMittente:(o.rimborso_mittente && typeof o.rimborso_mittente === 'object')
+      ? {nome: String(o.rimborso_mittente.nome || ''), euro: String(o.rimborso_mittente.euro || ''),
+         riavuti: !!o.rimborso_mittente.riavuti} : null,
     /* della FOTO del contenuto arrivano il solo flag e il conto delle
        correzioni: i byte stanno dietro la loro rotta, e il nome del
        file e' la maniglia sul disco — non serve a nessun client */
@@ -39760,6 +39777,7 @@ function openDetail(id){
            ${!(lampoLeve && lampoLeve.attive) || inFerie(l) ? '' : (lampoAttiva(l)
              ? `<button class="btn ghost" onclick="annullaLampo()">⚡ Offerta lampo attiva (−${l.lampoPct}%) — annullala</button>`
              : `<button class="btn ghost" onclick="apriLampo()">⚡ Lancia un'offerta lampo</button>`)}
+           ${linkPagamentoTasto(l, asta, esa)}
            ${/* L'ESTRAZIONE (26 nov 2026): un pezzo solo, attivo, nato
                 qui e non all'asta — le stesse guardie del server, che
                 resta il giudice */''}${(!l.nostr && !asta && !esa && !l.inPalio && !l.abbonamento && (l.quantita||1) <= 1 && !DEMO)
@@ -42060,6 +42078,7 @@ function closeSheet(){
   el('nostrGuidaSheet').classList.remove('open');
   el('walletGuidaSheet').classList.remove('open');
   el('viaEuroSheet').classList.remove('open');
+  el('linkPagSheet').classList.remove('open');
   el('collegaSheet').classList.remove('open');
   el('nwcConfermaSheet').classList.remove('open');
   el('installSheet').classList.remove('open');
@@ -44963,7 +44982,8 @@ function openOrder(id){
         </div>`:''}
       ${isAdmin ? pannelloResoAdmin(o, s) + pannelloSpeseReseAdmin(o, s) + pannelloFotografiaAdmin(o, s) : ''}
       ${pannelloSpeseVenditore(o)}
-      ${o.role==='buyer' && s==='refund' && !o.onchain ? refundPanel(o) : ''}
+      ${o.role==='buyer' && s==='refund' && !o.onchain ? (o.rimborsoMittente ? pannelloRimborsoMittente(o) : refundPanel(o)) : ''}
+      ${s==='confirmed' && o.attesaLink ? rigaAttesaLink(o) : ''}
       ${o.role==='buyer' && s==='refunded' && o.speseReseSats ? `<div class="trust-note">↩️ <span>Disputa decisa: il <b>rimborso meno ${nomeQuotaVenditore(o)}</b> è stato inviato al tuo wallet.</span></div>`:''}
       ${o.role==='buyer' && s==='refunded' && !o.speseReseSats ? `<div class="trust-note">↩️ <span>${annullataPagata(o) ? 'Hai pagato una fattura annullata' : annulloVenditore(o) ? 'Il venditore ha annullato l\'ordine' : 'Disputa risolta a tuo favore'}: il <b>rimborso integrale</b> è stato inviato al tuo wallet.</span></div>`:''}
       ${o.role==='buyer' && s==='return_pending' ? `
@@ -50549,6 +50569,90 @@ function condividiAnnuncio(){
   return condividiLink(
     `${baseCondivisione()}/annuncio/${l.id}${s ? '-' + s : ''}`,
     testo, l.title);
+}
+
+/* L'INDIRIZZO PARLANTE DELL'ANNUNCIO, lo stesso del «condividi»: lo usa
+   anche il link di pagamento, che e' il link dell'annuncio di sempre */
+function urlAnnuncioCondiviso(l){
+  const s = String(l.slug || '').replace(/[^a-z0-9-]/g, '');
+  return `${baseCondivisione()}/annuncio/${l.id}${s ? '-' + s : ''}`;
+}
+
+/* ============ IL LINK E IL QR DI PAGAMENTO (29 nov 2026) ============
+   Cantiere link-pagamento, dall'idea di Carmrain: lo psicologo manda il
+   link (o stampa il QR) del suo annuncio, e il cliente senza sats paga
+   con «Non hai sats?». Il tasto sta sul PROPRIO annuncio attivo, dove c'e'
+   lo Sbaratto (`myLinkPagamento`, da /api/me). Niente ok del moderatore
+   (Andrea, 29 nov sera: lo Sbaratto sara' in ogni annuncio). Scritte di
+   Andrea. */
+let myLinkPagamento = false;   // da /api/me
+let linkPagAnnuncio = null;
+function linkPagamentoTasto(l, asta, esa){
+  if (!myLinkPagamento || DEMO || VETRINA || asta || esa || l.inPalio
+      || (l.stato || 'attivo') !== 'attivo' || inFerie(l)) return '';
+  return `<button class="btn ghost" onclick="apriLinkPagamento(${l.id})">🔗 Link e QR di pagamento</button>`;
+}
+function apriLinkPagamento(id){
+  haptic();
+  linkPagAnnuncio = myListings.find(x => x.id === id) || listings.find(x => x.id === id) || currentListing;
+  if (!linkPagAnnuncio) return;
+  renderLinkPagamento();
+  el('sheetBg').classList.add('open');
+  el('linkPagSheet').classList.add('open');
+}
+function renderLinkPagamento(){
+  const box = el('linkPagCorpo');
+  const l = linkPagAnnuncio;
+  if (!box || !l) return;
+  box.innerHTML = '<div class="qr" id="linkPagQr"></div>'
+    + '<div class="hint" style="margin:0 0 14px">Chi apre il link o inquadra il QR vede questo annuncio e può pagare in euro, anche senza sats. Tu ricevi i sats quando conferma.</div>'
+    + '<button type="button" class="btn primary" onclick="copiaLinkPagamento()">Copia il link</button>'
+    + '<button type="button" class="btn ghost" onclick="condividiLinkPagamento()">Condividi</button>'
+    + '<button type="button" class="btn ghost" onclick="scaricaQrLinkPagamento()">Scarica il QR</button>';
+  /* il QR come IMMAGINE e non come canvas: tenendolo premuto il telefono
+     lo salva da solo, anche dove «Scarica» non puo' */
+  const q = el('linkPagQr');
+  disegnaQr(q, urlAnnuncioCondiviso(l), 'Byte').then(ok => {
+    const c = ok && q && q.querySelector('canvas');
+    if (!c) return;
+    const img = document.createElement('img');
+    img.src = c.toDataURL('image/png');
+    img.alt = 'QR';
+    img.style.cssText = 'width:100%;height:auto;image-rendering:pixelated;display:block';
+    q.innerHTML = ''; q.appendChild(img);
+  });
+}
+function copiaLinkPagamento(){
+  haptic();
+  if (linkPagAnnuncio) copiaLink(urlAnnuncioCondiviso(linkPagAnnuncio), 'Link copiato 🔗');
+}
+function condividiLinkPagamento(){
+  const l = linkPagAnnuncio;
+  if (!l) return;
+  return condividiLink(urlAnnuncioCondiviso(l), `${l.title} — ${prezzoCondiviso(l)}`, l.title);
+}
+/* SCARICA IL QR: il download del browser, col nome dell'annuncio. Il
+   foglio di condivisione del telefono resta del tubo (`condividiLink`,
+   un navigator.share solo in tutta l'app); dove il download non c'e'
+   (certe WebView di Telegram) resta il tenere premuto sull'immagine. */
+function scaricaQrLinkPagamento(){
+  haptic();
+  const img = el('linkPagQr') && el('linkPagQr').querySelector('img');
+  const l = linkPagAnnuncio;
+  if (!img || !l) return;
+  const nome = `barattolo-qr-${l.id}.png`;
+  try {
+    /* dal data: URL al file senza fetch (la CSP non apre connect-src a data:) */
+    const bin = atob(String(img.src).split(',')[1] || '');
+    const byte = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) byte[i] = bin.charCodeAt(i);
+    const blob = new Blob([byte], {type: 'image/png'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  } catch(e) {}
 }
 
 /* Il link della spiegazione lunga del deposito. Il testo che
@@ -56874,6 +56978,43 @@ async function incassaSpese(btn){
 }
 
 /* ---- pannello rimborso dell'acquirente (disputa vinta) ---- */
+/* IL RIMBORSO AL MITTENTE (29 nov 2026, cantiere link-pagamento): chi ha
+   pagato in euro con lo Sbaratto non ha un wallet. Gli euro glieli ridà
+   chi gli ha venduto i sats, sullo stesso conto; qui la frase approvata
+   da Andrea e «Ho riavuto gli euro», che fa tornare i sats a lui. */
+function pannelloRimborsoMittente(o){
+  const m = o.rimborsoMittente;
+  const chi = m.nome ? esc(m.nome) : 'Chi ti ha venduto i sats';
+  const euro = /^\d{1,6}$/.test(m.euro) ? m.euro + ' €' : 'gli euro';
+  return `<div class="payout">
+      <div class="hint">↩️ Ti rimborsiamo: ${chi} ti ridà ${euro} sullo stesso conto da cui hai pagato. Quando arrivano, tocca «Ho riavuto gli euro».</div>
+      ${m.riavuti ? '' : `<button class="btn primary" style="margin-top:10px" onclick="euroRiavuti(${o.id}, this)">Ho riavuto gli euro</button>`}
+    </div>`;
+}
+async function euroRiavuti(oid, btn){
+  haptic();
+  const o = orders.find(x => x.id === oid);   /* l'ordine del gesto, preso al tocco */
+  if (!o) return;
+  const ripristina = bottoneInAttesa(btn, 'Un attimo…');
+  try {
+    const r = await fetch(`${API_BASE}/orders/${oid}/euro-riavuti`, {method: 'POST',
+      headers: {'X-Tg-Init-Data': authHdr()}});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || 'errore');
+    segnaOrdine(o, {state: d.stato === 'refunded' ? 'refunded' : o.state,
+      rimborsoMittente: Object.assign({}, o.rimborsoMittente || {}, {riavuti: true})});
+    ridisegnaOrdine(o);
+  } catch(e) { ripristina(); toast(e.message && e.message !== 'errore' ? e.message : 'Rete assente: riprova fra poco'); }
+}
+/* LE 72 ORE (29 nov 2026): quando partono i sats, nella frase approvata
+   da Andrea, col fuso del telefono. Solo a chi vende. */
+function rigaAttesaLink(o){
+  if (o.role !== 'seller') return '';
+  const d = new Date(o.attesaLink * 1000);
+  const mesi = ['gennaio','febbraio','marzo','aprile','maggio','giugno','luglio','agosto','settembre','ottobre','novembre','dicembre'];
+  const ora = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  return `<div class="trust-note">⏳ <span>I sats ti arrivano il ${d.getDate()} ${mesi[d.getMonth()]} alle ${ora}: per i primi pagamenti in euro si aspettano 72 ore.</span></div>`;
+}
 function refundPanel(o){
   /* L'ANNULLO DEL VENDITORE (1 ott 2026): stesso pannello, altra
      ragione — nessuna disputa vinta, un affare saltato per mano di chi
@@ -87577,7 +87718,9 @@ async function viaEuroContinua(){
   const offAcc = offertaAccettataPer(l.id, true);
   viaEuroInCorso[s.id] = {
     totale: viaEuroSats,
-    corpo: Object.assign({annuncio_id: l.id,
+    /* euro_giroconto (29 nov 2026, link-pagamento): la cifra mandata a chi
+       vende sats, per la frase del rimborso al mittente */
+    corpo: Object.assign({annuncio_id: l.id, euro_giroconto: Number(s.euro) || 0,
                           quantita: (acqDati && acqDati.qta) || qtaScelta,
                           offerta_id: offAcc ? offAcc.id : 0},
                          corpoConsegna(), corpoCodiceSconto())
@@ -127915,6 +128058,9 @@ async function avvia(){
     myViaEuroMax = Math.max(0, Math.floor(Number(me.via_euro_max_euro) || 0));
     myViaEuroTettoSats = Math.max(0, Math.floor(Number(me.via_euro_tetto_sats) || 0));
     myViaEuroOc = !!me.via_euro_onchain;
+    /* ...e il tasto «🔗 Link e QR di pagamento» sui miei annunci (29 nov
+       2026, cantiere link-pagamento): dove c'e' lo Sbaratto */
+    myLinkPagamento = !!me.link_pagamento;
     if (!p2pFiltro && typeof noMoneteRicordateP2P === 'function' && bitcoinOnlyOffertoP2P()) {
       const ric = noMoneteRicordateP2P();
       if (ric.soloBtc || ric.noStable) p2pFiltro = Object.assign(filtroVuotoP2P(), ric);
