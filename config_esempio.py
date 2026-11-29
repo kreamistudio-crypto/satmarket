@@ -1538,6 +1538,15 @@ VIA_EURO_MAX_EURO = 100
 # scambio paga dritto il deposito on-chain dell'ordine. Passa comunque da
 # VIA_EURO_SOLO_ADMIN; False = solo Lightning.
 VIA_EURO_ONCHAIN = True
+# IL LINK E IL QR DI PAGAMENTO (29 nov 2026): il tasto «🔗 Link e QR di
+# pagamento» sui propri annunci (dove c'e' «Non hai sats?»), le 72 ore
+# ai venditori nuovi sugli ordini pagati col giroconto (con «⛔ Ferma»
+# ai moderatori) e il rimborso al mittente. False spegne tutto insieme.
+LINK_PAGAMENTO = True
+# sotto quante vendite concluse un venditore e' «nuovo», e quante ore
+# aspettano i suoi sats dopo la conferma (0 = nessuna attesa)
+LINK_PAGAMENTO_VENDITE_FIDATE = 3
+LINK_PAGAMENTO_ATTESA_ORE = 72
 # Il segreto con cui la RONDA DEL NODO chiede a /api/nodo/pagamenti-noti
 # se un pagamento uscito dal nodo e' un payout di Barattolo (28 set
 # 2026): risponde solo si'/no per ogni hash. Lo stesso valore va sul nodo
