@@ -83219,10 +83219,6 @@ function schedaOnchainP2P(o){
         ? (o.recapito
           ? `I <b>${fmt(o.sats)} sats</b> sono nel 2-di-3. Manda <b>${esc(fmtSoldiP2P(o.euro, o))} €</b> a chi vende `
             + `(${esc((o.metodi || []).join(', '))}) a: <b>${esc(o.recapito)}</b>, poi tocca «Ho inviato gli euro».`
-            /* la causale col codice dello scambio (29 nov 2026, falso-annullo),
-               se chi vende non ne ha scritta una sua */
-            + (typeof recapitoConCausaleP2P === 'function' && recapitoConCausaleP2P(o.recapito, o) !== String(o.recapito || '')
-               ? `<br>Causale: <b>${esc(codiceCausaleP2P(o))}</b>` : '')
           : `I <b>${fmt(o.sats)} sats</b> sono nel 2-di-3. Chi vende deve ancora scrivere dove vuole `
             + `i <b>${esc(fmtSoldiP2P(o.euro, o))} €</b>: ti avvisiamo appena lo fa. Non mandare niente prima.`)
         : o.recapito
@@ -84768,7 +84764,7 @@ function liberaOnchainP2P(btn, id){
   const o = p2pOnchainMiei.find(x => x.id === id);
   /* le frasi nella valuta dello scambio (2 nov 2026) */
   const pa = t => o ? paroleOc(o, t) : t;
-  /* (29 nov 2026, falso-annullo) la causale, la carta e il nome: solo per i
+  /* (29 nov 2026, falso-annullo) la carta e il nome: solo per i
      metodi da conto, vedi `avvisoFalsoAnnulloP2P` */
   const falso = o && typeof avvisoFalsoAnnulloP2P === 'function' ? avvisoFalsoAnnulloP2P(o) : '';
   /* (17 nov 2026, avviso-indirizzo) chi compra non ha ancora scelto dove
@@ -101180,9 +101176,6 @@ function righeRecapitoP2P(testo){
    qui sotto; il nome del metodo e le righe descrittive restano senza:
    con Revolut c'e' UN tasto, e la colonna del 23 set non torna. */
 function riquadroRecapitoP2P(testo, titolo, o){
-  /* la causale col codice dello scambio (29 nov 2026, falso-annullo):
-     vedi `recapitoConCausaleP2P`. Col typeof: i banchi ritagliano */
-  if (o && typeof recapitoConCausaleP2P === 'function') testo = recapitoConCausaleP2P(testo, o);
   const righe = righeRecapitoP2P(testo);
   if (!righe.length) return '';
   const FORMA_IBAN = /^[A-Z]{2}[0-9]{2}[A-Z0-9]{8,30}$/;
@@ -104229,7 +104222,7 @@ function rilasciaP2P(){
       ? 'Libera i sats solo lì, davanti a chi ti ha dato ' + fmtSoldiP2P(o.euro, o) + ' ' + (typeof segnoMonetaP2P === 'function' ? segnoMonetaP2P(o) : '€') + ' in contanti, dopo averli contati insieme. I sats partono verso chi compra e non tornano indietro.'
       : (typeof usdtP2P === 'function' && usdtP2P(o)) ? 'Fallo solo se hai ricevuto ' + fmtSoldiP2P(o.euro, o) + ' USDT davvero, sulla rete giusta, e la transazione è confermata. I sats partono verso chi compra e non tornano indietro.'
       : 'Fallo solo se hai ricevuto ' + fmtSoldiP2P(o.euro, o) + ' ' + (typeof segnoMonetaP2P === 'function' ? segnoMonetaP2P(o) : '€') + ' davvero. I sats partono verso chi compra e non tornano indietro.'
-        /* (29 nov 2026, falso-annullo) la causale, la carta e il nome */
+        /* (29 nov 2026, falso-annullo) la carta e il nome */
         + (typeof avvisoFalsoAnnulloP2P === 'function' && avvisoFalsoAnnulloP2P(o) ? '\n\n' + avvisoFalsoAnnulloP2P(o) : ''),
     etichetta: contanti ? 'Sì, li ho contati: libero i sats' : 'Sì, libero i sats',
     /* la promessa si restituisce: vedi la nota in `euroInviatiP2P` */
@@ -114759,16 +114752,16 @@ function campoInViaP2P(c, via){
 /* ---- IL FALSO ANNULLO (29 nov 2026, cantiere falso-annullo, Andrea,
    da un utente: «chi compra sats invia gli euro e dopo chiama Revolut
    per far annullare il pagamento») ----
-   Due difese, con le scritte approvate da Andrea. Chi paga da un conto
-   ha nel riquadro una causale: il CODICE DELLO SCAMBIO, e basta — niente
-   «bitcoin» ne' «Barattolo», parole su cui una banca puo' fermare un
-   bonifico. Chi vende, nel «Liberi i sats?», legge di controllare la
-   causale, che non sia una carta (quella si annulla dopo) e il nome.
-   PURE tutte e due. I METODI «DA CONTO» sono le forme qui sotto: i
-   contanti, il tabacchino, la posta e le monete no. Il metodo e' quello
-   scelto se c'e' (`metodoSceltoP2P`, il Lightning), sennò TUTTI quelli
-   dell'ordine devono essere da conto: con un «Contanti» in mezzo non si
-   sa quale si usa, e la riga tace. */
+   Chi vende, nel «Liberi i sats?», legge di controllare che non sia una
+   carta (quella si annulla dopo) e il nome di chi ha pagato. LA CAUSALE
+   COL CODICE DELLO SCAMBIO NON C'E' PIU' (29 nov 2026, sera, Andrea: «mi
+   sembra una frizione inutile»): era una riga in piu' nel riquadro di
+   chi paga, e l'avviso non la nomina piu'. PURE tutte e due.
+   I METODI «DA CONTO» sono le forme qui sotto: i contanti, il
+   tabacchino, la posta e le monete no. Il metodo e' quello scelto se
+   c'e' (`metodoSceltoP2P`, il Lightning), sennò TUTTI quelli
+   dell'ordine devono essere da conto: con un «Contanti» in mezzo non
+   si sa quale si usa, e l'avviso tace. */
 const FORME_DA_CONTO_P2P = ['sepa', 'bonifico-ch', 'revolut', 'satispay', 'paypal', 'wise', 'twint'];
 function pagatoDaContoP2P(o){
   if (!o) return false;
@@ -114776,27 +114769,11 @@ function pagatoDaContoP2P(o){
   const lista = scelto ? [scelto] : (o.metodi || []);
   return lista.length > 0 && lista.every(m => FORME_DA_CONTO_P2P.indexOf(formaRecapito(m).forma) >= 0);
 }
-/* il codice: le prime 8 cifre dell'id del Lightning (un UUID), il numero
-   intero dell'on-chain. Lo stesso per le due parti, senza chiederlo a
-   nessuno. Solo lettere e cifre: passa il giudice della causale SEPA */
-function codiceCausaleP2P(o){
-  return String((o && o.id) || '').replace(/[^A-Za-z0-9]/g, '').slice(0, 8);
-}
-/* il testo del recapito con la riga «Causale:» in fondo, se e' da conto
-   e chi vende non ne ha scritta una sua (la sua vince sempre) */
-function recapitoConCausaleP2P(testo, o){
-  const t = String(testo || '');
-  const codice = codiceCausaleP2P(o);
-  if (!t.trim() || !codice || !pagatoDaContoP2P(o) || causaleDaTestoP2P(t)) return t;
-  return t.replace(/\s+$/, '') + '\nCausale: ' + codice;
-}
 /* la frase per chi vende, sotto quella di sempre del «Liberi i sats?» */
 function avvisoFalsoAnnulloP2P(o){
-  const codice = codiceCausaleP2P(o);
-  if (!codice || !pagatoDaContoP2P(o)) return '';
-  return 'Controlla che sia un trasferimento da conto con causale ' + codice
-    + ', non un pagamento con carta: quello si può annullare dopo. Se il nome di chi ti ha pagato '
-    + 'non torna con lo scambio, non liberare e apri una disputa.';
+  if (!pagatoDaContoP2P(o)) return '';
+  return 'Controlla che sia un trasferimento da conto, non un pagamento con carta: quello si può '
+    + 'annullare dopo. Se il nome di chi ti ha pagato non torna con lo scambio, non liberare e apri una disputa.';
 }
 /* la scelta nel foglio: il nascosto si allinea alla scelta che vale,
    il bottone giusto si accende, si vedono solo i campi suoi. Niente
