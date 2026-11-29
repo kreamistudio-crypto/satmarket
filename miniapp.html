@@ -18807,8 +18807,8 @@ document.getElementById('cartello')?.remove();</script>
 
   <!-- ============ IL LINK E IL QR DI PAGAMENTO (29 nov 2026, cantiere
        link-pagamento) ============
-       Il foglio di chi vende: prima dell'ok del moderatore la richiesta,
-       dopo il QR dell'annuncio coi tre tasti. Lo apre apriLinkPagamento. -->
+       Il foglio di chi vende: il QR dell'annuncio coi tre tasti. Lo apre
+       apriLinkPagamento. -->
   <div class="sheet" id="linkPagSheet" role="dialog" aria-modal="true" aria-labelledby="linkPagTit">
     <div class="grab"></div>
     <h3 id="linkPagTit">🔗 Link e QR di pagamento</h3>
@@ -22332,12 +22332,8 @@ function mapOrder(o){
        a un bot di Telegram diventa toccabile (`linkBotToccabile`) */
     dallaScorta:o.dalla_scorta === true,
     /* IL LINK DI PAGAMENTO (29 nov 2026): l'ora in cui partono i sats di
-       un ordine nelle 72 ore (0 = nessuna), e a chi ha pagato in euro il
-       rimborso al mittente ({nome, euro, riavuti} o null) */
+       un ordine nelle 72 ore (0 = nessuna) */
     attesaLink:Math.max(0, Math.floor(Number(o.attesa_link) || 0)),
-    rimborsoMittente:(o.rimborso_mittente && typeof o.rimborso_mittente === 'object')
-      ? {nome: String(o.rimborso_mittente.nome || ''), euro: String(o.rimborso_mittente.euro || ''),
-         riavuti: !!o.rimborso_mittente.riavuti} : null,
     /* della FOTO del contenuto arrivano il solo flag e il conto delle
        correzioni: i byte stanno dietro la loro rotta, e il nome del
        file e' la maniglia sul disco — non serve a nessun client */
@@ -44982,7 +44978,7 @@ function openOrder(id){
         </div>`:''}
       ${isAdmin ? pannelloResoAdmin(o, s) + pannelloSpeseReseAdmin(o, s) + pannelloFotografiaAdmin(o, s) : ''}
       ${pannelloSpeseVenditore(o)}
-      ${o.role==='buyer' && s==='refund' && !o.onchain ? (o.rimborsoMittente ? pannelloRimborsoMittente(o) : refundPanel(o)) : ''}
+      ${o.role==='buyer' && s==='refund' && !o.onchain ? refundPanel(o) : ''}
       ${s==='confirmed' && o.attesaLink ? rigaAttesaLink(o) : ''}
       ${o.role==='buyer' && s==='refunded' && o.speseReseSats ? `<div class="trust-note">↩️ <span>Disputa decisa: il <b>rimborso meno ${nomeQuotaVenditore(o)}</b> è stato inviato al tuo wallet.</span></div>`:''}
       ${o.role==='buyer' && s==='refunded' && !o.speseReseSats ? `<div class="trust-note">↩️ <span>${annullataPagata(o) ? 'Hai pagato una fattura annullata' : annulloVenditore(o) ? 'Il venditore ha annullato l\'ordine' : 'Disputa risolta a tuo favore'}: il <b>rimborso integrale</b> è stato inviato al tuo wallet.</span></div>`:''}
@@ -56978,34 +56974,6 @@ async function incassaSpese(btn){
 }
 
 /* ---- pannello rimborso dell'acquirente (disputa vinta) ---- */
-/* IL RIMBORSO AL MITTENTE (29 nov 2026, cantiere link-pagamento): chi ha
-   pagato in euro con lo Sbaratto non ha un wallet. Gli euro glieli ridà
-   chi gli ha venduto i sats, sullo stesso conto; qui la frase approvata
-   da Andrea e «Ho riavuto gli euro», che fa tornare i sats a lui. */
-function pannelloRimborsoMittente(o){
-  const m = o.rimborsoMittente;
-  const chi = m.nome ? esc(m.nome) : 'Chi ti ha venduto i sats';
-  const euro = /^\d{1,6}$/.test(m.euro) ? m.euro + ' €' : 'gli euro';
-  return `<div class="payout">
-      <div class="hint">↩️ Ti rimborsiamo: ${chi} ti ridà ${euro} sullo stesso conto da cui hai pagato. Quando arrivano, tocca «Ho riavuto gli euro».</div>
-      ${m.riavuti ? '' : `<button class="btn primary" style="margin-top:10px" onclick="euroRiavuti(${o.id}, this)">Ho riavuto gli euro</button>`}
-    </div>`;
-}
-async function euroRiavuti(oid, btn){
-  haptic();
-  const o = orders.find(x => x.id === oid);   /* l'ordine del gesto, preso al tocco */
-  if (!o) return;
-  const ripristina = bottoneInAttesa(btn, 'Un attimo…');
-  try {
-    const r = await fetch(`${API_BASE}/orders/${oid}/euro-riavuti`, {method: 'POST',
-      headers: {'X-Tg-Init-Data': authHdr()}});
-    const d = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(d.detail || 'errore');
-    segnaOrdine(o, {state: d.stato === 'refunded' ? 'refunded' : o.state,
-      rimborsoMittente: Object.assign({}, o.rimborsoMittente || {}, {riavuti: true})});
-    ridisegnaOrdine(o);
-  } catch(e) { ripristina(); toast(e.message && e.message !== 'errore' ? e.message : 'Rete assente: riprova fra poco'); }
-}
 /* LE 72 ORE (29 nov 2026): quando partono i sats, nella frase approvata
    da Andrea, col fuso del telefono. Solo a chi vende. */
 function rigaAttesaLink(o){
@@ -87660,6 +87628,13 @@ function renderViaEuro(){
   box.innerHTML = '<div class="via-euro-cifra">' + o.euro + ' ' + segno + '</div>'
     + '<div class="via-euro-sotto">prezzo ' + centesimiTestoP2P(prezzo) + ' ' + segno + ' + '
     + centesimiTestoP2P(cambio) + ' ' + segno + ' di cambio</div>'
+    /* IL RIMBORSO E' IN SATS (29 nov 2026, Andrea): se l'acquisto si
+       annulla o una disputa lo rimborsa, a chi ha pagato tornano sats, mai
+       euro. Il rimborso «al mittente» (gli euro ridati da chi ha venduto i
+       sats) e' stato scartato: vedi Cantieri, «Il link e il QR di
+       pagamento in euro» */
+    + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
+    + (o.fiat === 'CHF' ? 'franchi' : 'euro') + '.</div>'
     + metodi
     + viaEuroRigaTempo(o)
     + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>'
@@ -87718,9 +87693,7 @@ async function viaEuroContinua(){
   const offAcc = offertaAccettataPer(l.id, true);
   viaEuroInCorso[s.id] = {
     totale: viaEuroSats,
-    /* euro_giroconto (29 nov 2026, link-pagamento): la cifra mandata a chi
-       vende sats, per la frase del rimborso al mittente */
-    corpo: Object.assign({annuncio_id: l.id, euro_giroconto: Number(s.euro) || 0,
+    corpo: Object.assign({annuncio_id: l.id,
                           quantita: (acqDati && acqDati.qta) || qtaScelta,
                           offerta_id: offAcc ? offAcc.id : 0},
                          corpoConsegna(), corpoCodiceSconto())
