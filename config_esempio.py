@@ -1541,7 +1541,7 @@ VIA_EURO_ONCHAIN = True
 # IL LINK E IL QR DI PAGAMENTO (29 nov 2026): il tasto «🔗 Link e QR di
 # pagamento» sui propri annunci (dove c'e' «Non hai sats?»), le 72 ore
 # ai venditori nuovi sugli ordini pagati col giroconto (con «⛔ Ferma»
-# ai moderatori) e il rimborso al mittente. False spegne tutto insieme.
+# ai moderatori). False spegne tutto insieme.
 LINK_PAGAMENTO = True
 # sotto quante vendite concluse un venditore e' «nuovo», e quante ore
 # aspettano i suoi sats dopo la conferma (0 = nessuna attesa)

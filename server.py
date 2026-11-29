@@ -18407,28 +18407,9 @@ def _tabella_via_euro(con) -> None:
         " ordine_p2p TEXT NOT NULL, compratore INTEGER NOT NULL,"
         " ordine INTEGER NOT NULL, creato INTEGER,"
         " PRIMARY KEY(ordine_p2p, compratore))")
-    # GLI EURO MANDATI (29 nov 2026, cantiere link-pagamento): la cifra
-    # che chi compra ha visto nel foglio, per la frase del rimborso al
-    # mittente («Ridai N € a chi te li ha mandati»). La porta il client
-    # (`euro_giroconto`): e' solo una parola nella frase, mai un conto.
-    try:
-        con.execute("ALTER TABLE via_euro_scambi ADD COLUMN euro TEXT DEFAULT ''")
-    except sqlite3.OperationalError:
-        pass
 
 
-def _euro_detti(v) -> str:
-    """La cifra in euro che arriva dal client, ripulita: un intero da 1 a
-    6 cifre (Mostro vuole euro interi), o ''."""
-    try:
-        n = int(v)
-    except (TypeError, ValueError):
-        return ""
-    return str(n) if 0 < n < 1_000_000 and not isinstance(v, bool) else ""
-
-
-def _lega_via_euro(con, ordine_p2p, compratore: int, ordine_id: int,
-                   euro="") -> bool:
+def _lega_via_euro(con, ordine_p2p, compratore: int, ordine_id: int) -> bool:
     """Scrive il legame scambio → ordine del mercatino. Non committa: sta
     nella transazione di chi chiama. Un id storto non lega niente."""
     if not (isinstance(ordine_p2p, str) and FORMA_ORDINE_P2P.fullmatch(ordine_p2p)
@@ -18436,9 +18417,8 @@ def _lega_via_euro(con, ordine_p2p, compratore: int, ordine_id: int,
         return False
     _tabella_via_euro(con)
     con.execute("INSERT OR REPLACE INTO via_euro_scambi(ordine_p2p, compratore, "
-                "ordine, creato, euro) VALUES(?,?,?,?,?)",
-                (ordine_p2p, int(compratore), int(ordine_id), int(time.time()),
-                 _euro_detti(euro)))
+                "ordine, creato) VALUES(?,?,?,?)",
+                (ordine_p2p, int(compratore), int(ordine_id), int(time.time())))
     return True
 
 
@@ -18471,10 +18451,11 @@ def _ordine_via_euro(con, ordine_p2p, tg_id) -> int:
 #   LINK_PAGAMENTO_ATTESA_ORE dopo la conferma (`link_attese`), e i
 #   moderatori hanno «⛔ Ferma»: e' il tempo della vittima della
 #   triangolazione (due account del truffatore, gli euro di un altro);
-# - il rimborso torna AL MITTENTE (`rimborsi_mittente`): Luca, che ha
-#   venduto i sats, ridà gli euro allo stesso conto, e i sats tornano a
-#   lui quando chi ha pagato dice di averli riavuti.
-# La leva spegne tutto insieme: tasto, attese e rimborso al mittente.
+# - il rimborso resta quello di sempre, in sats a chi ha pagato: il
+#   rimborso AL MITTENTE (Luca ridà gli euro e riprende i sats) e' stato
+#   scritto e TOLTO la sera stessa (Andrea, 22:23: Luca dovrebbe ridare
+#   anche il premio dello scambio, e non avrebbe motivo di farlo).
+# La leva spegne tutto insieme: tasto e attese.
 try:
     from config import LINK_PAGAMENTO
 except ImportError:
@@ -18490,7 +18471,7 @@ except ImportError:
 
 
 def _tabelle_link_pagamento(con) -> None:
-    """Le due tabelle del cantiere. Tabelle sue e non colonne nuove di
+    """La tabella del cantiere. Tabella sua e non colonne nuove di
     `ordini`: i banchi delle prove montano tabelle strette, e qui una
     tabella che manca si crea, una colonna no."""
     con.execute(
@@ -18498,12 +18479,6 @@ def _tabelle_link_pagamento(con) -> None:
         " ordine_id INTEGER PRIMARY KEY, paga_dopo INTEGER NOT NULL,"
         " creato INTEGER DEFAULT 0,"
         " fermato INTEGER DEFAULT 0, fermato_da INTEGER DEFAULT 0)")
-    con.execute(
-        "CREATE TABLE IF NOT EXISTS rimborsi_mittente("
-        " ordine_id INTEGER PRIMARY KEY, mittente INTEGER NOT NULL,"
-        " euro TEXT DEFAULT '', creato INTEGER DEFAULT 0,"
-        " dato_il INTEGER DEFAULT 0, riavuti_il INTEGER DEFAULT 0,"
-        " riavuti_da INTEGER DEFAULT 0, senza_address_il INTEGER DEFAULT 0)")
 
 
 def _vendite_concluse(con, tg_id) -> int:
@@ -18697,224 +18672,17 @@ async def callback_link_pagamento(cb: dict, dati: str):
             "text": testo, "parse_mode": "HTML"})
 
 
-# ── IL RIMBORSO AL MITTENTE ──────────────────────────────────────────────
-# Chi ha pagato in euro non ha un wallet: rimborsarlo in sats vorrebbe
-# dire mandarlo a imparare Lightning proprio quando e' arrabbiato. Gli
-# euro li ha Luca, che ha venduto i sats: li ridà allo STESSO conto da
-# cui sono arrivati (nessun IBAN dato a sconosciuti, nessun problema di
-# cambio), e i sats del deposito tornano a lui quando chi ha pagato dice
-# «Ho riavuto gli euro» (o un moderatore, viste le prove). Solo se Luca e'
-# uno dei nostri (`p2p_scambi.venditore`): un altro client Mostro non si
-# raggiunge, e allora vale il rimborso di sempre.
-
-def _mittente_rimborso(con, o) -> dict | None:
-    """Il rimborso di quest'ordine va al mittente? Dice chi e' Luca e la
-    cifra detta, o None (= il rimborso di sempre). Solo un rimborso
-    intero (niente spese trattenute, niente codici divisi) di un ordine
-    Lightning saldato col giroconto."""
-    if not LINK_PAGAMENTO:
-        return None
-    if (int(_campo(o, "spese_rese_sats", 0) or 0)
-            or int(_campo(o, "codici_venditore", 0) or 0)
-            or _campo(o, "pagata_da_annullata_il", 0)
-            or (_campo(o, "cassaforte") or "") == "onchain"):
-        return None
-    try:
-        _tabelle_link_pagamento(con)
-        gia = con.execute("SELECT mittente, euro, riavuti_il FROM "
-                          "rimborsi_mittente WHERE ordine_id=?",
-                          (int(o["id"]),)).fetchone()
-        if gia:
-            return {"mittente": int(gia[0]), "euro": gia[1] or "",
-                    "riavuti": int(gia[2] or 0), "nuovo": False}
-        g = con.execute("SELECT ordine_mostro FROM giroconti WHERE ordine_id=? "
-                        "AND stato='saldato'", (int(o["id"]),)).fetchone()
-    except sqlite3.OperationalError:
-        return None
-    if not g:
-        return None
-    scambio = str(g[0] or "")
-    euro = ""
-    try:
-        v = con.execute("SELECT ordine_p2p, euro FROM via_euro_scambi WHERE "
-                        "ordine=? AND compratore=? ORDER BY creato DESC LIMIT 1",
-                        (int(o["id"]), int(o["compratore_id"]))).fetchone()
-        if v:
-            scambio = scambio or str(v[0] or "")
-            euro = str(v[1] or "")
-    except sqlite3.OperationalError:
-        pass
-    if not scambio:
-        return None
-    try:
-        s = con.execute("SELECT venditore FROM p2p_scambi WHERE ordine=?",
-                        (scambio,)).fetchone()
-    except sqlite3.OperationalError:
-        return None
-    luca = int(s[0] or 0) if s else 0
-    if luca <= 0 or luca in (int(o["compratore_id"]), int(o["venditore_id"])):
-        return None
-    con.execute("INSERT OR IGNORE INTO rimborsi_mittente(ordine_id, mittente, "
-                "euro, creato) VALUES(?,?,?,?)",
-                (int(o["id"]), luca, euro, int(time.time())))
-    return {"mittente": luca, "euro": euro, "riavuti": 0, "nuovo": True}
-
-
 def link_di_ordini(con, righe, tg_id) -> None:
-    """Sulle righe della lista: `attesa_link` (0 = nessuna) e, solo a chi
-    ha comprato, `rimborso_mittente` = {nome, euro, riavuti} o niente.
-    Fail-open: senza tabelle non aggiunge niente."""
+    """Sulle righe della lista: `attesa_link` = l'ora in cui partono i
+    sats di un ordine nelle 72 ore (0 = nessuna). Fail-open: senza la
+    tabella non aggiunge niente."""
     adesso = int(time.time())
     for r in righe:
         try:
             r["attesa_link"] = (_in_attesa_link(con, r["id"], adesso)
                                 if r.get("stato") == "confirmed" else 0)
-            if r.get("stato") != "refund" or r.get("compratore_id") != tg_id:
-                continue
-            m = con.execute("SELECT mittente, euro, riavuti_il FROM "
-                            "rimborsi_mittente WHERE ordine_id=?",
-                            (r["id"],)).fetchone()
         except (sqlite3.OperationalError, KeyError):
             continue
-        if not m:
-            continue
-        u = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
-                        (m[0],)).fetchone()
-        r["rimborso_mittente"] = {"nome": (u[0] if u else "") or "",
-                                  "euro": m[1] or "",
-                                  "riavuti": bool(m[2])}
-
-
-def _euro_frase(euro: str) -> str:
-    return f"{euro} €" if euro else "gli euro"
-
-
-async def _manda_con_tasto(tg_id: int, testo: str, etichetta: str,
-                           dati: str) -> None:
-    """Un messaggio con UN bottone del bot (callback) a chi ha Telegram;
-    al nativo Nostr la frase senza bottone, con `notifica`."""
-    if int(tg_id or 0) > 0 and not (2 ** 52 <= int(tg_id) < 2 ** 53):
-        await bot_api("sendMessage", {
-            "chat_id": tg_id, "parse_mode": "HTML", "text": testo,
-            "reply_markup": {"inline_keyboard": [[
-                {"text": etichetta, "callback_data": dati}]]}})
-        return
-    await notifica(tg_id, testo)
-
-
-async def _avvisa_rimborso_mittente(ordine_id: int, solo_chi_paga=False) -> None:
-    """Le due frasi approvate da Andrea: a Luca «ridai gli euro», a chi ha
-    pagato «te li ridà, poi tocca Ho riavuto gli euro». Ai moderatori la
-    riga del polso col tasto per chiudere viste le prove."""
-    con = db()
-    try:
-        o = con.execute("SELECT compratore_id FROM ordini WHERE id=?",
-                        (ordine_id,)).fetchone()
-        m = con.execute("SELECT mittente, euro FROM rimborsi_mittente "
-                        "WHERE ordine_id=?", (ordine_id,)).fetchone()
-        if not o or not m:
-            return
-        luca = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
-                           (m["mittente"],)).fetchone()
-    finally:
-        con.close()
-    euro = _euro_frase(m["euro"] or "")
-    nome_luca = html.escape((luca["nome"] if luca else "") or "Chi ti ha venduto i sats")
-    await _manda_con_tasto(
-        o["compratore_id"],
-        f"↩️ Ti rimborsiamo: {nome_luca} ti ridà {euro} sullo stesso conto "
-        f"da cui hai pagato. Quando arrivano, tocca «Ho riavuto gli euro».",
-        "Ho riavuto gli euro", f"rm:ok:{ordine_id}")
-    if solo_chi_paga:
-        return
-    await _manda_con_tasto(
-        m["mittente"],
-        f"↩️ L'acquisto pagato con i tuoi sats è stato annullato. Ridai "
-        f"{euro} a chi te li ha mandati, sullo stesso conto: i sats ti "
-        f"tornano appena conferma di averli ricevuti.",
-        "Ho ridato gli euro", f"rm:dato:{ordine_id}")
-    await _ai_moderatori(
-        f"↩️ Ordine #{ordine_id}: rimborso al mittente. {nome_luca} deve "
-        f"ridare {euro} a chi ha pagato; i sats tornano a lui quando chi "
-        f"ha pagato conferma.",
-        {"inline_keyboard": [[{"text": "✅ Euro ridati",
-                               "callback_data": f"rm:mod:{ordine_id}"}]]})
-
-
-async def _euro_riavuti(ordine_id: int, chi: int, moderatore: bool) -> dict:
-    """«Ho riavuto gli euro» (di chi ha pagato) o «✅ Euro ridati» (di un
-    moderatore): si segna, e il rimborso riparte verso Luca."""
-    con = db()
-    try:
-        _tabelle_link_pagamento(con)
-        o = con.execute("SELECT compratore_id, stato FROM ordini WHERE id=?",
-                        (ordine_id,)).fetchone()
-        m = con.execute("SELECT riavuti_il FROM rimborsi_mittente WHERE "
-                        "ordine_id=?", (ordine_id,)).fetchone()
-        if (not o or not m or o["stato"] != "refund"
-                or (not moderatore and int(o["compratore_id"]) != int(chi))):
-            return {"ok": False}
-        if not m["riavuti_il"]:
-            con.execute("UPDATE rimborsi_mittente SET riavuti_il=?, "
-                        "riavuti_da=? WHERE ordine_id=?",
-                        (int(time.time()), int(chi), ordine_id))
-            con.commit()
-    finally:
-        con.close()
-    return await _rimborsa_compratore(ordine_id)
-
-
-async def callback_rimborso_mittente(cb: dict, dati: str):
-    """`rm:ok:{ordine}` (chi ha pagato), `rm:dato:{ordine}` (Luca: si
-    ricorda a chi ha pagato di controllare), `rm:mod:{ordine}` (un
-    moderatore, viste le prove)."""
-    chi = (cb.get("from") or {}).get("id") or 0
-    esito, _, sid = dati.partition(":")
-    if esito not in ("ok", "dato", "mod") or not sid.isdigit():
-        return
-    oid = int(sid)
-    msg = cb.get("message") or {}
-    chat = (msg.get("chat") or {}).get("id")
-
-    async def togli():
-        # via il bottone appena toccato: un secondo tocco non serve
-        if chat:
-            await bot_api("editMessageReplyMarkup", {
-                "chat_id": chat, "message_id": msg.get("message_id"),
-                "reply_markup": {"inline_keyboard": []}})
-    if esito == "dato":
-        con = db()
-        try:
-            r = con.execute("SELECT mittente, dato_il FROM rimborsi_mittente "
-                            "WHERE ordine_id=?", (oid,)).fetchone()
-            if not r or int(r[0]) != int(chi):
-                return
-            if not r[1]:
-                con.execute("UPDATE rimborsi_mittente SET dato_il=? WHERE "
-                            "ordine_id=?", (int(time.time()), oid))
-                con.commit()
-        except sqlite3.OperationalError:
-            return
-        finally:
-            con.close()
-        await togli()
-        return await _avvisa_rimborso_mittente(oid, solo_chi_paga=True)
-    if esito == "mod" and not e_admin(chi):
-        return
-    esito_r = await _euro_riavuti(oid, chi, esito == "mod")
-    if esito_r.get("ok") or esito_r.get("stato") in ("refund", "refunded"):
-        await togli()
-
-
-@app.post("/api/orders/{ordine_id}/euro-riavuti")
-async def euro_riavuti(ordine_id: int, x_tg_init_data: str = Header(""),
-                       barattolo_sessione: str = Cookie("")):
-    """Lo stesso «Ho riavuto gli euro», dalla pagina dell'ordine."""
-    user = verifica_utente(x_tg_init_data, barattolo_sessione)
-    esito = await _euro_riavuti(ordine_id, user["id"], False)
-    if not (esito.get("ok") or esito.get("stato") in ("refund", "refunded")):
-        raise HTTPException(400, "Operazione non permessa")
-    return {"ok": True, "stato": esito.get("stato", "refund")}
 
 
 def _via_euro_cambia(momento: str, dettaglio: str) -> bool:
@@ -26803,9 +26571,6 @@ async def gestisci_callback(cb: dict):
     if azione == "lp":
         # il link di pagamento: «⛔ Ferma» sulle 72 ore (moderatori)
         return await callback_link_pagamento(cb, token)
-    if azione == "rm":
-        # il rimborso al mittente: «Ho riavuto gli euro» e compagnia
-        return await callback_rimborso_mittente(cb, token)
     if azione == "entra":
         # le figure dell'ingresso dal bot (ENTRA DAL BOT)
         return await callback_ingresso_bot(cb, token)
@@ -52565,8 +52330,7 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
             # LA FATTURA LUNGA RIPRESENTATA A UNO SCAMBIO NUOVO (il primo
             # annullato, Mario riprova): il legame segue lo scambio di adesso
             if giroconto and _lega_via_euro(con, d.get("p2p_ordine"),
-                                            user["id"], mio["id"],
-                                            d.get("euro_giroconto")):
+                                            user["id"], mio["id"]):
                 con.commit()
             con.close()
             # La divisione a ritroso RIAGGIUNGE lo sconto (ago 2026, il
@@ -53118,8 +52882,7 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                      ordine_id))
         # ...e lo scambio che la salda, per gli avvisi a chi paga in euro
         # (25 nov 2026, vedi «GLI AVVISI DI «NON HAI SATS?»»)
-        _lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id,
-                       d.get("euro_giroconto"))
+        _lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)
     if off:
         # Il legame ordine-offerta nella STESSA transazione: nessuna
         # finestra in cui l'uno esiste senza l'altro.
@@ -101326,55 +101089,11 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
         pezzi_v = int(_campo(o, "codici_venditore", 0) or 0)
         codici_n = int(_campo(o, "codici_n", 0) or 0)
 
-        # IL RIMBORSO AL MITTENTE (29 nov 2026, cantiere link-pagamento):
-        # chi ha pagato in euro col giroconto riavra' gli euro da Luca, e i
-        # sats tornano a Luca solo dopo «Ho riavuto gli euro». Prima di
-        # allora l'ordine aspetta in 'refund', e la fattura incollata da
-        # chi ha pagato non conta: i sats non sono suoi.
-        mitt = (_mittente_rimborso(con, o)
-                if o["payout_stato"] != "uscito" and not oc else None)
-        if mitt and not mitt["riavuti"]:
-            if o["stato"] != "refund":
-                con.execute("UPDATE ordini SET stato='refund', aggiornato=? "
-                            "WHERE id=?", (int(time.time()), ordine_id))
-            con.commit()
-            con.close()
-            if mitt["nuovo"]:
-                asyncio.create_task(_avvisa_rimborso_mittente(ordine_id))
-            return {"ok": False, "stato": "refund", "mittente": True}
         bolt11 = ""
         taccuino = {"etichetta": f"Rimborso al compratore sull'ordine "
                                  f"#{ordine_id}"}
         try:
-            if mitt:
-                # ...riavuti: i sats tornano a Luca, al suo Lightning
-                # address. Senza, lo si dice ai moderatori, una volta, e
-                # l'ordine resta in 'refund'.
-                taccuino["etichetta"] = (f"Rimborso al mittente (chi ha "
-                                         f"venduto i sats) sull'ordine "
-                                         f"#{ordine_id}")
-                luca = con.execute("SELECT ln_address FROM utenti WHERE "
-                                   "tg_id=?", (mitt["mittente"],)).fetchone()
-                if luca and luca["ln_address"]:
-                    bolt11 = await invoice_da_ln_address(luca["ln_address"],
-                                                         importo)
-                if not bolt11:
-                    prima = not con.execute(
-                        "SELECT senza_address_il FROM rimborsi_mittente "
-                        "WHERE ordine_id=?", (ordine_id,)).fetchone()[0]
-                    con.execute("UPDATE rimborsi_mittente SET "
-                                "senza_address_il=? WHERE ordine_id=?",
-                                (int(time.time()), ordine_id))
-                    con.commit()
-                    con.close()
-                    if prima:
-                        await notifica_admin(
-                            f"↩️ Ordine #{ordine_id}: rimborso al mittente "
-                            f"fermo, chi ha venduto i sats (tg "
-                            f"{mitt['mittente']}) non ha un Lightning "
-                            f"address che risponde.")
-                    return {"ok": False, "stato": "refund", "mittente": True}
-            elif o["payout_stato"] != "uscito" and not oc:
+            if o["payout_stato"] != "uscito" and not oc:
                 bolt11 = o["invoice_rimborso"]
                 if not bolt11 and c_utente and c_utente["ln_address"]:
                     bolt11 = await invoice_da_ln_address(c_utente["ln_address"],
@@ -101500,13 +101219,12 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
             if annullo:
                 # le parole dell'annullo: il motivo gliel'ha gia' detto
                 # l'avviso di annulla_vendita, qui si dice che i sats
-                # sono partiti (al mittente no: ha riavuto gli euro)
-                if not mitt:
-                    await notifica(o["compratore_id"],
-                                   f"↩️ <b>Rimborso dell'ordine annullato:</b> "
-                                   f"<b>{_fmt_sats(importo)} sats</b> in arrivo nel "
-                                   f"tuo wallet, per intero. ⭐ Com'è andata? Apri "
-                                   f"l'ordine nella Mini App e lascia un feedback.")
+                # sono partiti
+                await notifica(o["compratore_id"],
+                               f"↩️ <b>Rimborso dell'ordine annullato:</b> "
+                               f"<b>{_fmt_sats(importo)} sats</b> in arrivo nel "
+                               f"tuo wallet, per intero. ⭐ Com'è andata? Apri "
+                               f"l'ordine nella Mini App e lascia un feedback.")
                 await notifica(o["venditore_id"],
                                "↩️ Ordine annullato: i sats sono tornati per "
                                "intero all'acquirente.")
@@ -101531,16 +101249,6 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                                _msg_meno_spese_venditore(spese_rese, True)
                                + ("\n\n" + _coda_magazzino(magazzino)
                                   if magazzino else ""))
-            elif mitt:
-                # al mittente: chi ha pagato ha gia' riavuto gli euro (l'ha
-                # detto lui), e Luca vede i sats arrivare nel suo wallet
-                await notifica(o["venditore_id"],
-                               "⚖️ La disputa è stata risolta a favore dell'acquirente: "
-                               "i sats gli sono stati rimborsati e l'annuncio è tornato "
-                               "in vetrina. ⭐ Puoi lasciare un feedback dall'ordine "
-                               "nella Mini App."
-                               + ("\n\n" + _coda_magazzino(magazzino)
-                                  if magazzino else ""))
             else:
                 await notifica(o["compratore_id"],
                                f"↩️ <b>Disputa risolta a tuo favore:</b> il rimborso di "
@@ -101561,19 +101269,6 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                 f"{_fmt_sats(importo)} sats. Restano {{aperti}} ordini aperti.")
             return {"ok": True, "stato": "refunded"}
 
-        if mitt:
-            # IL MITTENTE NON E' STATO PAGATO (29 nov 2026): il Lightning
-            # address di Luca non ha dato una fattura buona. Niente frasi a chi ha
-            # pagato (ha gia' riavuto gli euro): i moderatori lo sanno, e
-            # il loro «✅ Euro ridati» riprova.
-            con.execute("UPDATE ordini SET stato='refund', aggiornato=? "
-                        "WHERE id=?", (int(time.time()), ordine_id))
-            con.commit()
-            con.close()
-            await notifica_admin(
-                f"↩️ Ordine #{ordine_id}: il rimborso al mittente (tg "
-                f"{mitt['mittente']}) non è partito. «✅ Euro ridati» riprova.")
-            return {"ok": False, "stato": "refund", "mittente": True}
         # Nessun metodo di rimborso disponibile: si mette in attesa
         primo_giro = o["stato"] != "refund"
         # Il gemello del ritentativo di `_sblocca_sats`, stesse ragioni
@@ -104878,8 +104573,7 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
     # mette nel pacco, solo alle due parti
     premi_di_ordini(con, righe, user["id"])
     # IL LINK DI PAGAMENTO (29 nov 2026): l'ora in cui partono i sats di
-    # un ordine nelle 72 ore, e a chi ha pagato in euro il rimborso al
-    # mittente (chi glieli ridà, quanti, se ha gia' detto «riavuti»)
+    # un ordine nelle 72 ore
     link_di_ordini(con, righe, user["id"])
     con.close()
     for r in righe:

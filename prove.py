@@ -5533,12 +5533,10 @@ def ambiente_in_pagamento(notifica=None, commissione=0):
             # prova vera e' `prove_incasso_annuncio`
             "swap_auto_per": lambda t: False,
             "incasso_ln_ordine": lambda *a, **k: "ln",
-            # ...e (29 nov 2026, link-pagamento) le 72 ore e il rimborso al
-            # mittente: sui banchi nessun ordine e' pagato col giroconto,
-            # quindi niente attesa e il rimborso di sempre. Quelli veri li
-            # gira `prove_link_pagamento`, su un database vero.
+            # ...e (29 nov 2026, link-pagamento) le 72 ore: sui banchi
+            # nessun ordine e' pagato col giroconto, quindi niente attesa.
+            # Quelle vere le gira `prove_link_pagamento`, su un database vero.
             "_attesa_link": lambda *a, **k: (0, False),
-            "_mittente_rimborso": lambda *a, **k: None,
             **ambiente_altra_cassaforte()}
 
 
@@ -156848,9 +156846,6 @@ def prove_annullo_venditore():
                "PAGATO": "pagato", "NON_PAGATO": "non_pagato",
                "INCERTO": "incerto", "NON_CHIESTO": "non_chiesto",
                "OCCUPATO": "occupato", "LnbitsMuto": type("LnbitsMuto", (Exception,), {}),
-               # (29 nov 2026) il rimborso al mittente: qui nessun ordine
-               # e' pagato col giroconto, il rimborso e' quello di sempre
-               "_mittente_rimborso": lambda *a, **k: None,
                "_lucchetti_ordine": defaultdict(asyncio.Lock)}
 
         async def _congela(*a, **k):
@@ -218779,9 +218774,7 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
     # Andrea: chi paga in euro «non deve neanche sapere che cos'e' la scheda
     # peer-to-peer». Le quattro frasi le ha approvate lui il 25 nov sera.
     con, amb = _banco_eventi_p2p()
-    # (29 nov 2026) `_euro_detti`: la cifra mandata, che `_lega_via_euro`
-    # ora scrive accanto al legame (il rimborso al mittente)
-    for f in ("_tabella_via_euro", "_euro_detti", "_lega_via_euro", "_ordine_via_euro",
+    for f in ("_tabella_via_euro", "_lega_via_euro", "_ordine_via_euro",
               "_via_euro_cambia", "_testo_via_euro", "_bottone_via_euro",
               "_sollecito_via_euro"):
         exec(_senza_prosa(pezzo(f)), amb)
@@ -218910,9 +218903,7 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
     # e per il bottone, sugli eventi e sul recapito
     prova("i fili: il deposito porta lo scambio, il server lo lega (anche alla "
           "fattura ripresentata), le frasi e il bottone lo leggono", True,
-          # (29 nov 2026) con la cifra mandata in coda, per il rimborso al mittente
-          srv.count('_lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id,\n'
-                    '                       d.get("euro_giroconto"))') == 1
+          srv.count('_lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)') == 1
           and 'if giroconto and _lega_via_euro(con, d.get("p2p_ordine"),' in srv
           and 'via_euro = _testo_via_euro(' in pezzo("_avvisi_evento_p2p")
           and "bottoni[tg] = _bottone_via_euro(n_ve)" in pezzo("_manda_evento_p2p")
@@ -218941,8 +218932,8 @@ def prove_link_pagamento():
     annuncio; chi paga con lo Sbaratto («Non hai sats?») e compra da chi ha
     meno di LINK_PAGAMENTO_VENDITE_FIDATE vendite concluse fa aspettare i
     sats LINK_PAGAMENTO_ATTESA_ORE dopo la conferma, coi moderatori che
-    possono fermarli; il rimborso torna al mittente (Luca ridà gli euro,
-    i sats tornano a lui dopo «Ho riavuto gli euro»). Le funzioni sono
+    possono fermarli; il rimborso resta in sats, e il foglio lo dice.
+    Le funzioni sono
     quelle VERE, su un database in memoria; ogni regola ha la sua
     controprova: la stessa funzione rotta apposta, che deve dire altro."""
     print("\n[il link e il QR di pagamento]")
@@ -218982,7 +218973,7 @@ def prove_link_pagamento():
            "LINK_PAGAMENTO_VENDITE_FIDATE": 3, "LINK_PAGAMENTO_ATTESA_ORE": 72}
     for nome in ("_campo", "_tabelle_link_pagamento", "_vendite_concluse",
                  "_pagato_col_giroconto", "_attesa_link", "_in_attesa_link",
-                 "_mittente_rimborso", "link_di_ordini", "_euro_frase"):
+                 "link_di_ordini"):
         exec(pezzo(nome), amb)
 
     def ordine(oid, stato="shipped", venditore=20, compratore=10, **altro):
@@ -219151,144 +219142,34 @@ def prove_link_pagamento():
     asyncio.run(cb["callback_link_pagamento"]({"from": {"id": 999}}, "ferma:41"))
     prova("...e il tocco conta solo se e' di un moderatore", [41], fermati)
 
-    # --- IL RIMBORSO AL MITTENTE --------------------------------------------
-    mr = amb["_mittente_rimborso"]
-    con.execute("INSERT INTO utenti VALUES(50, 'Luca', 'luca@wallet.it')")
-    o51 = ordine(51)
-    prova("ordine pagato in sats: il rimborso di sempre", None, mr(con, o51))
-    giroconto(51, "scambio-51")
-    con.execute("INSERT INTO via_euro_scambi VALUES('scambio-51', 10, 51, 1, '42')")
-    con.execute("INSERT INTO p2p_scambi VALUES('scambio-51', 50)")
-    prova("pagato con lo Sbaratto, Luca e' uno dei nostri: al mittente, con "
-          "la cifra detta", {"mittente": 50, "euro": "42", "riavuti": 0, "nuovo": True},
-          mr(con, o51))
-    prova("...la seconda volta la stessa riga, non piu' nuova", False,
-          mr(con, o51)["nuovo"])
-    o52 = ordine(52)
-    giroconto(52, "scambio-52")
-    con.execute("INSERT INTO p2p_scambi VALUES('scambio-52', 0)")
-    o53 = ordine(53, spese_rese_sats=500)
-    giroconto(53, "scambio-51")
-    o54 = ordine(54, cassaforte="onchain")
-    giroconto(54, "scambio-51")
-    prova("Luca di un altro client, rimborso meno le spese, on-chain: il "
-          "rimborso di sempre", [None, None, None],
-          [mr(con, o52), mr(con, o53), mr(con, o54)])
-    sb = rotta(pezzo("_mittente_rimborso"), "if luca <= 0 or ", "if ", "_mittente_rimborso")
-    prova("controprova: senza la guardia «uno dei nostri» il mittente "
-          "sarebbe l'id 0", 0, (sb(con, o52) or {}).get("mittente"))
-
-    # la cassa vera, fino al pagamento
-    mand, pagate, ammin = [], [], []
-
-    async def _avv(oid, solo_chi_paga=False):
-        mand.append(oid)
-
-    async def _address(addr, importo):
-        return "" if addr == "vuoto" else f"lnbc-{addr}-{importo}"
-
-    async def _paga(bolt11, importo, taccuino, cassaforte="", riga=None):
-        pagate.append((bolt11, importo, riga))
-        return "occupato"
-
-    async def _admin(testo, *a, **k):
-        ammin.append(testo)
-    rim = {**amb, "_lucchetti_ordine": _dd(asyncio.Lock), "asyncio": asyncio,
-           "_avvisa_rimborso_mittente": _avv, "invoice_da_ln_address": _address,
-           "paga_venditore": _paga, "notifica_admin": _admin,
-           "importo_rimborso": lambda o: 1000, "_cassaforte_uscita": lambda o: "nodo",
-           "_onchain_uscita_fatta": lambda *a: None, "LnbitsMuto": type("M", (Exception,), {}),
-           "OCCUPATO": "occupato", "PAGATO": "pagato", "NON_PAGATO": "non_pagato",
-           "INCERTO": "incerto", "NON_CHIESTO": "non_chiesto"}
-    exec(pezzo_async("_rimborsa_compratore"), rim)
-    con.execute("DELETE FROM rimborsi_mittente")
-    ordine(51, stato="dispute", disputata=1, invoice_rimborso="lnbc-di-chi-paga")
-
-    async def rimborsa(oid):
-        r = await rim["_rimborsa_compratore"](oid)
-        await asyncio.sleep(0)
-        return r
-    r1 = asyncio.run(rimborsa(51))
-    prova("rimborso deciso: l'ordine aspetta in 'refund', parte la frase a "
-          "Luca e a chi ha pagato, e NESSUN pagamento (nemmeno alla fattura "
-          "incollata)", ({"ok": False, "stato": "refund", "mittente": True},
-                         "refund", [51], []),
-          (r1, con.execute("SELECT stato FROM ordini WHERE id=51").fetchone()[0],
-           mand, pagate))
-    asyncio.run(rimborsa(51))
-    prova("...ripetuto non riparla", [51], mand)
-    con.execute("UPDATE rimborsi_mittente SET riavuti_il=1 WHERE ordine_id=51")
-    asyncio.run(rimborsa(51))
-    prova("dopo «Ho riavuto gli euro» i sats vanno al Lightning address di "
-          "Luca, dall'uscita unica sulla riga del compratore",
-          [("lnbc-luca@wallet.it-1000", 1000, ("ordini", 51, "compratore"))], pagate)
-    con.execute("UPDATE utenti SET ln_address='' WHERE tg_id=50")
-    pagate.clear()
-    asyncio.run(rimborsa(51))
-    asyncio.run(rimborsa(51))
-    prova("...senza il suo Lightning address non si paga niente, e i "
-          "moderatori lo sanno una volta sola", ([], 1), (pagate, len(ammin)))
-    sb = rotta(pezzo_async("_rimborsa_compratore"), "if mitt and not mitt[\"riavuti\"]:", "if False:", "_rimborsa_compratore", rim)
-    con.execute("UPDATE utenti SET ln_address='luca@wallet.it' WHERE tg_id=50")
-    con.execute("UPDATE rimborsi_mittente SET riavuti_il=0 WHERE ordine_id=51")
-    pagate.clear()
-    asyncio.run(sb(51))
-    prova("controprova: senza l'attesa di «riavuti» Luca sarebbe pagato "
-          "prima che chi ha pagato riabbia gli euro", 1, len(pagate))
-
-    # «Ho riavuto gli euro»: solo chi ha pagato, o un moderatore
-    chiamate = []
-
-    async def _rc(oid):
-        chiamate.append(oid)
-        return {"ok": False, "stato": "refund"}
-    eu = {**amb, "_rimborsa_compratore": _rc}
-    exec("async " + pezzo("_euro_riavuti"), eu)
-    con.execute("UPDATE ordini SET stato='refund' WHERE id=51")
-    prova("«Ho riavuto gli euro» di un estraneo non conta, di chi ha pagato si'",
-          ([{"ok": False}], [51], True),
-          ([asyncio.run(eu["_euro_riavuti"](51, 77, False))],
-           (asyncio.run(eu["_euro_riavuti"](51, 10, False)), chiamate)[1],
-           bool(con.execute("SELECT riavuti_il FROM rimborsi_mittente WHERE "
-                            "ordine_id=51").fetchone()[0])))
-    con.execute("UPDATE rimborsi_mittente SET riavuti_il=0 WHERE ordine_id=51")
-    asyncio.run(eu["_euro_riavuti"](51, 999, True))
-    prova("...e il «✅ Euro ridati» del moderatore vale come il suo",
-          (999, [51, 51]), (con.execute("SELECT riavuti_da FROM rimborsi_mittente "
-                                        "WHERE ordine_id=51").fetchone()[0], chiamate))
-
     # la pagina dell'ordine
     righe = [{"id": 51, "stato": "refund", "compratore_id": 10},
-             {"id": 7, "stato": "confirmed", "compratore_id": 10}]
+             {"id": 7, "stato": "confirmed", "compratore_id": 10},
+             {"id": 41, "stato": "dispute", "compratore_id": 10}]
     con.execute("INSERT OR REPLACE INTO link_attese(ordine_id, paga_dopo) "
                 "VALUES(7, ?)", (int(time.time()) + 999,))
-    con.execute("UPDATE rimborsi_mittente SET riavuti_il=0 WHERE ordine_id=51")
     amb["link_di_ordini"](con, righe, 10)
-    prova("la lista: a chi ha pagato il rimborso al mittente, e l'ora dei "
-          "sats in attesa", (True, "Luca", "42", True),
-          (righe[0].get("rimborso_mittente", {}).get("riavuti") is False,
-           righe[0]["rimborso_mittente"]["nome"], righe[0]["rimborso_mittente"]["euro"],
-           righe[1]["attesa_link"] > 0))
-    altri = [{"id": 51, "stato": "refund", "compratore_id": 10}]
-    amb["link_di_ordini"](con, altri, 20)
-    prova("...e chi vende il rimborso al mittente non lo vede", False,
-          "rimborso_mittente" in altri[0])
+    prova("la lista: l'ora dei sats in attesa solo sull'ordine 'confirmed' "
+          "che aspetta", [0, True, 0],
+          [righe[0]["attesa_link"], righe[1]["attesa_link"] > 0,
+           righe[2]["attesa_link"]])
 
     # --- LE SCRITTE APPROVATE E IL CLIENT -------------------------------------
     mini = open("miniapp.html", encoding="utf-8").read()
-    prova("le scritte di Andrea, parola per parola", [True] * 7,
+    prova("le scritte di Andrea, parola per parola", [True] * 5,
           ["✅ {cliente} ha confermato. I sats ti arrivano il " in srv
            and "aspettano {int(LINK_PAGAMENTO_ATTESA_ORE)} ore." in srv,
            "⏳ Ordine #{ordine_id}: i sats a {venditore} partono il " in srv,
-           "↩️ L'acquisto pagato con i tuoi sats è stato annullato. Ridai " in srv,
-           "↩️ Ti rimborsiamo: {nome_luca} ti ridà {euro} sullo stesso conto " in srv,
            "Chi apre il link o inquadra il QR vede questo annuncio e può pagare in euro, anche senza sats. Tu ricevi i sats quando conferma." in mini,
            all(t in mini for t in (">Copia il link<", ">Condividi<", ">Scarica il QR<",
-                                     "🔗 Link e QR di pagamento", ">Ho riavuto gli euro<")),
+                                     "🔗 Link e QR di pagamento")),
            "I sats ti arrivano il ${d.getDate()} ${mesi[d.getMonth()]} alle ${ora}: per i primi pagamenti in euro si aspettano 72 ore." in mini])
-    prova("niente ok del moderatore e niente riga sui bitcoin (decisioni di "
-          "Andrea, 29 nov sera), niente causale", [False] * 4,
+    prova("niente ok del moderatore, niente riga sui bitcoin, niente rimborso "
+          "al mittente (decisioni di Andrea, 29 nov sera), niente causale",
+          [False] * 7,
           ["Chiedi l'ok" in mini, "link_venditori" in srv,
+           "rimborsi_mittente" in srv, "euro-riavuti" in srv,
+           "Ho riavuto gli euro" in mini,
            "Paghi in euro una persona che vende bitcoin" in mini,
            "Causale" in _fn_js(mini, "function renderLinkPagamento(){")])
     tasto = _fn_js(mini, "function linkPagamentoTasto(l, asta, esa){")
@@ -219301,6 +219182,12 @@ def prove_link_pagamento():
           True, "disegnaQr(q, urlAnnuncioCondiviso(l), 'Byte')"
           in _fn_js(mini, "function renderLinkPagamento(){")
           and "condividiLink(urlAnnuncioCondiviso(l)," in mini)
+    ve = _fn_js(mini, "function renderViaEuro(){")
+    prova("il foglio dello Sbaratto dice che il rimborso e' in sats (la riga "
+          "approvata da Andrea, 29 nov 22:25), prima dei metodi", True,
+          "Se c\\'è un rimborso, ti arriva tutto in sats, non in '" in ve
+          and "(o.fiat === 'CHF' ? 'franchi' : 'euro') + '.</div>'" in ve
+          and ve.index("ti arriva tutto in sats") < ve.index("+ metodi"))
     prova("il foglio si chiude con gli altri", True,
           "el('linkPagSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){"))
     cfg = open("config_esempio.py", encoding="utf-8").read()
