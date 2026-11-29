@@ -1072,3 +1072,9 @@ frase: Le tendine dei post nei canali Telegram diventano vere tendine: «Info di
 dove: I canali Telegram di Barattolo, sotto ogni nuovo annuncio, ordine P2P e richiesta di Cerco.
 leva: POST_CANALI_RICH (accesa di serie)
 pubblico: sì
+
+## 2026-11-29 · falso-annullo
+frase: Chi paga gli euro da un conto (bonifico, Revolut, Satispay, Wise, PayPal, TWINT) trova nei dati la causale col codice dello scambio, da copiare con un tocco. Chi vende, prima di liberare i sats, legge di controllare la causale, che non sia un pagamento con carta e che il nome di chi ha pagato torni con lo scambio.
+dove: La pagina dello scambio P2P (Lightning e on-chain) e «Non hai sats?»: il riquadro dei dati di chi paga e la conferma «Liberi i sats?».
+leva: nessuna
+pubblico: no

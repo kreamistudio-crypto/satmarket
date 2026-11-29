@@ -362,6 +362,8 @@ La mappa del ritiro a mano: nel mercatino, in fondo alla barra di ricerca, il to
 
 Revolut: chi riceve gli euro su Revolut sceglie come, con tre bottoni nel modulo del recapito: RevTag (di serie), numero di telefono, oppure IBAN con l'intestatario.
 
+La causale col codice dello scambio (dal 29 novembre 2026): quando si paga da un conto (bonifico, bonifico istantaneo, Revolut, Satispay, Wise, PayPal, TWINT), nei dati di chi vende c'è la riga «Causale:» col codice dello scambio (le prime 8 cifre del suo numero; negli scambi on-chain il numero intero), da copiare con «Copia» e mettere nel pagamento. Se chi vende ha scritto una causale sua, vale la sua. Il codice non contiene parole come «bitcoin», apposta. Prima di liberare i sats, chi vende legge: «Controlla che sia un trasferimento da conto con causale …, non un pagamento con carta: quello si può annullare dopo. Se il nome di chi ti ha pagato non torna con lo scambio, non liberare e apri una disputa.» Il consiglio per chi vende: libera solo quando vedi gli euro arrivati sul conto, e se qualcosa non torna apri una disputa prima di liberare; dopo, i sats non tornano indietro.
+
 Se chi vende chiede di annullare uno scambio coi sats già in garanzia, chi compra non è obbligato ad accettare: se ha già mandato gli euro o li vuole mandare, ha ancora «Ho inviato gli euro», e può aprire una disputa.
 
 <!-- pezzo libro-044 | libro -->
@@ -3023,3 +3025,11 @@ frase: Le tendine dei post nei canali Telegram diventano vere tendine: «Info di
 dove: I canali Telegram di Barattolo, sotto ogni nuovo annuncio, ordine P2P e richiesta di Cerco.
 leva: POST_CANALI_RICH (accesa di serie)
 pubblico: sì
+
+<!-- pezzo novita-173 | novita -->
+## Novità · 2026-11-29 · falso-annullo
+
+frase: Chi paga gli euro da un conto (bonifico, Revolut, Satispay, Wise, PayPal, TWINT) trova nei dati la causale col codice dello scambio, da copiare con un tocco. Chi vende, prima di liberare i sats, legge di controllare la causale, che non sia un pagamento con carta e che il nome di chi ha pagato torni con lo scambio.
+dove: La pagina dello scambio P2P (Lightning e on-chain) e «Non hai sats?»: il riquadro dei dati di chi paga e la conferma «Liberi i sats?».
+leva: nessuna
+pubblico: no
