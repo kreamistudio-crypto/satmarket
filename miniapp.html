@@ -11600,7 +11600,8 @@
      li' il deposito non e' l'escrow di un acquisto ma la garanzia di
      uno scambio fra due persone. */
   .trust-note.nota-punto,.trust-note.nota-savers,
-  .trust-note.nota-promessa,.trust-note.nota-scambio{background:var(--chip-bg);color:var(--ink)}
+  .trust-note.nota-promessa,.trust-note.nota-scambio,
+  .trust-note.nota-cerco{background:var(--chip-bg);color:var(--ink)}
   /* LE DUE PROMESSE DEL NEGOZIO, sotto «In vetrina in questo
      negozio» (ago 2026, decisione di Andrea). NEUTRE e non verdi: il
      verde e' il registro della FIDUCIA — il deposito di garanzia — e
@@ -45461,6 +45462,14 @@ function cardRichiesta(r){
       ${piede}
     </div>`;
 }
+/* L'INVITO A PROCURARSELO (30 nov 2026, idea e testo di Andrea): chi
+   guarda le richieste degli altri pensa «io non ce l'ho» e passa oltre.
+   Ma chi cerca paga in sats: comprare la cosa altrove, in euro, e
+   spedirgliela e' un modo di mettere da parte sats. La riga sta sotto
+   «Cercano», dove si tocca «Offri», e la vedono tutti. NEUTRA e non
+   verde: il verde e' il registro del deposito di garanzia. Niente
+   «guadagna»: il margine dipende dal prezzo, il pagamento in sats no. */
+const CERCO_PROCURATELO = `<div class="trust-note nota-cerco" style="margin:10px 0 0">💡 <span>Non serve averlo già: compralo dove vuoi, spediscilo a chi lo cerca e ti paga in sats.</span></div>`;
 function renderCerco(){
   const box = el('cercoCorpo');
   if (!box) return;
@@ -45472,6 +45481,7 @@ function renderCerco(){
     ${mie.length ? `<div class="section-label" style="padding:22px 0 0">Le tue richieste</div>
       <div class="cerco-lista">${mie.map(cardRichiesta).join('')}</div>` : ''}
     <div class="section-label" style="padding:22px 0 0">Cercano</div>
+    ${CERCO_PROCURATELO}
     ${altre.length ? `<div class="cerco-lista">${altre.map(cardRichiesta).join('')}</div>`
       : '<div class="hint" style="margin-top:8px">Nessuna richiesta aperta, per ora.</div>'}
     <div class="cerco-muto"><span>🔕 Non avvisarmi delle richieste</span>

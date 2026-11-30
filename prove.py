@@ -208465,6 +208465,13 @@ def prove_richieste():
            'role="switch"' in _rc and "mutoRichieste(" in _rc,
            'type="checkbox"' in _rc,
            "cercoBudgetSegue();" in mini[mini.index("function setValuta(v){"):][:6000]])
+    # (30 nov 2026, Andrea) l'invito a procurarselo: sotto «Cercano», per
+    # tutti, NEUTRO (il verde e' del deposito di garanzia)
+    prova("Cerco: l'invito a procurarselo sta sotto «Cercano», neutro",
+          [True, True, True],
+          ['Cercano</div>\n    ${CERCO_PROCURATELO}' in _rc,
+           'class="trust-note nota-cerco"' in mini,
+           ".trust-note.nota-cerco{background:var(--chip-bg);color:var(--ink)}" in mini])
     # (25 nov 2026 sera) i due riquadri restano anche senza occasioni
     prova("Offerte e Sconti sempre in vista, fuori dal barattolo", True,
           "const vive = vistaBarattolo ? [] : OCCASIONI;" in mini)
