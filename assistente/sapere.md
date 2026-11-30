@@ -360,6 +360,16 @@ La privacy dello Swap, cioè chi vede cosa:
 - Payjoin: nello Swap non si usa. Da Lightning a bitcoin la transazione verso il tuo indirizzo la prepara il tuo telefono per lo swap, e non sa fare Payjoin: se incolli un link Payjoin («bitcoin:…?pj=…») l'app tiene solo l'indirizzo e i bitcoin arrivano lì con una transazione normale. Da bitcoin a Lightning l'indirizzo del servizio non accetta Payjoin, quindi anche il tuo wallet manda una transazione normale.
 - Il consiglio di sempre: un indirizzo nuovo per ogni swap, in un wallet di cui solo tu hai le chiavi.
 
+La chiave di recupero dello Swap (quella che sul sito di SATS Routing si chiama «rescue key» o «chiave di recupero»):
+- C'è, ma non è un file da scaricare: sono le 12 parole del tuo wallet on-chain di Barattolo. Ogni swap prende da quelle parole una chiave sua, sempre nuova, con lo stesso schema del sito di SATS Routing. Le parole nascono nel tuo telefono e non escono mai: a SATS Routing va solo la parte pubblica, a Barattolo niente. La loro copia è quella del wallet: cifrata nel cloud di Telegram e/o sui relay Nostr.
+- Dove si guardano: Profilo → «₿ On-chain» → «Mostra le 12 parole». Nello Swap non si mostrano più (dal 2 novembre 2026): stanno solo lì.
+- Se uno swap da bitcoin a Lightning non riesce o scade dopo che hai mandato i bitcoin, i bitcoin tornano a te: l'app ti chiede dove rimandarli («Rimanda a questo indirizzo») e li riprende da sola, prima d'accordo col servizio e, se il servizio non collabora, alla scadenza scritta nello swap (fino ad allora dice «I bitcoin tornano a te alla scadenza: ci penso io, apri l'app ogni tanto»). Le firme le fa il tuo telefono con le tue parole: nessuno deve fidarsi di Barattolo.
+- Se uno swap da Lightning a bitcoin non riesce, nessun sats si muove: la fattura Lightning non viene incassata e i sats restano nel tuo wallet.
+- Hai cambiato telefono o browser? Profilo → «₿ On-chain» → «Ritrova i miei swap»: con le stesse 12 parole l'app chiede a SATS Routing gli swap nati da loro e li riporta in lista, compresi quelli da rimborsare.
+- Le stesse 12 parole funzionano anche nella pagina «Rescue» del sito di SATS Routing, quindi uno swap si ritrova anche senza Barattolo.
+- Gli swap nati prima del 29 ottobre 2026 avevano 12 parole loro: stanno nello stesso posto del Profilo, sotto «Le parole degli swap di prima».
+- Non dare mai le 12 parole a nessuno, nemmeno allo staff: servono solo a te.
+
 # La Caccia a Tappo (il gioco)
 
 La Caccia a Tappo è il gioco di Barattolo (se nelle REGOLAZIONI del pannello «Caccia a Tappo (il gioco)» è accesa). Si apre dal Profilo → «Livello e recensioni» → «🔩 Caccia a Tappo», e funziona uguale nella Mini App di Telegram, nell'app e sul sito.
