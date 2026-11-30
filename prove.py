@@ -208360,6 +208360,49 @@ def prove_richieste():
            "if (r.categoria !== CATEGORIA_BUONI) return;" in _co,
            "!consegne.some(c => c.checked)" in _co,
            "if (!foto || await jpegVuoto(foto)) return;" in _co])
+    # (30 nov 2026, dal telefono di Andrea) la foto di serie dice il
+    # titolo del form, non la richiesta col suo «Cerco»; e lo segue quando
+    # chi vende lo ritocca, finche' e' ancora la foto di serie sola
+    prova("la foto di serie si disegna col titolo del form (ripulito), non con la richiesta",
+          [True, False],
+          ["const foto = fotoDiSerieBuono((el('sellTitle')?.value || '').trim()\n"
+           "                                || titoloDaRichiesta(r.testo));" in _co,
+           "fotoDiSerieBuono(r.testo)" in mini])
+    _fs = mini[mini.index("let fotoTitoloTimer = 0;"):]
+    _fs = _fs[:_fs.index("\n}\n") + 3]
+    _js = ("let pend = null, disegni = [], rese = 0;\n"
+           "const setTimeout = f => { pend = f; return 1; }, clearTimeout = () => {};\n"
+           "const titolo = {value: ''};\nconst el = id => id === 'sellTitle' ? titolo : null;\n"
+           "const fotoDiSerieBuono = t => { disegni.push(t); return 'FOTO:' + t; };\n"
+           "const jpegVuoto = async () => false;\n"
+           "const renderFotoPreview = () => { rese++; };\n"
+           "let offertaRichiesta = {id: 1}, offertaPosata = {foto: 'SERIE'}, sellFoto = ['SERIE'];\n"
+           + _fs +
+           "(async () => {\n"
+           "  const R = {};\n"
+           "  titolo.value = 'Buono Amazon 350€'; fotoBuonoSegueTitolo(); await pend();\n"
+           "  R.segue = [sellFoto.slice(), offertaPosata.foto, rese];\n"
+           "  sellFoto.push('VERA'); titolo.value = 'Altro'; fotoBuonoSegueTitolo(); await pend();\n"
+           "  R.conVera = sellFoto.slice();\n"
+           "  sellFoto = ['MIA']; fotoBuonoSegueTitolo(); await pend();\n"
+           "  R.mia = sellFoto.slice();\n"
+           "  sellFoto = [offertaPosata.foto]; titolo.value = '  '; fotoBuonoSegueTitolo(); await pend();\n"
+           "  R.vuoto = disegni.length;\n"
+           "  offertaRichiesta = null; titolo.value = 'Zeta'; fotoBuonoSegueTitolo(); await pend();\n"
+           "  R.uscito = disegni.length;\n"
+           "  console.log(JSON.stringify(R));\n"
+           "})();\n")
+    _r = _node_banco(_js)
+    if _r is None:
+        salta("la foto che segue il titolo in node", "node non c'e'")
+    else:
+        prova("...e segue il titolo ritoccato, ma solo finche' e' la foto di serie sola",
+              [[["FOTO:Buono Amazon 350€"], "FOTO:Buono Amazon 350€", 1],
+               ["FOTO:Buono Amazon 350€", "VERA"], ["MIA"], 1, 1],
+              [_r.get("segue"), _r.get("conVera"), _r.get("mia"), _r.get("vuoto"),
+               _r.get("uscito")])
+    prova("...lanciata dal campo del titolo", True,
+          "el('sellTitle')?.addEventListener('input', fotoBuonoSegueTitolo);" in mini)
     # (26 nov 2026) il titolo e' l'oggetto, non la domanda
     _tr = mini[mini.index("function titoloDaRichiesta("):]
     _tr = _tr[:_tr.index("\n}\n") + 3]

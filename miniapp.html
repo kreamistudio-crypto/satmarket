@@ -45657,7 +45657,13 @@ async function compilaOffertaRichiesta(r){
     offertaPosata.dig = true;
   } else if (prima.dig && el('sellConsDig')?.checked) offertaPosata.dig = true;
   if (sellFoto.length || (fotoAttuali && fotoAttuali.length)) return;
-  const foto = fotoDiSerieBuono(r.testo);
+  /* LA FOTO DICE QUEL CHE DICE IL TITOLO (30 nov 2026, dal telefono di
+     Andrea): disegnata col testo della richiesta, la tessera diceva
+     «Cerco buono Amazon 350€ 10% a mio favore» sopra un titolo gia'
+     ripulito. Ora il titolo del form, e se resta vuoto quello ripulito;
+     e quando chi vende lo ritocca la foto lo segue (fotoBuonoSegueTitolo) */
+  const foto = fotoDiSerieBuono((el('sellTitle')?.value || '').trim()
+                                || titoloDaRichiesta(r.testo));
   /* un telefono che non sa disegnare nella tela da' un JPEG piatto: meglio
      niente foto (resta il riquadro «aggiungi») che un rettangolo nero */
   if (!foto || await jpegVuoto(foto)) return;
@@ -45666,6 +45672,32 @@ async function compilaOffertaRichiesta(r){
   offertaPosata.foto = foto;
   renderFotoPreview();
 }
+/* ...e la segue anche dopo (30 nov 2026): chi vende toglie dal titolo
+   «10% a mio favore» — la condizione di chi cerca, che detta da chi
+   vende si legge al contrario — e la tessera si ridisegna. SOLO finche'
+   la foto e' ancora quella di serie, sola e messa da qui: una foto vera
+   aggiunta, o quella di serie tolta, e la foto non si tocca piu'. Con
+   un respiro di 400 ms, per non ridisegnare a ogni lettera. */
+let fotoTitoloTimer = 0;
+function fotoBuonoSegueTitolo(){
+  clearTimeout(fotoTitoloTimer);
+  fotoTitoloTimer = setTimeout(async () => {
+    const posata = offertaPosata.foto;
+    const ancoraLei = () => offertaRichiesta && posata && offertaPosata.foto === posata
+      && sellFoto.length === 1 && sellFoto[0] === posata;
+    if (!ancoraLei()) return;
+    const titolo = (el('sellTitle')?.value || '').trim();
+    if (!titolo) return;
+    const foto = fotoDiSerieBuono(titolo);
+    if (!foto || await jpegVuoto(foto)) return;
+    if (!ancoraLei()) return;          // nel frattempo e' cambiato qualcosa
+    sellFoto[0] = foto;
+    offertaPosata.foto = foto;
+    renderFotoPreview();
+  }, 400);
+}
+el('sellTitle')?.addEventListener('input', fotoBuonoSegueTitolo);
+
 /* IL TITOLO E' L'OGGETTO, NON LA DOMANDA (26 nov 2026, Andrea: «cerco
    Mac M1… dovrebbe rimanere il titolo, non la domanda»). Via il «Cerco»
    in testa (e i suoi parenti: cercasi, cerchiamo, compro, vorrei, mi
