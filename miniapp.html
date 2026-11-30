@@ -15328,7 +15328,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '59968a77ec';
+const LINGUA_VER = 'a4af5c8929';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -30408,7 +30408,7 @@ function rigaClassifica(v, mia){
   const rep = `<span class="stars">${'★'.repeat(Math.round(v.media))}</span> `
     + `${v.media.toFixed(2).replace('.', ',')}`
     + `${contaFeedback(v.voti, v.persone)} · `
-    + `<span title="Affari conclusi: vendite più acquisti">🤝 ${fmt(v.affari)}</span>`;
+    + `<span title="Affari conclusi: vendite e acquisti, scambi P2P compresi">🤝 ${fmt(v.affari)}</span>`;
   return `
     <div class="seller"${apre}>
       <div class="cl-pos">${medaglia || v.posizione + '°'}</div>
@@ -30434,8 +30434,8 @@ function renderClassifica(){
   const voci = d.voci || [];
   if (!voci.length){
     box.innerHTML = '<div class="hint">Ancora nessuno in classifica: '
-      + 'ci si entra col primo affare concluso e il primo feedback '
-      + 'ricevuto.</div>';
+      + 'ci si entra col primo affare concluso (anche uno scambio P2P) '
+      + 'e il primo feedback ricevuto.</div>';
     return;
   }
   const viste = voci.filter(v => v.media >= classificaFiltro);
@@ -30493,7 +30493,7 @@ function renderClassifica(){
       affare anche con altri: è il freno contro gli account di comodo.
       Per questo qui le recensioni possono essere meno che nel negozio,
       e salgono da sole quando chi ti ha votato commercia con altri.
-      🤝 sono vendite più acquisti; il negozio conta le sole vendite.</p>
+      🤝 sono vendite e acquisti, scambi P2P compresi; il negozio conta le sole vendite.</p>
     ${spiega}${pillole}
     ${viste.map(v => rigaClassifica(v, false)).join('')}
     ${viste.length ? '' : '<div class="hint">Nessuno con questa media.</div>'}
@@ -49822,9 +49822,14 @@ const SOGLIE_LIV = [0, 50, 200, 800, 3000];
    senza numero non ce l'ha. Lo zero resta fuori come negli altri rami,
    e la nota sul peso c'e' solo se c'e' un acquisto: la regola di chi ha
    soltanto vendite. La coda resta vera, perche' in classifica pesano
-   anche loro. */
+   anche loro.
+   GLI SCAMBI P2P (30 nov 2026, cantiere podio-p2p): nel Podio pesano
+   anche loro — un trentesimo di un ordine della stessa cifra, e i non
+   completati tolgono —, ma
+   non sono XP del Profilo: da allora la coda non dice piu' «lo stesso
+   numero», dice che il P2P ci si aggiunge. */
 const XP_PESO = "Una vendita pesa un po' più di un acquisto dello stesso valore.";
-const XP_CODA = "È lo stesso numero che pesa in classifica.";
+const XP_CODA = "In classifica pesa questo numero, insieme agli scambi P2P.";
 function fraseXp(r){
   const v = (r && r.vendite) || 0, a = (r && r.acquisti) || 0;
   const i = (r && r.inviti) || 0;

@@ -1078,3 +1078,9 @@ frase: Quando gli euro arrivano da un conto (bonifico, Revolut, Satispay, Wise, 
 dove: La pagina dello scambio P2P (Lightning e on-chain) e «Non hai sats?»: la conferma «Liberi i sats?».
 leva: nessuna
 pubblico: no
+
+## 2026-11-30 · podio-p2p
+frase: Nel Podio di Barattolo contano anche gli scambi P2P: uno scambio concluso vale un trentesimo di una vendita del mercatino della stessa cifra (1000 € venduti nel P2P come un terzo di 100 € nel mercatino), uno non completato toglie il triplo, e le recensioni degli scambi contano come le altre.
+dove: Profilo → «Il Podio di Barattolo»; il 🤝 accanto a ogni nome conta anche gli scambi P2P.
+leva: CLASSIFICA_P2P accesa di serie
+pubblico: no
