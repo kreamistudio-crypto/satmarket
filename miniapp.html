@@ -19815,9 +19815,34 @@ document.getElementById('cartello')?.remove();</script>
       <input id="estrGiorni" type="text" inputmode="numeric" autocomplete="off" value="30" style="flex:1">
       <span style="font-weight:800;color:var(--muted)">giorni</span>
     </div>
+    <div id="estrPrezzoRiga" style="display:none">
+      <div class="qta-riga"><span class="qta-lab">Prezzo del biglietto</span></div>
+      <div class="field" style="display:flex;gap:10px;align-items:center">
+        <input id="estrPrezzo" type="text" inputmode="numeric" autocomplete="off" value="0" style="flex:1">
+        <span style="font-weight:800;color:var(--muted)">sats</span>
+      </div>
+      <div style="font-size:12.5px;color:var(--muted);font-weight:600;margin:-4px 0 10px">0 = gratis. Con un prezzo, ogni biglietto si paga dritto al tuo Lightning address (Barattolo non lo tocca e non prende niente), e finché l'estrazione non è fatta l'annuncio non si toglie.</div>
+    </div>
     <div class="field"><textarea id="estrRegole" rows="3" maxlength="600" placeholder="Regolamento (facoltativo): per esempio «spedizione in Italia a mio carico»"></textarea></div>
     <button class="btn orange" style="margin-top:12px" onclick="inviaEstrazione(this)">🎁 Apri l'estrazione</button>
     <button class="btn ghost" onclick="navIndietro()">Annulla</button>
+  </div>
+  <!-- IL BIGLIETTO A PAGAMENTO (30 nov 2026): la fattura la conia il
+       wallet di chi regala; il numero arriva quando il pagamento si vede
+       (preimage del wallet collegato, o LUD-21 col battito). -->
+  <div class="sheet" id="estrPagaSheet" role="dialog" aria-modal="true">
+    <div class="grab"></div>
+    <div class="sheet-testa">
+      <h3>🎟 Il tuo biglietto</h3>
+      <button type="button" class="pacco-x" onclick="navIndietro()"
+              title="Chiudi" aria-label="Chiudi">✕</button>
+    </div>
+    <h3 style="margin:4px 0 8px"><span class="mono" id="estrPagaCifra" style="color:var(--sats)"></span> <span style="font-size:12px;color:var(--muted)">sats</span> a chi regala</h3>
+    <div class="qr" id="estrPagaQr"></div>
+    <div class="invoice" id="estrPagaInvoice" onclick="copiaFatturaBiglietto()" style="cursor:pointer" title="Tocca per copiare"></div>
+    <div style="font-size:11.5px;color:var(--muted);font-weight:600;text-align:center;margin:-8px 0 12px">inquadra il QR col wallet, o tocca la fattura per copiarla</div>
+    <a class="btn ghost" id="estrPagaWallet" href="#" style="display:block;text-align:center;text-decoration:none">⚡ Apri nel wallet</a>
+    <div class="hint" id="estrPagaNota" style="margin-top:8px">Appena il pagamento arriva ricevi il tuo numero, qui e in chat. I sats vanno dritti a chi regala: Barattolo non li tocca.</div>
   </div>
   <div class="sheet" id="rifornisciSheet">
     <div class="grab"></div>
@@ -22905,6 +22930,8 @@ async function loadListings(anonimo){
      di Telegram (vedi `linkDentroTelegram`): assente = server di ieri =
      spenta, e resta quel che c'era */
   if (j.tg_miniapp !== undefined) tgMiniappLink = String(j.tg_miniapp || '');
+  /* il biglietto a pagamento delle estrazioni (30 nov 2026), a leva */
+  if (j.estrazioni_biglietto !== undefined) estrBigliettoAcceso = !!j.estrazioni_biglietto;
   /* L'indirizzo del servizio nascosto, per chi lo vuole COPIARE: il
      giudice suOnion() dice se ci siamo dentro, questo dice QUAL E'.
      Senza (server di ieri, o ONION_HOST vuoto) il cassetto e il
@@ -42133,6 +42160,8 @@ function closeSheet(){
   el('lampoSheet').classList.remove('open');
   el('rifornisciSheet').classList.remove('open');
   el('estrazioneSheet').classList.remove('open');
+  el('estrPagaSheet').classList.remove('open');
+  fermaBattitoBiglietto();
   el('scortaSheet').classList.remove('open');
   el('spedStdSheet').classList.remove('open');
   el('mmSheet').classList.remove('open');
@@ -62120,6 +62149,7 @@ function codiceEstrazionePer(id){
   return '';
 }
 let estrAnnuncio = 0, estrModo = 'link', estrCorrente = null;
+let estrBigliettoAcceso = false, estrPagamento = null, estrPagaBattito = null;
 const ESTR_MODO_NOTA = {
   link: 'Ti diamo un link solo per questa estrazione: partecipa chi lo apre e preme «Partecipo», già iscritto o nuovo. Chi è nuovo diventa anche tuo invitato.',
   inviti: 'Partecipa chi si iscrive a Barattolo col tuo link d\'invito di sempre, da adesso alla chiusura. Gli iscritti di prima non contano.'
@@ -62130,6 +62160,8 @@ function estrScegliModo(m){
   document.querySelectorAll('#estrModo button').forEach(b =>
     b.classList.toggle('on', b.dataset.modo === estrModo));
   el('estrModoNota').textContent = ESTR_MODO_NOTA[estrModo];
+  el('estrPrezzoRiga').style.display =
+    (estrBigliettoAcceso && estrModo === 'link') ? '' : 'none';
 }
 function apriEstrazione(id){
   haptic();
@@ -62138,6 +62170,7 @@ function apriEstrazione(id){
   estrScegliModo('link');
   el('estrGiorni').value = '30';
   el('estrRegole').value = '';
+  el('estrPrezzo').value = '0';
   el('sheetBg').classList.add('open');
   el('estrazioneSheet').classList.add('open');
 }
@@ -62145,11 +62178,14 @@ async function inviaEstrazione(btn){
   haptic();
   const giorni = parseInt(el('estrGiorni').value, 10);
   if (!(giorni >= 1 && giorni <= 60)) { toast('La durata va da 1 a 60 giorni'); return; }
+  const prezzo = (estrBigliettoAcceso && estrModo === 'link')
+    ? parseInt(el('estrPrezzo').value.replace(/\D/g, '') || '0', 10) : 0;
   const ripristina = bottoneInAttesa(btn, '🎁 Apro…');
   try {
     const r = await fetch(`${API_BASE}/listings/${estrAnnuncio}/estrazione`, {
       method:'POST', headers:{'X-Tg-Init-Data':authHdr(), 'Content-Type':'application/json'},
-      body: JSON.stringify({modo: estrModo, giorni, regolamento: el('estrRegole').value.trim()})});
+      body: JSON.stringify({modo: estrModo, giorni, prezzo_sats: prezzo,
+                            regolamento: el('estrRegole').value.trim()})});
     const d = await r.json().catch(()=>({}));
     if (!r.ok) { ripristina(); toast(d.detail || 'Operazione non riuscita'); return; }
     ripristina();
@@ -62198,7 +62234,9 @@ function htmlEstrazione(e, id){
       ${impronta}${conto}${lista}</details>` : '';
   if (e.stato === 'aperta') {
     const come = e.modo === 'link'
-      ? 'Partecipa chi preme «Partecipo» qui sotto.'
+      ? (e.prezzo_sats > 0
+          ? `Partecipa chi paga il biglietto da <b>${fmt(e.prezzo_sats)} sats</b> (vanno dritti a chi regala) e riceve il suo numero.`
+          : 'Partecipa chi preme «Partecipo» qui sotto.')
       : 'Partecipa chi si iscrive a Barattolo col link d\'invito di chi lo regala, entro la chiusura.';
     /* PER TUTTI (28 nov 2026, «Puoi controllare che tutti possano
        partecipare?», Andrea): il bottone c'e' per chiunque guardi,
@@ -62206,7 +62244,7 @@ function htmlEstrazione(e, id){
        Mini App non lo vedeva. Il codice, se c'e', viaggia ancora. */
     const partecipa = (!e.mia && !e.mio && e.modo === 'link')
       ? `<div style="margin-top:8px;font-size:13px;color:var(--muted)">Partecipano solo account Telegram. Se vinci, chi regala riceve il tuo contatto Telegram per la consegna.</div>
-         <button class="btn orange" onclick="partecipaEstrazione(this, ${id})">🎟 Partecipo</button>` : '';
+         <button class="btn orange" onclick="partecipaEstrazione(this, ${id})">🎟 Partecipo${e.prezzo_sats > 0 ? ` · ${fmt(e.prezzo_sats)} sats` : ''}</button>` : '';
     const mia = e.mia
       ? `<div style="margin-top:8px;font-size:13px">${e.modo === 'link'
             ? 'Il link di questa estrazione: chi lo apre e preme «Partecipo» riceve un numero.'
@@ -62280,9 +62318,73 @@ async function partecipaEstrazione(btn, id){
     const d = await r.json().catch(()=>({}));
     ripristina();
     if (!r.ok) { toast(d.detail || 'Operazione non riuscita'); return; }
+    if (d.da_pagare) { apriPagaBiglietto(d.da_pagare, id); return; }
     toast(`🎟 Sei dentro: numero ${d.estrazione.mio ? d.estrazione.mio.numero : ''}`);
     caricaEstrazione(id);
   } catch(e) { ripristina(); toast('Rete assente: riprova'); }
+}
+/* IL BIGLIETTO A PAGAMENTO (30 nov 2026): la fattura del wallet di chi
+   regala. Col wallet collegato parte da sola e la preimage va al
+   server; senza, il QR e un battito che chiede a LUD-21. Niente
+   «l'ho pagato» a parola: il numero si da' solo a pagamento visto. */
+function fermaBattitoBiglietto(){
+  if (estrPagaBattito) { clearInterval(estrPagaBattito); estrPagaBattito = null; }
+}
+async function esitoBiglietto(p, corpo){
+  const r = await fetch(`${API_BASE}/estrazioni/pagamenti/${p.id}/esito`, {method:'POST',
+    headers:{'Content-Type':'application/json', 'X-Tg-Init-Data':authHdr()},
+    body: JSON.stringify(corpo || {})});
+  const d = await r.json().catch(()=>({}));
+  return r.ok ? d : {};
+}
+function fineBiglietto(p, d){
+  fermaBattitoBiglietto();
+  if (estrPagamento !== p) return;
+  estrPagamento = null;
+  if (el('estrPagaSheet').classList.contains('open')) navIndietro();
+  if (d.stato === 'pagata') {
+    const mio = d.estrazione && d.estrazione.mio;
+    toast(`🎟 Pagato! Sei dentro: numero ${mio ? mio.numero : ''}`, 5000);
+  } else {
+    toast('Il pagamento è arrivato a estrazione già chiusa: ti scrive l\'assistenza', 7000);
+  }
+  caricaEstrazione(p.annuncio);
+}
+async function apriPagaBiglietto(dati, id){
+  haptic();
+  const p = {id: dati.id, invoice: dati.invoice, sats: dati.sats, annuncio: id};
+  estrPagamento = p;
+  fermaBattitoBiglietto();
+  el('estrPagaCifra').textContent = fmt(p.sats);
+  el('estrPagaInvoice').textContent = p.invoice;
+  portaWallet(el('estrPagaWallet'), p.invoice);
+  el('sheetBg').classList.add('open');
+  el('estrPagaSheet').classList.add('open');
+  disegnaQr(el('estrPagaQr'), ('lightning:' + p.invoice).toUpperCase(), 'Alphanumeric');
+  estrPagaBattito = setInterval(async () => {
+    if (!el('estrPagaSheet').classList.contains('open') || estrPagamento !== p) {
+      fermaBattitoBiglietto(); return;
+    }
+    const d = await esitoBiglietto(p, {}).catch(()=>({}));
+    if (d.stato === 'pagata' || d.stato === 'fuori_tempo') fineBiglietto(p, d);
+  }, MANCIA_BATTITO_MS);
+  /* col wallet collegato si paga da soli; al primo intoppo resta il QR */
+  if (walletNwcPaga()) {
+    let cliente = null;
+    try {
+      cliente = await clientNwc(walletNwcPaga());
+      const res = await cliente.paga(p.invoice);
+      const d = await esitoBiglietto(p, {preimage: (res && res.preimage) || ''}).catch(()=>({}));
+      if (d.stato === 'pagata' || d.stato === 'fuori_tempo') fineBiglietto(p, d);
+    } catch(e) {
+      toast(`Il wallet non ha pagato (${(e && e.message) || 'non risponde'}): puoi pagare dal QR`, 6000);
+    } finally { if (cliente) cliente.chiudi(); }
+  }
+}
+function copiaFatturaBiglietto(){
+  const p = estrPagamento; if (!p) return;
+  haptic();
+  copiaLink(p.invoice, 'Fattura copiata 📋');
 }
 function condividiEstrazione(){
   if (!estrCorrente || !estrCorrente.link || !currentListing) return;

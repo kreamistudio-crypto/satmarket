@@ -403,6 +403,92 @@ def main():
           ("annullata", set()),
           (riga(el["id"])["stato"], SRV._annunci_in_palio([lampada])))
 
+    # ---- 6) il biglietto a pagamento (30 nov 2026) -------------------
+    print("\n[il biglietto a pagamento]")
+    radio = annuncio("Radio")
+    banco.come(222)
+    prova("a leva spenta il prezzo e' un no", True,
+          "solo gratis" in str(errore(SRV.apri_estrazione, radio, None, "x",
+                                      "", corpo={"modo": "link", "giorni": 5,
+                                                 "prezzo_sats": 500})))
+    SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = True
+    prova("senza Lightning address e' un no", True,
+          "Lightning address" in str(errore(
+              SRV.apri_estrazione, radio, None, "x", "",
+              corpo={"modo": "link", "giorni": 5, "prezzo_sats": 500})))
+    con = _db()
+    con.execute("UPDATE utenti SET ln_address='jj@wallet.example' "
+                "WHERE tg_id=222")
+    con.commit()
+    con.close()
+    # il wallet finto di chi regala: una fattura per cifra, LUD-21 a
+    # comando, e l'hash e' il suo nome
+    wallet = {"lud21": False, "pagate": set(), "n": 0}
+
+    async def finta_fattura(ln, sats, extra=None):
+        wallet["n"] += 1
+        if extra is not None and wallet["lud21"]:
+            extra["verify"] = "https://wallet.example/verify/x"
+        return f"lnbcfinta{wallet['n']}x{sats}"
+
+    async def finto_lud21(verify, ph):
+        return ph in wallet["pagate"]
+    SRV.invoice_da_ln_address = finta_fattura
+    SRV.mancia_verifica_lud21 = finto_lud21
+    SRV.zap_leggi_bolt11 = lambda b: {"payment_hash": "h-" + b}
+    prova("un wallet senza LUD-21 non vende biglietti", True,
+          "LUD-21" in str(errore(SRV.apri_estrazione, radio, None, "x", "",
+                                 corpo={"modo": "link", "giorni": 5,
+                                        "prezzo_sats": 500})))
+    wallet["lud21"] = True
+    prova("col modo inviti il prezzo e' un no", True,
+          "link nuovo" in str(errore(SRV.apri_estrazione, radio, None, "x",
+                                     "", corpo={"modo": "inviti", "giorni": 5,
+                                                "prezzo_sats": 500})))
+    er = apri(radio, {"modo": "link", "giorni": 5,
+                      "prezzo_sats": 500})["estrazione"]
+    prova("si apre col prezzo, e la vista lo dice", 500, er["prezzo_sats"])
+    banco.come(111)
+    d = banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                     corpo={"annuncio": radio})
+    prova("chi preme Partecipo riceve la fattura, non ancora il numero",
+          (500, None), (d["da_pagare"]["sats"],
+                        (d.get("estrazione") or {}).get("mio")))
+    d2 = banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                      corpo={"annuncio": radio})
+    prova("ripremere ridà la stessa fattura", d["da_pagare"]["id"],
+          d2["da_pagare"]["id"])
+    pid = d["da_pagare"]["id"]
+    v = banco.chiama(SRV.esito_biglietto, pid, None, "x", "", corpo={})
+    prova("non pagata: niente numero", ("chiesta", None),
+          (v["stato"], v["estrazione"].get("mio")))
+    banco.come(333)
+    prova("la fattura di un altro non si guarda", 400,
+          (errore(SRV.esito_biglietto, pid, None, "x", "", corpo={}) or [0])[0])
+    banco.come(111)
+    wallet["pagate"].add("h-" + d["da_pagare"]["invoice"])
+    v = banco.chiama(SRV.esito_biglietto, pid, None, "x", "", corpo={})
+    prova("pagata (LUD-21): il numero 1", ("pagata", 1),
+          (v["stato"], (v["estrazione"].get("mio") or {}).get("numero")))
+    banco.come(222)
+    prova("con un biglietto pagato l'annuncio non si toglie", True,
+          "biglietto" in str(errore(SRV.rimuovi_annuncio, radio, "x", "")))
+    # chi paga col foglio chiuso entra lo stesso alla chiusura
+    banco.come(333)
+    d3 = banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                      corpo={"annuncio": radio})
+    wallet["pagate"].add("h-" + d3["da_pagare"]["invoice"])
+    con = _db()
+    con.execute("UPDATE estrazioni SET chiude_il=? WHERE id=?",
+                (int(time.time()) - 5, er["id"]))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("il giro di chiusura guarda le fatture in volo: due biglietti",
+          ("attesa_blocco", 2),
+          (riga(er["id"])["stato"], riga(er["id"])["n_partecipanti"]))
+    SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
+
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
     print("=" * 58)
