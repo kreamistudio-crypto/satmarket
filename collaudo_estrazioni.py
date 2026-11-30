@@ -659,6 +659,45 @@ def main():
           (True, True), (c.get("npub", "").startswith("npub1"),
                          "su Nostr" in SRV._chi_contattare(c)))
 
+    print("\n[le mie estrazioni in «Ordini»]")
+    banco.come(-5)
+    mie = SRV.estrazioni_mie("x", "")["estrazioni"]
+    m = next((x for x in mie if x["id"] == et2["id"]), None)
+    prova("chi ha il biglietto ritrova l'estrazione col suo numero e codice",
+          (True, 1, True, "Pezzo per tutti", "aperta", 1),
+          (m is not None, m and m["numero"], bool(m and m["biglietto"]),
+           m and m["titolo"], m and m["stato"], m and m["partecipanti"]))
+    prova("...e non porta mai chi sono gli altri", set(),
+          set(m or {}) & {"biglietti", "contatto", "vincitore_id", "tg_id"})
+    banco.come(222)
+    prova("chi regala non la vede fra le sue (non ha il biglietto)", False,
+          any(x["id"] == et2["id"] for x in SRV.estrazioni_mie("x", "")["estrazioni"]))
+    banco.come(4444)
+    prova("chi non partecipa a niente ha la lista vuota", [],
+          SRV.estrazioni_mie("x", "")["estrazioni"])
+    banco.come(222)
+    pz3 = annuncio("Secondo pezzo per tutti")
+    et3 = apri(pz3, {"modo": "link", "giorni": 3, "chi": "tutti"})["estrazione"]
+    partecipa(riga(et3["id"])["codice"], -5)
+    con = _db()
+    con.execute("UPDATE estrazioni SET stato='estratta', vincitore_id=-5, "
+                "n_partecipanti=1 WHERE id=?", (et2["id"],))
+    con.commit()
+    con.close()
+    banco.come(-5)
+    mie = SRV.estrazioni_mie("x", "")["estrazioni"]
+    prova("prima le vive, poi le chiuse", [et3["id"], et2["id"]],
+          [x["id"] for x in mie if x["id"] in (et2["id"], et3["id"])])
+    prova("a estrazione fatta dice se hai vinto", (True, False),
+          tuple(x["ho_vinto"] for x in mie if x["id"] in (et2["id"], et3["id"]))[::-1])
+    con = _db()
+    con.execute("UPDATE estrazioni SET vincitore_id=111 WHERE id=?", (et2["id"],))
+    con.commit()
+    con.close()
+    prova("...e non lo dice a chi non ha vinto", False,
+          next(x for x in SRV.estrazioni_mie("x", "")["estrazioni"]
+               if x["id"] == et2["id"])["ho_vinto"])
+
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
     print("=" * 58)

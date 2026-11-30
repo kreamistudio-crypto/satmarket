@@ -114850,6 +114850,56 @@ def leggi_estrazione(annuncio_id: int, x_tg_init_data: str = Header(""),
     return {"estrazione": v}
 
 
+@app.get("/api/estrazioni/mie")
+def estrazioni_mie(x_tg_init_data: str = Header(""),
+                   barattolo_sessione: str = Cookie("")):
+    """LE MIE ESTRAZIONI IN «ORDINI» (30 nov 2026, Andrea: «tra i propri
+    ordini, una scheda per vedere le estrazioni a cui uno partecipa»).
+    Solo quelle in cui chi chiede HA un biglietto: il suo numero e il suo
+    codice, il conto dei partecipanti (mai chi), la scadenza, e a
+    estrazione fatta se ha vinto. Il resto (blocco, lista, contatto) sta
+    nella scheda dell'annuncio, dove la card porta. Prima le vive (aperte
+    e in attesa del blocco), poi le chiuse dalla piu' recente.
+    Nel modo 'inviti' il biglietto nasce quando qualcuno guarda la scheda
+    o alla chiusura (`_raccogli_inviti`): un iscritto che nessuno ha
+    ancora contato compare qui da quel momento."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    righe = con.execute(
+        "SELECT e.id, e.annuncio_id, e.stato, e.chiude_il, e.vincitore_id, "
+        "e.n_partecipanti, p.numero, p.biglietto, p.entrato, a.titolo, "
+        "a.foto, u.nome AS venditore_nome "
+        "FROM estrazioni_partecipanti p "
+        "JOIN estrazioni e ON e.id = p.estrazione_id "
+        "LEFT JOIN annunci a ON a.id = e.annuncio_id "
+        "LEFT JOIN utenti u ON u.tg_id = e.venditore_id "
+        "WHERE p.tg_id=? "
+        "ORDER BY (e.stato IN ('aperta','attesa_blocco')) DESC, "
+        "e.chiude_il DESC LIMIT 100", (user["id"],)).fetchall()
+    fuori = []
+    for r in righe:
+        if r["stato"] in ("aperta", "attesa_blocco") or not r["n_partecipanti"]:
+            n = con.execute("SELECT COUNT(*) FROM estrazioni_partecipanti "
+                            "WHERE estrazione_id=?", (r["id"],)).fetchone()[0]
+        else:
+            n = r["n_partecipanti"]
+        try:
+            foto0 = (json.loads(r["foto"] or "[]") or [""])[0]
+        except (ValueError, TypeError):
+            foto0 = ""
+        fuori.append({
+            "id": r["id"], "annuncio_id": r["annuncio_id"],
+            "titolo": r["titolo"] or "Annuncio", "foto0": foto0,
+            "venditore": r["venditore_nome"] or "",
+            "numero": r["numero"], "biglietto": r["biglietto"],
+            "stato": r["stato"], "chiude_il": r["chiude_il"],
+            "partecipanti": n,
+            "ho_vinto": r["stato"] == "estratta"
+                        and r["vincitore_id"] == user["id"]})
+    con.close()
+    return {"estrazioni": fuori}
+
+
 # «IN PALIO» (30 nov 2026, cantiere card-estrazioni): il filtro della
 # vetrina e il riquadro in home. Valgono le estrazioni APERTE in cui si
 # entra col tocco, cioe' quelle del modo 'link' (nel modo 'inviti' si

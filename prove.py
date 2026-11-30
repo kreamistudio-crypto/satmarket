@@ -209599,6 +209599,25 @@ def prove_in_palio():
           ["if solo_palio and ESTRAZIONI_IN_HOME:\n        dove += \" AND \" + SQL_IN_PALIO" in srv,
            'occ["palio"] = 1 if ESTRAZIONI_IN_HOME and con.execute(' in srv,
            "+ SQL_IN_PALIO + \" LIMIT 1\", (_ora,))" in srv])
+    # LE MIE ESTRAZIONI IN «ORDINI» (30 nov 2026, Andrea: «tra i propri
+    # ordini, una scheda per vedere le estrazioni a cui uno partecipa»):
+    # la pillola nasce nascosta e compare a chi ha un biglietto, la lista
+    # e' sua (non entra in «Tutti»), la card porta alla scheda; il giro
+    # sulla rotta vera sta in `collaudo_estrazioni`
+    prova("la rotta delle mie estrazioni vuole chi chiede e legge solo i suoi biglietti",
+          [True, True],
+          ['@app.get("/api/estrazioni/mie")' in srv,
+           "WHERE p.tg_id=? " in srv[srv.index("def estrazioni_mie("):][:3000]])
+    prova("la pillola «Estrazioni» nasce nascosta e si accende coi biglietti",
+          [True, True],
+          ['id="ordiniPillEstr" style="display:none"' in mini,
+           "el('ordiniPillEstr').style.display = estrMie.length ? '' : 'none';" in mini])
+    prova("...accesa la lista e' tutta delle estrazioni, e la card apre la scheda",
+          [True, True],
+          ["if (ordiniRuolo === 'estrazioni') {" in mini,
+           'onclick="apriAnnuncioPuntata(${Number(x.annuncio_id)})"' in mini])
+    prova("si caricano con gli ordini", True,
+          "  await caricaCassaOrdini();\n  await caricaEstrazioniMie();\n}" in mini)
     # LA LUCE NON SI STACCA NELLO ZOOM (30 nov 2026, Andrea: «quando
     # zoomano la linea che le unisce si disallinea»): le due card (e
     # l'alone, e l'etichetta che esce) respirano attorno allo STESSO punto
