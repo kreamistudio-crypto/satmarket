@@ -10317,8 +10317,12 @@ def init_db():
     # GLI AVVISI A CHI REGALA (30 nov 2026, «In palio»): l'ultima soglia
     # di partecipanti gia' detta (3, 10, 20, 40…) e il «🔕 Non avvisarmi
     # piu'» toccato sotto uno di quegli avvisi
+    # CHI PARTECIPA (30 nov 2026, Andrea: «anche gli utenti nostr possono
+    # partecipare […] durante la creazione del premio si può scegliere se
+    # solo utenti telegram o tutti»): 'telegram' com'era, o 'tutti'
     for _col in ("avviso_soglia INTEGER DEFAULT 0",
-                 "avvisi_muti INTEGER DEFAULT 0"):
+                 "avvisi_muti INTEGER DEFAULT 0",
+                 "chi TEXT DEFAULT 'telegram'"):
         try:
             con.execute("ALTER TABLE estrazioni ADD COLUMN " + _col)
         except sqlite3.OperationalError:
@@ -113673,9 +113677,26 @@ def estrazione_impronta(righe) -> str:
     return hashlib.sha256(testo.encode()).hexdigest()
 
 
-def _estrazione_ammessa(tg_id: int) -> bool:
-    """Chi puo' avere un biglietto: un account Telegram vivo."""
-    return 0 < int(tg_id or 0) < _ESTRAZIONE_ID_MAX
+def _estrazione_ammessa(tg_id: int, chi: str = "telegram") -> bool:
+    """Chi puo' avere un biglietto: un account Telegram vivo e, se chi
+    regala ha scelto «tutti», anche un account Nostr (tg_id < 0). Un
+    account cancellato no, mai.
+    PERCHE' LA SCELTA E' DI CHI REGALA (30 nov 2026, Andrea, e Jj: «se
+    uno si sbatte per 100 euro di ps4 cavoli suoi»): con Nostr ci si fa
+    tutti gli account che si vuole, quindi piu' biglietti a testa; prima
+    era un no fisso, ora decide chi mette il premio, sapendolo."""
+    t = int(tg_id or 0)
+    if 0 < t < _ESTRAZIONE_ID_MAX:
+        return True
+    return chi == "tutti" and t < 0
+
+
+def _chi_estrazione(e) -> str:
+    """'tutti' o 'telegram' (le righe di prima della colonna: telegram)."""
+    try:
+        return "tutti" if e["chi"] == "tutti" else "telegram"
+    except (IndexError, KeyError):
+        return "telegram"
 
 
 def _codice_estrazione() -> str:
@@ -113780,11 +113801,12 @@ def _raccogli_inviti(con, e) -> int:
     nuovi = con.execute(
         "SELECT i.invitato FROM inviti i JOIN utenti u ON u.tg_id = "
         "i.invitato WHERE i.invitante=? AND i.creato>=? AND i.creato<? "
-        "AND i.invitato>0 AND i.invitato<? AND i.invitato NOT IN (SELECT "
+        "AND ((i.invitato>0 AND i.invitato<?) OR (?='tutti' AND "
+        "i.invitato<0)) AND i.invitato NOT IN (SELECT "
         "tg_id FROM estrazioni_partecipanti WHERE estrazione_id=?) "
         "ORDER BY i.creato, i.invitato",
         (e["venditore_id"], e["aperta_il"], e["chiude_il"],
-         _ESTRAZIONE_ID_MAX, e["id"])).fetchall()
+         _ESTRAZIONE_ID_MAX, _chi_estrazione(e), e["id"])).fetchall()
     for r in nuovi:
         _iscrivi_estrazione(con, e["id"], r["invitato"])
     return len(nuovi)
@@ -113793,13 +113815,20 @@ def _raccogli_inviti(con, e) -> int:
 def _contatto_telegram(con, tg_id: int) -> dict:
     """Come raggiungere qualcuno fuori da Barattolo: il nome e, se c'e',
     lo username (che apre la chat con t.me/<username>)."""
-    r = con.execute("SELECT nome, username FROM utenti WHERE tg_id=?",
+    r = con.execute("SELECT nome, username, npub FROM utenti WHERE tg_id=?",
                     (tg_id,)).fetchone()
     nome = (r["nome"] if r else "") or ""
     user = (r["username"] if r else "") or ""
     user = user if re.fullmatch(r"[A-Za-z][A-Za-z0-9_]{3,31}", user) else ""
-    return {"nome": nome[:60], "username": user,
-            "link": f"https://t.me/{user}" if user else ""}
+    c = {"nome": nome[:60], "username": user,
+         "link": f"https://t.me/{user}" if user else ""}
+    # chi vince (o regala) da un account Nostr: la sua npub, l'unico
+    # indirizzo che ha fuori da Barattolo (estrazioni «tutti», 30 nov 2026)
+    npub = ((r["npub"] if r else "") or "").strip()
+    if tg_id < 0 and not user and re.fullmatch(r"npub1[02-9ac-hj-np-z]{58}", npub):
+        c["npub"] = npub
+        c["link"] = f"https://njump.me/{npub}"
+    return c
 
 
 def _link_estrazione(con, e) -> str:
@@ -113828,7 +113857,7 @@ def _vista_estrazione(con, e, uid) -> dict:
          "partecipanti": con.execute(
              "SELECT COUNT(*) FROM estrazioni_partecipanti WHERE "
              "estrazione_id=?", (e["id"],)).fetchone()[0],
-         "solo_telegram": True}
+         "solo_telegram": _chi_estrazione(e) != "tutti"}
     if mia and e["stato"] == "aperta":
         v["link"] = _link_estrazione(con, e)
     if uid is not None:
@@ -113898,6 +113927,11 @@ async def apri_estrazione(annuncio_id: int, req: Request,
     if not ESTRAZIONE_GIORNI_MIN <= giorni <= ESTRAZIONE_GIORNI_MAX:
         raise HTTPException(400, f"La durata va da {ESTRAZIONE_GIORNI_MIN} "
                                  f"a {ESTRAZIONE_GIORNI_MAX} giorni")
+    # chi partecipa: solo Telegram (di serie, com'era) o tutti, Nostr compresi
+    chi = str(d.get("chi") or "telegram")
+    if chi not in ("telegram", "tutti"):
+        raise HTTPException(400, "Scegli chi può partecipare: solo Telegram "
+                                 "o tutti")
     regolamento = str(d.get("regolamento") or "").strip()
     if len(regolamento) > ESTRAZIONE_REGOLAMENTO_MAX:
         raise HTTPException(400, f"Il regolamento sta in "
@@ -113975,11 +114009,12 @@ async def apri_estrazione(annuncio_id: int, req: Request,
     try:
         cur = con.execute(
             "INSERT INTO estrazioni(annuncio_id, venditore_id, modo, codice, "
-            "regolamento, aperta_il, chiude_il, prezzo_sats) "
-            "VALUES(?,?,?,?,?,?,?,?)",
+            "regolamento, aperta_il, chiude_il, prezzo_sats, chi) "
+            "VALUES(?,?,?,?,?,?,?,?,?)",
             (annuncio_id, user["id"], modo,
              _codice_estrazione() if modo == "link" else None,
-             regolamento, adesso, adesso + giorni * 86400, max(0, prezzo)))
+             regolamento, adesso, adesso + giorni * 86400, max(0, prezzo),
+             chi))
     except sqlite3.IntegrityError:
         con.close()
         raise HTTPException(409, "C'è già un'estrazione aperta su questo "
@@ -113996,7 +114031,7 @@ async def apri_estrazione(annuncio_id: int, req: Request,
     con.commit()
     con.close()
     print(f"🎁 Estrazione #{e['id']} aperta sull'annuncio #{annuncio_id} "
-          f"({modo}, {giorni} giorni"
+          f"({modo}, {giorni} giorni, {chi}"
           f"{f', biglietto {_fmt_sats(prezzo)} sats' if prezzo > 0 else ''})", flush=True)
     return {"ok": True, "estrazione": v}
 
@@ -114059,10 +114094,8 @@ async def partecipa_estrazione(req: Request, x_tg_init_data: str = Header(""),
         annuncio_id = 0
     if not _FORMA_CODICE_ESTRAZIONE.fullmatch(codice) and annuncio_id <= 0:
         raise HTTPException(404, "Estrazione non trovata")
-    if not _estrazione_ammessa(user["id"]):
-        raise HTTPException(400, "Le estrazioni sono per chi entra con "
-                                 "Telegram: apri Barattolo dal bot e "
-                                 "riprova")
+    if not _estrazione_ammessa(user["id"], "tutti"):
+        raise HTTPException(400, "Operazione non permessa")
     con = db()
     if _FORMA_CODICE_ESTRAZIONE.fullmatch(codice):
         e = con.execute("SELECT e.*, a.stato AS stato_annuncio FROM "
@@ -114087,6 +114120,10 @@ async def partecipa_estrazione(req: Request, x_tg_init_data: str = Header(""),
         no = "Questa estrazione è chiusa"
     elif e["venditore_id"] == user["id"]:
         no = "È la tua estrazione 🙂 Condividi il link con chi vuoi"
+    elif not _estrazione_ammessa(user["id"], _chi_estrazione(e)):
+        # chi regala ha scelto «solo Telegram» (30 nov 2026)
+        no = ("Chi regala ha scelto solo account Telegram: apri Barattolo "
+              "dal bot e riprova")
     if no:
         con.close()
         raise HTTPException(400, no)
@@ -114453,6 +114490,9 @@ def _chi_contattare(c: dict) -> str:
     """La riga del contatto, nel testo HTML del bot."""
     if c.get("username"):
         return f"@{c['username']}"
+    if c.get("npub"):
+        return (f"<b>{html.escape(c.get('nome') or 'senza nome')}</b> su "
+                f"Nostr: <code>{c['npub']}</code>")
     return (f"<b>{html.escape(c.get('nome') or 'senza nome')}</b> (non ha "
             "uno username Telegram: se non riuscite a trovarvi, scrivete "
             "all'assistenza in app)")

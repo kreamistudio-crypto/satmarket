@@ -1865,6 +1865,16 @@
     overflow:hidden;background:var(--cat-fondo)}
   #occasioniBanner .occ-cerco .cerco-fondo img{inset:0;width:100%;
     height:100%;object-position:right 60%}
+  /* L'ARANCIO SI ALLUNGA A SINISTRA (30 nov 2026, cantiere
+     card-estrazioni, Andrea: «prolunga un po' il colore arancione verso
+     sinistra, così quella card è un po' più visibile»): un alone caldo
+     sopra il disegno, in «screen» (schiarisce e scalda il bruno, sul
+     megafono gia' chiaro quasi non si vede), che sfuma prima del titolo.
+     Scelto fra tre prove: la fascia lineare faceva una riga. */
+  #occasioniBanner .occ-cerco .cerco-fondo::after{content:'';position:absolute;
+    inset:0;pointer-events:none;mix-blend-mode:screen;
+    background:radial-gradient(ellipse 34% 110% at 50% 60%,
+      rgba(229,118,40,.75),rgba(229,118,40,.3) 50%,rgba(229,118,40,0) 100%)}
   /* L'ETICHETTA CHE ESCE (Andrea: «quella superiore falla uscire proprio
      fuori»): la stessa etichetta del disegno, ritagliata, nello stesso
      punto — e quel che sta dentro il riquadro combacia col disegno, quel
@@ -19857,13 +19867,22 @@ document.getElementById('cartello')?.remove();</script>
   <div class="sheet" id="estrazioneSheet">
     <div class="grab"></div>
     <h3>🎁 Apri un'estrazione</h3>
-    <div class="hint" style="margin-bottom:8px">Metti in palio questo annuncio: finché l'estrazione è aperta non si compra. Alla chiusura il vincitore lo sceglie il primo blocco Bitcoin minato dopo la scadenza, e nessuno può truccarlo. Partecipano solo account Telegram.</div>
+    <div class="hint" style="margin-bottom:8px">Metti in palio questo annuncio: finché l'estrazione è aperta non si compra. Alla chiusura il vincitore lo sceglie il primo blocco Bitcoin minato dopo la scadenza, e nessuno può truccarlo.</div>
     <b style="font-size:13.5px">Chi partecipa</b>
     <div class="estr-modo" id="estrModo">
       <button type="button" data-modo="link" class="on" onclick="estrScegliModo('link')">🔗 Link nuovo</button>
       <button type="button" data-modo="inviti" onclick="estrScegliModo('inviti')">🎟 I miei invitati</button>
     </div>
     <div id="estrModoNota" style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px"></div>
+    <!-- CHI PUO' PARTECIPARE (30 nov 2026, Andrea: «durante la creazione
+         del premio si può scegliere se solo utenti telegram o tutti con
+         la spiegazione»): di serie solo Telegram, com'era -->
+    <b style="font-size:13.5px">Con quali account</b>
+    <div class="estr-modo" id="estrChi">
+      <button type="button" data-chi="telegram" class="on" onclick="estrScegliChi('telegram')">✈️ Solo Telegram</button>
+      <button type="button" data-chi="tutti" onclick="estrScegliChi('tutti')">🌐 Tutti</button>
+    </div>
+    <div id="estrChiNota" style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px"></div>
     <div class="qta-riga"><span class="qta-lab">Quanti giorni dura</span></div>
     <div class="field" style="display:flex;gap:10px;align-items:center">
       <input id="estrGiorni" type="text" inputmode="numeric" autocomplete="off" value="30" style="flex:1">
@@ -62417,7 +62436,7 @@ function codiceEstrazionePer(id){
   } catch(e){}
   return '';
 }
-let estrAnnuncio = 0, estrModo = 'link', estrCorrente = null, estrCorrenteDi = 0;
+let estrAnnuncio = 0, estrModo = 'link', estrChi = 'telegram', estrCorrente = null, estrCorrenteDi = 0;
 /* Si puo' entrare nell'estrazione di QUESTO annuncio? Aperta, a link
    (quella a inviti si entra iscrivendosi), non mia, non gia' dentro.
    estrCorrenteDi: estrCorrente resta quella della scheda di prima
@@ -62425,7 +62444,10 @@ let estrAnnuncio = 0, estrModo = 'link', estrCorrente = null, estrCorrenteDi = 0
 function palioPartecipabile(id){
   const e = estrCorrente;
   return !!e && estrCorrenteDi === id && e.stato === 'aperta'
-    && e.modo === 'link' && !e.mia && !e.mio;
+    && e.modo === 'link' && !e.mia && !e.mio
+    /* «solo Telegram» (30 nov 2026): a chi entra con Nostr il bottone
+       non serve, il server direbbe no */
+    && !(e.solo_telegram !== false && typeof myTgId === 'number' && myTgId < 0);
 }
 function etichettaPartecipo(){
   const e = estrCorrente;
@@ -62443,6 +62465,19 @@ const ESTR_MODO_NOTA = {
   link: 'Ti diamo un link solo per questa estrazione: partecipa chi lo apre e preme «Partecipo», già iscritto o nuovo. Chi è nuovo diventa anche tuo invitato.',
   inviti: 'Partecipa chi si iscrive a Barattolo col tuo link d\'invito di sempre, da adesso alla chiusura. Gli iscritti di prima non contano.'
 };
+/* CHI PUO' PARTECIPARE (30 nov 2026): la scelta di chi regala, con il
+   perche' scritto sotto (testi approvati da Andrea) */
+const ESTR_CHI_NOTA = {
+  telegram: 'Entra solo chi ha un account Telegram: ognuno ne ha uno legato al suo numero di telefono, quindi un biglietto a testa.',
+  tutti: 'Entrano anche gli account Nostr. Con Nostr ci si può creare tutti gli account che si vuole, quindi qualcuno potrebbe prendere più biglietti.'
+};
+function estrScegliChi(c){
+  haptic();
+  estrChi = c === 'tutti' ? 'tutti' : 'telegram';
+  document.querySelectorAll('#estrChi button').forEach(b =>
+    b.classList.toggle('on', b.dataset.chi === estrChi));
+  el('estrChiNota').textContent = ESTR_CHI_NOTA[estrChi];
+}
 function estrScegliModo(m){
   haptic();
   estrModo = m === 'inviti' ? 'inviti' : 'link';
@@ -62457,6 +62492,7 @@ function apriEstrazione(id){
   if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
   estrAnnuncio = id;
   estrScegliModo('link');
+  estrScegliChi('telegram');
   el('estrGiorni').value = '30';
   el('estrRegole').value = '';
   el('estrPrezzo').value = '0';
@@ -62474,6 +62510,7 @@ async function inviaEstrazione(btn){
     const r = await fetch(`${API_BASE}/listings/${estrAnnuncio}/estrazione`, {
       method:'POST', headers:{'X-Tg-Init-Data':authHdr(), 'Content-Type':'application/json'},
       body: JSON.stringify({modo: estrModo, giorni, prezzo_sats: prezzo,
+                            chi: estrChi,
                             regolamento: el('estrRegole').value.trim()})});
     const d = await r.json().catch(()=>({}));
     if (!r.ok) { ripristina(); toast(d.detail || 'Operazione non riuscita'); return; }
@@ -62493,9 +62530,12 @@ function estrQuando(t){
 }
 function estrContatto(c){
   if (!c) return '';
-  return c.username
-    ? `<a href="${esc(c.link)}" target="_blank" rel="noopener">@${esc(c.username)}</a>`
-    : `<b>${esc(c.nome || 'senza nome')}</b> (non ha uno username Telegram: se non riuscite a trovarvi, scrivete all'assistenza)`;
+  if (c.username)
+    return `<a href="${esc(c.link)}" target="_blank" rel="noopener">@${esc(c.username)}</a>`;
+  /* un account Nostr (estrazioni «tutti», 30 nov 2026): la sua npub */
+  if (c.npub)
+    return `<b>${esc(c.nome || 'senza nome')}</b> su Nostr: <a href="${esc(c.link)}" target="_blank" rel="noopener" class="mono">${esc(c.npub.slice(0, 16))}…</a>`;
+  return `<b>${esc(c.nome || 'senza nome')}</b> (non ha uno username Telegram: se non riuscite a trovarvi, scrivete all'assistenza)`;
 }
 function htmlEstrazione(e, id){
   const n = e.partecipanti || 0;
@@ -62534,7 +62574,9 @@ function htmlEstrazione(e, id){
     /* il bottone «Partecipo» sta nel recinto in alto, al posto di
        «Acquista» (30 nov 2026): qui resta solo la riga sugli account */
     const partecipa = (!e.mia && !e.mio && e.modo === 'link')
-      ? `<div style="margin-top:8px;font-size:13px;color:var(--muted)">Partecipano solo account Telegram. Se vinci, chi regala riceve il tuo contatto Telegram per la consegna.</div>` : '';
+      ? (e.solo_telegram !== false
+          ? `<div style="margin-top:8px;font-size:13px;color:var(--muted)">Partecipano solo account Telegram. Se vinci, chi regala riceve il tuo contatto Telegram per la consegna.</div>`
+          : `<div style="margin-top:8px;font-size:13px;color:var(--muted)">Partecipano tutti, anche gli account Nostr. Se vinci, chi regala riceve il tuo contatto (Telegram o Nostr) per la consegna.</div>`) : '';
     const mia = e.mia
       ? `<div style="margin-top:8px;font-size:13px">${e.modo === 'link'
             ? 'Il link di questa estrazione: chi lo apre e preme «Partecipo» riceve un numero.'

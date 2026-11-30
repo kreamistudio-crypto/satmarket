@@ -611,6 +611,54 @@ def main():
     prova("spento: a 24 partecipanti nessun avviso", [], a_jj())
     SRV.bot_api = vero_bot
 
+    # ---- CHI PARTECIPA: SOLO TELEGRAM O TUTTI (30 nov 2026) ----------
+    # Andrea: «durante la creazione del premio si può scegliere se solo
+    # utenti telegram o tutti». Di serie Telegram, com'era.
+    print("\n[chi partecipa: solo Telegram o tutti]")
+    banco.come(222)
+    prova("una scelta storta non apre niente", 400,
+          (errore(SRV.apri_estrazione, annuncio("Storta"), None, "x", "",
+                  corpo={"modo": "link", "giorni": 2, "chi": "nostr"})
+           or [0])[0])
+    banco.come(222)
+    pz = annuncio("Pezzo per tutti")
+    et2 = apri(pz, {"modo": "link", "giorni": 2, "chi": "tutti"})["estrazione"]
+    prova("aperta per tutti: scritto, e la scheda lo dice", ("tutti", False),
+          (riga(et2["id"])["chi"], et2["solo_telegram"]))
+    prova("di serie resta solo Telegram", ("telegram", True),
+          (_db().execute("SELECT chi FROM estrazioni WHERE annuncio_id=? "
+                         "ORDER BY id LIMIT 1", (ps4,)).fetchone()[0],
+           vista(ps4, 111)["solo_telegram"]))
+    v = partecipa(riga(et2["id"])["codice"], -5)["estrazione"]
+    prova("...e un account Nostr entra, col suo numero", 1, v["mio"]["numero"])
+    banco.come(2 ** 52 + 7)
+    prova("un account cancellato non entra nemmeno lì", 400,
+          (errore(SRV.partecipa_estrazione, None, "x", "",
+                  corpo={"codice": riga(et2["id"])["codice"]}) or [0])[0])
+    bi2 = annuncio("Bici per tutti")
+    banco.come(222)
+    ei2 = apri(bi2, {"modo": "inviti", "giorni": 2, "chi": "tutti"})["estrazione"]
+    con = _db()
+    adesso = int(time.time())
+    persona(-19, "NostrInvitato")
+    con.execute("INSERT INTO inviti(invitato, invitante, creato, via) "
+                "VALUES(-19, 222, ?, 'nostr')", (adesso + 1,))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("a inviti «tutti»: entra anche l'invitato Nostr", True,
+          bool(_db().execute("SELECT 1 FROM estrazioni_partecipanti WHERE "
+                             "estrazione_id=? AND tg_id=-19",
+                             (ei2["id"],)).fetchone()))
+    con = _db()
+    con.execute("UPDATE utenti SET npub=? WHERE tg_id=-5", ("npub1" + "q" * 58,))
+    con.commit()
+    c = SRV._contatto_telegram(con, -5)
+    con.close()
+    prova("il contatto di chi vince da Nostr e' la sua npub",
+          (True, True), (c.get("npub", "").startswith("npub1"),
+                         "su Nostr" in SRV._chi_contattare(c)))
+
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
     print("=" * 58)
