@@ -161850,26 +161850,29 @@ def prove_falso_annullo():
     utente: «chi compra sats invia gli euro e dopo chiama Revolut per far
     annullare il pagamento»). Chi vende, nel «Liberi i sats?» (Lightning e
     le due conferme on-chain, quindi anche «Non hai sats?»), legge di
-    controllare che non sia una carta e il nome di chi ha pagato — solo
-    se si paga DA UN CONTO (bonifico, istantaneo, Revolut, Satispay, Wise,
+    controllare che non sia una carta — solo se si paga DA UN CONTO (bonifico, istantaneo, Revolut, Satispay, Wise,
     PayPal, TWINT). Contanti, tabacchino, posta e monete non cambiano.
     LA CAUSALE COL CODICE DELLO SCAMBIO NON C'E' PIU' (29 nov 2026, sera,
     Andrea: «mi sembra una frizione inutile»): il riquadro di chi paga e'
-    tornato quello di prima, e una sentinella lo dice.
+    tornato quello di prima, e una sentinella lo dice. NEMMENO IL NOME (30
+    nov 2026, Andrea: «su Telegram uno può chiamarsi xxx58, che c'entra?»).
     Il banco ESEGUE i pezzi veri in node: il giudice dei metodi, l'avviso,
     il riquadro vero di chi compra."""
     print("\n[il falso annullo: l'avviso a chi vende, senza la causale col codice]")
     mini = open("miniapp.html", encoding="utf-8").read()
     m = mini.replace("\r\n", "\n")
     AVVISO = ("Controlla che sia un trasferimento da conto, non un pagamento con carta: "
-              "quello si può annullare dopo. Se il nome di chi ti ha pagato non torna con "
-              "lo scambio, non liberare e apri una disputa.")
+              "quello si può annullare dopo.")
     lib = m[m.index("\nfunction liberaOnchainP2P("):]
     lib = lib[:lib.index("\n}\n")]
     prova("on-chain: le due conferme portano l'avviso", 2,
           len(re.findall(r"\(falso \? '\\n\\n' \+ falso : ''\)", lib)))
     prova("Lightning: il «Liberi i sats?» porta l'avviso", True,
           "+ (typeof avvisoFalsoAnnulloP2P === 'function' && avvisoFalsoAnnulloP2P(o) ? '\\n\\n' + avvisoFalsoAnnulloP2P(o) : '')," in m)
+    # IL NOME NON SI CONTROLLA PIU' (30 nov 2026, Andrea: «su Telegram uno
+    # può chiamarsi xxx58, che c'entra?»)
+    prova("l'avviso non chiede più il nome di chi ha pagato", False,
+          "Se il nome di chi ti ha pagato" in m)
     prova("la causale col codice non torna (Andrea: «frizione inutile»)", [],
           [n for n in ("recapitoConCausaleP2P", "codiceCausaleP2P") if n in m])
     forme = pezzo_js(m, "const P2P_FORME_RECAPITO = [", "\n];\n") + "\n];\n"
