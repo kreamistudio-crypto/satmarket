@@ -2749,6 +2749,20 @@ CLASSIFICA_KD = 0               # quante persone servono perche' il bonus
                                 # guardando i numeri veri: la sezione 3
                                 # di `classifica_prova.py` affianca le
                                 # tarature sulla classifica vera.
+CLASSIFICA_P2P = True           # gli scambi P2P nel Podio (30 nov 2026):
+                                # un concluso da' punti e un affare 🤝, un
+                                # non completato degli ultimi 90 giorni
+                                # toglie punti (il primo si perdona, come
+                                # sulla card). Solo nel Podio: XP del
+                                # Profilo e livelli restano del mercatino.
+                                # False = il Podio del solo mercatino.
+CLASSIFICA_P2P_PARTE = 30       # uno scambio P2P concluso vale 1/30 dei
+                                # punti di un ordine del mercatino della
+                                # stessa cifra e dello stesso lato: 1000 €
+                                # venduti nel P2P = 33,7 punti (nel
+                                # mercatino 1010).
+CLASSIFICA_P2P_MALUS = 3        # un non completato toglie 3 volte quel
+                                # che darebbe lo stesso scambio concluso.
 
 # --- La stradina degli obiettivi (17 nov 2026) ------------------------
 # La tappa «📖 Impara bitcoin con …» della stradina (Profilo → Livello e

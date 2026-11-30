@@ -34180,6 +34180,206 @@ def _amb_classifica():
     return amb
 
 
+def prove_classifica_p2p():
+    """GLI SCAMBI P2P NEL PODIO (30 nov 2026, cantiere podio-p2p; Andrea:
+    «1 terzo di 100 euro sarebbe 33,6», «lo scambio non completato vale
+    meno 3»). Uno scambio concluso vale un trentesimo di un ordine del
+    mercatino della stessa cifra, un non completato toglie il triplo (il primo perdonato, come
+    sulla card), della stessa coppia conta uno scambio al giorno, lo
+    Sbaratto conta per chi ha venduto i sats e non per il cliente, chi
+    ha nascosto le recensioni P2P perde i piu' e tiene i meno. Solo nel
+    Podio: `_dati_classifica` (il numero del Profilo) non cambia. Qui
+    gira la strada vera — letture, somma, giudice, cache — su un
+    mercatino di cartone."""
+    print("\n[gli scambi P2P nel Podio]")
+    import sqlite3
+    G = 86400
+    ADESSO = 200 * G
+    amb = _amb_classifica()
+    amb.update({"XP_INVITO": "invito", "XP_COMMERCIO": ("ordine", "invito"),
+                "CACHE_CLASSIFICA": 60, "CLASSIFICA_TOP": 20,
+                "_classifica_cache": {"quando": 0.0, "righe": [], "piene": False},
+                "time": time, "sqlite3": sqlite3,
+                "FISSO_XP_ORDINE": 10, "XP_PER_EURO": 1,
+                "XP_RUOLO": {"venditore": 1.0, "compratore": 0.6},
+                "CLASSIFICA_P2P": True, "CLASSIFICA_P2P_PARTE": 30,
+                "CLASSIFICA_P2P_MALUS": 3, "P2P_MANCATI_FINESTRA_S": 90 * G,
+                "P2P_MANCATI_TOLLERATI": 1, "RECENSIONI_NASCONDIBILI": True})
+    for f in ("sql_xp_commercio", "somme_xp", "xp_contati", "_dati_classifica",
+              "_p2p_nascosti_fra", "_punti_scambio_p2p", "_dati_p2p_classifica",
+              "_somma_p2p_classifica", "classifica_ora"):
+        exec(pezzo(f), amb)
+    punti1 = amb["_punti_scambio_p2p"]
+
+    # --- la misura di uno scambio --------------------------------------
+    prova("1000 € venduti nel P2P = 33,7 (nel mercatino 1010, un trentesimo)",
+          33.67, round(punti1(0, 0, 100000, "vende"), 2))
+    prova("...comprati: il 60%, come nel mercatino", 20.2,
+          round(punti1(0, 0, 100000, "compra"), 6))
+    prova("...la cifra Lightning da sats × cambio della presa", 33.67,
+          round(punti1(1_000_000, 100_000.0, 0, "vende"), 2))
+    prova("...cifra sconosciuta: resta il trentesimo del solo fisso", 0.33,
+          round(punti1(500, 0, 0, "vende"), 2))
+
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript("""
+    CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY,
+      classifica_nascosta INTEGER DEFAULT 0,
+      recensioni_p2p_nascoste INTEGER DEFAULT 0);
+    CREATE TABLE ordini(id INTEGER PRIMARY KEY, venditore_id INTEGER,
+      compratore_id INTEGER, stato TEXT DEFAULT 'released',
+      prova INTEGER DEFAULT 0);
+    CREATE TABLE feedback(ordine_id INTEGER, da_tg_id INTEGER,
+      per_tg_id INTEGER, voto INTEGER);
+    CREATE TABLE xp_eventi(tg_id INTEGER, tipo TEXT, punti INTEGER,
+      riferimento TEXT DEFAULT '');
+    CREATE TABLE p2p_esiti(tg_id INTEGER, ordine TEXT, giro INTEGER DEFAULT 0,
+      esito TEXT, ruolo TEXT DEFAULT '', quando INTEGER, dettaglio TEXT DEFAULT '');
+    CREATE TABLE p2p_scambi(ordine TEXT PRIMARY KEY, sats INTEGER DEFAULT 0,
+      cambio_presa REAL DEFAULT 0);
+    CREATE TABLE p2p_onchain_ordini(ordine TEXT PRIMARY KEY,
+      importo_sats INTEGER DEFAULT 0, euro_cent INTEGER DEFAULT 0);
+    CREATE TABLE via_euro_scambi(ordine_p2p TEXT, compratore INTEGER,
+      ordine INTEGER, creato INTEGER);
+    INSERT INTO utenti(tg_id) VALUES (1),(2),(3),(4),(5),(6),(7),(20),(21),(22);
+    UPDATE utenti SET recensioni_p2p_nascoste=1 WHERE tg_id=6;
+    """)
+
+    def esito(tg, ordine, es, ruolo, quando, giro=0):
+        con.execute("INSERT INTO p2p_esiti(tg_id, ordine, giro, esito, ruolo, "
+                    "quando) VALUES(?,?,?,?,?,?)", (tg, ordine, giro, es, ruolo, quando))
+
+    def scambio(ordine, venditore, compratore, quando):
+        # Lightning: 30 € a 100.000 €/BTC = 30.000 sats
+        con.execute("INSERT INTO p2p_scambi VALUES(?,?,?)",
+                    (ordine, 30_000, 100_000.0))
+        esito(venditore, ordine, "completato", "vende", quando)
+        if compratore:
+            esito(compratore, ordine, "completato", "compra", quando)
+
+    # 1 vende 30 € a 2, due volte lo stesso giorno e una il giorno dopo
+    scambio("a1", 1, 2, ADESSO - 10 * G)
+    scambio("a2", 1, 2, ADESSO - 10 * G + 3600)
+    scambio("a3", 1, 2, ADESSO - 9 * G)
+    # 3 vende on-chain 60 € a un altro client (la controparte non e' nostra)
+    con.execute("INSERT INTO p2p_onchain_ordini VALUES('oc1', 60000, 6000)")
+    esito(3, "oc1", "completato", "vende", ADESSO - 5 * G)
+    # lo Sbaratto: 4 vende i sats a 5, che salda un ordine del mercatino
+    scambio("sb1", 4, 5, ADESSO - 4 * G)
+    con.execute("INSERT INTO via_euro_scambi VALUES('sb1', 5, 77, 0)")
+    # 6 ha nascosto le recensioni P2P: un concluso e due non completati
+    scambio("h1", 6, 0, ADESSO - 4 * G)
+    con.execute("INSERT INTO p2p_scambi VALUES('h2', 30000, 100000.0)")
+    con.execute("INSERT INTO p2p_scambi VALUES('h3', 30000, 100000.0)")
+    esito(6, "h2", "mancato", "compra", ADESSO - 3 * G)
+    esito(6, "h3", "mancato", "compra", ADESSO - 2 * G)
+    # 7: tre non completati da 30 €, uno FUORI dalla finestra di 90 giorni
+    for o, q in (("m0", ADESSO - 120 * G), ("m1", ADESSO - 20 * G),
+                 ("m2", ADESSO - 10 * G)):
+        con.execute("INSERT INTO p2p_scambi VALUES(?, 30000, 100000.0)", (o,))
+        esito(7, o, "mancato", "compra", q)
+
+    punti, contro, affari = amb["_dati_p2p_classifica"](con, ADESSO)
+    giro = lambda d: {k: round(v, 4) for k, v in d.items()}
+    # 30 € venduti = (10 + 30) / 30 = 1,3333; comprati = × 0,6 = 0,8
+    prova("della stessa coppia conta UNO scambio al giorno (1,33 + 1,33)",
+          2.6667, giro(punti).get(1))
+    prova("...e lo stesso per chi compra (0,8 + 0,8)", 1.6, giro(punti).get(2))
+    prova("...gli affari 🤝 seguono lo stesso freno", (2, 2),
+          (affari.get(1), affari.get(2)))
+    prova("lo scambio con un altro client conta, a cifra on-chain (70 / 30)",
+          2.3333, giro(punti).get(3))
+    prova("lo Sbaratto conta per chi ha venduto i sats", (1.3333, 1),
+          (giro(punti).get(4), affari.get(4)))
+    prova("...e non per il cliente (per lui conta l'acquisto)", (None, None),
+          (punti.get(5), affari.get(5)))
+    prova("...ma il cliente resta una controparte vera per il freno", True,
+          contro.get(4) == {5} and contro.get(5) == {4})
+    prova("chi ha nascosto le recensioni P2P perde i piu' e tiene i meno: "
+          "il primo non completato perdonato, il secondo −3 × 0,8",
+          -2.4, giro(punti).get(6))
+    prova("...e il suo concluso non e' un affare", None, affari.get(6))
+    prova("il primo non completato della finestra si perdona, quello fuori "
+          "dai 90 giorni non conta", -2.4, giro(punti).get(7))
+    prova("le controparti: solo le parti NOSTRE", True,
+          contro.get(1) == {2} and 3 not in contro)
+
+    # --- la somma: mai sotto zero, il Profilo non si tocca -------------
+    xp, c2, a2 = amb["_somma_p2p_classifica"](
+        {7: 1, 1: 100}, {1: {9}}, {1: 3}, punti, contro, affari)
+    prova("un saldo negativo mangia gli XP del mercatino fino a zero", 0, xp[7])
+    prova("...e i positivi si sommano, arrotondati", 103, xp[1])
+    prova("controparti e affari si uniscono", (True, 5),
+          (c2[1] == {9, 2}, a2[1]))
+    xp_mercatino = {7: 10, 1: 100}
+    amb["_somma_p2p_classifica"](xp_mercatino, {}, {}, punti, contro, affari)
+    prova("...senza toccare i dict che riceve", {7: 10, 1: 100}, xp_mercatino)
+
+    # --- la strada intera: chi fa solo P2P entra nel Podio --------------
+    # 20 vende a 21; 21 ha scambiato anche con 22: e' un recensore vero
+    scambio("p1", 20, 21, ADESSO - 3 * G)
+    scambio("p2", 22, 21, ADESSO - 2 * G)
+    con.execute("INSERT INTO feedback VALUES(-1, 21, 20, 5)")
+    t_vera = amb["time"]
+    amb["time"] = type("T", (), {"time": staticmethod(lambda: ADESSO)})
+    try:
+        amb["CLASSIFICA_P2P"] = False
+        righe, _ = amb["classifica_ora"](con)
+        prova("a leva spenta chi fa solo P2P non c'e' (il Podio di ieri)",
+              False, any(r["id"] == 20 for r in righe))
+        amb["CLASSIFICA_P2P"] = True
+        amb["_classifica_cache"]["quando"] = 0.0
+        righe, _ = amb["classifica_ora"](con)
+        r20 = next((r for r in righe if r["id"] == 20), None)
+        prova("a leva accesa entra, con la recensione dello scambio", True,
+              r20 is not None and r20["voti"] == 1)
+        prova("...con il suo affare P2P e i suoi punti", (1, 1),
+              ((r20 or {}).get("affari"), (r20 or {}).get("xp")))
+        # una tabella che manca: il Podio del solo mercatino, mai un errore
+        vuoto = sqlite3.connect(":memory:")
+        vuoto.row_factory = sqlite3.Row
+        prova("senza le tabelle del P2P il conto e' vuoto (fail-open)",
+              ({}, {}, {}), amb["_dati_p2p_classifica"](vuoto, ADESSO))
+    finally:
+        amb["time"] = t_vera
+
+    # --- le sentinelle -------------------------------------------------
+    letture = codice(pezzo("_dati_p2p_classifica"))
+    for verbo in ("INSERT", "UPDATE ", "DELETE"):
+        prova(f"il conto P2P del Podio non scrive niente ({verbo.strip()})",
+              True, verbo not in letture)
+    prova("il numero del Profilo resta del mercatino: `_dati_classifica` "
+          "non legge il P2P", True,
+          "p2p_" not in codice(pezzo("_dati_classifica")))
+    ora = codice(pezzo("classifica_ora"))
+    prova("la somma vive in classifica_ora, sotto la sua leva", True,
+          "if CLASSIFICA_P2P:" in ora and "_somma_p2p_classifica(" in ora
+          and "_dati_p2p_classifica(con, int(adesso))" in ora)
+    prova("...prima del giudice", True,
+          ora.index("_somma_p2p_classifica(") < ora.index("_classifica_utenti("))
+
+    def _dichiarato(nome, testo):
+        m = re.search(rf"^[ \t]*{nome}\s*=\s*([A-Za-z0-9.]+)", testo, re.M)
+        return m and m.group(1)
+    _cfg = open(os.path.join(QUI, "config_esempio.py"), encoding="utf-8").read()
+    for nome, atteso in (("CLASSIFICA_P2P", "True"),
+                         ("CLASSIFICA_P2P_PARTE", "30"),
+                         ("CLASSIFICA_P2P_MALUS", "3")):
+        prova(f"{nome}: il default del codice e' quello del banco", atteso,
+              _dichiarato(nome, _SORGENTE))
+        prova(f"...e il config d'esempio dice lo stesso", atteso,
+              _dichiarato(nome, _cfg))
+    mini = open("miniapp.html", encoding="utf-8").read()
+    prova("il Podio dice che il 🤝 comprende gli scambi P2P", True,
+          "🤝 sono vendite e acquisti, scambi P2P compresi" in mini)
+    prova("...e che ci si entra anche con uno scambio P2P", True,
+          "col primo affare concluso (anche uno scambio P2P)" in mini)
+    prova("la coda degli XP del Profilo non dice piu' «lo stesso numero»",
+          True, 'const XP_CODA = "In classifica pesa questo numero, insieme '
+          'agli scambi P2P.";' in mini)
+
+
 def prove_classifica_nascosta():
     """«NON MOSTRARMI IN CLASSIFICA» (set 2026, ritocchi piccoli,
     decisione di Andrea): un interruttore nel Profilo che toglie il nome
@@ -34195,7 +34395,9 @@ def prove_classifica_nascosta():
     amb.update({"XP_INVITO": "invito", "XP_COMMERCIO": ("ordine", "invito"),
                 "CACHE_CLASSIFICA": 60, "CLASSIFICA_TOP": 20,
                 "_classifica_cache": {"quando": 0.0, "righe": [], "piene": False},
-                "time": time})
+                # il mercatino da solo: il P2P ha il suo banco
+                # (`prove_classifica_p2p`)
+                "time": time, "CLASSIFICA_P2P": False})
     for f in ("sql_xp_commercio", "somme_xp", "xp_contati",
               "_dati_classifica", "classifica_ora"):
         exec(pezzo(f), amb)
@@ -34341,6 +34543,7 @@ def prove_classifica_recensioni_tutte():
                 "CACHE_CLASSIFICA": 60, "CLASSIFICA_TOP": 20,
                 "_classifica_cache": {"quando": 0.0, "righe": [], "piene": False},
                 "time": time, "CLASSIFICA_ATTIVA": True, "NOMI_TITOLI": {},
+                "CLASSIFICA_P2P": False,    # il P2P ha il suo banco
                 # i due segnaposto di FastAPI nella firma della rotta: qui
                 # valgono il loro default, che e' quel che serve
                 "Header": lambda d="": d, "Cookie": lambda d="": d})
@@ -34596,11 +34799,11 @@ console.log(JSON.stringify(out));
                         "qui le recensioni possono essere meno che nel "
                         "negozio",
                         "e salgono da sole",
-                        "🤝 sono vendite più acquisti",
+                        "🤝 sono vendite e acquisti, scambi P2P compresi",
                         "il negozio conta le sole vendite"):
         prova(f"...e dice «{pezzo_frase}»", True, pezzo_frase in freno)
     prova("il 🤝 porta il suo perche' su ogni riga", 3,
-          pa.count('<span title="Affari conclusi: vendite più acquisti">🤝 '))
+          pa.count('<span title="Affari conclusi: vendite e acquisti, scambi P2P compresi">🤝 '))
 
 
 
@@ -36318,7 +36521,7 @@ att('LO ZERO NON SI SCRIVE nemmeno col terzo lato',
     ![tre, vi, ai, soli].some(f => /\b0 d(alle|agli|a chi)/.test(f)));
 att('testa e coda restano', [tre, vi, ai, soli].every(f =>
     f.startsWith('Gli XP contano il commercio: ')
-    && f.includes('pesa in classifica')));
+    && f.includes('In classifica pesa')));
 att('senza inviti la riga di ieri, identica',
     fraseXp({vendite: 46, acquisti: 30})
     === fraseXp({vendite: 46, acquisti: 30, inviti: 0}));
@@ -36358,11 +36561,11 @@ att('...e un server di ieri, senza la soglia, non fa dire «almeno 0»',
     !regolaInviti({percento: 5}).includes('almeno'));
 const acc = fraseXp({accorpati: true, attivi_min: 3});
 att('la riga dei punti ACCORPA: nessuna cifra, fuori dalla soglia',
-    acc.replace('da 3 invitati', '').search(/[0-9]/) < 0
+    acc.replace('da 3 invitati', '').replace(/P2P/g, '').search(/[0-9]/) < 0
     && acc.includes('chi hai invitato')
     && acc.includes('Le cifre per lato compaiono da 3 invitati attivi in su.'));
 att('...con la testa e la coda di sempre',
-    acc.startsWith('Gli XP contano il commercio: ') && acc.includes('pesa in classifica'));
+    acc.startsWith('Gli XP contano il commercio: ') && acc.includes('In classifica pesa'));
 const r5 = regolaInviti({percento: 5});
 att('la regola porta la percentuale del SERVER',
     r5.includes('<b>5%</b>') && regolaInviti({percento: 7}).includes('<b>7%</b>'));
@@ -63381,7 +63584,7 @@ att('LO ZERO NON SI SCRIVE MAI', ![due, solaC, solaV, zero, via]
 att('due zeri ricadono sulla frase di sempre', zero === solaV);
 att('chiave assente: la stessa, e mai una riga muta', via === solaV && !!via);
 att('la coda della classifica c\u0027e\u0027 in tutti e tre',
-    [due, solaC, solaV].every(f => f.includes('pesa in classifica')));
+    [due, solaC, solaV].every(f => f.includes('In classifica pesa')));
 att('la testa si scrive una volta sola', [due, solaC, solaV]
     .every(f => f.startsWith('Gli XP contano il commercio: ')));
 att('i numeri passano da fmt (spazio stretto, mai il punto)',
@@ -230132,7 +230335,7 @@ def main():
               prove_accesso_di_casa,
               prove_parole_che_avvisano,
               prove_conta_feedback,
-              prove_classifica, prove_classifica_nascosta,
+              prove_classifica, prove_classifica_nascosta, prove_classifica_p2p,
               prove_classifica_recensioni_tutte,
               prove_ferie, prove_vetrina_reti_punto, prove_stock_raccontato, prove_pausa,
               prove_xp, prove_inviti, prove_coorti_titoli,

@@ -6578,6 +6578,31 @@ except ImportError:
     # tarature), il patto con cui fu misurato K. Finche' nessuno la
     # alza dal config, l'unica cosa che cambia e' l'ordine dei pareggi.
     CLASSIFICA_KD = 0           # persone per il bonus pieno del commercio
+# GLI SCAMBI P2P NEL PODIO (30 nov 2026, cantiere podio-p2p; Andrea:
+# «per la classifica dobbiamo considerare anche le vendite del p2p oltre
+# che del mercatino.. ovviamente in misura ridotta», «vale un terzo non
+# meta'», «se uno scambio completato vale piu' 1 lo scambio non
+# completato vale meno 3», «nel p2p scambiare 1000 euro sarebbe come
+# vendere 100 euro nel mercatino», «1 terzo di 100 euro sarebbe 33,6»).
+# Uno scambio concluso vale UN TRENTESIMO dei punti che darebbe un
+# ordine del mercatino della stessa cifra e dello stesso lato (un
+# decimo, e poi un terzo: 1000 € venduti = 33,7); uno non completato
+# (gli ultimi P2P_MANCATI_FINESTRA_S, quelli della card, il primo
+# perdonato) ne toglie il TRIPLO. SOLO NEL PODIO: gli XP
+# del Profilo e i livelli restano del mercatino. Il conto vive in
+# `_dati_p2p_classifica`, e si somma in `classifica_ora`.
+try:
+    from config import CLASSIFICA_P2P
+except ImportError:
+    CLASSIFICA_P2P = True       # interruttore d'emergenza: False = Podio di ieri
+try:
+    from config import CLASSIFICA_P2P_PARTE
+except ImportError:
+    CLASSIFICA_P2P_PARTE = 30   # uno scambio vale 1/30 di un ordine: 1000 € = 33,7
+try:
+    from config import CLASSIFICA_P2P_MALUS
+except ImportError:
+    CLASSIFICA_P2P_MALUS = 3    # un non completato toglie 3 volte un concluso
 
 
 def _recensore_reale(da: int, chi: int, controparti: dict) -> bool:
@@ -36162,6 +36187,138 @@ def _dati_classifica(con):
     return voti, controparti, xp, affari
 
 
+def _punti_scambio_p2p(sats, cambio, euro_cent, ruolo: str) -> float:
+    """I punti di UNO scambio P2P concluso nel Podio: la
+    CLASSIFICA_P2P_PARTE-esima parte (un trentesimo) di quel che darebbe
+    un ordine del mercatino della stessa cifra e dello stesso lato —
+    `xp_ordine` senza il suo `int()`, per non perdere i decimali. La
+    cifra in euro: quella scritta
+    (l'on-chain la porta in centesimi), sennò sats × cambio della presa;
+    sconosciuta, resta il solo fisso, la regola di `xp_ordine`. PURA."""
+    euro = (euro_cent or 0) / 100
+    if euro <= 0 and (sats or 0) > 0 and (cambio or 0) > 0:
+        euro = sats / 100_000_000 * cambio
+    lato = "venditore" if ruolo == "vende" else "compratore"
+    base = (FISSO_XP_ORDINE + max(euro, 0) * XP_PER_EURO) * XP_RUOLO[lato]
+    return base / max(CLASSIFICA_P2P_PARTE, 1)
+
+
+def _dati_p2p_classifica(con, adesso: int) -> tuple:
+    """GLI SCAMBI P2P PER IL PODIO (30 nov 2026, cantiere podio-p2p):
+    `(punti, controparti, affari)`, ognuno `{tg_id: …}`. LEGGE E BASTA.
+    • PUNTI: ogni `completato` di `p2p_esiti` (Lightning e on-chain)
+      vale `_punti_scambio_p2p`; ogni `mancato` della finestra della
+      card ne toglie CLASSIFICA_P2P_MALUS volte tanto (con la cifra di
+      quello scambio), tranne i primi P2P_MANCATI_TOLLERATI, che la
+      card perdona e il Podio pure. Il saldo puo' andare sotto zero: lo somma
+      `_somma_p2p_classifica`.
+    • AFFARI: uno per ogni completato che conta.
+    • CONTROPARTI: le due parti NOSTRE di ogni completato, per il freno
+      del recensore reale — chi ha scambiato con un altro e' una
+      persona che commercia. Tutte, anche quelle che non danno punti
+      (Sbaratto, recensioni nascoste): il freno chiede se il recensore
+      commercia, non quanto vale.
+    I FRENI (decisi con Andrea):
+    • della STESSA COPPIA conta un completato al giorno (giorno UTC):
+      due account che si scambiano mille volte prendono un giorno alla
+      volta. Uno scambio con un altro client (la controparte non e'
+      dei nostri) non ha coppia, e conta;
+    • lo SBARATTO conta per chi ha venduto i sats, non per il cliente:
+      per lui conta gia' l'acquisto che lo scambio ha saldato
+      (`via_euro_scambi`), e varrebbe doppio;
+    • chi ha NASCOSTO le recensioni P2P perde i completati e tiene i
+      non completati, come sulla card (`_p2p_nascosti_fra`).
+    FAIL-OPEN: un database senza le tabelle (i banchi di ieri) o una
+    riga storta danno il Podio del solo mercatino, mai una pagina
+    pubblica rotta."""
+    punti, controparti, affari = {}, {}, {}
+    try:
+        completati = con.execute(
+            "SELECT tg_id, ordine, giro, ruolo, quando FROM p2p_esiti "
+            "WHERE esito='completato' ORDER BY quando, ordine").fetchall()
+        mancati = con.execute(
+            "SELECT tg_id, ordine, ruolo FROM p2p_esiti WHERE esito='mancato' "
+            "AND quando>=? ORDER BY quando, ordine",
+            (int(adesso) - P2P_MANCATI_FINESTRA_S,)).fetchall()
+    except sqlite3.OperationalError:
+        return punti, controparti, affari
+    ordini = {r[1] for r in completati} | {r[1] for r in mancati}
+    cifre = {}                              # ordine -> (sats, cambio, euro_cent)
+    for q in ("SELECT ordine, sats, cambio_presa, 0 FROM p2p_scambi",
+              "SELECT ordine, importo_sats, 0, euro_cent FROM p2p_onchain_ordini"):
+        try:
+            for r in con.execute(q):
+                if r[0] in ordini:
+                    cifre[r[0]] = (int(r[1] or 0), float(r[2] or 0),
+                                   int(r[3] or 0))
+        except sqlite3.OperationalError:
+            pass
+    try:
+        sbaratto = {(r[0], int(r[1])) for r in con.execute(
+            "SELECT ordine_p2p, compratore FROM via_euro_scambi")}
+    except sqlite3.OperationalError:
+        sbaratto = set()
+    nascosti = _p2p_nascosti_fra(con, {r[0] for r in completati})
+    parti = {}                              # (ordine, giro) -> {tg_id}
+    for r in completati:
+        parti.setdefault((r[1], int(r[2] or 0)), set()).add(int(r[0]))
+    for (_o, _g), chi in parti.items():
+        for tg in chi:
+            altri = chi - {tg}
+            if altri:
+                controparti.setdefault(tg, set()).update(altri)
+    coppie_giorno = set()
+    for r in completati:
+        tg, ordine, giro = int(r[0]), r[1], int(r[2] or 0)
+        if tg in nascosti or (ordine, tg) in sbaratto:
+            continue
+        altri = parti[(ordine, giro)] - {tg}
+        if altri:
+            # il freno vale per persona: a ognuno dei due il suo primo
+            # scambio del giorno con quell'altro
+            coppia = (tg, min(altri), int(r[4] or 0) // 86400)
+            if coppia in coppie_giorno:
+                continue
+            coppie_giorno.add(coppia)
+        sats, cambio, cent = cifre.get(ordine, (0, 0.0, 0))
+        punti[tg] = punti.get(tg, 0.0) + _punti_scambio_p2p(
+            sats, cambio, cent, r[3] or "")
+        affari[tg] = affari.get(tg, 0) + 1
+    perdonati = {}
+    for r in mancati:
+        tg = int(r[0])
+        # IL PRIMO SI PERDONA, come sulla card (`_marchio_mancati_p2p`,
+        # P2P_MANCATI_TOLLERATI): il piu' vecchio della finestra
+        if perdonati.get(tg, 0) < P2P_MANCATI_TOLLERATI:
+            perdonati[tg] = perdonati.get(tg, 0) + 1
+            continue
+        sats, cambio, cent = cifre.get(r[1], (0, 0.0, 0))
+        punti[tg] = punti.get(tg, 0.0) - max(CLASSIFICA_P2P_MALUS, 0) * \
+            _punti_scambio_p2p(sats, cambio, cent, r[2] or "")
+    return punti, controparti, affari
+
+
+def _somma_p2p_classifica(xp: dict, controparti: dict, affari: dict,
+                          punti_p2p: dict, contro_p2p: dict,
+                          affari_p2p: dict) -> tuple:
+    """Il mercatino e il P2P nella stessa misura: `(xp, controparti,
+    affari)` nuovi, senza toccare quelli passati. PURA.
+    Gli XP del Podio sono quelli del mercatino PIU' il saldo P2P, mai
+    sotto zero: un saldo negativo mangia il bonus del commercio fino a
+    zero, e la fiducia (la media dei voti) resta quella che e'. Arrotondati
+    all'intero, come gli XP che il giudice ha sempre visto."""
+    xp2 = dict(xp)
+    for tg, p in punti_p2p.items():
+        xp2[tg] = max(0, int(round(xp2.get(tg, 0) + p)))
+    contro2 = {tg: set(s) for tg, s in controparti.items()}
+    for tg, s in contro_p2p.items():
+        contro2.setdefault(tg, set()).update(s)
+    affari2 = dict(affari)
+    for tg, n in affari_p2p.items():
+        affari2[tg] = affari2.get(tg, 0) + n
+    return xp2, contro2, affari2
+
+
 def classifica_ora(con) -> tuple:
     """La classifica di adesso, con la cache di un minuto. Ritorna
     (righe, medie_tutte_piene). LEGGE E BASTA, come
@@ -36170,6 +36327,17 @@ def classifica_ora(con) -> tuple:
     if adesso - _classifica_cache["quando"] < CACHE_CLASSIFICA:
         return _classifica_cache["righe"], _classifica_cache["piene"]
     voti, controparti, xp, affari = _dati_classifica(con)
+    # GLI SCAMBI P2P (30 nov 2026, cantiere podio-p2p): si sommano QUI e
+    # non in `_dati_classifica`, che resta la lettura del mercatino — e'
+    # il numero del Profilo, e le prove del perimetro lo confrontano.
+    # Un intoppo nel conto P2P lascia il Podio del solo mercatino.
+    if CLASSIFICA_P2P:
+        try:
+            xp, controparti, affari = _somma_p2p_classifica(
+                xp, controparti, affari,
+                *_dati_p2p_classifica(con, int(adesso)))
+        except Exception as e:
+            print(f"⚠️ Podio: scambi P2P non contati ({e})", flush=True)
     righe = _classifica_utenti(voti, controparti, xp, affari)
     # CHI HA DETTO «NON MOSTRARMI IN CLASSIFICA» (set 2026, ritocchi
     # piccoli) esce DOPO il giudice e non prima: la sua riga non c'e' e
@@ -41792,6 +41960,16 @@ def _leve_stato():
                   spento="il commercio conta pieno anche a chi ha un "
                          "recensore solo: è la classifica di prima "
                          "dello smorzamento"),
+            _leva("Scambi P2P nel Podio", "CLASSIFICA_P2P",
+                  bool(CLASSIFICA_P2P),
+                  acceso="gli scambi P2P conclusi danno punti e affari, "
+                         "i non completati tolgono punti",
+                  spento="il Podio conta il solo mercatino, come prima "
+                         "del 30 nov 2026"),
+            _leva("Uno scambio P2P vale 1/N di un ordine della stessa cifra",
+                  "CLASSIFICA_P2P_PARTE", CLASSIFICA_P2P_PARTE),
+            _leva("Un non completato toglie N volte uno scambio",
+                  "CLASSIFICA_P2P_MALUS", CLASSIFICA_P2P_MALUS),
         ]},
         {"gruppo": "🔁 Scambio P2P (Mostro)", "voci": [
             # LA RIGA DICE IL FATTO E NON LA COSTANTE — la trappola che
