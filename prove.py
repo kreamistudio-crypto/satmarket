@@ -209006,6 +209006,110 @@ def prove_richieste():
                '"%s"' % _f in srv[srv.index("FILE_SCOPRIRE = ("):][:900]))
 
 
+def prove_in_palio():
+    """«IN PALIO» (30 nov 2026, cantiere card-estrazioni; Andrea: la card
+    sotto «Cerco», stessa misura, il disegno collegato, il pacco da Flow a
+    sinistra e la scritta a destra; poi «vorrei che fosse un filtro come
+    offerte lampo e [...] invece di compra leggo "Partecipo"»).
+    Il giro sulle rotte vere (filtro, flag della busta) e le soglie a chi
+    regala stanno in `collaudo_estrazioni` (sezione «In palio»); qui le
+    sentinelle e il client in node:
+     · la leva accesa di serie nel server e nel config d'esempio;
+     · il filtro: un solo predicato per griglia e flag, il parametro dal
+       client, il riquadro dopo «Cerco», da solo rispetto alle sorelle;
+     · la scheda: «Partecipo» al posto di «Acquista», solo se si entra;
+     · il disegno nella cartella e nella whitelist della rotta."""
+    print("\n[«In palio»: il filtro delle estrazioni aperte]")
+    import re as _re
+    srv = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+    esempio = open("config_esempio.py", encoding="utf-8").read()
+    prova("la leva nasce accesa nel server e nel config d'esempio",
+          [True, True],
+          ["    ESTRAZIONI_IN_HOME = True\n" in srv,
+           "\nESTRAZIONI_IN_HOME = True\n" in esempio])
+    prova("...e sta nel pannello, gruppo «🎟 Estrazioni»", True,
+          '"ESTRAZIONI_IN_HOME",' in srv[srv.index('{"gruppo": "🎟 Estrazioni"'):][:2500])
+    prova("un predicato solo: aperta, a link, non scaduta", True,
+          "e.stato='aperta' AND e.modo='link' AND e.chiude_il > ?)\")" in srv)
+    prova("...lo usano il filtro della griglia e il flag della busta, "
+          "entrambi dietro la leva", [True, True, True],
+          ["if solo_palio and ESTRAZIONI_IN_HOME:\n        dove += \" AND \" + SQL_IN_PALIO" in srv,
+           'occ["palio"] = 1 if ESTRAZIONI_IN_HOME and con.execute(' in srv,
+           "+ SQL_IN_PALIO + \" LIMIT 1\", (_ora,))" in srv])
+    prova("la pagina di prima non c'e' piu' (ne' rotta ne' vista)",
+          [False, False, False],
+          ["/api/estrazioni/in-palio" in srv, 'id="view-inpalio"' in mini,
+           "in-palio-pacco.webp" in srv])
+    prova("il client manda solo_palio col filtro acceso", True,
+          "if (filtroPalio) p.set('solo_palio', '1');" in mini)
+    prova("il riquadro viene DOPO «Cerco», col flag o col filtro acceso",
+          [True, True, True],
+          ["join('') + (cerco ? CERCO_RIQUADRO : '')\n    + (palio ? inPalioRiquadro() : '')" in mini,
+           "const palio = !vistaBarattolo && (inPalioAttivo() || filtroPalio);" in mini,
+           "return !DEMO && !!(occasioniServer && occasioniServer.palio);" in mini])
+    prova("stessa misura di «Cerco», a tutta riga", True,
+          bool(_re.search(r"\.scoprire-card\.occ-palio\{grid-column:1/-1;\s*"
+                          r"aspect-ratio:328/86", mini)))
+    prova("la scritta a destra, specchio di «Cerco»", True,
+          bool(_re.search(r"#occasioniBanner \.occ-palio \.sc-titolo\{left:auto;right:", mini)))
+    prova("da solo: acceso spegne Offerte e Sconti, e loro spengono lui "
+          "(dal riquadro e dal pannello)", [True, True, True],
+          ["if (!acceso && id === 'palio') {\n    filtroLampo = false; filtroSconto = false;" in mini,
+           "} else if (!acceso) filtroPalio = false;" in mini,
+           "if (filtroLampo || filtroSconto) filtroPalio = false;" in mini])
+    prova("si azzera con gli altri e accende il tasto Filtri", [True, True],
+          ["filtroSpedGratis = false; filtroSconto = false; filtroPalio = false;" in mini,
+           "filtroPalio" in mini[mini.index("const filtriVivi = () =>"):][:400]])
+    prova("in DEMO la griglia filtra coi dati del client", True,
+          "if (filtroPalio) data = data.filter(l => l.inPalio);" in mini)
+    prova("la scheda: «Partecipo» nel recinto di «Acquista», nato nascosto",
+          True,
+          'class="btn orange acquista-cta" id="palioCta" style="display:none" '
+          'onclick="partecipaEstrazione(this, ${l.id})">🎟 Partecipo</button>' in mini)
+    prova("...lo accende caricaEstrazione, e il doppione nel riquadro non c'e' piu'",
+          [True, False], ["estrCorrenteDi = id;\n    aggiornaPalioCta(id);" in mini,
+                          "partecipaEstrazione(this, ${id})" in mini])
+    prova("la barra in basso dice «Partecipo» e porta all'estrazione",
+          [True, True],
+          ["&& (!l.inPalio || palioPartecipabile(l.id));" in mini,
+           "if (l.inPalio) { partecipaEstrazione(el('bcCompra'), l.id); return; }" in mini])
+    _fs = srv[srv.index("FILE_SCOPRIRE = ("):]
+    _fs = _fs[:_fs.index('"in-palio.webp"') + 20]
+    prova("il disegno c'e' e la rotta lo serve", (True, True),
+          (os.path.exists(os.path.join("assets", "scoprire", "in-palio.webp")),
+           '"in-palio.webp"' in _fs))
+    # il client in node: chi vede il «Partecipo»
+    js = ("const fmt = n => String(n).replace(/\\B(?=(\\d{3})+(?!\\d))/g, ' ');\n"
+          "let estrCorrente = null, estrCorrenteDi = 0;\n"
+          + pezzo_js(mini, "function palioPartecipabile(", "\n}\n") + "\n}\n"
+          + pezzo_js(mini, "function etichettaPartecipo(", "\n}\n") + "\n}\n"
+          "const f = {}, base = {stato: 'aperta', modo: 'link', mia: false,"
+          " mio: null, prezzo_sats: 0};\n"
+          "const chi = (e, di, id) => { estrCorrente = e; estrCorrenteDi = di;"
+          " return palioPartecipabile(id); };\n"
+          "f.libera = chi(base, 4, 4);\n"
+          "f.altra = chi(base, 3, 4);\n"
+          "f.nulla = chi(null, 4, 4);\n"
+          "f.dentro = chi(Object.assign({}, base, {mio: {numero: 2}}), 4, 4);\n"
+          "f.mia = chi(Object.assign({}, base, {mia: true}), 4, 4);\n"
+          "f.inviti = chi(Object.assign({}, base, {modo: 'inviti'}), 4, 4);\n"
+          "f.chiusa = chi(Object.assign({}, base, {stato: 'attesa_blocco'}), 4, 4);\n"
+          "estrCorrente = base; f.gratis = etichettaPartecipo();\n"
+          "estrCorrente = Object.assign({}, base, {prezzo_sats: 2100});"
+          " f.paga = etichettaPartecipo();\n"
+          "console.log(JSON.stringify(f));\n")
+    r = _node_banco(js)
+    if r is None:
+        salta("«In palio» in node", "node non c'e'")
+    else:
+        prova("«Partecipo» c'e' solo se si entra davvero, e solo per QUESTA scheda",
+              [True, False, False, False, False, False, False],
+              [r.get("libera"), r.get("altra"), r.get("nulla"), r.get("dentro"),
+               r.get("mia"), r.get("inviti"), r.get("chiusa")])
+        prova("a pagamento il tasto dice il prezzo", ["🎟 Partecipo", "🎟 Partecipo · 2 100 sats"],
+              [r.get("gratis"), r.get("paga")])
+
 def prove_canali_rich():
     """I POST DEI CANALI COME «RICH MESSAGE» (28 nov 2026, Andrea: «sulle
     vetrine di telegram volevo un dropdown menu con il rich text message,
@@ -229819,7 +229923,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    guida_wallet giroconto_interno non_hai_sats link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    guida_wallet giroconto_interno non_hai_sats link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste in_palio cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -231386,6 +231490,7 @@ def main():
               prove_mancia_venditore,
               prove_raccolte,
               prove_richieste,
+              prove_in_palio,
               prove_cerco_canali,
               prove_canali_rich,
               prove_premi_fedelta,

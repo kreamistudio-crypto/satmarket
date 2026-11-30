@@ -1047,6 +1047,11 @@ ESTRAZIONI_MEMPOOL_API = "https://mempool.space/api"
 # Lightning address di chi regala; il tetto del biglietto e' in sats.
 ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
 ESTRAZIONE_BIGLIETTO_MAX_SATS = 100_000
+# «IN PALIO» (30 nov 2026): il riquadro in home sotto «Cerco», un FILTRO
+# della vetrina come «Offerte» (solo gli oggetti con un'estrazione aperta
+# a link). Accesa di serie; False toglie il riquadro e il filtro (le
+# estrazioni restano sotto gli annunci, col loro «Partecipo»).
+ESTRAZIONI_IN_HOME = True
 # IL CAMBIO LIBERO (27 ott 2026, cantiere cambio-libero, decisione di
 # Andrea): dalla pagina «Cambio» chi passa il cancello cambia i SUOI sats
 # senza un ordine di mezzo — Lightning -> il suo indirizzo bitcoin (e,

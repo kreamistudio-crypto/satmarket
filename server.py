@@ -10314,6 +10314,15 @@ def init_db():
                     "INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
+    # GLI AVVISI A CHI REGALA (30 nov 2026, «In palio»): l'ultima soglia
+    # di partecipanti gia' detta (3, 10, 20, 40…) e il «🔕 Non avvisarmi
+    # piu'» toccato sotto uno di quegli avvisi
+    for _col in ("avviso_soglia INTEGER DEFAULT 0",
+                 "avvisi_muti INTEGER DEFAULT 0"):
+        try:
+            con.execute("ALTER TABLE estrazioni ADD COLUMN " + _col)
+        except sqlite3.OperationalError:
+            pass
 
     # IL GIORNO DA CUI SI CONTANO LE VISITE (24 set 2026): il primo
     # avvio col cantiere lo scrive, e nessuno lo riscrive (OR IGNORE).
@@ -26749,6 +26758,9 @@ async def gestisci_callback(cb: dict):
     if azione == "lp":
         # il link di pagamento: «⛔ Ferma» sulle 72 ore (moderatori)
         return await callback_link_pagamento(cb, token)
+    if azione == "estr":
+        # «🔕 Non avvisarmi più» sotto le soglie di un'estrazione
+        return await callback_estrazione(cb, token)
     if azione == "entra":
         # le figure dell'ingresso dal bot (ENTRA DAL BOT)
         return await callback_ingresso_bot(cb, token)
@@ -33647,7 +33659,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                         solo_spedizione: int = 0, solo_ritiro: int = 0,
                         solo_digitale: int = 0, solo_lampo: int = 0,
                         solo_asta: int = 0, solo_sped_gratis: int = 0,
-                        solo_sconto: int = 0,
+                        solo_sconto: int = 0, solo_palio: int = 0,
                         condizione: str = "", regione: str = "",
                         sezione: str = "", sottocategoria: str = "",
                         comune: str = "",
@@ -33743,6 +33755,13 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         _sql, _par = _where_sped_gratis(_camb, _ora)
         dove += _sql
         par += _par
+    # «IN PALIO» (30 nov 2026): il riquadro sotto «Cerco» e' un filtro
+    # come «Offerte». In AND col resto: il client lo tiene da solo (acceso
+    # spegne «Offerte» e «Sconti»), perche' un annuncio in palio non si
+    # compra e non ha un prezzo da scontare. A leva spenta non c'e'.
+    if solo_palio and ESTRAZIONI_IN_HOME:
+        dove += " AND " + SQL_IN_PALIO
+        par.append(_ora)
     # (la ricerca per parole vive piu' in basso, dopo `con = db()`:
     # l'indice full-text vuole una connessione)
     # Filtro prezzo min/max: chi guarda in euro scrive euro, e la
@@ -33911,6 +33930,11 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
             occ[_nome] = 1 if con.execute(
                 "SELECT 1 FROM annunci a WHERE a.stato='attivo'"
                 + _w + " LIMIT 1", _wp).fetchone() else 0
+        # ...e «In palio» (30 nov 2026): il riquadro sotto «Cerco» c'e'
+        # solo se il suo filtro trova qualcosa, col predicato del filtro
+        occ["palio"] = 1 if ESTRAZIONI_IN_HOME and con.execute(
+            "SELECT 1 FROM annunci a WHERE a.stato='attivo' AND "
+            + SQL_IN_PALIO + " LIMIT 1", (_ora,)).fetchone() else 0
         risposta["occasioni"] = occ
         # LO SPAZIO SPONSORIZZATO (ago 2026): le card di chi e' in
         # vetrina, e viaggiano qui accanto alle occasioni per la stessa
@@ -42943,6 +42967,13 @@ def _leve_stato():
             _leva("Prezzo massimo di un biglietto (sats)",
                   "ESTRAZIONE_BIGLIETTO_MAX_SATS",
                   int(ESTRAZIONE_BIGLIETTO_MAX_SATS)),
+            _leva("«In palio» in home", "ESTRAZIONI_IN_HOME",
+                  bool(ESTRAZIONI_IN_HOME),
+                  acceso="sotto «Cerco» c'è il riquadro «In palio» quando "
+                         "almeno un'estrazione è aperta: è un filtro come "
+                         "«Offerte», e mostra solo gli annunci in palio",
+                  spento="niente riquadro: le estrazioni restano sotto i "
+                         "loro annunci, come prima"),
         ]},
         # LE RACCOLTE IN SATS (17 nov 2026): accese di serie, la garantita
         # spenta nel codice finche' non e' provata sul collaudo
@@ -113595,6 +113626,18 @@ try:
     from config import ESTRAZIONE_BIGLIETTO_MAX_SATS
 except ImportError:
     ESTRAZIONE_BIGLIETTO_MAX_SATS = 100_000
+# «IN PALIO» (30 nov 2026, Andrea: «una card sotto quella di Cerco […]
+# dove faremo la sezione estrazioni […] quel tasto servirà a selezionare
+# tutte le estrazioni di quel momento»; nome scelto da lui; poi «vorrei
+# che fosse un filtro come offerte lampo»). Il riquadro in home sotto
+# «Cerco» e' un FILTRO della vetrina come «Offerte»: acceso, la griglia
+# mostra solo gli annunci con un'estrazione aperta in cui si entra col
+# tocco (modo 'link'). Accesa di serie come ogni leva nuova:
+# `ESTRAZIONI_IN_HOME = False` nel config toglie il riquadro.
+try:
+    from config import ESTRAZIONI_IN_HOME
+except ImportError:
+    ESTRAZIONI_IN_HOME = True
 # le fatture si smettono di chiedere un quarto d'ora prima della
 # chiusura: un pagamento deve fare in tempo a essere visto (il giro di
 # chiusura guarda ancora le fatture in volo prima di fermare la lista)
@@ -113979,6 +114022,20 @@ def leggi_estrazione(annuncio_id: int, x_tg_init_data: str = Header(""),
     con.commit()
     con.close()
     return {"estrazione": v}
+
+
+# «IN PALIO» (30 nov 2026, cantiere card-estrazioni): il filtro della
+# vetrina e il riquadro in home. Valgono le estrazioni APERTE in cui si
+# entra col tocco, cioe' quelle del modo 'link' (nel modo 'inviti' si
+# entra solo iscrivendosi col link di chi regala: filtrarle darebbe card
+# senza «Partecipo»). Scadenza nel futuro, come vuole il «Partecipo»
+# (`partecipa_estrazione`), cosi' il filtro non mostra mai un'estrazione
+# che poi risponde «chiusa». E' UNA riga, scritta una volta: la usano il
+# filtro (`solo_palio`) e il flag della busta (`occasioni.palio`), e il
+# riquadro promette esattamente la vetrina che il filtro poi da'.
+SQL_IN_PALIO = (
+    "EXISTS (SELECT 1 FROM estrazioni e WHERE e.annuncio_id = a.id AND "
+    "e.stato='aperta' AND e.modo='link' AND e.chiude_il > ?)")
 
 
 @app.post("/api/estrazioni/partecipa")
@@ -114469,6 +114526,110 @@ async def _racconta_estrazione(esito: dict):
             print(f"⚠️ Estrazione #{esito['id']}: piazze non avvisate: {e}")
 
 
+# GLI AVVISI A CHI REGALA, OGNI TANTO (30 nov 2026, Andrea: «chi ha creato
+# l'estrazione deve venire avvisato ogni tot partecipanti, per esempio
+# ogni 3, poi ogni 10, ogni 20, ogni 40 […] è progressivo», e nel
+# messaggio «la possibilità di disattivare quel tipo di notifiche»). Una
+# parola a ogni soglia e non a ogni ingresso: chi regala una PS4 a 300
+# persone non deve ricevere 300 messaggi. Le soglie: 3, poi 10 e da li'
+# sempre il doppio. Si guardano nel giro dei dieci minuti: se in un giro
+# se ne passano due (da 2 a 12) parte un avviso solo, con l'ultima.
+ESTRAZIONE_PRIMA_SOGLIA = 3
+
+
+def estrazione_soglia(n: int) -> int:
+    """PURA: la soglia piu' alta raggiunta con `n` partecipanti (0 =
+    nessuna). 3, 10, 20, 40, 80, 160…"""
+    n = int(n or 0)
+    if n < ESTRAZIONE_PRIMA_SOGLIA:
+        return 0
+    if n < 10:
+        return ESTRAZIONE_PRIMA_SOGLIA
+    s = 10
+    while s * 2 <= n:
+        s *= 2
+    return s
+
+
+async def _avvisa_soglie_estrazioni():
+    """Le soglie nuove delle estrazioni aperte, una transazione per
+    tutte (la soglia si scrive PRIMA dell'avviso: un avviso perso e'
+    meglio di due uguali), poi gli avvisi. Chi ha toccato «🔕» non le
+    riceve piu', e la soglia non si scrive nemmeno."""
+    con = db()
+    try:
+        righe = con.execute(
+            "SELECT e.id, e.annuncio_id, e.venditore_id, e.avviso_soglia, "
+            "a.titolo, (SELECT COUNT(*) FROM estrazioni_partecipanti p "
+            "WHERE p.estrazione_id = e.id) AS n FROM estrazioni e JOIN "
+            "annunci a ON a.id = e.annuncio_id WHERE e.stato='aperta' AND "
+            "COALESCE(e.avvisi_muti, 0)=0").fetchall()
+        da_dire = []
+        for r in righe:
+            soglia = estrazione_soglia(r["n"])
+            if soglia > (r["avviso_soglia"] or 0):
+                cur = con.execute(
+                    "UPDATE estrazioni SET avviso_soglia=? WHERE id=? AND "
+                    "COALESCE(avviso_soglia, 0) < ?",
+                    (soglia, r["id"], soglia))
+                if cur.rowcount:
+                    da_dire.append((r, soglia))
+        con.commit()
+    finally:
+        con.close()
+    for r, soglia in da_dire:
+        titolo = html.escape((r["titolo"] or "")[:60])
+        testo = (f"🎟 La tua estrazione «{titolo}» è arrivata a "
+                 f"<b>{soglia}</b> partecipanti.")
+        apri = link_telegram("annuncio", r["annuncio_id"])
+        if _estrazione_ammessa(r["venditore_id"]):
+            await bot_api("sendMessage", {
+                "chat_id": r["venditore_id"], "text": testo,
+                "parse_mode": "HTML", "disable_web_page_preview": True,
+                "reply_markup": {"inline_keyboard": [
+                    [{"text": "🎁 Apri l'annuncio", "url": apri}],
+                    [{"text": "🔕 Non avvisarmi più",
+                      "callback_data": f"estr:muto:{r['id']}"}]]}})
+        else:
+            # chi regala da un account Nostr: l'avviso arriva per la sua
+            # strada (il DM), senza il tasto che solo Telegram sa fare
+            await notifica(r["venditore_id"], testo,
+                           ("🎁 Apri l'annuncio", apri))
+
+
+async def callback_estrazione(cb: dict, dati: str):
+    """«🔕 Non avvisarmi più» sotto l'avviso delle soglie: `estr:muto:
+    {estrazione}`. Vale solo il tocco di chi regala, e solo per quella
+    estrazione; la chiusura e il vincitore glieli dice lo stesso."""
+    chi = (cb.get("from") or {}).get("id") or 0
+    azione, _, sid = dati.partition(":")
+    if azione != "muto" or not sid.isdigit():
+        return
+    con = db()
+    try:
+        cur = con.execute("UPDATE estrazioni SET avvisi_muti=1 WHERE id=? "
+                          "AND venditore_id=?", (int(sid), int(chi)))
+        con.commit()
+    finally:
+        con.close()
+    if not cur.rowcount:
+        return
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+    if not chat:
+        return
+    tasti = [riga for riga in ((msg.get("reply_markup") or {})
+                               .get("inline_keyboard") or [])
+             if not any(str(b.get("callback_data", "")).startswith("estr:")
+                        for b in riga)]
+    await bot_api("editMessageReplyMarkup", {
+        "chat_id": chat, "message_id": msg.get("message_id"),
+        "reply_markup": {"inline_keyboard": tasti}})
+    await bot_api("sendMessage", {
+        "chat_id": chat, "text": "🔕 Fatto: per questa estrazione non ti "
+        "avviso più dei partecipanti. Alla chiusura ti scrivo lo stesso."})
+
+
 async def giro_estrazioni():
     """Il giro dell'orologio (dieci minuti): 1) i biglietti nuovi del
     modo 'inviti' e il loro avviso; 2) la chiusura delle scadute, col
@@ -114505,6 +114666,11 @@ async def giro_estrazioni():
                        "blocco Bitcoin dopo la chiusura.",
                        ("🎁 Apri l'annuncio",
                         link_telegram("annuncio", r["annuncio_id"])))
+    try:
+        await _avvisa_soglie_estrazioni()
+    except Exception as ex:
+        print(f"⚠️ Estrazioni: avvisi delle soglie non partiti ({ex})",
+              flush=True)
     scadute = [e["id"] for e in vive if e["chiude_il"] <= adesso]
     if scadute:
         cima = await _estrazione_mempool("/blocks/tip/height")
@@ -132137,7 +132303,11 @@ FILE_SCOPRIRE = ("lampo.webp", "sconto.webp", "p2p.webp",
                  "occ-offerte.webp", "occ-sconti.webp", "cerco.webp",
                  "cerco-etichetta.webp",
                  # l'omino che alza la mano accanto al titolo di Cerco
-                 "cerco-omino.webp")
+                 "cerco-omino.webp",
+                 # «In palio», 30 nov 2026: il riquadro largo sotto
+                 # «Cerco», col nastro che arriva dal megafono e il pacco
+                 # regalo disegnati con Flow
+                 "in-palio.webp")
 
 
 # Le anteprime dei reparti (ago 2026): l'og:image di

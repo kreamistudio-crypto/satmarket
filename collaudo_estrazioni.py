@@ -104,6 +104,11 @@ def stato_annuncio(aid):
     return r["stato"]
 
 
+async def _as_coro(fn, *args):
+    """Una rotta sincrona dentro `errore`, che vuole una coroutine."""
+    return fn(*args)
+
+
 def detti_a(tg_id):
     return [t for chi, t in banco.DETTO if chi == tg_id]
 
@@ -488,6 +493,123 @@ def main():
           ("attesa_blocco", 2),
           (riga(er["id"])["stato"], riga(er["id"])["n_partecipanti"]))
     SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
+
+    # ---- 10) «In palio»: il filtro, il riquadro e le soglie ----------
+    print("\n[«In palio»]")
+    prova("le soglie: 3, poi 10 e il doppio (0 sotto le tre)",
+          [0, 0, 3, 3, 10, 10, 20, 20, 40, 160],
+          [SRV.estrazione_soglia(n) for n in
+           (0, 2, 3, 9, 10, 19, 20, 39, 40, 170)])
+    tazza = annuncio("Tazza in palio")
+    gufo = annuncio("Gufo su invito")
+    sparito = annuncio("Annuncio tolto")
+    et = apri(tazza, {"modo": "link", "giorni": 3})["estrazione"]
+    eg = apri(gufo, {"modo": "inviti", "giorni": 3})["estrazione"]
+    es = apri(sparito, {"modo": "link", "giorni": 3})["estrazione"]
+    con = _db()
+    con.execute("UPDATE annunci SET stato='rimosso' WHERE id=?", (sparito,))
+    con.commit()
+    con.close()
+    banco.come(111)
+    partecipa(et["codice"] if et.get("codice") else riga(et["id"])["codice"],
+              111)
+
+    def palio(**kw):
+        """La vetrina col filtro «In palio»: gli id e il flag della busta."""
+        r = asyncio.run(SRV.lista_annunci(limit=200, solo_palio=1,
+                                          x_tg_init_data="x",
+                                          barattolo_sessione="", **kw))
+        return {x["id"] for x in r["annunci"]}, r.get("occasioni", {}).get("palio")
+
+    ids, flag = palio()
+    prova("il filtro mostra l'oggetto col tocco, non quello su invito "
+          "ne' quello sull'annuncio tolto, e la busta accende il riquadro",
+          (True, False, False, 1),
+          (tazza in ids, gufo in ids, sparito in ids, flag))
+    prova("...e solo oggetti in palio (ogni riga ha il nastro)", True,
+          all(x.get("in_palio") for x in asyncio.run(SRV.lista_annunci(
+              limit=200, solo_palio=1, x_tg_init_data="x",
+              barattolo_sessione=""))["annunci"]))
+    tutti = asyncio.run(SRV.lista_annunci(limit=200, x_tg_init_data="x",
+                                          barattolo_sessione=""))
+    prova("senza filtro la vetrina resta quella di sempre (il gufo c'e')",
+          True, gufo in {x["id"] for x in tutti["annunci"]})
+    con = _db()
+    con.execute("UPDATE estrazioni SET chiude_il=? WHERE id=?",
+                (int(time.time()) - 5, et["id"]))
+    con.commit()
+    con.close()
+    prova("scaduta (prima del giro): il filtro non la mostra piu'", False,
+          tazza in palio()[0])
+    con = _db()
+    con.execute("UPDATE estrazioni SET chiude_il=? WHERE id=?",
+                (int(time.time()) + 86400, et["id"]))
+    con.commit()
+    con.close()
+    SRV.ESTRAZIONI_IN_HOME = False
+    ids, flag = palio()
+    prova("leva spenta: il filtro non filtra e il riquadro non si accende",
+          (True, 0), (gufo in ids, flag))
+    SRV.ESTRAZIONI_IN_HOME = True
+
+    # le soglie a chi regala, col «🔕» sotto
+    mandati = []
+
+    async def finto_bot(metodo, dati):
+        mandati.append((metodo, dati))
+        return {"ok": True, "result": {"message_id": 1}}
+    vero_bot = SRV.bot_api
+    SRV.bot_api = finto_bot
+
+    def entra(eid, *tgs):
+        con = _db()
+        for tg in tgs:
+            SRV._iscrivi_estrazione(con, eid, tg)
+        con.commit()
+        con.close()
+
+    def a_jj():
+        return [d for m, d in mandati if m == "sendMessage"
+                and d.get("chat_id") == 222]
+    entra(et["id"], 901)
+    asyncio.run(SRV._avvisa_soglie_estrazioni())
+    prova("due partecipanti: nessun avviso", [], a_jj())
+    entra(et["id"], 902)
+    asyncio.run(SRV._avvisa_soglie_estrazioni())
+    m = a_jj()
+    prova("al terzo: l'avviso a chi regala, col tasto «🔕» della sua "
+          "estrazione", (1, True, f"estr:muto:{et['id']}"),
+          (len(m), bool(m) and "<b>3</b> partecipanti" in m[0]["text"],
+           m[0]["reply_markup"]["inline_keyboard"][-1][0]["callback_data"]
+           if m else None))
+    asyncio.run(SRV._avvisa_soglie_estrazioni())
+    prova("un giro dopo, senza ingressi nuovi: niente doppione", 1,
+          len(a_jj()))
+    entra(et["id"], *range(903, 913))
+    asyncio.run(SRV._avvisa_soglie_estrazioni())
+    prova("da 3 a 13 in un giro: un avviso solo, quello dei 10", (2, True),
+          (len(a_jj()), "<b>10</b> partecipanti" in a_jj()[-1]["text"]))
+    cb = {"from": {"id": 111}, "message": {"chat": {"id": 111},
+          "message_id": 7, "reply_markup": m[0]["reply_markup"]}}
+    asyncio.run(SRV.callback_estrazione(cb, f"muto:{et['id']}"))
+    prova("il «🔕» di un altro non spegne niente", 0,
+          riga(et["id"])["avvisi_muti"])
+    cb["from"]["id"] = 222
+    cb["message"]["chat"]["id"] = 222
+    mandati.clear()
+    asyncio.run(SRV.gestisci_callback(dict(cb, id="q1",
+                                           data=f"estr:muto:{et['id']}")))
+    tolti = [d for mt, d in mandati if mt == "editMessageReplyMarkup"]
+    prova("il «🔕» di chi regala: spento, e il tasto se ne va (resta "
+          "«Apri l'annuncio»)", (1, 1, True),
+          (riga(et["id"])["avvisi_muti"], len(tolti),
+           bool(tolti) and all("callback_data" not in str(r) for r in
+                               tolti[0]["reply_markup"]["inline_keyboard"])))
+    mandati.clear()
+    entra(et["id"], *range(913, 925))
+    asyncio.run(SRV._avvisa_soglie_estrazioni())
+    prova("spento: a 24 partecipanti nessun avviso", [], a_jj())
+    SRV.bot_api = vero_bot
 
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")

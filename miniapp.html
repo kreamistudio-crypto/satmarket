@@ -1925,6 +1925,24 @@
   /* e la pagina un filo più su («spostala leggermente più in alto») */
   #view-cerco .sicu-hero{padding-top:0;margin-top:-8px}
   #view-cerco .sicu-hero h2{margin-top:0}
+  /* «IN PALIO» (30 nov 2026, cantiere card-estrazioni; Andrea: «la card
+     in palio deve stare sotto cerco, stessa misura, e il disegno si deve
+     collegare a quello»): largo sotto «Cerco» con la stessa misura, e il
+     nastro di luce che esce dall'arco del megafono entra dall'alto
+     nello stesso punto (~78% della larghezza), prosegue verso sinistra
+     e scende piano sul pacco regalo disegnato con Flow («non mettermi
+     quest'icona qua classica»; «deve continuare sulla sinistra e poi
+     scendere giù delicatamente verso il pacco»). La GEOMETRIA a
+     specchio («il disegno deve stare a sinistra e il testo a destra»):
+     in «Cerco» la scritta a sinistra e il disegno a destra, qui il
+     contrario. E' un FILTRO come «Offerte» («vorrei che fosse un
+     filtro come offerte lampo»): acceso, porta l'anello delle sorelle. */
+  #occasioniBanner .scoprire-card.occ-palio{grid-column:1/-1;
+    aspect-ratio:328/86;background:var(--cat-fondo)}
+  #occasioniBanner .occ-palio img{inset:0;width:100%;height:100%;
+    object-fit:cover;animation:sc-alone 9s ease-in-out infinite}
+  @media (prefers-reduced-motion:reduce){
+    #occasioniBanner .occ-palio img{animation:none}}
   /* il budget col toggle € / ₿ dentro il campo, come l'offerta */
   .cerco-budget-campo{display:flex;gap:10px;align-items:center}
   .cerco-budget-campo input{flex:1;min-width:0}
@@ -2072,6 +2090,11 @@
      (.cerco-fondo, .cerco-eti), quindi il titolo non e' fratello
      dell'img e si accende qui, sopra l'etichetta che esce */
   .occ-cerco .sc-titolo{display:flex;z-index:3}
+  /* «In palio» (30 nov 2026): la scritta a DESTRA, specchio di «Cerco»
+     (left:14px). L'id vince anche sul titolo grande del web, e il
+     margine resta in % perche' il disegno si scala sulla larghezza */
+  #occasioniBanner .occ-palio .sc-titolo{left:auto;right:4.3%;width:auto;
+    align-items:flex-end;text-align:right}
   /* LA CARD «P2P IN ARRIVO» (30 set 2026, richiesta di Andrea): la
      scritta grande — «In arrivo il 10/10/26» — non sta nella scatola
      del titolo (96px, tarata su «Sconti dei negozi») e non sta nella
@@ -22652,6 +22675,7 @@ let filtroSped = false;      // «solo con spedizione» (stato di sessione)
 let filtroRitiro = false;    // «ritiro in zona» (stesso patto)
 let filtroDig = false;       // «codice online» (stesso patto)
 let filtroLampo = false;     // «solo in offerta» (stesso patto)
+let filtroPalio = false;     // «solo in palio» (stesso patto, 30 nov 2026)
 let filtroSpedGratis = false;// «spedizione gratis» (ago 2026: la
                              // parola che la card scrive gia')
 let filtroSconto = false;    // «in sconto» (ago 2026: il badge verde)
@@ -22697,6 +22721,8 @@ function paramsVetrina(){
      WHERE su cui vive la paginazione. */
   if (filtroSpedGratis) p.set('solo_sped_gratis', '1');
   if (filtroSconto) p.set('solo_sconto', '1');
+  /* «In palio» (30 nov 2026): il riquadro sotto «Cerco» */
+  if (filtroPalio) p.set('solo_palio', '1');
   if (filtroCond && condFiltrabile()) p.set('condizione', filtroCond);
   if (filtroReg) p.set('regione', filtroReg);
   return p;
@@ -22847,7 +22873,7 @@ const numeroFiltro = v => {
    aggiunge QUI e i due lo sanno insieme. */
 const filtriVivi = () => !!filtroPrezzo || filtroSped || filtroRitiro
   || filtroDig || filtroLampo || filtroAsta || filtroSpedGratis
-  || filtroSconto || !!filtroCond || !!filtroReg;
+  || filtroSconto || filtroPalio || !!filtroCond || !!filtroReg;
 
 function applicaFiltri(){
   haptic();
@@ -22861,6 +22887,8 @@ function applicaFiltri(){
   filtroAsta = !!el('filtroAstaInp').checked;
   filtroSpedGratis = !!el('filtroSpedGratisInp').checked;
   filtroSconto = !!el('filtroScontoInp').checked;
+  /* «In palio» sta da solo anche qui (vedi toccaScoperta) */
+  if (filtroLampo || filtroSconto) filtroPalio = false;
   filtroCond = el('filtroCondSel').value;
   filtroReg = el('filtroRegSel').value;
   el('filtriBtn').classList.toggle('attivo', filtriVivi());
@@ -22893,7 +22921,7 @@ function azzeraFiltri(){
   const cera = filtriVivi();
   filtroPrezzo = null; filtroSped = false; filtroRitiro = false;
   filtroDig = false; filtroLampo = false; filtroAsta = false;
-  filtroSpedGratis = false; filtroSconto = false;
+  filtroSpedGratis = false; filtroSconto = false; filtroPalio = false;
   filtroCond = ''; filtroReg = '';
   el('filtriBtn').classList.remove('attivo');
   aggiornaPicker('ordinaSel');   /* l'eredita' e' appena caduta */
@@ -28315,9 +28343,14 @@ function renderOccasioni(){
      ce l'ha (il server lo dice in /api/me); non e' un filtro della
      griglia ma una porta, quindi niente anello acceso */
   const cerco = !vistaBarattolo && cercoAttivo();
-  box.style.display = (vive.length || cerco) ? '' : 'none';
+  /* «In palio» (30 nov 2026): il quarto, largo sotto «Cerco», solo se
+     c'e' almeno un'estrazione aperta in cui si entra col tocco. E' un
+     filtro: acceso resta in vista anche se nel frattempo si svuota, cosi'
+     si spegne dallo stesso riquadro */
+  const palio = !vistaBarattolo && (inPalioAttivo() || filtroPalio);
+  box.style.display = (vive.length || cerco || palio) ? '' : 'none';
   const firma = vive.map(v => v.id + (v.accesa() ? '!' : '')).join('|')
-    + (cerco ? '|cerco' : '');
+    + (cerco ? '|cerco' : '') + (palio ? '|palio' + (filtroPalio ? '!' : '') : '');
   if (firma === occasioniFirma) return;
   occasioniFirma = firma;
   box.innerHTML = vive.map(v => `
@@ -28330,7 +28363,8 @@ function renderOccasioni(){
            decoding="async" onerror="this.remove()"
       ><span class="sc-riserva" aria-hidden="true"><span class="sc-emoji">${esc(v.emoji)}</span>${esc(v.testo)}</span
       ><span class="sc-titolo" aria-hidden="true">${esc(v.testo)}</span>
-    </div>`).join('') + (cerco ? CERCO_RIQUADRO : '');
+    </div>`).join('') + (cerco ? CERCO_RIQUADRO : '')
+    + (palio ? inPalioRiquadro() : '');
 }
 
 /* I QUADRATI DEI NEGOZI SOTTO LA CARD GRANDE (23 nov 2026, Andrea:
@@ -29175,8 +29209,20 @@ function toccaScoperta(id, daQuadro){
   scopertaToccata = id;
   if (voce && voce.tocca) { voce.tocca(); cardToccata = ''; scopertaToccata = ''; return; }
   haptic();
-  const acceso = id === 'sconto' ? filtroSconto : filtroLampo;
-  if (id === 'sconto') {
+  const acceso = id === 'sconto' ? filtroSconto
+               : id === 'palio' ? filtroPalio : filtroLampo;
+  /* «IN PALIO» STA DA SOLO (30 nov 2026): un annuncio in palio non si
+     compra, quindi non ha un'offerta ne' uno sconto — insieme alle
+     sorelle darebbe sempre la griglia vuota. Acceso spegne «Offerte» e
+     «Sconti», e accendere una di loro spegne lui. */
+  if (!acceso && id === 'palio') {
+    filtroLampo = false; filtroSconto = false;
+    if (el('filtroLampoInp')) el('filtroLampoInp').checked = false;
+    if (el('filtroScontoInp')) el('filtroScontoInp').checked = false;
+  } else if (!acceso) filtroPalio = false;
+  if (id === 'palio') {
+    filtroPalio = !acceso;
+  } else if (id === 'sconto') {
     filtroSconto = !acceso;
     if (el('filtroScontoInp')) el('filtroScontoInp').checked = !acceso;
   } else {
@@ -29614,6 +29660,8 @@ function renderGrid(items){
        cosi' demo e vetrina vera non possono divergere */
     if (filtroSpedGratis)
       data = data.filter(l => spedGratis(l) || spedGratisQui(l, 1));
+    /* «In palio» (30 nov 2026): solo gli oggetti con l'estrazione viva */
+    if (filtroPalio) data = data.filter(l => l.inPalio);
 
     /* lo STESSO giudice della vetrina vera, o demo e vetrina
        ordinerebbero diverso */
@@ -35032,6 +35080,7 @@ let hintPubblicazione = null;
 function compraDaBarra(){
   const l = currentListing; if (!l) return;
   if (astaE(l)) { apriPunta(); return; }   /* l'asta si vince puntando */
+  if (l.inPalio) { partecipaEstrazione(el('bcCompra'), l.id); return; }   /* il palio si vince entrando */
   apriAcquisto(l);
 }
 /* La regia, chiamata da go() a ogni cambio vista: la barra esiste solo
@@ -35046,11 +35095,12 @@ function aggiornaBarraCompra(view){
   /* Il negozio in ferie non compra e non tratta: la barra non nasce
      proprio e resta la tab bar, come su un annuncio non attivo. La
      riga della scheda dice gia' quando si torna. */
-  /* ...ne' l'oggetto IN PALIO (28 nov 2026): si vince, non si compra
-     ne' si tratta — «Acquista» e «Fai un'offerta» portavano solo al
-     «non si compra» del server */
+  /* ...e l'oggetto IN PALIO (28 nov 2026) non si compra ne' si tratta:
+     dal 30 nov la barra c'e' solo se si puo' entrare nell'estrazione,
+     e dice «Partecipo» (palioPartecipabile, riletta da caricaEstrazione) */
   const su = view==='dettaglio' && !!l && !mio
-             && (l.stato||'attivo')==='attivo' && !inFerie(l) && !l.inPalio;
+             && (l.stato||'attivo')==='attivo' && !inFerie(l)
+             && (!l.inPalio || palioPartecipabile(l.id));
   document.body.classList.toggle('con-barra', su);
   if (!su) return;
   /* Lo stepper dei pezzi vive anche qui dentro (gemello di quello in
@@ -35058,6 +35108,14 @@ function aggiornaBarraCompra(view){
      che a 360px la scritta e i tasti devono starci interi */
   /* l'asta: la barra dice «Punta» e l'offerta sparisce (l'asta E' la
      trattativa). Chiusa o deserta, la barra non serve: resta la tab. */
+  if (l.inPalio){
+    el('bcCompra').innerHTML = etichettaPartecipo();
+    el('bcCompra').classList.add('orange');
+    el('bcCompra').classList.remove('asta');
+    el('barraCompra').classList.remove('con-qta');
+    el('bcOfferta').style.display = 'none';
+    return;
+  }
   if (astaE(l)){
     if (!astaViva(l)){ document.body.classList.remove('con-barra'); return; }
     el('bcCompra').innerHTML = '🔨 Punta';
@@ -39912,10 +39970,19 @@ function openDetail(id){
            venduti — ma se un domani servisse un 'rimosso' al link
            condiviso, senza questa riga la scheda gli disegnerebbe il
            bottone. Due righe contro un buco silenzioso. */
-        : l.inPalio
-            ? `<div class="trust-note">🎁 <span><b>Questo oggetto è in palio.</b> Non si compra: si vince con l'estrazione qui sotto.</span></div>`
         : (l.stato||'attivo') !== 'attivo'
             ? `<div class="trust-note">🔒 <span>Questo annuncio non è più disponibile.</span></div>`
+        /* «PARTECIPO» AL POSTO DI «ACQUISTA» (30 nov 2026, Andrea:
+           «cliccando sull'articolo con la stessa vista del mercatino,
+           invece di compra leggo "Partecipo"»): lo stesso recinto e lo
+           stesso bottone grande; nasce nascosto e lo accende
+           caricaEstrazione solo se si puo' davvero entrare (aperta, a
+           link, non mia, non gia' dentro) — vedi palioPartecipabile */
+        : l.inPalio
+            ? `<div class="escrow-zone">
+                 <div class="trust-note">🎁 <span><b>Questo oggetto è in palio.</b> Non si compra: si vince con l'estrazione qui sotto.</span></div>
+                 <button class="btn orange acquista-cta" id="palioCta" style="display:none" onclick="partecipaEstrazione(this, ${l.id})">🎟 Partecipo</button>
+               </div>`
         : `<div class="escrow-zone">
              <span class="escrow-flag">🔒 pagamento protetto</span>
              <!-- Una riga sola (lug 2026): il paragrafo intero e' andato
@@ -45381,6 +45448,31 @@ const CERCO_RIQUADRO = `
         src="/assets/scoprire/cerco-etichetta.webp" alt="" loading="lazy"
         decoding="async" onerror="this.remove()"></span>
       <span class="sc-titolo" aria-hidden="true">Cerco</span>
+    </div>`;
+
+/* ══ «IN PALIO»: IL FILTRO DELLE ESTRAZIONI (30 nov 2026, cantiere card-estrazioni)
+   Andrea: «una card sotto quella attuale di cerco, che si collega alla
+   card di cerco […] quel tasto servirà a selezionare tutte le estrazioni
+   di quel momento»; il nome l'ha scelto lui fra tre; poi, vista la prima
+   prova con una pagina sua: «vorrei che fosse un filtro come offerte
+   lampo e cliccando sull'articolo con la stessa vista del mercatino,
+   invece di compra leggo "Partecipo"». Quindi: il riquadro e' un
+   interruttore della griglia come «Offerte» (`filtroPalio`, `solo_palio`
+   al server), e c'e' solo se il server dice che il filtro trova qualcosa
+   (`occasioni.palio` della busta, col predicato del filtro). Vale solo il
+   modo 'link': in quello 'inviti' si entra iscrivendosi col link di chi
+   regala, e la card non avrebbe un «Partecipo». */
+function inPalioAttivo(){
+  return !DEMO && !!(occasioniServer && occasioniServer.palio);
+}
+const inPalioRiquadro = () => `
+    <div class="scoprire-card occ-palio${filtroPalio ? ' attiva' : ''}" role="button" tabindex="0"
+         data-palio="1" aria-label="In palio" aria-pressed="${filtroPalio ? 'true' : 'false'}"
+         onclick="toccaScoperta('palio')"
+         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toccaScoperta('palio');}">
+      <img src="/assets/scoprire/in-palio.webp" alt="" loading="lazy"
+        decoding="async" onerror="this.remove()">
+      <span class="sc-titolo" aria-hidden="true">In palio</span>
     </div>`;
 
 PICKER.cercoCat = {titolo: 'Categoria',
@@ -62310,7 +62402,27 @@ function codiceEstrazionePer(id){
   } catch(e){}
   return '';
 }
-let estrAnnuncio = 0, estrModo = 'link', estrCorrente = null;
+let estrAnnuncio = 0, estrModo = 'link', estrCorrente = null, estrCorrenteDi = 0;
+/* Si puo' entrare nell'estrazione di QUESTO annuncio? Aperta, a link
+   (quella a inviti si entra iscrivendosi), non mia, non gia' dentro.
+   estrCorrenteDi: estrCorrente resta quella della scheda di prima
+   finche' la nuova non e' arrivata, e non deve accendere niente qui. */
+function palioPartecipabile(id){
+  const e = estrCorrente;
+  return !!e && estrCorrenteDi === id && e.stato === 'aperta'
+    && e.modo === 'link' && !e.mia && !e.mio;
+}
+function etichettaPartecipo(){
+  const e = estrCorrente;
+  return `🎟 Partecipo${e && e.prezzo_sats > 0 ? ` · ${fmt(e.prezzo_sats)} sats` : ''}`;
+}
+/* il bottone in pagina e la barra mobile, insieme */
+function aggiornaPalioCta(id){
+  const si = palioPartecipabile(id);
+  const b = el('palioCta');
+  if (b) { b.style.display = si ? '' : 'none'; if (si) b.innerHTML = etichettaPartecipo(); }
+  if (el('view-dettaglio')?.classList.contains('active')) aggiornaBarraCompra('dettaglio');
+}
 let estrBigliettoAcceso = false, estrPagamento = null, estrPagaBattito = null;
 const ESTR_MODO_NOTA = {
   link: 'Ti diamo un link solo per questa estrazione: partecipa chi lo apre e preme «Partecipo», già iscritto o nuovo. Chi è nuovo diventa anche tuo invitato.',
@@ -62398,15 +62510,16 @@ function htmlEstrazione(e, id){
     const come = e.modo === 'link'
       ? (e.prezzo_sats > 0
           ? `Partecipa chi paga il biglietto da <b>${fmt(e.prezzo_sats)} sats</b> (vanno dritti a chi regala) e riceve il suo numero.`
-          : 'Partecipa chi preme «Partecipo» qui sotto.')
+          : 'Partecipa chi preme «Partecipo».')
       : 'Partecipa chi si iscrive a Barattolo col link d\'invito di chi lo regala, entro la chiusura.';
     /* PER TUTTI (28 nov 2026, «Puoi controllare che tutti possano
        partecipare?», Andrea): il bottone c'e' per chiunque guardi,
        anche senza il codice del link — chi arrivava dal canale o dalla
        Mini App non lo vedeva. Il codice, se c'e', viaggia ancora. */
+    /* il bottone «Partecipo» sta nel recinto in alto, al posto di
+       «Acquista» (30 nov 2026): qui resta solo la riga sugli account */
     const partecipa = (!e.mia && !e.mio && e.modo === 'link')
-      ? `<div style="margin-top:8px;font-size:13px;color:var(--muted)">Partecipano solo account Telegram. Se vinci, chi regala riceve il tuo contatto Telegram per la consegna.</div>
-         <button class="btn orange" onclick="partecipaEstrazione(this, ${id})">🎟 Partecipo${e.prezzo_sats > 0 ? ` · ${fmt(e.prezzo_sats)} sats` : ''}</button>` : '';
+      ? `<div style="margin-top:8px;font-size:13px;color:var(--muted)">Partecipano solo account Telegram. Se vinci, chi regala riceve il tuo contatto Telegram per la consegna.</div>` : '';
     const mia = e.mia
       ? `<div style="margin-top:8px;font-size:13px">${e.modo === 'link'
             ? 'Il link di questa estrazione: chi lo apre e preme «Partecipo» riceve un numero.'
@@ -62451,6 +62564,8 @@ async function caricaEstrazione(id){
     /* la scheda puo' essere cambiata mentre si aspettava */
     if (!currentListing || currentListing.id !== id || el('estrazioneBox') !== box) return;
     estrCorrente = d.estrazione;
+    estrCorrenteDi = id;
+    aggiornaPalioCta(id);
     if (!estrCorrente) { box.innerHTML = ''; box.className = ''; return; }
     const html = htmlEstrazione(estrCorrente, id);
     box.className = html ? 'estrazione-box' : '';
@@ -119932,7 +120047,8 @@ function vetrinaNuda(){
   if (vistaBarattolo || barattoloOspite || ultimaRicercaAI) return false;
   if (el('q') && el('q').value.trim()) return false;
   if (filtroPrezzo || filtroSped || filtroRitiro || filtroDig || filtroLampo
-      || filtroSpedGratis || filtroSconto || filtroAsta || filtroCond || filtroReg) return false;
+      || filtroSpedGratis || filtroSconto || filtroAsta || filtroCond || filtroReg
+      || filtroPalio) return false;
   return !ordinaEffettivo();
 }
 /* ⚠️ LA FILA MOSTRA SOLO QUEL CHE CHI GUARDA PUO' PRENDERE (27 set 2026,
