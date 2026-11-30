@@ -27601,8 +27601,9 @@ function renderStriscia(){
   const carr = statoIconaCarrello();
   /* ...e LA TESSERA DELLE RACCOLTE (17 nov 2026): c'e' o non c'e' */
   const racc = typeof raccolteSullaFila === 'function' && raccolteSullaFila();
-  const firma = (cima ? '^' + cima + '|' : '') + voci.join('|') + '#' + activeCat + (racc ? '#R' : '')
+  const firma = voci.join('|') + '#' + activeCat + (racc ? '#R' : '')
     + '#S' + activeSotto   /* lo scaffale scelto (18 nov 2026) */
+    + '#^' + cima          /* la categoria in vetrina (30 nov 2026) */
     + '#' + (jarCard ? 'J' : '') + (vistaBarattolo ? 'B' : '')
     + '#' + cons.map(v => v.slug + ':' + giuLogoConsigliato(v.giu)).join(',')
     + '#' + (carr ? `C${carr.pezzi}${carr.cambiato ? '!' : ''}:${carr.nome}` : '');

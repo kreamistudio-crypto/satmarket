@@ -21234,6 +21234,11 @@ def prove_barattolo_in_striscia():
     prova("la firma porta presenza e stato della card", True,
           "(jarCard ? 'J' : '')" in st
           and "(vistaBarattolo ? 'B' : '')" in st)
+    # LA CATEGORIA IN VETRINA (30 nov 2026): senza di lei nella firma,
+    # accenderla o spegnerla con lo stesso ordine non ridisegnerebbe la
+    # fila (niente cornice, o una cornice che resta dopo la scadenza)
+    prova("la firma sente la categoria in vetrina", True,
+          "+ '#^' + cima" in st.split("if (firma === strisciaFirma)")[0])
     # PROVA CHE HA CAMBIATO LATO (ago 2026): chiedeva che col barattolo
     # la sezione andasse in display:none — adesso la striscia RESTA,
     # che una card da illuminare finalmente c'e'.
