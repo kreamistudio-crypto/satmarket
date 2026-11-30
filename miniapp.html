@@ -11600,7 +11600,8 @@
      li' il deposito non e' l'escrow di un acquisto ma la garanzia di
      uno scambio fra due persone. */
   .trust-note.nota-punto,.trust-note.nota-savers,
-  .trust-note.nota-promessa,.trust-note.nota-scambio{background:var(--chip-bg);color:var(--ink)}
+  .trust-note.nota-promessa,.trust-note.nota-scambio,
+  .trust-note.nota-cerco{background:var(--chip-bg);color:var(--ink)}
   /* LE DUE PROMESSE DEL NEGOZIO, sotto «In vetrina in questo
      negozio» (ago 2026, decisione di Andrea). NEUTRE e non verdi: il
      verde e' il registro della FIDUCIA — il deposito di garanzia — e
@@ -17316,6 +17317,9 @@ document.getElementById('cartello')?.remove();</script>
       <div class="sicu-hero">
         <h2><img class="cerco-omino" src="/assets/scoprire/cerco-omino.webp" alt="" width="62" height="62">Cerco</h2>
         <p class="occhiello">Scrivi cosa cerchi: avvisiamo i venditori che possono avercelo</p>
+        <!-- il link della pagina da mandare a chi si vuole invitare (30
+             nov 2026, Andrea): vedi `condividiCerco` -->
+        <button class="btn ghost mini" id="cercoShare" style="margin-top:8px" onclick="condividiCerco()">🔗 Condividi</button>
       </div>
       <div class="cerco-modulo">
         <div class="field"><input id="cercoTesto" maxlength="140" autocomplete="off" placeholder="Es. un buono Amazon da 50 €" oninput="cercoProponiCategoria()"></div>
@@ -20503,6 +20507,11 @@ function percorsoDaStartapp(p){
      Si rilegge in `/?cerco=<id>`, che `apriCercoDaUrl` sa aprire */
   const ce = /^cerco_([1-9][0-9]{0,11})$/.exec(p);
   if (ce) return '/?cerco=' + ce[1];
+  /* ...e `cerco` da solo (30 nov 2026, Andrea): il link pulito della
+     pagina, da mandare a chi si vuole invitare (`condividiCerco`). Il
+     numero in `/?cerco=1` serve solo alla forma che `CERCO_URL` legge:
+     la pagina e' quella intera, come con qualunque `cerco_<id>` */
+  if (p === 'cerco') return '/?cerco=1';
   const as = /^assistenza_(-?[1-9][0-9]{0,18})$/.exec(p);
   if (as) return '/?assistenza=' + as[1];
   const sc = /^scambio_([0-9a-zA-Z-]{8,64})_chat$/.exec(p);
@@ -45461,6 +45470,14 @@ function cardRichiesta(r){
       ${piede}
     </div>`;
 }
+/* L'INVITO A PROCURARSELO (30 nov 2026, idea e testo di Andrea): chi
+   guarda le richieste degli altri pensa «io non ce l'ho» e passa oltre.
+   Ma chi cerca paga in sats: comprare la cosa altrove, in euro, e
+   spedirgliela e' un modo di mettere da parte sats. La riga sta sotto
+   «Cercano», dove si tocca «Offri», e la vedono tutti. NEUTRA e non
+   verde: il verde e' il registro del deposito di garanzia. Niente
+   «guadagna»: il margine dipende dal prezzo, il pagamento in sats no. */
+const CERCO_PROCURATELO = `<div class="trust-note nota-cerco" style="margin:10px 0 0">💡 <span>Non serve averlo già: compralo dove vuoi, spediscilo a chi lo cerca e ti paga in sats.</span></div>`;
 function renderCerco(){
   const box = el('cercoCorpo');
   if (!box) return;
@@ -45472,6 +45489,7 @@ function renderCerco(){
     ${mie.length ? `<div class="section-label" style="padding:22px 0 0">Le tue richieste</div>
       <div class="cerco-lista">${mie.map(cardRichiesta).join('')}</div>` : ''}
     <div class="section-label" style="padding:22px 0 0">Cercano</div>
+    ${CERCO_PROCURATELO}
     ${altre.length ? `<div class="cerco-lista">${altre.map(cardRichiesta).join('')}</div>`
       : '<div class="hint" style="margin-top:8px">Nessuna richiesta aperta, per ora.</div>'}
     <div class="cerco-muto"><span>🔕 Non avvisarmi delle richieste</span>
@@ -50690,6 +50708,25 @@ function scaricaQrLinkPagamento(){
    a chi ha chiesto «ma come funziona, mi fido?», che del nome delle
    nostre viste non sa niente. Senza ancora: chi lo riceve la legge
    dall'inizio. */
+/* LA PAGINA «CERCO» DA MANDARE A QUALCUNO (30 nov 2026, Andrea: «un
+   link nella sezione cerco cosi' posso condividere quella pagina con
+   qualcuno per invitarlo a pubblicare»). Il link e' QUELLO DI TELEGRAM
+   anche dal sito, e non la regola delle sorelle: «Cerco» vive solo a
+   chi e' dentro (`cercoAttivo` la spegne in vetrina anonima), quindi un
+   barattolo.store/?cerco=1 mandato a chi non ha l'account si aprirebbe
+   sulla home. `t.me/<bot>?startapp=cerco` apre la Mini App e
+   `percorsoDaStartapp` lo riporta qui. Solo a leva spenta
+   (`tgMiniappLink` vuoto) resta il sito. Il testo e' il titolo dei
+   post dei canali, «🙋 Cerco su Barattolo»: nessuna scritta nuova. */
+function linkCerco(){
+  return /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{3,31}(\/[A-Za-z0-9_]{3,30})?$/.test(tgMiniappLink)
+    ? tgMiniappLink + '?startapp=cerco' : `${baseCondivisione()}/?cerco=1`;
+}
+function condividiCerco(){
+  if (DEMO) return;
+  return condividiLink(linkCerco(), '🙋 Cerco su Barattolo', 'Cerco');
+}
+
 function condividiSicurezza(){
   return condividiLink(`${baseCondivisione()}/sicurezza`,
     'Come funziona il pagamento protetto su Barattolo 🫙⚡',

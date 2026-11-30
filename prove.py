@@ -208465,6 +208465,42 @@ def prove_richieste():
            'role="switch"' in _rc and "mutoRichieste(" in _rc,
            'type="checkbox"' in _rc,
            "cercoBudgetSegue();" in mini[mini.index("function setValuta(v){"):][:6000]])
+    # (30 nov 2026, Andrea) l'invito a procurarselo: sotto «Cercano», per
+    # tutti, NEUTRO (il verde e' del deposito di garanzia)
+    prova("Cerco: l'invito a procurarselo sta sotto «Cercano», neutro",
+          [True, True, True],
+          ['Cercano</div>\n    ${CERCO_PROCURATELO}' in _rc,
+           'class="trust-note nota-cerco"' in mini,
+           ".trust-note.nota-cerco{background:var(--chip-bg);color:var(--ink)}" in mini])
+    # (30 nov 2026, Andrea) il link pulito della pagina e il tasto
+    # «🔗 Condividi»: `cerco` da solo apre la pagina, e il link che si
+    # manda e' quello di Telegram anche dal sito (Cerco vive solo dentro)
+    _js = (pezzo_js(mini, "function percorsoDaStartapp(p){", "\n}\n") + "\n}\n"
+           + "let tgMiniappLink = '';\nconst baseCondivisione = () => 'https://b.example';\n"
+           + pezzo_js(mini, "function linkCerco(){", "\n}\n") + "\n}\n"
+           + "const CERCO_RE = " + _re.search(r"&& (/\[\?&\]cerco=[^\n]*/)\.test\(location\.search\)",
+                                           mini).group(1) + ";\n"
+           + "const R = {per: ['cerco', 'cerco_7', 'Cerco', 'cerco_', 'cercoo'].map(percorsoDaStartapp)};\n"
+           + "R.legge = CERCO_RE.test(percorsoDaStartapp('cerco').slice(1));\n"
+           + "R.sito = linkCerco();\n"
+           + "tgMiniappLink = 'https://t.me/ilbarattolobot';\nR.tg = linkCerco();\n"
+           + "tgMiniappLink = 'javascript:alert(1)//';\nR.storto = linkCerco();\n"
+           + "console.log(JSON.stringify(R));\n")
+    _r = _node_banco(_js)
+    if _r is None:
+        salta("il link pulito di «Cerco» in node", "node non c'e'")
+    else:
+        prova("Cerco: `cerco` da solo apre la pagina, le forme storte no",
+              [["/?cerco=1", "/?cerco=7", "", "", ""], True],
+              [_r.get("per"), _r.get("legge")])
+        prova("...il link che si manda: Telegram se c'e', sennò il sito, mai uno storto",
+              ["https://t.me/ilbarattolobot?startapp=cerco", "https://b.example/?cerco=1",
+               "https://b.example/?cerco=1"],
+              [_r.get("tg"), _r.get("sito"), _r.get("storto")])
+    prova("...e il tasto «🔗 Condividi» sta in cima alla pagina", True,
+          'id="cercoShare"' in mini[mini.index('<div class="view" id="view-cerco">'):
+                                    mini.index('<div class="cerco-modulo">')]
+          and 'onclick="condividiCerco()"' in mini)
     # (25 nov 2026 sera) i due riquadri restano anche senza occasioni
     prova("Offerte e Sconti sempre in vista, fuori dal barattolo", True,
           "const vive = vistaBarattolo ? [] : OCCASIONI;" in mini)

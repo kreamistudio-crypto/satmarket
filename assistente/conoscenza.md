@@ -92,7 +92,7 @@ Gli avvisi del barattolo (se nelle REGOLAZIONI del pannello «Avvisi del baratto
 <!-- pezzo libro-011 | libro -->
 ## Libro · Comprare nel mercatino (3/6)
 
-«Cerco», chiedere una cosa che non trovi (dal 25 novembre 2026): se nel mercatino non c'è quello che cerchi (per esempio un buono Amazon, buoni carburante, un voucher di viaggio), tocca il riquadro «Cerco» nella home, sotto «Offerte» e «Sconti», oppure «🙋 Chiedilo a tutti» quando una ricerca non trova niente. Scrivi cosa cerchi (la categoria si compila da sola mentre scrivi, e puoi cambiarla), poi, se vuoi, il budget massimo (in euro o in sats, col toggle € / ₿ accanto al campo), scegli quanto dura (30, 60 o 90 giorni) e poi «📣 Chiedilo a tutti». La richiesta non resta ferma in bacheca: Barattolo sceglie i 5 venditori più adatti (quelli che vendono già cose simili) e il bot li avvisa in privato, con il tasto «Offri». Ogni venditore riceve al massimo 3 avvisi di questo tipo al giorno, e può spegnerli con l'interruttore «🔕 Non avvisarmi delle richieste» in fondo alla pagina «Cerco». Chi tocca «Offri» trova il modulo già compilato (titolo, prezzo pari al budget e, per i buoni, la consegna del codice online e una foto di serie), da ritoccare prima di pubblicare. L'offerta è un annuncio normale collegato alla tua richiesta: quando arriva il bot te lo dice, la trovi nella pagina «Cerco» sotto «Le tue richieste», e si compra con «🔒 Compra in sicurezza», col deposito di garanzia come ogni altro annuncio (per buoni e codici vale la consegna digitale). Se più tardi esce un annuncio nuovo che combacia, il bot ti avvisa da solo. Una richiesta resta aperta per i giorni scelti (30, 60 o 90; di serie 30), ne puoi avere al massimo 3 aperte insieme e puoi chiuderla prima con «Chiudi la richiesta». Chi vende vede le richieste degli altri nella stessa pagina, sotto «Cercano» (con «Ti paga…» e l'altra valuta al cambio del momento), e può offrire anche senza essere stato avvisato. Chi vuole sapere di ogni richiesta nuova può accendere «🙋 Avvisami delle nuove richieste di Cerco» nel Profilo, in Impostazioni → Avvisi, blocco «Mercatino»: vale per le categorie scelte lì per gli annunci (nessuna = tutte), e al massimo 3 avvisi al giorno.
+«Cerco», chiedere una cosa che non trovi (dal 25 novembre 2026): se nel mercatino non c'è quello che cerchi (per esempio un buono Amazon, buoni carburante, un voucher di viaggio), tocca il riquadro «Cerco» nella home, sotto «Offerte» e «Sconti», oppure «🙋 Chiedilo a tutti» quando una ricerca non trova niente. Scrivi cosa cerchi (la categoria si compila da sola mentre scrivi, e puoi cambiarla), poi, se vuoi, il budget massimo (in euro o in sats, col toggle € / ₿ accanto al campo), scegli quanto dura (30, 60 o 90 giorni) e poi «📣 Chiedilo a tutti». La richiesta non resta ferma in bacheca: Barattolo sceglie i 5 venditori più adatti (quelli che vendono già cose simili) e il bot li avvisa in privato, con il tasto «Offri». Ogni venditore riceve al massimo 3 avvisi di questo tipo al giorno, e può spegnerli con l'interruttore «🔕 Non avvisarmi delle richieste» in fondo alla pagina «Cerco». Chi tocca «Offri» trova il modulo già compilato (titolo, prezzo pari al budget e, per i buoni, la consegna del codice online e una foto di serie), da ritoccare prima di pubblicare. L'offerta è un annuncio normale collegato alla tua richiesta: quando arriva il bot te lo dice, la trovi nella pagina «Cerco» sotto «Le tue richieste», e si compra con «🔒 Compra in sicurezza», col deposito di garanzia come ogni altro annuncio (per buoni e codici vale la consegna digitale). Se più tardi esce un annuncio nuovo che combacia, il bot ti avvisa da solo. Una richiesta resta aperta per i giorni scelti (30, 60 o 90; di serie 30), ne puoi avere al massimo 3 aperte insieme e puoi chiuderla prima con «Chiudi la richiesta». Chi vende vede le richieste degli altri nella stessa pagina, sotto «Cercano» (con «Ti paga…» e l'altra valuta al cambio del momento), e può offrire anche senza essere stato avvisato. Sotto «Cercano» c'è anche un invito: non serve avere già la cosa, la si può comprare altrove (anche in euro), spedirla a chi la cerca e farsi pagare in sats, un modo per mettere da parte sats (dal 30 novembre 2026). Per invitare qualcuno a chiedere o a offrire, in cima alla pagina «Cerco» c'è «🔗 Condividi»: manda il link che apre Barattolo su Telegram direttamente in quella pagina (t.me/ilbarattolobot?startapp=cerco). Chi vuole sapere di ogni richiesta nuova può accendere «🙋 Avvisami delle nuove richieste di Cerco» nel Profilo, in Impostazioni → Avvisi, blocco «Mercatino»: vale per le categorie scelte lì per gli annunci (nessuna = tutte), e al massimo 3 avvisi al giorno.
 
 Si può anche fare un'offerta più bassa con «Fai un'offerta»: il venditore la accetta o la rifiuta, e se la accetta hai un tempo per pagare, scritto nell'ordine. Un'offerta senza risposta scade da sola.
 
@@ -1508,8 +1508,17 @@ Metti in palio questo annuncio: finché l'estrazione è aperta non si compra. Al
 🎟 I miei invitati
 Quanti giorni dura
  giorni
+Prezzo del biglietto
+ sats
+0 = gratis. Con un prezzo, ogni biglietto si paga dritto al tuo Lightning address (Barattolo non lo tocca e non prende niente), e finché l'estrazione non è fatta l'annuncio non si toglie.
 🎁 Apri l'estrazione
 Annulla
+## 🎟 Il tuo biglietto
+✕
+## sats a chi regala
+inquadra il QR col wallet, o tocca la fattura per copiarla
+ ⚡ Apri nel wallet
+Appena il pagamento arriva ricevi il tuo numero, qui e in chat. I sats vanno dritti a chi regala: Barattolo non li tocca.
 ## 🔄 Rifornisci l'annuncio
  Quanti pezzi hai ora
  pezzi
@@ -1552,6 +1561,10 @@ Annulla
 Continua a guardare
 ## 🫙 Porta Barattolo in tasca
 Chiudi
+
+<!-- pezzo schermata-042 | schermata -->
+## Schermata «On-chain e finestre della Mini App» · Entra con Telegram (4/5)
+
 ## Entra con Telegram
 Nel bot tocca questa figura
 Inquadralo col telefono: entra l'account aperto nel Telegram del telefono.
@@ -1560,10 +1573,6 @@ Inquadralo col telefono: entra l'account aperto nel Telegram del telefono.
 Chiudi
 ## 🧪 Collaudo privato
 Un attimo…
-
-<!-- pezzo schermata-042 | schermata -->
-## Schermata «On-chain e finestre della Mini App» · Entra con Nostr (4/5)
-
 ## Entra con Nostr
  Dimostri di possedere la tua chiave firmando una sfida.
  La chiave privata non viene mai inviata a nessuno.
@@ -1591,6 +1600,10 @@ Scrivilo prima di entrare, in qualunque modo entri: si collega da solo.
  Non hai ancora un profilo Nostr?
 Creane uno
 Annulla
+
+<!-- pezzo schermata-043 | schermata -->
+## Schermata «On-chain e finestre della Mini App» · 🌱 Crea il tuo profilo Nostr (5/5)
+
 ## 🌱 Crea il tuo profilo Nostr
  Su Nostr non c'è un account con email e password: c'è una
  chiave. La parte pubblica è il tuo nome (la npub), quella
@@ -1621,10 +1634,6 @@ Annulla
  del mondo Nostr, e la chiave che creano è tua e funziona con
  qualsiasi app, non solo qui.
 Ho capito, torno all'accesso
-
-<!-- pezzo schermata-043 | schermata -->
-## Schermata «On-chain e finestre della Mini App» · 👛 Il tuo primo wallet (5/5)
-
 ## 👛 Il tuo primo wallet
 I sats restano nel tuo wallet, non su Barattolo: li teniamo solo il tempo di un affare.
  Scarica Wallet of Satoshi
