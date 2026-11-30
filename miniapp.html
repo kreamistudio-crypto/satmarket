@@ -79647,10 +79647,14 @@ function testaAltaP2P(){
    quello on-chain («il banner usdt starà sotto al banner onchain») */
 /* le card on-chain del tab: il filtro «solo Lightning» lascia fuori le
    card on-chain, non il rettangolo (30 ott 2026) */
-function righeOnchainLibroP2P(k){
+/* `tutteLeZone` (30 nov 2026, mappa-regioni): senza, anche il comune
+   scelto sulla mappa restringe; con, no — e' la lista della mappa stessa
+   (`ordiniMappaP2P`), che col comune scelto resterebbe di un pallino */
+function righeOnchainLibroP2P(k, tutteLeZone){
   return p2pFiltro && p2pFiltro.rete === 'ln' ? []
     : p2pOnchainLibro.eventi.filter(o => o.lato === k && valutaPassaOcP2P(o)
-      && (typeof passaFiltroOcP2P !== 'function' || passaFiltroOcP2P(o, p2pFiltro)));
+      && (typeof passaFiltroOcP2P !== 'function' || passaFiltroOcP2P(o, p2pFiltro))
+      && (tutteLeZone || typeof passaComuneMappaOcP2P !== 'function' || passaComuneMappaOcP2P(o)));
 }
 /* PURA sul filtro: LA VALUTA DEL FILTRO VALE ANCHE ON-CHAIN (16 nov 2026,
    cantiere ricevi-mercato): da quando l'on-chain ha i franchi e le monete,
@@ -79708,7 +79712,8 @@ function carteOnchainLibroP2P(k, sotto, senzaCarte){
   const righe = p2pFiltro && p2pFiltro.rete === 'ln' ? []
     : p2pOnchainLibro.eventi.filter(o => o.lato === k
       && (typeof valutaPassaOcP2P !== 'function' || valutaPassaOcP2P(o))
-      && (typeof passaFiltroOcP2P !== 'function' || passaFiltroOcP2P(o, p2pFiltro)));
+      && (typeof passaFiltroOcP2P !== 'function' || passaFiltroOcP2P(o, p2pFiltro))
+      && (typeof passaComuneMappaOcP2P !== 'function' || passaComuneMappaOcP2P(o)));
   if (!righe.length && !myP2POnchain) return '';
   /* APPESO SEMPRE (12 nov 2026, sera, Andrea: «stessa cosa quando
      accenderemo onchain, quel banner deve stare incollato»): non piu'
@@ -91487,7 +91492,11 @@ function renderP2P(){
      motore: da qui il typeof. IL CONTO DELLA PILLOLA E' L'ELENCO: col
      comune scelto si vedono quelle, e il numero dice quelle. */
   const conMappa = typeof sezioneMappaP2P === 'function';
-  const mappa = conMappa ? sezioneMappaP2P(mostrati) : '';
+  /* ...e le card on-chain in contanti dello stesso tab (30 nov 2026,
+     cantiere mappa-regioni, `ordiniMappaP2P`): la mappa le conta e le
+     disegna, l'elenco di Lightning resta `elenco` */
+  const perMappa = conMappa && typeof ordiniMappaP2P === 'function' ? ordiniMappaP2P(mostrati, k) : mostrati;
+  const mappa = conMappa ? sezioneMappaP2P(perMappa) : '';
   const elenco = conMappa ? elencoMappaP2P(mostrati) : mostrati;
   /* IL LATO SINISTRO STA IN UNA SCATOLA SUA, e non e' cosmesi: e'
      l'appiglio che permette ai due lati di valere uguale e al
@@ -91582,7 +91591,7 @@ function renderP2P(){
      `con-mappa`: tre cerchietti e due pillole stanno IN UNA RIGA anche
      con «Convenienza» (Andrea: «non spostare nessun toggle nella riga in
      basso»), e a stringersi sono ancora le pillole (vedi il CSS) */
-  const tondoTesta = conMappa && typeof tondoMappaP2P === 'function' ? tondoMappaP2P(mostrati) : '';
+  const tondoTesta = conMappa && typeof tondoMappaP2P === 'function' ? tondoMappaP2P(perMappa) : '';
   if (testaBox) testaBox.innerHTML =
     '<div class="p2p-testa-riga' + (tondoTesta ? ' con-mappa' : '') + '">' + pillOrdina + pillola
     + '<span class="p2p-testa-cerchi">'
@@ -91675,10 +91684,10 @@ function renderP2P(){
   if (typeof segnaPilaNovitaP2P === 'function') segnaPilaNovitaP2P(box);
   /* la mappa si disegna DOPO, nella scatola gia' in pagina: le serve
      la sua misura */
-  if (conMappa && p2pMappaAperta) { p2pMappaUltimi = mostrati; disegnaMappaP2P(mostrati); }
+  if (conMappa && p2pMappaAperta) { p2pMappaUltimi = perMappa; disegnaMappaP2P(perMappa); }
   /* ...e da aperta le offerte che mostra sono viste: il numerino del
      tondo (se acceso) riparte da zero (14 nov 2026, banner-mappa-contanti) */
-  if (conMappa && p2pMappaAperta && typeof segnaVisteMappaP2P === 'function') segnaVisteMappaP2P(mostrati);
+  if (conMappa && p2pMappaAperta && typeof segnaVisteMappaP2P === 'function') segnaVisteMappaP2P(perMappa);
   /* ...E LA STESSA RIGA DI STRUMENTI ANCHE DI LA' (set 2026, ridisegno
      di Andrea): «Ordina» a sinistra, «Filtro» in mezzo, la levetta del
      tema a destra. Le classi sono LE STESSE del libro — `.p2p-filtro`,
@@ -118332,7 +118341,7 @@ const MAPPA_P2P_RAGGIO_PX = 10;      // il pallino di un'offerta sola, in pixel
 const MAPPA_P2P_CRESCITA_PX = 0.75;  // quanto cresce per ogni offerta in piu' (al piu' 8)
 const MAPPA_P2P_ZOOM = 2.5;          // quanto si avvicina un tocco o il ＋
 const MAPPA_P2P_LARGO_MIN = 40;      // la vista piu' stretta: ~50 km
-let p2pPosti = {};                   // ordine -> [lat, lon, «Nome (SIGLA)»], dal server
+let p2pPosti = {};                   // ordine -> [[lat, lon, «Nome (SIGLA)»], ...], dal server
 let p2pMappaAperta = false;
 let p2pMappaComune = '';             // il comune scelto: restringe l'elenco
 let p2pMappaVista = null;            // la vista: {x, y, w, h} del viewBox
@@ -118348,27 +118357,61 @@ function postoPulitoP2P(p){
   const nome = typeof p[2] === 'string' ? zonaPulitaP2P(p[2].slice(0, 60)) : '';
   return nome ? [lat, lon, nome] : null;
 }
+/* PURA: I PUNTI di un ordine (30 nov 2026, cantiere mappa-regioni):
+   dal server arriva un punto solo `[lat, lon, nome]` (un comune, una
+   regione) o la LISTA dei punti (un'offerta che scrive piu' regioni,
+   «Umbria-Marche-Lazio»). Qui diventano sempre una lista, ognuno passato
+   dal suo giudice, al piu' sei e senza due volte lo stesso nome. */
+function postiPulitiP2P(v){
+  if (!Array.isArray(v)) return [];
+  const tanti = v.length > 0 && Array.isArray(v[0]);
+  const fuori = [];
+  for (const x of (tanti ? v : [v]).slice(0, 6)) {
+    const p = postoPulitoP2P(x);
+    if (p && !fuori.some(q => q[2] === p[2])) fuori.push(p);
+  }
+  return fuori;
+}
 /* dal server: vero se ne e' entrato almeno uno nuovo (la gemella di
    `prendiZoneP2P`) */
 function prendiPostiP2P(m){
   if (!m || typeof m !== 'object') return false;
   let nuovi = false;
   for (const id of Object.keys(m)) {
-    const p = idMostroVero(id) ? postoPulitoP2P(m[id]) : null;
-    if (!p) continue;
-    const prima = p2pPosti[id];
-    if (!prima || prima[0] !== p[0] || prima[1] !== p[1] || prima[2] !== p[2]) {
+    const p = idMostroVero(id) ? postiPulitiP2P(m[id]) : [];
+    if (!p.length) continue;
+    if (JSON.stringify(p2pPosti[id] || []) !== JSON.stringify(p)) {
       p2pPosti[id] = p; nuovi = true;
     }
   }
   return nuovi;
 }
-/* il punto di UN ordine, solo se la card mostra la zona: lo stesso
+/* i punti di UN ordine, solo se la card mostra la zona: lo stesso
    giudice del «📍» (`zonaOrdineP2P`), cosi' la mappa non dice mai piu'
-   della card */
-function postoOrdineP2P(o){
-  if (!o || !zonaOrdineP2P(o)) return null;
-  return p2pPosti[o.id] || null;
+   della card. Una card on-chain (`o.oc`, vedi `ordiniMappaP2P`) porta i
+   suoi nella riga del libro on-chain, `posto`. */
+function postiOrdineP2P(o){
+  if (!o || !zonaOrdineP2P(o)) return [];
+  if (o.oc) return postiPulitiP2P(o.oc.posto);
+  return p2pPosti[o.id] || [];
+}
+/* LE CARD ON-CHAIN IN CONTANTI SULLA MAPPA (30 nov 2026, cantiere
+   mappa-regioni): la mappa del 31 ott e' nata prima dell'on-chain e
+   guardava i soli `mostrati` di Lightning. Qui le righe on-chain del
+   tab, col filtro del libro gia' passato ma NON il comune scelto (che
+   restringe l'elenco, non la mappa), travestite con l'id `oc-N` delle
+   card mescolate (`vistaOrdinamentoOcP2P`). */
+function ordiniMappaP2P(mostrati, k){
+  const oc = typeof righeOnchainLibroP2P === 'function' ? righeOnchainLibroP2P(k, true) : [];
+  return (mostrati || []).concat(oc.map(o => ({id: 'oc-' + Number(o.id), lato: o.lato,
+    metodi: o.metodi || [], zona: o.zona || '', oc: o})));
+}
+/* il comune scelto sulla mappa vale anche per le card on-chain: lo
+   chiedono `righeOnchainLibroP2P` e `carteOnchainLibroP2P` */
+function passaComuneMappaOcP2P(o){
+  if (!p2pMappaComune) return true;
+  const w = {id: 'oc-' + Number(o.id), metodi: o.metodi || [], zona: o.zona || '', oc: o};
+  return postiOrdineP2P(w).some(p => p[2] === p2pMappaComune);
 }
 /* PURA: latitudine e longitudine -> le unita' del viewBox della sagoma */
 function proiettaMappaP2P(lat, lon){
@@ -118380,15 +118423,16 @@ function proiettaMappaP2P(lat, lon){
 function comuniMappaP2P(ordini){
   const per = new Map();
   for (const o of ordini || []) {
-    const p = postoOrdineP2P(o);
-    if (!p) continue;
-    let g = per.get(p[2]);
-    if (!g) {
-      const [x, y] = proiettaMappaP2P(p[0], p[1]);
-      g = { nome: p[2], x, y, ids: [] };
-      per.set(p[2], g);
+    /* un'offerta su tre regioni sta in tre pallini (30 nov 2026) */
+    for (const p of postiOrdineP2P(o)) {
+      let g = per.get(p[2]);
+      if (!g) {
+        const [x, y] = proiettaMappaP2P(p[0], p[1]);
+        g = { nome: p[2], x, y, ids: [] };
+        per.set(p[2], g);
+      }
+      if (g.ids.indexOf(o.id) < 0) g.ids.push(o.id);
     }
-    g.ids.push(o.id);
   }
   return [...per.values()];
 }
@@ -118408,7 +118452,8 @@ function grappoliMappaP2P(comuni, upp, raggioPx){
     g.x = (g.x * n + c.x * m) / (n + m);
     g.y = (g.y * n + c.y * m) / (n + m);
     g.comuni.push(c.nome);
-    g.ids.push(...c.ids);
+    /* la stessa offerta in due regioni vicine conta UNA volta */
+    for (const id of c.ids) if (g.ids.indexOf(id) < 0) g.ids.push(id);
   }
   return grappoli;
 }
@@ -118545,7 +118590,7 @@ function rigaNumerinoMappa(nome, testo, tocco){
 /* ...e il P2P li usa cosi' */
 /* PURA: gli id sulla mappa adesso */
 function idsMappaP2P(mostrati){
-  return comuniMappaP2P(mostrati).reduce((t, c) => t.concat(c.ids), []);
+  return [...new Set(comuniMappaP2P(mostrati).reduce((t, c) => t.concat(c.ids), []))];
 }
 function segnaVisteMappaP2P(mostrati){ segnaVisteMappa('p2p', idsMappaP2P(mostrati)); }
 function numerinoMappaP2P(){ alternaNumerinoMappa('p2p'); renderP2P(); }
@@ -118573,7 +118618,7 @@ function sezioneMappaP2P(mostrati){
   const comuni = comuniMappaP2P(mostrati);
   if (!comuni.length) p2pMappaComune = '';
   if (p2pMappaComune && !comuni.some(c => c.nome === p2pMappaComune)) p2pMappaComune = '';
-  const senza = (mostrati || []).filter(o => zonaOrdineP2P(o) && !postoOrdineP2P(o)).length;
+  const senza = (mostrati || []).filter(o => zonaOrdineP2P(o) && !postiOrdineP2P(o).length).length;
   let h = '';
   if (p2pMappaComune) h += '<div class="p2p-mappa-testa">'
     + '<button type="button" class="p2p-mappa-scelto" onclick="sceltaMappaP2P(\'\')"'
@@ -118588,7 +118633,7 @@ function sezioneMappaP2P(mostrati){
       + '<button type="button" onclick="zoomMappaP2P(-1)" aria-label="Allontana">−</button>'
       + '<button type="button" onclick="zoomMappaP2P(0)" aria-label="Tutta Italia">⟲</button></div>'
       + '<div class="p2p-mappa-nota">' + (comuni.length ? '' : 'Qui per ora non ci sono offerte in contanti di persona. ')
-      + 'Il pallino sta al centro del comune scritto da chi pubblica, mai sul luogo esatto: '
+      + 'Il pallino sta al centro del comune o della regione scritti da chi pubblica, mai sul luogo esatto: '
       + 'quello lo decidete in chat.' + (senza ? ' ' + senza + (senza === 1
         ? ' offerta in contanti ha una zona che la mappa non riconosce: la trovi nell\'elenco.'
         : ' offerte in contanti hanno una zona che la mappa non riconosce: le trovi nell\'elenco.') : '')
@@ -118599,7 +118644,7 @@ function sezioneMappaP2P(mostrati){
 /* l'elenco sotto la mappa: tutto, o il solo comune scelto */
 function elencoMappaP2P(mostrati){
   if (!p2pMappaComune) return mostrati;
-  return mostrati.filter(o => { const p = postoOrdineP2P(o); return p && p[2] === p2pMappaComune; });
+  return mostrati.filter(o => postiOrdineP2P(o).some(p => p[2] === p2pMappaComune));
 }
 /* IL DISEGNO, dopo che la scatola e' nella pagina: serve la sua misura
    per sapere quanti pixel vale un'unita' (i pallini restano della

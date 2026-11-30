@@ -1084,3 +1084,9 @@ frase: Nel Podio di Barattolo contano anche gli scambi P2P: uno scambio concluso
 dove: Profilo → «Il Podio di Barattolo»; il 🤝 accanto a ogni nome conta anche gli scambi P2P.
 leva: CLASSIFICA_P2P accesa di serie
 pubblico: no
+
+## 2026-11-30 · mappa-regioni
+frase: La mappa dei contanti di persona nel P2P mostra anche le offerte on-chain, e chi scrive una regione invece di un comune («Lazio») compare al centro della regione; chi ne nomina più d'una («Umbria-Marche-Lazio») ha un pallino in ognuna.
+dove: Libro P2P → il tondo 🗺️ accanto alla campanella.
+leva: nessuna
+pubblico: no

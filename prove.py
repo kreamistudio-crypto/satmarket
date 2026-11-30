@@ -171087,7 +171087,7 @@ def prove_p2p_onchain_valute():
               mini.index("/* «Dove vuoi gli euro»: la sezione in piu' di chi vende on-chain")]
     fns = "".join(_fn_js(mini, f) for f in (
         "function usdtOcP2P(o){", "function cifraOcP2P(o){", "function paroleOcP2P(o, t){",
-        "function righeOnchainLibroP2P(k){", "function valutaPassaOcP2P(o){"))
+        "function righeOnchainLibroP2P(k, tutteLeZone){", "function valutaPassaOcP2P(o){"))
 
     def banco(m_oc):
         return ("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.0011, chfPerSat = 0.00096;\n"
@@ -177852,8 +177852,12 @@ def prove_mappa_contanti():
     for _c in ("COMUNI_PAROLA = ", "PREPOSIZIONI_COMUNI = "):
         i = src.index("\n" + _c) + 1
         exec(src[i:src.index("}", i) + 1], amb)
+    # (30 nov 2026, cantiere mappa-regioni) le regioni e il loro centro
+    _i = src.index("\nREGIONI_MAPPA = {") + 1
+    exec(src[_i:src.index("\nMAX_REGIONI_ZONA = ", _i) + 1]
+         + "MAX_REGIONI_ZONA = 6\n", amb)
     for f in ("normalizza", "carica_comuni", "_chiave_comune", "_comuni_nome",
-              "_posti_p2p"):
+              "_regioni_zona", "_punti_zona_p2p", "_posti_p2p"):
         exec(pezzo(f), amb)
     amb["carica_comuni"]()
     posti = amb["_posti_p2p"]({"ord-a": "Milano centro", "ord-b": "Milano Navigli",
@@ -177869,6 +177873,49 @@ def prove_mappa_contanti():
     prova("i punti escono accanto alle zone: nei volti e nella fotografia", [True, True],
           ['"zone": zone, "posti": _posti_p2p(zone),' in src,
            'fuori["posti"] = _posti_p2p(F["zone"])' in src])
+    # LE REGIONI (30 nov 2026, cantiere mappa-regioni, Andrea: «perché
+    # nella mappa del peer-to-peer non ci sono i puntini»): nel libro vero
+    # cinque offerte in contanti su sei scrivevano regioni. Le zone qui
+    # sotto sono quelle del libro di produzione di quel giorno.
+    reg = amb["_posti_p2p"]({"r1": "Lazio", "r2": "Umbria-Marche-Lazio",
+                             "r3": "Toscana/Emilia Romagna/Veneto",
+                             "r4": "LOMBARDIA-PIEMONTE-LIGURIA", "r5": "Abruzzo",
+                             "r6": "Como"})
+    prova("una regione e' un pallino al suo centro, nella forma di sempre (un punto solo)",
+          [[41.98, 12.77, "Lazio"], [42.22, 13.85, "Abruzzo"], [45.94, 9.15, "Como (CO)"]],
+          [reg.get("r1"), reg.get("r5"), reg.get("r6")])
+    prova("...piu' regioni sono una LISTA di punti, nell'ordine scritto; «Emilia Romagna» e' una",
+          [["Umbria", "Marche", "Lazio"], ["Toscana", "Emilia-Romagna", "Veneto"],
+           ["Lombardia", "Piemonte", "Liguria"]],
+          [[p[2] for p in reg.get(k) or []] for k in ("r2", "r3", "r4")])
+    _pz = amb["_punti_zona_p2p"]
+    prova("IL COMUNE VINCE: «Roma, Lazio» e' Roma, «Reggio Emilia» resta Reggio nell'Emilia, "
+          "«Venezia» e' Venezia",
+          ["Roma (RM)", "Reggio nell'Emilia (RE)", "Venezia (VE)", "Milano (MI)"],
+          [(_pz(z) or [[0, 0, ""]])[0][2] for z in
+           ("Roma, Lazio", "Reggio Emilia", "Venezia", "Milano centro")])
+    prova("...tranne quando il comune e' un pezzo del nome della regione (prima della cura "
+          "«Friuli Venezia Giulia» era Venezia, «Valle d'Aosta» un comune che si chiama Valle)",
+          [["Friuli-Venezia Giulia"], ["Valle d'Aosta"], ["Trentino-Alto Adige"]],
+          [[p[2] for p in _pz(z)] for z in
+           ("Friuli Venezia Giulia", "Valle d'Aosta", "Trentino Alto Adige")])
+    prova("al piu' sei regioni, senza doppioni; una zona senza comune ne' regione resta senza punto",
+          [6, 1, []],
+          [len(_pz("Piemonte Lombardia Veneto Liguria Toscana Lazio Puglia Sicilia")),
+           len(_pz("Lazio, ancora Lazio")), _pz("dietro la stazione")])
+    _cc = list(amb["COMUNI"].values())
+    _lontano = [n for n, (la, lo, _f) in amb["REGIONI_MAPPA"].items()
+                if min(111 * ((c[0] - la) ** 2 + ((c[1] - lo) * 0.74) ** 2) ** 0.5
+                       for c in _cc) > 10]
+    prova("ogni centro di regione sta a meno di 10 km da un comune (niente pallini nel mare)",
+          [], _lontano)
+    # LE CARD ON-CHAIN IN CONTANTI (30 nov 2026): la riga pubblica del
+    # libro on-chain porta il suo punto accanto alla zona
+    _rp = pezzo("_p2p_onchain_riga_pubblica")
+    prova("la riga pubblica on-chain porta il punto, solo quando ha la zona", True,
+          '    if zona:\n        r["zona"] = zona\n' in _rp
+          and 'posto = _posti_p2p({"z": zona}).get("z")\n        if posto:\n'
+              '            r["posto"] = posto' in _rp)
 
     # --- 2) LA SAGOMA: un file nostro, una rotta esplicita, la stessa proiezione
     rotta = pezzo("asset_italia_punti")
@@ -177979,6 +178026,25 @@ out.pillola = sezioneMappaP2P(libro).includes('📍 Roma (RM)');
 p2pMappaComune = 'Torino (TO)';
 sezioneMappaP2P(libro);
 out.dimenticato = p2pMappaComune;
+// LE REGIONI (30 nov 2026): la lista di punti di un'offerta su tre regioni
+out.regPrende = prendiPostiP2P({'ord-ffff-7': [[42.97,12.49,'Umbria'],[43.35,13.1,'Marche'],
+  [41.98,12.77,'Lazio']], 'ord-gggg-8': [[42.97,12.49,'Umbria'],[10,10,'Mare'],
+  [42.97,12.49,'Umbria'], 'storto']});
+const reg = [{id:'ord-ffff-7', metodi:C, zona:'Umbria-Marche-Lazio'}];
+out.regComuni = comuniMappaP2P(reg).map(c => [c.nome, c.ids.length]);
+out.regIds = idsMappaP2P(reg).length;
+out.regGrappolo = grappoliMappaP2P(comuniMappaP2P(reg), 1000).map(g => [g.comuni.length, g.ids.length]);
+out.regStorti = postiOrdineP2P({id:'ord-gggg-8', metodi:C, zona:'x'}).map(p => p[2]);
+// L'ON-CHAIN (30 nov 2026): le righe del libro on-chain col loro `posto`
+const OC = [{id:124, lato:'sell', metodi:C, zona:'Como', posto:[45.94,9.15,'Como (CO)']},
+  {id:125, lato:'sell', metodi:C, zona:'Lazio', posto:[41.98,12.77,'Lazio']},
+  {id:126, lato:'sell', metodi:['SEPA'], zona:'Como', posto:[45.94,9.15,'Como (CO)']}];
+globalThis.righeOnchainLibroP2P = (k, tutte) => OC.filter(o => o.lato === k);
+p2pMappaComune = '';
+out.ocComuni = comuniMappaP2P(ordiniMappaP2P([], 'sell')).map(c => [c.nome, c.ids]);
+p2pMappaComune = 'Como (CO)';
+out.ocScelto = [passaComuneMappaOcP2P(OC[0]), passaComuneMappaOcP2P(OC[1]),
+  (p2pMappaComune = '', passaComuneMappaOcP2P(OC[1]))];
 console.log(JSON.stringify(out));
 """)
     r = _node_banco(banco)
@@ -178067,12 +178133,12 @@ console.log(JSON.stringify(out));
           [r.get("numStorto"), r.get("spentoDiNuovo"), r.get("rotto")])
     prova("da aperta la mappa segna viste le offerte che mostra, dopo il disegno",
           True, "if (conMappa && p2pMappaAperta && typeof segnaVisteMappaP2P === 'function') "
-                "segnaVisteMappaP2P(mostrati);" in mini)
+                "segnaVisteMappaP2P(perMappa);" in mini)
     prova("l'interruttore sta in fondo alla scatola della mappa aperta", True,
           "+ '</div>' + rigaNumerinoMappaP2P() + '</div>';" in mini)
     prova("il tondo sta nel gruppo dei cerchietti, davanti alla campanella, dietro un typeof",
           [True, True], ["const tondoTesta = conMappa && typeof tondoMappaP2P === 'function' ? "
-                         "tondoMappaP2P(mostrati) : '';" in mini,
+                         "tondoMappaP2P(perMappa) : '';" in mini,
                          "    + tondoTesta\n    + campanellaP2P()" in mini])
     prova("...e coi tre cerchietti la riga resta una: `con-mappa`, e a cedere sono le pillole",
           [True, True, True], ["'<div class=\"p2p-testa-riga' + (tondoTesta ? ' con-mappa' : '') + '\">'" in mini,
@@ -178090,11 +178156,35 @@ console.log(JSON.stringify(out));
           [True, True, True],
           ["esc(g.comuni.length === 1 ? nomeCortoMappaP2P(g.comuni[0])" in mini,
            "+ '\" dy=\".35em\">' + n + '</text>'" in mini,
-           "if (conMappa && p2pMappaAperta) { p2pMappaUltimi = mostrati; disegnaMappaP2P(mostrati); }"
+           "if (conMappa && p2pMappaAperta) { p2pMappaUltimi = perMappa; disegnaMappaP2P(perMappa); }"
            in mini])
-    prova("la mappa nasce dai `mostrati` del libro (quel che il filtro toglie non c'e')",
-          [True, True], ["const mappa = conMappa ? sezioneMappaP2P(mostrati) : '';" in mini,
-                         "const elenco = conMappa ? elencoMappaP2P(mostrati) : mostrati;" in mini])
+    prova("la mappa nasce dai `mostrati` del libro (quel che il filtro toglie non c'e') "
+          "piu' le card on-chain del tab (30 nov 2026)",
+          [True, True, True],
+          ["const perMappa = conMappa && typeof ordiniMappaP2P === 'function' ? "
+           "ordiniMappaP2P(mostrati, k) : mostrati;" in mini,
+           "const mappa = conMappa ? sezioneMappaP2P(perMappa) : '';" in mini,
+           "const elenco = conMappa ? elencoMappaP2P(mostrati) : mostrati;" in mini])
+    # LE REGIONI E L'ON-CHAIN NEL CLIENT (30 nov 2026, cantiere mappa-regioni)
+    prova("un'offerta su tre regioni: tre pallini, ma conta UNA volta (tondo, grappolo)",
+          [True, [["Umbria", 1], ["Marche", 1], ["Lazio", 1]], 1, [[3, 1]]],
+          [r.get("regPrende"), r.get("regComuni"), r.get("regIds"), r.get("regGrappolo")])
+    prova("una lista storta dal server tiene solo i punti buoni (niente mare, niente doppioni)",
+          ["Umbria"], r.get("regStorti"))
+    prova("le card on-chain in contanti vanno sulla mappa col loro punto; la SEPA no",
+          [["Como (CO)", ["oc-124"]], ["Lazio", ["oc-125"]]], r.get("ocComuni"))
+    prova("...e il comune scelto restringe anche le card on-chain", [True, False, True],
+          r.get("ocScelto"))
+    prova("le due strade on-chain del libro chiedono il comune scelto, la mappa no",
+          [True, True, True],
+          ["&& (tutteLeZone || typeof passaComuneMappaOcP2P !== 'function' || passaComuneMappaOcP2P(o)));"
+           in mini,
+           "&& (typeof passaComuneMappaOcP2P !== 'function' || passaComuneMappaOcP2P(o)));\n"
+           "  if (!righe.length && !myP2POnchain) return '';" in mini,
+           "righeOnchainLibroP2P(k, true)" in mini])
+    prova("la nota sotto la mappa dice comune o regione", True,
+          "Il pallino sta al centro del comune o della regione scritti da chi pubblica, "
+          "mai sul luogo esatto" in mini)
     prova("i punti si prendono in tutte e tre le letture delle zone", 3,
           mini.count("prendiPostiP2P(d && d.posti)"))
 
@@ -222697,7 +222787,7 @@ def prove_filtro_onchain_tutto():
            + "".join(_fn_js(mini, f) for f in (
                "function filtroVuotoP2P(){", "function passaRepP2P(f, faccia){",
                "function valutaPassaOcP2P(o){", "function passaFiltroOcP2P(o, f){",
-               "function righeOnchainLibroP2P(k){"))
+               "function righeOnchainLibroP2P(k, tutteLeZone){"))
            + pezzo_js(mini, "function carteOnchainLibroP2P(k, sotto, senzaCarte){", "\n}\n") + "\n}\n")
 
     def banco(js):
@@ -222759,7 +222849,7 @@ console.log(JSON.stringify(out));
     prova("controprova: col giudice spento il «solo Barattozon» torna a mostrare i contanti "
           "di persona (il guasto segnalato)", True,
           (x.get("barattozon") or [[]])[0] == [1, 2, 3, 4])
-    lib = pezzo_js(mini, "function righeOnchainLibroP2P(k){", "\n}\n")
+    lib = pezzo_js(mini, "function righeOnchainLibroP2P(k, tutteLeZone){", "\n}\n")
     pila = pezzo_js(mini, "function carteOnchainLibroP2P(k, sotto, senzaCarte){", "\n}\n")
     prova("I FILI: le due strade del libro chiedono il giudice col filtro vivo", [True, True],
           ["passaFiltroOcP2P(o, p2pFiltro)" in lib, "passaFiltroOcP2P(o, p2pFiltro)" in pila])

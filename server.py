@@ -71155,22 +71155,112 @@ def _zone_p2p(con, ordini) -> dict:
 # nessuno spillo che uno sbagliato, la regola dei COMUNI_PAROLA).
 # Coordinate a due decimali: il centro del comune e' pubblico, e due
 # decimali (~1 km) bastano a un pallino.
+# LE REGIONI (30 nov 2026, cantiere mappa-regioni, Andrea: «perché
+# nella mappa del peer-to-peer non ci sono i puntini [...] nonostante ci
+# siano sul libro degli ordini in contanti?»). Nel libro vero di quel
+# giorno sei offerte in contanti su sei scrivevano una REGIONE («Lazio»,
+# «Umbria-Marche-Lazio», «LOMBARDIA-PIEMONTE-LIGURIA»...) e una sola un
+# comune: chi vende in contanti spesso copre piu' regioni, e la mappa,
+# che conosceva solo i comuni, le taceva tutte. Scelta di Andrea fra tre
+# (pallino della regione, comune obbligatorio, niente): IL PALLINO AL
+# CENTRO DELLA REGIONE, uno per ogni regione scritta.
+# Il centro e' scelto A MANO e non calcolato: la media dei comuni della
+# Liguria, che e' un arco, cade in mare. Ogni punto e' a pochi km da un
+# comune della sua regione (la prova lo controlla sul dizionario vero).
+# Chiavi gia' in forma `normalizza`; i nomi corti («emilia», «friuli»,
+# «trentino», «alto adige») portano alla stessa regione di quello lungo.
+# Il Ticino entra come una regione: e' l'unico cantone che vale come
+# zona (vedi «I COMUNI DEL TICINO» in carica_comuni).
+REGIONI_MAPPA = {
+    "Valle d'Aosta": (45.73, 7.42, ("valle d aosta", "val d aosta", "valle aosta")),
+    "Piemonte": (45.05, 7.90, ("piemonte",)),
+    "Lombardia": (45.62, 9.75, ("lombardia",)),
+    "Trentino-Alto Adige": (46.43, 11.17, ("trentino alto adige", "trentino",
+                                           "alto adige", "sudtirol", "suedtirol")),
+    "Veneto": (45.65, 11.85, ("veneto",)),
+    "Friuli-Venezia Giulia": (46.10, 13.05, ("friuli venezia giulia", "friuli",
+                                             "venezia giulia")),
+    "Liguria": (44.50, 8.90, ("liguria",)),
+    "Emilia-Romagna": (44.52, 11.02, ("emilia romagna", "emilia", "romagna")),
+    "Toscana": (43.45, 11.10, ("toscana",)),
+    "Umbria": (42.97, 12.49, ("umbria",)),
+    "Marche": (43.35, 13.10, ("marche",)),
+    "Lazio": (41.98, 12.77, ("lazio",)),
+    "Abruzzo": (42.22, 13.85, ("abruzzo",)),
+    "Molise": (41.67, 14.60, ("molise",)),
+    "Campania": (40.90, 14.80, ("campania",)),
+    "Puglia": (41.00, 16.60, ("puglia", "puglie")),
+    "Basilicata": (40.50, 16.08, ("basilicata", "lucania")),
+    "Calabria": (39.07, 16.50, ("calabria",)),
+    "Sicilia": (37.55, 14.20, ("sicilia",)),
+    "Sardegna": (40.05, 9.05, ("sardegna",)),
+    "Ticino": (46.25, 8.95, ("ticino", "canton ticino")),
+}
+_REGIONI_PAROLE = {frase: nome for nome, (_, _, frasi) in REGIONI_MAPPA.items()
+                   for frase in frasi}
+# un'offerta che nomina mezza Italia resta leggibile: al piu' sei pallini
+MAX_REGIONI_ZONA = 6
+
+
+def _regioni_zona(zona: str) -> list:
+    """PURA: le regioni nominate nel testo della zona, nell'ordine in
+    cui le ha scritte chi pubblica, senza doppioni — `[(nome, frase)]`,
+    dove `frase` e' il pezzo di testo (normalizzato) che l'ha fatta
+    riconoscere. La frase piu' lunga vince: «Emilia Romagna» e' una
+    regione, non due."""
+    token = normalizza(zona).split()
+    lunghe = max(len(f.split()) for f in _REGIONI_PAROLE)
+    trovate, i = [], 0
+    while i < len(token):
+        for lung in range(min(lunghe, len(token) - i), 0, -1):
+            frase = " ".join(token[i:i + lung])
+            nome = _REGIONI_PAROLE.get(frase)
+            if nome:
+                if all(n != nome for n, _ in trovate):
+                    trovate.append((nome, frase))
+                i += lung
+                break
+        else:
+            i += 1
+    return trovate[:MAX_REGIONI_ZONA]
+
+
+def _punti_zona_p2p(zona: str) -> list:
+    """PURA (sul dizionario in RAM): i punti sulla mappa di UNA zona,
+    `[[lat, lon, nome], ...]` o `[]`.
+    IL COMUNE VINCE, come prima: «Roma, Lazio» e' Roma, «Reggio Emilia»
+    e' Reggio nell'Emilia (la regione «emilia» sta dentro il nome del
+    comune, non il contrario). Il comune si scarta SOLO se e' un pezzo
+    del nome di una regione scritta: «Friuli Venezia Giulia» non e'
+    Venezia, «Valle d'Aosta» non e' Aosta. Senza comune, un punto per
+    regione."""
+    if not isinstance(zona, str):
+        return []
+    regioni = _regioni_zona(zona)
+    chiave = _chiave_comune(zona)
+    coord = COMUNI.get(chiave) if chiave else None
+    if coord and not any(f" {chiave} " in f" {frase} " for _, frase in regioni):
+        return [[round(coord[0], 2), round(coord[1], 2),
+                 _comuni_nome().get(chiave, "") or zona]]
+    return [[REGIONI_MAPPA[nome][0], REGIONI_MAPPA[nome][1], nome]
+            for nome, _ in regioni]
+
+
 def _posti_p2p(zone) -> dict:
     """PURA (sul dizionario in RAM): `{ordine: zona}` -> `{ordine:
-    [lat, lon, «Nome (SIGLA)»]}`, solo per le zone in cui si riconosce
-    un comune. Una mappa storta e' una mappa vuota."""
+    posto}`, solo per le zone in cui si riconosce un comune o una
+    regione. Il posto e' `[lat, lon, «Nome (SIGLA)»]` quando il punto e'
+    uno (la forma di sempre, che i telefoni con la pagina vecchia
+    capiscono), e la LISTA di quei punti quando le regioni sono piu' di
+    una (una pagina vecchia la scarta in silenzio: `postoPulitoP2P` non
+    ci trova due numeri). Una mappa storta e' una mappa vuota."""
     if not isinstance(zone, dict):
         return {}
     fuori = {}
     for ordine, zona in zone.items():
-        if not isinstance(zona, str):
-            continue
-        chiave = _chiave_comune(zona)
-        coord = COMUNI.get(chiave) if chiave else None
-        if not coord:
-            continue
-        fuori[ordine] = [round(coord[0], 2), round(coord[1], 2),
-                         _comuni_nome().get(chiave, "") or zona]
+        punti = _punti_zona_p2p(zona)
+        if punti:
+            fuori[ordine] = punti[0] if len(punti) == 1 else punti
     return fuori
 
 
@@ -124226,6 +124316,12 @@ def _p2p_onchain_riga_pubblica(o, nome: str = "") -> dict:
     zona = _p2p_onchain_zona(o)
     if zona:
         r["zona"] = zona
+        # ...col punto sulla mappa, come Lightning (30 nov 2026, cantiere
+        # mappa-regioni: la mappa del 31 ott era nata prima dell'on-chain,
+        # e le card on-chain in contanti non ci arrivavano mai)
+        posto = _posti_p2p({"z": zona}).get("z")
+        if posto:
+            r["posto"] = posto
     return r
 
 
