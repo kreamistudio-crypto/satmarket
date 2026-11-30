@@ -60167,6 +60167,336 @@ def prove_conoscenza_tappo():
         cz._leggi = vero
 
 
+# LE LEVE E IL LIBRO DI TAPPO (30 nov 2026, cantiere sapere-tappo; Andrea:
+# «perché Tappo non sa le cose? dovrebbe sapere tutto», e poi «la regola
+# fissa mettila»). Tappo sa solo quello che sta scritto nel suo libro
+# (assistente/sapere.md) e i valori delle leve che il pannello gli passa
+# (`_numeri_dal_pannello`). Ogni cantiere doveva ricordarsi di scrivere
+# nel libro la funzione nuova, e chi se ne dimenticava lasciava un buco
+# che nessuno vedeva: un utente chiedeva, e Tappo non sapeva. Qui ogni
+# leva del config (`from config import X` in server.py) che Tappo NON
+# scarta da solo come interna ha il suo posto, in UNO di tre registri:
+#   - LEVE_NEL_LIBRO: la leva accende qualcosa che un utente vede o usa,
+#     e la frase è un pezzo del libro che la spiega (deve esserci, alla
+#     lettera: se qualcuno toglie la spiegazione, la prova è rossa);
+#   - LEVE_DAL_PANNELLO: una taratura (un numero, un tetto, un tempo) o
+#     una funzione spenta che il libro non racconta: basta che stia nel
+#     pannello «⚙️ Stato delle leve» fuori dai gruppi dello staff,
+#     perché il suo valore arrivi a Tappo da solo, a ogni domanda;
+#   - LEVE_INTERNE: roba di macchina o dello staff che l'utente non vede
+#     (ponti, relay, giri, tetti di sicurezza, leve spente non ancora
+#     per gli utenti).
+# Le leve che Tappo scarta da solo — le chiavi interne per nome
+# (`_TAPPO_CHIAVE_INTERNA`) e i gruppi dello staff (`_TAPPO_GRUPPI_INTERNI`)
+# — non vanno in nessun registro: decide lo stesso giudice che filtra
+# il pannello per Tappo, non una seconda lista.
+# UNA LEVA NUOVA SENZA POSTO E' ROSSA, ed e' la regola: si spiega la
+# funzione nel libro (le parole che l'utente legge sullo schermo, e «se
+# nelle REGOLAZIONI del pannello «…» è accesa» se dipende da una leva) e
+# si scrive qui la frase; oppure, se davvero non c'e' niente da
+# spiegare, la si mette fra le tarature o le interne. Una leva tolta dal
+# codice si toglie anche da qui.
+LEVE_NEL_LIBRO = {
+    # entrare, profilo, avvisi
+    "LOGIN_DAL_BOT": "Entrare sul sito passando dal bot",
+    "NOSTRCONNECT_APRI_APP": "«📱 Entra con nostrconnect»",
+    "PIU_ACCOUNT_OVUNQUE": "«Più account ovunque»",
+    "PROFILO_MIO_ATTIVO": "«Nome e foto scelti su Barattolo»",
+    "SERIE_GIORNI_ATTIVA": "La serie dei giorni",
+    "WEB_PUSH_ATTIVO": "Le notifiche sul telefono",
+    "AVVISO_DM_NOSTR": "Gli avvisi possono arrivarti anche su Nostr",
+    "ACCOUNT_CANCELLABILE": "Cancellare l'account",
+    "LINGUA_INGLESE": "Barattolo in inglese",
+    "ASSISTENZA_ATTIVA": "«💬 Assistenza»",
+    "GIOCO_TAPPO_ATTIVO": "La Caccia a Tappo è il gioco di Barattolo",
+    "STRADINA_ATTIVA": "Rotta per la Luna (pronta dal 17 novembre 2026",
+    "RECENSIONI_NASCONDIBILI": "Nascondere le recensioni dal profilo pubblico",
+    "FEEDBACK_MODIFICABILE": "sotto il voto ci sono «✏️ Modifica» e «🗑 Cancella»",
+    "ACQUISTI_NEL_PROFILO": "Quanto hai comprato NON si vede nel Profilo",
+    "CLASSIFICA_ATTIVA": "«Il Podio di Barattolo»",
+    "CLASSIFICA_P2P": "nel Podio contano anche gli scambi P2P",
+    # comprare
+    "AVVISI_BARATTOLO_ATTIVI": "Gli avvisi del barattolo",
+    "MERCATINO_AVVISI_NUOVI": "Gli avvisi dei nuovi annunci e dei venditori che segui",
+    "MERCATINO_MAPPA_RITIRO": "La mappa del ritiro a mano",
+    "SOTTOCATEGORIE_VETRINA": "«Sottocategoria (facoltativa)»",
+    "RICHIESTE": "«Cerco», chiedere una cosa che non trovi",
+    "RICHIESTE_SOLO_MODERATORI": "«Cerco», chiedere una cosa che non trovi",
+    "POST_CERCO_CANALI": "«Cerco», chiedere una cosa che non trovi",
+    "RICHIESTA_PUNTI": "«Chiedi al venditore se spedisce con InPost o Poste»",
+    "MANCIA_ATTIVA": "La mancia al venditore",
+    "RACCOLTE_ATTIVE": "Le raccolte fondi in sats",
+    "RACCOLTA_GARANTITA_ATTIVA": "«🛡️ Sostieni con garanzia»",
+    "MERCATINO_CHAT_ORDINI": "La chat dell'ordine",
+    "CHAT_SPUNTE": "le due ✓✓ diventano arancioni",
+    "VIA_EURO_SOLO_ADMIN": "«Non hai sats?», pagare un oggetto in euro",
+    "VIA_EURO_ONCHAIN": "«Non hai sats?», pagare un oggetto in euro",
+    "AUTO_SBLOCCO_ATTIVO": "Oggi i sats non partono da soli",
+    "CODICI_UNO_ALLA_VOLTA": "si aprono uno alla volta",
+    # vendere
+    "ETICHETTA_ALIMENTI": "«🏷️ Etichetta dell'alimento»",
+    "NASCONDI_ANNUNCIO": "«Nascondi dalla vetrina»",
+    "MODIFICA_MASSIVA_ATTIVA": "«✏️ Modifica più annunci»",
+    "SERVIZI_ATTIVI": "Come si vende una prestazione",
+    "SUGGERIMENTI_DI_SERIE": "I suggerimenti sui tuoi annunci",
+    "SCORTA_CODICI": "I codici pronti",
+    "CANALI_ABBONAMENTO": "Gli abbonamenti ai canali Telegram",
+    "ABBONAMENTO_GIORNI": "Abbonamento di 30 giorni",
+    "ABBONAMENTO_AVVISO_GIORNI": "Barattolo avvisa 3 giorni prima della scadenza",
+    "ABBONAMENTO_TOLLERANZA_GIORNI": "dopo altri 3 giorni senza rinnovo",
+    "LAMPO_ATTIVE": "L'offerta lampo",
+    "SCONTO_PACCO_ATTIVO": "Lo sconto sugli articoli",
+    "SPED_GRATIS_ATTIVO": "La spedizione gratis sopra una soglia",
+    "CODICI_SCONTO_ATTIVI": "I codici sconto",
+    "CODICI_SCONTO_INVITI": "«Invia invito sconto»",
+    "PREMI_FEDELTA_ATTIVI": "I premi fedeltà del negozio",
+    "CLASSIFICA_CLIENTI_ATTIVA": "«🏆 I tuoi clienti»",
+    "FERIE_ATTIVE": "«🌴 Negozio in ferie»",
+    "BANNER_NEGOZIO_ATTIVO": "cassetto del banner",
+    "PROMOZIONI_ATTIVE": "Le promozioni a pagamento",
+    "PROMO_SCOPRIRE_IN_ARRIVO": "«Negozio nella home: in arrivo»",
+    "CASSA_ATTIVA": "La cassa in negozio",
+    "NEGOZI_SU_NOSTR": "escono anche su Nostr",
+    # on-chain e swap
+    "ONCHAIN_ATTIVO": "# Bitcoin on-chain",
+    "ONCHAIN_INCASSO_LN_ATTIVO": "«Quando ti pagano on-chain, ricevi in»",
+    "PAYJOIN_ATTIVO": "PayJoin negli acquisti on-chain del mercatino",
+    "SWAP_AUTO_ATTIVO": "«📥 Come ricevi»",
+    "CAMBIO_LIBERO_ATTIVO": "# Lo Swap: spostare i tuoi sats",
+    "CAMBIO_BTC_LN_ATTIVO": "da bitcoin a Lightning",
+    # P2P
+    "P2P_ATTIVO": "# Lo scambio P2P",
+    "P2P_IN_VETRINA": "in una fascia loro",
+    "P2P_CHAT_SCAMBIO": "«💬 Chat»",
+    "P2P_AVVISI_NUOVI_ORDINI": "Gli avvisi dei nuovi ordini P2P",
+    "P2P_TEMPO_PER_PAGARE": "Il tempo per pagare (dal 18 novembre 2026)",
+    "P2P_TEMPO_DI_CHI_PUBBLICA": "Risponde in fretta",
+    "P2P_PARACADUTE": "paracadute",
+    "P2P_RIPUBBLICA": "Ripubblica",
+    "P2P_INCASSO_DA_SOLO": "«⚡ Ricevi su …»",
+    "P2P_POSTA_ATTIVO": "«Contante per posta nel P2P»",
+    "P2P_USDT_ATTIVO": "USDT",
+    "P2P_CHF_ATTIVO": "franchi svizzeri",
+    "P2P_COIN_ATTIVO": "Monero",
+    "P2P_BITCOIN_ONLY_ATTIVO": "No altcoin",
+    "P2P_ONCHAIN_ATTIVO": "scambi P2P on-chain",
+    "P2P_ONCHAIN_USDT_ATTIVO": "USDT",
+    "P2P_ONCHAIN_BARATTOZON": "Barattozon",
+    "P2P_ONCHAIN_INTERVALLO": "L'intervallo anche on-chain",
+    "P2P_ONCHAIN_CAUZIONE": "«Cauzione nel contanti on-chain (in Lightning)»",
+    "P2P_ONCHAIN_CAUZIONE_SOLO_ADMIN": "«Cauzione on-chain solo ai moderatori»",
+    "P2P_ONCHAIN_CAUZIONE_A_SCELTA": "«Cauzione di chi prende»",
+    "P2P_ALTRA_RETE_ATTIVO": "altra rete",
+    "P2P_RESTO_INTERVALLO": "torna nel libro con l'intervallo intero",
+    "P2P_INDIRIZZI_NON_PASSANO": "Wallet of Satoshi non passa la verifica",
+    "P2P_ONCHAIN_RITORNO_DA_SOLO": "Barattolo firma da solo il rimborso verso l'indirizzo di ritorno",
+    "P2P_ONCHAIN_CAUZIONE_META_AUTO": "parte da sola verso il suo indirizzo Lightning del Profilo",
+    "P2P_CAUZIONE": "la stessa piccola cauzione del contanti di persona",
+}
+# tarature e funzioni spente che il libro non racconta: il valore arriva a
+# Tappo dal pannello (devono stare nel censimento, fuori dai gruppi dello staff)
+LEVE_DAL_PANNELLO = frozenset("""
+    ASTA_ABILITATA ASTA_DURATE_GIORNI ASTA_INCREMENTO_PERCENTO
+    ASTA_MAX_ATTIVE_VENDITORE ASTA_PROROGA_MINUTI ASTA_PROXY_ATTIVO
+    AVVISI_BARATTOLO_ORE AVVISO_CORRIERI_PUNTI BANNER_PREZZO_PIENO_SATS
+    BANNER_PREZZO_SATS BANNER_SCONTI_LIVELLO BANNER_TEST
+    BARATTOZON_MIN_EURO BITPOST_ATTIVO BITPOST_MAX_EURO
+    BITPOST_QUOTA_TOTALE BITPOST_SOLO_ADMIN CAMBIO_LIBERO_MAX_AL_GIORNO
+    CAMBIO_LIBERO_MAX_SATS CAMBIO_LIBERO_SOLO_MODERATORI
+    CAMBIO_RINFRESCO_S CASSAFORTE_NUOVA CASSA_MAX_SATS CLASSIFICA_K
+    CLASSIFICA_KD CLASSIFICA_P2P_MALUS CLASSIFICA_P2P_PARTE
+    CLASSIFICA_PESO_XP CLASSIFICA_TOP CLASSIFICA_XP_RIF CODA_FERMI_GIORNI
+    CODICI_SCONTO_DURATE_GIORNI CODICI_SCONTO_INVITI_GIORNI
+    CODICI_SCONTO_INVITI_MAX CODICI_SCONTO_MAX_PERCENTO
+    CODICI_SCONTO_MAX_PER_VENDITORE CODICI_SCONTO_MAX_USI
+    CODICI_SCONTO_MAX_VALORE_EUR CODICI_SCONTO_MAX_VALORE_SATS
+    CODICI_SCONTO_MIN_PERCENTO CODICI_SCONTO_PERCENTI
+    CODICI_SCONTO_TENTATIVI_ORA CODICI_SCONTO_VALORI_EUR
+    CODICI_SCONTO_VALORI_SATS CONNETTORI_SYNC_MANUALE_S CONTATORE_UTENTI
+    DIGITALE_MIN_VENDITE ESTRAZIONE_BIGLIETTO_MAX_SATS
+    ESTRAZIONI_BIGLIETTO_A_PAGAMENTO ETICHETTA_OBBLIGATORIA
+    FEEDBACK_MODIFICA_GIORNI FEE_DINAMICA_TOTALE_PERCENTO FERIE_MAX_GIORNI
+    FERIE_PREAVVISO_ORE GIORNI_COLPO GIORNI_DATA_ANNUNCIO GIORNI_INDIRIZZO
+    IMPORT_NOSTR_APERTO INVITO_CORRIERI_MAX LAMPO_MAX_PERCENTO
+    LAMPO_MIN_PERCENTO LAMPO_SCONTI LIQUIDITA_MARGINE_MIN_SATS
+    LIQUIDITA_MARGINE_PERCENTO MANCIA_MAX_SATS MAX_ACCOUNT_BROWSER
+    MAX_CONNETTORI_VENDITORE MAX_LAMPO_SETTIMANA MAX_LINK_NEGOZIO
+    MAX_NEGOZI_RAFFICA MAX_NUOVI_CONNETTORE_GIRO
+    MAX_NUOVI_CONNETTORE_RODAGGIO MAX_OFFERTE_ANNUNCIO MAX_PREFERITI
+    MAX_PRODOTTI_CONNETTORE MAX_QUANTITA_ANNUNCIO MAX_RIGHE_SET
+    MAX_RILANCI_OFFERTA MAX_TARIFFA_CONNETTORE MAX_TARIFFA_CONNETTORE_SATS
+    MERCATINO_AVVISI_NUOVI_MINUTI MERCATINO_AVVISI_SEGUI_MINUTI
+    MERCATO_LAVORO MODERAZIONE_AI MODERAZIONE_REVISIONE
+    NEGOZI_FIRMA_RIPIEGO_GIORNI OFFERTA_MINIMA_PERCENTO
+    ONCHAIN_CONSIGLIATO_SOPRA_EURO ONCHAIN_MAX_EURO
+    ONCHAIN_QUOTA_FISSA_SATS ONCHAIN_SOLO_ADMIN ONCHAIN_SOLO_SOPRA_SOGLIA
+    ORDINE_FOTOGRAFIA_ATTIVA ORE_CAMBIO_VALIDO ORE_CONFERMA_DIGITALE
+    ORE_LAMPO_OPZIONI ORE_PAGAMENTO_OFFERTA ORE_RISPOSTA_OFFERTA
+    ORE_RODAGGIO_CONNETTORE ORE_SILENZIO_DIGITALE P2P_ALTRA_RETE_MAX_EURO
+    P2P_ALTRA_RETE_MAX_SATS P2P_ALTRA_RETE_SOLO_MODERATORI
+    P2P_AVVISI_NUOVI_MINUTI P2P_CAMPAGNA_TUTTI P2P_CAUZIONE_SUL_METODO
+    P2P_CHF_SOLO_ADMIN P2P_COMMISSIONE_PERCENTO P2P_CONTANTI_MAX_EURO
+    P2P_CONTO_ALLA_ROVESCIA P2P_DISPUTE_SOGLIA_PERCENTO P2P_MAX_EURO
+    P2P_ONCHAIN_AVVISO_INCASSO P2P_ONCHAIN_DEPOSITO_COL_TEMPO
+    P2P_ONCHAIN_MAX_EURO P2P_ONCHAIN_RIPRENDI_SCADUTO
+    P2P_ONCHAIN_RIPRENDI_SCADUTO_SOLO_ADMIN P2P_PRESE_DA
+    P2P_RESTO_INTERVALLO_SOLO_ADMIN P2P_SCONTO_FEDELTA_PERCENTO
+    P2P_USDT_SOLO_ADMIN POST_AUTOMATICI POST_CANALI_RICH POST_MAX_ORA
+    PROFILO_MIO_GIORNI PROMEMORIA_BUSTA_GIORNI PROMEMORIA_CONFERMA_GIORNI
+    PROMEMORIA_CONFERMA_MAX PROMEMORIA_DIGITALE_ORE
+    PROMEMORIA_OBIEZIONE_GIORNI PROMEMORIA_RITIRO_GIORNI
+    PROMEMORIA_SPEDIZIONE_GIORNI PROMO_EVIDENZA_DURATE
+    PROMO_EVIDENZA_POSTI PROMO_EVIDENZA_SCALINI PROMO_GIORNI_VENDITORE
+    PROMO_IN_CIMA_ORE PROMO_IN_CIMA_SCALINI PROMO_SCOPRIRE_GIORNI
+    PROMO_SCOPRIRE_POSTI PROMO_SCOPRIRE_SCALINI PROTEZIONE_PERCENTO
+    QUADRO_SERVIZI RACCOLTA_GIORNI_MAX RACCOLTA_MAX_EURO
+    RACCOLTA_MIN_GARANTITA_EURO RACCOLTA_VENDITE_MIN RACCOLTA_ZAP_MAX_SATS
+    REVISIONE_ATTESA_ORE REVISIONE_SOLLECITO_GIORNI RGB_ATTIVO
+    RICATEGORIZZA_AUTO RICHIESTE_AVVISO_MODERATORI RIEPILOGO_IMMAGINE
+    RIEPILOGO_MINIMO RIEPILOGO_SETTIMANALE SCONTO_PACCO_CRITERI
+    SCONTO_PACCO_MAX_PERCENTO SCONTO_PACCO_MIN_PERCENTO
+    SCONTO_PACCO_MIN_SOGLIA SCONTO_PACCO_MIN_VALORE_EUR
+    SCONTO_PACCO_MIN_VALORE_SATS SCONTO_PACCO_SCONTI SCONTO_PACCO_SOGLIE
+    SCONTO_PACCO_VALORI_EUR SCONTO_PACCO_VALORI_SATS SERVIZIO_MAX_APERTI
+    SERVIZIO_MAX_GIORNI SLUG_NEGOZIO_LIVELLO SLUG_NEGOZIO_PREZZO_SATS
+    SOLLECITO_INCASSO_GIORNI SOLLECITO_INCASSO_MAX
+    SOLLECITO_MANUALE_BUSTA_ORE SOLLECITO_MANUALE_DIGITALE_ORE
+    SOLLECITO_MANUALE_MAX SOLLECITO_MANUALE_ORE
+    SOLLECITO_MANUALE_PAUSA_ORE SPED_GRATIS_MIN_EUR SPED_GRATIS_MIN_SATS
+    SPED_GRATIS_SOGLIE_EUR SPED_GRATIS_SOGLIE_SATS
+    SUGGERIMENTI_OGNI_GIORNI SWAP_ATTIVO SWAP_AUTO_FEE_PERCENTO
+    SWAP_AUTO_SOLO_ADMIN SWAP_FEE_PERCENTO SWAP_MAX_SATS
+    SWAP_MAX_SATS_GIORNO SWAP_MAX_SATS_UTENTE_GIORNO SWAP_MIN_SATS
+    SWAP_SOLO_MODERATORI TETTO_DIGITALE_NUOVI TETTO_SATS_ANNUNCIO
+    VALUTE_SOGLIA VETRINA_FINESTRA VETRINA_PER_VENDITORE
+    VETRINA_SI_PULISCE VETRINA_VENDUTI_SI_CANCELLANO
+""".split())
+# di macchina o dello staff, o testi e link che il pannello non passa a
+# Tappo; LINK_PAGAMENTO e' spenta di serie (30 nov 2026): il giorno che si
+# accende per gli utenti, va spiegata nel libro e spostata in LEVE_NEL_LIBRO
+LEVE_INTERNE = frozenset("""
+    BANNER_LINK_VIETATI BANNER_TEST_LINK BANNER_TEST_TESTO BLOSSOM_SERVER
+    DB_BUSY_TIMEOUT DM_NIP04_RISERVA FONDATORI GIROCONTO_TETTO_SATS
+    IMPARA_BITCOIN_LINK IMPARA_BITCOIN_NOME LINK_DESCRIZIONE_AMMESSI
+    LINK_PAGAMENTO LINK_PAGAMENTO_ATTESA_ORE LINK_PAGAMENTO_VENDITE_FIDATE
+    LIQUIDITA_ACINQ_TETTO LIQUIDITA_OGNI_S LIQUIDITA_PHOENIX_MIN
+    LIQUIDITA_PROMEMORIA_S LIQUIDITA_SCAMBIO_MAX LIQUIDITA_USCITA_MIN
+    LND_PONTE_CERT MAX_RIPRESE_GIRO MAX_TRASLOCO_GIRO
+    NOSTR_NSEC_PIATTAFORMA P2P_IN_ARRIVO_FINO P2P_LOG_PASSATE
+    P2P_ONCHAIN_CAUZIONE_META_TETTO P2P_ONCHAIN_CAUZIONE_TETTO_SATS
+    P2P_TENTATIVI_PAGAMENTO P2P_TETTO_ROTTA SENTINELLA_ATTIVA
+    SOLLECITO_FIRME_GIORNI SOLLECITO_FIRME_MAX TAPPO_LINK
+    TELEGRAM_MINIAPP_LINK TRASLOCO_NOSTR VIA_EURO_MAX_EURO
+""".split())
+
+
+def _leve_per_tappo(src):
+    """Dal sorgente di server.py: (le leve del config in ordine, quelle che
+    Tappo scarta da solo, {leva: gruppo} del censimento del pannello).
+    Pura: le controprove la fanno girare su un sorgente ritoccato.
+    Il censimento si legge dall'AST di `_leve_stato`, anche nelle voci
+    che un gruppo prende da una funzione sua (`_mancia_leve()`...)."""
+    import ast as _ast
+    leve = list(dict.fromkeys(re.findall(
+        r"^    from config import (\w+)[ \t]*(?:#.*)?$", src, re.M)))
+    m = re.search(r"\n_TAPPO_CHIAVE_INTERNA = re\.compile\(\s*(.*?)\)\n",
+                  src, re.S)
+    chiave_interna = re.compile(_ast.literal_eval("(" + m.group(1) + ")"))
+    m = re.search(r"\n_TAPPO_GRUPPI_INTERNI = (\(.*?\))\n", src, re.S)
+    gruppi_interni = set(_ast.literal_eval(m.group(1)))
+    albero = _ast.parse(src)
+    funzioni = {n.name: n for n in albero.body
+                if isinstance(n, _ast.FunctionDef)}
+
+    def chiamate_leva(nodo):
+        for c in _ast.walk(nodo):
+            if (isinstance(c, _ast.Call)
+                    and getattr(c.func, "id", "") == "_leva"
+                    and len(c.args) >= 2
+                    and isinstance(c.args[1], _ast.Constant)):
+                yield c.args[1].value
+
+    censite = {}
+    for d in _ast.walk(funzioni["_leve_stato"]):
+        if not isinstance(d, _ast.Dict):
+            continue
+        k = [x.value if isinstance(x, _ast.Constant) else None
+             for x in d.keys]
+        if "gruppo" not in k or "voci" not in k:
+            continue
+        gruppo = d.values[k.index("gruppo")]
+        gruppo = gruppo.value if isinstance(gruppo, _ast.Constant) else "?"
+        voci = d.values[k.index("voci")]
+        if (isinstance(voci, _ast.Call)
+                and getattr(voci.func, "id", "") in funzioni):
+            voci = funzioni[voci.func.id]
+        for chiave in chiamate_leva(voci):
+            censite.setdefault(chiave, gruppo)
+    scartate = {n for n in leve if chiave_interna.search(n)
+                or censite.get(n) in gruppi_interni}
+    return leve, scartate, censite
+
+
+def prove_leve_nel_libro():
+    """OGNI LEVA PER GLI UTENTI HA IL SUO POSTO NEL SAPERE DI TAPPO (30 nov
+    2026, cantiere sapere-tappo). Il perche' e i tre registri stanno
+    sopra, in LEVE_NEL_LIBRO. Rossa con una leva nuova? Spiega la
+    funzione in assistente/sapere.md (poi `python assistente/conoscenza.py`)
+    e scrivi la frase in LEVE_NEL_LIBRO; oppure, se l'utente non ha
+    niente da sapere, mettila in LEVE_DAL_PANNELLO o in LEVE_INTERNE."""
+    print("\n🫙 Prove: ogni leva per gli utenti è nel sapere di Tappo")
+    src = open(os.path.join(QUI, "server.py"), encoding="utf-8").read()
+    libro = open(os.path.join(QUI, "assistente", "sapere.md"),
+                 encoding="utf-8").read()
+    leve, scartate, censite = _leve_per_tappo(src)
+    registri = (set(LEVE_NEL_LIBRO), LEVE_DAL_PANNELLO, LEVE_INTERNE)
+    in_registro = set().union(*registri)
+
+    def senza_posto(leve, scartate):
+        return sorted(n for n in leve
+                      if n not in scartate and n not in in_registro)
+
+    prova("le leve del config si leggono (più di 300)", True, len(leve) > 300)
+    prova("il censimento del pannello si legge (più di 300 voci)", True,
+          len(censite) > 300)
+    prova("Tappo scarta da solo le chiavi interne e i gruppi dello staff",
+          True, {"SWAP_REFERRAL_API_KEY", "CSP_ATTIVA"} <= scartate)
+    prova("ogni leva per gli utenti ha un posto (una nuova? spiegala nel "
+          "libro e mettila in LEVE_NEL_LIBRO, o fra le tarature o le interne)",
+          [], senza_posto(leve, scartate))
+    prova("ogni frase di LEVE_NEL_LIBRO c'è nel libro, alla lettera", [],
+          sorted(n for n, f in LEVE_NEL_LIBRO.items() if f not in libro))
+    prova("ogni taratura sta nel pannello, dove Tappo ne legge il valore", [],
+          sorted(n for n in LEVE_DAL_PANNELLO
+                 if n not in censite or n in scartate))
+    prova("nei registri nessuna leva che il codice non ha più", [],
+          sorted(in_registro - set(leve)))
+    prova("nei registri nessuna leva che Tappo scarta già da solo", [],
+          sorted(in_registro & scartate))
+    prova("nessuna leva sta in due registri", [],
+          sorted(n for n in in_registro if sum(n in r for r in registri) > 1))
+    # CONTROPROVE: una leva nuova nel config, senza posto, deve uscire; e
+    # una spiegazione tolta dal libro deve mancare
+    finto = src.replace("\ntry:\n    from config import RICHIESTE\n",
+                        "\ntry:\n    from config import LEVA_NUOVA_FINTA\n"
+                        "except ImportError:\n    LEVA_NUOVA_FINTA = True\n"
+                        "try:\n    from config import RICHIESTE\n", 1)
+    l2, s2, _ = _leve_per_tappo(finto)
+    prova("controprova: una leva nuova senza posto è rossa",
+          ["LEVA_NUOVA_FINTA"], senza_posto(l2, s2))
+    tolto = libro.replace(LEVE_NEL_LIBRO["LAMPO_ATTIVE"], "L'offerta")
+    prova("controprova: una spiegazione tolta dal libro è rossa",
+          ["LAMPO_ATTIVE"],
+          sorted(n for n, f in LEVE_NEL_LIBRO.items() if f not in tolto))
+    finto = src.replace("\ntry:\n    from config import RICHIESTE\n",
+                        "\ntry:\n    from config import CHIAVE_DI_PROVA_TOKEN\n"
+                        "except ImportError:\n    CHIAVE_DI_PROVA_TOKEN = ''\n"
+                        "try:\n    from config import RICHIESTE\n", 1)
+    l3, s3, _ = _leve_per_tappo(finto)
+    prova("controprova: una chiave interna per nome non chiede posto", [],
+          senza_posto(l3, s3))
+
+
 def prove_novita_md():
     """NOVITA.MD SI LEGGE A MACCHINA (10 nov 2026, cantiere novita).
 
@@ -215019,7 +215349,9 @@ def _banco_assistente(**leve):
     for nome in ("cambio_libero_per", "swap_per", "onchain_ammesso",
                  "swap_auto_per", "p2p_usdt_ammesso", "p2p_onchain_ammesso",
                  "p2p_onchain_usdt_ammesso", "p2p_altra_rete_per",
-                 "p2p_chf_ammesso", "p2p_coin_ammesso"):
+                 "p2p_chf_ammesso", "p2p_coin_ammesso",
+                 # (30 nov 2026, cantiere sapere-tappo) lo Sbaratto
+                 "via_euro_ammesso"):
         amb[nome] = (lambda n: lambda t: CHI_GUARDA.append((n, t)) or False)(nome)
     exec(src[k:src.index("\n", k)], amb)
     for nome in ("_riga_webapp", "tastiera_bot", "_secchio_passa"):
@@ -229507,7 +229839,7 @@ CATEGORIE = {
     collaudi_in_ci ci_leggera ci_solo_main ci_a_pezzi elenco_dei_collaudi
     collaudi_senza_coincurve servizio_non_root guardiano_ponte
     guardia_liquidita canale_admin gruppo_admin_coda deploy_nel_gruppo
-    bussola tetto_claude_md novita_md conoscenza_tappo annotazioni_negli_ambienti nwc_cifratura
+    bussola tetto_claude_md novita_md conoscenza_tappo leve_nel_libro annotazioni_negli_ambienti nwc_cifratura
     bundle_nostr relay_chiavi ronda_nodo semina_demo
     indietro_app_android esclusioni_relay letture_relay_collaudo
     telegram_simulato_collaudo leve_mai_doppie sintassi_client
@@ -230668,7 +231000,7 @@ def main():
               prove_guardia_liquidita, prove_canale_admin, prove_gruppo_admin_coda,
               prove_deploy_nel_gruppo,
               prove_bussola, prove_tetto_claude_md,
-              prove_novita_md, prove_conoscenza_tappo,
+              prove_novita_md, prove_conoscenza_tappo, prove_leve_nel_libro,
               prove_canale_comunita,
               prove_podio_sfondo,
               prove_annotazioni_negli_ambienti,

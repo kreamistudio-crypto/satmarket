@@ -27429,6 +27429,11 @@ def numeri_assistente() -> str:
         f"{si(cambio_libero_per(0))}.",
         f"- Swap degli incassi verso bitcoin on-chain: {si(swap_per(0))}.",
         f"- Pagare un ordine in bitcoin on-chain: {si(onchain_ammesso(0))}.",
+        # (30 nov 2026, cantiere sapere-tappo) lo Sbaratto: la sua leva non
+        # sta nel pannello, e senza questa riga Tappo non sapeva che oggi
+        # lo vedono solo i moderatori
+        f"- «Non hai sats?» (alla cassa di un oggetto, pagare in euro a chi "
+        f"vende sats nel P2P): {si(via_euro_ammesso(0))}.",
         # (16 nov 2026, cantiere payjoin) la quota fissa la decide il
         # pannello: Tappo non la deve indovinare dal libro
         "- Quota fissa a Barattolo negli acquisti on-chain del mercatino "
