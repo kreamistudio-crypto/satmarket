@@ -229264,7 +229264,7 @@ CATEGORIE = {
     barattolo savers_proprietario visualizzazioni barattolo_in_striscia
     interesse barattolo_filtra barattolo_condiviso notifica_fail_open
     messaggio_admin avviso_contatto forma_tracking bip353 conta_feedback
-    classifica classifica_nascosta classifica_recensioni_tutte ferie
+    classifica classifica_nascosta classifica_p2p classifica_recensioni_tutte ferie
     stock_raccontato pausa xp inviti coorti_titoli pionieri_congelati
     conto_acquisto zone_spedizione supplemento_spedizione sconto_pacco
     forma_sconto_pacco codice_a_valore invito_codice divisione_a_ritroso sped_gratis
