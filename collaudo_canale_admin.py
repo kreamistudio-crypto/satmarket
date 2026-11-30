@@ -290,7 +290,7 @@ def monta(base, canale_id, argomenti, detto, timbri, fatti, coda=""):
     # (23 nov 2026) e /promossi, le promozioni a pagamento
     for nome in ("comando_anteprima", "comando_canale", "comando_sponsor",
                  "comando_vetrina", "comando_punti", "comando_canali",
-                 "comando_promossi"):
+                 "comando_promossi", "comando_influencer"):
         S[nome] = comando(nome)
     return S
 

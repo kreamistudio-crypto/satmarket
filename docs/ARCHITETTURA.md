@@ -8460,6 +8460,23 @@
   `pubblica` apre il foglio di un ordine nuovo col contanti
   (`apriPubblicaDaLinkP2P`). `_manda_post_canale` sa l'argomento di un
   forum (`stanza`).
+  IL REFERRAL DI UN INFLUENCER (30 nov 2026, cantiere jj-referral): chi
+  sta in `influencer` (tg_id, `percento`, `dal`, `attivo`; lo mette e lo
+  toglie `/influencer @username 0.5|spento`, mai oltre
+  `INFLUENCER_PERCENTO_MAX`) prende `percento` dell'importo di ogni
+  scambio P2P concluso da una persona invitata da lui dopo `dal`, PER
+  OGNI PARTE sua. Il giudice del conto è `conto_influencer`: `p2p_esiti`
+  completati nel mese × `inviti` × `p2p_scambi.sats`. Il primo del mese,
+  dalle `INFLUENCER_ORA_CONTO`, `_giro_influencer_mese` (orologio P2P)
+  scrive il conto in `influencer_mesi` (PK tg_id+mese: un riavvio non ne
+  fa due) e lo manda agli admin col tasto «⚡ Paga» (`inf:paga:<tg>:<mese>`,
+  solo moderatori). Il tasto (`paga_referral_mese`) NON apre un tubo
+  nuovo: nella stessa transazione che porta il conto da `da_pagare` a
+  `pagamento` nasce una riga «da riscuotere» di `rimborsi_asta`
+  (motivo `referral_influencer`, cassaforte di adesso), pagata da
+  `_paga_rimborso` col Lightning address del Profilo — cintura
+  dell'importo, una mano, incerto congelato, ripresa quando scrive
+  l'indirizzo. Fuori dalle aste come la metà della cauzione.
   IL CANALE LO DECIDE IL BOT (ago 2026): `/canale @nome` (o l'id
   numerico) lo cambia da Telegram, `/canale` senza argomenti dice
   quello in uso, `/canale spento` lo spegne. Tabella `impostazioni`

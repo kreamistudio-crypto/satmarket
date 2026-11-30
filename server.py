@@ -4400,6 +4400,265 @@ def link_p2p_invito(codice: str, lato: str = "") -> str:
             + (f"&pubblica={lato}" if coda else ""))
 
 
+# ═══ IL REFERRAL DEGLI INFLUENCER (30 nov 2026, cantiere jj-referral) ═══
+# L'accordo con Jj (Andrea e Alan, 30 nov): chi entra su Barattolo per la
+# prima volta dal suo link e' «suo» per sempre, e su ogni scambio P2P che
+# conclude Jj prende lo 0,5% dell'importo — per OGNI parte sua, quindi
+# l'1% se compratore e venditore li ha portati tutti e due. Esce dalla
+# nostra commissione (3%, 1,5% a parte). Solo per gli influencer scelti
+# da noi (`influencer`), con la percentuale di ciascuno: l'offerta di Jj
+# e' sua, agli altri se ne potra' dare una piu' piccola.
+# CHI E' «SUO» lo dice il registro degli inviti di sempre (`inviti`,
+# giudice `collega_invito`): un collegamento che vale solo nei primi
+# giorni dall'iscrizione, una volta sola — chi c'era gia' non diventa di
+# nessuno. Contano gli inviti nati da `dal` in poi.
+# IL CONTO SI FA DAI FATTI: `p2p_esiti` (`completato`, una riga per parte,
+# con l'ora di mostrod) e l'importo dell'ordine da `p2p_scambi`. Il primo
+# del mese, dalle `INFLUENCER_ORA_CONTO`, il conto del mese prima si
+# scrive in `influencer_mesi` e arriva agli admin.
+INFLUENCER_PERCENTO_MAX = 1.5    # mai piu' della nostra meta' di commissione
+INFLUENCER_ORA_CONTO = 10        # l'ora italiana del conto, il primo del mese
+
+
+def mese_precedente(ora) -> tuple:
+    """PURA: dal momento `ora` (un datetime col fuso italiano) al mese
+    prima: («2026-11», inizio, fine) — inizio e fine in secondi,
+    mezzanotte italiana del primo giorno di ciascun mese."""
+    primo = ora.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
+    prima = (primo - __import__("datetime").timedelta(days=1)).replace(day=1)
+    return (prima.strftime("%Y-%m"), int(prima.timestamp()),
+            int(primo.timestamp()))
+
+
+def conto_influencer(con, tg_id: int, percento: float, dal: int,
+                     da: int, a: int) -> tuple:
+    """(scambi, sats) di un influencer fra `da` e `a`: le parti invitate
+    da lui (dal `dal` in poi) che hanno concluso uno scambio P2P, e la sua
+    quota — `percento` dell'importo dell'ordine per ogni parte, per
+    difetto. Uno scambio fra due suoi invitati conta due parti."""
+    righe = con.execute(
+        "SELECT e.ordine, e.tg_id, s.sats FROM p2p_esiti e "
+        "JOIN inviti i ON i.invitato=e.tg_id AND i.invitante=? AND i.creato>=? "
+        "JOIN p2p_scambi s ON s.ordine=e.ordine "
+        "WHERE e.esito='completato' AND e.quando>=? AND e.quando<?",
+        (tg_id, int(dal), int(da), int(a))).fetchall()
+    quota = sum(int(max(0, r["sats"] or 0) * float(percento) / 100) for r in righe)
+    return len({r["ordine"] for r in righe}), quota
+
+
+def _fmt_percento(p: float) -> str:
+    """0.5 -> «0,5»: la virgola dei numeri per le persone."""
+    return f"{p:g}".replace(".", ",")
+
+
+async def _giro_influencer_mese():
+    """Un battito dell'orologio P2P: il primo del mese, dalle
+    `INFLUENCER_ORA_CONTO`, il conto del mese prima di ogni influencer.
+    Si scrive PRIMA di dirlo (la PK di `influencer_mesi`): un riavvio non
+    ne fa due. Un conto a zero si scrive lo stesso, e non si dice."""
+    ora = _x_oggi_italiano()
+    if ora.day != 1 or ora.hour < INFLUENCER_ORA_CONTO:
+        return
+    mese, da, a = mese_precedente(ora)
+    con = db()
+    nuovi = []
+    try:
+        for r in con.execute(
+                "SELECT f.tg_id, f.percento, f.dal, u.username, u.ln_address "
+                "FROM influencer f LEFT JOIN utenti u ON u.tg_id=f.tg_id "
+                "WHERE f.attivo=1").fetchall():
+            if con.execute("SELECT 1 FROM influencer_mesi WHERE tg_id=? AND mese=?",
+                           (r["tg_id"], mese)).fetchone():
+                continue
+            scambi, sats = conto_influencer(con, r["tg_id"], r["percento"],
+                                            r["dal"], da, a)
+            con.execute("INSERT OR IGNORE INTO influencer_mesi(tg_id, mese, scambi, "
+                        "sats, stato, creato) VALUES(?,?,?,?,?,?)",
+                        (r["tg_id"], mese, scambi, sats,
+                         "da_pagare" if sats else "niente", int(time.time())))
+            if sats:
+                nuovi.append((r, scambi, sats))
+        con.commit()
+    finally:
+        con.close()
+    for r, scambi, sats in nuovi:
+        chi = html.escape(r["username"] or str(r["tg_id"]))
+        ln = html.escape(r["ln_address"] or "")
+        await notifica_admin(
+            f"🤝 <b>Referral di {mese}</b>\n@{chi}: {scambi} scambi P2P dei suoi "
+            f"invitati, <b>{_fmt_sats(sats)} sats</b> da pagare "
+            f"({_fmt_percento(r['percento'])}% per parte)\n"
+            + (f"⚡ <code>{ln}</code>" if ln else
+               "⚠️ Non ha un Lightning address nel profilo: col tasto i sats "
+               "partono appena lo scrive"),
+            argomento="riepiloghi",
+            tastiera={"inline_keyboard": [[{
+                "text": f"⚡ Paga {_fmt_sats(sats)} sats",
+                "callback_data": f"inf:paga:{int(r['tg_id'])}:{mese}"}]]})
+
+
+MOTIVO_REFERRAL = "referral_influencer"
+_FORMA_MESE = re.compile(r"\d{4}-\d{2}")
+
+
+async def paga_referral_mese(tg_id: int, mese: str) -> str:
+    """IL TASTO «PAGA» (30 nov 2026, Andrea: «Resoconto + tasto Paga»).
+    Nessun tubo nuovo verso la cassaforte: il conto del mese diventa una
+    riga «da riscuotere» del registro di sempre (`rimborsi_asta`, motivo
+    suo) e parte da `_paga_rimborso` — la cintura dell'importo, una sola
+    mano, l'incerto che si congela, il Lightning address del Profilo e il
+    recupero quando lo scrive. La riga nasce nella STESSA transazione che
+    cambia lo stato del conto da «da_pagare» a «pagamento»: due tocchi (o
+    due moderatori) non fanno due righe. Torna il testo per chi ha toccato."""
+    if not _FORMA_MESE.fullmatch(mese or ""):
+        return "❌ Conto non valido."
+    adesso = int(time.time())
+    con = db()
+    try:
+        m = con.execute("SELECT sats, stato, rimborso_id FROM influencer_mesi "
+                        "WHERE tg_id=? AND mese=?", (int(tg_id), mese)).fetchone()
+        u = con.execute("SELECT username FROM utenti WHERE tg_id=?",
+                        (int(tg_id),)).fetchone()
+        chi = "@" + html.escape((u["username"] if u else "") or str(tg_id))
+        if not m or int(m["sats"] or 0) <= 0:
+            return f"❌ Nessun conto da pagare per {chi} ({mese})."
+        if m["stato"] != "da_pagare":
+            return (f"👌 Il referral di {mese} per {chi} è già stato mandato: "
+                    "non si paga due volte.")
+        sats = int(m["sats"])
+        con.execute(
+            "INSERT INTO rimborsi_asta(annuncio_id, tg_id, puntata_id, importo_sats,"
+            " motivo, stato, ordine_id, cassaforte, payout_stato, payout_verso,"
+            " creato, aggiornato) VALUES(0, ?, 0, ?, ?, 'da_riscuotere', 0, ?,"
+            " 'da_riprovare', 'puntatore', ?, ?)",
+            (int(tg_id), sats, MOTIVO_REFERRAL, cassaforte_nuova(), adesso, adesso))
+        rid = int(con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"])
+        cur = con.execute("UPDATE influencer_mesi SET stato='pagamento', "
+                          "rimborso_id=? WHERE tg_id=? AND mese=? "
+                          "AND stato='da_pagare' AND rimborso_id=0",
+                          (rid, int(tg_id), mese))
+        if not cur.rowcount:
+            con.rollback()
+            return (f"👌 Il referral di {mese} per {chi} è già stato mandato: "
+                    "non si paga due volte.")
+        con.commit()
+    finally:
+        con.close()
+    try:
+        esito = await _paga_rimborso(rid)
+    except Exception as e:
+        # la riga resta «da riscuotere»: la riprende il giro dei sospesi
+        print(f"⚠️ referral {tg_id} {mese}: non partito ({e})", flush=True)
+        esito = {}
+    if esito.get("ok"):
+        return f"✅ <b>Pagati:</b> {_fmt_sats(sats)} sats a {chi}, referral di {mese}."
+    if esito.get("incerto") or esito.get("in_volo"):
+        return (f"⚠️ <b>In verifica:</b> {_fmt_sats(sats)} sats a {chi}, esito "
+                "incerto. Guardate la coda dei pagamenti incerti: NON mandateli a mano.")
+    return (f"⏳ <b>Non ancora partiti:</b> {_fmt_sats(sats)} sats a {chi}. Sono nel "
+            "suo «da riscuotere» e partono da soli quando scrive o corregge il "
+            "Lightning address. NON mandateli a mano.")
+
+
+async def callback_referral(cb: dict, dati: str):
+    """«⚡ Paga» sotto il resoconto: `inf:paga:{tg_id}:{mese}`. Solo i
+    moderatori; il tocco di chiunque altro non conta."""
+    chi = (cb.get("from") or {}).get("id") or 0
+    if not e_admin(chi):
+        return
+    gesto, _, resto = dati.partition(":")
+    tg, _, mese = resto.partition(":")
+    if gesto != "paga" or not tg.isdigit():
+        return
+    testo = await paga_referral_mese(int(tg), mese)
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+    if chat:
+        await bot_api("editMessageText", {
+            "chat_id": chat, "message_id": msg.get("message_id"),
+            "text": html.escape((msg.get("text") or "")[:3000]) + "\n\n" + testo,
+            "parse_mode": "HTML"})
+
+
+async def comando_influencer(mittente: dict, testo: str):
+    """`/influencer` — gli influencer del P2P. Solo admin.
+    `/influencer` li elenca col conto del mese in corso;
+    `/influencer @username 0.5` lo mette (o cambia la percentuale);
+    `/influencer @username spento` lo toglie (i conti scritti restano)."""
+    chat = mittente["id"]
+    if not e_admin_bot(mittente):
+        return await _comando_sconosciuto(chat)
+    pezzi = testo.split()[1:]
+    con = db()
+    try:
+        if not pezzi:
+            ora = _x_oggi_italiano()
+            inizio = int(ora.replace(day=1, hour=0, minute=0, second=0,
+                                     microsecond=0).timestamp())
+            righe = []
+            for r in con.execute(
+                    "SELECT f.tg_id, f.percento, f.dal, f.attivo, u.username, "
+                    "u.ln_address FROM influencer f LEFT JOIN utenti u "
+                    "ON u.tg_id=f.tg_id ORDER BY f.dal").fetchall():
+                persone = con.execute(
+                    "SELECT COUNT(*) FROM inviti WHERE invitante=? AND creato>=?",
+                    (r["tg_id"], r["dal"])).fetchone()[0]
+                scambi, sats = conto_influencer(con, r["tg_id"], r["percento"],
+                                                r["dal"], inizio, int(time.time()) + 1)
+                righe.append(
+                    f"• @{html.escape(r['username'] or str(r['tg_id']))}"
+                    f" — {_fmt_percento(r['percento'])}% per parte"
+                    + ("" if r["attivo"] else " (spento)")
+                    + f"\n   {persone} invitati · questo mese {scambi} scambi, "
+                    f"{_fmt_sats(sats)} sats"
+                    + ("" if r["ln_address"] else " · ⚠️ senza Lightning address"))
+            testo_r = ("🤝 <b>Influencer del P2P</b>\n" + "\n".join(righe)
+                       if righe else "🤝 Nessun influencer.")
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": testo_r + "\n\nPer aggiungerne uno: <code>/influencer "
+                        "@username 0.5</code> · per toglierlo: <code>/influencer "
+                        "@username spento</code>",
+                "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+        u = con.execute("SELECT tg_id, username FROM utenti WHERE tg_id > 0 "
+                        "AND lower(username)=lower(?)",
+                        (pezzi[0].lstrip("@"),)).fetchone()
+        if not u or len(pezzi) != 2:
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": "Si scrive così: <code>/influencer @username 0.5</code> "
+                        "(deve aver aperto Barattolo almeno una volta).",
+                "parse_mode": "HTML"})
+        if pezzi[1].lower() in ("spento", "off", "-"):
+            con.execute("UPDATE influencer SET attivo=0 WHERE tg_id=?", (u["tg_id"],))
+            con.commit()
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": f"✅ @{html.escape(u['username'])} non è più influencer. "
+                        "I conti già scritti restano.",
+                "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+        try:
+            p = round(float(pezzi[1].replace(",", ".")), 2)
+        except ValueError:
+            p = 0
+        if not (0 < p <= INFLUENCER_PERCENTO_MAX):
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": f"❌ La percentuale va da 0,01 a "
+                        f"{_fmt_percento(INFLUENCER_PERCENTO_MAX)} (per parte).",
+                "parse_mode": "HTML"})
+        con.execute("INSERT INTO influencer(tg_id, percento, dal, attivo) "
+                    "VALUES(?,?,?,1) ON CONFLICT(tg_id) DO UPDATE SET "
+                    "percento=excluded.percento, attivo=1",
+                    (u["tg_id"], p, int(time.time())))
+        codice = codice_invito(con, u["tg_id"])
+        con.commit()
+    finally:
+        con.close()
+    await bot_api("sendMessage", {"chat_id": chat,
+        "text": f"✅ @{html.escape(u['username'])} è influencer: "
+                f"{_fmt_percento(p)}% per ogni parte invitata, sugli scambi P2P "
+                f"conclusi. Il suo link: <code>{html.escape(link_p2p_invito(codice))}"
+                "</code>\nIl conto arriva qui il primo di ogni mese.",
+        "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+
 def imposta_canale(valore: str) -> str:
     """Cambia il canale e riallinea la cache. Stringa vuota = spento
     (e NON «torna al config»: chi spegne dal bot vuole il silenzio,
@@ -9259,6 +9518,35 @@ def init_db():
         PRIMARY KEY(tg_id, ordine, giro, esito)
     );
     CREATE INDEX IF NOT EXISTS idx_p2p_esiti_tg ON p2p_esiti(tg_id, esito, quando);
+    CREATE TABLE IF NOT EXISTS influencer(
+        -- GLI INFLUENCER DEL P2P (30 nov 2026, cantiere jj-referral,
+        -- accordo di Andrea e Alan con Jj): chi e' qui prende `percento`
+        -- dell'importo di ogni scambio P2P concluso da una persona che ha
+        -- invitato lui (tabella `inviti`), PER OGNI PARTE invitata (due
+        -- parti sue = il doppio), da `dal` in poi e per sempre. Lo mette
+        -- e lo toglie un admin (`/influencer`). Un ruolo scelto da noi,
+        -- non un premio di tutti: gli inviti degli altri danno solo XP.
+        tg_id INTEGER PRIMARY KEY,
+        percento REAL NOT NULL,
+        dal INTEGER NOT NULL,
+        attivo INTEGER NOT NULL DEFAULT 1
+    );
+    CREATE TABLE IF NOT EXISTS influencer_mesi(
+        -- IL CONTO DI OGNI MESE, scritto una volta il primo del mese dopo
+        -- (`_giro_influencer_mese`): quanti scambi dei suoi invitati e
+        -- quanti sats gli spettano. La PK e' l'idempotenza: un riavvio
+        -- non scrive due conti dello stesso mese. `stato`: niente |
+        -- da_pagare | pagamento (il tasto «Paga» e' stato toccato: da li'
+        -- in poi la verita' e' la riga `rimborso_id` di `rimborsi_asta`).
+        tg_id INTEGER NOT NULL,
+        mese TEXT NOT NULL,
+        scambi INTEGER NOT NULL DEFAULT 0,
+        sats INTEGER NOT NULL DEFAULT 0,
+        stato TEXT NOT NULL DEFAULT 'da_pagare',
+        creato INTEGER NOT NULL,
+        rimborso_id INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY(tg_id, mese)
+    );
     CREATE TABLE IF NOT EXISTS p2p_tentativi(
         -- CHI CI HA PROVATO (10 ott 2026): i gesti che il telefono
         -- dichiara al server mentre prova a fare il suo passo — ha
@@ -25115,6 +25403,13 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         con.execute("UPDATE OR IGNORE punti_ritiro SET tg_id=? "
                     "WHERE tg_id=?", (id_telegram, id_nostr))
         con.execute("DELETE FROM punti_ritiro WHERE tg_id=?", (id_nostr,))
+        # IL RUOLO DI INFLUENCER e i suoi conti mensili (30 nov 2026)
+        # seguono l'utente; se tutte e due le meta' lo avevano, resta
+        # quello della meta' Telegram
+        for tab in ("influencer", "influencer_mesi"):
+            con.execute(f"UPDATE OR IGNORE {tab} SET tg_id=? WHERE tg_id=?",
+                        (id_telegram, id_nostr))
+            con.execute(f"DELETE FROM {tab} WHERE tg_id=?", (id_nostr,))
         # LE ESTRAZIONI (26 nov 2026): quelle aperte dalla meta' che
         # muore passano a chi sopravvive, come i suoi annunci. Biglietti
         # la meta' Nostr non ne ha mai (si partecipa solo da Telegram):
@@ -27110,6 +27405,9 @@ async def gestisci_callback(cb: dict):
     if azione == "lp":
         # il link di pagamento: «⛔ Ferma» sulle 72 ore (moderatori)
         return await callback_link_pagamento(cb, token)
+    if azione == "inf":
+        # «⚡ Paga» sotto il resoconto mensile di un influencer (moderatori)
+        return await callback_referral(cb, token)
     if azione == "estr":
         # «🔕 Non avvisarmi più» sotto le soglie di un'estrazione
         return await callback_estrazione(cb, token)
@@ -27680,7 +27978,8 @@ async def _comando_nel_gruppo(msg: dict, mittente: dict, testo: str):
     fa = {"/anteprima": comando_anteprima, "/canale": comando_canale,
           "/sponsor": comando_sponsor, "/vetrina": comando_vetrina,
           "/promossi": comando_promossi,
-          "/punti": comando_punti, "/canali": comando_canali}.get(comando)
+          "/punti": comando_punti, "/canali": comando_canali,
+          "/influencer": comando_influencer}.get(comando)
     if not fa:
         return
     stanza = (int(msg.get("message_thread_id") or 0)
@@ -28249,6 +28548,8 @@ async def gestisci_update(update: dict):
         return await comando_punti(mittente, testo)
     if testo.startswith("/canali"):
         return await comando_canali(mittente, testo)
+    if testo.startswith("/influencer"):
+        return await comando_influencer(mittente, testo)
     if testo.startswith("/dove"):
         return await comando_dove(msg, mittente)
     if testo.startswith("/sfoglia") or testo.startswith("/categorie"):
@@ -38660,6 +38961,7 @@ def coda_pagamenti(x_tg_init_data: str = Header(""),
         "      THEN 'codici confermati, ordine #' || r.ordine_id "
         "    ELSE 'spese di spedizione, ordine #' || r.ordine_id END "
         "  WHEN r.motivo='cauzione_p2p' THEN 'metà di una cauzione P2P' "
+        "  WHEN r.motivo='referral_influencer' THEN 'referral di un influencer' "
         "  ELSE COALESCE(a.titolo, '') END AS titolo "
         "FROM rimborsi_asta r LEFT JOIN annunci a ON a.id=r.annuncio_id "
         "WHERE r.payout_stato='incerto' "
@@ -48128,7 +48430,7 @@ def mie_puntate(x_tg_init_data: str = Header(""),
         # nello stesso registro ma NON sono un rimborso d'asta: qui, in
         # «Le mie aste», non si elencano — chi vende le trova
         # nell'ordine
-        "AND r.motivo NOT IN ('spese_spedizione', 'cauzione_p2p') "
+        "AND r.motivo NOT IN ('spese_spedizione', 'cauzione_p2p', 'referral_influencer') "
         "ORDER BY r.creato DESC", (user["id"],))]
     con.close()
     return {"puntate": righe, "da_riscuotere": rimborsi,
@@ -48188,8 +48490,12 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
         # parole sue. Il motivo e' scritto a lettere (`MOTIVO_CAUZIONE_P2P`
         # vive col P2P on-chain, e i banchi montano questa funzione da sola)
         cauz = _campo(r, "motivo") == "cauzione_p2p"
+        # IL REFERRAL DI UN INFLUENCER (30 nov 2026): stesso binario
+        refer = _campo(r, "motivo") == "referral_influencer"
         bolt11 = ""
         taccuino = {"etichetta": (
+            f"Referral di un influencer (riga #{rimborso_id})"
+            if refer else
             f"Metà della cauzione P2P persa, a chi vende (riga #{rimborso_id})"
             if cauz else
             f"Codici confermati pagati a chi vende, ordine #{oid_spese}"
@@ -48224,6 +48530,9 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
                 return {"ok": False, "stato": r["stato"], "in_volo": True}
             await _congela_pagamento(
                 con, "rimborsi_asta", rimborso_id, bolt11, "puntatore",
+                f"Referral di un influencer (riga #{rimborso_id}): "
+                f"<b>{_fmt_sats(importo)} sats</b>."
+                if refer else
                 f"Metà della cauzione P2P persa (riga #{rimborso_id}): "
                 f"<b>{_fmt_sats(importo)} sats</b>."
                 if cauz else
@@ -48254,6 +48563,10 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
             con.commit()
             con.close()
             await notifica(r["tg_id"],
+                           f"🤝 <b>Il tuo referral di Barattolo:</b> "
+                           f"{_fmt_sats(importo)} sats in arrivo sul tuo wallet. "
+                           f"Grazie! ⚡"
+                           if refer else
                            f"🔐 <b>Metà della cauzione di chi ha preso è tua:</b> "
                            f"{_fmt_sats(importo)} sats in arrivo sul tuo wallet. ⚡"
                            if cauz else
@@ -48280,6 +48593,10 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
         con.close()
         await notifica(
             r["tg_id"], _msg_ritentiamo(importo) if ritenta else
+            f"🤝 <b>Hai {_fmt_sats(importo)} sats di referral da incassare.</b> "
+            f"Scrivi o correggi il tuo Lightning address nel Profilo: appena "
+            f"c'è, arrivano da soli."
+            if refer else
             # la meta' della cauzione (19 nov 2026): niente fattura da
             # incollare, basta l'indirizzo (salvarlo la fa ripartire)
             f"🔐 <b>Hai {_fmt_sats(importo)} sats della metà di una cauzione "
@@ -59578,7 +59895,7 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # nello stesso registro ma non sono «aste su cui agire»: fuori)
     da_riscuotere = con2.execute(
         "SELECT COUNT(*) AS n FROM rimborsi_asta WHERE tg_id=? AND "
-        "stato='da_riscuotere' AND motivo NOT IN ('spese_spedizione', 'cauzione_p2p')",
+        "stato='da_riscuotere' AND motivo NOT IN ('spese_spedizione', 'cauzione_p2p', 'referral_influencer')",
         (user["id"],)).fetchone()["n"]
     con2.close()
     profilo["aste_da_agire"] = superato + da_riscuotere
@@ -85008,6 +85325,8 @@ async def orologio_p2p():
             # giorno, dopo la fotografia che legge; col suo tetto e il suo try
             try:
                 await asyncio.wait_for(_giro_gruppo_influencer(), P2P_PASSATA_MAX_S)
+                # ...e il conto del mese degli influencer (jj-referral)
+                await asyncio.wait_for(_giro_influencer_mese(), P2P_PASSATA_MAX_S)
             except Exception as e:
                 print(f"⚠️ Gruppo dell'influencer: riepilogo saltato "
                       f"({type(e).__name__}: {e})", flush=True)
@@ -108797,6 +109116,23 @@ async def sollecita_rimborsi_puntate():
                         f"occhio umano.", argomento="errori")
             except Exception as e:
                 print(f"⚠️ Sollecito spese saltato (#{r['id']}): {e}")
+            continue
+        # IL REFERRAL DI UN INFLUENCER (30 nov 2026): parole sue
+        if r["motivo"] == "referral_influencer":
+            try:
+                if r["solleciti"] < SOLLECITO_INCASSO_MAX:
+                    await notifica(r["tg_id"],
+                        f"🤝 <b>Hai {_fmt_sats(r['importo_sats'])} sats di referral "
+                        f"da incassare.</b> Scrivi il tuo Lightning address nel "
+                        f"Profilo: appena c'è, arrivano da soli. ⚡")
+                else:
+                    await notifica_admin(
+                        f"🧊 <b>Referral fermo:</b> riga #{r['id']}, "
+                        f"<b>{_fmt_sats(r['importo_sats'])} sats</b> per {r['tg_id']}. "
+                        f"Ha ignorato {SOLLECITO_INCASSO_MAX} solleciti: serve un "
+                        f"occhio umano.", argomento="errori")
+            except Exception as e:
+                print(f"⚠️ Sollecito del referral saltato (#{r['id']}): {e}")
             continue
         # LA META' DI UNA CAUZIONE P2P (19 nov 2026): parole sue
         if r["motivo"] == "cauzione_p2p":
@@ -139351,6 +139687,8 @@ CANCELLA_TOGLI = (
     ("gioco_tappo_missioni", "tg_id"),
     # (27 nov 2026, audit giro 6) le sue segnalazioni di una raccolta
     ("raccolta_segnalazioni", "tg_id"),
+    # (30 nov 2026, jj-referral) il ruolo di influencer e i suoi conti
+    ("influencer", "tg_id"), ("influencer_mesi", "tg_id"),
 )
 # Le colonne personali di chi COMPRA, svuotate negli ordini chiusi che
 # restano: l'indirizzo, l'email per il corriere, la busta di ritiro, il
