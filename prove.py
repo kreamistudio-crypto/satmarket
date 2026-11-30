@@ -38327,7 +38327,11 @@ console.log(JSON.stringify([
                # terza destinazione dei post, senza filtro @username
                # (`/canale bitcoinpodcast`). Un id di canale, non un
                # segreto e non una leva del denaro
-               "canale_bitcoin_podcast"}
+               "canale_bitcoin_podcast",
+               # la categoria in vetrina (30 nov 2026, `/promossi
+               # categoria`): un nome del catalogo e una data, non un
+               # segreto e non una leva del denaro
+               "categoria_in_cima"}
     chiavi = set(re.findall(r'\bimpostazione\("([a-z_]+)"', _SORGENTE))
     chiavi |= set(re.findall(r'\bscrivi_impostazione\("([a-z_]+)"',
                              _SORGENTE))

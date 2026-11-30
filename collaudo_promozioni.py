@@ -727,6 +727,49 @@ def main():
     prova("un codice che non c'e': lo dice", True,
           "Nessun negozio" in (AVVISI[-1][1] if AVVISI else ""))
 
+    # LA CATEGORIA IN VETRINA (30 nov 2026, il furgone di Lenny): un
+    # moderatore la mette davanti a tutto per N giorni, la busta la porta
+    # al client, `/promossi` la dice, 0 la toglie, e a data passata torna
+    # «nessuna» da sola
+    print("\n[/promossi categoria, la categoria davanti a tutto]")
+    ADMIN.clear(); AVVISI.clear()
+    asyncio.run(_regala(999, "/promossi categoria motori 7"))
+    cima = busta().get("categoria_in_cima") or {}
+    prova("«motori» minuscolo: Motori in vetrina per 7 giorni, nella busta",
+          ("Motori", True),
+          (cima.get("nome"), abs(int(cima.get("fino") or 0)
+                                 - (adesso + 7 * 86400)) < 120))
+    prova("...i moderatori lo sanno", True,
+          any("/promossi categoria Motori 7" in x[0] for x in ADMIN))
+    asyncio.run(_regala(999, "/promossi"))
+    prova("...e /promossi la elenca", True,
+          "Motori — fino al" in (AVVISI[-1][1] if AVVISI else ""))
+    asyncio.run(_regala(999, "/promossi categoria casa e giardino 3"))
+    cima = busta().get("categoria_in_cima") or {}
+    prova("un nome con gli spazi prende il posto: UNA sola in vetrina",
+          ("Casa e giardino", True),
+          (cima.get("nome"), "Prende il posto di <b>Motori</b>"
+           in (AVVISI[-1][1] if AVVISI else "")))
+    for testo in ("/promossi categoria macchine 7",
+                  "/promossi categoria Motori 91",
+                  "/promossi categoria Motori 0"):
+        asyncio.run(_regala(999, testo))
+    asyncio.run(_regala(1, "/promossi categoria Motori 7"))
+    prova("un nome che non c'e', giorni fuori misura, 0 su un'altra, chi "
+          "non e' admin: niente", "Casa e giardino",
+          (busta().get("categoria_in_cima") or {}).get("nome"))
+    asyncio.run(_regala(999, "/promossi categoria Casa e giardino 0"))
+    prova("0 la toglie", None, busta().get("categoria_in_cima"))
+    scrivi("INSERT INTO impostazioni(chiave, valore) VALUES"
+           "('categoria_in_cima', ?) ON CONFLICT(chiave) DO UPDATE SET "
+           "valore=excluded.valore", (f"Motori|{int(time.time()) - 5}",))
+    prova("a data passata torna al suo posto da sola", None,
+          busta().get("categoria_in_cima"))
+    scrivi("UPDATE impostazioni SET valore='Motori|domani' "
+           "WHERE chiave='categoria_in_cima'")
+    prova("una riga illeggibile vale «nessuna»", None,
+          busta().get("categoria_in_cima"))
+
     print(f"\n=== {VERDI[0]} verdi, {ROSSE[0]} rotte ===")
     return 1 if ROSSE[0] else 0
 

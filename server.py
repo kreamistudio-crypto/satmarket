@@ -26237,6 +26237,47 @@ async def comando_sponsor(mittente: dict, testo: str):
 MAX_GIORNI_EVIDENZA_GRATIS = 90
 
 
+# LA CATEGORIA IN VETRINA (30 nov 2026, cantiere categoria-in-cima,
+# Andrea col furgone di Lenny: «forziamo la categoria auto in prima
+# posizione per 7 giorni... prima proprio davanti a tutto, e poi
+# evidenziala in qualche modo»). Di solito le categorie si mettono in
+# fila da sole, prima quelle con piu' annunci; con questa riga UNA
+# categoria sta davanti a tutto — anche a «Tutto» — nelle pillole e
+# nella striscia della home, con la cornice arancio e la scritta «In
+# vetrina» delle card promosse, finche' la data non passa. Poi torna al
+# suo posto da sola: nessuno deve ricordarsi di toglierla.
+# UNA SOLA, deliberato: due categorie «davanti a tutto» si
+# contenderebbero il primo posto, e la seconda non sarebbe in cima.
+# La mette un moderatore (`/promossi categoria NOME GIORNI`), non si
+# compra. Lo stato e' una riga di `impostazioni`, «Nome|fino»: niente
+# colonne nuove, e una riga illeggibile vale «nessuna» (fail-closed: il
+# peggio e' l'ordine di sempre).
+def categoria_in_cima(adesso: int | None = None) -> dict | None:
+    """IL GIUDICE UNICO della categoria in vetrina: {nome, fino} se ce
+    n'e' una viva, sennò None. Lo leggono la busta della vetrina (il
+    client) e `/promossi`."""
+    adesso = int(time.time()) if adesso is None else adesso
+    nome, _, fino = impostazione("categoria_in_cima", "").partition("|")
+    try:
+        fino = int(fino or 0)
+    except ValueError:
+        return None
+    if nome not in CATEGORIE or fino <= adesso:
+        return None
+    return {"nome": nome, "fino": fino}
+
+
+def _nome_categoria(testo: str) -> str:
+    """La categoria da quel che scrive il moderatore, senza badare a
+    maiuscole: «motori», «Motori», «casa e giardino» o lo slug
+    «casa-e-giardino». Vuoto se non e' una categoria del catalogo."""
+    t = (testo or "").strip().lower()
+    for c in CATEGORIE:
+        if t in (c.lower(), slug_categoria(c)):
+            return c
+    return ""
+
+
 def _id_annuncio(chi: str) -> int:
     """L'id di un annuncio da quel che scrive il moderatore: il numero
     nudo (`288`) o il link che ha in mano
@@ -26307,6 +26348,10 @@ async def comando_promossi(mittente: dict, testo: str):
                                      a chi vende arriva il grazie
       `/promossi banner <codice>`    regala lo sblocco del banner a un
                                      negozio (26 nov 2026, BitcoinLabs)
+      `/promossi categoria <nome> [giorni]`  mette la categoria davanti
+                                     a tutto, In vetrina (30 nov 2026,
+                                     il furgone); 7 giorni se non si
+                                     dice, 0 la toglie
     IL BANNER REGALATO (26 nov 2026, Andrea sulla scheda: «Glielo
     regaliamo»): apre la stessa porta che apre la fattura
     (`banner_sbloccato_il`), senza fattura. Il banner poi lo carica chi
@@ -26393,6 +26438,57 @@ async def comando_promossi(mittente: dict, testo: str):
                     if cosa == "premio":
                         premiato = (int(a["venditore_id"] or 0),
                                     a["titolo"] or "")
+        elif cosa == "categoria" and chi:
+            # il nome puo' avere spazi («Casa e giardino»): i giorni,
+            # se ci sono, sono l'ultima parola
+            parole = pezzi[2:]
+            giorni = 7
+            if len(parole) > 1 and parole[-1].lstrip("-").isdigit():
+                giorni = int(parole.pop())
+            nome = _nome_categoria(" ".join(parole))
+            fatto = 0
+            if not nome:
+                testo_out = ("Non conosco la categoria "
+                             f"<b>{html.escape(' '.join(parole))}</b>. "
+                             "Esempio: <code>/promossi categoria Motori 7"
+                             "</code>")
+            elif giorni == 0:
+                viva = categoria_in_cima(adesso)
+                if viva and viva["nome"] == nome:
+                    con.execute("DELETE FROM impostazioni WHERE chiave="
+                                "'categoria_in_cima'")
+                    con.commit()
+                    fatto = 1
+                    chi = f"{nome} 0"
+                    testo_out = (f"✅ La categoria <b>{nome}</b> torna al "
+                                 "suo posto.")
+                else:
+                    testo_out = (f"La categoria <b>{nome}</b> non era in "
+                                 "vetrina.")
+            elif not 1 <= giorni <= MAX_GIORNI_EVIDENZA_GRATIS:
+                testo_out = (f"I giorni vanno da 1 a "
+                             f"{MAX_GIORNI_EVIDENZA_GRATIS} (0 la toglie). "
+                             f"Esempio: <code>/promossi categoria {nome} 7"
+                             "</code>")
+            else:
+                # si conta da adesso, e non si somma: e' un gesto del
+                # moderatore, e riscriverlo vuol dire «da oggi per N
+                # giorni». Un'altra categoria in vetrina la sostituisce.
+                prima = categoria_in_cima(adesso)
+                fino = adesso + giorni * 86400
+                con.execute("INSERT INTO impostazioni(chiave, valore) "
+                            "VALUES('categoria_in_cima', ?) ON CONFLICT"
+                            "(chiave) DO UPDATE SET valore=excluded.valore",
+                            (f"{nome}|{fino}",))
+                con.commit()
+                fatto = 1
+                chi = f"{nome} {giorni}"
+                testo_out = (f"✅ La categoria <b>{nome}</b> sta davanti a "
+                             "tutto, In vetrina, fino al "
+                             f"<b>{_data_sponsor(fino)}</b>."
+                             + (f"\nPrende il posto di <b>{prima['nome']}"
+                                "</b>." if prima and prima["nome"] != nome
+                                else ""))
         elif cosa == "banner" and chi:
             fatto, testo_out, regalato = _regala_banner(con, chi, chat,
                                                         adesso)
@@ -26432,6 +26528,11 @@ async def comando_promossi(mittente: dict, testo: str):
                              f" — fino al {_data_sponsor(a['evidenza_fino'])}")
             if not annunci:
                 righe.append("nessuno")
+            cima = categoria_in_cima(adesso)
+            righe += ["", "🚗 <b>Categoria in vetrina</b>",
+                      (f"{cima['nome']} — fino al "
+                       f"{_data_sponsor(cima['fino'])}") if cima
+                      else "nessuna"]
             righe += ["", "<code>/promossi negozio CODICE</code> — toglie un "
                       "negozio", "<code>/promossi annuncio ID</code> — toglie "
                       "un annuncio da In evidenza",
@@ -26442,7 +26543,10 @@ async def comando_promossi(mittente: dict, testo: str):
                       "zap generoso: 7 giorni In evidenza e il grazie a chi "
                       "vende",
                       "<code>/promossi banner CODICE</code> — regala lo "
-                      "sblocco del banner a un negozio", "",
+                      "sblocco del banner a un negozio",
+                      "<code>/promossi categoria Motori 7</code> — mette "
+                      "una categoria davanti a tutto, In vetrina, per 7 "
+                      "giorni (0 la toglie)", "",
                       "Togliere non rimborsa: i sats si restituiscono a mano "
                       "dal pannello, come per il banner."]
             testo_out = "\n".join(righe)
@@ -33838,6 +33942,10 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # a chi ha gia' pagato quello che ha comprato.
         risposta["in_evidenza"] = in_evidenza_pubblici(con, campi, _ora)
         risposta["negozi_promossi"] = negozi_promossi_pubblici(con, _ora)
+        # ...e la categoria in vetrina (30 nov 2026): davanti a tutto
+        # nelle pillole e nella striscia. None = l'ordine di sempre, come
+        # la chiave assente di un server di ieri.
+        risposta["categoria_in_cima"] = categoria_in_cima(_ora)
         # ...e se la cassa e' aperta, per il bottone «🚀 Promuovi»
         risposta["promozioni_attive"] = bool(PROMOZIONI_ATTIVE)
         # I pionieri viaggiano insieme (niente giro di rete in piu');

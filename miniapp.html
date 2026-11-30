@@ -964,6 +964,10 @@
     padding:7px 15px;font-size:13px;font-weight:700;color:var(--ink);cursor:pointer;
   }
   .chip.active{background:var(--ink);color:var(--on-ink);border-color:var(--ink);font-weight:800}
+  /* la pillola della categoria in vetrina (30 nov 2026): l'arancio
+     delle card promosse; accesa resta accesa come le altre */
+  .chip.chip-in-cima:not(.active){border-color:#FF8A00;
+    background:rgba(255,138,0,.14);color:var(--sats-text)}
   .swap-vuoto{display:block;margin-top:10px;font-weight:700}
 
   /* ---------- strumenti di vetrina (ordina + filtri) ---------- */
@@ -1215,6 +1219,20 @@
   .cat-cella.attiva .cat-eti{font-weight:800;color:var(--sats-text)}
   .cat-quad{position:relative;aspect-ratio:1;border-radius:14px;
     overflow:hidden;background:var(--cat-fondo)}
+  /* LA CATEGORIA IN VETRINA (30 nov 2026, «evidenziala in qualche
+     modo»): l'arancio e la scritta delle card promosse (.card.sponsor,
+     .card-sponsor), qui sul quadrato. Cornice SOTTILE, 1.5px, per la
+     regola dei bordi fini delle categorie (24 nov 2026); il fondo
+     tinto la fa vedere anche quando la cornice non basta. La scritta
+     sta DENTRO il quadrato, in alto: sotto c'e' gia' il nome. */
+  .cat-in-cima .cat-quad{
+    background-image:linear-gradient(180deg,rgba(255,138,0,.24),rgba(255,138,0,.08));
+    box-shadow:0 0 0 1.5px #FF8A00,0 6px 16px rgba(255,138,0,.30)}
+  .cat-in-cima .cat-eti{color:var(--sats-text)}
+  .cat-vetrina{position:absolute;left:50%;top:5px;transform:translateX(-50%);
+    z-index:1;padding:2px 5px;border-radius:5px;background:#FF8A00;color:#fff;
+    white-space:nowrap;font-size:8px;font-weight:800;line-height:1;
+    letter-spacing:.06em;text-transform:uppercase}
   /* IL RIQUADRO DELLA FIGURA NON E' QUADRATO, ed e' voluto: il
      pareggio dell'inchiostro (ritaglia_categorie.py) e' tarato sul
      riquadro di Sfoglia, 85.9x75 — rapporto ~1,15 — quindi dentro la
@@ -22475,6 +22493,10 @@ let vetrinaPos = null;   // {y, n} — dove si era, e con quante card
    com'e', ed e' il patto dei nomi interni (`.lampo-was`, `pacco`,
    `sconto_pacco_*`): si rinominano i testi, mai le chiavi. */
 let conteggiServer = null, ultimaRicercaAI = false;
+/* LA CATEGORIA IN VETRINA (30 nov 2026, il furgone di Lenny): {nome,
+   fino} dal server, o null. La mette un moderatore con «/promossi
+   categoria»; il giudice e' `catInCima`. */
+let categoriaInCimaServer = null;
 /* LE SOTTOCATEGORIE (18 nov 2026): la leva e i conteggi arrivano nella
    busta di prima pagina. Chiave assente = server di ieri o leva spenta =
    niente seconda riga e niente campo nel form. `activeSotto` e' lo scaffale
@@ -22968,6 +22990,11 @@ async function loadListings(anonimo){
       ? j.p2p_arrivo : null;
   if (j.totale !== undefined) vetrinaTotale = j.totale;
   if (j.conteggi) conteggiServer = j.conteggi;
+  /* la chiave c'e' solo in prima pagina: assente = non se ne parla, e
+     resta quel che c'era (un server di ieri non la manda mai) */
+  if (j.categoria_in_cima !== undefined)
+    categoriaInCimaServer = (j.categoria_in_cima
+      && typeof j.categoria_in_cima === 'object') ? j.categoria_in_cima : null;
   if (j.sottocategorie_vetrina !== undefined) {
     sottoLeva = j.sottocategorie_vetrina === true;
     sottoConteggi = (sottoLeva && j.sottoconteggi
@@ -27231,7 +27258,11 @@ function renderChips(){
     ? `<div class="chip active" onclick="alternaBarattolo()">🫙 Nel tuo barattolo ✕</div>`
     : '';
   const conta = contaCategorie();
-  const cats = CATS.slice(1).filter(c=>conta[c])
+  /* la categoria in vetrina (30 nov 2026) sta davanti a tutto, anche
+     a «Tutto», e non si ripete piu' in mezzo alle altre (il `typeof`
+     e' per i banchi che estraggono questa funzione da sola) */
+  const cima = typeof catInCima === 'function' ? catInCima() : '';
+  const cats = CATS.slice(1).filter(c=>conta[c] && c!==cima)
     .sort((a,b)=>conta[b]-conta[a]);   // sort stabile: pari merito in ordine di catalogo
   /* La categoria SCELTA resta in elenco anche a zero annunci, ed e' la
      regola della regione nel pannello Filtri: il filtro non deve
@@ -27243,7 +27274,7 @@ function renderChips(){
      che risponde a una domanda che nessuno ha fatto.
      Sta in TESTA e non in coda: la fila scorre di lato, e una pillola
      accesa in fondo non la vedrebbe nessuno. */
-  const scelta = (activeCat!=='Tutto' && !conta[activeCat]) ? [activeCat] : [];
+  const scelta = (activeCat!=='Tutto' && !conta[activeCat] && activeCat!==cima) ? [activeCat] : [];
   /* LE PILLOLE SONO L'ALTRA PORTA DEL REPARTO, e devono comportarsi
      come le card (ago 2026, difetto dal campo): passano da
      `apriCategoria`. Chiamare `setCat` diretto qui SOSTITUIVA la
@@ -27254,7 +27285,11 @@ function renderChips(){
      vero passo indietro quando era della home.
      Il nome viaggia in `data-cat` e non piu' dentro la stringa JS
      dell'onclick — il patto delle card, e un difetto storico in meno. */
-  el('chips').innerHTML = jarPill + ['Tutto',...scelta,...cats].map(c=>
+  const pillCima = cima
+    ? `<div class="chip chip-in-cima ${cima===activeCat && !vistaBarattolo?'active':''}" data-cat="${esc(cima)}"
+       onclick="apriCategoria(this.dataset.cat)">${esc(cima)}</div>`
+    : '';
+  el('chips').innerHTML = pillCima + jarPill + ['Tutto',...scelta,...cats].map(c=>
     `<div class="chip ${c===activeCat && !vistaBarattolo?'active':''}" data-cat="${esc(c)}"
        onclick="${c==='Tutto' ? `tornaATutto()`
                               : 'apriCategoria(this.dataset.cat)'}">${esc(c)}</div>`).join('');
@@ -27411,6 +27446,18 @@ const caldaOk = c => (sfogliaCalde[c]?.complete && sfogliaCalde[c].naturalWidth 
    pillole, ed e' la STESSA FUNZIONE: senza conteggi sono tutti a zero
    e il sort stabile restituisce da solo l'ordine di catalogo, che e'
    il ripiego dichiarato qui. */
+/* IL GIUDICE DELLA CATEGORIA IN VETRINA (30 nov 2026, Andrea: «prima
+   proprio davanti a tutto per 7 giorni, e poi evidenziala»): il nome,
+   o '' se non ce n'e' una viva. La data si confronta con l'orologio,
+   come «In vetrina» delle card: a scadenza passata la categoria torna
+   al suo posto anche senza ricaricare. Solo un nome del catalogo, e mai
+   in DEMO (la vetrina finta non ha moderatori). Lo leggono la striscia e
+   le pillole, e nessun altro: la fila e' una, il primo posto pure. */
+function catInCima(){
+  const c = categoriaInCimaServer;
+  if (DEMO || !c || !CATS.includes(c.nome) || c.nome === 'Tutto') return '';
+  return (+c.fino || 0) * 1000 > Date.now() ? c.nome : '';
+}
 function ordineSfoglia(){
   const conta = contaCategorie();
   return CATS.slice(1).sort((a,b)=>(conta[b]||0)-(conta[a]||0));
@@ -27448,6 +27495,12 @@ function renderStriscia(){
      La domanda e' la stessa di `contaCategorie`, scritta qui perche'
      quel giudice lo chiama `ordineSfoglia` e non questa funzione. */
   if (!(DEMO || datiVivi || conteggiServer)) return;
+  /* LA CATEGORIA IN VETRINA (30 nov 2026): resta nella fila dove la
+     mette l'ordine di sempre, col suo segno, e dopo il disegno si
+     sposta DAVANTI A TUTTO (vedi in fondo). Un template solo per tutte
+     le card dei reparti. Il `typeof` e' per i banchi che estraggono
+     questa funzione da sola. */
+  const cima = typeof catInCima === 'function' ? catInCima() : '';
   const voci = ordineSfoglia();
   /* i negozi consigliati, dal loro giudice unico (vedi il blocco dei
      Consigliati): la card nasce solo se ce n'e' almeno uno */
@@ -27485,7 +27538,7 @@ function renderStriscia(){
   const carr = statoIconaCarrello();
   /* ...e LA TESSERA DELLE RACCOLTE (17 nov 2026): c'e' o non c'e' */
   const racc = typeof raccolteSullaFila === 'function' && raccolteSullaFila();
-  const firma = voci.join('|') + '#' + activeCat + (racc ? '#R' : '')
+  const firma = (cima ? '^' + cima + '|' : '') + voci.join('|') + '#' + activeCat + (racc ? '#R' : '')
     + '#S' + activeSotto   /* lo scaffale scelto (18 nov 2026) */
     + '#' + (jarCard ? 'J' : '') + (vistaBarattolo ? 'B' : '')
     + '#' + cons.map(v => v.slug + ':' + giuLogoConsigliato(v.giu)).join(',')
@@ -27616,13 +27669,16 @@ function renderStriscia(){
        accesa e con almeno una raccolta in vetrina (una porta su un
        elenco vuoto e' un muro); non si accende mai */
     (racc ? cardRaccolteVetrina() : '') + voci.map(c => `
-    <a class="cat-cella${c === activeCat && !vistaBarattolo ? ' attiva' : ''}" data-cat="${esc(c)}"
+    <a class="cat-cella${c === cima ? ' cat-in-cima' : ''}${c === activeCat && !vistaBarattolo ? ' attiva' : ''}" data-cat="${esc(c)}"
        href="/categoria/${slugCat(c)}"
        onclick="apriCategoriaDaTocco(event, this.dataset.cat)">
       <span class="cat-quad"><span class="cat-fig"><img src="${urlIllustrazione(c)}"
            alt="" loading="lazy" decoding="async"${caldaOk(c)}
            onload="this.dataset.ok=1" onerror="this.remove()"
-        ><span class="cat-emoji" aria-hidden="true">${EMOJI_CAT[c]||'📦'}</span></span></span>
+        ><span class="cat-emoji" aria-hidden="true">${EMOJI_CAT[c]||'📦'}</span></span>${
+        /* la scritta delle card promosse (PROMO_ETICHETTA), dentro il
+           quadrato in alto: sotto c'e' gia' il nome */
+        c === cima ? `<span class="cat-vetrina">${PROMO_ETICHETTA}</span>` : ''}</span>
       <span class="cat-eti">${esc(c)}</span>${
       /* lo scaffale scelto nella seconda riga (18 nov 2026) resta scritto
          sotto il nome, piccolo: la card accesa dice il reparto E lo
@@ -27630,6 +27686,12 @@ function renderStriscia(){
       c === activeCat && activeSotto && !vistaBarattolo
         ? `<span class="cat-sotto">${esc(etichettaSotto(c, activeSotto))}</span>` : ''}
     </a>`).join('');
+  /* E DAVANTI A TUTTO, PERFINO AL CARRELLO, LA CATEGORIA IN VETRINA
+     (30 nov 2026, Andrea: «prima proprio davanti a tutto»): la card
+     appena disegnata si sposta in testa alla fila. Uno spostamento e
+     non una seconda copia del template: la card resta UNA. */
+  const inCima = cima && el('catStrip').querySelector('.cat-in-cima');
+  if (inCima) el('catStrip').prepend(inCima);
   armaGiroConsigliati(cons.length);
   /* le frecce seguono il contenuto: cambiando le celle cambia quanto
      c'e' da scorrere, e a fila corta si spengono da sole */
