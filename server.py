@@ -4139,6 +4139,267 @@ def imposta_canale_bitcoin_podcast(valore: str) -> str:
     return valore
 
 
+# ═══ IL GRUPPO DI UN INFLUENCER (30 nov 2026, cantiere jj-gruppo) ═══
+# Jj (@Nojobact) ha detto sì: il nostro bot pubblica gli ordini P2P di
+# Barattolo nel suo gruppo, e il link del post porta il SUO codice
+# invito. Sua la regola su cosa ci entra (19:01): «solo P2P cash btc
+# [...] La roba dei bonifici e altri pagamenti no per il momento, né
+# altri oggetti vari» — quindi solo gli ordini col SOLO «Contanti».
+# E UN POST SOLO AL GIORNO (19:12, ancora Jj: «Troppo spam continuo di
+# annunci dal barattolo [...] utenza vecchia, abituata a vedersi i
+# propri annunci, quei 2-3 al giorno»): non un post per ordine, ma alle
+# `GRUPPO_INFLUENCER_ORA` un riepilogo degli ordini in contanti aperti
+# in quel momento, e quello del giorno prima si toglie. Niente ordini,
+# niente post.
+# E IL TASTO SOTTO GLI ANNUNCI SCRITTI A MANO (19:25, scelta di Andrea
+# sulla card: «un post al giorno + tasto»): chi scrive nel gruppo un
+# annuncio di compravendita di bitcoin riceve in risposta un tasto che
+# apre Barattolo col foglio «pubblica» gia' sul suo lato e sul contanti.
+# Per non diventare lo spam di cui parla Jj: UNA risposta al giorno per
+# persona, e al piu' `GRUPPO_INFLUENCER_RISPOSTE_GIORNO` in tutto il
+# gruppo. Le chiacchiere non si toccano (`annuncio_contanti_btc`).
+# UNA RIGA SOLA, in JSON: il gruppo, l'argomento (0 = nessuno) e il
+# codice invito dell'influencer. Tre valori che vanno insieme: scritti
+# in tre righe divergerebbero al primo comando sbagliato a meta'.
+# Vuota = spento, come il canale ospite: e' casa d'altri, e un'assenza
+# non e' una bugia.
+_GRUPPO_INFLUENCER = None
+
+
+def gruppo_influencer() -> dict:
+    """{"chat", "stanza", "codice"} oppure {} se spento. Una riga storta
+    vale spento: un post che non esce e' meglio di un post nel posto
+    sbagliato."""
+    global _GRUPPO_INFLUENCER
+    if _GRUPPO_INFLUENCER is None:
+        try:
+            g = json.loads(impostazione("gruppo_influencer", "") or "{}")
+        except Exception:
+            g = {}
+        buono = (isinstance(g, dict) and str(g.get("chat") or "")
+                 and normalizza_codice_invito(g.get("codice")))
+        _GRUPPO_INFLUENCER = ({"chat": str(g["chat"]),
+                               "stanza": int(g.get("stanza") or 0),
+                               "codice": normalizza_codice_invito(g["codice"])}
+                              if buono else {})
+    return _GRUPPO_INFLUENCER
+
+
+def imposta_gruppo_influencer(chat: str, stanza: int, codice: str) -> dict:
+    """Scrive (o spegne, con `chat` vuoto) il gruppo dell'influencer e
+    riallinea la cache."""
+    global _GRUPPO_INFLUENCER
+    chat = (chat or "").strip()
+    valore = (json.dumps({"chat": chat, "stanza": int(stanza or 0),
+                          "codice": codice}) if chat else "")
+    scrivi_impostazione("gruppo_influencer", valore)
+    _GRUPPO_INFLUENCER = None
+    return gruppo_influencer()
+
+
+def ordine_per_gruppo_influencer(metodo: str, valuta: str, cifra_coin: str) -> bool:
+    """PURA. Il filtro di Jj: nel suo gruppo entra solo un ordine pagato
+    SOLO in contanti di persona, in euro. «Contanti, SEPA» no (ha detto
+    niente bonifici), «Contante per posta» no (non e' contante in mano),
+    il tabacchino no (e' un altro metodo), una moneta o i franchi no."""
+    voci = [m.strip() for m in str(metodo or "").split(",") if m.strip()]
+    return voci == ["Contanti"] and valuta == "EUR" and not cifra_coin
+
+
+GRUPPO_INFLUENCER_ORA = 18      # l'ora italiana del riepilogo del giorno
+GRUPPO_INFLUENCER_MAX_RIGHE = 15  # oltre, «…e altri N» (un post, non un muro)
+
+
+def righe_gruppo_influencer(eventi, zone: dict) -> list:
+    """PURA: dagli ordini vivi della fotografia del libro alle righe del
+    riepilogo, solo quelli che passano il filtro di Jj, dal piu' nuovo.
+    «• Vende BTC · da 250 a 999 € · 📍 Abruzzo · 15% fee al compratore».
+    Un ordine senza cifra in euro non si racconta."""
+    righe = []
+    for ev in eventi or []:
+        if ev.get("kind") != 38383:
+            continue
+        o = _evento_libro_p2p(ev)
+        if not o or o["stato"] != "pending":
+            continue
+        metodi = ", ".join(x.strip() for m in o["metodi"]
+                           for x in str(m).split(",") if x.strip())
+        if not ordine_per_gruppo_influencer(metodi, o["fiat"], ""):
+            continue
+        cifre = []
+        for x in o["euro"][:2]:
+            try:
+                v = float(x)
+            except (TypeError, ValueError):
+                v = 0.0
+            if v > 0 and v == v:
+                cifre.append(v)
+        if not cifre:
+            continue
+        eur = lambda v: f"{v:.0f}" if v == int(v) else _fmt_eur(v)
+        cifra = (f"da {eur(cifre[0])} a {eur(cifre[1])} €" if len(cifre) == 2
+                 else f"{eur(cifre[0])} €")
+        verbo = "Vende" if o["lato"] == "sell" else "Compra"
+        riga = f"• {verbo} BTC · {cifra}"
+        zona = (zone or {}).get(o["id"]) or ""
+        if zona:
+            riga += f" · 📍 {html.escape(zona)}"
+        riga += f" · {_premio_canale_p2p('', round(o['premio']))}"
+        righe.append((o["quando"], riga))
+    righe.sort(key=lambda t: t[0], reverse=True)
+    return [r for _, r in righe]
+
+
+def testo_gruppo_influencer(righe: list, link: str) -> str:
+    """PURA: il riepilogo del giorno nel gruppo dell'influencer. Vuoto se
+    non c'e' nessun ordine: un post «0 ordini» non e' una notizia, e in
+    casa d'altri e' rumore."""
+    if not righe:
+        return ""
+    corpo = righe[:GRUPPO_INFLUENCER_MAX_RIGHE]
+    altri = len(righe) - len(corpo)
+    testo = ("💵 <b>Bitcoin in contanti su Barattolo</b>\n"
+             "Gli ordini aperti adesso:\n\n" + "\n".join(corpo))
+    if altri:
+        testo += f"\n…e altri {altri}"
+    testo += ("\n\n🔒 Sats bloccati in un deposito di garanzia fino allo scambio"
+              f"\n<a href=\"{link}\">🫙 Apri lo Scambio P2P su Barattolo</a>"
+              "\n\n#p2p #barattolo")
+    return testo
+
+
+async def _giro_gruppo_influencer():
+    """Un battito dell'orologio P2P, dopo la fotografia: alle
+    `GRUPPO_INFLUENCER_ORA` italiane, una volta al giorno, il riepilogo
+    nel gruppo. IL TIMBRO PRIMA DELL'INVIO (il patto delle campagne): un
+    riavvio alle 18:00 non deve farne uscire due. Il post di ieri si
+    toglie prima di mettere quello di oggi; se Telegram non lo lascia
+    togliere (piu' di 48 ore, o gia' tolto a mano) pazienza: resta li'."""
+    g = gruppo_influencer()
+    if not g or not _P2P_FOTO.get("quando"):
+        return
+    ora = _x_oggi_italiano()
+    if ora.hour != GRUPPO_INFLUENCER_ORA:
+        return
+    oggi = ora.strftime("%Y-%m-%d")
+    try:
+        ieri = json.loads(impostazione("gruppo_influencer_post", "") or "{}")
+    except Exception:
+        ieri = {}
+    if not isinstance(ieri, dict) or ieri.get("giorno") == oggi:
+        return
+    testo = testo_gruppo_influencer(
+        righe_gruppo_influencer(_P2P_FOTO.get("eventi"), _P2P_FOTO.get("zone")),
+        link_p2p_invito(g["codice"]))
+    scrivi_impostazione("gruppo_influencer_post",
+                        json.dumps({"giorno": oggi, "mid": 0}))
+    if ieri.get("mid") and ieri.get("chat") == g["chat"]:
+        try:
+            await bot_api("deleteMessage", {"chat_id": g["chat"],
+                                            "message_id": int(ieri["mid"])})
+        except Exception as e:
+            print(f"⚠️ Gruppo dell'influencer: il post di ieri resta ({e})")
+    if not testo:
+        return
+    mid = await _manda_post_canale(g["chat"], testo, [], stanza=g["stanza"])
+    if mid:
+        scrivi_impostazione("gruppo_influencer_post", json.dumps(
+            {"giorno": oggi, "mid": mid, "chat": g["chat"]}))
+
+
+GRUPPO_INFLUENCER_RISPOSTE_GIORNO = 10   # le risposte del bot nel gruppo, al giorno
+_GRUPPO_RISPOSTE: dict = {"giorno": "", "chi": set()}
+
+# un annuncio, non una chiacchiera: un verbo da mercato E un bitcoin
+_ANNUNCIO_VENDO = re.compile(r"\b(vendo|vende|vendesi|cedo)\b")
+_ANNUNCIO_COMPRO = re.compile(r"\b(compro|compra|cerco|acquisto|acquista)\b")
+_ANNUNCIO_BTC = re.compile(r"(\b(btc|bitcoin|sats?|satoshi)\b|₿)")
+
+
+def annuncio_contanti_btc(testo: str) -> str:
+    """PURA: il lato di un annuncio scritto a mano nel gruppo — «vendo»
+    se chi scrive vende bitcoin, «compro» se li compra — o "" se e' una
+    chiacchiera. Ci vogliono un verbo da mercato E un bitcoin nominato,
+    in un messaggio di almeno 15 caratteri; con tutti e due i verbi vince
+    il primo che compare («vendo btc, compro solo contanti» vende)."""
+    t = str(testo or "").lower()
+    if len(t.strip()) < 15 or not _ANNUNCIO_BTC.search(t):
+        return ""
+    v, c = _ANNUNCIO_VENDO.search(t), _ANNUNCIO_COMPRO.search(t)
+    if v and (not c or v.start() < c.start()):
+        return "vendo"
+    return "compro" if c else ""
+
+
+def _e_gruppo_influencer(msg: dict) -> bool:
+    """Il messaggio arriva dal gruppo dell'influencer (e dal suo argomento,
+    se il gruppo ne ha uno scritto)?"""
+    g = gruppo_influencer()
+    chat = msg.get("chat") or {}
+    if not g or str(chat.get("id")) != g["chat"]:
+        return False
+    if g["stanza"]:
+        return (bool(msg.get("is_topic_message"))
+                and int(msg.get("message_thread_id") or 0) == g["stanza"])
+    return True
+
+
+def puo_rispondere_gruppo(tg_id: int, oggi: str) -> bool:
+    """Una risposta al giorno per persona, e un tetto per tutto il gruppo.
+    In memoria: un riavvio al piu' regala una risposta in piu' a testa."""
+    R = _GRUPPO_RISPOSTE
+    if R["giorno"] != oggi:
+        R["giorno"], R["chi"] = oggi, set()
+    if tg_id in R["chi"] or len(R["chi"]) >= GRUPPO_INFLUENCER_RISPOSTE_GIORNO:
+        return False
+    R["chi"].add(tg_id)
+    return True
+
+
+async def annuncio_nel_gruppo_influencer(msg: dict, mittente: dict, testo: str):
+    """Un messaggio (non un comando) nel gruppo dell'influencer: se e' un
+    annuncio, il bot gli risponde col tasto che apre Barattolo sul foglio
+    «pubblica»; se no tace, come in ogni gruppo."""
+    lato = annuncio_contanti_btc(testo)
+    g = gruppo_influencer()
+    if not lato or not g:
+        return
+    if not puo_rispondere_gruppo(int(mittente["id"]),
+                                 _x_oggi_italiano().strftime("%Y-%m-%d")):
+        return
+    dati = {"chat_id": g["chat"],
+            "text": "📲 Pubblicalo anche su Barattolo: i sats restano bloccati "
+                    "in un deposito di garanzia fino allo scambio.",
+            "reply_parameters": {"message_id": int(msg.get("message_id") or 0),
+                                 "allow_sending_without_reply": True},
+            "reply_markup": {"inline_keyboard": [[{
+                "text": "📲 Pubblicalo su Barattolo",
+                "url": link_p2p_invito(g["codice"], lato)}]]}}
+    if g["stanza"]:
+        dati["message_thread_id"] = g["stanza"]
+    await bot_api("sendMessage", dati)
+
+
+def link_p2p_invito(codice: str, lato: str = "") -> str:
+    """Il link del post nel gruppo: il libro P2P col codice invito di chi
+    ci ha portato lì. Dentro Telegram apre la Mini App (`p2p_inv_<codice>`,
+    la parola che la pagina rilegge in `/p2p?invito=<codice>`); senza il
+    link della Mini App, l'indirizzo del sito con la stessa query. Il
+    codice lo applica la pagina col giudice di sempre (`collega_invito`):
+    vale solo per chi e' appena arrivato, e chi c'era gia' non cambia.
+    `lato` («vendo» | «compro»: il tasto sotto un annuncio scritto a mano)
+    apre anche il foglio «pubblica» su quel lato, col contanti: `_v` o
+    `_c` in coda alla parola, `&pubblica=` nell'indirizzo del sito."""
+    c = normalizza_codice_invito(codice)
+    if not c:
+        return ""   # un codice storto non porta da nessuna parte
+    coda = {"vendo": "_v", "compro": "_c"}.get(lato, "")
+    return (f"{TELEGRAM_MINIAPP_LINK}?startapp=p2p_inv_{c}{coda}"
+            if TELEGRAM_MINIAPP_LINK else
+            f"{URL_PUBBLICO}/p2p?invito={c}"
+            + (f"&pubblica={lato}" if coda else ""))
+
+
 def imposta_canale(valore: str) -> str:
     """Cambia il canale e riallinea la cache. Stringa vuota = spento
     (e NON «torna al config»: chi spegne dal bot vuole il silenzio,
@@ -25924,6 +26185,82 @@ async def _canale_bitcoin_podcast_comando(chat: int, arg: str):
         "parse_mode": "HTML", "reply_markup": tastiera_bot()})
 
 
+async def _canale_gruppo_comando(chat: int, arg: str):
+    """Il ramo «/canale gruppo …» (30 nov 2026, cantiere jj-gruppo): il
+    gruppo di un influencer, dove esce una volta al giorno il riepilogo
+    degli ordini P2P in contanti col suo codice invito nel link, e dove il
+    bot risponde agli annunci scritti a mano col tasto «Pubblicalo». Si scrive
+    `/canale gruppo <id del gruppo>[:<argomento>] <@username>` — i numeri
+    li dice `/dove` scritto dentro il gruppo (nell'argomento giusto, se
+    il gruppo e' a forum). Senza niente dopo «gruppo», si spegne.
+    NIENTE MESSAGGIO DI PROVA nel gruppo, ed e' la differenza coi canali:
+    e' casa d'altri, piena di gente, e un «Barattolo è collegato» lo
+    leggerebbero 1.400 persone. Si chiede a Telegram se il gruppo c'e'
+    e se il bot ne e' amministratore (`getChat`, `getChatMember`), e la
+    risposta va solo a chi ha scritto il comando."""
+    if not arg:
+        imposta_gruppo_influencer("", 0, "")
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": "✅ Fatto: non pubblico più nel gruppo dell'influencer.",
+            "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+    pezzi = arg.split()
+    if len(pezzi) != 2:
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": "Si scrive così: <code>/canale gruppo -100123456789 "
+                    "@username</code>\n(con l'argomento: <code>-100123456789:"
+                    "42</code>). I numeri te li dice <code>/dove</code> "
+                    "scritto dentro il gruppo.",
+            "parse_mode": "HTML"})
+    dove, chi = pezzi
+    gruppo, _, stanza = dove.partition(":")
+    if not re.fullmatch(r"-?\d{5,20}|@[A-Za-z0-9_]{5,32}", gruppo) \
+            or (stanza and not stanza.isdigit()):
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": f"❌ <code>{html.escape(dove)}</code> non sembra l'id di "
+                    "un gruppo. Scrivi <code>/dove</code> dentro il gruppo "
+                    "e copia il numero che ti dico.",
+            "parse_mode": "HTML"})
+    con = db()
+    try:
+        u = con.execute("SELECT tg_id, username FROM utenti WHERE tg_id > 0 "
+                        "AND lower(username)=lower(?)",
+                        (chi.lstrip("@"),)).fetchone()
+        codice = codice_invito(con, u["tg_id"]) if u else ""
+        con.commit()
+    finally:
+        con.close()
+    if not codice:
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": f"❌ Non trovo <code>{html.escape(chi)}</code> fra gli "
+                    "iscritti: deve aver aperto Barattolo almeno una volta.",
+            "parse_mode": "HTML"})
+    r = await bot_api("getChat", {"chat_id": gruppo})
+    titolo = ((r or {}).get("result") or {}).get("title") or gruppo
+    io = await bot_api("getMe", {})
+    m = await bot_api("getChatMember", {
+        "chat_id": gruppo,
+        "user_id": ((io or {}).get("result") or {}).get("id") or 0})
+    ruolo = ((m or {}).get("result") or {}).get("status") or ""
+    if not (r and r.get("ok")) or ruolo not in ("administrator", "creator"):
+        motivo = (r or {}).get("description") or (
+            "il bot è nel gruppo ma non è amministratore" if r and r.get("ok")
+            else "nessuna risposta")
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": f"❌ Non posso pubblicare in <code>{html.escape(gruppo)}"
+                    f"</code>.\nTelegram dice: <i>{html.escape(str(motivo))}"
+                    "</i>\n\nIl bot dev'essere amministratore del gruppo.",
+            "parse_mode": "HTML"})
+    imposta_gruppo_influencer(gruppo, int(stanza or 0), codice)
+    await bot_api("sendMessage", {"chat_id": chat,
+        "text": f"✅ Fatto: ogni giorno alle {GRUPPO_INFLUENCER_ORA} il "
+                f"riepilogo degli ordini P2P <b>solo in contanti</b> esce "
+                f"in <b>{html.escape(str(titolo))}</b>"
+                + (f", nell'argomento {html.escape(stanza)}" if stanza else "")
+                + f", col codice invito di @{html.escape(u['username'])} "
+                f"(<code>{codice}</code>) nel link.",
+        "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+
 async def _canale_riepilogo_comando(chat: int, arg: str):
     """Il ramo «/canale riepilogo …»: dove va il post del lunedi'.
 
@@ -25989,6 +26326,8 @@ async def comando_canale(mittente: dict, testo: str):
         return await _canale_vetrina_comando(chat, resto)
     if prima == ["bitcoinpodcast"]:
         return await _canale_bitcoin_podcast_comando(chat, resto)
+    if prima == ["gruppo"]:
+        return await _canale_gruppo_comando(chat, resto)
     if not arg:
         ora = canale_id()
         stato = (f"Adesso scrivo in <code>{html.escape(ora)}</code>."
@@ -26001,6 +26340,13 @@ async def comando_canale(mittente: dict, testo: str):
         stato += ("\nBitcoinPodcast va in <code>"
                   f"{html.escape(btc)}</code>." if btc else
                   "\nBitcoinPodcast è spento.")
+        gi = gruppo_influencer()
+        stato += ("\nIl gruppo dell'influencer (un riepilogo al giorno, "
+                  "solo P2P in contanti) è "
+                  f"<code>{html.escape(gi['chat'])}"
+                  f"{':' + str(gi['stanza']) if gi['stanza'] else ''}</code>, "
+                  f"codice <code>{gi['codice']}</code>." if gi else
+                  "\nIl gruppo dell'influencer è spento.")
         return await bot_api("sendMessage", {"chat_id": chat,
             "text": f"📣 <b>Canale del mercatino</b>\n{stato}\n\n"
                     "Per cambiarlo: <code>/canale @nomecanale</code> "
@@ -26011,7 +26357,9 @@ async def comando_canale(mittente: dict, testo: str):
                     "riepilogo @nomecanale</code> (senza nome, torna "
                     "dove vanno gli annunci).\n"
                     "Per BitcoinPodcast: <code>/canale bitcoinpodcast "
-                    "@nomecanale</code> (senza nome, si spegne).\n\n"
+                    "@nomecanale</code> (senza nome, si spegne).\n"
+                    "Per il gruppo di un influencer: <code>/canale gruppo "
+                    "-100… @username</code> (senza niente, si spegne).\n\n"
                     "⚠️ Il bot dev'essere <b>amministratore</b> del "
                     "canale, o non riuscirà a pubblicare.",
             "parse_mode": "HTML", "reply_markup": tastiera_bot()})
@@ -27837,6 +28185,12 @@ async def gestisci_update(update: dict):
     if (not testo or not mittente.get("id") or mittente.get("is_bot")
             or tipo not in ("private", "group", "supergroup")):
         return
+    # IL GRUPPO DI UN INFLUENCER (30 nov 2026, cantiere jj-gruppo): li' il
+    # bot legge anche quel che non e' un comando, e risponde col tasto
+    # «Pubblicalo su Barattolo» a un annuncio (`annuncio_nel_gruppo_influencer`)
+    if tipo != "private" and not testo.startswith("/") \
+            and _e_gruppo_influencer(msg):
+        return await annuncio_nel_gruppo_influencer(msg, mittente, testo)
     if tipo != "private":
         return await _comando_nel_gruppo(msg, mittente, testo)
     upsert_utente({"id": mittente["id"],
@@ -84650,6 +85004,14 @@ async def orologio_p2p():
                 print(f"⚠️ Canali: giro dei post P2P saltato "
                       f"({type(e).__name__}: {e})", flush=True)
             _P2P_BATTITO["vivo"] = time.time()
+            # IL GRUPPO DI UN INFLUENCER (30 nov 2026): il riepilogo del
+            # giorno, dopo la fotografia che legge; col suo tetto e il suo try
+            try:
+                await asyncio.wait_for(_giro_gruppo_influencer(), P2P_PASSATA_MAX_S)
+            except Exception as e:
+                print(f"⚠️ Gruppo dell'influencer: riepilogo saltato "
+                      f"({type(e).__name__}: {e})", flush=True)
+            _P2P_BATTITO["vivo"] = time.time()
         try:
             await asyncio.wait_for(_giro_attese_p2p(), P2P_PASSATA_MAX_S)
         except asyncio.TimeoutError:
@@ -95211,7 +95573,7 @@ def _dati_riscrivi_post(dati: dict, testo_html: str, rich: str) -> dict:
 
 
 async def _manda_post_canale(dove: str, caption: str, foto: list,
-                             rich: str = "") -> int:
+                             rich: str = "", stanza: int = 0) -> int:
     """Manda UN post in UN canale e torna il suo message_id (0 se non
     e' partito).
 
@@ -95232,11 +95594,16 @@ async def _manda_post_canale(dove: str, caption: str, foto: list,
 
     IL RIPIEGO DI SEMPRE: con la foto il testo vive nella caption, e se
     Telegram non la digerisce (URL irraggiungibile, immagine troppo
-    grande) il post esce come testo invece di non uscire."""
+    grande) il post esce come testo invece di non uscire.
+
+    `stanza` (30 nov 2026, cantiere jj-gruppo): l'argomento di un gruppo
+    a forum, per il gruppo di un influencer che tiene gli annunci in un
+    argomento loro. Zero = nessuno, e la richiesta resta quella di ieri."""
+    nella = {"message_thread_id": int(stanza)} if stanza else {}
     if rich and POST_CANALI_RICH:
         try:
             r = await bot_api("sendRichMessage", {
-                "chat_id": dove,
+                "chat_id": dove, **nella,
                 "rich_message": {"html": _rich_con_foto(rich, foto)}})
         except Exception as e:
             r = {"ok": False, "description": f"eccezione: {e}"}
@@ -95251,10 +95618,10 @@ async def _manda_post_canale(dove: str, caption: str, foto: list,
     if foto:
         r = await bot_api("sendPhoto", {
             "chat_id": dove, "photo": foto[0],
-            "caption": caption, "parse_mode": "HTML"})
+            "caption": caption, "parse_mode": "HTML", **nella})
     if not (r and r.get("ok")):
         r = await bot_api("sendMessage", {
-            "chat_id": dove, "text": caption, "parse_mode": "HTML"})
+            "chat_id": dove, "text": caption, "parse_mode": "HTML", **nella})
     return r["result"]["message_id"] if r and r.get("ok") else 0
 
 

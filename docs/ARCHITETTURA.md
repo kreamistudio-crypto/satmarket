@@ -8438,6 +8438,28 @@
   edit «⌛ Ordine P2P non più disponibile»; «not found» = tolto;
   Telegram muto = la riga resta e si riprova. Righe di oltre 7 giorni
   dimenticate senza toccare il post.
+  IL GRUPPO DI UN INFLUENCER (30 nov 2026, cantiere jj-gruppo): una
+  quarta destinazione, in casa d'altri, accesa da `/canale gruppo
+  <id>[:<argomento>] @username` (riga `gruppo_influencer` in
+  `impostazioni`, JSON con gruppo, argomento e codice invito
+  dell'influencer; giudice `gruppo_influencer()`, una riga storta vale
+  spento). NON un post per ordine: alle `GRUPPO_INFLUENCER_ORA` italiane
+  l'orologio P2P, dopo la fotografia, scrive UN riepilogo degli ordini
+  vivi pagati SOLO in contanti di persona in euro
+  (`ordine_per_gruppo_influencer`, `righe_gruppo_influencer`,
+  `testo_gruppo_influencer`) e toglie quello di ieri; timbro
+  `gruppo_influencer_post` (giorno, message_id, gruppo) scritto PRIMA
+  dell'invio. Nel solo gruppo dell'influencer il campanello passa ciò che
+  non è un comando ad `annuncio_nel_gruppo_influencer`: a un annuncio
+  scritto a mano (`annuncio_contanti_btc`) risponde col tasto
+  «📲 Pubblicalo su Barattolo», una volta al giorno a persona e al più
+  `GRUPPO_INFLUENCER_RISPOSTE_GIORNO` in tutto. Il link è
+  `link_p2p_invito`: `?startapp=p2p_inv_<codice>[_v|_c]`, che la pagina
+  rilegge in `/p2p?invito=<codice>[&pubblica=vendo|compro]` — il codice
+  si applica subito a chi è appena arrivato (`collega_invito`), e
+  `pubblica` apre il foglio di un ordine nuovo col contanti
+  (`apriPubblicaDaLinkP2P`). `_manda_post_canale` sa l'argomento di un
+  forum (`stanza`).
   IL CANALE LO DECIDE IL BOT (ago 2026): `/canale @nome` (o l'id
   numerico) lo cambia da Telegram, `/canale` senza argomenti dice
   quello in uso, `/canale spento` lo spegne. Tabella `impostazioni`

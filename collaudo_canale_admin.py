@@ -216,6 +216,9 @@ def monta(base, canale_id, argomenti, detto, timbri, fatti, coda=""):
          "db": lambda: _Con(), "testo_prezzo": lambda *a: "90.000 sats",
          "riga_link_moderazione": lambda d: "",
          "upsert_utente": lambda u: None, "asyncio": asyncio,
+         # nessun gruppo di un influencer qui (30 nov 2026, jj-gruppo): il
+         # campanello passa i gruppi alla porta dei comandi come ieri
+         "_e_gruppo_influencer": lambda msg: False,
          "GRUPPO_ADMIN_CODA": bool(coda)}
     exec(SRC[i:SRC.index("try:\n    from config import ADMIN_CANALE_ID", i)], S)
     for nome in ("_leggi_gruppo_admin", "gruppo_admin_id", "_posta_gruppo_admin",
