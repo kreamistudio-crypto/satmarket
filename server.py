@@ -24843,6 +24843,11 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
                     "venditore_id=?", (id_telegram, id_nostr))
         con.execute("DELETE FROM estrazioni_partecipanti WHERE tg_id=?",
                     (id_nostr,))
+        # Il biglietto a PAGAMENTO (30 nov 2026): le sue fatture seguono
+        # chi sopravvive, come i pagamenti: sono sats visti, e l'assistenza
+        # deve ritrovarle sotto l'id che resta.
+        con.execute("UPDATE estrazioni_pagamenti SET tg_id=? WHERE tg_id=?",
+                    (id_telegram, id_nostr))
         # IL BARATTOLO CONDIVISO segue l'utente (ago 2026): la PK e' il
         # tg_id, quindi la liturgia dei vicini — se le due meta' hanno
         # condiviso tutt'e due, vince la fotografia della meta' Telegram
@@ -113740,7 +113745,7 @@ async def apri_estrazione(annuncio_id: int, req: Request,
     con.close()
     print(f"🎁 Estrazione #{e['id']} aperta sull'annuncio #{annuncio_id} "
           f"({modo}, {giorni} giorni"
-          f"{f', biglietto {prezzo} sats' if prezzo > 0 else ''})", flush=True)
+          f"{f', biglietto {_fmt_sats(prezzo)} sats' if prezzo > 0 else ''})", flush=True)
     return {"ok": True, "estrazione": v}
 
 
@@ -113893,7 +113898,7 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
     pid = cur.lastrowid
     con.close()
     # il journal: il fatto e la cifra, mai l'indirizzo ne' la fattura
-    print(f"🎟 Biglietto chiesto: estrazione #{e['id']}, {prezzo} sats "
+    print(f"🎟 Biglietto chiesto: estrazione #{e['id']}, {_fmt_sats(prezzo)} sats "
           f"(riga {pid})", flush=True)
     return {"ok": True, "da_pagare": {"id": pid, "invoice": bolt11,
                                       "sats": prezzo}}
@@ -113940,7 +113945,7 @@ async def _racconta_biglietto_fuori_tempo(esito: dict) -> None:
     if not esito.get("nuovo") or esito.get("stato") != "fuori_tempo":
         return
     print(f"⚠️ Biglietto pagato fuori tempo: estrazione "
-          f"#{esito['estrazione_id']}, {esito['sats']} sats, utente "
+          f"#{esito['estrazione_id']}, {_fmt_sats(esito['sats'])} sats, utente "
           f"{esito['tg_id']}", flush=True)
     await notifica(esito["tg_id"],
                    f"⚠️ Il tuo biglietto da {_fmt_sats(esito['sats'])} sats è "
@@ -113984,7 +113989,7 @@ async def esito_biglietto(pagamento_id: int, req: Request,
             await _racconta_biglietto_fuori_tempo(esito)
             if esito.get("nuovo") and p["stato"] == "pagata":
                 print(f"🎟 Biglietto pagato: estrazione "
-                      f"#{p['estrazione_id']}, {p['sats']} sats (riga "
+                      f"#{p['estrazione_id']}, {_fmt_sats(p['sats'])} sats (riga "
                       f"{p['id']})", flush=True)
     con = db()
     e = con.execute("SELECT * FROM estrazioni WHERE id=?",

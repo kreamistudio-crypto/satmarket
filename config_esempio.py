@@ -1041,6 +1041,12 @@ SWAP_MEMPOOL_API = ""
 # sulla prova: e' il blocco pubblico a fare da notaio. In collaudo la
 # catena e' finta e questa riga non si legge.
 ESTRAZIONI_MEMPOOL_API = "https://mempool.space/api"
+# IL BIGLIETTO A PAGAMENTO nelle estrazioni (30 nov 2026): SPENTO di
+# serie per una ragione legale (un'estrazione col biglietto pagato e' una
+# lotteria): si accende SOLO dopo il parere legale. I sats vanno dritti al
+# Lightning address di chi regala; il tetto del biglietto e' in sats.
+ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
+ESTRAZIONE_BIGLIETTO_MAX_SATS = 100_000
 # IL CAMBIO LIBERO (27 ott 2026, cantiere cambio-libero, decisione di
 # Andrea): dalla pagina «Cambio» chi passa il cancello cambia i SUOI sats
 # senza un ordine di mezzo — Lightning -> il suo indirizzo bitcoin (e,

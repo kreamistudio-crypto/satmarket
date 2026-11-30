@@ -159414,7 +159414,12 @@ def prove_freni():
            # la Caccia a Tappo (17 nov 2026): 60 occhiate all'ora (un
            # giorno ne da' al piu' 15: e' il freno di chi martella la
            # rotta, non di chi gioca) e 40 gesti all'ora fra bottega e zaino
-           "tappo_guarda": (60, 3600), "tappo_oggetto": (40, 3600)}, F)
+           "tappo_guarda": (60, 3600), "tappo_oggetto": (40, 3600),
+           # il biglietto a pagamento delle estrazioni (30 nov 2026, spento
+           # di serie): 20 fatture all'ora per persona (ognuna e' una GET al
+           # wallet di chi regala) e il battito di LUD-21 come la mancia
+           "estrazione_biglietto": (20, 3600),
+           "estrazione_biglietto_guarda": (240, 3600)}, F)
     prova("...e cinque ordini «creato» vivi per compratore", 5, amb["MAX_ORDINI_CREATO"])
 
     # --- il secchio, con l'orologio di cartone ----------------------------
@@ -179023,7 +179028,11 @@ def prove_esauriti_eliminabili():
                "SQL_NON_ANNULLATA_PAGATA": "COALESCE(pagata_da_annullata_il,0)=0",
                "_puntate_attive_salde": lambda *a: 0,
                "ritira_da_nostr": _ritira, "promo_rimuovi": _ritira,
-               "asyncio": asyncio, "time": time}
+               "asyncio": asyncio, "time": time,
+               # (30 nov 2026) il biglietto a pagamento delle estrazioni ha
+               # la sua guardia e le sue prove (`collaudo_estrazioni`): qui
+               # nessun annuncio e' in palio
+               "guardia_estrazione_pagata": lambda *a: None}
         exec(pezzo("_ordini_vivi_annuncio"), amb)
         # (21 nov 2026) chi arriva da un negozio collegato si esclude
         exec(pezzo("dal_negozio_collegato"), amb)
@@ -180841,9 +180850,11 @@ def prove_apri_nel_wallet():
     # (17 nov 2026 sera) l'ottavo e' quello della cauzione del contanti on-chain
     # (20 nov 2026 sera, wallet-da-telegram) il decimo non e' un lancio: e'
     # il link messo nel frammento della paginetta (`apriDalBrowser`)
-    prova("nessun flusso lancia `lightning:` da solo dopo una fetch: lo schema sta nella porta, negli otto QR, "
+    # (30 nov 2026, estrazioni) il nono QR e' quello del biglietto a
+    # pagamento di un'estrazione (`estrPagaQr`)
+    prova("nessun flusso lancia `lightning:` da solo dopo una fetch: lo schema sta nella porta, nei nove QR, "
           "nel Riprova e nella paginetta del browser, e in nessuna navigazione da script",
-          [0, 10, 1],
+          [0, 11, 1],
           [len([l for l in mini.splitlines()
                 if re.search(r"""location(\.href)?\s*=\s*['"`]lightning:""", l)]),
            mini.count("('lightning:' + "), mini.count("apriDalBrowser('lightning:' + bolt11)")])
@@ -190137,8 +190148,10 @@ def prove_canale_admin():
           # (30 nov 2026) l'attesa del link di pagamento col «⛔ Ferma»
           # (`_ai_moderatori`, nato il 29 nov), passata da notifica_admin:
           # nella moderazione
+          # (30 nov 2026, estrazioni) il biglietto a pagamento pagato a
+          # lista ferma (il rimborso tocca a chi regala): nella moderazione
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 41,
-           "liquidita": 5, "moderazione": 30, "riepiloghi": 31}, per_stanza)
+           "liquidita": 5, "moderazione": 31, "riepiloghi": 31}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -190176,7 +190189,7 @@ def prove_canale_admin():
                                               "avvisa_profilo_mio",
                                               "_avvisa_ponte", "_avvisa_liquidita")))
     prova("IL NUMERO: 79 punti da cui nasceva un avviso da admin prima, "
-          "130 adesso (in piu' ci sono la ronda dei relay di Mostro, le "
+          "131 adesso (in piu' ci sono la ronda dei relay di Mostro, le "
           "spese di spedizione ferme, la fattura annullata pagata, la "
           "ronda dei relay Nostr, il cassetto dei file della chat, la "
           "quota arrivata su swap@, l'unione degli account dal web, il "
@@ -190210,7 +190223,8 @@ def prove_canale_admin():
           "o torna, e il certificato vicino alla scadenza; e lo zap "
           "generoso col comando del premio; dal 26 nov la richiesta nuova "
           "di «Cerco»; dal 29 nov l'attesa del link di pagamento col "
-          "«⛔ Ferma»)", 130,
+          "«⛔ Ferma»; dal 30 nov il biglietto di un'estrazione pagato a "
+          "lista ferma)", 131,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -207815,9 +207829,16 @@ def prove_mancia_venditore():
     # (15 nov 2026) ...e la cassa in negozio, che sa «pagato» allo
     # stesso modo: gli incassi restano senza. (17 nov 2026) ...e lo zap
     # delle raccolte, che e' il motore della mancia: la sua prova e'
-    # `prove_raccolte`
-    prova("l'extra di LUD-21 lo passano solo la mancia, le raccolte e la cassa", True,
-          sum("extra" in r for r in chiamanti) == 3
+    # `prove_raccolte`. (30 nov 2026) ...e il biglietto a pagamento delle
+    # estrazioni, col motore della mancia: la prova di LUD-21 all'apertura
+    # e la fattura del biglietto (le sue prove: `collaudo_estrazioni`)
+    prova("l'extra di LUD-21 lo passano solo la mancia, le raccolte, la cassa "
+          "e il biglietto delle estrazioni", True,
+          sum("extra" in r for r in chiamanti) == 5
+          and any("prova = await invoice_da_ln_address(ln, prezzo, extra)" in r
+                  for r in chiamanti)
+          and any("bolt11 = await invoice_da_ln_address(ln, prezzo, extra)" in r
+                  for r in chiamanti)
           and any("invoice_da_ln_address(ln, sats, extra)" in r
                   for r in chiamanti)
           and any("invoice_da_ln_address(ln, int(v[\"sats\"]), extra)" in r

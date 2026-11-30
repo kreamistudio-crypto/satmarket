@@ -97528,3 +97528,8 @@ PERCHÉ: Andrea, prima della promozione: «link QR deve essere spento di serie p
 DECISO: `LINK_PAGAMENTO = False` nel codice (`server.py`) e in `config_esempio.py`. La leva spegne tutto insieme: il tasto «🔗 Link e QR di pagamento» e le 72 ore ai venditori nuovi sugli ordini pagati col giroconto (come prima del cantiere link-pagamento). Si accende con `LINK_PAGAMENTO = True` nel config.
 PROVATO: `prove_link_pagamento` 28/0 (le prove del tasto e delle attese girano già con la leva accesa nel loro ambiente); controprova: rimesso True in `server.py` → la prova della leva diventa rossa.
 RESTA: le questioni da risolvere prima di accenderla (le decide Andrea).
+## Le sentinelle della suite dopo il biglietto a pagamento (30 nov 2026, promozione)
+PERCHÉ: alla promozione la suite severa su develop aveva 9 rossi nuovi (verdi su main), tutti da «Il biglietto a pagamento nelle estrazioni» (602761c0), spinto senza la suite intera.
+DECISO: (1) `esegui_fusione` porta anche `estrazioni_pagamenti` a chi sopravvive; (2) le quattro righe di journal del biglietto passano da `_fmt_sats`; (3) la riga che spiega il prezzo del biglietto in `--ink-soft` (non è un dato); (4) `ESTRAZIONI_BIGLIETTO_A_PAGAMENTO` (False) e `ESTRAZIONE_BIGLIETTO_MAX_SATS` dichiarate in `config_esempio.py`; (5) prove aggiornate coi numeri nuovi e il loro perché: freni `estrazione_biglietto` 20/ora e `estrazione_biglietto_guarda` 240/ora, il nono QR `estrPagaQr`, l'avviso del biglietto pagato a lista ferma (moderazione 31, totale 131), l'extra di LUD-21 anche nel biglietto (5 chiamate), la guardia del biglietto finta in `prove_esauriti_eliminabili`.
+PROVATO: le dieci sezioni toccate 559/0; prima della cura le stesse erano rosse (controprova naturale).
+RESTA: niente.
