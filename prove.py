@@ -208514,6 +208514,47 @@ def prove_richieste():
           'id="cercoShare"' in mini[mini.index('<div class="view" id="view-cerco">'):
                                     mini.index('<div class="cerco-modulo">')]
           and 'onclick="condividiCerco()"' in mini)
+    # (30 nov 2026, dal campo) nella pagina «Cerco» il + della barra e'
+    # «Chiedi» e pubblica la richiesta: chi voleva chiedere aveva toccato
+    # «＋ Vendi» e pubblicato un annuncio normale
+    _fn = lambda firma: pezzo_js(mini, firma, "\n}\n") + "\n}\n"
+    _js = ("let fatti = [], classi = new Set(), p2pPiuGestoAt = -1e9;\n"
+           "const performance = {now: () => 1e6};\n"
+           "const document = {body: {classList: {contains: c => classi.has(c)}}};\n"
+           "const matchMedia = () => ({matches: true});\n"
+           "const campo = {value: '', scrollIntoView(){ fatti.push('scroll'); }, focus(){ fatti.push('focus'); }};\n"
+           "const el = id => id === 'cercoTesto' ? campo : null;\n"
+           "function inviaRichiesta(){ fatti.push('invia'); }\n"
+           "function libroDaPiuP2P(){ fatti.push('libro'); }\n"
+           "function apriNuovoOrdineP2P(){ fatti.push('p2p'); }\n"
+           "const apriSceltaPubblicaP2P = () => false;\n"
+           "function apriMorfoVendi(){ fatti.push('vendi'); return true; }\n"
+           "function go(v){ fatti.push('go:' + v); }\n"
+           + _fn("function piuNeutroP2P(){") + _fn("function toccaPiu(){")
+           + _fn("function chiediDaPiu(){") +
+           "const R = {};\n"
+           "classi = new Set(['nav-cerco']); toccaPiu(); R.vuoto = fatti; fatti = [];\n"
+           "campo.value = 'buono Amazon'; toccaPiu(); R.pieno = fatti; fatti = [];\n"
+           "classi = new Set(); toccaPiu(); R.fuori = fatti; fatti = [];\n"
+           "classi = new Set(['nav-p2p']); toccaPiu(); R.libro = fatti;\n"
+           "console.log(JSON.stringify(R));\n")
+    _r = _node_banco(_js)
+    if _r is None:
+        salta("il + «Chiedi» di «Cerco» in node", "node non c'e'")
+    else:
+        prova("Cerco: il + pubblica la richiesta (a campo vuoto riporta al campo), "
+              "fuori resta Vendi e nel libro resta il P2P",
+              [["scroll", "focus", "invia"], ["invia"], ["vendi"], ["p2p"]],
+              [_r.get("vuoto"), _r.get("pieno"), _r.get("fuori"), _r.get("libro")])
+    _go = pezzo_js(mini, "function go(view){", "\n}\n")
+    prova("...la classe la scrive go() dalla vista, e l'etichetta «Chiedi» si "
+          "accende solo li'",
+          [True, True, True, True, False],
+          ["classList.toggle('nav-cerco', view === 'cerco')" in _go,
+           "view === 'cerco' ? 'Chiedilo a tutti' : 'Vendi un oggetto'" in _go,
+           '<span class="eti-cerco">Chiedi</span>' in mini,
+           "body.nav-cerco nav button.sell .eti-cerco{visibility:visible;opacity:1;" in mini,
+           'class="eti eti-cerco"' in mini])
     # (25 nov 2026 sera) i due riquadri restano anche senza occasioni
     prova("Offerte e Sconti sempre in vista, fuori dal barattolo", True,
           "const vive = vistaBarattolo ? [] : OCCASIONI;" in mini)
