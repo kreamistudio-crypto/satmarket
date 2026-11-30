@@ -1869,12 +1869,17 @@
      card-estrazioni, Andrea: «prolunga un po' il colore arancione verso
      sinistra, così quella card è un po' più visibile»): un alone caldo
      sopra il disegno, in «screen» (schiarisce e scalda il bruno, sul
-     megafono gia' chiaro quasi non si vede), che sfuma prima del titolo.
+     megafono gia' chiaro quasi non si vede), che sfuma prima del titolo
+     e si ferma prima delle etichette, che restano marroni.
      Scelto fra tre prove: la fascia lineare faceva una riga. */
   #occasioniBanner .occ-cerco .cerco-fondo::after{content:'';position:absolute;
     inset:0;pointer-events:none;mix-blend-mode:screen;
     background:radial-gradient(ellipse 34% 110% at 50% 60%,
-      rgba(229,118,40,.75),rgba(229,118,40,.3) 50%,rgba(229,118,40,0) 100%)}
+      rgba(229,118,40,.75),rgba(229,118,40,.3) 50%,rgba(229,118,40,0) 100%);
+    /* si ferma PRIMA delle etichette (Andrea: «quelle devono avere lo
+       sfondo originale, cioè marrone»): le loro figure nascono al 49% */
+    -webkit-mask-image:linear-gradient(90deg,#000 40%,transparent 49%);
+    mask-image:linear-gradient(90deg,#000 40%,transparent 49%)}
   /* L'ETICHETTA CHE ESCE (Andrea: «quella superiore falla uscire proprio
      fuori»): la stessa etichetta del disegno, ritagliata, nello stesso
      punto — e quel che sta dentro il riquadro combacia col disegno, quel
