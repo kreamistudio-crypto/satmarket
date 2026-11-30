@@ -39237,3 +39237,14 @@ il foglio `estrazioneSheet`).
   vivo o annulla l'ordine del mercatino; il rilascio verso il venditore
   è `senza_resto` e il resto va al venditore (`resto_al_venditore`, solo
   nella proposta, mai nel cambio in Lightning). Leva `VIA_EURO_ONCHAIN`.
+
+- LA SCOPA DEI RECAPITI ON-CHAIN (30 nov 2026, cantiere recapito-onchain):
+  `pulisci_recapiti_onchain`, nell'orologio dei dieci minuti accanto a
+  `pulisci_indirizzi`, svuota `p2p_onchain_ordini.recapito` (timbro
+  `recapito_purgato_il`) e cancella le righe di
+  `p2p_onchain_recapiti_storia` degli scambi CHIUSI
+  (`P2P_ONCHAIN_STATI_CHIUSI`): subito senza disputa, dopo
+  `P2P_ONCHAIN_RECAPITO_GIORNI_DISPUTA` (30) giorni da `chiuso_il` se
+  `disputa_il` c'è. `secure_delete` acceso sulla sua connessione: il
+  backup atomico copia anche le pagine libere. `cancella_account` svuota
+  anche lo storico. Il recapito del P2P Lightning non passa dal server.

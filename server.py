@@ -97695,6 +97695,71 @@ def pulisci_indirizzi():
         print(f"⚠️ Pulizia indirizzi saltata: {e}")
 
 
+# (30 nov 2026, cantiere recapito-onchain) i giorni che il recapito di uno
+# scambio on-chain chiuso DOPO UNA DISPUTA resta per il moderatore
+P2P_ONCHAIN_RECAPITO_GIORNI_DISPUTA = 30
+
+
+def pulisci_recapiti_onchain():
+    """LA SCOPA DEI RECAPITI ON-CHAIN (30 nov 2026, decisione di Andrea):
+    il recapito dello scambio P2P on-chain — l'IBAN, l'indirizzo USDT o
+    della moneta, l'appuntamento del contanti — e i recapiti che chi
+    vende aveva sostituito (`p2p_onchain_recapiti_storia`) vivono quanto
+    lo scambio e poi spariscono. Prima restavano in chiaro per sempre in
+    `satmarket.db`, e quindi in ogni backup. E' la stessa promessa di
+    `pulisci_indirizzi`, su un'altra tabella: una funzione sua perche'
+    la riga, gli stati e la disputa sono altri.
+
+    DUE VELOCITA':
+    - scambio chiuso SENZA disputa: al primo giro dell'orologio. Gli
+      euro sono partiti o non partiranno piu', il recapito non serve;
+    - scambio chiuso DOPO una disputa (`disputa_il` resta per sempre):
+      P2P_ONCHAIN_RECAPITO_GIORNI_DISPUTA dalla chiusura, perche' una
+      contestazione sul bonifico si guarda con l'IBAN davanti.
+    L'ancora e' `chiuso_il` (o `aggiornato` su una riga che non l'ha).
+
+    LE RIGHE DA NON AMMORBIDIRE, le stesse di `pulisci_indirizzi`:
+    1) la guardia `recapito<>''`: senza, l'UPDATE riscriverebbe ogni
+       scambio chiuso a ogni giro e timbrerebbe `recapito_purgato_il`
+       anche dove un recapito non c'e' mai stato;
+    2) `aggiornato` NON si tocca (ancora di promemoria e finestre);
+    3) solo gli stati CHIUSI (`P2P_ONCHAIN_STATI_CHIUSI`, assorbenti:
+       nessuna strada riporta uno scambio chiuso in vita). La rinascita
+       nel libro copia il recapito dalla riga letta PRIMA della chiusura,
+       quindi la scopa non le porta via niente.
+
+    `secure_delete`: senza, sqlite lascia i byte vecchi nelle pagine
+    libere e il backup atomico li copierebbe lo stesso. Legge e cancella,
+    mai un sat."""
+    adesso = int(time.time())
+    try:
+        con = _p2p_onchain_db()
+        try:
+            con.execute("PRAGMA secure_delete = ON")
+            stati = ",".join(f"'{x}'" for x in P2P_ONCHAIN_STATI_CHIUSI)
+            chiusi = (f"stato IN ({stati}) "
+                      "AND (COALESCE(disputa_il,0)=0 OR "
+                      "COALESCE(NULLIF(chiuso_il,0), aggiornato) < ?)")
+            soglia = adesso - P2P_ONCHAIN_RECAPITO_GIORNI_DISPUTA * 86400
+            n = con.execute(
+                "UPDATE p2p_onchain_ordini SET recapito='', recapito_purgato_il=? "
+                "WHERE recapito<>'' AND " + chiusi, (adesso, soglia)).rowcount
+            vecchi = 0
+            if _colonne_di(con, "p2p_onchain_recapiti_storia"):
+                vecchi = con.execute(
+                    "DELETE FROM p2p_onchain_recapiti_storia WHERE ordine_id IN "
+                    "(SELECT id FROM p2p_onchain_ordini WHERE " + chiusi + ")",
+                    (soglia,)).rowcount
+            con.commit()
+        finally:
+            con.close()
+        if n or vecchi:
+            print(f"📮 Recapiti on-chain cancellati: {n} a scambio chiuso, "
+                  f"{vecchi} dallo storico", flush=True)
+    except Exception as e:
+        print(f"⚠️ Pulizia recapiti on-chain saltata: {e}")
+
+
 def pulisci_presenze_p2p():
     """La scopa delle prove d'incontro del contanti (30 set 2026),
     chiamata dall'orologio: le posizioni si scordano dopo
@@ -115364,6 +115429,12 @@ async def orologio():
         except Exception as e:
             print(f"⚠️ Pulizia indirizzi saltata: {e}")
         try:
+            # (30 nov 2026) la stessa promessa per il recapito dello
+            # scambio P2P on-chain: l'IBAN non sopravvive allo scambio
+            pulisci_recapiti_onchain()
+        except Exception as e:
+            print(f"⚠️ Pulizia recapiti on-chain saltata: {e}")
+        try:
             # le posizioni delle prove d'incontro del contanti (30 set
             # 2026): vita corta anche se la chiusura non e' mai arrivata
             pulisci_presenze_p2p()
@@ -124590,7 +124661,12 @@ def _p2p_onchain_prepara(con):
                       # on-chain del MERCATINO (`onchain_ordini.id`) che
                       # questo scambio paga per chi non ha sats (0 = uno
                       # scambio di sempre). L'incasso e' il SUO indirizzo
-                      ("via_euro_ordine", "INTEGER DEFAULT 0")):
+                      ("via_euro_ordine", "INTEGER DEFAULT 0"),
+                      # 30 nov 2026, cantiere recapito-onchain: quando la
+                      # scopa ha cancellato il recapito a scambio chiuso
+                      # (0 = mai). Rende la promessa verificabile, come
+                      # `ordini.indirizzo_purgato_il`: `pulisci_recapiti_onchain`
+                      ("recapito_purgato_il", "INTEGER DEFAULT 0")):
         if col not in gia:
             con.execute(f"ALTER TABLE p2p_onchain_ordini ADD COLUMN {col} {tipo}")
     # (19 nov 2026, recapito-nel-tempo) gli scambi gia' depositati senza
@@ -139378,6 +139454,12 @@ def esegui_cancellazione(tg_id: int) -> dict:
         if "recapito" in _colonne_di(con, "p2p_onchain_ordini"):
             con.execute("UPDATE p2p_onchain_ordini SET recapito='' WHERE "
                         "maker_id=? OR taker_id=?", (tg, tg))
+            # (30 nov 2026, cantiere recapito-onchain) ...e i recapiti che
+            # aveva sostituito: lo storico prima restava per sempre
+            if _colonne_di(con, "p2p_onchain_recapiti_storia"):
+                con.execute("DELETE FROM p2p_onchain_recapiti_storia WHERE "
+                            "ordine_id IN (SELECT id FROM p2p_onchain_ordini "
+                            "WHERE maker_id=? OR taker_id=?)", (tg, tg))
         # --- LA REPUTAZIONE SU NOSTR: si ritira dopo, coi suoi dati
         rep = con.execute("SELECT pubkey, evento_id FROM nostr_reputazione "
                           "WHERE tg_id=?", (tg,)).fetchone()
