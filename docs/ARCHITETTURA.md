@@ -2853,6 +2853,14 @@
   Il client (`effettiScoprireHTML`) disegna codice, riflesso, linea e
   polvere tutti in CSS; riflesso e linea solo al primo disegno della card
   in un'apertura, la linea solo dove c'e' @property.
+  Dal 30 nov 2026 (Jj) `effetti` puo' dire anche `"cade": "contanti"`:
+  stessa maschera, al posto delle cifre 12 banconote CSS che scendono
+  dondolando (`.sc-fx-contanti`); qualunque altra parola torna al codice.
+  IL TASTO «ENTRA» SULLA CARD (30 nov 2026): la busta porta `entra`
+  solo se la pagina ha `entra_sulla_card: True` nel catalogo (oggi solo
+  Jj), oltre ai patti di `entra_della_pagina` (pubblicata, foto con
+  `bottone: True`, link di Telegram); il client lo disegna piccolo in
+  fondo a sinistra e il suo tocco non apre la pagina.
   IL DISEGNO SI MUOVE, LA CARD NO (decisione di Andrea in TRE tempi,
   e vanno tenuti tutti: prima il dondolio alla mascotte della card
   intera, ROVESCIATO un'ora dopo — il bottone resta FERMO, bersaglio

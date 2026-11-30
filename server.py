@@ -4372,7 +4372,13 @@ def sponsorizzati_pubblici(con, adesso: int | None = None) -> list:
             # grossa?»): link e scritta della foto col `bottone: True`,
             # dallo stesso giudice del redirect `/vai/` (pagina
             # pubblicata, link di Telegram). Senza, la card resta com'era.
-            link = entra_della_pagina(s)
+            # ...MA SOLO PER LA PAGINA CHE LO CHIEDE (30 nov 2026): il
+            # tasto sulla card e' stato tolto a BitcoinLabs il 26 nov
+            # («alla fine non mi piace lì») e rimesso per Jj («voglio un
+            # tasto dentro quella card»): `entra_sulla_card: True` nel
+            # catalogo, e senza la busta non lo porta proprio.
+            link = (entra_della_pagina(s)
+                    if r.get("entra_sulla_card") is True else "")
             b = next((x for x in (r.get("blocchi") or [])
                       if isinstance(x, dict) and x.get("t") == "foto"
                       and x.get("bottone") is True), None) if link else None
@@ -132124,6 +132130,11 @@ def effetti_della_card(slug: str) -> dict:
     if not os.path.exists(os.path.join("assets", "scoprire",
                                        slug + "-codice.webp")):
         return {}
+    # COSA CADE DIETRO LE SCRITTE (30 nov 2026, AndreAI per Jj: «al posto
+    # del codice cadono i contanti»): di serie le cifre, e una sola
+    # parola in piu' dal catalogo; tutto il resto si ignora
+    if fx.get("cade") == "contanti":
+        return {"riflesso": list(z), "cade": "contanti"}
     return {"riflesso": list(z)}
 
 

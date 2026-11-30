@@ -56443,17 +56443,23 @@ def prove_racconti_bozza():
     prova("la card dello spazio porta il bottone solo dal giudice del "
           "redirect (pagina pubblicata, link di Telegram)",
           (True, True),
-          ("link = entra_della_pagina(s)" in _spp,
+          ('link = (entra_della_pagina(s)\n                    if r.get("entra_sulla_card") is True else "")' in _spp,
            'voce["entra"] = {"link": link, "testo": b["link_testo"]}' in _spp))
     # (tolto a destra, «troppo invasivo», rimesso in fondo a sinistra, e
-    # TOLTO di nuovo: «alla fine non mi piace lì». Resta su pagina e corsi)
-    prova("...la card grande NON disegna il bottone (Andrea: «non mi piace lì»)",
-          (False, False, False, True, False),
-          ("s.entra" in mini,
-           "bottoneEntra(v.entra.link" in mini,
-           'class="sc-entra"' in mini,
-           "${quadra}${v.logo ?" in mini,
-           ".scoprire-card .sc-entra{" in mini))
+    # TOLTO di nuovo a BitcoinLabs: «alla fine non mi piace lì». Rimesso
+    # il 30 nov SOLO per la pagina che lo chiede: Jj, «voglio un tasto
+    # dentro quella card»)
+    prova("...la card grande lo disegna col bottone di sempre (contato), in "
+          "fondo a sinistra, e il suo tocco non apre la pagina",
+          (True, True, True, True, True),
+          ("entra: (!casa && s.entra && typeof s.entra === 'object') ? s.entra : null," in mini,
+           "bottoneEntra(v.entra.link, v.entra.testo, v.slug)" in mini,
+           '<span class="sc-entra" onclick="event.stopPropagation()"' in mini,
+           "${quadra}${entra}${v.logo ?" in mini,
+           ".scoprire-card .sc-entra{position:absolute;left:5.4%;bottom:7px;z-index:3}" in mini))
+    prova("...ma solo le pagine che lo chiedono: Jj sì, BitcoinLabs no",
+          ["jj-bitcoin"], sorted(sl for sl, r in CAT.items()
+                                 if r.get("entra_sulla_card") is True))
     # GLI EFFETTI DELLA CARD GRANDE (27 nov 2026, AndreAI, dopo sei prove
     # in video): codice dietro le scritte, riflesso una volta, linea che
     # sale dal basso e sfuma in polvere
@@ -56462,20 +56468,30 @@ def prove_racconti_bozza():
         "storta": {"effetti": {"riflesso": [66, 12, 28]}},
         "fuori": {"effetti": {"riflesso": [66, 12, 28, 170]}},
         "testo": {"effetti": {"riflesso": ["66", 12, 28, 70]}},
+        "soldi": {"effetti": {"riflesso": [66, 12, 28, 70], "cade": "contanti"}},
+        "strano": {"effetti": {"riflesso": [66, 12, 28, 70], "cade": "<b>"}},
         "senza": {}}}
     exec(pezzo("effetti_della_card"), _efx)
     _fx_file = os.path.join("assets", "scoprire", "con-codice.webp")
     _fx_c = _efx["effetti_della_card"]
     _fx_senza_file = _fx_c("con")
-    open(_fx_file, "wb").close()
+    _fx_ff = [os.path.join("assets", "scoprire", x + "-codice.webp") for x in ("soldi", "strano")]
+    for _f in [_fx_file] + _fx_ff:
+        open(_f, "wb").close()
     try:
         _fx_esiti = [_fx_c(x) for x in ("con", "storta", "fuori", "testo", "senza", "boh")]
+        _fx_soldi = [_fx_c("soldi"), _fx_c("strano")]
     finally:
-        os.remove(_fx_file)
+        for _f in [_fx_file] + _fx_ff:
+            os.remove(_f)
     prova("gli effetti escono solo con la zona del riflesso in forma E col "
           "file della maschera del codice",
           ({}, [{"riflesso": [66, 12, 28, 70]}, {}, {}, {}, {}, {}]),
           (_fx_senza_file, _fx_esiti))
+    prova("...e al posto del codice i contanti solo con la parola giusta "
+          "(30 nov 2026, Jj); una parola strana torna al codice",
+          [{"riflesso": [66, 12, 28, 70], "cade": "contanti"}, {"riflesso": [66, 12, 28, 70]}],
+          _fx_soldi)
     prova("...la busta dello spazio li porta, e la maschera si serve solo "
           "a pagina pubblicata col banner e con gli effetti",
           (True, True, True),
@@ -56501,6 +56517,9 @@ console.log(JSON.stringify({
   senzaProp: [conta(senzaProp, 'sc-fx-codice'), conta(senzaProp, 'sc-fx-riflesso'), conta(senzaProp, 'sc-fx-linea')],
   maschera: uno.includes("url('/assets/scoprire/xx-codice.webp')"),
   storto: effettiScoprireHTML({id: 'zz', slug: "xx');a", effetti: {riflesso: [1, 2, 3, 4]}}),
+  soldi: (() => { const h = effettiScoprireHTML({id: 'ss', slug: 'ss', effetti: effettiValidi({riflesso: [1, 2, 3, 4], cade: 'contanti'})});
+    return [h.includes('class="sc-fx-codice sc-fx-contanti"'), (h.match(/<i style=/g) || []).length, /[01]<br>/.test(h)]; })(),
+  cadeStrano: effettiValidi({riflesso: [1, 2, 3, 4], cade: '<b>'}),
   vuota: effettiScoprireHTML({id: 'zz', slug: 'xx'})}));""")
     _fxo = subprocess.run(["node", "-e", "globalThis.window = {CSS: {registerProperty(){}}}; globalThis.CSS = window.CSS;\n" + _fxjs],
                           capture_output=True, text=True, timeout=30)
@@ -56514,7 +56533,8 @@ console.log(JSON.stringify({
           "senza @property niente linea; uno slug storto niente di niente",
           {"valide": [None, None, None, None, {"riflesso": [0, 0, 100, 100]}],
            "uno": [1, 1, 1, 55], "due": [1, 0, 0, 0], "senzaProp": [1, 1, 0],
-           "maschera": True, "storto": "", "vuota": ""}, _fxr)
+           "maschera": True, "storto": "", "vuota": "",
+           "soldi": [True, 12, False], "cadeStrano": {"riflesso": [1, 2, 3, 4]}}, _fxr)
     # PRIMA DI COMPRARE, LA COMUNITA' (27 nov 2026, AndreAI): il foglio
     # prima della pagina d'acquisto, sugli annunci col bottone «Entra»
     _ap = pezzo_js(mini, "function apriAcquisto(l, dopoComunita){", "\n}\n")

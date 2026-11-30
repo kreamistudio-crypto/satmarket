@@ -723,19 +723,28 @@ RACCONTI_NEGOZI = {
         "negozio": "",
         "collega_dal_pannello": True,
         "emoji": "🤝",
-        "titolo": "JJ · Bitcoin, vicino a te",
+        "titolo": "Jj · Bitcoin, vicino a te",
         "in_breve": "Bitcoin in contanti, vicino a te",
-        "sottotitolo": ("Scambia bitcoin in contanti con JJ, di persona, col "
+        "sottotitolo": ("Scambia bitcoin in contanti con Jj, di persona, col "
                         "P2P di Barattolo."),
-        "intro": ("JJ gestisce un gruppo Telegram privato con più di 1.400 "
+        "intro": ("Jj gestisce un gruppo Telegram privato con più di 1.400 "
                   "iscritti, dove si scambiano bitcoin in contanti, di "
                   "persona. Ora i suoi scambi passano dal P2P di Barattolo: "
                   "qui sotto trovi i suoi ordini aperti."),
         "foto": True, "logo": False, "banner": True,
         # la foto del quadrato in home (assets/racconti/<slug>-3.webp)
         "quadro": 3,
+        # IL TASTO SULLA CARD IN HOME (30 nov 2026, AndreAI: «voglio un
+        # tasto dentro quella card che porti dentro al gruppo»): solo qui,
+        # la card di BitcoinLabs resta senza (tolto il 26 nov)
+        "entra_sulla_card": True,
+        # I CONTANTI CHE CADONO (30 nov 2026, AndreAI: «simile a quella di
+        # Bitcoin Labs, solo che al posto del codice cadono i contanti»):
+        # stessa maschera (assets/scoprire/jj-bitcoin-codice.webp), stesso
+        # riflesso, al posto delle cifre le banconote
+        "effetti": {"riflesso": [52, 30, 40, 55], "cade": "contanti"},
         "blocchi": [
-            {"t": "punti", "h": "PERCHÉ SCAMBIARE CON JJ SU BARATTOLO", "voci": [
+            {"t": "punti", "h": "PERCHÉ SCAMBIARE CON Jj SU BARATTOLO", "voci": [
                 {"e": "🔒", "h": "I sats restano bloccati fino alla fine",
                  "p": "Finché chi vende non ha ricevuto i contanti, i sats restano bloccati sul Lightning."},
                 {"e": "💶", "h": "Contanti, di persona",
@@ -747,8 +756,8 @@ RACCONTI_NEGOZI = {
             ]},
             {"t": "foto", "n": 1, "etichetta": "tutta Italia",
              "alt": "L'Italia di notte, con le città collegate"},
-            {"t": "testo", "h": "CHI È JJ",
-             "p": ("JJ gestisce il gruppo Telegram «Compra / vendita ₿itcoin "
+            {"t": "testo", "h": "CHI È Jj",
+             "p": ("Jj gestisce il gruppo Telegram «Compra / vendita ₿itcoin "
                    "& CRYPTO», dove più di 1.400 persone si scambiano "
                    "bitcoin, coi feedback di ognuno in un canale pubblico. "
                    "Su Barattolo porta gli stessi scambi, con i sats bloccati "
@@ -771,9 +780,13 @@ RACCONTI_NEGOZI = {
             {"t": "foto", "n": 3, "etichetta": "il gruppo",
              "alt": "Un mercato dei fiori davanti a una chiesa, in un quadro dell'Ottocento",
              "link": "https://t.me/+DJW8nm1B0xRlMTNk",
-             "link_testo": "Entra nel gruppo di JJ"},
+             "link_testo": "Entra nel gruppo di Jj",
+             # il bottone vero, anche in alto e sulla card in home
+             # (30 nov 2026, AndreAI: «il tasto deve essere presente
+             # assolutamente nella descrizione»)
+             "bottone": True},
             {"t": "firma", "h": "La libertà di Bitcoin, più vicina a te.",
-             "p": "JJ"},
+             "p": "Jj"},
         ],
     },
 }

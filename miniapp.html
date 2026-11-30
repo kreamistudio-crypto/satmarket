@@ -1981,6 +1981,21 @@
     font:600 7px/8px ui-monospace,Menlo,Consolas,monospace;
     animation:scFxCade linear infinite}
   @keyframes scFxCade{from{transform:translateY(0)}to{transform:translateY(200%)}}
+  /* ...O I CONTANTI (30 nov 2026, AndreAI per la card di Jj: «al posto
+     del codice cadono i contanti»): la stessa maschera e la stessa
+     caduta, ma ogni colonna porta UNA banconota arancio, quella da 50,
+     che ondeggia e si gira scendendo come un foglio vero */
+  .sc-fx-codice.sc-fx-contanti b{top:-14%;height:100%;animation-name:scFxPiove}
+  @keyframes scFxPiove{from{transform:translateY(0)}to{transform:translateY(116%)}}
+  .sc-fx-contanti i{position:absolute;left:0;top:0;width:100%;aspect-ratio:2/1;
+    border-radius:1.5px;background:linear-gradient(135deg,#F7BE7A 0%,#E58A3A 45%,#BF6420 100%);
+    box-shadow:inset 0 0 0 1px rgba(255,236,205,.6),0 1px 3px rgba(0,0,0,.4);
+    animation:scFxOndeggia ease-in-out infinite alternate}
+  .sc-fx-contanti i::after{content:'€';position:absolute;inset:0;display:flex;
+    align-items:center;justify-content:center;font:800 7px/1 system-ui,sans-serif;
+    color:rgba(255,247,232,.9)}
+  @keyframes scFxOndeggia{from{transform:translateX(-35%) rotate(-26deg) rotateX(0deg)}
+    to{transform:translateX(35%) rotate(22deg) rotateX(60deg)}}
   .sc-fx-riflesso{position:absolute;overflow:hidden;pointer-events:none;
     mix-blend-mode:screen;
     -webkit-mask-image:radial-gradient(60% 55% at 55% 45%,#000 40%,transparent 75%);
@@ -2027,6 +2042,14 @@
     font-family:'Baloo 2',system-ui,sans-serif;font-size:17px;
     line-height:1.15;font-weight:800;color:#FAF4E4}
   .scoprire-card img ~ .sc-titolo{display:flex}
+  /* IL TASTO «ENTRA» SULLA CARD GRANDE, solo per la pagina che lo chiede
+     (30 nov 2026, AndreAI per Jj: «voglio un tasto dentro quella card che
+     porti dentro al gruppo»; all'altra pagina col bottone era stato tolto il 26 nov).
+     Piccolo, in fondo a sinistra sotto le scritte e allineato con loro,
+     rosso mattone come sulla pagina (eredita .rac-entra) */
+  .scoprire-card .sc-entra{position:absolute;left:5.4%;bottom:7px;z-index:3}
+  .scoprire-card .sc-entra .btn.rac-entra{width:auto;min-height:0;padding:5px 10px;
+    font-size:10px;line-height:1.1;border-radius:7px}
   /* «Cerco» (cantiere richieste): il suo disegno sta dentro due strati
      (.cerco-fondo, .cerco-eti), quindi il titolo non e' fratello
      dell'img e si accende qui, sopra l'etichetta che esce */
@@ -27920,8 +27943,9 @@ const OCCASIONI = [
    percentuali intere; qualunque altra forma vale «niente effetti» */
 function effettiValidi(e){
   const z = e && Array.isArray(e.riflesso) ? e.riflesso : null;
-  return z && z.length === 4 && z.every(n => Number.isInteger(n) && n >= 0 && n <= 100)
-    ? {riflesso: z.slice()} : null;
+  if (!(z && z.length === 4 && z.every(n => Number.isInteger(n) && n >= 0 && n <= 100))) return null;
+  /* cosa cade dietro le scritte: le cifre, o i contanti (30 nov 2026) */
+  return e.cade === 'contanti' ? {riflesso: z.slice(), cade: 'contanti'} : {riflesso: z.slice()};
 }
 /* ...e il loro markup. Il codice c'e' sempre; riflesso, linea e polvere
    solo al PRIMO disegno della card in questa apertura dell'app: la fila
@@ -27937,13 +27961,23 @@ function effettiScoprireHTML(v){
   if (!z || !/^[a-z0-9-]{2,40}$/.test(v.slug || '')) return '';
   const caso = (a, b) => a + Math.random() * (b - a);
   let colonne = '';
-  for (let i = 0; i < 17; i++){
+  const contanti = v.effetti.cade === 'contanti';
+  /* LE BANCONOTE (30 nov 2026): una per colonna, meno fitte delle cifre,
+     di misure diverse, ognuna col suo dondolio */
+  if (contanti) for (let i = 0; i < 12; i++){
+    const largo = caso(6, 9);
+    colonne += `<b style="left:${(i * 4.6 + caso(-1, 1)).toFixed(1)}%;width:${largo.toFixed(1)}%;`
+      + `animation-duration:${caso(8, 13).toFixed(1)}s;animation-delay:-${caso(0, 13).toFixed(1)}s;`
+      + `opacity:${caso(.55, .9).toFixed(2)}"><i style="animation-duration:${caso(1.1, 2).toFixed(2)}s;`
+      + `animation-delay:-${caso(0, 2).toFixed(2)}s"></i></b>`;
+  }
+  else for (let i = 0; i < 17; i++){
     const cifre = Array.from({length: 40}, () => Math.random() < .5 ? '0' : '1');
     colonne += `<b style="left:${(1.5 + i * 3.6).toFixed(1)}%;animation-duration:${caso(16, 26).toFixed(1)}s;`
       + `animation-delay:-${caso(0, 26).toFixed(1)}s;opacity:${caso(.10, .28).toFixed(2)}">${cifre.join('<br>')}</b>`;
   }
   const maschera = `url('/assets/scoprire/${v.slug}-codice.webp')`;
-  let fx = `<span class="sc-fx-codice" aria-hidden="true" style="-webkit-mask-image:${maschera};mask-image:${maschera}">${colonne}</span>`;
+  let fx = `<span class="sc-fx-codice${contanti ? ' sc-fx-contanti' : ''}" aria-hidden="true" style="-webkit-mask-image:${maschera};mask-image:${maschera}">${colonne}</span>`;
   if (scoprireFxVisti.has(v.id)) return fx;
   scoprireFxVisti.add(v.id);
   fx += `<span class="sc-fx-riflesso" aria-hidden="true" style="left:${z[0]}%;top:${z[1]}%;width:${z[2]}%;height:${z[3]}%"></span>`;
@@ -27993,11 +28027,11 @@ function vociSponsor(){
       /* gli effetti della card (27 nov 2026): solo per le pagine del
          server che li dichiarano, con la zona del riflesso in forma */
       effetti: casa ? null : effettiValidi(s.effetti),
-      /* (il bottone «Entra» sulla card grande e' stato TOLTO, 26 nov
-         2026 a tarda sera, AndreAI: «alla fine non mi piace lì», dopo
-         averlo provato a destra e poi in fondo a sinistra. Il server
-         manda ancora il suo «entra»: qui non si legge; il bottone resta
-         sulla pagina e nelle schede dei corsi) */
+      /* il bottone «Entra» della pagina, dal server: solo per la pagina
+         che lo chiede (`entra_sulla_card`, 30 nov 2026, Jj). All'altra pagina
+         era stato TOLTO il 26 nov a tarda sera, AndreAI: «alla fine non
+         mi piace lì»: la sua busta non lo porta piu' */
+      entra: (!casa && s.entra && typeof s.entra === 'object') ? s.entra : null,
       vivo: () => !!negozio, accesa: () => false,
       /* il tocco dice da dove arriva: e' l'apertura che il bot conta */
       tocca: () => apriNegozioDaScoprire(negozio, true, 'sponsor:' + slug)});
@@ -28185,6 +28219,13 @@ function renderScoprire(){
        sul velo in basso, il nome e lo stato della leva. */
     const quadra = !v.quadra ? '' : `<span class="sc-quadra-eti" aria-hidden="true"
       ><span class="sc-q-pre">Aste</span><span class="sc-q-riga">${esc(v.riga())}</span></span>`;
+    /* IL BOTTONE «ENTRA» SULLA CARD GRANDE (30 nov 2026, Jj): lo stesso
+       della pagina, piccolo in fondo a sinistra. Il suo tocco apre il
+       gruppo e si ferma li' (stopPropagation): il resto della card porta
+       alla pagina come sempre. */
+    const eb = v.entra ? bottoneEntra(v.entra.link, v.entra.testo, v.slug) : '';
+    const entra = !eb ? '' : `<span class="sc-entra" onclick="event.stopPropagation()"
+      onkeydown="event.stopPropagation()">${eb}</span>`;
     return `
     <div class="scoprire-card${v.quadra ? ' sc-quadra' : ''}${v.accesa() ? ' attiva' : ''}" role="button"
          tabindex="0" data-id="${v.id}" aria-label="${testo}"${premuto}
@@ -28193,7 +28234,7 @@ function renderScoprire(){
       <img src="${v.img ? esc(v.img) : '/assets/scoprire/' + file}" alt="" loading="lazy"
            decoding="async" onerror="this.remove()"
       ><span class="sc-riserva" aria-hidden="true"><span class="sc-emoji">${esc(v.emoji)}</span>${testo}</span
-      >${titolo}${lancio}${quadra}${v.logo ? `<img class="sc-logo" src="${esc(v.logo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${effettiScoprireHTML(v)}
+      >${titolo}${lancio}${quadra}${entra}${v.logo ? `<img class="sc-logo" src="${esc(v.logo)}" alt="" loading="lazy" decoding="async" onerror="this.remove()">` : ''}${effettiScoprireHTML(v)}
     </div>`;
   }).join('');
   /* una card sola sta al centro; con due o piu' la prima resta a
