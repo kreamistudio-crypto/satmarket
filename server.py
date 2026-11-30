@@ -3395,6 +3395,10 @@ FRENI = {
     # wallet di chi vende; il battito del foglio chiede a LUD-21 ogni 5 s
     "mancia": (20, 3600),             # fatture di mancia chieste, per persona
     "mancia_guarda": (240, 3600),     # «e' arrivata?» al wallet di chi vende, per persona
+    # il biglietto a pagamento delle estrazioni (30 nov 2026): lo stesso
+    # motore della mancia, fattura dal wallet di chi regala e LUD-21
+    "estrazione_biglietto": (20, 3600),        # fatture di biglietto chieste, per persona
+    "estrazione_biglietto_guarda": (240, 3600),  # «e' arrivato?», per persona
     # la cassa in negozio (15 nov 2026): ogni conto battuto e ogni
     # tocco ⚡/⛓️ chiede una fattura al wallet di chi vende o un indirizzo
     "cassa": (300, 3600),             # conti e QR coniati alla cassa, per persona
@@ -10278,7 +10282,32 @@ def init_db():
         PRIMARY KEY (estrazione_id, tg_id),
         UNIQUE (estrazione_id, numero)
     );
+    CREATE TABLE IF NOT EXISTS estrazioni_pagamenti(
+        -- IL BIGLIETTO A PAGAMENTO (30 nov 2026): una riga per fattura
+        -- chiesta al wallet di chi regala (il suo Lightning address, i
+        -- sats non passano da Barattolo). `stato`: chiesta | pagata
+        -- (preimage o LUD-21: il biglietto e' dato) | fuori_tempo
+        -- (pagata a lista gia' ferma: se ne occupa l'assistenza).
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        estrazione_id INTEGER NOT NULL,
+        tg_id INTEGER NOT NULL,
+        sats INTEGER NOT NULL,
+        bolt11 TEXT DEFAULT '',
+        payment_hash TEXT DEFAULT '',
+        verify TEXT DEFAULT '',
+        stato TEXT NOT NULL DEFAULT 'chiesta',
+        creato INTEGER DEFAULT 0,
+        pagata_il INTEGER DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_estr_pag_estrazione
+        ON estrazioni_pagamenti(estrazione_id, stato);
     """)
+    # il prezzo del biglietto (30 nov 2026): 0 = gratis, com'era
+    try:
+        con.execute("ALTER TABLE estrazioni ADD COLUMN prezzo_sats "
+                    "INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
 
     # IL GIORNO DA CUI SI CONTANO LE VISITE (24 set 2026): il primo
     # avvio col cantiere lo scrive, e nessuno lo riscrive (OR IGNORE).
@@ -33924,6 +33953,9 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # condivide verso una chat di Telegram. Viaggia sempre, anche
         # vuota: vuota = i link restano quelli del sito.
         risposta["tg_miniapp"] = TELEGRAM_MINIAPP_LINK
+        # il biglietto a pagamento delle estrazioni (30 nov 2026): il
+        # foglio «Apri un'estrazione» mostra il prezzo solo a leva accesa
+        risposta["estrazioni_biglietto"] = bool(ESTRAZIONI_BIGLIETTO_A_PAGAMENTO)
         # LA STANZA DEL LOGIN COL QR (ago 2026): senza questa riga il
         # bottone «Col telefono» non nasce affatto, ed e' voluto — un
         # QR che punta a un relay inventato dal client sarebbe un
@@ -36535,6 +36567,7 @@ async def rimuovi_annuncio(annuncio_id: int, x_tg_init_data: str = Header(""),
         con.close()
         raise HTTPException(400, "C'è un affare in corso su questo annuncio: "
                                  "va concluso prima di poterlo eliminare")
+    guardia_estrazione_pagata(con, annuncio_id)
     # L'asta con puntate salde e' VINCOLANTE (regola del cantiere): il
     # venditore non la annulla piu' — ritirare l'annuncio SAREBBE
     # annullarla. Senza puntate salde, ritirarla E' l'annullo lecito.
@@ -36718,6 +36751,8 @@ async def ricarica_quantita(annuncio_id: int, req: Request,
     # due piazze, ne' le notifiche a chi aveva offerto.
     riattivato = a["stato"] == "venduto" and quantita > 0
     esaurito_ora = a["stato"] == "attivo" and quantita == 0
+    if esaurito_ora:
+        guardia_estrazione_pagata(con, annuncio_id)
     # Il massimo sale col MAX e non si assegna mai secco: chi rifornisce
     # UN pezzo dopo averne avuti dieci non deve perdere quella memoria,
     # o il badge «ultimo» direbbe di no proprio quando dice il vero.
@@ -36846,6 +36881,7 @@ async def nascondi_annuncio(annuncio_id: int, req: Request,
         if not NASCONDI_ANNUNCIO:
             con.close()
             raise HTTPException(404, "Funzione non attiva")
+        guardia_estrazione_pagata(con, annuncio_id)
         if a["asta_base_sats"] > 0:
             con.close()
             raise HTTPException(400, "Un'asta non si nasconde: si chiude "
@@ -42771,6 +42807,19 @@ def _leve_stato():
         ]},
         # LA MANCIA AL VENDITORE (14 nov 2026): accesa di serie
         {"gruppo": "🎁 Mancia al venditore", "voci": _mancia_leve()},
+        {"gruppo": "🎟 Estrazioni", "voci": [
+            _leva("Biglietto a pagamento nelle estrazioni",
+                  "ESTRAZIONI_BIGLIETTO_A_PAGAMENTO",
+                  bool(ESTRAZIONI_BIGLIETTO_A_PAGAMENTO),
+                  acceso="chi apre un'estrazione col link può chiedere un "
+                         "prezzo per il biglietto, pagato dritto al suo "
+                         "Lightning address (solo wallet con LUD-21)",
+                  spento="i biglietti sono solo gratis: si accende dopo il "
+                         "parere legale (lotterie, DPR 430/2001)"),
+            _leva("Prezzo massimo di un biglietto (sats)",
+                  "ESTRAZIONE_BIGLIETTO_MAX_SATS",
+                  int(ESTRAZIONE_BIGLIETTO_MAX_SATS)),
+        ]},
         # LE RACCOLTE IN SATS (17 nov 2026): accese di serie, la garantita
         # spenta nel codice finche' non e' provata sul collaudo
         {"gruppo": "🎯 Raccolte in sats", "voci": _raccolte_leve()},
@@ -113308,6 +113357,34 @@ except ImportError:
     # sulla prova (che per i pagamenti sta su signet)
     ESTRAZIONI_MEMPOOL_API = "https://mempool.space/api"
 ESTRAZIONI_ESPLORATORE = "https://mempool.space/block/"
+# IL BIGLIETTO A PAGAMENTO (30 nov 2026, Andrea: «Prevedi la possibilità
+# opzionale di inserire un costo al biglietto deciso dal venditore»).
+# SPENTA DI SERIE, e il perche' e' legale, non tecnico: un'estrazione col
+# biglietto pagato e' una LOTTERIA, che in Italia fra privati e' vietata
+# (DPR 430/2001, i giochi a pagamento sono riservati allo Stato). Andrea
+# ha scelto «costruiscilo spento»: si accende nel config del VPS SOLO
+# dopo il parere legale.
+# I SATS NON PASSANO DA BARATTOLO: il biglietto e' uno zap al Lightning
+# address di chi regala, col motore della mancia (`invoice_da_ln_address`
+# con la sua guardia, la preimage, LUD-21). E il biglietto si da' solo a
+# pagamento VISTO — una parola «l'ho pagato» non basta, perche' qui il
+# pagamento compra un posto nella lista: per questo si apre a pagamento
+# solo chi ha un wallet che risponde a LUD-21 (si prova all'apertura).
+# Niente commissione (regola 10: mai al venditore; qui nemmeno a chi
+# compra). Con un biglietto pagato l'annuncio non si toglie, non si
+# nasconde e non si esaurisce (`guardia_estrazione_pagata`).
+try:
+    from config import ESTRAZIONI_BIGLIETTO_A_PAGAMENTO
+except ImportError:
+    ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
+try:
+    from config import ESTRAZIONE_BIGLIETTO_MAX_SATS
+except ImportError:
+    ESTRAZIONE_BIGLIETTO_MAX_SATS = 100_000
+# le fatture si smettono di chiedere un quarto d'ora prima della
+# chiusura: un pagamento deve fare in tempo a essere visto (il giro di
+# chiusura guarda ancora le fatture in volo prima di fermare la lista)
+ESTRAZIONE_VENDITA_STOP_S = 15 * 60
 ESTRAZIONE_GIORNI_MIN = 1
 ESTRAZIONE_GIORNI_MAX = 60
 ESTRAZIONE_REGOLAMENTO_MAX = 600
@@ -113376,6 +113453,31 @@ def guardia_estrazione(con, annuncio_id: int):
         raise HTTPException(400, "Questo oggetto è in palio 🎁: si vince "
                                  "partecipando all'estrazione, non si "
                                  "compra")
+
+
+def _prezzo_biglietto(e) -> int:
+    """Il prezzo del biglietto di un'estrazione (0 = gratis), anche da
+    una riga nata prima della colonna."""
+    try:
+        return max(0, int(e["prezzo_sats"] or 0))
+    except (IndexError, KeyError, TypeError, ValueError):
+        return 0
+
+
+def guardia_estrazione_pagata(con, annuncio_id: int):
+    """Con un biglietto PAGATO l'annuncio resta dov'e' fino all'estrazione:
+    toglierlo, nasconderlo o esaurirlo farebbe chiudere l'estrazione
+    «sparita» coi sats gia' nel wallet di chi regala. Chiude la
+    connessione prima del no, come `guardia_estrazione`."""
+    if con.execute("SELECT 1 FROM estrazioni e WHERE e.annuncio_id=? AND "
+                   "e.stato IN ('aperta','attesa_blocco') AND "
+                   "COALESCE(e.prezzo_sats,0) > 0 AND EXISTS (SELECT 1 FROM "
+                   "estrazioni_partecipanti p WHERE p.estrazione_id=e.id)",
+                   (annuncio_id,)).fetchone():
+        con.close()
+        raise HTTPException(400, "È in palio e qualcuno ha già pagato il "
+                                 "biglietto: l'annuncio resta in vetrina "
+                                 "fino all'estrazione")
 
 
 def _iscrivi_estrazione(con, estrazione_id: int, tg_id: int,
@@ -113465,6 +113567,7 @@ def _vista_estrazione(con, e, uid) -> dict:
     v = {"id": e["id"], "modo": e["modo"], "stato": e["stato"],
          "aperta_il": e["aperta_il"], "chiude_il": e["chiude_il"],
          "regolamento": e["regolamento"] or "", "mia": mia,
+         "prezzo_sats": _prezzo_biglietto(e),
          "partecipanti": con.execute(
              "SELECT COUNT(*) FROM estrazioni_partecipanti WHERE "
              "estrazione_id=?", (e["id"],)).fetchone()[0],
@@ -113542,6 +113645,48 @@ async def apri_estrazione(annuncio_id: int, req: Request,
     if len(regolamento) > ESTRAZIONE_REGOLAMENTO_MAX:
         raise HTTPException(400, f"Il regolamento sta in "
                                  f"{ESTRAZIONE_REGOLAMENTO_MAX} caratteri")
+    try:
+        prezzo = int(d.get("prezzo_sats") or 0)
+    except (TypeError, ValueError):
+        prezzo = -1
+    if prezzo:
+        # IL BIGLIETTO A PAGAMENTO: la leva, il modo, il tetto, e un
+        # wallet che sa dire «pagata» (LUD-21), provato adesso con una
+        # fattura vera della cifra giusta che nessuno paghera'
+        if not ESTRAZIONI_BIGLIETTO_A_PAGAMENTO:
+            raise HTTPException(400, "Per ora il biglietto è solo gratis")
+        if modo != "link":
+            raise HTTPException(400, "Il biglietto a pagamento c'è solo col "
+                                     "link nuovo: gli invitati entrano "
+                                     "iscrivendosi")
+        if not 1 <= prezzo <= int(ESTRAZIONE_BIGLIETTO_MAX_SATS):
+            raise HTTPException(400, f"Il biglietto va da 1 a "
+                                     f"{_fmt_sats(int(ESTRAZIONE_BIGLIETTO_MAX_SATS))} sats")
+        con = db()
+        r = con.execute("SELECT ln_address FROM utenti WHERE tg_id=?",
+                        (user["id"],)).fetchone()
+        con.close()
+        ln = ((r["ln_address"] if r else "") or "").strip()
+        if "@" not in ln:
+            raise HTTPException(400, "Per vendere i biglietti serve il tuo "
+                                     "Lightning address nel Profilo: i sats "
+                                     "vanno dritti lì")
+        extra: dict = {}
+        try:
+            prova = await invoice_da_ln_address(ln, prezzo, extra)
+        except LnbitsMuto:
+            raise HTTPException(503, MSG_LNBITS_MUTO)
+        if not prova:
+            raise HTTPException(400, "Il wallet del tuo Lightning address non "
+                                     "ci ha dato una fattura per questa "
+                                     "cifra: prova un'altra cifra o riprova")
+        if not extra.get("verify"):
+            raise HTTPException(400, "Il wallet del tuo Lightning address non "
+                                     "ci dice quando una fattura è pagata "
+                                     "(LUD-21), e senza questo non possiamo "
+                                     "dare il biglietto a chi paga. Usa un "
+                                     "wallet che lo supporta, o fai "
+                                     "l'estrazione gratis")
     con = db()
     a = con.execute("SELECT * FROM annunci WHERE id=? AND venditore_id=? "
                     "AND stato='attivo'",
@@ -113573,10 +113718,11 @@ async def apri_estrazione(annuncio_id: int, req: Request,
     try:
         cur = con.execute(
             "INSERT INTO estrazioni(annuncio_id, venditore_id, modo, codice, "
-            "regolamento, aperta_il, chiude_il) VALUES(?,?,?,?,?,?,?)",
+            "regolamento, aperta_il, chiude_il, prezzo_sats) "
+            "VALUES(?,?,?,?,?,?,?,?)",
             (annuncio_id, user["id"], modo,
              _codice_estrazione() if modo == "link" else None,
-             regolamento, adesso, adesso + giorni * 86400))
+             regolamento, adesso, adesso + giorni * 86400, max(0, prezzo)))
     except sqlite3.IntegrityError:
         con.close()
         raise HTTPException(409, "C'è già un'estrazione aperta su questo "
@@ -113593,7 +113739,8 @@ async def apri_estrazione(annuncio_id: int, req: Request,
     con.commit()
     con.close()
     print(f"🎁 Estrazione #{e['id']} aperta sull'annuncio #{annuncio_id} "
-          f"({modo}, {giorni} giorni)", flush=True)
+          f"({modo}, {giorni} giorni"
+          f"{f', biglietto {prezzo} sats' if prezzo > 0 else ''})", flush=True)
     return {"ok": True, "estrazione": v}
 
 
@@ -113672,6 +113819,16 @@ async def partecipa_estrazione(req: Request, x_tg_init_data: str = Header(""),
     if no:
         con.close()
         raise HTTPException(400, no)
+    prezzo = _prezzo_biglietto(e)
+    gia = con.execute("SELECT 1 FROM estrazioni_partecipanti WHERE "
+                      "estrazione_id=? AND tg_id=?",
+                      (e["id"], user["id"])).fetchone()
+    if prezzo and not gia:
+        # IL BIGLIETTO A PAGAMENTO (30 nov 2026): niente numero adesso,
+        # ma la fattura del wallet di chi regala; il numero arriva quando
+        # il pagamento si VEDE (`esito_biglietto`, o il giro di chiusura)
+        con.close()
+        return await _fattura_biglietto(e, user["id"], prezzo)
     # chi entra col tocco vede subito il suo numero, e il bot glielo
     # riscrive in chat (27 nov 2026): la ricevuta del posto resta da lui,
     # fuori da Barattolo, per rifare il conto a estrazione fatta
@@ -113680,6 +113837,177 @@ async def partecipa_estrazione(req: Request, x_tg_init_data: str = Header(""),
     con.commit()
     con.close()
     return {"ok": True, "estrazione": v}
+
+
+async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
+    """La fattura di un biglietto, coniata dal wallet di chi regala (il
+    suo Lightning address) come la mancia. Senza LUD-21 non si vende:
+    un pagamento che non possiamo vedere non puo' dare un posto."""
+    if not ESTRAZIONI_BIGLIETTO_A_PAGAMENTO:
+        raise HTTPException(400, "Per ora i biglietti a pagamento sono "
+                                 "fermi: riprova più tardi")
+    if e["chiude_il"] - time.time() < ESTRAZIONE_VENDITA_STOP_S:
+        raise HTTPException(400, "I biglietti si chiudono un quarto d'ora "
+                                 "prima dell'estrazione: questa sta per "
+                                 "chiudersi")
+    con = db()
+    # LA STESSA FATTURA A CHI RIPREME entro dieci minuti: due fatture
+    # vive sarebbero due pagamenti possibili per un biglietto solo
+    vecchia = con.execute(
+        "SELECT id, bolt11, sats FROM estrazioni_pagamenti WHERE "
+        "estrazione_id=? AND tg_id=? AND stato='chiesta' AND creato>? "
+        "ORDER BY id DESC LIMIT 1",
+        (e["id"], tg_id, int(time.time()) - 600)).fetchone()
+    if vecchia and vecchia["sats"] == prezzo:
+        con.close()
+        return {"ok": True, "da_pagare": {"id": vecchia["id"],
+                                          "invoice": vecchia["bolt11"],
+                                          "sats": prezzo}}
+    con.close()
+    _frena("estrazione_biglietto", tg_id)
+    con = db()
+    r = con.execute("SELECT ln_address FROM utenti WHERE tg_id=?",
+                    (e["venditore_id"],)).fetchone()
+    con.close()
+    ln = ((r["ln_address"] if r else "") or "").strip()
+    extra: dict = {}
+    bolt11 = None
+    if "@" in ln:
+        try:
+            bolt11 = await invoice_da_ln_address(ln, prezzo, extra)
+        except LnbitsMuto:
+            raise HTTPException(503, MSG_LNBITS_MUTO)
+    if not bolt11 or not extra.get("verify"):
+        raise HTTPException(400, "Il wallet di chi regala non ci ha dato una "
+                                 "fattura che possiamo controllare: riprova "
+                                 "più tardi")
+    ph = zap_leggi_bolt11(bolt11).get("payment_hash") or ""
+    con = db()
+    cur = con.execute(
+        "INSERT INTO estrazioni_pagamenti(estrazione_id, tg_id, sats, "
+        "bolt11, payment_hash, verify, stato, creato) "
+        "VALUES(?,?,?,?,?,?,'chiesta',?)",
+        (e["id"], tg_id, prezzo, bolt11, ph, extra["verify"],
+         int(time.time())))
+    con.commit()
+    pid = cur.lastrowid
+    con.close()
+    # il journal: il fatto e la cifra, mai l'indirizzo ne' la fattura
+    print(f"🎟 Biglietto chiesto: estrazione #{e['id']}, {prezzo} sats "
+          f"(riga {pid})", flush=True)
+    return {"ok": True, "da_pagare": {"id": pid, "invoice": bolt11,
+                                      "sats": prezzo}}
+
+
+def _biglietto_pagato(pagamento_id: int) -> dict:
+    """Il pagamento si e' visto: nella STESSA transazione la riga passa a
+    'pagata' (una volta sola: l'UPDATE condizionato e' il cancello) e chi
+    ha pagato riceve il numero — se la lista non e' ancora ferma.
+    Altrimenti la riga diventa 'fuori_tempo', e lo si dice. Torna
+    {stato, estrazione_id, tg_id, sats}."""
+    con = db()
+    try:
+        p = con.execute("SELECT * FROM estrazioni_pagamenti WHERE id=?",
+                        (pagamento_id,)).fetchone()
+        if not p:
+            return {}
+        esito = {"estrazione_id": p["estrazione_id"], "tg_id": p["tg_id"],
+                 "sats": p["sats"], "stato": p["stato"]}
+        if p["stato"] != "chiesta":
+            return esito
+        e = con.execute("SELECT stato FROM estrazioni WHERE id=?",
+                        (p["estrazione_id"],)).fetchone()
+        aperta = bool(e) and e["stato"] == "aperta"
+        nuovo = "pagata" if aperta else "fuori_tempo"
+        cur = con.execute("UPDATE estrazioni_pagamenti SET stato=?, "
+                          "pagata_il=? WHERE id=? AND stato='chiesta'",
+                          (nuovo, int(time.time()), pagamento_id))
+        if cur.rowcount and aperta:
+            _iscrivi_estrazione(con, p["estrazione_id"], p["tg_id"])
+        con.commit()
+        if cur.rowcount:
+            esito["stato"] = nuovo
+            esito["nuovo"] = True
+        return esito
+    finally:
+        con.close()
+
+
+async def _racconta_biglietto_fuori_tempo(esito: dict) -> None:
+    """Un biglietto pagato a lista gia' ferma: i sats sono nel wallet di
+    chi regala, il posto non c'e'. Lo si dice a chi ha pagato e ai
+    moderatori, che sistemano col rimborso di chi regala."""
+    if not esito.get("nuovo") or esito.get("stato") != "fuori_tempo":
+        return
+    print(f"⚠️ Biglietto pagato fuori tempo: estrazione "
+          f"#{esito['estrazione_id']}, {esito['sats']} sats, utente "
+          f"{esito['tg_id']}", flush=True)
+    await notifica(esito["tg_id"],
+                   f"⚠️ Il tuo biglietto da {_fmt_sats(esito['sats'])} sats è "
+                   "arrivato quando l'estrazione si era già chiusa, quindi non "
+                   "ha un numero. I sats sono andati a chi regala: abbiamo "
+                   "avvisato l'assistenza, che ti aiuta col rimborso.")
+    await notifica_admin(
+        f"⚠️ Estrazione #{esito['estrazione_id']}: un biglietto da "
+        f"{_fmt_sats(esito['sats'])} sats è stato pagato a lista ferma "
+        f"(utente {esito['tg_id']}). I sats sono da chi regala: serve il "
+        "suo rimborso.", argomento="moderazione")
+
+
+@app.post("/api/estrazioni/pagamenti/{pagamento_id}/esito")
+async def esito_biglietto(pagamento_id: int, req: Request,
+                          x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """Il biglietto e' pagato? Il corpo porta `preimage` (il wallet
+    collegato l'ha resa pagando) o niente (il battito del foglio, che
+    chiede a LUD-21). NIENTE «l'ho pagato» a parola: il pagamento compra
+    un posto nella lista, e un posto si da' solo a pagamento visto.
+    Torna {stato, estrazione}."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    con = db()
+    p = con.execute("SELECT * FROM estrazioni_pagamenti WHERE id=? AND "
+                    "tg_id=?", (pagamento_id, user["id"])).fetchone()
+    p = dict(p) if p else None
+    con.close()
+    if not p:
+        raise HTTPException(400, "Operazione non permessa")
+    if p["stato"] == "chiesta":
+        visto = preimage_giusta(d.get("preimage"), p["payment_hash"])
+        if not visto and p["verify"]:
+            _frena("estrazione_biglietto_guarda", user["id"])
+            visto = bool(await mancia_verifica_lud21(p["verify"],
+                                                     p["payment_hash"]))
+        if visto:
+            esito = _biglietto_pagato(p["id"])
+            p["stato"] = esito.get("stato", p["stato"])
+            await _racconta_biglietto_fuori_tempo(esito)
+            if esito.get("nuovo") and p["stato"] == "pagata":
+                print(f"🎟 Biglietto pagato: estrazione "
+                      f"#{p['estrazione_id']}, {p['sats']} sats (riga "
+                      f"{p['id']})", flush=True)
+    con = db()
+    e = con.execute("SELECT * FROM estrazioni WHERE id=?",
+                    (p["estrazione_id"],)).fetchone()
+    v = _vista_estrazione(con, e, user["id"]) if e else None
+    con.commit()
+    con.close()
+    return {"stato": p["stato"], "estrazione": v}
+
+
+async def _guarda_biglietti_in_volo(estrazione_id: int) -> None:
+    """Prima di fermare la lista, l'ultima occhiata alle fatture in volo
+    (LUD-21): chi ha pagato in tempo entra, anche se il suo foglio era
+    chiuso. Le fatture di piu' di un giorno non si guardano piu'."""
+    con = db()
+    righe = con.execute("SELECT id, verify, payment_hash FROM "
+                        "estrazioni_pagamenti WHERE estrazione_id=? AND "
+                        "stato='chiesta' AND creato>?",
+                        (estrazione_id, int(time.time()) - 86400)).fetchall()
+    con.close()
+    for r in righe:
+        if await mancia_verifica_lud21(r["verify"], r["payment_hash"]):
+            _biglietto_pagato(r["id"])
 
 
 @app.post("/api/estrazioni/{estrazione_id}/annulla")
@@ -113968,6 +114296,11 @@ async def giro_estrazioni():
         cima = await _estrazione_mempool("/blocks/tip/height")
         if cima and cima.isdigit():
             for eid in scadute:
+                try:
+                    await _guarda_biglietti_in_volo(eid)
+                except Exception as ex:
+                    print(f"⚠️ Estrazione #{eid}: biglietti in volo non "
+                          f"guardati ({ex})", flush=True)
                 esito = _congela_estrazione(eid, int(cima) + 1)
                 if esito and esito.get("racconto"):
                     await _racconta_estrazione(esito)
