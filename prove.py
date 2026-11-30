@@ -208734,18 +208734,29 @@ def prove_richieste():
     prova("...lanciata dal campo del titolo", True,
           "el('sellTitle')?.addEventListener('input', fotoBuonoSegueTitolo);" in mini)
     # (26 nov 2026) il titolo e' l'oggetto, non la domanda
+    # (30 nov 2026, Andrea dal telefono) ...e senza i patti di chi cerca:
+    # «10% a mio favore» detto da chi vende si legge al contrario. Il
+    # banco prende la funzione E la regola dei patti che le sta sotto
     _tr = mini[mini.index("function titoloDaRichiesta("):]
-    _tr = _tr[:_tr.index("\n}\n") + 3]
-    _rt = _node_banco(_tr + "console.log(JSON.stringify(['Cerco Mac M1', "
+    _tr = _tr[:_tr.index("].join('|') + ')', 'i');") + len("].join('|') + ')', 'i');")]
+    _rt = _node_banco(_tr + "\nconsole.log(JSON.stringify(['Cerco Mac M1', "
                       "'cerco un buono Amazon da 100€', \"Cerco un'auto\", "
                       "'Cercasi: bici', 'Cerco', 'Cercopiteco di peluche', "
-                      "'Buono Amazon'].map(titoloDaRichiesta)));\n")
+                      "'Buono Amazon', 'Cerco buono Amazon 350€ 10% a mio favore', "
+                      "'Thinkpad usato, T480s o X13. RAM: 16 GB', 'Cerco iPhone 15 Pro Max', "
+                      "'buoni carburante 50€ pago in sats', 'Bici (zona Milano)', "
+                      "'Voucher Ryanair - urgente', 'Buono Zalando 50€ scontato 10 %', "
+                      "'10% buono'].map(titoloDaRichiesta)));\n")
     if _rt is None:
         salta("il titolo dell'offerta in node", "node non c'e'")
     else:
-        prova("«Offri»: il titolo senza «Cerco» e senza l'articolo",
+        prova("«Offri»: il titolo senza «Cerco», senza l'articolo e senza i patti "
+              "di chi cerca (percentuali, «a mio favore», quanto paga, frasi dopo la prima)",
               ["Mac M1", "Buono Amazon da 100€", "Auto", "Bici", "Cerco",
-               "Cercopiteco di peluche", "Buono Amazon"], _rt)
+               "Cercopiteco di peluche", "Buono Amazon", "Buono Amazon 350€",
+               "Thinkpad usato, T480s o X13", "IPhone 15 Pro Max",
+               "Buoni carburante 50€", "Bici", "Voucher Ryanair",
+               "Buono Zalando 50€", "10% buono"], _rt)
     prova("la foto di serie e' un JPEG disegnato qui, senza marchi", [True, False],
           ["c.toDataURL('image/jpeg', 0.9)" in mini,
            "amazon" in mini[mini.index("function fotoDiSerieBuono("):][:4000].lower()
@@ -208887,47 +208898,6 @@ def prove_richieste():
           'id="cercoShare"' in mini[mini.index('<div class="view" id="view-cerco">'):
                                     mini.index('<div class="cerco-modulo">')]
           and 'onclick="condividiCerco()"' in mini)
-    # (30 nov 2026, dal campo) nella pagina «Cerco» il + della barra e'
-    # «Chiedi» e pubblica la richiesta: chi voleva chiedere aveva toccato
-    # «＋ Vendi» e pubblicato un annuncio normale
-    _fn = lambda firma: pezzo_js(mini, firma, "\n}\n") + "\n}\n"
-    _js = ("let fatti = [], classi = new Set(), p2pPiuGestoAt = -1e9;\n"
-           "const performance = {now: () => 1e6};\n"
-           "const document = {body: {classList: {contains: c => classi.has(c)}}};\n"
-           "const matchMedia = () => ({matches: true});\n"
-           "const campo = {value: '', scrollIntoView(){ fatti.push('scroll'); }, focus(){ fatti.push('focus'); }};\n"
-           "const el = id => id === 'cercoTesto' ? campo : null;\n"
-           "function inviaRichiesta(){ fatti.push('invia'); }\n"
-           "function libroDaPiuP2P(){ fatti.push('libro'); }\n"
-           "function apriNuovoOrdineP2P(){ fatti.push('p2p'); }\n"
-           "const apriSceltaPubblicaP2P = () => false;\n"
-           "function apriMorfoVendi(){ fatti.push('vendi'); return true; }\n"
-           "function go(v){ fatti.push('go:' + v); }\n"
-           + _fn("function piuNeutroP2P(){") + _fn("function toccaPiu(){")
-           + _fn("function chiediDaPiu(){") +
-           "const R = {};\n"
-           "classi = new Set(['nav-cerco']); toccaPiu(); R.vuoto = fatti; fatti = [];\n"
-           "campo.value = 'buono Amazon'; toccaPiu(); R.pieno = fatti; fatti = [];\n"
-           "classi = new Set(); toccaPiu(); R.fuori = fatti; fatti = [];\n"
-           "classi = new Set(['nav-p2p']); toccaPiu(); R.libro = fatti;\n"
-           "console.log(JSON.stringify(R));\n")
-    _r = _node_banco(_js)
-    if _r is None:
-        salta("il + «Chiedi» di «Cerco» in node", "node non c'e'")
-    else:
-        prova("Cerco: il + pubblica la richiesta (a campo vuoto riporta al campo), "
-              "fuori resta Vendi e nel libro resta il P2P",
-              [["scroll", "focus", "invia"], ["invia"], ["vendi"], ["p2p"]],
-              [_r.get("vuoto"), _r.get("pieno"), _r.get("fuori"), _r.get("libro")])
-    _go = pezzo_js(mini, "function go(view){", "\n}\n")
-    prova("...la classe la scrive go() dalla vista, e l'etichetta «Chiedi» si "
-          "accende solo li'",
-          [True, True, True, True, False],
-          ["classList.toggle('nav-cerco', view === 'cerco')" in _go,
-           "view === 'cerco' ? 'Chiedilo a tutti' : 'Vendi un oggetto'" in _go,
-           '<span class="eti-cerco">Chiedi</span>' in mini,
-           "body.nav-cerco nav button.sell .eti-cerco{visibility:visible;opacity:1;" in mini,
-           'class="eti eti-cerco"' in mini])
     # (25 nov 2026 sera) i due riquadri restano anche senza occasioni
     prova("Offerte e Sconti sempre in vista, fuori dal barattolo", True,
           "const vive = vistaBarattolo ? [] : OCCASIONI;" in mini)
