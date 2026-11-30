@@ -11213,27 +11213,6 @@
      niente — e qui sopra c'e' un paragrafo a 15px, di cui senza aria
      sembrava la coda. */
   .sicu p.sicu-nota.cl-nota{margin-top:10px}
-  /* IL CARTELLO DEL RODAGGIO (ago 2026, decisione di Andrea): la
-     classifica e' accesa, ma finche' la commissione e' sospesa i
-     punti si prendono gratis — quindi il giorno che si accende gli
-     XP si azzerano e la lista riparte da zero. IL RISCHIO NON E'
-     CHE LA VEDANO: e' che ci si affezioni a una posizione che
-     sparira', e quello si DICE invece di nasconderlo (il patto
-     della commissione sospesa e del rodaggio).
-     LA VESTE E' QUELLA DEL RODAGGIO (--sats-soft col bordo arancio)
-     e non una hint grigia: in questa pagina ce ne sono gia' due di
-     fila, e una terza si perderebbe proprio dove deve farsi
-     vedere. Non riusa la classe della fascia in Esplora, che e'
-     centrata e tutta in 800: tarata per una riga sola, su tre
-     righe di prosa sarebbe un muro. Non e' toccabile — dice e
-     basta, quindi niente cursore e niente :active. */
-  .cl-rodaggio{
-    background:var(--sats-soft);border:1.5px solid var(--sats);
-    border-radius:16px;padding:11px 14px;margin:0 0 14px;
-    font-size:13px;line-height:1.45;font-weight:600;
-    color:var(--sats-text);
-  }
-  .cl-rodaggio b{font-weight:800}
   /* La sfilza dei distintivi accanto al nome del venditore: emoji
      nude in fila con un piccolo respiro (niente cerchietti d'oro:
      nude e sovrapposte si impasterebbero — l'oro resta alle tessere
@@ -15352,7 +15331,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'a4af5c8929';
+const LINGUA_VER = '67b680d993';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -30542,12 +30521,10 @@ function renderClassifica(){
   const mia = d.mia ? `
     <div class="section-label" style="margin-top:22px">La tua posizione</div>
     ${rigaClassifica(d.mia, true)}` : '';
-  /* Il cartello sta in CIMA: e' la cornice della pagina, non una
-     nota a pie' di lista — prima si sa che e' provvisoria, poi si
-     legge come si legge. E' HTML letterale perche' non dipende da
-     nessun dato: niente esc() da ricordare. Vive nel ramo PIENO e
-     non sopra i due return: su «ancora nessuno in classifica» non
-     c'e' nessuna posizione a cui affezionarsi.
+  /* IL TESTO CORTO (30 nov 2026, Andrea: «sotto c'è un testo
+     lunghissimo»): via il cartello del rodaggio, e la riga e la nota
+     ridotte a due frasi ciascuna, scritte da lui, col P2P che conta
+     «seppur in maniera ridotta». Il totale («su 89») non si dice piu'.
      IL FRENO SI DICE (set 2026, decisione di Andrea): qui valgono i
      soli voti di chi ha commerciato anche con altri, e senza dirlo chi
      legge «8 recensioni» nel negozio e meno qui crede la classifica
@@ -30558,19 +30535,11 @@ function renderClassifica(){
      prendeva otto righe e mandava la lista sotto la piega del
      telefono. */
   box.innerHTML = `
-    <div class="cl-rodaggio">🚧 <b>La classifica è in rodaggio.</b>
-      Quando accenderemo le commissioni i punti ripartiranno da zero
-      per tutti: oggi accumularli non costa niente, e una classifica
-      che parte da lì misurerebbe il tempo libero più del commercio.</div>
-    <div class="hint">I primi ${fmt(voci.length)} su ${fmt(d.totale)} in
-      classifica. Conta la media dei feedback, quanto si è commerciato,
-      e da quante persone diverse ti hanno votato.
-      Il numero a destra è il punteggio che decide l'ordine.</div>
-    <p class="sicu-nota cl-nota">Valgono solo i voti di chi ha concluso un
-      affare anche con altri: è il freno contro gli account di comodo.
-      Per questo qui le recensioni possono essere meno che nel negozio,
-      e salgono da sole quando chi ti ha votato commercia con altri.
-      🤝 sono vendite e acquisti, scambi P2P compresi; il negozio conta le sole vendite.</p>
+    <div class="hint">I primi ${fmt(voci.length)}. Contano i voti ricevuti,
+      le vendite e gli acquisti, e anche gli scambi P2P, che pesano meno.
+      Il numero a destra è il punteggio.</div>
+    <p class="sicu-nota cl-nota">Valgono solo i voti di chi ha commerciato
+      anche con altri. 🤝 sono gli affari conclusi, P2P compresi.</p>
     ${spiega}${pillole}
     ${viste.map(v => rigaClassifica(v, false)).join('')}
     ${viste.length ? '' : '<div class="hint">Nessuno con questa media.</div>'}

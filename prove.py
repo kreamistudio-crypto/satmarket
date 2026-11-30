@@ -34372,7 +34372,7 @@ def prove_classifica_p2p():
               _dichiarato(nome, _cfg))
     mini = open("miniapp.html", encoding="utf-8").read()
     prova("il Podio dice che il 🤝 comprende gli scambi P2P", True,
-          "🤝 sono vendite e acquisti, scambi P2P compresi" in mini)
+          "🤝 sono gli affari conclusi, P2P compresi." in mini)
     prova("...e che ci si entra anche con uno scambio P2P", True,
           "col primo affare concluso (anche uno scambio P2P)" in mini)
     prova("la coda degli XP del Profilo non dice piu' «lo stesso numero»",
@@ -34795,13 +34795,11 @@ console.log(JSON.stringify(out));
     # capo proprio qui
     freno = " ".join((pa[i_freno:pa.find("</p>", i_freno)]
                       if i_freno >= 0 else "").split())
-    for pezzo_frase in ("chi ha concluso un affare anche con altri",
-                        "qui le recensioni possono essere meno che nel "
-                        "negozio",
-                        "e salgono da sole",
-                        "🤝 sono vendite e acquisti, scambi P2P compresi",
-                        "il negozio conta le sole vendite"):
-        prova(f"...e dice «{pezzo_frase}»", True, pezzo_frase in freno)
+    # la nota corta (30 nov 2026, parole di Andrea)
+    prova("...e dice il freno e il 🤝, in due frasi", True,
+          freno.endswith("Valgono solo i voti di chi ha commerciato anche "
+                         "con altri. 🤝 sono gli affari conclusi, P2P "
+                         "compresi."))
     prova("il 🤝 porta il suo perche' su ogni riga", 3,
           pa.count('<span title="Affari conclusi: vendite e acquisti, scambi P2P compresi">🤝 '))
 
@@ -35150,48 +35148,22 @@ def prove_classifica():
     prova("...e NON e' una radice", True,
           "'classifica'" not in html[html.index("const RADICI"):
                                      html.index("const RADICI") + 260])
-    # IL CARTELLO DEL RODAGGIO (ago 2026, decisione di Andrea): la
-    # classifica e' accesa mentre la commissione e' ancora sospesa,
-    # quindi i punti oggi si prendono gratis e il giorno che si
-    # accende ripartono da zero. Il testo dice DUE cose, e sono
-    # quelle da non addolcire: che e' in prova, e che i punti
-    # ripartiranno — la seconda e' quella che protegge dal danno
-    # vero, cioe' l'affezione a una posizione che sparira'.
-    # E' anche il tipo di riga che un riordino toglie per prima,
-    # perche' togliendola non si rompe niente.
+    # IL CARTELLO DEL RODAGGIO E' STATO TOLTO (30 nov 2026, Andrea:
+    # «Levami la parte dove dice che la classifica è in rodaggio»), e
+    # con lui la sua veste. La riga sotto e' corta, dice il P2P e non
+    # dice piu' il totale.
     rend = pezzo_js(html, "function renderClassifica(", "\n}\n")
     corpo = rend[rend.index("box.innerHTML = `"):]
-    prova("il cartello del rodaggio c'e'", True,
-          'class="cl-rodaggio"' in corpo)
-    # In CIMA e non in coda: e' la cornice della pagina — prima si
-    # sa che e' provvisoria, poi si legge come si legge.
-    # find() e non index(): la mutazione che toglie il cartello
-    # deve lasciare una riga ROSSA, non far esplodere il blocco
-    # portandosi dietro le sorelle. E il `0 <=` non e' un vezzo:
-    # find() torna -1 quando non trova, e un -1 e' minore di
-    # qualunque indice — senza, il confronto direbbe di si'
-    # proprio nel caso che deve prendere.
-    _i = corpo.find("cl-rodaggio")
-    _j = corpo.find('"hint">I primi')
-    prova("...e sta prima di come si legge la lista", True,
-          0 <= _i < _j)
-    prova("...e dice che e' in prova", True, "in rodaggio" in corpo)
-    prova("...e che i punti ripartiranno da zero", True,
-          "ripartiranno da zero" in corpo)
-    prova("...e quando: all'accensione delle commissioni", True,
-          "commissioni" in corpo)
-    # Dice e basta: non porta da nessuna parte, quindi non deve
-    # nemmeno sembrare toccabile.
-    prova("...e non finge di essere toccabile", True,
-          0 <= _i < _j and "onclick" not in corpo[_i:_j])
-    # Il vestito e' quello del rodaggio e non una hint grigia: in
-    # questa pagina ce ne sono gia' due di fila, e una terza si
-    # perderebbe proprio dove deve farsi vedere.
-    prova("...e porta la veste del rodaggio, non il grigio", True,
-          ".cl-rodaggio{" in html
-          and "background:var(--sats-soft);border:1.5px solid var(--sats)"
-          in html[html.index(".cl-rodaggio{"):
-                  html.index(".cl-rodaggio{") + 260])
+    prova("il cartello del rodaggio non c'e' piu'", (False, False, False),
+          ('cl-rodaggio' in corpo, "in rodaggio" in corpo,
+           ".cl-rodaggio{" in html))
+    riga = " ".join(corpo[corpo.find('"hint">I primi'):
+                          corpo.find("</div>", corpo.find('"hint">I primi'))].split())
+    prova("la riga corta di Andrea, col P2P che pesa meno", True,
+          riga == '"hint">I primi ${fmt(voci.length)}. Contano i voti '
+          'ricevuti, le vendite e gli acquisti, e anche gli scambi P2P, '
+          'che pesano meno. Il numero a destra è il punteggio.')
+    prova("...senza il «su 89»", False, "d.totale" in corpo)
 
 
 def prove_conta_feedback():
