@@ -219546,9 +219546,10 @@ def prove_link_pagamento():
     prova("il foglio si chiude con gli altri", True,
           "el('linkPagSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){"))
     cfg = open("config_esempio.py", encoding="utf-8").read()
-    prova("la leva: accesa di serie nel codice e gemella in config_esempio",
-          [True] * 3, ["\n    LINK_PAGAMENTO = True" in srv,
-                       "\nLINK_PAGAMENTO = True\n" in cfg,
+    prova("la leva: SPENTA di serie nel codice e gemella in config_esempio "
+          "(Andrea, 30 nov: prima vanno risolte delle questioni)",
+          [True] * 3, ["\n    LINK_PAGAMENTO = False" in srv,
+                       "\nLINK_PAGAMENTO = False\n" in cfg,
                        "\nLINK_PAGAMENTO_ATTESA_ORE = 72\n" in cfg])
 
 

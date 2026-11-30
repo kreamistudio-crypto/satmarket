@@ -18513,7 +18513,7 @@ def _ordine_via_euro(con, ordine_p2p, tg_id) -> int:
 try:
     from config import LINK_PAGAMENTO
 except ImportError:
-    LINK_PAGAMENTO = True          # accesa di serie (regola del 14 nov)
+    LINK_PAGAMENTO = False         # SPENTA di serie (Andrea, 30 nov: prima vanno risolte delle questioni)
 try:
     from config import LINK_PAGAMENTO_VENDITE_FIDATE
 except ImportError:
