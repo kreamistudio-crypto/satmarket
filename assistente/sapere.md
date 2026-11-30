@@ -420,7 +420,7 @@ Su Nostr risponde anche Tappo: si può scrivere un DM al profilo «Barattolo» (
 
 # I tuoi dati, in breve
 
-Barattolo sa di te pochissimo: niente email, password o telefono. Da Telegram riceve il numero identificativo, il nome e lo username; da Nostr solo la chiave pubblica. L'indirizzo di spedizione è cifrato e si cancella quando confermi di aver ricevuto. Niente tracciamento, niente pubblicità, niente cookie di terzi. Tutto è spiegato nella pagina «I tuoi dati» (barattolo.store/privacy).
+Barattolo sa di te pochissimo: niente email, password o telefono. Da Telegram riceve il numero identificativo, il nome e lo username; da Nostr solo la chiave pubblica. L'indirizzo di spedizione è cifrato e si cancella quando confermi di aver ricevuto. Negli scambi P2P on-chain il recapito per farsi pagare (l'IBAN, l'indirizzo USDT o della moneta, l'appuntamento dei contanti) passa dal server di Barattolo: dal 30 novembre 2026 si cancella da solo quando lo scambio si chiude, insieme ai recapiti cambiati prima, oppure 30 giorni dopo la chiusura se c'è stata una disputa (così il moderatore può ancora controllare). Si cancella anche quando cancelli l'account. Niente tracciamento, niente pubblicità, niente cookie di terzi. Tutto è spiegato nella pagina «I tuoi dati» (barattolo.store/privacy).
 
 L'indirizzo IP: come ogni server, quello di Barattolo vede l'IP di chi si collega mentre gli risponde. Finisce solo nel registro tecnico della macchina: non nel database, non in un profilo, e non lo incrociamo con niente. Da Telegram l'IP non arriva.
 

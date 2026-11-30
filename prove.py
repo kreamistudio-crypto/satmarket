@@ -213938,6 +213938,144 @@ console.log(JSON.stringify(fuori));
               [250, 500, 250, 0, 250], r)
 
 
+def prove_recapito_onchain_pulito():
+    """IL RECAPITO ON-CHAIN SE NE VA COLLO SCAMBIO (30 nov 2026, decisione
+    di Andrea). L'IBAN (o l'indirizzo USDT, o l'appuntamento del contanti)
+    dello scambio P2P on-chain e i recapiti sostituiti restavano in chiaro
+    per sempre in `satmarket.db`, quindi in ogni backup. La scopa
+    `pulisci_recapiti_onchain` li cancella a scambio chiuso, e dopo 30
+    giorni se c'e' stata una disputa; la cancellazione dell'account svuota
+    anche lo storico.
+
+    Si rompe in silenzio: la scopa staccata dall'orologio, una disputa
+    cancellata subito (il moderatore perde l'IBAN che sta guardando), uno
+    scambio VIVO svuotato (chi compra non sa piu' dove pagare), `aggiornato`
+    spostato, il timbro su righe senza recapito, lo storico che resta."""
+    print("\n[il recapito on-chain se ne va collo scambio]")
+    import os
+    import sqlite3
+    import tempfile
+
+    src = _SORGENTE
+    scopa_src = _senza_prosa(pezzo("pulisci_recapiti_onchain"))
+
+    # --- 1) LE SENTINELLE -------------------------------------------
+    # la RIGA intera con la sua indentazione: la definizione o un
+    # «pass  # pulisci_recapiti_onchain()» non la contano
+    prova("la scopa e' agganciata all'orologio, una volta", 1,
+          src.count("\n            pulisci_recapiti_onchain()\n"))
+    prova("...e azzera i byte (il backup atomico copia le pagine libere)", True,
+          'con.execute("PRAGMA secure_delete = ON")' in scopa_src)
+    prova("...e gli stati chiusi li dice uno solo", True,
+          "P2P_ONCHAIN_STATI_CHIUSI" in scopa_src and "'rilasciato'" not in scopa_src)
+    prova("...e non tocca `aggiornato` (riga 2 di pulisci_indirizzi)", False,
+          "aggiornato=" in scopa_src)
+    prova("la colonna del timbro nasce con le altre", True,
+          '("recapito_purgato_il", "INTEGER DEFAULT 0")' in pezzo("_p2p_onchain_prepara"))
+    prova("la cancellazione dell'account svuota anche lo storico", True,
+          '"DELETE FROM p2p_onchain_recapiti_storia WHERE "' in src
+          and '"WHERE maker_id=? OR taker_id=?)", (tg, tg))' in src)
+
+    # --- 2) IL BANCO: la scopa vera, su un database vero --------------
+    GIORNO = 86400
+    ORA = 9_000_000_000
+    cartella = tempfile.mkdtemp()
+    file_db = os.path.join(cartella, "s.db")
+
+    def apri():
+        c = sqlite3.connect(file_db)
+        c.row_factory = sqlite3.Row
+        return c
+
+    con = apri()
+    con.execute("CREATE TABLE p2p_onchain_ordini(id INTEGER PRIMARY KEY,"
+                " stato TEXT, recapito TEXT NOT NULL DEFAULT '',"
+                " disputa_il INTEGER DEFAULT 0, chiuso_il INTEGER DEFAULT 0,"
+                " aggiornato INTEGER, recapito_purgato_il INTEGER DEFAULT 0)")
+    con.execute("CREATE TABLE p2p_onchain_recapiti_storia(id INTEGER PRIMARY KEY,"
+                " ordine_id INTEGER NOT NULL, vecchio TEXT NOT NULL,"
+                " chi INTEGER NOT NULL, quando INTEGER NOT NULL)")
+    IBAN = "IT60X0542811101000000123456"
+    righe = [
+        # id, stato, recapito, disputa_il, chiuso_il, aggiornato
+        (1, "rilasciato", IBAN, 0, ORA - 60, 500),              # chiuso ieri: via
+        (2, "rimborsato", IBAN, ORA - 5 * GIORNO, ORA - GIORNO, 500),   # disputa fresca: resta
+        (3, "rilasciato", IBAN, ORA - 40 * GIORNO, ORA - 31 * GIORNO, 500),  # disputa vecchia: via
+        (4, "depositato", IBAN, 0, 0, 500),                      # vivo: resta
+        (5, "disputa", IBAN, ORA - 50 * GIORNO, 0, 500),         # disputa aperta: resta
+        (6, "annullato", "", 0, ORA - 60, 500),                  # senza recapito: niente timbro
+        (7, "scaduto", "Piazza Duomo, sabato alle 10", 0, ORA - 60, 500),
+        (8, "rimborsato", IBAN, ORA - 40 * GIORNO, 0, ORA - 31 * GIORNO),  # senza chiuso_il: vale aggiornato
+        (9, "euro_inviati", IBAN, 0, 0, 500),                    # vivo: resta
+    ]
+    con.executemany("INSERT INTO p2p_onchain_ordini(id, stato, recapito,"
+                    " disputa_il, chiuso_il, aggiornato) VALUES(?,?,?,?,?,?)", righe)
+    for oid in (1, 2, 3, 4):
+        con.execute("INSERT INTO p2p_onchain_recapiti_storia(ordine_id, vecchio,"
+                    " chi, quando) VALUES(?,?,222,1)", (oid, "IT00VECCHIO" + str(oid)))
+    con.commit()
+    con.close()
+
+    _t_finto = type("T", (), {"time": staticmethod(lambda: ORA)})
+    stampe = []
+
+    def scopa():
+        amb = {"_p2p_onchain_db": apri, "time": _t_finto, "sqlite3": sqlite3,
+               "P2P_ONCHAIN_STATI_CHIUSI": ("rilasciato", "rimborsato",
+                                            "annullato", "scaduto"),
+               "_colonne_di": lambda c, t: {r[1] for r in c.execute(
+                   f"PRAGMA table_info({t})")},
+               "print": lambda *a, **k: stampe.append(a)}
+        amb["P2P_ONCHAIN_RECAPITO_GIORNI_DISPUTA"] = 30
+        exec(pezzo("pulisci_recapiti_onchain"), amb)
+        amb["pulisci_recapiti_onchain"]()
+
+    prova("il banco usa i 30 giorni del codice", True,
+          "\nP2P_ONCHAIN_RECAPITO_GIORNI_DISPUTA = 30\n" in src.replace("\r\n", "\n"))
+    scopa()
+    c = apri()
+
+    def r(i):
+        return c.execute("SELECT * FROM p2p_onchain_ordini WHERE id=?", (i,)).fetchone()
+
+    def storia(i):
+        return c.execute("SELECT COUNT(*) FROM p2p_onchain_recapiti_storia"
+                         " WHERE ordine_id=?", (i,)).fetchone()[0]
+
+    prova("scambio chiuso senza disputa: recapito via e timbrato", ("", ORA),
+          (r(1)["recapito"], r(1)["recapito_purgato_il"]))
+    prova("...e il suo storico pure", 0, storia(1))
+    prova("...l'appuntamento del contanti scaduto pure", "", r(7)["recapito"])
+    prova("chiuso dopo una disputa, ieri: resta per il moderatore",
+          (IBAN, 0, 1), (r(2)["recapito"], r(2)["recapito_purgato_il"], storia(2)))
+    prova("chiuso dopo una disputa, 31 giorni fa: via, storico compreso",
+          ("", 0), (r(3)["recapito"], storia(3)))
+    prova("senza chiuso_il vale `aggiornato`", "", r(8)["recapito"])
+    prova("lo scambio VIVO non si tocca, storico compreso", (IBAN, IBAN, IBAN, 1),
+          (r(4)["recapito"], r(9)["recapito"], r(5)["recapito"], storia(4)))
+    prova("niente timbro dove un recapito non c'era", 0, r(6)["recapito_purgato_il"])
+    prova("`aggiornato` resta dov'era", {500, ORA - 31 * GIORNO},
+          {x[0] for x in c.execute("SELECT aggiornato FROM p2p_onchain_ordini")})
+    prova("una riga sola nel journal, coi numeri e senza recapiti", True,
+          len(stampe) == 1 and "IT60" not in str(stampe) and "4 a scambio chiuso" in str(stampe))
+    dump = [tuple(x) for x in c.execute("SELECT * FROM p2p_onchain_ordini")]
+    c.close()
+    stampe.clear()
+    scopa()
+    c = apri()
+    prova("idempotente: il secondo giro non scrive e non parla", (dump, []),
+          ([tuple(x) for x in c.execute("SELECT * FROM p2p_onchain_ordini")], stampe))
+    c.close()
+    # i byte: nel file non c'e' piu' l'IBAN delle righe pulite (il 2, il
+    # 4, il 5 e il 9 ce l'hanno ancora: si cerca lo storico del primo)
+    with open(file_db, "rb") as f:
+        crudo = f.read()
+    prova("secure_delete: lo storico cancellato non resta nel file", False,
+          b"IT00VECCHIO1" in crudo or b"Piazza Duomo" in crudo)
+    import shutil
+    shutil.rmtree(cartella, ignore_errors=True)
+
+
 def prove_volto_porta_card():
     """LA FACCIA NELLA CARD NON PRENDE MAI L'ORDINE (12 nov 2026, Andrea
     sul collaudo: «quando clicco sulla faccia si apre l'ordine e non
@@ -230334,7 +230472,7 @@ CATEGORIE = {
     checksum_descrittore leva_rgb annuncio_identita mutinynet_prep
     deposito_p2p_onchain grafica_p2p_onchain incasso_esterno_onchain
     onchain_disputa onchain_nell_ordine onchain_pagina onchain_tetto onchain_consigliato onchain_solo_sopra_soglia payjoin
-    p2p_onchain p2p_onchain_usdt p2p_onchain_tetto volto_porta_card rete_onchain_dal_pannello
+    p2p_onchain p2p_onchain_usdt p2p_onchain_tetto recapito_onchain_pulito volto_porta_card rete_onchain_dal_pannello
     scelta_rete_mercatino cifra_btc foglio_oc_visto seconda_firma_parla
     bitpost_gift_card
     """.split(),
@@ -231535,6 +231673,7 @@ def main():
     prove_usdt_due_reti,
     prove_p2p_onchain_usdt,
     prove_p2p_onchain_tetto,
+    prove_recapito_onchain_pulito,
     prove_volto_porta_card,
     prove_lista_corta_metodi,
     prove_contante_per_posta,
