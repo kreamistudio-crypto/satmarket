@@ -1939,10 +1939,16 @@
      di serie). Acceso, porta l'anello delle sorelle. */
   #occasioniBanner .scoprire-card.occ-palio{grid-column:2;
     aspect-ratio:160/68;background:var(--cat-fondo)}
-  #occasioniBanner .occ-palio img{inset:0;width:100%;height:100%;
-    object-fit:cover;animation:sc-alone 9s ease-in-out infinite}
+  /* «ASTE» (30 nov 2026): la sorella di SINISTRA, stessa misura, stesso
+     fondo, stesso respiro; c'e' sempre, quindi senza «In palio» resta
+     sola nella sua colonna */
+  #occasioniBanner .scoprire-card.occ-aste{grid-column:1;
+    aspect-ratio:160/68;background:var(--cat-fondo)}
+  #occasioniBanner .occ-palio img,#occasioniBanner .occ-aste img{inset:0;
+    width:100%;height:100%;object-fit:cover;
+    animation:sc-alone 9s ease-in-out infinite}
   @media (prefers-reduced-motion:reduce){
-    #occasioniBanner .occ-palio img{animation:none}}
+    #occasioniBanner .occ-palio img,#occasioniBanner .occ-aste img{animation:none}}
   /* il budget col toggle € / ₿ dentro il campo, come l'offerta */
   .cerco-budget-campo{display:flex;gap:10px;align-items:center}
   .cerco-budget-campo input{flex:1;min-width:0}
@@ -2090,6 +2096,12 @@
      (.cerco-fondo, .cerco-eti), quindi il titolo non e' fratello
      dell'img e si accende qui, sopra l'etichetta che esce */
   .occ-cerco .sc-titolo{display:flex;z-index:3}
+  /* «In palio» (30 nov 2026): la luce entra sotto quella di «Cerco»,
+     va ancora a sinistra e poi torna verso il pacco; quel giro passa
+     dove starebbe la «o», quindi la scritta di questa card scende di 8px,
+     e quella di «Aste» accanto con lei, perche' stiano in fila */
+  #occasioniBanner .occ-palio .sc-titolo,
+  #occasioniBanner .occ-aste .sc-titolo{top:16px}
   /* LA CARD «P2P IN ARRIVO» (30 set 2026, richiesta di Andrea): la
      scritta grande — «In arrivo il 10/10/26» — non sta nella scatola
      del titolo (96px, tarata su «Sconti dei negozi») e non sta nella
@@ -27672,23 +27684,12 @@ function renderStriscia(){
            aria-hidden="true">₿</span></span></span>
       <span class="cat-eti">Scambio P2P</span>
     </a>` +
-    /* LA TESSERA «ASTE» (16 nov 2026, cantiere nav-nostr, decisione di
-       Andrea): subito dopo lo Scambio P2P, e C'E' SEMPRE — ad aste spente
-       e' la strada per la pagina «in arrivo» dove si chiede «🔔
-       Avvisami», ad aste accese la vetrina delle aste. Il tocco e'
-       vaiAste, cioe' quello del tasto, e la scelta fra le due la fa
-       lui. Non si accende mai (niente anello: e' una porta, non un
-       filtro) e non entra nella firma della fila: e' sempre uguale. */
-    `
-    <a class="cat-cella cella-aste" role="button" tabindex="0"
-       title="Aste" aria-label="Aste" onclick="vaiAste()"
-       onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();vaiAste()}">
-      <span class="cat-quad"><img src="/assets/scoprire/aste-tessera.webp"
-           alt="" loading="lazy" decoding="async" onerror="this.remove()"
-        ><span class="cat-emoji" aria-hidden="true">🔨</span></span>
-      <span class="cat-eti">Aste</span>
-    </a>` +
-    /* LA TESSERA «RACCOLTE» (17 nov 2026): dopo le Aste, solo a leva
+    /* LA TESSERA «ASTE» NON C'E' PIU' (30 nov 2026, cantiere
+       card-estrazioni, Andrea: «a sinistra del pacco fai che mettere già
+       la card aste e levale dalla sezione esplora per categorie»): era
+       qui dal 16 nov, dopo lo Scambio P2P. Ora le aste sono il riquadro
+       piccolo accanto a «In palio» (ASTE_RIQUADRO), con lo stesso tocco. */
+    /* LA TESSERA «RACCOLTE» (17 nov 2026): dopo lo Scambio P2P (le Aste ora stanno fra i riquadri), solo a leva
        accesa e con almeno una raccolta in vetrina (una porta su un
        elenco vuoto e' un muro); non si accende mai */
     (racc ? cardRaccolteVetrina() : '') + voci.map(c => `
@@ -28343,9 +28344,13 @@ function renderOccasioni(){
      filtro: acceso resta in vista anche se nel frattempo si svuota, cosi'
      si spegne dallo stesso riquadro */
   const palio = !vistaBarattolo && (inPalioAttivo() || filtroPalio);
-  box.style.display = (vive.length || cerco || palio) ? '' : 'none';
+  /* «Aste» (30 nov 2026): la porta delle aste a sinistra di «In palio»,
+     sempre (era la tessera delle categorie), tranne col barattolo aperto */
+  const aste = !vistaBarattolo;
+  box.style.display = (vive.length || cerco || palio || aste) ? '' : 'none';
   const firma = vive.map(v => v.id + (v.accesa() ? '!' : '')).join('|')
-    + (cerco ? '|cerco' : '') + (palio ? '|palio' + (filtroPalio ? '!' : '') : '');
+    + (cerco ? '|cerco' : '') + (aste ? '|aste' : '')
+    + (palio ? '|palio' + (filtroPalio ? '!' : '') : '');
   if (firma === occasioniFirma) return;
   occasioniFirma = firma;
   box.innerHTML = vive.map(v => `
@@ -28359,7 +28364,7 @@ function renderOccasioni(){
       ><span class="sc-riserva" aria-hidden="true"><span class="sc-emoji">${esc(v.emoji)}</span>${esc(v.testo)}</span
       ><span class="sc-titolo" aria-hidden="true">${esc(v.testo)}</span>
     </div>`).join('') + (cerco ? CERCO_RIQUADRO : '')
-    + (palio ? inPalioRiquadro() : '');
+    + (aste ? ASTE_RIQUADRO : '') + (palio ? inPalioRiquadro() : '');
 }
 
 /* I QUADRATI DEI NEGOZI SOTTO LA CARD GRANDE (23 nov 2026, Andrea:
@@ -45460,6 +45465,21 @@ const CERCO_RIQUADRO = `
 function inPalioAttivo(){
   return !DEMO && !!(occasioniServer && occasioniServer.palio);
 }
+/* «ASTE» (30 nov 2026, cantiere card-estrazioni): il riquadro piccolo a
+   SINISTRA di «In palio», sotto «Cerco», disegno Flow nello stile delle
+   sorelle (martelletto di legno e oro, due monete ₿). Prende il posto
+   della tessera di «Esplora per categorie» e ne tiene il patto: C'E'
+   SEMPRE (ad aste spente porta alla pagina «in arrivo» con «🔔
+   Avvisami», ad aste accese alla vetrina: sceglie vaiAste) e non si
+   accende mai, perche' e' una porta e non un filtro. */
+const ASTE_RIQUADRO = `
+    <div class="scoprire-card occ-aste" role="button" tabindex="0"
+         aria-label="Aste" onclick="vaiAste()"
+         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();vaiAste();}">
+      <img src="/assets/scoprire/occ-aste.webp" alt="" loading="lazy"
+        decoding="async" onerror="this.remove()">
+      <span class="sc-titolo" aria-hidden="true">Aste</span>
+    </div>`;
 const inPalioRiquadro = () => `
     <div class="scoprire-card occ-palio${filtroPalio ? ' attiva' : ''}" role="button" tabindex="0"
          data-palio="1" aria-label="In palio" aria-pressed="${filtroPalio ? 'true' : 'false'}"

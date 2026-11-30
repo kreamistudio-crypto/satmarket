@@ -132295,7 +132295,7 @@ def asset_sottocategoria(nome: str, if_none_match: str = Header("")):
 # quella cartella ha la whitelist degli slug dei reparti, e le aste un
 # reparto non sono.
 FILE_SCOPRIRE = ("lampo.webp", "sconto.webp", "p2p.webp",
-                 "to-the-moon.webp", "aste.webp", "aste-tessera.webp",
+                 "to-the-moon.webp", "aste.webp",
                  # i tre riquadri delle occasioni, 25 nov 2026, cantiere
                  # richieste: «Offerte» e «Sconti» tagliati da un disegno
                  # solo col nastro di luce che li lega, «Cerco» col
@@ -132304,10 +132304,11 @@ FILE_SCOPRIRE = ("lampo.webp", "sconto.webp", "p2p.webp",
                  "cerco-etichetta.webp",
                  # l'omino che alza la mano accanto al titolo di Cerco
                  "cerco-omino.webp",
-                 # «In palio», 30 nov 2026: il riquadro largo sotto
+                 # «In palio», 30 nov 2026: il riquadro piccolo sotto
                  # «Cerco», col nastro che arriva dal megafono e il pacco
-                 # regalo disegnati con Flow
-                 "in-palio.webp")
+                 # regalo disegnati con Flow; accanto, a sinistra, «Aste»
+                 # col martelletto, al posto della tessera nelle categorie
+                 "in-palio.webp", "occ-aste.webp")
 
 
 # Le anteprime dei reparti (ago 2026): l'og:image di

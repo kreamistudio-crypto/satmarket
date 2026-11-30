@@ -53680,33 +53680,32 @@ def prove_scoprire_quadra():
     prova("...e il velo non c'e' senza disegno (sull'errore parla la riserva)",
           True, ".scoprire-card img ~ .sc-quadra-eti{display:flex}" in mini
           and re.search(r"\.sc-quadra-eti\{[^}]*display:none", mini) is not None)
-    # LA TESSERA: dopo lo Scambio P2P e prima dei reparti, col tocco del
-    # tasto, e i due file serviti dalla whitelist
+    # LA TESSERA NON C'E' PIU' (30 nov 2026, cantiere card-estrazioni):
+    # le aste sono il riquadro piccolo a sinistra di «In palio», col tocco
+    # del tasto, sempre presente e mai acceso (e' una porta)
     _rs = pezzo_js(mini, "function renderStriscia(){", "\n}\n")
-    prova("la tessera «Aste» sta dopo lo Scambio P2P, prima dei reparti",
-          True, 0 <= _rs.find('<span class="cat-eti">Scambio P2P</span>')
-          < _rs.find('class="cat-cella cella-aste"') < _rs.find("voci.map("))
-    _t = _rs[_rs.find('class="cat-cella cella-aste"'):]
-    _t = _t[:_t.find("</a>")]
-    prova("...e il suo tocco e' quello del tasto, da dito e da tastiera",
-          (2, True), (_t.count("vaiAste()"),
-                      'src="/assets/scoprire/aste-tessera.webp"' in _t))
-    prova("...e non si accende mai (niente anello: e' una porta)", False,
-          "attiva" in _t)
+    prova("la tessera «Aste» non sta piu' in «Esplora per categorie»",
+          (False, False), ('class="cat-cella cella-aste"' in _rs,
+                           "aste-tessera.webp" in mini))
+    _t = pezzo_js(mini, "const ASTE_RIQUADRO = `", "</div>`;")
+    prova("il riquadro «Aste»: tocco del tasto da dito e da tastiera, mai acceso",
+          (2, True, False), (_t.count("vaiAste()"),
+                             'src="/assets/scoprire/occ-aste.webp"' in _t,
+                             "attiva" in _t))
+    prova("...c'e' sempre (tranne col barattolo aperto), prima di «In palio»",
+          (True, True), ("const aste = !vistaBarattolo;" in mini,
+                         "+ (aste ? ASTE_RIQUADRO : '') + (palio ? inPalioRiquadro() : '');" in mini))
+    prova("...nella colonna di SINISTRA, misura delle sorelle", True,
+          bool(re.search(r"\.scoprire-card\.occ-aste\{grid-column:1;\s*"
+                         r"aspect-ratio:160/68", mini)))
     _tupla = re.search(r"FILE_SCOPRIRE = \(([^)]*)\)", src, re.S)
-    prova("i due disegni delle aste sono nella whitelist e su disco",
-          (True, True, True, True),
-          ('"aste.webp"' in _tupla.group(1), '"aste-tessera.webp"' in _tupla.group(1),
+    prova("i disegni delle aste sono nella whitelist e su disco, la tessera via",
+          (True, True, True, True, False, False),
+          ('"aste.webp"' in _tupla.group(1), '"occ-aste.webp"' in _tupla.group(1),
            os.path.exists("assets/scoprire/aste.webp"),
+           os.path.exists("assets/scoprire/occ-aste.webp"),
+           '"aste-tessera.webp"' in _tupla.group(1),
            os.path.exists("assets/scoprire/aste-tessera.webp")))
-    try:
-        from PIL import Image as _Im
-        _w, _h = _Im.open("assets/scoprire/aste-tessera.webp").size
-        # la tessera e' 84px sul telefono e 160 sul sito: 3x e 2x
-        prova("...e la tessera regge 3x sul mobile e 2x sul web, quadrata",
-              (True, True), (_w >= max(84 * 3, 160 * 2), _w == _h))
-    except ImportError:
-        salta("la misura della tessera", "serve Pillow")
 
 
 def prove_scoprire_p2p(mini=None, node=None):
@@ -209045,7 +209044,7 @@ def prove_in_palio():
           "if (filtroPalio) p.set('solo_palio', '1');" in mini)
     prova("il riquadro viene DOPO «Cerco», col flag o col filtro acceso",
           [True, True, True],
-          ["join('') + (cerco ? CERCO_RIQUADRO : '')\n    + (palio ? inPalioRiquadro() : '')" in mini,
+          ["join('') + (cerco ? CERCO_RIQUADRO : '')\n    + (aste ? ASTE_RIQUADRO : '') + (palio ? inPalioRiquadro() : '')" in mini,
            "const palio = !vistaBarattolo && (inPalioAttivo() || filtroPalio);" in mini,
            "return !DEMO && !!(occasioniServer && occasioniServer.palio);" in mini])
     prova("sobrio: piccolo come Offerte e Sconti, nella colonna di destra", True,
