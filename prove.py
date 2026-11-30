@@ -209056,6 +209056,21 @@ def prove_in_palio():
           ["if solo_palio and ESTRAZIONI_IN_HOME:\n        dove += \" AND \" + SQL_IN_PALIO" in srv,
            'occ["palio"] = 1 if ESTRAZIONI_IN_HOME and con.execute(' in srv,
            "+ SQL_IN_PALIO + \" LIMIT 1\", (_ora,))" in srv])
+    # LA LUCE NON SI STACCA NELLO ZOOM (30 nov 2026, Andrea: «quando
+    # zoomano la linea che le unisce si disallinea»): le due card (e
+    # l'alone, e l'etichetta che esce) respirano attorno allo STESSO punto
+    # dello schermo. Sul telefono da 360 misurato: «Cerco» 16,216 328x86,
+    # «In palio» 184,310 160x68 — le due origini devono cadere insieme
+    _oc = _re.search(r"\.cerco-fondo::after\{transform-origin:([\d.]+)% ([\d.]+)%\}", mini)
+    _op = _re.search(r"\.occ-palio img\{transform-origin:([\d.]+)% (-?[\d.]+)%\}", mini)
+    prova("Cerco (disegno, etichetta, alone) e In palio crescono dallo "
+          "stesso punto, entro mezzo pixel", True,
+          bool(_oc and _op)
+          and "#occasioniBanner .occ-cerco .cerco-fondo img,\n  #occasioniBanner .occ-cerco .cerco-eti,\n  #occasioniBanner .occ-cerco .cerco-fondo::after{transform-origin:" in mini
+          and abs((16 + 328 * float(_oc[1]) / 100) - (184 + 160 * float(_op[1]) / 100)) < .5
+          and abs((216 + 86 * float(_oc[2]) / 100) - (310 + 68 * float(_op[2]) / 100)) < .5)
+    prova("...e l'alone respira col megafono (la maschera resta sulle etichette)",
+          True, "#occasioniBanner .occ-cerco .cerco-fondo::after{\n    animation:sc-alone 9s" in mini)
     prova("la pagina di prima non c'e' piu' (ne' rotta ne' vista)",
           [False, False, False],
           ["/api/estrazioni/in-palio" in srv, 'id="view-inpalio"' in mini,
