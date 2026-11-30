@@ -53837,6 +53837,13 @@ function vaiAste(){ scritte.push('vaiAste'); }
    il riquadro ha il suo banco in prove_richieste */
 function cercoAttivo(){ return false; }
 const CERCO_RIQUADRO = '';
+/* «In palio» e «Aste» (30 nov 2026, cantiere card-estrazioni): i due
+   riquadri piccoli sotto «Cerco» hanno il loro banco in prove_in_palio;
+   qui la porta del palio e' chiusa e il filtro spento */
+function inPalioAttivo(){ return false; }
+function inPalioRiquadro(){ return ''; }
+let filtroPalio = false;
+const ASTE_RIQUADRO = '';
 /* LA CARD «P2P IN ARRIVO» (30 set 2026): lo stato che manda la busta.
    Si parte da quello di questi giorni, e il banco lo muove. */
 let p2pArrivo = {stato: 'arrivo', fino: '2026-10-10'};
@@ -60238,6 +60245,7 @@ LEVE_NEL_LIBRO = {
     "RICHIESTE_SOLO_MODERATORI": "«Cerco», chiedere una cosa che non trovi",
     "POST_CERCO_CANALI": "«Cerco», chiedere una cosa che non trovi",
     "RICHIESTA_PUNTI": "«Chiedi al venditore se spedisce con InPost o Poste»",
+    "ESTRAZIONI_IN_HOME": "c'è il riquadro «🎁 In palio»",
     "MANCIA_ATTIVA": "La mancia al venditore",
     "RACCOLTE_ATTIVE": "Le raccolte fondi in sats",
     "RACCOLTA_GARANTITA_ATTIVA": "«🛡️ Sostieni con garanzia»",
@@ -69005,7 +69013,8 @@ let ramoVetrina = 'esplora', activeCat = 'Tutto', vistaBarattolo = false,
     sezioneVetrina = 'mercato';
 let filtroPrezzo = null, filtroSped = false, filtroRitiro = false, filtroDig = false,
     filtroLampo = false, filtroSpedGratis = false, filtroSconto = false,
-    filtroAsta = false, filtroCond = '', filtroReg = '';
+    filtroAsta = false, filtroCond = '', filtroReg = '',
+    filtroPalio = false;   /* «In palio», 30 nov 2026 */
 function ordinaEffettivo(){ return ORDINE; }
 let p2pLibro = null, p2pFacce = {}, LAPIDI = new Set(), p2pInfo = null;
 /* l'archivio degli scambi di questo dispositivo, e i timbri del profilo */
