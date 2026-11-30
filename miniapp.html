@@ -1968,6 +1968,24 @@
     animation:sc-alone 9s ease-in-out infinite}
   @media (prefers-reduced-motion:reduce){
     #occasioniBanner .occ-palio img,#occasioniBanner .occ-aste img{animation:none}}
+  /* LA LUCE NON SI STACCA NELLO ZOOM (30 nov 2026, Andrea: «quando le
+     card in palio e cerco zoomano la linea che le unisce si
+     disallinea»): ognuna respirava attorno al SUO centro, e la scia
+     scivolava di una decina di pixel all'attacco (misurato: «Cerco» a
+     sinistra di 9, «In palio» a destra di 2). Ora tutte e due si
+     ingrandiscono attorno allo STESSO punto, quello in mezzo al varco
+     dove la scia passa da una card all'altra (275,4 / 306 su un
+     telefono da 360): due disegni che crescono dallo stesso punto
+     restano una riga sola. L'alone e la sua maschera respirano con il
+     megafono, cosi' le etichette restano sotto i loro buchi. */
+  #occasioniBanner .occ-cerco .cerco-fondo img,
+  #occasioniBanner .occ-cerco .cerco-eti,
+  #occasioniBanner .occ-cerco .cerco-fondo::after{transform-origin:79.1% 104.65%}
+  #occasioniBanner .occ-cerco .cerco-fondo::after{
+    animation:sc-alone 9s ease-in-out infinite}
+  #occasioniBanner .occ-palio img{transform-origin:57.1% -5.88%}
+  @media (prefers-reduced-motion:reduce){
+    #occasioniBanner .occ-cerco .cerco-fondo::after{animation:none}}
   /* il budget col toggle € / ₿ dentro il campo, come l'offerta */
   .cerco-budget-campo{display:flex;gap:10px;align-items:center}
   .cerco-budget-campo input{flex:1;min-width:0}
