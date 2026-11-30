@@ -1925,20 +1925,20 @@
   /* e la pagina un filo più su («spostala leggermente più in alto») */
   #view-cerco .sicu-hero{padding-top:0;margin-top:-8px}
   #view-cerco .sicu-hero h2{margin-top:0}
-  /* «IN PALIO» (30 nov 2026, cantiere card-estrazioni; Andrea: «la card
-     in palio deve stare sotto cerco, stessa misura, e il disegno si deve
-     collegare a quello»): largo sotto «Cerco» con la stessa misura, e il
-     nastro di luce che esce dall'arco del megafono entra dall'alto
-     nello stesso punto (~78% della larghezza), prosegue verso sinistra
-     e scende piano sul pacco regalo disegnato con Flow («non mettermi
-     quest'icona qua classica»; «deve continuare sulla sinistra e poi
-     scendere giù delicatamente verso il pacco»). La GEOMETRIA a
-     specchio («il disegno deve stare a sinistra e il testo a destra»):
-     in «Cerco» la scritta a sinistra e il disegno a destra, qui il
-     contrario. E' un FILTRO come «Offerte» («vorrei che fosse un
-     filtro come offerte lampo»): acceso, porta l'anello delle sorelle. */
-  #occasioniBanner .scoprire-card.occ-palio{grid-column:1/-1;
-    aspect-ratio:328/86;background:var(--cat-fondo)}
+  /* «IN PALIO» (30 nov 2026, cantiere card-estrazioni): un FILTRO come
+     «Offerte» («vorrei che fosse un filtro come offerte lampo»), quindi
+     SOBRIO (Andrea: «la card in palio è troppo grande […] è un filtro
+     […] come se fosse un quadratino a destra»): la misura di «Offerte»
+     e «Sconti» (160/68), nella colonna di DESTRA sotto «Cerco» — la
+     sinistra resta libera per «un'altra roba poi». Il disegno da Flow
+     nello stile della sveglia e della scatola, pochissimo arancio
+     dietro il pacco; la scia del megafono esce da «Cerco» a 273px su
+     360 (78% della sua larghezza), cioe' a meta' di questa card, e qui
+     entra dall'alto nello stesso punto, gira a sinistra e scende sul
+     pacco a destra. La scritta a sinistra come nelle sorelle (il titolo
+     di serie). Acceso, porta l'anello delle sorelle. */
+  #occasioniBanner .scoprire-card.occ-palio{grid-column:2;
+    aspect-ratio:160/68;background:var(--cat-fondo)}
   #occasioniBanner .occ-palio img{inset:0;width:100%;height:100%;
     object-fit:cover;animation:sc-alone 9s ease-in-out infinite}
   @media (prefers-reduced-motion:reduce){
@@ -2090,11 +2090,6 @@
      (.cerco-fondo, .cerco-eti), quindi il titolo non e' fratello
      dell'img e si accende qui, sopra l'etichetta che esce */
   .occ-cerco .sc-titolo{display:flex;z-index:3}
-  /* «In palio» (30 nov 2026): la scritta a DESTRA, specchio di «Cerco»
-     (left:14px). L'id vince anche sul titolo grande del web, e il
-     margine resta in % perche' il disegno si scala sulla larghezza */
-  #occasioniBanner .occ-palio .sc-titolo{left:auto;right:4.3%;width:auto;
-    align-items:flex-end;text-align:right}
   /* LA CARD «P2P IN ARRIVO» (30 set 2026, richiesta di Andrea): la
      scritta grande — «In arrivo il 10/10/26» — non sta nella scatola
      del titolo (96px, tarata su «Sconti dei negozi») e non sta nella

@@ -209048,11 +209048,13 @@ def prove_in_palio():
           ["join('') + (cerco ? CERCO_RIQUADRO : '')\n    + (palio ? inPalioRiquadro() : '')" in mini,
            "const palio = !vistaBarattolo && (inPalioAttivo() || filtroPalio);" in mini,
            "return !DEMO && !!(occasioniServer && occasioniServer.palio);" in mini])
-    prova("stessa misura di «Cerco», a tutta riga", True,
-          bool(_re.search(r"\.scoprire-card\.occ-palio\{grid-column:1/-1;\s*"
-                          r"aspect-ratio:328/86", mini)))
-    prova("la scritta a destra, specchio di «Cerco»", True,
-          bool(_re.search(r"#occasioniBanner \.occ-palio \.sc-titolo\{left:auto;right:", mini)))
+    prova("sobrio: piccolo come Offerte e Sconti, nella colonna di destra", True,
+          bool(_re.search(r"\.scoprire-card\.occ-palio\{grid-column:2;\s*"
+                          r"aspect-ratio:160/68", mini)))
+    prova("la card larga a specchio di «Cerco» non c'e' piu' (bocciata)",
+          [False, False],
+          [bool(_re.search(r"occ-palio\{grid-column:1/-1", mini)),
+           bool(_re.search(r"\.occ-palio \.sc-titolo\{left:auto;right:", mini))])
     prova("da solo: acceso spegne Offerte e Sconti, e loro spengono lui "
           "(dal riquadro e dal pannello)", [True, True, True],
           ["if (!acceso && id === 'palio') {\n    filtroLampo = false; filtroSconto = false;" in mini,
