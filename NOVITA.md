@@ -1074,7 +1074,7 @@ leva: POST_CANALI_RICH (accesa di serie)
 pubblico: sì
 
 ## 2026-11-29 · falso-annullo
-frase: Quando gli euro arrivano da un conto (bonifico, Revolut, Satispay, Wise, PayPal, TWINT), chi vende, prima di liberare i sats, legge di controllare che non sia un pagamento con carta e che il nome di chi ha pagato torni con lo scambio.
+frase: Quando gli euro arrivano da un conto (bonifico, Revolut, Satispay, Wise, PayPal, TWINT), chi vende, prima di liberare i sats, legge di controllare che non sia un pagamento con carta: quello si può annullare dopo.
 dove: La pagina dello scambio P2P (Lightning e on-chain) e «Non hai sats?»: la conferma «Liberi i sats?».
 leva: nessuna
 pubblico: no

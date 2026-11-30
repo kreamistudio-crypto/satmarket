@@ -84873,7 +84873,7 @@ function liberaOnchainP2P(btn, id){
   const o = p2pOnchainMiei.find(x => x.id === id);
   /* le frasi nella valuta dello scambio (2 nov 2026) */
   const pa = t => o ? paroleOc(o, t) : t;
-  /* (29 nov 2026, falso-annullo) la carta e il nome: solo per i
+  /* (29 nov 2026, falso-annullo) la carta: solo per i
      metodi da conto, vedi `avvisoFalsoAnnulloP2P` */
   const falso = o && typeof avvisoFalsoAnnulloP2P === 'function' ? avvisoFalsoAnnulloP2P(o) : '';
   /* (17 nov 2026, avviso-indirizzo) chi compra non ha ancora scelto dove
@@ -104338,7 +104338,7 @@ function rilasciaP2P(){
       ? 'Libera i sats solo lì, davanti a chi ti ha dato ' + fmtSoldiP2P(o.euro, o) + ' ' + (typeof segnoMonetaP2P === 'function' ? segnoMonetaP2P(o) : '€') + ' in contanti, dopo averli contati insieme. I sats partono verso chi compra e non tornano indietro.'
       : (typeof usdtP2P === 'function' && usdtP2P(o)) ? 'Fallo solo se hai ricevuto ' + fmtSoldiP2P(o.euro, o) + ' USDT davvero, sulla rete giusta, e la transazione è confermata. I sats partono verso chi compra e non tornano indietro.'
       : 'Fallo solo se hai ricevuto ' + fmtSoldiP2P(o.euro, o) + ' ' + (typeof segnoMonetaP2P === 'function' ? segnoMonetaP2P(o) : '€') + ' davvero. I sats partono verso chi compra e non tornano indietro.'
-        /* (29 nov 2026, falso-annullo) la carta e il nome */
+        /* (29 nov 2026, falso-annullo) la carta */
         + (typeof avvisoFalsoAnnulloP2P === 'function' && avvisoFalsoAnnulloP2P(o) ? '\n\n' + avvisoFalsoAnnulloP2P(o) : ''),
     etichetta: contanti ? 'Sì, li ho contati: libero i sats' : 'Sì, libero i sats',
     /* la promessa si restituisce: vedi la nota in `euroInviatiP2P` */
@@ -114869,7 +114869,10 @@ function campoInViaP2P(c, via){
    da un utente: «chi compra sats invia gli euro e dopo chiama Revolut
    per far annullare il pagamento») ----
    Chi vende, nel «Liberi i sats?», legge di controllare che non sia una
-   carta (quella si annulla dopo) e il nome di chi ha pagato. LA CAUSALE
+   carta (quella si annulla dopo). IL NOME DI CHI HA PAGATO NON SI
+   CONTROLLA PIU' (30 nov 2026, Andrea: «su Telegram uno può chiamarsi
+   xxx58, che c'entra?»): chi vende non ha un nome vero con cui
+   confrontarlo, e la frase se n'e' andata. LA CAUSALE
    COL CODICE DELLO SCAMBIO NON C'E' PIU' (29 nov 2026, sera, Andrea: «mi
    sembra una frizione inutile»): era una riga in piu' nel riquadro di
    chi paga, e l'avviso non la nomina piu'. PURE tutte e due.
@@ -114888,8 +114891,7 @@ function pagatoDaContoP2P(o){
 /* la frase per chi vende, sotto quella di sempre del «Liberi i sats?» */
 function avvisoFalsoAnnulloP2P(o){
   if (!pagatoDaContoP2P(o)) return '';
-  return 'Controlla che sia un trasferimento da conto, non un pagamento con carta: quello si può '
-    + 'annullare dopo. Se il nome di chi ti ha pagato non torna con lo scambio, non liberare e apri una disputa.';
+  return 'Controlla che sia un trasferimento da conto, non un pagamento con carta: quello si può annullare dopo.';
 }
 /* la scelta nel foglio: il nascosto si allinea alla scelta che vale,
    il bottone giusto si accende, si vedono solo i campi suoi. Niente
