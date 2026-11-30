@@ -1090,3 +1090,9 @@ frase: La mappa dei contanti di persona nel P2P mostra anche le offerte on-chain
 dove: Libro P2P → il tondo 🗺️ accanto alla campanella.
 leva: nessuna
 pubblico: no
+
+## 2026-11-30 · in-palio
+frase: Nella home del mercatino, sotto «Cerco», arriva «🎁 In palio»: un tocco e la vetrina mostra solo gli oggetti messi in palio, e nella loro scheda al posto di «Acquista» c'è «🎟 Partecipo». Accanto c'è la nuova card «Aste» col martelletto. Chi regala sceglie se far entrare solo gli account Telegram o tutti, Nostr compresi, e il bot gli scrive a 3, 10, 20, 40… partecipanti.
+dove: Home del mercatino, la fila sotto «Cerco»; «🎁 Apri un'estrazione» nella scheda del proprio annuncio.
+leva: ESTRAZIONI_IN_HOME (accesa di serie)
+pubblico: sì
