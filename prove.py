@@ -162133,6 +162133,70 @@ console.log(JSON.stringify(out));
           [out.get("avvisoContanti"), out.get("avvisoTabacchino"), out.get("avvisoNulla")])
 
 
+def prove_iban_in_una_riga():
+    """L'IBAN DENTRO UNA RIGA SOLA (30 nov 2026, cantiere copia-iban, Andrea,
+    dallo scambio on-chain: «manca la possibilità di copiare iban e
+    beneficiario»). Il recapito on-chain e' UNA riga scritta a mano da chi
+    vende: se dentro c'e' un IBAN vero (modulo 97) si spezza in IBAN e
+    beneficiario, ognuno col suo «📋 Copia»; e la pagina on-chain di chi
+    paga in euro usa il riquadro del Lightning. Piu' righe, o un IBAN
+    sbagliato: come prima. Il banco ESEGUE i pezzi veri in node."""
+    print("\n[l'IBAN dentro una riga sola: IBAN e beneficiario da copiare]")
+    m = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    scheda = pezzo_js(m, "function schedaOnchainP2P(o){", "\n}\n")
+    prova("on-chain: a chi paga in euro il riquadro coi «Copia»", True,
+          ": !usdt && ricevo && o.recapito && typeof riquadroRecapitoP2P === 'function'\n"
+          "        ? riquadroRecapitoP2P(o.recapito, paroleOc(o, '💶 Dove mandare gli euro'), o)" in scheda)
+    js = (
+        pezzo_js(m, "const esc = s => String(s ?? '').replace(", ";\n") + ";\n"
+        "const bottoneCopiaPiccolo = () => '<piccolo>';\n"
+        + pezzo_js(m, "function rigaDato(et, v, op){", "\n}\n") + "\n}\n"
+        + pezzo_js(m, "function bottoneCopia(v, aria){", "\n}\n") + "\n}\n"
+        + pezzo_js(m, "function righeRecapitoP2P(testo){", "\n}\n") + "\n}\n"
+        + pezzo_js(m, "function ibanVeroP2P(t){", "\n}\n") + "\n}\n"
+        + re.search(r"const NOME_DOPO_IBAN_P2P = [^\n]*;", m).group(0) + "\n"
+        + pezzo_js(m, "function righeRecapitoLiberoP2P(testo){", "\n}\n") + "\n}\n"
+        + pezzo_js(m, "function riquadroRecapitoP2P(testo, titolo, o){", "\n}\n") + "\n}\n"
+        + re.search(r"const ETICHETTE_DA_INCOLLARE_P2P = [^\n]*;", m).group(0) + "\n"
+        + pezzo_js(m, "const FORME_DA_INCOLLARE_P2P = [", "\n];\n") + "\n];\n"
+        + pezzo_js(m, "function daIncollareP2P(r){", "\n}\n") + "\n}\n"
+        + r"""
+const copie = h => (h.match(/data-v="([^"]*)"/g) || []).map(x => x.slice(8, -1));
+const out = {};
+out.spazi = copie(riquadroRecapitoP2P('IBAN IT60 X054 2811 1010 0000 0123 456 Mario Rossi'));
+out.etichetta = righeRecapitoLiberoP2P('IBAN:IT60X0542811101000000123456, Intestatario: Mario Rossi');
+out.prima = righeRecapitoLiberoP2P('Mario Rossi IT60X0542811101000000123456');
+out.metodo = righeRecapitoLiberoP2P('SEPA Instant IT60 X054 2811 1010 0000 0123 456 - Mario Rossi');
+out.lettere = righeRecapitoLiberoP2P('GB82 WEST 1234 5698 7654 32 WEST Ltd');
+out.sbagliato = copie(riquadroRecapitoP2P('IT60X0542811101000000123457 Mario Rossi'));
+out.revolut = righeRecapitoLiberoP2P('Revolut @mario');
+const SEPA = 'Bonifico SEPA\nIntestatario: Mario Rossi\nIBAN: IT60X0542811101000000123456';
+out.righe = JSON.stringify(righeRecapitoLiberoP2P(SEPA)) === JSON.stringify(righeRecapitoP2P(SEPA));
+console.log(JSON.stringify(out));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("l'IBAN in una riga girato in node", "node non c'e'")
+        return
+    prova("IBAN coi suoi spazi e il nome dopo: due «Copia», l'IBAN senza spazi",
+          ["IT60X0542811101000000123456", "Mario Rossi"], out.get("spazi"))
+    prova("«IBAN:» attaccato e l'etichetta del nome scritta da chi vende",
+          [{"et": "IBAN", "v": "IT60X0542811101000000123456"},
+           {"et": "Intestatario", "v": "Mario Rossi", "copia": True}], out.get("etichetta"))
+    prova("il nome prima dell'IBAN, da solo, e' il beneficiario",
+          [{"et": "", "v": "Mario Rossi", "copia": True},
+           {"et": "IBAN", "v": "IT60X0542811101000000123456"}], out.get("prima"))
+    prova("con qualcosa anche dopo, quel che sta prima e' il metodo (senza «Copia»)",
+          [{"testa": "SEPA Instant"}, {"et": "IBAN", "v": "IT60X0542811101000000123456"},
+           {"et": "", "v": "Mario Rossi", "copia": True}], out.get("metodo"))
+    prova("un pezzo di sole lettere dopo l'IBAN non si attacca (modulo 97)",
+          [{"et": "IBAN", "v": "GB82WEST12345698765432"},
+           {"et": "", "v": "WEST Ltd", "copia": True}], out.get("lettere"))
+    prova("un IBAN che non torna: niente spezzatura, niente «Copia»", [], out.get("sbagliato"))
+    prova("senza IBAN: la riga com'era", [{"et": "", "v": "Revolut @mario"}], out.get("revolut"))
+    prova("piu' righe (il foglio del Lightning): le righe di sempre", True, out.get("righe"))
+
+
 def prove_causale_sepa():
     """LA CAUSALE DEL BONIFICO SEPA (9 ott 2026, richiesta di Andrea; i tre
     ritocchi della sera). Chi riceve gli euro con un bonifico puo'
@@ -162167,9 +162231,11 @@ def prove_causale_sepa():
           "        const no = giudiceCausaleSepaP2P(v, c.max);\n"
           "        if (no) { toast(no, 6000); if (inp) inp.focus(); return; }" in invio)
     # ⚠️ EMENDATA (16 ott 2026, copia-recapito): il giudice e'
-    # `daIncollareP2P`, e causale e intestatario stanno nelle sue etichette
+    # `daIncollareP2P`, e causale e intestatario stanno nelle sue etichette.
+    # ⚠️ EMENDATA (30 nov 2026, copia-iban): davanti c'e' il «copia» delle
+    # righe spezzate da `righeRecapitoLiberoP2P` (vedi prove_iban_in_una_riga)
     prova("chi compra: «Copia» su causale e intestatario, riconosciuti per etichetta", True,
-          "copia: daIncollareP2P(r)" in
+          "copia: !!r.copia || daIncollareP2P(r)" in
           pezzo_js(m, "function riquadroRecapitoP2P(testo, titolo, o){", "\n}\n")
           and bool(re.search(r"const ETICHETTE_DA_INCOLLARE_P2P = /\^\(intestatario\|causale\|", m)))
     rc = pezzo_js(m, "function renderCampiP2P(", "\n}\n")
@@ -229147,7 +229213,7 @@ CATEGORIE = {
     pagina_scambio_ridisegno foglio_tastiera_iphone chiavi_p2p_firmate
     rotte_p2p_riverificate vestito_bottoni p2p_schermi_larghi
     scambi_verso passi_libro_p2p tolti_ovunque spia_passi_barattozon
-    stellina_card_p2p recapito_corto causale_sepa falso_annullo testi_p2p_confondono
+    stellina_card_p2p recapito_corto causale_sepa falso_annullo iban_in_una_riga testi_p2p_confondono
     garanzia_lunga promemoria_gesto solleciti_p2p cambio_libro_p2p
     cambio_ovunque tasso_in_chiaro avvisi_nuovi_ordini
     anteprima_avvisi_p2p testo_ricevere_sats indirizzo_non_verificato
@@ -230663,6 +230729,7 @@ def main():
               prove_recapito_corto,
               prove_causale_sepa,
               prove_falso_annullo,
+              prove_iban_in_una_riga,
               prove_testi_p2p_confondono,
               prove_garanzia_lunga,
               prove_promemoria_gesto,
