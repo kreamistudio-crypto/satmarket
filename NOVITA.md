@@ -1096,3 +1096,9 @@ frase: Nella home del mercatino, sotto «Cerco», arriva «🎁 In palio»: un t
 dove: Home del mercatino, la fila sotto «Cerco»; «🎁 Apri un'estrazione» nella scheda del proprio annuncio.
 leva: ESTRAZIONI_IN_HOME (accesa di serie)
 pubblico: sì
+
+## 2026-11-30 · estrazioni-in-ordini
+frase: In «Ordini» c'è la nuova pillola «Estrazioni»: lì ritrovi le estrazioni a cui partecipi, col tuo numero e il codice del biglietto, quando si estrae e quanti siete, e poi se hai vinto.
+dove: Ordini → la pillola «Estrazioni» accanto a «Tutti · Acquisti · Vendite» (compare a chi ha almeno un biglietto).
+leva: nessuna
+pubblico: sì

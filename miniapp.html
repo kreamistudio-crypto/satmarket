@@ -17808,6 +17808,8 @@ document.getElementById('cartello')?.remove();</script>
         <button class="consegna-pill" data-ruolo="seller" onclick="setOrdiniRuolo('seller')">Vendite</button>
         <!-- la cassa in negozio (15 nov 2026): compare solo a chi ha venduto alla cassa -->
         <button class="consegna-pill" data-ruolo="cassa" id="ordiniPillCassa" style="display:none" onclick="setOrdiniRuolo('cassa')">🏪 Cassa</button>
+        <!-- le estrazioni a cui partecipo (30 nov 2026): compare solo a chi ha un biglietto -->
+        <button class="consegna-pill" data-ruolo="estrazioni" id="ordiniPillEstr" style="display:none" onclick="setOrdiniRuolo('estrazioni')">Estrazioni</button>
       </div>
     </div>
     <div id="ordersList" style="margin-top:12px"></div>
@@ -23198,6 +23200,67 @@ async function loadOrders(ordine){
   orders = (await r.json()).map(mapOrder);
   await caricaOnchainDaPagare();
   await caricaCassaOrdini();
+  await caricaEstrazioniMie();
+}
+
+/* LE ESTRAZIONI A CUI PARTECIPO, IN «ORDINI» (30 nov 2026, Andrea: «tra
+   i propri ordini, una scheda per vedere le estrazioni a cui uno
+   partecipa»). Non sono ordini (niente deposito, niente stati
+   dell'ordine): hanno la LORO pillola, «🎟 Estrazioni», che compare solo
+   a chi ha almeno un biglietto, e le loro card — non entrano in «Tutti»,
+   dove un biglietto in mezzo agli acquisti si leggerebbe come una cosa
+   comprata. Il tocco apre la scheda dell'annuncio, che ha gia' tutto il
+   resto (regolamento, lista, blocco, contatto a chi vince). Le legge
+   /estrazioni/mie; muta sui guasti, come la cassa. */
+let estrMie = [];
+async function caricaEstrazioniMie(){
+  if (DEMO || VETRINA) { estrMie = []; return; }
+  try {
+    const r = await fetch(`${API_BASE}/estrazioni/mie`, {headers:{'X-Tg-Init-Data':authHdr()}});
+    const d = r.ok ? await r.json() : {};
+    estrMie = Array.isArray(d.estrazioni) ? d.estrazioni : [];
+  } catch(e) { estrMie = []; }
+}
+/* PURA: la riga dello stato e il rettangolino, per una mia estrazione */
+function statoEstrazioneMia(x){
+  const n = Number(x.partecipanti) || 0;
+  if (x.stato === 'aperta') {
+    const d = new Date((Number(x.chiude_il) || 0) * 1000);
+    const quando = d.toLocaleDateString('it-IT', {day:'numeric', month:'short'})
+      + ' alle ' + d.toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'});
+    return {riga: `⏳ Si estrae il ${quando} · ${n} partecipant${n === 1 ? 'e' : 'i'}`,
+            badge: 'locked', etichetta: 'Aperta'};
+  }
+  if (x.stato === 'attesa_blocco')
+    return {riga: '🧱 Lista chiusa, si aspetta il blocco Bitcoin',
+            badge: 'confirmed', etichetta: 'In estrazione'};
+  if (x.stato === 'estratta')
+    return x.ho_vinto
+      ? {riga: '🎉 Hai vinto!', badge: 'released', etichetta: 'Vinta'}
+      : {riga: 'Non hai vinto questa volta', badge: 'attesa', etichetta: 'Chiusa'};
+  if (x.stato === 'annullata')
+    return {riga: 'Annullata da chi regalava', badge: 'annullato', etichetta: 'Annullata'};
+  return {riga: 'Chiusa', badge: 'attesa', etichetta: 'Chiusa'};
+}
+function cardEstrazioneMia(x){
+  const s = statoEstrazioneMia(x);
+  const chi = x.venditore ? ` · regala <b>${esc(x.venditore)}</b>` : '';
+  return `<div class="order" onclick="apriAnnuncioPuntata(${Number(x.annuncio_id)})">
+      <div class="ord-card">
+        ${fotoOrdine({foto0: x.foto0, listing: {emoji: '🎁'}})}
+        <div class="order-main">
+          <b class="ord-titolo">${esc(x.titolo)}</b>
+          <div class="ord-verbo">🎟 Biglietto n. <b>${Number(x.numero)}</b> · <span class="mono">${esc(x.biglietto)}</span>${chi}</div>
+          <div class="ord-verbo">${s.riga}</div>
+        </div>
+        <span class="badge ${s.badge}">${s.etichetta}</span>
+      </div>
+    </div>`;
+}
+function renderEstrazioniMie(){
+  if (!estrMie.length)
+    return `<div class="empty"><div class="big">🎟</div>Non partecipi a nessuna estrazione.<br>Le trovi nella home, sotto <b>«🎁 In palio»</b>.</div>`;
+  return estrMie.map(cardEstrazioneMia).join('');
 }
 
 /* GLI ORDINI ON-CHAIN DA PAGARE STANNO IN «ORDINI» (27 ott 2026, Andrea:
@@ -44371,7 +44434,7 @@ const STATES = {
    assorbenti — la parita' col gate del server e' sorvegliata da
    prove.py. */
 let ordiniSoloAttivi = false;     // spento all'apertura (deciso da Andrea)
-let ordiniRuolo = '';             // '' = Tutti | 'buyer' | 'seller' | 'cassa' (15 nov 2026)
+let ordiniRuolo = '';             // '' = Tutti | 'buyer' | 'seller' | 'cassa' (15 nov 2026) | 'estrazioni' (30 nov 2026)
 let ordiniMostraNascosti = false; // il velo dei nascosti, per sessione
 const CONCLUSI = ['released','refunded','annullato'];
 const NASCONDIBILI = ['released','refunded'];
@@ -44628,6 +44691,17 @@ function renderOrders(){
   const filtri = o =>
     (!ordiniRuolo || o.role === ordiniRuolo) &&
     (!ordiniSoloAttivi || !CONCLUSI.includes(o.state));
+  /* LE MIE ESTRAZIONI (30 nov 2026): la pillola a chi ha un biglietto,
+     e accesa la lista e' tutta loro («solo attivi» tiene le vive) */
+  if (el('ordiniPillEstr')) el('ordiniPillEstr').style.display = estrMie.length ? '' : 'none';
+  if (ordiniRuolo === 'estrazioni') {
+    const tenute = ordiniSoloAttivi
+      ? estrMie.filter(x => x.stato === 'aperta' || x.stato === 'attesa_blocco') : estrMie;
+    el('ordersList').innerHTML = estrMie.length && !tenute.length
+      ? `<div class="empty"><div class="big">🔍</div>Niente qui con questi filtri.</div>`
+      : (tenute.length ? tenute.map(cardEstrazioneMia).join('') : renderEstrazioniMie());
+    return;
+  }
   /* (con «🏪 Cassa in negozio» nessun ordine di sempre ha quel ruolo,
      quindi restano solo le vendite della cassa) */
   /* GLI ANNULLATI NON SI VEDONO (ago 2026): la lapide ha un mestiere,
