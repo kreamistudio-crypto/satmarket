@@ -38336,12 +38336,273 @@ console.log(JSON.stringify([
                # la categoria in vetrina (30 nov 2026, `/promossi
                # categoria`): un nome del catalogo e una data, non un
                # segreto e non una leva del denaro
-               "categoria_in_cima"}
+               "categoria_in_cima",
+               # il gruppo di un influencer (30 nov 2026, cantiere
+               # jj-gruppo): id del gruppo, argomento e codice invito in
+               # una riga JSON (`/canale gruppo`), e il timbro del
+               # riepilogo del giorno (giorno e message_id). Niente
+               # segreti, niente denaro
+               "gruppo_influencer", "gruppo_influencer_post"}
     chiavi = set(re.findall(r'\bimpostazione\("([a-z_]+)"', _SORGENTE))
     chiavi |= set(re.findall(r'\bscrivi_impostazione\("([a-z_]+)"',
                              _SORGENTE))
     prova("nel recinto delle impostazioni ci sono solo le chiavi note",
           RECINTO, chiavi)
+
+
+def prove_gruppo_influencer():
+    """IL GRUPPO DI UN INFLUENCER (30 nov 2026, cantiere jj-gruppo): Jj ha
+    detto sì, e il bot pubblica nel suo gruppo gli ordini P2P di Barattolo
+    — SOLO quelli in contanti di persona (sua regola: «solo P2P cash btc
+    [...] bonifici e altri pagamenti no») — col suo codice invito nel
+    link. E UNA VOLTA AL GIORNO (sua anche questa: «Troppo spam continuo
+    di annunci»): un riepilogo alle 18, quello di ieri si toglie; e sotto
+    un annuncio scritto a mano il tasto «Pubblicalo su Barattolo» (scelta
+    di Andrea), una volta al giorno a testa. Si accende con
+    `/canale gruppo <id>[:<argomento>] @username`."""
+    print("\n[il gruppo di un influencer]")
+    import asyncio as _aio
+    amb = {"re": re, "json": json, "html": __import__("html"),
+           "INVITO_ALFABETO": "23456789BCDFGHJKMNPQRSTVWXYZ",
+           "INVITO_LUNGHEZZA": 6, "TELEGRAM_MINIAPP_LINK": "https://t.me/bot/app",
+           "URL_PUBBLICO": "https://barattolo.store"}
+    i = _SORGENTE.index("GRUPPO_INFLUENCER_ORA = ")
+    exec(_SORGENTE[i:_SORGENTE.index("\n", _SORGENTE.index("GRUPPO_INFLUENCER_MAX_RIGHE = "))], amb)
+    for nome in ("normalizza_codice_invito", "gruppo_influencer",
+                 "imposta_gruppo_influencer", "ordine_per_gruppo_influencer",
+                 "link_p2p_invito", "_evento_libro_p2p", "_premio_canale_p2p",
+                 "_fmt_eur", "righe_gruppo_influencer", "testo_gruppo_influencer",
+                 "annuncio_contanti_btc", "_e_gruppo_influencer",
+                 "puo_rispondere_gruppo"):
+        exec(pezzo(nome), amb)
+    i = _SORGENTE.index("GRUPPO_INFLUENCER_RISPOSTE_GIORNO = ")
+    exec(_SORGENTE[i:_SORGENTE.index("\n\n\ndef annuncio_contanti_btc(", i)], amb)
+    exec("async " + pezzo("annuncio_nel_gruppo_influencer"), amb)
+    exec("async " + pezzo("_giro_gruppo_influencer"), amb)
+    exec("_GRUPPO_INFLUENCER = None", amb)
+
+    # --- 1) IL FILTRO DI Jj: solo il contanti di persona, in euro
+    f = amb["ordine_per_gruppo_influencer"]
+    prova("nel gruppo entra solo il «Contanti» da solo, in euro",
+          [True, True, False, False, False, False, False, False, False],
+          [f("Contanti", "EUR", ""), f(" Contanti ", "EUR", ""),
+           f("Contanti, SEPA", "EUR", ""), f("SEPA", "EUR", ""),
+           f("Contante per posta", "EUR", ""), f("Contanti al tabacchino", "EUR", ""),
+           f("Contanti", "CHF", ""), f("Contanti", "EUR", "0,01 ETH"), f("", "EUR", "")])
+
+    # --- 2) IL LINK col codice: la Mini App, o il sito senza
+    l = amb["link_p2p_invito"]
+    prova("il link porta il codice nella Mini App, e un codice storto non porta niente",
+          ["https://t.me/bot/app?startapp=p2p_inv_BCD234", "", ""],
+          [l("bcd-234"), l("ABC"), l("")])
+    prova("...col lato (il tasto sotto un annuncio) `_v` o `_c` in coda; un lato storto no",
+          ["https://t.me/bot/app?startapp=p2p_inv_BCD234_v",
+           "https://t.me/bot/app?startapp=p2p_inv_BCD234_c",
+           "https://t.me/bot/app?startapp=p2p_inv_BCD234"],
+          [l("BCD234", "vendo"), l("BCD234", "compro"), l("BCD234", "boh")])
+    amb["TELEGRAM_MINIAPP_LINK"] = ""
+    prova("...senza Mini App il libro del sito con la query che la pagina legge gia'",
+          ["https://barattolo.store/p2p?invito=BCD234",
+           "https://barattolo.store/p2p?invito=BCD234&pubblica=vendo"],
+          [l("BCD234"), l("BCD234", "vendo")])
+    amb["TELEGRAM_MINIAPP_LINK"] = "https://t.me/bot/app"
+
+    # --- 3) LA RIGA: tre valori insieme, una storta vale spento
+    deposito = {}
+    amb["impostazione"] = lambda k, d="": deposito.get(k, d)
+    amb["scrivi_impostazione"] = lambda k, v: deposito.__setitem__(k, v)
+    prova("acceso: gruppo, argomento e codice tornano come scritti",
+          {"chat": "-1001234567", "stanza": 42, "codice": "BCD234"},
+          amb["imposta_gruppo_influencer"]("-1001234567", 42, "BCD234"))
+    prova("...spento col gruppo vuoto, e la riga si svuota",
+          [{}, ""], [amb["imposta_gruppo_influencer"]("", 0, ""), deposito["gruppo_influencer"]])
+    storte = []
+    for riga in ("{rotto", '{"chat": "-100", "codice": "ABC"}', '{"codice": "BCD234"}', "[1]"):
+        deposito["gruppo_influencer"] = riga
+        exec("_GRUPPO_INFLUENCER = None", amb)
+        storte.append(amb["gruppo_influencer"]())
+    prova("una riga storta vale spento, mai un post nel posto sbagliato", [{}] * 4, storte)
+
+    # --- 4) LE RIGHE DEL RIEPILOGO, dagli ordini vivi della fotografia
+    def ev(d, k, fa, pm, premio=0, s="pending", quando=100, f="EUR"):
+        return {"kind": 38383, "created_at": quando,
+                "tags": [["d", d], ["s", s], ["k", k], ["fa", *fa], ["pm", *pm],
+                         ["premium", str(premio)], ["f", f]]}
+    eventi = [ev("a", "sell", ["250", "999"], ["Contanti"], 15, quando=300),
+              ev("b", "buy", ["300"], ["Contanti"], quando=200),
+              ev("c", "sell", ["100"], ["SEPA", "Contanti"]),
+              ev("d", "sell", ["100"], ["Contanti,SEPA"]),
+              ev("e", "sell", ["100"], ["Contanti"], s="in-progress"),
+              ev("f", "sell", ["100"], ["Contanti"], f="CHF"),
+              ev("g", "sell", [], ["Contanti"]),
+              ev("h", "sell", ["50.5"], ["Contanti"], -3, quando=50),
+              {"kind": 38385, "tags": []}]
+    righe = amb["righe_gruppo_influencer"](eventi, {"a": "Abruzzo", "b": "<Roma>"})
+    prova("solo il contanti da solo, vivo e in euro, dal piu' nuovo, con zona e fee",
+          ["• Vende BTC · da 250 a 999 € · 📍 Abruzzo · 15% fee al compratore",
+           "• Compra BTC · 300 € · 📍 &lt;Roma&gt; · al prezzo di mercato",
+           "• Vende BTC · 50,50 € · 3% fee al venditore"], righe)
+    t = amb["testo_gruppo_influencer"](righe, "https://t.me/bot/app?startapp=p2p_inv_BCD234")
+    prova("il riepilogo: le righe, il deposito di garanzia e il link col codice",
+          [True, True, True, ""],
+          [t.startswith("💵 <b>Bitcoin in contanti su Barattolo</b>\nGli ordini aperti adesso:\n\n• Vende"),
+           "🔒 Sats bloccati in un deposito di garanzia fino allo scambio" in t,
+           '<a href="https://t.me/bot/app?startapp=p2p_inv_BCD234">🫙 Apri lo Scambio P2P su Barattolo</a>' in t,
+           amb["testo_gruppo_influencer"]([], "x")])
+    tante = amb["testo_gruppo_influencer"]([f"• riga {n}" for n in range(20)], "x")
+    prova("...un post e non un muro: quindici righe e «…e altri 5»",
+          [15, True], [tante.count("• riga"), "\n…e altri 5\n" in tante])
+
+    # --- 5) IL GIRO: alle 18, una volta al giorno, ieri via, timbro prima
+    chiamate = []
+
+    async def finto_bot(metodo, dati):
+        chiamate.append((metodo, dict(dati)))
+        return {"ok": True}
+
+    async def finto_post(dove, testo, foto, rich="", stanza=0):
+        chiamate.append(("post", {"dove": dove, "stanza": stanza,
+                                  "timbro": deposito.get("gruppo_influencer_post")}))
+        return 77
+    ora = {"h": 18, "giorno": "2026-12-01"}
+
+    class Ora:
+        @property
+        def hour(self): return ora["h"]
+        def strftime(self, _): return ora["giorno"]
+    amb.update(bot_api=finto_bot, _manda_post_canale=finto_post,
+               _x_oggi_italiano=lambda: Ora(),
+               _P2P_FOTO={"quando": 1, "eventi": eventi, "zone": {}})
+    deposito.clear()
+    amb["imposta_gruppo_influencer"]("-1001", 42, "BCD234")
+    deposito["gruppo_influencer_post"] = json.dumps({"giorno": "2026-11-30", "mid": 5, "chat": "-1001"})
+    giro = lambda: _aio.run(amb["_giro_gruppo_influencer"]())
+    giro()
+    prova("alle 18: via il post di ieri, poi quello di oggi nell'argomento, col timbro gia' scritto",
+          [("deleteMessage", {"chat_id": "-1001", "message_id": 5}),
+           ("post", {"dove": "-1001", "stanza": 42,
+                     "timbro": json.dumps({"giorno": "2026-12-01", "mid": 0})})],
+          chiamate)
+    prova("...e il timbro ricorda il post di oggi, per toglierlo domani",
+          {"giorno": "2026-12-01", "mid": 77, "chat": "-1001"},
+          json.loads(deposito["gruppo_influencer_post"]))
+    chiamate.clear(); giro()
+    ora["h"] = 19; ora["giorno"] = "2026-12-02"; giro()
+    prova("uno al giorno: lo stesso giorno non riparte, e fuori dall'ora nemmeno",
+          [], chiamate)
+    ora["h"] = 18; amb["_P2P_FOTO"] = {"quando": 1, "eventi": [], "zone": {}}; giro()
+    prova("senza ordini niente post (ma quello di ieri si toglie lo stesso)",
+          ["deleteMessage"], [c[0] for c in chiamate])
+    chiamate.clear(); ora["giorno"] = "2026-12-03"
+    amb["imposta_gruppo_influencer"]("", 0, ""); giro()
+    prova("spento, non fa niente", [], chiamate)
+    loop = codice(pezzo("orologio_p2p"))
+    prova("il giro gira nell'orologio P2P, dopo la fotografia, col suo tetto",
+          True, "await asyncio.wait_for(_giro_gruppo_influencer(), P2P_PASSATA_MAX_S)" in loop
+          and loop.index("await asyncio.wait_for(_fotografa_libro_p2p(), P2P_FOTO_MAX_S)")
+          < loop.index("await asyncio.wait_for(_giro_gruppo_influencer(), P2P_PASSATA_MAX_S)"))
+
+    # --- 5bis) IL TASTO SOTTO GLI ANNUNCI SCRITTI A MANO
+    a = amb["annuncio_contanti_btc"]
+    prova("un annuncio e' un verbo da mercato E un bitcoin; le chiacchiere no",
+          ["vendo", "compro", "compro", "vendo", "vendo", "", "", "", "", ""],
+          [a("Vendo 0,01 BTC contanti zona Milano"), a("Compro bitcoin cash a Roma, 300€"),
+           a("CERCO SATS in contanti, Torino"), a("Vendesi ₿ contanti zona Bari 500"),
+           a("vendo btc, compro solo contanti a mano"),
+           a("ciao a tutti, come va il bitcoin oggi?"), a("vendo la bici, chi la vuole?"),
+           a("vendo btc"), a("il bitcoin sale!"), a("")])
+    amb["_GRUPPO_RISPOSTE"].update(giorno="", chi=set())
+    pr = amb["puo_rispondere_gruppo"]
+    prova("una risposta al giorno a testa, e il giorno dopo si riparte",
+          [True, False, True, True], [pr(1, "g1"), pr(1, "g1"), pr(2, "g1"), pr(1, "g2")])
+    prova("...e al massimo dieci al giorno in tutto il gruppo",
+          [True] * 9 + [False], [pr(100 + n, "g2") for n in range(10)])
+    deposito.clear()
+    amb["imposta_gruppo_influencer"]("-1001", 0, "BCD234")
+    e_g = amb["_e_gruppo_influencer"]
+    prova("il gruppo e' quello scritto, e con l'argomento solo quell'argomento",
+          [True, False], [e_g({"chat": {"id": -1001}}), e_g({"chat": {"id": -1002}})])
+    amb["imposta_gruppo_influencer"]("-1001", 42, "BCD234")
+    prova("...a forum: l'argomento giusto si', il Generale e un altro no",
+          [True, False, False],
+          [e_g({"chat": {"id": -1001}, "is_topic_message": True, "message_thread_id": 42}),
+           e_g({"chat": {"id": -1001}}),
+           e_g({"chat": {"id": -1001}, "is_topic_message": True, "message_thread_id": 7})])
+    chiamate.clear()
+    amb["_GRUPPO_RISPOSTE"].update(giorno="", chi=set())
+    risp = lambda t, chi=5: _aio.run(amb["annuncio_nel_gruppo_influencer"](
+        {"message_id": 99, "chat": {"id": -1001}}, {"id": chi}, t))
+    risp("Vendo 0,01 BTC contanti zona Milano"); risp("ciao a tutti, bella giornata", 6)
+    risp("Compro bitcoin cash a Roma, 300€")
+    prova("all'annuncio risponde col tasto nel suo argomento, e solo una volta a testa",
+          [("sendMessage", "-1001", 42, 99,
+            "https://t.me/bot/app?startapp=p2p_inv_BCD234_v", "📲 Pubblicalo su Barattolo")],
+          [(m, d["chat_id"], d.get("message_thread_id"), d["reply_parameters"]["message_id"],
+            d["reply_markup"]["inline_keyboard"][0][0]["url"],
+            d["reply_markup"]["inline_keyboard"][0][0]["text"]) for m, d in chiamate])
+    smista = codice(pezzo("gestisci_update"))
+    prova("il campanello passa al gruppo dell'influencer quel che non e' un comando, "
+          "prima della porta dei gruppi di sempre",
+          True, 0 < smista.find("and _e_gruppo_influencer(msg):\n"
+                                "        return await annuncio_nel_gruppo_influencer(msg, mittente, testo)")
+          < smista.find('    if tipo != "private":\n        return await _comando_nel_gruppo('))
+
+    # --- 6) L'ARGOMENTO DEL FORUM nella fabbrica dei post
+    chiamate.clear()
+
+    async def finto_bot_mid(metodo, dati):
+        chiamate.append((metodo, dict(dati)))
+        return {"ok": True, "result": {"message_id": 7}}
+    fab = {"bot_api": finto_bot_mid, "POST_CANALI_RICH": False}
+    exec("async " + pezzo("_manda_post_canale"), fab)
+    _aio.run(fab["_manda_post_canale"]("-100", "ciao", [], "", stanza=42))
+    _aio.run(fab["_manda_post_canale"]("-100", "ciao", []))
+    prova("con l'argomento il post va li', senza la richiesta e' quella di ieri",
+          [42, False], [chiamate[0][1].get("message_thread_id"),
+                        "message_thread_id" in chiamate[1][1]])
+
+    # --- 7) IL COMANDO: niente messaggio di prova nel gruppo di 1.400 persone
+    com = codice(pezzo("_canale_gruppo_comando"))
+    prova("nel gruppo si chiede a Telegram e basta: getChat e getChatMember, mai un sendMessage",
+          [2, 0], [com.count('"chat_id": gruppo'),
+                   len(re.findall(r'"sendMessage", \{"chat_id": gruppo', com))])
+    prova("...e il ramo sta nel comando degli admin", True,
+          'if prima == ["gruppo"]:\n        return await _canale_gruppo_comando(chat, resto)'
+          in pezzo("comando_canale"))
+    prova("il bot non risponde nei gruppi a chi non e' un comando: la porta di sempre",
+          True, 'if not testo.startswith("/") or not e_admin_bot(mittente):\n        return'
+          in pezzo("_comando_nel_gruppo"))
+
+    # --- 8) LA PAGINA: la parola del link e il codice applicato subito
+    mini = open("miniapp.html", encoding="utf-8").read()
+    prova("chi arriva dal link si collega subito, se il suo campo e' ancora aperto", True,
+          "if (INVITO_URL && myInviti && !myInviti.invitato\n"
+          "        && (myInviti.campo_fino || 0) > Date.now() / 1000)\n"
+          "      applicaInvitoInAttesa(INVITO_URL);" in mini)
+    if _node_banco("console.log('1')") is None:
+        salta("la parola p2p_inv_ gira davvero", "node non installato")
+        return
+    r = _node_banco(_fn_js(mini, "function percorsoDaStartapp(") + r"""
+console.log(JSON.stringify(['p2p_inv_BCD234', 'p2p_inv_bcd234', 'p2p_inv_ABC234',
+  'p2p_inv_BCD2345', 'p2p_inv_', 'p2p_inv_BCD234/..', 'p2p_inv_BCD234_v',
+  'p2p_inv_BCD234_c', 'p2p_inv_BCD234_x', 'p2p_inv_BCD234_'].map(percorsoDaStartapp)));""")
+    prova("p2p_inv_<codice> apre il libro col codice, `_v`/`_c` anche il foglio; "
+          "minuscole, vocali e code storte no",
+          ["/p2p?invito=BCD234", "", "", "", "", "",
+           "/p2p?invito=BCD234&pubblica=vendo", "/p2p?invito=BCD234&pubblica=compro",
+           "", ""], r)
+    porta = _fn_js(mini, "function apriP2PDaUrl(")
+    prova("il foglio «pubblica» dal link passa prima di Barattozon (che azzera la "
+          "bandierina del tour), e la bandierina si alza prima di entrare nel libro",
+          [True, True],
+          [porta.index("apriPubblicaDaLinkP2P();") < porta.index("apriBarattozonDaLinkP2P();"),
+           porta.index("P2P_PUBBLICA_URL && typeof p2pBzDavanti") < porta.index("vaiP2P();")])
+    pub = _fn_js(mini, "function apriPubblicaDaLinkP2P(")
+    prova("...e apre l'ordine nuovo sul lato del link, col contanti, solo a chi e' entrato",
+          [True, True, True],
+          ["if (!P2P_PUBBLICA_URL || !p2pAcceso() || !entrato) return;" in pub,
+           "setLatoP2P(P2P_PUBBLICA_URL, true);" in pub,
+           "apriNuovoOrdineP2P('Contanti');" in pub])
 
 
 def prove_canale_comunita():
@@ -107695,8 +107956,11 @@ def prove_p2p_avvisi_libro():
     # EMENDATA (24 nov 2026, «chiedi al venditore»): NOVE — la fila delle
     # domande a chi vende a cifra fissa ha il suo, dopo il paracadute
     # (prove_chiedi_al_venditore guarda che ci sia)
+    # EMENDATA (30 nov 2026, «il gruppo di un influencer»): DIECI — il
+    # riepilogo del giorno nel gruppo ha il suo, dopo la fotografia
+    # (prove_gruppo_influencer guarda che stia li')
     prova("...e ognuno ha il suo try (un battito storto non ferma gli altri)",
-          9, codice(orologio).count("except Exception as e:"))
+          10, codice(orologio).count("except Exception as e:"))
     prova("le righe mai viste si chiedono senza segnalibro", True,
           "for ids, da in ((nuovi, 0), (vecchi, since - P2P_MARGINE_S)):" in giro)
     prova("...e solo per due ore: un id che il libro non mostra smette di farsi cercare",
@@ -229895,7 +230159,7 @@ def _esce(f):
 # cambio libero), onchain (il 2-di-3 e RGB).
 CATEGORIE = {
     "p2p": """
-    vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
+    gruppo_influencer vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
     controllo_fattura_p2p incasso_da_solo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
@@ -231062,7 +231326,7 @@ def main():
     print("=" * 58)
     tutte = (prove_controllo_fattura_p2p, prove_incasso_da_solo_p2p, prove_dopo_gesto_p2p, prove_contanti_a_mano, prove_luoghi_appuntamento, prove_contanti_pagina_leggera, prove_cauzione_p2p, prove_filtro_italiano, prove_autocomplete_comuni,
               prove_scambi_p2p_vecchi, prove_scambi_ovunque, prove_chiavi_parcheggiate, prove_disputa_per_sbaglio, prove_tor_chiavi_scambio, prove_chi_e_l_altro, prove_voto_dopo_concluso, prove_giro_nuovo_stesso_id, prove_ritocchi_flusso_p2p, prove_volto_card_ascolto, prove_volto_unico, prove_schermo_segue_mostro, prove_annulla_riallinea, prove_annullo_chiave_maker, prove_annullati_ritocchi, prove_orari_passi, prove_passi_dati_disputa, prove_card_annullati, prove_annullo_in_disputa, prove_dispute_p2p_moderatori, prove_moderazione_p2p, prove_chiave_moderatore_portatile, prove_chiave_moderatore_dal_conto, prove_tocco_scheda_p2p,
-              prove_testo_evento,
+              prove_testo_evento, prove_gruppo_influencer,
               prove_tag_commercio, prove_tag_client,
               prove_consegna_firmata,
               prove_anello, prove_categorie,

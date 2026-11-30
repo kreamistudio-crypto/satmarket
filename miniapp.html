@@ -20603,6 +20603,15 @@ function percorsoDaStartapp(p){
      Si rilegge in `/?cerco=<id>`, che `apriCercoDaUrl` sa aprire */
   const ce = /^cerco_([1-9][0-9]{0,11})$/.exec(p);
   if (ce) return '/?cerco=' + ce[1];
+  /* IL GRUPPO DI UN INFLUENCER (30 nov 2026, cantiere jj-gruppo):
+     `p2p_inv_<codice>`, il link del riepilogo nel suo gruppo — il libro
+     col suo codice invito, che INVITO_URL legge dall'indirizzo; con
+     `_v` / `_c` in coda (il tasto sotto un annuncio scritto a mano)
+     anche il foglio «pubblica» su quel lato. La scrive solo il server
+     (`link_p2p_invito`), con l'alfabeto del codice (`INVITO_ALFABETO`) */
+  const pinv = /^p2p_inv_([23456789BCDFGHJKMNPQRSTVWXYZ]{6})(?:_([vc]))?$/.exec(p);
+  if (pinv) return '/p2p?invito=' + pinv[1]
+    + (pinv[2] ? '&pubblica=' + (pinv[2] === 'v' ? 'vendo' : 'compro') : '');
   /* ...e `cerco` da solo (30 nov 2026, Andrea): il link pulito della
      pagina, da mandare a chi si vuole invitare (`condividiCerco`). Il
      numero in `/?cerco=1` serve solo alla forma che `CERCO_URL` legge:
@@ -127859,6 +127868,25 @@ const P2P_ORDINE_URL = (P2P_URL
    resta sul libro, o sul coming soon, senza dire niente. Lo scambio e
    l'ordine nell'indirizzo vincono: sono una domanda piu' precisa. */
 const P2P_PAUSA_URL = !!P2P_URL && /[?&]pausa=1(?:&|$)/.test(location.search);
+/* IL FOGLIO «PUBBLICA» NELL'INDIRIZZO (30 nov 2026, cantiere jj-gruppo):
+   `/p2p?pubblica=vendo|compro` e' il tasto «📲 Pubblicalo su Barattolo»
+   che il bot mette sotto un annuncio scritto a mano nel gruppo di un
+   influencer: apre il foglio di un ordine nuovo su quel lato, col
+   contanti gia' scelto. Solo a chi e' entrato e a leva accesa; lo
+   scambio e l'ordine nell'indirizzo vincono. */
+const P2P_PUBBLICA_URL = (P2P_URL
+  && (location.search.match(/[?&]pubblica=(vendo|compro)(?:&|$)/) || [])[1]) || '';
+function apriPubblicaDaLinkP2P(){
+  p2pBzDavanti = {stato: '', visto: false};
+  const entrato = !(typeof VETRINA !== 'undefined' && VETRINA) && !!myTgId
+    && !(typeof DEMO !== 'undefined' && DEMO);
+  if (!P2P_PUBBLICA_URL || !p2pAcceso() || !entrato) return;
+  setLatoP2P(P2P_PUBBLICA_URL, true);
+  /* il foglio passa davanti al tour come quello di Barattozon: chi arriva
+     dal gruppo e' spesso alla prima volta nel P2P (`bzDavantiP2P`) */
+  p2pBzDavanti = {stato: 'aperto', visto: false};
+  apriNuovoOrdineP2P('Contanti');
+}
 /* BARATTOZON DA UN LINK (16 nov 2026, cantiere estensione-bz): il link
    dell'estensione «Barattolo per Amazon», `/p2p#barattozon?…` (la dogana
    e il perche' del «#» sopra `datiBzDaFrammentoP2P`). Si legge UNA volta
@@ -127994,6 +128022,10 @@ function apriP2PDaUrl(){
   if (typeof P2P_BZ_LINK !== 'undefined' && P2P_BZ_LINK && typeof p2pBzDavanti !== 'undefined'
       && !P2P_SCAMBIO_URL && !P2P_ORDINE_URL && p2pAcceso())
     p2pBzDavanti = {stato: 'volo', visto: false};
+  /* ...e il foglio «pubblica» dal gruppo di un influencer (30 nov 2026) */
+  if (typeof P2P_PUBBLICA_URL !== 'undefined' && P2P_PUBBLICA_URL && typeof p2pBzDavanti !== 'undefined'
+      && !P2P_SCAMBIO_URL && !P2P_ORDINE_URL && p2pAcceso())
+    p2pBzDavanti = {stato: 'volo', visto: false};
   /* l'ordine condiviso: solo a leva accesa, e lo scambio MIO vince.
      La bandierina si alza PRIMA di entrare nel libro: il tour della
      prima volta la guarda al primo render (`condivisoDavantiP2P`).
@@ -128050,6 +128082,11 @@ function apriP2PDaUrl(){
      d'apertura puo' scendere */
   arrivoP2PFatto();
   if (pausa) apriPausaP2P();
+  /* ...e il foglio «pubblica» dal gruppo di un influencer (30 nov 2026),
+     PRIMA di Barattozon, che rimette a zero la bandierina del tour */
+  else if (!P2P_SCAMBIO_URL && !P2P_ORDINE_URL && typeof P2P_PUBBLICA_URL !== 'undefined'
+           && P2P_PUBBLICA_URL && typeof apriPubblicaDaLinkP2P === 'function')
+    apriPubblicaDaLinkP2P();
   /* ...e Barattozon dal link dell'estensione (16 nov 2026): il foglio
      compilato sopra il libro, a velo sceso. Lo scambio, l'ordine e la
      pausa nell'indirizzo vincono: sono una domanda piu' precisa */
@@ -128799,6 +128836,14 @@ async function avvia(){
     /* il cassetto degli inviti: un server di ieri non manda la chiave,
        e il cassetto resta spento invece di mostrare un codice vuoto */
     myInviti = me.inviti || null;
+    /* ...e chi arriva dal link di un post nel gruppo di un influencer
+       (30 nov 2026, cantiere jj-gruppo) porta il codice nell'indirizzo:
+       a campo aperto si collega SUBITO, senza aspettare che apra il
+       Profilo — chi tocca un ordine P2P va al libro, non al cassetto. A
+       decidere resta il server (`collega_invito`) */
+    if (INVITO_URL && myInviti && !myInviti.invitato
+        && (myInviti.campo_fino || 0) > Date.now() / 1000)
+      applicaInvitoInAttesa(INVITO_URL);
     myClassifica = !!me.classifica_attiva;
     /* PIU' ACCOUNT OVUNQUE: la leva viva (un server di ieri non la
        manda, e resta spenta) */
