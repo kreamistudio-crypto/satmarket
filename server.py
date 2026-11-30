@@ -18584,17 +18584,11 @@ def _in_attesa_link(con, ordine_id, adesso: int) -> int:
 async def _ai_moderatori(testo: str, tastiera: dict) -> None:
     """Un avviso coi bottoni ai moderatori: nel gruppo se c'e' (chi tocca
     per primo decide), altrimenti in privato a ognuno. Il calco di
-    `avvisa_revisione`."""
-    if await _al_gruppo_admin(testo, "moderazione", tastiera=tastiera,
-                              urgente=True, ripiego={"via": "tastiera"}):
-        return
-    destinatari = set(ADMIN_IDS)
-    if MODALITA_COLLAUDO:
-        destinatari.add(999)
-    for admin in destinatari:
-        await bot_api("sendMessage", {
-            "chat_id": admin, "parse_mode": "HTML", "text": testo,
-            "reply_markup": tastiera})
+    `avvisa_revisione`. Dal 30 nov 2026 passa da `notifica_admin`, la
+    porta di tutti: le sentinelle del gruppo vogliono che nessuno giri da
+    se' su ADMIN_IDS."""
+    await notifica_admin(testo, argomento="moderazione", tastiera=tastiera,
+                         urgente=True)
 
 
 async def _avvisa_attesa_link(ordine_id: int, paga_dopo: int) -> None:
@@ -23948,7 +23942,8 @@ async def orologio_gruppo_admin():
 
 
 async def notifica_admin(testo: str, bottone: tuple = None,
-                         argomento: str = ""):
+                         argomento: str = "", tastiera: dict = None,
+                         urgente: bool = None):
     """Avvisa tutti i moderatori (nel collaudo anche l'identita' 999,
     che stampa in console come le altre notifiche simulate).
     `bottone` (11 ott 2026, l'avviso dei DM Nostr) e' quello di
@@ -23957,16 +23952,30 @@ async def notifica_admin(testo: str, bottone: tuple = None,
     `argomento` (12 ott 2026) e' la stanza del gruppo degli admin
     (`ADMIN_ARGOMENTI`): se il gruppo c'e' e riceve, l'avviso va li' —
     UNO, non uno a testa — e qui sotto non si arriva. Senza il gruppo,
-    o se non risponde, e' la strada di sempre."""
-    if await _al_gruppo_admin(testo, argomento, *([bottone] if bottone else []),
-                              ripiego={"via": "notifica",
-                                       "bottone": list(bottone or ())}):
+    o se non risponde, e' la strada di sempre.
+    `tastiera` (30 nov 2026) e' una `reply_markup` gia' fatta, coi bottoni
+    che decidono (il «⛔ Ferma» delle attese del link di pagamento): nel
+    gruppo ne parte UNO e chi tocca per primo decide, in privato va a
+    ognuno da `bot_api`, perche' `notifica` porta solo un bottone-link.
+    `urgente` e' quello di `_al_gruppo_admin` (None = lo dice l'argomento).
+    E' la porta per chi prima girava da se' su ADMIN_IDS (`_ai_moderatori`):
+    le sentinelle del gruppo vogliono che si passi di qui."""
+    if await _al_gruppo_admin(
+            testo, argomento, *([bottone] if bottone and not tastiera else []),
+            tastiera=tastiera, urgente=urgente,
+            ripiego=({"via": "tastiera"} if tastiera else
+                     {"via": "notifica", "bottone": list(bottone or ())})):
         return
     destinatari = set(ADMIN_IDS)
     if MODALITA_COLLAUDO:
         destinatari.add(999)
     for tg_id in destinatari:
-        await notifica(tg_id, testo, *([bottone] if bottone else []))
+        if tastiera:
+            await bot_api("sendMessage", {
+                "chat_id": tg_id, "parse_mode": "HTML", "text": testo,
+                "reply_markup": tastiera})
+        else:
+            await notifica(tg_id, testo, *([bottone] if bottone else []))
 
 
 async def polso_ordini_admin(riga: str):

@@ -190134,8 +190134,11 @@ def prove_canale_admin():
           # premio pronto: nei riepiloghi, come la quota di swap@
           # (26 nov 2026, cerco-moderazione) la richiesta nuova di «Cerco»:
           # nella moderazione
+          # (30 nov 2026) l'attesa del link di pagamento col «⛔ Ferma»
+          # (`_ai_moderatori`, nato il 29 nov), passata da notifica_admin:
+          # nella moderazione
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 41,
-           "liquidita": 5, "moderazione": 29, "riepiloghi": 31}, per_stanza)
+           "liquidita": 5, "moderazione": 30, "riepiloghi": 31}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -190173,7 +190176,7 @@ def prove_canale_admin():
                                               "avvisa_profilo_mio",
                                               "_avvisa_ponte", "_avvisa_liquidita")))
     prova("IL NUMERO: 79 punti da cui nasceva un avviso da admin prima, "
-          "129 adesso (in piu' ci sono la ronda dei relay di Mostro, le "
+          "130 adesso (in piu' ci sono la ronda dei relay di Mostro, le "
           "spese di spedizione ferme, la fattura annullata pagata, la "
           "ronda dei relay Nostr, il cassetto dei file della chat, la "
           "quota arrivata su swap@, l'unione degli account dal web, il "
@@ -190206,7 +190209,8 @@ def prove_canale_admin():
           "negozio dal pannello; dal 25 nov il servizio del quadro che tace "
           "o torna, e il certificato vicino alla scadenza; e lo zap "
           "generoso col comando del premio; dal 26 nov la richiesta nuova "
-          "di «Cerco»)", 129,
+          "di «Cerco»; dal 29 nov l'attesa del link di pagamento col "
+          "«⛔ Ferma»)", 130,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -190218,6 +190222,49 @@ def prove_canale_admin():
            "_ripiego_privato_admin", "assegna_admin_live", "avvisa_banner",
            "avvisa_profilo_mio", "avvisa_revisione",
            "e_admin", "notifica_admin"], con_admin_ids)
+    # LA TASTIERA DALLA PORTA DI TUTTI (30 nov 2026): `_ai_moderatori` (il
+    # «⛔ Ferma» delle attese del link di pagamento) girava da se' su
+    # ADMIN_IDS; ora passa da notifica_admin, che porta la tastiera intera:
+    # nel gruppo UNA, in privato a ognuno da bot_api (notifica ha solo il
+    # bottone-link, e il Ferma si perderebbe).
+    _visti = {"gruppo": [], "bot": [], "notifica": []}
+    _gruppo_su = {"v": True}
+
+    async def _gr(testo, argomento="", *a, **k):
+        _visti["gruppo"].append((argomento, k.get("tastiera"), k.get("urgente"),
+                                 k.get("ripiego")))
+        return _gruppo_su["v"]
+
+    async def _bot(metodo, dati):
+        _visti["bot"].append((dati["chat_id"], dati.get("reply_markup")))
+
+    async def _not(tg, testo, *a):
+        _visti["notifica"].append(tg)
+    _amb_t = {"_al_gruppo_admin": _gr, "bot_api": _bot, "notifica": _not,
+              "ADMIN_IDS": [5, 6], "MODALITA_COLLAUDO": False}
+    exec("async " + pezzo("notifica_admin"), _amb_t)
+    exec("async " + pezzo("_ai_moderatori"), _amb_t)
+    _tast = {"inline_keyboard": [[{"text": "⛔ Ferma",
+                                   "callback_data": "lp:ferma:7"}]]}
+    _as.run(_amb_t["_ai_moderatori"]("⏳ Ordine #7", _tast))
+    prova("il Ferma va nel gruppo, stanza moderazione, urgente, UNO e basta",
+          ([("moderazione", _tast, True, {"via": "tastiera"})], [], []),
+          (_visti["gruppo"], _visti["bot"], _visti["notifica"]))
+    _gruppo_su["v"] = False
+    for _l in _visti.values():
+        _l.clear()
+    _as.run(_amb_t["_ai_moderatori"]("⏳ Ordine #7", _tast))
+    prova("...senza gruppo arriva a ognuno in privato, CON la tastiera",
+          ([(5, _tast), (6, _tast)], []),
+          (sorted(_visti["bot"]), _visti["notifica"]))
+    for _l in _visti.values():
+        _l.clear()
+    _as.run(_amb_t["notifica_admin"]("x", ("Apri", "https://a"), "errori"))
+    prova("...e senza tastiera notifica_admin e' quella di sempre",
+          ([("errori", None, None, {"via": "notifica",
+                                    "bottone": ["Apri", "https://a"]})],
+           [5, 6], []),
+          (_visti["gruppo"], sorted(_visti["notifica"]), _visti["bot"]))
     disputa = codice(pezzo("apri_disputa"))
     prova("la disputa del mercatino passa da notifica_admin (stanza "
           "«dispute») e non ha piu' un ciclo suo: in collaudo arriva "
@@ -223151,7 +223198,7 @@ console.log(JSON.stringify(out));
            ["-", False, "S"], ["-", False, "D"], ["oggi", True, "oggi"]], o.get("sett1"))
     prova("oltre la settimana sono tutti accesi (di domenica: da lunedi' a sabato)",
           ["okL", "okM", "okM", "okG", "okV", "okS", "oggioggi"], o.get("sett30"))
-    prova("...e chi non vede legge «7 di fila», non 30 cerchi", 
+    prova("...e chi non vede legge «7 di fila», non 30 cerchi",
           "Ultimi sette giorni: 7 di fila", o.get("aria"))
     prova("le tappe hanno un nome, gli altri giorni no",
           ["Una settimana di fila", "Un mese di fila", "Cento giorni di fila",
@@ -226655,7 +226702,7 @@ const apriOrdineP2P = id => visto.push(['ln', id]);
     prova("on-chain nel libro: il tab della card (chi ha pubblicato vende → «compro»), "
           "il ridisegno, e il tocco sulla card (`apriOnchainP2P` col suo numero)",
           ["aperto", [["lato", "compro"], ["render"], ["apri", 9]]], R.get("subito"))
-    prova("...non ancora nel libro in pagina: lo si rilegge, poi si apre", 
+    prova("...non ancora nel libro in pagina: lo si rilegge, poi si apre",
           ["aperto", [["rilegge", True], ["lato", "compro"], ["render"], ["apri", 9]]],
           R.get("dopoRilettura"))
     prova("...non c'e' piu': lo dice, ridisegna il libro e non apre niente",
