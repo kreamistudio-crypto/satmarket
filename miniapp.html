@@ -32943,8 +32943,14 @@ function inEvidenza(l){
    futuro), cosi' un annuncio non sparisce mai da tutte e due: con una
    ricerca, un reparto o un filtro la fila si spegne e l'annuncio torna
    in griglia, con la sua etichetta. */
+/* ...TRANNE CHI E' «IN VETRINA» (30 nov 2026, Andrea col furgone: «lascialo
+   sulla mensola, però deve essere anche in vetrina»): la cornice arancio
+   promette il primo posto nella griglia, e il server ce lo mette
+   (lista_annunci); toglierlo da li' perche' sta anche sulla mensola
+   sarebbe nascondere proprio la card che si e' voluto mostrare. */
 function nellaFilaEvidenza(l){
-  return vetrinaNuda() && inEvidenza(l) && inEvidenzaServer.some(e => e.id === l.id);
+  return vetrinaNuda() && inEvidenza(l) && inEvidenzaServer.some(e => e.id === l.id)
+    && !((+l.sponsorFino || 0) * 1000 > Date.now());
 }
 /* La vista scontata del listino: stessa forma di l, prezzi ridotti
    nella SUA valuta (floor sui sats e 2 decimali sull'euro, identici

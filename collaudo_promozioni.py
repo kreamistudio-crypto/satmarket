@@ -770,6 +770,46 @@ def main():
     prova("una riga illeggibile vale «nessuna»", None,
           busta().get("categoria_in_cima"))
 
+    # «IN VETRINA» RESTA PRIMA (30 nov 2026, il furgone): finche' dura
+    # la cornice, la card sta davanti a tutti nei «Più recenti», esce
+    # UNA volta sola scorrendo le pagine, e il totale la conta
+    print("\n[«In vetrina» resta prima finche' dura la cornice]")
+    t = int(time.time())
+    for tg in (4, 5):
+        if not uno("SELECT 1 FROM utenti WHERE tg_id=?", (tg,)):
+            utente(tg, "")
+    furgone = annuncio(4, "Furgone 9 posti", t - 20 * 86400)
+    scrivi("UPDATE annunci SET sponsor_fino=? WHERE id=?",
+           (t + 7 * 86400, furgone))
+    for k in range(4):
+        annuncio(5, f"Arrivato dopo {k}", t - k)
+
+    def _sfoglia(ordina=""):
+        come(0)
+        server.utente_se_autenticato = lambda h="", s="": None
+        visti, cur, tot = [], "", None
+        for _ in range(60):
+            r = asyncio.run(server.lista_annunci(limit=3, cursore=cur,
+                                                 ordina=ordina))
+            tot = r.get("totale", tot)
+            visti += [a["id"] for a in r["annunci"]]
+            cur = r.get("cursore")
+            if not cur:
+                break
+        return visti, tot
+    visti, tot = _sfoglia()
+    prova("vecchio di 20 giorni ma in vetrina: e' il primo",
+          furgone, visti[0] if visti else None)
+    prova("...scorrendo esce una volta sola, e il totale torna",
+          (1, len(visti)), (visti.count(furgone), tot))
+    visti_prezzo, _ = _sfoglia("prezzo_giu")
+    prova("...e chi ordina per prezzo ha chiesto un altro ordine", True,
+          furgone in visti_prezzo and visti_prezzo.count(furgone) == 1)
+    scrivi("UPDATE annunci SET sponsor_fino=? WHERE id=?", (t - 5, furgone))
+    visti, _ = _sfoglia()
+    prova("cornice finita: torna al suo posto, in fondo", True,
+          bool(visti) and visti[0] != furgone and visti.count(furgone) == 1)
+
     print(f"\n=== {VERDI[0]} verdi, {ROSSE[0]} rotte ===")
     return 1 if ROSSE[0] else 0
 

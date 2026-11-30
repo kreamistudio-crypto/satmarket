@@ -53081,6 +53081,11 @@ const tieni = () => griglia.filter(l => !nellaFilaEvidenza(l)).map(l => l.id).jo
 const r = {nuda: tieni()};
 nuda = false; r.cerca = tieni(); nuda = true;
 inEvidenzaServer = []; r.senza_fila = tieni();
+// «In vetrina» (30 nov 2026): con la cornice viva resta in griglia anche
+// se e' sulla mensola; a cornice scaduta torna a saltarlo
+inEvidenzaServer = [{id: 1, evidenzaFino: adesso + 999}];
+griglia[0].sponsorFino = adesso + 999; r.in_vetrina = tieni();
+griglia[0].sponsorFino = adesso - 5; r.vetrina_finita = tieni();
 console.log(JSON.stringify(r));
 """)
     if _esito is None:
@@ -53089,7 +53094,8 @@ console.log(JSON.stringify(r));
         prova("a vetrina nuda la griglia salta solo l'annuncio che la fila mostra "
               "(non lo scaduto, non quello fuori dalla busta); con una ricerca, "
               "o senza fila, tornano tutti",
-              {"nuda": "2,3,4", "cerca": "1,2,3,4", "senza_fila": "1,2,3,4"}, _esito)
+              {"nuda": "2,3,4", "cerca": "1,2,3,4", "senza_fila": "1,2,3,4",
+               "in_vetrina": "1,2,3,4", "vetrina_finita": "2,3,4"}, _esito)
     prova("...e lo saltano la prima pagina e quelle appese", (True, True),
           ("el('grid').innerHTML = data.filter(l => !nellaFilaEvidenza(l)).map(cardHTML).join('');" in _rg,
            "nuovi.filter(l => !nellaFilaEvidenza(l)).map(cardHTML).join('')" in mini))

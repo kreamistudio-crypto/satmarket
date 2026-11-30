@@ -33884,11 +33884,34 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                     if inizio + limit < len(ordinati) else None)
         totale_ricerca = len(ordinati)
     else:
-        righe, prossimo = pagina_annunci(con, campi, dove, par, limit,
+        # «IN VETRINA» RESTA PRIMA (30 nov 2026, Andrea col furgone: «In
+        # vetrina vuol dire che va primo rispetto a tutti gli altri
+        # annunci»): finche' dura la cornice arancio (`sponsor_fino`, 24
+        # ore per chi paga, i giorni che decide lo staff per un regalo),
+        # l'annuncio sta davanti a tutti nei «Più recenti» invece di
+        # scendere con gli annunci nuovi. Solo nell'ordine di sempre: chi
+        # chiede il prezzo o le offerte ha chiesto un altro ordine. Le
+        # card in vetrina escono tutte in PRIMA pagina, le piu' fresche
+        # prima, e il resto della fila le salta: cosi' il segnalibro
+        # pagina solo il resto, e nessuna card esce due volte.
+        # (la WHERE della fila e' una COPIA: il totale qui sotto conta
+        # la vista intera, card in vetrina comprese)
+        in_vetrina, dove_fila, par_fila = [], dove, par
+        if ORDINAMENTI.get(ordina, ORDINAMENTI[""])[0] == "creato":
+            if not cursore:
+                in_vetrina = [dict(r) for r in con.execute(
+                    f"SELECT {campi} FROM annunci a JOIN utenti u ON "
+                    f"u.tg_id = a.venditore_id WHERE {dove} AND "
+                    "COALESCE(a.sponsor_fino, 0) > ? ORDER BY "
+                    "a.sponsor_fino DESC, a.id DESC LIMIT ?",
+                    par + [_ora, limit])]
+            dove_fila = dove + " AND COALESCE(a.sponsor_fino, 0) <= ?"
+            par_fila = par + [_ora]
+        righe, prossimo = pagina_annunci(con, campi, dove_fila, par_fila, limit,
                                          cursore, ordina,
                                          per_venditore=VETRINA_PER_VENDITORE,
                                          finestra=VETRINA_FINESTRA)
-        righe = arricchisci_righe_vetrina(righe)
+        righe = arricchisci_righe_vetrina(in_vetrina + righe)
     risposta = {"annunci": righe, "cursore": prossimo}
     if not cursore:
         # Solo in prima pagina: il totale della vista corrente (per
