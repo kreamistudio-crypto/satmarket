@@ -38879,6 +38879,24 @@ def prove_influencer_referral():
           ["editMessageText", True, True],
           [usciti[0][0], usciti[0][1]["text"].startswith("🤝 Referral &lt;di&gt; agosto\n\n✅"),
            usciti[0][1]["message_id"] == 5])
+    # (2 dic 2026, revisione della promozione) l'id di un account nato da
+    # Nostr e' negativo e lungo: il tasto lo paga come gli altri
+    nostr = -5123456789012345678
+    c = db()
+    c.execute("INSERT INTO influencer_mesi VALUES(?, '2026-08', 1, 800, 'da_pagare', 0, 0)", (nostr,))
+    c.commit()
+    c.close()
+    for dati in (f"paga:{nostr}:2026-08", "paga:--5:2026-08", "paga::2026-08"):
+        _aio.run(amb["callback_referral"]({"from": {"id": 1}, "message": msg}, dati))
+    c = db()
+    reg_n = [tuple(r) for r in c.execute("SELECT tg_id, importo_sats FROM rimborsi_asta "
+                                         "WHERE tg_id < 0")]
+    c.close()
+    prova("il tasto paga anche un influencer entrato solo con Nostr (id negativo), "
+          "e un id storto non fa niente", [[(nostr, 800)], 2],
+          [reg_n, len(usciti)])
+    prova("...e il suo tasto sta nei 64 byte di Telegram", True,
+          len(f"inf:paga:{nostr}:2026-11".encode()) <= 64)
     gc = pezzo("gestisci_callback")
     prova("il dispatch del tocco porta «inf» a lui", True,
           'if azione == "inf":\n        # «⚡ Paga» sotto il resoconto mensile di un '
@@ -39020,6 +39038,8 @@ def prove_influencer_pannello():
     a = amb["_account_influencer"](c.execute("SELECT * FROM utenti WHERE tg_id=-5").fetchone())
     prova("la pagina vede nome, username e npub breve", ["Nostrano", npub, True],
           [a["nome"], a["npub"], a["npub_breve"].startswith("npub1")])
+    prova("l'id va alla pagina come testo: quello di un account Nostr passa i "
+          "2^53 e JavaScript lo arrotonderebbe", "-5", a["tg_id"])
     rotte = {n: pezzo(n) for n in ("influencer_admin", "influencer_cerca_admin",
                                    "influencer_metti_admin", "influencer_spegni_admin")}
     prova("le quattro rotte sono solo degli amministratori", [True] * 4,
@@ -39033,6 +39053,9 @@ def prove_influencer_pannello():
            '"pannello")' in rotte["influencer_spegni_admin"]])
     pag = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
                             "admin.html"), encoding="utf-8").read()
+    prova("...e la pagina lo passa com'e', senza farne un numero", [True, True, False],
+          ["spegniInfluencer('${esc(f.tg_id)}')" in pag,
+           "riaccendiInfluencer('${esc(f.tg_id)}')" in pag, "+f.tg_id" in pag])
     prova("la pagina chiede la seconda conferma prima di scrivere e di spegnere, "
           "e scappa i testi", [True, True, True],
           ["if (infSicuro !== 'metti') { infSicuro = 'metti'; return ridisegnaInfluencer(); }" in pag,
@@ -175382,6 +175405,53 @@ const pulito = () => { LS = {}; SERVER = {impronta: '', prossimo: 0}; MUTO = fal
   console.log(JSON.stringify(out));
 })();
 """
+    # (2 dic 2026, revisione della promozione) «SOSTITUISCI» COL FIRMATARIO
+    # DEL FOGLIO: chi ha aperto il foglio lo chiude appena la consegna
+    # esce, quindi la scelta si aspetta dentro
+    banco_scelta = """
+let onchainRelayAltra = '', CHIESTA = null, GESTI = [];
+const toast = () => {};
+const chiediConferma = (c) => { CHIESTA = c; };
+const walletSalvaRelay = async (b, o) => { GESTI.push(['salva', !!o.sovrascrivi]); };
+const walletCopiaConFirmatario = async (f, o) => { GESTI.push(['firmatario', f.chiuso, !!o.sovrascrivi]);
+  await new Promise(ok => setTimeout(ok, 60)); GESTI.push(['fatta', f.chiuso]); };
+const WALLET_SCELTA_MS = 30;
+""" + pezzo_js(mini, "function walletChiediSostituzione(parole, opz){", "\n}\n") + "\n}\n" + """
+const pausa = (ms) => new Promise(ok => setTimeout(ok, ms));
+const giro = async (gesto, dopo) => {
+  GESTI = [];
+  const f = {chiuso: false};
+  const p = (async () => { try { await walletChiediSostituzione('x', {f}); } finally { f.chiuso = true; } })();
+  await pausa(dopo);
+  const prima = f.chiuso;
+  await CHIESTA[gesto]();
+  await p;
+  return [prima, GESTI, f.chiuso];
+};
+(async () => {
+  const out = {};
+  out.si = await giro('poi', 2);
+  out.no = await giro('poiNo', 2);
+  out.tardi = await giro('poi', 80);
+  GESTI = []; out.senza = [walletChiediSostituzione('x', {}) === undefined];
+  await CHIESTA.poi(); out.senza.push(GESTI);
+  console.log(JSON.stringify(out));
+})();
+"""
+    r = _node_banco(banco_scelta)
+    if r is None:
+        salta("la scelta «Sostituisci» col firmatario del foglio", "node non c'e'")
+    else:
+        prova("(bunker-backup) «Sostituisci» aspetta la risposta col firmatario ancora "
+              "aperto, e la copia in corso non se lo vede chiudere; poi si chiude",
+              [False, [["firmatario", False, True], ["fatta", False]], True], r.get("si"))
+        prova("(bunker-backup) ...«Annulla» lo lascia andare senza scrivere niente",
+              [False, [], True], r.get("no"))
+        prova("(bunker-backup) ...senza risposta si chiude da solo, e un «Sostituisci» "
+              "tardivo passa dalla sessione conservata",
+              [True, [["salva", True]], True], r.get("tardi"))
+        prova("(bunker-backup) ...senza firmatario del foglio non si aspetta niente",
+              [True, [["salva", True]]], r.get("senza"))
     r = _node_banco(banco_wallet)
     if r is None:
         salta("il Profilo del wallet principale", "node non c'e'")

@@ -1351,8 +1351,8 @@ function sezioneInfluencer(){
       <b style="min-width:0;flex:1">${nomeI(f)}${f.attivo ? '' : ' (spento)'}
         <div class="nota" style="margin:0;font-weight:600">${percI(f.percento)}% per parte · ${fmt(f.invitati)} invitati · questo mese ${fmt(f.scambi_mese)} scambi, ${fmt(f.sats_mese)} sats${f.ln_address ? '' : ' · ⚠️ senza Lightning address'}</div></b>
       <span class="azioni">${f.attivo
-        ? `<button onclick="spegniInfluencer(${+f.tg_id}, this)">${infSicuro === 'spegni' + f.tg_id ? 'Sicuro?' : 'Spegni'}</button>`
-        : `<button onclick="riaccendiInfluencer(${+f.tg_id})">Riaccendi</button>`}</span>
+        ? `<button onclick="spegniInfluencer('${esc(f.tg_id)}')">${infSicuro === 'spegni' + f.tg_id ? 'Sicuro?' : 'Spegni'}</button>`
+        : `<button onclick="riaccendiInfluencer('${esc(f.tg_id)}')">Riaccendi</button>`}</span>
     </div>`).join('');
   const t = infTrovato;
   const trovato = t ? `<div class="riquadro" style="box-shadow:none;margin-top:8px">

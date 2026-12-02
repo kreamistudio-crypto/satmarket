@@ -4568,7 +4568,8 @@ async def callback_referral(cb: dict, dati: str):
         return
     gesto, _, resto = dati.partition(":")
     tg, _, mese = resto.partition(":")
-    if gesto != "paga" or not tg.isdigit():
+    # l'id di un account nato da Nostr e' negativo (`tg_id_da_pubkey`)
+    if gesto != "paga" or not re.fullmatch(r"-?[0-9]{1,19}", tg):
         return
     testo = await paga_referral_mese(int(tg), mese)
     msg = cb.get("message") or {}
@@ -4740,7 +4741,9 @@ def _account_influencer(r) -> dict:
     """Come la pagina mostra un account: nome, @username, npub breve."""
     npub = (r["npub_accesso"] or (r["npub"] if r["npub_verificata"] else "")
             or "")
-    return {"tg_id": int(r["tg_id"]), "nome": r["nome"] or "",
+    # l'id come TESTO: quello di un account Nostr passa i 2^53, e
+    # JavaScript lo arrotonderebbe («Spegni» chiamerebbe un altro id)
+    return {"tg_id": str(r["tg_id"]), "nome": r["nome"] or "",
             "username": r["username"] or "", "npub": npub,
             "npub_breve": _npub_breve(npub) if npub else ""}
 

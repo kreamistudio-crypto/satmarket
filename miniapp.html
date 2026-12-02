@@ -78263,17 +78263,34 @@ async function walletEsitoRelay(esito, parole, opz){
   }
   toast('⚠️ I relay non hanno tenuto la copia: riprova fra un momento', 7000);
 }
-/* la scelta esplicita: sui relay c'e' la copia di ALTRE parole */
+/* la scelta esplicita: sui relay c'e' la copia di ALTRE parole.
+   LA RISPOSTA SI ASPETTA QUI col firmatario del foglio (2 dic 2026,
+   revisione della promozione): chi ha aperto il foglio lo chiude appena
+   la consegna esce, e «Sostituisci» arrivava a un firmatario gia' chiuso
+   (bunker, QR e nsec). Il foglio chiuso dal fondo non risponde: dopo 5
+   minuti si lascia andare, e un «Sostituisci» piu' tardivo passa dalla
+   sessione conservata. */
 function walletChiediSostituzione(parole, opz){
+  const f = (opz || {}).f;
+  let libera = () => {}, scelto = false, chiuso = false;
+  const attesa = f ? new Promise(ok => { libera = () => { chiuso = true; ok(); }; }) : undefined;
+  if (f) setTimeout(() => { if (!scelto) libera(); }, WALLET_SCELTA_MS);
   const altra = onchainRelayAltra ? ` (finisce in ${onchainRelayAltra})` : '';
   chiediConferma({titolo: 'Sostituire la copia sui relay?', etichetta: 'Sostituisci', vestito: 'allarme',
     corpo: `Sui relay Nostr c'è già la copia di altre 12 parole${altra}: è un altro wallet. `
       + 'Se la sostituisci, quelle parole non saranno più sui relay: tienile scritte, '
       + 'servono per gli scambi nati con loro. Se non sei sicuro, lascia com\'è.',
-    poiNo: () => toast('👌 Lasciata com\'era: sui relay restano le altre parole', 6000),
-    poi: () => (opz.f ? walletCopiaConFirmatario(opz.f, {sovrascrivi: true})
-                      : walletSalvaRelay(null, {sovrascrivi: true}))});
+    poiNo: () => { scelto = true; toast('👌 Lasciata com\'era: sui relay restano le altre parole', 6000); libera(); },
+    poi: async () => {
+      scelto = true;
+      try {
+        await (f && !chiuso ? walletCopiaConFirmatario(f, {sovrascrivi: true})
+                            : walletSalvaRelay(null, {sovrascrivi: true}));
+      } finally { libera(); }
+    }});
+  return attesa;
 }
+const WALLET_SCELTA_MS = 300000;
 /* IL FIRMATARIO RICOLLEGATO (2 dic 2026, cantiere bunker-backup;
    Andrea: «il bunker non risponde più: occorre richiedere un nuovo
    bunker», e «un bunker che non risponde e' una sessione caduta»). Il
