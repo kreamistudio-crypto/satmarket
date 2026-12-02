@@ -1041,11 +1041,11 @@ SWAP_MEMPOOL_API = ""
 # sulla prova: e' il blocco pubblico a fare da notaio. In collaudo la
 # catena e' finta e questa riga non si legge.
 ESTRAZIONI_MEMPOOL_API = "https://mempool.space/api"
-# IL BIGLIETTO A PAGAMENTO nelle estrazioni (30 nov 2026): SPENTO di
-# serie per una ragione legale (un'estrazione col biglietto pagato e' una
-# lotteria): si accende SOLO dopo il parere legale. I sats vanno dritti al
+# IL BIGLIETTO A PAGAMENTO nelle estrazioni (30 nov 2026): ACCESO di
+# serie dal 2 dic 2026 (scelta di Andrea, detto il rischio legale: un
+# biglietto pagato fa dell'estrazione una lotteria). I sats vanno dritti al
 # Lightning address di chi regala; il tetto del biglietto e' in sats.
-ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
+ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = True
 ESTRAZIONE_BIGLIETTO_MAX_SATS = 100_000
 # «IN PALIO» (30 nov 2026): il riquadro in home sotto «Cerco», un FILTRO
 # della vetrina come «Offerte» (solo gli oggetti con un'estrazione aperta
