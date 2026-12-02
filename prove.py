@@ -174982,7 +174982,10 @@ async function walletUnicoNumero(parole, minimo){
         "function walletUnicoBlocco(c){",
         "function walletBloccoBackup(c){",
         "function walletBloccoRelay(){",
-        "async function walletSalvaRelay(btn){",
+        "async function walletSalvaRelay(btn, opz){",
+        # (2 dic 2026, bunker-backup) l'esito detto e il ricollegamento
+        "async function walletEsitoRelay(esito, parole, opz){",
+        "function walletTastoRicollega(){",
         "function walletCopieLette(imp){",
         "function walletSegnaCopia(imp, dove){",
         "async function walletBackupRonda(){",
@@ -174990,6 +174993,7 @@ async function walletUnicoNumero(parole, minimo){
         "function walletCaseLista(x){", "async function walletDiciCasa(imp, casa){",
         "function walletDoveStanno(){")]
     # (10 nov 2026) il tetto del firmatario e il velo della copia
+    pezzi_w.append("let walletFirmatarioCaduto = false, onchainRelayAltra = '';\n")
     pezzi_w.append(pezzo_js(mini, "let ONCHAIN_FIRMATARIO_MS = 60000;",
                             "\n\n/* La cassetta sui relay, in SCRITTURA") + "\n")
     banco_wallet = """
