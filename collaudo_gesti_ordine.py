@@ -337,6 +337,8 @@ let cassaAttiva = false;
         + js("async function caricaOnchainDaPagare(){") \
         + riga_js("let ordiniCassa = [];") \
         + js("async function caricaCassaOrdini(){") \
+        + riga_js("let estrMie = [];") \
+        + js("async function caricaEstrazioniMie(){") \
         + js("function segnaOrdine(o, campi){") + js("function ridisegnaOrdine(o){") \
         + js("function corpoCodiciAdmin(o, esito){") \
         + riga_js("let appuntamentoCambiato = ") + js("function dataAppuntamento(ts){") \
