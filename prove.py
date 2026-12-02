@@ -12483,6 +12483,12 @@ def prove_indirizzo_casa():
         -- la conferma di chi compra (13 ott 2026): indica_indirizzo
         -- la scrive nello stesso UPDATE dell'indirizzo
         indirizzo_confermato_il INT DEFAULT 0,
+        -- il cambio chiesto (2 dic 2026): la proposta e i rifiuti
+        indirizzo_proposto TEXT DEFAULT '',
+        indirizzo_proposto_il INT DEFAULT 0,
+        indirizzo_proposto_conf INT DEFAULT 0,
+        indirizzo_rifiuti INT DEFAULT 0,
+        indirizzo_rifiutato_il INT DEFAULT 0,
         indirizzo_atteso INT DEFAULT 0, disputata INT DEFAULT 0);
       -- 1: spedizione a un indirizzo, in attesa dell'indirizzo
       INSERT INTO ordini(id, compratore_id, venditore_id, stato,
@@ -12524,7 +12530,7 @@ def prove_indirizzo_casa():
 
     avvisi = []
 
-    async def _notifica(tg, testo):
+    async def _notifica(tg, testo, *_bottone):
         avvisi.append((tg, testo))
 
     class _Req:
@@ -12548,7 +12554,9 @@ def prove_indirizzo_casa():
                "leggi_json": _leggi, "notifica": _notifica,
                "time": _t, "json": __import__("json"),
                "CHIAVE_CONTENUTI_DIGITALI": "", "Fernet": None,
-               "MODALITA_COLLAUDO": collaudo}
+               "MODALITA_COLLAUDO": collaudo,
+               "BOTTONE_ORDINE_VENDUTO": "📦 Apri l'ordine",
+               "URL_PUBBLICO": "https://esempio.invalid"}
         exec(pezzo("_cifra_contenuto"), amb)
         exec(pezzo("_decifra_contenuto"), amb)
         exec(_campi_ind(), amb)
@@ -12625,15 +12633,78 @@ def prove_indirizzo_casa():
     prova("leggere non scrive NIENTE (due letture, dump identico)",
           dump, [tuple(r) for r in vero.execute("SELECT * FROM ordini")])
 
+    # IL CAMBIO SI CHIEDE (2 dic 2026, richiesta di Andrea): la rotta
+    # di prima non riscrive piu' un indirizzo che c'e'; la proposta la
+    # accetta chi vende, e solo allora la correzione si conta e timbra
     avvisi.clear()
-    scrivi(111, 1, {"indirizzo": dict(pieno["indirizzo"], cap="27011")})
+    prova("riscrivere un indirizzo che c'e' si rifiuta", True,
+          str(scrivi(111, 1, {"indirizzo": dict(pieno["indirizzo"],
+                                                cap="27011")}))
+          .startswith("400 L'indirizzo c'è già"))
+
+    def chiedi(chi, oid, body):
+        amb = _amb(chi)
+        exec("async " + pezzo("chiedi_cambio_indirizzo"), amb)
+        return corri(amb, "chiedi_cambio_indirizzo", oid, _Req(body))
+
+    def rispondi(chi, oid, body):
+        amb = _amb(chi)
+        exec("async " + pezzo("rispondi_cambio_indirizzo"), amb)
+        return corri(amb, "rispondi_cambio_indirizzo", oid, _Req(body))
+
+    rc = chiedi(111, 1, {"indirizzo": dict(pieno["indirizzo"], cap="27011")})
     o1 = vero.execute("SELECT * FROM ordini WHERE id=1").fetchone()
-    prova("la correzione si conta e timbra", True,
+    prova("la richiesta nasce cifrata, e l'indirizzo resta", True,
+          isinstance(rc, dict) and o1["indirizzo_proposto"]
+          .startswith("plain:") and o1["indirizzo_correzioni"] == 0
+          and leggi(222, 1)["campi"]["cap"] == "27100")
+    prova("...e il venditore lo viene a sapere, senza il testo", True,
+          len(avvisi) == 1 and avvisi[0][0] == 222
+          and "27011" not in avvisi[0][1])
+    prova("il venditore legge la proposta, col suo quando", True,
+          leggi(222, 1).get("proposta", {}).get("cap") == "27011"
+          and leggi(222, 1).get("proposta_il") == rc["indirizzo_proposto_il"])
+    prova("il compratore non si accetta da solo",
+          "400 Operazione non permessa",
+          rispondi(111, 1, {"accetta": True,
+                            "proposta_il": rc["indirizzo_proposto_il"]}))
+    prova("il si' a una proposta mai letta e' un 409", True,
+          str(rispondi(222, 1, {"accetta": True, "proposta_il": 1}))
+          .startswith("409"))
+    prova("una risposta che non e' un si'/no si rifiuta", True,
+          str(rispondi(222, 1, {"accetta": "si"})).startswith("400"))
+    rispondi(222, 1, {"accetta": True,
+                      "proposta_il": rc["indirizzo_proposto_il"]})
+    o1 = vero.execute("SELECT * FROM ordini WHERE id=1").fetchone()
+    prova("accettata: la correzione si conta e timbra", True,
           o1["indirizzo_correzioni"] == 1
-          and o1["indirizzo_corretto_il"] > 0)
+          and o1["indirizzo_corretto_il"] > 0
+          and o1["indirizzo_proposto"] == ""
+          and o1["indirizzo_proposto_il"] == 0
+          and leggi(222, 1)["campi"]["cap"] == "27011")
     prova("...ma il PRIMO timbro non si sposta", 1,
           len({r1["indirizzo_il"], o1["indirizzo_il"]}))
-    prova("...e il venditore lo viene a sapere", 1, len(avvisi))
+    prova("...e il compratore lo viene a sapere", True,
+          avvisi[-1][0] == 111 and "accettato" in avvisi[-1][1])
+    rc = chiedi(111, 1, {"indirizzo": dict(pieno["indirizzo"])})
+    rispondi(222, 1, {"accetta": False,
+                      "proposta_il": rc["indirizzo_proposto_il"]})
+    o1 = vero.execute("SELECT * FROM ordini WHERE id=1").fetchone()
+    prova("rifiutata: l'indirizzo resta, il no si conta e la proposta "
+          "se ne va", (1, 1, "", "27011"),
+          (o1["indirizzo_correzioni"], o1["indirizzo_rifiuti"],
+           o1["indirizzo_proposto"], leggi(222, 1)["campi"]["cap"]))
+    _ch = pezzo("chiedi_cambio_indirizzo").split('"""')[-1]
+    _ri = pezzo("rispondi_cambio_indirizzo").split('"""')[-1]
+    prova("il cambio passa dal giudice che cifra (mai un secondo posto)",
+          (True, 0, 0),
+          ('_indirizzo_da_payload(d, o["paese_sped"] or "")' in _ch,
+           _ch.count("_cifra_contenuto("), _ri.count("_cifra_contenuto(")))
+    prova("...la risposta e' UN UPDATE condizionato al quando letto", True,
+          _ri.count("WHERE id=? AND indirizzo_proposto_il=?") == 2)
+    prova("...e nessuno dei due tocca stato, aggiornato, consegnato", [],
+          [x for x in ("stato=", "aggiornato=", "consegnato=")
+           if x in _ch + _ri])
 
     # --- LA SCOPA, girata davvero, a DUE VELOCITA' -----------------
     # (decisione di Andrea: alla conferma di ricezione si cancella
@@ -28554,7 +28625,7 @@ def prove_indirizzo_giusto():
     prova("dal campo dell'ordine la conferma si rinnova nello stesso "
           "UPDATE dell'indirizzo", True,
           "confermato = _indirizzo_confermato(d, ind)" in _ii
-          and '"indirizzo_correzioni=?, indirizzo_confermato_il=? "' in _ii)
+          and '"indirizzo_atteso=1, indirizzo_confermato_il=? "' in _ii)
     prova("...e torna alla pagina", True,
           '"indirizzo_confermato_il": confermato,' in _ii)
     prova("la scopa degli indirizzi NON la tocca (e' un fatto, non un "
@@ -222196,7 +222267,7 @@ def prove_indirizzo_resta_dove_sta():
              + mi + ri
              + r"""
 const API_BASE = '/api', authHdr = () => 'x', haptic = () => {};
-let indirizzoLetto = {}, currentOrder = null, toasti = [], aperti = [], salti = [];
+let indirizzoLetto = {}, propostaLetta = {}, currentOrder = null, toasti = [], aperti = [], salti = [];
 const toast = t => toasti.push(t);
 const attesaRitardata = () => () => {};
 const openOrder = id => aperti.push(id);
@@ -222228,7 +222299,7 @@ const ancore = () => (pagina.pannello.match(/id="indirizzoPannello"/g) || []).le
     senzaBottone: !pagina.pannello.includes('mostraIndirizzo('),
     resto: [pagina.sopra, pagina.sotto]};
   prepara(COMPRA);
-  const correggi = pagina.pannello.includes('onclick="mostraIndirizzo(this)">✏️ Mostra e correggi</button>');
+  const correggi = pagina.pannello.includes('onclick="mostraIndirizzo(this)">✏️ Mostra o chiedi un cambio</button>');
   await mostraIndirizzo(null);
   out.compratore = {correggi, aperti, salti, ancore: ancore(),
     campo: /id="ordInd_nome"[^>]*value="Ada Finta"/.test(pagina.pannello)};
@@ -222259,7 +222330,7 @@ const ancore = () => (pagina.pannello.match(/id="indirizzoPannello"/g) || []).le
     prova("...e quel che sta sopra e sotto non si tocca",
           ["<h3>stepper e chat</h3>", "<div>recensione</div>"], v.get("resto"))
     c = r.get("compratore") or {}
-    prova("chi compra: «Mostra e correggi» apre il modulo pieno, sul posto",
+    prova("chi compra: «Mostra o chiedi un cambio» apre il modulo pieno, sul posto",
           (True, [], [], 1, True),
           (c.get("correggi"), c.get("aperti"), c.get("salti"), c.get("ancore"), c.get("campo")))
     prova("ordine cambiato mentre la risposta viaggia: il pannello in pagina non si tocca",

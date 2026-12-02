@@ -23298,6 +23298,34 @@
   disputa continua a mandare le parti in chat per l'indirizzo del
   VENDITORE, che noi non abbiamo — l'asimmetria si vede solo adesso,
   ed è dichiarata, non risolta.
+  IL CAMBIO D'INDIRIZZO SI CHIEDE (2 dic 2026, richiesta di Andrea: «il
+  destinatario deve poter chiedere di cambiare indirizzo, la controparte
+  lo deve accettare perché se ha già spedito è un problema»). Fino a qui
+  chi compra RISCRIVEVA l'indirizzo dall'ordine su 'locked' e chi vende
+  riceveva solo un avviso: se il pacco era già partito senza il
+  «Spedito» nell'app, l'indirizzo nell'ordine e quello sul pacco
+  divergevano in silenzio. Adesso le strade sono due e separate:
+  `indica_indirizzo` scrive SOLO LA PRIMA VOLTA (asta, client di ieri,
+  chi ha rimandato; un indirizzo che c'è già è un 400 che indica la
+  strada nuova), e `chiedi_cambio_indirizzo` scrive una PROPOSTA in
+  `indirizzo_proposto` (cifrata dallo stesso giudice,
+  `_indirizzo_da_payload`, col paese DELL'ORDINE), su 'locked' E
+  'shipped' — dal partito chi vende può ancora deviare il pacco, o dire
+  di no. `rispondi_cambio_indirizzo` (solo chi vende) accetta o
+  rifiuta con UN UPDATE condizionato al `indirizzo_proposto_il` che ha
+  LETTO: una richiesta nuova arrivata nel frattempo è un 409, mai un sì
+  a un indirizzo mai visto (per questo il quando è strettamente
+  crescente). Accettare sposta la proposta nell'indirizzo, conta e
+  timbra la correzione (i fatti di sempre per la disputa) e fa sua la
+  conferma spuntata con la richiesta; rifiutare butta la proposta e
+  conta il no (`indirizzo_rifiuti`, `_rifiutato_il`). La proposta la
+  leggono le stesse due parti da `/indirizzo` (`proposta`,
+  `proposta_il`), il moderatore mai: in disputa gli arrivano i rifiuti
+  e la richiesta in attesa, con le date. La scopa toglie il testo
+  della proposta appena l'ordine esce da 'locked'/'shipped' (resta il
+  quando). Punti di ritiro e locker restano com'erano (si correggono
+  liberi fino al «Spedito»): la richiesta di Andrea parlava
+  dell'indirizzo. Non tocca soldi né stato: Lightning e on-chain uguali.
   L'EMAIL PER IL CORRIERE (ago 2026, tappa B della busta diretta, e la
   QUARTA volta che lo stesso buco morde): spedendo a un locker il
   venditore può mettere i recapiti del COMPRATORE come destinatario —

@@ -311,41 +311,143 @@ def prove_ripresa():
            riga(r1["ordine_id"])["indirizzo_confermato_il"]))
 
 
+def codice_di(fn):
+    """Lo status di un rifiuto (409 compreso, che `alza` non conosce),
+    o None se la chiamata passa."""
+    try:
+        fn()
+    except Exception as e:
+        return getattr(e, "status_code", None)
+    return None
+
+
 def prove_dall_ordine():
-    print("\n── DAL CAMPO DENTRO L'ORDINE: la conferma si rinnova ──")
+    print("\n── DENTRO L'ORDINE: il primo si scrive, il cambio si CHIEDE ──")
+    # (2 dic 2026, richiesta di Andrea) un indirizzo gia' scritto non si
+    # riscrive piu' da solo: chi compra chiede, chi vende accetta o
+    # rifiuta — se il pacco e' gia' partito, un cambio muto e' un pacco
+    # perso.
     a1, _, _ = semina()
     oid = a_indirizzo(a1, indirizzo_confermato=True)["ordine_id"]
     tocca(oid, stato="locked", indirizzo_confermato_il=1000)
     come(111)
+    alza("riscrivere dalla rotta di prima si rifiuta, e indica la strada",
+         lambda: esegui(SRV.indica_indirizzo, oid, None, "", "",
+                        corpo={"indirizzo": dict(ALTRA),
+                               "indirizzo_confermato": True}),
+         "chiedi al venditore")
     DETTI.clear()
-    r = esegui(SRV.indica_indirizzo, oid, None, "", "",
+    r = esegui(SRV.chiedi_cambio_indirizzo, oid, None, "", "",
                corpo={"indirizzo": dict(ALTRA),
                       "indirizzo_confermato": True})
     o = riga(oid)
-    prova("corretto dall'ordine con la casella: la data e' quella di "
-          "ADESSO, non quella della cassa", True,
-          recente(o["indirizzo_confermato_il"]))
-    prova("...e la risposta lo dice alla pagina", o["indirizzo_confermato_il"],
-          r.get("indirizzo_confermato_il"))
-    prova("...e la correzione si conta, come sempre", 1,
-          o["indirizzo_correzioni"])
-    prova("al venditore si dice «indirizzo di spedizione», mai «di casa»",
-          (True, False),
-          (len(DETTI) == 1 and DETTI[0][0] == 222
-           and "aggiornato l'indirizzo di spedizione" in DETTI[0][1],
-           "casa" in (DETTI[0][1] if DETTI else "")))
-    prova("...e l'indirizzo nel messaggio NON c'e'", False,
-          "Cavour" in (DETTI[0][1] if DETTI else ""))
-    # una pagina di prima corregge senza la casella
-    esegui(SRV.indica_indirizzo, oid, None, "", "",
-           corpo={"indirizzo": dict(CASA)})
-    prova("corretto da una pagina di prima (niente casella): torna a zero",
-          0, riga(oid)["indirizzo_confermato_il"])
-    # i rifiuti parlano col nome nuovo
+    prova("la richiesta nasce, e l'indirizzo NON cambia", (True, 1000, 0),
+          (recente(o["indirizzo_proposto_il"]), o["indirizzo_confermato_il"],
+           o["indirizzo_correzioni"]))
+    prova("...cifrata come l'indirizzo (il trasporto di casa)", True,
+          o["indirizzo_proposto"].startswith(("plain:", "gAAAA")))
+    prova("...e la risposta porta il quando alla pagina",
+          o["indirizzo_proposto_il"], r.get("indirizzo_proposto_il"))
+    prova("al venditore l'avviso dice «chiede» e «accetti», senza "
+          "l'indirizzo", (True, True, False),
+          (len(DETTI) == 1 and DETTI[0][0] == 222,
+           "chiede di cambiare" in (DETTI[0][1] if DETTI else "")
+           and "accetti" in (DETTI[0][1] if DETTI else ""),
+           "Cavour" in (DETTI[0][1] if DETTI else "")))
+    come(222)
+    letto = esegui(SRV.leggi_indirizzo, oid, "", "")
+    prova("chi vende legge il vecchio E il nuovo",
+          ("Via Garibaldi 17", "Corso Cavour 3"),
+          (letto["campi"]["via"], (letto.get("proposta") or {}).get("via")))
+    come(999)
+    prova("l'estraneo non risponde, e non impara niente", 400,
+          codice_di(lambda: esegui(SRV.rispondi_cambio_indirizzo, oid, None,
+                                   "", "", corpo={"accetta": True,
+                                   "proposta_il": letto["proposta_il"]})))
+    come(111)
+    prova("...e nemmeno chi compra accetta da se'", 400,
+          codice_di(lambda: esegui(SRV.rispondi_cambio_indirizzo, oid, None,
+                                   "", "", corpo={"accetta": True,
+                                   "proposta_il": letto["proposta_il"]})))
+    # chi compra la corregge mentre chi vende sta leggendo
+    esegui(SRV.chiedi_cambio_indirizzo, oid, None, "", "",
+           corpo={"indirizzo": dict(ALTRA, cap="27011"),
+                  "indirizzo_confermato": True})
+    come(222)
+    prova("il si' a una richiesta mai letta: 409, e niente cambia",
+          (409, "Via Garibaldi 17"),
+          (codice_di(lambda: esegui(SRV.rispondi_cambio_indirizzo, oid, None,
+                                    "", "", corpo={"accetta": True,
+                                    "proposta_il": letto["proposta_il"]})),
+           esegui(SRV.leggi_indirizzo, oid, "", "")["campi"]["via"]))
+    letto = esegui(SRV.leggi_indirizzo, oid, "", "")
+    DETTI.clear()
+    esegui(SRV.rispondi_cambio_indirizzo, oid, None, "", "",
+           corpo={"accetta": True, "proposta_il": letto["proposta_il"]})
+    o = riga(oid)
+    nuovo = esegui(SRV.leggi_indirizzo, oid, "", "")
+    prova("accettato: l'indirizzo e' il nuovo, la richiesta sparisce",
+          ("Corso Cavour 3", "27011", 0, "", False),
+          (nuovo["campi"]["via"], nuovo["campi"]["cap"],
+           o["indirizzo_proposto_il"], o["indirizzo_proposto"],
+           "proposta" in nuovo))
+    prova("...la correzione si conta e timbra, la conferma e' quella "
+          "della richiesta", (1, True, True),
+          (o["indirizzo_correzioni"], recente(o["indirizzo_corretto_il"]),
+           recente(o["indirizzo_confermato_il"])))
+    prova("...e chi compra riceve l'avviso", True,
+          len(DETTI) == 1 and DETTI[0][0] == 111
+          and "accettato" in DETTI[0][1])
+    # a pacco partito: la richiesta si puo' fare, il no resta possibile
+    tocca(oid, stato="shipped")
+    come(111)
+    esegui(SRV.chiedi_cambio_indirizzo, oid, None, "", "",
+           corpo={"indirizzo": dict(CASA), "indirizzo_confermato": True})
+    prova("da 'shipped' si chiede ancora, e l'avviso lo dice", True,
+          "già spedito" in DETTI[-1][1])
+    come(222)
+    letto = esegui(SRV.leggi_indirizzo, oid, "", "")
+    DETTI.clear()
+    esegui(SRV.rispondi_cambio_indirizzo, oid, None, "", "",
+           corpo={"accetta": False, "proposta_il": letto["proposta_il"]})
+    o = riga(oid)
+    prova("rifiutato: resta l'indirizzo di prima, il no si conta",
+          ("Corso Cavour 3", 1, 1, ""),
+          (esegui(SRV.leggi_indirizzo, oid, "", "")["campi"]["via"],
+           o["indirizzo_correzioni"], o["indirizzo_rifiuti"],
+           o["indirizzo_proposto"]))
+    prova("...e chi compra lo sa", True,
+          len(DETTI) == 1 and DETTI[0][0] == 111
+          and "non ha accettato" in DETTI[0][1])
+    # a ordine chiuso la proposta appesa se ne va, resta il quando
+    come(111)
+    esegui(SRV.chiedi_cambio_indirizzo, oid, None, "", "",
+           corpo={"indirizzo": dict(CASA), "indirizzo_confermato": True})
+    tocca(oid, stato="delivered")
+    SRV.pulisci_indirizzi()
+    o = riga(oid)
+    prova("consegnato: la scopa toglie la proposta, il quando resta",
+          ("", True), (o["indirizzo_proposto"],
+                       o["indirizzo_proposto_il"] > 0))
+    alza("...e da li' non si chiede piu' niente",
+         lambda: esegui(SRV.chiedi_cambio_indirizzo, oid, None, "", "",
+                        corpo={"indirizzo": dict(CASA)}),
+         "Operazione non permessa")
+    # i rifiuti parlano col nome nuovo, sull'ordine ancora senza
+    a1, a2, _ = semina()
+    oid_v = a_indirizzo(a2, indirizzo={})["ordine_id"]
+    tocca(oid_v, stato="locked")
+    come(111)
     alza("un campo che manca si chiede col nome nuovo",
-         lambda: esegui(SRV.indica_indirizzo, oid, None, "", "",
+         lambda: esegui(SRV.indica_indirizzo, oid_v, None, "", "",
                         corpo={"indirizzo": dict(CASA, cap="")}),
          "Per la spedizione a un indirizzo serve anche")
+    esegui(SRV.indica_indirizzo, oid_v, None, "", "",
+           corpo={"indirizzo": dict(CASA)})
+    prova("la PRIMA volta si scrive e basta (pagina di prima: conferma "
+          "a zero)", (True, 0),
+          (riga(oid_v)["indirizzo_il"] > 0,
+           riga(oid_v)["indirizzo_confermato_il"]))
     oid_p = chiama(SRV.compra, {
         "annuncio_id": a1, "quantita": 1, "consegna": "spedizione",
         "spedizione_via": "punto", "tipo_punto": "locker",
@@ -353,6 +455,10 @@ def prove_dall_ordine():
     tocca(oid_p, stato="locked")
     alza("...e su un ordine verso un punto il rifiuto pure",
          lambda: esegui(SRV.indica_indirizzo, oid_p, None, "", "",
+                        corpo={"indirizzo": dict(CASA)}),
+         "non è una spedizione a un indirizzo")
+    alza("...anche per il cambio",
+         lambda: esegui(SRV.chiedi_cambio_indirizzo, oid_p, None, "", "",
                         corpo={"indirizzo": dict(CASA)}),
          "non è una spedizione a un indirizzo")
 
@@ -383,7 +489,15 @@ def prove_disputa():
 
     oid2 = a_indirizzo(a2)["ordine_id"]          # senza casella
     tocca(oid2, stato="shipped", corriere="BRT", tracking="456")
+    # (2 dic 2026) un cambio chiesto e mai accettato: il moderatore lo
+    # deve sapere, perche' e' proprio il caso del pacco «sbagliato»
+    come(111)
+    esegui(SRV.chiedi_cambio_indirizzo, oid2, None, "", "",
+           corpo={"indirizzo": dict(ALTRA)})
     nota2 = nota_disputa(oid2)
+    prova("il cambio chiesto e mai accettato arriva come FATTO", (True, False),
+          ("richiesta di cambio dell'acquirente IN ATTESA" in nota2,
+           "Cavour" in nota2))
     prova("senza conferma la nota lo dice, e dice perche' puo' mancare",
           (True, True),
           ("NESSUNA conferma dell'acquirente" in nota2,
