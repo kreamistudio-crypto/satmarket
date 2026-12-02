@@ -80067,9 +80067,16 @@ function novitaFresca(chiave, ora){
     usdt: '2026-11-12',      // USDT nel P2P (12 nov)
     coin: '2026-11-16',      // ETH, Monero e USDe (16 nov)
   };
+  /* SPENTE A MANO (2 dic 2026, Andrea: «spegnere le novità nel p2p»): ogni
+     «Novità» nata PRIMA di questo giorno si spegne qui, anche se i suoi 45
+     giorni non sono finiti; una nata dopo vive i suoi 45 giorni come sempre */
+  const spenteDal = '2026-12-02';
   const d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(nate[chiave] || '');
   if (!d) return false;
-  const fine = new Date(Number(d[1]), Number(d[2]) - 1, Number(d[3]) + giorni).getTime();
+  let fine = new Date(Number(d[1]), Number(d[2]) - 1, Number(d[3]) + giorni).getTime();
+  const sp = /^(\d{4})-(\d{2})-(\d{2})$/.exec(spenteDal);
+  if (sp && nate[chiave] < spenteDal)
+    fine = Math.min(fine, new Date(Number(sp[1]), Number(sp[2]) - 1, Number(sp[3])).getTime());
   return (ora == null ? Date.now() : Number(ora)) < fine;
 }
 

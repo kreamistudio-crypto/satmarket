@@ -171261,10 +171261,10 @@ const VERO = Date.now;
 const a = (t, f) => { Date.now = () => t; try { return f(); } finally { Date.now = VERO; } };
 const out = {};
 out.confini = [
-  novitaFresca('usdt', il(2026, 11, 12)), novitaFresca('usdt', il(2026, 12, 26, 23, 59)),
-  novitaFresca('usdt', il(2026, 12, 27)), novitaFresca('onchain', il(2026, 12, 30, 23, 59)),
-  novitaFresca('onchain', il(2026, 12, 31)), novitaFresca('coin', il(2026, 12, 30, 23, 59)),
-  novitaFresca('coin', il(2026, 12, 31)), novitaFresca('usdt', il(2027, 3, 1))];
+  novitaFresca('usdt', il(2026, 11, 12)), novitaFresca('usdt', il(2026, 12, 1, 23, 59)),
+  novitaFresca('usdt', il(2026, 12, 2)), novitaFresca('onchain', il(2026, 12, 1, 23, 59)),
+  novitaFresca('onchain', il(2026, 12, 2)), novitaFresca('coin', il(2026, 12, 1, 23, 59)),
+  novitaFresca('coin', il(2026, 12, 2)), novitaFresca('usdt', il(2027, 3, 1))];
 out.sconosciuta = [novitaFresca('nuova', il(2026, 11, 19)), novitaFresca('', il(2026, 11, 19)),
                    novitaFresca(undefined, il(2026, 11, 19))];
 out.adesso = novitaFresca('usdt') === novitaFresca('usdt', VERO());
@@ -171273,8 +171273,8 @@ const giro = t => a(t, () => { LOG.length = 0;
   return [/p2pUsdtNovita/.test(u), /USDT/.test(u) + '|' + /USDe/.test(u),
           /p2pCoinNovita/.test(novitaCoinLibroP2P()), /p2pOcNovita/.test(oc), oc.indexOf('<U>') >= 0,
           LOG.filter(x => x === 'testa').length]; });
-out.dic26 = giro(il(2026, 12, 26, 12));
-out.dic28 = giro(il(2026, 12, 28, 12));
+out.dic26 = giro(il(2026, 12, 1, 12));
+out.dic28 = giro(il(2026, 12, 2, 12));
 out.gen1 = giro(il(2027, 1, 1, 12));
 console.log(JSON.stringify(out));
 """
@@ -171288,19 +171288,19 @@ console.log(JSON.stringify(out));
     if out is None:
         prova("il banco dei «Novità» a 45 giorni gira", "", (r.stderr or "")[-600:])
     elif out:
-        prova("i confini: dal giorno della nascita al 44° si', dal 45° a mezzanotte no "
-              "(USDT nato il 12 nov: fino al 26 dic; on-chain ed ETH/XMR/USDe nati il 16 "
-              "nov: fino al 30 dic), e a marzo niente",
+        prova("i confini: dal giorno della nascita si', e dal 2 dicembre a mezzanotte no "
+              "(SPENTE A MANO, 2 dic 2026, Andrea: «spegnere le novità nel p2p»: tutte e "
+              "tre prima dei loro 45 giorni), e a marzo niente",
               [True, True, False, True, False, True, False, False], out["confini"])
         prova("una chiave che la regola non conosce e' gia' vecchia (chi aggiunge un "
               "«Novità» senza la sua data lo vede subito spento)", [False] * 3, out["sconosciuta"])
         prova("senza `ora` la regola legge l'orologio di adesso", True, out["adesso"])
-        prova("il 26 dicembre ci sono tutti e tre (verde con USDe, blu, arancio), e "
+        prova("il 1° dicembre ci sono tutti e tre (verde con USDe, blu, arancio), e "
               "ognuno misura la testata",
               [True, "true|true", True, True, True, 3], out["dic26"])
-        prova("il 28 dicembre gli USDT sono vecchi: il verde resta per USDe soltanto, "
-              "blu e arancio ancora su",
-              [True, "false|true", True, True, True, 3], out["dic28"])
+        prova("dal 2 dicembre (spente a mano) nessun «Novità»: niente rettangoli e "
+              "niente testata alta, ma il libro on-chain sotto resta",
+              [False, "false|false", False, False, True, 0], out["dic28"])
         prova("dal 31 dicembre nessun «Novità»: niente rettangoli e niente testata alta, "
               "ma il libro on-chain sotto resta (le card e quel che viaggia con lui)",
               [False, "false|false", False, False, True, 0], out["gen1"])
