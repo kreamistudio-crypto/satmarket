@@ -10818,7 +10818,7 @@ def prove_busta_ritiro():
     # passaggio di profilo si puo' fare. E' una lettura, e la cosa che
     # non torna indietro sta dietro la conferma — e' li' che il secondo
     # tocco trova la sua guardia, non qui.
-    prova("l'attesa ritardata la chiamano solo le tredici LETTURE",
+    prova("l'attesa ritardata la chiamano solo le quindici LETTURE",
           {"mostraBusta", "mostraContenuto", "mostraIndirizzo",
            "apriDocBusta", "mostraAccesso", "passaAlContoDalFoglioP2P",
            "allegatoDaTelegram",
@@ -10836,7 +10836,10 @@ def prove_busta_ritiro():
            # e aprirlo per correggere sono le due LETTURE gemelle di
            # mostraContenuto/apriCorrezioneContenuto; la ricevuta del
            # codice di turno sta nel «Funziona», che e' un POST a parte
-           "mostraCodici", "apriCorrezioneCodici"},
+           "mostraCodici", "apriCorrezioneCodici",
+           # il cambio d'indirizzo chiesto (2 dic 2026): chi vende apre la
+           # richiesta, la stessa LETTURA di mostraIndirizzo
+           "mostraCambioIndirizzo"},
           _chi_chiama("attesaRitardata(btn,"))
     # ⚠️ con find() e non index(): una prova che ESPLODE invece di
     # farsi rossa si porta dietro tutte le sorelle dopo di lei — la
@@ -49011,8 +49014,9 @@ def prove_fogli_di_casa():
           "l'estrazione?» di chi regala, a lista vuota; dal 27 nov "
           "«🧹 Ritira i badge» dei distintivi non più su Nostr; dal 2 dic "
           "via «I tuoi annunci anche sul tuo profilo Nostr?» e dentro "
-          "«Sostituire la copia sui relay?» del backup delle 12 parole)",
-          149, solo_codice(mini).count("chiediConferma({"))
+          "«Sostituire la copia sui relay?» del backup delle 12 parole, e "
+          "«Rifiuti il cambio di indirizzo?» di chi vende)",
+          150, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -82076,7 +82080,7 @@ def prove_p2p_motore():
     # «Mostro» vive negli identificatori (mazzoMostro, mostroChiama) e
     # quelli non li legge nessun utente.
     nominate = [t for t in testi
-                if "Mostro" in t or "coordinatore" in t.lower()]
+                if re.search(r"\bMostro\b", t) or "coordinatore" in t.lower()]
     prova("il custode non si nomina in nessuna stringa a schermo", [],
           nominate)
     # EMENDATA (set 2026, il conto nella pagina dello scambio): la
@@ -85461,8 +85465,10 @@ def prove_p2p_chat():
     # firmato dalla trade key, mai sulla busta (fuori lo leggerebbe il
     # relay).
     inv = pezzo_js(mini, "async function campoInvia(", "\n}\n")
+    # (2 dic 2026, chat-mostro-esterni) senza tipo e' un messaggio LIBERO,
+    # senza tag: il formato della chat di Mostro
     prova("il recapito dentro e' un kind 1 col solo tag del tipo", True,
-          "kind: 1, created_at: quando, tags: [['t', tipo]], content: testo" in inv)
+          "kind: 1, created_at: quando, tags: tipo ? [['t', tipo]] : [], content: testo" in inv)
     prova("...ed e' firmato dalla chiave DELLO SCAMBIO", True,
           "}, NT.utils.hexToBytes(tk.sk));" in inv)
     prova("la busta e' un kind 14 firmato dalla chiave della firma", True,
@@ -104389,7 +104395,9 @@ conPagina(); su('p'); p2pOrdineAperto = ORD2; await giro2('p');
 out.davantiSubito = chatScDaLeggereP2P(chatScDiP2P(ORD2));
 senzaPagina(); Date.now = oraVera;
 /* IL RICHIAMO C'E' SE E SOLO SE IL RIQUADRO VERO C'E' (`#p2pChatSc`): un bottone che porta a
-   niente e' peggio di nessun bottone. Caso per caso, con la chat vera di questo telefono */
+   niente e' peggio di nessun bottone. Caso per caso, con la chat vera di questo telefono.
+   Dal 2 dic 2026 chi scambia da un'altra app ha il suo riquadro (la chat di Mostro) e il
+   richiamo non ancora: un riquadro senza richiamo non porta a niente di sbagliato */
 su('p');
 const rigaR = disp.p.ordini[ORD2], chatR = chatScDiP2P(ORD2);
 out.richiamoComeRiquadro = [[rigaR, {}], [Object.assign({}, rigaR, {soloVista: true}), {}],
@@ -104952,6 +104960,10 @@ def prove_chat_scambio():
              + pezzo_js(mini, "function testoContropartePerMotivoP2P(motivo){", "\n}\n") + "\n}\n"
              # (16 ott 2026, barcode-paycode) la scheda del PDF di Amazon
              + barre_paycode_js(mini)
+             # (2 dic 2026) la chat con chi scambia da un'altra app
+             + "let p2pChatMostroBozza = {};\n"
+             + pezzo_js(mini, "function chatMostroListaHTML(o){", "\n}\n") + "\n}\n"
+             + pezzo_js(mini, "function chatMostroHTML(o){", "\n}\n") + "\n}\n"
              + blocco)
     with _tf.TemporaryDirectory() as d:
         f = os.path.join(d, "chatsc.js")
@@ -105170,7 +105182,7 @@ def prove_chat_scambio():
           "scambio normale si'; quello che qui si puo' solo guardare no (li' c'e' una nota, non una chat "
           "a cui portare), ne' senza controparte, a scambio chiuso, a chat finita, con chi scambia da "
           "un'altra app; e nemmeno senza il profilo di scambio in questo dispositivo",
-          ([[True, True], [False, False], [False, False], [False, False], [False, False], [False, False]],
+          ([[True, True], [False, False], [False, False], [False, False], [False, False], [False, True]],
            ["", False]),
           (o["richiamoComeRiquadro"], o["richiamoSenzaMazzo"]))
     prova("«VISTO» VUOL DIRE DAVANTI AGLI OCCHI: la lista sotto lo schermo no, un pezzo vero si', "
@@ -140131,6 +140143,7 @@ def prove_dati_spedizione_copia():
              "function copiaAllAntica(testo){", "function serveSpedisciA(o){",
              "function spedConEmail(o){", "function spedManca(o){",
              "function riquadroSpedisciA(o){", "function testoSpedisciA(o){",
+             "function cambioIndirizzoVenditore(o){",
              # (20 ott 2026, chat-dalla-notifica) lo spazio riservato
              "function riservaSpedisciA(html){",
              "function copiaSpedisciA(){", "function ridisegnaSpedisciA(){",
@@ -140254,7 +140267,9 @@ def prove_dati_spedizione_copia():
     # loro busta di chi vende in cima alla pagina
     prova("l'indirizzo letto lo toccano solo le funzioni della sua busta",
           {"pannelloIndirizzoCasa", "caricaIndirizzo", "salvaIndirizzo",
-           "copiaIndirizzo", "spedManca", "riquadroSpedisciA", "testoSpedisciA"},
+           "copiaIndirizzo", "spedManca", "riquadroSpedisciA", "testoSpedisciA",
+           # (2 dic 2026, cambio-indirizzo) l'indirizzo accettato prende il posto
+           "inviaRispostaCambio"},
           chi_nomina("indirizzoLetto["))
     prova("...e l'email letta solo quelle della sua", {
           "pannelloEmailCorriere", "apriEmailCorriere", "caricaEmailCorriere",
@@ -140387,7 +140402,7 @@ let navigator = {};
 let appunti = null;
 const APPUNTI_SI = {clipboard: {writeText: t => { appunti = t; return Promise.resolve(); }}};
 const APPUNTI_NO = {clipboard: {writeText: t => Promise.reject(new Error('negato'))}};
-let indirizzoLetto = {};
+let indirizzoLetto = {}, propostaLetta = {};
 let emailLetta = {};
 let emailAperta = 0;
 let currentOrder = null;
@@ -140512,7 +140527,11 @@ const CASI = {
     const spedito = pannelloIndirizzoCasa(Object.assign({}, VENDE, {role: 'buyer', state: 'shipped'}));
     const admin = pannelloIndirizzoCasa(Object.assign({}, VENDE, {role: 'admin'}));
     return {modulo: modulo.indexOf('id="ordInd_nome"') >= 0 && modulo.indexOf('p2p-recapito') < 0,
-            spedito: spedito.indexOf('Mario Rossi') < 0 && spedito.indexOf('p2p-recapito') < 0,
+            /* (2 dic 2026, cambio-indirizzo) anche a pacco partito si
+               puo' CHIEDERE un cambio: li' c'e' il modulo, a consegna
+               fatta no */
+            spedito: spedito.indexOf('id="ordInd_nome"') >= 0 && spedito.indexOf('p2p-recapito') < 0
+              && pannelloIndirizzoCasa(Object.assign({}, VENDE, {role: 'buyer', state: 'released'})).indexOf('Mario Rossi') < 0,
             admin};
   },
   async copiaTutto(){
@@ -140842,7 +140861,8 @@ const CASI = {
     co = g("compratore")
     prova("chi compra, su locked, corregge nel modulo: li' nessuna riga",
           True, co.get("modulo"))
-    prova("...a pacco partito l'indirizzo non si mostra, come prima; il moderatore mai",
+    prova("...a pacco partito il modulo per CHIEDERE il cambio, a consegna fatta "
+          "l'indirizzo non si mostra; il moderatore mai",
           [True, ""], [co.get("spedito"), co.get("admin")])
     ct = g("copiaTutto")
     etich = ("Mario Rossi\nVia Roma 1\n27100 Pavia (PV)\ntel. 333 1234567\n"
@@ -230846,7 +230866,7 @@ def _esce(f):
 # cambio libero), onchain (il 2-di-3 e RGB).
 CATEGORIE = {
     "p2p": """
-    gruppo_influencer influencer_referral vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
+    gruppo_influencer influencer_referral influencer_pannello vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
     controllo_fattura_p2p incasso_da_solo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
