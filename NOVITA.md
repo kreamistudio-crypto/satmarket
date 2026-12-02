@@ -1102,3 +1102,9 @@ frase: In «Ordini» c'è la nuova pillola «Estrazioni»: lì ritrovi le estraz
 dove: Ordini → la pillola «Estrazioni» accanto a «Tutti · Acquisti · Vendite» (compare a chi ha almeno un biglietto).
 leva: nessuna
 pubblico: sì
+
+## 2026-12-02 · bunker-backup
+frase: Se il tuo firmatario Nostr (per esempio Amber) smette di rispondere, il backup delle 12 parole non resta più bloccato: Barattolo ti chiede di ricollegarlo e la copia sui relay parte da sola. E non sostituisce mai la copia di altre 12 parole senza chiedertelo.
+dove: Profilo → «₿ On-chain» → «🔗 Ricollega il firmatario».
+leva: nessuna
+pubblico: sì

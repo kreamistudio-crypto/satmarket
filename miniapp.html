@@ -70290,14 +70290,50 @@ async function pubblicaEventoSuRelay(relays, evento){
 async function collegaNostrFirmato(){
   haptic();
   if (DEMO) { toast('In demo non c\'è un account vero da collegare 🙂'); return; }
-  const auto = await firmatarioAutomatico();
+  const auto = await firmatarioAutomatico() || await bunkerDiUnContoAperto();
   if (auto) {
     try { await eseguiCollegamentoFirmato(auto.f); }
     finally { if (auto.chiudi) { try { auto.f.chiudi(); } catch(e){} } }
     return;
   }
-  toast('🟣 Ora serve la tua firma…', 4000);
+  toast('🟣 Ora serve la tua firma. Col bunker crea in Amber un link nuovo: quello già usato vale una volta sola', 7000);
   apriNostrSheet((f) => eseguiCollegamentoFirmato(f));
+}
+/* IL BUNKER DELL'ALTRO ACCOUNT APERTO (2 dic 2026, cantiere bunker-
+   backup; il caso di Bubble: Telegram senza npub, piu' l'account nato
+   entrando con Nostr col bunker, sullo stesso telefono). «Entra anche con
+   Nostr» dal Telegram cercava la sessione bunker sotto la npub del
+   Telegram, che non ne ha, e ripartiva dal foglio: lo stesso link
+   `bunker://` incollato di nuovo, il cui segreto vale una volta sola, e
+   Amber taceva («non mi arriva proprio la richiesta»). Qui si prova la
+   sessione GIA' APPROVATA delle npub degli altri account aperti su
+   questo dispositivo, una per volta, con un tetto: chi tace lascia il
+   posto al foglio. Il server decide poi come sempre (unione proposta,
+   o una chiave che non e' la sua). */
+const BUNKER_ALTRO_MS = 45000;
+async function bunkerDiUnContoAperto(){
+  if (typeof accountAperti === 'undefined' || !accountAperti.length) return null;
+  const tutti = bunkerTutti();
+  try { await caricaNostrTools(); } catch(e){ return null; }
+  for (const c of accountAperti) {
+    const n = String((c && c.npub) || '');
+    if (!n.startsWith('npub1')) continue;
+    let pub = '';
+    try { pub = String(window.NostrTools.nip19.decode(n).data).toLowerCase(); } catch(e){ continue; }
+    const s = sessioneBunker(tutti[pub]);
+    if (!s) continue;
+    toast('🔗 Richiamo il bunker già collegato…', 4000);
+    let scaduto = false, t = null;
+    const giro = firmatarioBunker(s.uri, s.sk);
+    giro.then(f => { if (scaduto) { try { f.chiudi(); } catch(e){} } }).catch(() => {});
+    try {
+      const f = await Promise.race([giro, new Promise((_, no) => {
+        t = setTimeout(() => no(new Error('muto')), BUNKER_ALTRO_MS); })]);
+      clearTimeout(t);
+      return {f, chiudi: true};
+    } catch(e){ clearTimeout(t); scaduto = true; }
+  }
+  return null;
 }
 
 async function eseguiCollegamentoFirmato(f){
@@ -76511,7 +76547,9 @@ async function onchainSemeAssicurato(opz){
   if (!reg.ok) throw walletAltrove(reg.altro);
   onchainScriviLocale(parole);
   onchainNato = 'nuovo';
-  await onchainMettiAlSicuro(parole);
+  /* il wallet nuovo voluto («Ho perso quelle parole») e' la scelta
+     esplicita che puo' prendere il posto della copia sui relay */
+  await onchainMettiAlSicuro(parole, {sovrascrivi: !!opz.nuovoPrincipale});
   return parole;
 }
 
@@ -76519,11 +76557,11 @@ async function onchainSemeAssicurato(opz){
    fermare un pagamento. Quel che e' andato e quel che no lo dice il
    foglio, che legge `onchainCase` — e un backup che non c'e' va
    DETTO, non nascosto. */
-async function onchainMettiAlSicuro(parole){
+async function onchainMettiAlSicuro(parole, opz){
   const corpo = JSON.stringify({parole, strada: onchainSrv?.strada || onchainRete().strada});
   try { onchainCase.nuvola = await cloudScrivi(ONCHAIN_CLOUD, corpo); }
   catch(e){ onchainCase.nuvola = false; }
-  try { onchainCase.relay = await onchainSuiRelayAtteso(corpo); }
+  try { onchainCase.relay = await onchainSuiRelayAtteso(corpo, opz); }
   catch(e){ onchainCase.relay = false; }
   /* (19 nov 2026, cassetta-telegram) dal sito: nella cassetta della Mini App */
   if (typeof cassettaConsegna === 'function' && !cloudTelegram() && Number(myTgId) > 0) {
@@ -76552,17 +76590,33 @@ async function onchainMettiAlSicuro(parole){
    (`onchainFirmatarioMuto`) e si va avanti. Il giro non si ferma: un
    si' arrivato tardi si ricorda lo stesso, come nel Cambio
    (`SWAP_COPIA_ATTESA_MS`). `let`: il banco lo accorcia. */
+/* IL TETTO RIPARTE A OGNI RISPOSTA (2 dic 2026, cantiere bunker-backup;
+   Andrea: «il bunker risponde ma il backup non riesce»). Col bunker la
+   copia e' tre richieste da approvare (presentarsi, cifrare, firmare),
+   magari via Tor: sessanta secondi per TUTTO il giro dicevano «non
+   risponde» a un Amber che stava rispondendo. Adesso i sessanta
+   secondi sono di SILENZIO: ogni risposta del bunker
+   (`barattoloVoceBunker`, scritta da firmatarioBunker) li fa ripartire.
+   E un bunker che tace oltre il tetto e' una sessione CADUTA (Andrea,
+   stesso giorno): si dice, e si offre di ricollegarlo
+   (`walletRicollegaFirmatario`). */
 let ONCHAIN_FIRMATARIO_MS = 60000;
 let onchainFirmatarioMuto = false;
-const ONCHAIN_FIRMATARIO_MUTO = 'Il tuo firmatario Nostr non risponde: aprilo '
-  + '(per esempio Amber), lascialo acceso e riprova';
-async function onchainSuiRelayAtteso(corpo){
+const ONCHAIN_FIRMATARIO_MUTO = 'Il collegamento col tuo firmatario Nostr è '
+  + 'caduto (non risponde più): ricollegalo con «Ricollega il firmatario»';
+async function onchainSuiRelayAtteso(corpo, opz){
   onchainFirmatarioMuto = false;
-  const giro = Promise.resolve().then(() => onchainSuiRelay(corpo));
+  const inizio = Date.now();
+  const giro = Promise.resolve().then(() => onchainSuiRelay(corpo, opz));
   let t = null;
-  const tetto = new Promise(ok => { t = setTimeout(() => ok('muto'), ONCHAIN_FIRMATARIO_MS); });
+  const tetto = new Promise(ok => {
+    t = setInterval(() => {
+      const voce = Number(globalThis.barattoloVoceBunker) || 0;
+      if (Date.now() - Math.max(inizio, voce) >= ONCHAIN_FIRMATARIO_MS) ok('muto');
+    }, Math.max(10, Math.min(1000, ONCHAIN_FIRMATARIO_MS)));
+  });
   const esito = await Promise.race([giro.catch(() => false), tetto]);
-  clearTimeout(t);
+  clearInterval(t);
   if (esito !== 'muto') return esito;
   onchainFirmatarioMuto = true;
   giro.then(async ok => {
@@ -76592,20 +76646,54 @@ function attesaCopiaOnchain(){
    un relay RIDA' l'evento appena scritto — una copia che nessuno rida'
    non e' una copia (la lezione di `pubblicaCopiaProfiloP2P`).
    `null` = niente chiave Nostr, che non e' un guasto. */
-async function onchainSuiRelay(corpo){
-  if (typeof firmatarioCifranteP2P !== 'function') return null;
-  const auto = await firmatarioCifranteP2P();
+/* MAI SOPRA LE PAROLE DI UN ALTRO WALLET (2 dic 2026, cantiere bunker-
+   backup; regola di Andrea: mai sovrascrivere la copia sui relay con un
+   seme diverso senza una scelta esplicita). La copia e' UNA per chiave
+   Nostr (evento sostituibile): scriverla sopra quella di altre parole
+   le toglieva dai relay. Prima si legge quel che c'e'; se dice altre
+   parole si torna 'altra' e chi ha chiamato chiede (`opz.sovrascrivi`
+   e' la risposta). Una copia che non si riesce ad aprire non si tocca:
+   `false`, come un guasto. `opz.f` = un firmatario gia' in mano (il
+   ricollegamento), che resta aperto a chi l'ha passato. */
+async function onchainSuiRelay(corpo, opz){
+  opz = opz || {};
+  let auto;
+  if (opz.f) auto = {f: opz.f, chiudi: false};
+  else {
+    if (typeof firmatarioCifranteP2P !== 'function') return null;
+    auto = await firmatarioCifranteP2P();
+  }
   if (!auto) return null;
   try {
     await caricaNostrTools();
     const NT = window.NostrTools;
     const pub = String(await auto.f.pubkey() || '').toLowerCase();
     if (!FORMA_HEX64.test(pub)) return false;
+    const relays = await relayPerCopiaP2P(pub);
+    if (!relays.length) return false;
+    if (!opz.sovrascrivi) {
+      const gia = await leggiDaRelayP2P(relays,
+        {kinds: [P2P_COPIA_KIND], authors: [pub], '#d': [ONCHAIN_COPIA_D]},
+        P2P_COPIA_MS);
+      let vecchia = null;
+      for (const x of (gia || [])) {
+        const ev = x && x.ev;
+        if (!ev || ev.pubkey !== pub || !ev.content) continue;
+        if (!(ev.tags || []).some(t => t && t[0] === 'd' && t[1] === ONCHAIN_COPIA_D)) continue;
+        if (!vecchia || (ev.created_at | 0) > (vecchia.created_at | 0)) vecchia = ev;
+      }
+      if (vecchia) {
+        const dentro = String(JSON.parse(await auto.f.decifra44(pub, vecchia.content) || '{}').parole || '').trim();
+        const nuove = String(JSON.parse(corpo).parole || '').trim();
+        if (!dentro) return false;
+        if (dentro === nuove) return true;     // c'e' gia', ed e' lei
+        onchainRelayAltra = await onchainImpronta(dentro).catch(() => '');
+        return 'altra';
+      }
+    }
     const cifrato = await auto.f.cifra44(pub, corpo);
     const ev = await auto.f.firma(eventoCopiaOnchain(cifrato));
     if (!ev || ev.pubkey !== pub || !NT.verifyEvent(ev)) return false;
-    const relays = await relayPerCopiaP2P(pub);
-    if (!relays.length) return false;
     await pubblicaEventoSuRelay(relays, ev);
     const letti = await leggiDaRelayP2P(relays,
       {kinds: [P2P_COPIA_KIND], authors: [pub], '#d': [ONCHAIN_COPIA_D]},
@@ -76615,6 +76703,9 @@ async function onchainSuiRelay(corpo){
   } catch(e){ return false; }
   finally { if (auto.chiudi) { try { auto.f.chiudi(); } catch(e){} } }
 }
+/* l'impronta delle parole che stanno gia' sui relay, quando non sono
+   le nostre (l'esito 'altra'): il Profilo la dice */
+let onchainRelayAltra = '';
 
 /* ...e in LETTURA: la copia piu' recente che sia nostra e porti il
    nostro `d`, decifrata col firmatario. '' se non c'e' o non si apre. */
@@ -78053,7 +78144,13 @@ function walletBloccoBackup(c){
       ? `Tocca «Salva il backup»: la copia va ${dove}${c.nostr ? ' (il tuo firmatario Nostr può chiederti di approvare)' : ''}.`
       : 'Qui non si può fare una copia da sola: apri Barattolo dentro Telegram (@' + BOT_TG + ') una volta, poi torna qui: le parole ci arrivano da sole, chiuse (Barattolo non le legge), e finiscono nel cloud di Telegram. Oppure scrivile su carta con «👁 Mostra le 12 parole».'}</div>
     ${puo ? '<button class="btn orange" onclick="walletSalvaBackup(this)">Salva il backup</button>' : ''}
+    ${c.nostr ? walletTastoRicollega() : ''}
     <button class="btn link" onclick="walletParoleSuCarta()">Le ho scritte su carta</button></div>`;
+}
+/* il ricollegamento: in evidenza dopo una sessione caduta, discreto prima */
+function walletTastoRicollega(){
+  return `<button class="btn ${walletFirmatarioCaduto ? 'orange' : 'ghost'}" onclick="walletRicollegaFirmatario()">🔗 Ricollega il firmatario</button>`
+    + (walletFirmatarioCaduto ? `<div class="hint">Il collegamento col tuo firmatario è caduto: ricollegalo e la copia parte da sola.</div>` : '');
 }
 /* LA COPIA CHE APRE IL WEB (9 nov 2026, Alan: «dalla miniapp sono anche
    loggato su nostr, eppure via web non vede il backup sui relay»). Dentro
@@ -78070,28 +78167,97 @@ function walletBloccoRelay(){
       Telegram. Con una copia cifrata sui relay Nostr, entrando dal web con
       la tua chiave Nostr ritrovi il wallet da solo («👁 Mostra le 12
       parole»). Il tuo firmatario Nostr può chiederti di approvare.</div>
-    <button class="btn orange" onclick="walletSalvaRelay(this)">Salva sui relay Nostr</button></div>`;
+    <button class="btn orange" onclick="walletSalvaRelay(this)">Salva sui relay Nostr</button>
+    ${walletTastoRicollega()}</div>`;
 }
-async function walletSalvaRelay(btn){
+async function walletSalvaRelay(btn, opz){
   haptic();
+  opz = opz || {};
   const parole = onchainSemeLocale();
   if (!parole) return toast('⚠️ Su questo dispositivo non ci sono parole da salvare');
   const rip = attesaCopiaOnchain();
   let esito = false;
   try {
     esito = await onchainSuiRelayAtteso(JSON.stringify({parole,
-      strada: onchainSrv?.strada || onchainRete().strada}));
+      strada: onchainSrv?.strada || onchainRete().strada}), opz);
   } catch(e){ esito = false; }
   rip();
+  await walletEsitoRelay(esito, parole, opz);
+  renderWalletBarattolo();
+}
+/* L'ESITO DELLA COPIA SUI RELAY, detto (2 dic 2026, cantiere bunker-
+   backup): uguale per il tasto e per il ricollegamento. Il firmatario
+   che manca o tace apre la strada del ricollegamento; le parole di un
+   altro wallet gia' sui relay chiedono la scelta esplicita. */
+async function walletEsitoRelay(esito, parole, opz){
+  opz = opz || {};
   if (esito === true) {
+    walletFirmatarioCaduto = false;
     try { walletSegnaCopia(await onchainImpronta(parole), 'relay'); } catch(e){}
     toast('✅ Copia salvata sui relay Nostr: dal web la ritrovi con «👁 Mostra le 12 parole»', 7000);
-  } else {
-    toast(esito === null
-      ? '⚠️ Qui non c\'è una chiave Nostr che sappia firmare: collega la tua chiave (nsec o firmatario) e riprova'
-      : onchainFirmatarioMuto ? '⚠️ ' + ONCHAIN_FIRMATARIO_MUTO
-      : '⚠️ I relay non hanno tenuto la copia: riprova fra un momento', 7000);
+    return;
   }
+  if (esito === 'altra') return walletChiediSostituzione(parole, opz);
+  /* (Andrea, stesso giorno: «una chiave senza backup non puo' rimanere
+     a lungo [...] da nostr deve richiedere il login») il foglio del
+     firmatario si apre da solo, dopo aver detto perche' */
+  if (esito === null || onchainFirmatarioMuto) {
+    walletFirmatarioCaduto = true;
+    toast(esito === null
+      ? '⚠️ Qui non c\'è una chiave Nostr che sappia firmare: collega di nuovo il tuo firmatario'
+      : '⚠️ ' + ONCHAIN_FIRMATARIO_MUTO, 8000);
+    if (!opz.f && typeof apriNostrSheet === 'function') setTimeout(walletRicollegaFirmatario, 1500);
+    return;
+  }
+  toast('⚠️ I relay non hanno tenuto la copia: riprova fra un momento', 7000);
+}
+/* la scelta esplicita: sui relay c'e' la copia di ALTRE parole */
+function walletChiediSostituzione(parole, opz){
+  const altra = onchainRelayAltra ? ` (finisce in ${onchainRelayAltra})` : '';
+  chiediConferma({titolo: 'Sostituire la copia sui relay?', etichetta: 'Sostituisci', vestito: 'allarme',
+    corpo: `Sui relay Nostr c'è già la copia di altre 12 parole${altra}: è un altro wallet. `
+      + 'Se la sostituisci, quelle parole non saranno più sui relay: tienile scritte, '
+      + 'servono per gli scambi nati con loro. Se non sei sicuro, lascia com\'è.',
+    poiNo: () => toast('👌 Lasciata com\'era: sui relay restano le altre parole', 6000),
+    poi: () => (opz.f ? walletCopiaConFirmatario(opz.f, {sovrascrivi: true})
+                      : walletSalvaRelay(null, {sovrascrivi: true}))});
+}
+/* IL FIRMATARIO RICOLLEGATO (2 dic 2026, cantiere bunker-backup;
+   Andrea: «il bunker non risponde più: occorre richiedere un nuovo
+   bunker», e «un bunker che non risponde e' una sessione caduta»). Il
+   foglio di sempre (bunker, QR, nsec, estensione); la chiave deve essere
+   QUELLA DELL'ACCOUNT, la sessione nuova prende il posto della caduta
+   (ricordaBunker, sotto la stessa npub), e la copia si rifa' con lui.
+   Le 12 parole di questo dispositivo non si toccano. */
+let walletFirmatarioCaduto = false;
+function walletRicollegaFirmatario(){
+  haptic();
+  if (!onchainSemeLocale()) return toast('⚠️ Su questo dispositivo non ci sono parole da salvare');
+  toast('🟣 Collega di nuovo il tuo firmatario: in Amber crea un link bunker nuovo, quello di prima vale una volta sola', 8000);
+  apriNostrSheet(f => walletCopiaConFirmatario(f));
+}
+async function walletCopiaConFirmatario(f, opz){
+  if (el('nostrSheet')) el('nostrSheet').classList.remove('open');
+  if (el('sheetBg')) el('sheetBg').classList.remove('open');
+  const parole = onchainSemeLocale();
+  if (!parole) return;
+  let pub = '';
+  try { pub = String(await f.pubkey() || '').toLowerCase(); }
+  catch(e){ return toast(`Il firmatario non risponde: ${e.message || 'riprova'}`, 7000); }
+  const mia = await pubAccount();
+  if (!mia || pub !== mia) {
+    return toast('Questa non è la chiave Nostr del tuo account: serve quella con cui entri', 8000);
+  }
+  if (f.sessione) ricordaBunker(f.sessione, pub);
+  if (f.ricorda) { try { f.ricorda(); } catch(e){} }
+  const rip = attesaCopiaOnchain();
+  let esito = false;
+  try {
+    esito = await onchainSuiRelayAtteso(JSON.stringify({parole,
+      strada: onchainSrv?.strada || onchainRete().strada}), Object.assign({}, opz || {}, {f}));
+  } catch(e){ esito = false; }
+  rip();
+  await walletEsitoRelay(esito, parole, {f});
   renderWalletBarattolo();
 }
 async function walletSalvaBackup(btn){
@@ -78103,6 +78269,15 @@ async function walletSalvaBackup(btn){
   rip();
   const fatte = [onchainCase.nuvola === true ? 'cloud di Telegram' : '',
                  onchainCase.relay === true ? 'relay Nostr' : ''].filter(Boolean);
+  if (onchainCase.relay === null || onchainFirmatarioMuto) walletFirmatarioCaduto = !!(await pubAccount().catch(() => ''));
+  /* senza nessuna copia e con una chiave Nostr sull'account: il foglio
+     del firmatario, subito (vedi walletEsitoRelay) */
+  if (walletFirmatarioCaduto && !fatte.length) {
+    toast('⚠️ ' + ONCHAIN_FIRMATARIO_MUTO, 7000);
+    renderWalletBarattolo();
+    return setTimeout(walletRicollegaFirmatario, 1500);
+  }
+  if (onchainCase.relay === 'altra') { renderWalletBarattolo(); return walletChiediSostituzione(parole, {}); }
   const muto = onchainFirmatarioMuto ? ' ⚠️ ' + ONCHAIN_FIRMATARIO_MUTO : '';
   toast(fatte.length ? `✅ Backup fatto: ${fatte.join(' e ')}.${muto}`
                      : (muto || '⚠️ Nessuna copia è riuscita: riprova fra un momento'), muto ? 9000 : 6000);
@@ -85908,7 +86083,11 @@ function onchainDoveAbita(){
              + 'sicura</div>');
   } else if (onchainCase.relay === false) {
     righe.push('<div style="color:var(--danger)">🟣 I relay <b>non hanno '
-             + 'ridato la copia</b>: qui non c\'è copia</div>');
+             + 'ridato la copia</b>: qui non c\'è copia</div>');  } else if (onchainCase.relay === 'altra') {
+    /* (2 dic 2026, bunker-backup) mai sopra le parole di un altro wallet */
+    righe.push('<div style="color:var(--danger)">🟣 Sui relay c\'è la copia '
+             + 'di <b>altre 12 parole</b>: non l\'ho sostituita. Dal Profilo, '
+             + '«Salva sui relay Nostr», puoi scegliere di farlo</div>');
   }
   /* LA SICUREZZA SI DICE COL CONSIGLIO (23 ott 2026, richiesta di
      Alan): invece di «Telegram la può leggere», a chi ha solo la copia
@@ -86670,6 +86849,10 @@ async function firmatarioBunker(uri, skHex, modoCifrario, opz){
   function suEvento(ev, via){
     const msg = cifra.leggi(ev);
     if (!msg) return;               // non era per noi
+    /* il bunker ha parlato: il tetto della copia on-chain riparte da qui
+       (onchainSuiRelayAtteso). Sul globale, non in una `let`: chi lo
+       legge sta in un altro pezzo di pagina */
+    globalThis.barattoloVoceBunker = Date.now();
     if (msg.result === 'auth_url') {  // il bunker vuole il tuo permesso
       /* PRIMA del lookup in attese: un'auth_url che arriva tardi
          (l'umano è lento, la richiesta magari è già scaduta) va
@@ -86812,7 +86995,17 @@ async function firmatarioBunker(uri, skHex, modoCifrario, opz){
     if (perche && Object.keys(attese).length) saltano(perche);
   };
   const motore = {chiudi};
-  registraMotoreNip46(motore);
+  /* IL MOTORE UNICO E' DEL FOGLIO, NON DELLE SESSIONI CONSERVATE (2 dic
+     2026, cantiere bunker-backup; Andrea: «il bunker risponde ma il
+     backup non riesce»). Una sessione riusata (`skHex`) e' un gesto
+     automatico — la copia delle 12 parole, la coda degli annunci, la
+     copia del profilo P2P — e prima prendeva il posto del motore in
+     corso: due gesti insieme e il primo cadeva con «un altro
+     appuntamento», con Amber che intanto rispondeva. Solo un
+     appuntamento nuovo (la URI incollata, il QR) e' del foglio, e il foglio
+     chiuso o riaperto chiude solo lui (anche quello del QR, che arriva
+     qui con la sua chiave appena nata e `giaConnesso`). */
+  if (!skHex || opz.giaConnesso) registraMotoreNip46(motore);
   if (!opz.giaConnesso) {
     try {
       await chiama('connect', [bunkerPub, par.get('secret') || '',
