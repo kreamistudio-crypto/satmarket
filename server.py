@@ -43662,8 +43662,9 @@ def _leve_stato():
                   acceso="chi apre un'estrazione col link può chiedere un "
                          "prezzo per il biglietto, pagato dritto al suo "
                          "Lightning address (solo wallet con LUD-21)",
-                  spento="i biglietti sono solo gratis: si accende dopo il "
-                         "parere legale (lotterie, DPR 430/2001)"),
+                  spento="i biglietti sono solo gratis (accesa di serie "
+                         "dal 2 dic 2026; attenzione alle lotterie, DPR "
+                         "430/2001)"),
             _leva("Prezzo massimo di un biglietto (sats)",
                   "ESTRAZIONE_BIGLIETTO_MAX_SATS",
                   int(ESTRAZIONE_BIGLIETTO_MAX_SATS)),
@@ -114687,8 +114688,9 @@ ESTRAZIONI_ESPLORATORE = "https://mempool.space/block/"
 # SPENTA DI SERIE, e il perche' e' legale, non tecnico: un'estrazione col
 # biglietto pagato e' una LOTTERIA, che in Italia fra privati e' vietata
 # (DPR 430/2001, i giochi a pagamento sono riservati allo Stato). Andrea
-# ha scelto «costruiscilo spento»: si accende nel config del VPS SOLO
-# dopo il parere legale.
+# ha scelto «costruiscilo spento». IL 2 DIC 2026 L'HA ACCESA LUI («devono
+# poter esser accettati da tutti e anche previo biglietto in sats»): ora
+# e' accesa di serie, e il rischio legale e' detto e accettato.
 # I SATS NON PASSANO DA BARATTOLO: il biglietto e' uno zap al Lightning
 # address di chi regala, col motore della mancia (`invoice_da_ln_address`
 # con la sua guardia, la preimage, LUD-21). E il biglietto si da' solo a
@@ -114701,7 +114703,7 @@ ESTRAZIONI_ESPLORATORE = "https://mempool.space/block/"
 try:
     from config import ESTRAZIONI_BIGLIETTO_A_PAGAMENTO
 except ImportError:
-    ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
+    ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = True
 try:
     from config import ESTRAZIONE_BIGLIETTO_MAX_SATS
 except ImportError:

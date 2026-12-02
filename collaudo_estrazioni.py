@@ -412,6 +412,7 @@ def main():
     print("\n[il biglietto a pagamento]")
     radio = annuncio("Radio")
     banco.come(222)
+    SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
     prova("a leva spenta il prezzo e' un no", True,
           "solo gratis" in str(errore(SRV.apri_estrazione, radio, None, "x",
                                       "", corpo={"modo": "link", "giorni": 5,
