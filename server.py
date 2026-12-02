@@ -66780,6 +66780,58 @@ async def _ripubblica_col_nome_nostro(ids, dopo_ritiro: bool = False) -> int:
     return fatti
 
 
+def _rimetti_sul_suo_profilo(con, tg_id: int, sua) -> int:
+    """Il «si'» della scelta, da solo (2 dic 2026, cantiere sempre-dal-
+    profilo): le cancellazioni che il «no» aveva accodato e non ancora
+    firmate si buttano (cancellerebbero un annuncio che ora deve stare
+    sul suo profilo), e se la chiave e' provata il trasloco accoda a nome
+    suo quel che e' uscito col nostro. Un doppione ritirato a mano, o un
+    annuncio tolto, resta da cancellare. Torna quanti ne ha accodati.
+    Niente commit: e' del chiamante."""
+    con.execute("UPDATE utenti SET annunci_su_profilo_nostr=1 "
+                "WHERE tg_id=?", (tg_id,))
+    con.execute(
+        "DELETE FROM firme_nostr WHERE tg_id=? AND azione='ritira' "
+        "AND annuncio_id IN (SELECT annuncio_id FROM ritiri_per_scelta)",
+        (tg_id,))
+    con.execute(
+        "DELETE FROM ritiri_per_scelta WHERE annuncio_id IN "
+        "(SELECT id FROM annunci WHERE venditore_id=?)", (tg_id,))
+    return _accoda_trasloco_di(con, tg_id) if sua else 0
+
+
+@app.on_event("startup")
+def tutti_sul_proprio_profilo():
+    """SEMPRE DAL SUO PROFILO (2 dic 2026, cantiere sempre-dal-profilo,
+    Andrea: «in automatico un utente nostr pubblica dal proprio account,
+    non devi chiedere se pubblicare da barattolo o dal proprio
+    profilo»). La domanda «Pubblica i miei annunci anche sul mio profilo
+    Nostr» non c'e' piu', ne' nel Profilo ne' dopo «Entra anche con
+    Nostr». Chi aveva risposto «No, tienili separati» torna al «si'» di
+    serie qui, a ogni avvio (idempotente: dopo il primo non trova
+    nessuno): i suoi annunci usciti col nome di Barattolo si accodano per
+    la SUA firma, e alla prima apertura dell'app passano a nome suo.
+    L'endpoint della scelta resta (lo usa il collaudo del «no»), ma
+    nessuna schermata lo chiama piu' col «no»."""
+    try:
+        con = db()
+        righe = con.execute(
+            "SELECT tg_id, npub, npub_verificata, npub_accesso FROM utenti "
+            "WHERE annunci_su_profilo_nostr=0").fetchall()
+        accodati = 0
+        for u in righe:
+            accodati += _rimetti_sul_suo_profilo(
+                con, u["tg_id"], chiave_nostr_provata(u))
+        con.commit()
+        con.close()
+        if righe:
+            print(f"📣 Sempre dal suo profilo Nostr: {len(righe)} utenti "
+                  f"tornati al «si'», {accodati} annunci accodati per "
+                  f"la loro firma")
+    except Exception as e:
+        print(f"⚠️ Ritorno al proprio profilo Nostr saltato: {e}")
+
+
 @app.post("/api/me/nostr/annunci-sul-profilo")
 async def scegli_annunci_sul_profilo(req: Request,
                                      x_tg_init_data: str = Header(""),
@@ -66808,16 +66860,7 @@ async def scegli_annunci_sul_profilo(req: Request,
                 (si, user["id"]))
     da_ritirare, subito, accodati = 0, [], 0
     if si:
-        # solo le cancellazioni che il «no» aveva accodato: un doppione
-        # ritirato a mano, o un annuncio tolto, resta da cancellare
-        con.execute(
-            "DELETE FROM firme_nostr WHERE tg_id=? AND azione='ritira' "
-            "AND annuncio_id IN (SELECT annuncio_id FROM ritiri_per_scelta)",
-            (user["id"],))
-        con.execute(
-            "DELETE FROM ritiri_per_scelta WHERE annuncio_id IN "
-            "(SELECT id FROM annunci WHERE venditore_id=?)", (user["id"],))
-        accodati = _accoda_trasloco_di(con, user["id"]) if sua else 0
+        accodati = _rimetti_sul_suo_profilo(con, user["id"], sua)
     else:
         # quelli che aspettavano di NASCERE a nome suo nascono col nostro
         # (solo loro: un annuncio tolto da Nostr apposta, come il ritiro

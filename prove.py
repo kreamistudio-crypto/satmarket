@@ -48732,8 +48732,8 @@ def prove_fogli_di_casa():
     # account?» quando la chiave firmata da «Entra anche con Nostr» apre
     # gia' un account nato con Nostr (`proponiUnioneNostr`).
     # NOVANTA (20 ott 2026, nostr-da-telefono): «I tuoi annunci anche sul
-    # tuo profilo Nostr?» dopo il collegamento, prima della coda delle
-    # firme (`domandaAnnunciSulProfilo`, decisione di Andrea).
+    # tuo profilo Nostr?» dopo il collegamento. MORTA il 2 dic 2026
+    # (cantiere sempre-dal-profilo, Andrea: «non devi chiedere»).
     # NOVANTUNO (23 ott 2026, onchain-tappa3): «Annullare l'ordine
     # on-chain?» prima di pagarlo (`onchainAnnullaOrdine`).
     # NOVANTADUE (27 ott 2026, pagina-leve): cambiare una leva dalla
@@ -48829,7 +48829,9 @@ def prove_fogli_di_casa():
           "«Mandi l'immagine incollata?» della chat; dal 26 nov la scelta "
           "dell'annuncio da promuovere dal Profilo, e «Annullare "
           "l'estrazione?» di chi regala, a lista vuota; dal 27 nov "
-          "«🧹 Ritira i badge» dei distintivi non più su Nostr)",
+          "«🧹 Ritira i badge» dei distintivi non più su Nostr; dal 2 dic "
+          "via «I tuoi annunci anche sul tuo profilo Nostr?» e dentro "
+          "«Sostituire la copia sui relay?» del backup delle 12 parole)",
           149, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
@@ -131412,9 +131414,19 @@ def prove_nostr_da_telefono():
           "annunci, col suo tetto", (True, True, True),
           ('"annuncio_ids": ids' in fd, "evento_non_firmato(\n            sua, 5, tags" in fd,
            "MAX_RITIRI_IN_UNA_FIRMA" in fd))
-    prova("il messaggio onesto sulla NIP-09 e' quello chiesto da Andrea",
-          True, "Chiediamo ai relay di cancellarli, ma alcuni potrebbero "
-                "tenerne una copia." in mini)
+    # SEMPRE DAL SUO PROFILO (2 dic 2026, cantiere sempre-dal-profilo):
+    # la domanda non c'e' piu', ne' nel Profilo ne' dopo il collegamento,
+    # e chi aveva detto «no» torna al «si'» all'avvio
+    prova("nessuna schermata chiede piu' «anche sul mio profilo»",
+          (False, False, False),
+          ("setAnnunciSulProfilo" in mini,
+           "domandaAnnunciSulProfilo" in mini,
+           "No, tienili separati" in mini))
+    tp = pezzo("tutti_sul_proprio_profilo")
+    prova("all'avvio chi aveva detto «no» torna al «si'», col trasloco",
+          (True, True),
+          ("WHERE annunci_su_profilo_nostr=0" in tp,
+           "_rimetti_sul_suo_profilo(" in tp))
 
     # --- I DUE RITOCCHI (23 ott 2026, cantiere firme-giuste) ---
     # 1) le cancellazioni non sono «annunci da firmare per Nostr»
@@ -131428,7 +131440,7 @@ def prove_nostr_da_telefono():
           "«restano solo qui»", (True, True, False),
           ("ritiriInAttesa > 0" in rit, "firmaCodaAMano('ritiri')" in rit,
            "restano solo qui" in rit))
-    prova("...e ha la frase del suo caso: separati («no») o no", (True, True),
+    prova("...e niente piu' frase dei «separati» (2 dic 2026)", (False, False),
           ("Hai scelto di tenerli separati" in rit, "myAnnunciSulProfilo" in rit))
     prova("la riga delle pubblicazioni conta solo quelle", True,
           "const btnPubbl = (myNpubVerified && firmeInAttesa > 0)" in ide)
