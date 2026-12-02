@@ -97695,6 +97695,7 @@ DECISO: il kind 1 senza `t` non cade più, va nella lista `o.chatMostro` della r
 SCARTATO: rimettere la chat fra utenti Barattolo sul canale di Mostro (il 12 ott Andrea ha scelto il postino del server, e per loro resta così); foto e PDF verso l'app Mostro (lì viaggiano come JSON nel testo, formato non verificato: arrivano come testo).
 PROVATO: niente suite prima del push (regola del 27 nov); `node --check` sullo script; sentinelle in `prove_p2p_chat` (il kind 1 senza `t` va nella sua lista prima del vocabolario chiuso) e il banco di `prove_chat_scambio` (`senzaAltro`: la chat di Mostro, o la frase dove lo scambio è solo da guardare).
 RESTA: la prova dal vivo con Mostro Mobile vero (formato letto sul codice di mostro-core, mai visto passare); un'app Mostro VECCHIA (chat a gift wrap 1059, mostro-core 0.11) resta muta; il moderatore di una disputa questa chat non la legge (servirebbe K_conv: si chiede alle parti); i messaggi già mandati tornano se il relay li tiene (la sottoscrizione riparte dalla nascita dello scambio più vecchio).
+I TESTI (2 dic 2026 sera, alla promozione; sì di Andrea): il riquadro non nomina più «Mostro» né «relay» (regola di settembre, «il custode non si nomina»), e `LINGUA_VER` segue il dizionario inglese cambiato da «sempre-dal-profilo». Il richiamo «💬 Chat» per chi scambia da un'altra app non c'è ancora: il riquadro sì.
 
 ## La revisione autonoma prima di main (2 dic 2026, cantiere revisione-promozione)
 

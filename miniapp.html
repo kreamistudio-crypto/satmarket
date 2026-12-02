@@ -15423,7 +15423,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '67b680d993';
+const LINGUA_VER = 'e519973bd2';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -115374,14 +115374,14 @@ function chatMostroListaHTML(o){
 function chatMostroHTML(o){
   return '<div class="chatmod chatsc" id="p2pChatSc">'
     + '<b>💬 Chat con l\'altra persona</b>'
-    + '<div class="chatsc-avviso"><span>🛡️</span><span>Scambia da un\'altra app Mostro: questa è la chat di Mostro, cifrata fra voi due. '
+    + '<div class="chatsc-avviso"><span>🛡️</span><span>Scambia da un\'altra app: questa è la vostra chat, cifrata fra voi due. '
     + esc(CHATSC_AVVISO) + '</span></div>'
     + '<div class="chatmod-lista" id="p2pChatMostroLista">' + chatMostroListaHTML(o) + '</div>'
     + '<textarea id="p2pChatMostroTesto" rows="2" maxlength="500" placeholder="Scrivi un messaggio…" '
     + 'oninput="p2pChatMostroBozza[p2pOrdineAperto]=this.value">' + esc(p2pChatMostroBozza[o.id] || '') + '</textarea>'
     + '<div class="chatsc-riga"><span></span><button class="btn orange" id="p2pChatMostroInvia" onpointerdown="event.preventDefault()" '
     + 'onclick="inviaChatMostroP2P()">Invia</button></div>'
-    + '<div class="hint">🔒 Viaggia sui relay di Mostro, cifrata: Barattolo non la legge e non la può cancellare. Niente foto o PDF in questa chat.</div>'
+    + '<div class="hint">🔒 Cifrata: Barattolo non la legge e non la può cancellare. Niente foto o PDF in questa chat.</div>'
     + '</div>';
 }
 async function inviaChatMostroP2P(){
