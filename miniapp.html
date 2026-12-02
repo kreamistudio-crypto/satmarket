@@ -24170,7 +24170,7 @@ function apriSwapDopoEntra(){
    sempre. La versione e' l'inizio dello sha256 dei due file (righe LF):
    la controlla `prove_swap_telefono`, cosi' un file cambiato non resta
    nella cache vecchia di un giorno. */
-const SWAP_TELEFONO_VER = 'cc01ccf7b3';
+const SWAP_TELEFONO_VER = '30261470d4';
 const swapTelefonoPronto = () => typeof pannelloSwapTelefono === 'function';
 const SWAP_TIPI_FILE = ['boltz'];   // la lista chiusa, come sul server
 let swapTelefonoPromessa = null;
@@ -78446,6 +78446,15 @@ async function backupObbligoSalva(btn){
   if (backupOnchainBasta(walletCopieLette(b.imp))) {
     toast('✅ Copia salvata', 4000);
     return backupObbligoFatto();
+  }
+  /* (2 dic 2026, bunker-backup) chi entra con Nostr e ha il firmatario
+     caduto: si ricollega (Andrea: «da nostr deve richiedere il login»).
+     Il gesto di prima si rifa' dopo, a copia fatta */
+  if ((onchainCase.relay === null || onchainFirmatarioMuto) && await pubAccount().catch(() => '')) {
+    walletFirmatarioCaduto = true;
+    backupObbligoNo();
+    toast('⚠️ ' + ONCHAIN_FIRMATARIO_MUTO + '. Poi rifai il gesto: la copia sarà già lì', 8000);
+    return setTimeout(walletRicollegaFirmatario, 1500);
   }
   toast('⚠️ La copia non è riuscita: scrivi le parole su carta', 6000);
 }
