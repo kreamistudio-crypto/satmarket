@@ -115513,7 +115513,27 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
         return {"ok": True, "da_pagare": {"id": vecchia["id"],
                                           "invoice": vecchia["bolt11"],
                                           "sats": prezzo}}
+    # ...E NIENTE FATTURA NUOVA SE UNA VECCHIA E' GIA' PAGATA (2 dic 2026,
+    # revisione autonoma del lotto): chi ha pagato e chiuso il foglio
+    # prima che il battito lo vedesse, e torna dopo i dieci minuti, sennò
+    # riceverebbe una seconda fattura — e pagandola darebbe a chi regala
+    # due biglietti per un posto solo. Prima si guardano (LUD-21) le sue
+    # fatture ancora 'chiesta' di quest'estrazione dell'ultimo giorno.
+    altre = con.execute(
+        "SELECT id, verify, payment_hash FROM estrazioni_pagamenti WHERE "
+        "estrazione_id=? AND tg_id=? AND stato='chiesta' AND creato>? "
+        "AND verify<>'' ORDER BY id DESC LIMIT 5",
+        (e["id"], tg_id, int(time.time()) - 86400)).fetchall()
     con.close()
+    for r in altre:
+        if await mancia_verifica_lud21(r["verify"], r["payment_hash"]):
+            esito = _biglietto_pagato(r["id"])
+            await _racconta_biglietto_fuori_tempo(esito)
+            con = db()
+            v = _vista_estrazione(con, e, tg_id)
+            con.commit()
+            con.close()
+            return {"ok": True, "estrazione": v}
     _frena("estrazione_biglietto", tg_id)
     con = db()
     r = con.execute("SELECT ln_address FROM utenti WHERE tg_id=?",
