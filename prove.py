@@ -85328,6 +85328,11 @@ def prove_p2p_chat():
     # senza `t`, cioe' la chat di ieri) si lascia cadere.
     prova("il tipo decide, e il vocabolario e' chiuso", True,
           "CAMPI_P2P.indexOf(tipo) < 0" in arr)
+    # (2 dic 2026) ...tranne il kind 1 SENZA `t`: e' la chat di Mostro
+    # (Mostro Mobile, mostro-cli), e va nella sua lista, mai nei campi
+    prova("il messaggio libero dell'app Mostro va nella sua lista", True,
+          0 <= arr.find("if (tipo === undefined)") < arr.find("chatMostroScriviP2P(")
+          < arr.find("CAMPI_P2P.indexOf(tipo) < 0"))
 
     # --- 4) LA SOTTOSCRIZIONE guarda l'autore, non il destinatario ---
     ria = pezzo_js(mini, "async function mostroRiascolta(", "\n}\n")
@@ -103879,7 +103884,10 @@ out.chiuso = [chatScBloccoHTML(disp.a.ordini[ORD], null, {chiusa: true}),
               chatScBloccoHTML({id: ORD, stato: 'attivo'}, null, {}),
               chatScBloccoHTML(Object.assign({}, disp.a.ordini[ORD], {stato: 'concluso'}), null, {}),
               chatScBloccoHTML(Object.assign({}, disp.a.ordini[ORD], {stato: 'rilasciato'}), null, {})];
-out.senzaAltro = chatScBloccoHTML(disp.a.ordini[ORD], null, {senzaAltro: true}).indexOf('la chat non c') > 0;
+/* (2 dic 2026) l'altra persona da un'altra app: la chat di Mostro dove
+   da qui si puo' firmare, la frase dove lo scambio e' solo da guardare */
+out.senzaAltro = chatScBloccoHTML(disp.a.ordini[ORD], null, {senzaAltro: true}).indexOf('p2pChatMostroLista') > 0
+  && chatScBloccoHTML(Object.assign({}, disp.a.ordini[ORD], {soloVista: 1}), null, {senzaAltro: true}).indexOf('la chat non c') > 0;
 
 /* ===== 5) chi non c'entra, e il postino che fa il furbo ===== */
 dispositivo('x', 333, nuovoMazzo());
@@ -104840,7 +104848,7 @@ def prove_chat_scambio():
           o["html"])
     prova("niente riquadro a chat finita, senza controparte, a scambio concluso o sats liberati",
           ["", "", "", ""], o["chiuso"])
-    prova("...e se l'altra persona non e' di qui lo dice", True, o["senzaAltro"])
+    prova("...e se l'altra persona non e' di qui c'e' la chat di Mostro (o lo dice)", True, o["senzaAltro"])
     prova("un estraneo non riceve niente e non crea niente", True, o["estraneoNiente"])
     prova("IL POSTINO NON PUO' PRESENTARE UNA CHIAVE SUA: un saluto non firmato dalla chiave "
           "dello scambio (chiuso male o chiuso bene), uno di un altro scambio e una nota "

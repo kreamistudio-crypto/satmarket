@@ -115076,8 +115076,10 @@ async function campoInvia(o, tipo, testo){
      e' l'unica cosa che dice chi l'ha scritto, perche' la busta la
      sanno firmare tutte e due le parti. Il tag `t` porta il TIPO, e
      sta QUI e non sulla busta: fuori lo leggerebbe il relay. */
+  /* `tipo` null: un messaggio LIBERO, senza tag — e' la chat di
+     Mostro, per chi scambia da un'altra app (vedi «LA CHAT DI MOSTRO») */
   const dentro = NT.finalizeEvent({
-    kind: 1, created_at: quando, tags: [['t', tipo]], content: testo
+    kind: 1, created_at: quando, tags: tipo ? [['t', tipo]] : [], content: testo
   }, NT.utils.hexToBytes(tk.sk));
   const conv = NT.nip44.getConversationKey(k.conv.sk, k.conv.pub);
   /* fuori: la busta. Un solo tag `p`, e la data UGUALE a quella di
@@ -115091,7 +115093,8 @@ async function campoInvia(o, tipo, testo){
   const relay = await mostroConnetti();
   await relay.publish(fuori);
   const agg = ordiniP2P()[o.id] || o;
-  campoScrivi(agg, tipo, {id: dentro.id, testo: testo, t: quando}, true);
+  if (!tipo) chatMostroScriviP2P(agg, {id: dentro.id, testo: testo, t: quando, mio: 1});
+  else campoScrivi(agg, tipo, {id: dentro.id, testo: testo, t: quando}, true);
   return agg;
 }
 /* i recapiti vivono accanto allo scambio, UNO per tipo e per lato:
@@ -115165,6 +115168,16 @@ function campoArriva(o, ev){
   /* IL TIPO decide, e il vocabolario e' chiuso: un kind 1 senza `t`
      — la chat di ieri — o con un tipo mai visto si lascia cadere. */
   const tipo = ((dentro.tags || []).find(t => t[0] === 't') || [])[1];
+  /* ...TRANNE IL MESSAGGIO LIBERO DELL'APP MOSTRO (2 dic 2026): un kind 1
+     senza nessun `t` e' la chat del protocollo, quella che scrivono
+     Mostro Mobile e mostro-cli. Fino a oggi cadeva qui, e chi scambiava
+     da un'altra app parlava al vuoto. Va nella sua lista, non nei campi */
+  if (tipo === undefined) {
+    chatMostroScriviP2P(ordiniP2P()[o.id] || o, {
+      id: dentro.id, testo: String(dentro.content || '').slice(0, CHAT_MOSTRO_MAX_TESTO),
+      t: dentro.created_at || adesso, mio: dentro.pubkey === mia ? 1 : 0});
+    return;
+  }
   if (CAMPI_P2P.indexOf(tipo) < 0) return;
   const agg = ordiniP2P()[o.id] || o;
   campoScrivi(agg, tipo, {id: dentro.id,
@@ -115173,6 +115186,83 @@ function campoArriva(o, ev){
                           /* chi l'ha firmato (14 nov 2026, audit): vedi scriviOrdineP2P */
                           k: dentro.pubkey},
               dentro.pubkey === mia);
+}
+
+/* ---- LA CHAT DI MOSTRO, CON CHI SCAMBIA DA UN'ALTRA APP (2 dic 2026,
+   cantiere chat-mostro-esterni, dal caso vero di Andrea: «non si stanno
+   leggendo») ----
+   La chat nello scambio passa dal nostro server, e c'e' solo fra due
+   account di Barattolo: con chi usa Mostro Mobile o mostro-cli il server
+   risponde «solo» e il riquadro diceva «la chat non c'e'». Intanto
+   l'altra persona scriveva nella SUA chat, che e' questo stesso canale
+   dei recapiti (mostro-core 0.17, chat/: ECDH x-only, HKDF senza sale,
+   `mostro:chat:conv:v1` e `mostro:chat:sign:v1`, busta kind 14 firmata
+   da K_sign col `p` = pub(K_conv), dentro un kind 1 firmato dalla
+   chiave dello scambio, SENZA tag) — e `campoArriva` lo buttava perche'
+   non aveva il `t`. Ora il kind 1 senza `t` viene qui, e SOLO dove il
+   server dice che l'altra parte non e' di Barattolo c'e' il riquadro per
+   leggerlo e rispondere nello stesso formato. Vive sulla riga
+   (`o.chatMostro`), come i recapiti, e se ne va con lei. Sta sui relay
+   di Mostro: Barattolo non la trasporta e non la cancella — il riquadro
+   lo dice. */
+const CHAT_MOSTRO_MAX_TESTO = 1000;
+const CHAT_MOSTRO_MAX_MSG = 200;
+let p2pChatMostroBozza = {};
+function chatMostroScriviP2P(o, m){
+  if (!o || !m || !m.id) return o;
+  const l = Array.isArray(o.chatMostro) ? o.chatMostro.slice() : [];
+  if (l.some(x => x && x.id === m.id)) return o;
+  l.push(m);
+  l.sort((a, b) => (a.t || 0) - (b.t || 0));
+  o.chatMostro = l.slice(-CHAT_MOSTRO_MAX_MSG);
+  scriviOrdineP2P(o);
+  if (typeof document !== 'undefined' && p2pOrdineAperto === o.id) {
+    const lista = document.getElementById('p2pChatMostroLista');
+    if (lista) { lista.innerHTML = chatMostroListaHTML(o); lista.scrollTop = lista.scrollHeight; }
+    else if (!m.mio) renderOrdineP2P();
+  }
+  if (!m.mio && p2pOrdineAperto !== o.id) toast('💬 Nuovo messaggio nello scambio #' + String(o.id).slice(0, 8), 4000);
+  return o;
+}
+/* PURA: i messaggi */
+function chatMostroListaHTML(o){
+  const l = (o && Array.isArray(o.chatMostro)) ? o.chatMostro : [];
+  if (!l.length) return '<div class="hint">Ancora nessun messaggio.</div>';
+  return l.map(m => '<div class="chatmod-msg' + (m.mio ? ' mio' : '') + '">'
+    + '<small>' + esc(m.mio ? 'Tu' : 'L\'altra persona') + (m.t ? ' · ' + esc(oraBreveChatScP2P(m.t)) : '') + '</small>'
+    + chatScTestoHTML(m.testo)
+    + (!m.mio && chatScAllarmiP2P(m.testo).link ? '<div class="chatsc-allarme">⚠️ ' + esc(CHATSC_RIGA_LINK) + '</div>' : '')
+    + '</div>').join('');
+}
+/* PURA: il riquadro */
+function chatMostroHTML(o){
+  return '<div class="chatmod chatsc" id="p2pChatSc">'
+    + '<b>💬 Chat con l\'altra persona</b>'
+    + '<div class="chatsc-avviso"><span>🛡️</span><span>Scambia da un\'altra app Mostro: questa è la chat di Mostro, cifrata fra voi due. '
+    + esc(CHATSC_AVVISO) + '</span></div>'
+    + '<div class="chatmod-lista" id="p2pChatMostroLista">' + chatMostroListaHTML(o) + '</div>'
+    + '<textarea id="p2pChatMostroTesto" rows="2" maxlength="500" placeholder="Scrivi un messaggio…" '
+    + 'oninput="p2pChatMostroBozza[p2pOrdineAperto]=this.value">' + esc(p2pChatMostroBozza[o.id] || '') + '</textarea>'
+    + '<div class="chatsc-riga"><span></span><button class="btn orange" id="p2pChatMostroInvia" onpointerdown="event.preventDefault()" '
+    + 'onclick="inviaChatMostroP2P()">Invia</button></div>'
+    + '<div class="hint">🔒 Viaggia sui relay di Mostro, cifrata: Barattolo non la legge e non la può cancellare. Niente foto o PDF in questa chat.</div>'
+    + '</div>';
+}
+async function inviaChatMostroP2P(){
+  const id = p2pOrdineAperto;
+  const o = ordiniP2P()[id];
+  const campo = document.getElementById('p2pChatMostroTesto');
+  const testo = String((campo && campo.value) || '').trim();
+  if (!o || !testo) return;
+  const b = document.getElementById('p2pChatMostroInvia');
+  if (b) b.disabled = true;
+  try {
+    await campoInvia(o, null, testo.slice(0, 500));
+    p2pChatMostroBozza[id] = '';
+    if (campo) campo.value = '';
+  } catch(e) {
+    toast('⚠️ ' + ((e && e.message) || 'Messaggio non partito: riprova'), 4000);
+  } finally { if (b) b.disabled = false; }
 }
 
 /* ---- LA CHAT COL MODERATORE (28 set 2026, le dispute P2P) ----
@@ -127180,6 +127270,10 @@ function chatScListaP2P(o, c){
    l'ultima parola del server su questa chat. */
 function chatScBloccoHTML(o, c, sa){
   if (!chatScAccesaP2P(o) || !chatScServeP2P(o) || (sa && sa.chiusa)) return '';
+  /* chi scambia da un'altra app: la chat di Mostro (2 dic 2026, vedi
+     «LA CHAT DI MOSTRO») — se da qui si puo' firmare */
+  if (sa && sa.senzaAltro && !o.mercatino && !o.soloVista && chatScTradeP2P(o) && o.peer)
+    return chatMostroHTML(o);
   if (sa && sa.senzaAltro)
     return '<div class="trust-note"><span>💬</span><span>Con questa persona la chat non c\'è: '
       + 'non sta scambiando da Barattolo, o non si è fatta riconoscere.</span></div>';
@@ -127218,13 +127312,14 @@ function bloccoChatScambioP2P(o){
   if (typeof document !== 'undefined') {
     if (Date.now() - (p2pChatScUltimoGiro[o.id] || 0) > 2000)
       setTimeout(() => { chatScRitiraP2P(o.id); }, 0);
-    const campo = chatScEl('p2pChatScTesto');
+    /* ...o quello della chat di Mostro (2 dic 2026) */
+    const campo = chatScEl('p2pChatScTesto') || chatScEl('p2pChatMostroTesto');
     const fuoco = campo && document.activeElement === campo
       ? [campo.selectionStart, campo.selectionEnd] : null;
     setTimeout(() => {
-      const lista = chatScEl('p2pChatScLista');
+      const lista = chatScEl('p2pChatScLista') || chatScEl('p2pChatMostroLista');
       if (lista) lista.scrollTop = lista.scrollHeight;
-      const nuovo = chatScEl('p2pChatScTesto');
+      const nuovo = chatScEl('p2pChatScTesto') || chatScEl('p2pChatMostroTesto');
       if (fuoco && nuovo && document.activeElement !== nuovo) {
         nuovo.focus();
         try { nuovo.setSelectionRange(fuoco[0], fuoco[1]); } catch(e){}
@@ -127406,6 +127501,12 @@ function chatScRidisegnaP2P(id){
   const c = chatScDiP2P(id);
   const box = chatScEl('p2pChatSc'), lista = chatScEl('p2pChatScLista'), piede = chatScEl('p2pChatScPiede');
   const sa = p2pChatScSapere[id];
+  /* la chat di Mostro (2 dic 2026): si rifa' la sola lista, mai la pagina */
+  const listaMostro = chatScEl('p2pChatMostroLista');
+  if (sa && sa.senzaAltro && !sa.chiusa && listaMostro && o) {
+    listaMostro.innerHTML = chatMostroListaHTML(o);
+    return;
+  }
   if (!box || !lista || !piede || !chatScServeP2P(o) || (sa && (sa.chiusa || sa.senzaAltro))) {
     chatScRifaiP2P(id);
     return;

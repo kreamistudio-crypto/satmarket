@@ -1108,3 +1108,9 @@ frase: Se il tuo firmatario Nostr (per esempio Amber) smette di rispondere, il b
 dove: Profilo → «₿ On-chain» → «🔗 Ricollega il firmatario».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-02 · chat-mostro-esterni
+frase: Nel P2P, se l'altra persona scambia da un'altra app Mostro (per esempio Mostro Mobile), adesso nella pagina dello scambio c'è la chat per scrivervi: i suoi messaggi arrivano e i tuoi le arrivano nella sua app.
+dove: P2P → I miei scambi → lo scambio → «💬 Chat».
+leva: nessuna
+pubblico: sì

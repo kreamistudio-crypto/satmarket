@@ -35525,6 +35525,14 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   resta fino alla fine dello scambio. `chatScCeP2P(o)` è il giudice «in
   questo scambio la chat c'è»: la leva, `chatScServeP2P`, e il server
   che non ha detto né «finita» né «senza l'altra parte».
+  LA CHAT DI MOSTRO, CON CHI SCAMBIA DA UN'ALTRA APP (2 dic 2026,
+  cantiere chat-mostro-esterni; perché in CANTIERI). Dove il server dice
+  `senza_altro` e da qui si firma, al posto di «la chat non c'è» il
+  riquadro `chatMostroHTML`: la chat del protocollo Mostro sul canale
+  dei recapiti (`chiaviPeer`), un kind 1 SENZA `t` dentro la busta.
+  `campoArriva` lo passa a `chatMostroScriviP2P` (lista `o.chatMostro`
+  sulla riga), `campoInvia(o, null, testo)` lo scrive. Non passa dal
+  server, non si cancella a fine scambio, il moderatore non la vede.
   LE SPUNTE (26 nov 2026, cantiere chat-spunte; perché in CANTIERI,
   «Le spunte nella chat»). Sotto i MIEI messaggi, accanto all'ora: ✓ la
   busta è sul server, ✓✓ il telefono dell'altra parte l'ha ritirata
