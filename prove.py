@@ -174858,7 +174858,7 @@ const giro = async (o) => {
     # anche dal firmatario Nostr (un bunker aspetta una persona, minuti):
     # «Conferma» non la aspetta piu' di SWAP_COPIA_ATTESA_MS. Il banco:
     # una domanda che non risponde MAI, un tetto di 50 ms.
-    pronto = pezzo_js(js, "async function swapSemePronto(){", "\n}\n") + "\n}\n"
+    pronto = pezzo_js(js, "async function swapSemePronto(opz){", "\n}\n") + "\n}\n"
     banco_appeso = """
 const SWAP_COPIA_ATTESA_MS = 50;
 let swapParoleCoperte = '', risposta = 'mai';

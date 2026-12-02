@@ -180,12 +180,27 @@ function swapSemeDaMostrare(parole){
    dalla pagina) e se va mostrato il passo delle parole. Alza con
    `.tipo` 'seme' quando la pagina non lo da' (il cloud di Telegram che
    non risponde: lei non fa nascere una chiave nuova sopra una vecchia) */
-async function swapSemePronto(){
+async function swapSemePronto(opz){
+  opz = opz || {};
   if (typeof onchainSemeAssicurato !== 'function') throw swapNoOnchain('seme');
   let parole = '';
   try { parole = String(await onchainSemeAssicurato() || '').trim(); }
   catch(e){ throw swapNoOnchain(e && e.tipo === 'altrove' ? 'altrove' : 'seme'); }
   if (!parole) throw swapNoOnchain('seme');
+  /* IL BACKUP PRIMA DI UN CAMBIO NUOVO (2 dic 2026, cantiere bunker-
+     backup; Andrea: «una chiave senza backup non puo' rimanere a lungo»,
+     e la regola del 5 nov: l'on-chain si usa solo dopo il backup). La
+     chiave di rimborso di ogni cambio nasce da queste parole: senza una
+     copia fuori dal telefono non nasce un cambio nuovo. Il foglio e'
+     quello del P2P on-chain (`backupOnchainObbligo`: cloud, relay col
+     firmatario da ricollegare, o la carta controllata). I cambi GIA'
+     nati non passano da qui (`opz.ritrova`): ritirarli o recuperarli
+     non si ferma mai. */
+  if (!opz.ritrova && typeof backupOnchainObbligo === 'function') {
+    let ok = true;
+    try { ok = await backupOnchainObbligo(); } catch(e){ ok = true; }
+    if (!ok) throw swapNoOnchain('backup');
+  }
   /* (2 nov 2026 sera, conferma-appesa: Andrea premeva «Conferma» e la
      pagina restava coi puntini) la domanda sulla copia puo' passare dal
      firmatario Nostr dell'account collegato, e un bunker aspetta
@@ -257,6 +272,7 @@ const SWAP_TESTI_T3 = {
     nienteCasa: 'Questo telefono non riesce a conservare le 12 parole: da qui si incassa solo in Lightning.',
     semeNo: 'Non riesco a preparare la chiave del tuo wallet: riprova fra un momento. Nessun sats si è mosso.',
     semeAltrove: 'Il tuo wallet è già nato su un altro dispositivo: per usarlo anche qui apri Profilo → «On-chain» e incolla le sue 12 parole. Nessun sats si è mosso.',
+    semeBackup: 'Prima serve una copia delle tue 12 parole fuori dal telefono (cloud di Telegram, relay Nostr o carta): senza, il cambio non parte. Nessun sats si è mosso.',
     numeroNo: 'Barattolo ora non risponde: riprova fra un momento. Nessun sats si è mosso.',
     rifiuto: n => `${n} ha risposto con dati che non tornano: non parte niente, nessun sats si è mosso.`,
     nonRisponde: n => `${n} ora non risponde: riprova, o incassa in Lightning.`,
@@ -391,6 +407,7 @@ const SWAP_TESTI_T3 = {
     nienteCasa: 'This phone cannot keep the 12 words: from here you can only receive via Lightning.',
     semeNo: 'I cannot prepare the key of your wallet: try again in a moment. No sats moved.',
     semeAltrove: 'Your wallet was already created on another device: to use it here open Profile → «On-chain» and paste its 12 words. No sats moved.',
+    semeBackup: 'First your 12 words need a copy off this phone (Telegram cloud, Nostr relays or paper): without it the exchange does not start. No sats moved.',
     numeroNo: 'Barattolo is not responding: try again in a moment. No sats moved.',
     rifiuto: n => `${n} answered with data that does not add up: nothing starts, no sats moved.`,
     nonRisponde: n => `${n} is not responding: try again, or receive via Lightning.`,
@@ -903,7 +920,7 @@ async function swapAvantiDentro(n){
      nessuna copia fuori da questo dispositivo */
   let seme;
   try { seme = await swapSemePronto(); }
-  catch(e){ swapErrori[n] = e && e.tipo === 'altrove' ? t.semeAltrove : t.semeNo; return ridisegnaIncassoSwap(); }
+  catch(e){ swapErrori[n] = e && e.tipo === 'altrove' ? t.semeAltrove : e && e.tipo === 'backup' ? t.semeBackup : t.semeNo; return ridisegnaIncassoSwap(); }
   if (seme.mostrare) { swapPassi[n] = 'parole'; return ridisegnaIncassoSwap(); }
   return swapCreaDentro(n);
 }
@@ -1327,7 +1344,7 @@ async function swapCreaPerP2PDentro(id, sats, scritto, prima){
   if (p.cambiata || Number(p.fattura) !== sats) throw swapNoP2P('cambiata', p);
   let seme;
   try { seme = await swapSemePronto(); }
-  catch(e){ throw swapNoP2P('seme'); }
+  catch(e){ throw swapNoP2P(e && e.tipo === 'backup' ? 'parole' : 'seme'); }
   if (seme.mostrare) throw swapNoP2P('parole');
   /* L'INDICE SI PRENOTA PRIMA DI CHIEDERE, come per gli altri */
   const indice = await swapPrenotaIndice();
@@ -1409,7 +1426,7 @@ async function swapCreaPerDepositoP2PDentro(scambio, indirizzo, prima){
   if (!(Number(p.ricevi) >= Number(p.importo))) throw swapNoP2P('preventivo', p);
   let seme;
   try { seme = await swapSemePronto(); }
-  catch(e){ throw swapNoP2P('seme'); }
+  catch(e){ throw swapNoP2P(e && e.tipo === 'backup' ? 'parole' : 'seme'); }
   if (seme.mostrare) throw swapNoP2P('parole');
   const indice = await swapPrenotaIndice();
   if (indice < 0) throw swapNoP2P(indice === -2 ? 'giu' : 'casa');
@@ -1478,7 +1495,7 @@ async function swapCreaPerPresaP2PDentro(ordine, fattura, prima){
   if (p.cambiata || Number(p.ricevi) !== sats) throw swapNoP2P('cambiata', p);
   let seme;
   try { seme = await swapSemePronto(); }
-  catch(e){ throw swapNoP2P('seme'); }
+  catch(e){ throw swapNoP2P(e && e.tipo === 'backup' ? 'parole' : 'seme'); }
   if (seme.mostrare) throw swapNoP2P('parole');
   const indice = await swapPrenotaIndice();
   if (indice < 0) throw swapNoP2P(indice === -2 ? 'giu' : 'casa');
@@ -2140,7 +2157,7 @@ async function swapRitrovaCambi(){
   const t = t3();
   swapDiciRecupero('');
   let parole;
-  try { parole = (await swapSemePronto()).parole; }
+  try { parole = (await swapSemePronto({ritrova: true})).parole; }
   catch(e){ swapDiciRecupero(t.semeNo); return; }
   let quanti = 0, prossimo = 0;
   for (const f of swapFornitori()) {
