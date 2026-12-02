@@ -1114,3 +1114,9 @@ frase: Nel P2P, se l'altra persona scambia da un'altra app Mostro (per esempio M
 dove: P2P → I miei scambi → lo scambio → «💬 Chat».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-02 · cambio-indirizzo
+frase: Hai sbagliato o cambiato l'indirizzo di spedizione dopo aver pagato? Dall'ordine puoi chiedere al venditore di spedire a un indirizzo nuovo: il cambio vale solo se lui lo accetta, perché il pacco potrebbe essere già partito. Ricevete tutti e due un avviso, sia per la richiesta sia per la risposta.
+dove: Ordini → l'ordine → «📦 Il tuo indirizzo di spedizione» → «✏️ Mostra o chiedi un cambio» → «📮 Chiedi di cambiare l'indirizzo»; per chi vende, nel riquadro «📦 Spedisci a»: «✅ Accetta il nuovo indirizzo» o «✖️ Rifiuta».
+leva: nessuna
+pubblico: sì

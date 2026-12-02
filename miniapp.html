@@ -7465,6 +7465,12 @@
   .spedisci-a h4{font-size:16px}
   .spedisci-a .sped-tipo{font-size:14px;font-weight:800;color:var(--ink);margin:2px 0 2px}
   .spedisci-a .sped-tutto{margin-top:10px}
+  /* il cambio d'indirizzo chiesto da chi compra (2 dic 2026): dentro il
+     riquadro, separato da una riga, coi due gesti affiancati */
+  .spedisci-a .cambio-ind{margin-top:14px;padding-top:12px;border-top:1px dashed var(--sats)}
+  .spedisci-a .cambio-ind h4{font-size:15px}
+  .cambio-ind-bottoni{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .cambio-ind-bottoni .btn{flex:1 1 140px}
   /* il punto nell'ordine del compratore, chiuso (16 nov 2026): la
      stessa lettura del «Spedisci a» — cosa sopra, dove sotto */
   .punto-ordine .sped-tipo{font-size:14px;font-weight:800;color:var(--ink);margin:2px 0}
@@ -22497,6 +22503,12 @@ function mapOrder(o){
     /* la conferma di chi compra (13 ott 2026): il quando, 0 = mai */
     indirizzoConfermatoIl:o.indirizzo_confermato_il||0,
     indirizzoPurgatoIl:o.indirizzo_purgato_il||0,
+    /* IL CAMBIO CHIESTO (2 dic 2026): il quando della richiesta in
+       attesa (0 = nessuna) e dell'ultimo rifiuto di chi vende; il nuovo
+       indirizzo si legge da /indirizzo come il vecchio */
+    indirizzoPropostoIl:o.indirizzo_proposto_il||0,
+    indirizzoRifiutatoIl:o.indirizzo_rifiutato_il||0,
+    indirizzoCorrettoIl:o.indirizzo_corretto_il||0,
     /* le risposte alle domande del venditore (6 nov 2026): come
        l'indirizzo, qui solo i FATTI — il testo da /risposte */
     risposteIl:o.risposte_il||0, rispostePurgateIl:o.risposte_purgate_il||0,
@@ -60141,6 +60153,7 @@ async function consegnaContenuto(btn){
    carica solo da /busta-ritiro, e questa e' la copia di pagina. ---- */
 let bustaLetta = {};          // ordineId -> {nome, codice, doc…}
 let indirizzoLetto = {};      // ordineId -> {nome, via, cap…}
+let propostaLetta = {};       // ordineId -> {il, campi} del cambio chiesto
 /* il documento scelto e non ancora depositato: data URL + nome, e
    `togli` per il gesto esplicito di levare quello che c'e' gia'
    (chiave assente = si conserva, il patto dello stock lato server) */
@@ -61122,43 +61135,69 @@ function pannelloIndirizzoCasa(o){
   const corr = o.indirizzoCorrezioni
     ? ` — aggiornato ${o.indirizzoCorrezioni===1?'una volta':o.indirizzoCorrezioni+' volte'}` : '';
   if (o.role==='buyer'){
-    if (o.state==='locked'){
-      /* il campo si apre gia' pronto se l'indirizzo e' stato letto in
-         questa sessione; altrimenti si chiede, per non ricominciare
-         da capo (la lezione del «Cambia» in pagina d'acquisto) */
-      if (o.indirizzoIl && !i) return `
-        <div class="payout" id="indirizzoPannello">
-          <h4>📦 Il tuo indirizzo di spedizione</h4>
-          <div class="hint">Indicato il ${data(o.indirizzoIl)}${corr}. Puoi correggerlo finché il venditore non spedisce.</div>
-          <button class="btn ghost" style="margin-top:10px" onclick="mostraIndirizzo(this)">✏️ Mostra e correggi</button>
-        </div>`;
-      const v = i || {};
+    /* IL CAMBIO CHIESTO (2 dic 2026, richiesta di Andrea): la PRIMA
+       volta l'indirizzo si scrive e basta; dopo, si CHIEDE di cambiarlo
+       e chi vende accetta o rifiuta — se il pacco e' gia' partito, un
+       cambio silenzioso sarebbe un pacco perso. Si chiede finche' il
+       pacco non e' consegnato: anche da 'shipped', dove chi vende puo'
+       ancora farlo deviare dal corriere (o dire di no). */
+    const vivo = o.state==='locked' || o.state==='shipped';
+    if (!vivo || (o.state==='shipped' && !o.indirizzoIl)){
+      if (!o.indirizzoIl) return '';
       return `
-        <div class="payout" id="indirizzoPannello">
-          <h4>📦 ${o.indirizzoIl?'Il tuo indirizzo di spedizione':'Indica l\'indirizzo di spedizione'}</h4>
-          <div class="hint">${o.indirizzoIl
-            ? `Indicato il ${data(o.indirizzoIl)}${corr}. Se correggi, il venditore riceve un avviso.`
-            : 'Al venditore serve per spedire il pacco: lo vede solo lui, e lo cancelliamo appena confermi di aver ricevuto l\'oggetto.'}</div>
-          <form onsubmit="return false" class="ind-campi">
-          ${CAMPI_IND.map(c => `<label for="ordInd_${c.k}">${c.et}</label>
-            <input id="ordInd_${c.k}" maxlength="${c.max}" value="${esc(v[c.k]||'')}"
-              ${c.ac ? `autocomplete="${c.ac}"` : 'autocomplete="off"'}
-              ${c.k==='cap' ? 'inputmode="numeric"' : ''}
-              ${c.k==='telefono' ? 'type="tel"' : ''}
-              placeholder="${esc(SEGNAPOSTO_IND[c.k]||'')}">`).join('')}
-          </form>
-          ${/* la stessa casella della cassa: chi scrive o corregge
-                l'indirizzo da qui lo riconferma con questo gesto, e
-                la data nell'ordine e' quella di adesso */''}
-          ${casellaIndirizzo('ordIndOk', false, '')}
-          <button class="btn orange" style="margin-top:10px" onclick="salvaIndirizzo(this)">📦 ${o.indirizzoIl?'Aggiorna l\'indirizzo':'Salva l\'indirizzo'}</button>
-        </div>`;
-    }
-    if (!o.indirizzoIl) return '';
-    return `
       <div class="payout" id="indirizzoPannello">
         <h4>📦 Il tuo indirizzo di spedizione</h4>
-        <div class="hint">Indicato il ${data(o.indirizzoIl)}${corr}. Il pacco è partito: da qui non si cambia più.</div>
+        <div class="hint">Indicato il ${data(o.indirizzoIl)}${corr}.</div>
+      </div>`;
+    }
+    const attesa = o.indirizzoPropostoIl
+      ? `<div class="hint" style="margin-top:6px">⏳ <b>Hai chiesto di cambiarlo il ${data(o.indirizzoPropostoIl)}</b>: aspetta la risposta del venditore. Finché non accetta, il pacco va all'indirizzo di prima.</div>`
+      : (o.indirizzoRifiutatoIl && o.indirizzoRifiutatoIl > (o.indirizzoCorrettoIl||0)
+        ? `<div class="hint" style="margin-top:6px">✖️ Il venditore non ha accettato il cambio (${data(o.indirizzoRifiutatoIl)}): vale l'indirizzo di prima. Se serve, scrivigli in chat.</div>`
+        : '');
+    /* il campo si apre gia' pronto se l'indirizzo e' stato letto in
+       questa sessione; altrimenti si chiede, per non ricominciare
+       da capo (la lezione del «Cambia» in pagina d'acquisto) */
+    if (o.indirizzoIl && !i) return `
+      <div class="payout" id="indirizzoPannello">
+        <h4>📦 Il tuo indirizzo di spedizione</h4>
+        <div class="hint">Indicato il ${data(o.indirizzoIl)}${corr}. Se devi cambiarlo, puoi chiederlo al venditore: il cambio vale solo se lo accetta.</div>
+        ${attesa}
+        <button class="btn ghost" style="margin-top:10px" onclick="mostraIndirizzo(this)">✏️ Mostra o chiedi un cambio</button>
+      </div>`;
+    /* con una richiesta in attesa il modulo riparte da quella: chi la
+       corregge non riscrive tutto da capo; l'indirizzo che vale ancora
+       si legge sopra, a righe */
+    const pr = propostaLetta[o.id];
+    const inAttesa = !!(o.indirizzoIl && o.indirizzoPropostoIl && pr && pr.campi);
+    const v = (inAttesa && pr.campi) || i || {};
+    return `
+      <div class="payout" id="indirizzoPannello">
+        <h4>📦 ${o.indirizzoIl?'Il tuo indirizzo di spedizione':'Indica l\'indirizzo di spedizione'}</h4>
+        <div class="hint">${o.indirizzoIl
+          ? `Indicato il ${data(o.indirizzoIl)}${corr}. Per cambiarlo scrivi qui il nuovo e mandalo: <b>il venditore deve accettarlo</b>, perché il pacco potrebbe essere già partito.`
+          : 'Al venditore serve per spedire il pacco: lo vede solo lui, e lo cancelliamo appena confermi di aver ricevuto l\'oggetto.'}</div>
+        ${attesa}
+        ${inAttesa
+          ? `<div class="hint" style="margin-top:8px"><b>Indirizzo attuale</b>, valido finché il venditore non accetta:</div>
+             ${righeIndirizzo(i, spedEstero(o))}
+             <div class="hint" style="margin-top:8px"><b>Il nuovo indirizzo che hai chiesto</b> (puoi correggerlo e rimandarlo):</div>`
+          : ''}
+        <form onsubmit="return false" class="ind-campi">
+        ${CAMPI_IND.map(c => `<label for="ordInd_${c.k}">${c.et}</label>
+          <input id="ordInd_${c.k}" maxlength="${c.max}" value="${esc(v[c.k]||'')}"
+            ${c.ac ? `autocomplete="${c.ac}"` : 'autocomplete="off"'}
+            ${c.k==='cap' ? 'inputmode="numeric"' : ''}
+            ${c.k==='telefono' ? 'type="tel"' : ''}
+            placeholder="${esc(SEGNAPOSTO_IND[c.k]||'')}">`).join('')}
+        </form>
+        ${/* la stessa casella della cassa: chi scrive o chiede di
+              cambiare l'indirizzo da qui lo riconferma con questo
+              gesto, e la data nell'ordine e' quella di adesso */''}
+        ${casellaIndirizzo('ordIndOk', false, '')}
+        <button class="btn orange" style="margin-top:10px" onclick="salvaIndirizzo(this)">${o.indirizzoIl
+          ? (o.indirizzoPropostoIl ? '📮 Aggiorna la richiesta di cambio' : '📮 Chiedi di cambiare l\'indirizzo')
+          : '📦 Salva l\'indirizzo'}</button>
       </div>`;
   }
   /* il VENDITORE: lo legge quando gli serve, cioe' mentre compila
@@ -61250,6 +61289,7 @@ async function caricaIndirizzo(){
     const d = await r.json().catch(()=>({}));
     if (!r.ok) { toast(d.detail||'Operazione non riuscita, riprova'); return null; }
     indirizzoLetto[id] = d.campi || {};
+    propostaLetta[id] = d.proposta ? {il: d.proposta_il || 0, campi: d.proposta} : null;
     return d;
   } catch(e) { toast('Errore di rete'); return null; }
 }
@@ -61300,18 +61340,27 @@ async function salvaIndirizzo(btn){
     toast('Spunta la casella: conferma di aver controllato l\'indirizzo');
     return;
   }
-  const ripristina = bottoneInAttesa(btn, '📦 Salvo l\'indirizzo…');
-  const r = await fetch(`${API_BASE}/orders/${currentOrder.id}/indirizzo`, {
+  /* IL CAMBIO CHIESTO (2 dic 2026): la prima volta si salva, dopo
+     si CHIEDE — la rotta /cambio scrive una proposta, e l'indirizzo
+     resta quello di prima finche' chi vende non accetta */
+  const cambio = !!currentOrder.indirizzoIl;
+  const ripristina = bottoneInAttesa(btn, cambio ? '📮 Mando la richiesta…' : '📦 Salvo l\'indirizzo…');
+  const r = await fetch(`${API_BASE}/orders/${currentOrder.id}/indirizzo${cambio ? '/cambio' : ''}`, {
     method:'POST',
     headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
     body: JSON.stringify({indirizzo: corpo, indirizzo_confermato: true})});
   const d = await r.json().catch(()=>({}));
   ripristina();
   if (!r.ok) { toast(d.detail||'Indirizzo non salvato, ricontrolla'); return; }
-  /* quel che si e' appena scritto e' anche quel che si rilegge: cosi'
-     il pannello si riapre pieno senza un secondo giro di rete */
-  indirizzoLetto[currentOrder.id] = corpo;
-  toast('📦 Indirizzo salvato');
+  if (cambio){
+    propostaLetta[currentOrder.id] = {il: d.indirizzo_proposto_il || 0, campi: corpo};
+    toast('📮 Richiesta mandata: il venditore deve accettarla');
+  } else {
+    /* quel che si e' appena scritto e' anche quel che si rilegge:
+       cosi' il pannello si riapre pieno senza un secondo giro di rete */
+    indirizzoLetto[currentOrder.id] = corpo;
+    toast('📦 Indirizzo salvato');
+  }
   loadOrders().then(()=> openOrder(currentOrder.id));
 }
 
@@ -61421,7 +61470,77 @@ function riquadroSpedisciA(o){
       <div class="sped-tipo">${tipo}</div>
       ${corpo}
       ${coda}${bottoneTutto}
+      ${o.viaPunto ? '' : cambioIndirizzoVenditore(o)}
     </div>`;
+}
+
+/* IL CAMBIO CHIESTO, DAL LATO DI CHI VENDE (2 dic 2026): chi compra
+   ha mandato un indirizzo nuovo e qui si decide. Il nuovo si mostra
+   PRIMA dei bottoni, e il «si'» porta con se' il quando della proposta
+   letta: se intanto ne arriva un'altra, il server risponde 409 e non
+   si accetta mai un indirizzo che non si e' visto. */
+function cambioIndirizzoVenditore(o){
+  if (!o.indirizzoPropostoIl) return '';
+  const data = ts => new Date(ts*1000).toLocaleString('it-IT',
+    {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+  const pr = propostaLetta[o.id];
+  const letta = pr && pr.il === o.indirizzoPropostoIl && pr.campi;
+  const avviso = o.state === 'shipped'
+    ? 'Il pacco risulta già spedito: accetta solo se riesci a farlo deviare dal corriere.'
+    : 'Se il pacco è già partito, rifiuta: resta valido l\'indirizzo qui sopra.';
+  return `<div class="cambio-ind" id="cambioInd">
+      <h4>📮 L'acquirente chiede di spedire a un nuovo indirizzo</h4>
+      <div class="hint">Richiesta del ${data(o.indirizzoPropostoIl)}. Vale solo se la accetti. ${avviso}</div>
+      ${letta
+        ? righeIndirizzo(pr.campi, spedEstero(o)) + `
+          <div class="cambio-ind-bottoni">
+            <button class="btn orange" onclick="rispondiCambioIndirizzo(this, true)">✅ Accetta il nuovo indirizzo</button>
+            <button class="btn ghost" onclick="rispondiCambioIndirizzo(this, false)">✖️ Rifiuta</button>
+          </div>`
+        : `<button class="btn ghost" style="margin-top:8px" onclick="mostraCambioIndirizzo(this)">👁 Mostra il nuovo indirizzo</button>`}
+    </div>`;
+}
+async function mostraCambioIndirizzo(btn){
+  haptic();
+  const id = currentOrder.id;
+  const ripristina = attesaRitardata(btn, 'Apro la richiesta…');
+  await caricaIndirizzo();
+  ripristina();
+  if (currentOrder && currentOrder.id === id) ridisegnaSpedisciA();
+}
+/* il «no» passa dalla domanda di casa (si torna indietro con
+   «Annulla»); il «si'» no: e' il gesto che chi vende ha appena letto */
+function rispondiCambioIndirizzo(btn, accetta){
+  haptic();
+  if (accetta) return inviaRispostaCambio(btn, true);
+  chiediConferma({
+    titolo: 'Rifiuti il cambio di indirizzo?',
+    corpo: 'Il pacco resta per l\'indirizzo di prima, e l\'acquirente riceve un avviso.',
+    etichetta: '✖️ Rifiuta il cambio',
+    poi: () => inviaRispostaCambio(null, false)});
+}
+async function inviaRispostaCambio(btn, accetta){
+  const o = currentOrder;
+  const pr = o && propostaLetta[o.id];
+  if (!pr) return;
+  const ripristina = bottoneInAttesa(btn, accetta ? '✅ Accetto…' : '✖️ Rifiuto…');
+  const r = await fetch(`${API_BASE}/orders/${o.id}/indirizzo/cambio/risposta`, {
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
+    body: JSON.stringify({accetta, proposta_il: pr.il})});
+  const d = await r.json().catch(()=>({}));
+  ripristina();
+  if (!r.ok) {
+    toast(d.detail||'Risposta non salvata, riprova');
+    /* una richiesta nuova (409): si rilegge, e si decide su quella */
+    if (r.status === 409) await caricaIndirizzo();
+    loadOrders().then(()=> openOrder(o.id));
+    return;
+  }
+  if (accetta) indirizzoLetto[o.id] = pr.campi;
+  propostaLetta[o.id] = null;
+  toast(accetta ? '✅ Indirizzo aggiornato: spedisci al nuovo' : 'Cambio rifiutato');
+  loadOrders().then(()=> openOrder(o.id));
 }
 
 /* PURA: lo spazio riservato del riquadro — c'e', occupa, non si vede e

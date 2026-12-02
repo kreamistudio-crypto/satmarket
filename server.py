@@ -12983,6 +12983,23 @@ def init_db():
                     # degli indirizzi non lo tocca, e il moderatore lo
                     # legge in disputa — l'indirizzo no, mai.
                     "indirizzo_confermato_il INTEGER DEFAULT 0",
+                    # IL CAMBIO D'INDIRIZZO CHIESTO (2 dic 2026, richiesta
+                    # di Andrea): dopo il primo, l'indirizzo non si
+                    # riscrive piu' da solo — chi compra PROPONE il nuovo
+                    # e chi vende accetta o rifiuta, perche' se il pacco
+                    # e' gia' partito un cambio silenzioso e' un pacco
+                    # perso. La proposta vive qui, cifrata come
+                    # l'indirizzo (stesso giudice, `_indirizzo_da_payload`)
+                    # e con la stessa scopa; `_il` e' il flag E il quando,
+                    # `_conf` la casella spuntata con la richiesta, che
+                    # diventa la conferma dell'indirizzo se accettata.
+                    # I RIFIUTI SI CONTANO (fatti, non dati personali):
+                    # il moderatore li legge in disputa.
+                    "indirizzo_proposto TEXT DEFAULT ''",
+                    "indirizzo_proposto_il INTEGER DEFAULT 0",
+                    "indirizzo_proposto_conf INTEGER DEFAULT 0",
+                    "indirizzo_rifiuti INTEGER DEFAULT 0",
+                    "indirizzo_rifiutato_il INTEGER DEFAULT 0",
                     # L'EMAIL PER IL CORRIERE (ago 2026, tappa B): la
                     # scorciatoia perche' il codice del locker arrivi
                     # a chi compra DIRETTAMENTE dal corriere, invece
@@ -55509,29 +55526,31 @@ async def indica_nota(ordine_id: int, req: Request,
 async def indica_indirizzo(ordine_id: int, req: Request,
                            x_tg_init_data: str = Header(""),
                            barattolo_sessione: str = Cookie("")):
-    """Il COMPRATORE scrive (o corregge) l'indirizzo di casa dentro
-    l'ordine. Gemello di indica_punto_ritiro: solo lui, solo su
-    'locked', solo su una spedizione a CASA — dopo la spedizione il
-    pacco e' partito e il campo si chiude.
+    """Il COMPRATORE scrive l'indirizzo di casa dentro l'ordine, LA
+    PRIMA VOLTA. Gemello di indica_punto_ritiro: solo lui, solo su
+    'locked', solo su una spedizione a CASA.
 
-    IL VUOTO SI RIFIUTA, e non e' pignoleria: un indirizzo si
-    corregge, non si svuota — se si potesse svuotare, il gate di
-    segna_spedito tornerebbe a mordere su un ordine gia' compilato e
-    il venditore si ritroverebbe bloccato da una cosa che aveva.
+    LA CORREZIONE NON PASSA PIU' DA QUI (2 dic 2026, richiesta di
+    Andrea): un indirizzo gia' scritto si CAMBIA SOLO COL SI' DI CHI
+    VENDE — `chiedi_cambio_indirizzo` — perche' se il pacco e' gia'
+    partito (anche prima del «Spedito» nell'app) un cambio silenzioso
+    e' un pacco che va dove nessuno lo aspetta. Qui un indirizzo che
+    c'e' gia' e' un 400 che indica la strada nuova.
 
-    Ci arrivano anche gli ordini nati SENZA (il vincitore d'asta, e i
-    client di ieri): qui si scrive la prima volta, e il timbro
+    IL VUOTO SI RIFIUTA, e non e' pignoleria: se si potesse svuotare,
+    il gate di segna_spedito tornerebbe a mordere su un ordine gia'
+    compilato e il venditore si ritroverebbe bloccato.
+
+    Ci arrivano gli ordini nati SENZA (il vincitore d'asta, i client di
+    ieri, chi ha rimandato): qui si scrive la prima volta, e il timbro
     indirizzo_il nasce adesso. La notifica al venditore e' STATICA —
     il testo del compratore non entra MAI in un tubo HTML."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     d = await leggi_json(req)
-    # IL PAESE LO DICE L'ORDINE, NON QUESTA RICHIESTA (set 2026), e per
-    # questo la lettura del payload e' scesa SOTTO le guardie: la zona
-    # e' stata scelta quando si e' pagato, e da qui non si cambia — chi
-    # corregge l'indirizzo corregge la via e il civico, non la tariffa
-    # gia' incassata. Scrivere il paese dal body vorrebbe dire lasciar
-    # spostare un pacco da Bari a Sydney dopo che i sats sono in
-    # cassaforte, che e' il gemello del guasto chiuso nella ripresa.
+    # IL PAESE LO DICE L'ORDINE, NON QUESTA RICHIESTA (set 2026): la
+    # zona e' stata scelta quando si e' pagato, e da qui non si cambia
+    # — scrivere il paese dal body vorrebbe dire lasciar spostare un
+    # pacco da Bari a Sydney dopo che i sats sono in cassaforte.
     con = db()
     o = con.execute("SELECT * FROM ordini WHERE id=? AND compratore_id=? "
                     "AND stato='locked'", (ordine_id, user["id"])).fetchone()
@@ -55542,6 +55561,11 @@ async def indica_indirizzo(ordine_id: int, req: Request,
         con.close()
         raise HTTPException(400, "Questo ordine non è una spedizione a "
                                  "un indirizzo")
+    if o["indirizzo_il"] and o["indirizzo"]:
+        con.close()
+        raise HTTPException(400, "L'indirizzo c'è già: per cambiarlo "
+                                 "chiedi al venditore dall'ordine, con "
+                                 "«Chiedi di cambiare l'indirizzo»")
     try:
         ind, _atteso = _indirizzo_da_payload(d, o["paese_sped"] or "")
     except HTTPException:
@@ -55551,39 +55575,198 @@ async def indica_indirizzo(ordine_id: int, req: Request,
         con.close()
         raise HTTPException(400, "Scrivi l'indirizzo per la spedizione")
     adesso = int(time.time())
-    correzione = bool(o["indirizzo_il"])
-    # LA CONFERMA SI RINNOVA CON QUESTO GESTO (13 ott 2026): chi
-    # scrive o corregge l'indirizzo dall'ordine spunta la stessa
+    # LA CONFERMA NASCE CON QUESTO GESTO (13 ott 2026): la stessa
     # casella della cassa, e la data e' quella di adesso. Senza la
-    # spunta (una pagina di prima) torna a zero: la conferma di ieri
-    # parlava di un altro indirizzo.
+    # spunta (una pagina di prima) resta a zero.
     confermato = _indirizzo_confermato(d, ind)
     con.execute("UPDATE ordini SET indirizzo=?, indirizzo_il=?, "
-                "indirizzo_atteso=1, indirizzo_corretto_il=?, "
-                "indirizzo_correzioni=?, indirizzo_confermato_il=? "
+                "indirizzo_atteso=1, indirizzo_confermato_il=? "
                 "WHERE id=?",
-                (ind, o["indirizzo_il"] or adesso,
-                 adesso if correzione else 0,
-                 (o["indirizzo_correzioni"] or 0) + (1 if correzione else 0),
-                 confermato, ordine_id))
+                (ind, adesso, confermato, ordine_id))
     con.commit()
     con.close()
     # Il journal dice CHE e' successo e QUANDO, mai cosa: un indirizzo
-    # dentro i log del VPS sarebbe un indirizzo fuori dalla promessa e
-    # fuori dalla scopa (il patto della busta).
-    print(f"🏠 Ordine #{ordine_id}: indirizzo di casa "
-          f"{'corretto' if correzione else 'indicato'} dal compratore"
-          + (f" (correzione n. {(o['indirizzo_correzioni'] or 0) + 1})"
-             if correzione else ""))
+    # dentro i log del VPS sarebbe un indirizzo fuori dalla promessa.
+    print(f"🏠 Ordine #{ordine_id}: indirizzo di casa indicato dal "
+          f"compratore")
     await notifica(o["venditore_id"],
-                   "📦 <b>L'acquirente ha "
-                   + ("aggiornato" if correzione else "indicato")
-                   + " l'indirizzo di spedizione</b>: lo trovi "
-                     "nell'ordine, nella Mini App.")
-    return {"ok": True, "indirizzo_il": o["indirizzo_il"] or adesso,
+                   "📦 <b>L'acquirente ha indicato l'indirizzo di "
+                   "spedizione</b>: lo trovi nell'ordine, nella Mini App.",
+                   (BOTTONE_ORDINE_VENDUTO,
+                    f"{URL_PUBBLICO}/?ordine={int(ordine_id)}"))
+    return {"ok": True, "indirizzo_il": adesso,
             "indirizzo_confermato_il": confermato,
-            "indirizzo_correzioni":
-                (o["indirizzo_correzioni"] or 0) + (1 if correzione else 0)}
+            "indirizzo_correzioni": o["indirizzo_correzioni"] or 0}
+
+
+@app.post("/api/orders/{ordine_id}/indirizzo/cambio")
+async def chiedi_cambio_indirizzo(ordine_id: int, req: Request,
+                                  x_tg_init_data: str = Header(""),
+                                  barattolo_sessione: str = Cookie("")):
+    """CHI COMPRA CHIEDE DI CAMBIARE L'INDIRIZZO (2 dic 2026, richiesta
+    di Andrea: «il destinatario deve poter chiedere di cambiare
+    indirizzo, la controparte lo deve accettare, perché se ha già
+    spedito è un problema»).
+
+    NON SCRIVE L'INDIRIZZO: scrive una PROPOSTA, cifrata dallo stesso
+    giudice (`_indirizzo_da_payload`, un posto solo dove si cifra) e
+    col paese dell'ORDINE, mai del body — come la prima volta. Finche'
+    chi vende non dice si', il pacco va all'indirizzo di prima, e
+    `segna_spedito` non guarda la proposta.
+
+    UNA PROPOSTA ALLA VOLTA: una seconda richiesta prende il posto
+    della prima (chi ha sbagliato il CAP nella richiesta non deve
+    aspettare un rifiuto), e il nuovo `_il` e' cio' che impedisce a chi
+    vende di accettare una proposta diversa da quella che ha letto
+    (vedi `rispondi_cambio_indirizzo`).
+
+    GLI STATI: 'locked' e 'shipped', cioe' prima della consegna.
+    'shipped' COMPRESO, ed e' il punto della richiesta: il pacco e'
+    partito, ma chi vende puo' ancora farlo deviare dal corriere — e se
+    non puo', rifiuta. Dopo, non c'e' piu' niente da cambiare.
+
+    Vale uguale per Lightning e on-chain: non tocca soldi ne' stato."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    con = db()
+    o = con.execute("SELECT * FROM ordini WHERE id=? AND compratore_id=? "
+                    "AND stato IN ('locked','shipped')",
+                    (ordine_id, user["id"])).fetchone()
+    if not o:
+        con.close()
+        raise HTTPException(400, "Operazione non permessa")
+    if o["via_punto"] or o["consegna_scelta"] != "spedizione":
+        con.close()
+        raise HTTPException(400, "Questo ordine non è una spedizione a "
+                                 "un indirizzo")
+    if not (o["indirizzo_il"] and o["indirizzo"]):
+        con.close()
+        raise HTTPException(400, "Prima indica l'indirizzo di "
+                                 "spedizione nell'ordine")
+    try:
+        ind, _atteso = _indirizzo_da_payload(d, o["paese_sped"] or "")
+    except HTTPException:
+        con.close()
+        raise
+    if not ind:
+        con.close()
+        raise HTTPException(400, "Scrivi il nuovo indirizzo")
+    adesso = int(time.time())
+    # strettamente crescente: due richieste nello stesso secondo
+    # avrebbero lo stesso `_il`, e la guardia della risposta non le
+    # distinguerebbe piu'
+    quando = max(adesso, (o["indirizzo_proposto_il"] or 0) + 1)
+    conf = _indirizzo_confermato(d, ind)
+    sostituisce = bool(o["indirizzo_proposto_il"])
+    con.execute("UPDATE ordini SET indirizzo_proposto=?, "
+                "indirizzo_proposto_il=?, indirizzo_proposto_conf=? "
+                "WHERE id=?", (ind, quando, conf, ordine_id))
+    con.commit()
+    con.close()
+    print(f"📮 Ordine #{ordine_id}: il compratore chiede di cambiare "
+          f"l'indirizzo" + (" (nuova richiesta)" if sostituisce else ""))
+    spedito = o["stato"] == "shipped"
+    await notifica(o["venditore_id"],
+                   "📮 <b>L'acquirente chiede di cambiare l'indirizzo di "
+                   "spedizione.</b> Il nuovo indirizzo vale solo se lo "
+                   "accetti: aprilo nell'ordine e scegli "
+                   "«Accetta» o «Rifiuta»."
+                   + (" Il pacco risulta già spedito: accetta solo se "
+                      "riesci a farlo deviare dal corriere."
+                      if spedito else
+                      " Se il pacco è già partito, rifiuta: resta "
+                      "l'indirizzo di prima."),
+                   (BOTTONE_ORDINE_VENDUTO,
+                    f"{URL_PUBBLICO}/?ordine={int(ordine_id)}"))
+    return {"ok": True, "indirizzo_proposto_il": quando}
+
+
+@app.post("/api/orders/{ordine_id}/indirizzo/cambio/risposta")
+async def rispondi_cambio_indirizzo(ordine_id: int, req: Request,
+                                    x_tg_init_data: str = Header(""),
+                                    barattolo_sessione: str = Cookie("")):
+    """CHI VENDE ACCETTA O RIFIUTA il cambio d'indirizzo (2 dic 2026).
+
+    Il body e' {"accetta": true|false, "proposta_il": <il quando della
+    proposta letta>}. LA GUARDIA SUL QUANDO e' la riga da non togliere:
+    se intanto chi compra ha mandato una richiesta nuova, chi vende
+    accetterebbe un indirizzo che non ha mai visto — invece riceve un
+    409 e rilegge.
+
+    ACCETTARE: l'indirizzo diventa la proposta, la correzione si conta
+    e timbra (sono i FATTI che il moderatore legge in disputa), e la
+    conferma dell'indirizzo diventa quella spuntata con la richiesta.
+    RIFIUTARE: la proposta si butta (e' un dato personale: non si
+    tiene un indirizzo che non serve), il rifiuto si conta e timbra.
+    In tutti e due i casi UN solo UPDATE condizionato, che non tocca
+    stato, `aggiornato` ne' soldi; le notifiche sono STATICHE."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    accetta = d.get("accetta")
+    if not isinstance(accetta, bool):
+        raise HTTPException(400, "Risposta non leggibile: riapri l'app "
+                                 "e riprova")
+    try:
+        letta_il = int(d.get("proposta_il") or 0)
+    except (TypeError, ValueError):
+        letta_il = 0
+    con = db()
+    o = con.execute("SELECT * FROM ordini WHERE id=? AND venditore_id=? "
+                    "AND stato IN ('locked','shipped')",
+                    (ordine_id, user["id"])).fetchone()
+    if not o:
+        con.close()
+        raise HTTPException(400, "Operazione non permessa")
+    if not o["indirizzo_proposto_il"] or not o["indirizzo_proposto"]:
+        con.close()
+        raise HTTPException(400, "Non c'è nessuna richiesta di cambio "
+                                 "in attesa")
+    if letta_il != o["indirizzo_proposto_il"]:
+        con.close()
+        raise HTTPException(409, "L'acquirente ha mandato una richiesta "
+                                 "nuova: riapri l'ordine e leggila "
+                                 "prima di rispondere")
+    adesso = int(time.time())
+    if accetta:
+        cur = con.execute(
+            "UPDATE ordini SET indirizzo=indirizzo_proposto, "
+            "indirizzo_corretto_il=?, "
+            "indirizzo_correzioni=indirizzo_correzioni+1, "
+            "indirizzo_confermato_il=indirizzo_proposto_conf, "
+            "indirizzo_proposto='', indirizzo_proposto_il=0, "
+            "indirizzo_proposto_conf=0 "
+            "WHERE id=? AND indirizzo_proposto_il=?",
+            (adesso, ordine_id, letta_il))
+    else:
+        cur = con.execute(
+            "UPDATE ordini SET indirizzo_rifiuti=indirizzo_rifiuti+1, "
+            "indirizzo_rifiutato_il=?, "
+            "indirizzo_proposto='', indirizzo_proposto_il=0, "
+            "indirizzo_proposto_conf=0 "
+            "WHERE id=? AND indirizzo_proposto_il=?",
+            (adesso, ordine_id, letta_il))
+    fatto = cur.rowcount
+    con.commit()
+    con.close()
+    if not fatto:
+        raise HTTPException(409, "La richiesta è cambiata mentre "
+                                 "rispondevi: riapri l'ordine")
+    print(f"📮 Ordine #{ordine_id}: cambio d'indirizzo "
+          f"{'ACCETTATO' if accetta else 'rifiutato'} dal venditore")
+    bottone = ("📦 Apri l'ordine", f"{URL_PUBBLICO}/?ordine={int(ordine_id)}")
+    if accetta:
+        await notifica(o["compratore_id"],
+                       "✅ <b>Il venditore ha accettato il cambio "
+                       "d'indirizzo</b>: il pacco va al nuovo indirizzo.",
+                       bottone)
+    else:
+        await notifica(o["compratore_id"],
+                       "✖️ <b>Il venditore non ha accettato il cambio "
+                       "d'indirizzo</b>: il pacco va all'indirizzo di "
+                       "prima (forse era già partito). Se serve, "
+                       "scrivigli nella chat dell'ordine.",
+                       bottone)
+    return {"ok": True, "accettato": accetta}
 
 
 @app.get("/api/orders/{ordine_id}/indirizzo")
@@ -55618,13 +55801,28 @@ async def leggi_indirizzo(ordine_id: int,
     dati = _indirizzo_letto(o["indirizzo"])
     if dati is None:
         raise HTTPException(503, "L'indirizzo non si riesce a leggere: "
-                                 "chiedi all'acquirente di riscriverlo "
-                                 "dall'ordine")
-    return {"campi": {campo: dati.get(campo, "")
-                      for campo, _e, _t, _s in CAMPI_INDIRIZZO},
-            "indicato_il": o["indirizzo_il"],
-            "corretto_il": o["indirizzo_corretto_il"],
-            "correzioni": o["indirizzo_correzioni"]}
+                                 "chiedi all'acquirente di mandarlo di "
+                                 "nuovo con «Chiedi di cambiare "
+                                 "l'indirizzo»")
+    risposta = {"campi": {campo: dati.get(campo, "")
+                          for campo, _e, _t, _s in CAMPI_INDIRIZZO},
+                "indicato_il": o["indirizzo_il"],
+                "corretto_il": o["indirizzo_corretto_il"],
+                "correzioni": o["indirizzo_correzioni"]}
+    # IL CAMBIO CHIESTO (2 dic 2026): la proposta in attesa la leggono
+    # le stesse due parti e nessun altro — chi vende per decidere, chi
+    # compra per rivedere cosa ha chiesto. Il suo `_il` torna indietro
+    # con la risposta di chi vende: e' la guardia contro il «si'» a una
+    # proposta mai letta. Solo prima della consegna: dopo, una proposta
+    # rimasta appesa non e' piu' una domanda (la scopa la porta via).
+    if (o["indirizzo_proposto_il"] and o["indirizzo_proposto"]
+            and o["stato"] in ("locked", "shipped")):
+        nuovo = _indirizzo_letto(o["indirizzo_proposto"])
+        if nuovo is not None:
+            risposta["proposta"] = {campo: nuovo.get(campo, "")
+                                    for campo, _e, _t, _s in CAMPI_INDIRIZZO}
+            risposta["proposta_il"] = o["indirizzo_proposto_il"]
+    return risposta
 
 
 @app.get("/api/orders/{ordine_id}/risposte")
@@ -97979,7 +98177,14 @@ def pulisci_indirizzi():
        quelle lapidi le cancella per intero pulisci_ordini_fantasma
        dopo un'ora, quindi l'indirizzo di chi non ha mai pagato se ne
        va con la riga molto prima — ed e' la parte migliore del
-       meccanismo, non un buco."""
+       meccanismo, non un buco.
+
+    LA PROPOSTA DI CAMBIO (2 dic 2026) se ne va PRIMA dell'indirizzo:
+    appena l'ordine esce da 'locked'/'shipped' non e' piu' una domanda
+    che qualcuno possa accettare (le rotte lo negano), e un indirizzo
+    che non serve a niente non si tiene. Si cancella il testo e resta
+    il quando (`indirizzo_proposto_il`): e' il FATTO che il moderatore
+    legge in disputa, mai un dato personale."""
     adesso = int(time.time())
     try:
         con = db()
@@ -98046,6 +98251,19 @@ def pulisci_indirizzi():
                 "AND (indirizzo_purgato_il>0 OR email_corriere_purgata_il>0 "
                 "OR risposte_purgate_il>0 OR aggiornato < ?))",
                 (adesso - GIORNI_INDIRIZZO * 86400,)).rowcount
+        except sqlite3.OperationalError:
+            pass
+        # 4) (2 dic 2026) LA PROPOSTA DI CAMBIO D'INDIRIZZO rimasta
+        #    appesa a un ordine che non e' piu' 'locked' ne' 'shipped':
+        #    nessuno la puo' piu' accettare, quindi il testo va via
+        #    subito e resta il quando. Stessa guardia `<>''` (mai
+        #    riscrivere tutto a ogni giro), `aggiornato` mai toccato;
+        #    il try e' quello del passo 3, per i banchi senza la colonna.
+        try:
+            n += con.execute(
+                "UPDATE ordini SET indirizzo_proposto='' "
+                "WHERE indirizzo_proposto<>'' "
+                "AND stato NOT IN ('locked','shipped')").rowcount
         except sqlite3.OperationalError:
             pass
         con.commit()
@@ -103565,6 +103783,27 @@ async def apri_disputa(ordine_id: int, x_tg_init_data: str = Header(""),
                 stato_ind += (". NESSUNA conferma dell'acquirente su "
                               "questo indirizzo (gli ordini nati prima "
                               "del 13 ott 2026 non la chiedevano)")
+            # IL CAMBIO CHIESTO (2 dic 2026): i rifiuti di chi vende e
+            # la richiesta ancora in attesa sono FATTI con la data, utili
+            # proprio quando il pacco e' andato al posto sbagliato — mai
+            # l'indirizzo proposto. `keys()` come la conferma qui sopra.
+            k = o.keys()
+            nr = o["indirizzo_rifiuti"] if "indirizzo_rifiuti" in k else 0
+            if nr:
+                quando_r = time.strftime(
+                    "%d/%m/%Y %H:%M",
+                    time.localtime(o["indirizzo_rifiutato_il"]))
+                stato_ind += (f". Il venditore ha RIFIUTATO {nr} "
+                              f"richiest{'a' if nr == 1 else 'e'} di "
+                              f"cambio (l'ultima il {quando_r})")
+            pr = (o["indirizzo_proposto_il"]
+                  if "indirizzo_proposto_il" in k else 0)
+            if pr:
+                quando_p = time.strftime("%d/%m/%Y %H:%M",
+                                         time.localtime(pr))
+                stato_ind += (f". C'è una richiesta di cambio "
+                              f"dell'acquirente IN ATTESA dal {quando_p}, "
+                              f"mai accettata: vale l'indirizzo di prima")
         else:
             stato_ind = "indirizzo MAI indicato dall'acquirente"
         nota_indirizzo = (
@@ -105947,6 +106186,9 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
         # cancellazione e indirizzo_atteso — che servono al client per
         # sapere quale pannello disegnare senza poter sbirciare.
         r.pop("indirizzo", "")
+        # e la PROPOSTA di cambio (2 dic 2026) idem: esce solo il
+        # quando (`indirizzo_proposto_il`), il testo da /indirizzo
+        r.pop("indirizzo_proposto", "")
         # E l'email per il corriere idem: si legge solo dalla sua
         # rotta, e solo le due parti (l'admin MAI, nemmeno in
         # disputa — li' gli arriva il FATTO con la data). Escono i
