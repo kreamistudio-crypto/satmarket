@@ -60495,7 +60495,7 @@ def prove_script_nel_workflow():
     prova("nessuna prova e' definita e mai eseguita", [], orfane)
 
 
-TETTO_CLAUDE_MD = 283   # misurato: 518 righe il giorno del taglio, piu' 20;
+TETTO_CLAUDE_MD = 285   # misurato: 518 righe il giorno del taglio, piu' 20;
                         # 271 il 19 ott 2026: +8 per due regole nuove di
                         # Andrea (il backup prima di ogni deploy, il socket
                         # chiuso solo dal suo thread); 273 lo stesso giorno:

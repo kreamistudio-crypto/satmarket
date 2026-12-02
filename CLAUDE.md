@@ -85,6 +85,8 @@ modo in cui si rifà un errore già pagato.
   force ammesso, solo su develop, solo da chi promuove. Un «non pushare
   ancora» di Andrea vince finché non lo scioglie. Ramo corso nel
   frattempo: rebase, push; il rapporto NOMINA i commit non miei.
+- OGNI PROMOZIONE PASSA DALLA REVISIONE AUTONOMA (2 dic 2026): prima del
+  «ok push», un revisore Opus a mente fresca sul lotto, come da `REVIEW.md`.
 - LE PROVE SI FANNO SOLO ALLA PROMOZIONE (27 nov 2026): la CI a pezzi
   (~6 min) gira suite e collaudi interi sul push a main; un rosso si
   fixa DOPO, con un commit nuovo. In cantiere al più le sezioni toccate.
