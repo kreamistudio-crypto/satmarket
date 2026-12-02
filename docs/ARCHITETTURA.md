@@ -8477,6 +8477,14 @@
   `_paga_rimborso` col Lightning address del Profilo — cintura
   dell'importo, una mano, incerto congelato, ripresa quando scrive
   l'indirizzo. Fuori dalle aste come la metà della cauzione.
+  DAL PANNELLO (2 dic 2026): la sezione «🤝 Influencer del P2P» di
+  `/admin` (rotte `/api/admin/influencer*`, solo amministratori) fa gli
+  stessi gesti: si scrive @username o npub, `trova_account_influencer`
+  trova l'account (npub canonica col checksum: prima `npub_accesso`,
+  poi una npub verificata se di un account solo; mai un account
+  inventato), la pagina chiede il secondo tocco, e `metti_influencer` /
+  `togli_influencer` — gli stessi del bot — scrivono la riga di
+  `influencer_storia` (chi, su chi, acceso/spento, bot|pannello).
   IL CANALE LO DECIDE IL BOT (ago 2026): `/canale @nome` (o l'id
   numerico) lo cambia da Telegram, `/canale` senza argomenti dice
   quello in uso, `/canale spento` lo spegne. Tabella `impostazioni`

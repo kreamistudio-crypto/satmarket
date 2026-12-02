@@ -255,6 +255,7 @@ async function carica(){
   if (D.p2p_statistiche) caricaP2P();
   if (D.p2p_statistiche) caricaSettimanaP2P();
   if (D.p2p_statistiche) caricaGuadagni();
+  caricaInfluencer();
 }
 function stato(t){ el('sub').textContent = ''; el('corpo').innerHTML = `<div class="stato">${esc(t)}</div>`; }
 
@@ -407,6 +408,7 @@ function disegna(){
   <div id="sezServizi">${sezioneServizi()}</div>
   ${sezioneSettimana()}
   <div id="sezGuadagni">${sezioneGuadagni()}</div>
+  <div id="sezInfluencer">${sezioneInfluencer()}</div>
 
   <div class="sez">Altro</div>
   <details class="grp" id="altroGraficoP2P" ontoggle="graficoP2P()"><summary>📊 Ordini P2P e prezzo</summary><div class="grp-b">${sezioneGrafico()}</div></details>
@@ -1316,7 +1318,115 @@ function volumiCommissioni(box, ks, per, modo){
 let ridisegno = 0;
 /* chi sta scrivendo una voce non si vede ridisegnare il modulo in faccia:
    sul telefono la tastiera che si apre e' un resize */
-addEventListener('resize', () => { if (!D || (document.activeElement && document.activeElement.closest && document.activeElement.closest('#formCassa'))) return; clearTimeout(ridisegno); ridisegno = setTimeout(disegna, 150); });
+/* GLI INFLUENCER DEL P2P (2 dic 2026, Andrea: «inserire un nuovo
+   influencer in un pannello admin dove metto username telegram o npub»).
+   Tre passi: si scrive @username o npub e si CERCA (il server trova
+   l'account, non lo crea), la pagina lo mostra, e solo il secondo tocco
+   su «Rendi influencer» scrive. Spegnere: due tocchi anch'esso. Ogni
+   gesto lascia una riga nella storia, qui sotto. La rotta risponde solo
+   agli amministratori: per gli altri la sezione non c'e'. */
+let INF = null, infTrovato = null, infEsito = '', infSicuro = '', infChi = '', infPerc = '0.5';
+async function caricaInfluencer(){
+  try {
+    const r = await fetch('/api/admin/influencer', {credentials: 'same-origin',
+      headers: {'X-Tg-Init-Data': intestazione()}});
+    if (!r.ok) return;
+    INF = await r.json();
+  } catch(e) { return; }
+  ridisegnaInfluencer();
+}
+function ridisegnaInfluencer(){
+  const box = el('sezInfluencer');
+  if (box) box.innerHTML = sezioneInfluencer();
+}
+const percI = p => String(p).replace('.', ',');
+function nomeI(a){
+  return `${esc(a.nome || a.username || a.npub_breve || '#' + a.tg_id)}`
+    + (a.username ? ` <small style="color:var(--muted)">@${esc(a.username)}</small>` : '')
+    + (a.npub_breve ? ` <small style="color:var(--muted)">${esc(a.npub_breve)}</small>` : '');
+}
+function sezioneInfluencer(){
+  if (!INF) return '';
+  const righe = (INF.influencer || []).map(f => `<div class="riga" style="flex-wrap:wrap${f.attivo ? '' : ';opacity:.6'}">
+      <b style="min-width:0;flex:1">${nomeI(f)}${f.attivo ? '' : ' (spento)'}
+        <div class="nota" style="margin:0;font-weight:600">${percI(f.percento)}% per parte · ${fmt(f.invitati)} invitati · questo mese ${fmt(f.scambi_mese)} scambi, ${fmt(f.sats_mese)} sats${f.ln_address ? '' : ' · ⚠️ senza Lightning address'}</div></b>
+      <span class="azioni">${f.attivo
+        ? `<button onclick="spegniInfluencer(${+f.tg_id}, this)">${infSicuro === 'spegni' + f.tg_id ? 'Sicuro?' : 'Spegni'}</button>`
+        : `<button onclick="riaccendiInfluencer(${+f.tg_id})">Riaccendi</button>`}</span>
+    </div>`).join('');
+  const t = infTrovato;
+  const trovato = t ? `<div class="riquadro" style="box-shadow:none;margin-top:8px">
+      <div>Trovato: <b>${nomeI(t.account)}</b></div>
+      ${t.gia ? `<div class="nota" style="margin:4px 0 0">${t.gia.attivo ? `È già influencer al ${percI(t.gia.percento)}%: confermando cambi la percentuale.` : `Era influencer (spento): confermando lo riaccendi, coi suoi invitati di prima.`}</div>` : ''}
+      <div class="scelte"><button type="button" aria-pressed="true" onclick="mettiInfluencer()">${infSicuro === 'metti' ? `Sicuro? Conferma ${percI(infPerc)}%` : `Rendi influencer al ${percI(infPerc)}%`}</button>
+        <button type="button" onclick="infTrovato=null;infSicuro='';ridisegnaInfluencer()">Annulla</button></div>
+    </div>` : '';
+  const quando = q => new Date(q * 1000).toLocaleString('it-IT', {day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit'});
+  const storia = (INF.storia || []).map(h => `<div class="nota" style="margin:2px 0">${quando(h.quando)} · ${esc(h.chi)} ha ${h.gesto === 'acceso' ? `acceso <b>${esc(h.su)}</b> al ${percI(h.percento)}%` : `spento <b>${esc(h.su)}</b>`} <small>(dal ${h.come === 'bot' ? 'bot' : 'pannello'})</small></div>`).join('');
+  return `<div class="sez">🤝 Influencer del P2P</div>
+  <div class="riquadro">
+    <div class="nota" style="margin:0 0 6px">Prendono la loro percentuale su ogni scambio P2P concluso da chi hanno invitato, per ogni parte sua. Il conto arriva agli admin il primo di ogni mese, col tasto «Paga».</div>
+    ${righe ? `<div class="salute" style="box-shadow:none;border:0;padding:0">${righe}</div>` : '<div class="nota" style="margin:0 0 6px">Nessun influencer ancora.</div>'}
+    <form id="formInfluencer" class="modulo" onsubmit="event.preventDefault();cercaInfluencer(true)">
+      <div class="due"><input name="chi" maxlength="100" placeholder="@username o npub1…" value="${esc(infChi)}" required autocapitalize="off" autocorrect="off" spellcheck="false">
+        <input name="percento" inputmode="decimal" placeholder="% per parte" value="${esc(percI(infPerc))}" aria-label="Percentuale per parte (max ${percI(INF.percento_max)})" required></div>
+      <div class="scelte"><button type="submit" aria-pressed="true">Cerca</button></div>
+      ${trovato}
+      <div class="nota" id="esitoInfluencer" style="margin:4px 0 0">${infEsito}</div>
+    </form>
+    ${storia ? `<details style="margin-top:10px"><summary class="nota" style="cursor:pointer">Storia dei gesti</summary>${storia}</details>` : ''}
+  </div>`;
+}
+async function chiamaInfluencer(metodo, url, corpo){
+  const r = await fetch(url, {method: metodo, credentials: 'same-origin',
+    headers: {'X-Tg-Init-Data': intestazione(), 'Content-Type': 'application/json'},
+    body: corpo ? JSON.stringify(corpo) : undefined});
+  let j = {}; try { j = await r.json(); } catch(e) {}
+  if (!r.ok) throw new Error(j.detail || `il server ha risposto ${r.status}`);
+  return j;
+}
+async function cercaInfluencer(daForm){
+  const f = el('formInfluencer');
+  if (daForm && f) {
+    infChi = f.elements.chi.value.trim();
+    infPerc = f.elements.percento.value.trim().replace(',', '.');
+  }
+  infTrovato = null; infSicuro = ''; infEsito = '';
+  const p = Number(infPerc);
+  if (!(p > 0 && p <= INF.percento_max)) {
+    infEsito = `⚠️ La percentuale va da 0,01 a ${percI(INF.percento_max)} (per parte).`;
+    return ridisegnaInfluencer();
+  }
+  try { infTrovato = await chiamaInfluencer('POST', '/api/admin/influencer/cerca', {chi: infChi}); }
+  catch(e) { infEsito = '⚠️ ' + esc(e.message); }
+  ridisegnaInfluencer();
+}
+async function mettiInfluencer(){
+  if (infSicuro !== 'metti') { infSicuro = 'metti'; return ridisegnaInfluencer(); }
+  infSicuro = '';
+  try {
+    const j = await chiamaInfluencer('POST', '/api/admin/influencer', {chi: infChi, percento: infPerc});
+    infEsito = `✅ ${nomeI(j.account)} è influencer al ${percI(j.percento)}%. Il suo link: <code style="word-break:break-all">${esc(j.link)}</code>`;
+    infTrovato = null; infChi = '';
+  } catch(e) { infEsito = '⚠️ ' + esc(e.message); }
+  await caricaInfluencer();
+}
+async function spegniInfluencer(id){
+  if (infSicuro !== 'spegni' + id) { infSicuro = 'spegni' + id; return ridisegnaInfluencer(); }
+  infSicuro = ''; infEsito = '';
+  try { await chiamaInfluencer('POST', `/api/admin/influencer/${id}/spegni`); infEsito = '✅ Spento. I conti già scritti restano.'; }
+  catch(e) { infEsito = '⚠️ ' + esc(e.message); }
+  await caricaInfluencer();
+}
+/* riaccendere = cercarlo di nuovo col suo nome: passa dalla stessa conferma */
+function riaccendiInfluencer(id){
+  const f = (INF.influencer || []).find(x => x.tg_id === id);
+  if (!f) return;
+  infChi = f.username ? '@' + f.username : f.npub;
+  infPerc = String(f.percento);
+  cercaInfluencer();
+}
+addEventListener('resize', () => { if (!D || (document.activeElement && document.activeElement.closest && document.activeElement.closest('#formCassa, #formInfluencer'))) return; clearTimeout(ridisegno); ridisegno = setTimeout(disegna, 150); });
 carica();
 </script>
 </body>

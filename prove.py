@@ -38732,6 +38732,8 @@ def prove_influencer_referral():
     for nome in ("_giro_influencer_mese", "paga_referral_mese", "callback_referral",
                  "comando_influencer"):
         exec("async " + pezzo(nome), amb)
+    for nome in ("_storia_influencer", "metti_influencer", "togli_influencer"):
+        exec(pezzo(nome), amb)
 
     # --- 1) IL MESE PRIMA, a mezzanotte italiana (anche a capodanno)
     mp = amb["mese_precedente"]
@@ -38950,8 +38952,92 @@ def prove_influencer_referral():
            in pezzo("orologio_p2p")])
     prova("le tabelle sono nella fusione degli account e nella cancellazione",
           [True, True],
-          ['for tab in ("influencer", "influencer_mesi"):' in pezzo("esegui_fusione"),
-           '("influencer", "tg_id")' in src and '("influencer_mesi", "tg_id")' in src])
+          ['for tab in ("influencer", "influencer_mesi", "influencer_storia"):'
+           in pezzo("esegui_fusione"),
+           '("influencer", "tg_id")' in src and '("influencer_mesi", "tg_id")' in src
+           and '("influencer_storia", "tg_id")' in src])
+    c = db()
+    storia = [tuple(r) for r in c.execute(
+        "SELECT tg_id, gesto, percento, chi, come FROM influencer_storia ORDER BY id")]
+    c.close()
+    prova("il comando lascia la sua traccia: chi, su chi, cosa e «dal bot» (un "
+          "«spento» a vuoto non scrive niente)",
+          [(555, "acceso", 0.3, 1, "bot"), (555, "spento", 0.0, 1, "bot")],
+          storia[:2])
+
+
+def prove_influencer_pannello():
+    """GLI INFLUENCER DAL PANNELLO (2 dic 2026, Andrea: «inserire un nuovo
+    influencer in un pannello admin dove metto username telegram o
+    npub»). Quel che qui si rompe in silenzio: un username storto che
+    pesca un altro, una npub battuta male che pesca qualcuno, una npub
+    di due account che ne sceglie uno a caso, un account inventato per
+    chi non c'e', un gesto senza traccia, una rotta aperta a chi non e'
+    admin, la pagina che scrive senza la seconda conferma."""
+    print("\n[gli influencer dal pannello]")
+    import sqlite3 as _sq
+    src = _SORGENTE
+    c = _sq.connect(":memory:")
+    c.row_factory = _sq.Row
+    c.executescript("""CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT,
+        username TEXT, npub_accesso TEXT DEFAULT '', npub TEXT DEFAULT '',
+        npub_verificata INTEGER DEFAULT 0);""")
+    amb = {"re": re, "time": time,
+           "_BECH32_PROVA": "qpzry9x8gf2tvdw0s3jn54khce6mua7l",
+           "CHARSET_BECH32": "qpzry9x8gf2tvdw0s3jn54khce6mua7l"}
+    for nome in ("_npub_in_hex", "_bech32_polymod", "hex_to_npub", "_npub_breve"):
+        exec(pezzo(nome), amb)
+    i = src.index("_FORMA_USERNAME_TG = ")
+    exec(src[i:src.index("\n", i)], amb)
+    for nome in ("trova_account_influencer", "_account_influencer"):
+        exec(pezzo(nome), amb)
+    hx = ("3bf0c63fcb93463407af97a5e5ee64fa"
+          "883d107ef9e558472c4eb9aaaefa459d")  # npub pubblica: spezzata, la CI cerca 64 hex
+    npub = amb["hex_to_npub"](hx)
+    altra = amb["hex_to_npub"]("ab" * 32)
+    c.executemany("INSERT INTO utenti VALUES(?,?,?,?,?,?)", [
+        (777, "Jj", "Nojobact", "", "", 0),
+        (-5, "Nostrano", "", npub, npub, 1),
+        (10, "Uno", "uno", "", altra, 1), (11, "Due", "due", "", altra, 1)])
+    t = lambda chi: (lambda r: (r[0]["tg_id"] if r[0] else None, r[1]))(
+        amb["trova_account_influencer"](c, chi))
+    prova("@username, senza @, in maiuscolo o come link t.me: lo stesso account",
+          [777, 777, 777, 777],
+          [t("@Nojobact")[0], t("nojobact")[0], t("@NOJOBACT")[0], t("https://t.me/Nojobact")[0]])
+    prova("la npub trova l'account Nostr, anche in maiuscolo", [-5, -5],
+          [t(npub)[0], t(npub.upper())[0]])
+    storta = npub[:-1] + ("q" if npub[-1] != "q" else "p")
+    prova("una npub battuta male (checksum) non pesca nessuno, e lo dice", [None, True],
+          [t(storta)[0], "non è valida" in t(storta)[1]])
+    prova("una npub di due account non ne sceglie uno: chiede l'username", [None, True],
+          [t(altra)[0], "più account" in t(altra)[1]])
+    prova("chi non c'e' non si inventa: si dice che deve aprire Barattolo; e un "
+          "testo storto chiede la forma giusta",
+          [None, True, None, True, None],
+          [t("@nessuno")[0], "aprire Barattolo" in t("@nessuno")[1],
+           t("@ab' OR 1=1 --")[0], "Scrivi un @username" in t("@ab' OR 1=1 --")[1],
+           t("")[0]])
+    a = amb["_account_influencer"](c.execute("SELECT * FROM utenti WHERE tg_id=-5").fetchone())
+    prova("la pagina vede nome, username e npub breve", ["Nostrano", npub, True],
+          [a["nome"], a["npub"], a["npub_breve"].startswith("npub1")])
+    rotte = {n: pezzo(n) for n in ("influencer_admin", "influencer_cerca_admin",
+                                   "influencer_metti_admin", "influencer_spegni_admin")}
+    prova("le quattro rotte sono solo degli amministratori", [True] * 4,
+          ["_solo_amministratori(x_tg_init_data, barattolo_sessione)" in v
+           for v in rotte.values()])
+    prova("scrivere passa dal giudice di chi e' chi e dalla percentuale massima, "
+          "e lascia la traccia «pannello»", [True, True, True, True],
+          ["trova_account_influencer(con" in rotte["influencer_metti_admin"],
+           "INFLUENCER_PERCENTO_MAX" in rotte["influencer_metti_admin"],
+           '"pannello")' in rotte["influencer_metti_admin"],
+           '"pannello")' in rotte["influencer_spegni_admin"]])
+    pag = open(os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "admin.html"), encoding="utf-8").read()
+    prova("la pagina chiede la seconda conferma prima di scrivere e di spegnere, "
+          "e scappa i testi", [True, True, True],
+          ["if (infSicuro !== 'metti') { infSicuro = 'metti'; return ridisegnaInfluencer(); }" in pag,
+           "if (infSicuro !== 'spegni' + id)" in pag,
+           "'⚠️ ' + esc(e.message)" in pag])
 
 
 def prove_canale_comunita():
@@ -231857,7 +231943,7 @@ def main():
     print("=" * 58)
     tutte = (prove_controllo_fattura_p2p, prove_incasso_da_solo_p2p, prove_dopo_gesto_p2p, prove_contanti_a_mano, prove_luoghi_appuntamento, prove_contanti_pagina_leggera, prove_cauzione_p2p, prove_filtro_italiano, prove_autocomplete_comuni,
               prove_scambi_p2p_vecchi, prove_scambi_ovunque, prove_chiavi_parcheggiate, prove_disputa_per_sbaglio, prove_tor_chiavi_scambio, prove_chi_e_l_altro, prove_voto_dopo_concluso, prove_giro_nuovo_stesso_id, prove_ritocchi_flusso_p2p, prove_volto_card_ascolto, prove_volto_unico, prove_schermo_segue_mostro, prove_annulla_riallinea, prove_annullo_chiave_maker, prove_annullati_ritocchi, prove_orari_passi, prove_passi_dati_disputa, prove_card_annullati, prove_annullo_in_disputa, prove_dispute_p2p_moderatori, prove_moderazione_p2p, prove_chiave_moderatore_portatile, prove_chiave_moderatore_dal_conto, prove_tocco_scheda_p2p,
-              prove_testo_evento, prove_gruppo_influencer, prove_influencer_referral,
+              prove_testo_evento, prove_gruppo_influencer, prove_influencer_referral, prove_influencer_pannello,
               prove_tag_commercio, prove_tag_client,
               prove_consegna_firmata,
               prove_anello, prove_categorie,

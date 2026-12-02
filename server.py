@@ -4628,7 +4628,7 @@ async def comando_influencer(mittente: dict, testo: str):
                         "(deve aver aperto Barattolo almeno una volta).",
                 "parse_mode": "HTML"})
         if pezzi[1].lower() in ("spento", "off", "-"):
-            con.execute("UPDATE influencer SET attivo=0 WHERE tg_id=?", (u["tg_id"],))
+            togli_influencer(con, u["tg_id"], mittente["id"], "bot")
             con.commit()
             return await bot_api("sendMessage", {"chat_id": chat,
                 "text": f"✅ @{html.escape(u['username'])} non è più influencer. "
@@ -4643,11 +4643,7 @@ async def comando_influencer(mittente: dict, testo: str):
                 "text": f"❌ La percentuale va da 0,01 a "
                         f"{_fmt_percento(INFLUENCER_PERCENTO_MAX)} (per parte).",
                 "parse_mode": "HTML"})
-        con.execute("INSERT INTO influencer(tg_id, percento, dal, attivo) "
-                    "VALUES(?,?,?,1) ON CONFLICT(tg_id) DO UPDATE SET "
-                    "percento=excluded.percento, attivo=1",
-                    (u["tg_id"], p, int(time.time())))
-        codice = codice_invito(con, u["tg_id"])
+        codice = metti_influencer(con, u["tg_id"], p, mittente["id"], "bot")
         con.commit()
     finally:
         con.close()
@@ -4657,6 +4653,96 @@ async def comando_influencer(mittente: dict, testo: str):
                 f"conclusi. Il suo link: <code>{html.escape(link_p2p_invito(codice))}"
                 "</code>\nIl conto arriva qui il primo di ogni mese.",
         "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+
+# ═══ GLI INFLUENCER DAL PANNELLO (2 dic 2026, Andrea: «inserire un nuovo
+# influencer in un pannello admin dove metto username telegram o npub») ═══
+# Lo stesso ruolo di `/influencer`, dalla pagina `/admin`: si scrive
+# @username o npub, il server TROVA l'account (mai ne crea uno a vuoto:
+# chi non ha mai aperto Barattolo non c'e', e lo si dice), la pagina lo
+# mostra e chiede conferma, e ogni gesto — dal bot o dal pannello —
+# lascia una riga in `influencer_storia`: chi, cosa, quando, da dove.
+_FORMA_USERNAME_TG = re.compile(r"[A-Za-z0-9_]{3,32}")
+
+
+def _storia_influencer(con, tg_id: int, gesto: str, percento: float,
+                       chi: int, come: str):
+    con.execute("INSERT INTO influencer_storia(tg_id, gesto, percento, chi, "
+                "come, quando) VALUES(?,?,?,?,?,?)",
+                (int(tg_id), gesto, float(percento or 0), int(chi or 0),
+                 come, int(time.time())))
+
+
+def metti_influencer(con, tg_id: int, percento: float, chi: int,
+                     come: str) -> str:
+    """Mette (o riaccende, o cambia la percentuale) un influencer e
+    scrive la riga di storia. `dal` resta quello della PRIMA volta: chi
+    torna non perde gli invitati di prima. Torna il suo codice invito.
+    Niente commit: e' del chiamante."""
+    con.execute("INSERT INTO influencer(tg_id, percento, dal, attivo) "
+                "VALUES(?,?,?,1) ON CONFLICT(tg_id) DO UPDATE SET "
+                "percento=excluded.percento, attivo=1",
+                (int(tg_id), float(percento), int(time.time())))
+    _storia_influencer(con, tg_id, "acceso", percento, chi, come)
+    return codice_invito(con, int(tg_id))
+
+
+def togli_influencer(con, tg_id: int, chi: int, come: str) -> bool:
+    """Spegne un influencer (i conti gia' scritti restano). Falso se non
+    era acceso: niente riga di storia per un gesto a vuoto."""
+    n = con.execute("UPDATE influencer SET attivo=0 WHERE tg_id=? AND attivo=1",
+                    (int(tg_id),)).rowcount
+    if n:
+        _storia_influencer(con, tg_id, "spento", 0, chi, come)
+    return bool(n)
+
+
+def trova_account_influencer(con, chi: str):
+    """(riga, '') dell'account di `chi` — @username Telegram, link t.me
+    o npub — oppure (None, perche'). La npub si confronta in forma
+    canonica (checksum verificato): prima la chiave con cui si ENTRA,
+    poi una npub dichiarata e verificata, se e' di un account solo."""
+    s = str(chi or "").strip()
+    for testa in ("https://t.me/", "http://t.me/", "t.me/", "@"):
+        if s.lower().startswith(testa):
+            s = s[len(testa):]
+    s = s.strip().strip("/")
+    campi = "tg_id, nome, username, npub_accesso, npub, npub_verificata"
+    if s.lower().startswith("npub1"):
+        try:
+            npub = hex_to_npub(_npub_in_hex(s))
+        except ValueError as e:
+            return None, f"Questa npub non è valida ({e})."
+        r = con.execute(f"SELECT {campi} FROM utenti WHERE npub_accesso=?",
+                        (npub,)).fetchone()
+        if not r:
+            righe = con.execute(f"SELECT {campi} FROM utenti WHERE npub=? "
+                                "AND npub_verificata=1", (npub,)).fetchall()
+            if len(righe) > 1:
+                return None, ("Questa npub è su più account: scrivi l'@username "
+                              "Telegram di quello giusto.")
+            r = righe[0] if righe else None
+        if not r:
+            return None, ("Nessun account Barattolo con questa npub: deve "
+                          "entrare su Barattolo almeno una volta con Nostr.")
+        return r, ""
+    if not _FORMA_USERNAME_TG.fullmatch(s):
+        return None, "Scrivi un @username Telegram o una npub."
+    r = con.execute(f"SELECT {campi} FROM utenti WHERE tg_id > 0 "
+                    "AND lower(username)=lower(?)", (s,)).fetchone()
+    if not r:
+        return None, (f"Nessun account Barattolo con l'username @{s}: deve aprire "
+                      "Barattolo almeno una volta (e avere quell'username su Telegram).")
+    return r, ""
+
+
+def _account_influencer(r) -> dict:
+    """Come la pagina mostra un account: nome, @username, npub breve."""
+    npub = (r["npub_accesso"] or (r["npub"] if r["npub_verificata"] else "")
+            or "")
+    return {"tg_id": int(r["tg_id"]), "nome": r["nome"] or "",
+            "username": r["username"] or "", "npub": npub,
+            "npub_breve": _npub_breve(npub) if npub else ""}
 
 
 def imposta_canale(valore: str) -> str:
@@ -9546,6 +9632,18 @@ def init_db():
         creato INTEGER NOT NULL,
         rimborso_id INTEGER NOT NULL DEFAULT 0,
         PRIMARY KEY(tg_id, mese)
+    );
+    CREATE TABLE IF NOT EXISTS influencer_storia(
+        -- LA TRACCIA DI OGNI GESTO sugli influencer (2 dic 2026): chi
+        -- (l'admin), su chi, «acceso» (con la percentuale) o «spento», e
+        -- da dove («bot» o «pannello»). Si scrive e non si cancella.
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tg_id INTEGER NOT NULL,
+        gesto TEXT NOT NULL,
+        percento REAL NOT NULL DEFAULT 0,
+        chi INTEGER NOT NULL,
+        come TEXT NOT NULL,
+        quando INTEGER NOT NULL
     );
     CREATE TABLE IF NOT EXISTS p2p_tentativi(
         -- CHI CI HA PROVATO (10 ott 2026): i gesti che il telefono
@@ -25423,7 +25521,7 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         # IL RUOLO DI INFLUENCER e i suoi conti mensili (30 nov 2026)
         # seguono l'utente; se tutte e due le meta' lo avevano, resta
         # quello della meta' Telegram
-        for tab in ("influencer", "influencer_mesi"):
+        for tab in ("influencer", "influencer_mesi", "influencer_storia"):
             con.execute(f"UPDATE OR IGNORE {tab} SET tg_id=? WHERE tg_id=?",
                         (id_telegram, id_nostr))
             con.execute(f"DELETE FROM {tab} WHERE tg_id=?", (id_nostr,))
@@ -41529,6 +41627,122 @@ def cassa_cancella_admin(mid: int, x_tg_init_data: str = Header(""),
         con.close()
     if not n:
         raise HTTPException(404, "Voce non trovata")
+    return {"ok": True}
+
+
+# ═══ GLI INFLUENCER DAL PANNELLO (2 dic 2026): le rotte della sezione
+# «🤝 Influencer del P2P» di `/admin`. Il giudice di chi e' chi e'
+# `trova_account_influencer`; i gesti sono quelli di `/influencer`
+# (`metti_influencer`, `togli_influencer`), con la loro riga di storia.
+@app.get("/api/admin/influencer")
+def influencer_admin(x_tg_init_data: str = Header(""),
+                     barattolo_sessione: str = Cookie("")):
+    """SOLO AMMINISTRATORI: gli influencer (attivi e spenti) col conto
+    del mese in corso e gli invitati, e gli ultimi gesti."""
+    _solo_amministratori(x_tg_init_data, barattolo_sessione)
+    ora = _x_oggi_italiano()
+    inizio = int(ora.replace(day=1, hour=0, minute=0, second=0,
+                             microsecond=0).timestamp())
+    adesso = int(time.time())
+    con = db()
+    try:
+        elenco = []
+        for r in con.execute(
+                "SELECT f.tg_id, f.percento, f.dal, f.attivo, u.nome, "
+                "u.username, u.npub_accesso, u.npub, u.npub_verificata, "
+                "u.ln_address FROM influencer f LEFT JOIN utenti u "
+                "ON u.tg_id=f.tg_id ORDER BY f.attivo DESC, f.dal").fetchall():
+            persone = con.execute(
+                "SELECT COUNT(*) FROM inviti WHERE invitante=? AND creato>=?",
+                (r["tg_id"], r["dal"])).fetchone()[0]
+            scambi, sats = conto_influencer(con, r["tg_id"], r["percento"],
+                                            r["dal"], inizio, adesso + 1)
+            elenco.append({**_account_influencer(r),
+                           "percento": float(r["percento"]), "dal": r["dal"],
+                           "attivo": bool(r["attivo"]), "invitati": persone,
+                           "scambi_mese": scambi, "sats_mese": sats,
+                           "ln_address": bool(r["ln_address"])})
+        storia = [{"quando": h["quando"], "gesto": h["gesto"],
+                   "percento": float(h["percento"]), "come": h["come"],
+                   "su": (h["su_user"] or h["su_nome"] or str(h["tg_id"])),
+                   "chi": (h["chi_user"] or h["chi_nome"] or str(h["chi"]))}
+                  for h in con.execute(
+            "SELECT s.*, a.username AS su_user, a.nome AS su_nome, "
+            "b.username AS chi_user, b.nome AS chi_nome "
+            "FROM influencer_storia s LEFT JOIN utenti a ON a.tg_id=s.tg_id "
+            "LEFT JOIN utenti b ON b.tg_id=s.chi ORDER BY s.id DESC LIMIT 30")]
+    finally:
+        con.close()
+    return JSONResponse({"influencer": elenco, "storia": storia,
+                         "percento_max": INFLUENCER_PERCENTO_MAX},
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/admin/influencer/cerca")
+async def influencer_cerca_admin(req: Request,
+                                 x_tg_init_data: str = Header(""),
+                                 barattolo_sessione: str = Cookie("")):
+    """SOLO AMMINISTRATORI: chi e' @username o npub? Non scrive niente:
+    la pagina mostra l'account trovato e chiede conferma."""
+    _solo_amministratori(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    con = db()
+    try:
+        r, perche = trova_account_influencer(con, str(d.get("chi") or "")[:200])
+        if not r:
+            raise HTTPException(404, perche)
+        f = con.execute("SELECT percento, attivo FROM influencer WHERE tg_id=?",
+                        (r["tg_id"],)).fetchone()
+    finally:
+        con.close()
+    return {"account": _account_influencer(r),
+            "gia": ({"percento": float(f["percento"]), "attivo": bool(f["attivo"])}
+                    if f else None)}
+
+
+@app.post("/api/admin/influencer")
+async def influencer_metti_admin(req: Request,
+                                 x_tg_init_data: str = Header(""),
+                                 barattolo_sessione: str = Cookie("")):
+    """SOLO AMMINISTRATORI: rende influencer l'account di `chi` (lo
+    stesso testo cercato: il server lo ritrova, non si fida di un id
+    mandato dalla pagina) con `percento` per parte invitata."""
+    user = _solo_amministratori(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    try:
+        p = round(float(str(d.get("percento") or "").replace(",", ".")), 2)
+    except ValueError:
+        p = 0
+    if not (0 < p <= INFLUENCER_PERCENTO_MAX):
+        raise HTTPException(400, "La percentuale va da 0,01 a "
+                            f"{_fmt_percento(INFLUENCER_PERCENTO_MAX)} (per parte).")
+    con = db()
+    try:
+        r, perche = trova_account_influencer(con, str(d.get("chi") or "")[:200])
+        if not r:
+            raise HTTPException(404, perche)
+        codice = metti_influencer(con, r["tg_id"], p, user["id"], "pannello")
+        con.commit()
+    finally:
+        con.close()
+    return {"ok": True, "account": _account_influencer(r), "percento": p,
+            "link": link_p2p_invito(codice)}
+
+
+@app.post("/api/admin/influencer/{tg_id}/spegni")
+def influencer_spegni_admin(tg_id: int, x_tg_init_data: str = Header(""),
+                            barattolo_sessione: str = Cookie("")):
+    """SOLO AMMINISTRATORI: spegne un influencer. I conti gia' scritti
+    restano, e riaccenderlo tiene i suoi invitati di prima."""
+    user = _solo_amministratori(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        n = togli_influencer(con, tg_id, user["id"], "pannello")
+        con.commit()
+    finally:
+        con.close()
+    if not n:
+        raise HTTPException(404, "Influencer non trovato o già spento")
     return {"ok": True}
 
 
@@ -140026,6 +140240,8 @@ CANCELLA_TOGLI = (
     ("raccolta_segnalazioni", "tg_id"),
     # (30 nov 2026, jj-referral) il ruolo di influencer e i suoi conti
     ("influencer", "tg_id"), ("influencer_mesi", "tg_id"),
+    # (2 dic 2026) la storia dei gesti su di lui dal pannello e dal bot
+    ("influencer_storia", "tg_id"),
 )
 # Le colonne personali di chi COMPRA, svuotate negli ordini chiusi che
 # restano: l'indirizzo, l'email per il corriere, la busta di ritiro, il
