@@ -48742,7 +48742,6 @@ let myClassificaNascosta = false; // «Non mostrarmi in classifica», dal server
    da /api/me. Un server di ieri non manda niente: niente interruttori */
 let recensioniNascondibili = false;
 let myRecMercNascoste = false, myRecP2pNascoste = false;
-let myAnnunciSulProfilo = true;  // «Pubblica i miei annunci anche sul mio profilo Nostr», dal server (di serie si')
 /* IL NOME VERIFICATO SU NOSTR (17 nov 2026, cantiere nip05-utenti): lo
    stato da /api/me (`nip05`), null a leva spenta o con un server di ieri
    = nessuna riga. I FATTI li dice il server (nome, chiave provata,
@@ -51512,7 +51511,7 @@ function renderIdentita(){
      senza aspettare il promemoria settimanale. Vedi collegaNostrFirmato. */
   const btnFirma =
     `<button class="btn ghost" style="margin:0 0 8px" onclick="collegaNostrFirmato()">🔑 Entra anche con Nostr</button>` +
-    sub(`Firmi con bunker, estensione o nsec (mai inviata, resta solo su questo dispositivo): badge, verifica e accesso arrivano insieme, e scegli se i tuoi annunci passano a nome tuo.`);
+    sub(`Firmi con bunker, estensione o nsec (mai inviata, resta solo su questo dispositivo): badge, verifica e accesso arrivano insieme, e i tuoi annunci passano a nome tuo.`);
   /* LA PORTA A MANO DELLA CODA (ott 2026): compare solo quando ci sono
      annunci fermi e l'avvio non e' riuscito a firmarli da solo — cioe'
      senza bunker ne' estensione, tipicamente dopo un ingresso con la
@@ -51530,9 +51529,7 @@ function renderIdentita(){
     : '';
   const btnRitiri = (myNpubVerified && ritiriInAttesa > 0)
     ? `<button class="btn" style="margin:0 0 8px" onclick="firmaCodaAMano('ritiri')">✍️ Togli ${quanti(ritiriInAttesa)} dal tuo profilo Nostr</button>` +
-      sub(myAnnunciSulProfilo
-        ? `Sono ancora sul tuo profilo Nostr: con una tua firma chiediamo ai relay di cancellarli.`
-        : `Hai scelto di tenerli separati: con una tua firma chiediamo ai relay di cancellarli dal tuo profilo Nostr, poi escono col nome di Barattolo.`)
+      sub(`Sono ancora sul tuo profilo Nostr: con una tua firma chiediamo ai relay di cancellarli.`)
     : '';
   const btnCoda = btnPubbl + btnRitiri;
   let nsRiga;
@@ -51589,21 +51586,11 @@ function renderIdentita(){
         ${(mioOk || attivaFoto === 'mia') && myMio.nome ? pillFoto('mia','✏️ Mia') : ''}
         ${pillFoto('nessuna','Nessuna')}</div>`
     + (mioOk ? mioRigaHTML(riga, sub) : '');
-  /* — riga «Pubblica i miei annunci anche sul mio profilo Nostr» (20 ott
-     2026, cantiere nostr-da-telefono): solo con una chiave provata, che
-     e' quando il bivio la usa. Due pillole e la frase che dice cosa
-     succede adesso; il gesto e' setAnnunciSulProfilo. */
-  const pillAnn = (si, nome) =>
-    `<button onclick="setAnnunciSulProfilo(${si})" aria-pressed="${myAnnunciSulProfilo===si}" style="font:inherit;font-size:12.5px;font-weight:700;border:1px solid ${myAnnunciSulProfilo===si?'var(--sats)':'var(--line)'};background:${myAnnunciSulProfilo===si?'var(--sats)':'transparent'};color:${myAnnunciSulProfilo===si?'#fff':'var(--muted)'};border-radius:99px;padding:5px 12px;cursor:pointer">${nome}</button>`;
-  const annRiga = nostrFotoOk
-    ? riga('📣', 'Pubblica i miei annunci anche sul mio profilo Nostr',
-        myAnnunciSulProfilo
-          ? 'Sì: escono firmati da te, sul tuo profilo Nostr.'
-          : 'No: escono col nome di Barattolo, senza legarli alla tua npub.')
-      + `<div style="display:flex;gap:6px;flex-wrap:wrap;margin:-2px 0 8px">
-          ${pillAnn(true, 'Sì')}${pillAnn(false, 'No, tienili separati')}</div>`
-    : '';
-  box.innerHTML = tgRiga + nsRiga + annRiga + nip05RigaHTML(riga, sub) + fotoRiga;
+  /* (la riga «Pubblica i miei annunci anche sul mio profilo Nostr» non
+     c'e' piu': dal 2 dic 2026, cantiere sempre-dal-profilo, chi ha una
+     chiave Nostr provata pubblica sempre dal suo profilo — Andrea: «non
+     devi chiedere». Vedi tutti_sul_proprio_profilo nel server.) */
+  box.innerHTML = tgRiga + nsRiga + nip05RigaHTML(riga, sub) + fotoRiga;
   renderConnettori();
   renderAvvisi();
   renderSpedizioniere();
@@ -51763,58 +51750,6 @@ let fotoInCorso = false;
 /* Il selettore della foto: il server valida la sorgente (esiste
    davvero?) e, se non e' «nessuna», rifa' il francobollo dal social
    scelto e ASPETTA di averlo prima di rispondere. */
-/* «Pubblica i miei annunci anche sul mio profilo Nostr» (20 ott 2026,
-   cantiere nostr-da-telefono, decisione di Andrea). Con «no» il server
-   accoda la cancellazione di quel che e' gia' sul suo profilo — UNA
-   firma per tutti — e la coda qui sotto prova a firmarla subito, se c'e'
-   una strada automatica; se no aspetta, e il Profilo la mostra. Il
-   toast dice onesto quel che la NIP-09 e'. `daCollegamento`: la domanda
-   del collegamento, che la coda la svuota da se'. */
-async function setAnnunciSulProfilo(si, daCollegamento){
-  haptic();
-  if (DEMO) { toast('In demo i tuoi annunci non escono su Nostr 🙂'); return false; }
-  if (si === myAnnunciSulProfilo && !daCollegamento) return true;
-  let d;
-  try {
-    const r = await fetch(`${API_BASE}/me/nostr/annunci-sul-profilo`,
-      {method:'POST', headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
-       body: JSON.stringify({si})});
-    d = await r.json().catch(()=>({}));
-    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return false; }
-  } catch(e) { toast('Rete assente: riprova'); return false; }
-  myAnnunciSulProfilo = !!d.si;
-  renderIdentita();
-  if (!d.si && d.da_ritirare)
-    toast('Chiediamo ai relay di cancellarli, ma alcuni potrebbero tenerne una copia. Serve una tua firma, una sola.', 9000);
-  else
-    toast(d.si ? '📣 I tuoi annunci escono sul tuo profilo Nostr'
-               : '📣 I tuoi annunci escono col nome di Barattolo', 4000);
-  if (!daCollegamento) svuotaFirmeNostr().catch(()=>{});
-  return true;
-}
-/* La domanda del collegamento: true (si'), false (no), null (foglio
-   chiuso senza rispondere). Il foglio di casa non avvisa chi l'ha
-   aperto quando lo si chiude dal fondo, quindi lo si guarda. */
-function domandaAnnunciSulProfilo(){
-  return new Promise(fatto => {
-    let detta = false;
-    const di = v => { if (!detta) { detta = true; fatto(v); } };
-    chiediConferma({
-      titolo: '📣 I tuoi annunci anche sul tuo profilo Nostr?',
-      corpo: 'Sì: escono firmati da te, e li vede chi ti segue su Nostr. '
-           + 'No: escono col nome di Barattolo, senza legarli alla tua npub. '
-           + 'Puoi cambiarlo dal Profilo.',
-      etichetta: 'Sì, anche sul mio profilo',
-      poi: () => di(true),
-      altra: {etichetta: 'No, tienili separati', poi: () => di(false)}});
-    const guarda = setInterval(() => {
-      if (el('confermaSheet')?.classList.contains('open')) return;
-      clearInterval(guarda);
-      setTimeout(() => di(null), 0);
-    }, 400);
-  });
-}
-
 async function setFotoScelta(scelta){
   haptic();
   if (DEMO) { toast('In demo non ci sono foto vere 🙂'); return; }
@@ -70394,11 +70329,9 @@ async function eseguiCollegamentoFirmato(f){
      nessun bottone/passo in piu' da mostrare (set 2026, decisione di
      Andrea — «non metterli, li firma gia'»). */
   await firmaEConsegnaNip85(f, true);
-  /* LA DOMANDA, PRIMA DELLA CODA (20 ott 2026, cantiere nostr-da-
-     telefono): la coda qui sotto mette gli annunci sul SUO profilo, e
-     prima di farlo si chiede. Chi chiude il foglio senza rispondere
-     resta sul «si'» di serie, cambiabile dal Profilo. */
-  if (await domandaAnnunciSulProfilo() === false) await setAnnunciSulProfilo(false, true);
+  /* (la domanda «I tuoi annunci anche sul tuo profilo Nostr?» qui c'era
+     dal 20 ott; dal 2 dic 2026, cantiere sempre-dal-profilo, non si
+     chiede piu': la coda li mette sul SUO profilo e basta) */
   await svuotaFirmeNostr(f);   // stessa firma, subito: non aspetta l'orologio
   await loadListings(); renderGrid();
   /* dopo un'unione il profilo e' cambiato tutto (affari, punti, negozio):
@@ -129164,7 +129097,6 @@ async function avvia(){
     recensioniNascondibili = me.recensioni_nascondibili === true;
     myRecMercNascoste = !!me.recensioni_mercatino_nascoste;
     myRecP2pNascoste = !!me.recensioni_p2p_nascoste;
-    myAnnunciSulProfilo = me.annunci_su_profilo_nostr == null ? true : !!me.annunci_su_profilo_nostr;
     myNip05 = (me.nip05 && typeof me.nip05 === 'object') ? me.nip05 : null;
     myAffari = (me.vendite_ok || 0) + (me.acquisti_ok || 0);
     myTitoli = me.titoli || []; myTitolo = me.titolo || '';
