@@ -1369,3 +1369,32 @@ prova: un ordine piccolo comprato da Andrea a Alan, annullato da Alan:
 i sats devono tornare nel wallet senza commissioni.
 
 Fatti i quattro passi e vista la prova, questa voce si cancella.
+
+## 39. «Fai un'offerta» nel P2P: la prova in produzione coi due account moderatori (3 dic 2026, cantiere fai-offerta-p2p; Andrea: «fai un'offerta, simile al mercatino»)
+
+**Niente da scrivere nel config**: le due leve sono di serie accesa e
+chiusa ai soli moderatori (`P2P_FAI_OFFERTA`, `P2P_FAI_OFFERTA_SOLO_ADMIN`),
+e arrivano con la promozione. Si guardano nel pannello «⚙️ Stato delle
+leve». Finché la porticina è chiusa si offre solo fra moderatori.
+
+La prova (DOPO la promozione), dal tuo account e da quello di Alan:
+1. Lightning: Alan pubblica un Vendi BTC a mercato, premio 4%, da 10 a
+   50 €. Tu apri l'ordine dal libro: nel piede, al posto di «Annulla»,
+   c'è «Fai un'offerta». Scegli 2% e tocca «💰 Offri».
+2. Ad Alan arriva il messaggio del bot; sulla pagina del suo ordine il
+   riquadro con «Accetta», «Rifiuta», «Un'altra cifra». Alan tocca
+   «Un'altra cifra»: «3,5» non passa (solo interi), «3» sì. A te arriva
+   la controproposta, con gli stessi tre tasti.
+3. Tu accetti. Alan apre Barattolo: il suo ordine si annulla e torna nel
+   libro al nuovo premio, con un numero nuovo. A te arriva «✅ Offerta
+   accettata!» col tasto che apre il nuovo ordine.
+4. Per 10 minuti l'ordine è tuo: da un terzo account (o da quello di Sam)
+   deve dire «riservato… torna libero alle HH:MM». Tu lo prendi.
+5. On-chain: lo stesso su un ordine on-chain a mercato. Qui al tuo «sì»
+   (o a quello di Alan) il premio cambia subito, senza annullare.
+
+Se l'ordine Lightning non si rifà, da «Info P2P» tocca «🩺 Copia la
+diagnosi» e incollala nel thread.
+
+Andata bene, si apre a tutti con UNA riga nel config del VPS e il riavvio:
+`P2P_FAI_OFFERTA_SOLO_ADMIN = False`. Fatta, questa voce si cancella.

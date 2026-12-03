@@ -5911,6 +5911,11 @@
   .p2p-accesso{color:var(--ink-soft);font-weight:700;font-size:11.5px;padding:5px 8px}
   .p2p-veto{background:rgba(255,138,0,.12);color:var(--ink);font-weight:700;
     font-size:13px;line-height:1.4;margin-bottom:10px}
+  /* «FAI UN'OFFERTA» NEL P2P (3 dic 2026, fai-offerta-p2p): il riquadro
+     delle offerte sull'ordine, coi tre tasti in fila */
+  .p2p-offerta{background:rgba(255,138,0,.10);color:var(--ink);font-weight:600;
+    font-size:13.5px;line-height:1.45;margin-bottom:10px}
+  .p2p-offerta-tasti{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
   .p2p-accesso-scelte{display:flex;flex-wrap:wrap;gap:8px}
   .p2p-accesso-chip{font:inherit;font-weight:800;font-size:13px;padding:8px 12px;
     border-radius:999px;border:2px solid var(--chip-bg);background:var(--chip-bg);
@@ -20040,6 +20045,32 @@ document.getElementById('cartello')?.remove();</script>
     <button class="btn orange" style="margin-top:12px" onclick="inviaOfferta(this)">💰 Offri</button>
   </div>
 
+  <!-- ============ SHEET «FAI UN'OFFERTA» NEL P2P (3 dic 2026) ============
+       Il gemello di #offertaSheet per il PREMIO di un ordine P2P (cantiere
+       fai-offerta-p2p, Andrea: «mantenere lo stesso stile e grafica»):
+       stessa testata, stesse pillole, stesso campo, stesso «💰 Offri». La
+       cifra e' un premio INTERO in % (Mostro non ne porta altri), quindi
+       niente toggle €/₿. Lo riempie `apriOffertaP2P`; chiude con
+       navIndietro(), il patto del motore di navigazione. -->
+  <div class="sheet" id="p2pOffertaSheet" role="dialog" aria-modal="true"
+       aria-labelledby="p2pOffTitolo">
+    <div class="grab"></div>
+    <div class="sheet-testa">
+      <h3 id="p2pOffTitolo">💰 Fai un'offerta</h3>
+      <button type="button" class="pacco-x" onclick="navIndietro()"
+              title="Chiudi" aria-label="Chiudi">✕</button>
+    </div>
+    <div id="p2pOffTestata" style="margin-bottom:10px;font-size:14px;line-height:1.5"></div>
+    <div class="consegna-scelta" id="p2pOffChips" style="margin:0 0 10px"></div>
+    <div class="field" style="display:flex;gap:10px;align-items:center">
+      <input id="p2pOffPremio" inputmode="numeric" autocomplete="off" placeholder="Il tuo premio"
+             style="flex:1" oninput="premioOffertaScrittoP2P()">
+      <span style="font-weight:800;color:var(--muted)">%</span>
+    </div>
+    <div id="p2pOffRiga" style="font-size:13px;font-weight:700;margin-top:8px;min-height:18px"></div>
+    <button class="btn orange" style="margin-top:12px" id="p2pOffInvia" onclick="inviaOffertaP2P(this)">💰 Offri</button>
+  </div>
+
   <!-- ============ SHEET MANCIA AL VENDITORE (14 nov 2026) ============
        Due passi in un foglio solo. LA SCELTA: quanto al venditore
        (pillole + cifra libera) e, sotto, lo zap facoltativo a Barattolo,
@@ -33945,6 +33976,8 @@ setInterval(() => {
   try { if (typeof battitoParacaduteP2P === 'function') battitoParacaduteP2P(); } catch(e) {}
   /* ...e la ripubblica dei miei ordini scaduti (16 nov 2026): stessa cadenza */
   try { if (typeof battitoRipubblicaP2P === 'function') battitoRipubblicaP2P(); } catch(e) {}
+  /* ...e le offerte sul premio, fatte e ricevute (3 dic 2026, fai-offerta-p2p) */
+  try { if (typeof battitoOfferteP2P === 'function') battitoOfferteP2P(); } catch(e) {}
   /* ...e le domande di chi compra a cifra diversa dai miei ordini fissi (24 nov 2026) */
   try { if (typeof battitoChiesteP2P === 'function') battitoChiesteP2P(); } catch(e) {}
   /* ...e col libro davanti, gli ordini usciti col paracadute (una volta al minuto) */
@@ -43030,6 +43063,7 @@ function closeSheet(){
   el('distintiviSheet').classList.remove('open');
   el('serieClassificaSheet').classList.remove('open');
   el('offertaSheet').classList.remove('open');
+  el('p2pOffertaSheet')?.classList.remove('open');   /* «Fai un'offerta» nel P2P (3 dic 2026) */
   el('manciaSheet').classList.remove('open');
   el('comunitaSheet').classList.remove('open');
   /* le raccolte (17 nov 2026): i tre fogli, e i battiti che aspettano
@@ -81068,6 +81102,8 @@ let myP2PUsdt = false;
    `p2p_resto_intervallo` di /api/me, la leva P2P_RESTO_INTERVALLO con la
    sua porticina. Vedi «IL RESTO DELL'INTERVALLO TORNA NEL LIBRO». */
 let myP2PResto = false;
+/* «Fai un'offerta» nel P2P (3 dic 2026): `p2p_fai_offerta` di /api/me */
+let myP2POfferta = false;
 /* ...e gli ordini P2P in franchi svizzeri (14 nov 2026, cantiere p2p-chf):
    `p2p_chf` di /api/me. Vedi il blocco «I FRANCHI SVIZZERI». */
 let myP2PChf = false;
@@ -82500,7 +82536,8 @@ function apriOnchainP2P(id, modo){
          2026, regole-sulla-card; Andrea: «quando io clicco sulla card, deve
          essere informato subito chi la prende»): a chi compra */
       + (vendeLui && typeof rigaTempoPagareDettP2P === 'function' ? rigaTempoPagareDettP2P(o, false, true) : ''),
-    testata: ''
+    /* le mie offerte su quest'ordine, in cima (3 dic 2026, fai-offerta-p2p) */
+    testata: '' + (typeof riquadroOfferteP2P === 'function' ? riquadroOfferteP2P(String(o.ordine || ''), false) : '')
       /* BARATTOZON IN «COMPRA BTC» COME IL DETTAGLIO DI LIGHTNING (18 nov
          2026, cantiere barattozon-oc-carta, Andrea: «deve essere uguale al
          lighting»): in cima l'insegna del metodo, la cifra la dice il
@@ -82582,7 +82619,12 @@ function apriOnchainP2P(id, modo){
     reteLn: conTasti && (p2pOcPresaRete[o.id] || {}).rete === 'ln',
     poi: () => bzC ? void setTimeout(() => apriPayCodeBzOcP2P(Number(o.id)), 350)
       : intOc && !sceltoOc ? void setTimeout(() => apriQuantoP2P('oc-' + Number(o.id)), 350)
-      : prendiOnchainP2P(Number(o.id))});
+      : prendiOnchainP2P(Number(o.id)),
+    /* «FAI UN'OFFERTA» AL POSTO DI «ANNULLA», come nel dettaglio di
+       Lightning (3 dic 2026, fai-offerta-p2p): e' il ripensamento del
+       foglio, che si chiude e poi apre il foglio dell'offerta */
+    ...((typeof offribileOcP2P === 'function' && offribileOcP2P(o))
+      ? {indietro: 'Fai un\'offerta', poiNo: () => offertaDaOnchainP2P(o)} : {})});
 }
 
 /* ══ BARATTOZON IN «COMPRA BTC», LA PRESA ON-CHAIN (17 nov 2026 sera,
@@ -84439,7 +84481,11 @@ async function renderP2POnchain(){
     const bozzaV = bozza && bozza.dataset.ordine === o.ordine ? bozza.value : null;
     /* ...e l'indirizzo del rimborso che si sta scrivendo (17 nov 2026) */
     const rimbV = (el('ocP2pRimbValore') || {}).value || '';
+    /* le offerte ricevute sul mio ordine on-chain nel libro (3 dic 2026) */
+    const offOc = (o.stato === 'pending' && typeof riquadroOfferteP2P === 'function')
+      ? riquadroOfferteP2P(String(o.ordine || ''), true) : '';
     box.innerHTML = schedaOnchainP2P(o);
+    if (offOc) box.insertAdjacentHTML('afterbegin', offOc);
     segnaSchedeP2P(Array.from(box.childNodes));
     aggiornaSchedeP2P('p2pOnchainCorpo');
     if (bozzaV !== null && el('p2pOcRecCommento')) el('p2pOcRecCommento').value = bozzaV;
@@ -102301,6 +102347,11 @@ function apriDettaglioP2P(id){
     chiediPossoPrendereP2P([id]).then(n => {
       if (n && p2pDettOrdine === id && el('p2pDettSheet').classList.contains('open')) renderDettaglioP2P();
     }).catch(() => {});
+  /* ...e le offerte sul premio, fresche (3 dic 2026, fai-offerta-p2p) */
+  if (typeof chiediOfferteP2P === 'function' && myP2POfferta)
+    chiediOfferteP2P().then(c => {
+      if (c && p2pDettOrdine === id && el('p2pDettSheet').classList.contains('open')) renderDettaglioP2P();
+    }).catch(() => {});
 }
 /* IL DETTAGLIO RIAPERTO DALLA CRONOLOGIA (6 ott 2026): l'indietro dal
    negozio di chi ha pubblicato. Se in memoria c'e' ancora lui, si riapre
@@ -102505,6 +102556,8 @@ function renderDettaglioP2P(){
     (typeof bottoniCondividiP2P === 'function' ? bottoniCondividiP2P(o.id) : '') +
     /* IL «NO» DEL SERVER, sopra i bottoni (10 ott 2026, reputazione-p2p):
        il filtro di chi ha pubblicato o il limite delle prese, con la frase */
+    /* le offerte sul premio di quest'ordine (3 dic 2026, fai-offerta-p2p) */
+    (typeof riquadroOfferteP2P === 'function' ? riquadroOfferteP2P(o.id, !!tuo) : '') +
     (tuo || typeof avvisoVetoP2P !== 'function' ? '' : avvisoVetoP2P(o.id)) +
     /* CHI STA PRENDENDO (16 ott 2026, piu' account): il volto
        dell'account attivo sopra il bottone */
@@ -102542,7 +102595,12 @@ function renderDettaglioP2P(){
           + (p2pDettOnchain === o.id ? '✓' : '₿') + ' Ricevi on-chain</button>'
         : '') +
       '<div class="foglio-piede">' +
-      '<button type="button" class="btn ghost" onclick="navIndietro()">Annulla</button>' +
+      /* «FAI UN'OFFERTA» AL POSTO DI «ANNULLA» (3 dic 2026, fai-offerta-p2p,
+         Andrea: come accanto ad «Acquista» nel mercatino): solo dove il
+         server ha detto che si puo'; per chiudere resta la ✕ in alto */
+      ((typeof offribileP2P === 'function' && offribileP2P(o.id))
+        ? '<button type="button" class="btn ghost" onclick="offertaDaDettaglioP2P()">Fai un\'offerta</button>'
+        : '<button type="button" class="btn ghost" onclick="navIndietro()">Annulla</button>') +
       '<button type="button" class="btn ' + (daScegliere ? 'orange' : compro ? 'primary p2p-ico-3d' : 'rosso p2p-ico-3d')
         + '" id="p2pDettVai"' +
         /* spento quando il server ha detto di no (10 ott 2026): la frase
@@ -104712,6 +104770,9 @@ function renderOrdineP2P(){
     /* IL «CONDIVIDI» DEL PROPRIO ORDINE (10 ott 2026): finche' e' nel
        libro, sopra «✕ Annulla l'ordine» — prima il gesto che lo fa
        conoscere, poi quello che lo toglie */
+    /* le offerte ricevute sul mio ordine nel libro (3 dic 2026, fai-offerta-p2p) */
+    (o.mio && o.stato === 'pubblicato' && typeof riquadroOfferteP2P === 'function'
+      ? riquadroOfferteP2P(o.id, true) : '') +
     (typeof condividiMioP2P === 'function' ? condividiMioP2P(o) : '') +
     riquadroRecensioneP2P(o, rec) +
     secondarie.map(a => (typeof preseChiuseP2P === 'function' && preseChiuseP2P() && SECONDARI_CHIUSI_P2P[a])
@@ -109392,6 +109453,11 @@ function fraseVetoP2P(v, rep){
      piu' tardi», l'ordine se n'e' andato */
   if (v.motivo === 'paracadute')
     return 'Quest\'ordine non è più disponibile: chi l\'ha pubblicato aveva scelto di ritirarlo se il prezzo di BTC si muoveva troppo.';
+  /* LA RISERVA DOPO UN'OFFERTA ACCETTATA (3 dic 2026, fai-offerta-p2p) */
+  if (v.motivo === 'riservato')
+    return 'Quest\'ordine è riservato per qualche minuto a chi ha fatto un\'offerta accettata'
+      + (v.fino > 0 && typeof oraOffertaP2P === 'function' ? ': torna libero alle ' + oraOffertaP2P(v.fino) : '')
+      + '.';
   return 'Quest\'ordine non si può prendere adesso.';
 }
 function vetoPresaP2P(id){
@@ -109426,6 +109492,8 @@ function prendiPrendibiliP2P(d, ids){
     p2pPrendibili[id] = {ok: !!v.ok, motivo: String(v.motivo || ''), soglia: sogliaFiltroP2P(v.soglia)};
     /* ...e fino a quando chi ha pubblicato e' in pausa (12 ott 2026) */
     if (Number(v.fino) > 0) p2pPrendibili[id].fino = Math.floor(Number(v.fino));
+    /* ...e se gli si puo' fare un'offerta (3 dic 2026, fai-offerta-p2p) */
+    if (v.offerta === true) p2pPrendibili[id].offerta = true;
     n++;
   }
   return n;
@@ -124876,6 +124944,401 @@ function battitoRipubblicaP2P(forza){
   return true;
 }
 /* ============ fine della ripubblica che chiede ============ */
+/* ============ «FAI UN'OFFERTA» NEL P2P (3 dic 2026, cantiere fai-offerta-p2p) ============
+   L'idea di Andrea: sull'ordine a prezzo di mercato di un altro si propone
+   un PREMIO, intero, invece di trattare su Telegram. Lo stesso tasto e lo
+   stesso foglio del mercatino («Fai un'offerta», «💰 Offri»), al posto di
+   «Annulla» nel piede del dettaglio, e nella presa on-chain. Chi ha
+   pubblicato risponde dal riquadro sul suo ordine: Accetta, Rifiuta o
+   un'altra cifra (e cosi' chi ha offerto, alla controproposta).
+   SU MOSTRO IL PREMIO NON SI CAMBIA: al «si'» QUESTO TELEFONO (quello di
+   chi ha pubblicato, con la riga e le chiavi) annulla l'ordine e lo rifa'
+   uguale al premio nuovo con la strada della ripubblica
+   (`pubblicaDaSoloP2P`), poi dice al server il nome del nuovo, che lo
+   riserva a chi ha offerto per dieci minuti. On-chain lo cambia il server.
+   Il giudice di «si puo' offrire?» e' il server (`offerta` nella risposta
+   di «posso prendere?»); qui si chiede e si disegna. Leva `p2p_fai_offerta`
+   di /api/me, per ora solo ai moderatori. */
+let p2pMieOfferte = [];
+let p2pOfferteBattito = 0;
+const P2P_OFFERTE_OGNI_MS = 60000;
+let p2pOffertaFoglio = null;
+let p2pOffertaRifacendo = {};
+const P2P_OFFERTE_VIVE = ['aperta', 'accettata', 'in_corso'];
+/* PURA: «3%», «−2%» */
+function pctOffertaP2P(n){
+  n = Math.round(Number(n) || 0);
+  return (n < 0 ? '−' : '') + Math.abs(n) + '%';
+}
+/* PURA: il premio scritto nel campo come intero fra −MAX e +MAX, o null
+   (un decimale no: Mostro porta il premio intero) */
+function premioOffertaP2P(v){
+  const s = String(v == null ? '' : v).replace('%', '').replace('−', '-').trim();
+  if (!/^[+-]?\d{1,3}$/.test(s)) return null;
+  const n = parseInt(s, 10);
+  return (n >= -P2P_PREMIO_MAX && n <= P2P_PREMIO_MAX) ? n : null;
+}
+function simboloOffertaP2P(fiat){
+  const f = String(fiat || '').toUpperCase();
+  return f === 'CHF' ? 'CHF' : f === 'USDT' ? 'USDT' : '€';
+}
+/* PURA: chi scrive la cifra vende i sats? `lato` e' il `k` del libro, dal
+   verso di chi ha pubblicato: su un «buy» vende chi PRENDE */
+function vendeChiScriveP2P(lato, sono){
+  return sono === 'maker' ? lato === 'sell' : lato === 'buy';
+}
+/* PURA: la riga sotto il campo, «Su 100 € dai sats per 97 € invece di
+   98 €»: chi vende consegna l'importo meno il premio (vedi «IL VERSO» in
+   Architettura), chi compra riceve lo stesso conto dall'altra parte */
+function rigaEffettoOffertaP2P(p, rif, vende, sim){
+  if (p === null || p === undefined || p === rif) return '';
+  const cifra = x => String(100 - x).replace('.', ',') + ' ' + sim;
+  return 'Su 100 ' + sim + (vende ? ' dai' : ' ricevi') + ' sats per ' + cifra(p)
+    + ' invece di ' + cifra(rif) + '.';
+}
+function oraOffertaP2P(t){
+  try { return new Date(Number(t) * 1000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}); }
+  catch(e) { return ''; }
+}
+function offerteSuOrdineP2P(id){
+  return (p2pMieOfferte || []).filter(f => f && id && (f.ordine === id || f.nuovo === id));
+}
+function offertaVivaMiaP2P(id){
+  return offerteSuOrdineP2P(id).find(f => f.sono === 'chi' && f.ordine === id
+                                         && P2P_OFFERTE_VIVE.includes(f.stato)) || null;
+}
+/* il tasto nel piede: la leva, il «si'» del server, e nessuna mia offerta
+   gia' viva su quest'ordine (quella la dice il riquadro) */
+function offribileP2P(id){
+  if (DEMO || VETRINA || !myTgId || !myP2POfferta) return false;
+  const v = typeof p2pPrendibili !== 'undefined' ? p2pPrendibili[id] : null;
+  return !!(v && v.offerta) && !offertaVivaMiaP2P(id);
+}
+/* ...e on-chain, dove la presa non chiede «posso prendere?»: a prezzo di
+   mercato, non Barattozon e non in moneta. L'ultima parola e' del server */
+function offribileOcP2P(o){
+  if (DEMO || VETRINA || !myTgId || !myP2POfferta || !o || !o.mercato) return false;
+  if (typeof tabacchinoP2P === 'function' && tabacchinoP2P(o.metodi || [])) return false;
+  if (typeof coinP2P === 'function' && coinP2P(o)) return false;
+  return !offertaVivaMiaP2P(String(o.ordine || ''));
+}
+async function chiediOfferteP2P(){
+  if (DEMO || VETRINA || !myTgId || !myP2POfferta) return false;
+  try {
+    const r = await fetch(`${API_BASE}/p2p/offerte`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'});
+    if (!r.ok) return false;
+    const d = await r.json();
+    const nuove = (d && d.attivo === true && Array.isArray(d.offerte)) ? d.offerte : [];
+    const cambiato = JSON.stringify(nuove) !== JSON.stringify(p2pMieOfferte);
+    p2pMieOfferte = nuove;
+    return cambiato;
+  } catch(e) { return false; }
+}
+async function gestoOffertaP2P(id, gesto, extra){
+  try {
+    const r = await fetch(`${API_BASE}/p2p/offerta/${Number(id)}`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify(Object.assign({gesto: gesto}, extra || {}))});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) return {ok: false, errore: String((d && d.detail) || 'Non è andata: riprova')};
+    return {ok: true, offerta: d.offerta};
+  } catch(e) { return {ok: false, errore: 'Rete assente: riprova'}; }
+}
+/* ridisegna dove l'offerta si vede: il dettaglio del libro, la pagina del
+   mio ordine, la scheda on-chain */
+function ridisegnaOfferteP2P(){
+  try {
+    const v = typeof vistaAttivaP2P === 'function' ? vistaAttivaP2P() : '';
+    if (el('p2pDettSheet')?.classList.contains('open') && typeof renderDettaglioP2P === 'function') renderDettaglioP2P();
+    if (p2pOrdineAperto && v === 'view-p2pordine' && typeof renderOrdineP2P === 'function') renderOrdineP2P();
+    if (p2pOnchainAperto && v === 'view-p2ponchain' && typeof renderP2POnchain === 'function') renderP2POnchain();
+  } catch(e) {}
+}
+/* IL BATTITO, nell'interval unico dell'app: una volta al minuto, a pagina
+   in vista e a leva accesa. Dopo la risposta, gli ordini da rifare (il
+   «si'» di chi ha offerto alla mia controproposta) */
+function battitoOfferteP2P(forza){
+  const adesso = Date.now();
+  if (!forza && adesso - p2pOfferteBattito < P2P_OFFERTE_OGNI_MS) return false;
+  if (DEMO || VETRINA || !myTgId || !myP2POfferta) return false;
+  if (document.visibilityState === 'hidden') return false;
+  p2pOfferteBattito = adesso;
+  chiediOfferteP2P().then(cambiato => {
+    if (cambiato) ridisegnaOfferteP2P();
+    rifaiAccettateP2P();
+  }).catch(() => {});
+  return true;
+}
+function rifaiAccettateP2P(){
+  const adesso = Math.floor(Date.now() / 1000);
+  for (const f of p2pMieOfferte || []) {
+    if (!f || f.sono !== 'maker' || f.onchain) continue;
+    const vecchio = f.stato === 'in_corso' && adesso - (Number(f.aggiornato) || 0) > 300;
+    if (f.stato !== 'accettata' && !vecchio) continue;
+    const o = ordiniP2P()[f.ordine];
+    if (o && o.mio && !o.soloVista) rifaiPerOffertaP2P(f, true);
+  }
+}
+/* IL RIQUADRO SULL'ORDINE: le offerte che lo riguardano, dal mio verso.
+   `tuo`: l'ho pubblicato io. Vuoto se non c'e' niente da dire. */
+function riquadroOfferteP2P(id, tuo){
+  if (!myP2POfferta || !id) return '';
+  const adesso = Math.floor(Date.now() / 1000);
+  const righe = [];
+  const tasti = f => '<div class="p2p-offerta-tasti">'
+    + '<button type="button" class="btn orange mini" onclick="rispondiOffertaP2P(this,' + Number(f.id) + ',\'accetta\')">Accetta</button>'
+    + '<button type="button" class="btn ghost mini" onclick="rispondiOffertaP2P(this,' + Number(f.id) + ',\'rifiuta\')">Rifiuta</button>'
+    + '<button type="button" class="btn ghost mini" onclick="controOffertaP2P(' + Number(f.id) + ')">Un\'altra cifra</button></div>';
+  for (const f of offerteSuOrdineP2P(id)) {
+    const nome = esc(f.nome || (tuo ? 'Chi ha offerto' : 'Chi ha pubblicato'));
+    const p = '<b>' + pctOffertaP2P(f.premio) + '</b>';
+    if (tuo && f.sono === 'maker') {
+      if (f.stato === 'aperta' && f.tocca_a_me && f.ordine === id)
+        righe.push('💰 <b>' + nome + ' offre il ' + pctOffertaP2P(f.premio) + '</b> (il tuo ordine è al '
+          + pctOffertaP2P(f.premio_ordine) + ').' + tasti(f));
+      else if (f.stato === 'aperta' && f.ordine === id)
+        righe.push('Hai proposto il ' + p + ' a ' + nome + ': aspetti la risposta.');
+      else if ((f.stato === 'accettata' || f.stato === 'in_corso') && f.ordine === id)
+        righe.push('✅ Accettata al ' + p + ': il tuo ordine si sta rifacendo.'
+          + (ordiniP2P()[id] && ordiniP2P()[id].mio ? ''
+             : '<div class="hint">Aprilo dal telefono da cui l\'hai pubblicato.</div>'));
+      else if (f.stato === 'rifatta' && f.nuovo === id && f.riservato_fino > adesso)
+        righe.push('Riservato a ' + nome + ' fino alle ' + oraOffertaP2P(f.riservato_fino)
+          + ' (premio ' + pctOffertaP2P(f.premio) + ').');
+    } else if (!tuo && f.sono === 'chi') {
+      if (f.stato === 'aperta' && f.tocca_a_me && f.ordine === id)
+        righe.push('💰 <b>' + nome + ' ti propone il ' + pctOffertaP2P(f.premio) + '</b>.' + tasti(f));
+      else if (f.stato === 'aperta' && f.ordine === id)
+        righe.push('💰 Hai offerto il ' + p + ': aspetti la risposta di ' + nome + '.'
+          + '<div class="p2p-offerta-tasti"><button type="button" class="btn ghost mini" onclick="rispondiOffertaP2P(this,'
+          + Number(f.id) + ',\'ritira\')">Ritira l\'offerta</button></div>');
+      else if ((f.stato === 'accettata' || f.stato === 'in_corso') && f.ordine === id)
+        righe.push('✅ Offerta accettata al ' + p + ': ' + nome + ' sta rifacendo l\'ordine.');
+      else if (f.stato === 'rifatta' && f.nuovo === id && f.riservato_fino > adesso)
+        righe.push('✅ Offerta accettata: il premio è ' + p + ' e l\'ordine è riservato a te fino alle '
+          + oraOffertaP2P(f.riservato_fino) + '.');
+      else if (f.stato === 'rifiutata' && f.ordine === id)
+        righe.push('Offerta rifiutata: ' + nome + ' ha detto no al ' + p + '.');
+      else if (f.stato === 'scaduta' && f.ordine === id)
+        righe.push('La tua offerta del ' + p + ' è scaduta senza risposta.');
+      else if (f.stato === 'fallita' && f.ordine === id)
+        righe.push('L\'ordine non si è potuto rifare al ' + p + '.');
+    }
+  }
+  return righe.length
+    ? righe.map(r => '<div class="p2p-box p2p-offerta">' + r + '</div>').join('') : '';
+}
+/* chiude il foglio da cui si arriva (il dettaglio, la presa on-chain) e
+   poi fa `poi`: due fogli non si aprono uno sull'altro */
+function dopoFoglioOffertaP2P(poi){
+  const sopra = el('confermaSheet')?.classList.contains('open') || el('p2pDettSheet')?.classList.contains('open');
+  if (sopra) { navIndietro(); setTimeout(poi, 350); } else poi();
+}
+async function rispondiOffertaP2P(btn, id, gesto){
+  haptic();
+  const f = (p2pMieOfferte || []).find(x => x && Number(x.id) === Number(id));
+  if (btn) btn.disabled = true;
+  const r = await gestoOffertaP2P(id, gesto);
+  if (btn) btn.disabled = false;
+  if (!r.ok) { toast('⚠️ ' + r.errore, 5000); chiediOfferteP2P().then(ridisegnaOfferteP2P); return; }
+  const g = r.offerta || {};
+  if (gesto === 'rifiuta') toast('Offerta rifiutata', 3000);
+  else if (gesto === 'ritira') toast('Offerta ritirata', 3000);
+  else if (gesto === 'accetta' && g.stato === 'rifatta')
+    toast('✅ Fatto: premio al ' + pctOffertaP2P(g.premio) + ', per 10 minuti l\'ordine è riservato', 6000);
+  else if (gesto === 'accetta' && g.sono === 'chi')
+    toast('✅ Accettata: ' + (g.nome || 'chi ha pubblicato') + ' rifà l\'ordine al ' + pctOffertaP2P(g.premio)
+      + ' e ti arriva un avviso', 6000);
+  await chiediOfferteP2P();
+  if (el('confermaSheet')?.classList.contains('open')) navIndietro();
+  ridisegnaOfferteP2P();
+  /* il mio «si'» su Lightning: l'ordine lo rifa' questo telefono, adesso */
+  if (gesto === 'accetta' && g.stato === 'accettata' && g.sono === 'maker')
+    rifaiPerOffertaP2P(Object.assign({}, f || {}, g));
+}
+function controOffertaP2P(id){
+  haptic();
+  const f = (p2pMieOfferte || []).find(x => x && Number(x.id) === Number(id));
+  if (!f) return;
+  dopoFoglioOffertaP2P(() => apriOffertaP2P({ordine: f.ordine, offerta: f.id, rif: f.premio,
+    lato: f.lato, sono: f.sono, nome: f.nome, euro: f.euro, onchain: f.onchain,
+    sim: /CHF$/.test(f.euro || '') ? 'CHF' : /USDT$/.test(f.euro || '') ? 'USDT' : '€'}));
+}
+/* dal piede del dettaglio Lightning */
+function offertaDaDettaglioP2P(){
+  haptic();
+  const id = p2pDettOrdine, riga = rigaLibroP2P(id);
+  if (!riga) return;
+  const sim = simboloOffertaP2P(riga.fiat);
+  const euro = riga.euroMax ? 'da ' + fmtEur(riga.euro) + ' a ' + fmtEur(riga.euroMax) + ' ' + sim
+    : fmtEur(riga.euro) + ' ' + sim;
+  const faccia = (typeof p2pFacce !== 'undefined' && p2pFacce[id]) || {};
+  dopoFoglioOffertaP2P(() => apriOffertaP2P({ordine: id, offerta: 0,
+    rif: Math.round(Number(riga.premium) || 0), lato: riga.lato, sono: 'chi',
+    nome: faccia.nome || '', euro: euro, sim: sim, daDettaglio: true}));
+}
+/* ...e dalla presa on-chain (il «ripensamento» del foglio di conferma) */
+function offertaDaOnchainP2P(o){
+  const sim = simboloOffertaP2P(o.fiat);
+  const euro = Number(o.euro_min) > 0 && Number(o.euro_min) < Number(o.euro)
+    ? 'da ' + fmtEur(o.euro_min) + ' a ' + fmtEur(o.euro) + ' ' + sim : fmtEur(o.euro) + ' ' + sim;
+  apriOffertaP2P({ordine: String(o.ordine || ''), offerta: 0,
+    rif: Math.round(Number(o.premio) || 0), lato: o.lato, sono: 'chi',
+    nome: o.nome || '', euro: euro, sim: sim, onchain: true});
+}
+/* IL FOGLIO, gemello di #offertaSheet: testata, pillole, campo, riga, Offri */
+function apriOffertaP2P(c){
+  if (!c || !c.ordine) return;
+  p2pOffertaFoglio = c;
+  const vende = vendeChiScriveP2P(c.lato, c.sono);
+  const compraBtc = c.lato === 'buy';
+  const chi = esc(c.nome || (c.sono === 'chi' ? 'Chi l\'ha pubblicato' : 'Chi ha offerto'));
+  el('p2pOffTestata').innerHTML = (c.sono === 'chi'
+      ? chi + (compraBtc ? ' compra BTC' : ' vende BTC') + (c.euro ? ' · ' + esc(c.euro) : '')
+      : 'Il tuo ordine' + (c.euro ? ' · ' + esc(c.euro) : ''))
+    + '<br>' + (c.offerta ? 'Proposta di adesso: ' : 'Premio dell\'ordine: ')
+    + '<b>' + pctOffertaP2P(c.rif) + '</b>';
+  /* due pillole verso chi scrive: chi vende sale, chi compra scende */
+  const passo = vende ? 1 : -1;
+  const scelte = [c.rif + passo, c.rif + 2 * passo].filter(n => n >= -P2P_PREMIO_MAX && n <= P2P_PREMIO_MAX);
+  el('p2pOffChips').innerHTML = scelte.map(n => '<button type="button" class="consegna-pill" data-p="' + n
+      + '" onclick="chipOffertaP2P(\'' + n + '\')">' + pctOffertaP2P(n) + '</button>').join('')
+    + '<button type="button" class="consegna-pill" data-p="libero" onclick="chipOffertaP2P(\'libero\')">Personalizzato</button>';
+  el('p2pOffPremio').value = '';
+  el('p2pOffInvia').textContent = '💰 Offri';
+  premioOffertaScrittoP2P();
+  el('sheetBg').classList.add('open');
+  el('p2pOffertaSheet').classList.add('open');
+}
+function chipOffertaP2P(v){
+  haptic();
+  const campo = el('p2pOffPremio');
+  if (v === 'libero') { campo.value = ''; premioOffertaScrittoP2P(); campo.focus({preventScroll: true}); return; }
+  campo.value = String(v);
+  premioOffertaScrittoP2P();
+}
+function premioOffertaScrittoP2P(){
+  const c = p2pOffertaFoglio;
+  if (!c) return;
+  const p = premioOffertaP2P(el('p2pOffPremio').value);
+  document.querySelectorAll('#p2pOffChips .consegna-pill').forEach(b =>
+    b.classList.toggle('attiva', p !== null && b.dataset.p === String(p)));
+  const scritto = String(el('p2pOffPremio').value || '').trim();
+  el('p2pOffRiga').textContent = p === null
+    ? (scritto ? 'Scrivi un numero intero fra −' + P2P_PREMIO_MAX + ' e ' + P2P_PREMIO_MAX + '.' : '')
+    : p === c.rif ? 'È già questo il premio: scrivine un altro.'
+    : rigaEffettoOffertaP2P(p, c.rif, vendeChiScriveP2P(c.lato, c.sono), c.sim || '€');
+}
+async function inviaOffertaP2P(btn){
+  const c = p2pOffertaFoglio;
+  if (!c) return;
+  const p = premioOffertaP2P(el('p2pOffPremio').value);
+  if (p === null || p === c.rif) { haptic('warning'); premioOffertaScrittoP2P(); return; }
+  haptic();
+  btn.disabled = true;
+  let ok = false, errore = '';
+  try {
+    if (c.offerta) {
+      const r = await gestoOffertaP2P(c.offerta, 'contro', {premio: p});
+      ok = r.ok; errore = r.errore || '';
+    } else {
+      const r = await fetch(`${API_BASE}/p2p/offerta`, {method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+        body: JSON.stringify({ordine: c.ordine, premio: p})});
+      const d = await r.json().catch(() => ({}));
+      ok = r.ok; errore = String((d && d.detail) || 'Non è andata: riprova');
+    }
+  } catch(e) { errore = 'Rete assente: riprova'; }
+  btn.disabled = false;
+  if (!ok) { toast('⚠️ ' + errore, 5000); return; }
+  toast('💰 Offerta inviata: ti arriva un avviso quando risponde', 5000);
+  p2pOffertaFoglio = null;
+  await chiediOfferteP2P();
+  navIndietro();
+  if (c.daDettaglio && !c.onchain) setTimeout(() => { if (rigaLibroP2P(c.ordine)) apriDettaglioP2P(c.ordine); }, 350);
+  else ridisegnaOfferteP2P();
+}
+/* L'ORDINE RIFATTO AL PREMIO NUOVO, da questo telefono (Lightning): il
+   lucchetto del server, il `cancel` dell'ordine vecchio (la strada del
+   paracadute), il nuovo uguale con la ripubblica, e il suo nome al
+   server, che lo riserva. Se il `cancel` o il nuovo non partono si dice
+   «fallita», e chi ha offerto lo sa. Un nuovo gia' nato da un giro
+   interrotto (stesso ordine vecchio, dopo l'offerta) non si rifa' due
+   volte: si riprende il suo nome. */
+async function rifaiPerOffertaP2P(f, silenzio){
+  if (!f || f.onchain || p2pOffertaRifacendo[f.id]) return false;
+  const o = ordiniP2P()[f.ordine];
+  if (!o || !o.mio || o.soloVista) {
+    if (!silenzio) toast('Per rifare l\'ordine apri Barattolo dal telefono da cui l\'hai pubblicato', 6000);
+    return false;
+  }
+  if (typeof preseChiuseP2P === 'function' && preseChiuseP2P()) {
+    if (!silenzio) toast('L\'ordine si rifà da solo alle 10, quando riaprono le prese', 6000);
+    return false;
+  }
+  p2pOffertaRifacendo[f.id] = true;
+  const diario = t => { try { if (typeof diarioP2P === 'function') diarioP2P('offerta ' + String(o.id).slice(0, 8) + ': ' + t); } catch(e) {} };
+  const aspetta = ms => new Promise(res => setTimeout(res, ms));
+  const nato = () => Object.values(ordiniP2P()).find(x => x && x.mio && x.ripubblicatoDa === o.id
+    && (Number(x.creato) || 0) >= (Number(f.creato) || 0) - 5) || null;
+  try {
+    const presa = await gestoOffertaP2P(f.id, 'prendo');
+    if (!presa.ok) { diario('prendo no (' + presa.errore + ')'); return false; }
+    let nuovo = nato();
+    if (!nuovo) {
+      toast('💰 Rifaccio l\'ordine al ' + pctOffertaP2P(f.premio) + '…', 5000);
+      if (typeof caricaNostrTools === 'function') await caricaNostrTools();
+      if (typeof mostroRiascolta === 'function') await mostroRiascolta();
+      let annullato = o.stato === 'annullato';
+      if (!annullato) {
+        try {
+          const chiamata = chiamataOrdineP2P(o, 'cancel');
+          await (typeof attendiGestoP2P === 'function' ? attendiGestoP2P(o.id, 'ritira', chiamata) : chiamata);
+          annullato = true;
+        } catch(e) {
+          annullato = !!(typeof annulloGiaFattoP2P === 'function' && annulloGiaFattoP2P(e, o.id));
+        }
+      }
+      diario('annullo ' + (annullato ? 'fatto' : 'non riuscito'));
+      if (!annullato) {
+        await gestoOffertaP2P(f.id, 'fallita');
+        toast('⚠️ L\'ordine non si è potuto annullare: l\'offerta è chiusa', 6000);
+        return false;
+      }
+      const ok = await pubblicaDaSoloP2P(ordiniP2P()[o.id] || o, {premio: Number(f.premio)});
+      diario('nuovo al ' + pctOffertaP2P(f.premio) + (ok ? ' partito' : ' non partito'));
+      if (!ok) {
+        await gestoOffertaP2P(f.id, 'fallita');
+        toast('⚠️ L\'ordine nuovo non è partito: l\'offerta è chiusa', 6000);
+        return false;
+      }
+      nuovo = nato();
+    }
+    /* il nome vero lo da' il coordinatore: si aspetta che arrivi */
+    for (let i = 0; i < 40 && (!nuovo || provvisorioP2P(nuovo.id)); i++) {
+      await aspetta(1000);
+      nuovo = nato();
+    }
+    if (!nuovo || provvisorioP2P(nuovo.id)) { diario('il nome del nuovo non è arrivato'); return false; }
+    if (typeof intestaOrdiniP2P === 'function') { try { await intestaOrdiniP2P([nuovo.id], true); } catch(e) {} }
+    for (let i = 0; i < 8; i++) {
+      const r = await gestoOffertaP2P(f.id, 'rifatta', {nuovo: nuovo.id});
+      if (r.ok) {
+        diario('rifatto: ' + String(nuovo.id).slice(0, 8));
+        toast('✅ Ordine rifatto al ' + pctOffertaP2P(f.premio) + ': per 10 minuti può prenderlo solo '
+          + (f.nome || 'chi ha offerto'), 6000);
+        return true;
+      }
+      await aspetta(4000);
+    }
+    diario('il server non ha preso il nuovo: ' + String(nuovo.id).slice(0, 8));
+    return false;
+  } finally {
+    delete p2pOffertaRifacendo[f.id];
+    chiediOfferteP2P().then(() => ridisegnaOfferteP2P()).catch(() => {});
+  }
+}
+/* ============ fine di «Fai un'offerta» nel P2P ============ */
 
 /* ============ LA ✕ SU OGNI DISPOSITIVO (7 ott 2026) =========
    La domanda che la ✕ di «I miei scambi» fa prima di togliere: «questo
@@ -130883,6 +131346,7 @@ async function avvia(){
     myP2PUsdt = !!me.p2p_usdt;
     /* ...e il resto dell'intervallo che torna nel libro (27 nov 2026) */
     myP2PResto = !!me.p2p_resto_intervallo;
+    myP2POfferta = !!me.p2p_fai_offerta;
     /* ...e quelli in franchi (14 nov 2026, cantiere p2p-chf) */
     myP2PChf = !!me.p2p_chf;
     myP2POnchainUsdt = !!me.p2p_onchain_usdt;

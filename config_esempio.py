@@ -279,6 +279,16 @@ P2P_RESTO_INTERVALLO = True
 # ...e la porticina: True (di serie) = vale SOLO sugli ordini pubblicati da un
 # moderatore (ADMIN_IDS), per la prova in produzione. Si apre a tutti con False.
 P2P_RESTO_INTERVALLO_SOLO_ADMIN = True
+# «Fai un'offerta» nel P2P (3 dic 2026, cantiere fai-offerta-p2p): sull'ordine
+# a prezzo di mercato di un altro si propone un premio intero; se chi l'ha
+# pubblicato accetta, il suo telefono rifà l'ordine al premio nuovo (on-chain
+# lo cambia il server) e per 10 minuti lo prende solo chi ha offerto. Accesa
+# di serie...
+P2P_FAI_OFFERTA = True
+# ...e la porticina: True (di serie) = offre solo un moderatore (ADMIN_IDS), e
+# solo sugli ordini di un moderatore, per la prova in produzione. Si apre a
+# tutti con False.
+P2P_FAI_OFFERTA_SOLO_ADMIN = True
 # I sats on-chain tornano da soli (20 nov 2026, cantiere ritorno-da-solo-oc):
 # finito il tempo per pagare senza «Ho inviato gli euro», la ronda fa da sola
 # il gesto di «Riprendi i sats» per tutti (non Barattozon, non contanti di

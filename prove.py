@@ -61404,6 +61404,7 @@ LEVE_NEL_LIBRO = {
     "P2P_ONCHAIN_CAUZIONE_A_SCELTA": "«Cauzione di chi prende»",
     "P2P_ALTRA_RETE_ATTIVO": "altra rete",
     "P2P_RESTO_INTERVALLO": "torna nel libro con l'intervallo intero",
+    "P2P_FAI_OFFERTA": "«Fai un'offerta» nel P2P",
     "P2P_INDIRIZZI_NON_PASSANO": "Wallet of Satoshi non passa la verifica",
     "P2P_ONCHAIN_RITORNO_DA_SOLO": "Barattolo firma da solo il rimborso verso l'indirizzo di ritorno",
     "P2P_ONCHAIN_CAUZIONE_META_AUTO": "parte da sola verso il suo indirizzo Lightning del Profilo",
@@ -61456,6 +61457,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     P2P_ONCHAIN_AVVISO_INCASSO P2P_ONCHAIN_DEPOSITO_COL_TEMPO
     P2P_ONCHAIN_MAX_EURO P2P_ONCHAIN_RIPRENDI_SCADUTO
     P2P_ONCHAIN_RIPRENDI_SCADUTO_SOLO_ADMIN P2P_PRESE_DA
+    P2P_FAI_OFFERTA_SOLO_ADMIN
     P2P_RESTO_INTERVALLO_SOLO_ADMIN P2P_SCONTO_FEDELTA_PERCENTO
     P2P_USDT_SOLO_ADMIN POST_AUTOMATICI POST_CANALI_RICH POST_MAX_ORA
     PROFILO_MIO_GIORNI PROMEMORIA_BUSTA_GIORNI PROMEMORIA_CONFERMA_GIORNI
@@ -160924,6 +160926,8 @@ def prove_freni():
            "p2p_onchain_pubblica": (10, 3600), "p2p_onchain_prendi": (10, 3600),
            "p2p_onchain_cauzione": (10, 3600),
            "p2p_onchain_controlla": (300, 3600), "p2p_onchain_disputa": (5, 3600),
+           # (3 dic 2026, fai-offerta-p2p) le offerte nel P2P e i loro gesti
+           "p2p_offerta": (20, 3600), "p2p_offerta_gesto": (120, 3600),
            # la cassetta che spedisce (20 ott 2026, nostr-da-telefono):
            # un login con la sua coda sta largo in 60 al minuto per IP
            "cassetta_spedisci": (60, 60),
@@ -203542,6 +203546,378 @@ console.log(JSON.stringify(f));
           [True, 9], [rottoJ != buonoJ, out2 and out2["riprova"][1]])
 
 
+def prove_fai_offerta():
+    """«FAI UN'OFFERTA» NEL P2P (3 dic 2026, cantiere fai-offerta-p2p,
+    Andrea: «io compro al 2%, lui vende e chiede il 4%... servirebbe un
+    fai un'offerta»). Il server: la leva con la porticina dei moderatori,
+    il premio intero, il giudice unico «si puo' offrire?», la macchina
+    degli stati (il turno, la controproposta, il «si'» che su Lightning
+    aspetta il telefono e on-chain cambia l'ordine subito, il nuovo
+    ordine che dev'essere suo), la riserva di dieci minuti nella porta
+    di «posso prendere?», nella presa on-chain e negli avvisi dei nuovi
+    ordini, i messaggi del bot a chi tocca. Il telefono: il premio del
+    campo, la riga dell'effetto, il tasto al posto di «Annulla» e il
+    foglio. Con le controprove."""
+    print("\n[«Fai un'offerta» nel P2P]")
+    import sqlite3, tempfile as _tf, html as _html, re as _re2
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    # --- la leva ---
+    prova("la leva: accesa di serie, porticina dei moderatori chiusa di serie, una riga storta "
+          "resta chiusa, nel pannello e in /api/me, e nel config d'esempio",
+          [True, True, True, True, True, True],
+          ["except ImportError:\n    P2P_FAI_OFFERTA = True\n" in src,
+           "except ImportError:\n    P2P_FAI_OFFERTA_SOLO_ADMIN = True\n" in src,
+           "P2P_FAI_OFFERTA_SOLO_ADMIN = P2P_FAI_OFFERTA_SOLO_ADMIN is not False" in src,
+           '"P2P_FAI_OFFERTA", P2P_FAI_OFFERTA,' in src
+           and '"P2P_FAI_OFFERTA_SOLO_ADMIN", P2P_FAI_OFFERTA_SOLO_ADMIN,' in src,
+           'profilo["p2p_fai_offerta"] = p2p_fai_offerta_per(user["id"])' in src,
+           "\nP2P_FAI_OFFERTA = True" in open("config_esempio.py", encoding="utf-8").read()])
+    # --- il banco: il blocco intero, su un database vero in un file ---
+    cartella = _tf.mkdtemp()
+    percorso = os.path.join(cartella, "offerte.db")
+
+    def apri():
+        c = sqlite3.connect(percorso)
+        c.row_factory = sqlite3.Row
+        return c
+    i = src.index("CREATE TABLE IF NOT EXISTS p2p_offerte(")
+    schema = src[i:src.index("\n    CREATE TABLE IF NOT EXISTS p2p_semi(", i)]
+    con = apri()
+    con.executescript(schema)
+    con.executescript(
+        "CREATE TABLE p2p_ordini(ordine TEXT PRIMARY KEY, tg_id INTEGER, maker INTEGER,"
+        " stato TEXT, sats INTEGER, premio REAL, metodi TEXT, lato TEXT, euro TEXT, fiat TEXT);"
+        "CREATE TABLE p2p_onchain_ordini(id INTEGER PRIMARY KEY, ordine TEXT, stato TEXT,"
+        " scade INTEGER, maker_id INTEGER, premio INTEGER, mercato INTEGER, metodi TEXT,"
+        " lato TEXT, euro_cent INTEGER, aggiornato INTEGER);")
+    ORA = 1_800_000_000
+    C, V, ALTRO, MOD = 111, 222, 333, 999
+    amb = {"re": _re2, "sqlite3": sqlite3, "html": _html, "json": json,
+           "P2P_FAI_OFFERTA": True, "P2P_FAI_OFFERTA_SOLO_ADMIN": False,
+           "e_admin": lambda t: t == MOD, "URL_PUBBLICO": "https://esempio",
+           "_link_dentro_telegram": lambda u: u,
+           "_tabacchino_libro": lambda m: "Barattozon" in (m or []),
+           "_metodi_lista_p2p": lambda m: json.loads(m or "[]"),
+           "p2p_coin_ordine": lambda c, o: "",
+           "_pausa_p2p": lambda c, t: t, "_fine_pausa_p2p": lambda p, a: 0,
+           "_paracadute_p2p": lambda c, ids: [],
+           "_onchain_nome": lambda c, t: {C: "Carla", V: "Vito", ALTRO: "Aldo", MOD: "Mod"}.get(t, "?"),
+           "_p2p_onchain_db": apri,
+           "_p2p_onchain_mercato": lambda o: bool(o["mercato"]),
+           "_p2p_onchain_metodi": lambda o: json.loads(o["metodi"] or "[]"),
+           "p2p_onchain_coin": lambda o: None,
+           "_p2p_onchain_campo": lambda o, k, d=None: o[k],
+           "p2p_onchain_valuta": lambda o: "EUR",
+           "p2p_onchain_intervallo_libro": lambda o: ()}
+    for riga_cost in ("FORMA_ORDINE_P2P = re.compile(", "P2P_ONCHAIN_PREFISSO = "):
+        j = src.index("\n" + riga_cost) + 1
+        exec(src[j:src.index("\n", j)].split("  #")[0], amb)
+    exec(pezzo("_link_ordine_avviso_p2p"), amb)
+    i = src.index("\nP2P_OFFERTA_VITA_S = ") + 1
+    blocco = src[i:src.index("\nasync def _avvisa_offerta_p2p(", i)]
+    exec(blocco, amb)
+    prova("le misure: un'ora per rispondere, dieci minuti di riserva, dieci offerte al giorno, "
+          "sei giri, premio fino a ±20 (quello del foglio Pubblica)",
+          [3600, 600, 10, 6, 20],
+          [amb["P2P_OFFERTA_VITA_S"], amb["P2P_OFFERTA_RISERVA_S"], amb["P2P_OFFERTA_AL_GIORNO"],
+           amb["P2P_OFFERTA_GIRI_MAX"], amb["P2P_OFFERTA_PREMIO_MAX"]])
+    # --- per persona ---
+    L = amb["p2p_fai_offerta_per"]
+    amb["P2P_FAI_OFFERTA_SOLO_ADMIN"] = True
+    a = [L(MOD), L(C), L(0), L("x")]
+    amb["P2P_FAI_OFFERTA_SOLO_ADMIN"] = False
+    a += [L(C)]
+    amb["P2P_FAI_OFFERTA"] = False
+    a += [L(MOD)]
+    amb["P2P_FAI_OFFERTA"] = True
+    prova("per persona: a porticina chiusa solo il moderatore, aperta tutti, leva spenta nessuno",
+          [True, False, False, False, True, False], a)
+    # --- il premio ---
+    P = amb["p2p_offerta_premio"]
+    prova("il premio: intero fra −20 e +20, anche scritto «3%», «−2», «+4»; un decimale vero, "
+          "un vero/falso, fuori misura o storto no",
+          [3, -2, 4, 3, 0, 20, -20, 2, None, None, None, None, None, None],
+          [P(3), P("-2"), P("+4"), P("3%"), P(0), P(20), P("−20"), P(2.0),
+           P("2,5"), P(2.5), P(True), P(21), P("tre"), P(None)])
+    prova("...e si legge «3%», «−2%», «0%»", ["3%", "−2%", "0%"],
+          [amb["p2p_offerta_percento"](3), amb["p2p_offerta_percento"](-2),
+           amb["p2p_offerta_percento"](0)])
+
+    def ordine_ln(oid, tg=V, **kw):
+        d = {"ordine": oid, "tg_id": tg, "maker": 1, "stato": "pending", "sats": 0,
+             "premio": 2, "metodi": '["Revolut"]', "lato": "sell", "euro": "50 €", "fiat": "EUR"}
+        d.update(kw)
+        con.execute(f"INSERT OR REPLACE INTO p2p_ordini({','.join(d)}) VALUES("
+                    f"{','.join('?' * len(d))})", list(d.values()))
+        con.commit()
+        return oid
+    LN = ordine_ln("ordine-ln-0001")
+    FISSO = ordine_ln("ordine-fisso-01", sats=50000)
+    TAB = ordine_ln("ordine-tab-0001", metodi='["Barattozon"]')
+    MIO = ordine_ln("ordine-mio-0001", tg=C)
+    ALTRA_APP = ordine_ln("ordine-altro-01", maker=0)
+    CHIUSO = ordine_ln("ordine-chiuso-1", stato="in-progress")
+    O = amb["_offribile_p2p"]
+    prova("il giudice unico: sull'ordine a mercato di un altro si'; a prezzo fisso, Barattozon, "
+          "il mio, di un'altra app, fuori dal libro o con un nome storto no",
+          [True, False, False, False, False, False, False],
+          [bool(O(con, x, C, ORA)[0]) for x in (LN, FISSO, TAB, MIO, ALTRA_APP, CHIUSO, "x;y")])
+    prova("...e dice il perche'", ["Le offerte si fanno solo sugli ordini a prezzo di mercato",
+                                   "È il tuo ordine"],
+          [O(con, FISSO, C, ORA)[1], O(con, MIO, C, ORA)[1]])
+    amb["P2P_FAI_OFFERTA_SOLO_ADMIN"] = True
+    porticina = [bool(O(con, LN, C, ORA)[0]), bool(O(con, LN, MOD, ORA)[0])]
+    ALTRO_MOD = ordine_ln("ordine-mod-0002", tg=998)
+    amb["e_admin"] = lambda t: t in (MOD, 998)
+    porticina += [bool(O(con, ALTRO_MOD, MOD, ORA)[0])]
+    amb["e_admin"] = lambda t: t == MOD
+    amb["P2P_FAI_OFFERTA_SOLO_ADMIN"] = False
+    prova("a porticina chiusa offre solo un moderatore, e solo sull'ordine di un moderatore",
+          [False, False, True], porticina)
+    # --- l'offerta nuova ---
+    N = amb["_nuova_offerta_p2p"]
+    G = amb["_gesto_offerta_p2p"]
+    info = O(con, LN, C, ORA)[0]
+
+    def errore(f, *a, **k):
+        try:
+            f(*a, **k)
+            return ""
+        except ValueError as e:
+            return str(e)
+    prova("un'offerta al premio dell'ordine non si fa", True,
+          errore(N, con, info, C, 2, ORA).startswith("È già il premio"))
+    r = N(con, info, C, 3, ORA)
+    prova("l'offerta nuova: aperta, la cifra di chi offre, un giro, scade fra un'ora",
+          ["aperta", 3, 2, "chi", 1, ORA + 3600, V, C],
+          [r["stato"], r["premio"], r["premio_ordine"], r["da"], r["giri"], r["scade"],
+           r["maker_id"], r["chi_id"]])
+    prova("...e una seconda sullo stesso ordine aspetta la risposta", True,
+          errore(N, con, info, C, 4, ORA).startswith("Hai già un'offerta aperta"))
+    T = amb["_testi_offerta_p2p"]
+    t = T(con, r, "nuova")
+    prova("il bot dice a chi ha pubblicato chi offre quanto, col tasto che apre l'ordine",
+          [V, True, True, "💰 Rispondi all'offerta"],
+          [t[0][0], "Carla propone il <b>3%</b> invece del 2%" in t[0][1],
+           "invece del 2% sul tuo ordine «Vendi BTC · 50 €»." in t[0][1], t[0][2][0]])
+    # --- il turno ---
+    oid = r["id"]
+    prova("il turno: chi ha offerto non accetta la sua cifra, un estraneo non tocca niente",
+          ["Adesso tocca all'altra persona rispondere", "Offerta sconosciuta"],
+          [errore(G, con, oid, C, "accetta", adesso=ORA + 10),
+           errore(G, con, oid, ALTRO, "rifiuta", adesso=ORA + 10)])
+    prova("la controproposta: un decimale no, la stessa cifra no",
+          [True, "È la stessa cifra: scrivine un'altra, o accetta"],
+          [errore(G, con, oid, V, "contro", premio="3,5", adesso=ORA + 20).startswith("Scrivi un premio"),
+           errore(G, con, oid, V, "contro", premio=3, adesso=ORA + 20)])
+    e = G(con, oid, V, "contro", premio="4%", adesso=ORA + 30)
+    prova("...la cifra nuova di chi ha pubblicato: tocca a chi ha offerto, due giri, un'ora nuova",
+          [4, "maker", 2, ORA + 30 + 3600, ["contro"]],
+          [e["riga"]["premio"], e["riga"]["da"], e["riga"]["giri"], e["riga"]["scade"],
+           e["eventi"]])
+    t = T(con, e["riga"], "contro")
+    prova("...e il bot la porta a chi aveva offerto", [C, True],
+          [t[0][0], "Vito ti propone il 4%" in t[0][1]])
+    prova("...adesso chi ha pubblicato non accetta la sua", "Adesso tocca all'altra persona rispondere",
+          errore(G, con, oid, V, "accetta", adesso=ORA + 40))
+    e = G(con, oid, C, "accetta", adesso=ORA + 50)
+    prova("il «si'» su Lightning: accettata, aspetta il telefono di chi ha pubblicato, e il bot "
+          "glielo dice",
+          ["accettata", ["da_rifare"], None, V],
+          [e["riga"]["stato"], e["eventi"], e["onchain"], T(con, e["riga"], "da_rifare")[0][0]])
+    prova("...solo chi ha pubblicato lo prende in mano", "Quest'offerta non è da rifare",
+          errore(G, con, oid, C, "prendo", adesso=ORA + 60))
+    e = G(con, oid, V, "prendo", adesso=ORA + 60)
+    prova("...«prendo»: in corso, col lucchetto; un secondo telefono subito dopo no",
+          ["in_corso", ORA + 60, "Quest'offerta non è da rifare"],
+          [e["riga"]["stato"], e["riga"]["preso_il"],
+           errore(G, con, oid, V, "prendo", adesso=ORA + 70)])
+    # avvisi tenuti mentre rifa': ogni ordine di chi sta rifacendo
+    FE = amb["_ferme_offerte_p2p"]
+    NUOVO = "ordine-nuovo-001"
+    STRANO = ordine_ln("ordine-strano-1", tg=ALTRO)
+    prova("mentre il telefono rifa', il nuovo ordine di chi ha pubblicato aspetta negli "
+          "avvisi (la gara col 38383), quelli degli altri no", [[NUOVO], []],
+          [sorted(FE(con, [ordine_ln(NUOVO)], ORA + 80)), sorted(FE(con, [STRANO], ORA + 80))])
+    con.execute("DELETE FROM p2p_ordini WHERE ordine=?", (NUOVO,))
+    con.commit()
+    prova("il nuovo ordine dev'essere SUO: uno che non risulta, o di un altro, non si riserva",
+          ["Il nuovo ordine non risulta ancora: riprova fra poco",
+           "Il nuovo ordine non risulta ancora: riprova fra poco", "Ordine sconosciuto"],
+          [errore(G, con, oid, V, "rifatta", nuovo=NUOVO, adesso=ORA + 90),
+           errore(G, con, oid, V, "rifatta", nuovo=STRANO, adesso=ORA + 90),
+           errore(G, con, oid, V, "rifatta", nuovo=LN, adesso=ORA + 90)])
+    ordine_ln(NUOVO, premio=4)
+    e = G(con, oid, V, "rifatta", nuovo=NUOVO, adesso=ORA + 100)
+    prova("«rifatta»: il nuovo ordine, riservato a chi ha offerto per dieci minuti, e il bot "
+          "glielo dice col tasto sul nuovo",
+          ["rifatta", NUOVO, ORA + 700, ["rifatta"], C, "https://esempio/p2p?ordine=" + NUOVO],
+          [e["riga"]["stato"], e["riga"]["nuovo"], e["riga"]["riservato_fino"], e["eventi"],
+           T(con, e["riga"], "rifatta")[0][0], T(con, e["riga"], "rifatta")[0][2][1]])
+    # --- la riserva ---
+    R = amb["_riserva_p2p"]
+    prova("la riserva: per chi ha offerto fino all'ora giusta, poi niente",
+          [{NUOVO: (C, ORA + 700)}, {}],
+          [R(con, [NUOVO, LN], ORA + 200), R(con, [NUOVO], ORA + 700)])
+    prova("...un altro non ci offre sopra, chi ha offerto si'",
+          ["Quest'ordine è riservato per qualche minuto a chi ha fatto un'offerta", True],
+          [O(con, NUOVO, ALTRO, ORA + 200)[1], bool(O(con, NUOVO, C, ORA + 200)[0])])
+    prova("...e negli avvisi dei nuovi ordini aspetta fino alla fine della riserva",
+          [[NUOVO], []], [sorted(FE(con, [NUOVO], ORA + 200)), sorted(FE(con, [NUOVO], ORA + 701))])
+    # la porta di «posso prendere?», con tutto il resto finto
+    amb_pp = dict(amb)
+    amb_pp.update({"_ordini_puliti_p2p": lambda x: list(x),
+                   "_reputazione_p2p": lambda c, i, a: {"completati": 0, "mancati": 0,
+                                                         "mancati_30": 0},
+                   "_prese_aperte_p2p": lambda c, i, a: 0, "_filtri_p2p": lambda c, x: {},
+                   "_euro_sospesi_p2p": lambda c, i, a: 0, "_pause_p2p": lambda c, x, a: {},
+                   "_giudice_presa_p2p": lambda f, r, p: (True, ""),
+                   "_marchio_mancati_p2p": lambda m: m, "P2P_EURO_SOSPESI_MAX": 2,
+                   "P2P_PRESE_APERTE_MAX": 3, "P2P_MANCATI_TOLLERATI": 1,
+                   "_marchi_dispute_p2p": lambda c, i, a: {},
+                   "_blocco_dispute_fino_p2p": lambda c, i, a: 0,
+                   "_blocco_filtro_fino_p2p": lambda c, i, a: 0,
+                   "_veloci_p2p": lambda c, i, a: set()})
+    exec(pezzo("_posso_prendere_p2p"), amb_pp)
+    PP = amb_pp["_posso_prendere_p2p"]
+    altri, lui = PP(con, ALTRO, [NUOVO, LN], ORA + 200), PP(con, C, [NUOVO, LN], ORA + 200)
+    prova("«posso prendere?»: agli altri «riservato» con l'ora, a chi ha offerto «mia_fino»; e il "
+          "tasto dell'offerta dove si puo' (non sul riservato, per gli altri)",
+          [{"ok": False, "motivo": "riservato", "soglia": 0, "fino": ORA + 700},
+           {"ok": True, "motivo": "", "soglia": 0, "mia_fino": ORA + 700, "offerta": True},
+           True],
+          [altri["ordini"][NUOVO], lui["ordini"][NUOVO], altri["ordini"][LN].get("offerta")])
+    prova("...passata la riserva l'ordine si prende da tutti", True,
+          PP(con, ALTRO, [NUOVO], ORA + 701)["ordini"][NUOVO]["ok"])
+    lunga = [LN] + [f"ordine-lungo-{k:03d}" for k in range(5)]
+    prova("...e sulla lista lunga (il libro intero) il tasto non si chiede", None,
+          PP(con, ALTRO, lunga, ORA + 200)["ordini"][LN].get("offerta"))
+    # --- il resto della macchina ---
+    r2 = N(con, info, ALTRO, -1, ORA + 300)
+    prova("rifiuta: chiusa, e il bot lo dice a chi aveva proposto",
+          ["rifiutata", ALTRO, "Offerta rifiutata: Vito ha detto no al −1%"],
+          [G(con, r2["id"], V, "rifiuta", adesso=ORA + 310)["riga"]["stato"],
+           T(con, con.execute("SELECT * FROM p2p_offerte WHERE id=?", (r2["id"],)).fetchone(),
+             "rifiutata")[0][0],
+           T(con, con.execute("SELECT * FROM p2p_offerte WHERE id=?", (r2["id"],)).fetchone(),
+             "rifiutata")[0][1].split(" sull'")[0]])
+    r3 = N(con, info, ALTRO, 1, ORA + 400)
+    prova("una proposta senza risposta per un'ora e' scaduta, e non si accetta piu'",
+          ["aperta", "scaduta", "Quest'offerta è scaduta"],
+          [amb["_stato_offerta_p2p"](r3, ORA + 3999), amb["_stato_offerta_p2p"](r3, ORA + 4000),
+           errore(G, con, r3["id"], V, "accetta", adesso=ORA + 4000)])
+    r4 = N(con, info, ALTRO, 1, ORA + 5000)
+    giri = []
+    for k in range(5):
+        chi = V if k % 2 == 0 else ALTRO
+        giri.append(G(con, r4["id"], chi, "contro", premio=5 + k,
+                      adesso=ORA + 5001 + k)["riga"]["giri"])
+    prova("i giri: alla sesta cifra basta, si accetta o si rifiuta",
+          [[2, 3, 4, 5, 6], "Avete già fatto troppe proposte: accetta o rifiuta"],
+          [giri, errore(G, con, r4["id"], ALTRO, "contro", premio=10, adesso=ORA + 5010)])
+    prova("ritira: solo chi ha offerto", ["Quest'offerta non si può più ritirare", "ritirata"],
+          [errore(G, con, r4["id"], V, "ritira", adesso=ORA + 5011),
+           G(con, r4["id"], ALTRO, "ritira", adesso=ORA + 5011)["riga"]["stato"]])
+    for k in range(9):
+        con.execute("INSERT INTO p2p_offerte(ordine, maker_id, chi_id, premio, stato, creato, "
+                    "aggiornato) VALUES(?,?,?,?,'ritirata',?,?)",
+                    (LN, V, C, 1, ORA + 6000, ORA + 6000))
+    con.commit()
+    prova("dieci offerte nuove al giorno, non di piu'", True,
+          errore(N, con, info, C, 5, ORA + 6001).startswith("Hai già fatto 10 offerte"))
+    # --- on-chain: il server cambia il premio subito ---
+    con.execute("INSERT INTO p2p_onchain_ordini VALUES(7, 'bar-onchain-oc1', 'pending', ?, ?, 2, "
+                "1, '[\"SEPA\"]', 'buy', 5000, 0)", (ORA + 86400, V))
+    con.execute("INSERT INTO p2p_onchain_ordini VALUES(8, 'bar-onchain-oc2', 'pending', ?, ?, 0, "
+                "0, '[\"SEPA\"]', 'buy', 5000, 0)", (ORA + 86400, V))
+    con.commit()
+    oc = O(con, "bar-onchain-oc1", ALTRO, ORA + 7000)[0]
+    prova("on-chain: a mercato si', a prezzo fisso no",
+          [True, "Le offerte si fanno solo sugli ordini a prezzo di mercato"],
+          [bool(oc), O(con, "bar-onchain-oc2", ALTRO, ORA + 7000)[1]])
+    r5 = N(con, oc, ALTRO, 3, ORA + 7000)
+    e = G(con, r5["id"], V, "accetta", adesso=ORA + 7010)
+    premio_oc = con.execute("SELECT premio FROM p2p_onchain_ordini WHERE id=7").fetchone()[0]
+    prova("...il «si'» cambia il premio sull'ordine stesso, lo riserva e chiede il 38383 nuovo",
+          ["rifatta", "bar-onchain-oc1", ORA + 7610, 7, 3, ["rifatta"]],
+          [e["riga"]["stato"], e["riga"]["nuovo"], e["riga"]["riservato_fino"], e["onchain"],
+           premio_oc, e["eventi"]])
+    prova("...e intanto agli altri non si offre", "Quest'ordine è riservato per qualche minuto "
+          "a chi ha fatto un'offerta", O(con, "bar-onchain-oc1", C, ORA + 7020)[1])
+    porta = pezzo("_p2p_onchain_porta_presa")
+    prova("la porta della presa on-chain chiede la riserva a chi prende", True,
+          "_riserva_p2p(con, [o[\"ordine\"]], adesso)" in porta
+          and "r[0] != int(tg_id or 0)" in porta)
+    con.close()
+    # --- CONTROPROVE: rompere apposta e guardare il rosso ---
+    rotti = {
+        "il turno": ('        if sono != turno:\n            raise ValueError("Adesso tocca '
+                     'all\'altra persona rispondere")\n', ""),
+        "il nuovo ordine suo": ("if not mio:\n            raise", "if False:\n            raise"),
+        "la riserva che scade": ("AND riservato_fino > ? AND nuovo IN", "AND ? > 0 AND nuovo IN"),
+    }
+    esiti = []
+    for nome, (vecchio, nuovo) in rotti.items():
+        assert blocco.count(vecchio) == 1, nome
+        a2 = dict(amb)
+        exec(blocco.replace(vecchio, nuovo), a2)
+        c2 = apri()
+        c2.execute("DELETE FROM p2p_offerte")
+        c2.commit()
+        i2 = a2["_offribile_p2p"](c2, LN, C, ORA)[0]
+        x = a2["_nuova_offerta_p2p"](c2, i2, C, 3, ORA)
+        if nome == "il turno":
+            esiti.append(errore(a2["_gesto_offerta_p2p"], c2, x["id"], C, "accetta", adesso=ORA + 1))
+        else:
+            a2["_gesto_offerta_p2p"](c2, x["id"], V, "accetta", adesso=ORA + 1)
+            a2["_gesto_offerta_p2p"](c2, x["id"], V, "prendo", adesso=ORA + 2)
+            if nome == "il nuovo ordine suo":
+                esiti.append(errore(a2["_gesto_offerta_p2p"], c2, x["id"], V, "rifatta",
+                                    nuovo=STRANO, adesso=ORA + 3))
+            else:
+                a2["_gesto_offerta_p2p"](c2, x["id"], V, "rifatta", nuovo=NUOVO, adesso=ORA + 3)
+                esiti.append(a2["_riserva_p2p"](c2, [NUOVO], ORA + 5000))
+        c2.close()
+    prova("controprove: senza il turno chi offre accetta la sua cifra; senza «il nuovo e' "
+          "suo» si riserva l'ordine di un altro; senza l'ora la riserva non scade mai",
+          ["", "", {NUOVO: (C, ORA + 603)}], esiti)
+    # --- il telefono ---
+    js = "\n".join(pezzo_js(mini, f, "\n}\n") + "\n}" for f in (
+        "function pctOffertaP2P(n){", "function premioOffertaP2P(v){",
+        "function vendeChiScriveP2P(lato, sono){",
+        "function rigaEffettoOffertaP2P(p, rif, vende, sim){"))
+    out = _node_banco("const P2P_PREMIO_MAX = 20;\n" + js + """
+console.log(JSON.stringify([
+  ['3', '-2', '+4', '3%', '−5', '2,5', '21', '', 'x'].map(premioOffertaP2P),
+  [pctOffertaP2P(3), pctOffertaP2P(-2)],
+  [vendeChiScriveP2P('sell', 'maker'), vendeChiScriveP2P('buy', 'maker'),
+   vendeChiScriveP2P('buy', 'chi'), vendeChiScriveP2P('sell', 'chi')],
+  [rigaEffettoOffertaP2P(3, 4, true, '€'), rigaEffettoOffertaP2P(4, 2, false, 'CHF'),
+   rigaEffettoOffertaP2P(2, 2, true, '€'), rigaEffettoOffertaP2P(null, 2, true, '€')]
+]));""")
+    if out is None:
+        salta("il premio del campo e la riga dell'effetto in node", "node non installato")
+    else:
+        prova("il telefono: il campo come il server (intero, ±20), «3%», chi vende, e la riga "
+              "«Su 100 € dai sats per 97 € invece di 96 €»",
+              [[3, -2, 4, 3, -5, None, None, None, None], ["3%", "−2%"],
+               [True, False, True, False],
+               ["Su 100 € dai sats per 97 € invece di 96 €.",
+                "Su 100 CHF ricevi sats per 96 CHF invece di 98 CHF.", "", ""]], out)
+    det = pezzo_js(mini, "function renderDettaglioP2P(", "\n}\n")
+    prova("il tasto «Fai un'offerta» sta nel piede del dettaglio al posto di «Annulla», solo "
+          "dove il server dice si'; il riquadro sta nel dettaglio, nella pagina del mio ordine "
+          "e nella presa on-chain; il foglio si chiude con gli altri",
+          [True, True, True, True, True, True],
+          ["offribileP2P(o.id)" in det and 'onclick="offertaDaDettaglioP2P()">Fai un\\\'offerta</button>' in det,
+           "riquadroOfferteP2P(o.id, !!tuo)" in det,
+           "riquadroOfferteP2P(String(o.ordine || ''), false)" in mini,
+           'id="p2pOffertaSheet"' in mini and "💰 Offri" in mini,
+           "el('p2pOffertaSheet')?.classList.remove('open');" in pezzo_js(mini, "function closeSheet(", "\n}\n"),
+           "if (v.offerta === true) p2pPrendibili[id].offerta = true;" in mini])
+
+
 def prove_estensione_barattozon():
     """L'ESTENSIONE DEL BROWSER PER BARATTOZON (16 nov 2026, cantiere
     estensione-bz, richiesta di Andrea). Due meta': l'estensione
@@ -232430,7 +232806,7 @@ CATEGORIE = {
     logo_compra_vendi tempo_di_chi_pubblica tempo_pubblica_app
     disputa_automatica_p2p pausa_in_vista paracadute_p2p paracadute_app
     selettore_di_casa ordine_in_pausa relay_per_mostro
-    notifica_porta_allo_scambio barre_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo importo_copia
+    notifica_porta_allo_scambio barre_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
     presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione p2p_onchain_valute tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
@@ -233998,6 +234374,7 @@ def main():
               prove_barattozon_onchain,
               prove_intervallo_onchain,
               prove_resto_intervallo,
+              prove_fai_offerta,
               prove_allegati_chat,
               prove_pdf_allegati,
               prove_stampa_e_salti,

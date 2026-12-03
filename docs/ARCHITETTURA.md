@@ -34336,6 +34336,54 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   mai un numero). Il «🔁 Ripubblica al prezzo nuovo» del paracadute è
   una pubblicazione nuova: lì la partenza riparte.
 
+- «FAI UN'OFFERTA» NEL P2P (3 dic 2026, cantiere `fai-offerta-p2p`; il
+  perché in CANTIERI, «Fai un'offerta nel P2P»). Su un ordine a prezzo
+  di mercato di un altro si propone un PREMIO intero (±20, come il
+  cursore del foglio Pubblica); chi ha pubblicato accetta, rifiuta o
+  rilancia, a turno. LA TABELLA `p2p_offerte`: una riga per trattativa,
+  `premio` l'ultima cifra e `da` chi l'ha scritta (risponde l'altro),
+  `giri` al più `P2P_OFFERTA_GIRI_MAX`. GLI STATI: aperta → accettata
+  (Lightning) → in_corso (`preso_il`, il lucchetto di 5 minuti del
+  telefono che rifà) → rifatta (`nuovo`, `riservato_fino`) | fallita;
+  oppure rifiutata, ritirata; «scaduta» non si scrive, la dice
+  `_stato_offerta_p2p` passata `scade` (un'ora). IL GIUDICE UNICO di
+  «si può offrire?» è `_offribile_p2p` (leva per chi offre E per chi ha
+  pubblicato, non il suo, maker su Barattolo, `pending`, a mercato —
+  `sats` 0 e premio intero —, non Barattozon, non in moneta, non in
+  pausa, non dal paracadute, non riservato a un altro); lo chiedono la
+  porta di «posso prendere?» (`offerta: true` nel verdetto, solo sulla
+  lista corta, ≤5 ordini: il dettaglio), l'offerta nuova e ogni
+  controproposta e «sì». LA MACCHINA è `_gesto_offerta_p2p`. SU MOSTRO
+  IL PREMIO NON SI CAMBIA: al «sì» il TELEFONO di chi ha pubblicato (ha
+  la riga e le chiavi; il server non firma mai) fa `prendo`, il `cancel`
+  della strada del paracadute, il nuovo con `pubblicaDaSoloP2P(o,
+  {premio})` (la strada della ripubblica, `ripubblicatoDa`), aspetta il
+  nome vero del coordinatore, lo intesta e manda `rifatta {nuovo}`: il
+  server lo accetta solo se in `p2p_ordini` è di chi ha pubblicato.
+  ON-CHAIN il 38383 è nostro: al «sì» il server cambia `premio` sulla
+  riga (`_applica_offerta_onchain_p2p`) e ripubblica, stesso id. LA
+  RISERVA di `P2P_OFFERTA_RISERVA_S` (10 min) è `_riserva_p2p`: agli
+  altri «riservato» con `fino` in `_posso_prendere_p2p`, a lui
+  `mia_fino`; nella porta della presa on-chain (`_p2p_onchain_porta_presa`,
+  piena); negli avvisi dei nuovi ordini (`_ferme_offerte_p2p`, che tiene
+  anche gli ordini di chi ha un'offerta `in_corso`: la gara fra il 38383
+  nuovo e il `rifatta`). ⚠️ Su Lightning chi usa un'altra app Mostro la
+  riserva non la vede. LE ROTTE: `GET /api/p2p/offerte` (le mie, fatte e
+  ricevute, ultime 24 ore), `POST /api/p2p/offerta` {ordine, premio},
+  `POST /api/p2p/offerta/{id}` {gesto, premio?, nuovo?}; freni
+  `p2p_offerta` (20/ora) e `p2p_offerta_gesto` (120/ora); i messaggi del
+  bot in `_testi_offerta_p2p`, col link di `_link_ordine_avviso_p2p`.
+  LE LEVE: `P2P_FAI_OFFERTA` (accesa) e `P2P_FAI_OFFERTA_SOLO_ADMIN`
+  (porticina chiusa: solo fra moderatori), `p2p_fai_offerta` in /api/me.
+  L'APP: il blocco «FAI UN'OFFERTA NEL P2P» dopo la ripubblica che chiede:
+  `battitoOfferteP2P` nell'interval unico (un minuto), `riquadroOfferteP2P`
+  (dettaglio, pagina del mio ordine, scheda e presa on-chain), il tasto
+  al posto di «Annulla» nel piede del dettaglio (`offribileP2P`, dal
+  verdetto del server), nella presa on-chain l'«indietro» di
+  `chiediConferma`, il foglio `#p2pOffertaSheet` (le pillole e la riga
+  «Su 100 € dai sats per…» di `rigaEffettoOffertaP2P`), `rifaiPerOffertaP2P`
+  (righe «offerta …» nella diagnosi). Prove: `prove_fai_offerta`.
+
 - LA CASSA DI RISONANZA SU X (9 ott 2026). I post di Barattolo su Nostr
   escono anche su X, dal server: un orologio in sottofondo
   (`orologio_x`, `X_GIRO_S` 5 minuti, parte da `avvia_x` SOLO se
