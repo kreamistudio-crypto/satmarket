@@ -63279,7 +63279,8 @@ function annullaEstrazione(eid, id){
    già dal tasto Vendi e non dopo che uno l'ha pubblicato […] guidalo
    passo dopo passo, in ordine». Il banner sceglie la faccia del form:
    «Vendere» e' il form di sempre; «Offrire un servizio» e «Fare
-   un'asta» accendono le loro caselle (solo con la loro leva);
+   un'asta» accendono le loro caselle («servizio» solo con la sua
+   leva; «asta» c'e' sempre, e a leva spenta porta ad «astepresto»);
    «Cercare qualcosa» porta a Cerco; «Mettere in palio» e' il percorso
    del premio: passo 1 il form (senza quantita', varianti e asta), poi
    il foglio dell'estrazione a passi, e un solo viaggio al server
@@ -63289,6 +63290,10 @@ let cosaVendi = 'vendi', palioVendi = false, palioPronto = false;
 function scegliCosaVendi(c){
   haptic();
   if (c === 'cerco') { apriCerco(); return; }
+  /* (3 dic 2026, Andrea: «mettilo già il tasto delle aste») il tasto
+     c'e' sempre; a leva spenta non mente, come il riquadro in home:
+     porta alla pagina «stanno arrivando» */
+  if (c === 'asta' && !asteAccese()) { go('astepresto'); return; }
   impostaCosaVendi(c);
 }
 function impostaCosaVendi(c){
@@ -63332,7 +63337,7 @@ function vestiCosaVendi(){
   box.hidden = altrove;
   const c = {vendi: true, palio: !DEMO,
              servizio: serviziAccesi() && !editandoNostr,
-             asta: asteAccese(), cerco: cercoAttivo()};
+             asta: true, cerco: cercoAttivo()};
   box.querySelectorAll('button[data-cosa]').forEach(bt => {
     bt.hidden = !c[bt.dataset.cosa];
     bt.classList.toggle('on', bt.dataset.cosa === cosaVendi);

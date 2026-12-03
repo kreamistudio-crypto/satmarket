@@ -105084,6 +105084,9 @@ def prove_chat_scambio():
              + barre_paycode_js(mini)
              # (2 dic 2026) la chat con chi scambia da un'altra app
              + "let p2pChatMostroBozza = {};\n"
+             # (3 dic 2026) ...e i messaggi di Mostro che il moderatore legge
+             # nella disputa: la riga VERA della pagina, non un calco
+             + re.search(r"^let p2pModMostroMsgs = \{\};[^\n]*", mini, re.M).group(0) + "\n"
              + pezzo_js(mini, "function chatMostroListaHTML(o){", "\n}\n") + "\n}\n"
              + pezzo_js(mini, "function chatMostroHTML(o){", "\n}\n") + "\n}\n"
              + blocco)
@@ -209229,12 +209232,16 @@ def prove_mancia_venditore():
     # delle raccolte, che e' il motore della mancia: la sua prova e'
     # `prove_raccolte`. (30 nov 2026) ...e il biglietto a pagamento delle
     # estrazioni, col motore della mancia: la prova di LUD-21 all'apertura
-    # e la fattura del biglietto (le sue prove: `collaudo_estrazioni`)
+    # e la fattura del biglietto (le sue prove: `collaudo_estrazioni`).
+    # (3 dic 2026) Col «Minimo di biglietti» la prova all'apertura NON si
+    # chiede: i sats passano dalla hold del nostro nodo, non dal suo
+    # address (Cantieri, «Il minimo di biglietti nelle estrazioni»)
+    apri_e = pezzo("apri_estrazione")
     prova("l'extra di LUD-21 lo passano solo la mancia, le raccolte, la cassa "
           "e il biglietto delle estrazioni", True,
           sum("extra" in r for r in chiamanti) == 5
-          and any("prova = await invoice_da_ln_address(ln, prezzo, extra)" in r
-                  for r in chiamanti)
+          and 'prova = ("minimo" if minimo > 0 else\n'
+              '                     await invoice_da_ln_address(ln, prezzo, extra))' in apri_e
           and any("bolt11 = await invoice_da_ln_address(ln, prezzo, extra)" in r
                   for r in chiamanti)
           and any("invoice_da_ln_address(ln, sats, extra)" in r
@@ -210015,6 +210022,27 @@ def prove_premio_da_vendi():
           ("if (palioVendi && !editandoId && !palioPronto) { apriPalioDaVendi(); return; }" in mini,
            "...(conPalio ? {palio: estrScelte()} : {})," in mini,
            "palioPronto = true;\n  navIndietro();\n  try { await publish(); }" in mini))
+    # (3 dic 2026, Andrea: «mettilo già il tasto delle aste») il tasto
+    # c'e' sempre; a leva spenta porta ad «astepresto», come il riquadro
+    prova("il tasto «Fare un'asta» c'e' anche a leva spenta", True,
+          "asta: true, cerco: cercoAttivo()};" in pezzo_js(mini, "function vestiCosaVendi(){", "\n}\n"))
+    js_asta = ("let andato = '', scelto = '', accese = false;\n"
+               "const haptic = () => {}, apriCerco = () => { andato = 'cerco'; };\n"
+               "const go = v => { andato = v; }, asteAccese = () => accese;\n"
+               "const impostaCosaVendi = c => { scelto = c; };\n"
+               + pezzo_js(mini, "function scegliCosaVendi(c){", "\n}\n") + "\n}\n"
+               "const f = [];\n"
+               "scegliCosaVendi('asta'); f.push([andato, scelto]);\n"
+               "andato = ''; accese = true; scegliCosaVendi('asta'); f.push([andato, scelto]);\n"
+               "scelto = ''; accese = false; scegliCosaVendi('palio'); f.push([andato, scelto]);\n"
+               "console.log(JSON.stringify(f));\n")
+    ra = _node_banco(js_asta)
+    if ra is None:
+        salta("il tasto delle aste in node", "node non c'e' o il banco e' esploso")
+    else:
+        prova("...spenta porta alla pagina «stanno arrivando», accesa alla casella; "
+              "le altre scelte non ne risentono",
+              [["astepresto", ""], ["", "asta"], ["", "palio"]], ra)
     prova("aggiornaFormVendi veste il banner per ultimo", True,
           pezzo_js(mini, "function aggiornaFormVendi(){", "\n}\n")
           .rstrip().endswith("vestiCosaVendi();"))
@@ -219959,13 +219987,25 @@ def prove_onchain_cauzione():
     # passa SOLO dal giro delle cauzioni e SOLO col suo giudice
     da_sola = pezzo("_p2p_onchain_cauzione_persa_da_sola")
     passata0 = pezzo("p2p_onchain_cauzioni_passata")
-    prova("UNA sola strada salda una hold, e la chiamano SOLO il gesto del moderatore e la "
-          "cauzione chiesta persa da sola, dal giro e dopo il suo giudice",
-          (2, 1, 3, True, True, 1, True),
+    # (3 dic 2026, il minimo di biglietti) ...e una TERZA: il biglietto di
+    # un'estrazione col minimo e' una hold delle stesse strade (decisione
+    # di Andrea: «un hodl invoice verso di noi»), e si salda SOLO in
+    # `_guarda_hold`, SOLO a minimo raggiunto e SOLO con l'estrazione viva
+    # (sennò si annulla): Cantieri, «Il minimo di biglietti nelle estrazioni»
+    guarda = pezzo("_guarda_hold")
+    i_salda = guarda.find('await _p2p_onchain_cauzione_salda(p["preimage"])')
+    i_minimo = guarda.find('if p["minimo_raggiunto_il"] or _minimo_raggiunto(p["estrazione_id"]):')
+    i_viva = guarda.find("if not viva:", max(i_minimo, 0))
+    prova("UNA sola strada salda una hold, e la chiamano SOLO il gesto del moderatore, la "
+          "cauzione chiesta persa da sola (dal giro e dopo il suo giudice) e il biglietto "
+          "dell'estrazione col minimo (a minimo raggiunto e con l'estrazione viva)",
+          (2, 1, 4, True, True, True, 1, True),
           (src.count("/v2/invoices/settle"), salda.count('"/v2/invoices/settle"'),
            src.count("_p2p_onchain_cauzione_salda("),
            "await _p2p_onchain_cauzione_salda(preimage)" in brucia,
            'await _p2p_onchain_cauzione_salda(str(r["preimage"]))' in da_sola,
+           -1 < i_minimo < i_viva < i_salda
+           and guarda.count("_p2p_onchain_cauzione_salda(") == 1,
            src.count("await _p2p_onchain_cauzione_persa_da_sola("),
            passata0.index("motivo = p2p_onchain_cauzione_persa_da_sola(o, r) if o else \"\"")
            < passata0.index("await _p2p_onchain_cauzione_persa_da_sola(o, r, motivo, t)")
