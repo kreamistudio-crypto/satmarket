@@ -34455,8 +34455,11 @@ def arricchisci_righe_vetrina(righe):
     if tutti:
         try:
             palio = _annunci_in_palio(tutti)
+            riservati = _annunci_palio_riservati(palio)
             for r in righe:
                 r["in_palio"] = 1 if r["id"] in palio else 0
+                if r["id"] in riservati:
+                    r["palio_riservata"] = 1
         except Exception:
             pass
     return righe
@@ -116436,6 +116439,23 @@ def _annunci_in_palio(ids) -> set:
         con.close()
 
 
+def _annunci_palio_riservati(ids) -> set:
+    """Fra questi annunci, quali hanno un'estrazione APERTA «I miei
+    invitati» (la riga «🔒 Riservata agli iscritti di …» della card, 3 dic
+    2026). Una query."""
+    ids = list(ids)
+    if not ids:
+        return set()
+    con = db()
+    try:
+        return {r["annuncio_id"] for r in con.execute(
+            "SELECT annuncio_id FROM estrazioni WHERE stato='aperta' AND "
+            "modo='inviti' AND annuncio_id IN "
+            f"({','.join('?' * len(ids))})", ids)}
+    finally:
+        con.close()
+
+
 def guardia_estrazione(con, annuncio_id: int):
     """Un oggetto in palio non si compra, non si tratta e non si mette
     nel set: si vince. Chiude la connessione prima del no, come le
@@ -117171,9 +117191,15 @@ def estrazioni_mie(x_tg_init_data: str = Header(""),
 # che poi risponde «chiusa». E' UNA riga, scritta una volta: la usano il
 # filtro (`solo_palio`) e il flag della busta (`occasioni.palio`), e il
 # riquadro promette esattamente la vetrina che il filtro poi da'.
+# ANCHE LE RISERVATE (3 dic 2026, Andrea: «si può mostrare lo stesso lì
+# e si scrive sotto una frase […] è riservata solamente per la community
+# di JJ»): il filtro mostra anche le estrazioni «I miei invitati»; la card
+# porta «🔒 Riservata agli iscritti di …» (`palio_riservata`) e nella
+# scheda, al posto del «Partecipo», un riquadro che dice che non si entra
+# e il tasto per il negozio di chi regala.
 SQL_IN_PALIO = (
     "EXISTS (SELECT 1 FROM estrazioni e WHERE e.annuncio_id = a.id AND "
-    "e.stato='aperta' AND e.modo='link' AND e.chiude_il > ?)")
+    "e.stato='aperta' AND e.chiude_il > ?)")
 
 
 @app.post("/api/estrazioni/partecipa")

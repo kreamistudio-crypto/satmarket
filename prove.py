@@ -210238,8 +210238,9 @@ def prove_in_palio():
            "\nESTRAZIONI_IN_HOME = True\n" in esempio])
     prova("...e sta nel pannello, gruppo «🎟 Estrazioni»", True,
           '"ESTRAZIONI_IN_HOME",' in srv[srv.index('{"gruppo": "🎟 Estrazioni"'):][:2500])
-    prova("un predicato solo: aperta, a link, non scaduta", True,
-          "e.stato='aperta' AND e.modo='link' AND e.chiude_il > ?)\")" in srv)
+    prova("un predicato solo: aperta e non scaduta, anche le riservate "
+          "agli invitati (3 dic 2026)", True,
+          "e.stato='aperta' AND e.chiude_il > ?)\")" in srv)
     prova("...lo usano il filtro della griglia e il flag della busta, "
           "entrambi dietro la leva", [True, True, True],
           ["if solo_palio and ESTRAZIONI_IN_HOME:\n        dove += \" AND \" + SQL_IN_PALIO" in srv,
@@ -210283,6 +210284,30 @@ def prove_in_palio():
           [False, False, False],
           ["/api/estrazioni/in-palio" in srv, 'id="view-inpalio"' in mini,
            "in-palio-pacco.webp" in srv])
+    # RISERVATA AGLI INVITATI (3 dic 2026, Andrea): la riga 🔒 sulla card
+    # e, nella scheda, il riquadro al posto del «Partecipo» SOLO a chi non
+    # regala e non e' gia' dentro (banco node del giudice del client)
+    js_ris = ("let estrCorrente = null, estrCorrenteDi = 7;\n"
+              + pezzo_js(mini, "function palioRiservataPerMe(", "\n}\n") + "\n}\n"
+              "const f = [];\n"
+              "for (const e of [{stato:'aperta', modo:'inviti'},"
+              " {stato:'aperta', modo:'link'}, {stato:'aperta', modo:'inviti', mia:true},"
+              " {stato:'aperta', modo:'inviti', mio:{numero:3}},"
+              " {stato:'attesa_blocco', modo:'inviti'}]) {"
+              " estrCorrente = e; f.push(palioRiservataPerMe(7)); }\n"
+              "f.push(palioRiservataPerMe(8));\n"
+              "console.log(JSON.stringify(f));\n")
+    r_ris = _node_banco(js_ris)
+    if r_ris is None:
+        salta("il riquadro «riservata» in node", "node non c'e'")
+    else:
+        prova("il riquadro «Riservata alla community» solo su invito, aperta, "
+              "non mia, non dentro, sulla scheda giusta",
+              [True, False, False, False, False, False], r_ris)
+    prova("la card riservata dice di chi, sotto il titolo", True,
+          "l.inPalio && l.palioRiservata ? `<div class=\"card-palio-ris\">🔒 Riservata agli iscritti di ${esc(l.seller)}</div>`" in mini)
+    prova("...e il riquadro della scheda ha il tasto per il negozio", True,
+          '<button class="btn ghost" onclick="apriNegozioDaAnnuncio()">👤 Vai al negozio di ${esc(l.seller)}</button>' in mini)
     prova("il client manda solo_palio col filtro acceso", True,
           "if (filtroPalio) p.set('solo_palio', '1');" in mini)
     prova("il riquadro viene DOPO «Cerco», col flag o col filtro acceso",

@@ -764,10 +764,17 @@ def main():
         return {x["id"] for x in r["annunci"]}, r.get("occasioni", {}).get("palio")
 
     ids, flag = palio()
-    prova("il filtro mostra l'oggetto col tocco, non quello su invito "
-          "ne' quello sull'annuncio tolto, e la busta accende il riquadro",
-          (True, False, False, 1),
+    prova("il filtro mostra l'oggetto col tocco e, dal 3 dic 2026, anche "
+          "quello su invito (riservato), non quello sull'annuncio tolto; la "
+          "busta accende il riquadro", (True, True, False, 1),
           (tazza in ids, gufo in ids, sparito in ids, flag))
+    righe = {x["id"]: x for x in asyncio.run(SRV.lista_annunci(
+        limit=200, solo_palio=1, x_tg_init_data="x",
+        barattolo_sessione=""))["annunci"]}
+    prova("...la card su invito porta il segno «riservata», quella col "
+          "tocco no", (1, None),
+          (righe[gufo].get("palio_riservata"),
+           righe[tazza].get("palio_riservata")))
     prova("...e solo oggetti in palio (ogni riga ha il nastro)", True,
           all(x.get("in_palio") for x in asyncio.run(SRV.lista_annunci(
               limit=200, solo_palio=1, x_tg_init_data="x",

@@ -1117,6 +1117,10 @@
   .card.sponsor{
     background-image:linear-gradient(180deg,rgba(255,138,0,.22),rgba(255,138,0,.08));
     box-shadow:0 0 0 2px #FF8A00,0 8px 22px rgba(255,138,0,.35)}
+  /* l'estrazione riservata agli invitati (3 dic 2026): una riga sotto il
+     titolo, sobria, che si taglia invece di andare a capo */
+  .card-palio-ris{font-size:13px;font-weight:700;color:var(--muted);line-height:1.25;
+    margin:2px 0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   /* il bollino dello sconto Sbaratto (3 dic 2026): la forma di «In vetrina» */
   .card-sbaratto{display:inline-block;margin:0 0 3px;padding:3px 7px;border-radius:6px;
     font-size:10.5px;font-weight:800;line-height:1.2;color:var(--sats);
@@ -22369,6 +22373,8 @@ function mapListing(a){
     /* IN PALIO (26 nov 2026, cantiere estrazioni): c'e' un'estrazione
        viva — nastro 🎁 sulla card e niente «Acquista» nella scheda */
     inPalio:!!a.in_palio,
+    /* riservata agli invitati di chi regala (3 dic 2026): la riga 🔒 */
+    palioRiservata:!!a.palio_riservata,
     /* i pezzi disponibili (cantiere stock): 1 per gli annunci di ieri */
     quantita:a.quantita||1,
     /* «ne resta uno e ne ha avuti piu' d'uno»: il flag arriva GIA'
@@ -30743,6 +30749,9 @@ const cardHTML = l => {
              chi paga in euro; lo vede solo chi vede «Non hai sats?» */
           typeof sbarattoGratis === 'function' && sbarattoGratis(l) ? '<div class="card-sbaratto">⚡ Sbaratto gratis</div>' : ''}
         <div class="title">${esc(famigliaCard(l) && l.famigliaTitolo ? l.famigliaTitolo : l.title)}</div>
+        ${/* RISERVATA (3 dic 2026, Andrea): si vede nel filtro «In palio»
+             ma si entra solo iscrivendosi col link di chi regala */
+          l.inPalio && l.palioRiservata ? `<div class="card-palio-ris">🔒 Riservata agli iscritti di ${esc(l.seller)}</div>` : ''}
         ${/* La riga meta non sa niente del conteggio, ed e' tornata
              quella di sempre (ago 2026): col barattolino rimesso sui
              propri annunci il numero vive dentro la sua PASTIGLIA
@@ -40429,6 +40438,13 @@ function openDetail(id){
             ? `<div class="escrow-zone">
                  <div class="trust-note">🎁 <span><b>Questo oggetto è in palio.</b> Non si compra: si vince con l'estrazione qui sotto.</span></div>
                  <button class="btn orange acquista-cta" id="palioCta" style="display:none" onclick="partecipaEstrazione(this, ${l.id})">🎟 Partecipo</button>
+                 <!-- RISERVATA AGLI INVITATI (3 dic 2026, Andrea): al posto
+                      del «Partecipo» un riquadro che non si preme, e il
+                      negozio di chi regala; lo accende aggiornaPalioCta -->
+                 <div id="palioRiservata" style="display:none">
+                   <div class="trust-note">🔒 <span>Riservata alla community di <b>${esc(l.seller)}</b>: partecipa solo chi si è iscritto a Barattolo col suo link. Non puoi partecipare.</span></div>
+                   <button class="btn ghost" onclick="apriNegozioDaAnnuncio()">👤 Vai al negozio di ${esc(l.seller)}</button>
+                 </div>
                </div>`
         : `<div class="escrow-zone">
              <span class="escrow-flag">🔒 pagamento protetto</span>
@@ -63054,6 +63070,13 @@ let estrAnnuncio = 0, estrModo = 'link', estrChi = 'telegram', estrCorrente = nu
    (quella a inviti si entra iscrivendosi), non mia, non gia' dentro.
    estrCorrenteDi: estrCorrente resta quella della scheda di prima
    finche' la nuova non e' arrivata, e non deve accendere niente qui. */
+/* l'estrazione aperta e' «I miei invitati», non e' mia e non ci sono
+   dentro: il riquadro «Riservata alla community di …» (3 dic 2026) */
+function palioRiservataPerMe(id){
+  const e = estrCorrente;
+  return !!e && estrCorrenteDi === id && e.stato === 'aperta'
+    && e.modo === 'inviti' && !e.mia && !e.mio;
+}
 function palioPartecipabile(id){
   const e = estrCorrente;
   return !!e && estrCorrenteDi === id && e.stato === 'aperta'
@@ -63071,6 +63094,8 @@ function aggiornaPalioCta(id){
   const si = palioPartecipabile(id);
   const b = el('palioCta');
   if (b) { b.style.display = si ? '' : 'none'; if (si) b.innerHTML = etichettaPartecipo(); }
+  const ris = el('palioRiservata');
+  if (ris) ris.style.display = palioRiservataPerMe(id) ? '' : 'none';
   if (el('view-dettaglio')?.classList.contains('active')) aggiornaBarraCompra('dettaglio');
 }
 let estrBigliettoAcceso = false, estrPagamento = null, estrPagaBattito = null;

@@ -1168,3 +1168,9 @@ frase: In «Cerco», sotto «Offri» di ogni richiesta ora vedi chi la cerca: fo
 dove: Esplora → «Cerco» → «Cercano», sotto «Offri» di ogni richiesta.
 leva: RICHIESTE
 pubblico: sì
+
+## 2026-12-03 · palio-riservata
+frase: Nel filtro «🎁 In palio» ora trovi anche le estrazioni riservate agli iscritti di un venditore: la card lo dice, e nella scheda trovi il tasto per il suo negozio.
+dove: home → «🎁 In palio» → la card con «🔒 Riservata agli iscritti di …».
+leva: ESTRAZIONI_IN_HOME
+pubblico: sì
