@@ -43277,7 +43277,9 @@ def prove_onion():
     prova("...e ogni chiamante porta la sua chiave", [], _senza)
     # (16 nov 2026, cantiere nav-nostr: l'undicesimo, la cella «Swap»)
     # (26 nov 2026, cantiere estrazioni: il dodicesimo, «🎟 Partecipo»)
-    prova("...e i chiamanti sono i dodici di sempre", 12, len(_ch))
+    # (3 dic 2026, «I miei invitati» col link unico: il tredicesimo,
+    # l'entrata dalla scheda per chi non e' su Telegram)
+    prova("...e i chiamanti sono i tredici di sempre", 13, len(_ch))
     # ⚠️ E LA CHIAVE DEV'ESSERE UNA DI QUELLE DICHIARATE, o un refuso
     # («carrelli» per «carrello») passa il censimento e su onion quel
     # gesto cade sul generico — perdendo IN SILENZIO il testo scritto
