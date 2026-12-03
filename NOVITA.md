@@ -1212,7 +1212,7 @@ leva: nessuna
 pubblico: sì
 
 ## 2026-12-03 · libro-p2p-metodi-corti
-frase: Le card del libro P2P sono più ordinate: i metodi stanno su una riga («Satispay, SEPA +1»), negli affari il tempo e la cauzione scendono sotto «Ottimo affare», «⚡ Risponde in fretta» è un segno piccolo nella riga grigia, e sulle card Barattozon chi ha pubblicato sta accanto all'ultimo passo, senza striscia in fondo.
+frase: Le card del libro P2P sono più ordinate: i metodi stanno su una riga («Satispay, SEPA +1»), negli affari il tempo e la cauzione scendono sotto «Ottimo affare», «⚡ Risponde in fretta» è un segno piccolo nella riga grigia, e sulle card Barattozon i passi stanno sotto la linea tratteggiata, con chi ha pubblicato accanto all'ultimo.
 dove: P2P → il libro ordini.
 leva: nessuna
 pubblico: sì

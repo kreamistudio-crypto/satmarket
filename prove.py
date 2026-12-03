@@ -73788,7 +73788,8 @@ out.bzVeste = [bigl(tabM), bigl(tabM.concat(['SEPA']))].map(h => [h.includes('p2
 const bzRep = x => bigliettoP2P(Object.assign({metodi: tabM, euro: '25 €', sats: 'sats', volto: '[volto]', rep: '[stelle]'}, x));
 out.bzStriscia = [bzRep({}), bzRep({sotto: '[tuo]'})].map(h => [
   /<li class="p2p-bigl-passo-rep"><span>[^<]*<\/span><div class="p2p-box p2p-rep">\[volto\]<span class="p2p-rep-testo">\[stelle\]/.test(h),
-  h.includes('p2p-bigl-giu'), h.includes('p2p-bigl-intera'), (h.match(/p2p-rep"/g) || []).length]);
+  h.includes('p2p-bigl-giu'), h.indexOf('p2p-bigl-passi') > h.indexOf('p2p-bigl-giu'),
+  (h.match(/p2p-rep"/g) || []).length, h.includes('[tuo]')]);
 /* I METODI CORTI E I BOLLINI SOTTO L'AFFARE (3 dic 2026 notte, prova AR0) */
 out.metodiCorti = [metodiCardP2P(['Satispay', 'SEPA Instant', 'Revolut']), metodiCardP2P(['SEPA Instant']),
   metodiCardP2P(['SEPA', 'SEPA Instant']), metodiCardP2P(['Revolut', 'PayPal Amici', 'Wise', 'Bonifico']),
@@ -74500,8 +74501,10 @@ console.log(JSON.stringify(out));
     # (3 dic 2026 notte, Andrea: la striscia del venditore «un po' vuota»,
     # scelta la «A») su Barattozon le stelline salgono sull'ultimo passo e
     # la striscia c'e' solo col proprio ordine o la pausa, una volta sola
-    prova("Barattozon: le stelline sull'ultimo passo, senza striscia; la striscia solo con qualcosa sotto",
-          [[True, False, True, 1], [True, True, False, 1]], out["bzStriscia"])
+    # (stessa notte, Andrea: «la linea [...] fammela tratteggiata come una
+    # card normale») i passi stanno nel pezzo di sotto, dopo il taglio
+    prova("Barattozon: le stelline sull'ultimo passo; i passi sotto il taglio del biglietto, e il «sotto» con loro",
+          [[True, True, True, 1, False], [True, True, True, 1, True]], out["bzStriscia"])
     prova("con l'affare i bollini scendono sotto l'insegna; senza, una riga sola col premio in testa",
           [[2, True, True], [1, False, False]], out["bollini"])
     prova("...ed e' lo stesso 8% che la sua card scrive", True,

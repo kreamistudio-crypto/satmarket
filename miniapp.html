@@ -15086,9 +15086,8 @@
   .p2p-bigl-bz .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.14)}
   .p2p-bigl-bz .p2p-box.p2p-rep{color:#B9B2A2}
   .p2p-ord.p2p-bigl .p2p-bigl-passi li.p2p-bigl-passo-rep .p2p-rep{margin-left:auto;font-size:12px;font-weight:600}
-  .p2p-bigl-intera .p2p-bigl-su{border-radius:20px;padding-bottom:15px}
-  .p2p-bigl-intera.p2p-bigl-bz.p2p-aff-super .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-intera.p2p-bigl-bz.p2p-aff-super .p2p-bigl-su{
-    box-shadow:inset 0 0 0 1px #8FB6FF}
+  .p2p-bigl-giu .p2p-bigl-passi{margin:0;padding:0;border-top:0}
+  .p2p-ord.p2p-bigl .p2p-bigl-giu .p2p-bigl-passi li:first-child{margin-top:0}
   .p2p-bigl-passi{list-style:none;margin:8px 0 0;padding:4px 0 0;border-top:1px solid rgba(255,255,255,.08);counter-reset:bzpasso}
   .p2p-ord.p2p-bigl .p2p-bigl-passi li{counter-increment:bzpasso;display:flex;gap:8px;align-items:center;margin-top:6px;
     color:#E9E4D8;font-size:13.5px;font-weight:700}
@@ -92876,8 +92875,13 @@ function bigliettoP2P(b){
     + passiBz.map((t, i) => i === passiBz.length - 1
       ? '<li class="p2p-bigl-passo-rep"><span>' + t + '</span>' + repBox + '</li>'
       : '<li>' + t + '</li>').join('') + '</ol>' : '';
+  /* ...E I PASSI STANNO NEL PEZZO DI SOTTO DEL BIGLIETTO (3 dic 2026
+     notte, Andrea: «la linea che separa [...] fammela tratteggiata come
+     una card normale, e anche i bordi, il finale e l'inizio»): la riga
+     piena sopra i passi e' diventata il taglio del biglietto, tratteggio
+     e tacche ai bordi, lo stesso delle card normali */
   const giu = bz
-    ? (b.sotto ? '<div class="p2p-bigl-giu">' + b.sotto + '</div>' : '')
+    ? '<div class="p2p-bigl-giu">' + passi + (b.sotto || '') + '</div>'
     : `<div class="p2p-bigl-giu">
       <div class="p2p-bigl-piede">
         ${'<div class="p2p-bigl-paga">' + (b.paga || '') + (b.zona || '') + '</div>'}
@@ -92889,7 +92893,7 @@ function bigliettoP2P(b){
     : (b.coppia || '');
   const sats = '<span class="p2p-piccola p2p-sats"><span class="p2p-verbo">'
     + (b.paghiEuro ? 'Ricevi ' : 'Invii ') + '</span>' + b.sats + '</span>';
-  return `<div class="p2p-ord p2p-bigl${b.cls || ''}${bz ? ' p2p-bigl-bz' : ''}${bz && !b.sotto ? ' p2p-bigl-intera' : ''}${grado ? ' p2p-aff-' + grado : ''}${cont ? ' p2p-bigl-contanti' : ''}"${b.attr || ''}>
+  return `<div class="p2p-ord p2p-bigl${b.cls || ''}${bz ? ' p2p-bigl-bz' : ''}${grado ? ' p2p-aff-' + grado : ''}${cont ? ' p2p-bigl-contanti' : ''}"${b.attr || ''}>
     ${b.prima || ''}
     <div class="p2p-bigl-su">
       ${testa}
@@ -92899,7 +92903,6 @@ function bigliettoP2P(b){
       ${nota ? '<div class="p2p-badge-riga">' + nota + '</div>' : ''}
       ${insegna}
       ${bollini ? '<div class="p2p-badge-riga p2p-bigl-bollini">' + bollini + '</div>' : ''}
-      ${passi}
     </div>
     ${giu}
     ${b.barra || ''}
