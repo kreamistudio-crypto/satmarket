@@ -116388,6 +116388,40 @@ def _posti_da_dare(con, e, tg_id: int):
     return max(0, liberi - tenuti)
 
 
+async def _rivedi_posti_scaduti(e, tg_id: int) -> None:
+    """IL POSTO TENUTO SCADUTO NON SI DA' A OCCHI CHIUSI (3 dic 2026,
+    revisione della promozione): dopo i dieci minuti una fattura puo'
+    essere gia' pagata e non ancora vista (app chiusa, battito fermo).
+    Prima di promettere a `tg_id` un posto che quelle fatture potrebbero
+    reclamare, si chiede a LUD-21: chi ha pagato entra adesso, col suo
+    posto. Solo quando servirebbe — cioe' se i posti da dare non bastano
+    a tutte le fatture scadute — e al piu' venti, le piu' recenti."""
+    con = db()
+    try:
+        if _posti_liberi(con, e) is None:
+            return
+        adesso = int(time.time())
+        scadute = con.execute(
+            "SELECT id, verify, payment_hash FROM estrazioni_pagamenti "
+            "WHERE estrazione_id=? AND stato='chiesta' AND verify<>'' "
+            "AND creato<=? AND creato>? AND tg_id<>? AND tg_id NOT IN "
+            "(SELECT tg_id FROM estrazioni_partecipanti WHERE "
+            "estrazione_id=?) ORDER BY id DESC LIMIT 20",
+            (e["id"], adesso - ESTRAZIONE_POSTO_TENUTO_S, adesso - 86400,
+             tg_id, e["id"])).fetchall()
+        da_dare = _posti_da_dare(con, e, tg_id)
+    finally:
+        con.close()
+    if not scadute or da_dare > len(scadute):
+        return
+    for r in scadute:
+        if await mancia_verifica_lud21(r["verify"], r["payment_hash"]):
+            esito = _biglietto_pagato(r["id"])
+            await _racconta_biglietto_fuori_tempo(esito)
+            if esito.get("completa"):
+                asyncio.create_task(chiudi_estrazione_completa(e["id"]))
+
+
 def _posti_liberi(con, e):
     """Quanti biglietti si possono ancora dare (None = senza tetto)."""
     n_max = int(_campo(e, "chiude_a", 0) or 0)
@@ -116787,6 +116821,11 @@ async def partecipa_estrazione(req: Request, x_tg_init_data: str = Header(""),
     # A N PARTECIPANTI (3 dic 2026): il biglietto numero N e' l'ultimo.
     # Nessun await fra il conto e l'iscrizione qui sotto: nel server
     # mono-processo il posto non lo prendono in due.
+    if prezzo and not gia and _posti_liberi(con, e) is not None:
+        # le fatture scadute ma forse pagate, prima di promettere il posto
+        con.close()
+        await _rivedi_posti_scaduti(e, user["id"])
+        con = db()
     if not gia and _posti_liberi(con, e) == 0:
         con.close()
         raise HTTPException(400, "La lista è al completo: fra poco il "
@@ -116887,6 +116926,44 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
                                  "più tardi")
     ph = zap_leggi_bolt11(bolt11).get("payment_hash") or ""
     con = db()
+    # IL RICONTROLLO DOPO LA RETE (3 dic 2026, revisione della promozione):
+    # il conto dei posti di `partecipa_estrazione` e' di PRIMA di due
+    # attese di rete (la fattura, LUD-21), e intanto un altro puo' aver
+    # preso l'ultima fattura. Si rifa' qui, e fra questo conto e l'INSERT
+    # non c'e' nessun await: nel server mono-processo e' il cancello. La
+    # fattura appena coniata e mai mostrata resta nel wallet di chi
+    # regala, e scade da sola.
+    e = con.execute("SELECT * FROM estrazioni WHERE id=?",
+                    (e["id"],)).fetchone()
+    gia = con.execute("SELECT 1 FROM estrazioni_partecipanti WHERE "
+                      "estrazione_id=? AND tg_id=?",
+                      (e["id"], tg_id)).fetchone() if e else None
+    doppia = con.execute(
+        "SELECT id, bolt11, sats FROM estrazioni_pagamenti WHERE "
+        "estrazione_id=? AND tg_id=? AND stato='chiesta' AND creato>? "
+        "ORDER BY id DESC LIMIT 1",
+        (e["id"] if e else 0, tg_id,
+         int(time.time()) - ESTRAZIONE_POSTO_TENUTO_S)).fetchone()
+    no = ""
+    if (not e or e["stato"] != "aperta" or e["chiude_il"] <= time.time()
+            or gia):
+        no = "Questa estrazione è chiusa" if not gia else \
+             "Hai già il tuo biglietto"
+    elif doppia and doppia["sats"] == prezzo:
+        # due tocchi suoi insieme: la stessa fattura, mai due
+        con.close()
+        return {"ok": True, "da_pagare": {"id": doppia["id"],
+                                          "invoice": doppia["bolt11"],
+                                          "sats": prezzo}}
+    elif _posti_liberi(con, e) == 0:
+        no = ("La lista è al completo: fra poco il blocco Bitcoin sceglie "
+              "il vincitore")
+    elif _posti_da_dare(con, e, tg_id) == 0:
+        no = ("Gli ultimi posti li stanno pagando altri proprio adesso: "
+              "riprova fra qualche minuto")
+    if no:
+        con.close()
+        raise HTTPException(400, no)
     cur = con.execute(
         "INSERT INTO estrazioni_pagamenti(estrazione_id, tg_id, sats, "
         "bolt11, payment_hash, verify, stato, creato) "
@@ -116921,9 +116998,13 @@ def _biglietto_pagato(pagamento_id: int) -> dict:
             return esito
         e = con.execute("SELECT * FROM estrazioni WHERE id=?",
                         (p["estrazione_id"],)).fetchone()
-        # a lista piena (a N) il posto non c'e' piu': come a lista ferma
+        # a lista piena (a N) il posto non c'e' piu': come a lista ferma.
+        # Conta il posto LIBERO, non quello promesso (3 dic 2026,
+        # revisione della promozione): chi PAGA passa davanti a chi ha
+        # solo chiesto la fattura, sennò i sats vanno a chi regala e il
+        # posto resta a uno che magari non paghera' mai.
         aperta = (bool(e) and e["stato"] == "aperta"
-                  and _posti_da_dare(con, e, p["tg_id"]) != 0)
+                  and _posti_liberi(con, e) != 0)
         nuovo = "pagata" if aperta else "fuori_tempo"
         cur = con.execute("UPDATE estrazioni_pagamenti SET stato=?, "
                           "pagata_il=? WHERE id=? AND stato='chiesta'",
@@ -116952,12 +117033,12 @@ async def _racconta_biglietto_fuori_tempo(esito: dict) -> None:
           f"{esito['tg_id']}", flush=True)
     await notifica(esito["tg_id"],
                    f"⚠️ Il tuo biglietto da {_fmt_sats(esito['sats'])} sats è "
-                   "arrivato quando l'estrazione si era già chiusa, quindi non "
-                   "ha un numero. I sats sono andati a chi regala: abbiamo "
+                   "arrivato quando i posti erano finiti o l'estrazione era "
+                   "già chiusa, quindi non ha un numero. I sats sono andati a chi regala: abbiamo "
                    "avvisato l'assistenza, che ti aiuta col rimborso.")
     await notifica_admin(
         f"⚠️ Estrazione #{esito['estrazione_id']}: un biglietto da "
-        f"{_fmt_sats(esito['sats'])} sats è stato pagato a lista ferma "
+        f"{_fmt_sats(esito['sats'])} sats è stato pagato a posti finiti o a lista ferma "
         f"(utente {esito['tg_id']}). I sats sono da chi regala: serve il "
         "suo rimborso.", argomento="moderazione")
 
@@ -117028,7 +117109,9 @@ async def _guarda_biglietti_in_volo(estrazione_id: int) -> None:
         if r["verify"] == "":
             await _guarda_hold(r["id"])
         elif await mancia_verifica_lud21(r["verify"], r["payment_hash"]):
-            _biglietto_pagato(r["id"])
+            # l'esito si racconta (3 dic 2026, revisione della promozione):
+            # buttato, un «fuori tempo» non lo sapeva nessuno
+            await _racconta_biglietto_fuori_tempo(_biglietto_pagato(r["id"]))
     for r in tenute:
         await _guarda_hold(r["id"])
 

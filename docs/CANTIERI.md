@@ -97857,3 +97857,14 @@ DECISO: due cinture. Il prompt mette il testo di chi vende dentro `<annuncio>`, 
 SCARTATO: un secondo giro dell'AI che giudica la frase (costa una chiamata e si aggira come la prima); togliere la descrizione dal prompt (le frasi verrebbero generiche).
 PROVATO: `collaudo_promozioni.py` 127 verdi, con un'AI finta che obbedisce a chi vende: passa «Porta Bitcoin a tavola», si fermano @utente, sito.it, telefono, due punti e «avorio»; il recinto c'è una volta sola anche con «</annuncio>» nella descrizione; il foglio riceve la riserva. Controprove rosse: dogana tolta (6 rosse), recinto senza pulizia (1 rossa).
 
+
+## Il posto tenuto, rivisto (3 dic 2026, cantiere biglietto-posti)
+
+La revisione autonoma della promozione del 3 dic ha fermato 974a74c9 («il primo dei due» col biglietto a pagamento) per quattro bachi di soldi; il commit è rimasto fuori dalla promozione. Curati qui, sopra develop.
+1. `_biglietto_pagato` contava i posti con `_posti_da_dare`, che toglie quelli tenuti da fatture di ALTRI: chi pagava davvero poteva finire «fuori tempo» (sats a chi regala, nessun numero) perché un altro aveva solo chiesto la fattura. Al pagamento ora conta `_posti_liberi`: il posto va a chi PAGA.
+2. In `partecipa_estrazione` il conto dei posti stava prima di due attese di rete (la fattura dal Lightning address, LUD-21) e la riga 'chiesta' si scriveva dopo: due tocchi insieme facevano due fatture per l'ultimo posto. `_fattura_biglietto` ora rilegge l'estrazione e rifà il conto subito prima dell'INSERT, senza await in mezzo; due tocchi dello stesso utente ricevono la stessa fattura. La fattura coniata e mai mostrata scade da sola nel wallet di chi regala.
+3. Dopo i 10 minuti il posto tenuto scadeva anche se la fattura era pagata e non ancora vista (app chiusa). `_rivedi_posti_scaduti` chiede a LUD-21 delle fatture scadute degli altri PRIMA di promettere un posto, solo quando i posti da dare non bastano a tutte (al più 20): chi aveva pagato entra adesso.
+4. `_guarda_biglietti_in_volo` buttava l'esito di `_biglietto_pagato`: un «fuori tempo» all'ultima occhiata non lo sapeva nessuno. Ora si racconta.
+Il testo del «fuori tempo» diceva «quando l'estrazione si era già chiusa», falso a lista piena ma aperta: ora «quando i posti erano finiti o l'estrazione era già chiusa».
+RESTA: chi paga una fattura scaduta dopo che LUD-21 l'ha vista non pagata, a posti finiti, è ancora «fuori tempo» (rimborso a mano di chi regala): senza tenere noi i sats non si toglie.
+PROVATO: `collaudo_estrazioni` 185/0 (7 prove nuove in `revisione_posti`, una per baco più i testi), quattro controprove, una per cura, tutte rosse; sezioni `premio_da_vendi`, `mancia_venditore`, `onchain_cauzione`, `in_palio` verdi. Libro di Tappo aggiornato.

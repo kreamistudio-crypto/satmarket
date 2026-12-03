@@ -1506,13 +1506,142 @@ def primo_dei_due_a_pagamento(SRV):
     prova("chi paga la fattura scaduta a lista piena e' «fuori tempo», e "
           "lo sa", ("fuori_tempo", True),
           (esito(7004, fv["id"])["stato"],
-           any("già chiusa" in tt or "senza" in tt for tt in detti_a(7004))
-           or bool(detti_a(7004))))
+           any("posti erano finiti" in tt for tt in detti_a(7004))))
     prova("...anche con la lista ancora aperta (mempool muto): mai un "
           "terzo numero su due posti", ("aperta", 2),
           (riga(e2["id"])["stato"], _db().execute(
               "SELECT COUNT(*) FROM estrazioni_partecipanti WHERE "
               "estrazione_id=?", (e2["id"],)).fetchone()[0]))
+    SRV._estrazione_mempool = vero_mempool
+    revisione_posti(SRV, fattura, lud21, pagate, persona_ok=persona)
+
+
+def revisione_posti(SRV, fattura, lud21, pagate, persona_ok):
+    """LA REVISIONE DELLA PROMOZIONE (3 dic 2026) sul posto tenuto: chi
+    PAGA passa davanti a chi ha solo chiesto; due tocchi insieme non fanno
+    due fatture per l'ultimo posto; un posto tenuto scaduto si guarda
+    (LUD-21) prima di darlo a un altro; l'ultima occhiata della chiusura
+    racconta il «fuori tempo»."""
+    print("\n[il posto tenuto: la revisione della promozione]")
+    vero_mempool = SRV._estrazione_mempool
+
+    async def muto(*a, **k):
+        return None
+    SRV._estrazione_mempool = muto
+    for tg in range(7101, 7112):
+        persona_ok(tg, f"Rev{tg}")
+    primo = {"modo": "link", "quando": "primo", "partecipanti": 2,
+             "giorni": 5, "prezzo_sats": 300}
+
+    def nuova(titolo):
+        aid = annuncio(titolo)
+        eid = apri(aid, primo)["estrazione"]["id"]
+        con = _db()
+        con.execute("INSERT INTO estrazioni_partecipanti(estrazione_id, "
+                    "tg_id, numero, biglietto, entrato) VALUES(?,?,1,?,?)",
+                    (eid, 7111, f"R{eid}", int(time.time())))
+        con.commit()
+        con.close()
+        return aid, eid
+
+    def compra(aid, tg):
+        banco.come(tg)
+        return banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                            corpo={"annuncio": aid})
+
+    def esito(tg, pid):
+        banco.come(tg)
+        return banco.chiama(SRV.esito_biglietto, pid, None, "x", "", corpo={})
+
+    def invecchia(pid):
+        con = _db()
+        con.execute("UPDATE estrazioni_pagamenti SET creato=creato-? WHERE "
+                    "id=?", (SRV.ESTRAZIONE_POSTO_TENUTO_S + 60, pid))
+        con.commit()
+        con.close()
+
+    def numeri(eid):
+        return {r[0]: r[1] for r in _db().execute(
+            "SELECT tg_id, numero FROM estrazioni_partecipanti WHERE "
+            "estrazione_id=?", (eid,))}
+
+    # 1) chi paga passa davanti a chi ha solo chiesto la fattura
+    aid, eid = nuova("Tazza della revisione")
+    fa = compra(aid, 7101)["da_pagare"]
+    invecchia(fa["id"])
+    fb = compra(aid, 7102)["da_pagare"]
+    pagate.add("h-" + fa["invoice"])
+    prova("chi paga la fattura scaduta prende il posto ancora libero, anche "
+          "se un altro ha appena chiesto la sua", ("pagata", 2),
+          (lambda v: (v["stato"], (v["estrazione"].get("mio") or {})
+                      .get("numero")))(esito(7101, fa["id"])))
+    banco.DETTO.clear()
+    pagate.add("h-" + fb["invoice"])
+    prova("...e chi paga dopo, a posti finiti, e' «fuori tempo» e lo sa "
+          "con le parole giuste", ("fuori_tempo", True),
+          (esito(7102, fb["id"])["stato"],
+           any("posti erano finiti" in t for t in detti_a(7102))))
+
+    # 3) il posto tenuto scaduto ma pagato (app chiusa) non va a un altro
+    aid, eid = nuova("Lampada della revisione")
+    fc = compra(aid, 7103)["da_pagare"]
+    invecchia(fc["id"])
+    pagate.add("h-" + fc["invoice"])
+    no = (banco.come(7104), errore(SRV.partecipa_estrazione, None, "x", "",
+                                   corpo={"annuncio": aid}))[1]
+    prova("prima di dare un posto tenuto scaduto si chiede a LUD-21: chi "
+          "aveva pagato entra, e l'altro non riceve una fattura", (400, 2),
+          (no and no[0], numeri(eid).get(7103)))
+    prova("...e nessuna fattura e' nata per 7104", 0, _db().execute(
+        "SELECT COUNT(*) FROM estrazioni_pagamenti WHERE estrazione_id=? "
+        "AND tg_id=7104", (eid,)).fetchone()[0])
+
+    # 2) due tocchi insieme per l'ultimo posto: una fattura sola
+    aid, eid = nuova("Sedia della revisione")
+    vero_verifica = SRV.verifica_utente
+
+    async def fattura_lenta(ln, sats, extra=None):
+        await asyncio.sleep(0.01)
+        return await fattura(ln, sats, extra)
+    SRV.invoice_da_ln_address = fattura_lenta
+    SRV.verifica_utente = lambda init, *a, **k: {
+        "id": int(init), "nome": f"U{init}", "username": f"u{init}",
+        "admin": False}
+
+    async def insieme():
+        return await asyncio.gather(
+            SRV.partecipa_estrazione(None, "7105", ""),
+            SRV.partecipa_estrazione(None, "7106", ""),
+            return_exceptions=True)
+    async def leggi(_r):
+        return {"annuncio": aid}
+    SRV.leggi_json = leggi
+    usciti = asyncio.run(insieme())
+    SRV.invoice_da_ln_address = fattura
+    SRV.verifica_utente = vero_verifica
+    prova("due tocchi insieme: una fattura e un no, mai due fatture per "
+          "l'ultimo posto", (1, 1),
+          (sum(1 for u in usciti if isinstance(u, dict) and
+               u.get("da_pagare")),
+           sum(1 for u in usciti if getattr(u, "status_code", 0) == 400)))
+    prova("...e il no dice perche'", True, any(
+        "stanno pagando" in str(getattr(u, "detail", "")) for u in usciti))
+
+    # 4) l'ultima occhiata della chiusura racconta il «fuori tempo»
+    aid, eid = nuova("Quadro della revisione")
+    fd = compra(aid, 7107)["da_pagare"]
+    invecchia(fd["id"])
+    fe = compra(aid, 7108)["da_pagare"]
+    pagate.add("h-" + fe["invoice"])
+    esito(7108, fe["id"])
+    pagate.add("h-" + fd["invoice"])
+    banco.DETTO.clear()
+    asyncio.run(SRV._guarda_biglietti_in_volo(eid))
+    prova("all'ultima occhiata un pagamento a posti finiti diventa «fuori "
+          "tempo» e chi ha pagato lo sa", ("fuori_tempo", True),
+          (_db().execute("SELECT stato FROM estrazioni_pagamenti WHERE id=?",
+                         (fd["id"],)).fetchone()[0],
+           any("posti erano finiti" in t for t in detti_a(7107))))
     SRV._estrazione_mempool = vero_mempool
 
 
