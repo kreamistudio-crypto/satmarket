@@ -51868,9 +51868,9 @@ def prove_verde_e_filtri():
           mini.count("function prezzoMostrato("))
     # 5 = la definizione piu' i QUATTRO chiamanti (card, i due del
     # prezzo nella scheda, il riscrittore del toggle valuta)
-    # 6 (3 dic 2026, card della mensola): `cardMensolaHTML` e' una card
-    # sua e chiede il prezzo allo stesso giudice
-    prova("...e lo chiamano card, scheda e toggle valuta", 6,
+    # (dal 3 dic 2026 al pomeriggio c'era un sesto, la card della
+    # mensola, che poi il prezzo l'ha tolto: «lo scopre quando ci clicca»)
+    prova("...e lo chiamano card, scheda e toggle valuta", 5,
           mini.count("prezzoMostrato(l)"))
     # LA LAMPO VINCE SULLO SCONTO, ed e' la regola del conto: artStima
     # applica la lampo e lo sconto misura QUEL prezzo.

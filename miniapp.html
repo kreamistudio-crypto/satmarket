@@ -1602,8 +1602,8 @@
      effetto»). Quindi: la LARGHEZZA resta quella delle regole qui sopra
      (la card e' sempre `.card`), il fondo e' scuro fisso nei due temi
      come un biglietto, sotto la foto la categoria piccola (col comune
-     solo se si consegna soltanto a mano),
-     la frase bianca e il prezzo col fulmine. Niente cartellino storto
+     solo se si consegna soltanto a mano) e la frase bianca (il prezzo
+     col fulmine c'e' stato fino al pomeriggio: vedi sotto). Niente cartellino storto
      e niente barattolino: la card intera porta all'annuncio vero. */
   #evidenzaSez .card.mensola-card{background:#17120C;color:#fff}
   .mensola-card .mc-ph{position:relative;aspect-ratio:1/1;overflow:hidden;
@@ -1611,25 +1611,22 @@
   .mensola-card .mc-ph img{width:100%;height:100%;object-fit:cover;display:block}
   .mensola-card .mc-ph:after{content:'';position:absolute;inset:auto 0 0 0;height:42%;
     background:linear-gradient(0deg,#17120C,rgba(23,18,12,0))}
-  /* il prezzo sta in fondo anche quando la frase e' di una riga: la card
-     e' alta quanto la piu' alta della fila (la fila e' flex), e il
-     prezzo scende con margin-top:auto. Niente altezze riservate in
-     questo pezzo di foglio (la sentinella di «Da scoprire») */
+  /* SENZA PREZZO, LA FRASE AL CENTRO (3 dic 2026 pomeriggio, Andrea:
+     «nelle card in mensola non c'è bisogno di far vedere il prezzo... così
+     la card rimane più pulita. Il titolo in bianco lo spostiamo
+     leggermente più in basso, così rimane centrato»): il prezzo lo dice
+     la scheda. Sotto la foto la categoria e la frase stanno al centro
+     dello spazio scuro: la card e' alta quanto la piu' alta della fila
+     (la fila e' flex) e il blocco si centra in verticale. Niente altezze
+     riservate in questo pezzo di foglio (la sentinella di «Da scoprire») */
   .mensola-card .card-link{display:flex;flex-direction:column;height:100%}
-  .mensola-card .mc-tx{position:relative;padding:0 10px 11px;margin-top:-8px;
-    flex:1;display:flex;flex-direction:column;align-items:flex-start}
+  .mensola-card .mc-tx{position:relative;padding:4px 10px 14px;margin-top:0;
+    flex:1;display:flex;flex-direction:column;justify-content:center;align-items:flex-start}
   .mensola-card .mc-oc{font-size:9px;font-weight:800;line-height:1.1;letter-spacing:.1em;
     text-transform:uppercase;color:#B9A58A;white-space:nowrap;overflow:hidden;
-    text-overflow:ellipsis;margin-bottom:4px;max-width:100%}
+    text-overflow:ellipsis;margin-bottom:5px;max-width:100%}
   .mensola-card .mc-fr{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15px;
-    line-height:1.12;color:#fff;text-wrap:balance;overflow-wrap:break-word;
-    max-width:100%;margin-bottom:8px}
-  .mensola-card .mc-pz{margin-top:auto;display:inline-block;max-width:100%;
-    background:rgba(255,255,255,.12);color:#FFD27A;font-family:'JetBrains Mono',monospace;
-    font-weight:700;font-size:11.5px;line-height:1;padding:5px 8px;border-radius:999px;
-    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .mensola-card .mc-pz .unit{font-size:9.5px;font-weight:500;margin-left:1px}
-  .mensola-card .mc-pz .circa{margin-right:2px}
+    line-height:1.12;color:#fff;text-wrap:balance;overflow-wrap:break-word;max-width:100%}
   /* IL FOGLIO DEL MERCATINO (25 nov 2026, cantiere fascia-p2p). Dalle
      categorie in giu' il mercatino sta su un foglio un po' piu' chiaro
      della pagina, con gli angoli di sopra tondi, un'ombra che lo stacca
@@ -29030,12 +29027,11 @@ let evidenzaFirma = '';
    MENSOLA»): non e' cardHTML. Al posto del titolo la FRASE scritta per
    quell'annuncio (dal server, sempre piena; il titolo e' solo la cintura
    di un server di ieri), sopra la categoria (e il comune, solo per chi
-   consegna soltanto a mano), sotto il prezzo
-   del giudice unico (prezzoMostrato, come la card della griglia). Il
+   consegna soltanto a mano). Il prezzo no (3 dic 2026 pomeriggio,
+   Andrea: «lo scopre quando ci clicca»): lo dice la scheda. Il
    tocco e l'indirizzo sono quelli della card di sempre: si apre
    l'annuncio vero. `data-vid` resta, per il conto delle viste. */
 function cardMensolaHTML(l){
-  const p = prezzoParte(prezzoMostrato(l));
   /* LA CITTA' SOLO A MANO (3 dic 2026, Andrea: «la città solo nel caso
      in cui si può consegnare solo a mano. Se c'è la spedizione non
      mettere il paese»): con la spedizione il luogo lo dice la scheda */
@@ -29052,7 +29048,6 @@ function cardMensolaHTML(l){
       <div class="mc-tx">
         <div class="mc-oc">${sopra}</div>
         <div class="mc-fr">${esc(l.fraseMensola || l.title)}</div>
-        <div class="mc-pz">⚡ ${p.big}</div>
       </div>
       </a>
     </div>`;

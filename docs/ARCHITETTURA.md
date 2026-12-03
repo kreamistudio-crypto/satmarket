@@ -39044,7 +39044,8 @@ mai il kind 0 di nessuno: regola ferrea 2).
   `.ev-strip .card` restano quelle: due e mezza sul telefono), scura fissa
   nei due temi, senza cartellino e senza barattolino: la categoria (col
   comune SOLO se `consegna='ritiro'`), al posto del titolo la FRASE
-  (`fraseMensola`, da `frase_mensola`) e il prezzo di `prezzoMostrato`.
+  (`fraseMensola`, da `frase_mensola`), centrate in verticale nella parte
+  scura; il prezzo no (dal pomeriggio del 3 dic: lo dice la scheda).
   Due colonne additive su `annunci`: `frase_mensola` (quella della card) e
   `frase_mensola_proposta` (l'ultima proposta del foglio). La frase la
   scrive `frase_mensola_nuova`: l'AI (`frase_mensola_ai`, `RICHIESTE_MODELLO`,
