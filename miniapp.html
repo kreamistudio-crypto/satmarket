@@ -115851,14 +115851,16 @@ function chatMostroListaHTML(o){
 function chatMostroHTML(o){
   return '<div class="chatmod chatsc" id="p2pChatSc">'
     + '<b>💬 Chat con l\'altra persona</b>'
-    + '<div class="chatsc-avviso"><span>🛡️</span><span>Scambia da un\'altra app: questa è la vostra chat, cifrata fra voi due. '
-    + esc(CHATSC_AVVISO) + '</span></div>'
+    /* LA STESSA CHAT (3 dic 2026, Andrea: «l'utente finale deve avere
+       tutto semplice, la complessita' la nasconde Barattolo»): chi la usa
+       non deve sapere che dietro c'e' il canale di Mostro */
+    + '<div class="chatsc-avviso"><span>🛡️</span><span>' + esc(CHATSC_AVVISO) + '</span></div>'
     + '<div class="chatmod-lista" id="p2pChatMostroLista">' + chatMostroListaHTML(o) + '</div>'
     + '<textarea id="p2pChatMostroTesto" rows="2" maxlength="500" placeholder="Scrivi un messaggio…" '
     + 'oninput="p2pChatMostroBozza[p2pOrdineAperto]=this.value">' + esc(p2pChatMostroBozza[o.id] || '') + '</textarea>'
     + '<div class="chatsc-riga"><span></span><button class="btn orange" id="p2pChatMostroInvia" onpointerdown="event.preventDefault()" '
     + 'onclick="inviaChatMostroP2P()">Invia</button></div>'
-    + '<div class="hint">🔒 Cifrata: Barattolo non la legge e non la può cancellare. Niente foto o PDF in questa chat.</div>'
+    + '<div class="hint">🔒 Cifrata fra voi due: Barattolo non la legge. Un moderatore la legge solo se una di voi due apre una disputa. Qui si mandano solo messaggi.</div>'
     + '</div>';
 }
 async function inviaChatMostroP2P(){
@@ -125012,22 +125014,6 @@ function chatMostroModArriva(ev){
   p2pModMostroMsgs[c.ordine] = l;
   if (vistaAttivaP2P() === 'view-p2pmod') renderModerazioneP2P();
 }
-/* PURA: il riquadro, '' se la chiave non c'e' */
-function chatMostroModHTML(ordine){
-  const r = archivioModP2P()[ordine];
-  if (!r || !r.mostroChat) return '';
-  const l = p2pModMostroMsgs[ordine] || [];
-  return '<div class="chatmod"><b>💬 La chat di Mostro fra le parti</b>'
-    + '<div class="hint">Una delle parti scambia da un\'altra app Mostro: questa è la vostra chat sui relay di Mostro. '
-    + 'La chiave te l\'ha data ' + (r.mostroChat.da === 'compra' ? 'chi compra' : 'chi vende') + '. Qui non si scrive.</div>'
-    + (l.length ? '<div class="chatmod-lista">' + l.map(m =>
-        '<div class="chatmod-msg' + (m.lato === 'vende' ? ' mio' : '') + '"><small>'
-        + (m.lato === 'compra' ? 'Chi compra' : 'Chi vende')
-        + (m.t ? ' · ' + esc(oraBreveChatScP2P(m.t)) : '') + '</small>'
-        + chatScTestoHTML(m.testo) + '</div>').join('') + '</div>'
-      : '<div class="hint">Leggo dai relay…</div>')
-    + '</div>';
-}
 async function ascoltaChatModP2P(){
   ascoltaChatMostroModP2P().catch(() => {});
   if (!chiaveModeratoreP2P()) return;
@@ -128413,7 +128399,20 @@ function chatPartiModP2P(d){
   if (!s && typeof document !== 'undefined')
     setTimeout(() => { if (!p2pModChatParti[d.ordine]) leggiChatPartiModP2P(d.ordine); }, 0);
   let corpo;
-  if (!s || s.stato === 'leggo') corpo = '<div class="hint">Leggo…</div>';
+  /* UNA CHAT SOLA (3 dic 2026, Andrea: «deve essere la stessa chat, poi
+     dietro le quinte si risolve la complessita'»): i messaggi della chat
+     di Mostro, se una parte ha dato la chiave, stanno nella STESSA lista,
+     in ordine di tempo, con quelli del nostro server */
+  const mostro = (chatScMercP2P(d.ordine) || chatScOcP2P(d.ordine)) ? [] : (p2pModMostroMsgs[d.ordine] || []);
+  const nostri = (s && s.stato === 'letta' && s.conChiave) ? (s.msgs || []) : [];
+  if (mostro.length) corpo = '<div class="chatmod-lista">' + nostri.concat(mostro)
+      .sort((a, b) => (a.t || 0) - (b.t || 0)).map(m =>
+      '<div class="chatmod-msg' + (m.lato === 'vende' ? ' mio' : '') + '"><small>'
+      + (m.lato === 'compra' ? 'Chi compra' : 'Chi vende')
+      + (m.t ? ' · ' + esc(oraBreveChatScP2P(m.t)) : '') + '</small>'
+      + ((m.f && m.testo === testoAllegatoChatScP2P(m.f.tipo)) ? '' : chatScTestoHTML(m.testo))
+      + (m.f ? allegatoChatScHTML(m.f, d.ordine, true) : '') + '</div>').join('') + '</div>';
+  else if (!s || s.stato === 'leggo') corpo = '<div class="hint">Leggo…</div>';
   else if (s.stato === 'errore') corpo = '<div class="hint">Non si legge: ' + esc(s.errore) + '</div>';
   else if (!s.buste) corpo = '<div class="hint">Non si sono scritti niente.</div>';
   else if (!s.conChiave)
@@ -128443,9 +128442,7 @@ function chatPartiModP2P(d){
         + 'alle parti rispondi nei due riquadri qui sopra. A disputa chiusa si cancella.</div>')
     + corpo
     + '<button class="btn ghost" data-o="' + esc(d.ordine) + '" onclick="leggiChatPartiModP2P(this.dataset.o)">↻ Rileggi la chat</button>'
-    + '</div>'
-    /* ...e la chat di Mostro, se una parte ha dato la chiave (3 dic 2026) */
-    + (chatScMercP2P(d.ordine) || chatScOcP2P(d.ordine) ? '' : chatMostroModHTML(d.ordine));
+    + '</div>';
 }
 /* LA CHAT DI UNO SCAMBIO ON-CHAIN IN DISPUTA, per il moderatore (17 nov
    2026): dalla pagina dello scambio, con la SUA chiave di moderatore su
