@@ -191797,8 +191797,10 @@ def prove_canale_admin():
           # lista ferma (il rimborso tocca a chi regala): nella moderazione
           # (3 dic 2026, sconto-sbaratto) la proposta dello sconto Sbaratto
           # mandata ai venditori: nei riepiloghi
+          # (3 dic 2026, jj-fuori-subito) /subito che mette fuori o rimette
+          # dentro qualcuno da Subito Crypto: nei riepiloghi, due avvisi
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 43,
-           "liquidita": 5, "moderazione": 31, "riepiloghi": 33}, per_stanza)
+           "liquidita": 5, "moderazione": 31, "riepiloghi": 35}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -191874,7 +191876,8 @@ def prove_canale_admin():
           "lista ferma; e del referral di un influencer il resoconto del mese col "
           "tasto «Paga» e la riga ferma nel registro; dal 3 dic il pagamento in "
           "sospeso del mercatino perso prima del saldo; e la proposta dello "
-          "sconto Sbaratto mandata ai venditori)", 135,
+          "sconto Sbaratto mandata ai venditori; e /subito che mette fuori "
+          "o rimette dentro qualcuno da Subito Crypto)", 137,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -211531,6 +211534,8 @@ def prove_cerco_canali():
                "VETRINA_SI_PULISCE": True, "RICHIESTE_DURATE": (30, 60, 90),
                "canale_id": lambda: "@nostro" if canali else "",
                "canale_vetrina": lambda: "@vetrina" if canali else "",
+               # (3 dic 2026) nessuno fuori da Subito Crypto, di serie
+               "fuori_da_vetrina": lambda tg_id: False,
                "canale_bitcoin_podcast": lambda: "@podcast" if canali else "",
                "ritmo_vetrina": lambda: (ritmo, 6, 3), "time": time, "asyncio": _asCC,
                "html": _htCC, "re": re, "URL_PUBBLICO": "https://barattolo.store",
