@@ -14964,6 +14964,268 @@
   html.arrivo-secco *,html.arrivo-secco *::before,html.arrivo-secco *::after{
     transition:none!important}
 
+  /* ══ IL BIGLIETTO (3 dic 2026, cantiere card-p2p-semplici) ══
+     La card del libro in due pezzi, la cifra sopra e il cedolino sotto,
+     coi colori scelti da Andrea sulle pagine intere: il perche' sta in
+     `bigliettoP2P`. Il guscio `.p2p-ord` perde fondo, bordo e padding e
+     fa solo l'ombra; i due pezzi hanno il loro fondo. PRIMA DEL
+     VESTITO DEL COLLAUDO e dello SCHERMO LARGO apposta (quei due restano
+     in coda al foglio, con le loro sentinelle): vince sulle regole delle card di prima a parita' di
+     peso, e le prove che leggono la prima `.p2p-box{` o `.p2p-rep{`
+     trovano ancora quelle di casa. */
+  .p2p-ord.p2p-bigl{background:none;border:0;padding:0;border-radius:20px;margin-top:12px;
+    filter:drop-shadow(0 14px 18px rgba(70,45,10,.22)) drop-shadow(0 2px 3px rgba(70,45,10,.12))}
+  html[data-tema="scuro"] .p2p-ord.p2p-bigl{filter:drop-shadow(0 16px 20px rgba(0,0,0,.7)) drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+  .p2p-ord.p2p-bigl.con-barra{padding-bottom:0}
+  .p2p-bigl-su{position:relative;border-radius:20px 20px 6px 6px;padding:13px 16px 12px;
+    background:linear-gradient(165deg,#FFFFFF 0%,#FFFFFF 45%,#EEF0F3 100%)}
+  .p2p-bigl-giu{position:relative;border-radius:6px 6px 20px 20px;padding:10px 16px 14px;background:#F1F2F5}
+  .p2p-bigl-giu::before{content:"";position:absolute;top:-1px;left:14px;right:14px;
+    border-top:2px dashed rgba(0,0,0,.12)}
+  html[data-tema="scuro"] .p2p-bigl-su{background:linear-gradient(165deg,#3A3632 0%,#2E2B28 55%,#262320 100%)}
+  html[data-tema="scuro"] .p2p-bigl-giu{background:#24211E}
+  html[data-tema="scuro"] .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.12)}
+  .p2p-bigl .p2p-coppia{top:12px;right:16px;transform:scale(.62);transform-origin:top right}
+  .p2p-bigl .p2p-testa{display:block;padding-right:70px}
+  .p2p-bigl-eti{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+    color:var(--muted);padding-right:70px}
+  .p2p-bigl .p2p-euro{display:block;font-size:26px;line-height:1.1;margin-top:1px}
+  .p2p-bigl .p2p-sats{display:block;margin-top:4px;font-family:inherit;font-size:15px;font-weight:800}
+  .p2p-bigl .p2p-badge-riga{display:block;margin-top:3px;font-size:13px;font-weight:700;color:var(--muted)}
+  .p2p-bigl .p2p-badge{display:inline;font-size:inherit;font-weight:inherit;color:inherit}
+  .p2p-bigl .p2p-bollino-tempo,.p2p-bigl .p2p-bollino-filtro{display:inline;padding:0;border-radius:0;
+    background:none;color:inherit;font-size:inherit;font-weight:inherit;line-height:inherit;white-space:nowrap}
+  .p2p-insegna-affare{display:table;margin:7px 0 1px -2px;padding:2px 2px 0;font-family:'Baloo 2',sans-serif;
+    font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:.05em;color:transparent;
+    transform:skew(-9deg)}
+  .p2p-bigl-piede{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:26px}
+  .p2p-bigl-paga{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--muted)}
+  .p2p-bigl-paga .p2p-box{margin:0;padding:0;background:none;border-radius:0;font-size:inherit;color:inherit;font-weight:inherit}
+  .p2p-bigl-paga .p2p-paga{white-space:normal;overflow:visible}
+  .p2p-bigl-paga .p2p-box.p2p-paga-marchio{display:inline-block;background:#131A26;padding:4px 8px;border-radius:8px}
+  .p2p-bigl-paga .p2p-zona{display:block;margin-top:1px;font-size:12.5px}
+  .p2p-bigl .p2p-box.p2p-rep{margin:0;padding:0;background:none;flex:none;gap:6px;white-space:nowrap;
+    font-size:13px;font-weight:700;color:var(--muted)}
+  .p2p-bigl .p2p-volto{width:26px;height:26px}
+  .p2p-bigl .p2p-faccia{font-size:12px}
+  .p2p-bigl .p2p-barra{inset:0;border-radius:0 0 20px 20px}
+  .p2p-bigl .p2p-barra::before{background:none}
+  .p2p-bigl .p2p-barra::before,.p2p-bigl .p2p-barra > i{height:4px}
+  .p2p-bigl.p2p-mio{outline:2px solid var(--orange);outline-offset:2px}
+  .p2p-bigl.p2p-esempio{border:0;outline:1.5px dashed var(--sats);outline-offset:3px}
+  .p2p-bigl .p2p-esempio-tag{z-index:2}
+  @keyframes p2pNuovaBigl{from{outline:3px solid var(--sats)}to{outline:3px solid transparent}}
+  .p2p-ord.p2p-bigl.p2p-nuova{animation:p2pNuovaBigl 1.5s ease-out}
+  @media (prefers-reduced-motion:reduce){.p2p-ord.p2p-bigl.p2p-nuova{animation:none}}
+  .p2p-bigl .p2p-pausa-tra{position:relative;z-index:1;margin:0 0 8px}
+  /* LA FASCIA DEL CONTANTI: l'ologramma da banconota, e solo qui (Andrea,
+     3 dic: «l'ologramma va bene per la fascia dei contanti, stop») */
+  .p2p-bigl-contanti .p2p-bigl-giu{background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.7) 40%,rgba(255,255,255,0) 50%),
+    linear-gradient(100deg,rgba(255,160,200,.45) 0%,rgba(160,210,255,.45) 28%,rgba(170,250,210,.45) 52%,rgba(255,235,160,.45) 76%,rgba(215,175,255,.45) 100%),#F1F2F5}
+  html[data-tema="scuro"] .p2p-bigl-contanti .p2p-bigl-giu{background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.12) 40%,rgba(255,255,255,0) 50%),
+    linear-gradient(100deg,rgba(255,120,180,.22) 0%,rgba(110,180,255,.22) 28%,rgba(110,240,180,.22) 52%,rgba(255,220,110,.22) 76%,rgba(190,140,255,.22) 100%),#24211E}
+  .p2p-bigl-contanti .p2p-bigl-paga{color:var(--ink);font-weight:800;line-height:1.3}
+  .p2p-bigl-contanti .p2p-bigl-paga .p2p-contanti{background:none;color:inherit;padding:0;border-radius:0;font-weight:800}
+  /* GLI AFFARI: Ottimo in arancio caldo, Super piu' acceso col filo
+     arancio Bitcoin (mai sotto, dove corre la barra del tempo) e un
+     alone; il fulmine grande a destra. Testi chiari sulla carta scura. */
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-bigl-su{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23FFF1DE'/><stop offset='1' stop-color='%23FFA238'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23FFA238' filter='url(%23g)' opacity='0.6'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.6'/></svg>") right 12px top 50px/62px auto no-repeat,
+    radial-gradient(130% 110% at 10% 0%,#8E5A2A 0%,#4E2F14 45%,#25170B 100%)}
+  .p2p-aff-ottimo:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu{background:#25170B}
+  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-bigl-su{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23FFFFFF'/><stop offset='1' stop-color='%23F7931A'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23F7931A' filter='url(%23g)' opacity='0.9'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.9'/><g transform='translate(-38 58) scale(.55) rotate(-12 60 100)'><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23F7931A' filter='url(%23g)' opacity='.7'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='.75'/></g></svg>") right 12px top 50px/62px auto no-repeat,
+    radial-gradient(130% 110% at 10% 0%,#C7741F 0%,#7A4310 45%,#33190A 100%);
+    box-shadow:inset 0 1px 0 #F7931A,inset 1px 0 0 #F7931A,inset -1px 0 0 #F7931A}
+  .p2p-aff-super:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu{background:#33190A}
+  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-bigl-giu{box-shadow:inset 1px 0 0 #F7931A,inset -1px 0 0 #F7931A}
+  .p2p-ord.p2p-bigl.p2p-aff-super:not(.p2p-bigl-bz){filter:drop-shadow(0 0 12px rgba(247,147,26,.6)) drop-shadow(0 14px 18px rgba(0,0,0,.4)) drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-badge .p2p-affare{color:#FFC27A}
+  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-badge .p2p-affare{color:#FFD49A}
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-insegna-affare{font-size:15px;
+    background:linear-gradient(180deg,#FFF3E2 0%,#FFAE4F 100%);-webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 5px rgba(255,162,56,.55)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-insegna-affare{font-size:17px;
+    background:linear-gradient(180deg,#FFFFFF 0%,#FFB860 100%);-webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 5px rgba(247,147,26,.6)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+  .p2p-bigl-bz.p2p-aff-ottimo .p2p-insegna-affare{font-size:15px;
+    background:linear-gradient(180deg,#EEF3FF 0%,#8FB6FF 100%);-webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 5px rgba(143,182,255,.55)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+  .p2p-bigl-bz.p2p-aff-super .p2p-insegna-affare{font-size:17px;
+    background:linear-gradient(180deg,#FFFFFF 0%,#BFD6FF 100%);-webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 5px rgba(180,210,255,.85)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+  /* BARATTOZON VESTITO: blu, il marchio in alto a destra al posto della
+     coppia, i tre passi coi numeri arancio; il Super col blu potente e
+     il filo azzurro. Mai arancio dentro ne' alone arancio fuori. */
+  .p2p-bigl-bz .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-bz .p2p-bigl-su{
+    background:radial-gradient(130% 110% at 10% 0%,#3A5288 0%,#1D2A4A 45%,#121826 100%)}
+  .p2p-bigl-bz .p2p-bigl-giu,html[data-tema="scuro"] .p2p-bigl-bz .p2p-bigl-giu{background:#141B2E}
+  .p2p-ord.p2p-bigl.p2p-bigl-bz{filter:drop-shadow(0 12px 16px rgba(10,15,30,.45)) drop-shadow(0 2px 3px rgba(10,15,30,.3))}
+  html[data-tema="scuro"] .p2p-ord.p2p-bigl.p2p-bigl-bz{filter:drop-shadow(0 0 1px rgba(120,150,220,.55)) drop-shadow(0 14px 18px rgba(0,0,0,.7))}
+  .p2p-bigl-bz.p2p-aff-ottimo .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-bz.p2p-aff-ottimo .p2p-bigl-su{
+    background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23EAF2FF'/><stop offset='1' stop-color='%237FA8FF'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%237FA8FF' filter='url(%23g)' opacity='0.55'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.55'/></svg>") right 12px top 50px/62px auto no-repeat,radial-gradient(130% 110% at 10% 0%,#3A5288 0%,#1D2A4A 45%,#121826 100%)}
+  .p2p-bigl-bz.p2p-aff-super .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-bz.p2p-aff-super .p2p-bigl-su{
+    background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23FFFFFF'/><stop offset='1' stop-color='%23A9C8FF'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23A9C8FF' filter='url(%23g)' opacity='0.95'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.95'/><g transform='translate(-38 58) scale(.55) rotate(-12 60 100)'><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23A9C8FF' filter='url(%23g)' opacity='.7'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='.75'/></g></svg>") right 12px top 50px/62px auto no-repeat,
+      radial-gradient(90% 120% at 100% 0%,rgba(140,185,255,.45) 0%,rgba(140,185,255,0) 62%),
+      radial-gradient(130% 110% at 10% 0%,#5079D6 0%,#25429A 45%,#0E1D54 100%);
+    box-shadow:inset 0 1px 0 #8FB6FF,inset 1px 0 0 #8FB6FF,inset -1px 0 0 #8FB6FF}
+  .p2p-bigl-bz.p2p-aff-super .p2p-bigl-giu,html[data-tema="scuro"] .p2p-bigl-bz.p2p-aff-super .p2p-bigl-giu{background:#10215E;
+    box-shadow:inset 1px 0 0 #8FB6FF,inset -1px 0 0 #8FB6FF}
+  .p2p-ord.p2p-bigl.p2p-bigl-bz.p2p-aff-super,html[data-tema="scuro"] .p2p-ord.p2p-bigl.p2p-bigl-bz.p2p-aff-super{
+    filter:drop-shadow(0 0 16px rgba(111,160,255,.6)) drop-shadow(0 14px 18px rgba(0,0,0,.4)) drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+  .p2p-bigl-logo{position:absolute;top:12px;right:16px;height:24px;width:auto;display:block}
+  .p2p-bigl-bz .p2p-bigl-eti{color:#9FA6B5;padding-right:96px}
+  .p2p-bigl-bz .p2p-badge-riga{color:#C9CFDC}
+  .p2p-bigl-bz .p2p-badge .p2p-affare,.p2p-bigl-bz.lato-compro .p2p-sats{color:#5BD08A}
+  .p2p-bigl-bz .p2p-badge .p2p-avviso,.p2p-bigl-bz.lato-vendo .p2p-sats{color:#FF8A6B}
+  .p2p-bigl-bz .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.14)}
+  .p2p-bigl-bz .p2p-box.p2p-rep{color:#B9B2A2}
+  .p2p-bigl-passi{list-style:none;margin:8px 0 0;padding:4px 0 0;border-top:1px solid rgba(255,255,255,.08);counter-reset:bzpasso}
+  .p2p-ord.p2p-bigl .p2p-bigl-passi li{counter-increment:bzpasso;display:flex;gap:8px;align-items:center;margin-top:6px;
+    color:#E9E4D8;font-size:13.5px;font-weight:700}
+  .p2p-bigl-passi li::before{content:counter(bzpasso);flex:none;width:20px;height:20px;border-radius:50%;
+    background:#F7931A;color:#121826;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+  /* le carte scure (affari e Barattozon) in chiaro e in scuro: testi chiari */
+  .p2p-aff-ottimo .p2p-euro,.p2p-aff-super .p2p-euro,.p2p-bigl-bz .p2p-euro,
+  .p2p-aff-ottimo .p2p-sats .p2p-verbo,.p2p-aff-super .p2p-sats .p2p-verbo,.p2p-bigl-bz .p2p-sats .p2p-verbo,
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-sats,.p2p-aff-super:not(.p2p-bigl-bz) .p2p-sats{color:#F4F1EA}
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-bigl-eti,.p2p-aff-super:not(.p2p-bigl-bz) .p2p-bigl-eti,
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-badge-riga,.p2p-aff-super:not(.p2p-bigl-bz) .p2p-badge-riga,
+  .p2p-aff-ottimo:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu .p2p-bigl-paga,
+  .p2p-aff-super:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu .p2p-bigl-paga,
+  .p2p-aff-ottimo:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-box.p2p-rep,
+  .p2p-aff-super:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-box.p2p-rep{color:rgba(244,241,234,.78)}
+  .p2p-aff-ottimo:not(.p2p-bigl-contanti) .p2p-bigl-giu::before,.p2p-aff-super:not(.p2p-bigl-contanti) .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.16)}
+  .p2p-aff-ottimo:not(.p2p-bigl-contanti) .p2p-faccia,.p2p-aff-super:not(.p2p-bigl-contanti) .p2p-faccia,
+  .p2p-bigl-bz .p2p-faccia{background:#F6EBDD;color:#1b1b1b}
+  /* IL BIGLIETTO PICCOLO DELLA VETRINA (3 dic 2026): la card della fila
+     veste la carta del libro, in piccolo — vedi `cardVetrinaP2P` */
+  .card.card-p2p.p2p-vt-bigl{background:none;border:0;box-shadow:none;overflow:visible;border-radius:16px;
+    display:flex;flex-direction:column;
+    filter:drop-shadow(0 8px 10px rgba(70,45,10,.2)) drop-shadow(0 1px 2px rgba(70,45,10,.12))}
+  html[data-tema="scuro"] .card.card-p2p.p2p-vt-bigl{filter:drop-shadow(0 10px 12px rgba(0,0,0,.6)) drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+  .p2p-vt-bigl .p2p-bigl-su{border-radius:16px 16px 5px 5px;padding:8px 10px 7px}
+  .p2p-vt-bigl .p2p-bigl-giu{flex:1;border-radius:5px 5px 16px 16px;padding:6px 10px 7px}
+  .p2p-vt-bigl .p2p-bigl-giu::before{left:10px;right:10px}
+  .p2p-vt-bigl .ph.p2p-vt-finestra{aspect-ratio:auto;height:72px;margin:-3px -5px 0;border-radius:12px;overflow:hidden}
+  .p2p-vt-bigl .ph.p2p-vt-finestra .p2p-vt-monete{left:50%;top:50%;bottom:auto;width:auto;height:86%;transform:translate(-50%,-50%)}
+  .p2p-vt-bigl .ph.p2p-vt-finestra .p2p-vt-marchio{left:14%;top:36%;width:72%}
+  /* LA PILLOLA DEL LATO E' USCITA (3 dic 2026, Andrea: «non mi piace
+     piu' la pillola, quel testo va messo da un'altra parte»): «Compra
+     BTC»/«Vendi BTC» e' l'etichetta del biglietto, nel suo colore, al
+     posto di «Invii»/«Ricevi»; il volto resta sull'angolo della foto */
+  .p2p-vt-bigl .p2p-vt-cima{position:absolute;top:5px;right:4px;z-index:2}
+  .p2p-vt-bigl .p2p-vt-cima .p2p-vt-volto{position:relative;top:auto;right:auto}
+  .p2p-vt-bigl .p2p-vt-cima .p2p-vt-bollino{right:-4px;top:17px}
+  .p2p-vt-bigl .p2p-vt-eti .p2p-vt-lato{position:static;padding:0;background:none;box-shadow:none;border-radius:0;
+    font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase}
+  .p2p-vt-bigl .p2p-vt-eti .p2p-vt-lato.compra{color:#1B8B54}
+  .p2p-vt-bigl .p2p-vt-eti .p2p-vt-lato.vendi{color:var(--rosso-p2p-etichetta)}
+  html[data-tema="scuro"] .p2p-vt-bigl .p2p-vt-eti .p2p-vt-lato.compra,
+  .p2p-vt-bigl.p2p-aff-ottimo .p2p-vt-eti .p2p-vt-lato.compra,.p2p-vt-bigl.p2p-aff-super .p2p-vt-eti .p2p-vt-lato.compra,
+  .p2p-vt-bigl.p2p-bigl-bz .p2p-vt-eti .p2p-vt-lato.compra{color:#5BD08A}
+  html[data-tema="scuro"] .p2p-vt-bigl .p2p-vt-eti .p2p-vt-lato.vendi,
+  .p2p-vt-bigl.p2p-aff-ottimo .p2p-vt-eti .p2p-vt-lato.vendi,.p2p-vt-bigl.p2p-aff-super .p2p-vt-eti .p2p-vt-lato.vendi{color:#FF8A6B}
+  .p2p-vt-bigl .p2p-vt-eti{display:flex;align-items:baseline;justify-content:flex-start;gap:4px;margin-top:6px;min-height:0}
+  .p2p-vt-bigl .p2p-bigl-eti{padding:0;font-size:10px;white-space:nowrap}
+  .p2p-vt-bigl .p2p-coppia{position:static;transform:scale(.46);transform-origin:center right;margin:-10px -2px -10px -40px}
+  .p2p-vt-bigl .p2p-vt-logo{height:18px;width:auto;display:block}
+  .p2p-vt-bigl .p2p-vt-cifra-grande{display:block;margin-top:1px;font-family:'Baloo 2',sans-serif;font-size:22px;
+    font-weight:800;line-height:1.1;color:var(--ink)}
+  .p2p-vt-bigl .p2p-vt-cifra-grande .unit{margin-left:3px;font-size:16px}
+  .p2p-vt-bigl .p2p-vt-cifra-grande .p2p-vt-verbo{font-size:11px;color:var(--muted);margin:0 3px}
+  .p2p-vt-bigl .p2p-vt-cifra-grande .p2p-vt-verbo:first-child{margin-left:0}
+  .p2p-vt-bigl .p2p-vt-sats{display:block;margin-top:2px;font-family:inherit;font-size:12.5px;font-weight:800;white-space:nowrap}
+  .p2p-vt-bigl .p2p-vt-sats .p2p-verbo{color:var(--muted)}
+  .p2p-vt-bigl.lato-compro .p2p-vt-sats{color:var(--trust-text)}
+  .p2p-vt-bigl.lato-vendo .p2p-vt-sats{color:var(--rosso-p2p-etichetta)}
+  .p2p-vt-bigl .p2p-insegna-affare{margin:5px 0 0 -1px}
+  .p2p-vt-bigl.p2p-aff-ottimo .p2p-insegna-affare{font-size:12.5px}
+  .p2p-vt-bigl.p2p-aff-super .p2p-insegna-affare{font-size:13.5px}
+  .p2p-vt-bigl.p2p-aff-ottimo .p2p-bigl-su,.p2p-vt-bigl.p2p-aff-super .p2p-bigl-su{background-size:28px auto,auto,auto;
+    background-position:right 6px bottom 4px,0 0,0 0}
+  .p2p-vt-bigl .info{display:none}
+  .p2p-vt-bigl .p2p-bigl-giu .title{min-height:0;-webkit-line-clamp:unset;display:block;font-size:12.5px;font-weight:800;color:var(--ink);white-space:nowrap;
+    overflow:hidden;text-overflow:ellipsis}
+  .p2p-vt-bigl .p2p-bigl-giu .meta{display:flex;align-items:center;margin-top:3px;font-size:11.5px;color:var(--muted)}
+  /* LA ZONA A DESTRA DI «CONTANTI» (3 dic 2026, Andrea: «la card in
+     contanti deve essere alta come le altre, il luogo mettilo a destra
+     di contanti»): il cedolino va a capo solo prima della riga del premio */
+  .p2p-vt-bigl .p2p-bigl-giu{display:flex;flex-wrap:wrap;align-items:baseline;align-content:flex-start}
+  .p2p-vt-bigl .p2p-bigl-giu > .title{flex:0 1 auto;max-width:100%}
+  .p2p-vt-bigl .p2p-bigl-giu > .p2p-vt-zona{flex:1 1 0;min-width:0;margin:0 0 0 5px}
+  .p2p-vt-bigl .p2p-bigl-giu > .p2p-vt-premio{flex:0 0 100%}
+  .p2p-vt-bigl .p2p-vt-zona .luogo{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p2p-vt-bigl .p2p-vt-premio .p2p-badge{margin-top:0;font-size:11px;min-width:0}
+  .p2p-vt-bigl.p2p-aff-ottimo:not(.p2p-bigl-contanti) .p2p-bigl-giu .title,
+  .p2p-vt-bigl.p2p-aff-super:not(.p2p-bigl-contanti) .p2p-bigl-giu .title,
+  .p2p-vt-bigl.p2p-bigl-bz .p2p-bigl-giu .title{color:#F4F1EA}
+  .p2p-vt-bigl.p2p-aff-ottimo:not(.p2p-bigl-contanti) .p2p-bigl-giu .meta,
+  .p2p-vt-bigl.p2p-aff-super:not(.p2p-bigl-contanti) .p2p-bigl-giu .meta,
+  .p2p-vt-bigl.p2p-bigl-bz .p2p-bigl-giu .meta,
+  .p2p-vt-bigl.p2p-aff-ottimo .p2p-vt-sats .p2p-verbo,.p2p-vt-bigl.p2p-aff-super .p2p-vt-sats .p2p-verbo,
+  .p2p-vt-bigl.p2p-bigl-bz .p2p-vt-sats .p2p-verbo{color:rgba(244,241,234,.78)}
+  .p2p-vt-bigl.p2p-aff-ottimo .p2p-vt-cifra-grande,.p2p-vt-bigl.p2p-aff-super .p2p-vt-cifra-grande,
+  .p2p-vt-bigl.p2p-bigl-bz .p2p-vt-cifra-grande{color:#F4F1EA}
+  .p2p-vt-bigl.p2p-aff-ottimo.lato-compro .p2p-vt-sats,.p2p-vt-bigl.p2p-aff-super.lato-compro .p2p-vt-sats,
+  .p2p-vt-bigl.p2p-bigl-bz.lato-compro .p2p-vt-sats{color:#5BD08A}
+  .p2p-vt-bigl.p2p-aff-ottimo.lato-vendo .p2p-vt-sats,.p2p-vt-bigl.p2p-aff-super.lato-vendo .p2p-vt-sats{color:#FF8A6B}
+  .p2p-vt-bigl.p2p-bigl-contanti .p2p-bigl-giu .title{color:var(--ink)}
+  /* IL BIGLIETTO DI «I MIEI SCAMBI» (3 dic 2026, la «A» di Andrea):
+     la stessa carta del libro, il colore dello stato solo nel riquadro;
+     «tocca a te» accende il riquadro col filo arancio Bitcoin (Andrea:
+     «un bordo che evidenzia tutta quella fascia»). Vedi
+     `bigliettoScambioP2P`. */
+  .p2p-ord.p2p-scambio.p2p-sb{padding:0}
+  .p2p-sb .p2p-bigl-eti .p2p-scambio-chiuso{float:right;margin:0;text-transform:none;letter-spacing:0;font-size:11.5px}
+  .p2p-sb .p2p-sb-cifra{display:block;margin-top:1px}
+  body .p2p-ord.p2p-sb .p2p-sb-cifra .p2p-sats,.p2p-sb .p2p-sb-cifra .p2p-euro{display:block;margin:0;
+    font-family:'Baloo 2',sans-serif;font-size:26px;font-weight:800;line-height:1.1}
+  .p2p-sb .p2p-sb-cifra .p2p-euro{color:var(--ink)}
+  .p2p-sb .p2p-sb-invii{display:block;margin-top:3px;font-size:14px;font-weight:700;color:var(--muted)}
+  body .p2p-ord.p2p-sb .p2p-sb-invii .p2p-sats,.p2p-sb .p2p-sb-invii .p2p-euro{display:inline;margin:0;
+    font-family:inherit;font-size:inherit;font-weight:800}
+  .p2p-sb .p2p-sb-invii .p2p-euro{color:var(--ink)}
+  .p2p-sb .p2p-scambio-stato{margin-top:10px}
+  /* ...e PIENO, in tutte le card (Andrea, 3 dic: «deve essere arancio
+     pieno anche nelle card normali»): bianco sull'arancio, come Barattozon */
+  .p2p-sb .p2p-scambio-stato.p2p-sb-tocca,.p2p-sb .p2p-scambio-stato.badge.p2p-sb-tocca{border:2px solid #F7931A;
+    box-shadow:0 0 0 3px rgba(247,147,26,.18);background:linear-gradient(90deg,#E8850F,#C9690A);color:#FFFFFF}
+  .p2p-sb .p2p-scambio-stato.p2p-sb-tocca .p2p-aspetta-riga{color:rgba(255,255,255,.9)}
+  /* ...E PIENI ANCHE IL VERDE E IL ROSSO (3 dic 2026, Andrea: «fammi
+     pieni anche le fasce dello scambio concluso e della disputa, come hai
+     fatto per l'arancione»): concluso verde pieno, disputa rosso pieno,
+     bianco sopra e un filo dello stesso colore; uguali su Barattozon */
+  .p2p-sb .p2p-scambio-stato.badge.released,.p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.released{
+    border:2px solid #34B36B;background:linear-gradient(90deg,#2E9E5E,#1F7A45);color:#FFFFFF}
+  .p2p-sb .p2p-scambio-stato.badge.dispute,.p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.dispute{
+    border:2px solid #E5534B;background:linear-gradient(90deg,#D9443A,#A92E26);color:#FFFFFF}
+  .p2p-sb .p2p-scambio-stato.badge.released .p2p-aspetta-riga,
+  .p2p-sb .p2p-scambio-stato.badge.dispute .p2p-aspetta-riga{color:rgba(255,255,255,.9)}
+  /* lo spento di chi aspetta: il grigio delle scatole, senza tinta */
+  .p2p-sb .p2p-scambio-stato:not(.badge){border-color:var(--line);color:var(--ink-soft)}
+  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato:not(.badge),.p2p-sb.p2p-bigl-bz .p2p-aspetta-riga{border-color:rgba(255,255,255,.18);color:#E9E4D8}
+  /* LA RIGA DEL TEMPO SULLA CARD (3 dic 2026, Andrea: «quello sbaffo a
+     sinistra confonde con l'anello che scorre [...] hai ancora 30 minuti
+     lo farei in rosso»): niente barretta, il testo rosso dal primo minuto;
+     l'anello resta e si tinge dello stesso rosso */
+  .p2p-sb .p2p-tempo-card,.p2p-sb .p2p-tempo-card.rosso{box-shadow:none;background:rgba(220,38,38,.10);color:#b91c1c}
+  html[data-tema="scuro"] .p2p-sb .p2p-tempo-card,html[data-tema="scuro"] .p2p-sb .p2p-tempo-card.rosso{background:rgba(255,107,107,.14);color:#FF8A80}
+  .p2p-sb .p2p-tempo-card .p2p-anello .pieno{stroke:currentColor}
+  .p2p-sb .p2p-bigl-piede .p2p-meta{margin:0;padding:0;border:0}
+  .p2p-sb .p2p-bigl-piede .order-x{margin:0}
+  .p2p-sb.spenta .p2p-bigl-su,.p2p-sb.spenta .p2p-bigl-giu{filter:grayscale(1);opacity:.75}
+  .p2p-sb.p2p-bigl-bz .p2p-bigl-su{color:#E9E4D8}
+  .p2p-sb.p2p-bigl-bz .p2p-scambio-chiuso{color:#9FA6B5}
+  .p2p-sb.p2p-bigl-bz .p2p-bigl-giu{padding:4px 16px 6px}
+  .p2p-sb.p2p-bigl-bz .p2p-bigl-piede{min-height:4px}
+  .p2p-sb.p2p-bigl-bz .p2p-sb-cifra .p2p-euro,.p2p-sb.p2p-bigl-bz .p2p-sb-invii .p2p-euro{color:#F4F1EA}
+  .p2p-sb.p2p-bigl-bz .p2p-sb-invii,.p2p-sb.p2p-bigl-bz .p2p-badge,.p2p-sb.p2p-bigl-bz .p2p-badge *{color:#C9CFDC}
+  body .p2p-ord.p2p-scambio.p2p-sb.p2p-bigl-bz .p2p-sats.riceve{color:#5BD08A}
+  body .p2p-ord.p2p-scambio.p2p-sb.p2p-bigl-bz .p2p-sats.invia{color:#FF8A6B}
+  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge{background:rgba(255,255,255,.1);color:#F4F1EA}
+  /* ...e anche su Barattozon, quando tocca a te, la fascia e' arancio
+     (Andrea, 3 dic: «anche nell'ordine Barattozon quella fascia deve
+     essere arancione»): l'unico arancio dentro la carta blu */
+  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.p2p-sb-tocca{background:linear-gradient(90deg,#E8850F,#C9690A);color:#FFFFFF}
   /* ---------- IL VESTITO DEL COLLAUDO (28 ott 2026) ----------
      Da quando il collaudo si apre a tutti (PROVA_APERTA) chi ci entra
      deve capire al primo sguardo che non e' il mercatino vero. La
@@ -15302,186 +15564,6 @@
   @media (min-width:2400px) and (hover:hover) and (pointer:fine){
     html.fuori-telegram{--pannello:520px}
   }
-  /* ══ IL BIGLIETTO (3 dic 2026, cantiere card-p2p-semplici) ══
-     La card del libro in due pezzi, la cifra sopra e il cedolino sotto,
-     coi colori scelti da Andrea sulle pagine intere: il perche' sta in
-     `bigliettoP2P`. Il guscio `.p2p-ord` perde fondo, bordo e padding e
-     fa solo l'ombra; i due pezzi hanno il loro fondo. IN FONDO AL
-     FOGLIO apposta: vince sulle regole delle card di prima a parita' di
-     peso, e le prove che leggono la prima `.p2p-box{` o `.p2p-rep{`
-     trovano ancora quelle di casa. */
-  .p2p-ord.p2p-bigl{background:none;border:0;padding:0;border-radius:20px;margin-top:12px;
-    filter:drop-shadow(0 14px 18px rgba(70,45,10,.22)) drop-shadow(0 2px 3px rgba(70,45,10,.12))}
-  html[data-tema="scuro"] .p2p-ord.p2p-bigl{filter:drop-shadow(0 16px 20px rgba(0,0,0,.7)) drop-shadow(0 2px 3px rgba(0,0,0,.5))}
-  .p2p-ord.p2p-bigl.con-barra{padding-bottom:0}
-  .p2p-bigl-su{position:relative;border-radius:20px 20px 6px 6px;padding:13px 16px 12px;
-    background:linear-gradient(165deg,#FFFFFF 0%,#FFFFFF 45%,#EEF0F3 100%)}
-  .p2p-bigl-giu{position:relative;border-radius:6px 6px 20px 20px;padding:10px 16px 14px;background:#F1F2F5}
-  .p2p-bigl-giu::before{content:"";position:absolute;top:-1px;left:14px;right:14px;
-    border-top:2px dashed rgba(0,0,0,.12)}
-  html[data-tema="scuro"] .p2p-bigl-su{background:linear-gradient(165deg,#3A3632 0%,#2E2B28 55%,#262320 100%)}
-  html[data-tema="scuro"] .p2p-bigl-giu{background:#24211E}
-  html[data-tema="scuro"] .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.12)}
-  .p2p-bigl .p2p-coppia{top:12px;right:16px;transform:scale(.62);transform-origin:top right}
-  .p2p-bigl .p2p-testa{display:block;padding-right:70px}
-  .p2p-bigl-eti{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
-    color:var(--muted);padding-right:70px}
-  .p2p-bigl .p2p-euro{display:block;font-size:26px;line-height:1.1;margin-top:1px}
-  .p2p-bigl .p2p-sats{display:block;margin-top:4px;font-family:inherit;font-size:15px;font-weight:800}
-  .p2p-bigl .p2p-badge-riga{display:block;margin-top:3px;font-size:13px;font-weight:700;color:var(--muted)}
-  .p2p-bigl .p2p-badge{display:inline;font-size:inherit;font-weight:inherit;color:inherit}
-  .p2p-bigl .p2p-bollino-tempo,.p2p-bigl .p2p-bollino-filtro{display:inline;padding:0;border-radius:0;
-    background:none;color:inherit;font-size:inherit;font-weight:inherit;line-height:inherit;white-space:nowrap}
-  .p2p-insegna-affare{display:table;margin:7px 0 1px -2px;padding:2px 2px 0;font-family:'Baloo 2',sans-serif;
-    font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:.05em;color:transparent;
-    transform:skew(-9deg)}
-  .p2p-bigl-piede{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:26px}
-  .p2p-bigl-paga{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--muted)}
-  .p2p-bigl-paga .p2p-box{margin:0;padding:0;background:none;border-radius:0;font-size:inherit;color:inherit;font-weight:inherit}
-  .p2p-bigl-paga .p2p-paga{white-space:normal;overflow:visible}
-  .p2p-bigl-paga .p2p-box.p2p-paga-marchio{display:inline-block;background:#131A26;padding:4px 8px;border-radius:8px}
-  .p2p-bigl-paga .p2p-zona{display:block;margin-top:1px;font-size:12.5px}
-  .p2p-bigl .p2p-box.p2p-rep{margin:0;padding:0;background:none;flex:none;gap:6px;white-space:nowrap;
-    font-size:13px;font-weight:700;color:var(--muted)}
-  .p2p-bigl .p2p-volto{width:26px;height:26px}
-  .p2p-bigl .p2p-faccia{font-size:12px}
-  .p2p-bigl .p2p-barra{inset:0;border-radius:0 0 20px 20px}
-  .p2p-bigl .p2p-barra::before{background:none}
-  .p2p-bigl .p2p-barra::before,.p2p-bigl .p2p-barra > i{height:4px}
-  .p2p-bigl.p2p-mio{outline:2px solid var(--orange);outline-offset:2px}
-  .p2p-bigl.p2p-esempio{border:0;outline:1.5px dashed var(--sats);outline-offset:3px}
-  .p2p-bigl .p2p-esempio-tag{z-index:2}
-  @keyframes p2pNuovaBigl{from{outline:3px solid var(--sats)}to{outline:3px solid transparent}}
-  .p2p-ord.p2p-bigl.p2p-nuova{animation:p2pNuovaBigl 1.5s ease-out}
-  @media (prefers-reduced-motion:reduce){.p2p-ord.p2p-bigl.p2p-nuova{animation:none}}
-  .p2p-bigl .p2p-pausa-tra{position:relative;z-index:1;margin:0 0 8px}
-  /* LA FASCIA DEL CONTANTI: l'ologramma da banconota, e solo qui (Andrea,
-     3 dic: «l'ologramma va bene per la fascia dei contanti, stop») */
-  .p2p-bigl-contanti .p2p-bigl-giu{background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.7) 40%,rgba(255,255,255,0) 50%),
-    linear-gradient(100deg,rgba(255,160,200,.45) 0%,rgba(160,210,255,.45) 28%,rgba(170,250,210,.45) 52%,rgba(255,235,160,.45) 76%,rgba(215,175,255,.45) 100%),#F1F2F5}
-  html[data-tema="scuro"] .p2p-bigl-contanti .p2p-bigl-giu{background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.12) 40%,rgba(255,255,255,0) 50%),
-    linear-gradient(100deg,rgba(255,120,180,.22) 0%,rgba(110,180,255,.22) 28%,rgba(110,240,180,.22) 52%,rgba(255,220,110,.22) 76%,rgba(190,140,255,.22) 100%),#24211E}
-  .p2p-bigl-contanti .p2p-bigl-paga{color:var(--ink);font-weight:800;line-height:1.3}
-  .p2p-bigl-contanti .p2p-bigl-paga .p2p-contanti{background:none;color:inherit;padding:0;border-radius:0;font-weight:800}
-  /* GLI AFFARI: Ottimo in arancio caldo, Super piu' acceso col filo
-     arancio Bitcoin (mai sotto, dove corre la barra del tempo) e un
-     alone; il fulmine grande a destra. Testi chiari sulla carta scura. */
-  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-bigl-su{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23FFF1DE'/><stop offset='1' stop-color='%23FFA238'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23FFA238' filter='url(%23g)' opacity='0.6'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.6'/></svg>") right 12px top 50px/62px auto no-repeat,
-    radial-gradient(130% 110% at 10% 0%,#8E5A2A 0%,#4E2F14 45%,#25170B 100%)}
-  .p2p-aff-ottimo:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu{background:#25170B}
-  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-bigl-su{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23FFFFFF'/><stop offset='1' stop-color='%23F7931A'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23F7931A' filter='url(%23g)' opacity='0.9'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.9'/><g transform='translate(-38 58) scale(.55) rotate(-12 60 100)'><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23F7931A' filter='url(%23g)' opacity='.7'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='.75'/></g></svg>") right 12px top 50px/62px auto no-repeat,
-    radial-gradient(130% 110% at 10% 0%,#C7741F 0%,#7A4310 45%,#33190A 100%);
-    box-shadow:inset 0 1px 0 #F7931A,inset 1px 0 0 #F7931A,inset -1px 0 0 #F7931A}
-  .p2p-aff-super:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu{background:#33190A}
-  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-bigl-giu{box-shadow:inset 1px 0 0 #F7931A,inset -1px 0 0 #F7931A}
-  .p2p-ord.p2p-bigl.p2p-aff-super:not(.p2p-bigl-bz){filter:drop-shadow(0 0 12px rgba(247,147,26,.6)) drop-shadow(0 14px 18px rgba(0,0,0,.4)) drop-shadow(0 2px 3px rgba(0,0,0,.25))}
-  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-badge .p2p-affare{color:#FFC27A}
-  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-badge .p2p-affare{color:#FFD49A}
-  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-insegna-affare{font-size:15px;
-    background:linear-gradient(180deg,#FFF3E2 0%,#FFAE4F 100%);-webkit-background-clip:text;background-clip:text;
-    filter:drop-shadow(0 0 5px rgba(255,162,56,.55)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
-  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-insegna-affare{font-size:17px;
-    background:linear-gradient(180deg,#FFFFFF 0%,#FFB860 100%);-webkit-background-clip:text;background-clip:text;
-    filter:drop-shadow(0 0 5px rgba(247,147,26,.6)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
-  .p2p-bigl-bz.p2p-aff-ottimo .p2p-insegna-affare{font-size:15px;
-    background:linear-gradient(180deg,#EEF3FF 0%,#8FB6FF 100%);-webkit-background-clip:text;background-clip:text;
-    filter:drop-shadow(0 0 5px rgba(143,182,255,.55)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
-  .p2p-bigl-bz.p2p-aff-super .p2p-insegna-affare{font-size:17px;
-    background:linear-gradient(180deg,#FFFFFF 0%,#BFD6FF 100%);-webkit-background-clip:text;background-clip:text;
-    filter:drop-shadow(0 0 5px rgba(180,210,255,.85)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
-  /* BARATTOZON VESTITO: blu, il marchio in alto a destra al posto della
-     coppia, i tre passi coi numeri arancio; il Super col blu potente e
-     il filo azzurro. Mai arancio dentro ne' alone arancio fuori. */
-  .p2p-bigl-bz .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-bz .p2p-bigl-su{
-    background:radial-gradient(130% 110% at 10% 0%,#3A5288 0%,#1D2A4A 45%,#121826 100%)}
-  .p2p-bigl-bz .p2p-bigl-giu,html[data-tema="scuro"] .p2p-bigl-bz .p2p-bigl-giu{background:#141B2E}
-  .p2p-ord.p2p-bigl.p2p-bigl-bz{filter:drop-shadow(0 12px 16px rgba(10,15,30,.45)) drop-shadow(0 2px 3px rgba(10,15,30,.3))}
-  html[data-tema="scuro"] .p2p-ord.p2p-bigl.p2p-bigl-bz{filter:drop-shadow(0 0 1px rgba(120,150,220,.55)) drop-shadow(0 14px 18px rgba(0,0,0,.7))}
-  .p2p-bigl-bz.p2p-aff-ottimo .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-bz.p2p-aff-ottimo .p2p-bigl-su{
-    background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23EAF2FF'/><stop offset='1' stop-color='%237FA8FF'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%237FA8FF' filter='url(%23g)' opacity='0.55'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.55'/></svg>") right 12px top 50px/62px auto no-repeat,radial-gradient(130% 110% at 10% 0%,#3A5288 0%,#1D2A4A 45%,#121826 100%)}
-  .p2p-bigl-bz.p2p-aff-super .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-bz.p2p-aff-super .p2p-bigl-su{
-    background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23FFFFFF'/><stop offset='1' stop-color='%23A9C8FF'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23A9C8FF' filter='url(%23g)' opacity='0.95'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.95'/><g transform='translate(-38 58) scale(.55) rotate(-12 60 100)'><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23A9C8FF' filter='url(%23g)' opacity='.7'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='.75'/></g></svg>") right 12px top 50px/62px auto no-repeat,
-      radial-gradient(90% 120% at 100% 0%,rgba(140,185,255,.45) 0%,rgba(140,185,255,0) 62%),
-      radial-gradient(130% 110% at 10% 0%,#5079D6 0%,#25429A 45%,#0E1D54 100%);
-    box-shadow:inset 0 1px 0 #8FB6FF,inset 1px 0 0 #8FB6FF,inset -1px 0 0 #8FB6FF}
-  .p2p-bigl-bz.p2p-aff-super .p2p-bigl-giu,html[data-tema="scuro"] .p2p-bigl-bz.p2p-aff-super .p2p-bigl-giu{background:#10215E;
-    box-shadow:inset 1px 0 0 #8FB6FF,inset -1px 0 0 #8FB6FF}
-  .p2p-ord.p2p-bigl.p2p-bigl-bz.p2p-aff-super,html[data-tema="scuro"] .p2p-ord.p2p-bigl.p2p-bigl-bz.p2p-aff-super{
-    filter:drop-shadow(0 0 16px rgba(111,160,255,.6)) drop-shadow(0 14px 18px rgba(0,0,0,.4)) drop-shadow(0 2px 3px rgba(0,0,0,.25))}
-  .p2p-bigl-logo{position:absolute;top:12px;right:16px;height:24px;width:auto;display:block}
-  .p2p-bigl-bz .p2p-bigl-eti{color:#9FA6B5;padding-right:96px}
-  .p2p-bigl-bz .p2p-badge-riga{color:#C9CFDC}
-  .p2p-bigl-bz .p2p-badge .p2p-affare,.p2p-bigl-bz.lato-compro .p2p-sats{color:#5BD08A}
-  .p2p-bigl-bz .p2p-badge .p2p-avviso,.p2p-bigl-bz.lato-vendo .p2p-sats{color:#FF8A6B}
-  .p2p-bigl-bz .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.14)}
-  .p2p-bigl-bz .p2p-box.p2p-rep{color:#B9B2A2}
-  .p2p-bigl-passi{list-style:none;margin:8px 0 0;padding:4px 0 0;border-top:1px solid rgba(255,255,255,.08);counter-reset:bzpasso}
-  .p2p-ord.p2p-bigl .p2p-bigl-passi li{counter-increment:bzpasso;display:flex;gap:8px;align-items:center;margin-top:6px;
-    color:#E9E4D8;font-size:13.5px;font-weight:700}
-  .p2p-bigl-passi li::before{content:counter(bzpasso);flex:none;width:20px;height:20px;border-radius:50%;
-    background:#F7931A;color:#121826;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
-  /* le carte scure (affari e Barattozon) in chiaro e in scuro: testi chiari */
-  .p2p-aff-ottimo .p2p-euro,.p2p-aff-super .p2p-euro,.p2p-bigl-bz .p2p-euro,
-  .p2p-aff-ottimo .p2p-sats .p2p-verbo,.p2p-aff-super .p2p-sats .p2p-verbo,.p2p-bigl-bz .p2p-sats .p2p-verbo,
-  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-sats,.p2p-aff-super:not(.p2p-bigl-bz) .p2p-sats{color:#F4F1EA}
-  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-bigl-eti,.p2p-aff-super:not(.p2p-bigl-bz) .p2p-bigl-eti,
-  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-badge-riga,.p2p-aff-super:not(.p2p-bigl-bz) .p2p-badge-riga,
-  .p2p-aff-ottimo:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu .p2p-bigl-paga,
-  .p2p-aff-super:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu .p2p-bigl-paga,
-  .p2p-aff-ottimo:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-box.p2p-rep,
-  .p2p-aff-super:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-box.p2p-rep{color:rgba(244,241,234,.78)}
-  .p2p-aff-ottimo:not(.p2p-bigl-contanti) .p2p-bigl-giu::before,.p2p-aff-super:not(.p2p-bigl-contanti) .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.16)}
-  .p2p-aff-ottimo:not(.p2p-bigl-contanti) .p2p-faccia,.p2p-aff-super:not(.p2p-bigl-contanti) .p2p-faccia,
-  .p2p-bigl-bz .p2p-faccia{background:#F6EBDD;color:#1b1b1b}
-  /* IL BIGLIETTO DI «I MIEI SCAMBI» (3 dic 2026, la «A» di Andrea):
-     la stessa carta del libro, il colore dello stato solo nel riquadro;
-     «tocca a te» accende il riquadro col filo arancio Bitcoin (Andrea:
-     «un bordo che evidenzia tutta quella fascia»). Vedi
-     `bigliettoScambioP2P`. */
-  .p2p-ord.p2p-scambio.p2p-sb{padding:0}
-  .p2p-sb .p2p-bigl-eti .p2p-scambio-chiuso{float:right;margin:0;text-transform:none;letter-spacing:0;font-size:11.5px}
-  .p2p-sb .p2p-sb-cifra{display:block;margin-top:1px}
-  body .p2p-ord.p2p-sb .p2p-sb-cifra .p2p-sats,.p2p-sb .p2p-sb-cifra .p2p-euro{display:block;margin:0;
-    font-family:'Baloo 2',sans-serif;font-size:26px;font-weight:800;line-height:1.1}
-  .p2p-sb .p2p-sb-cifra .p2p-euro{color:var(--ink)}
-  .p2p-sb .p2p-sb-invii{display:block;margin-top:3px;font-size:14px;font-weight:700;color:var(--muted)}
-  body .p2p-ord.p2p-sb .p2p-sb-invii .p2p-sats,.p2p-sb .p2p-sb-invii .p2p-euro{display:inline;margin:0;
-    font-family:inherit;font-size:inherit;font-weight:800}
-  .p2p-sb .p2p-sb-invii .p2p-euro{color:var(--ink)}
-  .p2p-sb .p2p-scambio-stato{margin-top:10px}
-  /* ...e PIENO, in tutte le card (Andrea, 3 dic: «deve essere arancio
-     pieno anche nelle card normali»): bianco sull'arancio, come Barattozon */
-  .p2p-sb .p2p-scambio-stato.p2p-sb-tocca,.p2p-sb .p2p-scambio-stato.badge.p2p-sb-tocca{border:2px solid #F7931A;
-    box-shadow:0 0 0 3px rgba(247,147,26,.18);background:linear-gradient(90deg,#E8850F,#C9690A);color:#FFFFFF}
-  .p2p-sb .p2p-scambio-stato.p2p-sb-tocca .p2p-aspetta-riga{color:rgba(255,255,255,.9)}
-  /* lo spento di chi aspetta: il grigio delle scatole, senza tinta */
-  .p2p-sb .p2p-scambio-stato:not(.badge){border-color:var(--line);color:var(--ink-soft)}
-  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato:not(.badge),.p2p-sb.p2p-bigl-bz .p2p-aspetta-riga{border-color:rgba(255,255,255,.18);color:#E9E4D8}
-  /* LA RIGA DEL TEMPO SULLA CARD (3 dic 2026, Andrea: «quello sbaffo a
-     sinistra confonde con l'anello che scorre [...] hai ancora 30 minuti
-     lo farei in rosso»): niente barretta, il testo rosso dal primo minuto;
-     l'anello resta e si tinge dello stesso rosso */
-  .p2p-sb .p2p-tempo-card,.p2p-sb .p2p-tempo-card.rosso{box-shadow:none;background:rgba(220,38,38,.10);color:#b91c1c}
-  html[data-tema="scuro"] .p2p-sb .p2p-tempo-card,html[data-tema="scuro"] .p2p-sb .p2p-tempo-card.rosso{background:rgba(255,107,107,.14);color:#FF8A80}
-  .p2p-sb .p2p-tempo-card .p2p-anello .pieno{stroke:currentColor}
-  .p2p-sb .p2p-bigl-piede .p2p-meta{margin:0;padding:0;border:0}
-  .p2p-sb .p2p-bigl-piede .order-x{margin:0}
-  .p2p-sb.spenta .p2p-bigl-su,.p2p-sb.spenta .p2p-bigl-giu{filter:grayscale(1);opacity:.75}
-  .p2p-sb.p2p-bigl-bz .p2p-bigl-su{color:#E9E4D8}
-  .p2p-sb.p2p-bigl-bz .p2p-scambio-chiuso{color:#9FA6B5}
-  .p2p-sb.p2p-bigl-bz .p2p-bigl-giu{padding:4px 16px 6px}
-  .p2p-sb.p2p-bigl-bz .p2p-bigl-piede{min-height:4px}
-  .p2p-sb.p2p-bigl-bz .p2p-sb-cifra .p2p-euro,.p2p-sb.p2p-bigl-bz .p2p-sb-invii .p2p-euro{color:#F4F1EA}
-  .p2p-sb.p2p-bigl-bz .p2p-sb-invii,.p2p-sb.p2p-bigl-bz .p2p-badge,.p2p-sb.p2p-bigl-bz .p2p-badge *{color:#C9CFDC}
-  body .p2p-ord.p2p-scambio.p2p-sb.p2p-bigl-bz .p2p-sats.riceve{color:#5BD08A}
-  body .p2p-ord.p2p-scambio.p2p-sb.p2p-bigl-bz .p2p-sats.invia{color:#FF8A6B}
-  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge{background:rgba(255,255,255,.1);color:#F4F1EA}
-  /* ...e anche su Barattozon, quando tocca a te, la fascia e' arancio
-     (Andrea, 3 dic: «anche nell'ordine Barattozon quella fascia deve
-     essere arancione»): l'unico arancio dentro la carta blu */
-  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.released{background:rgba(91,208,138,.22);color:#9BE8BC}
-  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.dispute{background:rgba(255,107,107,.24);color:#FFB3AA}
-  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.p2p-sb-tocca{background:linear-gradient(90deg,#E8850F,#C9690A);color:#FFFFFF}
 </style>
 <script>
 /* Anti-flash: il tema giusto PRIMA del primo paint. La logica completa
@@ -92696,7 +92778,13 @@ const P2P_BZ_PASSI = {
 };
 
 function bigliettoP2P(b){
-  const bz = typeof tabacchinoP2P === 'function' && tabacchinoP2P(b.metodi);
+  /* VESTITO DA BARATTOZON SOLO SE E' SOLO BARATTOZON (3 dic 2026): un
+     ordine «Barattozon + altro metodo», scritto da un altro client, col
+     vestito blu perdeva gli altri metodi (il piede blu non li mostra) e
+     i passi del PayCode raccontavano un gesto solo. Misto = biglietto
+     normale, col marchio Barattozon fra i metodi nel cedolino */
+  const bz = typeof tabacchinoP2P === 'function' && tabacchinoP2P(b.metodi)
+    && (b.metodi || []).every(m => metodoBaseP2P(m) === P2P_TABACCHINO);
   const cont = !bz && typeof contantiAManoP2P === 'function' && contantiAManoP2P(b.metodi);
   const grado = b.grado || '';
   const eti = bz ? (b.paghiEuro ? 'Paghi al tabacchino' : 'Ti paga il tuo ordine Amazon')
@@ -122018,20 +122106,43 @@ function cardVetrinaP2P(o, opz){
     + (metodi ? ', ' + (o.metodi || []).map(metodoBaseP2P).join(', ') : '')
     + (zona ? ', zona ' + zona : '');
   const chiave = chiaveVolto('p2p:' + o.id);
-  return `<div class="card card-p2p${tab ? ' card-p2p-bz' : ''}" data-p2p="${esc(o.id)}" role="button" tabindex="0"
+  /* ══ IL BIGLIETTO ANCHE IN VETRINA (3 dic 2026, cantiere
+     card-p2p-semplici, Andrea: «modificami anche le card peer-to-peer
+     della vetrina, facciamole in linea con le card attuali») ══
+     La foto delle due monete e il cartellino di carta escono: la card
+     della fila e' un biglietto piccolo come quelli del libro, con la
+     stessa carta (Perla di giorno, grafite calda di sera), lo stesso
+     arancio degli affari, il blu di Barattozon e l'ologramma del
+     contanti di persona nel cedolino. Sopra la pastiglia del lato e il
+     volto sulla finestrella con la FOTO DELLA COPPIA di sempre (Andrea:
+     «ci sono tutti i loghi da mettere, vanno messe quelle foto lì»: le
+     monete sul fondo della loro moneta, o il marchio Barattozon sul blu),
+     poi l'etichetta «Invii»/«Ricevi», la cifra grande e i sats — a intervallo SENZA numero,
+     come nel libro; sotto il tratteggio i metodi, la zona e la riga del
+     premio coi simboli. */
+  const grado = typeof gradoAffareP2P === 'function' ? gradoAffareP2P(affaroneP2P(o)) : '';
+  const cont = !tab && typeof contantiAManoP2P === 'function' && contantiAManoP2P(o.metodi);
+  const unita = vcv ? esc(vcv.segno) : inUsdt ? 'USDT' : inChf ? 'CHF' : '€';
+  const cifra = String(euroCartello).replace(/,00(?=\D|$)/g, '');
+  const satsB = !o.euroMax && sats > 0 ? '≈ ' + fmt(sats) + ' sats' : 'sats';
+  const insegna = grado ? '<div class="p2p-insegna-affare ' + grado + '">'
+    + (grado === 'super' ? 'Super affare' : 'Ottimo affare') + '</div>' : '';
+  return `<div class="card card-p2p p2p-vt-bigl p2p-bigl${tab ? ' card-p2p-bz p2p-bigl-bz' : ''}${grado ? ' p2p-aff-' + grado : ''}${cont ? ' p2p-bigl-contanti' : ''}${compro ? ' lato-compro' : ' lato-vendo'}" data-p2p="${esc(o.id)}" role="button" tabindex="0"
       data-voce-di="${esc(chiave)}" data-voce="${esc(voce)}"
       aria-label="${esc(voce + codaVoceVolto(cacheVolti[chiave]))}"
       onclick="apriCardP2P(this.dataset.p2p)" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriCardP2P(this.dataset.p2p)}">
-      <div class="ph-wrap">
-        <div class="ph p2p-vt-fondo${vesteFondo}">${fondo}</div>
-        <span class="p2p-vt-lato ${compro ? 'compra' : 'vendi'}">${lato}</span>
-        ${voltoHTML(f, 'p2p-vt-volto', {chiave: 'p2p:' + o.id})}${bollinoVolto('p2p:' + o.id, 'p2p-vt-bollino')}${stellinaVolto('p2p:' + o.id, 'p2p-vt-bollino')}
-        <div class="tag-price"><div class="price"><span class="p2p-vt-verbo">${verboEuro}</span>${euroCartello}${vcv ? '<span class="unit">' + esc(vcv.segno) + '</span>' : inUsdt ? '<span class="unit">USDT</span>' : inChf ? '<span class="unit">CHF</span>' : '<span class="unit eur">€</span>'}</div>${sotto ? `<div class="price-sub">${sotto}</div>` : ''}</div>
+      <div class="p2p-bigl-su">
+        <div class="ph p2p-vt-fondo${vesteFondo} p2p-vt-finestra">${fondo}</div>
+        <div class="p2p-vt-cima">${voltoHTML(f, 'p2p-vt-volto', {chiave: 'p2p:' + o.id})}${bollinoVolto('p2p:' + o.id, 'p2p-vt-bollino')}${stellinaVolto('p2p:' + o.id, 'p2p-vt-bollino')}</div>
+        <div class="p2p-vt-eti"><span class="p2p-vt-lato ${compro ? 'compra' : 'vendi'}">${lato}</span></div>
+        <div class="p2p-vt-cifra-grande p2p-euro">${cifra}${unita === '€' ? '<span class="unit eur">€</span>' : '<span class="unit">' + unita + '</span>'}</div>
+        <div class="p2p-vt-sats p2p-sats"><span class="p2p-verbo">${verboSats === 'Ricevi' ? 'Ricevi' : 'Invii'} </span>${satsB}</div>
+        ${insegna}
       </div>
-      <div class="info">
+      <div class="p2p-bigl-giu">
         <div class="title">${metodi || 'Scambio P2P'}</div>
         ${zona ? `<div class="meta p2p-vt-zona" title="Zona di scambio indicativa"><span class="luogo">📍 ${esc(zona)}</span></div>` : ''}
-        <div class="meta p2p-vt-premio">${premio}<span class="p2p-vt-simboli">${regole}${typeof reteVetrinaP2P === 'function' ? reteVetrinaP2P(z.rete === 'btc' ? 'btc' : 'ln') : ''}</span></div>
+        <div class="meta p2p-vt-premio">${badgePremioP2P(o)}<span class="p2p-vt-simboli">${regole}${typeof reteVetrinaP2P === 'function' ? reteVetrinaP2P(z.rete === 'btc' ? 'btc' : 'ln') : ''}</span></div>
       </div>
     </div>`;
 }

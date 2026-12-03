@@ -70186,6 +70186,7 @@ function aggiornaFrecce(id){ FRECCE.push(id); }
         + pezzo_js(mini, "function metroFissoP2P(o){", "\n}\n") + "\n}\n" \
         + pezzo_js(mini, "function premioCardP2P(o){", "\n}\n") + "\n}\n" \
         + pezzo_js(mini, "function affaroneP2P(o){", "\n}\n") + "\n}\n" \
+        + pezzo_js(mini, "function gradoAffareP2P(affarone){", "\n}\n") + "\n}\n" \
         + pezzo_js(mini, "function nettoLatoP2P(o, sats){", "\n}\n") + "\n}\n" \
         + pezzo_js(mini, "function idMostroVero(id){", "\n}\n") + "\n}\n" \
         + pezzo_js(mini, "function prendiCambiPubP2P(m){", "\n}\n") + "\n}\n" \
@@ -70591,16 +70592,23 @@ const conta = () => (el('p2pVetrinaFila').innerHTML.match(/class="card card-p2p/
     prova("chi ha pubblicato VENDE: a chi guarda «Compra BTC» in verde, «Invia 50 €», "
           "«Ricevi» i sats al netto, le monete, il volto con la foto",
           [True, True, True, True, True, True, False],
+          # (3 dic 2026, IL BIGLIETTO ANCHE IN VETRINA) la foto delle monete
+          # e' uscita: la coppia la dicono le icone; l'etichetta «Invii»
+          # sopra la cifra, e «Ricevi ≈ … sats» sotto, come nel libro
+          # (la foto della coppia resta, nella finestrella del biglietto)
           ['p2p-vt-lato compra">Compra BTC<' in c("vende"), "scambi-intestazione.webp" in c("vende"),
-           '<div class="price"><span class="p2p-vt-verbo">Invia</span>50<span class="unit eur">€</span>' in c("vende"),
-           '<span class="p2p-vt-verbo">Ricevi</span><span class="p2p-vt-cifra">≈ 65\u202f667 sats</span>' in c("vende"),
+           # (senza pillola) il lato fa da etichetta, nel suo colore
+           '<span class="p2p-vt-lato compra">Compra BTC</span></div>' in c("vende")
+           and '<div class="p2p-vt-cifra-grande p2p-euro">50<span class="unit eur">€</span></div>' in c("vende"),
+           '<span class="p2p-verbo">Ricevi </span>≈ 65\u202f667 sats</div>' in c("vende"),
            'src="/foto/av_ab12_1.jpg"' in c("vende"), ">L</span>" in c("vende"), "50,00" in c("vende")])
     prova("chi ha pubblicato COMPRA: a chi guarda «Vendi BTC» in rosso, «Ricevi 80 €», "
           "«Invia» i sats al netto, l'iniziale senza foto, il metodo",
           [True, True, True, True, True],
           ['p2p-vt-lato vendi">Vendi BTC<' in c("compra"),
-           '<div class="price"><span class="p2p-vt-verbo">Ricevi</span>80<span' in c("compra"),
-           '<span class="p2p-vt-verbo">Invia</span><span class="p2p-vt-cifra">≈ 105\u202f019 sats</span>' in c("compra"),
+           '<span class="p2p-vt-lato vendi">Vendi BTC</span></div>' in c("compra")
+           and '<div class="p2p-vt-cifra-grande p2p-euro">80<span' in c("compra"),
+           '<span class="p2p-verbo">Invii </span>≈ 105\u202f019 sats</div>' in c("compra"),
            # la maiuscola e' quella del volto unico (28 set 2026): la
            # stessa iniziale in ogni posto, «giulia» o «Giulia»
            ">G</span>" in c("compra"), '<div class="title">SEPA Instant</div>' in c("compra")])
@@ -70614,29 +70622,35 @@ const conta = () => (el('p2pVetrinaFila').innerHTML.match(/class="card card-p2p/
     # (6 ott 2026, ritocco di Andrea) i capi a parole, «da 20 a 150 €»:
     # «da» e «a» nel corpo piccolo del verbo, e lo spazio vero DENTRO la
     # «a», che e' il posto dove a 320 px il cartellino va a capo
-    prova("l'INTERVALLO: «Invia da 20 a 150 €» e «scegli tu» al posto dei sats",
-          [True, True, False],
-          ['<span class="p2p-vt-verbo">Invia</span><span class="p2p-vt-verbo">da</span>20'
+    # (3 dic 2026, IL BIGLIETTO) via «scegli tu», come nel libro: a
+    # intervallo i sats senza numero
+    prova("l'INTERVALLO: «da 20 a 150 €» e i sats senza numero",
+          [True, True, False, False],
+          ['p2p-euro"><span class="p2p-vt-verbo">da</span>20'
            '<span class="p2p-vt-verbo"> a</span>150<span class="unit eur">' in c("super"),
-           '<div class="price-sub"><span class="p2p-vt-cifra">scegli tu</span></div>' in c("super"),
-           "–" in c("super")])
+           '<span class="p2p-verbo">Invii </span>sats</div>' in c("super")
+           or '<span class="p2p-verbo">Ricevi </span>sats</div>' in c("super"),
+           "–" in c("super"), "scegli tu" in c("super")])
     prova("...e l'etichetta letta ad alta voce dice «da 20 a 150 euro»", True,
           "invia da\u00a020 a\u00a0150 euro" in c("super"))
     prova("il SUPER AFFARE e l'OTTIMO sul verso favorevole a chi guarda",
-          [True, True], ["⚡⚡ Super affare" in c("super"), "⚡ Ottimo affare" in c("ottimo")
+          # (3 dic 2026) la scritta disegnata del biglietto e la carta arancio
+          [True, True], ['<div class="p2p-insegna-affare super">Super affare</div>' in c("super")
+                         and " p2p-aff-super" in c("super"),
+                         '<div class="p2p-insegna-affare ottimo">Ottimo affare</div>' in c("ottimo")
                          and "Super" not in c("ottimo")])
     prova("...e sul verso sfavorevole nessun cartellino, parla il badge del premio",
-          [False, True], ["affare</span>" in c("contro"), "BADGE" in c("contro")])
+          [False, True], ["affare</div>" in c("contro"), "BADGE" in c("contro")])
     prova("BARATTOZON: il suo fondo e il marchio, i centesimi, il metodo per nome",
           [True, True, False, True, True],
-          ["card-p2p card-p2p-bz" in c("bz"), "barattozon.webp" in c("bz"),
+          [" card-p2p-bz p2p-bigl-bz" in c("bz"), "barattozon.webp" in c("bz"),
            "scambi-intestazione.webp" in c("bz"), "23,47<span" in c("bz"),
            '<div class="title">Contanti al tabacchino</div>' in c("bz")])
     # (27 set 2026, «la convenienza vera») il cartellino a sats fissi
     # guarda la convenienza di ADESSO, per Barattozon e per ogni prezzo fisso
     prova("SATS FISSI: −12 di adesso da «Ottimo affare», +12 niente, il fisso a −16 «Super»",
-          [True, False, True, True], ["⚡ Ottimo affare" in c("bzOttimo"), "affare</span>" in c("bzContro"),
-                                      "BADGE" in c("bzContro"), "⚡⚡ Super affare" in c("fissoSuper")])
+          [True, False, True, True], ["Ottimo affare</div>" in c("bzOttimo"), "affare</div>" in c("bzContro"),
+                                      "BADGE" in c("bzContro"), "Super affare</div>" in c("fissoSuper")])
     # IL VOLTO UNICO (28 set 2026): senza volto, finche' nessuno ha
     # detto «non lo conosco», la card mostra la SAGOMA — il «?» e' solo
     # di chi il server interrogato non conosce
@@ -73761,6 +73775,10 @@ const merc = (d, lato, prem, creato) => ({id: d, lato: lato, fiat: 'EUR', euro: 
 const libroCompra = [fisso('B', 'sell', 92000), merc('x', 'sell', 2),
                      merc('y', 'sell', 5), merc('z', 'sell', 10)];
 out.bzCompra = ordinaLibroP2P(libroCompra, 'compro', 'conv').map(x => x.id).join('');
+/* VESTITO BLU SOLO SE E' SOLO BARATTOZON (3 dic 2026): un ordine misto,
+   scritto da un altro client, resta un biglietto normale coi suoi metodi */
+const bigl = m => bigliettoP2P({metodi: m, euro: '50 €', sats: 'sats', paga: m.join(', ')});
+out.bzVeste = [bigl(tabM), bigl(tabM.concat(['SEPA']))].map(h => [h.includes('p2p-bigl-bz'), h.includes('SEPA')]);
 /* ...ed e' lo stesso numero che la card scrive */
 out.bzBadge = badgePremioP2P(libroCompra[0]);
 /* ...piu' conveniente di tutti sale in cima: il metro non lo punisce */
@@ -74446,6 +74464,9 @@ console.log(JSON.stringify(out));
     # sempre 0, e col metro nudo Barattozon passava davanti a tutti.
     prova("Barattozon 8% meno conveniente scende sotto chi conviene di piu'",
           "xyBz", out["bzCompra"])
+    prova("IL VESTITO BLU SOLO A BARATTOZON DA SOLO (3 dic 2026): «Barattozon + "
+          "SEPA» di un altro client e' un biglietto normale, coi metodi in vista",
+          [[True, False], [False, True]], out["bzVeste"])
     prova("...ed e' lo stesso 8% che la sua card scrive", True,
           "8%</b> meno conveniente" in out["bzBadge"])
     prova("...e piu' conveniente di tutti sale in cima", "Bxy",
@@ -170734,7 +170755,8 @@ console.log(JSON.stringify(out));""")
           "accanto alla cifra, e la sua rotta", (True, True, True, True),
           ("chf: '/assets/p2p-coppia-chf.webp'" in mini,
            ".card-p2p .p2p-vt-fondo.p2p-vt-chf{background:radial-gradient(" in mini,
-           "inChf ? '<span class=\"unit\">CHF</span>'" in mini,
+           # (3 dic 2026, IL BIGLIETTO ANCHE IN VETRINA) l'unita' da una costante
+           "inChf ? 'CHF' : '€';" in mini,
            '@app.get("/assets/p2p-coppia-chf.webp")' in src))
 
 
@@ -171069,7 +171091,10 @@ console.log(JSON.stringify(casi.map(depositoVistoOnchainP2P)));
                  "function cambioDaFirmareOnchainP2P(o){",   # (1 nov 2026, presa-altra-rete)
                  "function toccaAMeOnchainP2P(o){", "function gruppoOnchainP2P(o){",
                  "function statoOnchainCardP2P(o){", "function tintaOnchainP2P(o){",
-                 "function segnoReteCardP2P(rete){", "function pagaReteCardP2P(paga, rete){",
+                 # (3 dic 2026, IL BIGLIETTO) la card la disegna il biglietto
+                 # di «I miei scambi»: le sue tre pure, vere
+                 "function paroleBigliettoScambioP2P(s){",
+                 "function tintaBigliettoScambioP2P(tinta, tocca){", "function bigliettoScambioP2P(b){",
                  "function rigaScambioOnchainP2P(o){",
                  "function righeOnchainMieiP2P(){",
                  # (19 nov 2026) Barattozon, coi giudici veri del tabacchino
@@ -171113,8 +171138,11 @@ const bzCard = [{stato: 'pending', ruolo: 'maker'}, {stato: 'rilasciato', chiuso
 myP2POnchain = false;
 console.log(JSON.stringify({out, bzCard,
   manina: card.map(c => c.includes('👉')),
-  segno: card.every(c => c.includes('🟠') && c.includes('apriScambioOnchainMioP2P(this.dataset.id)')),
-  passato: [card[11].includes('Hai ricevuto'), card[12].includes('Rimborsato il D7'), card[1].includes('Vuoi ricevere')],
+  /* (3 dic 2026, IL BIGLIETTO) la rete la dice la coppia del biglietto,
+     e la data del concluso/annullato sta a destra nell'etichetta */
+  segno: card.every(c => c.includes('p2p-scambio-oc') && c.includes('apriScambioOnchainMioP2P(this.dataset.id)')),
+  passato: [card[11].includes('Hai ricevuto'), card[12].replace(/<[^>]*>/g, '').includes('RimborsatoD7'),
+            card[1].includes('<div class="p2p-bigl-eti">Ricevi</div>')],
   verso: [card[1].includes('p2p-sats invia'), card[3].includes('p2p-sats riceve')],
   righe: righe.map(r => [r.id, r.stato, r.lato, r.oc.id]), spento: righeOnchainMieiP2P().length}));
 """)
@@ -171144,11 +171172,14 @@ console.log(JSON.stringify({out, bzCard,
               "«Amazon pagato» / annullato «Amazon … · per …» per chi fa pagare il suo "
               "ordine; «pagando … al tabacchino» per chi paga il PayCode",
               [True, True, True, True, True, False],
-              ["Amazon da pagare: 9 €per 10000 sats" in bzc[0],
-               "Amazon pagato: 9 €per 10000 sats" in bzc[1],
-               "Amazon 9 € · per 10000 sats" in bzc[2],
-               "Vuoi ricevere 10000 satspagando 9 € al tabacchino" in bzc[3],
-               "Hai ricevuto 10000 satspagando 9 € al tabacchino" in bzc[4],
+              # (3 dic 2026, IL BIGLIETTO, testi approvati da Andrea con le
+              # foto): l'etichetta, la cifra grande, «Invii …»; chi paga il
+              # PayCode «Paghi … al tabacchino»
+              ["Amazon da pagare9 €Invii 10000 sats" in bzc[0],
+               "Amazon pagatoD79 €Hai inviato 10000 sats" in bzc[1],
+               bzc[2].startswith("Annullato") and "9 €Invii 10000 sats" in bzc[2],
+               "Ricevi10000 satsPaghi 9 € al tabacchino" in bzc[3],
+               "Hai ricevutoD710000 satsHai pagato 9 € al tabacchino" in bzc[4],
                any("inviando" in c for c in bzc)])
         prova("...e le righe della lista: id e stato col prefisso «oc-» (nessuna lista "
               "di stati del Lightning le scambia per sue), il verso dalla parte, il "
@@ -171156,77 +171187,43 @@ console.log(JSON.stringify({out, bzCard,
               ([["oc-4", "oc-preso", "compro", 4]], 0), (x.get("righe"), x.get("spento")))
     except (OSError, subprocess.TimeoutExpired):
         salta("gli scambi on-chain in «I miei scambi»", "node assente")
-    # LA MONETA NELLA SCATOLA DEI METODI ANCHE IN «I MIEI SCAMBI» (30 ott
-    # 2026, 18:00, Andrea: «le icone lightning e onchain vanno a finire nel
-    # rettangolino metodo di pagamento anche nella sezione i miei scambi»):
-    # la card on-chain con la `pagaConReteP2P` vera del libro, e con le
-    # stesse parole la card Lightning
-    banco_paga = (pz("function pagaConReteP2P(paga, rete){")
-                  + "".join(pz(f) for f in ("function segnoReteCardP2P(rete){",
-                                            "function pagaReteCardP2P(paga, rete){",
-                                            "function rigaScambioOnchainP2P(o){"))
+    # LA RETE E I METODI SUL BIGLIETTO ON-CHAIN (3 dic 2026, IL BIGLIETTO;
+    # prima «la moneta nella scatola dei metodi» del 30 ott e «l'insegna
+    # blu di Barattozon» del 18 nov): la rete la dice la coppia in alto
+    # (`coppiaCardP2P` con 'btc'), i metodi stanno nel cedolino con la
+    # loro iconcina; Barattozon veste il biglietto blu col marchio al posto
+    # della coppia, e la scatola dei metodi non c'e' (il marchio e' gia' li')
+    banco_paga = ("".join(pz(f) for f in (
+                      "function paroleBigliettoScambioP2P(s){",
+                      "function tintaBigliettoScambioP2P(tinta, tocca){", "function bigliettoScambioP2P(b){",
+                      "function rigaScambioOnchainP2P(o){"))
                   + r"""
-const segnoReteP2P = r => '<span class="p2p-rete R' + r + '"></span>';
 const esc = x => String(x), fmt = n => String(n), fmtEur = n => String(n);
-const dataBreveP2P = t => '', iconaMetodiP2P = () => '', marchioMetodoP2P = m => m;
-const gruppoOnchainP2P = () => 'corso', statoOnchainCardP2P = () => ({t: 'x'});
-const toccaAMeOnchainP2P = () => false, tintaOnchainP2P = () => '';
-const o = {id: 3, parte: 'vendo', sats: 1, euro: 1, stato: 'preso'};
-const con = rigaScambioOnchainP2P(Object.assign({metodi: ['SEPA']}, o));
-const senza = rigaScambioOnchainP2P(Object.assign({metodi: []}, o));
-console.log(JSON.stringify([
-  /<div class="p2p-box p2p-paga p2p-paga-rete" title="SEPA">SEPA<span class="p2p-rete Rbtc"><\/span><\/div><\/div>$/.test(con),
-  (con.match(/p2p-rete Rbtc/g) || []).length, /p2p-scambio-rete/.test(con),
-  /p2p-paga p2p-paga-rete"><span class="p2p-rete Rbtc">/.test(senza)]));
-""")
-    try:
-        r = subprocess.run(["node", "-e", banco_paga], capture_output=True, text=True, timeout=30)
-        prova("...la moneta della rete sta nella scatola dei metodi, tutta a destra, "
-              "una volta sola e non piu' nell'angolo; senza metodi una scatola sua",
-              [True, 1, False, True],
-              json.loads(r.stdout.strip()) if r.returncode == 0 else r.stderr[-300:])
-    except (OSError, subprocess.TimeoutExpired):
-        salta("la moneta nella scatola dei metodi di «I miei scambi»", "node assente")
-    # L'INSEGNA BLU DI BARATTOZON ANCHE SULLA CARD ON-CHAIN DI «I MIEI
-    # SCAMBI» (18 nov 2026, Andrea con la foto: «la stringa barattozon deve
-    # essere tutta blu», «come si vede nel lighting, uguale»): lo stesso
-    # giudice dei soli marchi, la scatola `p2p-paga-marchio` senza
-    # l'iconcina, e spenta (`p2p-paga-spenta`) a scambio concluso o
-    # annullato; un metodo col nome (SEPA) resta com'era
-    banco_ins = (pz("function pagaConReteP2P(paga, rete){")
-                 + "".join(pz(f) for f in ("function segnoReteCardP2P(rete){",
-                                           "function pagaReteCardP2P(paga, rete){",
-                                           "function rigaScambioOnchainP2P(o){"))
-                 + r"""
-const segnoReteP2P = r => '<span class="p2p-rete R' + r + '"></span>';
-const esc = x => String(x), fmt = n => String(n), fmtEur = n => String(n);
+const coppiaCardP2P = (c, m, r) => '<i class="COPPIA-' + r + '"></i>';
 const dataBreveP2P = t => '', iconaMetodiP2P = () => '<i>ICONA</i>', marchioMetodoP2P = m => m;
 const soloMarchiP2P = ms => ms.length > 0 && ms.every(m => m === 'Barattozon');
+const tabacchinoP2P = ms => (ms || []).indexOf('Barattozon') >= 0;
 const gruppoOnchainP2P = o => o.g, statoOnchainCardP2P = () => ({t: 'x'});
 const toccaAMeOnchainP2P = () => false, tintaOnchainP2P = () => '';
 const o = {id: 3, parte: 'vendo', sats: 1, euro: 1, stato: 'preso'};
 const box = c => (c.match(/<div class="p2p-box p2p-paga[^"]*"/) || [''])[0];
-const bz = g => rigaScambioOnchainP2P(Object.assign({metodi: ['Barattozon'], g}, o));
 const sepa = rigaScambioOnchainP2P(Object.assign({metodi: ['SEPA'], g: 'corso'}, o));
-console.log(JSON.stringify([box(bz('corso')), /ICONA/.test(bz('corso')),
-  box(bz('fatti')), box(bz('morti')), box(sepa), /ICONA/.test(sepa)]));
+const bz = rigaScambioOnchainP2P(Object.assign({metodi: ['Barattozon'], g: 'corso'}, o));
+console.log(JSON.stringify([box(sepa), /ICONA/.test(sepa), (sepa.match(/COPPIA-btc/g) || []).length,
+  box(bz), / p2p-bigl-bz/.test(bz), /barattozon\.webp/.test(bz), /COPPIA/.test(bz)]));
 """)
     try:
-        r = subprocess.run(["node", "-e", banco_ins], capture_output=True, text=True, timeout=30)
-        prova("...e Barattozon ci entra con l'insegna blu della card Lightning, "
-              "senza l'iconcina; spenta a scambio concluso o annullato; SEPA com'era",
-              ['<div class="p2p-box p2p-paga p2p-paga-rete p2p-paga-marchio"', False,
-               '<div class="p2p-box p2p-paga p2p-paga-rete p2p-paga-marchio p2p-paga-spenta"',
-               '<div class="p2p-box p2p-paga p2p-paga-rete p2p-paga-marchio p2p-paga-spenta"',
-               '<div class="p2p-box p2p-paga p2p-paga-rete"', True],
+        r = subprocess.run(["node", "-e", banco_paga], capture_output=True, text=True, timeout=30)
+        prova("...la rete la dice la coppia in alto, una volta sola; i metodi nel cedolino "
+              "con la loro iconcina; Barattozon blu col marchio, senza scatola dei metodi",
+              ['<div class="p2p-box p2p-paga"', True, 1, '', True, True, False],
               json.loads(r.stdout.strip()) if r.returncode == 0 else r.stderr[-300:])
     except (OSError, subprocess.TimeoutExpired):
-        salta("l'insegna di Barattozon sulla card on-chain di «I miei scambi»", "node assente")
+        salta("la rete e i metodi sul biglietto on-chain", "node assente")
     riga_ln = pezzo_js(mini, "function rigaScambioP2P(o){", "\n}\n")
-    prova("...e la card Lightning di «I miei scambi» passa dalla stessa porta, "
-          "senza piu' il segno nell'angolo", (True, False),
-          ("(typeof pagaReteCardP2P === 'function' ? pagaReteCardP2P : x => x)(metodi.length" in riga_ln
-           and "+ esc(met) + '\">'" in riga_ln and "</div>' : '', 'ln')" in riga_ln,
+    prova("...e la card Lightning di «I miei scambi» passa dallo stesso biglietto, "
+          "con la sua rete, senza piu' il segno nell'angolo", (True, False),
+          ("return bigliettoScambioP2P({parole: parole, rete: 'ln'," in riga_ln,
            "segnoReteCardP2P(" in riga_ln))
     scambi = pezzo_js(mini, "function scambiP2P(){", "\n}\n")
     prova("...le righe entrano nella lista di chi la disegna e la conta (lista, "
@@ -171242,7 +171239,7 @@ console.log(JSON.stringify([box(bz('corso')), /ICONA/.test(bz('corso')),
            "return righe.filter(o => !o.oc && P2P_FINALI.indexOf(o.stato) < 0);"
            in pezzo_js(mini, "function apertiMieiP2P(righe){", "\n}\n"),
            "mieiTuttiP2P" not in mini
-           and "pagaReteCardP2P : x => x)(metodi.length" in pezzo_js(mini, "function rigaScambioP2P(o){", "\n}\n"),
+           and "rete: 'ln'," in pezzo_js(mini, "function rigaScambioP2P(o){", "\n}\n"),
            "if (view==='p2pmiei' && myP2POnchain) rileggiOnchainMieiP2P();" in mini,
            "if (modo === 'elenco') return go('p2pmiei');" in mini,
            all(x not in mini for x in ("renderStrisciaOnchainP2P", "rigaMiaOnchainP2P", "p2pOnchainStriscia"))))
@@ -172562,7 +172559,8 @@ process.stdout.write(JSON.stringify(out));
           # (24 nov 2026, home-card-pulite) la moneta sta in fondo a destra
           # insieme alle icone ⏱ 🔐, dentro `.p2p-vt-simboli`: e' lui a
           # spingersi a destra, la moneta resta l'ultima
-          ["${premio}<span class=\"p2p-vt-simboli\">${regole}${typeof reteVetrinaP2P === 'function' ? reteVetrinaP2P(z.rete === 'btc' ? 'btc' : 'ln') : ''}</span></div>" in mini,
+          # (3 dic 2026, il biglietto in vetrina) davanti c'e' il badge del premio
+          ["${badgePremioP2P(o)}<span class=\"p2p-vt-simboli\">${regole}${typeof reteVetrinaP2P === 'function' ? reteVetrinaP2P(z.rete === 'btc' ? 'btc' : 'ln') : ''}</span></div>" in mini,
            "{faccia, sats, rete: 'btc'}" in mini,
            ".card-p2p .p2p-vt-simboli{margin-left:auto;flex:0 0 auto;display:inline-flex;" in mini])
     cvo = _fn_js(mini, "function cardVetrinaOnchainP2P(o){")
@@ -174415,7 +174413,7 @@ def prove_card_p2p_monete():
     prova("USDT: la coppia ₿+USDT alta 489, il fondo verde, «50 USDT» e mai l'euro",
           [True, True, True, False, True, False],
           ['src="/assets/p2p-coppia-usdt.webp" width="682" height="489"' in c["usdt"],
-           'class="ph p2p-vt-fondo p2p-vt-usdt"' in c["usdt"],
+           'class="ph p2p-vt-fondo p2p-vt-usdt p2p-vt-finestra"' in c["usdt"],
            '50<span class="unit">USDT</span>' in c["usdt"], "€" in c["usdt"],
            'data-voce="Compra BTC, invia 50 USDT' in c["usdt"], " euro" in c["usdt"]])
     prova("...anche quando la riga ha perso la valuta e lo dicono i metodi", True,
@@ -174424,13 +174422,13 @@ def prove_card_p2p_monete():
         prova("%s: la sua coppia e il suo fondo, e la cifra resta in euro" % k.upper(),
               [True, True, True],
               ['src="/assets/p2p-coppia-%s.webp" width="682" height="489"' % k in c[k],
-               'class="ph p2p-vt-fondo p2p-vt-%s"' % k in c[k],
+               'class="ph p2p-vt-fondo p2p-vt-%s p2p-vt-finestra"' % k in c[k],
                '50<span class="unit eur">€</span>' in c[k]])
     for k in ("sepa", "misto", "dueMonete"):
         prova("%s: la card di sempre, lettera per lettera nella foto e nel fondo" % k,
               [True, True, True, True],
               ['src="/assets/scambi-intestazione.webp" width="682" height="459"' in c[k],
-               'class="ph p2p-vt-fondo">' in c[k], '<span class="unit eur">€</span>' in c[k],
+               'class="ph p2p-vt-fondo p2p-vt-finestra">' in c[k], '<span class="unit eur">€</span>' in c[k],
                " euro" in c[k].split('data-voce="')[1].split('"')[0]])
     prova("BARATTOZON resta col suo marchio e il suo fondo, senza classe di moneta", [True, False, False],
           ["barattozon.webp" in c["bz"], "p2p-vt-eur" in c["bz"], "p2p-coppia-" in c["bz"]])
@@ -174512,8 +174510,9 @@ def prove_card_p2p_monete():
               "  const r = typeof reteCoinDaMetodoP2P === 'function' && o && o.metodi ? reteCoinDaMetodoP2P(o.metodi[0]) : null;")
     prova("controprova: guardando solo il primo metodo, ETH+SEPA si vestirebbe da ETH",
           "eth", r and r["chiavi"]["misto"])
-    r = rotto("${vcv ? '<span class=\"unit\">' + esc(vcv.segno) + '</span>' : inUsdt ? '<span class=\"unit\">USDT</span>' : inChf ? '<span class=\"unit\">CHF</span>' : '<span class=\"unit eur\">€</span>'}",
-              "<span class=\"unit eur\">€</span>")
+    # (3 dic 2026, IL BIGLIETTO ANCHE IN VETRINA) l'unita' e' una costante
+    r = rotto("  const unita = vcv ? esc(vcv.segno) : inUsdt ? 'USDT' : inChf ? 'CHF' : '€';",
+              "  const unita = '€';")
     prova("controprova: con l'unita' fissa la card USDT direbbe «€»", True,
           bool(r) and "€" in r["card"]["usdt"])
     r = rotto("  const vesteFondo = tab || coppia === 'eur' ? '' : ' p2p-vt-' + coppia;",
@@ -175009,7 +175008,11 @@ console.log(JSON.stringify(out));
           "nella coppia, mai nella scatola dei metodi ne' davanti ai verbi",
           (0, False, 2, 1, 1, True),
           ((riga_oc + riga_ln).count("pagaConReteP2P"), "segnoReteP2P(" in riga_oc + riga_ln,
-           riga_ln.count("    ${paga}\n"), riga_oc.count("    ${paga}\n"),
+           # (3 dic 2026, IL BIGLIETTO) la scatola la passano le due card al
+           # biglietto, che la mette una volta sola nel cedolino
+           riga_ln.count("nota, grado: gradoAffareP2P(affarone), paga, zona")
+           + pezzo_js(mini, "function bigliettoP2P(b){", "\n}\n").count("'<div class=\"p2p-bigl-paga\">' + (b.paga || '')"),
+           riga_oc.count("    paga, zona, volto, rep, barra"),
            riga_oc.count("'btc', paghiEuro)") * riga_ln.count("'ln', paghiEuro)"),
            ".p2p-paga-rete > .p2p-rete{position:absolute;right:6px;top:50%;transform:translateY(-50%)}" in css))
     # il cambio di rete senza salto: dal foglio unico (cantiere
@@ -175263,7 +175266,8 @@ console.log(JSON.stringify(out));
           "grigia in pausa; e il tocco in pausa non chiede di prendere",
           (True, True, True, True),
           ("badgePremioP2P({lato: o.lato, premium: Number(o.premio) || 0, sats: 0})" in riga,
-           "fraseFiltroP2P(Number(o.filtro))" in riga, "' p2p-in-pausa' : ''" in riga,
+           # (3 dic 2026, IL BIGLIETTO) il filtro corto, la frase intera nel title
+           "filtroCortoP2P(Number(o.filtro) || 0)" in riga, "' p2p-in-pausa' : ''" in riga,
            0 < apri.find("const pausa = pausaOnchainP2P(o);")
            < apri.find("titolo: vendeLui ? 'Stai comprando sats' : 'Stai vendendo sats',")))
     campi = pezzo_js(mini, "function campiNuovoP2P(){", "\n}\n")

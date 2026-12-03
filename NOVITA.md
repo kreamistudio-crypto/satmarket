@@ -1198,3 +1198,9 @@ frase: Anche le card di «I miei scambi» sono a biglietto, come il libro: quant
 dove: P2P → «I miei scambi».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-03 · vetrina-p2p-biglietto
+frase: Anche le card degli scambi P2P nella home sono a biglietto, come nel libro: la foto delle monete in alto, «Compra BTC» o «Vendi BTC» sopra la cifra grande, e sotto i metodi. Sono più corte di prima, e gli affari si vedono in arancio.
+dove: home → la fila «Scambi P2P».
+leva: nessuna
+pubblico: sì
