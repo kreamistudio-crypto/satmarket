@@ -38622,10 +38622,39 @@ def prove_gruppo_influencer():
             d["reply_markup"]["inline_keyboard"][0][0]["text"]) for m, d in chiamate])
     smista = codice(pezzo("gestisci_update"))
     prova("il campanello passa al gruppo dell'influencer quel che non e' un comando, "
-          "prima della porta dei gruppi di sempre",
-          True, 0 < smista.find("and _e_gruppo_influencer(msg):\n"
-                                "        return await annuncio_nel_gruppo_influencer(msg, mittente, testo)")
+          "PRIMA DELLA GUARDIA (che scarta didascalie e post a nome di un canale) e della "
+          "porta dei gruppi di sempre",
+          True, 0 < smista.find('if tipo in ("group", "supergroup") and _e_gruppo_influencer(msg):\n'
+                                "        annuncio = testo_annuncio_gruppo(msg)\n"
+                                "        if annuncio:\n"
+                                "            return await annuncio_nel_gruppo_influencer(msg, mittente, annuncio)")
+          < smista.find('or mittente.get("is_bot")')
           < smista.find('    if tipo != "private":\n        return await _comando_nel_gruppo('))
+    # LA DIDASCALIA E IL CANALE (3 dic 2026): il post con la foto di «Espositorio
+    # Mercatino ₿itcoin», a nome del canale, era rimasto senza tasto
+    exec(_senza_prosa(pezzo("testo_annuncio_gruppo")), amb)
+    tg_ = amb["testo_annuncio_gruppo"]
+    CANALE = {"id": -1009, "type": "channel"}
+    ANN = "#vendo BTC per contanti nelle città a voi comoda"
+    prova("si legge il testo, o la DIDASCALIA di una foto; da una persona, dall'inoltro "
+          "automatico del canale (777000) o da chi scrive come canale (bot finto con "
+          "`sender_chat`); un bot vero, un comando, un messaggio vuoto o senza mittente no",
+          [ANN, ANN, ANN, ANN, "", "", "", ""],
+          [tg_({"text": ANN, "from": {"id": 5}}),
+           tg_({"caption": " " + ANN + " ", "photo": [{}], "from": {"id": 5}}),
+           tg_({"caption": ANN, "from": {"id": 777000, "is_bot": False},
+                "sender_chat": CANALE, "is_automatic_forward": True}),
+           tg_({"caption": ANN, "from": {"id": 136817688, "is_bot": True}, "sender_chat": CANALE}),
+           tg_({"text": ANN, "from": {"id": 7, "is_bot": True}}),
+           tg_({"text": "/dove", "from": {"id": 5}}),
+           tg_({"photo": [{}], "from": {"id": 5}}),
+           tg_({"text": ANN})])
+    prova("...e quel post, didascalia compresa, e' un annuncio in contanti di chi vende",
+          "vendo", amb["annuncio_contanti_btc"](tg_({
+              "caption": "#vendo BTC scesi grazie al quantum fud😁 per contanti nelle città a "
+                         "voi comoda. Possibilità di bloccare price in anticipo. Info in "
+                         "privato\n ANNUNCIO DI:\n👤 Nome: Ff\n✅ Verificato: TRUSTED ₿ EXCH",
+              "from": {"id": 136817688, "is_bot": True}, "sender_chat": CANALE})))
 
     # --- 6) L'ARGOMENTO DEL FORUM nella fabbrica dei post
     chiamate.clear()
@@ -196750,6 +196779,32 @@ def prove_ripubblica_p2p():
            "🔁 <b>Lo ripubblico uguale</b>: BTC è a 95.000 €, dentro il tuo intervallo "
            "(90.000–100.000 €). Parte appena apri Barattolo, non devi fare niente." in fuori[0][1],
            fuori[1][1] == base])
+    # «🔁 RIPUBBLICA ORA» (3 dic 2026): il tasto sotto l'avviso della scadenza
+    i = src.index("\nP2P_BOTTONE_RIPUBBLICA = ") + 1
+    exec(src[i:src.index("\n", i) + 1], amb)
+    amb["LINK_LIBRO_P2P"] = "https://barattolo.store/p2p"
+    exec(_senza_prosa(pezzo("_bottone_ripubblica_p2p")), amb)
+    br = amb["_bottone_ripubblica_p2p"]
+    pronto = {"momento": "scaduto", "ripubblica": r_a[0]}
+    prova("«🔁 RIPUBBLICA ORA»: a chi l'ha pubblicato, alla scadenza, con la ripubblica "
+          "pronta — al libro (la parola `p2p`); a un altro, saltata, in un altro momento, "
+          "senza ripubblica o senza nessuno, niente",
+          [("🔁 Ripubblica ora", "https://barattolo.store/p2p"), None, None, None, None, None],
+          [br(pronto, 111), br(pronto, 999),
+           br({"momento": "scaduto", "ripubblica": dict(r_a[0], esito="saltato")}, 111),
+           br({"momento": "preso", "ripubblica": r_a[0]}, 111),
+           br({"momento": "scaduto", "ripubblica": None}, 111), br(None, 0)])
+    invio = codice(pezzo("_manda_evento_p2p"))
+    prova("...dopo i bottoni dello scambio (ne prende il posto), dentro un `try`, prima "
+          "dei moderatori", [True, True],
+          [0 < invio.find('bottoni = _bottoni_evento_p2p(ev["ordine"], avvisi, bottoni)')
+           < invio.find("rip = _bottone_ripubblica_p2p(fatto, tg)")
+           < invio.find("avvisi = avvisi + _disputa_evento_p2p("),
+           bool(re.search(r"try:\s+for tg, _ in avvisi:\s+rip = _bottone_ripubblica_p2p"
+                          r"\(fatto, tg\)\s+if rip:\s+bottoni\[tg\] = rip\s+"
+                          r"except Exception:\s+pass", invio))])
+    prova("...e il libro e' gia' nel vocabolario della Mini App: nessuna parola nuova",
+          True, "if (p === 'p2p') return '/p2p';" in open("miniapp.html", encoding="utf-8").read())
     sal = dict(r_a[0], esito="saltato", prezzo=101000.0, valuta="chf")
     franchi = amb["p2p_chf_frase"](riga([(111, base)], {"momento": "scaduto", "ripubblica": sal})[0][1])
     prova("...saltato: lo dice, col prezzo; e in franchi il traduttore volta anche il simbolo",

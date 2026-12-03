@@ -4353,6 +4353,26 @@ def _e_gruppo_influencer(msg: dict) -> bool:
     return True
 
 
+def testo_annuncio_gruppo(msg: dict) -> str:
+    """PURA: il testo da leggere come annuncio nel gruppo dell'influencer,
+    o "" (3 dic 2026, un «#vendo BTC ... per contanti» con la foto, a nome
+    del canale «Espositorio Mercatino ₿itcoin», rimasto senza tasto): il
+    testo, o la DIDASCALIA di una foto; il mittente una persona, o un post
+    A NOME DI UN CANALE. Per quei post Telegram scrive un mittente finto —
+    «Telegram» (777000) per l'inoltro automatico del canale collegato, un
+    bot finto (`is_bot`) per chi scrive come canale o da admin anonimo —
+    e accanto `sender_chat`, che e' il segno. Un bot vero qui non arriva
+    mai: i bot non vedono i messaggi degli altri bot. Un comando non e' un
+    annuncio: va alla porta dei gruppi di sempre."""
+    t = (msg.get("text") or msg.get("caption") or "").strip()
+    mitt = msg.get("from") or {}
+    if not t or t.startswith("/") or not mitt.get("id"):
+        return ""
+    if mitt.get("is_bot") and not (msg.get("sender_chat") or {}).get("id"):
+        return ""
+    return t
+
+
 async def annuncio_nel_gruppo_influencer(msg: dict, mittente: dict, testo: str):
     """Un messaggio (non un comando) nel gruppo dell'influencer: se e' un
     annuncio, il bot gli risponde col tasto che apre Barattolo sul foglio
@@ -28628,15 +28648,20 @@ async def gestisci_update(update: dict):
     # niente mittente, un bot (e un admin che scrive da «anonimo» in un
     # gruppo arriva col mittente di un bot: non passa), o un posto che
     # non e' ne' una chat privata ne' un gruppo (un canale) → si esce
+    # IL GRUPPO DI UN INFLUENCER (30 nov 2026, cantiere jj-gruppo): li' il
+    # bot legge anche quel che non e' un comando, e risponde col tasto
+    # «Pubblicalo su Barattolo» a un annuncio (`annuncio_nel_gruppo_influencer`).
+    # PRIMA DELLA GUARDIA (3 dic 2026, il post con la foto di «Espositorio
+    # Mercatino ₿itcoin»): la didascalia di una foto non e' `text`, e un
+    # post a nome di un canale arriva con un mittente finto — la guardia
+    # li scarterebbe tutti e due. Li legge `testo_annuncio_gruppo`
+    if tipo in ("group", "supergroup") and _e_gruppo_influencer(msg):
+        annuncio = testo_annuncio_gruppo(msg)
+        if annuncio:
+            return await annuncio_nel_gruppo_influencer(msg, mittente, annuncio)
     if (not testo or not mittente.get("id") or mittente.get("is_bot")
             or tipo not in ("private", "group", "supergroup")):
         return
-    # IL GRUPPO DI UN INFLUENCER (30 nov 2026, cantiere jj-gruppo): li' il
-    # bot legge anche quel che non e' un comando, e risponde col tasto
-    # «Pubblicalo su Barattolo» a un annuncio (`annuncio_nel_gruppo_influencer`)
-    if tipo != "private" and not testo.startswith("/") \
-            and _e_gruppo_influencer(msg):
-        return await annuncio_nel_gruppo_influencer(msg, mittente, testo)
     if tipo != "private":
         return await _comando_nel_gruppo(msg, mittente, testo)
     upsert_utente({"id": mittente["id"],
@@ -74028,6 +74053,29 @@ def _riga_ripubblica_scadenza_p2p(avvisi: list, fatto: dict) -> list:
     return fuori
 
 
+# «🔁 RIPUBBLICA ORA» (3 dic 2026, il sì di Andrea alla terza strada): il
+# nuovo ordine Lightning lo firma il telefono, mai il server (regola
+# ferrea 2), quindi la ripubblica aspetta che l'app si apra. Il bot gia'
+# lo dice nell'avviso della scadenza; sotto, a chi l'aveva pubblicato e
+# solo se la ripubblica e' `pronto`, il tasto apre l'app sul libro, e il
+# battito della ripubblica (che gira su ogni vista) rifa' l'ordine da
+# solo. Prende il posto di «⚡ Apri lo scambio»: uno scambio scaduto non
+# ha piu' niente da fare. Il link e' il libro, gia' nel vocabolario di
+# `_startapp_da_link` (`p2p`): niente parole nuove.
+P2P_BOTTONE_RIPUBBLICA = "🔁 Ripubblica ora"
+
+
+def _bottone_ripubblica_p2p(fatto: dict, tg_id):
+    """PURA: `(etichetta, indirizzo)` di «🔁 Ripubblica ora» per chi l'ha
+    pubblicato, alla scadenza con la ripubblica `pronto`; None in ogni
+    altro caso (saltato, un'altra parte, un altro momento)."""
+    r = (fatto or {}).get("ripubblica") or {}
+    if ((fatto or {}).get("momento") != "scaduto" or r.get("esito") != "pronto"
+            or not tg_id or r.get("tg_id") != tg_id):
+        return None
+    return (P2P_BOTTONE_RIPUBBLICA, LINK_LIBRO_P2P)
+
+
 def _miei_ripubblica_p2p(con, tg_id) -> dict:
     """Le ripubbliche ancora in gioco di chi chiede, per la sua card:
     `{ordine: {minimo, massimo, valuta, stato}}` (non `fatto`, non
@@ -89744,6 +89792,16 @@ async def _manda_evento_p2p(ev: dict, fatto: dict):
             # un guasto lascia i bottoni com'erano: mai l'avviso in meno
             try:
                 bottoni = _bottoni_evento_p2p(ev["ordine"], avvisi, bottoni)
+            except Exception:
+                pass
+            # ...e alla SCADENZA, a chi l'aveva pubblicato con la ripubblica
+            # pronta (3 dic 2026), «🔁 Ripubblica ora» al posto dello
+            # scambio. Un guasto lascia i bottoni com'erano
+            try:
+                for tg, _ in avvisi:
+                    rip = _bottone_ripubblica_p2p(fatto, tg)
+                    if rip:
+                        bottoni[tg] = rip
             except Exception:
                 pass
             # ...ma a chi paga in euro un oggetto del mercatino (25 nov
