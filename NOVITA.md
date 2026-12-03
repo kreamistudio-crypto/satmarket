@@ -1216,3 +1216,9 @@ frase: Le card del libro P2P sono più ordinate: i metodi stanno su una riga («
 dove: P2P → il libro ordini.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-03 · vetrina-p2p-corta
+frase: Le card degli scambi P2P nella home sono più corte: gli affari si riconoscono dal colore arancio, e la scritta «Ottimo affare» resta nel libro.
+dove: home → la fila «Scambi P2P».
+leva: nessuna
+pubblico: sì

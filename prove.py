@@ -70635,14 +70635,15 @@ const conta = () => (el('p2pVetrinaFila').innerHTML.match(/class="card card-p2p/
            "–" in c("super"), "scegli tu" in c("super")])
     prova("...e l'etichetta letta ad alta voce dice «da 20 a 150 euro»", True,
           "invia da\u00a020 a\u00a0150 euro" in c("super"))
-    prova("il SUPER AFFARE e l'OTTIMO sul verso favorevole a chi guarda",
-          # (3 dic 2026) la scritta disegnata del biglietto e la carta arancio
-          [True, True], ['<div class="p2p-insegna-affare super">Super affare</div>' in c("super")
-                         and " p2p-aff-super" in c("super"),
-                         '<div class="p2p-insegna-affare ottimo">Ottimo affare</div>' in c("ottimo")
-                         and "Super" not in c("ottimo")])
-    prova("...e sul verso sfavorevole nessun cartellino, parla il badge del premio",
-          [False, True], ["affare</div>" in c("contro"), "BADGE" in c("contro")])
+    # (3 dic 2026 notte, Andrea: «leva dalla vetrina in home la scritta
+    # ottimo affare così accorci tutte le card») in vetrina l'affare e' la
+    # sola carta arancio: la scritta resta nel libro
+    prova("il SUPER AFFARE e l'OTTIMO sul verso favorevole a chi guarda: la carta, senza scritta",
+          [True, True, False, False],
+          [" p2p-aff-super" in c("super"), " p2p-aff-ottimo" in c("ottimo") and "aff-super" not in c("ottimo"),
+           "p2p-insegna-affare" in c("super") + c("ottimo"), "affare</div>" in c("super") + c("ottimo")])
+    prova("...e sul verso sfavorevole nessuna carta d'affare, parla il badge del premio",
+          [False, True], ["p2p-aff-" in c("contro"), "BADGE" in c("contro")])
     prova("BARATTOZON: il suo fondo e il marchio, i centesimi, il metodo per nome",
           [True, True, False, True, True],
           [" card-p2p-bz p2p-bigl-bz" in c("bz"), "barattozon.webp" in c("bz"),
@@ -70651,8 +70652,17 @@ const conta = () => (el('p2pVetrinaFila').innerHTML.match(/class="card card-p2p/
     # (27 set 2026, «la convenienza vera») il cartellino a sats fissi
     # guarda la convenienza di ADESSO, per Barattozon e per ogni prezzo fisso
     prova("SATS FISSI: −12 di adesso da «Ottimo affare», +12 niente, il fisso a −16 «Super»",
-          [True, False, True, True], ["Ottimo affare</div>" in c("bzOttimo"), "affare</div>" in c("bzContro"),
-                                      "BADGE" in c("bzContro"), "Super affare</div>" in c("fissoSuper")])
+          [True, False, True, True], [" p2p-aff-ottimo" in c("bzOttimo"), "p2p-aff-" in c("bzContro"),
+                                      "BADGE" in c("bzContro"), " p2p-aff-super" in c("fissoSuper")])
+    # ...e il fulmine dell'affare in vetrina non c'e' (stessa notte, Andrea:
+    # quello di Barattozon «risulta tagliato [...] o levalo proprio»): il
+    # primo strato dello sfondo a misura zero, anche su Barattozon e di sera
+    _vtf = mini[mini.index("html .p2p-vt-bigl.p2p-bigl-bz.p2p-aff-ottimo .p2p-bigl-su"):]
+    _vtf = _vtf[:_vtf.index("}") + 1]
+    prova("in vetrina il fulmine degli affari e' a misura zero, Barattozon e tema scuro compresi",
+          [True, True, True], ["background-size:0 0," in _vtf,
+                               'html[data-tema="scuro"] .p2p-vt-bigl.p2p-bigl-bz.p2p-aff-super .p2p-bigl-su' in _vtf,
+                               ".p2p-vt-bigl.p2p-aff-ottimo .p2p-bigl-su" in _vtf])
     # IL VOLTO UNICO (28 set 2026): senza volto, finche' nessuno ha
     # detto «non lo conosco», la card mostra la SAGOMA — il «?» e' solo
     # di chi il server interrogato non conosce

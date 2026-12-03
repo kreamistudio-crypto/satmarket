@@ -15150,7 +15150,17 @@
   .p2p-vt-bigl .p2p-insegna-affare{margin:5px 0 0 -1px}
   .p2p-vt-bigl.p2p-aff-ottimo .p2p-insegna-affare{font-size:12.5px}
   .p2p-vt-bigl.p2p-aff-super .p2p-insegna-affare{font-size:13.5px}
-  .p2p-vt-bigl.p2p-aff-ottimo .p2p-bigl-su,.p2p-vt-bigl.p2p-aff-super .p2p-bigl-su{background-size:28px auto,auto,auto;
+  /* (3 dic 2026 notte, Andrea: «occhio al fulmine di barattozon che
+     risulta tagliato [...] o levalo proprio») IN VETRINA IL FULMINE NON
+     C'E' PIU', su nessun affare: quello di Barattozon (62 px a 50
+     dall'alto, il disegno del libro) finiva sopra la cifra e sotto il
+     taglio, e quello piccolo in basso a destra degli altri copriva i
+     sats lunghi («≈ 75 000 sats»). L'affare lo dice il colore della
+     carta; il primo strato dello sfondo, il fulmine, va a misura zero */
+  html .p2p-vt-bigl.p2p-bigl-bz.p2p-aff-ottimo .p2p-bigl-su,html .p2p-vt-bigl.p2p-bigl-bz.p2p-aff-super .p2p-bigl-su,
+  html[data-tema="scuro"] .p2p-vt-bigl.p2p-bigl-bz.p2p-aff-ottimo .p2p-bigl-su,
+  html[data-tema="scuro"] .p2p-vt-bigl.p2p-bigl-bz.p2p-aff-super .p2p-bigl-su,
+  .p2p-vt-bigl.p2p-aff-ottimo .p2p-bigl-su,.p2p-vt-bigl.p2p-aff-super .p2p-bigl-su{background-size:0 0,auto,auto;
     background-position:right 6px bottom 4px,0 0,0 0}
   .p2p-vt-bigl .info{display:none}
   .p2p-vt-bigl .p2p-bigl-giu .title{min-height:0;-webkit-line-clamp:unset;display:block;font-size:12.5px;font-weight:800;color:var(--ink);white-space:nowrap;
@@ -122263,8 +122273,11 @@ function cardVetrinaP2P(o, opz){
   const unita = vcv ? esc(vcv.segno) : inUsdt ? 'USDT' : inChf ? 'CHF' : '€';
   const cifra = String(euroCartello).replace(/,00(?=\D|$)/g, '');
   const satsB = !o.euroMax && sats > 0 ? '≈ ' + fmt(sats) + ' sats' : 'sats';
-  const insegna = grado ? '<div class="p2p-insegna-affare ' + grado + '">'
-    + (grado === 'super' ? 'Super affare' : 'Ottimo affare') + '</div>' : '';
+  /* NIENTE «OTTIMO AFFARE» SCRITTO IN VETRINA (3 dic 2026 notte, Andrea
+     sulle foto della produzione: «la card barattozon è troppo lunga, leva
+     dalla vetrina in home la scritta ottimo affare così accorci tutte le
+     card»): l'affare lo dicono il colore e il fulmine; la scritta resta
+     nel libro, dove lo spazio c'e' */
   return `<div class="card card-p2p p2p-vt-bigl p2p-bigl${tab ? ' card-p2p-bz p2p-bigl-bz' : ''}${grado ? ' p2p-aff-' + grado : ''}${cont ? ' p2p-bigl-contanti' : ''}${compro ? ' lato-compro' : ' lato-vendo'}" data-p2p="${esc(o.id)}" role="button" tabindex="0"
       data-voce-di="${esc(chiave)}" data-voce="${esc(voce)}"
       aria-label="${esc(voce + codaVoceVolto(cacheVolti[chiave]))}"
@@ -122275,7 +122288,6 @@ function cardVetrinaP2P(o, opz){
         <div class="p2p-vt-eti"><span class="p2p-vt-lato ${compro ? 'compra' : 'vendi'}">${lato}</span></div>
         <div class="p2p-vt-cifra-grande p2p-euro">${cifra}${unita === '€' ? '<span class="unit eur">€</span>' : '<span class="unit">' + unita + '</span>'}</div>
         <div class="p2p-vt-sats p2p-sats"><span class="p2p-verbo">${verboSats === 'Ricevi' ? 'Ricevi' : 'Invii'} </span>${satsB}</div>
-        ${insegna}
       </div>
       <div class="p2p-bigl-giu">
         <div class="title">${metodi || 'Scambio P2P'}</div>
