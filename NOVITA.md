@@ -1228,3 +1228,9 @@ frase: Di sera le card P2P sono di vetro, senza contorno, nel libro, nella home 
 dove: P2P → il libro ordini, la home, I miei scambi.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · vetrina-p2p-dieci
+frase: Nella home la fila «Scambi P2P» mostra fino a 10 ordini invece di 6, e il prezzo «1 BTC adesso» ha il colore solo intorno alla linea.
+dove: home → la fila «Scambi P2P»; P2P → il libro ordini.
+leva: nessuna
+pubblico: sì

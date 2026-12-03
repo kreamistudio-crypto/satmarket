@@ -6393,14 +6393,23 @@
   html[data-tema="scuro"]{--valore-vetro:linear-gradient(160deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.03) 100%)}
   .p2p-valore.mercato-su,.p2p-valore.mercato-giu{border-color:transparent;
     box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 14px 28px rgba(0,0,0,.55);
-    background:radial-gradient(62% 135% at 82% 72%,var(--valore-bagliore) 0%,rgba(0,0,0,0) 74%),
-      radial-gradient(140% 150% at 45% 40%,rgba(0,0,0,0) 48%,rgba(0,0,0,.6) 100%),
-      linear-gradient(180deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,0) 42%),var(--valore-vetro)}
+    background:radial-gradient(140% 150% at 45% 40%,rgba(0,0,0,0) 48%,rgba(0,0,0,.6) 100%),
+      linear-gradient(180deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,0) 42%),var(--valore-vetro);
+    /* lo sfondo parte dal bordo (3 dic 2026 notte, Andrea: «il bordo
+       laterale sinistro [...] presenta una linea colorata»): il bordo
+       trasparente da 1 px lasciava vedere la ripetizione dei gradienti,
+       cioe' il bagliore di destra incollato a sinistra */
+    background-origin:border-box}
+  /* IL BAGLIORE PIU' RACCOLTO (4 dic 2026, Andrea in produzione:
+     «attenuare leggermente la sfumatura», poi «molto meno diffuso il
+     colore», «concentralo vicino alla linea»): niente piu' ellisse
+     colorata sul fondo; il colore resta solo nel bagliore della linea e
+     nell'ombra sotto la curva, che si spegne a meta' altezza */
   /* la sfocatura del vetro sta qui, un verso per regola: il censimento degli
      effetti ridotti vuole per ognuna il suo vetro scuro PIENO nel blocco */
-  .p2p-valore.mercato-su{--valore-muto:#A7BDB2;--valore-bagliore:rgba(61,214,140,.42);
+  .p2p-valore.mercato-su{--valore-muto:#A7BDB2;
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-  .p2p-valore.mercato-giu{--valore-muto:#C8B0AA;--valore-giu:#F4917F;--valore-bagliore:rgba(229,9,20,.5);
+  .p2p-valore.mercato-giu{--valore-muto:#C8B0AA;--valore-giu:#F4917F;
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
   .p2p-valore.mercato-su .p2p-valore-cifra,.p2p-valore.mercato-giu .p2p-valore-cifra{letter-spacing:.5px;
     text-shadow:0 0 18px rgba(255,255,255,.3),0 2px 4px rgba(0,0,0,.55)}
@@ -81679,11 +81688,11 @@ function cartaPrezzoP2P(){
       /* l'ombra sotto la curva (3 dic 2026, il vetro cinema): sfuma in
          giu' e ai due lati, mai un taglio netto */
       + '<defs><linearGradient id="p2pAreaV" x1="0" y1="0" x2="0" y2="1">'
-      + '<stop offset="0" stop-color="currentColor" stop-opacity=".42"/>'
-      + '<stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>'
+      + '<stop offset="0" stop-color="currentColor" stop-opacity=".4"/>'
+      + '<stop offset=".6" stop-color="currentColor" stop-opacity="0"/></linearGradient>'
       + '<linearGradient id="p2pAreaH" x1="0" y1="0" x2="1" y2="0">'
-      + '<stop offset="0" stop-color="#fff" stop-opacity="0"/>'
-      + '<stop offset=".45" stop-color="#fff" stop-opacity="1"/>'
+      + '<stop offset=".08" stop-color="#fff" stop-opacity="0"/>'
+      + '<stop offset=".5" stop-color="#fff" stop-opacity="1"/>'
       + '<stop offset=".68" stop-color="#fff" stop-opacity="1"/>'
       /* ...e a destra arriva a zero proprio sotto il pallino, dove
          l'ombra finisce dritta (Andrea sul verde: «si vede ancora il
@@ -122116,7 +122125,10 @@ function veritaBannerFeeP2P(){
    — e il conteggio «N oggetti» avrebbe smesso di dire il vero. La
    strada scartata (una card dopo il secondo annuncio e poi ogni cinque)
    sta in CANTIERI, «Le card P2P in vetrina». */
-const P2P_VETRINA_MAX = 6;          // quante card, al massimo
+/* 10 (3 dic 2026 notte, Andrea: un ordine Barattozon che in home non
+   compariva, fra «un posto fisso» e i primi 10: «Mostra i primi 10»).
+   Erano 6 dal 26 set. La fila scorre di lato, le frecce ci sono gia'. */
+const P2P_VETRINA_MAX = 10;         // quante card, al massimo
 /* OGNI 15 SECONDI (27 set 2026, ritocco di Andrea: era un minuto, e un
    ordine pubblicato da un altro telefono ci metteva fino a un minuto ad
    arrivare). La domanda e' leggera — il server risponde dalla memoria,

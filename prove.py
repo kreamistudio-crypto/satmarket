@@ -70308,9 +70308,10 @@ const libro = {ordini: [
   O('preso', 'sell', 5, {stato: 'in-progress'}),
   O('lap', 'sell', 5),
   O('nuovo', 'buy', 5, {creato: ADESSO - 10}),
-  ...[1,2,3,4,5,6].map(n => O('n' + n, 'sell', n, {creato: ADESSO - 500 + n}))]};
+  /* dieci posti (3 dic 2026 notte, Andrea: «Mostra i primi 10») */
+  ...[1,2,3,4,5,6,7,8,9,10].map(n => O('n' + n, 'sell', n, {creato: ADESSO - 500 + n}))]};
 out.ordini = ordiniVetrinaP2P(libro, ADESSO).map(o => o.id);
-/* (27 set 2026) i miei fuori, e il taglio a sei DOPO: il posto passa a un altro */
+/* (27 set 2026) i miei fuori, e il taglio DOPO: il posto passa a un altro */
 out.senzaMio = ordiniVetrinaP2P(libro, ADESSO, id => id === 'nuovo').map(o => o.id);
 out.vuoto = [ordiniVetrinaP2P(null).length, ordiniVetrinaP2P({}).length];
 /* LA VETRINA NUDA */
@@ -70340,7 +70341,8 @@ const giro = async () => { const t = TIMERS.shift(); if (t) t.f();
   for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); };
 const conta = () => (el('p2pVetrinaFila').innerHTML.match(/class="card card-p2p/g) || []).length;
 (async () => {
-  FOTO = {eventi: [1,2,3,4,5,6,7].map(n => EV('f' + n, n % 2 ? 'sell' : 'buy', 10 * n, ADESSO - 100 + n)),
+  /* undici ordini, i quattro in piu' piu' vecchi: dieci card, f7 in testa */
+  FOTO = {eventi: [1,2,3,4,5,6,7,8,9,10,11].map(n => EV('f' + n, n % 2 ? 'sell' : 'buy', 10 * n, ADESSO - (n > 7 ? 200 : 100) + n)),
           quando: ADESSO - 20, facce: {f7: {nome: 'Luca', avatar: ''}},
           /* (26 set 2026) i cambi di Barattozon viaggiano con la fotografia */
           cambi: {'0b0e7c3e-1111-4222-8333-444455556666': 90000, f7: 90000}};
@@ -70472,9 +70474,9 @@ const conta = () => (el('p2pVetrinaFila').innerHTML.match(/class="card card-p2p/
   daCapo(); renderVetrinaP2P(); await giro();
   out.soloMiei = {display: el('p2pVetrinaSez').style.display, card: conta(),
                   conta: el('p2pVetrinaConta').textContent, giri: TIMERS.length};
-  /* SETTE DEGLI ALTRI E IL MIO PIU' NUOVO: sei card, tutte degli altri */
+  /* UNDICI DEGLI ALTRI E IL MIO PIU' NUOVO: dieci card, tutte degli altri */
   FOTO = {eventi: [EV('mio9', 'sell', 5, ADESSO - 1)].concat(
-            [1,2,3,4,5,6,7].map(n => EV('a' + n, 'sell', n, ADESSO - 100 + n))),
+            [1,2,3,4,5,6,7,8,9,10,11].map(n => EV('a' + n, 'sell', n, ADESSO - 100 + n))),
           quando: ADESSO, miei: ['mio9']};
   RIGHE = {};
   daCapo(); renderVetrinaP2P(); await giro();
@@ -70732,11 +70734,11 @@ const conta = () => (el('p2pVetrinaFila').innerHTML.match(/class="card card-p2p/
     prova("il testo di sconosciuti passa scappato: id e metodo", [False, False, True],
           ["<script>" in c("storta"), "<img src=x" in c("storta"),
            "&lt;img src=x onerror=alert(1)&gt;" in c("storta")])
-    prova("QUALI ORDINI: i vivi, dal piu' nuovo, al massimo sei — fuori scaduti, "
-          "presi e lapidati", ["nuovo", "n6", "n5", "n4", "n3", "n2"], o["ordini"])
+    prova("QUALI ORDINI: i vivi, dal piu' nuovo, al massimo dieci — fuori scaduti, "
+          "presi e lapidati", ["nuovo", "n10", "n9", "n8", "n7", "n6", "n5", "n4", "n3", "n2"], o["ordini"])
     prova("...e un libro che non c'e' da' una fila vuota", [0, 0], o["vuoto"])
-    prova("...i miei fuori, e il taglio a sei DOPO: il sesto posto passa a un altro",
-          ["n6", "n5", "n4", "n3", "n2", "n1"], o["senzaMio"])
+    prova("...i miei fuori, e il taglio a dieci DOPO: il decimo posto passa a un altro",
+          ["n10", "n9", "n8", "n7", "n6", "n5", "n4", "n3", "n2", "n1"], o["senzaMio"])
     prova("LA VETRINA NUDA le mostra", True, o["nuda"])
     prova("...e non le mostra con la leva spenta, in demo, in un reparto, nelle aste, "
           "nel barattolo, con una ricerca, un filtro o un ordinamento",
@@ -70745,20 +70747,21 @@ const conta = () => (el('p2pVetrinaFila').innerHTML.match(/class="card card-p2p/
           o["nonNuda"])
     prova("LA FILA DALLA FOTOGRAFIA: il giro si arma subito e chiede la rotta del server",
           [0], o["armato"])
-    prova("...sei card, dal piu' nuovo, il conto, una GET a /api/p2p/libro con la "
+    prova("...dieci card, dal piu' nuovo, il conto, una GET a /api/p2p/libro con la "
           "sessione, i volti nella cache, e il giro dopo a un minuto",
-          {"display": "", "card": 6, "conta": "6", "fetch": 1, "url": "/api/p2p/libro",
+          {"display": "", "card": 10, "conta": "10", "fetch": 1, "url": "/api/p2p/libro",
            "metodo": "GET", "auth": "INIT", "volto": "Luca", "prossimo": [True],
            "primaCard": "f7", "luce": False}, o["fila"])
     prova("(28 set 2026) ...il volto della fotografia entra nella cache unica e nella card; "
           "gli altri restano la sagoma: senza `miei` nessuno e' «?»",
-          ["Luca", False, 5, True], o["voltiFila"])
+          ["Luca", False, 9, True], o["voltiFila"])
     prova("(26 set 2026) ...e i cambi di Barattozon della fotografia entrano, solo per un id vero",
           [90000, False], o["cambiFila"])
     prova("...armarlo di nuovo non fa due giri", 1, o["doppioArmo"])
     prova("...al giro dopo la fila non si riscrive se non cambia niente", [0, 2],
           o["stessaFila"])
-    prova("...e l'ordine preso sparisce al giro successivo", [False, 6, 3], o["dopoPresa"])
+    # (con undici ordini il posto di f7 lo prende f8, il primo rimasto fuori)
+    prova("...e l'ordine preso sparisce al giro successivo", [False, 10, 3], o["dopoPresa"])
     prova("A PAGINA NASCOSTA il giro si ferma: nessuna domanda, nessun giro nuovo", [3, 0],
           o["nascosta"])
     prova("...e riparte SUBITO quando la pagina torna visibile, saltando la cache",
@@ -70785,8 +70788,8 @@ const conta = () => (el('p2pVetrinaFila').innerHTML.match(/class="card card-p2p/
     prova("SOLO MIEI: la fila si comporta come vuota — sparisce col titolo e il conto, "
           "e il giro resta armato per quando arriva un altro",
           {"display": "none", "card": 0, "conta": "", "giri": 1}, o["soloMiei"])
-    prova("SETTE DEGLI ALTRI E IL MIO PIU' NUOVO: sei card, tutte degli altri",
-          ["a7", "a6", "a5", "a4", "a3", "a2"], o["seiAltri"])
+    prova("UNDICI DEGLI ALTRI E IL MIO PIU' NUOVO: dieci card, tutte degli altri",
+          ["a11", "a10", "a9", "a8", "a7", "a6", "a5", "a4", "a3", "a2"], o["seiAltri"])
     # (28 set 2026, dalla prova di Alan) la risposta alla pubblicazione
     # persa: nessuno sa di chi e' l'ordine, e il telefono lo riconosce
     prova("IL NOME CHE NON E' ARRIVATO: l'ordine senza volto uguale al mio rimasto "
