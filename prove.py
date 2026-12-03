@@ -93656,6 +93656,14 @@ def prove_p2p_card_scambio():
            ".p2p-scambio-lato{" in mini, ".p2p-scambio-euro{" in mini])
     prova("...e non e' rimasta la riga flex di ieri", False,
           "p2p-scambio-riga" in mini)
+    # LA ✕ NEL PIEDE DEL BIGLIETTO RESTA IL SUO BERSAGLIO (3 dic 2026,
+    # revisione della promozione): il bersaglio largo e' `::after`
+    # assoluto, e senza il `position:relative` della ✕ si appoggiava al
+    # cedolino intero — il tocco per aprire lo scambio diventava
+    # «Togliere questo scambio?»
+    _ox = [l for l in mini.split(chr(10)) if ".p2p-bigl-piede .order-x{" in l]
+    prova("la ✕ del biglietto tiene il suo bersaglio (mai position:static)",
+          (True, False), (bool(_ox), any("position:static" in l for l in _ox)))
     # LA CIFRA IN TESTA E' IN EVIDENZA, la riga «Invii» e' di servizio:
     # muta, col dato nell'inchiostro di casa
     _sbc = pezzo_js(mini, "  body .p2p-ord.p2p-sb .p2p-sb-cifra .p2p-sats,.p2p-sb .p2p-sb-cifra .p2p-euro{", "}")
