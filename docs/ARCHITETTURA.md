@@ -35587,7 +35587,16 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   dei recapiti (`chiaviPeer`), un kind 1 SENZA `t` dentro la busta.
   `campoArriva` lo passa a `chatMostroScriviP2P` (lista `o.chatMostro`
   sulla riga), `campoInvia(o, null, testo)` lo scrive. Non passa dal
-  server, non si cancella a fine scambio, il moderatore non la vede.
+  server, non si cancella a fine scambio. IL MODERATORE LA LEGGE (3 dic
+  2026, cantiere mod-legge-mostro): a disputa presa il telefono della
+  parte su Barattolo (`chiaveMostroAlModeratoreP2P`, da `renderOrdineP2P`
+  e da `chatModeratoreArriva`) manda nel canale col moderatore un kind 1
+  col `t` = `CHIAVE_MOSTRO_TAG` e dentro {ordine, conv, firma}: K_conv
+  (solo lettura) e pub(K_sign). Il pannello (`chatModArriva`) la tiene in
+  `mostroChat` dell'archivio, `ascoltaChatMostroModP2P` ascolta per
+  autore, `chatMostroModArriva` verifica busta, `p` e firma di dentro
+  (una delle due chiavi dello scambio), i messaggi stanno in memoria
+  (`p2pModMostroMsgs`), il riquadro è `chatMostroModHTML`.
   LE SPUNTE (26 nov 2026, cantiere chat-spunte; perché in CANTIERI,
   «Le spunte nella chat»). Sotto i MIEI messaggi, accanto all'ora: ✓ la
   busta è sul server, ✓✓ il telefono dell'altra parte l'ha ritirata
