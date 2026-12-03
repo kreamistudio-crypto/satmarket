@@ -62962,7 +62962,7 @@ const ESTR_MODO_NOTA = {
   link: 'Ti diamo un link solo per questa estrazione: partecipa chi lo apre e preme «Partecipo», già iscritto o nuovo. Chi è nuovo diventa anche tuo invitato.',
   /* (3 dic 2026) Jj ha scelto gli invitati e ha cercato il «Partecipo»
      che qui non c'e': la nota lo dice */
-  inviti: 'Partecipa chi si iscrive a Barattolo col tuo link d\'invito di sempre, da adesso alla chiusura: non c\'è un tasto «Partecipo», il biglietto arriva da solo con l\'iscrizione. Gli iscritti di prima non contano.'
+  inviti: 'Partecipa chi si è iscritto a Barattolo col tuo link d\'invito di sempre, prima di adesso o da qui alla chiusura: non c\'è un tasto «Partecipo», il biglietto arriva da solo. Chi si iscrive dopo col tuo link entra anche lui.'
 };
 /* QUANDO SI ESTRAE (3 dic 2026, Jj via Andrea: «arrivati a 100 parte
    l'estrazione»): la scelta di chi regala, con il perche' sotto */
@@ -63019,11 +63019,11 @@ function estrRiepilogo(){
   const titolo = estrDaVendi ? el('sellTitle').value.trim()
     : ((listings.find(x => x.id === estrAnnuncio) || myListings.find(x => x.id === estrAnnuncio) || {}).title || '');
   const chi = (sc.modo === 'link' ? 'chi apre il link e preme «🎟 Partecipo»'
-                                  : 'chi si iscrive col tuo link d\'invito')
+                                  : 'chi si è iscritto o si iscrive col tuo link d\'invito, anche prima di oggi')
     + (sc.chi === 'tutti' ? ', anche con Nostr' : ', solo con Telegram');
   const dopo = sc.modo === 'link'
     ? 'Poi condividi il link dell\'estrazione: lo trovi nella scheda del premio.'
-    : 'Poi condividi il tuo link d\'invito: lo trovi nella scheda del premio. Non c\'è un tasto «Partecipo»: il biglietto arriva con l\'iscrizione.';
+    : 'Poi condividi il tuo link d\'invito: lo trovi nella scheda del premio. Non c\'è un tasto «Partecipo»: chi è già tuo invitato ha il biglietto subito, chi si iscrive dopo lo riceve con l\'iscrizione.';
   el('estrRiepilogo').innerHTML =
     (titolo ? `<div>🎁 <b>${esc(titolo)}</b></div>` : '')
     + `<div>👥 Partecipa ${chi}.</div>`
@@ -63189,7 +63189,7 @@ function htmlEstrazione(e, id){
       ? (e.prezzo_sats > 0
           ? `Partecipa chi paga il biglietto da <b>${fmt(e.prezzo_sats)} sats</b> (vanno dritti a chi regala) e riceve il suo numero.`
           : 'Partecipa chi preme «Partecipo».')
-      : 'Partecipa chi si iscrive a Barattolo col link d\'invito di chi lo regala, entro la chiusura.';
+      : 'Partecipa chi si è iscritto a Barattolo col link d\'invito di chi lo regala, anche prima che l\'estrazione si aprisse, e chi si iscrive con quel link entro la chiusura.';
     /* PER TUTTI (28 nov 2026, «Puoi controllare che tutti possano
        partecipare?», Andrea): il bottone c'e' per chiunque guardi,
        anche senza il codice del link — chi arrivava dal canale o dalla
@@ -63203,7 +63203,7 @@ function htmlEstrazione(e, id){
     const mia = e.mia
       ? `<div style="margin-top:8px;font-size:13px">${e.modo === 'link'
             ? 'Il link di questa estrazione: chi lo apre e preme «Partecipo» riceve un numero.'
-            : 'Il tuo link d\'invito: chi si iscrive a Barattolo con questo riceve un numero da solo. Non c\'è un tasto «Partecipo»: condividi il link dove sono le persone che vuoi far partecipare.'}</div>
+            : 'Il tuo link d\'invito: chi si è già iscritto con questo ha il numero da solo, e chi si iscrive adesso lo riceve con l\'iscrizione. Non c\'è un tasto «Partecipo»: condividi il link dove sono le persone che vuoi far partecipare.'}</div>
          <div class="mono" style="font-size:12px;margin-top:4px">${esc(e.link || '')}</div>
          <button class="btn orange" onclick="condividiEstrazione()">📤 Condividi il link</button>
          ${n === 0 ? `<button class="btn ghost" onclick="annullaEstrazione(${e.id}, ${id})">Annulla l'estrazione</button>` : ''}` : '';

@@ -17,8 +17,10 @@ del collaudo (un blocco al minuto, hash = sha256("collaudo-blocco:h")):
   5. l'annullo: solo a lista vuota;
   6. la chiusura: lista congelata con la sua impronta, poi il blocco,
      il vincitore giusto, l'annuncio esaurito, gli avvisi coi contatti;
-  7. il modo 'inviti': entra chi si collega DENTRO la finestra, e solo
-     se e' Telegram; l'avviso «Sei dentro» parte una volta;
+  7. il modo 'inviti': entra OGNI invitato di chi regala, anche di prima
+     dell'apertura (3 dic 2026, Jj: «nel passato, presente o futuro»),
+     e solo se e' Telegram; l'avviso «Sei dentro» parte una volta; il
+     mese dopo un'estrazione nuova riprende gli stessi invitati;
   8. la lista vuota e l'annuncio sparito.
 
 USO:  python collaudo_estrazioni.py
@@ -340,7 +342,7 @@ def main():
     print("\n[i miei invitati]")
     bici = annuncio("Bici")
     con = _db()
-    # un collegamento di PRIMA dell'apertura: non conta
+    # un collegamento di PRIMA dell'apertura: conta anche lui (3 dic 2026)
     persona(440, "Vecchio")
     con.execute("INSERT INTO inviti(invitato, invitante, creato, via) "
                 "VALUES(440, 222, ?, 'link')", (int(time.time()) - 3600,))
@@ -361,16 +363,38 @@ def main():
     con.close()
     banco.DETTO.clear()
     asyncio.run(SRV.giro_estrazioni())
-    prova("entra solo chi si e' collegato dentro la finestra, ed e' "
-          "Telegram", {444: 1}, {
+    prova("entra chi si e' collegato prima e chi dopo l'apertura, solo "
+          "Telegram", {440: 1, 444: 2}, {
               x["tg_id"]: x["numero"] for x in _db().execute(
                   "SELECT tg_id, numero FROM estrazioni_partecipanti WHERE "
                   "estrazione_id=?", (ei["id"],))})
     prova("...e sente che e' dentro, col suo numero", True,
-          any("Sei dentro" in t and "<b>1</b>" in t for t in detti_a(444)))
+          any("Sei dentro" in t and "<b>2</b>" in t for t in detti_a(444)))
+    prova("...anche l'invitato di prima, col suo", True,
+          any("Sei dentro" in t and "<b>1</b>" in t for t in detti_a(440)))
     banco.DETTO.clear()
     asyncio.run(SRV.giro_estrazioni())
-    prova("l'avviso parte una volta sola", [], detti_a(444))
+    prova("l'avviso parte una volta sola", [], detti_a(444) + detti_a(440))
+    # il mese dopo (Jj la fa ogni mese): un'estrazione NUOVA su un altro
+    # annuncio, che chiude piu' tardi, riprende gli stessi invitati; chi
+    # si iscrive DOPO la chiusura della vecchia entra solo nella nuova
+    bici2 = annuncio("Bici del mese dopo")
+    ei2m = apri(bici2, {"modo": "inviti", "giorni": 3})["estrazione"]
+    persona(445, "Tardi")
+    con = _db()
+    con.execute("INSERT INTO inviti(invitato, invitante, creato, via) "
+                "VALUES(445, 222, ?, 'link')", (riga(ei["id"])["chiude_il"] + 5,))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("il mese dopo: la nuova riprende tutti gli invitati", {440, 444, 445},
+          {x[0] for x in _db().execute(
+              "SELECT tg_id FROM estrazioni_partecipanti WHERE "
+              "estrazione_id=?", (ei2m["id"],))})
+    prova("chi si iscrive dopo la chiusura non entra nella vecchia", {440, 444},
+          {x[0] for x in _db().execute(
+              "SELECT tg_id FROM estrazioni_partecipanti WHERE "
+              "estrazione_id=?", (ei["id"],))})
 
     # ---- 8) lista vuota, annuncio sparito, annullo a lista vuota ---
     print("\n[le chiusure senza vincitore]")

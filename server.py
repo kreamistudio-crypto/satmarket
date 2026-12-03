@@ -115884,7 +115884,7 @@ async def avvisa_sconto_su_mono():
 # fra chi si iscrive col suo link) portata da Andrea, che ha scelto il
 # bottone APERTO A TUTTI I VENDITORI. Sotto il proprio annuncio,
 # «🎁 Apri un'estrazione»: si sceglie CHI partecipa — 'inviti', chi si
-# iscrive col link ref di sempre dentro la finestra, o 'link', chi apre
+# e' iscritto col link ref di sempre (anche prima, dal 3 dic), o 'link', chi apre
 # un link NUOVO dedicato a quest'estrazione e preme «Partecipo» — e
 # QUANDO chiude.
 # LA TOMBOLA COL NOTAIO, cioe' perche' nessuno la puo' truccare, nemmeno
@@ -116145,8 +116145,14 @@ def _iscrivi_estrazione(con, estrazione_id: int, tg_id: int,
 
 def _raccogli_inviti(con, e) -> int:
     """Il modo 'inviti': chi si e' collegato al venditore (tabella
-    `inviti`, il giudice di sempre `collega_invito`) dentro la finestra
-    e non ha ancora un biglietto, in ORDINE D'ARRIVO. Gira dall'orologio,
+    `inviti`, il giudice di sempre `collega_invito`) prima della chiusura
+    e non ha ancora un biglietto, in ORDINE D'ARRIVO. TUTTI GLI INVITATI,
+    DI PRIMA E DI DOPO (3 dic 2026, Jj via Andrea: «può partecipare solo
+    chi si è iscritto con il mio codice, nel passato, presente o futuro»,
+    e la fa ogni mese): fino ad allora contava solo chi si collegava
+    dall'apertura, nato come promozione per iscritti nuovi. Nessun
+    motivo di sicurezza dietro: un invitato vecchio e' una persona vera
+    come uno nuovo, e il giudice degli inviti non cambia. Gira dall'orologio,
     dalla scheda e un'ultima volta alla chiusura: l'ordine dei numeri e'
     quello dei collegamenti, chiunque passi per primo a contarli. Fuori
     da `collega_invito` apposta: il giudice degli inviti resta com'era.
@@ -116155,12 +116161,12 @@ def _raccogli_inviti(con, e) -> int:
         return 0
     nuovi = con.execute(
         "SELECT i.invitato FROM inviti i JOIN utenti u ON u.tg_id = "
-        "i.invitato WHERE i.invitante=? AND i.creato>=? AND i.creato<? "
+        "i.invitato WHERE i.invitante=? AND i.creato<? "
         "AND ((i.invitato>0 AND i.invitato<?) OR (?='tutti' AND "
         "i.invitato<0)) AND i.invitato NOT IN (SELECT "
         "tg_id FROM estrazioni_partecipanti WHERE estrazione_id=?) "
         "ORDER BY i.creato, i.invitato",
-        (e["venditore_id"], e["aperta_il"], e["chiude_il"],
+        (e["venditore_id"], e["chiude_il"],
          _ESTRAZIONE_ID_MAX, _chi_estrazione(e), e["id"])).fetchall()
     # a N partecipanti (3 dic 2026): entrano i primi arrivati fino al
     # posto N, e chi si collega dopo resta fuori
