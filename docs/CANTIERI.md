@@ -97996,3 +97996,7 @@ PROVATO: banchi di `prove_p2p_card_scambio` (parole, tinte, intervallo, annullat
 ## La ✕ del biglietto tiene il suo bersaglio (3 dic 2026, thread della promozione)
 
 La revisione delle card P2P a biglietto: `.p2p-sb .p2p-bigl-piede .order-x{position:static}` toglieva alla ✕ il `position:relative`, e il suo bersaglio largo (`::after`, inset -9px) si allargava al cedolino intero: il tocco per aprire uno scambio concluso apriva «Togliere questo scambio?». Tolto `position:static` (Andrea: «Si»). PROVATO: sentinella in `prove_p2p_card_scambio` (120/0), controprova con la riga di prima: rossa.
+
+## Tappo sa dove sta «Cerco» sul sito (3 dic 2026, thread «Trovare «Cerco» sul sito»)
+
+Un utente: «ho scoperto Cerco nella Mini App ma non lo trovo sul sito», e Tappo non sapeva rispondere. Non è un baco: sito e Mini App sono la stessa pagina, ma `cercoAttivo()` spegne Cerco (riquadro e «🙋 Chiedilo a tutti») nella vetrina anonima (`VETRINA`), cioè sul sito prima di entrare. Il libro diceva solo «nella home». Aggiunta una frase alla voce Cerco di `assistente/sapere.md` (stesso posto, compare solo dopo «Entra con Telegram» o Nostr) e rifatto `conoscenza.md` (Andrea: ok al libro). SCARTATO per ora: mostrare il riquadro anche in vetrina anonima con l'invito a entrare (serve un testo nuovo, Andrea non l'ha chiesto). PROVATO: `PROVE_SEVERE=1 python prove.py --dai-file=origin/develop`, 13 sezioni, 252/0.
