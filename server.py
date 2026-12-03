@@ -19604,6 +19604,211 @@ except ImportError:
     VIA_EURO_MAX_EURO = 0
 
 
+# ══ LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto) ══
+# L'idea di Andrea (Alan d'accordo, piano approvato il 3 dic alle 14:31):
+# chi compra con «Non hai sats?» paga in euro a Luca, e il costo del
+# cambio (il premio di Luca, mezza commissione del coordinatore, il
+# margine) oggi lo paga lui. Chi VENDE l'oggetto puo' offrirlo lui: ha
+# una cosa in piu' da vendere a chi non ha sats, e riceve comunque sats.
+# IL CONSENSO SI DA' PRIMA, UNA VOLTA SOLA (il cassetto «⚡ Sbaratto
+# gratis» del profilo, o «✅ Accetto» sotto la proposta del bot): Alan
+# aveva visto il buco della domanda al momento dell'acquisto — mentre
+# chi vende ci pensa, l'ordine di Luca lo prende un altro — e col
+# consenso dato prima all'acquisto non si aspetta nessuno.
+# LA MATEMATICA: il deposito del giroconto nasce PIU' PICCOLO dello
+# sconto, e chi compra prende da Luca meno sats, cioe' manda meno euro.
+# Lo scambio di Luca non si tocca (riceve gli euro della cifra che lui
+# stesso ha accettato); quel che cala e' solo `prezzo_sats`, cioe' quel
+# che arriva a chi vende l'oggetto (`netto_venditore(prezzo_sats -
+# protezione_sats)`). Mai sopra il tetto che ha scelto chi vende; mai
+# sopra il cambio vero dell'ordine di Luca (il premio lo legge il server
+# dal libro che gia' fotografa, `_P2P_FOTO`: il telefono non si crede).
+# LA DIFESA: un deposito scontato pagato da un WALLET invece che dal
+# giroconto (chi i sats li ha e vuole lo sconto senza pagare il cambio)
+# non diventa una vendita: rimborso intero a chi ha pagato, la strada
+# della fattura annullata e pagata (`_incassa_ordine`).
+# SOLO LIGHTNING in questa prima versione: la riserva on-chain dello
+# Sbaratto (`viaEuroOffertaOc`) paga come prima.
+try:
+    from config import SBARATTO_SCONTO_ATTIVO
+except ImportError:
+    SBARATTO_SCONTO_ATTIVO = True
+# i tetti che chi vende puo' scegliere (0 = spento), e quello che porta
+# il tasto «✅ Accetto» della proposta del bot
+SBARATTO_SCONTO_SCELTE = (3, 5, 10)
+SBARATTO_SCONTO_PROPOSTA = 5
+# Il margine del cambio oltre premio e mezza commissione: il mezzo punto
+# del telefono (VIA_EURO_MARGINE) e l'euro intero arrotondato. Il server
+# non ammette uno sconto piu' largo di premio + meta' commissione + questo.
+SBARATTO_SCONTO_AGIO_PERCENTO = 1.5
+
+
+def _tabelle_sbaratto(con) -> None:
+    """Tabelle sue e non colonne nuove (il patto di `link_attese`): i
+    banchi delle prove montano tabelle strette, e qui una tabella che
+    manca si crea, una colonna no."""
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS sbaratto_sconti("
+        " tg_id INTEGER PRIMARY KEY, percento INTEGER NOT NULL,"
+        " aggiornato INTEGER DEFAULT 0)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS sbaratto_ordini("
+        " ordine_id INTEGER PRIMARY KEY, sconto_sats INTEGER NOT NULL,"
+        " percento INTEGER DEFAULT 0, creato INTEGER DEFAULT 0)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS sbaratto_proposte("
+        " tg_id INTEGER PRIMARY KEY, inviata INTEGER DEFAULT 0,"
+        " risposta TEXT DEFAULT '')")
+
+
+def sbaratto_percento_valido(p) -> int:
+    """PURA: il tetto scritto, se e' uno di quelli ammessi; sennò 0."""
+    if isinstance(p, bool):
+        return 0
+    try:
+        p = int(p)
+    except (TypeError, ValueError):
+        return 0
+    return p if p in SBARATTO_SCONTO_SCELTE else 0
+
+
+def sbaratto_percento(con, tg_id) -> int:
+    """Il tetto dello sconto Sbaratto di chi vende (0 = non lo offre, o
+    leva spenta). Un database senza la tabella vale 0."""
+    if not SBARATTO_SCONTO_ATTIVO:
+        return 0
+    try:
+        r = con.execute("SELECT percento FROM sbaratto_sconti WHERE tg_id=?",
+                        (int(tg_id or 0),)).fetchone()
+    except sqlite3.OperationalError:
+        return 0
+    return sbaratto_percento_valido(r[0]) if r else 0
+
+
+def sbaratto_imposta(con, tg_id: int, percento) -> int:
+    """Scrive il tetto (0 = spento, la riga se ne va). Non committa."""
+    p = sbaratto_percento_valido(percento)
+    _tabelle_sbaratto(con)
+    if p:
+        con.execute("INSERT OR REPLACE INTO sbaratto_sconti(tg_id, percento, "
+                    "aggiornato) VALUES(?,?,?)",
+                    (int(tg_id), p, int(time.time())))
+    else:
+        con.execute("DELETE FROM sbaratto_sconti WHERE tg_id=?", (int(tg_id),))
+    return p
+
+
+def sbaratto_venditori(con) -> dict:
+    """{tg_id: percento} di chi offre lo sconto: per il bollino, solo a chi
+    vede «Non hai sats?». Gli id dei venditori sono gia' negli annunci."""
+    if not SBARATTO_SCONTO_ATTIVO:
+        return {}
+    try:
+        righe = con.execute("SELECT tg_id, percento FROM sbaratto_sconti").fetchall()
+    except sqlite3.OperationalError:
+        return {}
+    return {str(int(r[0])): sbaratto_percento_valido(r[1]) for r in righe
+            if sbaratto_percento_valido(r[1])}
+
+
+def sbaratto_sconto_massimo(totale: int, quota_venditore: int, percento: int,
+                            premio, fee) -> int:
+    """PURA: quanti sats al massimo si possono togliere dal deposito di un
+    ordine da `totale` (di cui `quota_venditore` vanno a chi vende) per
+    lo sconto Sbaratto. Il minore fra il tetto di chi vende e il cambio
+    vero (premio dell'ordine di Luca in %, meta' commissione `fee`
+    frazione, piu' SBARATTO_SCONTO_AGIO_PERCENTO), mai oltre la quota di
+    chi vende. Un premio negativo vale zero."""
+    try:
+        totale, quota = int(totale), int(quota_venditore)
+        p = sbaratto_percento_valido(percento)
+        premio = max(0.0, float(premio or 0))
+        fee = max(0.0, float(fee or 0))
+    except (TypeError, ValueError):
+        return 0
+    if totale <= 0 or quota <= 0 or not p or fee >= 1:
+        return 0
+    cambio = premio / 100 + fee / 2 + SBARATTO_SCONTO_AGIO_PERCENTO / 100
+    frazione = min(p / 100, cambio)
+    return max(0, min(quota, int(totale * frazione)))
+
+
+def sconto_sbaratto_del_deposito(totale: int, sats: int, sb_max: int) -> int:
+    """PURA: lo sconto che porta un deposito di `sats` su un ordine da
+    `totale`, se sta fra `totale - sb_max` e `totale` (escluso); 0 = fuori
+    misura (piu' piccolo di quanto chi vende offre, o niente sconto)."""
+    if (isinstance(sats, bool) or not isinstance(sats, int)
+            or not isinstance(sb_max, int) or sb_max <= 0):
+        return 0
+    return totale - sats if totale - sb_max <= sats < totale else 0
+
+
+def _premio_ordine_p2p(ordine_p2p) -> float:
+    """Il premio (in %) dell'ordine di Luca, dal libro che il server gia'
+    fotografa. Non lo so = 0: lo sconto ammesso e' il piu' stretto."""
+    if not (isinstance(ordine_p2p, str) and FORMA_ORDINE_P2P.fullmatch(ordine_p2p)):
+        return 0.0
+    ev = (_P2P_FOTO.get("ultimi") or {}).get(ordine_p2p)
+    try:
+        return float(_tag_evento_p2p(ev, "premium") or 0) if ev else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _fee_p2p_ora() -> float:
+    """La commissione del coordinatore (frazione) dal 38385 fotografato,
+    o da quello del giro degli avvisi; 0 se non la so."""
+    info = _P2P_FOTO.get("info")
+    try:
+        if isinstance(info, dict) and _tag_evento_p2p(info, "fee"):
+            return max(0.0, float(_tag_evento_p2p(info, "fee")))
+        return max(0.0, float(_P2P_INFO.get("fee") or 0))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def _sbaratto_senza_scambio(con, o) -> bool:
+    """Un deposito con lo sconto Sbaratto che NON l'ha saldato il
+    giroconto? La riga di `giroconti` nasce PRIMA che la riserva paghi
+    (vedi giroconto_p2p), quindi se il deposito risulta pagato e la
+    riga non c'e', l'ha pagato qualcun altro."""
+    try:
+        r = con.execute("SELECT sconto_sats FROM sbaratto_ordini WHERE "
+                        "ordine_id=?", (int(o["id"]),)).fetchone()
+    except sqlite3.OperationalError:
+        return False
+    if not r or int(r[0] or 0) <= 0:
+        return False
+    try:
+        g = con.execute("SELECT 1 FROM giroconti WHERE ordine_id=?",
+                        (int(o["id"]),)).fetchone()
+    except sqlite3.OperationalError:
+        g = None
+    return not g
+
+
+@app.post("/api/me/sbaratto")
+async def imposta_sbaratto(req: Request, x_tg_init_data: str = Header(""),
+                           barattolo_sessione: str = Cookie("")):
+    """Il cassetto «⚡ Sbaratto gratis»: `{percento}` fra le scelte, 0 =
+    spento. Spegnere si puo' sempre (anche a leva spenta); accendere
+    solo dove il cassetto c'e'."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    p = sbaratto_percento_valido(d.get("percento"))
+    if d.get("percento") not in (0, None) and not p:
+        raise HTTPException(400, "Percentuale non ammessa")
+    if p and not (SBARATTO_SCONTO_ATTIVO and giroconto_attivo()):
+        raise HTTPException(403, "Sbaratto non disponibile")
+    con = db()
+    try:
+        p = sbaratto_imposta(con, int(user["id"]), p)
+        con.commit()
+    finally:
+        con.close()
+    return {"ok": True, "percento": p}
+
+
 def giroconto_cifra_giusta(totale: int, sats: int, eur_btc: float = 0.0) -> bool:
     """I sats che Mostro chiede vanno bene per un ordine da `totale`?
     Mai meno; in piu' al massimo il 3%, o un euro e mezzo se e' di piu'
@@ -28117,6 +28322,9 @@ async def gestisci_callback(cb: dict):
     if azione == "estr":
         # «🔕 Non avvisarmi più» sotto le soglie di un'estrazione
         return await callback_estrazione(cb, token)
+    if azione == "sb":
+        # «✅ Accetto» / «No grazie» sotto la proposta dello sconto Sbaratto
+        return await callback_sbaratto(cb, token)
     if azione == "entra":
         # le figure dell'ingresso dal bot (ENTRA DAL BOT)
         return await callback_ingresso_bot(cb, token)
@@ -28685,7 +28893,8 @@ async def _comando_nel_gruppo(msg: dict, mittente: dict, testo: str):
           "/sponsor": comando_sponsor, "/vetrina": comando_vetrina,
           "/promossi": comando_promossi,
           "/punti": comando_punti, "/canali": comando_canali,
-          "/influencer": comando_influencer}.get(comando)
+          "/influencer": comando_influencer,
+          "/sbaratto_proposta": comando_sbaratto_proposta}.get(comando)
     if not fa:
         return
     stanza = (int(msg.get("message_thread_id") or 0)
@@ -29261,6 +29470,8 @@ async def gestisci_update(update: dict):
         return await comando_canali(mittente, testo)
     if testo.startswith("/influencer"):
         return await comando_influencer(mittente, testo)
+    if testo.startswith("/sbaratto_proposta"):
+        return await comando_sbaratto_proposta(mittente, testo)
     if testo.startswith("/dove"):
         return await comando_dove(msg, mittente)
     if testo.startswith("/sfoglia") or testo.startswith("/categorie"):
@@ -54804,10 +55015,21 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # ...e il deposito nasce per la cifra di Mostro, se copra l'ordine:
     # l'avanzo entra nel totale e va a chi vende (prezzo_sats meno
     # spedizione e protezione e' la sua parte)
+    # LO SCONTO SBARATTO (3 dic 2026): se chi vende offre il cambio, il
+    # deposito puo' nascere piu' piccolo del totale, di quanto ammette
+    # `sbaratto_sconto_massimo` col premio dell'ordine di Luca letto dal
+    # libro. Lo sconto e' la differenza, e lo paga chi vende.
+    sconto_sb, pct_sb = 0, 0
     if giroconto:
         if not giroconto_cifra_giusta(totale, sats_giroconto, cambio_noto_ora()):
-            con.close()
-            raise HTTPException(409, "Giroconto: cifra fuori misura")
+            pct_sb = sbaratto_percento(con, a["venditore_id"])
+            sb_max = sbaratto_sconto_massimo(
+                totale, totale - prot, pct_sb,
+                _premio_ordine_p2p(d.get("p2p_ordine")), _fee_p2p_ora())
+            sconto_sb = sconto_sbaratto_del_deposito(totale, sats_giroconto, sb_max)
+            if sconto_sb <= 0:
+                con.close()
+                raise HTTPException(409, "Giroconto: cifra fuori misura")
         totale = sats_giroconto
     inv = await crea_invoice_escrow(
         totale, f"Barattolo escrow #{a['id']}: {a['titolo'][:40]}",
@@ -54943,6 +55165,13 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         # ...e lo scambio che la salda, per gli avvisi a chi paga in euro
         # (25 nov 2026, vedi «GLI AVVISI DI «NON HAI SATS?»»)
         _lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)
+        # ...e lo sconto Sbaratto che chi vende ha offerto (3 dic 2026):
+        # la difesa del deposito pagato da un wallet guarda questa riga
+        if sconto_sb > 0:
+            _tabelle_sbaratto(con)
+            con.execute("INSERT OR REPLACE INTO sbaratto_ordini(ordine_id, "
+                        "sconto_sats, percento, creato) VALUES(?,?,?,?)",
+                        (ordine_id, sconto_sb, pct_sb, int(time.time())))
     if off:
         # Il legame ordine-offerta nella STESSA transazione: nessuna
         # finestra in cui l'uno esiste senza l'altro.
@@ -55657,6 +55886,27 @@ async def _incassa_ordine(ordine_id: int) -> dict:
         stato = o["stato"] if o else "annullato"
         con.close()
         return {"stato": stato}
+    # IL DEPOSITO SCONTATO PAGATO DA UN WALLET (3 dic 2026, sconto
+    # Sbaratto): lo sconto di chi vende vale solo se a saldare e' lo
+    # scambio in euro. Se l'ha pagato qualcun altro, niente vendita: la
+    # strada della fattura annullata e pagata (rimborso intero a chi ha
+    # pagato, chi vende non ne sa niente, i moderatori si'). Il CAS su
+    # 'creato' regge due chiamate insieme: un rimborso solo.
+    # (globals: i banchi delle prove montano questa funzione da sola)
+    if globals().get("_sbaratto_senza_scambio", lambda *_a: False)(con, o):
+        adesso_sb = int(time.time())
+        cur = con.execute(
+            "UPDATE ordini SET stato='refund', pagata_da_annullata_il=?, "
+            "payout_stato='da_riprovare', payout_verso='compratore', "
+            "aggiornato=? WHERE id=? AND stato='creato'",
+            (adesso_sb, adesso_sb, ordine_id))
+        con.commit()
+        con.close()
+        if cur.rowcount:
+            print(f"⛔ Ordine #{ordine_id}: deposito con lo sconto Sbaratto "
+                  f"pagato fuori dallo scambio, si rimborsa", flush=True)
+            await _rimborsa_annullata_pagata(ordine_id)
+        return {"stato": "refund"}
     # `pagato_il` nello STESSO update del CAS: lo scrive solo chi flippa
     # davvero la riga, quindi una volta sola (vedi `spedire_entro`)
     adesso_pag = int(time.time())
@@ -61015,6 +61265,21 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e il tasto «🔗 Link e QR di pagamento» sui propri annunci (29 nov
     # 2026, cantiere link-pagamento): dove c'e' lo Sbaratto, e con la leva
     profilo["link_pagamento"] = bool(LINK_PAGAMENTO and profilo["via_euro"])
+    # ...e lo sconto Sbaratto (3 dic 2026, cantiere sconto-sbaratto): il
+    # cassetto c'e' per chi vende dove la porta del giroconto esiste (il
+    # consenso si da' PRIMA, anche se lo Sbaratto e' ancora dei soli
+    # moderatori); chi vede «Non hai sats?» riceve chi lo offre, per il
+    # bollino e per il conto del foglio
+    profilo["sbaratto_cassetto"] = bool(SBARATTO_SCONTO_ATTIVO and giroconto_attivo())
+    profilo["sbaratto_scelte"] = list(SBARATTO_SCONTO_SCELTE)
+    profilo["sbaratto_agio"] = SBARATTO_SCONTO_AGIO_PERCENTO
+    con_sb = db()
+    try:
+        profilo["sbaratto_sconto"] = sbaratto_percento(con_sb, user["id"])
+        profilo["sbaratto_venditori"] = (sbaratto_venditori(con_sb)
+                                         if profilo["via_euro"] else {})
+    finally:
+        con_sb.close()
     # dove ricevo on-chain quando vendo ('' = da nessuna parte, e quindi
     # niente on-chain per i miei annunci): la voce di «Completa il
     # profilo» (27 ott 2026). Si legge solo per chi l'on-chain lo vede.
@@ -106308,6 +106573,10 @@ def _perche_annullata_pagata(con, o) -> str:
     fattura nuova in mano la convincerebbe a non pagarla."""
     if _campo(o, "annullato_venditore_il", 0):
         return "venditore"
+    # il deposito con lo sconto Sbaratto pagato fuori dallo scambio (3 dic
+    # 2026): il pezzo c'e', ma lo sconto non era per chi paga da un wallet
+    if _sbaratto_senza_scambio(con, o):
+        return "sbaratto"
     for r in _righe_ordine(con, o):
         if con.execute(
                 "SELECT 1 FROM ordini x WHERE x.compratore_id=? AND x.id>? "
@@ -106370,6 +106639,7 @@ def _msg_annullata_pagata(titolo: str, importo: int, perche: str,
     seconda frase dice perche' non e' diventata un acquisto.
     `partiti`: il rimborso e' gia' uscito (l'avviso arriva tardi, dopo
     una caduta del server) — allora non si chiede niente a nessuno."""
+    sbaratto = perche == "sbaratto"
     perche = (f"Il venditore aveva annullato l'ordine «{titolo}»"
               if perche == "venditore" else
               f"«{titolo}» è già nella tua fattura più recente"
@@ -106378,6 +106648,13 @@ def _msg_annullata_pagata(titolo: str, importo: int, perche: str,
     come = ("Sono già partiti verso il tuo wallet." if partiti
             else "Arrivano da soli sul tuo Lightning address." if ha_address
             else "Apri l'ordine nella Mini App e scegli come riceverli.")
+    # (3 dic 2026, sconto Sbaratto) non e' una fattura annullata: e' il
+    # deposito scontato pagato da un wallet invece che con gli euro
+    if sbaratto:
+        return (f"↩️ <b>Questo pagamento non vale come acquisto.</b> Il "
+                f"deposito di «{titolo}» con lo sconto Sbaratto si paga "
+                f"solo con lo scambio in euro: i tuoi "
+                f"<b>{_fmt_sats(importo)} sats</b> tornano per intero. {come}")
     return (f"↩️ <b>Hai pagato una fattura annullata.</b> {perche}: i tuoi "
             f"<b>{_fmt_sats(importo)} sats</b> tornano per intero. {come}")
 
@@ -106387,8 +106664,12 @@ def _msg_annullata_pagata_admin(o, titolo: str, importo: int,
     """L'AVVISO AI MODERATORI: ordine, cifra, perche', e a che punto e'
     il rimborso — letto dalla RIGA di adesso, cosi' dice il vero anche
     quando parte in ritardo (dopo una caduta)."""
+    sbaratto = perche == "sbaratto"
     perche = ("il venditore aveva annullato l'ordine"
               if perche == "venditore" else
+              "il deposito con lo sconto Sbaratto è stato pagato da un "
+              "wallet, fuori dallo scambio in euro"
+              if sbaratto else
               "chi ha pagato aveva già una fattura più recente per lo "
               "stesso oggetto" if perche == "rifatta" else
               "l'oggetto non era più disponibile")
@@ -106404,8 +106685,10 @@ def _msg_annullata_pagata_admin(o, titolo: str, importo: int,
     else:
         rimborso = ("⏳ in attesa: chi ha pagato deve indicare come "
                     "riceverlo, dall'ordine")
-    return (f"⚠️ <b>Fattura annullata pagata: nessuna vendita.</b>\n"
-            f"Ordine #{o['id']}, «{titolo}», "
+    return (("⚠️ <b>Deposito Sbaratto pagato da un wallet: nessuna "
+             "vendita.</b>\n" if sbaratto else
+             "⚠️ <b>Fattura annullata pagata: nessuna vendita.</b>\n")
+            + f"Ordine #{o['id']}, «{titolo}», "
             f"<b>{_fmt_sats(importo)} sats</b>.\n"
             f"Perché: {perche}.\n"
             f"Rimborso a chi ha pagato: {rimborso}.\n"
@@ -117900,6 +118183,161 @@ async def callback_estrazione(cb: dict, dati: str):
     await bot_api("sendMessage", {
         "chat_id": chat, "text": "🔕 Fatto: per questa estrazione non ti "
         "avviso più dei partecipanti. Alla chiusura ti scrivo lo stesso."})
+
+
+# ── LA PROPOSTA DELLO SCONTO SBARATTO (3 dic 2026, cantiere
+# sconto-sbaratto) ── Andrea la lancia quando vuole, dal bot: ai venditori
+# con almeno un annuncio attivo su Telegram, che lo sconto non l'hanno gia'
+# acceso, UNA volta sola a testa (la riga di `sbaratto_proposte` nasce
+# prima del messaggio). «✅ Accetto» accende il cassetto al
+# SBARATTO_SCONTO_PROPOSTA; «No grazie» non tocca niente. Testo della
+# proposta approvato da Andrea col piano.
+SBARATTO_PROPOSTA_TESTO = (
+    "Novità: chi non ha sats ora può comprare i tuoi oggetti pagando in "
+    "euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Vendi "
+    "di più e ricevi sempre sats.")
+SBARATTO_PROPOSTA_PAUSA_S = 0.05     # sotto i 30 messaggi al secondo di Telegram
+
+
+def _tastiera_sbaratto() -> dict:
+    return {"inline_keyboard": [[
+        {"text": "✅ Accetto", "callback_data": "sb:si"},
+        {"text": "No grazie", "callback_data": "sb:no"}]]}
+
+
+def _candidati_proposta_sbaratto(con) -> list:
+    """Chi riceve la proposta: venditori con un annuncio attivo, id
+    Telegram veri (niente nativi Nostr, niente fantasmi), sconto spento,
+    mai proposta prima."""
+    _tabelle_sbaratto(con)
+    return [int(r[0]) for r in con.execute(
+        "SELECT DISTINCT venditore_id FROM annunci WHERE stato='attivo' "
+        "AND venditore_id > 0 AND venditore_id < ? "
+        "AND venditore_id NOT IN (SELECT tg_id FROM sbaratto_sconti) "
+        "AND venditore_id NOT IN (SELECT tg_id FROM sbaratto_proposte) "
+        "ORDER BY venditore_id", (2 ** 52,)).fetchall()]
+
+
+async def _manda_proposta_sbaratto(tg_id: int) -> bool:
+    r = await bot_api("sendMessage", {
+        "chat_id": tg_id,
+        "text": SBARATTO_PROPOSTA_TESTO.format(pct=SBARATTO_SCONTO_PROPOSTA),
+        "reply_markup": _tastiera_sbaratto()})
+    return bool(r and r.get("ok"))
+
+
+async def _giro_proposta_sbaratto(chi_lancia: int) -> int:
+    """Manda la proposta a tutti i candidati, uno alla volta. Fuori dal
+    gruppo: un admin che e' anche venditore la riceve in privato."""
+    _RISPOSTA_NEL_GRUPPO.set(None)
+    con = db()
+    try:
+        candidati = _candidati_proposta_sbaratto(con)
+    finally:
+        con.close()
+    mandate = 0
+    for tg_id in candidati:
+        con = db()
+        try:
+            cur = con.execute("INSERT OR IGNORE INTO sbaratto_proposte(tg_id, "
+                              "inviata) VALUES(?,?)", (tg_id, int(time.time())))
+            con.commit()
+        finally:
+            con.close()
+        if not cur.rowcount:
+            continue
+        if await _manda_proposta_sbaratto(tg_id):
+            mandate += 1
+        await asyncio.sleep(SBARATTO_PROPOSTA_PAUSA_S)
+    await notifica_admin(f"⚡ Proposta dello sconto Sbaratto: mandata a "
+                         f"{mandate} venditori su {len(candidati)} "
+                         f"(lanciata da tg {chi_lancia}).",
+                         argomento="riepiloghi")
+    return mandate
+
+
+async def comando_sbaratto_proposta(mittente: dict, testo: str):
+    """`/sbaratto_proposta` — solo admin. Senza niente dice quanti la
+    riceverebbero e quanti hanno gia' accettato; `prova` la manda solo a
+    chi scrive (per vederla); `invia` la manda a tutti i candidati."""
+    chat = mittente["id"]
+    if not e_admin_bot(mittente):
+        return await _comando_sconosciuto(chat)
+    arg = (testo.split()[1:2] or [""])[0].lower()
+    if not (SBARATTO_SCONTO_ATTIVO and giroconto_attivo()):
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": "⚡ Lo sconto Sbaratto qui è spento (leva "
+                    "SBARATTO_SCONTO_ATTIVO o porta del giroconto chiusa): "
+                    "niente da proporre.", "reply_markup": tastiera_bot()})
+    if arg == "prova":
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": SBARATTO_PROPOSTA_TESTO.format(pct=SBARATTO_SCONTO_PROPOSTA),
+            "reply_markup": _tastiera_sbaratto()})
+    con = db()
+    try:
+        candidati = _candidati_proposta_sbaratto(con)
+        aderenti = len(sbaratto_venditori(con))
+        gia = con.execute("SELECT COUNT(*) FROM sbaratto_proposte").fetchone()[0]
+    finally:
+        con.close()
+    if arg == "invia":
+        if not candidati:
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": "⚡ Nessun venditore a cui mandarla: l'hanno già "
+                        "ricevuta tutti.", "reply_markup": tastiera_bot()})
+        asyncio.create_task(_giro_proposta_sbaratto(chat))
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": f"⚡ Parte la proposta a {len(candidati)} venditori, "
+                    "una alla volta. Quando ha finito te lo dico qui.",
+            "reply_markup": tastiera_bot()})
+    return await bot_api("sendMessage", {"chat_id": chat,
+        "text": f"⚡ <b>Sconto Sbaratto</b>\n"
+                f"Lo offrono già: {aderenti} venditori.\n"
+                f"Proposta già mandata a: {gia}.\n"
+                f"La riceverebbero adesso: {len(candidati)} venditori con "
+                f"annunci attivi.\n\n"
+                "<code>/sbaratto_proposta prova</code> — la mando solo a te, "
+                "per vederla\n"
+                "<code>/sbaratto_proposta invia</code> — la mando a loro, "
+                "una volta sola a testa",
+        "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+
+async def callback_sbaratto(cb: dict, dati: str):
+    """«✅ Accetto» / «No grazie» sotto la proposta: `sb:si` / `sb:no`.
+    Vale per chi tocca, sul suo negozio e basta."""
+    chi = int((cb.get("from") or {}).get("id") or 0)
+    if dati not in ("si", "no") or not chi:
+        return
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+    con = db()
+    try:
+        _tabelle_sbaratto(con)
+        pct = 0
+        if dati == "si" and SBARATTO_SCONTO_ATTIVO and giroconto_attivo():
+            pct = sbaratto_imposta(con, chi, SBARATTO_SCONTO_PROPOSTA)
+        con.execute("INSERT INTO sbaratto_proposte(tg_id, inviata, risposta) "
+                    "VALUES(?,?,?) ON CONFLICT(tg_id) DO UPDATE SET "
+                    "risposta=excluded.risposta", (chi, 0, dati))
+        con.commit()
+    finally:
+        con.close()
+    if not chat:
+        return
+    await bot_api("editMessageReplyMarkup", {
+        "chat_id": chat, "message_id": msg.get("message_id"),
+        "reply_markup": {"inline_keyboard": []}})
+    if dati == "si" and pct:
+        testo = (f"✅ Fatto: offri tu il costo del cambio fino al {pct}% a "
+                 "chi paga in euro. Lo cambi o lo spegni dal Profilo, alla "
+                 "voce «⚡ Sbaratto gratis».")
+    elif dati == "si":
+        testo = "⚡ Lo sconto Sbaratto adesso non è disponibile: riprova più tardi."
+    else:
+        testo = ("Va bene, niente sconto. Se cambi idea lo trovi nel "
+                 "Profilo, alla voce «⚡ Sbaratto gratis».")
+    await bot_api("sendMessage", {"chat_id": chat, "text": testo})
 
 
 def estrazione_quando_testo(e) -> str:

@@ -1150,3 +1150,9 @@ frase: Fai un'estrazione ogni mese? Ora puoi spuntare «Escludi chi ha vinto la 
 dove: Vendi → «🎁 Mettere in palio», oppure la scheda di un annuncio → «🎁 Apri un'estrazione» → sotto «Con quali account».
 leva: ESTRAZIONI_ESCLUDI_VINCITORE
 pubblico: sì
+
+## 2026-12-03 · sconto-sbaratto
+frase: Chi vende può offrire lui il costo del cambio a chi compra pagando in euro con «Non hai sats?»: nel Profilo c'è il cassetto «⚡ Sbaratto gratis», si sceglie fino a quanto (3%, 5% o 10%) una volta sola, e chi compra manda circa il prezzo dell'oggetto. Sugli annunci di chi lo offre compare il bollino «⚡ Sbaratto gratis».
+dove: Profilo → «⚡ Sbaratto gratis»; per chi compra, la scheda dell'annuncio → «Non hai sats?».
+leva: SBARATTO_SCONTO_ATTIVO (e «Non hai sats?», oggi solo per i moderatori)
+pubblico: no

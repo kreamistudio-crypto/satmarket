@@ -1561,6 +1561,11 @@ VIA_EURO_MAX_EURO = 100
 # scambio paga dritto il deposito on-chain dell'ordine. Passa comunque da
 # VIA_EURO_SOLO_ADMIN; False = solo Lightning.
 VIA_EURO_ONCHAIN = True
+# LO SCONTO SBARATTO (3 dic 2026): chi vende puo' offrire lui il costo del
+# cambio a chi paga in euro con «Non hai sats?» (il cassetto «⚡ Sbaratto
+# gratis» del profilo, e /sbaratto_proposta dal bot). False spegne tutto:
+# cassetto, bollino, conto e proposta. Solo Lightning.
+SBARATTO_SCONTO_ATTIVO = True
 # IL LINK E IL QR DI PAGAMENTO (29 nov 2026): il tasto «🔗 Link e QR di
 # pagamento» sui propri annunci (dove c'e' «Non hai sats?»), le 72 ore
 # ai venditori nuovi sugli ordini pagati col giroconto (con «⛔ Ferma»

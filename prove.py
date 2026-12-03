@@ -61102,6 +61102,7 @@ LEVE_NEL_LIBRO = {
     "CHAT_SPUNTE": "le due ✓✓ diventano arancioni",
     "VIA_EURO_SOLO_ADMIN": "«Non hai sats?», pagare un oggetto in euro",
     "VIA_EURO_ONCHAIN": "«Non hai sats?», pagare un oggetto in euro",
+    "SBARATTO_SCONTO_ATTIVO": "«⚡ Sbaratto gratis»",
     "AUTO_SBLOCCO_ATTIVO": "Oggi i sats non partono da soli",
     "CODICI_UNO_ALLA_VOLTA": "si aprono uno alla volta",
     # vendere
@@ -129543,8 +129544,9 @@ def prove_profilo_elegante():
                        # (17 nov 2026) le raccolte fondi, subito dopo la cassa
                        "vocRaccolte", "vocWidgetNegozio",
                        "accPunto"],
-        "grpSpedizioni": ["accSpedizioniere", "accSpedGratis", "accScontoPacco",
-                          "accCodici", "accPremiFedelta"],
+        # (3 dic 2026) lo sconto Sbaratto, dopo la spedizione gratis
+        "grpSpedizioni": ["accSpedizioniere", "accSpedGratis", "accSbaratto",
+                          "accScontoPacco", "accCodici", "accPremiFedelta"],
         "grpCompri": ["accPreferiti", "accRicerche", "accPuntiRitiro"],
         # (26 nov 2026) la valuta di «Non hai sats?», sotto la Lightning address
         "grpIncassi": ["accLnAddress", "accViaEuroValuta", "accComeRicevi", "accOnchainIncasso", "accNwc"],
@@ -191530,8 +191532,10 @@ def prove_canale_admin():
           # nella moderazione
           # (30 nov 2026, estrazioni) il biglietto a pagamento pagato a
           # lista ferma (il rimborso tocca a chi regala): nella moderazione
+          # (3 dic 2026, sconto-sbaratto) la proposta dello sconto Sbaratto
+          # mandata ai venditori: nei riepiloghi
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 43,
-           "liquidita": 5, "moderazione": 31, "riepiloghi": 32}, per_stanza)
+           "liquidita": 5, "moderazione": 31, "riepiloghi": 33}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -191606,7 +191610,8 @@ def prove_canale_admin():
           "«⛔ Ferma»; dal 30 nov il biglietto di un'estrazione pagato a "
           "lista ferma; e del referral di un influencer il resoconto del mese col "
           "tasto «Paga» e la riga ferma nel registro; dal 3 dic il pagamento in "
-          "sospeso del mercatino perso prima del saldo)", 134,
+          "sospeso del mercatino perso prima del saldo; e la proposta dello "
+          "sconto Sbaratto mandata ai venditori)", 135,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -191767,7 +191772,8 @@ def prove_canale_admin():
 
     for nome in ("comando_anteprima", "comando_canale", "comando_sponsor",
                  "comando_vetrina", "comando_punti", "comando_canali",
-                 "comando_promossi", "comando_influencer"):
+                 "comando_promossi", "comando_influencer",
+                 "comando_sbaratto_proposta"):
         C[nome] = finto(nome)
     C["_comando_sconosciuto"] = sconosciuto
     for nome in ("e_admin", "e_admin_bot", "gruppo_admin_id"):
@@ -198704,7 +198710,10 @@ def prove_annullata_pagata():
                                                "rifatta")])
 
     # ---- IL PERCHE', ricavato dalle righe (15 ott 2026) ---------------
-    amb4 = dict(amb)
+    amb4 = dict(amb, sqlite3=__import__("sqlite3"))
+    # (3 dic 2026) il perche' guarda anche lo sconto Sbaratto: senza le sue
+    # tabelle nel banco vale «no», e i perche' di sempre restano quelli
+    exec(pezzo("_sbaratto_senza_scambio"), amb4)
     exec(pezzo("_perche_annullata_pagata"), amb4)
 
     def perche_di(prepara):
@@ -199101,9 +199110,10 @@ def prove_accordo_una_volta():
           INSERT INTO annunci(id,stato,quantita) VALUES(8,'attivo',3);
         """)
         return vero
-    amb3 = {"time": _t}
+    amb3 = {"time": _t, "sqlite3": sqlite3}
     for nome in ("_campo", "_righe_ordine", "_riservati",
                  "_offerte_dell_ordine", "_accordo_gia_speso",
+                 "_sbaratto_senza_scambio",
                  "_perche_niente_vendita", "_perche_annullata_pagata"):
         exec(pezzo(nome), amb3)
     ora = int(_t.time())
@@ -220802,7 +220812,7 @@ console.log(JSON.stringify([7, 8, 9, 10, 0, 11].map(n => (viaEuroScambioDellOrdi
     prog = (_riga_js(mini, "const VIA_EURO_METODI = ")
             + _riga_js(mini, "const VIA_EURO_MARGINE = ")
             + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
-            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi){")
+            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto){")
             + r"""
 const O = (id, extra) => Object.assign({id, lato: 'sell', fiat: 'EUR', stato: 'pending',
   euro: 10, euroMax: 100, sats: 0, premium: 0, metodi: ['SEPA Instant'], creato: 1}, extra || {});
@@ -220884,7 +220894,7 @@ console.log(JSON.stringify(r));
           rv.index("+ viaEuroRigaTempo(o)") < rv.index("onclick=\"viaEuroContinua()\"")
           and "rigaTempoPagareScambioP2P({stato: 'attivo', lato: 'compro', pagaEntro: 0," in rt
           and "if (!min || typeof rigaTempoPagareScambioP2P !== 'function') return '';" in rt
-          and "minutiPagareOrdineP2P : null) : null)" in mini
+          and "minutiPagareOrdineP2P : null,\n                          viaEuroSconto()) : null)" in mini
           and "'Avrai <b>' + minutiPagareDetteP2P(min) + '</b> per inviare gli euro: il tempo parte quando chi vende ti dice dove mandarli.'" in mini)
 
     # --- i franchi: la valuta dal fuso, la scelta a mano, le parole ---------
@@ -221480,6 +221490,345 @@ def prove_link_pagamento():
                        "\nLINK_PAGAMENTO_ATTESA_ORE = 72\n" in cfg])
 
 
+def prove_sconto_sbaratto():
+    """LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto; piano di
+    Andrea approvato alle 14:31). Chi vende offre lui il costo del cambio
+    a chi paga in euro con «Non hai sats?», fino al tetto scelto una volta
+    sola. Provato: il tetto valido; il conto del server (mai oltre il tetto
+    ne' oltre premio + meta' commissione + agio, mai oltre la quota di chi
+    vende); la cifra del deposito ammessa; la difesa del deposito scontato
+    pagato da un wallet (rimborso, un CAS solo); il telefono che fa lo
+    STESSO conto del server e non chiede mai di piu'; le porte (cassetto,
+    bollino, foglio, bot)."""
+    print("\n[lo sconto Sbaratto]")
+    import asyncio
+    import json as _js, subprocess as _sp, tempfile as _tf
+    import sqlite3 as _sq
+    srv = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+    amb = {"re": re, "time": time, "sqlite3": _sq,
+           "SBARATTO_SCONTO_ATTIVO": True, "SBARATTO_SCONTO_SCELTE": (3, 5, 10),
+           "SBARATTO_SCONTO_AGIO_PERCENTO": 1.5,
+           "FORMA_ORDINE_P2P": re.compile(r"[0-9a-f-]{8,64}")}
+    for nome in ("sbaratto_percento_valido", "sbaratto_percento",
+                 "sbaratto_imposta", "sbaratto_venditori",
+                 "sbaratto_sconto_massimo", "sconto_sbaratto_del_deposito",
+                 "_tabelle_sbaratto", "_sbaratto_senza_scambio",
+                 "_premio_ordine_p2p", "_fee_p2p_ora"):
+        exec(pezzo(nome), amb)
+
+    # --- il tetto e il conto del server ------------------------------
+    pv = amb["sbaratto_percento_valido"]
+    prova("il tetto: solo 3, 5 o 10 (e 0 = spento); storti e booleani no",
+          [3, 5, 10, 0, 0, 0, 0, 0, 5],
+          [pv(3), pv(5), pv(10), pv(0), pv(7), pv(True), pv("x"), pv(None), pv("5")])
+    sm = amb["sbaratto_sconto_massimo"]
+    prova("il conto: premio 3% + mezza commissione 0,6% + agio 1,5% = 4,8% "
+          "sotto il tetto del 5%: si toglie il cambio vero",
+          4800, sm(100000, 100000, 5, 3, 0.006))
+    prova("...premio 8%: si ferma al tetto di chi vende (5%, poi 3%, poi 10%)",
+          [5000, 3000, 9800], [sm(100000, 100000, 5, 8, 0.006),
+                               sm(100000, 100000, 3, 8, 0.006),
+                               sm(100000, 100000, 10, 8, 0.006)])
+    prova("...premio negativo vale zero; mai oltre la quota di chi vende; "
+          "tetto spento o storto, totale nullo: zero",
+          [int(100000 * (0.006 / 2 + 1.5 / 100)), 700, 0, 0, 0, 0],
+          [sm(100000, 100000, 5, -2, 0.006), sm(100000, 700, 5, 3, 0.006),
+           sm(100000, 100000, 0, 3, 0.006), sm(100000, 100000, 7, 3, 0.006),
+           sm(0, 0, 5, 3, 0.006), sm(100000, 100000, 5, "x", 0.006)])
+    sd = amb["sconto_sbaratto_del_deposito"]
+    prova("la cifra del deposito: fra totale - massimo e totale (escluso) "
+          "porta lo sconto; sotto, sopra, uguale o senza sconto offerto: 0",
+          [4800, 1, 0, 0, 0, 0, 0],
+          [sd(100000, 95200, 4800), sd(100000, 99999, 4800),
+           sd(100000, 95199, 4800), sd(100000, 100000, 4800),
+           sd(100000, 98000, 0), sd(100000, True, 4800), sd(100000, "95200", 4800)])
+
+    # --- il tetto scritto, letto, spento -------------------------------
+    con = _sq.connect(":memory:")
+    prova("chi non l'ha scelto vale 0, anche senza tabelle", 0,
+          amb["sbaratto_percento"](con, 222))
+    amb["sbaratto_imposta"](con, 222, 5)
+    amb["sbaratto_imposta"](con, 333, 10)
+    amb["sbaratto_imposta"](con, 444, 7)
+    prova("scritto e letto; un tetto storto non scrive niente",
+          [5, 10, 0, {"222": 5, "333": 10}],
+          [amb["sbaratto_percento"](con, 222), amb["sbaratto_percento"](con, 333),
+           amb["sbaratto_percento"](con, 444), amb["sbaratto_venditori"](con)])
+    amb["sbaratto_imposta"](con, 333, 0)
+    amb["SBARATTO_SCONTO_ATTIVO"] = False
+    prova("spento dal cassetto se ne va; a leva spenta nessuno lo offre",
+          [0, {}], [amb["sbaratto_percento"](con, 222), amb["sbaratto_venditori"](con)])
+    amb["SBARATTO_SCONTO_ATTIVO"] = True
+    prova("...e a leva riaccesa torna quello di prima (333 aveva spento)",
+          {"222": 5}, amb["sbaratto_venditori"](con))
+
+    # --- il premio e la commissione dal libro fotografato ---------------
+    oid = "1a2b3c4d-0000-4000-8000-00000000abcd"
+    amb["_tag_evento_p2p"] = lambda ev, n: next(
+        (str(t[1]) for t in ev.get("tags") or [] if t[0] == n), "")
+    amb["_P2P_FOTO"] = {"ultimi": {oid: {"tags": [["d", oid], ["premium", "4"]]}},
+                        "info": {"tags": [["fee", "0.006"]]}}
+    amb["_P2P_INFO"] = {"fee": 0.01}
+    prova("il premio dell'ordine di Luca e la commissione dal libro; un ordine "
+          "che il libro non conosce, o un id storto, vale 0",
+          [4.0, 0.006, 0.0, 0.0],
+          [amb["_premio_ordine_p2p"](oid), amb["_fee_p2p_ora"](),
+           amb["_premio_ordine_p2p"]("ffffffff-0000-4000-8000-000000000000"),
+           amb["_premio_ordine_p2p"]("../x")])
+    amb["_P2P_FOTO"] = {"ultimi": {}, "info": None}
+    prova("...senza il 38385 fotografato vale quello del giro degli avvisi",
+          0.01, amb["_fee_p2p_ora"]())
+
+    # --- la difesa: il deposito scontato pagato da un wallet ------------
+    ss = amb["_sbaratto_senza_scambio"]
+    vuoto = _sq.connect(":memory:")
+    prova("senza tabelle (un banco stretto) non c'e' sconto da difendere", False,
+          ss(vuoto, {"id": 1}))
+    db1 = _sq.connect(":memory:")
+    db1.row_factory = _sq.Row
+    amb["_tabelle_sbaratto"](db1)
+    db1.execute("CREATE TABLE giroconti(id INTEGER PRIMARY KEY, ordine_id INTEGER, "
+                "fattura TEXT, stato TEXT)")
+    db1.execute("INSERT INTO sbaratto_ordini VALUES(1, 4800, 5, 0)")
+    db1.execute("INSERT INTO sbaratto_ordini VALUES(2, 4800, 5, 0)")
+    db1.execute("INSERT INTO sbaratto_ordini VALUES(3, 0, 5, 0)")
+    db1.execute("INSERT INTO giroconti(ordine_id, fattura, stato) VALUES(2, 'h', 'in_corso')")
+    prova("scontato senza giroconto: da rimborsare; col giroconto (anche ancora "
+          "in corso: la riga nasce prima del pagamento), a sconto zero o "
+          "senza sconto: no", [True, False, False, False],
+          [ss(db1, {"id": 1}), ss(db1, {"id": 2}), ss(db1, {"id": 3}), ss(db1, {"id": 9})])
+    gp = pezzo("giroconto_p2p")
+    prova("...ed e' vero che la riga di `giroconti` nasce PRIMA che la riserva "
+          "paghi", True,
+          gp.index("INSERT INTO giroconti(") < gp.index("_paga_dalla_riserva(o, r[\"id\"])"))
+
+    # --- _incassa_ordine vero, coi pezzi intorno finti ----------------
+    class _Passato(Exception):
+        pass
+
+    def banco_incassa():
+        c = _sq.connect(":memory:", check_same_thread=False)
+        c.row_factory = _sq.Row
+        c.execute("CREATE TABLE ordini(id INTEGER PRIMARY KEY, stato TEXT, "
+                  "pagato_il INTEGER DEFAULT 0, aggiornato INTEGER DEFAULT 0, "
+                  "pagata_da_annullata_il INTEGER DEFAULT 0, payout_stato TEXT "
+                  "DEFAULT '', payout_verso TEXT DEFAULT '', quantita INTEGER DEFAULT 1, "
+                  "annuncio_id INTEGER DEFAULT 7)")
+        c.execute("INSERT INTO ordini(id, stato) VALUES(1, 'creato')")
+        c.execute("INSERT INTO ordini(id, stato) VALUES(2, 'creato')")
+        amb["_tabelle_sbaratto"](c)
+        c.execute("CREATE TABLE giroconti(id INTEGER PRIMARY KEY, ordine_id INTEGER)")
+        c.execute("INSERT INTO sbaratto_ordini VALUES(1, 4800, 5, 0)")
+        c.execute("INSERT INTO sbaratto_ordini VALUES(2, 4800, 5, 0)")
+        c.execute("INSERT INTO giroconti(ordine_id) VALUES(2)")
+        c.commit()
+        return c
+    c = banco_incassa()
+
+    class _Con:
+        def __getattr__(self, n):
+            return getattr(c, n)
+
+        def close(self):
+            pass
+    rimborsi = []
+
+    async def rimborsa(oid):
+        rimborsi.append(oid)
+
+    def righe(*_a):
+        raise _Passato()
+    ai = dict(amb, db=lambda: _Con(), _rimborsa_annullata_pagata=rimborsa,
+              _righe_ordine=righe, ORDINE_FOTOGRAFIA_ATTIVA=False,
+              print=lambda *a, **k: None)
+    exec("async " + pezzo("_incassa_ordine"), ai)
+
+    def incassa(oid):
+        try:
+            return asyncio.run(ai["_incassa_ordine"](oid))
+        except _Passato:
+            return "passato"
+    r1 = incassa(1)
+    r1b = incassa(1)
+    riga1 = dict(c.execute("SELECT stato, payout_stato, payout_verso, "
+                           "pagata_da_annullata_il > 0 AS timbro FROM ordini "
+                           "WHERE id=1").fetchone())
+    prova("_incassa_ordine: il deposito scontato pagato da un wallet NON e' una "
+          "vendita — 'refund' col timbro della fattura annullata e pagata, "
+          "rimborso a chi ha pagato, UNA volta sola anche chiamato due volte",
+          [{"stato": "refund"}, {"stato": "refund"}, [1],
+           {"stato": "refund", "payout_stato": "da_riprovare",
+            "payout_verso": "compratore", "timbro": 1}],
+          [r1, r1b, list(rimborsi), riga1])
+    prova("...saldato dal giroconto passa oltre e diventa 'locked' come sempre",
+          ["passato", "locked"],
+          [incassa(2), c.execute("SELECT stato FROM ordini WHERE id=2").fetchone()[0]])
+
+    # --- il server: le cuciture ----------------------------------------
+    cp = pezzo("compra")
+    prova("la cassa: lo sconto solo sul giroconto, col tetto di chi vende, il "
+          "premio dal libro e la quota di chi vende (totale - protezione); "
+          "fuori misura resta 409", True,
+          "pct_sb = sbaratto_percento(con, a[\"venditore_id\"])" in cp
+          and "totale, totale - prot, pct_sb," in cp
+          and "_premio_ordine_p2p(d.get(\"p2p_ordine\")), _fee_p2p_ora())" in cp
+          and "sconto_sb = sconto_sbaratto_del_deposito(totale, sats_giroconto, sb_max)" in cp
+          and cp.index("if not giroconto_cifra_giusta(totale, sats_giroconto")
+          < cp.index("pct_sb = sbaratto_percento(")
+          and "INSERT OR REPLACE INTO sbaratto_ordini(ordine_id, " in cp)
+    ic = pezzo("_incassa_ordine")
+    prova("...la difesa sta PRIMA del CAS che porta a 'locked'", True,
+          ic.index("if globals().get(\"_sbaratto_senza_scambio\", lambda *_a: False)(con, o):")
+          < ic.index("UPDATE ordini SET stato='locked'"))
+    me = pezzo("mio_profilo")
+    prova("/api/me: il cassetto dove la porta del giroconto esiste, il mio "
+          "tetto, e chi lo offre solo a chi vede «Non hai sats?»", True,
+          'profilo["sbaratto_cassetto"] = bool(SBARATTO_SCONTO_ATTIVO and giroconto_attivo())' in me
+          and "if profilo[\"via_euro\"] else {})" in me)
+    prova("la leva accesa di serie, e le scelte 3/5/10 col 5 della proposta",
+          True, "    SBARATTO_SCONTO_ATTIVO = True\n" in srv
+          and "SBARATTO_SCONTO_SCELTE = (3, 5, 10)" in srv
+          and "SBARATTO_SCONTO_PROPOSTA = 5" in srv)
+    prova("il bot: /sbaratto_proposta (solo admin, nel gruppo e in privato) e i "
+          "tasti «✅ Accetto» / «No grazie»", True,
+          '"/sbaratto_proposta": comando_sbaratto_proposta}' in srv
+          and 'if testo.startswith("/sbaratto_proposta"):' in srv
+          and 'if azione == "sb":' in srv
+          and "if not e_admin_bot(mittente):" in pezzo("comando_sbaratto_proposta")
+          and '"callback_data": "sb:si"' in srv and '"callback_data": "sb:no"' in srv)
+    prova("...il testo della proposta e' quello approvato", True,
+          "Novità: chi non ha sats ora può comprare i tuoi oggetti pagando in "
+          "\"\n    \"euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Vendi "
+          "\"\n    \"di più e ricevi sempre sats." in srv)
+
+    # --- il bot, coi tasti: accetto e no grazie ---------------------
+    cb_db = _sq.connect(":memory:", check_same_thread=False)
+    cb_db.row_factory = _sq.Row
+
+    class _ConCb:
+        def __getattr__(self, n):
+            return getattr(cb_db, n)
+
+        def close(self):
+            pass
+    mandati = []
+
+    async def bot_api(metodo, dati):
+        mandati.append((metodo, dati))
+        return {"ok": True}
+    acb = dict(amb, db=lambda: _ConCb(), bot_api=bot_api,
+               giroconto_attivo=lambda: True, SBARATTO_SCONTO_PROPOSTA=5)
+    exec("async " + pezzo("callback_sbaratto"), acb)
+
+    def tocco(chi, dati):
+        asyncio.run(acb["callback_sbaratto"](
+            {"from": {"id": chi}, "message": {"chat": {"id": chi}, "message_id": 5}}, dati))
+    tocco(222, "si")
+    tocco(333, "no")
+    tocco(444, "boh")
+    prova("«✅ Accetto» accende il 5% per chi tocca; «No grazie» non accende "
+          "niente; un tasto storto non fa nulla", [5, 0, 0],
+          [amb["sbaratto_percento"](cb_db, 222), amb["sbaratto_percento"](cb_db, 333),
+           amb["sbaratto_percento"](cb_db, 444)])
+    prova("...le risposte restano scritte, e i tasti spariscono dal messaggio",
+          [("222", "si"), ("333", "no"), 2],
+          [tuple(map(str, r)) for r in cb_db.execute(
+              "SELECT tg_id, risposta FROM sbaratto_proposte ORDER BY tg_id")]
+          + [sum(1 for m, _ in mandati if m == "editMessageReplyMarkup")])
+
+    # --- il telefono: lo stesso conto, mai di piu' --------------------
+    prog = (_riga_js(mini, "const VIA_EURO_METODI = ")
+            + _riga_js(mini, "const VIA_EURO_MARGINE = ")
+            + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
+            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto){")
+            + r"""
+const O = (id, premium) => ({id, lato: 'sell', fiat: 'EUR', stato: 'pending', euro: 10,
+  euroMax: 5000, sats: 0, premium, metodi: ['SEPA Instant'], creato: 1});
+const perSat = 0.00085, fee = 0.006;
+const casi = [];
+for (const sats of [12000, 50000, 100000, 333333, 1000000])
+  for (const prem of [-1, 0, 1.5, 3, 4, 6, 8, 12])
+    for (const pct of [0, 3, 5, 10]) {
+      const sc = pct ? {pct, agio: 1.5} : null;
+      const o = viaEuroScelta([O('a', prem)], sats, perSat, fee, null, [], 'EUR', null, null, sc);
+      const nudo = viaEuroScelta([O('a', prem)], sats, perSat, fee, null, [], 'EUR', null, null);
+      casi.push({sats, prem, pct, sconto: o ? o.scontoSats : -1, coperto: o ? o.coperto : null,
+                 alTetto: o ? o.alTetto : null,
+                 euro: o ? o.euro : -1, nudo: nudo ? nudo.euro : -1,
+                 prezzo: sats * perSat});
+    }
+console.log(JSON.stringify(casi));
+""")
+    with _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+        f.write(prog)
+        nome_js = f.name
+    try:
+        out = _sp.run(["node", nome_js], capture_output=True, text=True,
+                      encoding="utf-8", timeout=60)
+    finally:
+        os.unlink(nome_js)
+    try:
+        casi = _js.loads(out.stdout)
+    except Exception:
+        casi = []
+    prova("il telefono ha fatto il conto (160 casi)", 160, len(casi))
+    oltre = [c for c in casi if c["sconto"] > sm(c["sats"], c["sats"], c["pct"],
+                                                 c["prem"], 0.006)]
+    prova("lo sconto chiesto dal telefono non supera MAI quello che il server "
+          "ammette (stesso premio, stessa commissione)", [], oltre[:3])
+    pieni = [c for c in casi if c["alTetto"]
+             and c["sconto"] != sm(c["sats"], c["sats"], c["pct"], c["prem"], 0.006)]
+    prova("...e quando si ferma al tetto chiede proprio il massimo del server",
+          [], pieni[:3])
+    senza = [c for c in casi if not c["pct"] and (c["sconto"] or c["euro"] != c["nudo"])]
+    prova("senza sconto offerto la cifra e' quella di sempre, al sat", [], senza[:3])
+    cari = [c for c in casi if c["coperto"] and c["euro"] >= c["prezzo"] + 1]
+    prova("cambio coperto tutto: chi compra manda il prezzo, arrotondato al "
+          "piu' all'euro intero sopra", [], cari[:3])
+    sopra = [c for c in casi if c["pct"] and c["sconto"] > 0 and not c["coperto"]
+             and not (c["prezzo"] < c["euro"] <= c["nudo"])]
+    prova("cambio oltre il tetto: chi compra paga piu' del prezzo e mai piu' "
+          "di prima (sui piccoli l'euro intero puo' mangiarsi lo sconto)",
+          [], sopra[:3])
+    prova("...e sui grandi lo sconto si vede in euro", True,
+          any(c["pct"] and not c["coperto"] and c["sconto"] > 0
+              and c["euro"] < c["nudo"] for c in casi))
+    prova("...e i casi ci sono tutti e due (coperto e oltre il tetto)", [True, True],
+          [any(c["coperto"] for c in casi),
+           any(c["pct"] and c["sconto"] > 0 and not c["coperto"] for c in casi)])
+
+    # --- il telefono: le porte ---------------------------------------
+    rv = _fn_js(mini, "function renderViaEuro(){")
+    prova("il foglio: «il cambio te lo offre <nome>», o «… € di cambio, … € te "
+          "li offre <nome>» oltre il tetto (scritte approvate)", True,
+          "' · il cambio te lo offre ' + chiVende" in rv
+          and "' te li offre ' + chiVende" in rv and "' di cambio, '" in rv)
+    prova("lo sconto passa solo da Lightning: l'on-chain dello Sbaratto non lo "
+          "riceve", True,
+          "viaEuroSconto()) : null)" in _fn_js(mini, "function viaEuroOfferta(sats){")
+          and "viaEuroSconto" not in _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){"))
+    sp = _fn_js(mini, "function sbarattoPct(l){")
+    prova("il bollino solo a chi vede «Non hai sats?», mai sui miei annunci, "
+          "e non su esauriti, ferie e aste", True,
+          "!viaEuroPerMe()" in sp and "String(l.sellerId) === String(myTgId)" in sp
+          and "!esaurito(l) && !inFerie(l) && !astaE(l)" in _fn_js(mini, "function sbarattoGratis(l){")
+          and "sbarattoGratis(l) ? '<div class=\"card-sbaratto\">⚡ Sbaratto gratis</div>'" in mini
+          and "sbarattoGratis(l) ? '<span class=\"pill pill-trust\">⚡ Sbaratto gratis</span>'" in mini)
+    rs = _fn_js(mini, "function renderSbaratto(){")
+    prova("il cassetto «⚡ Sbaratto gratis»: la frase approvata e Spento · 3% · "
+          "5% · 10%, salvato con POST /api/me/sbaratto", True,
+          'id="accSbaratto"' in mini
+          and "Se chi compra paga in euro con Sbaratto, offro io il costo del cambio fino al" in rs
+          and "tasto(0, 'Spento')" in rs and "mySbarattoScelte.map(" in rs
+          and "`${API_BASE}/me/sbaratto`" in _fn_js(mini, "async function setSbaratto(v){")
+          and '@app.post("/api/me/sbaratto")' in srv)
+    prova("la pagina dell'ordine rimborsato perche' pagato da un wallet dice il "
+          "perche' suo", True,
+          "o.annullataPerche==='sbaratto'" in mini
+          and "Pagato da un wallet, non con gli euro" in mini)
+
+
 def prove_non_hai_sats_onchain():
     """«NON HAI SATS?» ANCHE ON-CHAIN (27 nov 2026, cantiere via-euro-onchain;
     Andrea: «Abbiamo detto anche quelli on-chain», poi «il deposito del
@@ -221618,7 +221967,7 @@ def prove_non_hai_sats_onchain():
             + _riga_js(mini, "const VIA_EURO_MARGINE = ")
             + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
             + _riga_js(mini, "const ONCHAIN_POLVERE = ")
-            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi){")
+            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto){")
             + _fn_js(mini, "function viaEuroOcId(id){")
             + _fn_js(mini, "function viaEuroOrdiniOc(){")
             + _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){")
@@ -230910,7 +231259,10 @@ INSERT INTO utenti VALUES(1, 500),(2, 300),(3, 0),(4, 50),(5, 900);""")
           "parola scelta in un posto solo", (True, True, True, True),
           ("const sponsor = (+l.sponsorFino || 0) * 1000 > Date.now();" in _ch,
            "${sponsor?' sponsor':''}" in _ch,
-           "<div class=\"info\">\n        ${sponsor ? `<div class=\"card-sponsor\">${PROMO_ETICHETTA}</div>` : ''}\n        <div class=\"title\">" in _ch,
+           # (3 dic 2026) fra l'etichetta e il titolo puo' stare il
+           # bollino «⚡ Sbaratto gratis»: l'etichetta resta la prima
+           "<div class=\"info\">\n        ${sponsor ? `<div class=\"card-sponsor\">${PROMO_ETICHETTA}</div>` : ''}\n        " in _ch
+           and _ch.index("card-sponsor") < _ch.index("<div class=\"title\">"),
            "    sponsorFino:a.sponsor_fino||0,\n" in mini))
     prova("...la card tinta d'arancio sopra il SUO colore (background-image), "
           "il bollino sopra il titolo", (True, True, 0),
@@ -231267,7 +231619,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    guida_wallet giroconto_interno non_hai_sats link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    guida_wallet giroconto_interno non_hai_sats sconto_sbaratto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -232622,6 +232974,7 @@ def main():
     prove_guida_wallet,
     prove_giroconto_interno,
     prove_non_hai_sats,
+    prove_sconto_sbaratto,
     prove_link_pagamento,
     prove_non_hai_sats_onchain,
     prove_chiedi_al_venditore,

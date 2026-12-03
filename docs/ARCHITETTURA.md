@@ -39398,3 +39398,19 @@ il foglio `estrazioneSheet`).
   (`_mhold_prima_di_pagare`). Settle e cancel su LND, mai con la chiave
   admin di LNbits. Il perché: CANTIERI, «Il pagamento in sospeso del
   mercatino».
+
+- LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto): leva
+  `SBARATTO_SCONTO_ATTIVO` (accesa). Chi vende sceglie un tetto
+  (`SBARATTO_SCONTO_SCELTE` 3/5/10, tabella `sbaratto_sconti`, `POST
+  /api/me/sbaratto`, o «✅ Accetto» sotto `/sbaratto_proposta`, tabella
+  `sbaratto_proposte`). Col giroconto, `compra` ammette un deposito sotto
+  il totale di al più `sbaratto_sconto_massimo` (il minore fra il tetto e
+  premio dell'ordine di Luca dal libro fotografato + metà commissione +
+  `SBARATTO_SCONTO_AGIO_PERCENTO`, mai oltre totale meno protezione) e
+  scrive lo sconto in `sbaratto_ordini`: chi vende riceve meno, lo scambio
+  P2P non cambia. `_incassa_ordine` manda in 'refund' (strada della fattura
+  annullata e pagata, perché `sbaratto`) un deposito scontato pagato senza
+  riga in `giroconti`. Il telefono: `viaEuroScelta(..., sconto)` fa lo
+  stesso conto; `sbarattoGratis` accende il bollino solo a chi vede
+  «Non hai sats?». Solo Lightning. Il perché: CANTIERI, «Lo sconto
+  Sbaratto offerto da chi vende».

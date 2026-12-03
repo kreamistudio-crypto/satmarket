@@ -1117,6 +1117,10 @@
   .card.sponsor{
     background-image:linear-gradient(180deg,rgba(255,138,0,.22),rgba(255,138,0,.08));
     box-shadow:0 0 0 2px #FF8A00,0 8px 22px rgba(255,138,0,.35)}
+  /* il bollino dello sconto Sbaratto (3 dic 2026): la forma di «In vetrina» */
+  .card-sbaratto{display:inline-block;margin:0 0 3px;padding:3px 7px;border-radius:6px;
+    font-size:10.5px;font-weight:800;line-height:1.2;color:var(--sats);
+    border:1px solid var(--sats);background:transparent;white-space:nowrap}
   .card-sponsor{display:inline-block;margin:0 0 3px;padding:3px 7px;
     border-radius:6px;background:#FF8A00;color:#fff;white-space:nowrap;
     font-size:9.5px;font-weight:800;line-height:1;letter-spacing:.07em;
@@ -18301,6 +18305,16 @@ document.getElementById('cartello')?.remove();</script>
         <div class="acc-b"><div id="spedGratisBlocco"></div></div>
       </div>
 
+      <!-- LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto): chi
+           vende offre lui il costo del cambio a chi paga in euro con
+           «Non hai sats?», fino al tetto scelto. Il consenso si da' qui,
+           una volta sola: all'acquisto non si aspetta nessuno. C'e' dove
+           la porta del giroconto esiste (`sbaratto_cassetto`). -->
+      <div class="acc" id="accSbaratto" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accSbaratto')"><span class="em">⚡</span>Sbaratto gratis <span class="conta" id="sbarattoConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="sbarattoBlocco"></div></div>
+      </div>
+
       <!-- Lo sconto sugli articoli (ago 2026): UNA regola per tutto il
            negozio — a pezzi conta QUANTI, a valore conta QUANTO, ed e'
            il criterio a dire dove vale — che cade sui soli
@@ -30725,6 +30739,9 @@ const cardHTML = l => {
       </div>
       <div class="info">
         ${sponsor ? `<div class="card-sponsor">${PROMO_ETICHETTA}</div>` : ''}
+        ${/* LO SCONTO SBARATTO (3 dic 2026): chi vende offre il cambio a
+             chi paga in euro; lo vede solo chi vede «Non hai sats?» */
+          typeof sbarattoGratis === 'function' && sbarattoGratis(l) ? '<div class="card-sbaratto">⚡ Sbaratto gratis</div>' : ''}
         <div class="title">${esc(famigliaCard(l) && l.famigliaTitolo ? l.famigliaTitolo : l.title)}</div>
         ${/* La riga meta non sa niente del conteggio, ed e' tornata
              quella di sempre (ago 2026): col barattolino rimesso sui
@@ -40310,6 +40327,8 @@ function openDetail(id){
       </div>
       ${(p => p ? `<div class="pills">${p}</div>` : '')(
         spedBadge(l) + pilloleModalita(l)
+        /* (3 dic 2026) lo sconto Sbaratto di chi vende */
+        + (typeof sbarattoGratis === 'function' && sbarattoGratis(l) ? '<span class="pill pill-trust">⚡ Sbaratto gratis</span>' : '')
         /* (2 nov 2026, swap-auto) come preferisce ricevere chi vende */
         + (l.incasso ? `<span class="pill pill-incasso">${l.incasso === 'onchain'
             ? P2P_OC_MONETA + 'Preferisce ricevere on-chain'
@@ -45267,10 +45286,16 @@ function openOrder(id){
        «disputa»: non l'ha aperta nessuno. */
     if (annullataPagata(o)) {
       steps = [
-        {t:o.role==='buyer' ? 'Hai pagato una fattura annullata'
+        /* (3 dic 2026, sconto Sbaratto) il deposito scontato pagato da
+           un wallet: non e' una fattura annullata, e lo si dice */
+        o.annullataPerche==='sbaratto'
+          ? {t:'Pagato da un wallet, non con gli euro',
+             d:'Il deposito con lo sconto Sbaratto si paga solo con lo scambio in euro'}
+          : {t:o.role==='buyer' ? 'Hai pagato una fattura annullata'
                             : 'Pagata una fattura annullata',
          d:'I sats sono arrivati dopo l\'annullo dell\'ordine'},
-        {t:o.annullatoDalVenditore ? 'Il venditore aveva annullato l\'ordine'
+        {t:o.annullataPerche==='sbaratto' ? 'Lo sconto non vale fuori dallo scambio'
+         : o.annullatoDalVenditore ? 'Il venditore aveva annullato l\'ordine'
          /* (15 ott 2026) mai «non disponibile» a chi ha il pezzo nella
             sua fattura nuova: la convincerebbe a non pagarla */
          : o.annullataPerche==='rifatta' ? 'L\'oggetto è nella tua fattura più recente'
@@ -55942,6 +55967,44 @@ function renderSpedGratis(){
     <button class="btn orange" onclick="setSpedGratis()">
       ${ora ? '🚚 Aggiorna la soglia' : '🚚 Attiva la spedizione gratis'}</button>
     ${ora ? `<button class="btn ghost" onclick="setSpedGratis(true)">Spegni la spedizione gratis</button>` : ''}`;
+}
+/* IL CASSETTO «⚡ SBARATTO GRATIS» (3 dic 2026, scritte approvate da
+   Andrea col piano): la frase e le scelte Spento · 3% · 5% · 10%. Il
+   tocco salva subito: e' una scelta sola, senza bozza. */
+function renderSbaratto(){
+  const box = el('sbarattoBlocco'), sez = el('accSbaratto');
+  if (!box || !sez) return;
+  const si = mySbarattoCassetto && !DEMO && !VETRINA;
+  sez.style.display = si ? '' : 'none';
+  if (typeof aggiornaGruppiProfilo === 'function') aggiornaGruppiProfilo();
+  if (!si) { box.innerHTML = ''; return; }
+  el('sbarattoConta').textContent = mySbaratto > 0 ? 'fino al ' + mySbaratto + '%' : '';
+  const tasto = (v, nome) => '<button type="button" class="btn ' + (mySbaratto === v ? 'orange' : 'ghost')
+    + '" onclick="setSbaratto(' + v + ')">' + nome + '</button>';
+  box.innerHTML = '<div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-bottom:8px">'
+    + 'Se chi compra paga in euro con Sbaratto, offro io il costo del cambio fino al</div>'
+    + '<div class="via-euro-metodi">' + tasto(0, 'Spento')
+    + mySbarattoScelte.map(v => tasto(v, v + '%')).join('') + '</div>';
+}
+async function setSbaratto(v){
+  haptic();
+  if (DEMO) { toast('In demo si guarda soltanto 🙂'); return; }
+  const prima = mySbaratto;
+  mySbaratto = v;
+  renderSbaratto();
+  try {
+    const r = await fetch(`${API_BASE}/me/sbaratto`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({percento: v})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || 'errore');
+    mySbaratto = Number(d.percento) || 0;
+  } catch(e) {
+    mySbaratto = prima;
+    toast('Non sono riuscito a salvare: riprova', 5000);
+  }
+  renderSbaratto();
 }
 function spedGratisPill(v){
   haptic();
@@ -88900,6 +88963,13 @@ function apriGuidaWallet(scopo){
    leggerebbe che il mercatino incassa euro, e non e' vero — chi vende
    riceve sempre sats, gli euro vanno a chi vende sats nel P2P. */
 let myViaEuro = false;      // il cancello, da /api/me
+/* LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto): chi vende
+   offre lui il costo del cambio, fino al suo tetto. Da /api/me: il mio
+   tetto (il cassetto «⚡ Sbaratto gratis»), se il cassetto c'e', le
+   scelte, l'agio del server e, a chi vede «Non hai sats?», chi lo offre
+   ({tg_id: percento}) */
+let mySbaratto = 0, mySbarattoCassetto = false, mySbarattoScelte = [];
+let sbarattoAgio = 0, sbarattoVenditori = {};
 let myViaEuroMax = 0;       // il tetto in euro, da /api/me (100)
 let myViaEuroTettoSats = 0; // il tetto in sats del giroconto, da /api/me (0 = non detto)
 let myViaEuroOc = false;    // anche gli ordini P2P on-chain (27 nov 2026), da /api/me
@@ -88996,13 +89066,22 @@ function viaEuroPerMe(){
    PIU' TEMPO, poi la cifra piu' bassa, poi il piu' recente. Senza
    `minutiDi` tutti contano 24 ore, e la scelta e' quella di prima. */
 const VIA_EURO_MINUTI_SERIE = 1440;
-function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi){
+/* LO SCONTO SBARATTO (3 dic 2026): `sconto` = {pct, agio} se chi vende
+   l'oggetto offre il cambio. Per ogni ordine il deposito scende del cambio
+   vero di QUELL'ordine (la cifra piena contro il prezzo), mai oltre il
+   tetto di chi vende ne' oltre premio + meta' commissione + agio: lo
+   stesso conto, nello stesso ordine, di `sbaratto_sconto_massimo` del
+   server, che lo rifa' col premio letto dal libro. `scontoSats` e'
+   quanto paga chi vende; `coperto` = il cambio lo copre tutto lui. */
+function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto){
   const no = Array.isArray(nonHo) ? nonHo : [];
   /* (26 nov 2026) anche in franchi: la valuta dell'ordine e i suoi metodi */
   const fiat = valuta || 'EUR';
   const ok = Array.isArray(metodiOk) ? metodiOk : VIA_EURO_METODI;
   if (!(sats > 0) || !(perSat > 0) || !(fee >= 0) || fee >= 2 || !Array.isArray(ordini)) return null;
-  const lordo = Math.ceil(sats / (1 - fee / 2)) + 1;
+  const lordoDi = s => Math.ceil(s / (1 - fee / 2)) + 1;
+  const pct = sconto && Number(sconto.pct) > 0 ? Number(sconto.pct) : 0;
+  const agio = sconto ? Math.max(0, Number(sconto.agio) || 0) : 0;
   let meglio = null;
   for (const o of ordini) {
     if (!o || o.lato !== 'sell' || o.fiat !== fiat) continue;
@@ -89013,7 +89092,20 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
     if (!metodi.length) continue;
     const quota = 1 - (Number(o.premium) || 0) / 100;
     if (!(quota > 0)) continue;
-    const euro = Math.ceil(lordo * perSat * (1 + VIA_EURO_MARGINE) / quota);
+    let chiesti = sats, scontoSats = 0, alTetto = false;
+    if (pct > 0) {
+      const pieno = Math.ceil(lordoDi(sats) * perSat * (1 + VIA_EURO_MARGINE) / quota);
+      const cambio = Math.max(0, 1 - sats * perSat / pieno);
+      const tetto = Math.max(0, Number(o.premium) || 0) / 100 + fee / 2 + agio / 100;
+      const fraz = Math.min(pct / 100, cambio, tetto);
+      scontoSats = Math.max(0, Math.floor(sats * fraz));
+      chiesti = sats - scontoSats;
+      alTetto = scontoSats > 0 && fraz >= pct / 100;
+    }
+    const euro = Math.ceil(lordoDi(chiesti) * perSat * (1 + VIA_EURO_MARGINE) / quota);
+    /* «il cambio te lo offre» si dice solo se chi compra manda il prezzo,
+       al piu' arrotondato all'euro intero: si giudica dalla cifra vera */
+    const coperto = scontoSats > 0 && euro <= Math.ceil(sats * perSat - 1e-9);
     const dentro = o.euroMax > 0 ? (euro >= o.euro && euro <= o.euroMax)
                                  : (o.euro >= euro && o.euro <= euro + 1);
     if (!dentro) continue;
@@ -89025,9 +89117,27 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
             || (cifra === meglio.euro && (o.creato || 0) > meglio.creato))))
       meglio = {id: o.id, euro: cifra, metodi: metodi, fiat: fiat,
                 premium: Number(o.premium) || 0, creato: o.creato || 0,
-                intervallo: o.euroMax > 0, tempo: tempo, minuti: m0 > 0 ? m0 : 0};
+                intervallo: o.euroMax > 0, tempo: tempo, minuti: m0 > 0 ? m0 : 0,
+                scontoSats: scontoSats, coperto: coperto, alTetto: alTetto};
   }
   return meglio;
+}
+/* chi vende l'annuncio offre lo sconto Sbaratto? Il suo tetto, o 0 (mai
+   sui miei annunci, e solo a chi vede «Non hai sats?») */
+function sbarattoPct(l){
+  if (!l || !viaEuroPerMe() || !sbarattoVenditori) return 0;
+  if (myTgId && String(l.sellerId) === String(myTgId)) return 0;
+  const p = Number(sbarattoVenditori[String(l.sellerId)]) || 0;
+  return p > 0 ? p : 0;
+}
+function viaEuroSconto(){
+  const p = sbarattoPct(currentListing);
+  return p > 0 ? {pct: p, agio: sbarattoAgio} : null;
+}
+/* il bollino «⚡ Sbaratto gratis» su card e scheda: chi vende lo offre e
+   l'annuncio si compra adesso */
+function sbarattoGratis(l){
+  return sbarattoPct(l) > 0 && !esaurito(l) && !inFerie(l) && !astaE(l);
 }
 /* GLI ORDINI CHE CHI PAGA IN EURO PUO' PRENDERE (25 nov 2026, dalla prova
    con Alan e Sam): fuori quelli col filtro «almeno N scambi P2P
@@ -89057,7 +89167,8 @@ function viaEuroOfferta(sats){
      conferma; se nel libro c'e' solo l'on-chain, va quello */
   const o = (lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili(), sats, perSat, fee, ordiniP2P(), viaEuroNonHo,
                           valuta, valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI,
-                          typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null) : null)
+                          typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
+                          viaEuroSconto()) : null)
     || viaEuroOffertaOc(sats, valuta, perSat, fee);
   if (!o) return null;
   /* il tetto in euro vale per gli euro; in franchi non c'e' (Andrea) */
@@ -89164,9 +89275,20 @@ function renderViaEuro(){
         + '" onclick="viaEuroMetodo(\'' + esc(m) + '\')">' + esc(VIA_EURO_NOMI[m] || m) + '</button>').join('')
       + '</div>'
     : '<div class="via-euro-sotto">' + esc(VIA_EURO_NOMI[o.metodi[0]] || o.metodi[0]) + '</div>';
+  /* LO SCONTO SBARATTO (3 dic 2026, scritte approvate da Andrea col
+     piano): il cambio lo offre chi vende, tutto o fino al suo tetto */
+  const chiVende = esc((currentListing && currentListing.seller) || '');
+  const regalo = o.scontoSats > 0 ? o.scontoSats * viaEuroPerSat(o.fiat || 'EUR') : 0;
+  const sotto = !(o.scontoSats > 0)
+    ? 'prezzo ' + centesimiTestoP2P(prezzo) + ' ' + segno + ' + '
+      + centesimiTestoP2P(cambio) + ' ' + segno + ' di cambio'
+    : o.coperto
+    ? 'prezzo ' + centesimiTestoP2P(prezzo) + ' ' + segno + ' · il cambio te lo offre ' + chiVende
+    : 'prezzo ' + centesimiTestoP2P(prezzo) + ' ' + segno + ' + '
+      + centesimiTestoP2P(cambio + regalo) + ' ' + segno + ' di cambio, '
+      + centesimiTestoP2P(regalo) + ' ' + segno + ' te li offre ' + chiVende;
   box.innerHTML = '<div class="via-euro-cifra">' + o.euro + ' ' + segno + '</div>'
-    + '<div class="via-euro-sotto">prezzo ' + centesimiTestoP2P(prezzo) + ' ' + segno + ' + '
-    + centesimiTestoP2P(cambio) + ' ' + segno + ' di cambio</div>'
+    + '<div class="via-euro-sotto">' + sotto + '</div>'
     /* IL RIMBORSO E' IN SATS (29 nov 2026, Andrea): se l'acquisto si
        annulla o una disputa lo rimborsa, a chi ha pagato tornano sats, mai
        euro. Il rimborso «al mittente» (gli euro ridati da chi ha venduto i
@@ -129948,6 +130070,15 @@ async function avvia(){
     myViaEuroMax = Math.max(0, Math.floor(Number(me.via_euro_max_euro) || 0));
     myViaEuroTettoSats = Math.max(0, Math.floor(Number(me.via_euro_tetto_sats) || 0));
     myViaEuroOc = !!me.via_euro_onchain;
+    /* ...e lo sconto Sbaratto (3 dic 2026) */
+    mySbaratto = Math.max(0, Math.floor(Number(me.sbaratto_sconto) || 0));
+    mySbarattoCassetto = !!me.sbaratto_cassetto;
+    mySbarattoScelte = Array.isArray(me.sbaratto_scelte)
+      ? me.sbaratto_scelte.map(Number).filter(n => n > 0) : [];
+    sbarattoAgio = Math.max(0, Number(me.sbaratto_agio) || 0);
+    sbarattoVenditori = (me.sbaratto_venditori && typeof me.sbaratto_venditori === 'object')
+      ? me.sbaratto_venditori : {};
+    if (typeof renderSbaratto === 'function') renderSbaratto();
     /* ...e il tasto «🔗 Link e QR di pagamento» sui miei annunci (29 nov
        2026, cantiere link-pagamento): dove c'e' lo Sbaratto */
     myLinkPagamento = !!me.link_pagamento;
