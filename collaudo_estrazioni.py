@@ -1749,14 +1749,25 @@ def posto_fino_alla_scadenza(SRV, fattura, lud21, pagate, persona_ok, nuova,
         domande["n"] += 1
         return await lud21(verify, ph)
     SRV.mancia_verifica_lud21 = lud21_contato
-    vero_freno = SRV.FRENI["estrazione_biglietto_guarda"]
-    SRV.FRENI["estrazione_biglietto_guarda"] = (0, 3600)
+    vero_freno = SRV.FRENI["estrazione_biglietto_rivedi"]
+    SRV.FRENI["estrazione_biglietto_rivedi"] = (0, 3600)
     no = (banco.come(7202), errore(SRV.partecipa_estrazione, None, "x", "",
                                    corpo={"annuncio": aid}))[1]
-    SRV.FRENI["estrazione_biglietto_guarda"] = vero_freno
+    SRV.FRENI["estrazione_biglietto_rivedi"] = vero_freno
     SRV.mancia_verifica_lud21 = lud21
     prova("a freno vuoto il «Partecipo» si ferma PRIMA di chiedere a LUD-21",
           (429, 0), (no and no[0], domande["n"]))
+    # IL SECCHIO DEL BATTITO NON E' QUELLO DEL «PARTECIPO» (3 dic 2026,
+    # revisione): un foglio aperto da venti minuti non ferma il tasto
+    vero_battito = SRV.FRENI["estrazione_biglietto_guarda"]
+    SRV.FRENI["estrazione_biglietto_guarda"] = (0, 3600)
+    no = (banco.come(7202), errore(SRV.partecipa_estrazione, None, "x", "",
+                                   corpo={"annuncio": aid}))[1]
+    SRV.FRENI["estrazione_biglietto_guarda"] = vero_battito
+    prova("...e col secchio del battito vuoto il «Partecipo» non prende il "
+          "429", False, bool(no) and no[0] == 429)
+    prova("il battito del foglio (ogni 5 s) sta nel suo freno per un'ora "
+          "intera", True, SRV.FRENI["estrazione_biglietto_guarda"][0] >= 720)
 
     # la chiusura a lista piena guarda i biglietti in volo
     aid, eid = nuova("Mappa della scadenza")
@@ -1783,6 +1794,41 @@ def posto_fino_alla_scadenza(SRV, fattura, lud21, pagate, persona_ok, nuova,
                          (fv["id"],)).fetchone()[0],
            any("posti erano finiti" in t for t in detti_a(7204)),
            riga(eid)["stato"]))
+
+    # LA CIMA SI LEGGE DOPO I BIGLIETTI IN VOLO (3 dic 2026, revisione):
+    # un blocco minato durante l'occhiata non deve finire prima
+    # dell'impronta. Il finto «in volo» fa avanzare la catena di tre.
+    altezza = {"h": 900000}
+
+    async def catena(percorso, *a, **k):
+        return str(altezza["h"]) if percorso == "/blocks/tip/height" else None
+
+    async def in_volo_lento(eid_):
+        altezza["h"] += 3
+    vero_in_volo = SRV._guarda_biglietti_in_volo
+    SRV._estrazione_mempool = catena
+    SRV._guarda_biglietti_in_volo = in_volo_lento
+    aid, eid = nuova("Clessidra della cima")
+    con = _db()
+    con.execute("INSERT INTO estrazioni_partecipanti(estrazione_id, tg_id, "
+                "numero, biglietto, entrato) VALUES(?,7201,2,'CIMA2',?)",
+                (eid, int(time.time())))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.chiudi_estrazione_completa(eid))
+    prova("a lista piena il blocco e' quello dopo la cima letta DOPO "
+          "l'occhiata", 900004, riga(eid)["blocco_altezza"])
+    aid, eid = nuova("Meridiana della cima")
+    con = _db()
+    con.execute("UPDATE estrazioni SET chiude_il=? WHERE id=?",
+                (int(time.time()) - 5, eid))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("...e al giro lo stesso, estrazione per estrazione", altezza["h"] + 1,
+          riga(eid)["blocco_altezza"])
+    SRV._guarda_biglietti_in_volo = vero_in_volo
+    SRV._estrazione_mempool = cima
 
     # LA VENDITA SI FERMA UN'ORA PRIMA (3 dic 2026, Andrea: «va bene un'ora
     # prima»), e il foglio non sopravvive alla chiusura
@@ -1996,6 +2042,29 @@ def entra_dalla_scheda(SRV):
           {t: (lambda r: r and r[0])(_db().execute(
               "SELECT invitante FROM inviti WHERE invitato=?", (t,)
           ).fetchone()) for t in (9002, 9003)})
+    # LA FILA PRIMA DEL TOCCO (3 dic 2026, revisione): a N posti, gli
+    # invitati che il giro non ha ancora contato prendono l'ultimo posto
+    # prima di lui, e lui NON diventa invitato senza biglietto
+    pieno = annuncio("Premio a due posti", venditore=dono)
+    ep = apri(pieno, {"modo": "inviti", "quando": "numero",
+                      "partecipanti": 2}, chi=dono)["estrazione"]
+    con = _db()
+    for tg in (9006, 9007, 9008):
+        con.execute("INSERT OR REPLACE INTO utenti(tg_id, nome, username, "
+                    "negozio, registrato) VALUES(?,?,'',?,?)",
+                    (tg, f"U{tg}", f"neg{tg}", adesso))
+    for tg in (9006, 9007):
+        con.execute("INSERT INTO inviti(invitato, invitante, creato, via) "
+                    "VALUES(?, ?, ?, 'link')", (tg, dono, adesso + tg - 9000))
+    con.commit()
+    con.close()
+    banco.come(9008)
+    no = errore(SRV.entra_con_invito, None, "x", "", corpo={"annuncio": pieno})
+    prova("due invitati in fila e due posti: chi tocca legge «al completo»",
+          (400, True), (no and no[0], bool(no) and "al completo" in no[1]))
+    prova("...e non e' diventato invitato senza biglietto", None,
+          _db().execute("SELECT invitante FROM inviti WHERE invitato=9008"
+                        ).fetchone())
     # IL LINK DI SEMPRE resta valido: il codice nel campo del Profilo
     con = _db()
     con.execute("INSERT OR REPLACE INTO utenti(tg_id, nome, username, "

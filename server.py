@@ -3398,7 +3398,11 @@ FRENI = {
     # il biglietto a pagamento delle estrazioni (30 nov 2026): lo stesso
     # motore della mancia, fattura dal wallet di chi regala e LUD-21
     "estrazione_biglietto": (20, 3600),        # fatture di biglietto chieste, per persona
-    "estrazione_biglietto_guarda": (240, 3600),  # «e' arrivato?», per persona
+    # il battito del foglio chiede ogni 5 s (720 all'ora) e il foglio vive
+    # quanto la fattura (3 dic 2026, revisione: a 240 dopo venti minuti il
+    # battito prendeva il 429); il «Partecipo» ha il suo secchio
+    "estrazione_biglietto_guarda": (800, 3600),  # «e' arrivato?», per persona
+    "estrazione_biglietto_rivedi": (20, 3600),   # le scadute riviste al «Partecipo», per persona
     # la cassa in negozio (15 nov 2026): ogni conto battuto e ogni
     # tocco ⚡/⛓️ chiede una fattura al wallet di chi vende o un indirizzo
     "cassa": (300, 3600),             # conti e QR coniati alla cassa, per persona
@@ -117663,6 +117667,12 @@ async def entra_con_invito(req: Request, x_tg_init_data: str = Header(""),
                         "LIMIT 1", (annuncio_id,)).fetchone()
         if not e:
             raise HTTPException(404, "Estrazione non trovata")
+        # PRIMA chi e' gia' in fila (3 dic 2026, revisione): gli invitati
+        # che il giro non ha ancora contato vengono prima di lui, e uno di
+        # loro poteva prendersi l'ultimo posto DOPO il controllo — lui
+        # invitato e senza biglietto. Contati loro, il giudice qui sotto
+        # vede i posti veri; nessun await fino al commit.
+        _raccogli_inviti(con, e)
         no = _no_entra_con_invito(con, e, user["id"])
         if not no:
             no = collega_invito(con, user["id"],
@@ -117671,6 +117681,14 @@ async def entra_con_invito(req: Request, x_tg_init_data: str = Header(""),
         if no:
             raise HTTPException(400, no)
         _raccogli_inviti(con, e)
+        # la cintura: invitato SOLO se il biglietto c'e' (sennò via anche
+        # il collegamento, nella stessa transazione)
+        if not con.execute("SELECT 1 FROM estrazioni_partecipanti WHERE "
+                           "estrazione_id=? AND tg_id=?",
+                           (e["id"], user["id"])).fetchone():
+            con.rollback()
+            raise HTTPException(400, "La lista è al completo: fra poco il "
+                                     "blocco Bitcoin sceglie il vincitore")
         v = _vista_estrazione(con, e, user["id"])
         completa = _posti_liberi(con, e) == 0
         con.commit()
@@ -117826,7 +117844,7 @@ async def partecipa_estrazione(req: Request, x_tg_init_data: str = Header(""),
         # le fatture scadute ma forse pagate, prima di promettere il posto;
         # il freno PRIMA delle domande a LUD-21 (fino a venti per tocco)
         con.close()
-        _frena("estrazione_biglietto_guarda", user["id"])
+        _frena("estrazione_biglietto_rivedi", user["id"])
         await _rivedi_posti_scaduti(e, user["id"])
         con = db()
     if not gia and _posti_liberi(con, e) == 0:
@@ -119033,12 +119051,15 @@ async def chiudi_estrazione_completa(estrazione_id: int):
         con.close()
         if not piena:
             return
-        cima = await _estrazione_mempool("/blocks/tip/height")
-        if not (cima and cima.isdigit()):
-            return
         # l'ultima occhiata alle fatture in volo, come al giro (3 dic 2026,
         # seconda revisione): chi ha pagato ad app chiusa lo sa adesso
         await _guarda_biglietti_in_volo(estrazione_id)
+        # la cima DOPO l'occhiata (3 dic 2026, revisione): l'attesa delle
+        # fatture puo' durare, e un blocco minato intanto e' gia' noto;
+        # l'impronta della lista va scritta prima del blocco che estrae
+        cima = await _estrazione_mempool("/blocks/tip/height")
+        if not (cima and cima.isdigit()):
+            return
         esito = _congela_estrazione(estrazione_id, int(cima) + 1)
         if esito and esito.get("racconto"):
             await _racconta_estrazione(esito)
@@ -119139,7 +119160,13 @@ async def giro_estrazioni():
                 except Exception as ex:
                     print(f"⚠️ Estrazione #{eid}: biglietti in volo non "
                           f"guardati ({ex})", flush=True)
-                esito = _congela_estrazione(eid, int(cima) + 1)
+                # la cima si rilegge DOPO l'occhiata e dopo la chiusura di
+                # prima (3 dic 2026, revisione): fra le attese un blocco
+                # puo' essere stato minato, e l'impronta va prima del blocco
+                ora = await _estrazione_mempool("/blocks/tip/height")
+                if not (ora and ora.isdigit()):
+                    continue        # la chiude il giro dopo
+                esito = _congela_estrazione(eid, int(ora) + 1)
                 if esito and esito.get("racconto"):
                     await _racconta_estrazione(esito)
                 for riga, _tg in (esito or {}).get("rimborsi") or []:

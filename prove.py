@@ -160665,9 +160665,12 @@ def prove_freni():
            "tappo_guarda": (60, 3600), "tappo_oggetto": (40, 3600),
            # il biglietto a pagamento delle estrazioni (30 nov 2026, spento
            # di serie): 20 fatture all'ora per persona (ognuna e' una GET al
-           # wallet di chi regala) e il battito di LUD-21 come la mancia
+           # wallet di chi regala); il battito del foglio ogni 5 s per
+           # quanto vive la fattura (800, dal 3 dic 2026) e le scadute
+           # riviste al «Partecipo» nel loro secchio (20)
            "estrazione_biglietto": (20, 3600),
-           "estrazione_biglietto_guarda": (240, 3600)}, F)
+           "estrazione_biglietto_guarda": (800, 3600),
+           "estrazione_biglietto_rivedi": (20, 3600)}, F)
     prova("...e cinque ordini «creato» vivi per compratore", 5, amb["MAX_ORDINI_CREATO"])
 
     # --- il secchio, con l'orologio di cartone ----------------------------
