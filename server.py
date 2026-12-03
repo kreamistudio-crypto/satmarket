@@ -116725,7 +116725,49 @@ def _conto_partecipanti(con, estrazione_id: int) -> int:
 # ripreme, in `_fattura_biglietto`), e a posti tutti tenuti non nascono
 # fatture nuove. Chi paga oltre, a lista piena, finisce nel «fuori
 # tempo» di sempre (avviso a lui e all'assistenza).
+# IL POSTO DURA QUANTO LA FATTURA (3 dic 2026, seconda revisione della
+# promozione): i dieci minuti fissi erano una bugia, perche' la fattura
+# del Lightning address di chi regala vive da un'ora a un giorno e il
+# foglio col QR resta aperto — A chiedeva e non pagava, B chiedeva
+# all'undicesimo minuto, A pagava al dodicesimo e B, pagando, finiva
+# «fuori tempo». Ora il posto si tiene fino alla SCADENZA VERA della
+# bolt11 (`estrazioni_pagamenti.scade`, letta da `_bolt11_scadenza`),
+# piu' un minuto per il pagamento in volo; il foglio si chiude li'.
+# Una fattura che vive piu' di un giorno, su una lista a N, non si da'.
+# I dieci minuti restano solo per le righe di prima della colonna.
 ESTRAZIONE_POSTO_TENUTO_S = 600
+ESTRAZIONE_POSTO_MARGINE_S = 60
+ESTRAZIONE_FATTURA_MAX_S = 86400
+# la scadenza di una riga: quella vera, o i dieci minuti di prima
+_SCADE_POSTO = f"COALESCE(NULLIF(scade, 0), creato + {ESTRAZIONE_POSTO_TENUTO_S})"
+
+
+def _bolt11_scadenza(bolt11: str) -> int:
+    """Quando scade una fattura BOLT11 (secondi unix), letta qui: l'ora
+    in testa ai dati e il campo `x` (di serie 3600, come dice BOLT 11).
+    0 se non si legge."""
+    try:
+        b = str(bolt11).strip().lower()
+        taglio = b.rindex("1")
+        dati = [CHARSET_BECH32.index(c) for c in b[taglio + 1:]]
+        if len(dati) < 7 + 110:
+            return 0
+        ora = 0
+        for g in dati[:7]:
+            ora = (ora << 5) | g
+        corpo = dati[7:-110]
+        x, i = 3600, 0
+        while i + 3 <= len(corpo):
+            lungo = corpo[i + 1] * 32 + corpo[i + 2]
+            if corpo[i] == 6:
+                x = 0
+                for g in corpo[i + 3:i + 3 + lungo]:
+                    x = (x << 5) | g
+                break
+            i += 3 + lungo
+        return ora + x if ora > 0 else 0
+    except Exception:
+        return 0
 
 
 def _posti_da_dare(con, e, tg_id: int):
@@ -116737,10 +116779,10 @@ def _posti_da_dare(con, e, tg_id: int):
         return None
     tenuti = con.execute(
         "SELECT COUNT(DISTINCT tg_id) FROM estrazioni_pagamenti WHERE "
-        "estrazione_id=? AND stato='chiesta' AND creato>? AND tg_id<>? "
-        "AND tg_id NOT IN (SELECT tg_id FROM estrazioni_partecipanti "
-        "WHERE estrazione_id=?)",
-        (e["id"], int(time.time()) - ESTRAZIONE_POSTO_TENUTO_S, tg_id,
+        f"estrazione_id=? AND stato='chiesta' AND {_SCADE_POSTO}>? "
+        "AND tg_id<>? AND tg_id NOT IN (SELECT tg_id FROM "
+        "estrazioni_partecipanti WHERE estrazione_id=?)",
+        (e["id"], int(time.time()) - ESTRAZIONE_POSTO_MARGINE_S, tg_id,
          e["id"])).fetchone()[0]
     return max(0, liberi - tenuti)
 
@@ -116761,11 +116803,12 @@ async def _rivedi_posti_scaduti(e, tg_id: int) -> None:
         scadute = con.execute(
             "SELECT id, verify, payment_hash FROM estrazioni_pagamenti "
             "WHERE estrazione_id=? AND stato='chiesta' AND verify<>'' "
-            "AND creato<=? AND creato>? AND tg_id<>? AND tg_id NOT IN "
-            "(SELECT tg_id FROM estrazioni_partecipanti WHERE "
+            f"AND {_SCADE_POSTO}<=? AND creato>? AND tg_id<>? AND tg_id "
+            "NOT IN (SELECT tg_id FROM estrazioni_partecipanti WHERE "
             "estrazione_id=?) ORDER BY id DESC LIMIT 20",
-            (e["id"], adesso - ESTRAZIONE_POSTO_TENUTO_S, adesso - 86400,
-             tg_id, e["id"])).fetchall()
+            (e["id"], adesso - ESTRAZIONE_POSTO_MARGINE_S,
+             adesso - 2 * ESTRAZIONE_FATTURA_MAX_S, tg_id,
+             e["id"])).fetchall()
         da_dare = _posti_da_dare(con, e, tg_id)
     finally:
         con.close()
@@ -116777,6 +116820,15 @@ async def _rivedi_posti_scaduti(e, tg_id: int) -> None:
             await _racconta_biglietto_fuori_tempo(esito)
             if esito.get("completa"):
                 asyncio.create_task(chiudi_estrazione_completa(e["id"]))
+
+
+def _posti_liberi_di(e):
+    """`_posti_liberi` con la sua connessione (None = senza tetto)."""
+    con = db()
+    try:
+        return _posti_liberi(con, e)
+    finally:
+        con.close()
 
 
 def _posti_liberi(con, e):
@@ -117191,8 +117243,10 @@ async def partecipa_estrazione(req: Request, x_tg_init_data: str = Header(""),
     # Nessun await fra il conto e l'iscrizione qui sotto: nel server
     # mono-processo il posto non lo prendono in due.
     if prezzo and not gia and _posti_liberi(con, e) is not None:
-        # le fatture scadute ma forse pagate, prima di promettere il posto
+        # le fatture scadute ma forse pagate, prima di promettere il posto;
+        # il freno PRIMA delle domande a LUD-21 (fino a venti per tocco)
         con.close()
+        _frena("estrazione_biglietto_guarda", user["id"])
         await _rivedi_posti_scaduti(e, user["id"])
         con = db()
     if not gia and _posti_liberi(con, e) == 0:
@@ -117241,18 +117295,21 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
     if (_campo(e, "minimo_biglietti", 0) or 0) > 0:
         return await _fattura_biglietto_hold(e, tg_id, prezzo)
     con = db()
-    # LA STESSA FATTURA A CHI RIPREME entro dieci minuti: due fatture
-    # vive sarebbero due pagamenti possibili per un biglietto solo
+    # LA STESSA FATTURA A CHI RIPREME finche' e' viva (con un minuto per
+    # pagarla): due fatture vive sarebbero due pagamenti possibili per un
+    # biglietto solo
     vecchia = con.execute(
-        "SELECT id, bolt11, sats FROM estrazioni_pagamenti WHERE "
-        "estrazione_id=? AND tg_id=? AND stato='chiesta' AND creato>? "
-        "ORDER BY id DESC LIMIT 1",
-        (e["id"], tg_id, int(time.time()) - 600)).fetchone()
+        f"SELECT id, bolt11, sats, {_SCADE_POSTO} AS fine FROM "
+        "estrazioni_pagamenti WHERE estrazione_id=? AND tg_id=? AND "
+        f"stato='chiesta' AND {_SCADE_POSTO}>? ORDER BY id DESC LIMIT 1",
+        (e["id"], tg_id, int(time.time()) + ESTRAZIONE_POSTO_MARGINE_S)
+    ).fetchone()
     if vecchia and vecchia["sats"] == prezzo:
         con.close()
-        return {"ok": True, "da_pagare": {"id": vecchia["id"],
-                                          "invoice": vecchia["bolt11"],
-                                          "sats": prezzo}}
+        return {"ok": True, "da_pagare": {
+            "id": vecchia["id"], "invoice": vecchia["bolt11"],
+            "sats": prezzo,
+            "scade_tra": max(0, vecchia["fine"] - int(time.time()))}}
     # ...E NIENTE FATTURA NUOVA SE UNA VECCHIA E' GIA' PAGATA (2 dic 2026,
     # revisione autonoma del lotto): chi ha pagato e chiuso il foglio
     # prima che il battito lo vedesse, e torna dopo i dieci minuti, sennò
@@ -117294,6 +117351,18 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
                                  "fattura che possiamo controllare: riprova "
                                  "più tardi")
     ph = zap_leggi_bolt11(bolt11).get("payment_hash") or ""
+    adesso = int(time.time())
+    scade = _bolt11_scadenza(bolt11) or adesso + 3600
+    if scade <= adesso + ESTRAZIONE_POSTO_MARGINE_S:
+        raise HTTPException(400, "Il wallet di chi regala ci ha dato una "
+                                 "fattura già scaduta: riprova più tardi")
+    if (_posti_liberi_di(e) is not None
+            and scade - adesso > ESTRAZIONE_FATTURA_MAX_S):
+        # su una lista a N un posto tenuto per piu' di un giorno ferma
+        # tutti gli altri: quella fattura non si da'
+        raise HTTPException(400, "Il wallet di chi regala dà fatture che "
+                                 "durano più di un giorno: con un numero di "
+                                 "partecipanti non si possono usare")
     con = db()
     # IL RICONTROLLO DOPO LA RETE (3 dic 2026, revisione della promozione):
     # il conto dei posti di `partecipa_estrazione` e' di PRIMA di due
@@ -117308,11 +117377,11 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
                       "estrazione_id=? AND tg_id=?",
                       (e["id"], tg_id)).fetchone() if e else None
     doppia = con.execute(
-        "SELECT id, bolt11, sats FROM estrazioni_pagamenti WHERE "
-        "estrazione_id=? AND tg_id=? AND stato='chiesta' AND creato>? "
-        "ORDER BY id DESC LIMIT 1",
+        f"SELECT id, bolt11, sats, {_SCADE_POSTO} AS fine FROM "
+        "estrazioni_pagamenti WHERE estrazione_id=? AND tg_id=? AND "
+        f"stato='chiesta' AND {_SCADE_POSTO}>? ORDER BY id DESC LIMIT 1",
         (e["id"] if e else 0, tg_id,
-         int(time.time()) - ESTRAZIONE_POSTO_TENUTO_S)).fetchone()
+         int(time.time()) + ESTRAZIONE_POSTO_MARGINE_S)).fetchone()
     no = ""
     if (not e or e["stato"] != "aperta" or e["chiude_il"] <= time.time()
             or gia):
@@ -117321,9 +117390,9 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
     elif doppia and doppia["sats"] == prezzo:
         # due tocchi suoi insieme: la stessa fattura, mai due
         con.close()
-        return {"ok": True, "da_pagare": {"id": doppia["id"],
-                                          "invoice": doppia["bolt11"],
-                                          "sats": prezzo}}
+        return {"ok": True, "da_pagare": {
+            "id": doppia["id"], "invoice": doppia["bolt11"], "sats": prezzo,
+            "scade_tra": max(0, doppia["fine"] - int(time.time()))}}
     elif _posti_liberi(con, e) == 0:
         no = ("La lista è al completo: fra poco il blocco Bitcoin sceglie "
               "il vincitore")
@@ -117335,10 +117404,10 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
         raise HTTPException(400, no)
     cur = con.execute(
         "INSERT INTO estrazioni_pagamenti(estrazione_id, tg_id, sats, "
-        "bolt11, payment_hash, verify, stato, creato) "
-        "VALUES(?,?,?,?,?,?,'chiesta',?)",
+        "bolt11, payment_hash, verify, stato, creato, scade) "
+        "VALUES(?,?,?,?,?,?,'chiesta',?,?)",
         (e["id"], tg_id, prezzo, bolt11, ph, extra["verify"],
-         int(time.time())))
+         int(time.time()), scade))
     con.commit()
     pid = cur.lastrowid
     con.close()
@@ -117346,7 +117415,9 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
     print(f"🎟 Biglietto chiesto: estrazione #{e['id']}, {_fmt_sats(prezzo)} sats "
           f"(riga {pid})", flush=True)
     return {"ok": True, "da_pagare": {"id": pid, "invoice": bolt11,
-                                      "sats": prezzo}}
+                                      "sats": prezzo,
+                                      "scade_tra": max(0, scade - int(
+                                          time.time()))}}
 
 
 def _biglietto_pagato(pagamento_id: int) -> dict:
@@ -118385,6 +118456,9 @@ async def chiudi_estrazione_completa(estrazione_id: int):
         cima = await _estrazione_mempool("/blocks/tip/height")
         if not (cima and cima.isdigit()):
             return
+        # l'ultima occhiata alle fatture in volo, come al giro (3 dic 2026,
+        # seconda revisione): chi ha pagato ad app chiusa lo sa adesso
+        await _guarda_biglietti_in_volo(estrazione_id)
         esito = _congela_estrazione(estrazione_id, int(cima) + 1)
         if esito and esito.get("racconto"):
             await _racconta_estrazione(esito)

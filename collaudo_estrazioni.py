@@ -1487,8 +1487,9 @@ def primo_dei_due_a_pagamento(SRV):
     fv = compra(7004)["da_pagare"]
     # la fattura di 7004 invecchia oltre il posto tenuto: il posto torna
     con = _db()
-    con.execute("UPDATE estrazioni_pagamenti SET creato=creato-? WHERE id=?",
-                (SRV.ESTRAZIONE_POSTO_TENUTO_S + 60, fv["id"]))
+    con.execute("UPDATE estrazioni_pagamenti SET creato=creato-?, scade=? "
+                "WHERE id=?", (SRV.ESTRAZIONE_POSTO_TENUTO_S + 60,
+                               int(time.time()) - 120, fv["id"]))
     con.commit()
     con.close()
     fn = compra(7005)["da_pagare"]
@@ -1558,8 +1559,11 @@ def revisione_posti(SRV, fattura, lud21, pagate, persona_ok):
 
     def invecchia(pid):
         con = _db()
-        con.execute("UPDATE estrazioni_pagamenti SET creato=creato-? WHERE "
-                    "id=?", (SRV.ESTRAZIONE_POSTO_TENUTO_S + 60, pid))
+        # la fattura e' SCADUTA davvero (dal 3 dic 2026 il posto dura
+        # quanto la fattura, non dieci minuti)
+        con.execute("UPDATE estrazioni_pagamenti SET creato=creato-?, "
+                    "scade=? WHERE id=?", (SRV.ESTRAZIONE_POSTO_TENUTO_S + 60,
+                                           int(time.time()) - 120, pid))
         con.commit()
         con.close()
 
@@ -1645,7 +1649,131 @@ def revisione_posti(SRV, fattura, lud21, pagate, persona_ok):
           (_db().execute("SELECT stato FROM estrazioni_pagamenti WHERE id=?",
                          (fd["id"],)).fetchone()[0],
            any("posti erano finiti" in t for t in detti_a(7107))))
+    posto_fino_alla_scadenza(SRV, fattura, lud21, pagate, persona_ok, nuova,
+                             compra, esito, numeri)
     SRV._estrazione_mempool = vero_mempool
+
+
+def bolt11_finta(quando, x=None):
+    """Una bolt11 da leggere (non da pagare): l'ora, il payment hash e,
+    se c'e', il campo `x`; firma e checksum a zero."""
+    cs = banco.SRV.CHARSET_BECH32
+
+    def gruppi(n, quanti):
+        return [(n >> (5 * (quanti - 1 - i))) & 31 for i in range(quanti)]
+    dati = gruppi(quando, 7) + [1, 1, 20] + [3] * 52
+    if x is not None:
+        lx = max(1, (x.bit_length() + 4) // 5)
+        dati += [6, lx // 32, lx % 32] + gruppi(x, lx)
+    dati += [0] * 110
+    return "lnbc3u1" + "".join(cs[g] for g in dati)
+
+
+def posto_fino_alla_scadenza(SRV, fattura, lud21, pagate, persona_ok, nuova,
+                             compra, esito, numeri):
+    """IL POSTO DURA QUANTO LA FATTURA (3 dic 2026, seconda revisione della
+    promozione): niente piu' dieci minuti fissi contro una fattura che
+    vive un'ora; una fattura di piu' di un giorno non si da' a una lista
+    a N; la chiusura a lista piena guarda i biglietti in volo."""
+    print("\n[il posto dura quanto la fattura]")
+    adesso = int(time.time())
+    prova("la scadenza di una bolt11: l'ora piu' il campo x", adesso + 7200,
+          SRV._bolt11_scadenza(bolt11_finta(adesso, 7200)))
+    prova("...senza campo x vale un'ora (BOLT 11)", adesso + 3600,
+          SRV._bolt11_scadenza(bolt11_finta(adesso)))
+    prova("...e una che non si legge e' 0", 0,
+          SRV._bolt11_scadenza("lnbcprimo1x300"))
+    for tg in range(7201, 7206):
+        persona_ok(tg, f"Scade{tg}")
+
+    # IL CASO DELLA REVISIONE: A chiede (fattura di un'ora) e non paga;
+    # all'undicesimo minuto B non riceve una fattura per lo stesso posto
+    aid, eid = nuova("Orologio della scadenza")
+    fa = compra(aid, 7201)["da_pagare"]
+    prova("la fattura dice al foglio quanto vive (un'ora)", True,
+          3500 < fa.get("scade_tra", 0) <= 3600)
+    con = _db()
+    con.execute("UPDATE estrazioni_pagamenti SET creato=creato-660 WHERE "
+                "id=?", (fa["id"],))
+    con.commit()
+    con.close()
+    no = (banco.come(7202), errore(SRV.partecipa_estrazione, None, "x", "",
+                                   corpo={"annuncio": aid}))[1]
+    prova("all'undicesimo minuto il posto e' ancora di chi ha la fattura "
+          "viva: niente fattura a un altro", (400, True),
+          (no and no[0], bool(no) and "stanno pagando" in no[1]))
+    prova("...chi ripreme riceve la STESSA fattura anche dopo dieci minuti",
+          fa["id"], compra(aid, 7201)["da_pagare"]["id"])
+    pagate.add("h-" + fa["invoice"])
+    prova("...e pagando al dodicesimo prende il posto", ("pagata", 2),
+          (lambda v: (v["stato"], (v["estrazione"].get("mio") or {})
+                      .get("numero")))(esito(7201, fa["id"])))
+
+    # una fattura di piu' di un giorno, su una lista a N, non si da'
+    aid, eid = nuova("Bussola della scadenza")
+
+    async def fattura_lunga(ln, sats, extra=None):
+        if extra is not None:
+            extra["verify"] = "https://wallet.example/verify/lunga"
+        return bolt11_finta(int(time.time()), 2 * 86400)
+    SRV.invoice_da_ln_address = fattura_lunga
+    no = (banco.come(7203), errore(SRV.partecipa_estrazione, None, "x", "",
+                                   corpo={"annuncio": aid}))[1]
+    SRV.invoice_da_ln_address = fattura
+    prova("una fattura di due giorni su una lista a N: no, e nessun posto "
+          "tenuto", (400, True, 0),
+          (no and no[0], bool(no) and "più di un giorno" in no[1],
+           _db().execute("SELECT COUNT(*) FROM estrazioni_pagamenti WHERE "
+                         "estrazione_id=?", (eid,)).fetchone()[0]))
+
+    # il freno viene PRIMA delle domande a LUD-21 del «Partecipo»
+    aid, eid = nuova("Lente della scadenza")
+    fz = compra(aid, 7203)["da_pagare"]
+    con = _db()
+    con.execute("UPDATE estrazioni_pagamenti SET scade=? WHERE id=?",
+                (int(time.time()) - 120, fz["id"]))
+    con.commit()
+    con.close()
+    domande = {"n": 0}
+
+    async def lud21_contato(verify, ph):
+        domande["n"] += 1
+        return await lud21(verify, ph)
+    SRV.mancia_verifica_lud21 = lud21_contato
+    vero_freno = SRV.FRENI["estrazione_biglietto_guarda"]
+    SRV.FRENI["estrazione_biglietto_guarda"] = (0, 3600)
+    no = (banco.come(7202), errore(SRV.partecipa_estrazione, None, "x", "",
+                                   corpo={"annuncio": aid}))[1]
+    SRV.FRENI["estrazione_biglietto_guarda"] = vero_freno
+    SRV.mancia_verifica_lud21 = lud21
+    prova("a freno vuoto il «Partecipo» si ferma PRIMA di chiedere a LUD-21",
+          (429, 0), (no and no[0], domande["n"]))
+
+    # la chiusura a lista piena guarda i biglietti in volo
+    aid, eid = nuova("Mappa della scadenza")
+    fv = compra(aid, 7204)["da_pagare"]
+    con = _db()
+    # l'ultimo posto lo prende uno entrato col tocco (la fattura di 7204
+    # e' ancora viva: e' il caso raro, ma la chiusura deve vederla)
+    con.execute("INSERT INTO estrazioni_partecipanti(estrazione_id, tg_id, "
+                "numero, biglietto, entrato) VALUES(?,7205,2,'ULT2',?)",
+                (eid, int(time.time())))
+    con.commit()
+    con.close()
+    pagate.add("h-" + fv["invoice"])
+
+    async def cima(percorso, *a, **k):
+        return "900000" if percorso == "/blocks/tip/height" else None
+    SRV._estrazione_mempool = cima
+    banco.DETTO.clear()
+    asyncio.run(SRV.chiudi_estrazione_completa(eid))
+    prova("la chiusura a lista piena guarda le fatture in volo: chi ha "
+          "pagato ad app chiusa e' «fuori tempo» e lo sa",
+          ("fuori_tempo", True, "attesa_blocco"),
+          (_db().execute("SELECT stato FROM estrazioni_pagamenti WHERE id=?",
+                         (fv["id"],)).fetchone()[0],
+           any("posti erano finiti" in t for t in detti_a(7204)),
+           riga(eid)["stato"]))
 
 
 def escludi_vincitore(SRV):

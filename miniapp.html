@@ -63450,14 +63450,18 @@ function fineBiglietto(p, d){
       ? `🎟 Sei dentro col numero ${mio ? mio.numero : ''}: il pagamento resta in sospeso finché non si arriva al minimo`
       : `🎟 Pagato! Sei dentro: numero ${mio ? mio.numero : ''}`, 6000);
   } else {
-    toast('Il pagamento è arrivato a estrazione già chiusa: ti scrive l\'assistenza', 7000);
+    toast('Il pagamento è arrivato quando i posti erano finiti o l\'estrazione era chiusa: ti scrive l\'assistenza', 7000);
   }
   caricaEstrazione(p.annuncio);
 }
 async function apriPagaBiglietto(dati, id){
   haptic();
+  /* IL FOGLIO DURA QUANTO IL POSTO (3 dic 2026): il server dice fra
+     quanti secondi la fattura scade (`scade_tra`, relativo: l'orologio
+     del telefono non conta); li' il foglio si chiude da solo */
   const p = {id: dati.id, invoice: dati.invoice, sats: dati.sats, annuncio: id,
-             hold: !!dati.hold};
+             hold: !!dati.hold,
+             fine: dati.scade_tra > 0 ? Date.now() + dati.scade_tra * 1000 : 0};
   estrPagamento = p;
   fermaBattitoBiglietto();
   /* col minimo (3 dic 2026) la fattura e' una hold di Barattolo: i sats
@@ -63476,7 +63480,15 @@ async function apriPagaBiglietto(dati, id){
       fermaBattitoBiglietto(); return;
     }
     const d = await esitoBiglietto(p, {}).catch(()=>({}));
-    if (d.stato === 'pagata' || d.stato === 'tenuta' || d.stato === 'fuori_tempo') fineBiglietto(p, d);
+    if (d.stato === 'pagata' || d.stato === 'tenuta' || d.stato === 'fuori_tempo') { fineBiglietto(p, d); return; }
+    /* fattura scaduta e non pagata: il posto non e' piu' suo, il QR via */
+    if (p.fine && Date.now() >= p.fine && estrPagamento === p) {
+      fermaBattitoBiglietto();
+      estrPagamento = null;
+      if (el('estrPagaSheet').classList.contains('open')) navIndietro();
+      toast('La fattura è scaduta e il posto è tornato libero: se vuoi ancora il biglietto premi di nuovo «Partecipo»', 7000);
+      caricaEstrazione(p.annuncio);
+    }
   }, MANCIA_BATTITO_MS);
   /* la hold non si chiude subito: il wallet collegato la manda e basta,
      senza aspettare la risposta (arriverebbe solo al minimo). Lo stato
