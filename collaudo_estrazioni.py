@@ -943,6 +943,7 @@ def main():
     a_n_partecipanti(SRV)
     premio_da_vendi(SRV)
     primo_dei_due_a_pagamento(SRV)
+    escludi_vincitore(SRV)
 
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
@@ -1196,7 +1197,8 @@ def premio_da_vendi(SRV):
             "consegna": "spedizione", "spedizione_sats": 0,
             "condizione": "nuovo", "zona": ""}
     palio = {"modo": "inviti", "chi": "telegram", "quando": "numero",
-             "partecipanti": 100, "regolamento": "un solo vincitore"}
+             "partecipanti": 100, "regolamento": "un solo vincitore",
+             "escludi_vincitore": True}
 
     def pubblica(corpo, chi=222):
         SRV.verifica_utente = lambda *a, **k: {
@@ -1236,10 +1238,10 @@ def premio_da_vendi(SRV):
           (r.get("palio"), r.get("id", 0) > 0))
     e = _db().execute("SELECT * FROM estrazioni WHERE annuncio_id=?",
                       (r["id"],)).fetchone()
-    prova("...con le scelte di chi regala", ("inviti", 100, 1,
-                                              "un solo vincitore", "aperta"),
+    prova("...con le scelte di chi regala (anche la spunta «escludi chi ha "
+          "vinto»)", ("inviti", 100, 1, "un solo vincitore", "aperta", 1),
           (e["modo"], e["chiude_a"], e["senza_data"], e["regolamento"],
-           e["stato"]))
+           e["stato"], e["escludi_vincitore"]))
     banco.come(111)
     prova("...e non si compra: si vince", True,
           r["id"] in SRV._annunci_in_palio([r["id"]]))
@@ -1273,7 +1275,8 @@ def premio_da_vendi(SRV):
     e = _db().execute("SELECT * FROM estrazioni WHERE annuncio_id=?",
                       (rid,)).fetchone()
     prova("approvato: l'estrazione si apre con le scelte di allora",
-          (True, "aperta", 30), (ok, e and e["stato"], e and e["chiude_a"]))
+          (True, "aperta", 30, 1), (ok, e and e["stato"], e and e["chiude_a"],
+                                    e and e["escludi_vincitore"]))
     prova("...la riga in attesa se ne va, e chi regala lo sa", (0, True),
           (_db().execute("SELECT COUNT(*) FROM estrazioni_attese WHERE "
                          "annuncio_id=?", (rid,)).fetchone()[0],
@@ -1643,6 +1646,104 @@ def revisione_posti(SRV, fattura, lud21, pagate, persona_ok):
                          (fd["id"],)).fetchone()[0],
            any("posti erano finiti" in t for t in detti_a(7107))))
     SRV._estrazione_mempool = vero_mempool
+
+
+def escludi_vincitore(SRV):
+    """«ESCLUDI CHI HA VINTO LA MIA ESTRAZIONE PRECEDENTE» (3 dic 2026, Jj
+    via Andrea): spenta di serie; accesa, chi ha vinto l'ultima estratta
+    dello stesso organizzatore non riceve il biglietto e lo sa — al
+    «Partecipo» un no con la frase, coi «miei invitati» un avviso del bot
+    una volta. A leva spenta la spunta non vale."""
+    print("\n[escludi chi ha vinto la precedente]")
+    SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
+    jj = 8000
+    persona(jj, "JjRegala", "jj_mese")
+    adesso = int(time.time())
+    con = _db()
+    for tg in (8001, 8002, 8003, 8004):
+        con.execute("INSERT OR REPLACE INTO utenti(tg_id, nome, username, "
+                    "negozio, registrato) VALUES(?,?,?,?,?)",
+                    (tg, f"Inv{tg}", "", f"neg{tg}", adesso))
+        con.execute("INSERT INTO inviti(invitato, invitante, creato, via) "
+                    "VALUES(?, ?, ?, 'link')", (tg, jj, adesso - 86400 + tg))
+    con.commit()
+    con.close()
+    prova("la spunta e' spenta di serie", False,
+          SRV.opzioni_estrazione({"modo": "inviti", "giorni": 3}
+                                 )["escludi_vincitore"])
+    prova("...e accesa se chi regala la tocca", True,
+          SRV.opzioni_estrazione({"modo": "inviti", "giorni": 3,
+                                  "escludi_vincitore": True}
+                                 )["escludi_vincitore"])
+    # il mese scorso: un'estrazione di Jj vinta da 8001
+    vecchia = apri(annuncio("Premio di novembre", venditore=jj),
+                   {"modo": "inviti", "giorni": 3}, chi=jj)["estrazione"]
+    con = _db()
+    con.execute("UPDATE estrazioni SET stato='estratta', vincitore_id=8001, "
+                "vincitore_numero=1 WHERE id=?", (vecchia["id"],))
+    # un'altra, piu' recente ma di un ALTRO organizzatore: non conta
+    con.commit()
+    con.close()
+    altra = apri(annuncio("Premio di un altro"), {"modo": "inviti",
+                                                  "giorni": 3})["estrazione"]
+    con = _db()
+    con.execute("UPDATE estrazioni SET stato='estratta', vincitore_id=8002, "
+                "vincitore_numero=1 WHERE id=?", (altra["id"],))
+    con.commit()
+    con.close()
+
+    def iscritti(eid):
+        return {r[0] for r in _db().execute(
+            "SELECT tg_id FROM estrazioni_partecipanti WHERE "
+            "estrazione_id=?", (eid,))}
+    # dicembre, coi miei invitati e la spunta
+    dic = apri(annuncio("Premio di dicembre", venditore=jj),
+               {"modo": "inviti", "giorni": 3, "escludi_vincitore": True},
+               chi=jj)["estrazione"]
+    banco.DETTO.clear()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("coi miei invitati chi ha vinto a novembre resta fuori, gli altri "
+          "entrano (anche chi ha vinto da un altro)", {8002, 8003, 8004},
+          iscritti(dic["id"]))
+    prova("...e il bot gli dice perche'", True, any(
+        "stavolta non puoi partecipare" in t for t in detti_a(8001)))
+    banco.DETTO.clear()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("l'avviso all'escluso parte una volta sola", [], detti_a(8001))
+    prova("la scheda lo dice a tutti", True,
+          vista(riga(dic["id"])["annuncio_id"], 8003)["escludi_vincitore"])
+    # senza la spunta (di serie) entra anche lui
+    dic2 = apri(annuncio("Premio senza spunta", venditore=jj),
+                {"modo": "inviti", "giorni": 3}, chi=jj)["estrazione"]
+    asyncio.run(SRV.giro_estrazioni())
+    prova("senza la spunta entra anche chi ha vinto", True,
+          8001 in iscritti(dic2["id"]))
+    # col link: al «Partecipo» un no con la frase
+    pal = annuncio("Premio col link", venditore=jj)
+    el = apri(pal, {"modo": "link", "giorni": 3, "escludi_vincitore": True},
+              chi=jj)["estrazione"]
+    no = (banco.come(8001), errore(SRV.partecipa_estrazione, None, "x", "",
+                                   corpo={"annuncio": pal}))[1]
+    prova("col link chi ha vinto preme «Partecipo» e legge che stavolta no",
+          (400, True), (no and no[0], bool(no) and
+                        "stavolta non puoi partecipare" in no[1]))
+    prova("...la sua scheda glielo dice gia'", True,
+          "stavolta" in (vista(pal, 8001).get("escluso") or ""))
+    banco.come(8002)
+    prova("...e un altro entra", True, bool(banco.chiama(
+        SRV.partecipa_estrazione, None, "x", "",
+        corpo={"annuncio": pal}).get("ok")))
+    # LA LEVA SPENTA: la spunta non vale piu'
+    SRV.ESTRAZIONI_ESCLUDI_VINCITORE = False
+    banco.come(8001)
+    prova("a leva spenta la spunta non vale: chi ha vinto entra", True,
+          bool(banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                            corpo={"annuncio": pal}).get("ok")))
+    prova("...e una nuova non la registra nemmeno", 0, riga(apri(
+        annuncio("Premio a leva spenta", venditore=jj),
+        {"modo": "link", "giorni": 3, "escludi_vincitore": True},
+        chi=jj)["estrazione"]["id"])["escludi_vincitore"])
+    SRV.ESTRAZIONI_ESCLUDI_VINCITORE = True
 
 
 if __name__ == "__main__":

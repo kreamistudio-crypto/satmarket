@@ -1060,6 +1060,10 @@ ESTRAZIONE_BIGLIETTO_MAX_SATS = 100_000
 # a link). Accesa di serie; False toglie il riquadro e il filtro (le
 # estrazioni restano sotto gli annunci, col loro «Partecipo»).
 ESTRAZIONI_IN_HOME = True
+# «Escludi chi ha vinto la mia estrazione precedente» (3 dic 2026): la
+# spunta nel foglio dell'estrazione, SPENTA di serie per chi regala. La
+# leva e' accesa di serie; False toglie la spunta e la regola non vale piu'.
+ESTRAZIONI_ESCLUDI_VINCITORE = True
 # IL CAMBIO LIBERO (27 ott 2026, cantiere cambio-libero, decisione di
 # Andrea): dalla pagina «Cambio» chi passa il cancello cambia i SUOI sats
 # senza un ordine di mezzo — Lightning -> il suo indirizzo bitcoin (e,

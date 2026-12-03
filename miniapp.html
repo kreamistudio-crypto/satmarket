@@ -20099,6 +20099,13 @@ document.getElementById('cartello')?.remove();</script>
         <button type="button" data-chi="tutti" onclick="estrScegliChi('tutti')">🌐 Tutti</button>
       </div>
       <div id="estrChiNota" style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px"></div>
+      <!-- ESCLUDI CHI HA VINTO LA PRECEDENTE (3 dic 2026, Jj via Andrea:
+           «metti l'opzione escludi chi ha già vinto il mese prima», «deve
+           essere un'opzione, non di default»): spenta di serie, e solo a
+           leva accesa (`estrazioni_escludi` della busta) -->
+      <div class="field" id="estrEscludiRiga" hidden>
+        <label class="cons-riga"><input type="checkbox" id="estrEscludi"> <span><span class="cons-ico" aria-hidden="true">🚫</span>Escludi chi ha vinto la mia estrazione precedente<span class="cons-sub">Chi ha vinto la tua ultima estrazione stavolta non partecipa, e glielo diciamo</span></span></label>
+      </div>
     </div>
     <!-- QUANDO SI ESTRAE (3 dic 2026, Jj via Andrea: «arrivati a 100
          parte l'estrazione»): la data com'era, il numero di partecipanti
@@ -23287,6 +23294,7 @@ async function loadListings(anonimo){
   if (j.tg_miniapp !== undefined) tgMiniappLink = String(j.tg_miniapp || '');
   /* il biglietto a pagamento delle estrazioni (30 nov 2026), a leva */
   if (j.estrazioni_biglietto !== undefined) estrBigliettoAcceso = !!j.estrazioni_biglietto;
+  if (j.estrazioni_escludi !== undefined) estrEscludiAcceso = !!j.estrazioni_escludi;
   /* L'indirizzo del servizio nascosto, per chi lo vuole COPIARE: il
      giudice suOnion() dice se ci siamo dentro, questo dice QUAL E'.
      Senza (server di ieri, o ONION_HOST vuoto) il cassetto e il
@@ -62960,6 +62968,8 @@ function aggiornaPalioCta(id){
   if (el('view-dettaglio')?.classList.contains('active')) aggiornaBarraCompra('dettaglio');
 }
 let estrBigliettoAcceso = false, estrPagamento = null, estrPagaBattito = null;
+/* la spunta «Escludi chi ha vinto la mia estrazione precedente» (3 dic 2026) */
+let estrEscludiAcceso = false;
 const ESTR_MODO_NOTA = {
   link: 'Ti diamo un link solo per questa estrazione: partecipa chi lo apre e preme «Partecipo», già iscritto o nuovo. Chi è nuovo diventa anche tuo invitato.',
   /* (3 dic 2026) Jj ha scelto gli invitati e ha cercato il «Partecipo»
@@ -63003,7 +63013,8 @@ function estrScelte(){
   return {modo: estrModo, chi: estrChi, quando: estrQuandoScelto,
           ...(estrQuandoScelto === 'numero' ? {} : {giorni: g}),
           ...(estrQuandoScelto === 'data' ? {} : {partecipanti: n}),
-          regolamento: el('estrRegole').value.trim()};
+          regolamento: el('estrRegole').value.trim(),
+          ...(estrEscludiAcceso && el('estrEscludi').checked ? {escludi_vincitore: true} : {})};
 }
 /* il no del passo «quando», detto prima del viaggio ('' = va bene) */
 function estrNoQuando(sc){
@@ -63031,6 +63042,7 @@ function estrRiepilogo(){
   el('estrRiepilogo').innerHTML =
     (titolo ? `<div>🎁 <b>${esc(titolo)}</b></div>` : '')
     + `<div>👥 Partecipa ${chi}.</div>`
+    + (sc.escludi_vincitore ? `<div>🚫 Chi ha vinto la tua estrazione precedente stavolta non partecipa.</div>` : '')
     + `<div>⏱ Si estrae ${estrQuandoRiga(sc)}.</div>`
     + ((b => b.prezzo_sats > 0
         ? `<div>🎟 Biglietto: <b>${fmt(b.prezzo_sats)}</b> sats`
@@ -63083,6 +63095,8 @@ function estrAzzera(){
   el('estrRegole').value = '';
   el('estrPrezzo').value = '0';
   el('estrMinimo').value = '0';
+  el('estrEscludi').checked = false;
+  el('estrEscludiRiga').hidden = !estrEscludiAcceso;
   estrScegliQuando('data');
 }
 /* CHI PUO' PARTECIPARE (30 nov 2026): la scelta di chi regala, con il
@@ -63225,6 +63239,7 @@ function htmlEstrazione(e, id){
       ${e.minimo > 0 ? `<div style="margin-top:6px">${e.minimo_raggiunto
           ? `✅ Raggiunto il minimo di <b>${e.minimo}</b> biglietti: si fa.`
           : `⏳ Si fa solo se entro il ${estrQuando(e.minimo_entro)} si arriva a <b>${e.minimo}</b> biglietti. Fino ad allora il pagamento resta in sospeso nel wallet di chi partecipa, e se non si arriva torna da solo, senza costi.`}</div>` : ''}
+      ${e.escludi_vincitore ? `<div style="margin-top:6px">🚫 Chi ha vinto l'estrazione precedente di chi regala stavolta non partecipa.</div>` : ''}
       ${regole}${mio}${partecipa}${mia}${prova}`;
   }
   if (e.stato === 'attesa_blocco') {

@@ -61094,6 +61094,7 @@ LEVE_NEL_LIBRO = {
     "POST_CERCO_CANALI": "«Cerco», chiedere una cosa che non trovi",
     "RICHIESTA_PUNTI": "«Chiedi al venditore se spedisce con InPost o Poste»",
     "ESTRAZIONI_IN_HOME": "c'è il riquadro «🎁 In palio»",
+    "ESTRAZIONI_ESCLUDI_VINCITORE": "Escludi chi ha vinto la mia estrazione precedente",
     "MANCIA_ATTIVA": "La mancia al venditore",
     "RACCOLTE_ATTIVE": "Le raccolte fondi in sats",
     "RACCOLTA_GARANTITA_ATTIVA": "«🛡️ Sostieni con garanzia»",
@@ -210105,9 +210106,10 @@ def prove_premio_da_vendi():
            "collaudo_estrazioni.py" in open("ci/compila.txt", encoding="utf-8").read()))
     js = ("const fmt = n => String(n).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.');\n"
           "const campi = {estrPartecipanti: {value: '100'}, estrGiorni: {value: '30'},"
-          " estrRegole: {value: ' un vincitore '}};\n"
+          " estrRegole: {value: ' un vincitore '}, estrEscludi: {checked: true}};\n"
           "const el = id => campi[id];\n"
           "let estrModo = 'inviti', estrChi = 'telegram', estrQuandoScelto = 'numero';\n"
+          "let estrEscludiAcceso = false;\n"
           + pezzo_js(mini, "function estrScelte(", "\n}\n") + "\n}\n"
           + pezzo_js(mini, "function estrNoQuando(", "\n}\n") + "\n}\n"
           + pezzo_js(mini, "function estrQuandoRiga(", "\n}\n") + "\n}\n"
@@ -210120,11 +210122,18 @@ def prove_premio_da_vendi():
           "campi.estrPartecipanti.value = '50'; campi.estrGiorni.value = '61';"
           " f.noGiorni = estrNoQuando(estrScelte());\n"
           "estrQuandoScelto = 'numero'; f.numeroIgnoraGiorni = estrNoQuando(estrScelte());\n"
+          "f.escludiSpenta = estrScelte().escludi_vincitore;\n"
+          "estrEscludiAcceso = true; f.escludiAccesa = estrScelte().escludi_vincitore;\n"
+          "campi.estrEscludi.checked = false; f.escludiNonToccata = estrScelte().escludi_vincitore;\n"
           "console.log(JSON.stringify(f));\n")
     r = _node_banco(js)
     if r is None:
         salta("il foglio a passi in node", "node non c'e'")
         return
+    prova("la spunta «escludi chi ha vinto» viaggia solo a leva accesa e "
+          "toccata (3 dic 2026): spenta di serie", [None, True, None],
+          [r.get("escludiSpenta"), r.get("escludiAccesa"),
+           r.get("escludiNonToccata")])
     prova("«solo a N»: le scelte come le vuole il server, senza giorni",
           {"modo": "inviti", "chi": "telegram", "quando": "numero",
            "partecipanti": 100, "regolamento": "un vincitore"}, r.get("numero"))

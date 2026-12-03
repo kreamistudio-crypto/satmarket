@@ -1144,3 +1144,9 @@ frase: Le card sulla mensola della home adesso si riconoscono: sono scure e al p
 dove: la home, la mensola sotto «Da scoprire»; per chi vende, la scheda dell'annuncio → «Promuovi» → «Mensola» → «La frase della tua card».
 leva: PROMOZIONI_ATTIVE (la frase la scrive l'AI con la chiave del server; senza, una frase di riserva)
 pubblico: sì
+
+## 2026-12-03 · escludi-vincitore
+frase: Fai un'estrazione ogni mese? Ora puoi spuntare «Escludi chi ha vinto la mia estrazione precedente»: chi ha vinto l'ultima stavolta non partecipa, e glielo diciamo noi. Così il premio gira.
+dove: Vendi → «🎁 Mettere in palio», oppure la scheda di un annuncio → «🎁 Apri un'estrazione» → sotto «Con quali account».
+leva: ESTRAZIONI_ESCLUDI_VINCITORE
+pubblico: sì

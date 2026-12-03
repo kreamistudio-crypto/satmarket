@@ -11040,7 +11040,12 @@ def init_db():
                  "avvisi_muti INTEGER DEFAULT 0",
                  "chi TEXT DEFAULT 'telegram'",
                  "chiude_a INTEGER DEFAULT 0",
-                 "senza_data INTEGER DEFAULT 0"):
+                 "senza_data INTEGER DEFAULT 0",
+                 # «ESCLUDI CHI HA VINTO LA MIA ESTRAZIONE PRECEDENTE» (3 dic
+                 # 2026): la spunta di chi regala, e l'avviso (una volta)
+                 # all'invitato escluso
+                 "escludi_vincitore INTEGER DEFAULT 0",
+                 "escluso_avvisato INTEGER DEFAULT 0"):
         try:
             con.execute("ALTER TABLE estrazioni ADD COLUMN " + _col)
         except sqlite3.OperationalError:
@@ -35492,6 +35497,8 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # il biglietto a pagamento delle estrazioni (30 nov 2026): il
         # foglio «Apri un'estrazione» mostra il prezzo solo a leva accesa
         risposta["estrazioni_biglietto"] = bool(ESTRAZIONI_BIGLIETTO_A_PAGAMENTO)
+        # la spunta «Escludi chi ha vinto la mia estrazione precedente»
+        risposta["estrazioni_escludi"] = bool(ESTRAZIONI_ESCLUDI_VINCITORE)
         # LA STANZA DEL LOGIN COL QR (ago 2026): senza questa riga il
         # bottone «Col telefono» non nasce affatto, ed e' voluto — un
         # QR che punta a un relay inventato dal client sarebbe un
@@ -44572,6 +44579,14 @@ def _leve_stato():
                   spento="i biglietti sono solo gratis (accesa di serie "
                          "dal 2 dic 2026; attenzione alle lotterie, DPR "
                          "430/2001)"),
+            _leva("Escludere chi ha vinto l'estrazione precedente",
+                  "ESTRAZIONI_ESCLUDI_VINCITORE",
+                  bool(ESTRAZIONI_ESCLUDI_VINCITORE),
+                  acceso="chi apre un'estrazione trova la spunta «Escludi "
+                         "chi ha vinto la mia estrazione precedente» "
+                         "(spenta di serie)",
+                  spento="niente spunta, e le estrazioni che l'avevano "
+                         "accesa fanno entrare tutti (dal 3 dic 2026)"),
             _leva("Prezzo massimo di un biglietto (sats)",
                   "ESTRAZIONE_BIGLIETTO_MAX_SATS",
                   int(ESTRAZIONE_BIGLIETTO_MAX_SATS)),
@@ -115971,6 +115986,18 @@ try:
     from config import ESTRAZIONI_BIGLIETTO_A_PAGAMENTO
 except ImportError:
     ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = True
+# «ESCLUDI CHI HA VINTO LA MIA ESTRAZIONE PRECEDENTE» (3 dic 2026, Jj via
+# Andrea, che la fa ogni mese coi suoi invitati: «metti l'opzione escludi
+# chi ha già vinto il mese prima», «deve essere un'opzione […] non deve
+# essere di default»). Una spunta SPENTA di serie nel foglio
+# dell'estrazione: accesa, chi ha vinto l'ultima estrazione estratta
+# dello stesso organizzatore non riceve il biglietto, e lo sa (al
+# «Partecipo» un no con la frase; coi «miei invitati» un avviso del bot,
+# una volta). La leva toglie la spunta a tutti (interruttore d'emergenza).
+try:
+    from config import ESTRAZIONI_ESCLUDI_VINCITORE
+except ImportError:
+    ESTRAZIONI_ESCLUDI_VINCITORE = True
 try:
     from config import ESTRAZIONE_BIGLIETTO_MAX_SATS
 except ImportError:
@@ -116179,6 +116206,30 @@ def _iscrivi_estrazione(con, estrazione_id: int, tg_id: int,
                        "tg_id=?", (estrazione_id, tg_id)).fetchone()
 
 
+def _escluso_estrazione(con, e) -> int:
+    """Chi NON riceve il biglietto di quest'estrazione perche' ha vinto la
+    precedente dello stesso organizzatore (0 = nessuno). Solo con la
+    spunta di chi regala e la leva accesa. «La precedente» e' l'ultima
+    ESTRATTA prima di questa (un'annullata o una senza sorteggio non ha
+    un vincitore da lasciare fuori). Si guarda viva, non all'apertura:
+    se la precedente si estrae mentre questa e' gia' aperta, il suo
+    vincitore resta fuori da li' in poi (chi era gia' entrato tiene il
+    suo numero: la lista cresce solo in coda)."""
+    if not ESTRAZIONI_ESCLUDI_VINCITORE or not _campo(e, "escludi_vincitore",
+                                                      0):
+        return 0
+    r = con.execute("SELECT vincitore_id FROM estrazioni WHERE "
+                    "venditore_id=? AND id<? AND stato='estratta' AND "
+                    "vincitore_id<>0 ORDER BY id DESC LIMIT 1",
+                    (e["venditore_id"], e["id"])).fetchone()
+    return int(r["vincitore_id"]) if r else 0
+
+
+MSG_ESTRAZIONE_ESCLUSO = ("Hai vinto l'ultima estrazione di chi regala: "
+                          "stavolta non puoi partecipare, così il premio va "
+                          "a qualcun altro 🙂")
+
+
 def _raccogli_inviti(con, e) -> int:
     """Il modo 'inviti': chi si e' collegato al venditore (tabella
     `inviti`, il giudice di sempre `collega_invito`) prima della chiusura
@@ -116206,6 +116257,10 @@ def _raccogli_inviti(con, e) -> int:
          _ESTRAZIONE_ID_MAX, _chi_estrazione(e), e["id"])).fetchall()
     # a N partecipanti (3 dic 2026): entrano i primi arrivati fino al
     # posto N, e chi si collega dopo resta fuori
+    # chi ha vinto la precedente resta fuori, se chi regala l'ha scelto
+    escluso = _escluso_estrazione(con, e)
+    if escluso:
+        nuovi = [r for r in nuovi if r["invitato"] != escluso]
     liberi = _posti_liberi(con, e)
     if liberi is not None:
         nuovi = nuovi[:liberi]
@@ -116300,7 +116355,10 @@ def opzioni_estrazione(d: dict) -> dict:
                                  f"{ESTRAZIONE_REGOLAMENTO_MAX} caratteri")
     return {"modo": modo, "chi": chi, "quando": quando, "giorni": giorni,
             "chiude_a": chiude_a, "senza_data": quando == "numero",
-            "regolamento": regolamento}
+            "regolamento": regolamento,
+            # la spunta (3 dic 2026): spenta di serie, e solo a leva accesa
+            "escludi_vincitore": bool(d.get("escludi_vincitore"))
+            and bool(ESTRAZIONI_ESCLUDI_VINCITORE)}
 
 
 def _no_in_palio(con, a) -> str:
@@ -116339,14 +116397,15 @@ def _inserisci_estrazione(con, annuncio_id: int, venditore_id: int,
     cur = con.execute(
         "INSERT INTO estrazioni(annuncio_id, venditore_id, modo, codice, "
         "regolamento, aperta_il, chiude_il, prezzo_sats, chi, "
-        "minimo_biglietti, minimo_entro, chiude_a, senza_data) "
-        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "minimo_biglietti, minimo_entro, chiude_a, senza_data, "
+        "escludi_vincitore) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (annuncio_id, venditore_id, opz["modo"],
          _codice_estrazione() if opz["modo"] == "link" else None,
          opz["regolamento"], adesso, adesso + opz["giorni"] * 86400,
          max(0, prezzo), opz["chi"], max(0, minimo),
          adesso + ESTRAZIONE_MINIMO_ORE * 3600 if minimo > 0 else 0,
-         int(opz["chiude_a"] or 0), 1 if opz["senza_data"] else 0))
+         int(opz["chiude_a"] or 0), 1 if opz["senza_data"] else 0,
+         1 if opz.get("escludi_vincitore") else 0))
     # le fatture mai pagate (e scadute: `_riservati` dice che di fresche
     # non ce n'e') si chiudono, come nel «Nascondi»
     con.execute("UPDATE ordini SET stato='annullato', aggiornato=? "
@@ -116489,7 +116548,14 @@ def _vista_estrazione(con, e, uid) -> dict:
          "partecipanti": con.execute(
              "SELECT COUNT(*) FROM estrazioni_partecipanti WHERE "
              "estrazione_id=?", (e["id"],)).fetchone()[0],
-         "solo_telegram": _chi_estrazione(e) != "tutti"}
+         "solo_telegram": _chi_estrazione(e) != "tutti",
+         # la spunta di chi regala, per la riga della scheda (3 dic 2026)
+         "escludi_vincitore": bool(ESTRAZIONI_ESCLUDI_VINCITORE
+                                   and _campo(e, "escludi_vincitore", 0))}
+    if (v["escludi_vincitore"] and uid is not None and not mia
+            and e["stato"] == "aperta"
+            and _escluso_estrazione(con, e) == uid):
+        v["escluso"] = MSG_ESTRAZIONE_ESCLUSO
     if mia and e["stato"] == "aperta":
         v["link"] = _link_estrazione(con, e)
     if uid is not None:
@@ -116811,6 +116877,11 @@ async def partecipa_estrazione(req: Request, x_tg_init_data: str = Header(""),
         # chi regala ha scelto «solo Telegram» (30 nov 2026)
         no = ("Chi regala ha scelto solo account Telegram: apri Barattolo "
               "dal bot e riprova")
+    elif (_escluso_estrazione(con, e) == user["id"] and not con.execute(
+            "SELECT 1 FROM estrazioni_partecipanti WHERE estrazione_id=? "
+            "AND tg_id=?", (e["id"], user["id"])).fetchone()):
+        # ha vinto la precedente, e chi regala l'ha lasciato fuori
+        no = MSG_ESTRAZIONE_ESCLUSO
     if no:
         con.close()
         raise HTTPException(400, no)
@@ -117892,6 +117963,27 @@ async def giro_estrazioni():
         "SELECT e.id FROM estrazioni e JOIN annunci a ON a.id = "
         "e.annuncio_id WHERE e.stato='aperta' AND COALESCE(e.senza_data, "
         "0)=1 AND a.stato IN ('rimosso','escluso')"))
+    # COI «MIEI INVITATI» L'ESCLUSO LO SA DAL BOT (3 dic 2026, Andrea):
+    # avrebbe ricevuto il biglietto da solo, e invece no. Una volta per
+    # estrazione, e solo se e' davvero un invitato di chi regala.
+    esclusi = []
+    for e in vive:
+        if (e["modo"] != "inviti" or e["chiude_il"] <= adesso
+                or _campo(e, "escluso_avvisato", 0)):
+            continue
+        tg = _escluso_estrazione(con, e)
+        if tg and con.execute("SELECT 1 FROM inviti WHERE invitante=? AND "
+                              "invitato=? AND creato<?",
+                              (e["venditore_id"], tg, e["chiude_il"])
+                              ).fetchone() and not con.execute(
+                "SELECT 1 FROM estrazioni_partecipanti WHERE "
+                "estrazione_id=? AND tg_id=?", (e["id"], tg)).fetchone():
+            con.execute("UPDATE estrazioni SET escluso_avvisato=1 WHERE "
+                        "id=?", (e["id"],))
+            titolo = con.execute("SELECT titolo FROM annunci WHERE id=?",
+                                 (e["annuncio_id"],)).fetchone()
+            esclusi.append((tg, e["annuncio_id"],
+                            (titolo["titolo"] if titolo else "") or ""))
     avvisi = con.execute(
         "SELECT p.estrazione_id, p.tg_id, p.numero, p.biglietto, "
         "e.annuncio_id, e.chiude_il, e.chiude_a, e.senza_data, a.titolo "
@@ -117905,6 +117997,11 @@ async def giro_estrazioni():
                     (r["estrazione_id"], r["tg_id"]))
     con.commit()
     con.close()
+    for tg, aid, titolo in esclusi:
+        await notifica(tg, f"🎁 C'è una nuova estrazione di chi ti ha "
+                           f"invitato, «{html.escape(titolo[:60])}». "
+                           + MSG_ESTRAZIONE_ESCLUSO,
+                       ("🎁 Apri l'annuncio", link_telegram("annuncio", aid)))
     for r in avvisi:
         await notifica(r["tg_id"],
                        f"🎁 Sei dentro l'estrazione di "
