@@ -736,10 +736,13 @@ RACCONTI_NEGOZI = {
                   "qui sotto trovi i suoi ordini aperti."),
         "foto": True, "banner": True,
         # IL LOGO DEI CONSIGLIATI (3 dic 2026, AndreAI: «perché la card di
-        # Jj non c'è nei consigliati?»): la sua foto profilo, la tazza
-        # «CEO» SCONTORNATA, sul bruno della card come gli altri marchi
-        # («la tazza deve scorrere normalmente nello sfondo originale
-        # marrone»), da prepara_logo_consigliato.py con la scala 0.92
+        # Jj non c'è nei consigliati?»): la scritta «Jj» della card,
+        # arancio col contorno nero sottile, su fondo trasparente (la
+        # tazza scontornata, provata prima, l'ha scartata Andrea), grande
+        # la meta' della prima prova («è troppo grosso, riducilo della
+        # metà»): il disegno occupa il 40% del riquadro, sotto il minimo
+        # di prepara_logo_consigliato.py, quindi tela fatta a mano con le
+        # sue stesse regole (alfa premoltiplicato, margine uguale)
         "logo": True,
         # la foto del quadrato in home (assets/racconti/<slug>-3.webp)
         "quadro": 3,
