@@ -942,6 +942,7 @@ def main():
 
     a_n_partecipanti(SRV)
     premio_da_vendi(SRV)
+    primo_dei_due_a_pagamento(SRV)
 
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
@@ -1389,6 +1390,130 @@ def premio_da_vendi(SRV):
           "dei due»)", ("aperta", 100, 1, "aperta", 40, 0),
           (en and en["stato"], en and en["chiude_a"], en and en["senza_data"],
            ep and ep["stato"], ep and ep["chiude_a"], ep and ep["senza_data"]))
+
+
+def primo_dei_due_a_pagamento(SRV):
+    """«IL PRIMO DEI DUE» COL BIGLIETTO A PAGAMENTO (3 dic 2026, Andrea:
+    «sì, fallo»). I sats vanno dritti a chi regala e non tornano: a una
+    lista a N non si danno piu' fatture che posti (il posto tenuto per i
+    minuti della fattura), e chi paga a lista piena e' «fuori tempo»."""
+    print("\n[«il primo dei due» col biglietto a pagamento]")
+    SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = True
+    pagate = set()
+    n = {"f": 0}
+
+    async def fattura(ln, sats, extra=None):
+        n["f"] += 1
+        if extra is not None:
+            extra["verify"] = "https://wallet.example/verify/primo"
+        return f"lnbcprimo{n['f']}x{sats}"
+
+    async def lud21(verify, ph):
+        return ph in pagate
+    SRV.invoice_da_ln_address = fattura
+    SRV.mancia_verifica_lud21 = lud21
+    SRV.zap_leggi_bolt11 = lambda b: {"payment_hash": "h-" + b}
+    for tg in range(7001, 7008):
+        persona(tg, f"Gioca{tg}")
+    con = _db()
+    con.execute("UPDATE utenti SET ln_address='dono@wallet.example' "
+                "WHERE tg_id=222")
+    con.commit()
+    con.close()
+    primo = {"modo": "link", "quando": "primo", "partecipanti": 2,
+             "giorni": 5}
+    cosa = annuncio("Cuffie da vincere")
+    banco.come(222)
+    prova("«solo a N» col prezzo resta un no", True,
+          "solo col biglietto gratis" in str(errore(
+              SRV.apri_estrazione, cosa, None, "x", "",
+              corpo={**primo, "quando": "numero", "prezzo_sats": 300})))
+    prova("«il primo dei due» col minimo e' un no (il minimo vuole la data)",
+          True, "solo con l'estrazione a una data" in str(errore(
+              SRV.apri_estrazione, cosa, None, "x", "",
+              corpo={**primo, "prezzo_sats": 300, "minimo": 2})))
+    e = apri(cosa, {**primo, "prezzo_sats": 300})["estrazione"]
+    prova("«il primo dei due» col biglietto si apre", (300, 2),
+          (e["prezzo_sats"], riga(e["id"])["chiude_a"]))
+
+    def compra(tg):
+        banco.come(tg)
+        return banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                            corpo={"annuncio": cosa})
+
+    def esito(tg, pid):
+        banco.come(tg)
+        return banco.chiama(SRV.esito_biglietto, pid, None, "x", "", corpo={})
+    fa = compra(7001)["da_pagare"]
+    fb = compra(7002)["da_pagare"]
+    prova("due posti, due fatture", True, fa["id"] != fb["id"])
+    prova("al terzo nessuna fattura: gli ultimi posti li stanno pagando",
+          (400, True), (lambda x: (x and x[0], bool(x and "stanno pagando"
+                                                     in x[1])))(
+              (banco.come(7003), errore(SRV.partecipa_estrazione, None, "x",
+                                        "", corpo={"annuncio": cosa}))[1]))
+    prova("chi ha gia' la fattura la riceve di nuovo (il suo posto e' suo)",
+          fa["id"], compra(7001)["da_pagare"]["id"])
+    pagate.add("h-" + fa["invoice"])
+    va = esito(7001, fa["id"])
+    prova("pagata: il numero 1", ("pagata", 1),
+          (va["stato"], (va["estrazione"].get("mio") or {}).get("numero")))
+    pagate.add("h-" + fb["invoice"])
+    vb = esito(7002, fb["id"])
+    prova("pagata l'ultima: il numero 2, e la lista e' piena",
+          ("pagata", 2, 0),
+          (vb["stato"], (vb["estrazione"].get("mio") or {}).get("numero"),
+           SRV._posti_liberi(_db(), riga(e["id"]))))
+    no_pieno = (banco.come(7003), errore(SRV.partecipa_estrazione, None,
+                                         "x", "", corpo={"annuncio": cosa}))[1]
+    prova("a lista piena nessuno entra piu', e la lista si e' fermata "
+          "subito (non al giro)", (400, "attesa_blocco"),
+          (no_pieno and no_pieno[0], riga(e["id"])["stato"]))
+
+    print("\n[il posto tenuto scade con la fattura]")
+    cosa2 = annuncio("Libro da vincere")
+    e2 = apri(cosa2, {**primo, "partecipanti": 2, "prezzo_sats": 300}
+              )["estrazione"]
+    cosa = cosa2
+    con = _db()
+    con.execute("INSERT INTO estrazioni_partecipanti(estrazione_id, tg_id, "
+                "numero, biglietto, entrato) VALUES(?,?,1,'GIA1',?)",
+                (e2["id"], 7007, int(time.time())))
+    con.commit()
+    con.close()
+    fv = compra(7004)["da_pagare"]
+    # la fattura di 7004 invecchia oltre il posto tenuto: il posto torna
+    con = _db()
+    con.execute("UPDATE estrazioni_pagamenti SET creato=creato-? WHERE id=?",
+                (SRV.ESTRAZIONE_POSTO_TENUTO_S + 60, fv["id"]))
+    con.commit()
+    con.close()
+    fn = compra(7005)["da_pagare"]
+    prova("passati i minuti della fattura il posto torna a chi arriva",
+          True, fn["id"] != fv["id"])
+    pagate.add("h-" + fn["invoice"])
+    # il mempool tace: la lista piena resta 'aperta' fino al giro, ed e'
+    # proprio li' che un pagamento in ritardo non deve trovare un posto
+    vero_mempool = SRV._estrazione_mempool
+
+    async def muto(*a, **k):
+        return None
+    SRV._estrazione_mempool = muto
+    prova("chi arriva dopo paga e prende l'ultimo posto", "pagata",
+          esito(7005, fn["id"])["stato"])
+    banco.DETTO.clear()
+    pagate.add("h-" + fv["invoice"])
+    prova("chi paga la fattura scaduta a lista piena e' «fuori tempo», e "
+          "lo sa", ("fuori_tempo", True),
+          (esito(7004, fv["id"])["stato"],
+           any("già chiusa" in tt or "senza" in tt for tt in detti_a(7004))
+           or bool(detti_a(7004))))
+    prova("...anche con la lista ancora aperta (mempool muto): mai un "
+          "terzo numero su due posti", ("aperta", 2),
+          (riga(e2["id"])["stato"], _db().execute(
+              "SELECT COUNT(*) FROM estrazioni_partecipanti WHERE "
+              "estrazione_id=?", (e2["id"],)).fetchone()[0]))
+    SRV._estrazione_mempool = vero_mempool
 
 
 if __name__ == "__main__":

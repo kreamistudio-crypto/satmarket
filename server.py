@@ -116325,6 +116325,33 @@ def _conto_partecipanti(con, estrazione_id: int) -> int:
                        "estrazione_id=?", (estrazione_id,)).fetchone()[0]
 
 
+# IL POSTO TENUTO (3 dic 2026, Andrea: «il primo dei due» col biglietto
+# a pagamento). Il biglietto pagato va dritto a chi regala e non torna:
+# con una lista a N, chi ha una fattura viva si tiene il posto per i
+# minuti della fattura (gli stessi in cui riceve la STESSA fattura se
+# ripreme, in `_fattura_biglietto`), e a posti tutti tenuti non nascono
+# fatture nuove. Chi paga oltre, a lista piena, finisce nel «fuori
+# tempo» di sempre (avviso a lui e all'assistenza).
+ESTRAZIONE_POSTO_TENUTO_S = 600
+
+
+def _posti_da_dare(con, e, tg_id: int):
+    """I posti che si possono ancora PROMETTERE a `tg_id`: i liberi meno
+    quelli tenuti da fatture vive di altri che non hanno ancora un
+    numero. None = senza tetto."""
+    liberi = _posti_liberi(con, e)
+    if liberi is None:
+        return None
+    tenuti = con.execute(
+        "SELECT COUNT(DISTINCT tg_id) FROM estrazioni_pagamenti WHERE "
+        "estrazione_id=? AND stato='chiesta' AND creato>? AND tg_id<>? "
+        "AND tg_id NOT IN (SELECT tg_id FROM estrazioni_partecipanti "
+        "WHERE estrazione_id=?)",
+        (e["id"], int(time.time()) - ESTRAZIONE_POSTO_TENUTO_S, tg_id,
+         e["id"])).fetchone()[0]
+    return max(0, liberi - tenuti)
+
+
 def _posti_liberi(con, e):
     """Quanti biglietti si possono ancora dare (None = senza tetto)."""
     n_max = int(_campo(e, "chiude_a", 0) or 0)
@@ -116455,10 +116482,17 @@ async def giudica_biglietto(uid: int, opz: dict, d: dict) -> tuple:
         minimo = int(d.get("minimo") or 0)
     except (TypeError, ValueError):
         minimo = -1
-    if (prezzo or minimo) and opz["quando"] != "data":
-        raise HTTPException(400, "A un numero di partecipanti si estrae "
-                                 "solo col biglietto gratis: col biglietto "
-                                 "a pagamento scegli una data")
+    # (3 dic 2026) col biglietto a pagamento serve una data che arrivi:
+    # «solo a N» potrebbe non estrarre mai, e i sats sono gia' da chi
+    # regala. «Il primo dei due» si', senza minimo (vedi «IL POSTO TENUTO»)
+    if (prezzo or minimo) and opz["quando"] == "numero":
+        raise HTTPException(400, "A un numero di partecipanti, senza data, "
+                                 "si estrae solo col biglietto gratis: col "
+                                 "biglietto a pagamento scegli una data, o "
+                                 "«il primo dei due»")
+    if minimo and opz["quando"] != "data":
+        raise HTTPException(400, "Il minimo di biglietti c'è solo con "
+                                 "l'estrazione a una data")
     if minimo:
         # IL MINIMO DI BIGLIETTI (3 dic 2026): solo col biglietto a
         # pagamento, solo dove il nodo sa tenere una hold, e con tempo
@@ -116721,6 +116755,13 @@ async def partecipa_estrazione(req: Request, x_tg_init_data: str = Header(""),
         con.close()
         raise HTTPException(400, "La lista è al completo: fra poco il "
                                  "blocco Bitcoin sceglie il vincitore")
+    if not gia and _posti_da_dare(con, e, user["id"]) == 0:
+        # gli ultimi posti li stanno pagando altri: nessuna fattura in
+        # piu' di quanti posti ci sono (vedi «IL POSTO TENUTO»)
+        con.close()
+        raise HTTPException(400, "Gli ultimi posti li stanno pagando altri "
+                                 "proprio adesso: riprova fra qualche "
+                                 "minuto")
     if prezzo and not gia:
         # IL BIGLIETTO A PAGAMENTO (30 nov 2026): niente numero adesso,
         # ma la fattura del wallet di chi regala; il numero arriva quando
@@ -116784,6 +116825,8 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
         if await mancia_verifica_lud21(r["verify"], r["payment_hash"]):
             esito = _biglietto_pagato(r["id"])
             await _racconta_biglietto_fuori_tempo(esito)
+            if esito.get("completa"):
+                asyncio.create_task(chiudi_estrazione_completa(e["id"]))
             con = db()
             v = _vista_estrazione(con, e, tg_id)
             con.commit()
@@ -116840,9 +116883,11 @@ def _biglietto_pagato(pagamento_id: int) -> dict:
                  "sats": p["sats"], "stato": p["stato"]}
         if p["stato"] != "chiesta":
             return esito
-        e = con.execute("SELECT stato FROM estrazioni WHERE id=?",
+        e = con.execute("SELECT * FROM estrazioni WHERE id=?",
                         (p["estrazione_id"],)).fetchone()
-        aperta = bool(e) and e["stato"] == "aperta"
+        # a lista piena (a N) il posto non c'e' piu': come a lista ferma
+        aperta = (bool(e) and e["stato"] == "aperta"
+                  and _posti_da_dare(con, e, p["tg_id"]) != 0)
         nuovo = "pagata" if aperta else "fuori_tempo"
         cur = con.execute("UPDATE estrazioni_pagamenti SET stato=?, "
                           "pagata_il=? WHERE id=? AND stato='chiesta'",
@@ -116853,6 +116898,8 @@ def _biglietto_pagato(pagamento_id: int) -> dict:
         if cur.rowcount:
             esito["stato"] = nuovo
             esito["nuovo"] = True
+            # l'ultimo posto pagato ferma la lista adesso, come il tocco
+            esito["completa"] = bool(aperta and _posti_liberi(con, e) == 0)
         return esito
     finally:
         con.close()
@@ -116916,6 +116963,9 @@ async def esito_biglietto(pagamento_id: int, req: Request,
                 print(f"🎟 Biglietto pagato: estrazione "
                       f"#{p['estrazione_id']}, {_fmt_sats(p['sats'])} sats (riga "
                       f"{p['id']})", flush=True)
+            if esito.get("completa"):
+                asyncio.create_task(
+                    chiudi_estrazione_completa(p["estrazione_id"]))
     con = db()
     e = con.execute("SELECT * FROM estrazioni WHERE id=?",
                     (p["estrazione_id"],)).fetchone()

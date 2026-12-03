@@ -20132,12 +20132,14 @@ document.getElementById('cartello')?.remove();</script>
           <span style="font-weight:800;color:var(--muted)">sats</span>
         </div>
         <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = gratis. Con un prezzo, ogni biglietto si paga dritto al tuo Lightning address (Barattolo non lo tocca e non prende niente), e finché l'estrazione non è fatta l'annuncio non si toglie.</div>
+        <div id="estrMinimoRiga">
         <div class="qta-riga"><span class="qta-lab">Minimo di biglietti</span></div>
         <div class="field" style="display:flex;gap:10px;align-items:center">
           <input id="estrMinimo" type="text" inputmode="numeric" autocomplete="off" value="0" style="flex:1">
           <span style="font-weight:800;color:var(--muted)">biglietti</span>
         </div>
         <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = nessun minimo. Con un minimo, chi compra il biglietto lo paga a Barattolo e il pagamento resta in sospeso: se entro 48 ore si arriva al minimo l'estrazione si fa e i sats ti arrivano a estrazione fatta; se no, tornano da soli a chi li ha pagati, senza costi. Dura almeno 3 giorni.</div>
+        </div>
       </div>
     </div>
     <div class="estr-pagina" data-pagina="fine" hidden>
@@ -62967,7 +62969,7 @@ const ESTR_MODO_NOTA = {
 /* QUANDO SI ESTRAE (3 dic 2026, Jj via Andrea: «arrivati a 100 parte
    l'estrazione»): la scelta di chi regala, con il perche' sotto */
 const ESTR_QUANDO_NOTA = {
-  numero: 'Nessuna data: la lista resta aperta finché non arriva a quel numero, poi si chiude da sola e il primo blocco Bitcoin sceglie il vincitore. Se in un anno non ci arriva, si chiude senza sorteggio.',
+  numero: 'Nessuna data: la lista resta aperta finché non arriva a quel numero, poi si chiude da sola e il primo blocco Bitcoin sceglie il vincitore. Se in un anno non ci arriva, si chiude senza sorteggio. Qui il biglietto è sempre gratis.',
   data: 'Alla data la lista si chiude con chi c\'è, e il primo blocco Bitcoin dopo la chiusura sceglie il vincitore.',
   primo: 'Si chiude appena arriva a quel numero; se alla data non ci è arrivata, si estrae fra chi c\'è.'
 };
@@ -62978,7 +62980,9 @@ let estrQuandoScelto = 'data', estrDaVendi = false, estrPasso = 0;
 /* il biglietto a pagamento c'e' solo dall'annuncio, col link e con la data */
 function estrAggiornaPrezzo(){
   el('estrPrezzoRiga').style.display = (estrBigliettoAcceso && estrModo === 'link'
-    && estrQuandoScelto === 'data') ? '' : 'none';
+    && estrQuandoScelto !== 'numero') ? '' : 'none';
+  /* il minimo solo a una data (3 dic 2026) */
+  if (el('estrMinimoRiga')) el('estrMinimoRiga').style.display = estrQuandoScelto === 'data' ? '' : 'none';
 }
 function estrScegliQuando(q){
   haptic();
@@ -63116,11 +63120,12 @@ function apriEstrazione(id){
 /* IL BIGLIETTO (3 dic 2026): prezzo e minimo come li vuole il server,
    per le due porte (Andrea: «la domanda sul biglietto a pagamento va
    anche nel percorso da Vendi»). Gratis = 0 e 0: il prezzo c'e' solo
-   col link nuovo e a una data, il minimo solo col prezzo. */
+   col link nuovo e con una data (anche «il primo dei due»: «solo a N»
+   potrebbe non estrarre mai), il minimo solo col prezzo e a una data. */
 function estrBiglietto(sc){
-  const prezzo = (estrBigliettoAcceso && sc.modo === 'link' && sc.quando === 'data')
+  const prezzo = (estrBigliettoAcceso && sc.modo === 'link' && sc.quando !== 'numero')
     ? parseInt(el('estrPrezzo').value.replace(/\D/g, '') || '0', 10) : 0;
-  const minimo = prezzo > 0
+  const minimo = (prezzo > 0 && sc.quando === 'data')
     ? parseInt(el('estrMinimo').value.replace(/\D/g, '') || '0', 10) : 0;
   return {prezzo_sats: prezzo, minimo};
 }

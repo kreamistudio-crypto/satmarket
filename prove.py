@@ -210075,7 +210075,7 @@ def prove_premio_da_vendi():
             + pezzo_js(mini, "function estrBiglietto(sc){", "\n}\n") + "\n}\n"
             "const L = {modo: 'link', quando: 'data'};\n"
             "const f = [estrBiglietto(L), estrBiglietto({...L, quando: 'numero'}),"
-            " estrBiglietto({...L, modo: 'inviti'})];\n"
+            " estrBiglietto({...L, modo: 'inviti'}), estrBiglietto({...L, quando: 'primo'})];\n"
             "campi.estrPrezzo.value = '0'; f.push(estrBiglietto(L));\n"
             "campi.estrPrezzo.value = '900'; estrBigliettoAcceso = false; f.push(estrBiglietto(L));\n"
             "console.log(JSON.stringify(f));\n")
@@ -210085,8 +210085,11 @@ def prove_premio_da_vendi():
     else:
         g = {"prezzo_sats": 0, "minimo": 0}
         prova("il biglietto per il server: prezzo e minimo col link a una "
-              "data; gratis (0 e 0) a N, con gli invitati, a prezzo 0 o a "
-              "leva spenta", [{"prezzo_sats": 1500, "minimo": 10}, g, g, g, g], rb)
+              "data; «il primo dei due» col prezzo ma senza minimo (3 dic "
+              "2026); gratis (0 e 0) «solo a N», con gli invitati, a prezzo 0 "
+              "o a leva spenta",
+              [{"prezzo_sats": 1500, "minimo": 10}, g, g,
+               {"prezzo_sats": 1500, "minimo": 0}, g, g], rb)
     prova("aggiornaFormVendi veste il banner per ultimo", True,
           pezzo_js(mini, "function aggiornaFormVendi(){", "\n}\n")
           .rstrip().endswith("vestiCosaVendi();"))
