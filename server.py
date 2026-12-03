@@ -4143,28 +4143,38 @@ def imposta_canale_vetrina(valore: str) -> str:
 # resta fuori. Perdere un post in casa d'altri costa poco; romperne la
 # regola costa la fiducia di chi ci ospita.
 
-def vetrina_esclusi() -> list:
-    """I tg_id della lista «fuori da Subito Crypto», in ordine. Una
-    riga illeggibile vale lista vuota (e lo dice nel log)."""
-    try:
-        lista = json.loads(impostazione("vetrina_esclusi", "") or "[]")
-        return [int(x) for x in lista if int(x) > 0]
-    except (ValueError, TypeError) as e:
-        print(f"⚠️ Lista fuori da Subito Crypto illeggibile: {e}", flush=True)
+def vetrina_esclusi(con) -> list:
+    """I tg_id della lista «fuori da Subito Crypto», in ordine, letti con
+    la connessione di chi chiama. ALZA se la riga non si legge (database
+    occupato, riga storta): NON passa da `impostazione`, che su un
+    database occupato risponde col ripiego — qui il ripiego sarebbe la
+    lista vuota, cioe' Jj di nuovo in vetrina, o (in `/subito`) una lista
+    riscritta con la sola persona nuova. Chi chiama decide cosa fare
+    dell'errore: le porte restano chiuse, il comando non scrive."""
+    r = con.execute("SELECT valore FROM impostazioni WHERE chiave=?",
+                    ("vetrina_esclusi",)).fetchone()
+    valore = ((r["valore"] if r else "") or "").strip()
+    if not valore:
         return []
+    return sorted({int(x) for x in json.loads(valore) if int(x) > 0})
 
 
-def imposta_vetrina_esclusi(lista) -> list:
-    """Riscrive la lista (senza doppioni, in ordine) e la ritorna."""
+def imposta_vetrina_esclusi(con, lista) -> list:
+    """Riscrive la lista (senza doppioni, in ordine) con la connessione
+    di chi chiama — la STESSA della lettura, cosi' non c'e' un
+    ripiego in mezzo — e la ritorna. Il commit e' di chi chiama."""
     pulita = sorted({int(x) for x in lista or [] if int(x) > 0})
-    scrivi_impostazione("vetrina_esclusi", json.dumps(pulita))
+    con.execute("INSERT INTO impostazioni(chiave, valore) VALUES(?,?) "
+                "ON CONFLICT(chiave) DO UPDATE SET valore=excluded.valore",
+                ("vetrina_esclusi", json.dumps(pulita)))
     return pulita
 
 
 def gente_fuori_vetrina(con) -> set:
     """Tutti i tg_id che oggi restano fuori da Subito Crypto: la lista
-    e i loro invitati diretti. Vuoto se la lista e' vuota."""
-    esclusi = vetrina_esclusi()
+    e i loro invitati diretti. Vuoto se la lista e' vuota. Alza come
+    `vetrina_esclusi`."""
+    esclusi = vetrina_esclusi(con)
     if not esclusi:
         return set()
     segni = ",".join("?" * len(esclusi))
@@ -4175,16 +4185,17 @@ def gente_fuori_vetrina(con) -> set:
 
 def fuori_da_vetrina(tg_id) -> bool:
     """IL GIUDICE UNICO delle tre porte di Subito Crypto: True = il post
-    di questa persona li' non esce. Fail-closed (vedi sopra)."""
-    esclusi = vetrina_esclusi()
-    if not esclusi:
-        return False
+    di questa persona li' non esce. Fail-closed (vedi sopra): QUALSIASI
+    errore, anche nella lettura della lista, tiene fuori."""
     try:
         tg_id = int(tg_id or 0)
-        if tg_id in esclusi:
-            return True
         con = db()
         try:
+            esclusi = vetrina_esclusi(con)
+            if not esclusi:
+                return False
+            if tg_id in esclusi:
+                return True
             segni = ",".join("?" * len(esclusi))
             return bool(con.execute(
                 f"SELECT 1 FROM inviti WHERE invitato=? AND invitante "
@@ -4201,17 +4212,21 @@ async def ritira_da_vetrina() -> tuple:
     """Toglie da Subito Crypto i post ancora li' di chi oggi sta fuori:
     annunci, ordini P2P e richieste di Cerco. Si chiama quando la lista
     si allunga, cosi' le due vetrine sono separate da subito e non
-    solo dal prossimo post. Un post che Telegram non lascia cancellare
-    (oltre le 48 ore) RESTA, e si conta: niente testo nuovo in casa
-    d'altri. Torna (tolti, rimasti)."""
+    solo dal prossimo post. Torna (tolti, vecchi, falliti):
+    - `vecchi`: Telegram dice «message can't be deleted», cioe' oltre le
+      48 ore (o il bot non ha piu' il permesso): RESTANO, niente testo
+      nuovo in casa d'altri;
+    - `falliti`: tutto il resto (429, rete muta, un errore strano): la
+      riga resta, e riscrivere lo stesso comando ci riprova.
+    Alza se la lista non si legge: lo dice chi chiama."""
     canale = canale_vetrina()
     if not canale:
-        return 0, 0
+        return 0, 0, 0
     con = db()
     try:
         gente = sorted(gente_fuori_vetrina(con))
         if not gente:
-            return 0, 0
+            return 0, 0, 0
         segni = ",".join("?" * len(gente))
         annunci = [(r["id"], r["post_vetrina_id"]) for r in con.execute(
             f"SELECT id, post_vetrina_id FROM annunci WHERE post_vetrina_id>0 "
@@ -4226,31 +4241,30 @@ async def ritira_da_vetrina() -> tuple:
     finally:
         con.close()
 
-    async def cancella(mid) -> bool:
+    async def cancella(mid) -> str:
+        """«tolto», «vecchio» o «fallito»."""
         esito = await bot_api("deleteMessage",
                               {"chat_id": canale, "message_id": mid})
         if esito and esito.get("ok"):
-            return True
-        # gia' tolto a mano: e' quel che si voleva
-        return bool(esito and "not found" in str(
-            esito.get("description") or "").lower())
+            return "tolto"
+        perche = str((esito or {}).get("description") or "").lower()
+        if "not found" in perche:
+            return "tolto"          # gia' tolto a mano: e' quel che si voleva
+        if "can't be deleted" in perche:
+            return "vecchio"
+        return "fallito"
 
-    tolti_a, tolti_p, tolti_c, rimasti = [], [], [], 0
-    for aid, mid in annunci:
-        if await cancella(mid):
-            tolti_a.append(aid)
-        else:
-            rimasti += 1
-    for mid in p2p:
-        if await cancella(mid):
-            tolti_p.append(mid)
-        else:
-            rimasti += 1
-    for mid in cerco:
-        if await cancella(mid):
-            tolti_c.append(mid)
-        else:
-            rimasti += 1
+    tolti_a, tolti_p, tolti_c = [], [], []
+    conti = {"vecchio": 0, "fallito": 0}
+    for lista, tolti in ((annunci, tolti_a),
+                         ([(m, m) for m in p2p], tolti_p),
+                         ([(m, m) for m in cerco], tolti_c)):
+        for chiave, mid in lista:
+            esito = await cancella(mid)
+            if esito == "tolto":
+                tolti.append(chiave)
+            else:
+                conti[esito] += 1
     if tolti_a or tolti_p or tolti_c:
         con = db()
         try:
@@ -4263,7 +4277,8 @@ async def ritira_da_vetrina() -> tuple:
             con.commit()
         finally:
             con.close()
-    return len(tolti_a) + len(tolti_p) + len(tolti_c), rimasti
+    return (len(tolti_a) + len(tolti_p) + len(tolti_c), conti["vecchio"],
+            conti["fallito"])
 
 
 _CANALE_BITCOIN_PODCAST = None
@@ -4822,64 +4837,116 @@ async def comando_subito(mittente: dict, testo: str):
     """`/subito` — chi sta FUORI da Subito Crypto (3 dic 2026, vedi
     `fuori_da_vetrina`). Solo admin.
     `/subito` elenca la lista, coi numeri degli invitati;
-    `/subito fuori @username` mette fuori lui e i suoi invitati, e toglie
-    subito da li' i loro post ancora visibili;
-    `/subito dentro @username` lo rimette dentro (i post tolti non tornano)."""
+    `/subito fuori @username` (o il numero tg) mette fuori lui e i suoi
+    invitati, e toglie subito da li' i loro post ancora visibili;
+    `/subito dentro @username` lo rimette dentro (i post tolti non tornano).
+    UNA LISTA CHE NON SI LEGGE NON SI RISCRIVE: lettura e scrittura
+    stanno sulla stessa connessione, e un errore lascia tutto com'era.
+    IL tg_id IN OGNI RISPOSTA: lo username si cerca senza maiuscole e due
+    account possono averlo avuto; con piu' di uno si chiede il numero."""
     chat = mittente["id"]
     if not e_admin_bot(mittente):
         return await _comando_sconosciuto(chat)
     pezzi = testo.split()[1:]
     aiuto = ("Per mettere fuori: <code>/subito fuori @username</code> · per "
-             "rimettere dentro: <code>/subito dentro @username</code>")
-    con = db()
+             "rimettere dentro: <code>/subito dentro @username</code> "
+             "(al posto dello username va bene anche il numero tg)")
+    occupato = ("⚠️ Il database non risponde: non ho cambiato niente. "
+                "Riprova fra un minuto.")
+
+    def chi(username, tg_id) -> str:
+        return f"@{html.escape(username or '?')} (tg {int(tg_id)})"
+
+    verbo, u, prima = "", None, None
     try:
-        if not pezzi:
-            righe = []
-            for t in vetrina_esclusi():
-                u = con.execute("SELECT username FROM utenti WHERE tg_id=?",
-                                (t,)).fetchone()
-                n = con.execute("SELECT COUNT(*) FROM inviti WHERE invitante=?",
-                                (t,)).fetchone()[0]
-                righe.append(f"• @{html.escape((u and u['username']) or str(t))}"
-                             f" e i suoi {n} invitati")
-            testo_r = ("🚪 <b>Fuori da Subito Crypto</b>\n" + "\n".join(righe)
-                       if righe else "🚪 Nessuno fuori da Subito Crypto.")
-            return await bot_api("sendMessage", {"chat_id": chat,
-                "text": testo_r + "\n\n" + aiuto,
-                "parse_mode": "HTML", "reply_markup": tastiera_bot()})
-        verbo = pezzi[0].lower()
-        u = None
-        if len(pezzi) == 2 and verbo in ("fuori", "dentro"):
-            u = con.execute("SELECT tg_id, username FROM utenti WHERE tg_id > 0 "
-                            "AND lower(username)=lower(?)",
-                            (pezzi[1].lstrip("@"),)).fetchone()
-        if not u:
-            return await bot_api("sendMessage", {"chat_id": chat,
-                "text": aiuto + " (deve aver aperto Barattolo almeno una volta).",
-                "parse_mode": "HTML"})
-        invitati = con.execute("SELECT COUNT(*) FROM inviti WHERE invitante=?",
-                               (u["tg_id"],)).fetchone()[0]
-    finally:
-        con.close()
-    nome = html.escape(u["username"])
+        con = db()
+        try:
+            if not pezzi:
+                righe = []
+                for t in vetrina_esclusi(con):
+                    r = con.execute("SELECT username FROM utenti WHERE tg_id=?",
+                                    (t,)).fetchone()
+                    n = con.execute("SELECT COUNT(*) FROM inviti WHERE "
+                                    "invitante=?", (t,)).fetchone()[0]
+                    righe.append(f"• {chi(r and r['username'], t)} e i suoi "
+                                 f"{n} invitati")
+                testo_r = ("🚪 <b>Fuori da Subito Crypto</b>\n" + "\n".join(righe)
+                           if righe else "🚪 Nessuno fuori da Subito Crypto.")
+                return await bot_api("sendMessage", {"chat_id": chat,
+                    "text": testo_r + "\n\n" + aiuto,
+                    "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+            verbo = pezzi[0].lower()
+            trovati = []
+            if len(pezzi) == 2 and verbo in ("fuori", "dentro"):
+                arg = pezzi[1].lstrip("@")
+                if arg.isdigit():
+                    trovati = con.execute(
+                        "SELECT tg_id, username FROM utenti WHERE tg_id=?",
+                        (int(arg),)).fetchall()
+                else:
+                    trovati = con.execute(
+                        "SELECT tg_id, username FROM utenti WHERE tg_id > 0 "
+                        "AND lower(username)=lower(?) ORDER BY tg_id",
+                        (arg,)).fetchall()
+            if len(trovati) > 1:
+                numeri = ", ".join(str(r["tg_id"]) for r in trovati)
+                return await bot_api("sendMessage", {"chat_id": chat,
+                    "text": f"⚠️ Ci sono più account con @{html.escape(pezzi[1].lstrip('@'))}"
+                            f" (tg {numeri}): scrivi il numero, per esempio "
+                            f"<code>/subito {verbo} {trovati[0]['tg_id']}</code>",
+                    "parse_mode": "HTML"})
+            if not trovati:
+                return await bot_api("sendMessage", {"chat_id": chat,
+                    "text": aiuto + ". Deve aver aperto Barattolo almeno una volta.",
+                    "parse_mode": "HTML"})
+            u = trovati[0]
+            invitati = con.execute("SELECT COUNT(*) FROM inviti WHERE invitante=?",
+                                   (u["tg_id"],)).fetchone()[0]
+            prima = vetrina_esclusi(con)
+            if verbo == "dentro" and u["tg_id"] in prima:
+                imposta_vetrina_esclusi(con, [t for t in prima if t != u["tg_id"]])
+            elif verbo == "fuori":
+                imposta_vetrina_esclusi(con, prima + [u["tg_id"]])
+            con.commit()
+        finally:
+            con.close()
+    except Exception as e:
+        print(f"⚠️ /subito non riuscito: {e}", flush=True)
+        return await bot_api("sendMessage", {"chat_id": chat, "text": occupato,
+                                             "parse_mode": "HTML"})
+    nome = chi(u["username"], u["tg_id"])
     if verbo == "dentro":
-        imposta_vetrina_esclusi([t for t in vetrina_esclusi() if t != u["tg_id"]])
-        await notifica_admin(f"🚪 Subito Crypto: @{u['username']} di nuovo "
-                             f"dentro (da tg {chat})", argomento="riepiloghi")
+        if u["tg_id"] not in prima:
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": f"ℹ️ {nome} non è nella lista: non cambia niente. "
+                        "Se è l'invitato di qualcuno che sta fuori, resta "
+                        "fuori con lui.",
+                "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+        await notifica_admin(f"🚪 Subito Crypto: @{u['username']} (tg "
+                             f"{u['tg_id']}) di nuovo dentro (da tg {chat})",
+                             argomento="riepiloghi")
         return await bot_api("sendMessage", {"chat_id": chat,
-            "text": f"✅ @{nome} e i suoi invitati tornano a uscire su Subito "
+            "text": f"✅ {nome} e i suoi invitati tornano a uscire su Subito "
                     "Crypto, dal prossimo post. Quelli tolti non tornano.",
             "parse_mode": "HTML", "reply_markup": tastiera_bot()})
-    imposta_vetrina_esclusi(vetrina_esclusi() + [u["tg_id"]])
-    tolti, rimasti = await ritira_da_vetrina()
-    await notifica_admin(f"🚪 Subito Crypto: @{u['username']} e i suoi "
-                         f"invitati fuori (da tg {chat})", argomento="riepiloghi")
-    coda = f"\nTolti da lì {tolti} post già pubblicati." if tolti else ""
-    if rimasti:
-        coda += (f"\n⚠️ {rimasti} restano: Telegram non lascia cancellare i "
-                 "post più vecchi di 48 ore.")
+    await notifica_admin(f"🚪 Subito Crypto: @{u['username']} (tg {u['tg_id']}) "
+                         f"e i suoi invitati fuori (da tg {chat})",
+                         argomento="riepiloghi")
+    try:
+        tolti, vecchi, falliti = await ritira_da_vetrina()
+        coda = f"\nTolti da lì {tolti} post già pubblicati." if tolti else ""
+        if vecchi:
+            coda += (f"\n⚠️ {vecchi} restano: Telegram non lascia cancellare "
+                     "i post più vecchi di 48 ore.")
+        if falliti:
+            coda += (f"\n⚠️ {falliti} non tolti per un errore di Telegram o "
+                     "della rete: riscrivi lo stesso comando fra qualche minuto.")
+    except Exception as e:
+        print(f"⚠️ /subito: pulizia dei post non riuscita: {e}", flush=True)
+        coda = ("\n⚠️ I post già pubblicati non li ho potuti togliere: riscrivi "
+                "lo stesso comando fra qualche minuto.")
     await bot_api("sendMessage", {"chat_id": chat,
-        "text": f"✅ @{nome} e i suoi {invitati} invitati non escono più su "
+        "text": f"✅ {nome} e i suoi {invitati} invitati non escono più su "
                 "Subito Crypto: annunci, ordini P2P e Cerco restano solo nei "
                 "nostri canali." + coda,
         "parse_mode": "HTML", "reply_markup": tastiera_bot()})

@@ -39055,6 +39055,7 @@ def prove_fuori_da_subito():
 
     c = db()
     c.executescript("""
+        CREATE TABLE impostazioni(chiave TEXT PRIMARY KEY, valore TEXT);
         CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, username TEXT);
         CREATE TABLE inviti(invitato INTEGER PRIMARY KEY, invitante INTEGER, creato INTEGER, via TEXT);
         CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id INTEGER, post_vetrina_id INTEGER DEFAULT 0);
@@ -39063,7 +39064,8 @@ def prove_fuori_da_subito():
         CREATE TABLE richieste(id INTEGER PRIMARY KEY, tg_id INTEGER);
         CREATE TABLE post_cerco_canale(richiesta_id INTEGER, canale TEXT, message_id INTEGER,
             creato INTEGER, PRIMARY KEY(canale, message_id));
-        INSERT INTO utenti VALUES(777, 'Nojobact'), (888, 'Altro'), (11, 'amico1'), (21, 'amico2');
+        INSERT INTO utenti VALUES(777, 'Nojobact'), (888, 'Altro'), (11, 'amico1'), (21, 'amico2'),
+            (31, 'Doppio'), (32, 'doppio');
         INSERT INTO inviti VALUES(11, 777, 1, 'link'), (12, 777, 2, 'codice'), (21, 888, 3, 'link');
         -- annunci in Subito Crypto: di Jj, del suo invitato, di un altro
         INSERT INTO annunci VALUES(1, 777, 101), (2, 11, 102), (3, 21, 103), (4, 12, 0),
@@ -39078,10 +39080,17 @@ def prove_fuori_da_subito():
     """)
     c.commit()
     c.close()
-    impost = {}
+    def impost(valore=None):
+        c = db()
+        if valore is not None:
+            c.execute("INSERT OR REPLACE INTO impostazioni VALUES('vetrina_esclusi', ?)",
+                      (valore,))
+            c.commit()
+        r = c.execute("SELECT valore FROM impostazioni WHERE chiave='vetrina_esclusi'").fetchone()
+        c.close()
+        return r[0] if r else None
+    lista = lambda: amb["vetrina_esclusi"](db())
     amb = {"json": _js, "db": db, "html": __import__("html"),
-           "impostazione": lambda k, r="": impost.get(k, r),
-           "scrivi_impostazione": lambda k, v: impost.__setitem__(k, v),
            "canale_vetrina": lambda: "@subito"}
     for nome in ("vetrina_esclusi", "imposta_vetrina_esclusi", "gente_fuori_vetrina",
                  "fuori_da_vetrina"):
@@ -39092,10 +39101,13 @@ def prove_fuori_da_subito():
 
     # --- 1) LA LISTA
     prova("lista vuota di serie: nessuno sta fuori, nemmeno Jj",
-          [[], False], [amb["vetrina_esclusi"](), fuori(777)])
-    amb["imposta_vetrina_esclusi"]([777, 777, 0])
+          [[], False], [lista(), fuori(777)])
+    c = db()
+    amb["imposta_vetrina_esclusi"](c, [777, 777, 0])
+    c.commit()
+    c.close()
     prova("la lista si scrive senza doppioni e senza zeri",
-          ["[777]", [777]], [impost["vetrina_esclusi"], amb["vetrina_esclusi"]()])
+          ["[777]", [777]], [impost(), lista()])
     prova("fuori: Jj e i suoi invitati (link e codice); dentro: l'invitato di un "
           "ALTRO, l'altro stesso, chi non e' di nessuno, chi viene da Nostr",
           [True, True, True, False, False, False, False],
@@ -39108,9 +39120,10 @@ def prove_fuori_da_subito():
     prova("un invitato di DOMANI resta fuori senza riscrivere la lista", True, fuori(13))
     prova("la gente fuori e' la lista piu' gli invitati diretti", {777, 11, 12, 13},
           amb["gente_fuori_vetrina"](db()))
-    impost["vetrina_esclusi"] = "boh"
-    prova("una riga illeggibile vale lista vuota", [], amb["vetrina_esclusi"]())
-    impost["vetrina_esclusi"] = "[777]"
+    impost("boh")
+    prova("una riga illeggibile tiene FUORI anche chi non c'entra (fail-closed)",
+          True, fuori(21))
+    impost("[777]")
     vero_db = amb["db"]
 
     def rotto():
@@ -39128,25 +39141,43 @@ def prove_fuori_da_subito():
             return {"ok": False, "description": "Bad Request: message can't be deleted"}
         if dati.get("message_id") == 204:
             return {"ok": False, "description": "Bad Request: message to delete not found"}
+        if dati.get("message_id") == 301:
+            return {"ok": False, "description": "Too Many Requests: retry after 5"}
+        if dati.get("message_id") == 102:
+            return None                     # la rete muta
         return {"ok": True}
     amb["bot_api"] = bot_api
-    tolti, rimasti = _aio.run(amb["ritira_da_vetrina"]())
+    tolti, rimasti, falliti = _aio.run(amb["ritira_da_vetrina"]())
     c = db()
     annunci = {r[0]: r[1] for r in c.execute("SELECT id, post_vetrina_id FROM annunci")}
     p2p = sorted(tuple(r) for r in c.execute("SELECT canale, message_id FROM post_p2p_canale"))
     cerco = sorted(tuple(r) for r in c.execute("SELECT canale, message_id FROM post_cerco_canale"))
     c.close()
     prova("toglie da Subito solo i post di chi sta fuori (annunci, P2P, Cerco); "
-          "«not found» conta come tolto; quello che Telegram non cancella resta "
-          "e si conta",
-          [(5, 1), {1: 0, 2: 0, 3: 103, 4: 0, 5: 105},
-           [("@casa", 202), ("@subito", 203)], [("@casa", 303), ("@subito", 302)]],
-          [(tolti, rimasti), annunci, p2p, cerco])
+          "«not found» conta come tolto; il «can't be deleted» (oltre 48 ore) "
+          "resta e si conta a parte da un 429 o dalla rete muta, che restano "
+          "da riprovare",
+          [(3, 1, 2), {1: 0, 2: 102, 3: 103, 4: 0, 5: 105},
+           [("@casa", 202), ("@subito", 203)],
+           [("@casa", 303), ("@subito", 301), ("@subito", 302)]],
+          [(tolti, rimasti, falliti), annunci, p2p, cerco])
     prova("...e non tocca nessun altro canale, ne' i post degli altri",
           set(), {m for _, ch, m in chiamate if ch != "@subito" or m in (103, 203, 302)})
+    chiamate.clear()
+
+    async def bot_api_dopo(metodo, dati):
+        chiamate.append((metodo, dati["chat_id"], dati.get("message_id")))
+        if dati.get("message_id") == 105:
+            return {"ok": False, "description": "Bad Request: message can't be deleted"}
+        return {"ok": True}
+    amb["bot_api"] = bot_api_dopo
+    prova("riprovare toglie quel che era fallito, e non ritocca il resto",
+          [(2, 1, 0), [102, 105, 301]],
+          [_aio.run(amb["ritira_da_vetrina"]()), sorted(m for _, _, m in chiamate)])
+    amb["bot_api"] = lambda *a: None
     amb["canale_vetrina"] = lambda: ""
     chiamate.clear()
-    prova("senza canale della comunita' non fa niente", [(0, 0), []],
+    prova("senza canale della comunita' non fa niente", [(0, 0, 0), []],
           [_aio.run(amb["ritira_da_vetrina"]()), chiamate])
     amb["canale_vetrina"] = lambda: "@subito"
 
@@ -39168,11 +39199,11 @@ def prove_fuori_da_subito():
                e_admin_bot=lambda m: m.get("id") == 1)
     cmd = lambda testo, chi=1: (usciti.clear(), _aio.run(
         amb["comando_subito"]({"id": chi}, testo)), usciti[-1] if usciti else "")[2]
-    impost["vetrina_esclusi"] = "[]"
+    impost("[]")
     detto = cmd("/subito fuori @altro")
-    prova("/subito fuori @username: in lista, coi suoi invitati contati, e un "
-          "avviso agli admin", [[888], True, 1],
-          [amb["vetrina_esclusi"](), "@Altro e i suoi 1 invitati non escono più" in detto,
+    prova("/subito fuori @username: in lista, coi suoi invitati contati, il tg "
+          "nella risposta, e un avviso agli admin", [[888], True, 1],
+          [lista(), "@Altro (tg 888) e i suoi 1 invitati non escono più" in detto,
            len(avvisi)])
     prova("...e toglie subito da Subito i suoi post ancora visibili",
           [0, True], [db().execute(
@@ -39180,15 +39211,37 @@ def prove_fuori_da_subito():
               "Tolti da lì 3 post" in detto])
     elenco = cmd("/subito")
     prova("/subito da solo elenca chi sta fuori", True,
-          "@Altro e i suoi 1 invitati" in elenco)
+          "@Altro (tg 888) e i suoi 1 invitati" in elenco)
+    detto = cmd("/subito dentro @amico2")
+    prova("/subito dentro per chi NON e' in lista (l'invitato di chi sta fuori): "
+          "lo dice, e la lista non cambia", [True, [888], 1],
+          ["non è nella lista" in detto, lista(), len(avvisi)])
     detto = cmd("/subito dentro @Altro")
-    prova("/subito dentro @username lo rimette dentro (Jj resta com'era)",
-          [[], True], [amb["vetrina_esclusi"](), "tornano a uscire" in detto])
+    prova("/subito dentro @username lo rimette dentro",
+          [[], True], [lista(), "tornano a uscire" in detto])
     prova("scritto storto o username sconosciuto: si spiega come si scrive",
           [True, True, []],
           ["/subito fuori @username" in cmd("/subito via @Altro"),
            "/subito fuori @username" in cmd("/subito fuori @nessuno"),
-           amb["vetrina_esclusi"]()])
+           lista()])
+    detto = cmd("/subito fuori @DOPPIO")
+    prova("due account con lo stesso username: si chiede il numero, niente in lista",
+          [True, []], ["più account con @DOPPIO (tg 31, 32)" in detto, lista()])
+    detto = cmd("/subito fuori 32")
+    prova("...e col numero tg si sceglie quello giusto", [[32], True],
+          [lista(), "@doppio (tg 32)" in detto])
+    # LA LISTA CHE NON SI LEGGE NON SI RISCRIVE (revisione del 3 dic): se
+    # la lettura fallisce, il comando lo dice e non scrive la sola persona nuova
+    vera = amb["vetrina_esclusi"]
+
+    def occupata(con):
+        raise _sq.OperationalError("database is locked")
+    amb["vetrina_esclusi"] = occupata
+    detti = [cmd("/subito fuori @altro"), cmd("/subito dentro 32")]
+    amb["vetrina_esclusi"] = vera
+    prova("lista illeggibile: «/subito fuori» e «dentro» non cambiano niente e lo dicono",
+          [[32], True, True], [lista(), "non ho cambiato niente" in detti[0],
+                               "non ho cambiato niente" in detti[1]])
     cmd("/subito", chi=2)
     prova("chi non modera non lo vede nemmeno (comando sconosciuto)", [2], sconosciuti)
 
