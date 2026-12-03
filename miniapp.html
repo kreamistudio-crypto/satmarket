@@ -92219,12 +92219,20 @@ function stellineP2P(f){
      sulla carta: «✅ 22 scambi P2P», non «22x P2P» che a chi arriva
      adesso dice meno). Sulla card lo spazio e' del volto; il profilo e il
      dettaglio la frase intera la tengono (`completatiP2P`). */
-  const fatti = (f && typeof scambiCortiP2P === 'function') ? scambiCortiP2P(f.completati) : '';
+  /* ...E SENZA ICONE (3 dic 2026, cantiere card-p2p-semplici, Andrea:
+     «non ci sono più questi loghi icone qua»): la riga del biglietto e'
+     quella della carta approvata, «⭐ 4,8 · 19 scambi». Via l'omino col
+     numero dei voti e la spunta verde: il numero degli scambi basta, e
+     le icone fuori dalla stella erano rumore. `scambiCortiP2P` e
+     `icoPersonaP2P` restano per gli altri posti che li usano. */
+  const n = (f && Number.isFinite(+f.completati) && +f.completati > 0)
+    ? Math.floor(+f.completati) : 0;
+  const fatti = n ? n + (n === 1 ? ' scambio' : ' scambi') : '';
   if (!f || !(f.voti > 0) || !(f.media > 0)) return fatti;
   return stellaP2P(f.media) + ' '
     + f.media.toLocaleString('it-IT',
         {minimumFractionDigits: 1, maximumFractionDigits: 1})
-    + ' · ' + icoPersonaP2P() + ' ' + f.voti + (fatti ? ' · ' + fatti : '');
+    + (fatti ? ' · ' + fatti : '');
 }
 /* ⚠️ UNA REPUTAZIONE SOLA, QUELLA DEL MERCATINO (set 2026, decisione
    di Andrea, e vale come regola): «chi e' onesto con gli oggetti e'

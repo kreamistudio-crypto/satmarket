@@ -1204,3 +1204,9 @@ frase: Anche le card degli scambi P2P nella home sono a biglietto, come nel libr
 dove: home → la fila «Scambi P2P».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-03 · libro-p2p-stelline-pulite
+frase: Sulle card del libro P2P la riga di chi ha pubblicato è più pulita: la stella, il voto e quanti scambi ha fatto, per esempio «⭐ 4,8 · 19 scambi», senza altre icone.
+dove: P2P → il libro ordini, in fondo a ogni card.
+leva: nessuna
+pubblico: sì

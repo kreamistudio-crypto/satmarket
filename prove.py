@@ -74655,15 +74655,16 @@ console.log(JSON.stringify(out));
     # e il conto. Senza voti la riga non c'e' PROPRIO — la regola di
     # casa (le stelle nascono col primo voto) e la decisione di Andrea
     # per questa card: niente «Senza voti» in un libro di sconosciuti.
-    prova("le stelline sono la stella riempita, la media e il conto", True,
-          "width:96%" in out["stelPiene"] and " 4,8 · " in out["stelPiene"]
-          and "p2p-ico-mini" in out["stelPiene"]
-          and out["stelPiene"].endswith(" 12"))
+    # (3 dic 2026, card-p2p-semplici, Andrea: «non ci sono più questi
+    # loghi icone qua») la riga e' quella della carta approvata, «⭐ 4,8 ·
+    # 19 scambi»: niente omino col numero dei voti, niente spunta
+    prova("le stelline sono la stella riempita e la media, senza l'omino dei voti", True,
+          "width:96%" in out["stelPiene"] and out["stelPiene"].endswith(" 4,8")
+          and "p2p-ico-mini" not in out["stelPiene"] and " 12" not in out["stelPiene"])
     prova("...e le due faccine di ieri non ci sono piu'", True,
           "⭐" not in out["stelPiene"] and "💬" not in out["stelPiene"])
     prova("...e a un voto solo la forma non cambia", True,
-          "width:100%" in out["stelUno"] and " 5,0 · " in out["stelUno"]
-          and out["stelUno"].endswith(" 1"))
+          "width:100%" in out["stelUno"] and out["stelUno"].endswith(" 5,0"))
     prova("senza voti la riga non si scrive proprio", ["", ""],
           [out["stelZero"], out["stelNiente"]])
     # IL VOLTO ENTRA NELL'ANELLO — e il buco non e' MAI vuoto (17 set
@@ -185377,9 +185378,13 @@ def prove_feedback_p2p():
     # (20 nov 2026, card-chi-pubblica) e nel riquadro «Chi ha pubblicato
     # quest'ordine», diventato una riga sola, la stessa forma corta: la
     # frase intera non la scrive piu' (0)
+    # (3 dic 2026, card-p2p-semplici) la riga delle stelline del biglietto
+    # scrive il numero da se', senza spunta: la forma corta resta al riquadro
     prova("il numero dei completati sta nei quattro posti: riga delle stelline, riquadro, "
-          "card dell'altra parte, negozio", [2, 0, 1, 2],
-          [m.count("scambiCortiP2P(f.completati)"), m.count("completatiP2P(f.completati)"),
+          "card dell'altra parte, negozio", [1, True, 0, 1, 2],
+          [m.count("scambiCortiP2P(f.completati)"),
+           "n + (n === 1 ? ' scambio' : ' scambi')" in _fn_js(m, "function stellineP2P(f){"),
+           m.count("completatiP2P(f.completati)"),
            m.count("completatiP2P(c.completati, true)"),
            m.count("completatiP2P(v.scambi_completati, true)")])
     porta = ("if (!o || (o.stato !== 'concluso' && !(o.stato === 'annullato' && rec\n"
@@ -185450,8 +185455,8 @@ console.log(JSON.stringify(c));
         # nel profilo e nel negozio resta quella intera, qui sopra
         prova("client: la riga delle stelline SENZA il numero e' quella di sempre; col numero "
               "lo porta in coda, corto; senza voti ma con scambi fatti mostra quelli; senza niente tace",
-              ["[stella 4.9] 4,9 · [omino] 24", "[stella 4.9] 4,9 · [omino] 24 · ✅ 12 scambi P2P",
-               "✅ 3 scambi P2P", "", "", "✅ 1 scambio P2P"], c["stelline"])
+              ["[stella 4.9] 4,9", "[stella 4.9] 4,9 · 12 scambi",
+               "3 scambi", "", "", "1 scambio"], c["stelline"])
         prova("client: la forma corta della card — niente a zero, «scambio» a uno, «scambi» dopo, "
               "mai «completati»", ["", "✅ 1 scambio P2P", "✅ 2 scambi P2P", "✅ 22 scambi P2P", "", ""],
               c["corti"])
