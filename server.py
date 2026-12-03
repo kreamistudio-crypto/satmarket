@@ -4123,6 +4123,149 @@ def imposta_canale_vetrina(valore: str) -> str:
     return valore
 
 
+# ═══ FUORI DA SUBITO CRYPTO (3 dic 2026, cantiere jj-fuori-subito) ═══
+# Il fondatore di Subito Crypto ha chiesto ad Andrea di non vedere nel
+# suo canale gli annunci di Jj e della sua «combricola»: le due vetrine
+# devono essere MUTUAMENTE ESCLUSIVE. Il canale e' suo, noi ci andiamo
+# ospiti (`canale_vetrina`), e in casa d'altri valgono le regole di chi
+# ospita.
+# CHI STA FUORI: le persone della lista (`vetrina_esclusi`, tg_id, la
+# scrive un admin con `/subito fuori @username`) e TUTTI quelli che si
+# sono iscritti col loro codice invito — la tabella `inviti` di sempre,
+# senza data: quelli di ieri e quelli che arriveranno domani, perche' la
+# domanda si fa al momento del post e non quando la lista si scrive.
+# Solo gli invitati DIRETTI: gli invitati degli invitati sono gente di
+# nessuno, come per il referral.
+# DOVE VALE: le tre porte di Subito Crypto (annunci, ordini P2P, Cerco).
+# Il nostro canale e BitcoinPodcast non cambiano. Chi sta fuori non
+# consuma nemmeno il suo turno settimanale lassu': il post non parte.
+# FAIL-CLOSED: se la domanda non si puo' fare (database occupato), si
+# resta fuori. Perdere un post in casa d'altri costa poco; romperne la
+# regola costa la fiducia di chi ci ospita.
+
+def vetrina_esclusi() -> list:
+    """I tg_id della lista «fuori da Subito Crypto», in ordine. Una
+    riga illeggibile vale lista vuota (e lo dice nel log)."""
+    try:
+        lista = json.loads(impostazione("vetrina_esclusi", "") or "[]")
+        return [int(x) for x in lista if int(x) > 0]
+    except (ValueError, TypeError) as e:
+        print(f"⚠️ Lista fuori da Subito Crypto illeggibile: {e}", flush=True)
+        return []
+
+
+def imposta_vetrina_esclusi(lista) -> list:
+    """Riscrive la lista (senza doppioni, in ordine) e la ritorna."""
+    pulita = sorted({int(x) for x in lista or [] if int(x) > 0})
+    scrivi_impostazione("vetrina_esclusi", json.dumps(pulita))
+    return pulita
+
+
+def gente_fuori_vetrina(con) -> set:
+    """Tutti i tg_id che oggi restano fuori da Subito Crypto: la lista
+    e i loro invitati diretti. Vuoto se la lista e' vuota."""
+    esclusi = vetrina_esclusi()
+    if not esclusi:
+        return set()
+    segni = ",".join("?" * len(esclusi))
+    invitati = con.execute(f"SELECT invitato FROM inviti WHERE invitante "
+                           f"IN ({segni})", esclusi).fetchall()
+    return set(esclusi) | {int(r[0]) for r in invitati}
+
+
+def fuori_da_vetrina(tg_id) -> bool:
+    """IL GIUDICE UNICO delle tre porte di Subito Crypto: True = il post
+    di questa persona li' non esce. Fail-closed (vedi sopra)."""
+    esclusi = vetrina_esclusi()
+    if not esclusi:
+        return False
+    try:
+        tg_id = int(tg_id or 0)
+        if tg_id in esclusi:
+            return True
+        con = db()
+        try:
+            segni = ",".join("?" * len(esclusi))
+            return bool(con.execute(
+                f"SELECT 1 FROM inviti WHERE invitato=? AND invitante "
+                f"IN ({segni})", [tg_id, *esclusi]).fetchone())
+        finally:
+            con.close()
+    except Exception as e:
+        print(f"⚠️ Fuori da Subito Crypto, domanda non riuscita: {e}",
+              flush=True)
+        return True
+
+
+async def ritira_da_vetrina() -> tuple:
+    """Toglie da Subito Crypto i post ancora li' di chi oggi sta fuori:
+    annunci, ordini P2P e richieste di Cerco. Si chiama quando la lista
+    si allunga, cosi' le due vetrine sono separate da subito e non
+    solo dal prossimo post. Un post che Telegram non lascia cancellare
+    (oltre le 48 ore) RESTA, e si conta: niente testo nuovo in casa
+    d'altri. Torna (tolti, rimasti)."""
+    canale = canale_vetrina()
+    if not canale:
+        return 0, 0
+    con = db()
+    try:
+        gente = sorted(gente_fuori_vetrina(con))
+        if not gente:
+            return 0, 0
+        segni = ",".join("?" * len(gente))
+        annunci = [(r["id"], r["post_vetrina_id"]) for r in con.execute(
+            f"SELECT id, post_vetrina_id FROM annunci WHERE post_vetrina_id>0 "
+            f"AND venditore_id IN ({segni})", gente)]
+        p2p = [r["message_id"] for r in con.execute(
+            f"SELECT message_id FROM post_p2p_canale WHERE canale=? "
+            f"AND tg_id IN ({segni})", [canale, *gente])]
+        cerco = [r["message_id"] for r in con.execute(
+            f"SELECT c.message_id FROM post_cerco_canale c JOIN richieste r "
+            f"ON r.id=c.richiesta_id WHERE c.canale=? AND r.tg_id IN ({segni})",
+            [canale, *gente])]
+    finally:
+        con.close()
+
+    async def cancella(mid) -> bool:
+        esito = await bot_api("deleteMessage",
+                              {"chat_id": canale, "message_id": mid})
+        if esito and esito.get("ok"):
+            return True
+        # gia' tolto a mano: e' quel che si voleva
+        return bool(esito and "not found" in str(
+            esito.get("description") or "").lower())
+
+    tolti_a, tolti_p, tolti_c, rimasti = [], [], [], 0
+    for aid, mid in annunci:
+        if await cancella(mid):
+            tolti_a.append(aid)
+        else:
+            rimasti += 1
+    for mid in p2p:
+        if await cancella(mid):
+            tolti_p.append(mid)
+        else:
+            rimasti += 1
+    for mid in cerco:
+        if await cancella(mid):
+            tolti_c.append(mid)
+        else:
+            rimasti += 1
+    if tolti_a or tolti_p or tolti_c:
+        con = db()
+        try:
+            con.executemany("UPDATE annunci SET post_vetrina_id=0 WHERE id=?",
+                            [(a,) for a in tolti_a])
+            con.executemany("DELETE FROM post_p2p_canale WHERE canale=? AND "
+                            "message_id=?", [(canale, m) for m in tolti_p])
+            con.executemany("DELETE FROM post_cerco_canale WHERE canale=? AND "
+                            "message_id=?", [(canale, m) for m in tolti_c])
+            con.commit()
+        finally:
+            con.close()
+    return len(tolti_a) + len(tolti_p) + len(tolti_c), rimasti
+
+
 _CANALE_BITCOIN_PODCAST = None
 
 
@@ -4672,6 +4815,73 @@ async def comando_influencer(mittente: dict, testo: str):
                 f"{_fmt_percento(p)}% per ogni parte invitata, sugli scambi P2P "
                 f"conclusi. Il suo link: <code>{html.escape(link_p2p_invito(codice))}"
                 "</code>\nIl conto arriva qui il primo di ogni mese.",
+        "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+
+async def comando_subito(mittente: dict, testo: str):
+    """`/subito` — chi sta FUORI da Subito Crypto (3 dic 2026, vedi
+    `fuori_da_vetrina`). Solo admin.
+    `/subito` elenca la lista, coi numeri degli invitati;
+    `/subito fuori @username` mette fuori lui e i suoi invitati, e toglie
+    subito da li' i loro post ancora visibili;
+    `/subito dentro @username` lo rimette dentro (i post tolti non tornano)."""
+    chat = mittente["id"]
+    if not e_admin_bot(mittente):
+        return await _comando_sconosciuto(chat)
+    pezzi = testo.split()[1:]
+    aiuto = ("Per mettere fuori: <code>/subito fuori @username</code> · per "
+             "rimettere dentro: <code>/subito dentro @username</code>")
+    con = db()
+    try:
+        if not pezzi:
+            righe = []
+            for t in vetrina_esclusi():
+                u = con.execute("SELECT username FROM utenti WHERE tg_id=?",
+                                (t,)).fetchone()
+                n = con.execute("SELECT COUNT(*) FROM inviti WHERE invitante=?",
+                                (t,)).fetchone()[0]
+                righe.append(f"• @{html.escape((u and u['username']) or str(t))}"
+                             f" e i suoi {n} invitati")
+            testo_r = ("🚪 <b>Fuori da Subito Crypto</b>\n" + "\n".join(righe)
+                       if righe else "🚪 Nessuno fuori da Subito Crypto.")
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": testo_r + "\n\n" + aiuto,
+                "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+        verbo = pezzi[0].lower()
+        u = None
+        if len(pezzi) == 2 and verbo in ("fuori", "dentro"):
+            u = con.execute("SELECT tg_id, username FROM utenti WHERE tg_id > 0 "
+                            "AND lower(username)=lower(?)",
+                            (pezzi[1].lstrip("@"),)).fetchone()
+        if not u:
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": aiuto + " (deve aver aperto Barattolo almeno una volta).",
+                "parse_mode": "HTML"})
+        invitati = con.execute("SELECT COUNT(*) FROM inviti WHERE invitante=?",
+                               (u["tg_id"],)).fetchone()[0]
+    finally:
+        con.close()
+    nome = html.escape(u["username"])
+    if verbo == "dentro":
+        imposta_vetrina_esclusi([t for t in vetrina_esclusi() if t != u["tg_id"]])
+        await notifica_admin(f"🚪 Subito Crypto: @{u['username']} di nuovo "
+                             f"dentro (da tg {chat})", argomento="riepiloghi")
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": f"✅ @{nome} e i suoi invitati tornano a uscire su Subito "
+                    "Crypto, dal prossimo post. Quelli tolti non tornano.",
+            "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+    imposta_vetrina_esclusi(vetrina_esclusi() + [u["tg_id"]])
+    tolti, rimasti = await ritira_da_vetrina()
+    await notifica_admin(f"🚪 Subito Crypto: @{u['username']} e i suoi "
+                         f"invitati fuori (da tg {chat})", argomento="riepiloghi")
+    coda = f"\nTolti da lì {tolti} post già pubblicati." if tolti else ""
+    if rimasti:
+        coda += (f"\n⚠️ {rimasti} restano: Telegram non lascia cancellare i "
+                 "post più vecchi di 48 ore.")
+    await bot_api("sendMessage", {"chat_id": chat,
+        "text": f"✅ @{nome} e i suoi {invitati} invitati non escono più su "
+                "Subito Crypto: annunci, ordini P2P e Cerco restano solo nei "
+                "nostri canali." + coda,
         "parse_mode": "HTML", "reply_markup": tastiera_bot()})
 
 
@@ -29000,6 +29210,7 @@ async def _comando_nel_gruppo(msg: dict, mittente: dict, testo: str):
           "/promossi": comando_promossi,
           "/punti": comando_punti, "/canali": comando_canali,
           "/influencer": comando_influencer,
+          "/subito": comando_subito,
           "/sbaratto_proposta": comando_sbaratto_proposta}.get(comando)
     if not fa:
         return
@@ -29576,6 +29787,8 @@ async def gestisci_update(update: dict):
         return await comando_canali(mittente, testo)
     if testo.startswith("/influencer"):
         return await comando_influencer(mittente, testo)
+    if testo.split()[0] == "/subito":
+        return await comando_subito(mittente, testo)
     if testo.startswith("/sbaratto_proposta"):
         return await comando_sbaratto_proposta(mittente, testo)
     if testo.startswith("/dove"):
@@ -69630,8 +69843,11 @@ async def _posta_richiesta_nei_canali(richiesta_id: int) -> None:
         # una volta a settimana (tre timbri). Il timbro PRIMA dell'invio,
         # il patto delle campagne: un guasto puo' far perdere un post,
         # mai raddoppiarlo.
+        # (3 dic 2026) e mai chi sta fuori da Subito Crypto
+        # (`fuori_da_vetrina`: Jj e i suoi invitati)
         if canale_vetrina() and rich["tg_id"] > 0 \
-                and (rich.get("venditore_username") or ""):
+                and (rich.get("venditore_username") or "") \
+                and not fuori_da_vetrina(rich["tg_id"]):
             try:
                 if not _settimana_piena_vetrina(rich, ritmo_vetrina()[0], adesso):
                     con = db()
@@ -82415,6 +82631,10 @@ async def annuncia_ordine_p2p_canale(req: Request,
                               (user["id"],)).fetchone()
             con.close()
             vetrina_ok = bool(r_u and (r_u["username"] or ""))
+            # FUORI DA SUBITO CRYPTO (3 dic 2026): Jj e i suoi invitati
+            # non ci vanno, e non consumano nemmeno il turno settimanale
+            if vetrina_ok and fuori_da_vetrina(user["id"]):
+                vetrina_ok = False
             # i TRE timbri (27 nov 2026: anche una richiesta di Cerco su
             # Subito Crypto chiude la settimana), dal giudice comune
             if vetrina_ok and _settimana_piena_vetrina(
@@ -98262,7 +98482,10 @@ async def _posta_promo_singolo(a: dict, giorni: int):
     # NON E' UNA POPOLAZIONE DIVERSA MA UN SOTTOINSIEME: nel NOSTRO
     # canale entrano tutti, come sempre — due canali, due regole, e la
     # piu' stretta e' quella di casa d'altri.
-    if canale_vetrina() and (a.get("venditore_username") or ""):
+    # FUORI DA SUBITO CRYPTO (3 dic 2026, richiesta del fondatore del
+    # canale): chi sta nella lista e i suoi invitati restano solo da noi
+    if canale_vetrina() and (a.get("venditore_username") or "") \
+            and not fuori_da_vetrina(a.get("venditore_id")):
         post_vetrina_id = await _manda_post_canale(
             canale_vetrina(), caption, foto, rich)
     # BitcoinPodcastTelegram (ott 2026): nuovo canale, NO filtro @username

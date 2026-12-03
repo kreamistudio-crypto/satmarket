@@ -39034,6 +39034,183 @@ def prove_influencer_referral():
           storia[:2])
 
 
+def prove_fuori_da_subito():
+    """FUORI DA SUBITO CRYPTO (3 dic 2026, cantiere jj-fuori-subito): il
+    fondatore del canale ha chiesto che Jj e i suoi invitati non ci
+    escano, le due vetrine mutualmente esclusive. Quel che qui si rompe in
+    silenzio: un invitato di domani che passa perche' la lista si legge
+    una volta sola, l'invitato di un ALTRO messo fuori per sbaglio, un
+    database occupato che fa passare tutti (deve chiudere), una porta su
+    tre dimenticata, la pulizia che tocca i post di altri o di un altro
+    canale, una riga cancellata per un post che Telegram non ha tolto."""
+    print("\n[fuori da Subito Crypto]")
+    import asyncio as _aio, sqlite3 as _sq, tempfile as _tf, os as _os, json as _js
+    src = _SORGENTE
+    percorso = _os.path.join(_tf.mkdtemp(), "subito.db")
+
+    def db():
+        c = _sq.connect(percorso)
+        c.row_factory = _sq.Row
+        return c
+
+    c = db()
+    c.executescript("""
+        CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, username TEXT);
+        CREATE TABLE inviti(invitato INTEGER PRIMARY KEY, invitante INTEGER, creato INTEGER, via TEXT);
+        CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id INTEGER, post_vetrina_id INTEGER DEFAULT 0);
+        CREATE TABLE post_p2p_canale(canale TEXT, message_id INTEGER, ordine TEXT DEFAULT '',
+            tg_id INTEGER DEFAULT 0, creato INTEGER, PRIMARY KEY(canale, message_id));
+        CREATE TABLE richieste(id INTEGER PRIMARY KEY, tg_id INTEGER);
+        CREATE TABLE post_cerco_canale(richiesta_id INTEGER, canale TEXT, message_id INTEGER,
+            creato INTEGER, PRIMARY KEY(canale, message_id));
+        INSERT INTO utenti VALUES(777, 'Nojobact'), (888, 'Altro'), (11, 'amico1'), (21, 'amico2');
+        INSERT INTO inviti VALUES(11, 777, 1, 'link'), (12, 777, 2, 'codice'), (21, 888, 3, 'link');
+        -- annunci in Subito Crypto: di Jj, del suo invitato, di un altro
+        INSERT INTO annunci VALUES(1, 777, 101), (2, 11, 102), (3, 21, 103), (4, 12, 0),
+            (5, 12, 105);
+        -- ordini P2P: di Jj in Subito e nel NOSTRO canale, di un altro
+        INSERT INTO post_p2p_canale VALUES('@subito', 201, 'o1', 777, 1),
+            ('@casa', 202, 'o1', 777, 1), ('@subito', 203, 'o2', 888, 1),
+            ('@subito', 204, 'o3', 11, 1);
+        INSERT INTO richieste VALUES(1, 12), (2, 21);
+        INSERT INTO post_cerco_canale VALUES(1, '@subito', 301, 1), (2, '@subito', 302, 1),
+            (1, '@casa', 303, 1);
+    """)
+    c.commit()
+    c.close()
+    impost = {}
+    amb = {"json": _js, "db": db, "html": __import__("html"),
+           "impostazione": lambda k, r="": impost.get(k, r),
+           "scrivi_impostazione": lambda k, v: impost.__setitem__(k, v),
+           "canale_vetrina": lambda: "@subito"}
+    for nome in ("vetrina_esclusi", "imposta_vetrina_esclusi", "gente_fuori_vetrina",
+                 "fuori_da_vetrina"):
+        exec(pezzo(nome), amb)
+    for nome in ("ritira_da_vetrina", "comando_subito"):
+        exec("async " + pezzo(nome), amb)
+    fuori = amb["fuori_da_vetrina"]
+
+    # --- 1) LA LISTA
+    prova("lista vuota di serie: nessuno sta fuori, nemmeno Jj",
+          [[], False], [amb["vetrina_esclusi"](), fuori(777)])
+    amb["imposta_vetrina_esclusi"]([777, 777, 0])
+    prova("la lista si scrive senza doppioni e senza zeri",
+          ["[777]", [777]], [impost["vetrina_esclusi"], amb["vetrina_esclusi"]()])
+    prova("fuori: Jj e i suoi invitati (link e codice); dentro: l'invitato di un "
+          "ALTRO, l'altro stesso, chi non e' di nessuno, chi viene da Nostr",
+          [True, True, True, False, False, False, False],
+          [fuori(777), fuori(11), fuori(12), fuori(21), fuori(888), fuori(999),
+           fuori(-5)])
+    c = db()
+    c.execute("INSERT INTO inviti VALUES(13, 777, 99, 'link')")
+    c.commit()
+    c.close()
+    prova("un invitato di DOMANI resta fuori senza riscrivere la lista", True, fuori(13))
+    prova("la gente fuori e' la lista piu' gli invitati diretti", {777, 11, 12, 13},
+          amb["gente_fuori_vetrina"](db()))
+    impost["vetrina_esclusi"] = "boh"
+    prova("una riga illeggibile vale lista vuota", [], amb["vetrina_esclusi"]())
+    impost["vetrina_esclusi"] = "[777]"
+    vero_db = amb["db"]
+
+    def rotto():
+        raise _sq.OperationalError("database is locked")
+    amb["db"] = rotto
+    prova("database occupato: FAIL-CLOSED, si resta fuori", True, fuori(21))
+    amb["db"] = vero_db
+
+    # --- 2) LA PULIZIA dei post gia' usciti
+    chiamate = []
+
+    async def bot_api(metodo, dati):
+        chiamate.append((metodo, dati["chat_id"], dati.get("message_id")))
+        if dati.get("message_id") == 105:
+            return {"ok": False, "description": "Bad Request: message can't be deleted"}
+        if dati.get("message_id") == 204:
+            return {"ok": False, "description": "Bad Request: message to delete not found"}
+        return {"ok": True}
+    amb["bot_api"] = bot_api
+    tolti, rimasti = _aio.run(amb["ritira_da_vetrina"]())
+    c = db()
+    annunci = {r[0]: r[1] for r in c.execute("SELECT id, post_vetrina_id FROM annunci")}
+    p2p = sorted(tuple(r) for r in c.execute("SELECT canale, message_id FROM post_p2p_canale"))
+    cerco = sorted(tuple(r) for r in c.execute("SELECT canale, message_id FROM post_cerco_canale"))
+    c.close()
+    prova("toglie da Subito solo i post di chi sta fuori (annunci, P2P, Cerco); "
+          "«not found» conta come tolto; quello che Telegram non cancella resta "
+          "e si conta",
+          [(5, 1), {1: 0, 2: 0, 3: 103, 4: 0, 5: 105},
+           [("@casa", 202), ("@subito", 203)], [("@casa", 303), ("@subito", 302)]],
+          [(tolti, rimasti), annunci, p2p, cerco])
+    prova("...e non tocca nessun altro canale, ne' i post degli altri",
+          set(), {m for _, ch, m in chiamate if ch != "@subito" or m in (103, 203, 302)})
+    amb["canale_vetrina"] = lambda: ""
+    chiamate.clear()
+    prova("senza canale della comunita' non fa niente", [(0, 0), []],
+          [_aio.run(amb["ritira_da_vetrina"]()), chiamate])
+    amb["canale_vetrina"] = lambda: "@subito"
+
+    # --- 3) IL COMANDO
+    usciti, sconosciuti, avvisi = [], [], []
+
+    async def bot_api2(metodo, dati):
+        if metodo == "sendMessage":
+            usciti.append(dati["text"])
+        return {"ok": True}
+
+    async def sconosciuto(chat):
+        sconosciuti.append(chat)
+
+    async def notifica_admin(testo, **k):
+        avvisi.append(testo)
+    amb.update(bot_api=bot_api2, _comando_sconosciuto=sconosciuto,
+               notifica_admin=notifica_admin, tastiera_bot=lambda *a: {},
+               e_admin_bot=lambda m: m.get("id") == 1)
+    cmd = lambda testo, chi=1: (usciti.clear(), _aio.run(
+        amb["comando_subito"]({"id": chi}, testo)), usciti[-1] if usciti else "")[2]
+    impost["vetrina_esclusi"] = "[]"
+    detto = cmd("/subito fuori @altro")
+    prova("/subito fuori @username: in lista, coi suoi invitati contati, e un "
+          "avviso agli admin", [[888], True, 1],
+          [amb["vetrina_esclusi"](), "@Altro e i suoi 1 invitati non escono più" in detto,
+           len(avvisi)])
+    prova("...e toglie subito da Subito i suoi post ancora visibili",
+          [0, True], [db().execute(
+              "SELECT post_vetrina_id FROM annunci WHERE id=3").fetchone()[0],
+              "Tolti da lì 3 post" in detto])
+    elenco = cmd("/subito")
+    prova("/subito da solo elenca chi sta fuori", True,
+          "@Altro e i suoi 1 invitati" in elenco)
+    detto = cmd("/subito dentro @Altro")
+    prova("/subito dentro @username lo rimette dentro (Jj resta com'era)",
+          [[], True], [amb["vetrina_esclusi"](), "tornano a uscire" in detto])
+    prova("scritto storto o username sconosciuto: si spiega come si scrive",
+          [True, True, []],
+          ["/subito fuori @username" in cmd("/subito via @Altro"),
+           "/subito fuori @username" in cmd("/subito fuori @nessuno"),
+           amb["vetrina_esclusi"]()])
+    cmd("/subito", chi=2)
+    prova("chi non modera non lo vede nemmeno (comando sconosciuto)", [2], sconosciuti)
+
+    # --- 4) LE TRE PORTE E I DUE INGRESSI DEL COMANDO
+    prova("il giudice sta sulle tre porte di Subito Crypto (annunci, P2P, Cerco), "
+          "e il comando in privato e nel gruppo degli admin",
+          [True, True, True, True, True],
+          ['and not fuori_da_vetrina(a.get("venditore_id")):'
+           in pezzo("_posta_promo_singolo"),
+           'if vetrina_ok and fuori_da_vetrina(user["id"]):'
+           in pezzo("annuncia_ordine_p2p_canale"),
+           'and not fuori_da_vetrina(rich["tg_id"]):'
+           in pezzo("_posta_richiesta_nei_canali"),
+           "await comando_subito(" in pezzo("gestisci_update"),
+           '"/subito": comando_subito' in pezzo("_comando_nel_gruppo")])
+    # il giudice prima del timbro settimanale nel P2P: chi sta fuori non
+    # consuma il suo turno
+    p = pezzo("annuncia_ordine_p2p_canale")
+    prova("nel P2P il no arriva prima del freno settimanale", True,
+          p.index("fuori_da_vetrina(user") < p.index("_settimana_piena_vetrina("))
+
+
 def prove_influencer_pannello():
     """GLI INFLUENCER DAL PANNELLO (2 dic 2026, Andrea: «inserire un nuovo
     influencer in un pannello admin dove metto username telegram o
@@ -191806,7 +191983,7 @@ def prove_canale_admin():
     for nome in ("comando_anteprima", "comando_canale", "comando_sponsor",
                  "comando_vetrina", "comando_punti", "comando_canali",
                  "comando_promossi", "comando_influencer",
-                 "comando_sbaratto_proposta"):
+                 "comando_sbaratto_proposta", "comando_subito"):
         C[nome] = finto(nome)
     C["_comando_sconosciuto"] = sconosciuto
     for nome in ("e_admin", "e_admin_bot", "gruppo_admin_id"):
@@ -232092,7 +232269,7 @@ def _esce(f):
 # cambio libero), onchain (il 2-di-3 e RGB).
 CATEGORIE = {
     "p2p": """
-    gruppo_influencer influencer_referral influencer_pannello vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
+    gruppo_influencer influencer_referral influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
     controllo_fattura_p2p incasso_da_solo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
@@ -233259,7 +233436,7 @@ def main():
     print("=" * 58)
     tutte = (prove_controllo_fattura_p2p, prove_incasso_da_solo_p2p, prove_dopo_gesto_p2p, prove_contanti_a_mano, prove_luoghi_appuntamento, prove_contanti_pagina_leggera, prove_cauzione_p2p, prove_filtro_italiano, prove_autocomplete_comuni,
               prove_scambi_p2p_vecchi, prove_scambi_ovunque, prove_chiavi_parcheggiate, prove_disputa_per_sbaglio, prove_tor_chiavi_scambio, prove_chi_e_l_altro, prove_voto_dopo_concluso, prove_giro_nuovo_stesso_id, prove_ritocchi_flusso_p2p, prove_volto_card_ascolto, prove_volto_unico, prove_schermo_segue_mostro, prove_annulla_riallinea, prove_annullo_chiave_maker, prove_annullati_ritocchi, prove_orari_passi, prove_passi_dati_disputa, prove_card_annullati, prove_annullo_in_disputa, prove_dispute_p2p_moderatori, prove_moderazione_p2p, prove_chiave_moderatore_portatile, prove_chiave_moderatore_dal_conto, prove_tocco_scheda_p2p,
-              prove_testo_evento, prove_gruppo_influencer, prove_influencer_referral, prove_influencer_pannello,
+              prove_testo_evento, prove_gruppo_influencer, prove_influencer_referral, prove_influencer_pannello, prove_fuori_da_subito,
               prove_tag_commercio, prove_tag_client,
               prove_consegna_firmata,
               prove_anello, prove_categorie,
