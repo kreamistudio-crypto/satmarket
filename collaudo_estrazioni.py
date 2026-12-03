@@ -1782,6 +1782,40 @@ def posto_fino_alla_scadenza(SRV, fattura, lud21, pagate, persona_ok, nuova,
            any("posti erano finiti" in t for t in detti_a(7204)),
            riga(eid)["stato"]))
 
+    # LA VENDITA SI FERMA UN'ORA PRIMA (3 dic 2026, Andrea: «va bene un'ora
+    # prima»), e il foglio non sopravvive alla chiusura
+    print("\n[i biglietti si chiudono un'ora prima]")
+    persona_ok(7206, "Ultima7206")
+    persona_ok(7207, "Ultima7207")
+    aid = annuncio("Lanterna a una data")
+    ed = apri(aid, {"modo": "link", "quando": "data", "giorni": 3,
+                    "prezzo_sats": 300})["estrazione"]
+
+    def chiude_fra(secondi):
+        con = _db()
+        con.execute("UPDATE estrazioni SET chiude_il=? WHERE id=?",
+                    (int(time.time()) + secondi, ed["id"]))
+        con.commit()
+        con.close()
+    chiude_fra(50 * 60)
+    no = (banco.come(7206), errore(SRV.partecipa_estrazione, None, "x", "",
+                                   corpo={"annuncio": aid}))[1]
+    prova("a 50 minuti dalla chiusura niente fattura, e la frase dice "
+          "l'ora", (400, True), (no and no[0], bool(no) and
+                                  "un'ora prima" in no[1]))
+
+    async def fattura_due_ore(ln, sats, extra=None):
+        if extra is not None:
+            extra["verify"] = "https://wallet.example/verify/dueore"
+        return bolt11_finta(int(time.time()), 7200)
+    SRV.invoice_da_ln_address = fattura_due_ore
+    chiude_fra(65 * 60)
+    fu = compra(aid, 7207)["da_pagare"]
+    SRV.invoice_da_ln_address = fattura
+    prova("a 65 minuti si compra, e il foglio col QR si chiude alla chiusura "
+          "anche se la fattura vivrebbe due ore", True,
+          60 * 60 < fu.get("scade_tra", 0) <= 65 * 60)
+
 
 def escludi_vincitore(SRV):
     """«ESCLUDI CHI HA VINTO LA MIA ESTRAZIONE PRECEDENTE» (3 dic 2026, Jj

@@ -116315,10 +116315,13 @@ try:
     from config import ESTRAZIONI_IN_HOME
 except ImportError:
     ESTRAZIONI_IN_HOME = True
-# le fatture si smettono di chiedere un quarto d'ora prima della
-# chiusura: un pagamento deve fare in tempo a essere visto (il giro di
-# chiusura guarda ancora le fatture in volo prima di fermare la lista)
-ESTRAZIONE_VENDITA_STOP_S = 15 * 60
+# le fatture si smettono di chiedere UN'ORA prima della chiusura (3 dic
+# 2026, Andrea: «va bene un'ora prima»; era un quarto d'ora): un
+# pagamento deve fare in tempo a essere visto (il giro di chiusura guarda
+# ancora le fatture in volo prima di fermare la lista), e una fattura del
+# Lightning address vive almeno un'ora. Il foglio col QR si chiude alla
+# chiusura anche se la fattura vivrebbe di piu' (`_scade_tra_biglietto`).
+ESTRAZIONE_VENDITA_STOP_S = 60 * 60
 # IL MINIMO DI BIGLIETTI (3 dic 2026; Alessandro via Andrea: «opzione di
 # minima adesione perché l'estrazione sia valida», poi la card: «Sats
 # tenuti da Barattolo», e Andrea: «farei un hodl invoice verso di noi,
@@ -116760,6 +116763,20 @@ ESTRAZIONE_POSTO_MARGINE_S = 60
 ESTRAZIONE_FATTURA_MAX_S = 86400
 # la scadenza di una riga: quella vera, o i dieci minuti di prima
 _SCADE_POSTO = f"COALESCE(NULLIF(scade, 0), creato + {ESTRAZIONE_POSTO_TENUTO_S})"
+
+
+def _scade_tra_biglietto(e, fine: int) -> int:
+    """Fra quanti secondi il foglio col QR si chiude: alla scadenza della
+    fattura, ma mai dopo la chiusura dell'estrazione (3 dic 2026): oltre,
+    un pagamento non avrebbe piu' un posto."""
+    adesso = int(time.time())
+    try:
+        chiude = int(e["chiude_il"] or 0)
+    except (IndexError, KeyError, TypeError, ValueError):
+        chiude = 0
+    if chiude > 0:
+        fine = min(int(fine), chiude)
+    return max(0, int(fine) - adesso)
 
 
 def _bolt11_scadenza(bolt11: str) -> int:
@@ -117315,8 +117332,8 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
         raise HTTPException(400, "Per ora i biglietti a pagamento sono "
                                  "fermi: riprova più tardi")
     if e["chiude_il"] - time.time() < ESTRAZIONE_VENDITA_STOP_S:
-        raise HTTPException(400, "I biglietti si chiudono un quarto d'ora "
-                                 "prima dell'estrazione: questa sta per "
+        raise HTTPException(400, "I biglietti si chiudono un'ora prima "
+                                 "dell'estrazione: questa sta per "
                                  "chiudersi")
     if (_campo(e, "minimo_biglietti", 0) or 0) > 0:
         return await _fattura_biglietto_hold(e, tg_id, prezzo)
@@ -117335,7 +117352,7 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
         return {"ok": True, "da_pagare": {
             "id": vecchia["id"], "invoice": vecchia["bolt11"],
             "sats": prezzo,
-            "scade_tra": max(0, vecchia["fine"] - int(time.time()))}}
+            "scade_tra": _scade_tra_biglietto(e, vecchia["fine"])}}
     # ...E NIENTE FATTURA NUOVA SE UNA VECCHIA E' GIA' PAGATA (2 dic 2026,
     # revisione autonoma del lotto): chi ha pagato e chiuso il foglio
     # prima che il battito lo vedesse, e torna dopo i dieci minuti, sennò
@@ -117418,7 +117435,7 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
         con.close()
         return {"ok": True, "da_pagare": {
             "id": doppia["id"], "invoice": doppia["bolt11"], "sats": prezzo,
-            "scade_tra": max(0, doppia["fine"] - int(time.time()))}}
+            "scade_tra": _scade_tra_biglietto(e, doppia["fine"])}}
     elif _posti_liberi(con, e) == 0:
         no = ("La lista è al completo: fra poco il blocco Bitcoin sceglie "
               "il vincitore")
@@ -117442,8 +117459,8 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
           f"(riga {pid})", flush=True)
     return {"ok": True, "da_pagare": {"id": pid, "invoice": bolt11,
                                       "sats": prezzo,
-                                      "scade_tra": max(0, scade - int(
-                                          time.time()))}}
+                                      "scade_tra": _scade_tra_biglietto(
+                                          e, scade)}}
 
 
 def _biglietto_pagato(pagamento_id: int) -> dict:
