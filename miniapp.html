@@ -6411,6 +6411,14 @@
   html[data-tema="scuro"]{--valore-carta:#121417}
   .p2p-valore{background:var(--valore-lucido),var(--valore-carta);border-color:rgba(255,255,255,.12);
     color:var(--valore-inchiostro)}
+  /* il verso del mercato tinge la carta, tenue (3 dic 2026, vedi
+     `cartaPrezzoP2P`): la stessa sfumatura radiale delle card a biglietto */
+  .p2p-valore.mercato-su,.p2p-valore.mercato-giu{border-color:transparent;
+    box-shadow:0 12px 16px rgba(10,10,10,.3)}
+  .p2p-valore.mercato-su{--valore-muto:#A7BDB2;
+    background:radial-gradient(130% 110% at 10% 0%,#3A5A4D 0%,#21322B 45%,#151C19 100%)}
+  .p2p-valore.mercato-giu{--valore-muto:#C8B0AA;--valore-giu:#F4917F;
+    background:radial-gradient(130% 110% at 10% 0%,#5E4039 0%,#352522 45%,#1D1614 100%)}
   .p2p-valore-simbolo{font:inherit;color:inherit;background:none;border:0;padding:0 2px;
     margin:0 -2px;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .p2p-valore-simbolo:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:4px}
@@ -15333,6 +15341,137 @@
   @media (min-width:2400px) and (hover:hover) and (pointer:fine){
     html.fuori-telegram{--pannello:520px}
   }
+  /* ══ IL BIGLIETTO (3 dic 2026, cantiere card-p2p-semplici) ══
+     La card del libro in due pezzi, la cifra sopra e il cedolino sotto,
+     coi colori scelti da Andrea sulle pagine intere: il perche' sta in
+     `bigliettoP2P`. Il guscio `.p2p-ord` perde fondo, bordo e padding e
+     fa solo l'ombra; i due pezzi hanno il loro fondo. IN FONDO AL
+     FOGLIO apposta: vince sulle regole delle card di prima a parita' di
+     peso, e le prove che leggono la prima `.p2p-box{` o `.p2p-rep{`
+     trovano ancora quelle di casa. */
+  .p2p-ord.p2p-bigl{background:none;border:0;padding:0;border-radius:20px;margin-top:12px;
+    filter:drop-shadow(0 14px 18px rgba(70,45,10,.22)) drop-shadow(0 2px 3px rgba(70,45,10,.12))}
+  html[data-tema="scuro"] .p2p-ord.p2p-bigl{filter:drop-shadow(0 16px 20px rgba(0,0,0,.7)) drop-shadow(0 2px 3px rgba(0,0,0,.5))}
+  .p2p-ord.p2p-bigl.con-barra{padding-bottom:0}
+  .p2p-bigl-su{position:relative;border-radius:20px 20px 6px 6px;padding:13px 16px 12px;
+    background:linear-gradient(165deg,#FFFFFF 0%,#FFFFFF 45%,#EEF0F3 100%)}
+  .p2p-bigl-giu{position:relative;border-radius:6px 6px 20px 20px;padding:10px 16px 14px;background:#F1F2F5}
+  .p2p-bigl-giu::before{content:"";position:absolute;top:-1px;left:14px;right:14px;
+    border-top:2px dashed rgba(0,0,0,.12)}
+  html[data-tema="scuro"] .p2p-bigl-su{background:linear-gradient(165deg,#3A3632 0%,#2E2B28 55%,#262320 100%)}
+  html[data-tema="scuro"] .p2p-bigl-giu{background:#24211E}
+  html[data-tema="scuro"] .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.12)}
+  .p2p-bigl .p2p-coppia{top:12px;right:16px;transform:scale(.62);transform-origin:top right}
+  .p2p-bigl .p2p-testa{display:block;padding-right:70px}
+  .p2p-bigl-eti{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
+    color:var(--muted);padding-right:70px}
+  .p2p-bigl .p2p-euro{display:block;font-size:26px;line-height:1.1;margin-top:1px}
+  .p2p-bigl .p2p-sats{display:block;margin-top:4px;font-family:inherit;font-size:15px;font-weight:800}
+  .p2p-bigl .p2p-badge-riga{display:block;margin-top:3px;font-size:13px;font-weight:700;color:var(--muted)}
+  .p2p-bigl .p2p-badge{display:inline;font-size:inherit;font-weight:inherit;color:inherit}
+  .p2p-bigl .p2p-bollino-tempo,.p2p-bigl .p2p-bollino-filtro{display:inline;padding:0;border-radius:0;
+    background:none;color:inherit;font-size:inherit;font-weight:inherit;line-height:inherit;white-space:nowrap}
+  .p2p-insegna-affare{display:table;margin:7px 0 1px -2px;padding:2px 2px 0;font-family:'Baloo 2',sans-serif;
+    font-weight:800;line-height:1;text-transform:uppercase;letter-spacing:.05em;color:transparent;
+    transform:skew(-9deg)}
+  .p2p-bigl-piede{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:26px}
+  .p2p-bigl-paga{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--muted)}
+  .p2p-bigl-paga .p2p-box{margin:0;padding:0;background:none;border-radius:0;font-size:inherit;color:inherit;font-weight:inherit}
+  .p2p-bigl-paga .p2p-paga{white-space:normal;overflow:visible}
+  .p2p-bigl-paga .p2p-box.p2p-paga-marchio{display:inline-block;background:#131A26;padding:4px 8px;border-radius:8px}
+  .p2p-bigl-paga .p2p-zona{display:block;margin-top:1px;font-size:12.5px}
+  .p2p-bigl .p2p-box.p2p-rep{margin:0;padding:0;background:none;flex:none;gap:6px;white-space:nowrap;
+    font-size:13px;font-weight:700;color:var(--muted)}
+  .p2p-bigl .p2p-volto{width:26px;height:26px}
+  .p2p-bigl .p2p-faccia{font-size:12px}
+  .p2p-bigl .p2p-barra{inset:0;border-radius:0 0 20px 20px}
+  .p2p-bigl .p2p-barra::before{background:none}
+  .p2p-bigl .p2p-barra::before,.p2p-bigl .p2p-barra > i{height:4px}
+  .p2p-bigl.p2p-mio{outline:2px solid var(--orange);outline-offset:2px}
+  .p2p-bigl.p2p-esempio{border:0;outline:1.5px dashed var(--sats);outline-offset:3px}
+  .p2p-bigl .p2p-esempio-tag{z-index:2}
+  @keyframes p2pNuovaBigl{from{outline:3px solid var(--sats)}to{outline:3px solid transparent}}
+  .p2p-ord.p2p-bigl.p2p-nuova{animation:p2pNuovaBigl 1.5s ease-out}
+  @media (prefers-reduced-motion:reduce){.p2p-ord.p2p-bigl.p2p-nuova{animation:none}}
+  .p2p-bigl .p2p-pausa-tra{position:relative;z-index:1;margin:0 0 8px}
+  /* LA FASCIA DEL CONTANTI: l'ologramma da banconota, e solo qui (Andrea,
+     3 dic: «l'ologramma va bene per la fascia dei contanti, stop») */
+  .p2p-bigl-contanti .p2p-bigl-giu{background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.7) 40%,rgba(255,255,255,0) 50%),
+    linear-gradient(100deg,rgba(255,160,200,.45) 0%,rgba(160,210,255,.45) 28%,rgba(170,250,210,.45) 52%,rgba(255,235,160,.45) 76%,rgba(215,175,255,.45) 100%),#F1F2F5}
+  html[data-tema="scuro"] .p2p-bigl-contanti .p2p-bigl-giu{background:linear-gradient(115deg,rgba(255,255,255,0) 30%,rgba(255,255,255,.12) 40%,rgba(255,255,255,0) 50%),
+    linear-gradient(100deg,rgba(255,120,180,.22) 0%,rgba(110,180,255,.22) 28%,rgba(110,240,180,.22) 52%,rgba(255,220,110,.22) 76%,rgba(190,140,255,.22) 100%),#24211E}
+  .p2p-bigl-contanti .p2p-bigl-paga{color:var(--ink);font-weight:800;line-height:1.3}
+  .p2p-bigl-contanti .p2p-bigl-paga .p2p-contanti{background:none;color:inherit;padding:0;border-radius:0;font-weight:800}
+  /* GLI AFFARI: Ottimo in arancio caldo, Super piu' acceso col filo
+     arancio Bitcoin (mai sotto, dove corre la barra del tempo) e un
+     alone; il fulmine grande a destra. Testi chiari sulla carta scura. */
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-bigl-su{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23FFF1DE'/><stop offset='1' stop-color='%23FFA238'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23FFA238' filter='url(%23g)' opacity='0.6'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.6'/></svg>") right 12px top 50px/62px auto no-repeat,
+    radial-gradient(130% 110% at 10% 0%,#8E5A2A 0%,#4E2F14 45%,#25170B 100%)}
+  .p2p-aff-ottimo:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu{background:#25170B}
+  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-bigl-su{background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23FFFFFF'/><stop offset='1' stop-color='%23F7931A'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23F7931A' filter='url(%23g)' opacity='0.9'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.9'/><g transform='translate(-38 58) scale(.55) rotate(-12 60 100)'><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23F7931A' filter='url(%23g)' opacity='.7'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='.75'/></g></svg>") right 12px top 50px/62px auto no-repeat,
+    radial-gradient(130% 110% at 10% 0%,#C7741F 0%,#7A4310 45%,#33190A 100%);
+    box-shadow:inset 0 1px 0 #F7931A,inset 1px 0 0 #F7931A,inset -1px 0 0 #F7931A}
+  .p2p-aff-super:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu{background:#33190A}
+  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-bigl-giu{box-shadow:inset 1px 0 0 #F7931A,inset -1px 0 0 #F7931A}
+  .p2p-ord.p2p-bigl.p2p-aff-super:not(.p2p-bigl-bz){filter:drop-shadow(0 0 12px rgba(247,147,26,.6)) drop-shadow(0 14px 18px rgba(0,0,0,.4)) drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-badge .p2p-affare{color:#FFC27A}
+  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-badge .p2p-affare{color:#FFD49A}
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-insegna-affare{font-size:15px;
+    background:linear-gradient(180deg,#FFF3E2 0%,#FFAE4F 100%);-webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 5px rgba(255,162,56,.55)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+  .p2p-aff-super:not(.p2p-bigl-bz) .p2p-insegna-affare{font-size:17px;
+    background:linear-gradient(180deg,#FFFFFF 0%,#FFB860 100%);-webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 5px rgba(247,147,26,.6)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+  .p2p-bigl-bz.p2p-aff-ottimo .p2p-insegna-affare{font-size:15px;
+    background:linear-gradient(180deg,#EEF3FF 0%,#8FB6FF 100%);-webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 5px rgba(143,182,255,.55)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+  .p2p-bigl-bz.p2p-aff-super .p2p-insegna-affare{font-size:17px;
+    background:linear-gradient(180deg,#FFFFFF 0%,#BFD6FF 100%);-webkit-background-clip:text;background-clip:text;
+    filter:drop-shadow(0 0 5px rgba(180,210,255,.85)) drop-shadow(0 1px 0 rgba(0,0,0,.35))}
+  /* BARATTOZON VESTITO: blu, il marchio in alto a destra al posto della
+     coppia, i tre passi coi numeri arancio; il Super col blu potente e
+     il filo azzurro. Mai arancio dentro ne' alone arancio fuori. */
+  .p2p-bigl-bz .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-bz .p2p-bigl-su{
+    background:radial-gradient(130% 110% at 10% 0%,#3A5288 0%,#1D2A4A 45%,#121826 100%)}
+  .p2p-bigl-bz .p2p-bigl-giu,html[data-tema="scuro"] .p2p-bigl-bz .p2p-bigl-giu{background:#141B2E}
+  .p2p-ord.p2p-bigl.p2p-bigl-bz{filter:drop-shadow(0 12px 16px rgba(10,15,30,.45)) drop-shadow(0 2px 3px rgba(10,15,30,.3))}
+  html[data-tema="scuro"] .p2p-ord.p2p-bigl.p2p-bigl-bz{filter:drop-shadow(0 0 1px rgba(120,150,220,.55)) drop-shadow(0 14px 18px rgba(0,0,0,.7))}
+  .p2p-bigl-bz.p2p-aff-ottimo .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-bz.p2p-aff-ottimo .p2p-bigl-su{
+    background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23EAF2FF'/><stop offset='1' stop-color='%237FA8FF'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%237FA8FF' filter='url(%23g)' opacity='0.55'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.55'/></svg>") right 12px top 50px/62px auto no-repeat,radial-gradient(130% 110% at 10% 0%,#3A5288 0%,#1D2A4A 45%,#121826 100%)}
+  .p2p-bigl-bz.p2p-aff-super .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-bz.p2p-aff-super .p2p-bigl-su{
+    background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-60 -10 190 220'><defs><filter id='g' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='7'/></filter><linearGradient id='l' x1='0' y1='0' x2='1' y2='1'><stop offset='0' stop-color='%23FFFFFF'/><stop offset='1' stop-color='%23A9C8FF'/></linearGradient></defs><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23A9C8FF' filter='url(%23g)' opacity='0.95'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='0.95'/><g transform='translate(-38 58) scale(.55) rotate(-12 60 100)'><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='%23A9C8FF' filter='url(%23g)' opacity='.7'/><path d='M70 0 L18 112 H56 L34 200 L112 78 H72 L98 0 Z' fill='url(%23l)' opacity='.75'/></g></svg>") right 12px top 50px/62px auto no-repeat,
+      radial-gradient(90% 120% at 100% 0%,rgba(140,185,255,.45) 0%,rgba(140,185,255,0) 62%),
+      radial-gradient(130% 110% at 10% 0%,#5079D6 0%,#25429A 45%,#0E1D54 100%);
+    box-shadow:inset 0 1px 0 #8FB6FF,inset 1px 0 0 #8FB6FF,inset -1px 0 0 #8FB6FF}
+  .p2p-bigl-bz.p2p-aff-super .p2p-bigl-giu,html[data-tema="scuro"] .p2p-bigl-bz.p2p-aff-super .p2p-bigl-giu{background:#10215E;
+    box-shadow:inset 1px 0 0 #8FB6FF,inset -1px 0 0 #8FB6FF}
+  .p2p-ord.p2p-bigl.p2p-bigl-bz.p2p-aff-super,html[data-tema="scuro"] .p2p-ord.p2p-bigl.p2p-bigl-bz.p2p-aff-super{
+    filter:drop-shadow(0 0 16px rgba(111,160,255,.6)) drop-shadow(0 14px 18px rgba(0,0,0,.4)) drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+  .p2p-bigl-logo{position:absolute;top:12px;right:16px;height:24px;width:auto;display:block}
+  .p2p-bigl-bz .p2p-bigl-eti{color:#9FA6B5;padding-right:96px}
+  .p2p-bigl-bz .p2p-badge-riga{color:#C9CFDC}
+  .p2p-bigl-bz .p2p-badge .p2p-affare,.p2p-bigl-bz.lato-compro .p2p-sats{color:#5BD08A}
+  .p2p-bigl-bz .p2p-badge .p2p-avviso,.p2p-bigl-bz.lato-vendo .p2p-sats{color:#FF8A6B}
+  .p2p-bigl-bz .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.14)}
+  .p2p-bigl-bz .p2p-box.p2p-rep{color:#B9B2A2}
+  .p2p-bigl-passi{list-style:none;margin:8px 0 0;padding:4px 0 0;border-top:1px solid rgba(255,255,255,.08);counter-reset:bzpasso}
+  .p2p-ord.p2p-bigl .p2p-bigl-passi li{counter-increment:bzpasso;display:flex;gap:8px;align-items:center;margin-top:6px;
+    color:#E9E4D8;font-size:13.5px;font-weight:700}
+  .p2p-bigl-passi li::before{content:counter(bzpasso);flex:none;width:20px;height:20px;border-radius:50%;
+    background:#F7931A;color:#121826;font-size:11px;font-weight:800;display:inline-flex;align-items:center;justify-content:center}
+  /* le carte scure (affari e Barattozon) in chiaro e in scuro: testi chiari */
+  .p2p-aff-ottimo .p2p-euro,.p2p-aff-super .p2p-euro,.p2p-bigl-bz .p2p-euro,
+  .p2p-aff-ottimo .p2p-sats .p2p-verbo,.p2p-aff-super .p2p-sats .p2p-verbo,.p2p-bigl-bz .p2p-sats .p2p-verbo,
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-sats,.p2p-aff-super:not(.p2p-bigl-bz) .p2p-sats{color:#F4F1EA}
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-bigl-eti,.p2p-aff-super:not(.p2p-bigl-bz) .p2p-bigl-eti,
+  .p2p-aff-ottimo:not(.p2p-bigl-bz) .p2p-badge-riga,.p2p-aff-super:not(.p2p-bigl-bz) .p2p-badge-riga,
+  .p2p-aff-ottimo:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu .p2p-bigl-paga,
+  .p2p-aff-super:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-bigl-giu .p2p-bigl-paga,
+  .p2p-aff-ottimo:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-box.p2p-rep,
+  .p2p-aff-super:not(.p2p-bigl-bz):not(.p2p-bigl-contanti) .p2p-box.p2p-rep{color:rgba(244,241,234,.78)}
+  .p2p-aff-ottimo:not(.p2p-bigl-contanti) .p2p-bigl-giu::before,.p2p-aff-super:not(.p2p-bigl-contanti) .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.16)}
+  .p2p-aff-ottimo:not(.p2p-bigl-contanti) .p2p-faccia,.p2p-aff-super:not(.p2p-bigl-contanti) .p2p-faccia,
+  .p2p-bigl-bz .p2p-faccia{background:#F6EBDD;color:#1b1b1b}
 </style>
 <script>
 /* Anti-flash: il tema giusto PRIMA del primo paint. La logica completa
@@ -81341,6 +81480,13 @@ function cartaPrezzoP2P(){
   if (periodi.length && !periodi.some(([k]) => k === p2pPrezzoPeriodo)) p2pPrezzoPeriodo = periodi[0][0];
   const scelto = periodi.find(([k]) => k === p2pPrezzoPeriodo);
   let varHTML = '', lineaHTML = '', voce = '1 BTC vale ' + fmt(cifra) + ' ' + val.nome;
+  /* IL VERSO TINGE LA CARTA (3 dic 2026, cantiere card-p2p-semplici,
+     Andrea: «verde se BTC ha fatto un pump, rosso se ha fatto un dump»,
+     poi «piu' tenue»). ROVESCIA la decisione del 14 nov («niente colore
+     che cambia col mercato»): adesso la carta del prezzo si confondeva
+     con le card a biglietto, e il colore che segue il periodo scelto
+     la stacca. Senza serie resta la grafite di sempre. */
+  let versoCarta = '';
   if (scelto) {
     /* l'ultimo punto della serie e' il cambio di quando e' arrivata: si
        sostituisce con quello di ADESSO, cosi' linea, percentuale e cifra
@@ -81349,6 +81495,7 @@ function cartaPrezzoP2P(){
     const perc = (punti[punti.length - 1] / punti[0] - 1) * 100;
     const verso = perc >= 0 ? 'su' : 'giu';
     const pc = Math.abs(perc).toFixed(1).replace('.', ',');
+    versoCarta = ' mercato-' + verso;
     varHTML = '<span class="p2p-valore-var ' + verso + '">' + (perc >= 0 ? '▲' : '▼')
       + ' ' + pc + '% · ' + scelto[1] + '</span>';
     const W = (typeof innerWidth === 'number' && innerWidth < 360) ? 96 : 128, H = 50;
@@ -81378,7 +81525,7 @@ function cartaPrezzoP2P(){
   const tocco = periodi.length > 1
     ? ' role="button" tabindex="0" onclick="voltaPeriodoPrezzoP2P()" onkeydown="tastoPrezzoP2P(event)"'
     : ' role="group"';
-  return '<div class="p2p-valore' + (periodi.length > 1 ? ' girabile' : '') + '" id="p2pPrezzo"'
+  return '<div class="p2p-valore' + versoCarta + (periodi.length > 1 ? ' girabile' : '') + '" id="p2pPrezzo"'
     + tocco + ' aria-label="' + esc(voce) + '">' + sx + lineaHTML + '</div>';
 }
 /* Invio e spazio sulla card fanno quel che fa il dito */
@@ -82107,10 +82254,17 @@ function rigaOnchainP2P(o){
      cantiere barattozon-oc-carta, Andrea: «deve essere uguale al
      lighting»): «Ricevi da 25,00 a 250,00 €, scegli tu», il «tu» a capo
      intero con lo spazio duro */
-  const rigaEuro = '<span class="p2p-grande p2p-euro">' + (paghiEuro ? 'Invia ' : 'Ricevi ')
-    + esc(cifraOc(o)) + (Number(o.euro_min) > 0 ? ', scegli\u00a0tu' : '') + '</span>';
-  const rigaSats = '<span class="p2p-piccola p2p-sats"><span class="p2p-verbo">'
-    + (paghiEuro ? 'Ricevi ' : 'Invia ') + '</span>' + esc(satsCardOnchainP2P(o)) + '</span>';
+  /* IL BIGLIETTO (3 dic 2026, vedi `bigliettoP2P`): la cifra in euro sola
+     e senza «,00», e a intervallo i sats senza numero */
+  const segnoOc = typeof segnoValutaP2P === 'function'
+    ? segnoValutaP2P(typeof valutaOrdineP2P === 'function' ? valutaOrdineP2P(o) : usdtOc(o) ? 'USDT' : 'EUR')
+    : usdtOc(o) ? 'USDT' : '€';
+  const euroB = typeof euroBigliettoP2P === 'function' ? euroBigliettoP2P
+    : (n) => fmtEur(Number(n) || 0);
+  const eurTxt = Number(o.euro_min) > 0
+    ? capiP2P(esc(euroB(o.euro_min, o)), esc(euroB(o.euro, o))) + ' ' + esc(segnoOc)
+    : esc(euroB(o.euro, o)) + ' ' + esc(segnoOc);
+  const satsTxt = Number(o.euro_min) > 0 ? 'sats' : esc(satsCardOnchainP2P(o));
   const coppia = typeof coppiaCardP2P === 'function'
     ? coppiaCardP2P(typeof valutaOrdineP2P === 'function' ? valutaOrdineP2P(o) : usdtOc(o) ? 'USDT' : 'EUR',
                     Array.isArray(o.metodi) ? o.metodi : [], 'btc', paghiEuro) : '';
@@ -82131,7 +82285,7 @@ function rigaOnchainP2P(o){
      soglie di Lightning (18 nov 2026) */
   const affarone = badge && typeof affaroneP2P === 'function'
     ? affaroneP2P({lato: o.lato, premium: Number(o.premio) || 0, sats: 0}) : '';
-  const filtro = Number(o.filtro) > 0 ? '<div class="p2p-box p2p-accesso">🛡️ ' + esc(fraseFiltroP2P(Number(o.filtro))) + '</div>' : '';
+  const filtro = filtroCortoP2P(Number(o.filtro) || 0);
   /* il bollino del tempo per pagare, come sulla card di Lightning (18 nov
      2026, cantiere tempo-pagamento): solo sotto le 24 ore */
   const tempoB = !paghiEuro || typeof bollinoTempoPagareP2P !== 'function' ? ''
@@ -82158,20 +82312,15 @@ function rigaOnchainP2P(o){
      2026): «⭐ 5,0 · 4 · ✅ 4 scambi P2P» dal volto che il server manda
      con la sessione; senza voti ne' scambi, come la', il solo volto */
   const rep = typeof stellineP2P === 'function' ? stellineP2P(ov.faccia) : '';
-  return `<div class="p2p-ord p2p-onchain${paghiEuro ? ' lato-compro' : ' lato-vendo'}${barra ? ' con-barra' : ''}${mio ? ' p2p-mio' : ''}${fermo ? ' p2p-in-pausa' : ''}" data-id="${Number(o.id)}" role="button" tabindex="0"${fermo ? ' aria-disabled="true"' : ''}
-    onclick="apriOnchainP2P(Number(this.dataset.id))">
-    ${fermo}
-    <div class="p2p-testa">${paghiEuro ? rigaEuro : rigaSats}${coppia}</div>
-    ${paghiEuro ? rigaSats : rigaEuro}
-    ${badge || tempoB || cauzB ? '<div class="p2p-badge-riga">' + badge + affarone + tempoB + cauzB + '</div>' : ''}
-    ${paga}
-    ${zona}
-    ${filtro}
-    <div class="p2p-box p2p-rep">${volto}${rep ? '<span class="p2p-rep-testo">' + rep + '</span>' : ''}</div>
-    ${mio && pausa ? '<div class="p2p-box p2p-pausa">⏸ In pausa fino ' + esc(quandoPausaP2P(pausa)) + '</div>' : ''}
-    ${mio ? '<div class="p2p-box p2p-tuo">È il tuo ordine — tocca per aprirlo</div>' : ''}
-    ${barra}
-  </div>`;
+  return bigliettoP2P({paghiEuro, metodi, euro: eurTxt, sats: satsTxt, coppia,
+    nota: [badge, tempoB, cauzB, filtro], grado: gradoAffareP2P(affarone),
+    paga, zona, volto, rep, barra, prima: fermo,
+    cls: ' p2p-onchain' + (paghiEuro ? ' lato-compro' : ' lato-vendo') + (barra ? ' con-barra' : '')
+      + (mio ? ' p2p-mio' : '') + (fermo ? ' p2p-in-pausa' : ''),
+    attr: ` data-id="${Number(o.id)}" role="button" tabindex="0"${fermo ? ' aria-disabled="true"' : ''}
+    onclick="apriOnchainP2P(Number(this.dataset.id))"`,
+    sotto: (mio && pausa ? '<div class="p2p-box p2p-pausa">⏸ In pausa fino ' + esc(quandoPausaP2P(pausa)) + '</div>' : '')
+      + (mio ? '<div class="p2p-box p2p-tuo">È il tuo ordine — tocca per aprirlo</div>' : '')});
 }
 
 const P2P_ONCHAIN_VIVI = new Set(['pending', 'preso', 'depositato', 'euro_inviati', 'disputa']);
@@ -92509,6 +92658,95 @@ function affaroneP2P(o){
     : '<span class="p2p-affarone">⚡ Ottimo affare</span>';
 }
 
+/* ══ IL BIGLIETTO (3 dic 2026, cantiere card-p2p-semplici) ══
+   Andrea: «le card del P2P sono troppo complicate, adesso che gli ordini
+   sono quasi tutti a intervallo». La card del libro diventa un BIGLIETTO
+   in due pezzi, tagliati da una riga tratteggiata:
+   - SOPRA quel che dai e quel che ti arriva: l'etichetta («INVII» /
+     «RICEVI»), la cifra in euro GRANDE e da sola, «Ricevi sats» o «Invii
+     sats», e una riga grigia col premio, il tempo, la cauzione e il
+     filtro d'accesso, tutti NEUTRI («2% più conveniente · ⏱ 1 h · 🛡️
+     Min. 1 scambio»: i bollini colorati gridavano tutti insieme).
+   - SOTTO, nel cedolino, come si paga e chi c'e' dall'altra parte; la
+     barra del tempo in fondo.
+   A INTERVALLO UNA CIFRA SOLA: «da 30 a 180 €» e i sats senza numero,
+   che «≈ da 37 500 a 225 000 sats» sotto «da 30 a 180 €, scegli tu»
+   erano quattro numeri per una decisione (i sats li dice il dettaglio).
+   La cifra secca tiene il suo numero di sats. Via anche «,00» e «scegli
+   tu» (che il «da … a …» dice gia').
+   I COLORI, scelti da Andrea guardando le pagine intere: «Perla» in chiaro,
+   «grafite calda» in scuro; Ottimo affare in arancio caldo, Super affare
+   piu' acceso col filo arancio Bitcoin (mai sotto: si confonderebbe con la
+   barra del tempo); la fascia del CONTANTI a ologramma da banconota, e
+   l'ologramma SOLO li'. BARATTOZON e' VESTITO, e rovescia la scelta di set
+   2026 («la card giusta e' quella uguale alle sorelle», vedi
+   P2P_VESTE_METODI): blu, il marchio in alto a destra al posto della
+   coppia, e i tre passi di come va davvero, perche' «Invia sats, Ricevi
+   30 €» non diceva che chi vende sats MOSTRA il PayCode del suo ordine
+   Amazon e l'altro lo paga al tabacchino. Ottimo e Super si dicono con
+   una scritta disegnata, non piu' con la pillola. */
+function euroBigliettoP2P(n, o){
+  const t = typeof fmtSoldiP2P === 'function' ? fmtSoldiP2P(n, o) : fmtEur(Number(n) || 0);
+  return String(t).replace(/,00$/, '');
+}
+
+/* il grado del cartellino, dal giudice di sempre (`affaroneP2P`) */
+function gradoAffareP2P(affarone){
+  return !affarone ? '' : affarone.indexOf(' super"') >= 0 ? 'super' : 'ottimo';
+}
+
+/* il filtro d'accesso corto, nella riga grigia; la frase intera resta
+   nel `title` e nel dettaglio (`fraseFiltroP2P`) */
+function filtroCortoP2P(n){
+  n = Number(n) || 0;
+  return n > 0 ? '<span class="p2p-bollino-filtro" title="' + esc(fraseFiltroP2P(n)) + '">🛡️ Min. '
+    + n + ' ' + (n === 1 ? 'scambio' : 'scambi') + '</span>' : '';
+}
+
+const P2P_BZ_PASSI = {
+  /* in «Compra BTC» chi prende paga al tabacchino il PayCode di chi vende */
+  compro: ['Ricevi il PayCode di un ordine Amazon', 'Lo paghi in contanti al tabacchino', 'Ti arrivano i sats'],
+  /* in «Vendi BTC» chi ha pubblicato paga il PayCode di chi prende */
+  vendo: ['Gli mostri il PayCode del tuo ordine', 'Lui lo paga in contanti al tabacchino', 'Gli invii i sats']
+};
+
+function bigliettoP2P(b){
+  const bz = typeof tabacchinoP2P === 'function' && tabacchinoP2P(b.metodi);
+  const cont = !bz && typeof contantiAManoP2P === 'function' && contantiAManoP2P(b.metodi);
+  const grado = b.grado || '';
+  const eti = bz ? (b.paghiEuro ? 'Paghi al tabacchino' : 'Ti paga il tuo ordine Amazon')
+    : (b.paghiEuro ? 'Invii' : 'Ricevi');
+  const nota = (b.nota || []).filter(Boolean).join('<span class="p2p-bigl-punto"> · </span>');
+  const insegna = grado ? '<div class="p2p-insegna-affare ' + grado + '">'
+    + (grado === 'super' ? 'Super affare' : 'Ottimo affare') + '</div>' : '';
+  const passi = bz ? '<ol class="p2p-bigl-passi">'
+    + P2P_BZ_PASSI[b.paghiEuro ? 'compro' : 'vendo'].map(t => '<li>' + t + '</li>').join('') + '</ol>' : '';
+  const testa = bz ? '<img class="p2p-bigl-logo" src="/assets/barattozon.webp" width="76" height="24" alt="Barattozon">'
+    : (b.coppia || '');
+  const sats = '<span class="p2p-piccola p2p-sats"><span class="p2p-verbo">'
+    + (b.paghiEuro ? 'Ricevi ' : 'Invii ') + '</span>' + b.sats + '</span>';
+  return `<div class="p2p-ord p2p-bigl${b.cls || ''}${bz ? ' p2p-bigl-bz' : ''}${grado ? ' p2p-aff-' + grado : ''}${cont ? ' p2p-bigl-contanti' : ''}"${b.attr || ''}>
+    ${b.prima || ''}
+    <div class="p2p-bigl-su">
+      ${testa}
+      <div class="p2p-bigl-eti">${eti}</div>
+      <div class="p2p-testa"><span class="p2p-grande p2p-euro">${b.euro}</span></div>
+      ${sats}
+      ${nota ? '<div class="p2p-badge-riga">' + nota + '</div>' : ''}
+      ${insegna}
+      ${passi}
+    </div>
+    <div class="p2p-bigl-giu">
+      <div class="p2p-bigl-piede">
+        ${bz ? '<span class="p2p-bigl-paga"></span>' : '<div class="p2p-bigl-paga">' + (b.paga || '') + (b.zona || '') + '</div>'}
+        <div class="p2p-box p2p-rep">${b.volto || ''}${b.rep ? '<span class="p2p-rep-testo">' + b.rep + '</span>' : ''}</div>
+      </div>
+      ${b.sotto || ''}
+    </div>
+    ${b.barra || ''}
+  </div>`;
+}
+
 /* LA CARD DI UN'OFFERTA, in tre blocchi: la cifra, come si paga, chi
    c'e' dall'altra parte. La cifra PRIMA e la persona ULTIMA — in un
    libro si scorre per prezzo, e la reputazione in cima metterebbe uno
@@ -92538,29 +92776,20 @@ function rigaOrdineP2P(o){
      libro filtra per lato, quindi il risultato e' lo stesso, ma la
      card resta onesta anche fuori da un elenco filtrato. */
   const paghiEuro = o.lato === 'sell';
-  /* il range stima i DUE capi collo stesso metro; a cambio muto
-     niente cifre, mai un numero inventato */
-  const stima2 = o.euroMax && stima
-    /* il capo alto collo STESSO metro del basso (13 nov 2026, cantiere
-       usdt-foglio-presa): senza valuta e metodi il capo alto di un
-       ordine in USDT si misurava in euro — «da 67 464 a 411 744 sats»,
-       dove 276 USDT ne valgono circa 372 000 */
-    ? nettoLatoP2P(o, satsMercatoP2P({euro: o.euroMax, premium: o.premium, fiat: o.fiat, metodi: o.metodi}))
-    : 0;
-  /* i due capi a parole, «da … a …», mai un trattino fra due numeri
-     (vedi `capiP2P`) */
-  const sats = netto > 0
-    ? (o.sats > 0 && netto === o.sats ? '' : '≈ ')
-      + capiP2P(fmt(netto), stima2 ? fmt(stima2) : '') + ' sats'
+  /* A INTERVALLO I SATS NON HANNO NUMERO (3 dic 2026, IL BIGLIETTO): la
+     cifra e' una sola, quella in euro, e i due capi in sats li dice il
+     dettaglio. Con loro e' uscita la stima del capo alto, che serviva
+     solo a quella riga (il suo metro coi metodi e la valuta, 13 nov 2026,
+     resta in `satsScambioP2P` e nel foglio «Quanto»). A cambio muto niente
+     cifre, mai un numero inventato. */
+  const sats = netto > 0 && !o.euroMax
+    ? (o.sats > 0 && netto === o.sats ? '' : '≈ ') + fmt(netto) + ' sats'
     : 'sats';
   /* il segno della valuta dell'ordine (1 nov 2026, cantiere p2p-usdt) */
-  const eurTxt = capiP2P(esc(fmtSoldiP2P(o.euro, o)), o.euroMax ? esc(fmtSoldiP2P(o.euroMax, o)) : '') + ' '
-    + (typeof segnoValutaP2P === 'function' ? esc(segnoValutaP2P(o.fiat)) : '€')
-    /* il range: chi prende sceglie la cifra, e lo dice la riga
-       dell'euro — e' li' che la scelta si fa */
-    /* «scegli tu» va a capo INTERO: col «da … a …» la riga s'e'
-       allungata, e a 375 il «tu» restava solo sulla seconda riga */
-    + (o.euroMax ? ', scegli\u00a0tu' : '');
+  /* «, scegli tu» e' uscito col BIGLIETTO (3 dic 2026): il «da … a …»
+     dice gia' che la cifra la sceglie chi prende; e niente «,00» */
+  const eurTxt = capiP2P(esc(euroBigliettoP2P(o.euro, o)), o.euroMax ? esc(euroBigliettoP2P(o.euroMax, o)) : '') + ' '
+    + (typeof segnoValutaP2P === 'function' ? esc(segnoValutaP2P(o.fiat)) : '€');
   /* ⚠️ I VERBI ERANO IMPERATIVI E NON LO SONO PIU' (set 2026, ritocco
      di Andrea che ROVESCIA il suo di ieri): «Paghi», non «Paga» — la
      card DESCRIVE quel che succede a chi legge, invece di ordinarglielo.
@@ -92592,14 +92821,12 @@ function rigaOrdineP2P(o){
      del 2 nov — sono diventate la COPPIA in alto a destra, al posto del
      volto (vedi «LA COPPIA, IL VOLTO IN BASSO E LA BARRA DEL TEMPO»).
      Qui le due righe dei soldi restano parole e cifre. */
-  const rigaEuro = '<span class="p2p-grande p2p-euro">'
-    + (paghiEuro ? 'Invia ' : 'Ricevi ') + eurTxt + '</span>';
-  /* il verbo esce dalla tinta del lato e la cifra ci resta: vedi il
+  /* COL BIGLIETTO (3 dic 2026) IL VERBO DELL'EURO E' DIVENTATO
+     L'ETICHETTA in cima, «INVII» / «RICEVI», e la cifra sta da sola; la
+     riga dei sats («Ricevi sats» / «Invii sats») la scrive `bigliettoP2P`.
+     Il verbo esce dalla tinta del lato e la cifra ci resta: vedi il
      CSS di `.p2p-sats .p2p-verbo` — in colore va quel che il colore
-     distingue, cioe' i sats */
-  const rigaSats = '<span class="p2p-piccola p2p-sats">'
-    + '<span class="p2p-verbo">' + (paghiEuro ? 'Ricevi ' : 'Invia ')
-    + '</span>' + sats + '</span>';
+     distingue, cioe' i sats. */
   /* la coppia (qui la rete e' sempre Lightning: e' un ordine di Mostro),
      il volto per la scatola delle stelline e la barra del tempo */
   const coppia = coppiaCardP2P(o.fiat, o.metodi || [], 'ln', paghiEuro);
@@ -92722,15 +92949,16 @@ function rigaOrdineP2P(o){
   /* LA CARD D'ESEMPIO DEL GIRO GUIDATO (26 set 2026): e' questa stessa
      card, ma senza id e senza tocco — non si prende — e con la sua
      etichetta. `o.esempio` e' il lato del tab; vedi IL GIRO GUIDATO. */
-  if (o.esempio) return `<div class="p2p-ord p2p-esempio${lato}${barra ? ' con-barra' : ''}" data-lato="${esc(o.esempio)}">
-    <span class="p2p-esempio-tag">Esempio</span>
-    <div class="p2p-testa">${paghiEuro ? rigaEuro : rigaSats}${coppia}</div>
-    ${paghiEuro ? rigaSats : rigaEuro}
-    ${badge ? `<div class="p2p-badge-riga">${badge}${affarone}</div>` : ''}
-    ${paga}
-    <div class="p2p-box p2p-rep">${volto}${rep ? '<span class="p2p-rep-testo">' + rep + '</span>' : ''}</div>
-    ${barra}
-  </div>`;
+  /* la riga grigia: il premio, il tempo per pagare e il filtro d'accesso
+     corto, neutri (IL BIGLIETTO, 3 dic 2026) */
+  const filtroN = typeof filtroOrdineP2P === 'function' ? filtroOrdineP2P(o) : 0;
+  const nota = [badge, tempoB, filtroCortoP2P(filtroN)];
+  const pezzi = {paghiEuro, metodi: o.metodi || [], euro: eurTxt, sats, coppia,
+    nota, grado: gradoAffareP2P(affarone), paga, zona, volto, rep, barra};
+  if (o.esempio) return bigliettoP2P(Object.assign(pezzi, {
+    cls: ' p2p-esempio' + lato + (barra ? ' con-barra' : ''),
+    attr: ' data-lato="' + esc(o.esempio) + '"',
+    prima: '<span class="p2p-esempio-tag">Esempio</span>'}));
   /* IN PAUSA RESTA NEL LIBRO, GRIGIA (13 ott 2026, cantiere libro-vuoto,
      decisione di Andrea): l'ordine di un ALTRO che adesso e' in pausa si
      vede — e si conta —, spento, con sopra la scritta arancio «⏸ Puoi
@@ -92740,23 +92968,18 @@ function rigaOrdineP2P(o){
      col suo «⏸ In pausa fino a…»: il giudice e' lo stesso, e dei miei
      non dice mai «fermo». */
   const fermo = typeof etichettaPausaP2P === 'function' ? etichettaPausaP2P(o) : '';
-  return `<div class="p2p-ord${lato}${barra ? ' con-barra' : ''}${mio ? ' p2p-mio' : ''}${typeof cardNuovaP2P === 'function' && cardNuovaP2P(o.id) ? ' p2p-nuova' : ''}${fermo ? ' p2p-in-pausa' : ''}" data-id="${esc(o.id)}" role="button" tabindex="0"${fermo ? ' aria-disabled="true"' : ''}
-    onclick="prendiOrdineP2P(this.dataset.id)">
-    ${fermo}
-    <div class="p2p-testa">${paghiEuro ? rigaEuro : rigaSats}${coppia}</div>
-    ${paghiEuro ? rigaSats : rigaEuro}
-    ${badge || tempoB ? `<div class="p2p-badge-riga">${badge}${affarone}${tempoB}</div>` : ''}
-    ${paga}
-    ${zona}
-    ${typeof segnoFiltroP2P === 'function' ? segnoFiltroP2P(o) : ''}
-    <div class="p2p-box p2p-rep">${volto}${rep ? '<span class="p2p-rep-testo">' + rep + '</span>' : ''}</div>
-    ${typeof segnoVeloceP2P === 'function' ? segnoVeloceP2P(o) : ''}
-    ${mio && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : ''}
-    ${mio && typeof segnoParacaduteP2P === 'function' ? segnoParacaduteP2P(o) : ''}
-    ${mio && typeof segnoRipubblicaP2P === 'function' ? segnoRipubblicaP2P(o) : ''}
-    ${mio ? '<div class="p2p-box p2p-tuo">È il tuo ordine — tocca per aprirlo</div>' : ''}
-    ${barra}
-  </div>`;
+  return bigliettoP2P(Object.assign(pezzi, {
+    cls: lato + (barra ? ' con-barra' : '') + (mio ? ' p2p-mio' : '')
+      + (typeof cardNuovaP2P === 'function' && cardNuovaP2P(o.id) ? ' p2p-nuova' : '')
+      + (fermo ? ' p2p-in-pausa' : ''),
+    attr: ` data-id="${esc(o.id)}" role="button" tabindex="0"${fermo ? ' aria-disabled="true"' : ''}
+    onclick="prendiOrdineP2P(this.dataset.id)"`,
+    prima: fermo,
+    sotto: (typeof segnoVeloceP2P === 'function' ? segnoVeloceP2P(o) : '')
+      + (mio && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : '')
+      + (mio && typeof segnoParacaduteP2P === 'function' ? segnoParacaduteP2P(o) : '')
+      + (mio && typeof segnoRipubblicaP2P === 'function' ? segnoRipubblicaP2P(o) : '')
+      + (mio ? '<div class="p2p-box p2p-tuo">È il tuo ordine — tocca per aprirlo</div>' : '')}));
 }
 
 /* LA RIGA DELLE IMPOSTAZIONI E LA RIGA «CHI TIENE I SATS» SONO USCITE

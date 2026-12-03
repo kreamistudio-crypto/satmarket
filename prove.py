@@ -68837,7 +68837,10 @@ def prove_giro_guidato_p2p():
     # --- 3) LA CARD D'ESEMPIO ---------------------------------------------
     riga = pezzo_js(mini, "function rigaOrdineP2P(o){", "\n}\n")
     # (28 set 2026) la card porta il suo lato prima di tutto: `${lato}`
-    _es = riga[riga.index("if (o.esempio) return"):riga.index("return `<div class=\"p2p-ord${lato}${barra")]
+    # (3 dic 2026, IL BIGLIETTO) le due card le disegna `bigliettoP2P`
+    # coi pezzi comuni: l'esempio aggiunge solo classe, lato e etichetta
+    _es = riga[riga.index("if (o.esempio) return"):riga.index("const fermo = typeof etichettaPausaP2P")]
+    _pz = riga[riga.index("const pezzi = {"):riga.index("if (o.esempio) return")]
     prova("la card d'esempio esce dalla stessa rigaOrdineP2P", True, "if (o.esempio) return" in riga)
     prova("...senza id, senza tocco, senza ruolo di bottone", [0, 0, 0, 0],
           [_es.count("data-id"), _es.count("onclick"), _es.count("role="), _es.count("tabindex")])
@@ -68845,12 +68848,14 @@ def prove_giro_guidato_p2p():
           [True] * 5, ['<span class="p2p-esempio-tag">Esempio</span>' in _es,
                        # (12 nov 2026, card-coppia) al posto dell'anello la
                        # coppia in alto, e la barra del tempo in fondo
-                       "${coppia}" in _es and "${barra}" in _es, "${affarone}" in _es,
+                       "bigliettoP2P(Object.assign(pezzi," in _es
+                       and " coppia," in _pz and " barra}" in _pz,
+                       "grado: gradoAffareP2P(affarone)" in _pz,
                        # (6 nov 2026, Andrea) la scatola dei metodi NUDA: la moneta
                        # della rete sta solo davanti a «Ricevi/Invia» (dal 30 ott
                        # al 6 nov la portava anche lei, tutta a destra)
-                       "    ${paga}\n" in _es and "pagaConReteP2P" not in _es,
-                       "p2p-rep" in _es])
+                       " paga, zona," in _pz and "pagaConReteP2P" not in riga,
+                       "p2p-rep" in pezzo_js(mini, "function bigliettoP2P(b){", "\n}\n")])
     prova("...e il volto e le stelle se li porta dietro, senza toccare quelli veri", [True, True],
           ["const rep = stellineP2P(o.faccia || p2pFacce[o.id]);" in riga,
            "const f = o.faccia || p2pFacce[o.id] || {};" in pezzo_js(mini, "function voltoCardP2P(o){", "\n}\n")])
@@ -71618,10 +71623,17 @@ def prove_p2p_invii():
         prova(f"{nome}: la propria meta' non si «paga» piu'", [],
               [v for v in vecchie if v in c])
     # EMENDATE (26 set 2026, sera): «Invii» e' diventato «Invia», scelta
-    # di Andrea; «Totale da inviare» e il resto dei testi restano
-    prova("la card dice «Invia» sulle due righe, e «Invii» non c'e' piu'", [2, 0],
-          [cod("function rigaOrdineP2P(o){").count("'Invia '"),
-           cod("function rigaOrdineP2P(o){").count("Invii")])
+    # di Andrea; «Totale da inviare» e il resto dei testi restano.
+    # RIEMENDATA (3 dic 2026, IL BIGLIETTO, scelta di Andrea): la card del
+    # libro ha un'etichetta sopra la cifra, «Invii» o «Ricevi» (chi
+    # guarda), e il verbo dei sats; la scrive `bigliettoP2P`, e in
+    # `rigaOrdineP2P` non c'e' piu' ne' «Invia» ne' «Invii»
+    _bg = cod("function bigliettoP2P(b){")
+    prova("la card dice «Invii»/«Ricevi» sopra la cifra e sui sats, e «Invia» non c'e' piu'",
+          [True, True, 0, 0],
+          ["(b.paghiEuro ? 'Invii' : 'Ricevi')" in _bg,
+           "(b.paghiEuro ? 'Ricevi ' : 'Invii ')" in _bg,
+           _bg.count("Invia"), cod("function rigaOrdineP2P(o){").count("'Invia '")])
     prova("il conto dice «Invia» e «Totale da inviare»", [True, True],
           ["'Invia'" in cod("function contoDettP2P(o){"),
            "'Totale da inviare'" in cod("function contoDettP2P(o){")])
@@ -72530,20 +72542,24 @@ def prove_p2p_libro():
     # forma che a settembre questa prova teneva fuori («la card descrive
     # invece di ordinare») torna per scelta sua — «Invia 25,00 € · Ricevi
     # ≈ … sats». Il verbo resta UNO nei due tab.
+    # ⚠️ IL BIGLIETTO (3 dic 2026, card-p2p-semplici, Andrea): il verbo
+    # dell'euro diventa l'ETICHETTA in cima, «INVII» / «RICEVI», la cifra
+    # sta da sola, e la riga dei sats dice «Ricevi sats» / «Invii sats».
     prova("la card parla in seconda persona, col verbo scelto da Andrea",
           True, "const paghiEuro = o.lato === 'sell';" in mini
-          and "(paghiEuro ? 'Invia ' : 'Ricevi ')" in mini
-          and "(paghiEuro ? 'Ricevi ' : 'Invia ')" in mini)
+          and "(b.paghiEuro ? 'Invii' : 'Ricevi')" in mini
+          and "(b.paghiEuro ? 'Ricevi ' : 'Invii ')" in mini)
     prova("...e le taglie restano fisse: euro grande, sats piccoli",
           True, '<span class="p2p-grande p2p-euro">' in mini
           and '<span class="p2p-piccola p2p-sats">' in mini)
-    prova("...mentre l'ORDINE delle righe segue il gesto", True,
-          # (30 ott 2026, 17:29) la moneta della rete e' scesa nella scatola
-          # dei metodi: nella testa restano le due righe e l'anello
-          # (12 nov 2026, card-coppia) ...e al posto dell'anello la coppia
-          "${paghiEuro ? rigaEuro : rigaSats}${coppia}"
-          in mini
-          and "${paghiEuro ? rigaSats : rigaEuro}" in mini)
+    # (3 dic 2026, IL BIGLIETTO) l'ordine delle righe non segue piu' il
+    # gesto: l'etichetta dice chi da' cosa, e la cifra in euro e' SEMPRE
+    # la riga grande in cima, poi i sats, poi la riga grigia
+    _bg = pezzo_js(mini, "function bigliettoP2P(b){", "\n}\n")
+    prova("...mentre l'ORDINE delle righe e' fisso: etichetta, euro, sats, riga grigia", True,
+          0 < _bg.index('<div class="p2p-bigl-eti">${eti}</div>')
+          < _bg.index('<span class="p2p-grande p2p-euro">${b.euro}</span>')
+          < _bg.index("${sats}") < _bg.index("<div class=\"p2p-badge-riga\">"))
     prova("il verbo della controparte non c'e' piu'", True,
           "'Vende' : 'Compra'" not in mini)
     prova("le due righe hanno una taglia e possono andare a capo", True,
@@ -73399,6 +73415,12 @@ def prove_p2p_libro():
         "function affareP2P(o){",
         "function badgePremioP2P(o){",
         "function rigaOrdineP2P(o){",
+        # IL BIGLIETTO (3 dic 2026, card-p2p-semplici): la card la disegna
+        # `bigliettoP2P`, coi suoi tre aiutanti puri — quelli VERI
+        "function euroBigliettoP2P(n, o){",
+        "function gradoAffareP2P(affarone){",
+        "function filtroCortoP2P(n){",
+        "function bigliettoP2P(b){",
         # (6 ott 2026) i capi dell'intervallo a parole, «da … a …»
         "function capiP2P(da, a){",
         # il lettore puro e le lapidi (set 2026, il morto che risorge):
@@ -73421,6 +73443,9 @@ def prove_p2p_libro():
     # ribattuta qui
     i_pm = mini.index("const P2P_PREMIO_MAX = ")
     pezzi.append(mini[i_pm:mini.index("\n", i_pm)])
+    # i tre passi di Barattozon (3 dic 2026), dal client
+    i_bz = mini.index("const P2P_BZ_PASSI = {")
+    pezzi.append(mini[i_bz:mini.index("\n};", i_bz) + 3])
     # e le due soglie del cartellino dell'affare, che la card legge:
     # dal client come tutte le altre, mai ribattute qui
     for _c in ("const P2P_AFFARE_OTTIMO = ", "const P2P_AFFARE_SUPER = "):
@@ -74059,13 +74084,17 @@ console.log(JSON.stringify(out));
           and out["rangeDedup"][0]["euroMax"] == 120)
     # (6 ott 2026) i capi a parole, mai un trattino fra due numeri, e
     # «da», «a» e «scegli tu» attaccati a quel che segue
-    prova("la card del range dice i due capi e «scegli tu»", True,
-          "da\u00a050,00 a\u00a0100,00 €, scegli\u00a0tu" in out["rigaRange"]
+    # (3 dic 2026, IL BIGLIETTO) a intervallo una cifra sola: i due capi
+    # in euro senza «,00» e senza «scegli tu», e i sats senza numero
+    prova("la card del range dice i due capi, e i sats senza numero", True,
+          "da\u00a050 a\u00a0100 €</span>" in out["rigaRange"]
+          and "scegli" not in out["rigaRange"]
+          and '<span class="p2p-verbo">Ricevi </span>sats</span>' in out["rigaRange"]
           and ">al prezzo di mercato<" in out["rigaRange"]
           and "–" not in out["rigaRange"])
     prova("...e col premio il range porta il badge, e sceglie lo stesso",
           True, "4%</b> più conveniente" in out["rigaRangePremio"]
-          and "da\u00a050,00 a\u00a0100,00 €, scegli\u00a0tu" in out["rigaRangePremio"])
+          and "da\u00a050 a\u00a0100 €</span>" in out["rigaRangePremio"])
     prova("lo scaduto e' escluso", None, out["scaduto"])
     prova("senza id non e' un ordine", None, out["senzaD"])
     prova("un lato sconosciuto non e' un ordine", None, out["latoStorto"])
@@ -74151,16 +74180,19 @@ console.log(JSON.stringify(out));
     # EMENDATA (26 set 2026, «PAGHI» DIVENTA «INVII», richiesta di
     # Andrea): la propria meta' di uno scambio si INVIA all'altra persona;
     # «pagare» resta alla garanzia, al PayCode e alla fee.
-    prova("nel tab Compra: invia euro grande, ricevi sats sotto", True,
-          '<span class="p2p-grande p2p-euro">Invia 8,00 €</span>'
-          in out["rigaCompra"]
+    # (3 dic 2026, IL BIGLIETTO) il verbo dell'euro e' l'etichetta in
+    # cima, «Invii» / «Ricevi», e la cifra sta sola e senza «,00»; l'euro
+    # e' la riga grande in cima in tutt'e due i tab
+    prova("nel tab Compra: «INVII», l'euro grande, «Ricevi» i sats sotto", True,
+          '<div class="p2p-bigl-eti">Invii</div>' in out["rigaCompra"]
+          and '<span class="p2p-grande p2p-euro">8 €</span>' in out["rigaCompra"]
           and '<span class="p2p-verbo">Ricevi </span>≈' in out["rigaCompra"])
-    prova("nel tab Vendi: invia sats prima, ricevi euro grande dopo",
-          True, '<span class="p2p-verbo">Invia </span>≈' in out["rigaVendi"]
-          and '<span class="p2p-grande p2p-euro">Ricevi 8,00 €</span>'
-          in out["rigaVendi"]
-          and out["rigaVendi"].index("Invia")
-              < out["rigaVendi"].index("Ricevi"))
+    prova("nel tab Vendi: «RICEVI», l'euro grande, «Invii» i sats sotto",
+          True, '<div class="p2p-bigl-eti">Ricevi</div>' in out["rigaVendi"]
+          and '<span class="p2p-grande p2p-euro">8 €</span>' in out["rigaVendi"]
+          and '<span class="p2p-verbo">Invii </span>≈' in out["rigaVendi"]
+          and out["rigaVendi"].index("p2p-euro")
+              < out["rigaVendi"].index("p2p-verbo"))
     # ⚠️ IN TINTA CI VA LA CIFRA, NON IL VERBO (set 2026, ritocco di
     # Andrea): dentro la card quel colore e' quello del LATO (verde a
     # comprare, rosso a vendere) e appartiene al NUMERO, che e' la
@@ -74196,22 +74228,23 @@ console.log(JSON.stringify(out));
           [[_tinta_card(out["rigaCompra"], t) for t in _TAB_L],
            [_tinta_card(out["rigaVendi"], t) for t in _TAB_L]])
     prova("...e la card la porta scritta: lato-compro sul k=sell, lato-vendo sul k=buy",
-          [True, True], ['class="p2p-ord lato-compro' in out["rigaCompra"],
-                         'class="p2p-ord lato-vendo' in out["rigaVendi"]])
+          [True, True], ['class="p2p-ord p2p-bigl lato-compro' in out["rigaCompra"],
+                         'class="p2p-ord p2p-bigl lato-vendo' in out["rigaVendi"]])
     # ...e i due tab dicono lo STESSO verbo a chi da', ognuno con la
     # sua moneta: e' tutto il ritocco, e una sentinella che guardasse
     # solo la parola nuova non direbbe questo.
     # l'ancora della riga in sats e' il VERBO nel suo span (set 2026,
     # da quando la tinta e' della sola cifra): «p2p-sats">» adesso e'
     # seguito dallo span del verbo, non dalla parola
+    # (3 dic 2026, IL BIGLIETTO) il verbo di chi da' torna «Invii», nei
+    # disegni approvati da Andrea: l'etichetta a comprare, la riga dei
+    # sats a vendere
     prova("...e il verbo di chi da' e' uno solo nei due tab",
-          ("Invia", "Invia"),
-          (out["rigaCompra"].split('p2p-euro">')[1][:5],
+          ("Invii", "Invii"),
+          (out["rigaCompra"].split('p2p-bigl-eti">')[1][:5],
            out["rigaVendi"].split('p2p-verbo">')[1][:5]))
-    # ROVESCIATA (26 set 2026, sera): «Invia» e' tornato per scelta di
-    # Andrea, quindi a non tornare e' il «Invii» del pomeriggio
-    prova("...e «Invii» non lo dice piu' nessuna delle due", [],
-          [k for k in ("rigaCompra", "rigaVendi") if "Invii" in out[k]])
+    prova("...e «Invia» non lo dice piu' nessuna delle due", [],
+          [k for k in ("rigaCompra", "rigaVendi") if ">Invia" in out[k]])
     prova("...e nemmeno l'imperativo «Paga» di ieri", [],
           [k for k in ("rigaCompra", "rigaVendi")
            if re.search(r"Paga\b", out[k])])
@@ -74285,11 +74318,13 @@ console.log(JSON.stringify(out));
           "p2p-affarone" in out["affNiente"])
     prova("...dalla soglia in su c'e' «Ottimo affare», col suo lampo",
           [True, True],
-          ['<span class="p2p-affarone">⚡ Ottimo affare</span>' in out[k]
-           for k in ("affOttimo", "affOttimo15")])
+          # (3 dic 2026, IL BIGLIETTO) la scritta disegnata, senza pillola
+          # e senza lampo, e la card che si veste del suo grado
+          ['<div class="p2p-insegna-affare ottimo">Ottimo affare</div>' in out[k]
+           and " p2p-aff-ottimo" in out[k] for k in ("affOttimo", "affOttimo15")])
     prova("...e oltre la seconda soglia diventa «Super affare»", [True, True],
-          ['<span class="p2p-affarone super">⚡⚡ Super affare</span>' in out[k]
-           for k in ("affSuper", "affSuperMax")])
+          ['<div class="p2p-insegna-affare super">Super affare</div>' in out[k]
+           and " p2p-aff-super" in out[k] for k in ("affSuper", "affSuperMax")])
     # ⚠️ MAI SUL VERSO SFAVOREVOLE, ed e' la riga da non ammorbidire: lo
     # stesso 20% e' un affare per chi compra sotto mercato e una
     # bastonata per chi ci vende. Il giudice e' quello del lato.
@@ -74335,7 +74370,7 @@ console.log(JSON.stringify(out));
     prova("con la fee viva la card toglie la meta' a chi compra", True,
           "≈ 15206 sats" in out["cardNettaComm"])
     prova("...e la aggiunge a chi vende, che la blocca", True,
-          '<span class="p2p-verbo">Invia </span>≈ 98980 sats'
+          '<span class="p2p-verbo">Invii </span>≈ 98980 sats'
           in out["cardVendiComm"])
     prova("...e a prezzo fisso il netto porta il ≈", True,
           "≈ 79200 sats" in out["cardFissoComm"]
@@ -74826,7 +74861,8 @@ console.log(JSON.stringify(out));
           ['<div class="p2p-box p2p-paga" title="Contanti">' + _eti + '</div>' in cz, cz.count("💳")])
     prova("...la scatola NON diventa l'insegna navy dei marchi", False, "p2p-paga-marchio" in cz)
     prova("...e la zona sta subito sotto la scatola dei metodi", True,
-          _eti + '</div>\n    ' + _zona in cz)
+          # (3 dic 2026) col biglietto stanno insieme nel cedolino
+          _eti + '</div>' + _zona in cz)
     cv = out["cashVecchio"]
     prova("UN ORDINE IN CONTANTI DI PRIMA, senza zona: la card c'e', si prende, ha la sua etichetta "
           "— e della zona non mostra niente",
@@ -74842,9 +74878,11 @@ console.log(JSON.stringify(out));
           [True, False, False, False],
           ['title="SEPA">💳 SEPA</div>' in out["sepaConZona"], "💵" in out["sepaConZona"],
            "p2p-contanti" in out["sepaConZona"], "p2p-zona" in out["sepaConZona"]])
-    prova("...e nemmeno Barattozon, che resta l'insegna col suo marchio",
+    # (3 dic 2026, IL BIGLIETTO) Barattozon e' vestito: il marchio in alto
+    # a destra, e niente scatola dei metodi
+    prova("...e nemmeno Barattozon, che porta il suo marchio in alto",
           [True, False, False, False],
-          ["p2p-paga-marchio" in out["tabConZona"], "💵" in out["tabConZona"],
+          ["p2p-bigl-logo" in out["tabConZona"], "💵" in out["tabConZona"],
            "p2p-contanti" in out["tabConZona"], "p2p-zona" in out["tabConZona"]])
     prova("...e le card degli altri metodi sono rimaste com'erano", [False, False, False, True],
           ["💵" in out["cardAltrui"], "p2p-contanti" in out["cardAltrui"], "p2p-zona" in out["cardAltrui"],
@@ -149614,9 +149652,13 @@ def prove_ritocchi_flusso_p2p():
           "&& VISTE_NAV_P2P.has(vistaAttivaP2P().replace('view-', ''))) ascoltaLibroP2P();"
           in fn("function caricaLibroP2P(forza){"))
     prova("...la card nuova si veste, e il CSS la spegne in un respiro e con gli effetti ridotti", True,
-          "${typeof cardNuovaP2P === 'function' && cardNuovaP2P(o.id) ? ' p2p-nuova' : ''}" in mini
+          # (3 dic 2026) col biglietto la classe sta nel `cls` del pezzo,
+          # e il guscio senza fondo si accende col contorno
+          "(typeof cardNuovaP2P === 'function' && cardNuovaP2P(o.id) ? ' p2p-nuova' : '')" in mini
           and ".p2p-ord.p2p-nuova{animation:p2pNuova 1.5s ease-out}" in css
-          and "@media (prefers-reduced-motion:reduce){.p2p-ord.p2p-nuova{animation:none}}" in css)
+          and "@media (prefers-reduced-motion:reduce){.p2p-ord.p2p-nuova{animation:none}}" in css
+          and ".p2p-ord.p2p-bigl.p2p-nuova{animation:p2pNuovaBigl 1.5s ease-out}" in css
+          and "@media (prefers-reduced-motion:reduce){.p2p-ord.p2p-bigl.p2p-nuova{animation:none}}" in css)
     prova("...il ridisegno tiene fermo lo scorrimento sulla prima card visibile", True,
           "if (r.bottom > 0) { anc = c.dataset.id; top = r.top; break; }" in blocco
           and "if (d) window.scrollTo(0, window.scrollY + d);" in blocco)
@@ -156330,8 +156372,10 @@ def prove_conto_intervallo():
         corpo = pezzo_js(mini, firma, "\n}\n")
         prova(f"niente trattino fra due numeri: {dove}", [False, True],
               ["'–'" in corpo or "join('–')" in corpo, "capiP2P(" in corpo])
-    prova("«scegli tu» va a capo intero", True,
-          "(o.euroMax ? ', scegli\\u00a0tu' : '')" in mini)
+    # (3 dic 2026, IL BIGLIETTO) «, scegli tu» e' uscito: il «da … a …»
+    # lo dice gia', e a intervallo la cifra e' una sola
+    prova("«scegli tu» non c'e' piu' sulla card", False,
+          "scegli\\u00a0tu'" in pezzo_js(mini, "function rigaOrdineP2P(o){", "\n}\n"))
     # il CSS: la larghezza in pixel (mai `ch`: le righe in scatola hanno
     # un altro corpo), l'etichetta che a capo ci va per la sua parola
     # piu' lunga (cosi' a 320 le celle scendono invece di schiacciarla),
@@ -173454,6 +173498,11 @@ def prove_usdt_foglio_presa():
                   "function passiScambioP2P(q){",
                   "function paroleUsdtP2P(o, testo){",
                   "function rigaOrdineP2P(o){",
+                  # (3 dic 2026) la card la disegna il biglietto
+                  "function euroBigliettoP2P(n, o){",
+                  "function gradoAffareP2P(affarone){",
+                  "function filtroCortoP2P(n){",
+                  "function bigliettoP2P(b){",
                   "function satsScambioP2P(o){"):
         pezzi.append(_fn_js(mini, firma))
     banco = "\n".join(pezzi) + r"""
@@ -173597,12 +173646,17 @@ console.log(JSON.stringify(out));
           # foglio accanto, per le monete
           "? paroleUsdtP2P(p2pDettMetodo ? Object.assign({}, o, {metodoScelto: p2pDettMetodo}) : o, p) : p))"
           in _fn_js(mini, "function renderDettaglioP2P(){"))
-    prova("la card in USDT stima i DUE capi col metro del dollaro", True,
-          ("da %d a %d sats" % (usdt50, usdt276)) in out.get("cardUsdt", ""))
-    prova("...anche sulla riga che ha perso la valuta", True,
-          ("da %d a %d sats" % (usdt50, usdt276)) in out.get("cardPersa", ""))
-    prova("...e la card in euro col metro dell'euro, come prima", True,
-          ("da %d a %d sats" % (eur50, eur276)) in out.get("cardEuro", ""))
+    # (3 dic 2026, IL BIGLIETTO) a intervallo la card non dice piu' i sats:
+    # la fascia sta nella sua moneta, e i due capi in sats li dicono il
+    # foglio «Quanto» e «I miei scambi» (qui sopra e qui sotto)
+    _cu, _cp, _ce = (out.get(k, "").replace("\u00a0", " ") for k in ("cardUsdt", "cardPersa", "cardEuro"))
+    prova("la card in USDT dice la fascia in USDT, e i sats senza numero", [True, True, False],
+          ["da 50 a 276 USDT</span>" in _cu,
+           '<span class="p2p-verbo">Ricevi </span>sats</span>' in _cu,
+           ("%d" % usdt276) in _cu])
+    prova("...anche sulla riga che ha perso la valuta, mai un numero in sats", [True, False],
+          ["da 50 a 276 " in _cp, ("%d" % usdt276) in _cp])
+    prova("...e la card in euro col suo segno", True, "da 50 a 276 €</span>" in _ce)
     prova("«I miei scambi»: i due capi di un intervallo in USDT col metro del dollaro",
           ["≈ da %d a %d sats" % (usdt50, usdt276), "≈ da %d a %d sats" % (eur50, eur276)],
           [out.get("mieiUsdt"), out.get("mieiEuro")])
@@ -173884,7 +173938,8 @@ console.log(JSON.stringify(out));
            'class="p2p-valore-dx giu"' in g[1], g[2] == g[0], r.get("vibra")])
     prova("...la card e' un role=button (dentro c'e' il bottone del simbolo) che dice "
           "tutto alla voce, e senza dollaro il simbolo e' solo un simbolo", [True, False],
-          ['class="p2p-valore girabile" id="p2pPrezzo" role="button" tabindex="0" '
+          # (3 dic 2026) la classe porta anche il verso del mercato
+          ['class="p2p-valore mercato-su girabile" id="p2pPrezzo" role="button" tabindex="0" '
            'onclick="voltaPeriodoPrezzoP2P()" onkeydown="tastoPrezzoP2P(event)" '
            'aria-label="1 BTC vale 86 890 euro, più 1,8 per cento in 24 ore. Tocca per '
            'cambiare periodo"' in g[0], "<button" in g[0]])
@@ -173920,7 +173975,7 @@ console.log(JSON.stringify(out));
           [True, True, True, True, True, "7g"],
           ['100 720 <button' in ds, "<svg" in ds,
            'class="p2p-valore-var su">▲ 1,8% · 24 ore' in ds,
-           'class="p2p-valore girabile" id="p2pPrezzo" role="button"' in ds,
+           'class="p2p-valore mercato-su girabile" id="p2pPrezzo" role="button"' in ds,
            'class="p2p-valore-var giu">▼ 3,4% · 7 giorni' in ds7[0], ds7[1]])
     prova("...e ritocco torna all'euro, sullo stesso periodo; col dollaro sparito torna "
           "all'euro da solo, e il simbolo smette di essere un bottone",
@@ -173932,10 +173987,16 @@ console.log(JSON.stringify(out));
     # po' diversa da quelle sotto», il velo colorato scartato — «il gradiente
     # colorato non mi piace» —, fra sei scuri la «A · Grafite»; «levami quel
     # pallino verde affianco alla scritta 1 BTC adesso»)
-    prova("niente velo che cambia col mercato: la card ha la sua classe e basta, in "
-          "euro e in dollari, che salga o che scenda", [True, True, True, 0, 0],
-          ['<div class="p2p-valore girabile"' in g[0], '<div class="p2p-valore girabile"' in g[1],
-           '<div class="p2p-valore girabile"' in ind[0],
+    # ⚠️ ROVESCIATA IL 3 DIC 2026 (cantiere card-p2p-semplici, richiesta di
+    # Andrea): diceva «niente velo che cambia col mercato». Ora la card e'
+    # verde tenue se BTC sale nel periodo scelto e rossa tenue se scende,
+    # con una classe sola (`mercato-su`/`mercato-giu`), in euro e in
+    # dollari; i veli vecchi restano fuori
+    prova("la card segue il mercato: verde tenue se sale, rossa tenue se scende, in "
+          "euro e in dollari; i veli vecchi non tornano", [True, True, True, 0, 0],
+          ['<div class="p2p-valore mercato-su girabile"' in g[0],
+           '<div class="p2p-valore mercato-giu girabile"' in g[1],
+           '<div class="p2p-valore mercato-giu girabile"' in ind[0],
            mini.count("p2p-valore-sale"), mini.count("valore-velo")])
     # (16 nov 2026, cantiere ricevi-mercato) la grafite diventa «B · Blu
     # notte», scelta da Andrea fra cinque esempi; la sera stessa (cantiere
@@ -181057,18 +181118,16 @@ def prove_contanti_zona():
            and "> 0 || cambi || zone || filtri || minutiPagare || pause || paracadute || onchain;" in fn("async function chiediFotoLibroP2P(){"),
            mini.count("\n  prendiZoneP2P(d && d.zone);\n") == 1])
     riga = fn("function rigaOrdineP2P(o){")
-    prova("la card del libro mette la zona sotto la scatola dei metodi; la card d'esempio no",
-          [True, 1],
-          ["const zona = typeof rigaZonaP2P === 'function' ? rigaZonaP2P(o) : '';" in riga
-           # (10 ott 2026, reputazione-p2p) fra la zona e le stelline il
-           # segno piccolo del filtro di chi pubblica
-           # (6 nov 2026) la scatola nuda: la moneta sta davanti a «Ricevi»
-           # (12 nov 2026, card-coppia) la scatola delle stelline c'e'
-           # sempre, col volto: comincia col suo div e non con un «rep ?»
-           and "    ${paga}\n    ${zona}\n"
-               "    ${typeof segnoFiltroP2P === 'function' ? segnoFiltroP2P(o) : ''}\n"
-               "    <div class=\"p2p-box p2p-rep\">${volto}" in riga,
-           riga.count("${zona}")])
+    # (3 dic 2026, IL BIGLIETTO) la card la disegna `bigliettoP2P`: la zona
+    # arriva nei pezzi e sta nel piede subito dopo i metodi; il filtro
+    # d'accesso e' passato nella riga grigia (`filtroCortoP2P`). La card
+    # d'esempio non ha zona perche' il suo ordine non ne ha.
+    _bg = fn("function bigliettoP2P(b){")
+    prova("la card del libro mette la zona sotto i metodi, nel piede del biglietto",
+          [True, True, True],
+          ["const zona = typeof rigaZonaP2P === 'function' ? rigaZonaP2P(o) : '';" in riga,
+           "paga, zona, volto, rep, barra};" in riga,
+           "'<div class=\"p2p-bigl-paga\">' + (b.paga || '') + (b.zona || '') + '</div>'" in _bg])
     dett = fn("function metodiDettP2P(o){")
     prova("il dettaglio la mette sotto il metodo, con uno e con piu' metodi", [True, True, True],
           ["const zona = typeof zonaDettP2P === 'function' ? zonaDettP2P(o) : '';" in dett,
@@ -181096,12 +181155,16 @@ def prove_contanti_zona():
            fn("function rigaScambioP2P(o){").count(chr(0x1F4B5))])
 
     # --- 5) IL CSS: verde solo nella scatola, e leggibile nei due temi ----
-    prova("l'etichetta si tinge SOLO dentro la scatola dei metodi; nuda non ha fondo",
-          [True, True, 2],
+    # (3 dic 2026, IL BIGLIETTO) la terza regola e' quella del piede a
+    # ologramma: li' l'etichetta perde la pillola verde (lo dice gia' il piede)
+    prova("l'etichetta si tinge SOLO dentro la scatola dei metodi; nuda non ha fondo; "
+          "sul piede a ologramma del biglietto la pillola si toglie",
+          [True, True, 3, True],
           ["  .p2p-contanti{white-space:nowrap}\n" in mini,
            "  .p2p-paga .p2p-contanti{display:inline-block;background:var(--trust-soft);\n"
            "    color:var(--trust-text);font-weight:800;padding:1px 8px;border-radius:999px}\n" in mini,
-           mini.count(".p2p-contanti{")])
+           mini.count(".p2p-contanti{"),
+           "  .p2p-bigl-contanti .p2p-bigl-paga .p2p-contanti{background:none;" in mini])
     prova("la zona va a capo invece di allargare la card, sulla card e nel dettaglio", [True, True],
           ["overflow-wrap:anywhere" in pezzo_js(mini, "  .p2p-zona{", "}"),
            "overflow-wrap:anywhere" in pezzo_js(mini, "  .p2p-dett-zona{", "}")])
@@ -188068,8 +188131,10 @@ def prove_tempo_pubblica_app():
     prova("i segni: sulla card il badge per tutti e la pausa solo sul PROPRIO ordine; nel "
           "dettaglio la pausa a chi l'ha pubblicato; nella pagina l'attesa di chi ha preso",
           [True, True, True, True],
-          ["${typeof segnoVeloceP2P === 'function' ? segnoVeloceP2P(o) : ''}" in m,
-           "${mio && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : ''}" in m,
+          # (3 dic 2026, IL BIGLIETTO) i segni della card vanno nel «sotto»
+          # di `bigliettoP2P`, non piu' in un template
+          ["sotto: (typeof segnoVeloceP2P === 'function' ? segnoVeloceP2P(o) : '')" in m,
+           "+ (mio && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : '')" in m,
            "(tuo && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : '') +" in m,
            "(typeof rigaAttesaPubblicaP2P === 'function' ? rigaAttesaPubblicaP2P(o) : '') +"
            in fn("function renderOrdineP2P(){")])
@@ -195013,16 +195078,20 @@ def prove_ordine_in_pausa():
           ["nascostoPerPausaP2P" in filtro_js,
            "nascostoPerPausaP2P(o)" in fn("function ordiniVetrinaP2P(libro, adesso, mio){")])
     riga_js = fn("function rigaOrdineP2P(o){")
-    card = riga_js[riga_js.rindex("return `<div class=\"p2p-ord"):]
+    # (3 dic 2026, IL BIGLIETTO) la card la disegna `bigliettoP2P`: la
+    # scritta della pausa e' il suo `prima`, in cima, prima del biglietto
+    card = riga_js[riga_js.rindex("return bigliettoP2P(Object.assign(pezzi, {"):]
+    _big = fn("function bigliettoP2P(b){")
     prova("la card: ferma = la scritta in cima e la classe grigia, dalla STESSA condizione "
           "(e dal typeof); il tocco resta quello di sempre", [True] * 5,
           ["const fermo = typeof etichettaPausaP2P === 'function' ? etichettaPausaP2P(o) : '';"
            in riga_js,
-           "${fermo ? ' p2p-in-pausa' : ''}\" data-id=\"${esc(o.id)}\"" in card,
-           "${fermo ? ' aria-disabled=\"true\"' : ''}" in card,
-           0 < card.index('onclick="prendiOrdineP2P(this.dataset.id)">') < card.index("${fermo}\n")
-           < card.index('<div class="p2p-testa">'),
-           card.count("${fermo}\n") == 1])
+           "+ (fermo ? ' p2p-in-pausa' : '')," in card,
+           "${fermo ? ' aria-disabled=\"true\"' : ''}" in card
+           and 'onclick="prendiOrdineP2P(this.dataset.id)"' in card,
+           "prima: fermo," in card
+           and 0 < _big.index("${b.prima || ''}") < _big.index('<div class="p2p-bigl-su">'),
+           card.count("fermo") == 3])
     prendi = fn("function prendiOrdineP2P(id){")
     prova("LA PORTA DELLA PRESA dice di no PRIMA di tutto, anche del tocco: nessun foglio "
           "si apre, e le vibrazioni non sono due", True,
@@ -197623,7 +197692,9 @@ def prove_paracadute_app():
            "nascostoPerParacaduteP2P(o)" in fn("function ordiniVetrinaP2P(libro, adesso, mio){")])
     prova("il segno sta nei tre posti del MIO ordine: la card del libro, il dettaglio, «I "
           "miei scambi»", [True, True, True],
-          ["${mio && typeof segnoParacaduteP2P === 'function' ? segnoParacaduteP2P(o) : ''}" in m,
+          # (3 dic 2026, IL BIGLIETTO) la card del libro passa i segni a
+          # `bigliettoP2P` nel suo «sotto»: niente piu' ${...} nel template
+          ["+ (mio && typeof segnoParacaduteP2P === 'function' ? segnoParacaduteP2P(o) : '')" in m,
            "(tuo && typeof segnoParacaduteP2P === 'function' ? segnoParacaduteP2P(o) : '') +" in m,
            "+ (typeof segnoParacaduteP2P === 'function' ? segnoParacaduteP2P(o) : '')" in m])
     prova("...e nella pagina dell'ordine il riquadro col tasto, dal typeof", True,
@@ -202881,11 +202952,14 @@ console.log(JSON.stringify(r));
           [{"nome": "A", "avatar": "x.webp", "voti": 4, "media": 5, "completati": 4, "mancati": 2,
             "dispute": 1, "veloce": True}, {"nome": "B"}], out["volto"])
     roc = _fn_js(mini, "function rigaOnchainP2P(o){")
-    prova("...e la carta del libro: «, scegli tu» sulla fascia, il cartellino dell'affare, "
+    # (3 dic 2026, IL BIGLIETTO, Andrea: «troppi numeri») la fascia dice solo
+    # «da 30 a 180 €», senza «, scegli tu», e i sats senza cifra; l'affare
+    # non e' piu' un cartellino ma il grado del biglietto (`gradoAffareP2P`)
+    prova("...e la carta del libro: niente «, scegli tu» sulla fascia, il grado dell'affare, "
           "l'insegna di Barattozon e le stelline al posto del nome",
-          [True, True, True, True, False],
-          ["(Number(o.euro_min) > 0 ? ', scegli\\u00a0tu' : '')" in roc,
-           "badge + affarone" in roc and "affaroneP2P({lato: o.lato" in roc,
+          [False, True, True, True, False],
+          ["scegli\\u00a0tu'" in roc,
+           "grado: gradoAffareP2P(affarone)" in roc and "affaroneP2P({lato: o.lato" in roc,
            "${insegna ? ' p2p-paga-marchio' : ''}" in roc,
            "stellineP2P(ov.faccia)" in roc, "esc(o.nome)" in roc])
     aoc = _fn_js(mini, "function apriOnchainP2P(id, modo){")
@@ -220195,8 +220269,11 @@ def prove_onchain_contanti():
           "la dice con la regola del contanti",
           (True, True, True, True),
           ("zona: typeof zonaDaCampiP2P === 'function' ? zonaDaCampiP2P(campi) : ''," in pubb,
+           # (3 dic 2026, IL BIGLIETTO) metodi e zona nel cedolino, il
+           # filtro corto nella riga grigia
            "rigaZonaP2P({metodi: metodi, zona: o.zona})" in riga
-           and riga.index("${paga}") < riga.index("${zona}") < riga.index("${filtro}"),
+           and "paga, zona, volto, rep, barra" in riga
+           and "nota: [badge, tempoB, cauzB, filtro]" in riga,
            # (17 nov 2026 sera, terzo pezzo) zona e regola stanno nel riquadro
            # dei metodi, che si ridisegna scegliendo «Contanti»
            # (27 nov 2026, intervallo-onchain) con la cifra scelta, `oS`
@@ -220209,7 +220286,10 @@ def prove_onchain_contanti():
         "function metodoBaseP2P(m){", "function contantiAManoP2P(metodi){",
         "function zonaPulitaP2P(t){", "function zonaOrdineP2P(o){", "function rigaZonaP2P(o){",
         "function ordineVoltoOnchainP2P(o){", "function satsCardOnchainP2P(o){",
-        "function pausaOnchainP2P(o, adesso){", "function rigaOnchainP2P(o){")) + "\n" \
+        "function pausaOnchainP2P(o, adesso){", "function rigaOnchainP2P(o){",
+        # (3 dic 2026) la card la disegna il biglietto
+        "function euroBigliettoP2P(n, o){", "function gradoAffareP2P(affarone){",
+        "function filtroCortoP2P(n){", "function bigliettoP2P(b){")) + "\n" \
         + _riga_js(mini, "const P2P_TABACCHINO = ") + _riga_js(mini, "const P2P_TABACCHINO_PM = ") \
         + _riga_js(mini, "const P2P_CONTANTI = ") + _riga_js(mini, "const P2P_ZONA_MAX = ") + r"""
 const esc = s => String(s == null ? '' : s)

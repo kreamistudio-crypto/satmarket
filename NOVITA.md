@@ -1186,3 +1186,9 @@ frase: Su ogni annuncio, sotto «Acquista», e su ogni richiesta di «Cerco», s
 dove: la scheda dell'annuncio → «💬 Contatta»; Esplora → «Cerco» → «💬 Contatta» sotto «Offri»; Ordini → «💬 Messaggi».
 leva: CONTATTA_ATTIVO
 pubblico: sì
+
+## 2026-12-03 · card-p2p-biglietto
+frase: Le card del libro P2P sono più semplici: ogni ordine è un biglietto con la cifra in euro grande e, sotto la riga tratteggiata, i metodi e chi l'ha pubblicato. Gli Ottimo e Super affare si vedono subito in arancio, Barattozon è blu coi tre passi di come funziona, il contante di persona ha la fascia a ologramma, e la card del prezzo di bitcoin diventa verde o rossa a seconda di come va il mercato.
+dove: P2P → libro, in «Compra BTC» e «Vendi BTC».
+leva: nessuna
+pubblico: sì
