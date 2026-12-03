@@ -66948,6 +66948,15 @@ PROMPT_FRASE_MENSOLA = (
     "tono caldo e concreto. Rispondi con la sola frase.")
 _frasi_seminate: set = set()
 _frasi_chieste: dict = {}
+# LE FRASI CHE ABBIAMO PROPOSTO NOI, per annuncio (3 dic 2026, revisione
+# della promozione): «Un'altra frase» manda le `viste`, ma all'AI arrivano
+# SOLO quelle che il server riconosce come sue (queste, la riserva, la
+# proposta e la card). Un testo scritto dal client nel prompt sarebbe la
+# porta per far scrivere all'AI quel che vuole chi vende («rispondi
+# solo: …») e portarlo in home senza moderazione. In memoria: dopo un
+# riavvio l'AI rischia al piu' di ripetere una frase.
+_frasi_proposte: dict = {}
+FRASI_PROPOSTE_MAX = 10
 
 
 def _frase_pulita(t) -> str:
@@ -67088,10 +67097,14 @@ async def frase_promo(req: Request,
     con.close()
     vecchie = [x for x in (_frase_pulita(r["frase_mensola_proposta"]),
                            _frase_pulita(r["frase_mensola"])) if x]
+    nostre = set(_frasi_proposte.get(aid, ())) | set(FRASI_MENSOLA_RISERVA)         | set(vecchie)
+    viste = [x for x in viste if x in nostre]
     if not d.get("altra") and vecchie:
         f = vecchie[0]
     else:
         f = await frase_mensola_nuova(aid, viste + vecchie, user["id"])
+    _frasi_proposte[aid] = ([x for x in _frasi_proposte.get(aid, ())
+                             if x != f] + [f])[-FRASI_PROPOSTE_MAX:]
     con = db()
     con.execute("UPDATE annunci SET frase_mensola_proposta=? WHERE id=?",
                 (f, aid))
