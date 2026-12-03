@@ -12027,6 +12027,14 @@ def init_db():
                     # pagato. Gate in LETTURA come `evidenza_fino`; la
                     # scrive solo `_incassa_promo`, la azzera il rimborso.
                     "sponsor_fino INTEGER DEFAULT 0",
+                    # LA FRASE DELLA MENSOLA (3 dic 2026): la riga
+                    # d'effetto che sulla card della mensola prende il
+                    # posto del titolo. `frase_mensola` e' quella che si
+                    # vede; `frase_mensola_proposta` l'ultima proposta a
+                    # chi vende nel foglio Promuovi, che diventa vera
+                    # all'incasso. Vedi «LA FRASE DELLA MENSOLA».
+                    "frase_mensola TEXT DEFAULT ''",
+                    "frase_mensola_proposta TEXT DEFAULT ''",
                     # quantita (lug 2026): i pezzi disponibili ADESSO,
                     # non lo storico. Default 1 = ogni annuncio di ieri
                     # resta un pezzo solo. INVARIANTE: stato='venduto'
@@ -27646,6 +27654,9 @@ async def comando_promossi(mittente: dict, testo: str):
       `/promossi evidenza <id> [giorni]`  mette l'annuncio In evidenza
                                      GRATIS (24 nov 2026), 7 giorni se
                                      non si dice; l'id o il link
+      `/promossi frase <id> [testo]` la frase della card in mensola (3
+                                     dic 2026): il testo dello staff, o
+                                     senza testo una nuova dall'AI
       `/promossi premio <id>`        il premio di uno zap generoso (25
                                      nov 2026): 7 giorni come sopra, e
                                      a chi vende arriva il grazie
@@ -27680,6 +27691,8 @@ async def comando_promossi(mittente: dict, testo: str):
     pezzi = testo.split()
     cosa = pezzi[1].strip().lower() if len(pezzi) > 1 else ""
     chi = pezzi[2].strip() if len(pezzi) > 2 else ""
+    if cosa == "frase":
+        return await _promossi_frase(chat, chi, pezzi[3:])
     adesso = int(time.time())
     premiato = None
     regalato = 0
@@ -27811,7 +27824,7 @@ async def comando_promossi(mittente: dict, testo: str):
                 "OR promo_consigliato=1) ORDER BY promo_scoprire_fino DESC",
                 (adesso,)).fetchall()
             annunci = con.execute(
-                "SELECT id, titolo, evidenza_fino FROM annunci "
+                "SELECT id, titolo, evidenza_fino, frase_mensola FROM annunci "
                 "WHERE stato='attivo' AND evidenza_fino>? "
                 "ORDER BY evidenza_fino", (adesso,)).fetchall()
             righe = ["🚀 <b>Le promozioni a pagamento</b>", "",
@@ -27828,7 +27841,9 @@ async def comando_promossi(mittente: dict, testo: str):
                           f"{PROMO_EVIDENZA_POSTI} posti)"]
             for a in annunci:
                 righe.append(f"• #{a['id']} {html.escape(a['titolo'] or '')}"
-                             f" — fino al {_data_sponsor(a['evidenza_fino'])}")
+                             f" — fino al {_data_sponsor(a['evidenza_fino'])}"
+                             + (f" — «{html.escape(a['frase_mensola'])}»"
+                                if a["frase_mensola"] else ""))
             if not annunci:
                 righe.append("nessuno")
             cima = categoria_in_cima(adesso)
@@ -27842,6 +27857,9 @@ async def comando_promossi(mittente: dict, testo: str):
                       "<code>/promossi evidenza ID 7</code> — mette un "
                       "annuncio In evidenza gratis per 7 giorni (l'ID o il "
                       "link dell'annuncio)",
+                      "<code>/promossi frase ID testo</code> — cambia la "
+                      "frase della card in mensola (senza testo la riscrive "
+                      "l'AI)",
                       "<code>/promossi premio ID</code> — il premio di uno "
                       "zap generoso: 7 giorni In evidenza e il grazie a chi "
                       "vende",
@@ -27864,6 +27882,42 @@ async def comando_promossi(mittente: dict, testo: str):
         await notifica(regalato, MSG_BANNER_REGALATO)
     return await bot_api("sendMessage", {"chat_id": chat, "text": testo_out,
         "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+async def _promossi_frase(chat: int, chi: str, parole: list):
+    """`/promossi frase ID [testo]`: lo staff scrive la frase della card
+    in mensola, o senza testo ne chiede una nuova all'AI (diversa da
+    quella di adesso). Vale subito, sulla card che c'e'."""
+    aid = _id_annuncio(chi)
+    testo = " ".join(parole).strip()
+    if not aid:
+        out = ("Scrivi l'ID dell'annuncio. Esempio: <code>/promossi frase "
+               "3432 Un furgone pieno di sats</code>")
+    else:
+        con = db()
+        a = con.execute("SELECT titolo, frase_mensola FROM annunci "
+                        "WHERE id=?", (aid,)).fetchone()
+        con.close()
+        if not a:
+            out = f"L'annuncio #{aid} non c'e'."
+        else:
+            f = (_frase_pulita(testo) if testo
+                 else await frase_mensola_nuova(aid, [a["frase_mensola"] or ""]))
+            if not f:
+                out = (f"La frase va da 4 a {FRASE_MENSOLA_MAX} caratteri, "
+                       "su una riga: sulla card non ci starebbe.")
+            else:
+                con = db()
+                con.execute("UPDATE annunci SET frase_mensola=?, "
+                            "frase_mensola_proposta=? WHERE id=?",
+                            (f, f, aid))
+                con.commit()
+                con.close()
+                out = (f"✅ La card dell'annuncio #{aid} "
+                       f"{html.escape(a['titolo'] or '')} in mensola dice: "
+                       f"<b>{html.escape(f)}</b>")
+    return await bot_api("sendMessage", {"chat_id": chat, "text": out,
+        "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
 
 def titolare_punto(codice: str) -> int:
     """Il tg_id del titolare di un punto, 0 se quel codice negozio non
@@ -66815,8 +66869,8 @@ def in_evidenza_pubblici(con, campi: str, adesso: int | None = None) -> list:
     adesso = int(time.time()) if adesso is None else adesso
     tetto = max(1, int(PROMO_EVIDENZA_POSTI or 0)) * 2
     try:
-        return arricchisci_righe_vetrina([dict(r) for r in con.execute(
-            f"SELECT {campi} FROM annunci a "
+        righe = arricchisci_righe_vetrina([dict(r) for r in con.execute(
+            f"SELECT {campi}, a.frase_mensola FROM annunci a "
             "JOIN utenti u ON u.tg_id = a.venditore_id "
             "WHERE a.stato='attivo' AND a.evidenza_fino>? "
             "AND COALESCE(u.ferie_fino,0)<=? "
@@ -66825,6 +66879,212 @@ def in_evidenza_pubblici(con, campi: str, adesso: int | None = None) -> list:
     except Exception as e:
         print(f"⚠️ [promozioni] la fila in evidenza non si legge: {e}")
         return []
+    # LA FRASE NON MANCA MAI (3 dic 2026, Andrea): chi e' sulla mensola
+    # senza frase (un regalo di `/promossi`, chi c'era prima del 3 dic)
+    # esce con una frase di riserva, e l'AI gliene scrive una vera in
+    # sottofondo, per il giro dopo
+    senza = []
+    for r in righe:
+        if not _frase_pulita(r.get("frase_mensola")):
+            r["frase_mensola"] = frase_mensola_riserva(r.get("id") or 0)
+            senza.append(r.get("id") or 0)
+    if senza:
+        _semina_frasi_mensola(senza)
+    return righe
+
+
+# LA FRASE DELLA MENSOLA (3 dic 2026, Andrea: «al posto di quel titolo
+# mettessi un testo appositamente studiato per quell'articolo», «la
+# frase d'effetto non deve mai mancare», e «quando uno promuove un
+# annuncio gli viene proposta una frase e lui la accetta o meno; se non
+# la accetta gliene viene proposta in automatico un'altra»). Sulla card
+# della mensola il titolo lascia il posto a una riga corta che fa venire
+# voglia di aprire l'annuncio; il titolo vero resta nella scheda.
+# CHI LA SCRIVE: l'AI (il modello delle richieste, Haiku) dal titolo e
+# dalla descrizione; chi vende NON scrive testo libero — accetta o
+# chiede «Un'altra frase» — cosi' sulla home non arriva niente che un
+# moderatore non potrebbe firmare. Lo staff la cambia a mano con
+# `/promossi frase ID testo`. SENZA AI (chiave assente, errore, troppe
+# richieste) c'e' la RISERVA: frasi buone per ogni annuncio, mai vuote.
+# DOVE VIVE: `frase_mensola_proposta` e' l'ultima proposta del foglio,
+# `frase_mensola` quella sulla card; l'incasso copia la prima sulla
+# seconda (la proposta diventa vera solo coi sats arrivati).
+FRASE_MENSOLA_MAX = 34      # oltre, sulla card da 130 px non ci sta
+FRASI_MENSOLA_RISERVA = (
+    "Da prendere al volo",
+    "Il pezzo giusto, in sats",
+    "Guardalo da vicino",
+    "Un affare che parla Bitcoin",
+    "Pagalo in sats, goditelo",
+    "Scelto per la mensola",
+    "Bello da vedere, meglio dal vivo",
+    "Il prossimo è tuo",
+)
+# le richieste all'AI per persona in un'ora: oltre, la riserva (ogni
+# «Un'altra frase» e' una chiamata pagata)
+FRASI_MENSOLA_ORA = 20
+PROMPT_FRASE_MENSOLA = (
+    "Scrivi la frase d'effetto per la card di un annuncio sulla "
+    "«mensola» della home di Barattolo, un mercatino dove si paga in "
+    "bitcoin (sats). La frase prende il posto del titolo e deve far "
+    "venire voglia di aprire l'annuncio. Regole: italiano; al massimo "
+    "28 caratteri, spazi compresi; una frase sola; niente virgolette, "
+    "emoji o hashtag; non ripetere il titolo; niente prezzi e niente "
+    "numeri che l'annuncio non dice; non promettere quello che "
+    "l'annuncio non promette (mai «garantito», «assicurato», «sicuro»); "
+    "tono caldo e concreto. Rispondi con la sola frase.")
+_frasi_seminate: set = set()
+_frasi_chieste: dict = {}
+
+
+def _frase_pulita(t) -> str:
+    """La frase come puo' stare sulla card: una riga, senza virgolette
+    attorno ne' punto in fondo, lunga il giusto. '' se non va."""
+    t = str(t or "").strip().splitlines()[0].strip() if str(t or "").strip() else ""
+    t = t.strip(" \"'«»“”‘’`*").rstrip(".").strip()
+    t = re.sub(r"\s+", " ", t)
+    if not 4 <= len(t) <= FRASE_MENSOLA_MAX or "<" in t or ">" in t:
+        return ""
+    return t
+
+
+def frase_mensola_riserva(aid: int, escludi=()) -> str:
+    """Una frase della riserva, sempre la stessa per lo stesso annuncio
+    (finche' non e' esclusa): la card non cambia a ogni apertura."""
+    via = {str(x).strip().lower() for x in escludi}
+    n = len(FRASI_MENSOLA_RISERVA)
+    for k in range(n):
+        f = FRASI_MENSOLA_RISERVA[(int(aid or 0) + k) % n]
+        if f.lower() not in via:
+            return f
+    return FRASI_MENSOLA_RISERVA[int(aid or 0) % n]
+
+
+async def frase_mensola_ai(titolo: str, descrizione: str, categoria: str,
+                           escludi=()) -> str:
+    """Una frase scritta dall'AI per l'annuncio; '' se l'AI tace (chiave
+    assente, errore, una risposta che non sta sulla card): chi chiama
+    passa alla riserva."""
+    if not ANTHROPIC_API_KEY or ANTHROPIC_API_KEY.startswith("INCOLLA"):
+        return ""
+    gia = [str(x)[:60] for x in escludi if str(x).strip()][:10]
+    corpo = (f"TITOLO: {str(titolo or '')[:200]}\n"
+             f"CATEGORIA: {str(categoria or '')[:60]}\n"
+             f"DESCRIZIONE: {str(descrizione or '')[:700]}")
+    if gia:
+        corpo += "\nFRASI GIA' PROPOSTE, DA NON RIPETERE:\n" + "\n".join(gia)
+    try:
+        r = await asyncio.to_thread(
+            ai.messages.create,
+            model=RICHIESTE_MODELLO, max_tokens=40, timeout=15,
+            system=PROMPT_FRASE_MENSOLA,
+            messages=[{"role": "user", "content": corpo}])
+        testo = "".join(b.text for b in r.content if b.type == "text")
+    except Exception as e:
+        print(f"⚠️ [mensola] frase AI saltata: {e}")
+        return ""
+    f = _frase_pulita(testo)
+    if f and f.lower() in {x.strip().lower() for x in gia}:
+        return ""
+    return f
+
+
+def _frase_ai_permessa(tg_id: int) -> bool:
+    """Il freno delle chiamate pagate: FRASI_MENSOLA_ORA all'ora."""
+    adesso = time.time()
+    vive = [t for t in _frasi_chieste.get(tg_id, []) if t > adesso - 3600]
+    if len(vive) >= FRASI_MENSOLA_ORA:
+        _frasi_chieste[tg_id] = vive
+        return False
+    vive.append(adesso)
+    _frasi_chieste[tg_id] = vive
+    return True
+
+
+async def frase_mensola_nuova(aid: int, escludi=(), tg_id: int = 0) -> str:
+    """La frase per l'annuncio: l'AI, e senza di lei la riserva. Mai
+    vuota. Legge l'annuncio da se' (e chiude prima dell'await)."""
+    con = db()
+    a = con.execute("SELECT titolo, descrizione, categoria FROM annunci "
+                    "WHERE id=?", (int(aid),)).fetchone()
+    con.close()
+    f = ""
+    if a and (not tg_id or _frase_ai_permessa(tg_id)):
+        f = await frase_mensola_ai(a["titolo"], a["descrizione"],
+                                   a["categoria"], escludi)
+    return f or frase_mensola_riserva(aid, escludi)
+
+
+def _semina_frasi_mensola(ids):
+    """Chi e' sulla mensola senza frase: gliela scrive l'AI in
+    sottofondo, una volta (il set tiene fuori i doppioni mentre gira).
+    Fuori da un giro asyncio (una prova sincrona) non semina niente."""
+    nuovi = [i for i in ids if i and i not in _frasi_seminate]
+    if not nuovi:
+        return
+    try:
+        loop = asyncio.get_running_loop()
+    except RuntimeError:
+        return
+    _frasi_seminate.update(nuovi)
+    loop.create_task(_riempi_frasi_mensola(nuovi))
+
+
+async def _riempi_frasi_mensola(ids):
+    for aid in ids:
+        try:
+            f = await frase_mensola_nuova(aid)
+            con = db()
+            con.execute("UPDATE annunci SET frase_mensola=? WHERE id=? "
+                        "AND COALESCE(frase_mensola,'')=''", (f, aid))
+            con.commit()
+            con.close()
+        except Exception as e:
+            print(f"⚠️ [mensola] frase dell'annuncio {aid} non scritta: {e}")
+        finally:
+            _frasi_seminate.discard(aid)
+
+
+@app.post("/api/promo/frase")
+async def frase_promo(req: Request,
+                      x_tg_init_data: str = Header(""),
+                      barattolo_sessione: str = Cookie("")):
+    """La frase proposta nel foglio Promuovi, per un annuncio di chi
+    chiede. Senza `altra`: quella gia' proposta (o quella sulla card, o
+    una nuova). Con `altra`: una nuova, diversa da quelle che il foglio
+    ha gia' mostrato (`viste`). La proposta si scrive sull'annuncio, e
+    l'incasso della mensola la mette sulla card: il client non manda
+    mai il testo."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not PROMOZIONI_ATTIVE:
+        raise HTTPException(400, MSG_PROMO_SPENTE)
+    d = await leggi_json(req)
+    try:
+        aid = int(d.get("annuncio_id") or 0)
+    except (TypeError, ValueError):
+        aid = 0
+    viste = d.get("viste") if isinstance(d.get("viste"), list) else []
+    viste = [str(x)[:60] for x in viste[:10]]
+    con = db()
+    a, no = _annuncio_promuovibile(con, aid, user["id"])
+    if not a:
+        con.close()
+        raise HTTPException(400, no)
+    r = con.execute("SELECT frase_mensola, frase_mensola_proposta FROM "
+                    "annunci WHERE id=?", (aid,)).fetchone()
+    con.close()
+    vecchie = [x for x in (_frase_pulita(r["frase_mensola_proposta"]),
+                           _frase_pulita(r["frase_mensola"])) if x]
+    if not d.get("altra") and vecchie:
+        f = vecchie[0]
+    else:
+        f = await frase_mensola_nuova(aid, viste + vecchie, user["id"])
+    con = db()
+    con.execute("UPDATE annunci SET frase_mensola_proposta=? WHERE id=?",
+                (f, aid))
+    con.commit()
+    con.close()
+    return {"frase": f}
 
 
 def _annuncio_promuovibile(con, aid: int, tg_id: int):
@@ -67089,7 +67349,14 @@ async def _incassa_promo(pagamento_id: int) -> dict:
             applicata = True
             if motivo == "promo_evidenza" and giorni > 0:
                 fino = max(adesso, int(a["evidenza_fino"] or 0)) + giorni * 86400
-                con.execute("UPDATE annunci SET evidenza_fino=?, creato=? "
+                # la frase proposta nel foglio diventa quella della card
+                # (vedi «LA FRASE DELLA MENSOLA»); senza proposta resta
+                # quella di prima, e se non c'e' la semina la fila
+                con.execute("UPDATE annunci SET evidenza_fino=?, creato=?, "
+                            "frase_mensola=CASE WHEN "
+                            "COALESCE(frase_mensola_proposta,'')<>'' "
+                            "THEN frase_mensola_proposta "
+                            "ELSE frase_mensola END "
                             "WHERE id=?", (fino, adesso, aid))
             else:
                 # «In vetrina»: la scritta dura PROMO_IN_CIMA_ORE da

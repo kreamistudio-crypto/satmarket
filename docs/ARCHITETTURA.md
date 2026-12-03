@@ -39038,7 +39038,30 @@ mai il kind 0 di nessuno: regola ferrea 2).
   rimborso la azzera, gate in lettura) viaggia in `CAMPI_VETRINA`, e
   per `PROMO_IN_CIMA_ORE` `cardHTML` accende la cornice arancio,
   la tinta arancio chiaro (background-image sopra il colore della card)
-  e il bollino «In vetrina» sopra il titolo. I POSTI DEL NEGOZIO NELLA HOME:
+  e il bollino «In vetrina» sopra il titolo. LA CARD DELLA MENSOLA E LA
+  SUA FRASE (3 dic 2026): la fila `#evidenzaFila` non usa piu' `cardHTML`
+  ma `cardMensolaHTML` (classe `card mensola-card`, quindi le larghezze di
+  `.ev-strip .card` restano quelle: due e mezza sul telefono), scura fissa
+  nei due temi, senza cartellino e senza barattolino: la categoria (col
+  comune SOLO se `consegna='ritiro'`), al posto del titolo la FRASE
+  (`fraseMensola`, da `frase_mensola`) e il prezzo di `prezzoMostrato`.
+  Due colonne additive su `annunci`: `frase_mensola` (quella della card) e
+  `frase_mensola_proposta` (l'ultima proposta del foglio). La frase la
+  scrive `frase_mensola_nuova`: l'AI (`frase_mensola_ai`, `RICHIESTE_MODELLO`,
+  `PROMPT_FRASE_MENSOLA`, al piu' `FRASE_MENSOLA_MAX` caratteri, pulita da
+  `_frase_pulita`, frenata a `FRASI_MENSOLA_ORA` all'ora per persona) e
+  senza di lei la riserva `FRASI_MENSOLA_RISERVA` (`frase_mensola_riserva`,
+  stabile per annuncio): MAI vuota. `POST /api/promo/frase`
+  (`frase_promo`, solo chi vende quell'annuncio): senza `altra` la proposta
+  che c'e', con `altra` una nuova diversa dalle `viste`; scrive la proposta
+  sull'annuncio, e il client non manda mai il testo. `_incassa_promo` della
+  mensola copia la proposta su `frase_mensola`. `in_evidenza_pubblici`
+  porta `frase_mensola`, e a chi non l'ha (regali, annunci di prima) mette
+  la riserva e semina in sottofondo la frase dell'AI
+  (`_semina_frasi_mensola`, una volta per annuncio). Lo staff:
+  `/promossi frase ID [testo]` (`_promossi_frase`; senza testo, l'AI).
+  Nel foglio Promuovi la voce «Mensola» porta `FRASE_PROMO_HTML` (`v.extra`
+  di `vocePromoHTML`) e `frasePromo(aid, altra)`. I POSTI DEL NEGOZIO NELLA HOME:
   `PROMO_SCOPRIRE_POSTI` (10; 0 = senza limite) contati da
   `posti_scoprire` come `posti_evidenza`, regali compresi e senza chi
   rinnova; a posti pieni `compra_promo` risponde 409 con la data, prima

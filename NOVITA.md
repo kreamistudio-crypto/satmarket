@@ -1138,3 +1138,9 @@ frase: Negli scambi P2P on-chain, quando chi vende indica dove ricevere il bonif
 dove: P2P → pubblica o apri uno scambio on-chain col bonifico → «Dove vuoi gli euro» → «Intestatario (nome e cognome)».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-03 · mensola-frase
+frase: Le card sulla mensola della home adesso si riconoscono: sono scure e al posto del titolo hanno una frase d'effetto scritta apposta per quell'annuncio. Quando promuovi un annuncio sulla mensola, l'app ti propone la frase; se non ti piace, «Un'altra frase» te ne propone subito un'altra.
+dove: la home, la mensola sotto «Da scoprire»; per chi vende, la scheda dell'annuncio → «Promuovi» → «Mensola» → «La frase della tua card».
+leva: PROMOZIONI_ATTIVE (la frase la scrive l'AI con la chiave del server; senza, una frase di riserva)
+pubblico: sì

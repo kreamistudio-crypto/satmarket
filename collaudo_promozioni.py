@@ -353,6 +353,41 @@ def main():
     server.PROMO_IN_CIMA_SCALINI = _scala
 
     # ---------------------------------------------------------------
+    print("\n[La frase della card in mensola]")
+    # SENZA AI (la chiave del collaudo e' vuota) la frase arriva dalla
+    # riserva: non manca mai, e «Un'altra frase» ne da' una diversa
+    come(2)
+    f1 = asyncio.run(server.frase_promo(
+        Req({"annuncio_id": di_altro}), "", ""))["frase"]
+    prova("il foglio Promuovi riceve una frase della riserva", True,
+          f1 in server.FRASI_MENSOLA_RISERVA)
+    prova("...e la stessa richiesta rida' la stessa proposta", f1,
+          asyncio.run(server.frase_promo(
+              Req({"annuncio_id": di_altro}), "", ""))["frase"])
+    f2 = asyncio.run(server.frase_promo(
+        Req({"annuncio_id": di_altro, "altra": True, "viste": [f1]}),
+        "", ""))["frase"]
+    prova("«Un'altra frase» ne propone una diversa", True,
+          bool(f2) and f2 != f1)
+    prova("...e la proposta resta scritta sull'annuncio", f2,
+          uno("SELECT frase_mensola_proposta FROM annunci WHERE id=?",
+              (di_altro,))["frase_mensola_proposta"])
+    prova("...ma sulla card non c'e' ancora: non ha pagato", "",
+          uno("SELECT frase_mensola FROM annunci WHERE id=?",
+              (di_altro,))["frase_mensola"] or "")
+    come(1)
+    try:
+        asyncio.run(server.frase_promo(
+            Req({"annuncio_id": di_altro}), "", ""))
+        prova("la frase di un annuncio altrui non si chiede", 400, 200)
+    except server.HTTPException as e:
+        prova("la frase di un annuncio altrui non si chiede", 400,
+              e.status_code)
+    prova("la frase pulita toglie virgolette e punto", "Porta Bitcoin a tavola",
+          server._frase_pulita("«Porta Bitcoin a tavola.»"))
+    prova("...e scarta quella troppo lunga per la card", "",
+          server._frase_pulita("Una frase davvero troppo lunga per una card"))
+
     print("\n[In evidenza: la fila e i posti]")
     come(2)
     r, no = compra({"tipo": "evidenza:7", "annuncio_id": di_altro})
@@ -381,6 +416,11 @@ def main():
           b["in_evidenza"][0].get("evidenza_fino"))
     prova("...e il «Fatto!» del bot dice la mensola", True,
           any(tg == 2 and "sulla mensola" in t for tg, t in AVVISI))
+    prova("pagata: la frase proposta e' quella della card", f2,
+          uno("SELECT frase_mensola FROM annunci WHERE id=?",
+              (di_altro,))["frase_mensola"])
+    prova("...e la busta della home la porta", f2,
+          b["in_evidenza"][0].get("frase_mensola"))
     come(1)
     r, _ = compra({"tipo": "evidenza:7", "annuncio_id": vecchio})
     paga(r["payment_hash"])
@@ -558,6 +598,32 @@ def main():
     testo = AVVISI[-1][1] if AVVISI else ""
     prova("l'elenco mostra il negozio e l'annuncio in evidenza", True,
           "cc33" in testo and f"#{di_altro}" in testo)
+    # LA FRASE DELLO STAFF (3 dic 2026): `/promossi frase ID testo` la
+    # scrive sulla card; storta o troppo lunga non passa
+    asyncio.run(server.comando_promossi(
+        {"id": 999}, f"/promossi frase {di_altro} Un furgone pieno di sats"))
+    prova("«/promossi frase ID testo» cambia la frase della card",
+          "Un furgone pieno di sats",
+          uno("SELECT frase_mensola FROM annunci WHERE id=?",
+              (di_altro,))["frase_mensola"])
+    asyncio.run(server.comando_promossi(
+        {"id": 999}, f"/promossi frase {di_altro} Una frase davvero "
+                     "troppo lunga per stare sulla card"))
+    prova("...una troppo lunga non passa", "Un furgone pieno di sats",
+          uno("SELECT frase_mensola FROM annunci WHERE id=?",
+              (di_altro,))["frase_mensola"])
+    asyncio.run(server.comando_promossi(
+        {"id": 1}, f"/promossi frase {di_altro} Altro testo"))
+    prova("...e chi non e' admin non la cambia", "Un furgone pieno di sats",
+          uno("SELECT frase_mensola FROM annunci WHERE id=?",
+              (di_altro,))["frase_mensola"])
+    # LA FRASE NON MANCA MAI: chi e' sulla mensola senza frase esce con
+    # quella della riserva
+    scrivi("UPDATE annunci SET frase_mensola='' WHERE id=?", (di_altro,))
+    vista = [a for a in busta().get("in_evidenza", []) if a["id"] == di_altro]
+    prova("sulla mensola senza frase, la busta porta quella di riserva",
+          True, bool(vista) and vista[0].get("frase_mensola")
+          in server.FRASI_MENSOLA_RISERVA)
     asyncio.run(server.comando_promossi({"id": 999},
                                         "/promossi negozio cc33"))
     prova("«/promossi negozio cc33» lo toglie dai Consigliati", 0,

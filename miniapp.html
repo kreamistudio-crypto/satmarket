@@ -1587,6 +1587,45 @@
   @media (max-width:767px){
     #evidenzaSez .ev-strip{--ev-larga:calc((100vw - var(--pad) - 20px) / 2.5)}
   }
+  /* LA CARD DELLA MENSOLA (3 dic 2026). Andrea: «le card in mensola
+     voglio che siano un po' diverse dalle solite card», e al posto del
+     titolo «un testo appositamente studiato per quell'articolo». Fra
+     tre stili provati sulla home vera (locandina, polaroid, biglietto
+     d'oro) ha scelto il biglietto d'oro, «però il testo bianco», le
+     frasi «più corte», «leva il bordo arancione», e le misure di prima
+     (provato e tolto lo stesso giorno: la card al centro piu' grande e
+     le altre che rimpiccioliscono scorrendo, «non mettermi questo
+     effetto»). Quindi: la LARGHEZZA resta quella delle regole qui sopra
+     (la card e' sempre `.card`), il fondo e' scuro fisso nei due temi
+     come un biglietto, sotto la foto la categoria piccola (col comune
+     solo se si consegna soltanto a mano),
+     la frase bianca e il prezzo col fulmine. Niente cartellino storto
+     e niente barattolino: la card intera porta all'annuncio vero. */
+  #evidenzaSez .card.mensola-card{background:#17120C;color:#fff}
+  .mensola-card .mc-ph{position:relative;aspect-ratio:1/1;overflow:hidden;
+    display:flex;align-items:center;justify-content:center;font-size:44px;background:#2A2118}
+  .mensola-card .mc-ph img{width:100%;height:100%;object-fit:cover;display:block}
+  .mensola-card .mc-ph:after{content:'';position:absolute;inset:auto 0 0 0;height:42%;
+    background:linear-gradient(0deg,#17120C,rgba(23,18,12,0))}
+  /* il prezzo sta in fondo anche quando la frase e' di una riga: la card
+     e' alta quanto la piu' alta della fila (la fila e' flex), e il
+     prezzo scende con margin-top:auto. Niente altezze riservate in
+     questo pezzo di foglio (la sentinella di «Da scoprire») */
+  .mensola-card .card-link{display:flex;flex-direction:column;height:100%}
+  .mensola-card .mc-tx{position:relative;padding:0 10px 11px;margin-top:-8px;
+    flex:1;display:flex;flex-direction:column;align-items:flex-start}
+  .mensola-card .mc-oc{font-size:9px;font-weight:800;line-height:1.1;letter-spacing:.1em;
+    text-transform:uppercase;color:#B9A58A;white-space:nowrap;overflow:hidden;
+    text-overflow:ellipsis;margin-bottom:4px;max-width:100%}
+  .mensola-card .mc-fr{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15px;
+    line-height:1.12;color:#fff;text-wrap:balance;overflow-wrap:break-word;
+    max-width:100%;margin-bottom:8px}
+  .mensola-card .mc-pz{margin-top:auto;display:inline-block;max-width:100%;
+    background:rgba(255,255,255,.12);color:#FFD27A;font-family:'JetBrains Mono',monospace;
+    font-weight:700;font-size:11.5px;line-height:1;padding:5px 8px;border-radius:999px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mensola-card .mc-pz .unit{font-size:9.5px;font-weight:500;margin-left:1px}
+  .mensola-card .mc-pz .circa{margin-right:2px}
   /* IL FOGLIO DEL MERCATINO (25 nov 2026, cantiere fascia-p2p). Dalle
      categorie in giu' il mercatino sta su un foglio un po' piu' chiaro
      della pagina, con gli angoli di sopra tondi, un'ombra che lo stacca
@@ -1692,6 +1731,18 @@
      radio: `:has()` in questo file non entra (prove_tastiera_iphone) */
   .promo-riga input:checked ~ .promo-testo b{color:var(--sats-deep)}
   .promo-durate{grid-column:1 / -1;display:flex;gap:6px;margin-top:8px;padding-left:24px}
+  /* la frase della card in mensola, proposta nel foglio (3 dic 2026):
+     la frase su un fondo scuro come la card, e il tasto per un'altra */
+  .promo-frase{grid-column:1 / -1;margin:8px 0 0 24px;padding:9px 11px;border-radius:12px;
+    background:#17120C;display:flex;align-items:center;gap:8px}
+  .promo-voce .promo-frase small{color:#B9A58A;font-size:10.5px;font-weight:800;
+    letter-spacing:.06em;text-transform:uppercase}
+  .promo-voce .promo-frase b{color:#fff;font-family:'Baloo 2',sans-serif;font-size:15px;
+    line-height:1.15;margin-top:2px}
+  .promo-frase > div{flex:1;min-width:0}
+  .promo-altra{flex:none;font:inherit;font-size:12px;font-weight:800;color:#FFD27A;
+    background:rgba(255,255,255,.12);border:none;border-radius:999px;padding:7px 10px;cursor:pointer}
+  .promo-altra:disabled{opacity:.5;cursor:default}
   .promo-durata{flex:1;min-width:0;font:inherit;font-size:12.5px;font-weight:800;
     padding:8px 6px;border-radius:10px;cursor:pointer;color:var(--ink);
     border:1.5px solid var(--line);background:var(--card)}
@@ -22342,6 +22393,9 @@ function mapListing(a){
     /* la promozione «In evidenza» (23 nov 2026): fino a quando (unix),
        0 = nessuna. Viva la giudica il client come la lampo (inEvidenza) */
     evidenzaFino:a.evidenza_fino||0,
+    /* la frase della card in mensola (3 dic 2026): arriva solo con la
+       fila della mensola, e il server la manda sempre (mai vuota) */
+    fraseMensola:typeof a.frase_mensola === 'string' ? a.frase_mensola : '',
     /* «In vetrina» (25 nov 2026): fino a quando la card porta
        l'etichetta (unix), 0 = mai. Viva la giudica cardHTML */
     sponsorFino:a.sponsor_fino||0,
@@ -28936,12 +28990,43 @@ function armaScorriScoprire(){
    non c'entra con quel che si sta guardando. Ferma: lo scorrimento da
    solo e' della sola «Da scoprire». Si ridisegna solo se cambia. */
 let evidenzaFirma = '';
+/* LA CARD DELLA MENSOLA (3 dic 2026, vedi il CSS «LA CARD DELLA
+   MENSOLA»): non e' cardHTML. Al posto del titolo la FRASE scritta per
+   quell'annuncio (dal server, sempre piena; il titolo e' solo la cintura
+   di un server di ieri), sopra la categoria (e il comune, solo per chi
+   consegna soltanto a mano), sotto il prezzo
+   del giudice unico (prezzoMostrato, come la card della griglia). Il
+   tocco e l'indirizzo sono quelli della card di sempre: si apre
+   l'annuncio vero. `data-vid` resta, per il conto delle viste. */
+function cardMensolaHTML(l){
+  const p = prezzoParte(prezzoMostrato(l));
+  /* LA CITTA' SOLO A MANO (3 dic 2026, Andrea: «la città solo nel caso
+     in cui si può consegnare solo a mano. Se c'è la spedizione non
+     mettere il paese»): con la spedizione il luogo lo dice la scheda */
+  const sopra = esc(l.cat || '')
+    + (l.consegna === 'ritiro' && l.comune
+       /* «Trieste», non «Trieste (TS)»: la sigla non ci sta, e la dice la scheda */
+       ? ' · ' + esc(l.comune.replace(/\s*\([^)]*\)\s*$/, '')) : '');
+  return `
+    <div class="card mensola-card" data-vid="${l.id}">
+      <a class="card-link"${linkAnnuncio(l)} onclick="apriCard(event,${l.id})">
+      <div class="mc-ph">${l.photos && l.photos[0]
+        ? `<img src="${esc((l.thumbs&&l.thumbs[0])||l.photos[0])}" data-full="${esc(l.photos[0])}" loading="lazy" decoding="async" onerror="this.onerror=null;if(this.dataset.full)this.src=this.dataset.full" alt="">`
+        : l.emoji}</div>
+      <div class="mc-tx">
+        <div class="mc-oc">${sopra}</div>
+        <div class="mc-fr">${esc(l.fraseMensola || l.title)}</div>
+        <div class="mc-pz">⚡ ${p.big}</div>
+      </div>
+      </a>
+    </div>`;
+}
 function renderEvidenza(){
   const sez = el('evidenzaSez');
   if (!sez) return;
   const voci = vetrinaNuda() ? inEvidenzaServer.filter(inEvidenza) : [];
   sez.style.display = voci.length ? '' : 'none';
-  const html = aTurno(voci).map(cardHTML).join('');
+  const html = aTurno(voci).map(cardMensolaHTML).join('');
   if (html === evidenzaFirma) return;
   evidenzaFirma = html;
   el('evidenzaFila').innerHTML = html;
@@ -56609,6 +56694,7 @@ function vocePromoHTML(v, prima){
         v.serve ? `<small class="promo-serve">${esc(v.serve)}</small>` : ''}</span>
     </label>
     ${durate ? `<div class="promo-durate">${durate}</div>` : ''}
+    ${v.extra || ''}
     <div class="promo-ante${v.tipo === 'cima' ? ' pa-alta' : ''}"${prima ? '' : ' hidden'}>${ANTEPRIMA_PROMO[v.tipo] || ''}</div>
   </div>`;
 }
@@ -56673,7 +56759,9 @@ async function apriPromuovi(aid){
        home»): l'etichetta sulle card non c'e' piu', e il «primo giorno
        anche in cima» nemmeno — in home la griglia non ripete chi sta
        sulla mensola. I testi sono quelli approvati da Andrea. */
+    const piena = !!e.libero_da && !e.fino;
     voci.push({tipo: 'evidenza', titolo: 'Mensola', durate,
+      extra: piena ? '' : FRASE_PROMO_HTML,
       testo: e.fino ? `È sulla mensola fino al ${dataPromo(e.fino)}: i giorni si aggiungono.`
                     : 'Sulla mensola in home, fra le prime cose che si vedono.',
       no: (!!e.libero_da && !e.fino)
@@ -56726,6 +56814,39 @@ async function apriPromuovi(aid){
       if (promoScelta === 'evidenza') return pagaPromo('evidenza:' + promoGiorni, aid);
       return pagaPromo(promoScelta, aid);
     }});
+  if (el('promoFraseTesto')) frasePromo(aid, false);
+}
+/* LA FRASE DELLA CARD IN MENSOLA (3 dic 2026, Andrea: «quando uno
+   promuove un annuncio gli viene proposta una frase e lui la accetta o
+   meno; se non la accetta gliene viene proposta in automatico
+   un'altra»). La scrive il server (l'AI, o la sua riserva), e la tiene
+   lui come proposta: pagando la mensola si accetta quella che si vede,
+   e il client non manda mai il testo. «Un'altra frase» ne chiede una
+   diversa da tutte quelle gia' mostrate in questo foglio. */
+const FRASE_PROMO_HTML = `<div class="promo-frase"><div><small>La frase della tua card</small>
+  <b id="promoFraseTesto">…</b></div><button type="button" class="promo-altra" id="promoFraseAltra"
+  onclick="frasePromo(promoFraseAid, true)">Un'altra frase</button></div>`;
+let promoFraseAid = 0;
+let promoFraseViste = [];
+async function frasePromo(aid, altra){
+  const t = el('promoFraseTesto'), b = el('promoFraseAltra');
+  if (!t) return;
+  if (!altra) { promoFraseAid = aid; promoFraseViste = []; }
+  if (b) b.disabled = true;
+  if (altra) t.textContent = '…';
+  try {
+    const r = await fetch(`${API_BASE}/promo/frase`,
+      {method: 'POST', headers: {'X-Tg-Init-Data': authHdr(), 'Content-Type': 'application/json'},
+       body: JSON.stringify({annuncio_id: aid, altra: !!altra, viste: promoFraseViste.slice(-10)})});
+    const d = await r.json().catch(() => ({}));
+    /* il foglio puo' essersi chiuso, o aperto per un altro annuncio */
+    if (aid !== promoFraseAid || !el('promoFraseTesto')) return;
+    if (r.ok && d.frase) {
+      el('promoFraseTesto').textContent = d.frase;
+      promoFraseViste.push(d.frase);
+    } else if (altra) toast(d.detail || 'Non ci sono riuscito, riprova', 5000);
+  } catch(e) { if (altra) toast('Rete assente: riprova'); }
+  finally { const b2 = el('promoFraseAltra'); if (b2) b2.disabled = false; }
 }
 /* «PROMUOVI» DAL PROFILO (26 nov 2026, Andrea: «quando qualcuno lo
    apre, decide quale annuncio suo promuovere»). Si puo' promuovere quel
