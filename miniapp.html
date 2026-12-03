@@ -6377,14 +6377,35 @@
   html[data-tema="scuro"]{--valore-carta:#121417}
   .p2p-valore{background:var(--valore-lucido),var(--valore-carta);border-color:rgba(255,255,255,.12);
     color:var(--valore-inchiostro)}
-  /* il verso del mercato tinge la carta, tenue (3 dic 2026, vedi
-     `cartaPrezzoP2P`): la stessa sfumatura radiale delle card a biglietto */
+  /* il verso del mercato tinge la carta (3 dic 2026, vedi
+     `cartaPrezzoP2P`). IL VETRO CINEMA (3 dic 2026 notte, cantiere
+     card-p2p-semplici, Andrea fra quattro vetri: «D2 · Vetro cinema»,
+     poi «leggermente piu' contrastato» e il colore «che ad un certo
+     punto sparisce di netto»): la carta e' lo stesso vetro senza
+     contorno delle card a biglietto (di giorno un vetro scuro, perche'
+     sul crema un velo chiaro non si legge), con sopra un riflesso
+     dall'alto, i bordi che scuriscono come al cinema e, dietro la
+     linea, un bagliore del colore del mercato (rosso se scende, verde
+     se sale) che sfuma piano fino al vetro. L'ombra sotto la curva
+     sfuma anche da sinistra (`p2pAreaH`): senza, si tagliava di netto
+     dove comincia la linea. */
+  :root{--valore-vetro:linear-gradient(160deg,rgba(40,30,20,.88) 0%,rgba(14,10,8,.95) 100%)}
+  html[data-tema="scuro"]{--valore-vetro:linear-gradient(160deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.03) 100%)}
   .p2p-valore.mercato-su,.p2p-valore.mercato-giu{border-color:transparent;
-    box-shadow:0 12px 16px rgba(10,10,10,.3)}
-  .p2p-valore.mercato-su{--valore-muto:#A7BDB2;
-    background:radial-gradient(130% 110% at 10% 0%,#3A5A4D 0%,#21322B 45%,#151C19 100%)}
-  .p2p-valore.mercato-giu{--valore-muto:#C8B0AA;--valore-giu:#F4917F;
-    background:radial-gradient(130% 110% at 10% 0%,#5E4039 0%,#352522 45%,#1D1614 100%)}
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 14px 28px rgba(0,0,0,.55);
+    background:radial-gradient(62% 135% at 82% 72%,var(--valore-bagliore) 0%,rgba(0,0,0,0) 74%),
+      radial-gradient(140% 150% at 45% 40%,rgba(0,0,0,0) 48%,rgba(0,0,0,.6) 100%),
+      linear-gradient(180deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,0) 42%),var(--valore-vetro)}
+  .p2p-valore.mercato-su{--valore-muto:#A7BDB2;--valore-bagliore:rgba(61,214,140,.42)}
+  .p2p-valore.mercato-giu{--valore-muto:#C8B0AA;--valore-giu:#F4917F;--valore-bagliore:rgba(229,9,20,.5)}
+  .p2p-valore.mercato-su .p2p-valore-cifra,.p2p-valore.mercato-giu .p2p-valore-cifra{letter-spacing:.5px;
+    text-shadow:0 0 18px rgba(255,255,255,.3),0 2px 4px rgba(0,0,0,.55)}
+  .p2p-valore.mercato-su .p2p-valore-linea path:not(.p2p-valore-area),
+  .p2p-valore.mercato-giu .p2p-valore-linea path:not(.p2p-valore-area){
+    filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px currentColor)}
+  .p2p-valore.mercato-su .p2p-valore-linea circle,.p2p-valore.mercato-giu .p2p-valore-linea circle{
+    filter:drop-shadow(0 0 6px currentColor)}
   .p2p-valore-simbolo{font:inherit;color:inherit;background:none;border:0;padding:0 2px;
     margin:0 -2px;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .p2p-valore-simbolo:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:4px}
@@ -6405,6 +6426,7 @@
   .p2p-valore-linea path{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
   .p2p-valore-linea circle{fill:currentColor}
   .p2p-valore-linea .alone{opacity:.2}
+  .p2p-valore-linea path.p2p-valore-area{fill:url(#p2pAreaV);stroke:none}
   @media (max-width:360px){
     .p2p-valore{padding:12px 12px;gap:10px}
     .p2p-valore-cifra{font-size:26px}
@@ -14987,8 +15009,11 @@
   .p2p-bigl-giu{position:relative;border-radius:6px 6px 20px 20px;padding:10px 16px 14px;background:#F1F2F5}
   .p2p-bigl-giu::before{content:"";position:absolute;top:-1px;left:14px;right:14px;
     border-top:2px dashed rgba(0,0,0,.12)}
-  html[data-tema="scuro"] .p2p-bigl-su{background:linear-gradient(165deg,#3A3632 0%,#2E2B28 55%,#262320 100%)}
-  html[data-tema="scuro"] .p2p-bigl-giu{background:#24211E}
+  /* Di sera la carta è VETRO (3 dic 2026, scelta di Andrea fra nove
+     tinte: la grafite calda «sembra grigia»): un velo caldo e
+     trasparente sopra il fondo della pagina, SENZA filo di contorno. */
+  html[data-tema="scuro"] .p2p-bigl-su{background:linear-gradient(165deg,rgba(255,236,210,.10) 0%,rgba(255,236,210,.05) 100%)}
+  html[data-tema="scuro"] .p2p-bigl-giu{background:rgba(255,236,210,.04)}
   html[data-tema="scuro"] .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.12)}
   .p2p-bigl .p2p-coppia{top:12px;right:16px;transform:scale(.62);transform-origin:top right}
   .p2p-bigl .p2p-testa{display:block;padding-right:70px}
@@ -81645,6 +81670,21 @@ function cartaPrezzoP2P(){
     const l = lineaPrezzoP2P(punti, W, H, 5);
     lineaHTML = '<span class="p2p-valore-dx ' + verso + '">'
       + '<svg class="p2p-valore-linea" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">'
+      /* l'ombra sotto la curva (3 dic 2026, il vetro cinema): sfuma in
+         giu' e ai due lati, mai un taglio netto */
+      + '<defs><linearGradient id="p2pAreaV" x1="0" y1="0" x2="0" y2="1">'
+      + '<stop offset="0" stop-color="currentColor" stop-opacity=".42"/>'
+      + '<stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient>'
+      + '<linearGradient id="p2pAreaH" x1="0" y1="0" x2="1" y2="0">'
+      + '<stop offset="0" stop-color="#fff" stop-opacity="0"/>'
+      + '<stop offset=".45" stop-color="#fff" stop-opacity="1"/>'
+      + '<stop offset=".68" stop-color="#fff" stop-opacity="1"/>'
+      /* ...e a destra arriva a zero proprio sotto il pallino, dove
+         l'ombra finisce dritta (Andrea sul verde: «si vede ancora il
+         taglio netto») */
+      + '<stop offset="' + (l.x / W).toFixed(3) + '" stop-color="#fff" stop-opacity="0"/></linearGradient>'
+      + '<mask id="p2pAreaM"><rect width="' + W + '" height="' + H + '" fill="url(#p2pAreaH)"/></mask></defs>'
+      + '<path class="p2p-valore-area" mask="url(#p2pAreaM)" d="' + l.d + ' L' + l.x.toFixed(1) + ' ' + H + ' L5 ' + H + ' Z"/>'
       + '<path d="' + l.d + '"/><circle class="alone" cx="' + l.x.toFixed(1) + '" cy="' + l.y.toFixed(1) + '" r="7"/>'
       + '<circle cx="' + l.x.toFixed(1) + '" cy="' + l.y.toFixed(1) + '" r="3.6"/></svg>'
       + '</span>';
@@ -111672,7 +111712,15 @@ function iconaMetodiP2P(metodi){
     || (typeof reteUsdtDaMetodoP2P === 'function' && !!reteUsdtDaMetodoP2P(x))
     /* ...e ETH e XMR col loro logo (13 nov 2026) */
     || (typeof reteCoinDaMetodoP2P === 'function' && !!reteCoinDaMetodoP2P(x));
-  return m.length && m.every(segnata) ? '' : '💳 ';
+  /* NIENTE PIU' 💳 (3 dic 2026 notte, cantiere card-p2p-semplici,
+     Andrea con due «SEPA Instant» uno sopra l'altro, uno col 💳 e la
+     card on-chain senza: «a sto punto io leverei l'icona della carta
+     dappertutto»). I metodi in euro restano col nome nudo; il 💵 dei
+     contanti e i loghi delle monete non passano di qui e restano.
+     Il giudice resta, spento, perche' e' il posto dove l'icona si
+     riaccenderebbe: `segnata` dice ancora chi si intesta da solo. */
+  void segnata;
+  return '';
 }
 /* i metodi del FILTRO del libro: quelli dell'euro, e le reti USDT per
    chi gli ordini in USDT li vede (1 nov 2026, cantiere p2p-usdt) */

@@ -1222,3 +1222,9 @@ frase: Le card degli scambi P2P nella home sono più corte: gli affari si ricono
 dove: home → la fila «Scambi P2P».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-03 · p2p-vetro-cinema
+frase: Di sera le card P2P sono di vetro, senza contorno, nel libro, nella home e in «I miei scambi»; il prezzo «1 BTC adesso» in cima al libro è un vetro lucido che si accende di rosso quando bitcoin scende e di verde quando sale; e davanti ai metodi di pagamento non c'è più l'icona della carta.
+dove: P2P → il libro ordini, la home, I miei scambi.
+leva: nessuna
+pubblico: sì

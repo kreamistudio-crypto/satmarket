@@ -75006,13 +75006,15 @@ console.log(JSON.stringify(out));
           ['data-id="cash-2"' in cv, 'onclick="prendiOrdineP2P(this.dataset.id)"' in cv, _eti in cv,
            "p2p-zona" in cv, "📍" in cv])
     cm = out["cashMisto"]
-    prova("con due metodi il 💳 intesta SEPA, il contanti tiene la sua etichetta, e la zona c'e'",
+    # (3 dic 2026 notte, Andrea: «leverei l'icona della carta
+    # dappertutto») niente piu' 💳 davanti ai metodi in euro
+    prova("con due metodi SEPA resta nudo, il contanti tiene la sua etichetta, e la zona c'e'",
           [True, True],
-          ['title="SEPA, Contanti">💳 SEPA, ' + _eti + '</div>' in cm,
+          ['title="SEPA, Contanti">SEPA, ' + _eti + '</div>' in cm,
            '📍 Bergamo e provincia</div>' in cm])
     prova("ICONA, ETICHETTA E ZONA SOLO SUI CONTANTI: un SEPA non le prende, nemmeno a zona dichiarata",
           [True, False, False, False],
-          ['title="SEPA">💳 SEPA</div>' in out["sepaConZona"], "💵" in out["sepaConZona"],
+          ['title="SEPA">SEPA</div>' in out["sepaConZona"], "💵" in out["sepaConZona"],
            "p2p-contanti" in out["sepaConZona"], "p2p-zona" in out["sepaConZona"]])
     # (3 dic 2026, IL BIGLIETTO) Barattozon e' vestito: il marchio in alto
     # a destra, e niente scatola dei metodi
@@ -75022,7 +75024,7 @@ console.log(JSON.stringify(out));
            "p2p-contanti" in out["tabConZona"], "p2p-zona" in out["tabConZona"]])
     prova("...e le card degli altri metodi sono rimaste com'erano", [False, False, False, True],
           ["💵" in out["cardAltrui"], "p2p-contanti" in out["cardAltrui"], "p2p-zona" in out["cardAltrui"],
-           "💳 Revolut, Satispay</div>" in out["cardAltrui"]])
+           '">Revolut, Satispay</div>' in out["cardAltrui"]])
     prova("la zona di uno sconosciuto esce scappata anche sulla card", [True, False],
           ["📍 &lt;b&gt;via Roma 1&lt;/b&gt;</div>" in out["cashVeleno"], "<b>via" in out["cashVeleno"]])
 
@@ -89663,14 +89665,15 @@ def prove_p2p_barattozon():
                       'Contanti al tabacchino <span class="p2p-marca"'))
             # l'icona se ne va SOLO quando dentro non resta nessun nome:
             # col misto c'e' ancora del testo da intestare
-            _c = chr(0x1F4B3) + " "
-            prova("l'icona sparisce col solo marchio, e resta in tutti gli altri casi",
-                  ["", _c, _c, _c, _c], out["icone"])
+            # (3 dic 2026 notte, Andrea: «leverei l'icona della carta
+            # dappertutto») il 💳 non c'e' piu' in nessun caso
+            prova("l'icona della carta non c'e' piu', in nessun caso",
+                  ["", "", "", "", ""], out["icone"])
             # (3 nov 2026, Andrea) USDT Tron o Ethereum: niente carta di
             # credito, «non c'entra nulla»; una rete non nostra e il misto
             # con l'euro la tengono
-            prova("le reti USDT non portano il 💳, il resto si'",
-                  ["", "", _c, _c], out["usdt"])
+            prova("le reti USDT non portano il 💳, e ormai nemmeno il resto",
+                  ["", "", "", ""], out["usdt"])
 
     # --- 5) IL CSS: l'insegna, la tessera, e i due conti delle misure
     _marca = pezzo_js(css, ".p2p-marca{", "}")
@@ -94218,7 +94221,7 @@ console.log(JSON.stringify(out));
           '<div class="p2p-scambio-stato"><span>Ordine pubblicato</span></div>'
           in o["compro"])
     prova("...e la quarta il metodo", True,
-          '<div class="p2p-box p2p-paga" title="SEPA">💳 SEPA</div>'
+          '<div class="p2p-box p2p-paga" title="SEPA">SEPA</div>'
           in o["compro"])
     # a intervallo, come nel libro: «da 50 a 100 €» e i sats senza numero
     prova("l'intervallo porta i due capi in euro, a parole, senza «,00»", [True, False, True],
@@ -94284,10 +94287,10 @@ console.log(JSON.stringify(out));
     prova("il metodo e' l'elenco finche' nessuno ha scelto", True,
           "SEPA, Satispay" in o["metodiTanti"])
     prova("...e la scelta prende il posto dell'elenco", True,
-          "💳 Satispay" in o["metodoDeciso"]
+          '">Satispay</div>' in o["metodoDeciso"]
           and "SEPA, Satispay" not in o["metodoDeciso"])
     prova("...una scelta fuori dall'elenco non vale", True,
-          "💳 SEPA" in o["metodoStorto"]
+          '">SEPA</div>' in o["metodoStorto"]
           and "Contanti" not in o["metodoStorto"])
     prova("...e senza metodi la scatola non si scrive", True,
           "p2p-paga" not in o["senzaMetodo"])
@@ -94320,10 +94323,11 @@ console.log(JSON.stringify(out));
           "/assets/barattozon.webp" in _senza_title(o["marchioScelto"])
           and "SEPA" not in _senza_title(o["marchioScelto"]))
     # ⚠️ CON UN NOME ANCORA DENTRO la scatola resta quella di sempre,
-    # l'emoji intesta il nome scritto e il marchio gli sta accanto
+    # il nome scritto e il marchio accanto; il 💳 non c'e' piu' (3 dic
+    # 2026 notte, Andrea: «leverei l'icona della carta dappertutto»)
     misto = _senza_title(o["marchioMisto"])
     prova("...e con un metodo scritto accanto la scatola resta, senza insegna",
-          [True, True, False],
+          [True, False, False],
           ["SEPA" in misto, chr(0x1F4B3) in misto,
            "p2p-paga-marchio" in misto])
     # E IN TUTTI GLI STATI, che e' la richiesta letterale: la scatola
@@ -168646,8 +168650,8 @@ console.log(JSON.stringify(out));
     prova("le liste: l'euro coi suoi metodi e basta; ETH e XMR valute con la loro lista, mai on-chain ne' in USDT",
           ([4, 4], [4, 4, ["ETH (Ethereum)"], ["XMR (Monero)"], [], -1]),
           (o.get("listeSenza"), o.get("liste")))
-    prova("la card: logo della moneta solo se TUTTI i metodi sono quella moneta, senza 💳 se ognuno ha il suo segno",
-          ([True, True, True, True], ["", "💳 "]), (o.get("tessera"), o.get("icona")))
+    prova("la card: logo della moneta solo se TUTTI i metodi sono quella moneta, e il 💳 non c'e' piu' (3 dic 2026)",
+          ([True, True, True, True], ["", ""]), (o.get("tessera"), o.get("icona")))
 
     # --- 3) i fili ---
     prova("i fili del telefono: /api/me, il cambio, il recapito, «Ho inviato», la chat, la pagina",
