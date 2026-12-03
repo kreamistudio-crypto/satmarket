@@ -210287,23 +210287,40 @@ def prove_in_palio():
     # RISERVATA AGLI INVITATI (3 dic 2026, Andrea): la riga 🔒 sulla card
     # e, nella scheda, il riquadro al posto del «Partecipo» SOLO a chi non
     # regala e non e' gia' dentro (banco node del giudice del client)
-    js_ris = ("let estrCorrente = null, estrCorrenteDi = 7;\n"
+    # UN LINK SOLO (3 dic 2026): chi puo' ancora entrare con l'invito
+    # (entra_con_invito dal server, o chi guarda dal sito) vede il tasto
+    # «Partecipa: entra con l'invito di …» e NON il riquadro
+    js_ris = ("let estrCorrente = null, estrCorrenteDi = 7, VETRINA = false;\n"
               + pezzo_js(mini, "function palioRiservataPerMe(", "\n}\n") + "\n}\n"
-              "const f = [];\n"
-              "for (const e of [{stato:'aperta', modo:'inviti'},"
+              + pezzo_js(mini, "function palioEntraConInvito(", "\n}\n") + "\n}\n"
+              "const f = [], g = [];\n"
+              "const casi = [{stato:'aperta', modo:'inviti'},"
               " {stato:'aperta', modo:'link'}, {stato:'aperta', modo:'inviti', mia:true},"
               " {stato:'aperta', modo:'inviti', mio:{numero:3}},"
-              " {stato:'attesa_blocco', modo:'inviti'}]) {"
-              " estrCorrente = e; f.push(palioRiservataPerMe(7)); }\n"
-              "f.push(palioRiservataPerMe(8));\n"
-              "console.log(JSON.stringify(f));\n")
+              " {stato:'attesa_blocco', modo:'inviti'},"
+              " {stato:'aperta', modo:'inviti', entra_con_invito:true}];\n"
+              "for (const e of casi) {"
+              " estrCorrente = e; f.push(palioRiservataPerMe(7)); g.push(palioEntraConInvito(7)); }\n"
+              "f.push(palioRiservataPerMe(8)); g.push(palioEntraConInvito(8));\n"
+              "VETRINA = true; estrCorrente = casi[0];"
+              " f.push(palioRiservataPerMe(7)); g.push(palioEntraConInvito(7));\n"
+              "console.log(JSON.stringify([f, g]));\n")
     r_ris = _node_banco(js_ris)
     if r_ris is None:
         salta("il riquadro «riservata» in node", "node non c'e'")
     else:
         prova("il riquadro «Riservata alla community» solo su invito, aperta, "
-              "non mia, non dentro, sulla scheda giusta",
-              [True, False, False, False, False, False], r_ris)
+              "non mia, non dentro, sulla scheda giusta, e non a chi puo' "
+              "ancora entrare con l'invito (ne' a chi guarda dal sito)",
+              [True, False, False, False, False, False, False, False], r_ris[0])
+        prova("...il tasto «entra con l'invito» proprio li': col si' del "
+              "server o dal sito", [False, False, False, False, False, True,
+                                    False, True], r_ris[1])
+    prova("il tasto «entra con l'invito» c'e' nella scheda, acceso da "
+          "aggiornaPalioCta, e chiama la sua rotta", [True, True, True],
+          ['onclick="entraConInvito(this, ${l.id})">🎟 Partecipa: entra con l\'invito di ${esc(l.seller)}</button>' in mini,
+           "if (inv) inv.style.display = palioEntraConInvito(id) ? '' : 'none';" in mini,
+           "fetch(`${API_BASE}/estrazioni/entra-con-invito`" in mini])
     prova("la card riservata dice di chi, sotto il titolo", True,
           "l.inPalio && l.palioRiservata ? `<div class=\"card-palio-ris\">🔒 Riservata agli iscritti di ${esc(l.seller)}</div>`" in mini)
     prova("...e il riquadro della scheda ha il tasto per il negozio", True,

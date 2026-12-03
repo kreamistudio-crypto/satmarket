@@ -8704,8 +8704,10 @@ def init_db():
         -- la regola «una volta sola», e il CHECK e' «non ci si invita da
         -- soli» scritto dove nessun codice lo puo' scavalcare. `via`
         -- dice da quale porta e' arrivato: 'link' (il /start del bot),
-        -- 'codice' (il campo a mano del Profilo) o 'nostr' (il foglio del
-        -- login Nostr, ott 2026).
+        -- 'codice' (il campo a mano del Profilo), 'nostr' (il foglio del
+        -- login Nostr, ott 2026) o 'estrazione' (il tasto «Partecipa:
+        -- entra con l'invito di …» di un'estrazione «I miei invitati»,
+        -- 3 dic 2026).
         -- I NOMI NON ESCONO DA QUI: chi invita vede quante persone e
         -- quanti punti, mai chi (vedi `stato_inviti`).
         -- ⚠️ L'AZZERAMENTO DEGLI XP NON LA TOCCA: il giorno che la
@@ -116612,12 +116614,59 @@ def _contatto_telegram(con, tg_id: int) -> dict:
 def _link_estrazione(con, e) -> str:
     """Il link da condividere. 'link': l'annuncio col codice
     dell'estrazione E col codice invito di chi regala (chi e' nuovo
-    diventa anche suo invitato). 'inviti': il link ref di sempre."""
+    diventa anche suo invitato). 'inviti': l'annuncio col codice invito
+    di chi regala (3 dic 2026, Andrea: un link solo — chi e' nuovo diventa
+    suo invitato e il biglietto arriva da solo; chi puo' ancora diventarlo
+    trova nella scheda «🎟 Partecipa: entra con l'invito di …»). Il link
+    ref di sempre e quello del gruppo (`p2p_inv_`) restano validi."""
     ref = codice_invito(con, e["venditore_id"])
     if e["modo"] == "link":
         return (f"{URL_PUBBLICO}/annuncio/{e['annuncio_id']}?invito={ref}"
                 f"&estrazione={e['codice']}")
-    return f"{URL_PUBBLICO}/?invito={ref}" if ref else ""
+    return (f"{URL_PUBBLICO}/annuncio/{e['annuncio_id']}?invito={ref}"
+            if ref else "")
+
+
+def _no_entra_con_invito(con, e, uid) -> str:
+    """Perche' `uid` NON puo' entrare in quest'estrazione «I miei invitati»
+    diventando ora invitato di chi regala ('' = puo'). Le regole sono
+    quelle di sempre degli inviti (`collega_invito`: una volta sola,
+    entro `INVITO_GIORNI` dall'iscrizione, mai in tondo), piu' quelle
+    dell'estrazione: aperta, non mia, account ammesso, non escluso, un
+    posto libero."""
+    if (e["modo"] != "inviti" or e["stato"] != "aperta"
+            or e["chiude_il"] <= time.time()):
+        return "Questa estrazione è chiusa"
+    if uid is None:
+        return "Entra in Barattolo per partecipare"
+    if uid == e["venditore_id"]:
+        return "È la tua estrazione 🙂"
+    if con.execute("SELECT 1 FROM estrazioni_partecipanti WHERE "
+                   "estrazione_id=? AND tg_id=?", (e["id"], uid)).fetchone():
+        return "Hai già il tuo biglietto"
+    if not _estrazione_ammessa(uid, _chi_estrazione(e)):
+        return ("Chi regala ha scelto solo account Telegram: apri Barattolo "
+                "dal bot e riprova")
+    if _escluso_estrazione(con, e) == uid:
+        return MSG_ESTRAZIONE_ESCLUSO
+    if _posti_liberi(con, e) == 0:
+        return ("La lista è al completo: fra poco il blocco Bitcoin sceglie "
+                "il vincitore")
+    if con.execute("SELECT 1 FROM inviti WHERE invitato=?",
+                   (uid,)).fetchone():
+        return ("Sei già arrivato su Barattolo con l'invito di un altro, e "
+                "resta quello: questa estrazione è solo per gli invitati di "
+                "chi regala")
+    u = con.execute("SELECT registrato FROM utenti WHERE tg_id=?",
+                    (uid,)).fetchone()
+    if not u or time.time() >= finestra_invito(u["registrato"]):
+        return (f"L'invito si prende entro {INVITO_GIORNI} giorni "
+                "dall'iscrizione, e per te quel tempo è passato: questa "
+                "estrazione è solo per gli invitati di chi regala")
+    if invito_circolare(con, e["venditore_id"], uid):
+        return ("Chi regala è arrivato su Barattolo col tuo invito: gli "
+                "inviti non girano in tondo")
+    return ""
 
 
 def _racconto_quando(opz: dict) -> str:
@@ -116939,6 +116988,11 @@ def _vista_estrazione(con, e, uid) -> dict:
          # la spunta di chi regala, per la riga della scheda (3 dic 2026)
          "escludi_vincitore": bool(ESTRAZIONI_ESCLUDI_VINCITORE
                                    and _campo(e, "escludi_vincitore", 0))}
+    # UN LINK SOLO (3 dic 2026): chi puo' ancora diventare invitato di chi
+    # regala trova nella scheda il tasto per entrare
+    if (e["modo"] == "inviti" and uid is not None and not mia
+            and not _no_entra_con_invito(con, e, uid)):
+        v["entra_con_invito"] = True
     if (v["escludi_vincitore"] and uid is not None and not mia
             and e["stato"] == "aperta"
             and _escluso_estrazione(con, e) == uid):
@@ -117144,6 +117198,49 @@ def leggi_estrazione(annuncio_id: int, x_tg_init_data: str = Header(""),
     con.commit()
     con.close()
     return {"estrazione": v}
+
+
+@app.post("/api/estrazioni/entra-con-invito")
+async def entra_con_invito(req: Request, x_tg_init_data: str = Header(""),
+                           barattolo_sessione: str = Cookie("")):
+    """«🎟 PARTECIPA: ENTRA CON L'INVITO DI …» (3 dic 2026, Andrea: un link
+    solo, l'annuncio). Body {"annuncio": id}. Chi puo' ancora diventare
+    invitato di chi regala (nuovo, o iscritto da meno di `INVITO_GIORNI`
+    senza un altro invito) lo diventa col GIUDICE DI SEMPRE
+    (`collega_invito`, via 'estrazione') e riceve subito il biglietto da
+    `_raccogli_inviti`, come ogni invitato. Il gesto e' suo: un tocco su
+    un tasto che dice di chi diventa invitato."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    try:
+        annuncio_id = int(d.get("annuncio") or 0)
+    except (TypeError, ValueError):
+        annuncio_id = 0
+    con = db()
+    try:
+        e = con.execute("SELECT * FROM estrazioni WHERE annuncio_id=? AND "
+                        "modo='inviti' AND stato='aperta' ORDER BY id DESC "
+                        "LIMIT 1", (annuncio_id,)).fetchone()
+        if not e:
+            raise HTTPException(404, "Estrazione non trovata")
+        no = _no_entra_con_invito(con, e, user["id"])
+        if not no:
+            no = collega_invito(con, user["id"],
+                                codice_invito(con, e["venditore_id"]),
+                                "estrazione") or ""
+        if no:
+            raise HTTPException(400, no)
+        _raccogli_inviti(con, e)
+        v = _vista_estrazione(con, e, user["id"])
+        completa = _posti_liberi(con, e) == 0
+        con.commit()
+    finally:
+        con.close()
+    print(f"🎟 Invitato dall'estrazione #{e['id']} (annuncio #{annuncio_id})",
+          flush=True)
+    if completa:
+        asyncio.create_task(chiudi_estrazione_completa(e["id"]))
+    return {"ok": True, "estrazione": v}
 
 
 @app.get("/api/estrazioni/mie")

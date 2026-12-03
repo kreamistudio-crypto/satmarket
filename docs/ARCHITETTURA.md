@@ -39327,6 +39327,16 @@ il foglio `estrazioneSheet`).
   `?invito=<ref>&estrazione=<codice>`, e il client ricorda il codice
   sul dispositivo (localStorage `barattolo_estrazione`, legato
   all'annuncio).
+  Dal 3 dic 2026 (UN LINK SOLO) anche `POST /api/estrazioni/entra-con-invito`
+  ({"annuncio": id}): nel modo 'inviti' chi puo' ancora diventare
+  invitato di chi regala (`_no_entra_con_invito` vuoto: nuovo, o iscritto
+  da meno di `INVITO_GIORNI` senza un altro invito, Telegram se e' solo
+  Telegram) vede nella scheda «🎟 Partecipa: entra con l'invito di …»
+  (`entra_con_invito` nella vista) e un tocco lo collega col giudice di
+  sempre (`collega_invito`, via 'estrazione') e gli da' il biglietto
+  (`_raccogli_inviti`). Il link della scheda del modo 'inviti' e'
+  `/annuncio/<id>?invito=<ref>`; il ref di sempre e `p2p_inv_` restano
+  validi.
 - Il notaio: impronta sha256 della lista «numero:biglietto» alla
   chiusura, blocco atteso = cima + 1, vincitore = int(hash) mod N + 1
   (`estrazione_vincitore`, `estrazione_impronta`, pure). La catena e'

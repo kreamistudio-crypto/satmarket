@@ -40445,6 +40445,11 @@ function openDetail(id){
                    <div class="trust-note">🔒 <span>Riservata alla community di <b>${esc(l.seller)}</b>: partecipa solo chi si è iscritto a Barattolo col suo link. Non puoi partecipare.</span></div>
                    <button class="btn ghost" onclick="apriNegozioDaAnnuncio()">👤 Vai al negozio di ${esc(l.seller)}</button>
                  </div>
+                 <!-- UN LINK SOLO (3 dic 2026, Andrea): chi puo' ancora
+                      diventare invitato di chi regala (nuovo, o iscritto da
+                      meno di 7 giorni senza un altro invito) entra da qui
+                      con un tocco; lo accende aggiornaPalioCta -->
+                 <button class="btn orange acquista-cta" id="palioEntraInvito" style="display:none" onclick="entraConInvito(this, ${l.id})">🎟 Partecipa: entra con l'invito di ${esc(l.seller)}</button>
                </div>`
         : `<div class="escrow-zone">
              <span class="escrow-flag">🔒 pagamento protetto</span>
@@ -63075,7 +63080,19 @@ let estrAnnuncio = 0, estrModo = 'link', estrChi = 'telegram', estrCorrente = nu
 function palioRiservataPerMe(id){
   const e = estrCorrente;
   return !!e && estrCorrenteDi === id && e.stato === 'aperta'
-    && e.modo === 'inviti' && !e.mia && !e.mio;
+    && e.modo === 'inviti' && !e.mia && !e.mio
+    /* ...a meno che possa ancora entrare con l'invito (3 dic 2026) */
+    && !e.entra_con_invito && !VETRINA;
+}
+/* UN LINK SOLO (3 dic 2026): «Partecipa: entra con l'invito di …».
+   Il si' lo dice il server (entra_con_invito: nuovo, o iscritto da meno
+   di 7 giorni senza un altro invito); chi guarda dal sito senza essere
+   entrato vede il tasto, che lo porta a entrare con Telegram. */
+function palioEntraConInvito(id){
+  const e = estrCorrente;
+  return !!e && estrCorrenteDi === id && e.stato === 'aperta'
+    && e.modo === 'inviti' && !e.mia && !e.mio
+    && (!!e.entra_con_invito || VETRINA);
 }
 function palioPartecipabile(id){
   const e = estrCorrente;
@@ -63096,6 +63113,8 @@ function aggiornaPalioCta(id){
   if (b) { b.style.display = si ? '' : 'none'; if (si) b.innerHTML = etichettaPartecipo(); }
   const ris = el('palioRiservata');
   if (ris) ris.style.display = palioRiservataPerMe(id) ? '' : 'none';
+  const inv = el('palioEntraInvito');
+  if (inv) inv.style.display = palioEntraConInvito(id) ? '' : 'none';
   if (el('view-dettaglio')?.classList.contains('active')) aggiornaBarraCompra('dettaglio');
 }
 let estrBigliettoAcceso = false, estrPagamento = null, estrPagaBattito = null;
@@ -63447,6 +63466,32 @@ async function partecipaEstrazione(btn, id){
     if (!r.ok) { toast(d.detail || 'Operazione non riuscita'); return; }
     if (d.da_pagare) { apriPagaBiglietto(d.da_pagare, id); return; }
     toast(`🎟 Sei dentro: numero ${d.estrazione.mio ? d.estrazione.mio.numero : ''}`);
+    caricaEstrazione(id);
+  } catch(e) { ripristina(); toast('Rete assente: riprova'); }
+}
+/* UN LINK SOLO (3 dic 2026, Andrea): un tocco e si diventa invitati di
+   chi regala, e il biglietto arriva subito. Dal sito, senza essere
+   entrati, prima si entra con Telegram: il codice del link (?invito=)
+   viaggia con la porta, e al ritorno il biglietto e' gia' li'. */
+async function entraConInvito(btn, id){
+  haptic();
+  if (VETRINA) {
+    invitoTelegram('Per partecipare entra con Telegram: col link di chi regala '
+      + 'il biglietto arriva da solo, sennò al ritorno trovi il tasto qui.', 'estrazione');
+    if (!invitoInAttesa()
+        && /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{3,31}(\/[A-Za-z0-9_]{3,30})?$/.test(tgMiniappLink))
+      el('invitoTg').href = `${tgMiniappLink}?startapp=annuncio_${id}`;
+    return;
+  }
+  const ripristina = bottoneInAttesa(btn, '🎟 Un attimo…');
+  try {
+    const r = await fetch(`${API_BASE}/estrazioni/entra-con-invito`, {
+      method:'POST', headers:{'X-Tg-Init-Data':authHdr(), 'Content-Type':'application/json'},
+      body: JSON.stringify({annuncio: id})});
+    const d = await r.json().catch(()=>({}));
+    ripristina();
+    if (!r.ok) { toast(d.detail || 'Operazione non riuscita', 6000); caricaEstrazione(id); return; }
+    toast(`🎟 Sei dentro: numero ${d.estrazione && d.estrazione.mio ? d.estrazione.mio.numero : ''}`);
     caricaEstrazione(id);
   } catch(e) { ripristina(); toast('Rete assente: riprova'); }
 }

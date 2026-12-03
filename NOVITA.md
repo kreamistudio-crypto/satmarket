@@ -1174,3 +1174,9 @@ frase: Nel filtro «🎁 In palio» ora trovi anche le estrazioni riservate agli
 dove: home → «🎁 In palio» → la card con «🔒 Riservata agli iscritti di …».
 leva: ESTRAZIONI_IN_HOME
 pubblico: sì
+
+## 2026-12-03 · invito-da-scheda
+frase: Nelle estrazioni riservate agli iscritti di un venditore, se sei nuovo su Barattolo ora entri dalla scheda: tocchi «🎟 Partecipa: entra con l'invito di …» e il biglietto arriva subito.
+dove: la scheda di un annuncio in palio «🔒 Riservata agli iscritti di …».
+leva: ESTRAZIONI_IN_HOME
+pubblico: sì

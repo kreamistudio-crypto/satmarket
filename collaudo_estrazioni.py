@@ -349,8 +349,9 @@ def main():
     con.commit()
     con.close()
     ei = apri(bici, {"modo": "inviti", "giorni": 2})["estrazione"]
-    prova("al modo inviti il link e' quello d'invito di sempre", True,
-          ei["link"].startswith(f"{SRV.URL_PUBBLICO}/?invito="))
+    # UN LINK SOLO (3 dic 2026): l'annuncio, col codice d'invito sopra
+    prova("al modo inviti il link e' l'annuncio col codice d'invito", True,
+          ei["link"].startswith(f"{SRV.URL_PUBBLICO}/annuncio/{bici}?invito="))
     persona(444, "Nuovo")
     persona(-9, "NostrNuovo")
     con = _db()
@@ -951,6 +952,7 @@ def main():
     premio_da_vendi(SRV)
     primo_dei_due_a_pagamento(SRV)
     escludi_vincitore(SRV)
+    entra_dalla_scheda(SRV)
 
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
@@ -1913,6 +1915,98 @@ def escludi_vincitore(SRV):
         {"modo": "link", "giorni": 3, "escludi_vincitore": True},
         chi=jj)["estrazione"]["id"])["escludi_vincitore"])
     SRV.ESTRAZIONI_ESCLUDI_VINCITORE = True
+
+
+
+def entra_dalla_scheda(SRV):
+    """UN LINK SOLO (3 dic 2026, Andrea): nella scheda di un'estrazione
+    «I miei invitati» chi puo' ancora diventare invitato di chi regala
+    (nuovo, o iscritto da meno di 7 giorni senza un altro invito) vede
+    «🎟 Partecipa: entra con l'invito di …», e un tocco lo fa invitato col
+    giudice di sempre e gli da' subito il biglietto. Gli altri no, con la
+    frase. Il link d'invito di sempre resta valido."""
+    print("\n[entra con l'invito dalla scheda]")
+    dono = 9000
+    persona(dono, "DonaJj", "dona_jj")
+    adesso = int(time.time())
+    con = _db()
+    for tg, quando in ((9001, adesso), (9002, adesso - 8 * 86400),
+                       (9003, adesso), (9004, adesso), (-9100, adesso)):
+        con.execute("INSERT OR REPLACE INTO utenti(tg_id, nome, username, "
+                    "negozio, registrato) VALUES(?,?,?,?,?)",
+                    (tg, f"U{tg}", "", f"neg{abs(tg)}", quando))
+    # 9003 e' gia' arrivato con l'invito di un altro; chi regala e'
+    # arrivato con l'invito di 9004 (il giro in tondo)
+    con.execute("INSERT INTO inviti(invitato, invitante, creato, via) "
+                "VALUES(9003, 222, ?, 'link')", (adesso - 60,))
+    con.execute("INSERT INTO inviti(invitato, invitante, creato, via) "
+                "VALUES(?, 9004, ?, 'link')", (dono, adesso - 60))
+    con.commit()
+    con.close()
+    pal = annuncio("Premio della community", venditore=dono)
+    e = apri(pal, {"modo": "inviti", "giorni": 3}, chi=dono)["estrazione"]
+    prova("il link della scheda e' l'annuncio col codice di chi regala",
+          True, e["link"].startswith(f"{SRV.URL_PUBBLICO}/annuncio/{pal}?invito="))
+
+    def tasto(chi):
+        return bool(vista(pal, chi).get("entra_con_invito"))
+    prova("il tasto lo vede solo chi puo' ancora entrare (nuovo, Telegram)",
+          {9001: True, 9002: False, 9003: False, 9004: False, -9100: False,
+           dono: False},
+          {c: tasto(c) for c in (9001, 9002, 9003, 9004, -9100, dono)})
+    prova("...e non chi guarda senza essere entrato (lo fa il sito)", False,
+          bool(vista(pal, None).get("entra_con_invito")))
+
+    def entra(chi):
+        banco.come(chi)
+        return errore(SRV.entra_con_invito, None, "x", "",
+                      corpo={"annuncio": pal})
+    prova("un tocco: il nuovo entra", None, entra(9001))
+    inv = _db().execute("SELECT invitante, via FROM inviti WHERE "
+                        "invitato=9001").fetchone()
+    prova("...diventa invitato di chi regala, via «estrazione»",
+          (dono, "estrazione"), inv and (inv["invitante"], inv["via"]))
+    v1 = vista(pal, 9001)
+    prova("...e ha subito il suo biglietto, il tasto sparisce",
+          (1, False), ((v1.get("mio") or {}).get("numero"),
+                       bool(v1.get("entra_con_invito"))))
+    prova("il secondo tocco: gia' dentro", (400, True),
+          (lambda r: (r and r[0], bool(r) and "già il tuo biglietto" in r[1]))(
+              entra(9001)))
+    no = entra(9002)
+    prova("iscritto da 8 giorni: no, con la regola dei 7 giorni", (400, True),
+          (no and no[0], bool(no) and "7 giorni" in no[1]))
+    no = entra(9003)
+    prova("arrivato con l'invito di un altro: no, resta quello", (400, True),
+          (no and no[0], bool(no) and "resta quello" in no[1]))
+    no = entra(9004)
+    prova("chi ha invitato chi regala: no, niente giro in tondo", (400, True),
+          (no and no[0], bool(no) and "col tuo invito" in no[1]))
+    no = entra(-9100)
+    prova("Nostr su un'estrazione solo Telegram: no", 400, no and no[0])
+    no = entra(dono)
+    prova("chi regala: no", (400, True),
+          (no and no[0], bool(no) and "tua estrazione" in no[1]))
+    altro = annuncio("Niente estrazione", venditore=dono)
+    banco.come(9004)
+    prova("un annuncio senza estrazione: 404", 404, (errore(
+        SRV.entra_con_invito, None, "x", "", corpo={"annuncio": altro})
+        or (0,))[0])
+    prova("i rifiutati non hanno cambiato invito", {9002: None, 9003: 222},
+          {t: (lambda r: r and r[0])(_db().execute(
+              "SELECT invitante FROM inviti WHERE invitato=?", (t,)
+          ).fetchone()) for t in (9002, 9003)})
+    # IL LINK DI SEMPRE resta valido: il codice nel campo del Profilo
+    con = _db()
+    con.execute("INSERT OR REPLACE INTO utenti(tg_id, nome, username, "
+                "negozio, registrato) VALUES(9005,'U9005','','neg9005',?)",
+                (adesso,))
+    no = SRV.collega_invito(con, 9005, SRV.codice_invito(con, dono), "link")
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("il link d'invito di sempre vale ancora: il biglietto arriva da "
+          "solo", (None, True), (no, bool(vista(pal, 9005).get("mio"))))
 
 
 if __name__ == "__main__":
