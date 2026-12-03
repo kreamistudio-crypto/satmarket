@@ -1120,3 +1120,9 @@ frase: Hai sbagliato o cambiato l'indirizzo di spedizione dopo aver pagato? Dall
 dove: Ordini → l'ordine → «📦 Il tuo indirizzo di spedizione» → «✏️ Mostra o chiedi un cambio» → «📮 Chiedi di cambiare l'indirizzo»; per chi vende, nel riquadro «📦 Spedisci a»: «✅ Accetta il nuovo indirizzo» o «✖️ Rifiuta».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-03 · estrazioni-minimo
+frase: Nelle estrazioni col biglietto a pagamento ora puoi mettere un minimo di biglietti: chi partecipa paga, ma il pagamento resta in sospeso. Se entro 48 ore si arriva al minimo l'estrazione si fa, altrimenti i sats tornano da soli a tutti, senza costi.
+dove: la scheda del tuo annuncio → «🎁 Apri un'estrazione» → «Prezzo del biglietto» e «Minimo di biglietti».
+leva: ESTRAZIONI_BIGLIETTO_A_PAGAMENTO (e il macaroon delle hold sul server)
+pubblico: sì

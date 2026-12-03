@@ -19972,6 +19972,12 @@ document.getElementById('cartello')?.remove();</script>
         <span style="font-weight:800;color:var(--muted)">sats</span>
       </div>
       <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = gratis. Con un prezzo, ogni biglietto si paga dritto al tuo Lightning address (Barattolo non lo tocca e non prende niente), e finché l'estrazione non è fatta l'annuncio non si toglie.</div>
+      <div class="qta-riga"><span class="qta-lab">Minimo di biglietti</span></div>
+      <div class="field" style="display:flex;gap:10px;align-items:center">
+        <input id="estrMinimo" type="text" inputmode="numeric" autocomplete="off" value="0" style="flex:1">
+        <span style="font-weight:800;color:var(--muted)">biglietti</span>
+      </div>
+      <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = nessun minimo. Con un minimo, chi compra il biglietto lo paga a Barattolo e il pagamento resta in sospeso: se entro 48 ore si arriva al minimo l'estrazione si fa e i sats ti arrivano a estrazione fatta; se no, tornano da soli a chi li ha pagati, senza costi. Dura almeno 3 giorni.</div>
     </div>
     <div class="field"><textarea id="estrRegole" rows="3" maxlength="600" placeholder="Regolamento (facoltativo): per esempio «spedizione in Italia a mio carico»"></textarea></div>
     <button class="btn orange" style="margin-top:12px" onclick="inviaEstrazione(this)">🎁 Apri l'estrazione</button>
@@ -62739,6 +62745,7 @@ function apriEstrazione(id){
   el('estrGiorni').value = '30';
   el('estrRegole').value = '';
   el('estrPrezzo').value = '0';
+  el('estrMinimo').value = '0';
   el('sheetBg').classList.add('open');
   el('estrazioneSheet').classList.add('open');
 }
@@ -62748,11 +62755,13 @@ async function inviaEstrazione(btn){
   if (!(giorni >= 1 && giorni <= 60)) { toast('La durata va da 1 a 60 giorni'); return; }
   const prezzo = (estrBigliettoAcceso && estrModo === 'link')
     ? parseInt(el('estrPrezzo').value.replace(/\D/g, '') || '0', 10) : 0;
+  const minimo = prezzo > 0
+    ? parseInt(el('estrMinimo').value.replace(/\D/g, '') || '0', 10) : 0;
   const ripristina = bottoneInAttesa(btn, '🎁 Apro…');
   try {
     const r = await fetch(`${API_BASE}/listings/${estrAnnuncio}/estrazione`, {
       method:'POST', headers:{'X-Tg-Init-Data':authHdr(), 'Content-Type':'application/json'},
-      body: JSON.stringify({modo: estrModo, giorni, prezzo_sats: prezzo,
+      body: JSON.stringify({modo: estrModo, giorni, prezzo_sats: prezzo, minimo,
                             chi: estrChi,
                             regolamento: el('estrRegole').value.trim()})});
     const d = await r.json().catch(()=>({}));
@@ -62829,6 +62838,9 @@ function htmlEstrazione(e, id){
          ${n === 0 ? `<button class="btn ghost" onclick="annullaEstrazione(${e.id}, ${id})">Annulla l'estrazione</button>` : ''}` : '';
     return `<h4>🎁 In palio · si chiude il ${estrQuando(e.chiude_il)}</h4>
       <div>${come} Finora: <b>${chi}</b>. Alla chiusura il vincitore lo sceglie il primo blocco Bitcoin minato dopo la scadenza.</div>
+      ${e.minimo > 0 ? `<div style="margin-top:6px">${e.minimo_raggiunto
+          ? `✅ Raggiunto il minimo di <b>${e.minimo}</b> biglietti: si fa.`
+          : `⏳ Si fa solo se entro il ${estrQuando(e.minimo_entro)} si arriva a <b>${e.minimo}</b> biglietti. Fino ad allora il pagamento resta in sospeso nel wallet di chi partecipa, e se non si arriva torna da solo, senza costi.`}</div>` : ''}
       ${regole}${mio}${partecipa}${mia}${prova}`;
   }
   if (e.stato === 'attesa_blocco') {
@@ -62846,6 +62858,10 @@ function htmlEstrazione(e, id){
     return `<h4>🎉 Ha vinto il numero ${e.vincitore_numero}</h4>
       <div>Su ${chi}, estratto dal ${blocco}.</div>
       ${tuo}${mio}${prova}`;
+  }
+  if (e.stato === 'sotto_minimo') {
+    return `<h4>🎁 Estrazione non fatta: minimo non raggiunto</h4>
+      <div>Servivano <b>${e.minimo}</b> biglietti in 48 ore e ne sono arrivati ${chi}. I pagamenti in sospeso sono tornati a chi li aveva fatti, e l'annuncio è di nuovo in vendita.</div>`;
   }
   if (e.stato === 'vuota') {
     return `<h4>🎁 Estrazione chiusa senza partecipanti</h4>
@@ -62919,9 +62935,11 @@ function fineBiglietto(p, d){
   if (estrPagamento !== p) return;
   estrPagamento = null;
   if (el('estrPagaSheet').classList.contains('open')) navIndietro();
-  if (d.stato === 'pagata') {
+  if (d.stato === 'pagata' || d.stato === 'tenuta') {
     const mio = d.estrazione && d.estrazione.mio;
-    toast(`🎟 Pagato! Sei dentro: numero ${mio ? mio.numero : ''}`, 5000);
+    toast(d.stato === 'tenuta'
+      ? `🎟 Sei dentro col numero ${mio ? mio.numero : ''}: il pagamento resta in sospeso finché non si arriva al minimo`
+      : `🎟 Pagato! Sei dentro: numero ${mio ? mio.numero : ''}`, 6000);
   } else {
     toast('Il pagamento è arrivato a estrazione già chiusa: ti scrive l\'assistenza', 7000);
   }
@@ -62929,9 +62947,15 @@ function fineBiglietto(p, d){
 }
 async function apriPagaBiglietto(dati, id){
   haptic();
-  const p = {id: dati.id, invoice: dati.invoice, sats: dati.sats, annuncio: id};
+  const p = {id: dati.id, invoice: dati.invoice, sats: dati.sats, annuncio: id,
+             hold: !!dati.hold};
   estrPagamento = p;
   fermaBattitoBiglietto();
+  /* col minimo (3 dic 2026) la fattura e' una hold di Barattolo: i sats
+     restano in sospeso fino al minimo, e se non si arriva tornano */
+  el('estrPagaNota').textContent = p.hold
+    ? 'Il pagamento resta in sospeso nel tuo wallet finché l\'estrazione non arriva al minimo di biglietti: se non ci arriva, torna da solo, senza costi. Il numero lo ricevi appena paghi.'
+    : 'Appena il pagamento arriva ricevi il tuo numero, qui e in chat. I sats vanno dritti a chi regala: Barattolo non li tocca.';
   el('estrPagaCifra').textContent = fmt(p.sats);
   el('estrPagaInvoice').textContent = p.invoice;
   portaWallet(el('estrPagaWallet'), p.invoice);
@@ -62943,8 +62967,17 @@ async function apriPagaBiglietto(dati, id){
       fermaBattitoBiglietto(); return;
     }
     const d = await esitoBiglietto(p, {}).catch(()=>({}));
-    if (d.stato === 'pagata' || d.stato === 'fuori_tempo') fineBiglietto(p, d);
+    if (d.stato === 'pagata' || d.stato === 'tenuta' || d.stato === 'fuori_tempo') fineBiglietto(p, d);
   }, MANCIA_BATTITO_MS);
+  /* la hold non si chiude subito: il wallet collegato la manda e basta,
+     senza aspettare la risposta (arriverebbe solo al minimo). Lo stato
+     lo dice il battito. */
+  if (p.hold && walletNwcPaga()) {
+    clientNwc(walletNwcPaga()).then(cliente => {
+      cliente.paga(p.invoice).catch(()=>{}).finally(() => cliente.chiudi());
+    }).catch(()=>{});
+    return;
+  }
   /* col wallet collegato si paga da soli; al primo intoppo resta il QR */
   if (walletNwcPaga()) {
     let cliente = null;

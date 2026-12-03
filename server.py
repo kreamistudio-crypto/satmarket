@@ -10963,6 +10963,23 @@ def init_db():
                     "INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
+    # IL MINIMO DI BIGLIETTI (3 dic 2026): quanti ne servono, entro quando
+    # (48 ore dall'apertura), quando ci si e' arrivati, e se i sats sono
+    # gia' partiti verso chi regala. Sui biglietti: la hold invoice del
+    # nostro LND (`hold`, il `preimage` per saldarla, quando scade la
+    # richiesta).
+    for tabella, colonna in (
+            ("estrazioni", "minimo_biglietti INTEGER DEFAULT 0"),
+            ("estrazioni", "minimo_entro INTEGER DEFAULT 0"),
+            ("estrazioni", "minimo_raggiunto_il INTEGER DEFAULT 0"),
+            ("estrazioni", "incasso_fatto INTEGER DEFAULT 0"),
+            ("estrazioni_pagamenti", "hold INTEGER DEFAULT 0"),
+            ("estrazioni_pagamenti", "preimage TEXT DEFAULT ''"),
+            ("estrazioni_pagamenti", "scade INTEGER DEFAULT 0")):
+        try:
+            con.execute(f"ALTER TABLE {tabella} ADD COLUMN {colonna}")
+        except sqlite3.OperationalError:
+            pass
     # GLI AVVISI A CHI REGALA (30 nov 2026, «In palio»): l'ultima soglia
     # di partecipanti gia' detta (3, 10, 20, 40…) e il «🔕 Non avvisarmi
     # piu'» toccato sotto uno di quegli avvisi
@@ -48726,8 +48743,12 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
         cauz = _campo(r, "motivo") == "cauzione_p2p"
         # IL REFERRAL DI UN INFLUENCER (30 nov 2026): stesso binario
         refer = _campo(r, "motivo") == "referral_influencer"
+        # I BIGLIETTI DI UN'ESTRAZIONE COL MINIMO (3 dic 2026): stesso binario
+        estr = _campo(r, "motivo") == "estrazione_incasso"
         bolt11 = ""
         taccuino = {"etichetta": (
+            f"Biglietti di un'estrazione a chi regala (riga #{rimborso_id})"
+            if estr else
             f"Referral di un influencer (riga #{rimborso_id})"
             if refer else
             f"Metà della cauzione P2P persa, a chi vende (riga #{rimborso_id})"
@@ -48764,6 +48785,9 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
                 return {"ok": False, "stato": r["stato"], "in_volo": True}
             await _congela_pagamento(
                 con, "rimborsi_asta", rimborso_id, bolt11, "puntatore",
+                f"Biglietti dell'estrazione di «{titolo}» a chi regala (riga "
+                f"#{rimborso_id}): <b>{_fmt_sats(importo)} sats</b>."
+                if estr else
                 f"Referral di un influencer (riga #{rimborso_id}): "
                 f"<b>{_fmt_sats(importo)} sats</b>."
                 if refer else
@@ -48797,6 +48821,10 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
             con.commit()
             con.close()
             await notifica(r["tg_id"],
+                           f"🎟 <b>I biglietti della tua estrazione:</b> "
+                           f"{_fmt_sats(importo)} sats di «{titolo}» in "
+                           f"arrivo sul tuo wallet. ⚡"
+                           if estr else
                            f"🤝 <b>Il tuo referral di Barattolo:</b> "
                            f"{_fmt_sats(importo)} sats in arrivo sul tuo wallet. "
                            f"Grazie! ⚡"
@@ -48827,6 +48855,10 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
         con.close()
         await notifica(
             r["tg_id"], _msg_ritentiamo(importo) if ritenta else
+            f"🎟 <b>Hai {_fmt_sats(importo)} sats dei biglietti della tua "
+            f"estrazione da incassare</b> («{titolo}»). Scrivi o correggi il "
+            f"tuo Lightning address nel Profilo: appena c'è, arrivano da soli."
+            if estr else
             f"🤝 <b>Hai {_fmt_sats(importo)} sats di referral da incassare.</b> "
             f"Scrivi o correggi il tuo Lightning address nel Profilo: appena "
             f"c'è, arrivano da soli."
@@ -114940,6 +114972,29 @@ except ImportError:
 # chiusura: un pagamento deve fare in tempo a essere visto (il giro di
 # chiusura guarda ancora le fatture in volo prima di fermare la lista)
 ESTRAZIONE_VENDITA_STOP_S = 15 * 60
+# IL MINIMO DI BIGLIETTI (3 dic 2026; Alessandro via Andrea: «opzione di
+# minima adesione perché l'estrazione sia valida», poi la card: «Sats
+# tenuti da Barattolo», e Andrea: «farei un hodl invoice verso di noi,
+# di modo che il rimborso entro 48 ore circa non costi nessuna fee»).
+# COM'E' FATTO: con un minimo, il biglietto non va al Lightning address di
+# chi regala ma e' una HOLD invoice del nostro LND (le strade delle
+# cauzioni P2P: `_lnd_cauzione`, col SUO macaroon). Chi paga vede il
+# pagamento «in sospeso» e ha gia' il suo numero. Entro 48 ORE
+# dall'apertura: minimo raggiunto → si saldano tutte, e da li' ogni
+# biglietto nuovo si salda appena arriva; minimo mancato → si annullano
+# tutte e i sats tornano da soli, senza fee, e l'estrazione finisce
+# «sotto il minimo» (l'annuncio torna in vendita). A estrazione fatta i
+# sats saldati vanno a chi regala dal registro «da riscuotere» di sempre
+# (`rimborsi_asta`, motivo suo), la strada della meta' della cauzione.
+# IL LIMITE DELL'HTLC: 576 blocchi (circa quattro giorni, come Mostro),
+# ben sopra le 48 ore in cui una hold puo' restare ferma.
+ESTRAZIONE_MINIMO_ORE = 48
+ESTRAZIONE_MINIMO_MAX = 1000
+ESTRAZIONE_HOLD_FINESTRA_S = 900
+ESTRAZIONE_HOLD_CLTV = 576
+ESTRAZIONE_HOLD_MEMO = ("Barattolo: biglietto di un'estrazione. Resta in "
+                        "sospeso fino al minimo di biglietti, se no torna")
+MOTIVO_ESTRAZIONE_INCASSO = "estrazione_incasso"
 ESTRAZIONE_GIORNI_MIN = 1
 ESTRAZIONE_GIORNI_MAX = 60
 ESTRAZIONE_REGOLAMENTO_MAX = 600
@@ -115148,6 +115203,9 @@ def _vista_estrazione(con, e, uid) -> dict:
          "aperta_il": e["aperta_il"], "chiude_il": e["chiude_il"],
          "regolamento": e["regolamento"] or "", "mia": mia,
          "prezzo_sats": _prezzo_biglietto(e),
+         "minimo": _campo(e, "minimo_biglietti", 0) or 0,
+         "minimo_entro": _campo(e, "minimo_entro", 0) or 0,
+         "minimo_raggiunto": bool(_campo(e, "minimo_raggiunto_il", 0)),
          "partecipanti": con.execute(
              "SELECT COUNT(*) FROM estrazioni_partecipanti WHERE "
              "estrazione_id=?", (e["id"],)).fetchone()[0],
@@ -115234,6 +115292,27 @@ async def apri_estrazione(annuncio_id: int, req: Request,
         prezzo = int(d.get("prezzo_sats") or 0)
     except (TypeError, ValueError):
         prezzo = -1
+    try:
+        minimo = int(d.get("minimo") or 0)
+    except (TypeError, ValueError):
+        minimo = -1
+    if minimo:
+        # IL MINIMO DI BIGLIETTI (3 dic 2026): solo col biglietto a
+        # pagamento, solo dove il nodo sa tenere una hold, e con tempo
+        # per le 48 ore di adesione prima della chiusura
+        if not 2 <= minimo <= ESTRAZIONE_MINIMO_MAX:
+            raise HTTPException(400, f"Il minimo va da 2 a "
+                                     f"{ESTRAZIONE_MINIMO_MAX} biglietti")
+        if prezzo <= 0:
+            raise HTTPException(400, "Il minimo di biglietti c'è solo col "
+                                     "biglietto a pagamento")
+        if not _p2p_onchain_cauzione_macaroon():
+            raise HTTPException(400, "Il minimo di biglietti per ora non è "
+                                     "disponibile")
+        if giorni * 86400 < ESTRAZIONE_MINIMO_ORE * 3600 + 86400:
+            raise HTTPException(400, "Col minimo di biglietti l'estrazione "
+                                     "dura almeno 3 giorni: le prime 48 ore "
+                                     "servono a raccogliere le adesioni")
     if prezzo:
         # IL BIGLIETTO A PAGAMENTO: la leva, il modo, il tetto, e un
         # wallet che sa dire «pagata» (LUD-21), provato adesso con una
@@ -115258,9 +115337,13 @@ async def apri_estrazione(annuncio_id: int, req: Request,
                                      "vanno dritti lì")
         extra: dict = {}
         try:
-            prova = await invoice_da_ln_address(ln, prezzo, extra)
+            # col minimo i sats passano da noi (hold): niente prova
+            prova = ("minimo" if minimo > 0 else
+                     await invoice_da_ln_address(ln, prezzo, extra))
         except LnbitsMuto:
             raise HTTPException(503, MSG_LNBITS_MUTO)
+        if minimo > 0:
+            extra["verify"] = "hold"
         if not prova:
             raise HTTPException(400, "Il wallet del tuo Lightning address non "
                                      "ci ha dato una fattura per questa "
@@ -115303,12 +115386,13 @@ async def apri_estrazione(annuncio_id: int, req: Request,
     try:
         cur = con.execute(
             "INSERT INTO estrazioni(annuncio_id, venditore_id, modo, codice, "
-            "regolamento, aperta_il, chiude_il, prezzo_sats, chi) "
-            "VALUES(?,?,?,?,?,?,?,?,?)",
+            "regolamento, aperta_il, chiude_il, prezzo_sats, chi, "
+            "minimo_biglietti, minimo_entro) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
             (annuncio_id, user["id"], modo,
              _codice_estrazione() if modo == "link" else None,
              regolamento, adesso, adesso + giorni * 86400, max(0, prezzo),
-             chi))
+             chi, max(0, minimo),
+             adesso + ESTRAZIONE_MINIMO_ORE * 3600 if minimo > 0 else 0))
     except sqlite3.IntegrityError:
         con.close()
         raise HTTPException(409, "C'è già un'estrazione aperta su questo "
@@ -115326,7 +115410,8 @@ async def apri_estrazione(annuncio_id: int, req: Request,
     con.close()
     print(f"🎁 Estrazione #{e['id']} aperta sull'annuncio #{annuncio_id} "
           f"({modo}, {giorni} giorni, {chi}"
-          f"{f', biglietto {_fmt_sats(prezzo)} sats' if prezzo > 0 else ''})", flush=True)
+          f"{f', biglietto {_fmt_sats(prezzo)} sats' if prezzo > 0 else ''}"
+          f"{f', minimo {minimo}' if minimo > 0 else ''})", flush=True)
     return {"ok": True, "estrazione": v}
 
 
@@ -115502,6 +115587,8 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
         raise HTTPException(400, "I biglietti si chiudono un quarto d'ora "
                                  "prima dell'estrazione: questa sta per "
                                  "chiudersi")
+    if (_campo(e, "minimo_biglietti", 0) or 0) > 0:
+        return await _fattura_biglietto_hold(e, tg_id, prezzo)
     con = db()
     # LA STESSA FATTURA A CHI RIPREME entro dieci minuti: due fatture
     # vive sarebbero due pagamenti possibili per un biglietto solo
@@ -115644,7 +115731,12 @@ async def esito_biglietto(pagamento_id: int, req: Request,
     con.close()
     if not p:
         raise HTTPException(400, "Operazione non permessa")
-    if p["stato"] == "chiesta":
+    if p.get("hold") and p["stato"] in ("chiesta", "tenuta"):
+        # la hold del minimo: decide LND, la preimage di chi paga non
+        # conta (il preimage e' nostro)
+        _frena("estrazione_biglietto_guarda", user["id"])
+        p["stato"] = await _guarda_hold(p["id"])
+    elif p["stato"] == "chiesta":
         visto = preimage_giusta(d.get("preimage"), p["payment_hash"])
         if not visto and p["verify"]:
             _frena("estrazione_biglietto_guarda", user["id"])
@@ -115676,10 +115768,296 @@ async def _guarda_biglietti_in_volo(estrazione_id: int) -> None:
                         "estrazioni_pagamenti WHERE estrazione_id=? AND "
                         "stato='chiesta' AND creato>?",
                         (estrazione_id, int(time.time()) - 86400)).fetchall()
+    tenute = con.execute("SELECT id FROM estrazioni_pagamenti WHERE "
+                         "estrazione_id=? AND hold=1 AND stato='tenuta'",
+                         (estrazione_id,)).fetchall()
     con.close()
     for r in righe:
-        if await mancia_verifica_lud21(r["verify"], r["payment_hash"]):
+        if r["verify"] == "":
+            await _guarda_hold(r["id"])
+        elif await mancia_verifica_lud21(r["verify"], r["payment_hash"]):
             _biglietto_pagato(r["id"])
+    for r in tenute:
+        await _guarda_hold(r["id"])
+
+
+# ---------- IL MINIMO DI BIGLIETTI: le hold (3 dic 2026) ----------
+async def _fattura_biglietto_hold(e, tg_id: int, prezzo: int) -> dict:
+    """La fattura di un biglietto con il minimo: una HOLD invoice del
+    nostro LND. Il preimage nasce qui e resta qui (serve a saldarla); a
+    chi paga va solo la richiesta. Dentro le 48 ore si raccolgono le
+    adesioni; dopo, si vende solo se il minimo c'e'."""
+    adesso = int(time.time())
+    if (not _campo(e, "minimo_raggiunto_il", 0)
+            and adesso >= (_campo(e, "minimo_entro", 0) or 0)):
+        raise HTTPException(400, "Le adesioni si sono chiuse senza "
+                                 "arrivare al minimo di biglietti")
+    con = db()
+    vecchia = con.execute(
+        "SELECT id, bolt11, sats FROM estrazioni_pagamenti WHERE "
+        "estrazione_id=? AND tg_id=? AND hold=1 AND stato='chiesta' "
+        "AND scade>? ORDER BY id DESC LIMIT 1",
+        (e["id"], tg_id, adesso + 60)).fetchone()
+    con.close()
+    if vecchia and vecchia["sats"] == prezzo:
+        return {"ok": True, "da_pagare": {"id": vecchia["id"],
+                                          "invoice": vecchia["bolt11"],
+                                          "sats": prezzo, "hold": True}}
+    _frena("estrazione_biglietto", tg_id)
+    preimage = secrets.token_bytes(32)
+    h = hashlib.sha256(preimage).digest()
+    corpo = {"hash": base64.b64encode(h).decode(), "value": str(int(prezzo)),
+             "memo": ESTRAZIONE_HOLD_MEMO,
+             "expiry": str(ESTRAZIONE_HOLD_FINESTRA_S),
+             "cltv_expiry": str(ESTRAZIONE_HOLD_CLTV)}
+    d, perche = await _lnd_cauzione("POST", "/v2/invoices/hodl", corpo)
+    bolt11 = str((d or {}).get("payment_request") or "")
+    if not bolt11:
+        print(f"⚠️ Biglietto con minimo: hold non nata ({perche})", flush=True)
+        raise HTTPException(503, "Il nodo non ci ha dato la fattura del "
+                                 "biglietto: riprova fra poco")
+    con = db()
+    cur = con.execute(
+        "INSERT INTO estrazioni_pagamenti(estrazione_id, tg_id, sats, "
+        "bolt11, payment_hash, verify, stato, creato, hold, preimage, scade) "
+        "VALUES(?,?,?,?,?,'','chiesta',?,1,?,?)",
+        (e["id"], tg_id, prezzo, bolt11, h.hex(), adesso, preimage.hex(),
+         adesso + ESTRAZIONE_HOLD_FINESTRA_S))
+    con.commit()
+    pid = cur.lastrowid
+    con.close()
+    print(f"🎟 Biglietto in sospeso chiesto: estrazione #{e['id']}, "
+          f"{_fmt_sats(prezzo)} sats (riga {pid})", flush=True)
+    return {"ok": True, "da_pagare": {"id": pid, "invoice": bolt11,
+                                      "sats": prezzo, "hold": True}}
+
+
+def _hold_cambia(pid: int, da: tuple, a: str, iscrivi: bool = False) -> bool:
+    """La riga sale di stato UNA volta (l'UPDATE condizionato e' il
+    cancello) e, se richiesto, chi ha pagato riceve il numero nella
+    stessa transazione — solo a estrazione aperta."""
+    con = db()
+    try:
+        p = con.execute("SELECT * FROM estrazioni_pagamenti WHERE id=?",
+                        (pid,)).fetchone()
+        if not p or p["stato"] not in da:
+            return False
+        cur = con.execute(
+            "UPDATE estrazioni_pagamenti SET stato=?, pagata_il=? WHERE id=? "
+            f"AND stato IN ({','.join('?' * len(da))})",
+            (a, int(time.time()), pid, *da))
+        if cur.rowcount and iscrivi:
+            _iscrivi_estrazione(con, p["estrazione_id"], p["tg_id"])
+        con.commit()
+        return bool(cur.rowcount)
+    finally:
+        con.close()
+
+
+async def _guarda_hold(pid: int) -> str:
+    """A che punto e' UNA hold, chiesto a LND, e il passo che ne segue.
+    ACCEPTED: il biglietto e' tenuto (numero dato) e, col minimo gia'
+    raggiunto, si salda subito. SETTLED: pagata. CANCELED, o richiesta
+    scaduta senza pagamento: annullata. A estrazione non piu' aperta una
+    hold tenuta e non saldata si annulla: i sats tornano. Torna lo stato
+    della riga."""
+    con = db()
+    p = con.execute("SELECT p.*, e.stato AS stato_estrazione, "
+                    "e.minimo_raggiunto_il FROM estrazioni_pagamenti p JOIN "
+                    "estrazioni e ON e.id = p.estrazione_id WHERE p.id=?",
+                    (pid,)).fetchone()
+    con.close()
+    if not p or not p["hold"]:
+        return p["stato"] if p else ""
+    if p["stato"] not in ("chiesta", "tenuta"):
+        return p["stato"]
+    lnd = await _p2p_onchain_cauzione_lnd(p["payment_hash"])
+    aperta = p["stato_estrazione"] == "aperta"
+    viva = p["stato_estrazione"] in ("aperta", "attesa_blocco", "estratta")
+    if lnd == "SETTLED":
+        _hold_cambia(pid, ("chiesta", "tenuta"), "pagata", iscrivi=aperta)
+        return "pagata"
+    if lnd == "CANCELED":
+        _hold_cambia(pid, ("chiesta", "tenuta"), "annullata")
+        return "annullata"
+    if lnd == "OPEN":
+        if int(time.time()) > int(p["scade"] or 0) + 60:
+            await _p2p_onchain_cauzione_annulla(p["payment_hash"])
+            _hold_cambia(pid, ("chiesta",), "annullata")
+            return "annullata"
+        return p["stato"]
+    if lnd != "ACCEPTED":
+        return p["stato"]          # LND muto: si riprova al giro dopo
+    if p["stato"] == "chiesta":
+        if not aperta:
+            await _p2p_onchain_cauzione_annulla(p["payment_hash"])
+            _hold_cambia(pid, ("chiesta",), "annullata")
+            return "annullata"
+        _hold_cambia(pid, ("chiesta",), "tenuta", iscrivi=True)
+        await _controlla_minimo(p["estrazione_id"])
+        # il minimo appena arrivato salda gia' tutte le tenute, questa
+        # compresa: si rilegge, per non saldarla due volte
+        con = db()
+        ora = con.execute("SELECT stato FROM estrazioni_pagamenti WHERE "
+                          "id=?", (pid,)).fetchone()
+        con.close()
+        if not ora or ora["stato"] != "tenuta":
+            return ora["stato"] if ora else ""
+    if p["minimo_raggiunto_il"] or _minimo_raggiunto(p["estrazione_id"]):
+        if not viva:
+            await _p2p_onchain_cauzione_annulla(p["payment_hash"])
+            _hold_cambia(pid, ("tenuta",), "annullata")
+            return "annullata"
+        ok, _perche = await _p2p_onchain_cauzione_salda(p["preimage"])
+        if ok:
+            _hold_cambia(pid, ("tenuta",), "pagata")
+            return "pagata"
+    return "tenuta"
+
+
+def _minimo_raggiunto(estrazione_id: int) -> bool:
+    con = db()
+    r = con.execute("SELECT minimo_raggiunto_il FROM estrazioni WHERE id=?",
+                    (estrazione_id,)).fetchone()
+    con.close()
+    return bool(r and r["minimo_raggiunto_il"])
+
+
+async def _controlla_minimo(estrazione_id: int) -> None:
+    """Il minimo e' arrivato? Si timbra UNA volta, poi si saldano le hold
+    tenute. Avvisa chi regala."""
+    con = db()
+    e = con.execute("SELECT id, venditore_id, annuncio_id, minimo_biglietti, "
+                    "minimo_raggiunto_il FROM estrazioni WHERE id=? AND "
+                    "stato='aperta'", (estrazione_id,)).fetchone()
+    if not e or not e["minimo_biglietti"] or e["minimo_raggiunto_il"]:
+        con.close()
+        return
+    n = con.execute("SELECT COUNT(*) FROM estrazioni_pagamenti WHERE "
+                    "estrazione_id=? AND hold=1 AND stato IN "
+                    "('tenuta','pagata')", (estrazione_id,)).fetchone()[0]
+    if n < e["minimo_biglietti"]:
+        con.close()
+        return
+    cur = con.execute("UPDATE estrazioni SET minimo_raggiunto_il=? WHERE "
+                      "id=? AND minimo_raggiunto_il=0",
+                      (int(time.time()), estrazione_id))
+    con.commit()
+    tenute = con.execute("SELECT id FROM estrazioni_pagamenti WHERE "
+                         "estrazione_id=? AND hold=1 AND stato='tenuta'",
+                         (estrazione_id,)).fetchall()
+    con.close()
+    if not cur.rowcount:
+        return
+    print(f"🎟 Estrazione #{estrazione_id}: minimo di {e['minimo_biglietti']} "
+          f"biglietti raggiunto", flush=True)
+    for r in tenute:
+        await _guarda_hold(r["id"])
+    await notifica(e["venditore_id"],
+                   f"🎟 La tua estrazione ha raggiunto il minimo di "
+                   f"<b>{e['minimo_biglietti']}</b> biglietti: si farà. "
+                   "I sats dei biglietti ti arrivano a estrazione fatta.",
+                   ("🎁 Apri l'annuncio",
+                    link_telegram("annuncio", e["annuncio_id"])))
+
+
+async def _minimo_mancato(estrazione_id: int) -> None:
+    """Le 48 ore sono passate sotto il minimo: l'estrazione finisce
+    «sotto il minimo», ogni hold si annulla (i sats tornano da soli,
+    senza fee) e l'annuncio torna in vendita. Chi partecipava e chi
+    regala lo sanno."""
+    con = db()
+    e = con.execute("SELECT e.*, a.titolo FROM estrazioni e LEFT JOIN "
+                    "annunci a ON a.id = e.annuncio_id WHERE e.id=? AND "
+                    "e.stato='aperta' AND e.minimo_raggiunto_il=0",
+                    (estrazione_id,)).fetchone()
+    if not e:
+        con.close()
+        return
+    cur = con.execute("UPDATE estrazioni SET stato='sotto_minimo', "
+                      "estratta_il=? WHERE id=? AND stato='aperta' AND "
+                      "minimo_raggiunto_il=0", (int(time.time()), e["id"]))
+    con.commit()
+    holds = con.execute("SELECT id, payment_hash FROM estrazioni_pagamenti "
+                        "WHERE estrazione_id=? AND hold=1 AND stato IN "
+                        "('chiesta','tenuta')", (e["id"],)).fetchall()
+    partecipanti = [r["tg_id"] for r in con.execute(
+        "SELECT tg_id FROM estrazioni_partecipanti WHERE estrazione_id=?",
+        (e["id"],))]
+    con.close()
+    if not cur.rowcount:
+        return
+    for r in holds:
+        if await _p2p_onchain_cauzione_annulla(r["payment_hash"]):
+            _hold_cambia(r["id"], ("chiesta", "tenuta"), "annullata")
+    titolo = html.escape((e["titolo"] or "")[:60])
+    print(f"🎟 Estrazione #{e['id']}: minimo mancato "
+          f"({len(partecipanti)}/{e['minimo_biglietti']}), hold annullate",
+          flush=True)
+    for tg in partecipanti:
+        await notifica(tg, f"↩️ L'estrazione di «{titolo}» non ha raggiunto "
+                           f"il minimo di {e['minimo_biglietti']} biglietti "
+                           "e non si fa: il pagamento del tuo biglietto, che "
+                           "era in sospeso, torna da solo nel tuo wallet.")
+    await notifica(e["venditore_id"],
+                   f"🎁 La tua estrazione di «{titolo}» si è fermata a "
+                   f"{len(partecipanti)} biglietti su "
+                   f"{e['minimo_biglietti']}: non si fa, i biglietti tornano "
+                   "a chi li ha pagati e l'annuncio è di nuovo in vendita.")
+
+
+async def giro_minimi_estrazioni() -> None:
+    """Il pezzo del giro per le estrazioni col minimo: si guardano le hold
+    vive (pagate col foglio chiuso, scadute, da saldare), poi chi ha
+    superato le 48 ore senza il minimo si chiude."""
+    adesso = int(time.time())
+    con = db()
+    holds = con.execute("SELECT p.id FROM estrazioni_pagamenti p JOIN "
+                        "estrazioni e ON e.id = p.estrazione_id WHERE "
+                        "p.hold=1 AND p.stato IN ('chiesta','tenuta') "
+                        "LIMIT 500").fetchall()
+    mancate = con.execute("SELECT id FROM estrazioni WHERE stato='aperta' "
+                          "AND minimo_biglietti>0 AND minimo_raggiunto_il=0 "
+                          "AND minimo_entro<=?", (adesso,)).fetchall()
+    con.close()
+    for r in holds:
+        try:
+            await _guarda_hold(r["id"])
+        except Exception as ex:
+            print(f"⚠️ Biglietto in sospeso {r['id']}: {ex}", flush=True)
+    for r in mancate:
+        try:
+            if not _minimo_raggiunto(r["id"]):
+                await _minimo_mancato(r["id"])
+        except Exception as ex:
+            print(f"⚠️ Estrazione #{r['id']}: minimo mancato non chiuso "
+                  f"({ex})", flush=True)
+
+
+def _incasso_estrazione(con, estrazione_id: int, venditore_id: int,
+                        annuncio_id: int) -> int:
+    """A estrazione fatta, i sats delle hold saldate vanno a chi regala:
+    UNA riga «da riscuotere» (`incasso_fatto` e' il cancello, nella
+    stessa transazione del sorteggio). Torna l'id della riga o 0."""
+    tot = con.execute("SELECT COALESCE(SUM(sats),0) FROM "
+                      "estrazioni_pagamenti WHERE estrazione_id=? AND "
+                      "hold=1 AND stato='pagata'",
+                      (estrazione_id,)).fetchone()[0]
+    if not tot:
+        return 0
+    cur = con.execute("UPDATE estrazioni SET incasso_fatto=1 WHERE id=? AND "
+                      "incasso_fatto=0", (estrazione_id,))
+    if not cur.rowcount:
+        return 0
+    adesso = int(time.time())
+    con.execute(
+        "INSERT INTO rimborsi_asta(annuncio_id, tg_id, puntata_id, importo_sats,"
+        " motivo, stato, ordine_id, cassaforte, payout_stato, payout_verso,"
+        " creato, aggiornato) VALUES(?, ?, 0, ?, ?, 'da_riscuotere', 0, ?,"
+        " 'da_riprovare', 'puntatore', ?, ?)",
+        (annuncio_id, venditore_id, int(tot), MOTIVO_ESTRAZIONE_INCASSO,
+         cassaforte_nuova(), adesso, adesso))
+    return int(con.execute("SELECT last_insert_rowid()").fetchone()[0])
 
 
 @app.post("/api/estrazioni/{estrazione_id}/annulla")
@@ -115834,6 +116212,10 @@ def _estrai(estrazione_id: int, blocco_hash: str):
         return None
     venduto = con.execute("UPDATE annunci SET stato='venduto' WHERE id=? AND "
                           "stato='attivo'", (e["annuncio_id"],)).rowcount
+    # i biglietti col minimo (3 dic 2026): i sats saldati a chi regala
+    incasso = (_incasso_estrazione(con, e["id"], e["venditore_id"],
+                                   e["annuncio_id"])
+               if _campo(e, "minimo_biglietti", 0) else 0)
     partecipanti = [x["tg_id"] for x in con.execute(
         "SELECT tg_id FROM estrazioni_partecipanti WHERE estrazione_id=?",
         (e["id"],))]
@@ -115847,7 +116229,8 @@ def _estrai(estrazione_id: int, blocco_hash: str):
             "n": e["n_partecipanti"], "altezza": e["blocco_altezza"],
             "hash": blocco_hash, "partecipanti": partecipanti,
             "contatto_vincitore": vincitore, "contatto_venditore": venditore,
-            "venduto": bool(venduto), "racconto": "estratta"}
+            "venduto": bool(venduto), "racconto": "estratta",
+            "incasso": incasso}
 
 
 def _chi_contattare(c: dict) -> str:
@@ -116075,6 +116458,10 @@ async def giro_estrazioni():
     except Exception as ex:
         print(f"⚠️ Estrazioni: avvisi delle soglie non partiti ({ex})",
               flush=True)
+    try:
+        await giro_minimi_estrazioni()
+    except Exception as ex:
+        print(f"⚠️ Estrazioni: giro dei minimi saltato ({ex})", flush=True)
     scadute = [e["id"] for e in vive if e["chiude_il"] <= adesso]
     if scadute:
         cima = await _estrazione_mempool("/blocks/tip/height")
@@ -116105,6 +116492,13 @@ async def giro_estrazioni():
                   f"{esito['numero']} su {esito['n']} (blocco "
                   f"{esito['altezza']})", flush=True)
             await _racconta_estrazione(esito)
+            if esito.get("incasso"):
+                try:
+                    await _paga_rimborso(esito["incasso"])
+                except Exception as ex:
+                    # la riga resta «da riscuotere»: la riprende il giro
+                    print(f"⚠️ Estrazione #{esito['id']}: incasso non "
+                          f"partito ({ex})", flush=True)
 
 
 async def orologio():
