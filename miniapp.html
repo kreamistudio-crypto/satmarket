@@ -1974,6 +1974,9 @@
   .cerco-lista{display:flex;flex-direction:column;gap:10px;margin-top:10px}
   .cerco-card{background:var(--card);border:1px solid var(--line);
     border-radius:14px;padding:12px 14px}
+  /* la richiesta del tasto «Offri» dell'avviso (3 dic 2026) */
+  .cerco-card.cerco-mira{border-color:var(--sats);
+    box-shadow:0 0 0 2px var(--sats)}
   .cerco-testa{display:flex;gap:10px;align-items:flex-start}
   .cerco-testa .cat-ico{flex:0 0 auto}
   .cerco-budget{font-size:14px;color:var(--sats);font-weight:700;margin-top:3px}
@@ -20857,9 +20860,10 @@ function percorsoDaStartapp(p){
     + (pinv[2] ? '&pubblica=' + (pinv[2] === 'v' ? 'vendo' : 'compro') : '');
   /* ...e `cerco` da solo (30 nov 2026, Andrea): il link pulito della
      pagina, da mandare a chi si vuole invitare (`condividiCerco`). Il
-     numero in `/?cerco=1` serve solo alla forma che `CERCO_URL` legge:
-     la pagina e' quella intera, come con qualunque `cerco_<id>` */
-  if (p === 'cerco') return '/?cerco=1';
+     numero in `/?cerco=1` serviva solo alla forma che `CERCO_URL` legge;
+     dal 3 dic 2026 il numero porta alla SUA richiesta (`cercoMira`), e
+     la pagina intera ha la parola sua, `pagina` */
+  if (p === 'cerco') return '/?cerco=pagina';
   const as = /^assistenza_(-?[1-9][0-9]{0,18})$/.exec(p);
   if (as) return '/?assistenza=' + as[1];
   const sc = /^scambio_([0-9a-zA-Z-]{8,64})_chat$/.exec(p);
@@ -46116,7 +46120,7 @@ function cardRichiesta(r){
   } else {
     piede = `<button class="btn orange" style="margin-top:12px;width:100%" onclick="offriPerRichiesta(${Number(r.id)})">Offri</button>`;
   }
-  return `<div class="cerco-card">
+  return `<div class="cerco-card${cercoMira === Number(r.id) ? ' cerco-mira' : ''}" id="cercoRich${Number(r.id)}">
       <div class="cerco-testa">${icoCategoria(r.categoria)}<div><b>${esc(r.testo)}</b>${budget}
         <div class="hint" style="margin:2px 0 0">${esc(r.categoria)} · ${esc(cercoScade(r.scade))}${conto}</div></div></div>
       ${piede}
@@ -46149,6 +46153,24 @@ function renderCerco(){
         aria-checked="${d.muto ? 'true' : 'false'}" aria-label="Non avvisarmi delle richieste"
         onclick="mutoRichieste(${d.muto ? 'false' : 'true'})"><span aria-hidden="true"></span></button></div>`;
   disegnaGiorniCerco();
+  cercoPortaAllaMira();
+}
+/* LA RICHIESTA DEL TASTO «OFFRI» (3 dic 2026, Andrea: «cliccando offri
+   mi riporta qui», sulla pagina col modulo «Scrivi cosa cerchi»). Il
+   numero di `cerco_<id>` arrivava fin qui e nessuno lo leggeva: la
+   pagina si apriva in cima, sul modulo, e la richiesta dell'avviso
+   stava sotto, persa fra le altre. Adesso la sua card si porta al
+   centro dello schermo, bordata d'arancio, col suo «Offri» sotto il
+   dito. Una volta sola, al primo disegno coi dati: chi poi scorre o
+   ricarica non viene riportato giu'. La richiesta chiusa o scaduta non
+   c'e' nella bacheca: la pagina resta com'era, senza scritte nuove. */
+let cercoMira = 0;
+function cercoPortaAllaMira(){
+  if (!cercoMira) return;
+  const c = el('cercoRich' + cercoMira);
+  if (!c) { cercoMira = 0; return; }
+  cercoMira = 0;
+  setTimeout(() => c.scrollIntoView({block: 'center'}), 60);
 }
 
 async function inviaRichiesta(){
@@ -46406,12 +46428,19 @@ function vestiOffertaRichiesta(){
    `/?cerco=<id>` (percorsoDaStartapp). Una volta sola, dopo /api/me (e'
    lui che dice se la porta c'e'). */
 const CERCO_URL = /^\/(miniapp\.html)?$/.test(location.pathname)
-  && /[?&]cerco=[1-9][0-9]{0,11}(?:&|$)/.test(location.search);
+  && /[?&]cerco=(?:pagina|[1-9][0-9]{0,11})(?:&|$)/.test(location.search);
+/* ...e QUALE richiesta (3 dic 2026): il numero, o 0 per il link pulito
+   della pagina (`cerco=pagina`) */
+function cercoIdDaUrl(q){
+  const m = /[?&]cerco=([1-9][0-9]{0,11})(?:&|$)/.exec(q || '');
+  return m ? Number(m[1]) : 0;
+}
 let cercoUrlAperto = false;
 function apriCercoDaUrl(){
   if (!CERCO_URL || cercoUrlAperto) return;
   cercoUrlAperto = true;
   if (!cercoAttivo()) return;
+  cercoMira = cercoIdDaUrl(location.search);
   apriCerco();
 }
 
@@ -51417,14 +51446,14 @@ function scaricaQrLinkPagamento(){
    qualcuno per invitarlo a pubblicare»). Il link e' QUELLO DI TELEGRAM
    anche dal sito, e non la regola delle sorelle: «Cerco» vive solo a
    chi e' dentro (`cercoAttivo` la spegne in vetrina anonima), quindi un
-   barattolo.store/?cerco=1 mandato a chi non ha l'account si aprirebbe
+   barattolo.store/?cerco=pagina mandato a chi non ha l'account si aprirebbe
    sulla home. `t.me/<bot>?startapp=cerco` apre la Mini App e
    `percorsoDaStartapp` lo riporta qui. Solo a leva spenta
    (`tgMiniappLink` vuoto) resta il sito. Il testo e' il titolo dei
    post dei canali, «🙋 Cerco su Barattolo»: nessuna scritta nuova. */
 function linkCerco(){
   return /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{3,31}(\/[A-Za-z0-9_]{3,30})?$/.test(tgMiniappLink)
-    ? tgMiniappLink + '?startapp=cerco' : `${baseCondivisione()}/?cerco=1`;
+    ? tgMiniappLink + '?startapp=cerco' : `${baseCondivisione()}/?cerco=pagina`;
 }
 function condividiCerco(){
   if (DEMO) return;

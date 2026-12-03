@@ -1156,3 +1156,9 @@ frase: Chi vende può offrire lui il costo del cambio a chi compra pagando in eu
 dove: Profilo → «⚡ Sbaratto gratis»; per chi compra, la scheda dell'annuncio → «Non hai sats?».
 leva: SBARATTO_SCONTO_ATTIVO (e «Non hai sats?», oggi solo per i moderatori)
 pubblico: no
+
+## 2026-12-03 · offri-dalla-notifica
+frase: Quando il bot ti avvisa che qualcuno cerca una cosa, il tasto «Offri» ora ti porta dritto a quella richiesta nella pagina «Cerco», bordata d'arancio, invece che in cima alla pagina.
+dove: l'avviso «🙋 Qualcuno cerca…» del bot → «Offri».
+leva: nessuna
+pubblico: no

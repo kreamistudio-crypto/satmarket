@@ -209902,6 +209902,7 @@ def prove_richieste():
           ".replace(/>/g,'&gt;').replace(/\"/g,'&quot;');\n"
           "const icoCategoria = c => '[' + c + ']';\n"
           "const fmtEur = e => e.toFixed(2).replace('.', ',');\n"
+          "let cercoMira = 8;\n"
           + pezzo_js(mini, "function cercoLeggiBudget(") + "\n"
           + mini[i:f] +
           "\nconst ora = Math.floor(Date.now()/1000), f = {};\n"
@@ -209937,6 +209938,11 @@ def prove_richieste():
               [False, True, True, False],
               ["<img src=x>" in _a, "50 000" in _a, "offriPerRichiesta(4)" in _a,
                "chiudiRichiesta" in _a])
+        # (3 dic 2026) solo la card mirata dal tasto «Offri» si borda
+        prova("la card mirata (8) bordata d'arancio, le altre no, e ognuna col suo id",
+              [True, False, True],
+              ['class="cerco-card cerco-mira" id="cercoRich8"' in r.get("satsCambio", ""),
+               "cerco-mira" in _a, 'id="cercoRich4"' in _a])
         prova("la mia: le offerte (scappate) e «Chiudi la richiesta», niente «Offri»",
               [True, False, True, False, True],
               ["openDetail(9)" in _m, "<b>Buono</b>" in _m, "chiudiRichiesta(5)" in _m,
@@ -209990,12 +209996,39 @@ def prove_richieste():
         salta("il link pulito di «Cerco» in node", "node non c'e'")
     else:
         prova("Cerco: `cerco` da solo apre la pagina, le forme storte no",
-              [["/?cerco=1", "/?cerco=7", "", "", ""], True],
+              [["/?cerco=pagina", "/?cerco=7", "", "", ""], True],
               [_r.get("per"), _r.get("legge")])
         prova("...il link che si manda: Telegram se c'e', sennò il sito, mai uno storto",
-              ["https://t.me/ilbarattolobot?startapp=cerco", "https://b.example/?cerco=1",
-               "https://b.example/?cerco=1"],
+              ["https://t.me/ilbarattolobot?startapp=cerco", "https://b.example/?cerco=pagina",
+               "https://b.example/?cerco=pagina"],
               [_r.get("tg"), _r.get("sito"), _r.get("storto")])
+    # (3 dic 2026, Andrea: «cliccando offri mi riporta qui») il tasto
+    # «Offri» dell'avviso porta alla SUA richiesta: il numero di
+    # `cerco_<id>` si legge, la card si borda e si porta al centro, una
+    # volta sola; il link pulito (`pagina`) e le forme storte non mirano
+    _js = ("const CERCO_RE = " + _re.search(r"&& (/\[\?&\]cerco=[^\n]*/)\.test\(location\.search\)",
+                                           mini).group(1) + ";\n"
+           + pezzo_js(mini, "function cercoIdDaUrl(q){", "\n}\n") + "\n}\n"
+           + "const R = {id: ['?cerco=7', '?a=1&cerco=42', '?cerco=pagina', '?cerco=0', "
+             "'?cerco=7x', '?cercox=7', ''].map(cercoIdDaUrl),\n"
+           + "  legge: ['?cerco=7', '?cerco=pagina', '?cerco=0', '?cerco=paginaz'].map(q => CERCO_RE.test(q))};\n"
+           + "console.log(JSON.stringify(R));\n")
+    _r = _node_banco(_js)
+    if _r is None:
+        salta("la richiesta del tasto «Offri» in node", "node non c'e'")
+    else:
+        prova("Offri dell'avviso: il numero si legge, la pagina e le forme storte danno 0",
+              [[7, 42, 0, 0, 0, 0, 0], [True, True, False, False]],
+              [_r.get("id"), _r.get("legge")])
+    _ap = pezzo_js(mini, "function apriCercoDaUrl(){", "\n}\n")
+    _mi = pezzo_js(mini, "function cercoPortaAllaMira(){", "\n}\n")
+    prova("...la porta mira PRIMA di aprire, il disegno coi dati porta alla card e la borda",
+          [True, True, True, True, True],
+          ["cercoMira = cercoIdDaUrl(location.search);\n  apriCerco();" in _ap,
+           "disegnaGiorniCerco();\n  cercoPortaAllaMira();\n}" in pezzo_js(mini, "function renderCerco(){", "\n}\n") + "\n}",
+           "${cercoMira === Number(r.id) ? ' cerco-mira' : ''}\" id=\"cercoRich${Number(r.id)}\"" in mini,
+           "c.scrollIntoView({block: 'center'})" in _mi and "cercoMira = 0;" in _mi,
+           ".cerco-card.cerco-mira{border-color:var(--sats);" in mini])
     prova("...e il tasto «🔗 Condividi» sta in cima alla pagina", True,
           'id="cercoShare"' in mini[mini.index('<div class="view" id="view-cerco">'):
                                     mini.index('<div class="cerco-modulo">')]
