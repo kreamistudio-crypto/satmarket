@@ -167351,7 +167351,9 @@ def prove_onchain_consigliato():
     # IL TELEFONO
     prova("la fattura del mercatino e quella del carrello scrivono l'avviso; "
           "la riga c'e' nel foglio", (2, True),
-          (mini.count("  mostraQr(d.invoice);\n  payAvvisoGrosso(d);\n"),
+          # (3 dic 2026, pagamento in sospeso del mercatino) mostraQr ha
+          # preso la scadenza della hold come secondo argomento
+          (len(re.findall(r"\n  mostraQr\(d\.invoice(?:, [^\n]+)?\);\n  payAvvisoGrosso\(d\);\n", mini)),
            '<div id="payGrossoNota" class="escrow-note"' in mini))
     blocco = mini[mini.index("let acqMetodo = 'ln';"):mini.index("async function payPassaA(m){")]
     banco = r"""
