@@ -246,3 +246,4 @@ collaudo_quadro_servizi.py
 collaudo_richieste.py
 collaudo_categorie_una_volta.py
 collaudo_estrazioni.py
+collaudo_hold_mercatino.py

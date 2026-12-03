@@ -1,0 +1,313 @@
+# -*- coding: utf-8 -*-
+"""
+IL COLLAUDO DEL PAGAMENTO IN SOSPESO DEL MERCATINO (3 dic 2026).
+
+Andrea: «nel mercatino su LN deve andare così, deve essere una hodl
+invoice finché sono passate poche ore», poi «20 ore». Chi compra paga
+una fattura come sempre, ma e' una HOLD della cassaforte nodo: se
+l'ordine si annulla in quelle ore la hold si scioglie e i sats tornano
+da soli, senza fee; passate le ore si salda e l'ordine va come sempre.
+
+Gira il SERVER VERO (la cassa `compra`, `invoice_pagata`, `_incassa_ordine`,
+l'annullo del venditore col rimborso vero, il giro) su un database
+usa-e-getta. Di finto ci sono SOLO LNbits (il banco di
+`collaudo_lnbits_muto`, piu' il conio con l'hash nostro) e LND (col
+macaroon delle cauzioni: la LookupInvoice, il settle e il cancel).
+
+  1. il conto delle ore (`hold_salda_entro`) e la scadenza della fattura;
+  2. la cassa conia una hold: riga 'aperta', ordine `fattura_hold`;
+  3. pagata e ferma su LND: «pagata» per il server, ordine 'locked',
+     riga 'tenuta', avviso a chi compra;
+  4. chi vende annulla: la hold si scioglie, nessun pagamento in uscita,
+     ordine 'refunded';
+  5. il giro all'ora: la hold si salda e la cassaforte la registra;
+  6. prima di pagare chi vende la hold si salda; se LNbits non salda,
+     LnbitsMuto e la riga torna 'tenuta';
+  7. un ordine morto: il giro scioglie la sua hold;
+  8. LNbits vecchio (conia una fattura normale): tutto come sempre;
+  9. a leva spenta: nessuna hold.
+
+USO:  python collaudo_hold_mercatino.py
+"""
+
+import asyncio
+import time
+
+import collaudo_lnbits_muto as banco
+from prove import bolt11_finta
+
+prova = banco.prova
+
+# LND di cartone: hash → {"state", "htlcs"}
+LND = {}
+# LNbits di cartone per le hold: hash → stato della riga ('pending',
+# 'success', 'failed'); e come risponde il settle
+HOLD = {"settle_ok": True, "vecchio": False}
+CONIATE = []
+
+
+def main():
+    print("=" * 58)
+    print("  IL PAGAMENTO IN SOSPESO DEL MERCATINO")
+    print("=" * 58)
+    banco.avvio()
+    SRV = banco.SRV
+
+    # --- la cassaforte nodo e la leva -----------------------------------
+    SRV.LNBITS_NODO_URL = "http://127.0.0.1:2"
+    SRV.LNBITS_NODO_INVOICE_KEY = "collaudo-usa-e-getta-nodo-lettura"
+    SRV.LNBITS_NODO_ADMIN_KEY = "collaudo-usa-e-getta-nodo-paga"
+    SRV.CASSAFORTE_NUOVA = True
+    SRV.MERCATINO_HOLD_ATTIVO = True
+    SRV.MERCATINO_HOLD_ORE = 20
+    SRV._p2p_onchain_cauzione_macaroon = lambda *a: "macaroon-di-cartone"
+
+    async def lnd(metodo, percorso, corpo=None, params=None):
+        import base64
+        import hashlib
+        if percorso == "/v2/invoices/settle":
+            if not HOLD["settle_ok"]:
+                return None, "LND ha risposto 500"
+            h = hashlib.sha256(base64.b64decode(corpo["preimage"])).hexdigest()
+            LND[h]["state"] = "SETTLED"
+            banco.PAGAMENTI[h] = "success"   # LNbits la vede alla domanda
+            return {}, ""
+        if percorso == "/v2/invoices/cancel":
+            h = base64.b64decode(corpo["payment_hash"]).hex()
+            LND[h]["state"] = "CANCELED"
+            banco.PAGAMENTI[h] = "failed"
+            return {}, ""
+        h = percorso.rsplit("/", 1)[-1]
+        if h not in LND:
+            return None, "LND ha risposto 404"
+        return dict(LND[h]), ""
+
+    SRV._lnd_cauzione = lnd
+
+    # --- LNbits: le strade della hold sopra il banco di sempre ----------
+    sotto = banco._FintoHttpx.AsyncClient
+
+    class Cliente(sotto):
+        async def post(self, url, **kw):
+            corpo = kw.get("json") or {}
+            if url.endswith("/api/v1/payments/settle") or url.endswith(
+                    "/api/v1/payments/cancel"):
+                raise AssertionError("la hold si salda e si scioglie su LND")
+            if url.endswith("/api/v1/payments") and not corpo.get("bolt11"):
+                h = corpo.get("payment_hash") or f"{len(CONIATE) + 1:064x}"
+                if HOLD["vecchio"] and corpo.get("payment_hash"):
+                    h = f"{len(CONIATE) + 9000:064x}"   # ignora il campo
+                bolt = bolt11_finta(int(corpo["amount"]), 86400,
+                                    int(time.time()), phash=len(CONIATE) + 1)
+                CONIATE.append((h, corpo))
+                if corpo.get("payment_hash") and not HOLD["vecchio"]:
+                    banco.PAGAMENTI[h] = "pending"
+                    LND[h] = {"state": "OPEN", "htlcs": []}
+                return banco._Risposta(201, {"payment_hash": h,
+                                             "payment_request": bolt})
+            return await sotto.post(self, url, **kw)
+
+    banco._FintoHttpx.AsyncClient = Cliente
+    # LA FATTURA VERA: il banco la sostituisce con una finta, e qui
+    # `crea_invoice_escrow` e' proprio il pezzo da provare. La si
+    # ricompila dal sorgente dentro il modulo del server.
+    import re as _re
+    src = open(SRV.__file__, encoding="utf-8").read()
+    i = src.index("async def crea_invoice_escrow(")
+    j = _re.search(r"\n(?=\S)", src[i:]).start() + i
+    exec(compile(src[i:j], SRV.__file__, "exec"), SRV.__dict__)
+
+    async def zitto(*a, **k):
+        return None
+
+    SRV.annuncio_su_nostr = zitto
+    SRV.promo_venduto = zitto
+    SRV.polso_ordini_admin = zitto
+
+    async def fattura_da_address(addr, sats):
+        return bolt11_finta(sats, 3600, int(time.time()), phash=777)
+
+    SRV.invoice_da_ln_address = fattura_da_address
+    ids = banco.semina()
+
+    def compra(aid):
+        banco.come(111)
+        return banco.chiama(SRV.compra, None,
+                            corpo={"annuncio_id": aid, "consegna": "ritiro"})
+
+    def riga_hold(h):
+        con = SRV.db()
+        r = con.execute("SELECT * FROM mercatino_hold WHERE payment_hash=?",
+                        (h,)).fetchone()
+        con.close()
+        return dict(r) if r else None
+
+    def paga_e_ferma(h, blocchi=80):
+        LND[h] = {"state": "ACCEPTED", "htlcs": [{
+            "state": "ACCEPTED", "accept_height": 1000,
+            "expiry_height": 1000 + blocchi, "accept_time": int(time.time())}]}
+
+    def pagata(o):
+        return asyncio.run(SRV.invoice_pagata(o["payment_hash"],
+                                              o["cassaforte"]))
+
+    # ============ 1. IL CONTO DELLE ORE ================================
+    print("\n[1. il conto delle ore]")
+    t = 1_000_000
+    prova("80 blocchi (il nodo di serie): 50 sicuri a 7 minuti = 5 h 50",
+          t + 50 * 7 * 60,
+          SRV.hold_salda_entro(t, 20, 0, [{"accept_height": 10,
+                                           "expiry_height": 90}]))
+    prova("576 blocchi: comandano le 20 ore", t + 20 * 3600,
+          SRV.hold_salda_entro(t, 20, 0, [{"accept_height": 10,
+                                           "expiry_height": 586}]))
+    prova("48 ore chieste: il tetto resta 20", t + 20 * 3600,
+          SRV.hold_salda_entro(t, 48, 0, [{"accept_height": 10,
+                                           "expiry_height": 586}]))
+    prova("la bolt11 che scade prima: 2 ore prima di lei",
+          t + 10 * 3600 - 2 * 3600,
+          SRV.hold_salda_entro(t, 20, t + 10 * 3600,
+                               [{"accept_height": 10, "expiry_height": 586}]))
+    prova("HTLC senza blocchi: si conta da 80", t + 50 * 7 * 60,
+          SRV.hold_salda_entro(t, 20, 0, []))
+    prova("la fattura della hold muore 15 minuti dopo la nascita",
+          (5000 + SRV.INVOICE_EXPIRY, 99999),
+          (SRV.scadenza_fattura_hold({"fattura_hold": 1, "creato": 5000},
+                                     99999),
+           SRV.scadenza_fattura_hold({"fattura_hold": 0, "creato": 5000},
+                                     99999)))
+
+    # ============ 2. LA CASSA CONIA UNA HOLD ===========================
+    print("\n[2. la cassa conia una hold]")
+    c = compra(ids[0])
+    con = SRV.db()
+    o = dict(con.execute("SELECT * FROM ordini WHERE id=?",
+                         (c["ordine_id"],)).fetchone())
+    con.close()
+    h = o["payment_hash"]
+    r = riga_hold(h)
+    prova("la risposta della cassa dice hold, l'ordine pure, cassaforte nodo",
+          (True, 1, "nodo"), (c.get("fattura_hold"), o["fattura_hold"],
+                              o["cassaforte"]))
+    prova("...la riga e' 'aperta', legata all'ordine, con la preimage giusta",
+          ("aperta", o["id"], 50000, True),
+          (r["stato"], r["ordine_id"], r["sats"],
+           __import__("hashlib").sha256(bytes.fromhex(r["preimage"]))
+           .hexdigest() == h))
+    prova("...non pagata: per il server non e' pagata", False, pagata(o))
+
+    # ============ 3. PAGATA E FERMA ====================================
+    print("\n[3. pagata e ferma]")
+    banco.DETTO.clear()
+    paga_e_ferma(h)
+    prova("LND la tiene: il server la vede pagata", True, pagata(o))
+    banco.chiama(SRV._incassa_ordine, o["id"])
+    r = riga_hold(h)
+    prova("...l'ordine e' 'locked', la riga 'tenuta' con l'ora del saldo",
+          ("locked", "tenuta", True),
+          (banco.riga(o["id"])["stato"], r["stato"],
+           0 < r["salda_entro"] - r["tenuta_il"] <= 20 * 3600))
+    asyncio.run(asyncio.sleep(0))
+
+    # ============ 4. CHI VENDE ANNULLA =================================
+    print("\n[4. chi vende annulla: la hold si scioglie]")
+    banco.USCITE.clear()
+    banco.come(222)
+    esito = banco.chiama(SRV.annulla_vendita, o["id"], None,
+                         corpo={"motivo": "esaurito"})
+    prova("ordine 'refunded' e NESSUN pagamento in uscita",
+          (True, "refunded", 0),
+          (esito.get("ok"), banco.riga(o["id"])["stato"], len(banco.USCITE)))
+    prova("...la hold e' sciolta su LND e la riga 'annullata'",
+          ("CANCELED", "annullata"), (LND[h]["state"], riga_hold(h)["stato"]))
+
+    # ============ 5. IL GIRO ALL'ORA ===================================
+    print("\n[5. il giro all'ora: si salda]")
+    c2 = compra(ids[1])
+    o2 = banco.riga(c2["ordine_id"])
+    h2 = o2["payment_hash"]
+    paga_e_ferma(h2, blocchi=576)
+    prova("pagata e ferma", True, pagata(dict(o2)))
+    banco.chiama(SRV._incassa_ordine, o2["id"])
+    asyncio.run(SRV.giro_hold_mercatino())
+    prova("prima dell'ora il giro non la tocca", "tenuta",
+          riga_hold(h2)["stato"])
+    con = SRV.db()
+    con.execute("UPDATE mercatino_hold SET salda_entro=? WHERE payment_hash=?",
+                (int(time.time()) - 1, h2))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_hold_mercatino())
+    prova("all'ora: saldata su LND, registrata da LNbits, riga 'saldata'",
+          ("SETTLED", "success", "saldata", "locked"),
+          (LND[h2]["state"], banco.PAGAMENTI[h2], riga_hold(h2)["stato"],
+           banco.riga(o2["id"])["stato"]))
+
+    # ============ 6. PRIMA DI PAGARE CHI VENDE =========================
+    print("\n[6. prima di pagare chi vende]")
+    c3 = compra(ids[2])
+    o3 = banco.riga(c3["ordine_id"])
+    h3 = o3["payment_hash"]
+    paga_e_ferma(h3, blocchi=576)
+    pagata(dict(o3))
+    HOLD["settle_ok"] = False
+    try:
+        asyncio.run(SRV._mhold_prima_di_pagare(dict(o3)))
+        muto = False
+    except SRV.LnbitsMuto:
+        muto = True
+    prova("LNbits non salda: LnbitsMuto, nessun sat, riga di nuovo 'tenuta'",
+          (True, "tenuta"), (muto, riga_hold(h3)["stato"]))
+    HOLD["settle_ok"] = True
+    asyncio.run(SRV._mhold_prima_di_pagare(dict(o3)))
+    prova("LNbits salda: si passa, riga 'saldata'", "saldata",
+          riga_hold(h3)["stato"])
+
+    # ============ 7. UN ORDINE MORTO ===================================
+    print("\n[7. un ordine morto: il giro scioglie la hold]")
+    c4 = compra(ids[3])
+    h4 = banco.riga(c4["ordine_id"])["payment_hash"]
+    con = SRV.db()
+    con.execute("UPDATE ordini SET stato='annullato' WHERE id=?",
+                (c4["ordine_id"],))
+    con.execute("UPDATE mercatino_hold SET creata=? WHERE payment_hash=?",
+                (int(time.time()) - 600, h4))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_hold_mercatino())
+    prova("la hold dell'ordine annullato e' sciolta", ("CANCELED", "annullata"),
+          (LND[h4]["state"], riga_hold(h4)["stato"]))
+
+    # ============ 8. LNbits VECCHIO ====================================
+    print("\n[8. LNbits vecchio: fattura normale]")
+    HOLD["vecchio"] = True
+    con = SRV.db()
+    con.execute("UPDATE annunci SET quantita=5, stato='attivo'")
+    con.commit()
+    con.close()
+    c5 = compra(ids[0])
+    o5 = banco.riga(c5["ordine_id"])
+    prova("nessuna hold: ordine senza segno, nessuna riga",
+          (False, 0, None), (c5.get("fattura_hold"), o5["fattura_hold"],
+                             riga_hold(o5["payment_hash"])))
+    HOLD["vecchio"] = False
+
+    # ============ 9. LEVA SPENTA =======================================
+    print("\n[9. leva spenta]")
+    SRV.MERCATINO_HOLD_ATTIVO = False
+    prima = len(CONIATE)
+    c6 = compra(ids[1])
+    prova("la fattura e' quella di sempre: niente hash nostro",
+          (False, False, 0),
+          ("payment_hash" in CONIATE[prima][1], bool(c6.get("fattura_hold")),
+           banco.riga(c6["ordine_id"])["fattura_hold"]))
+
+    print("\n" + "=" * 58)
+    print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
+    print("=" * 58)
+    return 1 if banco.FALLITE else 0
+
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

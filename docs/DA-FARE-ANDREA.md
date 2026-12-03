@@ -1328,3 +1328,44 @@ PERCHÉ: i post escono con `sendRichMessage` (tendine vere) e non è provato dal
     sudo journalctl -u barattolo --since "1 hour ago" | grep "Rich message rifiutato"
 
 Se serve tornare indietro subito: `POST_CANALI_RICH = False` nel config del VPS e riavvio. Fatto e visto, questa voce si cancella.
+
+## 38. Il pagamento in sospeso del mercatino: LNbits, il nodo e la leva (3 dic 2026, cantiere hold-mercatino; Andrea: «deve essere una hodl invoice finché sono passate poche ore», poi «20 ore»)
+
+**Perché.** Il codice è su `develop` con la leva SPENTA
+(`MERCATINO_HOLD_ATTIVO = False`). Per accenderla servono tre cose
+fuori dal codice: un LNbits che sappia coniare le hold invoice, un LND
+che le regga 20 ore, e il macaroon delle cauzioni sul VPS. Il perché
+intero: CANTIERI, «Il pagamento in sospeso del mercatino». Va fatto
+DOPO la promozione su main.
+
+**1. Sola lettura: la versione di LNbits della cassaforte nodo.**
+Aprila nel browser: la versione è in fondo alla pagina. Se non sai se
+basta, accendi la leva (passo 4) solo per un ordine di prova: se nel
+journal compare «⚠️ Pagamento in sospeso: LNbits ha coniato una fattura
+normale», è troppo vecchio e l'ordine va come sempre (niente di rotto).
+
+**2. Sola lettura: il CLTV di serie del nodo.** Da `~/nodo` sul nodo:
+```
+grep -rn "timelockdelta\|holdexpirydelta" ~/nodo 2>/dev/null
+```
+Niente = il default di LND, 80 blocchi: con quello il sospeso dura
+circa 6 ore (il server lo accorcia da solo, mai oltre quel che regge).
+
+**3. Scrive: alzare il CLTV per arrivare a 20 ore.** Nel `lnd.conf` del
+LND del nodo, sotto `[Bitcoin]`:
+```
+bitcoin.timelockdelta=216
+```
+poi il riavvio di LND che usi già (dopo, guarda che Mostro risponda,
+PRODUZIONE «IL NAMESPACE PRESTATO»). Cambia anche il blocco di tempo
+che le fatture del nodo chiedono ai wallet (fino a ~36 ore invece di
+~13): da provare con un pagamento vero da 2-3 wallet diversi.
+
+**4. Scrive: accendere.** Dal pannello «⚙️ Stato delle leve», gruppo
+«🔒 Escrow e denaro», «Pagamento in sospeso nel mercatino». Se la riga
+resta spenta con l'allarme, manca `LND_PONTE_MACAROON_CAUZIONE` nel
+config del VPS (lo stesso delle cauzioni e delle estrazioni). Prima
+prova: un ordine piccolo comprato da Andrea a Alan, annullato da Alan:
+i sats devono tornare nel wallet senza commissioni.
+
+Fatti i quattro passi e vista la prova, questa voce si cancella.

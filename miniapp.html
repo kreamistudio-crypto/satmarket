@@ -22457,6 +22457,7 @@ function mapOrder(o){
        dice se e' gia' stata rigenerata (si puo' una volta sola). */
     fattura:(role==='buyer' && o.stato==='creato') ? (o.invoice||'') : '',
     fatturaRinnovataIl:o.fattura_rinnovata_il||0,
+    fatturaHold:o.fattura_hold||0,
     /* LA MANCIA AL VENDITORE (14 nov 2026): {possibile, max,
        zap_barattolo, mance} dal server (`mance_di_ordini`), solo alle
        due parti; null = niente da mostrare */
@@ -40022,7 +40023,7 @@ async function startBuySet(){
     pezziSped: d.pezzi||0,
     scontoPct: d.sconto_percento||0, scontoOrigine: d.sconto_origine||''});
   el('payInvoice').textContent = d.invoice;
-  mostraQr(d.invoice);
+  mostraQr(d.invoice, d.fattura_hold ? Date.now() / 1000 + TEMPI.invoice * 60 : 0);
   payAvvisoGrosso(d);
   avvisaEmailNonSalvata(d);
   if (pollTimer) clearInterval(pollTimer);
@@ -41456,7 +41457,7 @@ async function payCreaFattura(l, offAcc){
       pezziSped: d.pezzi||0,
       scontoPct: d.sconto_percento||0, scontoOrigine: d.sconto_origine||''});
   el('payInvoice').textContent = d.invoice;
-  mostraQr(d.invoice);
+  mostraQr(d.invoice, d.fattura_hold ? Date.now() / 1000 + TEMPI.invoice * 60 : 0);
   payAvvisoGrosso(d);
   avvisaEmailNonSalvata(d);
   /* «Non hai sats?» sotto il codice: solo l'oggetto singolo */
@@ -41527,7 +41528,12 @@ async function verificaOrdine(oid){
    stesso ripiego. */
 function scadenzaFatturaOrdine(o){
   const b = o && o.fattura ? leggiBolt11(o.fattura) : null;
-  return b ? b.scade : ((o && o.creato) || 0) + TEMPI.invoice * 60;
+  const scade = b ? b.scade : ((o && o.creato) || 0) + TEMPI.invoice * 60;
+  /* IL PAGAMENTO IN SOSPESO (3 dic 2026): la bolt11 di una hold dice 24
+     ore, ma la fattura dell'ordine muore dopo i minuti di sempre.
+     Gemello di `scadenza_fattura_hold` del server. */
+  if (!(o && o.fatturaHold)) return scade;
+  return Math.min(scade, ((o && o.creato) || 0) + TEMPI.invoice * 60);
 }
 /* «14:32»: i secondi che restano come li legge un orologio */
 function minutiSecondi(sec){
@@ -41745,6 +41751,10 @@ function orologioPay(invoice, ripiego){
   const inv = String(invoice || '').trim();
   const b = (!DEMO && inv) ? leggiBolt11(inv) : null;
   payScadeIl = (DEMO || !inv) ? 0 : ((b && b.scade) || ripiego || 0);
+  /* IL PAGAMENTO IN SOSPESO (3 dic 2026): chi conosce una scadenza piu'
+     vicina di quella scritta nella bolt11 (la hold dice 24 ore, l'ordine
+     ne vive 15 minuti) la fa valere */
+  if (payScadeIl && ripiego && ripiego < payScadeIl) payScadeIl = ripiego;
   /* il foglio on-chain la vestiva da ₿ (cifra-btc): qui torna Lightning */
   el('payWallet').textContent = '⚡ Apri nel wallet';
   portaWallet(el('payWallet'), inv);

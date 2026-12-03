@@ -39359,3 +39359,17 @@ il foglio `estrazioneSheet`).
   `disputa_il` c'è. `secure_delete` acceso sulla sua connessione: il
   backup atomico copia anche le pagine libere. `cancella_account` svuota
   anche lo storico. Il recapito del P2P Lightning non passa dal server.
+
+- IL PAGAMENTO IN SOSPESO DEL MERCATINO (3 dic 2026, cantiere
+  hold-mercatino): leva `MERCATINO_HOLD_ATTIVO` (+ `MERCATINO_HOLD_ORE`,
+  al più `HOLD_ORE_MAX` 20). `crea_invoice_escrow(..., hold=True)` dai tre
+  coni degli ordini (`_mhold_kw`, mai il giroconto) chiede a LNbits una
+  hold con l'hash nostro; `mercatino_hold` tiene preimage e stato,
+  `ordini.fattura_hold` il segno. `invoice_pagata` → `_mhold_tenuta`
+  (LookupInvoice col macaroon delle cauzioni); `giro_hold_mercatino` nel
+  battito dei dieci minuti salda all'ora (`hold_salda_entro`) e scioglie
+  le hold degli ordini morti; `_rimborsa_compratore` scioglie
+  (`_mhold_rimborso`), le uscite verso chi vende saldano prima
+  (`_mhold_prima_di_pagare`). Settle e cancel su LND, mai con la chiave
+  admin di LNbits. Il perché: CANTIERI, «Il pagamento in sospeso del
+  mercatino».

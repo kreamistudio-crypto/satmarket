@@ -37755,6 +37755,9 @@ def _censimento(acceso, dopo=None):
               # prezzi di In evidenza CHIAMA `listino_evidenza()`, e dal
               # 25 nov le scale `scalini_promo()` e `prezzo_a_scalini()`
               "scalini_promo", "prezzo_a_scalini", "listino_evidenza",
+              # il pagamento in sospeso del mercatino (3 dic 2026): la
+              # riga del pannello CHIAMA `mercatino_hold_attivo()`
+              "mercatino_hold_attivo",
               "_leve_stato"):
         exec(pezzo(f), amb)
     # ...e lo stato dell'ultimo giro, che `__missing__` farebbe 7
@@ -61247,6 +61250,7 @@ LEVE_INTERNE = frozenset("""
     LIQUIDITA_ACINQ_TETTO LIQUIDITA_OGNI_S LIQUIDITA_PHOENIX_MIN
     LIQUIDITA_PROMEMORIA_S LIQUIDITA_SCAMBIO_MAX LIQUIDITA_USCITA_MIN
     LND_PONTE_CERT MAX_RIPRESE_GIRO MAX_TRASLOCO_GIRO
+    MERCATINO_HOLD_ATTIVO MERCATINO_HOLD_ORE
     NOSTR_NSEC_PIATTAFORMA P2P_IN_ARRIVO_FINO P2P_LOG_PASSATE
     P2P_ONCHAIN_CAUZIONE_META_TETTO P2P_ONCHAIN_CAUZIONE_TETTO_SATS
     P2P_TENTATIVI_PAGAMENTO P2P_TETTO_ROTTA SENTINELLA_ATTIVA
@@ -191516,7 +191520,7 @@ def prove_canale_admin():
           # nella moderazione
           # (30 nov 2026, estrazioni) il biglietto a pagamento pagato a
           # lista ferma (il rimborso tocca a chi regala): nella moderazione
-          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 42,
+          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 43,
            "liquidita": 5, "moderazione": 31, "riepiloghi": 32}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -191591,7 +191595,8 @@ def prove_canale_admin():
           "di «Cerco»; dal 29 nov l'attesa del link di pagamento col "
           "«⛔ Ferma»; dal 30 nov il biglietto di un'estrazione pagato a "
           "lista ferma; e del referral di un influencer il resoconto del mese col "
-          "tasto «Paga» e la riga ferma nel registro)", 133,
+          "tasto «Paga» e la riga ferma nel registro; dal 3 dic il pagamento in "
+          "sospeso del mercatino perso prima del saldo)", 134,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})

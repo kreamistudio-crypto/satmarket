@@ -11000,6 +11000,31 @@ def init_db():
             con.execute(f"ALTER TABLE {tabella} ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
             pass
+    # IL PAGAMENTO IN SOSPESO DEL MERCATINO (3 dic 2026): la riga di ogni
+    # hold invoice coniata per un ordine, e sull'ordine il segno che la
+    # sua fattura e' una hold. Vedi «IL PAGAMENTO IN SOSPESO».
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS mercatino_hold (
+        payment_hash TEXT PRIMARY KEY,
+        preimage TEXT NOT NULL,
+        sats INTEGER NOT NULL,
+        ordine_id INTEGER DEFAULT 0,
+        stato TEXT NOT NULL DEFAULT 'aperta',
+        creata INTEGER DEFAULT 0,
+        scade_bolt11 INTEGER DEFAULT 0,
+        tenuta_il INTEGER DEFAULT 0,
+        salda_entro INTEGER DEFAULT 0,
+        chiusa_il INTEGER DEFAULT 0,
+        nota TEXT DEFAULT ''
+    );
+    CREATE INDEX IF NOT EXISTS idx_mercatino_hold_stato
+        ON mercatino_hold(stato, salda_entro);
+    """)
+    try:
+        con.execute("ALTER TABLE ordini ADD COLUMN fattura_hold "
+                    "INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     # GLI AVVISI A CHI REGALA (30 nov 2026, «In palio»): l'ultima soglia
     # di partecipanti gia' detta (3, 10, 20, 40…) e il «🔕 Non avvisarmi
     # piu'» toccato sotto uno di quegli avvisi
@@ -16187,7 +16212,8 @@ def _cassaforte_uscita(o) -> str:
 
 async def crea_invoice_escrow(sats: int, memo: str,
                               expiry: int = INVOICE_EXPIRY,
-                              cassaforte: str = "") -> dict:
+                              cassaforte: str = "",
+                              hold: bool = False) -> dict:
     """Crea la invoice che l'acquirente paghera': i sats finiscono
     nel wallet della piattaforma (la cassaforte). Di serie scade in
     15 minuti (se non viene pagata, l'ordine si autodistrugge poco
@@ -16198,16 +16224,25 @@ async def crea_invoice_escrow(sats: int, memo: str,
     `cassaforte` vuoto = quella del denaro nuovo; i rilanci d'asta
     passano quella della puntata. La risposta porta `cassaforte`
     accanto a payment_hash e payment_request: e' quel che il chiamante
-    scrive in colonna, e lo scrive SEMPRE (c'e' la sentinella)."""
+    scrive in colonna, e lo scrive SEMPRE (c'e' la sentinella).
+    `hold` (3 dic 2026, solo gli ordini del mercatino): con la leva
+    MERCATINO_HOLD_ATTIVO la fattura e' una HOLD della stessa cassaforte
+    — l'hash lo diamo noi, la preimage resta qui — e la risposta porta
+    `hold` True; vedi «IL PAGAMENTO IN SOSPESO»."""
     cf = _chiavi_cassaforte(cassaforte)
+    corpo = {"out": False, "amount": sats, "memo": memo, "expiry": expiry}
+    preimage = b""
+    if hold and mercatino_hold_attivo(cf.nome):
+        preimage = secrets.token_bytes(32)
+        corpo["payment_hash"] = hashlib.sha256(preimage).hexdigest()
     async with httpx.AsyncClient(timeout=15) as c:
         r = await c.post(f"{cf.LNBITS_URL}/api/v1/payments",
                          headers={"X-Api-Key": cf.LNBITS_INVOICE_KEY},
-                         json={"out": False, "amount": sats, "memo": memo,
-                               "expiry": expiry})
+                         json=corpo)
         r.raise_for_status()
         inv = r.json()  # contiene payment_hash e payment_request (la invoice)
         inv["cassaforte"] = cf.nome
+        inv["hold"] = bool(preimage) and _mhold_registra(inv, corpo, preimage, sats)
         return inv
 
 
@@ -16224,7 +16259,452 @@ async def invoice_pagata(payment_hash: str, cassaforte: str) -> bool:
     async with httpx.AsyncClient(timeout=15) as c:
         r = await c.get(f"{cf.LNBITS_URL}/api/v1/payments/{payment_hash}",
                         headers={"X-Api-Key": cf.LNBITS_INVOICE_KEY})
-        return r.status_code == 200 and r.json().get("paid", False)
+        if r.status_code == 200 and r.json().get("paid", False):
+            return True
+    # IL PAGAMENTO IN SOSPESO (3 dic 2026): una hold del mercatino pagata
+    # e ferma per LNbits e' ancora «pending»; e' pagata se LND la tiene.
+    # Dal nome nei globali: i banchi di prove.py montano questa funzione
+    # senza il resto.
+    tenuta = globals().get("_mhold_tenuta")
+    return bool(tenuta and await tenuta(payment_hash))
+
+
+# ══ IL PAGAMENTO IN SOSPESO DEL MERCATINO (3 dic 2026, cantiere
+# hold-mercatino; Andrea: «deve essere una hodl invoice finché sono
+# passate poche ore», poi «20 ore») ══════════════════════════════════
+# Chi compra in Lightning paga una fattura come sempre, ma e' una HOLD
+# della cassaforte nodo: i sats restano fermi nel suo wallet («in
+# sospeso») e non sono ancora nostri. Se in quelle ore l'ordine si
+# annulla (chi vende annulla, una disputa vinta da chi compra, la
+# fattura pagata su un ordine gia' morto) la hold si ANNULLA: i sats
+# tornano da soli, senza commissioni e senza che chi compra debba dare
+# un indirizzo. Passate le ore si SALDA, e da li' l'ordine e' quello di
+# sempre: i sats stanno nella cassaforte e partono dalle strade di
+# sempre. Chi vende e' tutelato lo stesso: chi paga una hold non puo'
+# ritirarla, la puo' sciogliere solo il nodo che la tiene.
+# PERCHE' DALLA CASSAFORTE LNbits E NON DAL NOSTRO LND (le hold delle
+# estrazioni e delle cauzioni stanno su LND col macaroon delle cauzioni):
+# il registro di LNbits vede i sats SOLO se la hold e' sua. Saldata su
+# LND, i sats entrerebbero nel nodo ma non nel saldo della cassaforte,
+# da cui paghiamo chi vende — e un accredito a mano (il super utente)
+# e' gia' stato scartato il 23 nov 2026 («crea sats che non esistono»).
+# I DUE LIMITI, letti nel sorgente di LNbits il 3 dic 2026:
+#   • LNbits non passa a LND ne' la vita della fattura ne' il CLTV: la
+#     bolt11 vive le 24 ore di serie di LND e, scaduta, LNbits segna la
+#     riga FALLITA anche se l'HTLC e' ancora fermo. Si salda PRIMA, con
+#     due ore di margine (HOLD_MARGINE_LNBITS_S): da qui il tetto di 20
+#     ore deciso da Andrea (HOLD_ORE_MAX).
+#   • il CLTV e' quello di serie del nodo (`bitcoin.timelockdelta`, 80
+#     blocchi se nessuno l'ha toccato), e LND scioglie da solo un HTLC
+#     fermo 12 blocchi prima della sua scadenza (`holdexpirydelta`):
+#     con 80 blocchi le ore sicure sono circa 6. Il conto lo fa
+#     `hold_salda_entro` sui blocchi VERI dell'HTLC, letti da LND:
+#     finche' il nodo non sale (DA-FARE di Andrea) il sospeso si accorcia
+#     da solo, mai oltre quel che regge.
+# LA FATTURA DELL'ORDINE MUORE COME SEMPRE dopo 15 minuti, anche se la
+# bolt11 dice 24 ore: la colonna `fattura_hold` dell'ordine lo dice alla
+# pagina e alla scopa, e il giro annulla la hold di un ordine morto (chi
+# la pagasse tardi riavrebbe i sats da solo).
+# CHI SA SE E' PAGATA: per LNbits una hold ferma e' «pending». La domanda
+# va a LND (LookupInvoice) col macaroon delle cauzioni, che legge una
+# fattura per hash: senza quel macaroon la leva vale spenta. Col suo
+# macaroon si salda e si scioglie anche (settle, cancel): LNbits lo vede
+# alla prima domanda sullo stato, e la chiave admin della cassaforte
+# resta UNA, dentro paga_venditore (la sentinella di prove.py).
+# NIENTE STATO NUOVO DELL'ORDINE (regola 4): l'ordine e' 'locked' come
+# sempre; il sospeso vive nella tabella `mercatino_hold` (aperta →
+# tenuta → saldata | annullata | persa).
+try:
+    from config import MERCATINO_HOLD_ATTIVO
+except ImportError:
+    MERCATINO_HOLD_ATTIVO = False
+# le ore del sospeso dal pagamento (Andrea, 3 dic 2026: 20)
+try:
+    from config import MERCATINO_HOLD_ORE
+except ImportError:
+    MERCATINO_HOLD_ORE = 20
+HOLD_ORE_MAX = 20                 # sotto le 24 ore della bolt11 di LNbits
+HOLD_MARGINE_LNBITS_S = 2 * 3600  # si salda 2 ore prima della scadenza
+HOLD_LND_DELTA = 12               # `invoices.holdexpirydelta` di serie
+HOLD_MARGINE_BLOCCHI = 18         # piu' i nostri, per un giro saltato
+HOLD_MINUTI_BLOCCO = 7            # prudente: i blocchi a volte corrono
+HOLD_BLOCCHI_IGNOTI = 80          # se LND non dice i blocchi dell'HTLC
+_mhold_lucchetti: dict = {}
+
+
+def mercatino_hold_attivo(cassaforte: str) -> bool:
+    """La leva vale solo sulla cassaforte nodo (la SaaS non ha le hold)
+    e solo se il server puo' chiedere a LND a che punto e' una fattura
+    (il macaroon delle cauzioni)."""
+    if MERCATINO_HOLD_ATTIVO is not True or cassaforte != CASSAFORTE_NODO:
+        return False
+    macaroon = globals().get("_p2p_onchain_cauzione_macaroon")
+    return bool(macaroon and macaroon())
+
+
+def hold_salda_entro(tenuta_il: int, ore, scade_bolt11: int,
+                     htlcs: list | None) -> int:
+    """PURA: quando si salda una hold tenuta. Il piu' presto fra: le ore
+    della leva (al piu' HOLD_ORE_MAX), due ore prima che LNbits dia la
+    fattura per scaduta, e i blocchi sicuri dell'HTLC (i suoi, meno i
+    12 di LND e i nostri 18, a 7 minuti l'uno)."""
+    try:
+        ore = float(ore)
+    except (TypeError, ValueError):
+        ore = HOLD_ORE_MAX
+    ore = min(max(ore, 0.5), HOLD_ORE_MAX)
+    limiti = [int(tenuta_il + ore * 3600)]
+    if scade_bolt11:
+        limiti.append(int(scade_bolt11) - HOLD_MARGINE_LNBITS_S)
+    blocchi = []
+    for h in htlcs or []:
+        try:
+            if str(h.get("state") or "").upper() not in ("ACCEPTED", ""):
+                continue
+            b = int(h.get("expiry_height") or 0) - int(h.get("accept_height") or 0)
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if b > 0:
+            blocchi.append(b)
+    b = min(blocchi) if blocchi else HOLD_BLOCCHI_IGNOTI
+    sicuri = max(0, b - HOLD_LND_DELTA - HOLD_MARGINE_BLOCCHI)
+    limiti.append(int(tenuta_il) + sicuri * HOLD_MINUTI_BLOCCO * 60)
+    return min(limiti)
+
+
+def _mhold_kw(cassaforte: str) -> dict:
+    """Gli argomenti in piu' per `crea_invoice_escrow` di un ordine: la
+    hold solo a leva accesa, cosi' a leva spenta la chiamata resta
+    quella di sempre (e le fatture finte dei collaudi non se ne
+    accorgono)."""
+    return {"hold": True} if mercatino_hold_attivo(cassaforte) else {}
+
+
+def _mhold_registra(inv: dict, corpo: dict, preimage: bytes, sats: int) -> bool:
+    """Scrive la riga della hold appena coniata. Vero solo se LNbits ha
+    coniato DAVVERO una hold col nostro hash: un LNbits troppo vecchio
+    ignora il campo e conia una fattura normale, e allora la si tratta
+    da fattura normale (e lo si dice nel journal)."""
+    h = str(inv.get("payment_hash") or "").lower()
+    if h != corpo.get("payment_hash"):
+        print("⚠️ Pagamento in sospeso: LNbits ha coniato una fattura "
+              "normale (versione senza hold invoice?): l'ordine va come "
+              "sempre", flush=True)
+        return False
+    letta = leggi_bolt11(str(inv.get("payment_request") or ""))
+    con = db()
+    try:
+        con.execute("INSERT OR IGNORE INTO mercatino_hold(payment_hash, "
+                    "preimage, sats, stato, creata, scade_bolt11) "
+                    "VALUES(?,?,?,'aperta',?,?)",
+                    (h, preimage.hex(), int(sats), int(time.time()),
+                     int(letta["scade"]) if letta else 0))
+        con.commit()
+    finally:
+        con.close()
+    return True
+
+
+def _mhold_lega_ordine(con, inv: dict, ordine_id: int) -> None:
+    """Dopo l'INSERT (o il cambio di fattura) dell'ordine, nella stessa
+    transazione: la riga della hold sa di che ordine e', e l'ordine sa
+    se la sua fattura e' una hold (`fattura_hold`)."""
+    hold = bool(inv.get("hold"))
+    if hold:
+        con.execute("UPDATE mercatino_hold SET ordine_id=? WHERE "
+                    "payment_hash=?", (int(ordine_id),
+                                       str(inv.get("payment_hash") or "")))
+    con.execute("UPDATE ordini SET fattura_hold=? WHERE id=?",
+                (1 if hold else 0, int(ordine_id)))
+
+
+def scadenza_fattura_hold(o, scade: int) -> int:
+    """La fattura di un ordine con la hold muore come le altre, 15 minuti
+    dopo che e' nata (la nascita dell'ordine o la fattura rifatta), anche
+    se la bolt11 dice 24 ore. Gemello di `scadenzaFatturaOrdine`."""
+    if not _campo(o, "fattura_hold", 0):
+        return int(scade)
+    nata = max(int(_campo(o, "creato", 0) or 0),
+               int(_campo(o, "fattura_rinnovata_il", 0) or 0))
+    return min(int(scade), nata + INVOICE_EXPIRY)
+
+
+def _mhold_riga(h: str):
+    con = db()
+    try:
+        r = con.execute("SELECT * FROM mercatino_hold WHERE payment_hash=?",
+                        (str(h or "").lower(),)).fetchone()
+        return dict(r) if r else None
+    finally:
+        con.close()
+
+
+def _mhold_cambia(h: str, da: tuple, a: str, **campi) -> bool:
+    """Il passo di stato della hold, col CAS: vince una mano sola."""
+    sets = ", ".join(["stato=?"] + [f"{k}=?" for k in campi])
+    con = db()
+    try:
+        cur = con.execute(
+            f"UPDATE mercatino_hold SET {sets} WHERE payment_hash=? AND "
+            f"stato IN ({','.join('?' * len(da))})",
+            (a, *campi.values(), h, *da))
+        con.commit()
+        return cur.rowcount > 0
+    finally:
+        con.close()
+
+
+async def _mhold_lnd(h: str) -> dict:
+    """Quel che LND sa della hold (LookupInvoice), o {} se non risponde."""
+    if not re.fullmatch(r"[0-9a-f]{64}", str(h or "")):
+        return {}
+    chiedi = globals().get("_lnd_cauzione")
+    if not chiedi:
+        return {}
+    d, _perche = await chiedi("GET", f"/v1/invoice/{h}")
+    return d or {}
+
+
+async def _mhold_tenuta(h: str) -> bool:
+    """Il gancio di `invoice_pagata` per le hold del mercatino: vero se
+    i sats sono fermi per noi (tenuta) o gia' nostri (saldata)."""
+    riga = _mhold_riga(h)
+    if not riga:
+        return False
+    if riga["stato"] in ("tenuta", "saldata"):
+        return True
+    if riga["stato"] != "aperta":
+        return False
+    d = await _mhold_lnd(riga["payment_hash"])
+    stato = str(d.get("state") or "").upper()
+    adesso = int(time.time())
+    if stato == "ACCEPTED":
+        # il sospeso si conta da quando LND ha preso l'HTLC, non da
+        # quando ce ne siamo accorti
+        presi = []
+        for x in d.get("htlcs") or []:
+            try:
+                presi.append(int(x.get("accept_time") or 0))
+            except (TypeError, ValueError, AttributeError):
+                pass
+        presi = [t for t in presi if 0 < t <= adesso]
+        base = min(presi) if presi else adesso
+        entro = hold_salda_entro(base, MERCATINO_HOLD_ORE,
+                                 riga["scade_bolt11"], d.get("htlcs"))
+        if _mhold_cambia(h, ("aperta",), "tenuta", tenuta_il=adesso,
+                        salda_entro=entro):
+            print(f"⏳ Pagamento in sospeso {h[:12]}… (ordine "
+                  f"#{riga['ordine_id']}): si salda entro "
+                  f"{_quando_link(entro)[1]}", flush=True)
+            asyncio.create_task(_mhold_avvisa_tenuta(riga["ordine_id"], entro))
+        return True
+    if stato == "SETTLED":
+        _mhold_cambia(h, ("aperta",), "saldata", chiusa_il=adesso)
+        return True
+    if stato == "CANCELED":
+        _mhold_cambia(h, ("aperta",), "annullata", chiusa_il=adesso)
+    return False
+
+
+async def _mhold_avvisa_tenuta(ordine_id: int, entro: int) -> None:
+    """A chi compra, una volta: il pagamento e' in sospeso, e fino a
+    quando un annullo glielo rende senza commissioni."""
+    try:
+        con = db()
+        o = con.execute("SELECT compratore_id FROM ordini WHERE id=?",
+                        (int(ordine_id),)).fetchone()
+        con.close()
+        if not o:
+            return
+        giorno, ora = _quando_link(entro)
+        await notifica(o["compratore_id"],
+                       f"⏳ <b>Ordine #{int(ordine_id)}: pagamento in "
+                       f"sospeso.</b> Il wallet può mostrarlo «in attesa» "
+                       f"fino al {giorno} alle {ora}: se l'ordine si annulla "
+                       f"prima, i sats tornano da soli, senza commissioni. "
+                       f"Poi passano nel deposito di garanzia come sempre.")
+    except Exception as e:
+        print(f"⚠️ Avviso del pagamento in sospeso (ordine #{ordine_id}): "
+              f"{e}", flush=True)
+
+
+async def _mhold_lnd_scrivi(percorso: str, corpo: dict) -> tuple:
+    """Salda o scioglie la hold su LND, col macaroon delle cauzioni (le
+    sole strade che quel macaroon ha: settle e cancel). LNbits se ne
+    accorge da solo alla prima domanda sullo stato — SETTLED diventa
+    «pagata» e i sats entrano nel saldo della cassaforte, CANCELED
+    «fallita» — e cosi' la chiave admin della cassaforte resta dov'e'
+    (UNA sola, dentro paga_venditore). Torna (ok, perche'). NON ALZA."""
+    chiedi = globals().get("_lnd_cauzione")
+    if not chiedi:
+        return False, "LND non raggiungibile da qui"
+    d, perche = await chiedi("POST", f"/v2/invoices/{percorso}", corpo)
+    return d is not None, perche
+
+
+async def _mhold_lnbits_incassata(h: str) -> bool:
+    """La cassaforte ha REGISTRATO i sats (stato success)? La sola
+    domanda che conta prima di farli uscire."""
+    try:
+        cf = _chiavi_cassaforte(CASSAFORTE_NODO)
+        async with httpx.AsyncClient(timeout=15) as c:
+            r = await c.get(f"{cf.LNBITS_URL}/api/v1/payments/{h}",
+                            headers={"X-Api-Key": cf.LNBITS_INVOICE_KEY})
+        return r.status_code == 200 and bool(r.json().get("paid", False))
+    except Exception:
+        return False
+
+
+async def _mhold_persa(riga: dict, perche: str) -> None:
+    """La hold non c'e' piu' e non l'abbiamo sciolta noi: i sats sono
+    tornati a chi ha pagato con l'ordine pagato. Ai moderatori, subito."""
+    if _mhold_cambia(riga["payment_hash"], ("aperta", "tenuta", "saldando"),
+                    "persa", chiusa_il=int(time.time()), nota=perche[:120]):
+        await notifica_admin(
+            f"🚨 <b>Pagamento in sospeso perso</b> sull'ordine "
+            f"#{riga['ordine_id']} ({_fmt_sats(riga['sats'])} sats): {perche}. "
+            f"I sats sono tornati a chi ha comprato: l'ordine NON e' coperto, "
+            f"va guardato prima che chi vende spedisca.",
+            argomento="errori")
+
+
+async def _mhold_salda(h: str) -> bool:
+    """Salda la hold (la preimage a LND) e aspetta che la cassaforte
+    la registri. Vero solo a sats REGISTRATI."""
+    async with _mhold_lucchetti.setdefault(h, asyncio.Lock()):
+        riga = _mhold_riga(h)
+        if not riga:
+            return False
+        if riga["stato"] == "saldata":
+            return await _mhold_lnbits_incassata(h)
+        if riga["stato"] not in ("tenuta", "saldando"):
+            return False
+        _mhold_cambia(h, ("tenuta",), "saldando")
+        ok, perche = await _mhold_lnd_scrivi("settle", {"preimage": base64.b64encode(
+            bytes.fromhex(riga["preimage"])).decode()})
+        for _ in range(4):
+            if await _mhold_lnbits_incassata(h):
+                _mhold_cambia(h, ("saldando", "tenuta"), "saldata",
+                             chiusa_il=int(time.time()))
+                print(f"✅ Pagamento in sospeso {h[:12]}… (ordine "
+                      f"#{riga['ordine_id']}) saldato", flush=True)
+                return True
+            await asyncio.sleep(1.5)
+        stato = str((await _mhold_lnd(h)).get("state") or "").upper()
+        if stato == "SETTLED":
+            # saldata davvero: LNbits la registrera' al prossimo sguardo
+            _mhold_cambia(h, ("saldando", "tenuta"), "saldata",
+                         chiusa_il=int(time.time()))
+            return False
+        if stato == "CANCELED":
+            await _mhold_persa(riga, "LND l'ha sciolta prima del saldo")
+            return False
+        _mhold_cambia(h, ("saldando",), "tenuta")
+        print(f"⚠️ Pagamento in sospeso {h[:12]}…: saldo non riuscito "
+              f"({perche or stato or 'senza risposta'}), riprovo al giro",
+              flush=True)
+        return False
+
+
+async def _mhold_annulla(h: str) -> bool:
+    """Scioglie la hold: i sats tornano a chi ha pagato, senza fee. Vero
+    se LND dice che e' sciolta (o non era mai stata pagata)."""
+    async with _mhold_lucchetti.setdefault(h, asyncio.Lock()):
+        riga = _mhold_riga(h)
+        if not riga or riga["stato"] not in ("aperta", "tenuta"):
+            return bool(riga and riga["stato"] == "annullata")
+        _ok, perche = await _mhold_lnd_scrivi("cancel", {"payment_hash": base64.b64encode(
+            bytes.fromhex(h)).decode()})
+        stato = str((await _mhold_lnd(h)).get("state") or "").upper()
+        if stato == "CANCELED":
+            _mhold_cambia(h, ("aperta", "tenuta"), "annullata",
+                         chiusa_il=int(time.time()))
+            print(f"↩️ Pagamento in sospeso {h[:12]}… (ordine "
+                  f"#{riga['ordine_id']}) sciolto: sats tornati senza fee",
+                  flush=True)
+            return True
+        if stato == "SETTLED":
+            _mhold_cambia(h, ("aperta", "tenuta"), "saldata",
+                         chiusa_il=int(time.time()))
+        print(f"⚠️ Pagamento in sospeso {h[:12]}…: annullo non riuscito "
+              f"({perche or stato or 'senza risposta'})", flush=True)
+        return False
+
+
+async def _mhold_rimborso(o, importo: int) -> bool:
+    """Il rimborso INTEGRALE di un ordine pagato con una hold ancora
+    ferma: si scioglie la hold. Vero = i sats sono tornati a chi ha
+    comprato; falso = si passa alle strade di sempre (che prima saldano)."""
+    riga = _mhold_riga(_campo(o, "payment_hash", "") or "")
+    if not riga:
+        return False
+    if riga["stato"] == "annullata":
+        # gia' sciolta (dal giro, su un ordine morto pagato tardi): i
+        # sats sono gia' tornati, e pagarli di nuovo sarebbe un doppione
+        return True
+    if riga["stato"] not in ("aperta", "tenuta"):
+        return False
+    if int(riga["sats"]) != int(importo):
+        return False
+    return await _mhold_annulla(riga["payment_hash"])
+
+
+async def _mhold_prima_di_pagare(o) -> None:
+    """Prima che i sats di quest'ordine escano dalla cassaforte: se la
+    sua hold e' ancora ferma la si salda adesso (il sospeso finisce
+    prima, per un gesto delle parti o di un moderatore), e si esce solo
+    a sats REGISTRATI. Altrimenti LnbitsMuto: nessun sat si e' mosso, e
+    il giro dei pagamenti sospesi ci riprova."""
+    riga = _mhold_riga(_campo(o, "payment_hash", "") or "")
+    if not riga:
+        return
+    h = riga["payment_hash"]
+    if riga["stato"] == "aperta":
+        await _mhold_tenuta(h)
+        riga = _mhold_riga(h) or riga
+    if riga["stato"] in ("tenuta", "saldando"):
+        if await _mhold_salda(h):
+            return
+    elif riga["stato"] == "saldata":
+        if await _mhold_lnbits_incassata(h):
+            return
+    raise LnbitsMuto(f"pagamento in sospeso {riga['stato']}: i sats "
+                     f"dell'ordine non sono ancora nella cassaforte")
+
+
+async def giro_hold_mercatino() -> None:
+    """Il giro (ogni minuto, nel battito dei pagamenti): salda le hold
+    tenute arrivate all'ora, e scioglie quelle di un ordine morto."""
+    adesso = int(time.time())
+    con = db()
+    try:
+        da_saldare = [r["payment_hash"] for r in con.execute(
+            "SELECT payment_hash FROM mercatino_hold WHERE stato IN "
+            "('tenuta','saldando') AND salda_entro <= ? LIMIT 50", (adesso,))]
+        aperte = [dict(r) for r in con.execute(
+            "SELECT h.payment_hash, h.creata, o.stato AS ostato, "
+            "o.payment_hash AS ohash FROM mercatino_hold h LEFT JOIN ordini o "
+            "ON o.id = h.ordine_id WHERE h.stato='aperta' AND h.creata < ? "
+            "LIMIT 50", (adesso - 120,))]
+    finally:
+        con.close()
+    for h in da_saldare:
+        try:
+            await _mhold_salda(h)
+        except Exception as e:
+            print(f"⚠️ Saldo del pagamento in sospeso {h[:12]}…: {e}",
+                  flush=True)
+    for r in aperte:
+        morta = (r["ostato"] in (None, "annullato")
+                 or (r["ohash"] or "") != r["payment_hash"])
+        scaduta = r["creata"] < adesso - INVOICE_EXPIRY - 300
+        if not (morta and (r["ostato"] == "annullato" or scaduta)):
+            continue
+        try:
+            await _mhold_annulla(r["payment_hash"])
+        except Exception as e:
+            print(f"⚠️ Annullo del pagamento in sospeso "
+                  f"{r['payment_hash'][:12]}…: {e}", flush=True)
 
 
 # I quattro esiti di un pagamento in uscita (ago 2026, audit). INCERTO non
@@ -42146,6 +42626,24 @@ def _leve_stato():
                          "«cassaforte») fino a chiusura, rimborsi compresi. "
                          "False e riavvia rimanda il nuovo sul SaaS — le "
                          "righe del nodo continuano a chiudersi lì"),
+            # IL PAGAMENTO IN SOSPESO (3 dic 2026, cantiere hold-mercatino)
+            _leva("Pagamento in sospeso nel mercatino (hold invoice)",
+                  "MERCATINO_HOLD_ATTIVO",
+                  mercatino_hold_attivo(CASSAFORTE_NODO),
+                  allarme=(MERCATINO_HOLD_ATTIVO is True
+                           and not mercatino_hold_attivo(CASSAFORTE_NODO)),
+                  acceso="chi compra in Lightning paga una hold della "
+                         "cassaforte nodo: resta in sospeso fino a "
+                         f"{min(MERCATINO_HOLD_ORE, HOLD_ORE_MAX)} ore "
+                         "(meno se il CLTV del nodo non le regge); se "
+                         "l'ordine si annulla prima i sats tornano da soli "
+                         "senza fee, poi si salda e va come sempre",
+                  spento="la fattura del mercatino è quella di sempre: i "
+                         "sats entrano subito in cassaforte. Se la leva è "
+                         "True e questa riga dice spenta, manca la "
+                         "cassaforte nodo o il macaroon delle cauzioni"),
+            _leva("Ore del pagamento in sospeso", "MERCATINO_HOLD_ORE",
+                  MERCATINO_HOLD_ORE),
             _leva("Guardia della liquidità del nodo", "GUARDIA_LIQUIDITA",
                   _guardia_liquidita_attiva(),
                   spento=("nessuno guarda i canali dal server: /canali li "
@@ -48873,6 +49371,15 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
                 bolt11 = r["invoice_riscossione"]
                 if not bolt11 and u and u["ln_address"]:
                     bolt11 = await invoice_da_ln_address(u["ln_address"], importo)
+                # IL PAGAMENTO IN SOSPESO (3 dic 2026): la quota di chi
+                # vende sui sats di un ordine esce solo a hold saldata
+                _prima = globals().get("_mhold_prima_di_pagare")
+                oid_h = int(_campo(r, "ordine_id", 0) or 0)
+                if bolt11 and _prima and oid_h:
+                    o_h = con.execute("SELECT * FROM ordini WHERE id=?",
+                                      (oid_h,)).fetchone()
+                    if o_h and _campo(o_h, "fattura_hold", 0):
+                        await _prima(o_h)
             esito = (PAGATO if r["payout_stato"] == "uscito"
                      else await paga_venditore(bolt11, importo, taccuino,
                                                cassaforte=cf,
@@ -51909,7 +52416,8 @@ async def _compra_set(user: dict, d: dict) -> dict:
     cf = cassaforte_nuova()
     inv = await crea_invoice_escrow(
         totale, f"Barattolo escrow set: {primo[:25]} +{len(righe) - 1} "
-                f"({len(righe)} oggetti)", cassaforte=cf)
+                f"({len(righe)} oggetti)", cassaforte=cf,
+        **globals().get("_mhold_kw", lambda c: {})(cf))
     # Il ricontrollo che fa fede, per OGNI riga (il patto del mono:
     # da qui all'INSERT nessun await, e nessun DML prima — l'offerta
     # scaduta qui sopra committa e solleva subito). Fallita una riga,
@@ -51992,6 +52500,8 @@ async def _compra_set(user: dict, d: dict) -> dict:
          # sconto_sats — l'unico numero che comanda resta prezzo_sats
          accordo_sats_v))
     ordine_id = con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    # il pagamento in sospeso (3 dic 2026): stessa transazione, niente await
+    globals().get("_mhold_lega_ordine", lambda *a: None)(con, inv, ordine_id)
     # LA CONFERMA DELL'INDIRIZZO (13 ott 2026): un UPDATE sulla riga
     # appena nata e non una colonna in piu' nell'INSERT qui sopra —
     # trentaquattro segnaposto contati a mano sono il posto dove un
@@ -52034,6 +52544,7 @@ async def _compra_set(user: dict, d: dict) -> dict:
     # prezzo_sats resta il TOTALE, come sempre; le righe sono in piu'
     # (i totali parlano anche ai client che il set non lo conoscono)
     return {"ordine_id": ordine_id, "invoice": inv["payment_request"],
+            "fattura_hold": bool(inv.get("hold")),
             "payment_hash": inv["payment_hash"], "prezzo_sats": totale,
             # articolo_sats e' il NETTO, come nel preventivo: lordo e
             # sconto sono chiavi in piu' e si sommano da sole
@@ -54219,7 +54730,8 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     inv = await crea_invoice_escrow(
         totale, f"Barattolo escrow #{a['id']}: {a['titolo'][:40]}",
         expiry=GIROCONTO_FATTURA_SECONDI if giroconto else INVOICE_EXPIRY,
-        cassaforte=cf)
+        cassaforte=cf,
+        **({} if giroconto else globals().get("_mhold_kw", lambda c: {})(cf)))
     # Il ricontrollo che fa fede (patto mono-processo: da qui all'INSERT
     # nessun await, il blocco e' atomico). Durante l'attesa della
     # invoice un altro pagamento puo' aver preso l'ultimo pezzo, o il
@@ -54331,6 +54843,8 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
          cod_nome, cod_id if chi_sc else 0,
          risposte, int(time.time()) if risposte else 0))
     ordine_id = con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    # il pagamento in sospeso (3 dic 2026): stessa transazione, niente await
+    globals().get("_mhold_lega_ordine", lambda *a: None)(con, inv, ordine_id)
     # LA CONFERMA DELL'INDIRIZZO (13 ott 2026): un UPDATE sulla riga
     # appena nata e non una colonna in piu' nell'INSERT qui sopra —
     # trentaquattro segnaposto contati a mano sono il posto dove un
@@ -54361,6 +54875,7 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # prezzo_sats resta il TOTALE (i client di ieri leggono quello);
     # le quote scomposte sono in piu', per il conto in chiaro.
     return await _avviso_importo_grosso({"ordine_id": ordine_id, "invoice": inv["payment_request"],
+            "fattura_hold": bool(inv.get("hold")),
             "payment_hash": inv["payment_hash"], "prezzo_sats": totale,
             # articolo_sats e' il NETTO dall'ago 2026, come nel set e
             # nel preventivo: lordo e sconto sono chiavi in piu' e si
@@ -54666,7 +55181,8 @@ async def nuova_fattura_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
     # una fattura — e si legge PRIMA del conio, mai fra il conio e il CAS
     conto = await _conto_fattura_letto(o)
     adesso = int(time.time())
-    scade = scadenza_fattura_ordine(o["invoice"], o["creato"])
+    scade = globals().get("scadenza_fattura_hold", lambda o, x: x)(
+        o, scadenza_fattura_ordine(o["invoice"], o["creato"]))
     if o["invoice"] and scade > adesso:
         return {"ordine_id": ordine_id, "invoice": o["invoice"],
                 "scade_il": scade, "prezzo_sats": o["prezzo_sats"],
@@ -54718,7 +55234,9 @@ async def nuova_fattura_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
     cf = cassaforte_nuova()
     try:
         inv = await crea_invoice_escrow(o["prezzo_sats"], memo,
-                                        cassaforte=cf)
+                                        cassaforte=cf,
+                                        **globals().get("_mhold_kw",
+                                                        lambda c: {})(cf))
     except Exception as e:
         print(f"⚠️ Fattura nuova per l'ordine #{ordine_id} non coniata: {e}")
         raise HTTPException(503, "Non riesco a creare la fattura adesso: "
@@ -54734,17 +55252,20 @@ async def nuova_fattura_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
         "AND COALESCE(fattura_rinnovata_il, 0)=0",
         (inv["payment_request"], inv["payment_hash"], cf,
          adesso, adesso, adesso, ordine_id, o["payment_hash"]))
+    if cur.rowcount:
+        globals().get("_mhold_lega_ordine", lambda *a: None)(con, inv, ordine_id)
     con.commit()
     if cur.rowcount == 0:
         # qualcuno e' passato prima: un secondo tocco (e allora la sua
         # fattura e' viva e si ripresenta quella), il saldo, o
         # l'orologio che ha messo la lapide. La fattura appena coniata
         # non entra da nessuna parte e muore da sola.
-        r = con.execute("SELECT stato, invoice, creato, prezzo_sats "
-                        "FROM ordini WHERE id=?", (ordine_id,)).fetchone()
+        r = con.execute("SELECT * FROM ordini WHERE id=?",
+                        (ordine_id,)).fetchone()
         con.close()
         if r and r["stato"] == "creato" and r["invoice"]:
-            scade = scadenza_fattura_ordine(r["invoice"], r["creato"])
+            scade = globals().get("scadenza_fattura_hold", lambda o, x: x)(
+                r, scadenza_fattura_ordine(r["invoice"], r["creato"]))
             if scade > adesso:
                 return {"ordine_id": ordine_id, "invoice": r["invoice"],
                         "scade_il": scade, "prezzo_sats": r["prezzo_sats"],
@@ -54762,8 +55283,11 @@ async def nuova_fattura_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
     print(f"⚡ Ordine #{ordine_id}: fattura rigenerata "
           f"({_fmt_sats(o['prezzo_sats'])} sats, cassaforte {cf})")
     return {"ordine_id": ordine_id, "invoice": inv["payment_request"],
-            "scade_il": scadenza_fattura_ordine(inv["payment_request"],
-                                                adesso),
+            "scade_il": globals().get("scadenza_fattura_hold",
+                                      lambda o, x: x)(
+                {"fattura_hold": 1 if inv.get("hold") else 0,
+                 "creato": adesso},
+                scadenza_fattura_ordine(inv["payment_request"], adesso)),
             "prezzo_sats": o["prezzo_sats"], "nuova": True, "conto": conto}
 
 
@@ -102294,6 +102818,11 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
                 bolt11 = o["invoice_venditore"]
                 if not bolt11 and v and v["ln_address"] and not aspetta_onchain:
                     bolt11 = await invoice_da_ln_address(v["ln_address"], netto)
+                # IL PAGAMENTO IN SOSPESO (3 dic 2026): prima di pagare,
+                # la hold ancora ferma si salda (LnbitsMuto se non va)
+                _prima = globals().get("_mhold_prima_di_pagare")
+                if bolt11 and _prima:
+                    await _prima(o)
             esito = (PAGATO if o["payout_stato"] == "uscito" or oc
                      else await paga_venditore(bolt11, netto, taccuino,
                                                cassaforte=_cassaforte_uscita(o),
@@ -103003,13 +103532,30 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
         bolt11 = ""
         taccuino = {"etichetta": f"Rimborso al compratore sull'ordine "
                                  f"#{ordine_id}"}
+        # IL PAGAMENTO IN SOSPESO (3 dic 2026): se i sats sono ancora
+        # fermi in una hold, il rimborso integrale e' sciogliere la hold —
+        # tornano da soli, senza fee e senza un recapito. Dai globali: i
+        # banchi di prove.py montano questa funzione senza il resto.
+        sciolta = False
+        _sciogli = globals().get("_mhold_rimborso")
+        if (_sciogli and o["payout_stato"] != "uscito" and not oc
+                and not spese_rese):
+            try:
+                sciolta = await _sciogli(o, importo)
+            except Exception as e:
+                print(f"⚠️ Rimborso dal sospeso, ordine #{ordine_id}: {e}")
+        if sciolta:
+            taccuino["sospeso"] = True
         try:
-            if o["payout_stato"] != "uscito" and not oc:
+            if o["payout_stato"] != "uscito" and not oc and not sciolta:
                 bolt11 = o["invoice_rimborso"]
                 if not bolt11 and c_utente and c_utente["ln_address"]:
                     bolt11 = await invoice_da_ln_address(c_utente["ln_address"],
                                                          importo)
-            esito = (PAGATO if o["payout_stato"] == "uscito" or oc
+                _prima = globals().get("_mhold_prima_di_pagare")
+                if bolt11 and _prima:
+                    await _prima(o)
+            esito = (PAGATO if o["payout_stato"] == "uscito" or oc or sciolta
                      else await paga_venditore(bolt11, importo, taccuino,
                                                cassaforte=_cassaforte_uscita(o),
                                                riga=("ordini", ordine_id,
@@ -105776,8 +106322,10 @@ async def controlla_abbandonati():
     # fatture di serie (15 minuti) a questo punto sono gia' morte, quindi
     # per loro non cambia niente; una bolt11 illeggibile segue la strada
     # di sempre.
+    # IL PAGAMENTO IN SOSPESO (3 dic 2026): la bolt11 di una hold dice 24
+    # ore, ma la fattura dell'ordine muore dopo 15 minuti come le altre
     ordini = [o for o in ordini
-              if not (o.get("invoice")
+              if not (o.get("invoice") and not o.get("fattura_hold")
                       and (vita_fattura(o["invoice"]) or 0) > 0)]
     rilanci = [dict(r) for r in con.execute(
         "SELECT * FROM rilanci WHERE stato='creato' AND payment_hash != '' "
@@ -116932,6 +117480,12 @@ async def orologio():
             await controlla_abbandonati()
         except Exception as e:
             print(f"⚠️ Ultimo sguardo sugli abbandonati saltato: {e}")
+        try:
+            # il pagamento in sospeso del mercatino (3 dic 2026): le hold
+            # all'ora si saldano, quelle di un ordine morto si sciolgono
+            await giro_hold_mercatino()
+        except Exception as e:
+            print(f"⚠️ Giro dei pagamenti in sospeso saltato: {e}")
         try:
             await sollecita_rimborsi_puntate()
         except Exception as e:

@@ -153,6 +153,14 @@ LNBITS_NODO_INVOICE_KEY = "INCOLLA_QUI_LA_INVOICE_KEY_DEL_NODO"
 LNBITS_NODO_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY_DEL_NODO"  # SEGRETA!
 CASSAFORTE_NUOVA = False    # True = i nuovi ordini nascono sul nodo
 
+# IL PAGAMENTO IN SOSPESO DEL MERCATINO (3 dic 2026): con True la fattura
+# Lightning di un ordine e' una hold della cassaforte nodo, ferma fino a
+# MERCATINO_HOLD_ORE (al piu' 20) e sciolta senza fee se l'ordine si
+# annulla prima. Vuole la cassaforte nodo e LND_PONTE_MACAROON_CAUZIONE.
+# Vedi docs/CANTIERI.md, «Il pagamento in sospeso del mercatino».
+MERCATINO_HOLD_ATTIVO = False
+MERCATINO_HOLD_ORE = 20
+
 # IL GUARDIANO DEL PONTE (set 2026): con le tre righe del nodo presenti,
 # ogni minuto il server bussa a LND attraverso il ponte (lnd-ponte,
 # 127.0.0.1:18080). Dopo due minuti di silenzio riavvia la strada in
