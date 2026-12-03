@@ -127311,7 +127311,9 @@ function renderContatta(){
   const cosa = '<button type="button" class="contatta-cosa" onclick="contattaVaiAllaCosa()"><small>'
     + (v.tipo === 'richiesta' ? '🙋 Cerco' : 'Annuncio') + '</small><b>' + esc(v.titolo || '') + '</b><span class="fr">›</span></button>';
   const chi = (v.altro && v.altro.nome !== undefined && typeof cardParte === 'function')
-    ? cardParte(v.altro, 'a ' + esc(contattaNome(v)), {link: true, porta: true,
+    /* SENZA I TONDI (3 dic 2026, Andrea): qui si parla nella chat;
+       Telegram e Nostr stanno nel negozio, che il tocco apre */
+    ? cardParte(Object.assign({}, v.altro, {telegram: '', npub: ''}), 'a ' + esc(contattaNome(v)), {porta: true,
         volto: {nome: v.altro.nome, avatar: v.altro.avatar, negozio: v.altro.negozio}}) : '';
   const o = chatScRigaP2P(contattaAperta);
   const chat = sa.chiusa

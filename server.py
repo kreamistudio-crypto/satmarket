@@ -3349,6 +3349,7 @@ FRENI = {
     "wallet_cassetta": (30, 3600),    # la cassetta della Mini App: chiave, busta, ritiro (19 nov 2026)
     "sessioni_attive": (30, 3600),    # chiudere una sessione da «Sessioni attive» (20 nov 2026)
     "wallet_numero": (120, 3600),     # il numero di un cambio, per persona
+    "contatta": (60, 3600),           # «💬 Contatta»: aprire una conversazione (3 dic 2026)
     "onchain_indirizzo": (20, 3600),  # un indirizzo di prova fra due ammessi, per persona
     # la tappa 3 (23 ott 2026): il «controlla adesso» chiede a mempool,
     # e una proposta firmata e' un PSBT da leggere con embit
@@ -79376,6 +79377,17 @@ CONTATTA_TIPI = ("annuncio", "richiesta")
 CONTATTA_GIORNI = 30
 CONTATTA_NUOVI_GIORNO = 10
 CONTATTA_BOTTONE = "💬 Apri il messaggio"
+# QUANTI AVVISI DI «💬 CONTATTA» RICEVE UNA PERSONA IN UN GIORNO (3 dic
+# 2026, dalla revisione della promozione): ogni conversazione ne manda al
+# piu' uno finche' non si legge, ma le conversazioni possono essere
+# tante. Oltre il tetto niente bot ne' DM: i messaggi restano nell'app,
+# col numerino su «Ordini»
+CONTATTA_AVVISI_GIORNO = 20
+# LA FORMA IN SQL (3 dic 2026, dalla revisione della promozione): `c`
+# seguita da SOLE cifre. `GLOB 'c[1-9]*'` da solo prendeva anche gli id
+# Mostro (UUID) che cominciano con «c» e una cifra — circa tre scambi
+# P2P su cento — e la rete dei trenta giorni li saltava per sempre
+SQL_CHAT_CONTATTA = "(ordine GLOB 'c[1-9]*' AND ordine NOT GLOB 'c*[^0-9]*')"
 
 
 def _chat_chiavi_dal_server(ordine) -> bool:
@@ -80237,6 +80249,12 @@ async def _chat_p2p_avvisa(ordine: str, giro: int, altro: int, n: int,
                                             tipo_contatta)
         finally:
             cc.close()
+        if a_chi and contatta and not _secchio_passa(
+                f"contatta_avvisi:{a_chi}", CONTATTA_AVVISI_GIORNO, 86400, time.time()):
+            j = _chat_nel_journal(ordine)
+            print(f"💬 {j['etichetta']}: nuovo messaggio {j['su']}, avviso a {a_chi} "
+                  f"saltato (gia' {CONTATTA_AVVISI_GIORNO} oggi)", flush=True)
+            return
         if not a_chi:
             if testo == "guarda" and not dopo:
                 t = asyncio.create_task(_chat_p2p_avvisa(
@@ -80299,7 +80317,7 @@ def _chat_p2p_spazza(ordine: str = "", mercatino: bool = False, conti: dict = No
         elif mercatino:
             # ...e le conversazioni di «💬 Contatta» (3 dic 2026), che
             # vivono col mercatino e non col P2P
-            dove, arg = " WHERE (ordine GLOB 'm[1-9]*' OR ordine GLOB 'c[1-9]*')", ()
+            dove, arg = " WHERE (ordine GLOB 'm[1-9]*' OR " + SQL_CHAT_CONTATTA + ")", ()
         else:
             dove, arg = "", ()
         # (20 ott 2026) anche i lucchetti BRUCIATI per un ordine e le
@@ -80350,9 +80368,9 @@ def _chat_p2p_spazza(ordine: str = "", mercatino: bool = False, conti: dict = No
             # trenta giorni contano dall'ULTIMO messaggio, e a dirlo e' il
             # giudice — qui se ne andrebbero i saluti di una chat viva
             cc.execute("DELETE FROM buste WHERE quando<? AND NOT (ordine GLOB 'm[1-9]*') "
-                       "AND NOT (ordine GLOB 'c[1-9]*')", (adesso - P2P_CHAT_VITA_MAX_S,))
+                       "AND NOT " + SQL_CHAT_CONTATTA, (adesso - P2P_CHAT_VITA_MAX_S,))
             cc.execute("DELETE FROM allegati WHERE quando<? AND NOT (ordine GLOB 'm[1-9]*') "
-                       "AND NOT (ordine GLOB 'c[1-9]*')", (adesso - P2P_CHAT_VITA_MAX_S,))
+                       "AND NOT " + SQL_CHAT_CONTATTA, (adesso - P2P_CHAT_VITA_MAX_S,))
         cc.commit()
         # lo spazio delle pagine liberate torna al disco (vedi
         # `_chat_vuoto_incrementale`); il `fetchall` e' quel che lo fa
@@ -80652,6 +80670,11 @@ async def chat_chiama_p2p(req: Request, x_tg_init_data: str = Header(""),
         return JSONResponse({"ok": True, "gia": esito == "gia", "serve": esito != "ha_chiave"},
                             headers={"Cache-Control": "no-store"})
     if FORMA_CHAT_CONTATTA.fullmatch(ordine):
+        # lo stesso tetto per destinatario degli avvisi dei messaggi
+        if not _secchio_passa(f"contatta_avvisi:{st['altro']}", CONTATTA_AVVISI_GIORNO,
+                              86400, time.time()):
+            return JSONResponse({"ok": True, "gia": True, "serve": True},
+                                headers={"Cache-Control": "no-store"})
         bottone = (CONTATTA_BOTTONE, f"{URL_PUBBLICO}/?contatta={int(ordine[1:])}")
     elif FORMA_CHAT_ONCHAIN.fullmatch(ordine):
         bottone = (P2P_ONCHAIN_BOTTONE, f"{LINK_LIBRO_P2P}?scambio={ordine}&chat=1")
@@ -81060,6 +81083,15 @@ def _contatta_apri(con, io: int, tipo: str, cosa: int, adesso: int) -> tuple:
     return (200, {"id": int(cid), "nuova": True})
 
 
+def _contatta_volto(volto) -> dict:
+    """IL VOLTO DELL'ALTRA PERSONA, SENZA I SUOI CONTATTI (3 dic 2026,
+    Andrea: «nella chat non mettiamo l'username di Telegram […] Il
+    bottone Telegram risulterà solamente chi visita il suo negozio»).
+    Nome, faccia, reputazione e il negozio (il tocco lo apre: li' ci
+    sono i suoi canali); via `telegram` e `npub`. PURA."""
+    return {k: v for k, v in dict(volto or {}).items() if k not in ("telegram", "npub")}
+
+
 def _contatta_elenco(con, io: int, adesso: int) -> list:
     """LE MIE CONVERSAZIONI VIVE, per «💬 Messaggi» e per il conto
     sull'annuncio (3 dic 2026). Pura sulla connessione. Quelle dove
@@ -81083,7 +81115,7 @@ def _contatta_elenco(con, io: int, adesso: int) -> list:
         voci.append({"ordine": f"c{int(r['id'])}", "tipo": r["tipo"], "cosa": int(r["cosa"]),
                      "titolo": " ".join(str(r["titolo"] or "").split())[:120],
                      "mia": mia, "ultimo": int(r["ultimo"]), "messaggi": int(r["messaggi"]),
-                     "altro": volti.get(altro) or {}})
+                     "altro": _contatta_volto(volti.get(altro))})
     return voci
 
 
@@ -81097,6 +81129,7 @@ async def contatta_apri(req: Request, x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not CONTATTA_ATTIVO:
         raise HTTPException(404, "Non disponibile")
+    _frena("contatta", user["id"])
     d = await leggi_json(req)
     tipo = str((d or {}).get("tipo") or "")
     try:

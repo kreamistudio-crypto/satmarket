@@ -160674,7 +160674,10 @@ def prove_freni():
            # riviste al «Partecipo» nel loro secchio (20)
            "estrazione_biglietto": (20, 3600),
            "estrazione_biglietto_guarda": (800, 3600),
-           "estrazione_biglietto_rivedi": (20, 3600)}, F)
+           "estrazione_biglietto_rivedi": (20, 3600),
+           # «💬 Contatta» (3 dic 2026): aprire una conversazione, per
+           # persona (le nuove sono gia' 10 al giorno nel database)
+           "contatta": (60, 3600)}, F)
     prova("...e cinque ordini «creato» vivi per compratore", 5, amb["MAX_ORDINI_CREATO"])
 
     # --- il secchio, con l'orologio di cartone ----------------------------
@@ -201604,7 +201607,7 @@ def prove_allegati_chat():
            # (16 ott 2026, chat-mercatino) la rete non tocca gli ordini del mercatino
            # (3 dic 2026, contatta) ...né le conversazioni di «💬 Contatta»
            ('"DELETE FROM allegati WHERE quando<? AND NOT (ordine GLOB \'m[1-9]*\') "\n'
-            '                       "AND NOT (ordine GLOB \'c[1-9]*\')"') in spazza,
+            '                       "AND NOT " + SQL_CHAT_CONTATTA') in spazza,
            "UNION SELECT ordine FROM allegati" in spazza))
     prova("...e il ritiro della chat butta quelli di un giro di prima", True,
           'cc.execute("DELETE FROM allegati WHERE ordine=? AND giro<>?", (ordine, st["giro"]))'
@@ -205398,7 +205401,8 @@ def prove_chat_mercatino():
     postino = codice(src[i_p:src.index("# ═══ IL CONTROLLO DELLA FATTURA PRIMA DEL COORDINATORE", i_p)])
     prova("...nessuna riga del journal della chat dice piu' «scambio {ordine[:8]}» a mano: tutte dal giudice",
           # (17 nov 2026, chat-onchain) sette: anche «vuole scriverti» passa dal giudice
-          ([], 7), ([r.strip()[:60] for r in postino.split("\n")
+          # (3 dic 2026, contatta) otto: l'avviso saltato oltre il tetto per destinatario
+          ([], 8), ([r.strip()[:60] for r in postino.split("\n")
                      if "print(" in r and "scambio {ordine[:8]}" in r],
                     postino.count("j = _chat_nel_journal(ordine)")))
     # 2. I TESTI DEI TETTI: «in questo ordine» / «in questo scambio»
@@ -206093,6 +206097,9 @@ def prove_chat_dalla_notifica():
              "_parti_chat": lambda con, o: {"giro": 0, "vivo": o == "m2"},
              "P2P_CHAT_VITA_MAX_S": 30 * 86400, "FORMA_CHAT_MERCATINO": amb["FORMA_CHAT_MERCATINO"],
              "FORMA_CHAT_CONTATTA": amb["FORMA_CHAT_CONTATTA"]}
+    # (3 dic 2026) la forma di Contatta in SQL, la riga vera
+    _i = src.index("\nSQL_CHAT_CONTATTA = ") + 1
+    exec(src[_i:src.index("\n", _i)], amb_s)
     exec(_senza_prosa(pezzo("_chat_p2p_spazza")), amb_s)
     amb_s["_chat_p2p_spazza"](mercatino=True)
     prova("LA SCOPA: via i lucchetti bruciati e le chiamate degli ordini conclusi; quelli in scorta e quelli "
@@ -209648,7 +209655,7 @@ def prove_contatta():
     # ---- 2. I GIUDICI, su un database gemello
     for nome in ("_contatta_cosa_viva", "_parti_contatta", "_contatta_spazza",
                  "_contatta_dopo_messaggio", "_contatta_cosa", "_contatta_apri",
-                 "_contatta_elenco", "_contatta_avviso_testo"):
+                 "_contatta_volto", "_contatta_elenco", "_contatta_avviso_testo"):
         exec(pezzo(nome), amb)
     amb["_volti_persone"] = lambda con, ids, adesso: {
         i: {"nome": "Persona %d" % i} for i in ids}
@@ -209817,6 +209824,46 @@ console.log(JSON.stringify(R));""")
           ("Non pagare mai fuori da Barattolo: chi te lo chiede può essere una truffa." in mini,
            "Ti chiede di spostarti altrove: fuori da Barattolo il deposito di garanzia non ti protegge"
            in mini))
+    # ---- 5. LA FORMA IN SQL (3 dic 2026, dalla revisione della promozione):
+    # `GLOB 'c[1-9]*'` da solo prendeva gli scambi Mostro col UUID che
+    # comincia per «c» e una cifra (circa 3 su 100)
+    m = _re.search(r'\nSQL_CHAT_CONTATTA = (".*")\n', srv)
+    sql_c = eval(m.group(1)) if m else "(1=0)"
+    cg = sqlite3.connect(":memory:")
+    cg.execute("CREATE TABLE buste(ordine TEXT)")
+    prove_id = ["c1", "c123456789012", "c4a70000-1b2c-4d5e-8f90-123456789abc",
+                "c9e1f2a3-0000-4000-8000-000000000000", "c1x", "m12", "bar-onchain-00000000000000aa",
+                "4c1a0000-0000-4000-8000-000000000000"]
+    cg.executemany("INSERT INTO buste VALUES(?)", [(x,) for x in prove_id])
+    prova("in SQL la forma di Contatta prende SOLO «c» e cifre, mai un UUID di Mostro",
+          ["c1", "c123456789012"],
+          [r[0] for r in cg.execute("SELECT ordine FROM buste WHERE " + sql_c + " ORDER BY rowid")])
+    prova("...e coincide con FORMA_CHAT_CONTATTA su tutti gli esempi",
+          [bool(forma.fullmatch(x)) for x in prove_id],
+          [bool(cg.execute("SELECT " + sql_c.replace("ordine", "?") + "", (x, x)).fetchone()[0])
+           for x in prove_id])
+    _sp = pezzo("_chat_p2p_spazza")
+    prova("...la scopa la usa nei tre punti, e il GLOB nudo non c'e' piu'",
+          (3, False), (_sp.count("SQL_CHAT_CONTATTA"), "GLOB 'c[1-9]*')" in _sp))
+
+    # ---- 6. NIENTE CONTATTI NELLA CHAT (3 dic 2026, Andrea: «Il bottone
+    # Telegram risulterà solamente chi visita il suo negozio»)
+    prova("il volto dell'altra persona arriva senza Telegram e senza npub, col negozio",
+          {"nome": "Ada", "negozio": "ada", "avatar": ""},
+          amb["_contatta_volto"]({"nome": "Ada", "negozio": "ada", "avatar": "",
+                                  "telegram": "ada_tg", "npub": "npub1xyz"}))
+    prova("...e la lista lo usa", True, "_contatta_volto(volti.get(altro))" in pezzo("_contatta_elenco"))
+    _rc = _fn_js(mini, "function renderContatta(){")
+    prova("...e la card nella chat non ha i tondi (niente «link», contatti svuotati)",
+          (False, True), ("link: true" in _rc, "{telegram: '', npub: ''}" in _rc))
+
+    # ---- 7. I FRENI: la rotta, e gli avvisi per destinatario
+    prova("la rotta di apertura ha il suo freno, e gli avvisi un tetto per chi li riceve",
+          (True, True, True),
+          ('_frena("contatta", user["id"])' in pezzo("contatta_apri"),
+           "if a_chi and contatta and not _secchio_passa(\n"
+           '                f"contatta_avvisi:{a_chi}", CONTATTA_AVVISI_GIORNO' in pezzo("_chat_p2p_avvisa"),
+           "contatta_avvisi:{st['altro']}" in pezzo("chat_chiama_p2p")))
     prova("le tabelle di Contatta nella cancellazione dell'account", True,
           '("contatti", "chi"), ("contatti", "padrone")' in srv)
 
