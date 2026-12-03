@@ -39285,7 +39285,12 @@ mai il kind 0 di nessuno: regola ferrea 2).
   annuncio attivo; in revisione la riga si scrive, l'avviso no). Si
   compra col deposito di garanzia: niente stati nuovi. Rotte:
   `GET/POST /api/richieste`, `POST /api/richieste/{id}/chiudi`,
-  `POST /api/me/richieste-muto`; la porta la dice `/api/me` (`richieste`,
+  `POST /api/me/richieste-muto`; dal 3 dic 2026 la bacheca porta su
+  ogni richiesta DEGLI ALTRI il volto di chi cerca (`chi`, da
+  `_volti_persone`, in una query; QUI CON `telegram` e `npub` dentro,
+  perché qui non ci sono altri campi-canale: lo username e la npub
+  PROVATA sono quelli che la persona mostra già sui suoi annunci), che
+  il client disegna sotto «Offri» con `cardParte` (`cercoChiCerca`); la porta la dice `/api/me` (`richieste`,
   da `richieste_per`). Filtri: `termine_vietato` e, se accesa,
   `moderazione_ai`. Leve: `RICHIESTE` (accesa di serie),
   `RICHIESTE_SOLO_MODERATORI` (False: aperta a tutti da subito per

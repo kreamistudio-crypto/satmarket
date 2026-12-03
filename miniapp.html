@@ -1975,6 +1975,7 @@
   .cerco-card.cerco-mira{border-color:var(--sats);
     box-shadow:0 0 0 2px var(--sats)}
   .cerco-testa{display:flex;gap:10px;align-items:flex-start}
+  .cerco-chi{margin-top:10px}
   .cerco-testa .cat-ico{flex:0 0 auto}
   .cerco-budget{font-size:14px;color:var(--sats);font-weight:700;margin-top:3px}
   .cerco-offerta{display:flex;justify-content:space-between;gap:10px;
@@ -46113,13 +46114,31 @@ function cardRichiesta(r){
       `<button type="button" class="cerco-offerta" onclick="openDetail(${Number(a.id)})"><span>${esc(a.titolo)}</span><b class="mono">${fmt(a.prezzo_sats)}</b></button>`).join('');
     piede = `${ann}<button class="btn ghost mini" style="margin-top:10px" onclick="chiudiRichiesta(${Number(r.id)})">Chiudi la richiesta</button>`;
   } else {
-    piede = `<button class="btn orange" style="margin-top:12px;width:100%" onclick="offriPerRichiesta(${Number(r.id)})">Offri</button>`;
+    piede = `<button class="btn orange" style="margin-top:12px;width:100%" onclick="offriPerRichiesta(${Number(r.id)})">Offri</button>`
+      + cercoChiCerca(r.chi);
   }
   return `<div class="cerco-card${cercoMira === Number(r.id) ? ' cerco-mira' : ''}" id="cercoRich${Number(r.id)}">
       <div class="cerco-testa">${icoCategoria(r.categoria)}<div><b>${esc(r.testo)}</b>${budget}
         <div class="hint" style="margin:2px 0 0">${esc(r.categoria)} · ${esc(cercoScade(r.scade))}${conto}</div></div></div>
       ${piede}
     </div>`;
+}
+/* CHI CERCA, SOTTO «OFFRI» (3 dic 2026, Andrea: «Aggiungi la
+   possibilità di contattare… metti la foto… si apre la pagina su
+   Telegram o su Nostr»; variante A scelta sulle anteprime, fra la card
+   e un tasto «💬 Contatta»). E' la card dell'altra parte di un ordine
+   (`cardParte`): foto e nome che aprono il suo negozio, i tondi
+   Telegram e Nostr solo dove la persona ha quei canali (la fabbrica
+   `tondiVenditore` li filtra) e il tondo del link al negozio. Nessuna
+   scritta nuova: i nomi dei tondi sono quelli di sempre. Il volto lo
+   manda il server (`chi`) solo sulle richieste degli altri; senza,
+   niente card (mai un riquadro vuoto). */
+function cercoChiCerca(chi){
+  if (!chi || typeof chi !== 'object' || typeof cardParte !== 'function') return '';
+  const primo = chi.nome ? String(chi.nome).split(' ')[0] : '';
+  return '<div class="cerco-chi">' + cardParte(chi, primo ? 'a ' + esc(primo) : 'a chi cerca', {
+    link: true, porta: true,
+    volto: {nome: chi.nome, avatar: chi.avatar, negozio: chi.negozio}}) + '</div>';
 }
 /* L'INVITO A PROCURARSELO (30 nov 2026, idea e testo di Andrea): chi
    guarda le richieste degli altri pensa «io non ce l'ho» e passa oltre.

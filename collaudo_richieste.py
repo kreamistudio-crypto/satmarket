@@ -284,6 +284,21 @@ def main():
     b2 = lista(VENDITORI[0])
     prova("chi vende vede la richiesta, senza la lista delle offerte", (False, False),
           next(((v["mia"], "annunci" in v) for v in b2["richieste"] if v["id"] == rid), None))
+    # (3 dic 2026, Andrea: «possibilità di contattare… la foto») il volto
+    # di chi cerca: sulle richieste degli altri si', sulle proprie no; i
+    # canali sono quelli che mostra sui suoi annunci (username se c'e')
+    con = S.db()
+    con.execute("UPDATE utenti SET username='cerca_tg' WHERE tg_id=?", (CERCA,))
+    con.commit()
+    con.close()
+    b2 = lista(VENDITORI[0])
+    v2 = next((v for v in b2["richieste"] if v["id"] == rid), {})
+    chi = v2.get("chi") or {}
+    prova("chi vende vede il volto di chi cerca: nome, negozio, Telegram",
+          (f"U{CERCA}", f"neg{CERCA}", "cerca_tg", ""),
+          (chi.get("nome"), chi.get("negozio"), chi.get("telegram"), chi.get("npub")))
+    prova("...e chi cerca, sulle sue, non vede se stesso", [False, False, False],
+          ["chi" in v for v in lista(CERCA)["richieste"] if v["mia"]])
 
     print("\n[6) l'offerta]")
     aid = righe("SELECT id FROM annunci WHERE venditore_id=?", VENDITORI[0])[0][0]

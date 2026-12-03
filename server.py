@@ -69670,6 +69670,21 @@ async def lista_richieste(x_tg_init_data: str = Header(""),
                     "WHERE o.richiesta_id=? AND a.stato='attivo' "
                     "ORDER BY o.creato DESC", (r["id"],)).fetchall()]
         voci.append(v)
+    # IL VOLTO DI CHI CERCA (3 dic 2026, Andrea: «Aggiungi la possibilità
+    # di contattare… metti la foto… su Telegram o su Nostr», variante A
+    # scelta sulle anteprime): sotto «Offri» la card dell'altra parte,
+    # dallo stesso costruttore della pagina di un ordine e di uno scambio
+    # P2P (`_volti_persone`), in UNA query per tutta la bacheca. Solo
+    # sulle richieste degli ALTRI: la propria non ha nessuno da
+    # contattare. I canali sono quelli che la persona mostra gia' sui
+    # suoi annunci e nei post «🙋 Cerco su Barattolo» dei canali: lo
+    # username Telegram se c'e', la npub solo se PROVATA. Niente di piu'.
+    volti = _volti_persone(con, sorted(
+        {r["tg_id"] for r in righe if r["tg_id"] != user["id"]}),
+        int(time.time()))
+    for r, v in zip(righe, voci):
+        if not v["mia"] and volti.get(r["tg_id"]):
+            v["chi"] = volti[r["tg_id"]]
     muto = bool(con.execute("SELECT 1 FROM richieste_muti WHERE tg_id=?",
                             (user["id"],)).fetchone())
     con.close()

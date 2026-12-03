@@ -1162,3 +1162,9 @@ frase: Quando il bot ti avvisa che qualcuno cerca una cosa, il tasto «Offri» o
 dove: l'avviso «🙋 Qualcuno cerca…» del bot → «Offri».
 leva: nessuna
 pubblico: no
+
+## 2026-12-03 · cerco-contatta
+frase: In «Cerco», sotto «Offri» di ogni richiesta ora vedi chi la cerca: foto e nome (toccali per aprire il suo negozio) e i tondi per scrivergli su Telegram o su Nostr, prima di fare l'offerta.
+dove: Esplora → «Cerco» → «Cercano», sotto «Offri» di ogni richiesta.
+leva: RICHIESTE
+pubblico: sì

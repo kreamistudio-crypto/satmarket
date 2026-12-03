@@ -66019,9 +66019,10 @@ def prove_feedback_tre_e_tondi():
           "card dell'altra parte",
           ["renderNegozio", "renderProfilo", "cardParte", "cardParte"],
           chiamanti("tondiVenditore"))
+    # (3 dic 2026, cerco-contatta) e la richiesta di Cerco, sotto «Offri»
     prova("censimento: la card dell'altra parte la chiamano il P2P (Lightning e, dal 17 nov 2026, "
-          "on-chain) e l'ordine",
-          ["cardParteOrdine", "controparteOcP2P", "profiloControparteP2P"],
+          "on-chain), l'ordine e Cerco",
+          ["cardParteOrdine", "cercoChiCerca", "controparteOcP2P", "profiloControparteP2P"],
           chiamanti("cardParte"))
     # ...e le due condivisioni del negozio partono SOLO dai tondi: fuori
     # dalla definizione, il nome si trova una volta, nel catalogo dei
@@ -209903,6 +209904,7 @@ def prove_richieste():
           "const icoCategoria = c => '[' + c + ']';\n"
           "const fmtEur = e => e.toFixed(2).replace('.', ',');\n"
           "let cercoMira = 8;\n"
+          "const cardParte = (c, chi, o) => '[CP ' + c.nome + '|' + chi + '|' + o.link + o.porta + '|' + o.volto.negozio + ']';\n"
           + pezzo_js(mini, "function cercoLeggiBudget(") + "\n"
           + mini[i:f] +
           "\nconst ora = Math.floor(Date.now()/1000), f = {};\n"
@@ -209921,6 +209923,13 @@ def prove_richieste():
           "f.satsCambio = cardRichiesta({id: 8, testo: 'bici', categoria: 'Libri',"
           " budget_sats: 50000, scade: ora + 3*86400, mia: false});\n"
           "eurPerSat = 0;\n"
+          "const CHI = {nome: 'Marco Rossi', avatar: '', negozio: 'ab12', telegram: 'marco'};\n"
+          "f.chi = cardRichiesta({id: 11, testo: 'bici', categoria: 'Libri', budget_sats: 0,"
+          " scade: ora + 3*86400, mia: false, chi: CHI});\n"
+          "f.chiMia = cardRichiesta({id: 12, testo: 'bici', categoria: 'Libri', budget_sats: 0,"
+          " scade: ora + 3*86400, mia: true, chi: CHI});\n"
+          "f.chiStorto = cardRichiesta({id: 13, testo: 'bici', categoria: 'Libri', budget_sats: 0,"
+          " scade: ora + 3*86400, mia: false, chi: 'x'});\n"
           "f.leggi = [cercoLeggiBudget('50,5','eur'), cercoLeggiBudget('50.5','eur'),"
           " cercoLeggiBudget('1.500','eur'), cercoLeggiBudget('1.500,25','eur'),"
           " cercoLeggiBudget('zero','eur'), cercoLeggiBudget('55.000','sats'),"
@@ -209938,6 +209947,18 @@ def prove_richieste():
               [False, True, True, False],
               ["<img src=x>" in _a, "50 000" in _a, "offriPerRichiesta(4)" in _a,
                "chiudiRichiesta" in _a])
+        # (3 dic 2026, Andrea, variante A) chi cerca sotto «Offri»: la
+        # card dell'altra parte col nome di battesimo, link e porta al
+        # negozio; mai sulle proprie, mai senza un volto vero
+        _c = r.get("chi", "")
+        prova("chi cerca sotto «Offri»: la card dell'altra parte, dopo il tasto",
+              [True, True],
+              ['<div class="cerco-chi">[CP Marco Rossi|a Marco|truetrue|ab12]</div>' in _c,
+               _c.find("offriPerRichiesta(11)") < _c.find("cerco-chi")])
+        prova("...ma non sulle proprie, ne' senza volto, ne' con un volto storto",
+              [False, False, False],
+              ["cerco-chi" in r.get("chiMia", ""), "cerco-chi" in _a,
+               "cerco-chi" in r.get("chiStorto", "")])
         # (3 dic 2026) solo la card mirata dal tasto «Offri» si borda
         prova("la card mirata (8) bordata d'arancio, le altre no, e ognuna col suo id",
               [True, False, True],
