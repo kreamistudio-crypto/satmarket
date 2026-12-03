@@ -2859,9 +2859,24 @@
   Dal 3 dic 2026 (BitcoinLabs, «troppe animazioni» in home) `effetti`
   puo' dire `"linea": False`: niente linea del bordo e niente polvere,
   codice e riflesso restano. Solo il vero False; uno 0 non spegne.
+  Dal 3 dic 2026 (la card nuova di Jj) `"cade": "niente"` toglie anche
+  il codice, una zona del riflesso vuota (`[0, 0, 0, 0]`) toglie il
+  riflesso, e `"telefono": [x, y, l, a]` (percentuali coi decimali: lo
+  schermo e' largo sei punti) mette sullo schermo del telefono della
+  foto due SVG, ₿ e €, che si danno il cambio con un glitch a scatti
+  (`scFxTel`, l'€ a meta' giro). Il telefono c'e' a ogni disegno, come
+  il codice; con gli effetti ridotti resta fermo sul ₿. Il ₿ e' una B
+  con le stanghette e non il carattere U+20BF, che non tutti i telefoni
+  hanno. Per Jj oggi esce SOLO il telefono.
+  IL COLORE DEL BOTTONE «ENTRA» (3 dic 2026): la foto col `bottone:
+  True` puo' dire `"colore": "blu"`; il client lo passa a
+  `bottoneEntra` (pagina in alto e sotto la foto, scheda dell'annuncio,
+  foglio della comunita', questi due da `entra_del_negozio`) e il
+  bottone prende `.rac-entra-blu`, il blu acceso dell'€ della card di Jj
+  (scelto fra tre). Qualunque altra parola resta mattone. Oggi blu solo Jj.
   IL TASTO «ENTRA» SULLA CARD (30 nov 2026): la busta porta `entra`
-  solo se la pagina ha `entra_sulla_card: True` nel catalogo (oggi solo
-  Jj), oltre ai patti di `entra_della_pagina` (pubblicata, foto con
+  solo se la pagina ha `entra_sulla_card: True` nel catalogo (oggi
+  nessuna: Jj l'ha tolto il 3 dic), oltre ai patti di `entra_della_pagina` (pubblicata, foto con
   `bottone: True`, link di Telegram); il client lo disegna piccolo in
   fondo a sinistra e il suo tocco non apre la pagina.
   IL DISEGNO SI MUOVE, LA CARD NO (decisione di Andrea in TRE tempi,

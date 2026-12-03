@@ -2076,6 +2076,34 @@
     color:rgba(255,247,232,.9)}
   @keyframes scFxOndeggia{from{transform:translateX(-35%) rotate(-26deg) rotateX(0deg)}
     to{transform:translateX(35%) rotate(22deg) rotateX(60deg)}}
+  /* IL TELEFONO (3 dic 2026, la card di Jj): ₿ fermo, poi si rompe a
+     fette sfasate di colore e sparisce mentre arriva l'€ allo stesso
+     modo, e cosi' via. Le tappe sono a scatti (steps), come un glitch
+     vero e non una dissolvenza; l'€ e' lo stesso giro a meta' strada. */
+  .sc-fx-telefono{position:absolute;pointer-events:none}
+  .sc-fx-telefono svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible;
+    animation:scFxTel 4.4s steps(1,end) infinite}
+  .sc-fx-telefono .sc-tel-btc{filter:drop-shadow(0 0 3px rgba(247,147,26,.9))}
+  .sc-fx-telefono .sc-tel-eur{animation-delay:-2.2s;filter:drop-shadow(0 0 3px rgba(40,100,255,.9))}
+  @keyframes scFxTel{
+    0%,38%{opacity:1;transform:none;clip-path:inset(0)}
+    40%{opacity:1;transform:translateX(-9%) skewX(-8deg);clip-path:inset(8% 0 52% 0);
+      filter:drop-shadow(3px 0 #FF2A6D) drop-shadow(-3px 0 #00E5FF)}
+    42%{opacity:1;transform:translateX(7%);clip-path:inset(46% 0 18% 0);
+      filter:drop-shadow(-3px 0 #FF2A6D) drop-shadow(3px 0 #00E5FF)}
+    44%{opacity:.8;transform:translateX(-5%) skewX(10deg);clip-path:inset(0 0 66% 0);
+      filter:drop-shadow(3px 0 #FF2A6D) drop-shadow(-3px 0 #00E5FF)}
+    46%{opacity:.5;transform:translateX(10%);clip-path:inset(60% 0 4% 0);
+      filter:drop-shadow(-3px 0 #FF2A6D) drop-shadow(3px 0 #00E5FF)}
+    48%,88%{opacity:0;transform:none;clip-path:inset(0)}
+    90%{opacity:.5;transform:translateX(-10%);clip-path:inset(20% 0 50% 0);
+      filter:drop-shadow(3px 0 #FF2A6D) drop-shadow(-3px 0 #00E5FF)}
+    92%{opacity:.8;transform:translateX(8%) skewX(-10deg);clip-path:inset(55% 0 10% 0);
+      filter:drop-shadow(-3px 0 #FF2A6D) drop-shadow(3px 0 #00E5FF)}
+    94%{opacity:1;transform:translateX(-6%);clip-path:inset(0 0 60% 0);
+      filter:drop-shadow(3px 0 #FF2A6D) drop-shadow(-3px 0 #00E5FF)}
+    96%{opacity:1;transform:translateX(4%);clip-path:inset(30% 0 30% 0)}
+    98%,100%{opacity:1;transform:none;clip-path:inset(0)}}
   .sc-fx-riflesso{position:absolute;overflow:hidden;pointer-events:none;
     mix-blend-mode:screen;
     -webkit-mask-image:radial-gradient(60% 55% at 55% 45%,#000 40%,transparent 75%);
@@ -11462,6 +11490,16 @@
     background-origin:border-box;border:1px solid rgba(255,255,255,.22);
     color:#FFFFFF;text-shadow:0 1px 2px rgba(60,8,0,.6);font-weight:800;letter-spacing:.3px;
     box-shadow:0 6px 18px -6px rgba(160,30,15,.7)}
+  /* ...O BLU (3 dic 2026, AndreAI per Jj: «qualche variante blu che
+     assomiglia a quella dell'euro»; ha scelto la C, «blu acceso»): lo
+     stesso blu dell'€ nel telefono della sua card, il piu' luminoso
+     dei tre provati, con l'alone piu' forte. Lo chiede la pagina, con
+     `colore: "blu"` sulla foto col bottone; le altre restano mattone */
+  .btn.rac-entra.rac-entra-blu,.rac-video .rac-video-eti.rac-bottone.rac-bottone-blu{
+    background:radial-gradient(120% 140% at 0% 0%,rgba(255,255,255,.28) 0%,rgba(255,255,255,0) 55%),
+      linear-gradient(100deg,#5B92FF 0%,#2864FF 55%,#1A47C9 100%),#2864FF;
+    background-origin:border-box;border-color:rgba(255,255,255,.35);
+    text-shadow:0 1px 2px rgba(0,20,80,.55);box-shadow:0 8px 24px -6px rgba(40,100,255,.9)}
   /* nella scheda dell'annuncio sta in cima, fra la foto e il titolo */
   .entra-scheda{display:flex;margin:0 0 14px}
   /* ...e sotto la foto la scritta diventa lo stesso bottone pieno */
@@ -14797,6 +14835,9 @@
   /* 4) la linea del bordo della card grande (27 nov 2026): ferma
         resterebbe accesa in fondo alla card, quindi non c'e' */
   html.fx-ridotti .sc-fx-linea{display:none}
+  /* 5) il telefono della card (3 dic 2026): fermo, i due disegni
+        starebbero uno sopra l'altro; resta il ₿ */
+  html.fx-ridotti .sc-fx-telefono .sc-tel-eur{display:none}
 
   /* ---------- L'ARRIVO SECCO (23 set 2026) ----------
      Quando Chrome ha gia' fatto vedere la pagina d'arrivo con la sua
@@ -28141,12 +28182,30 @@ const OCCASIONI = [
 function effettiValidi(e){
   const z = e && Array.isArray(e.riflesso) ? e.riflesso : null;
   if (!(z && z.length === 4 && z.every(n => Number.isInteger(n) && n >= 0 && n <= 100))) return null;
-  /* cosa cade dietro le scritte: le cifre, o i contanti (30 nov 2026) */
-  const out = e.cade === 'contanti' ? {riflesso: z.slice(), cade: 'contanti'} : {riflesso: z.slice()};
+  /* cosa cade dietro le scritte: le cifre, i contanti (30 nov 2026) o
+     niente (3 dic 2026, la card nuova di Jj) */
+  const fuori = {riflesso: z.slice()};
+  if (e.cade === 'contanti' || e.cade === 'niente') fuori.cade = e.cade;
+  /* lo schermo del telefono nella foto (3 dic 2026): quattro numeri da
+     0 a 100, coi decimali */
+  const t = Array.isArray(e.telefono) ? e.telefono : null;
+  if (t && t.length === 4 && t.every(n => typeof n === 'number' && n >= 0 && n <= 100)) fuori.telefono = t.slice();
   /* la card senza la linea del bordo (3 dic 2026): solo il vero false */
-  if (e.linea === false) out.linea = false;
-  return out;
+  if (e.linea === false) fuori.linea = false;
+  return fuori;
 }
+/* IL TELEFONO DELLA CARD (3 dic 2026, AndreAI: «il logo di bitcoin bello
+   grosso e poi il logo euro bello grosso dopo il glitch», l'euro «non
+   arancione, ma il colore suo»): due disegni uno sopra l'altro sullo
+   schermo, che si danno il cambio rompendosi a fette. Il ₿ e' una B con
+   le sue quattro stanghette e non il carattere, che non tutti i telefoni
+   hanno; l'€ e' nel blu della bandiera europea, schiarito per lo
+   schermo nero. */
+const TEL_BTC = '<svg class="sc-tel-btc" viewBox="15 15 70 70"><g transform="rotate(14 50 50)" fill="#F7931A">'
+  + '<text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-size="72" font-weight="800" font-family="system-ui,sans-serif">B</text>'
+  + '<rect x="40" y="13" width="7" height="14"/><rect x="52" y="13" width="7" height="14"/>'
+  + '<rect x="40" y="77" width="7" height="14"/><rect x="52" y="77" width="7" height="14"/></g></svg>';
+const TEL_EUR = '<svg class="sc-tel-eur" viewBox="15 15 70 70"><text x="50" y="52" text-anchor="middle" dominant-baseline="central" font-size="74" font-weight="800" font-family="system-ui,sans-serif" fill="#2864FF">€</text></svg>';
 /* ...e il loro markup. Il codice c'e' sempre; riflesso, linea e polvere
    solo al PRIMO disegno della card in questa apertura dell'app: la fila
    si ridisegna quando cambia (una busta nuova, il barattolo), e il
@@ -28161,7 +28220,7 @@ function effettiScoprireHTML(v){
   if (!z || !/^[a-z0-9-]{2,40}$/.test(v.slug || '')) return '';
   const caso = (a, b) => a + Math.random() * (b - a);
   let colonne = '';
-  const contanti = v.effetti.cade === 'contanti';
+  const contanti = v.effetti.cade === 'contanti', niente = v.effetti.cade === 'niente';
   /* LE BANCONOTE (30 nov 2026): una per colonna, meno fitte delle cifre,
      di misure diverse, ognuna col suo dondolio */
   if (contanti) for (let i = 0; i < 12; i++){
@@ -28171,16 +28230,20 @@ function effettiScoprireHTML(v){
       + `opacity:${caso(.55, .9).toFixed(2)}"><i style="animation-duration:${caso(1.1, 2).toFixed(2)}s;`
       + `animation-delay:-${caso(0, 2).toFixed(2)}s"></i></b>`;
   }
-  else for (let i = 0; i < 17; i++){
+  else if (!niente) for (let i = 0; i < 17; i++){
     const cifre = Array.from({length: 40}, () => Math.random() < .5 ? '0' : '1');
     colonne += `<b style="left:${(1.5 + i * 3.6).toFixed(1)}%;animation-duration:${caso(16, 26).toFixed(1)}s;`
       + `animation-delay:-${caso(0, 26).toFixed(1)}s;opacity:${caso(.10, .28).toFixed(2)}">${cifre.join('<br>')}</b>`;
   }
   const maschera = `url('/assets/scoprire/${v.slug}-codice.webp')`;
-  let fx = `<span class="sc-fx-codice${contanti ? ' sc-fx-contanti' : ''}" aria-hidden="true" style="-webkit-mask-image:${maschera};mask-image:${maschera}">${colonne}</span>`;
+  let fx = niente ? '' : `<span class="sc-fx-codice${contanti ? ' sc-fx-contanti' : ''}" aria-hidden="true" style="-webkit-mask-image:${maschera};mask-image:${maschera}">${colonne}</span>`;
+  /* il telefono c'e' sempre, come il codice: e' la foto che si muove */
+  const tel = v.effetti.telefono;
+  if (tel) fx += `<span class="sc-fx-telefono" aria-hidden="true" style="left:${tel[0]}%;top:${tel[1]}%;width:${tel[2]}%;height:${tel[3]}%">${TEL_BTC}${TEL_EUR}</span>`;
   if (scoprireFxVisti.has(v.id)) return fx;
   scoprireFxVisti.add(v.id);
-  fx += `<span class="sc-fx-riflesso" aria-hidden="true" style="left:${z[0]}%;top:${z[1]}%;width:${z[2]}%;height:${z[3]}%"></span>`;
+  /* una zona vuota (larga o alta zero) e' «niente riflesso» (3 dic 2026, Jj) */
+  if (z[2] && z[3]) fx += `<span class="sc-fx-riflesso" aria-hidden="true" style="left:${z[0]}%;top:${z[1]}%;width:${z[2]}%;height:${z[3]}%"></span>`;
   /* LA CARD SENZA CONTORNO (3 dic 2026, AndreAI: «troppe animazioni»
      in home): niente linea del bordo, e quindi niente la sua polvere */
   if (v.effetti.linea === false) return fx;
@@ -31583,7 +31646,7 @@ function raccontoNegozio(v){
       return `<a class="rac-video" href="${video}" target="_blank" ` +
              `rel="noopener noreferrer" ` +
              `onclick="${conta}return apriVideoRacconto(this.href)">${guscio}` +
-             (x.link_testo ? `<span class="rac-video-eti${x.bottone === true ? ' rac-bottone' : ''}">${esc(x.link_testo)}</span>` : '') +
+             (x.link_testo ? `<span class="rac-video-eti${x.bottone === true ? ' rac-bottone' : ''}${x.bottone === true && x.colore === 'blu' ? ' rac-bottone-blu' : ''}">${esc(x.link_testo)}</span>` : '') +
              (x.link_sotto ? `<span class="rac-video-sotto">${esc(x.link_sotto)}</span>` : '') +
              `</a>`;
     }
@@ -31653,17 +31716,19 @@ function raccontoNegozio(v){
    link o niente scritta, niente bottone. */
 function entraInAlto(r){
   const x = ((r && r.blocchi) || []).find(b => b && b.t === 'foto' && b.bottone === true);
-  return x ? bottoneEntra(x.link, x.link_testo, r.slug) : '';
+  return x ? bottoneEntra(x.link, x.link_testo, r.slug, x.colore) : '';
 }
 /* lo stesso bottone, dal link e dalla scritta: lo usano la pagina
    (entraInAlto) e la scheda degli annunci del negozio (entraScheda).
    Con lo slug della pagina il tocco si CONTA (contaEntra), e il gruppo
    si apre lo stesso, subito */
-function bottoneEntra(link0, testo, slug){
+function bottoneEntra(link0, testo, slug, colore){
   const link = linkVideoRacconto(link0);
   if (!link || !testo || typeof testo !== 'string') return '';
   const s = (typeof slug === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(slug)) ? slug : '';
-  return `<a class="btn rac-entra" href="${link}" target="_blank" ` +
+  /* il colore della pagina (3 dic 2026, Jj): una sola parola ammessa */
+  const blu = colore === 'blu' ? ' rac-entra-blu' : '';
+  return `<a class="btn rac-entra${blu}" href="${link}" target="_blank" ` +
          `rel="noopener noreferrer" ` +
          `onclick="${s ? `contaEntra('${s}');` : ''}return apriVideoRacconto(this.href)">${esc(testo)}</a>`;
 }
@@ -31689,7 +31754,7 @@ function contaEntra(slug){
    del titolo»). */
 function entraScheda(l){
   const e = l && l.entra;
-  const b = e ? bottoneEntra(e.link, e.testo, e.slug) : '';
+  const b = e ? bottoneEntra(e.link, e.testo, e.slug, e.colore) : '';
   return b ? `<div class="entra-scheda">${b}</div>` : '';
 }
 /* PRIMA DI COMPRARE, LA COMUNITA' (27 nov 2026, AndreAI, dopo la regola
@@ -31709,7 +31774,7 @@ const COMUNITA_CHIAVE = 'barattolo_comunita_';
 function apriComunitaPrimaDiComprare(l){
   const e = l && l.entra;
   if (!e || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(e.slug || '')) return false;
-  const b = bottoneEntra(e.link, e.testo, e.slug);
+  const b = bottoneEntra(e.link, e.testo, e.slug, e.colore);
   if (!b) return false;
   try { if (localStorage.getItem(COMUNITA_CHIAVE + e.slug) === '1') return false; } catch(_) {}
   comunitaListing = l;

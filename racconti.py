@@ -716,7 +716,9 @@ RACCONTI_NEGOZI = {
     # moderatore collega il negozio dal pannello, come Piano B.
     # Lo slug e' «jj-bitcoin» e non «jj»: «jj» sta gia' dentro miniapp.html
     # (la prova «il testo non viaggia nel client» guarda anche lo slug).
-    #   jj-bitcoin-cop.webp  la stretta di mano in piazza, 1360x583
+    #   jj-bitcoin-cop.webp  la stretta di mano al tavolino in piazza, di
+    #                        giorno (3 dic 2026: la notte di prima aveva un
+    #                        20 € che sembrava bruciato), 1360x583
     #   jj-bitcoin-1.webp    l'Italia di notte, le citta' collegate
     #   jj-bitcoin-2.webp    il lucchetto col bitcoin fra due telefoni
     #   jj-bitcoin-3.webp    il quadro del mercato dei fiori, apre il gruppo
@@ -735,15 +737,21 @@ RACCONTI_NEGOZI = {
         "foto": True, "logo": False, "banner": True,
         # la foto del quadrato in home (assets/racconti/<slug>-3.webp)
         "quadro": 3,
-        # IL TASTO SULLA CARD IN HOME (30 nov 2026, AndreAI: «voglio un
-        # tasto dentro quella card che porti dentro al gruppo»): solo qui,
-        # la card di BitcoinLabs resta senza (tolto il 26 nov)
-        "entra_sulla_card": True,
-        # I CONTANTI CHE CADONO (30 nov 2026, AndreAI: «simile a quella di
-        # Bitcoin Labs, solo che al posto del codice cadono i contanti»):
-        # stessa maschera (assets/scoprire/jj-bitcoin-codice.webp), stesso
-        # riflesso, al posto delle cifre le banconote
-        "effetti": {"riflesso": [52, 30, 40, 55], "cade": "contanti"},
+        # LA CARD IN HOME, RIFATTA (3 dic 2026, AndreAI: «cinematografico,
+        # impattante»): la piazza al tramonto, l'uomo controluce col
+        # telefono, il ventaglio di banconote che spunta dal basso. Il
+        # tasto «Entra» sulla card NON c'e' piu' («non ci deve essere
+        # nella copertina»: tolto `entra_sulla_card`, il tasto resta nella
+        # pagina) e non cadono piu' i contanti (`cade: "niente"`: col
+        # ventaglio farebbero confusione). Nel telefono il ₿ si rompe in
+        # un glitch e torna €, e via cosi' (`telefono`: lo schermo, in
+        # percentuali della card, con un decimale: e' piccolo). E SOLO
+        # QUELLO (AndreAI: «l'animazione del bordo lasciala stare, va bene
+        # solo il glitch nel telefono, non dovevi farlo uguale a quella di
+        # Bitcoin Labs»): niente linea del bordo, e il riflesso a zona
+        # vuota, che non passa.
+        "effetti": {"riflesso": [0, 0, 0, 0], "linea": False, "cade": "niente",
+                    "telefono": [53.7, 16.9, 6.2, 27.7]},
         "blocchi": [
             {"t": "punti", "h": "PERCHÉ SCAMBIARE CON Jj SU BARATTOLO", "voci": [
                 {"e": "🔒", "h": "I sats restano bloccati fino alla fine",
@@ -763,6 +771,15 @@ RACCONTI_NEGOZI = {
                    "bitcoin, coi feedback di ognuno in un canale pubblico. "
                    "Su Barattolo porta gli stessi scambi, con i sats bloccati "
                    "finché lo scambio non è fatto.")},
+            # LA RETE C'E' GIA' (3 dic 2026, AndreAI: «la rete è già
+            # pienamente operativa»): le regioni sono quelle degli ordini
+            # in contanti aperti nel libro del P2P quel giorno
+            {"t": "testo", "h": "LA RETE È GIÀ OPERATIVA",
+             "p": ("Gli ordini in contanti del P2P di Barattolo sono la rete "
+                   "di Jj, e si scambia già di persona in dieci regioni: "
+                   "Lombardia, Piemonte, Liguria, Veneto, Emilia-Romagna, "
+                   "Toscana, Umbria, Marche, Lazio e Abruzzo, da Como a "
+                   "Roma. Gli ordini aperti li trovi qui sotto e nel P2P.")},
             {"t": "foto", "n": 2, "etichetta": "i sats bloccati",
              "alt": "Un lucchetto col bitcoin fra due telefoni"},
             {"t": "tappe", "h": "COME FUNZIONA", "voci": [
@@ -782,10 +799,13 @@ RACCONTI_NEGOZI = {
              "alt": "Un mercato dei fiori davanti a una chiesa, in un quadro dell'Ottocento",
              "link": "https://t.me/+DJW8nm1B0xRlMTNk",
              "link_testo": "Entra nel gruppo di Jj",
-             # il bottone vero, anche in alto e sulla card in home
-             # (30 nov 2026, AndreAI: «il tasto deve essere presente
-             # assolutamente nella descrizione»)
-             "bottone": True},
+             # il bottone vero, anche in alto (30 nov 2026, AndreAI: «il
+             # tasto deve essere presente assolutamente nella
+             # descrizione»); dalla card in home tolto il 3 dic
+             "bottone": True,
+             # BLU (3 dic 2026, AndreAI: «qualche variante blu che
+             # assomiglia a quella dell'euro»), non il mattone di BitcoinLabs
+             "colore": "blu"},
             {"t": "firma", "h": "La libertà di Bitcoin, più vicina a te.",
              "p": "Jj"},
         ],

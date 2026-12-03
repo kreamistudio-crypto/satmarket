@@ -56796,7 +56796,7 @@ def prove_racconto_girato():
              + _fetta("function raccontoNegozio(v){", "\n}") + "\n"
             + _fetta("function linkVideoRacconto(u){", "\n}") + "\n"
             + _fetta("function entraInAlto(r){", "\n}") + "\n"
-            + _fetta("function bottoneEntra(link0, testo, slug){", "\n}") + "\n"
+            + _fetta("function bottoneEntra(link0, testo, slug, colore){", "\n}") + "\n"
              + _fetta("function toggleRacconto(btn){", "\n}"))
     js = pezzi + _BANCO_RACCONTO
     with _tf.NamedTemporaryFile("w", suffix=".js", delete=False,
@@ -57003,7 +57003,7 @@ def prove_racconti_bozza():
     # scritta, e la scritta passa da esc()
     _ea = (pezzo_js(mini, "const esc = ", "\nconst el =") + "\n" + _lv
            + pezzo_js(mini, "function entraInAlto(r){", "\n}\n") + "\n}\n"
-           + pezzo_js(mini, "function bottoneEntra(link0, testo, slug){", "\n}\n") + "\n}\n"
+           + pezzo_js(mini, "function bottoneEntra(link0, testo, slug, colore){", "\n}\n") + "\n}\n"
            + pezzo_js(mini, "function entraScheda(l){", "\n}\n") + "\n}\n")
     _casi_ea = [
         {"blocchi": [{"t": "foto", "bottone": True, "link_testo": "Entra",
@@ -57067,7 +57067,9 @@ def prove_racconti_bozza():
     _amb_en = {"impostazione": lambda k, d="": _tav_en.get(k, d),
                "RACCONTI_NEGOZI": {
                    "con": {"negozio": "ab12cd34", "blocchi": [{"t": "testo"}, _foto_b]},
-                   "senza": {"negozio": "ee55ff66", "blocchi": [dict(_foto_b, bottone="si")]}}}
+                   "senza": {"negozio": "ee55ff66", "blocchi": [dict(_foto_b, bottone="si")]},
+                   "blu": {"negozio": "bb11bb22", "blocchi": [dict(_foto_b, colore="blu")]},
+                   "rosa": {"negozio": "cc33cc44", "blocchi": [dict(_foto_b, colore="<b>")]}}}
     for _nome in ("racconto_stato", "_e_suo", "entra_del_negozio",
                   "_segna_entra_venditori"):
         exec(pezzo(_nome), _amb_en)
@@ -57080,6 +57082,13 @@ def prove_racconti_bozza():
           [None, {"link": "https://t.me/+SL62AOghIotkNjE8", "testo": "Entra", "slug": "con"},
            None, None, None],
           [_bozza, _en("ab12cd34"), _en("ff99ee88"), _en(""), _en("ee55ff66")])
+    _tav_en["racconto_pubblicato:blu"] = "1790000000"
+    _tav_en["racconto_pubblicato:rosa"] = "1790000000"
+    prova("...e il colore del bottone (3 dic 2026, Jj: blu come l'€ della "
+          "sua card) solo con la parola «blu»; il resto non passa",
+          [{"link": "https://t.me/+SL62AOghIotkNjE8", "testo": "Entra", "slug": "blu", "colore": "blu"},
+           {"link": "https://t.me/+SL62AOghIotkNjE8", "testo": "Entra", "slug": "rosa"}],
+          [_en("bb11bb22"), _en("cc33cc44")])
     _righe_en = [{"venditore_negozio": "ab12cd34"},
                  {"venditore_negozio": "ff99ee88"}, {}]
     _amb_en["_segna_entra_venditori"](_righe_en)
@@ -57140,6 +57149,22 @@ def prove_racconti_bozza():
            'conta_entrata(slug, "app", _ip_di(request))' in pezzo("tocco_entra"),
            "verifica_utente" in pezzo("tocco_entra")))
     _ea2 = _ea + "\nfor (const s of ['bitcoinlabs', \"x');alert(1)//\", '']) console.log(JSON.stringify(bottoneEntra('https://t.me/+SL62AOghIotkNjE8', 'Entra', s)))"
+    _ea3 = _ea + "\nfor (const c of ['blu', '<b>', undefined]) console.log(JSON.stringify(bottoneEntra('https://t.me/+SL62AOghIotkNjE8', 'Entra', 'jj', c)))"
+    _out_c3 = subprocess.run(["node", "-e", _ea3], capture_output=True, text=True, timeout=30)
+    _c_r3 = [json.loads(x) for x in _out_c3.stdout.split("\n") if x]
+    prova("il bottone blu (3 dic 2026, Jj) solo con la parola «blu»; il "
+          "resto resta mattone, e un colore strano non entra nel markup",
+          [True, False, False, False],
+          (['class="btn rac-entra rac-entra-blu"' in x for x in _c_r3]
+           + ["<b>" in "".join(_c_r3)]) if len(_c_r3) == 3 else _out_c3.stderr[-300:])
+    prova("...anche sotto la foto e in alto, nella scheda e nel foglio della "
+          "comunita'; e nel catalogo e' blu solo Jj",
+          (True, True, True, ["jj-bitcoin"]),
+          ("bottoneEntra(x.link, x.link_testo, r.slug, x.colore)" in mini,
+           "x.bottone === true && x.colore === 'blu' ? ' rac-bottone-blu' : ''" in mini,
+           ".btn.rac-entra.rac-entra-blu,.rac-video .rac-video-eti.rac-bottone.rac-bottone-blu{" in mini,
+           sorted(sl for sl, r in CAT.items() for b in (r.get("blocchi") or [])
+                  if isinstance(b, dict) and b.get("colore") == "blu")))
     _out_c = subprocess.run(["node", "-e", _ea2], capture_output=True, text=True, timeout=30)
     _c_r = [json.loads(x) for x in _out_c.stdout.split("\n") if x]
     prova("il bottone conta il tocco solo con uno slug in forma, e apre il "
@@ -57150,7 +57175,7 @@ def prove_racconti_bozza():
     prova("...anche la foto col bottone e la scheda dei corsi passano lo "
           "slug, e il colpo al server non aspetta e non dice chi",
           (True, True, True, True),
-          ("bottoneEntra(e.link, e.testo, e.slug)" in mini,
+          ("bottoneEntra(e.link, e.testo, e.slug, e.colore)" in mini,
            "contaEntra('${r.slug}');" in mini,
            "{method: 'POST', keepalive: true}" in pezzo_js(mini, "function contaEntra(slug){", "\n}\n"),
            "authHdr" not in pezzo_js(mini, "function contaEntra(slug){", "\n}\n")))
@@ -57181,9 +57206,13 @@ def prove_racconti_bozza():
            '<span class="sc-entra" onclick="event.stopPropagation()"' in mini,
            "${quadra}${entra}${v.logo ?" in mini,
            ".scoprire-card .sc-entra{position:absolute;left:5.4%;bottom:7px;z-index:3}" in mini))
-    prova("...ma solo le pagine che lo chiedono: Jj sì, BitcoinLabs no",
-          ["jj-bitcoin"], sorted(sl for sl, r in CAT.items()
-                                 if r.get("entra_sulla_card") is True))
+    # (e tolto anche a Jj il 3 dic 2026, con la card nuova: «il tasto
+    # entra in Jj non ci deve essere nella copertina». La busta resta
+    # pronta per la pagina che lo chiedera')
+    prova("...ma solo le pagine che lo chiedono: oggi nessuna (Jj tolto "
+          "il 3 dic, BitcoinLabs il 26 nov)",
+          [], sorted(sl for sl, r in CAT.items()
+                     if r.get("entra_sulla_card") is True))
     # GLI EFFETTI DELLA CARD GRANDE (27 nov 2026, AndreAI, dopo sei prove
     # in video): codice dietro le scritte, riflesso una volta, linea che
     # sale dal basso e sfuma in polvere
@@ -57196,19 +57225,26 @@ def prove_racconti_bozza():
         "strano": {"effetti": {"riflesso": [66, 12, 28, 70], "cade": "<b>"}},
         "spenta": {"effetti": {"riflesso": [66, 12, 28, 70], "linea": False}},
         "zero": {"effetti": {"riflesso": [66, 12, 28, 70], "linea": 0}},
+        "tel": {"effetti": {"riflesso": [66, 12, 28, 70], "cade": "niente",
+                            "telefono": [53.7, 16.94, 6, 27.7]}},
+        "telstorto": {"effetti": {"riflesso": [66, 12, 28, 70],
+                                  "telefono": [53.7, True, 6, 27.7]}},
+        "telfuori": {"effetti": {"riflesso": [66, 12, 28, 70],
+                                 "telefono": [53.7, 16.9, 6, 127]}},
         "senza": {}}}
     exec(pezzo("effetti_della_card"), _efx)
     _fx_file = os.path.join("assets", "scoprire", "con-codice.webp")
     _fx_c = _efx["effetti_della_card"]
     _fx_senza_file = _fx_c("con")
     _fx_ff = [os.path.join("assets", "scoprire", x + "-codice.webp")
-              for x in ("soldi", "strano", "spenta", "zero")]
+              for x in ("soldi", "strano", "spenta", "zero", "tel", "telstorto", "telfuori")]
     for _f in [_fx_file] + _fx_ff:
         open(_f, "wb").close()
     try:
         _fx_esiti = [_fx_c(x) for x in ("con", "storta", "fuori", "testo", "senza", "boh")]
         _fx_soldi = [_fx_c("soldi"), _fx_c("strano")]
         _fx_linea = [_fx_c("spenta"), _fx_c("zero")]
+        _fx_tel = [_fx_c("tel"), _fx_c("telstorto"), _fx_c("telfuori")]
     finally:
         for _f in [_fx_file] + _fx_ff:
             os.remove(_f)
@@ -57224,9 +57260,17 @@ def prove_racconti_bozza():
           "2026, BitcoinLabs: «troppe animazioni»); uno 0 non spegne niente",
           [{"riflesso": [66, 12, 28, 70], "linea": False}, {"riflesso": [66, 12, 28, 70]}],
           _fx_linea)
-    prova("...e nel catalogo e' spenta per BitcoinLabs, accesa per Jj",
-          (False, None),
+    prova("...e nel catalogo e' spenta per BitcoinLabs e per Jj (3 dic "
+          "2026: «va bene solo il glitch nel telefono»)",
+          (False, False),
           (CAT["bitcoinlabs"]["effetti"].get("linea"), CAT["jj-bitcoin"]["effetti"].get("linea")))
+    prova("...niente che cade e lo schermo del telefono (3 dic 2026, la "
+          "card nuova di Jj): quattro numeri da 0 a 100 coi decimali, e un "
+          "bool o un numero fuori scala non accendono il telefono",
+          [{"riflesso": [66, 12, 28, 70], "cade": "niente",
+            "telefono": [53.7, 16.9, 6, 27.7]},
+           {"riflesso": [66, 12, 28, 70]}, {"riflesso": [66, 12, 28, 70]}],
+          _fx_tel)
     prova("...la busta dello spazio li porta, e la maschera si serve solo "
           "a pagina pubblicata col banner e con gli effetti",
           (True, True, True),
@@ -57237,6 +57281,8 @@ def prove_racconti_bozza():
           [], [sl for sl, r in CAT.items() if r.get("effetti")
                and not os.path.exists(os.path.join("assets", "scoprire", sl + "-codice.webp"))])
     _fxjs = (pezzo_js(mini, "function effettiValidi(e){", "\n}\n") + "\n}\n"
+             + pezzo_js(mini, "const TEL_BTC = ", ";\n") + ";\n"
+             + pezzo_js(mini, "const TEL_EUR = ", ";\n") + ";\n"
              + "const scoprireFxVisti = new Set();\n"
              + pezzo_js(mini, "function effettiScoprireHTML(v){", "\n}\n") + "\n}\n" + """
 const conta = (h, c) => (h.match(new RegExp('class="' + c + '"', 'g')) || []).length;
@@ -57258,6 +57304,15 @@ console.log(JSON.stringify({
   lineaValida: [effettiValidi({riflesso: [1, 2, 3, 4], linea: false}), effettiValidi({riflesso: [1, 2, 3, 4], linea: 0})],
   senzaLinea: (() => { globalThis.window = {CSS: {registerProperty(){}}}; const h = effettiScoprireHTML({id: 'nl', slug: 'nl', effetti: effettiValidi({riflesso: [1, 2, 3, 4], linea: false})});
     return [conta(h, 'sc-fx-codice'), conta(h, 'sc-fx-riflesso'), conta(h, 'sc-fx-linea'), conta(h, 'sc-fx-polvere')]; })(),
+  tel: (() => { const e = effettiValidi({riflesso: [1, 2, 3, 4], cade: 'niente', telefono: [53.7, 16.9, 6.2, 27.7]});
+    const a = effettiScoprireHTML({id: 'tt', slug: 'tt', effetti: e}), b = effettiScoprireHTML({id: 'tt', slug: 'tt', effetti: e});
+    return [e, conta(a, 'sc-fx-codice'), conta(a, 'sc-fx-telefono'), conta(b, 'sc-fx-telefono'),
+            a.includes('class="sc-tel-btc"') && a.includes('class="sc-tel-eur"'),
+            a.includes('style="left:53.7%;top:16.9%;width:6.2%;height:27.7%"')]; })(),
+  zonaVuota: (() => { const h = effettiScoprireHTML({id: 'zv', slug: 'zv', effetti: effettiValidi({riflesso: [0, 0, 0, 0], linea: false, cade: 'niente', telefono: [1, 2, 3, 4]})});
+    return [conta(h, 'sc-fx-codice'), conta(h, 'sc-fx-riflesso'), conta(h, 'sc-fx-linea'), conta(h, 'sc-fx-polvere'), conta(h, 'sc-fx-telefono')]; })(),
+  telStorto: [effettiValidi({riflesso: [1, 2, 3, 4], telefono: [1, 2, '3', 4]}),
+              effettiValidi({riflesso: [1, 2, 3, 4], telefono: [1, 2, 3]})],
   vuota: effettiScoprireHTML({id: 'zz', slug: 'xx'})}));""")
     _fxo = subprocess.run(["node", "-e", "globalThis.window = {CSS: {registerProperty(){}}}; globalThis.CSS = window.CSS;\n" + _fxjs],
                           capture_output=True, text=True, timeout=30)
@@ -57276,7 +57331,17 @@ console.log(JSON.stringify({
            # la card senza contorno (3 dic 2026): codice e riflesso si',
            # linea e polvere no; uno 0 non spegne
            "lineaValida": [{"riflesso": [1, 2, 3, 4], "linea": False}, {"riflesso": [1, 2, 3, 4]}],
-           "senzaLinea": [1, 1, 0, 0]}, _fxr)
+           "senzaLinea": [1, 1, 0, 0],
+           # il telefono c'e' sempre (anche al secondo disegno), senza codice
+           "tel": [{"riflesso": [1, 2, 3, 4], "cade": "niente", "telefono": [53.7, 16.9, 6.2, 27.7]},
+                   0, 1, 1, True, True],
+           "telStorto": [{"riflesso": [1, 2, 3, 4]}, {"riflesso": [1, 2, 3, 4]}],
+           # la card di Jj (3 dic 2026, «va bene solo il glitch nel
+           # telefono»): zona vuota, niente linea, niente che cade
+           "zonaVuota": [0, 0, 0, 0, 1]}, _fxr)
+    prova("...e con gli effetti ridotti il telefono resta fermo sul ₿ "
+          "(l'€ sparisce: i due disegni starebbero uno sopra l'altro)", True,
+          "html.fx-ridotti .sc-fx-telefono .sc-tel-eur{display:none}" in mini)
     # PRIMA DI COMPRARE, LA COMUNITA' (27 nov 2026, AndreAI): il foglio
     # prima della pagina d'acquisto, sugli annunci col bottone «Entra»
     _ap = pezzo_js(mini, "function apriAcquisto(l, dopoComunita){", "\n}\n")
@@ -57293,7 +57358,7 @@ console.log(JSON.stringify({
           "segna contaEntra, cioe' ogni bottone «Entra» dell'app",
           (True, True, True, True),
           ("if (!e || !/^[a-z0-9][a-z0-9-]{0,39}$/.test(e.slug || '')) return false;" in _pc,
-           "const b = bottoneEntra(e.link, e.testo, e.slug);" in _pc,
+           "const b = bottoneEntra(e.link, e.testo, e.slug, e.colore);" in _pc,
            "localStorage.getItem(COMUNITA_CHIAVE + e.slug) === '1') return false;" in _pc,
            "localStorage.setItem(COMUNITA_CHIAVE + slug, '1');" in pezzo_js(mini, "function contaEntra(slug){", "\n}\n")))
     prova("...e si chiude con gli altri fogli", True,
@@ -57672,7 +57737,7 @@ console.log(JSON.stringify({
           + _fetta("function raccontoNegozio(v){", "\n}") + "\n"
             + _fetta("function linkVideoRacconto(u){", "\n}") + "\n"
             + _fetta("function entraInAlto(r){", "\n}") + "\n"
-            + _fetta("function bottoneEntra(link0, testo, slug){", "\n}") + "\n"
+            + _fetta("function bottoneEntra(link0, testo, slug, colore){", "\n}") + "\n"
           + _fetta("function avvisoBozzaRacconto(r){", "\n}") + "\n"
           + _fetta("function copiaMessaggioVenditore(slug){", "\n}") + "\n"
           + "const CAT = " + _json.dumps(CAT, ensure_ascii=False) + ";\n"
@@ -145933,7 +145998,7 @@ let location = {pathname: '/negozio/casa-to-the-mooon'};
             + _fetta("function raccontoNegozio(v){", "\n}") + "\n"
             + _fetta("function linkVideoRacconto(u){", "\n}") + "\n"
             + _fetta("function entraInAlto(r){", "\n}") + "\n"
-            + _fetta("function bottoneEntra(link0, testo, slug){", "\n}") + "\n"
+            + _fetta("function bottoneEntra(link0, testo, slug, colore){", "\n}") + "\n"
             # l'avviso della bozza: il renderer lo chiama in anteprima
             + _fetta("function avvisoBozzaRacconto(r){", "\n}") + "\n"
             + pezzo_js(mini, "async function apriNegozio(chi, aperto, "

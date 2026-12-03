@@ -5250,7 +5250,12 @@ def entra_del_negozio(codice: str, tg_id=None) -> dict | None:
         if racconto_stato(slug) != "pubblicato":
             return None
         # lo slug serve al contatore dei clic (`/api/entra/{slug}`)
-        return {"link": b["link"], "testo": b["link_testo"], "slug": slug}
+        e = {"link": b["link"], "testo": b["link_testo"], "slug": slug}
+        # ...e il colore del bottone, se la pagina lo chiede (3 dic 2026,
+        # Jj: blu come l'€ della sua card); una sola parola ammessa
+        if b.get("colore") == "blu":
+            e["colore"] = "blu"
+        return e
     return None
 
 
@@ -133923,15 +133928,25 @@ def effetti_della_card(slug: str) -> dict:
     # COSA CADE DIETRO LE SCRITTE (30 nov 2026, AndreAI per Jj: «al posto
     # del codice cadono i contanti»): di serie le cifre, e una sola
     # parola in piu' dal catalogo; tutto il resto si ignora
-    out = {"riflesso": list(z)}
-    if fx.get("cade") == "contanti":
-        out["cade"] = "contanti"
+    fuori = {"riflesso": list(z)}
+    # ...o NIENTE (3 dic 2026, la card nuova di Jj: col ventaglio di
+    # banconote nella foto, i contanti che cadono facevano confusione)
+    if fx.get("cade") in ("contanti", "niente"):
+        fuori["cade"] = fx["cade"]
+    # LO SCHERMO DEL TELEFONO (3 dic 2026, AndreAI: «un'animazione dentro
+    # lo smartphone di lui, tra Bitcoin e l'euro, a glitch»): dove sta
+    # lo schermo nella foto, in percentuali della card. Qui i decimali
+    # servono (lo schermo e' largo sei punti), e un bool non e' un numero
+    t = fx.get("telefono")
+    if (isinstance(t, list) and len(t) == 4
+            and all(type(n) in (int, float) and 0 <= n <= 100 for n in t)):
+        fuori["telefono"] = [round(n, 1) for n in t]
     # LA CARD SENZA IL CONTORNO (3 dic 2026, AndreAI per BitcoinLabs:
     # «troppe animazioni» in home): `"linea": False` spegne la linea del
     # bordo e la sua polvere; solo il vero False, il resto si ignora
     if fx.get("linea") is False:
-        out["linea"] = False
-    return out
+        fuori["linea"] = False
+    return fuori
 
 
 # ...e la maschera si serve con la stretta del banner: pagina pubblicata
