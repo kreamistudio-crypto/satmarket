@@ -39048,8 +39048,10 @@ mai il kind 0 di nessuno: regola ferrea 2).
   Due colonne additive su `annunci`: `frase_mensola` (quella della card) e
   `frase_mensola_proposta` (l'ultima proposta del foglio). La frase la
   scrive `frase_mensola_nuova`: l'AI (`frase_mensola_ai`, `RICHIESTE_MODELLO`,
-  `PROMPT_FRASE_MENSOLA`, al piu' `FRASE_MENSOLA_MAX` caratteri, pulita da
-  `_frase_pulita`, frenata a `FRASI_MENSOLA_ORA` all'ora per persona) e
+  `PROMPT_FRASE_MENSOLA`, col testo di chi vende dentro `<annuncio>` senza
+  parentesi angolari sue, al piu' `FRASE_MENSOLA_MAX` caratteri, pulita da
+  `_frase_pulita` e passata dalla DOGANA `_frase_ai_sana` (solo lettere,
+  spazi e , ! ? ' -, numeri di due cifre al piu', niente `termine_vietato`), frenata a `FRASI_MENSOLA_ORA` all'ora per persona) e
   senza di lei la riserva `FRASI_MENSOLA_RISERVA` (`frase_mensola_riserva`,
   stabile per annuncio): MAI vuota. `POST /api/promo/frase`
   (`frase_promo`, solo chi vende quell'annuncio): senza `altra` la proposta
