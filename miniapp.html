@@ -6389,12 +6389,18 @@
      se sale) che sfuma piano fino al vetro. L'ombra sotto la curva
      sfuma anche da sinistra (`p2pAreaH`): senza, si tagliava di netto
      dove comincia la linea. */
-  :root{--valore-vetro:linear-gradient(160deg,rgba(40,30,20,.88) 0%,rgba(14,10,8,.95) 100%)}
-  html[data-tema="scuro"]{--valore-vetro:linear-gradient(160deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,.03) 100%)}
+  /* PIU' SCURO E CONTRASTATO (4 dic 2026, Andrea: «una versione piu'
+     scura e contrastata», fra «S1 · Piu' scura» e «S2 · Quasi nera» la
+     S1, poi provati tre effetti sopra — riflesso, luce dall'alto, righe
+     da schermo — e «va bene la versione scura normale»): il vetro di
+     sera scende verso il nero, di giorno e' quasi nero; bordi piu'
+     scuri, cifra bianca piena, linea un filo piu' spessa */
+  :root{--valore-vetro:linear-gradient(160deg,rgba(28,20,14,.95) 0%,rgba(6,4,3,.98) 100%)}
+  html[data-tema="scuro"]{--valore-vetro:linear-gradient(160deg,rgba(255,255,255,.07) 0%,rgba(0,0,0,.28) 100%)}
   .p2p-valore.mercato-su,.p2p-valore.mercato-giu{border-color:transparent;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.2),0 14px 28px rgba(0,0,0,.55);
-    background:radial-gradient(140% 150% at 45% 40%,rgba(0,0,0,0) 48%,rgba(0,0,0,.6) 100%),
-      linear-gradient(180deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,0) 42%),var(--valore-vetro);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 16px 30px rgba(0,0,0,.65);
+    background:radial-gradient(140% 150% at 45% 40%,rgba(0,0,0,0) 42%,rgba(0,0,0,.75) 100%),
+      linear-gradient(180deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,0) 40%),var(--valore-vetro);
     /* lo sfondo parte dal bordo (3 dic 2026 notte, Andrea: «il bordo
        laterale sinistro [...] presenta una linea colorata»): il bordo
        trasparente da 1 px lasciava vedere la ripetizione dei gradienti,
@@ -6411,11 +6417,11 @@
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
   .p2p-valore.mercato-giu{--valore-muto:#C8B0AA;--valore-giu:#F4917F;
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-  .p2p-valore.mercato-su .p2p-valore-cifra,.p2p-valore.mercato-giu .p2p-valore-cifra{letter-spacing:.5px;
+  .p2p-valore.mercato-su .p2p-valore-cifra,.p2p-valore.mercato-giu .p2p-valore-cifra{letter-spacing:.5px;color:#fff;
     text-shadow:0 0 18px rgba(255,255,255,.3),0 2px 4px rgba(0,0,0,.55)}
   .p2p-valore.mercato-su .p2p-valore-linea path:not(.p2p-valore-area),
-  .p2p-valore.mercato-giu .p2p-valore-linea path:not(.p2p-valore-area){
-    filter:drop-shadow(0 0 5px currentColor) drop-shadow(0 0 12px currentColor)}
+  .p2p-valore.mercato-giu .p2p-valore-linea path:not(.p2p-valore-area){stroke-width:2.8;
+    filter:drop-shadow(0 0 4px currentColor) drop-shadow(0 0 10px currentColor)}
   .p2p-valore.mercato-su .p2p-valore-linea circle,.p2p-valore.mercato-giu .p2p-valore-linea circle{
     filter:drop-shadow(0 0 6px currentColor)}
   .p2p-valore-simbolo{font:inherit;color:inherit;background:none;border:0;padding:0 2px;
