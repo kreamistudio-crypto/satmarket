@@ -2748,7 +2748,7 @@ CAMBIO_RINFRESCO_S = 60
 # righe escono finche' non si guarda. Il conto lo da'
 # `python classifica_prova.py`, che legge e basta.
 CLASSIFICA_ATTIVA = False
-CLASSIFICA_TOP = 20             # quanti nomi escono in pubblico. Chi sta
+CLASSIFICA_TOP = 50             # quanti nomi escono in pubblico. Chi sta
                                 # sotto vede solo la SUA posizione, e a
                                 # nessun altro esce.
 CLASSIFICA_K = 5                # quanto pesa la media del mercatino su

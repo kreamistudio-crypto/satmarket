@@ -34896,6 +34896,13 @@ def prove_classifica():
     aperto il cantiere (5,0 da due persone contro 4,8 da cinquanta) e
     le due facce del farming."""
     print("\n[la classifica]")
+    # I PRIMI 50 (3 dic 2026, Andrea: «mostra i primi 50 non solo i
+    # primi 20»): il valore di serie, nel server e nel config d'esempio
+    esempio = open("config_esempio.py", encoding="utf-8").read()
+    prova("il Podio mostra i primi 50, di serie e nel config d'esempio",
+          (True, True),
+          ("    CLASSIFICA_TOP = 50 " in _SORGENTE,
+           "\nCLASSIFICA_TOP = 50 " in esempio))
     amb = _amb_classifica()
     cl = amb["_classifica_utenti"]
     piene = amb["_medie_tutte_piene"]

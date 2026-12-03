@@ -7188,7 +7188,8 @@ except ImportError:
 try:
     from config import CLASSIFICA_TOP
 except ImportError:
-    CLASSIFICA_TOP = 20         # quanti nomi escono in pubblico
+    CLASSIFICA_TOP = 50         # quanti nomi escono in pubblico (50 dal
+                                # 3 dic 2026, decisione di Andrea: era 20)
 try:
     from config import CLASSIFICA_K
 except ImportError:
