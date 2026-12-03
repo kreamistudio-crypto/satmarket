@@ -78426,7 +78426,7 @@ def _offribile_onchain_p2p(oid: str, adesso: int):
             "maker_id": int(o["maker_id"]),
             "premio": int(_p2p_onchain_campo(o, "premio", 0) or 0),
             "lato": str(o["lato"] or ""), "euro": _cifra_onchain_offerta_p2p(o),
-            "fiat": p2p_onchain_valuta(o)}
+            "fiat": p2p_onchain_valuta(o), "riga": o}
 
 
 def _riserva_p2p(con, ordini, adesso: int) -> dict:
@@ -78447,15 +78447,73 @@ def _riserva_p2p(con, ordini, adesso: int) -> dict:
     return {r[0]: (int(r[1]), int(r[2])) for r in righe}
 
 
-def _offribile_p2p(con, ordine, io, adesso: int):
+def _accettata_su_ordine_p2p(con, ordine, escludi, adesso: int) -> bool:
+    """Su quest'ordine c'e' gia' un'offerta ACCETTATA che si sta
+    compiendo (accettata, in corso, o rifatta con la riserva viva)?
+    `escludi` e' l'offerta di chi chiede. Pura sulla connessione."""
+    try:
+        righe = con.execute(
+            "SELECT * FROM p2p_offerte WHERE ordine=? AND id<>? AND stato IN "
+            "('accettata','in_corso','rifatta')", (str(ordine), int(escludi or 0))).fetchall()
+    except sqlite3.OperationalError:
+        return False
+    for r in righe:
+        st = _stato_offerta_p2p(r, adesso)
+        if st in ("accettata", "in_corso"):
+            return True
+        # on-chain l'ordine rifatto e' lo stesso (su Lightning il vecchio
+        # e' annullato, e il nuovo lo tiene la riserva)
+        if st == "rifatta" and r["nuovo"] == r["ordine"] \
+                and int(r["riservato_fino"] or 0) > adesso:
+            return True
+    return False
+
+
+def _presa_offerta_p2p(con, info: dict, io, adesso: int) -> str:
+    """Chi offre (o chi riceverebbe la riserva) potrebbe PRENDERE
+    quest'ordine? '' o il perche'. Una riserva di dieci minuti a chi poi
+    non puo' prenderlo bloccherebbe l'ordine per niente (revisione del 3
+    dic 2026). On-chain e' la porta della presa stessa; su Lightning il
+    giudice della presa (`_giudice_presa_p2p`: il limite delle prese
+    aperte e il filtro di chi ha pubblicato). Un conto che non riesce
+    non chiude la porta, come nelle due porte."""
+    if info["onchain"]:
+        try:
+            return _p2p_onchain_porta_presa(con, info["riga"], int(io or 0), adesso)
+        except Exception:
+            return ""
+    oid = info["ordine"]
+    try:
+        soglia = int(_filtri_p2p(con, [oid]).get(oid, 0) or 0)
+        ok, motivo = _giudice_presa_p2p(soglia, _reputazione_p2p(con, io, adesso),
+                                        _prese_aperte_p2p(con, io, adesso))
+    except Exception:
+        return ""
+    if ok:
+        return ""
+    if motivo == "prese":
+        return "Hai già troppi scambi aperti: chiudine uno prima di fare un'offerta"
+    return P2P_ONCHAIN_NO_FILTRO.get(motivo, P2P_ONCHAIN_NO_FILTRO["filtro"]).format(n=soglia)
+
+
+def _offribile_p2p(con, ordine, io, adesso: int, escludi: int = 0):
     """IL GIUDICE UNICO di «su quest'ordine io posso fare un'offerta?»:
     `(info, '')` o `(None, perche')`. Lo chiedono la porta del tasto
-    (`_posso_prendere_p2p`), l'offerta nuova e ogni «si'» (l'ordine deve
-    essere ancora li', e ancora suo). Pura sulla connessione."""
+    (`_posso_prendere_p2p`), l'offerta nuova e ogni controproposta e
+    «si'» (l'ordine deve essere ancora li', ancora suo, e chi ha offerto
+    deve poterlo ancora prendere). `escludi`: l'offerta su cui si sta
+    rispondendo, che non conta come «un'altra gia' accettata». Pura
+    sulla connessione."""
     oid = str(ordine or "").strip()
     if not FORMA_ORDINE_P2P.fullmatch(oid):
         return None, "Ordine sconosciuto"
     if not p2p_fai_offerta_per(io):
+        return None, "Le offerte nel P2P per te non sono ancora attive"
+    try:
+        attivo = bool(_p2p_per(io).get("attivo"))
+    except Exception:
+        attivo = False
+    if not attivo:
         return None, "Le offerte nel P2P per te non sono ancora attive"
     info = (_offribile_onchain_p2p(oid, adesso) if oid.startswith(P2P_ONCHAIN_PREFISSO)
             else _offribile_ln_p2p(con, oid))
@@ -78480,16 +78538,31 @@ def _offribile_p2p(con, ordine, io, adesso: int):
     r = _riserva_p2p(con, [oid], adesso).get(oid)
     if r and r[0] != int(io or 0):
         return None, "Quest'ordine è riservato per qualche minuto a chi ha fatto un'offerta"
+    # UN SOLO «SI'» PER ORDINE (revisione del 3 dic 2026): due offerte
+    # accettate sullo stesso ordine darebbero due ordini rifatti e due
+    # riserve
+    if _accettata_su_ordine_p2p(con, oid, escludi, adesso):
+        return None, "Su quest'ordine è già stata accettata un'altra offerta"
+    perche = _presa_offerta_p2p(con, info, io, adesso)
+    if perche:
+        return None, perche
     return info, ""
 
 
 def _stato_offerta_p2p(r, adesso: int) -> str:
-    """PURA: lo stato VERO di una riga: una proposta o un «si'» che
-    aspettano oltre la loro ora sono `scaduta`, senza bisogno di una
-    ronda che passi a scriverlo."""
+    """PURA: lo stato VERO di una riga, senza bisogno di una ronda che
+    passi a scriverlo: una proposta che aspetta oltre la sua ora e'
+    `scaduta`; un «si'» che il telefono di chi ha pubblicato non ha
+    compiuto in tempo (accettata oltre `scade`, in corso da piu' di
+    `P2P_OFFERTA_VITA_S`) e' `fallita` — e chi ha offerto non resta
+    bloccato su «hai gia' un'offerta aperta» (revisione del 3 dic 2026)."""
     st = str(r["stato"] or "")
-    if st in ("aperta", "accettata") and int(r["scade"] or 0) <= adesso:
+    if st == "aperta" and int(r["scade"] or 0) <= adesso:
         return "scaduta"
+    if st == "accettata" and int(r["scade"] or 0) <= adesso:
+        return "fallita"
+    if st == "in_corso" and int(r["preso_il"] or 0) + P2P_OFFERTA_VITA_S <= adesso:
+        return "fallita"
     return st
 
 
@@ -78707,14 +78780,14 @@ def _gesto_offerta_p2p(con, oid, io, gesto, premio=None, nuovo=None, adesso: int
             raise ValueError("È la stessa cifra: scrivine un'altra, o accetta")
         if int(r["giri"] or 1) >= P2P_OFFERTA_GIRI_MAX:
             raise ValueError("Avete già fatto troppe proposte: accetta o rifiuta")
-        info, perche = _offribile_p2p(con, r["ordine"], r["chi_id"], adesso)
+        info, perche = _offribile_p2p(con, r["ordine"], r["chi_id"], adesso, escludi=oid)
         if perche:
             raise ValueError(perche)
         scrivi(premio=n, da=sono, giri=int(r["giri"] or 1) + 1,
                scade=int(adesso) + P2P_OFFERTA_VITA_S)
         eventi.append("contro")
     elif gesto == "accetta":
-        info, perche = _offribile_p2p(con, r["ordine"], r["chi_id"], adesso)
+        info, perche = _offribile_p2p(con, r["ordine"], r["chi_id"], adesso, escludi=oid)
         if perche:
             raise ValueError(perche)
         if r["onchain"]:
@@ -78735,24 +78808,59 @@ def _gesto_offerta_p2p(con, oid, io, gesto, premio=None, nuovo=None, adesso: int
             raise ValueError("Quest'offerta non si può più ritirare")
         scrivi(stato="ritirata")
     elif gesto == "prendo":
-        lucchetto_vecchio = (r["stato"] == "in_corso"
+        lucchetto_vecchio = (stato == "in_corso"
                              and int(adesso) - int(r["preso_il"] or 0) > P2P_OFFERTA_LUCCHETTO_S)
         if sono != "maker" or r["onchain"] or not (stato == "accettata" or lucchetto_vecchio):
             raise ValueError("Quest'offerta non è da rifare")
-        scrivi(stato="in_corso", preso_il=int(adesso))
+        # L'ORDINE VECCHIO DEV'ESSERE ANCORA NEL LIBRO (revisione del 3 dic
+        # 2026): fino a un'ora dopo il «si'» qualcuno puo' averlo preso, e
+        # il `cancel` del telefono annullerebbe il suo scambio. Al primo
+        # «prendo» l'ordine dev'essere ancora offribile; a un lucchetto
+        # vecchio (un giro interrotto) puo' anche essere gia' annullato da
+        # questo giro, mai preso. Altrimenti l'offerta e' fallita, e chi ha
+        # offerto lo sa
+        try:
+            vivo = con.execute("SELECT stato FROM p2p_ordini WHERE ordine=? AND tg_id=?",
+                               (r["ordine"], int(r["maker_id"]))).fetchone()
+        except sqlite3.OperationalError:
+            vivo = None
+        st_libro = str((vivo["stato"] if vivo else "") or "")
+        if lucchetto_vecchio:
+            ancora = vivo is not None and st_libro in ("pending", "canceled")
+        else:
+            ancora = isinstance(_offribile_ln_p2p(con, r["ordine"]), dict)
+        if ancora:
+            scrivi(stato="in_corso", preso_il=int(adesso))
+        else:
+            scrivi(stato="fallita")
+            eventi.append("fallita")
     elif gesto == "rifatta":
         nuovo = str(nuovo or "").strip()
-        if sono != "maker" or r["stato"] != "in_corso":
+        if sono != "maker" or stato != "in_corso":
             raise ValueError("Quest'offerta non è da rifare")
         if not FORMA_ORDINE_P2P.fullmatch(nuovo) or nuovo == r["ordine"]:
             raise ValueError("Ordine sconosciuto")
-        # il nuovo ordine dev'essere SUO: una riserva non si mette su un
-        # ordine di un altro. Il telefono lo dichiara pubblicando, e qui
-        # si riprova finche' la riga non c'e'
-        mio = con.execute("SELECT 1 FROM p2p_ordini WHERE ordine=? AND tg_id=?",
-                          (nuovo, int(r["maker_id"]))).fetchone()
+        # il nuovo ordine dev'essere SUO, NATO DOPO L'OFFERTA, non gia'
+        # usato da un'altra offerta e — se il libro l'ha gia' visto passare
+        # — ancora nel libro, a mercato, AL PREMIO PATTUITO (revisione del 3
+        # dic 2026): una riserva non si mette su un ordine qualunque. Il
+        # libro puo' non averlo ancora visto (lo legge al giro dopo): allora
+        # bastano il nome, chi l'ha intestato e l'ora, perche' aspettare il
+        # giro lascerebbe l'ordine nuovo senza riserva per qualche minuto
+        mio = con.execute("SELECT stato, premio, sats, creato FROM p2p_ordini "
+                          "WHERE ordine=? AND tg_id=?", (nuovo, int(r["maker_id"]))).fetchone()
         if not mio:
             raise ValueError("Il nuovo ordine non risulta ancora: riprova fra poco")
+        st_nuovo = str(mio["stato"] or "")
+        if (st_nuovo not in ("", "pending")
+                or int(mio["creato"] or 0) < int(r["creato"] or 0)
+                or (st_nuovo == "pending"
+                    and (int(mio["sats"] or 0) > 0
+                         or float(mio["premio"] or 0) != int(r["premio"])))):
+            raise ValueError("Il nuovo ordine non è quello dell'offerta")
+        if con.execute("SELECT 1 FROM p2p_offerte WHERE nuovo=? AND id<>?",
+                       (nuovo, oid)).fetchone():
+            raise ValueError("Il nuovo ordine non è quello dell'offerta")
         scrivi(stato="rifatta", nuovo=nuovo,
                riservato_fino=int(adesso) + P2P_OFFERTA_RISERVA_S)
         eventi.append("rifatta")

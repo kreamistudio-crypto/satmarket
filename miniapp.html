@@ -125339,6 +125339,18 @@ async function rifaiPerOffertaP2P(f, silenzio){
     if (!silenzio) toast('Per rifare l\'ordine apri Barattolo dal telefono da cui l\'hai pubblicato', 6000);
     return false;
   }
+  /* L'ORDINE DEV'ESSERE ANCORA NEL LIBRO (revisione del 3 dic 2026, la
+     porta del paracadute): fino a un'ora dopo il «si'» qualcuno puo'
+     averlo preso, e il `cancel` annullerebbe il suo scambio. Annullato
+     va bene solo se e' questo giro che si era interrotto (in corso):
+     l'ha annullato lui. Altrimenti l'offerta e' fallita */
+  if (!(o.stato === 'pubblicato' || (o.stato === 'annullato' && f.stato === 'in_corso'))) {
+    if (o.stato && o.stato !== 'pubblicato' && !p2pOffertaRifacendo[f.id]) {
+      try { if (typeof diarioP2P === 'function') diarioP2P('offerta ' + String(o.id).slice(0, 8) + ': ordine non più nel libro (' + o.stato + ')'); } catch(e) {}
+      gestoOffertaP2P(f.id, 'fallita').then(() => chiediOfferteP2P()).then(() => ridisegnaOfferteP2P()).catch(() => {});
+    }
+    return false;
+  }
   if (typeof preseChiuseP2P === 'function' && preseChiuseP2P()) {
     if (!silenzio) toast('L\'ordine si rifà da solo alle 10, quando riaprono le prese', 6000);
     return false;
@@ -125351,6 +125363,8 @@ async function rifaiPerOffertaP2P(f, silenzio){
   try {
     const presa = await gestoOffertaP2P(f.id, 'prendo');
     if (!presa.ok) { diario('prendo no (' + presa.errore + ')'); return false; }
+    /* il server l'ha detta fallita: l'ordine vecchio non e' piu' nel libro */
+    if (!presa.offerta || presa.offerta.stato !== 'in_corso') { diario('prendo: ordine non più nel libro'); return false; }
     let nuovo = nato();
     if (!nuovo) {
       toast('💰 Rifaccio l\'ordine al ' + pctOffertaP2P(f.premio) + '…', 5000);
@@ -125388,7 +125402,9 @@ async function rifaiPerOffertaP2P(f, silenzio){
     }
     if (!nuovo || provvisorioP2P(nuovo.id)) { diario('il nome del nuovo non è arrivato'); return false; }
     if (typeof intestaOrdiniP2P === 'function') { try { await intestaOrdiniP2P([nuovo.id], true); } catch(e) {} }
-    for (let i = 0; i < 8; i++) {
+    /* il server lo prende quando il libro l'ha visto passare al premio
+       nuovo: si riprova per un minuto, poi lo riprende il battito */
+    for (let i = 0; i < 15; i++) {
       const r = await gestoOffertaP2P(f.id, 'rifatta', {nuovo: nuovo.id});
       if (r.ok) {
         diario('rifatto: ' + String(nuovo.id).slice(0, 8));

@@ -203631,7 +203631,8 @@ def prove_fai_offerta():
     con.executescript(schema)
     con.executescript(
         "CREATE TABLE p2p_ordini(ordine TEXT PRIMARY KEY, tg_id INTEGER, maker INTEGER,"
-        " stato TEXT, sats INTEGER, premio REAL, metodi TEXT, lato TEXT, euro TEXT, fiat TEXT);"
+        " stato TEXT, sats INTEGER, premio REAL, metodi TEXT, lato TEXT, euro TEXT, fiat TEXT,"
+        " creato INTEGER DEFAULT 0);"
         "CREATE TABLE p2p_onchain_ordini(id INTEGER PRIMARY KEY, ordine TEXT, stato TEXT,"
         " scade INTEGER, maker_id INTEGER, premio INTEGER, mercato INTEGER, metodi TEXT,"
         " lato TEXT, euro_cent INTEGER, aggiornato INTEGER);")
@@ -203653,7 +203654,21 @@ def prove_fai_offerta():
            "p2p_onchain_coin": lambda o: None,
            "_p2p_onchain_campo": lambda o, k, d=None: o[k],
            "p2p_onchain_valuta": lambda o: "EUR",
-           "p2p_onchain_intervallo_libro": lambda o: ()}
+           "p2p_onchain_intervallo_libro": lambda o: (),
+           # (la revisione del 3 dic 2026) chi riceverebbe la riserva deve
+           # poter prendere: il P2P attivo, il giudice della presa vero, la
+           # porta on-chain finta (dice quel che scrive il banco)
+           "_p2p_per": lambda t: {"attivo": t not in SPENTI},
+           "_filtri_p2p": lambda c, ids: {o: FILTRI.get(o, 0) for o in ids},
+           "_reputazione_p2p": lambda c, t, a: {"completati": COMPLETATI.get(t, 0),
+                                                "mancati_30": 0, "dispute_90": 0},
+           "_prese_aperte_p2p": lambda c, t, a: PRESE.get(t, 0),
+           "_p2p_onchain_porta_presa": lambda c, o, t, a: PORTA_OC.get(t, ""),
+           "P2P_PRESE_APERTE_MAX": 3, "P2P_MANCATI_TOLLERATI": 1}
+    SPENTI, FILTRI, COMPLETATI, PRESE, PORTA_OC = set(), {}, {}, {}, {}
+    exec(pezzo("_giudice_presa_p2p"), amb)
+    j = src.index("\nP2P_ONCHAIN_NO_FILTRO = {") + 1
+    exec(src[j:src.index("}\n", j) + 2], amb)
     for riga_cost in ("FORMA_ORDINE_P2P = re.compile(", "P2P_ONCHAIN_PREFISSO = "):
         j = src.index("\n" + riga_cost) + 1
         exec(src[j:src.index("\n", j)].split("  #")[0], amb)
@@ -203792,7 +203807,18 @@ def prove_fai_offerta():
           [errore(G, con, oid, V, "rifatta", nuovo=NUOVO, adesso=ORA + 90),
            errore(G, con, oid, V, "rifatta", nuovo=STRANO, adesso=ORA + 90),
            errore(G, con, oid, V, "rifatta", nuovo=LN, adesso=ORA + 90)])
-    ordine_ln(NUOVO, premio=4)
+    # (la revisione del 3 dic 2026) il nuovo dev'essere quello dell'offerta:
+    # al premio pattuito se il libro l'ha visto, nato dopo l'offerta
+    ordine_ln(NUOVO, premio=5, creato=ORA + 90)
+    sbagliato_premio = errore(G, con, oid, V, "rifatta", nuovo=NUOVO, adesso=ORA + 95)
+    ordine_ln(NUOVO, premio=4, creato=ORA - 10)
+    sbagliato_ora = errore(G, con, oid, V, "rifatta", nuovo=NUOVO, adesso=ORA + 95)
+    ordine_ln(NUOVO, premio=4, stato="in-progress", creato=ORA + 90)
+    sbagliato_libro = errore(G, con, oid, V, "rifatta", nuovo=NUOVO, adesso=ORA + 95)
+    prova("...e dev'essere quello dell'offerta: a un altro premio, nato prima dell'offerta o "
+          "gia' preso, no", ["Il nuovo ordine non è quello dell'offerta"] * 3,
+          [sbagliato_premio, sbagliato_ora, sbagliato_libro])
+    ordine_ln(NUOVO, premio=4, creato=ORA + 90)
     e = G(con, oid, V, "rifatta", nuovo=NUOVO, adesso=ORA + 100)
     prova("«rifatta»: il nuovo ordine, riservato a chi ha offerto per dieci minuti, e il bot "
           "glielo dice col tasto sul nuovo",
@@ -203893,12 +203919,158 @@ def prove_fai_offerta():
     prova("la porta della presa on-chain chiede la riserva a chi prende", True,
           "_riserva_p2p(con, [o[\"ordine\"]], adesso)" in porta
           and "r[0] != int(tg_id or 0)" in porta)
+    # i due ordini «nuovi» al premio dell'offerta (3), nati dopo: cosi'
+    # resta da giudicare solo quel che la controprova rompe
+    ordine_ln(NUOVO, premio=3, creato=ORA + 1)
+    ordine_ln(STRANO, tg=ALTRO, premio=3, creato=ORA + 1)
     con.close()
+    # --- LA REVISIONE DEL 3 DIC 2026: i due difetti e i tre dettagli ---
+    # Su un database suo, una funzione sola: la gira il codice vero, e poi
+    # ogni controprova col pezzo rotto, che deve cambiare il suo esito.
+    def revisione(testo):
+        cart = _tf.mkdtemp()
+        pdb = os.path.join(cart, "revisione.db")
+
+        def apri_r():
+            c = sqlite3.connect(pdb)
+            c.row_factory = sqlite3.Row
+            return c
+        a = dict(amb)
+        exec(testo, a)
+        a["_p2p_onchain_db"] = apri_r
+        cx = apri_r()
+        cx.executescript(schema)
+        cx.executescript(
+            "CREATE TABLE p2p_ordini(ordine TEXT PRIMARY KEY, tg_id INTEGER, maker INTEGER,"
+            " stato TEXT, sats INTEGER, premio REAL, metodi TEXT, lato TEXT, euro TEXT,"
+            " fiat TEXT, creato INTEGER DEFAULT 0);"
+            "CREATE TABLE p2p_onchain_ordini(id INTEGER PRIMARY KEY, ordine TEXT, stato TEXT,"
+            " scade INTEGER, maker_id INTEGER, premio INTEGER, mercato INTEGER, metodi TEXT,"
+            " lato TEXT, euro_cent INTEGER, aggiornato INTEGER);")
+
+        def ln(oid, tg=V, **kw):
+            d = {"ordine": oid, "tg_id": tg, "maker": 1, "stato": "pending", "sats": 0,
+                 "premio": 2, "metodi": '["Revolut"]', "lato": "sell", "euro": "50 €",
+                 "fiat": "EUR", "creato": 0}
+            d.update(kw)
+            cx.execute(f"INSERT OR REPLACE INTO p2p_ordini({','.join(d)}) VALUES("
+                       f"{','.join('?' * len(d))})", list(d.values()))
+            cx.commit()
+            return oid
+        Or, Nr, Gr = a["_offribile_p2p"], a["_nuova_offerta_p2p"], a["_gesto_offerta_p2p"]
+        D, E, F = 444, 555, 666
+        T0 = ORA + 100_000
+        out = {}
+        # 1) preso nel frattempo: il «prendo» non rifa', l'offerta e' fallita
+        A1 = ln("ordine-rev-0001")
+        x = Nr(cx, Or(cx, A1, D, T0)[0], D, 3, T0)
+        Gr(cx, x["id"], V, "accetta", adesso=T0 + 10)
+        ln(A1, stato="in-progress")
+        e = Gr(cx, x["id"], V, "prendo", adesso=T0 + 3000)
+        out["preso"] = [e["riga"]["stato"], e["eventi"],
+                        a["_testi_offerta_p2p"](cx, e["riga"], "fallita")[0][0]]
+        # 2) un solo «si'» per ordine
+        A2 = ln("ordine-rev-0002")
+        xd = Nr(cx, Or(cx, A2, D, T0)[0], D, 3, T0)
+        xe = Nr(cx, Or(cx, A2, E, T0)[0], E, 1, T0)
+        Gr(cx, xd["id"], V, "accetta", adesso=T0 + 10)
+        out["due_si"] = [errore(Gr, cx, xe["id"], V, "accetta", adesso=T0 + 20),
+                         Or(cx, A2, F, T0 + 20)[1]]
+        # 3) in corso per sempre no: dopo un'ora e' fallita, e chi ha offerto
+        #    ne fa un'altra; il telefono non lo riprende piu'
+        Gr(cx, xd["id"], V, "prendo", adesso=T0 + 30)
+        rd = cx.execute("SELECT * FROM p2p_offerte WHERE id=?", (xd["id"],)).fetchone()
+        out["in_corso"] = [a["_stato_offerta_p2p"](rd, T0 + 3629),
+                           a["_stato_offerta_p2p"](rd, T0 + 3630),
+                           errore(Gr, cx, xd["id"], V, "prendo", adesso=T0 + 3700),
+                           (lambda i, perche: perche or Nr(cx, i, D, 4, T0 + 3700)["stato"])(
+                               *Or(cx, A2, D, T0 + 3700))]
+        # 4) il nuovo che il libro non ha ancora visto passa; usato due volte no
+        A3, A4 = ln("ordine-rev-0003"), ln("ordine-rev-0004")
+        x3 = Nr(cx, Or(cx, A3, E, T0)[0], E, 3, T0)
+        Gr(cx, x3["id"], V, "accetta", adesso=T0 + 10)
+        Gr(cx, x3["id"], V, "prendo", adesso=T0 + 20)
+        NV = ln("ordine-rev-nuovo", stato="", premio=None, creato=T0 + 25)
+        r3 = Gr(cx, x3["id"], V, "rifatta", nuovo=NV, adesso=T0 + 30)["riga"]["stato"]
+        x4 = Nr(cx, Or(cx, A4, F, T0)[0], F, 3, T0)
+        Gr(cx, x4["id"], V, "accetta", adesso=T0 + 10)
+        Gr(cx, x4["id"], V, "prendo", adesso=T0 + 20)
+        out["nuovo"] = [r3, errore(Gr, cx, x4["id"], V, "rifatta", nuovo=NV, adesso=T0 + 40)]
+        # 5) chi riceverebbe la riserva deve poter prendere: il filtro, le
+        #    prese aperte, il P2P acceso, la porta on-chain
+        A5 = ln("ordine-rev-0005")
+        FILTRI[A5] = 5
+        filtro = [Or(cx, A5, D, T0)[1]]
+        COMPLETATI[D] = 5
+        x5 = Nr(cx, Or(cx, A5, D, T0)[0], D, 3, T0)
+        COMPLETATI[D] = 0
+        filtro.append(errore(Gr, cx, x5["id"], V, "accetta", adesso=T0 + 10))
+        COMPLETATI[D] = 5
+        PRESE[D] = 3
+        filtro.append(Or(cx, A5, D, T0)[1])
+        PRESE.clear()
+        SPENTI.add(D)
+        filtro.append(Or(cx, A5, D, T0)[1])
+        SPENTI.clear()
+        cx.execute("INSERT INTO p2p_onchain_ordini VALUES(9, 'bar-onchain-rev', 'pending', ?, ?, 2,"
+                   " 1, '[\"SEPA\"]', 'buy', 5000, 0)", (T0 + 86400, V))
+        cx.commit()
+        PORTA_OC[D] = "la porta on-chain dice no"
+        filtro.append(Or(cx, "bar-onchain-rev", D, T0)[1])
+        PORTA_OC.clear()
+        filtro.append(bool(Or(cx, "bar-onchain-rev", D, T0)[0]))
+        FILTRI.clear()
+        COMPLETATI.clear()
+        out["presa"] = filtro
+        cx.close()
+        return out
+    vero = revisione(blocco)
+    prova("REVISIONE 1: se nel frattempo l'ordine e' stato preso, il «prendo» del telefono non "
+          "lo rifa': l'offerta e' fallita e chi ha offerto lo sa",
+          ["fallita", ["fallita"], 444], vero["preso"])
+    prova("REVISIONE 2: un solo «si'» per ordine — la seconda offerta non si accetta, e una "
+          "nuova non si fa",
+          ["Su quest'ordine è già stata accettata un'altra offerta"] * 2, vero["due_si"])
+    prova("REVISIONE 3: «in corso» non dura per sempre — dopo un'ora e' fallita, il telefono "
+          "non lo riprende, e chi aveva offerto ne fa un'altra",
+          ["in_corso", "fallita", "Quest'offerta non è da rifare", "aperta"], vero["in_corso"])
+    prova("REVISIONE 4: il nuovo che il libro non ha ancora visto passare si riserva; lo stesso "
+          "nuovo per una seconda offerta no",
+          ["rifatta", "Il nuovo ordine non è quello dell'offerta"], vero["nuovo"])
+    prova("REVISIONE 5: chi riceverebbe la riserva deve poter prendere — il filtro (anche se "
+          "cambia prima del «si'»), le prese aperte, il P2P acceso, la porta on-chain",
+          ["Quest'ordine lo può prendere solo chi ha almeno 5 scambi completati",
+           "Quest'ordine lo può prendere solo chi ha almeno 5 scambi completati",
+           "Hai già troppi scambi aperti: chiudine uno prima di fare un'offerta",
+           "Le offerte nel P2P per te non sono ancora attive",
+           "la porta on-chain dice no", True], vero["presa"])
+    rotti_rev = {
+        "preso": ('ancora = isinstance(_offribile_ln_p2p(con, r["ordine"]), dict)', "ancora = True"),
+        "due_si": ("    if _accettata_su_ordine_p2p(con, oid, escludi, adesso):",
+                   "    if False:"),
+        "in_corso": ('    if st == "in_corso" and int(r["preso_il"] or 0) + P2P_OFFERTA_VITA_S <= adesso:',
+                     "    if False:"),
+        "nuovo": ("if con.execute(\"SELECT 1 FROM p2p_offerte WHERE nuovo=? AND id<>?\",",
+                  "if False and con.execute(\"SELECT 1 FROM p2p_offerte WHERE nuovo=? AND id<>?\","),
+        "presa": ("    perche = _presa_offerta_p2p(con, info, io, adesso)\n",
+                  "    perche = ''\n"),
+    }
+    cambiati = []
+    for chiave, (vecchio, nuovo) in rotti_rev.items():
+        assert blocco.count(vecchio) == 1, chiave
+        try:
+            cambiato = revisione(blocco.replace(vecchio, nuovo))[chiave] != vero[chiave]
+        except Exception:
+            cambiato = True     # anche esplodere e' diventare rossa
+        cambiati.append((chiave, cambiato))
+    prova("controprove della revisione: ogni cura tolta cambia il suo esito",
+          [(k, True) for k in rotti_rev], cambiati)
     # --- CONTROPROVE: rompere apposta e guardare il rosso ---
     rotti = {
         "il turno": ('        if sono != turno:\n            raise ValueError("Adesso tocca '
                      'all\'altra persona rispondere")\n', ""),
-        "il nuovo ordine suo": ("if not mio:\n            raise", "if False:\n            raise"),
+        "il nuovo ordine suo": ('"WHERE ordine=? AND tg_id=?", (nuovo, int(r["maker_id"])))',
+                                '"WHERE ordine=? AND ? > 0", (nuovo, int(r["maker_id"])))'),
         "la riserva che scade": ("AND riservato_fino > ? AND nuovo IN", "AND ? > 0 AND nuovo IN"),
     }
     esiti = []
@@ -203949,6 +204121,52 @@ console.log(JSON.stringify([
                [True, False, True, False],
                ["Su 100 € dai sats per 97 € invece di 96 €.",
                 "Su 100 CHF ricevi sats per 96 CHF invece di 98 CHF.", "", ""]], out)
+    # (la revisione del 3 dic 2026) il telefono non annulla un ordine che
+    # non e' piu' nel libro: lo stesso cancello del paracadute
+    rifai = pezzo_js(mini, "async function rifaiPerOffertaP2P(f, silenzio){", "\n}\n") + "\n}"
+    banco = """
+let p2pOffertaRifacendo = {}, chiamate = [];
+const ORD = {};
+function ordiniP2P(){ return ORD; }
+function toast(){}
+function diarioP2P(){}
+function pctOffertaP2P(n){ return n + '%'; }
+function provvisorioP2P(){ return false; }
+function preseChiuseP2P(){ return false; }
+function chiediOfferteP2P(){ return Promise.resolve(true); }
+function ridisegnaOfferteP2P(){}
+let PRESA = 'in_corso';
+async function gestoOffertaP2P(id, g){ chiamate.push(g);
+  return g === 'prendo' ? {ok: true, offerta: {stato: PRESA}} : {ok: true, offerta: {}}; }
+function chiamataOrdineP2P(o, g){ chiamate.push('cancel'); return Promise.reject(new Error('fermo')); }
+function annulloGiaFattoP2P(){ return false; }
+""" + rifai + """
+async function giro(stato, fstato, presa){
+  chiamate = []; PRESA = presa;
+  ORD['ord-vecchio-1'] = {id: 'ord-vecchio-1', mio: true, stato: stato};
+  await rifaiPerOffertaP2P({id: 7, ordine: 'ord-vecchio-1', stato: fstato, premio: 3, creato: 0}, true);
+  await new Promise(r => setTimeout(r, 10));
+  return chiamate;
+}
+(async () => {
+  const out = [await giro('in corso', 'accettata', 'in_corso'),
+               await giro('pubblicato', 'accettata', 'fallita'),
+               await giro('pubblicato', 'accettata', 'in_corso')];
+  console.log(JSON.stringify(out));
+})();
+"""
+    out_r = _node_banco(banco)
+    rotto_r = rifai.replace("if (!(o.stato === 'pubblicato' || (o.stato === 'annullato' && f.stato === 'in_corso'))) {",
+                            "if (false) {", 1)
+    out_rr = _node_banco(banco.replace(rifai, rotto_r)) if rotto_r != rifai else None
+    if out_r is None:
+        salta("il telefono che non annulla un ordine gia' preso", "node non installato")
+    else:
+        prova("REVISIONE, il telefono: un ordine non piu' nel libro non si annulla (l'offerta si "
+              "chiude), un «prendo» che il server dice fallito non annulla, uno buono si'",
+              [["fallita"], ["prendo"], ["prendo", "cancel", "fallita"]], out_r)
+        prova("controprova: senza il cancello del libro il telefono manda il cancel su un ordine "
+              "gia' preso", True, bool(out_rr) and "cancel" in out_rr[0])
     det = pezzo_js(mini, "function renderDettaglioP2P(", "\n}\n")
     prova("il tasto «Fai un'offerta» sta nel piede del dettaglio al posto di «Annulla», solo "
           "dove il server dice si'; il riquadro sta nel dettaglio, nella pagina del mio ordine "

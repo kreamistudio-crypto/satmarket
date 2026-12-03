@@ -34368,7 +34368,18 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   piena); negli avvisi dei nuovi ordini (`_ferme_offerte_p2p`, che tiene
   anche gli ordini di chi ha un'offerta `in_corso`: la gara fra il 38383
   nuovo e il `rifatta`). ⚠️ Su Lightning chi usa un'altra app Mostro la
-  riserva non la vede. LE ROTTE: `GET /api/p2p/offerte` (le mie, fatte e
+  riserva non la vede. LE CURE DELLA REVISIONE (3 dic 2026, prima della
+  promozione): il `prendo` rifiuta (offerta `fallita`) se l'ordine
+  vecchio non è più nel libro — al lucchetto vecchio va bene anche
+  `canceled`, mai preso — e il telefono esce se l'ordine non è
+  `pubblicato` (la porta del paracadute); un solo «sì» per ordine
+  (`_accettata_su_ordine_p2p`, dentro il giudice, con `escludi`);
+  `rifatta` vuole un nuovo nato dopo l'offerta, non già usato e, se il
+  libro l'ha visto, `pending` al premio pattuito; il giudice chiede anche
+  `_p2p_per(io)["attivo"]` e la presa (`_presa_offerta_p2p`: il giudice
+  della presa su Lightning, la porta on-chain); `accettata` oltre
+  `scade` e `in_corso` oltre un'ora valgono `fallita` da sole.
+  LE ROTTE: `GET /api/p2p/offerte` (le mie, fatte e
   ricevute, ultime 24 ore), `POST /api/p2p/offerta` {ordine, premio},
   `POST /api/p2p/offerta/{id}` {gesto, premio?, nuovo?}; freni
   `p2p_offerta` (20/ora) e `p2p_offerta_gesto` (120/ora); i messaggi del
