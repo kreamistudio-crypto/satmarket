@@ -19745,16 +19745,66 @@ def sconto_sbaratto_del_deposito(totale: int, sats: int, sb_max: int) -> int:
     return totale - sats if totale - sb_max <= sats < totale else 0
 
 
-def _premio_ordine_p2p(ordine_p2p) -> float:
+# LO SCONTO SI MISURA SOLO SU UNO SCAMBIO CHE VALE (3 dic 2026, revisione
+# della promozione): l'ordine che manda il telefono deve essere una VENDITA
+# di sats, nel libro o gia' presa, in euro o franchi (le valute di «Non hai
+# sats?»). Un ordine di acquisto, annullato, chiuso, in un'altra valuta o
+# che il libro non conosce non da' sconto: col premio di un ordine scelto
+# a piacere chi compra potrebbe gonfiare lo sconto e prendere poi un altro
+# ordine allo 0%. Che lo scambio saldato sia PROPRIO questo lo controlla
+# il giroconto (`_sbaratto_scambio_giusto`).
+SBARATTO_VALUTE = ("EUR", "CHF")
+SBARATTO_ATTESA_FOTO_S = 8     # quanto si aspetta un ordine appena nato
+
+
+def _premio_ordine_p2p(ordine_p2p):
     """Il premio (in %) dell'ordine di Luca, dal libro che il server gia'
-    fotografa. Non lo so = 0: lo sconto ammesso e' il piu' stretto."""
+    fotografa; None se l'ordine non vale per lo sconto (vedi sopra)."""
     if not (isinstance(ordine_p2p, str) and FORMA_ORDINE_P2P.fullmatch(ordine_p2p)):
-        return 0.0
+        return None
     ev = (_P2P_FOTO.get("ultimi") or {}).get(ordine_p2p)
+    if not isinstance(ev, dict):
+        return None
+    if (_tag_evento_p2p(ev, "k").lower() != "sell"
+            or _tag_evento_p2p(ev, "s") not in ("pending",) + tuple(STATI_LIBRO_PRESO)
+            or _tag_evento_p2p(ev, "f").upper() not in SBARATTO_VALUTE):
+        return None
     try:
-        return float(_tag_evento_p2p(ev, "premium") or 0) if ev else 0.0
+        return float(_tag_evento_p2p(ev, "premium") or 0)
     except (TypeError, ValueError):
-        return 0.0
+        return None
+
+
+async def _premio_ordine_p2p_fresco(ordine_p2p):
+    """Come `_premio_ordine_p2p`, ma un ordine che la fotografia non porta
+    ancora (nato da un altro client un attimo fa: il giro del minuto non
+    l'ha visto) si aspetta per al piu' SBARATTO_ATTESA_FOTO_S, con un giro
+    della fotografia chiesto subito. Senza questa attesa chi compra si
+    vedrebbe dire di no DOPO aver gia' preso l'ordine."""
+    if (isinstance(ordine_p2p, str) and FORMA_ORDINE_P2P.fullmatch(ordine_p2p)
+            and ordine_p2p not in (_P2P_FOTO.get("ultimi") or {})):
+        _foto_subito_p2p(ordine_p2p)
+        fine = time.monotonic() + SBARATTO_ATTESA_FOTO_S
+        while (time.monotonic() < fine
+               and ordine_p2p not in (_P2P_FOTO.get("ultimi") or {})):
+            await asyncio.sleep(0.5)
+    return _premio_ordine_p2p(ordine_p2p)
+
+
+def _sbaratto_scambio_giusto(con, o, ordine_p2p) -> bool:
+    """Un ordine con lo sconto Sbaratto si salda (e la sua fattura si
+    ripresenta) SOLO con lo scambio su cui lo sconto e' stato misurato:
+    quello legato all'ordine in `via_euro_scambi` quando e' nato. Un ordine
+    senza sconto passa sempre; un database senza tabelle vale «senza»."""
+    try:
+        r = con.execute("SELECT sconto_sats FROM sbaratto_ordini WHERE ordine_id=?",
+                        (int(o["id"]),)).fetchone()
+    except sqlite3.OperationalError:
+        return True
+    if not r or int(r[0] or 0) <= 0:
+        return True
+    return _ordine_via_euro(con, str(ordine_p2p or ""),
+                            int(o["compratore_id"] or 0)) == int(o["id"])
 
 
 def _fee_p2p_ora() -> float:
@@ -20288,6 +20338,19 @@ def _verdetto_giroconto(o, domanda: dict, tetto: int) -> str:
     return ""
 
 
+def _verdetto_sbaratto_giroconto(o, domanda: dict) -> str:
+    """Il deposito ha lo sconto Sbaratto? Allora lo salda solo lo scambio
+    su cui lo sconto e' stato misurato (3 dic 2026): chi compra non puo'
+    misurarlo su un ordine col premio alto e prendere un ordine allo 0%.
+    '' = si'; altrimenti il perche' (per il log)."""
+    con = db()
+    try:
+        giusto = _sbaratto_scambio_giusto(con, o, domanda.get("ordine_mostro"))
+    finally:
+        con.close()
+    return "" if giusto else "lo sconto Sbaratto e' stato misurato su un altro scambio"
+
+
 async def _garanzia_incassata(hash_hex: str) -> int:
     """Quanti sats della garanzia di Luca risultano INCASSATI su LND (0 se
     non e' SETTLED o LND non l'ha detto). LookupInvoice dal ponte, col
@@ -20378,7 +20441,8 @@ async def giroconto_p2p(req: Request):
         # la riga c'e' ma il deposito non risulta pagato (un tentativo
         # andato male): si ripassa dagli stessi controlli di una domanda
         # nuova, perche' nel frattempo l'ordine puo' essere cambiato
-        perche = _verdetto_giroconto(o, domanda, GIROCONTO_TETTO_SATS)
+        perche = (_verdetto_giroconto(o, domanda, GIROCONTO_TETTO_SATS)
+                  or _verdetto_sbaratto_giroconto(o, domanda))
         if perche:
             print(f"🔁 giroconto: ordine #{o['id']} non si salda da qui: {perche}",
                   flush=True)
@@ -20388,7 +20452,8 @@ async def giroconto_p2p(req: Request):
               flush=True)
         return no
     else:
-        perche = _verdetto_giroconto(o, domanda, GIROCONTO_TETTO_SATS)
+        perche = (_verdetto_giroconto(o, domanda, GIROCONTO_TETTO_SATS)
+                  or _verdetto_sbaratto_giroconto(o, domanda))
         if perche:
             print(f"🔁 giroconto: ordine #{o['id']} non si salda da qui: {perche}",
                   flush=True)
@@ -54503,7 +54568,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         # sempre solo a chi paga come sempre.
         scade = (mio["fattura_scade"] or 0) if "fattura_scade" in mio.keys() else 0
         stessa = (stessa and bool(scade) == giroconto
-                  and (not giroconto or mio["prezzo_sats"] == sats_giroconto))
+                  and (not giroconto or mio["prezzo_sats"] == sats_giroconto)
+                  # ...e un deposito con lo sconto Sbaratto si ripresenta
+                  # solo allo scambio su cui e' stato misurato (3 dic 2026)
+                  and (not giroconto
+                       or _sbaratto_scambio_giusto(con, mio, d.get("p2p_ordine"))))
         if giroconto:
             viva = scade - int(time.time()) >= GIROCONTO_RIPRESA_MIN_S
         else:
@@ -55028,9 +55097,10 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     if giroconto:
         if not giroconto_cifra_giusta(totale, sats_giroconto, cambio_noto_ora()):
             pct_sb = sbaratto_percento(con, a["venditore_id"])
-            sb_max = sbaratto_sconto_massimo(
-                totale, totale - prot, pct_sb,
-                _premio_ordine_p2p(d.get("p2p_ordine")), _fee_p2p_ora())
+            premio_sb = (await _premio_ordine_p2p_fresco(d.get("p2p_ordine"))
+                         if pct_sb else None)
+            sb_max = (0 if premio_sb is None else sbaratto_sconto_massimo(
+                totale, totale - prot, pct_sb, premio_sb, _fee_p2p_ora()))
             sconto_sb = sconto_sbaratto_del_deposito(totale, sats_giroconto, sb_max)
             if sconto_sb <= 0:
                 con.close()

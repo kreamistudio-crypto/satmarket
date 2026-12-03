@@ -39428,5 +39428,11 @@ il foglio `estrazioneSheet`).
   annullata e pagata, perché `sbaratto`) un deposito scontato pagato senza
   riga in `giroconti`. Il telefono: `viaEuroScelta(..., sconto)` fa lo
   stesso conto; `sbarattoGratis` accende il bollino solo a chi vede
-  «Non hai sats?». Solo Lightning. Il perché: CANTIERI, «Lo sconto
-  Sbaratto offerto da chi vende».
+  «Non hai sats?». Solo Lightning. LO SCAMBIO GIUSTO (3 dic 2026, revisione):
+  il premio vale solo da una vendita `pending` o presa, in EUR o CHF
+  (`_premio_ordine_p2p`, None = niente sconto; un ordine che la fotografia
+  non ha si aspetta 8 s con `_premio_ordine_p2p_fresco`), e un deposito
+  scontato si salda (`giroconto_p2p`, `_verdetto_sbaratto_giroconto`) e si
+  ripresenta solo con lo scambio legato in `via_euro_scambi` quando e'
+  nato (`_sbaratto_scambio_giusto`). Il perché: CANTIERI, «Lo sconto
+  Sbaratto offerto da chi vende» e «Lo sconto Sbaratto, lo scambio giusto».

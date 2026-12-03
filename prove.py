@@ -30628,8 +30628,10 @@ def prove_punti_salvati():
     # e' quello dell'offerta, che dal payload viene davvero e non ha un
     # gemello normalizzato: si conta invece di escluderlo a parole, cosi'
     # un quarto campo grezzo infilato qui fa rossa la riga.
+    # (3 dic 2026) ...e lo scambio dello sconto Sbaratto, che e' un id da
+    # confrontare col legame scritto e non ha un gemello normalizzato
     prova("...e sui valori normalizzati, non sul payload grezzo", 1,
-          condizione.count("d.get("))
+          condizione.count("d.get(") - condizione.count('d.get("p2p_ordine")'))
     prova("...cioe' nessuno dei tre campi del punto si rilegge grezzo",
           True, not any(f'd.get("{c}")' in condizione
                         for c in ("punto_ritiro", "rete_punto",
@@ -220651,6 +220653,12 @@ def prove_giroconto_interno():
                GIROCONTO_TETTO_SATS=150000,
                app=type("A", (), {"post": staticmethod(lambda *_a: (lambda f: f))})(),
                print=lambda *a, **k: None)
+    # (3 dic 2026) lo sconto Sbaratto: un banco senza le sue tabelle vale
+    # «senza sconto», e la rotta resta quella di sempre
+    amb["sqlite3"] = _sq
+    for nome in ("_ordine_via_euro", "_sbaratto_scambio_giusto",
+                 "_verdetto_sbaratto_giroconto"):
+        exec(pezzo(nome), amb)
     exec("async " + pezzo("giroconto_p2p"), amb)
 
     class _Req:
@@ -221598,20 +221606,24 @@ def prove_sconto_sbaratto():
     bollino, foglio, bot)."""
     print("\n[lo sconto Sbaratto]")
     import asyncio
-    import json as _js, subprocess as _sp, tempfile as _tf
     import sqlite3 as _sq
     srv = _SORGENTE
     mini = open("miniapp.html", encoding="utf-8").read()
     amb = {"re": re, "time": time, "sqlite3": _sq,
            "SBARATTO_SCONTO_ATTIVO": True, "SBARATTO_SCONTO_SCELTE": (3, 5, 10),
            "SBARATTO_SCONTO_AGIO_PERCENTO": 1.5,
-           "FORMA_ORDINE_P2P": re.compile(r"[0-9a-f-]{8,64}")}
+           "FORMA_ORDINE_P2P": re.compile(r"[0-9a-f-]{8,64}"),
+           "SBARATTO_VALUTE": ("EUR", "CHF"), "SBARATTO_ATTESA_FOTO_S": 8,
+           "STATI_LIBRO_PRESO": ("in-progress", "waiting-buyer-invoice",
+                                 "waiting-payment", "active")}
     for nome in ("sbaratto_percento_valido", "sbaratto_percento",
                  "sbaratto_imposta", "sbaratto_venditori",
                  "sbaratto_sconto_massimo", "sconto_sbaratto_del_deposito",
                  "_tabelle_sbaratto", "_sbaratto_senza_scambio",
-                 "_premio_ordine_p2p", "_fee_p2p_ora"):
+                 "_premio_ordine_p2p", "_fee_p2p_ora", "_ordine_via_euro",
+                 "_tabella_via_euro", "_sbaratto_scambio_giusto"):
         exec(pezzo(nome), amb)
+    exec("async " + pezzo("_premio_ordine_p2p_fresco"), amb)
 
     # --- il tetto e il conto del server ------------------------------
     pv = amb["sbaratto_percento_valido"]
@@ -221663,15 +221675,64 @@ def prove_sconto_sbaratto():
     oid = "1a2b3c4d-0000-4000-8000-00000000abcd"
     amb["_tag_evento_p2p"] = lambda ev, n: next(
         (str(t[1]) for t in ev.get("tags") or [] if t[0] == n), "")
-    amb["_P2P_FOTO"] = {"ultimi": {oid: {"tags": [["d", oid], ["premium", "4"]]}},
-                        "info": {"tags": [["fee", "0.006"]]}}
+    def _ev(k="sell", s="pending", f="EUR", premio="4"):
+        return {"tags": [["d", oid], ["k", k], ["s", s], ["f", f], ["premium", premio]]}
+    amb["_P2P_FOTO"] = {"ultimi": {oid: _ev()}, "info": {"tags": [["fee", "0.006"]]}}
     amb["_P2P_INFO"] = {"fee": 0.01}
     prova("il premio dell'ordine di Luca e la commissione dal libro; un ordine "
-          "che il libro non conosce, o un id storto, vale 0",
-          [4.0, 0.006, 0.0, 0.0],
+          "che il libro non conosce, o un id storto: nessuno sconto (None)",
+          [4.0, 0.006, None, None],
           [amb["_premio_ordine_p2p"](oid), amb["_fee_p2p_ora"](),
            amb["_premio_ordine_p2p"]("ffffffff-0000-4000-8000-000000000000"),
            amb["_premio_ordine_p2p"]("../x")])
+    # (3 dic 2026, revisione) solo una VENDITA di sats, nel libro o presa,
+    # in euro o franchi: il premio di un ordine scelto a piacere no
+    def _premio_di(**kw):
+        amb["_P2P_FOTO"] = {"ultimi": {oid: _ev(**kw)}, "info": None}
+        return amb["_premio_ordine_p2p"](oid)
+    prova("il premio vale solo da una vendita in attesa o presa, in euro o "
+          "franchi: acquisto, annullato, chiuso, scaduto, dollari, premio "
+          "storto no",
+          [4.0, 2.0, 4.0, None, None, None, None, None, None],
+          [_premio_di(), _premio_di(s="in-progress", f="CHF", premio="2"),
+           _premio_di(f="eur"), _premio_di(k="buy"), _premio_di(s="canceled"),
+           _premio_di(s="success"), _premio_di(s="expired"), _premio_di(f="USD"),
+           _premio_di(premio="x")])
+    # ...e l'ordine nato un attimo fa da un altro client: si chiede un giro
+    # della fotografia e lo si aspetta un poco, invece di dire no dopo che
+    # chi compra l'ha gia' preso
+    class _Orologio:
+        t = 0.0
+        @staticmethod
+        def monotonic():
+            return _Orologio.t
+    giri, dormite = [], []
+    async def _dormi(s):
+        dormite.append(s)
+        _Orologio.t += s
+        if arriva_dopo and len(dormite) == arriva_dopo:
+            amb["_P2P_FOTO"]["ultimi"][oid] = _ev(premio="3")
+    amb.update(time=_Orologio, asyncio=type("A", (), {"sleep": staticmethod(_dormi)}),
+               _foto_subito_p2p=lambda o: giri.append(o))
+    amb["_P2P_FOTO"] = {"ultimi": {}, "info": None}
+    arriva_dopo = 3
+    r_arriva = asyncio.run(amb["_premio_ordine_p2p_fresco"](oid))
+    giri_1, dormite_1 = list(giri), len(dormite)
+    giri.clear(); dormite.clear()
+    arriva_dopo = 0
+    amb["_P2P_FOTO"] = {"ultimi": {}, "info": None}
+    r_mai = asyncio.run(amb["_premio_ordine_p2p_fresco"](oid))
+    giri_2, dormite_2 = list(giri), len(dormite)
+    giri.clear(); dormite.clear()
+    amb["_P2P_FOTO"] = {"ultimi": {oid: _ev(premio="5")}, "info": None}
+    r_noto = asyncio.run(amb["_premio_ordine_p2p_fresco"](oid))
+    prova("l'ordine appena nato: un giro della fotografia chiesto subito, e "
+          "arrivato si legge il premio; se non arriva, dopo 8 secondi nessuno "
+          "sconto; uno gia' noto non aspetta",
+          [3.0, [oid], 3, None, [oid], 16, 5.0, [], 0],
+          [r_arriva, giri_1, dormite_1, r_mai, giri_2, dormite_2,
+           r_noto, list(giri), len(dormite)])
+    amb["time"] = time
     amb["_P2P_FOTO"] = {"ultimi": {}, "info": None}
     prova("...senza il 38385 fotografato vale quello del giro degli avvisi",
           0.01, amb["_fee_p2p_ora"]())
@@ -221761,14 +221822,60 @@ def prove_sconto_sbaratto():
           ["passato", "locked"],
           [incassa(2), c.execute("SELECT stato FROM ordini WHERE id=2").fetchone()[0]])
 
+    # --- lo scambio giusto (3 dic 2026, revisione della promozione) -----
+    # Mario misura lo sconto sull'ordine X (premio 8%) e prende Y (0%): il
+    # giroconto di Y non salda il deposito scontato, e la fattura non si
+    # ripresenta a Y
+    sg = amb["_sbaratto_scambio_giusto"]
+    X, Y = "aaaaaaaa-0000-4000-8000-000000000001", "bbbbbbbb-0000-4000-8000-000000000002"
+    cg = _sq.connect(":memory:")
+    prova("senza tabelle (un banco stretto) passa come sempre", True,
+          sg(cg, {"id": 5, "compratore_id": 111}, Y))
+    amb["_tabelle_sbaratto"](cg)
+    amb["_tabella_via_euro"](cg)
+    cg.execute("INSERT INTO sbaratto_ordini(ordine_id, sconto_sats, percento) VALUES(5, 4800, 5)")
+    cg.execute("INSERT INTO via_euro_scambi(ordine_p2p, compratore, ordine) VALUES(?, 111, 5)", (X,))
+    cg.execute("INSERT INTO via_euro_scambi(ordine_p2p, compratore, ordine) VALUES(?, 111, 6)", (Y,))
+    o5, o6 = {"id": 5, "compratore_id": 111}, {"id": 6, "compratore_id": 111}
+    prova("lo sconto si salda solo con lo scambio su cui e' stato misurato: X "
+          "si', Y (legato a un altro ordine) no, nessuno scambio no, lo stesso "
+          "X per un altro compratore no; un ordine senza sconto passa sempre",
+          [True, False, False, False, True, True],
+          [sg(cg, o5, X), sg(cg, o5, Y), sg(cg, o5, ""),
+           sg(cg, {"id": 5, "compratore_id": 222}, X), sg(cg, o6, X), sg(cg, o6, Y)])
+    amb["db"] = lambda: _sq.connect(":memory:")
+    exec(pezzo("_verdetto_sbaratto_giroconto"), amb)
+    class _Condivisa:
+        def __getattr__(self, n):
+            return getattr(cg, n)
+        def close(self):
+            pass
+    amb["db"] = lambda: _Condivisa()
+    vg = amb["_verdetto_sbaratto_giroconto"]
+    prova("...e il giroconto lo chiede a ogni domanda di Mostro (l'id del suo "
+          "ordine e' quello del libro)",
+          ["", "lo sconto Sbaratto e' stato misurato su un altro scambio", ""],
+          [vg(o5, {"ordine_mostro": X}), vg(o5, {"ordine_mostro": Y}),
+           vg(o6, {"ordine_mostro": Y})])
+    gp_ = pezzo("giroconto_p2p")
+    prova("...in tutti e due i giri che pagano dalla riserva (domanda nuova e "
+          "tentativo andato male), PRIMA di pagare", [2, True],
+          [gp_.count("or _verdetto_sbaratto_giroconto(o, domanda))"),
+           gp_.rindex("_verdetto_sbaratto_giroconto") < gp_.index("_paga_dalla_riserva(")])
+    prova("...e la fattura scontata si ripresenta solo allo stesso scambio",
+          True, "or _sbaratto_scambio_giusto(con, mio, d.get(\"p2p_ordine\"))))"
+          in pezzo("compra"))
+
     # --- il server: le cuciture ----------------------------------------
     cp = pezzo("compra")
     prova("la cassa: lo sconto solo sul giroconto, col tetto di chi vende, il "
           "premio dal libro e la quota di chi vende (totale - protezione); "
           "fuori misura resta 409", True,
           "pct_sb = sbaratto_percento(con, a[\"venditore_id\"])" in cp
-          and "totale, totale - prot, pct_sb," in cp
-          and "_premio_ordine_p2p(d.get(\"p2p_ordine\")), _fee_p2p_ora())" in cp
+          and "totale, totale - prot, pct_sb, premio_sb" in cp
+          and "premio_sb = (await _premio_ordine_p2p_fresco(d.get(\"p2p_ordine\"))" in cp
+          and "sb_max = (0 if premio_sb is None else sbaratto_sconto_massimo(" in cp
+          and "totale, totale - prot, pct_sb, premio_sb, _fee_p2p_ora()))" in cp
           and "sconto_sb = sconto_sbaratto_del_deposito(totale, sats_giroconto, sb_max)" in cp
           and cp.index("if not giroconto_cifra_giusta(totale, sats_giroconto")
           < cp.index("pct_sb = sbaratto_percento(")
@@ -221856,43 +221963,35 @@ for (const sats of [12000, 50000, 100000, 333333, 1000000])
     }
 console.log(JSON.stringify(casi));
 """)
-    with _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
-        f.write(prog)
-        nome_js = f.name
-    try:
-        out = _sp.run(["node", nome_js], capture_output=True, text=True,
-                      encoding="utf-8", timeout=60)
-    finally:
-        os.unlink(nome_js)
-    try:
-        casi = _js.loads(out.stdout)
-    except Exception:
-        casi = []
-    prova("il telefono ha fatto il conto (160 casi)", 160, len(casi))
-    oltre = [c for c in casi if c["sconto"] > sm(c["sats"], c["sats"], c["pct"],
-                                                 c["prem"], 0.006)]
-    prova("lo sconto chiesto dal telefono non supera MAI quello che il server "
-          "ammette (stesso premio, stessa commissione)", [], oltre[:3])
-    pieni = [c for c in casi if c["alTetto"]
-             and c["sconto"] != sm(c["sats"], c["sats"], c["pct"], c["prem"], 0.006)]
-    prova("...e quando si ferma al tetto chiede proprio il massimo del server",
-          [], pieni[:3])
-    senza = [c for c in casi if not c["pct"] and (c["sconto"] or c["euro"] != c["nudo"])]
-    prova("senza sconto offerto la cifra e' quella di sempre, al sat", [], senza[:3])
-    cari = [c for c in casi if c["coperto"] and c["euro"] >= c["prezzo"] + 1]
-    prova("cambio coperto tutto: chi compra manda il prezzo, arrotondato al "
-          "piu' all'euro intero sopra", [], cari[:3])
-    sopra = [c for c in casi if c["pct"] and c["sconto"] > 0 and not c["coperto"]
-             and not (c["prezzo"] < c["euro"] <= c["nudo"])]
-    prova("cambio oltre il tetto: chi compra paga piu' del prezzo e mai piu' "
-          "di prima (sui piccoli l'euro intero puo' mangiarsi lo sconto)",
-          [], sopra[:3])
-    prova("...e sui grandi lo sconto si vede in euro", True,
-          any(c["pct"] and not c["coperto"] and c["sconto"] > 0
-              and c["euro"] < c["nudo"] for c in casi))
-    prova("...e i casi ci sono tutti e due (coperto e oltre il tetto)", [True, True],
-          [any(c["coperto"] for c in casi),
-           any(c["pct"] and c["sconto"] > 0 and not c["coperto"] for c in casi)])
+    casi = _node_banco(prog)
+    if casi is None:
+        salta("il telefono contro il conto del server", "node non installato")
+    else:
+        prova("il telefono ha fatto il conto (160 casi)", 160, len(casi))
+        oltre = [c for c in casi if c["sconto"] > sm(c["sats"], c["sats"], c["pct"],
+                                                     c["prem"], 0.006)]
+        prova("lo sconto chiesto dal telefono non supera MAI quello che il server "
+              "ammette (stesso premio, stessa commissione)", [], oltre[:3])
+        pieni = [c for c in casi if c["alTetto"]
+                 and c["sconto"] != sm(c["sats"], c["sats"], c["pct"], c["prem"], 0.006)]
+        prova("...e quando si ferma al tetto chiede proprio il massimo del server",
+              [], pieni[:3])
+        senza = [c for c in casi if not c["pct"] and (c["sconto"] or c["euro"] != c["nudo"])]
+        prova("senza sconto offerto la cifra e' quella di sempre, al sat", [], senza[:3])
+        cari = [c for c in casi if c["coperto"] and c["euro"] >= c["prezzo"] + 1]
+        prova("cambio coperto tutto: chi compra manda il prezzo, arrotondato al "
+              "piu' all'euro intero sopra", [], cari[:3])
+        sopra = [c for c in casi if c["pct"] and c["sconto"] > 0 and not c["coperto"]
+                 and not (c["prezzo"] < c["euro"] <= c["nudo"])]
+        prova("cambio oltre il tetto: chi compra paga piu' del prezzo e mai piu' "
+              "di prima (sui piccoli l'euro intero puo' mangiarsi lo sconto)",
+              [], sopra[:3])
+        prova("...e sui grandi lo sconto si vede in euro", True,
+              any(c["pct"] and not c["coperto"] and c["sconto"] > 0
+                  and c["euro"] < c["nudo"] for c in casi))
+        prova("...e i casi ci sono tutti e due (coperto e oltre il tetto)", [True, True],
+              [any(c["coperto"] for c in casi),
+               any(c["pct"] and c["sconto"] > 0 and not c["coperto"] for c in casi)])
 
     # --- il telefono: le porte ---------------------------------------
     rv = _fn_js(mini, "function renderViaEuro(){")
