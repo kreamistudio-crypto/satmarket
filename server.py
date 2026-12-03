@@ -8807,6 +8807,25 @@ def init_db():
         tg_id INTEGER PRIMARY KEY,
         creato INTEGER
     );
+    CREATE TABLE IF NOT EXISTS contatti(
+        -- «💬 CONTATTA» (3 dic 2026, cantiere cerco-chiedi-info): una
+        -- conversazione PRIMA di comprare, fra chi chiede e chi ha messo
+        -- l'annuncio o la richiesta di «Cerco». I messaggi stanno nel
+        -- cassetto della chat (`chat-scambi.db`) sotto `c<id>`, cifrati;
+        -- qui solo chi, cosa e quando. Se ne va quando la cosa chiude o
+        -- dopo CONTATTA_GIORNI senza messaggi (`_contatta_spazza`)
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tipo TEXT NOT NULL,              -- annuncio | richiesta
+        cosa INTEGER NOT NULL,           -- l'id dell'annuncio o della richiesta
+        padrone INTEGER NOT NULL,        -- chi l'ha messa
+        chi INTEGER NOT NULL,            -- chi chiede
+        creato INTEGER NOT NULL,
+        ultimo INTEGER NOT NULL,         -- l'ultimo messaggio (o la nascita)
+        messaggi INTEGER NOT NULL DEFAULT 0,
+        UNIQUE(tipo, cosa, chi)
+    );
+    CREATE INDEX IF NOT EXISTS idx_contatti_padrone ON contatti(padrone);
+    CREATE INDEX IF NOT EXISTS idx_contatti_chi ON contatti(chi, creato);
     CREATE TABLE IF NOT EXISTS codici_sconto(
         -- I CODICI SCONTO DEL VENDITORE (ago 2026): «SATOSHI10»
         -- scritto alla cassa vale -X% sugli articoli. Il venditore lo
@@ -23856,6 +23875,12 @@ def _startapp_da_link(url) -> str:
     # vorrebbe un locker» che porta dritti a «📦 Come spedisci»
     if u == URL_PUBBLICO + "/?corrieri=1":
         return "corrieri"
+    # «💬 CONTATTA» (3 dic 2026): `/?contatta=<numero>` → `contatta_<numero>`,
+    # il tasto dell'avviso di un messaggio nuovo, dritti alla conversazione
+    testa = URL_PUBBLICO + "/?contatta="
+    if u.startswith(testa):
+        n = u[len(testa):]
+        return "contatta_" + n if re.fullmatch(r"[1-9][0-9]{0,11}", n) else ""
     testa = URL_PUBBLICO + "/?ordine="
     if u.startswith(testa):
         resto = u[len(testa):]
@@ -26079,6 +26104,14 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         con.execute("UPDATE OR IGNORE richieste_muti SET tg_id=? "
                     "WHERE tg_id=?", (id_telegram, id_nostr))
         con.execute("DELETE FROM richieste_muti WHERE tg_id=?", (id_nostr,))
+        # ...e le conversazioni di «💬 Contatta» (3 dic 2026): di chi chiede
+        # (una per cosa: se le due meta' avevano scritto alla stessa, resta
+        # quella del conto Telegram) e di chi ha messo la cosa
+        con.execute("UPDATE OR IGNORE contatti SET chi=? WHERE chi=?",
+                    (id_telegram, id_nostr))
+        con.execute("DELETE FROM contatti WHERE chi=?", (id_nostr,))
+        con.execute("UPDATE contatti SET padrone=? WHERE padrone=?",
+                    (id_telegram, id_nostr))
         con.execute("UPDATE OR IGNORE avvisi_notificati SET tg_id=? "
                     "WHERE tg_id=?", (id_telegram, id_nostr))
         con.execute("DELETE FROM avvisi_notificati WHERE tg_id=?",
@@ -43653,6 +43686,16 @@ def _leve_stato():
                   acceso="ogni richiesta nuova arriva nella stanza "
                          "«Moderazione» del gruppo degli admin",
                   spento="le richieste nuove non avvisano i moderatori"),
+            # «💬 CONTATTA» (3 dic 2026, cantiere cerco-chiedi-info)
+            _leva("Contatta su annunci e richieste", "CONTATTA_ATTIVO",
+                  bool(CONTATTA_ATTIVO),
+                  acceso="sotto «Acquista» e sotto «Offri» c'è «💬 Contatta»: "
+                         "una chat cifrata con chi ha messo l'annuncio o la "
+                         "richiesta, che si cancella quando chiude o dopo "
+                         f"{CONTATTA_GIORNI} giorni senza messaggi",
+                  spento="niente tasto «💬 Contatta» e niente «💬 Messaggi» in "
+                         "Ordini; le conversazioni già nate non prendono "
+                         "messaggi e se ne vanno da sole"),
         ]},
         {"gruppo": "🛡 Moderazione", "voci": [
             _leva("Terza via (il dubbio va in revisione)",
@@ -79297,13 +79340,46 @@ FORMA_CHAT_MERCATINO = re.compile(r"^m[1-9][0-9]{0,11}$")
 # alla fine, disputa compresa: a sats rilasciati o rimborsati se ne va.
 FORMA_CHAT_ONCHAIN = re.compile(r"^bar-onchain-[0-9a-f]{16}$")
 CHAT_ONCHAIN_APERTA = ("preso", "depositato", "euro_inviati", "disputa")
+# «💬 CONTATTA» (3 dic 2026, cantiere cerco-chiedi-info, Andrea: «chi
+# entra con Nostr come fa a mandare un messaggio a chi ha messo
+# l'annuncio loggandosi con Telegram?», poi «il tasto era creato apposta
+# per tutto il mercatino», e il nome «chiamalo contatta»). PRIMA di
+# comprare si chiede, dentro Barattolo: su OGNI annuncio (sotto il
+# riquadro «Acquista») e su ogni richiesta di «Cerco» (sotto «Offri»).
+# LO STESSO MOTORE della chat degli ordini, non una copia: cifrata fra i
+# due, le chiavi presentate dal server (la scorta di lucchetti), la
+# stessa riga rossa sotto chi chiede di spostarsi altrove. Una
+# conversazione e' una riga di `contatti` — chi chiede, chi ha messo la
+# cosa, quale cosa — e nel cassetto si chiama `c<numero>`: la forma non
+# si confonde con `m<numero>` ne' con gli id di Mostro, e si guarda
+# PRIMA del P2P ovunque (`c12345678` starebbe anche nella forma larga
+# di uno scambio). LA VITA (decisione di Andrea): finche' l'annuncio o
+# la richiesta sono aperti, e al massimo `CONTATTA_GIORNI` dall'ultimo
+# messaggio — quel che viene prima. Venduto, chiuso, scaduto o zitto da
+# trenta giorni: buste, chiavi e riga se ne vanno. Chi poi compra
+# prosegue nella chat dell'ordine. NIENTE MODERATORE: non c'e' un
+# deposito da decidere, e nessuno la legge. Il freno: `CONTATTA_NUOVI_GIORNO`
+# conversazioni nuove al giorno per persona. LA LEVA: accesa di serie,
+# `CONTATTA_ATTIVO = False` nel config la spegne (il tasto sparisce e
+# il cassetto non prende piu' niente; la scopa passa lo stesso).
+try:
+    from config import CONTATTA_ATTIVO
+    CONTATTA_ATTIVO = CONTATTA_ATTIVO is not False
+except ImportError:
+    CONTATTA_ATTIVO = True
+FORMA_CHAT_CONTATTA = re.compile(r"^c[1-9][0-9]{0,11}$")
+CONTATTA_TIPI = ("annuncio", "richiesta")
+CONTATTA_GIORNI = 30
+CONTATTA_NUOVI_GIORNO = 10
+CONTATTA_BOTTONE = "💬 Apri il messaggio"
 
 
 def _chat_chiavi_dal_server(ordine) -> bool:
     """PURA: in questa chat le chiavi d'ordine le presenta il server (il
     mercatino e lo scambio on-chain), non il coordinatore."""
     o = str(ordine or "")
-    return bool(FORMA_CHAT_MERCATINO.fullmatch(o) or FORMA_CHAT_ONCHAIN.fullmatch(o))
+    return bool(FORMA_CHAT_MERCATINO.fullmatch(o) or FORMA_CHAT_ONCHAIN.fullmatch(o)
+                or FORMA_CHAT_CONTATTA.fullmatch(o))
 
 
 # gli stati in cui la chat c'e': dal pagamento alla decisione
@@ -79371,6 +79447,12 @@ def _chat_nel_journal(ordine: str) -> dict:
     42», «Chat degli ordini»), uno scambio P2P come sempre («sullo scambio
     c4a70000», «Chat P2P») — per il P2P le righe restano identiche."""
     o = str(ordine or "")
+    # «💬 Contatta» (3 dic 2026): la conversazione col suo numero
+    if FORMA_CHAT_CONTATTA.fullmatch(o):
+        n = int(o[1:])
+        return {"etichetta": "Chat di Contatta", "su": f"sulla conversazione {n}",
+                "di": f"della conversazione {n}",
+                "fine": f"la conversazione {n} e' chiusa"}
     if FORMA_CHAT_ONCHAIN.fullmatch(o):
         c = o[-8:]
         return {"etichetta": "Chat on-chain", "su": f"sullo scambio on-chain {c}",
@@ -79387,6 +79469,8 @@ def _chat_nel_journal(ordine: str) -> dict:
 def _chat_questo(ordine: str) -> str:
     """PURA: «questo ordine» o «questo scambio», per le frasi dei rifiuti
     che legge chi scrive (19 ott 2026, chat-mercatino-2)."""
+    if FORMA_CHAT_CONTATTA.fullmatch(str(ordine or "")):
+        return "questa conversazione"
     return ("questo ordine" if FORMA_CHAT_MERCATINO.fullmatch(str(ordine or ""))
             else "questo scambio")
 
@@ -79442,10 +79526,56 @@ def _parti_ordine_onchain_chat(con, ordine: str) -> dict:
             "disputa": stato == "disputa"}
 
 
+def _contatta_cosa_viva(con, tipo: str, cosa: int, adesso: int) -> bool:
+    """L'ANNUNCIO O LA RICHIESTA DI UNA CONVERSAZIONE DI «💬 CONTATTA»
+    SONO ANCORA APERTI? (3 dic 2026) Pura sulla connessione. Un annuncio
+    attivo (o nascosto dal venditore: torna), una richiesta aperta e non
+    scaduta — le scadute si chiudono alla lettura, quindi qui si guarda
+    anche la data."""
+    if tipo == "annuncio":
+        r = con.execute("SELECT stato FROM annunci WHERE id=?", (int(cosa),)).fetchone()
+        return bool(r) and (r["stato"] or "attivo") in ("attivo", "nascosto")
+    if tipo == "richiesta":
+        r = con.execute("SELECT stato, scade FROM richieste WHERE id=?",
+                        (int(cosa),)).fetchone()
+        return bool(r) and r["stato"] == "aperta" and int(r["scade"] or 0) > int(adesso)
+    return False
+
+
+def _parti_contatta(con, ordine: str, adesso: int = None) -> dict:
+    """CHI CHIEDE E CHI HA MESSO LA COSA, IN UNA CONVERSAZIONE DI «💬
+    CONTATTA», E SE E' ANCORA VIVA (3 dic 2026). La forma di
+    `_parti_ordine_mercatino`: `compratore` e' chi chiede, `venditore`
+    chi ha messo l'annuncio o la richiesta. Viva = la cosa e' aperta E
+    l'ultimo messaggio (o la nascita) e' dentro i `CONTATTA_GIORNI`.
+    Piu' `tipo` e `cosa`. `fonte` vuota = la riga non c'e'."""
+    vuoto = {"compratore": 0, "venditore": 0, "giro": 0, "vivo": False,
+             "fonte": "", "stato": "", "ferma": False, "tipo": "", "cosa": 0}
+    if not FORMA_CHAT_CONTATTA.fullmatch(str(ordine or "")):
+        return vuoto
+    try:
+        r = con.execute("SELECT tipo, cosa, padrone, chi, ultimo FROM contatti "
+                        "WHERE id=?", (int(ordine[1:]),)).fetchone()
+    except sqlite3.OperationalError:
+        return vuoto
+    if not r:
+        return vuoto
+    adesso = int(time.time()) if adesso is None else int(adesso)
+    vivo = (int(r["ultimo"] or 0) >= adesso - CONTATTA_GIORNI * 86400
+            and _contatta_cosa_viva(con, r["tipo"], r["cosa"], adesso))
+    return {"compratore": int(r["chi"] or 0), "venditore": int(r["padrone"] or 0),
+            "giro": 0, "vivo": vivo, "fonte": "contatta",
+            "stato": "aperta" if vivo else "chiusa", "ferma": False,
+            "tipo": r["tipo"], "cosa": int(r["cosa"])}
+
+
 def _parti_chat(con, ordine: str) -> dict:
     """IL GIUDICE DELLE PARTI PER LA CHAT: la forma `m<numero>` e' un
     ordine del mercatino, «bar-onchain-…» uno scambio on-chain (17 nov
-    2026), tutto il resto uno scambio P2P."""
+    2026), `c<numero>` una conversazione di «💬 Contatta» (3 dic 2026),
+    tutto il resto uno scambio P2P."""
+    if FORMA_CHAT_CONTATTA.fullmatch(str(ordine or "")):
+        return _parti_contatta(con, ordine)
     if FORMA_CHAT_MERCATINO.fullmatch(str(ordine or "")):
         return _parti_ordine_mercatino(con, ordine)
     if FORMA_CHAT_ONCHAIN.fullmatch(str(ordine or "")):
@@ -79634,6 +79764,10 @@ def _chat_chiama_testo(ordine: str, lato: str) -> str:
     della chat: chi e l'ordine, mai un testo di nessuno. Nell'on-chain
     (17 nov 2026) lo scambio, senza numero: il bottone porta li'."""
     chi = "Chi compra" if lato == "compra" else "Chi vende"
+    # «💬 Contatta» (3 dic 2026): chi, e dove; mai il testo
+    if FORMA_CHAT_CONTATTA.fullmatch(str(ordine or "")):
+        return ("💬 <b>Qualcuno vuole scriverti su Barattolo.</b>\n"
+                "Apri il messaggio: la chat si apre appena entri, ed è cifrata fra voi due.")
     if FORMA_CHAT_ONCHAIN.fullmatch(str(ordine or "")):
         return (f"💬 <b>{chi} vuole scriverti nello scambio on-chain.</b>\n"
                 "Apri la chat dello scambio: si apre appena entri, ed è cifrata fra voi due.")
@@ -79998,8 +80132,18 @@ def _chat_p2p_posa(cc, ordine: str, giro: int, io: int, tipo: str,
     return (200, {"n": int(n), "quando": adesso, "doppia": False})
 
 
+def _contatta_avviso_testo(tipo: str) -> str:
+    """PURA: l'avviso di un messaggio nuovo di «💬 Contatta» (3 dic 2026,
+    testo approvato da Andrea per Cerco: «💬 Hai un nuovo messaggio su
+    Cerco»). Dove, mai il testo: e' una busta chiusa."""
+    dove = "su Cerco" if tipo == "richiesta" else "su un annuncio"
+    return (f"💬 <b>Hai un nuovo messaggio {dove}.</b>\n"
+            "Aprilo in Barattolo per leggerlo: è cifrato fra voi due, "
+            "e di qui il testo non passa.")
+
+
 def _chat_p2p_avviso(cc, ordine: str, giro: int, altro: int, n: int,
-                     adesso: int, accesi: bool = True) -> tuple:
+                     adesso: int, accesi: bool = True, tipo_contatta: str = "") -> tuple:
     """A CHI DIRE «HAI UN NUOVO MESSAGGIO», E SE. Pura sulla connessione
     del cassetto. Torna `(tg_id, testo)`, o `(0, perche')`.
     UN AVVISO PER OGNI «C'E' DA LEGGERE», NON UNO PER MESSAGGIO: dopo un
@@ -80036,6 +80180,9 @@ def _chat_p2p_avviso(cc, ordine: str, giro: int, altro: int, n: int,
         "avvisato_fino=excluded.avvisato_fino, avvisi=avvisi+1",
         (ordine, giro, int(altro), int(n)))
     cc.commit()
+    # «💬 Contatta» (3 dic 2026): dove, e il tasto porta alla chat
+    if FORMA_CHAT_CONTATTA.fullmatch(ordine):
+        return int(altro), _contatta_avviso_testo(tipo_contatta)
     # nel mercatino (16 ott 2026) l'ordine col suo numero, come in ogni
     # altro avviso dell'ordine; e anche li' il messaggio non c'e'
     if FORMA_CHAT_MERCATINO.fullmatch(ordine):
@@ -80065,19 +80212,25 @@ async def _chat_p2p_avvisa(ordine: str, giro: int, altro: int, n: int,
             await asyncio.sleep(dopo)
         adesso = int(time.time())
         mercatino = bool(FORMA_CHAT_MERCATINO.fullmatch(ordine))
+        contatta = bool(FORMA_CHAT_CONTATTA.fullmatch(ordine))
+        tipo_contatta = ""
         con = db()
         try:
             st = _chat_p2p_stato(con, ordine, altro)
             # gli avvisi di un ordine del mercatino non hanno interruttore:
-            # partono come tutti gli altri avvisi dell'ordine
-            accesi = True if mercatino else _avvisi_p2p_accesi(con, altro)
+            # partono come tutti gli altri avvisi dell'ordine (e quelli di
+            # «💬 Contatta», 3 dic 2026: non sono avvisi del P2P)
+            accesi = True if (mercatino or contatta) else _avvisi_p2p_accesi(con, altro)
+            if contatta:
+                tipo_contatta = _parti_contatta(con, ordine)["tipo"]
         finally:
             con.close()
         if not st["aperta"] or int(st["giro"]) != int(giro):
             return
         cc = db_chat()
         try:
-            a_chi, testo = _chat_p2p_avviso(cc, ordine, giro, altro, n, adesso, accesi)
+            a_chi, testo = _chat_p2p_avviso(cc, ordine, giro, altro, n, adesso, accesi,
+                                            tipo_contatta)
         finally:
             cc.close()
         if not a_chi:
@@ -80096,7 +80249,10 @@ async def _chat_p2p_avvisa(ordine: str, giro: int, altro: int, n: int,
             # fino alla chat col cursore nella casella. Dentro Telegram la
             # Mini App (`mercatino_<n>_chat`, `scambio_<id>_chat`), altrove
             # il sito o l'APK — vedi `_startapp_da_link`
-            if mercatino:
+            if contatta:
+                esito = await notifica(a_chi, testo, (
+                    CONTATTA_BOTTONE, f"{URL_PUBBLICO}/?contatta={int(ordine[1:])}"))
+            elif mercatino:
                 esito = await notifica(a_chi, testo, (
                     CHAT_MERCATINO_BOTTONE, f"{URL_PUBBLICO}/?ordine={int(ordine[1:])}&chat=1"))
             elif FORMA_CHAT_ONCHAIN.fullmatch(ordine):
@@ -80137,7 +80293,9 @@ def _chat_p2p_spazza(ordine: str = "", mercatino: bool = False, conti: dict = No
         if ordine:
             dove, arg = " WHERE ordine=?", (ordine,)
         elif mercatino:
-            dove, arg = " WHERE ordine GLOB 'm[1-9]*'", ()
+            # ...e le conversazioni di «💬 Contatta» (3 dic 2026), che
+            # vivono col mercatino e non col P2P
+            dove, arg = " WHERE (ordine GLOB 'm[1-9]*' OR ordine GLOB 'c[1-9]*')", ()
         else:
             dove, arg = "", ()
         # (20 ott 2026) anche i lucchetti BRUCIATI per un ordine e le
@@ -80180,13 +80338,17 @@ def _chat_p2p_spazza(ordine: str = "", mercatino: bool = False, conti: dict = No
             # (19 ott 2026) chi chiede `conti` li vuole divisi: il journal
             # dice «scambi» e «ordini», e non mescola
             if via and conti is not None:
-                chiave = "ordini" if FORMA_CHAT_MERCATINO.fullmatch(o) else "scambi"
+                chiave = ("ordini" if FORMA_CHAT_MERCATINO.fullmatch(o)
+                          else "contatti" if FORMA_CHAT_CONTATTA.fullmatch(o) else "scambi")
                 conti[chiave] = conti.get(chiave, 0) + 1
         if not ordine and not mercatino:
-            cc.execute("DELETE FROM buste WHERE quando<? AND NOT (ordine GLOB 'm[1-9]*')",
-                       (adesso - P2P_CHAT_VITA_MAX_S,))
-            cc.execute("DELETE FROM allegati WHERE quando<? AND NOT (ordine GLOB 'm[1-9]*')",
-                       (adesso - P2P_CHAT_VITA_MAX_S,))
+            # (3 dic 2026) la rete non tocca nemmeno «💬 Contatta»: li' i
+            # trenta giorni contano dall'ULTIMO messaggio, e a dirlo e' il
+            # giudice — qui se ne andrebbero i saluti di una chat viva
+            cc.execute("DELETE FROM buste WHERE quando<? AND NOT (ordine GLOB 'm[1-9]*') "
+                       "AND NOT (ordine GLOB 'c[1-9]*')", (adesso - P2P_CHAT_VITA_MAX_S,))
+            cc.execute("DELETE FROM allegati WHERE quando<? AND NOT (ordine GLOB 'm[1-9]*') "
+                       "AND NOT (ordine GLOB 'c[1-9]*')", (adesso - P2P_CHAT_VITA_MAX_S,))
         cc.commit()
         # lo spazio delle pagine liberate torna al disco (vedi
         # `_chat_vuoto_incrementale`); il `fetchall` e' quel che lo fa
@@ -80236,7 +80398,12 @@ def _chat_p2p_chiede(d: dict, user: dict) -> tuple:
     del P2P acceso (`p2p_onchain_leva`) e risponde alla leva della chat
     del Lightning, `P2P_CHAT_SCAMBIO`: «come la parte lighting»."""
     ordine = str((d or {}).get("ordine") or "").strip()
-    if FORMA_CHAT_MERCATINO.fullmatch(ordine):
+    # «💬 CONTATTA» (3 dic 2026) per primo: `c12345678` starebbe anche
+    # nella forma larga di uno scambio P2P. La sua leva, e niente P2P
+    if FORMA_CHAT_CONTATTA.fullmatch(ordine):
+        if not CONTATTA_ATTIVO:
+            return ordine, {"aperta": False, "giro": 0, "altro": 0, "perche": "spenta"}
+    elif FORMA_CHAT_MERCATINO.fullmatch(ordine):
         if not MERCATINO_CHAT_ORDINI:
             return ordine, {"aperta": False, "giro": 0, "altro": 0, "perche": "spenta"}
     elif FORMA_CHAT_ONCHAIN.fullmatch(ordine):
@@ -80402,6 +80569,14 @@ async def chat_invia_p2p(req: Request, x_tg_init_data: str = Header(""),
         cc.close()
     if codice != 200:
         raise HTTPException(codice, str(corpo))
+    # «💬 Contatta» (3 dic 2026): un messaggio rimette in pari i trenta
+    # giorni della conversazione, e la fa contare per chi ha messo la cosa
+    if tipo == "msg" and not corpo["doppia"] and FORMA_CHAT_CONTATTA.fullmatch(ordine):
+        con = db()
+        try:
+            _contatta_dopo_messaggio(con, ordine, int(time.time()))
+        finally:
+            con.close()
     if tipo == "msg" and not corpo["doppia"]:
         t = asyncio.create_task(_chat_p2p_avvisa(ordine, st["giro"], st["altro"],
                                                  corpo["n"]))
@@ -80422,7 +80597,8 @@ async def chat_scorta_p2p(req: Request, x_tg_init_data: str = Header(""),
     lucchetti: basta una delle due accesa."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     d = await leggi_json(req)
-    if not (MERCATINO_CHAT_ORDINI or (P2P_CHAT_SCAMBIO and p2p_onchain_leva())):
+    if not (MERCATINO_CHAT_ORDINI or CONTATTA_ATTIVO
+            or (P2P_CHAT_SCAMBIO and p2p_onchain_leva())):
         return JSONResponse({"ok": True, "spenta": True},
                             headers={"Cache-Control": "no-store"})
     cc = db_chat()
@@ -80471,7 +80647,9 @@ async def chat_chiama_p2p(req: Request, x_tg_init_data: str = Header(""),
     if esito != "nuova":
         return JSONResponse({"ok": True, "gia": esito == "gia", "serve": esito != "ha_chiave"},
                             headers={"Cache-Control": "no-store"})
-    if FORMA_CHAT_ONCHAIN.fullmatch(ordine):
+    if FORMA_CHAT_CONTATTA.fullmatch(ordine):
+        bottone = (CONTATTA_BOTTONE, f"{URL_PUBBLICO}/?contatta={int(ordine[1:])}")
+    elif FORMA_CHAT_ONCHAIN.fullmatch(ordine):
         bottone = (P2P_ONCHAIN_BOTTONE, f"{LINK_LIBRO_P2P}?scambio={ordine}&chat=1")
     else:
         bottone = (CHAT_MERCATINO_CHIAMA_BOTTONE,
@@ -80761,20 +80939,25 @@ async def chat_novita_p2p(req: Request, x_tg_init_data: str = Header(""),
     # domanda resta un 409 solo se di ordini del mercatino non ne porta
     merc = [o for o in ordini if isinstance(o, str) and FORMA_CHAT_MERCATINO.fullmatch(o)] \
         if isinstance(ordini, list) else []
-    if not attivo and not merc:
+    # ...e le conversazioni di «💬 Contatta» (3 dic 2026), con la loro leva
+    cont = [o for o in ordini if isinstance(o, str) and FORMA_CHAT_CONTATTA.fullmatch(o)] \
+        if isinstance(ordini, list) else []
+    if not attivo and not merc and not cont:
         raise HTTPException(409, "Lo scambio P2P non e' attivo")
     if not isinstance(ordini, list) or len(ordini) > P2P_CHAT_NOVITA_MAX \
             or not all(isinstance(o, str) and (FORMA_ORDINE_P2P.fullmatch(o)
-                                               or FORMA_CHAT_MERCATINO.fullmatch(o))
+                                               or FORMA_CHAT_MERCATINO.fullmatch(o)
+                                               or FORMA_CHAT_CONTATTA.fullmatch(o))
                        for o in ordini):
         raise HTTPException(400, "Richiesta non valida")
-    scambi = [o for o in ordini if o not in merc] if attivo else []
+    scambi = [o for o in ordini if o not in merc and o not in cont] if attivo else []
     corpo = {"ultimi": {}, "finite": []}
-    if scambi or merc:
+    if scambi or merc or cont:
         con, cc = db(), db_chat()
         try:
             for quali, accesa in ((scambi, bool(P2P_CHAT_SCAMBIO)),
-                                  (merc, bool(MERCATINO_CHAT_ORDINI))):
+                                  (merc, bool(MERCATINO_CHAT_ORDINI)),
+                                  (cont, bool(CONTATTA_ATTIVO))):
                 if quali:
                     pezzo = _chat_p2p_novita(con, cc, user["id"], quali, accesa)
                     corpo["ultimi"].update(pezzo["ultimi"])
@@ -80784,7 +80967,176 @@ async def chat_novita_p2p(req: Request, x_tg_init_data: str = Header(""),
             cc.close()
     return JSONResponse({"ok": True, "spenta": not P2P_CHAT_SCAMBIO,
                          "spenta_mercatino": not MERCATINO_CHAT_ORDINI,
+                         "spenta_contatta": not CONTATTA_ATTIVO,
                          "ultimi": corpo["ultimi"], "finite": corpo["finite"]},
+                        headers={"Cache-Control": "no-store"})
+
+
+# ═══ «💬 CONTATTA»: LE CONVERSAZIONI PRIMA DI COMPRARE (3 dic 2026,
+# cantiere cerco-chiedi-info) ═══════════════════════════════════════
+# Le chat sono quelle di sopra; qui solo la riga di `contatti` che le fa
+# nascere, la lista per chi le cerca («💬 Messaggi» in Ordini, il conto
+# sull'annuncio) e la scopa. Vedi il perche' accanto a `CONTATTA_ATTIVO`.
+def _contatta_spazza(con, adesso: int) -> int:
+    """VIA LE CONVERSAZIONI FINITE: zitte da `CONTATTA_GIORNI`, o con
+    l'annuncio non piu' attivo (venduto, rimosso) o la richiesta chiusa o
+    scaduta. Pura sulla connessione. Le buste le porta via la scopa della
+    chat, che non trova piu' la riga. Torna quante righe."""
+    via = con.execute(
+        "DELETE FROM contatti WHERE ultimo<? "
+        "OR (tipo='annuncio' AND NOT EXISTS (SELECT 1 FROM annunci a "
+        "    WHERE a.id=contatti.cosa AND a.stato IN ('attivo','nascosto'))) "
+        "OR (tipo='richiesta' AND NOT EXISTS (SELECT 1 FROM richieste r "
+        "    WHERE r.id=contatti.cosa AND r.stato='aperta' AND r.scade>?)) "
+        "OR tipo NOT IN ('annuncio','richiesta')",
+        (int(adesso) - CONTATTA_GIORNI * 86400, int(adesso))).rowcount
+    con.commit()
+    return int(via or 0)
+
+
+def _contatta_dopo_messaggio(con, ordine: str, adesso: int):
+    """Un messaggio in una conversazione: i trenta giorni ripartono, e la
+    conversazione conta per chi ha messo la cosa (finche' e' muta non la
+    vede). Pura sulla connessione."""
+    con.execute("UPDATE contatti SET ultimo=?, messaggi=messaggi+1 WHERE id=?",
+                (int(adesso), int(str(ordine)[1:])))
+    con.commit()
+
+
+def _contatta_cosa(con, tipo: str, cosa: int, adesso: int):
+    """LA COSA A CUI SI SCRIVE, se si puo' scriverle: `(padrone, titolo)`,
+    o `(0, perche')`. Pura sulla connessione. Un annuncio ATTIVO di un
+    account di qui (non importato da Nostr: li' il venditore non e' un
+    account, si scrive su Nostr), una richiesta aperta e non scaduta."""
+    if tipo == "annuncio":
+        r = con.execute("SELECT venditore_id, titolo, stato, contatto_nostr FROM annunci "
+                        "WHERE id=?", (int(cosa),)).fetchone()
+        if not r or (r["stato"] or "attivo") != "attivo":
+            return 0, "Questo annuncio non è più disponibile"
+        if r["contatto_nostr"]:
+            return 0, "Questo annuncio arriva da Nostr: scrivi al venditore su Nostr"
+        return int(r["venditore_id"] or 0), str(r["titolo"] or "")
+    r = con.execute("SELECT tg_id, testo, stato, scade FROM richieste WHERE id=?",
+                    (int(cosa),)).fetchone()
+    if not r or r["stato"] != "aperta" or int(r["scade"] or 0) <= int(adesso):
+        return 0, "Questa richiesta è chiusa"
+    return int(r["tg_id"] or 0), str(r["testo"] or "")
+
+
+def _contatta_apri(con, io: int, tipo: str, cosa: int, adesso: int) -> tuple:
+    """LA CONVERSAZIONE CON CHI HA MESSO LA COSA: quella che c'e' gia', o
+    una nuova. Pura sulla connessione. Torna `(200, {id, nuova})` o
+    `(codice, perche')`. Mai con se stessi; una di prima zitta da trenta
+    giorni non si riapre (le sue buste sono gia' andate o stanno per):
+    se ne fa una nuova. Il freno: `CONTATTA_NUOVI_GIORNO` nuove in 24 ore."""
+    if tipo not in CONTATTA_TIPI:
+        return (400, "Richiesta non valida")
+    padrone, titolo = _contatta_cosa(con, tipo, cosa, adesso)
+    if not padrone:
+        return (409, titolo or "Non disponibile")
+    if int(padrone) == int(io):
+        return (400, "È tua: non puoi scriverti da solo")
+    # un account cancellato (il fantasma, FANTASMA_BASE): nessuno a cui scrivere
+    if 2 ** 52 <= int(padrone) < 2 ** 53:
+        return (409, "Questa persona non è più su Barattolo")
+    r = con.execute("SELECT id, ultimo FROM contatti WHERE tipo=? AND cosa=? AND chi=?",
+                    (tipo, int(cosa), int(io))).fetchone()
+    if r and int(r["ultimo"] or 0) >= adesso - CONTATTA_GIORNI * 86400:
+        return (200, {"id": int(r["id"]), "nuova": False})
+    nuove = int(con.execute("SELECT COUNT(*) FROM contatti WHERE chi=? AND creato>?",
+                            (int(io), adesso - 86400)).fetchone()[0] or 0)
+    if nuove >= CONTATTA_NUOVI_GIORNO:
+        return (429, f"Oggi hai già scritto a {CONTATTA_NUOVI_GIORNO} persone: riprova domani")
+    if r:
+        con.execute("DELETE FROM contatti WHERE id=?", (int(r["id"]),))
+    cid = con.execute("INSERT INTO contatti(tipo, cosa, padrone, chi, creato, ultimo) "
+                      "VALUES(?,?,?,?,?,?)",
+                      (tipo, int(cosa), int(padrone), int(io), adesso, adesso)).lastrowid
+    con.commit()
+    return (200, {"id": int(cid), "nuova": True})
+
+
+def _contatta_elenco(con, io: int, adesso: int) -> list:
+    """LE MIE CONVERSAZIONI VIVE, per «💬 Messaggi» e per il conto
+    sull'annuncio (3 dic 2026). Pura sulla connessione. Quelle dove
+    chiedo io, e quelle sulle MIE cose dove qualcuno ha gia' scritto
+    (una aperta e mai scritta non mi riguarda). Con la cosa (titolo) e il
+    volto dell'altra persona, dallo stesso costruttore delle card."""
+    taglio = adesso - CONTATTA_GIORNI * 86400
+    righe = [r for r in con.execute(
+        "SELECT c.id, c.tipo, c.cosa, c.padrone, c.chi, c.ultimo, c.messaggi, "
+        "(CASE c.tipo WHEN 'annuncio' THEN (SELECT titolo FROM annunci WHERE id=c.cosa) "
+        " ELSE (SELECT testo FROM richieste WHERE id=c.cosa) END) AS titolo "
+        "FROM contatti c WHERE c.ultimo>=? AND (c.chi=? OR (c.padrone=? AND c.messaggi>0)) "
+        "ORDER BY c.ultimo DESC LIMIT 100", (taglio, int(io), int(io)))
+        if _contatta_cosa_viva(con, r["tipo"], r["cosa"], adesso)]
+    altri = {int(r["chi"]) if int(r["padrone"]) == int(io) else int(r["padrone"]) for r in righe}
+    volti = _volti_persone(con, sorted(altri), adesso)
+    voci = []
+    for r in righe:
+        mia = int(r["padrone"]) == int(io)
+        altro = int(r["chi"]) if mia else int(r["padrone"])
+        voci.append({"ordine": f"c{int(r['id'])}", "tipo": r["tipo"], "cosa": int(r["cosa"]),
+                     "titolo": " ".join(str(r["titolo"] or "").split())[:120],
+                     "mia": mia, "ultimo": int(r["ultimo"]), "messaggi": int(r["messaggi"]),
+                     "altro": volti.get(altro) or {}})
+    return voci
+
+
+@app.post("/api/contatta/apri")
+async def contatta_apri(req: Request, x_tg_init_data: str = Header(""),
+                        barattolo_sessione: str = Cookie("")):
+    """«💬 CONTATTA» (3 dic 2026): la conversazione con chi ha messo
+    l'annuncio o la richiesta. Nel corpo `{tipo, id}`. Risponde
+    `{ordine: 'c<n>', nuova, voce}`: `ordine` e' il nome della chat nelle
+    rotte di sempre, `voce` la riga di «💬 Messaggi»."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not CONTATTA_ATTIVO:
+        raise HTTPException(404, "Non disponibile")
+    d = await leggi_json(req)
+    tipo = str((d or {}).get("tipo") or "")
+    try:
+        cosa = int((d or {}).get("id") or 0)
+    except (TypeError, ValueError, OverflowError):
+        raise HTTPException(400, "Richiesta non valida")
+    if cosa <= 0 or cosa > 10 ** 12:
+        raise HTTPException(400, "Richiesta non valida")
+    if tipo == "richiesta" and not richieste_per(user["id"]):
+        raise HTTPException(404, "Non disponibile")
+    adesso = int(time.time())
+    con = db()
+    try:
+        codice, corpo = _contatta_apri(con, user["id"], tipo, cosa, adesso)
+        if codice != 200:
+            raise HTTPException(codice, str(corpo))
+        ordine = f"c{corpo['id']}"
+        voce = next((v for v in _contatta_elenco(con, user["id"], adesso)
+                     if v["ordine"] == ordine), None)
+    finally:
+        con.close()
+    nuova = bool(corpo["nuova"])
+    if nuova:
+        dove = "una richiesta" if tipo == "richiesta" else "un annuncio"
+        print(f"💬 Contatta: nuova conversazione {ordine} su {dove}", flush=True)
+    return JSONResponse({"ok": True, "ordine": ordine, "nuova": nuova, "voce": voce},
+                        headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/contatta/elenco")
+async def contatta_elenco(req: Request, x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """Le mie conversazioni di «💬 Contatta», vive: per «💬 Messaggi» in
+    Ordini, per il numerino sulla barra e per il conto sull'annuncio."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not CONTATTA_ATTIVO:
+        return JSONResponse({"ok": True, "spenta": True, "conversazioni": []},
+                            headers={"Cache-Control": "no-store"})
+    con = db()
+    try:
+        voci = _contatta_elenco(con, user["id"], int(time.time()))
+    finally:
+        con.close()
+    return JSONResponse({"ok": True, "conversazioni": voci},
                         headers={"Cache-Control": "no-store"})
 
 
@@ -99722,10 +100074,28 @@ async def orologio_avvisi_mercatino():
         # passa dalle rotte (un payout ripreso dall'orologio, un
         # rimborso pagato) perde la sua chat entro un minuto
         try:
-            n = _chat_p2p_spazza(mercatino=True)
+            # «💬 Contatta» (3 dic 2026): PRIMA le righe delle conversazioni
+            # finite (cosa chiusa, trenta giorni zitte), poi la scopa — che
+            # non trovandole piu' porta via le loro buste
+            _con = db()
+            try:
+                via = _contatta_spazza(_con, int(time.time()))
+            finally:
+                _con.close()
+            if via:
+                print(f"🧹 Contatta: {via} "
+                      f"{'conversazione finita' if via == 1 else 'conversazioni finite'}",
+                      flush=True)
+            conti = {}
+            _chat_p2p_spazza(mercatino=True, conti=conti)
+            n = conti.get("ordini", 0)
             if n:
                 print(f"🧹 Chat degli ordini: cancellate le buste di {n} "
                       f"{'ordine concluso' if n == 1 else 'ordini conclusi'}", flush=True)
+            k = conti.get("contatti", 0)
+            if k:
+                print(f"🧹 Contatta: cancellate le buste di {k} "
+                      f"{'conversazione' if k == 1 else 'conversazioni'}", flush=True)
         except Exception as e:
             print(f"⚠️ Chat degli ordini: la scopa non e' passata "
                   f"({type(e).__name__}: {e})", flush=True)
@@ -142933,6 +143303,8 @@ CANCELLA_TOGLI = (
     # «Cerco» (25 nov 2026): le sue richieste, i suoi avvisi, il suo «🔕»
     ("richieste", "tg_id"), ("richieste_avvisati", "tg_id"),
     ("richieste_offerte", "tg_id"), ("richieste_muti", "tg_id"),
+    # «💬 Contatta» (3 dic 2026): le conversazioni sue, da tutte e due le parti
+    ("contatti", "chi"), ("contatti", "padrone"),
     ("premi_fedelta_maturati", "compratore_id"),
     ("premi_fedelta_maturati", "venditore_id"),
     ("barattoli_condivisi", "tg_id"),

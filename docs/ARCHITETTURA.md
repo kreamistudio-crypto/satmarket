@@ -39436,3 +39436,23 @@ il foglio `estrazioneSheet`).
   ripresenta solo con lo scambio legato in `via_euro_scambi` quando e'
   nato (`_sbaratto_scambio_giusto`). Il perché: CANTIERI, «Lo sconto
   Sbaratto offerto da chi vende» e «Lo sconto Sbaratto, lo scambio giusto».
+
+  «Non hai sats?». Solo Lightning. Il perché: CANTIERI, «Lo sconto
+  Sbaratto offerto da chi vende».
+
+- «💬 CONTATTA» (3 dic 2026, cantiere cerco-chiedi-info): leva
+  `CONTATTA_ATTIVO` (accesa). Una conversazione prima di comprare, su un
+  annuncio o una richiesta di «Cerco», con la chat cifrata degli ordini:
+  id `c<n>` (`FORMA_CHAT_CONTATTA`, guardata prima del P2P in
+  `_parti_chat` e in `_chat_p2p_chiede`), riga nella tabella `contatti`
+  (`_contatta_apri`, `_contatta_elenco`, `_contatta_dopo_messaggio`),
+  parti da `_parti_contatta`. Rotte `POST /api/contatta/apri {tipo, id}`
+  e `POST /api/contatta/elenco`; tutto il resto passa da
+  `/api/p2p/chat/*` (la scorta dei lucchetti si riempie anche con la
+  sola leva di Contatta). `_contatta_spazza` nel giro del minuto, poi
+  `_chat_p2p_spazza(mercatino=True)` butta le buste. Avviso
+  `_contatta_avviso_testo` (dove, mai il testo), link `/?contatta=<n>` ↔
+  startapp `contatta_<n>`. Il telefono: `contattaTastoHTML` (annuncio,
+  sotto il riquadro Acquista; Cerco, sotto «Offri»), `view-contatta`,
+  `#contattaRiga` in Ordini, `#msgConto` sulla barra. Il perché:
+  CANTIERI, «💬 Contatta: scrivere prima di comprare».

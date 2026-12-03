@@ -61094,6 +61094,7 @@ LEVE_NEL_LIBRO = {
     "RICHIESTE": "«Cerco», chiedere una cosa che non trovi",
     "RICHIESTE_SOLO_MODERATORI": "«Cerco», chiedere una cosa che non trovi",
     "POST_CERCO_CANALI": "«Cerco», chiedere una cosa che non trovi",
+    "CONTATTA_ATTIVO": "«💬 Contatta», scrivere a chi vende prima di comprare",
     "RICHIESTA_PUNTI": "«Chiedi al venditore se spedisce con InPost o Poste»",
     "ESTRAZIONI_IN_HOME": "c'è il riquadro «🎁 In palio»",
     "ESTRAZIONI_ESCLUDI_VINCITORE": "Escludi chi ha vinto la mia estrazione precedente",
@@ -102621,7 +102622,9 @@ def prove_ricarica_resta():
     # «🎯 Apri la raccolta» degli avvisi
     # (25 nov 2026, richieste) la diciassettesima: `apriCercoDaUrl`, il
     # tasto «Offri» dell'avviso a chi vende (`/?cerco=<id>`)
-    prova("le porte dei link d'arrivo sono diciassette, ognuna con la sua bandierina", [17, []],
+    # (3 dic 2026, cerco-chiedi-info) la diciottesima: `apriContattaDaUrl`, il
+    # tasto «💬 Apri il messaggio» dell'avviso di «💬 Contatta» (`/?contatta=<n>`)
+    prova("le porte dei link d'arrivo sono diciotto, ognuna con la sua bandierina", [18, []],
           [len(porte), [p for p, b in bandiere.items() if not b]])
     prova("...e spegniLinkDaUrl le alza tutte", [],
           [b for b in bandiere.values() if not re.search(r"\b%s = " % b, sp)])
@@ -104988,8 +104991,11 @@ def prove_chat_scambio():
     novita = pezzo_js(mini, "function chatScNovitaP2P(", "\n}\n")
     prova("...la fa la risposta del pallino, che chiede anche di ogni voce del cassetto — e prima di "
           "guardare la leva", True,
-          "chatScPotaP2P(d.finite);\n    if (d.spenta_mercatino) chatMercSpegniP2P();\n"
-          "    if (d.spenta) { chatScSpegniP2P(); return; }" in novita
+          "chatScPotaP2P(d.finite);\n    if (d.spenta_mercatino) chatMercSpegniP2P();\n" in novita
+          # (3 dic 2026) fra le due, le cifre di «💬 Contatta», che valgono
+          # anche a chat degli scambi spenta
+          and novita.index("if (d.spenta_contatta) contattaSpegni();")
+          < novita.index("    if (d.spenta) { chatScSpegniP2P(); return; }")
           and "Object.keys(chatScTutteP2P())" in novita)
     pres = pezzo_js(mini, "async function chatScPresentaP2P(", "\n}\n")
     prova("LA COPIA PRIMA DEL SALUTO: una chiave non si presenta all'altra persona finche' la sua "
@@ -201589,7 +201595,9 @@ def prove_allegati_chat():
           (True, True, True),
           ('"DELETE FROM allegati WHERE ordine=? AND giro<>?"' in spazza,
            # (16 ott 2026, chat-mercatino) la rete non tocca gli ordini del mercatino
-           '"DELETE FROM allegati WHERE quando<? AND NOT (ordine GLOB \'m[1-9]*\')"' in spazza,
+           # (3 dic 2026, contatta) ...né le conversazioni di «💬 Contatta»
+           ('"DELETE FROM allegati WHERE quando<? AND NOT (ordine GLOB \'m[1-9]*\') "\n'
+            '                       "AND NOT (ordine GLOB \'c[1-9]*\')"') in spazza,
            "UNION SELECT ordine FROM allegati" in spazza))
     prova("...e il ritiro della chat butta quelli di un giro di prima", True,
           'cc.execute("DELETE FROM allegati WHERE ordine=? AND giro<>?", (ordine, st["giro"]))'
@@ -201630,6 +201638,8 @@ def prove_allegati_chat():
         exec(riga.split("  #")[0], amb)
     # (19 ott 2026, chat-mercatino-2) i rifiuti dicono «questo ordine» o «questo scambio»
     amb["FORMA_CHAT_MERCATINO"] = re.compile(r"^m[1-9][0-9]{0,11}$")
+    # (3 dic 2026) ...o «questa conversazione», in «💬 Contatta»
+    amb["FORMA_CHAT_CONTATTA"] = re.compile(r"^c[1-9][0-9]{0,11}$")
     for fn in ("_chat_questo", "_chat_p2p_allegato_posa", "_chat_p2p_allegato_prendi"):
         exec(pezzo(fn), amb)
     schema = pezzo("db_chat")
@@ -205236,7 +205246,8 @@ def prove_chat_mercatino():
     prova("...LA RETE DEI 30 GIORNI non tocca gli ordini del mercatino (una disputa col reso dura di piu')",
           2, spazza.count("AND NOT (ordine GLOB 'm[1-9]*')"))
     prova("...e il giro al minuto dell'orologio del mercatino la fa passare, anche a leva spenta", True,
-          "n = _chat_p2p_spazza(mercatino=True)" in pezzo("orologio_avvisi_mercatino")
+          # (3 dic 2026) coi conti divisi: ordini e conversazioni di «💬 Contatta»
+          "_chat_p2p_spazza(mercatino=True, conti=conti)" in pezzo("orologio_avvisi_mercatino")
           and "MERCATINO_CHAT_ORDINI" not in codice(pezzo("orologio_avvisi_mercatino")))
     prova("I GESTI CHE CONCLUDONO chiamano la scopa SUBITO: la conferma, le tre decisioni, il reso ricevuto",
           (5, True),
@@ -205255,7 +205266,8 @@ def prove_chat_mercatino():
     prova("...col tasto che apre l'ordine (`/?ordine=`), e senza l'interruttore degli avvisi P2P", (True, True),
           # (20 ott 2026, chat-dalla-notifica) ...e dritto alla chat: `&chat=1`
           ('CHAT_MERCATINO_BOTTONE, f"{URL_PUBBLICO}/?ordine={int(ordine[1:])}&chat=1"' in avvisa,
-           "accesi = True if mercatino else _avvisi_p2p_accesi(con, altro)" in avvisa))
+           # (3 dic 2026) ...e nemmeno «💬 Contatta», che non e' del P2P
+           "accesi = True if (mercatino or contatta) else _avvisi_p2p_accesi(con, altro)" in avvisa))
     prova("LA RIGA DELL'ORDINE dice la sua chat (`/api/orders`)", True,
           'r["chat"] = _chat_mercatino_vista(' in pezzo("miei_ordini"))
     prova("IL MODERATORE: la stessa rotta, col giudice del mercatino in testa", (True, True),
@@ -205990,7 +206002,8 @@ def prove_chat_dalla_notifica():
 
     # --- 1) IL SERVER: LA SCORTA, PURA, su un cassetto vero in memoria ---
     amb = {"re": re, "sqlite3": sqlite3, "secrets": __import__("secrets")}
-    for nome in ("FORMA_PUBKEY_P2P", "FORMA_CHAT_MERCATINO", "FORMA_CHAT_ONCHAIN", "FORMA_SEME_SCORTA"):
+    for nome in ("FORMA_PUBKEY_P2P", "FORMA_CHAT_MERCATINO", "FORMA_CHAT_ONCHAIN", "FORMA_SEME_SCORTA",
+                 "FORMA_CHAT_CONTATTA"):
         m = re.search(r"\n%s = (re\.compile\([^\n]+\))\n" % nome, src)
         amb[nome] = eval(m.group(1), {"re": re})
     for nome in ("CHAT_SCORTA_PIENA", "CHAT_SCORTA_RICARICA", "P2P_CHAT_PRESENTE_S"):
@@ -206071,7 +206084,8 @@ def prove_chat_dalla_notifica():
         def close(s): pass
     amb_s = {"time": __import__("time"), "db_chat": lambda: _Cassetto(cc), "db": lambda: _Cassetto(cc),
              "_parti_chat": lambda con, o: {"giro": 0, "vivo": o == "m2"},
-             "P2P_CHAT_VITA_MAX_S": 30 * 86400, "FORMA_CHAT_MERCATINO": amb["FORMA_CHAT_MERCATINO"]}
+             "P2P_CHAT_VITA_MAX_S": 30 * 86400, "FORMA_CHAT_MERCATINO": amb["FORMA_CHAT_MERCATINO"],
+             "FORMA_CHAT_CONTATTA": amb["FORMA_CHAT_CONTATTA"]}
     exec(_senza_prosa(pezzo("_chat_p2p_spazza")), amb_s)
     amb_s["_chat_p2p_spazza"](mercatino=True)
     prova("LA SCOPA: via i lucchetti bruciati e le chiamate degli ordini conclusi; quelli in scorta e quelli "
@@ -206101,7 +206115,8 @@ def prove_chat_dalla_notifica():
     scorta_r = pezzo("chat_scorta_p2p")
     prova("LA ROTTA DELLA SCORTA ha la leva della chat degli ordini, e non chiede il P2P attivo", (True, False),
           # (17 nov 2026, chat-onchain) ...o quella dell'on-chain, che usa gli stessi lucchetti
-          ("if not (MERCATINO_CHAT_ORDINI or (P2P_CHAT_SCAMBIO and p2p_onchain_leva())):" in scorta_r,
+          # (3 dic 2026, contatta) ...o quella di «💬 Contatta», stessi lucchetti
+          ("if not (MERCATINO_CHAT_ORDINI or CONTATTA_ATTIVO\n            or (P2P_CHAT_SCAMBIO and p2p_onchain_leva())):" in scorta_r,
            "_p2p_per(" in scorta_r))
     avvisa = pezzo("_chat_p2p_avvisa")
     prova("IL TASTO DI «HAI UN NUOVO MESSAGGIO» porta `&chat=1`, nei due mondi", (True, True),
@@ -209588,6 +209603,217 @@ def prove_raccolte():
            r.get("filaVetrina")])
 
 
+def prove_contatta():
+    """«💬 CONTATTA» (3 dic 2026, cantiere cerco-chiedi-info, Andrea: «metti
+    un tasto chiedi info sotto al riquadro acquista», poi «Chiamalo
+    contatta»). La chat cifrata degli ordini, prima di comprare: su ogni
+    annuncio e su ogni richiesta di «Cerco». Qui i pezzi veri, eseguiti:
+     · la forma `c<numero>` e il giudice delle parti (viva, morta);
+     · l'apertura: mai con se stessi, mai a Nostr importato, la stessa
+       conversazione se c'e', dieci nuove al giorno, una morta rinasce;
+     · la lista (chi chiede la vede subito, chi ha messo la cosa solo
+       dopo il primo messaggio) e la scopa (30 giorni, cosa chiusa);
+     · l'avviso senza il testo, il link dell'avviso e il suo gemello;
+     · il client in node: il tasto, «Messaggi da N persone», il numerino."""
+    print("\n[«💬 Contatta»: scrivere prima di comprare]")
+    import re as _re, sqlite3, json as _j
+    srv = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+
+    # ---- 1. LA LEVA E LA FORMA
+    m = _re.search(r"from config import CONTATTA_ATTIVO\n.*\nexcept ImportError:\n"
+                   r"    CONTATTA_ATTIVO = (.+)\n", srv)
+    prova("la leva CONTATTA_ATTIVO nasce ACCESA (leve nuove accese di serie)", "True",
+          m.group(1).strip() if m else None)
+    i = srv.index("\nFORMA_CHAT_CONTATTA = re.compile(") + 1
+    f = srv.index("\n\n", i)
+    amb = {"re": _re, "sqlite3": sqlite3, "time": __import__("time")}
+    exec(srv[i:f], amb)
+    forma = amb["FORMA_CHAT_CONTATTA"]
+    prova("la forma c<numero>: niente zeri davanti, niente lettere, mai un id P2P",
+          [True, True, False, False, False, False, False],
+          [bool(forma.fullmatch(x)) for x in
+           ("c1", "c123456789012", "c0", "c01", "c1234567890123", "m1", "cafe1234")])
+    prova("...e il giudice delle parti la guarda PRIMA del P2P (che prende anche «c12345678»)",
+          True, pezzo("_parti_chat").index("FORMA_CHAT_CONTATTA")
+          < pezzo("_parti_chat").index("FORMA_CHAT_MERCATINO"))
+
+    # ---- 2. I GIUDICI, su un database gemello
+    for nome in ("_contatta_cosa_viva", "_parti_contatta", "_contatta_spazza",
+                 "_contatta_dopo_messaggio", "_contatta_cosa", "_contatta_apri",
+                 "_contatta_elenco", "_contatta_avviso_testo"):
+        exec(pezzo(nome), amb)
+    amb["_volti_persone"] = lambda con, ids, adesso: {
+        i: {"nome": "Persona %d" % i} for i in ids}
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    # la tabella VERA, coi suoi indici
+    i = srv.index("CREATE TABLE IF NOT EXISTS contatti(")
+    f = srv.index("\n", srv.index("CREATE INDEX IF NOT EXISTS idx_contatti_chi", i))
+    con.executescript(srv[i:f])
+    con.executescript(
+        "CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id INT, titolo TEXT,"
+        " stato TEXT, contatto_nostr TEXT);"
+        "CREATE TABLE richieste(id INTEGER PRIMARY KEY, tg_id INT, testo TEXT,"
+        " stato TEXT, scade INT);")
+    ora = 1_800_000_000
+    G = 86400
+    con.executemany("INSERT INTO annunci VALUES(?,?,?,?,?)", (
+        (1, 222, "Bici da corsa", "attivo", None),
+        (2, 222, "Lampada", "venduto", None),
+        (3, 333, "Annuncio da Nostr", "attivo", "npub1xyz"),
+        (4, 2 ** 52 + 5, "Di un account cancellato", "attivo", None)))
+    con.executemany("INSERT INTO richieste VALUES(?,?,?,?,?)", (
+        (7, 444, "Cerco buono Amazon", "aperta", ora + 30 * G),
+        (8, 444, "Cerco scaduta", "aperta", ora - 1),
+        (9, 444, "Cerco chiusa", "chiusa", ora + 30 * G)))
+    apri = lambda io, tipo, cosa, adesso=ora: amb["_contatta_apri"](con, io, tipo, cosa, adesso)
+    a1 = apri(111, "annuncio", 1)
+    prova("apri su un annuncio attivo: nasce la conversazione", (200, True),
+          (a1[0], a1[1]["nuova"] if a1[0] == 200 else None))
+    a2 = apri(111, "annuncio", 1, ora + 60)
+    prova("...e la seconda volta è la STESSA (niente doppioni)", (200, a1[1]["id"], False),
+          (a2[0], a2[1].get("id"), a2[1].get("nuova")))
+    prova("mai con se stessi, mai su un venduto, mai a un annuncio importato da Nostr, "
+          "mai a un account cancellato, mai su un tipo inventato",
+          [400, 409, 409, 409, 400],
+          [apri(222, "annuncio", 1)[0], apri(111, "annuncio", 2)[0],
+           apri(111, "annuncio", 3)[0], apri(111, "annuncio", 4)[0],
+           apri(111, "ordine", 1)[0]])
+    r7 = apri(111, "richiesta", 7)
+    prova("su una richiesta aperta sì; scaduta o chiusa no", [200, 409, 409],
+          [r7[0], apri(111, "richiesta", 8)[0], apri(111, "richiesta", 9)[0]])
+
+    pc = lambda o, adesso=ora: amb["_parti_contatta"](con, o, adesso)
+    p = pc("c%d" % a1[1]["id"])
+    prova("le parti: chi chiede è il «compratore», chi ha messo l'annuncio il «venditore»; viva",
+          (111, 222, True, "contatta", "annuncio", 1),
+          (p["compratore"], p["venditore"], p["vivo"], p["fonte"], p["tipo"], p["cosa"]))
+    prova("...morta dopo 30 giorni senza messaggi, e la riga che non c'è è vuota",
+          (False, "chiusa", ""),
+          (pc("c%d" % a1[1]["id"], ora + 31 * G)["vivo"],
+           pc("c%d" % a1[1]["id"], ora + 31 * G)["stato"], pc("c999")["fonte"]))
+    amb["_contatta_dopo_messaggio"](con, "c%d" % a1[1]["id"], ora + 20 * G)
+    prova("...un messaggio fa ripartire i 30 giorni", True,
+          pc("c%d" % a1[1]["id"], ora + 31 * G)["vivo"])
+
+    # la lista: chi ha messo la cosa vede solo quelle dove qualcuno ha scritto
+    el = lambda io, adesso=ora + 20 * G: amb["_contatta_elenco"](con, io, adesso)
+    prova("la lista di chi chiede: tutte e due, con titolo e volto", 
+          [("annuncio", 1, False, "Persona 222"), ("richiesta", 7, False, "Persona 444")],
+          sorted((v["tipo"], v["cosa"], v["mia"], v["altro"].get("nome")) for v in el(111)))
+    prova("...chi ha messo l'annuncio la vede (c'è un messaggio), chi ha messo la "
+          "richiesta ancora no (muta)", ([("annuncio", 1, True, "Persona 111")], []),
+          ([(v["tipo"], v["cosa"], v["mia"], v["altro"].get("nome")) for v in el(222)], el(444)))
+
+    # il freno: dieci nuove in 24 ore
+    for n in range(10, 30):
+        con.execute("INSERT INTO annunci VALUES(?,?,?,?,?)", (n, 500 + n, "Cosa %d" % n,
+                                                                "attivo", None))
+    esiti = [apri(777, "annuncio", n, ora + 100)[0] for n in range(10, 21)]
+    prova("dieci conversazioni nuove al giorno, l'undicesima no (429)",
+          [200] * 10 + [429], esiti)
+    prova("...ma una che c'è già si riapre anche dopo il tetto", 200,
+          apri(777, "annuncio", 10, ora + 200)[0])
+    prova("...e il giorno dopo si ricomincia", 200, apri(777, "annuncio", 21, ora + 100 + G + 1)[0])
+
+    # una morta rinasce (nuovo id), la scopa porta via morte e cose chiuse
+    vecchia = apri(888, "annuncio", 22, ora)[1]["id"]
+    rinata = apri(888, "annuncio", 22, ora + 40 * G)
+    prova("una conversazione zitta da 30 giorni non si riapre: ne nasce una nuova",
+          (200, True, True), (rinata[0], rinata[1]["nuova"], rinata[1]["id"] != vecchia))
+    con.execute("UPDATE annunci SET stato='venduto' WHERE id=1")
+    prima = con.execute("SELECT COUNT(*) FROM contatti").fetchone()[0]
+    via = amb["_contatta_spazza"](con, ora + 20 * G)
+    resta = {(r[0], r[1]) for r in con.execute("SELECT tipo, cosa FROM contatti")}
+    prova("la scopa: via l'annuncio venduto, restano le vive",
+          (1, False, True), (via, ("annuncio", 1) in resta, ("richiesta", 7) in resta))
+    con.execute("UPDATE richieste SET stato='chiusa' WHERE id=7")
+    amb["_contatta_spazza"](con, ora + 20 * G)
+    prova("...e la richiesta chiusa", False,
+          ("richiesta", 7) in {(r[0], r[1]) for r in con.execute("SELECT tipo, cosa FROM contatti")})
+    amb["_contatta_spazza"](con, ora + 100 * G)
+    prova("...e dopo 30 giorni senza messaggi non resta niente", 0,
+          con.execute("SELECT COUNT(*) FROM contatti").fetchone()[0])
+    prova("(la scopa aveva qualcosa da portare via)", True, prima > 0)
+
+    # ---- 3. L'AVVISO E IL LINK
+    av = amb["_contatta_avviso_testo"]
+    prova("l'avviso dice DOVE, mai il testo (Andrea: «Hai un nuovo messaggio su Cerco»)",
+          (True, True), ("Hai un nuovo messaggio su Cerco" in av("richiesta"),
+                         "Hai un nuovo messaggio su un annuncio" in av("annuncio")))
+    prova("...il giudice degli avvisi lo usa, e la scorta dei lucchetti c'è anche con la "
+          "sola leva di Contatta", (True, True, True),
+          ("_contatta_avviso_testo(tipo_contatta)" in pezzo("_chat_p2p_avviso"),
+           'f"{URL_PUBBLICO}/?contatta={int(ordine[1:])}"' in pezzo("_chat_p2p_avvisa"),
+           "MERCATINO_CHAT_ORDINI or CONTATTA_ATTIVO" in pezzo("chat_scorta_p2p")))
+    ga = {"URL_PUBBLICO": "https://barattolo.store"}
+    gemelli_link_telegram(ga)
+    prova("il link dell'avviso diventa startapp, e solo coi numeri buoni",
+          ["contatta_12", "", ""],
+          [ga["_startapp_da_link"]("https://barattolo.store/?contatta=12"),
+           ga["_startapp_da_link"]("https://barattolo.store/?contatta=012"),
+           ga["_startapp_da_link"]("https://barattolo.store/?contatta=12x")])
+    r = _node_banco(
+        "function baseCondivisione(){ return 'https://barattolo.store'; }\n"
+        + _fn_js(mini, "function percorsoDaStartapp(")
+        + _fn_js(mini, "function startappDaLink(")
+        + "console.log(JSON.stringify([percorsoDaStartapp('contatta_12'), "
+          "percorsoDaStartapp('contatta_012'), "
+          "startappDaLink('https://barattolo.store/?contatta=12', baseCondivisione())]));")
+    if r is None:
+        salta("i gemelli del link di Contatta nel client", "node assente")
+    else:
+        prova("...e il client lo rilegge dritto alla conversazione (e lo riscrive uguale)",
+              ["/?contatta=12", None, "contatta_12"], [r[0] or None, r[1] or None, r[2]])
+
+    # ---- 4. IL CLIENT: il tasto, «Messaggi da N persone», il numerino
+    js = (_riga_js(mini, "const CHATSC_CONT_RE = ")
+          + _riga_js(mini, "function chatScContP2P(id){")
+          + "let contattaVoci = [], contattaSpenta = false; const DEMO = false, VETRINA = false;\n"
+          + "let p2pChatScUltimi = {}, viste = {};\n"
+          + "function chatScDiP2P(id){ return viste[id] ? {vistoFino: viste[id]} : null; }\n"
+          + "const conti = {}; const el = id => conti[id] || null;\n"
+          + "function esc(s){ return String(s); }\n"
+          + _fn_js(mini, "function contattaNonLetta(id){")
+          + _fn_js(mini, "function contattaNonLette(){")
+          + _fn_js(mini, "function contattaSuCosa(tipo, cosa){")
+          + _fn_js(mini, "function contattaTastoHTML(tipo, cosa, mia){")
+          + r"""
+const R = {};
+R.vuoto = [contattaTastoHTML('annuncio', 5, false), contattaTastoHTML('annuncio', 5, true)];
+contattaVoci = [{ordine: 'c1', tipo: 'annuncio', cosa: 5, mia: true},
+                {ordine: 'c2', tipo: 'annuncio', cosa: 5, mia: true},
+                {ordine: 'c3', tipo: 'richiesta', cosa: 5, mia: false}];
+p2pChatScUltimi = {c1: 100, c2: 100, c3: 50}; viste = {c1: 100, c3: 10};
+R.mia = contattaTastoHTML('annuncio', 5, true);
+R.nonlette = contattaNonLette();
+contattaSpenta = true; R.spenta = contattaTastoHTML('annuncio', 5, false);
+console.log(JSON.stringify(R));""")
+    r = _node_banco(js)
+    if r is None:
+        salta("il tasto di Contatta nel client", "node assente")
+    else:
+        prova("il tasto: «💬 Contatta» per chi guarda; sulle proprie cose niente finché nessuno scrive",
+              (True, ""), ("💬 Contatta</button>" in r["vuoto"][0], r["vuoto"][1]))
+        prova("...poi «💬 Messaggi da 2 persone» col numero di quelle non lette (Andrea: "
+              "«Chiamalo messaggi»)", (True, True),
+              ("💬 Messaggi da 2 persone" in r["mia"],
+               '<span class="contatta-conto">1</span>' in r["mia"]))
+        prova("il numerino della barra conta le conversazioni con messaggi non letti", 2,
+              r["nonlette"])
+        prova("...e a leva spenta il tasto sparisce", "", r["spenta"])
+    prova("il numerino sta sulla voce «Ordini» della barra, prima del nome",
+          True, '<span class="nav-conto" id="msgConto"></span>' in mini)
+    prova("la riga rossa in cima alla chat e quella sotto chi chiede di spostarsi (testi di Andrea)",
+          (True, True),
+          ("Non pagare mai fuori da Barattolo: chi te lo chiede può essere una truffa." in mini,
+           "Ti chiede di spostarti altrove: fuori da Barattolo il deposito di garanzia non ti protegge"
+           in mini))
+    prova("le tabelle di Contatta nella cancellazione dell'account", True,
+          '("contatti", "chi"), ("contatti", "padrone")' in srv)
+
+
 def prove_richieste():
     """«CERCO», LE RICHIESTE DI CHI CERCA (25 nov 2026, cantiere richieste,
     Andrea: la proposta approvata, «Accendila già dappertutto, a tutti»).
@@ -209906,6 +210132,7 @@ def prove_richieste():
           "const icoCategoria = c => '[' + c + ']';\n"
           "const fmtEur = e => e.toFixed(2).replace('.', ',');\n"
           "let cercoMira = 8;\n"
+          "const contattaTastoHTML = (t, id, mia) => '[CT ' + t + ' ' + id + ' ' + mia + ']';\n"
           "const cardParte = (c, chi, o) => '[CP ' + c.nome + '|' + chi + '|' + o.link + o.porta + '|' + o.volto.negozio + ']';\n"
           + pezzo_js(mini, "function cercoLeggiBudget(") + "\n"
           + mini[i:f] +
@@ -209957,6 +210184,14 @@ def prove_richieste():
               [True, True],
               ['<div class="cerco-chi">[CP Marco Rossi|a Marco|truetrue|ab12]</div>' in _c,
                _c.find("offriPerRichiesta(11)") < _c.find("cerco-chi")])
+        # (3 dic 2026, Andrea: «nella sezione cerco lo metti sotto al tasto
+        # offri») «💬 Contatta» fra «Offri» e la card di chi cerca; sulle
+        # proprie «💬 Messaggi da N persone», prima di «Chiudi la richiesta»
+        prova("«💬 Contatta» sotto «Offri», sopra chi cerca; sulle mie i messaggi, prima di «Chiudi»",
+              [True, True, True],
+              [_c.find("offriPerRichiesta(11)") < _c.find("[CT richiesta 11 false]") < _c.find("cerco-chi"),
+               "[CT richiesta 4 false]" in _a,
+               0 <= _m.find("[CT richiesta 5 true]") < _m.find("chiudiRichiesta(5)")])
         prova("...ma non sulle proprie, ne' senza volto, ne' con un volto storto",
               [False, False, False],
               ["cerco-chi" in r.get("chiMia", ""), "cerco-chi" in _a,
@@ -222883,7 +223118,8 @@ def prove_chat_onchain():
     src = _SORGENTE
     mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
     amb = {"re": __import__("re")}
-    for riga in ("FORMA_CHAT_MERCATINO = ", "FORMA_CHAT_ONCHAIN = ", "CHAT_ONCHAIN_APERTA = "):
+    for riga in ("FORMA_CHAT_MERCATINO = ", "FORMA_CHAT_ONCHAIN = ", "CHAT_ONCHAIN_APERTA = ",
+                 "FORMA_CHAT_CONTATTA = "):
         i = src.index("\n" + riga) + 1
         exec(src[i:src.index("\n", i)], amb)
     for f in ("_chat_chiavi_dal_server", "_p2p_onchain_chat_vista", "_chat_nel_journal",
@@ -222934,7 +223170,7 @@ def prove_chat_onchain():
           "anche con la sola leva dell'on-chain; la riga dello scambio porta la chat",
           (True, True, True),
           ('P2P_ONCHAIN_BOTTONE, f"{LINK_LIBRO_P2P}?scambio={ordine}&chat=1"' in av,
-           "if not (MERCATINO_CHAT_ORDINI or (P2P_CHAT_SCAMBIO and p2p_onchain_leva())):"
+           "or (P2P_CHAT_SCAMBIO and p2p_onchain_leva())):"
            in pezzo("chat_scorta_p2p"),
            'd["chat"] = _p2p_onchain_chat_vista(' in pezzo("_p2p_onchain_per")))
     # IL TELEFONO: la riga dalla lista «I miei scambi», e le stesse forme del server
@@ -222943,8 +223179,10 @@ def prove_chat_onchain():
           + _riga_js(mini, "const CHATSC_MERC_APERTA = ")
           + _riga_js(mini, "const CHATSC_OC_RE = ")
           + _riga_js(mini, "const CHATSC_OC_APERTA = ")
+          + _riga_js(mini, "const CHATSC_CONT_RE = ")
           + _riga_js(mini, "function chatScMercP2P(id){")
           + _riga_js(mini, "function chatScOcP2P(id){")
+          + _riga_js(mini, "function chatScContP2P(id){")
           + _riga_js(mini, "function chatScServerP2P(id){")
           + _fn_js(mini, "function chatOcOrdineP2P(id){")
           + _fn_js(mini, "function chatScRigaP2P(id){")
@@ -222993,7 +223231,8 @@ def prove_chat_onchain():
     prova("...e il riquadro on-chain parla di SCAMBIO: l'avviso e il patto del Lightning, non "
           "quelli dell'ordine, e niente riga del metodo",
           (True, True, True),
-          ("const merc = server && !o.onchain;" in bl,
+          # (3 dic 2026, contatta) ...e nemmeno la conversazione di «💬 Contatta»
+          ("const merc = server && !o.onchain && !o.contatta;" in bl,
            "esc(merc ? CHATSC_MERC_AVVISO : CHATSC_AVVISO)" in bl,
            "(!server && typeof rigaChatMetodoP2P" in bl))
     ar = mini[mini.index("apriScambioOnchainDaAvvisoP2P(P2P_SCAMBIO_URL).then("):][:400]
@@ -223139,6 +223378,7 @@ const chatScDiP2P = () => VOCE, chatScScriviP2P = (id, c) => { VOCE = c; };
 const chatScNonLettiP2P = () => (VOCE && VOCE.vistoFino < VOCE.cursore) ? 1 : 0;
 const chatScSegnaP2P = () => { SEGNATI++; };
 const chatScRitiraP2P = () => { RITIRI++; };
+const chatScContP2P = () => false, contattaSegna = () => {};
 const setTimeout = f => f();
 let p2pFusoPausaProvato = '', p2pMiaPausa = null, FUSO = '', CHIAMATE = [], RIVESTITE = 0;
 const fusoTelefonoP2P = () => FUSO, authHdr = () => 'h', API_BASE = '/api';
@@ -233383,6 +233623,7 @@ def main():
               prove_mancia_venditore,
               prove_raccolte,
               prove_richieste,
+              prove_contatta,
               prove_in_palio,
               prove_premio_da_vendi,
               prove_cerco_canali,

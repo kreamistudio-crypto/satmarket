@@ -1180,3 +1180,9 @@ frase: Nelle estrazioni riservate agli iscritti di un venditore, se sei nuovo su
 dove: la scheda di un annuncio in palio «🔒 Riservata agli iscritti di …».
 leva: ESTRAZIONI_IN_HOME
 pubblico: sì
+
+## 2026-12-03 · contatta
+frase: Su ogni annuncio, sotto «Acquista», e su ogni richiesta di «Cerco», sotto «Offri», c'è il tasto «💬 Contatta»: scrivi a chi vende o a chi cerca dentro Barattolo, con una chat cifrata fra voi due, anche se uno sta su Telegram e l'altro su Nostr. I messaggi li ritrovi in Ordini → «💬 Messaggi», e il numerino sulla voce «Ordini» ti dice quando qualcuno ti ha scritto.
+dove: la scheda dell'annuncio → «💬 Contatta»; Esplora → «Cerco» → «💬 Contatta» sotto «Offri»; Ordini → «💬 Messaggi».
+leva: CONTATTA_ATTIVO
+pubblico: sì

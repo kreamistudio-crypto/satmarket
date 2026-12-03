@@ -108,6 +108,10 @@ RICHIESTE_MODELLO = "claude-haiku-4-5-20251001"
 # Ogni richiesta nuova avvisa i moderatori nella stanza «Moderazione»
 # del gruppo degli admin (26 nov 2026); False la spegne.
 RICHIESTE_AVVISO_MODERATORI = True
+# «💬 Contatta» (3 dic 2026): sotto «Acquista» di ogni annuncio e sotto
+# «Offri» di ogni richiesta, una chat cifrata con chi l'ha messa; si
+# cancella quando chiude o dopo 30 giorni senza messaggi. False la spegne.
+CONTATTA_ATTIVO = True
 
 # --- L'assistente del bot (28 ott 2026, cantiere bot-assistente) -----
 # Chi scrive una domanda al bot riceve la risposta di Claude, che si

@@ -1980,6 +1980,33 @@
     box-shadow:0 0 0 2px var(--sats)}
   .cerco-testa{display:flex;gap:10px;align-items:flex-start}
   .cerco-chi{margin-top:10px}
+  /* «💬 CONTATTA» (3 dic 2026, cantiere cerco-chiedi-info): il tasto
+     sotto «Acquista» e sotto «Offri», la riga «💬 Messaggi» in cima a
+     Ordini, la lista e la testa della conversazione, il numerino sulla
+     voce Ordini della barra */
+  .contatta-tasto{width:100%;margin-top:10px}
+  .contatta-conto{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;
+    padding:0 6px;border-radius:999px;background:var(--danger);color:#fff;font-size:12px;font-weight:800;
+    line-height:1;margin-left:6px}
+  .contatta-riga,.contatta-voce,.contatta-cosa{display:flex;align-items:center;gap:12px;width:100%;
+    padding:12px 14px;border:1px solid var(--field-line);border-radius:14px;background:var(--card);
+    color:var(--ink);font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
+  .contatta-riga .fr,.contatta-voce .fr,.contatta-cosa .fr{margin-left:auto;color:var(--muted);font-size:20px}
+  .contatta-voce{margin-top:10px;font-weight:600}
+  .contatta-voce.nuova{border-color:var(--danger)}
+  .contatta-voce .avatar{flex:none;width:40px;height:40px}
+  .contatta-voce-testo{display:flex;flex-direction:column;min-width:0}
+  .contatta-voce-testo small,.contatta-cosa small{color:var(--muted);font-weight:500;font-size:13px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .contatta-cosa{position:relative;flex-direction:column;align-items:flex-start;gap:2px;margin:10px 0;padding-right:36px}
+  .contatta-cosa b{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .contatta-cosa .fr{position:absolute;right:14px;top:50%;transform:translateY(-50%)}
+  .chatsc-avviso.contatta-testa{display:block;background:var(--warn-bg);color:var(--danger);
+    border:1px solid var(--danger);font-weight:700}
+  .nav-conto{display:none;position:absolute;top:2px;right:calc(26% - 6px);min-width:18px;height:18px;
+    padding:0 5px;border-radius:999px;background:var(--danger);color:#fff;font-size:11px;font-weight:800;
+    line-height:18px;text-align:center;box-shadow:0 0 0 2px var(--nav-bg);z-index:1}
+  .nav-conto.on{display:block}
   .cerco-testa .cat-ico{flex:0 0 auto}
   .cerco-budget{font-size:14px;color:var(--sats);font-weight:700;margin-top:3px}
   .cerco-offerta{display:flex;justify-content:space-between;gap:10px;
@@ -16852,6 +16879,19 @@ document.getElementById('cartello')?.remove();</script>
       <div id="assistenzaCorpo"></div>
     </div>
   </div>
+  <!-- «💬 CONTATTA» (3 dic 2026, cantiere cerco-chiedi-info): la lista
+       «💬 Messaggi» e la pagina di una conversazione (renderContatta) -->
+  <div class="view" id="view-contatta">
+    <div class="sicu">
+      <div class="foglio-testa">
+        <button type="button" class="foglio-back" onclick="navIndietro()"
+                title="Torna indietro" aria-label="Torna indietro">&#10005;</button>
+        <h3 id="contattaTitolo">💬 Messaggi</h3>
+        <span class="foglio-back vuoto" aria-hidden="true">&#10005;</span>
+      </div>
+      <div id="contattaCorpo"></div>
+    </div>
+  </div>
   <div class="view" id="view-assistenzaadm">
     <div class="sicu">
       <div class="foglio-testa">
@@ -17960,6 +18000,10 @@ document.getElementById('cartello')?.remove();</script>
 
   <!-- ============ VISTA: AFFARI (per gli utenti: «Ordini») ============ -->
   <div class="view" id="view-affari">
+    <!-- «💬 MESSAGGI» (3 dic 2026, Andrea): le conversazioni di «💬
+         Contatta», in cima, per chi chiede e per chi risponde
+         (contattaSegna) -->
+    <div id="contattaRiga" style="display:none;margin:14px var(--pad) 0"></div>
     <!-- Le gare d'asta dell'utente, in cima: puntate vive con lo
          stato personale e i sats «Da riscuotere» (renderPuntate) -->
     <div id="puntateBlocco" style="display:none">
@@ -19023,7 +19067,7 @@ document.getElementById('cartello')?.remove();</script>
          un pelo fuori squadra. Dentro: come funziona lo scambio e il
          suo regolamento, che fin qui stava sparso nei fogli. -->
     <div class="nav-cella nav-lato">
-    <button id="nav-affari" onclick="go('affari')"><span class="ic"><svg class="nav-ico" viewBox="2 2 20 20" aria-hidden="true"><path class="velo" d="M12 3.4l8.5 4.3v8.7L12 20.6l-8.5-4.2V7.7z"/><path d="M3.5 7.7L12 11.9l8.5-4.2"/><path d="M12 11.9v8.7"/></svg></span>Ordini<span class="off-dot" id="offDot"></span></button>
+    <button id="nav-affari" onclick="go('affari')"><span class="ic"><svg class="nav-ico" viewBox="2 2 20 20" aria-hidden="true"><path class="velo" d="M12 3.4l8.5 4.3v8.7L12 20.6l-8.5-4.2V7.7z"/><path d="M3.5 7.7L12 11.9l8.5-4.2"/><path d="M12 11.9v8.7"/></svg></span><span class="nav-conto" id="msgConto"></span>Ordini<span class="off-dot" id="offDot"></span></button>
     <button id="nav-p2pinfo" class="strato-p2p" onclick="go('p2pinfo')"><span class="ic"><svg class="nav-ico" viewBox="2 2 20 20" aria-hidden="true"><path class="velo" d="M12 3.6c4.7-.1 8.5 3.6 8.5 8.3 0 4.7-3.8 8.5-8.5 8.5-4.7 0-8.4-3.8-8.4-8.4 0-4.6 3.7-8.3 8.4-8.4z"/><path d="M12 3.6c4.7-.1 8.5 3.6 8.5 8.3 0 4.7-3.8 8.5-8.5 8.5-4.7 0-8.4-3.8-8.4-8.4 0-4.6 3.7-8.3 8.4-8.4z"/><path d="M12 7.9v.6"/><path d="M12 11.2v5.4"/></svg></span>Info P2P</button>
     </div>
     <button class="tema-btn" onclick="alternaTema()"><span class="tema-ico" aria-hidden="true">🌙</span></button>
@@ -20846,6 +20890,11 @@ function percorsoDaStartapp(p){
      «📦 Come spedisci». Si rilegge in `/?corrieri=1`, che
      `apriCorrieriDaUrl` sa aprire */
   if (p === 'corrieri') return '/?corrieri=1';
+  /* «💬 CONTATTA» (3 dic 2026): il tasto dell'avviso di un messaggio
+     nuovo, `contatta_<numero>`. Si rilegge in `/?contatta=<numero>`, che
+     `apriContattaDaUrl` sa aprire */
+  const ct = /^contatta_([1-9][0-9]{0,11})$/.exec(p);
+  if (ct) return '/?contatta=' + ct[1];
   /* «CERCO» (25 nov 2026, cantiere richieste): il tasto «Offri»
      dell'avviso ai venditori, `cerco_<id>` (lo scrive `link_telegram`).
      Si rilegge in `/?cerco=<id>`, che `apriCercoDaUrl` sa aprire */
@@ -21245,6 +21294,9 @@ function startappDaLink(link, base){
   if (as) return as[1] === 'mia' ? 'assistenza' : 'assistenza_' + as[1];
   /* i corrieri nel Profilo (17 nov 2026): il gemello di `_startapp_da_link` */
   if (u === base + '/?corrieri=1') return 'corrieri';
+  /* «💬 Contatta» (3 dic 2026): il gemello di `_startapp_da_link` */
+  const ct = /^\/\?contatta=([1-9][0-9]{0,11})$/.exec(u.indexOf(base) === 0 ? u.slice(base.length) : '');
+  if (ct) return 'contatta_' + ct[1];
   if (u === radice) return 'p2p';
   if (u === radice + '?pausa=1') return 'pausa';
   for (const nome of ['scambio', 'ordine']) {
@@ -25695,6 +25747,10 @@ function go(view){
   /* L'ASSISTENZA IN APP (3 nov 2026): si ridisegna a ogni ingresso, da
      qualunque strada (la voce, il gesto indietro, la cronologia) */
   if (view==='assistenza') renderAssistenza();
+  /* «💬 CONTATTA» (3 dic 2026): la lista o la conversazione, a ogni
+     ingresso; e la lista dal server entrando dove il tasto si vede */
+  if (view==='contatta') renderContatta();
+  if (view==='affari' || view==='cerco' || view==='dettaglio' || view==='contatta') contattaCarica();
   /* LA CACCIA A TAPPO (17 nov 2026): come l'assistenza, si richiede al
      server a ogni ingresso — tornando da un annuncio la pagina deve
      dire le occhiate di ADESSO */
@@ -40499,6 +40555,13 @@ function openDetail(id){
            proprietario, l'altro di chi modera l'altrui) — ma due
            bottoni che fanno la stessa cosa non possono avere due
            forme, o la seconda diventa quella che si dimentica. -->
+      ${/* «💬 CONTATTA» (3 dic 2026, Andrea: «metti un tasto sotto al
+            riquadro acquista»): una chat cifrata con chi vende, prima di
+            comprare. A chi l'ha messo, «💬 Messaggi da N persone». Non
+            sugli annunci arrivati da Nostr (li' il venditore non e' un
+            account di qui) ne' su quelli non piu' attivi */''}
+      ${(!DEMO && !VETRINA && !l.nostr && (l.stato||'attivo') === 'attivo')
+        ? `<div id="contattaTastoAnnuncio">${contattaTastoHTML('annuncio', l.id, !!mio)}</div>` : ''}
       <div id="estrazioneBox"></div>
       ${(!DEMO && isAdmin && !mio)
         ? `<button class="btn allarme" onclick="rimuoviModerazione(${l.id})">🛡 Rimuovi (moderazione)</button>` : ''}
@@ -46133,9 +46196,12 @@ function cardRichiesta(r){
   if (r.mia) {
     const ann = (r.annunci || []).map(a =>
       `<button type="button" class="cerco-offerta" onclick="openDetail(${Number(a.id)})"><span>${esc(a.titolo)}</span><b class="mono">${fmt(a.prezzo_sats)}</b></button>`).join('');
-    piede = `${ann}<button class="btn ghost mini" style="margin-top:10px" onclick="chiudiRichiesta(${Number(r.id)})">Chiudi la richiesta</button>`;
+    /* «💬 Messaggi da N persone» (3 dic 2026): chi ha scritto con «💬 Contatta» */
+    piede = `${ann}${contattaTastoHTML('richiesta', r.id, true)}<button class="btn ghost mini" style="margin-top:10px" onclick="chiudiRichiesta(${Number(r.id)})">Chiudi la richiesta</button>`;
   } else {
+    /* «💬 CONTATTA» sotto «Offri» (3 dic 2026, Andrea) */
     piede = `<button class="btn orange" style="margin-top:12px;width:100%" onclick="offriPerRichiesta(${Number(r.id)})">Offri</button>`
+      + contattaTastoHTML('richiesta', r.id, false)
       + cercoChiCerca(r.chi);
   }
   return `<div class="cerco-card${cercoMira === Number(r.id) ? ' cerco-mira' : ''}" id="cercoRich${Number(r.id)}">
@@ -126594,7 +126660,10 @@ const CHATSC_MERC_FERMA = 'La decisione è presa: la chat si cancella quando i s
    «a ordine concluso» ma quando i sats arrivano, com'e' davvero */
 const CHATSC_MERC_PATTO_FERMA = 'Cifrata fra voi due: Barattolo la trasporta e non la legge, e la cancella quando i sats arrivano. Un moderatore la legge solo se l\'ordine va in disputa.';
 /* PURA: «questo ordine» o «questo scambio», per i rifiuti che legge chi scrive */
-function chatScQuestoP2P(id){ return chatScMercP2P(id) ? 'questo ordine' : 'questo scambio'; }
+function chatScQuestoP2P(id){
+  if (chatScContP2P(id)) return 'questa conversazione';
+  return chatScMercP2P(id) ? 'questo ordine' : 'questo scambio';
+}
 let p2pChatMercSpenta = false;    // il server ha detto che la leva del mercatino e' spenta
 let p2pChatMercInfo = {};         // ordine -> {peers, mie}: le chiavi d'ordine dette dal server
 let p2pChatMercProfilo = null;    // il profilo di scambio, cercato UNA volta per pagina
@@ -126614,7 +126683,7 @@ const CHATSC_OC_APERTA = ['preso', 'depositato', 'euro_inviati', 'disputa'];
 /* PURA: questo id e' uno scambio on-chain? */
 function chatScOcP2P(id){ return CHATSC_OC_RE.test(String(id || '')); }
 /* PURA: in questa chat le chiavi d'ordine le presenta il server? */
-function chatScServerP2P(id){ return chatScMercP2P(id) || chatScOcP2P(id); }
+function chatScServerP2P(id){ return chatScMercP2P(id) || chatScOcP2P(id) || chatScContP2P(id); }
 /* lo scambio di «I miei scambi» che sta dietro un «bar-onchain-…» */
 function chatOcOrdineP2P(id){
   if (typeof p2pOnchainMiei === 'undefined' || !Array.isArray(p2pOnchainMiei)) return null;
@@ -126637,6 +126706,22 @@ function chatMercNomeP2P(om){
    tutte (i saluti di prima si riaprono con quelle), `mie` le mie che il
    server conosce. Uno scambio P2P resta la sua riga di sempre. */
 function chatScRigaP2P(id){
+  /* una conversazione di «💬 Contatta» (3 dic 2026): la voce della
+     lista, con la forma della riga del mercatino; sempre «aperta» finche'
+     il server la tiene, mai in disputa, mai ferma. Il lato: chi ha messo
+     la cosa «vende», chi chiede «compra» */
+  if (chatScContP2P(id)) {
+    const v = contattaVoce(id);
+    if (!v) return null;
+    const info = p2pChatMercInfo[id] || {};
+    const peers = (info.peers || []).filter(k => /^[0-9a-f]{64}$/.test(k));
+    return {id: String(id), mercatino: true, contatta: true, numero: Number(String(id).slice(1)),
+            stato: 'aperta', chat: 'aperta',
+            peer: peers.length ? peers[peers.length - 1] : '', peers: peers,
+            mie: (info.mie || []).filter(k => /^[0-9a-f]{64}$/.test(k)),
+            disputa: false, nome: contattaNome(v), ferma: false, tipo: v.tipo,
+            lato: v.mia ? 'vendo' : 'compro'};
+  }
   /* uno scambio on-chain (17 nov 2026): la riga di «I miei scambi», con
      la forma di quella del mercatino; mai ferma, e il lato e' quello dei
      bitcoin (`parte`) */
@@ -126690,6 +126775,8 @@ function chatScApertoP2P(){
   if (v === 'view-ordine' && typeof currentOrder !== 'undefined' && currentOrder
       && (currentOrder.role === 'buyer' || currentOrder.role === 'seller'))
     return 'm' + currentOrder.id;
+  /* la pagina di una conversazione di «💬 Contatta» (3 dic 2026) */
+  if (v === 'view-contatta' && contattaAperta) return contattaAperta;
   return '';
 }
 /* UN ELEMENTO DELLA CHAT, NELLA VISTA IN PRIMO PIANO: la pagina dello
@@ -126721,6 +126808,8 @@ function chatScSegnaColonnaP2P(box){
 /* LA PAGINA INTERA SI RIDISEGNA: quella dello scambio, o quella
    dell'ordine del mercatino */
 function chatScRifaiP2P(id){
+  /* «💬 Contatta» (3 dic 2026): la sua pagina */
+  if (chatScContP2P(id)) { if (vistaAttivaP2P() === 'view-contatta') renderContatta(); return; }
   /* lo scambio on-chain: la sua pagina, se e' quella davanti */
   if (chatScOcP2P(id)) { ridisegnaOnchainChatP2P(); return; }
   if (chatScMercP2P(id)) {
@@ -126993,6 +127082,266 @@ function chatMercRichiamoHTML(om){
   return o ? chatScRichiamoP2P(o) : '';
 }
 
+/* ---- «💬 CONTATTA» (3 dic 2026, cantiere cerco-chiedi-info, Andrea:
+   «chi entra con Nostr come fa a mandare un messaggio a chi ha messo
+   l'annuncio loggandosi con Telegram?», poi «il tasto era creato apposta
+   per tutto il mercatino» e «chiamalo contatta») ----
+   PRIMA di comprare si chiede, dentro Barattolo: «💬 Contatta» sotto il
+   riquadro «Acquista» di ogni annuncio e sotto «Offri» di ogni richiesta
+   di Cerco. E' LA CHAT DEGLI ORDINI, non una copia: lo stesso motore,
+   con le chiavi presentate dal server e la scorta di lucchetti, cifrata
+   fra i due. Una conversazione si chiama `c<numero>`; la sua riga
+   (`chatScRigaP2P`) nasce dalla voce che il server manda in
+   `/api/contatta/elenco` (`contattaVoci`). In cima la riga rossa di
+   Andrea, sotto ogni «scrivimi altrove» la sua frase. Si cancella quando
+   l'annuncio o la richiesta chiudono, o dopo 30 giorni senza messaggi.
+   SI RITROVA in tre posti (decisione di Andrea): il tasto della
+   notifica, lo stesso tasto sulla cosa («💬 Messaggi da N persone» per
+   chi l'ha messa), e «💬 Messaggi» in cima a Ordini — col numerino
+   sulla voce Ordini della barra in basso. */
+const CHATSC_CONT_RE = /^c[1-9][0-9]{0,11}$/;
+const CONTATTA_AVVISO = '⚠️ Non pagare mai fuori da Barattolo: chi te lo chiede può essere una truffa. Paga solo qui, col deposito di garanzia.';
+const CONTATTA_RIGA_FUORI = 'Ti chiede di spostarti altrove: fuori da Barattolo il deposito di garanzia non ti protegge';
+const CONTATTA_PATTO = 'Cifrata fra voi due: Barattolo la trasporta e non la legge. Si cancella quando l\'annuncio o la richiesta chiudono, o dopo 30 giorni senza messaggi.';
+const CONTATTA_ELENCO_OGNI_MS = 60 * 1000;   // la lista si rilegge al piu' una volta al minuto, ad app in vista
+let contattaVoci = [];            // le mie conversazioni vive, dal server
+let contattaSpenta = false;       // la leva CONTATTA_ATTIVO spenta
+let contattaAperta = '';          // la conversazione davanti (`c<n>`), '' = la lista
+let contattaFiltro = null;        // {tipo, cosa}: la lista di UNA cosa mia
+let contattaUltimoElenco = 0;
+let contattaElencoInVolo = null;
+let contattaApreInVolo = false;
+/* PURA: questo id e' una conversazione di «💬 Contatta»? */
+function chatScContP2P(id){ return CHATSC_CONT_RE.test(String(id || '')); }
+/* la voce della lista dietro un `c<numero>` */
+function contattaVoce(id){
+  return contattaVoci.find(v => v && v.ordine === String(id)) || null;
+}
+/* PURA: il nome di battesimo dell'altra persona, o chi e' */
+function contattaNome(v){
+  const n = v && v.altro && v.altro.nome ? String(v.altro.nome).split(' ')[0] : '';
+  if (n) return n;
+  if (!v) return 'l\'altra persona';
+  return v.tipo === 'richiesta' ? (v.mia ? 'chi offre' : 'chi cerca') : (v.mia ? 'chi chiede' : 'chi vende');
+}
+/* PURA: la conversazione ha un messaggio dell'altra persona che su questo
+   dispositivo non e' ancora stato aperto? (il numero dal server, il
+   segno di «visto» dal cassetto) */
+function contattaNonLetta(id){
+  const c = chatScDiP2P(id);
+  return (p2pChatScUltimi[id] | 0) > ((c && c.vistoFino) | 0);
+}
+/* PURA: quante PERSONE mi hanno scritto e non ho letto */
+function contattaNonLette(){
+  return contattaVoci.filter(v => v && contattaNonLetta(v.ordine)).length;
+}
+/* PURA: le persone che mi hanno scritto su QUESTA mia cosa */
+function contattaSuCosa(tipo, cosa){
+  return contattaVoci.filter(v => v && v.mia && v.tipo === tipo && Number(v.cosa) === Number(cosa));
+}
+/* PURA: la mia conversazione (da chi chiede) su questa cosa, se c'e' */
+function contattaMiaSu(tipo, cosa){
+  return contattaVoci.find(v => v && !v.mia && v.tipo === tipo && Number(v.cosa) === Number(cosa)) || null;
+}
+/* PURA: il tasto sotto la cosa. Per chi l'ha messa «💬 Messaggi da N
+   persone» (solo se qualcuno ha scritto); per gli altri «💬 Contatta»,
+   che riapre la conversazione se c'e' gia'. '' dove non c'e' niente da
+   fare: leva spenta, in demo o in vetrina, un annuncio arrivato da Nostr */
+function contattaTastoHTML(tipo, cosa, mia){
+  if (contattaSpenta || (typeof DEMO !== 'undefined' && DEMO) || (typeof VETRINA !== 'undefined' && VETRINA)) return '';
+  const n = Number(cosa);
+  if (!(n > 0)) return '';
+  if (mia) {
+    const q = contattaSuCosa(tipo, n).length;
+    if (!q) return '';
+    const nuove = contattaSuCosa(tipo, n).filter(v => contattaNonLetta(v.ordine)).length;
+    return '<button type="button" class="btn ghost contatta-tasto" onclick="contattaLista(\'' + tipo + '\', ' + n + ')">💬 Messaggi da '
+      + q + (q === 1 ? ' persona' : ' persone') + (nuove ? ' <span class="contatta-conto">' + nuove + '</span>' : '') + '</button>';
+  }
+  return '<button type="button" class="btn ghost contatta-tasto" onclick="contattaApri(\'' + tipo + '\', ' + n + ')">💬 Contatta</button>';
+}
+/* il numerino sulla voce «Ordini» della barra e la riga «💬 Messaggi» in
+   cima a Ordini: si rimettono in pari con quel che si sa adesso */
+function contattaSegna(){
+  if (typeof document === 'undefined') return;
+  const n = contattaNonLette();
+  const b = el('msgConto');
+  if (b) { b.textContent = n > 99 ? '99+' : (n ? String(n) : ''); b.classList.toggle('on', n > 0); }
+  const riga = el('contattaRiga');
+  if (riga) {
+    const q = contattaVoci.length;
+    riga.style.display = q && !contattaSpenta ? '' : 'none';
+    riga.innerHTML = q ? '<button type="button" class="contatta-riga" onclick="contattaLista()">'
+      + '<span>💬 Messaggi</span>' + (n ? '<span class="contatta-conto">' + (n > 99 ? '99+' : n) + '</span>' : '')
+      + '<span class="fr">›</span></button>' : '';
+  }
+  if (vistaAttivaP2P() === 'view-contatta' && !contattaAperta) renderContatta();
+}
+/* LA LISTA DAL SERVER: le mie conversazioni vive. Al piu' una volta al
+   minuto (il polso della chat la richiede), o subito con `forza` */
+function contattaCarica(forza){
+  if (contattaElencoInVolo) return contattaElencoInVolo;
+  if ((typeof VETRINA !== 'undefined' && VETRINA) || (typeof DEMO !== 'undefined' && DEMO) || !myTgId)
+    return Promise.resolve(null);
+  if (!forza && Date.now() - contattaUltimoElenco < CONTATTA_ELENCO_OGNI_MS) return Promise.resolve(null);
+  contattaUltimoElenco = Date.now();
+  contattaElencoInVolo = fetch(`${API_BASE}/contatta/elenco`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()}, body: '{}'})
+    .then(r => r.ok ? r.json() : null).then(d => {
+      if (!d) return null;
+      const spenta = !!d.spenta;
+      const prima = JSON.stringify(contattaVoci.map(v => v.ordine + ':' + v.messaggi));
+      contattaSpenta = spenta;
+      contattaVoci = Array.isArray(d.conversazioni) ? d.conversazioni.filter(v => v && CHATSC_CONT_RE.test(v.ordine)) : [];
+      const dopo = JSON.stringify(contattaVoci.map(v => v.ordine + ':' + v.messaggi));
+      contattaSegna();
+      /* qualcosa e' cambiato: il pallino si chiede adesso, e le pagine
+         che mostrano il tasto si rifanno */
+      if (prima !== dopo) {
+        chatScNovitaP2P();
+        contattaRifaiPagine();
+      }
+      return d;
+    }).catch(() => null).finally(() => { contattaElencoInVolo = null; });
+  return contattaElencoInVolo;
+}
+/* le pagine che portano il tasto si rifanno, se sono davanti */
+function contattaRifaiPagine(){
+  if (typeof document === 'undefined') return;
+  const v = vistaAttivaP2P();
+  if (v === 'view-cerco' && typeof renderCerco === 'function') renderCerco();
+  if (v === 'view-dettaglio' && typeof currentListing !== 'undefined' && currentListing) {
+    const t = el('contattaTastoAnnuncio');
+    if (t) t.innerHTML = contattaTastoHTML('annuncio', currentListing.id,
+      !!(myTgId && currentListing.sellerId === myTgId));
+  }
+}
+/* «💬 CONTATTA»: la conversazione con chi ha messo la cosa — quella che
+   c'e' gia', o una nuova — e la si apre */
+async function contattaApri(tipo, cosa){
+  haptic();
+  if (contattaApreInVolo) return;
+  if ((typeof VETRINA !== 'undefined' && VETRINA) || !myTgId) {
+    if (typeof invitoTelegram === 'function')
+      invitoTelegram('Per scrivere a chi vende entra in Barattolo: la chat è cifrata fra voi due.', 'esplora');
+    return;
+  }
+  contattaApreInVolo = true;
+  try {
+    const r = await fetch(`${API_BASE}/contatta/apri`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({tipo: tipo, id: Number(cosa)})});
+    let d = null;
+    try { d = await r.json(); } catch(e) {}
+    if (!r.ok || !d || !CHATSC_CONT_RE.test(d.ordine || '')) {
+      toast((d && d.detail) || 'Non è riuscito: riprova');
+      return;
+    }
+    if (d.voce && !contattaVoce(d.ordine)) contattaVoci.unshift(d.voce);
+    else if (d.voce) contattaVoci = contattaVoci.map(v => v.ordine === d.ordine ? d.voce : v);
+    contattaApriChat(d.ordine);
+  } catch(e) {
+    toast('Non è riuscito: controlla la connessione');
+  } finally { contattaApreInVolo = false; }
+}
+/* la pagina di una conversazione */
+function contattaApriChat(id){
+  contattaAperta = String(id);
+  contattaFiltro = null;
+  delete p2pChatScSapere[contattaAperta];
+  go('contatta');
+}
+/* la lista: tutte le mie conversazioni, o quelle di UNA mia cosa */
+function contattaLista(tipo, cosa){
+  haptic();
+  contattaAperta = '';
+  contattaFiltro = tipo ? {tipo: tipo, cosa: Number(cosa)} : null;
+  go('contatta');
+  contattaCarica(true);
+}
+/* la cosa della conversazione: l'annuncio, o la richiesta in Cerco */
+function contattaVaiAllaCosa(){
+  const v = contattaVoce(contattaAperta);
+  if (!v) return;
+  haptic();
+  if (v.tipo === 'annuncio') apriAnnuncioPuntata(Number(v.cosa));
+  else { cercoMira = Number(v.cosa); apriCerco(); }
+}
+/* PURA (su `contattaVoci` e sul cassetto): la lista di «💬 Messaggi» */
+function contattaListaHTML(){
+  let voci = contattaVoci.slice();
+  if (contattaFiltro) voci = voci.filter(v => v.mia && v.tipo === contattaFiltro.tipo && Number(v.cosa) === contattaFiltro.cosa);
+  if (!voci.length)
+    return '<div class="hint" style="padding:14px 0">' + (contattaFiltro
+      ? 'Nessun messaggio, per ora.'
+      : 'Nessun messaggio, per ora. Per scrivere a chi vende o a chi cerca tocca «💬 Contatta» sotto l\'annuncio o sotto la richiesta.') + '</div>';
+  return voci.map(v => {
+    const nuova = contattaNonLetta(v.ordine);
+    const volto = v.altro && typeof voltoHTML === 'function'
+      ? voltoHTML({nome: v.altro.nome, avatar: v.altro.avatar, negozio: v.altro.negozio}, 'avatar', {tag: 'div'}) : '';
+    return '<button type="button" class="contatta-voce' + (nuova ? ' nuova' : '') + '" data-o="' + esc(v.ordine)
+      + '" onclick="contattaApriChat(this.dataset.o)">' + volto
+      + '<span class="contatta-voce-testo"><b>' + esc(contattaNome(v)) + '</b>'
+      + '<small>' + (v.tipo === 'richiesta' ? '🙋 Cerco: ' : '') + esc(v.titolo || '') + '</small></span>'
+      + (nuova ? '<span class="chatsc-pallino" aria-label="Messaggio nuovo"></span>' : '')
+      + '<span class="fr">›</span></button>';
+  }).join('');
+}
+/* LA PAGINA: la lista, o una conversazione — in testa la cosa (si tocca
+   e si apre) e la card dell'altra persona, poi la chat */
+function renderContatta(){
+  const box = el('contattaCorpo');
+  if (!box) return;
+  const tit = el('contattaTitolo');
+  if (!contattaAperta) {
+    if (tit) tit.textContent = '💬 Messaggi';
+    box.innerHTML = contattaListaHTML();
+    return;
+  }
+  const v = contattaVoce(contattaAperta);
+  if (tit) tit.textContent = '💬 ' + (v ? contattaNome(v).replace(/^./, x => x.toUpperCase()) : 'Messaggi');
+  if (!v) {
+    box.innerHTML = '<div class="trust-note"><span>💬</span><span>Questa conversazione è chiusa: l\'annuncio o la richiesta non ci sono più, o sono passati 30 giorni senza messaggi.</span></div>';
+    return;
+  }
+  const sa = p2pChatScSapere[contattaAperta] || {};
+  const cosa = '<button type="button" class="contatta-cosa" onclick="contattaVaiAllaCosa()"><small>'
+    + (v.tipo === 'richiesta' ? '🙋 Cerco' : 'Annuncio') + '</small><b>' + esc(v.titolo || '') + '</b><span class="fr">›</span></button>';
+  const chi = (v.altro && v.altro.nome !== undefined && typeof cardParte === 'function')
+    ? cardParte(v.altro, 'a ' + esc(contattaNome(v)), {link: true, porta: true,
+        volto: {nome: v.altro.nome, avatar: v.altro.avatar, negozio: v.altro.negozio}}) : '';
+  const o = chatScRigaP2P(contattaAperta);
+  const chat = sa.chiusa
+    ? '<div class="trust-note" id="chatscChiusa"><span>💬</span><span>Questa conversazione è chiusa: messaggi cancellati.</span></div>'
+    : (o ? bloccoChatScambioP2P(o) : '');
+  box.innerHTML = cosa + chi + chat;
+}
+/* LA LEVA SPENTA a pagina aperta: il tasto e la riga se ne vanno */
+function contattaSpegni(){
+  if (contattaSpenta) return;
+  contattaSpenta = true;
+  contattaSegna();
+  contattaRifaiPagine();
+  if (vistaAttivaP2P() === 'view-contatta') renderContatta();
+}
+/* IL TASTO DELL'AVVISO (3 dic 2026): `/?contatta=<numero>` apre la
+   conversazione. Una volta sola, dopo /api/me; in demo e in vetrina non
+   c'e' nessuno a cui scrivere */
+const CONTATTA_URL = (() => {
+  if (typeof location === 'undefined' || !/^\/(miniapp\.html)?$/.test(location.pathname)) return '';
+  const m = /[?&]contatta=([1-9][0-9]{0,11})(?:&|$)/.exec(location.search);
+  return m ? 'c' + m[1] : '';
+})();
+let contattaUrlAperto = false;
+async function apriContattaDaUrl(){
+  if (!CONTATTA_URL || contattaUrlAperto) return;
+  contattaUrlAperto = true;
+  if (DEMO || VETRINA) return;
+  await contattaCarica(true);
+  contattaApriChat(CONTATTA_URL);
+  if (typeof chatDaAvvisoP2P === 'function') chatDaAvvisoP2P(CONTATTA_URL);
+}
+
 /* ---- il cassetto: una voce per scambio, solo su questo dispositivo ---- */
 function chatScTutteP2P(){
   try {
@@ -127037,6 +127386,8 @@ function chatScServeP2P(o){
      server dice che la chat c'e' */
   if (o && o.onchain)
     return o.chat === 'aperta' && CHATSC_OC_APERTA.indexOf(o.stato) >= 0;
+  /* «💬 Contatta» (3 dic 2026): finche' il server la tiene nella lista */
+  if (o && o.contatta) return o.chat === 'aperta';
   if (o && o.mercatino)
     return (o.chat === 'aperta' || o.chat === 'ferma')
       && (CHATSC_MERC_APERTA.indexOf(o.stato) >= 0 || !!o.ferma);
@@ -127074,6 +127425,8 @@ function chatScPotaP2P(finite){
 function chatScAccesaP2P(o){
   /* il mercatino ha la sua leva (`MERCATINO_CHAT_ORDINI`); l'on-chain
      (17 nov 2026) risponde a quella del Lightning */
+  /* «💬 Contatta» (3 dic 2026) ha la sua, `CONTATTA_ATTIVO` */
+  if (o && o.contatta) return !contattaSpenta;
   if (o && o.mercatino && !o.onchain) return !p2pChatMercSpenta;
   if (p2pChatScSpenta) return false;
   return !(typeof p2pLeve !== 'undefined' && p2pLeve && p2pLeve.chat === false);
@@ -127202,6 +127555,8 @@ function chatScSegnaP2P(){
   /* la riga dell'ordine del mercatino col suo «nuovo messaggio» */
   if (typeof document !== 'undefined' && typeof renderOrders === 'function'
       && vistaAttivaP2P() === 'view-affari') renderOrders();
+  /* ...e il numerino di «💬 Contatta» (3 dic 2026) */
+  contattaSegna();
 }
 /* la chat e' aperta davanti: quel che e' arrivato fin qui e' VISTO */
 function chatScVistoP2P(id){
@@ -127218,6 +127573,8 @@ function chatScVistoP2P(id){
     }
   }
   if (chatScNonLettiP2P() !== prima) chatScSegnaP2P();
+  /* «💬 Contatta» (3 dic 2026): aperta e vista, il numerino scende */
+  else if (chatScContP2P(id)) contattaSegna();
 }
 function chatScNovitaP2P(){
   if (p2pChatScNovitaInVolo) return p2pChatScNovitaInVolo;
@@ -127236,14 +127593,25 @@ function chatScNovitaP2P(){
     ? p2pOnchainMiei.filter(x => x && x.chat === 'aperta' && chatScOcP2P(x.ordine)).map(x => String(x.ordine)) : [];
   /* ...e OGNI voce del cassetto, per sapere dal server se il suo
      scambio e' finito: e' l'unica cosa che fa buttare una chiave */
+  /* ...le conversazioni di «💬 Contatta» (3 dic 2026), per il numerino
+     sulla voce Ordini... */
+  const cont = contattaSpenta ? [] : contattaVoci.map(v => v.ordine).filter(chatScContP2P);
   const vm = vivi.concat(merc.filter(id => vivi.indexOf(id) < 0));
-  const vmo = vm.concat(oc.filter(id => vm.indexOf(id) < 0));
+  const vmo = vm.concat(oc.filter(id => vm.indexOf(id) < 0)).concat(cont.filter(id => vm.indexOf(id) < 0));
   const ids = vmo.concat(Object.keys(chatScTutteP2P())
     .filter(id => (idMostroVero(id) || chatScServerP2P(id)) && vmo.indexOf(id) < 0)).slice(0, 30);
   if (!ids.length) return Promise.resolve();
   p2pChatScNovitaInVolo = chatScFetch('novita', {ordini: ids}).then(d => {
     chatScPotaP2P(d.finite);
     if (d.spenta_mercatino) chatMercSpegniP2P();
+    /* «💬 Contatta» (3 dic 2026) PRIMA della leva del P2P: le sue cifre
+       valgono anche a chat degli scambi spenta */
+    if (d.spenta_contatta) contattaSpegni();
+    else if (cont.length) {
+      const primaC = contattaNonLette();
+      for (const id of cont) if (ids.indexOf(id) >= 0) p2pChatScUltimi[id] = ((d.ultimi || {})[id]) | 0;
+      if (contattaNonLette() !== primaC) contattaSegna();
+    }
     if (d.spenta) { chatScSpegniP2P(); return; }
     const prima = ids.filter(id => chatScNonLettoP2P(chatScRigaP2P(id))).join(',');
     /* la parola del server e' quella che vale: uno scambio che non
@@ -127624,7 +127992,7 @@ function chatScRitiraP2P(id){
     if (merc && d.aperta)
       p2pChatMercInfo[id] = {peers: Array.isArray(d.peers) ? d.peers : [], mie: Array.isArray(d.mie) ? d.mie : [],
                              ferma: !!d.ferma,
-                             stato: o0.onchain ? String(o0.stato || '') : ((chatMercOrdineP2P(id) || {}).state || ''),
+                             stato: (o0.onchain || o0.contatta) ? String(o0.stato || '') : ((chatMercOrdineP2P(id) || {}).state || ''),
                              /* (20 ott 2026) i semi dei miei lucchetti, e se l'altra
                                 parte non ha nessuna chiave (si puo' chiamarla) */
                              semi: (d.semi && typeof d.semi === 'object') ? d.semi : {},
@@ -127637,7 +128005,11 @@ function chatScRitiraP2P(id){
     const ieri = p2pChatScSapere[id] || {};
     /* la leva e' stata spenta a pagina aperta: il riquadro se ne va,
        il cassetto resta fino alla fine dello scambio */
-    if (d.spenta) { if (merc && !o0.onchain) chatMercSpegniP2P(); else chatScSpegniP2P(); return; }
+    if (d.spenta) {
+      if (o0.contatta) contattaSpegni();
+      else if (merc && !o0.onchain) chatMercSpegniP2P(); else chatScSpegniP2P();
+      return;
+    }
     /* la fine la dice il server anche a un dispositivo senza chiave */
     if (merc && !d.aperta && d.finita) {
       if (prima) { scrivi('ordine concluso per il server, chiave e messaggi buttati'); chatScButtaP2P(id); }
@@ -127721,7 +128093,8 @@ function chatScRitiraP2P(id){
     if (esito.nuovi && !esito.rileggi) {
       haptic();
       if (chatScApertoP2P() !== id)
-        toast(merc ? '💬 Nuovo messaggio nell\'ordine #' + o.numero : '💬 Nuovo messaggio nello scambio', 5000);
+        toast(o.contatta ? '💬 Nuovo messaggio da ' + o.nome
+              : merc ? '💬 Nuovo messaggio nell\'ordine #' + o.numero : '💬 Nuovo messaggio nello scambio', 5000);
     }
     chatScRidisegnaP2P(id);
     chatScAiModeratoriP2P(id).catch(() => {});
@@ -128369,7 +128742,8 @@ function chatScMessaggiHTML(c, altro, o){
       + (li.altri.length ? '<div class="chatsc-copie">' + li.altri.map(x => '<button type="button" class="chatsc-copia" data-l="' + esc(x) + '" '
           + 'onclick="copiaLink(this.dataset.l, \'Link copiato 📋\')">📋 Copia link</button>').join('') + '</div>' : '')
       + (al.link ? '<div class="chatsc-allarme">⚠️ ' + esc(CHATSC_RIGA_LINK) + '</div>' : '')
-      + (al.fuori ? '<div class="chatsc-allarme">⚠️ ' + esc((o && o.mercatino && !o.onchain) ? CHATSC_MERC_RIGA_FUORI : CHATSC_RIGA_FUORI) + '</div>' : '')
+      + (al.fuori ? '<div class="chatsc-allarme">⚠️ ' + esc((o && o.contatta) ? CONTATTA_RIGA_FUORI
+          : (o && o.mercatino && !o.onchain) ? CHATSC_MERC_RIGA_FUORI : CHATSC_RIGA_FUORI) + '</div>' : '')
       + '</div>';
   }).join('');
 }
@@ -128438,7 +128812,7 @@ function chatScPiedeP2P(o, c){
   if (!chatScProntaP2P(c, o))
     return {modo: 'attesa', html:
       '<div class="hint">Si apre appena ' + esc(chatScNomeP2P(o, o.mercatino ? (o.lato === 'compro' ? 'chi vende' : 'chi compra') : 'l\'altra persona'))
-      + (o.mercatino && !o.onchain ? ' apre l\'ordine.' : ' apre lo scambio.') + '</div>'};
+      + (o.contatta ? ' entra in Barattolo.' : o.mercatino && !o.onchain ? ' apre l\'ordine.' : ' apre lo scambio.') + '</div>'};
   return {modo: 'scrivi', html:
     '<textarea id="p2pChatScTesto" rows="2" maxlength="' + CHATSC_MAX_TESTO + '" '
     + 'placeholder="Scrivi un messaggio…" oninput="chatScContaP2P()">'
@@ -128491,15 +128865,21 @@ function chatScBloccoHTML(o, c, sa){
   /* lo scambio on-chain (17 nov 2026) ha il motore del mercatino e le
      frasi dello scambio: `merc` qui vuol dire le frasi dell'ordine */
   const server = !!o.mercatino;
-  const merc = server && !o.onchain;
+  const merc = server && !o.onchain && !o.contatta;
+  /* «💬 Contatta» (3 dic 2026, Andrea: «una riga più chiara, in rosso,
+     come fa Subito»): in cima la riga rossa, al posto dell'avviso */
+  const testa = o.contatta
+    ? '<div class="chatsc-avviso contatta-testa">' + esc(CONTATTA_AVVISO) + '</div>'
+    : '<div class="chatsc-avviso"><span>🛡️</span><span>' + esc(merc ? CHATSC_MERC_AVVISO : CHATSC_AVVISO) + '</span></div>';
   return '<div class="chatmod chatsc" id="p2pChatSc">'
     + '<b>💬 Chat con ' + esc(chatScNomeP2P(o, server ? (o.lato === 'compro' ? 'chi vende' : 'chi compra') : 'l\'altra persona')) + '</b>'
-    + '<div class="chatsc-avviso"><span>🛡️</span><span>' + esc(merc ? CHATSC_MERC_AVVISO : CHATSC_AVVISO) + '</span></div>'
+    + testa
     /* il metodo scelto in testa alla chat (13 nov 2026, cantiere rete-scelta) */
     + (!server && typeof rigaChatMetodoP2P === 'function' ? rigaChatMetodoP2P(o) : '')
     + '<div class="chatmod-lista" id="p2pChatScLista">' + chatScListaP2P(o, c) + '</div>'
     + '<div id="p2pChatScPiede" data-modo="' + piede.modo + '">' + piede.html + '</div>'
-    + '<div class="hint">🔒 ' + esc(merc ? (o.ferma ? CHATSC_MERC_PATTO_FERMA : CHATSC_MERC_PATTO) : CHATSC_PATTO) + '</div>'
+    + '<div class="hint">🔒 ' + esc(o.contatta ? CONTATTA_PATTO
+        : merc ? (o.ferma ? CHATSC_MERC_PATTO_FERMA : CHATSC_MERC_PATTO) : CHATSC_PATTO) + '</div>'
     + '</div>';
 }
 /* Il riquadro, per `renderOrdineP2P`. NON E' PURA, e sono due gesti
@@ -128743,6 +129123,9 @@ function chatScBattitoP2P(){
   /* la scorta dei lucchetti (20 ott 2026): il freno dei dieci minuti e'
      dentro */
   chatScortaP2P();
+  /* le conversazioni di «💬 Contatta» (3 dic 2026): il freno del minuto
+     e' dentro — chi riceve il primo messaggio lo sa senza ricaricare */
+  contattaCarica();
   const aperto = chatScApertoP2P();
   if (!aperto) return;
   if (chatScSenzaControparteP2P(chatScRigaP2P(aperto))) {
@@ -129945,6 +130328,7 @@ function spegniLinkDaUrl(){
   bozzaAperta = ordineUrlAperto = assistenzaUrlAperta = true;
   appNegozioUrlAperto = corrieriUrlAperto = raccoltaUrlAperta = true;
   cercoUrlAperto = true;   /* «Cerco» (25 nov 2026): il tasto «Offri» del bot */
+  contattaUrlAperto = true;   /* «💬 Contatta» (3 dic 2026): il tasto dell'avviso */
   /* ...e la porta del P2P non si aprira': il velo d'apertura non la
      aspetta (vedi IL LINK DEL P2P SENZA IL LAMPO DELLA HOME) */
   arrivoP2PFatto();
@@ -130015,6 +130399,7 @@ async function avviaVetrina(){
     apriOrdineDaUrl();
     apriAssistenzaDaUrl();
     apriCorrieriDaUrl();
+    apriContattaDaUrl();
     apriCercoDaUrl();
     apriRaccoltaDaUrl();
     apriBarattoloDaUrl();
@@ -130624,6 +131009,7 @@ async function avvia(){
     apriOrdineDaUrl();
     apriAssistenzaDaUrl();
     apriCorrieriDaUrl();
+    apriContattaDaUrl();
     apriCercoDaUrl();
     apriRaccoltaDaUrl();
     apriBarattoloDaUrl();
