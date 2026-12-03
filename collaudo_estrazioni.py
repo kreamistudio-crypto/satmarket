@@ -25,6 +25,7 @@ USO:  python collaudo_estrazioni.py
 """
 
 import asyncio
+import base64
 import hashlib
 import sys
 import time
@@ -493,6 +494,150 @@ def main():
     prova("il giro di chiusura guarda le fatture in volo: due biglietti",
           ("attesa_blocco", 2),
           (riga(er["id"])["stato"], riga(er["id"])["n_partecipanti"]))
+
+    # ---- 6b) il minimo di biglietti, con le hold (3 dic 2026) ---------
+    print("\n[il minimo di biglietti]")
+    nodo = {"stati": {}, "saldate": [], "annullate": [], "pagati": []}
+
+    async def finto_lnd(metodo, percorso, corpo=None, params=None):
+        if percorso == "/v2/invoices/hodl":
+            h = base64.b64decode(corpo["hash"]).hex()
+            nodo["stati"][h] = "OPEN"
+            return {"payment_request": "lnbchold" + h[:16]}, ""
+        return None, "strada non prevista"
+
+    async def finto_stato(h):
+        return nodo["stati"].get(h, "")
+
+    async def finto_annulla(h):
+        nodo["stati"][h] = "CANCELED"
+        nodo["annullate"].append(h)
+        return True
+
+    async def finto_salda(pre):
+        h = hashlib.sha256(bytes.fromhex(pre)).hexdigest()
+        nodo["stati"][h] = "SETTLED"
+        nodo["saldate"].append(h)
+        return True, ""
+
+    async def finto_rimborso(rid):
+        nodo["pagati"].append(rid)
+        return {"ok": True}
+    SRV._lnd_cauzione = finto_lnd
+    SRV._p2p_onchain_cauzione_lnd = finto_stato
+    SRV._p2p_onchain_cauzione_annulla = finto_annulla
+    SRV._p2p_onchain_cauzione_salda = finto_salda
+    SRV._paga_rimborso = finto_rimborso
+    SRV._p2p_onchain_cauzione_macaroon = lambda: False
+    bici = annuncio("Bici")
+    banco.come(222)
+    prova("senza il macaroon delle hold il minimo e' un no", True,
+          "non è disponibile" in str(errore(
+              SRV.apri_estrazione, bici, None, "x", "",
+              corpo={"modo": "link", "giorni": 5, "prezzo_sats": 300,
+                     "minimo": 2})))
+    SRV._p2p_onchain_cauzione_macaroon = lambda: True
+    prova("il minimo senza prezzo e' un no", True,
+          "pagamento" in str(errore(
+              SRV.apri_estrazione, bici, None, "x", "",
+              corpo={"modo": "link", "giorni": 5, "minimo": 2})))
+    prova("col minimo servono almeno 3 giorni", True,
+          "3 giorni" in str(errore(
+              SRV.apri_estrazione, bici, None, "x", "",
+              corpo={"modo": "link", "giorni": 2, "prezzo_sats": 300,
+                     "minimo": 2})))
+    eb = apri(bici, {"modo": "link", "giorni": 5, "prezzo_sats": 300,
+                     "minimo": 2})["estrazione"]
+    prova("si apre col minimo, e la vista lo dice", (2, False),
+          (eb["minimo"], eb["minimo_raggiunto"]))
+
+    def hash_di(pid):
+        con = _db()
+        r = con.execute("SELECT payment_hash FROM estrazioni_pagamenti "
+                        "WHERE id=?", (pid,)).fetchone()
+        con.close()
+        return r["payment_hash"]
+
+    def stato_pag(pid):
+        con = _db()
+        r = con.execute("SELECT stato FROM estrazioni_pagamenti WHERE id=?",
+                        (pid,)).fetchone()
+        con.close()
+        return r["stato"]
+    banco.come(111)
+    db1 = banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                       corpo={"annuncio": bici})["da_pagare"]
+    prova("la fattura e' una hold del nostro nodo", (True, True),
+          (db1["hold"], db1["invoice"].startswith("lnbchold")))
+    nodo["stati"][hash_di(db1["id"])] = "ACCEPTED"
+    v = banco.chiama(SRV.esito_biglietto, db1["id"], None, "x", "", corpo={})
+    prova("pagata in sospeso: numero dato, sats ancora fermi",
+          ("tenuta", 1, []),
+          (v["stato"], (v["estrazione"].get("mio") or {}).get("numero"),
+           nodo["saldate"]))
+    banco.come(333)
+    db2 = banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                       corpo={"annuncio": bici})["da_pagare"]
+    nodo["stati"][hash_di(db2["id"])] = "ACCEPTED"
+    v = banco.chiama(SRV.esito_biglietto, db2["id"], None, "x", "", corpo={})
+    prova("al secondo biglietto il minimo c'e': tutte e due saldate",
+          (True, 2, "pagata", "pagata"),
+          (bool(riga(eb["id"])["minimo_raggiunto_il"]), len(nodo["saldate"]),
+           stato_pag(db1["id"]), stato_pag(db2["id"])))
+    # il sorteggio: i sats saldati vanno a chi regala, una riga sola
+    altezza_b = int(time.time()) // 60 - 1
+    con = _db()
+    con.execute("UPDATE estrazioni SET stato='attesa_blocco', "
+                "n_partecipanti=2, blocco_altezza=? WHERE id=?",
+                (altezza_b, eb["id"]))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_estrazioni())
+    con = _db()
+    inc = con.execute("SELECT tg_id, importo_sats, motivo FROM rimborsi_asta "
+                      "WHERE motivo='estrazione_incasso' AND annuncio_id=?",
+                      (bici,)).fetchall()
+    con.close()
+    prova("estratta: 600 sats a chi regala, in una riga, e partiti",
+          ("estratta", [(222, 600)], 1),
+          (riga(eb["id"])["stato"],
+           [(r["tg_id"], r["importo_sats"]) for r in inc],
+           len(nodo["pagati"])))
+    asyncio.run(SRV.giro_estrazioni())
+    con = _db()
+    n_inc = con.execute("SELECT COUNT(*) FROM rimborsi_asta WHERE "
+                        "motivo='estrazione_incasso' AND annuncio_id=?",
+                        (bici,)).fetchone()[0]
+    con.close()
+    prova("un giro dopo non si paga una seconda volta", 1, n_inc)
+    # il minimo mancato: le 48 ore passano con un biglietto solo
+    sedia = annuncio("Sedia")
+    banco.come(222)
+    es = apri(sedia, {"modo": "link", "giorni": 5, "prezzo_sats": 300,
+                      "minimo": 3})["estrazione"]
+    banco.come(111)
+    ds = banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                      corpo={"annuncio": sedia})["da_pagare"]
+    nodo["stati"][hash_di(ds["id"])] = "ACCEPTED"
+    banco.chiama(SRV.esito_biglietto, ds["id"], None, "x", "", corpo={})
+    con = _db()
+    con.execute("UPDATE estrazioni SET minimo_entro=? WHERE id=?",
+                (int(time.time()) - 5, es["id"]))
+    con.commit()
+    con.close()
+    banco.DETTO.clear()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("48 ore sotto il minimo: non si fa, la hold torna, l'annuncio "
+          "resta in vendita",
+          ("sotto_minimo", "annullata", "attivo", True),
+          (riga(es["id"])["stato"], stato_pag(ds["id"]),
+           stato_annuncio(sedia), hash_di(ds["id"]) in nodo["annullate"]))
+    prova("...e chi aveva pagato lo sa", True,
+          any("minimo" in t for t in detti_a(111)))
+    banco.come(333)
+    prova("a minimo mancato non si comprano biglietti", 400,
+          (errore(SRV.partecipa_estrazione, None, "x", "",
+                  corpo={"annuncio": sedia}) or [0])[0])
     SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
 
     # ---- 10) «In palio»: il filtro, il riquadro e le soglie ----------
