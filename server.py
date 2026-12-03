@@ -80189,6 +80189,13 @@ def _chat_p2p_avviso(cc, ordine: str, giro: int, altro: int, n: int,
                    "parte piu' niente")
     if not accesi:
         return 0, f"{altro} ha gli avvisi P2P spenti"
+    # «💬 Contatta» (3 dic 2026): il tetto per CHI RICEVE, prima del
+    # timbro — un rifiuto non consuma gli avvisi della conversazione, e
+    # al prossimo messaggio (o domani) si riprova
+    if FORMA_CHAT_CONTATTA.fullmatch(ordine) and not _secchio_passa(
+            f"contatta_avvisi:{int(altro)}", CONTATTA_AVVISI_GIORNO, 86400, adesso):
+        return 0, (f"⛔ TETTO PER CHI RICEVE: gia' {CONTATTA_AVVISI_GIORNO} avvisi di "
+                   f"«Contatta» oggi a {altro}, questo non parte")
     # il timbro PRIMA dell'invio, come per ogni avviso dello scambio
     cc.execute(
         "INSERT INTO letture(ordine, giro, tg_id, avvisato_fino, avvisi) "
@@ -80249,12 +80256,6 @@ async def _chat_p2p_avvisa(ordine: str, giro: int, altro: int, n: int,
                                             tipo_contatta)
         finally:
             cc.close()
-        if a_chi and contatta and not _secchio_passa(
-                f"contatta_avvisi:{a_chi}", CONTATTA_AVVISI_GIORNO, 86400, time.time()):
-            j = _chat_nel_journal(ordine)
-            print(f"💬 {j['etichetta']}: nuovo messaggio {j['su']}, avviso a {a_chi} "
-                  f"saltato (gia' {CONTATTA_AVVISI_GIORNO} oggi)", flush=True)
-            return
         if not a_chi:
             if testo == "guarda" and not dopo:
                 t = asyncio.create_task(_chat_p2p_avvisa(
@@ -80664,17 +80665,24 @@ async def chat_chiama_p2p(req: Request, x_tg_init_data: str = Header(""),
         # prima un lucchetto: se nel frattempo e' arrivato, non serve chiamare
         _chat_scorta_assegna(cc, ordine, st["giro"], st["altro"], adesso)
         esito = _chat_mercatino_chiamata(cc, ordine, st["giro"], user["id"], st["altro"], adesso)
+        # «💬 Contatta» (3 dic 2026): oltre il tetto di chi riceve la
+        # chiamata non parte, e il suo timbro se ne va — sennò ogni tocco
+        # dopo direbbe «gia'», anche domani
+        if (esito == "nuova" and FORMA_CHAT_CONTATTA.fullmatch(ordine)
+                and not _secchio_passa(f"contatta_avvisi:{int(st['altro'])}",
+                                       CONTATTA_AVVISI_GIORNO, 86400, adesso)):
+            cc.execute("DELETE FROM chiamate WHERE ordine=? AND giro=? AND da=?",
+                       (ordine, int(st["giro"]), int(user["id"])))
+            cc.commit()
+            esito = "tetto"
     finally:
         cc.close()
+    if esito == "tetto":
+        raise HTTPException(429, "Oggi questa persona ha già ricevuto troppi avvisi: riprova domani")
     if esito != "nuova":
         return JSONResponse({"ok": True, "gia": esito == "gia", "serve": esito != "ha_chiave"},
                             headers={"Cache-Control": "no-store"})
     if FORMA_CHAT_CONTATTA.fullmatch(ordine):
-        # lo stesso tetto per destinatario degli avvisi dei messaggi
-        if not _secchio_passa(f"contatta_avvisi:{st['altro']}", CONTATTA_AVVISI_GIORNO,
-                              86400, time.time()):
-            return JSONResponse({"ok": True, "gia": True, "serve": True},
-                                headers={"Cache-Control": "no-store"})
         bottone = (CONTATTA_BOTTONE, f"{URL_PUBBLICO}/?contatta={int(ordine[1:])}")
     elif FORMA_CHAT_ONCHAIN.fullmatch(ordine):
         bottone = (P2P_ONCHAIN_BOTTONE, f"{LINK_LIBRO_P2P}?scambio={ordine}&chat=1")
@@ -81083,13 +81091,17 @@ def _contatta_apri(con, io: int, tipo: str, cosa: int, adesso: int) -> tuple:
     return (200, {"id": int(cid), "nuova": True})
 
 
-def _contatta_volto(volto) -> dict:
+def _contatta_volto(volto, negozio: str = "") -> dict:
     """IL VOLTO DELL'ALTRA PERSONA, SENZA I SUOI CONTATTI (3 dic 2026,
     Andrea: «nella chat non mettiamo l'username di Telegram […] Il
     bottone Telegram risulterà solamente chi visita il suo negozio»).
-    Nome, faccia, reputazione e il negozio (il tocco lo apre: li' ci
-    sono i suoi canali); via `telegram` e `npub`. PURA."""
-    return {k: v for k, v in dict(volto or {}).items() if k not in ("telegram", "npub")}
+    Nome, faccia, reputazione e il negozio VERO (il tocco lo apre: li'
+    ci sono i suoi canali) — non quello del volto, che senza un negozio
+    ripiega sullo username Telegram. Via `telegram` e `npub`. PURA."""
+    v = {k: x for k, x in dict(volto or {}).items() if k not in ("telegram", "npub", "negozio")}
+    if negozio:
+        v["negozio"] = str(negozio)
+    return v
 
 
 def _contatta_elenco(con, io: int, adesso: int) -> list:
@@ -81108,6 +81120,10 @@ def _contatta_elenco(con, io: int, adesso: int) -> list:
         if _contatta_cosa_viva(con, r["tipo"], r["cosa"], adesso)]
     altri = {int(r["chi"]) if int(r["padrone"]) == int(io) else int(r["padrone"]) for r in righe}
     volti = _volti_persone(con, sorted(altri), adesso)
+    segni = ",".join("?" * len(altri))
+    negozi = {int(r[0]): str(r[1] or "") for r in con.execute(
+        f"SELECT tg_id, negozio FROM utenti WHERE tg_id IN ({segni})",
+        sorted(altri))} if altri else {}
     voci = []
     for r in righe:
         mia = int(r["padrone"]) == int(io)
@@ -81115,7 +81131,7 @@ def _contatta_elenco(con, io: int, adesso: int) -> list:
         voci.append({"ordine": f"c{int(r['id'])}", "tipo": r["tipo"], "cosa": int(r["cosa"]),
                      "titolo": " ".join(str(r["titolo"] or "").split())[:120],
                      "mia": mia, "ultimo": int(r["ultimo"]), "messaggi": int(r["messaggi"]),
-                     "altro": _contatta_volto(volti.get(altro))})
+                     "altro": _contatta_volto(volti.get(altro), negozi.get(altro, ""))})
     return voci
 
 

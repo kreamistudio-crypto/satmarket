@@ -66029,7 +66029,9 @@ def prove_feedback_tre_e_tondi():
     # (3 dic 2026, cerco-contatta) e la richiesta di Cerco, sotto «Offri»
     prova("censimento: la card dell'altra parte la chiamano il P2P (Lightning e, dal 17 nov 2026, "
           "on-chain), l'ordine e Cerco",
-          ["cardParteOrdine", "cercoChiCerca", "controparteOcP2P", "profiloControparteP2P"],
+          # (3 dic 2026, cerco-chiedi-info) e la chat di «💬 Contatta», senza tondi
+          ["cardParteOrdine", "cercoChiCerca", "controparteOcP2P", "profiloControparteP2P",
+           "renderContatta"],
           chiamanti("cardParte"))
     # ...e le due condivisioni del negozio partono SOLO dai tondi: fuori
     # dalla definizione, il nome si trova una volta, nel catalogo dei
@@ -149773,9 +149775,14 @@ def prove_volto_unico():
         "classifica dei giorni di fila": (
             "voltoHTML({nome: v.nome, avatar: v.avatar, ignoto: true}, 'avatar serie-cl-volto'",
             "function serieClassificaRigaHTML(v, pari){"),
+        # (3 dic 2026, cerco-chiedi-info) le righe di «💬 Messaggi»: il
+        # negozio e' quello vero, mai lo username (`_contatta_volto`)
+        "messaggi di Contatta": (
+            "voltoHTML({nome: v.altro.nome, avatar: v.altro.avatar, negozio: v.altro.negozio}",
+            "function contattaListaHTML(){"),
     }
-    prova("il volto si disegna da tredici posti, ognuno col suo nome nel censimento",
-          [13, [1] * 13], [fuori.count("voltoHTML("),
+    prova("il volto si disegna da quattordici posti, ognuno col suo nome nel censimento",
+          [14, [1] * 14], [fuori.count("voltoHTML("),
                            [fuori.count(v[0]) for v in POSTI.values()]])
     prova("...e ogni chiamata sta nella funzione del suo posto", [],
           [k for k, (pref, fn) in POSTI.items()
@@ -205401,8 +205408,7 @@ def prove_chat_mercatino():
     postino = codice(src[i_p:src.index("# ═══ IL CONTROLLO DELLA FATTURA PRIMA DEL COORDINATORE", i_p)])
     prova("...nessuna riga del journal della chat dice piu' «scambio {ordine[:8]}» a mano: tutte dal giudice",
           # (17 nov 2026, chat-onchain) sette: anche «vuole scriverti» passa dal giudice
-          # (3 dic 2026, contatta) otto: l'avviso saltato oltre il tetto per destinatario
-          ([], 8), ([r.strip()[:60] for r in postino.split("\n")
+          ([], 7), ([r.strip()[:60] for r in postino.split("\n")
                      if "print(" in r and "scambio {ordine[:8]}" in r],
                     postino.count("j = _chat_nel_journal(ordine)")))
     # 2. I TESTI DEI TETTI: «in questo ordine» / «in questo scambio»
@@ -209657,8 +209663,11 @@ def prove_contatta():
                  "_contatta_dopo_messaggio", "_contatta_cosa", "_contatta_apri",
                  "_contatta_volto", "_contatta_elenco", "_contatta_avviso_testo"):
         exec(pezzo(nome), amb)
+    # il volto vero ripiega sullo username quando un negozio non c'e':
+    # qui lo fa anche il finto, per vedere che Contatta non lo usa
     amb["_volti_persone"] = lambda con, ids, adesso: {
-        i: {"nome": "Persona %d" % i} for i in ids}
+        i: {"nome": "Persona %d" % i, "negozio": "tg_user%d" % i,
+            "telegram": "tg_user%d" % i, "npub": "npub1x"} for i in ids}
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
     # la tabella VERA, coi suoi indici
@@ -209669,7 +209678,9 @@ def prove_contatta():
         "CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id INT, titolo TEXT,"
         " stato TEXT, contatto_nostr TEXT);"
         "CREATE TABLE richieste(id INTEGER PRIMARY KEY, tg_id INT, testo TEXT,"
-        " stato TEXT, scade INT);")
+        " stato TEXT, scade INT);"
+        "CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, negozio TEXT);"
+        "INSERT INTO utenti VALUES(222, 'bici-di-luca'), (444, '');")
     ora = 1_800_000_000
     G = 86400
     con.executemany("INSERT INTO annunci VALUES(?,?,?,?,?)", (
@@ -209713,6 +209724,7 @@ def prove_contatta():
 
     # la lista: chi ha messo la cosa vede solo quelle dove qualcuno ha scritto
     el = lambda io, adesso=ora + 20 * G: amb["_contatta_elenco"](con, io, adesso)
+    _volti_lista = {v["tipo"]: v["altro"] for v in el(111)}
     prova("la lista di chi chiede: tutte e due, con titolo e volto", 
           [("annuncio", 1, False, "Persona 222"), ("richiesta", 7, False, "Persona 444")],
           sorted((v["tipo"], v["cosa"], v["mia"], v["altro"].get("nome")) for v in el(111)))
@@ -209848,22 +209860,51 @@ console.log(JSON.stringify(R));""")
 
     # ---- 6. NIENTE CONTATTI NELLA CHAT (3 dic 2026, Andrea: «Il bottone
     # Telegram risulterà solamente chi visita il suo negozio»)
-    prova("il volto dell'altra persona arriva senza Telegram e senza npub, col negozio",
-          {"nome": "Ada", "negozio": "ada", "avatar": ""},
-          amb["_contatta_volto"]({"nome": "Ada", "negozio": "ada", "avatar": "",
-                                  "telegram": "ada_tg", "npub": "npub1xyz"}))
-    prova("...e la lista lo usa", True, "_contatta_volto(volti.get(altro))" in pezzo("_contatta_elenco"))
+    prova("il volto dell'altra persona arriva senza Telegram e senza npub, col negozio VERO",
+          [{"nome": "Ada", "negozio": "ada-shop", "avatar": ""}, {"nome": "Ada", "avatar": ""}],
+          [amb["_contatta_volto"]({"nome": "Ada", "negozio": "ada_tg", "avatar": "",
+                                   "telegram": "ada_tg", "npub": "npub1xyz"}, "ada-shop"),
+           amb["_contatta_volto"]({"nome": "Ada", "negozio": "ada_tg", "avatar": "",
+                                   "telegram": "ada_tg", "npub": "npub1xyz"}, "")])
+    prova("...e nella lista vera: il negozio vero, e chi non ne ha uno senza lo username",
+          {"annuncio": {"nome": "Persona 222", "negozio": "bici-di-luca"},
+           "richiesta": {"nome": "Persona 444"}}, _volti_lista)
     _rc = _fn_js(mini, "function renderContatta(){")
     prova("...e la card nella chat non ha i tondi (niente «link», contatti svuotati)",
           (False, True), ("link: true" in _rc, "{telegram: '', npub: ''}" in _rc))
 
     # ---- 7. I FRENI: la rotta, e gli avvisi per destinatario
-    prova("la rotta di apertura ha il suo freno, e gli avvisi un tetto per chi li riceve",
+    prova("la rotta di apertura ha il suo freno", True,
+          '_frena("contatta", user["id"])' in pezzo("contatta_apri"))
+    # IL TETTO PER CHI RICEVE, eseguito: prima del timbro, o un rifiuto
+    # consumerebbe gli avvisi della conversazione (revisione, 3 dic 2026)
+    import types as _ty
+    ag = {"FORMA_CHAT_CONTATTA": forma, "FORMA_CHAT_MERCATINO": _re.compile(r"^m[1-9][0-9]{0,11}$"),
+          "FORMA_CHAT_ONCHAIN": _re.compile(r"^bar-onchain-[0-9a-f]{16}$"),
+          "P2P_CHAT_PRESENTE_S": 20, "P2P_CHAT_AVVISI_MAX": 30, "CONTATTA_AVVISI_GIORNO": 2,
+          "_SECCHI": {}}
+    for nome in ("_secchio_passa", "_contatta_avviso_testo", "_chat_p2p_avviso"):
+        exec(pezzo(nome), ag)
+    cc = sqlite3.connect(":memory:")
+    cc.row_factory = sqlite3.Row
+    i = srv.index("CREATE TABLE IF NOT EXISTS letture(")
+    cc.executescript(srv[i:srv.index(");", i) + 2])
+    esiti = [ag["_chat_p2p_avviso"](cc, o, 0, 222, 1, ora, True, "annuncio")[0]
+             for o in ("c1", "c2", "c3")]
+    timbri = [r[0] for r in cc.execute("SELECT ordine FROM letture ORDER BY ordine")]
+    prova("due avvisi a chi riceve, il terzo no — e il terzo non lascia il timbro",
+          ([222, 222, 0], ["c1", "c2"]), (esiti, timbri))
+    prova("...e domani (finestra nuova) parte", 222,
+          ag["_chat_p2p_avviso"](cc, "c3", 0, 222, 1, ora + 86401, True, "annuncio")[0])
+    prova("...il tetto non tocca gli ordini del mercatino", 222,
+          ag["_chat_p2p_avviso"](cc, "m9", 0, 222, 1, ora + 86402, True, "")[0])
+    cr = pezzo("chat_chiama_p2p")
+    prova("«vuole scriverti»: oltre il tetto il timbro della chiamata se ne va e la rotta dice 429",
           (True, True, True),
-          ('_frena("contatta", user["id"])' in pezzo("contatta_apri"),
-           "if a_chi and contatta and not _secchio_passa(\n"
-           '                f"contatta_avvisi:{a_chi}", CONTATTA_AVVISI_GIORNO' in pezzo("_chat_p2p_avvisa"),
-           "contatta_avvisi:{st['altro']}" in pezzo("chat_chiama_p2p")))
+          ("contatta_avvisi:{int(st['altro'])}" in cr,
+           cr.index('esito = "tetto"') > cr.index('"DELETE FROM chiamate WHERE ordine=? AND giro=? AND da=?"')
+           > cr.index("_chat_mercatino_chiamata("),
+           cr.index('if esito == "tetto":') < cr.index("await notifica(")))
     prova("le tabelle di Contatta nella cancellazione dell'account", True,
           '("contatti", "chi"), ("contatti", "padrone")' in srv)
 
@@ -232108,7 +232149,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    guida_wallet giroconto_interno non_hai_sats sconto_sbaratto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    guida_wallet giroconto_interno non_hai_sats sconto_sbaratto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
