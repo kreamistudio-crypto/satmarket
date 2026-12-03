@@ -23329,6 +23329,14 @@ async function loadListings(anonimo){
   /* ...e le promozioni a pagamento (23 nov 2026) */
   negoziPromossi = Array.isArray(j.negozi_promossi) ? j.negozi_promossi : [];
   inEvidenzaServer = Array.isArray(j.in_evidenza) ? j.in_evidenza.map(mapListing) : [];
+  /* ...E NEL CATALOGO (3 dic 2026, Andrea: «quando clicco sulla card del
+     laboratorio su GrapheneOS sulla mensola mi dice annuncio non
+     trovato»): openDetail cerca in `listings`, e un annuncio della
+     mensola che non e' nella prima pagina della vetrina (ci sta piu'
+     in basso, o la griglia lo salta) non c'era. Il catalogo e' solo la
+     rubrica di openDetail: la griglia legge `vetrina`, quindi qui non
+     compare niente di nuovo sotto. */
+  inCatalogo(inEvidenzaServer);
   if (j.promozioni_attive !== undefined) promoAttive = j.promozioni_attive === true;
   aggiornaPromuoviProfilo();
   if (j.pionieri !== undefined) pionieri = Number(j.pionieri) || 0;

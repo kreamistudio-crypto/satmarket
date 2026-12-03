@@ -230783,6 +230783,20 @@ INSERT INTO annunci VALUES
           (False, True),
           ('section-label' in _evs,
            'id="evidenzaFila" role="region" aria-label="Mensola"' in _evs))
+    # LA CARD DELLA MENSOLA SI APRE SEMPRE (3 dic 2026, Andrea: il corso
+    # GrapheneOS in mensola diceva «Annuncio non trovato»): openDetail
+    # cerca nel catalogo `listings`, e la fila della mensola ci deve
+    # entrare, DOPO che loadListings lo azzera (sennò si rivuota)
+    _ll = mini[mini.index("async function loadListings("):]
+    _ll = _ll[:_ll.index("\n}\n")]
+    prova("le card della mensola entrano nel catalogo di openDetail, dopo "
+          "l'azzeramento", (True, True),
+          ("inCatalogo(inEvidenzaServer);" in _ll,
+           "inCatalogo(inEvidenzaServer);" in _ll
+           and _ll.index("listings = [];") < _ll.index("inCatalogo(inEvidenzaServer);")
+           and _ll.index("inEvidenzaServer = Array.isArray(") < _ll.index("inCatalogo(inEvidenzaServer);")))
+    prova("...e openDetail cerca proprio li'", True,
+          "listings.find(l=>l.id===id)" in mini[mini.index("function openDetail(id){"):][:1500])
     # «Esplora il lavoro» prende il posto di «Esplora per categorie» in
     # Lavoro, e ne prende anche il titolo al centro (24 nov 2026, Andrea:
     # «sistemalo», era rimasto a sinistra con la linea puntinata)
