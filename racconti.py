@@ -734,7 +734,13 @@ RACCONTI_NEGOZI = {
                   "iscritti, dove si scambiano bitcoin in contanti, di "
                   "persona. Ora i suoi scambi passano dal P2P di Barattolo: "
                   "qui sotto trovi i suoi ordini aperti."),
-        "foto": True, "logo": False, "banner": True,
+        "foto": True, "banner": True,
+        # IL LOGO DEI CONSIGLIATI (3 dic 2026, AndreAI: «perché la card di
+        # Jj non c'è nei consigliati?»): la sua foto profilo, la tazza
+        # «CEO» intera sul suo grigio, 432x432 — una foto, non un marchio
+        # scontornato, quindi piena come quella di AndreAI · Bitcoin On
+        "logo": True,
+        "logo_pieno": True,
         # la foto del quadrato in home (assets/racconti/<slug>-3.webp)
         "quadro": 3,
         # LA CARD IN HOME, RIFATTA (3 dic 2026, AndreAI: «cinematografico,
