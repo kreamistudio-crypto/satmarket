@@ -83857,6 +83857,47 @@ async function renderP2POnchain(){
    sopra il bottone: chi l'ha gia' scritto tocca il bottone arancione e si
    aspetta che parta. Col campo scritto il bottone SALVA, lo stesso gesto di
    «Salva» (`recapitoOnchainP2P`); vuoto, porta al campo come prima */
+/* L'INTESTATARIO DEL BONIFICO (3 dic 2026, Andrea: «quando il venditore
+   deve segnalare dove mandare il bonifico, oltre all'iban deve esserci un
+   campo per il nome»). Su Lightning c'era gia' (la forma `sepa` di
+   `P2P_FORME_RECAPITO`); nell'on-chain il recapito era UN campo libero, e
+   il nome restava affidato a chi se lo ricordava. Adesso, quando fra i
+   metodi c'e' un bonifico (SEPA, bonifico CH, IBAN), accanto al campo c'e'
+   «Intestatario (nome e cognome)». SUL FILO NIENTE DI NUOVO: il server
+   tiene il solo testo `recapito`, e il nome ci entra come riga
+   «Intestatario: …» sopra l'IBAN — la stessa forma del recapito Lightning,
+   che il riquadro di chi compra (`righeRecapitoP2P`) gia' spezza in righe
+   col loro «📋 Copia». Il nome da solo non e' un recapito: senza IBAN non
+   parte niente (chi compra non deve poter toccare «Ho inviato» su un nome).
+   Rileggendo, `spezzaIntestatarioOcP2P` rimette ognuno nel suo campo. PURE. */
+const BANCA_OC_P2P = /sepa|bonific|iban/i;
+function bancaOcP2P(metodi){
+  return (metodi || []).some(m => BANCA_OC_P2P.test(String(m || '')));
+}
+function spezzaIntestatarioOcP2P(testo){
+  let nome = '';
+  const resto = String(testo || '').split('\n').filter(r => {
+    const m = /^\s*intestatari[oa]\s*:\s*(.*)$/i.exec(r);
+    if (m && !nome) { nome = m[1].trim(); return false; }
+    return true;
+  });
+  let rec = resto.join('\n').trim();
+  if (nome && !/\n/.test(rec)) rec = rec.replace(/^IBAN:\s*/i, '');
+  return {nome: nome, recapito: rec};
+}
+function componiIntestatarioOcP2P(nome, recapito){
+  const n = String(nome || '').replace(/\s+/g, ' ').trim().slice(0, 80);
+  const r = String(recapito || '').trim();
+  if (!n || !r) return r;
+  const nudo = r.replace(/\s+/g, '').toUpperCase();
+  const riga = !/\n/.test(r) && /^[A-Z]{2}[0-9]{2}[A-Z0-9]{8,30}$/.test(nudo) ? 'IBAN: ' + r : r;
+  return 'Intestatario: ' + n + '\n' + riga;
+}
+function campoIntestatarioOcP2P(id, valore, attr){
+  return '<input type="text" id="' + id + '" maxlength="80" autocomplete="name" enterkeyhint="done" '
+    + 'placeholder="Intestatario (nome e cognome)" aria-label="Intestatario del conto" '
+    + 'value="' + esc(valore || '') + '"' + (attr || '') + ' style="margin-top:8px">';
+}
 function vaiRecapitoOcP2P(btn, id){
   const c = document.getElementById('p2pOcRecapitoVivo');
   if (!c) return;
@@ -83921,6 +83962,7 @@ function cambioDaFirmareOnchainP2P(o){
    della rete al posto di quello della commissione del coordinatore. */
 let p2pNuovoOc = false;       // il foglio «Pubblica» e' on-chain
 let p2pOcRecapito = '';       // «Dove vuoi gli euro», se vendo on-chain
+let p2pOcIntestatario = '';   // ...e a chi e' intestato il conto, se e' un bonifico (3 dic 2026)
 let p2pNuovoReteChiesta = ''; // 'onchain' per la prossima apertura del foglio
 /* i campi di Barattozon arrivati da un link (16 nov 2026, cantiere
    estensione-bz): li prende la PROSSIMA apertura del foglio e li spegne,
@@ -84335,13 +84377,17 @@ function sezioneRecapitoOnchainP2P(){
       ico: 'scontrino', titolo: 'Dove vuoi i franchi',
       corpo: '<input type="text" id="p2pOcRecapito" maxlength="300" autocomplete="off" enterkeyhint="done" '
         + 'placeholder="IBAN svizzero, numero TWINT, nome Revolut…" aria-label="Dove vuoi i franchi" '
-        + 'value="' + esc(p2pOcRecapito) + '" oninput="p2pOcRecapito=this.value">',
+        + 'value="' + esc(p2pOcRecapito) + '" oninput="p2pOcRecapito=this.value">'
+        + (typeof bancaOcP2P === 'function' && bancaOcP2P(p2pNuovoMetodi)
+          ? campoIntestatarioOcP2P('p2pOcIntestatario', p2pOcIntestatario, ' oninput="p2pOcIntestatario=this.value"') : ''),
       sotto: '<div class="hint">Lo legge solo chi prende il tuo scambio. Puoi scriverlo anche dopo.</div>'});
   return sezioneNuovoP2P({
     ico: 'scontrino', titolo: 'Dove vuoi gli euro',
     corpo: '<input type="text" id="p2pOcRecapito" maxlength="300" autocomplete="off" enterkeyhint="done" '
       + 'placeholder="IBAN, nome Revolut, numero Satispay…" aria-label="Dove vuoi gli euro" '
-      + 'value="' + esc(p2pOcRecapito) + '" oninput="p2pOcRecapito=this.value">',
+      + 'value="' + esc(p2pOcRecapito) + '" oninput="p2pOcRecapito=this.value">'
+    + (typeof bancaOcP2P === 'function' && bancaOcP2P(p2pNuovoMetodi)
+      ? campoIntestatarioOcP2P('p2pOcIntestatario', p2pOcIntestatario, ' oninput="p2pOcIntestatario=this.value"') : ''),
     sotto: '<div class="hint">Lo legge solo chi prende il tuo scambio. Puoi scriverlo anche dopo.</div>'});
 }
 
@@ -84411,7 +84457,8 @@ async function pubblicaOnchainDalFoglioP2P(confermato){
     /* i franchi li dice la valuta: i loro metodi esistono anche in euro */
     valuta: String(campi.valuta || 'EUR').toUpperCase() === 'CHF' ? 'CHF' : '',
     recapito: vendo && !(typeof soloContantiP2P === 'function' && soloContantiP2P(campi.metodi))
-      ? String(p2pOcRecapito).trim() : '',
+      ? (typeof bancaOcP2P === 'function' && bancaOcP2P(campi.metodi)
+        ? componiIntestatarioOcP2P(p2pOcIntestatario, p2pOcRecapito) : String(p2pOcRecapito).trim()) : '',
     /* la zona di scambio del contanti, come su Lightning (17 nov 2026,
        cantiere onchain-contanti): '' senza «Contanti»; il server la rigiudica */
     zona: typeof zonaDaCampiP2P === 'function' ? zonaDaCampiP2P(campi) : '',
@@ -84825,9 +84872,16 @@ function schedaOnchainP2P(o){
       ? '<div class="p2p-box"><label>Il tuo indirizzo USDT (' + esc((o.metodi || []).map(m => (reteUsdtDaMetodoP2P(m) || {}).nome).filter(Boolean).join(' o '))
         + ')</label><input id="p2pOcRecapitoVivo" maxlength="80" autocapitalize="off" spellcheck="false" value="' + esc(o.recapito || '')
         + '" placeholder="Copialo dal tuo wallet"> ' + bott('ghost', `recapitoOnchainP2P(this, ${o.id})`, 'Salva') + '</div>'
-      : '<div class="p2p-box"><label>' + esc(paroleOc(o, 'Dove vuoi gli euro')) + '</label><input id="p2pOcRecapitoVivo" maxlength="300" value="' + esc(o.recapito || '')
+      : (typeof bancaOcP2P === 'function' && bancaOcP2P(o.metodi)
+        /* col bonifico, anche l'intestatario (3 dic 2026): vedi `bancaOcP2P` */
+        ? (() => { const sp = spezzaIntestatarioOcP2P(o.recapito);
+            return '<div class="p2p-box"><label>' + esc(paroleOc(o, 'Dove vuoi gli euro')) + '</label><input id="p2pOcRecapitoVivo" maxlength="200" value="' + esc(sp.recapito)
+              + '" placeholder="' + (typeof chfP2P === 'function' && chfP2P(o) ? 'IBAN svizzero, numero TWINT…' : 'IBAN, nome Revolut…') + '">'
+              + campoIntestatarioOcP2P('p2pOcIntestatarioVivo', sp.nome) + ' '
+              + bott('ghost', `recapitoOnchainP2P(this, ${o.id})`, 'Salva') + '</div>'; })()
+        : '<div class="p2p-box"><label>' + esc(paroleOc(o, 'Dove vuoi gli euro')) + '</label><input id="p2pOcRecapitoVivo" maxlength="300" value="' + esc(o.recapito || '')
         + '" placeholder="' + (typeof chfP2P === 'function' && chfP2P(o) ? 'IBAN svizzero, numero TWINT…' : 'IBAN, nome Revolut…') + '"> '
-        + bott('ghost', `recapitoOnchainP2P(this, ${o.id})`, 'Salva') + '</div>')
+        + bott('ghost', `recapitoOnchainP2P(this, ${o.id})`, 'Salva') + '</div>'))
     : (usdt && ricevo && o.stato === 'depositato' ? riquadroUsdtOcP2P(o)
       /* (30 nov 2026, cantiere copia-iban, Andrea: «manca la possibilità
          di copiare iban e beneficiario») a chi paga in euro il riquadro
@@ -86150,7 +86204,9 @@ async function recapitoOnchainP2P(btn, id){
   try {
     const r = await fetch(`${API_BASE}/p2p/onchain/${id}/recapito`, {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
-      body: JSON.stringify({recapito: v.trim()})});
+      /* col campo dell'intestatario il nome sale sopra l'IBAN (3 dic 2026) */
+      body: JSON.stringify({recapito: el('p2pOcIntestatarioVivo') && typeof componiIntestatarioOcP2P === 'function'
+        ? componiIntestatarioOcP2P(el('p2pOcIntestatarioVivo').value, v) : v.trim()})});
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || 'non salvato');
     toast('💶 Recapito salvato', 3000);
@@ -111320,6 +111376,7 @@ function apriNuovoOrdineP2P(metodo){
     && p2pNuovoReteChiesta === 'onchain' && !!myP2POnchain;
   p2pNuovoReteChiesta = '';
   p2pOcRecapito = '';
+  p2pOcIntestatario = '';
   renderNuovoOrdineP2P();
   /* la riga della porta del primo ordine (9 ott 2026), solo a chi la
      porta riguarda: agli altri il foglio e' quello di sempre (e la

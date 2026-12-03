@@ -1132,3 +1132,9 @@ frase: Ora un premio si mette in palio direttamente dal tasto «Vendi», passo p
 dove: Vendi → «Cosa vuoi fare?» → «🎁 Mettere in palio»; dalla scheda di un annuncio, «🎁 Apri un'estrazione» → «Quando si estrae».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-03 · intestatario-onchain
+frase: Negli scambi P2P on-chain, quando chi vende indica dove ricevere il bonifico, ora oltre all'IBAN c'è il campo per il nome dell'intestatario: chi compra li vede insieme e li copia con un tocco.
+dove: P2P → pubblica o apri uno scambio on-chain col bonifico → «Dove vuoi gli euro» → «Intestatario (nome e cognome)».
+leva: nessuna
+pubblico: sì
