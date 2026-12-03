@@ -89441,7 +89441,7 @@ let myViaEuro = false;      // il cancello, da /api/me
    scelte, l'agio del server e, a chi vede «Non hai sats?», chi lo offre
    ({tg_id: percento}) */
 let mySbaratto = 0, mySbarattoCassetto = false, mySbarattoScelte = [];
-let sbarattoAgio = 0, sbarattoVenditori = {};
+let sbarattoAgio = 0, sbarattoPremioMax = 0, sbarattoVenditori = {};
 let myViaEuroMax = 0;       // il tetto in euro, da /api/me (100)
 let myViaEuroTettoSats = 0; // il tetto in sats del giroconto, da /api/me (0 = non detto)
 let myViaEuroOc = false;    // anche gli ordini P2P on-chain (27 nov 2026), da /api/me
@@ -89554,6 +89554,12 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
   const lordoDi = s => Math.ceil(s / (1 - fee / 2)) + 1;
   const pct = sconto && Number(sconto.pct) > 0 ? Number(sconto.pct) : 0;
   const agio = sconto ? Math.max(0, Number(sconto.agio) || 0) : 0;
+  /* (cure della promozione, 3 dic 2026) del premio conta al piu' quello
+     del mercato, lo stesso numero del server (SBARATTO_SCONTO_PREMIO_MAX):
+     un ordine col premio gonfiato non gonfia lo sconto. Senza il numero
+     (un /api/me di prima) il premio vale zero: lo sconto piu' stretto,
+     che il server accetta sempre, mai un «no» dopo la presa */
+  const premioMax = sconto && Number(sconto.premioMax) > 0 ? Number(sconto.premioMax) : 0;
   let meglio = null;
   for (const o of ordini) {
     if (!o || o.lato !== 'sell' || o.fiat !== fiat) continue;
@@ -89568,7 +89574,7 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
     if (pct > 0) {
       const pieno = Math.ceil(lordoDi(sats) * perSat * (1 + VIA_EURO_MARGINE) / quota);
       const cambio = Math.max(0, 1 - sats * perSat / pieno);
-      const tetto = Math.max(0, Number(o.premium) || 0) / 100 + fee / 2 + agio / 100;
+      const tetto = Math.min(Math.max(0, Number(o.premium) || 0), premioMax) / 100 + fee / 2 + agio / 100;
       const fraz = Math.min(pct / 100, cambio, tetto);
       scontoSats = Math.max(0, Math.floor(sats * fraz));
       chiesti = sats - scontoSats;
@@ -89604,7 +89610,7 @@ function sbarattoPct(l){
 }
 function viaEuroSconto(){
   const p = sbarattoPct(currentListing);
-  return p > 0 ? {pct: p, agio: sbarattoAgio} : null;
+  return p > 0 ? {pct: p, agio: sbarattoAgio, premioMax: sbarattoPremioMax} : null;
 }
 /* il bollino «⚡ Sbaratto gratis» su card e scheda: chi vende lo offre e
    l'annuncio si compra adesso */
@@ -125385,10 +125391,23 @@ async function rifaiPerOffertaP2P(f, silenzio){
       toast('💰 Rifaccio l\'ordine al ' + pctOffertaP2P(f.premio) + '…', 5000);
       if (typeof caricaNostrTools === 'function') await caricaNostrTools();
       if (typeof mostroRiascolta === 'function') await mostroRiascolta();
-      let annullato = o.stato === 'annullato';
+      /* LO STATO DI ADESSO, non quello di prima delle attese (revisione
+         della promozione, 3 dic 2026): fra il «prendo» e qui sono passati
+         il server, nostr-tools e il riascolto di Mostro, e intanto
+         qualcuno puo' aver preso l'ordine. Il `cancel` parte solo da
+         un ordine ancora `pubblicato`; annullato vale solo se e' questo
+         giro interrotto; altrimenti l'offerta e' fallita */
+      const ora = ordiniP2P()[o.id];
+      const stOra = ora ? ora.stato : '';
+      if (!(stOra === 'pubblicato' || (stOra === 'annullato' && o.stato === 'annullato'))) {
+        diario('ordine non più nel libro prima dell\'annullo (' + (stOra || 'sparito') + ')');
+        await gestoOffertaP2P(f.id, 'fallita');
+        return false;
+      }
+      let annullato = stOra === 'annullato';
       if (!annullato) {
         try {
-          const chiamata = chiamataOrdineP2P(o, 'cancel');
+          const chiamata = chiamataOrdineP2P(ora, 'cancel');
           await (typeof attendiGestoP2P === 'function' ? attendiGestoP2P(o.id, 'ritira', chiamata) : chiamata);
           annullato = true;
         } catch(e) {
@@ -131463,6 +131482,7 @@ async function avvia(){
     mySbarattoScelte = Array.isArray(me.sbaratto_scelte)
       ? me.sbaratto_scelte.map(Number).filter(n => n > 0) : [];
     sbarattoAgio = Math.max(0, Number(me.sbaratto_agio) || 0);
+    sbarattoPremioMax = Math.max(0, Number(me.sbaratto_premio_max) || 0);
     sbarattoVenditori = (me.sbaratto_venditori && typeof me.sbaratto_venditori === 'object')
       ? me.sbaratto_venditori : {};
     if (typeof renderSbaratto === 'function') renderSbaratto();

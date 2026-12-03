@@ -4143,24 +4143,75 @@ def imposta_canale_vetrina(valore: str) -> str:
 # DOVE VALE: le tre porte di Subito Crypto (annunci, ordini P2P, Cerco).
 # Il nostro canale e BitcoinPodcast non cambiano. Chi sta fuori non
 # consuma nemmeno il suo turno settimanale lassu': il post non parte.
-# FAIL-CLOSED: se la domanda non si puo' fare (database occupato), si
-# resta fuori. Perdere un post in casa d'altri costa poco; romperne la
-# regola costa la fiducia di chi ci ospita.
+# SE LA DOMANDA NON SI PUO' FARE (cure della promozione, 3 dic 2026:
+# prima era «fuori tutti», e una riga storta teneva fuori da Subito
+# Crypto TUTTO il mercatino, in silenzio, per sempre). Ora: (1) una riga
+# storta non butta via la lista, si tengono i numeri che si leggono; (2)
+# un database che non risponde fa decidere con l'ULTIMA LETTURA BUONA
+# (la lista e i suoi invitati di quel momento), cosi' Jj resta fuori e
+# nessun altro ci finisce per errore; (3) solo se una lettura buona non
+# c'e' mai stata (il server appena partito) si resta fuori, per quel
+# post. In ogni caso un avviso ai moderatori, al piu' uno all'ora.
+
+VETRINA_AVVISO_OGNI_S = 3600
+_VETRINA_BUONA = {"gente": None}   # l'ultima `gente_fuori_vetrina` letta bene
+_VETRINA_AVVISI = {}               # tipo dell'avviso -> quando e' partito
+_VETRINA_TASK = set()              # il riferimento tiene vivi i task
+
+
+def _esclusi_dal_valore(valore) -> tuple:
+    """PURA: (lista, storta) dal valore della riga. Una riga scritta da
+    noi e' un JSON di interi; una storta non si butta: si tengono i
+    numeri interi positivi che si leggono (non i negativi di Nostr, non i
+    pezzi di un decimale), e `storta` lo dice."""
+    valore = str(valore or "").strip()
+    if not valore:
+        return [], False
+    try:
+        dati = json.loads(valore)
+    except ValueError:
+        dati = None
+    if isinstance(dati, list) and all(type(x) is int for x in dati):
+        return sorted({x for x in dati if x > 0}), False
+    numeri = re.findall(r"(?<![-\d.])\d+(?![\d.])", valore)
+    return sorted({int(x) for x in numeri if int(x) > 0}), True
+
+
+def _avviso_vetrina(tipo: str, testo: str) -> None:
+    """L'avviso ai moderatori per la lista di Subito Crypto, al piu' uno
+    all'ora per `tipo`, mandato in sottofondo (chi chiama e' sincrono).
+    Fail-open: senza un loop, o con un errore, resta la riga in console."""
+    print(testo, flush=True)
+    adesso = time.time()
+    if adesso - _VETRINA_AVVISI.get(tipo, 0) < VETRINA_AVVISO_OGNI_S:
+        return
+    _VETRINA_AVVISI[tipo] = adesso
+    try:
+        t = asyncio.get_running_loop().create_task(
+            notifica_admin(testo, argomento="errori"))
+        _VETRINA_TASK.add(t)
+        t.add_done_callback(_VETRINA_TASK.discard)
+    except Exception:
+        pass
+
 
 def vetrina_esclusi(con) -> list:
     """I tg_id della lista «fuori da Subito Crypto», in ordine, letti con
-    la connessione di chi chiama. ALZA se la riga non si legge (database
-    occupato, riga storta): NON passa da `impostazione`, che su un
-    database occupato risponde col ripiego — qui il ripiego sarebbe la
-    lista vuota, cioe' Jj di nuovo in vetrina, o (in `/subito`) una lista
-    riscritta con la sola persona nuova. Chi chiama decide cosa fare
-    dell'errore: le porte restano chiuse, il comando non scrive."""
+    la connessione di chi chiama. ALZA se il database non risponde: NON
+    passa da `impostazione`, che su un database occupato risponde col
+    ripiego — qui il ripiego sarebbe la lista vuota, cioe' Jj di nuovo in
+    vetrina, o (in `/subito`) una lista riscritta con la sola persona
+    nuova. Una riga STORTA invece non alza: si tengono i numeri che si
+    leggono (`_esclusi_dal_valore`) e i moderatori lo sanno."""
     r = con.execute("SELECT valore FROM impostazioni WHERE chiave=?",
                     ("vetrina_esclusi",)).fetchone()
-    valore = ((r["valore"] if r else "") or "").strip()
-    if not valore:
-        return []
-    return sorted({int(x) for x in json.loads(valore) if int(x) > 0})
+    lista, storta = _esclusi_dal_valore(r["valore"] if r else "")
+    if storta:
+        _avviso_vetrina("storta", (
+            "⚠️ Subito Crypto: la lista di chi sta fuori era scritta storta. "
+            "Ho tenuto i numeri che si leggevano: "
+            f"{', '.join(str(t) for t in lista) or 'nessuno'}. Controlla con /subito."))
+    return lista
 
 
 def imposta_vetrina_esclusi(con, lista) -> list:
@@ -4189,27 +4240,31 @@ def gente_fuori_vetrina(con) -> set:
 
 def fuori_da_vetrina(tg_id) -> bool:
     """IL GIUDICE UNICO delle tre porte di Subito Crypto: True = il post
-    di questa persona li' non esce. Fail-closed (vedi sopra): QUALSIASI
-    errore, anche nella lettura della lista, tiene fuori."""
+    di questa persona li' non esce. Se la domanda non si puo' fare
+    decide l'ultima lettura buona (vedi sopra), e i moderatori lo sanno;
+    senza nessuna lettura buona, per questo post, fuori."""
     try:
         tg_id = int(tg_id or 0)
+    except (TypeError, ValueError):
+        tg_id = 0
+    try:
         con = db()
         try:
-            esclusi = vetrina_esclusi(con)
-            if not esclusi:
-                return False
-            if tg_id in esclusi:
-                return True
-            segni = ",".join("?" * len(esclusi))
-            return bool(con.execute(
-                f"SELECT 1 FROM inviti WHERE invitato=? AND invitante "
-                f"IN ({segni})", [tg_id, *esclusi]).fetchone())
+            gente = gente_fuori_vetrina(con)
         finally:
             con.close()
+        _VETRINA_BUONA["gente"] = frozenset(gente)
+        return tg_id in gente
     except Exception as e:
-        print(f"⚠️ Fuori da Subito Crypto, domanda non riuscita: {e}",
-              flush=True)
-        return True
+        buona = _VETRINA_BUONA["gente"]
+        _avviso_vetrina("lettura", (
+            "⚠️ Subito Crypto: la lista di chi sta fuori non si legge "
+            f"({type(e).__name__}). "
+            + ("Uso l'ultima letta bene, così nessuno viene escluso per errore."
+               if buona is not None else
+               "Non ne ho ancora una letta bene: finché non torna, su Subito "
+               "Crypto non esce niente.")))
+        return True if buona is None else tg_id in buona
 
 
 async def ritira_da_vetrina() -> tuple:
@@ -4218,8 +4273,8 @@ async def ritira_da_vetrina() -> tuple:
     si allunga, cosi' le due vetrine sono separate da subito e non
     solo dal prossimo post. Torna (tolti, vecchi, falliti):
     - `vecchi`: Telegram dice «message can't be deleted», cioe' oltre le
-      48 ore (o il bot non ha piu' il permesso): RESTANO, niente testo
-      nuovo in casa d'altri;
+      48 ore O il bot senza il permesso di cancellare li': RESTANO, niente
+      testo nuovo in casa d'altri, e la risposta dice tutte e due;
     - `falliti`: tutto il resto (429, rete muta, un errore strano): la
       riga resta, e riscrivere lo stesso comando ci riprova.
     Alza se la lista non si legge: lo dice chi chiama."""
@@ -4912,6 +4967,9 @@ async def comando_subito(mittente: dict, testo: str):
             elif verbo == "fuori":
                 imposta_vetrina_esclusi(con, prima + [u["tg_id"]])
             con.commit()
+            # l'ultima lettura buona segue subito la lista nuova (il ripiego
+            # di `fuori_da_vetrina` se poi il database non risponde)
+            _VETRINA_BUONA["gente"] = frozenset(gente_fuori_vetrina(con))
         finally:
             con.close()
     except Exception as e:
@@ -4940,8 +4998,12 @@ async def comando_subito(mittente: dict, testo: str):
         tolti, vecchi, falliti = await ritira_da_vetrina()
         coda = f"\nTolti da lì {tolti} post già pubblicati." if tolti else ""
         if vecchi:
-            coda += (f"\n⚠️ {vecchi} restano: Telegram non lascia cancellare "
-                     "i post più vecchi di 48 ore.")
+            # «message can't be deleted» vuol dire DUE cose (Bot API,
+            # deleteMessage): oltre le 48 ore, o il bot senza il permesso
+            # di cancellare in quel canale (cure della promozione)
+            coda += (f"\n⚠️ {vecchi} restano: Telegram non li lascia cancellare. "
+                     "Succede se hanno più di 48 ore o se il bot nel canale non "
+                     "ha più il permesso di cancellare: vanno tolti a mano.")
         if falliti:
             coda += (f"\n⚠️ {falliti} non tolti per un errore di Telegram o "
                      "della rete: riscrivi lo stesso comando fra qualche minuto.")
@@ -19986,6 +20048,16 @@ SBARATTO_SCONTO_PROPOSTA = 5
 # del telefono (VIA_EURO_MARGINE) e l'euro intero arrotondato. Il server
 # non ammette uno sconto piu' largo di premio + meta' commissione + questo.
 SBARATTO_SCONTO_AGIO_PERCENTO = 1.5
+# IL PREMIO CHE CONTA, AL MASSIMO (cure della promozione, 3 dic 2026,
+# Andrea: «stanno sui 5», poi «ok»): chi pubblica lui stesso, con un
+# secondo account, una vendita di sats col premio alto e la prende con
+# «Non hai sats?» faceva salire lo sconto fino al tetto di chi vende,
+# pagando gli euro a se stesso. Ora del premio conta al piu' quello che
+# il mercato chiede di solito: il trucco non da' piu' di quanto avrebbe
+# chi compra onesto su un ordine normale. Lo stesso numero lo usa il
+# telefono (`sbaratto_premio_max` in /api/me), cosi' i due conti restano
+# uguali e il server non dice mai di no dopo che l'ordine e' preso.
+SBARATTO_SCONTO_PREMIO_MAX = 5
 
 
 def _tabelle_sbaratto(con) -> None:
@@ -20061,9 +20133,10 @@ def sbaratto_sconto_massimo(totale: int, quota_venditore: int, percento: int,
     """PURA: quanti sats al massimo si possono togliere dal deposito di un
     ordine da `totale` (di cui `quota_venditore` vanno a chi vende) per
     lo sconto Sbaratto. Il minore fra il tetto di chi vende e il cambio
-    vero (premio dell'ordine di Luca in %, meta' commissione `fee`
-    frazione, piu' SBARATTO_SCONTO_AGIO_PERCENTO), mai oltre la quota di
-    chi vende. Un premio negativo vale zero."""
+    vero (premio dell'ordine di Luca in %, al piu'
+    SBARATTO_SCONTO_PREMIO_MAX, meta' commissione `fee` frazione, piu'
+    SBARATTO_SCONTO_AGIO_PERCENTO), mai oltre la quota di chi vende. Un
+    premio negativo vale zero."""
     try:
         totale, quota = int(totale), int(quota_venditore)
         p = sbaratto_percento_valido(percento)
@@ -20073,6 +20146,7 @@ def sbaratto_sconto_massimo(totale: int, quota_venditore: int, percento: int,
         return 0
     if totale <= 0 or quota <= 0 or not p or fee >= 1:
         return 0
+    premio = min(premio, SBARATTO_SCONTO_PREMIO_MAX)
     cambio = premio / 100 + fee / 2 + SBARATTO_SCONTO_AGIO_PERCENTO / 100
     frazione = min(p / 100, cambio)
     return max(0, min(quota, int(totale * frazione)))
@@ -61735,6 +61809,7 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["sbaratto_cassetto"] = bool(SBARATTO_SCONTO_ATTIVO and giroconto_attivo())
     profilo["sbaratto_scelte"] = list(SBARATTO_SCONTO_SCELTE)
     profilo["sbaratto_agio"] = SBARATTO_SCONTO_AGIO_PERCENTO
+    profilo["sbaratto_premio_max"] = SBARATTO_SCONTO_PREMIO_MAX
     con_sb = db()
     try:
         profilo["sbaratto_sconto"] = sbaratto_percento(con_sb, user["id"])
@@ -78906,6 +78981,46 @@ async def _avvisa_offerta_p2p(con, riga, eventi) -> None:
             print(f"💰 Offerta P2P {int(riga['id'])} «{ev}» a {tg}: {esito}", flush=True)
 
 
+def _offerte_scadute_p2p(con, adesso: int) -> list:
+    """I «SI'» RIMASTI A META' (cure della promozione, 3 dic 2026): le
+    offerte `accettata` o `in_corso` che `_stato_offerta_p2p` dice gia'
+    `fallita` (il telefono di chi ha pubblicato non ha rifatto l'ordine
+    in tempo) si scrivono `fallita` sulla riga, una per una e solo se lo
+    stato e' ancora quello letto (due giri non avvisano due volte).
+    Torna le righe scritte, per l'avviso a chi ha offerto: senza, chi ha
+    offerto aspettava un ordine che non arrivava piu'. Committa."""
+    try:
+        righe = con.execute("SELECT * FROM p2p_offerte WHERE stato IN "
+                            "('accettata','in_corso')").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    scritte = []
+    for r in righe:
+        if _stato_offerta_p2p(r, adesso) != "fallita":
+            continue
+        cur = con.execute("UPDATE p2p_offerte SET stato='fallita', aggiornato=? "
+                          "WHERE id=? AND stato=?", (int(adesso), int(r["id"]), r["stato"]))
+        if cur.rowcount:
+            scritte.append(int(r["id"]))
+    con.commit()
+    return [con.execute("SELECT * FROM p2p_offerte WHERE id=?", (i,)).fetchone()
+            for i in scritte]
+
+
+async def _giro_offerte_scadute_p2p() -> None:
+    """Nel battito pieno dell'orologio P2P: le offerte fallite per tempo
+    e il messaggio a chi ha offerto (lo stesso «fallita» di sempre).
+    Fail-open: `notifica` non alza mai, e il giro ha il suo try."""
+    if not P2P_FAI_OFFERTA:
+        return
+    con = db()
+    try:
+        for riga in _offerte_scadute_p2p(con, int(time.time())):
+            await _avvisa_offerta_p2p(con, riga, ["fallita"])
+    finally:
+        con.close()
+
+
 @app.get("/api/p2p/offerte")
 def mie_offerte_p2p(x_tg_init_data: str = Header(""),
                     barattolo_sessione: str = Cookie("")):
@@ -88652,6 +88767,14 @@ async def orologio_p2p():
                 await asyncio.wait_for(_giro_via_euro(), P2P_PASSATA_MAX_S)
             except Exception as e:
                 print(f"⚠️ Chiedi al venditore: battito saltato "
+                      f"({type(e).__name__}: {e})", flush=True)
+            _P2P_BATTITO["vivo"] = time.time()
+            # «FAI UN'OFFERTA»: i «si'» che nessuno ha rifatto in tempo
+            # (cure della promozione, 3 dic 2026): chi ha offerto lo sa
+            try:
+                await asyncio.wait_for(_giro_offerte_scadute_p2p(), P2P_PASSATA_MAX_S)
+            except Exception as e:
+                print(f"⚠️ Offerte P2P scadute: battito saltato "
                       f"({type(e).__name__}: {e})", flush=True)
             _P2P_BATTITO["vivo"] = time.time()
         # LA FOTOGRAFIA DEL LIBRO (26 set 2026): nella passata intera, col

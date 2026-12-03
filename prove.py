@@ -39040,7 +39040,8 @@ def prove_fuori_da_subito():
     escano, le due vetrine mutualmente esclusive. Quel che qui si rompe in
     silenzio: un invitato di domani che passa perche' la lista si legge
     una volta sola, l'invitato di un ALTRO messo fuori per sbaglio, un
-    database occupato che fa passare tutti (deve chiudere), una porta su
+    database occupato che fa passare tutti (decide l'ultima lettura buona;
+    senza, chiude), una riga storta che tiene fuori tutti, una porta su
     tre dimenticata, la pulizia che tocca i post di altri o di un altro
     canale, una riga cancellata per un post che Telegram non ha tolto."""
     print("\n[fuori da Subito Crypto]")
@@ -39090,10 +39091,17 @@ def prove_fuori_da_subito():
         c.close()
         return r[0] if r else None
     lista = lambda: amb["vetrina_esclusi"](db())
+    avvisi_err = []
+
+    async def _admin_err(testo, **k):
+        avvisi_err.append(testo)
     amb = {"json": _js, "db": db, "html": __import__("html"),
-           "canale_vetrina": lambda: "@subito"}
-    for nome in ("vetrina_esclusi", "imposta_vetrina_esclusi", "gente_fuori_vetrina",
-                 "fuori_da_vetrina"):
+           "canale_vetrina": lambda: "@subito", "re": re, "time": __import__("time"),
+           "asyncio": _aio, "notifica_admin": _admin_err}
+    i_v = _SORGENTE.index("\nVETRINA_AVVISO_OGNI_S = ") + 1
+    exec(_SORGENTE[i_v:_SORGENTE.index("\ndef _esclusi_dal_valore(", i_v)], amb)
+    for nome in ("_esclusi_dal_valore", "_avviso_vetrina", "vetrina_esclusi",
+                 "imposta_vetrina_esclusi", "gente_fuori_vetrina", "fuori_da_vetrina"):
         exec(pezzo(nome), amb)
     for nome in ("ritira_da_vetrina", "comando_subito"):
         exec("async " + pezzo(nome), amb)
@@ -39120,17 +39128,60 @@ def prove_fuori_da_subito():
     prova("un invitato di DOMANI resta fuori senza riscrivere la lista", True, fuori(13))
     prova("la gente fuori e' la lista piu' gli invitati diretti", {777, 11, 12, 13},
           amb["gente_fuori_vetrina"](db()))
+    # (cure della promozione, 3 dic 2026) UNA RIGA STORTA NON TIENE FUORI
+    # TUTTI: si tengono i numeri che si leggono, e i moderatori lo sanno
+    E = amb["_esclusi_dal_valore"]
+    prova("la riga: JSON di interi (zeri e negativi fuori, come sempre); storta si tengono "
+          "i numeri interi positivi (non i negativi di Nostr, non i pezzi di un decimale) "
+          "e lo si dice",
+          [([], False), ([777], False), ([11, 777], False), ([777], False), ([777, 888], True),
+           ([], True), ([777], True), ([777], True)],
+          [E(""), E("[777]"), E("[777, 11, 0]"), E("[777, -5]"), E("777, 888"), E("boh"),
+           E("[777, 1.5]"), E('["777", "-5"]')])
+    impost("777, 888 boh")
+    prova("una riga storta: fuori chi si legge (Jj, l'altro, i loro invitati), dentro chi "
+          "non c'entra; e l'avviso ai moderatori, uno solo",
+          [True, True, True, False], [fuori(777), fuori(21), fuori(888), fuori(999)])
+
+    async def _giro_storto():
+        amb["_VETRINA_AVVISI"].clear()
+        avvisi_err.clear()
+        fuori(777)
+        fuori(777)
+        await _aio.sleep(0)
+        return list(avvisi_err)
+    detti_s = _aio.run(_giro_storto())
+    prova("...l'avviso dice i numeri tenuti, e parte al piu' uno all'ora",
+          [1, True], [len(detti_s), bool(detti_s) and "777, 888" in detti_s[0]])
     impost("boh")
-    prova("una riga illeggibile tiene FUORI anche chi non c'entra (fail-closed)",
-          True, fuori(21))
+    prova("una riga senza numeri: nessuno fuori per errore (prima: fuori TUTTI)",
+          [False, False], [fuori(21), fuori(888)])
     impost("[777]")
+    prova("lettura buona: la gente fuori si ricorda", True, fuori(11))
     vero_db = amb["db"]
 
     def rotto():
         raise _sq.OperationalError("database is locked")
-    amb["db"] = rotto
-    prova("database occupato: FAIL-CLOSED, si resta fuori", True, fuori(21))
-    amb["db"] = vero_db
+
+    async def _giro_occupato():
+        amb["_VETRINA_AVVISI"].clear()
+        avvisi_err.clear()
+        amb["db"] = rotto
+        try:
+            esiti = [fuori(21), fuori(777), fuori(11), fuori(13)]
+            amb["_VETRINA_BUONA"]["gente"] = None
+            esiti.append(fuori(21))
+        finally:
+            amb["db"] = vero_db
+        await _aio.sleep(0)
+        return esiti, list(avvisi_err)
+    esiti_o, detti_o = _aio.run(_giro_occupato())
+    prova("database occupato: decide l'ultima lettura buona (Jj e i suoi invitati fuori, "
+          "nessun altro); senza nessuna lettura buona, fuori",
+          [False, True, True, True, True], esiti_o)
+    prova("...e i moderatori lo sanno, una volta (non a ogni post)",
+          [1, True], [len(detti_o), bool(detti_o) and "Uso l'ultima letta bene" in detti_o[0]])
+    fuori(21)
 
     # --- 2) LA PULIZIA dei post gia' usciti
     chiamate = []
@@ -39209,6 +39260,11 @@ def prove_fuori_da_subito():
           [0, True], [db().execute(
               "SELECT post_vetrina_id FROM annunci WHERE id=3").fetchone()[0],
               "Tolti da lì 3 post" in detto])
+    # (cure della promozione) «message can't be deleted» sono DUE cause:
+    # oltre le 48 ore, o il bot senza il permesso di cancellare nel canale
+    cs = re.sub(r'"\s*\n\s*"', "", pezzo("comando_subito"))
+    prova("il post che resta si spiega con tutte e due le cause (48 ore o permesso)",
+          [True, True], ["più di 48 ore" in cs, "non ha più il permesso di cancellare" in cs])
     elenco = cmd("/subito")
     prova("/subito da solo elenca chi sta fuori", True,
           "@Altro (tg 888) e i suoi 1 invitati" in elenco)
@@ -108901,8 +108957,11 @@ def prove_p2p_avvisi_libro():
     # EMENDATA (30 nov 2026, «il gruppo di un influencer»): DIECI — il
     # riepilogo del giorno nel gruppo ha il suo, dopo la fotografia
     # (prove_gruppo_influencer guarda che stia li')
+    # EMENDATA (3 dic 2026 notte, «le cure della promozione»): UNDICI — i
+    # «si'» di «Fai un'offerta» rimasti a meta' hanno il loro, dopo la fila
+    # di chi vende a cifra fissa (prove_fai_offerta guarda che ci sia)
     prova("...e ognuno ha il suo try (un battito storto non ferma gli altri)",
-          10, codice(orologio).count("except Exception as e:"))
+          11, codice(orologio).count("except Exception as e:"))
     prova("le righe mai viste si chiedono senza segnalibro", True,
           "for ids, da in ((nuovi, 0), (vecchi, since - P2P_MARGINE_S)):" in giro)
     prova("...e solo per due ore: un id che il libro non mostra smette di farsi cercare",
@@ -191901,7 +191960,9 @@ def prove_canale_admin():
           # mandata ai venditori: nei riepiloghi
           # (3 dic 2026, jj-fuori-subito) /subito che mette fuori o rimette
           # dentro qualcuno da Subito Crypto: nei riepiloghi, due avvisi
-          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 43,
+          # (3 dic 2026 notte, cure-promozione) la lista di Subito Crypto
+          # storta o che non si legge: negli errori, uno all'ora
+          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 44,
            "liquidita": 5, "moderazione": 31, "riepiloghi": 35}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -191979,7 +192040,8 @@ def prove_canale_admin():
           "tasto «Paga» e la riga ferma nel registro; dal 3 dic il pagamento in "
           "sospeso del mercatino perso prima del saldo; e la proposta dello "
           "sconto Sbaratto mandata ai venditori; e /subito che mette fuori "
-          "o rimette dentro qualcuno da Subito Crypto)", 137,
+          "o rimette dentro qualcuno da Subito Crypto; e la sua lista storta o "
+          "che non si legge)", 138,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -204111,6 +204173,83 @@ def prove_fai_offerta():
     prova("controprove: senza il turno chi offre accetta la sua cifra; senza «il nuovo e' "
           "suo» si riserva l'ordine di un altro; senza l'ora la riserva non scade mai",
           ["", "", {NUOVO: (C, ORA + 603)}], esiti)
+    # --- I «SI'» RIMASTI A META' (cure della promozione, 3 dic 2026) ---
+    # Un'offerta accettata che nessun telefono rifa' (accettata oltre la sua
+    # ora, in corso oltre un'ora) era `fallita` solo a parole: chi aveva
+    # offerto non sapeva niente. Il giro dell'orologio P2P la scrive e
+    # manda il messaggio «fallita» di sempre, una volta sola.
+    def scadute(testo_fn):
+        cart = _tf.mkdtemp()
+        pdb = os.path.join(cart, "scadute.db")
+
+        def apri_s():
+            c = sqlite3.connect(pdb)
+            c.row_factory = sqlite3.Row
+            return c
+        a = dict(amb)
+        exec(testo_fn, a)
+        cx = apri_s()
+        cx.executescript(schema)
+        T = ORA + 200_000
+        righe = {  # nome: (stato, scade, preso_il)
+            "acc_scaduta": ("accettata", T - 1, 0),
+            "acc_viva": ("accettata", T + 600, 0),
+            "corso_vecchio": ("in_corso", T + 600, T - 3700),
+            "corso_fresco": ("in_corso", T + 600, T - 100),
+            "aperta_scaduta": ("aperta", T - 1, 0),
+            "rifatta": ("rifatta", T - 1, 0)}
+        ids = {}
+        for nome, (st, sc, pi) in righe.items():
+            cur = cx.execute(
+                "INSERT INTO p2p_offerte(ordine, onchain, maker_id, chi_id, premio_ordine, "
+                "premio, da, giri, stato, lato, euro, scade, preso_il, creato, aggiornato) "
+                "VALUES(?,0,?,?,2,3,'chi',1,?,'sell','50 €',?,?,?,?)",
+                ("ordine-" + nome, V, C, st, sc, pi, T - 4000, T - 4000))
+            ids[cur.lastrowid] = nome
+        cx.commit()
+        prima = sorted(ids[int(r["id"])] for r in a["_offerte_scadute_p2p"](cx, T))
+        seconda = a["_offerte_scadute_p2p"](cx, T + 60)
+        stati = {ids[int(r["id"])]: r["stato"] for r in cx.execute(
+            "SELECT id, stato FROM p2p_offerte")}
+        cx.close()
+        # il giro: il messaggio «fallita» a chi ha offerto, a leva accesa
+        mandati = []
+
+        async def avvisa(c, riga, eventi):
+            for ev in eventi:
+                for tg, t, b in a["_testi_offerta_p2p"](c, riga, ev):
+                    mandati.append((tg, t))
+        cx = apri_s()
+        cx.execute("UPDATE p2p_offerte SET stato='accettata' WHERE ordine='ordine-acc_scaduta'")
+        cx.commit()
+        cx.close()
+        a.update(db=apri_s, _avvisa_offerta_p2p=avvisa,
+                 time=__import__("types").SimpleNamespace(time=lambda: T))
+        a["P2P_FAI_OFFERTA"] = False
+        _aio.run(a["_giro_offerte_scadute_p2p"]())
+        spento = list(mandati)
+        a["P2P_FAI_OFFERTA"] = True
+        _aio.run(a["_giro_offerte_scadute_p2p"]())
+        return prima, seconda, stati, spento, mandati
+
+    import asyncio as _aio
+    nuove = pezzo("_offerte_scadute_p2p") + "\n\n" + "async " + pezzo("_giro_offerte_scadute_p2p")
+    prima, seconda, stati, spento, mandati = scadute(nuove)
+    prova("CURE: i «si'» rimasti a meta' si scrivono «fallita» (accettata oltre la sua ora, in "
+          "corso oltre un'ora), una volta sola; le vive, le aperte e le rifatte non si toccano",
+          [["acc_scaduta", "corso_vecchio"], [],
+           {"acc_scaduta": "fallita", "acc_viva": "accettata", "corso_vecchio": "fallita",
+            "corso_fresco": "in_corso", "aperta_scaduta": "aperta", "rifatta": "rifatta"}],
+          [prima, seconda, stati])
+    prova("...e chi ha offerto riceve il messaggio «fallita» di sempre (a leva spenta niente)",
+          [[], [(C, "L'ordine di Vito non si è potuto rifare al 3%: l'offerta è chiusa.")]],
+          [spento, mandati])
+    rotta = nuove.replace('if _stato_offerta_p2p(r, adesso) != "fallita":', "if False:", 1)
+    prova("controprova: senza lo stato vero si chiudono anche le offerte ancora vive",
+          True, rotta != nuove and "acc_viva" in scadute(rotta)[0])
+    orol = pezzo("orologio_p2p")
+    prova("il giro sta nel battito pieno dell'orologio P2P, col suo tetto e il suo try",
+          True, "await asyncio.wait_for(_giro_offerte_scadute_p2p(), P2P_PASSATA_MAX_S)" in orol)
     # --- il telefono ---
     js = "\n".join(pezzo_js(mini, f, "\n}\n") + "\n}" for f in (
         "function pctOffertaP2P(n){", "function premioOffertaP2P(v){",
@@ -204148,14 +204287,16 @@ function provvisorioP2P(){ return false; }
 function preseChiuseP2P(){ return false; }
 function chiediOfferteP2P(){ return Promise.resolve(true); }
 function ridisegnaOfferteP2P(){}
-let PRESA = 'in_corso';
+let PRESA = 'in_corso', RUBA = false;
 async function gestoOffertaP2P(id, g){ chiamate.push(g);
+  /* (cure della promozione) qualcuno prende l'ordine mentre il telefono aspetta */
+  if (g === 'prendo' && RUBA) ORD['ord-vecchio-1'] = {id: 'ord-vecchio-1', mio: true, stato: 'in corso'};
   return g === 'prendo' ? {ok: true, offerta: {stato: PRESA}} : {ok: true, offerta: {}}; }
 function chiamataOrdineP2P(o, g){ chiamate.push('cancel'); return Promise.reject(new Error('fermo')); }
 function annulloGiaFattoP2P(){ return false; }
 """ + rifai + """
-async function giro(stato, fstato, presa){
-  chiamate = []; PRESA = presa;
+async function giro(stato, fstato, presa, ruba){
+  chiamate = []; PRESA = presa; RUBA = !!ruba;
   ORD['ord-vecchio-1'] = {id: 'ord-vecchio-1', mio: true, stato: stato};
   await rifaiPerOffertaP2P({id: 7, ordine: 'ord-vecchio-1', stato: fstato, premio: 3, creato: 0}, true);
   await new Promise(r => setTimeout(r, 10));
@@ -204164,7 +204305,8 @@ async function giro(stato, fstato, presa){
 (async () => {
   const out = [await giro('in corso', 'accettata', 'in_corso'),
                await giro('pubblicato', 'accettata', 'fallita'),
-               await giro('pubblicato', 'accettata', 'in_corso')];
+               await giro('pubblicato', 'accettata', 'in_corso'),
+               await giro('pubblicato', 'accettata', 'in_corso', true)];
   console.log(JSON.stringify(out));
 })();
 """
@@ -204172,14 +204314,29 @@ async function giro(stato, fstato, presa){
     rotto_r = rifai.replace("if (!(o.stato === 'pubblicato' || (o.stato === 'annullato' && f.stato === 'in_corso'))) {",
                             "if (false) {", 1)
     out_rr = _node_banco(banco.replace(rifai, rotto_r)) if rotto_r != rifai else None
+    # (cure della promozione, 3 dic 2026) la copia vecchia: senza la
+    # rilettura subito prima del cancel, l'ordine preso durante le attese
+    # si annulla lo stesso
+    rotto_o = rifai.replace("if (!(stOra === 'pubblicato' || (stOra === 'annullato' && o.stato === 'annullato'))) {",
+                            "if (false) {", 1)
+    out_ro = _node_banco(banco.replace(rifai, rotto_o)) if rotto_o != rifai else None
     if out_r is None:
         salta("il telefono che non annulla un ordine gia' preso", "node non installato")
     else:
         prova("REVISIONE, il telefono: un ordine non piu' nel libro non si annulla (l'offerta si "
-              "chiude), un «prendo» che il server dice fallito non annulla, uno buono si'",
-              [["fallita"], ["prendo"], ["prendo", "cancel", "fallita"]], out_r)
-        prova("controprova: senza il cancello del libro il telefono manda il cancel su un ordine "
-              "gia' preso", True, bool(out_rr) and "cancel" in out_rr[0])
+              "chiude), un «prendo» che il server dice fallito non annulla, uno buono si'; "
+              "preso DURANTE le attese (la copia vecchia diceva «pubblicato»): niente cancel, "
+              "l'offerta si chiude",
+              [["fallita"], ["prendo"], ["prendo", "cancel", "fallita"], ["prendo", "fallita"]],
+              out_r)
+        prova("controprova: senza la rilettura prima del cancel l'ordine preso durante le "
+              "attese si annulla lo stesso", True, bool(out_ro) and "cancel" in out_ro[3])
+        # (cure della promozione) dal 3 dic sera il cancel ha anche la
+        # rilettura subito prima: senza il primo cancello il telefono non
+        # annulla piu' (lo ferma la seconda), ma chiede il «prendo» al server
+        # su un ordine gia' preso
+        prova("controprova: senza il cancello del libro il telefono chiede il «prendo» per "
+              "un ordine gia' preso", True, bool(out_rr) and "prendo" in out_rr[0])
     det = pezzo_js(mini, "function renderDettaglioP2P(", "\n}\n")
     prova("il tasto «Fai un'offerta» sta nel piede del dettaglio al posto di «Annulla», solo "
           "dove il server dice si'; il riquadro sta nel dettaglio, nella pagina del mio ordine "
@@ -222892,6 +223049,8 @@ def prove_sconto_sbaratto():
     amb = {"re": re, "time": time, "sqlite3": _sq,
            "SBARATTO_SCONTO_ATTIVO": True, "SBARATTO_SCONTO_SCELTE": (3, 5, 10),
            "SBARATTO_SCONTO_AGIO_PERCENTO": 1.5,
+           "SBARATTO_SCONTO_PREMIO_MAX": int(re.search(
+               r"\nSBARATTO_SCONTO_PREMIO_MAX = (\d+)\n", _SORGENTE).group(1)),
            "FORMA_ORDINE_P2P": re.compile(r"[0-9a-f-]{8,64}"),
            "SBARATTO_VALUTE": ("EUR", "CHF"), "SBARATTO_ATTESA_FOTO_S": 8,
            "STATI_LIBRO_PRESO": ("in-progress", "waiting-buyer-invoice",
@@ -222914,10 +223073,25 @@ def prove_sconto_sbaratto():
     prova("il conto: premio 3% + mezza commissione 0,6% + agio 1,5% = 4,8% "
           "sotto il tetto del 5%: si toglie il cambio vero",
           4800, sm(100000, 100000, 5, 3, 0.006))
-    prova("...premio 8%: si ferma al tetto di chi vende (5%, poi 3%, poi 10%)",
-          [5000, 3000, 9800], [sm(100000, 100000, 5, 8, 0.006),
+    prova("...premio 8%: si ferma al tetto di chi vende (5%, poi 3%); col 10% al "
+          "premio del mercato (5% + 0,3 + 1,5 = 6,8%)",
+          [5000, 3000, 6800], [sm(100000, 100000, 5, 8, 0.006),
                                sm(100000, 100000, 3, 8, 0.006),
                                sm(100000, 100000, 10, 8, 0.006)])
+    # (cure della promozione, 3 dic 2026) IL SECONDO ACCOUNT: chi pubblica
+    # lui stesso una vendita al 10% o al 20% e la prende con «Non hai
+    # sats?» non ha piu' di chi compra onesto su un ordine al 5%
+    prova("il secondo account col premio alto: il premio conta al piu' il 5% (quello del "
+          "mercato), come per chi compra onesto; sotto il 5% conta il premio vero",
+          [5, 6800, 6800, 6800, 5800],
+          [amb["SBARATTO_SCONTO_PREMIO_MAX"], sm(100000, 100000, 10, 5, 0.006),
+           sm(100000, 100000, 10, 10, 0.006), sm(100000, 100000, 10, 20, 0.006),
+           sm(100000, 100000, 10, 4, 0.006)])
+    rotto_sm = {}
+    exec(pezzo("sbaratto_sconto_massimo").replace(
+        "    premio = min(premio, SBARATTO_SCONTO_PREMIO_MAX)\n", ""), amb, rotto_sm)
+    prova("controprova: senza il tetto del premio il secondo account torna al 10% pieno",
+          True, rotto_sm["sbaratto_sconto_massimo"](100000, 100000, 10, 10, 0.006) > 6800)
     prova("...premio negativo vale zero; mai oltre la quota di chi vende; "
           "tetto spento o storto, totale nullo: zero",
           [int(100000 * (0.006 / 2 + 1.5 / 100)), 700, 0, 0, 0, 0],
@@ -223229,11 +223403,12 @@ def prove_sconto_sbaratto():
 const O = (id, premium) => ({id, lato: 'sell', fiat: 'EUR', stato: 'pending', euro: 10,
   euroMax: 5000, sats: 0, premium, metodi: ['SEPA Instant'], creato: 1});
 const perSat = 0.00085, fee = 0.006;
+const PREMIO_MAX = @@PREMIO_MAX@@;
 const casi = [];
 for (const sats of [12000, 50000, 100000, 333333, 1000000])
   for (const prem of [-1, 0, 1.5, 3, 4, 6, 8, 12])
     for (const pct of [0, 3, 5, 10]) {
-      const sc = pct ? {pct, agio: 1.5} : null;
+      const sc = pct ? {pct, agio: 1.5, premioMax: PREMIO_MAX} : null;
       const o = viaEuroScelta([O('a', prem)], sats, perSat, fee, null, [], 'EUR', null, null, sc);
       const nudo = viaEuroScelta([O('a', prem)], sats, perSat, fee, null, [], 'EUR', null, null);
       casi.push({sats, prem, pct, sconto: o ? o.scontoSats : -1, coperto: o ? o.coperto : null,
@@ -223243,7 +223418,17 @@ for (const sats of [12000, 50000, 100000, 333333, 1000000])
     }
 console.log(JSON.stringify(casi));
 """)
+    prog = prog.replace("@@PREMIO_MAX@@", str(amb["SBARATTO_SCONTO_PREMIO_MAX"]))
     casi = _node_banco(prog)
+    # (cure della promozione) le controprove del telefono: senza il tetto del
+    # premio chiede piu' di quanto il server ammette; senza il numero da
+    # /api/me (premioMax 0) chiede meno, mai di piu'
+    riga_tetto = ("const tetto = Math.min(Math.max(0, Number(o.premium) || 0), premioMax) "
+                  "/ 100 + fee / 2 + agio / 100;")
+    casi_rotti = (_node_banco(prog.replace(riga_tetto, "const tetto = Math.max(0, "
+                                           "Number(o.premium) || 0) / 100 + fee / 2 + agio / 100;"))
+                  if riga_tetto in prog else None)
+    casi_vecchi = _node_banco(prog.replace("premioMax: PREMIO_MAX", "premioMax: undefined"))
     if casi is None:
         salta("il telefono contro il conto del server", "node non installato")
     else:
@@ -223256,6 +223441,14 @@ console.log(JSON.stringify(casi));
                  and c["sconto"] != sm(c["sats"], c["sats"], c["pct"], c["prem"], 0.006)]
         prova("...e quando si ferma al tetto chiede proprio il massimo del server",
               [], pieni[:3])
+        prova("controprova: il telefono senza il tetto del premio chiede piu' del server "
+              "(i premi sopra il 5%)", True, bool(casi_rotti) and any(
+                  c["sconto"] > sm(c["sats"], c["sats"], c["pct"], c["prem"], 0.006)
+                  for c in casi_rotti))
+        prova("un /api/me di prima (senza il numero): lo sconto chiesto non supera mai "
+              "quello del server", [], [c for c in (casi_vecchi or [{"sconto": 1e9, "sats": 1,
+                  "pct": 5, "prem": 0}]) if c["sconto"] > sm(c["sats"], c["sats"], c["pct"],
+                                                            c["prem"], 0.006)][:3])
         senza = [c for c in casi if not c["pct"] and (c["sconto"] or c["euro"] != c["nudo"])]
         prova("senza sconto offerto la cifra e' quella di sempre, al sat", [], senza[:3])
         cari = [c for c in casi if c["coperto"] and c["euro"] >= c["prezzo"] + 1]
