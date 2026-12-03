@@ -97720,3 +97720,10 @@ SCARTATO: riusare il motore delle leve (`leve_pannello_storia`): è fatto per va
 PROVATO: niente suite (regola del 27 nov). `prove_influencer_referral` (con la traccia del comando) e la nuova `prove_influencer_pannello` (username in tutte le forme, npub, npub storta, npub su due account, chi non c'è, forme storte, rotte solo admin, seconda conferma nella pagina): 32 verdi; la sezione resa in node con un account dal nome «storto» (scappato).
 RESTA: va in produzione con la prossima promozione. Da guardare dal vivo: il modulo su telefono dentro Telegram.
 LA CURA DELLA REVISIONE (2 dic 2026 sera, prima della promozione; Andrea: «cura prima»): un influencer trovato per npub può essere un account nato da Nostr, con l'id negativo a 63 bit. «⚡ Paga» lo scartava (`isdigit` sul segno meno) e «Spegni» chiamava un id arrotondato da JavaScript. Ora il tasto accetta il segno e l'id va alla pagina come testo. Prove in `prove_influencer_referral` e `prove_influencer_pannello`.
+
+## Il tasto del gruppo di Jj sotto ogni annuncio in contanti (3 dic 2026, cantiere jj-ogni-annuncio)
+PERCHÉ: Andrea voleva che il bot rispondesse a chi scrive nel gruppo, non solo col riepilogo delle 18; sulla card ha scelto «Ogni annuncio, senza limiti» (scartati «Ogni messaggio», che era lo spam di cui parla Jj, e «Lascia com'è»). Poi: «ovviamente solo per gli annunci in contanti».
+DECISO: via il tetto (una risposta al giorno a testa, dieci in tutto: `puo_rispondere_gruppo` e il suo contatore in memoria tolti). `annuncio_contanti_btc` tace anche quando l'annuncio nomina solo un pagamento a distanza (bonifico, SEPA, IBAN, Revolut, PayPal, Satispay, Postepay, Wise, N26, Hype, ricarica) e mai i contanti (contanti, cash, a mano, di persona): il tasto apre sempre un ordine in contanti. Un annuncio senza nessun pagamento nominato risponde: nel gruppo di Jj si scambia in contanti.
+PROVATO: `prove_gruppo_influencer` emendata (il contatore non c'è più; due annunci della stessa persona, due risposte; sei frasi sui pagamenti).
+RESTA: come prima, l'ok di Andrea sul testo della risposta e l'accensione col `/canale gruppo`.
+

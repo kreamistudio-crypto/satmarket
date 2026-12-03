@@ -4155,9 +4155,10 @@ def imposta_canale_bitcoin_podcast(valore: str) -> str:
 # sulla card: «un post al giorno + tasto»): chi scrive nel gruppo un
 # annuncio di compravendita di bitcoin riceve in risposta un tasto che
 # apre Barattolo col foglio «pubblica» gia' sul suo lato e sul contanti.
-# Per non diventare lo spam di cui parla Jj: UNA risposta al giorno per
-# persona, e al piu' `GRUPPO_INFLUENCER_RISPOSTE_GIORNO` in tutto il
-# gruppo. Le chiacchiere non si toccano (`annuncio_contanti_btc`).
+# Sotto OGNI annuncio, senza tetti (3 dic 2026, Andrea sulla card: «Ogni
+# annuncio, senza limiti»; prima una risposta al giorno a testa e dieci in
+# tutto). Lo spam di cui parla Jj resta fuori perche' le chiacchiere non
+# si toccano mai (`annuncio_contanti_btc`).
 # UNA RIGA SOLA, in JSON: il gruppo, l'argomento (0 = nessuno) e il
 # codice invito dell'influencer. Tre valori che vanno insieme: scritti
 # in tre righe divergerebbero al primo comando sbagliato a meta'.
@@ -4307,13 +4308,17 @@ async def _giro_gruppo_influencer():
             {"giorno": oggi, "mid": mid, "chat": g["chat"]}))
 
 
-GRUPPO_INFLUENCER_RISPOSTE_GIORNO = 10   # le risposte del bot nel gruppo, al giorno
-_GRUPPO_RISPOSTE: dict = {"giorno": "", "chi": set()}
-
 # un annuncio, non una chiacchiera: un verbo da mercato E un bitcoin
 _ANNUNCIO_VENDO = re.compile(r"\b(vendo|vende|vendesi|cedo)\b")
 _ANNUNCIO_COMPRO = re.compile(r"\b(compro|compra|cerco|acquisto|acquista)\b")
 _ANNUNCIO_BTC = re.compile(r"(\b(btc|bitcoin|sats?|satoshi)\b|₿)")
+# (3 dic 2026, Andrea: «ovviamente solo per gli annunci in contanti») un
+# annuncio che nomina un pagamento a distanza e mai i contanti non e' suo:
+# il tasto apre sempre il foglio col contanti
+_ANNUNCIO_CONTANTI = re.compile(r"\b(contant[ie]|cash|a mano|di persona)\b")
+_ANNUNCIO_ALTRI_PAGAMENTI = re.compile(
+    r"\b(bonifico|bonifici|sepa|iban|revolut|paypal|satispay|postepay|"
+    r"wise|n26|hype|ricarica)\b")
 
 
 def annuncio_contanti_btc(testo: str) -> str:
@@ -4321,10 +4326,14 @@ def annuncio_contanti_btc(testo: str) -> str:
     se chi scrive vende bitcoin, «compro» se li compra — o "" se e' una
     chiacchiera. Ci vogliono un verbo da mercato E un bitcoin nominato,
     in un messaggio di almeno 15 caratteri; con tutti e due i verbi vince
-    il primo che compare («vendo btc, compro solo contanti» vende)."""
+    il primo che compare («vendo btc, compro solo contanti» vende). Chi
+    nomina solo un pagamento a distanza (bonifico, Revolut...) e mai i
+    contanti tace: il tasto apre un ordine in contanti."""
     t = str(testo or "").lower()
     if len(t.strip()) < 15 or not _ANNUNCIO_BTC.search(t):
         return ""
+    if _ANNUNCIO_ALTRI_PAGAMENTI.search(t) and not _ANNUNCIO_CONTANTI.search(t):
+        return ""   # solo bonifico & co.: non e' un annuncio in contanti
     v, c = _ANNUNCIO_VENDO.search(t), _ANNUNCIO_COMPRO.search(t)
     if v and (not c or v.start() < c.start()):
         return "vendo"
@@ -4344,18 +4353,6 @@ def _e_gruppo_influencer(msg: dict) -> bool:
     return True
 
 
-def puo_rispondere_gruppo(tg_id: int, oggi: str) -> bool:
-    """Una risposta al giorno per persona, e un tetto per tutto il gruppo.
-    In memoria: un riavvio al piu' regala una risposta in piu' a testa."""
-    R = _GRUPPO_RISPOSTE
-    if R["giorno"] != oggi:
-        R["giorno"], R["chi"] = oggi, set()
-    if tg_id in R["chi"] or len(R["chi"]) >= GRUPPO_INFLUENCER_RISPOSTE_GIORNO:
-        return False
-    R["chi"].add(tg_id)
-    return True
-
-
 async def annuncio_nel_gruppo_influencer(msg: dict, mittente: dict, testo: str):
     """Un messaggio (non un comando) nel gruppo dell'influencer: se e' un
     annuncio, il bot gli risponde col tasto che apre Barattolo sul foglio
@@ -4363,9 +4360,6 @@ async def annuncio_nel_gruppo_influencer(msg: dict, mittente: dict, testo: str):
     lato = annuncio_contanti_btc(testo)
     g = gruppo_influencer()
     if not lato or not g:
-        return
-    if not puo_rispondere_gruppo(int(mittente["id"]),
-                                 _x_oggi_italiano().strftime("%Y-%m-%d")):
         return
     dati = {"chat_id": g["chat"],
             "text": "📲 Pubblicalo anche su Barattolo: i sats restano bloccati "

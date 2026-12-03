@@ -38446,10 +38446,9 @@ def prove_gruppo_influencer():
                  "imposta_gruppo_influencer", "ordine_per_gruppo_influencer",
                  "link_p2p_invito", "_evento_libro_p2p", "_premio_canale_p2p",
                  "_fmt_eur", "righe_gruppo_influencer", "testo_gruppo_influencer",
-                 "annuncio_contanti_btc", "_e_gruppo_influencer",
-                 "puo_rispondere_gruppo"):
+                 "annuncio_contanti_btc", "_e_gruppo_influencer"):
         exec(pezzo(nome), amb)
-    i = _SORGENTE.index("GRUPPO_INFLUENCER_RISPOSTE_GIORNO = ")
+    i = _SORGENTE.index("# un annuncio, non una chiacchiera: un verbo da mercato")
     exec(_SORGENTE[i:_SORGENTE.index("\n\n\ndef annuncio_contanti_btc(", i)], amb)
     exec("async " + pezzo("annuncio_nel_gruppo_influencer"), amb)
     exec("async " + pezzo("_giro_gruppo_influencer"), amb)
@@ -38585,12 +38584,17 @@ def prove_gruppo_influencer():
            a("vendo btc, compro solo contanti a mano"),
            a("ciao a tutti, come va il bitcoin oggi?"), a("vendo la bici, chi la vuole?"),
            a("vendo btc"), a("il bitcoin sale!"), a("")])
-    amb["_GRUPPO_RISPOSTE"].update(giorno="", chi=set())
-    pr = amb["puo_rispondere_gruppo"]
-    prova("una risposta al giorno a testa, e il giorno dopo si riparte",
-          [True, False, True, True], [pr(1, "g1"), pr(1, "g1"), pr(2, "g1"), pr(1, "g2")])
-    prova("...e al massimo dieci al giorno in tutto il gruppo",
-          [True] * 9 + [False], [pr(100 + n, "g2") for n in range(10)])
+    prova("SOLO IN CONTANTI (3 dic 2026): chi nomina solo bonifico, Revolut & co. "
+          "tace; con anche i contanti risponde; senza nessun pagamento risponde",
+          ["", "", "", "vendo", "compro", "vendo"],
+          [a("Vendo 0,01 BTC con bonifico SEPA"), a("compro bitcoin, pago con Revolut"),
+           a("Vendo sats, PayPal o Satispay"), a("Vendo BTC contanti o bonifico, Milano"),
+           a("Compro bitcoin cash, anche iban"), a("Vendo 0,02 btc zona Padova")])
+    prova("SOTTO OGNI ANNUNCIO, SENZA TETTI (3 dic 2026, Andrea: «Ogni annuncio, "
+          "senza limiti»): il contatore di ieri non c'e' piu'",
+          [False, False, False],
+          ["puo_rispondere_gruppo" in _SORGENTE, "_GRUPPO_RISPOSTE" in _SORGENTE,
+           "GRUPPO_INFLUENCER_RISPOSTE_GIORNO" in _SORGENTE])
     deposito.clear()
     amb["imposta_gruppo_influencer"]("-1001", 0, "BCD234")
     e_g = amb["_e_gruppo_influencer"]
@@ -38603,14 +38607,16 @@ def prove_gruppo_influencer():
            e_g({"chat": {"id": -1001}}),
            e_g({"chat": {"id": -1001}, "is_topic_message": True, "message_thread_id": 7})])
     chiamate.clear()
-    amb["_GRUPPO_RISPOSTE"].update(giorno="", chi=set())
     risp = lambda t, chi=5: _aio.run(amb["annuncio_nel_gruppo_influencer"](
         {"message_id": 99, "chat": {"id": -1001}}, {"id": chi}, t))
     risp("Vendo 0,01 BTC contanti zona Milano"); risp("ciao a tutti, bella giornata", 6)
     risp("Compro bitcoin cash a Roma, 300€")
-    prova("all'annuncio risponde col tasto nel suo argomento, e solo una volta a testa",
+    prova("a ogni annuncio risponde col tasto nel suo argomento, anche al secondo "
+          "della stessa persona; alla chiacchiera no",
           [("sendMessage", "-1001", 42, 99,
-            "https://t.me/bot/app?startapp=p2p_inv_BCD234_v", "📲 Pubblicalo su Barattolo")],
+            "https://t.me/bot/app?startapp=p2p_inv_BCD234_v", "📲 Pubblicalo su Barattolo"),
+           ("sendMessage", "-1001", 42, 99,
+            "https://t.me/bot/app?startapp=p2p_inv_BCD234_c", "📲 Pubblicalo su Barattolo")],
           [(m, d["chat_id"], d.get("message_thread_id"), d["reply_parameters"]["message_id"],
             d["reply_markup"]["inline_keyboard"][0][0]["url"],
             d["reply_markup"]["inline_keyboard"][0][0]["text"]) for m, d in chiamate])

@@ -8452,8 +8452,9 @@
   dell'invio. Nel solo gruppo dell'influencer il campanello passa ciò che
   non è un comando ad `annuncio_nel_gruppo_influencer`: a un annuncio
   scritto a mano (`annuncio_contanti_btc`) risponde col tasto
-  «📲 Pubblicalo su Barattolo», una volta al giorno a persona e al più
-  `GRUPPO_INFLUENCER_RISPOSTE_GIORNO` in tutto. Il link è
+  «📲 Pubblicalo su Barattolo» sotto ogni annuncio, senza tetti (3 dic
+  2026; chi nomina solo un pagamento a distanza e mai i contanti tace,
+  `_ANNUNCIO_ALTRI_PAGAMENTI`). Il link è
   `link_p2p_invito`: `?startapp=p2p_inv_<codice>[_v|_c]`, che la pagina
   rilegge in `/p2p?invito=<codice>[&pubblica=vendo|compro]` — il codice
   si applica subito a chi è appena arrivato (`collega_invito`), e
