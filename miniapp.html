@@ -103378,6 +103378,10 @@ function renderOrdineP2P(){
   if (!box) return;
   const o = ordiniP2P()[p2pOrdineAperto];
   if (!o) { box.innerHTML = '<div class="hint">Questo scambio non c\'è più.</div>'; return; }
+  /* in disputa con chi usa un'altra app: la chiave della chat di Mostro
+     al moderatore (3 dic 2026, vedi «LA CHAT DI MOSTRO LETTA DAL MODERATORE») */
+  if (o.stato === 'in_disputa' && typeof chiaveMostroAlModeratoreP2P === 'function')
+    setTimeout(() => { chiaveMostroAlModeratoreP2P(o.id).catch(() => {}); }, 0);
   /* IL TEMPO PREVALE SUL PASSO (set 2026, col tabacchino): a
      scadenza vicina o passata il riquadro dice quello, e la tabella
      degli stati resta per tutto il resto */
@@ -115975,6 +115979,9 @@ function chatModeratoreArriva(o, ev){
   const mia = chiaveScambio(mz.sk, o.indice).pub;
   const dentro = apriBustaChatP2P(k, ev, [mia, o.moderatore]);
   if (!dentro) return;
+  /* la chiave della chat di Mostro data al moderatore (3 dic 2026) non e'
+     un messaggio: non si mostra */
+  if ((dentro.tags || []).some(t => t[0] === 't' && t[1] === CHIAVE_MOSTRO_TAG)) return;
   const agg = ordiniP2P()[o.id] || o;
   const mio = dentro.pubkey === mia;
   const nuova = posaMessaggioChatP2P(agg.chatMod, {id: dentro.id, t: dentro.created_at || 0,
@@ -115986,6 +115993,51 @@ function chatModeratoreArriva(o, ev){
   scriviOrdineP2P(agg);
   if (!mio) { haptic(); toast('💬 Il moderatore ti ha scritto', 6000); }
   if (aperto) renderOrdineP2P();
+  chiaveMostroAlModeratoreP2P(agg.id).catch(() => {});
+}
+/* ---- LA CHAT DI MOSTRO LETTA DAL MODERATORE (3 dic 2026, cantiere
+   mod-legge-mostro, Andrea: «io voglio vederli i messaggi di mostro») ----
+   Con chi scambia da un'altra app la chat delle parti e' quella di Mostro
+   (vedi «LA CHAT DI MOSTRO»), sui relay e non sul nostro server: il
+   pannello dei moderatori non la vedeva. Il telefono della parte che e'
+   su Barattolo, a disputa presa, manda al moderatore la chiave di LETTURA
+   (K_conv: «chi ha solo conv LEGGE e non puo' scrivere», ed e' proprio il
+   caso per cui le chiavi sono due) e la pubblica di firma, nel canale
+   cifrato col moderatore, in un kind 1 col tag `t` = CHIAVE_MOSTRO_TAG.
+   LA DA' CHIUNQUE DELLE DUE SIA SU BARATTOLO, non solo chi ha aperto la
+   disputa: l'altra parte, da un'altra app, non la puo' dare da qui, e
+   senza la chat chi decide non vede dove sono stati chiesti gli euro.
+   Il moderatore la usa solo per leggere: i messaggi stanno in memoria. */
+const CHIAVE_MOSTRO_TAG = 'chiave-chat-mostro';
+let p2pChiaveMostroTentato = {};
+async function chiaveMostroAlModeratoreP2P(id){
+  const o = ordiniP2P()[id];
+  if (!o || o.mercatino || o.soloVista || o.stato !== 'in_disputa' || !o.moderatore || !o.peer) return;
+  if (o.chiaveMostroData === o.moderatore) return;
+  const sa = (typeof p2pChatScSapere !== 'undefined' && p2pChatScSapere[o.id]) || {};
+  const esterno = sa.senzaAltro || (o.chatMostro || []).length
+    || (typeof p2pContropartiMotivo !== 'undefined' && p2pContropartiMotivo[o.id] === 'esterno');
+  if (!esterno) return;
+  if (Date.now() - (p2pChiaveMostroTentato[id] || 0) < 60000) return;
+  p2pChiaveMostroTentato[id] = Date.now();
+  const NT = window.NostrTools;
+  const mz = typeof mazzoRigaP2P === 'function' ? mazzoRigaP2P(o) : mazzoMostro();
+  const k = chiaviChatOrdine(o), km = chiaviModeratoreP2P(o);
+  if (!NT || !mz || !k || !km) return;
+  const tk = chiaveScambio(mz.sk, o.indice);
+  const quando = Math.floor(Date.now() / 1000);
+  const dentro = NT.finalizeEvent({
+    kind: 1, created_at: quando, tags: [['t', CHIAVE_MOSTRO_TAG]],
+    content: JSON.stringify({ordine: String(o.id), conv: NT.utils.bytesToHex(k.conv.sk), firma: k.firma.pub})
+  }, NT.utils.hexToBytes(tk.sk));
+  const fuori = NT.finalizeEvent({
+    kind: 14, created_at: quando, tags: [['p', km.conv.pub]],
+    content: NT.nip44.encrypt(JSON.stringify(dentro), NT.nip44.getConversationKey(km.conv.sk, km.conv.pub))
+  }, km.firma.sk);
+  const relay = await mostroConnetti();
+  await relay.publish(fuori);
+  const agg = ordiniP2P()[id];
+  if (agg) { agg.chiaveMostroData = o.moderatore; scriviOrdineP2P(agg); }
 }
 async function chatModeratoreInvia(o, testo){
   const mz = typeof mazzoRigaP2P === 'function' ? mazzoRigaP2P(o) : mazzoMostro();
@@ -124903,7 +124955,81 @@ function canaliModP2P(){
   }
   return fuori;
 }
+/* LA CHAT DI MOSTRO, LETTA (3 dic 2026): una sottoscrizione per autore
+   (la firma della busta, come le parti), i messaggi in memoria */
+let p2pModMostroSub = null, p2pModMostroFirma = '';
+let p2pModMostroMsgs = {};        // ordine -> [{id, t, lato, testo}]
+function canaliMostroModP2P(){
+  const fuori = {};
+  const a = archivioModP2P();
+  for (const d of ((p2pMod && p2pMod.dispute) || [])) {
+    if (!d.presa_da_me || d.stato !== 'presa') continue;
+    const r = a[d.ordine];
+    if (r && r.mostroChat && /^[0-9a-f]{64}$/.test(r.mostroChat.firma || ''))
+      fuori[r.mostroChat.firma] = {ordine: d.ordine, r: r};
+  }
+  return fuori;
+}
+async function ascoltaChatMostroModP2P(){
+  if (!chiaveModeratoreP2P()) return;
+  const canali = canaliMostroModP2P();
+  const autori = Object.keys(canali).sort();
+  const firma = autori.join(',');
+  if (firma === p2pModMostroFirma && (p2pModMostroSub || !autori.length)) return;
+  try { if (p2pModMostroSub) p2pModMostroSub.close(); } catch(e){}
+  p2pModMostroSub = null; p2pModMostroFirma = firma;
+  if (!autori.length) return;
+  await caricaNostrTools();
+  const relay = await mostroConnetti();
+  p2pModMostroSub = relay.subscribe([{kinds: [14], authors: autori,
+                                      since: Math.floor(Date.now() / 1000) - 30 * 86400}], {
+    onevent(ev){ try { chatMostroModArriva(ev); } catch(e){} },
+    onclose(){ if (p2pModMostroFirma === firma) { p2pModMostroSub = null; p2pModMostroFirma = ''; } }
+  });
+}
+function chatMostroModArriva(ev){
+  const NT = window.NostrTools;
+  const c = canaliMostroModP2P()[ev && ev.pubkey];
+  if (!c || !NT) return;
+  const convSk = NT.utils.hexToBytes(c.r.mostroChat.conv);
+  const convPub = NT.getPublicKey(convSk);
+  const pTag = (ev.tags || []).filter(t => t[0] === 'p');
+  if (pTag.length !== 1 || pTag[0][1] !== convPub) return;
+  if ((ev.content || '').length > CHAT_MAX_BYTE || !NT.verifyEvent(ev)) return;
+  let dentro;
+  try { dentro = JSON.parse(NT.nip44.decrypt(ev.content, NT.nip44.getConversationKey(convSk, convPub))); }
+  catch(e) { return; }
+  if (!dentro || dentro.kind !== 1 || !NT.verifyEvent(dentro)) return;
+  const lato = dentro.pubkey === c.r.compra ? 'compra' : dentro.pubkey === c.r.vende ? 'vende' : '';
+  if (!lato) return;
+  /* i recapiti (tag `t`) di Barattolo si leggono anche loro, col nome */
+  const tipo = ((dentro.tags || []).find(t => t[0] === 't') || [])[1];
+  const nome = {euro: '💶 Dove ricevere gli euro: ', contatto: '📇 Contatto: ', metodo: '💳 Metodo scelto: '}[tipo];
+  if (tipo && !nome) return;
+  const l = posaMessaggioChatP2P(p2pModMostroMsgs[c.ordine], {id: dentro.id, t: dentro.created_at || 0, lato: lato,
+    testo: (nome || '') + String(dentro.content || '').slice(0, CHAT_MOSTRO_MAX_TESTO)});
+  if (!l) return;
+  p2pModMostroMsgs[c.ordine] = l;
+  if (vistaAttivaP2P() === 'view-p2pmod') renderModerazioneP2P();
+}
+/* PURA: il riquadro, '' se la chiave non c'e' */
+function chatMostroModHTML(ordine){
+  const r = archivioModP2P()[ordine];
+  if (!r || !r.mostroChat) return '';
+  const l = p2pModMostroMsgs[ordine] || [];
+  return '<div class="chatmod"><b>💬 La chat di Mostro fra le parti</b>'
+    + '<div class="hint">Una delle parti scambia da un\'altra app Mostro: questa è la vostra chat sui relay di Mostro. '
+    + 'La chiave te l\'ha data ' + (r.mostroChat.da === 'compra' ? 'chi compra' : 'chi vende') + '. Qui non si scrive.</div>'
+    + (l.length ? '<div class="chatmod-lista">' + l.map(m =>
+        '<div class="chatmod-msg' + (m.lato === 'vende' ? ' mio' : '') + '"><small>'
+        + (m.lato === 'compra' ? 'Chi compra' : 'Chi vende')
+        + (m.t ? ' · ' + esc(oraBreveChatScP2P(m.t)) : '') + '</small>'
+        + chatScTestoHTML(m.testo) + '</div>').join('') + '</div>'
+      : '<div class="hint">Leggo dai relay…</div>')
+    + '</div>';
+}
 async function ascoltaChatModP2P(){
+  ascoltaChatMostroModP2P().catch(() => {});
   if (!chiaveModeratoreP2P()) return;
   if (!((p2pMod && p2pMod.dispute) || []).some(d => d.presa_da_me && d.stato === 'presa')) {
     try { if (p2pModSub) p2pModSub.close(); } catch(e){}
@@ -124930,6 +125056,23 @@ function chatModArriva(ev){
   if (!c || !k) return;
   const dentro = apriBustaChatP2P(c.k, ev, [c.parte, k.pub]);
   if (!dentro) return;
+  /* la chiave di lettura della chat di Mostro (3 dic 2026): non e' un
+     messaggio. Vale solo se la firma la PARTE, per questo scambio */
+  if ((dentro.tags || []).some(t => t[0] === 't' && t[1] === CHIAVE_MOSTRO_TAG)) {
+    if (dentro.pubkey !== c.parte) return;
+    let x = null;
+    try { x = JSON.parse(dentro.content || ''); } catch(e) { return; }
+    if (!x || String(x.ordine) !== String(c.ordine) || !/^[0-9a-f]{64}$/.test(x.conv || '')
+        || !/^[0-9a-f]{64}$/.test(x.firma || '')) return;
+    const am = archivioModP2P();
+    const rm = am[c.ordine];
+    if (!rm) return;
+    rm.mostroChat = {conv: x.conv, firma: x.firma, da: c.lato};
+    scriviArchivioModP2P(am);
+    ascoltaChatMostroModP2P().catch(() => {});
+    if (vistaAttivaP2P() === 'view-p2pmod') renderModerazioneP2P();
+    return;
+  }
   const a = archivioModP2P();
   const r = a[c.ordine] || (a[c.ordine] = {chat: {}});
   r.chat = r.chat || {};
@@ -128300,7 +128443,9 @@ function chatPartiModP2P(d){
         + 'alle parti rispondi nei due riquadri qui sopra. A disputa chiusa si cancella.</div>')
     + corpo
     + '<button class="btn ghost" data-o="' + esc(d.ordine) + '" onclick="leggiChatPartiModP2P(this.dataset.o)">↻ Rileggi la chat</button>'
-    + '</div>';
+    + '</div>'
+    /* ...e la chat di Mostro, se una parte ha dato la chiave (3 dic 2026) */
+    + (chatScMercP2P(d.ordine) || chatScOcP2P(d.ordine) ? '' : chatMostroModHTML(d.ordine));
 }
 /* LA CHAT DI UNO SCAMBIO ON-CHAIN IN DISPUTA, per il moderatore (17 nov
    2026): dalla pagina dello scambio, con la SUA chiave di moderatore su
