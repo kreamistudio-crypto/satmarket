@@ -15006,7 +15006,9 @@
   .p2p-bigl-piede{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:26px}
   .p2p-bigl-paga{flex:1;min-width:0;font-size:13px;font-weight:700;color:var(--muted)}
   .p2p-bigl-paga .p2p-box{margin:0;padding:0;background:none;border-radius:0;font-size:inherit;color:inherit;font-weight:inherit}
-  .p2p-bigl-paga .p2p-paga{white-space:normal;overflow:visible}
+  .p2p-bigl-paga .p2p-paga{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .p2p-bigl .p2p-badge-riga .p2p-veloce{color:inherit;font-weight:inherit;font-size:inherit;padding:0}
+  .p2p-bigl-bollini{margin-top:4px}
   .p2p-bigl-paga .p2p-box.p2p-paga-marchio{display:inline-block;background:#131A26;padding:4px 8px;border-radius:8px}
   .p2p-bigl-paga .p2p-zona{display:block;margin-top:1px;font-size:12.5px}
   .p2p-bigl .p2p-box.p2p-rep{margin:0;padding:0;background:none;flex:none;gap:6px;white-space:nowrap;
@@ -82428,7 +82430,8 @@ function rigaOnchainP2P(o){
   const insegna = typeof soloMarchiP2P === 'function' && soloMarchiP2P(metodi);
   const paga = metodi.length
     ? `<div class="p2p-box p2p-paga${insegna ? ' p2p-paga-marchio' : ''}" title="${esc(metodi.join(', '))}">`
-      + metodi.map(m => typeof marchioMetodoP2P === 'function' ? marchioMetodoP2P(m) : esc(m)).join(', ')
+      + (typeof metodiCardP2P === 'function' ? metodiCardP2P(metodi)
+        : metodi.map(m => typeof marchioMetodoP2P === 'function' ? marchioMetodoP2P(m) : esc(m)).join(', '))
       + '</div>' : '';
   /* LA ZONA DI SCAMBIO DEL CONTANTI, come sulla card di Lightning (17 nov
      2026, cantiere onchain-contanti, Andrea con la foto di una card
@@ -92843,7 +92846,16 @@ function bigliettoP2P(b){
   const grado = b.grado || '';
   const eti = bz ? (b.paghiEuro ? 'Paghi al tabacchino' : 'Ti paga il tuo ordine Amazon')
     : (b.paghiEuro ? 'Invii' : 'Ricevi');
-  const nota = (b.nota || []).filter(Boolean).join('<span class="p2p-bigl-punto"> · </span>');
+  /* CON L'AFFARE I BOLLINI SCENDONO SOTTO L'INSEGNA (3 dic 2026 notte,
+     Andrea sulla sua prova AR0): «12% più conveniente», poi «OTTIMO
+     AFFARE», poi «⏱ 30 min · 🔐 Cauzione». Il premio resta in cima
+     (e' il numero che l'insegna giudica), il resto sotto, cosi' la riga
+     del premio non va a capo. Senza affare tutto in una riga, come prima.
+     Il premio e' sempre il PRIMO pezzo di `nota`, in tutti i chiamanti */
+  const punto = '<span class="p2p-bigl-punto"> · </span>';
+  const pezziNota = b.nota || [];
+  const nota = (grado ? pezziNota.slice(0, 1) : pezziNota).filter(Boolean).join(punto);
+  const bollini = grado ? pezziNota.slice(1).filter(Boolean).join(punto) : '';
   const insegna = grado ? '<div class="p2p-insegna-affare ' + grado + '">'
     + (grado === 'super' ? 'Super affare' : 'Ottimo affare') + '</div>' : '';
   const passi = bz ? '<ol class="p2p-bigl-passi">'
@@ -92861,6 +92873,7 @@ function bigliettoP2P(b){
       ${sats}
       ${nota ? '<div class="p2p-badge-riga">' + nota + '</div>' : ''}
       ${insegna}
+      ${bollini ? '<div class="p2p-badge-riga p2p-bigl-bollini">' + bollini + '</div>' : ''}
       ${passi}
     </div>
     <div class="p2p-bigl-giu">
@@ -93111,7 +93124,8 @@ function rigaOrdineP2P(o){
   const paga = o.metodi.length
     ? `<div class="p2p-box p2p-paga${senzaIcona ? ' p2p-paga-marchio' : ''}" title="${esc(o.metodi.join(', '))}">`
       + (senzaIcona ? '' : iconaMetodiP2P(o.metodi))
-      + o.metodi.map(m => marchioMetodoP2P(m)).join(', ') + '</div>' : '';
+      + (typeof metodiCardP2P === 'function' ? metodiCardP2P(o.metodi)
+        : o.metodi.map(m => marchioMetodoP2P(m)).join(', ')) + '</div>' : '';
   /* LA ZONA DI SCAMBIO DEL CONTANTI (10 ott 2026): «📍 Milano centro»
      sotto la scatola dei metodi, per gli ordini che ce l'hanno — quelli
      di prima e quelli degli altri client non mostrano niente */
@@ -93151,7 +93165,8 @@ function rigaOrdineP2P(o){
   /* la riga grigia: il premio, il tempo per pagare e il filtro d'accesso
      corto, neutri (IL BIGLIETTO, 3 dic 2026) */
   const filtroN = typeof filtroOrdineP2P === 'function' ? filtroOrdineP2P(o) : 0;
-  const nota = [badge, tempoB, filtroCortoP2P(filtroN)];
+  const nota = [badge, tempoB, filtroCortoP2P(filtroN),
+    typeof segnoVeloceP2P === 'function' ? segnoVeloceP2P(o) : ''];
   const pezzi = {paghiEuro, metodi: o.metodi || [], euro: eurTxt, sats, coppia,
     nota, grado: gradoAffareP2P(affarone), paga, zona, volto, rep, barra};
   if (o.esempio) return bigliettoP2P(Object.assign(pezzi, {
@@ -93174,8 +93189,7 @@ function rigaOrdineP2P(o){
     attr: ` data-id="${esc(o.id)}" role="button" tabindex="0"${fermo ? ' aria-disabled="true"' : ''}
     onclick="prendiOrdineP2P(this.dataset.id)"`,
     prima: fermo,
-    sotto: (typeof segnoVeloceP2P === 'function' ? segnoVeloceP2P(o) : '')
-      + (mio && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : '')
+    sotto: (mio && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : '')
       + (mio && typeof segnoParacaduteP2P === 'function' ? segnoParacaduteP2P(o) : '')
       + (mio && typeof segnoRipubblicaP2P === 'function' ? segnoRipubblicaP2P(o) : '')
       + (mio ? '<div class="p2p-box p2p-tuo">È il tuo ordine — tocca per aprirlo</div>' : '')}));
@@ -109781,11 +109795,15 @@ function badgeVeloceP2P(si, inRiga, mio){
   return '<div class="hint"><span class="p2p-veloce">⚡ Risponde in fretta</span> quando '
     + (mio ? 'ti' : 'gli') + ' prendono un ordine</div>';
 }
-/* il segno piccolo sulla card del libro, accanto a quello del filtro */
+/* il segno piccolo sulla card del libro, accanto a quello del filtro.
+   DAL 3 DIC 2026 NOTTE STA NELLA RIGA GRIGIA (Andrea: «occupa troppo
+   spazio, risponde in fretta»): non piu' la pillola larga sotto il
+   cedolino, ma un pezzo della riga coi bollini, «⏱ 30 min · ⚡ Risponde
+   in fretta», nello stesso grigio */
 function segnoVeloceP2P(o){
   const f = o && (o.faccia || (typeof p2pFacce !== 'undefined' && p2pFacce[o.id]));
   return f && f.veloce === true
-    ? '<div class="p2p-box p2p-veloce-segno" title="Di solito risponde entro dieci minuti quando gli prendono un ordine">⚡ Risponde in fretta</div>'
+    ? '<span class="p2p-veloce p2p-veloce-segno" title="Di solito risponde entro dieci minuti quando gli prendono un ordine">⚡ Risponde in fretta</span>'
     : '';
 }
 /* ---- la pausa: quel che dice il server ---- */
@@ -111579,6 +111597,28 @@ function marchioMetodoP2P(m, conTesto){
    sua icona — le banconote, dentro l'etichetta — quindi il 💳 se ne va
    anche li', ma la scatola NON e' un'insegna. Con «SEPA, Contanti» il
    💳 resta: intesta SEPA. */
+/* I METODI CORTI DEL BIGLIETTO (3 dic 2026 notte, Andrea sulla sua prova
+   AR0: «Satispay, SEPA +1» su una riga, e non tre nomi che vanno a capo).
+   I primi due, poi «+N» per gli altri; con piu' di un metodo un nome
+   scritto si accorcia alla prima parola («SEPA Instant» → «SEPA»), i
+   marchi e le etichette (contanti, USDT, coin) restano come sono. Se due
+   nomi corti verrebbero uguali («SEPA» e «SEPA Instant») restano interi:
+   un nome corto non deve mai confondere due metodi. La lista intera sta
+   nel `title` della scatola e nel dettaglio. Metodi di sconosciuti:
+   esc() come sempre. PURA. */
+function metodiCardP2P(metodi){
+  const m = (metodi || []).filter(Boolean);
+  const marchio = x => typeof marchioMetodoP2P === 'function' ? marchioMetodoP2P(x) : esc(x);
+  const corto = x => String(x).trim().split(/\s+/)[0];
+  const scritti = m.filter(x => marchio(x) === esc(x));
+  const cortiUnici = new Set(scritti.map(x => corto(x).toLowerCase())).size === scritti.length;
+  const pezzo = x => {
+    const h = marchio(x);
+    return m.length > 1 && cortiUnici && h === esc(x) ? esc(corto(x)) : h;
+  };
+  return m.slice(0, 2).map(pezzo).join(', ')
+    + (m.length > 2 ? ' <span class="p2p-metodi-piu">+' + (m.length - 2) + '</span>' : '');
+}
 function soloMarchiP2P(metodi){
   const m = metodi || [];
   return m.length > 0 && m.every(x => !!(vesteMetodoP2P(x) || {}).soloMarchio);

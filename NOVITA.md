@@ -1210,3 +1210,9 @@ frase: Sulle card del libro P2P la riga di chi ha pubblicato è più pulita: la 
 dove: P2P → il libro ordini, in fondo a ogni card.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-03 · libro-p2p-metodi-corti
+frase: Le card del libro P2P sono più ordinate: i metodi stanno su una riga («Satispay, SEPA +1»), negli affari il tempo e la cauzione scendono sotto «Ottimo affare», e «⚡ Risponde in fretta» è un segno piccolo nella riga grigia.
+dove: P2P → il libro ordini.
+leva: nessuna
+pubblico: sì

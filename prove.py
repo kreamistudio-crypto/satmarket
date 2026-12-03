@@ -73528,7 +73528,9 @@ def prove_p2p_libro():
               "function marchioMetodoP2P(m, conTesto){",
               # (10 ott 2026) l'insegna ha il suo giudice
               "function soloMarchiP2P(metodi){",
-              "function iconaMetodiP2P(metodi){"):
+              "function iconaMetodiP2P(metodi){",
+              # (3 dic 2026 notte) i metodi corti del biglietto
+              "function metodiCardP2P(metodi){"):
         pezzi.append(pezzo_js(mini, f, "\n}\n") + "\n}")
     # LA ZONA E IL VESTITO DEL CONTANTI (10 ott 2026): la card li chiede
     # dietro un typeof, quindi senza questo pezzo il banco girerebbe lo
@@ -73781,6 +73783,16 @@ out.bzCompra = ordinaLibroP2P(libroCompra, 'compro', 'conv').map(x => x.id).join
    scritto da un altro client, resta un biglietto normale coi suoi metodi */
 const bigl = m => bigliettoP2P({metodi: m, euro: '50 €', sats: 'sats', paga: m.join(', ')});
 out.bzVeste = [bigl(tabM), bigl(tabM.concat(['SEPA']))].map(h => [h.includes('p2p-bigl-bz'), h.includes('SEPA')]);
+/* I METODI CORTI E I BOLLINI SOTTO L'AFFARE (3 dic 2026 notte, prova AR0) */
+out.metodiCorti = [metodiCardP2P(['Satispay', 'SEPA Instant', 'Revolut']), metodiCardP2P(['SEPA Instant']),
+  metodiCardP2P(['SEPA', 'SEPA Instant']), metodiCardP2P(['Revolut', 'PayPal Amici', 'Wise', 'Bonifico']),
+  metodiCardP2P([]), metodiCardP2P(['<b>x</b> y', 'z'])];
+const bAff = g => bigliettoP2P({metodi: ['SEPA'], euro: '50 €', sats: 'sats', grado: g,
+  nota: ['[premio]', '[tempo]', '', '[fretta]']});
+out.bollini = [bAff('ottimo'), bAff('')].map(h => [
+  (h.match(/class="p2p-badge-riga[^"]*"/g) || []).length,
+  h.indexOf('p2p-bigl-bollini') > h.indexOf('p2p-insegna-affare'),
+  /p2p-badge-riga">\[premio\]<\/div>/.test(h)]);
 /* ...ed e' lo stesso numero che la card scrive */
 out.bzBadge = badgePremioP2P(libroCompra[0]);
 /* ...piu' conveniente di tutti sale in cima: il metro non lo punisce */
@@ -74469,6 +74481,18 @@ console.log(JSON.stringify(out));
     prova("IL VESTITO BLU SOLO A BARATTOZON DA SOLO (3 dic 2026): «Barattozon + "
           "SEPA» di un altro client e' un biglietto normale, coi metodi in vista",
           [[True, False], [False, True]], out["bzVeste"])
+    # (3 dic 2026 notte, Andrea sulla sua prova AR0: «Satispay, SEPA +1» su
+    # una riga) i primi due metodi, poi «+N»; con piu' metodi il nome
+    # scritto si accorcia alla prima parola, ma mai se due diventano uguali;
+    # un metodo solo resta intero; il testo di sconosciuti passa da esc()
+    prova("i metodi del biglietto: i primi due corti, poi +N; uno solo intero; mai due nomi uguali",
+          ['Satispay, SEPA <span class="p2p-metodi-piu">+1</span>', "SEPA Instant", "SEPA, SEPA Instant",
+           'Revolut, PayPal <span class="p2p-metodi-piu">+2</span>', "", "&lt;b&gt;x&lt;/b&gt;, z"],
+          out["metodiCorti"])
+    # ...e con l'affare il tempo e gli altri bollini scendono sotto
+    # l'insegna, il premio resta solo in cima; senza affare una riga sola
+    prova("con l'affare i bollini scendono sotto l'insegna; senza, una riga sola col premio in testa",
+          [[2, True, True], [1, False, False]], out["bollini"])
     prova("...ed e' lo stesso 8% che la sua card scrive", True,
           "8%</b> meno conveniente" in out["bzBadge"])
     prova("...e piu' conveniente di tutti sale in cima", "Bxy",
@@ -89423,7 +89447,8 @@ def prove_p2p_barattozon():
     # --- 3) I TRE POSTI LEGGONO DAL CATALOGO ------------------------
     riga = pezzo_js(mini, "function rigaOrdineP2P(o){", "\n}\n")
     prova("la card: il marchio al posto del testo nella scatola", True,
-          "o.metodi.map(m => marchioMetodoP2P(m)).join(', ')" in riga)
+          "o.metodi.map(m => marchioMetodoP2P(m)).join(', ')" in riga
+          and "metodiCardP2P(o.metodi)" in riga)
     prova("...e il title della scatola resta il testo del tag", True,
           "title=\"${esc(o.metodi.join(', '))}\">`" in riga)
     # ⚠️ L'EMOJI NON SI SCRIVE PIU' A MANO NELLA CARD: la chiede al
@@ -188118,8 +188143,11 @@ def prove_tempo_pubblica_app():
           [True, True, True, True],
           # (3 dic 2026, IL BIGLIETTO) i segni della card vanno nel «sotto»
           # di `bigliettoP2P`, non piu' in un template
-          ["sotto: (typeof segnoVeloceP2P === 'function' ? segnoVeloceP2P(o) : '')" in m,
-           "+ (mio && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : '')" in m,
+          # (3 dic 2026 notte, Andrea: «occupa troppo spazio») il segno
+          # veloce e' passato nella riga grigia, `nota`
+          ["typeof segnoVeloceP2P === 'function' ? segnoVeloceP2P(o) : ''];" in m
+           and "sotto: (typeof segnoVeloceP2P" not in m,
+           "sotto: (mio && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : '')" in m,
            "(tuo && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : '') +" in m,
            "(typeof rigaAttesaPubblicaP2P === 'function' ? rigaAttesaPubblicaP2P(o) : '') +"
            in fn("function renderOrdineP2P(){")])
@@ -188363,8 +188391,8 @@ console.log(JSON.stringify(c));
            c["badge"][2], c["badge"][3], c["badge"][4]])
     prova("...e il segno sulla card: dal volto del server, o da quello che la card porta",
           [True, "", True, ""],
-          ["⚡ Risponde in fretta</div>" in c["segnoVeloce"][0], c["segnoVeloce"][1],
-           "⚡ Risponde in fretta</div>" in c["segnoVeloce"][2], c["segnoVeloce"][3]])
+          ["⚡ Risponde in fretta</span>" in c["segnoVeloce"][0], c["segnoVeloce"][1],
+           "⚡ Risponde in fretta</span>" in c["segnoVeloce"][2], c["segnoVeloce"][3]])
     prova("LA PAUSA dal server: entrano solo id veri e ore vere; la fotografia intera prende "
           "il posto di quella di prima, la risposta su una lista tocca solo quegli id",
           [True, [ID], False, True, [ID2], False, [ID2], True, []],
