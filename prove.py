@@ -73783,6 +73783,12 @@ out.bzCompra = ordinaLibroP2P(libroCompra, 'compro', 'conv').map(x => x.id).join
    scritto da un altro client, resta un biglietto normale coi suoi metodi */
 const bigl = m => bigliettoP2P({metodi: m, euro: '50 €', sats: 'sats', paga: m.join(', ')});
 out.bzVeste = [bigl(tabM), bigl(tabM.concat(['SEPA']))].map(h => [h.includes('p2p-bigl-bz'), h.includes('SEPA')]);
+/* BARATTOZON SENZA STRISCIA (3 dic 2026 notte, la «A»): le stelline
+   sull'ultimo passo, la striscia solo se ha qualcosa sotto */
+const bzRep = x => bigliettoP2P(Object.assign({metodi: tabM, euro: '25 €', sats: 'sats', volto: '[volto]', rep: '[stelle]'}, x));
+out.bzStriscia = [bzRep({}), bzRep({sotto: '[tuo]'})].map(h => [
+  /<li class="p2p-bigl-passo-rep"><span>[^<]*<\/span><div class="p2p-box p2p-rep">\[volto\]<span class="p2p-rep-testo">\[stelle\]/.test(h),
+  h.includes('p2p-bigl-giu'), h.includes('p2p-bigl-intera'), (h.match(/p2p-rep"/g) || []).length]);
 /* I METODI CORTI E I BOLLINI SOTTO L'AFFARE (3 dic 2026 notte, prova AR0) */
 out.metodiCorti = [metodiCardP2P(['Satispay', 'SEPA Instant', 'Revolut']), metodiCardP2P(['SEPA Instant']),
   metodiCardP2P(['SEPA', 'SEPA Instant']), metodiCardP2P(['Revolut', 'PayPal Amici', 'Wise', 'Bonifico']),
@@ -74491,6 +74497,11 @@ console.log(JSON.stringify(out));
           out["metodiCorti"])
     # ...e con l'affare il tempo e gli altri bollini scendono sotto
     # l'insegna, il premio resta solo in cima; senza affare una riga sola
+    # (3 dic 2026 notte, Andrea: la striscia del venditore «un po' vuota»,
+    # scelta la «A») su Barattozon le stelline salgono sull'ultimo passo e
+    # la striscia c'e' solo col proprio ordine o la pausa, una volta sola
+    prova("Barattozon: le stelline sull'ultimo passo, senza striscia; la striscia solo con qualcosa sotto",
+          [[True, False, True, 1], [True, True, False, 1]], out["bzStriscia"])
     prova("con l'affare i bollini scendono sotto l'insegna; senza, una riga sola col premio in testa",
           [[2, True, True], [1, False, False]], out["bollini"])
     prova("...ed e' lo stesso 8% che la sua card scrive", True,

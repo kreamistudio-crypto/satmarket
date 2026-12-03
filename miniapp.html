@@ -15085,6 +15085,10 @@
   .p2p-bigl-bz .p2p-badge .p2p-avviso,.p2p-bigl-bz.lato-vendo .p2p-sats{color:#FF8A6B}
   .p2p-bigl-bz .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.14)}
   .p2p-bigl-bz .p2p-box.p2p-rep{color:#B9B2A2}
+  .p2p-ord.p2p-bigl .p2p-bigl-passi li.p2p-bigl-passo-rep .p2p-rep{margin-left:auto;font-size:12px;font-weight:600}
+  .p2p-bigl-intera .p2p-bigl-su{border-radius:20px;padding-bottom:15px}
+  .p2p-bigl-intera.p2p-bigl-bz.p2p-aff-super .p2p-bigl-su,html[data-tema="scuro"] .p2p-bigl-intera.p2p-bigl-bz.p2p-aff-super .p2p-bigl-su{
+    box-shadow:inset 0 0 0 1px #8FB6FF}
   .p2p-bigl-passi{list-style:none;margin:8px 0 0;padding:4px 0 0;border-top:1px solid rgba(255,255,255,.08);counter-reset:bzpasso}
   .p2p-ord.p2p-bigl .p2p-bigl-passi li{counter-increment:bzpasso;display:flex;gap:8px;align-items:center;margin-top:6px;
     color:#E9E4D8;font-size:13.5px;font-weight:700}
@@ -92858,13 +92862,34 @@ function bigliettoP2P(b){
   const bollini = grado ? pezziNota.slice(1).filter(Boolean).join(punto) : '';
   const insegna = grado ? '<div class="p2p-insegna-affare ' + grado + '">'
     + (grado === 'super' ? 'Super affare' : 'Ottimo affare') + '</div>' : '';
+  const repBox = '<div class="p2p-box p2p-rep">' + (b.volto || '')
+    + (b.rep ? '<span class="p2p-rep-testo">' + b.rep + '</span>' : '') + '</div>';
+  /* BARATTOZON SENZA STRISCIA IN FONDO (3 dic 2026 notte, Andrea: «a
+     fianco alla striscia del venditore è un po' vuota», scelta la «A» fra
+     due foto): il volto e le stelline salgono sulla riga dell'ultimo
+     passo, che e' corta, e la striscia sparisce — la card si accorcia e
+     non resta niente di vuoto. A sinistra non c'era niente da dire: il
+     metodo e' gia' l'etichetta («Paghi al tabacchino»). La striscia torna
+     solo se ha qualcosa sotto (`sotto`: il proprio ordine, la pausa) */
+  const passiBz = bz ? P2P_BZ_PASSI[b.paghiEuro ? 'compro' : 'vendo'] : [];
   const passi = bz ? '<ol class="p2p-bigl-passi">'
-    + P2P_BZ_PASSI[b.paghiEuro ? 'compro' : 'vendo'].map(t => '<li>' + t + '</li>').join('') + '</ol>' : '';
+    + passiBz.map((t, i) => i === passiBz.length - 1
+      ? '<li class="p2p-bigl-passo-rep"><span>' + t + '</span>' + repBox + '</li>'
+      : '<li>' + t + '</li>').join('') + '</ol>' : '';
+  const giu = bz
+    ? (b.sotto ? '<div class="p2p-bigl-giu">' + b.sotto + '</div>' : '')
+    : `<div class="p2p-bigl-giu">
+      <div class="p2p-bigl-piede">
+        ${'<div class="p2p-bigl-paga">' + (b.paga || '') + (b.zona || '') + '</div>'}
+        ${repBox}
+      </div>
+      ${b.sotto || ''}
+    </div>`;
   const testa = bz ? '<img class="p2p-bigl-logo" src="/assets/barattozon.webp" width="76" height="24" alt="Barattozon">'
     : (b.coppia || '');
   const sats = '<span class="p2p-piccola p2p-sats"><span class="p2p-verbo">'
     + (b.paghiEuro ? 'Ricevi ' : 'Invii ') + '</span>' + b.sats + '</span>';
-  return `<div class="p2p-ord p2p-bigl${b.cls || ''}${bz ? ' p2p-bigl-bz' : ''}${grado ? ' p2p-aff-' + grado : ''}${cont ? ' p2p-bigl-contanti' : ''}"${b.attr || ''}>
+  return `<div class="p2p-ord p2p-bigl${b.cls || ''}${bz ? ' p2p-bigl-bz' : ''}${bz && !b.sotto ? ' p2p-bigl-intera' : ''}${grado ? ' p2p-aff-' + grado : ''}${cont ? ' p2p-bigl-contanti' : ''}"${b.attr || ''}>
     ${b.prima || ''}
     <div class="p2p-bigl-su">
       ${testa}
@@ -92876,13 +92901,7 @@ function bigliettoP2P(b){
       ${bollini ? '<div class="p2p-badge-riga p2p-bigl-bollini">' + bollini + '</div>' : ''}
       ${passi}
     </div>
-    <div class="p2p-bigl-giu">
-      <div class="p2p-bigl-piede">
-        ${bz ? '<span class="p2p-bigl-paga"></span>' : '<div class="p2p-bigl-paga">' + (b.paga || '') + (b.zona || '') + '</div>'}
-        <div class="p2p-box p2p-rep">${b.volto || ''}${b.rep ? '<span class="p2p-rep-testo">' + b.rep + '</span>' : ''}</div>
-      </div>
-      ${b.sotto || ''}
-    </div>
+    ${giu}
     ${b.barra || ''}
   </div>`;
 }
