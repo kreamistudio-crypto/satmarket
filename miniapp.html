@@ -4524,8 +4524,9 @@
      fin qui perche' la regola e' `.p2p-ord .p2p-sats` — non hanno
      piu' niente da tingere. La sentinella che sorveglia quel colore
      ROVESCIA la domanda e certifica che la cifra non ci sia. */
-  .p2p-scambio-lato{font-family:'Baloo 2',sans-serif;font-weight:800;
-    font-size:17px;color:var(--ink)}
+  /* (3 dic 2026, IL BIGLIETTO) le due righe-frase `.p2p-scambio-lato` e
+     `.p2p-scambio-euro` sono uscite: la card e' `bigliettoScambioP2P`,
+     vestita in fondo al foglio sotto `.p2p-sb` */
   /* LA DATA DELLE CARD CONCLUSE (22 set 2026, richiesta di Andrea):
      piccola e discreta nell'angolo in alto a destra. `float` e non
      `position:absolute`, cosi' la frase le gira attorno invece di
@@ -4537,50 +4538,11 @@
      CANTIERI, «Il velo esce dal libro»). */
   .p2p-scambio-chiuso{float:right;margin:2px 0 0 10px;font-size:11.5px;
     font-weight:700;color:var(--ink-soft)}
-  /* IL SEGNO DELLA RETE sulla card on-chain di «I miei scambi» (30 ott
-     2026): nell'angolo come la data, che gli sta accanto */
-  .p2p-scambio-rete{float:right;margin:0 0 0 8px;font-size:15px;line-height:1}
-  /* LA FRECCETTA DEL TOCCO (set 2026, richiesta di Andrea): il › di
-     casa, quello della riga della classifica (`.cl-fr`) — stesso
-     glifo, stesso corpo, stesso `--muted`. Non e' un bottone e non ha
-     un bersaglio suo: a essere toccabile e' la CARD intera, e lei la
-     dice.
-     ⚠️ IL POSTO GLIELO FA LA CARD, con un padding destro suo: senza,
-     la freccetta si siederebbe SOPRA il bordo del riquadro dello
-     stato e della scatola del metodo, che sono larghi quanto il
-     contenuto. 30 = 14 di padding + 16 di corridoio, e la ✕ degli
-     stati finali si sposta a sinistra con lui — MISURATO a 320 e a
-     375, che il verbale di `.p2p-x` chiedeva di rimisurare a chi ci
-     avesse rimesso un secondo pezzo: i numeri stanno in CANTIERI.
-     ⚠️ E `top:50%` VUOLE `position:relative` SULLA CARD: ce l'ha gia'
-     `.p2p-ord` per l'anello del libro, e questa regola ci si appoggia
-     — se un domani quella riga sparisse, la freccetta scapperebbe in
-     cima alla pagina. */
-  .p2p-ord.p2p-scambio{padding-right:30px}
-  .p2p-scambio .p2p-fr{position:absolute;right:10px;top:50%;
-    transform:translateY(-50%);color:var(--muted);font-size:20px;
-    line-height:1}
-  /* I SATS SONO LA CIFRA IN EVIDENZA (set 2026, terzo ridisegno): il
-     mono e l'arancio se li porta `.p2p-sats`, qui si alza la taglia e
-     basta. UN GRADINO SOTTO al Baloo che gli sta attorno, non pari:
-     il mono a parita' di corpo pesa di piu', e a 17 avrebbe spinto
-     piu' della frase che lo introduce. */
-  /* ⚠️ E LE DUE CIFRE CAMBIANO RIGA COL LATO (set 2026): in testa va
-     quel che si riceve, quindi i sats stanno SOPRA a chi compra e
-     SOTTO a chi vende — l'euro il contrario. Le classi restano
-     attaccate alla MONETA (il colore, il mono), e a cambiare col
-     posto e' la sola taglia: sono i due numeri che le due righe
-     avevano gia', rimessi per POSTO invece che per moneta. */
-  .p2p-scambio-lato .p2p-sats,
-  .p2p-scambio-lato .p2p-euro{font-size:16px}
-  /* la seconda riga e' la frase di servizio — quel che si da' in
-     cambio — quindi muta; dentro, la cifra torna nell'inchiostro di
-     casa, che e' un DATO e non una parola. Un gradino sotto ai sats:
-     l'evidenza e' loro. */
-  .p2p-scambio-euro{margin-top:2px;font-size:13.5px;font-weight:600;
-    color:var(--muted)}
-  .p2p-scambio-euro .p2p-euro,
-  .p2p-scambio-euro .p2p-sats{font-size:15px}
+  /* (3 dic 2026) il segno della rete nell'angolo e' uscito: la rete la
+     dice la coppia del biglietto */
+  /* LA FRECCETTA DEL TOCCO (set 2026) E' USCITA col biglietto (3 dic
+     2026, la «A» scelta da Andrea): la card intera si tocca, come nel
+     libro, e con lei se ne va il corridoio di 30px che le faceva posto */
   /* LO STATO IN UN RIQUADRO CONTORNATO (richiesta di Andrea): il
      contorno e' quello del conto del dettaglio — `1.5px solid
      var(--line)` —, mai una tinta nuova. Il RAGGIO invece e' quello
@@ -5714,8 +5676,7 @@
      E' la trappola delle prove che rispondono per il vicino: nemmeno
      un commento la puo' nominare per intero. */
   .p2p-scambio .p2p-box,
-  .p2p-scambio .p2p-badge,
-  .p2p-scambio .p2p-scambio-euro{color:var(--ink-soft)}
+  .p2p-scambio .p2p-badge{color:var(--ink-soft)}
   .p2p-scambio .p2p-badge .p2p-affare{color:var(--trust-text)}
   /* ⚠️ LA CARD SPENTA E' UGUALE PER TUTTI (27 set 2026, richiesta di
      Andrea): il velo grigio di un annullato resta, ma dentro le cifre e
@@ -15472,6 +15433,55 @@
   .p2p-aff-ottimo:not(.p2p-bigl-contanti) .p2p-bigl-giu::before,.p2p-aff-super:not(.p2p-bigl-contanti) .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.16)}
   .p2p-aff-ottimo:not(.p2p-bigl-contanti) .p2p-faccia,.p2p-aff-super:not(.p2p-bigl-contanti) .p2p-faccia,
   .p2p-bigl-bz .p2p-faccia{background:#F6EBDD;color:#1b1b1b}
+  /* IL BIGLIETTO DI «I MIEI SCAMBI» (3 dic 2026, la «A» di Andrea):
+     la stessa carta del libro, il colore dello stato solo nel riquadro;
+     «tocca a te» accende il riquadro col filo arancio Bitcoin (Andrea:
+     «un bordo che evidenzia tutta quella fascia»). Vedi
+     `bigliettoScambioP2P`. */
+  .p2p-ord.p2p-scambio.p2p-sb{padding:0}
+  .p2p-sb .p2p-bigl-eti .p2p-scambio-chiuso{float:right;margin:0;text-transform:none;letter-spacing:0;font-size:11.5px}
+  .p2p-sb .p2p-sb-cifra{display:block;margin-top:1px}
+  body .p2p-ord.p2p-sb .p2p-sb-cifra .p2p-sats,.p2p-sb .p2p-sb-cifra .p2p-euro{display:block;margin:0;
+    font-family:'Baloo 2',sans-serif;font-size:26px;font-weight:800;line-height:1.1}
+  .p2p-sb .p2p-sb-cifra .p2p-euro{color:var(--ink)}
+  .p2p-sb .p2p-sb-invii{display:block;margin-top:3px;font-size:14px;font-weight:700;color:var(--muted)}
+  body .p2p-ord.p2p-sb .p2p-sb-invii .p2p-sats,.p2p-sb .p2p-sb-invii .p2p-euro{display:inline;margin:0;
+    font-family:inherit;font-size:inherit;font-weight:800}
+  .p2p-sb .p2p-sb-invii .p2p-euro{color:var(--ink)}
+  .p2p-sb .p2p-scambio-stato{margin-top:10px}
+  /* ...e PIENO, in tutte le card (Andrea, 3 dic: «deve essere arancio
+     pieno anche nelle card normali»): bianco sull'arancio, come Barattozon */
+  .p2p-sb .p2p-scambio-stato.p2p-sb-tocca,.p2p-sb .p2p-scambio-stato.badge.p2p-sb-tocca{border:2px solid #F7931A;
+    box-shadow:0 0 0 3px rgba(247,147,26,.18);background:linear-gradient(90deg,#E8850F,#C9690A);color:#FFFFFF}
+  .p2p-sb .p2p-scambio-stato.p2p-sb-tocca .p2p-aspetta-riga{color:rgba(255,255,255,.9)}
+  /* lo spento di chi aspetta: il grigio delle scatole, senza tinta */
+  .p2p-sb .p2p-scambio-stato:not(.badge){border-color:var(--line);color:var(--ink-soft)}
+  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato:not(.badge),.p2p-sb.p2p-bigl-bz .p2p-aspetta-riga{border-color:rgba(255,255,255,.18);color:#E9E4D8}
+  /* LA RIGA DEL TEMPO SULLA CARD (3 dic 2026, Andrea: «quello sbaffo a
+     sinistra confonde con l'anello che scorre [...] hai ancora 30 minuti
+     lo farei in rosso»): niente barretta, il testo rosso dal primo minuto;
+     l'anello resta e si tinge dello stesso rosso */
+  .p2p-sb .p2p-tempo-card,.p2p-sb .p2p-tempo-card.rosso{box-shadow:none;background:rgba(220,38,38,.10);color:#b91c1c}
+  html[data-tema="scuro"] .p2p-sb .p2p-tempo-card,html[data-tema="scuro"] .p2p-sb .p2p-tempo-card.rosso{background:rgba(255,107,107,.14);color:#FF8A80}
+  .p2p-sb .p2p-tempo-card .p2p-anello .pieno{stroke:currentColor}
+  .p2p-sb .p2p-bigl-piede .p2p-meta{margin:0;padding:0;border:0}
+  .p2p-sb .p2p-bigl-piede .order-x{position:static;margin:0}
+  .p2p-sb.spenta .p2p-bigl-su,.p2p-sb.spenta .p2p-bigl-giu{filter:grayscale(1);opacity:.75}
+  .p2p-sb.p2p-bigl-bz .p2p-bigl-su{color:#E9E4D8}
+  .p2p-sb.p2p-bigl-bz .p2p-scambio-chiuso{color:#9FA6B5}
+  .p2p-sb.p2p-bigl-bz .p2p-bigl-giu{padding:4px 16px 6px}
+  .p2p-sb.p2p-bigl-bz .p2p-bigl-piede{min-height:4px}
+  .p2p-sb.p2p-bigl-bz .p2p-sb-cifra .p2p-euro,.p2p-sb.p2p-bigl-bz .p2p-sb-invii .p2p-euro{color:#F4F1EA}
+  .p2p-sb.p2p-bigl-bz .p2p-sb-invii,.p2p-sb.p2p-bigl-bz .p2p-badge,.p2p-sb.p2p-bigl-bz .p2p-badge *{color:#C9CFDC}
+  body .p2p-ord.p2p-scambio.p2p-sb.p2p-bigl-bz .p2p-sats.riceve{color:#5BD08A}
+  body .p2p-ord.p2p-scambio.p2p-sb.p2p-bigl-bz .p2p-sats.invia{color:#FF8A6B}
+  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge{background:rgba(255,255,255,.1);color:#F4F1EA}
+  /* ...e anche su Barattozon, quando tocca a te, la fascia e' arancio
+     (Andrea, 3 dic: «anche nell'ordine Barattozon quella fascia deve
+     essere arancione»): l'unico arancio dentro la carta blu */
+  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.released{background:rgba(91,208,138,.22);color:#9BE8BC}
+  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.dispute{background:rgba(255,107,107,.24);color:#FFB3AA}
+  .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.p2p-sb-tocca{background:linear-gradient(90deg,#E8850F,#C9690A);color:#FFFFFF}
 </style>
 <script>
 /* Anti-flash: il tema giusto PRIMA del primo paint. La logica completa
@@ -84158,26 +84168,8 @@ function tintaOnchainP2P(o){
     : g === 'libro' ? '' : o.stato === 'disputa' ? 'dispute' : 'confirmed';
   return t ? ' badge ' + t : '';
 }
-/* il segno della rete in un angolo della card di «I miei scambi», su
-   quelle on-chain e su quelle Lightning (Andrea: «per identificare se
-   lightning o onchain mettiamo l'iconcina giusta nella card»): la moneta
-   del libro (`segnoReteP2P`), che sul Lightning c'e' solo col libro
-   on-chain acceso — in produzione, a leva spenta, la card Lightning resta
-   quella di ieri. Col typeof: i banchi che estraggono le card da sole non
-   hanno il libro, e sull'on-chain resta il cerchio arancione degli avvisi. */
-function segnoReteCardP2P(rete){
-  const m = typeof segnoReteP2P === 'function' ? segnoReteP2P(rete)
-    : (rete === 'btc' ? '<span aria-hidden="true">🟠</span>' : '');
-  return m ? '<span class="p2p-scambio-rete">' + m + '</span>' : '';
-}
-/* ...DENTRO LA SCATOLA DEI METODI (30 ott 2026, 18:00, Andrea: «le icone
-   lightning e onchain vanno a finire nel rettangolino metodo di pagamento
-   anche nella sezione i miei scambi»): la stessa `pagaConReteP2P` del
-   libro, tutta a destra. Dove quella non c'e' (i banchi che estraggono la
-   card da sola) resta il segno nell'angolo di ieri. */
-function pagaReteCardP2P(paga, rete){
-  return typeof pagaConReteP2P === 'function' ? pagaConReteP2P(paga, rete) : segnoReteCardP2P(rete) + paga;
-}
+/* (3 dic 2026) `segnoReteCardP2P` e `pagaReteCardP2P` sono uscite col
+   biglietto: la rete di uno scambio la dice la coppia in alto a destra */
 /* LA CARD: la stessa ossatura di `rigaScambioP2P` — le due cifre col
    verso (verde quel che arriva, rosso quel che parte), le frasi al
    passato a scambio concluso, la casella dello stato col 👉 — e il segno
@@ -84209,8 +84201,10 @@ function rigaScambioOnchainP2P(o){
     : netto ? (netto.circa ? '≈ ' : '') + fmt(netto.sats) + ' sats'
     : typeof satsCardOnchainP2P === 'function' ? satsCardOnchainP2P(o)
     : fmt(Number(o.sats) || 0) + ' sats';
-  const cifraSats = '<span class="p2p-sats ' + (ricevoSats ? 'riceve' : 'invia') + '">' + esc(sats) + '</span>';
-  const cifraEuro = '<span class="p2p-euro">' + esc(cifraOc(o)) + '</span>';
+  /* IL BIGLIETTO (3 dic 2026, come `rigaScambioP2P`): a intervallo i
+     sats senza numero, gli euro senza «,00» */
+  const satsB = sats.indexOf('da\u00a0') >= 0 ? 'sats' : sats;
+  const euroB = String(cifraOc(o)).replace(/,00(?=\D|$)/g, '');
   const g = gruppoOnchainP2P(o);
   const chiuso = g === 'fatti', annullato = g === 'morti';
   const data = (chiuso || annullato) ? dataBreveP2P(o.chiuso_il || o.scade || o.creato) : '';
@@ -84220,22 +84214,10 @@ function rigaScambioOnchainP2P(o){
      «pagando … al tabacchino» — le frasi di `rigaScambioP2P` */
   const tab = typeof tabacchinoP2P === 'function' && tabacchinoP2P(o.metodi || []);
   const amazon = tab && !ricevoSats;
-  const righe = annullato
-    ? '<div class="p2p-scambio-lato">' + (o.stato === 'rimborsato' ? 'Rimborsato' : 'Annullato')
-      + (data ? ' il ' + esc(data) : '') + '</div>'
-      + '<div class="p2p-scambio-euro p2p-scambio-cifre">'
-      + (amazon ? 'Amazon ' + cifraEuro + ' · per ' + cifraSats
-         : 'Invia ' + (ricevoSats ? cifraEuro : cifraSats) + ' · Ricevi ' + (ricevoSats ? cifraSats : cifraEuro)) + '</div>'
-    : amazon
-      ? '<div class="p2p-scambio-lato">Amazon ' + (chiuso ? 'pagato' : 'da pagare') + ': ' + cifraEuro + '</div>'
-        + '<div class="p2p-scambio-euro">per ' + cifraSats + '</div>'
-    : chiuso
-      ? '<div class="p2p-scambio-lato">Hai ricevuto ' + (ricevoSats ? cifraSats : cifraEuro) + '</div>'
-        + '<div class="p2p-scambio-euro">' + (tab ? 'pagando ' : 'inviando ')
-        + (ricevoSats ? cifraEuro : cifraSats) + (tab ? ' al tabacchino' : '') + '</div>'
-      : '<div class="p2p-scambio-lato">Vuoi ricevere ' + (ricevoSats ? cifraSats : cifraEuro) + '</div>'
-        + '<div class="p2p-scambio-euro">' + (tab ? 'pagando ' : 'inviando ')
-        + (ricevoSats ? cifraEuro : cifraSats) + (tab ? ' al tabacchino' : '') + '</div>';
+  /* le frasi sono un'etichetta e una cifra (3 dic 2026): vedi
+     `paroleBigliettoScambioP2P`; «Rimborsato» resta la sua parola */
+  const parole = paroleBigliettoScambioP2P({tab: tab, ricevoSats: ricevoSats, chiuso: chiuso,
+    annullato: annullato, rimborsato: o.stato === 'rimborsato', euro: euroB, sats: satsB});
   /* in USDT le stesse caselle, dette per gli USDT (2 nov 2026) */
   const st0 = statoOnchainCardP2P(o);
   const st = {t: paroleOc(o, st0.t), d: paroleOc(o, st0.d)};
@@ -84251,27 +84233,30 @@ function rigaScambioOnchainP2P(o){
      `.p2p-paga-marchio` senza l'iconcina davanti, e sullo scambio finito
      (concluso o annullato) la stessa insegna spenta `.p2p-paga-spenta` */
   const insegna = typeof soloMarchiP2P === 'function' && soloMarchiP2P(metodi);
-  return '<div class="p2p-ord p2p-scambio p2p-scambio-oc' + (tinta ? ' tinta tono-' + tinta : '')
-    + (annullato ? ' spenta' : '') + '" role="button" tabindex="0" data-id="' + Number(o.id) + '" '
-    + 'onclick="apriScambioOnchainMioP2P(this.dataset.id)">'
-    + (chiuso && data ? '<span class="p2p-scambio-chiuso">' + esc(data) + '</span>' : '')
-    + righe
+  /* IL BIGLIETTO (3 dic 2026): la rete la dice la coppia, la barra del
+     tempo per pagare corre sul bordo di sotto come nel libro, «tocca a
+     te» accende il riquadro */
+  const barra = o.stato === 'depositato' && Number(o.paga_entro) > 0 && typeof barraScadenzaP2P === 'function'
+    ? barraScadenzaP2P({scade: Number(o.paga_entro), creato: Number(o.pagare_dal) || Number(o.depositato_il) || 0},
+                       undefined, o.ruolo === 'venditore') : '';
+  return bigliettoScambioP2P({parole: parole, rete: 'btc',
+    cod: typeof valutaOrdineP2P === 'function' ? valutaOrdineP2P(o) : usdtOc(o) ? 'USDT' : 'EUR',
+    metodi: metodi, ricevoSats: ricevoSats, tab: tab,
+    cont: !tab && typeof contantiAManoP2P === 'function' && contantiAManoP2P(metodi),
+    data: data, cls: ' p2p-scambio-oc' + (tinta ? ' tinta tono-' + tinta : '') + (annullato ? ' spenta' : ''),
+    attr: ' role="button" tabindex="0" data-id="' + Number(o.id) + '" onclick="apriScambioOnchainMioP2P(this.dataset.id)"',
     /* la convenienza, come sulla card di Lightning (17 nov 2026) */
-    + (typeof premioOcMioP2P === 'function' ? premioOcMioP2P(o) : '')
-    + '<div class="p2p-scambio-stato' + tintaOnchainP2P(o) + '"><span>' + esc(st.t) + '</span>' + agire
-    + (st.d ? '<span class="p2p-aspetta-riga">' + esc(st.d) + '</span>' : '') + '</div>'
+    premio: typeof premioOcMioP2P === 'function' ? premioOcMioP2P(o) : '',
+    stato: '<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tintaOnchainP2P(o), !!tocca) + '"><span>'
+      + esc(st.t) + '</span>' + agire
+      + (st.d ? '<span class="p2p-aspetta-riga">' + esc(st.d) + '</span>' : '') + '</div>',
     /* il tempo del mio passo, sotto la casella (20 nov 2026) */
-    + (typeof rigaTempoCardOcP2P === 'function' ? rigaTempoCardOcP2P(o) : '')
-    + (typeof pagaReteCardP2P === 'function' ? pagaReteCardP2P : x => x)(metodi.length ? '<div class="p2p-box p2p-paga'
-       + (insegna ? ' p2p-paga-marchio' : '') + (insegna && (chiuso || annullato) ? ' p2p-paga-spenta' : '')
-       + '" title="' + esc(metodi.join(', ')) + '">'
-       + (insegna ? '' : iconaMetodiP2P(metodi)) + metodi.map(m => marchioMetodoP2P(m)).join(', ') + '</div>' : '', 'btc')
-    /* il tempo per pagare come bordo di sotto, la barra delle card del
-       libro (17 nov 2026): solo a deposito confermato */
-    + (o.stato === 'depositato' && Number(o.paga_entro) > 0 && typeof barraScadenzaP2P === 'function'
-       ? barraScadenzaP2P({scade: Number(o.paga_entro), creato: Number(o.pagare_dal) || Number(o.depositato_il) || 0},
-                          undefined, o.ruolo === 'venditore') : '')
-    + '</div>';
+    dopo: typeof rigaTempoCardOcP2P === 'function' ? rigaTempoCardOcP2P(o) : '',
+    paga: metodi.length && !(tab && insegna) ? '<div class="p2p-box p2p-paga'
+      + (insegna ? ' p2p-paga-marchio' : '') + (insegna && (chiuso || annullato) ? ' p2p-paga-spenta' : '')
+      + '" title="' + esc(metodi.join(', ')) + '">'
+      + (insegna ? '' : iconaMetodiP2P(metodi)) + metodi.map(m => marchioMetodoP2P(m)).join(', ') + '</div>' : '',
+    barra: barra});
 }
 /* LA CONVENIENZA SULLA CARD ON-CHAIN DI «I MIEI SCAMBI» (17 nov 2026,
    cantiere convenienza-monete, Andrea: «nelle card [...] on-chain non
@@ -92745,6 +92730,78 @@ function bigliettoP2P(b){
     </div>
     ${b.barra || ''}
   </div>`;
+}
+
+/* ══ IL BIGLIETTO DI «I MIEI SCAMBI» (3 dic 2026, cantiere
+   card-p2p-semplici, Andrea: «le card nei miei scambi le rendi conformi
+   a tutto cio' che abbiamo fatto adesso», scelta la «A» fra tre foto) ══
+   La card di uno scambio mio veste lo stesso biglietto del libro: Perla
+   di giorno e grafite calda di sera PER TUTTI, Barattozon blu col suo
+   marchio al posto della coppia, il contanti col cedolino a ologramma.
+   Il colore dello stato resta SOLO nel suo riquadro (la «B», col velo
+   dello stato su tutta la carta, scartata): lo stato si legge gia' li'.
+   LE PAROLE (approvate da Andrea con le foto): un'etichetta piccola
+   sopra la cifra grande — «Ricevi», «Hai ricevuto», «Amazon da pagare»,
+   «Amazon pagato», «Annullato» (con la data a destra) — e sotto «Invii
+   Y» / «Hai inviato Y»; chi paga un PayCode «Paghi Y al tabacchino».
+   A intervallo, come nel libro, i sats senza cifra. La cifra grande e'
+   quel che arriva: i sats verdi, gli euro neri; i sats che partono
+   rossi, come prima. Una cifra che non si sa e' «—» sull'annullato,
+   la parola «sats» altrove: mai un numero inventato.
+   PURA: torna l'etichetta, la cifra grande, il verbo, la cifra che parte
+   e la coda. `s` = {tab, ricevoSats, chiuso, annullato, rimborsato,
+   pagato, euro, sats}. */
+function paroleBigliettoScambioP2P(s){
+  const amazon = !!s.tab && !s.ricevoSats;
+  const eur = s.euro || '—';
+  const sat = s.sats || (s.annullato ? '—' : 'sats');
+  const eti = s.annullato ? (s.rimborsato ? 'Rimborsato' : 'Annullato')
+    : amazon ? (s.chiuso || s.pagato ? 'Amazon pagato' : 'Amazon da pagare')
+    : s.chiuso ? 'Hai ricevuto' : 'Ricevi';
+  const grande = amazon || !s.ricevoSats ? {t: eur, sats: false} : {t: sat, sats: true};
+  const parte = amazon || !s.ricevoSats ? {t: sat, sats: true} : {t: eur, sats: false};
+  const paga = s.tab && s.ricevoSats;
+  const verbo = paga ? (s.chiuso ? 'Hai pagato ' : 'Paghi ') : (s.chiuso ? 'Hai inviato ' : 'Invii ');
+  return {eti, grande, verbo, parte, coda: paga ? ' al tabacchino' : ''};
+}
+
+/* PURA: IL COLORE DEL RIQUADRO SULLA CARD (3 dic 2026, Andrea: «si
+   accendono con colori diversi [...] il viola confonde la gente: quando
+   deve aspettare c'e' solo il messaggio e il colore e' spento; quando
+   tocca a lui la fascia e' arancio»). Sulla card restano tre colori:
+   arancio pieno col filo quando tocca a te, verde a scambio concluso,
+   rosso in disputa (e il grigio dell'annullato); il resto e' spento. La
+   pagina dello scambio tiene la sua tavolozza (`P2P_TINTA_STATO`). Entra
+   la classe di `tintaStatoP2P`/`tintaOnchainP2P`, esce quella della card. */
+function tintaBigliettoScambioP2P(tinta, tocca){
+  if (tocca) return ' badge locked p2p-sb-tocca';
+  const c = String(tinta || '').replace(' badge ', '');
+  return ['released', 'dispute', 'annullato'].indexOf(c) >= 0 ? ' badge ' + c : '';
+}
+
+/* PURA: il biglietto di uno scambio. `b` = {parole, rete ('ln'|'btc'),
+   cod, metodi, ricevoSats, tab, cont, data, premio, stato, dopo, paga, destra, cls,
+   attr, barra}. Il guscio porta ancora `.p2p-scambio`: lo cercano il
+   tocco, l'accensione del gesto appena fatto e la card spenta. */
+function bigliettoScambioP2P(b){
+  const p = b.parole;
+  const cifra = (x, verso) => x.sats
+    ? '<span class="p2p-sats ' + verso + '">' + esc(x.t) + '</span>'
+    : '<span class="p2p-euro">' + esc(x.t) + '</span>';
+  const testa = b.tab
+    ? '<img class="p2p-bigl-logo" src="/assets/barattozon.webp" width="76" height="24" alt="Barattozon">'
+    : typeof coppiaCardP2P === 'function' ? coppiaCardP2P(b.cod, b.metodi || [], b.rete, !!b.ricevoSats) : '';
+  return '<div class="p2p-ord p2p-scambio p2p-bigl p2p-sb' + (b.cls || '') + (b.tab ? ' p2p-bigl-bz' : '')
+    + (b.cont ? ' p2p-bigl-contanti' : '') + (b.barra ? ' con-barra' : '') + '"' + (b.attr || '') + '>'
+    + '<div class="p2p-bigl-su">' + testa
+    + '<div class="p2p-bigl-eti">' + esc(p.eti)
+    + (b.data ? '<span class="p2p-scambio-chiuso">' + esc(b.data) + '</span>' : '') + '</div>'
+    + '<span class="p2p-sb-cifra">' + cifra(p.grande, 'riceve') + '</span>'
+    + '<span class="p2p-sb-invii">' + esc(p.verbo) + cifra(p.parte, 'invia') + esc(p.coda) + '</span>'
+    + (b.premio || '') + (b.stato || '') + (b.dopo || '') + '</div>'
+    + '<div class="p2p-bigl-giu"><div class="p2p-bigl-piede"><div class="p2p-bigl-paga">' + (b.paga || '')
+    + '</div>' + (b.destra || '') + '</div></div>'
+    + (b.barra || '') + '</div>';
 }
 
 /* LA CARD DI UN'OFFERTA, in tre blocchi: la cifra, come si paga, chi
@@ -118908,11 +118965,12 @@ function rigaScambioP2P(o){
   /* le due cifre, e il lato dice SOLO in quale riga vanno: `sell` nel
      vocabolario del libro vuol dire che chi legge riceve sats */
   const ricevoSats = l.lato === 'sell';
-  const cifraEuro = '<span class="p2p-euro">' + esc(euroTestoP2P(o)) + '</span>';
-  /* la cifra dice anche il VERSO (6 ott 2026, richiesta di Andrea): verde
-     quando i sats arrivano a te, rosso quando li mandi — come nel conto */
-  const cifraSats = sats
-    ? '<span class="p2p-sats ' + (ricevoSats ? 'riceve' : 'invia') + '">' + esc(sats) + '</span>' : 'sats';
+  /* LE CIFRE DEL BIGLIETTO (3 dic 2026, vedi `bigliettoScambioP2P`): gli
+     euro senza «,00»; a intervallo i sats senza numero, come nel libro.
+     Il VERSO (6 ott 2026) resta: verdi i sats che arrivano, rossi quelli
+     che partono — lo mette il biglietto, dalla riga in cui cadono */
+  const euroB = Number(o.euro) > 0 ? euroTestoP2P(o).replace(/,00(?=\D|$)/g, '') : '';
+  const satsB = sats.indexOf('da\u00a0') >= 0 ? 'sats' : sats;
   /* ⚠️ «TOCCA A TE» STA DENTRO LA CASELLA DELLO STATO (set 2026,
      richiesta di Andrea), e non piu' in una riga sua in fondo: quella
      casella e' gia' tinta dallo stato — arancio quando c'e' un gesto
@@ -118973,8 +119031,6 @@ function rigaScambioP2P(o){
      ≈; l'intervallo coi due capi). Una cifra che non si sa e' «—», mai
      «0 €» ne' la parola «sats» da sola: qui non c'e' una frase da tenere
      in piedi, c'e' un conto da non inventare. */
-  const euA = Number(o.euro) > 0 ? cifraEuro : '<span class="p2p-euro">—</span>';
-  const saA = sats ? cifraSats : '<span class="p2p-sats">—</span>';
   /* BARATTOZON ANCHE PRIMA DELLA FINE (19 nov 2026, Andrea, con lo scatto
      del suo ordine: «Non ricevo euro ma mi pagano l'ordine»): la frase
      del concluso, «Amazon pagato», valeva solo a scambio finito, e prima
@@ -118983,35 +119039,13 @@ function rigaScambioP2P(o){
      annullato «Amazon … · per …»; chi paga il PayCode di un altro
      (Barattozon in «Compra BTC») «Vuoi ricevere … sats» / «pagando … al
      tabacchino», come nel suo concluso. */
-  const righe = annullato
-    ? '<div class="p2p-scambio-lato">Annullato'
-      + (dataChiusa ? ' il ' + esc(dataChiusa) : '') + '</div>'
-      + '<div class="p2p-scambio-euro p2p-scambio-cifre">'
-      + (tab && !ricevoSats ? 'Amazon ' + euA + ' · per ' + saA
-         : 'Invia ' + (ricevoSats ? euA : saA) + ' · Ricevi ' + (ricevoSats ? saA : euA)) + '</div>'
-    : chiuso
-      ? (tab && !ricevoSats
-          ? '<div class="p2p-scambio-lato">Amazon pagato: '
-            + cifraEuro + '</div>'
-            + '<div class="p2p-scambio-euro">per ' + cifraSats + '</div>'
-          : '<div class="p2p-scambio-lato">Hai ricevuto '
-            + (ricevoSats ? cifraSats : cifraEuro) + '</div>'
-            + '<div class="p2p-scambio-euro">' + (tab ? 'pagando ' : 'inviando ')
-            + (ricevoSats ? cifraEuro : cifraSats)
-            + (tab ? ' al tabacchino' : '') + '</div>')
-      /* (20 nov 2026, Andrea, sulla card del suo ordine dopo il PayCode
-         di KabuCamel: «siccome ha pagato non deve dire Amazon da pagare
-         ma Amazon pagato») da «Euro inviati» in poi chi compra ha detto
-         di aver pagato alla cassa: la card lo dice al passato. Il
-         controllo su Amazon resta, e lo chiede la pagina dello scambio */
-      : tab && !ricevoSats
-        ? '<div class="p2p-scambio-lato">Amazon ' + (o.stato === 'euro_inviati' ? 'pagato' : 'da pagare')
-          + ': ' + cifraEuro + '</div>'
-          + '<div class="p2p-scambio-euro">per ' + cifraSats + '</div>'
-        : '<div class="p2p-scambio-lato">Vuoi ricevere '
-          + (ricevoSats ? cifraSats : cifraEuro) + '</div>'
-          + '<div class="p2p-scambio-euro">' + (tab ? 'pagando ' : 'inviando ')
-          + (ricevoSats ? cifraEuro : cifraSats) + (tab ? ' al tabacchino' : '') + '</div>';
+  /* LE FRASI SONO DIVENTATE UN'ETICHETTA E UNA CIFRA (3 dic 2026, IL
+     BIGLIETTO, parole approvate da Andrea): «Vuoi ricevere X» → «Ricevi»
+     e X grande, «inviando Y» → «Invii Y»; il resto delle regole qui sopra
+     (il passato, Barattozon «Amazon da pagare/pagato», l'annullato con le
+     sue cifre o «—») vive in `paroleBigliettoScambioP2P` */
+  const parole = paroleBigliettoScambioP2P({tab: tab, ricevoSats: ricevoSats, chiuso: chiuso,
+    annullato: annullato, pagato: o.stato === 'euro_inviati', euro: euroB, sats: satsB});
   /* ---- L'INSEGNA DI BARATTOZON SI SPEGNE COI FINALI (22 set 2026,
      richiesta di Andrea) ----
      Finito lo scambio il metodo non chiama piu' nessuno: resta un dato,
@@ -119045,104 +119079,46 @@ function rigaScambioP2P(o){
   /* LA CARD DEL GESTO APPENA FATTO (1 ott 2026): accesa per un attimo,
      e un ridisegno a meta' la riprende da dov'era — vedi `evidenzaCardP2P` */
   const acceso = typeof evidenzaCardP2P === 'function' ? evidenzaCardP2P(o.id) : 0;
-  return '<div class="p2p-ord p2p-scambio' + tonoCardP2P(o) + (spenta ? ' spenta' : '')
-    + (acceso ? ' appena-fatto" style="--fatto-da:-' + acceso + 'ms' : '')
-    + '" role="button" tabindex="0" data-id="' + esc(o.id) + '" '
-    + 'onclick="apriScambioDallaCardP2P(this.dataset.id)">'
-    /* LA DATA DI CHIUSURA STA NELL'ANGOLO (22 set 2026, richiesta di
-       Andrea): piccola e discreta, e solo sulle card CONCLUSE — sugli
-       annullati la data sta nella frase, e sulle vive non c'e' niente
-       da datare. E' un `float`, non una posizione assoluta: cosi' la
-       frase le gira attorno invece di passarci sotto, e non serve
-       tenere in pari nessun numero. */
-    /* ...e la moneta della rete NON sta qui ma nella scatola dei metodi,
-       tutta a destra come sulle card del libro (30 ott 2026, 18:00,
-       Andrea: «le icone lightning e onchain vanno a finire nel
-       rettangolino metodo di pagamento anche nella sezione i miei
-       scambi»): vedi `pagaReteCardP2P` */
-    + (chiuso && dataChiusa
-        ? '<span class="p2p-scambio-chiuso">' + esc(dataChiusa) + '</span>' : '')
-    /* LA PRIMA RIGA PORTA I SATS, in evidenza: e' la cifra che si va a
-       cercare scorrendo i propri scambi, e fino a stamattina stava in
-       coda alla riga dell'euro.
-       ⚠️ A CAMBIO MUTO LA FRASE RESTA IN PIEDI: senza cifra si legge
-       «Stai vendendo sats», che e' esattamente la frase di ieri — un
-       ripiego che non sembra un ripiego. Mai un numero inventato. */
-    /* ⚠️ IN TESTA VA SEMPRE QUEL CHE SI RICEVE (set 2026, ritocco di
-       Andrea che ROVESCIA le due righe del giro prima): «Vuoi ricevere
-       X» sopra, «pagando Y» sotto, e la formula e' la STESSA nei due
-       versi — a cambiare e' la moneta, non le parole. Prima la prima
-       riga portava sempre i sats e la seconda sempre l'euro, quindi
-       secondo il lato in cima c'era una volta quel che ENTRA e una
-       volta quel che ESCE: scorrendo la lista l'occhio doveva
-       ricominciare da capo a ogni card, e i due verbi diversi
-       («per ricevere» / «pagando») erano la toppa a quel difetto
-       invece della cura.
-       ⚠️ E LE CLASSI RESTANO ATTACCATE ALLA MONETA, non alla riga:
-       `.p2p-sats` sta coi sats e `.p2p-euro` con gli euro dovunque
-       cadano, cosi' il colore e il mono della cifra non dipendono da
-       dove l'ha messa il lato. A cambiare col POSTO e' la sola
-       taglia, e sono due righe di CSS.
-       ⚠️ A CAMBIO MUTO LA FRASE REGGE LO STESSO: al posto della cifra
-       resta la parola «sats» — «Vuoi ricevere sats», «pagando sats» —
-       che e' un ripiego che non sembra un ripiego. Mai un numero
-       inventato. */
-    + righe
-    + premioMioP2P(l)
-    + '<div class="p2p-scambio-stato' + tintaStatoP2P(o) + '">'
-    /* ...e quando non tocca a me la casella dice «✋ Aspetta» con la
-       riga di cosa fa l'altra persona (24 set 2026) */
-    + '<span>' + esc(st.t) + '</span>' + (agire || pillolaAttesaP2P(o)) + rigaAttesaP2P(o) + '</div>'
-    /* IL TEMPO DEL MIO PASSO, sotto la casella (20 nov 2026, cantiere
-       timer-card-scambi): vedi `rigaTempoCardScambioP2P` */
-    + (typeof rigaTempoCardP2P === 'function' ? rigaTempoCardP2P(o) : '')
-    /* IL MESSAGGIO NON LETTO DELLA CHAT (12 ott 2026): sotto lo stato,
-       col suo pallino; si spegne aprendo lo scambio */
-    + (typeof chatScSegnoCardP2P === 'function' ? chatScSegnoCardP2P(o) : '')
-    /* IL MIO ORDINE IN PAUSA LO DICE (cantiere pausa-in-vista): lo stesso
-       segno della card del libro, sull'ordine ancora pubblicato */
-    + (o.stato === 'pubblicato' && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : '')
-    /* ...E IL SUO PARACADUTE (13 ott 2026): «🪂 Paracadute 5%» sull'ordine
-       ancora pubblicato, e come e' finito su quello che ha annullato lui */
-    + (typeof segnoParacaduteP2P === 'function' ? segnoParacaduteP2P(o) : '')
-    + (typeof segnoRipubblicaP2P === 'function' ? segnoRipubblicaP2P(o) : '')
-    + (typeof pagaReteCardP2P === 'function' ? pagaReteCardP2P : x => x)(metodi.length ? '<div class="p2p-box p2p-paga'
-             + (senzaNomi ? ' p2p-paga-marchio' : '')
-             + (senzaNomi && finita ? ' p2p-paga-spenta' : '') + '" title="'
-             + esc(met) + '">'
-             + (senzaNomi ? '' : iconaMetodiP2P(metodi))
-             + metodi.map(m => marchioMetodoP2P(m)).join(', ') + '</div>' : '', 'ln')
-    /* LA RIGA SOLO DA GUARDARE LO DICE (24 set 2026, l'archivio del
-       server): le chiavi stanno dove lo scambio e' stato aperto */
-    + (o.soloVista && !finita
-        ? '<div class="hint p2p-altrove">' + rigaChiaviAltroveP2P(o, false) + '</div>'
-        : '')
-    /* IL PIEDE E' RIMASTO ALLA SOLA ✕: «tocca a te» e' salito nella
-       casella, e le due non potevano comunque coesistere — l'una vive
-       sugli stati vivi, l'altra sui finali. Senza di lei la riga non
-       si scrive proprio: una `.p2p-meta` vuota lascerebbe un respiro
-       che non separa niente. */
-    /* ...e «🔗 Condividi» (10 ott 2026), che vive sull'ordine ANCORA
-       NEL LIBRO: le due voci non si incontrano mai — un ordine
-       `pubblicato` non si toglie con la ✕ — e la riga resta di un
-       pezzo solo. Il giudice vive col «Condividi», da qui il typeof. */
-    + ((via || (typeof condividiCardP2P === 'function' && condividiCardP2P(o)))
-        ? '<div class="p2p-meta">' + (via || condividiCardP2P(o)) + '</div>' : '')
-    /* LA FRECCETTA CHE DICE «SI ENTRA» (set 2026, richiesta di
-       Andrea): la card e' gia' `role="button"`, ma niente lo faceva
-       VEDERE — in un elenco dove ogni riga porta riquadri e scatole,
-       il tocco si scopriva provando. E' il › di casa, lo stesso della
-       riga della classifica: stesso glifo, stessa taglia, stesso
-       grigio muto.
-       ⚠️ ULTIMA nel markup e ANCORATA nel CSS: le righe della card
-       sono blocchi a tutta larghezza — il riquadro dello stato e la
-       scatola del metodo hanno un bordo — quindi in fila finirebbe
-       sotto di loro invece che accanto. `aria-hidden` perche' e' un
-       SEGNO: che si entri lo dice gia' il `role="button"`, e farlo
-       leggere a voce aggiungerebbe rumore senza aggiungere niente —
-       la stessa regola della manina di «tocca a te». */
-    + '<span class="p2p-fr" aria-hidden="true">›</span>'
-    + '</div>';
+  /* IL BIGLIETTO (3 dic 2026): la cifra, lo stato e i segni sopra; i
+     metodi, la ✕ o «🔗 Condividi» nel cedolino. La moneta della rete non
+     sta piu' nella scatola dei metodi (30 ott 2026): la dice la coppia in
+     alto a destra, come nel libro. E la freccetta › (set 2026) e' uscita
+     con la «A» scelta da Andrea: il biglietto intero si tocca, come nel
+     libro. «TOCCA A TE» ACCENDE IL RIQUADRO (Andrea, 3 dic: «un bordo che
+     evidenzia tutta quella fascia»): `.p2p-sb-tocca`. */
+  const paga = metodi.length ? '<div class="p2p-box p2p-paga' + (senzaNomi ? ' p2p-paga-marchio' : '')
+    + (senzaNomi && finita ? ' p2p-paga-spenta' : '') + '" title="' + esc(met) + '">'
+    + (senzaNomi ? '' : iconaMetodiP2P(metodi))
+    + metodi.map(m => marchioMetodoP2P(m)).join(', ') + '</div>' : '';
+  return bigliettoScambioP2P({parole: parole, rete: 'ln',
+    cod: typeof valutaOrdineP2P === 'function' ? valutaOrdineP2P(o) : (o.fiat || ''), metodi: metodi,
+    ricevoSats: ricevoSats, tab: tab, cont: !tab && typeof contantiAManoP2P === 'function' && contantiAManoP2P(metodi),
+    data: dataChiusa,
+    cls: tonoCardP2P(o) + (spenta ? ' spenta' : '') + (acceso ? ' appena-fatto' : ''),
+    attr: (acceso ? ' style="--fatto-da:-' + acceso + 'ms"' : '')
+      + ' role="button" tabindex="0" data-id="' + esc(o.id) + '" onclick="apriScambioDallaCardP2P(this.dataset.id)"',
+    premio: premioMioP2P(l),
+    stato: '<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tintaStatoP2P(o), !!agire) + '">'
+      /* ...e quando non tocca a me la casella dice «✋ Aspetta» con la
+         riga di cosa fa l'altra persona (24 set 2026) */
+      + '<span>' + esc(st.t) + '</span>' + (agire || pillolaAttesaP2P(o)) + rigaAttesaP2P(o) + '</div>',
+    dopo: (typeof rigaTempoCardP2P === 'function' ? rigaTempoCardP2P(o) : '')
+      /* IL MESSAGGIO NON LETTO DELLA CHAT (12 ott 2026) */
+      + (typeof chatScSegnoCardP2P === 'function' ? chatScSegnoCardP2P(o) : '')
+      /* IL MIO ORDINE IN PAUSA LO DICE (cantiere pausa-in-vista) */
+      + (o.stato === 'pubblicato' && typeof segnoPausaP2P === 'function' ? segnoPausaP2P(o) : '')
+      /* ...E IL SUO PARACADUTE (13 ott 2026) */
+      + (typeof segnoParacaduteP2P === 'function' ? segnoParacaduteP2P(o) : '')
+      + (typeof segnoRipubblicaP2P === 'function' ? segnoRipubblicaP2P(o) : '')
+      /* LA RIGA SOLO DA GUARDARE LO DICE (24 set 2026) */
+      + (o.soloVista && !finita
+          ? '<div class="hint p2p-altrove">' + rigaChiaviAltroveP2P(o, false) + '</div>' : ''),
+    /* Barattozon ha il marchio in alto: il cedolino non lo ripete (con
+       un metodo scritto accanto la scatola resta, come prima) */
+    paga: tab && senzaNomi ? '' : paga,
+    /* la ✕ o «🔗 Condividi» (10 ott 2026): non si incontrano mai */
+    destra: (via || (typeof condividiCardP2P === 'function' && condividiCardP2P(o)))
+      ? '<div class="p2p-meta">' + (via || condividiCardP2P(o)) + '</div>' : ''});
 }
 
 /* ---- LA VIA DI RISERVA: lo stato PUBBLICO dei propri scambi ----

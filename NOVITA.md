@@ -1192,3 +1192,9 @@ frase: Le card del libro P2P sono più semplici: ogni ordine è un biglietto con
 dove: P2P → libro, in «Compra BTC» e «Vendi BTC».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-03 · scambi-biglietto
+frase: Anche le card di «I miei scambi» sono a biglietto, come il libro: quanto ricevi in grande e sotto quanto invii. Quando tocca a te la casella dello stato si accende di arancio, mentre aspetti resta spenta, e a scambio concluso diventa verde.
+dove: P2P → «I miei scambi».
+leva: nessuna
+pubblico: sì

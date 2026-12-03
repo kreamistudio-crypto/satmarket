@@ -71647,8 +71647,16 @@ def prove_p2p_invii():
     prova("il foglio Pubblica: «Come vuoi inviare» e «la valuta con cui invierai»", [True, True],
           ["'Come vuoi inviare'" in cod("function nomeMetodiP2P(lato){"),
            "'Seleziona la valuta con cui ' + (compro ? 'invierai' : 'riceverai')" in mini])
-    prova("«I miei scambi»: «inviando», e al tabacchino resta «pagando»", True,
-          "(tab ? 'pagando ' : 'inviando ')" in cod("function rigaScambioP2P(o){"))
+    # RIEMENDATA (3 dic 2026, IL BIGLIETTO, parole approvate da Andrea):
+    # «inviando» e' diventato «Invii» («Hai inviato» a scambio chiuso), e
+    # chi paga un PayCode «Paghi … al tabacchino»; le scrive
+    # `paroleBigliettoScambioP2P`, per la card Lightning e quella on-chain
+    _pb = cod("function paroleBigliettoScambioP2P(s){")
+    prova("«I miei scambi»: «Invii» e «Hai inviato», e al tabacchino «Paghi»", [True, True, True, 0],
+          ["(s.chiuso ? 'Hai pagato ' : 'Paghi ') : (s.chiuso ? 'Hai inviato ' : 'Invii ')" in _pb,
+           "paroleBigliettoScambioP2P({" in cod("function rigaScambioP2P(o){"),
+           "paroleBigliettoScambioP2P({" in cod("function rigaScambioOnchainP2P(o){"),
+           cod("function rigaScambioP2P(o){").count("'inviando '")])
     i = mini.index('id="view-p2pinfo"')
     info = re.sub(r"<!--[\s\S]*?-->", "", mini[i:mini.index('id="view-p2pordine"', i)])
     prova("Info P2P: le frasi sulla propria meta' dicono «inviare»", [True, True, True],
@@ -82644,7 +82652,13 @@ def prove_p2p_motore():
             # (19 ott 2026, importo-copia) la cifra da pagare che si
             # tocca: il conto e il riquadro del PayCode la vestono, e
             # vive accanto a `copiaLink`, di la' dal confine
-            "function attrImportoP2P(euro, dentro){")) + "\n"
+            "function attrImportoP2P(euro, dentro){",
+            # IL BIGLIETTO DEI MIEI SCAMBI (3 dic 2026): la card di uno
+            # scambio si disegna con le tre pure del biglietto, che
+            # vivono accanto a quello del libro — di la' dal confine
+            "function paroleBigliettoScambioP2P(s){",
+            "function tintaBigliettoScambioP2P(tinta, tocca){",
+            "function bigliettoScambioP2P(b){")) + "\n"
     banco = r"""
 const fs = require('fs'), vm = require('vm');
 vm.runInThisContext(fs.readFileSync(process.argv[2], 'utf8'));
@@ -93480,44 +93494,36 @@ def prove_p2p_card_scambio():
     # teneva il posto a un anello di scadenza che qui non c'e' mai
     # stato.
     prova("...e con lui la testa a due colonne", False, "p2p-testa" in rs)
-    prova("le cinque righe stanno in quest'ordine", True,
-          rs.index("p2p-scambio-lato") < rs.index("p2p-scambio-euro")
-          < rs.index("premioMioP2P") < rs.index("p2p-scambio-stato")
-          < rs.index("p2p-paga"))
-    # ⚠️ IN TESTA VA QUEL CHE SI RICEVE, e non piu' sempre i sats (set
-    # 2026, ritocco di Andrea che rovescia le due righe): «Vuoi
-    # ricevere X» sopra e «pagando Y» sotto, la STESSA formula nei due
-    # versi — a cambiare e' la moneta. Prima, secondo il lato, in cima
-    # c'era una volta quel che entra e una volta quel che esce, e
-    # scorrendo la lista l'occhio doveva ricominciare da capo a ogni
-    # card.
-    # ⚠️ E IL LATO DECIDE SOLO IL POSTO: le due cifre si preparano
-    # PRIMA, ognuna con la sua classe, e il ternario le dispone. Se un
-    # domani qualcuno rimettesse la classe sulla RIGA invece che sulla
-    # moneta, il colore dei sats dipenderebbe dal lato.
-    # EMENDATA (26 set 2026, «PAGHI» DIVENTA «INVII», richiesta di
-    # Andrea): la propria meta' di uno scambio si INVIA all'altra persona;
-    # «pagare» resta alla garanzia, al PayCode e alla fee.
-    prova("in testa va quel che si riceve, e sotto quel che si invia",
-          True,
-          "'<div class=\"p2p-scambio-lato\">Vuoi ricevere '" in rs
-          # (19 nov 2026) anche la riga viva segue il tabacchino: «inviando»
-          # lo guarda il banco qui sotto, sul testo (`apertoVendo`)
-          and "(tab ? 'pagando ' : 'inviando ')" in rs
-          and "(ricevoSats ? cifraSats : cifraEuro)" in rs
-          and "(ricevoSats ? cifraEuro : cifraSats)" in rs)
+    # ⚠️ RIDISEGNATA (3 dic 2026, cantiere card-p2p-semplici, la «A»
+    # scelta da Andrea con le foto): la card e' il BIGLIETTO del libro.
+    # L'etichetta piccola, la cifra grande, «Invii Y», il premio, lo
+    # stato, i segni; nel cedolino i metodi e la ✕ / «Condividi». Le
+    # frasi stanno in `paroleBigliettoScambioP2P`, il disegno in
+    # `bigliettoScambioP2P`: le usano la card Lightning e quella on-chain.
+    _bs = pezzo_js(mini, "function bigliettoScambioP2P(b){", "\n}\n")
+    _pb = pezzo_js(mini, "function paroleBigliettoScambioP2P(s){", "\n}\n")
+    prova("i pezzi del biglietto stanno in quest'ordine", True,
+          _bs.index("p2p-bigl-eti") < _bs.index("p2p-sb-cifra") < _bs.index("p2p-sb-invii")
+          < _bs.index("(b.premio || '')") < _bs.index("(b.stato || '')") < _bs.index("(b.dopo || '')")
+          < _bs.index("p2p-bigl-giu") < _bs.index("(b.paga || '')"))
+    # IN TESTA VA QUEL CHE SI RICEVE (set 2026, ritocco di Andrea), la
+    # STESSA formula nei due versi: a cambiare e' la moneta. Fa eccezione
+    # chi fa pagare il suo ordine Amazon: in testa l'ordine, sotto i sats.
+    prova("in testa va quel che si riceve, e sotto quel che si invia", True,
+          "const grande = amazon || !s.ricevoSats ? {t: eur, sats: false} : {t: sat, sats: true};" in _pb
+          and "const parte = amazon || !s.ricevoSats ? {t: sat, sats: true} : {t: eur, sats: false};" in _pb
+          and "paroleBigliettoScambioP2P({tab: tab, ricevoSats: ricevoSats," in rs)
+    # ⚠️ ...E LA CLASSE STA SULLA MONETA, non sulla riga: verdi i sats che
+    # arrivano (in testa), rossi quelli che partono (sotto)
     prova("...e la classe sta sulla MONETA, non sulla riga", True,
-          "const cifraEuro = '<span class=\"p2p-euro\">" in rs
-          and "'<span class=\"p2p-sats ' + (ricevoSats ? 'riceve' : 'invia') + '\">' + esc(sats) + '</span>'" in rs)
-    # ⚠️ E SENZA CIFRA LA FRASE RESTA IN PIEDI: a cambio muto si legge
-    # «Vuoi ricevere sats» / «pagando sats», che e' la frase senza la
-    # cifra — un ripiego che non sembra un ripiego. Mai un numero
-    # inventato.
+          "? '<span class=\"p2p-sats ' + verso + '\">' + esc(x.t) + '</span>'" in _bs
+          and ": '<span class=\"p2p-euro\">' + esc(x.t) + '</span>';" in _bs
+          and "cifra(p.grande, 'riceve')" in _bs and "cifra(p.parte, 'invia')" in _bs)
+    # ⚠️ E SENZA CIFRA LA FRASE RESTA IN PIEDI: «Ricevi sats», mai un
+    # numero inventato; sull'annullato il «—» (27 set 2026)
     prova("...e senza cifra la frase regge lo stesso", True,
-          ": 'sats';" in rs)
-    # IL PUNTINO E' MORTO col terzo ridisegno: le due cifre non stanno
-    # piu' sulla stessa riga, quindi non c'e' piu' niente da separare —
-    # e la sua regola CSS se n'e' andata con lui (niente CSS orfano).
+          "const sat = s.sats || (s.annullato ? '—' : 'sats');" in _pb
+          and "const eur = s.euro || '—';" in _pb)
     prova("il puntino non c'e' piu', ne' in pagina ne' nel foglio",
           [False, False], ["p2p-sep" in rs, "p2p-sep" in mini])
     # ⚠️ I DUE VERBI DIVERSI SONO MORTI COL ROVESCIAMENTO, ed e' la
@@ -93538,8 +93544,8 @@ def prove_p2p_card_scambio():
     # si toglie — quindi il piede resta di UN pezzo, e senza nessuno dei
     # due continua a non scriversi.
     prova("il piede non si scrive quando non ha niente da dire", True,
-          "+ ((via || (typeof condividiCardP2P === 'function' && condividiCardP2P(o)))\n"
-          "        ? '<div class=\"p2p-meta\">' + (via || condividiCardP2P(o)) + '</div>' : '')"
+          "destra: (via || (typeof condividiCardP2P === 'function' && condividiCardP2P(o)))\n"
+          "      ? '<div class=\"p2p-meta\">' + (via || condividiCardP2P(o)) + '</div>' : ''});"
           in rs)
 
     # --- 2) UN POSTO SOLO PER I PEZZI CONDIVISI ----------------------
@@ -93643,35 +93649,19 @@ def prove_p2p_card_scambio():
           in pezzo_js(mini, "function contoDettP2P(o){", "\n}\n"))
 
     # --- 3) IL VESTITO ----------------------------------------------
-    prova("il CSS della card porta le sue tre classi", True,
-          ".p2p-scambio-lato{" in mini and ".p2p-scambio-euro{" in mini
-          and ".p2p-scambio-stato{" in mini)
-    # ⚠️ LA RIGA FLEX E' MORTA col terzo ridisegno, e con lei la sua
-    # regola: teneva l'euro e il premio (e poi i sats) sulla STESSA
-    # riga, e adesso le tre cifre stanno su tre righe. Questa
-    # sentinella e' ROVESCIATA — certifica che non ci sia —, che un
-    # selettore rimasto in giro da morto e' il precedente dello
-    # spaziatore.
+    # (3 dic 2026, IL BIGLIETTO) le due righe-frase sono uscite: il CSS
+    # della card e' il biglietto (`.p2p-sb`), e lo stato resta il riquadro
+    prova("il CSS della card porta il biglietto e il riquadro dello stato", [True, True, False, False],
+          [".p2p-ord.p2p-scambio.p2p-sb{" in mini, ".p2p-scambio-stato{" in mini,
+           ".p2p-scambio-lato{" in mini, ".p2p-scambio-euro{" in mini])
     prova("...e non e' rimasta la riga flex di ieri", False,
           "p2p-scambio-riga" in mini)
-    # LA CIFRA IN TESTA E' IN EVIDENZA, e da quando le righe si sono
-    # rovesciate non e' piu' sempre la stessa moneta: la regola nomina
-    # tutte e due, e la taglia resta UN GRADINO SOTTO al Baloo che le
-    # sta attorno — il mono a parita' di corpo pesa di piu'.
-    _ev = pezzo_js(mini, "  .p2p-scambio-lato .p2p-sats,\n"
-                         "  .p2p-scambio-lato .p2p-euro{", "}")
-    _lato = pezzo_js(mini, "  .p2p-scambio-lato{", "}")
-    prova("la cifra della prima riga e' in evidenza, ma sotto la frase",
-          True,
-          "font-size:16px" in _ev and "font-size:17px" in _lato)
-    # ...e la seconda riga e' la frase di servizio: muta fuori, col
-    # dato nell'inchiostro di casa e un gradino sotto alla prima.
-    _eu = pezzo_js(mini, "  .p2p-scambio-euro{", "}")
-    prova("...e la seconda riga resta la frase di servizio", True,
-          "color:var(--muted)" in _eu
-          and "font-size:15px" in pezzo_js(
-              mini, "  .p2p-scambio-euro .p2p-euro,\n"
-                    "  .p2p-scambio-euro .p2p-sats{", "}"))
+    # LA CIFRA IN TESTA E' IN EVIDENZA, la riga «Invii» e' di servizio:
+    # muta, col dato nell'inchiostro di casa
+    _sbc = pezzo_js(mini, "  body .p2p-ord.p2p-sb .p2p-sb-cifra .p2p-sats,.p2p-sb .p2p-sb-cifra .p2p-euro{", "}")
+    _sbi = pezzo_js(mini, "  .p2p-sb .p2p-sb-invii{", "}")
+    prova("la cifra grande e' in evidenza, la riga «Invii» e' di servizio", [True, True],
+          ["font-size:26px" in _sbc, "color:var(--muted)" in _sbi])
     # LO STATO E' UN RIQUADRO CONTORNATO (richiesta di Andrea): il
     # contorno e' quello del conto del dettaglio, mai una tinta nuova.
     # ⚠️ IL RAGGIO invece e' quello della scatola qui sotto
@@ -93818,6 +93808,10 @@ def prove_p2p_card_scambio():
         # le tre di «✋ Aspetta» (24 set 2026): la casella dello stato le chiama
         "function attesaAltraParteP2P(o){", "function pillolaAttesaP2P(o){",
         "function rigaAttesaP2P(o){",
+        # (3 dic 2026) la card e' il biglietto: le parole, il colore del
+        # riquadro e il disegno
+        "function paroleBigliettoScambioP2P(s){", "function tintaBigliettoScambioP2P(tinta, tocca){",
+        "function bigliettoScambioP2P(b){",
         "function rigaScambioP2P(o){")]
     banco = "\n".join(pezzi) + r"""
 /* il cambio e la commissione sono le SOLE cose di cartone */
@@ -93952,6 +93946,11 @@ out.tinteRecapito = [
   tintaStatoP2P({lato: 'compro', stato: 'attivo'}),
   tintaStatoP2P({lato: 'compro', stato: 'attivo', campiLoro: {euro: {id: 'r', testo: 'x'}}}),
   tintaStatoP2P({lato: 'vendo', stato: 'attivo', peer: 'p'})];
+/* (3 dic 2026) il colore del riquadro SULLA CARD: arancio col filo a chi
+   tocca, verde, rosso e grigio dei finali e della disputa, il resto spento */
+out.tintaCard = [[' badge locked', true], [' badge confirmed', false], [' badge locked', false],
+                 [' badge shipped', false], [' badge released', false], [' badge dispute', false],
+                 [' badge annullato', false], ['', false]].map(([t, c]) => tintaBigliettoScambioP2P(t, c));
 out.cardPubblicato = rigaScambioP2P(riga({stato: 'pubblicato'}));
 out.cardAttivo = rigaScambioP2P(riga({lato: 'vendo', stato: 'attivo'}));
 out.cardConcluso = rigaScambioP2P(riga({stato: 'concluso'}));
@@ -94041,67 +94040,31 @@ console.log(JSON.stringify(out));
     # e a cambiare col lato e' la MONETA — i sats a chi compra, gli
     # euro a chi vende. E' il caso che prova il rovesciamento: le due
     # card mettono in cima due monete diverse e la stessa frase.
+    # (3 dic 2026, IL BIGLIETTO) «Vuoi ricevere X» e' diventato l'etichetta
+    # «Ricevi» con X grande, «inviando Y» e' «Invii Y»; gli euro senza «,00»
     prova("in testa va quel che si riceve: i sats a chi compra",
-          [True, True],
-          ['Vuoi ricevere <span class="p2p-sats riceve">' in o["compro"],
-           'inviando <span class="p2p-euro">5,00 €</span>' in o["compro"]])
+          [True, True, True],
+          ['<div class="p2p-bigl-eti">Ricevi</div>' in o["compro"],
+           '<span class="p2p-sb-cifra"><span class="p2p-sats riceve">' in o["compro"],
+           'Invii <span class="p2p-euro">5 €</span>' in o["compro"]])
     prova("...e gli euro a chi vende", [True, True],
-          ['Vuoi ricevere <span class="p2p-euro">5,00 €</span>' in o["vendo"],
-           'inviando <span class="p2p-sats invia">' in o["vendo"]])
+          ['<span class="p2p-sb-cifra"><span class="p2p-euro">5 €</span>' in o["vendo"],
+           'Invii <span class="p2p-sats invia">' in o["vendo"]])
     # ...e le stesure vecchie non sono rimaste da nessuna parte
     prova("...e le frasi dei due giri prima se ne sono andate",
           [False, False, False, False],
           ["Stai comprando" in o["compro"], "Stai vendendo" in o["vendo"],
            "Vuoi comprare" in o["compro"], "per ricevere" in o["vendo"]])
 
-    # ══ LA FRECCETTA CHE DICE «SI ENTRA» (set 2026, richiesta di
-    # Andrea) ══ La card e' `role="button"` da sempre, ma niente lo
-    # faceva VEDERE: in un elenco dove ogni riga porta riquadri e
-    # scatole, il tocco si scopriva provando. E' il › di casa —
-    # quello della riga della classifica — e non un glifo nuovo.
-    prova("ogni card porta la sua freccetta, una sola",
-          [1, 1, 1], [o["compro"].count('class="p2p-fr"'),
-                      o["vendo"].count('class="p2p-fr"'),
-                      o["finale"].count('class="p2p-fr"')])
-    # ⚠️ ULTIMA nel markup: le righe della card sono blocchi a tutta
-    # larghezza, quindi in fila finirebbe SOTTO di loro — e' il CSS a
-    # portarla al fianco. Si guarda che stia dopo tutto il resto.
-    prova("...e sta in fondo, dopo la ✕ degli stati finali", True,
-          o["finale"].rstrip().endswith(
-              '<span class="p2p-fr" aria-hidden="true">›</span></div>')
-          and o["finale"].index("p2p-x") < o["finale"].index("p2p-fr"))
-    # ⚠️ E' UN SEGNO, NON UNA PAROLA: che si entri lo dice gia' il
-    # `role="button"`, e farla leggere a voce aggiungerebbe rumore —
-    # la stessa regola della manina di «tocca a te».
-    prova("...e non si fa leggere a voce", True,
-          '<span class="p2p-fr" aria-hidden="true">›</span>' in o["compro"])
-    # ⚠️ IL GLIFO E IL VESTITO SONO QUELLI DI CASA, e si confrontano
-    # con la sorella invece di ribatterne i valori: `.cl-fr` e' la
-    # freccetta della classifica, e se un domani la si ritocca la' e
-    # non qui questa prova lo dice.
-    _fr = pezzo_js(mini, "  .p2p-scambio .p2p-fr{", "}")
-    _cl = pezzo_js(mini, "  .cl-fr{", "}")
-    prova("la freccetta veste come quella della classifica", True,
-          "color:var(--muted)" in _fr and "color:var(--muted)" in _cl
-          and "font-size:20px" in _fr and "font-size:20px" in _cl
-          and "line-height:1" in _fr)
-    # ⚠️ ANCORATA, e il posto glielo fa la CARD: senza il padding
-    # destro si siederebbe sopra il bordo del riquadro dello stato e
-    # della scatola del metodo, che sono larghi quanto il contenuto.
-    # MISURATO a 375 e a 320 (le due larghezze di casa): la freccetta
-    # sta a 11px dal bordo della card e ha 14px d'aria dalla prima
-    # riga e dal riquadro dello stato; la ✕ degli stati finali si
-    # sposta con lei e resta a 31px dal bordo, con almeno 27px di
-    # vuoto fra le due.
-    prova("...e sta ancorata a meta' altezza, col posto che le fa la card",
-          True,
-          "position:absolute" in _fr and "right:10px" in _fr
-          and "top:50%" in _fr and "translateY(-50%)" in _fr
-          and ".p2p-ord.p2p-scambio{padding-right:30px}" in mini)
-    # ...e l'ancora regge solo se la card e' un riferimento: `.p2p-ord`
-    # ce l'ha gia' per l'anello del libro, e questa ci si appoggia
-    prova("...e la card resta il riferimento dell'ancora", True,
-          "position:relative" in pezzo_js(mini, ".p2p-ord{", "}"))
+    # ══ LA FRECCETTA CHE DICE «SI ENTRA» (set 2026) E' USCITA (3 dic
+    # 2026, la «A» del biglietto scelta da Andrea): il biglietto intero
+    # si tocca, come nel libro; con lei se ne vanno la sua regola e il
+    # corridoio di 30px che la card le teneva (niente CSS orfano) ══
+    prova("la freccetta non c'e' piu', ne' in pagina ne' nel foglio", [0, 0, False, False],
+          [o["compro"].count('p2p-fr"'), o["finale"].count('p2p-fr"'),
+           ".p2p-scambio .p2p-fr{" in mini, ".p2p-ord.p2p-scambio{padding-right:30px}" in mini])
+    prova("...e la card resta un bottone che si tocca", True,
+          'role="button" tabindex="0"' in o["compro"])
     # ⚠️ E LA TAGLIA VA COL POSTO, IL COLORE CON LA MONETA: le due
     # classi restano attaccate ai sats e agli euro dovunque cadano —
     # cosi' il mono e il colore della cifra non dipendono dal lato — e
@@ -94109,19 +94072,21 @@ console.log(JSON.stringify(out));
     # prova pretende che ognuna nomini TUTTE E DUE le monete: con una
     # sola, la cifra che cambia riga si rimpicciolisce o si ingrandisce
     # secondo il lato.
+    # (3 dic 2026, IL BIGLIETTO) le taglie stanno nel biglietto: la cifra
+    # grande e la riga «Invii», ognuna per le due monete
     prova("la taglia va col posto e nomina le due monete", [True, True],
-          [".p2p-scambio-lato .p2p-sats,\n  .p2p-scambio-lato "
-           ".p2p-euro{font-size:16px}" in mini,
-           ".p2p-scambio-euro .p2p-euro,\n  .p2p-scambio-euro "
-           ".p2p-sats{font-size:15px}" in mini])
+          ["body .p2p-ord.p2p-sb .p2p-sb-cifra .p2p-sats,.p2p-sb .p2p-sb-cifra .p2p-euro{" in mini,
+           "body .p2p-ord.p2p-sb .p2p-sb-invii .p2p-sats,.p2p-sb .p2p-sb-invii .p2p-euro{" in mini])
     prova("...e la terza lo stato, nel suo riquadro", True,
           '<div class="p2p-scambio-stato"><span>Ordine pubblicato</span></div>'
           in o["compro"])
     prova("...e la quarta il metodo", True,
           '<div class="p2p-box p2p-paga" title="SEPA">💳 SEPA</div>'
           in o["compro"])
-    prova("l'intervallo porta i due capi in euro, a parole", [True, False],
-          ["da\u00a050,00 a\u00a0100,00 €" in o["range"], "–" in o["range"]])
+    # a intervallo, come nel libro: «da 50 a 100 €» e i sats senza numero
+    prova("l'intervallo porta i due capi in euro, a parole, senza «,00»", [True, False, True],
+          ["da\u00a050 a\u00a0100 €" in o["range"], "–" in o["range"],
+           '"p2p-sats riceve">sats</span>' in o["range"]])
 
     # ⚠️ IL NUMERO E' SENZA SEGNO (20 ott 2026, «percento-senza-segno»):
     # il verso lo dicono le parole e la tinta, e il rovesciamento e' lo
@@ -94204,26 +94169,23 @@ console.log(JSON.stringify(out));
     def _senza_title(h):
         return re.sub(r'title="[^"]*"', '', h)
     marchio = _senza_title(o["marchio"])
+    # (3 dic 2026, IL BIGLIETTO) Barattozon e' la carta blu col marchio in
+    # alto a destra, come nel libro: la scatola dell'insegna nel cedolino
+    # non lo ripete piu'
     prova("il tabacchino si veste da Barattozon anche nei miei scambi",
-          True, "/assets/barattozon.webp" in marchio
-          and "p2p-paga-marchio" in marchio)
-    prova("...e nella scatola non finiscono ne' la parola ne' l'importo",
+          [True, True, False], ['class="p2p-bigl-logo" src="/assets/barattozon.webp"' in marchio,
+                                " p2p-bigl-bz" in marchio, "p2p-paga-marchio" in marchio])
+    prova("...e sulla card non finiscono ne' la parola ne' l'importo",
           [False, False, False],
           ["Contanti al tabacchino" in marchio, "23.47" in marchio,
            chr(0x1F4B3) in marchio])
-    prova("...ma il title resta il testo del tag, importo compreso", True,
-          'title="Contanti al tabacchino 23.47"' in o["marchio"])
     prova("...e vale anche quando e' la SCELTA di chi ha preso", True,
           "/assets/barattozon.webp" in _senza_title(o["marchioScelto"])
           and "SEPA" not in _senza_title(o["marchioScelto"]))
-    # ⚠️ CON UN NOME ANCORA DENTRO L'INSEGNA NON SI ACCENDE: la scatola
-    # resta quella di sempre, l'emoji intesta il nome scritto e il
-    # marchio gli sta accanto. Oggi il tabacchino e' esclusivo
-    # nell'ordine, ma la card risponde al CASO e non alla regola di
-    # adesso, che sta scritta altrove e puo' cambiare senza passare di
-    # qua.
+    # ⚠️ CON UN NOME ANCORA DENTRO la scatola resta quella di sempre,
+    # l'emoji intesta il nome scritto e il marchio gli sta accanto
     misto = _senza_title(o["marchioMisto"])
-    prova("...e con un metodo scritto accanto l'insegna non si accende",
+    prova("...e con un metodo scritto accanto la scatola resta, senza insegna",
           [True, True, False],
           ["SEPA" in misto, chr(0x1F4B3) in misto,
            "p2p-paga-marchio" in misto])
@@ -94243,23 +94205,18 @@ console.log(JSON.stringify(out));
     # piu': fondo grigio come la «SEPA» della card accanto, e il marchio
     # dal filtro. Il giudice e' `P2P_FINALI`, quindi `rifiutato` — che
     # per le PAROLE non e' «annullato» — qui si spegne con gli altri due.
-    prova("sugli scambi finiti l'insegna di Barattozon si spegne",
-          {"concluso": True, "annullato": True, "rifiutato": True},
-          {k: "p2p-paga-spenta" in o["marchioStati"][k]
+    # (3 dic 2026, IL BIGLIETTO) l'insegna nel cedolino non c'e' piu': lo
+    # scambio finito lo dicono la carta spenta dell'annullato e il verde
+    # del concluso nel riquadro
+    prova("sugli scambi finiti l'insegna non c'e' da spegnere; l'annullato e il mai preso sono spenti",
+          {"concluso": False, "annullato": True, "rifiutato": True},
+          {k: " spenta" in o["marchioStati"][k] and "p2p-paga-marchio" not in o["marchioStati"][k]
            for k in ("concluso", "annullato", "rifiutato")})
-    prova("...e su quelli in corso resta accesa",
+    prova("...e su quelli in corso la carta resta accesa",
           {"attesa_mia_hold": False, "attivo": False, "in_disputa": False},
-          {k: "p2p-paga-spenta" in o["marchioStati"][k]
+          {k: " spenta" in o["marchioStati"][k]
            for k in ("attesa_mia_hold", "attivo", "in_disputa")})
-    # ⚠️ IL NOME SI AGGIUNGE, non prende il posto di quello di prima: a
-    # togliere il navy e a rovesciare il marchio e' il CSS, che li cerca
-    # tutt'e due.
-    prova("...e spenta e' sempre la scatola del marchio, non un'altra",
-          True,
-          "p2p-paga-marchio p2p-paga-spenta" in o["marchioStati"]["concluso"])
-    # LA SCATOLA SCRITTA NON HA NIENTE DA SPEGNERE: «SEPA» e' gia' grigia
-    # da viva, e appenderle il nome direbbe che li' dentro cambia qualcosa.
-    prova("...mentre la scatola scritta non lo prende, nemmeno da conclusa",
+    prova("...mentre la scatola scritta non prende mai la spenta",
           False, "p2p-paga-spenta" in o["conclusoVendo"])
 
     # QUEL CHE E' FATTO SI DICE AL PASSATO (22 set 2026, richiesta di
@@ -94276,62 +94233,52 @@ console.log(JSON.stringify(out));
     # chiesto («coniugata come cosa fatta»).
     def _parole(h):
         return re.sub(r"\s+", " ", re.sub(r"<[^>]*>", " ", h)).strip()
-    prova("chi ha VENDUTO sats: «Hai ricevuto <euro> inviando <sats>»",
-          [True, True, False],
-          ['Hai ricevuto <span class="p2p-euro">5,00 €</span>'
-           in o["conclusoVendo"],
-           'inviando <span class="p2p-sats invia">' in o["conclusoVendo"],
-           "Vuoi ricevere" in o["conclusoVendo"]])
+    # (3 dic 2026, IL BIGLIETTO, parole approvate da Andrea) l'etichetta
+    # «Hai ricevuto» sopra la cifra grande, «Hai inviato Y» sotto; chi ha
+    # pagato un PayCode «Hai pagato Y al tabacchino»; Barattozon «Amazon da
+    # pagare» / «Amazon pagato» con l'ordine grande e «Invii … sats»
+    E = '<div class="p2p-bigl-eti">'
+    prova("chi ha VENDUTO sats: «Hai ricevuto <euro>», «Hai inviato <sats>»",
+          [True, True, True, False],
+          [E + 'Hai ricevuto<span class="p2p-scambio-chiuso">' in o["conclusoVendo"],
+           '<span class="p2p-sb-cifra"><span class="p2p-euro">5 €</span>' in o["conclusoVendo"],
+           'Hai inviato <span class="p2p-sats invia">' in o["conclusoVendo"],
+           "Ricevi" in _parole(o["conclusoVendo"])])
     prova("chi ha COMPRATO sats: le due cifre si scambiano di posto",
           [True, True],
-          ['Hai ricevuto <span class="p2p-sats riceve">' in o["conclusoCompro"],
-           'inviando <span class="p2p-euro">5,00 €</span>'
-           in o["conclusoCompro"]])
-    # ⚠️ IL TABACCHINO E' L'UNICO METODO IN CUI LE DUE PARTI FANNO COSE
-    # DIVERSE: chi paga il PayCode alla cassa, e chi si vede pagare la
-    # spesa su Amazon. Due frasi, non una con un pezzo appiccicato.
+          ['<span class="p2p-sb-cifra"><span class="p2p-sats riceve">' in o["conclusoCompro"],
+           'Hai inviato <span class="p2p-euro">5 €</span>' in o["conclusoCompro"]])
     prova("col tabacchino, chi ha pagato il PayCode dice dove", True,
-          'Hai ricevuto <span class="p2p-sats riceve">' in o["conclusoTabCompro"]
-          and re.search(r'pagando <span class="p2p-euro">[^<]*</span>'
-                        r' al tabacchino</div>',
+          '<span class="p2p-sb-cifra"><span class="p2p-sats riceve">' in o["conclusoTabCompro"]
+          and re.search(r'Hai pagato <span class="p2p-euro">[^<]*</span> al tabacchino</span>',
                         o["conclusoTabCompro"]) is not None)
-    # ⚠️ ACCORCIATA la notte stessa (ritocco di Andrea): «Il tuo ordine
-    # Amazon da X e' stato pagato con Y» e' diventato «Amazon pagato: X
-    # per Y» — stessa struttura delle altre tre, due parole invece di
-    # nove. La sentinella guarda anche che la frase lunga non resti in
-    # giro: mezza riga vecchia in un ramo e' il modo in cui due card
-    # dicono la stessa cosa in due lingue.
-    # BARATTOZON PRIMA DELLA FINE (19 nov 2026, Andrea: «Non ricevo euro
-    # ma mi pagano l'ordine»): le stesse parole del concluso
-    prova("Barattozon aperto, chi fa pagare il suo ordine: «Amazon da pagare: X» / «per Y», "
-          "niente «Vuoi ricevere» ne' «inviando»",
-          [True, True, False, False],
-          ['Amazon da pagare: <span class="p2p-euro">5,00 €</span>' in o["apertoTabVendo"],
-           'per <span class="p2p-sats invia">' in o["apertoTabVendo"],
-           "Vuoi ricevere" in o["apertoTabVendo"], "inviando" in o["apertoTabVendo"]])
+    prova("Barattozon aperto, chi fa pagare il suo ordine: «Amazon da pagare» X / «Invii» Y",
+          [True, True, True, False],
+          [E + 'Amazon da pagare</div>' in o["apertoTabVendo"],
+           '<span class="p2p-sb-cifra"><span class="p2p-euro">5 €</span>' in o["apertoTabVendo"],
+           'Invii <span class="p2p-sats invia">' in o["apertoTabVendo"], "Ricevi" in o["apertoTabVendo"]])
     # (20 nov 2026, Andrea: «siccome ha pagato non deve dire Amazon da
     # pagare ma Amazon pagato») da «Euro inviati» in poi, al passato
-    prova("...e da «Euro inviati» la sua card dice «Amazon pagato: X» / «per Y»",
-          [True, True, False],
-          ['Amazon pagato: <span class="p2p-euro">5,00 €</span>' in o["euroInviatiTabVendo"],
-           'per <span class="p2p-sats invia">' in o["euroInviatiTabVendo"],
-           "da pagare" in o["euroInviatiTabVendo"]])
-    prova("...chi paga il PayCode: «Vuoi ricevere … sats» / «pagando … al tabacchino»",
-          [True, True],
-          ['Vuoi ricevere <span class="p2p-sats riceve">' in o["apertoTabCompro"],
-           re.search(r'pagando <span class="p2p-euro">[^<]*</span> al tabacchino</div>',
-                     o["apertoTabCompro"]) is not None])
-    prova("...annullato: «Amazon X · per Y», non «Invia … · Ricevi …»",
+    prova("...e da «Euro inviati» la sua card dice «Amazon pagato»",
           [True, False],
-          ['Amazon <span class="p2p-euro">5,00 €</span> · per <span class="p2p-sats invia">'
-           in o["annullatoTabVendo"], "Ricevi" in o["annullatoTabVendo"]])
-    prova("...e senza Barattozon resta «Vuoi ricevere … inviando …»", [True, True],
-          ['Vuoi ricevere <span class="p2p-euro">5,00 €</span>' in o["apertoVendo"],
-           'inviando <span class="p2p-sats invia">' in o["apertoVendo"]])
+          [E + 'Amazon pagato</div>' in o["euroInviatiTabVendo"],
+           "da pagare" in o["euroInviatiTabVendo"]])
+    prova("...chi paga il PayCode: «Ricevi» … sats / «Paghi … al tabacchino»",
+          [True, True],
+          ['<span class="p2p-sb-cifra"><span class="p2p-sats riceve">' in o["apertoTabCompro"],
+           re.search(r'Paghi <span class="p2p-euro">[^<]*</span> al tabacchino</span>',
+                     o["apertoTabCompro"]) is not None])
+    prova("...annullato: l'ordine grande, «Invii» i sats, e niente «Ricevi»",
+          [True, True, False],
+          [E + 'Annullato<span class="p2p-scambio-chiuso">' in o["annullatoTabVendo"],
+           'Invii <span class="p2p-sats invia">' in o["annullatoTabVendo"],
+           "Ricevi" in o["annullatoTabVendo"]])
+    prova("...e senza Barattozon resta «Ricevi» … / «Invii» …", [True, True],
+          ['<span class="p2p-sb-cifra"><span class="p2p-euro">5 €</span>' in o["apertoVendo"],
+           'Invii <span class="p2p-sats invia">' in o["apertoVendo"]])
     prova("...e chi l'ha fatto pagare lo dice in due parole", True,
-          'Amazon pagato: <span class="p2p-euro">5,00 €</span>'
-          in o["conclusoTabVendo"]
-          and 'per <span class="p2p-sats invia">' in o["conclusoTabVendo"])
+          E + 'Amazon pagato<span class="p2p-scambio-chiuso">' in o["conclusoTabVendo"]
+          and 'Hai inviato <span class="p2p-sats invia">' in o["conclusoTabVendo"])
     # ⚠️ E I COMMENTI SI TOLGONO PRIMA DI GUARDARE: il verbale accanto
     # alla frase nuova NOMINA quella vecchia per dire cos'era, e una
     # spia sul testo nudo sarebbe rossa per colpa della spiegazione
@@ -94347,28 +94294,29 @@ console.log(JSON.stringify(out));
     # 27 SET 2026, richiesta di Andrea: la card annullata porta le cifre
     # che l'ordine aveva, «Invia … · Ricevi …» nel verso del lato, sotto
     # «Annullato il …»; una cifra che non si sa e' «—»
+    # (3 dic 2026, IL BIGLIETTO) «Annullato» nell'etichetta con la data a
+    # destra, la cifra che sarebbe arrivata grande e «Invii» sotto
     prova("l'annullato dice quando, e poi le sue cifre", True,
-          _parole(o["annullatoData"]).startswith("Annullato il ")
-          and "Invia 5,00 € · Ricevi " in _parole(o["annullatoData"])
-          and "p2p-scambio-cifre" in o["annullatoData"])
+          _parole(o["annullatoData"]).startswith("Annullato " + o["dataOggi"])
+          and "Invii 5 €" in _parole(o["annullatoData"]))
     prova("...e senza la cifra in euro si dice «—», mai «0,00 €»", [True, False],
-          ["Invia — · Ricevi —" in _parole(o["annullatoSenzaEuro"]),
+          ["— Invii —" in _parole(o["annullatoSenzaEuro"]),
            "0,00" in o["annullatoSenzaEuro"]])
     # chi vende INVIA i sats (fissati, piu' la sua meta' di fee: il ≈)
     # e RICEVE l'euro
     _pf = _parole(o["annullatoFisso"])
     prova("...coi sats fissati nel verso di chi vende", True,
-          bool(re.search(r"Invia ≈? ?[0-9][0-9.  ]* sats · Ricevi 20,00 €", _pf)))
+          bool(re.search(r"20 € Invii ≈? ?[0-9][0-9.  ]* sats", _pf)))
     prova("...e la card annullata e' spenta, come il mai preso", [True, True, False],
-          ["p2p-scambio tinta tono-annullato spenta" in o["annullatoData"],
+          [" tinta tono-annullato spenta" in o["annullatoData"],
            " spenta" in o["rifiutato"], " spenta" in o["vivoResta"]])
     prova("...e senza una data si ferma alla parola", True,
           _parole(o["annullatoSenzaData"]).startswith("Annullato ")
-          and "Annullato il" not in o["annullatoSenzaData"])
-    # LA DATA NELL'ANGOLO STA SOLO SULLE CONCLUSE: sull'annullato e'
-    # gia' nella frase, e sulle vive non c'e' niente da datare.
-    prova("la data nell'angolo e' delle sole concluse",
-          [True, False, False],
+          and "p2p-scambio-chiuso" not in o["annullatoSenzaData"])
+    # LA DATA STA NELL'ETICHETTA delle concluse e delle annullate (3 dic
+    # 2026: «ANNULLATO» con la data a destra); sulle vive non c'e' niente
+    prova("la data e' delle concluse e delle annullate, non delle vive",
+          [True, True, False],
           ["p2p-scambio-chiuso" in o["conclusoVendo"],
            "p2p-scambio-chiuso" in o["annullatoData"],
            "p2p-scambio-chiuso" in o["vivoResta"]])
@@ -94378,17 +94326,18 @@ console.log(JSON.stringify(out));
     # ⚠️ `rifiutato` NON E' «annullato»: il suo stato dice «Ordine non
     # preso», cioe' lo scambio non e' mai cominciato.
     prova("l'ordine non preso resta com'era, che «annullato» sarebbe falso",
-          True, "Vuoi ricevere" in o["rifiutato"]
+          True, '<div class="p2p-bigl-eti">Ricevi</div>' in o["rifiutato"]
           and "Annullato" not in o["rifiutato"])
     prova("e le card vive non cambiano di una parola", True,
-          "Vuoi ricevere" in o["vivoResta"]
+          '<div class="p2p-bigl-eti">Ricevi</div>' in o["vivoResta"]
           and "Hai ricevuto" not in o["vivoResta"])
 
     # ⚠️ «TOCCA A TE» STA DENTRO LA CASELLA, accanto allo stato: la
     # casella e' gia' tinta dal gesto da fare (arancio), e il gesto e'
     # la cosa che deve vedersi per prima.
     prova("«tocca a te» sta dentro la casella dello stato", True,
-          'class="p2p-scambio-stato badge locked"><span>Dove vuoi i sats?'
+          # (3 dic 2026) e col filo arancio che la accende (`p2p-sb-tocca`)
+          'class="p2p-scambio-stato badge locked p2p-sb-tocca"><span>Dove vuoi i sats?'
           '</span><span class="p2p-tocca">' in o["tocca"]
           and "order-x" not in o["tocca"])
     prova("...e non e' rimasto un secondo posto dove dirlo", 1,
@@ -94443,10 +94392,11 @@ console.log(JSON.stringify(out));
            "–" in o["satsRange"]])
     # ⚠️ A CAMBIO MUTO NESSUN NUMERO, mai uno inventato — e la card
     # resta in piedi lo stesso, con l'euro e il premio.
+    # (3 dic 2026, IL BIGLIETTO) la cifra grande dice la parola «sats»
     prova("a cambio muto niente cifra, e la card regge", True,
           o["satsMuti"] == ""
-          and "p2p-sats" not in o["cardMuta"]
-          and "5,00 €" in o["cardMuta"])
+          and '<span class="p2p-sats riceve">sats</span>' in o["cardMuta"]
+          and "5 €" in o["cardMuta"])
 
     # --- 6) IL RIQUADRO DI STATO SI TINGE ---------------------------
     # ⚠️ LA MAPPA E' ESAUSTIVA: ogni stato che la macchina sa produrre
@@ -94489,9 +94439,17 @@ console.log(JSON.stringify(out));
     # registro della FIDUCIA e non se lo prende nessun altro stato.
     prova("...e il verde solo di quel che e' finito bene", ["concluso"],
           sorted(s for s, c in o["tinte"].items() if c == " badge released"))
+    prova("sulla card: arancio col filo solo a chi tocca, poi verde, rosso, grigio; il resto spento",
+          [" badge locked p2p-sb-tocca", "", "", "", " badge released", " badge dispute",
+           " badge annullato", ""], o["tintaCard"])
     prova("il riquadro porta la classe in pagina", [True, True, True, True],
           ['<div class="p2p-scambio-stato">' in o["cardPubblicato"],
-           '<div class="p2p-scambio-stato badge locked">' in o["cardAttivo"],
+           # (3 dic 2026, Andrea: «quando deve aspettare il colore e'
+           # spento, quando tocca a lui arancio») sulla CARD l'arancio
+           # sta solo dove c'e' un gesto, col filo; chi aspetta e' spento
+           # — la tavolozza intera resta alla pagina (`o["tinte"]`)
+           '<div class="p2p-scambio-stato badge locked p2p-sb-tocca">' in o["cardAttivo"]
+           or ('<div class="p2p-scambio-stato">' in o["cardAttivo"] and "tocca a te" not in o["cardAttivo"]),
            '<div class="p2p-scambio-stato badge released">' in o["cardConcluso"],
            '<div class="p2p-scambio-stato badge dispute">' in o["cardDisputa"]])
     # e la GEOMETRIA si rimette a posto: la' sono pillole da 11px, qui
@@ -96621,13 +96579,16 @@ def prove_card_tinte_stato():
     riga = pezzo_js(mini, "function rigaScambioP2P(o){", "\n}\n")
     # EMENDATA (27 set 2026): dopo il tono viene `spenta`, lo stesso
     # grigio dentro ogni card annullata
+    # (3 dic 2026, IL BIGLIETTO) la classe di sempre la scrive il biglietto,
+    # la tinta gliela passa la riga
     prova("la card lo indossa accanto alla classe di sempre", True,
-          """'<div class="p2p-ord p2p-scambio' + tonoCardP2P(o) + (spenta ? ' spenta' : '')"""
-          in riga)
+          "cls: tonoCardP2P(o) + (spenta ? ' spenta' : '')" in riga
+          and "'<div class=\"p2p-ord p2p-scambio p2p-bigl p2p-sb' + (b.cls || '')" in mini)
     # IL COLORE NON E' L'UNICO SEGNO (richiesta di Andrea): la parola
     # dello stato resta nel riquadro, per chi i colori non li distingue
+    # (3 dic 2026) sulla card il riquadro passa da `tintaBigliettoScambioP2P`
     prova("il colore non e' l'unico segno: la parola dello stato resta", True,
-          """'<div class="p2p-scambio-stato' + tintaStatoP2P(o) + '">'"""
+          """'<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tintaStatoP2P(o), !!agire) + '">'"""
           in riga and "+ '<span>' + esc(st.t) + '</span>'" in riga)
 
     # --- 2) IL CSS: sei toni, due percentuali, un @supports ---------
@@ -96774,9 +96735,11 @@ def prove_card_tinte_stato():
     # verde da testo a riceverli, il rosso del P2P a mandarli, scuriti
     # sulla card tinta, grigi sulla card spenta, arancio senza verso
     _rs = pezzo_js(mini, "function rigaScambioP2P(o){", chr(10) + "}" + chr(10))
+    # (3 dic 2026, IL BIGLIETTO) il verso lo mette il biglietto: «riceve»
+    # alla cifra grande, «invia» a quella che parte
     prova("la cifra dei sats della card porta il suo verso", True,
-          "'<span class=\"p2p-sats ' + (ricevoSats ? 'riceve' : 'invia') + '\">' + esc(sats) + '</span>'"
-          in _rs and "const ricevoSats = l.lato === 'sell';" in _rs)
+          "cifra(p.grande, 'riceve')" in mini and "cifra(p.parte, 'invia')" in mini
+          and "const ricevoSats = l.lato === 'sell';" in _rs)
     _reg_v, _sq_v = _regole_css(css)
     def _cifra(classi_card, verso):
         cat = [{"tag": "html", "attr": {}, "classi": set()},
@@ -96803,8 +96766,7 @@ def prove_card_tinte_stato():
     # veste piu' niente. Questa riga lega le due cose: i testi misurati
     # sono quelli che le regole mettono davvero nella card.
     prova("...e i token misurati sono quelli che vestono la card", True,
-          ".p2p-scambio .p2p-box,\n  .p2p-scambio .p2p-badge,\n"
-          "  .p2p-scambio .p2p-scambio-euro{color:var(--ink-soft)}" in css
+          ".p2p-scambio .p2p-box,\n  .p2p-scambio .p2p-badge{color:var(--ink-soft)}" in css
           and ".p2p-scambio .p2p-badge .p2p-affare{color:var(--trust-text)}"
           in css
           and ".p2p-sats{font-family:'JetBrains Mono',monospace;"
@@ -156029,7 +155991,9 @@ def prove_dopo_gesto_p2p():
     rs = fn("function rigaScambioP2P(o){")
     prova("la card del gesto appena fatto si accende, e un ridisegno la riprende da dov'era", True,
           "const acceso = typeof evidenzaCardP2P === 'function' ? evidenzaCardP2P(o.id) : 0;" in rs
-          and "(acceso ? ' appena-fatto\" style=\"--fatto-da:-' + acceso + 'ms' : '')" in rs)
+          # (3 dic 2026, IL BIGLIETTO) la classe e lo stile vanno al biglietto
+          and "(acceso ? ' appena-fatto' : '')" in rs
+          and "(acceso ? ' style=\"--fatto-da:-' + acceso + 'ms\"' : '')" in rs)
     i_css = mini.index("@keyframes p2pAppenaFatto")
     css = mini[i_css:mini.index("}\n  }", i_css) + 1]
     prova("...l'alone e' un contorno (il fondo e' della tinta dello stato), e a effetti ridotti sta fermo", True,
@@ -218993,7 +218957,8 @@ console.log(JSON.stringify(out));
     prova("...e la card on-chain la scrive sotto le cifre e sopra lo stato, come "
           "quella di Lightning",
           True, "premioOcMioP2P(o)" in rs
-          and rs.index("+ righe") < rs.index("premioOcMioP2P(o)") < rs.index("p2p-scambio-stato"))
+          # (3 dic 2026, IL BIGLIETTO) le parole, poi il premio, poi lo stato
+          and rs.index("paroleBigliettoScambioP2P({") < rs.index("premioOcMioP2P(o)") < rs.index("p2p-scambio-stato"))
 
 
 def prove_premio_conto_onchain():
@@ -230650,10 +230615,11 @@ console.log(JSON.stringify({L, C}));
     prova("le due card la mettono SUBITO sotto la casella dello stato; il battito di casa la "
           "fa scendere (dall'unico interval) e la toglie allo zero",
           [True, True, True, True],
-          ["rigaAttesaP2P(o) + '</div>'\n    /* IL TEMPO DEL MIO PASSO" in card
-           and "rigaTempoCardP2P(o) : '')" in card,
-           "'</span>' : '') + '</div>'\n    /* il tempo del mio passo" in card_oc
-           and "rigaTempoCardOcP2P(o) : '')" in card_oc,
+          # IL BIGLIETTO (3 dic 2026): la casella dello stato e il tempo
+          # sono due voci vicine del biglietto, `stato` e poi `dopo`
+          ["rigaAttesaP2P(o) + '</div>',\n    dopo: (typeof rigaTempoCardP2P === 'function' ? rigaTempoCardP2P(o) : '')" in card,
+           "'</span>' : '') + '</div>',\n    /* il tempo del mio passo, sotto la casella (20 nov 2026) */\n"
+           "    dopo: typeof rigaTempoCardOcP2P === 'function' ? rigaTempoCardOcP2P(o) : ''" in card_oc,
            "if (typeof battitoTempoCardP2P === 'function') battitoTempoCardP2P();" in mini,
            "'.view.active .p2p-tempo-card[data-entro]'" in mini and "r.remove(); return;" in mini])
     pag = _fn_js(mini, "function rigaTempoPagareScambioP2P(o, adesso){")
@@ -230724,7 +230690,7 @@ console.log(JSON.stringify({L, C}));
           [bt, "statoTempoPassoP2P(o.ruolo === 'venditore', manca)" in riga_t
            and "data-tocca=" in riga_t,
            "statoTempoPassoP2P(box.dataset.tocca === '1', manca)" in batt_a,
-           "undefined, o.ruolo === 'venditore') : '')" in mini])
+           "undefined, o.ruolo === 'venditore') : ''" in mini])
     # a tempo finito il gesto non c'e' piu'
     r = subprocess.run(["node", "-e", "\n".join([
         "let p2pScambiServer = null;",
@@ -230778,7 +230744,7 @@ console.log(JSON.stringify({L, C}));
           "`apriScambioDallaCardP2P`, che porta in vista solo uno scambio vivo; la card "
           "on-chain segna lo scambio e la scheda, disegnata, lo porta in vista una volta sola",
           [[["a", "c", "x"], ["a"]], True, True, True],
-          [sv, 'onclick="apriScambioDallaCardP2P(this.dataset.id)">' in card,
+          [sv, 'onclick="apriScambioDallaCardP2P(this.dataset.id)"\'' in card,
            "p2pOcInVista = Number(id) || 0;" in mini
            and "if (typeof azioneInVistaOcP2P === 'function') azioneInVistaOcP2P(o);" in mini,
            "p2pOcInVista = 0;" in ocv and "!P2P_ONCHAIN_VIVI.has(o.stato)" in ocv
