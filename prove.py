@@ -143742,10 +143742,14 @@ def prove_effetti_ridotti():
     # il suo fondo scritto nel blocco.
     regole = re.findall(r"([^{}]+)\{([^{}]*)\}", fuori)
     sfocano = [(s, c) for s, c in regole if "backdrop-filter:" in c]
-    prova("le regole che sfocano sono queste cinque (chi ne aggiunge una "
+    # EMENDATA (3 dic 2026, il banner «vetro cinema» del prezzo P2P):
+    # la sesta e la settima sono il vetro del banner nei due versi del
+    # mercato, ognuna col suo vetro scuro pieno nel blocco
+    prova("le regole che sfocano sono queste sette (chi ne aggiunge una "
           "la scrive qui, e le da' il suo colore pieno)",
           ["#barraCompra", "#barraPacco", "#testModale",
-           "#view-acquisto .ctrl-fondo", "nav"],
+           "#view-acquisto .ctrl-fondo", ".p2p-valore.mercato-giu",
+           ".p2p-valore.mercato-su", "nav"],
           sorted(s for s, c in sfocano))
     senza_pieno = [s for s, c in sfocano
                    if "background:var(--nav-bg)" not in c
@@ -181379,8 +181383,9 @@ def prove_contanti_zona():
           ['class="p2p-marca"' in o["tabVoce"], "💵" in o["tabVoce"], "p2p-contanti" in o["tabVoce"]])
     prova("...nel vocabolario dei nove metodi l'etichetta ce l'ha uno solo, «Contanti»",
           [False, False, False, False, False, False, True, False, False], o["etichette"])
-    prova("il 💳 se ne va quando ogni voce ha il suo segno (solo contanti, solo marchio) e resta a intestare i nomi",
-          ["", "💳 ", "💳 ", "", "💳 ", "💳 ", "💳 ", "💳 "], o["icone"])
+    # EMENDATA (3 dic 2026, Andrea: «leverei l'icona della carta dappertutto»)
+    prova("il 💳 non intesta piu' nessun metodo: ne' i soli contanti, ne' il marchio, ne' gli altri nomi",
+          ["", "", "", "", "", "", "", ""], o["icone"])
     prova("...ma l'INSEGNA navy e' dei soli marchi: la scatola del contanti non lo diventa",
           [False, True, False, False, False, False], o["insegna"])
     sez = o["sezione"]
