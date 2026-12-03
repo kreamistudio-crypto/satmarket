@@ -42678,6 +42678,9 @@ const INVITO_ONION = {
          + 'la trovi nella scheda Ordini.',
   swap: 'Lo swap si fa col tuo account: entra e sposti i tuoi sats fra '
       + 'Lightning e bitcoin.',
+  /* «💬 Contatta» (3 dic 2026): scrivere a chi vende o a chi cerca */
+  contatta: 'Per scrivere a chi vende o a chi cerca serve un account: la '
+          + 'chat è cifrata fra voi due.',
   p2p: 'Per scambiare sats in euro con altre persone serve un account: il tuo '
      + 'profilo di scambio nasce qui dentro, e i sats restano custoditi '
      + 'in garanzia fino alla fine dello scambio.'
@@ -127223,7 +127226,7 @@ async function contattaApri(tipo, cosa){
   if (contattaApreInVolo) return;
   if ((typeof VETRINA !== 'undefined' && VETRINA) || !myTgId) {
     if (typeof invitoTelegram === 'function')
-      invitoTelegram('Per scrivere a chi vende entra in Barattolo: la chat è cifrata fra voi due.', 'esplora');
+      invitoTelegram('Per scrivere a chi vende entra in Barattolo: la chat è cifrata fra voi due.', 'contatta');
     return;
   }
   contattaApreInVolo = true;
