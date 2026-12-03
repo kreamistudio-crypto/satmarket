@@ -88,8 +88,11 @@ def sullo_scambio(f):
     """(20 ott 2026, chat-dalla-notifica) Le domande che la pagina fa SULLO
     SCAMBIO. Il battito chiede anche della scorta di lucchetti della chat
     degli ordini (`p2p/chat/scorta`, una volta ogni dieci minuti, su ogni
-    pagina): non riguarda lo scambio, e qui non si conta."""
-    return [x for x in (f.get("chiamate") or []) if x != "p2p/chat/scorta"]
+    pagina): non riguarda lo scambio, e qui non si conta. Lo stesso per
+    le conversazioni di «💬 Contatta» (`contatta/elenco`, 3 dic 2026: una
+    volta al minuto, su ogni pagina, per il numerino su «Ordini»)."""
+    return [x for x in (f.get("chiamate") or [])
+            if x not in ("p2p/chat/scorta", "contatta/elenco")]
 
 
 def busta(testo):

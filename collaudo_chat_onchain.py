@@ -366,9 +366,17 @@ async def giro():
         prova("...al ritiro di chi compra il lucchetto di chi vende diventa la sua chiave d'ordine: "
               "si scrive subito", [k_v], r.get("peers"))
         SRV.P2P_CHAT_SCAMBIO = False
+        # (3 dic 2026) le conversazioni di «💬 Contatta» usano gli stessi
+        # lucchetti: con la sua leva accesa la scorta resta aperta
         r = await cs.chiama(scorta, V, {"lucchetti": []})
-        prova("...e a chat del Lightning spenta (e mercatino spento) la scorta dice «spenta»", True,
-              bool(r.get("spenta")))
+        prova("...a chat del Lightning spenta ma con «💬 Contatta» accesa la scorta resta aperta",
+              False, bool(r.get("spenta")))
+        contatta_prima = SRV.CONTATTA_ATTIVO
+        SRV.CONTATTA_ATTIVO = False
+        r = await cs.chiama(scorta, V, {"lucchetti": []})
+        prova("...e a chat del Lightning spenta (e mercatino e Contatta spenti) la scorta dice «spenta»",
+              True, bool(r.get("spenta")))
+        SRV.CONTATTA_ATTIVO = contatta_prima
         SRV.P2P_CHAT_SCAMBIO = True
 
     async def s4():
