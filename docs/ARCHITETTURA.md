@@ -35596,7 +35596,8 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `mostroChat` dell'archivio, `ascoltaChatMostroModP2P` ascolta per
   autore, `chatMostroModArriva` verifica busta, `p` e firma di dentro
   (una delle due chiavi dello scambio), i messaggi stanno in memoria
-  (`p2pModMostroMsgs`), il riquadro è `chatMostroModHTML`.
+  (`p2pModMostroMsgs`) e si mescolano, in ordine di tempo, nella STESSA
+  lista di «La chat fra le due parti» (`chatPartiModP2P`): una chat sola.
   LE SPUNTE (26 nov 2026, cantiere chat-spunte; perché in CANTIERI,
   «Le spunte nella chat»). Sotto i MIEI messaggi, accanto all'ora: ✓ la
   busta è sul server, ✓✓ il telefono dell'altra parte l'ha ritirata

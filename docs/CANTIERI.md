@@ -97766,3 +97766,6 @@ DECISO: la parte su Barattolo, a disputa presa, manda al moderatore nel canale c
 SCARTATO: far mandare al telefono il testo dei messaggi (non sarebbe verificabile dalle firme); chiedere la chiave all'app Mostro dell'altra parte (non c'è un gesto per farlo da qui).
 PROVATO: `node --check` sullo script. Niente suite prima del push (regola del 27 nov).
 RESTA: la chiave parte quando la parte su Barattolo riapre lo scambio (o riceve un messaggio del moderatore); se nessuna delle due parti è su Barattolo, la chat non si legge. Prova dal vivo sulla disputa vera.
+
+
+**Una chat sola, anche con Mostro (3 dic 2026, cantiere stessa-chat).** Andrea: «deve essere la stessa chat, poi dietro le quinte si risolve la complessità», e in generale «l'utente finale deve avere tutto semplice, la complessità la nasconde sempre Barattolo». Il pannello dei moderatori non ha più il riquadro a parte: i messaggi di Mostro entrano nella lista di «La chat fra le due parti», in ordine di tempo. Per chi scambia, la chat con chi usa un'altra app non dice più «un'altra app»: stesso avviso della chat di sempre, e la nota dice solo che lì si mandano solo messaggi.
