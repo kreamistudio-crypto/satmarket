@@ -17655,7 +17655,7 @@ document.getElementById('cartello')?.remove();</script>
           <li><b>3</b>Quando si estrae</li>
           <li><b>4</b>Pubblica</li>
         </ol>
-        <div class="palio-come">Descrivi cosa regali: foto, titolo, descrizione e come arriva a chi vince. Poi scegli chi partecipa e quando si estrae. Il vincitore lo sceglie un blocco Bitcoin: nessuno può truccarlo, e partecipare è gratis.</div>
+        <div class="palio-come">Descrivi cosa regali: foto, titolo, descrizione e come arriva a chi vince. Poi scegli chi partecipa, quando si estrae e se il biglietto è gratis o a pagamento. Il vincitore lo sceglie un blocco Bitcoin: nessuno può truccarlo.</div>
       </div>
       <div id="editBanner" style="display:none;margin:2px 0 14px;padding:10px 14px;background:var(--sats-soft);border:1.5px solid #F7C87F;border-radius:14px;font-size:13px;font-weight:700;color:var(--sats-text)"></div>
       <div class="field field-foto">
@@ -62970,7 +62970,7 @@ let estrQuandoScelto = 'data', estrDaVendi = false, estrPasso = 0;
 /* il biglietto a pagamento c'e' solo dall'annuncio, col link e con la data */
 function estrAggiornaPrezzo(){
   el('estrPrezzoRiga').style.display = (estrBigliettoAcceso && estrModo === 'link'
-    && estrQuandoScelto === 'data' && !estrDaVendi) ? '' : 'none';
+    && estrQuandoScelto === 'data') ? '' : 'none';
 }
 function estrScegliQuando(q){
   haptic();
@@ -63020,6 +63020,11 @@ function estrRiepilogo(){
     (titolo ? `<div>🎁 <b>${esc(titolo)}</b></div>` : '')
     + `<div>👥 Partecipa ${chi}.</div>`
     + `<div>⏱ Si estrae ${estrQuandoRiga(sc)}.</div>`
+    + ((b => b.prezzo_sats > 0
+        ? `<div>🎟 Biglietto: <b>${fmt(b.prezzo_sats)}</b> sats`
+          + (b.minimo > 0 ? `, si estrae solo se arrivano almeno <b>${fmt(b.minimo)}</b> biglietti in 48 ore (sennò tornano tutti)` : '')
+          + '.</div>'
+        : `<div>🎟 Biglietto gratis.</div>`)(estrBiglietto(sc)))
     + `<div>🧱 Il vincitore lo sceglie il primo blocco Bitcoin dopo la chiusura.</div>`
     + `<div>📤 ${dopo}</div>`;
 }
@@ -63100,15 +63105,23 @@ function apriEstrazione(id){
   el('sheetBg').classList.add('open');
   el('estrazioneSheet').classList.add('open');
 }
+/* IL BIGLIETTO (3 dic 2026): prezzo e minimo come li vuole il server,
+   per le due porte (Andrea: «la domanda sul biglietto a pagamento va
+   anche nel percorso da Vendi»). Gratis = 0 e 0: il prezzo c'e' solo
+   col link nuovo e a una data, il minimo solo col prezzo. */
+function estrBiglietto(sc){
+  const prezzo = (estrBigliettoAcceso && sc.modo === 'link' && sc.quando === 'data')
+    ? parseInt(el('estrPrezzo').value.replace(/\D/g, '') || '0', 10) : 0;
+  const minimo = prezzo > 0
+    ? parseInt(el('estrMinimo').value.replace(/\D/g, '') || '0', 10) : 0;
+  return {prezzo_sats: prezzo, minimo};
+}
 async function inviaEstrazione(btn){
   haptic();
   const sc = estrScelte();
   const no = estrNoQuando(sc);
   if (no) { toast(no); return; }
-  const prezzo = (estrBigliettoAcceso && estrModo === 'link' && sc.quando === 'data')
-    ? parseInt(el('estrPrezzo').value.replace(/\D/g, '') || '0', 10) : 0;
-  const minimo = prezzo > 0
-    ? parseInt(el('estrMinimo').value.replace(/\D/g, '') || '0', 10) : 0;
+  const {prezzo_sats: prezzo, minimo} = estrBiglietto(sc);
   const ripristina = bottoneInAttesa(btn, '🎁 Apro…');
   try {
     const r = await fetch(`${API_BASE}/listings/${estrAnnuncio}/estrazione`, {
@@ -63460,7 +63473,7 @@ function vestiCosaVendi(){
   if (!palio) return;
   if (el('sellTitolo')) el('sellTitolo').textContent = 'Metti in palio';
   if (el('sellSottotitolo')) el('sellSottotitolo').textContent =
-    'Passo 1 di 4: il premio. Pubblicare è gratis, partecipare anche.';
+    'Passo 1 di 4: il premio. Pubblicare è gratis.';
   if (el('sellSubmit')) el('sellSubmit').textContent = 'Avanti: chi partecipa →';
 }
 /* il passo 2: il form ha passato i suoi controlli (publish), si apre il
@@ -63471,7 +63484,7 @@ function apriPalioDaVendi(){
   if (!estrDaVendi) estrAzzera();
   estrDaVendi = true;
   estrAnnuncio = 0;
-  el('estrIntro').textContent = 'Chi può vincere il tuo premio. Partecipare è gratis.';
+  el('estrIntro').textContent = 'Chi può vincere il tuo premio.';
   estrVaiPasso(0);
   el('sheetBg').classList.add('open');
   el('estrazioneSheet').classList.add('open');
@@ -70512,7 +70525,7 @@ async function publish(){
         ...variantiPayload(),
         /* «Offri» da una richiesta di «Cerco» (25 nov 2026) */
         ...(offertaRichiesta ? {richiesta_id: offertaRichiesta.id} : {}),
-        ...(conPalio ? {palio: estrScelte()} : {}),
+        ...(conPalio ? {palio: (sc => ({...sc, ...estrBiglietto(sc)}))(estrScelte())} : {}),
         foto:sellFoto, didascalie:didascaliePayload()})});
     const d = await r.json().catch(()=>({}));
     /* 413: il corpo intero e' stato rifiutato prima di arrivare al

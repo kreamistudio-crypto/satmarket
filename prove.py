@@ -209240,7 +209240,9 @@ def prove_mancia_venditore():
     # (3 dic 2026) Col «Minimo di biglietti» la prova all'apertura NON si
     # chiede: i sats passano dalla hold del nostro nodo, non dal suo
     # address (Cantieri, «Il minimo di biglietti nelle estrazioni»)
-    apri_e = pezzo("apri_estrazione")
+    # (3 dic 2026) il giudizio del biglietto sta in `giudica_biglietto`,
+    # per le due porte («Apri un'estrazione» e il premio da «Vendi»)
+    apri_e = pezzo("giudica_biglietto")
     prova("l'extra di LUD-21 lo passano solo la mancia, le raccolte, la cassa "
           "e il biglietto delle estrazioni", True,
           sum("extra" in r for r in chiamanti) == 5
@@ -210024,7 +210026,7 @@ def prove_premio_da_vendi():
     prova("il passo 1 rimanda al foglio, che richiama publish a scelte fatte",
           (True, True, True),
           ("if (palioVendi && !editandoId && !palioPronto) { apriPalioDaVendi(); return; }" in mini,
-           "...(conPalio ? {palio: estrScelte()} : {})," in mini,
+           "...(conPalio ? {palio: (sc => ({...sc, ...estrBiglietto(sc)}))(estrScelte())} : {})," in mini,
            "palioPronto = true;\n  navIndietro();\n  try { await publish(); }" in mini))
     # (3 dic 2026, Andrea: «mettilo già il tasto delle aste») il tasto
     # c'e' sempre; a leva spenta porta ad «astepresto», come il riquadro
@@ -210047,6 +210049,42 @@ def prove_premio_da_vendi():
         prova("...spenta porta alla pagina «stanno arrivando», accesa alla casella; "
               "le altre scelte non ne risentono",
               [["astepresto", ""], ["", "asta"], ["", "palio"]], ra)
+    # (3 dic 2026, Andrea: «la domanda sul biglietto a pagamento va anche
+    # nel percorso da Vendi») il biglietto si giudica in un posto solo,
+    # e le due porte ci passano PRIMA di scrivere
+    gb = pezzo("giudica_biglietto")
+    pub_s = pezzo("pubblica")
+    apri_s = pezzo("apri_estrazione")
+    prova("le due porte giudicano il biglietto con `giudica_biglietto`, e "
+          "da «Vendi» prima che l'annuncio nasca",
+          (True, True, True, 2),
+          ('prezzo, minimo = await giudica_biglietto(user["id"], opz, d)' in apri_s,
+           0 <= pub_s.find("await giudica_biglietto(")
+           < pub_s.find("INSERT INTO annunci"),
+           "if not ESTRAZIONI_BIGLIETTO_A_PAGAMENTO:" in gb,
+           srv.count("await giudica_biglietto(")))  # due porte, due chiamate
+    prova("il prezzo si chiede anche da «Vendi» (la riga non guarda piu' "
+          "da dove si arriva)", (False, True),
+          ("!estrDaVendi" in pezzo_js(mini, "function estrAggiornaPrezzo(){", "\n}\n"),
+           "const {prezzo_sats: prezzo, minimo} = estrBiglietto(sc);"
+           in pezzo_js(mini, "async function inviaEstrazione(btn){", "\n}\n")))
+    js_b = ("const campi = {estrPrezzo: {value: '1.500'}, estrMinimo: {value: '10'}};\n"
+            "const el = id => campi[id];\nlet estrBigliettoAcceso = true;\n"
+            + pezzo_js(mini, "function estrBiglietto(sc){", "\n}\n") + "\n}\n"
+            "const L = {modo: 'link', quando: 'data'};\n"
+            "const f = [estrBiglietto(L), estrBiglietto({...L, quando: 'numero'}),"
+            " estrBiglietto({...L, modo: 'inviti'})];\n"
+            "campi.estrPrezzo.value = '0'; f.push(estrBiglietto(L));\n"
+            "campi.estrPrezzo.value = '900'; estrBigliettoAcceso = false; f.push(estrBiglietto(L));\n"
+            "console.log(JSON.stringify(f));\n")
+    rb = _node_banco(js_b)
+    if rb is None:
+        salta("il biglietto in node", "node non c'e' o il banco e' esploso")
+    else:
+        g = {"prezzo_sats": 0, "minimo": 0}
+        prova("il biglietto per il server: prezzo e minimo col link a una "
+              "data; gratis (0 e 0) a N, con gli invitati, a prezzo 0 o a "
+              "leva spenta", [{"prezzo_sats": 1500, "minimo": 10}, g, g, g, g], rb)
     prova("aggiornaFormVendi veste il banner per ultimo", True,
           pezzo_js(mini, "function aggiornaFormVendi(){", "\n}\n")
           .rstrip().endswith("vestiCosaVendi();"))
@@ -210056,7 +210094,7 @@ def prove_premio_da_vendi():
           (True, True, True),
           ("opz = opzioni_estrazione(d)" in srv,
            'palio = opzioni_estrazione(d.get("palio"))' in srv,
-           "opzioni_estrazione(json.loads(r[\"opzioni\"] or \"{}\"))" in srv))
+           "grezzo = json.loads(r[\"opzioni\"] or \"{}\")\n        opz = opzioni_estrazione(grezzo)" in srv))
     prova("il collaudo vero e' nelle due liste della CI", (True, True),
           ("collaudo_estrazioni" in open("ci/collaudi.txt", encoding="utf-8").read(),
            "collaudo_estrazioni.py" in open("ci/compila.txt", encoding="utf-8").read()))

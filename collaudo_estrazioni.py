@@ -1272,6 +1272,100 @@ def premio_da_vendi(SRV):
            _db().execute("SELECT COUNT(*) FROM estrazioni_attese WHERE "
                          "annuncio_id=?", (rid2,)).fetchone()[0]))
 
+    print("\n[il premio da «Vendi» a pagamento]")
+    # (3 dic 2026, Andrea: «la domanda sul biglietto a pagamento va anche
+    # nel percorso da Vendi») stessi no di «Apri un'estrazione», PRIMA
+    # che nasca l'annuncio, e il biglietto che arriva fino alla riga
+    SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = True
+    SRV._p2p_onchain_cauzione_macaroon = lambda: True
+    wallet = {"lud21": True, "chieste": 0}
+
+    async def fattura(ln, sats, extra=None):
+        wallet["chieste"] += 1
+        if extra is not None and wallet["lud21"]:
+            extra["verify"] = "https://wallet.example/verify/palio"
+        return f"lnbcpalio{sats}"
+    SRV.invoice_da_ln_address = fattura
+    a_data = {"modo": "link", "chi": "telegram", "quando": "data",
+              "giorni": 5, "regolamento": ""}
+
+    def no_da_vendi(palio_x, frase, titolo):
+        prima_x = nato()
+        try:
+            pubblica({**base, "titolo": titolo, "foto": [foto(7)],
+                      "palio": palio_x})
+            e_x = None
+        except SRV.HTTPException as ex:
+            e_x = (ex.status_code, ex.detail)
+        prova(f"da «Vendi» il no del biglietto arriva PRIMA dell'annuncio: "
+              f"{frase}", (400, True, prima_x),
+              (e_x and e_x[0], bool(e_x and frase in e_x[1]), nato()))
+    no_da_vendi({**palio, "prezzo_sats": 500}, "solo col biglietto gratis",
+                "A N col prezzo")
+    no_da_vendi({**a_data, "modo": "inviti", "prezzo_sats": 500},
+                "solo col link nuovo", "Inviti col prezzo")
+    wallet["lud21"] = False
+    no_da_vendi({**a_data, "prezzo_sats": 500}, "LUD-21", "Senza LUD-21")
+    wallet["lud21"] = True
+    SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
+    no_da_vendi({**a_data, "prezzo_sats": 500}, "solo gratis", "Leva spenta")
+    SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = True
+    no_da_vendi({**a_data, "prezzo_sats": 500, "minimo": 1},
+                "Il minimo va da 2", "Minimo storto")
+    no_da_vendi({**a_data, "giorni": 2, "prezzo_sats": 500, "minimo": 5},
+                "almeno 3 giorni", "Minimo corto")
+    banco.come(222)
+    r = pubblica({**base, "titolo": "Premio col biglietto", "foto": [foto(8)],
+                  "palio": {**a_data, "prezzo_sats": 500}})
+    e = _db().execute("SELECT * FROM estrazioni WHERE annuncio_id=?",
+                      (r["id"],)).fetchone()
+    prova("col biglietto: nato in palio, 500 sats, senza minimo",
+          ("aperta", 500, 0), (r.get("palio"), e and e["prezzo_sats"],
+                               e and e["minimo_biglietti"]))
+    wallet["lud21"], prima_chieste = False, wallet["chieste"]
+    r = pubblica({**base, "titolo": "Premio col minimo", "foto": [foto(9)],
+                  "palio": {**a_data, "prezzo_sats": 500, "minimo": 5}})
+    e = _db().execute("SELECT * FROM estrazioni WHERE annuncio_id=?",
+                      (r["id"],)).fetchone()
+    prova("col minimo: la hold e' nostra, niente prova al wallet di chi "
+          "regala, e la riga ha il minimo e le sue 48 ore",
+          ("aperta", 500, 5, True, prima_chieste),
+          (r.get("palio"), e and e["prezzo_sats"], e and e["minimo_biglietti"],
+           bool(e and e["minimo_entro"] > e["aperta_il"]), wallet["chieste"]))
+    wallet["lud21"] = True
+
+    print("\n[il premio a pagamento in revisione, dalla rotta vera]")
+    vero_ai = SRV.moderazione_ai
+
+    async def dubbio(*a, **k):
+        return ("dubbio", "da guardare")
+    SRV.moderazione_ai = dubbio
+    try:
+        rv = pubblica({**base, "titolo": "Premio da guardare",
+                       "foto": [foto(10)],
+                       "palio": {**a_data, "prezzo_sats": 700}})
+        rp = pubblica({**base, "titolo": "Premio al primo dei due",
+                       "foto": [foto(12)],
+                       "palio": {**a_data, "quando": "primo",
+                                 "partecipanti": 40}})
+        rn = pubblica({**base, "titolo": "Premio a N da guardare",
+                       "foto": [foto(11)], "palio": palio})
+    finally:
+        SRV.moderazione_ai = vero_ai
+    prova("in revisione il premio aspetta", ["in_attesa"] * 3,
+          [x.get("palio") for x in (rv, rn, rp)])
+    for x in (rv, rn, rp):
+        asyncio.run(SRV.decidi_revisione(x["id"], "pubblica", 999))
+    ev, en, ep = (_db().execute("SELECT * FROM estrazioni WHERE "
+                                "annuncio_id=?", (x["id"],)).fetchone()
+                  for x in (rv, rn, rp))
+    prova("al ✅ si apre col biglietto scelto alla pubblicazione",
+          ("aperta", 700), (ev and ev["stato"], ev and ev["prezzo_sats"]))
+    prova("...e col numero di partecipanti scelto («solo a N» e «il primo "
+          "dei due»)", ("aperta", 100, 1, "aperta", 40, 0),
+          (en and en["stato"], en and en["chiude_a"], en and en["senza_data"],
+           ep and ep["stato"], ep and ep["chiude_a"], ep and ep["senza_data"]))
+
 
 if __name__ == "__main__":
     sys.exit(main())

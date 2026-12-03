@@ -35657,6 +35657,11 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         if varianti or scelte_nuove or quantita > 1:
             raise HTTPException(400, "Si mette in palio un pezzo solo: "
                                      "niente varianti e quantità 1")
+        # (3 dic 2026) il biglietto a pagamento anche da qui: stessi no,
+        # stessa prova LUD-21, prima che nasca l'annuncio
+        grezzo = d.get("palio") if isinstance(d.get("palio"), dict) else {}
+        palio["prezzo_sats"], palio["minimo"] = await giudica_biglietto(
+            user["id"], palio, grezzo)
     testo_mod = testo_da_moderare(
         d.get("descrizione", ""), didascalie_nuove, scelte_nuove
         or (json.dumps([[nome_var, [v["voce"] for v in varianti]]])
@@ -35901,10 +35906,14 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         if palio:
             # il premio aspetta il moderatore: l'estrazione la apre il ✅
             con = db()
+            # le scelte come le riceve `opzioni_estrazione` (il numero
+            # dei partecipanti torna `partecipanti`), col biglietto giudicato
             con.execute("INSERT OR REPLACE INTO estrazioni_attese("
                         "annuncio_id, venditore_id, opzioni, creato) "
                         "VALUES(?,?,?,?)", (annuncio_id, user["id"],
-                                            json.dumps(palio),
+                                            json.dumps({**palio,
+                                                        "partecipanti":
+                                                        palio["chiude_a"]}),
                                             int(time.time())))
             con.commit()
             con.close()
@@ -35923,12 +35932,16 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
             no = _no_in_palio(con, a_palio) if a_palio else "non attivo"
             if not no:
                 eid = _inserisci_estrazione(con, annuncio_id, user["id"],
-                                            palio)
+                                            palio, palio["prezzo_sats"],
+                                            palio["minimo"])
                 con.commit()
                 palio_esito = "aperta"
+                biglietto = (f", biglietto {_fmt_sats(palio['prezzo_sats'])} "
+                             f"sats" if palio["prezzo_sats"] > 0 else "")
                 print(f"🎁 Estrazione #{eid} aperta da «Vendi» "
                       f"sull'annuncio #{annuncio_id} ({palio['modo']}, "
                       f"{palio['giorni']} giorni, {palio['chi']}"
+                      f"{biglietto}"
                       f"{_racconto_quando(palio)})", flush=True)
             else:
                 print(f"⚠️ Premio da «Vendi» #{annuncio_id}: estrazione "
@@ -116189,8 +116202,8 @@ def opzioni_estrazione(d: dict) -> dict:
     messe in fila: chi partecipa, con quali account, QUANDO si estrae, il
     regolamento. Le usano le due porte: l'annuncio gia' pubblicato
     («🎁 Apri un'estrazione») e il premio nato da «Vendi» (`pubblica`),
-    che le giudica PRIMA di scrivere l'annuncio. Prezzo e minimo restano
-    alla prima porta, che ha le loro prove."""
+    che le giudica PRIMA di scrivere l'annuncio. Prezzo e minimo li
+    giudica `giudica_biglietto`, per tutte e due."""
     d = d if isinstance(d, dict) else {}
     modo = str(d.get("modo") or "")
     if modo not in ("inviti", "link"):
@@ -116316,13 +116329,24 @@ def apri_palio_atteso(con, annuncio_id: int) -> int:
                     "stato='attivo'", (annuncio_id, r["venditore_id"])
                     ).fetchone()
     try:
-        opz = opzioni_estrazione(json.loads(r["opzioni"] or "{}"))
-    except (HTTPException, ValueError, TypeError):
+        grezzo = json.loads(r["opzioni"] or "{}")
+        opz = opzioni_estrazione(grezzo)
+        prezzo = max(0, int(grezzo.get("prezzo_sats") or 0))
+        minimo = max(0, int(grezzo.get("minimo") or 0))
+    except (HTTPException, ValueError, TypeError, AttributeError):
         return 0
     if not a or _no_in_palio(con, a):
         return 0
+    # il biglietto e' stato giudicato alla pubblicazione (prova LUD-21
+    # compresa); qui si riguardano solo le leve che nel frattempo
+    # potrebbero essersi spente
+    if prezzo and not ESTRAZIONI_BIGLIETTO_A_PAGAMENTO:
+        return 0
+    if minimo and not _p2p_onchain_cauzione_macaroon():
+        return 0
     try:
-        return _inserisci_estrazione(con, annuncio_id, r["venditore_id"], opz)
+        return _inserisci_estrazione(con, annuncio_id, r["venditore_id"], opz,
+                                     prezzo, minimo)
     except sqlite3.IntegrityError:
         return 0
 
@@ -116394,19 +116418,16 @@ def _vista_estrazione(con, e, uid) -> dict:
     return v
 
 
-@app.post("/api/listings/{annuncio_id}/estrazione")
-async def apri_estrazione(annuncio_id: int, req: Request,
-                          x_tg_init_data: str = Header(""),
-                          barattolo_sessione: str = Cookie("")):
-    """Chi vende apre l'estrazione sul SUO annuncio. Body: {"modo":
-    "inviti"|"link", "chi": "telegram"|"tutti", "quando": "data"|
-    "numero"|"primo", "giorni": 1-60, "partecipanti": N, "regolamento":
-    "...", "prezzo_sats", "minimo"}. Le scelte le giudica
-    `opzioni_estrazione`, l'annuncio `_no_in_palio`."""
-    user = verifica_utente(x_tg_init_data, barattolo_sessione)
-    d = await leggi_json(req)
-    opz = opzioni_estrazione(d)
-    modo, chi, giorni = opz["modo"], opz["chi"], opz["giorni"]
+async def giudica_biglietto(uid: int, opz: dict, d: dict) -> tuple:
+    """IL BIGLIETTO A PAGAMENTO, GIUDICATO IN UN POSTO SOLO (3 dic 2026):
+    le due porte che aprono un'estrazione, «🎁 Apri un'estrazione» e il
+    premio da «Vendi» (Andrea: «nel percorso in palio uno potrà scegliere
+    [...] e metterla a pagamento»), passano da qui. `d` porta
+    `prezzo_sats` e `minimo`; torna (prezzo, minimo), (0, 0) se gratis.
+    Ogni no e' un 400 PRIMA di qualunque scrittura: la prova LUD-21 al
+    Lightning address di chi regala e' una fattura vera che nessuno
+    paghera'."""
+    modo, giorni = opz["modo"], opz["giorni"]
     try:
         prezzo = int(d.get("prezzo_sats") or 0)
     except (TypeError, ValueError):
@@ -116451,7 +116472,7 @@ async def apri_estrazione(annuncio_id: int, req: Request,
                                      f"{_fmt_sats(int(ESTRAZIONE_BIGLIETTO_MAX_SATS))} sats")
         con = db()
         r = con.execute("SELECT ln_address FROM utenti WHERE tg_id=?",
-                        (user["id"],)).fetchone()
+                        (uid,)).fetchone()
         con.close()
         ln = ((r["ln_address"] if r else "") or "").strip()
         if "@" not in ln:
@@ -116478,6 +116499,23 @@ async def apri_estrazione(annuncio_id: int, req: Request,
                                      "dare il biglietto a chi paga. Usa un "
                                      "wallet che lo supporta, o fai "
                                      "l'estrazione gratis")
+    return max(0, prezzo), max(0, minimo)
+
+
+@app.post("/api/listings/{annuncio_id}/estrazione")
+async def apri_estrazione(annuncio_id: int, req: Request,
+                          x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """Chi vende apre l'estrazione sul SUO annuncio. Body: {"modo":
+    "inviti"|"link", "chi": "telegram"|"tutti", "quando": "data"|
+    "numero"|"primo", "giorni": 1-60, "partecipanti": N, "regolamento":
+    "...", "prezzo_sats", "minimo"}. Le scelte le giudica
+    `opzioni_estrazione`, l'annuncio `_no_in_palio`."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    opz = opzioni_estrazione(d)
+    modo, chi, giorni = opz["modo"], opz["chi"], opz["giorni"]
+    prezzo, minimo = await giudica_biglietto(user["id"], opz, d)
     con = db()
     a = con.execute("SELECT * FROM annunci WHERE id=? AND venditore_id=? "
                     "AND stato='attivo'",
