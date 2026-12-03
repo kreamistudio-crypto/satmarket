@@ -115685,6 +115685,10 @@ ESTRAZIONE_HOLD_CLTV = 576
 ESTRAZIONE_HOLD_MEMO = ("Barattolo: biglietto di un'estrazione. Resta in "
                         "sospeso fino al minimo di biglietti, se no torna")
 MOTIVO_ESTRAZIONE_INCASSO = "estrazione_incasso"
+# i biglietti saldati che tornano a chi li ha pagati, se l'estrazione col
+# minimo finisce senza sorteggio (3 dic 2026): per chi li riceve e' un
+# rimborso come quelli d'asta, e ne usa le parole
+MOTIVO_ESTRAZIONE_RIMBORSO = "estrazione_rimborso"
 ESTRAZIONE_GIORNI_MIN = 1
 ESTRAZIONE_GIORNI_MAX = 60
 ESTRAZIONE_REGOLAMENTO_MAX = 600
@@ -116750,6 +116754,15 @@ async def _guarda_hold(pid: int) -> str:
         if ok:
             _hold_cambia(pid, ("tenuta",), "pagata")
             return "pagata"
+    elif not aperta:
+        # SOTTO IL MINIMO E A ESTRAZIONE CHIUSA (3 dic 2026, revisione della
+        # promozione): finita «sotto il minimo» con LND muto al cancel, o
+        # annullata perche' l'annuncio e' sparito. Il biglietto non vale
+        # piu': la hold si scioglie qui, a ogni giro finche' LND risponde,
+        # invece di restare ferma fino al CLTV (giorni)
+        if await _p2p_onchain_cauzione_annulla(p["payment_hash"]):
+            _hold_cambia(pid, ("tenuta",), "annullata")
+            return "annullata"
     return "tenuta"
 
 
@@ -116872,6 +116885,39 @@ async def giro_minimi_estrazioni() -> None:
                   f"({ex})", flush=True)
 
 
+def _rimborsi_estrazione(con, estrazione_id: int, annuncio_id: int) -> list:
+    """Un'estrazione col minimo che finisce SENZA sorteggio dopo aver
+    saldato i biglietti (l'annuncio e' uscito da «attivo»): i sats di
+    ogni hold saldata tornano a chi l'ha pagata, una riga «da riscuotere»
+    per biglietto sul binario dei rimborsi d'asta. `incasso_fatto` e' lo
+    stesso cancello dell'incasso, nella stessa transazione: i sats di
+    un'estrazione escono una volta sola, o a chi regala o a chi ha
+    pagato. Torna [(riga, tg_id)]."""
+    pagate = con.execute("SELECT tg_id, sats FROM estrazioni_pagamenti "
+                         "WHERE estrazione_id=? AND hold=1 AND "
+                         "stato='pagata' AND sats>0",
+                         (estrazione_id,)).fetchall()
+    if not pagate:
+        return []
+    cur = con.execute("UPDATE estrazioni SET incasso_fatto=1 WHERE id=? AND "
+                      "incasso_fatto=0", (estrazione_id,))
+    if not cur.rowcount:
+        return []
+    adesso = int(time.time())
+    righe = []
+    for p in pagate:
+        con.execute(
+            "INSERT INTO rimborsi_asta(annuncio_id, tg_id, puntata_id, "
+            "importo_sats, motivo, stato, ordine_id, cassaforte, payout_stato,"
+            " payout_verso, creato, aggiornato) VALUES(?, ?, 0, ?, ?, "
+            "'da_riscuotere', 0, ?, 'da_riprovare', 'puntatore', ?, ?)",
+            (annuncio_id, p["tg_id"], int(p["sats"]),
+             MOTIVO_ESTRAZIONE_RIMBORSO, cassaforte_nuova(), adesso, adesso))
+        righe.append((int(con.execute("SELECT last_insert_rowid()")
+                          .fetchone()[0]), p["tg_id"]))
+    return righe
+
+
 def _incasso_estrazione(con, estrazione_id: int, venditore_id: int,
                         annuncio_id: int) -> int:
     """A estrazione fatta, i sats delle hold saldate vanno a chi regala:
@@ -116983,8 +117029,15 @@ def _congela_estrazione(estrazione_id: int, altezza: int):
         esito["partecipanti"] = [r["tg_id"] for r in con.execute(
             "SELECT tg_id FROM estrazioni_partecipanti WHERE "
             "estrazione_id=?", (e["id"],))]
-        con.execute("UPDATE estrazioni SET stato='annullata', estratta_il=? "
-                    "WHERE id=? AND stato='aperta'", (adesso, e["id"]))
+        cur = con.execute("UPDATE estrazioni SET stato='annullata', "
+                          "estratta_il=? WHERE id=? AND stato='aperta'",
+                          (adesso, e["id"]))
+        # I BIGLIETTI GIA' SALDATI (3 dic 2026, revisione della
+        # promozione): col minimo raggiunto le hold sono saldate sul
+        # nodo, e senza premio quei sats tornano a chi li ha pagati
+        if cur.rowcount and _campo(e, "minimo_biglietti", 0):
+            esito["rimborsi"] = _rimborsi_estrazione(con, e["id"],
+                                                     e["annuncio_id"])
         con.commit()
         con.close()
         esito["racconto"] = "sparito"
@@ -117121,9 +117174,14 @@ async def _racconta_estrazione(esito: dict):
             await notifica(tg, testo + " Grazie di aver partecipato!")
         return
     if quale == "sparito":
+        rimborsati = {tg for _riga, tg in esito.get("rimborsi") or []}
         for tg in esito.get("partecipanti") or []:
             await notifica(tg, f"🎁 L'estrazione di «{titolo}» è stata "
-                               "annullata: l'annuncio non c'è più.")
+                               "annullata: l'annuncio non c'è più."
+                           + (" I sats del tuo biglietto ti tornano: "
+                              "arrivano sul tuo Lightning address, o li "
+                              "trovi nel tuo «Da riscuotere»."
+                              if tg in rimborsati else ""))
         return
     if quale == "congelata":
         chiusa = (f"🔒 La lista dell'estrazione di «{titolo}» si è chiusa "
@@ -117387,6 +117445,13 @@ async def giro_estrazioni():
                 esito = _congela_estrazione(eid, int(cima) + 1)
                 if esito and esito.get("racconto"):
                     await _racconta_estrazione(esito)
+                for riga, _tg in (esito or {}).get("rimborsi") or []:
+                    try:
+                        await _paga_rimborso(riga)
+                    except Exception as ex:
+                        # la riga resta «da riscuotere»: la riprende il giro
+                        print(f"⚠️ Estrazione #{eid}: rimborso {riga} non "
+                              f"partito ({ex})", flush=True)
         else:
             print("⚠️ Estrazioni: la cima della catena non si legge, la "
                   "chiusura aspetta il giro dopo", flush=True)

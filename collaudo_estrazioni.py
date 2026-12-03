@@ -511,6 +511,8 @@ def main():
         return nodo["stati"].get(h, "")
 
     async def finto_annulla(h):
+        if nodo.get("muto"):
+            return False         # LND che non risponde al cancel
         nodo["stati"][h] = "CANCELED"
         nodo["annullate"].append(h)
         return True
@@ -639,6 +641,75 @@ def main():
     prova("a minimo mancato non si comprano biglietti", 400,
           (errore(SRV.partecipa_estrazione, None, "x", "",
                   corpo={"annuncio": sedia}) or [0])[0])
+    # LA REVISIONE DELLA PROMOZIONE (3 dic 2026), primo dei due: le 48
+    # ore passano mentre LND non risponde al cancel. La hold non resta
+    # ferma fino al CLTV: la scioglie il giro dopo, a estrazione chiusa
+    lampada = annuncio("Lampada")
+    banco.come(222)
+    el_ = apri(lampada, {"modo": "link", "giorni": 5, "prezzo_sats": 300,
+                         "minimo": 3})["estrazione"]
+    banco.come(111)
+    dl = banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                      corpo={"annuncio": lampada})["da_pagare"]
+    nodo["stati"][hash_di(dl["id"])] = "ACCEPTED"
+    banco.chiama(SRV.esito_biglietto, dl["id"], None, "x", "", corpo={})
+    con = _db()
+    con.execute("UPDATE estrazioni SET minimo_entro=? WHERE id=?",
+                (int(time.time()) - 5, el_["id"]))
+    con.commit()
+    con.close()
+    nodo["muto"] = True
+    asyncio.run(SRV.giro_estrazioni())
+    prova("sotto il minimo con LND muto: chiusa, la hold ancora tenuta",
+          ("sotto_minimo", "tenuta"),
+          (riga(el_["id"])["stato"], stato_pag(dl["id"])))
+    nodo["muto"] = False
+    asyncio.run(SRV.giro_estrazioni())
+    prova("...LND risponde: il giro dopo la scioglie", ("annullata", True),
+          (stato_pag(dl["id"]), hash_di(dl["id"]) in nodo["annullate"]))
+    # il secondo: il minimo e' raggiunto (biglietti SALDATI) e l'annuncio
+    # esce da «attivo» prima della chiusura. I sats tornano a chi ha
+    # pagato, una riga per biglietto, e una volta sola
+    divano = annuncio("Divano")
+    banco.come(222)
+    ed = apri(divano, {"modo": "link", "giorni": 5, "prezzo_sats": 300,
+                       "minimo": 2})["estrazione"]
+    pag_d = []
+    for chi in (111, 333):
+        banco.come(chi)
+        d = banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                         corpo={"annuncio": divano})["da_pagare"]
+        nodo["stati"][hash_di(d["id"])] = "ACCEPTED"
+        banco.chiama(SRV.esito_biglietto, d["id"], None, "x", "", corpo={})
+        pag_d.append(d["id"])
+    prova("divano: minimo raggiunto, tutte e due saldate",
+          ["pagata", "pagata"], [stato_pag(x) for x in pag_d])
+    con = _db()
+    con.execute("UPDATE annunci SET stato='revisione' WHERE id=?", (divano,))
+    con.execute("UPDATE estrazioni SET chiude_il=? WHERE id=?",
+                (int(time.time()) - 5, ed["id"]))
+    con.commit()
+    con.close()
+    pagati_prima = len(nodo["pagati"])
+    banco.DETTO.clear()
+    asyncio.run(SRV.giro_estrazioni())
+    asyncio.run(SRV.giro_estrazioni())
+    con = _db()
+    rim = con.execute("SELECT tg_id, importo_sats FROM rimborsi_asta WHERE "
+                      "motivo='estrazione_rimborso' AND annuncio_id=? "
+                      "ORDER BY tg_id", (divano,)).fetchall()
+    n_inc_d = con.execute("SELECT COUNT(*) FROM rimborsi_asta WHERE "
+                          "motivo='estrazione_incasso' AND annuncio_id=?",
+                          (divano,)).fetchone()[0]
+    con.close()
+    prova("annuncio uscito a biglietti saldati: 300 sats a testa tornano, "
+          "partiti, niente a chi regala, una volta sola",
+          ("annullata", [(111, 300), (333, 300)], 2, 0),
+          (riga(ed["id"])["stato"],
+           [(r["tg_id"], r["importo_sats"]) for r in rim],
+           len(nodo["pagati"]) - pagati_prima, n_inc_d))
+    prova("...e chi aveva pagato sa che i sats tornano", True,
+          any("ti tornano" in t for t in detti_a(111)))
     SRV.ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = False
 
     # ---- 10) «In palio»: il filtro, il riquadro e le soglie ----------
