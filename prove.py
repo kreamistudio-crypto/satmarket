@@ -209928,6 +209928,84 @@ def prove_richieste():
                '"%s"' % _f in srv[srv.index("FILE_SCOPRIRE = ("):][:900]))
 
 
+def prove_premio_da_vendi():
+    """IL PREMIO DA «VENDI» E L'ESTRAZIONE A N PARTECIPANTI (3 dic 2026;
+    Jj via Andrea: «arrivati a 100 parte l'estrazione»; Andrea: «nel
+    tasto Vendi dai la possibilità di pubblicare un ordine del genere
+    […] guidalo passo dopo passo, in ordine»). Il server vero, coi suoi
+    no, la chiusura al posto N e il premio nato in palio, gira in
+    `collaudo_estrazioni` (sezioni «a N partecipanti» e «il premio da
+    Vendi»); qui la forma e il client in node."""
+    print("\n[il premio da «Vendi» e l'estrazione a N partecipanti]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    srv = open("server.py", encoding="utf-8").read()
+    vv = mini[mini.index('<div class="view" id="view-vendi">'):
+              mini.index("<!-- ============ VISTA: AFFARI")]
+    prova("il banner «Cosa vuoi fare?» sta in cima a Vendi, prima delle foto",
+          True, 'id="vendiCosa"' in vv
+          and vv.index('id="vendiCosa"') < vv.index('id="palioGuida"')
+          < vv.index('class="photo-drop"'))
+    prova("...con le sue cinque scelte, «Vendere» accesa di serie",
+          ["vendi", "palio", "servizio", "asta", "cerco"],
+          re.findall(r'data-cosa="([a-z]+)"', vv))
+    prova("...e il piede ha sempre un bottone solo, quello che pubblica", 1,
+          vv[vv.index('id="vendiPiede"'):].count("<button"))
+    prova("il passo 1 rimanda al foglio, che richiama publish a scelte fatte",
+          (True, True, True),
+          ("if (palioVendi && !editandoId && !palioPronto) { apriPalioDaVendi(); return; }" in mini,
+           "...(conPalio ? {palio: estrScelte()} : {})," in mini,
+           "palioPronto = true;\n  navIndietro();\n  try { await publish(); }" in mini))
+    prova("aggiornaFormVendi veste il banner per ultimo", True,
+          pezzo_js(mini, "function aggiornaFormVendi(){", "\n}\n")
+          .rstrip().endswith("vestiCosaVendi();"))
+    prova("il foglio dell'estrazione ha tre pagine in ordine", ["chi", "quando", "fine"],
+          re.findall(r'class="estr-pagina" data-pagina="([a-z]+)"', mini))
+    prova("il server giudica le scelte in un posto solo, per le due porte",
+          (True, True, True),
+          ("opz = opzioni_estrazione(d)" in srv,
+           'palio = opzioni_estrazione(d.get("palio"))' in srv,
+           "opzioni_estrazione(json.loads(r[\"opzioni\"] or \"{}\"))" in srv))
+    prova("il collaudo vero e' nelle due liste della CI", (True, True),
+          ("collaudo_estrazioni" in open("ci/collaudi.txt", encoding="utf-8").read(),
+           "collaudo_estrazioni.py" in open("ci/compila.txt", encoding="utf-8").read()))
+    js = ("const fmt = n => String(n).replace(/\\B(?=(\\d{3})+(?!\\d))/g, '.');\n"
+          "const campi = {estrPartecipanti: {value: '100'}, estrGiorni: {value: '30'},"
+          " estrRegole: {value: ' un vincitore '}};\n"
+          "const el = id => campi[id];\n"
+          "let estrModo = 'inviti', estrChi = 'telegram', estrQuandoScelto = 'numero';\n"
+          + pezzo_js(mini, "function estrScelte(", "\n}\n") + "\n}\n"
+          + pezzo_js(mini, "function estrNoQuando(", "\n}\n") + "\n}\n"
+          + pezzo_js(mini, "function estrQuandoRiga(", "\n}\n") + "\n}\n"
+          "const f = {};\n"
+          "f.numero = estrScelte(); f.noNumero = estrNoQuando(f.numero);\n"
+          "f.rigaNumero = estrQuandoRiga(f.numero);\n"
+          "estrQuandoScelto = 'data'; f.data = estrScelte();\n"
+          "estrQuandoScelto = 'primo'; f.primo = estrScelte(); f.rigaPrimo = estrQuandoRiga(f.primo);\n"
+          "campi.estrPartecipanti.value = '1'; f.noUno = estrNoQuando(estrScelte());\n"
+          "campi.estrPartecipanti.value = '50'; campi.estrGiorni.value = '61';"
+          " f.noGiorni = estrNoQuando(estrScelte());\n"
+          "estrQuandoScelto = 'numero'; f.numeroIgnoraGiorni = estrNoQuando(estrScelte());\n"
+          "console.log(JSON.stringify(f));\n")
+    r = _node_banco(js)
+    if r is None:
+        salta("il foglio a passi in node", "node non c'e'")
+        return
+    prova("«solo a N»: le scelte come le vuole il server, senza giorni",
+          {"modo": "inviti", "chi": "telegram", "quando": "numero",
+           "partecipanti": 100, "regolamento": "un vincitore"}, r.get("numero"))
+    prova("...e la riga del riepilogo", ("", "quando arriva a <b>100</b> partecipanti"),
+          (r.get("noNumero"), r.get("rigaNumero")))
+    prova("«a una data»: niente partecipanti", (30, False),
+          ((r.get("data") or {}).get("giorni"), "partecipanti" in (r.get("data") or {})))
+    prova("«il primo dei due»: tutti e due",
+          (100, 30, "a <b>100</b> partecipanti, o al più tardi fra <b>30</b> giorni"),
+          ((r.get("primo") or {}).get("partecipanti"), (r.get("primo") or {}).get("giorni"),
+           r.get("rigaPrimo")))
+    prova("i no del passo «quando» prima del viaggio",
+          ("I partecipanti vanno da 2 a 10.000", "La durata va da 1 a 60 giorni", ""),
+          (r.get("noUno"), r.get("noGiorni"), r.get("numeroIgnoraGiorni")))
+
+
 def prove_in_palio():
     """«IN PALIO» (30 nov 2026, cantiere card-estrazioni; Andrea: la card
     sotto «Cerco», stessa misura, il disegno collegato, il pacco da Flow a
@@ -231019,7 +231097,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    guida_wallet giroconto_interno non_hai_sats link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste in_palio cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    guida_wallet giroconto_interno non_hai_sats link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -232588,6 +232666,7 @@ def main():
               prove_raccolte,
               prove_richieste,
               prove_in_palio,
+              prove_premio_da_vendi,
               prove_cerco_canali,
               prove_canali_rich,
               prove_premi_fedelta,

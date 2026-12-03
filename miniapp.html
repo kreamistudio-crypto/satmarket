@@ -2459,6 +2459,57 @@
   .estr-modo button{flex:1;padding:10px;border-radius:12px;font-weight:800;
     border:1.5px solid var(--line, #ccc);background:var(--card);color:inherit}
   .estr-modo button.on{border-color:var(--asta);outline:1.5px solid var(--asta)}
+  /* I PASSI DELL'ESTRAZIONE (3 dic 2026): il numero del passo sopra il
+     titolo, le tre scelte del «quando» a tutta riga, il riepilogo */
+  .estr-passo-num{font-size:12px;font-weight:800;color:var(--sats-text);
+    letter-spacing:.02em;margin-bottom:2px}
+  .estr-passo-num:empty{display:none}
+  .estr-quando{display:flex;flex-direction:column;gap:8px;margin:6px 0 12px}
+  .estr-quando button{display:flex;gap:10px;align-items:flex-start;text-align:left;
+    padding:11px 12px;border-radius:12px;border:1.5px solid var(--line, #ccc);
+    background:var(--card);color:inherit;font-size:14px}
+  .estr-quando button.on{border-color:var(--asta);outline:1.5px solid var(--asta)}
+  .estr-quando .eq-ico{font-size:20px;line-height:1.1}
+  .estr-quando .eq-sub{display:block;font-size:13px;color:var(--muted);
+    font-weight:600;margin-top:2px;line-height:1.35}
+  .estr-riepilogo{font-size:13.5px;line-height:1.5;background:var(--sats-soft);
+    border-radius:14px;padding:12px 14px;margin:4px 0 2px}
+  .estr-riepilogo div+div{margin-top:4px}
+  /* «COSA VUOI FARE?» in Vendi (3 dic 2026): le scelte come pillole a
+     griglia, la scelta accesa nel blu delle estrazioni; sotto, i passi
+     del premio */
+  .vendi-cosa{margin:0 0 14px}
+  .vendi-cosa[hidden]{display:none}
+  .vendi-cosa-tit{display:block;font-size:14px;margin-bottom:6px}
+  .vendi-cosa-scelte{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .vendi-cosa-scelte button{display:flex;align-items:center;gap:8px;text-align:left;
+    padding:10px 11px;border-radius:12px;font-weight:800;font-size:13.5px;
+    border:1.5px solid var(--line, #ccc);background:var(--card);color:inherit;line-height:1.2}
+  .vendi-cosa-scelte button[hidden]{display:none}
+  .vendi-cosa-scelte button.on{border-color:var(--asta);outline:1.5px solid var(--asta)}
+  .vendi-cosa-scelte .vc-ico{font-size:18px}
+  .palio-guida{margin:0 0 14px;padding:12px 14px;border-radius:14px;
+    background:var(--sats-soft);border:1.5px solid #F7C87F}
+  .palio-guida[hidden]{display:none}
+  .palio-passi{display:flex;gap:6px;list-style:none;margin:0 0 8px;padding:0;
+    font-size:11.5px;font-weight:800;color:var(--muted)}
+  .palio-passi li{flex:1;text-align:center;line-height:1.25}
+  .palio-passi li b{display:block;width:22px;height:22px;line-height:22px;margin:0 auto 3px;
+    border-radius:50%;background:var(--card);border:1.5px solid var(--line, #ccc);color:inherit}
+  .palio-passi li.on{color:var(--sats-text)}
+  .palio-passi li.on b{background:var(--sats);border-color:var(--sats);color:#fff}
+  .palio-come{font-size:13px;font-weight:600;line-height:1.45;color:var(--ink-soft)}
+  /* nel premio non servono: un pezzo solo, niente varianti, niente asta,
+     e chi vince non paga (il !important batte lo stile in riga dei toggle) */
+  #view-vendi.palio-mode #sellAstaField,#view-vendi.palio-mode #sellQtaField,
+  #view-vendi.palio-mode #sellVariantiField,#view-vendi.palio-mode #sellIncassoField,
+  #view-vendi.palio-mode #sellConsServRiga,#view-vendi.palio-mode #sellAbboRiga,
+  #view-vendi.palio-mode #sellServOpzioni,#view-vendi.palio-mode #sellAbboHint,
+  #view-vendi.palio-mode #sellDomandeBox{display:none !important}
+  .estr-barra{height:8px;border-radius:99px;background:var(--line, #ddd);
+    overflow:hidden;margin:2px 0 8px}
+  .estr-barra span{display:block;height:100%;border-radius:99px;
+    background:var(--sats)}
   /* la targhetta prezzo di un'asta: quel numero e' la puntata in
      corso, non un prezzo — parla il blu FISSO del token tag (la
      carta del cartellino non cambia di notte) */
@@ -17525,6 +17576,36 @@ document.getElementById('cartello')?.remove();</script>
       <!-- «Offri» da una richiesta di «Cerco» (25 nov 2026): la nota resta
            finche' si pubblica o si esce (vestiOffertaRichiesta) -->
       <div class="trust-note" id="cercoNotaVendi" style="display:none;margin:0 0 14px">🙋 <span>Stai offrendo a chi cerca: <b id="cercoNotaTesto"></b></span></div>
+      <!-- «COSA VUOI FARE?» (3 dic 2026, Andrea: «nel tasto Vendi dai la
+           possibilità di pubblicare un ordine del genere […] un banner
+           dove dice che cosa vuoi fare, e gli dai varie opzioni»). Di
+           serie «Vendere», cioe' il form di sempre senza un tocco in piu';
+           «Mettere in palio» porta il form nel percorso a passi del premio
+           (il passo 1 e' qui, gli altri nel foglio dell'estrazione). Le
+           scelte che dipendono da una leva compaiono solo con la leva:
+           vestiCosaVendi. In modifica, nel duplicato e nell'offerta a una
+           richiesta il banner non c'e'. -->
+      <div class="vendi-cosa" id="vendiCosa">
+        <b class="vendi-cosa-tit">Cosa vuoi fare?</b>
+        <div class="vendi-cosa-scelte" role="group" aria-label="Cosa vuoi fare?">
+          <button type="button" data-cosa="vendi" class="on" onclick="scegliCosaVendi('vendi')"><span class="vc-ico" aria-hidden="true">🏷️</span>Vendere</button>
+          <button type="button" data-cosa="palio" onclick="scegliCosaVendi('palio')"><span class="vc-ico" aria-hidden="true">🎁</span>Mettere in palio</button>
+          <button type="button" data-cosa="servizio" onclick="scegliCosaVendi('servizio')"><span class="vc-ico" aria-hidden="true">📅</span>Offrire un servizio</button>
+          <button type="button" data-cosa="asta" onclick="scegliCosaVendi('asta')"><span class="vc-ico" aria-hidden="true">🔨</span>Fare un'asta</button>
+          <button type="button" data-cosa="cerco" onclick="scegliCosaVendi('cerco')"><span class="vc-ico" aria-hidden="true">🙋</span>Cercare qualcosa</button>
+        </div>
+      </div>
+      <!-- IL PERCORSO DEL PREMIO, PASSO 1 (3 dic 2026): i quattro passi in
+           fila e come funziona, sopra il form del premio -->
+      <div class="palio-guida" id="palioGuida" hidden>
+        <ol class="palio-passi">
+          <li class="on"><b>1</b>Il premio</li>
+          <li><b>2</b>Chi partecipa</li>
+          <li><b>3</b>Quando si estrae</li>
+          <li><b>4</b>Pubblica</li>
+        </ol>
+        <div class="palio-come">Descrivi cosa regali: foto, titolo, descrizione e come arriva a chi vince. Poi scegli chi partecipa e quando si estrae. Il vincitore lo sceglie un blocco Bitcoin: nessuno può truccarlo, e partecipare è gratis.</div>
+      </div>
       <div id="editBanner" style="display:none;margin:2px 0 14px;padding:10px 14px;background:var(--sats-soft);border:1.5px solid #F7C87F;border-radius:14px;font-size:13px;font-weight:700;color:var(--sats-text)"></div>
       <div class="field field-foto">
         <input type="file" id="sellPhotos" accept="image/*,.heic,.heif" multiple style="display:none" onchange="fotoScelte(event)">
@@ -17611,9 +17692,10 @@ document.getElementById('cartello')?.remove();</script>
           <option value="da_sistemare">Da sistemare — non funzionante o da riparare</option>
         </select>
         <button type="button" class="campo-scelta" id="sellCondBtn" onclick="apriPicker('sellCond')" aria-haspopup="dialog"><span class="cs-val"></span><span class="cs-freccia" aria-hidden="true">▾</span></button></div>
-      <div class="field"><label>Prezzo</label>
+      <div class="field"><label id="sellPrezzoLab">Prezzo</label>
         <div class="sats-input"><input id="sellPrice" type="number" inputmode="numeric" placeholder="80 000" oninput="scontoHintFraPoco()"><button type="button" class="suffix" id="sellCur" onclick="toggleSellCur()" title="Scegli la valuta del listino">sats ⇄</button></div>
         <div id="sellCurHint" style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4"></div>
+        <div id="sellPalioPrezzoHint" style="display:none;margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Quanto vale quello che regali, perché chi guarda lo capisca. Nessuno lo paga: si vince partecipando.</div>
         <!-- La promessa del carrello, DOVE il prezzo si scrive (ago
              2026, chiesto da Andrea): la cifra che il venditore sta
              digitando in un carrello scendera' della sua percentuale,
@@ -19939,49 +20021,80 @@ document.getElementById('cartello')?.remove();</script>
     <button class="btn ghost" id="scortaTogli" style="margin-top:8px" hidden onclick="togliScorta(this)">Togli i codici non consegnati</button>
   </div>
   <!-- ============ SHEET: APRI UN'ESTRAZIONE (26 nov 2026) ============
-       Chi partecipa (i propri invitati o un link nuovo), quanti giorni,
-       e una riga di regolamento. Lo apre apriEstrazione(). -->
+       Chi partecipa (i propri invitati o un link nuovo), quando si
+       estrae, e una riga di regolamento. Lo apre apriEstrazione()
+       dall'annuncio, o apriPalioDaVendi() dal tasto «Vendi».
+       A PASSI (3 dic 2026, Andrea: «guidalo passo dopo passo, in
+       ordine»): una domanda per pagina, Avanti e Indietro, il
+       riepilogo prima del bottone. Le pagine le mostra estrVaiPasso. -->
   <div class="sheet" id="estrazioneSheet">
     <div class="grab"></div>
-    <h3>🎁 Apri un'estrazione</h3>
-    <div class="hint" style="margin-bottom:8px">Metti in palio questo annuncio: finché l'estrazione è aperta non si compra. Alla chiusura il vincitore lo sceglie il primo blocco Bitcoin minato dopo la scadenza, e nessuno può truccarlo.</div>
-    <b style="font-size:13.5px">Chi partecipa</b>
-    <div class="estr-modo" id="estrModo">
-      <button type="button" data-modo="link" class="on" onclick="estrScegliModo('link')">🔗 Link nuovo</button>
-      <button type="button" data-modo="inviti" onclick="estrScegliModo('inviti')">🎟 I miei invitati</button>
-    </div>
-    <div id="estrModoNota" style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px"></div>
-    <!-- CHI PUO' PARTECIPARE (30 nov 2026, Andrea: «durante la creazione
-         del premio si può scegliere se solo utenti telegram o tutti con
-         la spiegazione»): di serie solo Telegram, com'era -->
-    <b style="font-size:13.5px">Con quali account</b>
-    <div class="estr-modo" id="estrChi">
-      <button type="button" data-chi="telegram" class="on" onclick="estrScegliChi('telegram')">✈️ Solo Telegram</button>
-      <button type="button" data-chi="tutti" onclick="estrScegliChi('tutti')">🌐 Tutti</button>
-    </div>
-    <div id="estrChiNota" style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px"></div>
-    <div class="qta-riga"><span class="qta-lab">Quanti giorni dura</span></div>
-    <div class="field" style="display:flex;gap:10px;align-items:center">
-      <input id="estrGiorni" type="text" inputmode="numeric" autocomplete="off" value="30" style="flex:1">
-      <span style="font-weight:800;color:var(--muted)">giorni</span>
-    </div>
-    <div id="estrPrezzoRiga" style="display:none">
-      <div class="qta-riga"><span class="qta-lab">Prezzo del biglietto</span></div>
-      <div class="field" style="display:flex;gap:10px;align-items:center">
-        <input id="estrPrezzo" type="text" inputmode="numeric" autocomplete="off" value="0" style="flex:1">
-        <span style="font-weight:800;color:var(--muted)">sats</span>
+    <div class="estr-passo-num" id="estrPassoNum"></div>
+    <h3 id="estrTitolo">🎁 Apri un'estrazione</h3>
+    <div class="estr-pagina" data-pagina="chi">
+      <div class="hint" id="estrIntro" style="margin-bottom:8px">Metti in palio questo annuncio: finché l'estrazione è aperta non si compra. Alla chiusura il vincitore lo sceglie il primo blocco Bitcoin minato dopo, e nessuno può truccarlo.</div>
+      <b style="font-size:13.5px">Chi partecipa</b>
+      <div class="estr-modo" id="estrModo">
+        <button type="button" data-modo="link" class="on" onclick="estrScegliModo('link')">🔗 Link nuovo</button>
+        <button type="button" data-modo="inviti" onclick="estrScegliModo('inviti')">🎟 I miei invitati</button>
       </div>
-      <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = gratis. Con un prezzo, ogni biglietto si paga dritto al tuo Lightning address (Barattolo non lo tocca e non prende niente), e finché l'estrazione non è fatta l'annuncio non si toglie.</div>
-      <div class="qta-riga"><span class="qta-lab">Minimo di biglietti</span></div>
-      <div class="field" style="display:flex;gap:10px;align-items:center">
-        <input id="estrMinimo" type="text" inputmode="numeric" autocomplete="off" value="0" style="flex:1">
-        <span style="font-weight:800;color:var(--muted)">biglietti</span>
+      <div id="estrModoNota" style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px"></div>
+      <!-- CHI PUO' PARTECIPARE (30 nov 2026, Andrea: «durante la creazione
+           del premio si può scegliere se solo utenti telegram o tutti con
+           la spiegazione»): di serie solo Telegram, com'era -->
+      <b style="font-size:13.5px">Con quali account</b>
+      <div class="estr-modo" id="estrChi">
+        <button type="button" data-chi="telegram" class="on" onclick="estrScegliChi('telegram')">✈️ Solo Telegram</button>
+        <button type="button" data-chi="tutti" onclick="estrScegliChi('tutti')">🌐 Tutti</button>
       </div>
-      <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = nessun minimo. Con un minimo, chi compra il biglietto lo paga a Barattolo e il pagamento resta in sospeso: se entro 48 ore si arriva al minimo l'estrazione si fa e i sats ti arrivano a estrazione fatta; se no, tornano da soli a chi li ha pagati, senza costi. Dura almeno 3 giorni.</div>
+      <div id="estrChiNota" style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px"></div>
     </div>
-    <div class="field"><textarea id="estrRegole" rows="3" maxlength="600" placeholder="Regolamento (facoltativo): per esempio «spedizione in Italia a mio carico»"></textarea></div>
-    <button class="btn orange" style="margin-top:12px" onclick="inviaEstrazione(this)">🎁 Apri l'estrazione</button>
-    <button class="btn ghost" onclick="navIndietro()">Annulla</button>
+    <!-- QUANDO SI ESTRAE (3 dic 2026, Jj via Andrea: «arrivati a 100
+         parte l'estrazione»): la data com'era, il numero di partecipanti
+         da solo, o il primo dei due. Il notaio e' lo stesso blocco. -->
+    <div class="estr-pagina" data-pagina="quando" hidden>
+      <b style="font-size:13.5px">Quando si estrae</b>
+      <div class="estr-quando" id="estrQuando">
+        <button type="button" data-quando="numero" onclick="estrScegliQuando('numero')"><span class="eq-ico" aria-hidden="true">👥</span><span><b>A un numero di partecipanti</b><span class="eq-sub">Per esempio 100: al centesimo la lista si chiude e si estrae</span></span></button>
+        <button type="button" data-quando="data" class="on" onclick="estrScegliQuando('data')"><span class="eq-ico" aria-hidden="true">📅</span><span><b>A una data</b><span class="eq-sub">Fra quanti giorni si chiude, con chi c'è</span></span></button>
+        <button type="button" data-quando="primo" onclick="estrScegliQuando('primo')"><span class="eq-ico" aria-hidden="true">⏱</span><span><b>Il primo dei due</b><span class="eq-sub">Il numero, o al più tardi la data</span></span></button>
+      </div>
+      <div id="estrNumeroRiga" style="display:none">
+        <div class="qta-riga"><span class="qta-lab">Quanti partecipanti</span></div>
+        <div class="field" style="display:flex;gap:10px;align-items:center">
+          <input id="estrPartecipanti" type="text" inputmode="numeric" autocomplete="off" value="100" style="flex:1">
+          <span style="font-weight:800;color:var(--muted)">persone</span>
+        </div>
+      </div>
+      <div id="estrGiorniRiga">
+        <div class="qta-riga"><span class="qta-lab" id="estrGiorniLab">Quanti giorni dura</span></div>
+        <div class="field" style="display:flex;gap:10px;align-items:center">
+          <input id="estrGiorni" type="text" inputmode="numeric" autocomplete="off" value="30" style="flex:1">
+          <span style="font-weight:800;color:var(--muted)">giorni</span>
+        </div>
+      </div>
+      <div id="estrQuandoNota" style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px"></div>
+      <div id="estrPrezzoRiga" style="display:none">
+        <div class="qta-riga"><span class="qta-lab">Prezzo del biglietto</span></div>
+        <div class="field" style="display:flex;gap:10px;align-items:center">
+          <input id="estrPrezzo" type="text" inputmode="numeric" autocomplete="off" value="0" style="flex:1">
+          <span style="font-weight:800;color:var(--muted)">sats</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = gratis. Con un prezzo, ogni biglietto si paga dritto al tuo Lightning address (Barattolo non lo tocca e non prende niente), e finché l'estrazione non è fatta l'annuncio non si toglie.</div>
+        <div class="qta-riga"><span class="qta-lab">Minimo di biglietti</span></div>
+        <div class="field" style="display:flex;gap:10px;align-items:center">
+          <input id="estrMinimo" type="text" inputmode="numeric" autocomplete="off" value="0" style="flex:1">
+          <span style="font-weight:800;color:var(--muted)">biglietti</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = nessun minimo. Con un minimo, chi compra il biglietto lo paga a Barattolo e il pagamento resta in sospeso: se entro 48 ore si arriva al minimo l'estrazione si fa e i sats ti arrivano a estrazione fatta; se no, tornano da soli a chi li ha pagati, senza costi. Dura almeno 3 giorni.</div>
+      </div>
+    </div>
+    <div class="estr-pagina" data-pagina="fine" hidden>
+      <div class="field"><textarea id="estrRegole" rows="3" maxlength="600" placeholder="Regolamento (facoltativo): per esempio «spedizione in Italia a mio carico»"></textarea></div>
+      <div class="estr-riepilogo" id="estrRiepilogo"></div>
+    </div>
+    <button class="btn orange" id="estrAvanti" style="margin-top:12px" onclick="estrAvanti(this)">Avanti →</button>
+    <button class="btn ghost" id="estrIndietro" onclick="estrIndietro()">Annulla</button>
   </div>
   <!-- IL BIGLIETTO A PAGAMENTO (30 nov 2026): la fattura la conia il
        wallet di chi regala; il numero arriva quando il pagamento si vede
@@ -23287,9 +23400,17 @@ function statoEstrazioneMia(x){
     const d = new Date((Number(x.chiude_il) || 0) * 1000);
     const quando = d.toLocaleDateString('it-IT', {day:'numeric', month:'short'})
       + ' alle ' + d.toLocaleTimeString('it-IT', {hour:'2-digit', minute:'2-digit'});
-    return {riga: `⏳ Si estrae il ${quando} · ${n} partecipant${n === 1 ? 'e' : 'i'}`,
-            badge: 'locked', etichetta: 'Aperta'};
+    const nMax = Number(x.chiude_a) || 0;
+    /* a N partecipanti (3 dic 2026): «a 100», e la data solo se c'e' */
+    const riga = nMax && x.senza_data
+      ? `⏳ Si estrae a ${nMax} partecipanti · ora ${n}`
+      : nMax ? `⏳ Si estrae a ${nMax} partecipanti o il ${quando} · ora ${n}`
+      : `⏳ Si estrae il ${quando} · ${n} partecipant${n === 1 ? 'e' : 'i'}`;
+    return {riga, badge: 'locked', etichetta: 'Aperta'};
   }
+  if (x.stato === 'incompleta')
+    return {riga: 'Chiusa senza sorteggio: non si è arrivati al numero',
+            badge: 'annullato', etichetta: 'Non estratta'};
   if (x.stato === 'attesa_blocco')
     return {riga: '🧱 Lista chiusa, si aspetta il blocco Bitcoin',
             badge: 'confirmed', etichetta: 'In estrazione'};
@@ -25410,6 +25531,8 @@ function go(view){
      uscendo, una morfosi a meta' si posa e la vista smette il vestito
      della morfosi (vedi lasciaMorfoVendi). */
   document.body.classList.toggle('con-vendi', view==='vendi');
+  /* il banner «Cosa vuoi fare?» guarda le leve di adesso (3 dic 2026) */
+  if (view === 'vendi') vestiCosaVendi();
   if (view !== 'vendi') lasciaMorfoVendi(daVendi, view);
   /* LA NAV SI TRASFORMA NEL P2P (set 2026): la classe si deriva dalla
      VISTA, qui e non nei vai* — cosi' indietro e cronologia la
@@ -62712,8 +62835,122 @@ function aggiornaPalioCta(id){
 let estrBigliettoAcceso = false, estrPagamento = null, estrPagaBattito = null;
 const ESTR_MODO_NOTA = {
   link: 'Ti diamo un link solo per questa estrazione: partecipa chi lo apre e preme «Partecipo», già iscritto o nuovo. Chi è nuovo diventa anche tuo invitato.',
-  inviti: 'Partecipa chi si iscrive a Barattolo col tuo link d\'invito di sempre, da adesso alla chiusura. Gli iscritti di prima non contano.'
+  /* (3 dic 2026) Jj ha scelto gli invitati e ha cercato il «Partecipo»
+     che qui non c'e': la nota lo dice */
+  inviti: 'Partecipa chi si iscrive a Barattolo col tuo link d\'invito di sempre, da adesso alla chiusura: non c\'è un tasto «Partecipo», il biglietto arriva da solo con l\'iscrizione. Gli iscritti di prima non contano.'
 };
+/* QUANDO SI ESTRAE (3 dic 2026, Jj via Andrea: «arrivati a 100 parte
+   l'estrazione»): la scelta di chi regala, con il perche' sotto */
+const ESTR_QUANDO_NOTA = {
+  numero: 'Nessuna data: la lista resta aperta finché non arriva a quel numero, poi si chiude da sola e il primo blocco Bitcoin sceglie il vincitore. Se in un anno non ci arriva, si chiude senza sorteggio.',
+  data: 'Alla data la lista si chiude con chi c\'è, e il primo blocco Bitcoin dopo la chiusura sceglie il vincitore.',
+  primo: 'Si chiude appena arriva a quel numero; se alla data non ci è arrivata, si estrae fra chi c\'è.'
+};
+const ESTR_PAGINE = ['chi', 'quando', 'fine'];
+const ESTR_PAGINE_TITOLO = {chi: '🎁 Chi partecipa', quando: '🎁 Quando si estrae',
+                            fine: '🎁 Regolamento e riepilogo'};
+let estrQuandoScelto = 'data', estrDaVendi = false, estrPasso = 0;
+/* il biglietto a pagamento c'e' solo dall'annuncio, col link e con la data */
+function estrAggiornaPrezzo(){
+  el('estrPrezzoRiga').style.display = (estrBigliettoAcceso && estrModo === 'link'
+    && estrQuandoScelto === 'data' && !estrDaVendi) ? '' : 'none';
+}
+function estrScegliQuando(q){
+  haptic();
+  estrQuandoScelto = ['numero', 'primo'].includes(q) ? q : 'data';
+  document.querySelectorAll('#estrQuando button').forEach(b =>
+    b.classList.toggle('on', b.dataset.quando === estrQuandoScelto));
+  el('estrNumeroRiga').style.display = estrQuandoScelto === 'data' ? 'none' : '';
+  el('estrGiorniRiga').style.display = estrQuandoScelto === 'numero' ? 'none' : '';
+  el('estrGiorniLab').textContent = estrQuandoScelto === 'primo'
+    ? 'Al più tardi fra quanti giorni' : 'Quanti giorni dura';
+  el('estrQuandoNota').textContent = ESTR_QUANDO_NOTA[estrQuandoScelto];
+  estrAggiornaPrezzo();
+}
+/* PURA sui campi: le scelte come le vuole il server (opzioni_estrazione) */
+function estrScelte(){
+  const n = parseInt(el('estrPartecipanti').value.replace(/\D/g, '') || '0', 10);
+  const g = parseInt(el('estrGiorni').value.replace(/\D/g, '') || '0', 10);
+  return {modo: estrModo, chi: estrChi, quando: estrQuandoScelto,
+          ...(estrQuandoScelto === 'numero' ? {} : {giorni: g}),
+          ...(estrQuandoScelto === 'data' ? {} : {partecipanti: n}),
+          regolamento: el('estrRegole').value.trim()};
+}
+/* il no del passo «quando», detto prima del viaggio ('' = va bene) */
+function estrNoQuando(sc){
+  if (sc.quando !== 'data' && !(sc.partecipanti >= 2 && sc.partecipanti <= 10000))
+    return 'I partecipanti vanno da 2 a 10.000';
+  if (sc.quando !== 'numero' && !(sc.giorni >= 1 && sc.giorni <= 60))
+    return 'La durata va da 1 a 60 giorni';
+  return '';
+}
+function estrQuandoRiga(sc){
+  if (sc.quando === 'numero') return `quando arriva a <b>${fmt(sc.partecipanti)}</b> partecipanti`;
+  if (sc.quando === 'primo') return `a <b>${fmt(sc.partecipanti)}</b> partecipanti, o al più tardi fra <b>${sc.giorni}</b> giorni`;
+  return `fra <b>${sc.giorni}</b> giorni, con chi c'è`;
+}
+function estrRiepilogo(){
+  const sc = estrScelte();
+  const titolo = estrDaVendi ? el('sellTitle').value.trim()
+    : ((listings.find(x => x.id === estrAnnuncio) || myListings.find(x => x.id === estrAnnuncio) || {}).title || '');
+  const chi = (sc.modo === 'link' ? 'chi apre il link e preme «🎟 Partecipo»'
+                                  : 'chi si iscrive col tuo link d\'invito')
+    + (sc.chi === 'tutti' ? ', anche con Nostr' : ', solo con Telegram');
+  const dopo = sc.modo === 'link'
+    ? 'Poi condividi il link dell\'estrazione: lo trovi nella scheda del premio.'
+    : 'Poi condividi il tuo link d\'invito: lo trovi nella scheda del premio. Non c\'è un tasto «Partecipo»: il biglietto arriva con l\'iscrizione.';
+  el('estrRiepilogo').innerHTML =
+    (titolo ? `<div>🎁 <b>${esc(titolo)}</b></div>` : '')
+    + `<div>👥 Partecipa ${chi}.</div>`
+    + `<div>⏱ Si estrae ${estrQuandoRiga(sc)}.</div>`
+    + `<div>🧱 Il vincitore lo sceglie il primo blocco Bitcoin dopo la chiusura.</div>`
+    + `<div>📤 ${dopo}</div>`;
+}
+function estrVaiPasso(i){
+  estrPasso = Math.max(0, Math.min(ESTR_PAGINE.length - 1, i));
+  const pagina = ESTR_PAGINE[estrPasso];
+  document.querySelectorAll('#estrazioneSheet .estr-pagina').forEach(p =>
+    p.hidden = p.dataset.pagina !== pagina);
+  /* dal tasto «Vendi» il primo passo e' stato il premio: questi sono
+     il 2, il 3 e il 4 di quattro */
+  el('estrPassoNum').textContent = estrDaVendi
+    ? `Passo ${estrPasso + 2} di 4` : `Passo ${estrPasso + 1} di 3`;
+  el('estrTitolo').textContent = ESTR_PAGINE_TITOLO[pagina];
+  if (pagina === 'fine') estrRiepilogo();
+  const ultimo = estrPasso === ESTR_PAGINE.length - 1;
+  el('estrAvanti').textContent = !ultimo ? 'Avanti →'
+    : estrDaVendi ? '🎁 Pubblica il premio' : '🎁 Apri l\'estrazione';
+  el('estrIndietro').textContent = estrPasso > 0 ? '← Indietro'
+    : estrDaVendi ? '← Torna al premio' : 'Annulla';
+  const s = el('estrazioneSheet');
+  if (s) s.scrollTop = 0;
+}
+function estrIndietro(){
+  haptic();
+  if (estrPasso > 0) { estrVaiPasso(estrPasso - 1); return; }
+  navIndietro();
+}
+async function estrAvanti(btn){
+  haptic();
+  if (ESTR_PAGINE[estrPasso] === 'quando') {
+    const no = estrNoQuando(estrScelte());
+    if (no) { toast(no); return; }
+  }
+  if (estrPasso < ESTR_PAGINE.length - 1) { estrVaiPasso(estrPasso + 1); return; }
+  if (estrDaVendi) { await palioConfermato(btn); return; }
+  await inviaEstrazione(btn);
+}
+/* le scelte di partenza, uguali per le due porte */
+function estrAzzera(){
+  estrScegliModo('link');
+  estrScegliChi('telegram');
+  el('estrGiorni').value = '30';
+  el('estrPartecipanti').value = '100';
+  el('estrRegole').value = '';
+  el('estrPrezzo').value = '0';
+  el('estrMinimo').value = '0';
+  estrScegliQuando('data');
+}
 /* CHI PUO' PARTECIPARE (30 nov 2026): la scelta di chi regala, con il
    perche' scritto sotto (testi approvati da Andrea) */
 const ESTR_CHI_NOTA = {
@@ -62733,27 +62970,25 @@ function estrScegliModo(m){
   document.querySelectorAll('#estrModo button').forEach(b =>
     b.classList.toggle('on', b.dataset.modo === estrModo));
   el('estrModoNota').textContent = ESTR_MODO_NOTA[estrModo];
-  el('estrPrezzoRiga').style.display =
-    (estrBigliettoAcceso && estrModo === 'link') ? '' : 'none';
+  estrAggiornaPrezzo();
 }
 function apriEstrazione(id){
   haptic();
   if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
   estrAnnuncio = id;
-  estrScegliModo('link');
-  estrScegliChi('telegram');
-  el('estrGiorni').value = '30';
-  el('estrRegole').value = '';
-  el('estrPrezzo').value = '0';
-  el('estrMinimo').value = '0';
+  estrDaVendi = false;
+  estrAzzera();
+  el('estrIntro').textContent = 'Metti in palio questo annuncio: finché l\'estrazione è aperta non si compra. Alla chiusura il vincitore lo sceglie il primo blocco Bitcoin minato dopo, e nessuno può truccarlo.';
+  estrVaiPasso(0);
   el('sheetBg').classList.add('open');
   el('estrazioneSheet').classList.add('open');
 }
 async function inviaEstrazione(btn){
   haptic();
-  const giorni = parseInt(el('estrGiorni').value, 10);
-  if (!(giorni >= 1 && giorni <= 60)) { toast('La durata va da 1 a 60 giorni'); return; }
-  const prezzo = (estrBigliettoAcceso && estrModo === 'link')
+  const sc = estrScelte();
+  const no = estrNoQuando(sc);
+  if (no) { toast(no); return; }
+  const prezzo = (estrBigliettoAcceso && estrModo === 'link' && sc.quando === 'data')
     ? parseInt(el('estrPrezzo').value.replace(/\D/g, '') || '0', 10) : 0;
   const minimo = prezzo > 0
     ? parseInt(el('estrMinimo').value.replace(/\D/g, '') || '0', 10) : 0;
@@ -62761,9 +62996,7 @@ async function inviaEstrazione(btn){
   try {
     const r = await fetch(`${API_BASE}/listings/${estrAnnuncio}/estrazione`, {
       method:'POST', headers:{'X-Tg-Init-Data':authHdr(), 'Content-Type':'application/json'},
-      body: JSON.stringify({modo: estrModo, giorni, prezzo_sats: prezzo, minimo,
-                            chi: estrChi,
-                            regolamento: el('estrRegole').value.trim()})});
+      body: JSON.stringify({...sc, prezzo_sats: prezzo, minimo})});
     const d = await r.json().catch(()=>({}));
     if (!r.ok) { ripristina(); toast(d.detail || 'Operazione non riuscita'); return; }
     ripristina();
@@ -62832,12 +63065,20 @@ function htmlEstrazione(e, id){
     const mia = e.mia
       ? `<div style="margin-top:8px;font-size:13px">${e.modo === 'link'
             ? 'Il link di questa estrazione: chi lo apre e preme «Partecipo» riceve un numero.'
-            : 'Il tuo link d\'invito: chi si iscrive con questo entro la chiusura riceve un numero.'}</div>
+            : 'Il tuo link d\'invito: chi si iscrive a Barattolo con questo riceve un numero da solo. Non c\'è un tasto «Partecipo»: condividi il link dove sono le persone che vuoi far partecipare.'}</div>
          <div class="mono" style="font-size:12px;margin-top:4px">${esc(e.link || '')}</div>
          <button class="btn orange" onclick="condividiEstrazione()">📤 Condividi il link</button>
          ${n === 0 ? `<button class="btn ghost" onclick="annullaEstrazione(${e.id}, ${id})">Annulla l'estrazione</button>` : ''}` : '';
-    return `<h4>🎁 In palio · si chiude il ${estrQuando(e.chiude_il)}</h4>
-      <div>${come} Finora: <b>${chi}</b>. Alla chiusura il vincitore lo sceglie il primo blocco Bitcoin minato dopo la scadenza.</div>
+    /* A N PARTECIPANTI (3 dic 2026): il numero al posto della data, o
+       insieme; e quanti ne mancano */
+    const nMax = Number(e.chiude_a) || 0;
+    const testa = nMax && e.senza_data ? `si estrae a ${fmt(nMax)} partecipanti`
+      : nMax ? `a ${fmt(nMax)} partecipanti o il ${estrQuando(e.chiude_il)}`
+      : `si chiude il ${estrQuando(e.chiude_il)}`;
+    const mancano = nMax && n < nMax ? ` Ne mancano <b>${fmt(nMax - n)}</b>.` : '';
+    return `<h4>🎁 In palio · ${testa}</h4>
+      ${nMax ? `<div class="estr-barra" role="progressbar" aria-valuemin="0" aria-valuemax="${nMax}" aria-valuenow="${Math.min(n, nMax)}"><span style="width:${Math.min(100, Math.round(n * 100 / nMax))}%"></span></div>` : ''}
+      <div>${come} Finora: <b>${chi}</b>.${mancano} Alla chiusura il vincitore lo sceglie il primo blocco Bitcoin minato dopo.</div>
       ${e.minimo > 0 ? `<div style="margin-top:6px">${e.minimo_raggiunto
           ? `✅ Raggiunto il minimo di <b>${e.minimo}</b> biglietti: si fa.`
           : `⏳ Si fa solo se entro il ${estrQuando(e.minimo_entro)} si arriva a <b>${e.minimo}</b> biglietti. Fino ad allora il pagamento resta in sospeso nel wallet di chi partecipa, e se non si arriva torna da solo, senza costi.`}</div>` : ''}
@@ -62862,6 +63103,10 @@ function htmlEstrazione(e, id){
   if (e.stato === 'sotto_minimo') {
     return `<h4>🎁 Estrazione non fatta: minimo non raggiunto</h4>
       <div>Servivano <b>${e.minimo}</b> biglietti in 48 ore e ne sono arrivati ${chi}. I pagamenti in sospeso sono tornati a chi li aveva fatti, e l'annuncio è di nuovo in vendita.</div>`;
+  }
+  if (e.stato === 'incompleta') {
+    return `<h4>🎁 Estrazione chiusa senza sorteggio</h4>
+      <div>Doveva arrivare a <b>${fmt(Number(e.chiude_a) || 0)}</b> partecipanti e in un anno si è fermata a ${chi}: con meno non si estrae. L'annuncio è tornato com'era.</div>`;
   }
   if (e.stato === 'vuota') {
     return `<h4>🎁 Estrazione chiusa senza partecipanti</h4>
@@ -63019,6 +63264,107 @@ function annullaEstrazione(eid, id){
       openDetail(id);
     }});
 }
+/* ══ «COSA VUOI FARE?» IN VENDI E IL PREMIO DA PUBBLICARE (3 dic 2026) ══
+   Andrea: «diamo la possibilità di inserire già questi tipi di annunci
+   già dal tasto Vendi e non dopo che uno l'ha pubblicato […] guidalo
+   passo dopo passo, in ordine». Il banner sceglie la faccia del form:
+   «Vendere» e' il form di sempre; «Offrire un servizio» e «Fare
+   un'asta» accendono le loro caselle (solo con la loro leva);
+   «Cercare qualcosa» porta a Cerco; «Mettere in palio» e' il percorso
+   del premio: passo 1 il form (senza quantita', varianti e asta), poi
+   il foglio dell'estrazione a passi, e un solo viaggio al server
+   (`pubblica` con `palio`): l'annuncio nasce GIA' in palio, mai in
+   vendita per un attimo. */
+let cosaVendi = 'vendi', palioVendi = false, palioPronto = false;
+function scegliCosaVendi(c){
+  haptic();
+  if (c === 'cerco') { apriCerco(); return; }
+  impostaCosaVendi(c);
+}
+function impostaCosaVendi(c){
+  const prima = cosaVendi;
+  cosaVendi = ['palio', 'servizio', 'asta'].includes(c) ? c : 'vendi';
+  palioVendi = cosaVendi === 'palio';
+  /* le caselle del form seguono la scelta, e la scelta lasciata le spegne */
+  const serv = el('sellConsServ');
+  if (serv && (cosaVendi === 'servizio' || prima === 'servizio')
+      && serv.checked !== (cosaVendi === 'servizio')) {
+    serv.checked = cosaVendi === 'servizio';
+    aggiornaConsegnaForm();
+  }
+  const asta = el('sellAsta');
+  if (asta && (cosaVendi === 'asta' || prima === 'asta')
+      && asta.checked !== (cosaVendi === 'asta')) {
+    asta.checked = cosaVendi === 'asta';
+    aggiornaAstaForm();
+  }
+  if (palioVendi) {
+    /* un premio e' un pezzo solo: via quantita', varianti, asta e
+       servizio scritti prima di cambiare idea */
+    if (el('sellQta')) el('sellQta').value = '';
+    impostaVariantiForm(null);
+    if (asta && asta.checked) { asta.checked = false; aggiornaAstaForm(); }
+    if (serv && serv.checked) { serv.checked = false; aggiornaConsegnaForm(); }
+    if (el('sellAbbo') && el('sellAbbo').checked) { el('sellAbbo').checked = false; aggiornaConsegnaForm(); }
+  }
+  aggiornaFormVendi();
+  if (cosaVendi === 'servizio' || cosaVendi === 'asta') {
+    const f = el(cosaVendi === 'asta' ? 'sellAstaField' : 'sellConsegnaField');
+    if (f) f.scrollIntoView({block: 'center', behavior: tourRidotto() ? 'auto' : 'smooth'});
+  }
+}
+/* la faccia del banner e del form: la chiama aggiornaFormVendi, in coda */
+function vestiCosaVendi(){
+  const box = el('vendiCosa');
+  if (!box) return;
+  const altrove = !!(editandoId || duplicaDaId || offertaRichiesta);
+  if (altrove && cosaVendi !== 'vendi') { cosaVendi = 'vendi'; palioVendi = false; }
+  box.hidden = altrove;
+  const c = {vendi: true, palio: !DEMO,
+             servizio: serviziAccesi() && !editandoNostr,
+             asta: asteAccese(), cerco: cercoAttivo()};
+  box.querySelectorAll('button[data-cosa]').forEach(bt => {
+    bt.hidden = !c[bt.dataset.cosa];
+    bt.classList.toggle('on', bt.dataset.cosa === cosaVendi);
+    bt.setAttribute('aria-pressed', bt.dataset.cosa === cosaVendi ? 'true' : 'false');
+  });
+  const palio = palioVendi && !altrove;
+  el('view-vendi')?.classList.toggle('palio-mode', palio);
+  if (el('palioGuida')) el('palioGuida').hidden = !palio;
+  if (el('sellPrezzoLab')) el('sellPrezzoLab').textContent = palio ? 'Quanto vale il premio' : 'Prezzo';
+  if (el('sellPalioPrezzoHint')) el('sellPalioPrezzoHint').style.display = palio ? '' : 'none';
+  if (el('sellTitle')) el('sellTitle').placeholder = palio
+    ? 'Es. 100 € in sats, una PS4, un buono' : 'Es. Tastiera meccanica Keychron K2';
+  if (!palio) return;
+  if (el('sellTitolo')) el('sellTitolo').textContent = 'Metti in palio';
+  if (el('sellSottotitolo')) el('sellSottotitolo').textContent =
+    'Passo 1 di 4: il premio. Pubblicare è gratis, partecipare anche.';
+  if (el('sellSubmit')) el('sellSubmit').textContent = 'Avanti: chi partecipa →';
+}
+/* il passo 2: il form ha passato i suoi controlli (publish), si apre il
+   foglio dell'estrazione col numero dei passi del premio. Le scelte
+   fatte restano se si torna al premio e si riparte. */
+function apriPalioDaVendi(){
+  haptic();
+  if (!estrDaVendi) estrAzzera();
+  estrDaVendi = true;
+  estrAnnuncio = 0;
+  el('estrIntro').textContent = 'Chi può vincere il tuo premio. Partecipare è gratis.';
+  estrVaiPasso(0);
+  el('sheetBg').classList.add('open');
+  el('estrazioneSheet').classList.add('open');
+}
+/* il passo 4: il foglio si chiude e parte la pubblicazione, che rifà i
+   controlli del form e porta le scelte con l'annuncio */
+async function palioConfermato(btn){
+  const no = estrNoQuando(estrScelte());
+  if (no) { toast(no); return; }
+  palioPronto = true;
+  navIndietro();
+  try { await publish(); }
+  finally { palioPronto = false; }
+}
+
 function apriRifornisci(id){
   haptic();
   if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
@@ -68984,6 +69330,9 @@ function aggiornaFormVendi(){
       el('sellTagliaField').style.display = 'none';
     } else aggiornaConsegnaForm();
   }
+  /* «Cosa vuoi fare?» e il premio (3 dic 2026): per ultima, perche' in
+     palio i testi della testata e del bottone sono i suoi */
+  vestiCosaVendi();
 }
 
 /* IL RIPIEGO DEL SERVER: i byte grezzi a `/foto/anteprima`, che ha
@@ -69974,6 +70323,10 @@ async function publish(){
      Il foglio non blocca: ognuno dei suoi due bottoni richiama
      publish(), e il flag di sessione fa passare il secondo giro. */
   if (serveInvitoCorrieri()) { apriInvitoCorrieri(); return; }
+  /* IL PREMIO (3 dic 2026): il form ha passato i controlli, cioe' il
+     passo 1 e' fatto; il passo 2 e' il foglio dell'estrazione, che alla
+     fine richiama publish() con palioPronto acceso */
+  if (palioVendi && !editandoId && !palioPronto) { apriPalioDaVendi(); return; }
   if (editandoId) { await salvaModifica(t, p); return; }
   /* Scudo anti-doppione: il bottone si spegne al primo tocco e
      l'overlay blocca tutto finche' il server non risponde — un fetch
@@ -69984,6 +70337,11 @@ async function publish(){
   /* il prezzo nel payload parla la valuta scelta dal venditore */
   const prezzo = sellValuta==='eur' ? {valuta:'eur', prezzo_eur:p} : {prezzo_sats:p};
   let nuovoId, inRevisione = false, attesaOre = 24, avvisoFotoTesto = '';
+  /* il premio: le scelte dell'estrazione viaggiano con l'annuncio, e la
+     risposta dice se si e' aperta ('aperta'), se aspetta il moderatore
+     ('in_attesa') o se no ('no') */
+  const conPalio = palioVendi && palioPronto && !DEMO;
+  let esitoPalio = '';
   const cns = {...consegnaPayload(), ...domandePayload(), ...incassoPayload()};
   Object.assign(cns, etichettaPayload());   // (17 nov 2026) l'etichetta degli alimenti
   const asta = astaForm();   /* null = vendita normale */
@@ -70032,6 +70390,7 @@ async function publish(){
         ...variantiPayload(),
         /* «Offri» da una richiesta di «Cerco» (25 nov 2026) */
         ...(offertaRichiesta ? {richiesta_id: offertaRichiesta.id} : {}),
+        ...(conPalio ? {palio: estrScelte()} : {}),
         foto:sellFoto, didascalie:didascaliePayload()})});
     const d = await r.json().catch(()=>({}));
     /* 413: il corpo intero e' stato rifiutato prima di arrivare al
@@ -70044,6 +70403,7 @@ async function publish(){
     if (!r.ok) { const e = d.detail||'Errore nella pubblicazione';
                  toast(e, tempoLettura(e)); return; }
     nuovoId = d.id;
+    esitoPalio = conPalio ? (d.palio || 'no') : '';
     inRevisione = !!d.revisione; attesaOre = d.attesa_ore || 24;
     avvisoFotoTesto = avvisoFoto(d, sellFoto.length);
     await loadListings();
@@ -70099,6 +70459,8 @@ async function publish(){
   offertaRichiesta = null; vestiOffertaRichiesta();
   duplicaDaId = null; duplicaTitolo = ''; fotoAttuali = [];
   didascaliaDi.clear(); fotoNomeDi.clear(); impostaVariantiForm(null);
+  /* ...e il premio e' partito: il prossimo giro riparte da «Vendere» */
+  cosaVendi = 'vendi'; palioVendi = false; estrDaVendi = false;
   sellFoto = []; renderFotoPreview(); aggiornaFormVendi();
   precompilaSpedStd(true);   // il prossimo articolo nasce col costo standard
   precompilaZonaVendi(true); // ...e con la zona di quello appena pubblicato
@@ -70108,14 +70470,21 @@ async function publish(){
     /* su una prestazione il toast INSEGNA invece di dire solo no, e
        dura di piu': quel testo si legge, non si sbircia */
     const serv = el('sellConsServ')?.checked;
-    toast(`⏳ Annuncio inviato: un moderatore lo controllerà (di solito entro ${attesaOre} ore). Lo trovi tra i tuoi annunci.${serv ? ' ' + servizioDefinitoNudo() : ''}${avvisoFotoTesto}`,
+    if (esitoPalio) toast(`⏳ Premio inviato: un moderatore lo controllerà (di solito entro ${attesaOre} ore). Appena è approvato l'estrazione si apre da sola e te lo scriviamo in chat.${avvisoFotoTesto}`, 8000);
+    else toast(`⏳ Annuncio inviato: un moderatore lo controllerà (di solito entro ${attesaOre} ore). Lo trovi tra i tuoi annunci.${serv ? ' ' + servizioDefinitoNudo() : ''}${avvisoFotoTesto}`,
           serv ? 12000 : 6000);
     setCat('Tutto');
     apriCassettoProfilo('accAnnunci');
     return;
   }
-  toast('⚡ Annuncio pubblicato!' + avvisoFotoTesto,
+  if (esitoPalio === 'aperta')
+    toast('🎁 Premio pubblicato: ora condividi il link dalla scheda!' + avvisoFotoTesto, 7000);
+  else if (esitoPalio)
+    toast('⚡ Annuncio pubblicato, ma l\'estrazione non si è aperta: aprila dalla scheda con «🎁 Apri un\'estrazione»' + avvisoFotoTesto, 9000);
+  else toast('⚡ Annuncio pubblicato!' + avvisoFotoTesto,
         avvisoFotoTesto ? 7000 : undefined);
+  if (esitoPalio === 'aperta')
+    (listings || []).forEach(x => { if (x.id === nuovoId) x.inPalio = true; });
   setCat('Tutto');
   /* L'annuncio appena nato ti si apre davanti: la soddisfazione di
      vederlo in vetrina. Se non è in lista, si torna a Esplora. */

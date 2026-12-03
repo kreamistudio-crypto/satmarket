@@ -1126,3 +1126,9 @@ frase: Nelle estrazioni col biglietto a pagamento ora puoi mettere un minimo di 
 dove: la scheda del tuo annuncio → «🎁 Apri un'estrazione» → «Prezzo del biglietto» e «Minimo di biglietti».
 leva: ESTRAZIONI_BIGLIETTO_A_PAGAMENTO (e il macaroon delle hold sul server)
 pubblico: sì
+
+## 2026-12-03 · premio-da-vendi
+frase: Ora un premio si mette in palio direttamente dal tasto «Vendi», passo per passo: descrivi il premio, scegli chi partecipa e quando si estrae, e pubblichi. E l'estrazione può partire quando arrivate a un numero di partecipanti, per esempio 100, senza una data: al centesimo la lista si chiude e il blocco Bitcoin sceglie il vincitore.
+dove: Vendi → «Cosa vuoi fare?» → «🎁 Mettere in palio»; dalla scheda di un annuncio, «🎁 Apri un'estrazione» → «Quando si estrae».
+leva: nessuna
+pubblico: sì
