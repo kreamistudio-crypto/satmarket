@@ -2856,6 +2856,9 @@
   Dal 30 nov 2026 (Jj) `effetti` puo' dire anche `"cade": "contanti"`:
   stessa maschera, al posto delle cifre 12 banconote CSS che scendono
   dondolando (`.sc-fx-contanti`); qualunque altra parola torna al codice.
+  Dal 3 dic 2026 (BitcoinLabs, «troppe animazioni» in home) `effetti`
+  puo' dire `"linea": False`: niente linea del bordo e niente polvere,
+  codice e riflesso restano. Solo il vero False; uno 0 non spegne.
   IL TASTO «ENTRA» SULLA CARD (30 nov 2026): la busta porta `entra`
   solo se la pagina ha `entra_sulla_card: True` nel catalogo (oggi solo
   Jj), oltre ai patti di `entra_della_pagina` (pubblicata, foto con

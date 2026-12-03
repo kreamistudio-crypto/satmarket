@@ -97727,3 +97727,10 @@ DECISO: via il tetto (una risposta al giorno a testa, dieci in tutto: `puo_rispo
 PROVATO: `prove_gruppo_influencer` emendata (il contatore non c'è più; due annunci della stessa persona, due risposte; sei frasi sui pagamenti).
 RESTA: come prima, l'ok di Andrea sul testo della risposta e l'accensione col `/canale gruppo`.
 
+
+## La card di BitcoinLabs senza il contorno che si illumina (3 dic 2026, cantiere card-senza-contorno)
+PERCHÉ: AndreAI: «mi levi […] l'animazione del contorno che si illumina quando la apri, perché sto per inserire un'altra card e poi ci sono troppe animazioni».
+DECISO: la linea arancione del bordo (quella del 27 nov, «Gli effetti sulla card di BitcoinLabs in home») si spegne per pagina con `"linea": False` dentro `effetti` nel catalogo; per BitcoinLabs è spenta, per Jj resta. Con la linea se ne va anche la sua polvere, che nasce dove la linea sfuma. Il codice 0/1 che scende e il riflesso sulla maschera restano. Il giudice (`effetti_della_card` sul server, `effettiValidi` nel client) accetta solo il vero False. Niente leva nel config: è un ritocco del disegno di una pagina, e il catalogo è il suo posto. Niente testo nuovo, niente libro di Tappo (non parla degli effetti).
+SCARTATO: togliere la linea a tutte le card (Jj la tiene); togliere gli `effetti` interi a BitcoinLabs (Andrea ha chiesto solo il contorno).
+PROVATO: niente suite (regola del 27 nov). `prove_racconti_bozza` (il server con False, con 0; il catalogo: spenta per BitcoinLabs, accesa per Jj; il client in node: codice 1, riflesso 1, linea 0, polvere 0), `prove_scoprire`, `prove_effetti_ridotti`: verdi. Controprova: giudice che spegne anche con 0, catalogo senza False e client che ignora la parola fanno tre rossi.
+RESTA: va in produzione con la prossima promozione; prima non si può togliere (non c'è leva, è nel catalogo del codice).

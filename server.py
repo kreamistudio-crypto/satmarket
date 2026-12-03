@@ -133923,9 +133923,15 @@ def effetti_della_card(slug: str) -> dict:
     # COSA CADE DIETRO LE SCRITTE (30 nov 2026, AndreAI per Jj: «al posto
     # del codice cadono i contanti»): di serie le cifre, e una sola
     # parola in piu' dal catalogo; tutto il resto si ignora
+    out = {"riflesso": list(z)}
     if fx.get("cade") == "contanti":
-        return {"riflesso": list(z), "cade": "contanti"}
-    return {"riflesso": list(z)}
+        out["cade"] = "contanti"
+    # LA CARD SENZA IL CONTORNO (3 dic 2026, AndreAI per BitcoinLabs:
+    # «troppe animazioni» in home): `"linea": False` spegne la linea del
+    # bordo e la sua polvere; solo il vero False, il resto si ignora
+    if fx.get("linea") is False:
+        out["linea"] = False
+    return out
 
 
 # ...e la maschera si serve con la stretta del banner: pagina pubblicata

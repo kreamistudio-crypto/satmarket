@@ -57194,17 +57194,21 @@ def prove_racconti_bozza():
         "testo": {"effetti": {"riflesso": ["66", 12, 28, 70]}},
         "soldi": {"effetti": {"riflesso": [66, 12, 28, 70], "cade": "contanti"}},
         "strano": {"effetti": {"riflesso": [66, 12, 28, 70], "cade": "<b>"}},
+        "spenta": {"effetti": {"riflesso": [66, 12, 28, 70], "linea": False}},
+        "zero": {"effetti": {"riflesso": [66, 12, 28, 70], "linea": 0}},
         "senza": {}}}
     exec(pezzo("effetti_della_card"), _efx)
     _fx_file = os.path.join("assets", "scoprire", "con-codice.webp")
     _fx_c = _efx["effetti_della_card"]
     _fx_senza_file = _fx_c("con")
-    _fx_ff = [os.path.join("assets", "scoprire", x + "-codice.webp") for x in ("soldi", "strano")]
+    _fx_ff = [os.path.join("assets", "scoprire", x + "-codice.webp")
+              for x in ("soldi", "strano", "spenta", "zero")]
     for _f in [_fx_file] + _fx_ff:
         open(_f, "wb").close()
     try:
         _fx_esiti = [_fx_c(x) for x in ("con", "storta", "fuori", "testo", "senza", "boh")]
         _fx_soldi = [_fx_c("soldi"), _fx_c("strano")]
+        _fx_linea = [_fx_c("spenta"), _fx_c("zero")]
     finally:
         for _f in [_fx_file] + _fx_ff:
             os.remove(_f)
@@ -57216,6 +57220,13 @@ def prove_racconti_bozza():
           "(30 nov 2026, Jj); una parola strana torna al codice",
           [{"riflesso": [66, 12, 28, 70], "cade": "contanti"}, {"riflesso": [66, 12, 28, 70]}],
           _fx_soldi)
+    prova("...e la linea del bordo si spegne solo col vero False (3 dic "
+          "2026, BitcoinLabs: «troppe animazioni»); uno 0 non spegne niente",
+          [{"riflesso": [66, 12, 28, 70], "linea": False}, {"riflesso": [66, 12, 28, 70]}],
+          _fx_linea)
+    prova("...e nel catalogo e' spenta per BitcoinLabs, accesa per Jj",
+          (False, None),
+          (CAT["bitcoinlabs"]["effetti"].get("linea"), CAT["jj-bitcoin"]["effetti"].get("linea")))
     prova("...la busta dello spazio li porta, e la maschera si serve solo "
           "a pagina pubblicata col banner e con gli effetti",
           (True, True, True),
@@ -57244,6 +57255,9 @@ console.log(JSON.stringify({
   soldi: (() => { const h = effettiScoprireHTML({id: 'ss', slug: 'ss', effetti: effettiValidi({riflesso: [1, 2, 3, 4], cade: 'contanti'})});
     return [h.includes('class="sc-fx-codice sc-fx-contanti"'), (h.match(/<i style=/g) || []).length, /[01]<br>/.test(h)]; })(),
   cadeStrano: effettiValidi({riflesso: [1, 2, 3, 4], cade: '<b>'}),
+  lineaValida: [effettiValidi({riflesso: [1, 2, 3, 4], linea: false}), effettiValidi({riflesso: [1, 2, 3, 4], linea: 0})],
+  senzaLinea: (() => { globalThis.window = {CSS: {registerProperty(){}}}; const h = effettiScoprireHTML({id: 'nl', slug: 'nl', effetti: effettiValidi({riflesso: [1, 2, 3, 4], linea: false})});
+    return [conta(h, 'sc-fx-codice'), conta(h, 'sc-fx-riflesso'), conta(h, 'sc-fx-linea'), conta(h, 'sc-fx-polvere')]; })(),
   vuota: effettiScoprireHTML({id: 'zz', slug: 'xx'})}));""")
     _fxo = subprocess.run(["node", "-e", "globalThis.window = {CSS: {registerProperty(){}}}; globalThis.CSS = window.CSS;\n" + _fxjs],
                           capture_output=True, text=True, timeout=30)
@@ -57258,7 +57272,11 @@ console.log(JSON.stringify({
           {"valide": [None, None, None, None, {"riflesso": [0, 0, 100, 100]}],
            "uno": [1, 1, 1, 55], "due": [1, 0, 0, 0], "senzaProp": [1, 1, 0],
            "maschera": True, "storto": "", "vuota": "",
-           "soldi": [True, 12, False], "cadeStrano": {"riflesso": [1, 2, 3, 4]}}, _fxr)
+           "soldi": [True, 12, False], "cadeStrano": {"riflesso": [1, 2, 3, 4]},
+           # la card senza contorno (3 dic 2026): codice e riflesso si',
+           # linea e polvere no; uno 0 non spegne
+           "lineaValida": [{"riflesso": [1, 2, 3, 4], "linea": False}, {"riflesso": [1, 2, 3, 4]}],
+           "senzaLinea": [1, 1, 0, 0]}, _fxr)
     # PRIMA DI COMPRARE, LA COMUNITA' (27 nov 2026, AndreAI): il foglio
     # prima della pagina d'acquisto, sugli annunci col bottone «Entra»
     _ap = pezzo_js(mini, "function apriAcquisto(l, dopoComunita){", "\n}\n")

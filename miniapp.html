@@ -28142,7 +28142,10 @@ function effettiValidi(e){
   const z = e && Array.isArray(e.riflesso) ? e.riflesso : null;
   if (!(z && z.length === 4 && z.every(n => Number.isInteger(n) && n >= 0 && n <= 100))) return null;
   /* cosa cade dietro le scritte: le cifre, o i contanti (30 nov 2026) */
-  return e.cade === 'contanti' ? {riflesso: z.slice(), cade: 'contanti'} : {riflesso: z.slice()};
+  const out = e.cade === 'contanti' ? {riflesso: z.slice(), cade: 'contanti'} : {riflesso: z.slice()};
+  /* la card senza la linea del bordo (3 dic 2026): solo il vero false */
+  if (e.linea === false) out.linea = false;
+  return out;
 }
 /* ...e il loro markup. Il codice c'e' sempre; riflesso, linea e polvere
    solo al PRIMO disegno della card in questa apertura dell'app: la fila
@@ -28178,6 +28181,9 @@ function effettiScoprireHTML(v){
   if (scoprireFxVisti.has(v.id)) return fx;
   scoprireFxVisti.add(v.id);
   fx += `<span class="sc-fx-riflesso" aria-hidden="true" style="left:${z[0]}%;top:${z[1]}%;width:${z[2]}%;height:${z[3]}%"></span>`;
+  /* LA CARD SENZA CONTORNO (3 dic 2026, AndreAI: «troppe animazioni»
+     in home): niente linea del bordo, e quindi niente la sua polvere */
+  if (v.effetti.linea === false) return fx;
   if (!(window.CSS && CSS.registerProperty)) return fx;
   fx += '<span class="sc-fx-linea" aria-hidden="true"></span>';
   /* la polvere: dove passa la linea mentre sfuma (da 2,2 a 3,8 secondi,
