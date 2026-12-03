@@ -10986,13 +10986,26 @@ def init_db():
     # CHI PARTECIPA (30 nov 2026, Andrea: «anche gli utenti nostr possono
     # partecipare […] durante la creazione del premio si può scegliere se
     # solo utenti telegram o tutti»): 'telegram' com'era, o 'tutti'
+    # A N PARTECIPANTI (3 dic 2026, Jj via Andrea: «arrivati a 100 parte
+    # l'estrazione»): `chiude_a` = la lista si ferma al biglietto numero N
+    # (0 = solo la data, com'era); `senza_data` = chi regala ha scelto
+    # «solo a N»: la data c'e' lo stesso, ma e' il tetto di un anno e la
+    # scheda non la dice (vedi «LA CHIUSURA A N PARTECIPANTI»)
     for _col in ("avviso_soglia INTEGER DEFAULT 0",
                  "avvisi_muti INTEGER DEFAULT 0",
-                 "chi TEXT DEFAULT 'telegram'"):
+                 "chi TEXT DEFAULT 'telegram'",
+                 "chiude_a INTEGER DEFAULT 0",
+                 "senza_data INTEGER DEFAULT 0"):
         try:
             con.execute("ALTER TABLE estrazioni ADD COLUMN " + _col)
         except sqlite3.OperationalError:
             pass
+    # IL PREMIO PUBBLICATO DA «VENDI» CHE FINISCE IN REVISIONE (3 dic
+    # 2026): le scelte dell'estrazione aspettano qui il ✅ del moderatore
+    # (`decidi_revisione` la apre), e un rifiuto le lascia cadere
+    con.execute("CREATE TABLE IF NOT EXISTS estrazioni_attese("
+                "annuncio_id INTEGER PRIMARY KEY, venditore_id INTEGER "
+                "NOT NULL, opzioni TEXT NOT NULL, creato INTEGER DEFAULT 0)")
 
     # IL GIORNO DA CUI SI CONTANO LE VISITE (24 set 2026): il primo
     # avvio col cantiere lo scrive, e nessuno lo riscrive (OR IGNORE).
@@ -35067,6 +35080,24 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         prezzo_sats = varianti[0]["prezzo_sats"]
         prezzo_eur = varianti[0]["prezzo_eur"]
         quantita = varianti[0]["quantita"]
+    # IL PREMIO NATO DA «VENDI» (3 dic 2026, Andrea: «diamo la possibilità
+    # di inserire già questi tipi di annunci già dal tasto Vendi e non
+    # dopo che uno l'ha pubblicato»). Le scelte dell'estrazione arrivano
+    # con l'annuncio e si giudicano QUI, prima di ogni scrittura: un no
+    # non lascia un annuncio in vendita che doveva essere in palio. Le
+    # regole sono quelle di «🎁 Apri un'estrazione» (`_no_in_palio`),
+    # col biglietto gratis.
+    palio = None
+    if d.get("palio") is not None:
+        palio = opzioni_estrazione(d.get("palio"))
+        if asta_secondi:
+            raise HTTPException(400, "Un'asta è già una gara: non si mette "
+                                     "anche in palio")
+        if abbonamento:
+            raise HTTPException(400, "Un abbonamento non si mette in palio")
+        if varianti or scelte_nuove or quantita > 1:
+            raise HTTPException(400, "Si mette in palio un pezzo solo: "
+                                     "niente varianti e quantità 1")
     testo_mod = testo_da_moderare(
         d.get("descrizione", ""), didascalie_nuove, scelte_nuove
         or (json.dumps([[nome_var, [v["voce"] for v in varianti]]])
@@ -35308,8 +35339,45 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         if d.get("richiesta_id"):
             await collega_offerta_richiesta(d.get("richiesta_id"),
                                             annuncio_id, user["id"], False)
+        if palio:
+            # il premio aspetta il moderatore: l'estrazione la apre il ✅
+            con = db()
+            con.execute("INSERT OR REPLACE INTO estrazioni_attese("
+                        "annuncio_id, venditore_id, opzioni, creato) "
+                        "VALUES(?,?,?,?)", (annuncio_id, user["id"],
+                                            json.dumps(palio),
+                                            int(time.time())))
+            con.commit()
+            con.close()
         return {"ok": True, "id": annuncio_id, "revisione": True,
-                "attesa_ore": REVISIONE_ATTESA_ORE, **conto_foto}
+                "attesa_ore": REVISIONE_ATTESA_ORE, **conto_foto,
+                **({"palio": "in_attesa"} if palio else {})}
+    # il premio da «Vendi»: l'estrazione si apre adesso, sull'annuncio
+    # appena nato e gia' in vetrina (prima dei canali e di Nostr, cosi'
+    # nessuno lo trova «da comprare»)
+    palio_esito = ""
+    if palio:
+        con = db()
+        try:
+            a_palio = con.execute("SELECT * FROM annunci WHERE id=? AND "
+                                  "stato='attivo'", (annuncio_id,)).fetchone()
+            no = _no_in_palio(con, a_palio) if a_palio else "non attivo"
+            if not no:
+                eid = _inserisci_estrazione(con, annuncio_id, user["id"],
+                                            palio)
+                con.commit()
+                palio_esito = "aperta"
+                print(f"🎁 Estrazione #{eid} aperta da «Vendi» "
+                      f"sull'annuncio #{annuncio_id} ({palio['modo']}, "
+                      f"{palio['giorni']} giorni, {palio['chi']}"
+                      f"{_racconto_quando(palio)})", flush=True)
+            else:
+                print(f"⚠️ Premio da «Vendi» #{annuncio_id}: estrazione "
+                      f"non aperta ({no})", flush=True)
+        except sqlite3.IntegrityError:
+            pass
+        finally:
+            con.close()
     # --- Strato 3: i moderatori vedono tutto cio' che entra in vetrina ---
     marca_asta = " · 🔨 all'asta" if asta_secondi else ""
     await notifica_admin(
@@ -35350,6 +35418,11 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     risposta = {"ok": True, "id": annuncio_id, **conto_foto}
     if asta_secondi:
         risposta["asta_scadenza"] = adesso + asta_secondi
+    if palio:
+        # «aperta», o «no»: l'annuncio c'e' ma l'estrazione no (non
+        # dovrebbe succedere, le guardie sono a monte), e il client lo
+        # dice e porta a «🎁 Apri un'estrazione»
+        risposta["palio"] = palio_esito or "no"
     return risposta
 
 
@@ -38914,6 +38987,15 @@ async def decidi_revisione(annuncio_id: int, esito: str, admin_id: int):
         durata = a["asta_scadenza"] - a["asta_creato"]
         con.execute("UPDATE annunci SET asta_creato=?, asta_scadenza=? "
                     "WHERE id=?", (adesso, adesso + durata, annuncio_id))
+    # IL PREMIO NATO DA «VENDI» (3 dic 2026): approvato, la sua
+    # estrazione si apre adesso con le scelte di allora; rifiutato, le
+    # scelte cadono con lui
+    palio_aperto = 0
+    if deciso and esito == "pubblica":
+        palio_aperto = apri_palio_atteso(con, annuncio_id)
+    elif deciso:
+        con.execute("DELETE FROM estrazioni_attese WHERE annuncio_id=?",
+                    (annuncio_id,))
     con.commit()
     con.close()
     if not deciso:
@@ -38942,8 +39024,10 @@ async def decidi_revisione(annuncio_id: int, esito: str, admin_id: int):
         await premia_distintivi(a["venditore_id"])
         await notifica(a["venditore_id"],
                        f"✅ <b>Il tuo annuncio «{a['titolo'][:60]}» è stato "
-                       f"approvato</b> ed è in vetrina!\n"
-                       f"{link_telegram('annuncio', annuncio_id)}")
+                       f"approvato</b> ed è in vetrina!"
+                       + ("\n🎁 L'estrazione è aperta: dalla scheda "
+                          "condividi il link." if palio_aperto else "")
+                       + f"\n{link_telegram('annuncio', annuncio_id)}")
         return True, f"✅ Pubblicato: «{html.escape(a['titolo'][:60])}»"
     # Il rifiuto ritira anche dai canali. Prima si poteva dare per
     # scontato che un annuncio in revisione non fosse MAI stato
@@ -115001,6 +115085,25 @@ ESTRAZIONE_REGOLAMENTO_MAX = 600
 ESTRAZIONE_CODICE_LUNGHEZZA = 10
 ESTRAZIONE_BIGLIETTO_LUNGHEZZA = 8
 ESTRAZIONE_AVVISI_PER_GIRO = 300
+# LA CHIUSURA A N PARTECIPANTI (3 dic 2026, Jj via Andrea: «arrivati a
+# 100 parte l'estrazione», «solamente quando si arriva ad un numero di
+# partecipanti»). Tre modi di dire QUANDO, scelti da chi regala:
+#   'data'   la data, com'era (1-60 giorni);
+#   'numero' quando la lista arriva a N, e basta: nessuna data in
+#            scheda. Un tetto c'e' lo stesso (un anno): un premio non
+#            resta bloccato per sempre, e se a quel punto N non c'e'
+#            l'estrazione finisce 'incompleta' (nessun sorteggio con
+#            meno di N: la promessa era quella), l'annuncio torna com'era;
+#   'primo'  N partecipanti o la data, quello che arriva prima.
+# Il notaio non cambia: la lista si ferma al biglietto N (nessuno entra
+# dopo), si pubblica l'impronta, e il primo blocco DOPO la chiusura
+# sceglie il numero. Solo col biglietto GRATIS: col pagamento c'e' la
+# corsa delle fatture in volo contro l'ultimo posto, e quella strada
+# resta con la data (la sua prova e i suoi quarti d'ora).
+ESTRAZIONE_QUANDO = ("data", "numero", "primo")
+ESTRAZIONE_PARTECIPANTI_MIN = 2
+ESTRAZIONE_PARTECIPANTI_MAX = 10_000
+ESTRAZIONE_SOLO_NUMERO_GIORNI = 365
 _FORMA_CODICE_ESTRAZIONE = re.compile(
     "[" + "23456789BCDFGHJKMNPQRSTVWXYZ" + "]{%d}" % ESTRAZIONE_CODICE_LUNGHEZZA)
 _FORMA_HASH_BLOCCO = re.compile(r"[0-9a-f]{64}")
@@ -115156,6 +115259,11 @@ def _raccogli_inviti(con, e) -> int:
         "ORDER BY i.creato, i.invitato",
         (e["venditore_id"], e["aperta_il"], e["chiude_il"],
          _ESTRAZIONE_ID_MAX, _chi_estrazione(e), e["id"])).fetchall()
+    # a N partecipanti (3 dic 2026): entrano i primi arrivati fino al
+    # posto N, e chi si collega dopo resta fuori
+    liberi = _posti_liberi(con, e)
+    if liberi is not None:
+        nuovi = nuovi[:liberi]
     for r in nuovi:
         _iscrivi_estrazione(con, e["id"], r["invitato"])
     return len(nuovi)
@@ -115191,6 +115299,157 @@ def _link_estrazione(con, e) -> str:
     return f"{URL_PUBBLICO}/?invito={ref}" if ref else ""
 
 
+def _racconto_quando(opz: dict) -> str:
+    """Il pezzo del log che dice il tetto dei partecipanti, se c'e'."""
+    if not opz.get("chiude_a"):
+        return ""
+    return (f", solo a {opz['chiude_a']} partecipanti" if opz.get("senza_data")
+            else f", a {opz['chiude_a']} partecipanti o alla data")
+
+
+def opzioni_estrazione(d: dict) -> dict:
+    """Le scelte di chi regala, giudicate (400 con la frase giusta) e
+    messe in fila: chi partecipa, con quali account, QUANDO si estrae, il
+    regolamento. Le usano le due porte: l'annuncio gia' pubblicato
+    («🎁 Apri un'estrazione») e il premio nato da «Vendi» (`pubblica`),
+    che le giudica PRIMA di scrivere l'annuncio. Prezzo e minimo restano
+    alla prima porta, che ha le loro prove."""
+    d = d if isinstance(d, dict) else {}
+    modo = str(d.get("modo") or "")
+    if modo not in ("inviti", "link"):
+        raise HTTPException(400, "Scegli chi partecipa: i tuoi invitati o "
+                                 "un link nuovo")
+    # chi partecipa: solo Telegram (di serie, com'era) o tutti, Nostr compresi
+    chi = str(d.get("chi") or "telegram")
+    if chi not in ("telegram", "tutti"):
+        raise HTTPException(400, "Scegli chi può partecipare: solo Telegram "
+                                 "o tutti")
+    quando = str(d.get("quando") or "data")
+    if quando not in ESTRAZIONE_QUANDO:
+        raise HTTPException(400, "Scegli quando si estrae: a una data, a un "
+                                 "numero di partecipanti, o il primo dei due")
+    chiude_a = 0
+    if quando != "data":
+        try:
+            chiude_a = int(d.get("partecipanti"))
+        except (TypeError, ValueError):
+            chiude_a = 0
+        if not (ESTRAZIONE_PARTECIPANTI_MIN <= chiude_a
+                <= ESTRAZIONE_PARTECIPANTI_MAX):
+            raise HTTPException(
+                400, f"I partecipanti vanno da {ESTRAZIONE_PARTECIPANTI_MIN} "
+                     f"a {_fmt_sats(ESTRAZIONE_PARTECIPANTI_MAX)}")
+    if quando == "numero":
+        giorni = ESTRAZIONE_SOLO_NUMERO_GIORNI
+    else:
+        try:
+            giorni = int(d.get("giorni"))
+        except (TypeError, ValueError):
+            giorni = 0
+        if not ESTRAZIONE_GIORNI_MIN <= giorni <= ESTRAZIONE_GIORNI_MAX:
+            raise HTTPException(400, f"La durata va da {ESTRAZIONE_GIORNI_MIN} "
+                                     f"a {ESTRAZIONE_GIORNI_MAX} giorni")
+    regolamento = str(d.get("regolamento") or "").strip()
+    if len(regolamento) > ESTRAZIONE_REGOLAMENTO_MAX:
+        raise HTTPException(400, f"Il regolamento sta in "
+                                 f"{ESTRAZIONE_REGOLAMENTO_MAX} caratteri")
+    return {"modo": modo, "chi": chi, "quando": quando, "giorni": giorni,
+            "chiude_a": chiude_a, "senza_data": quando == "numero",
+            "regolamento": regolamento}
+
+
+def _no_in_palio(con, a) -> str:
+    """Perche' QUESTO annuncio non si mette in palio ('' = si puo').
+    SI METTE IN PALIO UN PEZZO SOLO, ATTIVO E NATO QUI, e ogni no ha il
+    suo perche': l'asta e' gia' una gara; l'importato ha lo stato alla
+    fonte; l'abbonamento e' un mese di canale, non un oggetto; con piu'
+    pezzi l'annuncio resterebbe da comprare e da vincere insieme (si
+    duplica con quantita' 1). Gli ordini in corso e le fatture in volo
+    fermano il gesto con le guardie del «Nascondi»."""
+    if _asta(a):
+        return "Un'asta è già una gara: non si mette anche in palio"
+    if origine_annuncio(a) or dal_negozio_collegato(a):
+        return "Questo annuncio arriva da fuori: non si mette in palio qui"
+    if e_abbonamento(a):
+        return "Un abbonamento non si mette in palio"
+    if (a["quantita"] or 1) > 1:
+        return ("Si mette in palio un pezzo solo: duplica l'annuncio con "
+                "quantità 1 e apri l'estrazione su quello")
+    if _ordini_vivi_annuncio(con, a["id"],
+                             ("released", "refunded", "annullato",
+                              "creato"), esclusi=True):
+        return ("C'è un ordine in corso su questo annuncio: potrai metterlo "
+                "in palio quando è concluso")
+    if _riservati(con, a["id"]):
+        return "Qualcuno lo sta pagando proprio ora: riprova tra qualche minuto"
+    return ""
+
+
+def _inserisci_estrazione(con, annuncio_id: int, venditore_id: int,
+                          opz: dict, prezzo: int = 0, minimo: int = 0):
+    """La riga dell'estrazione e la pulizia delle fatture mai pagate, nella
+    transazione del chiamante (niente commit). IntegrityError = ce n'e'
+    gia' una viva su questo annuncio (l'indice `idx_estrazione_viva`)."""
+    adesso = int(time.time())
+    cur = con.execute(
+        "INSERT INTO estrazioni(annuncio_id, venditore_id, modo, codice, "
+        "regolamento, aperta_il, chiude_il, prezzo_sats, chi, "
+        "minimo_biglietti, minimo_entro, chiude_a, senza_data) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        (annuncio_id, venditore_id, opz["modo"],
+         _codice_estrazione() if opz["modo"] == "link" else None,
+         opz["regolamento"], adesso, adesso + opz["giorni"] * 86400,
+         max(0, prezzo), opz["chi"], max(0, minimo),
+         adesso + ESTRAZIONE_MINIMO_ORE * 3600 if minimo > 0 else 0,
+         int(opz["chiude_a"] or 0), 1 if opz["senza_data"] else 0))
+    # le fatture mai pagate (e scadute: `_riservati` dice che di fresche
+    # non ce n'e') si chiudono, come nel «Nascondi»
+    con.execute("UPDATE ordini SET stato='annullato', aggiornato=? "
+                "WHERE stato='creato' AND (annuncio_id=? OR id IN "
+                "(SELECT ordine_id FROM ordine_righe WHERE annuncio_id=?))",
+                (adesso, annuncio_id, annuncio_id))
+    return cur.lastrowid
+
+
+def _conto_partecipanti(con, estrazione_id: int) -> int:
+    return con.execute("SELECT COUNT(*) FROM estrazioni_partecipanti WHERE "
+                       "estrazione_id=?", (estrazione_id,)).fetchone()[0]
+
+
+def _posti_liberi(con, e):
+    """Quanti biglietti si possono ancora dare (None = senza tetto)."""
+    n_max = int(_campo(e, "chiude_a", 0) or 0)
+    if n_max <= 0:
+        return None
+    return max(0, n_max - _conto_partecipanti(con, e["id"]))
+
+
+def apri_palio_atteso(con, annuncio_id: int) -> int:
+    """Il premio nato da «Vendi» e finito in revisione: al ✅ del
+    moderatore l'estrazione si apre con le scelte di allora (la durata
+    conta da adesso). Nella transazione di `decidi_revisione`, niente
+    commit. 0 = niente da aprire (o non si puo' piu')."""
+    r = con.execute("SELECT * FROM estrazioni_attese WHERE annuncio_id=?",
+                    (annuncio_id,)).fetchone()
+    if not r:
+        return 0
+    con.execute("DELETE FROM estrazioni_attese WHERE annuncio_id=?",
+                (annuncio_id,))
+    a = con.execute("SELECT * FROM annunci WHERE id=? AND venditore_id=? AND "
+                    "stato='attivo'", (annuncio_id, r["venditore_id"])
+                    ).fetchone()
+    try:
+        opz = opzioni_estrazione(json.loads(r["opzioni"] or "{}"))
+    except (HTTPException, ValueError, TypeError):
+        return 0
+    if not a or _no_in_palio(con, a):
+        return 0
+    try:
+        return _inserisci_estrazione(con, annuncio_id, r["venditore_id"], opz)
+    except sqlite3.IntegrityError:
+        return 0
+
+
 def _vista_estrazione(con, e, uid) -> dict:
     """Quel che la scheda deve sapere, e NIENT'ALTRO: il conto dei
     partecipanti e mai chi; il proprio biglietto a chi ce l'ha; il link
@@ -115206,6 +115465,10 @@ def _vista_estrazione(con, e, uid) -> dict:
          "minimo": _campo(e, "minimo_biglietti", 0) or 0,
          "minimo_entro": _campo(e, "minimo_entro", 0) or 0,
          "minimo_raggiunto": bool(_campo(e, "minimo_raggiunto_il", 0)),
+         # a N partecipanti (3 dic 2026): il tetto, e se la data e' solo
+         # il tetto di un anno che la scheda non dice
+         "chiude_a": int(_campo(e, "chiude_a", 0) or 0),
+         "senza_data": bool(_campo(e, "senza_data", 0)),
          "partecipanti": con.execute(
              "SELECT COUNT(*) FROM estrazioni_partecipanti WHERE "
              "estrazione_id=?", (e["id"],)).fetchone()[0],
@@ -115259,35 +115522,14 @@ async def apri_estrazione(annuncio_id: int, req: Request,
                           x_tg_init_data: str = Header(""),
                           barattolo_sessione: str = Cookie("")):
     """Chi vende apre l'estrazione sul SUO annuncio. Body: {"modo":
-    "inviti"|"link", "giorni": 1-60, "regolamento": "..."}.
-    SI METTE IN PALIO UN PEZZO SOLO, ATTIVO E NATO QUI, e ogni no ha il
-    suo perche': l'asta e' gia' una gara; l'importato ha lo stato alla
-    fonte; l'abbonamento e' un mese di canale, non un oggetto; con piu'
-    pezzi l'annuncio resterebbe da comprare e da vincere insieme (si
-    duplica con quantita' 1). Gli ordini in corso e le fatture in volo
-    fermano il gesto con le guardie del «Nascondi»."""
+    "inviti"|"link", "chi": "telegram"|"tutti", "quando": "data"|
+    "numero"|"primo", "giorni": 1-60, "partecipanti": N, "regolamento":
+    "...", "prezzo_sats", "minimo"}. Le scelte le giudica
+    `opzioni_estrazione`, l'annuncio `_no_in_palio`."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     d = await leggi_json(req)
-    modo = str(d.get("modo") or "")
-    if modo not in ("inviti", "link"):
-        raise HTTPException(400, "Scegli chi partecipa: i tuoi invitati o "
-                                 "un link nuovo")
-    try:
-        giorni = int(d.get("giorni"))
-    except (TypeError, ValueError):
-        giorni = 0
-    if not ESTRAZIONE_GIORNI_MIN <= giorni <= ESTRAZIONE_GIORNI_MAX:
-        raise HTTPException(400, f"La durata va da {ESTRAZIONE_GIORNI_MIN} "
-                                 f"a {ESTRAZIONE_GIORNI_MAX} giorni")
-    # chi partecipa: solo Telegram (di serie, com'era) o tutti, Nostr compresi
-    chi = str(d.get("chi") or "telegram")
-    if chi not in ("telegram", "tutti"):
-        raise HTTPException(400, "Scegli chi può partecipare: solo Telegram "
-                                 "o tutti")
-    regolamento = str(d.get("regolamento") or "").strip()
-    if len(regolamento) > ESTRAZIONE_REGOLAMENTO_MAX:
-        raise HTTPException(400, f"Il regolamento sta in "
-                                 f"{ESTRAZIONE_REGOLAMENTO_MAX} caratteri")
+    opz = opzioni_estrazione(d)
+    modo, chi, giorni = opz["modo"], opz["chi"], opz["giorni"]
     try:
         prezzo = int(d.get("prezzo_sats") or 0)
     except (TypeError, ValueError):
@@ -115296,6 +115538,10 @@ async def apri_estrazione(annuncio_id: int, req: Request,
         minimo = int(d.get("minimo") or 0)
     except (TypeError, ValueError):
         minimo = -1
+    if (prezzo or minimo) and opz["quando"] != "data":
+        raise HTTPException(400, "A un numero di partecipanti si estrae "
+                                 "solo col biglietto gratis: col biglietto "
+                                 "a pagamento scegli una data")
     if minimo:
         # IL MINIMO DI BIGLIETTI (3 dic 2026): solo col biglietto a
         # pagamento, solo dove il nodo sa tenere una hold, e con tempo
@@ -115362,56 +115608,27 @@ async def apri_estrazione(annuncio_id: int, req: Request,
     if not a:
         con.close()
         raise HTTPException(400, "Operazione non permessa")
-    no = ""
-    if _asta(a):
-        no = "Un'asta è già una gara: non si mette anche in palio"
-    elif origine_annuncio(a) or dal_negozio_collegato(a):
-        no = "Questo annuncio arriva da fuori: non si mette in palio qui"
-    elif e_abbonamento(a):
-        no = "Un abbonamento non si mette in palio"
-    elif (a["quantita"] or 1) > 1:
-        no = ("Si mette in palio un pezzo solo: duplica l'annuncio con "
-              "quantità 1 e apri l'estrazione su quello")
-    elif _ordini_vivi_annuncio(con, annuncio_id,
-                               ("released", "refunded", "annullato",
-                                "creato"), esclusi=True):
-        no = ("C'è un ordine in corso su questo annuncio: potrai metterlo "
-              "in palio quando è concluso")
-    elif _riservati(con, annuncio_id):
-        no = "Qualcuno lo sta pagando proprio ora: riprova tra qualche minuto"
+    no = _no_in_palio(con, a)
     if no:
         con.close()
         raise HTTPException(400, no)
-    adesso = int(time.time())
     try:
-        cur = con.execute(
-            "INSERT INTO estrazioni(annuncio_id, venditore_id, modo, codice, "
-            "regolamento, aperta_il, chiude_il, prezzo_sats, chi, "
-            "minimo_biglietti, minimo_entro) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
-            (annuncio_id, user["id"], modo,
-             _codice_estrazione() if modo == "link" else None,
-             regolamento, adesso, adesso + giorni * 86400, max(0, prezzo),
-             chi, max(0, minimo),
-             adesso + ESTRAZIONE_MINIMO_ORE * 3600 if minimo > 0 else 0))
+        eid = _inserisci_estrazione(con, annuncio_id, user["id"], opz,
+                                    prezzo, minimo)
     except sqlite3.IntegrityError:
         con.close()
         raise HTTPException(409, "C'è già un'estrazione aperta su questo "
                                  "annuncio")
-    # le fatture mai pagate (e scadute: `_riservati` dice che di fresche
-    # non ce n'e') si chiudono, come nel «Nascondi»
-    con.execute("UPDATE ordini SET stato='annullato', aggiornato=? "
-                "WHERE stato='creato' AND (annuncio_id=? OR id IN "
-                "(SELECT ordine_id FROM ordine_righe WHERE annuncio_id=?))",
-                (adesso, annuncio_id, annuncio_id))
     e = con.execute("SELECT * FROM estrazioni WHERE id=?",
-                    (cur.lastrowid,)).fetchone()
+                    (eid,)).fetchone()
     v = _vista_estrazione(con, e, user["id"])
     con.commit()
     con.close()
     print(f"🎁 Estrazione #{e['id']} aperta sull'annuncio #{annuncio_id} "
           f"({modo}, {giorni} giorni, {chi}"
           f"{f', biglietto {_fmt_sats(prezzo)} sats' if prezzo > 0 else ''}"
-          f"{f', minimo {minimo}' if minimo > 0 else ''})", flush=True)
+          f"{f', minimo {minimo}' if minimo > 0 else ''}"
+          f"{_racconto_quando(opz)})", flush=True)
     return {"ok": True, "estrazione": v}
 
 
@@ -115455,7 +115672,8 @@ def estrazioni_mie(x_tg_init_data: str = Header(""),
     con = db()
     righe = con.execute(
         "SELECT e.id, e.annuncio_id, e.stato, e.chiude_il, e.vincitore_id, "
-        "e.n_partecipanti, p.numero, p.biglietto, p.entrato, a.titolo, "
+        "e.n_partecipanti, e.chiude_a, e.senza_data, p.numero, "
+        "p.biglietto, p.entrato, a.titolo, "
         "a.foto, u.nome AS venditore_nome "
         "FROM estrazioni_partecipanti p "
         "JOIN estrazioni e ON e.id = p.estrazione_id "
@@ -115481,6 +115699,8 @@ def estrazioni_mie(x_tg_init_data: str = Header(""),
             "venditore": r["venditore_nome"] or "",
             "numero": r["numero"], "biglietto": r["biglietto"],
             "stato": r["stato"], "chiude_il": r["chiude_il"],
+            "chiude_a": r["chiude_a"] or 0,
+            "senza_data": bool(r["senza_data"]),
             "partecipanti": n,
             "ho_vinto": r["stato"] == "estratta"
                         and r["vincitore_id"] == user["id"]})
@@ -115560,6 +115780,13 @@ async def partecipa_estrazione(req: Request, x_tg_init_data: str = Header(""),
     gia = con.execute("SELECT 1 FROM estrazioni_partecipanti WHERE "
                       "estrazione_id=? AND tg_id=?",
                       (e["id"], user["id"])).fetchone()
+    # A N PARTECIPANTI (3 dic 2026): il biglietto numero N e' l'ultimo.
+    # Nessun await fra il conto e l'iscrizione qui sotto: nel server
+    # mono-processo il posto non lo prendono in due.
+    if not gia and _posti_liberi(con, e) == 0:
+        con.close()
+        raise HTTPException(400, "La lista è al completo: fra poco il "
+                                 "blocco Bitcoin sceglie il vincitore")
     if prezzo and not gia:
         # IL BIGLIETTO A PAGAMENTO (30 nov 2026): niente numero adesso,
         # ma la fattura del wallet di chi regala; il numero arriva quando
@@ -115571,8 +115798,13 @@ async def partecipa_estrazione(req: Request, x_tg_init_data: str = Header(""),
     # fuori da Barattolo, per rifare il conto a estrazione fatta
     _iscrivi_estrazione(con, e["id"], user["id"])
     v = _vista_estrazione(con, e, user["id"])
+    completa = _posti_liberi(con, e) == 0
     con.commit()
     con.close()
+    if completa and not gia:
+        # l'ultimo posto e' andato: la lista si ferma adesso, non al giro
+        # dei dieci minuti (che resta la cintura, e fa lo stesso gesto)
+        asyncio.create_task(chiudi_estrazione_completa(e["id"]))
     return {"ok": True, "estrazione": v}
 
 
@@ -116159,6 +116391,21 @@ def _congela_estrazione(estrazione_id: int, altezza: int):
         con.execute("UPDATE estrazioni SET stato='vuota', estratta_il=? "
                     "WHERE id=? AND stato='aperta'", (adesso, e["id"]))
         esito["racconto"] = "vuota"
+    elif (_campo(e, "senza_data", 0)
+          and len(righe) < int(_campo(e, "chiude_a", 0) or 0)):
+        # «SOLO A N» E IL TETTO DELL'ANNO PASSATO SENZA ARRIVARCI (3 dic
+        # 2026): la promessa era «si estrae a N», e con meno non si
+        # estrae. Nessun sorteggio, l'annuncio torna com'era, e lo si
+        # dice a tutti
+        cur = con.execute("UPDATE estrazioni SET stato='incompleta', "
+                          "n_partecipanti=?, estratta_il=? WHERE id=? AND "
+                          "stato='aperta'", (len(righe), adesso, e["id"]))
+        if cur.rowcount:
+            esito.update(racconto="incompleta", n=len(righe),
+                         chiude_a=int(_campo(e, "chiude_a", 0)),
+                         partecipanti=[r["tg_id"] for r in con.execute(
+                             "SELECT tg_id FROM estrazioni_partecipanti "
+                             "WHERE estrazione_id=?", (e["id"],))])
     else:
         impronta = estrazione_impronta(righe)
         cur = con.execute(
@@ -116256,6 +116503,16 @@ async def _racconta_estrazione(esito: dict):
                        f"🎁 L'estrazione di «{titolo}» si è chiusa senza "
                        "partecipanti: l'annuncio torna in vendita come "
                        "prima.", bottone)
+        return
+    if quale == "incompleta":
+        testo = (f"🎁 L'estrazione di «{titolo}» si è chiusa senza "
+                 f"sorteggio: doveva arrivare a {esito.get('chiude_a')} "
+                 f"partecipanti in un anno, e si è fermata a "
+                 f"{esito.get('n')}.")
+        await notifica(esito["venditore_id"], testo + " L'annuncio torna "
+                       "com'era prima.", bottone)
+        for tg in esito.get("partecipanti") or []:
+            await notifica(tg, testo + " Grazie di aver partecipato!")
         return
     if quale == "sparito":
         for tg in esito.get("partecipanti") or []:
@@ -116417,6 +116674,44 @@ async def callback_estrazione(cb: dict, dati: str):
         "avviso più dei partecipanti. Alla chiusura ti scrivo lo stesso."})
 
 
+def estrazione_quando_testo(e) -> str:
+    """«Si chiude il 12/12 alle 18:00», «Si chiude a 100 partecipanti» o
+    i due insieme: la frase degli avvisi del bot (3 dic 2026)."""
+    n_max = int(_campo(e, "chiude_a", 0) or 0)
+    data = time.strftime("%d/%m alle %H:%M", time.localtime(e["chiude_il"]))
+    if n_max and _campo(e, "senza_data", 0):
+        return f"Si chiude quando arriva a {n_max} partecipanti"
+    if n_max:
+        return (f"Si chiude a {n_max} partecipanti, o al più tardi il "
+                f"{data}")
+    return f"Si chiude il {data}"
+
+
+async def chiudi_estrazione_completa(estrazione_id: int):
+    """La lista e' arrivata a N (il «Partecipo» dell'ultimo posto): si
+    ferma SUBITO, col blocco dopo la cima di adesso, senza aspettare il
+    giro. Fail-open: se il mempool tace, ci pensa il giro dei dieci
+    minuti, che fa lo stesso gesto (`_congela_estrazione` lo fa una
+    volta sola)."""
+    try:
+        con = db()
+        e = con.execute("SELECT * FROM estrazioni WHERE id=? AND "
+                        "stato='aperta'", (estrazione_id,)).fetchone()
+        piena = bool(e) and _posti_liberi(con, e) == 0
+        con.close()
+        if not piena:
+            return
+        cima = await _estrazione_mempool("/blocks/tip/height")
+        if not (cima and cima.isdigit()):
+            return
+        esito = _congela_estrazione(estrazione_id, int(cima) + 1)
+        if esito and esito.get("racconto"):
+            await _racconta_estrazione(esito)
+    except Exception as ex:
+        print(f"⚠️ Estrazione #{estrazione_id}: chiusura a lista piena "
+              f"rimandata al giro ({ex})", flush=True)
+
+
 async def giro_estrazioni():
     """Il giro dell'orologio (dieci minuti): 1) i biglietti nuovi del
     modo 'inviti' e il loro avviso; 2) la chiusura delle scadute, col
@@ -116426,12 +116721,24 @@ async def giro_estrazioni():
     con = db()
     vive = con.execute("SELECT * FROM estrazioni WHERE stato='aperta'"
                        ).fetchall()
+    complete = set()
     for e in vive:
         if e["chiude_il"] > adesso:
             _raccogli_inviti(con, e)
+        # a N partecipanti (3 dic 2026): la lista piena si chiude come
+        # una scaduta, in questo stesso giro
+        if _posti_liberi(con, e) == 0:
+            complete.add(e["id"])
+    # «solo a N» e l'annuncio tolto (3 dic 2026): senza una data vicina
+    # la chiusura «sparito» arriverebbe fra un anno; la si fa adesso
+    complete.update(r[0] for r in con.execute(
+        "SELECT e.id FROM estrazioni e JOIN annunci a ON a.id = "
+        "e.annuncio_id WHERE e.stato='aperta' AND COALESCE(e.senza_data, "
+        "0)=1 AND a.stato IN ('rimosso','escluso')"))
     avvisi = con.execute(
         "SELECT p.estrazione_id, p.tg_id, p.numero, p.biglietto, "
-        "e.annuncio_id, e.chiude_il, a.titolo FROM estrazioni_partecipanti p "
+        "e.annuncio_id, e.chiude_il, e.chiude_a, e.senza_data, a.titolo "
+        "FROM estrazioni_partecipanti p "
         "JOIN estrazioni e ON e.id = p.estrazione_id JOIN annunci a ON "
         "a.id = e.annuncio_id WHERE p.avvisato=0 AND e.stato='aperta' "
         "LIMIT ?", (ESTRAZIONE_AVVISI_PER_GIRO,)).fetchall()
@@ -116442,15 +116749,13 @@ async def giro_estrazioni():
     con.commit()
     con.close()
     for r in avvisi:
-        quando = time.strftime("%d/%m alle %H:%M",
-                               time.localtime(r["chiude_il"]))
         await notifica(r["tg_id"],
                        f"🎁 Sei dentro l'estrazione di "
                        f"«{html.escape((r['titolo'] or '')[:60])}»: il tuo "
                        f"numero è <b>{r['numero']}</b> (biglietto "
-                       f"<code>{r['biglietto']}</code>). Si chiude il "
-                       f"{quando}, e il vincitore lo sceglie il primo "
-                       "blocco Bitcoin dopo la chiusura.",
+                       f"<code>{r['biglietto']}</code>). "
+                       f"{estrazione_quando_testo(r)}, e il vincitore lo "
+                       "sceglie il primo blocco Bitcoin dopo la chiusura.",
                        ("🎁 Apri l'annuncio",
                         link_telegram("annuncio", r["annuncio_id"])))
     try:
@@ -116462,7 +116767,8 @@ async def giro_estrazioni():
         await giro_minimi_estrazioni()
     except Exception as ex:
         print(f"⚠️ Estrazioni: giro dei minimi saltato ({ex})", flush=True)
-    scadute = [e["id"] for e in vive if e["chiude_il"] <= adesso]
+    scadute = [e["id"] for e in vive
+               if e["chiude_il"] <= adesso or e["id"] in complete]
     if scadute:
         cima = await _estrazione_mempool("/blocks/tip/height")
         if cima and cima.isdigit():

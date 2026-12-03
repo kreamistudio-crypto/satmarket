@@ -287,10 +287,14 @@ In alto nella home, accanto al nome Barattolo, c'è un megafono: apre il canale 
 <!-- pezzo libro-033 | libro -->
 ## Libro · Vendere nel mercatino (15/16)
 
-Le estrazioni (dal 26 novembre 2026): chi vende può mettere in palio un suo annuncio, per esempio per regalare un oggetto ai suoi iscritti. Dal 30 novembre 2026 nella home del mercatino, sotto «Cerco», c'è il riquadro «🎁 In palio» (col pacco rosso), quando c'è almeno un'estrazione aperta in cui si entra col tocco: è un filtro come «Offerte», toccandolo la vetrina mostra solo gli oggetti in palio, e nella loro scheda al posto di «Acquista» c'è «🎟 Partecipo». Chi regala riceve un avviso dal bot a 3, 10, 20, 40, 80… partecipanti, con il tasto «🔕 Non avvisarmi più». Nella scheda del proprio annuncio c'è «🎁 Apri un'estrazione». Si sceglie chi partecipa: «🔗 Link nuovo» (Barattolo dà un link solo per quell'estrazione da condividere; dal 28 novembre partecipa chiunque apra l'annuncio con un account Telegram e prema «🎟 Partecipo», anche senza il link, e chi è nuovo ed entra dal link diventa anche invitato di chi regala) oppure «🎟 I miei invitati» (partecipa chi si iscrive a Barattolo col link d'invito di chi regala, da quando l'estrazione si apre alla chiusura; gli iscritti di prima non contano). Dal 30 novembre 2026 si sceglie anche «Con quali account»: «✈️ Solo Telegram» (di serie: un account Telegram è legato a un numero di telefono, quindi un biglietto a testa) oppure «🌐 Tutti» (entrano anche gli account Nostr; con Nostr ci si possono creare tutti gli account che si vuole, quindi qualcuno potrebbe prendere più biglietti: lo decide chi regala, sapendolo). Poi quanti giorni dura, da 1 a 60, e una riga di regolamento facoltativa. Si mette in palio un pezzo solo: un annuncio con più pezzi si duplica con quantità 1. Non si possono mettere in palio le aste, gli abbonamenti e gli annunci importati da Nostr o da un negozio collegato, né un annuncio con un ordine in corso. Finché l'estrazione è aperta l'annuncio ha in vetrina il nastro «🎁 In palio» e non si compra né si tratta (nella scheda non ci sono «Acquista» e «Fai un'offerta»). Se chi regala ha scelto «Solo Telegram», un account Nostr non partecipa; con «Tutti» sì, e se vince chi regala riceve la sua npub per mettersi d'accordo. Ogni partecipante ha un numero, in ordine di arrivo, e un biglietto (un codice): li vede subito nella scheda e il bot glieli manda anche in chat. Dal 27 novembre la lista dei biglietti è pubblica nella scheda già mentre l'estrazione è aperta, solo «numero:biglietto» senza nomi: ognuno vede la sua riga al suo posto, e nessuno può aggiungere partecipanti finti in mezzo senza che si veda. Alla chiusura ogni partecipante riceve in chat l'impronta della lista (prima che esista il blocco), e a estrazione fatta nella scheda c'è il conto intero: hash del blocco, partecipanti, resto, numero e biglietto vincente. Chi regala vede quanti partecipano, mai chi sono. Alla chiusura la lista si ferma e il vincitore lo sceglie il primo blocco Bitcoin minato dopo la scadenza: l'hash del blocco letto come numero, diviso per i partecipanti, il resto più uno. Nessuno lo può truccare, nemmeno Barattolo, e chiunque rifà il conto con l'hash del blocco (in Python: int("hash", 16) % partecipanti + 1). Il bot avvisa tutti: il vincitore riceve il contatto Telegram di chi regala, chi regala quello del vincitore, e si mettono d'accordo per la consegna (Barattolo non spedisce e non c'è deposito di garanzia: il premio non si paga). L'annuncio poi risulta esaurito. Se nessuno partecipa l'annuncio torna in vendita. Un'estrazione si annulla solo finché nessuno ha un biglietto: dopo, per un problema, si scrive all'assistenza. Le estrazioni a cui partecipi le ritrovi in «Ordini», nella pillola «Estrazioni» accanto a «Tutti · Acquisti · Vendite» (dal 30 novembre 2026; compare solo a chi ha almeno un biglietto): per ognuna il tuo numero e il codice del biglietto, chi regala, quando si estrae e quanti partecipano, poi se hai vinto. Toccando la card si apre la scheda dell'oggetto.
+Le estrazioni (dal 26 novembre 2026): chi vende può mettere in palio un suo annuncio, per esempio per regalare un oggetto ai suoi iscritti. Dal 30 novembre 2026 nella home del mercatino, sotto «Cerco», c'è il riquadro «🎁 In palio» (col pacco rosso), quando c'è almeno un'estrazione aperta in cui si entra col tocco: è un filtro come «Offerte», toccandolo la vetrina mostra solo gli oggetti in palio, e nella loro scheda al posto di «Acquista» c'è «🎟 Partecipo». Chi regala riceve un avviso dal bot a 3, 10, 20, 40, 80… partecipanti, con il tasto «🔕 Non avvisarmi più». Nella scheda del proprio annuncio c'è «🎁 Apri un'estrazione». Si sceglie chi partecipa: «🔗 Link nuovo» (Barattolo dà un link solo per quell'estrazione da condividere; dal 28 novembre partecipa chiunque apra l'annuncio con un account Telegram e prema «🎟 Partecipo», anche senza il link, e chi è nuovo ed entra dal link diventa anche invitato di chi regala) oppure «🎟 I miei invitati» (partecipa chi si iscrive a Barattolo col link d'invito di chi regala, da quando l'estrazione si apre alla chiusura; gli iscritti di prima non contano). Dal 30 novembre 2026 si sceglie anche «Con quali account»: «✈️ Solo Telegram» (di serie: un account Telegram è legato a un numero di telefono, quindi un biglietto a testa) oppure «🌐 Tutti» (entrano anche gli account Nostr; con Nostr ci si possono creare tutti gli account che si vuole, quindi qualcuno potrebbe prendere più biglietti: lo decide chi regala, sapendolo). Poi quanti giorni dura, da 1 a 60, e una riga di regolamento facoltativa. Si mette in palio un pezzo solo: un annuncio con più pezzi si duplica con quantità 1. Non si possono mettere in palio le aste, gli abbonamenti e gli annunci importati da Nostr o da un negozio collegato, né un annuncio con un ordine in corso. Finché l'estrazione è aperta l'annuncio ha in vetrina il nastro «🎁 In palio» e non si compra né si tratta (nella scheda non ci sono «Acquista» e «Fai un'offerta»). Se chi regala ha scelto «Solo Telegram», un account Nostr non partecipa; con «Tutti» sì, e se vince chi regala riceve la sua npub per mettersi d'accordo. Ogni partecipante ha un numero, in ordine di arrivo, e un biglietto (un codice): li vede subito nella scheda e il bot glieli manda anche in chat. Dal 27 novembre la lista dei biglietti è pubblica nella scheda già mentre l'estrazione è aperta, solo «numero:biglietto» senza nomi: ognuno vede la sua riga al suo posto, e nessuno può aggiungere partecipanti finti in mezzo senza che si veda. Alla chiusura ogni partecipante riceve in chat l'impronta della lista (prima che esista il blocco), e a estrazione fatta nella scheda c'è il conto intero: hash del blocco, partecipanti, resto, numero e biglietto vincente. Chi regala vede quanti partecipano, mai chi sono. Alla chiusura la lista si ferma e il vincitore lo sceglie il primo blocco Bitcoin minato dopo la scadenza: l'hash del blocco letto come numero, diviso per i partecipanti, il resto più uno. Nessuno lo può truccare, nemmeno Barattolo, e chiunque rifà il conto con l'hash del blocco (in Python: int("hash", 16) % partecipanti + 1). Il bot avvisa tutti: il vincitore riceve il contatto Telegram di chi regala, chi regala quello del vincitore, e si mettono d'accordo per la consegna (Barattolo non spedisce e non c'è deposito di garanzia: il premio non si paga). L'annuncio poi risulta esaurito. Se nessuno partecipa l'annuncio torna in vendita. Un'estrazione si annulla solo finché nessuno ha un biglietto: dopo, per un problema, si scrive all'assistenza. Le estrazioni a cui partecipi le ritrovi in «Ordini», nella pillola «Estrazioni» accanto a «Tutti · Acquisti · Vendite» (dal 30 novembre 2026; compare solo a chi ha almeno un biglietto): per ognuna il tuo numero e il codice del biglietto, chi regala, quando si estrae e quanti partecipano, poi se hai vinto. Toccando la card si apre la scheda dell'oggetto. Il biglietto può anche costare dei sats (lo decide chi regala): di solito vanno dritti al suo Lightning address. Dal 3 dicembre 2026 chi regala può mettere anche un «Minimo di biglietti»: allora il biglietto si paga a Barattolo e il pagamento resta in sospeso nel wallet di chi partecipa (il numero arriva subito). Se entro 48 ore dall'apertura si arriva al minimo l'estrazione si fa, i pagamenti si chiudono e a estrazione fatta i sats vanno a chi regala; se no l'estrazione non si fa, ogni pagamento in sospeso torna da solo senza costi e l'annuncio torna in vendita. Col minimo l'estrazione dura almeno 3 giorni.
 
 <!-- pezzo libro-034 | libro -->
 ## Libro · Vendere nel mercatino (16/16)
+
+Le estrazioni, quando si estrae (dal 3 dicembre 2026): chi regala sceglie anche QUANDO si estrae: «📅 A una data» (come prima, da 1 a 60 giorni), «👥 A un numero di partecipanti» (per esempio 100: quando entra il centesimo la lista si chiude subito, nessun altro entra, e il primo blocco Bitcoin minato dopo sceglie il vincitore, sempre col conto di prima; non c'è una data, e se in un anno non si arriva al numero l'estrazione si chiude senza sorteggio, lo si dice a tutti e l'annuncio torna com'era) oppure «⏱ Il primo dei due» (si chiude al numero, o alla data se arriva prima, e allora si estrae fra chi c'è). Nella scheda si vede una barra con quanti ne mancano. Il numero di partecipanti c'è solo col biglietto gratis.
+
+Un premio dal tasto «Vendi» (dal 3 dicembre 2026): un premio si può pubblicare direttamente dal tasto «Vendi», senza pubblicare prima l'annuncio: in cima a Vendi c'è «Cosa vuoi fare?» con «🏷️ Vendere» (già scelto), «🎁 Mettere in palio», e, quando sono attivi, «📅 Offrire un servizio», «🔨 Fare un'asta» e «🙋 Cercare qualcosa» (porta a Cerco). Con «🎁 Mettere in palio» si va per passi: 1) il premio, cioè foto, titolo, descrizione, categoria e come arriva a chi vince, col prezzo che diventa «Quanto vale il premio» (nessuno lo paga) e senza quantità, varianti e asta; il bottone «Avanti: chi partecipa →»; 2) chi partecipa (link nuovo o i tuoi invitati, solo Telegram o tutti); 3) quando si estrae; 4) il regolamento facoltativo e il riepilogo, poi «🎁 Pubblica il premio». L'annuncio nasce già in palio (non è mai in vendita), e dalla scheda si condivide il link. Se l'annuncio finisce in revisione, l'estrazione si apre da sola quando il moderatore lo approva. Attenzione: con «🎟 I miei invitati» non c'è un tasto «Partecipo»: il biglietto arriva da solo a chi si iscrive col link d'invito di chi regala, quindi va condiviso quel link.
 
 La scheda del proprio annuncio (dal 27 novembre 2026): in alto, accanto al tasto «condividi», ci sono le icone del venditore: la matita (modifica l'annuncio), i due fogli (duplica l'annuncio), l'occhio barrato (nascondi dalla vetrina) e </> (il widget per mettere l'annuncio sul proprio sito). In basso restano «⚡ Lancia un'offerta lampo» e «🎁 Apri un'estrazione», sotto una riga piccola con «🔄 Aggiorna i pezzi» (e «🔑 Codici pronti» per i codici online), e in fondo il bottone rosso «🗑 Elimina l'annuncio». Su un'asta o un annuncio esaurito le icone non ci sono: lì restano i bottoni di sempre.
 
@@ -1148,17 +1152,24 @@ Per qualsiasi cosa riguardi i tuoi dati — sapere cosa abbiamo, farlo corregger
  scambi P2P: se torni, ritrovi quelle e nient'altro.
 
 <!-- pezzo schermata-035 | schermata -->
-## Schermata «Vendi (pubblicare un annuncio)» (1/3)
+## Schermata «Vendi (pubblicare un annuncio)» (1/2)
 
 &#8592;
-
-<!-- pezzo schermata-036 | schermata -->
-## Schermata «Vendi (pubblicare un annuncio)» · Metti in vendita (2/3)
-
 ## Metti in vendita
 ✕
 3 minuti e il tuo oggetto è nel mercatino. Pubblicare non costa nulla: il deposito di garanzia protegge ogni vendita.
 🙋 Stai offrendo a chi cerca: 
+ Cosa vuoi fare?
+🏷️Vendere
+🎁Mettere in palio
+📅Offrire un servizio
+🔨Fare un'asta
+🙋Cercare qualcosa
+1Il premio
+2Chi partecipa
+3Quando si estrae
+4Pubblica
+Descrivi cosa regali: foto, titolo, descrizione e come arriva a chi vince. Poi scegli chi partecipa e quando si estrae. Il vincitore lo sceglie un blocco Bitcoin: nessuno può truccarlo, e partecipare è gratis.
  +Aggiungi foto (fino a 5)
  o trascinale qui
 📷 Scatta foto
@@ -1181,6 +1192,7 @@ Condizioni dell'oggetto
 ▾
 Prezzo
 sats ⇄
+Quanto vale quello che regali, perché chi guarda lo capisca. Nessuno lo paga: si vince partecipando.
 Come vuoi ricevere per questo oggetto?
 Vendita
  🔨Vendi all'astabase + durata: vince la puntata più alta
@@ -1201,6 +1213,10 @@ Dopo il pagamento il link d'invito parte da solo. Quando chi compra entra nel ca
 💻 Online
 📍 Di persona
 minuti
+
+<!-- pezzo schermata-036 | schermata -->
+## Schermata «Vendi (pubblicare un annuncio)» (2/2)
+
 Quanto dura, e che cosa comprende: scrivilo nella descrizione. Una prestazione si vende qui se è stabilita PRIMA — «un'ora di conversazione in inglese» sì, «ti sviluppo quello che ti serve» no: senza un perimetro, in disputa non si può decidere niente. Dopo il pagamento proponi tu giorno e ora, e chi ha comprato conferma.
 unità/ordine
 Quante unità accetti in UN ordine solo (es. 2 = un'ora, se l'unità è mezz'ora). Vuoto = nessun limite: chi compra sceglie quante ne vuole.
@@ -1211,11 +1227,7 @@ sats ⇄
 Locker / punto
 sats
 Facoltativo, spesso costa meno. Vuoto = come a casa; 0 = gratis al punto.
-
-<!-- pezzo schermata-037 | schermata -->
-## Schermata «Vendi (pubblicare un annuncio)» · Metti in vendita (3/3)
-
-🌍 Spedizione internazionale 
+ 🌍 Spedizione internazionale 
 Dogana ed eventuale IVA sono a carico di chi riceve: non le incassi tu e non le anticipa Barattolo.
  Non spedisco in Italia
 Lo paga chi compra, tu lo incassi per intero. Nel tuo paese vuoto o 0 = gratis. Nelle zone estere 0 = gratis e casella vuota = lì non spedisci. San Marino e Città del Vaticano contano come Italia.
@@ -1238,7 +1250,7 @@ Annulla la modifica
 Cosa non si può vendere
 ⚡ Pubblica annuncio
 
-<!-- pezzo schermata-038 | schermata -->
+<!-- pezzo schermata-037 | schermata -->
 ## Schermata «Profilo» · Il tuo profilo
 
 ## Il tuo profilo
@@ -1330,7 +1342,7 @@ On-chain
 Tutorial
 Esci
 
-<!-- pezzo schermata-039 | schermata -->
+<!-- pezzo schermata-038 | schermata -->
 ## Schermata «On-chain e finestre della Mini App» · On-chain (1/5)
 
 ## On-chain
@@ -1446,7 +1458,7 @@ Annulla
 Ho capito
 Come funziona il deposito
 
-<!-- pezzo schermata-040 | schermata -->
+<!-- pezzo schermata-039 | schermata -->
 ## Schermata «On-chain e finestre della Mini App» · 📖 Come si spedisce? (2/5)
 
 ## 📖 Come si spedisce?
@@ -1530,7 +1542,7 @@ Incassa
 🧾 Le vendite della cassa, in «Ordini»
 💡 Chi compra inquadra il QR con qualsiasi wallet: non serve un account. I sats vanno dritti al tuo wallet, senza deposito di garanzia e senza commissioni: è un pagamento di persona, come al banco.
 
-<!-- pezzo schermata-041 | schermata -->
+<!-- pezzo schermata-040 | schermata -->
 ## Schermata «On-chain e finestre della Mini App» · Incassa sats (3/5)
 
 ## Incassa sats
@@ -1563,19 +1575,28 @@ Incolla qui i codici o i link, uno per riga. Quando qualcuno paga, Barattolo gli
 🔑 Aggiungi i codici
 Togli i codici non consegnati
 ## 🎁 Apri un'estrazione
-Metti in palio questo annuncio: finché l'estrazione è aperta non si compra. Alla chiusura il vincitore lo sceglie il primo blocco Bitcoin minato dopo la scadenza, e nessuno può truccarlo.
+Metti in palio questo annuncio: finché l'estrazione è aperta non si compra. Alla chiusura il vincitore lo sceglie il primo blocco Bitcoin minato dopo, e nessuno può truccarlo.
  Chi partecipa
 🔗 Link nuovo
 🎟 I miei invitati
  Con quali account
 ✈️ Solo Telegram
 🌐 Tutti
+ Quando si estrae
+👥A un numero di partecipantiPer esempio 100: al centesimo la lista si chiude e si estrae
+📅A una dataFra quanti giorni si chiude, con chi c'è
+⏱Il primo dei dueIl numero, o al più tardi la data
+Quanti partecipanti
+ persone
 Quanti giorni dura
  giorni
 Prezzo del biglietto
  sats
 0 = gratis. Con un prezzo, ogni biglietto si paga dritto al tuo Lightning address (Barattolo non lo tocca e non prende niente), e finché l'estrazione non è fatta l'annuncio non si toglie.
-🎁 Apri l'estrazione
+Minimo di biglietti
+ biglietti
+0 = nessun minimo. Con un minimo, chi compra il biglietto lo paga a Barattolo e il pagamento resta in sospeso: se entro 48 ore si arriva al minimo l'estrazione si fa e i sats ti arrivano a estrazione fatta; se no, tornano da soli a chi li ha pagati, senza costi. Dura almeno 3 giorni.
+Avanti →
 Annulla
 ## 🎟 Il tuo biglietto
 ✕
@@ -1604,6 +1625,10 @@ Per quanto tempo
 L'asta riparte dalla stessa base, col cronometro a nuovo. Chi guardava riceve l'avviso quando manca un'ora.
 🔨 Rilancia
 Annulla
+
+<!-- pezzo schermata-041 | schermata -->
+## Schermata «On-chain e finestre della Mini App» · ↩️ Riscuoti i tuoi sats (4/5)
+
 ## ↩️ Riscuoti i tuoi sats
 Incolla una invoice Lightning dell'importo esatto. Se hai un Lightning address nel Profilo, i rimborsi arrivano da soli e questo foglio non serve.
 ↩️ Riscuoti
@@ -1625,10 +1650,6 @@ Annulla
 Continua a guardare
 ## 🫙 Porta Barattolo in tasca
 Chiudi
-
-<!-- pezzo schermata-042 | schermata -->
-## Schermata «On-chain e finestre della Mini App» · Entra con Telegram (4/5)
-
 ## Entra con Telegram
 Nel bot tocca questa figura
 Inquadralo col telefono: entra l'account aperto nel Telegram del telefono.
@@ -1665,7 +1686,7 @@ Scrivilo prima di entrare, in qualunque modo entri: si collega da solo.
 Creane uno
 Annulla
 
-<!-- pezzo schermata-043 | schermata -->
+<!-- pezzo schermata-042 | schermata -->
 ## Schermata «On-chain e finestre della Mini App» · 🌱 Crea il tuo profilo Nostr (5/5)
 
 ## 🌱 Crea il tuo profilo Nostr
@@ -3164,5 +3185,21 @@ pubblico: sì
 
 frase: Hai sbagliato o cambiato l'indirizzo di spedizione dopo aver pagato? Dall'ordine puoi chiedere al venditore di spedire a un indirizzo nuovo: il cambio vale solo se lui lo accetta, perché il pacco potrebbe essere già partito. Ricevete tutti e due un avviso, sia per la richiesta sia per la risposta.
 dove: Ordini → l'ordine → «📦 Il tuo indirizzo di spedizione» → «✏️ Mostra o chiedi un cambio» → «📮 Chiedi di cambiare l'indirizzo»; per chi vende, nel riquadro «📦 Spedisci a»: «✅ Accetta il nuovo indirizzo» o «✖️ Rifiuta».
+leva: nessuna
+pubblico: sì
+
+<!-- pezzo novita-181 | novita -->
+## Novità · 2026-12-03 · estrazioni-minimo
+
+frase: Nelle estrazioni col biglietto a pagamento ora puoi mettere un minimo di biglietti: chi partecipa paga, ma il pagamento resta in sospeso. Se entro 48 ore si arriva al minimo l'estrazione si fa, altrimenti i sats tornano da soli a tutti, senza costi.
+dove: la scheda del tuo annuncio → «🎁 Apri un'estrazione» → «Prezzo del biglietto» e «Minimo di biglietti».
+leva: ESTRAZIONI_BIGLIETTO_A_PAGAMENTO (e il macaroon delle hold sul server)
+pubblico: sì
+
+<!-- pezzo novita-182 | novita -->
+## Novità · 2026-12-03 · premio-da-vendi
+
+frase: Ora un premio si mette in palio direttamente dal tasto «Vendi», passo per passo: descrivi il premio, scegli chi partecipa e quando si estrae, e pubblichi. E l'estrazione può partire quando arrivate a un numero di partecipanti, per esempio 100, senza una data: al centesimo la lista si chiude e il blocco Bitcoin sceglie il vincitore.
+dove: Vendi → «Cosa vuoi fare?» → «🎁 Mettere in palio»; dalla scheda di un annuncio, «🎁 Apri un'estrazione» → «Quando si estrae».
 leva: nessuna
 pubblico: sì

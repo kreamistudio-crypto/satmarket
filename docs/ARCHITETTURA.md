@@ -39297,6 +39297,27 @@ il foglio `estrazioneSheet`).
 - In palio non si compra: `guardia_estrazione` nelle quattro porte
   (compra, set, preventivo, offerta). Il nastro: `in_palio` da
   `arricchisci_righe_vetrina`.
+- QUANDO SI ESTRAE (3 dic 2026): `estrazioni.chiude_a` (la lista si
+  ferma al biglietto N; 0 = solo la data) e `senza_data` («solo a N»:
+  `chiude_il` e' il tetto di un anno, che la scheda non dice). Le
+  scelte le giudica UNA funzione, `opzioni_estrazione` (modo, chi,
+  quando = data|numero|primo, giorni, partecipanti, regolamento), per
+  le due porte; il no dell'annuncio e' `_no_in_palio`, la riga e'
+  `_inserisci_estrazione`. Il posto N: `_posti_liberi` in
+  `partecipa_estrazione` (nessun await fra conto e iscrizione) e in
+  `_raccogli_inviti` (i primi N collegati). La lista piena si chiude
+  subito (`chiudi_estrazione_completa`, task della rotta) o al giro;
+  «solo a N» oltre il tetto senza N = stato 'incompleta' (niente
+  sorteggio), e con l'annuncio tolto si chiude al primo giro. Solo col
+  biglietto gratis.
+- IL PREMIO DA «VENDI» (3 dic 2026): `POST /api/listings` accetta
+  `palio` (le scelte di sopra), giudicate PRIMA dell'INSERT; l'annuncio
+  nasce gia' in palio prima di canali e Nostr. Nato in revisione, le
+  scelte aspettano in `estrazioni_attese` e le apre `decidi_revisione`
+  al ✅ (`apri_palio_atteso`). Il client: il banner «Cosa vuoi fare?»
+  (`vestiCosaVendi`, `impostaCosaVendi`), il passo 1 e' il form
+  (`palioVendi`, classe `palio-mode`), poi il foglio a passi
+  (`estrVaiPasso`, `estrScelte`) che richiama `publish()`.
 
 - LA LISTA PUBBLICA (27 nov 2026, cantiere estrazione-verificabile):
   `_vista_estrazione` dà `biglietti` («numero:biglietto», mai chi) anche

@@ -27,6 +27,7 @@ USO:  python collaudo_estrazioni.py
 import asyncio
 import base64
 import hashlib
+import json
 import sys
 import time
 
@@ -844,10 +845,361 @@ def main():
           next(x for x in SRV.estrazioni_mie("x", "")["estrazioni"]
                if x["id"] == et2["id"])["ho_vinto"])
 
+    a_n_partecipanti(SRV)
+    premio_da_vendi(SRV)
+
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
     print("=" * 58)
     return 1 if banco.FALLITE else 0
+
+
+def a_n_partecipanti(SRV):
+    """A N PARTECIPANTI (3 dic 2026, Jj via Andrea: «arrivati a 100 parte
+    l'estrazione»): la lista si ferma al posto N, e il notaio e' lo stesso
+    blocco; «solo a N» senza data, col tetto di un anno che se arriva
+    vuole dire niente sorteggio; «il primo dei due»."""
+    print("\n[a N partecipanti: le scelte e i loro no]")
+    banco.come(222)
+    for corpo, frase in (
+            ({"modo": "link", "quando": "domani"}, "Scegli quando"),
+            ({"modo": "link", "quando": "numero", "partecipanti": 1},
+             "I partecipanti vanno da 2"),
+            ({"modo": "link", "quando": "numero", "partecipanti": 10_001},
+             "I partecipanti vanno da 2"),
+            ({"modo": "link", "quando": "primo", "partecipanti": 5,
+              "giorni": 0}, "La durata va da 1"),
+            ({"modo": "link", "quando": "numero", "partecipanti": 5,
+              "prezzo_sats": 100}, "solo col biglietto gratis")):
+        e = errore(SRV.apri_estrazione, annuncio("No a N"), None, "x", "",
+                   corpo=corpo)
+        prova(f"no: {frase}", (400, True),
+              (e and e[0], bool(e and frase in e[1])))
+    prova("«solo a N» non chiede i giorni: il tetto e' un anno",
+          (365, 7, True), (lambda o: (o["giorni"], o["chiude_a"],
+                                      o["senza_data"]))(
+              SRV.opzioni_estrazione({"modo": "inviti", "quando": "numero",
+                                      "partecipanti": 7, "giorni": "x"})))
+    prova("di serie resta la data, com'era", ("data", 0, False),
+          (lambda o: (o["quando"], o["chiude_a"], o["senza_data"]))(
+              SRV.opzioni_estrazione({"modo": "link", "giorni": 3})))
+
+    print("\n[a N partecipanti: «solo a 3», col link]")
+    a3 = annuncio("Cento euro in sats")
+    banco.come(222)
+    v = apri(a3, {"modo": "link", "quando": "numero", "partecipanti": 3})[
+        "estrazione"]
+    r = riga(v["id"])
+    prova("scritta col suo tetto, senza data in scheda, chiusura a un anno",
+          (3, 1, True, True),
+          (r["chiude_a"], r["senza_data"], v["senza_data"],
+           364 * 86400 < r["chiude_il"] - r["aperta_il"] <= 365 * 86400))
+    for chi in (111, 333):
+        persona(chi, f"P{chi}") if chi == 333 else None
+        partecipa(r["codice"], chi)
+    prova("a due su tre resta aperta", "aperta", riga(v["id"])["stato"])
+    persona(4001, "Terzo", "terzo_tg")
+    persona(4002, "Quarto", "quarto_tg")
+    banco.DETTO.clear()
+
+    async def ultimo_posto():
+        # il terzo posto e la chiusura subito dopo (il task della rotta)
+        banco.come(4001)
+        rr = await SRV.partecipa_estrazione(None, "x", "")
+        await asyncio.sleep(0.2)
+        return rr
+    banco.SRV.leggi_json = (lambda c: (lambda _r: _as_coro(lambda: c)))(
+        {"codice": r["codice"]})
+    rr = asyncio.run(ultimo_posto())
+    prova("il terzo entra col numero 3", 3, rr["estrazione"]["mio"]["numero"])
+    rr3 = riga(v["id"])
+    prova("...e la lista si ferma SUBITO, col blocco dopo la cima",
+          ("attesa_blocco", 3, True),
+          (rr3["stato"], rr3["n_partecipanti"],
+           rr3["blocco_altezza"] == int(time.time()) // 60 + 1))
+    prova("l'impronta arriva in chat ai tre", 3,
+          sum(1 for chi, t in banco.DETTO if "impronta" in t
+              and chi in (111, 333, 4001)))
+    e4 = errore(SRV.partecipa_estrazione, None, "x", "",
+                corpo={"codice": r["codice"]}) if banco.come(4002) is None \
+        else None
+    prova("il quarto non entra: e' chiusa", (400, "Questa estrazione è chiusa"),
+          e4)
+    con = _db()
+    con.execute("UPDATE estrazioni SET blocco_altezza=? WHERE id=?",
+                (int(time.time()) // 60 - 1, v["id"]))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("il blocco estrae fra i tre", ("estratta", True),
+          (riga(v["id"])["stato"], 1 <= riga(v["id"])["vincitore_numero"] <= 3))
+
+    print("\n[a N partecipanti: il posto N e' l'ultimo anche se la "
+          "chiusura tarda]")
+    a2 = annuncio("Due posti")
+    banco.come(222)
+    v2 = apri(a2, {"modo": "link", "quando": "numero", "partecipanti": 2})[
+        "estrazione"]
+    c2 = riga(v2["id"])["codice"]
+    # il mempool tace: la rotta non chiude, la lista resta aperta ma piena
+    vero_mempool = SRV._estrazione_mempool
+
+    async def muto(_p):
+        return None
+    SRV._estrazione_mempool = muto
+    partecipa(c2, 111)
+
+    async def secondo():
+        banco.come(333)
+        rr = await SRV.partecipa_estrazione(None, "x", "")
+        await asyncio.sleep(0.1)
+        return rr
+    banco.SRV.leggi_json = (lambda c: (lambda _r: _as_coro(lambda: c)))(
+        {"codice": c2})
+    asyncio.run(secondo())
+    prova("mempool muto: la lista piena resta aperta", "aperta",
+          riga(v2["id"])["stato"])
+    banco.come(4002)
+    e = errore(SRV.partecipa_estrazione, None, "x", "", corpo={"codice": c2})
+    prova("...ma il terzo non entra: «al completo»", (400, True),
+          (e and e[0], bool(e and "al completo" in e[1])))
+    prova("...e chi c'e' gia' non viene respinto", 1,
+          partecipa(c2, 111)["estrazione"]["mio"]["numero"])
+    SRV._estrazione_mempool = vero_mempool
+    asyncio.run(SRV.giro_estrazioni())
+    prova("il giro dei dieci minuti la chiude lui", "attesa_blocco",
+          riga(v2["id"])["stato"])
+
+    print("\n[a N partecipanti: gli invitati, i primi N]")
+    # chi regala qui e' uno nuovo: gli invitati di 222 dei giri di sopra
+    # non devono mischiarsi
+    persona(6000, "Jj bis", "jj_bis")
+    ai = annuncio("Premio ai miei iscritti", venditore=6000)
+    vi = apri(ai, {"modo": "inviti", "quando": "numero", "partecipanti": 2},
+              chi=6000)["estrazione"]
+    con = _db()
+    adesso = int(time.time())
+    for i, chi in enumerate((5101, 5102, 5103)):
+        con.execute("INSERT OR REPLACE INTO utenti(tg_id, nome, negozio, "
+                    "registrato) VALUES(?,?,?,?)",
+                    (chi, f"I{chi}", f"ni{chi}", adesso))
+        con.execute("INSERT INTO inviti(invitato, invitante, creato, via) "
+                    "VALUES(?, 6000, ?, 'link')", (chi, adesso + 1 + i))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_estrazioni())
+    dentro = [x[0] for x in _db().execute(
+        "SELECT tg_id FROM estrazioni_partecipanti WHERE estrazione_id=? "
+        "ORDER BY numero", (vi["id"],))]
+    prova("entrano i primi due collegati, il terzo resta fuori",
+          [5101, 5102], dentro)
+    prova("...e la lista si chiude nello stesso giro", "attesa_blocco",
+          riga(vi["id"])["stato"])
+
+    print("\n[«solo a N»: un anno senza arrivarci, niente sorteggio]")
+    an = annuncio("Mai abbastanza")
+    banco.come(222)
+    vn = apri(an, {"modo": "link", "quando": "numero", "partecipanti": 50})[
+        "estrazione"]
+    partecipa(riga(vn["id"])["codice"], 111)
+    con = _db()
+    con.execute("UPDATE estrazioni SET chiude_il=? WHERE id=?",
+                (int(time.time()) - 5, vn["id"]))
+    con.commit()
+    con.close()
+    banco.DETTO.clear()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("si chiude 'incompleta', col conto, e l'annuncio resta com'era",
+          ("incompleta", 1, "attivo"),
+          (riga(vn["id"])["stato"], riga(vn["id"])["n_partecipanti"],
+           stato_annuncio(an)))
+    prova("lo sanno chi regala e chi partecipava", (1, 1),
+          (sum(1 for t in detti_a(222) if "senza sorteggio" in t),
+           sum(1 for t in detti_a(111) if "senza sorteggio" in t)))
+
+    print("\n[«solo a N»: l'annuncio tolto chiude subito]")
+    at = annuncio("Tolto a metà")
+    banco.come(222)
+    vt = apri(at, {"modo": "link", "quando": "numero", "partecipanti": 9})[
+        "estrazione"]
+    con = _db()
+    con.execute("UPDATE annunci SET stato='rimosso' WHERE id=?", (at,))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("annullata al primo giro, non fra un anno", "annullata",
+          riga(vt["id"])["stato"])
+
+    print("\n[«il primo dei due»: alla data si estrae fra chi c'e']")
+    ap = annuncio("Il primo dei due")
+    banco.come(222)
+    vp = apri(ap, {"modo": "link", "quando": "primo", "partecipanti": 10,
+                   "giorni": 5})["estrazione"]
+    r = riga(vp["id"])
+    prova("scritta con tetto E data", (10, 0, 5 * 86400),
+          (r["chiude_a"], r["senza_data"], r["chiude_il"] - r["aperta_il"]))
+    partecipa(r["codice"], 111)
+    con = _db()
+    con.execute("UPDATE estrazioni SET chiude_il=? WHERE id=?",
+                (int(time.time()) - 5, vp["id"]))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_estrazioni())
+    prova("...si chiude con uno solo, e va al blocco", ("attesa_blocco", 1),
+          (riga(vp["id"])["stato"], riga(vp["id"])["n_partecipanti"]))
+
+    print("\n[le frasi del bot e le mie estrazioni]")
+    prova("la frase dei tre modi",
+          ["Si chiude quando arriva a 100 partecipanti",
+           "Si chiude a 100 partecipanti, o al più tardi il",
+           "Si chiude il"],
+          [SRV.estrazione_quando_testo({"chiude_a": 100, "senza_data": 1,
+                                        "chiude_il": 0}),
+           SRV.estrazione_quando_testo({"chiude_a": 100, "senza_data": 0,
+                                        "chiude_il": 0})[:47],
+           SRV.estrazione_quando_testo({"chiude_a": 0, "senza_data": 0,
+                                        "chiude_il": 0})[:12]])
+    banco.come(111)
+    m = next(x for x in SRV.estrazioni_mie("x", "")["estrazioni"]
+             if x["id"] == vn["id"])
+    prova("in «Ordini» la riga sa il tetto", (50, True, "incompleta"),
+          (m["chiude_a"], m["senza_data"], m["stato"]))
+
+
+def premio_da_vendi(SRV):
+    """IL PREMIO DA «VENDI» (3 dic 2026): l'annuncio nasce gia' in palio,
+    in un viaggio solo; un no delle scelte non lascia un annuncio in
+    vendita; in revisione le scelte aspettano il ✅ del moderatore."""
+    import io
+    import tempfile
+    from PIL import Image
+    print("\n[il premio da «Vendi»]")
+    SRV.FOTO_DIR = tempfile.mkdtemp(prefix="barattolo-palio-foto-")
+
+    async def zitto(*a, **k):
+        return None
+    for nome in ("annuncio_su_nostr", "avvisa_contatto_mancante",
+                 "premia_distintivi"):
+        setattr(SRV, nome, zitto)
+    SRV.accoda_promo = SRV.accoda_match = lambda *a, **k: None
+
+    def foto(seme):
+        img = Image.new("RGB", (200, 150))
+        px = img.load()
+        for y in range(150):
+            for x in range(200):
+                px[x, y] = ((x * 7 + seme) % 256, (y * 5) % 256,
+                            (x + y + seme) % 256)
+        out = io.BytesIO()
+        img.save(out, "JPEG", quality=90)
+        return ("data:image/jpeg;base64,"
+                + base64.b64encode(out.getvalue()).decode())
+
+    base = {"titolo": "100 euro in sats", "prezzo_sats": 100_000,
+            "categoria": "Bitcoin", "descrizione": "Regalo ai miei iscritti",
+            "consegna": "spedizione", "spedizione_sats": 0,
+            "condizione": "nuovo", "zona": ""}
+    palio = {"modo": "inviti", "chi": "telegram", "quando": "numero",
+             "partecipanti": 100, "regolamento": "un solo vincitore"}
+
+    def pubblica(corpo, chi=222):
+        SRV.verifica_utente = lambda *a, **k: {
+            "id": chi, "first_name": "Jj", "username": "jj_regala"}
+
+        async def leggi(_r):
+            return corpo
+        SRV.leggi_json = leggi
+
+        async def giro():
+            rr = await SRV.pubblica(None)
+            await asyncio.sleep(0.05)
+            return rr
+        return asyncio.run(giro())
+
+    def nato(chi=222):
+        con = _db()
+        n = con.execute("SELECT COUNT(*) FROM annunci WHERE venditore_id=?",
+                        (chi,)).fetchone()[0]
+        con.close()
+        return n
+
+    prima = nato()
+    for extra, frase in (({"palio": {**palio, "quando": "mai"}},
+                          "Scegli quando"),
+                         ({"palio": palio, "quantita": 3}, "un pezzo solo")):
+        try:
+            pubblica({**base, "foto": [foto(1)], **extra})
+            e = None
+        except SRV.HTTPException as ex:
+            e = (ex.status_code, ex.detail)
+        prova(f"il no delle scelte arriva PRIMA dell'annuncio: {frase}",
+              (400, True, prima), (e and e[0], bool(e and frase in e[1]),
+                                   nato()))
+    r = pubblica({**base, "foto": [foto(2)], "palio": palio})
+    prova("un viaggio solo: annuncio nato e gia' in palio", ("aperta", True),
+          (r.get("palio"), r.get("id", 0) > 0))
+    e = _db().execute("SELECT * FROM estrazioni WHERE annuncio_id=?",
+                      (r["id"],)).fetchone()
+    prova("...con le scelte di chi regala", ("inviti", 100, 1,
+                                              "un solo vincitore", "aperta"),
+          (e["modo"], e["chiude_a"], e["senza_data"], e["regolamento"],
+           e["stato"]))
+    banco.come(111)
+    prova("...e non si compra: si vince", True,
+          r["id"] in SRV._annunci_in_palio([r["id"]]))
+    r0 = pubblica({**base, "titolo": "Un annuncio normale",
+                   "foto": [foto(3)]})
+    prova("senza `palio` l'annuncio e' quello di sempre", (None, 0),
+          (r0.get("palio"), _db().execute(
+              "SELECT COUNT(*) FROM estrazioni WHERE annuncio_id=?",
+              (r0["id"],)).fetchone()[0]))
+
+    print("\n[il premio da «Vendi» in revisione: aspetta il ✅]")
+    vero_verdetto = SRV.modera_annuncio if hasattr(SRV, "modera_annuncio") \
+        else None
+    con = _db()
+    adesso = int(time.time())
+    cur = con.execute(
+        "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+        "categoria,zona,stato,creato,consegna,quantita,valuta,condizione)"
+        " VALUES(222,'In revisione','x',5000,'Altro','','revisione',?,"
+        "'spedizione',1,'sats','nuovo')", (adesso,))
+    rid = cur.lastrowid
+    con.execute("INSERT INTO estrazioni_attese(annuncio_id, venditore_id, "
+                "opzioni, creato) VALUES(?,?,?,?)",
+                (rid, 222, json.dumps({**palio, "partecipanti": 30}),
+                 adesso))
+    con.commit()
+    con.close()
+    del vero_verdetto
+    banco.DETTO.clear()
+    ok, _t = asyncio.run(SRV.decidi_revisione(rid, "pubblica", 999))
+    e = _db().execute("SELECT * FROM estrazioni WHERE annuncio_id=?",
+                      (rid,)).fetchone()
+    prova("approvato: l'estrazione si apre con le scelte di allora",
+          (True, "aperta", 30), (ok, e and e["stato"], e and e["chiude_a"]))
+    prova("...la riga in attesa se ne va, e chi regala lo sa", (0, True),
+          (_db().execute("SELECT COUNT(*) FROM estrazioni_attese WHERE "
+                         "annuncio_id=?", (rid,)).fetchone()[0],
+           any("estrazione è aperta" in t for t in detti_a(222))))
+    con = _db()
+    cur = con.execute(
+        "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+        "categoria,zona,stato,creato,consegna,quantita,valuta,condizione)"
+        " VALUES(222,'Rifiutato','x',5000,'Altro','','revisione',?,"
+        "'spedizione',1,'sats','nuovo')", (adesso,))
+    rid2 = cur.lastrowid
+    con.execute("INSERT INTO estrazioni_attese(annuncio_id, venditore_id, "
+                "opzioni, creato) VALUES(?,?,?,?)",
+                (rid2, 222, json.dumps(palio), adesso))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.decidi_revisione(rid2, "rifiuta", 999))
+    prova("rifiutato: niente estrazione, e le scelte cadono", (0, 0),
+          (_db().execute("SELECT COUNT(*) FROM estrazioni WHERE "
+                         "annuncio_id=?", (rid2,)).fetchone()[0],
+           _db().execute("SELECT COUNT(*) FROM estrazioni_attese WHERE "
+                         "annuncio_id=?", (rid2,)).fetchone()[0]))
 
 
 if __name__ == "__main__":
