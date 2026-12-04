@@ -93408,9 +93408,12 @@ def prove_p2p_server():
     # ...E IN NOVE (13 ott 2026, cantiere paracadute): anche il paracadute
     # toglie dal libro gli ordini degli ALTRI e lascia il proprio, e lo
     # chiede allo stesso giudice (`nascostoPerParacaduteP2P`).
+    # ...E IN DIECI (4 dic 2026 sera, cantiere sbaratto-cure): anche «Salva»
+    # del foglio della pausa, a pausa non attiva, toglie il segno dalle MIE
+    # card (`salvaPausaP2P`), come «Togli la pausa».
     prova("...e il giudice unico lo chiamano la card, la porta, la cintura, il "
-          "dettaglio, la fila della home, il «Condividi», la pausa, la pausa tolta "
-          "e il paracadute", 9,
+          "dettaglio, la fila della home, il «Condividi», la pausa, la pausa tolta, "
+          "il salva della pausa e il paracadute", 10,
           solo_codice(mini).count("ordineTuoP2P(") - 1)
     # --- 15c) LA CINTURA PRIMA DI FIRMARE (14 set 2026) ------------
     # Lo strato sotto all'avviso: OTTO posti derivano la trade key dal
@@ -131163,8 +131166,10 @@ def prove_profilo_elegante():
           ".grp-b > .acc > .acc-h .conta{color:var(--ink-soft)}" in mini)
     voci_h = re.findall(r'<div class="acc[^"]*" id="[^"]+"[^>]*>\s*<button[^>]*class="acc-h"[^>]*>(.*?)</button>',
                         vista, re.S)
-    prova("le voci dentro tengono l'icona", [], [v[:40] for v in voci_h
-                                                 if 'class="em' not in v])
+    # (4 dic 2026 sera, Andrea: il cassetto di $₿aratto e' tutto nero col
+    # logo dentro) l'unica voce senza icona: l'icona e' il logo
+    prova("le voci dentro tengono l'icona (o, quella di $₿aratto, il logo)", [],
+          [v[:40] for v in voci_h if 'class="em' not in v and 'class="sb-pill"' not in v])
 
     # --- 6) I NOMI DECISI ---
     inc = vista[campate["grpIncassi"][0]:campate["grpIncassi"][1]]
@@ -225191,9 +225196,11 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
           (detti.get(A, "").startswith("💶 <b>Il pagamento è pronto.</b> Tra poco "
                                       "ti diciamo dove mandare 5,00 €."),
            "Garanzia bloccata" in detti.get(B, "")))
-    prova("...e la chiusura: «il tuo acquisto è pagato», niente invito a "
-          "recensire lo scambio", "✅ <b>Gli euro sono arrivati:</b> il tuo "
-          "acquisto è pagato.",
+    # (4 dic 2026 sera, cantiere sbaratto-cure, prova dal vivo: arrivavano due
+    # messaggi) alla chiusura lo scambio TACE a chi paga in euro: «Gli euro
+    # sono arrivati» lo dice la ricevuta dell'ordine, un messaggio solo
+    prova("...e la chiusura tace: lo dice la ricevuta dell'ordine, niente "
+          "invito a recensire lo scambio", "",
           ev_ve("success", "mostro", ORA + 900).get(A, ""))
     # i promemoria, quando partono: il giudice «tocca ancora a lui» qui
     # dice sempre si' (non e' lui sotto prova)
@@ -226375,9 +226382,13 @@ def prove_sbaratto_avvisi_venditore():
     #     si puo' fare: la frase di sempre, e il forte alla richiesta
     o3 = nuovo(lega=True)
     presa3 = arriva(o3, "taken", "buyer", "invoice-next", ORA)
-    prova("col legame ma `invoice-next` alla presa la frase di sempre, e il "
-          "forte arriva con la richiesta della garanzia",
-          [True, False, [(B, FORTE)]],
+    # (4 dic 2026 sera, cantiere sbaratto-cure, prova dal vivo: ad Andrea ne
+    # arrivavano due) alla presa la frase di sempre TACE: «appena indica dove
+    # ricevere i sats» a chi paga in euro non tocca, e il forte arriva pochi
+    # secondi dopo con la richiesta della garanzia
+    prova("col legame ma `invoice-next` alla presa tace, e il forte arriva con "
+          "la richiesta della garanzia: un avviso solo",
+          [False, False, [(B, FORTE)]],
           [bool(presa3), bool(presa3) and presa3[0][1].startswith("⚡ Qualcuno"),
            arriva(o3, "hold-invoice-requested", "mostro", "invoice", ORA + 20)])
 
@@ -226419,6 +226430,83 @@ def prove_sbaratto_avvisi_venditore():
     invio = pezzo("_manda_evento_p2p")
     prova("l'invio mette «⚡ Blocca» prima del bottone di chi paga in euro", True,
           0 < invio.index("_bottoni_blocca_euro(") < invio.index("_bottone_via_euro(n_ve)"))
+
+    # 6) LE CURE DOPO LA PROVA DAL VIVO (4 dic 2026 sera, cantiere
+    #    sbaratto-cure). Gli eventi arrivano anche in disordine: se il forte
+    #    e' gia' partito con la richiesta della garanzia, la presa che arriva
+    #    dopo tace lo stesso — un avviso solo per giro
+    o5 = nuovo(lega=True)
+    prima5 = arriva(o5, "hold-invoice-requested", "mostro", "invoice", ORA + 5)
+    prova("in disordine: prima il forte, e la presa arrivata dopo tace",
+          [[(B, FORTE)], []], [prima5, arriva(o5, "taken", "buyer", "invoice-next", ORA + 6)])
+    # ...e chi compra in sats, alla presa, continua a sentirla (la controprova
+    # e' il caso 4 qui sopra: `o4` senza legame)
+    # IL CONTO ALLA ROVESCIA DI CHI PAGA IN EURO: mai sats, mai scambio
+    for f in ("_durata_detta_p2p", "testo_conto_p2p", "testo_conto_via_euro_p2p",
+              "testo_un_minuto_via_euro_p2p"):
+        exec(_senza_prosa(pezzo(f)), amb)
+    i = src.index("\nVIA_EURO_RISCHIO = (") + 1
+    exec(src[i:src.index(")\n", i) + 2], amb)
+    tcv = amb["testo_conto_via_euro_p2p"]
+    frasi = [tcv(st, 3600) for st in ("corre", "pagato", "scaduto", "chiuso")] \
+        + [amb["testo_un_minuto_via_euro_p2p"]()]
+    prova("il conto di chi paga in euro: nessuna frase dice sats o scambio, e "
+          "tutte chiedono il tasto nell'ordine", [False, False, True],
+          [any("sats" in f for f in frasi), any("scambio" in f for f in frasi),
+           "«Ho inviato gli euro» nell'ordine" in frasi[0]])
+    prova("...e la controprova: quello di sempre parla di sats e di scambio",
+          True, "sats" in amb["testo_conto_p2p"]("pagato")
+          and "scambio" in amb["testo_conto_p2p"]("corre", 3600))
+    giro_conto = pezzo("_giro_conto_p2p") if "def _giro_conto_p2p" in src else src
+    prova("...e il giro del conto lo sceglie dal legame, con «📦 Apri l'ordine»",
+          [True, True], ["testo_di = testo_conto_via_euro_p2p" in giro_conto,
+                         "bottone = (_bottone_via_euro(ve_ord) if ve_ord" in giro_conto])
+    ric = pezzo("_incassa_ordine") if "def _incassa_ordine" in src else src
+    prova("la ricevuta di chi ha pagato in euro: un messaggio, senza sats",
+          [True, True], ["✅ <b>Gli euro sono arrivati:</b> «{titolo}» è " in ric,
+                         '"e i sats vanno a lui", "e il pagamento va a lui")' in ric])
+    # LA PAGINA (node, funzioni vere)
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    js = ("const P2P_FINALI = ['concluso', 'annullato', 'rifiutato'];\n"
+          "const VIA_EURO_CADUTI = ['annullato', 'rifiutato', 'scaduto'];\n"
+          + _fn_js(mini, "function viaEuroMieiVivi(tutti){") + "\n"
+          + _fn_js(mini, "function viaEuroRisparmio(prezzo, offerta){") + "\n"
+          + "let cassaSoloGuardie = false, pagato = 0, manca = false;\n"
+          + "function ctaAcquisto(){ if (manca) return; if (cassaSoloGuardie) { cassaSoloGuardie = 'ok'; return; } pagato++; }\n"
+          + _fn_js(mini, "function cassaPronta(){") + "\n"
+          + "const vivi = Object.keys(viaEuroMieiVivi({a: {stato: 'annullato'}, b: {stato: 'attivo'},"
+            " c: {stato: 'rifiutato', mio: true}, d: {stato: 'scaduto'}, e: {stato: 'concluso'}}));\n"
+          + "const r = [viaEuroRisparmio(10.4, {euro: 9}), viaEuroRisparmio(10.4, {euro: 9.6}),"
+            " viaEuroRisparmio(10, {euro: 12}), viaEuroRisparmio(0, {euro: 5})];\n"
+          + "const pronta = cassaPronta(); manca = true; const ferma = cassaPronta();\n"
+          + "console.log(JSON.stringify({vivi, r, pronta, ferma, pagato, dopo: cassaSoloGuardie}));\n")
+    r = _node_banco(js)
+    if r is None:
+        salta("le cure di $₿aratto nella pagina", "node non installato")
+    else:
+        prova("lo scambio finito male non nasconde piu' l'ordine tornato nel libro; "
+              "il mio ordine e quello in corso si', anche finiti", ["b", "c"], r.get("vivi"))
+        prova("«Risparmi N €» solo da un euro intero in su", [1, 0, 0, 0], r.get("r"))
+        prova("le guardie della cassa per $₿aratto: un giro a vuoto, mai un "
+              "pagamento", [True, False, 0, False],
+              [r.get("pronta"), r.get("ferma"), r.get("pagato"), r.get("dopo")])
+    ave = _fn_js(mini, "async function apriViaEuro(dove){")
+    prova("il tasto della cassa passa dalle guardie PRIMA della presa; dal QR no",
+          True, 0 < ave.index("if (dove !== 'qr' && acqDati && !cassaPronta()) return;")
+          < ave.index("viaEuroScelto = {id: o.id"))
+    rvp = _fn_js(mini, "function renderViaEuroPasso(){")
+    prova("dopo «Continua»: presa caduta = il foglio si chiude e si resta in cassa; "
+          "ordine nato = la pagina dell'ordine coi passi", [True, True, True],
+          ["toast(viaEuroDi(o, 'Il pagamento in euro non è partito') + ': non hai pagato niente', 6000);" in rvp,
+           "openOrder(nOrdine)" in rvp,
+           rvp.index("VIA_EURO_CADUTI.indexOf(o.stato) >= 0") < rvp.index("openOrder(nOrdine)")])
+    prova("l'intervallo tornato nel libro riprende i due capi", True,
+          "o.euro = o.fasciaMin;\n        o.euroMax = o.fasciaMax;" in mini)
+    prova("il conto della cassa in euro dice la cifra del tasto, e l'interruttore "
+          "parte dal wallet", [True, True, True],
+          ["viaEuroContoEuro(tot, sped, viaOk && !sped && (d.via==='casa' || d.via==='punto'))) || conto}" in mini,
+           "let viaEuroScelgoEuro = null;" in mini,
+           "return !(nwc || ln);" in mini])
 
 
 def prove_blocco_automatico():
@@ -227932,7 +228020,7 @@ console.log(JSON.stringify({
           0 < rio.index("if (o.via_euro_p2p) {") < rio.index("payOc = {o,"))
     prova("la pagina dell'ordine pagato on-chain in euro dice gli euro (la "
           "gemella di `viaEuroPagatoOrdine`)", True,
-          "? (viaEuroPagatoOrdine(o.id) || (typeof viaEuroPagatoOc === 'function' ? viaEuroPagatoOc(o) : null)) : null;"
+          "? (viaEuroPagatoOrdine(o.id) || (typeof viaEuroPagatoOc === 'function' ? viaEuroPagatoOc(o) : null)"
           in _fn_js(mini, "function openOrder(id){"))
     giu = pezzo("_onchain_psbt_giudica")
     prova("il rilascio dell'ordine pagato da «Non hai sats?» non aspetta il wallet "

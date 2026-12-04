@@ -59181,16 +59181,35 @@ async def _incassa_ordine(ordine_id: int) -> dict:
     # escapa DOPO, o un «<» spegne la ricevuta in silenzio (la lezione
     # dell'avviso di spedizione).
     titolo = html.escape(_titolo_ordine(righe)[:60])
+    # A CHI HA PAGATO IN EURO con $₿aratto (4 dic 2026, prova dal vivo:
+    # arrivavano due messaggi, e il primo diceva «i sats sono nel deposito»)
+    # UNO solo, senza sats: gli euro sono arrivati, e la coda di sempre. Lo
+    # scambio, alla chiusura, a lui tace (`_avvisi_evento_p2p`).
+    try:
+        pagato_euro = bool(con.execute(
+            "SELECT 1 FROM via_euro_scambi WHERE ordine=? AND compratore=? "
+            "LIMIT 1", (int(ordine_id), int(o["compratore_id"]))).fetchone())
+    except Exception:
+        # un database senza la tabella (o un banco che ritaglia): la
+        # ricevuta di sempre, mai la ricevuta in meno
+        pagato_euro = False
+    coda = _coda_ricevuta(o["consegna_scelta"], o["via_punto"],
+                          bool(o["punto_ritiro"]),
+                          o["indirizzo_atteso"],
+                          bool(o["indirizzo_il"]),
+                          o["zona_sped"], o["paese_sped"],
+                          o["domestico_sped"])
+    if pagato_euro:
+        # la coda e' quella di sempre, a frase intera e senza sats
+        coda = (coda[:1].upper() + coda[1:]).replace(
+            "e i sats vanno a lui", "e il pagamento va a lui")
     if not canale_abbo:
         await notifica_ordine(o["compratore_id"], ordine_id,
-                       f"🔒 <b>Ordine pagato!</b> «{titolo}» — i sats "
-                       f"sono nel deposito di garanzia: "
-                       + _coda_ricevuta(o["consegna_scelta"], o["via_punto"],
-                                        bool(o["punto_ritiro"]),
-                                        o["indirizzo_atteso"],
-                                        bool(o["indirizzo_il"]),
-                                        o["zona_sped"], o["paese_sped"],
-                                        o["domestico_sped"])
+                       (f"✅ <b>Gli euro sono arrivati:</b> «{titolo}» è "
+                        f"pagato. " if pagato_euro else
+                        f"🔒 <b>Ordine pagato!</b> «{titolo}» — i sats "
+                        f"sono nel deposito di garanzia: ")
+                       + coda
                        + riga_premio_pagato(premio_pagato, "compratore"))
     # Il polso dei moderatori: e' nato un ordine, sats in cassaforte
     await polso_ordini_admin(
@@ -90074,6 +90093,32 @@ def testo_conto_p2p(stato: str, resto_s: int = 0) -> str:
             "<i>Questo messaggio si aggiorna da solo ogni minuto.</i>")
 
 
+def testo_conto_via_euro_p2p(stato: str, resto_s: int = 0) -> str:
+    """PURA: il messaggio che scorre per CHI PAGA IN EURO un oggetto del
+    mercatino con $₿aratto (4 dic 2026, prova dal vivo: Top34 leggeva «chi
+    vende libera i sats» e «nella pagina dello scambio»). Mai sats, mai
+    scambio: le parole della pagina dell'ordine."""
+    if stato == "pagato":
+        return ("✅ <b>Hai toccato «Ho inviato gli euro»</b>: il tempo per "
+                "pagare si è fermato. Stiamo controllando il pagamento: ti "
+                "avvisiamo noi.")
+    if stato == "scaduto":
+        return testo_conto_p2p("scaduto")
+    if stato == "chiuso":
+        return ("⏹ L'acquisto non aspetta più il tuo pagamento: il conto alla "
+                "rovescia si è fermato.")
+    testa = testo_conto_p2p("corre", resto_s).split("\n\n", 1)[0]
+    return (testa + "\n\nQuando hai mandato gli euro, tocca subito «Ho "
+            "inviato gli euro» nell'ordine: " + VIA_EURO_RISCHIO + "\n\n"
+            "<i>Questo messaggio si aggiorna da solo ogni minuto.</i>")
+
+
+def testo_un_minuto_via_euro_p2p() -> str:
+    """PURA: l'avviso a un minuto per chi paga in euro (4 dic 2026)."""
+    return ("⏰ Manca 1 minuto: hai già mandato gli euro? Tocca subito «Ho "
+            "inviato gli euro»: " + VIA_EURO_RISCHIO)
+
+
 # IL CONTO ANCHE A CHI ASPETTA (20 nov 2026, cantiere conto-chi-aspetta;
 # Andrea, che vendeva on-chain col «Deposito confermato… Chi compra ha 30
 # minuti» fermo in chat mentre ad Alan ne restavano 16: «il tempo può
@@ -90402,14 +90447,25 @@ async def _giro_conto_p2p(adesso: int = 0) -> str:
                 fine = int(r["fine"])
                 stato = stato_conto_ln_p2p(momenti, int(r["giro"] or 0),
                                            int(r["quando"] or 0), fine, adesso)
+                # CHI PAGA IN EURO un oggetto del mercatino (4 dic 2026) ha
+                # le parole sue e «📦 Apri l'ordine»: lo scambio non lo vede
+                try:
+                    ve_ord = (0 if attesa else
+                              _ordine_via_euro(con, r["ordine"], int(r["tg_id"] or 0)))
+                except Exception:
+                    ve_ord = 0
+                if ve_ord:
+                    testo_di = testo_conto_via_euro_p2p
                 testo = _conto_parole_ln_p2p(con, str(r["ordine"]),
                                              testo_di(stato, fine - adesso))
-                bottone = _bottone_scambio_p2p(r["ordine"])
+                bottone = (_bottone_via_euro(ve_ord) if ve_ord
+                           else _bottone_scambio_p2p(r["ordine"]))
                 # nel Lightning il conto nasce all'inizio esatto del tempo
                 # (`_attese_tempo_pagare_p2p`): fine meno inizio = i minuti
                 minuti = (fine - int(r["quando"] or 0)) // 60
                 uno = (_conto_parole_ln_p2p(con, str(r["ordine"]),
-                                            testo_manca_un_minuto_p2p(False))
+                                            testo_un_minuto_via_euro_p2p() if ve_ord
+                                            else testo_manca_un_minuto_p2p(False))
                        if un_minuto_dovuto_p2p(stato, fine - adesso) else "")
             if attesa:
                 # il rosso e l'avviso a un minuto sono di chi deve pagare
@@ -94568,6 +94624,22 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
                           "forte di $₿aratto e' gia' partito, non si ripete",
                           flush=True)
                     testo = ""
+            # UN AVVISO SOLO ALLA PRESA (4 dic 2026, prova dal vivo: ad Andrea
+            # ne arrivavano due, il forte e «Il tuo ordine e' stato preso…
+            # appena Top 34 indica dove ricevere i sats», che a chi paga in
+            # euro non tocca). Con `invoice-next` la presa a chi vende i sats
+            # tace: il forte arriva con la richiesta della garanzia, pochi
+            # secondi dopo. E se il forte e' gia' partito (gli eventi
+            # arrivano anche in disordine), la presa tace lo stesso.
+            elif (testo and ruolo == "vende" and momento == "preso"
+                    and (con.execute(
+                        "SELECT 1 FROM p2p_avvisi WHERE ordine=? AND giro=? AND "
+                        "momento='blocca_euro' AND tg_id=? LIMIT 1",
+                        (ordine, giro, chi)).fetchone()
+                         or (_vve and _vve(con, ordine, fatto["compratore"])))):
+                print(f"· Evento P2P: {corto} «preso» a {chi}: chi compra paga in "
+                      "euro, parla l'avviso forte di $₿aratto", flush=True)
+                testo = ""
         except Exception as e:
             print(f"⚠️ Evento P2P: {corto} l'avviso forte di $₿aratto non si fa "
                   f"({type(e).__name__}: {e}): resta quello di sempre", flush=True)
@@ -94588,6 +94660,13 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
         except Exception as e:
             print(f"⚠️ Evento P2P: {corto} la frase di «Non hai sats?» non si "
                   f"fa ({type(e).__name__}: {e}): resta quella di sempre", flush=True)
+        # ...e alla CHIUSURA, a chi ha pagato in euro, niente: «Gli euro
+        # sono arrivati» lo dice la ricevuta dell'ordine, un messaggio solo
+        # (4 dic 2026, prova dal vivo: ne arrivavano due)
+        if via_euro and momento == "concluso":
+            print(f"· Evento P2P: {corto} «concluso» a {chi}: chi ha pagato in "
+                  "euro lo sente dalla ricevuta dell'ordine", flush=True)
+            testo = via_euro = ""
         if via_euro:
             testo = via_euro
         elif testo:

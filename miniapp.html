@@ -12339,6 +12339,29 @@
   .btn-sbaratto .sb-pre{font-size:15px;font-weight:800;line-height:1;margin-right:7px;white-space:nowrap}
   .btn-sbaratto .sb-pre + .logo-sb{font-size:21px}
   .sb-nota{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;margin-top:6px}
+  /* L'ETICHETTA DEL RISPARMIO (4 dic 2026, foto approvata da Andrea): esce
+     dall'angolo del tab euro, verde, e pulsa */
+  .sb-scelta{position:relative}
+  .sb-scelta button{position:relative}
+  .sb-risparmio{position:absolute;top:-13px;right:-6px;z-index:2;background:#16A34A;color:#fff;
+    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:12.5px;line-height:1;padding:5px 9px 4px;
+    border-radius:999px;white-space:nowrap;pointer-events:none;transform:rotate(4deg);
+    box-shadow:0 0 0 2px var(--bg),0 0 14px rgba(34,197,94,.75);animation:sb-pulsa 1.6s ease-in-out infinite}
+  @keyframes sb-pulsa{0%,100%{transform:rotate(4deg) scale(1);box-shadow:0 0 0 2px var(--bg),0 0 8px rgba(34,197,94,.45)}
+    50%{transform:rotate(4deg) scale(1.1);box-shadow:0 0 0 2px var(--bg),0 0 20px rgba(34,197,94,.95)}}
+  @media (prefers-reduced-motion: reduce){.sb-risparmio{animation:none}}
+  /* il cassetto del Profilo col logo (4 dic 2026, voce 6 della prova) */
+  /* (Andrea, 4 dic 21:46: «tutto il cassetto nero con il logo dentro»):
+     il cassetto intero ha il vestito del tasto $₿aratto, coi due temi */
+  #accViaEuroValuta{background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
+    box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 14px rgba(247,147,26,.28)}
+  #accViaEuroValuta>.acc-h{color:#fff}
+  #accViaEuroValuta>.acc-h .fr{color:rgba(255,255,255,.7);margin-left:10px}
+  #accViaEuroValuta .acc-b{color:var(--ink);background:var(--card)}
+  .acc-h .sb-pill{display:inline-flex;align-items:center}
+  /* (Andrea, 21:54) il logo piu' grosso, «Paga in euro» a destra vicino alla freccina */
+  .acc-h .sb-pill .logo-sb{font-size:27px}
+  .acc-h .sb-dopo{margin-left:auto;color:#fff}
   .via-euro-cifra{font-size:40px;font-weight:900;text-align:center;margin:8px 0 2px;color:var(--ink)}
   .via-euro-sotto{font-size:13px;font-weight:600;color:var(--muted);text-align:center;margin:0 0 14px}
   .via-euro-metodi{display:flex;gap:10px;margin:0 0 14px}
@@ -14089,6 +14112,7 @@
   .pe-ogg small{color:var(--muted);font-weight:600;font-size:13px}
   .pe .logo-sb{color:var(--ink);font-size:18px}
   .ord-verbo .logo-sb{color:var(--ink);font-size:15px}
+  #viaEuroTit .logo-sb{color:var(--ink);font-size:24px}
   .pe-passi{list-style:none;padding:0;margin:0 0 6px}
   .pe-passi li{display:flex;gap:12px;padding:0 0 16px;position:relative}
   .pe-passi li:not(:last-child)::before{content:'';position:absolute;left:13px;top:30px;bottom:2px;width:2px;background:var(--line)}
@@ -19382,7 +19406,7 @@ document.getElementById('cartello')?.remove();</script>
            chi la porta la vede e il P2P in franchi pure
            (`renderViaEuroValutaProfilo`) -->
       <div class="acc" id="accViaEuroValuta" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accViaEuroValuta')"><span class="em">💱</span>Paga senza sats<span class="fr">▾</span></button>
+        <button class="acc-h" onclick="toggleAcc('accViaEuroValuta')"><span class="sb-pill"><span class="logo-sb">$<span class="b">B</span>aratto</span></span><span class="sb-dopo" id="accViaEuroDopo">Paga in euro</span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="viaEuroValutaBlocco"></div></div>
       </div>
 
@@ -20074,7 +20098,7 @@ document.getElementById('cartello')?.remove();</script>
        Il prezzo in euro, tutto compreso, e «Continua». Lo apre apriViaEuro. -->
   <div class="sheet" id="viaEuroSheet" role="dialog" aria-modal="true" aria-labelledby="viaEuroTit">
     <div class="grab"></div>
-    <h3 id="viaEuroTit">Non hai sats?</h3>
+    <h3 id="viaEuroTit"><span class="logo-sb">$<span class="b">B</span>aratto</span></h3>
     <div id="viaEuroCorpo"></div>
   </div>
 
@@ -37704,6 +37728,8 @@ function apriAcquisto(l, dopoComunita){
      chiave vince — quindi `tipo` valeva '' e lo stepper moriva sulla
      sua prima guardia mentre il carrello non arrivava alla cassa. Il
      parse non lo prende (chiavi doppie sono JS lecito): c'e' la prova. */
+  /* ogni cassa nuova riparte dalla scelta di serie di $₿aratto (4 dic 2026) */
+  if (typeof viaEuroScelgoEuro !== 'undefined') viaEuroScelgoEuro = null;
   acqDati = {tipo:'mono', annuncioId:l.id, qta:qtaScelta,
              offertaId: offertaAccettataPer(l.id, true)?.id || 0,
              preventivo:null, via:'', punto:'', puntoBarattolo:'',
@@ -39547,7 +39573,9 @@ function renderAcquisto(){
   const barraDa = barreCattura(box);
   box.innerHTML = `${articoli}${rigaPremioOmaggio(primo && primo.negozio)}${accQta}${cassettoScelteAcquisto(d)}${fila}${tornaCarrello}${vie}${note}${cassettoDomandeAcquisto(d)}${cassettoNota}${cassettoCodice}
     <div class="section-label conto-tit">Il conto${toggleValuta()}</div>
-    <div class="ctrl-conto">${conto}</div>
+    <div class="ctrl-conto">${(viaOk && d.tipo==='mono' && !st.chiuso
+      && typeof viaEuroContoEuro==='function'
+      && viaEuroContoEuro(tot, sped, viaOk && !sped && (d.via==='casa' || d.via==='punto'))) || conto}</div>
     <div class="ctrl-fondo">${nwc}
       ${/* A CONTO CHIUSO «PAGA» E' SPENTO, e come nello scheletro
             NON porta l'id acqCompra: quello e' il bottone che paga. */
@@ -40481,9 +40509,24 @@ function ctaAcquisto(){
   /* le domande del venditore (6 nov 2026): le obbligatorie prima di
      pagare, col fuoco sul campo che manca — il server ripete il no */
   if (mancanoRisposte(d)) return;
+  /* il giro a vuoto di `cassaPronta`: le guardie sono passate, non si paga */
+  if (cassaSoloGuardie) { cassaSoloGuardie = 'ok'; return; }
   /* (la via on-chain non esce piu' di qui: dal 27 ott 2026 ⚡ o ⛓️ si
      sceglie DENTRO il foglio del pagamento, `payPassaA`) */
   if (d.tipo==='set') startBuySet(); else startBuy();
+}
+/* LE GUARDIE DELLA CASSA ANCHE PER «$₿ARATTO» (4 dic 2026, prova dal vivo):
+   il tasto della cassa le saltava — prendeva l'ordine P2P di chi vende i
+   sats e solo DOPO il server rifiutava l'ordine senza punto di ritiro.
+   Ora passa dalle STESSE guardie di «Paga», un giro di `ctaAcquisto` che
+   si ferma prima di pagare: una copia delle guardie divergerebbe al primo
+   ritocco. Vero = si puo' pagare; falso = una guardia ha gia' aperto il
+   cassetto giusto e detto cosa manca. */
+let cassaSoloGuardie = false;
+function cassaPronta(){
+  cassaSoloGuardie = true;
+  try { ctaAcquisto(); return cassaSoloGuardie === 'ok'; }
+  finally { cassaSoloGuardie = false; }
 }
 /* ---------------- la pagina del pacco (ago 2026) ----------------
    Per gli utenti si chiama CARRELLO (ago 2026, decisione di Andrea):
@@ -46709,7 +46752,12 @@ function openOrder(id){
   const pagEuro = (o.role==='buyer' && !['creato','annullato'].includes(s)
                    && typeof viaEuroPagatoOrdine==='function')
     /* (4 dic 2026) ...anche on-chain: lo scambio sbloccato che l'ha saldato */
-    ? (viaEuroPagatoOrdine(o.id) || (typeof viaEuroPagatoOc === 'function' ? viaEuroPagatoOc(o) : null)) : null;
+    ? (viaEuroPagatoOrdine(o.id) || (typeof viaEuroPagatoOc === 'function' ? viaEuroPagatoOc(o) : null)
+       /* (4 dic 2026, prova dal vivo: Top34 leggeva «Ho ricevuto l'oggetto —
+          libera i sats») l'ordine e' gia' pagato, quindi lo scambio legato
+          ha gia' dato i sats anche se questo telefono non ha ancora visto
+          il «concluso»: basta che non sia caduto */
+       || (typeof viaEuroLegatoOrdine === 'function' ? viaEuroLegatoOrdine(o.id) : null)) : null;
   const passoDeposito = pagEuro ? {
     t: 'Hai pagato ' + esc(String(pagEuro.euro)) + ' ' + viaEuroSegno(pagEuro) + ' con ' + viaEuroLogo(),
     d: 'I soldi restano fermi finché non dici che è tutto ok',
@@ -91528,6 +91576,10 @@ function renderViaEuroValutaProfilo(){
   acc.style.display = si ? '' : 'none';
   if (typeof aggiornaGruppiProfilo === 'function') aggiornaGruppiProfilo();
   if (!si) return;
+  /* accanto al logo la valuta di adesso (4 dic 2026, Andrea): «Paga in
+     euro», o «Paga in franchi» per chi e' in Svizzera */
+  const dopo = el('accViaEuroDopo');
+  if (dopo) dopo.textContent = viaEuroValuta() === 'CHF' ? 'Paga in franchi' : 'Paga in euro';
   const scelta = viaEuroValutaScelta();
   const tasto = (v, nome) => '<button type="button" class="btn ' + (scelta === v ? 'orange' : 'ghost')
     + '" onclick="sceltaViaEuroValuta(\'' + v + '\')">' + nome + '</button>';
@@ -91725,6 +91777,22 @@ function viaEuroOrdiniPrendibili(){
     return !(filtro > 0) || !!(v && v.ok === true);
   });
 }
+/* I MIEI CHE CONTANO (4 dic 2026, prova dal vivo): si salta un ordine del
+   libro se ci sto gia' dentro, non se ci sono stato. Uno scambio finito
+   male (annullato, rifiutato, scaduto) lascia la riga col suo id, e
+   l'ordine tornato nel libro con lo STESSO id spariva per sempre da
+   $₿aratto su quel telefono. PURA. */
+function viaEuroMieiVivi(tutti){
+  const out = {};
+  if (!tutti || typeof tutti !== 'object') return out;
+  for (const k of Object.keys(tutti)) {
+    const p = tutti[k];
+    if (!p) continue;
+    if (!p.mio && (P2P_FINALI.indexOf(p.stato) >= 0 || VIA_EURO_CADUTI.indexOf(p.stato) >= 0)) continue;
+    out[k] = p;
+  }
+  return out;
+}
 /* l'offerta di adesso per un ordine da `sats`, col libro che c'e' */
 function viaEuroOfferta(sats){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
@@ -91744,7 +91812,7 @@ function viaEuroOfferta(sats){
   /* PRIMA LIGHTNING, POI ON-CHAIN (27 nov 2026, cantiere via-euro-onchain):
      un ordine Lightning salda il deposito subito, l'on-chain aspetta una
      conferma; se nel libro c'e' solo l'on-chain, va quello */
-  const o = (lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats, perSat, fee, ordiniP2P(), viaEuroNonHo,
+  const o = (lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats, perSat, fee, viaEuroMieiVivi(ordiniP2P()), viaEuroNonHo,
                           valuta, valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI,
                           typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
                           viaEuroSconto(), viaEuroPriorita) : null)
@@ -91807,7 +91875,54 @@ function viaEuroTasto(sats, dove){
    sotto i metodi dell'ordine trovato. Senza un match vero niente
    interruttore: la cassa e' quella di ieri. La scelta resta finche' l'app
    e' aperta. */
-let viaEuroScelgoEuro = false;
+/* (4 dic 2026, decisione di Andrea sulla card dopo la prova dal vivo) null =
+   chi compra non ha ancora toccato l'interruttore: parte su EURO chi non ha
+   un wallet (ne' NWC ne' Lightning address), su sats chi ce l'ha
+   (`viaEuroEuroDiSerie`). Ogni cassa nuova riparte da null. */
+let viaEuroScelgoEuro = null;
+function viaEuroEuroDiSerie(){
+  const nwc = typeof walletNwcPaga === 'function' && !!walletNwcPaga();
+  const ln = typeof myLnAddress === 'string' && !!myLnAddress;
+  return !(nwc || ln);
+}
+/* PURA: in euro questa cassa e' ora? La scelta toccata vince */
+function viaEuroInEuro(){
+  if (viaEuroScelgoEuro === true || viaEuroScelgoEuro === false) return viaEuroScelgoEuro;
+  return typeof viaEuroEuroDiSerie === 'function' ? viaEuroEuroDiSerie() : false;
+}
+/* PURA: gli euro (o franchi) interi che si risparmiano pagando con
+   $₿aratto invece che coi sats, o 0. `prezzo` e' il totale della cassa
+   nella valuta dell'offerta. Sotto un euro non si dice (Andrea, 4 dic) */
+function viaEuroRisparmio(prezzo, offerta){
+  const p = Number(prezzo), e = Number(offerta && offerta.euro);
+  if (!(p > 0) || !(e > 0)) return 0;
+  const r = Math.floor(p - e + 1e-9);
+  return r >= 1 ? r : 0;
+}
+/* IL CONTO IN EURO DELLA CASSA (4 dic 2026, Andrea dalla prova dal vivo:
+   il conto diceva 10 € e il tasto 12 €): quando si paga con $₿aratto il
+   conto dice la stessa cifra del tasto, riga per riga — Prezzo, Cambio
+   (solo se c'e': con lo Sbaratto gratis tutto offerto sparisce),
+   Spedizione, Totale. '' = resta il conto di sempre. */
+function viaEuroContoEuro(tot, sped, gratis){
+  if (!(tot > 0) || typeof viaEuroInEuro !== 'function' || !viaEuroInEuro()) return '';
+  if (typeof viaEuroTasto === 'function' && !viaEuroTasto(tot, 'cassa')) return '';
+  const o = viaEuroOfferta(tot);
+  if (!o) return '';
+  const per = viaEuroPerSat(o.fiat || 'EUR');
+  if (!(per > 0)) return '';
+  const unit = o.fiat === 'CHF' ? 'CHF' : '€';
+  const c = x => fmtEur(Math.max(0, x)) + '<span class="unit eur">' + unit + '</span>';
+  const r = (t, v, cls) => '<div class="ctrl-riga' + (cls ? ' ' + cls : '') + '"><span>' + t
+    + '</span><span class="mono">' + v + '</span></div>';
+  const spedE = Math.max(0, Number(sped) || 0) * per;
+  const prezzo = Math.max(0, tot * per - spedE);
+  const cambio = o.euro - tot * per;
+  return r('Prezzo', c(prezzo))
+    + (cambio >= 0.005 ? r('Cambio', c(cambio)) : '')
+    + r('Spedizione', gratis ? '<span class="via-gratis">gratuita</span>' : c(spedE))
+    + '<div class="ctrl-chiusa">' + r('Totale da pagare', c(o.euro), 'tot') + '</div>';
+}
 function viaEuroLogo(){
   return '<span class="logo-sb">$<span class="b">B</span>aratto</span>';
 }
@@ -91818,13 +91933,21 @@ function viaEuroAccanto(paga, sats){
   if (!o) return paga;
   const chf = o.fiat === 'CHF';
   const segno = chf ? 'CHF' : '€';
-  const euro = viaEuroScelgoEuro;
+  const euro = typeof viaEuroInEuro === 'function' ? viaEuroInEuro() : !!viaEuroScelgoEuro;
   const nomi = (o.metodi || []).map(m => esc(VIA_EURO_NOMI[m] || m));
+  /* L'ETICHETTA DEL RISPARMIO (4 dic 2026, Andrea: «un'etichetta
+     lampeggiante che esce fuori»): sul tab euro quando si e' in sats e
+     $₿aratto costa almeno un euro in meno del prezzo in sats */
+  const per = typeof viaEuroPerSat === 'function' ? viaEuroPerSat(o.fiat || 'EUR') : 0;
+  const risp = (!euro && per > 0 && typeof viaEuroRisparmio === 'function')
+    ? viaEuroRisparmio(sats * per, o) : 0;
+  const etichetta = risp > 0
+    ? '<span class="sb-risparmio" aria-hidden="true">Risparmi ' + risp + ' ' + segno + '</span>' : '';
   return '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
     + '<button type="button" role="tab" aria-selected="' + !euro + '" class="' + (euro ? '' : 'on')
     + '" onclick="viaEuroScegli(false)">⚡ Paghi in sats</button>'
     + '<button type="button" role="tab" aria-selected="' + euro + '" class="' + (euro ? 'on' : '')
-    + '" onclick="viaEuroScegli(true)">' + (chf ? 'Paghi in franchi' : '€ Paghi in euro') + '</button></div>'
+    + '" onclick="viaEuroScegli(true)">' + (chf ? 'Paghi in franchi' : '€ Paghi in euro') + etichetta + '</button></div>'
     + (euro
       ? '<button type="button" class="btn-sbaratto" onclick="apriViaEuro(\'cassa\')" aria-label="Sbaratto, paghi '
         + o.euro + ' ' + segno + '"><span class="stella" aria-hidden="true"></span>' + viaEuroLogo()
@@ -91865,6 +91988,11 @@ async function apriViaEuro(dove){
   /* il match e' sparito fra il disegno e il tocco: il tasto si spegne
      (26 nov 2026: niente piu' richiesta a chi vende a cifra fissa) */
   if (!o) { payViaEuroVista(0); if (acqDati && cassaAccesaViaEuro()) renderAcquisto(); return; }
+  /* DALLA CASSA, LE GUARDIE DI «PAGA» PRIMA DI TUTTO (4 dic 2026, prova
+     dal vivo): senza consegna, punto o indirizzo il server rifiuterebbe
+     l'ordine DOPO la presa P2P. Dal foglio del QR non serve: il QR esiste
+     solo se `ctaAcquisto` le ha gia' passate. */
+  if (dove !== 'qr' && acqDati && !cassaPronta()) return;
   /* dal foglio del QR: il foglio della fattura si chiude (il suo ordine
      da 15 minuti lo sostituisce il server col deposito lungo) */
   if (dove === 'qr') closeSheet();
@@ -91877,7 +92005,9 @@ async function apriViaEuro(dove){
 function renderViaEuro(){
   const box = el('viaEuroCorpo');
   const tit = el('viaEuroTit');
-  if (tit) tit.textContent = 'Non hai sats?';
+  /* IL TITOLO E' IL LOGO (4 dic 2026, Andrea dalla prova dal vivo: il
+     foglio si chiama $₿aratto, non «Non hai sats?») */
+  if (tit) tit.innerHTML = viaEuroLogo();
   viaEuroSeguo = '';
   const o = viaEuroOfferta(viaEuroSats);
   if (!box) return;
@@ -92068,9 +92198,35 @@ function renderViaEuroPasso(){
      sua pagina, e il foglio non gira a vuoto */
   if (passo === 'attesa' && o && o.stato === 'attesa_mia_fattura'
       && (viaEuroInCorso[o.id] || {}).fallito) passo = 'pagina';
-  const orma = passo + ':' + (o ? o.stato : '') + ':' + (o && recapitoEuroArrivatoP2P(o) ? 1 : 0);
+  const nOrdine = o && o.viaEuro ? Number(o.viaEuro.ordine) || 0 : 0;
+  const orma = passo + ':' + (o ? o.stato : '') + ':' + (o && recapitoEuroArrivatoP2P(o) ? 1 : 0)
+    + ':' + (nOrdine > 0 ? 1 : 0);
   if (!box || orma === viaEuroOrma) return;
   viaEuroOrma = orma;
+  /* LA PRESA NON E' ANDATA (4 dic 2026, prova dal vivo: l'ordine l'aveva
+     appena preso un altro, e il foglio portava alla pagina dello scambio
+     «Ordine non preso»): niente ordine, niente pagato. Il foglio si chiude,
+     si resta in cassa, e il tasto si ridisegna col libro di adesso. Le
+     parole sono quelle della pagina A per lo scambio caduto. */
+  if (o && o.viaEuro && !(nOrdine > 0) && VIA_EURO_CADUTI.indexOf(o.stato) >= 0) {
+    viaEuroSeguo = '';
+    chiudiFoglioP2P('viaEuroSheet');
+    toast(viaEuroDi(o, 'Il pagamento in euro non è partito') + ': non hai pagato niente', 6000);
+    viaEuroDopoLibro();
+    return;
+  }
+  /* L'ORDINE C'E': SI VA ALLA SUA PAGINA (4 dic 2026, Andrea dalla prova:
+     il foglio restava su «Ordine preso», «dovrebbe mostrare la pagina con
+     tutti i vari passaggi»). Appena il server ha fatto l'ordine del
+     mercatino, il foglio lascia il posto alla pagina A coi tre passi, che
+     segue lo scambio da sola. Il foglio resta solo per il secondo fra
+     «Continua» e l'ordine. */
+  if (nOrdine > 0 && (passo === 'attesa' || passo === 'paga' || passo === 'controllo')) {
+    viaEuroSeguo = '';
+    chiudiFoglioP2P('viaEuroSheet');
+    loadOrders().then(() => { if (orders.find(x => x.id === nOrdine)) openOrder(nOrdine); }).catch(() => {});
+    return;
+  }
   if (passo === 'fine' || passo === 'pagina') {
     viaEuroSeguo = '';
     chiudiFoglioP2P('viaEuroSheet');
@@ -92178,6 +92334,20 @@ function viaEuroPagatoOrdine(id){
     const p = tutti[k];
     if (p && p.viaEuro && p.lato === 'compro' && Number(p.viaEuro.ordine) === n
         && (p.stato === 'concluso' || p.stato === 'rilasciato')) return p;
+  }
+  return null;
+}
+/* lo scambio in euro legato all'ordine `id`, purche' non caduto, o null.
+   Vale SOLO su un ordine gia' pagato (chi chiama lo sa): li' un legame
+   vivo vuol dire che i sats sono arrivati (4 dic 2026). PURA sui locali. */
+function viaEuroLegatoOrdine(id){
+  const n = Number(id) || 0;
+  if (!(n > 0)) return null;
+  const tutti = ordiniP2P();
+  for (const k in tutti) {
+    const p = tutti[k];
+    if (p && p.viaEuro && p.lato === 'compro' && Number(p.viaEuro.ordine) === n
+        && VIA_EURO_CADUTI.indexOf(p.stato) < 0) return p;
   }
   return null;
 }
@@ -93090,7 +93260,7 @@ async function viaEuroStato(){
 function renderViaEuroChiedi(fissi){
   const box = el('viaEuroCorpo'), tit = el('viaEuroTit');
   if (!box) return;
-  if (tit) tit.textContent = 'Non hai sats?';
+  if (tit) tit.innerHTML = viaEuroLogo();
   const c = fissi[0];
   const prezzo = viaEuroSats * eurPerSat;
   box.innerHTML = '<div class="via-euro-cifra">' + c.euro + ' €</div>'
@@ -102187,6 +102357,13 @@ function avanzaOrdineP2P(ordine, azione, payload){
          l'ha gia' annullata. Sull'ANNULLATO resta — li' e' la ricevuta
          che tiene la riga (vedi p2pRitirato) e nessun bottone la apre. */
       if (nuovo === 'pubblicato') delete o.hold;
+      /* L'INTERVALLO TORNA INTERO (4 dic 2026, prova dal vivo: un 10–20 €
+         preso per 13 e lasciato cadere tornava «Di nuovo nel libro» a 13):
+         la presa l'aveva fatto collassare, i due capi si ricordano */
+      if (nuovo === 'pubblicato' && o.fasciaMax > o.fasciaMin && o.fasciaMin > 0) {
+        o.euro = o.fasciaMin;
+        o.euroMax = o.fasciaMax;
+      }
     } else if (nuovo !== 'pubblicato' && nuovo !== 'annullato') delete o.giroMorto;
     /* L'ORDINE E' STATO PRESO (24 set 2026): la riga se lo scrive
        entrando nel giro aperto o in uno scambio attivo, e lo perde
@@ -127653,6 +127830,11 @@ async function salvaPausaP2P(bottone){
     }
     p2pMiaPausa = d;
     p2pPausaErrore = '';
+    /* (4 dic 2026, prova dal vivo) pausa tolta o non attiva adesso: il
+       segno «⏸ In pausa fino…» sulle MIE card se ne va subito, come con
+       «Togli la pausa» — prima restava fino alla fotografia dopo */
+    if (!(d && d.fino > 0))
+      Object.keys(p2pPause).forEach(id => { if (ordineTuoP2P(id)) delete p2pPause[id]; });
     chiudiFoglioP2P('p2pPausaSheet');
     toast(d && d.fino > 0 ? 'Pausa salvata: i tuoi ordini sono in pausa ⏸'
           : (d && ((d.fasce || []).length || d.una_fino > 0)) ? 'Pausa salvata ⏸' : 'Pausa tolta: i tuoi ordini si possono prendere');
