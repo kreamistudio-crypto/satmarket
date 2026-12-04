@@ -172632,6 +172632,99 @@ console.log(JSON.stringify(out));
           "initialization»)", True, "const giorni = 45;" in corpo)
 
 
+def prove_versato_p2p():
+    """IL CASSETTO «IL TUO DEPOSITO» DELLO SCAMBIO ON-CHAIN (4 dic 2026,
+    cantiere versato-p2p; un venditore P2P: «Sarebbe ottimo qui avere una
+    dicitura con quanto versato inizialmente»; Andrea: «mettilo dentro un
+    cassetto»). I pezzi VERI del telefono in node: a chi ha depositato
+    il versato (il piu' grande fra visti, confermati e monete ferme), il
+    di piu' con la frase del ritorno, il di meno coperto dal margine o
+    ancora da mandare, l'attesa della conferma, il link a mempool; a chi
+    riceve e al moderatore niente; e il filo nella scheda."""
+    print("\n[il cassetto «Il tuo deposito» dello scambio on-chain]")
+    import json as _js, shutil, subprocess, tempfile
+    node = shutil.which("node")
+    if not node:
+        salta("il banco del versato on-chain", "node non c'e'")
+        return
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    banco = "\n".join([
+        "let p2pDettCassetti = {};",
+        _fn_js(mini, "function cassettoDettP2P(chiave, titolo, valore, dentro){"),
+        _fn_js(mini, "function versatoOnchainP2P(o){"),
+    ]) + r"""
+const fmt = n => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const onchainRete = () => ({esplora: 'https://mempool.space'});
+const nudo = h => String(h).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+const righe = h => [...h.matchAll(/<div class="ctrl-riga[^"]*"><span>(.*?)<\/span><span class="mono">(.*?)<\/span><\/div>/g)]
+  .map(m => nudo(m[1]) + ' | ' + nudo(m[2]));
+const nota = h => { const m = h.match(/<div class="versato-nota">(.*?)<\/div>/); return m ? m[1] : ''; };
+const P = x => Object.assign({id: 7, ruolo: 'compratore', stato: 'depositato', importo_sats: 358465,
+  ammanco_ok_sats: 810, visti_sats: 500000, ricevuti_sats: 500000, utxo: [{txid: 'aa', vout: 0, value: 500000}],
+  indirizzo: {indirizzo: 'bc1qdue'}, esploratore: 'https://mempool.space'}, x || {});
+const vedi = h => ({righe: righe(h), nota: nota(h),
+  titolo: nudo((h.match(/<summary>(.*?)<\/summary>/) || ['', ''])[1]),
+  aperto: /<details[^>]* open/.test(h), link: (h.match(/href="([^"]*)"/) || ['', ''])[1]});
+const out = {};
+out.piu = vedi(versatoOnchainP2P(P()));
+out.attesa = vedi(versatoOnchainP2P(P({stato: 'preso', ricevuti_sats: 0, utxo: []})));
+out.coperto = vedi(versatoOnchainP2P(P({visti_sats: 358406, ricevuti_sats: 358406, utxo: []})));
+out.manca = vedi(versatoOnchainP2P(P({stato: 'preso', visti_sats: 300000, ricevuti_sats: 0, utxo: []})));
+out.giusto = vedi(versatoOnchainP2P(P({visti_sats: 358465, ricevuti_sats: 358465, utxo: []})));
+/* chiuso: la ronda ha visto l'indirizzo vuoto, restano le monete ferme */
+out.chiuso = vedi(versatoOnchainP2P(P({stato: 'rilasciato', visti_sats: 0, ricevuti_sats: 0})));
+out.altri = [versatoOnchainP2P(P({ruolo: 'venditore'})), versatoOnchainP2P(P({ruolo: 'moderatore'})),
+  versatoOnchainP2P(P({visti_sats: 0, ricevuti_sats: 0, utxo: []})), versatoOnchainP2P(null)];
+p2pDettCassetti.versato = true;
+out.ricorda = vedi(versatoOnchainP2P(P())).aperto;
+process.stdout.write(JSON.stringify(out));
+"""
+    d = tempfile.mkdtemp()
+    try:
+        fn = os.path.join(d, "versato.js")
+        with open(fn, "w", encoding="utf-8") as fh:
+            fh.write(banco)
+        r = subprocess.run([node, fn], capture_output=True, encoding="utf-8", timeout=60)
+        prova("il banco del versato on-chain gira in node", "", (r.stderr or "")[-700:])
+        o = _js.loads(r.stdout) if r.stdout.strip() else None
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+    if o:
+        prova("versato di piu': il cassetto CHIUSO «Il tuo deposito» col versato, le due "
+              "righe, la frase del ritorno e il link all'indirizzo su mempool",
+              {"righe": ["Hai versato | 500.000 sats", "In più del dovuto | +141.535 sats"],
+               "nota": "Ti tornano sul tuo wallet quando lo scambio si chiude, insieme al "
+                       "margine per la rete non usato.",
+               "titolo": "Il tuo deposito500.000 sats›", "aperto": False,
+               "link": "https://mempool.space/address/bc1qdue"}, o["piu"])
+        prova("visto e non confermato: «⏳ aspetta la conferma» accanto al versato",
+              ["Hai versato⏳ aspetta la conferma | 500.000 sats", "In più del dovuto | +141.535 sats"],
+              o["attesa"]["righe"])
+        prova("qualche sats in meno dentro l'ammanco tollerato: li copre il margine",
+              (["Hai versato | 358.406 sats", "In meno del chiesto | −59 sats"],
+               "Li copre il margine per la rete: non devi mandare altro."),
+              (o["coperto"]["righe"], o["coperto"]["nota"]))
+        prova("...oltre l'ammanco tollerato: quanti ne mancano perche' il deposito valga",
+              (["Hai versato⏳ aspetta la conferma | 300.000 sats", "In meno del chiesto | −58.465 sats"],
+               "Ne mancano 57.655 perché il deposito valga."),
+              (o["manca"]["righe"], o["manca"]["nota"]))
+        prova("versato giusto: solo la riga del versato, senza frase",
+              (["Hai versato | 358.465 sats"], ""), (o["giusto"]["righe"], o["giusto"]["nota"]))
+        prova("a scambio chiuso (indirizzo vuoto per la ronda) il versato dalle monete "
+              "ferme, e la frase al passato",
+              (["Hai versato | 500.000 sats", "In più del dovuto | +141.535 sats"],
+               "Sono tornati sul tuo wallet quando lo scambio si è chiuso."),
+              (o["chiuso"]["righe"], o["chiuso"]["nota"]))
+        prova("a chi riceve, al moderatore, senza versato e senza scambio: niente",
+              ["", "", "", ""], o["altri"])
+        prova("aperto a mano resta aperto al ridisegno (lo stesso ricordo dei cassetti)",
+              True, o["ricorda"])
+    prova("il cassetto sta nella scheda dello scambio on-chain, sotto il conto",
+          True, "contoOnchainP2P(o) + '</div>')\n    /* il cassetto «Il tuo deposito»"
+          in mini and "versatoOnchainP2P(o) : '')\n    + '<!--scheda:passi-->'" in mini)
+
+
 def prove_p2p_onchain_commissione():
     """LA COMMISSIONE DEL P2P ON-CHAIN, DAL LATO DEL TELEFONO (16 nov 2026,
     cantiere p2p-onchain-commissione, Andrea: «Deve essere uguale, come
@@ -237591,6 +237684,7 @@ def main():
     prove_icone_valute_filtro,
     prove_dettaglio_cassetti,
     prove_p2p_onchain_commissione,
+    prove_versato_p2p,
     prove_tasti_rete_foglio,
     prove_ritocchi_sera_p2p,
     prove_p2p_onchain_valute,

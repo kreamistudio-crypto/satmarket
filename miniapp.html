@@ -7580,6 +7580,14 @@
   .p2p-cass-dentro{padding:0 14px 14px}
   .p2p-cass-dentro > :first-child{margin-top:0}
   .p2p-cass-dentro > :last-child{margin-bottom:0}
+  /* il cassetto «Il tuo deposito» dello scambio on-chain (4 dic 2026,
+     cantiere versato-p2p): le righe del conto senza il riquadro */
+  .versato-conto.ctrl-conto{background:none;border:0;border-radius:0;padding:0;margin:0}
+  .versato-conto .ctrl-riga.versato-piu .mono{color:var(--trust);font-weight:800}
+  .versato-conto .ctrl-riga.versato-manca .mono{color:var(--rosso-p2p-testo);font-weight:800}
+  .versato-attesa{font-size:12px;font-weight:700;color:var(--muted);margin-left:6px}
+  .versato-nota{font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.4;margin:2px 0 8px}
+  .versato-mp{display:inline-block;font-size:13px;font-weight:800;color:var(--ink-soft);text-decoration:none;margin-top:4px}
   .p2p-oc-come{font-size:13px;color:var(--muted);font-weight:600;line-height:1.5}
   /* IL PERCORSO BARATTOZON (23 set 2026): la testata dice il passo,
      ogni tappa porta il suo numero in un tondo che si spegne in
@@ -86472,6 +86480,9 @@ function schedaOnchainP2P(o){
       ? contoAttesaP2P(Object.assign({}, o, {euro: Number(o.euro_min), euroMax: Number(o.euro)}),
                        FRASE_INTERVALLO_DOPO_PRESA)
       : '<div class="p2p-ord lato-' + (vendo ? 'vendo' : 'compro') + '">' + contoOnchainP2P(o) + '</div>')
+    /* il cassetto «Il tuo deposito», solo a chi ha messo i sats (4 dic
+       2026, cantiere versato-p2p): vedi `versatoOnchainP2P` */
+    + (typeof versatoOnchainP2P === 'function' ? versatoOnchainP2P(o) : '')
     + '<!--scheda:passi-->'
     + '<div class="p2p-passi"><div class="steps">'
     + ps.passi.map((p, i) => {
@@ -87179,6 +87190,60 @@ function passiOnchainP2P(o){
 function sogliaDepositoOnchainP2P(o){
   const chiesto = Number(o && o.importo_sats) || 0;
   return Math.max(1, chiesto - (Number(o && o.ammanco_ok_sats) || 0));
+}
+/* QUANTO HAI VERSATO DAVVERO (4 dic 2026, cantiere versato-p2p; un
+   venditore P2P via Andrea: «Sarebbe ottimo qui avere una dicitura con
+   quanto versato inizialmente. Io ne approfitto e verso molto di più, ma
+   non riesco a tenere traccia così [...] Sarebbe più Pro»; Andrea sulla
+   bozza: «Sì, ma mettilo dentro un cassetto però perché ci sono troppi
+   numeri in questa pagina»). Il conto dice quanto DEPOSITARE; chi versa
+   di più (o arriva qualche sats in meno da uno swap) seguiva la
+   differenza dalla finestra dello swap e da mempool. Il server la sa gia':
+   la ronda scrive `visti_sats` (tutte le monete dell'indirizzo, anche non
+   confermate) e `ricevuti_sats` (le confermate), e `utxo` resta fermo da
+   quando c'e' una proposta (dopo l'uscita la ronda vede l'indirizzo
+   vuoto, ma su uno scambio chiuso non riscrive piu'). Il versato e' il
+   piu' grande dei tre. L'ECCEDENZA NON SI PERDE: all'uscita verso chi
+   compra il prezzo e la quota sono esatti e il resto torna al wallet di
+   rimborso di chi ha depositato (`_onchain_psbt_giudica`), col margine
+   per la rete non usato; al rimborso torna tutto. Un cassetto CHIUSO
+   (`cassettoDettP2P`) sotto il conto, solo a chi ha depositato, con un
+   versato > 0. Il link a mempool qui torna alle parti (il 30 ott era
+   rimasto al solo moderatore): sta dentro il cassetto, ed e' quello che
+   l'utente apriva a mano. Ritorna '' se non c'e' niente da dire. */
+function versatoOnchainP2P(o){
+  if (!o || o.ruolo !== 'compratore' || typeof cassettoDettP2P !== 'function') return '';
+  const inUtxo = (Array.isArray(o.utxo) ? o.utxo : []).reduce((t, u) => t + (Number(u && u.value) || 0), 0);
+  const visti = Number(o.visti_sats) || 0, conf = Number(o.ricevuti_sats) || 0;
+  const versato = Math.max(visti, conf, inUtxo);
+  if (!(versato > 0)) return '';
+  const chiesto = Number(o.importo_sats) || 0;
+  const attesa = visti > conf && conf < versato;
+  const sats = (n, segno) => '<span class="num">' + (segno || '') + fmt(n) + '<span class="unita-sats"> sats</span></span>';
+  const r = (t, v, cls) => '<div class="ctrl-riga' + (cls ? ' ' + cls : '') + '"><span>' + t
+    + '</span><span class="mono">' + v + '</span></div>';
+  let righe = r('Hai versato' + (attesa ? '<span class="versato-attesa">⏳ aspetta la conferma</span>' : ''), sats(versato));
+  let nota = '';
+  if (chiesto > 0 && versato > chiesto) {
+    righe += r('In più del dovuto', sats(versato - chiesto, '+'), 'versato-piu');
+    nota = ['rilasciato', 'rimborsato'].includes(o.stato)
+      ? 'Sono tornati sul tuo wallet quando lo scambio si è chiuso.'
+      : 'Ti tornano sul tuo wallet quando lo scambio si chiude, insieme al margine per la rete non usato.';
+  } else if (chiesto > 0 && versato < chiesto) {
+    const manca = chiesto - versato;
+    righe += r('In meno del chiesto', sats(manca, '−'), 'versato-manca');
+    nota = manca <= (Number(o.ammanco_ok_sats) || 0)
+      ? 'Li copre il margine per la rete: non devi mandare altro.'
+      : 'Ne mancano ' + fmt(manca - (Number(o.ammanco_ok_sats) || 0)) + ' perché il deposito valga.';
+  }
+  const ind = o.indirizzo && o.indirizzo.indirizzo;
+  const espl = o.esploratore || (typeof onchainRete === 'function' ? onchainRete().esplora : '');
+  const link = ind && espl ? '<a class="versato-mp" href="' + esc(espl) + '/address/' + esc(ind)
+    + '" target="_blank" rel="noopener">🔎 Guarda il deposito su mempool ↗</a>' : '';
+  const dentro = '<div class="ctrl-conto conto-p2p versato-conto">' + righe + '</div>'
+    + (nota ? '<div class="versato-nota">' + nota + '</div>' : '') + link;
+  return '<div class="p2p-cassetti versato-cassetti">'
+    + cassettoDettP2P('versato', 'Il tuo deposito', esc(fmt(versato) + ' sats'), dentro) + '</div>';
 }
 /* PURA: la riga dei sats visti e non confermati. Sotto la soglia dice
    quanti ne mancano: «aspetto la conferma» su un deposito corto non

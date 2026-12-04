@@ -1348,3 +1348,9 @@ frase: I distintivi nel Profilo hanno una faccia nuova: in alto le tue medaglie 
 dove: Profilo → Livello e recensioni → 🏅 Distintivi.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · versato-p2p
+frase: Negli scambi P2P on-chain chi mette i sats vede quanto ha versato davvero. Sotto il conto c'è il cassetto «Il tuo deposito»: dentro trovi «Hai versato» e, se hai mandato di più, «In più del dovuto». Quei sats ti tornano sul tuo wallet quando lo scambio si chiude. In fondo c'è il link per guardare il deposito su mempool.
+dove: P2P → I miei scambi → lo scambio on-chain → 💰 Importi.
+leva: nessuna
+pubblico: sì
