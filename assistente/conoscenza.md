@@ -27,6 +27,8 @@ Barattolo in inglese (pronto dal 17 novembre 2026, ma vale solo se nelle REGOLAZ
 
 Le chiavi degli scambi P2P (dal 19 novembre 2026, di nuovo come prima del 17): le ricava il tuo account, uguali ovunque entri con lui — Mini App, sito, app, Telegram Desktop. Uno scambio preso dal sito si porta avanti dalla Mini App e viceversa, senza incollare niente. Le 12 parole del wallet on-chain servono SOLO all'on-chain. Dal 17 al 19 novembre le chiavi nascevano dalle 12 parole: chi ha preso uno scambio in quei giorni lo finisce dal dispositivo dove l'ha preso (resta lì «in pensione» solo per finirlo). Chi entra con Nostr ritrova il profilo entrando con la stessa chiave Nostr. Se lo scambio dice «Le chiavi di questo scambio non sono in questo browser», è di un altro profilo: si finisce da dove è stato preso, o si scrive a @ilbarattolobot se quella memoria è persa.
 
+Il telefono girato in orizzontale (dal 4 dicembre 2026): nella Mini App e nel sito aperto dal telefono, girando il telefono la pagina usa tutta la larghezza dello schermo. La barra in basso è più bassa (icona accanto alla scritta), la riga in cima con la ricerca scorre via insieme alla pagina invece di restare ferma, gli annunci stanno su 3, 4 o 5 colonne a seconda del telefono, l'annuncio mostra la foto a sinistra e i dati a destra, e la pagina «Acquista» mette il conto accanto all'articolo. Le pillole delle categorie, girato, se ne vanno con la riga in cima: per cambiare reparto si torna su. Rimettendo il telefono in verticale torna tutto com'era. Sui tablet e sul computer non cambia niente.
+
 Il bot di Telegram serve a tre cose: aprire Barattolo, mandarti gli avvisi sui tuoi ordini e scambi, e sfogliare le categorie anche senza aprire la Mini App (scrivi /sfoglia). Gli acquisti, le vendite e le trattative si fanno nella Mini App o sul sito.
 
 <!-- pezzo libro-003 | libro -->
@@ -3623,4 +3625,12 @@ pubblico: sì
 frase: Hai vinto un premio «In palio» e non vuoi aspettare? Adesso chi regala può scegliere «⚡ Sats, da soli»: versa i sats a Barattolo quando apre l'estrazione, e a estrazione fatta arrivano da soli sul Lightning address di chi vince. Nessuno deve scrivere a nessuno. Se l'estrazione non si fa, i sats tornano a chi li ha messi.
 dove: scheda del tuo annuncio → 🎁 Apri un'estrazione (o Vendi → 🎁 Mettere in palio) → ultimo passo, «Come arriva il premio a chi vince».
 leva: ESTRAZIONI_PREMIO_SATS
+pubblico: sì
+
+<!-- pezzo novita-223 | novita -->
+## Novità · 2026-12-04 · telefono-di-traverso
+
+frase: Gira il telefono e Barattolo si gira con te: in orizzontale la pagina usa tutto lo schermo, gli annunci stanno su più colonne, la ricerca in cima scorre via e l'annuncio mette la foto accanto al prezzo. Nella Mini App e nel sito, senza fare niente.
+dove: ovunque nell'app, col telefono in orizzontale.
+leva: nessuna
 pubblico: sì

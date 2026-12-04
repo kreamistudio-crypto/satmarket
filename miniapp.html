@@ -15580,6 +15580,108 @@
      (Andrea, 3 dic: «anche nell'ordine Barattozon quella fascia deve
      essere arancione»): l'unico arancio dentro la carta blu */
   .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.p2p-sb-tocca{background:linear-gradient(90deg,#E8850F,#C9690A);color:#FFFFFF}
+  /* ==================== IL TELEFONO DI TRAVERSO (4 dic 2026) ====================
+     Cantiere orizzontale, richiesta di Andrea: «sia la mini app che la
+     web app devono essere ottimizzate anche se giri il telefono». Girato,
+     il telefono e' alto ~320 px (360 di Andrea meno la barra di
+     Telegram) e largo 670-915: sotto i 768 restava la colonna da 520 in
+     mezzo, e a ogni larghezza testata, cerca e barra si prendevano piu'
+     di meta' dell'altezza — 120-150 px per gli annunci (foto PRIMA in
+     CANTIERI, «Il telefono di traverso»).
+     ⚠️ CHI LO VEDE: tre condizioni INSIEME, in ogni blocco.
+     1) `orientation:landscape` — girato;
+     2) `max-height:500px` — basso come un telefono (un tablet girato e'
+        alto 700+ e resta com'era);
+     3) `pointer:coarse` — a dito: il computer col mouse, anche a
+        finestra bassa e larga, resta quello dello SCHERMO LARGO.
+     Niente `fuori-telegram`: vale per la Mini App E per il sito aperto
+     dal telefono, la richiesta era per tutte e due. In verticale non
+     cambia un pixel. SOLO IMPAGINAZIONE: niente JavaScript, testi,
+     passi, bottoni o importi toccati. Sta dopo i blocchi DESKTOP, quindi
+     vince i pari merito senza !important; e prima del VESTITO DEL
+     COLLAUDO e dello SCHERMO LARGO, che chiudono il foglio in
+     quest'ordine (le loro sentinelle lo vogliono). Con lo schermo largo
+     non si incrocia mai: lui chiede il mouse, questo il dito. */
+  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+    /* la pagina e le barre da bordo a bordo, mai la colonna in mezzo */
+    #app,nav,#barraCompra,#barraPacco{max-width:none}
+    #view-dettaglio,#view-vendi,#view-affari,#view-ordine,#view-profilo,
+    #negozioHeader{max-width:none}
+    /* LA TESTATA SCORRE VIA: era appiccicata in cima (e da 768 sotto la
+       barra), coi suoi ~110 px su 320. Le pillole delle categorie le
+       stanno appese (`top:100%`), quindi se ne vanno con lei: il reparto
+       si cambia tornando su, il prezzo di vedere gli annunci. */
+    /* `html:root body header` pesa piu' di `html.istanza-prova header`
+       (la banda del collaudo, qui sotto nel foglio, che con
+       `position:relative` la spingerebbe giu' di 20 o di 80) */
+    html:root body header{position:relative;top:auto}
+    /* la griglia: 3 colonne, 4 da 700, 5 da 900. La fila «Scambi P2P»
+       e la mensola NO: restano le strisce che scorrono di lato, con le
+       card da 150 del telefono sotto i 768 (scoprire-quadrati, 23 nov) e
+       quelle del blocco DESKTOP da 768 — le regole nuove della fila
+       vivono solo li' (prove_p2p_schermi_larghi) */
+    html{--col-trav:3}
+    .grid{grid-template-columns:repeat(var(--col-trav),minmax(0,1fr));gap:12px}
+    /* L'ANNUNCIO: foto a sinistra, alta quanto lo schermo e intera
+       (contain: girato, il quadrato tagliato decapitava gli oggetti in
+       piedi), i dati a destra che scorrono accanto */
+    #detailContent{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+      gap:20px;align-items:start;padding:12px var(--pad) 20px}
+    #detailContent>.detail-foto{position:sticky;top:12px;
+      border-radius:var(--radius);overflow:hidden}
+    .detail-body{padding:0}
+    .detail-photos img,.detail-ph{aspect-ratio:auto;
+      height:calc(100vh / var(--fs-zoom,1) - 100px);
+      height:calc(100dvh / var(--fs-zoom,1) - 100px);object-fit:contain}
+    /* VENDI, PROFILO: le sezioni in due colonne quando ci stanno (la
+       stessa regola dello schermo largo, con carte da 320) */
+    #view-vendi .form,#view-profilo .form{display:grid;
+      grid-template-columns:repeat(auto-fill,minmax(320px,1fr));column-gap:20px;align-items:start}
+    #view-vendi .form>:not(.field),#view-profilo .form>:not(.grp){grid-column:1 / -1}
+    /* LA CASSA («Acquista»): via la colonna da 520, e due colonne di
+       giornale — articolo e consegna a sinistra, il conto a destra —
+       col trucco dello schermo largo (un a-capo forzato davanti al
+       titolo del conto). «Paga» resta appiccicato in fondo alla colonna
+       del conto. SENZA `:has()`, che fuori dallo schermo largo non entra
+       (la regola di «il foglio pieno e la tastiera dell'iPhone": le
+       WebView vecchie dei telefoni): le colonne valgono sempre, anche
+       nei primi istanti senza il conto, quando sono le righe dello
+       scheletro a dividersi in due. */
+    .ctrl-corpo{max-width:none}
+    #acqCorpo{display:block;columns:2;column-gap:32px}
+    #acqCorpo>*{break-inside:avoid}
+    #acqCorpo>.conto-tit{break-before:column;margin-top:0}
+    #view-acquisto .ctrl-fondo{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+    /* I FOGLI DAL BASSO (sotto i 768) da bordo a bordo come la pagina;
+       da 768 restano le finestre centrate del blocco DESKTOP */
+    .sheet{max-width:none}
+    /* il piede di «Pubblica annuncio» piu' basso */
+    .vendi-piede{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+  }
+  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-width:700px){
+    html{--col-trav:4}
+  }
+  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-width:900px){
+    html{--col-trav:5}
+  }
+  /* sotto i 768 (la barra in basso): piu' bassa, icona ACCANTO alla
+     scritta. Il + no: resta com'e', tondo rialzato con la scritta sotto,
+     perche' nel P2P gli si appende la tendina (#navTendina) a misura
+     sua, e lui solo non decide l'altezza della barra */
+  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (max-width:767.98px){
+    #app{padding-bottom:58px}
+    nav{padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
+    nav button{flex-direction:row;justify-content:center;gap:6px;font-size:12px}
+    nav button.sell{flex-direction:column;gap:3px}
+    #barraCompra{padding:6px var(--pad) calc(6px + env(safe-area-inset-bottom))}
+  }
+  /* da 768 (la barra in alto, fissa da 60): sotto la barra 4 px di
+     respiro invece di 16, e la foto dell'annuncio si ferma li' */
+  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-width:768px){
+    #app{padding-top:64px}
+    #detailContent>.detail-foto{top:72px}
+  }
+
   /* ---------- IL VESTITO DEL COLLAUDO (28 ott 2026) ----------
      Da quando il collaudo si apre a tutti (PROVA_APERTA) chi ci entra
      deve capire al primo sguardo che non e' il mercatino vero. La

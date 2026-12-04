@@ -3243,6 +3243,27 @@
   flessibile, mai fra due pezzi della colonna di sinistra. Solo CSS:
   nessun JavaScript, testo o gesto toccato. La sentinella e'
   `prove_schermo_largo`; il verbale col giro dal vivo in CANTIERI.
+  IL TELEFONO DI TRAVERSO (4 dic 2026, cantiere orizzontale, richiesta
+  di Andrea): il gemello dello schermo largo per il telefono GIRATO, nella
+  Mini App e nel sito. Un blocco solo, «IL TELEFONO DI TRAVERSO», messo
+  DOPO i blocchi DESKTOP e PRIMA del vestito del collaudo e dello schermo
+  largo, che chiudono il foglio in quest'ordine (le loro sentinelle lo
+  vogliono). Ogni @media chiede tre cose insieme: `orientation:landscape`,
+  `max-height:500px` (un tablet girato e' alto 700+), `pointer:coarse`
+  (il computer col mouse resta allo schermo largo): il verticale non vede
+  niente, e niente `fuori-telegram`. Fa: pagina, barre e fogli da bordo a
+  bordo; la testata (`html:root body header`, che batte la banda del collaudo)
+  non piu' appiccicata, e con lei le pillole delle categorie che le
+  stanno appese; la griglia a `--col-trav` colonne (3, 4 da 700, 5 da
+  900; fila «Scambi P2P» e mensola restano strisce, come sotto e sopra i
+  768); l'annuncio
+  foto | dati con la foto intera (`contain`) alta quanto lo schermo e
+  appiccicata (12, o 72 sotto la topbar da 768); Vendi e Profilo a carte
+  da 320; la cassa a colonne di giornale (`#acqCorpo`, senza `:has()`);
+  sotto i 768 la barra in basso con l'icona accanto alla scritta, e il +
+  com'e' (la tendina del P2P e' a misura sua); da 768 la topbar di
+  sempre e #app che scende a 64. Solo CSS. La sentinella e'
+  `prove_telefono_di_traverso`; il giro dal vivo in CANTIERI.
   LA CARD CHE NAVIGA (ago 2026, decisione di Andrea): «P2P» in TESTA
   alla fila — non accende un filtro, porta al «coming soon» del P2P,
   dove si vota «🔔 Avvisami». Serve a far crescere le iscrizioni: a

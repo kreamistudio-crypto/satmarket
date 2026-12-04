@@ -1372,3 +1372,9 @@ frase: Hai vinto un premio «In palio» e non vuoi aspettare? Adesso chi regala 
 dove: scheda del tuo annuncio → 🎁 Apri un'estrazione (o Vendi → 🎁 Mettere in palio) → ultimo passo, «Come arriva il premio a chi vince».
 leva: ESTRAZIONI_PREMIO_SATS
 pubblico: sì
+
+## 2026-12-04 · telefono-di-traverso
+frase: Gira il telefono e Barattolo si gira con te: in orizzontale la pagina usa tutto lo schermo, gli annunci stanno su più colonne, la ricerca in cima scorre via e l'annuncio mette la foto accanto al prezzo. Nella Mini App e nel sito, senza fare niente.
+dove: ovunque nell'app, col telefono in orizzontale.
+leva: nessuna
+pubblico: sì

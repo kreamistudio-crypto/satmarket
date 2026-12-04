@@ -163354,6 +163354,82 @@ def prove_schermo_largo():
 
 
 
+def prove_telefono_di_traverso():
+    """IL TELEFONO DI TRAVERSO (4 dic 2026, cantiere orizzontale, richiesta
+    di Andrea: «sia la mini app che la web app devono essere ottimizzate
+    anche se giri il telefono»). Un blocco di sola impaginazione per il
+    telefono girato: pagina e barre da bordo a bordo, testata che scorre
+    via, griglia a 3-4-5 colonne, annuncio con la foto accanto ai dati, la
+    cassa in due colonne. Qui le sentinelle di quel che deve restare vero:
+    ogni @media chiede le TRE condizioni insieme (girato, basso, a dito),
+    quindi il verticale, il tablet e il computer col mouse non vedono
+    niente; le regole base che il blocco scavalca restano quelle di ieri;
+    la griglia ha la sua tabella, fila P2P e mensola restano strisce. Il giro
+    dal vivo (scatti PRIMA e DOPO a 667, 740, 785, 844 e 915 di larghezza)
+    sta in CANTIERI, «Il telefono di traverso»."""
+    print("\n[il telefono di traverso]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    css = mini[mini.index("<style>"):mini.index("</style>")]
+    testa = "/* ==================== IL TELEFONO DI TRAVERSO (4 dic 2026)"
+    i = css.find(testa)
+    prova("il blocco del telefono di traverso c'e', una volta sola", [True, 1],
+          [i >= 0, css.count(testa)])
+    largo = css.find("/* ==================== LO SCHERMO LARGO (16 ott 2026)")
+    # DOPO i blocchi DESKTOP (vince i pari merito per ordine), PRIMA del
+    # vestito del collaudo e dello schermo largo, che chiudono il foglio
+    # (le loro sentinelle leggono da loro alla fine)
+    vest = css.find("/* ---------- IL VESTITO DEL COLLAUDO")
+    prova("...dopo il DESKTOP LARGO, prima del vestito del collaudo e dello "
+          "schermo largo", True,
+          0 <= css.find("DESKTOP LARGO (≥1024px)") < i < vest < largo)
+    blocco = css[i:vest] if 0 <= i < vest else ""
+    corpo = re.sub(r"/\*.*?\*/", "", blocco, flags=re.S)
+
+    # tutto dentro le @media, e ogni @media con le tre condizioni
+    medie = re.findall(r"@media ([^{]+)\{", corpo)
+    prova("...ha le sue @media (almeno cinque)", True, len(medie) >= 5)
+    tre = "(orientation:landscape) and (max-height:500px) and (pointer:coarse)"
+    prova("OGNI @media chiede girato, basso e a dito: verticale, tablet e "
+          "computer col mouse non lo vedono", [],
+          [m for m in medie if not m.strip().startswith(tre)])
+    fuori, fondo = "", 0
+    for ch in corpo:
+        if ch == "{":
+            fondo += 1
+        elif ch == "}":
+            fondo -= 1
+        elif fondo == 0:
+            fuori += ch
+    prova("...e nessuna regola fuori dalle @media", "",
+          re.sub(r"@media [^{]+|\s", "", fuori))
+    prova("...niente !important, niente giudici del computer", [False, False, False],
+          ["!important" in corpo, "fuori-telegram" in corpo, "hover" in corpo])
+
+    # LA TABELLA DELLE COLONNE: 3, 4 da 700, 5 da 900; fila e mensola la seguono
+    prova("la griglia: 3 colonne di partenza", True, "html{--col-trav:3}" in corpo)
+    soglie = re.findall(r"\(min-width:(\d+)px\)\{\s*html\{--col-trav:(\d)\}", corpo)
+    prova("...4 da 700 e 5 da 900", [("700", "4"), ("900", "5")], soglie)
+    prova("...la griglia lo legge, e la fila «Scambi P2P» e la mensola non "
+          "si toccano (le loro regole vivono nei blocchi desktop)", [1, 0, 0],
+          [corpo.count(".grid{grid-template-columns:repeat(var(--col-trav),"),
+           corpo.count("p2p-vt-fila"), corpo.count("ev-strip")])
+    prova("niente `:has()`: fuori dallo schermo largo non entra", False,
+          ":has(" in corpo)
+    prova("la testata scorre via, e batte la banda del collaudo",
+          True, "html:root body header{position:relative;top:auto}" in corpo)
+
+    # IN VERTICALE NON CAMBIA UN PIXEL: le regole base che il blocco
+    # scavalca restano alla lettera (chi le «uniformasse» toccando la base
+    # cambierebbe il telefono di tutti, e le prove di sopra tacerebbero)
+    for r in ("#app{max-width:520px;margin:0 auto;",
+              "position:sticky;top:0;z-index:20;background:var(--header-bg);",
+              ".grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;",
+              "z-index:41;max-width:520px;margin:0 auto;",
+              "max-width:520px;margin:0 auto;width:100%;",
+              ".detail-photos img{width:100%;flex:0 0 100%;aspect-ratio:1/1;object-fit:cover;"):
+        prova("in verticale resta: %s" % r[:46], True, r in css)
+
+
 def prove_carrello_salvato():
     """IL CARRELLO SALVATO (6 ott 2026, la richiesta di un utente e le
     quattro decisioni di Andrea). Il carrello di sempre — UNO, di un
@@ -236875,7 +236951,7 @@ CATEGORIE = {
     caccia_a_tappo
     timbri_visti effetti_ridotti morfosi_vendi copertura_home
     profilo_sezioni profilo_elegante utenti_home negozi_fuori_dal_ciclo
-    db_contesa_negozi negozi_grandi pc_tema_e_ricerca schermo_largo
+    db_contesa_negozi negozi_grandi pc_tema_e_ricerca schermo_largo telefono_di_traverso
     carrello_salvato bollino_staff anello_ovunque avvisi_mercatino
     x_risonanza indirizzo_lightning grazie_zap foto_obbligatorie foto_varianti foto_in_fila_e_incolla vibrazione
     servizio_senza_corriere gesti_ordine backfill_annullo_venditore
@@ -238300,6 +238376,7 @@ def main():
               prove_p2p_schermi_larghi,
               prove_pc_tema_e_ricerca,
               prove_schermo_largo,
+              prove_telefono_di_traverso,
               prove_carrello_salvato,
               prove_bollino_staff,
               prove_scambi_verso,
