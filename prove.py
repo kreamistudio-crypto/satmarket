@@ -210941,6 +210941,22 @@ console.log(JSON.stringify(R));""")
         prova("...e a leva spenta il tasto sparisce", "", r["spenta"])
     prova("il numerino sta sulla voce «Ordini» della barra, prima del nome",
           True, '<span class="nav-conto" id="msgConto"></span>' in mini)
+    # LA COPPIA IN CIMA (4 dic 2026, Andrea: «A destra messaggi e a
+    # sinistra sullo stesso livello ordini»): due riquadri nello stesso
+    # stile, «📦 Ordini» prima, e porta alla lista «I tuoi ordini»
+    _cs = _fn_js(mini, "function contattaSegna(){")
+    _cv = _fn_js(mini, "function ordiniVaiAllaLista(){")
+    prova("in cima a Ordini la coppia: «📦 Ordini» a sinistra, «💬 Messaggi» a destra, stesso stile",
+          (True, True, 2, True),
+          ("'<div class=\"contatta-coppia\">'" in _cs,
+           -1 < _cs.find("<span>📦 Ordini</span>") < _cs.find("<span>💬 Messaggi</span>"),
+           _cs.count('class="contatta-riga"'),
+           ".contatta-coppia{display:grid;grid-template-columns:1fr 1fr;" in mini))
+    _va = mini[mini.index('<div class="view" id="view-affari">'):mini.index('<div id="ordiniControlli"')]
+    prova("...«📦 Ordini» porta alla lista, e l'etichetta «I tuoi ordini» non c'e' piu' (Andrea)",
+          (True, True, True, False),
+          ('onclick="ordiniVaiAllaLista()"' in _cs, "el('ordiniTesta')" in _cv,
+           '<div id="ordiniTesta"' in _va, "I tuoi ordini</div>" in _va))
     prova("la riga rossa in cima alla chat e quella sotto chi chiede di spostarsi (testi di Andrea)",
           (True, True),
           ("Non pagare mai fuori da Barattolo: chi te lo chiede può essere una truffa." in mini,

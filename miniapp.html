@@ -1992,6 +1992,16 @@
     padding:12px 14px;border:1px solid var(--field-line);border-radius:14px;background:var(--card);
     color:var(--ink);font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
   .contatta-riga .fr,.contatta-voce .fr,.contatta-cosa .fr{margin-left:auto;color:var(--muted);font-size:20px}
+  /* la coppia in cima a Ordini (4 dic 2026): «📦 Ordini» e «💬 Messaggi»
+     sulla stessa riga, meta' e meta' */
+  .contatta-coppia{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  /* piu' in basso e un filo piu' grandi del riquadro da solo (Andrea,
+     sulle foto: «sposta i tasti più in basso facendolo leggermente più
+     grandi») */
+  .contatta-coppia{padding-top:22px}
+  .contatta-coppia .contatta-riga{min-width:0;padding:17px 14px;font-size:16.5px;border-radius:16px}
+  .contatta-coppia .contatta-riga>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .contatta-coppia .contatta-conto{margin-left:0}
   .contatta-voce{margin-top:10px;font-weight:600}
   .contatta-voce.nuova{border-color:var(--danger)}
   .contatta-voce .avatar{flex:none;width:40px;height:40px}
@@ -18313,7 +18323,10 @@ document.getElementById('cartello')?.remove();</script>
       <div class="section-label" style="padding-top:22px">💰 Offerte</div>
       <div id="offerteList" style="margin-top:12px"></div>
     </div>
-    <div class="section-label" style="padding-top:22px">I tuoi ordini</div>
+    <!-- l'etichetta «I tuoi ordini» se n'e' andata (4 dic 2026, Andrea:
+         «non c'entra piu' nulla», ora che in cima c'e' «📦 Ordini»): resta
+         il segnaposto dove porta quel riquadro (ordiniVaiAllaLista) -->
+    <div id="ordiniTesta" style="height:6px"></div>
     <!-- I controlli della lista (ago 2026): filtro in alto, pillole
          sotto. Lo stato vive nelle variabili ordini* (sessione, mai
          localStorage) e il markup e' STATICO: la tirata di
@@ -128136,9 +128149,15 @@ function contattaSegna(){
   if (riga) {
     const q = contattaVoci.length;
     riga.style.display = q && !contattaSpenta ? '' : 'none';
-    riga.innerHTML = q ? '<button type="button" class="contatta-riga" onclick="contattaLista()">'
+    /* la COPPIA in cima (4 dic 2026, Andrea): «📦 Ordini» a sinistra,
+       che porta alla lista qui sotto, e «💬 Messaggi» a destra, sulla
+       stessa riga e nello stesso stile */
+    riga.innerHTML = q ? '<div class="contatta-coppia">'
+      + '<button type="button" class="contatta-riga" onclick="ordiniVaiAllaLista()">'
+      + '<span>📦 Ordini</span><span class="fr">›</span></button>'
+      + '<button type="button" class="contatta-riga" onclick="contattaLista()">'
       + '<span>💬 Messaggi</span>' + (n ? '<span class="contatta-conto">' + (n > 99 ? '99+' : n) + '</span>' : '')
-      + '<span class="fr">›</span></button>' : '';
+      + '<span class="fr">›</span></button></div>' : '';
   }
   if (vistaAttivaP2P() === 'view-contatta' && !contattaAperta) renderContatta();
 }
@@ -128217,6 +128236,12 @@ function contattaApriChat(id){
   go('contatta');
 }
 /* la lista: tutte le mie conversazioni, o quelle di UNA mia cosa */
+/* «📦 Ordini» della coppia in cima: la lista degli ordini, qui sotto */
+function ordiniVaiAllaLista(){
+  haptic();
+  const t = el('ordiniTesta');
+  if (t) t.scrollIntoView({behavior: 'smooth', block: 'start'});
+}
 function contattaLista(tipo, cosa){
   haptic();
   contattaAperta = '';
