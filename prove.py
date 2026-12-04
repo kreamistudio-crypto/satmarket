@@ -210947,11 +210947,12 @@ console.log(JSON.stringify(R));""")
     _cs = _fn_js(mini, "function contattaSegna(){")
     _cv = _fn_js(mini, "function ordiniVaiAllaLista(){")
     prova("in cima a Ordini la coppia: «📦 Ordini» a sinistra, «💬 Messaggi» a destra, stesso stile",
-          (True, True, 2, True),
+          (True, True, 2, True, False),
           ("'<div class=\"contatta-coppia\">'" in _cs,
            -1 < _cs.find("<span>📦 Ordini</span>") < _cs.find("<span>💬 Messaggi</span>"),
            _cs.count('class="contatta-riga"'),
-           ".contatta-coppia{display:grid;grid-template-columns:1fr 1fr;" in mini))
+           ".contatta-coppia{display:grid;grid-template-columns:1fr 1fr;" in mini,
+           '<span class="fr">' in _cs))
     _va = mini[mini.index('<div class="view" id="view-affari">'):mini.index('<div id="ordiniControlli"')]
     prova("...«📦 Ordini» porta alla lista, e l'etichetta «I tuoi ordini» non c'e' piu' (Andrea)",
           (True, True, True, False),

@@ -128151,13 +128151,14 @@ function contattaSegna(){
     riga.style.display = q && !contattaSpenta ? '' : 'none';
     /* la COPPIA in cima (4 dic 2026, Andrea): «📦 Ordini» a sinistra,
        che porta alla lista qui sotto, e «💬 Messaggi» a destra, sulla
-       stessa riga e nello stesso stile */
+       stessa riga e nello stesso stile, senza le freccette (Andrea: «non
+     servono») */
     riga.innerHTML = q ? '<div class="contatta-coppia">'
       + '<button type="button" class="contatta-riga" onclick="ordiniVaiAllaLista()">'
-      + '<span>📦 Ordini</span><span class="fr">›</span></button>'
+      + '<span>📦 Ordini</span></button>'
       + '<button type="button" class="contatta-riga" onclick="contattaLista()">'
       + '<span>💬 Messaggi</span>' + (n ? '<span class="contatta-conto">' + (n > 99 ? '99+' : n) + '</span>' : '')
-      + '<span class="fr">›</span></button></div>' : '';
+      + '</button></div>' : '';
   }
   if (vistaAttivaP2P() === 'view-contatta' && !contattaAperta) renderContatta();
 }
