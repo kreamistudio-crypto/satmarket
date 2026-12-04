@@ -61274,6 +61274,12 @@ def prove_strisce_web():
     prova("la mensola da PC sta a 160", True,
           "html.fuori-telegram #evidenzaSez .ev-strip{gap:var(--gap-griglia);\n"
           "      --ev-larga:160px}" in _largo)
+    # ...e da 1280 sale a 200 (4 dic sera: «sono troppo piccole»), dentro
+    # il blocco dove Da scoprire e' gia' 620: resta piu' bassa di lei
+    _b1280 = _largo[_largo.index("html.fuori-telegram .scoprire-card{width:620px}"):]
+    _b1280 = _b1280[:_b1280.index("\n  }")]
+    prova("da 1280 la mensola sale a 200", True,
+          "html.fuori-telegram #evidenzaSez .ev-strip{--ev-larga:200px}" in _b1280)
     # ...e la Mini App non ne sa niente: nessuna regola nuova fuori
     # da fuori-telegram
     prova("le card da 620/680 solo fuori da Telegram", 0,

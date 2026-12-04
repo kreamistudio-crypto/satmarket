@@ -98407,3 +98407,9 @@ DECISO: la loro immagine intera, alta quanto la copertina (1166×583), al centro
 
 PROVATO: `prove_racconti_bozza` (21:9, WebP senza metadati, sotto 250 KB) e `prove_scoprire` verdi.
 
+
+## La mensola da PC un po' più grande: 200 da 1280 (4 dic 2026 sera, cantiere mensola-pc-2; AndreAI, vista in produzione: «le card sulla mensola sono un po' troppo piccole... va benissimo le card da scoprire, così grosse, ma le card in mensola mettile comunque un po' più grosse di adesso»)
+
+DECISO: seguito di «La mensola piccola e Da scoprire grande sul PC». Nel blocco dello schermo largo da 1280 (dove «Da scoprire» è già 620x296, 680x325 da 1440) la mensola sale da 160 a 200, alta ~250: resta più bassa delle card di sopra. Sotto i 1280 resta 160, perché lì «Da scoprire» è 520x249 e una mensola da 200 sarebbe alta quanto lei. Telefono e Mini App invariati.
+
+PROVATO: in `prove_strisce_web` la riga «da 1280 la mensola sale a 200» (dentro il blocco da 620), con la controprova (rimesso 160: rossa); le sezioni dello schermo largo, del telefono di traverso, del P2P sugli schermi larghi e di «Da scoprire» verdi nel venv senza coincurve. Foto oggi/dopo dal sito vero con la regola iniettata a 1440 e 1920: /mnt/project-files/mensola-pc/mensola-200-*.png.
