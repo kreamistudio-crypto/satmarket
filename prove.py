@@ -129049,14 +129049,18 @@ def prove_cruscotto_guadagni():
           "ricorrenza": "una", "giorno": "2026-10-15", "fine": ""},
          {"verso": "entrata", "fonte": "bitcoin_labs", "importo": 500,
           "valuta": "sats", "ricorrenza": "una", "giorno": "2026-11-03",
+          "fine": ""},
+         {"verso": "entrata", "fonte": "bitvero", "importo": 300,
+          "valuta": "sats", "ricorrenza": "una", "giorno": "2026-11-03",
           "fine": ""}],
         {"2026-10-15": 80000.0}, 90000.0, "2026-11-27")
     prova("le colonne per giorno: volumi, commissioni, SATS Routing, zap, "
-          "Bitcoin Labs, altro, spese (20 € al prezzo DI QUEL GIORNO)",
-          [["2026-10-15", 0, 0, 0, 0, 0, 0, 0, 0, 25000],
-           ["2026-11-01", 1000, 5000, 20, 50, 0, 0, 0, 0, 0],
-           ["2026-11-02", 0, 0, 0, 0, 7, 0, 0, 0, 0],
-           ["2026-11-03", 0, 0, 0, 0, 0, 9, 500, 0, 0]], sg["giorni"])
+          "Bitcoin Labs, altro, spese (20 € al prezzo DI QUEL GIORNO), "
+          "e Bitvero in fondo (4 dic 2026)",
+          [["2026-10-15", 0, 0, 0, 0, 0, 0, 0, 0, 25000, 0],
+           ["2026-11-01", 1000, 5000, 20, 50, 0, 0, 0, 0, 0, 0],
+           ["2026-11-02", 0, 0, 0, 0, 7, 0, 0, 0, 0, 0],
+           ["2026-11-03", 0, 0, 0, 0, 0, 9, 500, 0, 0, 300]], sg["giorni"])
     for rotta in ("guadagni_admin", "cassa_aggiungi_admin",
                   "cassa_ferma_admin", "cassa_cancella_admin"):
         r = pezzo(rotta)
@@ -129078,10 +129082,25 @@ def prove_cruscotto_guadagni():
     prova("le costanti della rotta delle voci (tetti in sats e in euro "
           "compresi) hanno un nome solo loro, assegnato una volta", [],
           doppie)
+    pagina = open("admin.html", encoding="utf-8").read()
     prova("...e i tetti ci sono davvero", True,
           [volte.get("VOCE_CASSA_MAX_SATS"), volte.get("VOCE_CASSA_MAX_CENT")]
           == [1, 1])
     pagina = open("admin.html", encoding="utf-8").read()
+    # BITVERO (4 dic 2026, cantiere cruscotto-bitvero): ogni fonte a mano
+    # si sceglie nel modulo e ha la sua colonna nel grafico
+    for fonte, col in (("bitcoin_labs", 7), ("bitvero", 10)):
+        prova(f"la fonte a mano {fonte}: nel vocabolario del server, nel "
+              f"modulo, e nel grafico alla colonna {col}", True,
+              fonte in re.findall(r'"(\w+)"', sorgente.split(
+                  "FONTI_CASSA_A_MANO = ", 1)[1].split("\n", 1)[0])
+              and f'<option value="{fonte}">' in pagina
+              and re.search(rf"\[{col}, '[^']+', '--f-", pagina) is not None)
+    prova("...e la pagina somma tutte le colonne del server (N_GU = 10)",
+          True, "const N_GU = 10;" in pagina and "Array(9)" not in pagina)
+    prova("i loghi accanto alle fonti: si tolgono da soli se non arrivano",
+          True, 'onerror="this.remove()"' in pagina
+          and "/assets/consigliati/bitvero.webp" in pagina)
     prova("la pagina: la voce scritta a mano passa da esc(), e la sezione "
           "nasce solo per chi vede i conti", True,
           "esc(m.voce)" in pagina

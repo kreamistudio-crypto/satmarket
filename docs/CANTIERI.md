@@ -98308,3 +98308,15 @@ LA SENTINELLA. In `prove_cruscotto_guadagni`: ogni costante MAIUSCOLA letta dall
 PROVATO: la sezione `prove_cruscotto_guadagni` con la controprova. NON girato qui: suite intera e collaudi (il container non ha le dipendenze del server; li gira la CI alla promozione). Nessun collaudo tocca `/api/admin/cassa`.
 
 DATI. Le 23 voci in euro (€ 1.030,41) sono già nel cruscotto di produzione, inserite dal browser integrato del PC di Andrea; le 13 in sats (10 spese, 3 entrate «altro») si inseriscono dopo la promozione. Fuori: il «Giroconto di riserva» da 50.000 sats (uno spostamento fra wallet, non una spesa). Da chiedere: le date di Hetzner € 5,49 e Claude Pro € 21, e gli importi di Bitcoin Labs (nessuno nel foglio). Da ora i pagamenti nuovi Andrea li scrive nel thread del cantiere e si inseriscono da lì.
+
+## Bitvero fra le fonti del cruscotto, e i loghi accanto alle fonti (4 dic 2026, cantiere cruscotto-bitvero; AndreAI: «stiamo attivando il piano influencer anche per Bitvero, quindi mettici un pannello anche lì», poi «metti i loghi a fianco ad ognuno, così almeno capiamo chi sono»)
+
+COSA. In `/admin` → «💰 Guadagni», Bitvero diventa una fonte a mano come Bitcoin Labs: nel modulo «🛡️ Entrata Bitvero», un colore suo nel grafico (#B8407A chiaro, #E06AA3 scuro), una riga in «Da dove arrivano». Accanto al nome delle fonti che hanno un logo nostro c'è il logo: Mercatino (l'icona di Barattolo), P2P (il logo P2P), Bitcoin Labs e Bitvero (i loghi dei Consigliati, `/assets/consigliati/<slug>.webp`); anche nell'elenco delle voci a mano. SATS Routing, Zap e Altro restano col quadratino colorato.
+
+COME. Server: `FONTI_CASSA_A_MANO` prende "bitvero", e `serie_guadagni` dà una colonna in più IN FONDO (la 10, dopo le spese), così le nove di prima non cambiano posto. Pagina: `N_GU = 10` al posto dei 9 scritti a mano, `FONTI_GU` col quarto campo del logo, `logoGU` con `onerror="this.remove()"`: il logo dei Consigliati la rotta lo dà solo a pagina PUBBLICATA (o sponsorizzata), e finché Bitvero non è pubblicata il nome resta senza logo, senza icona rotta.
+
+SCARTATO: un logo per SATS Routing (non abbiamo un file suo, e uno disegnato apposta sarebbe un'immagine nuova da far approvare); spostare le colonne del server in ordine «di lettura» (avrebbe riscritto gli indici di grafico e prove per niente).
+
+PROVATO: `prove_cruscotto_guadagni` (16 verdi: la colonna di Bitvero nella serie pura, la fonte nel vocabolario, nel modulo e nel grafico, `N_GU`, i loghi), controprova col vocabolario e la serie di prima (2 rosse). La pagina disegnata in Chromium a 390 px, chiaro e scuro, con dati finti: nessun errore, i sei loghi caricati. NON girato: suite intera e collaudi (alla promozione).
+
+NOTA. Il «piano influencer» vero (lo 0,5% sugli scambi P2P degli invitati) si accende nella sezione «🤝 Influencer del P2P» dello stesso cruscotto, che c'era già: l'account di Bitvero su Barattolo è @SatoSats21. Accenderlo è un gesto di Andrea (soldi veri ogni mese), non di questo cantiere.

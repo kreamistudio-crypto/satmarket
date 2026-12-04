@@ -34,7 +34,7 @@
     --b-sec-bg:#FFFFFF; --b-sec-fg:#23282C; --b-sec-line:rgba(35,40,44,.16);
     --b-sec-sh:0 1px 2px rgba(35,40,44,.08),0 5px 12px -7px rgba(35,40,44,.28);
     /* le fonti dei guadagni (27 nov 2026): sei colori ben distinti */
-    --f-merc:#2a78d6; --f-p2p:#1B8B54; --f-rout:#7B5BD6; --f-zap:#F7931A; --f-labs:#0E8C8C; --f-altro:#8A8271;
+    --f-merc:#2a78d6; --f-p2p:#1B8B54; --f-rout:#7B5BD6; --f-zap:#F7931A; --f-labs:#0E8C8C; --f-altro:#8A8271; --f-bitvero:#B8407A;
   }
   @media (prefers-color-scheme: dark){
     :root:not([data-theme="light"]){
@@ -49,7 +49,7 @@
       --b-pri-sh:inset 0 1px 0 rgba(255,255,255,.4),0 1px 2px rgba(0,0,0,.45),0 8px 20px -8px rgba(247,147,26,.5);
       --b-sec-bg:#3A3122; --b-sec-fg:#F1E8D5; --b-sec-line:rgba(241,232,213,.14);
       --b-sec-sh:inset 0 1px 0 rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.4),0 6px 14px -8px rgba(0,0,0,.7);
-      --f-merc:#3987e5; --f-p2p:#34B47A; --f-rout:#9B80F0; --f-zap:#F7931A; --f-labs:#2BB3B3; --f-altro:#A99F87;
+      --f-merc:#3987e5; --f-p2p:#34B47A; --f-rout:#9B80F0; --f-zap:#F7931A; --f-labs:#2BB3B3; --f-altro:#A99F87; --f-bitvero:#E06AA3;
     }
   }
   :root[data-theme="dark"]{
@@ -64,7 +64,7 @@
     --b-pri-sh:inset 0 1px 0 rgba(255,255,255,.4),0 1px 2px rgba(0,0,0,.45),0 8px 20px -8px rgba(247,147,26,.5);
     --b-sec-bg:#3A3122; --b-sec-fg:#F1E8D5; --b-sec-line:rgba(241,232,213,.14);
     --b-sec-sh:inset 0 1px 0 rgba(255,255,255,.06),0 1px 2px rgba(0,0,0,.4),0 6px 14px -8px rgba(0,0,0,.7);
-    --f-merc:#3987e5; --f-p2p:#34B47A; --f-rout:#9B80F0; --f-zap:#F7931A; --f-labs:#2BB3B3; --f-altro:#A99F87;
+    --f-merc:#3987e5; --f-p2p:#34B47A; --f-rout:#9B80F0; --f-zap:#F7931A; --f-labs:#2BB3B3; --f-altro:#A99F87; --f-bitvero:#E06AA3;
   }
   *{box-sizing:border-box}
   body{margin:0;background:var(--bg);color:var(--ink);font-family:'Nunito',system-ui,sans-serif;font-size:15px;line-height:1.45}
@@ -190,6 +190,8 @@
   /* 💰 GUADAGNI E SPESE (27 nov 2026) */
   .fonte{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:4px 6px;padding:8px 0;border-bottom:1px solid var(--line-soft);font-weight:700;font-size:14px}
   .fonte:last-child{border-bottom:0}
+  /* il logo accanto al nome della fonte (4 dic 2026, cantiere cruscotto-bitvero) */
+  .logo-f{width:22px;height:22px;object-fit:contain;vertical-align:-6px;margin-right:5px;border-radius:5px}
   .fonte .barra{height:6px;min-width:0}
   .azioni{display:flex;gap:6px;margin-left:auto}
   .azioni button,.modulo input,.modulo select{font:inherit;font-weight:700;font-size:14px;border:1px solid var(--b-sec-line);background:var(--b-sec-bg);color:var(--ink);border-radius:10px;padding:6px 10px;min-height:36px}
@@ -1136,9 +1138,19 @@ let GU = null, erroreGU = '', periodoGU = 30, cancellaGU = 0;
 /* UN GRAFICO SOLO col selettore (27 nov 2026, Andrea: «volumi e guadagni
    dovrebbero stare nello stesso grafico con un selettore per semplificare») */
 let vistaGU = 'guadagni';
+/* BITVERO (4 dic 2026, cantiere cruscotto-bitvero; Andrea: «mettici un
+   pannello anche lì», poi «metti i loghi a fianco ad ognuno, così almeno
+   capiamo chi sono»): una fonte a mano come Bitcoin Labs, nella colonna
+   IN FONDO del server (la 10), e accanto al nome il logo di chi ce l'ha.
+   Un logo che non arriva (pagina non ancora pubblicata) si toglie da solo. */
 const FONTI_GU = [
-  [3, 'Mercatino', '--f-merc'], [4, 'P2P', '--f-p2p'], [5, 'SATS Routing', '--f-rout'],
-  [6, 'Zap', '--f-zap'], [7, 'Bitcoin Labs', '--f-labs'], [8, 'Altro', '--f-altro']];
+  [3, 'Mercatino', '--f-merc', '/assets/icona-192.png'], [4, 'P2P', '--f-p2p', '/assets/p2p-logo-grande.webp'],
+  [5, 'SATS Routing', '--f-rout'], [6, 'Zap', '--f-zap'],
+  [7, 'Bitcoin Labs', '--f-labs', '/assets/consigliati/bitcoinlabs.webp'],
+  [10, 'Bitvero', '--f-bitvero', '/assets/consigliati/bitvero.webp'], [8, 'Altro', '--f-altro']];
+const N_GU = 10;   // le colonne del server dopo il giorno
+const LOGO_FONTE_GU = {bitcoin_labs: '/assets/consigliati/bitcoinlabs.webp', bitvero: '/assets/consigliati/bitvero.webp'};
+const logoGU = src => src ? `<img class="logo-f" src="${src}" alt="" onerror="this.remove()">` : '';
 const RICORRENZE_GU = {una: 'una volta', mese: 'ogni mese', anno: 'ogni anno'};
 async function caricaGuadagni(){
   erroreGU = '';
@@ -1171,8 +1183,8 @@ function sommaGU(){
   const modo = granGU(), da = inizioGU(), m = {};
   for (const r of GU.giorni) {
     if (r[0] < da) continue;
-    const v = m[chiave(r[0], modo)] || (m[chiave(r[0], modo)] = Array(9).fill(0));
-    for (let i = 0; i < 9; i++) v[i] += r[i + 1];
+    const v = m[chiave(r[0], modo)] || (m[chiave(r[0], modo)] = Array(N_GU).fill(0));
+    for (let i = 0; i < N_GU; i++) v[i] += r[i + 1] || 0;
   }
   return m;
 }
@@ -1182,11 +1194,11 @@ function sezioneGuadagni(){
   if (!D || !D.p2p_statistiche) return '';
   const titolo = '<div class="sez">💰 Guadagni</div>';
   if (!GU) return titolo + `<div class="riquadro"><div class="nota" style="margin:0">${esc(erroreGU || 'Carico i guadagni…')}</div></div>`;
-  const per = sommaGU(), tot = Array(9).fill(0);
+  const per = sommaGU(), tot = Array(N_GU).fill(0);
   Object.values(per).forEach(v => v.forEach((x, i) => tot[i] += x));
   const entrate = FONTI_GU.reduce((a, [c]) => a + tot[c - 1], 0), spese = tot[8], netto = entrate - spese;
   const periodo = periodoGU ? `negli ultimi ${periodoGU} giorni` : 'da sempre';
-  const fonti = FONTI_GU.map(([c, nome, col]) => [nome, tot[c - 1], colore(col)]).sort((a, b) => b[1] - a[1]);
+  const fonti = FONTI_GU.map(([c, nome, col, logo]) => [nome, tot[c - 1], colore(col), logo]).sort((a, b) => b[1] - a[1]);
   return titolo + `
   <div class="scelte" role="group" aria-label="Periodo dei guadagni">
     ${[[30, '30 giorni'], [90, '90 giorni'], [365, 'Un anno'], [0, 'Sempre']].map(([g, t]) =>
@@ -1208,11 +1220,11 @@ function sezioneGuadagni(){
     ${legenda(FONTI_GU.map(([, nome, col]) => ({nome, colore: colore(col)})))}
     <div class="grafico" id="gGuadagni"></div>
     <div style="font-weight:800;margin-top:12px">Da dove arrivano</div>
-    <div class="fonti">${fonti.map(([nome, s, col]) => `<div class="fonte">
-      <span class="pezzo" style="background:${col}"></span><b>${esc(nome)}</b>
+    <div class="fonti">${fonti.map(([nome, s, col, logo]) => `<div class="fonte">
+      <span class="pezzo" style="background:${col}"></span><b>${logoGU(logo)}${esc(nome)}</b>
       <span>${fmt(s)} sats <span class="sub">${entrate ? fmtd(s / entrate * 100, 0) + '%' : '—'}</span></span>
       <div class="barra" style="grid-column:1/-1"><b style="width:${entrate ? s / entrate * 100 : 0}%;background:${col}"></b></div></div>`).join('')}</div>
-    <div class="nota">Mercatino: protezione e commissione degli ordini conclusi (la commissione di oggi è ${fmtd(GU.commissione_percento, 2)}%). P2P: le commissioni lorde degli scambi conclusi, Lightning e on-chain. SATS Routing: la quota arrivata a swap@. Zap: il salvadanaio. Bitcoin Labs e «altro» si scrivono a mano qui sotto: se un referral arriva già sull'indirizzo degli zap, non scriverlo due volte.</div>`
+    <div class="nota">Mercatino: protezione e commissione degli ordini conclusi (la commissione di oggi è ${fmtd(GU.commissione_percento, 2)}%). P2P: le commissioni lorde degli scambi conclusi, Lightning e on-chain. SATS Routing: la quota arrivata a swap@. Zap: il salvadanaio. Bitcoin Labs, Bitvero e «altro» si scrivono a mano qui sotto: se un referral arriva già sull'indirizzo degli zap, non scriverlo due volte.</div>`
     : `<div style="font-weight:800">Volumi e commissioni per ${granGU()}</div>
     ${legenda([{nome: 'Volume mercatino', colore: colore('--f-merc')}, {nome: 'Volume P2P', colore: colore('--f-p2p')}, {nome: 'Commissioni (asse destro)', colore: colore('--sats')}])}
     <div class="grafico" id="gVolumiGU"></div>
@@ -1226,7 +1238,8 @@ function sezioneSpese(){
   const mov = GU.movimenti || [], attiva = m => m.ricorrenza !== 'una' && !m.fine;
   const alMese = m => (m.valuta === 'eur' ? m.importo / 100 : (GU.eur_per_btc > 0 ? m.importo / 1e8 * GU.eur_per_btc : 0)) / (m.ricorrenza === 'anno' ? 12 : 1);
   const fisse = mov.filter(m => m.verso === 'spesa' && attiva(m)).reduce((a, m) => a + alMese(m), 0);
-  const nome = m => m.verso === 'spesa' ? '💸' : m.fonte === 'bitcoin_labs' ? '🎓 Bitcoin Labs ·' : '➕';
+  const nome = m => m.verso === 'spesa' ? '💸' : m.fonte === 'bitcoin_labs' ? logoGU(LOGO_FONTE_GU.bitcoin_labs) + 'Bitcoin Labs ·'
+    : m.fonte === 'bitvero' ? logoGU(LOGO_FONTE_GU.bitvero) + 'Bitvero ·' : '➕';
   const quando = m => m.ricorrenza === 'una' ? `il ${esc(m.giorno)}`
     : `${RICORRENZE_GU[m.ricorrenza]} dal ${esc(m.giorno)}${m.fine ? ` · ferma dal ${esc(m.fine)}` : ''}`;
   return `<div class="sez">💸 Spese e voci a mano</div>
@@ -1236,9 +1249,9 @@ function sezioneSpese(){
       <b style="min-width:0;flex:1">${nome(m)} ${esc(m.voce)}<div class="nota" style="margin:0;font-weight:600">${quando(m)}</div></b>
       <span style="margin-left:0">${m.verso === 'spesa' ? '−' : '+'}${importoGU(m)}</span>
       <span class="azioni">${attiva(m) ? `<button onclick="fermaCassa(${+m.id})">Ferma</button>` : ''}<button onclick="cancellaCassa(${+m.id}, this)">✕</button></span>
-    </div>`).join('')}</div>` : '<div class="nota" style="margin:0 0 6px">Nessuna voce ancora: aggiungi qui gli abbonamenti (Claude, server, API…) e le entrate di Bitcoin Labs.</div>'}
+    </div>`).join('')}</div>` : '<div class="nota" style="margin:0 0 6px">Nessuna voce ancora: aggiungi qui gli abbonamenti (Claude, server, API…) e le entrate di Bitcoin Labs e Bitvero.</div>'}
     <form id="formCassa" class="modulo" onsubmit="event.preventDefault();aggiungiCassa()">
-      <select name="tipo" aria-label="Tipo"><option value="spesa">💸 Spesa</option><option value="bitcoin_labs">🎓 Entrata Bitcoin Labs</option><option value="altro">➕ Altra entrata</option></select>
+      <select name="tipo" aria-label="Tipo"><option value="spesa">💸 Spesa</option><option value="bitcoin_labs">🎓 Entrata Bitcoin Labs</option><option value="bitvero">🛡️ Entrata Bitvero</option><option value="altro">➕ Altra entrata</option></select>
       <input name="voce" maxlength="60" placeholder="Di cosa si tratta (es. Claude Max)" required>
       <div class="due"><input name="importo" inputmode="decimal" placeholder="Importo" required>
         <select name="valuta" aria-label="Valuta"><option value="eur">€</option><option value="sats">sats</option></select></div>
@@ -1293,7 +1306,7 @@ function volumiCommissioni(box, ks, per, modo){
   if (!box) return;
   misura(box);
   const n = ks.length, DXP = 44, area = W - SX - DXP, larg = area / Math.max(1, n);
-  const v = k => per[k] || Array(9).fill(0);
+  const v = k => per[k] || Array(N_GU).fill(0);
   const t = tacche(Math.max(1, ...ks.map(k => v(k)[0] + v(k)[1]))), max = t[t.length - 1];
   const tc = tacche(Math.max(1, ...ks.map(k => v(k)[2] + v(k)[3]))), maxc = tc[tc.length - 1];
   const y = x => ALTO + (H - ALTO - BASSO) * (1 - x / max), yc = x => ALTO + (H - ALTO - BASSO) * (1 - x / maxc);

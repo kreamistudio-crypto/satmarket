@@ -11347,7 +11347,7 @@ def init_db():
         -- `fine` ('' = ancora attiva). `da_chi` l'admin che l'ha scritta.
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         verso TEXT NOT NULL,             -- entrata | spesa
-        fonte TEXT DEFAULT '',           -- bitcoin_labs | altro (entrate)
+        fonte TEXT DEFAULT '',           -- bitcoin_labs | bitvero | altro (entrate)
         voce TEXT NOT NULL,
         importo INTEGER NOT NULL,
         valuta TEXT NOT NULL,            -- sats | eur
@@ -44897,15 +44897,17 @@ async def cruscotto_admin(x_tg_init_data: str = Header(""),
 # dalla quota del wallet «swap» e gli ZAP dal salvadanaio. Ogni cosa
 # per il giorno in cui e' arrivata (UTC, come `_giorno`).
 # LE FONTI A MANO: Bitcoin Labs (la partnership del 27 nov, che non ha
-# un flusso nostro da leggere) e «altro», e le SPESE. Una riga per voce
+# un flusso nostro da leggere), Bitvero (4 dic 2026, cantiere
+# cruscotto-bitvero, Andrea: «mettici un pannello anche lì», con «i loghi
+# a fianco ad ognuno») e «altro», e le SPESE. Una riga per voce
 # in `cassa_movimenti`, in sats o in euro, una volta sola o ripetuta
 # ogni mese / ogni anno fino a quando la si ferma. Gli euro diventano
 # sats al prezzo DI QUEL GIORNO (`prezzo_storico`), o a quello di
 # adesso dove manca. Le vedono e le scrivono solo gli AMMINISTRATORI
 # (`vede_statistiche_p2p`): sono i conti, come quelli del P2P.
 FONTI_GUADAGNI = ("mercatino", "p2p", "sats_routing", "zap",
-                  "bitcoin_labs", "altro")
-FONTI_CASSA_A_MANO = ("bitcoin_labs", "altro")
+                  "bitcoin_labs", "altro", "bitvero")
+FONTI_CASSA_A_MANO = ("bitcoin_labs", "altro", "bitvero")
 VERSI_CASSA = ("entrata", "spesa")
 RICORRENZE_CASSA = ("una", "mese", "anno")
 VALUTE_CASSA = ("sats", "eur")
@@ -44956,13 +44958,14 @@ def serie_guadagni(mercatino: list, p2p: list, routing: list, zap: list,
     `prezzi` gli euro per bitcoin del giorno. Torna una riga per giorno
     con qualcosa dentro: [giorno, volume mercatino, volume P2P,
     commissioni mercatino, commissioni P2P, SATS Routing, zap, Bitcoin
-    Labs, altro, spese] — tutto in sats. `senza_cambio` conta le
+    Labs, altro, spese, Bitvero] — tutto in sats. Bitvero sta IN FONDO
+    (4 dic 2026): le colonne di prima non cambiano posto. `senza_cambio` conta le
     rate in euro che non si sono potute convertire (nessun prezzo,
     nemmeno quello di adesso): restano fuori, e la pagina lo dice."""
     righe, senza = {}, 0
 
     def riga(g):
-        return righe.setdefault(g, [0] * 9)
+        return righe.setdefault(g, [0] * 10)
     for g, vol, comm in mercatino:
         r = riga(g)
         r[0] += int(vol)
@@ -44990,7 +44993,7 @@ def serie_guadagni(mercatino: list, p2p: list, routing: list, zap: list,
             if m["verso"] == "spesa":
                 r[8] += sats
             else:
-                r[6 if m["fonte"] == "bitcoin_labs" else 7] += sats
+                r[{"bitcoin_labs": 6, "bitvero": 9}.get(m["fonte"], 7)] += sats
     return {"giorni": [[g, *righe[g]] for g in sorted(righe)],
             "senza_cambio": senza}
 
