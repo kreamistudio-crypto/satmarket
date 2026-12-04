@@ -20476,6 +20476,35 @@ def _lega_via_euro(con, ordine_p2p, compratore: int, ordine_id: int) -> bool:
     return True
 
 
+# L'ANNULLO SOTTO UNO SCAMBIO VIVO (4 dic 2026, revisione della promozione):
+# il telefono di chi paga in euro nasconde «Annulla» finche' lo scambio che
+# salda l'ordine e' in corsa, ma il server lo lasciava fare. Con lo scambio
+# preso da QUESTA persona e non ancora caduto l'ordine non si annulla: gli
+# euro possono essere gia' per strada (lo chiude chi vende i sats, o un
+# moderatore). Libero di nuovo quando lo scambio torna nel libro o finisce
+# senza pagare. Fail-open sul guasto: l'annullo di sempre.
+VIA_EURO_LIBERI = ("pending", "canceled", "expired", "canceled-by-admin",
+                   "cooperatively-canceled")
+VIA_EURO_NON_SI_ANNULLA = ("Il pagamento in euro di quest'ordine è in "
+                           "corso: l'ordine non si annulla più da qui. Se "
+                           "qualcosa non va, scrivici da Assistenza")
+
+
+def via_euro_ferma_annullo(con, ordine_id: int, tg_id: int) -> bool:
+    """C'e' uno scambio P2P, preso da `tg_id`, legato all'ordine
+    `ordine_id` e ancora vivo? Allora l'ordine non si annulla."""
+    try:
+        segni = ",".join("?" * len(VIA_EURO_LIBERI))
+        r = con.execute(
+            "SELECT 1 FROM via_euro_scambi v JOIN p2p_ordini p "
+            "ON p.ordine = v.ordine_p2p WHERE v.ordine=? AND v.compratore=? "
+            f"AND p.preso_da=? AND p.stato NOT IN ({segni}) LIMIT 1",
+            (int(ordine_id), int(tg_id), int(tg_id)) + VIA_EURO_LIBERI).fetchone()
+    except sqlite3.OperationalError:
+        return False
+    return bool(r)
+
+
 def _ordine_via_euro(con, ordine_p2p, tg_id) -> int:
     """L'ordine del mercatino che QUESTA persona salda con quello scambio,
     o 0. Un database senza la tabella vale 0: l'avviso resta quello di
@@ -79949,6 +79978,23 @@ def _registra_ordini_p2p(con, tg_id: int, ordini, adesso: int,
             "in_attesa": in_attesa, "rifiutate": rifiutate}
 
 
+def _euro_massimo_libro_p2p(testo) -> float:
+    """PURA: la cifra piu' alta di una riga del libro scritta come si legge
+    (`_euro_libro`): «12,00 €» -> 12.0, «da 20,00 a 1.250,00 €» -> 1250.0.
+    Solo in euro (finisce con «€»): un ordine in moneta, o una riga storta,
+    vale 0 — e 0 non entra mai nel tetto."""
+    t = str(testo or "").strip()
+    if not t.endswith("€"):
+        return 0.0
+    cifre = []
+    for pezzo in re.findall(r"\d[\d.]*(?:,\d+)?", t):
+        try:
+            cifre.append(float(pezzo.replace(".", "").replace(",", ".")))
+        except ValueError:
+            continue
+    return max(cifre) if cifre else 0.0
+
+
 def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
     """Da una lista di id al VOLTO PUBBLICO di chi li ha pubblicati:
     nome, avatar, media delle stelline, quanti voti e l'indirizzo del
@@ -80015,6 +80061,18 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
     _pronti = globals().get("_blocco_auto_pronti_p2p")
     pronti = (_pronti(con, [r["autore"] for r in righe], adesso)
               if (_pronti and con_blocco) else set()) - zitti
+    # ...e solo sugli ordini ENTRO IL TETTO del blocco automatico (seconda
+    # revisione del 4 dic): sopra, il telefono di chi vende non paga da solo,
+    # e «pronto» sarebbe una promessa vuota. La cifra e' quella del libro
+    # (`euro`, «12,00 €» o «da 20,00 a 250,00 €»: vale il massimo)
+    entro = set()
+    if pronti:
+        tetto = float(globals().get("P2P_BLOCCO_AUTO_MAX_EURO") or 0)
+        _em = globals().get("_euro_massimo_libro_p2p")
+        if tetto > 0 and _em:
+            entro = {r2["ordine"] for r2 in con.execute(
+                f"SELECT ordine, euro FROM p2p_ordini WHERE ordine IN ({segni})",
+                pulite) if 0 < _em(r2["euro"]) <= tetto}
     fuori = {}
     for r in righe:
         voti = int(r["n_feedback"] or 0)
@@ -80042,7 +80100,7 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
             volto["completati"] = fatti[int(r["autore"] or 0)]
         if int(r["autore"] or 0) in veloci:
             volto["veloce"] = True
-        if int(r["autore"] or 0) in pronti:
+        if int(r["autore"] or 0) in pronti and r["ordine"] in entro:
             volto["blocco_auto"] = True
         fuori[r["ordine"]] = volto
     return fuori
@@ -111886,6 +111944,11 @@ async def annulla_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
     if salvadanaio_ferma_annullo(con, ordine_id):
         con.close()
         raise HTTPException(409, SALVADANAIO_NON_SI_ANNULLA)
+    # ...e lo stesso sotto uno scambio di $₿aratto ancora vivo (revisione
+    # del 4 dic: prima lo frenava solo il telefono)
+    if via_euro_ferma_annullo(con, ordine_id, user["id"]):
+        con.close()
+        raise HTTPException(409, VIA_EURO_NON_SI_ANNULLA)
     cur = con.execute("UPDATE ordini SET stato='annullato', aggiornato=? "
                       "WHERE id=? AND stato='creato'",
                       (int(time.time()), ordine_id))

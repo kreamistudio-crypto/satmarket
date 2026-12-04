@@ -225457,6 +225457,36 @@ console.log(JSON.stringify({
         prova("i franchi: la pagina A scrive CHF, mai «€»; in euro resta «€»",
               [["Mandi 12 CHF con twint", "Paghi 12 CHF con [logo]", True],
                ["Mandi 12 € con bonifico istantaneo", "Paghi 12 € con [logo]"]], [rF["chf"], rF["eur"]])
+    # ...e il server lo frena anche lui (seconda revisione del 4 dic): con lo
+    # scambio preso da chi compra e non ancora caduto, POST /annulla dice 409
+    import sqlite3 as _sqa
+    ca = _sqa.connect(":memory:"); ca.row_factory = _sqa.Row
+    ambA = {"sqlite3": _sqa}
+    exec(_SORGENTE[_SORGENTE.index("VIA_EURO_LIBERI = "):_SORGENTE.index("VIA_EURO_NON_SI_ANNULLA = ")], ambA)
+    exec(pezzo("via_euro_ferma_annullo"), ambA)
+    FA = ambA["via_euro_ferma_annullo"]
+    senza = FA(ca, 482, 111)
+    ca.executescript("""CREATE TABLE via_euro_scambi(ordine_p2p TEXT, compratore INTEGER, ordine INTEGER, creato INTEGER);
+      CREATE TABLE p2p_ordini(ordine TEXT, stato TEXT, preso_da INTEGER);""")
+    def caso(stato, preso=111, ordine=482, chi=111):
+        ca.execute("DELETE FROM via_euro_scambi"); ca.execute("DELETE FROM p2p_ordini")
+        ca.execute("INSERT INTO via_euro_scambi VALUES ('s1', 111, 482, 0)")
+        ca.execute("INSERT INTO p2p_ordini VALUES ('s1', ?, ?)", (stato, preso))
+        return FA(ca, ordine, chi)
+    prova("il server non annulla l'ordine sotto uno scambio di $₿aratto vivo, "
+          "preso da chi compra (anche in garanzia, euro inviati, disputa, "
+          "concluso); libero se torna nel libro, finisce senza pagare, lo ha "
+          "un altro, o e' l'ordine o la persona sbagliati; senza tabelle, libero",
+          [True, True, True, True, False, False, False, False, False, False, False],
+          [caso("in-progress"), caso("active"), caso("dispute"), caso("success"),
+           caso("pending"), caso("canceled"), caso("expired"), caso("in-progress", preso=222),
+           caso("in-progress", ordine=483), caso("in-progress", chi=222), senza])
+    ca.close()
+    ann = _SORGENTE[_SORGENTE.index('@app.post("/api/orders/{ordine_id}/annulla")'):]
+    ann = ann[:ann.index("\n\n\n")]
+    prova("...e la rotta dell'annullo lo chiede prima del passaggio ad «annullato»",
+          True, 0 < ann.index("if via_euro_ferma_annullo(con, ordine_id, user[\"id\"]):")
+          < ann.index("UPDATE ordini SET stato='annullato'"))
     oo3 = _fn_js(mini, "function openOrder(id){")
     prova("...e la pagina dell'ordine, il pannello, l'orologio e il tasto Annulla "
           "contano anche lo scambio fermo", [True, True, True, True],
@@ -225790,26 +225820,44 @@ def prove_blocco_automatico():
            all(x not in codice(rotta).lower() for x in ("nwc", "stringa", "secret"))])
     facce = codice(_senza_prosa(pezzo("_facce_ordini_p2p")))
     prova("il volto porta `blocco_auto` SOLO per chi e' pronto, come `veloce`", True,
-          'if int(r["autore"] or 0) in pronti:\n            volto["blocco_auto"] = True' in facce)
+          'if int(r["autore"] or 0) in pronti and r["ordine"] in entro:\n            volto["blocco_auto"] = True' in facce)
     # (revisione del 4 dic) «pronto» e' un'impronta di presenza: esce solo a
     # chi chiede con $₿aratto in mano, mai di chi ha spento le recensioni
     import sqlite3 as _sqf
     cf = _sqf.connect(":memory:"); cf.row_factory = _sqf.Row
-    cf.executescript("""CREATE TABLE p2p_ordini(ordine TEXT, tg_id INTEGER);
+    cf.executescript("""CREATE TABLE p2p_ordini(ordine TEXT, tg_id INTEGER, euro TEXT);
       CREATE TABLE utenti(tg_id INTEGER, nome TEXT, rating REAL, n_feedback INTEGER, negozio TEXT,
         username TEXT, registrato INTEGER, avatar_scelta TEXT, avatar TEXT);
-      INSERT INTO p2p_ordini VALUES ('o1', 1), ('o2', 2);
+      INSERT INTO p2p_ordini VALUES ('o1', 1, '40,00 €'), ('o2', 2, '40,00 €'),
+        ('o3', 1, '150,00 €'), ('o4', 1, 'da 20,00 a 250,00 €'), ('o5', 1, 'da 20,00 a 90,00 €'),
+        ('o6', 1, '0,0153 ETH'), ('o7', 1, '100,00 €');
       INSERT INTO utenti VALUES (1, 'Sam', 0, 0, '', '', 0, '', ''), (2, 'Zitto', 0, 0, '', '', 0, '', '');""")
     ambf = {"_ordini_puliti_p2p": lambda o: list(o), "_marchi_mancati_p2p": lambda *a: {},
             "_marchi_dispute_p2p": lambda *a: {}, "_completati_p2p": lambda *a: {},
             "_veloci_p2p": lambda *a: set(), "_p2p_nascosti_fra": lambda con, t: {2},
-            "_blocco_auto_pronti_p2p": lambda con, t, adesso: {1, 2}, "e_staff": lambda t: False}
+            "_blocco_auto_pronti_p2p": lambda con, t, adesso: {1, 2}, "e_staff": lambda t: False,
+            "P2P_BLOCCO_AUTO_MAX_EURO": 100, "re": re}
+    exec(pezzo("_euro_massimo_libro_p2p"), ambf)
     exec(pezzo("_facce_ordini_p2p"), ambf)
+    EM = ambf["_euro_massimo_libro_p2p"]
+    prova("la cifra piu' alta della riga del libro: una cifra, un intervallo, le "
+          "migliaia; in moneta o storta vale 0",
+          [12.0, 250.0, 1250.0, 0.0, 0.0, 0.0],
+          [EM("12,00 €"), EM("da 20,00 a 250,00 €"), EM("da 20,00 a 1.250,00 €"),
+           EM("0,0153 ETH"), EM(""), EM(None)])
     F = ambf["_facce_ordini_p2p"]
     prova("`blocco_auto` solo con `con_blocco` (la rotta: chi puo' pagare in euro), "
           "mai di chi ha spento le recensioni", [[True, False], [False, False]],
           [[F(cf, ["o1", "o2"], 0, con_blocco=True)[k].get("blocco_auto", False) for k in ("o1", "o2")],
            [F(cf, ["o1", "o2"], 0)[k].get("blocco_auto", False) for k in ("o1", "o2")]])
+    tutti = F(cf, ["o1", "o3", "o4", "o5", "o6", "o7"], 0, con_blocco=True)
+    prova("...e solo sugli ordini entro il tetto (100 €): sopra, un intervallo che "
+          "lo passa col massimo e un ordine in moneta no; il tetto stesso si'",
+          [True, False, False, True, False, True],
+          [tutti[k].get("blocco_auto", False) for k in ("o1", "o3", "o4", "o5", "o6", "o7")])
+    ambf["P2P_BLOCCO_AUTO_MAX_EURO"] = 0
+    prova("...col tetto a zero, mai", False,
+          F(cf, ["o1"], 0, con_blocco=True)["o1"].get("blocco_auto", False))
     cf.close()
     rf = src[src.index('@app.post("/api/p2p/facce")'):]
     rf = rf[:rf.index("\n\n\n")]
