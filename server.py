@@ -62191,10 +62191,18 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # altrove (la riga sulla scheda dell'annuncio di quel negozio)
     _con_premi = db()
     try:
+        # col PREZZO (4 dic 2026, Andrea: «nella selezione dei premi
+        # sarebbe comodo vedere il loro prezzo»): quello scritto dal
+        # venditore, nella sua valuta; la tendina lo dice nella valuta
+        # delle soglie (prezzoArticoloPremio)
         profilo["premi_fedelta_articoli"] = [
-            {"id": int(r["id"]), "titolo": r["titolo"] or ""}
+            {"id": int(r["id"]), "titolo": r["titolo"] or "",
+             "valuta": "eur" if r["valuta"] == "eur" else "sats",
+             "prezzo_sats": int(r["prezzo_sats"] or 0),
+             "prezzo_eur": float(r["prezzo_eur"] or 0)}
             for r in _con_premi.execute(
-                "SELECT id, titolo FROM annunci WHERE venditore_id=? AND "
+                "SELECT id, titolo, valuta, prezzo_sats, prezzo_eur "
+                "FROM annunci WHERE venditore_id=? AND "
                 "stato='attivo' ORDER BY id DESC LIMIT 200",
                 (user["id"],))] if PREMI_FEDELTA_ATTIVI else []
         profilo["premi_da_riscuotere"] = premi_da_riscuotere(

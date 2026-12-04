@@ -56461,7 +56461,7 @@ function renderPremiFedelta(){
     return `<select onchange="premiFedeltaArticolo(${i}, this.value)" aria-label="Il regalo"
         style="${stile};width:100%;margin-top:6px">
         <option value="0"${aid ? '' : ' selected'}>✏️ Lo scrivo io</option>
-        ${articoli.map(a => `<option value="${a.id}"${a.id === aid ? ' selected' : ''}>🎁 ${esc(a.titolo)}</option>`).join('')}
+        ${articoli.map(a => { const pz = prezzoArticoloPremio(a, b.valuta); return `<option value="${a.id}"${a.id === aid ? ' selected' : ''}>🎁 ${esc(a.titolo)}${pz ? ' · ' + pz : ''}</option>`; }).join('')}
         ${fuori}
       </select>
       ${aid ? '' : `<input type="text" maxlength="${L.testo_max}" value="${esc(p.premio||'')}" placeholder="es. la borsa di tela"
@@ -56503,6 +56503,28 @@ function renderPremiFedelta(){
       <div class="section-label" style="margin-top:16px">🏆 I tuoi clienti</div>
       <div id="classificaClienti"><button type="button" class="scopri-link" style="margin-top:6px"
         onclick="caricaClassificaClienti()">Guarda chi ha speso di più da te</button></div>` : ''}`;
+}
+/* IL PREZZO NELLA TENDINA DEL REGALO (4 dic 2026, Andrea: «nella
+   selezione dei premi sarebbe comodo vedere il loro prezzo in sats o
+   euro a seconda di come e' la selezione»). Nella valuta delle SOGLIE
+   (l'interruttore € / ₿ del cassetto): quella scritta dal venditore si
+   dice tale e quale, l'altra si converte col «≈» davanti — e SOLO col
+   cambio vero in mano (cambioVivo): col valore di riserva il numero
+   sarebbe inventato, e allora meglio nessun prezzo. Testo semplice: in
+   un <option> l'HTML non si disegna. */
+function prezzoArticoloPremio(a, valuta){
+  if (!a) return '';
+  const inEur = a.valuta === 'eur';
+  const eurA = inEur ? Number(a.prezzo_eur) || 0 : 0;
+  const satsA = inEur ? 0 : Number(a.prezzo_sats) || 0;
+  const cambio = (typeof cambioVivo !== 'undefined' && cambioVivo
+                  && eurPerSat > 0) ? eurPerSat : 0;
+  if (valuta === 'sats') {
+    if (satsA > 0) return `${fmt(satsA)} sats`;
+    return (eurA > 0 && cambio) ? `≈ ${fmt(Math.round(eurA / cambio))} sats` : '';
+  }
+  if (eurA > 0) return `${fmtEur(eurA)} €`;
+  return (satsA > 0 && cambio) ? `≈ ${fmtEur(satsA * cambio)} €` : '';
 }
 function premiFedeltaCampo(i, campo, valore){
   const b = premiFedeltaBozza;

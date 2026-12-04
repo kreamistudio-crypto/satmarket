@@ -298,7 +298,8 @@ def main():
     me = asyncio.run(SRV.mio_profilo(x_tg_init_data=testata(VENDE),
                                      barattolo_sessione=""))
     prova("/api/me al negozio: valuta, articoli SUOI in vetrina, misure", (
-        "sats", [{"id": 1, "titolo": "La candela"}], 10_000, True), (
+        "sats", [{"id": 1, "titolo": "La candela", "valuta": "sats",
+                  "prezzo_sats": 100000, "prezzo_eur": 0.0}], 10_000, True), (
         me["premi_fedelta_valuta"], me["premi_fedelta_articoli"],
         me["premi_fedelta_leve"]["min_sats"],
         me["premi_fedelta_leve"]["classifica"]))

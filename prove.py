@@ -213461,9 +213461,20 @@ def prove_premi_fedelta():
     # giudice unico della lista e la riga «· 0 sats»
     di_negozio = pezzo_js(mini, "function premioDaRiscuotereDi(negozio){", "\n}\n") + "\n}\n"
     omaggio = pezzo_js(mini, "function rigaPremioOmaggio(negozio){", "\n}\n") + "\n}\n"
+    # il prezzo nella tendina del regalo (4 dic 2026): nella valuta
+    # delle soglie, l'altra col «≈» e solo col cambio vero
+    prezzo_art = pezzo_js(mini, "function prezzoArticoloPremio(a, valuta){", "\n}\n") + "\n}\n"
     js = ("const fmt = n => String(n);\n"
+          "const fmtEur = e => e.toFixed(2).replace('.', ',');\n"
           "const esc = s => String(s).replace(/</g,'&lt;');\n"
-          + soglia_js + nota + scheda + di_negozio + omaggio +
+          "let eurPerSat = 0.001, cambioVivo = true;\n"
+          "const aS = {valuta:'sats', prezzo_sats:20000, prezzo_eur:0};\n"
+          "const aE = {valuta:'eur', prezzo_sats:0, prezzo_eur:12.5};\n"
+          + soglia_js + nota + scheda + di_negozio + omaggio + prezzo_art +
+          "const pz = () => [prezzoArticoloPremio(aS,'sats'), prezzoArticoloPremio(aS,'eur'),"
+          " prezzoArticoloPremio(aE,'eur'), prezzoArticoloPremio(aE,'sats'),"
+          " prezzoArticoloPremio({valuta:'sats', prezzo_sats:0},'sats'), prezzoArticoloPremio(null,'eur')];\n"
+          "const prezziVivi = pz(); cambioVivo = false; const prezziMuti = pz();\n" +
           "let mieiPremiDaRiscuotere = [{negozio:'neg222', premio:'la <tazza>'}];\n"
           "const p = {soglia:100, premio:'la <borsa>'};\n"
           "const ps = {soglia:150000, premio:'la borsa', valuta:'sats'};\n"
@@ -213477,6 +213488,7 @@ def prove_premi_fedelta():
           "omaggio: rigaPremioOmaggio('neg222'),"
           "omaggioAltrove: rigaPremioOmaggio('neg999'),"
           "omaggioSenza: rigaPremioOmaggio(undefined),"
+          "prezziVivi, prezziMuti,"
           "niente: notaPremioFedelta({role:'buyer', premioFedelta:null})}));\n")
     r = _node_banco(js)
     if r is None:
@@ -213504,6 +213516,14 @@ def prove_premi_fedelta():
           'id="paccoPremio"' in mini
           and "pr.innerHTML = rigaPremioOmaggio(" in mini
           and "${accQta}${rigaPremioOmaggio(primo && primo.negozio)}" in mini)
+    prova("la tendina: il prezzo nella valuta delle soglie, l'altra ≈",
+          ["20000 sats", "≈ 20,00 €", "12,50 €", "≈ 12500 sats", "", ""],
+          r.get("prezziVivi"))
+    prova("...senza il cambio vero solo la valuta scritta, mai inventata",
+          ["20000 sats", "", "12,50 €", "", "", ""], r.get("prezziMuti"))
+    prova("...e la tendina lo scrive accanto al titolo", True,
+          "const pz = prezzoArticoloPremio(a, b.valuta);" in mini
+          and "${esc(a.titolo)}${pz ? ' · ' + pz : ''}</option>" in mini)
     prova("il cassetto: valuta, articoli e classifica", True,
           "premiFedeltaValuta(this.dataset.v)" in mini
           and "premiFedeltaArticolo(${i}, this.value)" in mini

@@ -1302,7 +1302,7 @@ leva: nessuna
 pubblico: sì
 
 ## 2026-12-04 · premio-nel-carrello
-frase: Se un negozio ti ha dato un premio fedeltà, adesso lo vedi anche nel carrello: «🎀 Premio in omaggio: la borsa · 0 sats». Non lo devi aggiungere tu e non cambia il totale: arriva nel pacco del tuo prossimo ordine lì.
-dove: il carrello di quel negozio, e «Controlla il carrello» prima di pagare.
+frase: Se un negozio ti ha dato un premio fedeltà, adesso lo vedi anche nel carrello: «🎀 Premio in omaggio: la borsa · 0 sats». Non lo devi aggiungere tu e non cambia il totale: arriva nel pacco del tuo prossimo ordine lì. E chi ha un negozio, quando sceglie il regalo dalla tendina dei premi fedeltà, vede accanto a ogni articolo il suo prezzo, in euro o in sats come le soglie.
+dove: il carrello di quel negozio, e «Controlla il carrello» prima di pagare; Profilo → 🎀 Premi fedeltà.
 leva: PREMI_FEDELTA_ATTIVI
 pubblico: sì
