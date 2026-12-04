@@ -840,7 +840,7 @@ RACCONTI_NEGOZI = {
         "intro": ("Bitvero nasce dalla voglia di studiare, sperimentare e "
                   "condividere conoscenze, rendendo Bitcoin comprensibile e "
                   "accessibile a tutti."),
-        "foto": True, "logo": False, "banner": True,
+        "foto": True, "logo": True, "banner": True,
         # la foto del quadrato in home (assets/racconti/<slug>-3.webp)
         "quadro": 3,
         # LA CARD IN HOME (4 dic 2026, AndreAI): il loro SeedSigner di

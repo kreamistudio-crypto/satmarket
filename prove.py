@@ -54445,6 +54445,12 @@ console.log(JSON.stringify(r));
     # (4 dic 2026, AndreAI: «non me lo mostrare spento, mostramelo acceso
     # con dentro i quadrati») lo schermo vola e atterra fermo sui tasti
     _sf = pezzo_js(mini, "function schermoFermo(card){", "\n}\n") + "\n}\n"
+    _rc = pezzo_js(mini, "function renderConsigliati(){", "\n}\n")
+    prova("...e nella pagina «Consigliati» la stessa sagoma, con lo schermo "
+          "acceso fermo (4 dic 2026)", (True, True, True),
+          ("${v.sagoma && v.banner ? ' sc-sagoma' : ''}" in _rc,
+           "${v.schermo && v.banner ? schermoAccesoHTML(v.schermo, v.slug) : ''}" in _rc,
+           "sagoma: s.sagoma === true, schermo: s.schermo ? schermoValido(s.schermo) : null});" in mini))
     prova("...e lo schermo della card vola e atterra acceso, fermo sulla "
           "pagina dei tasti, senza glitch",
           (True, True, True, True, True),
@@ -147958,7 +147964,8 @@ def _consigliati_giudice(src, mini, _pz):
              "intro": "I", "foto": False, "blocchi": [], "logo": True,
              "negozio": "", "venditore_tg": 525}
     cat = {"pubblicata": dict(finta, logo_giu=3, banner=True,
-                              logo_pieno=True),
+                              logo_pieno=True, effetti={"sagoma": True, "schermo": {
+                                  "dove": [1, 2, 3, 4], "pagine": [{"t": "lista", "voci": ["a"]}]}}),
            "bozza": dict(finta, banner=True),
            "senza-logo": dict(finta, logo=False),
            # il logo e' un VERO booleano: una stringa non accende niente
@@ -147972,9 +147979,10 @@ def _consigliati_giudice(src, mini, _pz):
         chieste.append(k)
         return tavola.get(k, d)
 
-    amb = {"impostazione": _imp, "RACCONTI_NEGOZI": cat}
+    amb = {"impostazione": _imp, "RACCONTI_NEGOZI": cat,
+           "ICONE_SCHERMO": ("corsi", "wallet", "lucchetto", "persone")}
     for nome in ("racconto_stato", "_venditore_racconto",
-                 "_logo_giu_consigliato", "consigliati_pubblici"):
+                 "_logo_giu_consigliato", "_schermo_card", "consigliati_pubblici"):
         exec(_pz(src, f"def {nome}(", "\n\n\n"), amb)
     cons = amb["consigliati_pubblici"]
     for s in ("pubblicata", "senza-logo", "logo-scritto", "orfana",
@@ -147991,14 +147999,19 @@ def _consigliati_giudice(src, mini, _pz):
     # file — il nome lo compone il client dallo slug che ha gia' ripassato
     # ...E SETTE (20 nov 2026, AndreAI): il LOGO PIENO, la foto quadrata
     # che riempie la card, anche lui un vero/falso
-    prova("...con sette chiavi e nessun'altra",
-          [["banner", "emoji", "logo_giu", "logo_pieno", "negozio", "slug",
-            "titolo"]] * 2,
+    # ...E NOVE (4 dic 2026, la card che e' il suo disegno): la SAGOMA,
+    # vero/falso, e lo SCHERMO giudicato da _schermo_card
+    prova("...con nove chiavi e nessun'altra",
+          [["banner", "emoji", "logo_giu", "logo_pieno", "negozio", "sagoma",
+            "schermo", "slug", "titolo"]] * 2,
           [sorted(x) for x in fuori])
     prova("...e il logo pieno e' vero solo col True del catalogo",
           [True, False], [x.get("logo_pieno") for x in fuori])
     prova("...e il banner e' vero solo col True del catalogo", [True, False],
           [x.get("banner") for x in fuori])
+    prova("...e la sagoma e lo schermo solo dal catalogo e in forma",
+          [(True, True), (False, False)],
+          [(x.get("sagoma"), bool(x.get("schermo"))) for x in fuori])
     # IL RITOCCO DEL LOGO (set 2026): esce quel che il catalogo dice, e
     # senza la chiave vale zero — il logo sta dove lo mette il riquadro
     prova("...col ritocco del logo dal catalogo, zero se non c'e'", [3, 0],

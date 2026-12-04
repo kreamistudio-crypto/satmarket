@@ -2885,6 +2885,9 @@
   "https://www.x.tld/"` (solo la prima pagina di un dominio,
   `linkSitoRacconto`) fa il bottone del sito, scuro: «Entra» resta il
   primo bottone Telegram (`entra_della_pagina`, `entra_del_negozio`).
+  La busta dei Consigliati (`consigliati_pubblici`) porta `sagoma` e
+  `schermo` dal catalogo, cosi' anche nella pagina «Consigliati» la card
+  e' il disegno, con lo schermo fermo sui tasti (`schermoAccesoHTML`).
   IL COLORE DEL BOTTONE «ENTRA» (3 dic 2026): la foto col `bottone:
   True` puo' dire `"colore": "blu"`; il client lo passa a
   `bottoneEntra` (pagina in alto e sotto la foto, scheda dell'annuncio,

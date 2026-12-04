@@ -30265,7 +30265,8 @@ function consigliatiPubblicati(){
     fuori.push({slug, titolo: String(s.titolo || ''),
                 emoji: String(s.emoji || '📣'), negozio: String(s.negozio),
                 banner: s.banner === true ? slug + '.webp' : '',
-                giu: s.logo_giu, pieno: s.logo_pieno === true});
+                giu: s.logo_giu, pieno: s.logo_pieno === true,
+                sagoma: s.sagoma === true, schermo: s.schermo ? schermoValido(s.schermo) : null});
   });
   /* I NEGOZI CHE HANNO PAGATO «Da scoprire» (23 nov 2026, decisione di
      Andrea): finiti i giorni pagati restano qui PER SEMPRE, finche' un
@@ -30551,13 +30552,13 @@ function renderConsigliati(){
     return;
   }
   box.innerHTML = voci.map(v => `
-    <div class="scoprire-card" role="button" tabindex="0" data-slug="${v.slug}"
+    <div class="scoprire-card${v.sagoma && v.banner ? ' sc-sagoma' : ''}" role="button" tabindex="0" data-slug="${v.slug}"
          aria-label="${esc(v.titolo)}" onclick="apriConsigliato(this.dataset.slug)"
          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriConsigliato(this.dataset.slug);}">
       ${v.banner || v.bannerUrl ? `<img src="${v.bannerUrl ? esc(v.bannerUrl) : '/assets/scoprire/' + v.banner}" alt="" loading="lazy"
            decoding="async" onerror="this.remove()"
       ><span class="sc-riserva" aria-hidden="true"><span class="sc-emoji">${esc(v.emoji)}</span>${esc(v.titolo)}</span
-      >` : `<span class="sc-riserva cons-riserva" aria-hidden="true"><img
+      >${v.schermo && v.banner ? schermoAccesoHTML(v.schermo, v.slug) : ''}` : `<span class="sc-riserva cons-riserva" aria-hidden="true"><img
            src="${esc(logoConsigliato(v))}" alt="" loading="lazy"
            decoding="async" onerror="this.remove()">${esc(v.titolo)}</span
       >`}
@@ -32599,6 +32600,14 @@ function testataNegozio(chi){
    con lo schermo vola e atterra con lo schermo fermo sui quattro tasti,
    senza glitch. E' una copia del markup gia' disegnato (testi gia'
    passati da esc), con la sola pagina dei tasti; senza tasti, la prima */
+/* ...e lo stesso schermo fermo come markup, per la pagina «Consigliati»
+   (4 dic 2026): lo disegna schermoHTML e lo ferma schermoFermo */
+function schermoAccesoHTML(sch, slug){
+  const d = document.createElement('div');
+  d.innerHTML = schermoHTML(sch, slug);
+  const c = schermoFermo(d);
+  return c ? c.outerHTML : '';
+}
 function schermoFermo(card){
   const ss = card && card.querySelector && card.querySelector('.sc-ss');
   if (!ss) return null;

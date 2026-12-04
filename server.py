@@ -5808,7 +5808,9 @@ def consigliati_pubblici(con) -> list:
     chiunque apra la home, e come `racconto_pubblico` non sa (e non deve
     sapere) chi bussa. Il moderatore la bozza la guarda dalla porta sua.
 
-    Escono sette chiavi e nessun'altra: lo slug (per il logo), il
+    Escono nove chiavi e nessun'altra (le ultime due dal 4 dic 2026:
+    `sagoma` e `schermo`, la card che e' il suo disegno, come in home):
+    lo slug (per il logo), il
     titolo, l'emoji, il CODICE del negozio RISOLTO — mai il tg_id
     con cui il catalogo puo' legare la pagina, il patto dei CAMPI_RACCONTO
     —, `logo_giu`, il ritocco del suo logo nel quadrato (set 2026), e
@@ -5843,7 +5845,15 @@ def consigliati_pubblici(con) -> list:
                           "logo_giu": _logo_giu_consigliato(
                               r.get("logo_giu")),
                           "logo_pieno": r.get("logo_pieno") is True,
-                          "banner": r.get("banner") is True})
+                          "banner": r.get("banner") is True,
+                          # LA CARD CHE E' IL SUO DISEGNO (4 dic 2026): nella
+                          # pagina «Consigliati» la stessa sagoma della home,
+                          # senza fondo ne' angoli, e lo schermo acceso fermo
+                          # sui tasti; solo col True del catalogo e con lo
+                          # schermo in forma (_schermo_card), sennò niente
+                          "sagoma": (r.get("effetti") or {}).get("sagoma") is True,
+                          "schermo": _schermo_card(
+                              (r.get("effetti") or {}).get("schermo"))})
     except Exception as e:
         print(f"⚠️ [consigliati] la lista non si legge: {e}")
         return []
