@@ -20675,18 +20675,28 @@ def _pagato_in_euro(con, ordine_id) -> bool:
     promozione) Lo dicono solo le righe che scrive il SERVER: il registro
     `giroconti` (nasce dopo la garanzia incassata, prima che la riserva
     paghi), l'impegno del salvadanaio di vendita ('confermato' prima che
-    il portafoglio paghi) o la fattura lunga dell'ordine (`fattura_scade`,
-    solo col metodo giroconto). Il legame `via_euro_scambi` no: lo porta il
+    il portafoglio paghi) o la fattura lunga dell'ordine (`fattura_scade`)
+    con lo scambio legato preso da chi compra e rilasciato (mostrod). Il legame `via_euro_scambi` no: lo porta il
     client, e un ordine legato puo' averlo pagato il wallet. Un database
     senza le tabelle vale «no»: la ricevuta di sempre."""
     for sql in ("SELECT 1 FROM giroconti WHERE ordine_id=?",
                 "SELECT 1 FROM salvadanaio_impegni WHERE ordine_id=? "
                 "AND stato IN ('confermato','pagato')",
-                # ...e la FATTURA LUNGA (secondo giro della revisione): la
-                # scrive solo il POST /orders col metodo giroconto. Se il
-                # giroconto dice no (il tetto) il deposito lo salda il
-                # pagamento dello scambio, e la riga di `giroconti` non c'e'
-                "SELECT 1 FROM ordini WHERE id=? AND COALESCE(fattura_scade,0)>0"):
+                # ...e la FATTURA LUNGA saldata dallo SCAMBIO (secondo e
+                # terzo giro della revisione): se il giroconto dice no (il
+                # tetto) il deposito lo paga lo scambio al rilascio, e la riga
+                # di `giroconti` non c'e'. La fattura lunga da sola non basta
+                # (il metodo lo sceglie il client, e la puo' pagare un wallet):
+                # serve lo scambio legato, preso da chi compra — `preso_da`,
+                # che il libro scrive solo se mostrod lo conferma — e il suo
+                # rilascio raccontato da mostrod. Un wallet che paga prima del
+                # rilascio ha la ricevuta di sempre
+                "SELECT 1 FROM ordini o JOIN via_euro_scambi v ON v.ordine=o.id "
+                "AND v.compratore=o.compratore_id JOIN p2p_ordini p "
+                "ON p.ordine=v.ordine_p2p AND p.preso_da=o.compratore_id "
+                "AND p.lato='sell' WHERE o.id=? AND COALESCE(o.fattura_scade,0)>0 "
+                "AND EXISTS(SELECT 1 FROM p2p_momenti m WHERE m.ordine=p.ordine "
+                "AND m.momento IN ('rilasciato','concluso') AND m.fonte='mostro')"):
         try:
             if con.execute(sql, (int(ordine_id),)).fetchone():
                 return True

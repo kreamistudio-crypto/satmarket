@@ -226791,13 +226791,34 @@ def prove_sbaratto_avvisi_venditore():
     cr.execute("CREATE TABLE giroconti(ordine_id INTEGER, stato TEXT)")
     cr.execute("INSERT INTO giroconti VALUES(9, 'in_corso')")
     esiti.append(pie(cr, 9))                              # giroconto
-    # (secondo giro) il giroconto che dice no (il tetto): niente riga in
-    # `giroconti`, ma la fattura lunga dell'ordine c'e'
-    cr.execute("CREATE TABLE ordini(id INTEGER, fattura_scade INTEGER)")
-    cr.execute("INSERT INTO ordini VALUES(10, 2000000000), (11, 0), (7, NULL)")
-    esiti += [pie(cr, 10), pie(cr, 11), pie(cr, 7)]
-    prova("pagato in euro = giroconto, salvadanaio o fattura lunga; il legame "
-          "da solo no", [False, False, False, True, True, True, False, False], esiti)
+    # (secondo e terzo giro) il giroconto che dice no (il tetto): niente
+    # riga in `giroconti`; vale la fattura lunga SALDATA DALLO SCAMBIO —
+    # legato, preso da chi compra (confermato da mostrod) e rilasciato
+    cr.execute("CREATE TABLE ordini(id INTEGER, compratore_id INTEGER, "
+               "fattura_scade INTEGER)")
+    cr.execute("CREATE TABLE p2p_ordini(ordine TEXT, lato TEXT, preso_da INTEGER)")
+    cr.execute("CREATE TABLE p2p_momenti(ordine TEXT, momento TEXT, fonte TEXT)")
+    FL = 2000000000
+    for oid, chi, scade, sc, preso, lato, mom, fonte in (
+            (10, 1, FL, "s10", 1, "sell", "rilasciato", "mostro"),   # si'
+            (11, 1, 0, "s11", 1, "sell", "rilasciato", "mostro"),    # niente fattura lunga
+            (12, 1, FL, "s12", 1, "sell", "", ""),                   # scambio non rilasciato: il wallet
+            (13, 1, FL, "s13", 2, "sell", "rilasciato", "mostro"),   # scambio di un altro
+            (14, 1, FL, "s14", 1, "sell", "rilasciato", "libro"),    # rilascio non da mostrod
+            (15, 1, FL, "s15", 1, "buy", "rilasciato", "mostro"),    # lato sbagliato
+            (16, 1, FL, "", 0, "", "", "")):                          # nessun legame
+        cr.execute("INSERT INTO ordini VALUES(?,?,?)", (oid, chi, scade))
+        if sc:
+            cr.execute("INSERT INTO via_euro_scambi VALUES(?, ?, ?, 0)", (sc, chi, oid))
+            cr.execute("INSERT INTO p2p_ordini VALUES(?,?,?)", (sc, lato, preso))
+        if mom:
+            cr.execute("INSERT INTO p2p_momenti VALUES(?,?,?)", (sc, mom, fonte))
+    esiti += [pie(cr, n) for n in range(10, 17)]
+    prova("pagato in euro = giroconto, salvadanaio, o fattura lunga con lo scambio "
+          "preso da chi compra e rilasciato da mostrod; il legame o la fattura "
+          "lunga da soli no",
+          [False, False, False, True, True,
+           True, False, False, False, False, False, False], esiti)
     prova("...e la ricevuta chiede a quel giudice, non a `via_euro_scambi`",
           [True, False], ['globals().get("_pagato_in_euro")' in ric,
                           "via_euro_scambi" in ric])
