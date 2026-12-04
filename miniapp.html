@@ -89925,7 +89925,13 @@ const VIA_EURO_MINUTI_SERIE = 1440;
    stesso conto, nello stesso ordine, di `sbaratto_sconto_massimo` del
    server, che lo rifa' col premio letto dal libro. `scontoSats` e'
    quanto paga chi vende; `coperto` = il cambio lo copre tutto lui. */
-function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto){
+/* LA SOGLIA DEL PREZZO (4 dic 2026, priorita' di Andrea: «la fee deve
+   essere sempre piu' conveniente per chi compra»): un venditore che
+   blocca in fretta, o che da' piu' tempo per pagare, passa davanti al piu'
+   economico solo se costa al piu' l'1% o 10 centesimi in piu' */
+const VIA_EURO_SOGLIA_PCT = 1;
+const VIA_EURO_SOGLIA_MIN = 0.10;
+function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){
   const no = Array.isArray(nonHo) ? nonHo : [];
   /* (26 nov 2026) anche in franchi: la valuta dell'ordine e i suoi metodi */
   const fiat = valuta || 'EUR';
@@ -89940,7 +89946,7 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
      (un /api/me di prima) il premio vale zero: lo sconto piu' stretto,
      che il server accetta sempre, mai un «no» dopo la presa */
   const premioMax = sconto && Number(sconto.premioMax) > 0 ? Number(sconto.premioMax) : 0;
-  let meglio = null;
+  const tutti = [];
   for (const o of ordini) {
     if (!o || o.lato !== 'sell' || o.fiat !== fiat) continue;
     if (o.stato && o.stato !== 'pending') continue;
@@ -89970,15 +89976,43 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
     const cifra = o.euroMax > 0 ? euro : o.euro;
     const m0 = typeof minutiDi === 'function' ? Number(minutiDi(o)) || 0 : 0;
     const tempo = m0 > 0 ? m0 : VIA_EURO_MINUTI_SERIE;
-    if (!meglio || tempo > meglio.tempo
-        || (tempo === meglio.tempo && (cifra < meglio.euro
-            || (cifra === meglio.euro && (o.creato || 0) > meglio.creato))))
-      meglio = {id: o.id, euro: cifra, metodi: metodi, fiat: fiat,
+    const r0 = typeof prioritaDi === 'function' ? Number(prioritaDi(o)) : NaN;
+    tutti.push({rango: isFinite(r0) ? r0 : 3, scelta: {id: o.id, euro: cifra, metodi: metodi, fiat: fiat,
                 premium: Number(o.premium) || 0, creato: o.creato || 0,
                 intervallo: o.euroMax > 0, tempo: tempo, minuti: m0 > 0 ? m0 : 0,
-                scontoSats: scontoSats, coperto: coperto, alTetto: alTetto};
+                scontoSats: scontoSats, coperto: coperto, alTetto: alTetto}});
   }
-  return meglio;
+  if (!tutti.length) return null;
+  /* LE PRIORITA' (4 dic 2026, Andrea): fra chi costa al piu' la soglia in
+     piu' del piu' economico, prima chi ha i sats gia' pronti (0: il
+     salvadanaio di vendita, 1: il blocco automatico — `prioritaDi`), poi
+     chi di solito blocca in fretta (2), poi gli altri (3); a pari rango
+     il piu' tempo per pagare (27 nov 2026), poi il prezzo, poi il piu'
+     nuovo. Fuori soglia vince il prezzo, sempre. */
+  const minimo = Math.min.apply(null, tutti.map(c => c.scelta.euro));
+  const soglia = Math.max(minimo * VIA_EURO_SOGLIA_PCT / 100, VIA_EURO_SOGLIA_MIN);
+  let meglio = null;
+  for (const c of tutti) {
+    const x = c.scelta;
+    if (x.euro > minimo + soglia + 1e-9) continue;
+    const m = meglio && meglio.scelta;
+    if (!meglio || c.rango < meglio.rango
+        || (c.rango === meglio.rango && (x.tempo > m.tempo
+            || (x.tempo === m.tempo && (x.euro < m.euro
+                || (x.euro === m.euro && x.creato > m.creato))))))
+      meglio = c;
+  }
+  return meglio.scelta;
+}
+/* il rango di un ordine per `viaEuroScelta`: 2 se chi l'ha pubblicato ha
+   il badge «⚡ Risponde in fretta» (il volto del libro: negli ultimi 30
+   giorni almeno tre scambi con persone diverse, garanzia pagata in una
+   mediana di dieci minuti, nessuna presa lasciata senza risposta —
+   `_veloci_p2p` sul server), 3 gli altri. Lo 0 del salvadanaio e l'1 del
+   blocco automatico arriveranno coi loro cantieri. */
+function viaEuroPriorita(o){
+  const f = o && typeof p2pFacce === 'object' && p2pFacce ? p2pFacce[o.id] : null;
+  return f && f.veloce === true ? 2 : 3;
 }
 /* chi vende l'annuncio offre lo sconto Sbaratto? Il suo tetto, o 0 (mai
    sui miei annunci, e solo a chi vede «Non hai sats?») */
@@ -90026,7 +90060,7 @@ function viaEuroOfferta(sats){
   const o = (lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili(), sats, perSat, fee, ordiniP2P(), viaEuroNonHo,
                           valuta, valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI,
                           typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
-                          viaEuroSconto()) : null)
+                          viaEuroSconto(), viaEuroPriorita) : null)
     || viaEuroOffertaOc(sats, valuta, perSat, fee);
   if (!o) return null;
   /* il tetto in euro vale per gli euro; in franchi non c'e' (Andrea) */

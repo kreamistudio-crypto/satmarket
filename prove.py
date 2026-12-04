@@ -222829,7 +222829,9 @@ console.log(JSON.stringify([7, 8, 9, 10, 0, 11].map(n => (viaEuroScambioDellOrdi
     prog = (_riga_js(mini, "const VIA_EURO_METODI = ")
             + _riga_js(mini, "const VIA_EURO_MARGINE = ")
             + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
-            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto){")
+            + _riga_js(mini, "const VIA_EURO_SOGLIA_PCT = ")
+            + _riga_js(mini, "const VIA_EURO_SOGLIA_MIN = ")
+            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
             + r"""
 const O = (id, extra) => Object.assign({id, lato: 'sell', fiat: 'EUR', stato: 'pending',
   euro: 10, euroMax: 100, sats: 0, premium: 0, metodi: ['SEPA Instant'], creato: 1}, extra || {});
@@ -222860,6 +222862,19 @@ const md = o => MIN[o.id] || 0;
 r.tempo = viaEuroScelta([O('a'), O('b', {premium: 3})], 40000, per, 0.02, {}, [], 'EUR', null, md);
 r.tempoCorti = viaEuroScelta([O('a'), O('c', {premium: 3}), O('d', {premium: 1})], 40000, per, 0.02, {}, [], 'EUR', null, md);
 r.senzaMinuti = viaEuroScelta([O('a'), O('b', {premium: 3})], 40000, per, 0.02, {});
+// (4 dic 2026) ...ma solo dentro la soglia: allo stesso prezzo vince il tempo
+r.tempoPari = viaEuroScelta([O('a', {creato: 9}), O('b')], 40000, per, 0.02, {}, [], 'EUR', null, md);
+// (4 dic 2026) LE PRIORITA': rango 2 = chi blocca in fretta, 3 gli altri
+const RANGO = {b: 2, f: 2, g: 2};
+const pr = o => RANGO[o.id] !== undefined ? RANGO[o.id] : 3;
+r.rango = viaEuroScelta([O('a', {creato: 9}), O('b')], 40000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
+r.rangoCaro = viaEuroScelta([O('a'), O('b', {premium: 3})], 40000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
+r.rangoTempo = viaEuroScelta([O('a', {creato: 9}), O('b')], 40000, per, 0.02, {}, [], 'EUR', null,
+                             o => o.id === 'b' ? 15 : 0, null, pr);
+// la soglia dei 10 centesimi, su una cifra piccola (5 €): 5,08 dentro, 5,20 fuori
+r.dieci = viaEuroScelta([O('a', {euro: 5, euroMax: 0}), O('f', {euro: 5.08, euroMax: 0})], 4000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
+r.undici = viaEuroScelta([O('a', {euro: 5, euroMax: 0}), O('g', {euro: 5.2, euroMax: 0})], 4000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
+r.chiavi = Object.keys(r.rango).sort();
 console.log(JSON.stringify(r));
 """)
     with _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
@@ -222897,13 +222912,23 @@ console.log(JSON.stringify(r));
           ["c", ["TWINT", "Revolut"], "CHF", None],
           [r["chf"]["id"], r["chf"]["metodi"], r["chf"]["fiat"], r["chfNoEuro"]])
     prova("...e in euro l'offerta lo dice", "EUR", r["base"]["fiat"])
-    prova("piu' tempo prima (27 nov 2026): fra chi va bene vince chi da' piu' "
-          "minuti per pagare (le 24 ore di serie battono i 15 minuti anche "
-          "costando di piu'), fra due corti il piu' lungo; l'offerta porta i "
-          "minuti (0 = 24 ore); senza minuti la scelta di prima",
-          [["b", 0], ["c", 60], "a"],
-          [[r["tempo"]["id"], r["tempo"]["minuti"]], [r["tempoCorti"]["id"], r["tempoCorti"]["minuti"]],
-           r["senzaMinuti"]["id"]])
+    prova("piu' tempo prima (27 nov 2026), ma dal 4 dic 2026 solo dentro la "
+          "soglia del prezzo (1% o 10 centesimi, Andrea: «la fee deve essere "
+          "sempre piu' conveniente per chi compra»): allo stesso prezzo le 24 "
+          "ore battono i 15 minuti; costando due euro in piu' no; l'offerta "
+          "porta i minuti (0 = 24 ore)",
+          [["b", 0], ["a", 15], "a", "a"],
+          [[r["tempoPari"]["id"], r["tempoPari"]["minuti"]], [r["tempo"]["id"], r["tempo"]["minuti"]],
+           r["tempoCorti"]["id"], r["senzaMinuti"]["id"]])
+    prova("le priorita' (4 dic 2026): allo stesso prezzo passa davanti chi di "
+          "solito blocca in fretta, anche contro il piu' nuovo e contro piu' "
+          "tempo per pagare; costando di piu' della soglia, no",
+          ["b", "a", "b"], [r["rango"]["id"], r["rangoCaro"]["id"], r["rangoTempo"]["id"]])
+    prova("...la soglia minima dei 10 centesimi: 5,08 € contro 5 € passa, 5,20 € "
+          "no", ["f", "a"], [r["dieci"]["id"], r["undici"]["id"]])
+    prova("...e l'offerta resta la stessa di prima, senza campi nuovi",
+          ["alTetto", "coperto", "creato", "euro", "fiat", "id", "intervallo",
+           "metodi", "minuti", "premium", "scontoSats", "tempo"], r["chiavi"])
     rv = _fn_js(mini, "function renderViaEuro(){")
     rt = _fn_js(mini, "function viaEuroRigaTempo(o){")
     prova("...e prima di «Continua» il riquadro ⏱ dello scambio, con la sua "
@@ -222911,7 +222936,7 @@ console.log(JSON.stringify(r));
           rv.index("+ viaEuroRigaTempo(o)") < rv.index("onclick=\"viaEuroContinua()\"")
           and "rigaTempoPagareScambioP2P({stato: 'attivo', lato: 'compro', pagaEntro: 0," in rt
           and "if (!min || typeof rigaTempoPagareScambioP2P !== 'function') return '';" in rt
-          and "minutiPagareOrdineP2P : null,\n                          viaEuroSconto()) : null)" in mini
+          and "minutiPagareOrdineP2P : null,\n                          viaEuroSconto(), viaEuroPriorita) : null)" in mini
           and "'Avrai <b>' + minutiPagareDetteP2P(min) + '</b> per inviare gli euro: il tempo parte quando chi vende ti dice dove mandarli.'" in mini)
 
     # --- i franchi: la valuta dal fuso, la scelta a mano, le parole ---------
@@ -223875,7 +223900,9 @@ def prove_sconto_sbaratto():
     prog = (_riga_js(mini, "const VIA_EURO_METODI = ")
             + _riga_js(mini, "const VIA_EURO_MARGINE = ")
             + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
-            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto){")
+            + _riga_js(mini, "const VIA_EURO_SOGLIA_PCT = ")
+            + _riga_js(mini, "const VIA_EURO_SOGLIA_MIN = ")
+            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
             + r"""
 const O = (id, premium) => ({id, lato: 'sell', fiat: 'EUR', stato: 'pending', euro: 10,
   euroMax: 5000, sats: 0, premium, metodi: ['SEPA Instant'], creato: 1});
@@ -223951,7 +223978,7 @@ console.log(JSON.stringify(casi));
           and "' te li offre ' + chiVende" in rv and "' di cambio, '" in rv)
     prova("lo sconto passa solo da Lightning: l'on-chain dello Sbaratto non lo "
           "riceve", True,
-          "viaEuroSconto()) : null)" in _fn_js(mini, "function viaEuroOfferta(sats){")
+          "viaEuroSconto(), viaEuroPriorita) : null)" in _fn_js(mini, "function viaEuroOfferta(sats){")
           and "viaEuroSconto" not in _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){"))
     sp = _fn_js(mini, "function sbarattoPct(l){")
     prova("il bollino solo a chi vede «Non hai sats?», mai sui miei annunci, "
@@ -224149,6 +224176,13 @@ console.log(JSON.stringify({
           and "return paginaEuroHTML(o, ve, viaEuroPaginaOrdine(o, ve), v.html, false, 'ordDaPagare', v.orma);"
               in _fn_js(mini, "function pannelloDaPagare(o){"))
 
+    # (4 dic 2026) LE PRIORITA' DI $₿ARATTO: «i venditori che di solito
+    # bloccano in fretta» sono quelli col badge «⚡ Risponde in fretta», che
+    # il volto del libro porta gia' (`veloce`)
+    pri = _fn_js(mini, "function viaEuroPriorita(o){")
+    prova("il rango di $₿aratto viene dal badge «⚡ Risponde in fretta» del volto",
+          True, "return f && f.veloce === true ? 2 : 3;" in pri and "p2pFacce[o.id]" in pri)
+
 
 def prove_non_hai_sats_onchain():
     """«NON HAI SATS?» ANCHE ON-CHAIN (27 nov 2026, cantiere via-euro-onchain;
@@ -224288,7 +224322,9 @@ def prove_non_hai_sats_onchain():
             + _riga_js(mini, "const VIA_EURO_MARGINE = ")
             + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
             + _riga_js(mini, "const ONCHAIN_POLVERE = ")
-            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto){")
+            + _riga_js(mini, "const VIA_EURO_SOGLIA_PCT = ")
+            + _riga_js(mini, "const VIA_EURO_SOGLIA_MIN = ")
+            + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
             + _fn_js(mini, "function viaEuroOcId(id){")
             + _fn_js(mini, "function viaEuroOrdiniOc(){")
             + _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){")
