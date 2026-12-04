@@ -222540,6 +222540,52 @@ def prove_non_hai_sats():
           "'Non hai sats? Paga in altri modi' : 'Non hai sats?'" in mini
           and 'id="payViaEuro" class="btn orange via-euro-btn"' in mini
           and "paga in euro" not in _fn_js(mini, "function viaEuroTasto(sats, dove){").lower())
+    # IL TASTO «$₿aratto» (4 dic 2026, la proposta D di Andrea): in cassa
+    # l'interruttore, e in euro il tasto nero con la cifra vera
+    acc = _fn_js(mini, "function viaEuroAccanto(paga, sats){")
+    prog = (
+        "const esc = s => String(s);\n"
+        "const VIA_EURO_NOMI = {'SEPA Instant': 'Bonifico istantaneo', 'Revolut': 'Revolut'};\n"
+        "let match = true, offerta = {euro: 12, fiat: 'EUR', metodi: ['SEPA Instant', 'Revolut']};\n"
+        "const viaEuroTasto = () => match ? '<b>t</b>' : '';\n"
+        "const viaEuroOfferta = () => match ? offerta : null;\n"
+        "let libro = 0; const viaEuroLibro = () => { libro++; }; const viaEuroDopoLibro = null;\n"
+        "let viaEuroScelgoEuro = false;\n"
+        + _fn_js(mini, "function viaEuroLogo(){") + "\n" + acc + "\n"
+        "const P = '<button id=\"acqCompra\">Paga</button>';\n"
+        "const sats = viaEuroAccanto(P, 11500);\n"
+        "viaEuroScelgoEuro = true; const euro = viaEuroAccanto(P, 11500);\n"
+        "offerta = {euro: 11, fiat: 'CHF', metodi: ['Revolut']}; const chf = viaEuroAccanto(P, 11500);\n"
+        "match = false; const senza = viaEuroAccanto(P, 11500);\n"
+        "console.log(JSON.stringify({sats, euro, chf, senza, libro}));\n")
+    r = _node_banco(prog)
+    if r is None:
+        salta("il tasto «$₿aratto» in cassa", "node non installato")
+    else:
+        prova("in cassa l'interruttore: in sats solo il «Paga» di sempre (col suo "
+              "id), niente tasto nero", [True, True, True, False],
+              ["⚡ Paghi in sats" in r["sats"], "€ Paghi in euro" in r["sats"],
+               '<button id="acqCompra">Paga</button>' in r["sats"],
+               "btn-sbaratto" in r["sats"]])
+        prova("...in euro il tasto nero col logo e la cifra vera accanto, i "
+              "metodi dell'ordine sotto, e «Paga» non c'e'", [True, True, True, True, False],
+              ['class="btn-sbaratto" onclick="apriViaEuro(\'cassa\')"' in r["euro"],
+               '<span class="logo-sb">$<span class="b">B</span>aratto</span><span class="cifra-sb">12 €</span>' in r["euro"],
+               "Bonifico istantaneo o Revolut · chi vende riceve sats" in r["euro"],
+               'class="on" onclick="viaEuroScegli(true)"' in r["euro"],
+               "acqCompra" in r["euro"]])
+        prova("...in franchi «Paghi in franchi» e la cifra in CHF (mai «euro» a "
+              "Lugano); senza un match vero la cassa e' quella di ieri", [True, True, False, True, 1],
+              ["Paghi in franchi" in r["chf"], "11 CHF" in r["chf"], "euro" in r["chf"],
+               r["senza"] == '<button id="acqCompra">Paga</button>', r["libro"]])
+    prova("...il libro nuovo ridisegna la cassa anche in euro (dove «Paga» non "
+          "c'e'), la stellina sta ferma a effetti ridotti, il tasto e' nero coi "
+          "due temi", [True, 2, True, True],
+          ["return !!(el('acqCompra') || document.querySelector('.btn-sbaratto'));" in mini,
+           mini.count("if (acqDati && cassaAccesaViaEuro()) renderAcquisto();"),
+           "@media (prefers-reduced-motion: reduce){.btn-sbaratto .stella{animation:none;opacity:.6}}" in mini,
+           "background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;" in mini
+           and 'html[data-tema="scuro"] .btn-sbaratto' not in mini])
     i_qr = mini.index('<div class="qr" id="payQr"></div>')
     prova("...quello del QR sta subito sotto il codice, prima della fattura "
           "scritta", True,
@@ -224281,7 +224327,8 @@ def prove_chiedi_al_venditore():
           "ridisegnano cassa e foglio del QR (26 nov 2026)", True,
           "if (!mio && typeof viaEuroLibro === 'function') viaEuroLibro(viaEuroDopoLibro);" in od
           and "if (p2pLettura) { p2pLettura.then(dopo).catch(() => {}); return; }" in lb
-          and "if (acqDati && el('acqCompra')) renderAcquisto();" in dl
+          # (4 dic 2026) la cassa in euro non ha «Paga»: conta anche il tasto «$₿aratto»
+          and "if (acqDati && cassaAccesaViaEuro()) renderAcquisto();" in dl
           and "payViaEuroVista(viaEuroSatsQr)" in dl
           and "viaEuroSatsQr = sats > 0 ? sats : 0;" in mini)
     inc_v = pezzo("_incassa_ordine")

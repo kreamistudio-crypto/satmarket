@@ -1240,3 +1240,9 @@ frase: Sulle card P2P le icone in alto a destra, quelle che dicono cosa dai e co
 dove: P2P → il libro ordini e I miei scambi.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · tasto-sbaratto
+frase: Alla cassa ora scegli «⚡ Paghi in sats» o «€ Paghi in euro»: in euro compare il tasto nero «$₿aratto» con la cifra accanto, e paghi con bonifico istantaneo, Satispay, Revolut o TWINT mentre chi vende riceve sats.
+dove: la scheda di un oggetto → «🔒 Compra in sicurezza» → in fondo alla cassa.
+leva: VIA_EURO_SOLO_ADMIN (finché è accesa «Non hai sats?» è solo dei moderatori)
+pubblico: no

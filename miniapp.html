@@ -12063,6 +12063,35 @@
   /* «Non hai sats?» accanto a «Paga» (23 nov 2026): due tasti pari */
   .via-euro-fila{display:flex;gap:10px}
   .via-euro-fila > .btn{flex:1;min-width:0}
+  /* IL TASTO «$₿aratto» (4 dic 2026, la proposta D scelta da Andrea): in
+     cassa l'interruttore «⚡ Paghi in sats | € Paghi in euro»; in sats resta
+     il «Paga» di sempre, in euro il tasto NERO dello spot della nonna (bordo
+     e alone arancio, la stellina) con la cifra accanto al logo, nero col
+     tema chiaro e con lo scuro. Il logo e' testo (Baloo 2 800) e la ₿ e' una
+     B con le due barrette disegnate: nessun file in piu', nitido a ogni
+     grandezza, e la cifra sta sulla stessa riga delle lettere. */
+  .sb-scelta{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:3px;margin:0 0 10px}
+  .sb-scelta button{flex:1;min-width:0;font:inherit;font-size:13px;font-weight:800;color:var(--muted);
+    background:none;border:0;padding:8px 0;border-radius:9px;cursor:pointer}
+  .sb-scelta button.on{background:var(--sats);color:#fff}
+  .btn-sbaratto{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;
+    width:100%;height:52px;border-radius:14px;cursor:pointer;color:#fff;box-sizing:border-box;
+    background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
+    box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 18px rgba(247,147,26,.35)}
+  .btn-sbaratto:active{transform:translateY(1px)}
+  .logo-sb{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:23px;line-height:1;color:#fff;white-space:nowrap}
+  .logo-sb .b{position:relative;display:inline-block;color:#F7931A}
+  .logo-sb .b::before,.logo-sb .b::after{content:"";position:absolute;left:.165em;width:.075em;height:.21em;
+    border-radius:.04em;background:currentColor;box-shadow:.125em 0 0 currentColor}
+  .logo-sb .b::before{top:-.005em}
+  .logo-sb .b::after{bottom:.03em}
+  .btn-sbaratto .cifra-sb{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:21px;line-height:1;margin-left:11px;white-space:nowrap}
+  .btn-sbaratto .stella{position:absolute;left:16%;top:9px;width:12px;height:12px;background:#fff;opacity:.9;
+    clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+    animation:sb-brilla 2.8s ease-in-out infinite}
+  @keyframes sb-brilla{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:.95;transform:scale(1)}}
+  @media (prefers-reduced-motion: reduce){.btn-sbaratto .stella{animation:none;opacity:.6}}
+  .sb-nota{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;margin-top:6px}
   .via-euro-cifra{font-size:40px;font-weight:900;text-align:center;margin:8px 0 2px;color:var(--ink)}
   .via-euro-sotto{font-size:13px;font-weight:600;color:var(--muted);text-align:center;margin:0 0 14px}
   .via-euro-metodi{display:flex;gap:10px;margin:0 0 14px}
@@ -89831,7 +89860,7 @@ function viaEuroLibro(poi){
    e, se e' aperto, il foglio della fattura. */
 let viaEuroSatsQr = 0;       // il totale della fattura nel foglio del QR, 0 = spento
 function viaEuroDopoLibro(){
-  if (acqDati && el('acqCompra')) renderAcquisto();
+  if (acqDati && cassaAccesaViaEuro()) renderAcquisto();
   const f = el('paySheet');
   if (viaEuroSatsQr > 0 && f && f.classList.contains('open')) payViaEuroVista(viaEuroSatsQr);
 }
@@ -89848,10 +89877,48 @@ function viaEuroTasto(sats, dove){
 }
 /* accanto a «Paga», nella stessa fila: il bottone di sempre resta
    identico, e senza offerta la cassa e' quella di ieri */
+/* IL TASTO «$₿aratto» (4 dic 2026, la proposta D scelta da Andrea, «perfetto
+   così»): al posto di «Non hai sats?» accanto a «Paga», l'interruttore
+   «⚡ Paghi in sats | € Paghi in euro» (in franchi per chi paga in CHF: mai
+   «euro» a Lugano, 26 nov). In sats c'e' solo il «Paga» di sempre, con il
+   suo id; in euro il tasto nero col logo e la cifra vera dell'offerta, e
+   sotto i metodi dell'ordine trovato. Senza un match vero niente
+   interruttore: la cassa e' quella di ieri. La scelta resta finche' l'app
+   e' aperta. */
+let viaEuroScelgoEuro = false;
+function viaEuroLogo(){
+  return '<span class="logo-sb">$<span class="b">B</span>aratto</span>';
+}
 function viaEuroAccanto(paga, sats){
   const t = sats > 0 ? viaEuroTasto(sats, 'cassa') : '';
   if (!t) { viaEuroLibro(viaEuroDopoLibro); return paga; }
-  return '<div class="via-euro-fila">' + paga + t + '</div>';
+  const o = viaEuroOfferta(sats);
+  if (!o) return paga;
+  const chf = o.fiat === 'CHF';
+  const segno = chf ? 'CHF' : '€';
+  const euro = viaEuroScelgoEuro;
+  const nomi = (o.metodi || []).map(m => esc(VIA_EURO_NOMI[m] || m));
+  return '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
+    + '<button type="button" role="tab" aria-selected="' + !euro + '" class="' + (euro ? '' : 'on')
+    + '" onclick="viaEuroScegli(false)">⚡ Paghi in sats</button>'
+    + '<button type="button" role="tab" aria-selected="' + euro + '" class="' + (euro ? 'on' : '')
+    + '" onclick="viaEuroScegli(true)">' + (chf ? 'Paghi in franchi' : '€ Paghi in euro') + '</button></div>'
+    + (euro
+      ? '<button type="button" class="btn-sbaratto" onclick="apriViaEuro(\'cassa\')" aria-label="Sbaratto, paghi '
+        + o.euro + ' ' + segno + '"><span class="stella" aria-hidden="true"></span>' + viaEuroLogo()
+        + '<span class="cifra-sb">' + o.euro + ' ' + segno + '</span></button>'
+        + '<div class="sb-nota">' + nomi.join(' o ') + ' · chi vende riceve sats</div>'
+      : paga);
+}
+/* la cassa e' aperta e ha un «Paga» acceso o il tasto «$₿aratto»: col
+   libro nuovo (o col match sparito) si ridisegna. In euro «Paga» non c'e'. */
+function cassaAccesaViaEuro(){
+  return !!(el('acqCompra') || document.querySelector('.btn-sbaratto'));
+}
+function viaEuroScegli(euro){
+  haptic();
+  viaEuroScelgoEuro = !!euro;
+  if (acqDati && typeof renderAcquisto === 'function') renderAcquisto();
 }
 /* nel foglio del QR: si accende con la fattura di un ordine del mercatino,
    si spegne a foglio chiuso e sull'on-chain (`payGuidaWalletVista`) */
@@ -89875,7 +89942,7 @@ async function apriViaEuro(dove){
   const o = viaEuroOfferta(viaEuroSats);
   /* il match e' sparito fra il disegno e il tocco: il tasto si spegne
      (26 nov 2026: niente piu' richiesta a chi vende a cifra fissa) */
-  if (!o) { payViaEuroVista(0); if (acqDati && el('acqCompra')) renderAcquisto(); return; }
+  if (!o) { payViaEuroVista(0); if (acqDati && cassaAccesaViaEuro()) renderAcquisto(); return; }
   /* dal foglio del QR: il foglio della fattura si chiude (il suo ordine
      da 15 minuti lo sostituisce il server col deposito lungo) */
   if (dove === 'qr') closeSheet();

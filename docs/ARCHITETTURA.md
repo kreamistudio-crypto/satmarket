@@ -39515,3 +39515,10 @@ il foglio `estrazioneSheet`).
   sotto il riquadro Acquista; Cerco, sotto «Offri»), `view-contatta`,
   `#contattaRiga` in Ordini, `#msgConto` sulla barra. Il perché:
   CANTIERI, «💬 Contatta: scrivere prima di comprare».
+- IL TASTO «$₿aratto» (4 dic 2026, cantiere tasto-sbaratto): in cassa
+  `viaEuroAccanto` mette l'interruttore «⚡ Paghi in sats | € Paghi in euro»
+  (`viaEuroScelgoEuro`); in euro il tasto `.btn-sbaratto` col logo in testo
+  (`viaEuroLogo`, Baloo 2 e la ₿ in CSS) e la cifra dell'offerta, che apre
+  `apriViaEuro('cassa')`; in sats il «Paga» `acqCompra`. Il ridisegno a
+  libro nuovo guarda `cassaAccesaViaEuro`. Il perché: CANTIERI, «Il tasto
+  «$₿aratto» in cassa».
