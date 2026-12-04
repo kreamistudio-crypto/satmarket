@@ -82785,10 +82785,58 @@ function sceltoOcP2P(o){
    (stesso cambio, stesso premio: la formula del server e' una retta) */
 function conSceltaOcP2P(o){
   const s = sceltoOcP2P(o);
-  if (!s) return o;
+  return s ? ocACifraP2P(o, s) : o;
+}
+/* PURA: l'ordine on-chain a intervallo vestito da ordine a cifra unica
+   di `s` (la stessa retta di `conSceltaOcP2P`, per qualunque cifra) */
+function ocACifraP2P(o, s){
   const max = Number(o.euro) || 0;
   const stima = Number(o.stima) > 0 && max > 0 ? Math.round(Number(o.stima) * s / max) : 0;
   return Object.assign({}, o, {euro: s, euro_min: 0, stima: stima, stima_min: 0});
+}
+/* LO SWAP SULL'INTERVALLO SI MISURA SUL MINIMO (4 dic 2026, cantiere
+   fai-offerta-valuta, Andrea: «non mi fa selezionare Lightning perché
+   dice che supera i 2 milioni di Satoshi, ma se imposto 500 ci sto
+   dentro»): prima della cifra scelta il tasto «⚡ Lightning» chiedeva lo
+   swap sul capo ALTO (1.080 USDT, sopra il tetto) e tornava su
+   «₿ On-chain». Ora, senza cifra, si chiede sul capo basso: se ci sta,
+   Lightning resta; il tetto vale poi sulla cifra scelta
+   (`sopraSwapQuantoP2P`). PURA. */
+function ocSwapMisuraP2P(o){
+  if (sceltoOcP2P(o)) return conSceltaOcP2P(o);
+  return intervalloOcP2P(o) ? ocACifraP2P(o, Number(o.euro_min)) : o;
+}
+/* PURA: la cifra intera piu' alta dell'intervallo i cui sats stanno
+   sotto il tetto dello swap (0 = nemmeno il minimo). I sats crescono
+   con la cifra, quindi basta dividere a meta'. */
+function tettoSwapOcP2P(o, vendeLui, massimo){
+  const sats = e => satsOcPresaP2P(ocACifraP2P(o, e), vendeLui);
+  let lo = Math.ceil(Number(o.euro_min) || 0), hi = Math.floor(Number(o.euro) || 0);
+  if (!(lo > 0) || hi < lo || sats(lo) > massimo) return 0;
+  while (lo < hi) {
+    const m = Math.ceil((lo + hi) / 2);
+    if (sats(m) <= massimo) lo = m; else hi = m - 1;
+  }
+  return lo;
+}
+/* ...e nel foglio «Quanto vuoi scambiare?», con «⚡ Lightning» gia'
+   scelto: sopra il tetto la frase dello swap e la fascia che ci sta
+   ('' = la cifra va bene, o Lightning non e' scelto). Frasi che c'erano
+   gia': quella dello swap e quella della fascia. */
+function sopraSwapQuantoP2P(riga, euro){
+  if (!riga || !riga.onchain || !(euro > 0)) return '';
+  const n = Number(String(riga.id).slice(3));
+  const st = p2pOcPresaRete[n] || {};
+  const d = st.rete === 'ln' && st.stato === 'pronto' ? st.dati : null;
+  const massimo = d && d.ok ? Number(d.massimo) || 0 : 0;
+  const o = (p2pOnchainLibro.eventi || []).find(x => +x.id === n);
+  if (!(massimo > 0) || !o) return '';
+  const vende = o.lato === 'sell';
+  if (satsOcPresaP2P(ocACifraP2P(o, euro), vende) <= massimo) return '';
+  const max = tettoSwapOcP2P(o, vende, massimo);
+  return perchePresaOcP2P({motivo: 'sopra_tetto', massimo: massimo})
+    + (max >= riga.euro ? ' Scegli una cifra fra ' + fmtSoldiP2P(riga.euro, riga) + ' e '
+       + fmtSoldiP2P(max, riga) + ' ' + quantoSegnoP2P(riga) + '.' : '');
 }
 /* la riga del foglio «Quanto» fatta da un ordine on-chain: i nomi di
    quella di Lightning (`euro` il primo capo, `euroMax` l'ultimo) */
@@ -83145,8 +83193,9 @@ async function scegliReteOcPresaP2P(id, rete){
   if (!o) return;
   const vendeLui = o.lato === 'sell';
   if (rete !== 'ln') { p2pOcPresaRete[id] = {rete: 'oc'}; return ridisegnaReteOcPresaP2P(id); }
-  /* (27 nov 2026) lo swap sulla cifra scelta, sull'intervallo */
-  const sats = satsOcPresaP2P(typeof conSceltaOcP2P === 'function' ? conSceltaOcP2P(o) : o, vendeLui);
+  /* (27 nov 2026) lo swap sulla cifra scelta, sull'intervallo; senza
+     cifra sul minimo (4 dic 2026, `ocSwapMisuraP2P`) */
+  const sats = satsOcPresaP2P(typeof ocSwapMisuraP2P === 'function' ? ocSwapMisuraP2P(o) : o, vendeLui);
   p2pOcPresaRete[id] = {rete: 'ln', stato: 'leggo', sats};
   ridisegnaReteOcPresaP2P(id);
   let d;
@@ -83165,8 +83214,11 @@ async function scegliReteOcPresaP2P(id, rete){
   if (!d || !d.ok) {
     const dd = d || {ok: false, motivo: 'non_risponde'};
     haptic('warning');
+    /* sull'intervallo con la cifra scelta troppo alta non e' «quest'ordine»
+       a non starci: una cifra piu' bassa ci sta (4 dic 2026) */
+    const cifraAlta = dd.motivo === 'sopra_tetto' && typeof sceltoOcP2P === 'function' && sceltoOcP2P(o) > 0;
     p2pOcPresaRete[id] = {rete: 'oc', nota: vendeLui
-      ? perchePresaOcP2P(dd) + ' Per quest\'ordine ricevi on-chain.'
+      ? perchePresaOcP2P(dd) + (cifraAlta ? '' : ' Per quest\'ordine ricevi on-chain.')
       : percheDepositoLnOnchainP2P(dd)};
     return ridisegnaReteOcPresaP2P(id);
   }
@@ -101167,7 +101219,8 @@ function stimaQuantoP2P(){
   /* a campo vuoto niente «Scegli una cifra fra…»: la fascia e' gia'
      scritta sopra e nel segnaposto, e nessuno ha ancora sbagliato */
   const g = quantoValeP2P(riga, ripuliCifreP2P(inp));
-  av.textContent = inp.value ? g.dillo : '';
+  const tetto = g.ok && typeof sopraSwapQuantoP2P === 'function' ? sopraSwapQuantoP2P(riga, g.euro) : '';
+  av.textContent = inp.value ? (tetto || g.dillo) : '';
 }
 /* «Minimo» e «Massimo»: scrivono il capo nel campo e rifanno la stima.
    Non confermano: «Continua» resta il gesto che sceglie, col tetto del
@@ -101187,6 +101240,9 @@ function confermaQuantoP2P(){
   if (!riga || !inp) return;
   const g = quantoValeP2P(riga, ripuliCifreP2P(inp));
   if (!g.ok) { toast(g.dillo); return; }
+  /* il tetto dello swap sulla cifra scelta, con «⚡ Lightning» (4 dic 2026) */
+  const tettoSwap = typeof sopraSwapQuantoP2P === 'function' ? sopraSwapQuantoP2P(riga, g.euro) : '';
+  if (tettoSwap) { toast(tettoSwap, 6000); return; }
   /* il tetto del contanti sulla cifra scelta (30 set 2026): lo stesso
      giudice del dettaglio e del foglio Pubblica */
   /* ...sul metodo SCELTO, o sull'unico (12 ott 2026, contanti-solo-
@@ -125210,7 +125266,12 @@ function vendeChiScriveP2P(lato, sono){
 function rigaEffettoOffertaP2P(p, rif, vende, sim, base){
   if (p === null || p === undefined || p === rif) return '';
   const b = Number(base) > 0 ? Number(base) : 100;
-  const num = x => (Math.round(x * 100) / 100).toLocaleString('it-IT', {maximumFractionDigits: 2});
+  /* i centesimi interi o niente: «25,50 €», mai «25,5 €» (4 dic 2026) */
+  const num = x => {
+    const v = Math.round(x * 100) / 100;
+    return v.toLocaleString('it-IT', Number.isInteger(v) ? {maximumFractionDigits: 0}
+      : {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  };
   const cifra = x => num(b * (100 - x) / 100) + ' ' + sim;
   return 'Su ' + num(b) + ' ' + sim + (vende ? ' dai' : ' ricevi') + ' sats per ' + cifra(p)
     + ' invece di ' + cifra(rif) + '.';

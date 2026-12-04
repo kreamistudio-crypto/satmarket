@@ -78456,9 +78456,17 @@ def _offribile_ln_p2p(con, oid: str):
     moneta = p2p_coin_ordine(con, oid)
     if moneta:
         return f"Sugli ordini in {moneta} non si fanno offerte"
+    # LA CIFRA NELLA SUA VALUTA (4 dic 2026, cantiere fai-offerta-valuta):
+    # `p2p_ordini.euro` e' il testo di `_euro_libro`, che finisce sempre
+    # con «€»; su un ordine in USDT o in franchi la controproposta e gli
+    # avvisi dicevano «€». Il segno si cambia come nelle frasi del bot.
+    fiat = str(r["fiat"] or "EUR").upper()
+    euro = str(r["euro"] or "")
+    if fiat in ("USDT", "CHF") and euro.endswith(" €"):
+        euro = euro[:-2] + " " + fiat
     return {"ordine": oid, "onchain": 0, "maker_id": int(r["tg_id"]),
             "premio": int(premio), "lato": str(r["lato"] or ""),
-            "euro": str(r["euro"] or ""), "fiat": str(r["fiat"] or "EUR").upper()}
+            "euro": euro, "fiat": fiat}
 
 
 def _cifra_onchain_offerta_p2p(o) -> str:

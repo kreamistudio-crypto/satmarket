@@ -203451,6 +203451,88 @@ def prove_intervallo_onchain():
         prova("controprova: senza la riga in accogliLibroOnchainP2P il «Da» on-chain non "
               "compare mai, come in produzione il 27 nov",
               [True, [False, False, False, False]], [rotto_leva != accogli, out_rotto])
+    # LO SWAP SULL'INTERVALLO SI MISURA SUL MINIMO (4 dic 2026, cantiere
+    # fai-offerta-valuta, Andrea dalla produzione: un ordine 500–1.080 USDT,
+    # «⚡ Lightning» che tornava su «₿ On-chain» con «Lo swap arriva al
+    # massimo a 2.000.000 sats», misurato sul capo alto). Il conto del
+    # banco: 2.000 sats per USDT, l'1% di commissione a chi riceve, cioe'
+    # 1.980 sats per USDT; il tetto dello swap 2.000.000 → 1.010 USDT.
+    blocco_sw = mini[mini.index("let p2pOcScelto = {id: 0, euro: 0};"):mini.index("function cambiaSceltaOcP2P(n){")]
+    sats_sw = pezzo_js(mini, "function satsOcPresaP2P(o, vendeLui){", "\n}\n") + "\n}\n"
+    scegli_sw = pezzo_js(mini, "async function scegliReteOcPresaP2P(id, rete){", "\n}\n") + "\n}\n"
+    perche_sw = pezzo_js(mini, "function perchePresaOcP2P(d){", "\n}\n") + "\n}\n"
+    banco_sw = (
+        "const p2pOnchainLibro = {intervallo: true, eventi: [\n"
+        " {id: 9, lato: 'sell', euro: 1080, euro_min: 500, stima: 2160000, premio: 2, fiat: 'USDT', metodi: ['USDT (Tron)']},\n"
+        " {id: 10, lato: 'sell', euro: 1080, euro_min: 1020, stima: 2160000, premio: 2, fiat: 'USDT', metodi: ['USDT (Tron)']}]};\n"
+        "const p2pOcPresaRete = {}, chieste = [];\n"
+        "function tabacchinoP2P(){ return false; }\n"
+        "function commissioneOnchainP2P(o){ return {sats: Math.round(Number(o.stima) * 0.01)}; }\n"
+        "function fmt(n){ return Number(n).toLocaleString('it-IT'); }\n"
+        # de-DE: il punto anche sulle migliaia a quattro cifre, come fa il vero
+        "function fmtSoldiP2P(n){ return Number(n).toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }\n"
+        "function quantoSegnoP2P(){ return 'USDT'; }\n"
+        "function haptic(){}\n function ridisegnaReteOcPresaP2P(){}\n"
+        "function percheDepositoLnOnchainP2P(){ return 'deposito'; }\n"
+        "async function leggiPreventivoPresaP2P(sats){ chieste.push(sats);\n"
+        "  return sats > 2000000 ? {ok: false, motivo: 'sopra_tetto', massimo: 2000000}\n"
+        "                        : {ok: true, massimo: 2000000, costo: 1000}; }\n"
+        "const leggiPreventivoCambioP2P = leggiPreventivoPresaP2P;\n")
+    giro_sw = (
+        "(async () => {\n"
+        "  const f = {}, E = p2pOnchainLibro.eventi;\n"
+        "  await scegliReteOcPresaP2P(9, 'ln');\n"
+        "  const st = p2pOcPresaRete[9];\n"
+        "  f.senza = [st.rete, st.stato, st.sats, chieste.slice()];\n"
+        "  f.tetto = [tettoSwapOcP2P(E[0], true, 2000000), tettoSwapOcP2P(E[1], true, 2000000),\n"
+        "             tettoSwapOcP2P(E[0], true, 5000000)];\n"
+        "  const riga = rigaQuantoOcP2P(9);\n"
+        "  f.quanto = [sopraSwapQuantoP2P(riga, 1080), sopraSwapQuantoP2P(riga, 1010), sopraSwapQuantoP2P(riga, 800)];\n"
+        "  p2pOcPresaRete[9] = {rete: 'oc'};\n"
+        "  f.quantoOc = sopraSwapQuantoP2P(riga, 1080);\n"
+        "  p2pOcScelto = {id: 9, euro: 1080};\n"
+        "  await scegliReteOcPresaP2P(9, 'ln');\n"
+        "  f.alta = p2pOcPresaRete[9];\n"
+        "  p2pOcScelto = {id: 0, euro: 0};\n"
+        "  await scegliReteOcPresaP2P(10, 'ln');\n"
+        "  f.minimoFuori = p2pOcPresaRete[10];\n"
+        "  console.log(JSON.stringify(f));\n"
+        "})();\n")
+    out_sw = _node_banco(banco_sw + blocco_sw + sats_sw + perche_sw + scegli_sw + giro_sw)
+    # CONTROPROVA: lo swap chiesto sull'ordine com'e' (il capo alto), come
+    # in produzione il 4 dic
+    scegli_rotto = scegli_sw.replace("typeof ocSwapMisuraP2P === 'function' ? ocSwapMisuraP2P(o) : o",
+                                     "typeof conSceltaOcP2P === 'function' ? conSceltaOcP2P(o) : o", 1)
+    out_swr = _node_banco(banco_sw + blocco_sw + sats_sw + perche_sw + scegli_rotto + giro_sw)
+    if out_sw is None:
+        salta("lo swap misurato sul minimo dell'intervallo", "node non installato")
+    else:
+        prova("LO SWAP SUL MINIMO: senza cifra, 500–1.080 USDT si misura su 500 (990.000 sats) e "
+              "«⚡ Lightning» resta scelto",
+              ["ln", "pronto", 990000, [990000]], out_sw.get("senza"))
+        prova("...il tetto in cifra: 1.010 USDT, zero se nemmeno il minimo ci sta, il massimo "
+              "dell'ordine se ci sta tutto", [1010, 0, 1080], out_sw.get("tetto"))
+        prova("...il foglio «Quanto» con Lightning: sopra il tetto la frase dello swap e la fascia "
+              "che ci sta, sotto niente; con «₿ On-chain» niente",
+              [["Lo swap arriva al massimo a 2.000.000 sats. Scegli una cifra fra 500,00 e 1.010,00 USDT.",
+                "", ""], ""], [out_sw.get("quanto"), out_sw.get("quantoOc")])
+        prova("...scelta una cifra troppo alta torna «₿ On-chain» con la frase dello swap, senza "
+              "«Per quest'ordine» (una piu' bassa ci sta); se nemmeno il minimo ci sta, la frase intera",
+              [{"rete": "oc", "nota": "Lo swap arriva al massimo a 2.000.000 sats."},
+               {"rete": "oc", "nota": "Lo swap arriva al massimo a 2.000.000 sats. Per quest'ordine ricevi on-chain."}],
+              [out_sw.get("alta"), out_sw.get("minimoFuori")])
+        prova("controprova: con lo swap chiesto sul capo alto Lightning torna su «₿ On-chain», "
+              "come in produzione il 4 dic",
+              [True, "oc", [2138400]],
+              [scegli_rotto != scegli_sw, (out_swr or {}).get("senza", [None])[0],
+               (out_swr or {}).get("senza", [None, None, None, None])[3]])
+    stima_q = pezzo_js(mini, "function stimaQuantoP2P(){", "\n}\n")
+    conf_q = pezzo_js(mini, "function confermaQuantoP2P(){", "\n}\n")
+    prova("...e il foglio «Quanto» usa il tetto: la riga sotto il campo lo dice, «Continua» "
+          "non va avanti",
+          [True, True],
+          ["av.textContent = inp.value ? (tetto || g.dillo) : '';" in stima_q,
+           "if (tettoSwap) { toast(tettoSwap, 6000); return; }" in conf_q])
 
 
 def prove_resto_intervallo():
@@ -203862,6 +203944,21 @@ def prove_fai_offerta():
     prova("...e dice il perche'", ["Le offerte si fanno solo sugli ordini a prezzo di mercato",
                                    "È il tuo ordine"],
           [O(con, FISSO, C, ORA)[1], O(con, MIO, C, ORA)[1]])
+    # (4 dic 2026, fai-offerta-valuta) la cifra nella valuta dell'ordine:
+    # il libro la scrive sempre con «€», e la controproposta la ripeteva
+    USDT = ordine_ln("ordine-usdt-001", euro="da 500,00 a 1.080,00 €", fiat="USDT")
+    CHF = ordine_ln("ordine-chf-0001", euro="50,00 €", fiat="chf")
+    OL = amb["_offribile_ln_p2p"]
+    valute = [(OL(con, x)["euro"], OL(con, x)["fiat"]) for x in (USDT, CHF, LN)]
+    prova("la cifra dell'offerta Lightning nella sua valuta: USDT e franchi col loro segno, "
+          "l'euro com'era", [("da 500,00 a 1.080,00 USDT", "USDT"), ("50,00 CHF", "CHF"),
+                             ("50 €", "EUR")], valute)
+    ol_src = pezzo("_offribile_ln_p2p")
+    ol_rotto = ol_src.replace('if fiat in ("USDT", "CHF") and euro.endswith(" €"):', "if False:", 1)
+    amb_r = dict(amb)
+    exec(ol_rotto, amb_r)
+    prova("controprova: senza il cambio del segno l'ordine in USDT torna a dire «€»", True,
+          ol_rotto != ol_src and amb_r["_offribile_ln_p2p"](con, USDT)["euro"].endswith(" €"))
     amb["P2P_FAI_OFFERTA_SOLO_ADMIN"] = True
     porticina = [bool(O(con, LN, C, ORA)[0]), bool(O(con, LN, MOD, ORA)[0])]
     ALTRO_MOD = ordine_ln("ordine-mod-0002", tg=998)
@@ -204344,7 +204441,7 @@ console.log(JSON.stringify([
                 "Su 100 CHF ricevi sats per 96 CHF invece di 98 CHF.", "", ""],
                # (4 dic 2026, Andrea) il conto sulla cifra minima dell'ordine
                ["Su 500 USDT ricevi sats per 485 USDT invece di 480 USDT.",
-                "Su 25,5 € dai sats per 24,99 € invece di 24,48 €.",
+                "Su 25,50 € dai sats per 24,99 € invece di 24,48 €.",
                 "Su 100 USDT ricevi sats per 97 USDT invece di 96 USDT."],
                [500, 1080, 50, 20, 0, 0],
                ["Proponi un premio diverso, non un importo: vale per tutto l'ordine, da 500,00 a "
@@ -204357,6 +204454,13 @@ console.log(JSON.stringify([
         rotto_b = js.replace("const b = Number(base) > 0 ? Number(base) : 100;", "const b = 100;", 1)
         out_b = _node_banco("const P2P_PREMIO_MAX = 20;\n" + rotto_b
                             + "\nconsole.log(JSON.stringify(rigaEffettoOffertaP2P(3, 4, false, 'USDT', 500)));")
+        # CONTROPROVA del 4 dic 2026: col vecchio arrotondamento «25,5 €»
+        rotto_n = js.replace("Number.isInteger(v) ? {maximumFractionDigits: 0}\n      : {minimumFractionDigits: 2, maximumFractionDigits: 2}",
+                             "{maximumFractionDigits: 2}", 1)
+        out_n = _node_banco("const P2P_PREMIO_MAX = 20;\n" + rotto_n
+                            + "\nconsole.log(JSON.stringify(rigaEffettoOffertaP2P(2, 4, true, '€', 25.5)));")
+        prova("controprova: senza i centesimi interi la riga torna a dire «25,5 €»",
+              [True, "Su 25,5 € dai sats per 24,99 € invece di 24,48 €."], [rotto_n != js, out_n])
         apri_f = pezzo_js(mini, "function apriOffertaP2P(c){", "\n}\n")
         scritto = pezzo_js(mini, "function premioOffertaScrittoP2P(){", "\n}\n")
         prova("controprova: col «Su 100» fisso il conto esce dall'intervallo; e il foglio scrive la "
