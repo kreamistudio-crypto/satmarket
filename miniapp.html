@@ -103015,8 +103015,11 @@ function renderDettaglioP2P(){
     (bzPronto ? rigaPresaBzP2P(bzPronto) : '') +
     (scelto ? rigaImportoSceltoP2P(o, scelto) : '') +
     /* il metodo si sceglie qui quando ce n'e' piu' d'uno; con uno solo lo
-       dice gia' la testa («Invii 100,00 € con Satispay») */
-    (metodoUno && !tuo ? '' : metodiDettP2P(o)) +
+       dice gia' la testa («Invii 100,00 € con Satispay»). LA ZONA RESTA
+       (4 dic 2026, regressione dei cassetti trovata dal banco di
+       `prove_p2p_dettaglio`): su un ordine col solo «Contanti» la zona
+       dell'incontro stava dentro la sezione del metodo, e con lei spariva */
+    (metodoUno && !tuo ? (typeof zonaDettP2P === 'function' ? zonaDettP2P(o) : '') : metodiDettP2P(o)) +
     repRiquadroP2P(p2pFacce[o.id], o.id) +
     '<div class="p2p-cassetti">'
       + cassettoDettP2P('conto', 'Il conto',
@@ -103274,7 +103277,11 @@ function testaDettP2P(o, opz){
   }
   const min = typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P(o) : 0;
   const pillole = [
-    badgePremioP2P(o),
+    /* sul MIO ordine il premio non e' «più/meno conveniente» (quello e'
+       il punto di vista di chi prende): lo dice gia' il riquadro del mio
+       conto, «Sconto che hai richiesto» (4 dic 2026, dal banco di
+       `prove_p2p_dettaglio`) */
+    opz.tuo ? '' : badgePremioP2P(o),
     min ? '<span class="p2p-bollino-tempo" title="Tempo per pagare">⏱ ' + esc(minutiPagareDetteP2P(min)) + ' per pagare</span>' : '',
     opz.tuo ? '' : filtroCortoP2P(p2pFiltri[o.id] || 0),
     !opz.tuo && cauzioneServeP2P(Object.assign({}, o, {mio: false, metodoScelto: p2pDettMetodo || ''}), p2pInfo, cauzioneAccesaP2P(), cauzioneSulMetodoP2P())

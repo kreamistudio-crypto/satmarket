@@ -75481,7 +75481,18 @@ console.log(JSON.stringify(out));
         # «Come funziona», i quattro passi (6 ott 2026): le prove dei
         # testi stanno in `prove_passi_libro_p2p`
         "function passiScambioP2P(q){",
-        "function passiDettP2P(passi){",
+        "function passiDettP2P(passi, nudo){",
+        # (4 dic 2026, il foglio a cassetti) la testata e i cassetti, che
+        # `renderDettaglioP2P` chiama: senza, il banco esplode su `testaDettP2P`
+        "function cassettoDettP2P(chiave, titolo, valore, dentro){",
+        "function valoreContoDettP2P(o, compro){",
+        "function cifreTestaDettP2P(o){",
+        "function testaDettP2P(o, opz){",
+        "function testaHtmlDettP2P(eti, grande, sotto, pillole, anello){",
+        "function filtroCortoP2P(n){",
+        "function premioCardP2P(o){",
+        "function badgePremioP2P(o){",
+        "function euroBigliettoP2P(n, o){",
         "function renderDettaglioP2P(){",
         "function apriDettaglioP2P(id){",
         "function confermaDettaglioP2P(){",
@@ -75517,7 +75528,9 @@ console.log(JSON.stringify(out));
                  "let p2pDettOrdine = ", "let p2pDettMetodo = ",
                  # (26 nov 2026) lo stato aperto/chiuso della tendina dei metodi
                  "let p2pDettMetodiAperta = ",
-                 "let p2pDettImporto = ", "const FRASE_INTERVALLO_DOPO_PRESA = "):
+                 "let p2pDettImporto = ", "const FRASE_INTERVALLO_DOPO_PRESA = ",
+                 # (4 dic 2026) aperto/chiuso dei cassetti del foglio
+                 "let p2pDettCassetti = ", "let p2pFiltri = "):
         i_a = mini.index(riga)
         pezzi.append(mini[i_a:mini.index("\n", i_a)])
     i_ic = mini.index("const P2P_ICONE = ")
@@ -124710,7 +124723,7 @@ def prove_passi_libro_p2p():
           ["'<div class=\"p2p-sez-tit\"><span><b class=\"p2p-tappa-n\" aria-hidden=\"true\">' + n + '</b>'"
              in pezzo_js(mini, "function percorsoTabacchinoP2P(val){", "\n}\n"),
            "'<div class=\"hint\" role=\"listitem\"><b aria-hidden=\"true\"><b class=\"p2p-tappa-n\">'"
-             in pezzo_js(mini, "function passiDettP2P(passi){", "\n}\n"),
+             in pezzo_js(mini, "function passiDettP2P(passi, nudo){", "\n}\n"),
            css.count(".sicu ol,.sicu ul{margin:0;padding-left:0;list-style:none}"),
            css.count(".sicu li{font-size:15px;"),
            len(re.findall(r",\s*ol\.sicu-passi|,\s*\.sicu-passi\s+li|passi-scambio", css))])
@@ -124724,7 +124737,7 @@ def prove_passi_libro_p2p():
         "const P2P_CONTANTI = ", "const P2P_TABACCHINO = ", "const P2P_TABACCHINO_PM = ")]
     pezzi += [pezzo_js(mini, f, "\n}\n") + "\n}" for f in (
         "function metodoBaseP2P(m){", "function tabacchinoP2P(metodi){",
-        "function passiScambioP2P(q){", "function passiDettP2P(passi){",
+        "function passiScambioP2P(q){", "function passiDettP2P(passi, nudo){",
         "function sezioneNuovoP2P(o){")]
     banco = "\n".join(pezzi) + r"""
 const esc = s => String(s == null ? '' : s)
@@ -173025,7 +173038,7 @@ def prove_dettaglio_cassetti():
     ao = pezzo_js(mini, "function apriOnchainP2P(id, modo){", "\n}\n")
     # 1) l'ordine dei pezzi nel dettaglio Lightning
     pezzi = ["'<div class=\"p2p-dett-fissi\">' + reteTasti + '</div>'", "testaDettP2P(oConto,",
-             "(metodoUno && !tuo ? '' : metodiDettP2P(o)) +", "repRiquadroP2P(p2pFacce[o.id], o.id) +",
+             "(metodoUno && !tuo ? (typeof zonaDettP2P === 'function' ? zonaDettP2P(o) : '') : metodiDettP2P(o)) +", "repRiquadroP2P(p2pFacce[o.id], o.id) +",
              "cassettoDettP2P('conto', 'Il conto',", "cassettoDettP2P('regole', 'Le regole', '', regoleDett)",
              "cassettoDettP2P('come', 'Come funziona', '', passiDett)",
              "bottoniCondividiP2P(o.id)", "'<div class=\"foglio-piede\">' +"]
