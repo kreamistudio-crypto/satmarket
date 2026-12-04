@@ -212173,13 +212173,26 @@ def prove_in_palio():
     # dello schermo. Sul telefono da 360 misurato: «Cerco» 16,216 328x86,
     # «In palio» 184,310 160x68 — le due origini devono cadere insieme
     _oc = _re.search(r"\.cerco-fondo::after\{transform-origin:([\d.]+)% ([\d.]+)%\}", mini)
-    _op = _re.search(r"\.occ-palio img\{transform-origin:([\d.]+)% (-?[\d.]+)%\}", mini)
-    prova("Cerco (disegno, etichetta, alone) e In palio crescono dallo "
-          "stesso punto, entro mezzo pixel", True,
-          bool(_oc and _op)
+    _op = _re.search(r"\.occ-palio img\{transform-origin:([\d.]+)% (-?[\d.]+)%?\}", mini)
+    # LA RIGA SUL BORDO DI SOPRA (4 dic 2026): l'origine di «In palio» e'
+    # scesa dal varco (-5,88%) al suo bordo alto, perche' crescendo da
+    # sopra il disegno scendeva e lasciava vedere il fondo. Le due origini
+    # ora distano 4 px, e la prova misura quel che conta davvero: al picco
+    # del respiro (lo scale di sc-alone) l'attacco della scia si sposta di
+    # meno di mezzo pixel fra le due card
+    _sc = _re.search(r"@keyframes sc-alone\{\s*0%,100%\{transform:scale\(1\)\}\s*"
+                     r"50%\{transform:scale\(([\d.]+)\)\}", mini)
+    _dx = _dy = 99.0
+    if _oc and _op and _sc:
+        _dx = (float(_sc[1]) - 1) * abs((16 + 328 * float(_oc[1]) / 100) - (184 + 160 * float(_op[1]) / 100))
+        _dy = (float(_sc[1]) - 1) * abs((216 + 86 * float(_oc[2]) / 100) - (310 + 68 * float(_op[2]) / 100))
+    prova("Cerco (disegno, etichetta, alone) e In palio crescono quasi dallo "
+          "stesso punto: al picco la scia si stacca di meno di mezzo pixel", True,
+          bool(_oc and _op and _sc)
           and "#occasioniBanner .occ-cerco .cerco-fondo img,\n  #occasioniBanner .occ-cerco .cerco-eti,\n  #occasioniBanner .occ-cerco .cerco-fondo::after{transform-origin:" in mini
-          and abs((16 + 328 * float(_oc[1]) / 100) - (184 + 160 * float(_op[1]) / 100)) < .5
-          and abs((216 + 86 * float(_oc[2]) / 100) - (310 + 68 * float(_op[2]) / 100)) < .5)
+          and _dx < .5 and _dy < .5)
+    prova("...e il bordo alto di «In palio» sta fermo (niente riga del fondo)",
+          True, bool(_op) and float(_op[2]) == 0)
     prova("...e l'alone respira col megafono (la maschera resta sulle etichette)",
           True, "#occasioniBanner .occ-cerco .cerco-fondo::after{\n    animation:sc-alone 9s" in mini)
     prova("la pagina di prima non c'e' piu' (ne' rotta ne' vista)",

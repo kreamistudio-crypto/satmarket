@@ -2102,7 +2102,14 @@
   #occasioniBanner .occ-cerco .cerco-fondo::after{transform-origin:76.34% 104.65%}
   #occasioniBanner .occ-cerco .cerco-fondo::after{
     animation:sc-alone 9s ease-in-out infinite}
-  #occasioniBanner .occ-palio img{transform-origin:51.5% -5.88%}
+  /* LA RIGA SUL BORDO DI SOPRA (4 dic 2026, Andrea: «una linea di
+     colore diverso» in cima a «In palio», chiara di sera e scura di
+     giorno): col punto comune SOPRA la card (-5,88%), crescendo il
+     disegno scendeva anche dal bordo alto — al picco del respiro una
+     riga di pixel lasciava vedere il fondo della card. Ora il punto sta
+     SUL bordo alto, allo stesso 51,5% della scia: il bordo non si muove
+     piu', e l'attacco con «Cerco» si sposta di un quarto di pixel. */
+  #occasioniBanner .occ-palio img{transform-origin:51.5% 0}
   @media (prefers-reduced-motion:reduce){
     #occasioniBanner .occ-cerco .cerco-fondo::after{animation:none}}
   /* il budget col toggle € / ₿ dentro il campo, come l'offerta */
