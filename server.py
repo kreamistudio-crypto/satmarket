@@ -64367,6 +64367,11 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
         _cn = db()
         try:
             profilo["avvisi_app_nuovi"] = _avvisi_app_nuovi(_cn, user["id"])
+            # (4 dic 2026, cantiere prova-tor) quanti ne ha in tutto: la
+            # porta della lista resta in pagina finche' ce n'e' uno
+            profilo["avvisi_app_tutti"] = int(_cn.execute(
+                "SELECT COUNT(*) FROM avvisi_app WHERE tg_id=?",
+                (user["id"],)).fetchone()[0])
         finally:
             _cn.close()
         _guarda_relay_dm(user["id"], u)
@@ -64828,18 +64833,36 @@ async def miei_avvisi_app(x_tg_init_data: str = Header(""),
 
 
 @app.post("/api/me/avvisi/letti")
-async def avvisi_app_letti(x_tg_init_data: str = Header(""),
+async def avvisi_app_letti(req: Request, x_tg_init_data: str = Header(""),
                            barattolo_sessione: str = Cookie("")):
-    """Aperta la lista, gli avvisi sono letti: la fascia si spegne."""
+    """Gli avvisi letti. UNO ALLA VOLTA dal 4 dic 2026 (cantiere
+    prova-tor: «avevo 3 notifiche, ne ho letta una e le altre due non le
+    ho piu' ritrovate»): la pagina manda `id`, l'avviso toccato, e si
+    segna lui solo — sempre e solo fra quelli di chi chiede. Senza `id`
+    (una pagina di prima, rimasta aperta) vale la regola di prima:
+    tutti letti."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    try:
+        d = await req.json()
+    except Exception:
+        d = None
+    uno = d.get("id") if isinstance(d, dict) else None
+    if uno is not None and (isinstance(uno, bool) or not isinstance(uno, int)
+                            or not 0 < uno < 2 ** 63):
+        raise HTTPException(400, "Avviso sconosciuto")
     con = db()
     try:
-        con.execute("UPDATE avvisi_app SET letto=1 WHERE tg_id=? AND letto=0",
-                    (user["id"],))
+        if uno is None:
+            con.execute("UPDATE avvisi_app SET letto=1 WHERE tg_id=? AND "
+                        "letto=0", (user["id"],))
+        else:
+            con.execute("UPDATE avvisi_app SET letto=1 WHERE tg_id=? AND "
+                        "id=? AND letto=0", (user["id"], uno))
         con.commit()
+        nuovi = _avvisi_app_nuovi(con, user["id"])
     finally:
         con.close()
-    return {"ok": True, "nuovi": 0}
+    return {"ok": True, "nuovi": nuovi}
 
 
 # ---------------- L'ASSISTENZA IN APP (3 nov 2026) ------------------
@@ -72278,6 +72301,40 @@ async def proponi_categoria_richiesta(testo: str = "",
     con = db()
     try:
         return {"categoria": categoria_per_richiesta(con, str(testo)[:140])}
+    finally:
+        con.close()
+
+
+def _offerte_alle_mie_richieste(con, tg_id: int, adesso: int) -> dict:
+    """PURA sulla connessione: quante offerte VIVE (annuncio in vetrina)
+    hanno le richieste APERTE e non scadute di questa persona, e quale
+    richiesta ha ricevuto l'ultima. `{"n": 0, "richiesta": 0}` = niente."""
+    righe = con.execute(
+        "SELECT o.richiesta_id FROM richieste_offerte o "
+        "JOIN richieste r ON r.id=o.richiesta_id "
+        "JOIN annunci a ON a.id=o.annuncio_id "
+        "WHERE r.tg_id=? AND r.stato='aperta' AND r.scade>=? "
+        "AND a.stato='attivo' ORDER BY o.creato DESC, o.rowid DESC",
+        (int(tg_id), int(adesso))).fetchall()
+    return {"n": len(righe), "richiesta": int(righe[0][0]) if righe else 0}
+
+
+@app.get("/api/richieste/offerte-mie")
+async def offerte_alle_mie_richieste(x_tg_init_data: str = Header(""),
+                                     barattolo_sessione: str = Cookie("")):
+    """LE OFFERTE DI «CERCO» SI TROVANO ANCHE DA «ORDINI» (4 dic 2026,
+    cantiere prova-tor, da una prova: «ci ho messo davvero tanto a capire
+    dove leggere l'offerta. D'istinto ho cercato su Ordini»). La scheda
+    Ordini chiede qui, entrando, se le richieste di chi guarda hanno
+    offerte: due numeri, niente altro — le offerte stesse restano nella
+    pagina Cerco, sotto la richiesta (`/api/richieste`). A chi «Cerco»
+    non ce l'ha, niente (lo stesso giudice della bacheca)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not richieste_per(user["id"]):
+        return {"n": 0, "richiesta": 0}
+    con = db()
+    try:
+        return _offerte_alle_mie_richieste(con, user["id"], int(time.time()))
     finally:
         con.close()
 

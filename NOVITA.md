@@ -1354,3 +1354,9 @@ frase: Negli scambi P2P on-chain chi mette i sats vede quanto ha versato davvero
 dove: P2P → I miei scambi → lo scambio on-chain → 💰 Importi.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · prova-tor
+frase: Cinque ritocchi nati da una prova da Tor Browser con la chiave Nostr. I link di «📬 I tuoi avvisi» restano sul sito da cui sei entrato, anche .onion. Un avviso resta «Nuovo» finché non lo tocchi. «I tuoi annunci» mostra «📦 1 ordine in corso ›». In Ordini c'è «🙋 Offerte per quello che cerchi». Nella chat P2P una riga rossa avvisa chi compra finché i sats non sono bloccati.
+dove: la riga in cima alla home e Profilo → 🔔 Avvisi → 📬 I tuoi avvisi (per chi entra con Nostr); Profilo → Annunci → I tuoi annunci; Ordini; la chat dello scambio P2P.
+leva: nessuna
+pubblico: sì

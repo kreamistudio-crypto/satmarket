@@ -105634,6 +105634,9 @@ def prove_chat_scambio():
              + re.search(r"^let p2pModMostroMsgs = \{\};[^\n]*", mini, re.M).group(0) + "\n"
              + pezzo_js(mini, "function chatMostroListaHTML(o){", "\n}\n") + "\n}\n"
              + pezzo_js(mini, "function chatMostroHTML(o){", "\n}\n") + "\n}\n"
+             # (4 dic 2026, cantiere prova-tor) la riga rossa della chat chiede
+             # se i sats sono in garanzia: il giudice VERO
+             + garanzia_js(mini)
              + blocco)
     with _tf.TemporaryDirectory() as d:
         f = os.path.join(d, "chatsc.js")
@@ -181506,7 +181509,12 @@ const cardHTML = l => `<div class="card" data-vid="${l.id}"><a onclick="apriCard
 const lampoAttiva = l => (l.lampoPct || 0) > 0, inEvidenza = l => !!l.evidenzaFino,
       lampoResta = () => '2h 13m', astaResta = () => '5g 2h', PROMO_ETICHETTA = 'In vetrina';
 let myListings = [], listings = [];
+// (4 dic 2026, cantiere prova-tor) la riga porta il tasto degli ordini in corso
+const CONCLUSI = ['released','refunded','annullato'];
+let orders = [];
 """ + fn("function daNegozioCollegato(l){")
+      + fn("function ordiniInCorsoDi(annuncioId, lista){")
+      + fn("function tastoOrdiniInCorso(annuncioId, lista){")
       + fn("function etichettaElimina(l, lunga){") + riga + r"""
 let DEMO = false, chiamate = [], toasted = [], andato = [], ricaricati = 0;
 const haptic = () => {}, authHdr = () => 'x', API_BASE = '/api';
@@ -203031,7 +203039,10 @@ def prove_allegati_chat():
     pezzi = (re.search(r"const MAZZO_INFO = [^\n]+", mini).group(0) + "\n"
              + pezzo_js(mini, "function chiaveScambio(", "\n}\n") + "\n}\n"
              + pezzo_js(mini, "function testoContropartePerMotivoP2P(motivo){", "\n}\n") + "\n}\n"
-             + barre_paycode_js(mini) + blocco)
+             + barre_paycode_js(mini)
+             # (4 dic 2026, cantiere prova-tor) la riga rossa della chat chiede
+             # se i sats sono in garanzia: il giudice VERO
+             + garanzia_js(mini) + blocco)
     testa = BANCO_CHAT_SCAMBIO[:BANCO_CHAT_SCAMBIO.index("__PEZZI__")]
     import tempfile as _tf2
     import subprocess as _sp2
@@ -208385,7 +208396,10 @@ console.log(JSON.stringify(c));
     pezzi = (re.search(r"const MAZZO_INFO = [^\n]+", mini).group(0) + "\n"
              + pezzo_js(mini, "function chiaveScambio(", "\n}\n") + "\n}\n"
              + pezzo_js(mini, "function testoContropartePerMotivoP2P(motivo){", "\n}\n") + "\n}\n"
-             + barre_paycode_js(mini) + blocco)
+             + barre_paycode_js(mini)
+             # (4 dic 2026, cantiere prova-tor) la riga rossa della chat chiede
+             # se i sats sono in garanzia: il giudice VERO
+             + garanzia_js(mini) + blocco)
     testa = BANCO_CHAT_SCAMBIO[:BANCO_CHAT_SCAMBIO.index("(async () => {\nconst ORD")]
     with _tf.TemporaryDirectory() as d:
         f = os.path.join(d, "scorta.js")
@@ -210880,6 +210894,9 @@ def prove_avvisi_nostr_arrivano():
 const NODI = {};
 const el = id => NODI[id] || (NODI[id] = {id, style:{}, innerHTML:''});
 let DEMO = false, myTgId = 111;
+// (4 dic 2026, cantiere prova-tor) la lista traduce i link di casa: le
+// servono il dominio di casa e il vocabolario della Mini App
+let dominioPubblico = '';
 const API_BASE = '/api';
 const authHdr = () => '';
 const haptic = () => {};
@@ -210887,7 +210904,7 @@ const collegaTelegram = () => {};
 const renderAvvisi = () => {};
 const CHIAMATE = [];
 const fetch = async (url, o) => { CHIAMATE.push(url); return {ok:true, json: async () => ({})}; };
-""" + blocco + r"""
+""" + _fn_js(mini, "function percorsoDaStartapp(p){") + blocco + r"""
 (async () => {
   const fuori = {};
   renderFasciaAvvisi();
@@ -236141,6 +236158,263 @@ def prove_avvisi_dicono_ordine():
           [], sorted(n for n in fuori if f"def {n}(" not in src))
 
 
+def prove_prova_tor():
+    """LA PROVA DA TOR (4 dic 2026, cantiere prova-tor). Un utente ha
+    provato Barattolo da Tor Browser con una chiave Nostr, apposta da
+    stanco, e ha scritto dove si e' perso. Qui i cinque pezzi piccoli:
+     1. il link di un avviso resta sul sito da cui si e' entrati
+        (`linkAvvisoDiCasa`): il dominio di casa e il link t.me della
+        Mini App diventano la stessa pagina QUI; gli altri non si toccano;
+     2. la porta della lista resta (`avvisi_app_tutti`, la fascia quieta) e
+        un avviso si segna letto UNO alla volta (la rotta con `id`);
+     3. «I miei annunci» porta il tasto degli ordini in corso;
+     4. in cima a Ordini la riga delle offerte di Cerco, coi numeri del
+        server (`_offerte_alle_mie_richieste`, su un database vero);
+     5. nella chat dello scambio la riga rossa a chi deve pagare, finche'
+        i sats non sono in garanzia.
+
+    QUEL CHE SI ROMPE IN SILENZIO: un link di fuori (un tracciamento, un
+    t.me con una parola sconosciuta) riscritto in casa; `javascript:` che
+    entra dal testo; la rotta che segna letto l'avviso di UN ALTRO; la
+    riga rossa mostrata a chi vende, o rimasta dopo il blocco; le offerte
+    di una richiesta chiusa o di un annuncio non piu' in vetrina contate."""
+    print("\n[la prova da Tor: link in casa, la porta che resta, ordini in corso, offerte, riga rossa]")
+    import sqlite3 as _sq
+    mini = open("miniapp.html", encoding="utf-8").read()
+    src = _SORGENTE
+    fn = lambda firma: _fn_js(mini, firma)
+
+    # --- 1) IL SERVER -------------------------------------------------
+    letti = pezzo("avvisi_app_letti")
+    prova("la rotta dei letti: con `id` segna LUI solo e solo fra i miei; "
+          "senza, tutti (la pagina di prima)", [True, True, True],
+          ['"UPDATE avvisi_app SET letto=1 WHERE tg_id=? AND "\n'
+           '                        "id=? AND letto=0", (user["id"], uno))' in letti,
+           '"UPDATE avvisi_app SET letto=1 WHERE tg_id=? AND "\n'
+           '                        "letto=0", (user["id"],))' in letti,
+           "isinstance(uno, bool) or not isinstance(uno, int)" in letti])
+    prova("/api/me dice anche quanti avvisi ci sono in tutto, solo a chi "
+          "non ha Telegram", True,
+          'profilo["avvisi_app_tutti"] = int(_cn.execute(' in pezzo("mio_profilo")
+          and pezzo("mio_profilo").index('if user["id"] < 0:\n        _cn = db()')
+          < pezzo("mio_profilo").index('profilo["avvisi_app_tutti"]'))
+    con = _sq.connect(":memory:")
+    con.executescript("""
+        CREATE TABLE richieste(id INTEGER PRIMARY KEY, tg_id INTEGER,
+            stato TEXT, scade INTEGER);
+        CREATE TABLE annunci(id INTEGER PRIMARY KEY, stato TEXT);
+        CREATE TABLE richieste_offerte(richiesta_id INTEGER, annuncio_id INTEGER,
+            tg_id INTEGER, creato INTEGER, PRIMARY KEY(richiesta_id, annuncio_id));
+        INSERT INTO richieste VALUES (1, -5, 'aperta', 2000), (2, -5, 'aperta', 2000),
+            (3, -5, 'chiusa', 2000), (4, -5, 'aperta', 500), (5, 77, 'aperta', 2000);
+        INSERT INTO annunci VALUES (10, 'attivo'), (11, 'attivo'), (12, 'venduto'),
+            (13, 'attivo'), (14, 'attivo'), (15, 'attivo'), (16, 'revisione');
+        INSERT INTO richieste_offerte VALUES (1, 10, 9, 100), (2, 11, 9, 300),
+            (1, 12, 9, 400), (3, 13, 9, 500), (4, 14, 9, 600), (5, 15, 9, 700),
+            (2, 16, 9, 800);
+    """)
+    amb = {}
+    exec(pezzo("_offerte_alle_mie_richieste"), amb)
+    conta = amb["_offerte_alle_mie_richieste"]
+    prova("le offerte alle MIE richieste: solo richieste aperte e non scadute, "
+          "solo annunci in vetrina; la richiesta e' quella dell'ultima offerta",
+          [{"n": 2, "richiesta": 2}, {"n": 1, "richiesta": 5},
+           {"n": 0, "richiesta": 0}],
+          [conta(con, -5, 1000), conta(con, 77, 1000), conta(con, 123, 1000)])
+    rotta = pezzo("offerte_alle_mie_richieste")
+    prova("la rotta chiede chi e' e passa dal giudice di Cerco", [True, True],
+          ["user = verifica_utente(x_tg_init_data, barattolo_sessione)" in rotta,
+           'if not richieste_per(user["id"]):\n        return {"n": 0, "richiesta": 0}'
+           in rotta])
+    prova("...e sta PRIMA di /api/richieste nel file (nessun parametro la copre)",
+          True, src.index('@app.get("/api/richieste/offerte-mie")')
+          < src.index('@app.get("/api/richieste")'))
+
+    # --- 2) LE SENTINELLE DELLA PAGINA --------------------------------
+    apri = fn("async function apriAvvisiApp(){")
+    prova("aprire la lista NON segna piu' tutti letti", [False, True],
+          ["/me/avvisi/letti" in apri,
+           "myAvvisiAppNuovi = Number(d.nuovi) || 0;" in apri])
+    prova("la riga rossa sta nel riquadro della chat, sotto l'avviso di sempre",
+          True, "+ testa\n" in fn("function chatScBloccoHTML(o, c, sa){")
+          and "chatScSatsNonBloccatiP2P(o)" in fn("function chatScBloccoHTML(o, c, sa){"))
+    prova("entrando in Ordini si chiedono le offerte di Cerco", True,
+          "if (view==='affari') caricaOfferteCercoMie();" in mini)
+    prova("la riga di «I miei annunci» chiama il tasto degli ordini", True,
+          "${tastoOrdiniInCorso(l.id, orders)}" in mini)
+
+    # --- 3) IN NODE ----------------------------------------------------
+    blocco = pezzo_js(mini, "/* «📬 I TUOI AVVISI» E I RELAY DEI MESSAGGI",
+                      "/* IL CASSETTO «🧅 Sito Tor»")
+    i_esc = mini.index("const esc = ")
+    js = (mini[i_esc:mini.index("));\n", i_esc) + 4] + r"""
+const NODI = {};
+const el = id => NODI[id] || (NODI[id] = {id, style:{}, innerHTML:''});
+let DEMO = false, VETRINA = false, myTgId = -5, dominioPubblico = 'https://barattolo.store';
+const API_BASE = '/api';
+const authHdr = () => '';
+const haptic = () => {};
+const fmt = n => String(n);
+const collegaTelegram = () => {};
+const renderAvvisi = () => {};
+const CHIAMATE = [];
+const fetch = (url, o) => { CHIAMATE.push([url, o && o.body ? JSON.parse(o.body) : null]);
+  return Promise.resolve({ok:true, json: async () => ({})}); };
+const CONCLUSI = ['released','refunded','annullato'];
+const P2P_FINALI = ['concluso', 'annullato', 'rifiutato'];
+const CHATSC_DOPO = ['rilasciato', 'fattura_nuova', 'pagamento_ritentato'];
+const CHATSC_NON_PRESO = ['prendo', 'senza_risposta', 'pubblico', 'pubblicato'];
+let cercoLeva = true;
+""" + fn("function percorsoDaStartapp(p){") + blocco
+          + fn("function ordiniInCorsoDi(annuncioId, lista){")
+          + fn("function tastoOrdiniInCorso(annuncioId, lista){")
+          + fn("function rigaCercoOrdiniHTML(n, attivo){")
+          + garanzia_js(mini)
+          + fn("function chatScSatsNonBloccatiP2P(o){") + r"""
+const fuori = {};
+const CASA = 'https://barattolo.store', ONION = 'http://abcabcabc.onion';
+const L = u => linkAvvisoDiCasa(u, CASA, ONION);
+fuori.link = [
+  L('https://barattolo.store/?ordine=7'), L('https://barattolo.store/p2p?scambio=abcdefgh12'),
+  L('https://barattolo.store'), L('https://t.me/ilbarattolobot?startapp=annuncio_3463'),
+  L('https://t.me/ilbarattolobot/app?startapp=mercatino_12_chat'),
+  L('https://t.me/ilbarattolobot?startapp=cerco_9')];
+fuori.fuori = [
+  L('https://t.me/ilbarattolobot?startapp=robaccia'), L('https://t.me/ilbarattolobot'),
+  L('https://barattolo.store.evil.example/?ordine=7'), L('https://tracking.example/x'),
+  L('javascript:alert(1)'), L('https://t.me/ilbarattolobot?startapp=annuncio_1&x=1'),
+  linkAvvisoDiCasa('https://barattolo.store/?ordine=7', CASA, '')];
+fuori.clearnet = linkAvvisoDiCasa('https://barattolo.store/?ordine=7', CASA, CASA);
+const t = testoAvvisoApp('Vedi <b>qui</b>\nhttps://t.me/ilbarattolobot?startapp=annuncio_5.\n'
+  + 'e https://tracking.example/a?b=1 e javascript:alert(1)', CASA, ONION);
+fuori.testo = [t.includes('&lt;b&gt;qui'), t.includes('<br>'),
+  t.includes('<a class="avv-app-link" href="http://abcabcabc.onion/annuncio/5">Apri ›</a>.'),
+  (t.match(/<a /g) || []).length, t.includes('https://tracking.example/a?b=1'),
+  t.includes('t.me/ilbarattolobot')];
+const lista = listaAvvisiApp([
+  {id: 4, testo: 'nuovo', letto: false, quando: 1700000000,
+   bottoni: [['Apri', 'https://barattolo.store/?ordine=7'], ['Bot', 'https://t.me/ilbarattolobot?startapp=annuncio_8'],
+             ['Traccia', 'https://tracking.example/x'], ['Male', 'javascript:alert(1)']]},
+  {id: 3, testo: 'letto', letto: true, quando: 1700000000, bottoni: []}], CASA, ONION);
+fuori.lista = [lista.includes('href="http://abcabcabc.onion/?ordine=7"'),
+  lista.includes('href="http://abcabcabc.onion/annuncio/8"'),
+  lista.includes('href="https://tracking.example/x"'), lista.includes('javascript:'),
+  lista.includes('barattolo.store'), (lista.match(/data-avviso="/g) || []).length,
+  lista.includes('data-avviso="4" onclick="avvisoAppLetto(this)"')];
+// il tocco: letto lui solo, il conto scende, la chiamata porta l'id
+myAvvisiAppNuovi = 2; myAvvisiAppTutti = 2;
+const attr = {'data-avviso': '4', onclick: 'x'};
+const riga = {getAttribute: k => attr[k], removeAttribute: k => { delete attr[k]; },
+  classList: {remove: () => {}}};
+avvisoAppLetto(riga);
+avvisoAppLetto(riga);
+fuori.tocco = [myAvvisiAppNuovi, CHIAMATE, Object.keys(attr)];
+// la fascia: accesa coi nuovi, quieta senza, niente a chi non ne ha
+myRelayDm = 'si';
+myAvvisiAppNuovi = 1; renderFasciaAvvisi();
+const accesa = el('fasciaAvvisi').innerHTML;
+myAvvisiAppNuovi = 0; renderFasciaAvvisi();
+const quieta = el('fasciaAvvisi').innerHTML;
+myAvvisiAppTutti = 0; renderFasciaAvvisi();
+const niente = el('fasciaAvvisi').style.display;
+myAvvisiAppTutti = 3; myTgId = 111; renderFasciaAvvisi();
+fuori.fascia = [accesa.includes('Hai un avviso nuovo'), accesa.includes('📬 I tuoi avvisi'),
+  quieta.includes('📬 I tuoi avvisi') && quieta.includes('apriAvvisiApp()') && quieta.includes('Apri ›'),
+  quieta.includes('avvis' + 'i nuovi'), niente, el('fasciaAvvisi').style.display];
+// gli ordini in corso di un mio annuncio
+const ORD = [
+  {id: 1, role: 'seller', annuncioId: 8, state: 'locked'},
+  {id: 2, role: 'seller', annuncioId: 8, state: 'released'},
+  {id: 3, role: 'buyer', annuncioId: 8, state: 'locked'},
+  {id: 4, role: 'seller', annuncioId: 8, state: 'creato'},
+  {id: 5, role: 'seller', annuncioId: 9, state: 'shipped'},
+  {id: 6, role: 'seller', annuncioId: 9, state: 'dispute'},
+  {id: 7, role: 'seller', annuncioId: 9, state: 'annullato'}];
+fuori.ordini = [ordiniInCorsoDi(8, ORD).map(o => o.id), ordiniInCorsoDi(9, ORD).map(o => o.id),
+  ordiniInCorsoDi(10, ORD).length, ordiniInCorsoDi(0, ORD).length, ordiniInCorsoDi(8, null).length];
+fuori.tasto = [tastoOrdiniInCorso(8, ORD), tastoOrdiniInCorso(9, ORD), tastoOrdiniInCorso(10, ORD)];
+// la riga delle offerte di Cerco
+fuori.cerco = [rigaCercoOrdiniHTML(0, true), rigaCercoOrdiniHTML(2, false),
+  rigaCercoOrdiniHTML(2, true), rigaCercoOrdiniHTML(120, true).includes('99+')];
+// la riga rossa della chat
+const R = (stato, lato, altro) => chatScSatsNonBloccatiP2P(Object.assign({stato, lato}, altro || {}));
+fuori.rossa = [
+  R('attesa_hold_venditore', 'compro'), R('attesa_mia_fattura', 'compro'), R('preso', 'compro'),
+  R('attesa_mia_cauzione', 'compro'),
+  R('attivo', 'compro'), R('euro_inviati', 'compro'), R('in_disputa', 'compro'),
+  R('attesa_mia_hold', 'vendo'), R('attesa_fattura_compratore', 'vendo'),
+  R('pubblicato', 'compro'), R('annullato', 'compro'), R('concluso', 'compro'), R('rilasciato', 'compro'),
+  R('attesa_hold_venditore', 'compro', {mercatino: true}),
+  R('attesa_hold_venditore', 'compro', {contatta: true}), chatScSatsNonBloccatiP2P(null)];
+fuori.frase = CHATSC_NON_BLOCCATI;
+console.log(JSON.stringify(fuori));
+""")
+    # la costante della riga rossa sta fuori dalle funzioni estratte
+    js = js.replace("const fuori = {};",
+                    re.search(r"\nconst CHATSC_NON_BLOCCATI = [^\n]*\n", mini).group(0)
+                    + "const fuori = {};", 1)
+    out = _node_banco(js)
+    if out is None:
+        salta("la prova da Tor, in node", "node non c'e'")
+        return
+    O = "http://abcabcabc.onion"
+    prova("IL LINK RESTA IN CASA: il dominio di casa e il link della Mini App "
+          "diventano la stessa pagina sul sito da cui si e' entrati",
+          [O + "/?ordine=7", O + "/p2p?scambio=abcdefgh12", O + "/",
+           O + "/annuncio/3463", O + "/?ordine=12&chat=1", O + "/?cerco=9"],
+          out.get("link"))
+    prova("...e NON si tocca quel che non e' di casa: una parola sconosciuta, "
+          "il bot senza parola, un dominio che comincia uguale, un "
+          "tracciamento, javascript:, una coda in piu'; e senza un sito "
+          "(la demo da file) niente",
+          ["https://t.me/ilbarattolobot?startapp=robaccia",
+           "https://t.me/ilbarattolobot",
+           "https://barattolo.store.evil.example/?ordine=7",
+           "https://tracking.example/x", "javascript:alert(1)",
+           "https://t.me/ilbarattolobot?startapp=annuncio_1&x=1",
+           "https://barattolo.store/?ordine=7"], out.get("fuori"))
+    prova("sul sito normale il link di casa resta lo stesso",
+          "https://barattolo.store/?ordine=7", out.get("clearnet"))
+    prova("IL TESTO: scappato, a capo; il link di casa scritto nel testo "
+          "diventa «Apri ›» qui (il punto in coda resta fuori), UN link solo; "
+          "quello di fuori resta scritta, e l'indirizzo t.me non si legge piu'",
+          [True, True, True, 1, True, False], out.get("testo"))
+    prova("LA LISTA: i bottoni di casa qui, quello di fuori com'e', mai "
+          "javascript:, niente dominio di casa; solo l'avviso NUOVO si tocca",
+          [True, True, True, False, False, 1, True], out.get("lista"))
+    prova("IL TOCCO: letto lui solo — il conto scende di uno, UNA chiamata con "
+          "il suo id (il secondo tocco non fa niente), e la riga non si tocca piu'",
+          [1, [["/api/me/avvisi/letti", {"id": 4}]], []], out.get("tocco"))
+    prova("LA PORTA RESTA: coi nuovi la fascia accesa (e non la quieta), senza "
+          "nuovi la quieta «📬 I tuoi avvisi», senza avvisi niente; a chi ha "
+          "Telegram niente",
+          [True, False, True, False, "none", "none"], out.get("fascia"))
+    prova("GLI ORDINI IN CORSO di un mio annuncio: io venditore, pagati e non "
+          "conclusi (mai 'creato', mai i miei acquisti)",
+          [[1], [5, 6], 0, 0, 0], out.get("ordini"))
+    prova("...il tasto: uno apre l'ordine, piu' d'uno porta a Ordini, nessuno "
+          "niente",
+          ['<button type="button" class="btn ghost mio-ordini" '
+           'onclick="openOrder(1)">📦 1 ordine in corso ›</button>',
+           '<button type="button" class="btn ghost mio-ordini" '
+           "onclick=\"go('affari')\">📦 2 ordini in corso ›</button>", ""],
+          out.get("tasto"))
+    prova("LA RIGA DI CERCO IN ORDINI: solo con offerte e con Cerco acceso",
+          ["", "",
+           '<button type="button" class="contatta-riga" '
+           'onclick="cercoApriOfferteMie()"><span>🙋 Offerte per quello che '
+           'cerchi</span><span class="contatta-conto">2</span></button>', True],
+          out.get("cerco"))
+    prova("LA RIGA ROSSA: a chi PAGA, dalla presa finche' i sats non sono in "
+          "garanzia; mai dopo, mai a chi vende, mai a scambio non preso o "
+          "finito, mai nel mercatino o in «Contatta»",
+          [True, True, True, True, False, False, False, False, False,
+           False, False, False, False, False, False, False], out.get("rossa"))
+    prova("...col testo approvato da Andrea il 4 dic 2026",
+          "⛔ I sats non sono ancora bloccati. Non pagare adesso: paga solo "
+          "quando Barattolo ti dice che sono bloccati.", out.get("frase"))
+
+
 def prove_categorie_delle_prove():
     """LE CATEGORIE DELLE PROVE (5 nov 2026, cantiere «prove per
     categoria»). La mappa `CATEGORIE` regge solo se ogni sezione di
@@ -236377,7 +236651,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_avvisi_venditore blocco_automatico salvadanaio link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_avvisi_venditore blocco_automatico salvadanaio link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -238014,6 +238288,7 @@ def main():
               prove_promozioni,
               prove_chat_spunte,
               prove_avvisi_dicono_ordine,
+              prove_prova_tor,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(

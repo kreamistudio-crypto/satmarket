@@ -330,6 +330,15 @@ def main():
     mia = next(v for v in lista(CERCA)["richieste"] if v["id"] == rid)
     prova("nella sua bacheca: l'offerta e il conto", ([aid], 1),
           ([a["id"] for a in mia.get("annunci", [])], mia["offerte"]))
+    # (4 dic 2026, cantiere prova-tor) la scheda Ordini chiede se le
+    # proprie richieste hanno offerte: i due numeri, solo a chi cerca
+    def offerte_mie(chi):
+        banco.come(chi)
+        return banco.chiama(S.offerte_alle_mie_richieste, "", "")
+    prova("/api/richieste/offerte-mie: a chi cerca una offerta e la sua "
+          "richiesta; a chi ha offerto niente",
+          ({"n": 1, "richiesta": rid}, {"n": 0, "richiesta": 0}),
+          (offerte_mie(CERCA), offerte_mie(VENDITORI[0])))
     DETTO.clear()
     banco.chiama(S.collega_offerta_richiesta, rid, aid, CERCA, True)
     prova("mai un'offerta a se stessi", (1, 0),

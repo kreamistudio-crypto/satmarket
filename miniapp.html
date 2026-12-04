@@ -13443,6 +13443,11 @@
     min-height:36px;padding:4px 8px;border-radius:999px;text-align:center;line-height:1.15;
     font-size:12.5px;font-weight:800;white-space:normal;background:var(--chip-bg);color:var(--ink);cursor:pointer}
   .mio-tasto.mio-via{flex:0 0 40px;padding:0;background:var(--warn-bg);color:var(--danger)}
+  /* il tasto degli ordini in corso (cantiere prova-tor): dentro la carta
+     larga meta' prende la taglia delle due pastiglie sotto, non quella
+     di un bottone di pagina */
+  .mio-carta .mio-ordini{width:auto;margin:8px 10px 0;padding:4px 8px;min-height:38px;
+    border-radius:999px;font-size:12.5px;line-height:1.15}
   html[data-tema="scuro"] .mio-tasto{background:rgba(255,236,210,.08)}
   html[data-tema="scuro"] .mio-tasto.mio-via{background:rgba(220,80,60,.16)}
 
@@ -14326,6 +14331,8 @@
   .avv-app.nuovo .avv-app-quando b{color:var(--sats-text)}
   .avv-app-testo{font-size:13.5px;line-height:1.45;margin-top:3px;word-break:break-word}
   .avv-app-btn{display:inline-block;margin:8px 8px 0 0;text-decoration:none}
+  .avv-app[data-avviso]{cursor:pointer}
+  .avv-app-link{color:var(--sats-text);font-weight:800;text-decoration:underline;text-underline-offset:2px}
   button.fascia-test{cursor:pointer}
   button.fascia-test:active{transform:translateY(1px)}
   .fascia-test .ft-cta{text-decoration:underline;text-underline-offset:2px}
@@ -18584,6 +18591,10 @@ document.getElementById('cartello')?.remove();</script>
          revisione della promozione: senza, la lista restava senza titolo
          sotto Offerte e Puntate); contattaSegna ci rimette il numerino -->
     <div id="contattaRiga" style="margin:14px var(--pad) 0"><div class="contatta-coppia"><button type="button" class="contatta-riga" onclick="ordiniVaiAllaLista()"><span>📦 Ordini</span></button></div></div>
+    <!-- «🙋 Offerte per quello che cerchi» (4 dic 2026, cantiere prova-tor):
+         la riga c'e' solo se le proprie richieste di Cerco hanno offerte
+         (renderRigaCercoOrdini) -->
+    <div id="cercoRigaOrdini" hidden style="margin:10px var(--pad) 0"></div>
     <!-- Le gare d'asta dell'utente, in cima: puntate vive con lo
          stato personale e i sats «Da riscuotere» (renderPuntate) -->
     <div id="puntateBlocco" style="display:none">
@@ -26389,6 +26400,7 @@ function go(view){
      ingresso; e la lista dal server entrando dove il tasto si vede */
   if (view==='contatta') renderContatta();
   if (view==='affari' || view==='cerco' || view==='dettaglio' || view==='contatta') contattaCarica();
+  if (view==='affari') caricaOfferteCercoMie();
   /* LA CACCIA A TAPPO (17 nov 2026): come l'assistenza, si richiede al
      server a ogni ingresso — tornando da un annuncio la pagina deve
      dire le occhiate di ADESSO */
@@ -35976,6 +35988,13 @@ function renderFasciaOnion(){
      ferma nel cassetto 🔔 Avvisi.
    A chi ha Telegram non compare niente: gli avvisi gli arrivano nel bot. */
 let myAvvisiAppNuovi = 0;
+/* LA PORTA CHE RESTA (4 dic 2026, cantiere prova-tor, da una prova da
+   Tor Browser: «avevo 3 notifiche, ne ho letta una, torno indietro e non
+   le ho più ritrovate»). La fascia dei nuovi spariva appena la lista si
+   apriva, e la sola altra porta stava nel Profilo. Adesso chi ha almeno
+   un avviso (`avvisi_app_tutti` di /api/me) la porta ce l'ha sempre:
+   accesa coi nuovi, quieta senza. */
+let myAvvisiAppTutti = 0;
 let myRelayDm = '';            // 'si' | 'no' | '' = non si sa ancora
 let myRelayDmAvvisato = 0;     // quando il cartello e' comparso (0 = mai)
 let cartelloRelayDmQui = false;    // comparso in QUESTA sessione
@@ -35987,7 +36006,8 @@ function renderFasciaAvvisi(){
   const cartello = !DEMO && soloNostr() && myRelayDm === 'no' && !cartelloRelayDmChiuso
     && (!myRelayDmAvvisato || cartelloRelayDmQui);
   const nuovi = (!DEMO && soloNostr()) ? myAvvisiAppNuovi : 0;
-  if (!cartello && !nuovi) { f.style.display = 'none'; f.innerHTML = ''; return; }
+  const quieta = (!DEMO && soloNostr() && !nuovi && myAvvisiAppTutti > 0);
+  if (!cartello && !nuovi && !quieta) { f.style.display = 'none'; f.innerHTML = ''; return; }
   f.style.display = '';
   f.innerHTML = (cartello ? `<div class="fascia-test fascia-relay-dm" role="status">
        <span>📭 <b>Non riceverai i messaggi su Nostr.</b> Il tuo profilo non dice
@@ -35999,7 +36019,8 @@ function renderFasciaAvvisi(){
          <button type="button" class="btn ghost" style="width:auto;margin:0" onclick="chiudiCartelloRelayDm()">Ho capito</button>
        </span>
      </div>` : '')
-    + (nuovi ? `<button type="button" class="fascia-test" onclick="apriAvvisiApp()">🔔 ${testoNuoviAvvisi(nuovi)} <span class="ft-cta">Leggi ›</span></button>` : '');
+    + (nuovi ? `<button type="button" class="fascia-test" onclick="apriAvvisiApp()">🔔 ${testoNuoviAvvisi(nuovi)} <span class="ft-cta">Leggi ›</span></button>` : '')
+    + (quieta ? `<button type="button" class="fascia-test fascia-onion" onclick="apriAvvisiApp()">📬 I tuoi avvisi <span class="ft-cta">Apri ›</span></button>` : '');
   if (cartello && !cartelloRelayDmQui) {
     cartelloRelayDmQui = true;
     segnaCartelloRelayDm();
@@ -36027,19 +36048,95 @@ function quandoAvvisoApp(ts){
   return d.toLocaleString('it-IT', Object.assign({day:'numeric', month:'short',
     hour:'2-digit', minute:'2-digit'}, quest ? {} : {year:'numeric'}));
 }
+/* IL LINK DI UN AVVISO RESTA IN CASA (4 dic 2026, cantiere prova-tor,
+   da una prova da Tor Browser con la chiave Nostr: «ricevo una notifica
+   del mio ordine, vengo rimandato in clearnet e perdo il login»; e
+   l'offerta di Cerco «mi rimanda a un link Telegram»). I bottoni li
+   scrive il server per TUTTE le strade di `notifica` — il bot, il DM —
+   e sono indirizzi interi: quello del dominio di casa
+   (`URL_PUBBLICO/?ordine=7`) o quello che apre la Mini App
+   (`t.me/<bot>?startapp=annuncio_7`, `link_telegram`). Dentro la lista
+   tutti e due vogliono dire «questa pagina, QUI»: sul sito da cui si e'
+   entrati, dove vivono il login e le chiavi.
+   PURA. `casa` e' il dominio di casa che il server manda
+   (`dominioPubblico`), `qui` l'origine di questa pagina. Il link t.me si
+   rilegge col vocabolario CHIUSO di `percorsoDaStartapp`: una parola che
+   non conosce non e' un indirizzo di casa, e il link resta com'e'. Ogni
+   altro indirizzo (un tracciamento, un sito) non si tocca. */
+function linkAvvisoDiCasa(url, casa, qui){
+  const u = String(url || '');
+  casa = String(casa || '').replace(/\/+$/, '');
+  qui = String(qui || '').replace(/\/+$/, '');
+  if (!qui) return u;
+  if (casa && (u === casa || u.indexOf(casa + '/') === 0)) return qui + (u.slice(casa.length) || '/');
+  const t = /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{3,31}(?:\/[A-Za-z0-9_]{3,30})?\?startapp=([A-Za-z0-9_-]{1,64})$/.exec(u);
+  const dove = t ? percorsoDaStartapp(t[1]) : '';
+  return dove ? qui + dove : u;
+}
+/* l'origine di questa pagina, se e' un sito (in DEMO da file:// non c'e') */
+const quiAvvisi = () =>
+  (typeof location !== 'undefined' && /^https?:\/\//.test(location.origin || '')) ? location.origin : '';
+/* PURA: il testo di un avviso, scappato, con le righe a capo. Un
+   indirizzo scritto NEL testo (molti avvisi lo portano in coda, senza
+   bottone) restava una scritta da copiare: se e' un indirizzo di casa —
+   cioe' se `linkAvvisoDiCasa` lo sa tradurre — diventa «Apri ›» su
+   questo sito. Gli altri restano testo: la lista non apre link di
+   fuori che non siano bottoni del server. */
+function testoAvvisoApp(testo, casa, qui){
+  return String(testo == null ? '' : testo).split(/(https:\/\/[^\s<>"']+)/).map((pezzo, i) => {
+    if (i % 2 === 0) return esc(pezzo);
+    const coda = (/[.,;:!?)»]+$/.exec(pezzo) || [''])[0];
+    const u = coda ? pezzo.slice(0, -coda.length) : pezzo;
+    const qua = linkAvvisoDiCasa(u, casa, qui);
+    return (qui && qua !== u && qua.indexOf(qui) === 0)
+      ? `<a class="avv-app-link" href="${esc(qua)}">Apri ›</a>${esc(coda)}`
+      : esc(pezzo);
+  }).join('').replace(/\n/g, '<br>');
+}
 /* PURA: la lista del foglio. Il testo e' testo (si scappa tutto), e un
-   bottone e' un link solo se e' un indirizzo web */
-function listaAvvisiApp(avvisi){
+   bottone e' un link solo se e' un indirizzo web.
+   UN AVVISO RESTA «NUOVO» FINCHE' NON LO SI TOCCA (4 dic 2026): aprire
+   la lista non li segna piu' tutti letti — chi ne aveva tre e ne
+   guardava uno perdeva il segno sugli altri due. Il tocco (sulla riga,
+   su un suo bottone, su un suo link) lo segna: `avvisoAppLetto`. */
+function listaAvvisiApp(avvisi, casa, qui){
+  if (casa === undefined) casa = dominioPubblico;
+  if (qui === undefined) qui = quiAvvisi();
   if (!avvisi || !avvisi.length)
     return `<div class="hint">Nessun avviso, per ora. Quando succede qualcosa
       ai tuoi ordini, alle tue chat o ai tuoi scambi lo trovi qui.</div>`;
-  return avvisi.map(a => `<div class="avv-app${a.letto ? '' : ' nuovo'}">
+  return avvisi.map(a => `<div class="avv-app${a.letto ? '' : ' nuovo'}"${a.letto || !(Number(a.id) > 0) ? '' : ` data-avviso="${Number(a.id)}" onclick="avvisoAppLetto(this)"`}>
       <div class="avv-app-quando">${a.letto ? '' : '<b>Nuovo</b> · '}${esc(quandoAvvisoApp(a.quando))}</div>
-      <div class="avv-app-testo">${esc(a.testo).replace(/\n/g, '<br>')}</div>
+      <div class="avv-app-testo">${testoAvvisoApp(a.testo, casa, qui)}</div>
       ${(Array.isArray(a.bottoni) ? a.bottoni : [])
         .filter(b => Array.isArray(b) && /^https?:\/\//.test(String(b[1] || '')))
-        .map(b => `<a class="btn ghost avv-app-btn" style="width:auto" href="${esc(b[1])}">${esc(b[0])}</a>`).join('')}
+        .map(b => `<a class="btn ghost avv-app-btn" style="width:auto" href="${esc(linkAvvisoDiCasa(b[1], casa, qui))}">${esc(b[0])}</a>`).join('')}
     </div>`).join('');
+}
+/* il tocco su un avviso nuovo: letto LUI solo. Il segno parte anche se
+   il tocco era su un bottone che porta via la pagina (`keepalive`), e
+   un errore di rete non si dice: resta «Nuovo» alla prossima apertura */
+function avvisoAppLetto(riga){
+  const id = Number(riga && riga.getAttribute && riga.getAttribute('data-avviso'));
+  if (!(id > 0)) return;
+  riga.removeAttribute('data-avviso');
+  riga.removeAttribute('onclick');
+  if (riga.classList) riga.classList.remove('nuovo');
+  const b = riga.querySelector ? riga.querySelector('.avv-app-quando b') : null;
+  if (b && b.parentNode) {
+    const dopo = b.nextSibling;
+    if (dopo && dopo.nodeType === 3) dopo.textContent = String(dopo.textContent || '').replace(/^\s*·\s*/, '');
+    b.parentNode.removeChild(b);
+  }
+  myAvvisiAppNuovi = Math.max(0, myAvvisiAppNuovi - 1);
+  renderFasciaAvvisi();
+  if (el('avvisiBlocco')) renderAvvisi();
+  try {
+    fetch(`${API_BASE}/me/avvisi/letti`,
+      {method:'POST', keepalive:true,
+       headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
+       body: JSON.stringify({id})}).catch(()=>{});
+  } catch(e) {}
 }
 async function apriAvvisiApp(){
   haptic();
@@ -36054,11 +36151,11 @@ async function apriAvvisiApp(){
     const d = await r.json().catch(()=>({}));
     if (!r.ok) { corpo.innerHTML = `<div class="hint">${esc(d.detail || 'Non ci sono riuscito, riprova')}</div>`; return; }
     corpo.innerHTML = listaAvvisiApp(d.avvisi);
-    if (d.nuovi)
-      fetch(`${API_BASE}/me/avvisi/letti`,
-        {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}}).catch(()=>{});
+    /* (4 dic 2026) aprire la lista non segna piu' niente: i conti sono
+       quelli del server, e la porta resta finche' c'e' un avviso */
+    myAvvisiAppNuovi = Number(d.nuovi) || 0;
+    myAvvisiAppTutti = Array.isArray(d.avvisi) ? d.avvisi.length : 0;
   } catch(e) { corpo.innerHTML = '<div class="hint">Rete assente: riprova</div>'; return; }
-  myAvvisiAppNuovi = 0;
   renderFasciaAvvisi();
   if (el('avvisiBlocco')) renderAvvisi();
 }
@@ -46710,6 +46807,47 @@ let offertaRichiesta = null;    // {id, testo, categoria} mentre si offre
 function cercoAttivo(){
   if (DEMO) return false;
   return VETRINA ? !!(occasioniServer && occasioniServer.cerco) : cercoLeva;
+}
+
+/* LE OFFERTE DI «CERCO», ANCHE DA «ORDINI» (4 dic 2026, cantiere
+   prova-tor, da una prova: «ci ho messo davvero tanto a capire dove
+   leggere l'offerta. È controintuitivo tornare in Cerco: d'istinto ho
+   cercato su Ordini»). Un'offerta a una richiesta e' un annuncio, non un
+   ordine, e nella lista non ci sta; ma chi la aspetta la cerca li'.
+   Quindi in cima a Ordini, sotto la coppia «📦 Ordini | 💬 Messaggi», una
+   riga che c'e' SOLO se le proprie richieste aperte hanno offerte: il
+   tocco apre la pagina Cerco sulla richiesta che ha ricevuto l'ultima
+   (`cercoMira`), dove le offerte sono i tasti sotto la richiesta.
+   I due numeri li dice il server entrando in Ordini
+   (/api/richieste/offerte-mie); muta sui guasti: resta quel che c'era. */
+let cercoOfferteMie = {n: 0, richiesta: 0};
+/* PURA: la riga, o niente */
+function rigaCercoOrdiniHTML(n, attivo){
+  n = Number(n) || 0;
+  if (!attivo || !(n > 0)) return '';
+  return '<button type="button" class="contatta-riga" onclick="cercoApriOfferteMie()">'
+    + '<span>🙋 Offerte per quello che cerchi</span>'
+    + '<span class="contatta-conto">' + (n > 99 ? '99+' : n) + '</span></button>';
+}
+function renderRigaCercoOrdini(){
+  const box = el('cercoRigaOrdini');
+  if (!box) return;
+  const h = rigaCercoOrdiniHTML(cercoOfferteMie.n, cercoAttivo());
+  box.innerHTML = h;
+  box.hidden = !h;
+}
+async function caricaOfferteCercoMie(){
+  if (!cercoAttivo()) { renderRigaCercoOrdini(); return; }
+  try {
+    const r = await fetch(`${API_BASE}/richieste/offerte-mie`, {headers: {'X-Tg-Init-Data': authHdr()}});
+    const d = r.ok ? await r.json() : null;
+    if (d) cercoOfferteMie = {n: Number(d.n) || 0, richiesta: Number(d.richiesta) || 0};
+  } catch(e) {}
+  renderRigaCercoOrdini();
+}
+function cercoApriOfferteMie(){
+  cercoMira = Number(cercoOfferteMie.richiesta) || 0;
+  apriCerco();
 }
 
 /* IL RIQUADRO in home, sotto «Offerte» e «Sconti» (vedi I TRE RIQUADRI
@@ -63911,6 +64049,29 @@ async function caricaAltriMiei(){
    foto qui si toglie (CSS), un gesto non si offre due volte.
    🗑 E' SOLO L'ICONA (la card e' larga meta'): la parola intera resta nel
    title e nel foglio di conferma, e dal negozio collegato e' la 🪑. */
+/* GLI ORDINI IN CORSO DI UN MIO ANNUNCIO (4 dic 2026, cantiere prova-tor,
+   da una prova fatta apposta da stanchi: «ci ho messo dieci minuti a
+   capire che per riprendere il mio ordine dovevo andare su Ordini.
+   D'istinto andavo sui miei annunci, ma da lì potevo solo modificare»).
+   Chi ha venduto cerca la vendita SULLA COSA venduta: la carta
+   dell'annuncio adesso porta, sopra i due tasti di sempre, quello dei
+   suoi ordini vivi — pagati e non ancora conclusi, io venditore. Uno
+   solo si apre dritto, piu' d'uno porta alla scheda Ordini. I dati sono
+   gia' in pagina (`orders`): zero server. PURE tutte e due. */
+function ordiniInCorsoDi(annuncioId, lista){
+  const id = Number(annuncioId);
+  if (!(id > 0)) return [];
+  return (Array.isArray(lista) ? lista : []).filter(o => o && o.role === 'seller'
+    && Number(o.annuncioId) === id && o.state !== 'creato' && CONCLUSI.indexOf(o.state) < 0);
+}
+function tastoOrdiniInCorso(annuncioId, lista){
+  const vivi = ordiniInCorsoDi(annuncioId, lista);
+  if (!vivi.length) return '';
+  const n = vivi.length;
+  return `<button type="button" class="btn ghost mio-ordini" onclick="${n === 1
+    ? `openOrder(${Number(vivi[0].id)})` : `go('affari')`}">📦 ${n === 1
+    ? '1 ordine in corso' : fmt(n) + ' ordini in corso'} ›</button>`;
+}
 const rigaMioAnnuncio = l => { const rev = l.stato==='revisione',
   esa = l.stato==='venduto', nasc = l.stato==='nascosto',
   spento = rev || nasc, apre = !rev && !nasc;
@@ -63939,6 +64100,7 @@ const rigaMioAnnuncio = l => { const rev = l.stato==='revisione',
            relay e uno nato qui sono indistinguibili in questa lista */
         l.nostr ? badgeNostr('Importato dal tuo client Nostr: il testo lo comandano i relay') : ''}${
         fatti ? `<span class="mio-fatti">${fatti.replace(/^ · /, '')}</span>` : ''}</div>` : ''}
+      ${tastoOrdiniInCorso(l.id, orders)}
       <div class="mio-carta-tasti">
         ${rev?'<span class="badge mio-tasto" title="Un moderatore lo sta controllando">⏳ In revisione</span>'
           :nasc?`<span class="badge mio-tasto" onclick="nascondiAnnuncio(${l.id}, false)" title="Nascosto: non si vede in vetrina">👁 Rimetti in vetrina</span>`
@@ -129384,6 +129546,25 @@ let CHATSC_POLSO_MS = 5000;
 const p2pChatScRidire = {};
 const CHATSC_AVVISO = 'Barattolo non ti scrive mai qui. Non uscire dallo scambio per pagare. Non mandare codici o chiavi.';
 const CHATSC_PATTO = 'Cifrata fra voi due: Barattolo la trasporta e non la legge, e a fine scambio la cancella. Un moderatore la legge solo se una di voi due apre una disputa.';
+/* I SATS NON SONO ANCORA BLOCCATI (4 dic 2026, cantiere prova-tor, da una
+   prova: «venditore e acquirente sono in contatto in chat già prima che
+   il venditore abbia depositato i satoshi. Il venditore potrebbe indurre
+   a pagare tramite chat, senza depositare, e poi annullare»). E' vero:
+   la chat nasce alla presa, e la garanzia arriva dopo. La chat NON si
+   chiude (decisione di Andrea sulla proposta: serve per dirsi «blocco
+   fra un'ora»): a chi deve PAGARE gli euro, finche' la garanzia non e'
+   bloccata, una riga rossa sotto l'avviso di sempre. Sparisce da sola
+   alla tacca «Sats in garanzia» (`garanziaBloccataP2P`), perche' la
+   pagina dello scambio si riscrive a ogni cambio di stato. Solo lo
+   scambio Lightning: l'ordine del mercatino e «Contatta» hanno le loro
+   righe. Testo approvato da Andrea il 4 dic 2026. */
+const CHATSC_NON_BLOCCATI = '⛔ I sats non sono ancora bloccati. Non pagare adesso: paga solo quando Barattolo ti dice che sono bloccati.';
+/* PURA: questa riga va mostrata a chi guarda questo scambio? */
+function chatScSatsNonBloccatiP2P(o){
+  return !!o && !o.mercatino && !o.contatta && o.lato === 'compro'
+    && CHATSC_NON_PRESO.indexOf(o.stato) < 0 && P2P_FINALI.indexOf(o.stato) < 0
+    && CHATSC_DOPO.indexOf(o.stato) < 0 && !garanziaBloccataP2P(o);
+}
 const CHATSC_RIGA_LINK = 'C\'è un link: non aprirlo per pagare o per «verificare» qualcosa.';
 const CHATSC_RIGA_FUORI = 'Ti chiede di spostarti altrove: fuori dallo scambio Barattolo non può aiutarti.';
 let p2pChatScBozza = {};          // ordine -> quel che si sta scrivendo
@@ -131739,6 +131920,10 @@ function chatScBloccoHTML(o, c, sa){
   return '<div class="chatmod chatsc" id="p2pChatSc">'
     + '<b>💬 Chat con ' + esc(chatScNomeP2P(o, server ? (o.lato === 'compro' ? 'chi vende' : 'chi compra') : 'l\'altra persona')) + '</b>'
     + testa
+    /* la riga rossa a chi deve pagare, finche' i sats non sono in
+       garanzia (4 dic 2026, vedi CHATSC_NON_BLOCCATI) */
+    + (chatScSatsNonBloccatiP2P(o)
+      ? '<div class="chatsc-avviso contatta-testa">' + esc(CHATSC_NON_BLOCCATI) + '</div>' : '')
     /* il metodo scelto in testa alla chat (13 nov 2026, cantiere rete-scelta) */
     + (!server && typeof rigaChatMetodoP2P === 'function' ? rigaChatMetodoP2P(o) : '')
     + '<div class="chatmod-lista" id="p2pChatScLista">' + chatScListaP2P(o, c) + '</div>'
@@ -133628,6 +133813,7 @@ async function avvia(){
        senza Telegram; un server di ieri non manda le chiavi, e vale
        «niente da dire» */
     myAvvisiAppNuovi = Number(me.avvisi_app_nuovi) || 0;
+    myAvvisiAppTutti = Number(me.avvisi_app_tutti) || 0;
     myRelayDm = me.relay_dm || '';
     myRelayDmAvvisato = Number(me.relay_dm_avvisato) || 0;
     renderFasciaAvvisi();

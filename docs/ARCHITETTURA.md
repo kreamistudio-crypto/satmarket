@@ -36342,6 +36342,21 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   (`apriAvvisiApp`, `listaAvvisiApp`: il testo si scappa, un bottone è
   un link solo se è http(s)), e la riga `rigaAvvisiApp` nel ramo «solo
   Nostr» del cassetto 🔔 Avvisi.
+  DAL 4 DIC 2026 (cantiere prova-tor): (a) I LINK RESTANO IN CASA. I
+  bottoni restano indirizzi interi scritti dal server (servono al bot e
+  al DM); è la LISTA a tradurli: `linkAvvisoDiCasa(url, casa, qui)`
+  porta sull'origine di questa pagina sia l'indirizzo del dominio di
+  casa (`dominioPubblico`) sia il `t.me/<bot>?startapp=…` (col
+  vocabolario chiuso di `percorsoDaStartapp`); ogni altro indirizzo non
+  si tocca. `testoAvvisoApp` fa lo stesso con un indirizzo di casa
+  scritto nel testo («Apri ›»). Chi aggiunge un bottone a un avviso lo
+  tenga un indirizzo https di casa o un `link_telegram`: è il patto che
+  lo fa funzionare da .onion. (b) UNO ALLA VOLTA. Aprire la lista non
+  segna più niente; `POST /api/me/avvisi/letti {id}` segna quello
+  toccato (`avvisoAppLetto`), senza corpo segna ancora tutti (pagine
+  vecchie) e risponde `nuovi`. (c) LA PORTA RESTA: /api/me porta anche
+  `avvisi_app_tutti`, e la fascia, senza avvisi nuovi ma con la lista
+  non vuota, resta come riga quieta «📬 I tuoi avvisi · Apri ›».
   3) IL 10050 ALL'INGRESSO: `_guarda_relay_dm` da /api/me (al più ogni
   `RELAY_DM_RICONTROLLO_S`, un giorno; dopo un giro a vuoto fra
   `RELAY_DM_RIPROVA_S`, dieci minuti) lancia `_controlla_relay_dm`, che
@@ -39356,7 +39371,11 @@ mai il kind 0 di nessuno: regola ferrea 2).
   annuncio attivo; in revisione la riga si scrive, l'avviso no). Si
   compra col deposito di garanzia: niente stati nuovi. Rotte:
   `GET/POST /api/richieste`, `POST /api/richieste/{id}/chiudi`,
-  `POST /api/me/richieste-muto`; dal 3 dic 2026 la bacheca porta su
+  `POST /api/me/richieste-muto`, e dal 4 dic 2026 `GET
+  /api/richieste/offerte-mie` (`_offerte_alle_mie_richieste`: quante
+  offerte vive hanno le mie richieste aperte e quale ha l'ultima; la
+  legge la scheda Ordini per la riga «🙋 Offerte per quello che cerchi»,
+  `rigaCercoOrdiniHTML`, che apre Cerco su quella richiesta); dal 3 dic 2026 la bacheca porta su
   ogni richiesta DEGLI ALTRI il volto di chi cerca (`chi`, da
   `_volti_persone`, in una query; QUI CON `telegram` e `npub` dentro,
   perché qui non ci sono altri campi-canale: lo username e la npub

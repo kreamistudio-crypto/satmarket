@@ -405,9 +405,51 @@ def main():
         return p
     prova("/api/me di chi entra senza Telegram dice quanti avvisi sono nuovi",
           1, asyncio.run(profilo()).get("avvisi_app_nuovi"))
-    asyncio.run(SRV.avvisi_app_letti())
-    prova("«letti»: zero nuovi, e l'avviso resta nella lista", [0, 1],
-          [asyncio.run(SRV.miei_avvisi_app())["nuovi"], len(avvisi_di(SENZA))])
+    # UNO ALLA VOLTA (4 dic 2026, cantiere prova-tor): la pagina manda
+    # l'id dell'avviso toccato, e si segna lui solo — mai quello di un altro
+    class _Corpo:
+        def __init__(self, corpo):
+            self.corpo = corpo
+
+        async def json(self):
+            if self.corpo is None:
+                raise ValueError("nessun corpo")
+            return self.corpo
+
+    def letti(corpo):
+        try:
+            return asyncio.run(SRV.avvisi_app_letti(_Corpo(corpo)))["nuovi"]
+        except Exception as e:
+            return getattr(e, "status_code", type(e).__name__)
+    prova("/api/me dice anche quanti avvisi ha in tutto", 1,
+          asyncio.run(profilo()).get("avvisi_app_tutti"))
+    SRV._avviso_in_app(SENZA, "secondo")
+    SRV._avviso_in_app(CON_LISTA, "di un altro")
+    con = SRV.db()
+    miei = [r[0] for r in con.execute(
+        "SELECT id FROM avvisi_app WHERE tg_id=? ORDER BY id", (SENZA,))]
+    altrui = con.execute("SELECT id FROM avvisi_app WHERE tg_id=? ORDER BY id "
+                         "DESC LIMIT 1", (CON_LISTA,)).fetchone()[0]
+    con.close()
+    prova("«letti» con l'id: letto LUI solo; l'id di un altro non segna niente "
+          "(ne' il mio ne' il suo); un id storto e' un 400",
+          [1, 1, 1, 400, 400, 400],
+          [letti({"id": miei[0]}), letti({"id": altrui}),
+           SRV.db().execute("SELECT COUNT(*) FROM avvisi_app WHERE id=? AND "
+                            "letto=0", (altrui,)).fetchone()[0],
+           letti({"id": "7"}), letti({"id": True}), letti({"id": -3})])
+    prova("...e il letto e' proprio quello toccato", [1, 0],
+          [r[0] for r in SRV.db().execute(
+              "SELECT letto FROM avvisi_app WHERE tg_id=? ORDER BY id", (SENZA,))])
+    con = SRV.db()
+    con.execute("DELETE FROM avvisi_app WHERE id IN (?,?)", (miei[1], altrui))
+    con.execute("UPDATE avvisi_app SET letto=0 WHERE id=?", (miei[0],))
+    con.commit()
+    con.close()
+    prova("«letti» senza corpo (una pagina di prima): tutti, come sempre. "
+          "Zero nuovi, e l'avviso resta nella lista", [0, 0, 1],
+          [letti(None), asyncio.run(SRV.miei_avvisi_app())["nuovi"],
+           len(avvisi_di(SENZA))])
     come(TG)
     p_tg = asyncio.run(profilo())
     prova("/api/me di chi ha Telegram non porta la chiave nuova",
