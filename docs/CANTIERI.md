@@ -98339,3 +98339,15 @@ COSA SUCCEDEVA. La suite severa sul lotto (develop fino al cruscotto) aveva 7 ro
 LA CURA. I due giudici del sito montati VERI nei tre banchi; `avviaSchermo` finto nel banco Netflix (come `sfondoScoprire`); il JPEG scritto da `python og_racconti.py --scrivi` (gli altri «uguale»); i volti letti fino alla fine della loro funzione. Dalla revisione: in `collaudo_estrazioni` «il versamento di un altro» ora apre un annuncio DI 333 col versamento di 222 (prima il no arrivava dal controllo del venditore e la prova non guardava il filtro sul versatore). Controprova: col filtro `tg_id` tolto da `_premio_pronto` la prova diventa rossa; col codice vero 257/0.
 
 E nei collaudi: `collaudo_racconti_bozza` aspettava la busta dei consigliati senza le due chiavi nuove di Bitvero (`sagoma`, `schermo`): ora le aspetta, lette dal catalogo (falso e vuoto per chi non le dichiara). Controprova: con `sagoma` tolta dalla busta 3 rosse; col codice vero 252/0.
+
+## Il codice d'invito scelto: BITVERO (4 dic 2026, cantiere codice-scelto)
+
+PERCHÉ. Sato di Bitvero (@satosats21) ha chiesto un codice che si legge, «come bitvero», al posto dei sei caratteri a caso. Andrea ha detto sì sulla card («Sì, codice BITVERO»). La quota del referral (0,5% sul P2P, come JJ) era già accesa dalle 15:51 col codice di serie XNSF54.
+
+COSA. `/influencer @utente 0.5 CODICE`: il terzo pezzo, facoltativo, sceglie il codice nella stessa transazione della quota; un no (forma sbagliata, codice di un altro) fa rollback e dice «Non ho cambiato niente». La forma scelta (`INVITO_SCELTO_RE` sul server, `INVITO_SCELTO_CLIENT` nella Mini App, usata da `?invito=` e da `p2p_inv_`): almeno una vocale, 4–12 caratteri ma mai 6, prima una lettera. Le vocali e il «mai 6» la tengono separata dai codici di serie (6, alfabeto senza vocali): nessun codice può essere letto in due modi. Il codice vecchio resta valido in `inviti_vecchi`, perché può essere già stampato in un link; `collega_invito` legge le due tabelle, la fusione e la cancellazione dell'account portano anche la nuova.
+
+SCARTATE. Riscrivere il codice in `inviti_codici` e basta (i link già girati morirebbero); una colonna «alias» su `utenti` (le tabelle degli inviti stanno fuori da `utenti` apposta); accettare 6 caratteri con vocali (K7M4QO sarebbe di serie per il client vecchio e scelto per il nuovo).
+
+PROVE. `prove_inviti` (forme sì/no, banco node di `codiceInvitoInForma` e di `p2p_inv_`, scelta, doppione, codice vecchio che porta ancora alla stessa persona) e la sentinella in `prove_influencer_referral`: 204/0; `collaudo_inviti` verde. Controprove: senza il «mai 6» K7M4QO passa e la prova è rossa; senza `inviti_vecchi` nel lookup il codice vecchio non collega più, rossa.
+
+DA FARE. Dopo la promozione Andrea manda al bot `/influencer @satosats21 0.5 BITVERO`; il link nuovo sarà `?startapp=p2p_inv_BITVERO`. Il vecchio XNSF54 continua a funzionare.

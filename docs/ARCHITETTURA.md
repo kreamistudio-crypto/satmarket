@@ -11813,6 +11813,18 @@
   anche su una catena storta. L'ORDINE DEI NO è quello di chi legge:
   forma, codice che non c'è, il proprio, già collegato (anche a
   finestra chiusa), finestra, giro in tondo.
+  IL CODICE SCELTO (4 dic 2026; Cantieri, «Il codice d'invito
+  scelto»). Un partner può avere un codice che si legge (BITVERO):
+  `/influencer @utente 0.5 CODICE` lo mette insieme alla quota, con
+  `scegli_codice_invito`. La FORMA scelta (`INVITO_SCELTO_RE`, uguale
+  in `INVITO_SCELTO_CLIENT`) ha almeno una VOCALE, da 4 a 12 caratteri
+  ma MAI 6, e comincia con una lettera: così non si confonde mai con
+  un codice di serie (6, senza vocali) né col lasciapassare della
+  fusione (32 esadecimali). Il codice di prima NON muore, perché è
+  già nei link condivisi: va in `inviti_vecchi` (PK codice, tg_id) e
+  `collega_invito` cerca nelle due tabelle; la fusione e la
+  cancellazione portano anche quella. Un codice già di un altro, in
+  una delle due tabelle, è un no e non cambia niente.
   LA QUOTA: il perimetro degli XP ha DUE METÀ — `XP_PROPRI` (il
   commercio tuo) e `XP_INVITO` — e `XP_COMMERCIO` le tiene tutt'e due,
   perché il numero che si vede è quello che conta: Profilo, livelli (e

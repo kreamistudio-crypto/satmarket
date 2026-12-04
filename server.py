@@ -4821,6 +4821,8 @@ async def comando_influencer(mittente: dict, testo: str):
     """`/influencer` — gli influencer del P2P. Solo admin.
     `/influencer` li elenca col conto del mese in corso;
     `/influencer @username 0.5` lo mette (o cambia la percentuale);
+    `/influencer @username 0.5 BITVERO` anche col codice scelto (4 dic
+    2026, `scegli_codice_invito`: quello di prima resta valido);
     `/influencer @username spento` lo toglie (i conti scritti restano)."""
     chat = mittente["id"]
     if not e_admin_bot(mittente):
@@ -4853,18 +4855,19 @@ async def comando_influencer(mittente: dict, testo: str):
                        if righe else "🤝 Nessun influencer.")
             return await bot_api("sendMessage", {"chat_id": chat,
                 "text": testo_r + "\n\nPer aggiungerne uno: <code>/influencer "
-                        "@username 0.5</code> · per toglierlo: <code>/influencer "
+                        "@username 0.5</code> · col codice scelto: <code>/influencer "
+                        "@username 0.5 BITVERO</code> · per toglierlo: <code>/influencer "
                         "@username spento</code>",
                 "parse_mode": "HTML", "reply_markup": tastiera_bot()})
         u = con.execute("SELECT tg_id, username FROM utenti WHERE tg_id > 0 "
                         "AND lower(username)=lower(?)",
                         (pezzi[0].lstrip("@"),)).fetchone()
-        if not u or len(pezzi) != 2:
+        if not u or len(pezzi) not in (2, 3):
             return await bot_api("sendMessage", {"chat_id": chat,
                 "text": "Si scrive così: <code>/influencer @username 0.5</code> "
                         "(deve aver aperto Barattolo almeno una volta).",
                 "parse_mode": "HTML"})
-        if pezzi[1].lower() in ("spento", "off", "-"):
+        if len(pezzi) == 2 and pezzi[1].lower() in ("spento", "off", "-"):
             togli_influencer(con, u["tg_id"], mittente["id"], "bot")
             con.commit()
             return await bot_api("sendMessage", {"chat_id": chat,
@@ -4881,6 +4884,14 @@ async def comando_influencer(mittente: dict, testo: str):
                         f"{_fmt_percento(INFLUENCER_PERCENTO_MAX)} (per parte).",
                 "parse_mode": "HTML"})
         codice = metti_influencer(con, u["tg_id"], p, mittente["id"], "bot")
+        if len(pezzi) == 3:
+            no = scegli_codice_invito(con, u["tg_id"], pezzi[2])
+            if no:
+                con.rollback()
+                return await bot_api("sendMessage", {"chat_id": chat,
+                    "text": "❌ " + html.escape(no) + " Non ho cambiato niente.",
+                    "parse_mode": "HTML"})
+            codice = codice_invito(con, u["tg_id"])
         con.commit()
     finally:
         con.close()
@@ -7260,6 +7271,15 @@ def serie_classifica(con, io: int, adesso=None) -> dict:
 INVITO_ALFABETO = "23456789BCDFGHJKMNPQRSTVWXYZ"
 INVITO_LUNGHEZZA = 6
 INVITO_GIORNI = 7        # la finestra del campo a mano, dall'iscrizione
+# IL CODICE SCELTO (4 dic 2026, AndreAI per Bitvero: «se attivi un codice
+# fallo come BITVERO»): a un influencer il moderatore puo' dare un codice
+# leggibile al posto di quello casuale (`scegli_codice_invito`). Ha
+# almeno una VOCALE, che l'alfabeto dei casuali non ha: i due mondi non
+# si possono mai pestare. Da 4 a 12 caratteri ma MAI 6, la misura dei
+# casuali (un casuale ricopiato con una O al posto dello 0 resta un
+# errore, non un altro codice), e comincia con una lettera;
+# l'esadecimale da 32 della fusione non ci sta dentro.
+INVITO_SCELTO_RE = re.compile(r"(?=[A-Z0-9]*[AEIOU])(?![A-Z0-9]{6}$)[A-Z][A-Z0-9]{3,11}")
 
 
 def normalizza_codice_invito(testo) -> str:
@@ -7271,6 +7291,8 @@ def normalizza_codice_invito(testo) -> str:
     sei caratteri di questo alfabeto non lo possono sembrare."""
     t = re.sub(r"[\s-]", "", str(testo or "")).upper()
     if len(t) == INVITO_LUNGHEZZA and all(c in INVITO_ALFABETO for c in t):
+        return t
+    if INVITO_SCELTO_RE.fullmatch(t):
         return t
     return ""
 
@@ -7299,6 +7321,36 @@ def codice_invito(con, tg_id: int) -> str:
     r = con.execute("SELECT codice FROM inviti_codici WHERE tg_id=?",
                     (tg_id,)).fetchone()
     return r["codice"] if r else ""
+
+
+def scegli_codice_invito(con, tg_id: int, scelto) -> str:
+    """Il CODICE SCELTO dal moderatore per un influencer (4 dic 2026):
+    '' se fatto, sennò la frase del no. Il codice di prima NON muore: va
+    in `inviti_vecchi` e continua a valere, perche' e' stampato nei link
+    gia' condivisi (il patto di `codice_invito`). Le UNIQUE fanno da
+    giudice dei doppioni; la SELECT prima serve solo a dirlo con garbo.
+    Niente commit: e' del chiamante."""
+    c = re.sub(r"[\s-]", "", str(scelto or "")).upper()
+    if not INVITO_SCELTO_RE.fullmatch(c):
+        return ("Il codice scelto va da 4 a 12 caratteri (ma non 6) fra "
+                "lettere e numeri, comincia con una lettera e ha almeno "
+                "una vocale.")
+    vecchio = codice_invito(con, tg_id)
+    if not vecchio:
+        return "Non riesco a leggere il suo codice di adesso: riprova."
+    if vecchio == c:
+        return ""
+    if con.execute("SELECT 1 FROM inviti_codici WHERE codice=? UNION ALL "
+                   "SELECT 1 FROM inviti_vecchi WHERE codice=? AND tg_id<>?",
+                   (c, c, tg_id)).fetchone():
+        return "Questo codice è già di un'altra persona."
+    con.execute("INSERT OR IGNORE INTO inviti_vecchi(codice, tg_id, creato) "
+                "VALUES(?,?,?)", (vecchio, tg_id, int(time.time())))
+    # se torna a un codice che era gia' suo, quello non e' piu' «di prima»
+    con.execute("DELETE FROM inviti_vecchi WHERE codice=? AND tg_id=?",
+                (c, tg_id))
+    con.execute("UPDATE inviti_codici SET codice=? WHERE tg_id=?", (c, tg_id))
+    return ""
 
 
 def finestra_invito(registrato) -> int:
@@ -7342,8 +7394,11 @@ def collega_invito(con, invitato: int, codice, via: str):
     if not c:
         return (f"Questo non sembra un codice invito: sono "
                 f"{INVITO_LUNGHEZZA} caratteri fra lettere e numeri.")
-    r = con.execute("SELECT tg_id FROM inviti_codici WHERE codice=?",
-                    (c,)).fetchone()
+    # ...anche un codice DI PRIMA (4 dic 2026): chi ha avuto un codice
+    # scelto tiene vivo quello casuale, stampato nei link gia' condivisi
+    r = con.execute("SELECT tg_id FROM inviti_codici WHERE codice=? "
+                    "UNION ALL SELECT tg_id FROM inviti_vecchi WHERE codice=?",
+                    (c, c)).fetchone()
     if not r:
         return "Non trovo questo codice: controlla di averlo scritto giusto."
     invitante = r["tg_id"]
@@ -9078,6 +9133,15 @@ def init_db():
         -- codice a due persone.
         tg_id INTEGER PRIMARY KEY,
         codice TEXT NOT NULL UNIQUE,
+        creato INTEGER
+    );
+    CREATE TABLE IF NOT EXISTS inviti_vecchi(
+        -- I CODICI INVITO DI PRIMA (4 dic 2026): quando il moderatore da'
+        -- a un influencer un codice scelto (`scegli_codice_invito`),
+        -- quello casuale finisce qui e continua a valere — e' stampato
+        -- nei link gia' condivisi. Lo legge solo `collega_invito`.
+        codice TEXT PRIMARY KEY,
+        tg_id INTEGER NOT NULL,
         creato INTEGER
     );
     CREATE TABLE IF NOT EXISTS inviti(
@@ -28811,6 +28875,9 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         con.execute("UPDATE OR IGNORE inviti_codici SET tg_id=? "
                     "WHERE tg_id=?", (id_telegram, id_nostr))
         con.execute("DELETE FROM inviti_codici WHERE tg_id=?", (id_nostr,))
+        # ...e i codici di prima (4 dic 2026) seguono chi sopravvive
+        con.execute("UPDATE inviti_vecchi SET tg_id=? WHERE tg_id=?",
+                    (id_telegram, id_nostr))
         # I COLLEGAMENTI, in quest'ordine e per una ragione. PRIMA muore
         # quello FRA le due meta': diventerebbe un auto-invito, e il
         # CHECK della tabella farebbe cadere la fusione intera. POI chi
@@ -147999,6 +148066,7 @@ CANCELLA_TOGLI = (
     ("chiavi_p2p", "tg_id"), ("p2p_indice", "tg_id"),
     ("doppioni_ignorati", "tg_id"), ("firme_nostr", "tg_id"),
     ("interessi", "tg_id"), ("inviti_codici", "tg_id"),
+    ("inviti_vecchi", "tg_id"),
     ("inviti", "invitato"),
     ("mercatino_avvisi_coda", "tg_id"),
     ("mercatino_avvisi_coda", "venditore_id"),

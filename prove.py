@@ -36066,7 +36066,8 @@ def prove_inviti():
           prova INTEGER DEFAULT 0);
         CREATE TABLE feedback(ordine_id INTEGER, da_tg_id INTEGER,
           per_tg_id INTEGER, voto INTEGER);
-        """ + ddl("inviti") + "\n" + ddl("inviti_codici") + "\n")
+        """ + ddl("inviti") + "\n" + ddl("inviti_codici") + "\n"
+            + ddl("inviti_vecchi") + "\n")
         return con
 
     def persona(con, t, giorni_fa=0.0, registrato=None):
@@ -36115,6 +36116,37 @@ def prove_inviti():
     prova("...ne' una lunghezza diversa", ("", ""),
           (norma("K7M4Q"), norma("K7M4QXX")))
     prova("...ne' il vuoto o un None", ("", ""), (norma(""), norma(None)))
+    # IL CODICE SCELTO (4 dic 2026, Bitvero): leggibile, con almeno una
+    # vocale — che i casuali non hanno — da 4 a 12, prima una lettera
+    prova("il codice scelto passa, anche scritto in minuscolo", ("BITVERO", "BITVERO"),
+          (norma("BITVERO"), norma(" bit-vero ")))
+    prova("...ma non senza vocali, troppo corto o lungo, con un numero "
+          "davanti, o di sei come i casuali", ["", "", "", "", ""],
+          [norma("BTVR"), norma("BIT"), norma("BITVEROBITVER"), norma("1BITVERO"),
+           norma("K7M4QO")])
+    # ...e il client (INVITO_URL, il link del gruppo) con la stessa misura
+    _mini_inv = open("miniapp.html", encoding="utf-8").read()
+    _js_inv = (pezzo_js(_mini_inv, "const INVITO_ALFABETO_CLIENT = ", ";\n") + ";\n"
+               + pezzo_js(_mini_inv, "const INVITO_SCELTO_CLIENT = ", ";\n") + ";\n"
+               + pezzo_js(_mini_inv, "function codiceInvitoInForma(c){", "\n}\n") + "\n}\n"
+               + "const pinv = p => " + re.search(r"const pinv = (/\^p2p_inv_.*?\$/)\.exec\(p\);",
+                                                 _mini_inv).group(1) + ".exec(p);\n"
+               + """console.log(JSON.stringify([
+  ['K7M4QX', 'BITVERO', 'K7M4QO', 'BTVR', '1BITVERO', 'BITVEROBITVER'].map(codiceInvitoInForma),
+  ['p2p_inv_BITVERO', 'p2p_inv_BITVERO_v', 'p2p_inv_K7M4QX_c', 'p2p_inv_KAMOMI', 'p2p_inv_bitvero']
+    .map(x => { const m = pinv(x); return m ? m[1] + (m[2] || '') : null; })]));""")
+    _r_inv = _sp.run(["node", "-e", _js_inv], capture_output=True, text=True, timeout=30)
+    try:
+        _r_inv = json.loads(_r_inv.stdout)
+    except ValueError:
+        _r_inv = _r_inv.stderr[-300:]
+    prova("il client riconosce il codice scelto con la stessa misura, anche "
+          "nel link del gruppo (p2p_inv_)",
+          [[True, True, False, False, False, False],
+           ["BITVERO", "BITVEROv", "K7M4QXc", None, None]], _r_inv)
+    prova("...e il lasciapassare della fusione resta fuori anche in "
+          "maiuscolo", [], [c for c in (_sec.token_hex(16).upper() for _ in range(300))
+                            if norma(c)])
     # LE DUE PORTE DEL /start si separano per FORMA: il lasciapassare
     # della fusione e' token_hex(16), e nessuno deve sembrare un codice.
     prova("il lasciapassare della fusione non sembra MAI un codice", [],
@@ -36163,6 +36195,33 @@ def prove_inviti():
     prova("UNA VOLTA SOLA: il secondo codice si dice", True,
           "una volta sola" in (colleg(con, 10, cod(con, 2), "link") or ""))
     prova("...e resta il primo", 1, invitante(con, 10))
+    # IL CODICE SCELTO (4 dic 2026, Bitvero): il moderatore lo da' a un
+    # influencer, e quello di prima continua a valere
+    sce = amb["scegli_codice_invito"]
+    c3 = cod(con, 3)
+    prova("il codice scelto prende il posto di quello casuale",
+          ("", "BITVERO"), (sce(con, 3, "bitvero"), cod(con, 3)))
+    persona(con, 9020, 1)
+    persona(con, 9021, 1)
+    prova("...chi entra col codice scelto diventa suo invitato", (None, 3),
+          (colleg(con, 9020, "BITVERO", "link"), invitante(con, 9020)))
+    prova("...e il codice di prima vale ancora (i link gia' condivisi)",
+          (None, 3), (colleg(con, 9021, c3, "link"), invitante(con, 9021)))
+    prova("un codice scelto gia' di un altro non si prende, e il suo resta",
+          (True, c1), ("già di un'altra persona" in sce(con, 1, "BITVERO"),
+                       cod(con, 1)))
+    prova("...ne' un codice fuori forma (senza vocali, corto, di sei come "
+          "i casuali)", [True, True, True],
+          ["almeno una vocale" in sce(con, 1, x) for x in ("BTVR", "BI", "KAMOMI")])
+    prova("cambiare ancora: il primo scelto diventa «di prima» e vale",
+          ("", "BETA123"), (sce(con, 3, "BETA123"), cod(con, 3)))
+    prova("...e il codice di prima di un altro non si prende", True,
+          "già di un'altra persona" in sce(con, 1, "BITVERO"))
+    prova("tornare a un proprio codice di prima: esce dai vecchi",
+          ("", "BITVERO", [c3, "BETA123"]),
+          (sce(con, 3, "BITVERO"), cod(con, 3),
+           sorted(r[0] for r in con.execute(
+               "SELECT codice FROM inviti_vecchi WHERE tg_id=3"))))
     # L'ORDINE DEI NO: a chi e' gia' collegato si dice QUELLO anche a
     # finestra chiusa — la PK lo fermerebbe comunque, ma con la frase
     # sbagliata («il tempo e' passato» a chi ha gia' usato il suo).
@@ -38744,6 +38803,7 @@ def prove_gruppo_influencer():
     import asyncio as _aio
     amb = {"re": re, "json": json, "html": __import__("html"),
            "INVITO_ALFABETO": "23456789BCDFGHJKMNPQRSTVWXYZ",
+           "INVITO_SCELTO_RE": re.compile(r"(?=[A-Z0-9]*[AEIOU])(?![A-Z0-9]{6}$)[A-Z][A-Z0-9]{3,11}"),
            "INVITO_LUNGHEZZA": 6, "TELEGRAM_MINIAPP_LINK": "https://t.me/bot/app",
            "URL_PUBBLICO": "https://barattolo.store"}
     i = _SORGENTE.index("GRUPPO_INFLUENCER_ORA = ")
@@ -39035,6 +39095,14 @@ def prove_influencer_referral():
     dell'accordo, un conto doppio a un riavvio, un tocco doppio che paga
     due volte, le parole d'asta a chi riceve un referral."""
     print("\n[il referral di un influencer]")
+    # IL CODICE SCELTO DAL COMANDO (4 dic 2026, Bitvero): un terzo pezzo,
+    # e se il codice non va il comando non cambia niente (rollback)
+    _ci = pezzo("comando_influencer")
+    prova("/influencer @username 0.5 BITVERO: il codice scelto, e col no "
+          "si torna indietro", (True, True, True),
+          ("if not u or len(pezzi) not in (2, 3):" in _ci,
+           "no = scegli_codice_invito(con, u[\"tg_id\"], pezzi[2])" in _ci,
+           "con.rollback()" in _ci[_ci.index("scegli_codice_invito"):]))
     import asyncio as _aio, sqlite3 as _sq, tempfile as _tf, os as _os
     from datetime import datetime as _dt
     from zoneinfo import ZoneInfo as _Z

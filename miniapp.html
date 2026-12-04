@@ -21831,7 +21831,7 @@ function percorsoDaStartapp(p){
      `_v` / `_c` in coda (il tasto sotto un annuncio scritto a mano)
      anche il foglio «pubblica» su quel lato. La scrive solo il server
      (`link_p2p_invito`), con l'alfabeto del codice (`INVITO_ALFABETO`) */
-  const pinv = /^p2p_inv_([23456789BCDFGHJKMNPQRSTVWXYZ]{6})(?:_([vc]))?$/.exec(p);
+  const pinv = /^p2p_inv_([23456789BCDFGHJKMNPQRSTVWXYZ]{6}|(?=[A-Z0-9]*[AEIOU])(?![A-Z0-9]{6}(?:_[vc])?$)[A-Z][A-Z0-9]{3,11})(?:_([vc]))?$/.exec(p);
   if (pinv) return '/p2p?invito=' + pinv[1]
     + (pinv[2] ? '&pubblica=' + (pinv[2] === 'v' ? 'vendo' : 'compro') : '');
   /* ...e `cerco` da solo (30 nov 2026, Andrea): il link pulito della
@@ -134320,10 +134320,17 @@ async function apriBarattoloDaUrl(){
    query storta non si ricorda e non si mostra. */
 const INVITO_CHIAVE = 'barattolo_invito';
 const INVITO_ALFABETO_CLIENT = '23456789BCDFGHJKMNPQRSTVWXYZ';
+/* ...o un CODICE SCELTO (4 dic 2026, `INVITO_SCELTO_RE` del server): da 4
+   a 12 caratteri ma non 6, comincia con una lettera e ha una vocale */
+const INVITO_SCELTO_CLIENT = /^(?=[A-Z0-9]*[AEIOU])(?![A-Z0-9]{6}$)[A-Z][A-Z0-9]{3,11}$/;
+function codiceInvitoInForma(c){
+  return (c.length === 6 && [...c].every(x => INVITO_ALFABETO_CLIENT.includes(x)))
+    || INVITO_SCELTO_CLIENT.test(c);
+}
 const INVITO_URL = (() => {
-  const m = location.search.match(/[?&]invito=([A-Za-z0-9-]{6,8})(?:&|$)/);
+  const m = location.search.match(/[?&]invito=([A-Za-z0-9-]{4,14})(?:&|$)/);
   const c = m ? m[1].replace(/-/g, '').toUpperCase() : '';
-  return (c.length === 6 && [...c].every(x => INVITO_ALFABETO_CLIENT.includes(x))) ? c : '';
+  return codiceInvitoInForma(c) ? c : '';
 })();
 if (INVITO_URL) {
   try { localStorage.setItem(INVITO_CHIAVE, JSON.stringify({c: INVITO_URL, t: Date.now()})); } catch(e){}
