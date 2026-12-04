@@ -49355,8 +49355,9 @@ def prove_fogli_di_casa():
           "«🧹 Ritira i badge» dei distintivi non più su Nostr; dal 2 dic "
           "via «I tuoi annunci anche sul tuo profilo Nostr?» e dentro "
           "«Sostituire la copia sui relay?» del backup delle 12 parole, e "
-          "«Rifiuti il cambio di indirizzo?» di chi vende)",
-          150, solo_codice(mini).count("chiediConferma({"))
+          "«Rifiuti il cambio di indirizzo?» di chi vende; dal 4 dic "
+          "«🗑️ Cancelli questa chat?» dei Messaggi, che cancella per tutti e due)",
+          151, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
