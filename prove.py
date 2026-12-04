@@ -164059,6 +164059,66 @@ def prove_girato_sempre_telefono():
           "const GIRATO_MQ = '" + G + "';" in mini)
 
 
+def prove_tastiera_girata():
+    """LA TASTIERA COL TELEFONO GIRATO (4 dic 2026, video di Andrea da
+    iPhone, Vendi): girato, il piede appiccicato di «⚡ Pubblica annuncio»
+    si posava sopra la tastiera e copriva il campo in cui si scriveva.
+    `html.scrive` (scriveSegue: un campo di TESTO a fuoco) e, solo nel
+    blocco del traverso, il piede torna in fondo al modulo. Qui: la regola
+    sta nel blocco girato e da nessun'altra parte (dritto non cambia un
+    pixel), e il giudice del fuoco gira in node sui campi veri."""
+    print("\n[la tastiera col telefono girato]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    css = mini[mini.index("<style>"):mini.index("</style>")]
+    testa = css.find("/* ==================== IL TELEFONO DI TRAVERSO (4 dic 2026)")
+    blocco = css[testa:css.find("/* ---------- IL VESTITO DEL COLLAUDO")]
+    nudo = re.sub(r"/\*.*?\*/", "", blocco, flags=re.S)
+    G = "(orientation:landscape) and (max-height:500px) and (pointer:coarse)"
+    regola = "html.scrive .vendi-piede{position:static}"
+    prova("girato, scrivendo, il piede di Pubblica torna in fondo al modulo",
+          True, ("@media " + G + "{\n    " + regola + "\n  }") in nudo)
+    prova("...e solo li': dritto (e sul computer) il piede resta appiccicato",
+          1, re.sub(r"/\*.*?\*/", "", css, flags=re.S).count("html.scrive"))
+    prova("il guardiano del fuoco parte all'avvio, una volta", 1,
+          mini.count("\nscriveSegue();\n"))
+    codice = (pezzo_js(mini, "function campoDiTesto(t){", "\n}\n") + "\n}\n"
+              + pezzo_js(mini, "function scriveSegue(){", "\n}\n") + "\n}\n")
+    banco = r"""
+const classi = new Set(), ascolti = {};
+const document = {documentElement: {classList: {
+    toggle(c, si){ si ? classi.add(c) : classi.delete(c); },
+    remove(c){ classi.delete(c); }}},
+  addEventListener(n, f){ ascolti[n] = f; }};
+""" + codice + r"""
+scriveSegue();
+const esiti = [];
+const fuoco = t => { ascolti.focusin({target: t}); return classi.has('scrive'); };
+const via = () => { ascolti.focusout({}); return classi.has('scrive'); };
+esiti.push(fuoco({tagName: 'INPUT', type: 'text'}));       // il titolo
+esiti.push(fuoco({tagName: 'INPUT', type: 'number'}));     // il prezzo
+esiti.push(fuoco({tagName: 'TEXTAREA'}));                  // la descrizione
+esiti.push(fuoco({tagName: 'INPUT'}));                     // senza type = testo
+esiti.push(via());                                         // tastiera giu'
+esiti.push(fuoco({tagName: 'INPUT', type: 'checkbox'}));   // una spunta
+esiti.push(fuoco({tagName: 'SELECT'}));                    // una tendina
+esiti.push(fuoco({tagName: 'BUTTON'}));                    // Pubblica
+esiti.push(fuoco({tagName: 'INPUT', type: 'file'}));       // le foto
+// da un campo all'altro: focusout e focusin di fila, resta accesa
+fuoco({tagName: 'INPUT', type: 'text'}); via(); esiti.push(fuoco({tagName: 'TEXTAREA'}));
+esiti.push(fuoco(null));
+console.log(JSON.stringify(esiti));
+"""
+    r = _node_banco(banco)
+    if r is None:
+        salta("il giudice del fuoco, in node", "node non c'e'")
+    else:
+        prova("in node: titolo, prezzo, descrizione e campo senza tipo accendono "
+              "`scrive`; il fuoco che va via la spegne; spunte, tendine, bottoni "
+              "e scelta foto no; da un campo all'altro resta accesa",
+              [True, True, True, True, False, False, False, False, False,
+               True, False], r)
+
+
 def prove_telefono_di_traverso():
     """IL TELEFONO DI TRAVERSO (4 dic 2026, cantiere orizzontale, richiesta
     di Andrea: «sia la mini app che la web app devono essere ottimizzate
@@ -238175,7 +238235,7 @@ CATEGORIE = {
     caccia_a_tappo
     timbri_visti effetti_ridotti morfosi_vendi copertura_home
     profilo_sezioni profilo_elegante utenti_home negozi_fuori_dal_ciclo
-    db_contesa_negozi negozi_grandi pc_tema_e_ricerca schermo_largo telefono_di_traverso pieno_girato girato_sempre_telefono
+    db_contesa_negozi negozi_grandi pc_tema_e_ricerca schermo_largo telefono_di_traverso pieno_girato girato_sempre_telefono tastiera_girata
     carrello_salvato bollino_staff anello_ovunque avvisi_mercatino
     x_risonanza indirizzo_lightning grazie_zap foto_obbligatorie foto_varianti foto_in_fila_e_incolla vibrazione
     servizio_senza_corriere gesti_ordine backfill_annullo_venditore
@@ -239603,6 +239663,7 @@ def main():
               prove_telefono_di_traverso,
               prove_pieno_girato,
               prove_girato_sempre_telefono,
+              prove_tastiera_girata,
               prove_carrello_salvato,
               prove_bollino_staff,
               prove_scambi_verso,

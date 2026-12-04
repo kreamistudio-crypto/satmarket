@@ -15850,6 +15850,14 @@
        sua cima finiva sotto i tasti di Telegram (revisione 4 dic) */
     html.tg-pieno #detailContent>.detail-foto{top:calc(12px + var(--tg-sopra))}
   }
+  /* LA TASTIERA GIRATA (4 dic 2026, iPhone di Andrea): mentre si scrive
+     in un campo (`html.scrive`, da scriveSegue) il piede di «Pubblica
+     annuncio» smette di stare appiccicato sopra la tastiera, che girata
+     lascia pochi pixel, e torna in fondo al modulo dopo l'ultimo campo.
+     Tastiera giu', fuoco via: torna appiccicato come sempre. */
+  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+    html.scrive .vendi-piede{position:static}
+  }
   /* ---------- IL VESTITO DEL COLLAUDO (28 ott 2026) ----------
      Da quando il collaudo si apre a tutti (PROVA_APERTA) chi ci entra
      deve capire al primo sguardo che non e' il mercatino vero. La
@@ -22392,6 +22400,29 @@ if (tg?.initData) {
   segnaPieno();
   pienoSeGirato();
 }
+/* LA TASTIERA COL TELEFONO GIRATO (4 dic 2026, video di Andrea da
+   iPhone, Vendi): girato, la tastiera si prende quasi tutto lo schermo,
+   e il piede appiccicato di «⚡ Pubblica annuncio» le si posava sopra,
+   coprendo proprio il campo in cui si scriveva. `html.scrive` dice
+   «c'e' un campo di testo a fuoco», e il CSS del traverso, SOLO girato,
+   rimette il piede in fondo al modulo finche' si scrive. Si chiede al
+   FUOCO e non alla misura della tastiera (`con-tastiera`): a schermo
+   intero Telegram puo' accorciare tutta la pagina insieme ai tasti, e
+   allora la differenza fra le due altezze non c'e' piu'. Fra un campo e
+   l'altro focusout e focusin arrivano di fila, prima di ridisegnare: il
+   piede non lampeggia. */
+function campoDiTesto(t){
+  if (!t || !t.tagName) return false;
+  if (t.tagName === 'TEXTAREA' || t.isContentEditable) return true;
+  return t.tagName === 'INPUT'
+    && !/^(checkbox|radio|button|submit|reset|file|range|color|image|hidden)$/i.test(t.type || '');
+}
+function scriveSegue(){
+  const radice = document.documentElement;
+  document.addEventListener('focusin', e => radice.classList.toggle('scrive', campoDiTesto(e.target)));
+  document.addEventListener('focusout', () => radice.classList.remove('scrive'));
+}
+scriveSegue();
 /* IL SEGNALE CHE IL GUSCIO ASPETTA: lo scioglie il primo `renderGrid`,
    cioe' la vetrina disegnata. Sta qui e non li' perche' chi lo aspetta
    e' l'ultima riga del file, e una promessa dev'esistere prima che
