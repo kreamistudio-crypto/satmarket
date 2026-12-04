@@ -98352,3 +98352,5 @@ PROVE. `prove_inviti` (forme sì/no, banco node di `codiceInvitoInForma` e di `p
 
 DA FARE. Dopo la promozione Andrea manda al bot `/influencer @satosats21 0.5 BITVERO`; il link nuovo sarà `?startapp=p2p_inv_BITVERO`. Il vecchio XNSF54 continua a funzionare.
 E `collaudo_chat_scambio` (sezione 16, «al battito dopo»): il telefono finto non montava `garanziaBloccataP2P`, che la riga rossa «sats non ancora bloccati» della chat (cantiere prova-tor) chiede per chi compra: il riquadro non nasceva. Ora la monta vera. Rosso prima (127/1), verde dopo (128/0); su main era 128/0.
+
+E `collaudo_swap_auto` (sezione 4): «nessun tasto dell'incasso» contava ogni tasto, e gli avvisi d'ordine ora portano da soli «📦 Apri l'ordine». Ora conta solo l'incasso. Controprova: col tasto dell'incasso forzato su ogni conferma, rossa; col codice vero 53/0.

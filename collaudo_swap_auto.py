@@ -179,8 +179,11 @@ def giro(c, ids):
     LN_ADDRESS.clear()
     confermato(ids["ln"])
     prova("chi non l'ha scelto: il Lightning address come sempre", 1, len(LN_ADDRESS))
+    # (4 dic 2026) gli avvisi d'ordine portano da soli «📦 Apri l'ordine»
+    # (cantiere avvisi-dicono-quale-ordine): quello resta, l'incasso no
     prova("...e sotto il minimo o senza la scelta, nessun tasto dell'incasso", [],
-          [b for chi, b in TASTI if chi == 999 and b])
+          [b for chi, b in TASTI if chi == 999 and b
+           and (b[0] != "📦 Apri l'ordine" or "incasso" in b[1])])
     SRV.notifica = finta
     preferisce(c, 999, True)
 
