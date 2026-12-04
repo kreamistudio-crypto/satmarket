@@ -214367,7 +214367,7 @@ def prove_premi_fedelta():
     prova("la riga sta nel carrello e nella cassa, fuori dal totale", True,
           'id="paccoPremio"' in mini
           and "pr.innerHTML = rigaPremioOmaggio(" in mini
-          and "${accQta}${rigaPremioOmaggio(primo && primo.negozio)}" in mini)
+          and "${articoli}${rigaPremioOmaggio(primo && primo.negozio)}${accQta}" in mini)
     prova("la tendina: il prezzo nella valuta delle soglie, l'altra ≈",
           ["20000 sats", "≈ 20,00 €", "12,50 €", "≈ 12500 sats", "", ""],
           r.get("prezziVivi"))
