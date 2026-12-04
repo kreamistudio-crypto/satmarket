@@ -98371,3 +98371,14 @@ Secondo giro della revisione: la guardia guarda solo la metà Nostr (l'id che re
 E `collaudo_feedback_modificabile`: l'avviso del voto cambiato cercava «#N» dell'affare, che gli avvisi d'ordine non dicono più; ora cerca il titolo in testa e che il numero non ci sia. Controprova: con l'avviso senza titolo, rossa; col codice vero 57/0.
 
 E `prove_ricarica_resta` (54 rosse nel giro finale): il banco della ricarica monta `INVITO_URL`, che col codice scelto (200e852e) chiede `codiceInvitoInForma` e `INVITO_SCELTO_CLIENT`; ora li monta veri. Prima 54 rosse («codiceInvitoInForma is not defined»), dopo verde.
+
+
+## La seconda card di Bitvero: la scena di Flow e lo schermo piccolo (4 dic 2026, cantiere logo-consigliati; AndreAI: «la card tutta intera col SeedSigner non gli piace»)
+
+COSA. In «Da scoprire» la card di Bitvero non è più la sagoma del SeedSigner: è una card come BitcoinLabs (scelta A di Andrea fra due), testo cotto a sinistra (scudo, «CONOSCENZA, AUTONOMIA E ADOZIONE», Bitvero, «con SatoSats», «Corsi e guide», «Self-custody con SeedSigner») e a destra una scena fatta con Flow (riferimento `seedsigner-fronte.jpg`): il loro SeedSigner grande su una roccia al tramonto, tazza e zaino sfocati, come la loro copertina ma senza scritte. Il file 2K l'ha scaricato Andrea (`/mnt/project-files/bitvero/flow/scena-card-nuova-2k.jpg`); la card l'ha composta un HTML (Inter, fondo #2A2014, pillole #342817 col contorno #52432d), 1040x498, WebP 82. Lo schermo resta, e parte dal logo.
+
+LO SCHERMO PICCOLO. Nella scena lo schermo è il 18% della card (prima era il 32%): Andrea ha chiesto pagine più corte e animazioni più grosse. Nuova chiave `"grande": True` nello schermo, giudicata nei due giudici (`_schermo_card`, `schermoValido`, solo il vero True): `.sc-ss.grande` ingrossa i caratteri di ogni pagina e ai tasti lascia solo le icone. Pagine: logo → quattro icone → «Comprendi Bitcoin.» → ✓ Studia, Impara, Condividi → «Parti da qui» + «Entra ›».
+
+ANCHE. Lo scudo in «Consigliati» rifatto più piccolo con `prepara_logo_consigliato.py ... bitvero 0.68` (Andrea: «troppo grosso»), andato con la promozione del 4 dic.
+
+PROVATO. `prove_racconti_bozza`, `prove_consigliati`, `prove_scoprire`: 771/0. Controprova: col `grande` preso per vero anche se è 1 (server e client) due rosse. Guardato in locale nella home (giro intero dello schermo).

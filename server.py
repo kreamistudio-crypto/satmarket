@@ -141797,7 +141797,14 @@ def _schermo_card(sch) -> dict:
                           "tasto": x["tasto"]})
         else:
             return {}
-    return {"dove": [round(n, 1) for n in d], "pagine": fuori}
+    sch_ok = {"dove": [round(n, 1) for n in d], "pagine": fuori}
+    # LO SCHERMO PICCOLO (4 dic 2026, AndreAI: «il monitor è più piccolo,
+    # quindi si devono vedere delle animazioni più grosse»): le stesse
+    # pagine a caratteri piu' grossi, per uno schermo che nella card e'
+    # stretto. Solo il vero True
+    if sch.get("grande") is True:
+        sch_ok["grande"] = True
+    return sch_ok
 
 
 # ...e la maschera si serve con la stretta del banner: pagina pubblicata

@@ -2888,6 +2888,12 @@
   La busta dei Consigliati (`consigliati_pubblici`) porta `sagoma` e
   `schermo` dal catalogo, cosi' anche nella pagina «Consigliati» la card
   e' il disegno, con lo schermo fermo sui tasti (`schermoAccesoHTML`).
+  LO SCHERMO PICCOLO (4 dic 2026, la seconda card di Bitvero, la scena
+  di Flow col SeedSigner sulla roccia): `"grande": True` nello schermo
+  mette la classe `.sc-ss.grande`, che ingrossa i caratteri di ogni
+  pagina e lascia ai tasti solo le icone; le pagine si scrivono corte.
+  Solo il vero True, nei due giudici. `sagoma` qui non c'e': e' una
+  card come le altre, testo cotto a sinistra e foto a destra.
   IL COLORE DEL BOTTONE «ENTRA» (3 dic 2026): la foto col `bottone:
   True` puo' dire `"colore": "blu"`; il client lo passa a
   `bottoneEntra` (pagina in alto e sotto la foto, scheda dell'annuncio,

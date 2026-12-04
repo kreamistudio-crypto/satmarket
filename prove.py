@@ -58049,6 +58049,26 @@ def prove_racconti_bozza():
           (5, ["logo", "tasti", "frase", "lista", "invito"], "", "c"),
           (len(_sc_ok.get("pagine", [])), [x["t"] for x in _sc_ok.get("pagine", [])],
            _sc_ok["pagine"][1]["voci"][0]["s"], _sc_ok["pagine"][1]["voci"][2]["s"]))
+    # LO SCHERMO PICCOLO (4 dic 2026): `grande` passa solo col vero True,
+    # e nel client mette la classe che ingrossa i caratteri
+    prova("...lo schermo piccolo a caratteri grossi solo col vero True",
+          [True, None, None],
+          [_sc(dict(_sc_buono, grande=True)).get("grande"),
+           _sc(dict(_sc_buono, grande=1)).get("grande"),
+           _sc(_sc_buono).get("grande")])
+    _grjs = (pezzo_js(mini, "const ICONE_SCHERMO = {", "};\n") + "};\n"
+             + pezzo_js(mini, "function schermoValido(x){", "\n}\n") + "\n}\n"
+             + "const esc = t => String(t);\n"
+             + pezzo_js(mini, "function schermoHTML(sch, slug){", "\n}\n") + "\n}\n"
+             + "const b = " + json.dumps(_sc_buono) + ";\n"
+             + "const g = schermoValido(Object.assign({}, b, {grande: true})), n = schermoValido(Object.assign({}, b, {grande: 'si'}));\n"
+             + "console.log(JSON.stringify([g.grande, 'grande' in n, schermoHTML(g, 'xx').startsWith('<span class=\"sc-ss grande\"'),"
+             + " schermoHTML(n, 'xx').startsWith('<span class=\"sc-ss\"')]));")
+    _gro = subprocess.run(["node", "-e", _grjs], capture_output=True, text=True, timeout=30)
+    prova("...e nel client: classe `grande` solo col vero true", "[true,false,true,true]",
+          (_gro.stdout or _gro.stderr[-300:]).strip())
+    prova("...e il CSS ingrossa le pagine dello schermo piccolo", True,
+          ".sc-ss.grande .sc-ss-frase p{" in mini and ".sc-ss.grande .sc-ss-tasto>span{display:none}" in mini)
     def _sc_rotto(**cambia):
         d = json.loads(json.dumps(_sc_buono))
         for k, v in cambia.items():

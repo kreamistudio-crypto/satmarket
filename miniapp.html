@@ -2292,6 +2292,19 @@
     border-radius:3.2cqw;padding:4.5% 9%;font-family:var(--b-font);font-size:9.5cqw;line-height:1.1;
     box-shadow:0 1.4cqw 0 #A9560A,0 2.4cqw 3cqw rgba(0,0,0,.45);text-shadow:0 .4cqw 0 rgba(120,55,0,.45);
     animation:scSsPremi 1.4s ease-in-out infinite}
+  /* LO SCHERMO PICCOLO (4 dic 2026, AndreAI: «il monitor è più piccolo,
+     quindi si devono vedere delle animazioni più grosse»): `grande` nel
+     catalogo, pagine corte e caratteri grossi */
+  .sc-ss.grande .sc-ss-img{width:66%}
+  .sc-ss.grande .sc-ss-nome{font-size:25cqw}
+  .sc-ss.grande .sc-ss-tasto>span{display:none}
+  .sc-ss.grande .sc-ss-tasto svg{width:52%}
+  .sc-ss.grande .sc-ss-frase p{font-size:16cqw;line-height:1.05}
+  .sc-ss.grande .sc-ss-frase:before{font-size:34cqw}
+  .sc-ss.grande .sc-ss-voce{font-size:12.5cqw}
+  .sc-ss.grande .sc-ss-voce span{width:15cqw;height:15cqw}
+  .sc-ss.grande .sc-ss-invito p{font-size:16cqw;line-height:1.05}
+  .sc-ss.grande .sc-ss-invito i{font-size:14cqw;padding:5% 10%}
   @keyframes scSsPremi{0%,55%,100%{transform:none;box-shadow:0 1.4cqw 0 #A9560A,0 2.4cqw 3cqw rgba(0,0,0,.45)}
     68%,78%{transform:translateY(1.2cqw);box-shadow:0 .2cqw 0 #A9560A,0 .8cqw 1.2cqw rgba(0,0,0,.4)}}
   .sc-fx-riflesso{position:absolute;overflow:hidden;pointer-events:none;
@@ -29520,7 +29533,8 @@ function schermoValido(x){
     || (p.t === 'frase' && corto(p.p, 80) && corto(p.b || '', 30, true))
     || (p.t === 'lista' && Array.isArray(p.voci) && p.voci.length >= 1 && p.voci.length <= 5 && p.voci.every(v => corto(v, 18)))
     || (p.t === 'invito' && corto(p.p, 30) && corto(p.b || '', 30, true) && corto(p.tasto, 24))));
-  return ok ? {dove: d.slice(), pagine: pag} : null;
+  /* lo schermo piccolo, a caratteri grossi (4 dic 2026): solo il vero true */
+  return ok ? Object.assign({dove: d.slice(), pagine: pag}, x.grande === true ? {grande: true} : {}) : null;
 }
 /* ...il suo markup: le pagine una sopra l'altra, spente; le accende
    avviaSchermo. Ogni testo passa da esc(), la foto del logo e' una foto
@@ -29538,7 +29552,7 @@ function schermoHTML(sch, slug){
     return `<div class="sc-ss-invito"><p>${esc(p.p)}${p.b ? `<br><b>${esc(p.b)}</b>` : ''}</p><i>${esc(p.tasto)}</i></div>`;
   };
   const d = sch.dove;
-  return `<span class="sc-ss" aria-hidden="true" style="left:${d[0]}%;top:${d[1]}%;width:${d[2]}%;height:${d[3]}%">`
+  return `<span class="sc-ss${sch.grande === true ? ' grande' : ''}" aria-hidden="true" style="left:${d[0]}%;top:${d[1]}%;width:${d[2]}%;height:${d[3]}%">`
     + sch.pagine.map((p, k) => `<span class="sc-ss-pag${k ? '' : ' su'}" data-t="${p.t}">${pagina(p)}</span>`).join('')
     + '<span class="sc-ss-righe"></span><span class="sc-ss-lampo"></span></span>';
 }

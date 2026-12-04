@@ -843,19 +843,19 @@ RACCONTI_NEGOZI = {
         "foto": True, "logo": True, "banner": True,
         # la foto del quadrato in home (assets/racconti/<slug>-3.webp)
         "quadro": 3,
-        # LA CARD IN HOME (4 dic 2026, AndreAI): il loro SeedSigner di
-        # fronte, grande quanto la card, con lo scudo appiccicato sopra il
-        # joystick (cotto nel disegno). Lo schermo si accende a glitch e
-        # passa le sue pagine: lo scudo grande, i quattro tasti, la frase,
-        # la lista con le spunte e l'invito a toccare. Niente riflesso,
-        # niente linea, niente che cade: solo lo schermo. `dove` e' lo
-        # schermo nella foto, in percentuali della card.
-        # «sagoma»: la card e' il disegno e basta, senza il contorno
-        # (AndreAI: «non mi piace questo bordo»), col fondo trasparente
+        # LA CARD IN HOME (4 dic 2026, AndreAI, seconda versione: «la card
+        # tutta intera col SeedSigner non gli piace»): come le nostre, il
+        # testo a sinistra e a destra la scena di Flow, il loro SeedSigner
+        # su una roccia al tramonto. Lo schermo si accende a glitch e
+        # passa le sue pagine: lo scudo, i quattro tasti, la frase, la
+        # lista con le spunte e l'invito. Lo schermo e' piccolo, quindi
+        # `grande` (caratteri grossi) e pagine corte. Niente riflesso,
+        # niente linea, niente che cade. `dove` e' lo schermo nella foto,
+        # in percentuali della card.
         "effetti": {"riflesso": [0, 0, 0, 0], "linea": False, "cade": "niente",
-                    "sagoma": True,
                     "schermo": {
-                        "dove": [34.7, 17.6, 32.5, 68.1],
+                        "dove": [63.1, 35.3, 17.9, 35.5],
+                        "grande": True,
                         "pagine": [
                             {"t": "logo", "n": 5, "h": "Bitvero"},
                             {"t": "tasti", "voci": [
@@ -864,12 +864,10 @@ RACCONTI_NEGOZI = {
                                 {"i": "lucchetto", "h": "Self-custody", "s": "SeedSigner"},
                                 {"i": "persone", "h": "Community"},
                             ]},
-                            {"t": "frase", "p": "Comprendere Bitcoin per utilizzarlo con",
-                             "b": "consapevolezza."},
-                            {"t": "lista", "voci": ["Studiare", "Sperimentare",
-                                                    "Imparare", "Condividere"]},
-                            {"t": "invito", "p": "Il tuo percorso", "b": "parte da qui",
-                             "tasto": "Tocca ed entra ›"},
+                            {"t": "frase", "p": "Comprendi", "b": "Bitcoin."},
+                            {"t": "lista", "voci": ["Studia", "Impara", "Condividi"]},
+                            {"t": "invito", "p": "Parti", "b": "da qui",
+                             "tasto": "Entra ›"},
                         ]}},
         "blocchi": [
             {"t": "punti", "h": "PERCHÉ COMPRARE DA BITVERO SU BARATTOLO", "voci": [
