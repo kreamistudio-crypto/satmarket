@@ -222823,7 +222823,7 @@ def prove_non_hai_sats():
           and "viaEuroDatiOrdine(p)" in pvo and "viaEuroSeguo=\\'' + esc(p.id) + '\\';viaEuroHoPagato()" in pvo
           and "'Ho inviato gli euro'" in pvo
           and "'<div class=\"pe-card vivo\"><h3>Stiamo controllando il pagamento</h3>'" in pvo and "verificaDaOrdine(this)" in pvo
-          and "viaEuroScambioDellOrdine(o.id) ? ''" in mini
+          and "(viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) ? ''" in mini
           and "if (!v || v.orma !== ormaBox) box.outerHTML = pannelloDaPagare(o);" in mini)
     prog0 = (_fn_js(mini, "function viaEuroScambioDellOrdine(id){") + r"""
 const P2P_FINALI = ['annullato'];
@@ -224051,6 +224051,7 @@ console.log(JSON.stringify(casi));
              + "function viaEuroDi(o, t){ return t; }\n"
              + "function viaEuroDatiOrdine(p){ return '[dati]'; }\n"
              + _fn_js(mini, "function cifraEuroDetta(x){") + "\n"
+             + _fn_js(mini, "function viaEuroSegno(o){") + "\n"
              + _fn_js(mini, "function viaEuroPaginaOrdine(o, p){") + "\n"
              + _fn_js(mini, "function viaEuroPassoOrdine(p){") + "\n"
              + "const fuori = {};\n"
@@ -224088,7 +224089,7 @@ console.log(JSON.stringify(casi));
           "euro al posto dei sats", True,
           "const pagEuroVista = (veOrd || veCaduto) ? viaEuroPaginaOrdine(o, veOrd || veCaduto) : null;" in oo
           and "if (pagEuroVista) { steps = pagEuroVista.steps; progress = pagEuroVista.progress; }" in oo
-          and "t: 'Hai pagato ' + esc(String(pagEuro.euro)) + ' € con ' + viaEuroLogo()," in oo
+          and "t: 'Hai pagato ' + esc(String(pagEuro.euro)) + ' ' + viaEuroSegno(pagEuro) + ' con ' + viaEuroLogo()," in oo
           and "pagEuro ? {t:'Pagamento sbloccato al venditore'" in oo
           and "pagEuro                   ? {ic:'🔒', b:'Pagato ✓'" in oo)
     pdp2 = _fn_js(mini, "function pannelloDaPagare(o){")
@@ -224098,6 +224099,66 @@ console.log(JSON.stringify(casi));
           and "if (vc)\n    return paginaEuroHTML(o, vc, viaEuroPaginaOrdine(o, vc)," in pdp2
           and "false, 'ordDaPagare', 'caduto');" in pdp2
           and "if (!v && ormaBox === 'caduto') return;" in mini)
+    # (revisione del 4 dic) LA DISPUTA NON E' «CADUTO»: dopo «Ho inviato gli
+    # euro» una disputa diceva «Non hai pagato niente» col tasto Annulla, e
+    # chi l'avesse toccato perdeva gli euro. Caduto solo se finito senza
+    # pagare; il resto e' «Pagamento in verifica». E i franchi: mai «€» fisso
+    bancoF = ("const esc = x => String(x);\nconst VIA_EURO_NOMI = {'SEPA Instant': 'Bonifico istantaneo'};\n"
+              + _riga_js(mini, "const P2P_FINALI = ")
+              + _riga_js(mini, "const VIA_EURO_CADUTI = ")
+              + "function viaEuroDi(o, t){ return String(o && o.fiat).toUpperCase() === 'CHF' ? t.split(' euro').join(' franchi') : t; }\n"
+              + "function viaEuroDatiOrdine(p){ return '[dati]'; }\nfunction viaEuroLogo(){ return '[logo]'; }\n"
+              + "".join(_fn_js(mini, f) + "\n" for f in (
+                  "function recapitoEuroArrivatoP2P(o){", "function viaEuroPasso(o){",
+                  "function viaEuroScambioDellOrdine(id){", "function viaEuroCadutoDellOrdine(id){",
+                  "function viaEuroFermoComeVivo(id){", "function viaEuroSegno(o){",
+                  "function cifraEuroDetta(x){", "function viaEuroPaginaOrdine(o, p){",
+                  "function viaEuroPassoOrdine(p){"))
+              + r"""
+const S = (id, ord, stato, extra) => Object.assign({id, lato: 'compro', viaEuro: {ordine: ord}, stato, euro: 12}, extra || {});
+const tab = {a: S('a', 1, 'in_disputa'), b: S('b', 2, 'annullato'), c: S('c', 3, 'scaduto'),
+             d: S('d', 4, 'concluso'), e: S('e', 5, 'attivo', {campiLoro: {euro: {testo: 'x'}}}),
+             f: S('f', 6, 'rifiutato'), g: S('g', 6, 'in_disputa')};
+function ordiniP2P(){ return tab; }
+const id = x => x ? x.id : null;
+const fermo = viaEuroFermoComeVivo(1);
+const chf = {stato: 'attivo', campiLoro: {euro: {}}, euro: 12, fiat: 'CHF', metodoScelto: 'TWINT'};
+const eur = Object.assign({}, chf, {fiat: 'EUR', metodoScelto: 'SEPA Instant'});
+const vc = viaEuroPaginaOrdine({consegnaScelta: 'digitale'}, chf), ve = viaEuroPaginaOrdine({consegnaScelta: 'digitale'}, eur);
+console.log(JSON.stringify({
+  caduto: [1, 2, 3, 4, 5, 6].map(n => id(viaEuroCadutoDellOrdine(n))),
+  fermo: [1, 2, 3, 4, 5, 6].map(n => id(viaEuroFermoComeVivo(n))),
+  shim: [fermo.stato, fermo.fermo, tab.a.stato],
+  riquadro: viaEuroPassoOrdine(fermo).html, vista: viaEuroPaginaOrdine({consegnaScelta: 'digitale'}, fermo).progress,
+  chf: [vc.steps[1].t, vc.testa.b, viaEuroPassoOrdine(Object.assign({}, chf, {campiLoro: {}})).html.indexOf('12 CHF') >= 0],
+  eur: [ve.steps[1].t, ve.testa.b]
+}));
+""")
+    rF = _node_banco(bancoF)
+    if rF is None:
+        salta("la disputa non e' caduto", "node non c'e'")
+    else:
+        prova("caduto SOLO se lo scambio e' finito senza pagare (annullato, scaduto, "
+              "rifiutato); una disputa, uno vivo o uno pagato no; con una disputa "
+              "accanto a un rifiutato, non e' caduto",
+              [None, "b", "c", None, None, None], rF["caduto"])
+        prova("...la disputa e' «fermo»: vale come controllo, e lo scambio vero "
+              "resta com'e'", [["a", None, None, None, None, "g"], ["euro_inviati", True, "in_disputa"], 1],
+              [rF["fermo"], rF["shim"], rF["vista"]])
+        prova("...il riquadro dice «Pagamento in verifica», senza Annulla ne' "
+              "«Non hai pagato niente»", [True, False, False],
+              ["<h3>Pagamento in verifica</h3>" in rF["riquadro"], "Annulla" in rF["riquadro"],
+               "Non hai pagato" in rF["riquadro"]])
+        prova("i franchi: la pagina A scrive CHF, mai «€»; in euro resta «€»",
+              [["Mandi 12 CHF con twint", "Paghi 12 CHF con [logo]", True],
+               ["Mandi 12 € con bonifico istantaneo", "Paghi 12 € con [logo]"]], [rF["chf"], rF["eur"]])
+    oo3 = _fn_js(mini, "function openOrder(id){")
+    prova("...e la pagina dell'ordine, il pannello, l'orologio e il tasto Annulla "
+          "contano anche lo scambio fermo", [True, True, True, True],
+          ["? (viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) : null;" in oo3,
+           "? (viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) : null;" in pdp2,
+           "(viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) ? ''" in oo3,
+           "      ? (viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) : null;\n    const ormaBox" in mini])
     # (4 dic 2026, secondo giro; Andrea: «sono completamente diverse da quelle
     # che ti ho approvato») LA PAGINA COME LA BOZZA A: la riga dell'oggetto, i
     # passi coi numeri, i dati del bonifico Intestatario / IBAN / Importo coi
@@ -224121,7 +224182,8 @@ console.log(JSON.stringify(casi));
                   "function righeRecapitoLiberoP2P(testo){", "function cifraEuroDetta(x){",
                   "function quandoDettoEuro(ts, adesso){", "function viaEuroDatiOrdine(p){",
                   "function viaEuroPaginaPagata(o, p, base){", "function consegnaEuroDetta(o){",
-                  "function viaEuroChiConsegna(o){", "function paginaEuroHTML(o, p, vista, riquadro, pagato, id, orma){"))
+                  "function viaEuroChiConsegna(o){", "function paginaEuroHTML(o, p, vista, riquadro, pagato, id, orma){",
+                  "function viaEuroSegno(o){"))
               + r"""
 const righe = h => (h.match(/<r>[^<]*<\/r>/g) || []).map(x => x.slice(3, -4));
 const dati = t => righe(viaEuroDatiOrdine({euro: 12, metodi: ['SEPA Instant'], campiLoro: {euro: {testo: t}}}));
@@ -224717,14 +224779,17 @@ console.log(JSON.stringify(r));
                + "function viaEuroDi(o, t){ return t; }\n"
                + "function viaEuroDatiOrdine(p){ return '[dati:' + ((p.campiLoro.euro || {}).testo || '') + ']'; }\n"
                + "function fotoOrdine(o){ return '<i>[foto:' + o.foto0 + ':' + o.listing.emoji + ']</i>'; }\n"
+               + "const P2P_OC_MONETA = '₿', STATES = {creato: {label: 'Da pagare'}};\n"
+               + "function fmt(x){ return String(x); }\nfunction pagamentoVistoOnchain(o){ return false; }\n"
                + "".join(_fn_js(mini, f) + "\n" for f in (
                    "function viaEuroLogo(){", "function recapitoEuroArrivatoP2P(o){",
                    "function viaEuroPasso(o){", "function viaEuroPassoOc(o){",
                    "function cifraEuroDetta(x){", "function quandoDettoEuro(ts, adesso){",
+                   "function viaEuroSegno(o){",
                    "function viaEuroPaginaOrdine(o, p){", "function viaEuroPassoOrdine(p){",
                    "function viaEuroOcComeLn(r){", "function viaEuroOcDiOrdine(ocId){",
                    "function viaEuroPagatoOc(o){", "function viaEuroOcComeOrdine(oc){",
-                   "function cardEuroOnchain(o, r, passo){",
+                   "function cardEuroOnchain(o, r, passo){", "function cardOnchainDaPagare(o){",
                    "function viaEuroFoglioOcHTML(r){"))
                + r"""
 const S = (id, ord, stato, extra) => Object.assign({id, stato, euro: 42, fiat: 'EUR', metodi: ['SEPA Instant'],
@@ -224745,7 +224810,25 @@ console.log(JSON.stringify({
            viaEuroPagatoOc({onchain: {id: 7}}), viaEuroPagatoOc({}), viaEuroPagatoOc({onchain: {id: 8}})],
   card: [card('paga'), card('controllo'), card('attesa')],
   foglio: {paga: foglio('depositato'), attesa: foglio('preso'), controllo: foglio('euro_inviati')},
-  vuoto: viaEuroOcComeOrdine(null)
+  vuoto: viaEuroOcComeOrdine(null),
+  metodo: [viaEuroOcComeLn(S(1, 7, 'depositato', {metodo: undefined, metodo_scelto: 'Satispay'})).metodoScelto,
+           viaEuroOcComeLn(S(1, 7, 'depositato', {metodo: undefined})).metodoScelto],
+  /* (revisione del 4 dic) il doppio pagamento: il QR on-chain non torna
+     finche' uno scambio di $₿aratto paga l'ordine */
+  qr: (() => {
+    const ord = (id, extra) => Object.assign({id, titolo: 'Felpa', creato: 1764842700, importo_sats: 1}, extra || {});
+    const salva = p2pOnchainMiei, fuori = {};
+    p2pOnchainMiei = [S(21, 30, 'rilasciato'), S(22, 31, 'disputa', {recapito: 'x'}),
+                      S(23, 32, 'depositato', {recapito: 'x', annullo_chiesto_il: 9}), S(24, 34, 'annullato')];
+    fuori.rilasciato = cardOnchainDaPagare(ord(30, {via_euro_p2p: true}));
+    fuori.disputa = cardOnchainDaPagare(ord(31, {via_euro_p2p: true}));
+    fuori.annullo = cardOnchainDaPagare(ord(32, {via_euro_p2p: true}));
+    fuori.nonLetto = cardOnchainDaPagare(ord(33, {via_euro_p2p: true}));
+    fuori.fallito = cardOnchainDaPagare(ord(34, {via_euro_p2p: false}));
+    fuori.normale = cardOnchainDaPagare(ord(35));
+    p2pOnchainMiei = salva;
+    return fuori;
+  })()
 }));
 """)
     rOc = _node_banco(bancoOc)
@@ -224787,6 +224870,22 @@ console.log(JSON.stringify({
                             "voltoVenditore": {"nome": ""}, "consegnaScelta": ""}],
               ["<b>Alan ti consegna</b><small>Il codice arriva qui</small>" in fo["paga"],
                all("[foto:a1.jpg:📦]" in x for x in c), rOc["vuoto"]])
+        prova("il metodo dello scambio on-chain si chiama `metodo_scelto` sul server",
+              ["Satispay", ""], rOc["metodo"])
+        q = rOc["qr"]
+        prova("il DOPPIO PAGAMENTO (revisione del 4 dic): sbloccato ma non ancora "
+              "visto in rete, in disputa, con l'annullo chiesto, o lo scambio non "
+              "letto: mai la card col QR on-chain; il QR resta allo scambio fallito "
+              "e all'ordine di sempre",
+              [False, False, False, False, True, True],
+              ["payRiapriOnchain" in q[k] for k in ("rilasciato", "disputa", "annullo", "nonLetto",
+                                                     "fallito", "normale")])
+        prova("...e la card dice cosa succede: «In arrivo» allo sbloccato, la "
+              "disputa e l'annullo aprono lo scambio, il non letto dice dove "
+              "trovarlo", [True, True, True, True],
+              [">In arrivo<" in q["rilasciato"] and "aspettiamo la conferma della rete" in q["rilasciato"],
+               "apriDettaglioOnchainP2P(22)" in q["disputa"], "apriDettaglioOnchainP2P(23)" in q["annullo"],
+               "Paghi con " in q["nonLetto"] and "I miei scambi" in q["nonLetto"]])
         prova("...prima del recapito «Stiamo preparando il pagamento», dopo il "
               "tasto «Stiamo controllando il pagamento»", [True, True],
               ["<h3>Stiamo preparando il pagamento</h3>" in fo["attesa"],
@@ -224820,6 +224919,10 @@ console.log(JSON.stringify({
           ["if (ve && ['attesa', 'paga', 'controllo'].indexOf(vePasso) >= 0) return cardEuroOnchain(o, ve, vePasso);" in cdp
            and cdp.index("cardEuroOnchain(") < cdp.index("payRiapriOnchain"),
            "await leggiMieiOnchainP2P().catch(() => {});" in _fn_js(mini, "async function caricaOnchainDaPagare(){")])
+    rio = _fn_js(mini, "async function payRiapriOnchain(oid){")
+    prova("...e il QR on-chain si rifiuta anche dal tocco: l'ordine riletto dal "
+          "server con `via_euro_p2p` non lo apre", True,
+          0 < rio.index("if (o.via_euro_p2p) {") < rio.index("payOc = {o,"))
     prova("la pagina dell'ordine pagato on-chain in euro dice gli euro (la "
           "gemella di `viaEuroPagatoOrdine`)", True,
           "? (viaEuroPagatoOrdine(o.id) || (typeof viaEuroPagatoOc === 'function' ? viaEuroPagatoOc(o) : null)) : null;"
