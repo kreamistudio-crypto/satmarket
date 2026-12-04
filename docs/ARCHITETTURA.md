@@ -3283,10 +3283,14 @@
   Mini App e nel sito. Un blocco solo, «IL TELEFONO DI TRAVERSO», messo
   DOPO i blocchi DESKTOP e PRIMA del vestito del collaudo e dello schermo
   largo, che chiudono il foglio in quest'ordine (le loro sentinelle lo
-  vogliono). Ogni @media chiede tre cose insieme: `orientation:landscape`,
+  vogliono). Ogni @media chiede quattro cose insieme: `orientation:landscape`,
   `max-height:500px` (un tablet girato e' alto 700+), `pointer:coarse`
-  (il computer col mouse resta allo schermo largo): il verticale non vede
-  niente, e niente `fuori-telegram`. Fa: pagina, barre e fogli da bordo a
+  (il computer col mouse resta allo schermo largo) e, dalla sera del 4
+  dic, `min-aspect-ratio:8/5` (la tastiera del telefono DRITTO accorcia
+  la pagina fin quasi al quadrato, e `orientation` guarda la pagina, non
+  il telefono: senza, la pagina «tremava» fra schermo intero e no; CANTIERI,
+  «La pagina che tremava»): il verticale non vede niente, e niente
+  `fuori-telegram`. Fa: pagina, barre e fogli da bordo a
   bordo; la testata (`html:root body header`, che batte la banda del collaudo)
   non piu' appiccicata, e con lei le pillole delle categorie che le
   stanno appese; la griglia a `--col-trav` colonne (3, 4 da 700, 5 da

@@ -78817,7 +78817,7 @@ def prove_nav_p2p():
     # tondo e grande come il verde e il rosso: nessuna scala.
     # (24 set 2026) a «Vendi BTC» il + SALE DI PIU' (31 invece di 15) per
     # far posto alla B nella tendina: stessa media, prima del neutro
-    _gr = ("@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){\n"
+    _gr = ("@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5){\n"
            "    body.nav-p2p nav button.sell .ic{transform:translateY(-31px)}\n"
            "    body.nav-p2p.p2p-piu-neutro nav button.sell .ic{")
     prova("il + fuori dal libro sta sotto i 768px, dopo il rosso", True,
@@ -79786,7 +79786,7 @@ def prove_tasto_barattozon():
     _tel_stati = {"mercatino": _sale(_tel),
                   "compra": _sale(_regola(css, "  body.nav-p2p #navTendina{", "}")),
                   "vendi": _sale(_regola(css, "  body.nav-p2p #navTendina{", "}")),
-                  "fuori": _sale(blocco_media("@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){\n"
+                  "fuori": _sale(blocco_media("@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5){\n"
                                               "    body.nav-p2p.p2p-piu-neutro #navTendina{"))}
     prova("il telaio segue il + in ogni stato: la sua cima e' sempre l'equatore",
           {"mercatino": 0.0 - _su_vendi if _su_vendi is not None else None,
@@ -80116,7 +80116,7 @@ def prove_tasto_barattozon():
     # prende col suo cerchio; solo sotto i 768px, che da desktop la
     # pillola si tocca tutta. E IL + NON SI FA RUBARE IL TRASCINO (24 set
     # 2026): `pan-down`, col ripiego `none` dove i versi non esistono
-    _dito = blocco_media("@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){\n    " + VISTO.replace(
+    _dito = blocco_media("@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5){\n    " + VISTO.replace(
         "#navBarattozon", "#nav-vendi{"))
     prova("il dito sulla tendina arriva alla tendina: la scatola del + lo lascia "
           "passare, il suo cerchio no — e tiene il trascino", [True, True],
@@ -120950,7 +120950,7 @@ def prove_portachiavi():
           ['class="avatar-btn tappo-profilo" id="tappoProfilo" onclick="toccaTappo()"' in _vp,
            mini.count('id="tappoProfilo"')])
     _testata = re.search(r"\n  header\{[^}]*padding:(\d+)px var\(--pad\) \d+px;", mini)
-    _tp = re.search(r"@media \(max-width:767px\),\(orientation:landscape\) and \(max-height:500px\) and \(pointer:coarse\)\{\s*#view-profilo\{position:relative\}\s*"
+    _tp = re.search(r"@media \(max-width:767px\),\(orientation:landscape\) and \(max-height:500px\) and \(pointer:coarse\) and \(min-aspect-ratio:8/5\)\{\s*#view-profilo\{position:relative\}\s*"
                     r"#view-profilo \.tappo-profilo\.on\.vivo\{display:inline-flex;position:absolute;\s*"
                     r"top:(\d+)px;right:var\(--pad\);z-index:2\}", mini)
     prova("...nello STESSO punto del tappo in testata (il padding di sopra e "
@@ -139743,7 +139743,7 @@ def prove_foglio_tastiera_iphone():
     # loro translateY(100%)), il foglio pieno, e i modali da 768px in su
     _prima = nudo[:_k] if _k >= 0 else ""
     prova("...solo l'APERTO, solo i non pieni, solo sotto i 768px", True,
-          _k >= 0 and _prima.rstrip().endswith("@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){")
+          _k >= 0 and _prima.rstrip().endswith("@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5){")
           and "html.con-tastiera .sheet:not(" not in nudo
           and "html.con-tastiera .sheet{" not in nudo)
     # VALE PER TUTTI I FOGLI DAL BASSO, non per un elenco: la regola e'
@@ -139764,7 +139764,7 @@ def prove_foglio_tastiera_iphone():
     # 3) LA PAGINA SOTTO STA FERMA, e lo decide il velo
     prova("sotto un foglio aperto la pagina non scorre (solo telefono)",
           True,
-          "@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){\n    html.foglio-su body{overflow:hidden}\n  }"
+          "@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5){\n    html.foglio-su body{overflow:hidden}\n  }"
           in nudo)
     # (dal 16 ott 2026 con UNA eccezione dichiarata: il blocco dello
     # SCHERMO LARGO, solo computer col mouse e fuori da Telegram, dove i
@@ -164338,6 +164338,18 @@ esiti.push([giro({girato: true, platform: 'tdesktop'}).chiamate.length,
             giro({girato: true, versione: 7.10}).chiamate.length,
             giro({girato: true, initData: ''}).chiamate.length,
             giro({girato: true, platform: 'ios'}).chiamate.length]);
+// 6) (4 dic sera, il tremolio dell'iPhone) il telefono tenuto DRITTO non e'
+// girato anche se la pagina, accorciata dalla tastiera, lo sembra; e
+// rimesso dritto a schermo intero nostro si esce
+globalThis.screen = {orientation: {type: 'portrait-primary'}};
+let e6 = giro({girato: true});
+globalThis.screen = {orientation: {type: 'landscape-primary'}};
+let f6 = giro({girato: true});
+f6.ctl.pieno(true);
+globalThis.screen = {orientation: {type: 'portrait-primary'}};
+f6.ascolto();
+esiti.push([e6.chiamate.length, f6.chiamate.slice()]);
+delete globalThis.screen;
 console.log(JSON.stringify(esiti));
 """.replace("__CODICE__", json.dumps(codice))
     r = _node_banco(banco)
@@ -164348,9 +164360,11 @@ console.log(JSON.stringify(esiti));
               "spegne; aperto dritto niente; uscito a mano resta fuori fino al "
               "giro dopo; gia' pieno non si richiede; il pieno del gioco non si "
               "tocca, nemmeno chiesto da noi; "
-              "mai su tdesktop, Telegram < 8.0 o senza initData; si' su iOS",
+              "mai su tdesktop, Telegram < 8.0 o senza initData; si' su iOS; "
+              "col telefono tenuto dritto non chiede, e rimesso dritto esce",
               [["chiedi"], ["tg-pieno"], ["chiedi", "esci"], [], 0,
-               ["chiedi"], ["chiedi"], 0, 0, ["chiedi"], [0, 0, 0, 1]], r)
+               ["chiedi"], ["chiedi"], 0, 0, ["chiedi"], [0, 0, 0, 1],
+               [0, ["chiedi", "esci"]]], r)
 
 
 def prove_girato_sempre_telefono():
@@ -164366,7 +164380,7 @@ def prove_girato_sempre_telefono():
     tornerebbe sul telefono girato senza che nessuno lo veda."""
     print("\n[girato e' sempre il telefono]")
     mini = open("miniapp.html", encoding="utf-8").read()
-    G = "(orientation:landscape) and (max-height:500px) and (pointer:coarse)"
+    G = "(orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5)"
 
     def storte(foglio):
         css = re.sub(r"/\*[\s\S]*?\*/", "", foglio)
@@ -164427,7 +164441,7 @@ def prove_tastiera_girata():
     testa = css.find("/* ==================== IL TELEFONO DI TRAVERSO (4 dic 2026)")
     blocco = css[testa:css.find("/* ---------- IL VESTITO DEL COLLAUDO")]
     nudo = re.sub(r"/\*.*?\*/", "", blocco, flags=re.S)
-    G = "(orientation:landscape) and (max-height:500px) and (pointer:coarse)"
+    G = "(orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5)"
     regola = "html.scrive .vendi-piede{position:static}"
     prova("girato, scrivendo, il piede di Pubblica torna in fondo al modulo",
           True, ("@media " + G + "{\n    " + regola + "\n  }") in nudo)
@@ -164507,7 +164521,7 @@ def prove_telefono_di_traverso():
     # tutto dentro le @media, e ogni @media con le tre condizioni
     medie = re.findall(r"@media ([^{]+)\{", corpo)
     prova("...ha le sue @media (almeno cinque)", True, len(medie) >= 5)
-    tre = "(orientation:landscape) and (max-height:500px) and (pointer:coarse)"
+    tre = "(orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5)"
     prova("OGNI @media chiede girato, basso e a dito: verticale, tablet e "
           "computer col mouse non lo vedono", [],
           [m for m in medie if not m.strip().startswith(tre)])
@@ -237036,7 +237050,7 @@ console.log(JSON.stringify([aTurno([1,2,3]), aTurno([1]), aTurno([]),
     # video): sotto i 768px la card al centro e' grande e accesa, le
     # vicine piu' piccole e scure; sopra, la fila del computer non cambia
     _i_n = mini.index("«DA SCOPRIRE» COME NETFLIX")
-    _net = mini[mini.index("@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){", _i_n):
+    _net = mini[mini.index("@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5){", _i_n):
                 mini.index(".sc-q-pre{", _i_n)]
     prova("Netflix: la card al centro grande, le vicine piccole e scure, "
           "e con gli effetti ridotti niente corsa", (True, True, True),
@@ -237052,7 +237066,7 @@ console.log(JSON.stringify([aTurno([1,2,3]), aTurno([1]), aTurno([]),
                for b in _net.split("@media")[1:]),
            mini.count(".scoprire-card.sc-centro{")))
     prova("...e il giudice del centro e' lo stesso media del CSS", True,
-          "window.matchMedia('(max-width:767px), (orientation:landscape) and (max-height:500px) and (pointer:coarse)')" in mini)
+          "window.matchMedia('(max-width:767px), (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5)')" in mini)
     r = _node_banco("""
 const figli = [10, 150, 290].map(x => ({x, cls: new Set(),
   getBoundingClientRect(){ return {left: this.x, width: 120}; },
@@ -237351,7 +237365,7 @@ console.log(JSON.stringify([a.includes(' disabled'), a.includes('data-serve="ban
     _q = re.search(r"\.sc-quadri\{([^}]*)\}", mini)
     prova("...e fuori dal telefono non si vede", True,
           bool(_q) and "display:none" in _q.group(1)
-          and bool(re.search(r"@media \(max-width:767px\),\(orientation:landscape\) and \(max-height:500px\) and \(pointer:coarse\)\{\s*\.sc-quadri\{display:flex", mini)))
+          and bool(re.search(r"@media \(max-width:767px\),\(orientation:landscape\) and \(max-height:500px\) and \(pointer:coarse\) and \(min-aspect-ratio:8/5\)\{\s*\.sc-quadri\{display:flex", mini)))
     # l'ombra della card al centro deve stare dentro il padding sotto della
     # fila (che ritaglia): sennò esce una riga scura sopra i quadrati
     _ps = re.search(r"#scoprireStrip\{gap:0;padding-top:\d+px;padding-bottom:(\d+)px;", mini)
@@ -237368,7 +237382,7 @@ console.log(JSON.stringify([a.includes(' disabled'), a.includes('data-serve="ban
     # LO SFONDO COI COLORI DELLA CARD (23 nov 2026, la «fascia 1» scelta
     # da Andrea): la foto della card al centro, sfocata e tenue, che
     # sfuma in fondo; acceso solo sul telefono, cambiato dal ricalcolo
-    _sf = re.search(r"@media \(max-width:767px\),\(orientation:landscape\) and \(max-height:500px\) and \(pointer:coarse\)\{[^@]*?\.sc-sfondo\{display:block;"
+    _sf = re.search(r"@media \(max-width:767px\),\(orientation:landscape\) and \(max-height:500px\) and \(pointer:coarse\) and \(min-aspect-ratio:8/5\)\{[^@]*?\.sc-sfondo\{display:block;"
                     r"[^}]*?transparent 100%\)\}", mini, re.S)
     prova("lo sfondo della card sta solo sul telefono e sfuma in fondo (niente "
           "taglio netto)", (True, True, True),
@@ -237662,7 +237676,7 @@ INSERT INTO annunci VALUES
           "computer 150; nessun calcolo in JS",
           (True, True, 0, 0),
           ("#evidenzaSez .ev-strip .card{flex-basis:var(--ev-larga,150px);"
-           "width:var(--ev-larga,150px)}\n  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){\n"
+           "width:var(--ev-larga,150px)}\n  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5){\n"
            "    #evidenzaSez .ev-strip{--ev-larga:calc((100vw - var(--pad) - 20px) / 2.5)}\n  }" in _pz,
            # i 20px sono i due spazi fra le card della fila
            "gap:10px" in pezzo_js(mini, "  .ev-strip{display:flex;", "}"),
