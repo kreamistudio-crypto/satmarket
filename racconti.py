@@ -764,12 +764,12 @@ RACCONTI_NEGOZI = {
         # punte»): foto Flow nuova da zero, la stessa piazza, il ventaglio
         # attaccato all'obiettivo in basso a sinistra, grande e NITIDO
         # («non mi piace perche' le banconote sono sfocate»), tagliato dal
-        # bordo. Il telefono stava troppo in basso («quasi esce fuori»):
-        # l'inquadratura e' alzata di 40 px (scelta A di Andrea, fra questa
-        # e una foto nuova col telefono all'altezza del viso). Lo schermo
-        # del glitch e' misurato sulla foto nuova, un po' inclinata.
+        # bordo. Poi il telefono (AndreAI: «troppo in basso… deve stare un
+        # po' piu' su, e' un po' piu' grosso anche»): una foto nuova col
+        # telefono grande, all'altezza del mento, e l'inquadratura alzata
+        # di 28 px. Lo schermo del glitch e' misurato sulla foto nuova.
         "effetti": {"riflesso": [0, 0, 0, 0], "linea": False, "cade": "niente",
-                    "telefono": [56.3, 66.9, 5.0, 20.1]},
+                    "telefono": [63.7, 34.5, 7.3, 34.1]},
         "blocchi": [
             {"t": "punti", "h": "PERCHÉ SCAMBIARE CON Jj SU BARATTOLO", "voci": [
                 {"e": "🔒", "h": "I sats restano bloccati fino alla fine",
