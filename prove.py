@@ -180933,6 +180933,11 @@ const esc = s => String(s), fmt = n => String(n), fmtEur = n => String(n);
 const riquadroMini = (s, e, n, stile) => `<i style="${stile}"></i>`;
 const badgeNostr = () => '', luogoPunto = () => '', saversPunto = () => '',
       vistePunto = () => '', SERVIZIO_DEFINITO = '';
+// (4 dic 2026) la riga e' la card della home: qui basta il suo guscio
+const cardHTML = l => `<div class="card" data-vid="${l.id}"><a onclick="apriCard(event,${l.id})">`
+  + (l.lampoPct ? `<div class="card-lampo">⚡ −${l.lampoPct}%</div>` : '') + `</a></div>`;
+const lampoAttiva = l => (l.lampoPct || 0) > 0, inEvidenza = l => !!l.evidenzaFino,
+      lampoResta = () => '2h 13m', astaResta = () => '5g 2h', PROMO_ETICHETTA = 'In vetrina';
 let myListings = [], listings = [];
 """ + fn("function daNegozioCollegato(l){")
       + fn("function etichettaElimina(l, lunga){") + riga + r"""
@@ -180949,12 +180954,22 @@ const fetch = async (url, o) => { chiamate.push([url, o.method, JSON.parse(o.bod
   const fuori = {};
   const nasc = rigaMioAnnuncio({id: 7, stato: 'nascosto', title: 'Miele', price: 1});
   const att = rigaMioAnnuncio({id: 8, stato: 'attivo', title: 'Tazza', price: 1});
+  /* (4 dic 2026) la porta chiusa e' `inert` sulla card, la foto grigia
+     e' la classe `spenta` della carta */
   fuori.riga = [nasc.includes('nascondiAnnuncio(7, false)'),
-    nasc.includes('👁 Rimetti in vetrina'), nasc.includes('openDetail(7)'),
-    nasc.includes('grayscale(1)'), nasc.includes('deleteListing(7)'),
+    nasc.includes('👁 Rimetti in vetrina'), !nasc.includes(' inert>'),
+    nasc.includes('mio-carta spenta'), nasc.includes('deleteListing(7)'),
     nasc.includes('editListing(7)')];
-  fuori.att = [att.includes('nascondiAnnuncio('), att.includes('openDetail(8)'),
+  fuori.att = [att.includes('nascondiAnnuncio('), !att.includes(' inert>'),
     att.includes('editListing(8)')];
+  /* le tre aggiunte della card di chi vende: il tempo della lampo sul
+     suo badge e le due promozioni col loro tempo; senza, niente */
+  const piena = rigaMioAnnuncio({id: 9, stato: 'attivo', title: 'Swatch', price: 1,
+    lampoPct: 20, sponsorFino: Date.now() / 1000 + 3600, evidenzaFino: 1});
+  fuori.piena = [piena.includes('<div class="card-lampo">⚡ −20% · 2h 13m</div>'),
+    piena.includes('In vetrina <span class="t">· 2h 13m</span>'),
+    piena.includes('Mensola <span class="t">· 5g 2h</span>'),
+    att.includes('mio-pill'), att.includes('card-lampo')];
   await nascondiAnnuncio(7, true);
   await nascondiAnnuncio(7, false);
   fuori.chiamate = chiamate; fuori.toast = toasted; fuori.go = andato;
@@ -180975,6 +180990,14 @@ const fetch = async (url, o) => { chiamate.push([url, o.method, JSON.parse(o.bod
           [True, True, False, True, True, False], out.get("riga"))
     prova("la riga dell'attivo resta quella di sempre",
           [False, True, True], out.get("att"))
+    prova("LA CARD DI CHI VENDE (4 dic 2026): la lampo dice quanto le manca, "
+          "«In vetrina» e «Mensola» col loro tempo; un annuncio senza niente "
+          "resta senza pillole", [True, True, True, False, False], out.get("piena"))
+    prova("...e il tempo si attacca al badge VERO della card: cardHTML lo "
+          "scrive ancora parola per parola come rigaMioAnnuncio lo cerca",
+          [True, True],
+          ['<div class="card-lampo">⚡ −${l.lampoPct}%</div>' in mini[mini.index("const cardHTML = l => {"):].split("</div>`; };")[0],
+           'carta.replace(`<div class="card-lampo">⚡ −${l.lampoPct}%</div>`' in riga])
     prova("il gesto POSTa il corpo giusto, nei due versi",
           [["/api/listings/7/nascondi", "POST", {"nascosto": 1}],
            ["/api/listings/7/nascondi", "POST", {"nascosto": 0}]],
@@ -181146,8 +181169,9 @@ def prove_esauriti_eliminabili():
     riga = riga[:riga.index("</div>`; };")]
     prova("in «I tuoi annunci» il 🗑 Elimina c'e' anche sull'esaurito "
           "(non sta piu' dietro a `esa?'':`)", [True, False],
-          ['<span class="badge az-btn" onclick="deleteListing(${l.id})"' in riga,
-           "${esa?'':`<span class=\"badge az-btn\" onclick=\"deleteListing(" in riga])
+          # (4 dic 2026) la riga e' una card, il tasto e' «mio-via»
+          ['<span class="badge mio-tasto mio-via" onclick="deleteListing(${l.id})"' in riga,
+           "${esa?'':`<span class=\"badge mio-tasto mio-via\" onclick=\"deleteListing(" in riga])
     blocco = mini[mini.index("const bloccoMioEsaurito = l =>"):]
     blocco = blocco[:blocco.index("`;\n") + 3]
     del_js = fn("async function deleteListing(id, dalDettaglio){")

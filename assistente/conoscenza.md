@@ -252,14 +252,16 @@ Cambiare tanti annunci insieme (se nelle REGOLAZIONI del pannello «Modifica di 
 <!-- pezzo libro-029 | libro -->
 ## Libro · Vendere nel mercatino (7/18)
 
+Vedere a colpo d'occhio i propri annunci: in Profilo → «Annunci» → «I tuoi annunci» ogni annuncio è una card come quelle del mercatino, due per riga (dal 4 dicembre 2026). Sulla card ci sono la foto, il prezzo, come si consegna (🚚 spedizione, «🚚 gratis» se è gratuita, 🤝 ritiro, 💾 digitale, 📅 servizio), lo sconto del negozio («−10%»), l'offerta lampo col tempo che le resta («⚡ −20% · 2h 13m») e l'estrazione («🎁 In palio»). Sotto la card le promozioni pagate col loro tempo («In vetrina · 18h 19m», «Mensola · 5g 2h»), i pezzi e quante volte è stato visto, poi i tasti: «✏️ Modifica» e il cestino 🗑 per eliminarlo. Sull'esaurito al posto di Modifica c'è «🔄 Rifornisci», sul nascosto «👁 Rimetti in vetrina», e quello in revisione dice «⏳ In revisione» e non si apre finché un moderatore non decide. Il tempo si aggiorna ogni volta che riapri il Profilo.
+
 Fermare per un po' un annuncio solo: nella sua scheda «🔄 Aggiorna i pezzi» e 0. Diventa «Esaurito»: resta visibile, in grigio, ma nessuno lo compra; con «🔄 Rifornisci» si rimettono i pezzi e torna in vendita. Non vale per i servizi e per gli annunci importati da Nostr. Per toglierlo proprio dalla vetrina, senza scadenza: nella sua scheda l'icona dell'occhio barrato «Nascondi dalla vetrina», in alto accanto a «condividi». Nessuno lo vede più (nemmeno col link), e lo ritrovi in Profilo → «I tuoi annunci», in grigio, con «👁 Rimetti in vetrina» per farlo tornare quando vuoi (dal 24 novembre 2026). Non si nasconde con un ordine ancora aperto su quell'annuncio, né un'asta o un annuncio importato da Nostr o da un negozio collegato. Bozze degli annunci non ce ne sono: appena pubblicato, l'annuncio passa dalla moderazione e poi va in vetrina.
 
 I numeri del negozio: nel Profilo, gruppo «Il tuo negozio», il cassetto «📊 I numeri del negozio» mostra le visite alla pagina del negozio, le vendite concluse (ultimi 30 giorni e da sempre, coi sats che ha incassato: spedizione compresa, commissione tolta) e le recensioni. Contano gli ordini del mercatino conclusi, non gli scambi P2P. Quanto hai comprato NON si vede nel Profilo, per la privacy (scelta del 17 novembre 2026): né in questo cassetto né nella riga sotto il nome, che dice solo «N vendite concluse». I tuoi acquisti li trovi uno per uno in «Ordini». Chi ha solo comprato e non ha annunci non ha questo cassetto.
 
-I codici sconto: nel Profilo, gruppo «Spedizioni e sconti», alla voce «🎟 Codici sconto», chi vende crea i suoi codici (in percentuale o a cifra fissa, con una durata e un tetto di usi) e li dà a chi vuole; chi compra lo scrive alla cassa. Col tasto «📣» sulla riga di un codice ancora valido può anche mandarlo ai clienti che hanno già comprato da lui: sceglie chi (sono già tutti spuntati) e preme «Invia invito sconto». Il messaggio lo manda Barattolo, sul bot, come DM Nostr o dentro l'app, e chi vende non vede mai i contatti dei clienti. Ogni cliente riceve lo stesso codice una volta sola, e al massimo un invito a settimana dallo stesso negozio. Un codice scaduto, finito o in pausa non si può mandare: si riattiva con ✏️ (scegliendo di nuovo i giorni, che ripartono da oggi). La data «scade il» è scritta all'italiana, giorno/mese/anno. Chi riceve le offerte e non le vuole più le spegne in Profilo → «🔔 Avvisi» → «🎟️ Offerte dei negozi», per tutti i negozi o per uno solo.
-
 <!-- pezzo libro-030 | libro -->
 ## Libro · Vendere nel mercatino (8/18)
+
+I codici sconto: nel Profilo, gruppo «Spedizioni e sconti», alla voce «🎟 Codici sconto», chi vende crea i suoi codici (in percentuale o a cifra fissa, con una durata e un tetto di usi) e li dà a chi vuole; chi compra lo scrive alla cassa. Col tasto «📣» sulla riga di un codice ancora valido può anche mandarlo ai clienti che hanno già comprato da lui: sceglie chi (sono già tutti spuntati) e preme «Invia invito sconto». Il messaggio lo manda Barattolo, sul bot, come DM Nostr o dentro l'app, e chi vende non vede mai i contatti dei clienti. Ogni cliente riceve lo stesso codice una volta sola, e al massimo un invito a settimana dallo stesso negozio. Un codice scaduto, finito o in pausa non si può mandare: si riattiva con ✏️ (scegliendo di nuovo i giorni, che ripartono da oggi). La data «scade il» è scritta all'italiana, giorno/mese/anno. Chi riceve le offerte e non le vuole più le spegne in Profilo → «🔔 Avvisi» → «🎟️ Offerte dei negozi», per tutti i negozi o per uno solo.
 
 L'offerta lampo (se nelle REGOLAZIONI del pannello «Offerte lampo» è accesa): uno sconto a tempo su un tuo annuncio. Nella scheda del tuo annuncio tocca «⚡ Lancia un'offerta lampo», scegli lo sconto (fra le percentuali proposte o una tua, entro i limiti che il foglio scrive) e la durata in ore, poi «⚡ Lancia». Lo sconto vale per tutti finché dura e alla scadenza il prezzo torna pieno da solo; chi ha l'annuncio nel barattolo 🫙 riceve l'avviso, e sulla card compare «⚡ −N%» col prezzo pieno barrato. Finché è attiva, nella stessa scheda c'è il bottone per annullarla. Su ogni annuncio se ne lanciano poche alla settimana: le percentuali, le durate e quante volte stanno nelle REGOLAZIONI del pannello, gruppo «⚡ Offerta lampo».
 
@@ -3497,4 +3499,12 @@ pubblico: sì
 frase: Se un negozio ti ha dato un premio fedeltà, adesso lo vedi anche nel carrello: «🎀 Premio in omaggio: la borsa · 0 sats». Non lo devi aggiungere tu e non cambia il totale: arriva nel pacco del tuo prossimo ordine lì. E chi ha un negozio, quando sceglie il regalo dalla tendina dei premi fedeltà, vede accanto a ogni articolo il suo prezzo, in euro o in sats come le soglie.
 dove: il carrello di quel negozio, e «Controlla il carrello» prima di pagare; Profilo → 🎀 Premi fedeltà.
 leva: PREMI_FEDELTA_ATTIVI
+pubblico: sì
+
+<!-- pezzo novita-212 | novita -->
+## Novità · 2026-12-04 · miei-annunci-card
+
+frase: «I tuoi annunci» nel Profilo ha le card del mercatino, due per riga: vedi subito foto, prezzo, spedizione (🚚, 🚚 gratis, 🤝), sconti e offerte lampo col tempo che resta («⚡ −20% · 2h 13m»), e le promozioni pagate col loro tempo («In vetrina · 18h 19m», «Mensola · 5g 2h»). Sotto ogni card i tasti Modifica e 🗑, senza aprire l'annuncio.
+dove: Profilo → Annunci → I tuoi annunci.
+leva: nessuna
 pubblico: sì

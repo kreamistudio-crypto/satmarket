@@ -1306,3 +1306,9 @@ frase: Se un negozio ti ha dato un premio fedeltà, adesso lo vedi anche nel car
 dove: il carrello di quel negozio, e «Controlla il carrello» prima di pagare; Profilo → 🎀 Premi fedeltà.
 leva: PREMI_FEDELTA_ATTIVI
 pubblico: sì
+
+## 2026-12-04 · miei-annunci-card
+frase: «I tuoi annunci» nel Profilo ha le card del mercatino, due per riga: vedi subito foto, prezzo, spedizione (🚚, 🚚 gratis, 🤝), sconti e offerte lampo col tempo che resta («⚡ −20% · 2h 13m»), e le promozioni pagate col loro tempo («In vetrina · 18h 19m», «Mensola · 5g 2h»). Sotto ogni card i tasti Modifica e 🗑, senza aprire l'annuncio.
+dove: Profilo → Annunci → I tuoi annunci.
+leva: nessuna
+pubblico: sì
