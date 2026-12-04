@@ -668,6 +668,13 @@ la voce la vedono e la pubblicano solo i moderatori, solo negli scambi
 on-chain. Niente riga nel config del VPS, niente riavvio. Finita la prova,
 la porticina si spegne dal pannello quando lo decide Andrea. Il perché:
 CANTIERI, «Il contante per posta solo on-chain».
+ATTENZIONE (4 dic 2026 notte, revisione della promozione): la leva si
+accende SOLO dopo una promozione che porta ANCHE le cure del cantiere
+posta-cure (la porticina alla presa e alla cauzione, niente ritorno da
+solo, l'IBAN svuotato, il numero della spedizione obbligatorio). Con la
+sola 769fa654 in produzione chiunque prenderebbe un ordine busta: NON
+accendere. Il perché: CANTIERI, «Le cure della revisione al contante per
+posta».
 
 **A. LA LEVA DEL CLIENT, SOLO SUL COLLAUDO (17 nov 2026, cantiere
 leva-posta; Andrea: «Lasciala spenta la leva per questa funzione. Quando

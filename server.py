@@ -47494,8 +47494,9 @@ def _leve_stato():
                          "dice le regole; su Lightning non si pubblica e "
                          "non si prende (la garanzia dura circa 4 giorni); "
                          "chi prende blocca la cauzione",
-                  spento="la voce non si offre a nessuno; un ordine che la "
-                         "porta si legge e si paga lo stesso"),
+                  spento="la voce non si offre a nessuno e la busta non si "
+                         "prende (né cauzione né presa); gli scambi già "
+                         "aperti si leggono e si chiudono lo stesso"),
             _leva("Contante per posta solo ai moderatori",
                   "P2P_POSTA_SOLO_ADMIN", P2P_POSTA_SOLO_ADMIN,
                   acceso="la voce la vede e la pubblica solo un moderatore "
@@ -133438,6 +133439,25 @@ def p2p_onchain_giudica_recapito_usdt(recapito, metodi) -> str:
     return ""
 
 
+def p2p_onchain_giudica_spedizione(testo) -> tuple:
+    """PURA: il numero della spedizione che chi compra scrive a «Ho spedito
+    i contanti» (4 dic 2026 notte, cantiere posta-cure; Andrea sulla
+    scheda: «Numero di spedizione obbligatorio»). La cauzione e' una hold
+    di circa quattro giorni e la busta ne viaggia fino a sette: col
+    numero chi vende lo controlla sul sito di Poste in poche ore, e un
+    «Ho spedito» falso si scopre mentre la cauzione si puo' ancora
+    bruciare. Spazi e trattini via, maiuscole, da 8 a 30 lettere e cifre
+    con almeno 6 cifre. Torna (perche', numero): perche' vuoto = buono."""
+    n = re.sub(r"[\s\-]+", "", str(testo or "")).upper()
+    if not n:
+        return ("Scrivi il numero della spedizione: è sulla ricevuta dello "
+                "sportello di Poste"), ""
+    if not re.fullmatch(r"[A-Z0-9]{8,30}", n) or sum(c.isdigit() for c in n) < 6:
+        return ("Questo non sembra un numero di spedizione: copialo dalla "
+                "ricevuta dello sportello di Poste"), ""
+    return "", n
+
+
 def p2p_onchain_giudica_txid_usdt(txid, rete: str) -> str:
     """PURA: l'id della transazione che chi paga scrive a «Ho inviato gli
     USDT». Tron: 64 cifre esadecimali; Ethereum: 0x e 64. '' va bene."""
@@ -133627,6 +133647,11 @@ def _p2p_onchain_prepara(con):
                       # 2 nov 2026, cantiere p2p-onchain-usdt: l'id della
                       # transazione USDT che chi compra scrive a «Ho inviato»
                       ("txid_usdt", "TEXT DEFAULT ''"),
+                      # 4 dic 2026 notte, cantiere posta-cure (Andrea sulla
+                      # scheda: «Numero di spedizione obbligatorio»): il
+                      # numero della spedizione Poste che chi compra scrive
+                      # a «Ho spedito i contanti»
+                      ("spedizione", "TEXT DEFAULT ''"),
                       # 10 nov 2026, cantiere rimborso-wallet (Andrea: i
                       # sats non stanno mai nel seme di Barattolo): il
                       # rimborso di chi mette i sats va al wallet SUO,
@@ -134617,6 +134642,10 @@ def _p2p_onchain_per(con, o, tg_id: int, admin: bool = False) -> dict:
     # ...e il contante per posta (4 dic 2026, posta-onchain): le parole
     # della busta, le regole, il gesto «Ho spedito i contanti»
     d["posta"] = _p2p_onchain_posta(o)
+    if d["posta"]:
+        # (4 dic 2026 notte, posta-cure) il numero della spedizione: alle
+        # due parti e al moderatore, come l'id di una transazione USDT
+        d["spedizione"] = str(_p2p_onchain_campo(o, "spedizione", "") or "")
     # (17 nov 2026 sera) il metodo scelto alla presa e la cauzione in
     # gioco: a chi l'ha messa, e a un moderatore
     d["metodo_scelto"] = str(_p2p_onchain_campo(o, "metodo_scelto", "") or "")
@@ -135500,6 +135529,12 @@ def p2p_onchain_riprendi_scaduto_perche(o, adesso: int = 0) -> str:
                 else "Su questo scambio adesso non si riprendono i sats")
     if o["proposta_psbt"] or o["decisione_da"]:
         return "Su questo scambio c'è già una firma: manca solo la seconda"
+    # LA BUSTA NON SI RIPRENDE A MANO (4 dic 2026 notte, revisione della
+    # promozione): chi compra puo' averla gia' spedita senza toccare «Ho
+    # spedito». Allo scadere resta la disputa, come per il ritorno da solo
+    if globals().get("_p2p_onchain_posta", lambda x: False)(o):
+        return ("Col contante per posta i sats non si riprendono da soli: se la "
+                "busta non è arrivata, apri una disputa")
     if not int(o["ricevuti_sats"] or 0):
         return "Nel 2-di-3 non ci sono sats confermati"
     entro = p2p_onchain_paga_entro(o)
@@ -137479,6 +137514,13 @@ async def p2p_onchain_euro_inviati(oid: int, req: Request, x_tg_init_data: str =
             perche = p2p_onchain_giudica_txid_usdt(txid, rete["rete"])
             if perche:
                 raise HTTPException(400, perche)
+        # IL CONTANTE PER POSTA (4 dic 2026 notte, posta-cure): «Ho spedito»
+        # vuole il numero della spedizione, che va a chi vende e al moderatore
+        spedizione = ""
+        if globals().get("_p2p_onchain_posta", lambda x: False)(o):
+            perche, spedizione = p2p_onchain_giudica_spedizione(d.get("spedizione"))
+            if perche:
+                raise HTTPException(400, perche)
         if (not coin and not usdt and not p2p_onchain_tab_scade(o)
                 and not _p2p_onchain_contanti(o) and not (o["recapito"] or "").strip()):
             # (19 nov 2026) come nel Lightning: si paga DOPO che chi vende
@@ -137487,9 +137529,9 @@ async def p2p_onchain_euro_inviati(oid: int, req: Request, x_tg_init_data: str =
                                      "gli euro: aspetta che lo scriva")
         if not (coin and not usdt):
             con.execute("UPDATE p2p_onchain_ordini SET stato='euro_inviati',"
-                        " euro_inviati_il=?, txid_usdt=?, aggiornato=?"
+                        " euro_inviati_il=?, txid_usdt=?, spedizione=?, aggiornato=?"
                         " WHERE id=? AND stato='depositato'",
-                        (adesso, txid, adesso, oid))
+                        (adesso, txid, spedizione, adesso, oid))
             con.commit()
         euro = _fmt_eur(int(o["euro_cent"]) / 100)
     finally:
@@ -137524,8 +137566,11 @@ async def p2p_onchain_euro_inviati(oid: int, req: Request, x_tg_init_data: str =
         # viaggia, si apre filmando, si libera solo dopo
         testo = (f"✉️ <b>Chi compra dice di averti spedito {euro} € in contanti.</b> "
                  f"Vendi {_p2p_onchain_quanto(o)}.\n\n"
-                 "Il numero di tracciamento lo trovi nella chat dello scambio. Quando "
-                 "arriva il pacco aprilo filmando, col numero in vista, e conta le "
+                 f"Numero della spedizione: <code>{html.escape(spedizione)}</code>\n"
+                 "Controllalo subito sul sito di Poste Italiane: se non risulta, "
+                 "apri una disputa adesso, finché la cauzione di chi compra è "
+                 "bloccata (dura circa 4 giorni).\n\n"
+                 "Quando arriva il pacco aprilo filmando, col numero in vista, e conta le "
                  "banconote: solo allora apri lo scambio e tocca «Ricevuti: libera i "
                  f"sats». Se in {P2P_ONCHAIN_ORE_VIAGGIO_POSTA // 24} giorni non è "
                  "arrivato, o non torna, apri una disputa.")
@@ -139954,6 +139999,23 @@ def _p2p_onchain_testi_tempo_scaduto(o) -> dict:
                 f"{_p2p_onchain_quanto(o, netti=True)}.\n\n"
                 "Se l'hai pagato in tempo, apri lo scambio e tocca «Ho pagato al "
                 "tabacchino». Da adesso chi vende può aprire una disputa."),
+        }
+    if globals().get("_p2p_onchain_posta", lambda x: False)(o):
+        # LA BUSTA (4 dic 2026 notte, revisione): niente «Riprendi i sats»,
+        # solo la disputa; a chi compra, il numero della spedizione
+        return {
+            int(o["depositante_id"]): (
+                f"{S} ⏰ <b>Sono passate {ore} ore</b> e chi compra non ha toccato "
+                f"«Ho spedito i contanti». Vendi {_p2p_onchain_quanto(o)}.\n\n"
+                "Se il pacco è arrivato e l'hai aperto filmando, libera i sats. Se "
+                "no, apri una disputa: decide un moderatore. I sats restano al "
+                "sicuro nel 2-di-3."),
+            int(o["ricevente_id"]): (
+                f"{S} ⏰ <b>Sono passate {ore} ore</b> per spedire i contanti. Compri "
+                f"{_p2p_onchain_quanto(o, netti=True)}.\n\n"
+                "Se li hai già spediti, apri lo scambio, scrivi il numero della "
+                "spedizione e tocca «Ho spedito i contanti». Da adesso chi vende "
+                "può aprire una disputa."),
         }
     return {
         int(o["depositante_id"]): (

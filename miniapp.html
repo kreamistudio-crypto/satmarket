@@ -17619,10 +17619,10 @@ document.getElementById('cartello')?.remove();</script>
       <h3 id="p2pinfo-posta">Contante per posta</h3>
       <p>Il metodo «Contante per posta» è la <b>busta di banconote spedita</b>: chi compra sats la manda a chi li vende, chi vende la apre e libera i sats. Si scambia <b>solo on-chain</b>: nel deposito 2-di-3 i sats non scadono mentre la busta viaggia. È il metodo più facile da contestare, quindi le regole sono scritte prima, e in disputa valgono solo le prove.</p>
       <ol class="sicu-passi">
-        <li><b>Chi spedisce.</b> Spedisci solo coi sats già bloccati, e solo col servizio di Poste Italiane per denaro e valori, da sportello: è l'unico che il contante lo ammette e lo rimborsa fino a 3.000 €. Filma mentre chiudi busta e pacco col numero di tracciamento in vista, e scrivi il numero nella chat dello scambio.</li>
+        <li><b>Chi spedisce.</b> Spedisci solo coi sats già bloccati, e solo col servizio di Poste Italiane per denaro e valori, da sportello: è l'unico che il contante lo ammette e lo rimborsa fino a 3.000 €. Filma mentre chiudi busta e pacco col numero di tracciamento in vista, e scrivi il numero a «Ho spedito i contanti».</li>
         <li><b>Chi riceve.</b> Apri il pacco filmando, col numero di tracciamento in vista, dall'esterno sigillato fino alle banconote contate; poi libera i sats. Senza quel video, in disputa la tua parola non basta.</li>
         <li><b>Il pacco.</b> Busta di carta sigillata dentro una busta di plastica sigillata, in un pacco con altro dentro che non suoni vuoto; mai la parola «contanti» sulla busta; mittente vero, che un pacco non consegnato torna indietro.</li>
-        <li><b>La cauzione.</b> Chi prende un ordine scegliendo «Contante per posta» blocca la stessa piccola cauzione del contanti di persona: torna a fine scambio, e si perde solo se un moderatore decide che non ha spedito.</li>
+        <li><b>La cauzione.</b> Chi prende un ordine scegliendo «Contante per posta» blocca la stessa piccola cauzione del contanti di persona: torna a fine scambio, o già dopo pochi giorni se la busta tarda; finché è bloccata si perde se un moderatore decide che non ha spedito, anche con un numero della spedizione falso. Per questo a «Ho spedito i contanti» il numero della spedizione è obbligatorio: chi vende lo controlla subito sul sito di Poste.</li>
       </ol>
       <p><b>In disputa, sulla posta.</b> In disputa contano le prove: il tracciamento consegnato e i due video. Chi spedisce senza il servizio di Poste per denaro e valori perde la disputa; chi apre senza filmare non può provare che la busta era vuota. Se il pacco si perde, il rischio è di chi spedisce: Barattolo non rimborsa i contanti. Per questo si spedisce solo col servizio di Poste per denaro e valori, che lo rimborsa fino a 3.000 €; la posta ordinaria e i corrieri il denaro non lo rimborsano.</p>
       </div>
@@ -85176,7 +85176,7 @@ function rigaCauzioneOcP2P(o, c){
     + ' in Lightning. <b>Tornano a fine scambio</b>; ';
   /* col contante per posta (4 dic 2026) le parole della riga Lightning */
   if (metodoPresaOcP2P(o) === 'Contante per posta')
-    return testa + 'li perdi se un moderatore decide che non hai spedito i contanti.</div>';
+    return testa + 'al più tardi dopo circa 4 giorni. Prima li perdi se un moderatore decide che non hai spedito i contanti, anche con un numero della spedizione falso.</div>';
   if (o && o.cauzione_chiesta === true && metodoPresaOcP2P(o) !== 'Contanti')
     return testa + 'li perdi se rinunci o lasci scadere il tempo.</div>';
   return testa + 'li perdi se non ti presenti all\'incontro.</div>';
@@ -85238,7 +85238,7 @@ function renderCauzioneOcP2P(){
   box.innerHTML =
     '<div class="hint">' + (quanti ? 'Paga <b>' + esc(quanti) + '</b> dal tuo wallet Lightning: ' : 'Paga dal tuo wallet Lightning: ')
       + (p2pOcCauz.metodo === 'Contante per posta'
-        ? 'è la <b>cauzione</b> dello scambio col contante per posta. Resta in sospeso nel tuo wallet e <b>torna a fine scambio</b>; la perdi solo se un moderatore decide che non hai spedito i contanti.'
+        ? 'è la <b>cauzione</b> dello scambio col contante per posta. Resta in sospeso nel tuo wallet e <b>torna a fine scambio</b>, al più tardi dopo circa 4 giorni; prima la perdi se un moderatore decide che non hai spedito i contanti, anche con un numero della spedizione falso.'
         : p2pOcCauz.metodo === 'Contanti'
         ? 'è la <b>cauzione</b> dello scambio in contanti. Resta in sospeso nel tuo wallet e <b>torna a fine scambio</b>; la perdi solo se un moderatore decide che non ti sei presentato.'
         : 'è la <b>cauzione</b> che chiede chi vende. Resta in sospeso nel tuo wallet e <b>torna a fine scambio</b>; la perdi se rinunci dopo il deposito o se lasci scadere il tempo per pagare senza «Ho inviato».')
@@ -86996,6 +86996,47 @@ function riquadroUsdtOcP2P(o){
     + 'Contratto del vero USDT: <span class="mono">' + esc(r.contratto) + '</span></div></div>';
 }
 /* l'id della transazione, a chi c'e' (le parti e il moderatore) */
+/* IL NUMERO DELLA SPEDIZIONE (4 dic 2026 notte, cantiere posta-cure;
+   Andrea sulla scheda: «Numero di spedizione obbligatorio»). La cauzione
+   dura circa quattro giorni, la busta ne viaggia fino a sette: col numero
+   chi vende lo controlla subito sul sito di Poste, e un «Ho spedito» falso
+   si scopre mentre la cauzione si puo' ancora bruciare. Il giudice e'
+   gemello di `p2p_onchain_giudica_spedizione` del server */
+function giudiceSpedizioneP2P(testo){
+  const n = String(testo || '').replace(/[\s\-]+/g, '').toUpperCase();
+  if (!n) return {no: 'Scrivi il numero della spedizione: è sulla ricevuta dello sportello di Poste', n: ''};
+  if (!/^[A-Z0-9]{8,30}$/.test(n) || (n.match(/[0-9]/g) || []).length < 6)
+    return {no: 'Questo non sembra un numero di spedizione: copialo dalla ricevuta dello sportello di Poste', n: ''};
+  return {no: '', n};
+}
+let p2pOcSpedBozza = {};   // per scambio, il numero che si sta scrivendo
+function campoSpedizioneOcP2P(o){
+  const v = p2pOcSpedBozza[o.id] !== undefined ? p2pOcSpedBozza[o.id] : '';
+  return '<div class="field"><label for="p2pOcSped">Numero della spedizione</label>'
+    + '<input type="text" id="p2pOcSped" maxlength="40" autocomplete="off" autocapitalize="characters" spellcheck="false" '
+    + 'placeholder="Dalla ricevuta dello sportello di Poste" '
+    + 'value="' + esc(v) + '" oninput="p2pOcSpedBozza[' + Number(o.id) + ']=this.value">'
+    + '<div class="hint">Obbligatorio. Lo vedono chi vende, che lo controlla sul sito di Poste, e in disputa il moderatore.</div></div>';
+}
+/* «✉️ HO SPEDITO I CONTANTI»: il numero prima, poi la conferma */
+function postaSpeditaOcP2P(btn, id){
+  haptic();
+  const o = p2pOnchainMiei.find(x => x.id === id);
+  if (!o) return;
+  const inp = el('p2pOcSped');
+  const g = giudiceSpedizioneP2P((inp && inp.value) || p2pOcSpedBozza[id] || '');
+  if (g.no) { toast(g.no, 7000); if (inp) inp.focus(); return; }
+  chiediConferma({titolo: 'Hai spedito i contanti?', etichetta: 'Sì, li ho spediti',
+    corpo: 'Dillo solo dopo averli spediti col servizio di Poste per denaro e valori. Il numero ' + g.n
+      + ' arriva a chi vende, che lo controlla sul sito di Poste. Da qui non potrai più rinunciare: se qualcosa va storto, resta la disputa.',
+    poi: () => eseguiGestoOnchainP2P(id, 'euro-inviati', {spedizione: g.n}, btn)});
+}
+/* il numero scritto, alle due parti e al moderatore */
+function spedizioneOcP2P(o){
+  const n = o && o.posta && o.spedizione;
+  if (!n) return '';
+  return '<div class="trust-note"><span>✉️</span><span>Numero della spedizione: <b class="mono">' + esc(String(n)) + '</b></span></div>';
+}
 function txidUsdtOcP2P(o){
   const r = reteOcUsdtP2P(o);
   const t = o.usdt && o.usdt.txid;
@@ -87474,17 +87515,16 @@ function schedaOnchainP2P(o){
         testo = ricevo
           ? (o.recapito
             ? `I <b>${fmt(o.sats)} sats</b> sono nel 2-di-3. Spedisci <b>${y} €</b> in contanti all'indirizzo qui sotto, `
-              + 'col servizio di Poste Italiane per denaro e valori; scrivi il tracciamento nella chat e tocca «Ho spedito i contanti».'
+              + 'col servizio di Poste Italiane per denaro e valori; poi scrivi qui sotto il numero della spedizione e tocca «Ho spedito i contanti».'
             : `I <b>${fmt(o.sats)} sats</b> sono nel 2-di-3. Chi vende deve ancora scrivere dove spedire i `
               + `<b>${y} €</b>: ti avvisiamo appena lo fa. Non spedire niente prima.`)
           : o.recapito
           ? `Deposito confermato. Chi compra ti spedisce <b>${y} €</b> in contanti: quando tocca «Ho spedito i contanti» `
             + 'ti avvisiamo. Apri il pacco filmando e libera i sats solo dopo averli contati.'
           : `Sats bloccati ✓ Ora scrivi qui sotto <b>dove spedirti i contanti</b> (nome, indirizzo, CAP e città) e tocca «Salva».`;
-        gesti = (ricevo ? (o.recapito ? g('euro-inviati', '✉️ Ho spedito i contanti', 'orange') : '')
+        gesti = (ricevo ? (o.recapito ? bott('orange', `postaSpeditaOcP2P(this, ${o.id})`, '✉️ Ho spedito i contanti') : '')
                  : !o.recapito ? bott('orange', `vaiRecapitoOcP2P(this, ${o.id})`, '✉️ Indica dove spedirti i contanti') : '')
           + (ricevo ? bott('ghost', `rinunciaOnchainP2P(this, ${o.id})`, '↩️ Rinuncio: rimborsa chi vende') : '')
-          + (deposito && o.riprendi_scaduto ? g('riprendi-scaduto', '↩️ Riprendi i sats') : '')
           + g('disputa', '⚖️ Apri una disputa');
         break;
       }
@@ -87846,6 +87886,8 @@ function schedaOnchainP2P(o){
     + incassoLnOnchainP2P(o)
     + (rinunciaOc ? '' : recapitoBox)
     + (gesti.includes('usdtInviatiOcP2P') ? campoTxidOcP2P(o) : '')
+    + (gesti.includes('postaSpeditaOcP2P') && typeof campoSpedizioneOcP2P === 'function' ? campoSpedizioneOcP2P(o) : '')
+    + (typeof spedizioneOcP2P === 'function' ? spedizioneOcP2P(o) : '')
     + (gesti.includes('coinInviatiOcP2P') && typeof campoTxidCoinOcP2P === 'function' ? campoTxidCoinOcP2P(o) : '')
     + (typeof txCoinOcP2P === 'function' ? txCoinOcP2P(o) : '')
     + (usdt ? txidUsdtOcP2P(o) : '')
@@ -89101,7 +89143,8 @@ async function eseguiGestoOnchainP2P(id, cosa, corpo, btn){
     if (!r.ok) throw new Error(d.detail || 'non riuscito');
     if (cosa === 'controlla') toast(d.stato === 'depositato' ? '₿ Deposito confermato' : d.visti_sats
       ? `₿ Visti ${fmt(d.visti_sats)} sats, aspetto la conferma` : '₿ Niente ancora sull\'indirizzo', 5000);
-    else if (cosa === 'euro-inviati') toast(corpo && corpo.txid ? '💵 Detto a chi vende, con l\'id della transazione'
+    else if (cosa === 'euro-inviati') toast(corpo && corpo.spedizione ? '✉️ Detto a chi vende, col numero della spedizione'
+      : corpo && corpo.txid ? '💵 Detto a chi vende, con l\'id della transazione'
       : corpo && corpo.contanti ? '💵 Detto a chi vende: conta i contanti e libera i sats'
       : '💶 Detto a chi vende: controlla il conto e libera i sats', 5000);
     else if (cosa === 'disputa') toast('⚖️ Disputa aperta: un moderatore guarderà', 5000);
@@ -102639,8 +102682,9 @@ function cauzioneSulMetodoP2P(){
    Andrea: «quando la porto in produzione, la leva lasciala spenta»):
    `P2P_POSTA_ATTIVO` del server, in busta come `posta`, spenta di serie.
    Spenta, la voce non si OFFRE (foglio Pubblica, filtro del libro, Info
-   P2P); un ordine che la porta si legge e si paga lo stesso, perche' i
-   giudici guardano il metodo dell'ordine, non la leva. */
+   P2P); un ordine che la porta si legge, perche' i giudici guardano il
+   metodo dell'ordine, non la leva (dal 4 dic 2026 notte la presa e la
+   cauzione con la busta, pero', la vogliono: `p2p_onchain_posta_negata`). */
 /* ...E DAL 4 DIC 2026 (cantiere posta-onchain, Andrea sulla scheda: «Cura
    prima, poi prova») anche la porticina dei moderatori: la leva in busta
    E `myP2PPosta` di /api/me, che la porticina chiusa da' solo a loro. Il
@@ -112072,7 +112116,7 @@ function postaSuLightningP2P(metodi, scelto){
   const s = String(scelto || '').trim();
   return s ? s === P2P_POSTA : (m.length === 1 && m[0] === P2P_POSTA);
 }
-const REGOLA_POSTA_COMPRA = 'Spedisci solo coi sats già bloccati, e solo col servizio di Poste Italiane per denaro e valori, da sportello: è l\'unico che il contante lo ammette e lo rimborsa fino a 3.000 €. Filma mentre chiudi busta e pacco col numero di tracciamento in vista, e scrivi il numero nella chat dello scambio.';
+const REGOLA_POSTA_COMPRA = 'Spedisci solo coi sats già bloccati, e solo col servizio di Poste Italiane per denaro e valori, da sportello: è l\'unico che il contante lo ammette e lo rimborsa fino a 3.000 €. Filma mentre chiudi busta e pacco col numero di tracciamento in vista, e scrivi il numero a «Ho spedito i contanti».';
 const REGOLA_POSTA_VENDE = 'Apri il pacco filmando, col numero di tracciamento in vista, dall\'esterno sigillato fino alle banconote contate; poi libera i sats. Senza quel video, in disputa la tua parola non basta.';
 const CONSIGLI_POSTA = 'Busta di carta sigillata dentro una busta di plastica sigillata, in un pacco con altro dentro che non suoni vuoto; mai la parola «contanti» sulla busta; mittente vero, che un pacco non consegnato torna indietro.';
 const REGOLA_DISPUTA_POSTA = 'In disputa contano le prove: il tracciamento consegnato e i due video. Chi spedisce senza il servizio di Poste per denaro e valori perde la disputa; chi apre senza filmare non può provare che la busta era vuota.';

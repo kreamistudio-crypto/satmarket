@@ -49753,8 +49753,9 @@ def prove_fogli_di_casa():
           "«🗑️ Cancelli questa chat?» dei Messaggi, che cancella per tutti e due; "
           "e «Togliere questo scambio?» della ✕ sulle card on-chain; e le tre "
           "del salvadanaio di vendita: «Hai ricevuto i soldi?» e «Non vedi i "
-          "soldi?» di chi vende i sats, «Hai inviato gli euro?» di chi compra)",
-          155, solo_codice(mini).count("chiediConferma({"))
+          "soldi?» di chi vende i sats, «Hai inviato gli euro?» di chi compra; "
+          "e «Hai spedito i contanti?» col numero della spedizione)",
+          156, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -171761,7 +171762,7 @@ def prove_posta_onchain():
     prova("la pagina on-chain ha il riquadro delle regole, il gesto della busta e l'indirizzo per spedire",
           (True, True, True),
           ("riquadroPostaOcP2P(o)" in _fn_js(mini, "function schedaOnchainP2P(o){"),
-           "'✉️ Ho spedito i contanti', 'orange')" in mini,
+           "`postaSpeditaOcP2P(this, ${o.id})`, '✉️ Ho spedito i contanti')" in mini,
            "'✉️ Indica dove spedirti i contanti')" in mini))
 
     # --- 5) la revisione della promozione (4 dic 2026 notte) ---
@@ -171833,6 +171834,89 @@ def prove_posta_onchain():
     if o2 is not None:
         prova("controprova: senza il filtro la pillola della busta arriverebbe anche a chi non l'ha",
               ["SEPA", "Contante per posta"], ((o2 or {}).get("altri") or [0, 0])[1])
+
+    # --- 6) il numero della spedizione obbligatorio (Andrea sulla scheda,
+    # 4 dic 2026 notte: «Numero di spedizione obbligatorio") ---
+    amb = {"re": re}
+    exec(pezzo("p2p_onchain_giudica_spedizione"), amb)
+    gs = amb["p2p_onchain_giudica_spedizione"]
+    casi = ["", "  ", "RA 1234-5678 9IT", "123456789012", "ciao", "ABCDEFGH12", "AB12345", "x" * 31,
+            "rr12345678it"]
+    prova("il numero: vuoto no, spazi e trattini via, maiuscole, 8-30 lettere e cifre con almeno 6 cifre",
+          ["", "", "RA123456789IT", "123456789012", "", "", "", "", "RR12345678IT"],
+          [gs(c)[1] for c in casi])
+    prova("...e un no ha sempre il suo perche'", [True, True, False, False, True, True, True, True, False],
+          [bool(gs(c)[0]) for c in casi])
+    amb2 = {"re": re}
+    exec(pezzo("p2p_onchain_giudica_spedizione").replace(" or sum(c.isdigit() for c in n) < 6", ""), amb2)
+    prova("controprova: senza le cifre contate passerebbe una parola qualunque",
+          "ABCDEFGHIJ", amb2["p2p_onchain_giudica_spedizione"]("ABCDEFGHIJ")[1])
+    js = ("const el = () => null;\n" + _fn_js(mini, "function giudiceSpedizioneP2P(testo){")
+          + "console.log(JSON.stringify(" + json.dumps(casi) + ".map(c => giudiceSpedizioneP2P(c).n)));\n")
+    o = _node_banco(js)
+    if o is not None:
+        prova("il telefono giudica il numero come il server, caso per caso",
+              [gs(c)[1] for c in casi], o)
+    inv = pezzo("p2p_onchain_euro_inviati")
+    prova("«Ho spedito» vuole il numero (400 senza), lo scrive nella colonna sua e lo manda a chi vende col sito di Poste",
+          (True, True, True, True),
+          ('perche, spedizione = p2p_onchain_giudica_spedizione(d.get("spedizione"))\n            if perche:\n                raise HTTPException(400, perche)' in inv,
+           'txid_usdt=?, spedizione=?, aggiornato=?' in inv,
+           'Numero della spedizione: <code>{html.escape(spedizione)}</code>' in inv,
+           '("spedizione", "TEXT DEFAULT \'\'")' in src))
+    prova("la scheda lo da' alle parti e al moderatore; la pagina ha il campo, il gesto e la riga del numero",
+          (True, True, True, True),
+          ('d["spedizione"] = str(_p2p_onchain_campo(o, "spedizione", "") or "")' in src,
+           "eseguiGestoOnchainP2P(id, 'euro-inviati', {spedizione: g.n}, btn)" in _fn_js(mini, "function postaSpeditaOcP2P(btn, id){"),
+           "gesti.includes('postaSpeditaOcP2P') && typeof campoSpedizioneOcP2P === 'function' ? campoSpedizioneOcP2P(o) : ''" in mini,
+           "typeof spedizioneOcP2P === 'function' ? spedizioneOcP2P(o) : ''" in mini))
+    js = ("function esc(s){return String(s)}\n" + _fn_js(mini, "function spedizioneOcP2P(o){")
+          + "console.log(JSON.stringify([!!spedizioneOcP2P({posta: true, spedizione: 'RA123456789IT'}),"
+          + " spedizioneOcP2P({posta: true, spedizione: ''}), spedizioneOcP2P({posta: false, spedizione: 'X'})]));\n")
+    o = _node_banco(js)
+    if o is not None:
+        prova("la riga del numero solo sulla busta e solo col numero scritto", [True, "", ""], o)
+
+    # --- 7) niente «Riprendi i sats» a mano sulla busta (revisione, 4 dic
+    # 2026 notte): allo scadere solo la disputa ---
+    amb = {"json": json, "time": time, "_euro_tabacchino": lambda m: 0,
+           "p2p_onchain_paga_entro": lambda o: 100}
+    for k in ("_metodi_libro", "_p2p_onchain_campo", "_p2p_onchain_metodi", "_p2p_onchain_posta",
+              "p2p_onchain_riprendi_scaduto_perche"):
+        exec(pezzo(k), amb)
+    rp = amb["p2p_onchain_riprendi_scaduto_perche"]
+    base = {"stato": "depositato", "euro_inviati_il": 0, "proposta_psbt": "", "decisione_da": 0,
+            "ricevuti_sats": 5000, "rimborso": "bc1qx", "metodo_scelto": ""}
+    busta = dict(base, metodi=json.dumps(["Contante per posta"]))
+    sepa = dict(base, metodi=json.dumps(["SEPA"]))
+    prova("a tempo finito: la busta non si riprende (perche' con la disputa), il bonifico si'",
+          [True, True, ""], [bool(rp(busta, 200)), "disputa" in rp(busta, 200), rp(sepa, 200)])
+    amb2 = dict(amb)
+    exec(pezzo("p2p_onchain_riprendi_scaduto_perche").replace(
+        'if globals().get("_p2p_onchain_posta", lambda x: False)(o):', "if False:"), amb2)
+    prova("controprova: senza la busta nel giudice, chi vende si riprenderebbe i sats con la busta in viaggio",
+          "", amb2["p2p_onchain_riprendi_scaduto_perche"](busta, 200))
+    amb = {"json": json, "_euro_tabacchino": lambda m: 0, "P2P_ONCHAIN_SEGNO": "⛓",
+           "p2p_onchain_ore_pagamento": lambda o: 48, "_p2p_onchain_quanto": lambda o, netti=False: "1.000 sats",
+           "_durata_detta_p2p": lambda s: "48 ore", "_p2p_onchain_minuti": lambda o: 2880,
+           "p2p_onchain_riprendi_scaduto_per": lambda t: True}
+    for k in ("_metodi_libro", "_p2p_onchain_campo", "_p2p_onchain_metodi", "_p2p_onchain_posta",
+              "_p2p_onchain_testi_tempo_scaduto"):
+        exec(pezzo(k), amb)
+    tt = amb["_p2p_onchain_testi_tempo_scaduto"]
+    b = tt(dict(busta, depositante_id=1, ricevente_id=2))
+    v = tt(dict(sepa, depositante_id=1, ricevente_id=2))
+    prova("l'avviso del tempo finito sulla busta: a chi vende la disputa e mai «Riprendi», a chi compra il numero",
+          (True, False, True, True),
+          ("apri una disputa" in b[1], "Riprendi" in b[1], "numero della" in b[2], "Riprendi i sats" in v[1]))
+    prova("la pagina della busta non ha piu' «Riprendi i sats»",
+          False, "riprendi-scaduto" in mini[mini.index("if (postaOc) {"):mini.index("/* in USDT (2 nov 2026): la rete")])
+    prova("i testi della cauzione della busta dicono i 4 giorni e il numero falso; la leva spenta non promette piu' «si paga lo stesso»",
+          (True, True, True, False),
+          ("al più tardi dopo circa 4 giorni. Prima li perdi" in mini,
+           "<b>torna a fine scambio</b>, al più tardi dopo circa 4 giorni; prima la perdi" in mini,
+           "numero della spedizione falso" in libro,
+           "si legge e si paga lo stesso" in src))
 
 
 def prove_revolut_tre_modi():
@@ -234984,8 +235068,9 @@ def prove_riprendi_scaduto_onchain():
            "await notifica_admin(" in rotta])
     prova("LA PAGINA: il bottone solo a chi ha depositato e col si' del server, la conferma "
           "che dice di guardare prima il conto, e il testo dello scambio chiuso",
-          # 2 dal 4 dic 2026: anche la pagina della busta on-chain (posta-onchain)
-          [2, True, True, True],
+          # 2 dal 4 dic 2026 (posta-onchain), di nuovo 1 la notte stessa: la
+          # busta non si riprende a mano (revisione, `prove_posta_onchain`)
+          [1, True, True, True],
           [mini.count("(deposito && o.riprendi_scaduto ? g('riprendi-scaduto', '↩️ Riprendi i sats') : '')"),
            "if (cosa === 'riprendi-scaduto') {" in mini and "Prima controlla il conto" in mini,
            "o.chiuso_perche === 'tempo-scaduto'" in mini,

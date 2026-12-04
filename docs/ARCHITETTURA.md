@@ -33812,7 +33812,13 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   da sola (`p2p_onchain_cauzione_persa_da_sola`): disputa, come il
   contanti; con piu' metodi la busta scelta svuota il recapito, e il tempo
   parte dall'indirizzo. Sul telefono le pillole della presa mostrano la
-  busta solo a chi ha la leva (`metodiPilloleOcP2P`).
+  busta solo a chi ha la leva (`metodiPilloleOcP2P`). IL NUMERO DELLA
+  SPEDIZIONE, obbligatorio a «Ho spedito» (`euro-inviati` con
+  `{spedizione}`, giudice `p2p_onchain_giudica_spedizione` e gemello
+  `giudiceSpedizioneP2P`, colonna `spedizione`, nella scheda come
+  `spedizione`, sulla pagina `campoSpedizioneOcP2P`, `postaSpeditaOcP2P`,
+  `spedizioneOcP2P`): la cauzione vive circa quattro giorni, e col numero
+  un «Ho spedito» falso si scopre prima che torni.
 
 - LA REPUTAZIONE DEL P2P: GLI SCAMBI NON COMPLETATI, I TENTATIVI, IL
   FILTRO DI CHI PUBBLICA E IL LIMITE DELLE PRESE (10 ott 2026, perché
