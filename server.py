@@ -44909,8 +44909,13 @@ FONTI_CASSA_A_MANO = ("bitcoin_labs", "altro")
 VERSI_CASSA = ("entrata", "spesa")
 RICORRENZE_CASSA = ("una", "mese", "anno")
 VALUTE_CASSA = ("sats", "eur")
-CASSA_MAX_SATS = 10 ** 12          # un tetto contro i refusi, non un limite vero
-CASSA_MAX_CENT = 10 ** 10          # 100 milioni di euro, idem
+# I TETTI DELLE VOCI A MANO hanno un nome loro (4 dic 2026, cantiere
+# cassa-voci-sats): finche' si chiamavano CASSA_MAX_*, la leva della Cassa
+# del negozio (CASSA_MAX_SATS = 0, «nessun tetto», molto piu' giu') li
+# riscriveva al caricamento, e ogni voce in sats diventava «Importo non
+# valido». La sentinella sta in `prove_cruscotto_guadagni`.
+VOCE_CASSA_MAX_SATS = 10 ** 12     # un tetto contro i refusi, non un limite vero
+VOCE_CASSA_MAX_CENT = 10 ** 10     # 100 milioni di euro, idem
 
 
 def _date_ricorrenza_cassa(giorno: str, ricorrenza: str, fine: str,
@@ -45112,8 +45117,8 @@ async def cassa_aggiungi_admin(req: Request,
     except ValueError:
         raise HTTPException(400, "Importo non valido")
     importo = int(round(importo * 100)) if valuta == "eur" else int(importo)
-    if importo <= 0 or importo > (CASSA_MAX_CENT if valuta == "eur"
-                                  else CASSA_MAX_SATS):
+    if importo <= 0 or importo > (VOCE_CASSA_MAX_CENT if valuta == "eur"
+                                  else VOCE_CASSA_MAX_SATS):
         raise HTTPException(400, "Importo non valido")
     con = db()
     try:

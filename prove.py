@@ -129065,6 +129065,22 @@ def prove_cruscotto_guadagni():
               and r.index("_solo_amministratori(") < r.find("db()"))
     prova("...e il giudice e' quello dei conti P2P", True,
           "vede_statistiche_p2p(user" in pezzo("_solo_amministratori"))
+    # IL NOME DOPPIO (4 dic 2026, cantiere cassa-voci-sats): la leva della
+    # Cassa del negozio si chiamava come il tetto delle voci, lo riscriveva a
+    # zero, e ogni voce in sats era «Importo non valido» in produzione.
+    # Ogni costante MAIUSCOLA che la rotta legge si assegna UNA volta sola.
+    sorgente = open("server.py", encoding="utf-8").read()
+    costanti = sorted(set(re.findall(r"\b[A-Z][A-Z0-9_]{3,}\b",
+                                     pezzo("cassa_aggiungi_admin"))))
+    volte = {n: len(re.findall(rf"(?m)^\s*{n}\s*=(?!=)", sorgente))
+             for n in costanti}
+    doppie = [n for n, k in volte.items() if k > 1]
+    prova("le costanti della rotta delle voci (tetti in sats e in euro "
+          "compresi) hanno un nome solo loro, assegnato una volta", [],
+          doppie)
+    prova("...e i tetti ci sono davvero", True,
+          [volte.get("VOCE_CASSA_MAX_SATS"), volte.get("VOCE_CASSA_MAX_CENT")]
+          == [1, 1])
     pagina = open("admin.html", encoding="utf-8").read()
     prova("la pagina: la voce scritta a mano passa da esc(), e la sezione "
           "nasce solo per chi vede i conti", True,
