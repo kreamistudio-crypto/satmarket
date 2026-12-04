@@ -63210,7 +63210,9 @@ async def sollecita_venditore(ordine_id: int, x_tg_init_data: str = Header(""),
         # solo lui puo' fare e da cui discende tutto il resto.
         # Il titolo dell'annuncio NON entra: il punto non sa cosa c'e'
         # nel pacco, ed e' la stessa minimizzazione della busta.
-        await notifica_ordine(a_chi, ordine_id,
+        # Per questo e' `notifica` e NON `notifica_ordine`, che il titolo
+        # lo metterebbe in testa (4 dic 2026, dalla revisione).
+        await notifica(a_chi,
                        f"\U0001f3ea <b>Chi aspetta il pacco dell'ordine "
                        f"#{ordine_id} sta aspettando il codice di "
                        "ritiro.</b>\n"

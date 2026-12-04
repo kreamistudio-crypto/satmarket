@@ -98354,3 +98354,8 @@ DA FARE. Dopo la promozione Andrea manda al bot `/influencer @satosats21 0.5 BIT
 E `collaudo_chat_scambio` (sezione 16, «al battito dopo»): il telefono finto non montava `garanziaBloccataP2P`, che la riga rossa «sats non ancora bloccati» della chat (cantiere prova-tor) chiede per chi compra: il riquadro non nasceva. Ora la monta vera. Rosso prima (127/1), verde dopo (128/0); su main era 128/0.
 
 E `collaudo_swap_auto` (sezione 4): «nessun tasto dell'incasso» contava ogni tasto, e gli avvisi d'ordine ora portano da soli «📦 Apri l'ordine». Ora conta solo l'incasso. Controprova: col tasto dell'incasso forzato su ogni conferma, rossa; col codice vero 53/0.
+## Il sollecito al punto di ritiro senza il titolo dell'oggetto (4 dic 2026, dalla revisione della promozione)
+
+COSA SUCCEDEVA. Il cantiere avvisi-dicono-quale-ordine (9b042ec3) aveva passato anche il sollecito al titolare del punto Barattolo (`sollecita_venditore`, ramo `nostro`) a `notifica_ordine`, che mette il titolo dell'annuncio in testa: il punto avrebbe saputo cosa c'è nel pacco, contro la regola scritta proprio lì sopra.
+
+LA CURA. Quel ramo torna a `notifica` (senza titolo, senza «📦 Apri l'ordine»: il punto apre il suo pacco dalla sua lista). Sentinella in `prove_avvisi_dicono_ordine`; controprova: col `notifica_ordine` rimesso diventa rossa. `collaudo_punti_barattolo` 121/0, `collaudo_busta_diretta` verde.

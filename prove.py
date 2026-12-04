@@ -237046,6 +237046,15 @@ def prove_avvisi_dicono_ordine():
                      "rimuovi_feedback_admin")])
     prova("le funzioni fuori dal censimento esistono ancora (niente nomi morti)",
           [], sorted(n for n in fuori if f"def {n}(" not in src))
+    # IL PUNTO DI RITIRO NON SA COSA C'E' NEL PACCO (4 dic 2026, dalla
+    # revisione della promozione): il sollecito che va al titolare del
+    # punto Barattolo passa da `notifica`, senza titolo in testa
+    _sv = codice(pezzo("sollecita_venditore"))
+    _al_punto = _sv[_sv.index("if nostro:"):_sv.index("return", _sv.index("if nostro:"))]
+    prova("il sollecito al punto di ritiro non porta il titolo dell'oggetto",
+          (True, False),
+          ("await notifica(a_chi," in _al_punto,
+           "notifica_ordine(" in _al_punto))
 
 
 def prove_prova_tor():
