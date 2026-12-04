@@ -33406,7 +33406,11 @@ function cardParteOrdine(o, lato){
     + cardParte(c, primo ? 'a ' + esc(primo)
                          : (vende ? 'al venditore' : "all'acquirente"), {
       link: true, volto: faccia,
-      nota: `<div class="trust-note">💬 <span>${soggetto} non ha contatti pubblici, ma le trattative non sono necessarie: il deposito di garanzia protegge l'affare.${annullataPagata(o) ? '' : ' Per i problemi c\'è la disputa, e interviene un moderatore.'}</span></div>`});
+      nota: `<div class="trust-note">💬 <span>${soggetto} non ha contatti pubblici, ma le trattative non sono necessarie: ${
+        /* a chi paga in euro niente «deposito di garanzia» (4 dic 2026) */
+        vende && o.role === 'buyer' && typeof viaEuroPagatoOrdine === 'function'
+        && (viaEuroScambioDellOrdine(o.id) || viaEuroPagatoOrdine(o.id) || viaEuroCadutoDellOrdine(o.id))
+          ? 'i soldi restano fermi finché non dici che è tutto ok' : 'il deposito di garanzia protegge l\'affare'}.${annullataPagata(o) ? '' : ' Per i problemi c\'è la disputa, e interviene un moderatore.'}</span></div>`});
 }
 
 /* Cambio BTC/EUR (per il "≈ X €" sotto i prezzi): UNA SOLA FONTE, il
@@ -42219,6 +42223,12 @@ function pannelloDaPagare(o){
     const v = viaEuroPassoOrdine(ve);
     return `<div class="payout pag-evidenza" id="ordDaPagare" data-orma="${esc(v.orma)}">${v.html}</div>`;
   }
+  /* LO SCAMBIO E' CADUTO (4 dic 2026): mai «Paga ora» col QR a chi ha
+     scelto gli euro; resta l'annullo dell'ordine, qui sotto */
+  const vc = typeof viaEuroCadutoDellOrdine === 'function' ? viaEuroCadutoDellOrdine(o.id) : null;
+  if (vc)
+    return `<div class="payout pag-evidenza" id="ordDaPagare" data-orma="caduto"><h4>Il pagamento in euro non è partito</h4>
+      <div class="hint da-pagare">Non hai pagato niente. Annulla l'ordine qui sotto e, se vuoi, riprova dall'annuncio.</div></div>`;
   const resta = scadenzaFatturaOrdine(o) - Date.now() / 1000;
   const corpo = (o.fattura && resta > 0)
     ? `<h4>⚡ Manca il tuo pagamento</h4>
@@ -42256,6 +42266,7 @@ function avviaOrologioOrdine(o){
     const ormaBox = (box.dataset && box.dataset.orma) || '';
     if (ve || ormaBox) {
       const v = ve ? viaEuroPassoOrdine(ve) : null;
+      if (!v && ormaBox === 'caduto') return;   /* gia' detto, si resta fermi */
       if (!v || v.orma !== ormaBox) box.outerHTML = pannelloDaPagare(o);
       return;
     }
@@ -45383,7 +45394,7 @@ function aggiornaCifreOrdine(){
   });
   const nota = el('ordineSenzaCambio');
   if (nota) nota.style.display =
-    (valutaVista === 'eur' && !(o.cambioOrdine > 0)) ? '' : 'none';
+    (valutaVista === 'eur' && !(o.cambioOrdine > 0) && !o.vistaInEuro) ? '' : 'none';
 }
 /* L'INCISO DEL CONTO (ago 2026): la spedizione — e la protezione,
    quando c'e' — si dicono ACCANTO alla cifra e non su una riga
@@ -45715,7 +45726,20 @@ function openOrder(id){
      a ordine annullato non si fa piu', e dice solo che non e'
      successo. Il ramo del fatto resta quello di sempre, parola per
      parola. */
-  const passoDeposito = s==='creato' ? {
+  /* PAGATO IN EURO (4 dic 2026, la pagina semplice): a chi compra con
+     $₿aratto la pagina non parla di sats. In corsa i tre passi suoi
+     (`viaEuroPaginaOrdine`); pagato, il deposito si dice in euro */
+  const veOrd = (s==='creato' && o.role==='buyer' && typeof viaEuroScambioDellOrdine==='function')
+    ? viaEuroScambioDellOrdine(o.id) : null;
+  const veCaduto = (s==='creato' && o.role==='buyer' && !veOrd && typeof viaEuroCadutoDellOrdine==='function')
+    ? viaEuroCadutoDellOrdine(o.id) : null;
+  const pagEuro = (o.role==='buyer' && !['creato','annullato'].includes(s)
+                   && typeof viaEuroPagatoOrdine==='function') ? viaEuroPagatoOrdine(o.id) : null;
+  const passoDeposito = pagEuro ? {
+    t: 'Hai pagato ' + esc(String(pagEuro.euro)) + ' € con ' + viaEuroLogo(),
+    d: 'I soldi restano fermi finché non dici che è tutto ok',
+    ora: rigaPagato(o)}
+    : s==='creato' ? {
     t: o.role==='buyer' ? 'Deposita i sats' : 'In attesa del pagamento',
     d: o.role==='buyer' ? 'Paga la fattura: i sats restano custoditi dalla piattaforma'
                         : 'L\'acquirente non ha ancora pagato'}
@@ -45950,12 +45974,14 @@ function openOrder(id){
              ? (o.role==='buyer'
                  ? `Restano ~${oreRestanti} ore per confermare o aprire disputa`
                  : `L'acquirente ha ~${oreRestanti} ore per confermare o aprire disputa`)
-             : (o.role==='buyer'
+             : (pagEuro ? 'I soldi restano fermi finché non confermi'
+               : o.role==='buyer'
                  ? 'I sats restano nel deposito finché non confermi'
                  : 'I sats restano nel deposito finché l\'acquirente non conferma'))
          : (o.role==='buyer'?'Hai verificato che è tutto ok':'L\'acquirente ha verificato che è tutto ok')},
       o.role==='seller'
         ? {t:'Hai incassato i tuoi sats', d:'Affare concluso: i sats sono nel tuo wallet'}
+        : pagEuro ? {t:'Pagamento sbloccato al venditore', d:'Affare concluso, feedback reciproco'}
         : {t:'Sats sbloccati al venditore', d:'Affare concluso, feedback reciproco'},
     ];
     progress = {creato:0, locked:1, shipped:2, delivered:2, confirmed:3, released:4, annullato:-1}[s];
@@ -45968,7 +45994,16 @@ function openOrder(id){
   /* Le frasi di chiusura parlano a CHI legge: il venditore incassa,
      l'acquirente viene rimborsato, gli altri osservano */
   /* al venditore va il netto del giudice unico (vedi nettoVenditore) */
-  const testa = s==='released'  ? {ic:'🔓', b:'Deposito sbloccato',
+  /* in corsa, i tre passi di chi paga in euro al posto dei quattro */
+  const pagEuroVista = (veOrd || veCaduto) ? viaEuroPaginaOrdine(o, veOrd || veCaduto) : null;
+  /* la cifra in euro al posto dei sats: anche il cartello «qui restano i
+     sats» (`aggiornaCifreOrdine`) tace */
+  o.vistaInEuro = !!(veOrd || veCaduto || pagEuro);
+  if (pagEuroVista) { steps = pagEuroVista.steps; progress = pagEuroVista.progress; }
+  const testa = pagEuroVista ? pagEuroVista.testa
+    : (pagEuro && s==='released') ? {ic:'🔓', b:'Pagamento sbloccato',
+      d:'Il pagamento è arrivato al venditore'}
+    : s==='released'  ? {ic:'🔓', b:'Deposito sbloccato',
       d:o.role==='seller' ? `Hai incassato ${cifraOrdine(o, nettoVenditore(o))}`
                           : 'I sats sono stati consegnati al venditore'}
     : s==='refunded'            ? {ic:'↩️', b:'Deposito rimborsato',
@@ -46029,6 +46064,7 @@ function openOrder(id){
       b:o.role==='buyer' ? 'In attesa del tuo pagamento' : 'In attesa del pagamento',
       d:o.role==='buyer' ? 'Quando paghi, i sats entrano nel deposito di garanzia'
                          : 'L\'acquirente non ha ancora pagato: nel deposito non c\'è niente'}
+    : pagEuro                   ? {ic:'🔒', b:'Pagato ✓', d:'I soldi restano fermi finché non dici che è tutto ok'}
     :                             {ic:'🔒', b:'Sats nel deposito di garanzia', d:'I sats sono al sicuro, nessuno può toccarli'};
   el('orderContent').innerHTML = `
     <div class="detail-body">
@@ -46036,7 +46072,10 @@ function openOrder(id){
            cima, come nella pagina dello scambio */''}
       ${chatMercRichiamoHTML(o)}
       <div class="ordine-testa">${fotoOrdine(o, true)}<div class="ord-col">${numeroOrdine(o)}<h2 style="font-size:17px">${esc(o.listing.title)}</h2></div></div>
-      <div class="detail-price" style="font-size:20px">${cifraOrdine(o, o.listing.price)}${incisoConto(o)}</div>
+      <div class="detail-price" style="font-size:20px">${(veOrd || veCaduto || pagEuro)
+        /* chi paga in euro vede la cifra in euro che paga (4 dic 2026) */
+        ? esc(String((veOrd || veCaduto || pagEuro).euro)) + ' €'
+        : cifraOrdine(o, o.listing.price) + incisoConto(o)}</div>
       ${/* SENZA IL CAMBIO DI QUEL GIORNO non si mostra un euro: la
            riga lo dice, e vive nel DOM anche quando tace — a
            mostrarla e nasconderla e' aggiornaCifreOrdine, insieme
@@ -46119,6 +46158,7 @@ function openOrder(id){
         </div>
       </div>
       ${pannelloPagamento(o)}
+      ${pagEuro && ['locked','shipped','delivered'].includes(s) ? `<div class="trust-note">🛟 <span>Se qualcosa va storto non perdi niente: ti rimborsiamo nell'app.</span></div>` : ''}
       ${s==='dispute' && !inPagamento(o) ? `<div class="trust-note" style="background:var(--warn-bg);color:var(--danger)">⚠️ <span>Disputa aperta. Un moderatore guarda l'ordine e il tracciamento e vi scrive su Telegram o Nostr; i sats restano nel deposito di garanzia fino alla decisione.</span></div>`:''}
       ${/* IL BANNER E' DEL PUNTO, E DI NIENT'ALTRO (ago 2026): diceva
             anche «Spedito con X — tracciamento Y», che e' parola per
@@ -90272,7 +90312,7 @@ function renderViaEuroPasso(){
     box.innerHTML = viaEuroPassi(o, 'viaEuroHoPagato()');
     return;
   }
-  if (tit) tit.textContent = nome + ' sta controllando il pagamento';
+  if (tit) tit.textContent = 'Stiamo controllando il pagamento';
   box.innerHTML = '<div class="via-euro-sotto">Puoi chiudere l\'app, ti avvisiamo noi.</div>';
 }
 /* I DUE PASSI (25 nov 2026, scritte approvate da Andrea: chi paga in euro e'
@@ -90281,7 +90321,8 @@ function renderViaEuroPasso(){
    tasto. Con l'annullo chiesto da chi vende, anche «Annulla il pagamento». */
 function viaEuroPasso1(o, nome){
   const a = /^[aeiou]/i.test(String(nome || '')) ? 'ad ' : 'a ';
-  return viaEuroDi(o, '1. Manda ' + String(o.euro) + ' € ' + a + nome + ' con i dati qui sotto');
+  /* (4 dic 2026, Andrea: chi paga in euro non vede chi vende i sats) */
+  return viaEuroDi(o, '1. Manda ' + String(o.euro) + ' € con i dati qui sotto');
 }
 function viaEuroPassi(o, gesto){
   return recapitoCompratoreP2P(o)
@@ -90334,6 +90375,77 @@ function viaEuroScambioDellOrdine(id){
   }
   return null;
 }
+/* l'ordine che QUESTO telefono ha pagato in euro: lo scambio concluso che
+   l'ha saldato, o null (4 dic 2026, la pagina semplice: da li' in poi a
+   chi ha pagato in euro non si parla di sats) */
+function viaEuroPagatoOrdine(id){
+  const n = Number(id) || 0;
+  if (!(n > 0)) return null;
+  const tutti = ordiniP2P();
+  for (const k in tutti) {
+    const p = tutti[k];
+    if (p && p.viaEuro && p.lato === 'compro' && Number(p.viaEuro.ordine) === n
+        && (p.stato === 'concluso' || p.stato === 'rilasciato')) return p;
+  }
+  return null;
+}
+/* lo scambio che doveva saldare l'ordine `id` ed e' caduto (annullato,
+   rifiutato, scaduto) senza che nessuno pagasse: la pagina lo dice, e non
+   torna mai alla fattura Lightning (4 dic 2026, Andrea dalla prova: Sam ha
+   annullato e l'ordine mostrava «Paga ora» col QR). null se c'e' uno
+   scambio vivo o pagato. */
+function viaEuroCadutoDellOrdine(id){
+  const n = Number(id) || 0;
+  if (!(n > 0) || viaEuroScambioDellOrdine(n)) return null;
+  const tutti = ordiniP2P();
+  let caduto = null;
+  for (const k in tutti) {
+    const p = tutti[k];
+    if (!p || !p.viaEuro || p.lato !== 'compro' || Number(p.viaEuro.ordine) !== n) continue;
+    if (p.stato === 'concluso' || p.stato === 'rilasciato') return null;
+    caduto = p;
+  }
+  return caduto;
+}
+/* LA PAGINA SEMPLICE DI CHI PAGA IN EURO (4 dic 2026, bozza A scelta da
+   Andrea: «chi paga con sbaratto non sa che cosa sono i sats», «tutto
+   avviene dietro le quinte»). Tre passi — ti prepariamo il pagamento,
+   mandi gli euro, il venditore ti consegna — e sotto il riquadro del passo
+   di adesso. Mai sats, garanzia, deposito, ne' il nome di chi vende i sats.
+   PURA: {steps, progress, testa} dallo scambio in corsa. */
+function viaEuroPaginaOrdine(o, p){
+  const caduto = ['attesa', 'paga', 'controllo'].indexOf(viaEuroPasso(p)) < 0
+    && p.stato !== 'concluso' && p.stato !== 'rilasciato';
+  const passo = caduto ? 'attesa' : viaEuroPasso(p);
+  const euro = String(p.euro);
+  const metodo = VIA_EURO_NOMI[p.metodoScelto] || p.metodoScelto || '';
+  /* chi vende l'OGGETTO si nomina (bozza A: «Alan ti consegna»); chi vende
+     i sats mai */
+  const chi = o.voltoVenditore && o.voltoVenditore.nome ? String(o.voltoVenditore.nome).split(' ')[0] : '';
+  const consegna = o.consegnaScelta === 'digitale' ? 'Il codice arriva qui'
+    : o.consegnaScelta === 'ritiro' ? 'Vi incontrate e l\'oggetto passa di mano'
+    : o.consegnaScelta === 'servizio' ? 'Fissate insieme giorno e ora'
+    : 'Ti spedisce il pacco';
+  /* 'fine': gli euro sono arrivati e l'ordine sta per dirsi pagato */
+  const progress = caduto ? -1 : passo === 'attesa' ? 0 : passo === 'fine' ? 2 : 1;
+  const steps = [
+    progress > 0 ? {t: 'Pagamento pronto', d: ''}
+             : {t: 'Ti prepariamo il pagamento', d: 'Di solito pochi minuti'},
+    passo === 'fine' ? {t: 'Hai mandato ' + esc(euro) + ' €', d: ''} :
+    {t: 'Mandi ' + esc(euro) + ' €' + (metodo ? ' con ' + esc(metodo.toLowerCase()) : ''),
+     d: passo === 'attesa' ? 'Ti diamo noi i dati'
+      : passo === 'controllo' ? 'Fatto: stiamo controllando il pagamento'
+      : 'Tocca a te: i dati sono qui sotto'},
+    {t: (chi ? esc(chi) : 'Il venditore') + ' ti consegna', d: consegna}];
+  if (caduto) return {steps, progress, testa: {ic: '💶',
+    b: 'Il pagamento in euro non è partito', d: 'Non hai pagato niente'}};
+  const testa = {ic: '💶', b: 'Paghi ' + esc(euro) + ' € con ' + viaEuroLogo(),
+    d: passo === 'attesa' ? 'Stiamo preparando il pagamento'
+     : passo === 'controllo' ? 'Stiamo controllando il pagamento'
+     : passo === 'fine' ? 'Pagato ✓'
+     : 'Tocca a te: manda gli euro'};
+  return {steps, progress, testa};
+}
 /* I PASSI DELLO SCAMBIO DENTRO LA PAGINA DELL'ORDINE (25 nov 2026, Andrea:
    «dovrebbe mostrarmi l'attesa della controparte che blocca i satoshi e
    poi dove dover pagare in euro e il bottone»): le stesse scritte del
@@ -90343,13 +90455,18 @@ function viaEuroPassoOrdine(p){
   const passo = viaEuroPasso(p);
   const orma = passo + ':' + p.stato + ':' + (recapitoEuroArrivatoP2P(p) ? 1 : 0);
   const nome = nomeControparteP2P(p, 'chi vende i sats');
+  /* (4 dic 2026, la pagina semplice, bozza A) «Ordine preso» non spiegava
+     niente: il riquadro dice cosa succede e quanto ci vuole */
   if (passo === 'attesa')
-    return {orma, html: '<div class="via-euro-attesa">Ordine preso</div>'};
+    return {orma, html: '<h4>Stiamo preparando il pagamento</h4>'
+      + '<div class="hint da-pagare">Fra poco ti diciamo dove mandare i ' + esc(String(p.euro))
+      + ' €. Puoi chiudere l\'app: ti avvisiamo noi.</div>'
+      + '<div class="hint">⏱ Di solito ci vogliono pochi minuti, al massimo 3 ore. Se non si parte, l\'ordine si annulla e non hai pagato niente.</div>'};
   if (passo === 'paga')
     return {orma, html: '<h4>' + esc(viaEuroPasso1(p, nome)) + '</h4>'
       + viaEuroPassi(p, 'viaEuroSeguo=\'' + esc(p.id) + '\';viaEuroHoPagato()')};
   if (passo === 'controllo')
-    return {orma, html: '<h4>' + esc(nome + ' sta controllando il pagamento') + '</h4>'
+    return {orma, html: '<h4>Stiamo controllando il pagamento</h4>'
       + '<div class="via-euro-sotto">Puoi chiudere l\'app, ti avvisiamo noi.</div>'};
   return {orma, html: '<button class="btn ghost" onclick="verificaDaOrdine(this)">🔄 Ho pagato — verifica</button>'};
 }
@@ -90528,7 +90645,7 @@ function renderViaEuroPassoOc(){
       + esc(viaEuroDi(o, 'Ho inviato gli euro')) + '</button>';
     return;
   }
-  if (tit) tit.textContent = nome + ' sta controllando il pagamento';
+  if (tit) tit.textContent = 'Stiamo controllando il pagamento';
   box.innerHTML = '<div class="via-euro-sotto">Puoi chiudere l\'app, ti avvisiamo noi.</div>';
 }
 /* ============ CHIEDERE A CHI VENDE A CIFRA FISSA (24 nov 2026, cantiere

@@ -14781,7 +14781,8 @@ def prove_dettaglio_ordine():
     #  quello che si sorveglia qui resta lo stesso — l'inciso attaccato
     #  alla cifra, dentro la sua riga, e non una riga a se')
     prova("l'inciso sta ACCANTO alla cifra, dentro la riga del prezzo",
-          True, '${cifraOrdine(o, o.listing.price)}${incisoConto(o)}</div>'
+          # (4 dic 2026) chi paga in euro vede la cifra in euro, gli altri come prima
+          True, ': cifraOrdine(o, o.listing.price) + incisoConto(o)}</div>'
           in det)
     prova("...e non e' rimasta una riga a se' col «di cui»", 1,
           det.count("di cui ") + ic.count("di cui "))
@@ -20290,7 +20291,7 @@ def prove_spedisci_entro():
     # vero, il ramo di sempre, quattro casi
     oo = mini[mini.index("function openOrder(id){"):]
     oo = oo[:oo.index("\n}\n")]
-    blocco = oo[oo.index("  const passoDeposito = s==='creato'"):
+    blocco = oo[oo.index("  /* PAGATO IN EURO (4 dic 2026, la pagina semplice)"):
                 oo.index("  /* Le frasi di chiusura parlano a CHI legge")]
     js = ("const esc = x => String(x);\n"
           "const codiceTracking = (o, s) => o.tracking;\n"
@@ -68395,7 +68396,7 @@ def prove_libro_subito():
           "p2pLibro = Object.assign({}, p2pLibro, {ordini:" in pezzo_js(mini, "function arrivaLibroP2P(ev){", "\n}\n"))
     prova("i gesti che parlano col coordinatore aspettano il libro vero", [True, True, True],
           ["aspettaLibroVeroP2P(el('p2pDettVai'))" in pezzo_js(mini, "function confermaDettaglioP2P(){", "\n}\n"),
-           "!(await aspettaLibroVeroP2P(null))" in pezzo_js(mini, "async function eseguiPresaP2P(id, scelto, metodo){", "\n}\n"),
+           "!(await aspettaLibroVeroP2P(null))" in pezzo_js(mini, "async function eseguiPresaP2P(id, scelto, metodo, opz){", "\n}\n"),
            "await aspettaLibroVeroP2P(el('p2pNuovoInvia'), true);" in pezzo_js(mini, "async function inviaNuovoOrdineP2P(confermato){", "\n}\n")])
     # EMENDATE (26 set 2026, «IL TUTORIAL SU PAGINA SFOCATA», richiesta di
     # Andrea): il fondo pieno e lo svelamento dall'alto sono usciti; dietro
@@ -69524,7 +69525,7 @@ def prove_ritocchi_prova_alan():
            "return ordineTuoP2P(id, o);" in fn("function mioInVetrinaP2P(id, o){"),
            "!mio(o.id, o))" in fn("function ordiniVetrinaP2P(libro, adesso, mio){"),
            "if (ordineTuoP2P(id)) { toast('È il tuo ordine: non puoi prenderlo'); return; }"
-           in fn("async function eseguiPresaP2P(id, scelto, metodo){"),
+           in fn("async function eseguiPresaP2P(id, scelto, metodo, opz){"),
            "const tuo = ordineTuoP2P(riga.id, riga);" in fn("function renderDettaglioP2P(){")])
     prova("...e la fotografia del libro porta anche lei i miei secondo il server",
           True, "if (d && Array.isArray(d.miei)) p2pVetrinaMiei = new Set(d.miei.map(String));"
@@ -73344,7 +73345,7 @@ def prove_p2p_libro():
     # confronta con min/max (`get_fiat_amount_requested`): fuori fascia
     # risponde `OutOfRangeSatsAmount`. Su un ordine normale non si
     # manda affatto — la cifra la mette lui dal libro.
-    _ep = pezzo_js(mini, "async function eseguiPresaP2P(id, scelto, metodo){",
+    _ep = pezzo_js(mini, "async function eseguiPresaP2P(id, scelto, metodo, opz){",
                    "\n}\n")
     # (10 ott 2026, cauzione-metodo-scelto) il metodo scelto viaggia nel
     # take come `Payload::Order`, con la cifra dell'intervallo dentro
@@ -75326,7 +75327,7 @@ console.log(JSON.stringify(out));
           < mini.index("pianificaAutoRecapito(nuovo.id);"))
     prova("la scelta si scrive sulla riga al momento della presa", True,
           "const met = (riga.metodi || []).indexOf(metodo) >= 0 ? metodo : '';"
-          in pezzo_js(mini, "async function eseguiPresaP2P(id, scelto, metodo){",
+          in pezzo_js(mini, "async function eseguiPresaP2P(id, scelto, metodo, opz){",
                       "\n}\n"))
     # E COL METODO DECISO IL FOGLIO DEI RECAPITI NON OFFRE PIU' PILLOLE:
     # non c'e' niente da scegliere, e offrirlo lo stesso vorrebbe dire
@@ -98805,7 +98806,7 @@ console.log(JSON.stringify(out));
           ["buono", "storto", "storto", "buono", "buono"], r["foglio"])
 
     # il cablaggio: la presa scrive la riga, il dettaglio chiede i dati
-    _es = pezzo_js(mini, "async function eseguiPresaP2P(id, scelto, metodo){", "\n}\n")
+    _es = pezzo_js(mini, "async function eseguiPresaP2P(id, scelto, metodo, opz){", "\n}\n")
     prova("la presa scrive il PayCode sulla riga, solo su un Barattozon in compra, "
           "dai dati di QUEST'ordine", True,
           "ord.tabacchino = tab;" in _es and "bzInCompraP2P(riga)" in _es
@@ -125124,7 +125125,7 @@ console.log(JSON.stringify(casi));
               [r.get("vetrina_porta"), r.get("demo_porta")])
 
     # ---- 7. LE PORTE DEL CLIENT: sentinelle sul posto ------------------
-    presa = pezzo_js(mini, "async function eseguiPresaP2P(id, scelto, metodo){", "\n}\n")
+    presa = pezzo_js(mini, "async function eseguiPresaP2P(id, scelto, metodo, opz){", "\n}\n")
     prova("la cintura della presa: PRIMA del libro vero, con la frase",
           True, "if (typeof preseChiuseP2P === 'function' && preseChiuseP2P()) { toast(P2P_PRESE_DOMANI); return; }" in presa
           and presa.index("preseChiuseP2P()") < presa.index("aspettaLibroVeroP2P(null)"))
@@ -150518,7 +150519,7 @@ def prove_schermo_segue_mostro():
           "if (giroCadutoP2P(gia)) archiviaGiroCadutoP2P(id);\n  else if (gia) {\n"
           "    if (gia.mio) toast('È il tuo ordine');\n    apriOrdineP2P(id);\n"
           "    return;\n  }" in pr)
-    es = nudo(fn("async function eseguiPresaP2P(id, scelto, metodo){"))
+    es = nudo(fn("async function eseguiPresaP2P(id, scelto, metodo, opz){"))
     prova("...e la cintura della presa fa lo stesso, PRIMA della guardia «e' tuo»", True,
           0 < es.find("if (giroCadutoP2P(ordiniP2P()[id])) archiviaGiroCadutoP2P(id);")
           < es.find("toast('È il tuo ordine: non puoi prenderlo');"))
@@ -159187,7 +159188,7 @@ def prove_spunta_rimborso():
     if not node:
         salta("lo stepper del rimborso, eseguito", "node non c'e'")
         return
-    blocco = oo[oo.index("  const passoDeposito = s==='creato'"):
+    blocco = oo[oo.index("  /* PAGATO IN EURO (4 dic 2026, la pagina semplice)"):
                 oo.index("  /* Le frasi di chiusura parlano a CHI legge")]
     js = ("const esc = x => String(x);\n"
           "const codiceTracking = (o, s) => o.tracking;\n"
@@ -173442,7 +173443,7 @@ console.log(JSON.stringify(out));
     # vede lo scarto, la ripubblica rifa' l'ordine in moneta e il «Riprova»
     # senza cambio si ferma
     ev = _fn_js(mini, "function ordineDaEvento(ev, adesso){")
-    ep = _fn_js(mini, "async function eseguiPresaP2P(id, scelto, metodo){")
+    ep = _fn_js(mini, "async function eseguiPresaP2P(id, scelto, metodo, opz){")
     cd = _fn_js(mini, "function confermaDettaglioP2P(){")
     ps = _fn_js(mini, "async function pubblicaDaSoloP2P(o, cambia){")
     rp = _fn_js(mini, "async function riprovaPubblicazioneP2P(){")
@@ -189487,7 +189488,7 @@ console.log(JSON.stringify(c));
     # --- 4) LE SENTINELLE DEL CLIENT ----------------------------------------
     def fn(firma):
         return pezzo_js(m, firma, "\n}\n") + "\n}"
-    es = re.sub(r"/\*[\s\S]*?\*/", "", fn("async function eseguiPresaP2P(id, scelto, metodo){"))
+    es = re.sub(r"/\*[\s\S]*?\*/", "", fn("async function eseguiPresaP2P(id, scelto, metodo, opz){"))
     prova("la cintura della presa chiede al server PRIMA di bruciare una chiave e di scrivere al coordinatore",
           True, 0 < es.index("const veto = await vetoPresaServerP2P(id);")
           < es.index("await assicuraMazzo();") < es.index("messaggioMostro(ord.lato === 'compro' ? 'take-sell' : 'take-buy'"))
@@ -190759,7 +190760,7 @@ def prove_tor_chiavi_scambio():
           ["wss://relay.damus.io", "wss://nos.lol", "wss://relay.barattolo.store"], g["_relay_copia_p2p"]())
 
     # --- 3) LA RETE DI SICUREZZA ----------------------------------------
-    presa = nudo(fn("async function eseguiPresaP2P(id, scelto, metodo){"))
+    presa = nudo(fn("async function eseguiPresaP2P(id, scelto, metodo, opz){"))
     prova("la porta sta dopo il mazzo e PRIMA della chiave bruciata e della riga scritta", True,
           0 < presa.find("const mz = await assicuraMazzo();")
           < presa.find("if (!(await garantisciCopiaProfiloP2P(mz))) {")
@@ -199386,7 +199387,7 @@ def prove_annullata_pagata():
         salta("il lato client della fattura annullata in node",
               "node non c'e'")
         return
-    blocco = oo[oo.index("  const passoDeposito = s==='creato'"):
+    blocco = oo[oo.index("  /* PAGATO IN EURO (4 dic 2026, la pagina semplice)"):
                 oo.index("  /* Le frasi di chiusura parlano a CHI legge")]
 
     def fn(firma):
@@ -222776,9 +222777,10 @@ def prove_non_hai_sats():
           "controllo, la verifica), e niente annullo dell'ordine a meta'", True,
           "viaEuroScambioDellOrdine(o.id)" in pdp
           and "const v = viaEuroPassoOrdine(ve);" in pdp
-          and "'<div class=\"via-euro-attesa\">Ordine preso</div>'" in pvo
+          # (4 dic 2026, la pagina semplice) l'attesa dice cosa succede
+          and "'<h4>Stiamo preparando il pagamento</h4>'" in pvo
           and "viaEuroPassi(p, 'viaEuroSeguo=" in pvo and "viaEuroPasso1(p, nome)" in pvo
-          and "sta controllando il pagamento" in pvo and "verificaDaOrdine(this)" in pvo
+          and "'<h4>Stiamo controllando il pagamento</h4>'" in pvo and "verificaDaOrdine(this)" in pvo
           and "viaEuroScambioDellOrdine(o.id) ? ''" in mini
           and "if (!v || v.orma !== ormaBox) box.outerHTML = pannelloDaPagare(o);" in mini)
     prog0 = (_fn_js(mini, "function viaEuroScambioDellOrdine(id){") + r"""
@@ -222977,11 +222979,12 @@ console.log(JSON.stringify(r));
 
     # --- i passi dopo «Continua» (secondo giro) ------------------------------
     rp = _fn_js(mini, "function renderViaEuroPasso(){")
-    prova("le scritte approvate: «Ordine preso» (26 nov 2026), «Manda N € a "
-          "…», «Ho inviato gli euro», «… sta controllando il pagamento», «Puoi chiudere "
+    prova("le scritte approvate: «Ordine preso» (26 nov 2026), «Manda N € con i "
+          "dati qui sotto», «Ho inviato gli euro», «Stiamo controllando il pagamento» "
+          "(4 dic 2026: senza il nome di chi vende i sats), «Puoi chiudere "
           "l'app, ti avvisiamo noi.»", True,
           "'<div class=\"via-euro-attesa\">Ordine preso</div>'" in rp and "viaEuroPasso1(o, nome)" in rp
-          and "viaEuroPassi(o, 'viaEuroHoPagato()')" in rp and "' sta controllando il pagamento'" in rp
+          and "viaEuroPassi(o, 'viaEuroHoPagato()')" in rp and "'Stiamo controllando il pagamento'" in rp
           and "Puoi chiudere l\\'app, ti avvisiamo noi." in rp)
     prova("...il recapito e il tempo sono quelli della pagina di sempre, e "
           "«Ho pagato» e' il suo gesto", True,
@@ -223203,7 +223206,7 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
     prova("i due passi approvati, e «Annulla il pagamento» solo con l'annullo "
           "chiesto da chi vende, che manda il `cancel` senza la pagina dello "
           "scambio", True,
-          "'1. Manda ' + String(o.euro) + ' € ' + a + nome + ' con i dati qui sotto'"
+          "'1. Manda ' + String(o.euro) + ' € con i dati qui sotto'"
           in _fn_js(mini, "function viaEuroPasso1(o, nome){")
           and "2. Poi torna qui e tocca «Ho inviato gli euro»: se non lo tocchi in "
           "tempo, l\\'acquisto salta e rischi di perdere gli euro che hai mandato." in pas
@@ -223963,6 +223966,62 @@ console.log(JSON.stringify(casi));
           in _fn_js(mini, "async function viaEuroContinua(){"),
           pres.count("if (!dietro) apriOrdineP2P(id);"),
           len(re.findall(r"(?<!!dietro\) )(?<!else if \(!dietro\) )apriOrdineP2P\(id\);", pres)) - 1])
+    # (4 dic 2026, bozza A di Andrea) LA PAGINA SEMPLICE di chi paga in euro:
+    # tre passi, e in nessuna parola sats, garanzia, deposito o il nome di
+    # chi vende i sats (Sam)
+    banco = ("const esc = x => String(x);\nconst VIA_EURO_NOMI = {'SEPA Instant': 'Bonifico istantaneo'};\n"
+             + _fn_js(mini, "function viaEuroLogo(){") + "\n"
+             + "let passoFinto = 'attesa';\nfunction viaEuroPasso(p){ return passoFinto; }\n"
+             + "function recapitoEuroArrivatoP2P(p){ return passoFinto === 'paga'; }\n"
+             + "function nomeControparteP2P(p, x){ return 'Sam'; }\n"
+             + "function viaEuroPasso1(p, n){ return '1. Manda 12 € con i dati qui sotto'; }\n"
+             + "function viaEuroPassi(p, g){ return '[passi]'; }\n"
+             + _fn_js(mini, "function viaEuroPaginaOrdine(o, p){") + "\n"
+             + _fn_js(mini, "function viaEuroPassoOrdine(p){") + "\n"
+             + "const fuori = {};\n"
+             + "for (const passo of ['attesa', 'paga', 'controllo', 'fine', 'caduto']) {\n"
+             + "  passoFinto = passo === 'caduto' ? 'fine' : passo;\n"
+             + "  const p = {id: 'x', stato: passo === 'fine' ? 'concluso' : passo === 'caduto' ? 'annullato' : 'attivo',\n"
+             + "             euro: 12, metodoScelto: 'SEPA Instant'};\n"
+             + "  const v = viaEuroPaginaOrdine({consegnaScelta: 'digitale'}, p);\n"
+             + "  fuori[passo] = {progress: v.progress, n: v.steps.length,\n"
+             + "    testo: JSON.stringify(v) + (passo === 'fine' || passo === 'caduto' ? '' : viaEuroPassoOrdine(p).html)};\n"
+             + "}\nconsole.log(JSON.stringify(fuori));\n")
+    r = _node_banco(banco)
+    if r is None:
+        salta("la pagina semplice di chi paga in euro", "node non c'e'")
+    else:
+        prova("la pagina semplice: tre passi, e il pallino su aspetta / manda / "
+              "manda / consegna; lo scambio caduto spegne tutto", [[3, 0], [3, 1], [3, 1], [3, 2], [3, -1]],
+              [[r.get(k, {}).get("n"), r.get(k, {}).get("progress")]
+               for k in ("attesa", "paga", "controllo", "fine", "caduto")])
+        prova("...e in nessun passo le parole sats, garanzia, deposito, ne' il "
+              "nome di chi vende i sats", [],
+              [k + ":" + w for k in ("attesa", "paga", "controllo", "fine", "caduto")
+               for w in ("sats", "garanzia", "deposito", "Sam")
+               if w in r.get(k, {}).get("testo", "sats")])
+        prova("...l'attesa dice cosa succede e quanto ci vuole, il secondo passo "
+              "nomina il metodo", [True, True],
+              ["Fra poco ti diciamo dove mandare i 12 €" in r["attesa"]["testo"]
+               and "al massimo 3 ore" in r["attesa"]["testo"],
+               "Mandi 12 € con bonifico istantaneo" in r["paga"]["testo"]])
+        prova("...lo scambio caduto lo dice: «Il pagamento in euro non è partito»",
+              True, "Il pagamento in euro non è partito" in r["caduto"]["testo"]
+              and "Non hai pagato niente" in r["caduto"]["testo"])
+    oo = _fn_js(mini, "function openOrder(id){")
+    prova("la pagina dell'ordine usa i tre passi in corsa e, pagato, dice gli "
+          "euro al posto dei sats", True,
+          "const pagEuroVista = (veOrd || veCaduto) ? viaEuroPaginaOrdine(o, veOrd || veCaduto) : null;" in oo
+          and "if (pagEuroVista) { steps = pagEuroVista.steps; progress = pagEuroVista.progress; }" in oo
+          and "t: 'Hai pagato ' + esc(String(pagEuro.euro)) + ' € con ' + viaEuroLogo()," in oo
+          and "pagEuro ? {t:'Pagamento sbloccato al venditore'" in oo
+          and "pagEuro                   ? {ic:'🔒', b:'Pagato ✓'" in oo)
+    pdp2 = _fn_js(mini, "function pannelloDaPagare(o){")
+    prova("lo scambio caduto: mai «Paga ora» col QR, resta l'annullo dell'ordine "
+          "(4 dic 2026, Sam aveva annullato)", True,
+          pdp2.index("const vc = typeof viaEuroCadutoDellOrdine") < pdp2.index("pagaOraOrdine()")
+          and "if (vc)\n    return `<div class=\"payout pag-evidenza\" id=\"ordDaPagare\" data-orma=\"caduto\">" in pdp2
+          and "if (!v && ormaBox === 'caduto') return;" in mini)
 
 
 def prove_non_hai_sats_onchain():
@@ -224190,7 +224249,7 @@ console.log(JSON.stringify(r));
           ["'<div class=\"via-euro-attesa\">Ordine preso</div>'" in rp,
            "viaEuroPasso1(o, nome)" in rp,
            "2. Poi torna qui e tocca «Ho inviato gli euro»: se non lo tocchi in tempo, l\\'acquisto salta e rischi di perdere gli euro che hai mandato." in rp,
-           "' sta controllando il pagamento'" in rp])
+           "'Stiamo controllando il pagamento'" in rp])
     giu = pezzo("_onchain_psbt_giudica")
     prova("il rilascio dell'ordine pagato da «Non hai sats?» non aspetta il wallet "
           "di chi compra: senza resto, il versato in piu' va alla rete (come la "
@@ -234826,7 +234885,7 @@ const out = {};
           ["p2pDettOnchain = '';" in fn("function apriDettaglioP2P(id){"),
            "p2pDettOnchain = p2pDettOnchain === p2pDettOrdine ? '' : p2pDettOrdine;\n  renderDettaglioP2P();"
            in fn("function riceviOnchainP2P(){")])
-    presa = nudo(fn("async function eseguiPresaP2P(id, scelto, metodo){"))
+    presa = nudo(fn("async function eseguiPresaP2P(id, scelto, metodo, opz){"))
     prova("...alla presa va sulla riga (solo a chi compra), PRIMA che la riga si scriva", True,
           0 < presa.find("if (p2pDettOnchain === id && ord.lato === 'compro') ord.riceviOc = true;")
           < presa.find("scriviOrdineP2P(ord);"))

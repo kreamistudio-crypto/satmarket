@@ -1264,3 +1264,9 @@ frase: Il prezzo «1 BTC adesso» in cima al libro P2P ha un vestito nuovo, da f
 dove: P2P → il libro ordini, in cima.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · sbaratto-pagina-semplice
+frase: Chi paga un oggetto in euro con $₿aratto ha una pagina dell'ordine tutta sua, in tre passi: ti prepariamo il pagamento, mandi gli euro coi dati che ti diamo, il venditore ti consegna. Niente sats, niente scambio P2P da capire: tutto avviene dietro le quinte.
+dove: Ordini → l'ordine pagato con $₿aratto.
+leva: VIA_EURO_SOLO_ADMIN (lo Sbaratto è ancora dei moderatori)
+pubblico: no
