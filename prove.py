@@ -62134,7 +62134,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     P2P_BLOCCO_AUTO_SOLO_ADMIN
     SALVADANAIO_TETTO_EURO SALVADANAIO_SCONTO_PERCENTO
     SALVADANAIO_RITIRI_AL_GIORNO
-    P2P_FAI_OFFERTA_SOLO_ADMIN
+    P2P_FAI_OFFERTA_SOLO_ADMIN P2P_POSTA_SOLO_ADMIN
     P2P_RESTO_INTERVALLO_SOLO_ADMIN P2P_SCONTO_FEDELTA_PERCENTO
     P2P_USDT_SOLO_ADMIN POST_AUTOMATICI POST_CANALI_RICH POST_MAX_ORA
     PROFILO_MIO_GIORNI PROMEMORIA_BUSTA_GIORNI PROMEMORIA_CONFERMA_GIORNI
@@ -80287,7 +80287,7 @@ def prove_tasto_barattozon():
                                            "P2P_TABACCHINO", "P2P_TABACCHINO_PM")) + "\n"
              + _stato + "\n"
              + "".join(_una(f) for f in (
-                 "function metodiPubblicabiliP2P(lato){",
+                 "function metodiPubblicabiliP2P(lato, onchain){",
                  "function payCodeP2P(testo){", "function giudizioPayCodeP2P(testo){",
                  "function passoTabacchinoP2P(v){",
                  # (7 ott 2026) il passo 2 e 3 dal giudizio della spia
@@ -87475,7 +87475,7 @@ def prove_p2p_pubblica():
         + "\n" + _intera("function vesteMetodoP2P(m){")
         + "\n" + mini[mini.index("const P2P_VESTE_METODI = {"):
                        mini.index("\n};", mini.index("const P2P_VESTE_METODI = {")) + 3]
-        + "\n" + _intera("function metodiPubblicabiliP2P(lato){")
+        + "\n" + _intera("function metodiPubblicabiliP2P(lato, onchain){")
         # il percorso Barattozon (23 set 2026): PayCode, vita nel libro,
         # premio da −20 a +20 A NUMERI INTERI (24 set), e il passo
         + "\n" + _intera("function payCodeP2P(testo){")
@@ -99357,7 +99357,7 @@ def prove_barattozon_in_compra():
             "function scadenzaPayCodeDaLibroP2P(scadeLibro, nato){",
             "function scadenzaTabacchinoOrdineP2P(o){",
             "function formaRecapito(metodo){",
-            "function metodiPubblicabiliP2P(lato){",
+            "function metodiPubblicabiliP2P(lato, onchain){",
             "function valeNuovoOrdineP2P(v){",
             "function ordineDaCampiP2P(v, lato){",
             "function importoDopoMetodoP2P(v, prima, dopo, lato){",
@@ -101086,7 +101086,7 @@ def prove_pubblica_metodo_prima():
         "function percorsoTabacchinoP2P(val){", "function rigaVivaTabP2P(){",
         "function aggiornaPercorsoTabP2P(){", "function tabacchinoP2P(metodi){",
         "function metodoBaseP2P(m){", "function vesteMetodoP2P(m){",
-        "function marchioMetodoP2P(m, conTesto){", "function metodiPubblicabiliP2P(lato){",
+        "function marchioMetodoP2P(m, conTesto){", "function metodiPubblicabiliP2P(lato, onchain){",
         "function sezioneNuovoP2P(o){", "function maxEuroP2P(){",
         "function maxSatsTestoP2P(){", "function maxTestoP2P(){",
         "function rigaTettoFeeP2P(){", "function articoloPercentoP2P(testo){",
@@ -170360,7 +170360,7 @@ def prove_eth_xmr():
           + _fn_js(mini, "function coinInviatiDaChatP2P(testo){")
           + _fn_js(mini, "function tesseraValutaP2P(cod, metodi){")
           + _fn_js(mini, "function iconaMetodiP2P(metodi){")
-          + _fn_js(mini, "function metodiPubblicabiliP2P(lato){")
+          + _fn_js(mini, "function metodiPubblicabiliP2P(lato, onchain){")
           + _fn_js(mini, "function metodiOnchainP2P(lato){")
           + "const metodoSceltoP2P = o => (o.metodi || []).indexOf(o.metodoScelto) >= 0 ? o.metodoScelto : '';\n"
           + "const valutaFoglioP2P = () => 'EUR';\n"
@@ -170638,7 +170638,7 @@ def prove_usde():
           + _fn_js(mini, "function testoCoinInviatiP2P(r, txid, chiave, indirizzo){")
           + _fn_js(mini, "function coinInviatiDaChatP2P(testo){")
           + _fn_js(mini, "function tesseraValutaP2P(cod, metodi){")
-          + _fn_js(mini, "function metodiPubblicabiliP2P(lato){")
+          + _fn_js(mini, "function metodiPubblicabiliP2P(lato, onchain){")
           + _fn_js(mini, "function metodiOnchainP2P(lato){")
           + "const metodoSceltoP2P = o => (o.metodi || []).indexOf(o.metodoScelto) >= 0 ? o.metodoScelto : '';\n"
           + "const valutaFoglioP2P = () => 'EUR';\n"
@@ -171594,7 +171594,7 @@ def prove_contante_per_posta():
                + _fn_js(mini, "function postaAttivaP2P(){")
                + _fn_js(mini, "function metodiOffertiP2P(lista, attiva){")
                + _fn_js(mini, "function metodiValutaP2P(cod){")
-               + _fn_js(mini, "function metodiPubblicabiliP2P(lato){")
+               + _fn_js(mini, "function metodiPubblicabiliP2P(lato, onchain){")
                + "const giro = () => [metodiPubblicabiliP2P('vendo').indexOf(P2P_POSTA) >= 0, metodiValutaP2P('EUR').indexOf(P2P_POSTA) >= 0,"
                + " metodiValutaP2P('CHF').indexOf(P2P_POSTA) >= 0, metodiValutaP2P('EUR').length];\n"
                + "const spenta = giro(); LEVA = true; const accesa = giro();\n"
@@ -171603,8 +171603,10 @@ def prove_contante_per_posta():
     if ol is None:
         salta("la leva del contante per posta, sul banco", "node non c'e'")
     else:
-        prova("a leva spenta la voce non si offre (foglio, filtro, franchi) e restano otto; accesa torna, nove",
-              [[False, False, False, 8], [True, True, True, 9], ["SEPA", "Contanti"]],
+        # (4 dic 2026, posta-onchain) accesa, il foglio LIGHTNING non la offre
+        # mai: si pubblica solo on-chain (vedi `prove_posta_onchain`)
+        prova("a leva spenta la voce non si offre (foglio, filtro, franchi) e restano otto; accesa torna nel filtro, nove, e mai nel foglio Lightning",
+              [[False, False, False, 8], [False, True, True, 9], ["SEPA", "Contanti"]],
               [(ol or {}).get("spenta"), (ol or {}).get("accesa"), (ol or {}).get("altri")])
     rinfo = _fn_js(mini, "function renderP2PInfo(){")
     prova("Info P2P: l'elenco dei metodi passa dal filtro della leva e la sezione si nasconde a leva spenta",
@@ -171613,6 +171615,154 @@ def prove_contante_per_posta():
            "sezPosta.hidden = !postaAttivaP2P();" in rinfo,
            '<div id="p2pInfoPosta" hidden>\n      <h3 id="p2pinfo-posta">' in mini,
            mini.index('<div id="p2pInfoPosta" hidden>') < mini.index("</div>", mini.index('<h3 id="p2pinfo-posta">'))))
+
+
+def prove_posta_onchain():
+    """IL CONTANTE PER POSTA SOLO ON-CHAIN E SOLO AI MODERATORI (4 dic 2026,
+    cantiere posta-onchain; Andrea sulla scheda: «Cura prima, poi prova»,
+    e poi: «se vogliono spedire i contanti devono farlo così», col
+    servizio di Poste per denaro e valori). Su Lightning la garanzia dura
+    circa quattro giorni e una busta in ritardo la perderebbe: la voce si
+    pubblica e si prende solo nel 2-di-3, dove i sats non scadono. La
+    porticina `P2P_POSTA_SOLO_ADMIN` (chiusa di serie) la da' solo ai
+    moderatori. Nel 2-di-3 la busta ha i suoi tempi (48 ore per spedire,
+    sette giorni di viaggio), la cauzione obbligatoria e niente solleciti
+    a liberare. Le controprove tolgono un pezzo e guardano la riga
+    diventare rossa."""
+    print("\n✉️ Il contante per posta: solo on-chain, solo ai moderatori")
+    src = _SORGENTE
+    esempio = open("config_esempio.py", encoding="utf-8").read()
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+
+    # --- 1) la porticina dei moderatori ---
+    prova("la porticina nasce chiusa nel codice e nel config d'esempio, e la leva madre resta spenta",
+          (True, True, True),
+          ("    P2P_POSTA_SOLO_ADMIN = True" in src.split("def p2p_posta_per(")[0],
+           "\nP2P_POSTA_SOLO_ADMIN = True\n" in esempio,
+           "\nP2P_POSTA_ATTIVO = False\n" in esempio))
+    amb = {"P2P_POSTA_ATTIVO": True, "P2P_POSTA_SOLO_ADMIN": True,
+           "e_admin": lambda tg: tg == 999}
+    exec(pezzo("p2p_posta_per"), amb)
+    f = amb["p2p_posta_per"]
+    chiusa = [f(999), f(111), f(0), f("x")]
+    amb["P2P_POSTA_SOLO_ADMIN"] = False
+    aperta = [f(999), f(111)]
+    amb["P2P_POSTA_ATTIVO"] = False
+    spenta = [f(999), f(111)]
+    prova("chiusa: solo il moderatore; aperta: chiunque; leva spenta: nessuno",
+          [[True, False, False, False], [True, True], [False, False]], [chiusa, aperta, spenta])
+    amb2 = {"P2P_POSTA_ATTIVO": True, "P2P_POSTA_SOLO_ADMIN": True, "e_admin": lambda tg: tg == 999}
+    exec(pezzo("p2p_posta_per").replace("if P2P_POSTA_SOLO_ADMIN is not False:", "if False:"), amb2)
+    prova("controprova: senza la porticina la voce arriva anche a chi non e' moderatore",
+          True, amb2["p2p_posta_per"](111))
+    prova("/api/me la dice al telefono, il pannello mostra la porticina, la pubblicazione on-chain la giudica",
+          (1, True, True),
+          (src.count('profilo["p2p_posta"] = p2p_posta_per(user["id"])'),
+           '_leva("Contante per posta solo ai moderatori",' in src,
+           'and not p2p_posta_per(user["id"])):\n        raise HTTPException(400, "Il contante per posta non è ancora acceso per te")' in src))
+
+    # --- 2) i giudici on-chain: la busta, i tempi, la cauzione ---
+    amb = {"json": json, "_euro_tabacchino": lambda m: 0,
+           "P2P_ONCHAIN_ORE_PAGAMENTO_TAB": 72, "P2P_ONCHAIN_ORE_PAGAMENTO_MONETE": 24,
+           "P2P_ONCHAIN_ORE_PAGAMENTO_SOLDI": 24, "P2P_ONCHAIN_ORE_BONIFICO": 48,
+           "P2P_ONCHAIN_ORE_SPEDIRE_POSTA": 48, "P2P_ONCHAIN_ORE_VIAGGIO_POSTA": 7 * 24,
+           "p2p_onchain_usdt": lambda o: False, "p2p_onchain_coin": lambda o: False,
+           "p2p_onchain_cauzione_chiesta": lambda o: False}
+    for n in ("_metodi_libro", "_p2p_onchain_campo", "_p2p_onchain_metodi", "_p2p_onchain_posta",
+              "p2p_onchain_ore_pagamento", "p2p_onchain_ore_bonifico", "p2p_onchain_cauzione_serve"):
+        exec(pezzo(n), amb)
+    solo = {"metodi": json.dumps(["Contante per posta"]), "metodo_scelto": ""}
+    due = {"metodi": json.dumps(["SEPA", "Contante per posta"]), "metodo_scelto": "Contante per posta"}
+    sepa = {"metodi": json.dumps(["SEPA", "Contante per posta"]), "metodo_scelto": "SEPA"}
+    nessuna = {"metodi": json.dumps(["SEPA", "Contante per posta"]), "metodo_scelto": ""}
+    falsa = {"metodi": json.dumps(["SEPA"]), "metodo_scelto": "Contante per posta"}
+    g = amb["_p2p_onchain_posta"]
+    prova("la busta: il solo metodo o quello scelto; mai SEPA scelto, due senza scelta, o una scelta fuori dall'ordine",
+          [True, True, False, False, False], [g(solo), g(due), g(sepa), g(nessuna), g(falsa)])
+    prova("i tempi: 48 ore per spedire e 7 giorni di viaggio; col bonifico 24 e 48 come ieri",
+          [48, 168, 24, 48],
+          [amb["p2p_onchain_ore_pagamento"](solo), amb["p2p_onchain_ore_bonifico"](due),
+           amb["p2p_onchain_ore_pagamento"](sepa), amb["p2p_onchain_ore_bonifico"](sepa)])
+    cs = amb["p2p_onchain_cauzione_serve"]
+    prova("la cauzione: obbligatoria scegliendo la busta (come il contanti), mai su SEPA, mai a leva spenta",
+          [True, True, False, False, False],
+          [cs(solo, "Contante per posta", True), cs(due, "Contante per posta", True), cs(sepa, "SEPA", True),
+           cs(due, "Contante per posta", False), cs(falsa, "Contante per posta", True)])
+    amb2 = dict(amb)
+    exec(pezzo("p2p_onchain_ore_bonifico").replace("_p2p_onchain_posta", "_p2p_onchain_nessuna"), amb2)
+    prova("controprova: senza la busta nel giudice, il viaggio tornerebbe alle 48 ore del bonifico",
+          48, amb2["p2p_onchain_ore_bonifico"](due))
+    prova("niente solleciti alla busta: ne' «manda gli euro» ne' «libera i sats», e la scheda dice `posta`",
+          (True, True, True),
+          ('if globals().get("_p2p_onchain_posta", lambda x: False)(o):\n            return None' in src,
+           'if stato == "euro_inviati" and globals().get("_p2p_onchain_posta", lambda x: False)(o):\n        return None' in src,
+           'd["posta"] = _p2p_onchain_posta(o)' in src))
+
+    # --- 3) il telefono: la voce solo on-chain, la presa Lightning chiusa ---
+    js = (_riga_js(mini, "const P2P_METODI = [") + _riga_js(mini, "const P2P_METODI_CHF = [")
+          + _riga_js(mini, "const P2P_METODI_USDT = ").replace("P2P_RETI_USDT.map(r => r.metodo)", "[]")
+          + _riga_js(mini, "const P2P_POSTA = 'Contante per posta';")
+          + _riga_js(mini, "const P2P_TABACCHINO = 'Contanti al tabacchino';")
+          + "let LEVA = true; let myP2PPosta = true;\nfunction p2pCoord(){return {posta: LEVA}}\n"
+          + "function valutaFoglioP2P(){return 'EUR'}\nfunction bzOnchainP2P(){return false}\n"
+          + _fn_js(mini, "function postaAttivaP2P(){")
+          + _fn_js(mini, "function metodiOffertiP2P(lista, attiva){")
+          + _fn_js(mini, "function metodiPubblicabiliP2P(lato, onchain){")
+          + _fn_js(mini, "function metodiOnchainP2P(lato){")
+          + _fn_js(mini, "function postaSuLightningP2P(metodi, scelto){")
+          + "const c = () => [metodiPubblicabiliP2P('vendo').indexOf(P2P_POSTA) >= 0, metodiOnchainP2P('vendo').indexOf(P2P_POSTA) >= 0];\n"
+          + "const mod = c(); myP2PPosta = false; const altri = c(); myP2PPosta = true; LEVA = false; const spenta = c();\n"
+          + "console.log(JSON.stringify({mod, altri, spenta,\n"
+          + "  ln: [postaSuLightningP2P(['Contante per posta'], ''), postaSuLightningP2P(['SEPA', 'Contante per posta'], 'Contante per posta'),\n"
+          + "       postaSuLightningP2P(['SEPA', 'Contante per posta'], ''), postaSuLightningP2P(['SEPA', 'Contante per posta'], 'SEPA'),\n"
+          + "       postaSuLightningP2P(['Contanti'], '')]}));\n")
+    o = _node_banco(js)
+    if o is None:
+        salta("il contante per posta solo on-chain, sul banco", "node non c'e'")
+    else:
+        o = o or {}
+        prova("moderatore: la voce c'e' on-chain e mai su Lightning; non moderatore o leva spenta: da nessuna parte",
+              [[False, True], [False, False], [False, False]],
+              [o.get("mod"), o.get("altri"), o.get("spenta")])
+        prova("la presa Lightning la rifiuta: unico metodo o scelto; con un altro metodo o senza scelta su due no",
+              [True, True, False, False, False], o.get("ln"))
+    o2 = _node_banco(js.replace("!!onchain && typeof postaAttivaP2P", "typeof postaAttivaP2P"))
+    if o2 is not None:
+        prova("controprova: senza `onchain` nel giudice, la voce tornerebbe nel foglio Lightning",
+              [True, True], (o2 or {}).get("mod"))
+    prova("le cinture: la pubblicazione e la presa Lightning dicono di no, e tornando a Lightning la voce se ne va",
+          (True, True, True, True),
+          ("if (typeof postaSuLightningP2P === 'function' && postaSuLightningP2P(riga.metodi, met)) {\n    toast(P2P_POSTA_SOLO_OC, 7000); return; }"
+           in _fn_js(mini, "async function eseguiPresaP2P(id, scelto, metodo, opz){"),
+           "(campi.metodi || []).indexOf(P2P_POSTA) >= 0) {\n    toast(P2P_POSTA_SOLO_OC, 6000); return; }"
+           in _fn_js(mini, "async function inviaNuovoOrdineP2P(confermato){"),
+           "p2pNuovoMetodi = p2pNuovoMetodi.filter(m => m !== P2P_POSTA);" in _fn_js(mini, "function cambiaReteP2P(rete){"),
+           "myP2PPosta = !!me.p2p_posta;" in mini))
+    # la cauzione on-chain del telefono, gemella del server
+    js = ("let p2pOnchainLibro = {cauzione: {accesa: true}};\nlet p2pOcPresaMetodo = {id: 0, metodo: ''};\n"
+          + _fn_js(mini, "function metodoPresaOcP2P(o){")
+          + _fn_js(mini, "function cauzioneOcServeP2P(o){")
+          + "console.log(JSON.stringify([cauzioneOcServeP2P({id: 1, metodi: ['Contante per posta']}),"
+          + " cauzioneOcServeP2P({id: 1, metodi: ['SEPA']}), cauzioneOcServeP2P({id: 1, metodi: ['Contanti']})]));\n")
+    o3 = _node_banco(js)
+    if o3 is not None:
+        prova("il telefono chiede la cauzione on-chain anche alla busta, come il server", [True, False, True], o3)
+
+    # --- 4) le regole: il servizio di Poste obbligatorio ---
+    regola = _riga_js(mini, "const REGOLA_POSTA_COMPRA = ")
+    disputa = _riga_js(mini, "const REGOLA_DISPUTA_POSTA = ")
+    libro = open(os.path.join("assistente", "sapere.md"), encoding="utf-8").read()
+    prova("il servizio di Poste per denaro e valori e' obbligatorio (mai «meglio»), e chi non lo usa perde la disputa",
+          (True, False, True, True, True),
+          ("solo col servizio di Poste Italiane per denaro e valori" in regola, "meglio" in regola,
+           "senza il servizio di Poste per denaro e valori perde la disputa" in disputa,
+           "SOLO col servizio di Poste Italiane per denaro e valori" in libro,
+           "SI SCAMBIA SOLO ON-CHAIN" in libro))
+    prova("la pagina on-chain ha il riquadro delle regole, il gesto della busta e l'indirizzo per spedire",
+          (True, True, True),
+          ("riquadroPostaOcP2P(o)" in _fn_js(mini, "function schedaOnchainP2P(o){"),
+           "'✉️ Ho spedito i contanti', 'orange')" in mini,
+           "'✉️ Indica dove spedirti i contanti')" in mini))
 
 
 def prove_revolut_tre_modi():
@@ -174447,7 +174597,7 @@ console.log(JSON.stringify(out));
            and "o = vestiOcP2P(await r.json());" in mini,
            # (17 nov 2026, barattozon-onchain) il tabacchino a leva accesa,
            # dalla sera nei due lati
-           "return metodiPubblicabiliP2P(lato).filter(m => m !== P2P_TABACCHINO\n"
+           "return metodiPubblicabiliP2P(lato, true).filter(m => m !== P2P_TABACCHINO\n"
            "    || (typeof bzOnchainP2P === 'function' && bzOnchainP2P()));" in mini,
            "if (ricevo && rCoin) {" in pezzo_js(mini, "function schedaOnchainP2P(o){", "\n}\n")])
 
@@ -175177,7 +175327,7 @@ def prove_p2p_monete_valute():
         "function modoEuroP2P(m){",
         "function etichettaEuroFoglioP2P(euro, segno, modo){",
         "function quantoDaMandareCoinP2P(o, r){",
-        "function metodiPubblicabiliP2P(lato){"))
+        "function metodiPubblicabiliP2P(lato, onchain){"))
     fns = "".join(_riga_js(mini, c) for c in ("const P2P_EURO_CIFRE_INTERE = ", "const P2P_EURO_CIFRE_INTERI = ",
                                               "const P2P_SATS_CIFRE = ")) + fns
 
@@ -234763,7 +234913,8 @@ def prove_riprendi_scaduto_onchain():
            "await notifica_admin(" in rotta])
     prova("LA PAGINA: il bottone solo a chi ha depositato e col si' del server, la conferma "
           "che dice di guardare prima il conto, e il testo dello scambio chiuso",
-          [1, True, True, True],
+          # 2 dal 4 dic 2026: anche la pagina della busta on-chain (posta-onchain)
+          [2, True, True, True],
           [mini.count("(deposito && o.riprendi_scaduto ? g('riprendi-scaduto', '↩️ Riprendi i sats') : '')"),
            "if (cosa === 'riprendi-scaduto') {" in mini and "Prima controlla il conto" in mini,
            "o.chiuso_perche === 'tempo-scaduto'" in mini,
@@ -238731,7 +238882,7 @@ CATEGORIE = {
     "p2p": """
     gruppo_influencer influencer_referral influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
-    controllo_fattura_p2p incasso_da_solo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta
+    controllo_fattura_p2p incasso_da_solo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
     autocomplete_comuni scambi_p2p_vecchi scambi_ovunque chiavi_parcheggiate
     disputa_per_sbaglio tor_chiavi_scambio chi_e_l_altro
@@ -240109,6 +240260,7 @@ def main():
     prove_volto_porta_card,
     prove_lista_corta_metodi,
     prove_contante_per_posta,
+    prove_posta_onchain,
     prove_revolut_tre_modi,
     prove_eth_xmr,
     prove_p2p_monete_ritocchi,

@@ -1363,6 +1363,11 @@ P2P_CAUZIONE_SUL_METODO = False
 # mostra le regole. La cauzione la chiede il nodo, se la voce sta in
 # `only_payment_methods` del suo settings.toml.
 P2P_POSTA_ATTIVO = False
+# ...e accesa, di serie la vede SOLO un moderatore (4 dic 2026, cantiere
+# posta-onchain), che la prova in produzione: False la apre a tutti. In
+# ogni caso la voce si pubblica solo negli scambi ON-CHAIN (il 2-di-3 non
+# scade; la garanzia Lightning dura circa 4 giorni, troppo poco per una busta).
+P2P_POSTA_SOLO_ADMIN = True
 # IL TEMPO DI CHI PUBBLICA (12 ott 2026): spenta di serie. Accesa, mette in
 # campo la pausa degli ordini (ricorrente e una volta sola), il badge «⚡
 # risponde in fretta», i quattro avvisi a chi pubblica quando gli prendono
