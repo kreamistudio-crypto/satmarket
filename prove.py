@@ -36307,6 +36307,20 @@ def prove_inviti():
     prova("chi arriva dal link in vetrina trova il foglio d'invito",
           True, "apriInvitoDaUrl();" in pezzo_js(
               _mini, "async function avviaVetrina(){", "\n}"))
+    # IL FOGLIO D'INVITO PASSA DAVANTI AL TOUR (4 dic 2026, Andrea col
+    # link di Bitvero): il tour copriva il foglio, e «Continua a
+    # guardare» riportava in home perche' libro e foglio stavano in una
+    # entry sola della cronologia
+    _aiu = pezzo_js(_mini, "function apriInvitoDaUrl(){", "\n}")
+    prova("...che si apre UN GIRO DOPO la vista, con la sua entry",
+          True, "setTimeout(() => {" in _aiu
+          and _aiu.find("setTimeout(") < _aiu.find("invitoTelegram("))
+    _apu = pezzo_js(_mini, "function apriP2PDaUrl(){", "\n}")
+    prova("...e dal link del P2P la bandierina si alza PRIMA del tour",
+          True, 0 < _apu.find("invitoInVoloP2P()") < _apu.find("vaiP2P();"))
+    prova("...e il tour aspetta finche' il foglio d'invito e' davanti",
+          True, "invitoDavantiP2P()" in pezzo_js(
+              _mini, "function apriTourP2PSePrimaVolta(){", "\n}"))
     _it = pezzo_js(_mini, "function invitoTelegram(testo, chiave){", "\n}")
     prova("...la cui porta Telegram porta il codice al bot", True,
           "?start=${codInv}" in _it)

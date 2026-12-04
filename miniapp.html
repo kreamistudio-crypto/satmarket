@@ -99913,6 +99913,9 @@ function apriTourP2PSePrimaVolta(){
   /* ...e il foglio di Barattozon aperto dal link dell'estensione (16 nov
      2026): stessa ragione, vedi `bzDavantiP2P` */
   if (typeof bzDavantiP2P === 'function' && bzDavantiP2P()) return;
+  /* ...e il foglio d'invito di chi arriva dal link di un amico (4 dic
+     2026): vedi `invitoDavantiP2P` */
+  if (typeof invitoDavantiP2P === 'function' && invitoDavantiP2P()) return;
   /* CHI E' DENTRO ASPETTA /me (26 set 2026): il tour ormai si apre
      all'ingresso, e prima di /me i timbri del profilo non ci sono —
      chi l'ha visto su un altro dispositivo se lo ritroverebbe. /me lo
@@ -134100,6 +134103,10 @@ function apriP2PDaUrl(){
   if (typeof P2P_PUBBLICA_URL !== 'undefined' && P2P_PUBBLICA_URL && typeof p2pBzDavanti !== 'undefined'
       && !P2P_SCAMBIO_URL && !P2P_ORDINE_URL && p2pAcceso())
     p2pBzDavanti = {stato: 'volo', visto: false};
+  /* ...e il foglio d'invito di chi arriva da fuori (4 dic 2026, vedi
+     IL FOGLIO D'INVITO PASSA DAVANTI AL TOUR): la bandierina prima di
+     `vaiP2P`, che e' quando il tour si arma */
+  if (typeof invitoInVoloP2P === 'function') invitoInVoloP2P();
   /* l'ordine condiviso: solo a leva accesa, e lo scambio MIO vince.
      La bandierina si alza PRIMA di entrare nel libro: il tour della
      prima volta la guarda al primo render (`condivisoDavantiP2P`).
@@ -134472,8 +134479,51 @@ let invitoDaUrlMostrato = false;
 function apriInvitoDaUrl(){
   if (!INVITO_URL || invitoDaUrlMostrato) return;
   invitoDaUrlMostrato = true;
-  invitoTelegram(`Qualcuno ti ha invitato su Barattolo 🎟 Entra con Telegram o `
-    + `con Nostr: il codice ${INVITO_URL} è già pronto, e si collega da solo.`, 'invito');
+  /* UN GIRO DOPO, NON SUBITO (4 dic 2026, Andrea col link d'invito di un partner:
+     «mi ha lanciato nella home»): dal link `/p2p?invito=` la vista del
+     libro e il foglio nascevano nello STESSO giro, e l'occhio della
+     cronologia li scriveva in una entry sola, sopra Esplora — cosi'
+     «Continua a guardare» (un indietro) chiudeva il foglio E il libro.
+     Un giro dopo la vista ha gia' la sua entry, e il foglio la sua. */
+  setTimeout(() => {
+    invitoTelegram(`Qualcuno ti ha invitato su Barattolo 🎟 Entra con Telegram o `
+      + `con Nostr: il codice ${INVITO_URL} è già pronto, e si collega da solo.`, 'invito');
+    if (invitoDavanti === 'volo') { invitoDavanti = 'aperto'; aspettaChiusuraInvitoP2P(); }
+  }, 0);
+}
+/* IL FOGLIO D'INVITO PASSA DAVANTI AL TOUR (4 dic 2026, Andrea col link
+   d'invito di un partner): chi arriva da `/p2p?invito=` senza essere entrato
+   trovava il tutorial del P2P SOPRA il foglio d'invito, che ne restava
+   coperto proprio nella frase del codice. Come il foglio di Barattozon
+   (`bzDavantiP2P`): il tour aspetta finche' l'invito e' in volo o
+   aperto — anche mentre si e' passati a «…o entra con Nostr» — e parte
+   quando l'ultimo foglio si chiude, con la pagina ancora sul libro.
+   Solo in VETRINA: e' l'unico avvio che apre il foglio d'invito. */
+let invitoDavanti = '';          /* '' | 'volo' | 'aperto' */
+function invitoInVoloP2P(){
+  if (INVITO_URL && !invitoDaUrlMostrato && typeof VETRINA !== 'undefined' && VETRINA)
+    invitoDavanti = 'volo';
+}
+const FOGLI_DELL_INVITO = ['invitoSheet', 'nostrSheet', 'nostrGuidaSheet'];
+function invitoDavantiP2P(){
+  if (invitoDavanti === 'volo') return true;
+  if (invitoDavanti !== 'aperto') return false;
+  if (FOGLI_DELL_INVITO.some(id => el(id)?.classList.contains('open'))) return true;
+  invitoDavanti = '';
+  return false;
+}
+/* chiuso l'ultimo foglio, il tour parte da qui: un giro dopo, quando il
+   gesto indietro ha gia' riscritto la cronologia (il tour e' uno strato,
+   e vuole la sua entry sopra quella del libro) */
+function aspettaChiusuraInvitoP2P(){
+  const fogli = FOGLI_DELL_INVITO.map(el).filter(Boolean);
+  if (!fogli.length || typeof MutationObserver === 'undefined') { invitoDavanti = ''; return; }
+  const occhio = new MutationObserver(() => {
+    if (invitoDavantiP2P()) return;
+    occhio.disconnect();
+    setTimeout(() => apriTourP2PSePrimaVolta(), 0);
+  });
+  fogli.forEach(f => occhio.observe(f, {attributes: true, attributeFilter: ['class']}));
 }
 
 /* LA RICARICA SPEGNE I LINK D'ARRIVO (7 ott 2026): su una entry
