@@ -171764,6 +171764,76 @@ def prove_posta_onchain():
            "'✉️ Ho spedito i contanti', 'orange')" in mini,
            "'✉️ Indica dove spedirti i contanti')" in mini))
 
+    # --- 5) la revisione della promozione (4 dic 2026 notte) ---
+    # la porticina valeva solo alla pubblicazione: ora anche alla presa e
+    # alla cauzione
+    amb = {"P2P_POSTA_ATTIVO": True, "P2P_POSTA_SOLO_ADMIN": True,
+           "e_admin": lambda tg: tg == 999}
+    exec(pezzo("p2p_posta_per"), amb)
+    exec(pezzo("p2p_onchain_posta_negata"), amb)
+    n = amb["p2p_onchain_posta_negata"]
+    chiusa = [bool(n("Contante per posta", 111)), bool(n("Contante per posta", 999)),
+              bool(n("SEPA", 111)), bool(n("", 111))]
+    amb["P2P_POSTA_ATTIVO"] = False
+    spenta = [bool(n("Contante per posta", 999)), bool(n("SEPA", 999))]
+    prova("presa e cauzione: la busta negata a chi non e' moderatore e a leva spenta; gli altri metodi passano",
+          [[True, False, False, False], [True, False]], [chiusa, spenta])
+    prendi = pezzo("p2p_onchain_prendi")
+    cauz = pezzo("p2p_onchain_cauzione_chiedi")
+    prova("la presa e la cauzione on-chain chiamano il giudice, prima della cauzione",
+          (True, True, True),
+          ('perche = p2p_onchain_posta_negata(scelto, user["id"])' in prendi,
+           'perche = p2p_onchain_posta_negata(scelto, user["id"])' in cauz,
+           cauz.index("p2p_onchain_posta_negata") < cauz.index("p2p_onchain_cauzione_serve(o, scelto,")))
+    amb2 = dict(amb)
+    amb2["P2P_POSTA_ATTIVO"] = True
+    exec(pezzo("p2p_onchain_posta_negata").replace("if p2p_posta_per(tg_id):", "if True:"), amb2)
+    prova("controprova: senza la leva nel giudice, chi non e' moderatore prenderebbe la busta",
+          "", amb2["p2p_onchain_posta_negata"]("Contante per posta", 111))
+    # con piu' metodi, la busta scelta toglie l'IBAN come il contanti
+    prova("la presa con piu' metodi: la busta scelta svuota il recapito (l'IBAN), come il contanti",
+          True, 'if piu_metodi and scelto in ("Contanti", "Contante per posta"):\n' in prendi)
+    # i sats non tornano da soli alla busta, e la cauzione non si perde da sola
+    amb = {"json": json, "P2P_ONCHAIN_RITORNO_DA_SOLO": True, "_euro_tabacchino": lambda m: 0}
+    for k in ("_metodi_libro", "_p2p_onchain_campo", "_p2p_onchain_metodi", "_p2p_onchain_posta",
+              "_p2p_onchain_solo_contanti", "_p2p_onchain_contanti", "p2p_onchain_ritorno_da_solo_vale"):
+        exec(pezzo(k), amb)
+    rv = amb["p2p_onchain_ritorno_da_solo_vale"]
+    solo = {"metodi": json.dumps(["Contante per posta"]), "metodo_scelto": ""}
+    due = {"metodi": json.dumps(["SEPA", "Contante per posta"]), "metodo_scelto": "Contante per posta"}
+    sepa = {"metodi": json.dumps(["SEPA", "Contante per posta"]), "metodo_scelto": "SEPA"}
+    prova("allo scadere la busta non torna da sola (resta la disputa), il bonifico si'",
+          [False, False, True], [rv(solo), rv(due), rv(sepa)])
+    amb2 = dict(amb)
+    exec(pezzo("p2p_onchain_ritorno_da_solo_vale").replace(
+        'return not globals().get("_p2p_onchain_posta", lambda x: False)(o)', "return True"), amb2)
+    prova("controprova: senza la busta nel giudice, i sats tornerebbero a chi vende con i contanti in viaggio",
+          True, amb2["p2p_onchain_ritorno_da_solo_vale"](solo))
+    persa = pezzo("p2p_onchain_cauzione_persa_da_sola")
+    prova("la cauzione chiesta non si perde da sola sulla busta: decide il moderatore",
+          True, 'if globals().get("_p2p_onchain_posta", lambda x: False)(o):\n        return ""' in persa)
+    # il telefono: le pillole della presa con la busta, solo a chi l'ha accesa
+    js = ("let myP2PPosta = true; let LEVA = true;\nfunction p2pCoord(){return {posta: LEVA}}\n"
+          + _fn_js(mini, "function postaAttivaP2P(){")
+          + _fn_js(mini, "function sceltaMetodoOcP2P(o){")
+          + _fn_js(mini, "function metodiPilloleOcP2P(metodi, posta){")
+          + "const o = {metodi: ['SEPA', 'Contante per posta']};\n"
+          + "const mod = [sceltaMetodoOcP2P(o), metodiPilloleOcP2P(o.metodi, postaAttivaP2P())];\n"
+          + "myP2PPosta = false;\n"
+          + "const altri = [sceltaMetodoOcP2P(o), metodiPilloleOcP2P(o.metodi, postaAttivaP2P()),"
+          + " sceltaMetodoOcP2P({metodi: ['SEPA', 'Contanti']})];\n"
+          + "console.log(JSON.stringify({mod, altri}));\n")
+    o = _node_banco(js)
+    if o is not None:
+        o = o or {}
+        prova("le pillole della presa: la busta si sceglie solo con la leva accesa per te",
+              [[True, ["SEPA", "Contante per posta"]], [False, ["SEPA"], True]],
+              [o.get("mod"), o.get("altri")])
+    o2 = _node_banco(js.replace("|| !!posta", "|| true"))
+    if o2 is not None:
+        prova("controprova: senza il filtro la pillola della busta arriverebbe anche a chi non l'ha",
+              ["SEPA", "Contante per posta"], ((o2 or {}).get("altri") or [0, 0])[1])
+
 
 def prove_revolut_tre_modi():
     """REVOLUT IN TRE MODI (9 nov 2026, richiesta di Andrea: «aggiungi il
@@ -224634,7 +224704,8 @@ def prove_onchain_cauzione():
            presa.index("Qualcun altro l'ha preso un attimo fa")
            < presa.index("UPDATE p2p_onchain_cauzioni SET in_gioco=1 WHERE id=?")))
     prova("...e «Contanti» scelto fra piu' metodi toglie il recapito dei metodi online",
-          True, 'if piu_metodi and scelto == "Contanti":\n            rec = ""' in presa)
+          True, 'if piu_metodi and scelto in ("Contanti", "Contante per posta"):\n' in presa
+          and '            rec = ""\n        if tab_presa:' in presa)
     prova("la richiesta della cauzione: ha il SUO freno, non prende niente, passa dalle porte "
           "della presa, e la hold nasce fuori dalla connessione",
           (True, True, False, True, True),
