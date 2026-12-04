@@ -15182,14 +15182,24 @@
     filter:drop-shadow(0 14px 18px rgba(70,45,10,.22)) drop-shadow(0 2px 3px rgba(70,45,10,.12))}
   html[data-tema="scuro"] .p2p-ord.p2p-bigl{filter:drop-shadow(0 16px 20px rgba(0,0,0,.7)) drop-shadow(0 2px 3px rgba(0,0,0,.5))}
   .p2p-ord.p2p-bigl.con-barra{padding-bottom:0}
+  /* LO STESSO COLORE DELLE CARD DELLA HOME (4 dic 2026, Andrea sulle
+     foto affiancate in /mnt/project-files/colore-card/: «Sì, mettili
+     uguali»). I due pezzi del biglietto hanno il fondo delle card
+     annuncio, `var(--card)`: bianco pieno di giorno, marrone pieno
+     #2C2517 di sera. Prima: di giorno un bianco che sfumava nel grigio
+     freddo (#EEF0F3 sopra, #F1F2F5 sotto). SOLO DI GIORNO: di sera,
+     provati il marrone pieno e il marrone con la meta' di sopra piu'
+     chiara, Andrea: «No, mi piaceva più il vetro» — resta il VETRO qui
+     sotto. Il taglio tratteggiato resta a dire i due pezzi. */
   .p2p-bigl-su{position:relative;border-radius:20px 20px 6px 6px;padding:13px 16px 12px;
-    background:linear-gradient(165deg,#FFFFFF 0%,#FFFFFF 45%,#EEF0F3 100%)}
-  .p2p-bigl-giu{position:relative;border-radius:6px 6px 20px 20px;padding:10px 16px 14px;background:#F1F2F5}
+    background:var(--card)}
+  .p2p-bigl-giu{position:relative;border-radius:6px 6px 20px 20px;padding:10px 16px 14px;background:var(--card)}
   .p2p-bigl-giu::before{content:"";position:absolute;top:-1px;left:14px;right:14px;
     border-top:2px dashed rgba(0,0,0,.12)}
   /* Di sera la carta è VETRO (3 dic 2026, scelta di Andrea fra nove
      tinte: la grafite calda «sembra grigia»): un velo caldo e
-     trasparente sopra il fondo della pagina, SENZA filo di contorno. */
+     trasparente sopra il fondo della pagina, SENZA filo di contorno.
+     Confermato il 4 dic contro il marrone pieno delle card della home. */
   html[data-tema="scuro"] .p2p-bigl-su{background:linear-gradient(165deg,rgba(255,236,210,.10) 0%,rgba(255,236,210,.05) 100%)}
   html[data-tema="scuro"] .p2p-bigl-giu{background:rgba(255,236,210,.04)}
   html[data-tema="scuro"] .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.12)}

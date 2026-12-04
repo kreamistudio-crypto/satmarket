@@ -72326,6 +72326,24 @@ def prove_p2p_libro():
     import tempfile as _tf
     mini = open("miniapp.html", encoding="utf-8").read()
 
+    # --- 0) DI GIORNO IL BIGLIETTO HA IL COLORE DELLE CARD DELLA HOME ---
+    # (4 dic 2026, Andrea sulle foto affiancate: «Sì, mettili uguali»,
+    # poi di sera «No, mi piaceva più il vetro») I due pezzi del biglietto
+    # prendono `var(--card)`, lo stesso fondo di `.card` della home
+    # (bianco pieno di giorno); di sera li riveste il VETRO, un velo
+    # caldo trasparente, e non il marrone pieno.
+    _css_b = re.sub(r"/\*[\s\S]*?\*/", "",
+                    mini[mini.index("<style>"):mini.index("</style>")])
+    _fondo = lambda sel: re.findall(
+        r"(?:^|\})\s*" + re.escape(sel) + r"\{[^}]*?background:([^;}]+)", _css_b, re.M)
+    prova("la card della home e i due pezzi del biglietto: lo stesso fondo",
+          [["var(--card)"]] * 3,
+          [_fondo(".card")[:1], _fondo(".p2p-bigl-su"), _fondo(".p2p-bigl-giu")])
+    prova("...e di sera il vetro: un velo caldo sui due pezzi, mai il marrone pieno",
+          [("su", True), ("giu", True)],
+          [(q, "rgba(255,236,210," in f and "var(--card)" not in f)
+           for q, f in re.findall(r'html\[data-tema="scuro"\] \.p2p-bigl-(su|giu)\{background:([^}]*)\}', _css_b)])
+
     # --- 1) LA LEVA DA DUE FONTI, il calco di asteAccese ---------------
     i = mini.index("LO SCAMBIO P2P: BARATTOLO COME CLIENT DI MOSTRO")
     # Il blocco della LETTURA finisce dove comincia il mazzo (tappa 3):
