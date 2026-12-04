@@ -1366,3 +1366,9 @@ frase: Il prezzo «1 BTC adesso» in cima al libro P2P cambia ancora vestito: or
 dove: P2P → il libro ordini, in cima.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · premio-sats
+frase: Hai vinto un premio «In palio» e non vuoi aspettare? Adesso chi regala può scegliere «⚡ Sats, da soli»: versa i sats a Barattolo quando apre l'estrazione, e a estrazione fatta arrivano da soli sul Lightning address di chi vince. Nessuno deve scrivere a nessuno. Se l'estrazione non si fa, i sats tornano a chi li ha messi.
+dove: scheda del tuo annuncio → 🎁 Apri un'estrazione (o Vendi → 🎁 Mettere in palio) → ultimo passo, «Come arriva il premio a chi vince».
+leva: ESTRAZIONI_PREMIO_SATS
+pubblico: sì

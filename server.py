@@ -11492,6 +11492,39 @@ def init_db():
             con.execute("ALTER TABLE estrazioni ADD COLUMN " + _col)
         except sqlite3.OperationalError:
             pass
+    # IL PREMIO IN SATS (4 dic 2026): chi regala dei sats li versa PRIMA
+    # che l'estrazione si apra, con una fattura della cassaforte; a
+    # estrazione fatta partono da soli verso chi vince. Una riga per
+    # versamento. `stato`: chiesta (fattura viva) | versata (pagata, non
+    # ancora legata a un'estrazione) | legata (l'estrazione e' aperta) |
+    # vinta (la riga «da riscuotere» di chi vince e' nata: `rimborso_id`)
+    # | resa (tornata a chi regala: `rimborso_id`) | scaduta (mai pagata).
+    # Vedi «IL PREMIO IN SATS».
+    con.executescript("""
+    CREATE TABLE IF NOT EXISTS estrazioni_premi(
+        payment_hash TEXT PRIMARY KEY,
+        tg_id INTEGER NOT NULL,
+        sats INTEGER NOT NULL,
+        bolt11 TEXT DEFAULT '',
+        cassaforte TEXT NOT NULL DEFAULT '',
+        stato TEXT NOT NULL DEFAULT 'chiesta',
+        estrazione_id INTEGER DEFAULT 0,
+        rimborso_id INTEGER DEFAULT 0,
+        creato INTEGER DEFAULT 0,
+        scade INTEGER DEFAULT 0,
+        versata_il INTEGER DEFAULT 0,
+        chiusa_il INTEGER DEFAULT 0
+    );
+    CREATE INDEX IF NOT EXISTS idx_estr_premi_stato
+        ON estrazioni_premi(stato, tg_id);
+    CREATE INDEX IF NOT EXISTS idx_estr_premi_estrazione
+        ON estrazioni_premi(estrazione_id);
+    """)
+    try:
+        con.execute("ALTER TABLE estrazioni ADD COLUMN premio_sats "
+                    "INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     # IL PREMIO PUBBLICATO DA «VENDI» CHE FINISCE IN REVISIONE (3 dic
     # 2026): le scelte dell'estrazione aspettano qui il ✅ del moderatore
     # (`decidi_revisione` la apre), e un rifiuto le lascia cadere
@@ -28028,7 +28061,10 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
                                        "proposta_da", "decisione_da")),
                 ("raccolta_zap", ("sostenitore_id", "autore_id")),
                 ("cassa_vendite", ("venditore_id",)),
-                ("mance", ("compratore_id", "venditore_id"))):
+                ("mance", ("compratore_id", "venditore_id")),
+                # (4 dic 2026) il premio in sats: chi l'ha versato, perche'
+                # un versamento libero si riusi e torni a chi resta
+                ("estrazioni_premi", ("tg_id",))):
             ci_sono = _colonne_di(con, tab)
             for col in colonne:
                 if col in ci_sono:
@@ -38184,6 +38220,11 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         risposta["estrazioni_biglietto"] = bool(ESTRAZIONI_BIGLIETTO_A_PAGAMENTO)
         # la spunta «Escludi chi ha vinto la mia estrazione precedente»
         risposta["estrazioni_escludi"] = bool(ESTRAZIONI_ESCLUDI_VINCITORE)
+        # il premio in sats (4 dic 2026): la scelta «⚡ Sats» nel foglio,
+        # col tetto della cifra
+        risposta["estrazioni_premio_sats"] = (int(ESTRAZIONE_PREMIO_MAX_SATS)
+                                              if ESTRAZIONI_PREMIO_SATS
+                                              else 0)
         # LA STANZA DEL LOGIN COL QR (ago 2026): senza questa riga il
         # bottone «Col telefono» non nasce affatto, ed e' voluto — un
         # QR che punta a un relay inventato dal client sarebbe un
@@ -38354,6 +38395,14 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         grezzo = d.get("palio") if isinstance(d.get("palio"), dict) else {}
         palio["prezzo_sats"], palio["minimo"] = await giudica_biglietto(
             user["id"], palio, grezzo)
+        # (4 dic 2026) il premio in sats: versato e libero PRIMA che nasca
+        # l'annuncio, senno' resterebbe in vendita un premio senza i sats
+        if palio.get("premio_hash"):
+            con = db()
+            try:
+                _premio_pronto(con, user["id"], palio["premio_hash"])
+            finally:
+                con.close()
     testo_mod = testo_da_moderare(
         d.get("descrizione", ""), didascalie_nuove, scelte_nuove
         or (json.dumps([[nome_var, [v["voce"] for v in varianti]]])
@@ -38640,6 +38689,12 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
                       f"non aperta ({no})", flush=True)
         except sqlite3.IntegrityError:
             pass
+        except HTTPException as ex:
+            # (4 dic 2026) il versamento del premio in sats non e' piu'
+            # libero: l'estrazione non si apre, e il versamento (se c'e')
+            # torna a chi regala dal giro
+            print(f"⚠️ Premio da «Vendi» #{annuncio_id}: estrazione non "
+                  f"aperta ({ex.detail})", flush=True)
         finally:
             con.close()
     # --- Strato 3: i moderatori vedono tutto cio' che entra in vetrina ---
@@ -47344,6 +47399,19 @@ def _leve_stato():
             _leva("Prezzo massimo di un biglietto (sats)",
                   "ESTRAZIONE_BIGLIETTO_MAX_SATS",
                   int(ESTRAZIONE_BIGLIETTO_MAX_SATS)),
+            # IL PREMIO IN SATS (4 dic 2026): accesa di serie
+            _leva("Premio in sats pagato da solo a chi vince",
+                  "ESTRAZIONI_PREMIO_SATS", bool(ESTRAZIONI_PREMIO_SATS),
+                  acceso="chi apre un'estrazione può scegliere «⚡ Sats»: li "
+                         "versa prima dell'apertura, e a estrazione fatta "
+                         "partono da soli verso il Lightning address di chi "
+                         "vince (se non si estrae, tornano a chi regala)",
+                  spento="niente scelta «⚡ Sats»: il premio si consegna a "
+                         "mano; le estrazioni già aperte col premio versato "
+                         "pagano lo stesso"),
+            _leva("Premio in sats massimo (sats)",
+                  "ESTRAZIONE_PREMIO_MAX_SATS",
+                  int(ESTRAZIONE_PREMIO_MAX_SATS)),
             _leva("«In palio» in home", "ESTRAZIONI_IN_HOME",
                   bool(ESTRAZIONI_IN_HOME),
                   acceso="sotto «Cerco» c'è il riquadro «In palio» quando "
@@ -52188,8 +52256,16 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
         refer = _campo(r, "motivo") == "referral_influencer"
         # I BIGLIETTI DI UN'ESTRAZIONE COL MINIMO (3 dic 2026): stesso binario
         estr = _campo(r, "motivo") == "estrazione_incasso"
+        # IL PREMIO IN SATS DI UN'ESTRAZIONE (4 dic 2026): a chi vince, o
+        # di ritorno a chi regala se non si e' estratto. Stesso binario
+        premio = _campo(r, "motivo") == "estrazione_premio"
+        premio_reso = _campo(r, "motivo") == "estrazione_premio_reso"
         bolt11 = ""
         taccuino = {"etichetta": (
+            f"Premio in sats di un'estrazione a chi vince (riga #{rimborso_id})"
+            if premio else
+            f"Premio in sats reso a chi regala (riga #{rimborso_id})"
+            if premio_reso else
             f"Biglietti di un'estrazione a chi regala (riga #{rimborso_id})"
             if estr else
             f"Referral di un influencer (riga #{rimborso_id})"
@@ -52237,6 +52313,12 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
                 return {"ok": False, "stato": r["stato"], "in_volo": True}
             await _congela_pagamento(
                 con, "rimborsi_asta", rimborso_id, bolt11, "puntatore",
+                f"Premio in sats dell'estrazione di «{titolo}» a chi vince "
+                f"(riga #{rimborso_id}): <b>{_fmt_sats(importo)} sats</b>."
+                if premio else
+                f"Premio in sats reso a chi regala (riga #{rimborso_id}): "
+                f"<b>{_fmt_sats(importo)} sats</b>."
+                if premio_reso else
                 f"Biglietti dell'estrazione di «{titolo}» a chi regala (riga "
                 f"#{rimborso_id}): <b>{_fmt_sats(importo)} sats</b>."
                 if estr else
@@ -52273,6 +52355,14 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
             con.commit()
             con.close()
             await notifica(r["tg_id"],
+                           f"🎁 <b>Il premio che hai vinto:</b> "
+                           f"{_fmt_sats(importo)} sats di «{titolo}» in "
+                           f"arrivo sul tuo wallet. ⚡"
+                           if premio else
+                           f"↩️ <b>Il premio della tua estrazione torna a "
+                           f"te:</b> {_fmt_sats(importo)} sats in arrivo sul "
+                           f"tuo wallet. ⚡"
+                           if premio_reso else
                            f"🎟 <b>I biglietti della tua estrazione:</b> "
                            f"{_fmt_sats(importo)} sats di «{titolo}» in "
                            f"arrivo sul tuo wallet. ⚡"
@@ -52307,6 +52397,14 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
         con.close()
         await notifica(
             r["tg_id"], _msg_ritentiamo(importo) if ritenta else
+            f"🎁 <b>Hai {_fmt_sats(importo)} sats del premio che hai vinto "
+            f"da incassare</b> («{titolo}»). Scrivi o correggi il tuo "
+            f"Lightning address nel Profilo: appena c'è, arrivano da soli."
+            if premio else
+            f"↩️ <b>Hai {_fmt_sats(importo)} sats del premio della tua "
+            f"estrazione da incassare.</b> Scrivi o correggi il tuo Lightning "
+            f"address nel Profilo: appena c'è, arrivano da soli."
+            if premio_reso else
             f"🎟 <b>Hai {_fmt_sats(importo)} sats dei biglietti della tua "
             f"estrazione da incassare</b> («{titolo}»). Scrivi o correggi il "
             f"tuo Lightning address nel Profilo: appena c'è, arrivano da soli."
@@ -120458,6 +120556,22 @@ try:
     from config import ESTRAZIONE_BIGLIETTO_MAX_SATS
 except ImportError:
     ESTRAZIONE_BIGLIETTO_MAX_SATS = 100_000
+# IL PREMIO IN SATS (4 dic 2026, cantiere premio-sats). Andrea aveva
+# vinto un premio «In palio» e per riceverlo ha dovuto scrivere su
+# Telegram a chi lo regalava, che non leggeva: «un po' troppo lento come
+# processo». Alan: «bisogna incassare come se stessi vendendo un
+# oggetto, quindi sul tuo wallet». Andrea, sulla proposta: «Ok, va bene».
+# Accesa di serie come ogni leva nuova: False toglie la scelta «⚡ Sats»
+# dal foglio (le estrazioni gia' aperte col premio versato vanno avanti
+# e pagano lo stesso). Il tetto del premio e' in sats.
+try:
+    from config import ESTRAZIONI_PREMIO_SATS
+except ImportError:
+    ESTRAZIONI_PREMIO_SATS = True
+try:
+    from config import ESTRAZIONE_PREMIO_MAX_SATS
+except ImportError:
+    ESTRAZIONE_PREMIO_MAX_SATS = 500_000
 # «IN PALIO» (30 nov 2026, Andrea: «una card sotto quella di Cerco […]
 # dove faremo la sezione estrazioni […] quel tasto servirà a selezionare
 # tutte le estrazioni di quel momento»; nome scelto da lui; poi «vorrei
@@ -120650,6 +120764,18 @@ def guardia_estrazione_pagata(con, annuncio_id: int):
         raise HTTPException(400, "È in palio e qualcuno ha già pagato il "
                                  "biglietto: l'annuncio resta in vetrina "
                                  "fino all'estrazione")
+    # IL PREMIO IN SATS (4 dic 2026): coi sats gia' versati e qualcuno
+    # dentro la promessa e' fatta, come col biglietto pagato. Toglierlo
+    # chiuderebbe l'estrazione «sparita» e i sats tornerebbero a chi regala
+    if con.execute("SELECT 1 FROM estrazioni e WHERE e.annuncio_id=? AND "
+                   "e.stato IN ('aperta','attesa_blocco') AND "
+                   "COALESCE(e.premio_sats,0) > 0 AND EXISTS (SELECT 1 FROM "
+                   "estrazioni_partecipanti p WHERE p.estrazione_id=e.id)",
+                   (annuncio_id,)).fetchone():
+        con.close()
+        raise HTTPException(400, "È in palio un premio in sats e c'è già "
+                                 "chi partecipa: l'annuncio resta in "
+                                 "vetrina fino all'estrazione")
 
 
 def _iscrivi_estrazione(con, estrazione_id: int, tg_id: int,
@@ -120876,9 +121002,16 @@ def opzioni_estrazione(d: dict) -> dict:
     if len(regolamento) > ESTRAZIONE_REGOLAMENTO_MAX:
         raise HTTPException(400, f"Il regolamento sta in "
                                  f"{ESTRAZIONE_REGOLAMENTO_MAX} caratteri")
+    # IL PREMIO IN SATS (4 dic 2026): l'impronta del versamento gia'
+    # pagato; che sia davvero pagato e di chi apre lo dice `_premio_pronto`
+    premio = str(d.get("premio_hash") or "").strip().lower()
+    if premio and not ESTRAZIONI_PREMIO_SATS:
+        raise HTTPException(400, MSG_PREMIO_SPENTO)
+    if premio and not re.fullmatch(r"[0-9a-f]{64}", premio):
+        raise HTTPException(400, MSG_PREMIO_NON_VERSATO)
     return {"modo": modo, "chi": chi, "quando": quando, "giorni": giorni,
             "chiude_a": chiude_a, "senza_data": quando == "numero",
-            "regolamento": regolamento,
+            "regolamento": regolamento, "premio_hash": premio,
             # la spunta (3 dic 2026): spenta di serie, e solo a leva accesa
             "escludi_vincitore": bool(d.get("escludi_vincitore"))
             and bool(ESTRAZIONI_ESCLUDI_VINCITORE)}
@@ -120921,14 +121054,26 @@ def _inserisci_estrazione(con, annuncio_id: int, venditore_id: int,
         "INSERT INTO estrazioni(annuncio_id, venditore_id, modo, codice, "
         "regolamento, aperta_il, chiude_il, prezzo_sats, chi, "
         "minimo_biglietti, minimo_entro, chiude_a, senza_data, "
-        "escludi_vincitore) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "escludi_vincitore, premio_sats) "
+        "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (annuncio_id, venditore_id, opz["modo"],
          _codice_estrazione() if opz["modo"] == "link" else None,
          opz["regolamento"], adesso, adesso + opz["giorni"] * 86400,
          max(0, prezzo), opz["chi"], max(0, minimo),
          adesso + ESTRAZIONE_MINIMO_ORE * 3600 if minimo > 0 else 0,
          int(opz["chiude_a"] or 0), 1 if opz["senza_data"] else 0,
-         1 if opz.get("escludi_vincitore") else 0))
+         1 if opz.get("escludi_vincitore") else 0,
+         _premio_pronto(con, venditore_id, opz.get("premio_hash") or "")))
+    # IL PREMIO IN SATS (4 dic 2026): il versamento si lega QUI, nella
+    # transazione che apre l'estrazione. Il CAS su 'versata' e' il
+    # giudice: lo stesso versamento non apre due estrazioni
+    if opz.get("premio_hash"):
+        legato = con.execute(
+            "UPDATE estrazioni_premi SET stato='legata', estrazione_id=? "
+            "WHERE payment_hash=? AND tg_id=? AND stato='versata'",
+            (cur.lastrowid, opz["premio_hash"], venditore_id)).rowcount
+        if not legato:
+            raise HTTPException(409, MSG_PREMIO_GIA_LEGATO)
     # le fatture mai pagate (e scadute: `_riservati` dice che di fresche
     # non ce n'e') si chiudono, come nel «Nascondi»
     con.execute("UPDATE ordini SET stato='annullato', aggiornato=? "
@@ -121111,7 +121256,9 @@ def apri_palio_atteso(con, annuncio_id: int) -> int:
     try:
         return _inserisci_estrazione(con, annuncio_id, r["venditore_id"], opz,
                                      prezzo, minimo)
-    except sqlite3.IntegrityError:
+    except (sqlite3.IntegrityError, HTTPException):
+        # (4 dic 2026) anche il premio in sats non piu' versato: il
+        # versamento, se c'e', torna a chi regala dal giro
         return 0
 
 
@@ -121127,6 +121274,8 @@ def _vista_estrazione(con, e, uid) -> dict:
          "aperta_il": e["aperta_il"], "chiude_il": e["chiude_il"],
          "regolamento": e["regolamento"] or "", "mia": mia,
          "prezzo_sats": _prezzo_biglietto(e),
+         # il premio in sats gia' versato (4 dic 2026): 0 = un oggetto
+         "premio_sats": int(_campo(e, "premio_sats", 0) or 0),
          "minimo": _campo(e, "minimo_biglietti", 0) or 0,
          "minimo_entro": _campo(e, "minimo_entro", 0) or 0,
          "minimo_raggiunto": bool(_campo(e, "minimo_raggiunto_il", 0)),
@@ -121317,6 +121466,10 @@ async def apri_estrazione(annuncio_id: int, req: Request,
         con.close()
         raise HTTPException(409, "C'è già un'estrazione aperta su questo "
                                  "annuncio")
+    except HTTPException:
+        # il premio in sats non versato o gia' legato (4 dic 2026)
+        con.close()
+        raise
     e = con.execute("SELECT * FROM estrazioni WHERE id=?",
                     (eid,)).fetchone()
     v = _vista_estrazione(con, e, user["id"])
@@ -122184,6 +122337,301 @@ def _incasso_estrazione(con, estrazione_id: int, venditore_id: int,
     return int(con.execute("SELECT last_insert_rowid()").fetchone()[0])
 
 
+# ══ IL PREMIO IN SATS (4 dic 2026, cantiere premio-sats) ══════════════
+# Andrea ha vinto un premio «In palio» e per riceverlo ha dovuto scrivere
+# a chi lo regalava su Telegram, chiedendo l'accredito su un suo Lightning
+# address: chi regalava non leggeva, e il premio aspettava. Alan: «bisogna
+# incassare come se stessi vendendo un oggetto, quindi sul tuo wallet».
+# COM'E' FATTO. Nel foglio dell'estrazione chi regala sceglie «⚡ Sats» e
+# li VERSA prima che l'estrazione si apra: una fattura normale della
+# cassaforte (`fattura_premio_estrazione`), una riga in `estrazioni_premi`.
+# L'estrazione si apre solo col versamento pagato (`_premio_pronto`, poi il
+# CAS 'versata' → 'legata' dentro `_inserisci_estrazione`). A estrazione
+# fatta i sats diventano UNA riga «da riscuotere» per chi vince
+# (`rimborsi_asta`, motivo `estrazione_premio`) e partono da `_paga_rimborso`,
+# la strada dei biglietti col minimo e della meta' della cauzione: la
+# cassaforte del versamento, il timbro del pagamento, la regola «stessa
+# cifra, stessa destinazione», e un esito incerto che si FERMA per un
+# moderatore invece di ripartire (il patto del caso #241: mai un secondo
+# invio senza aver guardato sul nodo che il primo non sia arrivato). Senza
+# Lightning address la riga resta in «Da riscuotere», e salvarlo nel
+# Profilo la fa partire da sola (`salva_ln_address` riprende ogni riga).
+# QUANDO NON SI ESTRAE (vuota, incompleta, annullata, sparita, sotto il
+# minimo) i sats tornano a chi regala sulla stessa strada (motivo
+# `estrazione_premio_reso`) e l'annuncio, che era solo il cartello del
+# premio, si nasconde invece di tornare in vendita. Un versamento pagato e
+# mai legato (pubblicazione abbandonata o rifiutata) torna da solo dopo
+# `ESTRAZIONE_PREMIO_ORFANO_S`; finche' non torna, chi riprova con la
+# stessa cifra lo riusa senza pagare due volte.
+# IL CANCELLO e' la riga del versamento: 'legata' → 'vinta' oppure 'resa'
+# (o 'versata' → 'resa' per l'orfano) con un UPDATE condizionato, nella
+# stessa transazione che scrive la riga «da riscuotere»: i sats escono una
+# volta sola, o a chi vince o a chi regala.
+# Niente commissione (regola 10). Rovescia, SOLO per i sats, «il premio nel
+# deposito lasciamolo così» del 30 nov: senza versarli prima si torna ad
+# aspettare chi regala. L'on-chain (lo swap automatico come per le
+# vendite) e' una seconda tappa.
+ESTRAZIONE_PREMIO_MIN_SATS = 100
+ESTRAZIONE_PREMIO_ORFANO_S = 2 * 3600
+# le fatture vive per persona in un'ora: oltre, si aspetta (niente fatture
+# a raffica sulla cassaforte)
+ESTRAZIONE_PREMIO_FATTURE_ORA = 10
+ESTRAZIONE_PREMIO_MEMO = "Barattolo: premio di un'estrazione, va a chi vince"
+MOTIVO_ESTRAZIONE_PREMIO = "estrazione_premio"
+MOTIVO_ESTRAZIONE_PREMIO_RESO = "estrazione_premio_reso"
+MSG_PREMIO_SPENTO = ("Il premio in sats non è disponibile in questo "
+                     "momento")
+MSG_PREMIO_NON_VERSATO = ("Il premio in sats non risulta ancora versato: "
+                          "paga la fattura e riprova")
+MSG_PREMIO_GIA_LEGATO = ("Questo versamento è già legato a un'altra "
+                         "estrazione")
+# gli stati delle estrazioni finite SENZA sorteggio: il premio torna
+ESTRAZIONE_STATI_SENZA_PREMIO = ("vuota", "incompleta", "annullata",
+                                 "sotto_minimo")
+
+
+def giudica_sats_premio(v) -> int:
+    """La cifra del premio in sats, giudicata (400 con la frase)."""
+    try:
+        sats = int(v)
+    except (TypeError, ValueError):
+        sats = 0
+    massimo = int(ESTRAZIONE_PREMIO_MAX_SATS)
+    if not ESTRAZIONE_PREMIO_MIN_SATS <= sats <= massimo:
+        raise HTTPException(400, f"Il premio in sats va da "
+                                 f"{_fmt_sats(ESTRAZIONE_PREMIO_MIN_SATS)} "
+                                 f"a {_fmt_sats(massimo)} sats")
+    return sats
+
+
+def _premio_pronto(con, uid: int, payment_hash: str) -> int:
+    """I sats di un versamento PAGATO e ancora libero di `uid` (0 = niente
+    premio in sats). 400 senno'. Non scrive e non chiude: e' il chiamante
+    a gestire la connessione."""
+    if not payment_hash:
+        return 0
+    r = con.execute("SELECT sats, stato FROM estrazioni_premi WHERE "
+                    "payment_hash=? AND tg_id=?",
+                    (payment_hash, uid)).fetchone()
+    if not r or r["stato"] != "versata":
+        raise HTTPException(400, MSG_PREMIO_NON_VERSATO)
+    return int(r["sats"])
+
+
+def _premio_esce(con, p, verso_tg: int, motivo: str, stato: str,
+                 annuncio_id: int = 0) -> int:
+    """I sats di un versamento escono: UNA riga «da riscuotere» per
+    `verso_tg`, nella transazione del chiamante (niente commit). Il CAS
+    sullo stato di adesso del versamento e' il cancello: chi arriva
+    secondo esce a mani vuote. Torna l'id della riga o 0."""
+    adesso = int(time.time())
+    cur = con.execute("UPDATE estrazioni_premi SET stato=?, chiusa_il=? "
+                      "WHERE payment_hash=? AND stato=?",
+                      (stato, adesso, p["payment_hash"], p["stato"]))
+    if not cur.rowcount:
+        return 0
+    con.execute(
+        "INSERT INTO rimborsi_asta(annuncio_id, tg_id, puntata_id, "
+        "importo_sats, motivo, stato, ordine_id, cassaforte, payout_stato, "
+        "payout_verso, creato, aggiornato) VALUES(?, ?, 0, ?, ?, "
+        "'da_riscuotere', 0, ?, 'da_riprovare', 'puntatore', ?, ?)",
+        (int(annuncio_id or 0), int(verso_tg), int(p["sats"]), motivo,
+         p["cassaforte"] or cassaforte_nuova(), adesso, adesso))
+    riga = int(con.execute("SELECT last_insert_rowid()").fetchone()[0])
+    con.execute("UPDATE estrazioni_premi SET rimborso_id=? WHERE "
+                "payment_hash=?", (riga, p["payment_hash"]))
+    return riga
+
+
+def _premio_al_vincitore(con, estrazione_id: int, vincitore_id: int,
+                         annuncio_id: int) -> int:
+    """A estrazione fatta, il premio versato va a chi ha vinto (nella
+    transazione del sorteggio). Torna l'id della riga o 0."""
+    p = con.execute("SELECT * FROM estrazioni_premi WHERE estrazione_id=? "
+                    "AND stato='legata'", (estrazione_id,)).fetchone()
+    return (_premio_esce(con, p, vincitore_id, MOTIVO_ESTRAZIONE_PREMIO,
+                         "vinta", annuncio_id) if p else 0)
+
+
+async def _premio_versato(payment_hash: str) -> str:
+    """Una fattura del premio ancora 'chiesta': se la cassaforte la dice
+    pagata diventa 'versata'. Torna lo stato di adesso ('' = non c'e')."""
+    con = db()
+    r = con.execute("SELECT * FROM estrazioni_premi WHERE payment_hash=?",
+                    (payment_hash,)).fetchone()
+    con.close()
+    if not r:
+        return ""
+    if r["stato"] != "chiesta":
+        return r["stato"]
+    try:
+        pagata = await invoice_pagata(payment_hash, r["cassaforte"])
+    except Exception as ex:
+        print(f"⚠️ Premio {payment_hash[:12]}: la cassaforte non risponde "
+              f"({type(ex).__name__})", flush=True)
+        return "chiesta"
+    if not pagata:
+        return "chiesta"
+    con = db()
+    con.execute("UPDATE estrazioni_premi SET stato='versata', versata_il=? "
+                "WHERE payment_hash=? AND stato='chiesta'",
+                (int(time.time()), payment_hash))
+    con.commit()
+    stato = con.execute("SELECT stato FROM estrazioni_premi WHERE "
+                        "payment_hash=?", (payment_hash,)).fetchone()["stato"]
+    con.close()
+    print(f"⚡ Premio di un'estrazione versato: {_fmt_sats(r['sats'])} sats "
+          f"da #{r['tg_id']}", flush=True)
+    return stato
+
+
+@app.post("/api/estrazioni/premio/fattura")
+async def fattura_premio_estrazione(req: Request,
+                                    x_tg_init_data: str = Header(""),
+                                    barattolo_sessione: str = Cookie("")):
+    """La fattura del premio in sats. Body: {"sats": N}. Un versamento
+    della stessa cifra gia' pagato e non ancora legato si RIUSA ({"versato":
+    true}): chi ripubblica dopo un intoppo non paga due volte. Una fattura
+    viva della stessa cifra torna la stessa."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not ESTRAZIONI_PREMIO_SATS:
+        raise HTTPException(400, MSG_PREMIO_SPENTO)
+    d = await leggi_json(req)
+    sats = giudica_sats_premio((d or {}).get("sats"))
+    adesso = int(time.time())
+    con = db()
+    pagato = con.execute("SELECT payment_hash FROM estrazioni_premi WHERE "
+                         "tg_id=? AND sats=? AND stato='versata' ORDER BY "
+                         "versata_il DESC LIMIT 1", (user["id"], sats)
+                         ).fetchone()
+    if pagato:
+        con.close()
+        return {"hash": pagato["payment_hash"], "sats": sats, "versato": True}
+    viva = con.execute("SELECT payment_hash, bolt11, scade FROM "
+                       "estrazioni_premi WHERE tg_id=? AND sats=? AND "
+                       "stato='chiesta' AND scade>? ORDER BY creato DESC "
+                       "LIMIT 1", (user["id"], sats, adesso + 60)).fetchone()
+    if viva:
+        con.close()
+        return {"hash": viva["payment_hash"], "invoice": viva["bolt11"],
+                "sats": sats, "scade_tra": viva["scade"] - adesso}
+    tante = con.execute("SELECT COUNT(*) FROM estrazioni_premi WHERE tg_id=? "
+                        "AND creato>?", (user["id"], adesso - 3600)
+                        ).fetchone()[0]
+    con.close()
+    if tante >= ESTRAZIONE_PREMIO_FATTURE_ORA:
+        raise HTTPException(429, "Troppe fatture in poco tempo: riprova fra "
+                                 "un po'")
+    try:
+        inv = await crea_invoice_escrow(sats, ESTRAZIONE_PREMIO_MEMO,
+                                        cassaforte="")
+    except Exception as ex:
+        print(f"⚠️ Premio in sats: fattura non coniata ({ex})", flush=True)
+        raise HTTPException(503, "Il wallet di Barattolo non risponde: "
+                                 "riprova fra poco")
+    con = db()
+    con.execute("INSERT INTO estrazioni_premi(payment_hash, tg_id, sats, "
+                "bolt11, cassaforte, stato, creato, scade) VALUES(?,?,?,?,?,"
+                "'chiesta',?,?)",
+                (inv["payment_hash"], user["id"], sats,
+                 inv["payment_request"],
+                 inv.get("cassaforte") or cassaforte_nuova(), adesso,
+                 adesso + INVOICE_EXPIRY))
+    con.commit()
+    con.close()
+    return {"hash": inv["payment_hash"], "invoice": inv["payment_request"],
+            "sats": sats, "scade_tra": INVOICE_EXPIRY}
+
+
+@app.post("/api/estrazioni/premio/{payment_hash}/stato")
+async def stato_premio_estrazione(payment_hash: str,
+                                  x_tg_init_data: str = Header(""),
+                                  barattolo_sessione: str = Cookie("")):
+    """Il battito del foglio della fattura: «versata» quando la cassaforte
+    ha visto il pagamento. Solo per il proprio versamento."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    payment_hash = (payment_hash or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", payment_hash):
+        raise HTTPException(404, "Fattura non trovata")
+    con = db()
+    r = con.execute("SELECT sats FROM estrazioni_premi WHERE payment_hash=? "
+                    "AND tg_id=?", (payment_hash, user["id"])).fetchone()
+    con.close()
+    if not r:
+        raise HTTPException(404, "Fattura non trovata")
+    return {"stato": await _premio_versato(payment_hash), "sats": r["sats"]}
+
+
+def _premi_da_rendere(con) -> list:
+    """I versamenti che tornano a chi regala, nella transazione del
+    chiamante: quelli legati a un'estrazione finita senza sorteggio, e
+    quelli pagati e mai legati da piu' di `ESTRAZIONE_PREMIO_ORFANO_S`
+    (tranne chi aspetta il ✅ di un moderatore in `estrazioni_attese`).
+    Un annuncio-cartello di un premio reso si nasconde. Torna [(riga,
+    tg_id, sats, titolo, perche')]."""
+    adesso = int(time.time())
+    finiti = con.execute(
+        "SELECT p.*, e.annuncio_id, a.titolo, a.stato AS stato_annuncio "
+        "FROM estrazioni_premi p JOIN estrazioni e ON e.id = "
+        "p.estrazione_id LEFT JOIN annunci a ON a.id = e.annuncio_id "
+        "WHERE p.stato='legata' AND e.stato IN (%s)"
+        % ",".join("?" * len(ESTRAZIONE_STATI_SENZA_PREMIO)),
+        ESTRAZIONE_STATI_SENZA_PREMIO).fetchall()
+    attese = " ".join(r["opzioni"] or "" for r in con.execute(
+        "SELECT opzioni FROM estrazioni_attese"))
+    orfani = [p for p in con.execute(
+        "SELECT * FROM estrazioni_premi WHERE stato='versata' AND "
+        "versata_il<?", (adesso - ESTRAZIONE_PREMIO_ORFANO_S,))
+              if p["payment_hash"] not in attese]
+    resi = []
+    for p in finiti:
+        riga = _premio_esce(con, p, p["tg_id"], MOTIVO_ESTRAZIONE_PREMIO_RESO,
+                            "resa", p["annuncio_id"])
+        if not riga:
+            continue
+        if p["stato_annuncio"] == "attivo":
+            con.execute("UPDATE annunci SET stato='nascosto' WHERE id=? AND "
+                        "stato='attivo'", (p["annuncio_id"],))
+        resi.append((riga, p["tg_id"], p["sats"], p["titolo"] or "",
+                     "finita"))
+    for p in orfani:
+        riga = _premio_esce(con, p, p["tg_id"], MOTIVO_ESTRAZIONE_PREMIO_RESO,
+                            "resa")
+        if riga:
+            resi.append((riga, p["tg_id"], p["sats"], "", "orfano"))
+    return resi
+
+
+async def giro_premi_estrazioni() -> None:
+    """Il pezzo del giro per i premi in sats: le fatture pagate a foglio
+    chiuso diventano versamenti, quelle morte 'scadute', e i versamenti da
+    rendere partono verso chi regala. Fail-open, una riga per volta."""
+    adesso = int(time.time())
+    con = db()
+    chieste = [r["payment_hash"] for r in con.execute(
+        "SELECT payment_hash FROM estrazioni_premi WHERE stato='chiesta' "
+        "AND creato>?", (adesso - 86400,))]
+    con.execute("UPDATE estrazioni_premi SET stato='scaduta' WHERE "
+                "stato='chiesta' AND creato<=?", (adesso - 86400,))
+    con.commit()
+    con.close()
+    for h in chieste:
+        await _premio_versato(h)
+    con = db()
+    resi = _premi_da_rendere(con)
+    con.commit()
+    con.close()
+    for riga, tg, sats, titolo, perche in resi:
+        print(f"↩️ Premio in sats reso a #{tg}: {_fmt_sats(sats)} sats "
+              f"(riga {riga}, {perche})", flush=True)
+        try:
+            await _paga_rimborso(riga)
+        except Exception as ex:
+            # la riga resta «da riscuotere»: la riprende il giro dei rimborsi
+            print(f"⚠️ Premio reso, riga {riga}: pagamento non partito "
+                  f"({ex})", flush=True)
+
+
 @app.post("/api/estrazioni/{estrazione_id}/annulla")
 async def annulla_estrazione(estrazione_id: int,
                              x_tg_init_data: str = Header(""),
@@ -122214,6 +122662,13 @@ async def annulla_estrazione(estrazione_id: int,
                 (int(time.time()), estrazione_id))
     con.commit()
     con.close()
+    # il premio in sats (4 dic 2026) torna subito a chi regala
+    if _campo(e, "premio_sats", 0):
+        try:
+            await giro_premi_estrazioni()
+        except Exception as ex:
+            print(f"⚠️ Estrazione #{estrazione_id}: premio da rendere al "
+                  f"giro ({ex})", flush=True)
     return {"ok": True}
 
 
@@ -122262,7 +122717,9 @@ def _congela_estrazione(estrazione_id: int, altezza: int):
         return None
     adesso = int(time.time())
     esito = {"id": e["id"], "annuncio_id": e["annuncio_id"],
-             "titolo": e["titolo"] or "", "venditore_id": e["venditore_id"]}
+             "titolo": e["titolo"] or "", "venditore_id": e["venditore_id"],
+             # il premio in sats (4 dic 2026): gli avvisi dicono che torna
+             "premio_sats": int(_campo(e, "premio_sats", 0) or 0)}
     if e["stato_annuncio"] != "attivo":
         # l'annuncio e' stato tolto (o venduto per altre vie) mentre era
         # in palio: non c'e' piu' niente da vincere
@@ -122362,6 +122819,9 @@ def _estrai(estrazione_id: int, blocco_hash: str):
     incasso = (_incasso_estrazione(con, e["id"], e["venditore_id"],
                                    e["annuncio_id"])
                if _campo(e, "minimo_biglietti", 0) else 0)
+    # IL PREMIO IN SATS (4 dic 2026): i sats versati da chi regala vanno a
+    # chi ha vinto, nella stessa transazione del sorteggio
+    premio = _premio_al_vincitore(con, e["id"], r["tg_id"], e["annuncio_id"])
     partecipanti = [x["tg_id"] for x in con.execute(
         "SELECT tg_id FROM estrazioni_partecipanti WHERE estrazione_id=?",
         (e["id"],))]
@@ -122376,7 +122836,8 @@ def _estrai(estrazione_id: int, blocco_hash: str):
             "hash": blocco_hash, "partecipanti": partecipanti,
             "contatto_vincitore": vincitore, "contatto_venditore": venditore,
             "venduto": bool(venduto), "racconto": "estratta",
-            "incasso": incasso}
+            "incasso": incasso, "premio": premio,
+            "premio_sats": int(_campo(e, "premio_sats", 0) or 0)}
 
 
 def _chi_contattare(c: dict) -> str:
@@ -122397,23 +122858,35 @@ async def _racconta_estrazione(esito: dict):
     bottone = ("🎁 Apri l'annuncio", link_telegram("annuncio",
                                                    esito["annuncio_id"]))
     quale = esito.get("racconto")
+    # IL PREMIO IN SATS (4 dic 2026): quando non si estrae i sats tornano a
+    # chi regala e l'annuncio, che era il cartello del premio, si nasconde
+    premio = int(esito.get("premio_sats") or 0)
+    torna = (f" I {_fmt_sats(premio)} sats del premio tornano a te, e "
+             "l'annuncio si nasconde: lo ritrovi fra i tuoi annunci."
+             if premio else "")
     if quale == "vuota":
         await notifica(esito["venditore_id"],
                        f"🎁 L'estrazione di «{titolo}» si è chiusa senza "
-                       "partecipanti: l'annuncio torna in vendita come "
-                       "prima.", bottone)
+                       "partecipanti:" + (torna if premio else
+                                          " l'annuncio torna in vendita come "
+                                          "prima."), bottone)
         return
     if quale == "incompleta":
         testo = (f"🎁 L'estrazione di «{titolo}» si è chiusa senza "
                  f"sorteggio: doveva arrivare a {esito.get('chiude_a')} "
                  f"partecipanti in un anno, e si è fermata a "
                  f"{esito.get('n')}.")
-        await notifica(esito["venditore_id"], testo + " L'annuncio torna "
-                       "com'era prima.", bottone)
+        await notifica(esito["venditore_id"], testo + (torna if premio else
+                       " L'annuncio torna com'era prima."), bottone)
         for tg in esito.get("partecipanti") or []:
             await notifica(tg, testo + " Grazie di aver partecipato!")
         return
     if quale == "sparito":
+        if premio:
+            await notifica(esito["venditore_id"],
+                           f"🎁 L'estrazione di «{titolo}» è stata annullata "
+                           f"perché l'annuncio non c'è più. I "
+                           f"{_fmt_sats(premio)} sats del premio tornano a te.")
         rimborsati = {tg for _riga, tg in esito.get("rimborsi") or []}
         for tg in esito.get("partecipanti") or []:
             await notifica(tg, f"🎁 L'estrazione di «{titolo}» è stata "
@@ -122444,19 +122917,27 @@ async def _racconta_estrazione(esito: dict):
     conto = (f"\n\nIl conto: l'hash del blocco <code>{esito['hash']}</code>"
              f" letto come numero, diviso per {esito['n']}, dà resto "
              f"{esito['numero'] - 1}; più uno fa {esito['numero']}.")
+    # IL PREMIO IN SATS (4 dic 2026): niente da consegnare a mano, i sats
+    # partono da soli (`_paga_rimborso`, subito dopo questi avvisi)
+    a_chi_vince = ((f"I <b>{_fmt_sats(premio)} sats</b> del premio partono "
+                    "da soli verso il tuo wallet: non devi scrivere a nessuno.")
+                   if esito.get("premio") else
+                   "Per la consegna scrivi a chi lo regala: "
+                   f"{_chi_contattare(esito['contatto_venditore'])}")
+    a_chi_regala = (("I sats del premio sono partiti da soli verso il suo "
+                     "wallet: non devi fare niente.")
+                    if esito.get("premio") else
+                    "Scrivigli per la consegna: "
+                    f"{_chi_contattare(esito['contatto_vincitore'])}")
     await notifica(esito["vincitore_id"],
                    f"🎉 <b>Hai vinto!</b> Il tuo numero {esito['numero']} è "
                    f"uscito all'estrazione di «{titolo}» (su {esito['n']} "
-                   f"partecipanti, estratto dal {blocco}).\n\nPer la "
-                   "consegna scrivi a chi lo regala: "
-                   f"{_chi_contattare(esito['contatto_venditore'])}"
-                   + conto, bottone)
+                   f"partecipanti, estratto dal {blocco}).\n\n"
+                   + a_chi_vince + conto, bottone)
     await notifica(esito["venditore_id"],
                    f"🎁 L'estrazione di «{titolo}» è fatta: ha vinto il "
                    f"numero {esito['numero']} su {esito['n']} (dal {blocco})."
-                   "\n\nScrivigli per la consegna: "
-                   f"{_chi_contattare(esito['contatto_vincitore'])}"
-                   + conto, bottone)
+                   "\n\n" + a_chi_regala + conto, bottone)
     for tg in esito.get("partecipanti") or []:
         if tg == esito["vincitore_id"]:
             continue
@@ -122909,6 +123390,22 @@ async def giro_estrazioni():
                     # la riga resta «da riscuotere»: la riprende il giro
                     print(f"⚠️ Estrazione #{esito['id']}: incasso non "
                           f"partito ({ex})", flush=True)
+            if esito.get("premio"):
+                # il premio in sats (4 dic 2026) parte DOPO gli avvisi:
+                # chi vince legge prima «hai vinto», poi «in arrivo»
+                try:
+                    await _paga_rimborso(esito["premio"])
+                except Exception as ex:
+                    # la riga resta «da riscuotere»: la riprende il giro
+                    print(f"⚠️ Estrazione #{esito['id']}: premio non "
+                          f"partito ({ex})", flush=True)
+    # i premi in sats delle estrazioni finite senza sorteggio, e i
+    # versamenti mai legati, tornano a chi regala (4 dic 2026)
+    try:
+        await giro_premi_estrazioni()
+    except Exception as ex:
+        print(f"⚠️ Estrazioni: giro dei premi in sats saltato ({ex})",
+              flush=True)
 
 
 async def orologio():

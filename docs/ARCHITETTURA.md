@@ -39469,6 +39469,30 @@ il foglio `estrazioneSheet`).
   server prima dell'hash. Il numero arriva in chat anche a chi entra
   col link (il giro dei dieci minuti).
 
+- IL PREMIO IN SATS (4 dic 2026, cantiere premio-sats): chi regala
+  sceglie «⚡ Sats, da soli» e VERSA PRIMA che l'estrazione si apra. La
+  tabella `estrazioni_premi` (PK `payment_hash`; stato chiesta →
+  versata → legata → vinta | resa, oppure scaduta) tiene il versamento
+  con la sua `cassaforte` e, quando esce, il `rimborso_id`;
+  `estrazioni.premio_sats` lo porta nella scheda. Rotte:
+  `POST /api/estrazioni/premio/fattura` (fattura NORMALE della
+  cassaforte, `crea_invoice_escrow`; riusa un versamento pagato e libero
+  della stessa cifra) e `POST /api/estrazioni/premio/{hash}/stato`
+  (`invoice_pagata`). `opzioni_estrazione` porta `premio_hash`,
+  `_premio_pronto` lo vuole 'versata' e di chi apre, `_inserisci_estrazione`
+  lo lega col CAS. All'uscita `_premio_esce` cambia lo stato col CAS e,
+  nella stessa transazione, scrive la riga «da riscuotere» in
+  `rimborsi_asta` (motivi `estrazione_premio` per chi vince da `_estrai`,
+  `estrazione_premio_reso` per chi regala), pagata da `_paga_rimborso`
+  (timbro, stessa cifra e stessa destinazione, incerto fermo per un
+  moderatore). `giro_premi_estrazioni`, in coda a `giro_estrazioni`,
+  vede le fatture pagate ad app chiusa, rende i premi delle estrazioni
+  finite senza sorteggio (annuncio 'nascosto') e gli orfani dopo
+  `ESTRAZIONE_PREMIO_ORFANO_S`. Client: `#estrPremioBox` nell'ultimo
+  passo, `versaPremio`, `apriPagaPremio`. Leve `ESTRAZIONI_PREMIO_SATS`
+  e `ESTRAZIONE_PREMIO_MAX_SATS`. Il perché: CANTIERI, «Il premio in
+  sats che arriva da solo a chi vince».
+
 
 - «NON HAI SATS?» ON-CHAIN (27 nov 2026, cantiere via-euro-onchain): lo
   scambio P2P on-chain preso con `via_euro` ha come incasso l'indirizzo

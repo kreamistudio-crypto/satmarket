@@ -123,6 +123,10 @@ def main():
     print("=" * 58)
     banco.avvio()
     SRV = banco.SRV
+    # il premio in sats (4 dic 2026) guarda anche la strada VERA della
+    # riscossione, che la sezione del minimo poi sostituisce
+    global PAGA_RIMBORSO_VERO
+    PAGA_RIMBORSO_VERO = SRV._paga_rimborso
     persona(222, "Jj", "jj_regala")
     persona(111, "Primo", "primo_tg")
     persona(333, "Seconda", "")
@@ -953,6 +957,7 @@ def main():
     primo_dei_due_a_pagamento(SRV)
     escludi_vincitore(SRV)
     entra_dalla_scheda(SRV)
+    premio_in_sats(SRV)
 
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
@@ -2076,6 +2081,266 @@ def entra_dalla_scheda(SRV):
     asyncio.run(SRV.giro_estrazioni())
     prova("il link d'invito di sempre vale ancora: il biglietto arriva da "
           "solo", (None, True), (no, bool(vista(pal, 9005).get("mio"))))
+
+
+PAGA_RIMBORSO_VERO = None
+
+
+def premio_in_sats(SRV):
+    """IL PREMIO IN SATS (4 dic 2026, cantiere premio-sats): chi regala
+    versa i sats PRIMA che l'estrazione si apra; a estrazione fatta
+    diventano una riga «da riscuotere» di chi vince e partono da soli;
+    se non si estrae (vuota, annullata) tornano a chi regala, e cosi' un
+    versamento mai legato. Un versamento esce una volta sola."""
+    print("\n[il premio in sats]")
+    pagate = set()
+    partiti = []
+
+    async def finta_pagata(h, cassaforte):
+        return h in pagate
+
+    async def finto_rimborso(rid):
+        partiti.append(rid)
+        return {"ok": True}
+    conte = [0]
+
+    async def finta_fattura(sats, memo, expiry=None, cassaforte=""):
+        # l'impronta di LNbits e' di 64 cifre esadecimali, come qui
+        conte[0] += 1
+        return {"payment_hash": hashlib.sha256(
+                    f"premio-{conte[0]}".encode()).hexdigest(),
+                "payment_request": f"lnbc{sats}premio{conte[0]}",
+                "cassaforte": "nodo"}
+    SRV.invoice_pagata = finta_pagata
+    SRV._paga_rimborso = finto_rimborso
+    SRV.crea_invoice_escrow = finta_fattura
+    persona(4444, "Vince", "vince_tg")
+    persona(4445, "Perde", "perde_tg")
+
+    def fattura(sats, chi=222):
+        banco.come(chi)
+        return banco.chiama(SRV.fattura_premio_estrazione, None, "x", "",
+                            corpo={"sats": sats})
+
+    def stato(h, chi=222):
+        banco.come(chi)
+        return banco.chiama(SRV.stato_premio_estrazione, h, "x", "")["stato"]
+
+    def versamento(h):
+        con = _db()
+        r = dict(con.execute("SELECT * FROM estrazioni_premi WHERE "
+                             "payment_hash=?", (h,)).fetchone())
+        con.close()
+        return r
+
+    def righe_premio(motivo, chi=None):
+        con = _db()
+        q = ("SELECT * FROM rimborsi_asta WHERE motivo=?"
+             + (" AND tg_id=?" if chi is not None else ""))
+        r = [dict(x) for x in con.execute(
+            q, (motivo,) + ((chi,) if chi is not None else ()))]
+        con.close()
+        return r
+
+    banco.come(222)
+    prova("sotto i 100 sats il premio e' un no", True,
+          "va da 100" in str(errore(SRV.fattura_premio_estrazione, None,
+                                    "x", "", corpo={"sats": 50})))
+    SRV.ESTRAZIONI_PREMIO_SATS = False
+    prova("a leva spenta la fattura e' un no", True,
+          "non è disponibile" in str(errore(SRV.fattura_premio_estrazione,
+                                            None, "x", "",
+                                            corpo={"sats": 21000})))
+    SRV.ESTRAZIONI_PREMIO_SATS = True
+    f1 = fattura(21000)
+    prova("la fattura del premio: invoice della cassaforte, 21.000 sats",
+          (True, 21000, False), (f1["invoice"].startswith("lnbc"), f1["sats"],
+                                 bool(f1.get("versato"))))
+    prova("ripremere ridà la STESSA fattura", f1["hash"],
+          fattura(21000)["hash"])
+    prova("non pagata: lo stato dice «chiesta»", "chiesta", stato(f1["hash"]))
+    banco.come(333)
+    prova("lo stato di un versamento altrui e' un 404", 404,
+          (errore(SRV.stato_premio_estrazione, f1["hash"], "x", "")
+           or (0,))[0])
+    pc = annuncio("21.000 sats")
+    no = errore(SRV.apri_estrazione, pc, None, "x", "",
+                corpo={"modo": "link", "giorni": 5,
+                       "premio_hash": f1["hash"]}) if banco.come(222) is None \
+        else None
+    prova("non versato: l'estrazione non si apre", (400, True, None),
+          (no and no[0], bool(no and "non risulta ancora versato" in no[1]),
+           _db().execute("SELECT id FROM estrazioni WHERE annuncio_id=?",
+                         (pc,)).fetchone()))
+    pagate.add(f1["hash"])
+    prova("pagata: lo stato dice «versata»", "versata", stato(f1["hash"]))
+    prova("una fattura nuova della stessa cifra riusa il versamento",
+          (f1["hash"], True), (lambda x: (x["hash"], x.get("versato")))(
+              fattura(21000)))
+    banco.come(333)
+    no = errore(SRV.apri_estrazione, pc, None, "x", "",
+                corpo={"modo": "link", "giorni": 5,
+                       "premio_hash": f1["hash"]})
+    prova("il versamento di un altro non apre niente", 400, no and no[0])
+    ep = apri(pc, {"modo": "link", "giorni": 5,
+                   "premio_hash": f1["hash"]})["estrazione"]
+    prova("si apre col premio versato, e la scheda lo dice",
+          (21000, "legata", ep["id"]),
+          (ep["premio_sats"], versamento(f1["hash"])["stato"],
+           versamento(f1["hash"])["estrazione_id"]))
+    pc2 = annuncio("Altri sats")
+    no = errore(SRV.apri_estrazione, pc2, None, "x", "",
+                corpo={"modo": "link", "giorni": 5,
+                       "premio_hash": f1["hash"]}) if banco.come(222) is None \
+        else None
+    prova("lo stesso versamento non apre una seconda estrazione", 400,
+          no and no[0])
+    banco.come(4444)
+    banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                 corpo={"annuncio": pc})
+    banco.come(4445)
+    banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                 corpo={"annuncio": pc})
+    con = _db()
+    try:
+        SRV.guardia_estrazione_pagata(con, pc)
+        no = None
+    except SRV.HTTPException as ex:
+        no = ex.detail
+    prova("coi sats versati e qualcuno dentro l'annuncio non si toglie",
+          True, bool(no and "premio in sats" in no))
+    # IL SORTEGGIO: il blocco sceglie fra i due; il premio va a chi vince
+    altezza = int(time.time()) // 60 - 1
+    con = _db()
+    con.execute("UPDATE estrazioni SET stato='attesa_blocco', "
+                "n_partecipanti=2, blocco_altezza=? WHERE id=?",
+                (altezza, ep["id"]))
+    con.commit()
+    con.close()
+    banco.DETTO.clear()
+    asyncio.run(SRV.giro_estrazioni())
+    vincitore = riga(ep["id"])["vincitore_id"]
+    vinte = righe_premio("estrazione_premio")
+    prova("estratta: UNA riga da 21.000 sats per chi ha vinto, dalla "
+          "cassaforte del versamento, e partita",
+          ("estratta", [(vincitore, 21000, versamento(f1["hash"])
+                         ["cassaforte"])], "vinta", [r["id"] for r in vinte]),
+          (riga(ep["id"])["stato"],
+           [(r["tg_id"], r["importo_sats"], r["cassaforte"]) for r in vinte],
+           versamento(f1["hash"])["stato"], partiti))
+    prova("chi vince legge che i sats partono da soli (niente contatto)",
+          (True, False),
+          (any("partono da soli" in t for t in detti_a(vincitore)),
+           any("scrivi a chi lo regala" in t for t in detti_a(vincitore))))
+    prova("chi regala legge che non deve fare niente", True,
+          any("non devi fare niente" in t for t in detti_a(222)))
+    asyncio.run(SRV.giro_estrazioni())
+    prova("un giro dopo non si paga una seconda volta", (1, 1),
+          (len(righe_premio("estrazione_premio")), len(partiti)))
+    # IL CANCELLO: chi arriva con la riga vecchia («legata») esce a mani
+    # vuote, anche verso chi regala
+    vecchia = {**versamento(f1["hash"]), "stato": "legata"}
+    con = _db()
+    doppia = SRV._premio_esce(con, vecchia, 222, "estrazione_premio_reso",
+                              "resa", pc)
+    con.commit()
+    con.close()
+    prova("il versamento esce una volta sola: la riga vecchia non paga "
+          "ancora", (0, "vinta", []),
+          (doppia, versamento(f1["hash"])["stato"],
+           righe_premio("estrazione_premio_reso")))
+    # chi vince non ha il Lightning address: la riga resta, e lo si dice
+    banco.DETTO.clear()
+    esito = asyncio.run(PAGA_RIMBORSO_VERO(vinte[0]["id"]))
+    prova("senza Lightning address la riga resta «da riscuotere» e il bot "
+          "dice come incassare", ("da_riscuotere", True),
+          (esito.get("stato"),
+           any("premio che hai vinto da incassare" in t
+               for t in detti_a(vincitore))))
+    # VUOTA: nessuno entra, il premio torna e il cartello si nasconde
+    f2 = fattura(5000)
+    pagate.add(f2["hash"])
+    stato(f2["hash"])
+    pv = annuncio("5.000 sats")
+    ev = apri(pv, {"modo": "link", "giorni": 5,
+                   "premio_hash": f2["hash"]})["estrazione"]
+    con = _db()
+    con.execute("UPDATE estrazioni SET chiude_il=? WHERE id=?",
+                (int(time.time()) - 5, ev["id"]))
+    con.commit()
+    con.close()
+    banco.DETTO.clear()
+    partiti.clear()
+    asyncio.run(SRV.giro_estrazioni())
+    rese = righe_premio("estrazione_premio_reso", 222)
+    prova("vuota: i 5.000 sats tornano a chi regala, partiti, e l'annuncio "
+          "si nasconde", ("vuota", [5000], "resa", 1, "nascosto"),
+          (riga(ev["id"])["stato"], [r["importo_sats"] for r in rese],
+           versamento(f2["hash"])["stato"], len(partiti),
+           stato_annuncio(pv)))
+    prova("...e chi regala lo legge", True,
+          any("tornano a te" in t for t in detti_a(222)))
+    # ANNULLATA a lista vuota: il premio torna subito
+    f3 = fattura(3000)
+    pagate.add(f3["hash"])
+    stato(f3["hash"])
+    pa = annuncio("3.000 sats")
+    ea = apri(pa, {"modo": "link", "giorni": 5,
+                   "premio_hash": f3["hash"]})["estrazione"]
+    partiti.clear()
+    banco.come(222)
+    banco.chiama(SRV.annulla_estrazione, ea["id"], "x", "")
+    prova("annullata: il premio torna subito", ("resa", 1),
+          (versamento(f3["hash"])["stato"], len(partiti)))
+    # L'ORFANO: pagato e mai legato torna dopo due ore; chi aspetta il
+    # moderatore no
+    f4 = fattura(4000)
+    pagate.add(f4["hash"])
+    stato(f4["hash"])
+    f5 = fattura(6000)
+    pagate.add(f5["hash"])
+    stato(f5["hash"])
+    con = _db()
+    con.execute("UPDATE estrazioni_premi SET versata_il=? WHERE "
+                "payment_hash IN (?, ?)",
+                (int(time.time()) - SRV.ESTRAZIONE_PREMIO_ORFANO_S - 5,
+                 f4["hash"], f5["hash"]))
+    con.execute("INSERT OR REPLACE INTO estrazioni_attese(annuncio_id, "
+                "venditore_id, opzioni, creato) VALUES(?,?,?,?)",
+                (987654, 222, json.dumps({"modo": "link", "giorni": 5,
+                                          "premio_hash": f5["hash"]}),
+                 int(time.time())))
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_premi_estrazioni())
+    prova("orfano dopo due ore: torna; in revisione: aspetta",
+          ("resa", "versata"),
+          (versamento(f4["hash"])["stato"], versamento(f5["hash"])["stato"]))
+    con = _db()
+    con.execute("DELETE FROM estrazioni_attese WHERE annuncio_id=987654")
+    con.commit()
+    con.close()
+    asyncio.run(SRV.giro_premi_estrazioni())
+    prova("...rifiutato il premio, torna anche lui", "resa",
+          versamento(f5["hash"])["stato"])
+    # la fattura pagata a foglio chiuso la vede il giro
+    f6 = fattura(7000)
+    pagate.add(f6["hash"])
+    asyncio.run(SRV.giro_premi_estrazioni())
+    prova("pagata ad app chiusa: il giro la segna versata", "versata",
+          versamento(f6["hash"])["stato"])
+    # la busta dice il tetto, e a leva spenta zero
+    banco.come(222)
+    prova("le scelte del foglio portano l'impronta, e la leva spenta la "
+          "rifiuta", (f6["hash"], True),
+          (SRV.opzioni_estrazione({"modo": "link", "giorni": 3,
+                                   "premio_hash": f6["hash"]})["premio_hash"],
+           (lambda: (setattr(SRV, "ESTRAZIONI_PREMIO_SATS", False),
+                     "non è disponibile" in str(errore(
+                         _as_coro, SRV.opzioni_estrazione,
+                         {"modo": "link", "giorni": 3,
+                          "premio_hash": f6["hash"]})),
+                     setattr(SRV, "ESTRAZIONI_PREMIO_SATS", True))[1])()))
 
 
 if __name__ == "__main__":

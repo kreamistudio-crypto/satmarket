@@ -4575,7 +4575,10 @@ def prove_doppio_wallet():
     # NOVE dal 4 dic 2026 (cantiere salvadanaio): la fattura del
     # versamento nel salvadanaio di vendita (`salvadanaio_versa`), che
     # passa la SUA cassaforte (`CASSAFORTE_SALVADANAIO`).
-    prova("...e le strade che coniano sono nove", 9, len(chiamate))
+    # DIECI dal 4 dic 2026: il premio in sats di un'estrazione
+    # (`fattura_premio_estrazione`), la cassaforte del denaro nuovo,
+    # scritta nella sua riga di `estrazioni_premi`.
+    prova("...e le strade che coniano sono dieci", 10, len(chiamate))
 
     # 3) chi legge passa la colonna della riga, mai un letterale
     prova("nessun invoice_pagata a un argomento solo", [],
@@ -31209,8 +31212,17 @@ def prove_pagina_acquisto():
     # NOVE dal 4 dic 2026 (cantiere salvadanaio): `salvadanaio_versa`, il
     # versamento nel salvadanaio di vendita. Scrive la sua riga in
     # `salvadanaio_versamenti`, e l'accredito e' una riga del registro.
-    prova("chi conia una fattura in entrata e' nove", 9,
+    # DIECI dal 4 dic 2026 (cantiere premio-sats): `fattura_premio_estrazione`,
+    # il premio in sats versato da chi regala. Scrive la sua riga in
+    # `estrazioni_premi`, senza await fra il conio e l'INSERT (qui sotto).
+    prova("chi conia una fattura in entrata e' dieci", 10,
           codice(src).count("await crea_invoice_escrow("))
+    i = src.index("crea_invoice_escrow(",
+                 src.index("def fattura_premio_estrazione("))
+    j = src.index("INSERT INTO estrazioni_premi", i)
+    prova("fattura_premio_estrazione: niente da aspettare fra invoice e "
+          "INSERT oltre all'apertura del database", False,
+          "await " in codice(src[i:j]))
 
     # 3. Il punto NON esce su Nostr (tariffa interna del checkout,
     #    imperfezione dichiarata): ne' il costo ne' il testo.
@@ -61495,6 +61507,7 @@ LEVE_NEL_LIBRO = {
     "RICHIESTA_PUNTI": "«Chiedi al venditore se spedisce con InPost o Poste»",
     "ESTRAZIONI_IN_HOME": "c'è il riquadro «🎁 In palio»",
     "ESTRAZIONI_ESCLUDI_VINCITORE": "Escludi chi ha vinto la mia estrazione precedente",
+    "ESTRAZIONI_PREMIO_SATS": "Il premio in sats che arriva da solo",
     "MANCIA_ATTIVA": "La mancia al venditore",
     "RACCOLTE_ATTIVE": "Le raccolte fondi in sats",
     "RACCOLTA_GARANTITA_ATTIVA": "«🛡️ Sostieni con garanzia»",
@@ -61589,7 +61602,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     CODICI_SCONTO_MIN_PERCENTO CODICI_SCONTO_PERCENTI
     CODICI_SCONTO_TENTATIVI_ORA CODICI_SCONTO_VALORI_EUR
     CODICI_SCONTO_VALORI_SATS CONNETTORI_SYNC_MANUALE_S CONTATORE_UTENTI
-    DIGITALE_MIN_VENDITE ESTRAZIONE_BIGLIETTO_MAX_SATS
+    DIGITALE_MIN_VENDITE ESTRAZIONE_BIGLIETTO_MAX_SATS ESTRAZIONE_PREMIO_MAX_SATS
     ESTRAZIONI_BIGLIETTO_A_PAGAMENTO ETICHETTA_OBBLIGATORIA
     FEEDBACK_MODIFICA_GIORNI FEE_DINAMICA_TOTALE_PERCENTO FERIE_MAX_GIORNI
     FERIE_PREAVVISO_ORE GIORNI_COLPO GIORNI_DATA_ANNUNCIO GIORNI_INDIRIZZO
@@ -183616,9 +183629,11 @@ def prove_apri_nel_wallet():
     # (4 dic 2026, salvadanaio) il decimo QR e' quello del versamento nel
     # salvadanaio di vendita (`sdQr`): il suo «Apri il wallet» passa
     # dalla porta
-    prova("nessun flusso lancia `lightning:` da solo dopo una fetch: lo schema sta nella porta, nei dieci QR, "
+    # (4 dic 2026, premio-sats) lo stesso foglio disegna anche la fattura
+    # del premio in sats (`apriPagaPremio`): un QR di piu', stesso riquadro
+    prova("nessun flusso lancia `lightning:` da solo dopo una fetch: lo schema sta nella porta, negli undici QR, "
           "nel Riprova e nella paginetta del browser, e in nessuna navigazione da script",
-          [0, 12, 1],
+          [0, 13, 1],
           [len([l for l in mini.splitlines()
                 if re.search(r"""location(\.href)?\s*=\s*['"`]lightning:""", l)]),
            mini.count("('lightning:' + "), mini.count("apriDalBrowser('lightning:' + bolt11)")])
@@ -212885,6 +212900,8 @@ def prove_premio_da_vendi():
           "const el = id => campi[id];\n"
           "let estrModo = 'inviti', estrChi = 'telegram', estrQuandoScelto = 'numero';\n"
           "let estrEscludiAcceso = false;\n"
+          # il premio in sats (4 dic 2026): la scelta e l'impronta
+          "let estrPremioScelto = 'mano', estrPremioHash = '';\n"
           + pezzo_js(mini, "function estrScelte(", "\n}\n") + "\n}\n"
           + pezzo_js(mini, "function estrNoQuando(", "\n}\n") + "\n}\n"
           + pezzo_js(mini, "function estrQuandoRiga(", "\n}\n") + "\n}\n"
@@ -212900,11 +212917,19 @@ def prove_premio_da_vendi():
           "f.escludiSpenta = estrScelte().escludi_vincitore;\n"
           "estrEscludiAcceso = true; f.escludiAccesa = estrScelte().escludi_vincitore;\n"
           "campi.estrEscludi.checked = false; f.escludiNonToccata = estrScelte().escludi_vincitore;\n"
+          "f.premioMano = estrScelte().premio_hash;\n"
+          "estrPremioScelto = 'sats'; f.premioSenzaVersamento = estrScelte().premio_hash;\n"
+          "estrPremioHash = 'ab12'; f.premioVersato = estrScelte().premio_hash;\n"
+          "estrPremioScelto = 'mano'; f.premioTornatoAMano = estrScelte().premio_hash;\n"
           "console.log(JSON.stringify(f));\n")
     r = _node_banco(js)
     if r is None:
         salta("il foglio a passi in node", "node non c'e'")
         return
+    prova("il premio in sats (4 dic 2026): l'impronta viaggia solo con «⚡ "
+          "Sats» e il versamento fatto", [None, None, "ab12", None],
+          [r.get("premioMano"), r.get("premioSenzaVersamento"),
+           r.get("premioVersato"), r.get("premioTornatoAMano")])
     prova("la spunta «escludi chi ha vinto» viaggia solo a leva accesa e "
           "toccata (3 dic 2026): spenta di serie", [None, True, None],
           [r.get("escludiSpenta"), r.get("escludiAccesa"),

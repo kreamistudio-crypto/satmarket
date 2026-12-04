@@ -20856,6 +20856,27 @@ document.getElementById('cartello')?.remove();</script>
       </div>
     </div>
     <div class="estr-pagina" data-pagina="fine" hidden>
+      <!-- IL PREMIO IN SATS (4 dic 2026, cantiere premio-sats; Andrea aveva
+           vinto un premio e ha dovuto scrivere a chi lo regalava per
+           riceverlo; Alan: «bisogna incassare come se stessi vendendo un
+           oggetto»). «⚡ Sats»: chi regala li versa adesso con una fattura,
+           e a estrazione fatta partono da soli verso il wallet di chi vince.
+           Solo a leva accesa (`estrazioni_premio_sats` della busta). -->
+      <div id="estrPremioBox" hidden>
+        <b style="font-size:13.5px">Come arriva il premio a chi vince</b>
+        <div class="estr-modo" id="estrPremio">
+          <button type="button" data-premio="mano" class="on" onclick="estrScegliPremio('mano')">📦 Lo consegno io</button>
+          <button type="button" data-premio="sats" onclick="estrScegliPremio('sats')">⚡ Sats, da soli</button>
+        </div>
+        <div id="estrPremioSatsRiga" style="display:none">
+          <div class="qta-riga"><span class="qta-lab">Quanti sats</span></div>
+          <div class="field" style="display:flex;gap:10px;align-items:center">
+            <input id="estrPremioSats" type="text" inputmode="numeric" autocomplete="off" oninput="estrPremioHash = ''" style="flex:1">
+            <span style="font-weight:800;color:var(--muted)">sats</span>
+          </div>
+        </div>
+        <div id="estrPremioNota" style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px"></div>
+      </div>
       <div class="field"><textarea id="estrRegole" rows="3" maxlength="600" placeholder="Regolamento (facoltativo): per esempio «spedizione in Italia a mio carico»"></textarea></div>
       <div class="estr-riepilogo" id="estrRiepilogo"></div>
     </div>
@@ -20868,11 +20889,11 @@ document.getElementById('cartello')?.remove();</script>
   <div class="sheet" id="estrPagaSheet" role="dialog" aria-modal="true">
     <div class="grab"></div>
     <div class="sheet-testa">
-      <h3>🎟 Il tuo biglietto</h3>
+      <h3 id="estrPagaTitolo">🎟 Il tuo biglietto</h3>
       <button type="button" class="pacco-x" onclick="navIndietro()"
               title="Chiudi" aria-label="Chiudi">✕</button>
     </div>
-    <h3 style="margin:4px 0 8px"><span class="mono" id="estrPagaCifra" style="color:var(--sats)"></span> <span style="font-size:12px;color:var(--muted)">sats</span> a chi regala</h3>
+    <h3 style="margin:4px 0 8px"><span class="mono" id="estrPagaCifra" style="color:var(--sats)"></span> <span style="font-size:12px;color:var(--muted)">sats</span> <span id="estrPagaDove">a chi regala</span></h3>
     <div class="qr" id="estrPagaQr"></div>
     <div class="invoice" id="estrPagaInvoice" onclick="copiaFatturaBiglietto()" style="cursor:pointer" title="Tocca per copiare"></div>
     <div style="font-size:11.5px;color:var(--muted);font-weight:600;text-align:center;margin:-8px 0 12px">inquadra il QR col wallet, o tocca la fattura per copiarla</div>
@@ -24015,6 +24036,8 @@ async function loadListings(anonimo){
   /* il biglietto a pagamento delle estrazioni (30 nov 2026), a leva */
   if (j.estrazioni_biglietto !== undefined) estrBigliettoAcceso = !!j.estrazioni_biglietto;
   if (j.estrazioni_escludi !== undefined) estrEscludiAcceso = !!j.estrazioni_escludi;
+  /* il premio in sats (4 dic 2026): il tetto in sats, 0 = scelta spenta */
+  if (j.estrazioni_premio_sats !== undefined) estrPremioMax = Number(j.estrazioni_premio_sats) || 0;
   /* L'indirizzo del servizio nascosto, per chi lo vuole COPIARE: il
      giudice suOnion() dice se ci siamo dentro, questo dice QUAL E'.
      Senza (server di ieri, o ONION_HOST vuoto) il cassetto e il
@@ -64370,6 +64393,46 @@ function aggiornaPalioCta(id){
 let estrBigliettoAcceso = false, estrPagamento = null, estrPagaBattito = null;
 /* la spunta «Escludi chi ha vinto la mia estrazione precedente» (3 dic 2026) */
 let estrEscludiAcceso = false;
+/* IL PREMIO IN SATS (4 dic 2026, cantiere premio-sats): il tetto della
+   leva (0 = scelta spenta), la scelta, l'impronta del versamento gia'
+   pagato, e la fattura del premio col suo battito */
+let estrPremioMax = 0, estrPremioScelto = 'mano', estrPremioHash = '',
+    estrPremioPag = null, estrPremioBattito = null;
+const ESTR_PREMIO_NOTA = {
+  mano: 'A estrazione fatta il bot dà a te e a chi vince il contatto dell\'altro, e vi mettete d\'accordo per la consegna.',
+  sats: 'Li versi adesso a Barattolo con una fattura. A estrazione fatta partono da soli verso il wallet di chi vince: nessuno deve scrivere a nessuno. Se l\'estrazione non si fa, tornano a te.'
+};
+/* la cifra di partenza: quanto vale il premio, in sats */
+function estrPrezzoPremioSats(){
+  if (estrDaVendi) return prezzoFormSats();
+  const l = listings.find(x => x.id === estrAnnuncio) || myListings.find(x => x.id === estrAnnuncio) || {};
+  return Number(l.price) || 0;
+}
+function estrScegliPremio(q){
+  haptic();
+  estrPremioScelto = q === 'sats' && estrPremioMax > 0 ? 'sats' : 'mano';
+  estrPremioHash = '';
+  document.querySelectorAll('#estrPremio button').forEach(b =>
+    b.classList.toggle('on', b.dataset.premio === estrPremioScelto));
+  el('estrPremioSatsRiga').style.display = estrPremioScelto === 'sats' ? '' : 'none';
+  if (estrPremioScelto === 'sats' && !el('estrPremioSats').value) {
+    const n = estrPrezzoPremioSats();
+    if (n > 0) el('estrPremioSats').value = String(Math.min(n, estrPremioMax));
+  }
+  el('estrPremioNota').textContent = ESTR_PREMIO_NOTA[estrPremioScelto];
+  if (ESTR_PAGINE[estrPasso] === 'fine') estrRiepilogo();
+}
+function estrPremioSatsScelti(){
+  return estrPremioScelto === 'sats'
+    ? parseInt(el('estrPremioSats').value.replace(/\D/g, '') || '0', 10) : 0;
+}
+/* il no della cifra, detto prima della fattura ('' = va bene) */
+function estrNoPremio(){
+  if (estrPremioScelto !== 'sats') return '';
+  const n = estrPremioSatsScelti();
+  return n >= 100 && n <= estrPremioMax ? ''
+    : `Il premio in sats va da 100 a ${fmt(estrPremioMax)} sats`;
+}
 const ESTR_MODO_NOTA = {
   link: 'Ti diamo un link solo per questa estrazione: partecipa chi lo apre e preme «Partecipo», già iscritto o nuovo. Chi è nuovo diventa anche tuo invitato.',
   /* (3 dic 2026) Jj ha scelto gli invitati e ha cercato il «Partecipo»
@@ -64414,7 +64477,9 @@ function estrScelte(){
           ...(estrQuandoScelto === 'numero' ? {} : {giorni: g}),
           ...(estrQuandoScelto === 'data' ? {} : {partecipanti: n}),
           regolamento: el('estrRegole').value.trim(),
-          ...(estrEscludiAcceso && el('estrEscludi').checked ? {escludi_vincitore: true} : {})};
+          ...(estrEscludiAcceso && el('estrEscludi').checked ? {escludi_vincitore: true} : {}),
+          /* il premio in sats gia' versato (4 dic 2026) */
+          ...(estrPremioScelto === 'sats' && estrPremioHash ? {premio_hash: estrPremioHash} : {})};
 }
 /* il no del passo «quando», detto prima del viaggio ('' = va bene) */
 function estrNoQuando(sc){
@@ -64450,6 +64515,8 @@ function estrRiepilogo(){
           + '.</div>'
         : `<div>🎟 Biglietto gratis.</div>`)(estrBiglietto(sc)))
     + `<div>🧱 Il vincitore lo sceglie il primo blocco Bitcoin dopo la chiusura.</div>`
+    + (estrPremioScelto === 'sats'
+        ? `<div>⚡ Premio: <b>${fmt(estrPremioSatsScelti())}</b> sats. Li versi adesso, e a estrazione fatta partono da soli verso il wallet di chi vince.</div>` : '')
     + `<div>📤 ${dopo}</div>`;
 }
 function estrVaiPasso(i){
@@ -64483,6 +64550,12 @@ async function estrAvanti(btn){
     if (no) { toast(no); return; }
   }
   if (estrPasso < ESTR_PAGINE.length - 1) { estrVaiPasso(estrPasso + 1); return; }
+  /* IL PREMIO IN SATS (4 dic 2026): prima si versa, poi si pubblica */
+  if (estrPremioScelto === 'sats' && !estrPremioHash) {
+    const no = estrNoPremio();
+    if (no) { toast(no); return; }
+    if (!(await versaPremio(btn))) return;
+  }
   if (estrDaVendi) { await palioConfermato(btn); return; }
   await inviaEstrazione(btn);
 }
@@ -64497,6 +64570,10 @@ function estrAzzera(){
   el('estrMinimo').value = '0';
   el('estrEscludi').checked = false;
   el('estrEscludiRiga').hidden = !estrEscludiAcceso;
+  /* il premio in sats (4 dic 2026): di serie «lo consegno io», com'era */
+  el('estrPremioBox').hidden = !(estrPremioMax > 0);
+  el('estrPremioSats').value = '';
+  estrScegliPremio('mano');
   estrScegliQuando('data');
 }
 /* CHI PUO' PARTECIPARE (30 nov 2026): la scelta di chi regala, con il
@@ -64557,7 +64634,8 @@ async function inviaEstrazione(btn){
     const d = await r.json().catch(()=>({}));
     if (!r.ok) { ripristina(); toast(d.detail || 'Operazione non riuscita'); return; }
     ripristina();
-    navIndietro();
+    if (el('estrazioneSheet').classList.contains('open')) navIndietro();
+    estrPremioHash = '';
     for (const lista of [listings, myListings])
       (lista || []).forEach(x => { if (x.id === estrAnnuncio) x.inPalio = true; });
     toast('🎁 Estrazione aperta: condividi il link');
@@ -64615,8 +64693,11 @@ function htmlEstrazione(e, id){
        Mini App non lo vedeva. Il codice, se c'e', viaggia ancora. */
     /* il bottone «Partecipo» sta nel recinto in alto, al posto di
        «Acquista» (30 nov 2026): qui resta solo la riga sugli account */
+    /* il premio in sats (4 dic 2026): niente consegna a mano */
     const partecipa = (!e.mia && !e.mio && e.modo === 'link')
-      ? (e.solo_telegram !== false
+      ? (e.premio_sats > 0
+          ? `<div style="margin-top:8px;font-size:13px;color:var(--muted)">${e.solo_telegram !== false ? 'Partecipano solo account Telegram.' : 'Partecipano tutti, anche gli account Nostr.'} Se vinci, i sats arrivano da soli sul tuo wallet.</div>`
+        : e.solo_telegram !== false
           ? `<div style="margin-top:8px;font-size:13px;color:var(--muted)">Partecipano solo account Telegram. Se vinci, chi regala riceve il tuo contatto Telegram per la consegna.</div>`
           : `<div style="margin-top:8px;font-size:13px;color:var(--muted)">Partecipano tutti, anche gli account Nostr. Se vinci, chi regala riceve il tuo contatto (Telegram o Nostr) per la consegna.</div>`) : '';
     const mia = e.mia
@@ -64640,6 +64721,7 @@ function htmlEstrazione(e, id){
           ? `✅ Raggiunto il minimo di <b>${e.minimo}</b> biglietti: si fa.`
           : `⏳ Si fa solo se entro il ${estrQuando(e.minimo_entro)} si arriva a <b>${e.minimo}</b> biglietti. Fino ad allora il pagamento resta in sospeso nel wallet di chi partecipa, e se non si arriva torna da solo, senza costi.`}</div>` : ''}
       ${e.escludi_vincitore ? `<div style="margin-top:6px">🚫 Chi ha vinto l'estrazione precedente di chi regala stavolta non partecipa.</div>` : ''}
+      ${e.premio_sats > 0 ? `<div style="margin-top:6px">⚡ Premio: <b>${fmt(e.premio_sats)} sats</b>, già versati a Barattolo: a chi vince arrivano da soli sul suo wallet.</div>` : ''}
       ${regole}${mio}${partecipa}${mia}${prova}`;
   }
   if (e.stato === 'attesa_blocco') {
@@ -64651,7 +64733,12 @@ function htmlEstrazione(e, id){
     const blocco = e.blocco_link
       ? `<a href="${esc(e.blocco_link)}" target="_blank" rel="noopener">blocco ${e.blocco_altezza}</a>`
       : `blocco ${e.blocco_altezza}${e.simulato ? ' (simulato)' : ''}`;
-    const tuo = e.ho_vinto
+    /* il premio in sats (4 dic 2026): parte da solo, nessuno scrive */
+    const tuo = e.ho_vinto && e.premio_sats > 0
+      ? `<div style="margin-top:8px">🎉 <b>Hai vinto!</b> I <b>${fmt(e.premio_sats)} sats</b> del premio arrivano da soli sul tuo wallet.</div>`
+      : e.mia && e.premio_sats > 0
+      ? `<div style="margin-top:8px">⚡ I sats del premio sono partiti da soli verso il wallet di chi ha vinto.</div>`
+      : e.ho_vinto
       ? `<div style="margin-top:8px">🎉 <b>Hai vinto!</b> Per la consegna scrivi a chi lo regala: ${estrContatto(e.contatto)}</div>`
       : e.mia ? `<div style="margin-top:8px">Scrivi al vincitore per la consegna: ${estrContatto(e.contatto)}</div>` : '';
     return `<h4>🎉 Ha vinto il numero ${e.vincitore_numero}</h4>
@@ -64660,15 +64747,15 @@ function htmlEstrazione(e, id){
   }
   if (e.stato === 'sotto_minimo') {
     return `<h4>🎁 Estrazione non fatta: minimo non raggiunto</h4>
-      <div>Servivano <b>${e.minimo}</b> biglietti in 48 ore e ne sono arrivati ${chi}. I pagamenti in sospeso sono tornati a chi li aveva fatti, e l'annuncio è di nuovo in vendita.</div>`;
+      <div>Servivano <b>${e.minimo}</b> biglietti in 48 ore e ne sono arrivati ${chi}. I pagamenti in sospeso sono tornati a chi li aveva fatti, e ${e.premio_sats > 0 ? 'i sats del premio a chi lo regalava' : 'l\'annuncio è di nuovo in vendita'}.</div>`;
   }
   if (e.stato === 'incompleta') {
     return `<h4>🎁 Estrazione chiusa senza sorteggio</h4>
-      <div>Doveva arrivare a <b>${fmt(Number(e.chiude_a) || 0)}</b> partecipanti e in un anno si è fermata a ${chi}: con meno non si estrae. L'annuncio è tornato com'era.</div>`;
+      <div>Doveva arrivare a <b>${fmt(Number(e.chiude_a) || 0)}</b> partecipanti e in un anno si è fermata a ${chi}: con meno non si estrae. ${e.premio_sats > 0 ? 'I sats del premio sono tornati a chi lo regalava.' : 'L\'annuncio è tornato com\'era.'}</div>`;
   }
   if (e.stato === 'vuota') {
     return `<h4>🎁 Estrazione chiusa senza partecipanti</h4>
-      <div>Nessuno ha preso un biglietto: l'annuncio è tornato in vendita.</div>`;
+      <div>Nessuno ha preso un biglietto: ${e.premio_sats > 0 ? 'i sats del premio sono tornati a chi lo regalava.' : 'l\'annuncio è tornato in vendita.'}</div>`;
   }
   return '';
 }
@@ -64784,6 +64871,11 @@ async function apriPagaBiglietto(dati, id){
              fine: dati.scade_tra > 0 ? Date.now() + dati.scade_tra * 1000 : 0};
   estrPagamento = p;
   fermaBattitoBiglietto();
+  /* lo stesso foglio fa anche la fattura del premio (4 dic 2026) */
+  estrPremioPag = null;
+  if (typeof fermaBattitoPremio === 'function') fermaBattitoPremio();
+  el('estrPagaTitolo').textContent = '🎟 Il tuo biglietto';
+  el('estrPagaDove').textContent = 'a chi regala';
   /* col minimo (3 dic 2026) la fattura e' una hold di Barattolo: i sats
      restano in sospeso fino al minimo, e se non si arriva tornano */
   el('estrPagaNota').textContent = p.hold
@@ -64833,9 +64925,100 @@ async function apriPagaBiglietto(dati, id){
   }
 }
 function copiaFatturaBiglietto(){
-  const p = estrPagamento; if (!p) return;
+  /* lo stesso foglio fa anche la fattura del premio in sats (4 dic 2026) */
+  const p = estrPremioPag || estrPagamento; if (!p) return;
   haptic();
   copiaLink(p.invoice, 'Fattura copiata 📋');
+}
+/* ══ IL PREMIO IN SATS: IL VERSAMENTO (4 dic 2026, cantiere premio-sats) ══
+   Prima che l'estrazione si apra chi regala versa i sats a Barattolo con
+   una fattura della cassaforte; a estrazione fatta partono da soli verso
+   il wallet di chi vince. Un versamento della stessa cifra gia' pagato e
+   non usato torna buono senza pagare di nuovo (`versato`). Il foglio e'
+   quello del biglietto, con le sue parole; quando il pagamento si vede
+   si chiude e il gesto finale riparte da solo (`estrAvanti`). Torna
+   true se il versamento c'e' gia'. */
+async function versaPremio(btn){
+  const sats = estrPremioSatsScelti();
+  const ripristina = bottoneInAttesa(btn, '⚡ Un attimo…');
+  try {
+    const r = await fetch(`${API_BASE}/estrazioni/premio/fattura`, {
+      method:'POST', headers:{'X-Tg-Init-Data':authHdr(), 'Content-Type':'application/json'},
+      body: JSON.stringify({sats})});
+    const d = await r.json().catch(()=>({}));
+    ripristina();
+    if (!r.ok) { toast(d.detail || 'Operazione non riuscita'); return false; }
+    if (d.versato) { estrPremioHash = d.hash; return true; }
+    apriPagaPremio(d, btn);
+    return false;
+  } catch(e) { ripristina(); toast('Rete assente: riprova'); return false; }
+}
+function fermaBattitoPremio(){
+  if (estrPremioBattito) { clearInterval(estrPremioBattito); estrPremioBattito = null; }
+}
+async function statoPremio(p){
+  const r = await fetch(`${API_BASE}/estrazioni/premio/${p.hash}/stato`, {method:'POST',
+    headers:{'X-Tg-Init-Data':authHdr()}});
+  const d = await r.json().catch(()=>({}));
+  return r.ok ? d : {};
+}
+/* il pagamento si e' visto: il foglio si chiude e, passato il tempo che
+   l'indietro vuole fra due passi, riparte il gesto finale del foglio
+   dell'estrazione (che ora trova l'impronta del versamento) */
+function premioVersato(p){
+  fermaBattitoPremio();
+  if (estrPremioPag !== p) return;
+  estrPremioPag = null;
+  estrPremioHash = p.hash;
+  if (el('estrPagaSheet').classList.contains('open')) navIndietro();
+  toast('⚡ Premio versato', 3000);
+  setTimeout(() => {
+    if (estrPremioHash === p.hash && el('estrazioneSheet').classList.contains('open'))
+      estrAvanti(el('estrAvanti'));
+  }, 450);
+}
+async function apriPagaPremio(dati, btn){
+  haptic();
+  const p = {hash: dati.hash, invoice: dati.invoice, sats: dati.sats,
+             fine: dati.scade_tra > 0 ? Date.now() + dati.scade_tra * 1000 : 0};
+  estrPremioPag = p;
+  estrPagamento = null;
+  fermaBattitoBiglietto();
+  fermaBattitoPremio();
+  el('estrPagaTitolo').textContent = '⚡ Il premio';
+  el('estrPagaDove').textContent = 'a Barattolo';
+  el('estrPagaNota').textContent = 'Appena il pagamento arriva l\'estrazione si apre. A estrazione fatta questi sats partono da soli verso il wallet di chi vince; se non si estrae, tornano a te.';
+  el('estrPagaCifra').textContent = fmt(p.sats);
+  el('estrPagaInvoice').textContent = p.invoice;
+  portaWallet(el('estrPagaWallet'), p.invoice);
+  el('sheetBg').classList.add('open');
+  el('estrPagaSheet').classList.add('open');
+  disegnaQr(el('estrPagaQr'), ('lightning:' + p.invoice).toUpperCase(), 'Alphanumeric');
+  estrPremioBattito = setInterval(async () => {
+    if (!el('estrPagaSheet').classList.contains('open') || estrPremioPag !== p) {
+      fermaBattitoPremio(); return;
+    }
+    const d = await statoPremio(p).catch(()=>({}));
+    if (d.stato === 'versata') { premioVersato(p); return; }
+    if (p.fine && Date.now() >= p.fine && estrPremioPag === p) {
+      fermaBattitoPremio();
+      estrPremioPag = null;
+      if (el('estrPagaSheet').classList.contains('open')) navIndietro();
+      toast('La fattura è scaduta: premi di nuovo il tasto per averne una nuova', 6000);
+    }
+  }, MANCIA_BATTITO_MS);
+  /* col wallet collegato si paga da soli; al primo intoppo resta il QR */
+  if (walletNwcPaga()) {
+    let cliente = null;
+    try {
+      cliente = await clientNwc(walletNwcPaga());
+      await cliente.paga(p.invoice);
+      const d = await statoPremio(p).catch(()=>({}));
+      if (d.stato === 'versata') premioVersato(p);
+    } catch(e) {
+      toast(`Il wallet non ha pagato (${(e && e.message) || 'non risponde'}): puoi pagare dal QR`, 6000);
+    } finally { if (cliente) cliente.chiudi(); }
+  }
 }
 function condividiEstrazione(){
   if (!estrCorrente || !estrCorrente.link || !currentListing) return;

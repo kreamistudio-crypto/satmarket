@@ -1080,6 +1080,13 @@ ESTRAZIONI_MEMPOOL_API = "https://mempool.space/api"
 # Lightning address di chi regala; il tetto del biglietto e' in sats.
 ESTRAZIONI_BIGLIETTO_A_PAGAMENTO = True
 ESTRAZIONE_BIGLIETTO_MAX_SATS = 100_000
+# IL PREMIO IN SATS nelle estrazioni (4 dic 2026): chi regala sceglie
+# «⚡ Sats», li versa a Barattolo prima che l'estrazione si apra, e a
+# estrazione fatta partono da soli verso il Lightning address di chi vince
+# (se non si estrae tornano a chi regala). Accesa di serie; False toglie la
+# scelta. Il tetto del premio e' in sats.
+ESTRAZIONI_PREMIO_SATS = True
+ESTRAZIONE_PREMIO_MAX_SATS = 500_000
 # «IN PALIO» (30 nov 2026): il riquadro in home sotto «Cerco», un FILTRO
 # della vetrina come «Offerte» (solo gli oggetti con un'estrazione aperta
 # a link). Accesa di serie; False toglie il riquadro e il filtro (le
