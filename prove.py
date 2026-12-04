@@ -226291,6 +226291,7 @@ def prove_sbaratto_avvisi_venditore():
     senza garanzia parte il secondo. Ogni regola ha la sua controprova."""
     print("\n[$₿aratto: gli avvisi a chi vende]")
     import re as _re
+    import sqlite3 as _sq
     src = _SORGENTE
     con, amb = _banco_eventi_p2p()
     # i pezzi nuovi, dal sorgente: costanti e funzioni, mai una copia
@@ -226450,6 +226451,25 @@ def prove_sbaratto_avvisi_venditore():
           [[(B, FORTE)], []], [prima5, arriva(o5, "taken", "buyer", "invoice-next", ORA + 6)])
     # ...e chi compra in sats, alla presa, continua a sentirla (la controprova
     # e' il caso 4 qui sopra: `o4` senza legame)
+    # (revisione della promozione, 4 dic 2026) LA PRESA ZITTITA NON E'
+    # DETTA: se lo scambio torna nel libro prima della garanzia, chi ha
+    # pubblicato non sente «tornato» per una presa mai saputa
+    o6 = nuovo(lega=True)
+    prova("presa zittita, poi chi compra si ritira prima della garanzia: a chi "
+          "vende i sats niente", [[], []],
+          [arriva(o6, "taken", "buyer", "invoice-next", ORA),
+           arriva(o6, "canceled", "buyer", "republished", ORA + 30)])
+    # ...le controprove: col forte partito (alla presa o alla garanzia) la
+    # presa e' detta, e il ritorno nel libro e' una notizia
+    o7 = nuovo(lega=True)
+    arriva(o7, "taken", "buyer", "hold-next", ORA)
+    o8 = nuovo(lega=True)
+    arriva(o8, "taken", "buyer", "invoice-next", ORA)
+    arriva(o8, "hold-invoice-requested", "mostro", "invoice", ORA + 20)
+    prova("...ma col forte partito, alla presa o alla garanzia, il ritorno nel "
+          "libro si dice", [True, True],
+          [bool(arriva(o7, "canceled", "buyer", "republished", ORA + 30)),
+           bool(arriva(o8, "canceled", "buyer", "republished", ORA + 40))])
     # IL CONTO ALLA ROVESCIA DI CHI PAGA IN EURO: mai sats, mai scambio
     for f in ("_durata_detta_p2p", "testo_conto_p2p", "testo_conto_via_euro_p2p",
               "testo_un_minuto_via_euro_p2p"):
@@ -226474,6 +226494,30 @@ def prove_sbaratto_avvisi_venditore():
     prova("la ricevuta di chi ha pagato in euro: un messaggio, senza sats",
           [True, True], ["✅ <b>Gli euro sono arrivati:</b> «{titolo}» è " in ric,
                          '"e i sats vanno a lui", "e il pagamento va a lui")' in ric])
+    # (revisione della promozione, 4 dic 2026) CHI HA PAGATO IN EURO lo
+    # dicono le righe del server, mai il legame che porta il client: un
+    # ordine legato ma pagato col wallet ha la ricevuta di sempre
+    exec(_senza_prosa(pezzo("_pagato_in_euro")), amb)
+    pie = amb["_pagato_in_euro"]
+    cr = _sq.connect(":memory:")
+    esiti = [pie(cr, 7)]                                  # niente tabelle
+    cr.execute("CREATE TABLE via_euro_scambi(ordine_p2p TEXT, compratore INTEGER, "
+               "ordine INTEGER, creato INTEGER)")
+    cr.execute("INSERT INTO via_euro_scambi VALUES('x', 1, 7, 0)")
+    esiti.append(pie(cr, 7))                              # solo il legame
+    cr.execute("CREATE TABLE salvadanaio_impegni(ordine_id INTEGER, stato TEXT)")
+    cr.execute("INSERT INTO salvadanaio_impegni VALUES(7, 'annullato')")
+    esiti.append(pie(cr, 7))                              # impegno caduto
+    cr.execute("INSERT INTO salvadanaio_impegni VALUES(8, 'confermato')")
+    esiti.append(pie(cr, 8))                              # salvadanaio
+    cr.execute("CREATE TABLE giroconti(ordine_id INTEGER, stato TEXT)")
+    cr.execute("INSERT INTO giroconti VALUES(9, 'in_corso')")
+    esiti.append(pie(cr, 9))                              # giroconto
+    prova("pagato in euro = giroconto o salvadanaio; il legame da solo no",
+          [False, False, False, True, True], esiti)
+    prova("...e la ricevuta chiede a quel giudice, non a `via_euro_scambi`",
+          [True, False], ['globals().get("_pagato_in_euro")' in ric,
+                          "via_euro_scambi" in ric])
     # LA PAGINA (node, funzioni vere)
     mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
     js = ("const P2P_FINALI = ['concluso', 'annullato', 'rifiutato'];\n"

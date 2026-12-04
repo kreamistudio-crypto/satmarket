@@ -20670,6 +20670,25 @@ def _pagato_col_giroconto(con, ordine_id) -> bool:
     return bool(r)
 
 
+def _pagato_in_euro(con, ordine_id) -> bool:
+    """IL DEPOSITO L'HA SALDATO $₿ARATTO? (4 dic 2026, revisione della
+    promozione) Lo dicono solo le righe che scrive il SERVER: il registro
+    `giroconti` (nasce dopo la garanzia incassata, prima che la riserva
+    paghi) o l'impegno del salvadanaio di vendita ('confermato' prima che
+    il portafoglio paghi). Il legame `via_euro_scambi` no: lo porta il
+    client, e un ordine legato puo' averlo pagato il wallet. Un database
+    senza le tabelle vale «no»: la ricevuta di sempre."""
+    for sql in ("SELECT 1 FROM giroconti WHERE ordine_id=?",
+                "SELECT 1 FROM salvadanaio_impegni WHERE ordine_id=? "
+                "AND stato IN ('confermato','pagato')"):
+        try:
+            if con.execute(sql, (int(ordine_id),)).fetchone():
+                return True
+        except Exception:
+            continue
+    return False
+
+
 def _quando_link(ts: int) -> tuple:
     """(«2 dicembre», «21:40») nell'ora di Roma: il server sta in UTC."""
     try:
@@ -59185,13 +59204,13 @@ async def _incassa_ordine(ordine_id: int) -> dict:
     # arrivavano due messaggi, e il primo diceva «i sats sono nel deposito»)
     # UNO solo, senza sats: gli euro sono arrivati, e la coda di sempre. Lo
     # scambio, alla chiusura, a lui tace (`_avvisi_evento_p2p`).
+    # Il giudice e' `_pagato_in_euro`: le righe del server (giroconto o
+    # salvadanaio), mai il legame che porta il client. Da `globals()`: un
+    # banco che ritaglia questa funzione da' la ricevuta di sempre
     try:
-        pagato_euro = bool(con.execute(
-            "SELECT 1 FROM via_euro_scambi WHERE ordine=? AND compratore=? "
-            "LIMIT 1", (int(ordine_id), int(o["compratore_id"]))).fetchone())
+        _pe = globals().get("_pagato_in_euro")
+        pagato_euro = bool(_pe and _pe(con, ordine_id))
     except Exception:
-        # un database senza la tabella (o un banco che ritaglia): la
-        # ricevuta di sempre, mai la ricevuta in meno
         pagato_euro = False
     coda = _coda_ricevuta(o["consegna_scelta"], o["via_punto"],
                           bool(o["punto_ritiro"]),
@@ -94624,6 +94643,12 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
                     _euro = str(dati.get("euro") or "")
                     testo = _testo_blocca_euro(
                         _euro if _euro and not _euro.startswith("da ") else "")
+                    # il forte DICE la presa: da qui un ritorno nel libro e'
+                    # una notizia anche se la presa era stata zittita
+                    con.execute(
+                        "INSERT OR IGNORE INTO p2p_avvisi(ordine, momento, giro, "
+                        "tg_id, quando, fonte) VALUES(?,'preso',?,?,?,'mostro')",
+                        (ordine, giro, chi, adesso))
                 else:
                     print(f"· Evento P2P: {corto} «{momento}» a {chi}: l'avviso "
                           "forte di $₿aratto e' gia' partito, non si ripete",
@@ -94636,15 +94661,27 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
             # tace: il forte arriva con la richiesta della garanzia, pochi
             # secondi dopo. E se il forte e' gia' partito (gli eventi
             # arrivano anche in disordine), la presa tace lo stesso.
-            elif (testo and ruolo == "vende" and momento == "preso"
-                    and (con.execute(
-                        "SELECT 1 FROM p2p_avvisi WHERE ordine=? AND giro=? AND "
-                        "momento='blocca_euro' AND tg_id=? LIMIT 1",
-                        (ordine, giro, chi)).fetchone()
-                         or (_vve and _vve(con, ordine, fatto["compratore"])))):
-                print(f"· Evento P2P: {corto} «preso» a {chi}: chi compra paga in "
-                      "euro, parla l'avviso forte di $₿aratto", flush=True)
-                testo = ""
+            elif testo and ruolo == "vende" and momento == "preso":
+                forte_detto = con.execute(
+                    "SELECT 1 FROM p2p_avvisi WHERE ordine=? AND giro=? AND "
+                    "momento='blocca_euro' AND tg_id=? LIMIT 1",
+                    (ordine, giro, chi)).fetchone()
+                if forte_detto or (_vve and _vve(con, ordine, fatto["compratore"])):
+                    print(f"· Evento P2P: {corto} «preso» a {chi}: chi compra "
+                          "paga in euro, parla l'avviso forte di $₿aratto",
+                          flush=True)
+                    testo = ""
+                    # (revisione della promozione, 4 dic 2026) UNA PRESA
+                    # ZITTITA NON E' DETTA: senza il forte il timbro della
+                    # presa si toglie, o uno scambio caduto prima della
+                    # garanzia direbbe «tornato nel libro» a chi della presa
+                    # non ha mai saputo niente (`_presa_detta_p2p`). Il
+                    # timbro lo rimette il forte, quando parte
+                    if not forte_detto:
+                        con.execute(
+                            "DELETE FROM p2p_avvisi WHERE ordine=? AND giro=? "
+                            "AND momento='preso' AND tg_id=?",
+                            (ordine, giro, chi))
         except Exception as e:
             print(f"⚠️ Evento P2P: {corto} l'avviso forte di $₿aratto non si fa "
                   f"({type(e).__name__}: {e}): resta quello di sempre", flush=True)
