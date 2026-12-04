@@ -3293,12 +3293,23 @@
   900; fila «Scambi P2P» e mensola restano strisce, come sotto e sopra i
   768); l'annuncio
   foto | dati con la foto intera (`contain`) alta quanto lo schermo e
-  appiccicata (12, o 72 sotto la topbar da 768); Vendi e Profilo a carte
+  appiccicata (a 12); Vendi e Profilo a carte
   da 320; la cassa a colonne di giornale (`#acqCorpo`, senza `:has()`);
-  sotto i 768 la barra in basso con l'icona accanto alla scritta, e il +
-  com'e' (la tendina del P2P e' a misura sua); da 768 la topbar di
-  sempre e #app che scende a 64. Solo CSS. La sentinella e'
+  la barra in basso con l'icona accanto alla scritta, e il +
+  com'e' (la tendina del P2P e' a misura sua). Solo CSS. La sentinella e'
   `prove_telefono_di_traverso`; il giro dal vivo in CANTIERI.
+  GIRATO E' SEMPRE IL TELEFONO (4 dic 2026, cantiere girato-telefono,
+  Andrea: «è normale che quando lo metto a schermo orizzontale mi si apra
+  il formato PC?»): a 785 di larghezza il telefono girato passava i 768
+  e prendeva topbar e finestre del computer. Ogni @media del foglio che
+  divide telefono e computer per LARGHEZZA ha la sua gemella in lista:
+  quelle del computer (`min-width:768/900/1024`, senza `pointer:fine`)
+  diventano `Q and (min-height:501px),Q and (pointer:fine)`; quelle del
+  telefono (`max-width:767/767.98/899`) `Q,` + la condizione del
+  traverso. Le cinque domande JavaScript «sono sul telefono?»
+  (`(max-width: 767px)`, `mqNetflix`) chiedono anche la condizione del
+  traverso. Niente `not (...)` nelle query: le WebView vecchie. La
+  sentinella e' `prove_girato_sempre_telefono`.
   LO SCHERMO INTERO GIRATO (4 dic 2026, cantiere orizzontale-pieno,
   Andrea: «a pieno schermo, come Telegram quando lo giri»): dentro
   Telegram (initData, Bot API 8.0, piattaforma android o ios) la Mini
@@ -3313,9 +3324,7 @@
   di Telegram con le variabili di telegram-web-app.js
   (`--tg-safe-area-inset-*` + `--tg-content-safe-area-inset-*`, 0 se
   mancano): il corpo scende di `--tg-sopra` e si scosta dalla tacca di
-  lato, le barre fisse e le parti appiccicate si fermano sotto, da 768 la
-  topbar si allunga verso l'alto di `--tg-sopra` (il suo fondo copre la
-  fascia dei tasti) e le finestre centrate si centrano nel resto. La
+  lato, le barre fisse e le parti appiccicate si fermano sotto. La
   sentinella e' `prove_pieno_girato` (il giudice in node sui casi veri).
   LA CARD CHE NAVIGA (ago 2026, decisione di Andrea): «P2P» in TESTA
   alla fila — non accende un filtro, porta al «coming soon» del P2P,

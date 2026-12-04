@@ -1601,7 +1601,7 @@
      al primo schermo ora spuntano le categorie: scelto sapendolo. Sul
      computer 150, come sempre. */
   #evidenzaSez .ev-strip .card{flex-basis:var(--ev-larga,150px);width:var(--ev-larga,150px)}
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     #evidenzaSez .ev-strip{--ev-larga:calc((100vw - var(--pad) - 20px) / 2.5)}
   }
   /* LA CARD DELLA MENSOLA (3 dic 2026). Andrea: «le card in mensola
@@ -1661,7 +1661,7 @@
      23 nov: «sotto non si deve evidenziare il quadrato»). */
   .sc-quadri{display:none}
   .sc-sfondo{display:none}
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     .sc-quadri{display:flex;align-items:flex-start;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;
       scrollbar-width:none;padding:0 var(--pad) 8px}
     /* TUTTI IN RIGA DALL'ALTO (24 nov 2026, Andrea: «come mai i
@@ -1906,7 +1906,7 @@
      più piccoli»): a meta' riga erano 684x167 a 1440. Ognuno al piu' 420
      di largo (102 d'alto, sempre 328/80: il disegno cala col riquadro),
      la coppia al centro; sul tablet stretto si restringono da soli. */
-  @media (min-width:768px){#occasioniBanner{grid-template-columns:repeat(2,minmax(0,420px));
+  @media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){#occasioniBanner{grid-template-columns:repeat(2,minmax(0,420px));
     justify-content:center}}
   /* I TRE RIQUADRI DELLE OCCASIONI (25 nov 2026, cantiere richieste,
      scelti da Andrea fra una quarantina di prove: /mnt/project-files/
@@ -1977,7 +1977,7 @@
   /* sul computer la coppia resta stretta: due colonne da 324 e «Cerco»
      largo quanto loro (656), al centro — i riquadri da 420 di ieri
      sarebbero cartelloni */
-  @media (min-width:768px){#occasioniBanner{
+  @media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){#occasioniBanner{
     grid-template-columns:repeat(2,minmax(0,324px))}}
   /* la pagina «Cerco» */
   .cerco-modulo{display:flex;flex-direction:column;gap:2px;margin-top:6px}
@@ -2458,7 +2458,7 @@
      tocca. Con gli effetti ridotti niente corsa: la card al centro resta
      grande, il cambio e' secco (lo spegne la regola universale di
      `fx-ridotti`, in fondo al foglio). */
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     #scoprireStrip{gap:0;padding-top:12px;padding-bottom:26px;
       scroll-snap-type:x mandatory}
     #scoprireStrip .scoprire-card{scroll-snap-align:center;margin:0 -10px;
@@ -2546,7 +2546,7 @@
      schermo). Ora la stessa misura vale da 360 a 767: a 360 la card fa
      314 (346 ingrandita), da 412 in su 345 invece di 316. Le misure fisse
      per 360 e per 412 sono andate via. */
-  @media (min-width:360px) and (max-width:767px){
+  @media (min-width:360px) and (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     #scoprireStrip{--sc-larga:min(345px, calc((100vw - 14px) / 1.1));
       padding-left:calc((100vw - var(--sc-larga)) / 2);
       padding-right:calc((100vw - var(--sc-larga) * .4778) / 2)}
@@ -4796,7 +4796,7 @@
      A pieno schermo sul telefono scorre il corpo, che sopra non ha
      padding: li' resta 0. */
   .conf-fissa{top:-20px}
-  @media (min-width:768px){ .p2p-dett-fissi{top:-20px} }
+  @media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){ .p2p-dett-fissi{top:-20px} }
   .p2p-dett-fissi > .p2p-box:first-child,.conf-fissa > .p2p-box:first-child{margin-top:0}
   /* LE SCHEDE DELLO SCAMBIO (20 nov 2026, cantiere dettaglio-schede;
      l'idea e' di un utente, girata da Andrea: «proporre la lista delle
@@ -5703,7 +5703,7 @@
     @keyframes miss-tempo{from{transform:scaleX(1)}to{transform:scaleX(0)}}
     /* SUGLI SCHERMI GRANDI (web app e browser): due colonne — a sinistra
        Tappo, le schede e la caccia; a destra la dispensa, sempre li'. */
-    @media (min-width:900px){
+    @media (min-width:900px) and (min-height:501px),(min-width:900px) and (pointer:fine){
       .caccia-dentro{max-width:1060px}
       .caccia-tela-box{height:calc(100vh / var(--fs-zoom,1) - 252px)}
       .caccia-guida span{display:inline}
@@ -5722,7 +5722,7 @@
       .caccia-griglia{grid-template-columns:repeat(3,1fr)}
     }
     /* sul telefono la dispensa sta sotto la caccia, e solo in quella scheda */
-    @media (max-width:899px){
+    @media (max-width:899px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
       .caccia-mondo:not([data-scheda="caccia"]) .caccia-col-b{display:none}
     }
     /* GLI EFFETTI RIDOTTI li spegne la regola di casa (`html.fx-ridotti`,
@@ -6191,7 +6191,7 @@
     background:var(--card);border:1px solid var(--line-soft);
     border-radius:999px;padding:4px 12px;box-shadow:0 2px 8px rgba(0,0,0,.08)}
   .p2p-aggiorno[hidden]{display:none}
-  @media (min-width:768px){.p2p-aggiorno{bottom:24px}}
+  @media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){.p2p-aggiorno{bottom:24px}}
   .p2p-btn-giro{display:inline-block;width:13px;height:13px;margin-right:8px;
     vertical-align:-2px;border:2px solid currentColor;
     border-right-color:transparent;border-radius:50%;
@@ -7002,7 +7002,7 @@
      il velo resta sul corpo. `visibility` e non `display`: la testata
      tiene il suo posto e il corpo non salta su sotto il velo. */
   .sheet.pieno.coperto > .foglio-testa{visibility:hidden}
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     /* ⚠️ ANCORATO IN ALTO, e questa riga cura un difetto vero
        (ritocco di Andrea: «al tocco sul campo la pagina scende a
        tendina»). `.sheet` e' `position:fixed; bottom:0`, e a questo
@@ -7537,7 +7537,7 @@
      gli rimetterebbe padding zero (visto dal vivo: 22px) */
   #view-vendi .vendi-vietato{display:block;margin:6px auto 0;padding:13px 6px;
     font-size:13px;font-weight:700;color:var(--ink-soft)}
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     body.con-vendi:not(.morfosi) nav{display:none}
     body.con-vendi #app{padding-bottom:0}
     body.con-vendi #view-vendi .form{padding-bottom:0}
@@ -9625,7 +9625,7 @@
      richiesta di Andrea: «il pulsante Barattozon anche nella sezione
      compra proprio come nella sezione vendi»): la capsula e' la stessa
      ai due lati, e cambia solo il colore del +. */
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     body.nav-p2p nav button.sell .ic{transform:translateY(-31px)}
     body.nav-p2p.p2p-piu-neutro nav button.sell .ic{transform:none}
     /* la scritta «Vendi» scende via in opacity: il suo colore cambia di
@@ -9702,7 +9702,7 @@
   /* ai due lati dal 5 nov 2026 (Barattozon anche in compra): prima a
      «Compra BTC» stava 16px piu' giu', col + che saliva solo di 15 */
   body.nav-p2p #navTendina{transform:none}
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     body.nav-p2p.p2p-piu-neutro #navTendina{transform:translateY(31px)}
   }
   /* arrotolata = fondo sul fondo del +: 82 di tendina, 27 di mezzo tondo */
@@ -9822,7 +9822,7 @@
      suo, e a noi arriva un pointercancel —, mentre il dito che scende e'
      il trascino. Dove i versi di touch-action non esistono (Safari) la
      riga cade e vale `none`, scritta prima apposta. */
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     body.nav-p2p:not(.p2p-piu-neutro):not(.barra-via) #nav-vendi{
       pointer-events:none}
     body.nav-p2p:not(.p2p-piu-neutro):not(.barra-via) #nav-vendi .ic{
@@ -9928,7 +9928,7 @@
     width:19px;height:19px;border-radius:999px;background:var(--trust);
     color:var(--on-trust);display:flex;align-items:center;justify-content:center;
     font-size:10px;box-shadow:0 1px 0 var(--trust-deep)}
-  @media (max-width:767.98px){
+  @media (max-width:767.98px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     body.con-barra nav{display:none}
     body.con-barra #barraCompra{display:flex;animation:barraSu .18s ease}
   }
@@ -9956,7 +9956,7 @@
      sotto la topbar, come .altri-azione. */
   .pacco-appiccicato{position:sticky;top:0;z-index:5;
     background:var(--bg);padding-bottom:8px}
-  @media (min-width:768px){.pacco-appiccicato{top:60px}}
+  @media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){.pacco-appiccicato{top:60px}}
   .pacco-testa{display:flex;align-items:center;gap:12px;padding:14px var(--pad) 0}
   /* La ✕ e' NUDA (ago 2026, decisione di Andrea): era un cerchietto
      col bordo e l'ombra piena, cioe' aveva il peso di un bottone
@@ -10130,10 +10130,10 @@
     white-space:nowrap}
   /* a barra alta (due righe) l'ultima cella non deve restare coperta */
   body.con-pacco #app{padding-bottom:150px}
-  @media (max-width:767.98px){
+  @media (max-width:767.98px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     body.con-pacco nav{display:none}
   }
-  @media (min-width:768px){
+  @media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){
     /* da desktop la nav e' una topbar e resta; la barra segue la
        larghezza del contenuto */
     #barraPacco{max-width:960px}
@@ -10197,7 +10197,7 @@
     border-top:1px solid var(--line);
     margin-left:calc(-1 * var(--pad));margin-right:calc(-1 * var(--pad));
     padding:10px var(--pad) calc(12px + env(safe-area-inset-bottom))}
-  @media (min-width:768px){
+  @media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){
     /* da desktop #app porta 76px di topbar sopra e 40 sotto: la
        colonna li sconta, o la pagina scrollerebbe sempre di 116px */
     #view-acquisto.active{
@@ -11043,7 +11043,7 @@
   }
   /* qui la tab bar non serve (e' una cassa, non una vetrina): sotto i
      768 sparisce come nella pagina del pacco, ma senza barra propria */
-  @media (max-width:767.98px){
+  @media (max-width:767.98px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     body.senza-nav nav{display:none}
     /* senza la tab bar il fiato che #app le riservava (84px) e' solo
        un buco sotto i bottoni: via, o il fondo non e' il fondo */
@@ -11624,7 +11624,7 @@
      ⚠️ UN CASO SOLO NON TORNA: nel web col benvenuto ancora aperto ED
      Esplora scorsa, il tappo della testata appiccicata sta in cima allo
      schermo, e il Profilo riparte sotto il benvenuto. */
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     #view-profilo{position:relative}
     #view-profilo .tappo-profilo.on.vivo{display:inline-flex;position:absolute;
       top:14px;right:var(--pad);z-index:2}
@@ -12509,7 +12509,7 @@
      non esiste: su mobile sta in fondo, accanto ad Acquista.
      Con l'ID davanti, che .btn{display:flex} sta piu' in basso e a
      pari specificita' riaccenderebbe il bottone. */
-  @media (max-width:767.98px){ #detailContent .offerta-pagina{display:none} }
+  @media (max-width:767.98px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){ #detailContent .offerta-pagina{display:none} }
   /* Bottoni-oggetto: pillola con l'ombra piena 3px sotto, come una
      cosa fisica appoggiata sul banco. Su :active si abbassa. */
   .btn{
@@ -14578,7 +14578,7 @@
      perderebbe sedici pixel; sotto i 768px perche' da li' in su il
      foglio e' un modale centrato che la tastiera non l'ha mai seguita,
      e non e' questo il cantiere che glielo insegna. */
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     html.con-tastiera .sheet.open:not(.pieno){
       max-height:calc(var(--vv-alto,
         calc(100dvh / var(--fs-zoom,1) - var(--tastiera,0px))) - 16px)}
@@ -14606,7 +14606,7 @@
      `:not(.pieno)`, sotto i 768px, e solo l'APERTO: i chiusi restano
      appesi a `bottom:0` col loro `translateY(100%)`, e da 768px in su
      il foglio e' un modale centrato che la tastiera non segue. */
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     html.con-tastiera .sheet.open:not(.pieno){
       top:calc(var(--vv-su,0px) + var(--vv-alto,
         calc(100dvh / var(--fs-zoom,1) - var(--tastiera,0px))));
@@ -14619,7 +14619,7 @@
      lightbox e il visore; e solo sotto i 768px — la' i fogli sono
      modali, e togliere la barra di scorrimento a un monitor sposta
      la pagina di quindici pixel dietro il velo. */
-  @media (max-width:767px){
+  @media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse){
     html.foglio-su body{overflow:hidden}
   }
   .sheet .grab{width:44px;height:5px;border-radius:999px;background:var(--field-line);margin:0 auto 14px}
@@ -14940,7 +14940,7 @@
   /* la croce di casa nella pillola da desktop corre col fondo della
      pillola (vedi LA CROCE BIANCA DEL + DI CASA, nella media qui sotto);
      con meno movimento cambia di colpo */
-  @media (min-width:768px) and (prefers-reduced-motion:no-preference){
+  @media (min-width:768px) and (prefers-reduced-motion:no-preference) and (min-height:501px),(min-width:768px) and (prefers-reduced-motion:no-preference) and (pointer:fine){
     nav button.sell .ic{transition:color var(--p2p-corsa) var(--p2p-curva),
       text-shadow var(--p2p-corsa) var(--p2p-curva)}
   }
@@ -14950,7 +14950,7 @@
      Telegram e resta identico. Qui sopra l'app respira: container
      largo, griglia a più colonne, la nav diventa una topbar e i
      fogli diventano modali centrati. Solo CSS, zero JS. */
-  @media (min-width:768px){
+  @media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){
     #app{max-width:960px;padding-top:76px;padding-bottom:40px}
 
     /* la tab bar sale in alto: logo a sinistra, voci a destra */
@@ -15158,7 +15158,7 @@
      basterebbero, servivano i ~121 del testo. Da 900 in su il logo
      intero sta comodo (bordo a 16px, misurato) e torna da solo.
      Aria-label e title restano sul .nav-logo: il nome non si perde. */
-  @media (min-width:768px) and (max-width:899px){
+  @media (min-width:768px) and (max-width:899px) and (min-height:501px),(min-width:768px) and (max-width:899px) and (pointer:fine){
     .nav-logo .lockup{display:none}
   }
   /* IL MARCHIO DA SOLO ANCHE DA PC (25 nov 2026, cantiere home-pc,
@@ -15168,7 +15168,7 @@
      lockup c'e': nella fascia stretta qui sopra resta la tessera, che e'
      l'unico segno che li' ci sta. Da solo a 22 si perdeva nella topbar:
      30, come il marchio del telefono sta fra 26 e 34. */
-  @media (min-width:900px){
+  @media (min-width:900px) and (min-height:501px),(min-width:900px) and (pointer:fine){
     .nav-logo .brand-jar,.nav-logo .bolt{display:none}
     .nav-logo .lockup{font-size:30px}
   }
@@ -15179,7 +15179,7 @@
      40 a 900. Qui le pillole perdono un po' d'aria e un punto di corpo,
      cosi' il marchio resta dentro con almeno 8 px; da 1024 in su tutto
      com'era. */
-  @media (min-width:768px) and (max-width:1023px){
+  @media (min-width:768px) and (max-width:1023px) and (min-height:501px),(min-width:768px) and (max-width:1023px) and (pointer:fine){
     nav{gap:2px}
     nav button{padding:9px 9px;font-size:13px}
     nav button.sell{margin-left:4px}
@@ -15221,7 +15221,7 @@
      c'era: tre card da 520 fanno 1584 su 1160 utili. Per questo il
      cantiere porta anche le frecce e la rotellina — le misure da sole
      avrebbero nascosto meta' della fila senza un modo di arrivarci. */
-  @media (min-width:768px){
+  @media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){
     html.fuori-telegram .scoprire-card{width:520px}
     /* IL TITOLO CRESCE COL SUO DISEGNO, ed e' la meta' che rende
        questo cantiere piu' di un ritocco di larghezza: a 17px dentro
@@ -15305,7 +15305,7 @@
   }
 
   /* ==================== DESKTOP LARGO (≥1024px) ==================== */
-  @media (min-width:1024px){
+  @media (min-width:1024px) and (min-height:501px),(min-width:1024px) and (pointer:fine){
     #app{max-width:1160px}
     .grid{grid-template-columns:repeat(4,1fr);gap:16px}
     /* la fila P2P sulle quattro colonne, col gap di qui */
@@ -15738,8 +15738,8 @@
     #app,nav,#barraCompra,#barraPacco{max-width:none}
     #view-dettaglio,#view-vendi,#view-affari,#view-ordine,#view-profilo,
     #negozioHeader{max-width:none}
-    /* LA TESTATA SCORRE VIA: era appiccicata in cima (e da 768 sotto la
-       barra), coi suoi ~110 px su 320. Le pillole delle categorie le
+    /* LA TESTATA SCORRE VIA: era appiccicata in cima, coi suoi ~110 px
+       su 320. Le pillole delle categorie le
        stanno appese (`top:100%`), quindi se ne vanno con lei: il reparto
        si cambia tornando su, il prezzo di vedere gli annunci. */
     /* `html:root body header` pesa piu' di `html.istanza-prova header`
@@ -15748,9 +15748,9 @@
     html:root body header{position:relative;top:auto}
     /* la griglia: 3 colonne, 4 da 700, 5 da 900. La fila «Scambi P2P»
        e la mensola NO: restano le strisce che scorrono di lato, con le
-       card da 150 del telefono sotto i 768 (scoprire-quadrati, 23 nov) e
-       quelle del blocco DESKTOP da 768 — le regole nuove della fila
-       vivono solo li' (prove_p2p_schermi_larghi) */
+       card da 150 del telefono (scoprire-quadrati, 23 nov) — le regole
+       nuove della fila vivono solo nel blocco DESKTOP
+       (prove_p2p_schermi_larghi) */
     html{--col-trav:3}
     .grid{grid-template-columns:repeat(var(--col-trav),minmax(0,1fr));gap:12px}
     /* L'ANNUNCIO: foto a sinistra, alta quanto lo schermo e intera
@@ -15783,8 +15783,7 @@
     #acqCorpo>*{break-inside:avoid}
     #acqCorpo>.conto-tit{break-before:column;margin-top:0}
     #view-acquisto .ctrl-fondo{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
-    /* I FOGLI DAL BASSO (sotto i 768) da bordo a bordo come la pagina;
-       da 768 restano le finestre centrate del blocco DESKTOP */
+    /* I FOGLI DAL BASSO da bordo a bordo come la pagina */
     .sheet{max-width:none}
     /* il piede di «Pubblica annuncio» piu' basso */
     .vendi-piede{padding-top:8px;padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
@@ -15795,23 +15794,32 @@
   @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-width:900px){
     html{--col-trav:5}
   }
-  /* sotto i 768 (la barra in basso): piu' bassa, icona ACCANTO alla
-     scritta. Il + no: resta com'e', tondo rialzato con la scritta sotto,
-     perche' nel P2P gli si appende la tendina (#navTendina) a misura
-     sua, e lui solo non decide l'altezza della barra */
-  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (max-width:767.98px){
+  /* la barra in basso (a ogni larghezza: girato non c'e' mai la topbar
+     del computer, vedi «SEMPRE IL TELEFONO» qui sotto): piu' bassa, icona
+     ACCANTO alla scritta. Il + no: resta com'e', tondo rialzato con la
+     scritta sotto, perche' nel P2P gli si appende la tendina
+     (#navTendina) a misura sua, e lui solo non decide l'altezza della barra */
+  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
     #app{padding-bottom:58px}
     nav{padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
     nav button{flex-direction:row;justify-content:center;gap:6px;font-size:12px}
     nav button.sell{flex-direction:column;gap:3px}
     #barraCompra{padding:6px var(--pad) calc(6px + env(safe-area-inset-bottom))}
   }
-  /* da 768 (la barra in alto, fissa da 60): sotto la barra 4 px di
-     respiro invece di 16, e la foto dell'annuncio si ferma li' */
-  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-width:768px){
-    #app{padding-top:64px}
-    #detailContent>.detail-foto{top:72px}
-  }
+  /* SEMPRE IL TELEFONO, anche da 768 in su (4 dic 2026, cantiere
+     girato-telefono, Andrea: «è normale che quando lo metto a schermo
+     orizzontale mi si apra il formato PC?»). Girato, il telefono di
+     Andrea e' largo 785: passava i 768 e prendeva la topbar e le
+     finestre del computer. Adesso ogni media query del foglio che
+     divide telefono e computer per LARGHEZZA porta la sua gemella:
+     quelle del computer (`min-width:768/900/1024`) chiedono in piu'
+     `min-height:501px` OPPURE `pointer:fine` (il mouse), quelle del
+     telefono (`max-width:767/899`) valgono anche col telefono girato.
+     Cosi' girato e' il telefono, piu' largo: le stesse barre, gli
+     stessi fogli dal basso, le stesse card. Tablet (alti 700+) e
+     computer (mouse) restano dove erano. Scritte a mano e non con
+     `not (...)` dentro la query: le WebView vecchie dei telefoni non lo
+     capiscono, come `:has()`. */
 
   /* LO SCHERMO INTERO DI TELEGRAM, girato (4 dic 2026, cantiere
      orizzontale-pieno): `html.tg-pieno` lo mette `segnaPieno` quando
@@ -15834,24 +15842,11 @@
       max-height:calc(100vh / var(--fs-zoom,1) - 16px - var(--tastiera,0px) - var(--tg-sopra));
       max-height:calc(100dvh / var(--fs-zoom,1) - 16px - var(--tastiera,0px) - var(--tg-sopra))}
   }
-  /* sotto i 768 le parti appiccicate in cima stavano a 0: sotto i tasti */
-  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (max-width:767.98px){
+  /* le parti appiccicate in cima stavano a 0: sotto i tasti */
+  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
     html.tg-pieno .p2p-sticky,html.tg-pieno .p2p-schede,
     html.tg-pieno .pacco-appiccicato,html.tg-pieno .altri-azione{top:var(--tg-sopra)}
   }
-  /* da 768 la topbar si allunga verso l'alto sotto i tasti (il suo fondo
-     copre la fascia, cosi' la pagina che scorre non ci passa sopra) e le
-     voci restano nei suoi 60 px di sempre; chi si ferma sotto di lei
-     scende con lei; le finestre centrate si centrano nello spazio che resta */
-  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-width:768px){
-    html.tg-pieno nav{height:calc(60px + var(--tg-sopra));padding-top:var(--tg-sopra)}
-    html.tg-pieno .pacco-appiccicato,html.tg-pieno .altri-azione{top:calc(60px + var(--tg-sopra))}
-    html.tg-pieno #detailContent>.detail-foto{top:calc(72px + var(--tg-sopra))}
-    html.tg-pieno .sheet{top:calc(50% + var(--tg-sopra) / 2);
-      max-height:calc(100vh / var(--fs-zoom,1) - 40px - var(--tg-sopra));
-      max-height:calc(100dvh / var(--fs-zoom,1) - 40px - var(--tg-sopra))}
-  }
-
   /* ---------- IL VESTITO DEL COLLAUDO (28 ott 2026) ----------
      Da quando il collaudo si apre a tutti (PROVA_APERTA) chi ci entra
      deve capire al primo sguardo che non e' il mercatino vero. La
@@ -15901,7 +15896,7 @@
   html.istanza-prova body{padding-top:20px}
   html.istanza-prova header,html.istanza-prova .p2p-sticky,
   html.istanza-prova .pacco-appiccicato,html.istanza-prova .altri-azione{top:20px}
-  @media (min-width:768px){
+  @media (min-width:768px) and (min-height:501px),(min-width:768px) and (pointer:fine){
     html.istanza-prova nav{top:20px}
     html.istanza-prova header,html.istanza-prova .pacco-appiccicato,
     html.istanza-prova .altri-azione{top:80px}
@@ -26589,7 +26584,7 @@ VISTE_NAV_P2P.add('p2ponchain');
    porta al libro. */
 function piuNeutroP2P(){
   return document.body.classList.contains('p2p-piu-neutro')
-    && matchMedia('(max-width: 767px)').matches;
+    && (matchMedia('(max-width: 767px)').matches || matchMedia('(orientation:landscape) and (max-height:500px) and (pointer:coarse)').matches);
 }
 /* Il + della barra ha TRE mestieri e uno solo alla volta: fuori dal
    P2P apre Vendi, nel libro pubblica un ordine, e fuori dal libro
@@ -30139,7 +30134,7 @@ async function chiediNegoziVetrina(codici){
    porta al centro la card dopo, e `sc-centro` segue lo scorrimento —
    anche quello del dito. Sopra i 768px la fila resta quella del
    computer, e il passo allinea a sinistra come sempre. */
-const mqNetflix = window.matchMedia ? window.matchMedia('(max-width:767px)') : {matches: false};
+const mqNetflix = window.matchMedia ? window.matchMedia('(max-width:767px), (orientation:landscape) and (max-height:500px) and (pointer:coarse)') : {matches: false};
 function centroScoprire(){
   const s = el('scoprireStrip');
   if (!s) return;
@@ -114885,7 +114880,7 @@ function barraSeccaP2P(){
    dopo l'avvio la discesa non partiva — l'ha visto il banco dal vivo. */
 function morfoPuoiP2P(prima){
   if (effettiRidotti()) return false;
-  if (!matchMedia('(max-width: 767px)').matches) return false;
+  if (!(matchMedia('(max-width: 767px)').matches || matchMedia('(orientation:landscape) and (max-height:500px) and (pointer:coarse)').matches)) return false;
   const tondo = tondoBarraP2P();
   return !!(el('p2pMorfo') && (prima || el('p2pNuovoInvia')) && tondo
             && tondo.getBoundingClientRect().width);
@@ -115120,7 +115115,7 @@ function rientraFantasmaP2P(da, bottone, fine){
    c'e' all'arrivo (una vista senza barra, il P2P), barra secca. */
 function morfoPuoiVendi(){
   if (VETRINA || effettiRidotti()) return false;
-  if (!matchMedia('(max-width: 767px)').matches) return false;
+  if (!(matchMedia('(max-width: 767px)').matches || matchMedia('(orientation:landscape) and (max-height:500px) and (pointer:coarse)').matches)) return false;
   const tondo = tondoBarraP2P();
   return !!(el('p2pMorfo') && el('sellSubmit') && tondo
             && tondo.getBoundingClientRect().width);
@@ -115433,7 +115428,7 @@ function trascinoPuoiP2P(){
   /* ai due lati dal 5 nov 2026: Barattozon c'e' anche in compra */
   return b.contains('nav-p2p')
     && !b.contains('p2p-piu-neutro') && !b.contains('barra-via')
-    && matchMedia('(max-width: 767px)').matches;
+    && (matchMedia('(max-width: 767px)').matches || matchMedia('(orientation:landscape) and (max-height:500px) and (pointer:coarse)').matches);
 }
 /* PURE, le tre domande del gesto: ha fatto strada abbastanza da essere
    un trascino? dove sta il + nella sua guida — solo in giu', fra la casa
