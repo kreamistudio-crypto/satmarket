@@ -98389,4 +98389,4 @@ Solo la card del libro P2P vestita da Barattozon col grado Super: l'alone azzurr
 
 SCARTATE. «Tolta» (la card Super diventava uguale a quella normale, salvo l'insegna) e «come prima».
 
-PROVATO. Foto Playwright della card resa da `bigliettoP2P` nei due temi, prima e dopo. Nessuna sentinella guarda questo filtro (cercato in prove.py e nei collaudi); suite non girata, regola del 27 nov: le prove alla promozione.
+PROVATO. Foto Playwright della card resa da `bigliettoP2P` nei due temi, prima e dopo. Nessuna sentinella guarda questo filtro (cercato in prove.py e nei collaudi), quindi una controprova non avrebbe niente da far diventare rosso. Giro mirato su 846853e, senza coincurve, con PROVE_SEVERE=1: le 27 sezioni che leggono il CSS del biglietto, le card P2P, gli effetti ridotti, i commenti CSS e CANTIERI.md, 1479 verdi e 0 rosse. Collaudi non girati: tocca solo il CSS.
