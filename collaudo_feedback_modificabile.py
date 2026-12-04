@@ -275,9 +275,12 @@ def main():
     prova("la media si rifa' i conti (non si somma)",
           {"rating": 5.0, "n_feedback": 1, "n_recensori": 1}, utente(222))
     avvisi_222 = [t for chi, t in DETTO if chi == 222]
-    prova("chi riceve lo sa, con le stelle di prima e di dopo", True,
+    # (4 dic 2026, avvisi-dicono-quale-ordine) l'affare lo dice il titolo
+    # in testa, non piu' «l'affare #N»
+    prova("chi riceve lo sa, con le stelle di prima e di dopo e il titolo "
+          "dell'affare", True,
           len(avvisi_222) == 1 and "★★ → ★★★★★" in avvisi_222[0]
-          and f"#{o1}" in avvisi_222[0])
+          and "Cosa 0" in avvisi_222[0] and f"#{o1}" not in avvisi_222[0])
     prova("i moderatori vedono il voto basso alzato, in «moderazione»",
           [("moderazione", True)],
           [(arg, "alzato" in t and f"#{o1}" in t) for t, arg in AI_MODERATORI])
