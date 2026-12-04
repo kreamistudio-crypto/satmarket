@@ -175012,7 +175012,9 @@ console.log(JSON.stringify(out));
           "grafico a destra della cifra senza maschere, il nastro d'oro con l'alone; "
           "niente nero, niente proiettore, niente sfocatura dietro",
           [True, True, True, True, True, False, False, False, False, True],
-          [":root{--valore-riquadro:radial-gradient(60% 120% at 78% 50%,rgba(255,170,70,.28) 0%,"
+          # (4 dic 2026) col velo che scurisce il lato sinistro, sotto la cifra
+          [":root{--valore-riquadro:linear-gradient(90deg,rgba(0,0,0,.22) 0%,rgba(0,0,0,0) 50%),\n"
+           "      radial-gradient(60% 120% at 78% 50%,rgba(255,170,70,.28) 0%,"
            "rgba(255,170,70,0) 70%),\n      linear-gradient(135deg,#33241A 0%,#1E1812 100%)}" in mini,
            "border-radius:14px;min-height:86px;padding:10px 14px;box-shadow:0 4px 10px rgba(0,0,0,.25);\n"
            "    background:var(--valore-riquadro);" in mini,
