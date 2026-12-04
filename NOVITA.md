@@ -1318,3 +1318,9 @@ frase: Meno distintivi, ma che dicono qualcosa: da tredici a sei. Restano 🟣 N
 dove: Profilo → Livello e recensioni → 🏅 Distintivi e 🎖 Livello e titolo.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · cerco-senza-login
+frase: Sul sito barattolo.store «Cerco» adesso si vede anche senza essere entrati: chi passa dalla vetrina legge cosa cercano le persone e quanto pagano. Per chiedere, offrire o scrivere a chi cerca basta entrare con Telegram o con Nostr.
+dove: barattolo.store → Esplora → il riquadro «Cerco» col megafono.
+leva: RICHIESTE
+pubblico: sì

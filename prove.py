@@ -211875,7 +211875,7 @@ def prove_richieste():
           ".replace(/>/g,'&gt;').replace(/\"/g,'&quot;');\n"
           "const icoCategoria = c => '[' + c + ']';\n"
           "const fmtEur = e => e.toFixed(2).replace('.', ',');\n"
-          "let cercoMira = 8;\n"
+          "let cercoMira = 8, VETRINA = false, contattaSpenta = false;\n"
           "const contattaTastoHTML = (t, id, mia) => '[CT ' + t + ' ' + id + ' ' + mia + ']';\n"
           "const cardParte = (c, chi, o) => '[CP ' + c.nome + '|' + chi + '|' + o.link + o.porta + '|' + o.volto.negozio + ']';\n"
           + pezzo_js(mini, "function cercoLeggiBudget(") + "\n"
@@ -211903,6 +211903,13 @@ def prove_richieste():
           " scade: ora + 3*86400, mia: true, chi: CHI});\n"
           "f.chiStorto = cardRichiesta({id: 13, testo: 'bici', categoria: 'Libri', budget_sats: 0,"
           " scade: ora + 3*86400, mia: false, chi: 'x'});\n"
+          "VETRINA = true;\n"
+          "f.vetrina = cardRichiesta({id: 14, testo: 'bici', categoria: 'Libri', budget_sats: 0,"
+          " scade: ora + 3*86400, mia: false, chi: CHI});\n"
+          "contattaSpenta = true;\n"
+          "f.vetrinaSpenta = cardRichiesta({id: 15, testo: 'bici', categoria: 'Libri', budget_sats: 0,"
+          " scade: ora + 3*86400, mia: false});\n"
+          "VETRINA = false; contattaSpenta = false;\n"
           "f.leggi = [cercoLeggiBudget('50,5','eur'), cercoLeggiBudget('50.5','eur'),"
           " cercoLeggiBudget('1.500','eur'), cercoLeggiBudget('1.500,25','eur'),"
           " cercoLeggiBudget('zero','eur'), cercoLeggiBudget('55.000','sats'),"
@@ -211936,6 +211943,15 @@ def prove_richieste():
               [_c.find("offriPerRichiesta(11)") < _c.find("[CT richiesta 11 false]") < _c.find("cerco-chi"),
                "[CT richiesta 4 false]" in _a,
                0 <= _m.find("[CT richiesta 5 true]") < _m.find("chiudiRichiesta(5)")])
+        # (4 dic 2026, Andrea: Cerco anche senza login) in vetrina anonima
+        # la card c'e' intera: «Offri», chi cerca, e «💬 Contatta» che
+        # porta all'invito (`contattaApri`), non la fabbrica che li' tace
+        _v = r.get("vetrina", "")
+        prova("in vetrina: «Offri», «💬 Contatta» suo, chi cerca; a leva spenta niente Contatta",
+              [True, True, False, True, False],
+              ["offriPerRichiesta(14)" in _v,
+               "contattaApri(\'richiesta\', 14)" in _v, "[CT " in _v,
+               "cerco-chi" in _v, "contattaApri" in r.get("vetrinaSpenta", "")])
         prova("...ma non sulle proprie, ne' senza volto, ne' con un volto storto",
               [False, False, False],
               ["cerco-chi" in r.get("chiMia", ""), "cerco-chi" in _a,
@@ -212041,7 +212057,37 @@ def prove_richieste():
     prova("il riquadro sta in coda ai due, mai in DEMO, vetrina o barattolo",
           [True, True],
           ["const cerco = !vistaBarattolo && cercoAttivo();" in mini,
-           "function cercoAttivo(){ return cercoLeva && !DEMO && !VETRINA; }" in mini])
+           "if (DEMO) return false;" in pezzo_js(mini, "function cercoAttivo(){", "\n}\n")])
+    # (4 dic 2026, Andrea: «deve essere visibile anche a chi non ha fatto
+    # ancora il login») la porta della vetrina anonima, eseguita
+    _ca = pezzo_js(mini, "function cercoAttivo(){", "\n}\n") + "\n}"
+    _r = _node_banco(
+        "let DEMO = false, VETRINA = false, cercoLeva = false, occasioniServer = null;\n"
+        + _ca + "\nconst f = [];\n"
+        "cercoLeva = true; f.push(cercoAttivo());\n"
+        "DEMO = true; f.push(cercoAttivo()); DEMO = false; cercoLeva = false;\n"
+        "VETRINA = true; f.push(cercoAttivo());\n"
+        "occasioniServer = {cerco: 1}; f.push(cercoAttivo());\n"
+        "occasioniServer = {cerco: 0}; cercoLeva = true; f.push(cercoAttivo());\n"
+        "console.log(JSON.stringify(f));\n")
+    if _r is None:
+        salta("la porta di «Cerco» in vetrina", "node non c'e'")
+    else:
+        prova("la porta: dentro la leva di /api/me, mai in DEMO; in vetrina "
+              "la busta della vetrina (occasioni.cerco), non la leva",
+              [True, False, False, True, False], _r)
+    _cv = pezzo_js(mini, "async function inviaRichiesta(){", "\n}\n")
+    prova("in vetrina si guarda: «Chiedilo a tutti» e «Offri» invitano, "
+          "niente «🔕», niente categoria proposta dal server", [True, True, True, True],
+          ["if (VETRINA) { invitoTelegram(INVITO_ONION_GENERICO_BOT, 'cerco'); return; }" in _cv,
+           "if (VETRINA) { go('vendi'); return; }" in pezzo_js(mini, "function offriPerRichiesta(id){", "\n}\n"),
+           "${VETRINA ? '' : `<div class=\"cerco-muto\">" in pezzo_js(mini, "function renderCerco(){", "\n}\n"),
+           "if (cercoCatAMano || VETRINA) return;" in mini])
+    prova("il server: la porta in vetrina nella busta, e la bacheca senza "
+          "login solo a header vuoto e 401", [True, True, True],
+          ['occ["cerco"] = 1 if richieste_per(0) else 0' in srv,
+           "if x_tg_init_data or e.status_code != 401:\n            raise\n        user = {\"id\": 0}" in srv,
+           '"mia": bool(mio_id) and r["tg_id"] == mio_id' in srv])
     for _f in ("occ-offerte.webp", "occ-sconti.webp", "cerco.webp",
                "cerco-etichetta.webp", "cerco-omino.webp"):
         prova("il disegno %s c'e' e la rotta lo serve" % _f, (True, True),

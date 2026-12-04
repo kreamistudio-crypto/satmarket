@@ -129,6 +129,23 @@ def main():
           _errore(lambda: crea(CERCA, {"testo": "un buono", "categoria": CAT}))[0])
     S.RICHIESTE_SOLO_MODERATORI = False
 
+    print("\n[1a) senza login, in sola lettura]")
+    # (4 dic 2026, Andrea: «deve essere visibile anche a chi non ha fatto
+    # ancora il login») la vetrina anonima legge la bacheca; un initData
+    # presente ma storto resta 401, e a solo-moderatori l'anonimo e' fuori
+    def anonimo(init=""):
+        def nessuno(*a, **k):
+            raise S.HTTPException(401, "Autenticazione Telegram non valida")
+        S.verifica_utente = nessuno
+        return banco.chiama(S.lista_richieste, init, "")
+    prova("senza login la bacheca si legge", 200, _errore(lambda: anonimo())[0])
+    prova("...ma un initData storto resta 401", 401,
+          _errore(lambda: anonimo("query_id=finto"))[0])
+    S.RICHIESTE_SOLO_MODERATORI = True
+    prova("...e a solo-moderatori l'anonimo trova il 404", 404,
+          _errore(lambda: anonimo())[0])
+    S.RICHIESTE_SOLO_MODERATORI = False
+
     print("\n[1b) la categoria proposta, senza AI]")
     # (26 nov 2026) dagli annunci con le stesse parole nel titolo
     def proponi(testo, chi=CERCA):
@@ -336,6 +353,15 @@ def main():
     DETTO.clear()
     banco.chiama(S.collega_offerta_richiesta, rid, aid2, VENDITORI[1], False)
     prova("in revisione si lega senza avviso", 0, len(DETTO))
+
+    # (4 dic 2026) con le richieste vere: l'anonimo le vede tutte, nessuna
+    # «sua», col volto di chi cerca come chiunque altro, e niente «🔕»
+    _vista = anonimo()
+    _qui = [v for v in _vista["richieste"] if v["id"] == rid]
+    prova("senza login: la richiesta c'e', non e' «mia», niente «🔕»",
+          (1, False, False), (len(_qui), _qui[0]["mia"] if _qui else None,
+                              _vista["muto"]))
+    banco.come(CERCA)
 
     print("\n[7) chiudere e scadere]")
     avviso = righe("SELECT avviso_id FROM richieste WHERE id=?", rid)[0][0]

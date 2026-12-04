@@ -46643,7 +46643,15 @@ function openOrder(id){
 let cercoLeva = false;          // da /api/me: il server dice se c'e'
 let cercoDati = null;           // l'ultima busta di /api/richieste
 let offertaRichiesta = null;    // {id, testo, categoria} mentre si offre
-function cercoAttivo(){ return cercoLeva && !DEMO && !VETRINA; }
+/* ANCHE SENZA LOGIN (4 dic 2026, Andrea: «deve essere visibile anche a
+   chi non ha fatto ancora il login»): nella vetrina anonima del sito la
+   porta la dice la busta della vetrina (`occasioni.cerco`), perche' li'
+   /api/me non c'e'. Si GUARDA soltanto: «📣 Chiedilo a tutti», «Offri» e
+   «💬 Contatta» aprono il foglio d'invito, come «Acquista». */
+function cercoAttivo(){
+  if (DEMO) return false;
+  return VETRINA ? !!(occasioniServer && occasioniServer.cerco) : cercoLeva;
+}
 
 /* IL RIQUADRO in home, sotto «Offerte» e «Sconti» (vedi I TRE RIQUADRI
    DELLE OCCASIONI nel CSS). Il disegno e l'etichetta che esce stanno in
@@ -46716,7 +46724,8 @@ PICKER.cercoCat = {titolo: 'Categoria',
 let cercoCatAMano = false, cercoCatTimer = null, cercoCatGiro = 0;
 function cercoProponiCategoria(){
   clearTimeout(cercoCatTimer);
-  if (cercoCatAMano) return;
+  if (cercoCatAMano || VETRINA) return;   // in vetrina la rotta non c'e'
+
   cercoCatTimer = setTimeout(async () => {
     const testo = (el('cercoTesto')?.value || '').trim();
     const giro = ++cercoCatGiro;
@@ -46855,7 +46864,7 @@ function cardRichiesta(r){
   } else {
     /* «💬 CONTATTA» sotto «Offri» (3 dic 2026, Andrea) */
     piede = `<button class="btn orange" style="margin-top:12px;width:100%" onclick="offriPerRichiesta(${Number(r.id)})">Offri</button>`
-      + contattaTastoHTML('richiesta', r.id, false)
+      + (VETRINA ? cercoContattaVetrina(r.id) : contattaTastoHTML('richiesta', r.id, false))
       + cercoChiCerca(r.chi);
   }
   return `<div class="cerco-card${cercoMira === Number(r.id) ? ' cerco-mira' : ''}" id="cercoRich${Number(r.id)}">
@@ -46863,6 +46872,13 @@ function cardRichiesta(r){
         <div class="hint" style="margin:2px 0 0">${esc(r.categoria)} · ${esc(cercoScade(r.scade))}${conto}</div></div></div>
       ${piede}
     </div>`;
+}
+/* «💬 CONTATTA» IN VETRINA (4 dic 2026): `contattaTastoHTML` in vetrina
+   tace (anche sugli annunci), qui no: il tasto di sempre, e
+   `contattaApri` apre il foglio d'invito a chi non e' entrato. */
+function cercoContattaVetrina(id){
+  if (contattaSpenta || !(Number(id) > 0)) return '';
+  return '<button type="button" class="btn ghost contatta-tasto" onclick="contattaApri(\'richiesta\', ' + Number(id) + ')">💬 Contatta</button>';
 }
 /* CHI CERCA, SOTTO «OFFRI» (3 dic 2026, Andrea: «Aggiungi la
    possibilità di contattare… metti la foto… si apre la pagina su
@@ -46903,10 +46919,10 @@ function renderCerco(){
     ${CERCO_PROCURATELO}
     ${altre.length ? `<div class="cerco-lista">${altre.map(cardRichiesta).join('')}</div>`
       : '<div class="hint" style="margin-top:8px">Nessuna richiesta aperta, per ora.</div>'}
-    <div class="cerco-muto"><span>🔕 Non avvisarmi delle richieste</span>
+    ${VETRINA ? '' : `<div class="cerco-muto"><span>🔕 Non avvisarmi delle richieste</span>
       <button type="button" class="p2p-vt-btc${d.muto ? ' su' : ''}" role="switch"
         aria-checked="${d.muto ? 'true' : 'false'}" aria-label="Non avvisarmi delle richieste"
-        onclick="mutoRichieste(${d.muto ? 'false' : 'true'})"><span aria-hidden="true"></span></button></div>`;
+        onclick="mutoRichieste(${d.muto ? 'false' : 'true'})"><span aria-hidden="true"></span></button></div>`}`;
   disegnaGiorniCerco();
   cercoPortaAllaMira();
 }
@@ -46930,6 +46946,7 @@ function cercoPortaAllaMira(){
 
 async function inviaRichiesta(){
   haptic();
+  if (VETRINA) { invitoTelegram(INVITO_ONION_GENERICO_BOT, 'cerco'); return; }
   const testo = (el('cercoTesto').value || '').trim();
   const categoria = el('cercoCat').value || '';
   const inEuro = cercoBudgetValuta === 'eur';
@@ -46972,6 +46989,7 @@ async function mutoRichieste(muto){
    richiesta; il resto lo scrive chi vende, che sa cosa ha. La nota in
    testa al form lo ricorda, e se ne va appena si pubblica o si esce. */
 function offriPerRichiesta(id){
+  if (VETRINA) { go('vendi'); return; }   // l'invito di «Vendi», di serie
   const r = (cercoDati && cercoDati.richieste || []).find(x => x.id === Number(id));
   if (!r) return;
   offertaRichiesta = {id: r.id, testo: r.testo, categoria: r.categoria};

@@ -36112,6 +36112,10 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         occ["palio"] = 1 if ESTRAZIONI_IN_HOME and con.execute(
             "SELECT 1 FROM annunci a WHERE a.stato='attivo' AND "
             + SQL_IN_PALIO + " LIMIT 1", (_ora,)).fetchone() else 0
+        # ...e «Cerco» (4 dic 2026, Andrea: visibile anche senza login):
+        # la vetrina anonima non passa da /api/me, quindi la porta le
+        # arriva qui, col giudice di sempre per chi non e' nessuno (0)
+        occ["cerco"] = 1 if richieste_per(0) else 0
         risposta["occasioni"] = occ
         # LO SPAZIO SPONSORIZZATO (ago 2026): le card di chi e' in
         # vetrina, e viaggiano qui accanto alle occasioni per la stessa
@@ -69798,7 +69802,7 @@ def _richiesta_pubblica(r, mio_id: int, offerte: int) -> dict:
             "budget_eur": (r["budget_eur"] if "budget_eur" in r.keys() else 0) or 0,
             "scade": r["scade"],
             "creato": r["creato"], "stato": r["stato"],
-            "mia": r["tg_id"] == mio_id, "offerte": offerte}
+            "mia": bool(mio_id) and r["tg_id"] == mio_id, "offerte": offerte}
 
 
 def _chiudi_richieste_scadute(con) -> None:
@@ -70272,8 +70276,20 @@ async def proponi_categoria_richiesta(testo: str = "",
 async def lista_richieste(x_tg_init_data: str = Header(""),
                           barattolo_sessione: str = Cookie("")):
     """La bacheca: le richieste aperte di tutti (le mie in testa), coi
-    conti delle offerte; per le mie anche gli annunci offerti."""
-    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    conti delle offerte; per le mie anche gli annunci offerti.
+    ANCHE SENZA LOGIN (4 dic 2026, Andrea: «deve essere visibile anche a
+    chi non ha fatto ancora il login»): la vetrina anonima del sito legge
+    la stessa bacheca in sola lettura, come chi c'e' ma non ha richieste
+    sue (`mio_id` 0: nessuna «mia», niente «🔕»). Solo a header VUOTO,
+    come il ripiego del cookie in `verifica_utente`: un initData presente
+    ma invalido resta 401. La porta e' la stessa (`richieste_per`): a
+    solo-moderatori l'anonimo, che moderatore non e', trova il 404."""
+    try:
+        user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    except HTTPException as e:
+        if x_tg_init_data or e.status_code != 401:
+            raise
+        user = {"id": 0}
     if not richieste_per(user["id"]):
         raise HTTPException(404, "Non disponibile")
     con = db()
