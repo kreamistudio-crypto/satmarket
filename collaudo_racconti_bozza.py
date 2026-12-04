@@ -456,7 +456,12 @@ def giro(c, SRV, SLUG, NOME):
           [{"slug": SLUG, "titolo": cat["titolo"], "emoji": cat["emoji"],
             "negozio": codice, "logo_giu": cat["logo_giu"],
             "logo_pieno": cat.get("logo_pieno") is True,
-            "banner": cat.get("banner") is True}], mia)
+            "banner": cat.get("banner") is True,
+            # (4 dic 2026, Bitvero) la busta porta anche la sagoma e lo
+            # schermo della card: per chi non li dichiara, falso e vuoto
+            "sagoma": (cat.get("effetti") or {}).get("sagoma") is True,
+            "schermo": SRV._schermo_card(
+                (cat.get("effetti") or {}).get("schermo"))}], mia)
     cat["logo_giu"] = giu_salvato
     # IL BANNER (set 2026): a pagina pubblicata la rotta di «Da scoprire»
     # lo serve se il catalogo lo dichiara, e il file c'e' davvero
