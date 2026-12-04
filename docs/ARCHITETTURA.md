@@ -3264,6 +3264,24 @@
   com'e' (la tendina del P2P e' a misura sua); da 768 la topbar di
   sempre e #app che scende a 64. Solo CSS. La sentinella e'
   `prove_telefono_di_traverso`; il giro dal vivo in CANTIERI.
+  LO SCHERMO INTERO GIRATO (4 dic 2026, cantiere orizzontale-pieno,
+  Andrea: «a pieno schermo, come Telegram quando lo giri»): dentro
+  Telegram (initData, Bot API 8.0, piattaforma android o ios) la Mini
+  App chiede `requestFullscreen` quando la condizione del blocco qui
+  sopra diventa vera (`GIRATO_MQ`, la stessa stringa: le prove la
+  confrontano col foglio) e `exitFullscreen` quando cade — SOLO se lo
+  schermo intero l'aveva chiesto lei (`pienoNostro`) e mai col gioco di
+  Tappo aperto (`lato`, che chiede il suo). Si decide solo all'avvio e al
+  cambio della condizione: chi esce a mano dai tasti di Telegram resta
+  fuori fino al giro dopo. `fullscreenChanged` accende `html.tg-pieno`, e
+  il CSS (in fondo al blocco del traverso) mette la pagina sotto i tasti
+  di Telegram con le variabili di telegram-web-app.js
+  (`--tg-safe-area-inset-*` + `--tg-content-safe-area-inset-*`, 0 se
+  mancano): il corpo scende di `--tg-sopra` e si scosta dalla tacca di
+  lato, le barre fisse e le parti appiccicate si fermano sotto, da 768 la
+  topbar si allunga verso l'alto di `--tg-sopra` (il suo fondo copre la
+  fascia dei tasti) e le finestre centrate si centrano nel resto. La
+  sentinella e' `prove_pieno_girato` (il giudice in node sui casi veri).
   LA CARD CHE NAVIGA (ago 2026, decisione di Andrea): «P2P» in TESTA
   alla fila — non accende un filtro, porta al «coming soon» del P2P,
   dove si vota «🔔 Avvisami». Serve a far crescere le iscrizioni: a

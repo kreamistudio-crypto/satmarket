@@ -15687,6 +15687,45 @@
     #detailContent>.detail-foto{top:72px}
   }
 
+  /* LO SCHERMO INTERO DI TELEGRAM, girato (4 dic 2026, cantiere
+     orizzontale-pieno): `html.tg-pieno` lo mette `segnaPieno` quando
+     Telegram e' a schermo intero. La pagina scende sotto i due tasti di
+     Telegram (--tg-sopra: la tacca del telefono piu' la fascia dei tasti)
+     e si scosta dalla tacca di lato; le barre fisse e le parti
+     appiccicate si fermano sotto di loro. Le misure le scrive
+     lo script di Telegram; senza (Telegram vecchio) valgono 0. */
+  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
+    html.tg-pieno{
+      --tg-sopra:calc(var(--tg-safe-area-inset-top,0px) + var(--tg-content-safe-area-inset-top,0px));
+      --tg-sx:var(--tg-safe-area-inset-left,0px);--tg-dx:var(--tg-safe-area-inset-right,0px)}
+    /* `:root` in piu': batte `html.istanza-prova body` della banda del
+       collaudo, che sta dopo nel foglio */
+    html.tg-pieno:root body{padding-top:var(--tg-sopra);
+      padding-left:var(--tg-sx);padding-right:var(--tg-dx)}
+    html.tg-pieno nav,html.tg-pieno #barraCompra,html.tg-pieno #barraPacco{
+      left:var(--tg-sx);right:var(--tg-dx)}
+    html.tg-pieno .sheet{
+      max-height:calc(100vh / var(--fs-zoom,1) - 16px - var(--tastiera,0px) - var(--tg-sopra));
+      max-height:calc(100dvh / var(--fs-zoom,1) - 16px - var(--tastiera,0px) - var(--tg-sopra))}
+  }
+  /* sotto i 768 le parti appiccicate in cima stavano a 0: sotto i tasti */
+  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (max-width:767.98px){
+    html.tg-pieno .p2p-sticky,html.tg-pieno .p2p-schede,
+    html.tg-pieno .pacco-appiccicato,html.tg-pieno .altri-azione{top:var(--tg-sopra)}
+  }
+  /* da 768 la topbar si allunga verso l'alto sotto i tasti (il suo fondo
+     copre la fascia, cosi' la pagina che scorre non ci passa sopra) e le
+     voci restano nei suoi 60 px di sempre; chi si ferma sotto di lei
+     scende con lei; le finestre centrate si centrano nello spazio che resta */
+  @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-width:768px){
+    html.tg-pieno nav{height:calc(60px + var(--tg-sopra));padding-top:var(--tg-sopra)}
+    html.tg-pieno .pacco-appiccicato,html.tg-pieno .altri-azione{top:calc(60px + var(--tg-sopra))}
+    html.tg-pieno #detailContent>.detail-foto{top:calc(72px + var(--tg-sopra))}
+    html.tg-pieno .sheet{top:calc(50% + var(--tg-sopra) / 2);
+      max-height:calc(100vh / var(--fs-zoom,1) - 40px - var(--tg-sopra));
+      max-height:calc(100dvh / var(--fs-zoom,1) - 40px - var(--tg-sopra))}
+  }
+
   /* ---------- IL VESTITO DEL COLLAUDO (28 ott 2026) ----------
      Da quando il collaudo si apre a tutti (PROVA_APERTA) chi ci entra
      deve capire al primo sguardo che non e' il mercatino vero. La
@@ -22143,6 +22182,50 @@ let pubCasa = '';
    `document.getElementById` e non `el()`: quello e' definito piu'
    sotto, e qui la robustezza vale piu' della brevita'. */
 if (tg) tg.expand();
+/* LO SCHERMO INTERO DEL TELEFONO GIRATO (4 dic 2026, cantiere
+   orizzontale-pieno, Andrea: «in orizzontale si deve vedere bene a pieno
+   schermo, come Telegram quando lo giri»). Dentro Telegram, sul telefono,
+   girandolo la Mini App chiede lo schermo intero (Bot API 8.0: via la
+   barra di Telegram, restano i suoi due tasti sopra la pagina) e
+   rimettendolo dritto lo lascia. La condizione e' LA STESSA del blocco
+   CSS «IL TELEFONO DI TRAVERSO» (girato, basso, a dito), scritta una volta
+   sola qui: le prove la confrontano col foglio di stile.
+   SOLO SE L'HA CHIESTO LUI: chi esce a mano dai tasti di Telegram resta
+   fuori fino al giro dopo (si chiede solo al cambio, mai di continuo);
+   lo schermo intero del gioco di Tappo (`latoApri`, gia' pieno: qui non
+   si tocca) non si chiude mentre si gioca.
+   `html.tg-pieno` dice al CSS che la pagina sta sotto i tasti di
+   Telegram: le misure le da' lo script di Telegram nelle variabili
+   --tg-safe-area-inset-* e --tg-content-safe-area-inset-*. */
+const GIRATO_MQ = '(orientation:landscape) and (max-height:500px) and (pointer:coarse)';
+let pienoNostro = false;
+function segnaPieno(){
+  document.documentElement.classList.toggle('tg-pieno', !!(tg && tg.isFullscreen));
+}
+function pienoSeGirato(){
+  if (!tg?.initData || !tg.isVersionAtLeast?.('8.0')
+      || typeof tg.requestFullscreen !== 'function'
+      || !['android', 'ios'].includes(tg.platform)) return;
+  const girato = matchMedia(GIRATO_MQ).matches;
+  try {
+    if (girato && !tg.isFullscreen) { pienoNostro = true; tg.requestFullscreen(); }
+    else if (!girato && pienoNostro) {
+      pienoNostro = false;
+      const gioca = typeof lato !== 'undefined' && lato;
+      if (tg.isFullscreen && !gioca) tg.exitFullscreen();
+    }
+  } catch(e){}
+}
+if (tg?.initData) {
+  try {
+    tg.onEvent?.('fullscreenChanged', segnaPieno);
+    tg.onEvent?.('fullscreenFailed', () => { pienoNostro = false; segnaPieno(); });
+    const mq = matchMedia(GIRATO_MQ);
+    mq.addEventListener ? mq.addEventListener('change', pienoSeGirato) : mq.addListener?.(pienoSeGirato);
+  } catch(e){}
+  segnaPieno();
+  pienoSeGirato();
+}
 /* IL SEGNALE CHE IL GUSCIO ASPETTA: lo scioglie il primo `renderGrid`,
    cioe' la vetrina disegnata. Sta qui e non li' perche' chi lo aspetta
    e' l'ultima riga del file, e una promessa dev'esistere prima che

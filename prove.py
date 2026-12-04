@@ -163354,6 +163354,101 @@ def prove_schermo_largo():
 
 
 
+def prove_pieno_girato():
+    """LO SCHERMO INTERO DEL TELEFONO GIRATO (4 dic 2026, cantiere
+    orizzontale-pieno, Andrea: «a pieno schermo, come Telegram quando lo
+    giri»). Dentro Telegram, sul telefono, girandolo la Mini App chiede lo
+    schermo intero e rimettendolo dritto lo lascia — solo se l'aveva
+    chiesto lei, mai mentre si gioca col gioco di Tappo. Qui: la condizione
+    del JavaScript e' LA STESSA del blocco CSS del telefono di traverso, e
+    il giudice gira in node sui casi veri (girato, dritto, uscito a mano,
+    il gioco aperto, il computer, il Telegram vecchio)."""
+    print("\n[lo schermo intero del telefono girato]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    css = mini[mini.index("<style>"):mini.index("</style>")]
+    i = mini.index("const GIRATO_MQ = '")
+    mq = mini[i + len("const GIRATO_MQ = '"):mini.index("'", i + len("const GIRATO_MQ = '"))]
+    testa = css.find("/* ==================== IL TELEFONO DI TRAVERSO (4 dic 2026)")
+    blocco = css[testa:css.find("/* ---------- IL VESTITO DEL COLLAUDO")]
+    prova("la condizione del JS e' quella del blocco CSS del telefono di traverso",
+          True, bool(mq) and ("@media " + mq + "{") in blocco)
+    prova("...e il CSS dello schermo intero sta nel blocco, dietro html.tg-pieno",
+          [True, True, True],
+          ["html.tg-pieno:root body{padding-top:var(--tg-sopra);" in blocco,
+           "html.tg-pieno nav{height:calc(60px + var(--tg-sopra));padding-top:var(--tg-sopra)}" in blocco,
+           "--tg-content-safe-area-inset-top" in blocco])
+    prova("parte all'avvio, dopo expand()", True,
+          mini.index("if (tg) tg.expand();") < i)
+    codice = mini[i:mini.index("  pienoSeGirato();\n}\n", i) + len("  pienoSeGirato();\n}\n")]
+    banco = r"""
+const esiti = [];
+function giro(opz){
+  let girato = !!opz.girato, ascolto = null;
+  const chiamate = [];
+  const classi = new Set();
+  const document = {documentElement: {classList: {toggle(c, si){ si ? classi.add(c) : classi.delete(c); }}}};
+  const eventi = {};
+  const tg = opz.senzaTg ? undefined : {
+    initData: opz.initData === undefined ? 'x' : opz.initData,
+    platform: opz.platform || 'android',
+    isFullscreen: !!opz.pieno,
+    isVersionAtLeast: v => (opz.versione || 8) >= parseFloat(v),
+    requestFullscreen(){ chiamate.push('chiedi'); },
+    exitFullscreen(){ chiamate.push('esci'); },
+    onEvent(n, f){ eventi[n] = f; }
+  };
+  const matchMedia = () => ({get matches(){ return girato; },
+    addEventListener(n, f){ ascolto = f; }});
+  let lato = opz.gioco ? {} : null;
+  const f = new Function('tg', 'document', 'matchMedia', 'lato', 'eventi',
+    CODICE + `
+    return {pieno(v){ tg.isFullscreen = v; eventi.fullscreenChanged && eventi.fullscreenChanged(); }};`);
+  return {chiamate, classi, set girato(v){ girato = v; },
+          ctl: f(tg, document, matchMedia, lato, eventi), get ascolto(){ return ascolto; }};
+}
+const CODICE = __CODICE__;
+// 1) Android, aperto gia' girato: chiede lo schermo intero
+let a = giro({girato: true});
+esiti.push(a.chiamate.slice());
+// ...Telegram dice che e' pieno: la classe si accende
+a.ctl.pieno(true); esiti.push([...a.classi]);
+// ...rimesso dritto: esce, e la classe si spegne
+a.girato = false; a.ascolto(); esiti.push(a.chiamate.slice());
+a.ctl.pieno(false); esiti.push([...a.classi]);
+// 2) aperto dritto: niente; girato: chiede; uscito a mano, resta fuori finche' non si rigira
+let b = giro({girato: false});
+esiti.push(b.chiamate.length);
+b.girato = true; b.ascolto(); b.ctl.pieno(true); b.ctl.pieno(false);
+esiti.push(b.chiamate.slice());
+b.girato = false; b.ascolto(); esiti.push(b.chiamate.slice());
+// 3) gia' pieno per il gioco, dritto: non tocca niente; e girato non richiede
+let c = giro({girato: false, pieno: true});
+esiti.push(c.chiamate.length);
+esiti.push(giro({girato: true, pieno: true}).chiamate.length);
+// 4) chiesto da noi, poi il gioco si apre e si gira dritto: non chiude
+let d = giro({girato: true, gioco: true});
+d.ctl.pieno(true); d.girato = false; d.ascolto();
+esiti.push(d.chiamate.slice());
+// 5) mai fuori dal telefono, dal Telegram vecchio, senza initData
+esiti.push([giro({girato: true, platform: 'tdesktop'}).chiamate.length,
+            giro({girato: true, versione: 7.10}).chiamate.length,
+            giro({girato: true, initData: ''}).chiamate.length,
+            giro({girato: true, platform: 'ios'}).chiamate.length]);
+console.log(JSON.stringify(esiti));
+""".replace("__CODICE__", json.dumps(codice))
+    r = _node_banco(banco)
+    if r is None:
+        salta("lo schermo intero girato, in node", "node non c'e'")
+    else:
+        prova("in node: girato chiede, pieno accende la classe, dritto esce e la "
+              "spegne; aperto dritto niente; uscito a mano resta fuori fino al "
+              "giro dopo; gia' pieno non si richiede; il pieno del gioco non si "
+              "tocca, nemmeno chiesto da noi; "
+              "mai su tdesktop, Telegram < 8.0 o senza initData; si' su iOS",
+              [["chiedi"], ["tg-pieno"], ["chiedi", "esci"], [], 0,
+               ["chiedi"], ["chiedi"], 0, 0, ["chiedi"], [0, 0, 0, 1]], r)
+
+
 def prove_telefono_di_traverso():
     """IL TELEFONO DI TRAVERSO (4 dic 2026, cantiere orizzontale, richiesta
     di Andrea: «sia la mini app che la web app devono essere ottimizzate
@@ -237151,7 +237246,7 @@ CATEGORIE = {
     caccia_a_tappo
     timbri_visti effetti_ridotti morfosi_vendi copertura_home
     profilo_sezioni profilo_elegante utenti_home negozi_fuori_dal_ciclo
-    db_contesa_negozi negozi_grandi pc_tema_e_ricerca schermo_largo telefono_di_traverso
+    db_contesa_negozi negozi_grandi pc_tema_e_ricerca schermo_largo telefono_di_traverso pieno_girato
     carrello_salvato bollino_staff anello_ovunque avvisi_mercatino
     x_risonanza indirizzo_lightning grazie_zap foto_obbligatorie foto_varianti foto_in_fila_e_incolla vibrazione
     servizio_senza_corriere gesti_ordine backfill_annullo_venditore
@@ -238577,6 +238672,7 @@ def main():
               prove_pc_tema_e_ricerca,
               prove_schermo_largo,
               prove_telefono_di_traverso,
+              prove_pieno_girato,
               prove_carrello_salvato,
               prove_bollino_staff,
               prove_scambi_verso,
