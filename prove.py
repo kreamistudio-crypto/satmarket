@@ -21062,8 +21062,14 @@ def prove_savers_proprietario():
           '</span>${iconeCard(l)}</div>' in riga)
 
     # la riga di «I tuoi annunci» e la scheda del proprietario
-    prova("«I tuoi annunci» porta il conteggio in coda alla meta", True,
-          "${luogoPunto(l)}${saversPunto(l)}${vistePunto(l)}</div>" in src)
+    # (4 dic 2026, miei-annunci-badge) la riga e' diventata la card della
+    # vetrina: il numero vive nella pastiglia, e torna in coda ai fatti
+    # SOLO dove la pastiglia non nasce (il proprio esaurito, l'angolo del
+    # rifornimento). Il comportamento lo prova il banco del nascosto.
+    prova("«I tuoi annunci» dice il conteggio: nella pastiglia della card, "
+          "e in coda ai fatti dove la pastiglia non c'e'", (True, True),
+          ("(bottoneRifornisci(l) ? saversPunto(l) : '') + vistePunto(l)" in src,
+           "const jar = rif ? ''" in src))
     prova("la frase sta in testa al blocco del proprietario, fuori dai "
           "tre rami", True, "${mio ? saversFrase(l) : ''}${mio" in src)
     prova("...e si chiama una volta sola (la ereditano tutti e tre)", 1,
@@ -181592,8 +181598,10 @@ def prove_nascondi_annuncio():
     prog = (r"""
 const esc = s => String(s), fmt = n => String(n), fmtEur = n => String(n);
 const riquadroMini = (s, e, n, stile) => `<i style="${stile}"></i>`;
-const badgeNostr = () => '', luogoPunto = () => '', saversPunto = () => '',
+const badgeNostr = () => '', luogoPunto = () => '', saversPunto = () => ' · 🫙 3',
       vistePunto = () => '', SERVIZIO_DEFINITO = '';
+// il rifornimento nasce sul proprio esaurito, e li' la pastiglia no
+const bottoneRifornisci = l => l.stato === 'venduto' ? '<button>🔄</button>' : '';
 // (4 dic 2026) la riga e' la card della home: qui basta il suo guscio
 const cardHTML = l => `<div class="card" data-vid="${l.id}"><a onclick="apriCard(event,${l.id})">`
   + (l.lampoPct ? `<div class="card-lampo">⚡ −${l.lampoPct}%</div>` : '') + `</a></div>`;
@@ -181636,6 +181644,10 @@ const fetch = async (url, o) => { chiamate.push([url, o.method, JSON.parse(o.bod
     piena.includes('In vetrina <span class="t">· 2h 13m</span>'),
     piena.includes('Mensola <span class="t">· 5g 2h</span>'),
     att.includes('mio-pill'), att.includes('card-lampo')];
+  /* i barattoli: sull'esaurito (niente pastiglia) in coda ai fatti,
+     sull'attivo no (li dice la pastiglia sulla foto) */
+  fuori.savers = [rigaMioAnnuncio({id: 10, stato: 'venduto', title: 'Tazza', price: 1}).includes('🫙 3'),
+    att.includes('🫙')];
   await nascondiAnnuncio(7, true);
   await nascondiAnnuncio(7, false);
   fuori.chiamate = chiamate; fuori.toast = toasted; fuori.go = andato;
@@ -181659,6 +181671,9 @@ const fetch = async (url, o) => { chiamate.push([url, o.method, JSON.parse(o.bod
     prova("LA CARD DI CHI VENDE (4 dic 2026): la lampo dice quanto le manca, "
           "«In vetrina» e «Mensola» col loro tempo; un annuncio senza niente "
           "resta senza pillole", [True, True, True, False, False], out.get("piena"))
+    prova("...e i barattoli li dice anche dove la pastiglia non nasce (il "
+          "proprio esaurito), senza ripeterli sull'attivo", [True, False],
+          out.get("savers"))
     prova("...e il tempo si attacca al badge VERO della card: cardHTML lo "
           "scrive ancora parola per parola come rigaMioAnnuncio lo cerca",
           [True, True],
@@ -209642,15 +209657,24 @@ def prove_miniature_leggere():
 
     # --- 3) il riquadro delle liste piccole ---------------------------
     prova("nessun 💰 al posto della foto, nessuna foto piena nelle "
-          "liste piccole", (0, 9),   # l'ottava: la testata dei codici pronti (24 nov 2026); la nona: la scelta dell'annuncio da promuovere dal Profilo (26 nov 2026)
+          "liste piccole", (0, 8),   # l'ottava: la testata dei codici pronti (24 nov 2026); la nona: la scelta dell'annuncio da promuovere dal Profilo (26 nov 2026); «I tuoi annunci» e' uscita (4 dic 2026): e' la card della vetrina, vedi sotto
           (mini.count("replaceWith('💰')"), mini.count("riquadroMini(")
            - 1))
     # fino alla funzione dopo: dentro ci sono funzioni annidate
     i = mini.index("async function caricaAltriMiei(){")
     altri = mini[i:re.compile(r"^(async )?function ", re.M).search(mini, i + 1).start()]
-    prova("«I tuoi annunci»: il riquadro a 44, mai il ripiego sul pieno",
-          (True, False),
-          ("${riquadroMini(l.thumbs && l.thumbs[0], l.emoji, 44, " in altri,
+    # (4 dic 2026, miei-annunci-badge, scelta «D» di Andrea) la riga e'
+    # la card della vetrina: la foto e' la MINIATURA come in home, e la
+    # riga non si fa una foto sua col ripiego sul pieno
+    i = mini.index("const cardHTML = l => {")
+    carta = mini[i:mini.index("</div>`; };", i)]
+    i = mini.index("const rigaMioAnnuncio = l =>")
+    altri += mini[i:mini.index("</div>`; };", i)]
+    prova("«I tuoi annunci»: la card della vetrina, con la miniatura come "
+          "in home, e mai una foto sua col ripiego sul pieno",
+          (True, True, False),
+          ("let carta = cardHTML(l);" in altri,
+           '<img src="${esc((l.thumbs&&l.thumbs[0])||l.photos[0])}"' in carta,
            "this.src=this.dataset.full" in altri))
     # le quattro testate da 44 dei fogli (secondo giro, stessa decisione)
     for firma, nome in (("function apriPunta(modo){", "della puntata"),

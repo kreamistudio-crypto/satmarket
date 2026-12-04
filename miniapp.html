@@ -64076,8 +64076,11 @@ async function caricaAltriMiei(){
      «Mensola · 5g 2h» (testi approvati da Andrea): la scritta «In
      vetrina» della card qui si toglie (CSS), per non dirla due volte;
    - sotto, i pezzi e le visualizzazioni (i fatti che la riga diceva e
-     la card no; i barattoli li dice gia' la pastiglia sulla foto) e i
-     tasti di sempre.
+     la card no) e i tasti di sempre. I BARATTOLI li dice la pastiglia
+     sulla foto; dove la pastiglia non nasce — sul proprio esaurito
+     l'angolo e' del rifornimento (vedi cardHTML), che qui si toglie —
+     il «🫙 N» torna in questa riga, o su quella card il numero non lo
+     direbbe nessuno.
    Le regole degli stati restano quelle della riga di ieri:
    L'annuncio in revisione resta visibile al proprietario, onesto e
    spento: badge ⏳, il dettaglio non si apre, niente Modifica (riparte
@@ -64131,7 +64134,7 @@ const rigaMioAnnuncio = l => { const rev = l.stato==='revisione',
   const fatti = (l.consegna === 'servizio'
       ? (l.servizioLimiteOrdine > 0 ? ` · max ${fmt(l.servizioLimiteOrdine)} a ordine` : '')
       : (!esa && (l.quantita||1) > 1 ? ` · ${fmt(l.quantita)} pezzi` : ''))
-    + vistePunto(l);
+    + (bottoneRifornisci(l) ? saversPunto(l) : '') + vistePunto(l);
   /* l'etichetta intera e' «🗑 Elimina» o «🪑 Rimuovi da qui»: l'icona
      sul tasto, le parole nel title */
   const elimina = etichettaElimina(l, false),
