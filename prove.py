@@ -224206,6 +224206,151 @@ console.log(JSON.stringify({
           True, "return f && f.veloce === true ? 2 : 3;" in pri and "p2pFacce[o.id]" in pri)
 
 
+def prove_sbaratto_avvisi_venditore():
+    """GLI AVVISI FORTI A CHI VENDE I SATS A CHI PAGA IN EURO (4 dic 2026,
+    priorita' di $₿aratto, testi approvati da Andrea). Sul banco degli
+    avvisi P2P coi giudici veri: la presa e la richiesta della garanzia a
+    chi vende diventano UN avviso forte con «⚡ Blocca», e dopo dieci minuti
+    senza garanzia parte il secondo. Ogni regola ha la sua controprova."""
+    print("\n[$₿aratto: gli avvisi a chi vende]")
+    import re as _re
+    src = _SORGENTE
+    con, amb = _banco_eventi_p2p()
+    # i pezzi nuovi, dal sorgente: costanti e funzioni, mai una copia
+    for riga in ("P2P_BOTTONE_BLOCCA = ", "P2P_BLOCCA_EURO_SECONDO_S = ",
+                 "P2P_BLOCCA_EURO_TESTA = "):
+        i = src.index("\n" + riga) + 1
+        exec(src[i:src.index("\n", i)].split("  #")[0], amb)
+    i = src.index("\nP2P_BLOCCA_EURO_SECONDO = (") + 1
+    exec(src[i:src.index(")\n", i) + 2], amb)
+    for f in ("_testo_blocca_euro", "_vende_a_via_euro_p2p", "_piano_blocca_euro",
+              "_bottoni_blocca_euro", "_ordine_via_euro", "_bottone_scambio_p2p"):
+        exec(_senza_prosa(pezzo(f)), amb)
+    con.execute("CREATE TABLE via_euro_scambi(ordine_p2p TEXT NOT NULL, compratore "
+                "INTEGER NOT NULL, ordine INTEGER NOT NULL, creato INTEGER, "
+                "PRIMARY KEY(ordine_p2p, compratore))")
+    amb["_P2P_FOTO"]["info"] = {"kind": 38385, "tags": [["d", "x"],
+                                                        ["expiration_seconds", "1800"]]}
+    pulisci, registra = amb["_evento_p2p_pulito"], amb["_registra_evento_p2p"]
+    avvisi, scarica = amb["_avvisi_evento_p2p"], amb["_scarica_attese_p2p"]
+    A, B = 6001, 6002                    # A compra in euro, B vende i sats
+    KA, KB = "c" * 64, "d" * 64
+    for chi, pub in ((A, KA), (B, KB)):
+        con.execute("INSERT INTO utenti VALUES(?,1)", (chi,))
+        con.execute("INSERT INTO chiavi_p2p(pubkey, tg_id, creato) VALUES(?,?,0)",
+                    (pub, chi))
+    amb["_NOMI"].update({A: "Anna", B: "Bruno"})
+    giornale = []
+    amb["print"] = lambda *a, **k: giornale.append(" ".join(str(x) for x in a))
+    _tag = _re.compile(r"</?[bi]>")
+    ORA = 1_790_000_000
+    conta = [0]
+    FORTE = "⚡ Qualcuno ha preso il tuo ordine da 12,00 €: blocca i sats adesso, chi compra aspetta te."
+    SECONDO = "⏰ Chi compra aspetta ancora: blocca i sats, oppure annulla l'ordine."
+
+    def nuovo(lega=False):
+        conta[0] += 1
+        o = f"{conta[0]:08x}-5e2d-4c6a-9e11-aa00bb11cc22"
+        con.execute(
+            "INSERT INTO p2p_ordini(ordine, tg_id, creato, stato, lato, maker, "
+            "preso_da, euro, sats, metodi) VALUES(?,?,0,'in-progress','sell',1,?,"
+            "'12,00 €',20000,'[\"SEPA\"]')", (o, B, A))
+        if lega:
+            con.execute("INSERT INTO via_euro_scambi VALUES(?,?,482,0)", (o, A))
+        return o
+
+    def arriva(o, azione, attore="mostro", dettaglio="", quando=ORA):
+        d = {"v": 1, "order": o, "action": azione, "ts": quando,
+             "buyer": KA, "seller": KB, "actor": attore}
+        if dettaglio:
+            d["detail"] = dettaglio
+        e = pulisci(d, quando)
+        fatto = registra(con, e, quando)
+        return [(t, _tag.sub("", x)) for t, x in avvisi(con, e, fatto, quando) if t == B]
+
+    def attese(o):
+        return [(r["momento"], r["scade"]) for r in con.execute(
+            "SELECT momento, scade FROM p2p_attese WHERE ordine=? AND tg_id=? AND "
+            "fonte='promemoria' ORDER BY scade", (o, B))]
+
+    def batte(quando):
+        bottoni = {}
+        fuori, _ = scarica(con, quando, bottoni)
+        return [(t, _tag.sub("", x)) for t, x, _f in fuori], bottoni
+
+    # 1) IL LEGAME ARRIVA DOPO LA PRESA (il caso di ogni giorno: la presa,
+    #    poi il deposito dell'ordine, poi la richiesta della garanzia)
+    o = nuovo()
+    preso = arriva(o, "taken", "buyer", "invoice-next", ORA)
+    prova("senza legame alla presa, a chi vende la frase di sempre",
+          [True, False], [bool(preso), bool(preso) and preso[0][1].startswith("⚡ Qualcuno")])
+    con.execute("INSERT INTO via_euro_scambi VALUES(?,?,482,0)", (o, A))
+    t1 = ORA + 20
+    arriva(o, "buyer-invoice-added", "buyer", "hold-next", t1)
+    prova("alla richiesta della garanzia l'avviso forte, coi testi approvati",
+          [(B, FORTE)], arriva(o, "hold-invoice-requested", "mostro", "invoice", t1))
+    prova("...e il secondo avviso aspetta dieci minuti dalla richiesta",
+          ("garanzia_promemoria_euro", t1 + 600), (attese(o) or [("", 0)])[0])
+    prova("un secondo prima dei dieci minuti non parte niente", ([], {}), batte(t1 + 599))
+    detti, bottoni = batte(t1 + 600)
+    prova("a dieci minuti senza garanzia: il secondo avviso", [(B, SECONDO)], detti)
+    prova("...col bottone «⚡ Blocca» che apre QUELLO scambio",
+          {0: ("⚡ Blocca", f"https://barattolo.store/p2p?scambio={o}")}, bottoni)
+
+    # 2) IL LEGAME C'E' GIA' ALLA PRESA: l'avviso forte parte li', e alla
+    #    richiesta della garanzia chi vende non lo risente
+    o2 = nuovo(lega=True)
+    prova("col legame gia' scritto l'avviso forte parte alla presa",
+          [(B, FORTE)], arriva(o2, "taken", "buyer", "invoice-next", ORA))
+    giornale.clear()
+    prova("...e alla richiesta della garanzia tace: e' uno per giro",
+          [], arriva(o2, "hold-invoice-requested", "mostro", "invoice", ORA + 20))
+    prova("...e il journal dice perche'", True,
+          any("gia' partito" in r for r in giornale))
+
+    # 3) LA GARANZIA ARRIVA PRIMA DEI DIECI MINUTI: il secondo non parte
+    o3 = nuovo(lega=True)
+    arriva(o3, "taken", "buyer", "invoice-next", ORA)
+    arriva(o3, "hold-invoice-requested", "mostro", "invoice", ORA + 20)
+    arriva(o3, "hold-invoice-paid", "seller", "active", ORA + 200)
+    prova("garanzia bloccata in tempo: nessun secondo avviso in attesa", [], attese(o3))
+    detti, bottoni = batte(ORA + 620)
+    prova("...e nel battito dei dieci minuti parte UN avviso solo: quello dello "
+          "scambio ancora fermo (il caso 2), con «⚡ Blocca» sul suo", 
+          [[(B, SECONDO)], {0: ("⚡ Blocca", f"https://barattolo.store/p2p?scambio={o2}")}],
+          [detti, bottoni])
+
+    # 4) CONTROPROVA: chi compra in sats sente le frasi di sempre
+    o4 = nuovo()
+    arriva(o4, "taken", "buyer", "invoice-next", ORA)
+    pago = arriva(o4, "hold-invoice-requested", "mostro", "invoice", ORA + 20)
+    prova("senza legame la garanzia chiesta e' quella di sempre",
+          True, bool(pago) and pago[0][1].startswith("🔒 Paga la garanzia"))
+    prova("...e nessun promemoria con la coda «_euro»", True,
+          all(not m.endswith("_euro") for m, _ in attese(o4)))
+
+    # 5) I PEZZI PURI
+    piano = amb["_piano_blocca_euro"]
+    prova("il piano: i dieci minuti davanti, poi i promemoria lontani almeno 5 minuti",
+          [("_euro", 1600), ("2", 4600)],
+          piano(1000, 7000, [("", 1600), ("2", 4600)]))
+    prova("...e se i dieci minuti non stanno nella finestra, il piano di sempre",
+          [("", 1300)], piano(1000, 1500, [("", 1300)]))
+    bb = amb["_bottoni_blocca_euro"]
+    pausa = ("⏸ Pausa", "x")
+    prova("«⚡ Blocca» solo sotto l'avviso forte, e la pausa resta sotto",
+          {1: [("⚡ Blocca", "https://barattolo.store/p2p?scambio=o"), pausa],
+           2: ("⚡ Apri lo scambio", "y")},
+          bb("o", [(1, FORTE.replace("Qualcuno", "<b>Qualcuno").replace(":", ":</b>", 1)),
+                   (2, "🔒 altro")],
+             {1: [("⚡ Apri lo scambio", "z"), pausa], 2: ("⚡ Apri lo scambio", "y")}))
+    prova("senza cifra la frase resta senza", True,
+          amb["_testo_blocca_euro"]("").startswith("⚡ <b>Qualcuno ha preso il tuo ordine:</b>"))
+    invio = pezzo("_manda_evento_p2p")
+    prova("l'invio mette «⚡ Blocca» prima del bottone di chi paga in euro", True,
+          0 < invio.index("_bottoni_blocca_euro(") < invio.index("_bottone_via_euro(n_ve)"))
+
+
 def prove_non_hai_sats_onchain():
     """«NON HAI SATS?» ANCHE ON-CHAIN (27 nov 2026, cantiere via-euro-onchain;
     Andrea: «Abbiamo detto anche quelli on-chain», poi «il deposito del
@@ -235369,6 +235514,7 @@ def main():
     prove_giroconto_interno,
     prove_non_hai_sats,
     prove_sconto_sbaratto,
+    prove_sbaratto_avvisi_venditore,
     prove_link_pagamento,
     prove_non_hai_sats_onchain,
     prove_chiedi_al_venditore,

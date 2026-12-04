@@ -1276,3 +1276,9 @@ frase: Anche gli ordini Barattozon on-chain hanno il dettaglio nuovo, ordinato: 
 dove: P2P → Vendi BTC → tocca un ordine Barattozon.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · sbaratto-avvisi-venditore
+frase: Se vendi sats nel P2P e li prende chi paga un oggetto in euro con $₿aratto, il bot ti avvisa forte: «blocca i sats adesso, chi compra aspetta te», col tasto «⚡ Blocca». Se dopo dieci minuti la garanzia manca ancora, arriva il secondo avviso.
+dove: Telegram, il messaggio del bot quando ti prendono un ordine di vendita.
+leva: VIA_EURO_SOLO_ADMIN (lo Sbaratto è ancora dei moderatori)
+pubblico: no

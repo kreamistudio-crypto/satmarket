@@ -20716,6 +20716,72 @@ def _bottone_via_euro(ordine_id: int) -> tuple:
     return (BOTTONE_ORDINE_VENDUTO, f"{URL_PUBBLICO}/?ordine={int(ordine_id)}")
 
 
+# GLI AVVISI FORTI A CHI VENDE I SATS A CHI PAGA IN EURO (4 dic 2026,
+# priorita' di $₿aratto, testi approvati da Andrea): chi compra un oggetto
+# del mercatino pagando in euro aspetta che chi vende blocchi i sats, e
+# ogni minuto perso e' un acquisto che rischia di saltare. Allora a chi
+# vende, al posto di «il tuo ordine e' stato preso» e di «paga la
+# garanzia», UNA frase che dice di farlo adesso, col bottone «⚡ Blocca»
+# che apre lo scambio; e se dopo dieci minuti la garanzia manca ancora, il
+# secondo avviso (un promemoria del gesto a tempo con la coda `_euro`, che
+# si spegne da solo come gli altri quando la garanzia arriva o lo scambio
+# si chiude). L'avviso forte e' UNO per giro (`p2p_avvisi`, momento
+# `blocca_euro`): parte alla presa se il legame dell'ordine c'e' gia', se
+# no alla richiesta della garanzia, che arriva subito dopo.
+# CHI COMPRA IN EURO lo dice il legame (`_ordine_via_euro`) di CHI HA
+# PRESO in questo giro: un ordine tornato nel libro e ripreso da un altro
+# non porta il legame vecchio.
+P2P_BOTTONE_BLOCCA = "⚡ Blocca"
+P2P_BLOCCA_EURO_SECONDO_S = 600       # il secondo avviso, dalla richiesta della garanzia
+P2P_BLOCCA_EURO_TESTA = "⚡ <b>Qualcuno ha preso il tuo ordine"
+P2P_BLOCCA_EURO_SECONDO = ("⏰ <b>Chi compra aspetta ancora:</b> blocca i sats, "
+                           "oppure annulla l'ordine.")
+
+
+def _testo_blocca_euro(cifra: str = "") -> str:
+    """PURA: l'avviso forte a chi vende i sats a chi paga in euro. Senza la
+    cifra (un intervallo non ancora scelto) la frase resta senza."""
+    return (P2P_BLOCCA_EURO_TESTA + (f" da {cifra}" if cifra else "")
+            + ":</b> blocca i sats adesso, chi compra aspetta te.")
+
+
+def _vende_a_via_euro_p2p(con, ordine, compratore) -> bool:
+    """Chi compra in QUESTO scambio paga in euro un oggetto del mercatino?
+    Fail-closed: un guasto vale no, e l'avviso resta quello di sempre."""
+    try:
+        return bool(compratore) and bool(_ordine_via_euro(con, ordine, compratore))
+    except Exception:
+        return False
+
+
+def _piano_blocca_euro(quando: int, scadenza: int, piano: list) -> list:
+    """PURA: il piano dei promemoria della garanzia per chi vende a chi
+    paga in euro — il secondo avviso a P2P_BLOCCA_EURO_SECONDO_S dalla
+    richiesta (coda `_euro`), e dei promemoria di sempre solo quelli che
+    cadono almeno P2P_PROMEMORIA_DISTANZA_S dopo. Se i dieci minuti non
+    stanno nella finestra il piano resta quello di sempre."""
+    t = int(quando or 0) + P2P_BLOCCA_EURO_SECONDO_S
+    if not (int(quando or 0) + P2P_PROMEMORIA_MINIMO_S < t
+            < int(scadenza or 0) - P2P_PROMEMORIA_MINIMO_S):
+        return list(piano)
+    return [("_euro", t)] + [(c, o) for c, o in piano
+                             if o - t >= P2P_PROMEMORIA_DISTANZA_S]
+
+
+def _bottoni_blocca_euro(ordine, avvisi: list, bottoni: dict) -> dict:
+    """PURA: sotto l'avviso forte (`_testo_blocca_euro`) «⚡ Blocca» al
+    posto di «⚡ Apri lo scambio», stesso indirizzo; la pausa, se c'e',
+    resta sotto."""
+    blocca = (P2P_BOTTONE_BLOCCA, _bottone_scambio_p2p(ordine)[1])
+    fuori = dict(bottoni or {})
+    for tg, testo in avvisi:
+        if not str(testo).startswith(P2P_BLOCCA_EURO_TESTA):
+            continue
+        b = fuori.get(tg)
+        fuori[tg] = [blocca] + list(b[1:]) if isinstance(b, list) else blocca
+    return fuori
+
+
 def _domanda_giroconto(d) -> dict:
     """PURA: la domanda di Mostro, ripulita. Alza ValueError su ogni pezzo
     storto: una domanda da indovinare non si paga."""
@@ -85081,8 +85147,10 @@ def _promemoria_p2p_vivo(con, r, adesso: int) -> tuple:
     l'attesa e' nata il 38385 non c'era ancora, qui c'e'."""
     # (12 ott 2026) a chi ha pubblicato i promemoria sono piu' d'uno, e
     # dal secondo il nome porta un numero in coda: il gesto e' lo stesso
+    # (4 dic 2026) e il secondo avviso a chi vende a chi paga in euro porta
+    # la coda `_euro`: stesso gesto, frase sua
     chiesto = {v[0] + "_promemoria": k for k, v in P2P_GESTI_A_TEMPO.items()}.get(
-        re.sub(r"\d+$", "", str(r["momento"])), "")
+        re.sub(r"(\d+|_euro)$", "", str(r["momento"])), "")
     if not chiesto:
         return "", "un momento che non si conosce"
     gesto, _, fatto = P2P_GESTI_A_TEMPO[chiesto]
@@ -85109,6 +85177,8 @@ def _promemoria_p2p_vivo(con, r, adesso: int) -> tuple:
     resta = _scadenza_gesto_p2p(quando, finestra) - int(adesso)
     if resta < P2P_PROMEMORIA_MINIMO_S:
         return "", "non resta nemmeno un minuto"
+    if str(r["momento"]).endswith("_euro") and globals().get("P2P_BLOCCA_EURO_SECONDO"):
+        return globals()["P2P_BLOCCA_EURO_SECONDO"], ""
     return _testo_promemoria_p2p(
         gesto, resta, letta, _dopo_scadenza_p2p(_P2P_FOTO["info"], pubblica)), ""
 
@@ -85781,6 +85851,13 @@ def _scarica_attese_p2p(con, adesso: int, bottoni: dict = None) -> tuple:
         # ...e a chi paga in euro l'ordine al posto dello scambio (vedi sopra)
         if bottoni is not None and n_ve:
             bottoni[len(fuori) - 1] = _bottone_via_euro(n_ve)
+        # (4 dic 2026) ...e il secondo avviso a chi vende a chi paga in euro
+        # porta «⚡ Blocca», stesso indirizzo
+        if (bottoni is not None and r["fonte"] == "promemoria"
+                and str(r["momento"]).endswith("_euro")
+                and globals().get("P2P_BOTTONE_BLOCCA")):
+            bottoni[len(fuori) - 1] = (globals()["P2P_BOTTONE_BLOCCA"],
+                                       bottoni[len(fuori) - 1][1])
     q = con.execute("SELECT MIN(scade) FROM p2p_attese").fetchone()
     con.commit()
     return fuori, int((q and q[0]) or 0)
@@ -91461,8 +91538,20 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
         con.execute("DELETE FROM p2p_attese WHERE ordine=? AND momento LIKE ? AND "
                     "giro=? AND tg_id=? AND fonte='promemoria'",
                     (ordine, gesto[0] + "_promemoria%", giro, chi_deve))
-        for coda_nome, scade in _piano_promemoria_p2p(
-                ev["ts"], scadenza, P2P_TEMPO_DI_CHI_PUBBLICA and tocca_pubblica):
+        piano = _piano_promemoria_p2p(
+            ev["ts"], scadenza, P2P_TEMPO_DI_CHI_PUBBLICA and tocca_pubblica)
+        # (4 dic 2026) a chi vende a chi paga in euro il secondo avviso a
+        # dieci minuti (`_piano_blocca_euro`). `globals()`: i banchi che
+        # ritagliano questa funzione non lo portano. Un guasto lascia il
+        # piano di sempre
+        try:
+            _vve = globals().get("_vende_a_via_euro_p2p")
+            if (gesto[0] == "garanzia" and _vve
+                    and _vve(con, ordine, fatto["compratore"])):
+                piano = _piano_blocca_euro(ev["ts"], scadenza, piano)
+        except Exception:
+            pass
+        for coda_nome, scade in piano:
             con.execute(
                 "INSERT INTO p2p_attese(ordine, momento, giro, tg_id, testo, "
                 "quando, scade, fonte) VALUES(?,?,?,?,?,?,?,'promemoria')",
@@ -91602,6 +91691,30 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
             recensibile=(momento == "concluso" and recensibile(chi)),
             mio_gesto=(ruolo == {"buyer": "compra",
                                  "seller": "vende"}.get(ev["attore"], "")))
+        # ...E A CHI VENDE I SATS A CHI PAGA IN EURO (4 dic 2026) l'avviso
+        # forte, uno per giro: alla presa se il legame c'e' gia', se no
+        # alla richiesta della garanzia; detto una volta, l'altro tace.
+        # Da `globals()` come sotto; un guasto lascia la frase di sempre
+        try:
+            _vve = globals().get("_vende_a_via_euro_p2p")
+            if (testo and ruolo == "vende"
+                    and momento in ("preso", "garanzia_chiesta")
+                    and _vve and _vve(con, ordine, fatto["compratore"])):
+                if con.execute(
+                        "INSERT OR IGNORE INTO p2p_avvisi(ordine, momento, giro, "
+                        "tg_id, quando, fonte) VALUES(?,'blocca_euro',?,?,?,'mostro')",
+                        (ordine, giro, chi, adesso)).rowcount:
+                    _euro = str(dati.get("euro") or "")
+                    testo = _testo_blocca_euro(
+                        _euro if _euro and not _euro.startswith("da ") else "")
+                else:
+                    print(f"· Evento P2P: {corto} «{momento}» a {chi}: l'avviso "
+                          "forte di $₿aratto e' gia' partito, non si ripete",
+                          flush=True)
+                    testo = ""
+        except Exception as e:
+            print(f"⚠️ Evento P2P: {corto} l'avviso forte di $₿aratto non si fa "
+                  f"({type(e).__name__}: {e}): resta quello di sempre", flush=True)
         # «NON HAI SATS?» (25 nov 2026, via-euro-avvisi): chi paga in euro
         # un oggetto del mercatino sente le frasi sue, senza P2P. Da
         # `globals()`: i banchi che ritagliano questa funzione non le
@@ -92713,6 +92826,12 @@ async def _manda_evento_p2p(ev: dict, fatto: dict):
                     rip = _bottone_ripubblica_p2p(fatto, tg)
                     if rip:
                         bottoni[tg] = rip
+            except Exception:
+                pass
+            # ...e sotto l'avviso forte a chi vende i sats a chi paga in
+            # euro (4 dic 2026) «⚡ Blocca». Un guasto lascia i bottoni
+            try:
+                bottoni = _bottoni_blocca_euro(ev["ordine"], avvisi, bottoni)
             except Exception:
                 pass
             # ...ma a chi paga in euro un oggetto del mercatino (25 nov
