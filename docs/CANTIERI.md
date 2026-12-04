@@ -98382,3 +98382,11 @@ LO SCHERMO PICCOLO. Nella scena lo schermo è il 18% della card (prima era il 32
 ANCHE. Lo scudo in «Consigliati» rifatto più piccolo con `prepara_logo_consigliato.py ... bitvero 0.68` (Andrea: «troppo grosso»), andato con la promozione del 4 dic.
 
 PROVATO. `prove_racconti_bozza`, `prove_consigliati`, `prove_scoprire`: 771/0. Controprova: col `grande` preso per vero anche se è 1 (server e client) due rosse. Guardato in locale nella home (giro intero dello schermo).
+
+## La luce stretta della card Barattozon Super affare (4 dic 2026, cantiere luce-super-bz; Andrea: «sul contorno ha troppa luce troppo diffusa»)
+
+Solo la card del libro P2P vestita da Barattozon col grado Super: l'alone azzurro fuori dal biglietto (`filter:drop-shadow(0 0 16px rgba(111,160,255,.6))` su `.p2p-ord.p2p-bigl.p2p-bigl-bz.p2p-aff-super`) si spandeva largo, di sera soprattutto. Fra tre foto, sera e giorno (`/mnt/project-files/luce-card-barattozon/`: come prima, ridotta, tolta), Andrea ha scelto la RIDOTTA: 4 px a .35, un filo che resta attaccato al bordo e tiene il Super diverso dal Barattozon normale. Le ombre scure sotto restano le stesse; dentro la card (fulmine, riflesso, filo azzurro) non si tocca niente, e nemmeno il Super arancio degli altri metodi.
+
+SCARTATE. «Tolta» (la card Super diventava uguale a quella normale, salvo l'insegna) e «come prima».
+
+PROVATO. Foto Playwright della card resa da `bigliettoP2P` nei due temi, prima e dopo. Nessuna sentinella guarda questo filtro (cercato in prove.py e nei collaudi); suite non girata, regola del 27 nov: le prove alla promozione.
