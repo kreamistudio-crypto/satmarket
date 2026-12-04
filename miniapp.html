@@ -12170,7 +12170,11 @@
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .p2p-finoda .p2p-fino .p2p-tendina{font-size:20px}
   .p2p-finoda .p2p-da .p2p-tendina{font-size:14px}
-  .via-euro-metodi > .btn{flex:1;min-width:0}
+  /* su una riga sola (4 dic 2026, Andrea): pillole basse, il nome intero */
+  .via-euro-metodi{flex-wrap:nowrap;gap:8px;overflow-x:auto;scrollbar-width:none}
+  .via-euro-metodi::-webkit-scrollbar{display:none}
+  .via-euro-metodi > .btn{flex:1 0 auto;width:auto;min-width:0;min-height:0;
+    white-space:nowrap;padding:11px 12px;font-size:13.5px}
   .via-euro-attesa{display:flex;align-items:center;justify-content:center;gap:10px;
     font-size:15px;font-weight:700;color:var(--ink);padding:24px 0}
   /* la casella del Profilo, sotto i sette giorni: verde fiducia, non
@@ -90091,9 +90095,7 @@ function renderViaEuro(){
     + (o.fiat === 'CHF' ? 'franchi' : 'euro') + '.</div>'
     + metodi
     + viaEuroRigaTempo(o)
-    + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>'
-    + '<button type="button" class="btn ghost" onclick="viaEuroNonHoMetodo()">Non ho '
-    + esc(VIA_EURO_NOMI[viaEuroScelto.metodo] || viaEuroScelto.metodo) + '</button>';
+    + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>';
 }
 /* IL TEMPO PRIMA DI «CONTINUA» (27 nov 2026, card «Riquadro ⏱ + ordine con
    piu' tempo»): l'ordine scelto ha un tempo per pagare corto (sotto le 24
@@ -90107,24 +90109,9 @@ function viaEuroRigaTempo(o){
   return rigaTempoPagareScambioP2P({stato: 'attivo', lato: 'compro', pagaEntro: 0,
                                     recapitoEntro: 0, minutiPagare: min});
 }
-/* «NON HO REVOLUT» (25 nov 2026, Andrea): quel metodo si toglie e si
-   propone l'offerta dopo, fra i metodi che restano. Senza piu' match
-   si riparte dalla porta: chi vende a cifra fissa, o il tasto si spegne. */
-function viaEuroNonHoMetodo(){
-  if (!viaEuroScelto) return;
-  haptic();
-  const m = viaEuroScelto.metodo;
-  if (m && viaEuroNonHo.indexOf(m) < 0) viaEuroNonHo.push(m);
-  const o = viaEuroOfferta(viaEuroSats);
-  if (o) {
-    viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0]};
-    renderViaEuro();
-    return;
-  }
-  viaEuroScelto = null;
-  chiudiFoglioP2P('viaEuroSheet');
-  apriViaEuro('cassa');
-}
+/* «NON HO REVOLUT» E' TOLTO (4 dic 2026, Andrea dalla prova: «ognuno
+   sceglie in base a quello che ha»): chi non ha nessuno dei metodi torna
+   indietro. `viaEuroNonHo` resta vuoto, le pure lo accettano ancora. */
 function viaEuroMetodo(m){
   if (!viaEuroScelto) return;
   haptic();
@@ -90153,7 +90140,7 @@ async function viaEuroContinua(){
                          corpoConsegna(), corpoCodiceSconto())
   };
   chiudiFoglioP2P('viaEuroSheet');
-  await eseguiPresaP2P(s.id, s.euro, s.metodo);
+  await eseguiPresaP2P(s.id, s.euro, s.metodo, {dietro: true});
   const o = ordiniP2P()[s.id];
   if (o && !o.viaEuro) {
     o.viaEuro = {annuncio: l.id, totale: viaEuroSats};
@@ -103405,7 +103392,11 @@ function prendiOrdineP2P(id){
      vedere l'offerta era il foglio che si apriva sopra il niente. */
   apriDettaglioP2P(id);
 }
-async function eseguiPresaP2P(id, scelto, metodo){
+async function eseguiPresaP2P(id, scelto, metodo, opz){
+  /* `opz.dietro` (4 dic 2026, Andrea: chi paga con $₿aratto la pagina
+     dello scambio «non dovrebbe vederla»): la presa si fa senza aprirla,
+     il foglio di «Non hai sats?» segue lo scambio sopra la cassa */
+  const dietro = !!(opz && opz.dietro);
   /* LA CINTURA STA IN FONDO, dove passano tutte le prese: `prendiOrdineP2P`
      devia gia' sul proprio ordine, ma quella e' la porta del GESTO —
      e una guardia che vive solo nella porta e' mezza guardia (la
@@ -103516,7 +103507,7 @@ async function eseguiPresaP2P(id, scelto, metodo){
     ord.indice = indice;
     ord.pubTrade = tk.pub;
     scriviOrdineP2P(ord);
-    apriOrdineP2P(id);              /* la pagina si apre subito: si vede l'attesa */
+    if (!dietro) apriOrdineP2P(id); /* la pagina si apre subito: si vede l'attesa */
     /* IL VELO COL SUO VERBO (18 set 2026, terzo giro): dopo «vendi» la
        pagina restava ferma su «Sto prendendo…» e la richiesta da
        pagare arrivava in un bottone da andare a cercare. Adesso il
@@ -103557,7 +103548,7 @@ async function eseguiPresaP2P(id, scelto, metodo){
       scriviOrdineP2P(ord);
     }
   } finally { if (rip) rip(); }
-  if (p2pOrdineAperto === id) renderOrdineP2P(); else apriOrdineP2P(id);
+  if (p2pOrdineAperto === id) renderOrdineP2P(); else if (!dietro) apriOrdineP2P(id);
 }
 /* la richiesta si rimanda con la STESSA chiave e lo stesso indice: se
    il coordinatore l'aveva gia' vista lo dice, e si legge */

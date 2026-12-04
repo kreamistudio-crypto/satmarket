@@ -223949,6 +223949,20 @@ console.log(JSON.stringify(casi));
           "perche' suo", True,
           "o.annullataPerche==='sbaratto'" in mini
           and "Pagato da un wallet, non con gli euro" in mini)
+    # (4 dic 2026, dalla prova dal vivo di Andrea) i metodi su una riga,
+    # niente «Non ho …», e dopo «Continua» la pagina dello scambio non si apre
+    rve = _fn_js(mini, "function renderViaEuro(){")
+    pres = _fn_js(mini, "async function eseguiPresaP2P(id, scelto, metodo, opz){")
+    prova("il foglio: niente tasto «Non ho …», i metodi in fila su una riga", True,
+          "viaEuroNonHoMetodo" not in mini and "Non ho " not in rve
+          and ".via-euro-metodi{flex-wrap:nowrap;" in mini
+          and "white-space:nowrap;padding:11px 12px;font-size:13.5px}" in mini)
+    prova("«Continua» prende l'ordine DIETRO LE QUINTE: nessuna apriOrdineP2P "
+          "nella presa quando `dietro`", [True, 2, 0], [
+          "await eseguiPresaP2P(s.id, s.euro, s.metodo, {dietro: true});"
+          in _fn_js(mini, "async function viaEuroContinua(){"),
+          pres.count("if (!dietro) apriOrdineP2P(id);"),
+          len(re.findall(r"(?<!!dietro\) )(?<!else if \(!dietro\) )apriOrdineP2P\(id\);", pres)) - 1])
 
 
 def prove_non_hai_sats_onchain():
