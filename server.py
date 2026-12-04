@@ -20659,27 +20659,29 @@ def _testo_via_euro(momento: str, dettaglio: str, nome: str = "",
     e' gia' arrivato; `minuti` il tempo per pagare (0 = la riga non c'e')."""
     if not _via_euro_cambia(momento, dettaglio):
         return ""
-    chi = nome or "Chi vende"
-    a_chi = (("ad " if nome[:1].lower() in "aeiou" else "a ") + nome) if nome \
-        else "a chi vende"
+    # SENZA SATS E SENZA IL NOME DI CHI VENDE I SATS (4 dic 2026, Andrea:
+    # «chi paga con sbaratto non sa che cosa sono i sats», poi «sistema
+    # tutto tu»): le stesse parole della pagina dell'ordine. `nome` resta
+    # nella firma per i chiamanti, e non si usa piu'.
     quanto = cifra or "gli euro"
     if momento == "garanzia_pagata" and not detto:
-        return (f"🔒 <b>{chi} ha preparato i sats per il tuo acquisto.</b> Tra "
-                f"poco ti dice dove mandare {quanto}.")
+        return (f"💶 <b>Il pagamento è pronto.</b> Tra poco ti diciamo dove "
+                f"mandare {quanto}.")
     if momento in ("garanzia_pagata", "recapito"):
-        return (f"💶 <b>Manda {quanto} {a_chi}:</b> i dati sono nell'ordine. "
+        return (f"💶 <b>Manda {quanto}:</b> i dati sono nell'ordine. "
                 "Poi tocca «Ho inviato gli euro»."
                 + (f"\n\n⏱ Hai {_durata_detta_p2p(int(minuti) * 60)}: "
                    + VIA_EURO_RISCHIO if minuti else ""))
     if momento == "concluso":
-        return f"✅ <b>{chi} ha ricevuto gli euro:</b> il tuo acquisto è pagato."
+        return "✅ <b>Gli euro sono arrivati:</b> il tuo acquisto è pagato."
     if momento == "annullo_chiesto":
-        return (f"↩️ <b>{chi} chiede di annullare il pagamento.</b> Se non hai "
-                "mandato gli euro e sei d'accordo, tocca «Annulla il pagamento» "
-                "nell'ordine; se li hai già mandati, tocca «Ho inviato gli euro».")
+        return ("↩️ <b>Chi riceve gli euro chiede di annullare il pagamento.</b> "
+                "Se non hai mandato gli euro e sei d'accordo, tocca «Annulla il "
+                "pagamento» nell'ordine; se li hai già mandati, tocca «Ho "
+                "inviato gli euro».")
     if momento == "payout_fallito":
-        return ("⚠️ <b>Il pagamento del tuo acquisto si è fermato:</b> i sats "
-                "restano bloccati per te. Scrivici da Assistenza e lo sistemiamo.")
+        return ("⚠️ <b>Il pagamento del tuo acquisto si è fermato:</b> i tuoi "
+                "soldi sono al sicuro. Scrivici da Assistenza e lo sistemiamo.")
     return ("❌ <b>Il pagamento in euro è stato annullato:</b> l'acquisto non è "
             "pagato. Se avevi già mandato gli euro, scrivici da Assistenza.")
 
@@ -20694,19 +20696,17 @@ def _sollecito_via_euro(momento: str, nome: str = "", resto_s: int = 0) -> str:
     """PURA: il promemoria degli euro a chi paga in euro (testi approvati da
     Andrea il 25 nov 2026), al posto di quello dello scambio: col tempo per
     pagare quello a meta' e quello degli ultimi dieci minuti, senza tempo uno
-    solo. '' = resta quello di sempre."""
-    chi = nome or "Chi vende"
-    a_chi = (("ad " if nome[:1].lower() in "aeiou" else "a ") + nome) if nome \
-        else "a chi vende"
+    solo. '' = resta quello di sempre. (4 dic 2026) Senza il nome di chi
+    vende i sats, come `_testo_via_euro`."""
     if momento.startswith("euro_tempo"):
         resto = _durata_detta_p2p(max(0, int(resto_s)))
         if int(resto_s) <= 10 * 60:
             return (f"⏰ Mancano {resto}: hai già mandato gli euro? Tocca subito "
                     "«Ho inviato gli euro» nell'ordine: " + VIA_EURO_RISCHIO)
-        return (f"💶 Promemoria: hai ancora {resto} per mandare gli euro {a_chi} "
+        return (f"💶 Promemoria: hai ancora {resto} per mandare gli euro "
                 "e toccare «Ho inviato gli euro». I dati sono nell'ordine.")
     if momento.startswith("euro_sollecito"):
-        return (f"💶 Promemoria: {chi} aspetta i tuoi euro. I dati sono "
+        return ("💶 Promemoria: aspettiamo i tuoi euro. I dati sono "
                 "nell'ordine: mandali e tocca «Ho inviato gli euro».")
     return ""
 

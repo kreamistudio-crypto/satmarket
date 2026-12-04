@@ -223118,41 +223118,42 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
     amb["BOTTONE_ORDINE_VENDUTO"] = "📦 Apri l'ordine"
     amb["URL_PUBBLICO"] = "https://barattolo.store"
     tv = amb["_testo_via_euro"]
-    prova("le quattro frasi approvate, coi nomi e la cifra", [
-        "🔒 <b>Alan ha preparato i sats per il tuo acquisto.</b> Tra poco ti "
-        "dice dove mandare 5 €.",
-        "💶 <b>Manda 5 € ad Alan:</b> i dati sono nell'ordine. Poi tocca «Ho "
+    # (4 dic 2026) senza sats e senza il nome di chi vende i sats (Andrea:
+    # «chi paga con sbaratto non sa che cosa sono i sats»)
+    prova("le quattro frasi, con la cifra e senza sats ne' nomi", [
+        "💶 <b>Il pagamento è pronto.</b> Tra poco ti diciamo dove mandare 5 €.",
+        "💶 <b>Manda 5 €:</b> i dati sono nell'ordine. Poi tocca «Ho "
         "inviato gli euro».\n\n⏱ Hai 30 minuti: se non lo tocchi in tempo, "
         "l'acquisto salta e rischi di perdere gli euro che hai mandato.",
-        "✅ <b>Alan ha ricevuto gli euro:</b> il tuo acquisto è pagato.",
+        "✅ <b>Gli euro sono arrivati:</b> il tuo acquisto è pagato.",
         "❌ <b>Il pagamento in euro è stato annullato:</b> l'acquisto non è "
         "pagato. Se avevi già mandato gli euro, scrivici da Assistenza."],
           [tv("garanzia_pagata", "active", "Alan", "5 €"),
            tv("recapito", "", "Alan", "5 €", minuti=30),
            tv("concluso", "", "Alan", "5 €"),
            tv("annullato", "payment-window", "Alan", "5 €")])
-    prova("...il recapito gia' arrivato con la garanzia: subito «Manda»; «a» "
-          "davanti a una consonante; senza tempo la riga del tempo non c'e'",
-          "💶 <b>Manda 5 € a Luca:</b> i dati sono nell'ordine. Poi tocca «Ho "
+    prova("...il recapito gia' arrivato con la garanzia: subito «Manda»; "
+          "senza tempo la riga del tempo non c'e'",
+          "💶 <b>Manda 5 €:</b> i dati sono nell'ordine. Poi tocca «Ho "
           "inviato gli euro».",
           tv("garanzia_pagata", "active", "Luca", "5 €", detto=True))
     prova("...e le due approvate dopo: l'annullo chiesto da chi vende, il "
           "pagamento fermo", [
-        "↩️ <b>Alan chiede di annullare il pagamento.</b> Se non hai mandato "
+        "↩️ <b>Chi riceve gli euro chiede di annullare il pagamento.</b> Se non hai mandato "
         "gli euro e sei d'accordo, tocca «Annulla il pagamento» nell'ordine; se "
         "li hai già mandati, tocca «Ho inviato gli euro».",
-        "⚠️ <b>Il pagamento del tuo acquisto si è fermato:</b> i sats restano "
-        "bloccati per te. Scrivici da Assistenza e lo sistemiamo."],
+        "⚠️ <b>Il pagamento del tuo acquisto si è fermato:</b> i tuoi soldi sono "
+        "al sicuro. Scrivici da Assistenza e lo sistemiamo."],
           [tv("annullo_chiesto", "", "Alan"), tv("payout_fallito", "TIMEOUT", "Alan")])
     sv = amb["_sollecito_via_euro"]
     prova("i promemoria degli euro: a meta' tempo, negli ultimi dieci minuti, "
           "e senza tempo (gli altri restano quelli di sempre)", [
-        "💶 Promemoria: hai ancora 30 minuti per mandare gli euro ad Alan e "
+        "💶 Promemoria: hai ancora 30 minuti per mandare gli euro e "
         "toccare «Ho inviato gli euro». I dati sono nell'ordine.",
         "⏰ Mancano 10 minuti: hai già mandato gli euro? Tocca subito «Ho "
         "inviato gli euro» nell'ordine: se non lo tocchi in tempo, l'acquisto "
         "salta e rischi di perdere gli euro che hai mandato.",
-        "💶 Promemoria: Alan aspetta i tuoi euro. I dati sono nell'ordine: "
+        "💶 Promemoria: aspettiamo i tuoi euro. I dati sono nell'ordine: "
         "mandali e tocca «Ho inviato gli euro».", ""],
           [sv("euro_tempo1", "Alan", 1800), sv("euro_tempo3", "Alan", 600),
            sv("euro_sollecito2", "Alan"), sv("fiat_sollecito1", "Alan")])
@@ -223197,11 +223198,11 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
     detti = ev_ve("hold-invoice-paid", "seller", ORA + 60, "active")
     prova("dal vero banco: la garanzia bloccata, a chi paga in euro la frase sua "
           "(e a chi vende quella di sempre)", (True, True),
-          (detti.get(A, "").startswith("🔒 <b>Alan ha preparato i sats per il tuo "
-                                      "acquisto.</b> Tra poco ti dice dove mandare 5,00 €."),
+          (detti.get(A, "").startswith("💶 <b>Il pagamento è pronto.</b> Tra poco "
+                                      "ti diciamo dove mandare 5,00 €."),
            "Garanzia bloccata" in detti.get(B, "")))
     prova("...e la chiusura: «il tuo acquisto è pagato», niente invito a "
-          "recensire lo scambio", "✅ <b>Alan ha ricevuto gli euro:</b> il tuo "
+          "recensire lo scambio", "✅ <b>Gli euro sono arrivati:</b> il tuo "
           "acquisto è pagato.",
           ev_ve("success", "mostro", ORA + 900).get(A, ""))
     # i promemoria, quando partono: il giudice «tocca ancora a lui» qui
@@ -223216,7 +223217,7 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
     fuori_ve, _ = amb["_scarica_attese_p2p"](con, ORA + 1001, btn)
     prova("il promemoria degli euro a chi paga in euro ha le parole sue e il "
           "bottone all'ordine; a chi vende tutto come sempre",
-          [(A, "💶 Promemoria: Alan aspetta i tuoi euro. I dati sono "
+          [(A, "💶 Promemoria: aspettiamo i tuoi euro. I dati sono "
                "nell'ordine: mandali e tocca «Ho inviato gli euro».",
             ("📦 Apri l'ordine", "https://barattolo.store/?ordine=77")),
            (B, "la frase di sempre", amb["P2P_BOTTONE_SCAMBIO"])],
