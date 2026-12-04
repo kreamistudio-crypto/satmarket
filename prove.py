@@ -174178,8 +174178,10 @@ console.log(JSON.stringify(out));
            bool(_pal) and 0 <= float(_pal.group(2)) <= 100,
            -1 < g[0].find('class="p2p-valore-dx') < g[0].find('class="p2p-valore-sx"')])
     prova("...e il CSS: nero pieno senza sfocatura, la linea a tutto banner sfumata da due "
-          "maschere, il pallino senza z-index", [True, False, True, True],
+          "maschere, il pallino senza z-index; e la luce di proiettore dall'alto (4 dic 2026, la «E5»)",
+          [True, True, False, True, True],
           [":root{--valore-vetro:linear-gradient(180deg,#0A0A0A 0%,#000 100%)}" in mini,
+           "background:radial-gradient(60% 90% at 50% -25%,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 70%),\n      var(--valore-vetro);" in mini,
            bool(re.search(r"\.p2p-valore\.mercato-(su|giu)\{[^}]*backdrop-filter", mini)),
            "mask-composite:intersect}" in mini,
            ".p2p-valore-pallino{position:absolute;width:8px;" in mini])

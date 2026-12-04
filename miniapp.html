@@ -6438,7 +6438,13 @@
   :root{--valore-vetro:linear-gradient(180deg,#0A0A0A 0%,#000 100%)}
   .p2p-valore.mercato-su,.p2p-valore.mercato-giu{border-color:transparent;overflow:hidden;
     border-radius:14px;min-height:112px;box-shadow:0 14px 30px rgba(0,0,0,.6);
-    background:var(--valore-vetro);
+    /* LA LUCE DI PROIETTORE (4 dic 2026, Andrea: «al posto di metterlo
+       nero completo [...] qualche sfumatura [...] o qualche effetto», fra
+       sei — il colore del mercato dall'angolo, blu notte, arancio
+       Bitcoin, aurora viola e blu, proiettore, pellicola calda — la «E5»):
+       un cono di luce bianca tenue che scende dal centro in alto sul nero */
+    background:radial-gradient(60% 90% at 50% -25%,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 70%),
+      var(--valore-vetro);
     /* lo sfondo parte dal bordo (3 dic 2026 notte, Andrea: «il bordo
        laterale sinistro [...] presenta una linea colorata»): il bordo
        trasparente da 1 px lasciava vedere la ripetizione dei gradienti */

@@ -1260,7 +1260,7 @@ leva: nessuna
 pubblico: sì
 
 ## 2026-12-04 · p2p-prezzo-copertina
-frase: Il prezzo «1 BTC adesso» in cima al libro P2P ha un vestito nuovo, da film: nero pieno, la cifra grande e la linea del prezzo che attraversa tutta la card, verde se bitcoin sale e rossa se scende.
+frase: Il prezzo «1 BTC adesso» in cima al libro P2P ha un vestito nuovo, da film: nero con la luce di un proiettore dall'alto, la cifra grande e la linea del prezzo che attraversa tutta la card, verde se bitcoin sale e rossa se scende.
 dove: P2P → il libro ordini, in cima.
 leva: nessuna
 pubblico: sì
