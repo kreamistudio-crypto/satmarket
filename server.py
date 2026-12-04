@@ -75181,6 +75181,20 @@ def p2p_posta_per(tg_id) -> bool:
         except (TypeError, ValueError):
             return False
     return True
+
+
+def p2p_onchain_posta_negata(scelto, tg_id) -> str:
+    """PURA (legge solo le leve): perche' QUESTA persona non puo' prendere
+    (o bloccare la cauzione) col contante per posta, o '' se puo'. Un
+    altro metodo scelto passa sempre (4 dic 2026 notte, revisione della
+    promozione: la porticina c'era solo alla pubblicazione)."""
+    if str(scelto or "") != "Contante per posta":
+        return ""
+    if p2p_posta_per(tg_id):
+        return ""
+    return "Il contante per posta non è ancora acceso per te"
+
+
 # IL TEMPO DI CHI PUBBLICA (12 ott 2026, cantiere tempo-di-chi-pubblica):
 # spenta di serie. Accesa, il server e l'app mettono in campo il
 # pacchetto — la pausa degli ordini, il badge «⚡ risponde in fretta», i
@@ -135585,7 +135599,12 @@ def p2p_onchain_ritorno_da_solo_vale(o) -> bool:
         return False
     if globals().get("p2p_onchain_tab_scade", lambda x: 0)(o):
         return False
-    return not globals().get("_p2p_onchain_contanti", lambda x: False)(o)
+    if globals().get("_p2p_onchain_contanti", lambda x: False)(o):
+        return False
+    # ...ne' il contante per posta (4 dic 2026 notte, revisione): chi ha
+    # gia' spedito la busta senza toccare «Ho spedito» perderebbe i contanti
+    # davanti a chi li riceve. Allo scadere: l'avviso e la disputa
+    return not globals().get("_p2p_onchain_posta", lambda x: False)(o)
 
 
 def p2p_onchain_ritorno_da_solo(o, adesso: int = 0) -> bool:
@@ -136177,6 +136196,9 @@ def p2p_onchain_cauzione_persa_da_sola(o, riga) -> str:
         return ""
     if not p2p_onchain_cauzione_chiesta(o) or _p2p_onchain_contanti(o):
         return ""
+    # (4 dic 2026 notte) la busta come il contanti: decide il moderatore
+    if globals().get("_p2p_onchain_posta", lambda x: False)(o):
+        return ""
     if int(riga["tg_id"] or 0) != int(_p2p_onchain_campo(o, "ricevente_id", 0) or 0):
         return ""
     if (int(_p2p_onchain_campo(o, "depositato_il", 0) or 0) <= 0
@@ -136393,6 +136415,11 @@ async def p2p_onchain_cauzione_chiedi(oid: int, req: Request,
         if o["stato"] != "pending" or int(o["scade"]) <= adesso:
             raise HTTPException(409, "Quest'ordine non è più nel libro")
         scelto = p2p_onchain_metodo_presa(o, d.get("metodo"))
+        # (4 dic 2026 notte, revisione della promozione) la leva della posta
+        # e la sua porticina valgono anche qui, non solo alla pubblicazione
+        perche = p2p_onchain_posta_negata(scelto, user["id"])
+        if perche:
+            raise HTTPException(409, perche)
         if not p2p_onchain_cauzione_serve(o, scelto,
                                           p2p_onchain_cauzione_accesa(user["id"])):
             raise HTTPException(409, "Per quest'ordine non serve nessuna cauzione")
@@ -137115,12 +137142,21 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
         # leva o l'ordine possono essere cambiati
         scelto = p2p_onchain_metodo_presa(o, d.get("metodo"))
         piu_metodi = len(_metodi_libro(_p2p_onchain_metodi(o))) > 1
+        # (4 dic 2026 notte, revisione) chi non ha la posta accesa non la
+        # prende: la porticina dei moderatori vale anche alla presa
+        perche = p2p_onchain_posta_negata(scelto, user["id"])
+        if perche:
+            raise HTTPException(409, perche)
         if p2p_onchain_cauzione_serve(o, scelto,
                                       p2p_onchain_cauzione_accesa(user["id"])) \
                 and not cauzione_id:
             raise HTTPException(409, "Per prendere quest'ordine serve la cauzione: "
                                      "tocca «🔐 Blocca la cauzione»")
-        if piu_metodi and scelto == "Contanti":
+        if piu_metodi and scelto in ("Contanti", "Contante per posta"):
+            # ...e col contante per posta (4 dic 2026 notte, revisione):
+            # l'IBAN dei metodi online non e' l'indirizzo dove spedire la
+            # busta, e col recapito vuoto le 48 ore partono quando chi
+            # vende scrive l'indirizzo, non dalla pubblicazione
             rec = ""
         if tab_presa:
             rec = ""    # il recapito e' il PayCode

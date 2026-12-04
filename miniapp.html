@@ -85124,7 +85124,14 @@ let p2pOcPresaMetodo = {id: 0, metodo: ''};
 /* PURA: su quest'ordine si sceglie il metodo? Solo con «Contanti» fra piu' metodi */
 function sceltaMetodoOcP2P(o){
   const m = (o && o.metodi) || [];
-  return m.length > 1 && m.indexOf('Contanti') >= 0;
+  /* ...anche col contante per posta, per chi ce l'ha acceso (4 dic 2026
+     notte, revisione): senza pillole la busta non si sceglieva mai */
+  return m.length > 1 && (m.indexOf('Contanti') >= 0
+    || (m.indexOf('Contante per posta') >= 0 && typeof postaAttivaP2P === 'function' && postaAttivaP2P()));
+}
+/* PURA: le pillole della presa, senza la busta per chi non l'ha accesa */
+function metodiPilloleOcP2P(metodi, posta){
+  return (metodi || []).filter(x => x !== 'Contante per posta' || !!posta);
 }
 /* il metodo con cui si prende: l'unico, o quello delle pillole ('' = non scelto) */
 function metodoPresaOcP2P(o){
@@ -85181,7 +85188,8 @@ function metodiPresaOcHtmlP2P(o, vendeLui){
   const m = metodoPresaOcP2P(o);
   const pillole = !scelta ? '' :
     '<div class="hint" style="margin-top:10px"><b>Come paghi?</b> Scegli il metodo.</div>'
-    + '<div class="p2p-metodi">' + (o.metodi || []).map(x =>
+    + '<div class="p2p-metodi">' + (typeof metodiPilloleOcP2P === 'function'
+      ? metodiPilloleOcP2P(o.metodi, typeof postaAttivaP2P === 'function' && postaAttivaP2P()) : (o.metodi || [])).map(x =>
       '<button type="button" class="tema-pill' + (x === m ? ' active' : '')
       + (typeof vesteMetodoP2P === 'function' && vesteMetodoP2P(x) ? ' p2p-pill-marchio' : '')
       + '" data-m="' + esc(x) + '" onclick="scegliMetodoPresaOcP2P(' + Number(o.id) + ', this.dataset.m)">'

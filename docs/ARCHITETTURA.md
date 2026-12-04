@@ -33804,7 +33804,15 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `riquadroPostaOcP2P` (le regole dal proprio ruolo), «✉️ Ho spedito i
   contanti» (il gesto è `euro-inviati`), «Dove spedirti i contanti». Le
   regole dicono il servizio di Poste per denaro e valori OBBLIGATORIO.
-  Prove: `prove_posta_onchain`.
+  Prove: `prove_posta_onchain`. LE CURE DELLA REVISIONE (4 dic 2026 notte,
+  cantiere posta-cure): la porticina vale anche alla presa e alla
+  cauzione (`p2p_onchain_posta_negata(scelto, tg_id)`, prima della
+  cauzione); la busta non torna da sola allo scadere
+  (`p2p_onchain_ritorno_da_solo_vale`) e la cauzione chiesta non si perde
+  da sola (`p2p_onchain_cauzione_persa_da_sola`): disputa, come il
+  contanti; con piu' metodi la busta scelta svuota il recapito, e il tempo
+  parte dall'indirizzo. Sul telefono le pillole della presa mostrano la
+  busta solo a chi ha la leva (`metodiPilloleOcP2P`).
 
 - LA REPUTAZIONE DEL P2P: GLI SCAMBI NON COMPLETATI, I TENTATIVI, IL
   FILTRO DI CHI PUBBLICA E IL LIMITE DELLE PRESE (10 ott 2026, perché
