@@ -226459,6 +226459,24 @@ def prove_sbaratto_avvisi_venditore():
           "vende i sats niente", [[], []],
           [arriva(o6, "taken", "buyer", "invoice-next", ORA),
            arriva(o6, "canceled", "buyer", "republished", ORA + 30)])
+    # (secondo giro della revisione) ...e la presa zittita tiene il suo
+    # timbro: la RISERVA DEL LIBRO, col 38383 lontano dall'evento di mostrod
+    # piu' di P2P_STESSO_MOMENTO_S e la garanzia non ancora chiesta, non la
+    # ridice. La controprova: senza nessun evento di mostrod il libro parla
+    def libro_presa(o, quando):
+        giro = (con.execute("SELECT MAX(giro) FROM p2p_avvisi WHERE ordine=?",
+                            (o,)).fetchone()[0] or 1)
+        con.execute("INSERT INTO p2p_attese(ordine, momento, giro, tg_id, testo, "
+                    "quando, scade, fonte) VALUES(?,'preso',?,?,?,?,?,'libro')",
+                    (o, giro, B, "Il tuo ordine è stato preso da Anna!", quando,
+                     quando + 60))
+        return [x for x in batte(quando + 60)[0] if x[0] == B]
+    o9 = nuovo(lega=True)
+    arriva(o9, "taken", "buyer", "invoice-next", ORA)
+    o10 = nuovo(lega=True)
+    prova("presa zittita e 38383 lontano dall'evento: la riserva del libro tace; "
+          "senza evento di mostrod parla", [[], [(B, "Il tuo ordine è stato preso da Anna!")]],
+          [libro_presa(o9, ORA + 100), libro_presa(o10, ORA + 100)])
     # ...le controprove: col forte partito (alla presa o alla garanzia) la
     # presa e' detta, e il ritorno nel libro e' una notizia
     o7 = nuovo(lega=True)
@@ -226513,8 +226531,13 @@ def prove_sbaratto_avvisi_venditore():
     cr.execute("CREATE TABLE giroconti(ordine_id INTEGER, stato TEXT)")
     cr.execute("INSERT INTO giroconti VALUES(9, 'in_corso')")
     esiti.append(pie(cr, 9))                              # giroconto
-    prova("pagato in euro = giroconto o salvadanaio; il legame da solo no",
-          [False, False, False, True, True], esiti)
+    # (secondo giro) il giroconto che dice no (il tetto): niente riga in
+    # `giroconti`, ma la fattura lunga dell'ordine c'e'
+    cr.execute("CREATE TABLE ordini(id INTEGER, fattura_scade INTEGER)")
+    cr.execute("INSERT INTO ordini VALUES(10, 2000000000), (11, 0), (7, NULL)")
+    esiti += [pie(cr, 10), pie(cr, 11), pie(cr, 7)]
+    prova("pagato in euro = giroconto, salvadanaio o fattura lunga; il legame "
+          "da solo no", [False, False, False, True, True, True, False, False], esiti)
     prova("...e la ricevuta chiede a quel giudice, non a `via_euro_scambi`",
           [True, False], ['globals().get("_pagato_in_euro")' in ric,
                           "via_euro_scambi" in ric])

@@ -20674,13 +20674,19 @@ def _pagato_in_euro(con, ordine_id) -> bool:
     """IL DEPOSITO L'HA SALDATO $₿ARATTO? (4 dic 2026, revisione della
     promozione) Lo dicono solo le righe che scrive il SERVER: il registro
     `giroconti` (nasce dopo la garanzia incassata, prima che la riserva
-    paghi) o l'impegno del salvadanaio di vendita ('confermato' prima che
-    il portafoglio paghi). Il legame `via_euro_scambi` no: lo porta il
+    paghi), l'impegno del salvadanaio di vendita ('confermato' prima che
+    il portafoglio paghi) o la fattura lunga dell'ordine (`fattura_scade`,
+    solo col metodo giroconto). Il legame `via_euro_scambi` no: lo porta il
     client, e un ordine legato puo' averlo pagato il wallet. Un database
     senza le tabelle vale «no»: la ricevuta di sempre."""
     for sql in ("SELECT 1 FROM giroconti WHERE ordine_id=?",
                 "SELECT 1 FROM salvadanaio_impegni WHERE ordine_id=? "
-                "AND stato IN ('confermato','pagato')"):
+                "AND stato IN ('confermato','pagato')",
+                # ...e la FATTURA LUNGA (secondo giro della revisione): la
+                # scrive solo il POST /orders col metodo giroconto. Se il
+                # giroconto dice no (il tetto) il deposito lo salda il
+                # pagamento dello scambio, e la riga di `giroconti` non c'e'
+                "SELECT 1 FROM ordini WHERE id=? AND COALESCE(fattura_scade,0)>0"):
         try:
             if con.execute(sql, (int(ordine_id),)).fetchone():
                 return True
@@ -88514,9 +88520,12 @@ def _presa_detta_p2p(con, ordine: str, giro: int, tg_id: int) -> bool:
     `giro >=` e non `=`: a un POST della presa perso, il conto dei giri
     di mostrod resta indietro di uno rispetto a quello del libro — che
     la presa l'ha detta lui — e una presa detta e' detta."""
+    # (revisione della promozione, 4 dic 2026) la presa ZITTITA a chi vende
+    # i sats a chi paga in euro (`fonte='zittita'`) tiene il suo timbro —
+    # e' l'anti-doppione anche per la riserva del libro — ma detta non e'
     return bool(con.execute(
         "SELECT 1 FROM p2p_avvisi WHERE ordine=? AND momento='preso' "
-        "AND giro>=? AND tg_id=?",
+        "AND giro>=? AND tg_id=? AND COALESCE(fonte,'')<>'zittita'",
         (ordine, int(giro or 0), int(tg_id or 0))).fetchone())
 
 
@@ -94649,6 +94658,10 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
                         "INSERT OR IGNORE INTO p2p_avvisi(ordine, momento, giro, "
                         "tg_id, quando, fonte) VALUES(?,'preso',?,?,?,'mostro')",
                         (ordine, giro, chi, adesso))
+                    con.execute(
+                        "UPDATE p2p_avvisi SET fonte='mostro' WHERE ordine=? AND "
+                        "giro=? AND momento='preso' AND tg_id=? AND fonte='zittita'",
+                        (ordine, giro, chi))
                 else:
                     print(f"· Evento P2P: {corto} «{momento}» a {chi}: l'avviso "
                           "forte di $₿aratto e' gia' partito, non si ripete",
@@ -94673,14 +94686,16 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
                     testo = ""
                     # (revisione della promozione, 4 dic 2026) UNA PRESA
                     # ZITTITA NON E' DETTA: senza il forte il timbro della
-                    # presa si toglie, o uno scambio caduto prima della
-                    # garanzia direbbe «tornato nel libro» a chi della presa
-                    # non ha mai saputo niente (`_presa_detta_p2p`). Il
-                    # timbro lo rimette il forte, quando parte
+                    # presa resta — e' l'anti-doppione anche per la riserva
+                    # del libro, che se no la ridirebbe lei — ma segnato
+                    # 'zittita', e `_presa_detta_p2p` non lo conta: uno
+                    # scambio caduto prima della garanzia non dice «tornato
+                    # nel libro» a chi della presa non ha saputo niente. Il
+                    # forte, quando parte, la fa detta
                     if not forte_detto:
                         con.execute(
-                            "DELETE FROM p2p_avvisi WHERE ordine=? AND giro=? "
-                            "AND momento='preso' AND tg_id=?",
+                            "UPDATE p2p_avvisi SET fonte='zittita' WHERE ordine=? "
+                            "AND giro=? AND momento='preso' AND tg_id=?",
                             (ordine, giro, chi))
         except Exception as e:
             print(f"⚠️ Evento P2P: {corto} l'avviso forte di $₿aratto non si fa "
