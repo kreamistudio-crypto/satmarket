@@ -173021,8 +173021,8 @@ def prove_dettaglio_cassetti():
     # 1) l'ordine dei pezzi nel dettaglio Lightning
     pezzi = ["'<div class=\"p2p-dett-fissi\">' + reteTasti + '</div>'", "testaDettP2P(oConto,",
              "(metodoUno && !tuo ? '' : metodiDettP2P(o)) +", "repRiquadroP2P(p2pFacce[o.id], o.id) +",
-             "cassettoDettP2P('conto', '💰', 'Il conto',", "cassettoDettP2P('regole', '📋', 'Le regole', '', regoleDett)",
-             "cassettoDettP2P('come', '❓', 'Come funziona', '', passiDett)",
+             "cassettoDettP2P('conto', 'Il conto',", "cassettoDettP2P('regole', 'Le regole', '', regoleDett)",
+             "cassettoDettP2P('come', 'Come funziona', '', passiDett)",
              "bottoniCondividiP2P(o.id)", "'<div class=\"foglio-piede\">' +"]
     pos = [rd.find(x) for x in pezzi]
     prova("il dettaglio Lightning: tasti fissi, testa, metodo, chi ha pubblicato, i tre cassetti, "
@@ -173036,9 +173036,9 @@ def prove_dettaglio_cassetti():
     prova("la presa on-chain: la testa al posto del riassunto, il conto (col suo id, che si "
           "ridisegna da solo) e le regole nei cassetti", [True, True, True, 2],
           [": (typeof testaOcDettP2P === 'function' ? testaOcDettP2P(o, oS, vendeLui) : '')" in ao,
-           "cassettoDettP2P('conto', '💰', 'Il conto', '',\n              '<div class=\"p2p-ord lato-' + (vendeLui ? 'compro' : 'vendo') + '\" id=\"p2pOcPresaConto\">'" in ao,
+           "cassettoDettP2P('conto', 'Il conto', '',\n              '<div class=\"p2p-ord lato-' + (vendeLui ? 'compro' : 'vendo') + '\" id=\"p2pOcPresaConto\">'" in ao,
            "p2pDettCassetti = {};" in ao,
-           ao.count("cassettoDettP2P('regole', '📋', 'Le regole', '', regoleOc)")])
+           ao.count("cassettoDettP2P('regole', 'Le regole', '', regoleOc)")])
     # 3) i pezzi puri, in node
     node = shutil.which("node")
     if not node:
@@ -173047,15 +173047,15 @@ def prove_dettaglio_cassetti():
         banco = "\n".join([
             "const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');",
             "let p2pDettCassetti = {};",
-            _fn_js(mini, "function cassettoDettP2P(chiave, icona, titolo, valore, dentro){"),
+            _fn_js(mini, "function cassettoDettP2P(chiave, titolo, valore, dentro){"),
             _fn_js(mini, "function testaHtmlDettP2P(eti, grande, sotto, pillole, anello){"),
         ]) + r"""
 const out = {};
-out.chiuso = cassettoDettP2P('conto', '💰', 'Il conto', '5 sats', '<i>x</i>');
+out.chiuso = cassettoDettP2P('conto', 'Il conto', '5 sats', '<i>x</i>');
 p2pDettCassetti.conto = true;
-out.aperto = cassettoDettP2P('conto', '💰', 'Il conto', '', '<i>x</i>');
-out.vuoto = cassettoDettP2P('regole', '📋', 'Le regole', '', '');
-out.nome = cassettoDettP2P('co<n>to', '💰', 'A<b>', '', 'y');
+out.aperto = cassettoDettP2P('conto', 'Il conto', '', '<i>x</i>');
+out.vuoto = cassettoDettP2P('regole', 'Le regole', '', '');
+out.nome = cassettoDettP2P('co<n>to', 'A<b>', '', 'y');
 out.testa = testaHtmlDettP2P('Ricevi', '<span class="p2p-dt-big">1</span>', 'Invii', '', '');
 process.stdout.write(JSON.stringify(out));
 """
@@ -173063,14 +173063,17 @@ process.stdout.write(JSON.stringify(out));
         prova("il banco dei cassetti gira in node", "", (r.stderr or "")[-500:])
         o = _js.loads(r.stdout) if r.stdout.strip() else {}
         prova("un cassetto: chiuso di serie col valore a destra; aperto se lo era; senza niente dentro non c'e'; "
-              "chiave pulita e titolo passato da esc()",
-              [True, True, True, "", True, True],
+              "chiave pulita e titolo passato da esc(); niente icona davanti al titolo (4 dic 2026, "
+              "Andrea: «levami le icone a fianco il conto, le regole, perche' creano solo casino»)",
+              [True, True, True, "", True, True, True, False],
               [o.get("chiuso", "").startswith('<details class="p2p-cass" ontoggle="p2pDettCassetti[\'conto\'] = this.open">'),
                '<span class="p2p-cass-val">5 sats</span>' in o.get("chiuso", ""),
                o.get("aperto", "").startswith('<details class="p2p-cass" open '),
                o.get("vuoto"),
                "p2pDettCassetti['conto']" in o.get("nome", "") and "A&lt;b>" in o.get("nome", ""),
-               o.get("testa", "").startswith('<div class="p2p-dett-testa"><div class="p2p-dt-eti">Ricevi</div>')])
+               o.get("testa", "").startswith('<div class="p2p-dett-testa"><div class="p2p-dt-eti">Ricevi</div>'),
+               '<summary><span class="p2p-cass-tit">Il conto</span>' in o.get("chiuso", ""),
+               "p2p-cass-ico" in mini])
     # 4) il CSS: niente triangolo di serie, la freccia che gira, e sotto i 360 px
     #    la coppia delle card a biglietto con 74 px di posto (anche la cifra di «I miei scambi»)
     prova("il CSS dei cassetti e della coppia stretta", [True, True, True, True],
@@ -189474,7 +189477,7 @@ console.log(JSON.stringify(c));
            dett.index("avvisoVetoP2P(o.id)") < dett.index("'<div class=\"foglio-piede sola\" id=\"p2pDettTuoPiede\">'"),
            # (4 dic 2026, il foglio a cassetti) la riga del filtro sta in «Le regole»
            "(tuo || typeof rigaFiltroDettP2P !== 'function' ? '' : rigaFiltroDettP2P(o.id))" in dett
-           and dett.index("repRiquadroP2P(p2pFacce[o.id], o.id) +") < dett.index("cassettoDettP2P('regole', '📋', 'Le regole', '', regoleDett)")])
+           and dett.index("repRiquadroP2P(p2pFacce[o.id], o.id) +") < dett.index("cassettoDettP2P('regole', 'Le regole', '', regoleDett)")])
     prova("...e l'apertura chiede al server, ridisegnando solo se e' ancora quell'ordine", True,
           "chiediPossoPrendereP2P([id]).then(n => {\n      if (n && p2pDettOrdine === id" in fn("function apriDettaglioP2P(id){"))
     prova("i tentativi dichiarati: la garanzia aperta, la cauzione aperta, la copia (nei due modi), il wallet",
@@ -203480,7 +203483,7 @@ def prove_intervallo_onchain():
     prova("il foglio della presa: la fascia con la frase di Lightning, «Scegli» che apre "
           "«Quanto», «Importo scelto» con «Cambia», il conto sulla cifra",
           [1, 1, 1, 1, 1],
-          [mini.count("cassettoDettP2P('conto', '💰', 'Il conto', '', contoAttesaP2P(fasciaOc,\n"
+          [mini.count("cassettoDettP2P('conto', 'Il conto', '', contoAttesaP2P(fasciaOc,\n"
                       "                                 'Scegli quanto vuoi ' + (vendeLui ? 'inviare' : 'ricevere') + ' per vedere il dettaglio'))"),
            mini.count("etichetta: bzC ? '🧾 Il tuo PayCode' : intOc && !sceltoOc ? 'Scegli' : vendeLui ? 'Compra' : 'Vendi',"),
            mini.count(": intOc && !sceltoOc ? void setTimeout(() => apriQuantoP2P('oc-' + Number(o.id)), 350)"),
@@ -229579,7 +229582,7 @@ console.log(JSON.stringify(out));
            "const regoleDett =\n    tempoDett +" in rd and "rigaTempoPagareDettP2P(o, tuo)" in rd,
            "const regoleOc = (vendeLui && typeof rigaTempoPagareDettP2P === 'function' ? rigaTempoPagareDettP2P(o, false, true) : '')" in ao,
            ao.count("(bzC && vendeLui && typeof rigaTempoPagareDettP2P === 'function' ? rigaTempoPagareDettP2P(o, false, true) : '')"),
-           -1 < rd.find("testaDettP2P(oConto,") < rd.find("cassettoDettP2P('regole', '📋', 'Le regole', '', regoleDett)")])
+           -1 < rd.find("testaDettP2P(oConto,") < rd.find("cassettoDettP2P('regole', 'Le regole', '', regoleDett)")])
     # I FISSI IN ALTO (20 nov 2026, cantiere bottoni-fissi, Andrea: «i bottoni
     # lightning e on-chain in alto, quando scorro la pagina, devono stare
     # bloccati in alto. E anche la scritta…»): nel dettaglio Lightning i tasti
