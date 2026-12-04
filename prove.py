@@ -205937,8 +205937,17 @@ def prove_fai_offerta():
           "e un'offerta ritirata, non fanno aspettare nessuno; su un altro ordine niente attesa",
           [0, 0, 0], [A(con, LN, 444, ORA + 10), A(con, LN, 445, ORA + 10),
                       A(con, "ordine-altro-zz", ALTRO, ORA + 400)])
-    prova("...dopo mezzanotte dice «domani»", "domani dalle 05:00",
-          amb["_dalle_offerta_p2p"](ORA + 20 * 3600, ORA))
+    D = amb["_dalle_offerta_p2p"]
+    prova("...dopo mezzanotte dice «domani», e piu' in la' il giorno (una leva oltre le 24 ore)",
+          ["dalle 15:05", "domani dalle 05:00", "dal 17 gennaio alle 11:00"],
+          [D(ORA + 6 * 3600 + 310, ORA), D(ORA + 20 * 3600, ORA), D(ORA + 50 * 3600, ORA)])
+    d_rotta = pezzo("_dalle_offerta_p2p").replace(
+        "    return f\"dal {giorno} alle {ora}\"", "    return f\"domani dalle {ora}\"", 1)
+    amb_d = dict(amb)
+    exec(d_rotta, amb_d)
+    prova("controprova: col «domani» per ogni giorno diverso, fra due giorni direbbe «domani»",
+          True, d_rotta != pezzo("_dalle_offerta_p2p")
+          and amb_d["_dalle_offerta_p2p"](ORA + 50 * 3600, ORA) == "domani dalle 11:00")
     leva = []
     for v in (0, "storta", None):
         amb["P2P_OFFERTA_ATTESA_ORE"] = v

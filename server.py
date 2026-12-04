@@ -81661,11 +81661,16 @@ def _attesa_offerta_p2p(con, ordine, io, adesso: int) -> int:
 
 
 def _dalle_offerta_p2p(fino: int, adesso: int) -> str:
-    """«dalle 23:40», o «domani dalle 01:40» se e' gia' l'altro giorno,
-    nell'ora di Roma come il resto degli avvisi."""
+    """«dalle 23:40», «domani dalle 01:40» se e' il giorno dopo, o «dal 7
+    dicembre alle 15:05» piu' in la' (la leva puo' passare le 24 ore: la
+    revisione della promozione del 4 dic 2026), nell'ora di Roma come il
+    resto degli avvisi."""
     giorno, ora = _quando_link(fino)
-    oggi, _ = _quando_link(adesso)
-    return f"dalle {ora}" if giorno == oggi else f"domani dalle {ora}"
+    if giorno == _quando_link(adesso)[0]:
+        return f"dalle {ora}"
+    if giorno == _quando_link(int(adesso) + 86400)[0]:
+        return f"domani dalle {ora}"
+    return f"dal {giorno} alle {ora}"
 
 
 def _avvisi_offerte_p2p_accesi(con, tg_id: int) -> bool:
