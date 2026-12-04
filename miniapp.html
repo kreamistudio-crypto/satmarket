@@ -823,6 +823,12 @@
     line-height:1.45}
   .pacco-note ul{margin:4px 0 0;padding-left:18px}
   .pacco-note li{font-weight:600;overflow-wrap:anywhere}
+  /* il premio in omaggio sotto le note del carrello, al passo della
+     griglia (vedi rigaPremioOmaggio); vuoto = niente spazio */
+  .pacco-premio{margin:10px var(--pad) 0}
+  .pacco-premio:empty{display:none}
+  .pacco-premio .trust-note{margin-bottom:0}
+  .trust-note.premio-omaggio b{overflow-wrap:anywhere}
   /* in nav vive solo da desktop (come il tappo): su mobile la nav e'
      la tab bar in basso e la levetta sta gia' in testata */
   nav .tema-btn{display:none}
@@ -17466,6 +17472,10 @@ document.getElementById('cartello')?.remove();</script>
          prezzo ritoccato. Nasce spenta: la riempie renderNoteCarrello,
          e uscendo dalla pagina le note si considerano lette (go()). -->
     <div id="paccoNote" class="pacco-note" role="status" style="display:none"></div>
+    <!-- IL PREMIO IN OMAGGIO (4 dic 2026): chi ha un premio fedelta' da
+         riscuotere in questo negozio lo vede dove compone il pacco.
+         Solo da leggere: lo riempie renderPacco (rigaPremioOmaggio). -->
+    <div id="paccoPremio" class="pacco-premio"></div>
     <div class="grid" id="paccoGrid" style="margin-top:10px"></div>
   </div>
 
@@ -38648,7 +38658,7 @@ function renderAcquisto(){
      interpolato, le partenze riunite) vive nei ferri condivisi
      barreCattura/barreCorri, qui sopra */
   const barraDa = barreCattura(box);
-  box.innerHTML = `${articoli}${accQta}${cassettoScelteAcquisto(d)}${fila}${tornaCarrello}${vie}${note}${cassettoDomandeAcquisto(d)}${cassettoNota}${cassettoCodice}
+  box.innerHTML = `${articoli}${accQta}${rigaPremioOmaggio(primo && primo.negozio)}${cassettoScelteAcquisto(d)}${fila}${tornaCarrello}${vie}${note}${cassettoDomandeAcquisto(d)}${cassettoNota}${cassettoCodice}
     <div class="section-label conto-tit">Il conto${toggleValuta()}</div>
     <div class="ctrl-conto">${conto}</div>
     <div class="ctrl-fondo">${nwc}
@@ -40111,6 +40121,10 @@ function renderPacco(){
      carrello di QUEL negozio, non del mercatino intero. La spedizione
      unica la racconta gia' il riepilogo, dove c'e' la sua riga. */
   el('paccoSub').textContent = 'articoli dello stesso venditore';
+  /* il negozio lo dice un suo annuncio qualsiasi: il carrello e' di
+     un venditore solo */
+  const pr = el('paccoPremio');
+  if (pr) pr.innerHTML = rigaPremioOmaggio((tutti.find(x => x && x.negozio) || {}).negozio);
   renderNoteCarrello();
   aggiornaBarraPacco();
 }
@@ -63150,10 +63164,32 @@ function notaChiusoDalTimer(o, s){
    nel momento in cui decide di comprare. La lista arriva da /api/me,
    per codice del negozio (il tg_id del venditore in vetrina non c'e'). */
 function notaPremioScheda(l){
-  if (!l || !l.negozio) return '';
-  const qui = (mieiPremiDaRiscuotere || []).filter(p => p && p.premio && p.negozio === l.negozio);
-  if (!qui.length) return '';
-  return `<div class="trust-note nota-promessa">🎁 <span><b>Hai un premio da riscuotere</b> in questo negozio: nel pacco del tuo prossimo ordine trovi anche <b>${esc(qui[0].premio)}</b>.</span></div>`;
+  const p = premioDaRiscuotereDi(l && l.negozio);
+  if (!p) return '';
+  return `<div class="trust-note nota-promessa">🎁 <span><b>Hai un premio da riscuotere</b> in questo negozio: nel pacco del tuo prossimo ordine trovi anche <b>${esc(p.premio)}</b>.</span></div>`;
+}
+/* Il premio che il PROSSIMO ordine in quel negozio si porta dietro (o
+   null): il primo della lista, perche' i premi vanno uno per ordine e
+   nell'ordine delle soglie (aggancia_premi_fedelta). Un posto solo per
+   la scheda, il carrello e la cassa: tre filtri divergono al primo
+   ritocco. Per CODICE del negozio, la ragione della scheda qui sopra. */
+function premioDaRiscuotereDi(negozio){
+  if (!negozio) return null;
+  return (mieiPremiDaRiscuotere || []).find(p => p && p.premio && p.negozio === negozio) || null;
+}
+/* IL PREMIO IN OMAGGIO NEL CARRELLO (4 dic 2026; Andrea: «se faccio un
+   pacco coi suoi articoli quell'articolo non c'e' dentro il
+   carrello»). Il premio non e' un articolo e non lo diventa: lo
+   attacca il SERVER al primo ordine pagato in quel negozio
+   (premio_al_pagamento), e chi vende lo legge in «Hai venduto» e
+   sull'ordine. Qui e' solo da VEDERE, nella pagina del carrello e
+   nella cassa: non entra nel totale, non scala il magazzino, non
+   viaggia nel corpo dell'ordine. «· 0 sats» e' il testo approvato da
+   Andrea, e dice proprio questo: c'e', e non costa. */
+function rigaPremioOmaggio(negozio){
+  const p = premioDaRiscuotereDi(negozio);
+  if (!p) return '';
+  return `<div class="trust-note nota-promessa premio-omaggio">🎀 <span>Premio in omaggio: <b>${esc(p.premio)}</b> · 0 sats</span></div>`;
 }
 function notaPremioFedelta(o){
   const p = o && o.premioFedelta;

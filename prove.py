@@ -213457,9 +213457,13 @@ def prove_premi_fedelta():
     nota = pezzo_js(mini, "function notaPremioFedelta(o){", "\n}\n") + "\n}\n"
     soglia_js = pezzo_js(mini, "function sogliaPremio(soglia, valuta){", "\n}\n") + "\n}\n"
     scheda = pezzo_js(mini, "function notaPremioScheda(l){", "\n}\n") + "\n}\n"
+    # il premio in omaggio nel carrello e nella cassa (4 dic 2026): il
+    # giudice unico della lista e la riga «· 0 sats»
+    di_negozio = pezzo_js(mini, "function premioDaRiscuotereDi(negozio){", "\n}\n") + "\n}\n"
+    omaggio = pezzo_js(mini, "function rigaPremioOmaggio(negozio){", "\n}\n") + "\n}\n"
     js = ("const fmt = n => String(n);\n"
           "const esc = s => String(s).replace(/</g,'&lt;');\n"
-          + soglia_js + nota + scheda +
+          + soglia_js + nota + scheda + di_negozio + omaggio +
           "let mieiPremiDaRiscuotere = [{negozio:'neg222', premio:'la <tazza>'}];\n"
           "const p = {soglia:100, premio:'la <borsa>'};\n"
           "const ps = {soglia:150000, premio:'la borsa', valuta:'sats'};\n"
@@ -213470,6 +213474,9 @@ def prove_premi_fedelta():
           "scheda: notaPremioScheda({negozio:'neg222'}),"
           "altrove: notaPremioScheda({negozio:'neg999'}),"
           "senza: notaPremioScheda({negozio:''}),"
+          "omaggio: rigaPremioOmaggio('neg222'),"
+          "omaggioAltrove: rigaPremioOmaggio('neg999'),"
+          "omaggioSenza: rigaPremioOmaggio(undefined),"
           "niente: notaPremioFedelta({role:'buyer', premioFedelta:null})}));\n")
     r = _node_banco(js)
     if r is None:
@@ -213488,6 +213495,15 @@ def prove_premi_fedelta():
           and "la &lt;tazza>" in r.get("scheda", ""))
     prova("...un altro negozio, o nessun codice: niente", ["", ""],
           [r.get("altrove"), r.get("senza")])
+    prova("il carrello: «Premio in omaggio: … · 0 sats», regalo scappato",
+          True, "Premio in omaggio: <b>la &lt;tazza></b> · 0 sats"
+          in r.get("omaggio", ""))
+    prova("...un altro negozio, o il negozio che non si sa: niente",
+          ["", ""], [r.get("omaggioAltrove"), r.get("omaggioSenza")])
+    prova("la riga sta nel carrello e nella cassa, fuori dal totale", True,
+          'id="paccoPremio"' in mini
+          and "pr.innerHTML = rigaPremioOmaggio(" in mini
+          and "${accQta}${rigaPremioOmaggio(primo && primo.negozio)}" in mini)
     prova("il cassetto: valuta, articoli e classifica", True,
           "premiFedeltaValuta(this.dataset.v)" in mini
           and "premiFedeltaArticolo(${i}, this.value)" in mini

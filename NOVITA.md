@@ -1300,3 +1300,9 @@ frase: In «I miei scambi» del P2P anche gli scambi on-chain finiti hanno la �
 dove: P2P → I miei scambi → card on-chain conclusa o annullata.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · premio-nel-carrello
+frase: Se un negozio ti ha dato un premio fedeltà, adesso lo vedi anche nel carrello: «🎀 Premio in omaggio: la borsa · 0 sats». Non lo devi aggiungere tu e non cambia il totale: arriva nel pacco del tuo prossimo ordine lì.
+dove: il carrello di quel negozio, e «Controlla il carrello» prima di pagare.
+leva: PREMI_FEDELTA_ATTIVI
+pubblico: sì
