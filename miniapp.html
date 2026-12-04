@@ -82848,7 +82848,10 @@ function apriOnchainP2P(id, modo){
      la frase intera del tempo per pagare e quella del filtro */
   p2pDettCassetti = {};
   const regoleOc = (vendeLui && typeof rigaTempoPagareDettP2P === 'function' ? rigaTempoPagareDettP2P(o, false, true) : '')
-    + (Number(o.filtro) > 0 ? '<div class="p2p-box p2p-accesso">🛡️ ' + esc(fraseFiltroP2P(Number(o.filtro))) + '</div>' : '');
+    + (Number(o.filtro) > 0 ? '<div class="p2p-box p2p-accesso">🛡️ ' + esc(fraseFiltroP2P(Number(o.filtro))) + '</div>' : '')
+    /* Barattozon (4 dic 2026, Andrea: «semplifica anche la pagina degli
+       ordini»): la frase che stava sotto l'insegna del metodo */
+    + (bzC ? '<div class="p2p-box p2p-accesso">🧾 Chi ha pubblicato paga in contanti al tabacchino il PayCode Amazon che scrivi tu.</div>' : '');
   chiediConferma({
     /* lo stesso cappello del dettaglio Lightning, con la rete sotto
        (20:24, Andrea): era «⛓️ Compri bitcoin on-chain» */
@@ -82860,24 +82863,23 @@ function apriOnchainP2P(id, modo){
        2026, cantiere bottoni-fissi): fuori dalla testata, nel blocco che
        resta a vista mentre il foglio scorre */
     fissa: (conTasti ? '<div id="p2pOcPresaRete" style="margin-bottom:12px">'
-        + reteOcPresaHtmlP2P(o, vendeLui) + '</div>' : '')
+        + reteOcPresaHtmlP2P(o, vendeLui) + '</div>' : ''),
       /* IL TEMPO PER PAGARE IN CIMA, come nel dettaglio Lightning (19 nov
          2026, regole-sulla-card; Andrea: «quando io clicco sulla card, deve
          essere informato subito chi la prende»): a chi compra */
-      /* ...dal 4 dic 2026 (il foglio a cassetti) solo su Barattozon: sugli
-         altri la dice la pillola «⏱ … per pagare» della testa, e la frase
-         intera sta in «Le regole» */
-      + (bzC && vendeLui && typeof rigaTempoPagareDettP2P === 'function' ? rigaTempoPagareDettP2P(o, false, true) : ''),
+      /* ...dal 4 dic 2026 (il foglio a cassetti) la dice la pillola «⏱ … per
+         pagare» della testa, e la frase intera sta in «Le regole»; dal
+         pomeriggio anche su Barattozon */
     /* le mie offerte su quest'ordine, in cima (3 dic 2026, fai-offerta-p2p) */
     testata: '' + (typeof riquadroOfferteP2P === 'function' ? riquadroOfferteP2P(String(o.ordine || ''), false) : '')
       /* BARATTOZON IN «COMPRA BTC» COME IL DETTAGLIO DI LIGHTNING (18 nov
          2026, cantiere barattozon-oc-carta, Andrea: «deve essere uguale al
          lighting»): in cima l'insegna del metodo, la cifra la dice il
          riquadro della fascia piu' sotto (`contoAttesaP2P`) */
-      + (bzC ? '<div class="p2p-onchain-riass"><div class="p2p-box p2p-paga p2p-paga-marchio" title="'
-          + esc(metodi) + '">' + (o.metodi || []).map(m => typeof marchioMetodoP2P === 'function'
-            ? marchioMetodoP2P(m) : esc(m)).join(', ') + '</div>'
-          + '<small>Chi ha pubblicato paga in contanti al tabacchino il PayCode Amazon che scrivi tu.</small>'
+      /* BARATTOZON COL FOGLIO A CASSETTI (4 dic 2026 pomeriggio, Andrea:
+         «semplifica anche la pagina degli ordini»): era l'insegna del
+         metodo con la frase sotto (18 nov 2026, barattozon-oc-carta); ora
+         la stessa testa degli altri, la frase del tabacchino in «Le regole» */
         /* VIA IL RIASSUNTO (20 nov 2026, cantiere via-riassunto, Andrea:
            «Levami dove dice circa 1.688.827 sats per 1.099 USDT. A prezzo di
            mercato i sats si contano quando prendi l'ordine. Levami tutte
@@ -82891,9 +82893,8 @@ function apriOnchainP2P(id, modo){
            pillole, la scadenza), poi metodo e chi ha pubblicato, e il conto
            e le regole nei cassetti. Il metodo lo dice la testa («con SEPA»),
            il filtro la sua pillola e, per intero, «Le regole». */
-        : (typeof testaOcDettP2P === 'function' ? testaOcDettP2P(o, oS, vendeLui) : '')
-          + '<div class="p2p-onchain-riass">')
-      + (bzC && Number(o.filtro) > 0 ? '<small>🛡️ ' + esc(fraseFiltroP2P(Number(o.filtro))) + '</small>' : '')
+      + (typeof testaOcDettP2P === 'function' ? testaOcDettP2P(o, oS, vendeLui) : '')
+          + '<div class="p2p-onchain-riass">'
       /* «Pubblicato da» e' diventato il riquadro di Lightning, qui sotto
          (18 nov 2026); senza il riquadro resta la riga di prima */
       + (o.nome && typeof repRiquadroP2P !== 'function' ? '<small>Pubblicato da ' + esc(o.nome) + '</small>' : '') + '</div>'
@@ -82920,7 +82921,7 @@ function apriOnchainP2P(id, modo){
       /* IL TEMPO CHE SCORRE, come nel dettaglio Lightning (16 nov 2026,
          Andrea: «se prendo un ordine on-chain non c'è più il riquadro del
          tempo che scorre. Puoi metterlo anche lì?») */
-      + (bzC && typeof anelloneP2P === 'function' ? anelloneP2P(ordineVoltoOnchainP2P(o)) : '')
+      /* ...dal 4 dic 2026 sta nella testa, anche su Barattozon */
       /* IL CONTO DI CHI PRENDE, come nel dettaglio Lightning (16 nov 2026,
          Andrea: «la schermata sarà similmente a quella del lighting»):
          i sats, la MIA meta' della fee e il totale, dal mio verso.
@@ -82929,8 +82930,10 @@ function apriOnchainP2P(id, modo){
       /* ...e dal 18 nov 2026 il riquadro della fascia di Lightning, «da 25,00
          a 250,00 €» con la sua frase: i dati del PayCode li chiede il foglio
          «🧾 Il tuo PayCode», come la' */
-      + (bzC ? contoAttesaP2P(Object.assign({}, o, {euro: Number(o.euro_min), euroMax: Number(o.euro)}),
-                              'Scrivi i dati del tuo PayCode Amazon per vedere il dettaglio')
+      + (bzC ? '<div class="p2p-cassetti">'
+          + cassettoDettP2P('conto', 'Il conto', '', contoAttesaP2P(fasciaOc,
+                                 'Scrivi i dati del tuo PayCode Amazon per vedere il dettaglio'))
+          + cassettoDettP2P('regole', 'Le regole', '', regoleOc) + '</div>'
         /* l'intervallo senza cifra: la fascia e la frase di Lightning (27 nov 2026) */
         : intOc && !sceltoOc ? '<div class="p2p-cassetti">'
           + cassettoDettP2P('conto', 'Il conto', '', contoAttesaP2P(fasciaOc,
@@ -103468,7 +103471,11 @@ function testaDettP2P(o, opz){
   opz = opz || {};
   const t = cifreTestaDettP2P(o);
   const compro = !!opz.compro;
-  const metodo = opz.metodo ? ' con ' + esc(typeof metodoBaseP2P === 'function' ? metodoBaseP2P(opz.metodo) : opz.metodo) : '';
+  /* BARATTOZON DA CHI VENDE (4 dic 2026 pomeriggio): come sulla card del
+     libro, «TI PAGA IL TUO ORDINE AMAZON» al posto di «RICEVI», e il
+     metodo non si ripete (lo dice la scritta) */
+  const bzVende = !opz.tuo && o.lato === 'buy' && typeof tabacchinoP2P === 'function' && tabacchinoP2P(o.metodi);
+  const metodo = opz.metodo && !bzVende ? ' con ' + esc(typeof metodoBaseP2P === 'function' ? metodoBaseP2P(opz.metodo) : opz.metodo) : '';
   let eti, grande, sotto;
   if (o.euroMax) {
     eti = compro ? 'Invii' : 'Ricevi';
@@ -103480,6 +103487,7 @@ function testaDettP2P(o, opz){
                     : '<span class="p2p-dt-big">' + esc(t.euro) + '</span>';
     sotto = 'Invii <b>' + esc(compro ? t.euro : t.sats) + '</b>' + metodo;
   }
+  if (bzVende) eti = 'Ti paga il tuo ordine Amazon';
   const min = typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P(o) : 0;
   const pillole = [
     /* sul MIO ordine il premio non e' «più/meno conveniente» (quello e'
@@ -103515,8 +103523,10 @@ function testaOcDettP2P(o, oS, vendeLui){
                        : euroBigliettoP2P(oS.euro, oS)) + ' ' + segno;
   const sats = fascia ? 'sats' : satsCardOnchainP2P(oS);
   const metodi = o.metodi || [];
+  /* Barattozon da chi vende: come su Lightning (`testaDettP2P`) */
+  const bzVende = typeof bzOcInCompraP2P === 'function' && bzOcInCompraP2P(o);
   /* tutti i metodi: qui le pillole per sceglierlo ci sono solo col contanti */
-  const metodo = metodi.length
+  const metodo = metodi.length && !bzVende
     ? ' con ' + esc(metodi.map(m => typeof metodoBaseP2P === 'function' ? metodoBaseP2P(m) : m).join(', ')) : '';
   let eti, grande, sotto;
   if (fascia) {
@@ -103529,6 +103539,7 @@ function testaOcDettP2P(o, oS, vendeLui){
                       : '<span class="p2p-dt-big">' + esc(euro) + '</span>';
     sotto = 'Invii <b>' + esc(vendeLui ? euro : sats) + '</b>' + metodo;
   }
+  if (bzVende) eti = 'Ti paga il tuo ordine Amazon';
   const min = vendeLui && typeof minutiPagareSceltaP2P === 'function'
     ? minutiPagareSceltaP2P(Number(o.minuti_pagamento) || 0) : 0;
   const pillole = [

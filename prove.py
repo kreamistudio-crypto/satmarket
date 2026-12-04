@@ -75248,9 +75248,12 @@ console.log(JSON.stringify(out));
            "p2pDettConto" in mini])
     prova("...e batte anche nel foglio di chi prende un ordine on-chain, prima della vista", True,
           0 < ba.find("#confermaSheet.open .p2p-anellone") < ba.find(".view.active .p2p-anellone"))
+    # (4 dic 2026, il foglio a cassetti) la riga sta nella testa on-chain,
+    # che il foglio chiama per tutti, Barattozon compreso
     prova("il foglio on-chain ha la sua riga del tempo, col volto dell'ordine", True,
           "anelloneP2P(ordineVoltoOnchainP2P(o))"
-          in pezzo_js(mini, "function apriOnchainP2P(", "\n}\n"))
+          in pezzo_js(mini, "function testaOcDettP2P(o, oS, vendeLui){", "\n}\n")
+          and "testaOcDettP2P(o, oS, vendeLui)" in pezzo_js(mini, "function apriOnchainP2P(", "\n}\n"))
 
     # --- 5) UN GIUDICE SOLO PER I DUE ANELLI ------------------------
     # Le due soglie stavano dentro anelloScadenzaP2P; adesso i due
@@ -173057,11 +173060,27 @@ def prove_dettaglio_cassetti():
           "p2pDettCassetti = {};" in pezzo_js(mini, "function apriDettaglioP2P(id){", "\n}\n"))
     # 2) la presa on-chain: la testa e i due cassetti, col conto che tiene il suo id
     prova("la presa on-chain: la testa al posto del riassunto, il conto (col suo id, che si "
-          "ridisegna da solo) e le regole nei cassetti", [True, True, True, 2],
-          [": (typeof testaOcDettP2P === 'function' ? testaOcDettP2P(o, oS, vendeLui) : '')" in ao,
+          "ridisegna da solo) e le regole nei cassetti; dal pomeriggio anche Barattozon (la "
+          "testa per tutti, e il suo conto in attesa del PayCode nel cassetto)", [True, True, True, 3, True],
+          ["      + (typeof testaOcDettP2P === 'function' ? testaOcDettP2P(o, oS, vendeLui) : '')" in ao,
            "cassettoDettP2P('conto', 'Il conto', '',\n              '<div class=\"p2p-ord lato-' + (vendeLui ? 'compro' : 'vendo') + '\" id=\"p2pOcPresaConto\">'" in ao,
            "p2pDettCassetti = {};" in ao,
-           ao.count("cassettoDettP2P('regole', 'Le regole', '', regoleOc)")])
+           ao.count("cassettoDettP2P('regole', 'Le regole', '', regoleOc)"),
+           "(bzC ? '<div class=\"p2p-cassetti\">'\n          + cassettoDettP2P('conto', 'Il conto', '', contoAttesaP2P(fasciaOc,\n"
+           "                                 'Scrivi i dati del tuo PayCode Amazon per vedere il dettaglio'))" in ao])
+    # 2b) Barattozon da chi vende (4 dic 2026 pomeriggio): la testa dice
+    #     «Ti paga il tuo ordine Amazon» come la card, Lightning e on-chain,
+    #     senza ripetere il metodo; la frase del tabacchino nelle regole on-chain
+    tl = pezzo_js(mini, "function testaDettP2P(o, opz){", "\n}\n")
+    to = pezzo_js(mini, "function testaOcDettP2P(o, oS, vendeLui){", "\n}\n")
+    prova("Barattozon da chi vende: «Ti paga il tuo ordine Amazon» nelle due teste, il metodo "
+          "non ripetuto, la frase del tabacchino in «Le regole» on-chain",
+          [True, True, True, True, True],
+          ["if (bzVende) eti = 'Ti paga il tuo ordine Amazon';" in tl,
+           "if (bzVende) eti = 'Ti paga il tuo ordine Amazon';" in to,
+           "const metodo = opz.metodo && !bzVende ?" in tl,
+           "const metodo = metodi.length && !bzVende" in to,
+           "(bzC ? '<div class=\"p2p-box p2p-accesso\">🧾 Chi ha pubblicato paga in contanti al tabacchino" in ao])
     # 3) i pezzi puri, in node
     node = shutil.which("node")
     if not node:
@@ -229840,8 +229859,8 @@ console.log(JSON.stringify(out));
     # PILLOLA «⏱ … per pagare» nella testa, Lightning e on-chain; la frase
     # intera e' il primo pezzo di «Le regole»; fissa in alto solo su Barattozon
     prova("LA PILLOLA IN CIMA: nella testa del dettaglio Lightning e della presa on-chain, "
-          "e la frase intera in «Le regole» (fissa solo su Barattozon on-chain)",
-          [2, True, True, 1, True],
+          "e la frase intera in «Le regole» (dal pomeriggio anche su Barattozon on-chain: in alto non piu')",
+          [2, True, True, 0, True],
           [mini.count("min ? '<span class=\"p2p-bollino-tempo\" title=\"Tempo per pagare\">⏱ ' + esc(minutiPagareDetteP2P(min)) + ' per pagare</span>' : ''"),
            "const regoleDett =\n    tempoDett +" in rd and "rigaTempoPagareDettP2P(o, tuo)" in rd,
            "const regoleOc = (vendeLui && typeof rigaTempoPagareDettP2P === 'function' ? rigaTempoPagareDettP2P(o, false, true) : '')" in ao,
@@ -229862,8 +229881,9 @@ console.log(JSON.stringify(out));
           "fra il titolo e la testata, e il CSS appiccicato (col -20px del padding del foglio)",
           [True, True, True, True, True, True, True],
           ["(!tuo && reteTasti\n      ? '<div class=\"p2p-dett-fissi\">' + reteTasti + '</div>'" in rd,
+           # (4 dic 2026 pomeriggio) nel blocco fisso restano i soli tasti della rete
            -1 < ao.find("fissa: (conTasti ?") < ao.find("reteOcPresaHtmlP2P(o, vendeLui)")
-              < ao.find("(bzC && vendeLui && typeof rigaTempoPagareDettP2P") < ao.find("testata: ''"),
+              < ao.find("testata: ''") and "(bzC && vendeLui && typeof rigaTempoPagareDettP2P" not in ao,
            "fissa.innerHTML = c.fissa || ''; fissa.style.display = c.fissa ? '' : 'none';" in cc,
            -1 < foglio.find('id="confTit"') < foglio.find('id="confFissa"') < foglio.find('id="confTestata"'),
            ".p2p-dett-fissi,.conf-fissa{position:sticky;top:0;z-index:2;background:var(--card);" in mini,
@@ -229881,7 +229901,7 @@ console.log(JSON.stringify(out));
            "A prezzo di mercato: i sats si contano quando prendi" in ao,
            # (4 dic 2026, il foglio a cassetti) il metodo lo dice la testa
            "(metodi && !(typeof usdtOcP2P === 'function' && usdtOcP2P(o)) ? '<small>' + esc(metodi) + '</small>' : '')" in ao,
-           ": (typeof testaOcDettP2P === 'function' ? testaOcDettP2P(o, oS, vendeLui) : '')" in ao,
+           "      + (typeof testaOcDettP2P === 'function' ? testaOcDettP2P(o, oS, vendeLui) : '')" in ao,
            "  .p2p-onchain-riass small{display:block}\n" in mini])
     prova("IL BOLLINO sta sulle due card del libro (Lightning e on-chain) e su quella "
           "della fila della home (`bolliniVetrinaP2P`), e l'on-chain "

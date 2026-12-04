@@ -1270,3 +1270,9 @@ frase: Chi paga un oggetto in euro con $₿aratto ha una pagina dell'ordine tutt
 dove: Ordini → l'ordine pagato con $₿aratto.
 leva: VIA_EURO_SOLO_ADMIN (lo Sbaratto è ancora dei moderatori)
 pubblico: no
+
+## 2026-12-04 · p2p-barattozon-cassetti
+frase: Anche gli ordini Barattozon on-chain hanno il dettaglio nuovo, ordinato: in cima «Ti paga il tuo ordine Amazon» con la cifra grande, sotto i cassetti «Il conto» e «Le regole».
+dove: P2P → Vendi BTC → tocca un ordine Barattozon.
+leva: nessuna
+pubblico: sì
