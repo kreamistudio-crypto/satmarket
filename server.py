@@ -47488,13 +47488,20 @@ def _leve_stato():
             # spenta di serie per parola di Andrea
             _leva("Contante per posta nel P2P", "P2P_POSTA_ATTIVO",
                   bool(P2P_POSTA_ATTIVO),
-                  acceso="nel foglio «Pubblica» (sotto «Altri metodi ▾») e "
-                         "nel filtro del libro c'è la voce «Contante per "
-                         "posta», e Info P2P ne dice le regole; la cauzione "
-                         "la chiede il nodo solo se la voce sta nella sua "
-                         "lista (DA-FARE-ANDREA, voce 18)",
+                  acceso="nel foglio «Pubblica» degli scambi on-chain "
+                         "(sotto «Altri metodi ▾») e nel filtro del libro "
+                         "c'è la voce «Contante per posta», e Info P2P ne "
+                         "dice le regole; su Lightning non si pubblica e "
+                         "non si prende (la garanzia dura circa 4 giorni); "
+                         "chi prende blocca la cauzione",
                   spento="la voce non si offre a nessuno; un ordine che la "
                          "porta si legge e si paga lo stesso"),
+            _leva("Contante per posta solo ai moderatori",
+                  "P2P_POSTA_SOLO_ADMIN", P2P_POSTA_SOLO_ADMIN,
+                  acceso="la voce la vede e la pubblica solo un moderatore "
+                         "(per la prova): per gli altri è come spenta",
+                  spento="la voce la vede chiunque (se la leva sopra è "
+                         "accesa), sempre e solo negli scambi on-chain"),
             # GLI ORDINI P2P IN FRANCHI (14 nov 2026, cantiere p2p-chf)
             _leva("Ordini P2P in franchi svizzeri", "P2P_CHF_ATTIVO",
                   bool(P2P_CHF_ATTIVO),
@@ -64443,6 +64450,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e gli ordini P2P in franchi svizzeri (14 nov 2026, cantiere
     # p2p-chf): lo stesso cancello, con le sue due leve
     profilo["p2p_chf"] = p2p_chf_ammesso(user["id"])
+    # ...e il contante per posta (4 dic 2026, posta-onchain): la leva e la
+    # porticina dei moderatori. Senza, la voce non si offre a questa persona
+    profilo["p2p_posta"] = p2p_posta_per(user["id"])
     # ...e gli USDT negli scambi on-chain col 2-di-3 (2 nov 2026, cantiere
     # p2p-onchain-usdt): la leva sua sotto i due cancelli di sopra
     profilo["p2p_onchain_usdt"] = p2p_onchain_usdt_ammesso(user["id"])
@@ -75140,6 +75150,37 @@ try:
     P2P_POSTA_ATTIVO = P2P_POSTA_ATTIVO is True
 except ImportError:
     P2P_POSTA_ATTIVO = False
+# ...SOLO AI MODERATORI, E SOLO ON-CHAIN (4 dic 2026, cantiere posta-
+# onchain; Andrea sulla scheda: «Cura prima, poi prova»). Due rischi
+# prima di aprirla: su Lightning la garanzia del coordinatore dura circa
+# quattro giorni (la hold col suo `cltv_delta`), e una busta che tarda
+# di piu' fa tornare i sats a chi vende anche a disputa aperta — chi ha
+# spedito perde i contanti. Nel 2-di-3 i sats non scadono: per questo
+# la voce si pubblica SOLO on-chain (lo decide il telefono, e la presa
+# Lightning la rifiuta). E accesa la vedeva chiunque: con la porticina
+# chiusa, di serie, la vede solo un moderatore, che la prova in
+# produzione senza che la offra nessun altro. Si apre dal pannello.
+try:
+    from config import P2P_POSTA_SOLO_ADMIN
+except ImportError:
+    P2P_POSTA_SOLO_ADMIN = True
+if not isinstance(P2P_POSTA_SOLO_ADMIN, bool):
+    print("[p2p] P2P_POSTA_SOLO_ADMIN non e' True/False: il contante per "
+          "posta lo vedono solo i moderatori", flush=True)
+    P2P_POSTA_SOLO_ADMIN = True
+
+
+def p2p_posta_per(tg_id) -> bool:
+    """La leva PER QUESTA PERSONA: accesa e, a porticina chiusa, solo per
+    un moderatore. Senza persona (un ospite) a porticina chiusa e' no."""
+    if P2P_POSTA_ATTIVO is not True:
+        return False
+    if P2P_POSTA_SOLO_ADMIN is not False:
+        try:
+            return bool(tg_id) and e_admin(int(tg_id))
+        except (TypeError, ValueError):
+            return False
+    return True
 # IL TEMPO DI CHI PUBBLICA (12 ott 2026, cantiere tempo-di-chi-pubblica):
 # spenta di serie. Accesa, il server e l'app mettono in campo il
 # pacchetto — la pausa degli ordini, il badge «⚡ risponde in fretta», i
@@ -132575,6 +132616,17 @@ P2P_ONCHAIN_ORE_PAGAMENTO_TAB = 72
 # e le monete arrivano in minuti, il PayCode si vede su Amazon, i
 # contanti di persona passano di mano (per loro restano i tre promemoria).
 P2P_ONCHAIN_ORE_BONIFICO = 48
+# IL CONTANTE PER POSTA ON-CHAIN (4 dic 2026, cantiere posta-onchain): la
+# busta ha i suoi tempi. Per SPEDIRE, dal recapito, 48 ore e non 24: chi
+# riceve l'indirizzo il sabato sera trova lo sportello aperto il lunedi'.
+# Per il VIAGGIO, da «Ho spedito», sette giorni e non le 48 del bonifico:
+# il servizio di Poste per denaro e valori consegna in qualche giorno
+# lavorativo, e un fine settimana o un ritardo non devono far suonare la
+# disputa a una busta ancora per strada. Allo scadere, come per il
+# bonifico, non si annulla e non si libera niente: lo si dice alle due
+# parti, e i sats restano nel 2-di-3.
+P2P_ONCHAIN_ORE_SPEDIRE_POSTA = 48
+P2P_ONCHAIN_ORE_VIAGGIO_POSTA = 7 * 24
 # I PROMEMORIA (17 nov 2026, cantiere onchain-chat-sollecito, «tutto
 # deve essere come la parte Lightning»). Gli stessi due del Lightning
 # (`SOLLECITI_EURO_S`, `SOLLECITI_RILASCIO_S`), battuti dalla ronda:
@@ -133088,6 +133140,9 @@ def p2p_onchain_ore_pagamento(o) -> int:
                           -(-(tab_scade - dal) // 3600)))
     if p2p_onchain_usdt(o) or p2p_onchain_coin(o):
         return P2P_ONCHAIN_ORE_PAGAMENTO_MONETE
+    # la busta (4 dic 2026): 48 ore per arrivare allo sportello
+    if globals().get("_p2p_onchain_posta", lambda x: False)(o):
+        return P2P_ONCHAIN_ORE_SPEDIRE_POSTA
     return P2P_ONCHAIN_ORE_PAGAMENTO_SOLDI
 
 
@@ -133213,6 +133268,9 @@ def p2p_onchain_ore_bonifico(o) -> int:
         return 0
     if _metodi_libro(_p2p_onchain_metodi(o)) == ["Contanti"]:
         return 0
+    # la busta viaggia giorni (4 dic 2026, posta-onchain)
+    if globals().get("_p2p_onchain_posta", lambda x: False)(o):
+        return P2P_ONCHAIN_ORE_VIAGGIO_POSTA
     return P2P_ONCHAIN_ORE_BONIFICO
 
 
@@ -134542,6 +134600,9 @@ def _p2p_onchain_per(con, o, tg_id: int, admin: bool = False) -> dict:
     # presenze (la mia, e l'ora dell'altra: mai la sua posizione), al
     # moderatore che non e' una parte il confronto, come nel Lightning
     d["contanti"] = _p2p_onchain_contanti(o)
+    # ...e il contante per posta (4 dic 2026, posta-onchain): le parole
+    # della busta, le regole, il gesto «Ho spedito i contanti»
+    d["posta"] = _p2p_onchain_posta(o)
     # (17 nov 2026 sera) il metodo scelto alla presa e la cauzione in
     # gioco: a chi l'ha messa, e a un moderatore
     d["metodo_scelto"] = str(_p2p_onchain_campo(o, "metodo_scelto", "") or "")
@@ -135014,6 +135075,11 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
     coin = _coin_ordine_libro(metodi) if isinstance(metodi, list) else None
     if coin and not p2p_coin_ammesso(user["id"]):
         raise HTTPException(400, f"Gli scambi in {coin[0]} non sono accesi per te")
+    # ...e il contante per posta (4 dic 2026, posta-onchain): la sua leva e
+    # la porticina dei moderatori, come le valute qui sopra
+    if (isinstance(metodi, list) and "Contante per posta" in _metodi_libro(metodi)
+            and not p2p_posta_per(user["id"])):
+        raise HTTPException(400, "Il contante per posta non è ancora acceso per te")
     cambio = cambio_noto_ora("usd" if usdt else "chf" if chf else "eur")
     euro_cent = d.get("euro_cent")
     if coin:
@@ -135847,8 +135913,10 @@ def p2p_onchain_cauzione_serve(o, scelto: str, accesa: bool) -> bool:
         return False
     if p2p_onchain_cauzione_chiesta(o):
         return True
-    return str(scelto or "") == "Contanti" \
-        and "Contanti" in _metodi_libro(_p2p_onchain_metodi(o))
+    # ...e col contante per posta (4 dic 2026, posta-onchain; la scelta di
+    # Andrea del 17 nov: «Sì, con cauzione obbligatoria»), come il contanti
+    return str(scelto or "") in ("Contanti", "Contante per posta") \
+        and str(scelto) in _metodi_libro(_p2p_onchain_metodi(o))
 
 
 def richiesta_hold_cauzione(hash_bytes: bytes, sats: int) -> dict:
@@ -137415,6 +137483,16 @@ async def p2p_onchain_euro_inviati(oid: int, req: Request, x_tg_init_data: str =
                  f"Vendi {_p2p_onchain_quanto(o)}.\n\n"
                  "Contali davanti a lui, poi apri lo scambio e tocca «Ricevuti: libera "
                  "i sats» lì, davanti a lui. Se non li hai ricevuti, apri una disputa.")
+    elif globals().get("_p2p_onchain_posta", lambda x: False)(o):
+        # il contante per posta (4 dic 2026, posta-onchain): la busta
+        # viaggia, si apre filmando, si libera solo dopo
+        testo = (f"✉️ <b>Chi compra dice di averti spedito {euro} € in contanti.</b> "
+                 f"Vendi {_p2p_onchain_quanto(o)}.\n\n"
+                 "Il numero di tracciamento lo trovi nella chat dello scambio. Quando "
+                 "arriva il pacco aprilo filmando, col numero in vista, e conta le "
+                 "banconote: solo allora apri lo scambio e tocca «Ricevuti: libera i "
+                 f"sats». Se in {P2P_ONCHAIN_ORE_VIAGGIO_POSTA // 24} giorni non è "
+                 "arrivato, o non torna, apri una disputa.")
     elif p2p_onchain_tab_scade(o):
         # Barattozon on-chain (17 nov 2026): i soldi vanno ad Amazon
         testo = (f"🧾 <b>Chi compra dice di aver pagato il PayCode al tabacchino "
@@ -137469,6 +137547,17 @@ def _p2p_onchain_contanti(o) -> bool:
         return True
     scelto = str(_p2p_onchain_campo(o, "metodo_scelto", "") or "").strip()
     return scelto == "Contanti" and "Contanti" in _metodi_libro(_p2p_onchain_metodi(o))
+
+
+def _p2p_onchain_posta(o) -> bool:
+    """PURA: lo scambio on-chain si paga col contante per posta (4 dic
+    2026, cantiere posta-onchain)? Il solo metodo, o quello scelto alla
+    presa su un ordine con piu' metodi: il gemello di `_p2p_onchain_contanti`."""
+    metodi = _metodi_libro(_p2p_onchain_metodi(o))
+    if metodi == ["Contante per posta"]:
+        return True
+    scelto = str(_p2p_onchain_campo(o, "metodo_scelto", "") or "").strip()
+    return scelto == "Contante per posta" and "Contante per posta" in metodi
 
 
 def _p2p_onchain_lato_incontro(o, tg_id) -> str:
@@ -139881,6 +139970,24 @@ def _p2p_onchain_testi_bonifico_scaduto(o) -> dict:
     della valuta le mette `_notifica_p2p_onchain`."""
     S = P2P_ONCHAIN_SEGNO
     ore = p2p_onchain_ore_bonifico(o)
+    # LA BUSTA (4 dic 2026, posta-onchain): i suoi giorni, le sue parole
+    if globals().get("_p2p_onchain_posta", lambda x: False)(o):
+        giorni = ore // 24
+        return {
+            int(o["depositante_id"]): (
+                f"{S} ⏰ <b>Sono passati {giorni} giorni da «Ho spedito i contanti».</b> "
+                f"Vendi {_p2p_onchain_quanto(o)}.\n\n"
+                "Se il pacco è arrivato e l'hai aperto filmando, libera i sats. Se "
+                "non è arrivato, apri una disputa: decide un moderatore, sul "
+                "tracciamento. I sats restano al sicuro nel 2-di-3."),
+            int(o["ricevente_id"]): (
+                f"{S} ⏰ <b>Sono passati {giorni} giorni da «Ho spedito i contanti»</b> e "
+                f"chi vende non ha ancora liberato i sats. Compri "
+                f"{_p2p_onchain_quanto(o, netti=True)}.\n\n"
+                "Apri lo scambio e tocca «⚖️ Apri una disputa»: decide un moderatore. "
+                "Tieni pronti la ricevuta di Poste col tracciamento e il video "
+                "dell'imballo."),
+        }
     return {
         int(o["depositante_id"]): (
             f"{S} ⏰ <b>Sono passate {ore} ore da «Ho inviato gli euro».</b> "
@@ -140094,12 +140201,22 @@ def _p2p_onchain_sollecito_dovuto(o, adesso: int):
             return None
         if "Contanti" in _metodi_libro(_p2p_onchain_metodi(o)):
             return None
+        # ...ne' alla busta (4 dic 2026, posta-onchain): «manda gli euro»
+        # sarebbe la frase sbagliata, e il suo tempo lo dice la pagina
+        if globals().get("_p2p_onchain_posta", lambda x: False)(o):
+            return None
         # (19 nov 2026) dal momento in cui il tempo e' partito davvero
         n = livello(p2p_onchain_inizio_pagare(o), _p2p_onchain_intervalli_pagare(o),
                     _p2p_onchain_campo(o, "sollecito_pagare", 0))
         if n:
             return ("sollecito_pagare", n, int(o["ricevente_id"]),
                     _p2p_onchain_testi_pagare(o)[n])
+        return None
+    # LA BUSTA NON SI SOLLECITA (4 dic 2026, posta-onchain): «un'ora fa ha
+    # spedito, libera i sats» spingerebbe a liberare prima che il pacco
+    # arrivi. Si libera solo dopo averlo aperto filmando; il viaggio ha i
+    # suoi sette giorni (`P2P_ONCHAIN_ORE_VIAGGIO_POSTA`).
+    if stato == "euro_inviati" and globals().get("_p2p_onchain_posta", lambda x: False)(o):
         return None
     if stato == "euro_inviati" and int(o["depositante_id"] or 0):
         n = livello(int(o["euro_inviati_il"] or 0), SOLLECITI_RILASCIO_S,

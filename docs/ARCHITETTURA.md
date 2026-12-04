@@ -33780,6 +33780,31 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   (`scambioInPostaP2P` e compagni) NON la guardano, così un ordine che
   porta il metodo si legge lo stesso. Il client la sa da `postaAttivaP2P()`
   (`p2pCoord().posta`). Prove: `prove_contante_per_posta`.
+  SOLO ON-CHAIN E SOLO AI MODERATORI (4 dic 2026, cantiere posta-onchain,
+  perché in CANTIERI, «Il contante per posta solo on-chain»). Su Lightning
+  la garanzia del coordinatore vive quanto la hold (circa quattro giorni):
+  una busta in ritardo farebbe tornare i sats a chi vende anche a disputa
+  aperta. Quindi `metodiPubblicabiliP2P(lato, onchain)` offre la voce solo
+  con `onchain` (lo passa `metodiOnchainP2P`), `cambiaReteP2P` la toglie
+  tornando a Lightning, e due cinture con `P2P_POSTA_SOLO_OC`:
+  `inviaNuovoOrdineP2P` (pubblicazione Lightning) e `eseguiPresaP2P`
+  (presa Lightning, giudice puro `postaSuLightningP2P(metodi, scelto)`). Il
+  filtro del libro la tiene. LA PORTICINA: `P2P_POSTA_SOLO_ADMIN` (True di
+  serie, nel pannello) e `p2p_posta_per(tg_id)` → `p2p_posta` di /api/me →
+  `myP2PPosta`, che `postaAttivaP2P()` vuole insieme alla busta; la rotta
+  di pubblicazione on-chain dice 400 a chi non ce l'ha. NEL 2-DI-3:
+  `_p2p_onchain_posta(o)` (solo metodo o scelto, gemello di
+  `_p2p_onchain_contanti`) e `posta` nella scheda; 48 ore per spedire
+  (`P2P_ONCHAIN_ORE_SPEDIRE_POSTA`, in `p2p_onchain_ore_pagamento`) e sette
+  giorni di viaggio (`P2P_ONCHAIN_ORE_VIAGGIO_POSTA`, in
+  `p2p_onchain_ore_bonifico`, coi testi suoi dell'avviso a tempo finito);
+  la cauzione obbligatoria scegliendola (`p2p_onchain_cauzione_serve` e
+  `cauzioneOcServeP2P`); niente solleciti a pagare né a liberare
+  (`_p2p_onchain_sollecito_dovuto`). La pagina: `postaOcP2P`,
+  `riquadroPostaOcP2P` (le regole dal proprio ruolo), «✉️ Ho spedito i
+  contanti» (il gesto è `euro-inviati`), «Dove spedirti i contanti». Le
+  regole dicono il servizio di Poste per denaro e valori OBBLIGATORIO.
+  Prove: `prove_posta_onchain`.
 
 - LA REPUTAZIONE DEL P2P: GLI SCAMBI NON COMPLETATI, I TENTATIVI, IL
   FILTRO DI CHI PUBBLICA E IL LIMITE DELLE PRESE (10 ott 2026, perché

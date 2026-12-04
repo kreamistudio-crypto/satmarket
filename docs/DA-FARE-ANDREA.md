@@ -660,6 +660,15 @@ per posta"]`, quindi chi prende scegliendolo blocca la cauzione
 Resta la leva del client sul collaudo, per la prova. Il perché:
 CANTIERI, «Il contante per posta: la nona voce del P2P».
 
+**DAL 4 DIC 2026 (cantiere posta-onchain): LA PROVA SI FA IN PRODUZIONE,
+FRA I MODERATORI.** Dopo la promozione che porta il cantiere, dal
+pannello admin «⚙️ Le leve»: «Contante per posta nel P2P» ACCESA, e
+«Contante per posta solo ai moderatori» LASCIATA ACCESA (di serie). Così
+la voce la vedono e la pubblicano solo i moderatori, solo negli scambi
+on-chain. Niente riga nel config del VPS, niente riavvio. Finita la prova,
+la porticina si spegne dal pannello quando lo decide Andrea. Il perché:
+CANTIERI, «Il contante per posta solo on-chain».
+
 **A. LA LEVA DEL CLIENT, SOLO SUL COLLAUDO (17 nov 2026, cantiere
 leva-posta; Andrea: «Lasciala spenta la leva per questa funzione. Quando
 la porto in produzione, la leva lasciala spenta»).** Il metodo sta dietro

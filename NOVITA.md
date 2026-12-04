@@ -1408,3 +1408,9 @@ frase: Ricevi troppe offerte sui tuoi ordini P2P? Sotto il messaggio del bot c'�
 dove: il messaggio del bot «💰 Nuova offerta sul tuo ordine P2P»; Profilo → 🔔 Avvisi → «💰 Offerte sui tuoi ordini P2P».
 leva: P2P_OFFERTA_ATTESA_ORE
 pubblico: sì
+
+## 2026-12-04 · posta-onchain
+frase: Il «Contante per posta» del P2P si scambia solo on-chain, nel deposito 2-di-3, dove i sats non scadono mentre la busta viaggia. Si spedisce solo col servizio di Poste Italiane per denaro e valori, che rimborsa fino a 3.000 €: chi spedisce in altro modo perde la disputa. Chi ha l'indirizzo ha 48 ore per spedire, la busta 7 giorni per arrivare.
+dove: P2P → «Pubblica» on-chain → «Altri metodi ▾» → «Contante per posta»; la pagina dello scambio on-chain, riquadro delle regole e «✉️ Ho spedito i contanti»; «Info P2P», voce «Contante per posta».
+leva: P2P_POSTA_ATTIVO spenta di serie
+pubblico: no
