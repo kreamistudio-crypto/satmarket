@@ -15064,10 +15064,14 @@
   html[data-tema="scuro"] .p2p-bigl-su{background:linear-gradient(165deg,rgba(255,236,210,.10) 0%,rgba(255,236,210,.05) 100%)}
   html[data-tema="scuro"] .p2p-bigl-giu{background:rgba(255,236,210,.04)}
   html[data-tema="scuro"] .p2p-bigl-giu::before{border-top-color:rgba(255,255,255,.12)}
-  .p2p-bigl .p2p-coppia{top:12px;right:16px;transform:scale(.62);transform-origin:top right}
-  .p2p-bigl .p2p-testa{display:block;padding-right:70px}
+  /* LA COPPIA UN FILO PIU' GRANDE (4 dic 2026, Andrea: «levare quelli
+     [i loghi piccoli in fondo] e ingrandire leggermente i loghi che
+     stanno in alto a destra di ogni card, cosi' si capisce subito»): da
+     .62 a .76, cioe' 96 → 73 px, e il testo le lascia 84 px */
+  .p2p-bigl .p2p-coppia{top:12px;right:16px;transform:scale(.76);transform-origin:top right}
+  .p2p-bigl .p2p-testa{display:block;padding-right:84px}
   .p2p-bigl-eti{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
-    color:var(--muted);padding-right:70px}
+    color:var(--muted);padding-right:84px}
   .p2p-bigl .p2p-euro{display:block;font-size:26px;line-height:1.1;margin-top:1px}
   .p2p-bigl .p2p-sats{display:block;margin-top:4px;font-family:inherit;font-size:15px;font-weight:800}
   .p2p-bigl .p2p-badge-riga{display:block;margin-top:3px;font-size:13px;font-weight:700;color:var(--muted)}
@@ -84491,7 +84495,7 @@ function rigaScambioOnchainP2P(o){
     paga: metodi.length && !(tab && insegna) ? '<div class="p2p-box p2p-paga'
       + (insegna ? ' p2p-paga-marchio' : '') + (insegna && (chiuso || annullato) ? ' p2p-paga-spenta' : '')
       + '" title="' + esc(metodi.join(', ')) + '">'
-      + (insegna ? '' : iconaMetodiP2P(metodi)) + metodi.map(m => marchioMetodoP2P(m)).join(', ') + '</div>' : '',
+      + (insegna ? '' : iconaMetodiP2P(metodi)) + metodi.map(m => marchioCardP2P(m)).join(', ') + '</div>' : '',
     barra: barra});
 }
 /* LA CONVENIENZA SULLA CARD ON-CHAIN DI «I MIEI SCAMBI» (17 nov 2026,
@@ -111712,6 +111716,20 @@ function marchioMetodoP2P(m, conTesto){
     + '" onerror="this.parentNode.replaceWith(this.parentNode.title)"></span>';
   return conTesto ? esc(m) + ' ' + img : img;
 }
+/* IL METODO NELLA FASCIA IN FONDO ALLE CARD (4 dic 2026, cantiere
+   card-p2p-semplici, Andrea: «siccome c'e' gia' l'icona sulla card, che
+   ti fa capire che c'e' da inviare USDT e non euro, forse ha senso levare
+   i loghi delle monete... come abbiamo fatto per l'icona delle carte»).
+   Sulle CARD (libro, on-chain, I miei scambi) le reti USDT e le monete
+   restano col nome nudo: la moneta la dice la coppia in alto a destra,
+   piu' grande da oggi. Il 💵 del contanti e l'insegna di Barattozon
+   restano; i fogli, le pillole e le tendine passano ancora da
+   `marchioMetodoP2P`, col logo. */
+function marchioCardP2P(m){
+  if ((typeof reteUsdtDaMetodoP2P === 'function' && reteUsdtDaMetodoP2P(m))
+    || (typeof reteCoinDaMetodoP2P === 'function' && reteCoinDaMetodoP2P(m))) return esc(m);
+  return marchioMetodoP2P(m);
+}
 /* L'ICONA DELLA SCATOLA DEI METODI (16 set 2026, ritocco di Andrea).
    Il 💳 intesta dei NOMI: dice «quel che leggi qui sono i modi di
    pagare». Quando dentro non c'e' nessun nome ma solo un marchio, che
@@ -111742,7 +111760,7 @@ function marchioMetodoP2P(m, conTesto){
    esc() come sempre. PURA. */
 function metodiCardP2P(metodi){
   const m = (metodi || []).filter(Boolean);
-  const marchio = x => typeof marchioMetodoP2P === 'function' ? marchioMetodoP2P(x) : esc(x);
+  const marchio = x => typeof marchioCardP2P === 'function' ? marchioCardP2P(x) : esc(x);
   const corto = x => String(x).trim().split(/\s+/)[0];
   const scritti = m.filter(x => marchio(x) === esc(x));
   const cortiUnici = new Set(scritti.map(x => corto(x).toLowerCase())).size === scritti.length;
@@ -119435,7 +119453,7 @@ function rigaScambioP2P(o){
   const paga = metodi.length ? '<div class="p2p-box p2p-paga' + (senzaNomi ? ' p2p-paga-marchio' : '')
     + (senzaNomi && finita ? ' p2p-paga-spenta' : '') + '" title="' + esc(met) + '">'
     + (senzaNomi ? '' : iconaMetodiP2P(metodi))
-    + metodi.map(m => marchioMetodoP2P(m)).join(', ') + '</div>' : '';
+    + metodi.map(m => marchioCardP2P(m)).join(', ') + '</div>' : '';
   return bigliettoScambioP2P({parole: parole, rete: 'ln',
     cod: typeof valutaOrdineP2P === 'function' ? valutaOrdineP2P(o) : (o.fiat || ''), metodi: metodi,
     ricevoSats: ricevoSats, tab: tab, cont: !tab && typeof contantiAManoP2P === 'function' && contantiAManoP2P(metodi),

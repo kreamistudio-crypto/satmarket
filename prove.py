@@ -73599,7 +73599,9 @@ def prove_p2p_libro():
               "function soloMarchiP2P(metodi){",
               "function iconaMetodiP2P(metodi){",
               # (3 dic 2026 notte) i metodi corti del biglietto
-              "function metodiCardP2P(metodi){"):
+              "function metodiCardP2P(metodi){",
+              # (4 dic 2026) il metodo nella fascia, senza i loghi delle monete
+              "function marchioCardP2P(m){"):
         pezzi.append(pezzo_js(mini, f, "\n}\n") + "\n}")
     # LA ZONA E IL VESTITO DEL CONTANTI (10 ott 2026): la card li chiede
     # dietro un typeof, quindi senza questo pezzo il banco girerebbe lo
@@ -89578,7 +89580,7 @@ def prove_p2p_barattozon():
     # aggiunge un sesto posto lo aggiunge qui, che e' il censimento.
     scambio = pezzo_js(mini, "function rigaScambioP2P(o){", "\n}\n")
     prova("la card dei miei scambi: lo stesso vestito della sorella", True,
-          "metodi.map(m => marchioMetodoP2P(m)).join(', ')" in scambio
+          "metodi.map(m => marchioCardP2P(m)).join(', ')" in scambio
           # (10 ott 2026) lo stesso giudice dei soli marchi della sorella
           and "const senzaNomi = soloMarchiP2P(metodi);"
           in scambio
@@ -93836,7 +93838,7 @@ def prove_p2p_card_scambio():
           and 'class="p2p-box p2p-paga${' in riga)
     prova("...e lo veste con i giudici del libro, non con una copia", [],
           [x for x in ("iconaMetodiP2P(metodi)",
-                       "metodi.map(m => marchioMetodoP2P(m)).join(', ')")
+                       "metodi.map(m => marchioCardP2P(m)).join(', ')")
            if x not in rs])
 
     # --- 3bis) QUEL CHE E' FATTO SI DICE AL PASSATO -----------------
@@ -93925,6 +93927,7 @@ def prove_p2p_card_scambio():
         # (10 ott 2026) l'insegna ha il suo giudice
         "function soloMarchiP2P(metodi){",
         "function iconaMetodiP2P(metodi){",
+        "function marchioCardP2P(m){",
         "function tintaStatoP2P(o){",
         # la card indossa la tinta del suo stato (22 set 2026): senza
         # questo pezzo il banco esplode invece di dipingere
@@ -171247,7 +171250,7 @@ console.log(JSON.stringify(casi.map(depositoVistoOnchainP2P)));
              + r"""
 const esc = x => String(x), fmt = n => String(n), fmtEur = n => String(n);
 const dataBreveP2P = t => t ? 'D' + t : '';
-const iconaMetodiP2P = () => '', marchioMetodoP2P = m => m;
+const iconaMetodiP2P = () => '', marchioMetodoP2P = m => m, marchioCardP2P = m => m;
 let myP2POnchain = true, DEMO = false, VETRINA = false;
 const b = {ruolo: 'compratore', parte: 'vendo', sats: 10000, euro: 9, metodi: ['Bonifico'],
            importo_sats: 10540, visti_sats: 0, incasso: '', proposta: null, creato: 5};
@@ -171343,7 +171346,7 @@ console.log(JSON.stringify({out, bzCard,
                   + r"""
 const esc = x => String(x), fmt = n => String(n), fmtEur = n => String(n);
 const coppiaCardP2P = (c, m, r) => '<i class="COPPIA-' + r + '"></i>';
-const dataBreveP2P = t => '', iconaMetodiP2P = () => '<i>ICONA</i>', marchioMetodoP2P = m => m;
+const dataBreveP2P = t => '', iconaMetodiP2P = () => '<i>ICONA</i>', marchioMetodoP2P = m => m, marchioCardP2P = m => m;
 const soloMarchiP2P = ms => ms.length > 0 && ms.every(m => m === 'Barattozon');
 const tabacchinoP2P = ms => (ms || []).indexOf('Barattozon') >= 0;
 const gruppoOnchainP2P = o => o.g, statoOnchainCardP2P = () => ({t: 'x'});
@@ -173023,7 +173026,13 @@ def prove_icone_valute_filtro():
         _fn_js(mini, "function reteUsdtDaMetodoP2P(m){"),
         _fn_js(mini, "function etichettaUsdtP2P(m){"),
         _fn_js(mini, "function iconaValutaFiltroP2P(v){"),
+        # (4 dic 2026) sulle CARD le monete senza logo: il marchio della
+        # fascia e i metodi corti veri, col vestito del foglio finto
+        _fn_js(mini, "function marchioCardP2P(m){"),
+        _fn_js(mini, "function metodiCardP2P(metodi){"),
     ]) + r"""
+const marchioMetodoP2P = m => etichettaUsdtP2P(m) || (/^ETH \(/.test(m) ? '<span class="p2p-coin-ico">E</span>' + m : esc(m));
+const reteCoinDaMetodoP2P = m => /^ETH \(/.test(m) ? {coin: 'ETH'} : null;
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const valutaCoinP2P = c => c === 'USDE' ? {cod: 'USDE'} : null;
 const out = {};
@@ -173035,6 +173044,9 @@ out.usde = iconaValutaFiltroP2P({cod: 'USDE', segno: 'USDe', bandiera: '<span cl
 out.tron = etichettaUsdtP2P('USDT (Tron)');
 out.eth = etichettaUsdtP2P('USDT (Ethereum)');
 out.altre = [etichettaUsdtP2P('USDT (Polygon)'), etichettaUsdtP2P('SEPA'), etichettaUsdtP2P('')];
+out.card = [marchioCardP2P('USDT (Tron)'), marchioCardP2P('ETH (Ethereum)'), marchioCardP2P('SEPA'),
+  metodiCardP2P(['USDT (Tron)', 'USDT (Ethereum)']), metodiCardP2P(['ETH (Ethereum)']),
+  marchioMetodoP2P('USDT (Tron)').includes('p2p-coin-ico')];
 process.stdout.write(JSON.stringify(out));
 """
     d = tempfile.mkdtemp()
@@ -173068,6 +173080,25 @@ process.stdout.write(JSON.stringify(out));
            "|| (typeof etichettaUsdtP2P === 'function' && etichettaUsdtP2P(m)) || esc(m);"
            in pezzo_js(mini, "function marchioMetodoP2P(m, conTesto){", "\n}\n"),
            ".p2p-coin-ico .ico-usdt{width:100%;height:100%;display:block}" in mini])
+    # I LOGHI DELLE MONETE VIA DALLA FASCIA IN FONDO ALLE CARD (4 dic 2026,
+    # Andrea: «levare quelli e ingrandire leggermente i loghi che stanno in
+    # alto a destra di ogni card»): sulla card il nome nudo, nei fogli il logo
+    prova("sulle card le reti USDT e le monete col nome nudo, senza logo; il foglio lo tiene",
+          ["USDT (Tron)", "ETH (Ethereum)", "SEPA", "USDT (Tron), USDT (Ethereum)", "ETH (Ethereum)", True],
+          o["card"])
+    _sc = pezzo_js(mini, "function rigaScambioP2P(o){", "\n}\n")
+    _oc = pezzo_js(mini, "function rigaScambioOnchainP2P(o){", "\n}\n")
+    _mc = pezzo_js(mini, "function metodiCardP2P(metodi){", "\n}\n")
+    prova("...le tre fasce (libro, I miei scambi Lightning e on-chain) chiedono il marchio della card",
+          [True, True, True],
+          ["typeof marchioCardP2P === 'function' ? marchioCardP2P(x)" in _mc,
+           "metodi.map(m => marchioCardP2P(m)).join(', ')" in _sc,
+           "metodi.map(m => marchioCardP2P(m)).join(', ')" in _oc])
+    prova("...e la coppia in alto a destra un filo piu' grande, col posto per il testo",
+          [True, True, True],
+          [".p2p-bigl .p2p-coppia{top:12px;right:16px;transform:scale(.76);transform-origin:top right}" in mini,
+           ".p2p-bigl .p2p-testa{display:block;padding-right:84px}" in mini,
+           "color:var(--muted);padding-right:84px}" in mini])
 
 
 def prove_p2p_monete_valute():

@@ -1234,3 +1234,9 @@ frase: Nella home la fila «Scambi P2P» mostra fino a 10 ordini invece di 6, e 
 dove: home → la fila «Scambi P2P»; P2P → il libro ordini.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · p2p-loghi-in-alto
+frase: Sulle card P2P le icone in alto a destra, quelle che dicono cosa dai e cosa ricevi, sono un po' più grandi; e in fondo alla card i metodi in USDT o in un'altra moneta si scrivono col solo nome, senza il logo piccolo.
+dove: P2P → il libro ordini e I miei scambi.
+leva: nessuna
+pubblico: sì
