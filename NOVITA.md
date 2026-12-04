@@ -1312,3 +1312,9 @@ frase: «I tuoi annunci» nel Profilo ha le card del mercatino, due per riga: ve
 dove: Profilo → Annunci → I tuoi annunci.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · distintivi-leggeri
+frase: Meno distintivi, ma che dicono qualcosa: da tredici a sei. Restano 🟣 Nostrano, 🛡️ Specchiato, 🌱 Pioniere, ⭐ Stimato, 🚀 Fulmine e 📍 Punto di ritiro. Quelli che arrivavano a tutti al primo giro non si vedono più, e chi li aveva non perde niente. Via anche il titolo «🏪 Bottegaio», che avevano tutti, e ogni distintivo ha un simbolo solo anche come titolo.
+dove: Profilo → Livello e recensioni → 🏅 Distintivi e 🎖 Livello e titolo.
+leva: nessuna
+pubblico: sì

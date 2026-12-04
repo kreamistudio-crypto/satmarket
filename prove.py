@@ -138510,6 +138510,33 @@ def prove_badge_nostr():
     prova("escono su Nostr SOLO Pioniere e Specchiato",
           ["pioniere", "specchiato"],
           sorted(k for k, x in cat.items() if x.get("nostr")))
+    # DA TREDICI A SEI (4 dic 2026, cantiere distintivi-leggeri; ok di
+    # Andrea sulla lista): nell'app restano sei distintivi, e nessuno
+    # degli usciti torna dalla porta di servizio
+    prova("nell'app restano SEI distintivi, quelli scelti",
+          ["fulmine", "nostrano", "pioniere", "punto_ritiro", "specchiato",
+           "stimato"], sorted(cat))
+    _tolti = _SORGENTE[_SORGENTE.index("DISTINTIVI_TOLTI = ("):]
+    _tolti = _tolti[:_tolti.index(")") + 1]
+    _tolti = eval(_tolti.split("=", 1)[1])
+    prova("...gli usciti stanno in DISTINTIVI_TOLTI e non nel catalogo",
+          (7, False), (len(_tolti), any(k in _tolti for k in cat)))
+    prova("...il Pioniere ha il simbolo della sua coorte (🌱), non il 🫙 "
+          "dei preferiti", "🌱", cat["pioniere"]["emoji"])
+    _tit = _SORGENTE[_SORGENTE.index("TITOLI = ("):]
+    _tit = _tit[:_tit.index("\nNOMI_TITOLI")]
+    prova("un titolo, lo stesso simbolo del suo distintivo: 🛡️ Specchiato "
+          "e 🚀 Fulmine", (True, True, False, False),
+          ('nome="🛡️ Specchiato"' in _tit, 'nome="🚀 Fulmine"' in _tit,
+           "🪞" in _tit, '"⚡ Fulmine"' in _tit))
+    prova("...e «Bottegaio» non si indossa piu' (la coorte resta un fatto)",
+          (True, True),
+          ('COORTI_SENZA_TITOLO = ("bottegaio",)' in _SORGENTE,
+           "if cid not in COORTI_SENZA_TITOLO]" in _tit))
+    _init = pezzo("init_db")
+    prova("...chi l'indossava torna a «Nessuno» all'avvio", True,
+          "for _cid in COORTI_SENZA_TITOLO:" in _init
+          and "UPDATE utenti SET titolo='' WHERE titolo=?" in _init)
     base = dict(vendite=20, acquisti=5, dispute_perse=0, fb_ricevuti=10,
                 fb_media=4.5, coorte="")
     mer = amb10["merita_su_nostr"]
@@ -138528,16 +138555,17 @@ def prove_badge_nostr():
           (mer(cat["pioniere"], {**base, "coorte": "pioniere"}),
            mer(cat["pioniere"], base)))
     prova("un distintivo senza la chiave non esce mai", False,
-          mer(cat["primo_acquisto"], {**base, "acquisti": 99}))
+          mer(cat["stimato"], {**base, "fb_ricevuti": 99}))
     prova("...e senza dati nemmeno", False, mer(cat["pioniere"], None))
 
     corpo_rit = pezzo("ritira_badge_distintivi_usciti")
     prova("il ritiro e' riservato ai moderatori", True,
           "verifica_utente(x_tg_init_data, barattolo_sessione)" in corpo_rit
           and 'if not e_admin(user["id"]):' in corpo_rit)
-    prova("...tocca SOLO i distintivi senza la chiave nostr", True,
-          'for dist in [x for x in DISTINTIVI if not x.get("nostr")]:'
-          in corpo_rit)
+    prova("...tocca SOLO i distintivi senza la chiave nostr, e anche "
+          "quelli usciti dal catalogo (4 dic 2026)", True,
+          'for did in ([x["id"] for x in DISTINTIVI if not x.get("nostr")]'
+          in corpo_rit and "+ list(DISTINTIVI_TOLTI)):" in corpo_rit)
     prova("...segna ritirato SOLO se un relay accetta", True,
           "if ok:" in corpo_rit and "ritirato=1" in corpo_rit)
     prova("...e la definizione si ritira solo a premi tutti ritirati",
@@ -225595,40 +225623,22 @@ def prove_guida_wallet():
           json.loads(r.stdout or "null") if r.returncode == 0 else r.stderr)
 
     # --- il distintivo «📥 Pronto a incassare» (sì di Andrea, 17 nov) ---
-    # NIENTE XP: gli XP sono solo commercio, e la regola in server.py
-    # non si rovescia da qui. Un distintivo, non di fiducia, al primo
-    # indirizzo salvato — col gancio dal vivo nella rotta.
+    # USCITO il 4 dic 2026 (cantiere distintivi-leggeri, ok di Andrea):
+    # un'impostazione, non un merito. Resta la regola di allora: per quel
+    # gesto nessun XP.
     src = _SORGENTE
     _dist = src[src.index("DISTINTIVI = ["):]
     _dist = _dist[:_dist.index("\n]\n")]
-    _voce = _dist[_dist.index('id="pronto_a_incassare"'):]
-    prova("il distintivo c'e', non e' di fiducia e guarda il suo fatto",
-          (True, True, True),
-          ('id="pronto_a_incassare"' in _dist, "fiducia=False" in _voce[:200],
-           'd["ln_address"]' in _voce[:400]))
-    _dd = codice(pezzo("_dati_distintivi"))
-    prova("...il fatto vive nei dati, come vero/falso", True,
-          'ln_address=bool((u["ln_address"] or "").strip())' in _dd)
-    _amb = {}
-    _i = src.index("DISTINTIVI = [")
-    exec(src[_i:src.index(chr(10) + "]" + chr(10), _i) + 2], {"dict": dict}, _amb)
-    _crit = {d["id"]: d["criterio"] for d in _amb["DISTINTIVI"]}
-    _tutto = dict(npub_verificata=1, tg_id=1, npub_accesso="npub1x",
-                  vendite=99, acquisti=99, dispute_perse=0, coorte="pioniere",
-                  annunci=99, fb_ricevuti=99, fb_media=5.0, fb_lasciati=99,
-                  lampo=99, punto_barattolo=True, ln_address=False)
-    prova("...il criterio: si' con l'indirizzo, no senza, anche a chi ha "
-          "tutto il resto", (True, False),
-          (bool(_crit["pronto_a_incassare"](dict(_tutto, ln_address=True))),
-           bool(_crit["pronto_a_incassare"](_tutto))))
+    prova("il distintivo non c'e' piu' nel catalogo, ed e' fra gli usciti",
+          (False, True),
+          ('id="pronto_a_incassare"' in _dist,
+           '"pronto_a_incassare")' in src[src.index("DISTINTIVI_TOLTI = ("):
+                                          src.index("DISTINTIVI = [")]))
     _rotta = codice(pezzo("salva_ln_address"))
-    prova("la rotta premia dal vivo SOLO se c'e' un indirizzo, dopo il "
-          "commit e prima del return", (True, True),
-          ("if addr:\n        await premia_distintivi(user[\"id\"])" in _rotta,
-           _rotta.index("con.commit()") < _rotta.index("await premia_distintivi(")
-           < _rotta.rindex("return {")))
-    prova("...e nessun XP per quel gesto", False,
-          "premia_xp(" in _rotta or "assegna_xp(" in _rotta)
+    prova("...la rotta dell'indirizzo non premia piu' distintivi, e "
+          "nessun XP per quel gesto", (False, False),
+          ("premia_distintivi(" in _rotta,
+           "premia_xp(" in _rotta or "assegna_xp(" in _rotta))
 
 
 def prove_onchain_txid_moneta():

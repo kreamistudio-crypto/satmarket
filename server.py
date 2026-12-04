@@ -6158,6 +6158,29 @@ def _slug_negozio_libero(con, slug: str, tg_id: int) -> bool:
 # eventi, assegnati a mano (sezione «BADGE NOSTR NIP-58 (LE LIVE)»).
 # I badge gia' dati dei distintivi usciti si RITIRANO con un gesto
 # dell'admin (ritira_badge_distintivi_usciti), scelta di Andrea.
+#
+# DA TREDICI A SEI (4 dic 2026, cantiere distintivi-leggeri; Andrea:
+# «ci sono troppi badge e alcuni obiettivi non hanno senso»). Quel che
+# valeva per Nostr il 27 nov vale anche nell'app: un distintivo che
+# arriva a tutti al primo giro non dice niente. Restano Nostrano,
+# Specchiato, Pioniere, Stimato, Fulmine e Punto di ritiro. USCITI:
+# ⚡ Primo acquisto e 🤝 Primo baratto (arrivano col primo affare, e il
+# livello lo dice gia'), 📦 Bottega avviata (stesso nome del livello 2,
+# e 5 annunci non sono un merito), 🏪 Venditore rodato (doppione di
+# Specchiato e dei livelli), 💌 Buon vicino (5 voti lasciati si fanno
+# in un pomeriggio), 🔗 Doppia cittadinanza (cosa tecnica: Nostrano la
+# copre) e 📥 Pronto a incassare (un'impostazione, non un merito: a chi
+# vende senza indirizzo lo ricordano gia' la guida del primo wallet e
+# l'avviso alla pubblicazione). LE RIGHE GIA' DATE RESTANO in
+# badge_utente (append-only, come sempre): semplicemente nessuna
+# lettura le mostra piu', perche' tutte passano dal catalogo qui sotto.
+# Il Pioniere prende 🌱, il simbolo della sua coorte e della riga della
+# fee P2P: un fatto, un simbolo (il 🫙 resta dei preferiti). Il badge
+# Nostr gia' pubblicato col vecchio nome non si ripubblica
+# (`_assicura_badge_distintivo` non tocca una definizione con evento).
+DISTINTIVI_TOLTI = ("doppia_cittadinanza", "primo_acquisto",
+                    "primo_baratto", "bottega_avviata", "venditore_rodato",
+                    "buon_vicino", "pronto_a_incassare")
 SPECCHIATO_NOSTR_AFFARI = 25
 SPECCHIATO_NOSTR_FEEDBACK = 10
 SPECCHIATO_NOSTR_MEDIA = 4.5
@@ -6166,10 +6189,6 @@ DISTINTIVI = [
     dict(id="nostrano", emoji="🟣", nome="Nostrano", fiducia=True,
          descrizione="Npub Nostr verificata con nota pubblica",
          criterio=lambda d: d["npub_verificata"]),
-    dict(id="doppia_cittadinanza", emoji="🔗", nome="Doppia cittadinanza",
-         fiducia=True,
-         descrizione="Telegram e Nostr collegati allo stesso account",
-         criterio=lambda d: d["tg_id"] > 0 and d["npub_accesso"]),
     dict(id="specchiato", emoji="🛡️", nome="Specchiato", fiducia=True,
          descrizione="Almeno 10 affari conclusi senza mai perdere "
                      "una disputa",
@@ -6187,47 +6206,16 @@ DISTINTIVI = [
     # cancellata davanti, tutti avanti di uno — il 101° prendeva questo
     # distintivo senza la coorte, cioe' senza lo sconto. Adesso il fatto
     # e' uno solo, la coorte congelata; vedi COORTI_CHIUSE.
-    dict(id="pioniere", emoji="🫙", nome="Pioniere", fiducia=False,
+    dict(id="pioniere", emoji="🌱", nome="Pioniere", fiducia=False,
          descrizione="Tra i primi 100 iscritti del Barattolo",
          criterio=lambda d: d["coorte"] == "pioniere",
          nostr=lambda d: d["coorte"] == "pioniere"),
-    dict(id="primo_acquisto", emoji="⚡", nome="Primo acquisto",
-         fiducia=False,
-         descrizione="Il primo acquisto concluso col deposito di garanzia",
-         criterio=lambda d: d["acquisti"] >= 1),
-    dict(id="primo_baratto", emoji="🤝", nome="Primo baratto",
-         fiducia=False,
-         descrizione="La prima vendita conclusa col deposito di garanzia",
-         criterio=lambda d: d["vendite"] >= 1),
-    dict(id="bottega_avviata", emoji="📦", nome="Bottega avviata",
-         fiducia=False,
-         descrizione="Almeno 5 annunci pubblicati in vetrina",
-         criterio=lambda d: d["annunci"] >= 5),
     dict(id="stimato", emoji="⭐", nome="Stimato", fiducia=False,
          descrizione="Almeno 5 feedback ricevuti con media da 4.5 in su",
          criterio=lambda d: d["fb_ricevuti"] >= 5 and d["fb_media"] >= 4.5),
-    dict(id="venditore_rodato", emoji="🏪", nome="Venditore rodato",
-         fiducia=False,
-         descrizione="Almeno 10 vendite concluse",
-         criterio=lambda d: d["vendite"] >= 10),
-    dict(id="buon_vicino", emoji="💌", nome="Buon vicino", fiducia=False,
-         descrizione="Almeno 5 feedback lasciati agli altri",
-         criterio=lambda d: d["fb_lasciati"] >= 5),
     dict(id="fulmine", emoji="🚀", nome="Fulmine", fiducia=False,
          descrizione="3 spedizioni partite entro un giorno dal pagamento",
          criterio=lambda d: d["lampo"] >= 3),
-    # IL PRIMO PASSO DI CHI VENDE (17 nov 2026, cantiere primo-wallet,
-    # sì di Andrea): un indirizzo Lightning nel Profilo. Niente XP — gli
-    # XP sono SOLO commercio (vedi «GLI XP (ago 2026)») e questo e' un
-    # gesto gratuito e ripetibile — ma un distintivo si': e' il gesto
-    # che toglie l'ostacolo piu' grosso ai neofiti, e vale la pena
-    # dirglielo. `fiducia=False`: dice un passo fatto, non che ci si
-    # fida. Resta anche a indirizzo tolto (append-only, come tutti).
-    dict(id="pronto_a_incassare", emoji="📥", nome="Pronto a incassare",
-         fiducia=False,
-         descrizione="Lightning address impostato: gli incassi arrivano "
-                     "da soli",
-         criterio=lambda d: d["ln_address"]),
     # ⚠️ `fiducia=False`, ed e' una decisione e non una svista: quel
     # flag manda il distintivo in TESTA alla sfilza, cioe' dice a chi
     # guarda «di questo ci si fida». Ospitare un punto e' un RUOLO che
@@ -6391,6 +6379,9 @@ COORTI = [(100, "pioniere", "🌱", "Pioniere",
 # L'unica strada che ne porta una su un account e' la fusione, che la
 # fa passare dalla meta' che muore a quella che resta (esegui_fusione).
 COORTI_CHIUSE = ("pioniere",)
+# Le coorti che restano un fatto ma non si indossano come titolo (4 dic
+# 2026): vedi TITOLI.
+COORTI_SENZA_TITOLO = ("bottegaio",)
 
 # I FONDATORI, per tg_id, dal config del VPS (vuoto nel codice: gli id
 # delle persone non stanno in repo). Non e' un traguardo che si
@@ -6436,7 +6427,7 @@ def assegna_coorte(con, tg_id: int) -> str:
 
 
 def controlla_pionieri(con) -> list:
-    """Il controllo del riavvio: chi ha il distintivo 🫙 Pioniere e una
+    """Il controllo del riavvio: chi ha il distintivo 🌱 Pioniere e una
     coorte diversa, o la coorte senza il distintivo. Non ripara niente —
     un distintivo non si revoca, e una coorte non si scrive a occhio —
     dice e basta, nel journal, per tg_id.
@@ -7757,15 +7748,22 @@ TITOLI = (
     [dict(id="t_fondatore", nome="🏛 Fondatore",
           descrizione="Ha fondato Barattolo",
           serve=("fondatore", ""))]
+    # «Bottegaio» non e' un titolo (4 dic 2026, cantiere
+    # distintivi-leggeri): «tra i primi 10.000» oggi ce l'hanno tutti,
+    # e un titolo di tutti non dice niente. La coorte resta (e' un
+    # fatto, in colonna), il titolo no; chi l'indossava torna a
+    # «Nessuno» con la riga di init_db.
     + [dict(id=f"coorte_{cid}", nome=f"{emo} {nome}", descrizione=desc,
-            serve=("coorte", cid)) for _s, cid, emo, nome, desc in COORTI]
+            serve=("coorte", cid)) for _s, cid, emo, nome, desc in COORTI
+       if cid not in COORTI_SENZA_TITOLO]
     + [dict(id="t_nostrano", nome="🟣 Nostrano",
             descrizione="Serve la npub verificata con nota pubblica",
             serve=("distintivo", "nostrano")),
-       dict(id="t_specchiato", nome="🪞 Specchiato",
+       # un fatto, un simbolo (4 dic 2026): lo stesso del distintivo
+       dict(id="t_specchiato", nome="🛡️ Specchiato",
             descrizione="Serve il distintivo Specchiato",
             serve=("distintivo", "specchiato")),
-       dict(id="t_fulmine", nome="⚡ Fulmine",
+       dict(id="t_fulmine", nome="🚀 Fulmine",
             descrizione="Serve il distintivo Fulmine",
             serve=("distintivo", "fulmine")),
        dict(id="t_pratico", nome="🧺 Mercante pratico",
@@ -12268,6 +12266,11 @@ def init_db():
                     "WHERE coorte='fondatore'")
         con.execute("UPDATE utenti SET titolo='coorte_primi_giorni' "
                     "WHERE titolo='coorte_fondatore'")
+        # i titoli delle coorti che non si indossano piu' (4 dic 2026,
+        # «Bottegaio»): chi l'aveva torna a «Nessuno», idempotente
+        for _cid in COORTI_SENZA_TITOLO:
+            con.execute("UPDATE utenti SET titolo='' WHERE titolo=?",
+                        (f"coorte_{_cid}",))
     except sqlite3.OperationalError:
         pass
     # I fondatori portano il loro titolo SUBITO, senza doverlo
@@ -36767,7 +36770,6 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     if d.get("richiesta_id"):
         await collega_offerta_richiesta(d.get("richiesta_id"), annuncio_id,
                                         user["id"], True)
-    await premia_distintivi(user["id"])   # bottega avviata?
     # Il venditore irraggiungibile lo viene a sapere SUBITO, una volta
     # sola (timbro): la riga del form gliel'ha appena detto, questo e'
     # il richiamo in chat. Solo sul ramo attivo — il testo dice «in
@@ -62628,10 +62630,6 @@ async def salva_ln_address(req: Request, x_tg_init_data: str = Header(""),
         r = await _paga_rimborso(rid)
         if r.get("ok"):
             sbloccati += 1
-    # il distintivo «Pronto a incassare» (17 nov 2026): il gancio dal
-    # vivo, con la sua notifica 🏅; fail-open come tutti i ganci
-    if addr:
-        await premia_distintivi(user["id"])
     return {"ok": True, "ln_address": addr, "incassi_sbloccati": sbloccati}
 
 
@@ -98507,8 +98505,11 @@ async def ritira_badge_distintivi_usciti(x_tg_init_data: str = Header(""),
     if not _NOSTR:
         raise HTTPException(503, "Nostr è spento sul server")
     riepilogo = {}
-    for dist in [x for x in DISTINTIVI if not x.get("nostr")]:
-        live_id = f"distintivo-{dist['id']}"
+    # ...e anche quelli usciti dal catalogo (4 dic 2026): un badge gia'
+    # dato su Nostr va ritirato anche se nell'app non c'e' piu'
+    for did in ([x["id"] for x in DISTINTIVI if not x.get("nostr")]
+                + list(DISTINTIVI_TOLTI)):
+        live_id = f"distintivo-{did}"
         con = db()
         live = con.execute("SELECT * FROM nostr_badge_live WHERE live_id=?",
                            (live_id,)).fetchone()
@@ -98546,7 +98547,7 @@ async def ritira_badge_distintivi_usciti(x_tg_init_data: str = Header(""),
                 con.commit()
                 con.close()
                 definizione = "ritirata"
-        riepilogo[dist["id"]] = {"ritirati": ritirati, "falliti": falliti,
+        riepilogo[did] = {"ritirati": ritirati, "falliti": falliti,
                                  "definizione": definizione}
     return {"ok": True, "riepilogo": riepilogo}
 
