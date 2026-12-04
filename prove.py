@@ -138884,6 +138884,76 @@ def prove_badge_nostr():
     prova("...chi l'indossava torna a «Nessuno» all'avvio", True,
           "for _cid in COORTI_SENZA_TITOLO:" in _init
           and "UPDATE utenti SET titolo='' WHERE titolo=?" in _init)
+
+    # I TRAGUARDI (4 dic 2026, bozza A scelta da Andrea): i numeri dal
+    # server, le parole dal client, e chi non ha strada non compare
+    t = {k: x.get("traguardo") for k, x in cat.items()}
+    prova("hanno un traguardo Nostrano, Specchiato, Stimato e Fulmine; "
+          "Pioniere e Punto di ritiro no (si vedono solo a chi li ha)",
+          ["fulmine", "nostrano", "specchiato", "stimato"],
+          sorted(k for k, f in t.items() if f))
+    dd = dict(vendite=4, acquisti=3, dispute_perse=0, fb_ricevuti=3,
+              fb_media=4.83, lampo=1, npub_verificata=0)
+    prova("...i conti: 7/10 affari, 3/5 recensioni con la media, 1/3 "
+          "spedizioni, un passo per Nostr",
+          ({"fatti": 7, "serve": 10},
+           {"fatti": 3, "serve": 5, "media": 4.8},
+           {"fatti": 1, "serve": 3}, {"passo": "nostr"}),
+          (t["specchiato"](dd), t["stimato"](dd), t["fulmine"](dd),
+           t["nostrano"](dd)))
+    prova("...una disputa persa chiude la strada dello Specchiato, e i "
+          "conti non sforano la soglia", (None, 10),
+          (t["specchiato"]({**dd, "dispute_perse": 1}),
+           t["specchiato"]({**dd, "vendite": 40})["fatti"]))
+    _me = codice(pezzo("mio_profilo"))
+    prova("/api/me manda il traguardo, contato solo se ne manca uno e "
+          "fail-open", (True, True, True),
+          ("traguardo=traguardi.get(d[\"id\"])" in _me,
+           "_dati_distintivi(con, user[\"id\"]) if manca else None" in _me,
+           "Traguardi dei distintivi saltati" in _me))
+    import subprocess as _sp
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    banco = ("const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;')"
+             ".replace(/>/g,'&gt;').replace(/\"/g,'&quot;');\n"
+             + pezzo_js(mini, "function fraseTraguardo(id, t){", "\n}\n") + "\n}\n"
+             + pezzo_js(mini, "function distintiviProfiloHTML(lista){", "\n}\n") + "\n}\n"
+             + "const L = [\n"
+             "  {id:'nostrano',emoji:'🟣',nome:'Nostrano',ottenuto:null,traguardo:{passo:'nostr'}},\n"
+             "  {id:'specchiato',emoji:'🛡️',nome:'Specchiato',ottenuto:1764000000,traguardo:null},\n"
+             "  {id:'pioniere',emoji:'🌱',nome:'Pioniere',ottenuto:null,traguardo:null},\n"
+             "  {id:'stimato',emoji:'⭐',nome:'Stimato',ottenuto:null,traguardo:{fatti:3,serve:5,media:4.8}},\n"
+             "  {id:'fulmine',emoji:'🚀',nome:'Fulmine',ottenuto:null,traguardo:{fatti:2,serve:3}},\n"
+             "  {id:'punto_ritiro',emoji:'📍',nome:'Punto di ritiro',ottenuto:null}];\n"
+             "const r = distintiviProfiloHTML(L);\n"
+             "console.log(JSON.stringify({presi: r.presi, vuoto: r.vuoto,\n"
+             "  tuoi: r.html.includes('I tuoi'), da: r.html.includes('Da prendere'),\n"
+             "  pioniere: r.html.includes('Pioniere'), punto: r.html.includes('Punto di ritiro'),\n"
+             "  stimato: fraseTraguardo('stimato', {fatti:3,serve:5,media:4.8}),\n"
+             "  media: fraseTraguardo('stimato', {fatti:5,serve:5,media:4.2}).testo,\n"
+             "  fulmine: fraseTraguardo('fulmine', {fatti:2,serve:3}).testo,\n"
+             "  specchiato: fraseTraguardo('specchiato', {fatti:9,serve:10}).testo,\n"
+             "  nostr: fraseTraguardo('nostrano', {passo:'nostr'}).tasto,\n"
+             "  chiusa: fraseTraguardo('specchiato', null),\n"
+             "  niente: distintiviProfiloHTML([{id:'pioniere',ottenuto:null}]).vuoto,\n"
+             "  cattivo: distintiviProfiloHTML([{id:'x',emoji:'<b>',nome:'<img>',ottenuto:1}]).html.includes('<img>')}));")
+    r = _sp.run(["node", "-e", banco], capture_output=True, text=True, timeout=30)
+    b = json.loads(r.stdout or "null") if r.returncode == 0 else {"errore": r.stderr}
+    prova("sotto node: in alto i presi, sotto i traguardi; Pioniere e "
+          "Punto di ritiro non presi non compaiono",
+          {"presi": 1, "vuoto": False, "tuoi": True, "da": True,
+           "pioniere": False, "punto": False},
+          {k: b.get(k) for k in ("presi", "vuoto", "tuoi", "da", "pioniere",
+                                 "punto")})
+    prova("...le frasi della bozza A (ok di Andrea, 4 dic)",
+          [{"testo": "Ancora 2 recensioni, con media da 4,5 in su",
+            "q": 60, "num": "3/5"},
+           "Serve una media da 4,5 in su: oggi è 4,2",
+           "Ancora 1 spedizione entro un giorno dal pagamento",
+           "Ancora 1 affare, senza dispute perse", "Verifica ›", None],
+          [b.get("stimato"), b.get("media"), b.get("fulmine"),
+           b.get("specchiato"), b.get("nostr"), b.get("chiusa")])
+    prova("...senza niente da mostrare il cassetto sparisce, e i nomi "
+          "passano da esc()", (True, False), (b.get("niente"), b.get("cattivo")))
     base = dict(vendite=20, acquisti=5, dispute_perse=0, fb_ricevuti=10,
                 fb_media=4.5, coorte="")
     mer = amb10["merita_su_nostr"]

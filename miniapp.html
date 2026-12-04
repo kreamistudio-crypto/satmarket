@@ -8125,6 +8125,39 @@
   .distintivo.off .em{filter:grayscale(1);opacity:.5}
   .distintivo.off b{color:var(--ink)}
   .distintivo.off small{color:var(--muted);font-weight:600;opacity:1}
+  /* LE MEDAGLIE DEL PROFILO (4 dic 2026, cantiere distintivi-leggeri,
+     bozza A scelta da Andrea): in alto «I tuoi», monete d'oro tonde
+     col nome sotto; in basso «Da prendere», una riga per traguardo con
+     la medaglia spenta, quanto manca e la barra. Le tessere qui sopra
+     restano per il foglio dei distintivi degli ALTRI. */
+  .dist-sez{font-weight:800;font-size:13px;color:var(--muted);margin:14px 2px 8px}
+  .dist-sez:first-child{margin-top:2px}
+  .med{width:62px;height:62px;border-radius:50%;display:grid;place-items:center;
+    font-size:29px;line-height:1;flex:none;
+    background:radial-gradient(circle at 34% 28%,#FFF6CF 0,var(--gold-a) 30%,var(--gold-b) 72%,var(--gold-line) 100%);
+    box-shadow:inset 0 0 0 3px rgba(255,255,255,.55),inset 0 -4px 0 rgba(122,75,6,.18),0 3px 8px rgba(226,155,18,.35)}
+  [data-tema="scuro"] .med:not(.off){box-shadow:inset 0 0 0 3px rgba(255,255,255,.35),
+    inset 0 -4px 0 rgba(0,0,0,.25),0 3px 10px rgba(247,179,43,.25)}
+  .med.off{background:var(--tile-off);box-shadow:inset 0 0 0 2px var(--line-soft)}
+  .med.off>span{filter:grayscale(.75);opacity:.5}
+  .med.piccola{width:44px;height:44px;font-size:21px}
+  .med-fila{display:flex;gap:14px;flex-wrap:wrap}
+  .med-uno{width:70px;text-align:center;background:none;border:0;padding:0;font:inherit;
+    color:inherit;cursor:pointer}
+  .med-uno .med{margin:0 auto}
+  .med-uno b{display:block;font-size:12px;line-height:1.2;margin-top:6px;color:var(--ink)}
+  .trag{display:flex;align-items:center;gap:12px;padding:10px 2px;border-top:1px solid var(--line-soft)}
+  .dist-sez+.trag{border-top:0}
+  .trag-txt{flex:1;min-width:0}
+  .trag-txt b{display:block;font-size:14px;color:var(--ink)}
+  .trag-txt small{display:block;font-size:12.5px;color:var(--muted);font-weight:600;line-height:1.35}
+  .trag-barra{height:6px;border-radius:99px;background:var(--line-soft);margin-top:6px;overflow:hidden}
+  .trag-barra i{display:block;height:100%;border-radius:99px;
+    background:linear-gradient(90deg,var(--gold-b),#FF8A00)}
+  .trag-num{font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:700;
+    color:var(--muted);flex:none}
+  .trag-vai{flex:none;border:1px solid var(--line-soft);background:var(--card);color:var(--ink);
+    font:inherit;font-weight:800;font-size:12.5px;border-radius:99px;padding:6px 12px;cursor:pointer}
 
   /* ---------- profilo: sezioni richiudibili ----------
      La scheda era un lenzuolo: ora ogni voce e' un cassetto chiuso
@@ -50152,26 +50185,77 @@ function renderChecklist(){
    /api/me (mai una lista a memoria qui); in DEMO non c'e' nulla di
    vero da mostrare e il cassetto sparisce, come il wallet. Il
    conteggio «N di M» vive nell'header del cassetto. ---- */
+/* I DISTINTIVI DEL PROFILO (4 dic 2026, cantiere distintivi-leggeri,
+   bozza A scelta da Andrea). In alto «I tuoi»: le medaglie prese, un
+   tocco dice cosa vogliono dire e da quando. Sotto «Da prendere»: i
+   traguardi con la strada aperta (`traguardo` dal server, null = chiusa
+   o non e' un traguardo), ognuno con quanto manca. I numeri sono del
+   server, qui si scrivono le parole (`fraseTraguardo`, pura). Un
+   distintivo senza traguardo e non preso NON si vede: Pioniere e Punto
+   di ritiro non sono strade per tutti, e una lista che non si puo'
+   completare e' un dispetto (la regola dei titoli). */
+function fraseTraguardo(id, t){
+  if (!t) return null;
+  if (t.passo === 'nostr') return { testo: 'Verifica la tua chiave Nostr',
+    tasto: 'Verifica ›', js: "apriCassettoProfilo('accIdentita')" };
+  const fatti = Math.max(0, Math.floor(Number(t.fatti)) || 0);
+  const serve = Math.max(1, Math.floor(Number(t.serve)) || 1);
+  const manca = Math.max(0, serve - fatti);
+  const q = Math.round(Math.min(fatti, serve) / serve * 100);
+  let testo;
+  if (id === 'stimato') {
+    testo = manca
+      ? `Ancora ${manca} ${manca === 1 ? 'recensione' : 'recensioni'}, con media da 4,5 in su`
+      : `Serve una media da 4,5 in su: oggi è ${String(Number(t.media) || 0).replace('.', ',')}`;
+  } else if (id === 'specchiato') {
+    testo = `Ancora ${manca} ${manca === 1 ? 'affare' : 'affari'}, senza dispute perse`;
+  } else if (id === 'fulmine') {
+    testo = `Ancora ${manca} ${manca === 1 ? 'spedizione' : 'spedizioni'} entro un giorno dal pagamento`;
+  } else {
+    testo = `${fatti} su ${serve}`;
+  }
+  return { testo, q, num: `${Math.min(fatti, serve)}/${serve}` };
+}
+function distintiviProfiloHTML(lista){
+  lista = Array.isArray(lista) ? lista : [];
+  const presi = lista.filter(d => d.ottenuto);
+  const daPrendere = lista
+    .filter(d => !d.ottenuto)
+    .map(d => [d, fraseTraguardo(d.id, d.traguardo)])
+    .filter(([, f]) => f);
+  let h = '';
+  if (presi.length) h += `<div class="dist-sez">I tuoi</div><div class="med-fila">${presi.map(d => `
+      <button type="button" class="med-uno" data-dist="${esc(d.id)}" onclick="toccaMedaglia(this.dataset.dist)">
+        <div class="med"><span>${esc(d.emoji)}</span></div><b>${esc(d.nome)}</b></button>`).join('')}</div>`;
+  if (daPrendere.length) h += `<div class="dist-sez">Da prendere</div>${daPrendere.map(([d, f]) => `
+      <div class="trag"><div class="med piccola off"><span>${esc(d.emoji)}</span></div>
+        <div class="trag-txt"><b>${esc(d.nome)}</b><small>${esc(f.testo)}</small>${
+          f.tasto ? '' : `<div class="trag-barra"><i style="width:${f.q}%"></i></div>`}</div>${
+          f.tasto ? `<button type="button" class="trag-vai" onclick="${f.js}">${esc(f.tasto)}</button>`
+                  : `<span class="trag-num">${esc(f.num)}</span>`}</div>`).join('')}`;
+  return { html: h, presi: presi.length, vuoto: !h };
+}
+/* Il tocco su una medaglia presa: cosa vuol dire e da quando. */
+function toccaMedaglia(id){
+  const d = (myDistintivi || []).find(x => x.id === id);
+  if (!d) return;
+  haptic();
+  toast(`${d.emoji} ${d.nome}: ${d.descrizione}${d.ottenuto
+    ? ' · dal ' + new Date(d.ottenuto * 1000).toLocaleDateString('it-IT') : ''}`, 4000);
+}
 function renderDistintivi(){
   const box = el('distintiviBlocco');
   if (!box) return;
   const sez = el('accDistintivi');
-  if (DEMO || !myDistintivi.length) {
+  const r = distintiviProfiloHTML(myDistintivi);
+  if (DEMO || r.vuoto) {
     if (sez) sez.style.display = 'none';
     box.innerHTML = ''; return;
   }
   if (sez) sez.style.display = '';
-  const presi = myDistintivi.filter(d=>d.ottenuto).length;
   const conta = el('distintiviConta');
-  if (conta) conta.textContent = `(${presi} di ${myDistintivi.length})`;
-  box.innerHTML = `
-    <div class="distintivi" style="margin-top:0">${myDistintivi.map(d=>`
-      <div class="distintivo ${d.ottenuto?'':'off'}">
-        <span class="em">${esc(d.emoji)}</span><b>${esc(d.nome)}</b>
-        <small>${d.ottenuto
-          ? 'Ottenuto il '+new Date(d.ottenuto*1000).toLocaleDateString('it-IT')
-          : esc(d.descrizione)}</small>
-      </div>`).join('')}</div>`;
+  if (conta) conta.textContent = r.presi ? `(${r.presi})` : '';
+  box.innerHTML = r.html;
 }
 
 /* ---- 🎖 Livello e titolo. Il livello e' DERIVATO dal server (XP +

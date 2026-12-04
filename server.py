@@ -6185,15 +6185,28 @@ SPECCHIATO_NOSTR_AFFARI = 25
 SPECCHIATO_NOSTR_FEEDBACK = 10
 SPECCHIATO_NOSTR_MEDIA = 4.5
 
+# IL TRAGUARDO (4 dic 2026, cantiere distintivi-leggeri, bozza A scelta
+# da Andrea): nel Profilo i distintivi che mancano sono righe «Da
+# prendere» con la loro barra. `traguardo` dice a che punto si e', dai
+# dati veri di `_dati_distintivi`: {"fatti", "serve"} per un conto,
+# {"passo": ...} per un gesto, None se oggi la strada e' chiusa. Senza
+# la chiave il distintivo NON e' un traguardo e si vede solo a chi l'ha
+# (Pioniere: la fila e' chiusa; Punto di ritiro: e' un ruolo che diamo
+# noi) — una lista che non si puo' completare e' un dispetto, la stessa
+# regola dei titoli. Le parole le scrive il client; qui solo i numeri.
 DISTINTIVI = [
     dict(id="nostrano", emoji="🟣", nome="Nostrano", fiducia=True,
          descrizione="Npub Nostr verificata con nota pubblica",
-         criterio=lambda d: d["npub_verificata"]),
+         criterio=lambda d: d["npub_verificata"],
+         traguardo=lambda d: {"passo": "nostr"}),
     dict(id="specchiato", emoji="🛡️", nome="Specchiato", fiducia=True,
          descrizione="Almeno 10 affari conclusi senza mai perdere "
                      "una disputa",
          criterio=lambda d: d["vendite"] + d["acquisti"] >= 10
                             and d["dispute_perse"] == 0,
+         # una disputa persa non torna indietro: la strada e' chiusa
+         traguardo=lambda d: None if d["dispute_perse"] else {
+             "fatti": min(10, d["vendite"] + d["acquisti"]), "serve": 10},
          # su Nostr con l'asticella alta: tanti affari veri, nessuna
          # disputa persa E la stima di chi ci ha avuto a che fare
          nostr=lambda d: (d["vendite"] + d["acquisti"]
@@ -6212,10 +6225,15 @@ DISTINTIVI = [
          nostr=lambda d: d["coorte"] == "pioniere"),
     dict(id="stimato", emoji="⭐", nome="Stimato", fiducia=False,
          descrizione="Almeno 5 feedback ricevuti con media da 4.5 in su",
-         criterio=lambda d: d["fb_ricevuti"] >= 5 and d["fb_media"] >= 4.5),
+         criterio=lambda d: d["fb_ricevuti"] >= 5 and d["fb_media"] >= 4.5,
+         # la media va col conto: a 5 recensioni sotto il 4,5 la riga
+         # dice la media di oggi invece di un «ancora 0»
+         traguardo=lambda d: {"fatti": min(5, d["fb_ricevuti"]), "serve": 5,
+                              "media": round(float(d["fb_media"] or 0), 1)}),
     dict(id="fulmine", emoji="🚀", nome="Fulmine", fiducia=False,
          descrizione="3 spedizioni partite entro un giorno dal pagamento",
-         criterio=lambda d: d["lampo"] >= 3),
+         criterio=lambda d: d["lampo"] >= 3,
+         traguardo=lambda d: {"fatti": min(3, d["lampo"]), "serve": 3}),
     # ⚠️ `fiducia=False`, ed e' una decisione e non una svista: quel
     # flag manda il distintivo in TESTA alla sfilza, cioe' dice a chi
     # guarda «di questo ci si fida». Ospitare un punto e' un RUOLO che
@@ -63707,6 +63725,18 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     presi = {r["badge_id"]: r["ottenuto_il"] for r in con.execute(
         "SELECT badge_id, ottenuto_il FROM badge_utente WHERE tg_id=?",
         (user["id"],))}
+    # I TRAGUARDI dei distintivi che mancano (4 dic 2026): i numeri si
+    # contano SOLO se ne manca almeno uno che ha la strada, e un guasto
+    # qui non costa il profilo (fail-open, come la serie qui sopra).
+    traguardi = {}
+    try:
+        manca = [x for x in DISTINTIVI
+                 if x.get("traguardo") and x["id"] not in presi]
+        _dd = _dati_distintivi(con, user["id"]) if manca else None
+        if _dd:
+            traguardi = {x["id"]: x["traguardo"](_dd) for x in manca}
+    except Exception as e:
+        print(f"⚠️ Traguardi dei distintivi saltati per {user['id']}: {e}")
     # Doppioni su Nostr: coppie importato/nativo che sembrano lo
     # stesso oggetto (vedi trova_doppioni_nostr). Per quasi tutti
     # la guardia interna esce subito con la lista vuota.
@@ -64352,7 +64382,8 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["distintivi"] = [
         dict(id=d["id"], emoji=d["emoji"], nome=d["nome"],
              descrizione=d["descrizione"], fiducia=d["fiducia"],
-             ottenuto=presi.get(d["id"]))
+             ottenuto=presi.get(d["id"]),
+             traguardo=traguardi.get(d["id"]))
         for d in DISTINTIVI]
     # Il grado, coi numeri del gradino successivo: la progressione la
     # disegna il client, ma le soglie restano qui — sono catalogo, e

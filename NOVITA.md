@@ -1342,3 +1342,9 @@ frase: Gli avvisi dei tuoi ordini del mercatino ora cominciano col titolo dell'o
 dove: Telegram, i messaggi del bot sugli ordini; Profilo → «🔔 Avvisi» → «📬 I tuoi avvisi».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · distintivi-medaglie
+frase: I distintivi nel Profilo hanno una faccia nuova: in alto le tue medaglie d'oro, sotto quelli che ti mancano, ognuno con quanto ti manca e una barra («Ancora 2 recensioni, con media da 4,5 in su · 3/5»). Tocca una medaglia per sapere cosa vuol dire.
+dove: Profilo → Livello e recensioni → 🏅 Distintivi.
+leva: nessuna
+pubblico: sì
