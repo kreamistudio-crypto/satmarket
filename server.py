@@ -21295,6 +21295,10 @@ SALVADANAIO_MARGINE = 0.005
 # (il cambio del telefono e' di qualche minuto fa): oltre, 409
 SALVADANAIO_TOLLERANZA = 0.02
 # gli stati di un acquisto che tengono i sats bloccati
+# quanto dopo la scadenza il giro va ancora a vedere se un versamento e'
+# arrivato (un pagamento fatto all'ultimo secondo, LNbits che non
+# risponde): lo guarda anche l'unione degli account (4 dic 2026)
+SALVADANAIO_RIPRESA_S = 3600
 SALVADANAIO_VIVI = ("attesa", "inviato", "disputa", "confermato")
 _salvadanaio_mani = defaultdict(asyncio.Lock)
 # i ritiri si fermano se il portafoglio non torna coi conti (vedi la quadratura)
@@ -22498,7 +22502,7 @@ async def giro_salvadanaio(adesso=None) -> None:
         _tabelle_salvadanaio(con)
         versamenti = [r[0] for r in con.execute(
             "SELECT payment_hash FROM salvadanaio_versamenti WHERE stato='attesa' "
-            "AND scade>?", (adesso - 3600,))]
+            "AND scade>?", (adesso - SALVADANAIO_RIPRESA_S,))]
         imp = [dict(r) for r in con.execute(
             "SELECT i.*, o.stato AS ordine_stato FROM salvadanaio_impegni i "
             "LEFT JOIN ordini o ON o.id=i.ordine_id WHERE i.stato IN "
@@ -28043,17 +28047,19 @@ def _guardie_fusione(con, n, p) -> str | None:
             return ("🔨 Uno dei due account ha un'offerta in un'asta ancora "
                     "aperta: aspetta che l'asta si chiuda, poi unisci i due "
                     "account.")
-    # IL SALVADANAIO DI VENDITA, di una qualunque delle due meta' (4 dic
-    # 2026, dalla revisione della promozione). L'unione non sposta le sue
-    # righe: un saldo, dei sats bloccati in un acquisto, un ritiro in
-    # viaggio o un versamento con la fattura ancora viva resterebbero
-    # sull'id che sparisce, cioe' irraggiungibili. Finche' c'e' qualcosa
-    # dentro non si unisce: prima si ritira o si chiude. Le tabelle
-    # nascono pigre (tutte insieme): chi non le ha non ha niente dentro.
-    # Gli stati vivi sono quelli di SALVADANAIO_VIVI (la sentinella in
+    # IL SALVADANAIO DI VENDITA DELLA META' NOSTR (4 dic 2026, dalla
+    # revisione della promozione). L'unione non sposta le sue righe: un
+    # saldo, dei sats bloccati in un acquisto (da chi vende o da chi
+    # compra), un ritiro in viaggio o un versamento che il giro puo' ancora
+    # accreditare (fino a SALVADANAIO_RIPRESA_S dopo la scadenza)
+    # resterebbero sull'id che sparisce, cioe' irraggiungibili. Finche'
+    # c'e' qualcosa dentro non si unisce: prima si ritira o si chiude. La
+    # meta' Telegram no: il suo id e' quello che resta. Le tabelle nascono
+    # pigre (tutte insieme): chi non le ha non ha niente dentro. Gli stati
+    # vivi sono quelli di SALVADANAIO_VIVI (la sentinella in
     # prove_audit_pagamenti_2 li tiene in pari).
     if _colonne_di(con, "salvadanaio_movimenti"):
-        for chi in (n, p):
+        for chi in (n,):
             t = int(chi["tg_id"])
             dentro = con.execute(
                 "SELECT COALESCE(SUM(sats),0) FROM salvadanaio_movimenti "
@@ -28068,9 +28074,10 @@ def _guardie_fusione(con, n, p) -> str | None:
                 "AND stato IN ('in_corso','incerto')", (t,)).fetchone()[0]
             in_arrivo = con.execute(
                 "SELECT COUNT(*) FROM salvadanaio_versamenti WHERE tg_id=? "
-                "AND stato='attesa' AND scade>?", (t, adesso)).fetchone()[0]
+                "AND stato='attesa' AND scade>?",
+                (t, adesso - SALVADANAIO_RIPRESA_S)).fetchone()[0]
             if dentro or vivi or in_viaggio or in_arrivo:
-                return ("🐷 Uno dei due account ha qualcosa nel salvadanaio "
+                return ("🐷 L'account Nostr ha qualcosa nel salvadanaio "
                         "di vendita (sats dentro, un acquisto in corso, un "
                         "ritiro o un versamento in viaggio): ritira i sats o "
                         "aspetta che si chiuda, poi unisci i due account.")

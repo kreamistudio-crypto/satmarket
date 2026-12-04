@@ -229790,7 +229790,9 @@ def prove_audit_pagamenti_2():
 
     # ---- 3b. l'unione aspetta il salvadanaio vuoto (4 dic 2026, dalla
     # revisione della promozione): le sue righe non si spostano, quindi
-    # con qualcosa dentro, di una qualunque delle due meta', non si unisce
+    # con qualcosa dentro la meta' Nostr (l'id che sparisce) non si unisce
+    exec(re.search(r"^SALVADANAIO_RIPRESA_S = .*$", _SORGENTE, re.M).group(0),
+         amb)
     con = _sq.connect(":memory:")
     con.row_factory = _sq.Row
     con.executescript("""
@@ -229815,6 +229817,14 @@ def prove_audit_pagamenti_2():
     con.execute("INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif) "
                 "VALUES(-5, -50000, 'ritiro', 'r1')")
     prova("...ritirati tutti, passa", None, amb["_guardie_fusione"](con, n, p))
+    con.execute("INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif) "
+                "VALUES(7, 50000, 'versamento', 'v2')")
+    prova("i sats della meta' Telegram (l'id che resta) non la fermano", None,
+          amb["_guardie_fusione"](con, n, p))
+    prova("il giro e la guardia guardano i versamenti con la stessa finestra",
+          (True, True),
+          ("(adesso - SALVADANAIO_RIPRESA_S,)" in pezzo("giro_salvadanaio"),
+           "adesso - SALVADANAIO_RIPRESA_S" in pezzo("_guardie_fusione")))
     _vivi = ["attesa", "inviato", "disputa", "confermato"]
     m_v = re.search(r"^SALVADANAIO_VIVI = \(([^)]*)\)", _SORGENTE, re.M)
     prova("gli stati vivi della guardia sono quelli di SALVADANAIO_VIVI",
@@ -229822,8 +229832,8 @@ def prove_audit_pagamenti_2():
     for st in _vivi + ["pagato", "liberato"]:
         con.execute("DELETE FROM salvadanaio_impegni")
         con.execute("INSERT INTO salvadanaio_impegni(venditore_tg, "
-                    "compratore_tg, stato) VALUES(99, 7, ?)", (st,))
-        prova(f"un acquisto «{st}» della meta' Telegram "
+                    "compratore_tg, stato) VALUES(99, -5, ?)", (st,))
+        prova(f"un acquisto «{st}» della meta' Nostr che compra "
               + ("ferma l'unione" if st in _vivi else "non la ferma"),
               st in _vivi, "salvadanaio" in _sd())
     con.execute("DELETE FROM salvadanaio_impegni")
@@ -229836,7 +229846,12 @@ def prove_audit_pagamenti_2():
           "salvadanaio" in _sd())
     con.execute("UPDATE salvadanaio_versamenti SET scade=?",
                 (int(time.time()) - 600,))
-    prova("...scaduta, passa", None, amb["_guardie_fusione"](con, n, p))
+    prova("...scaduta da poco, il giro puo' ancora accreditarla: la ferma",
+          True, "salvadanaio" in _sd())
+    con.execute("UPDATE salvadanaio_versamenti SET scade=?",
+                (int(time.time()) - 2 * 3600,))
+    prova("...scaduta da due ore, passa", None,
+          amb["_guardie_fusione"](con, n, p))
     con.close()
 
     # ---- 4. il rimborso dello sblocco: prima l'indirizzo del pagante ---
