@@ -224703,12 +224703,98 @@ console.log(JSON.stringify(r));
           ["if (viaEuroOcId(s.id)) return viaEuroContinuaOc(s);" in _fn_js(mini, "async function viaEuroContinua(){"),
            "if (viaEuroOcId(viaEuroSeguo)) return renderViaEuroPassoOc();" in _fn_js(mini, "function renderViaEuroPasso(){")])
     rp = _fn_js(mini, "function renderViaEuroPassoOc(){")
-    prova("i passi on-chain con le scritte del foglio Lightning: nessuna nuova",
-          [True, True, True, True],
-          ["'<div class=\"via-euro-attesa\">Ordine preso</div>'" in rp,
-           "viaEuroPasso1(o, nome)" in rp,
-           "2. Poi torna qui e tocca «Ho inviato gli euro»: se non lo tocchi in tempo, l\\'acquisto salta e rischi di perdere gli euro che hai mandato." in rp,
-           "'Stiamo controllando il pagamento'" in rp])
+    # (4 dic 2026, Andrea: «semplifica anche la pagina degli ordini») LA
+    # PAGINA IN EURO ANCHE ON-CHAIN: lo scambio on-chain si veste da scambio
+    # Lightning e passa dagli stessi giudici della pagina A; nessuna scritta
+    # nuova, cambia solo il tasto (il gesto on-chain)
+    prova("i passi on-chain con la pagina A di Lightning: niente piu' riquadri "
+          "suoi (il recapito di sempre, il «2. Poi torna qui»)", [True, False, False],
+          ["box.innerHTML = o ? viaEuroFoglioOcHTML(o)" in rp,
+           "riquadroRecapitoP2P(" in rp, "viaEuroPasso1(" in rp])
+    bancoOc = ("const esc = x => String(x).replace(/</g, '&lt;');\n"
+               + "const VIA_EURO_NOMI = {'SEPA Instant': 'Bonifico istantaneo'};\n"
+               + _riga_js(mini, "const P2P_FINALI = ")
+               + "function viaEuroDi(o, t){ return t; }\n"
+               + "function viaEuroDatiOrdine(p){ return '[dati:' + ((p.campiLoro.euro || {}).testo || '') + ']'; }\n"
+               + "".join(_fn_js(mini, f) + "\n" for f in (
+                   "function viaEuroLogo(){", "function recapitoEuroArrivatoP2P(o){",
+                   "function viaEuroPasso(o){", "function viaEuroPassoOc(o){",
+                   "function cifraEuroDetta(x){", "function quandoDettoEuro(ts, adesso){",
+                   "function viaEuroPaginaOrdine(o, p){", "function viaEuroPassoOrdine(p){",
+                   "function viaEuroOcComeLn(r){", "function viaEuroOcDiOrdine(ocId){",
+                   "function viaEuroPagatoOc(o){", "function cardEuroOnchain(o, r, passo){",
+                   "function viaEuroFoglioOcHTML(r){"))
+               + r"""
+const S = (id, ord, stato, extra) => Object.assign({id, stato, euro: 42, fiat: 'EUR', metodi: ['SEPA Instant'],
+  metodo: 'SEPA Instant', altro: 'Sam', via_euro: {ordine: ord, stato: 'attesa', importo_sats: 40910, annuncio: 5}}, extra || {});
+let p2pOnchainMiei = [S(11, 7, 'rilasciato'), S(12, 7, 'depositato', {recapito: 'Samuele Rossi\nIT60X054'}),
+  S(13, 8, 'annullato'), S(14, 9, 'rilasciato')];
+let ordiniOnchainDaPagare = [{id: 7, titolo: 'Felpa', creato: 1764842700, importo_sats: 40910}];
+const veste = r => { const p = viaEuroOcComeLn(r); return [p.id, p.oc, p.stato, viaEuroPasso(p)]; };
+const card = passo => cardEuroOnchain({id: 7, titolo: 'Felpa', creato: 1764842700}, p2pOnchainMiei[1], passo);
+const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {recapito: 'Samuele Rossi\nIT60X054'}));
+console.log(JSON.stringify({
+  vesti: [S(1, 7, 'preso'), S(2, 7, 'depositato'), S(3, 7, 'depositato', {recapito: 'x'}),
+          S(4, 7, 'euro_inviati'), S(5, 7, 'rilasciato'), S(6, 7, 'annullato')].map(veste),
+  di: [(viaEuroOcDiOrdine(7) || {}).id, (viaEuroOcDiOrdine(9) || {}).id, viaEuroOcDiOrdine(8), viaEuroOcDiOrdine(0),
+       viaEuroOcDiOrdine(99)],
+  pagato: [viaEuroPagatoOc({onchain: {id: 9}}) && viaEuroPagatoOc({onchain: {id: 9}}).euro,
+           viaEuroPagatoOc({onchain: {id: 7}}), viaEuroPagatoOc({}), viaEuroPagatoOc({onchain: {id: 8}})],
+  card: [card('paga'), card('controllo'), card('attesa')],
+  foglio: {paga: foglio('depositato'), attesa: foglio('preso'), controllo: foglio('euro_inviati')}
+}));
+""")
+    rOc = _node_banco(bancoOc)
+    if rOc is None:
+        salta("la pagina in euro on-chain", "node non c'e'")
+    else:
+        prova("lo scambio on-chain vestito da Lightning: preso e depositato senza "
+              "recapito aspettano, col recapito si paga, poi il controllo e la "
+              "fine; il numero vero resta in `oc`",
+              [["oc1", 1, "attesa_hold_venditore", "attesa"], ["oc2", 2, "attesa_hold_venditore", "attesa"],
+               ["oc3", 3, "attivo", "paga"], ["oc4", 4, "euro_inviati", "controllo"],
+               ["oc5", 5, "rilasciato", "fine"], ["oc6", 6, "annullato", "fine"]], rOc["vesti"])
+        prova("lo scambio che salda l'ordine on-chain: quello in corsa prima di "
+              "quello sbloccato; un annullato o un ordine d'altri no",
+              [12, 14, None, None, None], rOc["di"])
+        prova("l'ordine on-chain pagato in euro: solo con lo scambio sbloccato "
+              "(in corsa o annullato no)", [42, None, None, None], rOc["pagato"])
+        c = rOc["card"]
+        prova("la card dell'ordine on-chain in euro: «Paghi 42 € con $₿aratto», "
+              "il cartellino del passo, il tocco apre i passi e non il QR; mai sats",
+              [True, True, True, True, True, []],
+              ["Paghi 42 € con " in c[0], 'class="badge dapagare">Da pagare' in c[0],
+               ">In controllo<" in c[1], ">In preparazione<" in c[2],
+               all("viaEuroSegui('oc12')" in x and "payRiapriOnchain" not in x for x in c),
+               [w for x in c for w in ("sats", "₿ Compri", "on-chain") if w in x]])
+        fo = rOc["foglio"]
+        prova("il foglio on-chain: la riga dell'oggetto, i passi coi numeri, i "
+              "dati del bonifico di chi vende e il tasto del gesto on-chain",
+              [True, True, True, True, False],
+              ["<b>Felpa</b><small>paghi 42 € con " in fo["paga"],
+               '<li class="fatto"><span class="n">✓</span><div><b>Pagamento pronto</b>' in fo["paga"]
+               and '<li class="ora"><span class="n">2</span><div><b>Mandi 42 € con bonifico istantaneo</b>' in fo["paga"],
+               "[dati:Samuele Rossi\nIT60X054]" in fo["paga"],
+               "onclick=\"eseguiGestoOnchainP2P(12, 'euro-inviati', {}, this)\"" in fo["paga"],
+               "viaEuroHoPagato" in fo["paga"]])
+        prova("...prima del recapito «Stiamo preparando il pagamento», dopo il "
+              "tasto «Stiamo controllando il pagamento»", [True, True],
+              ["<h3>Stiamo preparando il pagamento</h3>" in fo["attesa"],
+               "<h3>Stiamo controllando il pagamento</h3>" in fo["controllo"]])
+        prova("...e in nessun passo sats, garanzia, deposito, 2-di-3 ne' il nome "
+              "di chi vende i sats", [],
+              [k + ":" + w for k in fo for w in ("sats", "garanzia", "deposit", "2-di-3", "Sam ")
+               if w in fo[k]])
+    cdp = _fn_js(mini, "function cardOnchainDaPagare(o){")
+    prova("la card on-chain passa alla card in euro finche' lo scambio corre, "
+          "e la lista legge gli scambi on-chain miei", [True, True],
+          ["if (ve && ['attesa', 'paga', 'controllo'].indexOf(vePasso) >= 0) return cardEuroOnchain(o, ve, vePasso);" in cdp
+           and cdp.index("cardEuroOnchain(") < cdp.index("payRiapriOnchain"),
+           "await leggiMieiOnchainP2P().catch(() => {});" in _fn_js(mini, "async function caricaOnchainDaPagare(){")])
+    prova("la pagina dell'ordine pagato on-chain in euro dice gli euro (la "
+          "gemella di `viaEuroPagatoOrdine`)", True,
+          "? (viaEuroPagatoOrdine(o.id) || (typeof viaEuroPagatoOc === 'function' ? viaEuroPagatoOc(o) : null)) : null;"
+          in _fn_js(mini, "function openOrder(id){"))
     giu = pezzo("_onchain_psbt_giudica")
     prova("il rilascio dell'ordine pagato da «Non hai sats?» non aspetta il wallet "
           "di chi compra: senza resto, il versato in piu' va alla rete (come la "

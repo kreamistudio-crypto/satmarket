@@ -13873,6 +13873,7 @@
   .pe-ogg b{display:block;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15.5px;line-height:1.25}
   .pe-ogg small{color:var(--muted);font-weight:600;font-size:13px}
   .pe .logo-sb{color:var(--ink);font-size:18px}
+  .ord-verbo .logo-sb{color:var(--ink);font-size:15px}
   .pe-passi{list-style:none;padding:0;margin:0 0 6px}
   .pe-passi li{display:flex;gap:12px;padding:0 0 16px;position:relative}
   .pe-passi li:not(:last-child)::before{content:'';position:absolute;left:13px;top:30px;bottom:2px;width:2px;background:var(--line)}
@@ -24104,6 +24105,10 @@ async function caricaOnchainDaPagare(){
     const tutti = await onchainLeggiOrdini();
     ordiniOnchainDaPagare = tutti.filter(o => o.stato === 'attesa' && o.ruolo === 'compratore');
   } catch(e) { ordiniOnchainDaPagare = []; }
+  /* (4 dic 2026) chi paga in euro un ordine on-chain lo vede in euro: la
+     card e la pagina chiedono allo scambio che lo salda (`viaEuroOcDiOrdine`) */
+  if (typeof myViaEuroOc !== 'undefined' && myViaEuroOc && typeof leggiMieiOnchainP2P === 'function')
+    await leggiMieiOnchainP2P().catch(() => {});
 }
 /* PURA: il pagamento on-chain si vede gia' in rete? Visti almeno i sats
    da mandare (11 nov 2026, cantiere foglio-oc-visto, Andrea: «quando pago
@@ -24117,6 +24122,11 @@ function pagamentoVistoOnchain(o){
 }
 const FRASE_OC_VISTO = '⏳ Pagamento visto in rete: manca una conferma, circa dieci minuti. Lo trovi in «Ordini».';
 function cardOnchainDaPagare(o){
+  /* PAGATO IN EURO (4 dic 2026): lo salda uno scambio di $₿aratto, e la
+     card parla di euro; il tocco apre i passi, mai il QR on-chain */
+  const ve = typeof viaEuroOcDiOrdine === 'function' ? viaEuroOcDiOrdine(o.id) : null;
+  const vePasso = ve ? viaEuroPassoOc(ve) : '';
+  if (ve && ['attesa', 'paga', 'controllo'].indexOf(vePasso) >= 0) return cardEuroOnchain(o, ve, vePasso);
   const visto = pagamentoVistoOnchain(o);
   return `<div class="order" onclick="payRiapriOnchain(${Number(o.id)})">
       <div class="ord-card">
@@ -45778,7 +45788,9 @@ function openOrder(id){
   const veCaduto = (s==='creato' && o.role==='buyer' && !veOrd && typeof viaEuroCadutoDellOrdine==='function')
     ? viaEuroCadutoDellOrdine(o.id) : null;
   const pagEuro = (o.role==='buyer' && !['creato','annullato'].includes(s)
-                   && typeof viaEuroPagatoOrdine==='function') ? viaEuroPagatoOrdine(o.id) : null;
+                   && typeof viaEuroPagatoOrdine==='function')
+    /* (4 dic 2026) ...anche on-chain: lo scambio sbloccato che l'ha saldato */
+    ? (viaEuroPagatoOrdine(o.id) || (typeof viaEuroPagatoOc === 'function' ? viaEuroPagatoOc(o) : null)) : null;
   const passoDeposito = pagEuro ? {
     t: 'Hai pagato ' + esc(String(pagEuro.euro)) + ' € con ' + viaEuroLogo(),
     d: 'I soldi restano fermi finché non dici che è tutto ok',
@@ -90534,7 +90546,8 @@ function viaEuroPaginaOrdine(o, p){
   const progress = caduto ? -1 : passo === 'attesa' ? 0 : passo === 'fine' ? 2 : 1;
   /* il termine per pagare nel passo (bozza A: «Hai tempo fino a domani
      alle 10:05»), dall'archivio dello scambio; senza, la frase di prima */
-  const entro = passo === 'paga' && typeof pagaEntroP2P === 'function' ? pagaEntroP2P(p) : 0;
+  const entro = passo !== 'paga' ? 0 : Number(p.pagaEntro) > 0 ? Number(p.pagaEntro)
+    : typeof pagaEntroP2P === 'function' ? pagaEntroP2P(p) : 0;
   const fino = entro > 0 && typeof quandoDettoEuro === 'function' ? quandoDettoEuro(entro) : '';
   const steps = [
     progress > 0 ? {t: 'Pagamento pronto', d: ''}
@@ -90576,7 +90589,10 @@ function viaEuroPassoOrdine(p){
     return {orma, html: '<div class="pe-card vivo"><h3>' + esc(viaEuroDi(p, 'Manda ' + cifraEuroDetta(p.euro) + ' € a questi dati')) + '</h3>'
       + viaEuroDatiOrdine(p)
       + '<p>' + esc(viaEuroDi(p, 'Poi torna qui e tocca il tasto: se non lo tocchi, l\'acquisto salta.')) + '</p>'
-      + '<button type="button" class="btn primary" onclick="viaEuroSeguo=\'' + esc(p.id) + '\';viaEuroHoPagato()">'
+      /* (4 dic 2026) on-chain il gesto e' quello dello scambio on-chain */
+      + '<button type="button" class="btn primary" onclick="' + (p.oc
+          ? 'eseguiGestoOnchainP2P(' + Number(p.oc) + ', \'euro-inviati\', {}, this)'
+          : 'viaEuroSeguo=\'' + esc(p.id) + '\';viaEuroHoPagato()') + '">'
       + esc(viaEuroDi(p, 'Ho inviato gli euro')) + '</button>'
       + (p.stato === 'annullo_proposto'
          ? '<button type="button" class="btn ghost" onclick="viaEuroAnnulla(\'' + esc(p.id) + '\')">Annulla il pagamento</button>' : '')
@@ -90827,6 +90843,88 @@ function viaEuroPassoOc(o){
   if (o.stato === 'preso') return 'attesa';
   return 'pagina';
 }
+/* ═══ LA PAGINA IN EURO ANCHE ON-CHAIN (4 dic 2026, Andrea: «semplifica
+   anche la pagina degli ordini») ═══════════════════════════════════════
+   Chi paga in euro un ordine on-chain vedeva la card «₿ Compri on-chain ·
+   N sats» col QR del deposito, il foglio col recapito di sempre, e da
+   pagato «Hai depositato i sats… in un 2-di-3». Adesso le stesse parole
+   della pagina A di Lightning: lo scambio on-chain si veste da scambio
+   Lightning (`viaEuroOcComeLn`) e passa dagli stessi giudici e dagli
+   stessi riquadri (`viaEuroPaginaOrdine`, `viaEuroPassoOrdine`,
+   `viaEuroDatiOrdine`); cambia solo il tasto, che e' il gesto on-chain. */
+/* PURA: lo scambio on-chain come uno di Lightning, per i giudici della
+   pagina A. `oc` porta il numero vero (il tasto lo usa). */
+function viaEuroOcComeLn(r){
+  const passo = viaEuroPassoOc(r);
+  const stato = passo === 'controllo' ? 'euro_inviati'
+    : passo === 'paga' ? 'attivo'
+    : passo === 'fine' ? (r && r.stato === 'rilasciato' ? 'rilasciato' : 'annullato')
+    : passo === 'attesa' ? 'attesa_hold_venditore' : 'disputa';
+  return {id: 'oc' + Number(r && r.id), oc: Number(r && r.id) || 0, lato: 'compro', stato,
+          euro: Number(r && r.euro) || 0, fiat: (r && r.fiat) || 'EUR',
+          metodi: (r && Array.isArray(r.metodi)) ? r.metodi : [],
+          metodoScelto: (r && r.metodo) || '',
+          campiLoro: r && r.recapito ? {euro: {testo: String(r.recapito)}} : {},
+          pagaEntro: Number(r && r.paga_entro) || 0};
+}
+/* lo scambio on-chain di $₿aratto che salda l'ordine on-chain `ocId` del
+   mercatino: quello in corsa, o quello che ha sbloccato; null se nessuno */
+function viaEuroOcDiOrdine(ocId){
+  const n = Number(ocId) || 0;
+  if (!(n > 0) || typeof p2pOnchainMiei === 'undefined' || !Array.isArray(p2pOnchainMiei)) return null;
+  let fatto = null;
+  for (const r of p2pOnchainMiei) {
+    if (!r || !r.via_euro || Number(r.via_euro.ordine) !== n) continue;
+    const passo = viaEuroPassoOc(r);
+    if (passo === 'attesa' || passo === 'paga' || passo === 'controllo') return r;
+    if (r.stato === 'rilasciato') fatto = r;
+  }
+  return fatto;
+}
+/* l'ordine di sempre pagato in euro on-chain: lo scambio sbloccato, vestito
+   da Lightning, o null (la gemella di `viaEuroPagatoOrdine`) */
+function viaEuroPagatoOc(o){
+  const id = o && o.onchain && o.onchain.id;
+  const r = id ? viaEuroOcDiOrdine(id) : null;
+  return r && r.stato === 'rilasciato' ? viaEuroOcComeLn(r) : null;
+}
+function cardEuroOnchain(o, r, passo){
+  const p = viaEuroOcComeLn(r);
+  const badge = passo === 'paga' ? '<span class="badge dapagare">Da pagare</span>'
+    : '<span class="badge attesa">' + (passo === 'controllo' ? 'In controllo' : 'In preparazione') + '</span>';
+  return `<div class="order" onclick="viaEuroSegui('oc${Number(r.id)}')">
+      <div class="ord-card">
+        <span class="order-ic ord-foto">💶</span>
+        <div class="order-main">
+          <b class="ord-titolo">${esc(o.titolo)}</b>
+          <div class="ord-verbo">Paghi ${esc(String(p.euro))} € con ${viaEuroLogo()}</div>
+        </div>
+        ${badge}
+        <div class="ord-foto-data">${new Date(o.creato * 1000).toLocaleDateString('it-IT')}</div>
+      </div>
+    </div>`;
+}
+/* il foglio dello scambio on-chain: i tre passi e il riquadro della
+   pagina A. PURA sul pezzo: (scambio on-chain) -> html */
+function viaEuroFoglioOcHTML(r){
+  const p = viaEuroOcComeLn(r);
+  /* chi vende l'oggetto e come consegna qui non si sanno: il terzo passo
+     resta senza la riga piccola */
+  const vista = viaEuroPaginaOrdine({consegnaScelta: ''}, p);
+  vista.steps[2].d = '';
+  const passi = vista.steps.map((st, i) => {
+    const c = vista.progress < 0 ? 'dopo' : i < vista.progress ? 'fatto' : i === vista.progress ? 'ora' : 'dopo';
+    return '<li class="' + c + '"><span class="n">' + (c === 'fatto' ? '✓' : (i + 1)) + '</span><div><b>'
+      + st.t + '</b>' + (st.d ? '<small>' + st.d + '</small>' : '') + '</div></li>';
+  }).join('');
+  /* la riga dell'oggetto, come la pagina A: il titolo dall'ordine on-chain
+     del mercatino che lo scambio salda */
+  const ocOrd = (typeof ordiniOnchainDaPagare !== 'undefined' && Array.isArray(ordiniOnchainDaPagare)
+    && r && r.via_euro) ? ordiniOnchainDaPagare.find(x => Number(x.id) === Number(r.via_euro.ordine)) : null;
+  const ogg = ocOrd && ocOrd.titolo ? '<div class="pe-ogg"><div><b>' + esc(ocOrd.titolo) + '</b><small>paghi '
+    + esc(String(p.euro)) + ' € con ' + viaEuroLogo() + '</small></div></div>' : '';
+  return '<div class="pe">' + ogg + '<ol class="pe-passi">' + passi + '</ol>' + viaEuroPassoOrdine(p).html + '</div>';
+}
 function renderViaEuroPassoOc(){
   const box = el('viaEuroCorpo'), tit = el('viaEuroTit');
   const id = viaEuroOcId(viaEuroSeguo);
@@ -90844,23 +90942,11 @@ function renderViaEuroPassoOc(){
     if (o && passo === 'pagina') apriDettaglioOnchainP2P(o.id);
     return;
   }
-  const nome = (o && o.altro) || 'chi vende i sats';
-  if (passo === 'attesa') {
-    if (tit) tit.textContent = '';
-    box.innerHTML = '<div class="via-euro-attesa">Ordine preso</div>';
-    return;
-  }
-  if (passo === 'paga') {
-    if (tit) tit.textContent = viaEuroPasso1(o, nome);
-    box.innerHTML = riquadroRecapitoP2P(o.recapito, '', o)
-      + (typeof rigaTempoCardOcP2P === 'function' ? rigaTempoCardOcP2P(o) : '')
-      + '<div class="via-euro-sotto">' + esc(viaEuroDi(o, '2. Poi torna qui e tocca «Ho inviato gli euro»: se non lo tocchi in tempo, l\'acquisto salta e rischi di perdere gli euro che hai mandato.')) + '</div>'
-      + '<button type="button" class="btn primary" onclick="eseguiGestoOnchainP2P(' + Number(o.id) + ', \'euro-inviati\', {}, this)">'
-      + esc(viaEuroDi(o, 'Ho inviato gli euro')) + '</button>';
-    return;
-  }
-  if (tit) tit.textContent = 'Stiamo controllando il pagamento';
-  box.innerHTML = '<div class="via-euro-sotto">Puoi chiudere l\'app, ti avvisiamo noi.</div>';
+  /* (4 dic 2026) i passi e il riquadro della pagina A, come Lightning: lo
+     scambio appena preso, che non e' ancora fra i miei, e' «attesa» */
+  if (tit) tit.textContent = o ? 'Paghi ' + String(Number(o.euro) || 0) + ' €' : '';
+  box.innerHTML = o ? viaEuroFoglioOcHTML(o)
+    : '<div class="pe-card vivo"><h3>Stiamo preparando il pagamento</h3><p>Puoi chiudere l\'app: ti avvisiamo noi.</p></div>';
 }
 /* ============ CHIEDERE A CHI VENDE A CIFRA FISSA (24 nov 2026, cantiere
    chiedi-al-venditore; Andrea: «il barattolo dovrebbe chiedere prima ad un

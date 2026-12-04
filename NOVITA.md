@@ -1288,3 +1288,9 @@ frase: Chi vende sats nel P2P col wallet collegato può accendere «⚡ Blocco a
 dove: Profilo → wallet collegato → «⚡ Blocco automatico».
 leva: P2P_BLOCCO_AUTO (per ora solo i moderatori)
 pubblico: no
+
+## 2026-12-04 · sbaratto-pagina-onchain
+frase: Anche quando l'oggetto si paga on-chain, chi lo paga in euro con $₿aratto vede la pagina semplice: «Paghi 42 € con $₿aratto» nella card, poi i tre passi coi dati del bonifico. Niente QR on-chain, niente sats.
+dove: Ordini → l'ordine on-chain pagato con $₿aratto.
+leva: VIA_EURO_SOLO_ADMIN (lo Sbaratto è ancora dei moderatori)
+pubblico: no
