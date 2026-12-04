@@ -62063,6 +62063,7 @@ LEVE_NEL_LIBRO = {
     "P2P_ALTRA_RETE_ATTIVO": "altra rete",
     "P2P_RESTO_INTERVALLO": "torna nel libro con l'intervallo intero",
     "P2P_FAI_OFFERTA": "«Fai un'offerta» nel P2P",
+    "P2P_OFFERTA_ATTESA_ORE": "Dopo un «Rifiuta» di chi ha pubblicato",
     "P2P_BLOCCO_AUTO": "«⚡ Blocco automatico» della garanzia dal wallet collegato",
     "P2P_INDIRIZZI_NON_PASSANO": "Wallet of Satoshi non passa la verifica",
     "P2P_ONCHAIN_RITORNO_DA_SOLO": "Barattolo firma da solo il rimborso verso l'indirizzo di ritorno",
@@ -64283,7 +64284,10 @@ def prove_link_dentro_telegram():
            # (13 ott 2026) uno o piu' bottoni: ognuno passa dalla traduzione
            # (4 dic 2026, avvisi in privato) salvo la chat che riceve gli
            # avvisi di un account Nostr: li' la Mini App sbaglierebbe account
-           "(b[0], _link_dentro_telegram(b[1]) if dentro_telegram else b[1])\n"
+           # (4 dic 2026, offerte-p2p-quiete) un tasto del bot «cb:…» no:
+           # e' un tocco, non un link
+           "(b[0], b[1] if b[1].startswith(\"cb:\")\n"
+           "                 else _link_dentro_telegram(b[1]) if dentro_telegram else b[1])\n"
            "                for b in _bottoni_avviso(bottone)"
            in pezzo("_manda_telegram"),
            "_link_dentro_telegram(URL_PUBBLICO + '/p2p')" in pezzo("_testo_avviso_nuovi_p2p")])
@@ -205615,6 +205619,9 @@ def prove_fai_offerta():
     exec(pezzo("_link_ordine_avviso_p2p"), amb)
     i = src.index("\nP2P_OFFERTA_VITA_S = ") + 1
     blocco = src[i:src.index("\nasync def _avvisa_offerta_p2p(", i)]
+    exec(pezzo("_quando_link"), amb)
+    j = src.index("\nMESI_IT = (") + 1
+    exec(src[j:src.index(")\n", j) + 2], amb)
     exec(blocco, amb)
     prova("le misure: un'ora per rispondere, dieci minuti di riserva, dieci offerte al giorno, "
           "sei giri, premio fino a ±20 (quello del foglio Pubblica)",
@@ -205827,6 +205834,59 @@ def prove_fai_offerta():
              "rifiutata")[0][0],
            T(con, con.execute("SELECT * FROM p2p_offerte WHERE id=?", (r2["id"],)).fetchone(),
              "rifiutata")[0][1].split(" sull'")[0]])
+    # --- L'ATTESA DOPO UN NO (4 dic 2026, cantiere offerte-p2p-quiete) ---
+    A = amb["_attesa_offerta_p2p"]
+    no_subito = errore(N, con, info, ALTRO, 1, ORA + 400)
+    prova("ATTESA: 6 ore di serie, nel pannello e nel config d'esempio", [6, True, True],
+          [amb["P2P_OFFERTA_ATTESA_ORE"],
+           '"P2P_OFFERTA_ATTESA_ORE", P2P_OFFERTA_ATTESA_ORE,' in src,
+           "\nP2P_OFFERTA_ATTESA_ORE = 6\n" in open("config_esempio.py", encoding="utf-8").read()])
+    prova("ATTESA: dopo il «Rifiuta» di chi ha pubblicato la stessa persona non rifa' "
+          "un'offerta su quell'ordine, e legge da che ora (Roma)",
+          "Ti ha già detto no su quest'ordine: puoi riprovare dalle 15:05.", no_subito)
+    prova("...fino all'ultimo secondo delle 6 ore, poi si'",
+          [ORA + 310 + 6 * 3600, 0],
+          [A(con, LN, ALTRO, ORA + 310 + 6 * 3600 - 1), A(con, LN, ALTRO, ORA + 310 + 6 * 3600)])
+    con.execute("INSERT INTO p2p_offerte(ordine, maker_id, chi_id, premio, da, stato, scade, "
+                "creato, aggiornato) VALUES(?,?,?,?,?,?,?,?,?)",
+                (LN, V, 444, 5, "maker", "rifiutata", ORA, ORA, ORA))
+    con.execute("INSERT INTO p2p_offerte(ordine, maker_id, chi_id, premio, da, stato, scade, "
+                "creato, aggiornato) VALUES(?,?,?,?,?,?,?,?,?)",
+                (LN, V, 445, 5, "chi", "ritirata", ORA, ORA, ORA))
+    con.commit()
+    prova("...conta solo il no di chi ha pubblicato: il no di chi offriva a una controproposta, "
+          "e un'offerta ritirata, non fanno aspettare nessuno; su un altro ordine niente attesa",
+          [0, 0, 0], [A(con, LN, 444, ORA + 10), A(con, LN, 445, ORA + 10),
+                      A(con, "ordine-altro-zz", ALTRO, ORA + 400)])
+    prova("...dopo mezzanotte dice «domani»", "domani dalle 05:00",
+          amb["_dalle_offerta_p2p"](ORA + 20 * 3600, ORA))
+    leva = []
+    for v in (0, "storta", None):
+        amb["P2P_OFFERTA_ATTESA_ORE"] = v
+        leva.append(A(con, LN, ALTRO, ORA + 400))
+    amb["P2P_OFFERTA_ATTESA_ORE"] = 6
+    prova("...a leva 0 (o storta) nessuna attesa", [0, 0, 0], leva)
+    a_rotta = pezzo("_attesa_offerta_p2p").replace("AND stato='rifiutata' AND da='chi'",
+                                                   "AND stato='rifiutata'", 1)
+    amb_r = dict(amb)
+    exec(a_rotta, amb_r)
+    prova("controprova: senza «da='chi'» anche il no di chi offriva lo farebbe aspettare", True,
+          a_rotta != pezzo("_attesa_offerta_p2p") and amb_r["_attesa_offerta_p2p"](con, LN, 444, ORA + 10) > 0)
+    import shutil as _sh
+    copia = os.path.join(cartella, "copia.db")
+    con.commit()
+    _sh.copyfile(percorso, copia)
+    cc = sqlite3.connect(copia)
+    cc.row_factory = sqlite3.Row
+    n_rotta = pezzo("_nuova_offerta_p2p").replace("    if fino:\n", "    if False:\n", 1)
+    amb_r = dict(amb)
+    exec(n_rotta, amb_r)
+    prova("controprova: senza il cancello dell'attesa l'offerta subito dopo il no passa", True,
+          n_rotta != pezzo("_nuova_offerta_p2p")
+          and errore(amb_r["_nuova_offerta_p2p"], cc, info, ALTRO, 1, ORA + 400) == "")
+    cc.close()
+    # la macchina di sempre, qui sotto, rifa' offerte dopo un no: senza attesa
+    amb["P2P_OFFERTA_ATTESA_ORE"] = 0
     r3 = N(con, info, ALTRO, 1, ORA + 400)
     prova("una proposta senza risposta per un'ora e' scaduta, e non si accetta piu'",
           ["aperta", "scaduta", "Quest'offerta è scaduta"],
@@ -206268,6 +206328,138 @@ async function giro(stato, fstato, presa, ruba){
            'id="p2pOffertaSheet"' in mini and "💰 Offri" in mini,
            "el('p2pOffertaSheet')?.classList.remove('open');" in pezzo_js(mini, "function closeSheet(", "\n}\n"),
            "if (v.offerta === true) p2pPrendibili[id].offerta = true;" in mini])
+    _offerte_quiete(src, mini)
+
+
+def _offerte_quiete(src, mini):
+    """«🔕 NON AVVISARMI DELLE OFFERTE» (4 dic 2026, cantiere offerte-p2p-
+    quiete; Andrea: «se un venditore riceve troppe offerte... non può
+    essere fastidioso per lui?»). Il giudice degli avvisi delle offerte,
+    il messaggio dell'offerta nuova che tace (o porta il tasto), gli altri
+    che tacciono con gli avvisi P2P spenti; il tasto del bot che resta
+    solo nella chat del bot; il tocco che spegne; la riga del Profilo."""
+    import sqlite3, asyncio as _aio
+    V, C, ZITTO, SPENTO = 222, 111, 333, 444
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, "
+                "avvisi_p2p INTEGER DEFAULT 1, avvisi_offerte_p2p INTEGER DEFAULT 1)")
+    con.executemany("INSERT INTO utenti(tg_id, avvisi_p2p, avvisi_offerte_p2p) VALUES(?,?,?)",
+                    [(V, 1, 1), (ZITTO, 1, 0), (SPENTO, 0, 1)])
+    con.commit()
+    amb = {"sqlite3": sqlite3}
+    exec(pezzo("_avvisi_p2p_accesi"), amb)
+    exec(pezzo("_avvisi_offerte_p2p_accesi"), amb)
+    J = amb["_avvisi_offerte_p2p_accesi"]
+    vuoto = sqlite3.connect(":memory:")
+    vuoto.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, avvisi_p2p INTEGER)")
+    prova("QUIETE, il giudice: acceso di serie (anche senza riga o senza colonna), spento col "
+          "suo interruttore, spento con gli avvisi P2P spenti",
+          [True, True, False, False, True],
+          [J(con, V), J(con, 999), J(con, ZITTO), J(con, SPENTO), J(vuoto, V)])
+    i = src.index("\nP2P_OFFERTA_TASTO_MUTO = ") + 1
+    exec(src[i:src.index("\n", i)], amb)
+    mandati = []
+
+    async def notifica(tg, testo, bottone=None):
+        mandati.append((tg, bottone))
+        return "ok"
+
+    def testi(c, riga, ev):
+        return [(riga["dest"], f"testo {ev}", ("💰 Rispondi all'offerta", "https://x/o"))]
+    amb.update(notifica=notifica, _testi_offerta_p2p=testi, int=int, print=lambda *a, **k: None)
+    av = "async " + pezzo("_avvisa_offerta_p2p")
+    exec(av, amb)
+
+    def giro(f, dest, ev):
+        mandati.clear()
+        _aio.run(f(con, {"id": 1, "dest": dest}, [ev]))
+        return list(mandati)
+    F = amb["_avvisa_offerta_p2p"]
+    prova("QUIETE, l'offerta nuova: a chi la vuole col tasto «🔕 Non avvisarmi delle offerte» "
+          "sotto quello per rispondere; a chi l'ha zittita, o ha spento gli avvisi P2P, niente",
+          [[(V, [("💰 Rispondi all'offerta", "https://x/o"),
+                 ("🔕 Non avvisarmi delle offerte", "cb:op2p:muto")])], [], []],
+          [giro(F, V, "nuova"), giro(F, ZITTO, "nuova"), giro(F, SPENTO, "nuova")])
+    prova("...la trattativa gia' iniziata parla anche a chi ha zittito le offerte nuove "
+          "(senza tasto), e tace con gli avvisi P2P spenti",
+          [[(ZITTO, ("💰 Rispondi all'offerta", "https://x/o"))], []],
+          [giro(F, ZITTO, "contro"), giro(F, SPENTO, "rifatta")])
+    amb_r = dict(amb)
+    exec(av.replace("if not _avvisi_offerte_p2p_accesi(con, tg):", "if False:", 1), amb_r)
+    prova("controprova: senza il giudice l'offerta nuova arriva anche a chi l'ha zittita", True,
+          bool(giro(amb_r["_avvisa_offerta_p2p"], ZITTO, "nuova")))
+    # --- il tasto del bot: solo nella chat del bot di quell'account ---
+    exec(pezzo("_senza_tasti_bot"), amb)
+    S = amb["_senza_tasti_bot"]
+    TB = ("🔕 Non avvisarmi delle offerte", "cb:op2p:muto")
+    LK = ("💰 Rispondi all'offerta", "https://x/o")
+    prova("QUIETE, «cb:…»: fuori dal ramo Telegram il tasto del bot si toglie, il link resta, "
+          "una forma sola resta com'era, niente resta niente",
+          [[LK], None, LK, None, None],
+          [S([LK, TB]), S([TB]), S(LK), S(TB), S(None)])
+    nt = pezzo("notifica").split('"""', 2)[2]
+    mt = pezzo("_manda_telegram").split('"""', 2)[2]
+    prova("...la notifica lo toglie a DM, telefono, avviso in app e avvisi privati, e lo passa "
+          "solo al ramo Telegram; li' diventa `callback_data`, e nella chat degli avvisi "
+          "privati (dentro_telegram spento) non c'e'",
+          [True, True, True, True],
+          ["bottone_tg = bottone\n    try:\n        bottone = _senza_tasti_bot(bottone)" in nt
+           and nt.index("bottone = _senza_tasti_bot(") < nt.index("_avviso_in_app_sottofondo"),
+           "*([bottone_tg] if bottone_tg else [])" in nt and nt.count("bottone_tg") == 3,
+           '{"text": b[0], "callback_data": b[1][3:]} if b[1].startswith("cb:")' in mt,
+           'if dentro_telegram or not b[1].startswith("cb:")' in mt])
+    # --- il tocco sul tasto ---
+    cb = "async " + pezzo("callback_offerte_p2p")
+    chiamate = []
+
+    async def bot_api(metodo, dati):
+        chiamate.append((metodo, dati))
+    class _Aperta:
+        """la connessione del banco: il tocco la chiude, il banco no"""
+        def __init__(self, c):
+            self.c = c
+
+        def __getattr__(self, k):
+            return getattr(self.c, k)
+
+        def close(self):
+            pass
+    amb.update(bot_api=bot_api, db=lambda: _Aperta(con),
+               TESTO_OFFERTE_P2P_ZITTITE="ZITTE")
+    exec(cb, amb)
+    con.execute("UPDATE utenti SET avvisi_offerte_p2p=1 WHERE tg_id=?", (V,))
+    con.commit()
+    msg = {"chat": {"id": V}, "message_id": 7, "reply_markup": {"inline_keyboard": [
+        [{"text": "💰 Rispondi all'offerta", "url": "https://x/o"}],
+        [{"text": "🔕 Non avvisarmi delle offerte", "callback_data": "op2p:muto"}]]}}
+    _aio.run(amb["callback_offerte_p2p"]({"from": {"id": V}, "message": msg}, "altro"))
+    prima = J(con, V)
+    _aio.run(amb["callback_offerte_p2p"]({"from": {"id": V}, "message": msg}, "muto"))
+    prova("QUIETE, il tocco: spegne le offerte di chi tocca (un dato storto no), toglie il "
+          "tasto dal messaggio e lo dice col testo approvato",
+          [True, False, [[{"text": "💰 Rispondi all'offerta", "url": "https://x/o"}]], "ZITTE"],
+          [prima, J(con, V), chiamate[0][1]["reply_markup"]["inline_keyboard"],
+           chiamate[1][1]["text"]])
+    prova("...e nel bot il prefisso «op2p» porta qui, il testo e' quello del piano",
+          [True, True],
+          ['if azione == "op2p":\n        # «🔕 Non avvisarmi delle offerte» sotto una nuova '
+           'offerta P2P\n        return await callback_offerte_p2p(cb, token)' in src,
+           "🔕 Fatto: non ti avviso più delle offerte nuove. Le trovi sempre nella \"\n"
+           "    \"pagina dell'ordine. Le riaccendi dal Profilo, in Avvisi." in src])
+    # --- il Profilo ---
+    riga = pezzo_js(mini, "const rigaAvvisiOfferteP2P = ", "\n  </div>`;\n")
+    prova("QUIETE, il Profilo: la riga «💰 Offerte sui tuoi ordini P2P» sta sotto «⚡ Avvisi "
+          "sugli scambi P2P», solo con quelli accesi e a chi «Fai un'offerta» ce l'ha; lo stato "
+          "viene da /api/me e la rotta lo salva",
+          [True, True, True, True, True],
+          ["(!myAvvisiP2P || !myP2POfferta) ? ''" in riga
+           and "Un messaggio quando qualcuno propone un premio diverso." in riga,
+           "${myAvvisiP2P ? 'Attivi' : 'Spenti'}</button>\n  </div>${rigaAvvisiOfferteP2P()}`;" in mini,
+           "myAvvisiOfferteP2P = me.avvisi_offerte_p2p === undefined" in mini,
+           '@app.post("/api/me/avvisi-offerte-p2p")' in src
+           and 'con.execute("UPDATE utenti SET avvisi_offerte_p2p=? WHERE tg_id=?",' in src,
+           '"avvisi_offerte_p2p INTEGER DEFAULT 1",' in src])
 
 
 def prove_estensione_barattozon():

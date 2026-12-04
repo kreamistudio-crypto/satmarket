@@ -54138,7 +54138,44 @@ const rigaAvvisiP2P = () => (!p2pLeve || !p2pLeve.attivo) ? '' : `
       aria-pressed="${myAvvisiP2P ? 'true' : 'false'}"
       style="flex:none;font:inherit;font-size:12.5px;font-weight:800;border:1px solid ${myAvvisiP2P?'var(--sats)':'var(--line)'};background:${myAvvisiP2P?'var(--sats)':'transparent'};color:${myAvvisiP2P?'#fff':'var(--muted)'};border-radius:99px;padding:6px 14px;cursor:pointer">
       ${myAvvisiP2P ? 'Attivi' : 'Spenti'}</button>
+  </div>${rigaAvvisiOfferteP2P()}`;
+
+/* «💰 OFFERTE SUI TUOI ORDINI P2P» (4 dic 2026, cantiere offerte-p2p-
+   quiete; testi approvati da Andrea col piano). Il messaggio del bot per
+   un'offerta NUOVA sui propri ordini: spento, le offerte arrivano lo
+   stesso e si vedono nell'ordine. Sta SOTTO «⚡ Avvisi sugli scambi P2P»
+   e compare solo con quello acceso (spento quello, tace anche questo) e
+   a chi «Fai un'offerta» ce l'ha. Lo stato viene dal server (/api/me,
+   `avvisi_offerte_p2p`); lo spegne anche il tasto «🔕» del bot. */
+let myAvvisiOfferteP2P = true;
+const rigaAvvisiOfferteP2P = () => (!myAvvisiP2P || !myP2POfferta) ? '' : `
+  <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+    <div style="min-width:0;flex:1">
+      <div style="font-size:12.5px;font-weight:800">💰 Offerte sui tuoi ordini P2P</div>
+      <div style="font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">
+        Un messaggio quando qualcuno propone un premio diverso.</div>
+    </div>
+    <button onclick="setAvvisiOfferteP2P(${myAvvisiOfferteP2P ? 'false' : 'true'})"
+      aria-pressed="${myAvvisiOfferteP2P ? 'true' : 'false'}"
+      style="flex:none;font:inherit;font-size:12.5px;font-weight:800;border:1px solid ${myAvvisiOfferteP2P?'var(--sats)':'var(--line)'};background:${myAvvisiOfferteP2P?'var(--sats)':'transparent'};color:${myAvvisiOfferteP2P?'#fff':'var(--muted)'};border-radius:99px;padding:6px 14px;cursor:pointer">
+      ${myAvvisiOfferteP2P ? 'Attivi' : 'Spenti'}</button>
   </div>`;
+
+async function setAvvisiOfferteP2P(attivi){
+  haptic();
+  if (DEMO) { toast('In demo non ci sono avvisi veri 🙂'); return; }
+  try {
+    const r = await fetch(`${API_BASE}/me/avvisi-offerte-p2p`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
+       body: JSON.stringify({attivi})});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return; }
+    myAvvisiOfferteP2P = !!d.attivi;
+  } catch(e) { toast('Rete assente: riprova'); return; }
+  renderAvvisi();
+  toast(myAvvisiOfferteP2P ? '💰 Avvisi delle offerte attivi'
+                           : '🔕 Offerte nuove: non ti scriviamo più');
+}
 
 async function setAvvisiP2P(attivi){
   haptic();
@@ -134754,6 +134791,8 @@ async function avvia(){
     myOfferteNegoziLista = Array.isArray(me.offerte_negozi_lista) ? me.offerte_negozi_lista : [];
     /* un server di ieri non manda la chiave: vale «accesi», il default */
     myAvvisiP2P = me.avvisi_p2p === undefined ? true : !!me.avvisi_p2p;
+    myAvvisiOfferteP2P = me.avvisi_offerte_p2p === undefined || me.avvisi_offerte_p2p === null
+      ? true : !!me.avvisi_offerte_p2p;
     /* gli avvisi dei nuovi ordini (9 ott 2026): dal giudice del server;
        la chiave assente (un server di ieri) vale SPENTO, lo spento di serie */
     myAvvisiNuoviP2P = normalizzaAvvisiNuoviP2P(me.avvisi_nuovi_p2p);

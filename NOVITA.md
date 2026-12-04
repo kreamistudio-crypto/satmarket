@@ -1402,3 +1402,9 @@ frase: In «Da scoprire» arriva Bitvero, formazione Bitcoin e self-custody col 
 dove: Esplora → «Da scoprire» → la card del SeedSigner (dopo che Andrea pubblica la pagina).
 leva: nessuna
 pubblico: no
+
+## 2026-12-04 · offerte-p2p-quiete
+frase: Ricevi troppe offerte sui tuoi ordini P2P? Sotto il messaggio del bot c'è «🔕 Non avvisarmi delle offerte», e nel Profilo, in Avvisi, la riga «💰 Offerte sui tuoi ordini P2P»: le offerte arrivano lo stesso e le vedi nell'ordine, ma il bot non ti scrive più. E dopo un tuo «Rifiuta», la stessa persona aspetta 6 ore prima di rifarti un'offerta su quell'ordine.
+dove: il messaggio del bot «💰 Nuova offerta sul tuo ordine P2P»; Profilo → 🔔 Avvisi → «💰 Offerte sui tuoi ordini P2P».
+leva: P2P_OFFERTA_ATTESA_ORE
+pubblico: sì

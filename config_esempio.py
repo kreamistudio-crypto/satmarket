@@ -289,6 +289,10 @@ P2P_FAI_OFFERTA = True
 # solo sugli ordini di un moderatore, per la prova in produzione. Si apre a
 # tutti con False.
 P2P_FAI_OFFERTA_SOLO_ADMIN = True
+# ...e l'attesa dopo un no (4 dic 2026, cantiere offerte-p2p-quiete): quando
+# chi ha pubblicato tocca «Rifiuta», la stessa persona non rifa' un'offerta
+# su quell'ordine per queste ore (sugli altri si'). Accesa di serie; 0 = spenta.
+P2P_OFFERTA_ATTESA_ORE = 6
 # «⚡ Blocco automatico» (4 dic 2026, priorita' di $₿aratto): chi vende col
 # wallet collegato (NWC) lo accende nel Profilo, e quando gli prendono un
 # ordine la garanzia parte da sola dal wallet, fino al tetto in euro. Il

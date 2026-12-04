@@ -12080,6 +12080,15 @@ def init_db():
                     # canale dice DOVE arrivano gli avvisi del mercatino,
                     # questo dice SE arrivano quelli del P2P.
                     "avvisi_p2p INTEGER DEFAULT 1",
+                    # «💰 OFFERTE SUI TUOI ORDINI P2P» (4 dic 2026, cantiere
+                    # offerte-p2p-quiete): 1 = accesi, di serie. Spento,
+                    # chi ha pubblicato non riceve piu' il messaggio del
+                    # bot per un'offerta NUOVA (le offerte arrivano lo
+                    # stesso e si vedono nell'ordine); la trattativa gia'
+                    # iniziata continua a parlare. Sta SOTTO `avvisi_p2p`:
+                    # spento quello, tace anche questo. Giudice unico:
+                    # `_avvisi_offerte_p2p_accesi`.
+                    "avvisi_offerte_p2p INTEGER DEFAULT 1",
                     # «FATTI RICONOSCERE NEGLI SCAMBI» (17 set 2026,
                     # decisione di Andrea): 0 = SPENTO, e lo zero e'
                     # il punto. Vale per chi entra da NOSTR, la cui
@@ -26111,6 +26120,22 @@ def _bottoni_avviso(bottone) -> list:
             if isinstance(b, (tuple, list)) and len(b) == 2 and b[0] and b[1]]
 
 
+def _senza_tasti_bot(bottone):
+    """PURA: il `bottone` di un avviso senza i tasti del bot («cb:…»), per
+    le strade che non sono la chat del bot di quell'account. Stessa forma
+    di prima quando non c'e' niente da togliere; None se non resta niente."""
+    if not bottone:
+        return bottone
+    if isinstance(bottone, list):
+        resto = [b for b in bottone if not (isinstance(b, (tuple, list)) and len(b) == 2
+                                            and str(b[1]).startswith("cb:"))]
+        return resto or None
+    if isinstance(bottone, (tuple, list)) and len(bottone) == 2 \
+            and str(bottone[1]).startswith("cb:"):
+        return None
+    return bottone
+
+
 async def _manda_telegram(tg_id: int, testo: str, bottone: tuple = None,
                           dentro_telegram: bool = True):
     """Il ramo Telegram di notifica(): il messaggio via bot (l'utente
@@ -26178,8 +26203,12 @@ async def _manda_telegram(tg_id: int, testo: str, bottone: tuple = None,
     # che riceve gli avvisi di un account NOSTR: la Mini App la aprirebbe
     # col Telegram di chi legge, cioe' con l'account sbagliato. Li' il
     # bottone resta l'indirizzo del sito, come nel DM.
-    bottoni = ([(b[0], _link_dentro_telegram(b[1]) if dentro_telegram else b[1])
-                for b in _bottoni_avviso(bottone)]
+    # (4 dic 2026) un tasto «cb:…» e' un tocco al bot, non un link: resta
+    # com'e', e solo nella chat del bot dell'account (`dentro_telegram`)
+    bottoni = ([(b[0], b[1] if b[1].startswith("cb:")
+                 else _link_dentro_telegram(b[1]) if dentro_telegram else b[1])
+                for b in _bottoni_avviso(bottone)
+                if dentro_telegram or not b[1].startswith("cb:")]
                if bottone else [])
     if MODALITA_COLLAUDO:
         print(f"📨 [notifica simulata per utente {tg_id}] {testo}"
@@ -26189,7 +26218,8 @@ async def _manda_telegram(tg_id: int, testo: str, bottone: tuple = None,
     dati = {"chat_id": tg_id, "text": testo, "parse_mode": "HTML"}
     if bottoni:
         dati["reply_markup"] = {"inline_keyboard": [
-            [{"text": b[0], "url": b[1]}] for b in bottoni]}
+            [{"text": b[0], "callback_data": b[1][3:]} if b[1].startswith("cb:")
+             else {"text": b[0], "url": b[1]}] for b in bottoni]}
     # IL CODICE DI TRACCIAMENTO CLICCABILE (25 set 2026): un link a
     # @trackbot si porterebbe dietro la scheda d'anteprima del bot
     # sotto l'avviso. Il link e' il codice stesso, e basta lui: la
@@ -26819,6 +26849,17 @@ async def notifica(tg_id: int, testo: str, bottone: tuple = None):
     andrebbe a Telegram con un id che non e' di nessuno."""
     if 2 ** 52 <= int(tg_id or 0) < 2 ** 53:
         return ""
+    # I TASTI DEL BOT (4 dic 2026, cantiere offerte-p2p-quiete): un
+    # bottone con l'indirizzo «cb:…» e' un tocco al bot (`callback_data`),
+    # non un link, e ha senso SOLO nella chat del bot di quell'account.
+    # Il DM Nostr, il telefono, l'avviso in app e la chat degli avvisi
+    # privati lo perdono qui, una volta per tutti; resta al ramo Telegram.
+    # Il `try` e' per le prove che montano questa funzione da sola.
+    bottone_tg = bottone
+    try:
+        bottone = _senza_tasti_bot(bottone)
+    except NameError:
+        pass
     riga = None
     try:
         con = db()
@@ -26907,7 +26948,8 @@ async def notifica(tg_id: int, testo: str, bottone: tuple = None):
         # delle tre possa alzare. Chi vuole sapere com'e' andata non ha
         # un valore di ritorno da guardare: ha il journal.
         try:
-            esito.append(await _manda_telegram(tg_id, testo, *([bottone] if bottone else []))
+            esito.append(await _manda_telegram(tg_id, testo,
+                                               *([bottone_tg] if bottone_tg else []))
                          or "telegram: esito non detto")
         except Exception as e:
             esito.append(f"telegram NON consegnato ({type(e).__name__}: {e})")
@@ -31011,6 +31053,9 @@ async def gestisci_callback(cb: dict):
     if azione == "estr":
         # «🔕 Non avvisarmi più» sotto le soglie di un'estrazione
         return await callback_estrazione(cb, token)
+    if azione == "op2p":
+        # «🔕 Non avvisarmi delle offerte» sotto una nuova offerta P2P
+        return await callback_offerte_p2p(cb, token)
     if azione == "sb":
         # «✅ Accetto» / «No grazie» sotto la proposta dello sconto Sbaratto
         return await callback_sbaratto(cb, token)
@@ -47054,6 +47099,14 @@ def _leve_stato():
                          "moderatore: per gli altri è come spento",
                   spento="offre chiunque, su ogni ordine dei nostri a prezzo "
                          "di mercato (se la leva è accesa)"),
+            # L'ATTESA DOPO UN NO (4 dic 2026, offerte-p2p-quiete)
+            _leva("«Fai un'offerta»: ore di attesa dopo un no",
+                  "P2P_OFFERTA_ATTESA_ORE", P2P_OFFERTA_ATTESA_ORE,
+                  acceso="dopo un «Rifiuta» di chi ha pubblicato, la stessa "
+                         "persona non rifà un'offerta su quell'ordine per "
+                         "queste ore (sugli altri sì)",
+                  spento="nessuna attesa: dopo un no si può offrire di nuovo "
+                         "subito (fino alle 10 offerte del giorno)"),
             # IL RITORNO DA SOLO (20 nov 2026, ritorno-da-solo-oc)
             _leva("Sats on-chain indietro da soli a tempo finito",
                   "P2P_ONCHAIN_RITORNO_DA_SOLO", P2P_ONCHAIN_RITORNO_DA_SOLO,
@@ -71013,6 +71066,27 @@ async def scegli_avvisi_p2p(req: Request, x_tg_init_data: str = Header(""),
     return {"ok": True, "attivi": bool(attivi)}
 
 
+@app.post("/api/me/avvisi-offerte-p2p")
+async def scegli_avvisi_offerte_p2p(req: Request, x_tg_init_data: str = Header(""),
+                                    barattolo_sessione: str = Cookie("")):
+    """«💰 Offerte sui tuoi ordini P2P» (4 dic 2026, cantiere
+    offerte-p2p-quiete): il messaggio del bot per un'offerta NUOVA sui
+    propri ordini. Un si' o un no, accesi di serie, come gli avvisi P2P
+    che gli stanno sopra (`_avvisi_offerte_p2p_accesi`). La stessa
+    colonna la spegne il tasto «🔕 Non avvisarmi delle offerte» del bot."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    attivi = 1 if d.get("attivi") else 0
+    con = db()
+    try:
+        con.execute("UPDATE utenti SET avvisi_offerte_p2p=? WHERE tg_id=?",
+                    (attivi, user["id"]))
+        con.commit()
+    finally:
+        con.close()
+    return {"ok": True, "attivi": bool(attivi)}
+
+
 @app.post("/api/me/avvisi-nuovi-p2p")
 async def scegli_avvisi_nuovi_p2p(req: Request, x_tg_init_data: str = Header(""),
                                   barattolo_sessione: str = Cookie("")):
@@ -81149,6 +81223,20 @@ P2P_OFFERTA_GIRI_MAX = 6        # proposte e controproposte sulla stessa offerta
 P2P_OFFERTA_PREMIO_MAX = 20     # ±, il cursore del foglio Pubblica (`P2P_PREMIO_MAX`)
 # gli stati di un'offerta che chiedono ancora qualcosa a qualcuno
 P2P_OFFERTA_VIVE = ("aperta", "accettata", "in_corso")
+# L'ATTESA DOPO UN NO (4 dic 2026, cantiere offerte-p2p-quiete; Andrea:
+# «se un venditore nel peer-to-peer riceve troppe offerte... non può
+# essere fastidioso per lui?», e sul piano: 6 ore, accesa per tutti).
+# Quando chi ha pubblicato tocca «Rifiuta», la STESSA persona non rifa'
+# un'offerta su QUELL'ordine per queste ore; sugli altri ordini si'.
+# Prima bastava che la proposta fosse chiusa: un no, e un'offerta nuova
+# un secondo dopo, fino alle dieci del giorno. Conta solo il no di chi ha
+# pubblicato (la riga `rifiutata` con l'ultima cifra scritta da chi
+# offriva), mai quello di chi offriva a una controproposta. Si cambia
+# anche dal pannello; 0 = spenta.
+try:
+    from config import P2P_OFFERTA_ATTESA_ORE
+except ImportError:
+    P2P_OFFERTA_ATTESA_ORE = 6
 
 
 def p2p_fai_offerta_per(tg_id) -> bool:
@@ -81528,6 +81616,60 @@ def _testi_offerta_p2p(con, r, evento: str) -> list:
     return [f for f in fuori if f[0]]
 
 
+def _ore_attesa_offerta_p2p() -> int:
+    """Le ore della leva, lette vive (il pannello la cambia al volo); una
+    riga storta vale 0, cioe' niente attesa: meglio un no in meno che
+    un'offerta chiusa per sbaglio."""
+    try:
+        return max(0, int(P2P_OFFERTA_ATTESA_ORE or 0))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _attesa_offerta_p2p(con, ordine, io, adesso: int) -> int:
+    """L'ATTESA DOPO UN NO: fino a quando (epoch) `io` non puo' rifare
+    un'offerta su `ordine`, o 0. Conta il no PIU' RECENTE di chi ha
+    pubblicato: la riga `rifiutata` in cui l'ultima cifra l'aveva
+    scritta chi offriva (`da='chi'`), quindi l'ha rifiutata l'altro."""
+    ore = _ore_attesa_offerta_p2p()
+    if not ore:
+        return 0
+    r = con.execute(
+        "SELECT MAX(aggiornato) FROM p2p_offerte WHERE ordine=? AND chi_id=? "
+        "AND stato='rifiutata' AND da='chi'", (str(ordine), int(io))).fetchone()
+    fino = int(r[0] or 0) + ore * 3600 if r and r[0] else 0
+    return fino if fino > int(adesso) else 0
+
+
+def _dalle_offerta_p2p(fino: int, adesso: int) -> str:
+    """«dalle 23:40», o «domani dalle 01:40» se e' gia' l'altro giorno,
+    nell'ora di Roma come il resto degli avvisi."""
+    giorno, ora = _quando_link(fino)
+    oggi, _ = _quando_link(adesso)
+    return f"dalle {ora}" if giorno == oggi else f"domani dalle {ora}"
+
+
+def _avvisi_offerte_p2p_accesi(con, tg_id: int) -> bool:
+    """«💰 Offerte sui tuoi ordini P2P» (4 dic 2026): il messaggio del bot
+    per un'offerta NUOVA. Sta sotto l'interruttore grande degli avvisi P2P
+    (`_avvisi_p2p_accesi`): spento quello, tace anche questo. Chi non ha la
+    riga, o un database senza la colonna (i banchi), vale come acceso."""
+    if not _avvisi_p2p_accesi(con, tg_id):
+        return False
+    try:
+        r = con.execute("SELECT avvisi_offerte_p2p FROM utenti WHERE tg_id=?",
+                        (int(tg_id),)).fetchone()
+    except sqlite3.OperationalError:
+        return True
+    if not r or r[0] is None:
+        return True
+    return bool(int(r[0]))
+
+
+# il tasto del bot sotto «Nuova offerta»: un tocco, e le offerte nuove tacciono
+P2P_OFFERTA_TASTO_MUTO = ("🔕 Non avvisarmi delle offerte", "cb:op2p:muto")
+
+
 def _nuova_offerta_p2p(con, info: dict, io: int, premio: int, adesso: int) -> dict:
     """Scrive un'offerta nuova di `io` su un ordine gia' giudicato
     offribile (`info`). ValueError col perche' se ne ha gia' una viva
@@ -81540,6 +81682,10 @@ def _nuova_offerta_p2p(con, info: dict, io: int, premio: int, adesso: int) -> di
         "('aperta','accettata','in_corso')", (info["ordine"], int(io))).fetchall()
     if any(_stato_offerta_p2p(v, adesso) in P2P_OFFERTA_VIVE for v in vive):
         raise ValueError("Hai già un'offerta aperta su quest'ordine: aspetta la risposta")
+    fino = _attesa_offerta_p2p(con, info["ordine"], io, adesso)
+    if fino:
+        raise ValueError("Ti ha già detto no su quest'ordine: puoi riprovare "
+                         + _dalle_offerta_p2p(fino, adesso) + ".")
     n = con.execute("SELECT COUNT(*) FROM p2p_offerte WHERE chi_id=? AND creato > ?",
                     (int(io), int(adesso) - 86400)).fetchone()[0]
     if n >= P2P_OFFERTA_AL_GIORNO:
@@ -81742,6 +81888,21 @@ async def _avvisa_offerta_p2p(con, riga, eventi) -> None:
     non alza mai."""
     for ev in eventi or []:
         for tg, testo, bottone in _testi_offerta_p2p(con, riga, ev):
+            # (4 dic 2026, cantiere offerte-p2p-quiete) chi ha spento gli
+            # avvisi P2P non riceve niente dell'offerta, come di ogni altro
+            # passo dello scambio; l'offerta NUOVA tace anche con
+            # «💰 Offerte sui tuoi ordini P2P» spento, e porta il tasto
+            # per spegnerlo (solo su Telegram: `notifica` lo toglie altrove)
+            if ev == "nuova":
+                if not _avvisi_offerte_p2p_accesi(con, tg):
+                    print(f"💰 Offerta P2P {int(riga['id'])} «{ev}» a {tg}: "
+                          "zittita da chi ha pubblicato", flush=True)
+                    continue
+                bottone = [b for b in (bottone, P2P_OFFERTA_TASTO_MUTO) if b]
+            elif not _avvisi_p2p_accesi(con, tg):
+                print(f"💰 Offerta P2P {int(riga['id'])} «{ev}» a {tg}: "
+                      "avvisi P2P spenti", flush=True)
+                continue
             esito = await notifica(tg, testo, bottone)
             print(f"💰 Offerta P2P {int(riga['id'])} «{ev}» a {tg}: {esito}", flush=True)
 
@@ -123404,6 +123565,43 @@ async def _avvisa_soglie_estrazioni():
             # strada (il DM), senza il tasto che solo Telegram sa fare
             await notifica(r["venditore_id"], testo,
                            ("🎁 Apri l'annuncio", apri))
+
+
+async def callback_offerte_p2p(cb: dict, dati: str):
+    """«🔕 Non avvisarmi delle offerte» sotto «💰 Nuova offerta sul tuo
+    ordine P2P» (4 dic 2026, cantiere offerte-p2p-quiete): `op2p:muto`.
+    Spegne «💰 Offerte sui tuoi ordini P2P» di CHI TOCCA (il tasto sta
+    solo nella chat del bot del suo account), toglie il tasto dal
+    messaggio e lo dice. Si riaccende dal Profilo, in Avvisi."""
+    chi = (cb.get("from") or {}).get("id") or 0
+    if dati != "muto" or not chi:
+        return
+    con = db()
+    try:
+        con.execute("UPDATE utenti SET avvisi_offerte_p2p=0 WHERE tg_id=?",
+                    (int(chi),))
+        con.commit()
+    finally:
+        con.close()
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+    if not chat:
+        return
+    tasti = [riga for riga in ((msg.get("reply_markup") or {})
+                               .get("inline_keyboard") or [])
+             if not any(str(b.get("callback_data", "")).startswith("op2p:")
+                        for b in riga)]
+    await bot_api("editMessageReplyMarkup", {
+        "chat_id": chat, "message_id": msg.get("message_id"),
+        "reply_markup": {"inline_keyboard": tasti}})
+    await bot_api("sendMessage", {
+        "chat_id": chat, "text": TESTO_OFFERTE_P2P_ZITTITE})
+
+
+# il testo approvato da Andrea col piano (4 dic 2026)
+TESTO_OFFERTE_P2P_ZITTITE = (
+    "🔕 Fatto: non ti avviso più delle offerte nuove. Le trovi sempre nella "
+    "pagina dell'ordine. Le riaccendi dal Profilo, in Avvisi.")
 
 
 async def callback_estrazione(cb: dict, dati: str):

@@ -34529,6 +34529,22 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `chiediConferma`, il foglio `#p2pOffertaSheet` (le pillole e la riga
   «Su 100 € dai sats per…» di `rigaEffettoOffertaP2P`), `rifaiPerOffertaP2P`
   (righe «offerta …» nella diagnosi). Prove: `prove_fai_offerta`.
+  LA QUIETE (4 dic 2026, cantiere `offerte-p2p-quiete`): L'ATTESA DOPO UN
+  NO, `_attesa_offerta_p2p` dentro `_nuova_offerta_p2p` (il no piu'
+  recente di chi ha pubblicato: riga `rifiutata` con `da='chi'`; leva
+  `P2P_OFFERTA_ATTESA_ORE`, 6, 0 = spenta, l'ora detta da
+  `_dalle_offerta_p2p`). GLI AVVISI: `_avvisa_offerta_p2p` chiede
+  `_avvisi_p2p_accesi` per ogni messaggio e, per l'offerta NUOVA,
+  `_avvisi_offerte_p2p_accesi` (colonna `utenti.avvisi_offerte_p2p`, 1
+  di serie, sotto `avvisi_p2p`); l'offerta nuova porta il tasto
+  `P2P_OFFERTA_TASTO_MUTO`. I TASTI DEL BOT NEGLI AVVISI: un bottone con
+  indirizzo `cb:…` e' un `callback_data`, non un link: `notifica` lo
+  toglie a DM, telefono, avviso in app e avvisi privati
+  (`_senza_tasti_bot`) e lo passa solo al ramo Telegram, dove
+  `_manda_telegram` lo scrive come tocco (mai con `dentro_telegram`
+  spento). `op2p:muto` porta a `callback_offerte_p2p`. La riga del
+  Profilo: `rigaAvvisiOfferteP2P`, dentro `rigaAvvisiP2P`;
+  `POST /api/me/avvisi-offerte-p2p` {attivi}.
 
 - LA CASSA DI RISONANZA SU X (9 ott 2026). I post di Barattolo su Nostr
   escono anche su X, dal server: un orologio in sottofondo
