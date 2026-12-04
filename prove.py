@@ -234242,7 +234242,7 @@ CATEGORIE = {
     banner_fee_personale banner_fee_primo_ingresso banner_fee_una_volta card_p2p_vetrina
     ritocchi_prova_alan p2p_invii velo_p2p p2p_dettaglio nav_p2p
     tasto_barattozon timbro_asset volti_libro parti_si_vedono p2p_chiavi
-    p2p_card_scambio p2p_vista_miei pallino_scambi intestazione_scambi
+    p2p_card_scambio p2p_vista_miei pallino_scambi intestazione_scambi dettaglio_cassetti
     banner_fee_p2p logo_p2p_nitido tessera_testata card_tinte_stato
     p2p_campanello p2p_eventi p2p_riserva_libro p2p_avvisi_in_ordine
     avviso_chi_annulla recapito_aggiornato chat_scambio
