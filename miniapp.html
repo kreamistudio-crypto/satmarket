@@ -13861,6 +13861,46 @@
   .pag-linea .quando{font-family:'JetBrains Mono',monospace;white-space:nowrap;min-width:84px}
   .pag-linea li.ora{color:var(--ink);font-weight:800}
   .payout.pag-evidenza{border-color:var(--sats);box-shadow:0 0 0 3px var(--sats-soft)}
+  /* LA PAGINA DI CHI PAGA IN EURO, COME LA BOZZA A (4 dic 2026, secondo
+     giro; Andrea: «sono completamente diverse da quelle che ti ho
+     approvato»): la riga dell'oggetto, i tre passi coi numeri, sotto il
+     riquadro del passo di adesso. Vedi `paginaEuroHTML` */
+  .pe{margin:4px 0 12px}
+  .pe-num{margin:0 0 10px}
+  .pe-ogg{display:flex;gap:12px;align-items:center;background:var(--card);border:1px solid var(--line);
+    border-radius:16px;padding:10px;margin:0 0 16px}
+  .pe-ogg .ord-foto{width:52px;height:52px;flex:none;border-radius:10px;font-size:28px}
+  .pe-ogg b{display:block;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15.5px;line-height:1.25}
+  .pe-ogg small{color:var(--muted);font-weight:600;font-size:13px}
+  .pe .logo-sb{color:var(--ink);font-size:18px}
+  .pe-passi{list-style:none;padding:0;margin:0 0 6px}
+  .pe-passi li{display:flex;gap:12px;padding:0 0 16px;position:relative}
+  .pe-passi li:not(:last-child)::before{content:'';position:absolute;left:13px;top:30px;bottom:2px;width:2px;background:var(--line)}
+  .pe-passi .n{width:28px;height:28px;border-radius:50%;flex:none;display:grid;place-items:center;
+    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:14px;background:var(--chip-bg);color:var(--muted)}
+  .pe-passi .fatto .n{background:var(--trust);color:#fff}
+  .pe-passi .ora .n{background:var(--sats);color:#2A1600}
+  .pe-passi b{display:block;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15.5px;line-height:1.3;padding-top:3px}
+  .pe-passi small{display:block;font-size:12.5px;font-weight:600;color:var(--muted)}
+  .pe-passi .dopo b{color:var(--muted)}
+  .pe-card{background:var(--card);border-radius:18px;padding:16px;margin:0 0 12px;border:1px solid var(--line)}
+  .pe-card.vivo{border:2px solid var(--sats);box-shadow:0 0 0 4px var(--sats-soft)}
+  .pe-card.ok{border:2px solid var(--trust);background:var(--trust-soft)}
+  .pe-card h3{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:20px;margin:0 0 4px;line-height:1.2}
+  .pe-card p{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--muted);line-height:1.4}
+  .pe-card p:last-child{margin-bottom:0}
+  .pe-card .btn{margin-top:10px}
+  .pe-info{display:flex;gap:8px;font-size:12.5px;font-weight:600;color:var(--muted);line-height:1.4;margin:8px 2px 12px}
+  .pe-dati{background:var(--bg);border-radius:12px;padding:4px 12px;margin:10px 0}
+  .pe-dati .p2p-recapito-riga{border-top:0;border-bottom:1px dashed var(--line);padding:8px 0;gap:8px}
+  .pe-dati .p2p-recapito-riga:last-child{border-bottom:0}
+  .pe-dati .p2p-recapito-dato{flex-direction:row;align-items:center;justify-content:space-between;gap:10px}
+  .pe-dati .p2p-recapito-dato span{flex:none;font-size:13px;color:var(--muted)}
+  .pe-dati .p2p-recapito-dato b{font-family:'JetBrains Mono',monospace;font-weight:600;font-size:13.5px;text-align:right}
+  .pe-dati .p2p-recapito-copia{background:none;padding:4px 0 4px 4px;font-size:0;min-width:0}
+  .pe-dati .p2p-recapito-copia::after{content:'Copia';font-family:'Baloo 2',sans-serif;font-weight:800;font-size:12.5px;color:var(--sats-su-carta)}
+  .pe-dati .p2p-recapito-copia.fatto::after{content:'✓';color:var(--trust-text)}
+  html[data-tema="scuro"] .pe-dati .p2p-recapito-copia::after{color:var(--sats)}
   /* il tasto dell'avviso dello swap automatico (6 nov 2026): il riquadro
      dell'incasso si accende due secondi, come la chat dal suo tasto */
   .payout.incasso-evidenza{outline:3px solid var(--sats);outline-offset:2px}
@@ -42221,14 +42261,18 @@ function pannelloDaPagare(o){
   const ve = typeof viaEuroScambioDellOrdine === 'function' ? viaEuroScambioDellOrdine(o.id) : null;
   if (ve) {
     const v = viaEuroPassoOrdine(ve);
-    return `<div class="payout pag-evidenza" id="ordDaPagare" data-orma="${esc(v.orma)}">${v.html}</div>`;
+    /* (4 dic 2026, secondo giro) la pagina della bozza A, passi compresi:
+       al cambio di passo l'orologio ridisegna tutto il blocco */
+    return paginaEuroHTML(o, ve, viaEuroPaginaOrdine(o, ve), v.html, false, 'ordDaPagare', v.orma);
   }
   /* LO SCAMBIO E' CADUTO (4 dic 2026): mai «Paga ora» col QR a chi ha
      scelto gli euro; resta l'annullo dell'ordine, qui sotto */
   const vc = typeof viaEuroCadutoDellOrdine === 'function' ? viaEuroCadutoDellOrdine(o.id) : null;
   if (vc)
-    return `<div class="payout pag-evidenza" id="ordDaPagare" data-orma="caduto"><h4>Il pagamento in euro non è partito</h4>
-      <div class="hint da-pagare">Non hai pagato niente. Annulla l'ordine qui sotto e, se vuoi, riprova dall'annuncio.</div></div>`;
+    return paginaEuroHTML(o, vc, viaEuroPaginaOrdine(o, vc),
+      `<div class="pe-card vivo"><h3>Il pagamento in euro non è partito</h3>
+      <p>Non hai pagato niente. Annulla l'ordine qui sotto e, se vuoi, riprova dall'annuncio.</p></div>`,
+      false, 'ordDaPagare', 'caduto');
   const resta = scadenzaFatturaOrdine(o) - Date.now() / 1000;
   const corpo = (o.fattura && resta > 0)
     ? `<h4>⚡ Manca il tuo pagamento</h4>
@@ -46000,6 +46044,14 @@ function openOrder(id){
      sats» (`aggiornaCifreOrdine`) tace */
   o.vistaInEuro = !!(veOrd || veCaduto || pagEuro);
   if (pagEuroVista) { steps = pagEuroVista.steps; progress = pagEuroVista.progress; }
+  /* LA PAGINA COME LA BOZZA A (4 dic 2026, secondo giro): in corsa il
+     blocco intero lo disegna `pannelloDaPagare` (l'orologio lo rinnova);
+     pagato, `paginaEuroHTML` coi passi pagati. Al posto della foto grande,
+     del prezzo, della testata e del recinto. Dispute, resi e rimborsi
+     restano la pagina di sempre. */
+  const euroInCorsa = !!(veOrd || veCaduto);
+  const euroPagataA = !!(pagEuro && ['locked','shipped','delivered','confirmed','released'].includes(s));
+  const vistaA = euroInCorsa || euroPagataA;
   const testa = pagEuroVista ? pagEuroVista.testa
     : (pagEuro && s==='released') ? {ic:'🔓', b:'Pagamento sbloccato',
       d:'Il pagamento è arrivato al venditore'}
@@ -46071,11 +46123,18 @@ function openOrder(id){
       ${/* LA CHAT DELL'ORDINE (16 ott 2026): il richiamo «💬 Chat» in
            cima, come nella pagina dello scambio */''}
       ${chatMercRichiamoHTML(o)}
-      <div class="ordine-testa">${fotoOrdine(o, true)}<div class="ord-col">${numeroOrdine(o)}<h2 style="font-size:17px">${esc(o.listing.title)}</h2></div></div>
+      ${euroInCorsa ? pannelloDaPagare(o) : ''}
+      ${euroPagataA ? paginaEuroHTML(o, pagEuro, viaEuroPaginaPagata(o, pagEuro, steps[1]),
+          `<div class="pe-card ok"><h3>${testa.b}</h3><p>${s==='locked'
+            ? 'Ora ' + esc(viaEuroChiConsegna(o)) + ' «' + esc(o.listing.title) + '». I soldi restano fermi finché non dici che è tutto ok.'
+            : testa.d}</p></div>`
+          + (['locked','shipped','delivered'].includes(s) ? `<div class="pe-info">🛟<span>Se qualcosa va storto non perdi niente: ti rimborsiamo nell'app.</span></div>` : ''),
+          true, '', '') : ''}
+      ${vistaA ? '' : `<div class="ordine-testa">${fotoOrdine(o, true)}<div class="ord-col">${numeroOrdine(o)}<h2 style="font-size:17px">${esc(o.listing.title)}</h2></div></div>
       <div class="detail-price" style="font-size:20px">${(veOrd || veCaduto || pagEuro)
         /* chi paga in euro vede la cifra in euro che paga (4 dic 2026) */
         ? esc(String((veOrd || veCaduto || pagEuro).euro)) + ' €'
-        : cifraOrdine(o, o.listing.price) + incisoConto(o)}</div>
+        : cifraOrdine(o, o.listing.price) + incisoConto(o)}</div>`}
       ${/* SENZA IL CAMBIO DI QUEL GIORNO non si mostra un euro: la
            riga lo dice, e vive nel DOM anche quando tace — a
            mostrarla e nasconderla e' aggiornaCifreOrdine, insieme
@@ -46087,13 +46146,13 @@ function openOrder(id){
            qui la media «pezzi × unitario» mentirebbe. Dal 23 set 2026
            e' un elenco staccato dal prezzo, la quantita' in testa a
            ogni riga (24 set): `righeOrdine` */''}
-      ${righeOrdine(o)}
-      ${o.scontoSats>0 ? `<div class="eur-hint" style="margin-top:-6px">🎁 Sconto sugli articoli${o.scontoPct?` −${o.scontoPct}%`:''}: <b>−${cifraOrdine(o, o.scontoSats)}</b> sul prezzo qui sopra</div>` : ''}
+      ${vistaA ? '' : righeOrdine(o)}
+      ${!vistaA && o.scontoSats>0 ? `<div class="eur-hint" style="margin-top:-6px">🎁 Sconto sugli articoli${o.scontoPct?` −${o.scontoPct}%`:''}: <b>−${cifraOrdine(o, o.scontoSats)}</b> sul prezzo qui sopra</div>` : ''}
       ${/* la tariffa che il negozio ha offerto: il conto quadra anche
             senza dirlo (la riga qui sotto non nomina nessuna
             spedizione), ma chi ha visto un costo nella scheda deve
             poter capire dove e' finito */
-        o.spedGratisSats>0 ? `<div class="eur-hint" style="margin-top:-6px">🚚 Spedizione <b>gratuita</b>: ${o.role==='seller'?'hai':'il venditore ha'} offerto ${cifraOrdine(o, o.spedGratisSats)} di spedizione</div>` : ''}
+        !vistaA && o.spedGratisSats>0 ? `<div class="eur-hint" style="margin-top:-6px">🚚 Spedizione <b>gratuita</b>: ${o.role==='seller'?'hai':'il venditore ha'} offerto ${cifraOrdine(o, o.spedGratisSats)} di spedizione</div>` : ''}
       ${/* LA MODALITA' NON SI RIPETE (ago 2026): la diceva questa riga
             e la dice gia' quella sotto — il punto di ritiro, il
             pannello del ritiro in zona, la rivelazione del codice —,
@@ -46103,7 +46162,7 @@ function openOrder(id){
            mono sconta): price e' il totale gia' scontato, e l'unitario
            deve tornare al LORDO del listino — e' la copia n.3 della
            divisione, in pari con _righe_ordine per il censimento */
-        (o.qta>1 && !o.righe.length) ? `<div class="eur-hint" style="margin-top:-6px">${fmt(o.qta)} pezzi × ${cifraOrdine(o, (o.listing.price-(o.spedSats||0)-(o.protSats||0)+(o.scontoSats||0))/o.qta)}</div>` : ''}
+        (!vistaA && o.qta>1 && !o.righe.length) ? `<div class="eur-hint" style="margin-top:-6px">${fmt(o.qta)} pezzi × ${cifraOrdine(o, (o.listing.price-(o.spedSats||0)-(o.protSats||0)+(o.scontoSats||0))/o.qta)}</div>` : ''}
       ${/* IL CODICE DI RITIRO STA IN CIMA (16 nov 2026, dal campo):
             in fondo, sotto il recinto e i pannelli dei pagamenti, chi
             sta davanti al locker non lo trovava. Quando c'e', per chi
@@ -46144,7 +46203,7 @@ function openOrder(id){
             riga in piu' li' dentro ripeterebbe la frase appena letta
             un centimetro piu' su. Il recinto tratteggiato resta il
             sigillo dell'escrow — non era la testata a dirlo. */''}
-      <div class="vault-head">
+      ${vistaA ? '' : `<div class="vault-head">
         <div class="lock">${testa.ic}</div>
         <div><b>${testa.b}</b>
         <small>${testa.d}</small></div>
@@ -46156,9 +46215,8 @@ function openOrder(id){
               <span class="dot"></span><b>${st.t}</b><small>${st.d}</small>${rigaOraPassoP2P(st.ora||'')}
             </div>`).join('')}
         </div>
-      </div>
+      </div>`}
       ${pannelloPagamento(o)}
-      ${pagEuro && ['locked','shipped','delivered'].includes(s) ? `<div class="trust-note">🛟 <span>Se qualcosa va storto non perdi niente: ti rimborsiamo nell'app.</span></div>` : ''}
       ${s==='dispute' && !inPagamento(o) ? `<div class="trust-note" style="background:var(--warn-bg);color:var(--danger)">⚠️ <span>Disputa aperta. Un moderatore guarda l'ordine e il tracciamento e vi scrive su Telegram o Nostr; i sats restano nel deposito di garanzia fino alla decisione.</span></div>`:''}
       ${/* IL BANNER E' DEL PUNTO, E DI NIENT'ALTRO (ago 2026): diceva
             anche «Spedito con X — tracciamento Y», che e' parola per
@@ -46371,7 +46429,7 @@ function openOrder(id){
         </div>`):''}
       ${busteOrdine(o)}
       ${pannelloServizioCompratore(o)}
-      ${o.role==='buyer' && s==='creato' ? pannelloDaPagare(o)
+      ${o.role==='buyer' && s==='creato' ? (euroInCorsa ? '' : pannelloDaPagare(o))
         + (typeof viaEuroScambioDellOrdine === 'function' && viaEuroScambioDellOrdine(o.id) ? ''
            : `<button class="btn danger-ghost" onclick="annullaOrdine()">✖️ Annulla questo ordine</button>`) : ''}
       ${/* L'ANNULLO DEL VENDITORE (1 ott 2026): finche' non ha spedito
@@ -46387,8 +46445,8 @@ function openOrder(id){
       ${/* a codici uno alla volta (16 nov 2026) la nota la porta il
             pannello dei codici, codice per codice: questa diceva
             «conferma qui sotto» a un bottone che li' non c'e' */''}
-      ${o.role==='buyer' && s==='delivered' && !inPagamento(o) && !o.codiciN ? `<div class="trust-note" style="background:var(--sats-soft);color:var(--sats-text)">⏳ <span><b>${o.consegnaScelta==='digitale'?'Contenuto rivelato!':'Pacco consegnato!'}</b> ${o.consegnaScelta==='digitale'?'Provalo subito: conferma qui sotto, o apri una disputa se non funziona — poi l\'acquisto è definitivo. Allo scadere del tempo i sats si sbloccano automaticamente al venditore.':'Controlla l\'oggetto: conferma qui sotto, o apri una disputa se c\'è un problema. I sats restano nel deposito finché non decidi tu — nessuna fretta, ma non sparire: dopo un po\' di silenzio interviene un moderatore.'}</span></div>`:''}
-      ${o.role==='buyer' && s==='locked' && o.consegnaScelta==='ritiro' && !inPagamento(o) ? `<div class="trust-note">🤝 <span><b>Ritiro in zona.</b> Quando hai l'oggetto in mano, conferma qui sotto: non serve aspettare che il venditore segni nulla. Finché non confermi, i sats restano al sicuro nel deposito.</span></div>`:''}
+      ${o.role==='buyer' && s==='delivered' && !inPagamento(o) && !o.codiciN ? `<div class="trust-note" style="background:var(--sats-soft);color:var(--sats-text)">⏳ <span><b>${o.consegnaScelta==='digitale'?'Contenuto rivelato!':'Pacco consegnato!'}</b> ${o.consegnaScelta==='digitale'?'Provalo subito: conferma qui sotto, o apri una disputa se non funziona — poi l\'acquisto è definitivo. Allo scadere del tempo '+(pagEuro?'il pagamento si sblocca da solo':'i sats si sbloccano automaticamente')+' al venditore.':'Controlla l\'oggetto: conferma qui sotto, o apri una disputa se c\'è un problema. '+(pagEuro?'I soldi restano fermi':'I sats restano nel deposito')+' finché non decidi tu — nessuna fretta, ma non sparire: dopo un po\' di silenzio interviene un moderatore.'}</span></div>`:''}
+      ${o.role==='buyer' && s==='locked' && o.consegnaScelta==='ritiro' && !inPagamento(o) ? `<div class="trust-note">🤝 <span><b>Ritiro in zona.</b> Quando hai l'oggetto in mano, conferma qui sotto: non serve aspettare che il venditore segni nulla. Finché non confermi, ${pagEuro ? 'i soldi restano fermi' : 'i sats restano al sicuro nel deposito'}.</span></div>`:''}
       ${/* L'ORDINE DEI BOTTONI del compratore (ago 2026, decisione di
             Andrea): prima il gesto PRINCIPALE — libera i sats, che e'
             l'unico pieno e si legge per primo —, poi le strade per
@@ -46409,7 +46467,7 @@ function openOrder(id){
             comunque (409): qui semplicemente non si offrono. */''}
       ${notaPremioFedelta(o)}
       ${pannelloOnchainOrdine(o, s)}
-      ${o.role==='buyer' && !inPagamento(o) && !(o.onchain && o.onchain.proposta && o.onchain.proposta.mia) && (['delivered'].includes(s) && !codiciInCorso(o) || (s==='shipped' && o.consegnaScelta!=='digitale') || (s==='locked' && (o.consegnaScelta==='ritiro' || (o.consegnaScelta==='servizio' && o.appuntamentoIl && o.appuntamentoIl < Date.now()/1000)))) ? `<button class="btn orange" onclick="confirmReceived(this)">✅ ${o.consegnaScelta==='digitale'?'Il contenuto funziona':o.consegnaScelta==='servizio'?'C\'è stata':o.consegnaScelta==='ritiro'?'L\'ho ritirato':'Ho ricevuto l\'oggetto'} — libera i sats</button>`:''}
+      ${o.role==='buyer' && !inPagamento(o) && !(o.onchain && o.onchain.proposta && o.onchain.proposta.mia) && (['delivered'].includes(s) && !codiciInCorso(o) || (s==='shipped' && o.consegnaScelta!=='digitale') || (s==='locked' && (o.consegnaScelta==='ritiro' || (o.consegnaScelta==='servizio' && o.appuntamentoIl && o.appuntamentoIl < Date.now()/1000)))) ? `<button class="btn orange" onclick="confirmReceived(this)">✅ ${o.consegnaScelta==='digitale'?'Il contenuto funziona':o.consegnaScelta==='servizio'?'C\'è stata':o.consegnaScelta==='ritiro'?'L\'ho ritirato':'Ho ricevuto l\'oggetto'} — ${pagEuro ? 'sblocca il pagamento' : 'libera i sats'}</button>`:''}
       ${/* A 'confirmed' ci si arriva in TRE modi, e la riga ne
             raccontava uno solo: «Hai confermato… per te e' tutto
             fatto!», che a chi l'affare l'ha chiuso un TIMER dice
@@ -46448,6 +46506,7 @@ function openOrder(id){
             perche' e le regole stanno su `cardParteOrdine`. */''}
       ${o.role==='admin'
         ? cardParteOrdine(o, 'compratore') + cardParteOrdine(o, 'venditore')
+        : euroInCorsa ? ''
         : cardParteOrdine(o, o.role==='buyer' ? 'venditore' : 'compratore')}
     </div>`;
   /* il richiamo della chat si nasconde sullo schermo largo (vedi
@@ -90428,6 +90487,10 @@ function viaEuroPaginaOrdine(o, p){
     : 'Ti spedisce il pacco';
   /* 'fine': gli euro sono arrivati e l'ordine sta per dirsi pagato */
   const progress = caduto ? -1 : passo === 'attesa' ? 0 : passo === 'fine' ? 2 : 1;
+  /* il termine per pagare nel passo (bozza A: «Hai tempo fino a domani
+     alle 10:05»), dall'archivio dello scambio; senza, la frase di prima */
+  const entro = passo === 'paga' && typeof pagaEntroP2P === 'function' ? pagaEntroP2P(p) : 0;
+  const fino = entro > 0 && typeof quandoDettoEuro === 'function' ? quandoDettoEuro(entro) : '';
   const steps = [
     progress > 0 ? {t: 'Pagamento pronto', d: ''}
              : {t: 'Ti prepariamo il pagamento', d: 'Di solito pochi minuti'},
@@ -90435,6 +90498,7 @@ function viaEuroPaginaOrdine(o, p){
     {t: 'Mandi ' + esc(euro) + ' €' + (metodo ? ' con ' + esc(metodo.toLowerCase()) : ''),
      d: passo === 'attesa' ? 'Ti diamo noi i dati'
       : passo === 'controllo' ? 'Fatto: stiamo controllando il pagamento'
+      : fino ? 'Hai tempo fino ' + (/^oggi alle /.test(fino) ? fino.replace(/^oggi /, '') : 'a ' + fino)
       : 'Tocca a te: i dati sono qui sotto'},
     {t: (chi ? esc(chi) : 'Il venditore') + ' ti consegna', d: consegna}];
   if (caduto) return {steps, progress, testa: {ic: '💶',
@@ -90454,21 +90518,126 @@ function viaEuroPaginaOrdine(o, p){
 function viaEuroPassoOrdine(p){
   const passo = viaEuroPasso(p);
   const orma = passo + ':' + p.stato + ':' + (recapitoEuroArrivatoP2P(p) ? 1 : 0);
-  const nome = nomeControparteP2P(p, 'chi vende i sats');
+  const euro = esc(String(p.euro));
   /* (4 dic 2026, la pagina semplice, bozza A) «Ordine preso» non spiegava
-     niente: il riquadro dice cosa succede e quanto ci vuole */
+     niente: il riquadro dice cosa succede e quanto ci vuole. (Secondo
+     giro) il riquadro e' quello della bozza: titolo, frase, e il tempo
+     FUORI, sotto, in piccolo */
   if (passo === 'attesa')
-    return {orma, html: '<h4>Stiamo preparando il pagamento</h4>'
-      + '<div class="hint da-pagare">Fra poco ti diciamo dove mandare i ' + esc(String(p.euro))
-      + ' €. Puoi chiudere l\'app: ti avvisiamo noi.</div>'
-      + '<div class="hint">⏱ Di solito ci vogliono pochi minuti, al massimo 3 ore. Se non si parte, l\'ordine si annulla e non hai pagato niente.</div>'};
+    return {orma, html: '<div class="pe-card vivo"><h3>Stiamo preparando il pagamento</h3>'
+      + '<p>Fra poco ti diciamo dove mandare i ' + euro + ' €. Puoi chiudere l\'app: ti avvisiamo noi.</p></div>'
+      + '<div class="pe-info">⏱<span>Di solito ci vogliono pochi minuti, al massimo 3 ore. Se non si parte, l\'ordine si annulla e non hai pagato niente.</span></div>'};
   if (passo === 'paga')
-    return {orma, html: '<h4>' + esc(viaEuroPasso1(p, nome)) + '</h4>'
-      + viaEuroPassi(p, 'viaEuroSeguo=\'' + esc(p.id) + '\';viaEuroHoPagato()')};
+    return {orma, html: '<div class="pe-card vivo"><h3>' + esc(viaEuroDi(p, 'Manda ' + cifraEuroDetta(p.euro) + ' € a questi dati')) + '</h3>'
+      + viaEuroDatiOrdine(p)
+      + '<p>' + esc(viaEuroDi(p, 'Poi torna qui e tocca il tasto: se non lo tocchi, l\'acquisto salta.')) + '</p>'
+      + '<button type="button" class="btn primary" onclick="viaEuroSeguo=\'' + esc(p.id) + '\';viaEuroHoPagato()">'
+      + esc(viaEuroDi(p, 'Ho inviato gli euro')) + '</button>'
+      + (p.stato === 'annullo_proposto'
+         ? '<button type="button" class="btn ghost" onclick="viaEuroAnnulla(\'' + esc(p.id) + '\')">Annulla il pagamento</button>' : '')
+      + '</div>'};
   if (passo === 'controllo')
-    return {orma, html: '<h4>Stiamo controllando il pagamento</h4>'
-      + '<div class="via-euro-sotto">Puoi chiudere l\'app, ti avvisiamo noi.</div>'};
+    return {orma, html: '<div class="pe-card vivo"><h3>Stiamo controllando il pagamento</h3>'
+      + '<p>Puoi chiudere l\'app, ti avvisiamo noi.</p></div>'};
   return {orma, html: '<button class="btn ghost" onclick="verificaDaOrdine(this)">🔄 Ho pagato — verifica</button>'};
+}
+/* PURA: 12 -> «12,00», 7.5 -> «7,50» (la cifra del riquadro dei dati) */
+function cifraEuroDetta(x){
+  const n = Number(x);
+  return isFinite(n) && n > 0 ? n.toFixed(2).replace('.', ',') : String(x || '');
+}
+/* L'ORA DETTA A VOCE (bozza A): «oggi alle 10:12», «domani alle 10:05»,
+   «ieri alle 9:40», «3 dic alle 9:40». PURA. */
+function quandoDettoEuro(ts, adesso){
+  const n = Math.floor(Number(ts) || 0);
+  if (n <= 0) return '';
+  const d = new Date(n * 1000);
+  const ora = new Date((Math.floor(Number(adesso) || 0) || Math.floor(Date.now() / 1000)) * 1000);
+  const hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  const g = x => x.getFullYear() * 10000 + x.getMonth() * 100 + x.getDate();
+  const di = k => new Date(ora.getFullYear(), ora.getMonth(), ora.getDate() + k);
+  if (g(d) === g(ora)) return 'oggi alle ' + hm;
+  if (g(d) === g(di(1))) return 'domani alle ' + hm;
+  if (g(d) === g(di(-1))) return 'ieri alle ' + hm;
+  return d.getDate() + ' ' + P2P_MESI_BREVI[d.getMonth()] + ' alle ' + hm;
+}
+/* I DATI DEL BONIFICO COME NELLA BOZZA A: una riga per dato, l'etichetta a
+   sinistra, il valore a destra e il suo «Copia», e in fondo l'importo.
+   La riga senza etichetta prima dell'IBAN e' l'intestatario; il nome del
+   metodo (la prima riga, se lo e') lo dice gia' il passo 2. I PayCode e
+   ogni recapito che non e' testo restano il riquadro di sempre. */
+const METODO_IN_TESTA_EURO = /^(bonifico|sepa|iban|satispay|revolut|twint|paypal|instant)/i;
+function viaEuroDatiOrdine(p){
+  const loro = (p && p.campiLoro) || {};
+  const testo = loro.euro && loro.euro.testo;
+  if (!testo || (typeof tabacchinoP2P === 'function' && tabacchinoP2P(p.metodi))
+      || typeof righeRecapitoLiberoP2P !== 'function')
+    return recapitoCompratoreP2P(p);
+  const FORMA_IBAN = /^[A-Z]{2}[0-9]{2}[A-Z0-9]{8,30}$/;
+  const righe = righeRecapitoLiberoP2P(testo);
+  const conIban = righe.some(r => r.v && FORMA_IBAN.test(String(r.v).replace(/\s+/g, '')));
+  const dentro = righe.map(r => {
+    if (r.testa) return METODO_IN_TESTA_EURO.test(r.testa) || !conIban ? ''
+      : rigaDato('Intestatario', r.testa, {copia: true});
+    const nudo = String(r.v || '').replace(/\s+/g, '');
+    if (FORMA_IBAN.test(nudo))
+      return rigaDato(r.et || 'IBAN', nudo, {vista: nudo.replace(/(.{4})(?=.)/g, '$1 '), mono: true, copia: true});
+    return rigaDato(r.et || (conIban ? 'Intestatario' : ''), r.v, {copia: true});
+  }).join('');
+  const cifra = cifraEuroDetta(p.euro);
+  return '<div class="pe-dati p2p-recapito">' + dentro
+    + rigaDato('Importo', cifra, {vista: cifra + (String(p.fiat || '').toUpperCase() === 'CHF' ? ' CHF' : ' €'), copia: true})
+    + '</div>';
+}
+/* I PASSI PAGATI (secondo giro, bozza A, terzo telefono): «Pagamento
+   pronto» e «Hai mandato 12 €» fatti, e il venditore che consegna. Il
+   terzo passo prende la riga del passo di consegna di sempre (`base`:
+   il tracciamento, il contenuto rivelato), e si chiude a consegna fatta.
+   PURA. */
+function viaEuroPaginaPagata(o, p, base){
+  const s = o.state;
+  const chi = o.voltoVenditore && o.voltoVenditore.nome ? String(o.voltoVenditore.nome).split(' ')[0] : '';
+  const quando = quandoDettoEuro(o.pagatoIl || 0);
+  const steps = [
+    {t: 'Pagamento pronto', d: ''},
+    {t: 'Hai mandato ' + esc(String(p.euro)) + ' €', d: quando ? 'Ricevuti ' + quando : ''},
+    {t: (chi ? esc(chi) : 'Il venditore') + ' ti consegna',
+     d: s === 'locked' || !base ? consegnaEuroDetta(o) : base.d, ora: s === 'locked' || !base ? '' : base.ora}];
+  return {steps, progress: ['delivered', 'confirmed', 'released'].includes(s) ? 3 : 2};
+}
+/* PURA: la riga piccola del passo «ti consegna», dalla strada scelta */
+function consegnaEuroDetta(o){
+  return o.consegnaScelta === 'digitale' ? 'Il codice arriva qui'
+    : o.consegnaScelta === 'ritiro' ? 'Vi incontrate e l\'oggetto passa di mano'
+    : o.consegnaScelta === 'servizio' ? 'Fissate insieme giorno e ora'
+    : 'Ti spedisce il pacco';
+}
+/* PURA: «Alan ti consegna», «Alan ti spedisce» (il riquadro «Pagato ✓») */
+function viaEuroChiConsegna(o){
+  const chi = o.voltoVenditore && o.voltoVenditore.nome ? String(o.voltoVenditore.nome).split(' ')[0] : 'il venditore';
+  const spedisce = !['digitale', 'ritiro', 'servizio'].includes(o.consegnaScelta);
+  return chi + (spedisce ? ' ti spedisce' : ' ti consegna');
+}
+/* LA PAGINA INTERA DI CHI PAGA IN EURO (bozza A): il numero, la riga
+   dell'oggetto, i passi coi numeri, il riquadro del passo di adesso.
+   `vista` = {steps, progress}; `riquadro` = l'HTML del riquadro (e della
+   riga piccola sotto); `id` = 'ordDaPagare' in corsa, perche' l'orologio
+   ridisegni passi e riquadro insieme. */
+function paginaEuroHTML(o, p, vista, riquadro, pagato, id, orma){
+  const chi = o.voltoVenditore && o.voltoVenditore.nome ? String(o.voltoVenditore.nome).split(' ')[0] : '';
+  const passi = vista.steps.map((st, i) => {
+    const c = vista.progress < 0 ? 'dopo' : i < vista.progress ? 'fatto' : i === vista.progress ? 'ora' : 'dopo';
+    return '<li class="' + c + '"><span class="n">' + (c === 'fatto' ? '✓' : (i + 1)) + '</span><div><b>' + st.t + '</b>'
+      + (st.d ? '<small>' + st.d + '</small>' : '')
+      + (st.ora && typeof rigaOraPassoP2P === 'function' ? rigaOraPassoP2P(st.ora) : '') + '</div></li>';
+  }).join('');
+  return '<div class="pe"' + (id ? ' id="' + id + '"' : '') + (orma ? ' data-orma="' + esc(orma) + '"' : '') + '>'
+    + '<div class="pe-num">' + numeroOrdine(o) + '</div>'
+    + '<div class="pe-ogg">' + fotoOrdine(o) + '<div><b>' + esc(o.listing.title) + '</b><small>'
+    + (chi ? 'da ' + esc(chi) + ' · ' : '') + (pagato ? 'pagato ' : 'paghi ') + esc(String(p.euro)) + ' € con '
+    + viaEuroLogo() + '</small></div></div>'
+    + '<ol class="pe-passi">' + passi + '</ol>'
+    + riquadro + '</div>';
 }
 function viaEuroRiprendiP2P(o){
   if (!o || !o.viaEuro || o.lato !== 'compro') return '';

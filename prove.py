@@ -15403,8 +15403,10 @@ def prove_righe_ordine():
     i_d = mini.find("function openOrder(id){")
     det = mini[i_d:mini.find("\n  go('ordine');", i_d)] if i_d >= 0 else ""
     prova("il dettaglio disegna i pezzi dalla fabbrica, una volta sola",
-          (1, 1), (det.count("${righeOrdine(o)}"),
-                   mini.count("${righeOrdine(o)}")))
+          # (4 dic 2026) nella pagina di chi paga in euro (bozza A) il
+          # conto in sats tace
+          (1, 1), (det.count("${vistaA ? '' : righeOrdine(o)}"),
+                   mini.count("righeOrdine(o)}")))
     prova("...e la prosa attaccata di prima non c'e' piu'", [],
           [x for x in ("join('<br>')", "o.righe.map(")
            if x in re.sub(r"/\*[\s\S]*?\*/", "", det)])
@@ -15412,7 +15414,7 @@ def prove_righe_ordine():
     # set, e la sua riga «N pezzi × unitario» resta quella di prima —
     # con la divisione che riaggiunge lo sconto, contata dal censimento
     prova("l'ordine di un pezzo solo tiene la sua riga, identica", True,
-          "(o.qta>1 && !o.righe.length) ? `<div class=\"eur-hint\" "
+          "(!vistaA && o.qta>1 && !o.righe.length) ? `<div class=\"eur-hint\" "
           "style=\"margin-top:-6px\">${fmt(o.qta)} pezzi × ${cifraOrdine(o, "
           "(o.listing.price-(o.spedSats||0)-(o.protSats||0)"
           "+(o.scontoSats||0))/o.qta)}</div>` : ''" in det)
@@ -66950,8 +66952,10 @@ def prove_card_parte_ordine():
     coda = oo[i_card:oo.find("</div>`;", i_card)] if i_card >= 0 else "x"
     prova("...ed e' l'ULTIMA cosa della pagina", True,
           re.sub(r"\s+", " ", coda).strip()
+          # (4 dic 2026) chi paga in euro, in corsa, non la vede: la riga
+          # in cima alla pagina della bozza A nomina gia' il venditore
           == "cardParteOrdine(o, 'compratore') + cardParteOrdine(o, "
-             "'venditore') : cardParteOrdine(o, o.role==='buyer' ? "
+             "'venditore') : euroInCorsa ? '' : cardParteOrdine(o, o.role==='buyer' ? "
              "'venditore' : 'compratore')}")
     prova("nell'ordine non resta nessun bottone «Scrivi a»", 0,
           len(re.findall(r"Scrivi (?:al|all'|a )", oo)) + oo.count("pontiOrdine"))
@@ -222790,10 +222794,12 @@ def prove_non_hai_sats():
           "controllo, la verifica), e niente annullo dell'ordine a meta'", True,
           "viaEuroScambioDellOrdine(o.id)" in pdp
           and "const v = viaEuroPassoOrdine(ve);" in pdp
-          # (4 dic 2026, la pagina semplice) l'attesa dice cosa succede
-          and "'<h4>Stiamo preparando il pagamento</h4>'" in pvo
-          and "viaEuroPassi(p, 'viaEuroSeguo=" in pvo and "viaEuroPasso1(p, nome)" in pvo
-          and "'<h4>Stiamo controllando il pagamento</h4>'" in pvo and "verificaDaOrdine(this)" in pvo
+          # (4 dic 2026, la pagina semplice) l'attesa dice cosa succede;
+          # (secondo giro) il riquadro della bozza A, coi dati e il tasto
+          and "'<div class=\"pe-card vivo\"><h3>Stiamo preparando il pagamento</h3>'" in pvo
+          and "viaEuroDatiOrdine(p)" in pvo and "viaEuroSeguo=\\'' + esc(p.id) + '\\';viaEuroHoPagato()" in pvo
+          and "'Ho inviato gli euro'" in pvo
+          and "'<div class=\"pe-card vivo\"><h3>Stiamo controllando il pagamento</h3>'" in pvo and "verificaDaOrdine(this)" in pvo
           and "viaEuroScambioDellOrdine(o.id) ? ''" in mini
           and "if (!v || v.orma !== ormaBox) box.outerHTML = pannelloDaPagare(o);" in mini)
     prog0 = (_fn_js(mini, "function viaEuroScambioDellOrdine(id){") + r"""
@@ -223989,6 +223995,9 @@ console.log(JSON.stringify(casi));
              + "function nomeControparteP2P(p, x){ return 'Sam'; }\n"
              + "function viaEuroPasso1(p, n){ return '1. Manda 12 € con i dati qui sotto'; }\n"
              + "function viaEuroPassi(p, g){ return '[passi]'; }\n"
+             + "function viaEuroDi(o, t){ return t; }\n"
+             + "function viaEuroDatiOrdine(p){ return '[dati]'; }\n"
+             + _fn_js(mini, "function cifraEuroDetta(x){") + "\n"
              + _fn_js(mini, "function viaEuroPaginaOrdine(o, p){") + "\n"
              + _fn_js(mini, "function viaEuroPassoOrdine(p){") + "\n"
              + "const fuori = {};\n"
@@ -224033,8 +224042,111 @@ console.log(JSON.stringify(casi));
     prova("lo scambio caduto: mai «Paga ora» col QR, resta l'annullo dell'ordine "
           "(4 dic 2026, Sam aveva annullato)", True,
           pdp2.index("const vc = typeof viaEuroCadutoDellOrdine") < pdp2.index("pagaOraOrdine()")
-          and "if (vc)\n    return `<div class=\"payout pag-evidenza\" id=\"ordDaPagare\" data-orma=\"caduto\">" in pdp2
+          and "if (vc)\n    return paginaEuroHTML(o, vc, viaEuroPaginaOrdine(o, vc)," in pdp2
+          and "false, 'ordDaPagare', 'caduto');" in pdp2
           and "if (!v && ormaBox === 'caduto') return;" in mini)
+    # (4 dic 2026, secondo giro; Andrea: «sono completamente diverse da quelle
+    # che ti ho approvato») LA PAGINA COME LA BOZZA A: la riga dell'oggetto, i
+    # passi coi numeri, i dati del bonifico Intestatario / IBAN / Importo coi
+    # loro «Copia», i passi pagati
+    def _riga_pe(inizio):
+        i = mini.index(inizio)
+        return mini[i:mini.index("\n", i)] + "\n"
+    banco2 = ("const esc = x => String(x).replace(/</g, '&lt;');\n"
+              + _riga_pe("const P2P_MESI_BREVI = [")
+              + _riga_pe("const NOME_DOPO_IBAN_P2P = ")
+              + _riga_pe("const METODO_IN_TESTA_EURO = ")
+              + _fn_js(mini, "function viaEuroLogo(){") + "\n"
+              + "function numeroOrdine(o){ return 'Ordine #' + o.id; }\n"
+              + "function fotoOrdine(o){ return '[foto]'; }\n"
+              + "function rigaOraPassoP2P(t){ return t ? '<i>' + t + '</i>' : ''; }\n"
+              + "function rigaDato(et, v, op){ return '<r>' + et + '=' + ((op && op.vista) || v) + (op && op.copia ? '+copia' : '') + '</r>'; }\n"
+              + "function recapitoCompratoreP2P(p){ return '[riquadro]'; }\n"
+              + "function tabacchinoP2P(m){ return (m || []).indexOf('PayCode') >= 0; }\n"
+              + "".join(_fn_js(mini, f) + "\n" for f in (
+                  "function ibanVeroP2P(t){", "function righeRecapitoP2P(testo){",
+                  "function righeRecapitoLiberoP2P(testo){", "function cifraEuroDetta(x){",
+                  "function quandoDettoEuro(ts, adesso){", "function viaEuroDatiOrdine(p){",
+                  "function viaEuroPaginaPagata(o, p, base){", "function consegnaEuroDetta(o){",
+                  "function viaEuroChiConsegna(o){", "function paginaEuroHTML(o, p, vista, riquadro, pagato, id, orma){"))
+              + r"""
+const righe = h => (h.match(/<r>[^<]*<\/r>/g) || []).map(x => x.slice(3, -4));
+const dati = t => righe(viaEuroDatiOrdine({euro: 12, metodi: ['SEPA Instant'], campiLoro: {euro: {testo: t}}}));
+const T = new Date(2026, 11, 4, 10, 5).getTime() / 1000, G = 86400;
+const alan = {id: 482, state: 'locked', consegnaScelta: 'spedizione', voltoVenditore: {nome: 'Alan Bimbati'},
+              pagatoIl: T, listing: {title: 'Felpa'}};
+const base = {d: 'Spedito con BRT', ora: 'oggi 11:00'};
+const pp = st => viaEuroPaginaPagata(Object.assign({}, alan, {state: st}), {euro: 12}, base);
+const classi = (prog) => { const h = paginaEuroHTML(alan, {euro: 12}, {steps: [{t: 'a'}, {t: 'b'}, {t: 'c'}], progress: prog}, '[riquadro]', false, 'ordDaPagare', 'paga:attivo:1');
+  return ['fatto', 'ora', 'dopo'].map(c => (h.match(new RegExp('<li class="' + c + '"', 'g')) || []).length); };
+const tutto = paginaEuroHTML(alan, {euro: 12}, pp('locked'), '[riquadro]', true, '', '');
+console.log(JSON.stringify({
+  d1: dati('Samuele Rossi\nIT60 X054 2811 1010 0000 0123 456'),
+  d2: dati('Bonifico istantaneo\nIntestatario: Mario Bianchi\nIBAN: IT60X0542811101000000123456'),
+  d3: dati('+39 333 1234567'),
+  d5: dati('Samuele Rossi IT60 X054 2811 1010 0000 0123 456'),
+  d4: viaEuroDatiOrdine({euro: 12, metodi: ['PayCode'], campiLoro: {euro: {testo: 'X'}}}),
+  quando: [quandoDettoEuro(T, T - 3600), quandoDettoEuro(T, T - G), quandoDettoEuro(T, T + G), quandoDettoEuro(T, T - 3 * G)],
+  pag: ['locked', 'shipped', 'delivered', 'released'].map(st => { const v = pp(st); return [v.progress, v.steps[2].d]; }),
+  ric: pp('locked').steps[1].d,
+  chi: [viaEuroChiConsegna(alan), viaEuroChiConsegna(Object.assign({}, alan, {consegnaScelta: 'digitale'})),
+        consegnaEuroDetta(alan), consegnaEuroDetta({consegnaScelta: 'digitale'})],
+  classi: [classi(0), classi(1), classi(2), classi(-1)],
+  testa: [/id="ordDaPagare" data-orma="paga:attivo:1"/.test(paginaEuroHTML(alan, {euro: 12}, {steps: [], progress: 0}, '', false, 'ordDaPagare', 'paga:attivo:1')),
+          tutto.indexOf('da Alan · pagato 12 € con ') >= 0, tutto.indexOf('Felpa') >= 0],
+  tutto: tutto
+}));
+""")
+    r2 = _node_banco(banco2)
+    if r2 is None:
+        salta("la pagina in euro come la bozza A", "node non c'e'")
+    else:
+        prova("i dati del bonifico come la bozza A: Intestatario (la riga senza "
+              "etichetta prima dell'IBAN), l'IBAN a gruppi, l'importo; tutti col "
+              "loro «Copia»", ["Intestatario=Samuele Rossi+copia",
+                               "IBAN=IT60 X054 2811 1010 0000 0123 456+copia",
+                               "Importo=12,00 €+copia"], r2["d1"])
+        prova("...il nome del metodo in testa tace (lo dice il passo 2), le "
+              "etichette scritte da chi vende restano", ["Intestatario=Mario Bianchi+copia",
+              "IBAN=IT60 X054 2811 1010 0000 0123 456+copia", "Importo=12,00 €+copia"], r2["d2"])
+        prova("...anche scritto tutto in una riga (il nome davanti all'IBAN)",
+              ["Intestatario=Samuele Rossi+copia", "IBAN=IT60 X054 2811 1010 0000 0123 456+copia",
+               "Importo=12,00 €+copia"], r2["d5"])
+        prova("...senza IBAN nessuna etichetta inventata; il PayCode resta il "
+              "riquadro di sempre", [["=+39 333 1234567+copia", "Importo=12,00 €+copia"], "[riquadro]"],
+              [r2["d3"], r2["d4"]])
+        prova("l'ora detta a voce: oggi, domani, ieri, il giorno", ["oggi alle 10:05",
+              "domani alle 10:05", "ieri alle 10:05", "4 dic alle 10:05"], r2["quando"])
+        prova("i passi pagati: il terzo adesso finche' non e' consegnato, con la "
+              "strada scelta e poi la riga della consegna di sempre",
+              [[2, "Ti spedisce il pacco"], [2, "Spedito con BRT"], [3, "Spedito con BRT"],
+               [3, "Spedito con BRT"]], r2["pag"])
+        prova("...«Alan ti spedisce» / «ti consegna» dalla strada",
+              ["Alan ti spedisce", "Alan ti consegna", "Ti spedisce il pacco",
+               "Il codice arriva qui"], r2["chi"])
+        prova("...e «Ricevuti» dice il giorno", True, r2["ric"].startswith("Ricevuti ")
+              and r2["ric"].endswith("alle 10:05"))
+        prova("i passi coi numeri: verde fatto, arancio adesso, grigio dopo; lo "
+              "scambio caduto tutto grigio", [[0, 1, 2], [1, 1, 1], [2, 1, 0], [0, 0, 3]], r2["classi"])
+        prova("...il blocco porta id e orma per l'orologio; la riga dell'oggetto "
+              "dice chi vende e la cifra pagata", [True, True, True], r2["testa"])
+        prova("...e in tutta la pagina pagata nessuna parola sats, garanzia, "
+              "deposito", [], [w for w in ("sats", "garanzia", "deposito") if w in r2["tutto"]])
+    oo2 = _fn_js(mini, "function openOrder(id){")
+    prova("la pagina dell'ordine, a chi paga in euro: la bozza A al posto della "
+          "foto grande, del prezzo, della testata e del recinto; in corsa il blocco "
+          "lo da' `pannelloDaPagare` una volta sola; il tasto di conferma e le note "
+          "non dicono sats", True,
+          "const vistaA = euroInCorsa || euroPagataA;" in oo2
+          and "${euroInCorsa ? pannelloDaPagare(o) : ''}" in oo2
+          and "(euroInCorsa ? '' : pannelloDaPagare(o))" in oo2
+          and "${vistaA ? '' : `<div class=\"vault-head\">" in oo2
+          and "${vistaA ? '' : `<div class=\"ordine-testa\">" in oo2
+          and "paginaEuroHTML(o, pagEuro, viaEuroPaginaPagata(o, pagEuro, steps[1])," in oo2
+          and "${pagEuro ? 'sblocca il pagamento' : 'libera i sats'}" in oo2
+          and "(pagEuro?'I soldi restano fermi':'I sats restano nel deposito')" in oo2
+          and "return paginaEuroHTML(o, ve, viaEuroPaginaOrdine(o, ve), v.html, false, 'ordDaPagare', v.orma);"
+              in _fn_js(mini, "function pannelloDaPagare(o){"))
 
 
 def prove_non_hai_sats_onchain():
