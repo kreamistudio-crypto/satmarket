@@ -98423,3 +98423,7 @@ Andrea apre a tutti «Fai un'offerta» sugli ordini P2P, sapendo che non è mai 
 ## La foto dell'annuncio sotto i tasti di Telegram, telefono girato (4 dic 2026, revisione della promozione)
 
 La revisione del lotto ha visto che, tolti i sotto-blocchi «da 768» del traverso, la regola `html.tg-pieno #detailContent>.detail-foto{top:calc(72px + var(--tg-sopra))}` se n'era andata con loro: col telefono girato a schermo intero la foto dell'annuncio, appiccicata a 12 px, scorrendo i dati finiva con la cima sotto i tasti di Telegram (anche sotto i 768 era cosi'). Andrea: «Sì, falla subito». CURA: nella regola delle parti appiccicate del traverso anche `html.tg-pieno #detailContent>.detail-foto{top:calc(12px + var(--tg-sopra))}` (la specificita' batte `#detailContent>.detail-foto`). Prova nuova in `prove_pieno_girato`; controprova fatta (regola rimessa a `top:12px`: rossa). NON PROVATO: un telefono vero.
+
+## L'anteprima in chat di Bitvero con la copertina nuova (4 dic 2026, suite della promozione)
+
+La copertina intera di Bitvero (722ef84c) era arrivata senza rilanciare `og_racconti.py`: la suite severa era rossa su «bitvero: e' la copertina di oggi». Rigenerato con `python og_racconti.py --scrivi` il solo `assets/og/racconto-bitvero.jpg` (quello di jj-bitcoin cambiava solo nei byte per un'altra libjpeg: lasciato com'era). `prove_storia_dal_link` 55/0; senza il file nuovo 54/1.
