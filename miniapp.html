@@ -2099,16 +2099,19 @@
      megafono, cosi' le etichette restano sotto i loro buchi. */
   #occasioniBanner .occ-cerco .cerco-fondo img,
   #occasioniBanner .occ-cerco .cerco-eti,
-  #occasioniBanner .occ-cerco .cerco-fondo::after{transform-origin:76.34% 104.65%}
+  #occasioniBanner .occ-cerco .cerco-fondo::after{transform-origin:76.34% 100%}
   #occasioniBanner .occ-cerco .cerco-fondo::after{
     animation:sc-alone 9s ease-in-out infinite}
-  /* LA RIGA SUL BORDO DI SOPRA (4 dic 2026, Andrea: «una linea di
+  /* LE RIGHE SUI BORDI DEL VARCO (4 dic 2026, Andrea: «una linea di
      colore diverso» in cima a «In palio», chiara di sera e scura di
-     giorno): col punto comune SOPRA la card (-5,88%), crescendo il
-     disegno scendeva anche dal bordo alto — al picco del respiro una
-     riga di pixel lasciava vedere il fondo della card. Ora il punto sta
-     SUL bordo alto, allo stesso 51,5% della scia: il bordo non si muove
-     piu', e l'attacco con «Cerco» si sposta di un quarto di pixel. */
+     giorno): col punto comune IN MEZZO AL VARCO, «In palio» cresceva da
+     un punto sopra di se' e il suo bordo alto SCENDEVA, «Cerco» da un
+     punto sotto e il suo bordo basso SALIVA — al picco del respiro una
+     riga di pixel del telefono lasciava vedere il fondo della card (in
+     «Cerco» misurata anche li', non segnalata). Ora ognuna cresce dal
+     SUO bordo sul varco, alla stessa x di prima: i due bordi stanno
+     fermi, e con loro i due capi della scia (prima si allontanavano di
+     mezzo pixel). */
   #occasioniBanner .occ-palio img{transform-origin:51.5% 0}
   @media (prefers-reduced-motion:reduce){
     #occasioniBanner .occ-cerco .cerco-fondo::after{animation:none}}
