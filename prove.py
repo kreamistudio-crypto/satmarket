@@ -46838,6 +46838,21 @@ def prove_offerta_quantita():
           "var(--tastiera,0px)))}" in mini)
     prova("...e il foglio CHIUSO resta ancorato al fondo", True,
           "position:fixed;left:0;right:0;bottom:0;" in mini)
+    # IL FOGLIO CHIUSO E' INVISIBILE (4 dic 2026, la home che sfarfallava
+    # sul Realme GT 7): un'ottantina di fogli appesi sotto lo schermo
+    # erano strati che il telefono disegnava lo stesso. Invisibile da
+    # chiuso, visibile SUBITO all'apertura, e all'uscita la visibilita'
+    # aspetta la scivolata (il ritardo gemello dei .22s del transform);
+    # la morfosi resta visibile finche' ha la classe
+    _sh = mini.replace("\r\n", "\n")
+    _k = _sh.find("  .sheet{\n    position:fixed;left:0;right:0;bottom:0;")
+    _blocco = _sh[_k:_sh.index("}", _k)] if _k >= 0 else ""
+    prova("il foglio chiuso e' invisibile, e sparisce DOPO la scivolata", True,
+          "visibility:hidden;transition:transform .22s ease,"
+          "visibility 0s linear .22s;" in _blocco)
+    prova("...e l'aperto (o la morfosi) si vede subito", True,
+          ".sheet.open,.sheet.morfo{visibility:visible;transition-delay:0s}"
+          in _sh)
     prova("...e si accorciano, che 100dvh su iOS non basta", True,
           "- var(--tastiera,0px))" in mini)
     prova("la misura viene da visualViewport", True,

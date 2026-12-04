@@ -14345,7 +14345,24 @@
     max-height:calc(100vh / var(--fs-zoom,1) - 16px - var(--tastiera,0px));
     max-height:calc(100dvh / var(--fs-zoom,1) - 16px - var(--tastiera,0px));
     overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+    visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s;
   }
+  /* IL FOGLIO CHIUSO E' INVISIBILE (4 dic 2026, dal campo: su un Realme
+     GT 7, in Telegram e nel browser, la home SFARFALLAVA da ferma —
+     pezzi di schermo bianchi o sfocati che sparivano e tornavano a ogni
+     fotogramma). I fogli chiusi sono un'ottantina, tutti appesi appena
+     SOTTO lo schermo col loro translateY(100%): ognuno era uno strato
+     che il telefono disegnava lo stesso (213 strati in home, misurati
+     con Chrome; da invisibili 50). Sui telefoni con molti pixel per
+     punto la memoria delle piastrelle non basta, e il compositore
+     butta via a turno pezzi della pagina vera. Un elemento invisibile
+     non si disegna: e' quel che i modali da 768px in su fanno da
+     sempre (stessa regola, piu' sotto). All'USCITA la visibilita'
+     aspetta la fine della scivolata (il ritardo .22s, gemello del
+     transform), all'ENTRATA arriva subito. La morfosi sfuma sul posto
+     e ha il suo ritmo: resta visibile finche' ha la classe. In piu'
+     un foglio chiuso non puo' piu' «sbucare» sotto la pagina. */
+  .sheet.open,.sheet.morfo{visibility:visible;transition-delay:0s}
   /* Il foglio APERTO si alza di quanto la tastiera copre. Sul solo
      `.open`, e col TRANSFORM invece che col `bottom`: alzando il
      bottom si alzerebbero anche i fogli CHIUSI, che stanno nascosti
