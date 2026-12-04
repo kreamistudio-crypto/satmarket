@@ -172347,7 +172347,8 @@ process.stdout.write(JSON.stringify(out));
           "frasi corte lasciano la commissione al conto", [True, True, True, False, True],
           # (27 nov 2026, intervallo-onchain) l'ordine con la cifra scelta, `oS`
           ["contoOnchainP2P({...oS, parte: vendeLui ? 'compro' : 'vendo'," in presa,
-           "corpo: corpoPresaOcP2P(o, vendeLui)," in presa,
+           # (4 dic 2026) la frase sta nel cassetto «Come funziona»
+           "'<div id=\"p2pOcCome\" class=\"p2p-oc-come\">' + esc(corpoPresaOcP2P(o, vendeLui)) + '</div>'" in presa,
            "più la tua metà della commissione e il margine di rete" in frase,
            "meno la tua metà della commissione" in frase,
            "'I sats restano nel deposito finché chi vende non li libera. '" in frase])
@@ -172905,13 +172906,13 @@ const premuto = h => [...h.matchAll(/class="btn (orange|ghost)"[^>]*aria-pressed
   out.ocSats = [satsOcPresaP2P(p2pOnchainLibro.eventi[0], true), satsOcPresaP2P(p2pOnchainLibro.eventi[1], false)];
   out.ocPrima = premuto(reteOcPresaHtmlP2P(p2pOnchainLibro.eventi[0], true));
   out.frasePrima = [corpoPresaOcP2P(p2pOnchainLibro.eventi[0], true), corpoPresaOcP2P(p2pOnchainLibro.eventi[1], false)];
-  NODI.p2pOcPresaRete = {innerHTML: ''}; NODI.confCorpo = {textContent: ''}; NODI.p2pOcPresaConto = {innerHTML: ''};
+  NODI.p2pOcPresaRete = {innerHTML: ''}; NODI.p2pOcCome = {textContent: ''}; /* il cassetto «Come funziona» (4 dic 2026) */ NODI.p2pOcPresaConto = {innerHTML: ''};
   await scegliReteOcPresaP2P(7, 'ln');
-  out.fraseLn = NODI.confCorpo.textContent;
+  out.fraseLn = NODI.p2pOcCome.textContent;
   out.contoLn = NODI.p2pOcPresaConto.innerHTML;
   out.ocLn = [premuto(NODI.p2pOcPresaRete.innerHTML), NODI.p2pOcPresaRete.innerHTML.replace(/<[^>]+>/g, '').replace(/.*Lightning₿ On-chain/, '')];
   await scegliReteOcPresaP2P(8, 'ln');
-  out.fraseDepLn = NODI.confCorpo.textContent;
+  out.fraseDepLn = NODI.p2pOcCome.textContent;
   out.depLn = reteOcPresaHtmlP2P(p2pOnchainLibro.eventi[1], false).replace(/<[^>]+>/g, '').replace(/.*Lightning₿ On-chain/, '');
   /* dopo la presa: chi deposita trova il foglio su Lightning, chi riceve chiede la rotta */
   await applicaReteOcPresaP2P(8, 'compratore');
@@ -172934,7 +172935,7 @@ const premuto = h => [...h.matchAll(/class="btn (orange|ghost)"[^>]*aria-pressed
   await scegliReteOcPresaP2P(7, 'ln');
   out.swapNo = [p2pOcPresaRete[7], premuto(NODI.p2pOcPresaRete.innerHTML),
                 NODI.p2pOcPresaRete.innerHTML.replace(/<[^>]+>/g, '').replace(/.*Lightning₿ On-chain/, ''),
-                NODI.confOk.icona === iconaPresaOcP2P(false), NODI.confCorpo.textContent.indexOf('I sats restano nel deposito') === 0];
+                NODI.confOk.icona === iconaPresaOcP2P(false), NODI.p2pOcCome.textContent.indexOf('I sats restano nel deposito') === 0];
   await scegliReteOcPresaP2P(8, 'ln');
   out.swapNoDep = p2pOcPresaRete[8];
   PREV_NO = null;
@@ -173109,6 +173110,17 @@ def prove_dettaglio_cassetti():
            "const metodo = opz.metodo && !bzVende ?" in tl,
            "const metodo = metodi.length && !bzVende" in to,
            "(bzC ? '<div class=\"p2p-box p2p-accesso\">🧾 Chi ha pubblicato paga in contanti al tabacchino" in ao])
+    # 2c) «Come funziona» (4 dic 2026, Andrea: «sistema tutto tu»): il
+    #     paragrafo lungo della presa on-chain lascia il corpo del foglio e va
+    #     nel terzo cassetto, in tutte e tre le forme; i tasti della rete e
+    #     del metodo lo riscrivono LI' (sennò il testo nuovo finisce fuori)
+    prova("la presa on-chain: la frase lunga nel cassetto «Come funziona» (tre forme), il "
+          "corpo del foglio vuoto, e i due ridisegni scrivono nel cassetto",
+          [3, True, False, 2],
+          [ao.count("+ comeOc"),
+           "corpo: ''," in ao,
+           "corpo: corpoPresaOcP2P(" in ao,
+           mini.count("const corpo = el('p2pOcCome') || el('confCorpo');")])
     # 3) i pezzi puri, in node
     node = shutil.which("node")
     if not node:

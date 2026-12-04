@@ -7580,6 +7580,7 @@
   .p2p-cass-dentro{padding:0 14px 14px}
   .p2p-cass-dentro > :first-child{margin-top:0}
   .p2p-cass-dentro > :last-child{margin-bottom:0}
+  .p2p-oc-come{font-size:13px;color:var(--muted);font-weight:600;line-height:1.5}
   /* IL PERCORSO BARATTOZON (23 set 2026): la testata dice il passo,
      ogni tappa porta il suo numero in un tondo che si spegne in
      verde a passo fatto; i due riquadri del PayCode (chi compra) e
@@ -82984,6 +82985,12 @@ function apriOnchainP2P(id, modo){
     /* Barattozon (4 dic 2026, Andrea: «semplifica anche la pagina degli
        ordini»): la frase che stava sotto l'insegna del metodo */
     + (bzC ? '<div class="p2p-box p2p-accesso">🧾 Chi ha pubblicato paga in contanti al tabacchino il PayCode Amazon che scrivi tu.</div>' : '');
+  /* «COME FUNZIONA» (4 dic 2026, Andrea: «sistema tutto tu»): il
+     paragrafo lungo che stava sotto il titolo va nel suo cassetto, chiuso
+     di serie. I tasti della rete e del metodo lo riscrivono qui dentro
+     (`#p2pOcCome`), come prima riscrivevano `#confCorpo` */
+  const comeOc = cassettoDettP2P('come', 'Come funziona', '',
+    '<div id="p2pOcCome" class="p2p-oc-come">' + esc(corpoPresaOcP2P(o, vendeLui)) + '</div>');
   chiediConferma({
     /* lo stesso cappello del dettaglio Lightning, con la rete sotto
        (20:24, Andrea): era «⛓️ Compri bitcoin on-chain» */
@@ -83065,12 +83072,12 @@ function apriOnchainP2P(id, modo){
       + (bzC ? '<div class="p2p-cassetti">'
           + cassettoDettP2P('conto', 'Il conto', '', contoAttesaP2P(fasciaOc,
                                  'Scrivi i dati del tuo PayCode Amazon per vedere il dettaglio'))
-          + cassettoDettP2P('regole', 'Le regole', '', regoleOc) + '</div>'
+          + cassettoDettP2P('regole', 'Le regole', '', regoleOc) + comeOc + '</div>'
         /* l'intervallo senza cifra: la fascia e la frase di Lightning (27 nov 2026) */
         : intOc && !sceltoOc ? '<div class="p2p-cassetti">'
           + cassettoDettP2P('conto', 'Il conto', '', contoAttesaP2P(fasciaOc,
                                  'Scegli quanto vuoi ' + (vendeLui ? 'inviare' : 'ricevere') + ' per vedere il dettaglio'))
-          + cassettoDettP2P('regole', 'Le regole', '', regoleOc) + '</div>'
+          + cassettoDettP2P('regole', 'Le regole', '', regoleOc) + comeOc + '</div>'
         : typeof contoOnchainP2P === 'function'
         ? (sceltoOc ? rigaImportoSceltoP2P(fasciaOc, sceltoOc, 'cambiaSceltaOcP2P(' + Number(o.id) + ')') : '')
           + '<div class="p2p-cassetti">'
@@ -83078,11 +83085,12 @@ function apriOnchainP2P(id, modo){
               '<div class="p2p-ord lato-' + (vendeLui ? 'compro' : 'vendo') + '" id="p2pOcPresaConto">'
               + contoOnchainP2P({...oS, parte: vendeLui ? 'compro' : 'vendo',
                                  swap: conTasti ? swapOcPresaP2P(o.id, vendeLui) : null}) + '</div>')
-          + cassettoDettP2P('regole', 'Le regole', '', regoleOc)
+          + cassettoDettP2P('regole', 'Le regole', '', regoleOc) + comeOc
           + '</div>' : ''),
     /* in USDT le stesse frasi, con la rete (2 nov 2026); e col tasto
        «⚡ Lightning» scelto la frase dice Lightning (`corpoPresaOcP2P`) */
-    corpo: corpoPresaOcP2P(o, vendeLui),
+    /* ...dal 4 dic 2026 sta nel cassetto «Come funziona» (`comeOc`) */
+    corpo: '',
     /* «COMPRA» / «VENDI» COME NELLA PRESA LIGHTNING (30 ott 2026, 19:04,
        Andrea: «affianco a vendi e compra metti la relativa icona cosi chi
        lo prende sa se e' onchain o lightning»): era «Prendi lo scambio»
@@ -83541,7 +83549,8 @@ function ridisegnaReteOcPresaP2P(id){
   const ok = el('confOk');
   const vecchia = box && o && ok ? ok.querySelector(':scope > .p2p-invia-oc, :scope > .p2p-invia-ico') : null;
   if (vecchia) vecchia.outerHTML = iconaPresaOcP2P((p2pOcPresaRete[o.id] || {}).rete === 'ln');
-  const corpo = el('confCorpo');
+  /* il paragrafo sta nel cassetto «Come funziona» (4 dic 2026) */
+  const corpo = el('p2pOcCome') || el('confCorpo');
   if (box && o && corpo) corpo.textContent = corpoPresaOcP2P(o, o.lato === 'sell');
   const conto = el('p2pOcPresaConto');
   /* (27 nov 2026) sull'intervallo il conto e' quello della cifra scelta */
@@ -83701,7 +83710,8 @@ function scegliMetodoPresaOcP2P(id, m){
   const o = (p2pOnchainLibro.eventi || []).find(x => +x.id === +id);
   const box = el('p2pOcPresaMetodi');
   if (box && o) box.innerHTML = metodiPresaOcHtmlP2P(o, o.lato === 'sell');
-  const corpo = el('confCorpo');
+  /* il paragrafo sta nel cassetto «Come funziona» (4 dic 2026) */
+  const corpo = el('p2pOcCome') || el('confCorpo');
   if (box && o && corpo) corpo.textContent = corpoPresaOcP2P(o, o.lato === 'sell');
 }
 /* ---- il foglio «🔐 Blocca la cauzione» ---- */
