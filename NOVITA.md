@@ -1378,3 +1378,9 @@ frase: Gira il telefono e Barattolo si gira con te: in orizzontale la pagina usa
 dove: ovunque nell'app, col telefono in orizzontale.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · prova-tor-secondo-giro
+frase: Due ritocchi in più dalla prova da Tor. Negli scambi P2P on-chain chi compra legge in chat la riga rossa «⛔ I sats non sono ancora bloccati» finché chi vende non li ha depositati. E a chi entra solo con Nostr i link dei messaggi Nostr aprono il sito di Barattolo, non più Telegram; da Tor Browser la barra propone la stessa pagina sul sito .onion.
+dove: la chat dello scambio on-chain; i messaggi Nostr di Barattolo.
+leva: nessuna
+pubblico: sì

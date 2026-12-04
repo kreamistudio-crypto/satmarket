@@ -129895,12 +129895,17 @@ const CHATSC_PATTO = 'Cifrata fra voi due: Barattolo la trasporta e non la legge
    fra un'ora»): a chi deve PAGARE gli euro, finche' la garanzia non e'
    bloccata, una riga rossa sotto l'avviso di sempre. Sparisce da sola
    alla tacca «Sats in garanzia» (`garanziaBloccataP2P`), perche' la
-   pagina dello scambio si riscrive a ogni cambio di stato. Solo lo
-   scambio Lightning: l'ordine del mercatino e «Contatta» hanno le loro
-   righe. Testo approvato da Andrea il 4 dic 2026. */
+   pagina dello scambio si riscrive a ogni cambio di stato. L'ordine del
+   mercatino e «Contatta» hanno le loro righe. Testo approvato da Andrea
+   il 4 dic 2026.
+   ANCHE LO SCAMBIO ON-CHAIN (4 dic 2026, secondo giro): li' la chat si
+   apre a `preso` e i sats entrano nel 2-di-3 a `depositato`; in mezzo
+   chi compra legge la stessa riga, con la stessa frase — la pagina
+   on-chain chiama quel passo «Sats bloccati», la parola e' gia' sua. */
 const CHATSC_NON_BLOCCATI = '⛔ I sats non sono ancora bloccati. Non pagare adesso: paga solo quando Barattolo ti dice che sono bloccati.';
 /* PURA: questa riga va mostrata a chi guarda questo scambio? */
 function chatScSatsNonBloccatiP2P(o){
+  if (o && o.onchain) return o.lato === 'compro' && o.stato === 'preso';
   return !!o && !o.mercatino && !o.contatta && o.lato === 'compro'
     && CHATSC_NON_PRESO.indexOf(o.stato) < 0 && P2P_FINALI.indexOf(o.stato) < 0
     && CHATSC_DOPO.indexOf(o.stato) < 0 && !garanziaBloccataP2P(o);

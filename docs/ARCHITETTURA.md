@@ -36378,6 +36378,16 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   vecchie) e risponde `nuovi`. (c) LA PORTA RESTA: /api/me porta anche
   `avvisi_app_tutti`, e la fascia, senza avvisi nuovi ma con la lista
   non vuota, resta come riga quieta «📬 I tuoi avvisi · Apri ›».
+  (d) IL DM A CHI NON HA TELEGRAM (stesso giorno, secondo giro):
+  `notifica`, per i soli `tg_id < 0`, passa al DM il testo e i bottoni
+  di `_avviso_senza_telegram`: ogni `LINK_BOT[/app]?startapp=<parola>`
+  diventa `URL_PUBBLICO/?startapp=<parola>` (`_link_senza_telegram`,
+  pura), che la pagina rilegge con `arrivoDaStartapp` come fa per le
+  notifiche sul telefono. L'avviso in app e il bot non cambiano. Da Tor
+  il link resta in chiaro (il server non sa né si segna da dove si
+  legge): l'Onion-Location lo porta uguale sul .onion. (e) LA RIGA
+  ROSSA DELLA CHAT (`chatScSatsNonBloccatiP2P`) vale anche per la riga
+  on-chain (`onchain: true`): a chi compra, nel solo stato `preso`.
   3) IL 10050 ALL'INGRESSO: `_guarda_relay_dm` da /api/me (al più ogni
   `RELAY_DM_RICONTROLLO_S`, un giorno; dopo un giro a vuoto fra
   `RELAY_DM_RIPROVA_S`, dieci minuti) lancia `_controlla_relay_dm`, che

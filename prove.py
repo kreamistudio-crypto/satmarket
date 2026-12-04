@@ -236414,7 +236414,11 @@ def prove_prova_tor():
      4. in cima a Ordini la riga delle offerte di Cerco, coi numeri del
         server (`_offerte_alle_mie_richieste`, su un database vero);
      5. nella chat dello scambio la riga rossa a chi deve pagare, finche'
-        i sats non sono in garanzia.
+        i sats non sono in garanzia — anche nello scambio on-chain, fra
+        `preso` e `depositato` (secondo giro);
+     6. il messaggio Nostr a chi non ha Telegram non porta link di
+        Telegram (`_avviso_senza_telegram`): la stessa parola, sul sito; e
+        da Tor Browser l'Onion-Location la porta uguale sul .onion.
 
     QUEL CHE SI ROMPE IN SILENZIO: un link di fuori (un tracciamento, un
     t.me con una parola sconosciuta) riscritto in casa; `javascript:` che
@@ -236589,6 +236593,10 @@ fuori.rossa = [
   R('pubblicato', 'compro'), R('annullato', 'compro'), R('concluso', 'compro'), R('rilasciato', 'compro'),
   R('attesa_hold_venditore', 'compro', {mercatino: true}),
   R('attesa_hold_venditore', 'compro', {contatta: true}), chatScSatsNonBloccatiP2P(null)];
+const OC = {mercatino: true, onchain: true};
+fuori.rossaOc = [R('preso', 'compro', OC), R('preso', 'vendo', OC), R('depositato', 'compro', OC),
+  R('euro_inviati', 'compro', OC), R('disputa', 'compro', OC), R('pending', 'compro', OC),
+  R('rilasciato', 'compro', OC), R('annullato', 'compro', OC)];
 fuori.frase = CHATSC_NON_BLOCCATI;
 console.log(JSON.stringify(fuori));
 """)
@@ -236656,6 +236664,138 @@ console.log(JSON.stringify(fuori));
     prova("...col testo approvato da Andrea il 4 dic 2026",
           "⛔ I sats non sono ancora bloccati. Non pagare adesso: paga solo "
           "quando Barattolo ti dice che sono bloccati.", out.get("frase"))
+    prova("LA RIGA ROSSA ANCHE NELLO SCAMBIO ON-CHAIN: a chi compra, solo fra "
+          "la presa e il deposito; mai a chi vende, mai a sats depositati, mai "
+          "prima della presa o a scambio finito",
+          [True, False, False, False, False, False, False, False],
+          out.get("rossaOc"))
+    riga_oc = fn("function chatScRigaP2P(id){")
+    prova("...e la riga dello scambio on-chain porta alla chat quel che serve "
+          "al giudice: `onchain`, lo stato e il lato dei bitcoin", True,
+          "onchain: true, numero: oc.id, stato: oc.stato" in riga_oc
+          and "lato: oc.parte === 'vendo' ? 'vendo' : 'compro'" in riga_oc)
+
+    # --- 6) IL MESSAGGIO NOSTR A CHI NON HA TELEGRAM ---------------------
+    BOT, CASA = "https://t.me/ilbarattolobot", "https://barattolo.store"
+    amb = {"re": re, "LINK_BOT": BOT, "URL_PUBBLICO": CASA}
+    for nome in ("_bottoni_avviso", "_link_senza_telegram", "_avviso_senza_telegram"):
+        exec(pezzo(nome), amb)
+    lst = amb["_link_senza_telegram"]
+    prova("IL LINK DEL BOT DIVENTA IL SITO, con la stessa parola: nel testo "
+          "(il punto in coda resta fuori), nella forma con l'app, due nella "
+          "stessa frase",
+          ["Guarda: " + CASA + "/?startapp=annuncio_7.",
+           CASA + "/?startapp=cerco",
+           CASA + "/?startapp=annuncio_1 e " + CASA + "/?startapp=scambio_abcdefgh12_chat"],
+          [lst("Guarda: " + BOT + "?startapp=annuncio_7."),
+           lst(BOT + "/app?startapp=cerco"),
+           lst(BOT + "?startapp=annuncio_1 e " + BOT + "?startapp=scambio_abcdefgh12_chat")])
+    FUORI = [BOT, BOT + "2?startapp=annuncio_7", "https://t.me/altrobot?startapp=annuncio_7",
+             "https://t.me/BarattoloVetrina/12", CASA + "/?ordine=7",
+             "https://tracking.example/x?startapp=annuncio_7",
+             BOT + "?startapp=" + "a" * 65, ""]
+    prova("...e non si tocca il resto: il bot senza parola, un bot dal nome "
+          "che comincia uguale, un altro bot, un canale, il sito, un link di "
+          "fuori, una parola troppo lunga (mai tradotta a meta')",
+          FUORI, [lst(x) for x in FUORI])
+    ast = amb["_avviso_senza_telegram"]
+    B1, B2 = ("Apri l'annuncio", BOT + "?startapp=annuncio_7"), ("📦 Apri l'ordine", CASA + "/?ordine=7")
+    prova("I BOTTONI tornano nella forma in cui sono arrivati: niente, una "
+          "coppia, una lista; quello del sito resta com'e'",
+          [("ciao", None), ("ciao", ("Apri l'annuncio", CASA + "/?startapp=annuncio_7")),
+           ("ciao", [("Apri l'annuncio", CASA + "/?startapp=annuncio_7"), B2]),
+           ("ciao", B2)],
+          [ast("ciao", None), ast("ciao", B1), ast("ciao", [B1, B2]), ast("ciao", B2)])
+
+    # dentro `notifica`: solo il DM di chi non ha Telegram cambia
+    import asyncio as _aio
+
+    class _Riga(dict):
+        pass
+
+    class _Con:
+        def __init__(self, riga):
+            self.riga = riga
+
+        def execute(self, *a):
+            return self
+
+        def fetchone(self):
+            return self.riga
+
+        def close(self):
+            pass
+
+    def giro(tg, riga, col_traduttore=True):
+        visti = {}
+
+        async def _dm(npub, testo, ripiego, *b):
+            visti["dm"] = [testo, list(b)]
+
+        async def _app(tg_id, testo, bottone=None):
+            visti["app"] = [testo, bottone]
+
+        async def _tg(tg_id, testo, *b, **k):
+            visti["tg"] = [testo, list(b)]
+            return "ok"
+
+        async def _privati(*a, **k):
+            return ""
+
+        da_fare = []
+        a = {"db": lambda: _Con(riga), "_manda_telegram": _tg,
+             "_dm_nostr_con_ripiego": _dm, "_avviso_in_app_sottofondo": _app,
+             "_avvisi_privati_manda": _privati,
+             "asyncio": types_ns(create_task=da_fare.append),
+             "MODALITA_COLLAUDO": False, "WEB_PUSH_ATTIVO": False,
+             "print": lambda *x, **k: None}
+        if col_traduttore:
+            a.update({k: amb[k] for k in ("re", "LINK_BOT", "URL_PUBBLICO", "_bottoni_avviso",
+                                          "_link_senza_telegram", "_avviso_senza_telegram")})
+        exec("async " + pezzo("notifica"), a)
+
+        async def tutto():
+            await a["notifica"](tg, "Offerta: " + BOT + "?startapp=annuncio_7", B1)
+            for c in da_fare:
+                await c
+        _aio.run(tutto())
+        return visti
+    NOSTR = _Riga(canale_notifiche="", npub="", npub_verificata=0, npub_accesso="npub1x")
+    v = giro(-5, NOSTR)
+    prova("NOTIFICA, a chi NON ha Telegram: nel DM il link e' quello del sito, "
+          "nel testo e nel bottone; l'avviso in app resta com'e' (lo traduce la pagina)",
+          [["Offerta: " + CASA + "/?startapp=annuncio_7",
+            [("Apri l'annuncio", CASA + "/?startapp=annuncio_7")]],
+           ["Offerta: " + BOT + "?startapp=annuncio_7", B1]],
+          [v.get("dm"), v.get("app")])
+    v = giro(555, _Riga(NOSTR, canale_notifiche="entrambi"))
+    prova("...a chi HA Telegram non cambia niente: nel DM e nel bot il link "
+          "della Mini App",
+          [["Offerta: " + BOT + "?startapp=annuncio_7", [B1]],
+           ["Offerta: " + BOT + "?startapp=annuncio_7", [B1]]],
+          [v.get("dm"), v.get("tg")])
+    v = giro(-5, NOSTR, col_traduttore=False)
+    prova("...e se il traduttore non c'e' (le prove che montano `notifica` da "
+          "sola) il DM parte com'e' sempre partito",
+          ["Offerta: " + BOT + "?startapp=annuncio_7", [B1]], v.get("dm"))
+    prova("`notifica` traduce SOLO per chi non ha Telegram, e solo il DM", True,
+          "if tg_id < 0:\n            try:\n                testo_dm, bottone_dm = "
+          "_avviso_senza_telegram(testo, bottone)" in pezzo("notifica")
+          and "dest_npub, testo_dm, 0 if via_telegram else max(tg_id, 0)," in pezzo("notifica")
+          and "_avviso_in_app_sottofondo(tg_id, testo, bottone)" in pezzo("notifica"))
+
+    # ...e da Tor Browser: l'Onion-Location porta la stessa parola sul .onion
+    v3 = "a" * 52 + "bcdq.onion"
+    amb_ol = {"re": re, "_FORMA_ONION_V3": re.compile(r"^[a-z2-7]{56}\.onion$"),
+              "_SICURI_URL": "/%-._~!$&'()*+,;=:@", "ONION_HOST": "",
+              "MODALITA_COLLAUDO": False,
+              "_host_con_hsts": lambda h, c=False: h == "barattolo.store" and not c}
+    exec(pezzo("_onion_location"), amb_ol)
+    prova("DA TOR BROWSER il link del sito propone la STESSA pagina sul .onion: "
+          "la parola `startapp` e l'ordine passano interi nell'Onion-Location",
+          ["http://" + v3 + "/?startapp=annuncio_7", "http://" + v3 + "/?ordine=7"],
+          [amb_ol["_onion_location"]("barattolo.store", "/", "startapp=annuncio_7", False, v3),
+           amb_ol["_onion_location"]("barattolo.store", "/", "ordine=7", False, v3)])
 
 
 def prove_categorie_delle_prove():

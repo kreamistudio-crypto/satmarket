@@ -26174,6 +26174,45 @@ async def _avviso_in_app_sottofondo(tg_id: int, testo: str, bottone=None):
         print(f"⚠️ Avviso in app non salvato per l'utente {tg_id}: {e}")
 
 
+# ═══ IL DM A CHI NON HA TELEGRAM NON PORTA LINK DI TELEGRAM (4 dic 2026) ═══
+# Dalla prova da Tor con la chiave Nostr (cantiere prova-tor, secondo
+# giro): «la notifica mi rimanda a un link Telegram». Molti avvisi
+# portano `link_telegram` (`t.me/<bot>?startapp=annuncio_7`), nel testo o
+# nel bottone: a chi e' entrato solo con Nostr quel link apre Telegram,
+# dove il suo account non c'e'. Nel SUO messaggio Nostr diventa
+# l'indirizzo del sito con la stessa parola (`/?startapp=annuncio_7`),
+# che la pagina rilegge col suo vocabolario (`arrivoDaStartapp`): la
+# stessa strada delle notifiche sul telefono (`push_carico`). Chi ha
+# Telegram non cambia di una riga. E DA TOR: il link resta quello del
+# sito in chiaro (il server non sa da dove si leggera' il messaggio, e
+# non se lo segna); aperto con Tor Browser, l'intestazione
+# Onion-Location propone la stessa pagina sul .onion, percorso e parola
+# compresi (`_onion_location`), e li' c'e' il login.
+def _link_senza_telegram(testo) -> str:
+    """PURA: ogni link che apre la Mini App del NOSTRO bot (`LINK_BOT`,
+    anche nella forma `…/<app>` di `TELEGRAM_MINIAPP_LINK`) con una parola
+    `startapp` diventa `URL_PUBBLICO/?startapp=<parola>`. Ogni altro
+    indirizzo, anche di Telegram (un canale, un altro bot), resta com'e'."""
+    return re.sub(
+        re.escape(LINK_BOT) + r"(?:/[A-Za-z0-9_]{3,30})?\?startapp="
+        r"([A-Za-z0-9_-]{1,64})(?![A-Za-z0-9_-])",
+        lambda m: f"{URL_PUBBLICO}/?startapp={m.group(1)}", str(testo or ""))
+
+
+def _avviso_senza_telegram(testo, bottone) -> tuple:
+    """PURA: il testo e i bottoni di un avviso per chi non ha Telegram,
+    coi link del bot tradotti (`_link_senza_telegram`). I bottoni tornano
+    nella forma in cui sono arrivati: niente, una coppia, o una lista."""
+    righe = [(e, _link_senza_telegram(u)) for e, u in _bottoni_avviso(bottone)]
+    if not righe:
+        nuovo = bottone
+    elif isinstance(bottone, list):
+        nuovo = righe
+    else:
+        nuovo = righe[0]
+    return _link_senza_telegram(testo), nuovo
+
+
 async def _dm_nostr_con_ripiego(npub: str, testo: str, ripiego_tg_id: int,
                                 bottone: tuple = None):
     """Il ramo Nostr di notifica(), in sottofondo: prova il DM cifrato
@@ -26716,9 +26755,19 @@ async def notifica(tg_id: int, testo: str, bottone: tuple = None):
         # In sottofondo: i relay possono metterci secondi e notifica()
         # gira anche dentro l'orologio e gli sblocchi. Il ripiego
         # Telegram scatta solo se non stiamo gia' avvisando li'.
+        # A CHI NON HA TELEGRAM il DM non porta link di Telegram (4 dic
+        # 2026, vedi `_avviso_senza_telegram`). Il `try` largo e' per le
+        # prove che montano questa funzione da sola: li' il traduttore
+        # non c'e', e il DM parte com'e' sempre partito.
+        testo_dm, bottone_dm = testo, bottone
+        if tg_id < 0:
+            try:
+                testo_dm, bottone_dm = _avviso_senza_telegram(testo, bottone)
+            except Exception:
+                testo_dm, bottone_dm = testo, bottone
         asyncio.create_task(_dm_nostr_con_ripiego(
-            dest_npub, testo, 0 if via_telegram else max(tg_id, 0),
-            *([bottone] if bottone else [])))
+            dest_npub, testo_dm, 0 if via_telegram else max(tg_id, 0),
+            *([bottone_dm] if bottone_dm else [])))
     if via_telegram:
         # IL FAIL-OPEN CHE IL DOCSTRING PROMETTEVA DA SEMPRE (set 2026,
         # ordine 151): qui l'unico `try` copriva la lettura del
