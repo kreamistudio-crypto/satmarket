@@ -759,8 +759,17 @@ RACCONTI_NEGOZI = {
         # solo il glitch nel telefono, non dovevi farlo uguale a quella di
         # Bitcoin Labs»): niente linea del bordo, e il riflesso a zona
         # vuota, che non passa.
+        # LE BANCONOTE IN PRIMO PIANO (4 dic 2026, AndreAI: «troppo
+        # lontane... molto piu' in primo piano, si devono vedere solo le
+        # punte»): foto Flow nuova da zero, la stessa piazza, il ventaglio
+        # attaccato all'obiettivo in basso a sinistra, grande e NITIDO
+        # («non mi piace perche' le banconote sono sfocate»), tagliato dal
+        # bordo. Il telefono stava troppo in basso («quasi esce fuori»):
+        # l'inquadratura e' alzata di 40 px (scelta A di Andrea, fra questa
+        # e una foto nuova col telefono all'altezza del viso). Lo schermo
+        # del glitch e' misurato sulla foto nuova, un po' inclinata.
         "effetti": {"riflesso": [0, 0, 0, 0], "linea": False, "cade": "niente",
-                    "telefono": [53.7, 16.9, 6.2, 27.7]},
+                    "telefono": [56.3, 66.9, 5.0, 20.1]},
         "blocchi": [
             {"t": "punti", "h": "PERCHÉ SCAMBIARE CON Jj SU BARATTOLO", "voci": [
                 {"e": "🔒", "h": "I sats restano bloccati fino alla fine",
