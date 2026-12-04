@@ -101402,6 +101402,7 @@ def prove_indietro_dal_libro():
     _funz = ("function navVista(){", "function navPila(){", "function navChiudiStrato(s){",
              "function navRendiVista(b){", "function navRiflette(){",
              "function navApplica(s){", "function navIndietro(){", "function navFreccia(pila){",
+             "function navDentro(pila){",
              "function navMotore(){", "function passoPilaP2P(ora, st, sotto){",
              "function navGiu(){", "function vaiEsplora(){",
              "function navArmaGesto(dentro){", "function navArrivoSecco(){",
@@ -102550,7 +102551,7 @@ def _banco_ricarica_resta(mini, scenari, url="/"):
     funz = ("function navVista(){", "function navPila(){", "function navChiudiStrato(s){",
             "function navRiapriStrato(s){", "function navRendiVista(b){",
             "function navRiflette(){", "function navApplica(s){", "function navIndietro(){",
-            "function navFreccia(pila){", "function navArmaGesto(dentro){",
+            "function navFreccia(pila){", "function navDentro(pila){", "function navArmaGesto(dentro){",
             "function navArrivoSecco(){", "function navMotore(){",
             "function passoPilaP2P(ora, st, sotto){", "function navGiu(){",
             "function vaiEsplora(){", "function tornaATutto(){",
@@ -103515,6 +103516,86 @@ def tempo_pagare_nel_banco(amb, acceso=True):
               "_minuti_pagare_ordine_p2p"):
         exec(_senza_prosa(pezzo(f)), amb)
     return amb
+
+
+def prove_tondo_telegram_resta_aperto():
+    """IL TONDO TELEGRAM NON CHIUDE BARATTOLO (4 dic 2026, dal campo, foto
+    di Andrea: dal profilo di chi ha pubblicato un ordine P2P, il tondo
+    Telegram apriva la chat e su Telegram Desktop la Mini App si chiudeva).
+    LETTO NEL SORGENTE DI TELEGRAM DESKTOP (attach_bot_webview.cpp e
+    bot_attach_web_view.cpp): una navigazione della WebView verso t.me (il
+    window.open di prima) passa da botHandleLocalUri(uri, false) e il false
+    chiude il pannello; web_app_open_tg_link, cioe' openTelegramLink, passa
+    true e lo lascia aperto. Il banco fa girare la funzione vera con un tg
+    finto: dentro Telegram si chiama openTelegramLink, mai window.open;
+    fuori la scheda nuova come prima.
+    E LA FRECCIA SI RIDICE AL RITORNO (cura per ipotesi del tasto indietro
+    che sul telefono a volte non rispondeva dopo la chat): lo script di
+    Telegram manda la freccia al client solo quando il suo stato cambia,
+    quindi al ritorno navRidiciFreccia la spegne e riaccende — solo se c'e'
+    dove tornare, con lo stesso giudice di navFreccia, e solo a pagina
+    visibile."""
+    print("\n--- IL TONDO TELEGRAM NON CHIUDE BARATTOLO ---")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    _ch = pezzo_js(mini, "function apriChat(username){", "\n}\n") + "\n}\n"
+    _de = pezzo_js(mini, "function navDentro(pila){", "\n}\n") + "\n}\n"
+    _ri = pezzo_js(mini, "function navRidiciFreccia(){", "\n}\n") + "\n}\n"
+    _fr = pezzo_js(mini, "function navFreccia(pila){", "\n}\n")
+    prova("navFreccia e il ritorno chiedono allo stesso giudice", True,
+          "navDentro(pila)" in _fr and "navDentro(navPila())" in _ri)
+    prova("il ritorno si ascolta sia con 'activated' sia con visibilitychange", True,
+          "tg.onEvent?.('activated', navRidiciFreccia);" in mini
+          and "document.addEventListener('visibilitychange', navRidiciFreccia);" in mini)
+    banco = r"""
+let LOG = [];
+let DEMO = false, collaudo = false;
+const toast = t => LOG.push('toast:' + t);
+const window = { open: (u, d) => LOG.push('open:' + u + ':' + d) };
+const RADICE_MADRE = 'esplora';
+let PILA = [{t:'v', v:'esplora'}];
+const navPila = () => PILA;
+const history = { state: null };
+const document = { hidden: false };
+let tg = null;
+function tgFinto(){
+  return { initData: 'x', isVersionAtLeast: () => true,
+           openTelegramLink: u => LOG.push('tglink:' + u),
+           BackButton: { show: () => LOG.push('show'), hide: () => LOG.push('hide') } };
+}
+""" + _ch + _de + _ri + r"""
+const out = {};
+tg = tgFinto(); LOG = []; apriChat('cyphergatto'); out.dentro = LOG.slice();
+tg = null; LOG = []; apriChat('cyphergatto'); out.fuori = LOG.slice();
+tg = tgFinto(); tg.openTelegramLink = () => { throw Error('WebAppTgUrlInvalid'); };
+LOG = []; apriChat('cyphergatto'); out.rifiuto = LOG.slice();
+tg = tgFinto(); LOG = []; apriChat(''); out.vuoto = LOG.length === 1 && LOG[0].startsWith('toast:');
+tg = tgFinto();
+PILA = [{t:'v', v:'negozio'}]; LOG = []; navRidiciFreccia(); out.negozio = LOG.slice();
+PILA = [{t:'v', v:'esplora'}, {t:'f', k:'p2pDettSheet'}]; LOG = []; navRidiciFreccia(); out.foglio = LOG.slice();
+PILA = [{t:'v', v:'esplora'}]; LOG = []; navRidiciFreccia(); out.madre = LOG.slice();
+history.state = {d: 2}; LOG = []; navRidiciFreccia(); out.gradino = LOG.slice(); history.state = null;
+PILA = [{t:'v', v:'negozio'}]; document.hidden = true; LOG = []; navRidiciFreccia(); out.nascosta = LOG.slice();
+document.hidden = false; tg = null; LOG = []; navRidiciFreccia(); out.fuoriTg = LOG.slice();
+console.log(JSON.stringify(out));
+"""
+    out = _node_banco(banco)
+    if out is None:
+        salta("il banco del tondo Telegram", "serve node")
+        return
+    prova("dentro Telegram il tondo apre la chat con openTelegramLink, e window.open non parte",
+          ["tglink:https://t.me/cyphergatto"], out.get("dentro"))
+    prova("fuori da Telegram resta la scheda nuova", ["open:https://t.me/cyphergatto:_blank"],
+          out.get("fuori"))
+    prova("se lo script di Telegram rifiuta il link, la scheda nuova fa da rete",
+          ["open:https://t.me/cyphergatto:_blank"], out.get("rifiuto"))
+    prova("senza username resta l'avviso, e nient'altro", True, out.get("vuoto"))
+    prova("al ritorno su una pagina con dove tornare la freccia si spegne e riaccende",
+          [["hide", "show"], ["hide", "show"], ["hide", "show"]],
+          [out.get("negozio"), out.get("foglio"), out.get("gradino")])
+    prova("...sulla madre nuda non si accende niente (li' l'indietro chiude l'app)", [],
+          out.get("madre"))
+    prova("...a pagina nascosta e fuori da Telegram non si fa niente", [[], []],
+          [out.get("nascosta"), out.get("fuoriTg")])
 
 
 def prove_p2p_eventi():
@@ -236737,7 +236818,7 @@ CATEGORIE = {
     guardia_liquidita canale_admin gruppo_admin_coda deploy_nel_gruppo
     bussola tetto_claude_md novita_md conoscenza_tappo leve_nel_libro annotazioni_negli_ambienti nwc_cifratura
     bundle_nostr relay_chiavi ronda_nodo semina_demo
-    indietro_app_android esclusioni_relay letture_relay_collaudo
+    indietro_app_android tondo_telegram_resta_aperto esclusioni_relay letture_relay_collaudo
     telegram_simulato_collaudo leve_mai_doppie sintassi_client
     guscio_apertura guscio_barra_e_scarto app_android
     permesso_splash_apk avvio_apk bunker_muto login_qr cassetta_nip46
@@ -238050,6 +238131,7 @@ def main():
     prove_indietro_dal_libro,
     prove_ricarica_resta,
     prove_indietro_app_android,
+    prove_tondo_telegram_resta_aperto,
     prove_p2p_canale,
     prove_p2p_canonico,
     prove_p2p_bundle,

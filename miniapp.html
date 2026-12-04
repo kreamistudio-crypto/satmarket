@@ -27591,10 +27591,13 @@ function navIndietro(){
    case, the user will still be able to minimize and close the Mini App
    by swiping the Mini App's header». La freccetta ⌄ chiude l'app
    sempre, ovunque ci si trovi. */
+function navDentro(pila){
+  return pila.length > 1                       /* uno strato da chiudere */
+      || !!(history.state?.d)                  /* un gradino nostro sotto */
+      || !(pila[0].t==='v' && pila[0].v===RADICE_MADRE);  /* non e' la madre */
+}
 function navFreccia(pila){
-  const dentro = pila.length > 1                       /* uno strato da chiudere */
-              || !!(history.state?.d)                  /* un gradino nostro sotto */
-              || !(pila[0].t==='v' && pila[0].v===RADICE_MADRE);  /* non e' la madre */
+  const dentro = navDentro(pila);
   /* ...ed e' la stessa domanda del guardiano dell'app Android */
   navArmaGesto(dentro);
   if (!tg?.initData) return;
@@ -27939,6 +27942,30 @@ function navMotore(){
      chiede una traversata, non smonta niente per conto suo. */
   if (tg?.initData) tg.onEvent?.('backButtonClicked', navIndietro);
   navFreccia(navPila());
+}
+
+/* LA FRECCIA SI RIDICE AL RITORNO (4 dic 2026, dal campo: sul telefono,
+   aperta una chat dal tondo Telegram e riaperta la Mini App dalla barra
+   in basso, a volte l'indietro non rispondeva). Non riprodotto: e' una
+   cura per ipotesi, e va detto. Lo script di Telegram manda la freccia
+   al client solo quando il suo stato CAMBIA, quindi un client che la
+   perde mentre l'app e' ridotta non la riavrebbe piu' da show(). Al
+   ritorno ('activated', Bot API 8.0, e visibilitychange per i client
+   piu' vecchi) la si spegne e riaccende: due messaggi, e lo stato giusto
+   torna al client. Chi decide se la freccia c'e' e' lo stesso giudice di
+   navFreccia. Sta fuori da navMotore perche' e' un ascolto di pagina,
+   non un pezzo del motore. */
+function navRidiciFreccia(){
+  if (document.hidden || !tg?.initData) return;
+  try {
+    if (!tg.BackButton || !tg.isVersionAtLeast?.('6.1')) return;
+    if (!navDentro(navPila())) return;
+    tg.BackButton.hide(); tg.BackButton.show();
+  } catch(e){}
+}
+if (tg?.initData) {
+  tg.onEvent?.('activated', navRidiciFreccia);
+  document.addEventListener('visibilitychange', navRidiciFreccia);
 }
 
 /* ---------------- il gesto di aggiornamento ----------------
@@ -33375,10 +33402,22 @@ function condividiNegozio(){
 }
 
 /* ---------------- dettaglio ---------------- */
+/* DENTRO TELEGRAM LA CHAT SI APRE CON openTelegramLink (4 dic 2026, dal
+   campo: su Telegram Desktop il tondo Telegram chiudeva Barattolo e si
+   ripartiva da capo). LETTO NEL SORGENTE DI TELEGRAM DESKTOP
+   (attach_bot_webview.cpp): una navigazione della WebView verso t.me —
+   cioe' il window.open di prima — passa da botHandleLocalUri(uri, false),
+   e quel false chiude la Mini App; web_app_open_tg_link, cioe'
+   openTelegramLink, la chiama con true e la lascia aperta. Fuori da
+   Telegram resta la scheda nuova. */
 function apriChat(username){
   if (!username) { toast('Questo utente non ha uno username Telegram pubblico'); return; }
   if (DEMO || collaudo) { toast(`💬 In produzione apre la chat con @${username}`); return; }
-  window.open(`https://t.me/${username}`, '_blank');
+  const url = `https://t.me/${username}`;
+  if (tg?.initData && tg.openTelegramLink) {
+    try { tg.openTelegramLink(url); return; } catch(e){}
+  }
+  window.open(url, '_blank');
 }
 
 /* ---- i ponti di contatto tra le parti ----
