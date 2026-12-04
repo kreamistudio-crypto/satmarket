@@ -854,7 +854,7 @@ RACCONTI_NEGOZI = {
         # in percentuali della card.
         "effetti": {"riflesso": [0, 0, 0, 0], "linea": False, "cade": "niente",
                     "schermo": {
-                        "dove": [63.1, 35.3, 17.9, 35.5],
+                        "dove": [61.6, 34.4, 18.8, 37.3],
                         "grande": True,
                         "pagine": [
                             {"t": "logo", "n": 5, "h": "Bitvero"},
