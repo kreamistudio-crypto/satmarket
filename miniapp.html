@@ -6423,9 +6423,9 @@
      nell'ombra sotto la curva, che si spegne a meta' altezza */
   /* la sfocatura del vetro sta qui, un verso per regola: il censimento degli
      effetti ridotti vuole per ognuna il suo vetro scuro PIENO nel blocco */
-  .p2p-valore.mercato-su{--valore-muto:#A7BDB2;
+  .p2p-valore.mercato-su{
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-  .p2p-valore.mercato-giu{--valore-muto:#C8B0AA;--valore-giu:#F4917F;
+  .p2p-valore.mercato-giu{--valore-giu:#F4917F;
     -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
   .p2p-valore.mercato-su .p2p-valore-cifra,.p2p-valore.mercato-giu .p2p-valore-cifra{letter-spacing:.5px;color:#fff;
     text-shadow:0 0 18px rgba(255,255,255,.3),0 2px 4px rgba(0,0,0,.55)}
@@ -6440,6 +6440,10 @@
   .p2p-valore:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
   .p2p-valore.girabile{cursor:pointer}
   .p2p-valore-sx{flex:1;min-width:0;display:block}
+  /* «1 BTC adesso» SEMPRE NEUTRO (4 dic 2026, Andrea: «deve essere
+     sempre neutra però, né verde né rossa»): il grigio caldo di casa
+     anche quando il mercato tinge la carta; prima le due regole del
+     verso gli davano un grigio verdino e un grigio rosato */
   .p2p-valore-et{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--valore-muto)}
   /* (14 nov 2026, Andrea: «levami quel pallino verde affianco alla scritta
      1 BTC adesso»): l'etichetta e' solo testo, senza il pallino */
