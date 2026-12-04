@@ -224505,7 +224505,7 @@ console.log(JSON.stringify(r));
 """
     out = _node_banco(banco)
     if out is None:
-        salta("il blocco automatico nella pagina: node non c'e'")
+        salta("il blocco automatico nella pagina", "node non c'e'")
     else:
         prova("il rango: 1 col blocco automatico pronto (vince sul badge), 2 col badge, 3 gli altri",
               [1, 2, 1, 3, 3], out.get("rango"))
