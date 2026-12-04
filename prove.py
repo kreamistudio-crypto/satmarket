@@ -103039,8 +103039,11 @@ def _banco_ricarica_resta(mini, scenari, url="/"):
             "SICUREZZA_URL", "PRIVACY_URL", "P2P_URL", "P2P_SCAMBIO_URL",
             "P2P_ORDINE_URL", "CONSIGLIATI_URL", "CATEGORIA_URL",
             "CATEGORIA_DA_URL", "OFFERTA_URL", "BARATTOLO_URL", "BOZZA_URL",
-            "INVITO_ALFABETO_CLIENT"))
+            "INVITO_ALFABETO_CLIENT", "INVITO_SCELTO_CLIENT"))
         + _blocco("const navUguali = ", "));")
+        # (4 dic 2026, codice scelto BITVERO) INVITO_URL chiede il giudice
+        # della forma, che ora e' una funzione sua
+        + _blocco("function codiceInvitoInForma(c){", "\n}\n")
         + _blocco("const INVITO_URL = (() => {", "})();")
         + _blocco("const P2P_GRUPPI = [", "];")
         + _blocco("const P2P_VERSI_MIEI = [", "];")

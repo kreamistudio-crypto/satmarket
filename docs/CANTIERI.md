@@ -98369,3 +98369,5 @@ LA CURA. Una guardia in più in `_guardie_fusione`, come per l'asta e l'on-chain
 Secondo giro della revisione: la guardia guarda solo la metà Nostr (l'id che resta non perde niente) e i versamenti con la stessa finestra del giro che li accredita (`SALVADANAIO_RIPRESA_S`, un'ora dopo la scadenza): un pagamento fatto all'ultimo secondo e accreditato in ritardo non finisce più sull'id sparito. Controprova: con la finestra vecchia 2 rosse.
 
 E `collaudo_feedback_modificabile`: l'avviso del voto cambiato cercava «#N» dell'affare, che gli avvisi d'ordine non dicono più; ora cerca il titolo in testa e che il numero non ci sia. Controprova: con l'avviso senza titolo, rossa; col codice vero 57/0.
+
+E `prove_ricarica_resta` (54 rosse nel giro finale): il banco della ricarica monta `INVITO_URL`, che col codice scelto (200e852e) chiede `codiceInvitoInForma` e `INVITO_SCELTO_CLIENT`; ora li monta veri. Prima 54 rosse («codiceInvitoInForma is not defined»), dopo verde.
