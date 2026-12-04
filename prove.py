@@ -143752,11 +143752,12 @@ def prove_effetti_ridotti():
     # EMENDATA (3 dic 2026, il banner «vetro cinema» del prezzo P2P):
     # la sesta e la settima sono il vetro del banner nei due versi del
     # mercato, ognuna col suo vetro scuro pieno nel blocco
-    prova("le regole che sfocano sono queste sette (chi ne aggiunge una "
+    # EMENDATA (4 dic 2026, la «copertina» del banner del prezzo): il
+    # banner e' nero pieno, niente piu' sfocatura dietro: si torna a cinque
+    prova("le regole che sfocano sono queste cinque (chi ne aggiunge una "
           "la scrive qui, e le da' il suo colore pieno)",
           ["#barraCompra", "#barraPacco", "#testModale",
-           "#view-acquisto .ctrl-fondo", ".p2p-valore.mercato-giu",
-           ".p2p-valore.mercato-su", "nav"],
+           "#view-acquisto .ctrl-fondo", "nav"],
           sorted(s for s, c in sfocano))
     senza_pieno = [s for s, c in sfocano
                    if "background:var(--nav-bg)" not in c
@@ -174160,6 +174161,25 @@ console.log(JSON.stringify(out));
            'class="p2p-valore-dx su"' in g[0],
            'class="p2p-valore-var giu">▼ 3,4% · 7 giorni' in g[1],
            'class="p2p-valore-dx giu"' in g[1], g[2] == g[0], r.get("vibra")])
+    # LA COPERTINA (4 dic 2026, Andrea: la «C1», poi «solamente il pallino
+    # alla fine della linea»): la linea stirata su tutto il banner con lo
+    # spessore suo, il pallino tondo fuori dal disegno (dentro sarebbe un
+    # ovale), la linea prima delle scritte (sotto di loro senza z-index)
+    _pal = re.search(r'<i class="p2p-valore-pallino su" aria-hidden="true" '
+                     r'style="left:([\d.]+)%;top:([\d.]+)%"></i>', g[0])
+    prova("la copertina: linea stirata con lo spessore suo, niente cerchi nel disegno, "
+          "il pallino tondo in percentuale sull'ultimo punto, la linea prima delle scritte",
+          [True, 2, False, True, True, True],
+          ['preserveAspectRatio="none"' in g[0], g[0].count('vector-effect="non-scaling-stroke"'),
+           "<circle" in g[0], bool(_pal) and 90 < float(_pal.group(1)) < 100,
+           bool(_pal) and 0 <= float(_pal.group(2)) <= 100,
+           -1 < g[0].find('class="p2p-valore-dx') < g[0].find('class="p2p-valore-sx"')])
+    prova("...e il CSS: nero pieno senza sfocatura, la linea a tutto banner sfumata da due "
+          "maschere, il pallino senza z-index", [True, False, True, True],
+          [":root{--valore-vetro:linear-gradient(180deg,#0A0A0A 0%,#000 100%)}" in mini,
+           bool(re.search(r"\.p2p-valore\.mercato-(su|giu)\{[^}]*backdrop-filter", mini)),
+           "mask-composite:intersect}" in mini,
+           ".p2p-valore-pallino{position:absolute;width:8px;" in mini])
     prova("...la card e' un role=button (dentro c'e' il bottone del simbolo) che dice "
           "tutto alla voce, e senza dollaro il simbolo e' solo un simbolo", [True, False],
           # (3 dic 2026) la classe porta anche il verso del mercato
@@ -174264,7 +174284,8 @@ console.log(JSON.stringify(out));
           "sta `position:relative` come le card degli ordini",
           [True, [], [], True],
           [len(regole_card) > 10,
-           [r for r in regole_card if "transform" in r],
+           # (4 dic 2026) `text-transform` non e' un `transform`: non fa piani
+           [r for r in regole_card if re.search(r"(?<![a-z-])transform", r)],
            [r for r in regole_card if "z-index" in r or "will-change" in r],
            any(r.startswith(".p2p-valore{") and "position:relative" in r for r in regole_card)])
 

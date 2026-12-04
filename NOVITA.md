@@ -1258,3 +1258,9 @@ frase: Il dettaglio di un ordine P2P è più ordinato: in cima la cifra grande c
 dove: P2P → il libro ordini → tocca un ordine.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · p2p-prezzo-copertina
+frase: Il prezzo «1 BTC adesso» in cima al libro P2P ha un vestito nuovo, da film: nero pieno, la cifra grande e la linea del prezzo che attraversa tutta la card, verde se bitcoin sale e rossa se scende.
+dove: P2P → il libro ordini, in cima.
+leva: nessuna
+pubblico: sì

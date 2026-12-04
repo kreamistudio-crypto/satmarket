@@ -6420,35 +6420,45 @@
      da schermo — e «va bene la versione scura normale»): il vetro di
      sera scende verso il nero, di giorno e' quasi nero; bordi piu'
      scuri, cifra bianca piena, linea un filo piu' spessa */
-  :root{--valore-vetro:linear-gradient(160deg,rgba(28,20,14,.95) 0%,rgba(6,4,3,.98) 100%)}
-  html[data-tema="scuro"]{--valore-vetro:linear-gradient(160deg,rgba(255,255,255,.07) 0%,rgba(0,0,0,.28) 100%)}
-  .p2p-valore.mercato-su,.p2p-valore.mercato-giu{border-color:transparent;
-    box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 16px 30px rgba(0,0,0,.65);
-    background:radial-gradient(140% 150% at 45% 40%,rgba(0,0,0,0) 42%,rgba(0,0,0,.75) 100%),
-      linear-gradient(180deg,rgba(255,255,255,.11) 0%,rgba(255,255,255,0) 40%),var(--valore-vetro);
+  /* LA COPERTINA (4 dic 2026, cantiere card-p2p-semplici, Andrea:
+     bocciati S1, tre colori — petrolio, viola notte, brace — e altri sei
+     — vino, verde bottiglia, indaco, nero e arancio, acciaio, bronzo —,
+     poi «un effetto [...] elegante, cinematografico, stile Netflix», e
+     fra tre stili — copertina, pellicola, luce dietro — la «C1 ·
+     Copertina»): nero pieno in tutti e due i temi, come la copertina di
+     un film. Il grafico non sta piu' in un angolo: riempie il banner,
+     dietro la cifra, e sfuma nel nero verso sinistra (la maschera) e in
+     basso (le due maschere insieme), cosi' la cifra resta sul nero. In alto
+     «1 BTC ADESSO» in maiuscolo spaziato, la cifra piu' grande. La linea
+     si stira con la carta (`preserveAspectRatio="none"` in
+     `cartaPrezzoP2P`) ma tiene il suo spessore (`vector-effect`); il
+     pallino in fondo non c'e' piu', stirato diventerebbe un ovale. Il
+     fondo e' pieno: niente piu' sfocatura dietro, e quindi niente vetro
+     pieno da rimettere con gli effetti ridotti. */
+  :root{--valore-vetro:linear-gradient(180deg,#0A0A0A 0%,#000 100%)}
+  .p2p-valore.mercato-su,.p2p-valore.mercato-giu{border-color:transparent;overflow:hidden;
+    border-radius:14px;min-height:112px;box-shadow:0 14px 30px rgba(0,0,0,.6);
+    background:var(--valore-vetro);
     /* lo sfondo parte dal bordo (3 dic 2026 notte, Andrea: «il bordo
        laterale sinistro [...] presenta una linea colorata»): il bordo
-       trasparente da 1 px lasciava vedere la ripetizione dei gradienti,
-       cioe' il bagliore di destra incollato a sinistra */
+       trasparente da 1 px lasciava vedere la ripetizione dei gradienti */
     background-origin:border-box}
-  /* IL BAGLIORE PIU' RACCOLTO (4 dic 2026, Andrea in produzione:
-     «attenuare leggermente la sfumatura», poi «molto meno diffuso il
-     colore», «concentralo vicino alla linea»): niente piu' ellisse
-     colorata sul fondo; il colore resta solo nel bagliore della linea e
-     nell'ombra sotto la curva, che si spegne a meta' altezza */
-  /* la sfocatura del vetro sta qui, un verso per regola: il censimento degli
-     effetti ridotti vuole per ognuna il suo vetro scuro PIENO nel blocco */
-  .p2p-valore.mercato-su{
-    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-  .p2p-valore.mercato-giu{--valore-giu:#F4917F;
-    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
-  .p2p-valore.mercato-su .p2p-valore-cifra,.p2p-valore.mercato-giu .p2p-valore-cifra{letter-spacing:.5px;color:#fff;
-    text-shadow:0 0 18px rgba(255,255,255,.3),0 2px 4px rgba(0,0,0,.55)}
+  .p2p-valore.mercato-su{--valore-su:#46E39A}
+  .p2p-valore.mercato-giu{--valore-giu:#FF6B5B}
+  .p2p-valore.mercato-su .p2p-valore-sx,.p2p-valore.mercato-giu .p2p-valore-sx{position:relative}
+  .p2p-valore.mercato-su .p2p-valore-et,.p2p-valore.mercato-giu .p2p-valore-et{text-transform:uppercase;
+    letter-spacing:2.2px;font-size:10.5px;font-weight:800;color:#9A9A9A}
+  .p2p-valore.mercato-su .p2p-valore-cifra,.p2p-valore.mercato-giu .p2p-valore-cifra{font-size:34px;
+    letter-spacing:-.5px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.9)}
+  .p2p-valore.mercato-su .p2p-valore-dx,.p2p-valore.mercato-giu .p2p-valore-dx{position:absolute;inset:0;
+    -webkit-mask:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 35%,#000 75%),
+      linear-gradient(0deg,rgba(0,0,0,.45) 0%,#000 45%);-webkit-mask-composite:source-in;
+    mask:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 35%,#000 75%),
+      linear-gradient(0deg,rgba(0,0,0,.45) 0%,#000 45%);mask-composite:intersect}
+  .p2p-valore.mercato-su .p2p-valore-linea,.p2p-valore.mercato-giu .p2p-valore-linea{width:100%;height:100%}
   .p2p-valore.mercato-su .p2p-valore-linea path:not(.p2p-valore-area),
   .p2p-valore.mercato-giu .p2p-valore-linea path:not(.p2p-valore-area){stroke-width:2.8;
     filter:drop-shadow(0 0 4px currentColor) drop-shadow(0 0 10px currentColor)}
-  .p2p-valore.mercato-su .p2p-valore-linea circle,.p2p-valore.mercato-giu .p2p-valore-linea circle{
-    filter:drop-shadow(0 0 6px currentColor)}
   .p2p-valore-simbolo{font:inherit;color:inherit;background:none;border:0;padding:0 2px;
     margin:0 -2px;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .p2p-valore-simbolo:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:4px}
@@ -6471,8 +6481,8 @@
   .p2p-valore-dx{flex:0 0 auto;display:block}
   .p2p-valore-linea{display:block;overflow:visible}
   .p2p-valore-linea path{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
-  .p2p-valore-linea circle{fill:currentColor}
-  .p2p-valore-linea .alone{opacity:.2}
+  .p2p-valore-pallino{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;
+    background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 22%,transparent),0 0 10px currentColor}
   .p2p-valore-linea path.p2p-valore-area{fill:url(#p2pAreaV);stroke:none}
   @media (max-width:360px){
     .p2p-valore{padding:12px 12px;gap:10px}
@@ -15069,9 +15079,6 @@
   html.fx-ridotti{--nav-bg:#FFFFFF}
   html.fx-ridotti[data-tema="scuro"]{--nav-bg:#2C2517}
   html.fx-ridotti #testModale{background:rgba(15,12,6,.82)}
-  /* il banner «vetro cinema» del prezzo P2P: senza sfocatura, vetro scuro PIENO */
-  html.fx-ridotti .p2p-valore.mercato-su{background:#1C150E}
-  html.fx-ridotti .p2p-valore.mercato-giu{background:#1C150E}
   /* 2) gli aloni che battevano restano FERMI: gli stessi due ripieghi
         dei blocchi reduced-motion, dichiarazione per dichiarazione */
   html.fx-ridotti .p2p-manca{box-shadow:0 0 0 3px rgba(217,64,29,.55)}
@@ -81806,7 +81813,10 @@ function cartaPrezzoP2P(){
     const W = (typeof innerWidth === 'number' && innerWidth < 360) ? 96 : 128, H = 50;
     const l = lineaPrezzoP2P(punti, W, H, 5);
     lineaHTML = '<span class="p2p-valore-dx ' + verso + '">'
-      + '<svg class="p2p-valore-linea" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" aria-hidden="true">'
+      /* LA COPERTINA (4 dic 2026): la linea si stira su tutto il banner
+         (`preserveAspectRatio="none"`) e tiene il suo spessore
+         (`vector-effect` sui due path) */
+      + '<svg class="p2p-valore-linea" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">'
       /* l'ombra sotto la curva (3 dic 2026, il vetro cinema): sfuma in
          giu' e ai due lati, mai un taglio netto */
       + '<defs><linearGradient id="p2pAreaV" x1="0" y1="0" x2="0" y2="1">'
@@ -81821,10 +81831,16 @@ function cartaPrezzoP2P(){
          taglio netto») */
       + '<stop offset="' + (l.x / W).toFixed(3) + '" stop-color="#fff" stop-opacity="0"/></linearGradient>'
       + '<mask id="p2pAreaM"><rect width="' + W + '" height="' + H + '" fill="url(#p2pAreaH)"/></mask></defs>'
-      + '<path class="p2p-valore-area" mask="url(#p2pAreaM)" d="' + l.d + ' L' + l.x.toFixed(1) + ' ' + H + ' L5 ' + H + ' Z"/>'
-      + '<path d="' + l.d + '"/><circle class="alone" cx="' + l.x.toFixed(1) + '" cy="' + l.y.toFixed(1) + '" r="7"/>'
-      + '<circle cx="' + l.x.toFixed(1) + '" cy="' + l.y.toFixed(1) + '" r="3.6"/></svg>'
-      + '</span>';
+      + '<path class="p2p-valore-area" mask="url(#p2pAreaM)" d="' + l.d + ' L' + l.x.toFixed(1) + ' ' + H + ' L5 ' + H + ' Z" vector-effect="non-scaling-stroke"/>'
+      + '<path d="' + l.d + '" vector-effect="non-scaling-stroke"/></svg></span>'
+      /* IL PALLINO FUORI DAL DISEGNO (4 dic 2026, Andrea sulla C1: «mettere
+         solamente il pallino alla fine della linea»): dentro il disegno
+         stirato diventerebbe un ovale, cosi' e' un tondo vero messo in
+         percentuale sull'ultimo punto, che il disegno stirato fa cadere
+         nello stesso posto. Sta FUORI dalla linea, cosi' la maschera che
+         sfuma la linea in basso non lo spegne quando la linea finisce giu' */
+      + '<i class="p2p-valore-pallino ' + verso + '" aria-hidden="true" style="left:' + (l.x / W * 100).toFixed(2) + '%;top:'
+      + (l.y / H * 100).toFixed(2) + '%"></i>';
     voce += ', ' + (perc >= 0 ? 'più ' : 'meno ') + pc + ' per cento in ' + scelto[1];
   }
   if (periodi.length > 1) voce += '. Tocca per cambiare periodo';
@@ -81846,7 +81862,10 @@ function cartaPrezzoP2P(){
     ? ' role="button" tabindex="0" onclick="voltaPeriodoPrezzoP2P()" onkeydown="tastoPrezzoP2P(event)"'
     : ' role="group"';
   return '<div class="p2p-valore' + versoCarta + (periodi.length > 1 ? ' girabile' : '') + '" id="p2pPrezzo"'
-    + tocco + ' aria-label="' + esc(voce) + '">' + sx + lineaHTML + '</div>';
+    /* la linea PRIMA delle scritte (4 dic 2026, la copertina): sta sotto
+       di loro per ordine, senza `z-index` (vedi «IL NOVITÀ APPESO» nelle
+       prove: la card non fa un piano suo) */
+    + tocco + ' aria-label="' + esc(voce) + '">' + lineaHTML + sx + '</div>';
 }
 /* Invio e spazio sulla card fanno quel che fa il dito */
 function tastoPrezzoP2P(e){
