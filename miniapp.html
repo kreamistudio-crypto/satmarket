@@ -15846,6 +15846,9 @@
   @media (orientation:landscape) and (max-height:500px) and (pointer:coarse){
     html.tg-pieno .p2p-sticky,html.tg-pieno .p2p-schede,
     html.tg-pieno .pacco-appiccicato,html.tg-pieno .altri-azione{top:var(--tg-sopra)}
+    /* la foto dell'annuncio, appiccicata a 12 px: a schermo intero la
+       sua cima finiva sotto i tasti di Telegram (revisione 4 dic) */
+    html.tg-pieno #detailContent>.detail-foto{top:calc(12px + var(--tg-sopra))}
   }
   /* ---------- IL VESTITO DEL COLLAUDO (28 ott 2026) ----------
      Da quando il collaudo si apre a tutti (PROVA_APERTA) chi ci entra

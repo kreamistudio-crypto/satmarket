@@ -163919,6 +163919,10 @@ def prove_pieno_girato():
           ["html.tg-pieno:root body{padding-top:var(--tg-sopra);" in blocco,
            "html.tg-pieno nav{height:" in blocco,
            "--tg-content-safe-area-inset-top" in blocco])
+    # (revisione 4 dic: la foto dell'annuncio, appiccicata, va sotto i
+    # tasti di Telegram come le altre parti appiccicate)
+    prova("...e a schermo intero la foto dell'annuncio sta sotto i tasti di Telegram",
+          True, "html.tg-pieno #detailContent>.detail-foto{top:calc(12px + var(--tg-sopra))}" in blocco)
     prova("parte all'avvio, dopo expand()", True,
           mini.index("if (tg) tg.expand();") < i)
     codice = mini[i:mini.index("  pienoSeGirato();\n}\n", i) + len("  pienoSeGirato();\n}\n")]
