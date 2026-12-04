@@ -61127,6 +61127,51 @@ def prove_strisce_web():
               % (_ch, " lancio" if "lancio" in _selW else ""), True,
               _w is not None and abs(_w / _m - _kW) < .03 * _kW)
 
+    # ---- 4b. «DA SCOPRIRE» PIU' GRANDE DELLA MENSOLA (4 dic 2026,
+    # cantiere mensola-pc). Sul computer col mouse le card di sopra
+    # crescono a 620 da 1280 e a 680 da 1440, e la mensola sta a 160
+    # fissi. Le regole sono quelle dello SCHERMO LARGO (mouse) e ogni
+    # misura del titolo cresce col fattore della SUA card: chi cresce la
+    # card e si scorda il titolo lo sente qui, gradino per gradino.
+    _largo = mini[mini.index("==================== LO SCHERMO LARGO"):
+                  mini.index("</style>", mini.index("LO SCHERMO LARGO"))]
+    for _soglia, _larga in ((1280, 620), (1440, 680)):
+        _tm = ("@media (min-width:%dpx) and (hover:hover) and (pointer:fine){\n"
+               "    html.fuori-telegram .scoprire-card{width:%dpx}" % (_soglia, _larga))
+        prova("da %d le card di Da scoprire sono %d" % (_soglia, _larga),
+              True, _tm in _largo)
+        if _tm not in _largo:
+            continue
+        _blk = _largo[_largo.index(_tm):]
+        _blk = _blk[:_blk.index("\n  }")]
+        _k = _larga / _num(mini, "\n  .scoprire-card{", "width:")
+        for _ch, _selW, _selM in _coppie + [
+                ("width", "html.fuori-telegram .scoprire-card.sc-quadra{",
+                 "\n  .scoprire-card.sc-quadra{"),
+                ("font-size", "html.fuori-telegram .sc-quadra-eti{",
+                 "\n  .sc-quadra-eti{")]:
+            _w = _num(_blk, _selW, _ch + ":") if _selW in _blk else None
+            _m = _num(mini, _selM, _ch + ":")
+            prova("da %d cresce col fattore della card (%s %s)"
+                  % (_soglia, _selW.split(" .")[-1].rstrip("{"), _ch), True,
+                  _w is not None and abs(_w / _m - _k) < .03 * _k)
+        # ...e i banner (1040 di larghezza) restano nitidi a 1x, il
+        # monitor del PC. A 2x sono un po' ingranditi: scelto (vedi il
+        # commento del CSS), e questa riga dice di quanto al massimo.
+        from PIL import Image as _Im
+        _fw = _Im.open(os.path.join("assets", "scoprire", "lampo.webp")).size[0]
+        prova("da %d i banner reggono a 1x, e a 2x al massimo x1,35"
+              % _soglia, True, _larga <= _fw and _larga * 2 / _fw <= 1.35)
+    # la mensola: 160 fissi, e DENTRO il blocco del mouse
+    prova("la mensola da PC sta a 160", True,
+          "html.fuori-telegram #evidenzaSez .ev-strip{gap:var(--gap-griglia);\n"
+          "      --ev-larga:160px}" in _largo)
+    # ...e la Mini App non ne sa niente: nessuna regola nuova fuori
+    # da fuori-telegram
+    prova("le card da 620/680 solo fuori da Telegram", 0,
+          len(re.findall(r"(?<!fuori-telegram )\.scoprire-card\{width:(?:620|680)px",
+                         mini)))
+
     # ---- 5. IL VETRO DEL BARATTOLO e' l'unica card il cui contenuto
     # non e' un'immagine con object-fit: e' un SVG che il JS chiede a
     # misura FISSA, quindi da solo resterebbe a 56 dentro un quadrato

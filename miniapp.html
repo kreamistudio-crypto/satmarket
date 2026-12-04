@@ -15925,10 +15925,17 @@
     /* LA MENSOLA COME LE CARD DEL MERCATINO (25 nov 2026, cantiere
        home-pc): da PC le card di «Mensola» erano 150, piu' piccole di
        quelle della griglia sotto (263 a 1440), mentre sul telefono sono
-       piu' grandi. Qui prendono la colonna della griglia, stesso conto
-       e stesso spazio della fila P2P qui sopra. */
+       piu' grandi. Qui prendevano la colonna della griglia, stesso spazio
+       della fila P2P qui sopra.
+       RIMPICCIOLITE (4 dic 2026, cantiere mensola-pc). Andrea: «le card
+       sulla mensola sono troppo grosse rispetto alle card da scoprire...
+       le card da scoprire in alto devono essere più grosse». Con la
+       colonna della griglia erano 266x315 a 1440 e 296x346 a 1920, piu'
+       ALTE delle card di «Da scoprire» (520x249). Ora 160 fissi (alte
+       ~226), e le card di sopra crescono dagli schermi larghi (qui
+       sotto, dopo le colonne). Lo spazio resta quello della griglia. */
     html.fuori-telegram #evidenzaSez .ev-strip{gap:var(--gap-griglia);
-      --ev-larga:calc((100% - (var(--colonne) - 1) * var(--gap-griglia)) / var(--colonne))}
+      --ev-larga:160px}
     /* le pagine che avevano una colonna fissa si allargano: il loro
        contenuto si dispone piu' sotto, soglia per soglia */
     html.fuori-telegram #view-dettaglio,
@@ -15956,6 +15963,33 @@
   }
   @media (min-width:3200px) and (hover:hover) and (pointer:fine){
     html.fuori-telegram{--colonne:10}
+  }
+  /* «DA SCOPRIRE» PIU' GRANDE DELLA MENSOLA (4 dic 2026, cantiere
+     mensola-pc; Andrea, viste le foto prima/dopo: «ora sì», poi «puoi
+     farle leggermente più grandi»). Sul computer col mouse le card di
+     sopra crescono: 620 da 1280 e 680 da 1440 (due ci stanno ancora
+     intere: 2x680+8 sui 1392 utili). Il titolo, la card «P2P in
+     arrivo» e la quadrata crescono col FATTORE della card sulla Mini
+     App (620/272 e 680/272), come quelle da 520 del blocco DESKTOP:
+     la fascia del contrasto resta la stessa (prove_strisce_web). Le
+     card dei negozi hanno le misure in proporzione e crescono da sole.
+     LE IMMAGINI: i banner sono 1040 di larghezza, nitidi a 1x (i
+     monitor del PC) e un po' ingranditi sugli schermi 2x (x1,19 a
+     620, x1,31 a 680): scelto sapendolo, il file si rigenera dagli
+     originali se un giorno serve. */
+  @media (min-width:1280px) and (hover:hover) and (pointer:fine){
+    html.fuori-telegram .scoprire-card{width:620px}
+    html.fuori-telegram .sc-titolo{left:31.9px;width:218.8px;font-size:38.75px}
+    html.fuori-telegram .sc-lancio{font-size:36.5px}
+    html.fuori-telegram .scoprire-card.sc-quadra{width:296.3px}
+    html.fuori-telegram .sc-quadra-eti{font-size:36.5px}
+  }
+  @media (min-width:1440px) and (hover:hover) and (pointer:fine){
+    html.fuori-telegram .scoprire-card{width:680px}
+    html.fuori-telegram .sc-titolo{left:35px;width:240px;font-size:42.5px}
+    html.fuori-telegram .sc-lancio{font-size:40px}
+    html.fuori-telegram .scoprire-card.sc-quadra{width:325px}
+    html.fuori-telegram .sc-quadra-eti{font-size:40px}
   }
 
   /* ---- da 1280: i pannelli affiancati ---- */

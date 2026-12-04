@@ -39307,7 +39307,7 @@ mai il kind 0 di nessuno: regola ferrea 2).
   titolo al centro, tolto di nuovo la sera; sotto le card, dalla sera del 24, una MENSOLA di luce
   arancio ferma, disegnata sullo sfondo di `.ev-strip`, al posto delle due
   onde di `ondeEvidenza`, tolte: Cantieri, «La home ripulita», «La luce
-  sotto In evidenza» e «La mensola di luce»; sul telefono le sue card sono larghe quanto serve per vederne due e mezza, `calc((100vw - var(--pad) - 20px) / 2.5)`, e sul computer 150: «Il primo schermo del telefono», col calcolo che c'era prima e perché è andato via),
+  sotto In evidenza» e «La mensola di luce»; sul telefono le sue card sono larghe quanto serve per vederne due e mezza, `calc((100vw - var(--pad) - 20px) / 2.5)`, e sul computer 150 (dal 25 nov 2026 nel browser col mouse la colonna della griglia, dal 4 dic 2026 160 fissi, con «Da scoprire» a 620 da 1280 e 680 da 1440: Cantieri, «La mensola piccola e Da scoprire grande sul PC»): «Il primo schermo del telefono», col calcolo che c'era prima e perché è andato via),
   `#catSez`, `#lavSez`, gli strumenti (dal 25 nov dentro `#foglioMerc`, che va da `#catSez` alla griglia), i due banner
   `#occasioniBanner` (dal 24 nov; dal 25 sotto gli strumenti), `#p2pVetrinaSez` e la griglia. A vetrina nuda la griglia salta gli
   annunci che la fila «In evidenza» sta mostrando (`nellaFilaEvidenza`,
