@@ -82231,14 +82231,16 @@ def _contatta_spazza(con, adesso: int) -> int:
     l'annuncio non piu' attivo (venduto, rimosso) o la richiesta chiusa o
     scaduta. Pura sulla connessione. Le buste le porta via la scopa della
     chat, che non trova piu' la riga. Torna quante righe."""
+    # una cancellata a mano (`ultimo` = 0, `_contatta_cancella`) resta
+    # finche' non ha un giorno: conta ancora nel freno delle nuove
     via = con.execute(
-        "DELETE FROM contatti WHERE ultimo<? "
+        "DELETE FROM contatti WHERE (ultimo<? AND (ultimo>0 OR creato<?)) "
         "OR (tipo='annuncio' AND NOT EXISTS (SELECT 1 FROM annunci a "
         "    WHERE a.id=contatti.cosa AND a.stato IN ('attivo','nascosto'))) "
         "OR (tipo='richiesta' AND NOT EXISTS (SELECT 1 FROM richieste r "
         "    WHERE r.id=contatti.cosa AND r.stato='aperta' AND r.scade>?)) "
         "OR tipo NOT IN ('annuncio','richiesta')",
-        (int(adesso) - CONTATTA_GIORNI * 86400, int(adesso))).rowcount
+        (int(adesso) - CONTATTA_GIORNI * 86400, int(adesso) - 86400, int(adesso))).rowcount
     con.commit()
     return int(via or 0)
 
@@ -82318,19 +82320,24 @@ def _contatta_volto(volto, negozio: str = "") -> dict:
     return v
 
 
-def _contatta_elenco(con, io: int, adesso: int) -> list:
+def _contatta_elenco(con, io: int, adesso: int, anche: int = 0) -> list:
     """LE MIE CONVERSAZIONI VIVE, per «💬 Messaggi» e per il conto
     sull'annuncio (3 dic 2026). Pura sulla connessione. Quelle dove
-    chiedo io, e quelle sulle MIE cose dove qualcuno ha gia' scritto
-    (una aperta e mai scritta non mi riguarda). Con la cosa (titolo) e il
-    volto dell'altra persona, dallo stesso costruttore delle card."""
+    qualcuno ha gia' scritto, mie o sulle mie cose. LE MUTE NO (4 dic
+    2026, Andrea: «perché vedo anche conversazioni che avevo aperto, ma
+    in cui […] non ci siamo mai scritti nulla»): prima chi chiedeva le
+    vedeva subito. Resta `anche`, l'id della conversazione appena aperta
+    da «💬 Contatta», che serve alla pagina della chat prima del primo
+    messaggio. Con la cosa (titolo) e il volto dell'altra persona, dallo
+    stesso costruttore delle card."""
     taglio = adesso - CONTATTA_GIORNI * 86400
     righe = [r for r in con.execute(
         "SELECT c.id, c.tipo, c.cosa, c.padrone, c.chi, c.ultimo, c.messaggi, "
         "(CASE c.tipo WHEN 'annuncio' THEN (SELECT titolo FROM annunci WHERE id=c.cosa) "
         " ELSE (SELECT testo FROM richieste WHERE id=c.cosa) END) AS titolo "
-        "FROM contatti c WHERE c.ultimo>=? AND (c.chi=? OR (c.padrone=? AND c.messaggi>0)) "
-        "ORDER BY c.ultimo DESC LIMIT 100", (taglio, int(io), int(io)))
+        "FROM contatti c WHERE c.ultimo>=? AND (c.chi=? OR c.padrone=?) "
+        "AND (c.messaggi>0 OR (c.id=? AND c.chi=?)) "
+        "ORDER BY c.ultimo DESC LIMIT 100", (taglio, int(io), int(io), int(anche or 0), int(io)))
         if _contatta_cosa_viva(con, r["tipo"], r["cosa"], adesso)]
     altri = {int(r["chi"]) if int(r["padrone"]) == int(io) else int(r["padrone"]) for r in righe}
     volti = _volti_persone(con, sorted(altri), adesso)
@@ -82347,6 +82354,27 @@ def _contatta_elenco(con, io: int, adesso: int) -> list:
                      "mia": mia, "ultimo": int(r["ultimo"]), "messaggi": int(r["messaggi"]),
                      "altro": _contatta_volto(volti.get(altro), negozi.get(altro, ""))})
     return voci
+
+
+def _contatta_cancella(con, io: int, ordine: str) -> tuple:
+    """«🗑️» UNA CONVERSAZIONE CANCELLATA A MANO (4 dic 2026, Andrea: «se
+    io voglio cancellare una chat lo posso fare»). Pura sulla connessione.
+    Solo una delle due persone; sparisce per TUTTI E DUE: la riga muore
+    (`ultimo` = 0: fuori dalla lista, chat chiusa, `_parti_contatta`) e le
+    buste le porta via la scopa della chat (la rotta la chiama subito).
+    La riga morta resta un giorno, poi la toglie `_contatta_spazza`: cosi'
+    aprire, scrivere e cancellare non scavalca le dieci nuove al giorno.
+    Chi vuole riscrivere riparte da «💬 Contatta», con una conversazione
+    nuova. Torna `(200, None)` o `(codice, perche')`."""
+    if not FORMA_CHAT_CONTATTA.fullmatch(str(ordine or "")):
+        return (400, "Richiesta non valida")
+    cid = int(str(ordine)[1:])
+    r = con.execute("SELECT padrone, chi, ultimo FROM contatti WHERE id=?", (cid,)).fetchone()
+    if not r or int(io) not in (int(r["padrone"]), int(r["chi"])) or not int(r["ultimo"] or 0):
+        return (404, "Questa chat non c'è più")
+    con.execute("UPDATE contatti SET ultimo=0 WHERE id=?", (cid,))
+    con.commit()
+    return (200, None)
 
 
 @app.post("/api/contatta/apri")
@@ -82377,7 +82405,7 @@ async def contatta_apri(req: Request, x_tg_init_data: str = Header(""),
         if codice != 200:
             raise HTTPException(codice, str(corpo))
         ordine = f"c{corpo['id']}"
-        voce = next((v for v in _contatta_elenco(con, user["id"], adesso)
+        voce = next((v for v in _contatta_elenco(con, user["id"], adesso, corpo["id"])
                      if v["ordine"] == ordine), None)
     finally:
         con.close()
@@ -82405,6 +82433,29 @@ async def contatta_elenco(req: Request, x_tg_init_data: str = Header(""),
         con.close()
     return JSONResponse({"ok": True, "conversazioni": voci},
                         headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/contatta/cancella")
+async def contatta_cancella(req: Request, x_tg_init_data: str = Header(""),
+                            barattolo_sessione: str = Cookie("")):
+    """La ✕ su una conversazione di «💬 Messaggi» (4 dic 2026): la
+    cancella per tutti e due (`_contatta_cancella`). Nel corpo `{ordine}`."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not CONTATTA_ATTIVO:
+        raise HTTPException(404, "Non disponibile")
+    _frena("contatta", user["id"])
+    d = await leggi_json(req)
+    ordine = str((d or {}).get("ordine") or "").strip()
+    con = db()
+    try:
+        codice, perche = _contatta_cancella(con, user["id"], ordine)
+    finally:
+        con.close()
+    if codice != 200:
+        raise HTTPException(codice, str(perche))
+    _chat_p2p_dopo_evento(ordine)
+    print("🗑️ Contatta: una conversazione cancellata a mano", flush=True)
+    return JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
 
 
 def _chat_p2p_per_moderatore(con, cc, io: int, ordine: str) -> tuple:

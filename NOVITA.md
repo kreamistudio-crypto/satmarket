@@ -1246,3 +1246,9 @@ frase: Alla cassa ora scegli «⚡ Paghi in sats» o «€ Paghi in euro»: in e
 dove: la scheda di un oggetto → «🔒 Compra in sicurezza» → in fondo alla cassa.
 leva: VIA_EURO_SOLO_ADMIN (finché è accesa «Non hai sats?» è solo dei moderatori)
 pubblico: no
+
+## 2026-12-04 · messaggi-pulizia
+frase: In Ordini → «💬 Messaggi» ora vedi solo le chat dove qualcuno ha scritto davvero, e ognuna ha la sua ✕ per cancellarla: sparisce per te e per l'altra persona, messaggi compresi.
+dove: Ordini → «💬 Messaggi» → la ✕ su una chat.
+leva: CONTATTA_ATTIVO
+pubblico: sì

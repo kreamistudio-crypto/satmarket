@@ -39505,8 +39505,12 @@ il foglio `estrazioneSheet`).
   id `c<n>` (`FORMA_CHAT_CONTATTA`, guardata prima del P2P in
   `_parti_chat` e in `_chat_p2p_chiede`), riga nella tabella `contatti`
   (`_contatta_apri`, `_contatta_elenco`, `_contatta_dopo_messaggio`),
-  parti da `_parti_contatta`. Rotte `POST /api/contatta/apri {tipo, id}`
-  e `POST /api/contatta/elenco`; tutto il resto passa da
+  parti da `_parti_contatta`. Rotte `POST /api/contatta/apri {tipo, id}`,
+  `POST /api/contatta/elenco` e (4 dic 2026) `POST /api/contatta/cancella
+  {ordine}` — la ✕ della lista, per tutti e due (`_contatta_cancella`, poi
+  la scopa su quell'ordine). L'elenco manda solo le conversazioni con
+  almeno un messaggio, piu' quella appena aperta (`anche`), e il telefono
+  filtra allo stesso modo (`contattaVisibili`); tutto il resto passa da
   `/api/p2p/chat/*` (la scorta dei lucchetti si riempie anche con la
   sola leva di Contatta). `_contatta_spazza` nel giro del minuto, poi
   `_chat_p2p_spazza(mercatino=True)` butta le buste. Avviso

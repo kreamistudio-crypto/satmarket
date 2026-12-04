@@ -210956,7 +210956,8 @@ def prove_contatta():
     # ---- 2. I GIUDICI, su un database gemello
     for nome in ("_contatta_cosa_viva", "_parti_contatta", "_contatta_spazza",
                  "_contatta_dopo_messaggio", "_contatta_cosa", "_contatta_apri",
-                 "_contatta_volto", "_contatta_elenco", "_contatta_avviso_testo"):
+                 "_contatta_volto", "_contatta_elenco", "_contatta_avviso_testo",
+                 "_contatta_cancella"):
         exec(pezzo(nome), amb)
     # il volto vero ripiega sullo username quando un negozio non c'e':
     # qui lo fa anche il finto, per vedere che Contatta non lo usa
@@ -211017,15 +211018,45 @@ def prove_contatta():
     prova("...un messaggio fa ripartire i 30 giorni", True,
           pc("c%d" % a1[1]["id"], ora + 31 * G)["vivo"])
 
-    # la lista: chi ha messo la cosa vede solo quelle dove qualcuno ha scritto
-    el = lambda io, adesso=ora + 20 * G: amb["_contatta_elenco"](con, io, adesso)
-    _volti_lista = {v["tipo"]: v["altro"] for v in el(111)}
-    prova("la lista di chi chiede: tutte e due, con titolo e volto", 
-          [("annuncio", 1, False, "Persona 222"), ("richiesta", 7, False, "Persona 444")],
+    # la lista: SOLO quelle dove qualcuno ha scritto, per tutti e due (4
+    # dic 2026, Andrea: «perché vedo anche conversazioni […] in cui non ci
+    # siamo mai scritti nulla»), piu' quella appena aperta (`anche`)
+    el = lambda io, adesso=ora + 20 * G, anche=0: amb["_contatta_elenco"](con, io, adesso, anche)
+    _volti_lista = {v["tipo"]: v["altro"] for v in el(111, anche=r7[1]["id"])}
+    prova("la lista di chi chiede: solo quella dove si è scritto (la muta no), con titolo e volto",
+          [("annuncio", 1, False, "Persona 222")],
           sorted((v["tipo"], v["cosa"], v["mia"], v["altro"].get("nome")) for v in el(111)))
+    prova("...la muta appena aperta torna solo come `anche`, e solo a chi l'ha aperta",
+          ([("annuncio", 1), ("richiesta", 7)], []),
+          (sorted((v["tipo"], v["cosa"]) for v in el(111, anche=r7[1]["id"])),
+           el(444, anche=r7[1]["id"])))
     prova("...chi ha messo l'annuncio la vede (c'è un messaggio), chi ha messo la "
           "richiesta ancora no (muta)", ([("annuncio", 1, True, "Persona 111")], []),
           ([(v["tipo"], v["cosa"], v["mia"], v["altro"].get("nome")) for v in el(222)], el(444)))
+
+    # LA ✕ (4 dic 2026, Andrea: «se io voglio cancellare una chat lo posso
+    # fare»; sulla card: «Sparisce per tutti e due»)
+    canc = lambda io, o: amb["_contatta_cancella"](con, io, o)[0]
+    cr7 = "c%d" % r7[1]["id"]
+    prova("cancellare: mai una forma storta, mai la chat di altri",
+          [400, 400, 404], [canc(111, "m12"), canc(111, "c0"), canc(333, cr7)])
+    prova("...una delle due persone sì: sparisce per tutti e due (chat chiusa, fuori dalla lista)",
+          (200, False, [], 404),
+          (canc(444, cr7), pc(cr7)["vivo"], el(111, anche=r7[1]["id"])[1:], canc(111, cr7)))
+    prova("...la riga morta resta un giorno (conta nel freno delle nuove), poi la scopa la toglie",
+          (0, 1), (amb["_contatta_spazza"](con, ora + 60),
+                   amb["_contatta_spazza"](con, ora + G + 60)))
+    con.execute("INSERT INTO contatti(id, tipo, cosa, padrone, chi, creato, ultimo) "
+                "VALUES(?, 'richiesta', 7, 444, 111, ?, ?)", (r7[1]["id"], ora, ora))
+    canc(111, cr7)
+    _rc7 = apri(111, "richiesta", 7, ora + 120)
+    prova("...e chi vuole riscriversi riparte con una conversazione nuova",
+          (200, True, True), (_rc7[0], _rc7[1]["nuova"], _rc7[1]["id"] != r7[1]["id"]))
+    _ccs = pezzo("contatta_cancella")
+    prova("la rotta della ✕: leva, freno, e la scopa subito su quell'ordine",
+          (True, True, True), ("if not CONTATTA_ATTIVO:" in _ccs,
+                               '_frena("contatta", user["id"])' in _ccs,
+                               "_chat_p2p_dopo_evento(ordine)" in _ccs))
 
     # il freno: dieci nuove in 24 ore
     for n in range(10, 30):
@@ -211126,6 +211157,20 @@ console.log(JSON.stringify(R));""")
         prova("...e a leva spenta il tasto sparisce", "", r["spenta"])
     prova("il numerino sta sulla voce «Ordini» della barra, prima del nome",
           True, '<span class="nav-conto" id="msgConto"></span>' in mini)
+    # LA ✕ E LE MUTE NEL TELEFONO (4 dic 2026)
+    _cl = _fn_js(mini, "function contattaListaHTML(){")
+    _cvis = _fn_js(mini, "function contattaVisibili(){")
+    _cc = _fn_js(mini, "function contattaCancella(id, ev){")
+    prova("la lista mostra solo le conversazioni con messaggi (o quella aperta), e ha la ✕ al posto di ›",
+          (True, True, True, False),
+          ("contattaVisibili()" in _cl,
+           "v.messaggi > 0 || v.ordine === contattaAperta" in _cvis,
+           'onclick="contattaCancella(this.parentNode.dataset.o, event)">✕</span>' in _cl,
+           '<span class="fr">›</span>' in _cl))
+    prova("...la ✕ non apre la chat, chiede prima, e chiama la rotta di cancellazione",
+          (True, True, True),
+          ("ev.stopPropagation()" in _cc, "chiediConferma({" in _cc,
+           "/contatta/cancella`" in _cc))
     # LA COPPIA IN CIMA (4 dic 2026, Andrea: «A destra messaggi e a
     # sinistra sullo stesso livello ordini»): due riquadri nello stesso
     # stile, «📦 Ordini» prima, e porta alla lista «I tuoi ordini»

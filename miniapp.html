@@ -2019,6 +2019,7 @@
   .contatta-voce{margin-top:10px;font-weight:600}
   .contatta-voce.nuova{border-color:var(--danger)}
   .contatta-voce .avatar{flex:none;width:40px;height:40px}
+  .contatta-voce .contatta-x{margin-left:auto}
   .contatta-voce-testo{display:flex;flex-direction:column;min-width:0}
   .contatta-voce-testo small,.contatta-cosa small{color:var(--muted);font-weight:500;font-size:13px;
     white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -128480,8 +128481,19 @@ function contattaVaiAllaCosa(){
   else { cercoMira = Number(v.cosa); apriCerco(); }
 }
 /* PURA (su `contattaVoci` e sul cassetto): la lista di «💬 Messaggi» */
+/* LE CONVERSAZIONI DA MOSTRARE (4 dic 2026): quelle con almeno un
+   messaggio — le mute il server non le manda piu' (`_contatta_elenco`),
+   ma quella appena aperta da «💬 Contatta» resta qui finche' la lista non
+   si rilegge. Se ce n'e' una muta che non e' aperta (forse ci ho appena
+   scritto), la lista si rilegge: il server sa il conto vero (al piu' una
+   volta ogni 5 secondi, se la rete non risponde) */
+function contattaVisibili(){
+  const mute = contattaVoci.some(v => v && !(v.messaggi > 0) && v.ordine !== contattaAperta);
+  if (mute && Date.now() - contattaUltimoElenco > 5000) contattaCarica(true);
+  return contattaVoci.filter(v => v && (v.messaggi > 0 || v.ordine === contattaAperta));
+}
 function contattaListaHTML(){
-  let voci = contattaVoci.slice();
+  let voci = contattaVisibili();
   if (contattaFiltro) voci = voci.filter(v => v.mia && v.tipo === contattaFiltro.tipo && Number(v.cosa) === contattaFiltro.cosa);
   if (!voci.length)
     return '<div class="hint" style="padding:14px 0">' + (contattaFiltro
@@ -128496,8 +128508,38 @@ function contattaListaHTML(){
       + '<span class="contatta-voce-testo"><b>' + esc(contattaNome(v)) + '</b>'
       + '<small>' + (v.tipo === 'richiesta' ? '🙋 Cerco: ' : '') + esc(v.titolo || '') + '</small></span>'
       + (nuova ? '<span class="chatsc-pallino" aria-label="Messaggio nuovo"></span>' : '')
-      + '<span class="fr">›</span></button>';
+      /* la ✕ al posto della freccetta (4 dic 2026, Andrea: «se io voglio
+         cancellare una chat lo posso fare»): la ✕ degli ordini, che
+         chiede prima di cancellare (contattaCancella) */
+      + '<span class="order-x contatta-x" role="button" aria-label="Cancella la chat" '
+      + 'onclick="contattaCancella(this.parentNode.dataset.o, event)">✕</span></button>';
   }).join('');
+}
+/* LA ✕ DI UNA CHAT: la domanda, poi via per tutti e due (lo dice il
+   server, `_contatta_cancella`), e la lista si rifà */
+function contattaCancella(id, ev){
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  const v = contattaVoce(id);
+  if (!v) return;
+  chiediConferma({
+    titolo: '🗑️ Cancelli questa chat?',
+    corpo: 'Sparisce per te e per ' + contattaNome(v) + ', messaggi compresi. Per riscriversi si riparte da «💬 Contatta».',
+    etichetta: 'Cancella la chat', vestito: 'allarme',
+    poi: async () => {
+      try {
+        const r = await fetch(`${API_BASE}/contatta/cancella`, {method: 'POST',
+          headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+          body: JSON.stringify({ordine: id})});
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok && r.status !== 404) { toast(d.detail || 'Non è riuscito: riprova'); return; }
+        contattaVoci = contattaVoci.filter(x => x.ordine !== id);
+        if (contattaAperta === id) contattaAperta = '';
+        contattaSegna();
+        if (vistaAttivaP2P() === 'view-contatta') renderContatta();
+        toast('🗑️ Chat cancellata');
+      } catch(e) { toast('Non è riuscito: controlla la connessione'); }
+    }
+  });
 }
 /* LA PAGINA: la lista, o una conversazione — in testa la cosa (si tocca
    e si apre) e la card dell'altra persona, poi la chat */
