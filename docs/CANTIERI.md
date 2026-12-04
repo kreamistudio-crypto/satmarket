@@ -98399,3 +98399,11 @@ DECISO: solo per lo schermo `grande` (oggi solo Bitvero) tre animazioni gemelle 
 
 PROVATO: il CSS nuovo messo sopra la home vera di produzione e registrato (video ad Andrea, `/mnt/project-files/bitvero/card/card-bitvero-schermo-fermo.mp4`), coi `transform` delle pagine e delle voci sempre `none` per 8 s. Due prove nuove in `prove_racconti_bozza` (i tre keyframes senza `translate`/`skew`, e le guardie); controprove: un `translateX` rimesso nel keyframe e la guardia `:not(.fermo)` tolta, una rossa ciascuna. `prove_racconti_bozza` e `prove_scoprire` 557 verdi, 0 rosse. Collaudi non girati: solo CSS.
 
+### La copertina della pagina di Bitvero, intera (4 dic 2026, cantiere bitvero-copertina)
+
+IL PROBLEMA, da Andrea: la prima foto della pagina di Bitvero è «tagliata sopra e sotto». È la copertina (`bitvero-cop.webp`, l'hero): la loro immagine è 2:1 (1280×640), la copertina deve essere 21:9 (`prove_racconti_bozza`, «la copertina e' 21:9»), e il ritaglio al centro le toglieva la punta dello scudo e il fondo del SeedSigner e del quaderno. Nessun ritaglio 21:9 la tiene intera: il disegno va da 18 a 600 px di altezza su 640.
+
+DECISO: la loro immagine intera, alta quanto la copertina (1166×583), al centro; ai lati i suoi bordi specchiati e sfocati, un po' più scuri, con una sfumatura di 70 px. Niente si taglia e niente si ridisegna. SCARTATE: spostare il ritaglio (taglia sempre qualcosa); allargare con Flow (riscriverebbe le loro scritte); cambiare la regola del 21:9 per una pagina sola. Anteprima in `/mnt/project-files/bitvero/card/copertina-pagina-intera.png`.
+
+PROVATO: `prove_racconti_bozza` (21:9, WebP senza metadati, sotto 250 KB) e `prove_scoprire` verdi.
+
