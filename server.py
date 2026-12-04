@@ -28043,6 +28043,37 @@ def _guardie_fusione(con, n, p) -> str | None:
             return ("🔨 Uno dei due account ha un'offerta in un'asta ancora "
                     "aperta: aspetta che l'asta si chiuda, poi unisci i due "
                     "account.")
+    # IL SALVADANAIO DI VENDITA, di una qualunque delle due meta' (4 dic
+    # 2026, dalla revisione della promozione). L'unione non sposta le sue
+    # righe: un saldo, dei sats bloccati in un acquisto, un ritiro in
+    # viaggio o un versamento con la fattura ancora viva resterebbero
+    # sull'id che sparisce, cioe' irraggiungibili. Finche' c'e' qualcosa
+    # dentro non si unisce: prima si ritira o si chiude. Le tabelle
+    # nascono pigre (tutte insieme): chi non le ha non ha niente dentro.
+    # Gli stati vivi sono quelli di SALVADANAIO_VIVI (la sentinella in
+    # prove_audit_pagamenti_2 li tiene in pari).
+    if _colonne_di(con, "salvadanaio_movimenti"):
+        for chi in (n, p):
+            t = int(chi["tg_id"])
+            dentro = con.execute(
+                "SELECT COALESCE(SUM(sats),0) FROM salvadanaio_movimenti "
+                "WHERE tg_id=?", (t,)).fetchone()[0]
+            vivi = con.execute(
+                "SELECT COUNT(*) FROM salvadanaio_impegni WHERE "
+                "(venditore_tg=? OR compratore_tg=?) AND stato IN "
+                "('attesa','inviato','disputa','confermato')",
+                (t, t)).fetchone()[0]
+            in_viaggio = con.execute(
+                "SELECT COUNT(*) FROM salvadanaio_ritiri WHERE tg_id=? "
+                "AND stato IN ('in_corso','incerto')", (t,)).fetchone()[0]
+            in_arrivo = con.execute(
+                "SELECT COUNT(*) FROM salvadanaio_versamenti WHERE tg_id=? "
+                "AND stato='attesa' AND scade>?", (t, adesso)).fetchone()[0]
+            if dentro or vivi or in_viaggio or in_arrivo:
+                return ("🐷 Uno dei due account ha qualcosa nel salvadanaio "
+                        "di vendita (sats dentro, un acquisto in corso, un "
+                        "ritiro o un versamento in viaggio): ritira i sats o "
+                        "aspetta che si chiuda, poi unisci i due account.")
     return None
 
 

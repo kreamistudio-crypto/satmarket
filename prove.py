@@ -229788,6 +229788,57 @@ def prove_audit_pagamenti_2():
           amb["_guardie_fusione"](con, n, p))
     con.close()
 
+    # ---- 3b. l'unione aspetta il salvadanaio vuoto (4 dic 2026, dalla
+    # revisione della promozione): le sue righe non si spostano, quindi
+    # con qualcosa dentro, di una qualunque delle due meta', non si unisce
+    con = _sq.connect(":memory:")
+    con.row_factory = _sq.Row
+    con.executescript("""
+        CREATE TABLE ordini(id INTEGER PRIMARY KEY, compratore_id INTEGER,
+            venditore_id INTEGER, stato TEXT);
+        CREATE TABLE salvadanaio_movimenti(id INTEGER PRIMARY KEY,
+            tg_id INTEGER, sats INTEGER, tipo TEXT, rif TEXT);
+        CREATE TABLE salvadanaio_impegni(id INTEGER PRIMARY KEY,
+            venditore_tg INTEGER, compratore_tg INTEGER, stato TEXT);
+        CREATE TABLE salvadanaio_ritiri(id INTEGER PRIMARY KEY,
+            tg_id INTEGER, stato TEXT);
+        CREATE TABLE salvadanaio_versamenti(id INTEGER PRIMARY KEY,
+            tg_id INTEGER, stato TEXT, scade INTEGER);
+    """)
+    _sd = lambda: amb["_guardie_fusione"](con, n, p) or ""
+    prova("salvadanaio vuoto (o mai aperto): l'unione passa", None,
+          amb["_guardie_fusione"](con, n, p))
+    con.execute("INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif) "
+                "VALUES(-5, 50000, 'versamento', 'v1')")
+    prova("sats nel salvadanaio della meta' Nostr: l'unione si ferma", True,
+          "salvadanaio" in _sd())
+    con.execute("INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif) "
+                "VALUES(-5, -50000, 'ritiro', 'r1')")
+    prova("...ritirati tutti, passa", None, amb["_guardie_fusione"](con, n, p))
+    _vivi = ["attesa", "inviato", "disputa", "confermato"]
+    m_v = re.search(r"^SALVADANAIO_VIVI = \(([^)]*)\)", _SORGENTE, re.M)
+    prova("gli stati vivi della guardia sono quelli di SALVADANAIO_VIVI",
+          _vivi, re.findall(r'"([a-z]+)"', m_v.group(1)) if m_v else None)
+    for st in _vivi + ["pagato", "liberato"]:
+        con.execute("DELETE FROM salvadanaio_impegni")
+        con.execute("INSERT INTO salvadanaio_impegni(venditore_tg, "
+                    "compratore_tg, stato) VALUES(99, 7, ?)", (st,))
+        prova(f"un acquisto «{st}» della meta' Telegram "
+              + ("ferma l'unione" if st in _vivi else "non la ferma"),
+              st in _vivi, "salvadanaio" in _sd())
+    con.execute("DELETE FROM salvadanaio_impegni")
+    con.execute("INSERT INTO salvadanaio_ritiri(tg_id, stato) VALUES(-5, 'incerto')")
+    prova("un ritiro incerto la ferma", True, "salvadanaio" in _sd())
+    con.execute("UPDATE salvadanaio_ritiri SET stato='uscito'")
+    con.execute("INSERT INTO salvadanaio_versamenti(tg_id, stato, scade) "
+                "VALUES(-5, 'attesa', ?)", (int(time.time()) + 600,))
+    prova("un versamento con la fattura viva la ferma", True,
+          "salvadanaio" in _sd())
+    con.execute("UPDATE salvadanaio_versamenti SET scade=?",
+                (int(time.time()) - 600,))
+    prova("...scaduta, passa", None, amb["_guardie_fusione"](con, n, p))
+    con.close()
+
     # ---- 4. il rimborso dello sblocco: prima l'indirizzo del pagante ---
     rs = codice(pezzo("_rimborsa_sblocco"))
     prova("con un Lightning address i sats vanno SOLO li', la invoice "

@@ -98359,3 +98359,9 @@ E `collaudo_swap_auto` (sezione 4): «nessun tasto dell'incasso» contava ogni t
 COSA SUCCEDEVA. Il cantiere avvisi-dicono-quale-ordine (9b042ec3) aveva passato anche il sollecito al titolare del punto Barattolo (`sollecita_venditore`, ramo `nostro`) a `notifica_ordine`, che mette il titolo dell'annuncio in testa: il punto avrebbe saputo cosa c'è nel pacco, contro la regola scritta proprio lì sopra.
 
 LA CURA. Quel ramo torna a `notifica` (senza titolo, senza «📦 Apri l'ordine»: il punto apre il suo pacco dalla sua lista). Sentinella in `prove_avvisi_dicono_ordine`; controprova: col `notifica_ordine` rimesso diventa rossa. `collaudo_punti_barattolo` 121/0, `collaudo_busta_diretta` verde.
+
+## L'unione degli account aspetta il salvadanaio vuoto (4 dic 2026, dalla revisione della promozione; Andrea: «cura tutti i punti già adesso»)
+
+COSA SUCCEDEVA. `esegui_fusione` non sposta le righe del salvadanaio di vendita (conti, movimenti, impegni, versamenti, ritiri) e `_guardie_fusione` non le guardava: un account Nostr con sats dentro, o con un acquisto in corso, unito al suo Telegram, lasciava tutto sull'id che sparisce (saldo a 0, niente ritiro, «Ho ricevuto» che nessuno può premere).
+
+LA CURA. Una guardia in più in `_guardie_fusione`, come per l'asta e l'on-chain: con un saldo, un acquisto vivo (da chi vende o da chi compra, gli stati di `SALVADANAIO_VIVI`), un ritiro in viaggio o un versamento con la fattura viva, di una qualunque delle due metà, l'unione si ferma con la sua frase («🐷 …ritira i sats o aspetta che si chiuda»). Le tabelle pigre che mancano valgono «niente dentro». Prove in `prove_audit_pagamenti_2` (3b), con la sentinella sugli stati vivi; controprova: guardia spenta, 7 rosse. `collaudo_fusione_da_telegram` 31/0, `collaudo_carrello_salvato` 53/0, `collaudo_profilo_mio` 72/0.
