@@ -77592,7 +77592,7 @@ def _registra_ordini_p2p(con, tg_id: int, ordini, adesso: int,
             "in_attesa": in_attesa, "rifiutate": rifiutate}
 
 
-def _facce_ordini_p2p(con, ordini, adesso) -> dict:
+def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
     """Da una lista di id al VOLTO PUBBLICO di chi li ha pubblicati:
     nome, avatar, media delle stelline, quanti voti e l'indirizzo del
     negozio. PURA rispetto alla sessione — chi puo' chiedere lo decide
@@ -77650,8 +77650,14 @@ def _facce_ordini_p2p(con, ordini, adesso) -> dict:
     # ...e il «⚡ Blocco automatico» pronto (4 dic 2026): la chiave c'e' SOLO
     # per chi ce l'ha, e serve al rango di $₿aratto. Da `globals()`: i banchi
     # che ritagliano questa funzione non lo portano
+    # (Revisione del 4 dic) «pronto» vuol dire «ha l'app aperta da meno di
+    # cinque minuti»: e' un'impronta di presenza, non roba gia' pubblica.
+    # Esce SOLO a chi chiede con $₿aratto in mano (`con_blocco`, lo decide
+    # la rotta), mai nella fotografia del libro, e mai di chi ha spento
+    # le recensioni P2P
     _pronti = globals().get("_blocco_auto_pronti_p2p")
-    pronti = _pronti(con, [r["autore"] for r in righe], adesso) if _pronti else set()
+    pronti = (_pronti(con, [r["autore"] for r in righe], adesso)
+              if (_pronti and con_blocco) else set()) - zitti
     fuori = {}
     for r in righe:
         voti = int(r["n_feedback"] or 0)
@@ -77951,15 +77957,19 @@ async def facce_ordini_p2p(req: Request, x_tg_init_data: str = Header(""),
     scrive niente e non si registra nessuno — si legge roba gia'
     pubblica. Un 409 servirebbe solo a far sparire i volti a chi la
     leva ce l'ha spenta ma il libro lo sta guardando lo stesso."""
-    verifica_utente(x_tg_init_data, barattolo_sessione)
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
     try:
         d = await req.json()
     except Exception:
         raise HTTPException(400, "Richiesta illeggibile")
     con = db()
     try:
+        # il «⚡ Blocco automatico» pronto solo a chi puo' pagare in euro
+        # (revisione del 4 dic: e' un'impronta di presenza)
+        _vea = globals().get("via_euro_ammesso")
         facce = _facce_ordini_p2p(con, (d or {}).get("ordini"),
-                                  int(time.time()))
+                                  int(time.time()),
+                                  con_blocco=bool(_vea and _vea(user["id"])))
         # e il cambio di Barattozon, accanto ai volti (26 set 2026)
         cambi = _cambi_pub_p2p(con, (d or {}).get("ordini"))
         # e la zona di scambio del contanti (10 ott 2026)
@@ -91829,11 +91839,15 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
         # ...E A CHI VENDE I SATS A CHI PAGA IN EURO (4 dic 2026) l'avviso
         # forte, uno per giro: alla presa se il legame c'e' gia', se no
         # alla richiesta della garanzia; detto una volta, l'altro tace.
+        # (Revisione del 4 dic) alla presa SOLO se il passo dopo e' la
+        # garanzia (`hold-next`): con `invoice-next` tocca prima a chi
+        # compra, e «blocca adesso» sarebbe un ordine che non si puo' fare.
         # Da `globals()` come sotto; un guasto lascia la frase di sempre
         try:
             _vve = globals().get("_vende_a_via_euro_p2p")
             if (testo and ruolo == "vende"
-                    and momento in ("preso", "garanzia_chiesta")
+                    and (momento == "garanzia_chiesta"
+                         or (momento == "preso" and ev["dettaglio"] == "hold-next"))
                     and _vve and _vve(con, ordine, fatto["compratore"])):
                 if con.execute(
                         "INSERT OR IGNORE INTO p2p_avvisi(ordine, momento, giro, "

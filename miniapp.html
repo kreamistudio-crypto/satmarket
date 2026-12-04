@@ -90097,7 +90097,12 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
    del salvadanaio arrivera' col suo cantiere. */
 function viaEuroPriorita(o){
   const f = o && typeof p2pFacce === 'object' && p2pFacce ? p2pFacce[o.id] : null;
-  if (f && f.blocco_auto === true) return 1;
+  /* (4 dic 2026, revisione) ...ma solo entro il tetto: sopra, il telefono di
+     chi vende non paga da solo (`bloccoAutoPuoP2P`, lo stesso metro: un
+     intervallo vale il suo massimo) e il rango 1 sarebbe una promessa vuota */
+  const tetto = typeof myBloccoAutoMax === 'number' ? myBloccoAutoMax : 0;
+  if (f && f.blocco_auto === true && tetto > 0 && euroBloccoAutoP2P(o) > 0
+      && euroBloccoAutoP2P(o) <= tetto) return 1;
   return f && f.veloce === true ? 2 : 3;
 }
 /* chi vende l'annuncio offre lo sconto Sbaratto? Il suo tetto, o 0 (mai

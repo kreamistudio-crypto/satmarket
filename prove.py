@@ -68323,7 +68323,7 @@ def prove_libro_subito():
              # gli scambi on-chain (30 ott 2026): leva spenta, nessuna busta
              "p2p_onchain_leva": lambda: False}
     chieste = []
-    mondo["_facce_ordini_p2p"] = lambda con, ids, adesso: (
+    mondo["_facce_ordini_p2p"] = lambda con, ids, adesso, **k: (
         chieste.append(list(ids)) or {i: {"nome": "Ada"} for i in ids})
     # il cambio di Barattozon (26 set 2026): la rotta lo serve dalla
     # memoria, e il giudice sul database lo chiama solo l'orologio
@@ -224369,21 +224369,30 @@ def prove_sbaratto_avvisi_venditore():
     prova("...col bottone «⚡ Blocca» che apre QUELLO scambio",
           {0: ("⚡ Blocca", f"https://barattolo.store/p2p?scambio={o}")}, bottoni)
 
-    # 2) IL LEGAME C'E' GIA' ALLA PRESA: l'avviso forte parte li', e alla
-    #    richiesta della garanzia chi vende non lo risente
+    # 2) IL LEGAME C'E' GIA' ALLA PRESA e il passo dopo e' la garanzia
+    #    (`hold-next`): l'avviso forte parte li', e alla richiesta della
+    #    garanzia chi vende non lo risente
     o2 = nuovo(lega=True)
-    prova("col legame gia' scritto l'avviso forte parte alla presa",
-          [(B, FORTE)], arriva(o2, "taken", "buyer", "invoice-next", ORA))
+    prova("col legame gia' scritto e la garanzia come passo dopo, l'avviso "
+          "forte parte alla presa", [(B, FORTE)], arriva(o2, "taken", "buyer", "hold-next", ORA))
     giornale.clear()
     prova("...e alla richiesta della garanzia tace: e' uno per giro",
           [], arriva(o2, "hold-invoice-requested", "mostro", "invoice", ORA + 20))
     prova("...e il journal dice perche'", True,
           any("gia' partito" in r for r in giornale))
 
-    # 3) LA GARANZIA ARRIVA PRIMA DEI DIECI MINUTI: il secondo non parte
+    # 2b) (revisione del 4 dic) COL LEGAME MA `invoice-next`: tocca prima a
+    #     chi compra, e «blocca adesso» alla presa sarebbe un ordine che non
+    #     si puo' fare: la frase di sempre, e il forte alla richiesta
     o3 = nuovo(lega=True)
-    arriva(o3, "taken", "buyer", "invoice-next", ORA)
-    arriva(o3, "hold-invoice-requested", "mostro", "invoice", ORA + 20)
+    presa3 = arriva(o3, "taken", "buyer", "invoice-next", ORA)
+    prova("col legame ma `invoice-next` alla presa la frase di sempre, e il "
+          "forte arriva con la richiesta della garanzia",
+          [True, False, [(B, FORTE)]],
+          [bool(presa3), bool(presa3) and presa3[0][1].startswith("⚡ Qualcuno"),
+           arriva(o3, "hold-invoice-requested", "mostro", "invoice", ORA + 20)])
+
+    # 3) LA GARANZIA ARRIVA PRIMA DEI DIECI MINUTI: il secondo non parte
     arriva(o3, "hold-invoice-paid", "seller", "active", ORA + 200)
     prova("garanzia bloccata in tempo: nessun secondo avviso in attesa", [], attese(o3))
     detti, bottoni = batte(ORA + 620)
@@ -224484,6 +224493,30 @@ def prove_blocco_automatico():
     facce = codice(_senza_prosa(pezzo("_facce_ordini_p2p")))
     prova("il volto porta `blocco_auto` SOLO per chi e' pronto, come `veloce`", True,
           'if int(r["autore"] or 0) in pronti:\n            volto["blocco_auto"] = True' in facce)
+    # (revisione del 4 dic) «pronto» e' un'impronta di presenza: esce solo a
+    # chi chiede con $₿aratto in mano, mai di chi ha spento le recensioni
+    import sqlite3 as _sqf
+    cf = _sqf.connect(":memory:"); cf.row_factory = _sqf.Row
+    cf.executescript("""CREATE TABLE p2p_ordini(ordine TEXT, tg_id INTEGER);
+      CREATE TABLE utenti(tg_id INTEGER, nome TEXT, rating REAL, n_feedback INTEGER, negozio TEXT,
+        username TEXT, registrato INTEGER, avatar_scelta TEXT, avatar TEXT);
+      INSERT INTO p2p_ordini VALUES ('o1', 1), ('o2', 2);
+      INSERT INTO utenti VALUES (1, 'Sam', 0, 0, '', '', 0, '', ''), (2, 'Zitto', 0, 0, '', '', 0, '', '');""")
+    ambf = {"_ordini_puliti_p2p": lambda o: list(o), "_marchi_mancati_p2p": lambda *a: {},
+            "_marchi_dispute_p2p": lambda *a: {}, "_completati_p2p": lambda *a: {},
+            "_veloci_p2p": lambda *a: set(), "_p2p_nascosti_fra": lambda con, t: {2},
+            "_blocco_auto_pronti_p2p": lambda con, t, adesso: {1, 2}, "e_staff": lambda t: False}
+    exec(pezzo("_facce_ordini_p2p"), ambf)
+    F = ambf["_facce_ordini_p2p"]
+    prova("`blocco_auto` solo con `con_blocco` (la rotta: chi puo' pagare in euro), "
+          "mai di chi ha spento le recensioni", [[True, False], [False, False]],
+          [[F(cf, ["o1", "o2"], 0, con_blocco=True)[k].get("blocco_auto", False) for k in ("o1", "o2")],
+           [F(cf, ["o1", "o2"], 0)[k].get("blocco_auto", False) for k in ("o1", "o2")]])
+    cf.close()
+    rf = src[src.index('@app.post("/api/p2p/facce")'):]
+    rf = rf[:rf.index("\n\n\n")]
+    prova("...e la rotta lo chiede solo per chi ha «Non hai sats?»", True,
+          "con_blocco=bool(_vea and _vea(user[\"id\"])))" in rf)
     prova("il profilo dice al telefono la leva, il tetto e il passo del battito", True,
           all(x in src for x in ('profilo["p2p_blocco_auto"] = p2p_blocco_auto_per(user["id"])',
                                  'profilo["p2p_blocco_auto_max_euro"]',
@@ -224495,12 +224528,17 @@ def prove_blocco_automatico():
         "function bloccoAutoPuoP2P(o, tetto){"))
     banco = """
 let p2pFacce = {};
+let myBloccoAutoMax = 100;
 let viva = true;
 function holdVivaP2P(o){ return viva; }
 """ + pezzi + """
 const r = {};
 p2pFacce = {a: {blocco_auto: true}, b: {veloce: true}, c: {veloce: true, blocco_auto: true}, d: {}};
-r.rango = ['a', 'b', 'c', 'd', 'e'].map(id => viaEuroPriorita({id}));
+r.rango = ['a', 'b', 'c', 'd', 'e'].map(id => viaEuroPriorita({id, euro: 40}));
+r.tetto = [viaEuroPriorita({id: 'a', euro: 100}), viaEuroPriorita({id: 'a', euro: 150}),
+           viaEuroPriorita({id: 'c', euro: 150}), viaEuroPriorita({id: 'a', euro: 20, euroMax: 250}),
+           viaEuroPriorita({id: 'a', euro: 20, euroMax: 90}), viaEuroPriorita({id: 'a'})];
+myBloccoAutoMax = 0; r.tettoZeroRango = viaEuroPriorita({id: 'a', euro: 40}); myBloccoAutoMax = 100;
 const base = {mio: true, lato: 'vendo', stato: 'attesa_mia_hold', hold: {bolt11: 'lnbc1x'}, euro: 40, euroMax: 0};
 const ok = o => bloccoAutoPuoP2P(Object.assign({}, base, o), 100);
 r.puo = [ok({}), ok({mio: false}), ok({lato: 'compro'}), ok({stato: 'attivo'}),
@@ -224516,6 +224554,9 @@ console.log(JSON.stringify(r));
     else:
         prova("il rango: 1 col blocco automatico pronto (vince sul badge), 2 col badge, 3 gli altri",
               [1, 2, 1, 3, 3], out.get("rango"))
+        prova("...ma solo entro il tetto, col metro del telefono di chi vende (un "
+              "intervallo vale il suo massimo): sopra torna al badge o a 3; col "
+              "tetto a zero mai", [[1, 3, 2, 3, 1, 3], 3], [out.get("tetto"), out.get("tettoZeroRango")])
         prova("si paga da solo SOLO il mio ordine di vendita, preso, con la richiesta "
               "viva non ancora provata, entro il tetto (un intervallo vale il massimo)",
               [True, False, False, False, False, False, True, True, False, False, False],
