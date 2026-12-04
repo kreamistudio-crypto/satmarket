@@ -141828,6 +141828,7 @@ def prove_chat_non_si_rifa():
              "function firmaDentroChatP2P(n){",
              "function chatScRiposaP2P(vecchio, nuovo){",
              "function firmaSoloChatP2P(n){",
+             "function tieniChatOrdineP2P(oc, html){",
              "function ridisegnaTenendoChatP2P(box, html){"]
     prova("le funzioni della chat che resta ci sono, una volta sola",
           [1] * len(FIRME), [mini.count(f) for f in FIRME])
@@ -141837,12 +141838,32 @@ def prove_chat_non_si_rifa():
           (1, False),
           (oc.count("ridisegnaTenendoChatP2P(box, offOc + schedaOnchainP2P(o));"),
            "box.innerHTML = schedaOnchainP2P(o)" in oc))
+    # (secondo giro) la chat dell'ordine del mercatino e quella di «💬
+    # Contatta» restano anche loro, e il riquadro porta l'id della chat
+    oo = nudo(fn("function openOrder(id){"))
+    rc = nudo(fn("function renderContatta(){"))
+    prova("l'ordine del mercatino passa da tieniChatOrdineP2P (e riscrive "
+          "tutto solo se lei non l'ha fatto), Contatta da "
+          "ridisegnaTenendoChatP2P",
+          (True, False, True, False),
+          ("if (!(typeof tieniChatOrdineP2P === 'function' && tieniChatOrdineP2P(el('orderContent'), htmlOrdine)))\n"
+           "    el('orderContent').innerHTML = htmlOrdine;" in oo,
+           "el('orderContent').innerHTML = `" in oo,
+           "ridisegnaTenendoChatP2P(box, cosa + chi + chat);" in rc,
+           "box.innerHTML = cosa + chi + chat" in rc))
+    prova("i due riquadri della chat (Barattolo e Mostro) portano l'id "
+          "della chat, e la firma lo legge", (2, True),
+          (mini.count('<div class="chatmod chatsc" id="p2pChatSc" data-chat="\' + esc(String(o.id)) + \'">\''),
+           "(n.getAttribute('data-chat') || '')" in fn("function firmaPezzoP2P(n){")))
 
     node = _sh.which("node")
     if not node:
         salta("il banco della chat che resta", "node non c'e'")
         return
     banco = "let p2pFirmaUnica = 0;\n" + "\n".join(fn(f) for f in FIRME[:-1]) + r"""
+/* il `template` di cartone: l'HTML e' una chiave, i nodi gia' pronti */
+const PRONTI = {};
+globalThis.document = {createElement: () => ({set innerHTML(h){ this.content = PRONTI[h]; }})};
 /* un DOM di cartone con quel che serve: id, attributi, figli, e un
    campo di testo che nell'HTML porta la bozza di QUANDO E' NATO */
 class El {
@@ -141850,10 +141871,14 @@ class El {
     this.nodeType = 1; this.tagName = tag.toUpperCase(); this.at = at || {};
     this.id = this.at.id || ''; this.childNodes = []; this.parentNode = null;
     this.mosse = 0; this.scrollTop = 0; this.scrollHeight = 100; this.clientHeight = 100;
+    this.className = this.at.class || '';
+    this.classList = {contains: c => String(this.className).split(' ').indexOf(c) >= 0};
     (figli || []).forEach(f => { this.insertBefore(f, null); });
     this.childNodes.forEach(f => { f.mosse = 0; });
   }
   getAttribute(k){ return k in this.at ? this.at[k] : null; }
+  get children(){ return this.childNodes.filter(f => f.nodeType === 1); }
+  get firstElementChild(){ return this.children[0] || null; }
   get outerHTML(){
     const a = Object.keys(this.at).map(k => ' ' + k + '="' + this.at[k] + '"').join('');
     return '<' + this.tagName + a + '>' + this.childNodes.map(f => f.outerHTML).join('') + '</' + this.tagName + '>';
@@ -141893,18 +141918,18 @@ class Campo extends El {
 const T = (s) => ({nodeType: 3, nodeValue: s, parentNode: null, mosse: 0,
                    get outerHTML(){ return s; },
                    remove(){ if (this.parentNode) { const f = this.parentNode.childNodes; f.splice(f.indexOf(this), 1); this.parentNode = null; } }});
-function chat(bozza, msgs, modo){
-  return new El('div', {class: 'chatmod chatsc', id: 'p2pChatSc', 'data-scheda': 'chat'}, [
+function chat(bozza, msgs, modo, id){
+  return new El('div', {class: 'chatmod chatsc', id: 'p2pChatSc', 'data-scheda': 'chat', 'data-chat': id || 'A'}, [
     new El('b', {}, [T('Chat con Ada')]),
     new El('div', {class: 'chatmod-lista', id: 'p2pChatScLista'}, msgs.map(m => new El('div', {}, [T(m)]))),
     new El('div', {id: 'p2pChatScPiede', 'data-modo': modo || 'scrivi'}, (modo || 'scrivi') === 'scrivi'
       ? [new Campo('p2pChatScTesto', bozza), new El('small', {id: 'p2pChatScConto'}, [T(bozza.length + '/500')])]
-      : [new El('div', {class: 'hint'}, [T('Si apre appena Ada apre lo scambio.')])]),
+      : [new El('div', {class: 'hint'}, [T('Si apre appena ' + (bozza || 'Ada') + ' apre lo scambio.')])]),
     new El('div', {class: 'hint'}, [T('patto')])]);
 }
-function pagina(anello, bozza, msgs, modo, senzaChat){
+function pagina(anello, bozza, msgs, modo, senzaChat, id){
   return [new El('div', {class: 'anello'}, [T(anello)]), new El('div', {'data-scheda': 'passi'}, [T('passi')])]
-    .concat(senzaChat ? [] : [chat(bozza, msgs, modo)])
+    .concat(senzaChat ? [] : [chat(bozza, msgs, modo, id)])
     .concat([new El('div', {'data-scheda': 'passi'}, [T('esci')])]);
 }
 /* chi scrive: la pagina c'e', il campo ha il testo nuovo (la bozza la
@@ -141930,8 +141955,40 @@ const out = {};
 out.scrive = giro(pagina('10s', '', ['a']), pagina('9s', 'Ciao, ti pago appe', ['a']));
 out.arriva = giro(pagina('10s', '', ['a']), pagina('9s', 'Ciao, ti pago appe', ['a', 'b']));
 out.mestiere = giro(pagina('10s', '', [], 'attesa'), pagina('9s', '', [], 'scrivi'));
+/* il piede «si apre appena…» che impara il nome vero: si rifa' */
+out.nome = (() => {
+  const box = new El('div', {}, pagina('10s', 'l\'altra persona', [], 'attesa'));
+  posaPezziP2P(box, pagina('9s', 'Ada', [], 'attesa'));
+  return box.querySelector('.chatsc').childNodes[2].childNodes[0].childNodes[0].nodeValue;
+})();
 out.finita = giro(pagina('10s', '', ['a']), pagina('9s', '', [], 'scrivi', true));
 out.onchain = giro(pagina('10s', '', ['a']), pagina('9s', 'Ciao, ti pago appe', ['a', 'b']), firmaSoloChatP2P);
+/* un ALTRO scambio aperto dopo questo: il suo riquadro e' un altro, col
+   suo campo vuoto — mai il testo scritto per il primo */
+out.altro = giro(pagina('10s', '', ['a']), pagina('9s', '', ['z'], 'scrivi', false, 'B'));
+out.altroOc = giro(pagina('10s', '', ['a']), pagina('9s', '', ['z'], 'scrivi', false, 'B'), firmaSoloChatP2P);
+/* L'ORDINE DEL MERCATINO: un `.detail-body` solo, la chat dentro */
+function ordine(prima, dopo, nascosto){
+  const corpo = new El('div', {class: 'detail-body con-chatsc'}, prima);
+  const oc = new El('div', {id: 'orderContent'}, [corpo]);
+  const c0 = corpo.querySelector('.chatsc'), campo0 = c0.childNodes[2].childNodes[0];
+  campo0.value = 'Ciao, ti pago appe';
+  const nuovoCorpo = new El('div', {class: 'detail-body'}, dopo);
+  const html = 'pagina-' + Object.keys(PRONTI).length;
+  PRONTI[html] = new El('template', {}, nascosto ? [nuovoCorpo, new El('div', {}, [])] : [nuovoCorpo]);
+  const fatto = tieniChatOrdineP2P(oc, html);
+  const c1 = oc.querySelector('.chatsc');
+  return {fatto: fatto, stessoCorpo: oc.childNodes[0] === corpo, classi: corpo.className,
+          chatStessa: c1 === c0, campoStesso: !!c1 && c1.childNodes[2].childNodes[0] === campo0,
+          testo: c1 ? c1.childNodes[2].childNodes[0].value : null,
+          anello: corpo.childNodes[0].childNodes[0].nodeValue, messaggi: c1 ? c1.childNodes[1].childNodes.length : 0};
+}
+out.mercatino = ordine(pagina('10s', '', ['a'], 'scrivi', false, 'm7'),
+                       pagina('9s', 'Ciao, ti pago appe', ['a', 'b'], 'scrivi', false, 'm7'));
+out.mercatinoAltro = ordine(pagina('10s', '', ['a'], 'scrivi', false, 'm7'),
+                            pagina('9s', '', ['z'], 'scrivi', false, 'm8'));
+out.mercatinoStrano = ordine(pagina('10s', '', ['a'], 'scrivi', false, 'm7'),
+                             pagina('9s', '', ['a'], 'scrivi', false, 'm7'), true);
 console.log(JSON.stringify(out));
 """
     f = _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8")
@@ -141973,6 +142030,24 @@ console.log(JSON.stringify(out));
           {"chatStessa": True, "campoStesso": True, "messaggi": 2,
            "testo": "Ciao, ti pago appe", "anello": "9s", "pezzi": 4},
           {k: out["onchain"][k] for k in ("chatStessa", "campoStesso", "messaggi", "testo", "anello", "pezzi")})
+    prova("il piede senza campo («si apre appena…») che impara il nome "
+          "vero si rifa' anche senza cambiare mestiere",
+          "Si apre appena Ada apre lo scambio.", out["nome"])
+    prova("UN ALTRO SCAMBIO aperto dopo: il riquadro e' il suo, col campo "
+          "vuoto — il testo scritto per il primo non passa (Lightning e on-chain)",
+          [{"chatStessa": False, "testo": ""}] * 2,
+          [{k: out[x][k] for k in ("chatStessa", "testo")} for x in ("altro", "altroOc")])
+    prova("L'ORDINE DEL MERCATINO: stesso corpo, la chat e il campo restano "
+          "col testo, il resto si rifa', il corpo prende le classi nuove",
+          {"fatto": True, "stessoCorpo": True, "classi": "detail-body", "chatStessa": True,
+           "campoStesso": True, "testo": "Ciao, ti pago appe", "anello": "9s", "messaggi": 2},
+          {k: out["mercatino"][k] for k in ("fatto", "stessoCorpo", "classi", "chatStessa",
+                                            "campoStesso", "testo", "anello", "messaggi")})
+    prova("...un altro ordine: la chat nuova; una pagina che non e' un corpo "
+          "solo: false, e openOrder riscrive tutto come sempre",
+          [{"fatto": True, "chatStessa": False, "testo": ""}, {"fatto": False}],
+          [{k: out["mercatinoAltro"][k] for k in ("fatto", "chatStessa", "testo")},
+           {"fatto": out["mercatinoStrano"]["fatto"]}])
 
     # IL «FATTO» CHE BUTTAVA FUORI (stesso cantiere, dal video
     # dell'utente): il battito del deposito on-chain, a deposito gia'

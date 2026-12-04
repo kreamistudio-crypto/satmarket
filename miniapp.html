@@ -47097,7 +47097,7 @@ function openOrder(id){
                          : 'L\'acquirente non ha ancora pagato: nel deposito non c\'è niente'}
     : pagEuro                   ? {ic:'🔒', b:'Pagato ✓', d:'I soldi restano fermi finché non dici che è tutto ok'}
     :                             {ic:'🔒', b:'Sats nel deposito di garanzia', d:'I sats sono al sicuro, nessuno può toccarli'};
-  el('orderContent').innerHTML = `
+  const htmlOrdine = `
     <div class="detail-body">
       ${/* LA CHAT DELL'ORDINE (16 ott 2026): il richiamo «💬 Chat» in
            cima, come nella pagina dello scambio */''}
@@ -47489,6 +47489,11 @@ function openOrder(id){
         : euroInCorsa ? ''
         : cardParteOrdine(o, o.role==='buyer' ? 'venditore' : 'compratore')}
     </div>`;
+  /* la chat dell'ordine non si rifa' mentre si scrive (4 dic 2026, vedi
+     «LA CHAT NON SI RIFA' MENTRE SI SCRIVE»): resta, e il resto si
+     riscrive come sempre */
+  if (!(typeof tieniChatOrdineP2P === 'function' && tieniChatOrdineP2P(el('orderContent'), htmlOrdine)))
+    el('orderContent').innerHTML = htmlOrdine;
   /* il richiamo della chat si nasconde sullo schermo largo (vedi
      `chatScSegnaColonnaP2P`) */
   { const oc = el('orderContent');
@@ -107484,16 +107489,23 @@ function posaPezziP2P(box, nuovi, firma){
    come fa il ridisegno sul posto (`chatScRidisegnaP2P`): i pezzi
    cambiati si riscrivono, il piede solo se ha cambiato mestiere, e un
    campo di testo non si rifa' mai per quel che ci si e' scritto. */
+/* LA CHAT DI UN ALTRO SCAMBIO NON E' LA STESSA (4 dic 2026, stesso
+   cantiere, secondo giro): aprendo lo scambio B dopo A la scatola ha
+   ancora il riquadro di A — senza il suo id nella firma resterebbe, col
+   campo e il testo scritto per A. `data-chat` e' l'id della chat. */
 function firmaPezzoP2P(n){
   if (n.nodeType === 1 && n.id === 'p2pChatSc')
-    return 'chatsc|' + (n.getAttribute('data-scheda') || '');
+    return 'chatsc|' + (n.getAttribute('data-scheda') || '') + '|' + (n.getAttribute('data-chat') || '');
   return n.nodeType === 1 ? n.outerHTML : n.nodeType + ':' + n.nodeValue;
 }
-/* dentro il riquadro: il piede per il suo mestiere, il campo per il suo
-   nome (la chat di Mostro ha il campo senza piede), il resto per l'HTML */
+/* dentro il riquadro: il piede che scrive per il suo mestiere, il campo
+   per il suo nome (la chat di Mostro ha il campo senza piede), il resto
+   per l'HTML. Gli altri piedi («si apre appena Ada…», «Avvisa…») non
+   hanno un campo, e col solo mestiere terrebbero il nome vecchio quando
+   arriva quello vero: per loro conta l'HTML (secondo giro, revisione) */
 function firmaDentroChatP2P(n){
-  if (n.nodeType === 1 && n.id === 'p2pChatScPiede')
-    return 'piede|' + (n.getAttribute('data-modo') || '');
+  if (n.nodeType === 1 && n.id === 'p2pChatScPiede' && n.getAttribute('data-modo') === 'scrivi')
+    return 'piede|scrivi';
   if (n.nodeType === 1 && n.tagName === 'TEXTAREA') return 'campo|' + n.id;
   return n.nodeType === 1 ? n.outerHTML : n.nodeType + ':' + n.nodeValue;
 }
@@ -107524,6 +107536,25 @@ function ridisegnaTenendoChatP2P(box, html){
     box.innerHTML = html;
     segnaSchedeP2P(Array.from(box.childNodes));
   }
+}
+/* LA PAGINA DELL'ORDINE DEL MERCATINO: un solo `.detail-body`, e la
+   chat e' un suo figlio. Se c'e' gia' la stessa chat, i figli nuovi si
+   posano nel corpo che c'e' (come la pagina on-chain: tutto rifatto
+   tranne la chat) e il corpo prende le classi nuove. true se l'ha fatto;
+   false e chi chiama riscrive tutto come sempre. */
+function tieniChatOrdineP2P(oc, html){
+  try {
+    const vecchio = oc && oc.children && oc.children.length === 1 ? oc.firstElementChild : null;
+    if (!vecchio || !vecchio.classList.contains('detail-body')
+        || !Array.prototype.some.call(vecchio.children, n => n.id === 'p2pChatSc')) return false;
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    const nuovo = t.content.children.length === 1 ? t.content.firstElementChild : null;
+    if (!nuovo || !nuovo.classList.contains('detail-body')) return false;
+    posaPezziP2P(vecchio, Array.from(nuovo.childNodes), firmaSoloChatP2P);
+    vecchio.className = nuovo.className;
+    return true;
+  } catch(e) { return false; }
 }
 /* PURA: i pezzi che restano, cioe' la sottosequenza comune piu' lunga
    fra le firme di adesso e quelle nuove — coppie [vecchio, nuovo] in
@@ -120173,7 +120204,7 @@ function chatMostroListaHTML(o){
 }
 /* PURA: il riquadro */
 function chatMostroHTML(o){
-  return '<div class="chatmod chatsc" id="p2pChatSc">'
+  return '<div class="chatmod chatsc" id="p2pChatSc" data-chat="' + esc(String(o.id)) + '">'
     + '<b>💬 Chat con l\'altra persona</b>'
     /* LA STESSA CHAT (3 dic 2026, Andrea: «l'utente finale deve avere
        tutto semplice, la complessita' la nasconde Barattolo»): chi la usa
@@ -131615,7 +131646,9 @@ function renderContatta(){
   const chat = sa.chiusa
     ? '<div class="trust-note" id="chatscChiusa"><span>💬</span><span>Questa conversazione è chiusa: messaggi cancellati.</span></div>'
     : (o ? bloccoChatScambioP2P(o) : '');
-  box.innerHTML = cosa + chi + chat;
+  /* la chat non si rifa' mentre si scrive (4 dic 2026, vedi «LA CHAT
+     NON SI RIFA' MENTRE SI SCRIVE») */
+  ridisegnaTenendoChatP2P(box, cosa + chi + chat);
 }
 /* LA LEVA SPENTA a pagina aperta: il tasto e la riga se ne vanno */
 function contattaSpegni(){
@@ -133172,7 +133205,7 @@ function chatScBloccoHTML(o, c, sa){
   const testa = o.contatta
     ? '<div class="chatsc-avviso contatta-testa">' + esc(CONTATTA_AVVISO) + '</div>'
     : '<div class="chatsc-avviso"><span>🛡️</span><span>' + esc(merc ? CHATSC_MERC_AVVISO : CHATSC_AVVISO) + '</span></div>';
-  return '<div class="chatmod chatsc" id="p2pChatSc">'
+  return '<div class="chatmod chatsc" id="p2pChatSc" data-chat="' + esc(String(o.id)) + '">'
     + '<b>💬 Chat con ' + esc(chatScNomeP2P(o, server ? (o.lato === 'compro' ? 'chi vende' : 'chi compra') : 'l\'altra persona')) + '</b>'
     + testa
     /* la riga rossa a chi deve pagare, finche' i sats non sono in
