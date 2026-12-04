@@ -36388,6 +36388,12 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   legge): l'Onion-Location lo porta uguale sul .onion. (e) LA RIGA
   ROSSA DELLA CHAT (`chatScSatsNonBloccatiP2P`) vale anche per la riga
   on-chain (`onchain: true`): a chi compra, nel solo stato `preso`.
+  (f) «✓ SEGNA TUTTI COME LETTI» (terzo giro): `tastoAvvisiTuttiLettiHTML`
+  in `#avvisiAppTesta`, solo con almeno due nuovi; `avvisiAppTuttiLetti`
+  manda `POST /api/me/avvisi/letti {fino}` con l'id più alto IN PAGINA,
+  e il server segna i miei con `id<=fino` (un avviso arrivato dopo
+  resta nuovo). Le forme della rotta sono tre: `{id}` uno, `{fino}`
+  fino a quello, senza corpo tutti (pagine vecchie).
   3) IL 10050 ALL'INGRESSO: `_guarda_relay_dm` da /api/me (al più ogni
   `RELAY_DM_RICONTROLLO_S`, un giorno; dopo un giro a vuoto fra
   `RELAY_DM_RIPROVA_S`, dieci minuti) lancia `_controlla_relay_dm`, che

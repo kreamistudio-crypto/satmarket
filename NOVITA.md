@@ -1384,3 +1384,9 @@ frase: Due ritocchi in più dalla prova da Tor. Negli scambi P2P on-chain chi co
 dove: la chat dello scambio on-chain; i messaggi Nostr di Barattolo.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · segna-tutti-letti
+frase: In «📬 I tuoi avvisi», quando hai due o più avvisi nuovi, in cima c'è il tasto «✓ Segna tutti come letti»: li segna tutti insieme, senza toccarli uno a uno. Un avviso che arriva dopo resta nuovo.
+dove: la riga degli avvisi in cima alla home, o Profilo → 🔔 Avvisi → 📬 I tuoi avvisi (per chi entra con Nostr).
+leva: nessuna
+pubblico: sì

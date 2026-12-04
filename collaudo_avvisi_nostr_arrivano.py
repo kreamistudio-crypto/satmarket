@@ -446,6 +446,29 @@ def main():
     con.execute("UPDATE avvisi_app SET letto=0 WHERE id=?", (miei[0],))
     con.commit()
     con.close()
+    # «✓ Segna tutti come letti»: fino all'id che la pagina mostra
+    SRV._avviso_in_app(CON_LISTA, "ancora di un altro")   # prima: il suo id sta sotto `fino`
+    SRV._avviso_in_app(SENZA, "terzo")
+    SRV._avviso_in_app(SENZA, "arrivato dopo")
+    con = SRV.db()
+    ora = [r[0] for r in con.execute(
+        "SELECT id FROM avvisi_app WHERE tg_id=? ORDER BY id", (SENZA,))]
+    con.close()
+    prova("«letti» con `fino`: i miei fino a quell'id, non quello arrivato "
+          "dopo e non quelli di un altro; un `fino` storto e' un 400",
+          [1, [1, 1, 0], 1, 400, 400, 400],
+          [letti({"fino": ora[1]}),
+           [r[0] for r in SRV.db().execute(
+               "SELECT letto FROM avvisi_app WHERE tg_id=? ORDER BY id", (SENZA,))],
+           SRV.db().execute("SELECT COUNT(*) FROM avvisi_app WHERE tg_id=? AND "
+                            "letto=0", (CON_LISTA,)).fetchone()[0],
+           letti({"fino": "9"}), letti({"fino": True}), letti({"fino": 0})])
+    con = SRV.db()
+    con.execute("DELETE FROM avvisi_app WHERE id IN (?,?) OR tg_id=?",
+                (ora[1], ora[2], CON_LISTA))
+    con.execute("UPDATE avvisi_app SET letto=0 WHERE id=?", (ora[0],))
+    con.commit()
+    con.close()
     prova("«letti» senza corpo (una pagina di prima): tutti, come sempre. "
           "Zero nuovi, e l'avviso resta nella lista", [0, 0, 1],
           [letti(None), asyncio.run(SRV.miei_avvisi_app())["nuovi"],

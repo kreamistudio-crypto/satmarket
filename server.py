@@ -64987,7 +64987,11 @@ async def avvisi_app_letti(req: Request, x_tg_init_data: str = Header(""),
     ho piu' ritrovate»): la pagina manda `id`, l'avviso toccato, e si
     segna lui solo — sempre e solo fra quelli di chi chiede. Senza `id`
     (una pagina di prima, rimasta aperta) vale la regola di prima:
-    tutti letti."""
+    tutti letti.
+    «✓ SEGNA TUTTI COME LETTI» (4 dic 2026, testo scelto da Andrea): il
+    tasto in cima alla lista manda `fino`, l'id piu' alto che la pagina
+    MOSTRA, e si segnano i miei fino a quello: un avviso arrivato dopo
+    che la lista e' stata caricata non l'ha visto nessuno, e resta nuovo."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     try:
         d = await req.json()
@@ -64997,9 +65001,16 @@ async def avvisi_app_letti(req: Request, x_tg_init_data: str = Header(""),
     if uno is not None and (isinstance(uno, bool) or not isinstance(uno, int)
                             or not 0 < uno < 2 ** 63):
         raise HTTPException(400, "Avviso sconosciuto")
+    fino = d.get("fino") if isinstance(d, dict) else None
+    if fino is not None and (isinstance(fino, bool) or not isinstance(fino, int)
+                             or not 0 < fino < 2 ** 63):
+        raise HTTPException(400, "Avviso sconosciuto")
     con = db()
     try:
-        if uno is None:
+        if uno is None and fino is not None:
+            con.execute("UPDATE avvisi_app SET letto=1 WHERE tg_id=? AND "
+                        "id<=? AND letto=0", (user["id"], fino))
+        elif uno is None:
             con.execute("UPDATE avvisi_app SET letto=1 WHERE tg_id=? AND "
                         "letto=0", (user["id"],))
         else:

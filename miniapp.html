@@ -14345,6 +14345,7 @@
   .avv-app.nuovo .avv-app-quando b{color:var(--sats-text)}
   .avv-app-testo{font-size:13.5px;line-height:1.45;margin-top:3px;word-break:break-word}
   .avv-app-btn{display:inline-block;margin:8px 8px 0 0;text-decoration:none}
+  .avv-app-tutti{width:auto;margin:0 0 6px auto;padding:8px 14px;min-height:40px;font-size:13.5px}
   .avv-app[data-avviso]{cursor:pointer}
   .avv-app-link{color:var(--sats-text);font-weight:800;text-decoration:underline;text-underline-offset:2px}
   button.fascia-test{cursor:pointer}
@@ -20162,6 +20163,7 @@ document.getElementById('cartello')?.remove();</script>
   <div class="sheet" id="avvisiAppSheet" role="dialog" aria-modal="true" aria-label="I tuoi avvisi">
     <div class="grab"></div>
     <h3>📬 I tuoi avvisi</h3>
+    <div id="avvisiAppTesta"></div>
     <div id="avvisiAppCorpo"></div>
   </div>
 
@@ -36299,9 +36301,10 @@ function listaAvvisiApp(avvisi, casa, qui){
 /* il tocco su un avviso nuovo: letto LUI solo. Il segno parte anche se
    il tocco era su un bottone che porta via la pagina (`keepalive`), e
    un errore di rete non si dice: resta «Nuovo» alla prossima apertura */
-function avvisoAppLetto(riga){
+/* la riga smette di dirsi nuova; torna il suo id, o 0 se non lo era */
+function avvisoAppSpegni(riga){
   const id = Number(riga && riga.getAttribute && riga.getAttribute('data-avviso'));
-  if (!(id > 0)) return;
+  if (!(id > 0)) return 0;
   riga.removeAttribute('data-avviso');
   riga.removeAttribute('onclick');
   if (riga.classList) riga.classList.remove('nuovo');
@@ -36311,8 +36314,14 @@ function avvisoAppLetto(riga){
     if (dopo && dopo.nodeType === 3) dopo.textContent = String(dopo.textContent || '').replace(/^\s*·\s*/, '');
     b.parentNode.removeChild(b);
   }
+  return id;
+}
+function avvisoAppLetto(riga){
+  const id = avvisoAppSpegni(riga);
+  if (!id) return;
   myAvvisiAppNuovi = Math.max(0, myAvvisiAppNuovi - 1);
   renderFasciaAvvisi();
+  renderTastoAvvisiTutti();
   if (el('avvisiBlocco')) renderAvvisi();
   try {
     fetch(`${API_BASE}/me/avvisi/letti`,
@@ -36321,10 +36330,51 @@ function avvisoAppLetto(riga){
        body: JSON.stringify({id})}).catch(()=>{});
   } catch(e) {}
 }
+/* «✓ SEGNA TUTTI COME LETTI» (4 dic 2026, cantiere prova-tor, terzo
+   giro; testo scelto da Andrea fra due). Da quando un avviso resta
+   «Nuovo» finche' non lo si tocca, chi ne ha tanti li doveva toccare uno
+   a uno. Il tasto sta in cima alla lista e c'e' solo con ALMENO DUE
+   nuovi: con uno solo il gesto e' toccarlo. Segna quelli che la lista
+   MOSTRA (`fino` = l'id piu' alto in pagina): un avviso arrivato dopo
+   non l'ha visto nessuno, e resta nuovo. Se il server non risponde le
+   righe restano com'erano: qui il gesto e' voluto, e l'errore si dice. */
+/* PURA */
+function tastoAvvisiTuttiLettiHTML(nuovi){
+  return Number(nuovi) >= 2
+    ? '<button type="button" class="btn ghost avv-app-tutti" onclick="avvisiAppTuttiLetti(this)">✓ Segna tutti come letti</button>'
+    : '';
+}
+function renderTastoAvvisiTutti(){
+  const t = el('avvisiAppTesta');
+  if (t) t.innerHTML = tastoAvvisiTuttiLettiHTML(myAvvisiAppNuovi);
+}
+async function avvisiAppTuttiLetti(btn){
+  haptic();
+  const corpo = el('avvisiAppCorpo');
+  const righe = corpo && corpo.querySelectorAll
+    ? Array.prototype.slice.call(corpo.querySelectorAll('[data-avviso]')) : [];
+  const fino = righe.reduce((m, r) => Math.max(m, Number(r.getAttribute('data-avviso')) || 0), 0);
+  if (!(fino > 0)) return;
+  if (btn) btn.disabled = true;
+  try {
+    const r = await fetch(`${API_BASE}/me/avvisi/letti`,
+      {method:'POST',
+       headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
+       body: JSON.stringify({fino})});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { if (btn) btn.disabled = false; toast(d.detail || 'Non ci sono riuscito, riprova'); return; }
+    myAvvisiAppNuovi = Number(d.nuovi) || 0;
+  } catch(e) { if (btn) btn.disabled = false; toast('Rete assente: riprova'); return; }
+  righe.forEach(r => { avvisoAppSpegni(r); });
+  renderFasciaAvvisi();
+  renderTastoAvvisiTutti();
+  if (el('avvisiBlocco')) renderAvvisi();
+}
 async function apriAvvisiApp(){
   haptic();
   const corpo = el('avvisiAppCorpo');
   if (!corpo) return;
+  if (el('avvisiAppTesta')) el('avvisiAppTesta').innerHTML = '';
   corpo.innerHTML = '<div class="hint">Carico gli avvisi…</div>';
   el('sheetBg').classList.add('open');
   el('avvisiAppSheet').classList.add('open');
@@ -36340,6 +36390,7 @@ async function apriAvvisiApp(){
     myAvvisiAppTutti = Array.isArray(d.avvisi) ? d.avvisi.length : 0;
   } catch(e) { corpo.innerHTML = '<div class="hint">Rete assente: riprova</div>'; return; }
   renderFasciaAvvisi();
+  renderTastoAvvisiTutti();
   if (el('avvisiBlocco')) renderAvvisi();
 }
 /* la riga del cassetto 🔔 Avvisi: la porta di sempre al foglio, e la

@@ -236416,6 +236416,9 @@ def prove_prova_tor():
      5. nella chat dello scambio la riga rossa a chi deve pagare, finche'
         i sats non sono in garanzia — anche nello scambio on-chain, fra
         `preso` e `depositato` (secondo giro);
+     7. «✓ Segna tutti come letti» in cima alla lista (terzo giro, testo
+        scelto da Andrea): solo con almeno due nuovi, e segna fino
+        all'avviso piu' recente che la pagina MOSTRA (`fino`);
      6. il messaggio Nostr a chi non ha Telegram non porta link di
         Telegram (`_avviso_senza_telegram`): la stessa parola, sul sito; e
         da Tor Browser l'Onion-Location la porta uguale sul .onion.
@@ -236440,6 +236443,12 @@ def prove_prova_tor():
            '"UPDATE avvisi_app SET letto=1 WHERE tg_id=? AND "\n'
            '                        "letto=0", (user["id"],))' in letti,
            "isinstance(uno, bool) or not isinstance(uno, int)" in letti])
+    prova("...e con `fino` («✓ Segna tutti come letti») i miei fino a "
+          "quell'id, con la stessa forma stretta dell'id", [True, True, True],
+          ['"UPDATE avvisi_app SET letto=1 WHERE tg_id=? AND "\n'
+           '                        "id<=? AND letto=0", (user["id"], fino))' in letti,
+           "isinstance(fino, bool) or not isinstance(fino, int)" in letti,
+           "if uno is None and fino is not None:" in letti])
     prova("/api/me dice anche quanti avvisi ci sono in tutto, solo a chi "
           "non ha Telegram", True,
           'profilo["avvisi_app_tutti"] = int(_cn.execute(' in pezzo("mio_profilo")
@@ -236479,6 +236488,11 @@ def prove_prova_tor():
 
     # --- 2) LE SENTINELLE DELLA PAGINA --------------------------------
     apri = fn("async function apriAvvisiApp(){")
+    prova("il foglio ha il posto del tasto, sopra la lista", True,
+          '<h3>📬 I tuoi avvisi</h3>\n    <div id="avvisiAppTesta"></div>\n'
+          '    <div id="avvisiAppCorpo"></div>' in mini
+          and "renderTastoAvvisiTutti();" in fn("async function apriAvvisiApp(){")
+          and "renderTastoAvvisiTutti();" in fn("function avvisoAppLetto(riga){"))
     prova("aprire la lista NON segna piu' tutti letti", [False, True],
           ["/me/avvisi/letti" in apri,
            "myAvvisiAppNuovi = Number(d.nuovi) || 0;" in apri])
@@ -236505,8 +236519,11 @@ const fmt = n => String(n);
 const collegaTelegram = () => {};
 const renderAvvisi = () => {};
 const CHIAMATE = [];
+let FETCH_OK = true;
+const TOAST = [];
+const toast = t => { TOAST.push(t); };
 const fetch = (url, o) => { CHIAMATE.push([url, o && o.body ? JSON.parse(o.body) : null]);
-  return Promise.resolve({ok:true, json: async () => ({})}); };
+  return Promise.resolve({ok: FETCH_OK, json: async () => ({})}); };
 const CONCLUSI = ['released','refunded','annullato'];
 const P2P_FINALI = ['concluso', 'annullato', 'rifiutato'];
 const CHATSC_DOPO = ['rilasciato', 'fattura_nuova', 'pagamento_ritentato'];
@@ -236555,7 +236572,35 @@ const riga = {getAttribute: k => attr[k], removeAttribute: k => { delete attr[k]
   classList: {remove: () => {}}};
 avvisoAppLetto(riga);
 avvisoAppLetto(riga);
-fuori.tocco = [myAvvisiAppNuovi, CHIAMATE, Object.keys(attr)];
+fuori.tocco = [myAvvisiAppNuovi, CHIAMATE.slice(), Object.keys(attr)];
+// «✓ Segna tutti come letti»: il tasto, e il gesto
+const TASTO = '<button type="button" class="btn ghost avv-app-tutti" onclick="avvisiAppTuttiLetti(this)">✓ Segna tutti come letti</button>';
+fuori.tastoTutti = [tastoAvvisiTuttiLettiHTML(0), tastoAvvisiTuttiLettiHTML(1),
+  tastoAvvisiTuttiLettiHTML(2) === TASTO, tastoAvvisiTuttiLettiHTML(7) === TASTO, tastoAvvisiTuttiLettiHTML('x'),
+  /* dopo il tocco di prima ne restava uno: il tasto non c'e' */
+  el('avvisiAppTesta').innerHTML];
+const finta = id => { const a = {'data-avviso': String(id), onclick: 'x'};
+  return {a, getAttribute: k => a[k], removeAttribute: k => { delete a[k]; }, classList: {remove: () => {}}}; };
+const tutto = async () => {
+  // 1) il server dice di no: le righe restano nuove, il conto pure, e si dice
+  let righe = [finta(9), finta(5), finta(7)];
+  el('avvisiAppCorpo').querySelectorAll = () => righe;
+  myAvvisiAppNuovi = 3; renderTastoAvvisiTutti();
+  CHIAMATE.length = 0; FETCH_OK = false;
+  const btn = {disabled: false};
+  await avvisiAppTuttiLetti(btn);
+  fuori.tuttiNo = [CHIAMATE.slice(), myAvvisiAppNuovi, righe.map(r => Object.keys(r.a).length),
+    btn.disabled, TOAST.slice(), el('avvisiAppTesta').innerHTML === TASTO];
+  // 2) il server dice di si': fino all'id piu' alto IN PAGINA, tutte spente, il tasto via
+  CHIAMATE.length = 0; FETCH_OK = true;
+  await avvisiAppTuttiLetti(btn);
+  fuori.tuttiSi = [CHIAMATE.slice(), myAvvisiAppNuovi, righe.map(r => Object.keys(r.a).length),
+    el('avvisiAppTesta').innerHTML];
+  // 3) nessuna riga nuova in pagina: nessuna chiamata
+  CHIAMATE.length = 0; righe = [];
+  await avvisiAppTuttiLetti(btn);
+  fuori.tuttiVuoto = CHIAMATE.length;
+};
 // la fascia: accesa coi nuovi, quieta senza, niente a chi non ne ha
 myRelayDm = 'si';
 myAvvisiAppNuovi = 1; renderFasciaAvvisi();
@@ -236598,7 +236643,7 @@ fuori.rossaOc = [R('preso', 'compro', OC), R('preso', 'vendo', OC), R('depositat
   R('euro_inviati', 'compro', OC), R('disputa', 'compro', OC), R('pending', 'compro', OC),
   R('rilasciato', 'compro', OC), R('annullato', 'compro', OC)];
 fuori.frase = CHATSC_NON_BLOCCATI;
-console.log(JSON.stringify(fuori));
+tutto().then(() => console.log(JSON.stringify(fuori)), e => console.log(JSON.stringify({errore: String(e)})));
 """)
     # la costante della riga rossa sta fuori dalle funzioni estratte
     js = js.replace("const fuori = {};",
@@ -236636,6 +236681,19 @@ console.log(JSON.stringify(fuori));
     prova("IL TOCCO: letto lui solo — il conto scende di uno, UNA chiamata con "
           "il suo id (il secondo tocco non fa niente), e la riga non si tocca piu'",
           [1, [["/api/me/avvisi/letti", {"id": 4}]], []], out.get("tocco"))
+    TUTTI = ["/api/me/avvisi/letti", {"fino": 9}]
+    prova("«✓ SEGNA TUTTI COME LETTI»: il tasto c'e' solo con almeno due "
+          "nuovi (col testo scelto da Andrea), e sparisce quando ne resta uno",
+          ["", "", True, True, "", ""], out.get("tastoTutti"))
+    prova("...il gesto: UNA chiamata con `fino` = l'id piu' alto in pagina; "
+          "le righe si spengono tutte, il conto va a zero, il tasto va via",
+          [[TUTTI], 0, [0, 0, 0], ""], out.get("tuttiSi"))
+    prova("...se il server dice di no niente cambia e si dice: le righe "
+          "restano nuove, il tasto torna premibile",
+          [[TUTTI], 3, [2, 2, 2], False, ["Non ci sono riuscito, riprova"], True],
+          out.get("tuttiNo"))
+    prova("...e senza righe nuove in pagina non parte nessuna chiamata", 0,
+          out.get("tuttiVuoto"))
     prova("LA PORTA RESTA: coi nuovi la fascia accesa (e non la quieta), senza "
           "nuovi la quieta «📬 I tuoi avvisi», senza avvisi niente; a chi ha "
           "Telegram niente",
