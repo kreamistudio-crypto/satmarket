@@ -33409,15 +33409,20 @@ function condividiNegozio(){
    cioe' il window.open di prima — passa da botHandleLocalUri(uri, false),
    e quel false chiude la Mini App; web_app_open_tg_link, cioe'
    openTelegramLink, la chiama con true e la lascia aperta. Fuori da
-   Telegram resta la scheda nuova. */
-function apriChat(username){
-  if (!username) { toast('Questo utente non ha uno username Telegram pubblico'); return; }
-  if (DEMO || collaudo) { toast(`💬 In produzione apre la chat con @${username}`); return; }
-  const url = `https://t.me/${username}`;
+   Telegram resta la scheda nuova. La stessa porta la usano i due link
+   al bot col codice monouso (collegaTelegram e apriBotAvvisi), che
+   dopo il tocco ASPETTANO la risposta del bot: chiudere la Mini App li'
+   fermava anche l'attesa. */
+function apriLinkTme(url){
   if (tg?.initData && tg.openTelegramLink) {
     try { tg.openTelegramLink(url); return; } catch(e){}
   }
-  window.open(url, '_blank');
+  window.open(url, '_blank', 'noopener');
+}
+function apriChat(username){
+  if (!username) { toast('Questo utente non ha uno username Telegram pubblico'); return; }
+  if (DEMO || collaudo) { toast(`💬 In produzione apre la chat con @${username}`); return; }
+  apriLinkTme(`https://t.me/${username}`);
 }
 
 /* ---- i ponti di contatto tra le parti ----
@@ -53418,7 +53423,7 @@ function copiaCodiceAvvisi(){
 function apriBotAvvisi(){
   if (!avvisiPrivatiCodice) return;
   haptic();
-  window.open(`https://t.me/${BOT_TG}?start=${encodeURIComponent(avvisiPrivatiCodice.avvio)}`, '_blank', 'noopener');
+  apriLinkTme(`https://t.me/${BOT_TG}?start=${encodeURIComponent(avvisiPrivatiCodice.avvio)}`);
 }
 /* chiede al server, ogni 5 secondi e finche' il codice vale, se il bot
    l'ha ricevuto; un giro solo alla volta */
@@ -58647,7 +58652,7 @@ async function collegaTelegram(){
   if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return; }
   if (collaudo) console.log('🧪 codice fusione (per il curl al webhook):', d.codice);
   toast('✈️ Ti aspetto nella chat del bot: conferma lì il collegamento', 6000);
-  window.open(`https://t.me/${BOT_TG}?start=${d.codice}`, '_blank', 'noopener');
+  apriLinkTme(`https://t.me/${BOT_TG}?start=${d.codice}`);
 }
 
 /* Rimozione della npub: l'unica strada, sempre con conferma. Per il

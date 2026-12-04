@@ -103537,7 +103537,17 @@ def prove_tondo_telegram_resta_aperto():
     visibile."""
     print("\n--- IL TONDO TELEGRAM NON CHIUDE BARATTOLO ---")
     mini = open("miniapp.html", encoding="utf-8").read()
-    _ch = pezzo_js(mini, "function apriChat(username){", "\n}\n") + "\n}\n"
+    _ch = (pezzo_js(mini, "function apriLinkTme(url){", "\n}\n") + "\n}\n"
+           + pezzo_js(mini, "function apriChat(username){", "\n}\n") + "\n}\n")
+    # (4 dic 2026, giro dopo) i due link al bot col codice monouso passano
+    # dalla stessa porta, e nessun window.open verso t.me resta fuori da lei
+    prova("collegaTelegram e apriBotAvvisi aprono il bot da apriLinkTme", [True, True],
+          ["apriLinkTme(`https://t.me/${BOT_TG}?start=${d.codice}`);"
+           in pezzo_js(mini, "async function collegaTelegram(){", "\n}\n"),
+           "apriLinkTme(`https://t.me/${BOT_TG}?start=${encodeURIComponent(avvisiPrivatiCodice.avvio)}`);"
+           in pezzo_js(mini, "function apriBotAvvisi(){", "\n}\n")])
+    prova("nessun window.open scrive un link t.me a mano", [],
+          re.findall(r"window\.open\(`https://t\.me[^\n]*", mini))
     _de = pezzo_js(mini, "function navDentro(pila){", "\n}\n") + "\n}\n"
     _ri = pezzo_js(mini, "function navRidiciFreccia(){", "\n}\n") + "\n}\n"
     _fr = pezzo_js(mini, "function navFreccia(pila){", "\n}\n")
