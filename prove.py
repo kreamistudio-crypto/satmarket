@@ -227300,6 +227300,9 @@ def prove_salvadanaio():
             "SALVADANAIO_TETTO_EURO": 300, "SALVADANAIO_ALLARME_USCITE_EURO": 500,
             "SALVADANAIO_ALLARME_USCITE_SATS": 500_000,
             "SALVADANAIO_SCONTO_PERCENTO": 0.1, "SALVADANAIO_RITIRI_AL_GIORNO": 5,
+            # il banco fa tanti acquisti con la stessa persona (COMP): la
+            # guardia di un acquisto vivo alla volta ha la sua prova a parte
+            "SALVADANAIO_ACQUISTI_VIVI_MAX": 0,
             "db": lambda: _Con(), "e_admin": lambda t: int(t) == ADMIN,
             "verifica_utente": lambda *a: {"id": b.chi[0]},
             "leggi_json": leggi_json, "cambio_noto_ora": lambda v="eur": b.cambio[0],
@@ -227867,6 +227870,59 @@ def prove_salvadanaio():
     gira(amb["_salvadanaio_quadratura"]())
     prova("...e quando i conti tornano i ritiri ripartono", False,
           amb["_salvadanaio_freno"]["fermo"])
+    # --- 10-bis) LE CURE DELL'AUDIT DELLA SERA (4 dic 2026) -----------------
+    # Punto 1: un acquisto vivo alla volta per chi compra (sul banco la
+    # guardia e' spenta, qui si riaccende come in produzione)
+    x = banco()
+    x.imposta()
+    x.versa(200_000)
+    x.amb["SALVADANAIO_ACQUISTI_VIVI_MAX"] = 1
+    primo = x.ordine(201, deposito=50_000)
+    secondo = x.ordine(202, deposito=50_000)
+    terzo = x.ordine(203, deposito=50_000, compratore=TERZO)
+    x.amb["salvadanaio_libera_ordine"](x.con, 201)
+    x.con.commit()
+    quarto = x.ordine(204, deposito=50_000)
+    prova("audit: chi compra ha UN acquisto vivo dal salvadanaio alla volta (il "
+          "secondo e' un no, un'altra persona si', e liberato il primo si riparte)",
+          [True, 409, True, True],
+          [isinstance(primo, int), secondo[0] if isinstance(secondo, tuple) else secondo,
+           isinstance(terzo, int), isinstance(quarto, int)])
+    # ...anche nel tratto senza await: il prepara passato prima, il blocco no
+    y = banco()
+    y.imposta()
+    y.versa(200_000)
+    y.ordine(301, deposito=50_000)
+    bolt = y.fattura(50_000, "lnbc-ordine-302")
+    y.con.execute("INSERT INTO ordini(id, stato, payment_hash, invoice, cassaforte, "
+                  "compratore_id) VALUES(?,?,?,?,?,?)",
+                  (302, "creato", y.fatture[bolt][0], bolt, "nodo", COMP))
+    pp = y.amb["salvadanaio_prepara"](
+        y.con, 1, COMP, 50_000, y.amb["salvadanaio_euro"](50_000, y.fee[0], 2, y.cambio[0]),
+        "SEPA Instant", y.fee[0], y.amb["cambio_noto_ora"])
+    y.amb["SALVADANAIO_ACQUISTI_VIVI_MAX"] = 1
+    prova("audit: ...e il giudice e' il blocco, nello stesso colpo dell'ordine",
+          False, y.amb["salvadanaio_blocca"](y.con, pp, 302, COMP))
+    # Punto 4: il ritiro ha il minimo del versamento, ma il saldo intero
+    # si ritira sempre
+    z = banco()
+    z.versa(1_500)
+    piccolo = z.come(VEND, z.amb["salvadanaio_ritira"], {"invoice": z.fattura(400)}, "", "")
+    mille = z.come(VEND, z.amb["salvadanaio_ritira"], {"invoice": z.fattura(1_000)}, "", "")
+    resto = z.come(VEND, z.amb["salvadanaio_ritira"], {"invoice": z.fattura(500)}, "", "")
+    prova("audit: sotto 1.000 sats il ritiro e' un no, tranne il saldo intero",
+          [(400, "Si ritirano almeno 1.000 sats"), "uscito", "uscito", 0],
+          [piccolo, mille.get("stato") if isinstance(mille, dict) else mille,
+           resto.get("stato") if isinstance(resto, dict) else resto, z.saldo()])
+    # Punto 5: la cancellazione aspetta l'acquisto in euro di chi compra e
+    # il premio in sats versato per un'estrazione
+    ic = pezzo("_impegni_cancellazione")
+    prova("audit: la cancellazione dell'account aspetta l'acquisto in euro in "
+          "corso e il premio in sats di un'estrazione", True,
+          "salvadanaio_vivi_di_compratore(con, tg)" in ic
+          and "hai un acquisto pagato in euro ancora in corso" in ic
+          and "FROM estrazioni_premi WHERE tg_id=? AND" in ic
+          and "stato IN ('versata','legata') OR (stato='chiesta' AND scade>?)" in ic)
     loop.close()
 
     # --- 10) GLI AGGANCI NEL SERVER (sentinelle) ---------------------------
@@ -227933,6 +227989,13 @@ def prove_salvadanaio():
           "nato prima deve finire", True,
           "if not _salvadanaio_chiave():\n            continue" in pezzo("orologio_salvadanaio")
           and "_TASK_SALVADANAIO = asyncio.create_task(orologio_salvadanaio())" in srv)
+
+    prova("audit: in produzione la guardia vale uno, e prepara e blocco la "
+          "chiedono tutti e due", True,
+          "\nSALVADANAIO_ACQUISTI_VIVI_MAX = 1\n" in srv
+          and "if salvadanaio_troppi_vivi(con, compratore):" in pezzo("salvadanaio_prepara")
+          and "if salvadanaio_troppi_vivi(con, compratore):" in pezzo("salvadanaio_blocca"))
+
 
     # --- 11) LA PAGINA -------------------------------------------------------
     prova("il cassetto 🐷 sta in «Incassi», sotto «Paga senza sats», e nasce nascosto",

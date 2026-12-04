@@ -21317,6 +21317,11 @@ try:
     from config import SALVADANAIO_RITIRI_AL_GIORNO
 except ImportError:
     SALVADANAIO_RITIRI_AL_GIORNO = 5
+# quanti acquisti dal salvadanaio puo' avere VIVI chi compra (audit della
+# sera del 4 dic 2026, punto 1): uno, come in un negozio una cassa alla
+# volta. Non e' una leva del config: e' la guardia. 0 = nessun limite
+# (solo i banchi delle prove che fanno piu' acquisti con la stessa persona)
+SALVADANAIO_ACQUISTI_VIVI_MAX = 1
 CASSAFORTE_SALVADANAIO = "salvadanaio"
 SALVADANAIO_METODI = ("SEPA Instant", "Satispay", "Revolut", "TWINT")
 # TWINT e' in franchi, gli altri in euro: la valuta la dice il metodo
@@ -21878,6 +21883,21 @@ async def salvadanaio_ritira(req: Request, x_tg_init_data: str = Header(""),
     sats = await importo_invoice(invoice, dec) if dec else None
     if not sats or sats <= 0:
         raise HTTPException(400, "Fattura non valida: serve una fattura con l'importo")
+    # IL MINIMO DEL RITIRO (4 dic 2026, audit della sera, punto 4): le
+    # commissioni di rete le paga il portafoglio di tutti, e un ritiro da
+    # pochi sats costa piu' di quel che vale. Lo stesso minimo del
+    # versamento; il riquadro 🐷 ritira il saldo intero, che di solito e'
+    # sopra. Il saldo intero si ritira sempre, anche se e' sotto.
+    if sats < SALVADANAIO_VERSA_MIN_SATS:
+        con = db()
+        try:
+            _tabelle_salvadanaio(con)
+            tutto = salvadanaio_saldo(con, uid)
+        finally:
+            con.close()
+        if sats != tutto:
+            raise HTTPException(400, f"Si ritirano almeno "
+                                     f"{_fmt_sats(SALVADANAIO_VERSA_MIN_SATS)} sats")
     con = db()
     try:
         _tabelle_salvadanaio(con)
@@ -21968,6 +21988,14 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
         c = None
     if not c or not c["acceso"] or int(c["tg_id"]) == int(compratore):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    # UN ACQUISTO VIVO ALLA VOLTA PER CHI COMPRA (4 dic 2026, audit della
+    # sera, punto 1): senza, chi non paga apre acquisti su annunci diversi,
+    # tiene fermi i sats di ogni salvadanaio e legge i recapiti di tutti.
+    # Nell'uso normale non si vede: l'ordine rifatto sullo stesso oggetto
+    # libera il suo di prima PRIMA di arrivare qui (`compra`). Il giudice
+    # che fa fede e' `salvadanaio_blocca`, nel tratto senza await.
+    if salvadanaio_troppi_vivi(con, compratore):
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
     if metodo not in c["pronti"]:
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     fiat = salvadanaio_fiat(metodo)
@@ -21987,6 +22015,26 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
             "recapito": c["recapiti"][metodo], "fiat": fiat}
 
 
+def salvadanaio_vivi_di_compratore(con, compratore) -> int:
+    """Quanti acquisti dal salvadanaio ha ancora vivi chi compra (gli
+    stati di SALVADANAIO_VIVI). Senza tabelle: 0."""
+    try:
+        segni = ",".join("?" * len(SALVADANAIO_VIVI))
+        r = con.execute(
+            "SELECT COUNT(*) FROM salvadanaio_impegni WHERE compratore_tg=? "
+            f"AND stato IN ({segni})",
+            (int(compratore),) + SALVADANAIO_VIVI).fetchone()
+    except sqlite3.OperationalError:
+        return 0
+    return int(r[0] or 0)
+
+
+def salvadanaio_troppi_vivi(con, compratore) -> bool:
+    """Chi compra ha gia' tutti gli acquisti vivi che puo' avere?"""
+    tetto = int(SALVADANAIO_ACQUISTI_VIVI_MAX or 0)
+    return tetto > 0 and salvadanaio_vivi_di_compratore(con, compratore) >= tetto
+
+
 def salvadanaio_blocca(con, p: dict, ordine_id: int, compratore: int) -> bool:
     """Dentro il tratto SENZA await di `compra`, sulla stessa connessione:
     il saldo si rilegge e i sats si bloccano (riga negativa) nello stesso
@@ -21994,6 +22042,9 @@ def salvadanaio_blocca(con, p: dict, ordine_id: int, compratore: int) -> bool:
     piu' (un altro acquisto, un ritiro): chi chiama annulla. Non committa."""
     tot = int(p["sats"]) + int(p["commissione"])
     if salvadanaio_saldo(con, p["venditore"]) < tot:
+        return False
+    # ...e chi compra non ha gia' un altro acquisto vivo (audit del 4 dic)
+    if salvadanaio_troppi_vivi(con, compratore):
         return False
     con.execute(
         "INSERT INTO salvadanaio_impegni(ordine_id, venditore_tg, compratore_tg, "
@@ -148291,6 +148342,29 @@ def _impegni_cancellazione(con, tg_id: int) -> list:
     if ritiri:
         voci.append("un ritiro dal salvadanaio è ancora in viaggio: "
                     "aspetta che arrivi")
+    # 7) (4 dic 2026, audit della sera, punto 5) un acquisto pagato in
+    #    euro col salvadanaio di qualcuno, ancora aperto: i sats bloccati
+    #    e gli euro per strada hanno bisogno di chi compra fino alla fine
+    try:
+        in_euro = salvadanaio_vivi_di_compratore(con, tg)
+    except Exception:
+        in_euro = 0
+    if in_euro:
+        voci.append("hai un acquisto pagato in euro ancora in corso: "
+                    "aspetta che si chiuda")
+    # 8) ...e il premio in sats di un'estrazione (In palio) versato e non
+    #    ancora uscito: se l'estrazione finisce senza vincitore torna a
+    #    lui, e un account cancellato non lo potrebbe piu' riscuotere
+    try:
+        premi = con.execute(
+            "SELECT COUNT(*) FROM estrazioni_premi WHERE tg_id=? AND "
+            "(stato IN ('versata','legata') OR (stato='chiesta' AND scade>?))",
+            (tg, adesso)).fetchone()[0]
+    except sqlite3.OperationalError:
+        premi = 0
+    if premi:
+        voci.append("hai versato un premio in sats per un'estrazione: "
+                    "aspetta che vada a chi vince o che torni a te")
     return voci
 
 

@@ -39817,6 +39817,12 @@ il foglio `estrazioneSheet`).
   (`viaEuroContinuaSd`) e la riga finta da scambio P2P (`viaEuroSdRiga`)
   che fa disegnare la pagina in euro di sempre. Il perché: CANTIERI, «Il
   salvadanaio di vendita».
+  LE GUARDIE DELL'AUDIT DELLA SERA (4 dic 2026, cantiere
+  audit-sera-cure): UN acquisto vivo alla volta per chi compra
+  (`SALVADANAIO_ACQUISTI_VIVI_MAX`, costante e non leva: prepara e blocco),
+  ritiro di almeno 1.000 sats tranne il saldo intero, e la cancellazione
+  dell'account che aspetta l'acquisto in euro vivo e il premio in sats
+  di un'estrazione non ancora uscito.
 - GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato):
   leva `AVVISI_PRIVATI_ATTIVO` (accesa). Un account entrato con Nostr
   (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza
