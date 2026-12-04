@@ -57477,6 +57477,10 @@ def prove_racconto_girato():
              + _fetta("function raccontoDi(v){", "\n}") + "\n"
              + _fetta("function raccontoNegozio(v){", "\n}") + "\n"
             + _fetta("function linkVideoRacconto(u){", "\n}") + "\n"
+            # il sito del partner (4 dic 2026, Bitvero): raccontoNegozio
+            # ed entraInAlto chiamano il suo giudice, che va montato VERO
+            + _fetta("function linkSitoRacconto(u){", "\n}") + "\n"
+            + _fetta("function bottoneSito(link0, testo){", "\n}") + "\n"
             + _fetta("function entraInAlto(r){", "\n}") + "\n"
             + _fetta("function bottoneEntra(link0, testo, slug, colore){", "\n}") + "\n"
              + _fetta("function toggleRacconto(btn){", "\n}"))
@@ -58505,6 +58509,10 @@ console.log(JSON.stringify({
           + _fetta("function raccontoDi(v){", "\n}") + "\n"
           + _fetta("function raccontoNegozio(v){", "\n}") + "\n"
             + _fetta("function linkVideoRacconto(u){", "\n}") + "\n"
+            # il sito del partner (4 dic 2026, Bitvero): raccontoNegozio
+            # ed entraInAlto chiamano il suo giudice, che va montato VERO
+            + _fetta("function linkSitoRacconto(u){", "\n}") + "\n"
+            + _fetta("function bottoneSito(link0, testo){", "\n}") + "\n"
             + _fetta("function entraInAlto(r){", "\n}") + "\n"
             + _fetta("function bottoneEntra(link0, testo, slug, colore){", "\n}") + "\n"
           + _fetta("function avvisoBozzaRacconto(r){", "\n}") + "\n"
@@ -147479,6 +147487,10 @@ let location = {pathname: '/negozio/casa-to-the-mooon'};
             + _fetta("function raccontoDi(v){", "\n}") + "\n"
             + _fetta("function raccontoNegozio(v){", "\n}") + "\n"
             + _fetta("function linkVideoRacconto(u){", "\n}") + "\n"
+            # il sito del partner (4 dic 2026, Bitvero): raccontoNegozio
+            # ed entraInAlto chiamano il suo giudice, che va montato VERO
+            + _fetta("function linkSitoRacconto(u){", "\n}") + "\n"
+            + _fetta("function bottoneSito(link0, testo){", "\n}") + "\n"
             + _fetta("function entraInAlto(r){", "\n}") + "\n"
             + _fetta("function bottoneEntra(link0, testo, slug, colore){", "\n}") + "\n"
             # l'avviso della bozza: il renderer lo chiama in anteprima
@@ -183792,8 +183804,13 @@ def prove_dati_reputazione_p2p():
            'venditore["non_completati"] = non_completati' in src,
            'venditore["scambi_completati"] = scambi_completati' in src,
            '"completati": rep["completati"]' in pezzo("_posso_prendere_p2p")))
-    volti = [src[m.start():m.start() + 3000] for m in re.finditer(
-        r"marchi = _marchi_mancati_p2p\(", src)]
+    # (4 dic 2026) il volto fino alla FINE della sua funzione, non 3000
+    # caratteri fissi: le righe nuove del primo costruttore avevano
+    # spinto il conto dei completati oltre la finestra
+    _fine_def = re.compile(r"\n(?:async )?def |\nclass ")
+    volti = [src[m.start():(_fine_def.search(src, m.start() + 1)
+                            or re.search(r"\Z", src)).start()]
+             for m in re.finditer(r"marchi = _marchi_mancati_p2p\(", src)]
     # (18 nov 2026, barattozon-oc-carta) il terzo: le stelline delle card
     # on-chain, nella fotografia del libro (`_p2p_onchain_rifai_foto`)
     prova("...e i tre costruttori dei volti portano il conto dei completati dal suo "
@@ -236012,6 +236029,9 @@ const fila = {children: figli,
 const el = () => fila;
 let mqNetflix = {matches: true};
 const sfondoScoprire = () => {};
+// lo schermo della card che arriva al centro (4 dic 2026, Bitvero): qui
+// le card sono di cartone, senza schermo; conta solo CHI si accende
+const avviaSchermo = () => {};
 """ + pezzo_js(mini, "function centroScoprire(){") + """
 const chi = () => figli.map(f => f.cls.has('sc-centro'));
 centroScoprire(); const a = chi();

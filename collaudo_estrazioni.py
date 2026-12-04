@@ -2177,11 +2177,21 @@ def premio_in_sats(SRV):
     prova("una fattura nuova della stessa cifra riusa il versamento",
           (f1["hash"], True), (lambda x: (x["hash"], x.get("versato")))(
               fattura(21000)))
+    # IL VERSAMENTO DI UN ALTRO (4 dic 2026, dalla revisione): 333 apre un
+    # annuncio SUO col versamento di 222. Sull'annuncio di 222 il no
+    # arrivava gia' dal controllo del venditore, e la prova restava verde
+    # anche senza il filtro sul versatore in `_premio_pronto`.
     banco.come(333)
-    no = errore(SRV.apri_estrazione, pc, None, "x", "",
+    p3 = annuncio("21.000 sats di un altro", venditore=333)
+    no = errore(SRV.apri_estrazione, p3, None, "x", "",
                 corpo={"modo": "link", "giorni": 5,
                        "premio_hash": f1["hash"]})
-    prova("il versamento di un altro non apre niente", 400, no and no[0])
+    prova("il versamento di un altro non apre niente, nemmeno sul proprio "
+          "annuncio", (400, True, None),
+          (no and no[0], bool(no and "non risulta ancora versato" in no[1]),
+           _db().execute("SELECT id FROM estrazioni WHERE annuncio_id=?",
+                         (p3,)).fetchone()))
+    banco.come(222)
     ep = apri(pc, {"modo": "link", "giorni": 5,
                    "premio_hash": f1["hash"]})["estrazione"]
     prova("si apre col premio versato, e la scheda lo dice",
