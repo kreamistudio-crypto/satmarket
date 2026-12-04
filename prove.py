@@ -4553,7 +4553,10 @@ def prove_doppio_wallet():
     # non e' di nessun ordine e passa la cassaforte del denaro nuovo.
     # OTTO dal 23 nov 2026: la fattura delle promozioni a pagamento
     # (`compra_promo`), che passa la cassaforte del denaro nuovo.
-    prova("...e le strade che coniano sono otto", 8, len(chiamate))
+    # NOVE dal 4 dic 2026 (cantiere salvadanaio): la fattura del
+    # versamento nel salvadanaio di vendita (`salvadanaio_versa`), che
+    # passa la SUA cassaforte (`CASSAFORTE_SALVADANAIO`).
+    prova("...e le strade che coniano sono nove", 9, len(chiamate))
 
     # 3) chi legge passa la colonna della riga, mai un letterale
     prova("nessun invoice_pagata a un argomento solo", [],
@@ -5053,10 +5056,12 @@ def prove_esito_pagamento():
     # i quattro rami riusciti timbrano, e il conto cresce A MANO come
     # quello dell'INCERTO: se CALA, qualcuno ha tolto una traccia
     # (23 nov 2026) cinque dal giroconto interno (`_paga_dalla_riserva`)
-    prova("sentinella: tutt'e cinque i rami riusciti timbrano 'uscito'",
-          5, _SORGENTE.count("payout_stato='uscito', "))
-    prova("sentinella: tutt'e cinque le uscite scrivono il diario",
-          5, _SORGENTE.count('_timbra_pagamento(con, "'))
+    # (4 dic 2026) sette dal salvadanaio di vendita: il passaggio al
+    # deposito (`_salvadanaio_paga`) e il ritiro (`_paga_ritiro_in_mano`)
+    prova("sentinella: tutt'e sette i rami riusciti timbrano 'uscito'",
+          7, _SORGENTE.count("payout_stato='uscito', "))
+    prova("sentinella: tutt'e sette le uscite scrivono il diario",
+          7, _SORGENTE.count('_timbra_pagamento(con, "'))
     # il diario dice cos'e' successo, lo stato dice cosa fare: se
     # questo timbro scrivesse anche lo stato, i suoi tre scrittori si
     # metterebbero a litigare. ⚠️ SENZA LA PROSA: la docstring nomina
@@ -6331,7 +6336,9 @@ def prove_pagamenti_in_volo(attrezzi=False):
         r"await paga_venditore\((?:[^()]|\([^()]*\))*\)", sorg)
     # (23 nov 2026) la QUINTA e' il giroconto interno, dalla riserva
     # (`_paga_dalla_riserva`): passa la sua riga come le altre
-    prova("le funzioni d'uscita sono cinque", 5, len(chiamate))
+    # (4 dic 2026) la SESTA e la SETTIMA sono del salvadanaio di vendita:
+    # il passaggio al deposito e il ritiro, ognuna con la sua riga
+    prova("le funzioni d'uscita sono sette", 7, len(chiamate))
     prova("...e tutte passano la RIGA a paga_venditore", [],
           [c for c in chiamate if "riga=(" not in c])
     pv = codice(pezzo("paga_venditore"))
@@ -9315,8 +9322,9 @@ def prove_pagamento_incerto():
     # uscirebbero due volte. Se questo numero CALA, qualcuno ha
     # tolto una guardia.
     # (23 nov 2026) cinque dal giroconto interno
-    prova("sentinella: tutt'e cinque le uscite guardano l'INCERTO",
-          5, _SORGENTE.count("esito == INCERTO"))
+    # (4 dic 2026) sette dal salvadanaio di vendita
+    prova("sentinella: tutt'e sette le uscite guardano l'INCERTO",
+          7, _SORGENTE.count("esito == INCERTO"))
     # dal set 2026 la guardia ferma DUE timbri: 'incerto' (decide una
     # persona) e 'in_volo' (decide il giro, chiedendo per hash). Da
     # nessuno dei due parte un pagamento, ed e' la proprieta' che il
@@ -9345,10 +9353,10 @@ def prove_pagamento_incerto():
                  and pv4.index("except LnbitsMuto")
                  < pv4.index("LNBITS_ADMIN_KEY")))
     # gemelle del conto a mano dell'INCERTO, stessa ragione
-    prova("sentinella: tutt'e cinque le uscite guardano il NON_CHIESTO",
-          5, _SORGENTE.count("esito == NON_CHIESTO"))
-    prova("sentinella: tutt'e cinque sanno prenderlo dall'eccezione",
-          5, _SORGENTE.count("esito = NON_CHIESTO"))
+    prova("sentinella: tutt'e sette le uscite guardano il NON_CHIESTO",
+          7, _SORGENTE.count("esito == NON_CHIESTO"))
+    prova("sentinella: tutt'e sette sanno prenderlo dall'eccezione",
+          7, _SORGENTE.count("esito = NON_CHIESTO"))
     # IL TIMBRO E' MITE: se un giorno tocca `aggiornato` fa ripartire da
     # capo l'attesa dei promemoria e della coda dei fermi, e se avvisa
     # qualcuno diventa il rumore che il quarto esito esiste per togliere
@@ -14280,6 +14288,9 @@ def prove_nascondi_ordine():
                # il link di pagamento (29 nov 2026) ha le sue prove
                # in `prove_link_pagamento`
                "link_di_ordini": lambda con, righe, uid: None,
+               # il salvadanaio di vendita (4 dic 2026) ha le sue prove
+               # in `prove_salvadanaio`
+               "salvadanaio_di_ordini": lambda con, righe, uid: None,
                # i codici uno alla volta (16 nov 2026) hanno le loro
                # prove in `collaudo_codici_uno_alla_volta`
                "codici_uno_alla_volta": lambda o: False,
@@ -31144,7 +31155,10 @@ def prove_pagina_acquisto():
     # OTTO dal 23 nov 2026 (cantiere promozioni): `compra_promo`, la
     # fattura di «In cima», «In evidenza» e del negozio in Da scoprire.
     # Scrive la sua riga in `pagamenti`, come lo sblocco del banner.
-    prova("chi conia una fattura in entrata e' otto", 8,
+    # NOVE dal 4 dic 2026 (cantiere salvadanaio): `salvadanaio_versa`, il
+    # versamento nel salvadanaio di vendita. Scrive la sua riga in
+    # `salvadanaio_versamenti`, e l'accredito e' una riga del registro.
+    prova("chi conia una fattura in entrata e' nove", 9,
           codice(src).count("await crea_invoice_escrow("))
 
     # 3. Il punto NON esce su Nostr (tariffa interna del checkout,
@@ -32206,8 +32220,10 @@ def prove_pagina_acquisto():
     # l'ordine nasce solo dai varchi noti: startBuy, startBuySet e
     # confermaCompraSubito — piu' l'UNICO lettore del preventivo; dal
     # 23 ott 2026 anche startBuyOnchain, la stessa cassa con `metodo`; dal
-    # 23 nov 2026 viaEuroDeposito, la stessa cassa col metodo «giroconto»
-    prova("cinque POST /orders (i varchi di sempre, l'on-chain e il giroconto)", 5,
+    # 23 nov 2026 viaEuroDeposito, la stessa cassa col metodo «giroconto»;
+    # dal 4 dic 2026 viaEuroContinuaSd, il giroconto pagato dal
+    # salvadanaio di vendita (`salvadanaio`, `euro`, `metodo_euro`)
+    prova("sei POST /orders (i varchi di sempre, l'on-chain, il giroconto e il salvadanaio)", 6,
           mini.count("fetch(`${API_BASE}/orders`"))
     # UN CONTO SOLO (ago 2026, il cantiere della cassa): i lettori del
     # preventivo erano DUE — caricaPreventivo e caricaPreventivoPacco,
@@ -49372,8 +49388,10 @@ def prove_fogli_di_casa():
           "«Sostituire la copia sui relay?» del backup delle 12 parole, e "
           "«Rifiuti il cambio di indirizzo?» di chi vende; dal 4 dic "
           "«🗑️ Cancelli questa chat?» dei Messaggi, che cancella per tutti e due; "
-          "e «Togliere questo scambio?» della ✕ sulle card on-chain)",
-          152, solo_codice(mini).count("chiediConferma({"))
+          "e «Togliere questo scambio?» della ✕ sulle card on-chain; e le tre "
+          "del salvadanaio di vendita: «Hai ricevuto i soldi?» e «Non vedi i "
+          "soldi?» di chi vende i sats, «Hai inviato gli euro?» di chi compra)",
+          155, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -52743,7 +52761,9 @@ def prove_prezzo_accordo():
     # (23 nov 2026) e' «Non hai sats?», che compra col giroconto.
     # Il settimo (27 nov 2026) e' «Non hai sats?» on-chain, che guarda se
     # l'oggetto si paga on-chain (`viaEuroOffertaOc`).
-    prova("...e lo scavalcano i sette che parlano col server", 7,
+    # L'ottavo (4 dic 2026) e' «Non hai sats?» dal salvadanaio di vendita
+    # (`viaEuroContinuaSd`), che compra col giroconto.
+    prova("...e lo scavalcano gli otto che parlano col server", 8,
           len([1 for r in mini.split("\n")
                if "offertaAccettataPer(" in r and ", true)" in r]))
 
@@ -61423,6 +61443,8 @@ LEVE_NEL_LIBRO = {
     "VIA_EURO_SOLO_ADMIN": "«Non hai sats?», pagare un oggetto in euro",
     "VIA_EURO_ONCHAIN": "«Non hai sats?», pagare un oggetto in euro",
     "SBARATTO_SCONTO_ATTIVO": "«⚡ Sbaratto gratis»",
+    "SALVADANAIO_ATTIVO": "«🐷 Salvadanaio di vendita»",
+    "SALVADANAIO_SOLO_ADMIN": "«🐷 Salvadanaio di vendita»",
     "AUTO_SBLOCCO_ATTIVO": "Oggi i sats non partono da soli",
     "CODICI_UNO_ALLA_VOLTA": "si aprono uno alla volta",
     # vendere
@@ -61535,6 +61557,8 @@ LEVE_DAL_PANNELLO = frozenset("""
     P2P_ONCHAIN_MAX_EURO P2P_ONCHAIN_RIPRENDI_SCADUTO
     P2P_ONCHAIN_RIPRENDI_SCADUTO_SOLO_ADMIN P2P_PRESE_DA
     P2P_BLOCCO_AUTO_SOLO_ADMIN
+    SALVADANAIO_TETTO_EURO SALVADANAIO_SCONTO_PERCENTO
+    SALVADANAIO_RITIRI_AL_GIORNO
     P2P_FAI_OFFERTA_SOLO_ADMIN
     P2P_RESTO_INTERVALLO_SOLO_ADMIN P2P_SCONTO_FEDELTA_PERCENTO
     P2P_USDT_SOLO_ADMIN POST_AUTOMATICI POST_CANALI_RICH POST_MAX_ORA
@@ -61572,7 +61596,7 @@ LEVE_DAL_PANNELLO = frozenset("""
 # accende per gli utenti, va spiegata nel libro e spostata in LEVE_NEL_LIBRO
 LEVE_INTERNE = frozenset("""
     BANNER_LINK_VIETATI BANNER_TEST_LINK BANNER_TEST_TESTO BLOSSOM_SERVER
-    P2P_BLOCCO_AUTO_MAX_EURO
+    P2P_BLOCCO_AUTO_MAX_EURO SALVADANAIO_ALLARME_USCITE_EURO
     DB_BUSY_TIMEOUT DM_NIP04_RISERVA FONDATORI GIROCONTO_TETTO_SATS
     IMPARA_BITCOIN_LINK IMPARA_BITCOIN_NOME LINK_DESCRIZIONE_AMMESSI
     LINK_PAGAMENTO LINK_PAGAMENTO_ATTESA_ORE LINK_PAGAMENTO_VENDITE_FIDATE
@@ -66892,6 +66916,7 @@ def prove_card_parte_ordine():
     amb["premi_di_ordini"] = lambda con, righe, uid: None
     # il link di pagamento (29 nov 2026): la sua prova e' `prove_link_pagamento`
     amb["link_di_ordini"] = lambda con, righe, uid: None
+    amb["salvadanaio_di_ordini"] = lambda con, righe, uid: None   # (4 dic 2026, salvadanaio)
     # i codici uno alla volta (16 nov 2026): la loro prova e' `collaudo_codici_uno_alla_volta`
     amb["codici_uno_alla_volta"] = lambda o: False
     # «spedisci entro il…» (17 nov 2026): le sue prove sono
@@ -130011,7 +130036,8 @@ def prove_profilo_elegante():
                           "accScontoPacco", "accCodici", "accPremiFedelta"],
         "grpCompri": ["accPreferiti", "accRicerche", "accPuntiRitiro"],
         # (26 nov 2026) la valuta di «Non hai sats?», sotto la Lightning address
-        "grpIncassi": ["accLnAddress", "accViaEuroValuta", "accComeRicevi", "accOnchainIncasso", "accNwc"],
+        # (4 dic 2026) ...e il salvadanaio di vendita, subito dopo
+        "grpIncassi": ["accLnAddress", "accViaEuroValuta", "accSalvadanaio", "accComeRicevi", "accOnchainIncasso", "accNwc"],
         # (14 nov 2026) le recensioni ricevute, prima del livello
         # (17 nov 2026) ...e la porta della stradina degli obiettivi, poi quella
         # della Caccia a Tappo
@@ -182962,9 +182988,12 @@ def prove_apri_nel_wallet():
     # il link messo nel frammento della paginetta (`apriDalBrowser`)
     # (30 nov 2026, estrazioni) il nono QR e' quello del biglietto a
     # pagamento di un'estrazione (`estrPagaQr`)
-    prova("nessun flusso lancia `lightning:` da solo dopo una fetch: lo schema sta nella porta, nei nove QR, "
+    # (4 dic 2026, salvadanaio) il decimo QR e' quello del versamento nel
+    # salvadanaio di vendita (`sdQr`): il suo «Apri il wallet» passa
+    # dalla porta
+    prova("nessun flusso lancia `lightning:` da solo dopo una fetch: lo schema sta nella porta, nei dieci QR, "
           "nel Riprova e nella paginetta del browser, e in nessuna navigazione da script",
-          [0, 11, 1],
+          [0, 12, 1],
           [len([l for l in mini.splitlines()
                 if re.search(r"""location(\.href)?\s*=\s*['"`]lightning:""", l)]),
            mini.count("('lightning:' + "), mini.count("apriDalBrowser('lightning:' + bolt11)")])
@@ -192277,8 +192306,12 @@ def prove_canale_admin():
           # dentro qualcuno da Subito Crypto: nei riepiloghi, due avvisi
           # (3 dic 2026 notte, cure-promozione) la lista di Subito Crypto
           # storta o che non si legge: negli errori, uno all'ora
-          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 44,
-           "liquidita": 5, "moderazione": 31, "riepiloghi": 35}, per_stanza)
+          # (4 dic 2026, salvadanaio) tre negli errori: l'allarme delle
+          # uscite in un'ora, i conti che non tornano (ritiri fermi), il
+          # ritiro dall'esito sconosciuto; uno nella moderazione:
+          # l'acquisto dal salvadanaio che deve decidere una persona
+          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 47,
+           "liquidita": 5, "moderazione": 32, "riepiloghi": 35}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -192356,7 +192389,9 @@ def prove_canale_admin():
           "sospeso del mercatino perso prima del saldo; e la proposta dello "
           "sconto Sbaratto mandata ai venditori; e /subito che mette fuori "
           "o rimette dentro qualcuno da Subito Crypto; e la sua lista storta o "
-          "che non si legge)", 138,
+          "che non si legge; dal 4 dic i quattro del salvadanaio di vendita: "
+          "l'allarme delle uscite, i conti che non tornano, il ritiro "
+          "dall'esito sconosciuto, l'acquisto che decide una persona)", 142,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -222899,7 +222934,9 @@ def prove_giroconto_interno():
     prova("...e la ripresa la confronta: un'altra cifra e' un'altra fattura",
           True, 'mio["prezzo_sats"] == sats_giroconto' in cmp)
     prova("...la fattura nasce con la vita lunga, e l'ordine se lo scrive",
-          True, "expiry=GIROCONTO_FATTURA_SECONDI if giroconto else INVOICE_EXPIRY" in cmp
+          # (4 dic 2026) ...quella del giroconto, o la settimana del salvadanaio di vendita
+          True, "expiry=vita_fattura_sd if giroconto else INVOICE_EXPIRY" in cmp
+          and "                       else GIROCONTO_FATTURA_SECONDI)\n" in cmp
           and "UPDATE ordini SET fattura_scade=? WHERE id=?" in cmp)
     prova("...la ripresa non mescola: lunga a chi chiede giroconto (con piu' "
           "di un'ora davanti), di sempre agli altri", True,
@@ -223329,7 +223366,8 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
           "niente", [["libero", "filtro-ok"], []],
           _js.loads(out3.stdout) if out3.returncode == 0 else out3.stderr[-300:])
     prova("...ed e' quel libro che leggono l'offerta e la ricerca a cifra fissa",
-          True, "viaEuroScelta(viaEuroOrdiniPrendibili()," in _fn_js(mini, "function viaEuroOfferta(sats){")
+          # (4 dic 2026) ...piu' le offerte dei salvadanai di vendita, in coda
+          True, "viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd)," in _fn_js(mini, "function viaEuroOfferta(sats){")
           and "viaEuroFissi(viaEuroOrdiniPrendibili()," in _fn_js(mini, "function viaEuroFissiOra(sats){")
           and "p2pLibro.ordini, sats" not in mini)
 
@@ -224736,6 +224774,8 @@ r.tetto = [viaEuroPriorita({id: 'a', euro: 100}), viaEuroPriorita({id: 'a', euro
            viaEuroPriorita({id: 'c', euro: 150}), viaEuroPriorita({id: 'a', euro: 20, euroMax: 250}),
            viaEuroPriorita({id: 'a', euro: 20, euroMax: 90}), viaEuroPriorita({id: 'a'})];
 myBloccoAutoMax = 0; r.tettoZeroRango = viaEuroPriorita({id: 'a', euro: 40}); myBloccoAutoMax = 100;
+r.rangoSalvadanaio = [viaEuroPriorita({id: 'a', salvadanaio: true}), viaEuroPriorita({id: 'e', salvadanaio: true}),
+                      viaEuroPriorita({id: 'e', salvadanaio: 1})];
 const base = {mio: true, lato: 'vendo', stato: 'attesa_mia_hold', hold: {bolt11: 'lnbc1x'}, euro: 40, euroMax: 0};
 const ok = o => bloccoAutoPuoP2P(Object.assign({}, base, o), 100);
 r.puo = [ok({}), ok({mio: false}), ok({lato: 'compro'}), ok({stato: 'attivo'}),
@@ -224754,6 +224794,9 @@ console.log(JSON.stringify(r));
         prova("...ma solo entro il tetto, col metro del telefono di chi vende (un "
               "intervallo vale il suo massimo): sopra torna al badge o a 3; col "
               "tetto a zero mai", [[1, 3, 2, 3, 1, 3], 3], [out.get("tetto"), out.get("tettoZeroRango")])
+        # (4 dic 2026, cantiere salvadanaio) lo 0: i sats sono gia' versati
+        prova("...e 0 il salvadanaio di vendita, davanti anche al blocco automatico",
+              [0, 0, 3], out.get("rangoSalvadanaio"))
         prova("si paga da solo SOLO il mio ordine di vendita, preso, con la richiesta "
               "viva non ancora provata, entro il tetto (un intervallo vale il massimo)",
               [True, False, False, False, False, False, True, True, False, False, False],
@@ -224786,6 +224829,952 @@ console.log(JSON.stringify(r));
            "${rigaBloccoAuto()}" in _fn_js(mini, "function renderWallet(){")])
     prova("scollegare il wallet spegne il blocco anche sul server", True,
           "battitoBloccoAuto(false)" in _fn_js(mini, "function scollegaWallet(){"))
+
+
+def prove_salvadanaio():
+    """IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio; piano
+    approvato da Andrea). Chi vende sats li versa prima in un portafoglio
+    custodito, e chi paga in euro con $₿aratto li prende subito. Sul banco
+    gira il blocco VERO del server (dal sorgente, con LNbits di cartone e
+    l'orologio finto), e le regole provate sono quelle dei soldi: il saldo
+    sale solo a fattura pagata e una volta sola; il tetto a persona conta
+    anche i versamenti in arrivo; i sats si bloccano nello stesso colpo in
+    cui nasce l'ordine e due acquisti insieme non spendono gli stessi; il
+    passaggio al deposito parte solo dopo «Ho ricevuto gli euro» di chi
+    vende (o di un moderatore), dall'unica uscita, e mai due volte; un
+    deposito gia' pagato da altri va ai moderatori; il ritiro scala il
+    saldo PRIMA di pagare, un esito incerto non rende e non ripaga; i
+    promemoria, l'ora di chi compra, il giorno dei moderatori; l'allarme
+    delle uscite e la quadratura. Poi la pagina: il rango 0, le offerte
+    vestite da ordini, la riga finta dell'ordine, e il conto degli euro
+    uguale fra telefono e server."""
+    print("\n[il salvadanaio di vendita]")
+    import asyncio
+    import html as _html
+    import math as _math
+    import sqlite3 as _sq
+    import types
+    from collections import defaultdict as _dd
+    src = _SORGENTE
+    i0 = src.index('CASSAFORTE_SALVADANAIO = "salvadanaio"\n')
+    blocco = src[i0:src.index("#  ============ CHIEDERE A CHI VENDE A CIFRA FISSA", i0)]
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    loop = asyncio.new_event_loop()
+    gira = loop.run_until_complete
+
+    class _HTTPExc(Exception):
+        def __init__(self, codice, testo=""):
+            super().__init__(testo)
+            self.status_code, self.detail = codice, testo
+
+    class _Muto(Exception):
+        pass
+    VEND, COMP, TERZO, ADMIN = 222, 111, 333, 999
+    FEE, CAMBIO = 0.02, 100_000.0          # 1 € = 1000 sats
+
+    def banco(sorgente=blocco):
+        """Un banco nuovo: database in memoria, orologio finto, LNbits e
+        Telegram di cartone, e il blocco del salvadanaio dal sorgente."""
+        b = types.SimpleNamespace()
+        b.ora = [1_800_000_000]
+        con = _sq.connect(":memory:", check_same_thread=False)
+        con.row_factory = _sq.Row
+        con.execute("CREATE TABLE ordini(id INTEGER PRIMARY KEY, stato TEXT, "
+                    "payment_hash TEXT, invoice TEXT, cassaforte TEXT, "
+                    "compratore_id INTEGER, aggiornato INTEGER)")
+        con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ln_address TEXT)")
+        b.con = con
+
+        class _Con:
+            def __getattr__(self, n):
+                return getattr(con, n)
+
+            def close(self):
+                pass
+        b.fatture, b.pagate = {}, set()      # bolt11 -> (hash, sats); gli hash pagati
+        b.uscite, b.esiti = [], []           # le chiamate all'uscita; gli esiti a venire
+        b.verita, b.chiesti = {}, []         # hash -> verdetto; gli hash chiesti
+        b.bot, b.avvisi, b.admin, b.incassati = [], [], [], []
+        b.chi = [VEND]
+        b.cambio = [CAMBIO]
+        b.fee = [FEE]
+        b.portafoglio = [None]
+
+        def fattura(sats, nome=None):
+            n = len(b.fatture) + 1
+            bolt = nome or f"lnbc{n}"
+            b.fatture[bolt] = (f"{n:064x}", sats)
+            return bolt
+        b.fattura = fattura
+
+        async def crea_invoice_escrow(sats, memo, expiry=None, cassaforte=None, **k):
+            bolt = fattura(sats)
+            return {"payment_request": bolt, "payment_hash": b.fatture[bolt][0]}
+
+        async def invoice_pagata(h, cf):
+            return h in b.pagate
+
+        async def decodifica_invoice(inv, cf):
+            return {"bolt11": inv} if inv in b.fatture else None
+
+        async def importo_invoice(inv, dec):
+            return b.fatture[inv][1]
+
+        async def paga_venditore(invoice, atteso, diario, *, cassaforte, riga):
+            """La mano di `_prendi_la_mano` (passa solo su una riga libera)
+            e l'esito in coda; di serie PAGATO."""
+            tab, rid, verso = riga
+            h = b.fatture[invoice][0]
+            cur = con.execute(
+                f"UPDATE {tab} SET payout_stato='in_volo', payout_hash=?, "
+                "payout_verso=?, payout_ultimo=? WHERE id=? AND "
+                "COALESCE(payout_stato,'') IN ('','da_riprovare')",
+                (h, verso, b.ora[0], rid))
+            con.commit()
+            if not cur.rowcount:
+                return "occupato"
+            esito = b.esiti.pop(0) if b.esiti else amb["PAGATO"]
+            if esito == "muto":
+                # il quarto esito: LNbits non ha risposto PRIMA di pagare
+                con.execute(f"UPDATE {tab} SET payout_stato='da_riprovare' "
+                            "WHERE id=?", (rid,))
+                con.commit()
+                raise _Muto("muto")
+            b.uscite.append({"fattura": invoice, "sats": atteso, "cassaforte": cassaforte,
+                             "riga": riga, "saldo_venditore": amb["salvadanaio_saldo"](con, VEND)})
+            diario["hash"], diario["tentato"] = h, True
+            if esito == amb["PAGATO"]:
+                b.pagate.add(h)
+            return esito
+
+        async def _verita_pagamento(h, cassaforte, eta, etichetta):
+            b.chiesti.append(h)
+            return {"verdetto": b.verita.get(h, "in_volo")}
+
+        async def notifica(tg, testo, bottone=None):
+            b.avvisi.append((tg, testo))
+
+        async def notifica_admin(testo, **k):
+            b.admin.append((testo, k))
+
+        async def bot_api(metodo, corpo):
+            b.bot.append((metodo, corpo))
+
+        async def _incassa_ordine(oid):
+            b.incassati.append(oid)
+            con.execute("UPDATE ordini SET stato='locked' WHERE id=? AND stato='creato'", (oid,))
+            con.commit()
+
+        async def leggi_json(req):
+            return req
+
+        async def invoice_da_ln_address(ln, sats):
+            return fattura(sats)
+
+        async def _saldo_cassaforte(cf):
+            return b.portafoglio[0]
+        amb = {
+            "re": re, "json": json, "math": _math, "html": _html, "sqlite3": _sq,
+            "asyncio": asyncio, "defaultdict": _dd,
+            "time": types.SimpleNamespace(time=lambda: b.ora[0]),
+            "HTTPException": _HTTPExc, "LnbitsMuto": _Muto, "Request": object,
+            "Header": lambda *a, **k: "", "Cookie": lambda *a, **k: "",
+            "app": type("A", (), {
+                "get": staticmethod(lambda *a, **k: (lambda f: f)),
+                "post": staticmethod(lambda *a, **k: (lambda f: f)),
+                "on_event": staticmethod(lambda *a, **k: (lambda f: f))})(),
+            "PAGATO": "pagato", "NON_PAGATO": "non_pagato", "INCERTO": "incerto",
+            "NON_CHIESTO": "non_chiesto", "USCITO": "uscito", "FALLITO": "fallito",
+            "MAI_PARTITO": "mai_partito", "IN_VOLO_LIMITE_S": 1800,
+            "MAX_TENTATIVI_PAYOUT": 5, "BACKOFF_PAYOUT": (300, 1800, 7200, 21600, 86400),
+            "FORMA_HASH_PAGAMENTO": re.compile(r"^[0-9a-f]{64}$"),
+            "SALVADANAIO_ATTIVO": True, "SALVADANAIO_SOLO_ADMIN": False,
+            "LNBITS_SALVADANAIO_ADMIN_KEY": "chiave-vera",
+            "LNBITS_NODO_URL": "http://127.0.0.1:5001",
+            "SALVADANAIO_TETTO_EURO": 300, "SALVADANAIO_ALLARME_USCITE_EURO": 500,
+            "SALVADANAIO_ALLARME_USCITE_SATS": 500_000,
+            "SALVADANAIO_SCONTO_PERCENTO": 0.1, "SALVADANAIO_RITIRI_AL_GIORNO": 5,
+            "db": lambda: _Con(), "e_admin": lambda t: int(t) == ADMIN,
+            "verifica_utente": lambda *a: {"id": b.chi[0]},
+            "leggi_json": leggi_json, "cambio_noto_ora": lambda v="eur": b.cambio[0],
+            "_fee_p2p_ora": lambda: b.fee[0], "via_euro_ammesso": lambda t: True,
+            "crea_invoice_escrow": crea_invoice_escrow, "invoice_pagata": invoice_pagata,
+            "decodifica_invoice": decodifica_invoice, "importo_invoice": importo_invoice,
+            "invoice_da_ln_address": invoice_da_ln_address,
+            "paga_venditore": paga_venditore, "_verita_pagamento": _verita_pagamento,
+            "notifica": notifica, "notifica_admin": notifica_admin, "bot_api": bot_api,
+            "_incassa_ordine": _incassa_ordine,
+            "_testo_via_euro": lambda momento, dettaglio, **k: "via-euro:" + momento,
+            "_bottone_via_euro": lambda oid: ("apri", oid),
+            "_saldo_cassaforte": _saldo_cassaforte, "_chiavi_cassaforte": lambda n: n,
+            "print": lambda *a, **k: None,
+        }
+        for nome in ("_fmt_sats", "_timbra_pagamento", "_quando_ritentare"):
+            exec(pezzo(nome), amb)
+        exec(sorgente, amb)
+        amb["_tabelle_salvadanaio"](con)
+        b.amb = amb
+        b.saldo = lambda tg=VEND: amb["salvadanaio_saldo"](con, tg)
+        b.bloccati = lambda tg=VEND: amb["salvadanaio_bloccati"](con, tg)
+
+        def come(tg, coro_f, *a):
+            """Chiama una rotta come `tg`: l'esito, o (codice, frase) del no."""
+            b.chi[0] = tg
+            try:
+                return gira(coro_f(*a))
+            except _HTTPExc as e:
+                return (e.status_code, e.detail)
+        b.come = come
+
+        def versa(sats, tg=VEND):
+            """Versa e paga la fattura: il saldo sale di `sats`."""
+            r = come(tg, amb["salvadanaio_versa"], {"sats": sats}, "", "")
+            b.pagate.add(r["payment_hash"])
+            come(tg, amb["salvadanaio_versa_controlla"], r["payment_hash"], "", "")
+            return r
+        b.versa = versa
+
+        def imposta(tg=VEND, premio=2, metodi=("SEPA Instant", "TWINT"), acceso=True):
+            return come(tg, amb["salvadanaio_imposta"], {
+                "premio": premio, "metodi": list(metodi), "acceso": acceso,
+                "recapiti": {"SEPA Instant": "Luca Bianchi\nIT60X0542811101000000123456",
+                             "TWINT": "+41 79 000 00 00", "Satispay": "", "Revolut": "@luca"}},
+                "", "")
+        b.imposta = imposta
+
+        def ordine(oid, deposito=100_000, euro=None, metodo="SEPA Instant", compratore=COMP):
+            """Nasce un ordine pagato dal salvadanaio: prepara + blocca,
+            come fa `compra`. Torna l'id dell'impegno, o il no."""
+            bolt = fattura(deposito, f"lnbc-ordine-{oid}")
+            con.execute("INSERT INTO ordini(id, stato, payment_hash, invoice, cassaforte, "
+                        "compratore_id) VALUES(?,?,?,?,?,?)",
+                        (oid, "creato", b.fatture[bolt][0], bolt, "nodo", compratore))
+            if euro is None:
+                euro = amb["salvadanaio_euro"](deposito, b.fee[0], 2, b.cambio[0])
+            try:
+                p = amb["salvadanaio_prepara"](con, 1, compratore, deposito, euro, metodo,
+                                               b.fee[0], amb["cambio_noto_ora"])
+            except _HTTPExc as e:
+                return (e.status_code, e.detail)
+            if not amb["salvadanaio_blocca"](con, p, oid, compratore):
+                con.rollback()
+                return False
+            con.commit()
+            return con.execute("SELECT id FROM salvadanaio_impegni WHERE ordine_id=?",
+                               (oid,)).fetchone()[0]
+        b.ordine = ordine
+        b.imp = lambda n: dict(con.execute(
+            "SELECT * FROM salvadanaio_impegni WHERE id=?", (n,)).fetchone())
+        b.ord = lambda n: con.execute("SELECT stato FROM ordini WHERE id=?", (n,)).fetchone()[0]
+        b.giro = lambda: gira(amb["giro_salvadanaio"]())
+        b.tocco = lambda tg, dati: gira(amb["callback_salvadanaio"](
+            {"from": {"id": tg}, "message": {"chat": {"id": tg}, "message_id": 1}}, dati))
+        return b
+
+    # --- 1) I CONTI, PURI -----------------------------------------------
+    b = banco()
+    amb = b.amb
+    prova("la commissione: quella P2P meno 0,1 punti, in su (Andrea: lo 0,1% di sconto)",
+          [1900, 1, 0, 0], [amb["salvadanaio_commissione"](100_000, 0.02),
+                            amb["salvadanaio_commissione"](1, 0.02),
+                            amb["salvadanaio_commissione"](100_000, 0.001),
+                            amb["salvadanaio_commissione"](0, 0.02)])
+    prova("gli euro di chi compra: meta' commissione, margine sul cambio, premio",
+          [102, 104, 0, 0], [amb["salvadanaio_euro"](100_000, FEE, 0, CAMBIO),
+                             amb["salvadanaio_euro"](100_000, FEE, 2, CAMBIO),
+                             amb["salvadanaio_euro"](100_000, FEE, 0, 0),
+                             amb["salvadanaio_euro"](100_000, FEE, 100, CAMBIO)])
+    prova("il deposito piu' grande che un saldo copre, commissione compresa",
+          [100_000, 99_999, 0], [amb["salvadanaio_sats_max"](101_900, FEE),
+                                 amb["salvadanaio_sats_max"](101_899, FEE),
+                                 amb["salvadanaio_sats_max"](0, FEE)])
+    prova("TWINT e' in franchi, il resto in euro", ["CHF", "EUR", "EUR"],
+          [amb["salvadanaio_fiat"](m) for m in ("TWINT", "SEPA Instant", "Revolut")])
+    prova("il messaggio a chi vende i sats e' quello approvato da Andrea, alla lettera",
+          "💶 Ti arrivano 12 € con bonifico istantaneo da chi compra con $₿aratto. "
+          "Quando li vedi sul conto, tocca «Ho ricevuto gli euro».",
+          amb["salvadanaio_testo_arrivo"](12, "SEPA Instant"))
+    prova("...e in franchi parla di franchi", True,
+          "12 CHF con TWINT" in amb["salvadanaio_testo_arrivo"](12, "TWINT", "CHF")
+          and "«Ho ricevuto i franchi»" in amb["salvadanaio_testo_arrivo"](12, "TWINT", "CHF"))
+
+    def storte(d):
+        try:
+            amb["salvadanaio_impostazioni_valide"](d)
+            return ""
+        except ValueError as e:
+            return str(e)
+    prova("le impostazioni: premio fuori misura, metodo inventato, acceso senza "
+          "un posto dove ricevere gli euro sono un no",
+          [True, True, True, False],
+          [bool(storte({"premio": 16})), bool(storte({"metodi": ["PayPal"]})),
+           bool(storte({"metodi": ["Satispay"], "recapiti": {"Satispay": " "}, "acceso": True})),
+           bool(storte({"premio": 2, "metodi": ["Satispay"],
+                        "recapiti": {"Satispay": "333 1234567"}, "acceso": True}))])
+
+    # --- 2) LA LEVA E LA CHIAVE -------------------------------------------
+    def porta(**k):
+        vecchi = {n: amb[n] for n in k}
+        amb.update(k)
+        try:
+            return (amb["salvadanaio_attivo"](), amb["salvadanaio_per"](COMP),
+                    amb["salvadanaio_per"](ADMIN))
+        finally:
+            amb.update(vecchi)
+    prova("la leva: accesa e con la chiave vera c'e'; senza chiave, col segnaposto "
+          "o a leva spenta no; SOLO_ADMIN lo lascia ai moderatori",
+          [(True, True, True), (False, False, False), (False, False, False),
+           (False, False, False), (True, False, True)],
+          [porta(), porta(LNBITS_SALVADANAIO_ADMIN_KEY=""),
+           porta(LNBITS_SALVADANAIO_ADMIN_KEY="INCOLLA_QUI_LA_ADMIN_KEY_DEL_SALVADANAIO"),
+           porta(SALVADANAIO_ATTIVO=False), porta(SALVADANAIO_SOLO_ADMIN=True)])
+
+    # --- 3) VERSARE --------------------------------------------------------
+    b.imposta()
+    r = b.come(VEND, amb["salvadanaio_versa"], {"sats": 200_000}, "", "")
+    h = r["payment_hash"]
+    prova("versa: nasce una fattura, e finche' non e' pagata il saldo resta zero",
+          [True, 0, {"stato": "attesa"}],
+          [r["payment_request"] in b.fatture, b.saldo(),
+           b.come(VEND, amb["salvadanaio_versa_controlla"], h, "", "")])
+    prova("...la fattura di un altro non si guarda", 404,
+          b.come(COMP, amb["salvadanaio_versa_controlla"], h, "", "")[0])
+    b.pagate.add(h)
+    prova("...a fattura pagata il saldo sale",
+          [{"stato": "accreditato"}, 200_000],
+          [b.come(VEND, amb["salvadanaio_versa_controlla"], h, "", ""), b.saldo()])
+    prova("...e una volta sola, anche se lo si richiede o passa il giro",
+          [False, 200_000], [amb["_accredita_versamento"](h), (b.giro(), b.saldo())[1]])
+    no = b.come(VEND, amb["salvadanaio_versa"], {"sats": 150_000}, "", "")
+    prova("il tetto a persona (300 €) si conta al versamento, e dice quanto resta",
+          [409, True], [no[0], "puoi versare ancora 100.000 sats" in no[1]])
+    r2 = b.come(VEND, amb["salvadanaio_versa"], {"sats": 100_000}, "", "")
+    prova("...e nel tetto contano anche i versamenti con la fattura ancora viva",
+          [True, 409], ["payment_hash" in r2,
+                        b.come(VEND, amb["salvadanaio_versa"], {"sats": 1000}, "", "")[0]])
+    prova("...sotto il minimo no, e senza cambio non si versa (il tetto e' in euro)",
+          [400, 503], [b.come(VEND, amb["salvadanaio_versa"], {"sats": 999}, "", "")[0],
+                       (b.cambio.__setitem__(0, 0),
+                        b.come(VEND, amb["salvadanaio_versa"], {"sats": 5000}, "", "")[0],
+                        b.cambio.__setitem__(0, CAMBIO))[1]])
+    # il versamento pagato senza che il telefono lo chieda: lo accredita il giro
+    b.pagate.add(r2["payment_hash"])
+    b.giro()
+    prova("...e un versamento pagato a telefono chiuso lo accredita il giro", 300_000, b.saldo())
+
+    # --- 4) LE OFFERTE DENTRO $₿ARATTO -----------------------------------
+    b = banco()
+    amb = b.amb
+    b.imposta()
+    b.versa(200_000)
+    off = b.come(COMP, amb["salvadanaio_offerte_rotta"], "", "")
+    prova("le offerte: una riga per valuta (TWINT in franchi), col premio e il "
+          "deposito piu' grande che il saldo copre; mai l'id Telegram",
+          [["sd1", "sd1f"], ["EUR", "CHF"], [["SEPA Instant"], ["TWINT"]], [2.0, 2.0],
+           [196_270, 196_270], False],
+          [[o["id"] for o in off["offerte"]], [o["fiat"] for o in off["offerte"]],
+           [o["metodi"] for o in off["offerte"]], [o["premio"] for o in off["offerte"]],
+           [o["sats_max"] for o in off["offerte"]], str(VEND) in json.dumps(off)])
+    prova("...il proprio salvadanaio non si offre a se stessi", [],
+          b.come(VEND, amb["salvadanaio_offerte_rotta"], "", "")["offerte"])
+    b.imposta(acceso=False)
+    prova("...e chi e' spento non compare", [],
+          b.come(COMP, amb["salvadanaio_offerte_rotta"], "", "")["offerte"])
+    b.imposta()
+
+    # --- 5) L'ACQUISTO: PREPARA E BLOCCA ----------------------------------
+    prova("prepara dice no a: cifra in euro troppo bassa, metodo senza recapito, "
+          "il proprio salvadanaio, saldo che non copre deposito + commissione, "
+          "cambio ignoto",
+          [409, 409, 409, 409, 503],
+          [b.ordine(101, euro=90)[0], b.ordine(102, metodo="Satispay")[0],
+           b.ordine(103, compratore=VEND)[0], b.ordine(104, deposito=199_000)[0],
+           (b.cambio.__setitem__(0, 0), b.ordine(105, euro=104)[0],
+            b.cambio.__setitem__(0, CAMBIO))[1]])
+    prova("...e nessuno di quei no ha mosso un sat", [200_000, 0], [b.saldo(), b.bloccati()])
+    imp = b.ordine(7)
+    prova("l'ordine nasce e i sats si bloccano nello stesso colpo: deposito + "
+          "commissione escono dal saldo",
+          [1, 98_100, 101_900, 104, 1900, "attesa"],
+          [imp, b.saldo(), b.bloccati(), b.imp(1)["euro"], b.imp(1)["commissione"],
+           b.imp(1)["stato"]])
+    righe = [{"id": 7, "compratore_id": COMP}]
+    amb["salvadanaio_di_ordini"](b.con, righe, COMP)
+    altri = [{"id": 7, "compratore_id": COMP}]
+    amb["salvadanaio_di_ordini"](b.con, altri, TERZO)
+    prova("chi compra riceve nell'ordine la cifra, il metodo, dove mandare gli "
+          "euro e l'ora che ha; chi vende l'oggetto no",
+          [104, "SEPA Instant", True, b.ora[0] + 3600, "attesa", False],
+          [righe[0]["salvadanaio"]["euro"], righe[0]["salvadanaio"]["metodo"],
+           "IT60X0542811101000000123456" in righe[0]["salvadanaio"]["recapito"],
+           righe[0]["salvadanaio"]["entro"], righe[0]["salvadanaio"]["stato"],
+           "salvadanaio" in altri[0]])
+
+    # DUE ACQUISTI INSIEME: tutt'e due passano `prepara` (letture), ma il
+    # saldo si rilegge nel colpo che blocca, e il secondo resta fuori
+    def due_insieme(sorgente=blocco):
+        x = banco(sorgente)
+        x.imposta()
+        x.versa(150_000)
+        a = x.amb
+        for oid in (1, 2):
+            bolt = x.fattura(100_000, f"lnbc-ordine-{oid}")
+            x.con.execute("INSERT INTO ordini(id, stato, payment_hash, invoice, cassaforte, "
+                          "compratore_id) VALUES(?,?,?,?,?,?)",
+                          (oid, "creato", x.fatture[bolt][0], bolt, "nodo", COMP))
+        p1 = a["salvadanaio_prepara"](x.con, 1, COMP, 100_000, 104, "SEPA Instant", FEE,
+                                      a["cambio_noto_ora"])
+        p2 = a["salvadanaio_prepara"](x.con, 1, TERZO, 100_000, 104, "SEPA Instant", FEE,
+                                      a["cambio_noto_ora"])
+        return [a["salvadanaio_blocca"](x.con, p1, 1, COMP),
+                a["salvadanaio_blocca"](x.con, p2, 2, TERZO), x.saldo()]
+    prova("due acquisti insieme non spendono gli stessi sats: il secondo non blocca",
+          [True, False, 48_100], due_insieme())
+    rotto = blocco.replace("    if salvadanaio_saldo(con, p[\"venditore\"]) < tot:\n"
+                           "        return False\n", "", 1)
+    prova("controprova: senza la rilettura del saldo nel colpo che blocca, il "
+          "saldo va sotto zero", [True, True, -53_800],
+          due_insieme(rotto) if rotto != blocco else "il pezzo da rompere non c'e' piu'")
+
+    # --- 6) «HO INVIATO GLI EURO», «HO RICEVUTO GLI EURO», IL PASSAGGIO ------
+    prova("«Ho inviato gli euro» di un altro non conta", 404,
+          b.come(TERZO, amb["salvadanaio_inviato"], 7, "", "")[0])
+    prova("prima di «Ho inviato» l'ordine si annulla ancora da solo", False,
+          amb["salvadanaio_ferma_annullo"](b.con, 7))
+    b.come(COMP, amb["salvadanaio_inviato"], 7, "", "")
+    b.come(COMP, amb["salvadanaio_inviato"], 7, "", "")
+    prova("«Ho inviato gli euro»: chi vende i sats riceve UNA volta il messaggio "
+          "approvato, coi due tasti",
+          [1, VEND, "💶 Ti arrivano 104 € con bonifico istantaneo da chi compra con "
+           "$₿aratto. Quando li vedi sul conto, tocca «Ho ricevuto gli euro».",
+           [("Ho ricevuto gli euro", "sd:ok:1"), ("Non li vedo", "sd:no:1")]],
+          [len(b.bot), b.bot[0][1]["chat_id"], b.bot[0][1]["text"],
+           [(t["text"], t["callback_data"])
+            for t in b.bot[0][1]["reply_markup"]["inline_keyboard"][0]]])
+    prova("...da li' l'ordine non si annulla piu' da solo, e i sats non tornano",
+          [True, False, 98_100],
+          [amb["salvadanaio_ferma_annullo"](b.con, 7),
+           amb["salvadanaio_libera_ordine"](b.con, 7), b.saldo()])
+    b.tocco(TERZO, "ok:1")
+    prova("il tocco di un estraneo sul tasto non conferma niente",
+          ["inviato", 0], [b.imp(1)["stato"], len(b.uscite)])
+    b.tocco(VEND, "ok:1")
+    prova("«Ho ricevuto gli euro» di chi vende: i sats passano al deposito "
+          "dell'ordine, dall'unica uscita, dal portafoglio del salvadanaio, con "
+          "la riga dell'impegno",
+          [1, "lnbc-ordine-7", 100_000, "salvadanaio", ("salvadanaio_impegni", 1, "salvadanaio")],
+          [len(b.uscite), b.uscite[0]["fattura"], b.uscite[0]["sats"],
+           b.uscite[0]["cassaforte"], b.uscite[0]["riga"]])
+    prova("...l'ordine e' incassato, l'impegno pagato, chi compra avvisato con la "
+          "frase di sempre; il saldo non si muove e niente resta bloccato",
+          [[7], "locked", "pagato", "uscito", (COMP, "via-euro:concluso"), 98_100, 0],
+          [b.incassati, b.ord(7), b.imp(1)["stato"], b.imp(1)["payout_stato"],
+           b.avvisi[-1], b.saldo(), b.bloccati()])
+    b.tocco(VEND, "ok:1")
+    prova("...e un secondo tocco, o un secondo giro, non paga due volte",
+          [True, 1], [gira(amb["_salvadanaio_paga"](1)), (b.giro(), len(b.uscite))[1]])
+    righe = [{"id": 7, "compratore_id": COMP}]
+    amb["salvadanaio_di_ordini"](b.con, righe, COMP)
+    prova("...a cose fatte il recapito non viaggia piu'", ["pagato", ""],
+          [righe[0]["salvadanaio"]["stato"], righe[0]["salvadanaio"]["recapito"]])
+
+    # --- 7) QUANDO VA STORTO ----------------------------------------------
+    # chi compra non tocca «Ho inviato» entro l'ora
+    b.ordine(8, deposito=50_000)
+    b.ora[0] += 3599
+    b.giro()
+    prima = (b.imp(2)["stato"], b.ord(8))
+    b.ora[0] += 2
+    b.giro()
+    prova("senza «Ho inviato gli euro» entro un'ora l'ordine si chiude, i sats "
+          "tornano liberi e chi compra lo sa",
+          [("attesa", "creato"), "liberato", "annullato", 98_100, (COMP, "via-euro:annullato")],
+          [prima, b.imp(2)["stato"], b.ord(8), b.saldo(), b.avvisi[-1]])
+    # i promemoria e il giorno dei moderatori
+    b.ordine(9, deposito=50_000)
+    b.come(COMP, amb["salvadanaio_inviato"], 9, "", "")
+    quanti = [len(b.bot)]
+    for passo in (599, 2, 100, 6500, 79_198, 2):
+        b.ora[0] += passo
+        b.giro()
+        quanti.append(len(b.bot))
+    base = quanti[0]
+    prova("i promemoria a chi vende: uno dopo 10 minuti, uno dopo 2 ore, mai doppi",
+          [0, 1, 1, 2, 2, 2], [q - base for q in quanti[1:]])
+    prova("...e dopo 24 ore decidono i moderatori, coi loro due tasti; i sats "
+          "restano bloccati",
+          ["disputa", ["sd:paga:3", "sd:libera:3"], 50_950],
+          [b.imp(3)["stato"],
+           [t["callback_data"] for t in b.admin[-1][1]["tastiera"]["inline_keyboard"][0]],
+           b.bloccati()])
+    b.tocco(VEND, "libera:3")
+    prova("il tasto dei moderatori toccato da chi non lo e' non decide", "disputa",
+          b.imp(3)["stato"])
+    b.tocco(ADMIN, "libera:3")
+    prova("«Non arrivati: annulla» del moderatore: i sats tornano liberi e "
+          "l'ordine si chiude", ["liberato", "annullato", 98_100, 0],
+          [b.imp(3)["stato"], b.ord(9), b.saldo(), b.bloccati()])
+    # «Non li vedo» e il moderatore che paga
+    b.ordine(10, deposito=20_000)
+    b.come(COMP, amb["salvadanaio_inviato"], 10, "", "")
+    n_admin = len(b.admin)
+    b.tocco(VEND, "no:4")
+    prova("«Non li vedo» di chi vende: disputa, e lo sanno i moderatori",
+          ["disputa", 1], [b.imp(4)["stato"], len(b.admin) - n_admin])
+    n_usc = len(b.uscite)
+    b.tocco(ADMIN, "paga:4")
+    prova("«Euro arrivati: paga» del moderatore fa partire il passaggio",
+          ["pagato", "locked", 1, ADMIN],
+          [b.imp(4)["stato"], b.ord(10), len(b.uscite) - n_usc, b.imp(4)["deciso_da"]])
+    # il deposito gia' pagato da qualcun altro
+    b.ordine(11, deposito=20_000)
+    b.come(COMP, amb["salvadanaio_inviato"], 11, "", "")
+    b.pagate.add(b.fatture["lnbc-ordine-11"][0])
+    n_usc, n_admin = len(b.uscite), len(b.admin)
+    b.tocco(VEND, "ok:5")
+    prova("il deposito gia' pagato da qualcun altro (chi compra ha pagato anche la "
+          "fattura) NON si paga di nuovo: decidono i moderatori, i sats restano fermi",
+          ["disputa", 0, 1, True],
+          [b.imp(5)["stato"], len(b.uscite) - n_usc, len(b.admin) - n_admin,
+           "non dal salvadanaio" in b.admin[-1][0]])
+    # il passaggio che non riesce: si riprova col passo di sempre, mai a oltranza
+    b = banco()
+    amb = b.amb
+    b.imposta()
+    b.versa(200_000)
+    b.ordine(12)
+    b.come(COMP, amb["salvadanaio_inviato"], 12, "", "")
+    b.esiti.append("non_pagato")
+    b.tocco(VEND, "ok:1")
+    prova("il passaggio che non riesce lascia l'impegno confermato e i sats bloccati",
+          ["confermato", "da_riprovare", 1, 101_900, "creato"],
+          [b.imp(1)["stato"], b.imp(1)["payout_stato"], b.imp(1)["payout_tentativi"],
+           b.bloccati(), b.ord(12)])
+    b.ora[0] += 100
+    b.giro()
+    presto = len(b.uscite)
+    b.ora[0] += 201
+    b.giro()
+    prova("...e il giro lo riprova dopo il suo passo (5 minuti), non prima",
+          [1, 2, "pagato", "locked"], [presto, len(b.uscite), b.imp(1)["stato"], b.ord(12)])
+    b.ordine(13, deposito=20_000)
+    b.come(COMP, amb["salvadanaio_inviato"], 13, "", "")
+    b.con.execute("UPDATE salvadanaio_impegni SET stato='confermato', confermato_il=?, "
+                  "payout_tentativi=5, payout_stato='da_riprovare' WHERE id=2", (b.ora[0],))
+    n_usc = len(b.uscite)
+    b.giro()
+    prova("...dopo cinque tentativi non si riprova piu': decide una persona",
+          ["disputa", 0, True],
+          [b.imp(2)["stato"], len(b.uscite) - n_usc, "non riesce" in b.admin[-1][0]])
+    # LnbitsMuto: non si e' potuto chiedere, niente e' partito
+    b.ordine(14, deposito=20_000)
+    b.come(COMP, amb["salvadanaio_inviato"], 14, "", "")
+    b.esiti.append("muto")
+    b.tocco(VEND, "ok:3")
+    prova("LNbits muta prima di pagare: l'impegno resta confermato, niente e' uscito",
+          ["confermato", "creato"], [b.imp(3)["stato"], b.ord(14)])
+    # MAI RENDERE I SATS CON UN PAGAMENTO PER STRADA
+    b.ordine(15, deposito=20_000)
+    b.come(COMP, amb["salvadanaio_inviato"], 15, "", "")
+    b.con.execute("UPDATE salvadanaio_impegni SET stato='disputa', payout_stato='in_volo' "
+                  "WHERE id=4")
+    saldo_prima = b.saldo()
+    b.tocco(ADMIN, "libera:4")
+    prova("con un passaggio per strada i sats NON tornano al saldo, nemmeno se un "
+          "moderatore tocca «annulla»", ["disputa", saldo_prima],
+          [b.imp(4)["stato"], b.saldo()])
+    # l'ordine annullato da chi compra prima di «Ho inviato»
+    b.ordine(16, deposito=20_000)
+    saldo_bloccato = b.saldo()
+    prova("l'annullo di chi compra prima di «Ho inviato» rende subito i sats, una volta",
+          [True, False, saldo_bloccato + 20_380],
+          [amb["salvadanaio_libera_ordine"](b.con, 16),
+           amb["salvadanaio_libera_ordine"](b.con, 16), b.saldo()])
+    # l'ordine caduto per conto suo (la lapide) lo vede il giro
+    b.ordine(17, deposito=20_000)
+    b.con.execute("UPDATE ordini SET stato='annullato' WHERE id=17")
+    b.giro()
+    prova("...e un ordine caduto per conto suo libera i sats al primo giro",
+          "liberato", b.imp(6)["stato"])
+
+    # --- 8) RITIRARE -------------------------------------------------------
+    b = banco()
+    amb = b.amb
+    b.imposta()
+    b.versa(200_000)
+    b.ordine(20)                      # 101.900 bloccati, 98.100 liberi
+    prova("si ritira solo la parte libera: i sats bloccati non escono", 409,
+          b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(98_101)}, "", "")[0])
+    prova("...una fattura sconosciuta o senza importo e' un no, e niente si muove",
+          [400, 400, 98_100],
+          [b.come(VEND, amb["salvadanaio_ritira"], {"invoice": "lnbc-inventata"}, "", "")[0],
+           b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(0)}, "", "")[0],
+           b.saldo()])
+    r = b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(30_000)}, "", "")
+    prova("il ritiro riuscito: il saldo era gia' sceso QUANDO l'uscita ha pagato",
+          [{"stato": "uscito", "sats": 30_000}, 68_100, 68_100, "salvadanaio",
+           ("salvadanaio_ritiri", 1, "salvadanaio")],
+          [r, b.uscite[-1]["saldo_venditore"], b.saldo(), b.uscite[-1]["cassaforte"],
+           b.uscite[-1]["riga"]])
+    b.esiti.append("non_pagato")
+    r = b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(10_000)}, "", "")
+    prova("il ritiro fallito rende i sats, una volta sola",
+          ["fallito", 68_100, 1],
+          [r["stato"], b.saldo(), b.con.execute(
+              "SELECT COUNT(*) FROM salvadanaio_movimenti WHERE tipo='ritiro_reso'").fetchone()[0]])
+    b.esiti.append("incerto")
+    r = b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(8_000)}, "", "")
+    n_usc = len(b.uscite)
+    prova("l'esito INCERTO non rende niente: i sats restano scalati",
+          ["incerto", 60_100], [r["stato"], b.saldo()])
+    b.ora[0] += 200
+    b.giro()
+    prova("...il giro chiede com'e' andata PER HASH, e finche' e' in viaggio non "
+          "rende e non ripaga", [True, 60_100, 0],
+          [b.fatture["lnbc" + str(len(b.fatture))][0] in b.chiesti, b.saldo(),
+           len(b.uscite) - n_usc])
+    b.ora[0] += 1800
+    n_admin = len(b.admin)
+    b.giro()
+    b.giro()
+    prova("...oltre mezz'ora lo sanno i moderatori, una volta", 1, len(b.admin) - n_admin)
+    h_incerto = b.con.execute("SELECT payout_hash FROM salvadanaio_ritiri WHERE id=3").fetchone()[0]
+    b.verita[h_incerto] = "uscito"
+    b.giro()
+    prova("...quando LNbits dice USCITO il ritiro si chiude e chi l'ha chiesto lo sa; "
+          "il saldo resta scalato",
+          ["uscito", 60_100, True],
+          [b.con.execute("SELECT stato FROM salvadanaio_ritiri WHERE id=3").fetchone()[0],
+           b.saldo(), b.avvisi[-1] == (VEND, "✅ Il ritiro dal salvadanaio è arrivato: 8.000 sats.")])
+    b.esiti.append("incerto")
+    b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(5_000)}, "", "")
+    h4 = b.con.execute("SELECT payout_hash FROM salvadanaio_ritiri WHERE id=4").fetchone()[0]
+    b.verita[h4] = "fallito"
+    b.ora[0] += 200
+    b.giro()
+    b.giro()
+    prova("...e quando dice FALLITO i sats tornano, una volta, e chi l'ha chiesto lo sa",
+          ["fallito", 60_100, True],
+          [b.con.execute("SELECT stato FROM salvadanaio_ritiri WHERE id=4").fetchone()[0],
+           b.saldo(), "non è partito" in b.avvisi[-1][1]])
+    # l'orfano: la riga del ritiro c'e', la mano non e' mai stata presa
+    b.con.execute("INSERT INTO salvadanaio_ritiri(tg_id, sats, bolt11, stato, creato) "
+                  "VALUES(?,?,?,'in_corso',?)", (VEND, 4_000, "lnbc-orfano", b.ora[0]))
+    amb["_salvadanaio_movimento"](b.con, VEND, -4_000, "ritiro", "r:5")
+    b.ora[0] += 500
+    b.giro()
+    a_meta = b.saldo()
+    b.ora[0] += 200
+    b.giro()
+    prova("un ritiro rimasto senza mano (il server e' morto in mezzo) rende i sats "
+          "dopo dieci minuti, non prima", [56_100, 60_100], [a_meta, b.saldo()])
+    # i cinque ritiri al giorno (Andrea, 4 dic)
+    quanti = b.con.execute("SELECT COUNT(*) FROM salvadanaio_ritiri WHERE stato IN "
+                           "('in_corso','uscito','incerto')").fetchone()[0]
+    esiti = []
+    for _ in range(5):
+        r = b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(1_000)}, "", "")
+        esiti.append(r["stato"] if isinstance(r, dict) else r[0])
+    prova("al massimo cinque ritiri in 24 ore a persona (i falliti non contano)",
+          [2, ["uscito", "uscito", "uscito", 429, 429]], [quanti, esiti])
+    b.ora[0] += 86_401
+    prova("...e il giorno dopo si ritira di nuovo", "uscito",
+          b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(1_000)}, "", "")["stato"])
+    # ritirare sul proprio indirizzo Lightning
+    prova("sul proprio indirizzo Lightning: senza indirizzo nel profilo e' un no", 400,
+          b.come(VEND, amb["salvadanaio_ritira"], {"indirizzo": True, "sats": 1_000}, "", "")[0])
+    b.con.execute("INSERT INTO utenti(tg_id, ln_address) VALUES(?,?)", (VEND, "luca@wallet.it"))
+    prova("...con l'indirizzo la fattura la conia il suo wallet", "uscito",
+          b.come(VEND, amb["salvadanaio_ritira"], {"indirizzo": True, "sats": 1_000}, "", "")["stato"])
+    # a leva spenta: niente di nuovo, ma i propri sats si ritirano
+    amb["SALVADANAIO_ATTIVO"] = False
+    stato = b.come(VEND, amb["salvadanaio_stato"], "", "")
+    prova("a leva spenta non si versa e non si offre, ma chi ha dei sats dentro "
+          "vede il cassetto e li ritira",
+          [404, [], True, True, "uscito"],
+          [b.come(VEND, amb["salvadanaio_versa"], {"sats": 5_000}, "", "")[0],
+           b.come(COMP, amb["salvadanaio_offerte_rotta"], "", "")["offerte"],
+           stato["attivo"], stato["solo_ritiro"],
+           b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(1_000)}, "", "")["stato"]])
+    prova("...chi non ha niente dentro non vede niente", {"attivo": False},
+          b.come(TERZO, amb["salvadanaio_stato"], "", ""))
+    amb["SALVADANAIO_ATTIVO"] = True
+    amb["LNBITS_SALVADANAIO_ADMIN_KEY"] = ""
+    prova("senza la chiave del portafoglio non parte nessun ritiro", 404,
+          b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(1_000)}, "", "")[0])
+    amb["LNBITS_SALVADANAIO_ADMIN_KEY"] = "chiave-vera"
+    rotto = blocco.replace("        elif esito == INCERTO:\n"
+                           "            con.execute(\"UPDATE salvadanaio_ritiri SET stato='incerto' WHERE id=?\",\n"
+                           "                        (rid,))\n"
+                           "            stato = \"incerto\"\n",
+                           "        elif esito == INCERTO:\n"
+                           "            _salvadanaio_rendi_ritiro(con, r, adesso)\n"
+                           "            stato = \"fallito\"\n", 1)
+
+    def incerto_reso(sorgente):
+        x = banco(sorgente)
+        x.versa(50_000)
+        x.esiti.append("incerto")
+        x.come(VEND, x.amb["salvadanaio_ritira"], {"invoice": x.fattura(8_000)}, "", "")
+        return x.saldo()
+    prova("controprova: se l'INCERTO rendesse i sats come un fallito, il saldo tornerebbe",
+          [42_000, 50_000],
+          [incerto_reso(blocco), incerto_reso(rotto) if rotto != blocco
+           else "il pezzo da rompere non c'e' piu'"])
+
+    # --- 9) L'ALLARME DELLE USCITE E LA QUADRATURA ---------------------------
+    b = banco()
+    amb = b.amb
+    amb["SALVADANAIO_ALLARME_USCITE_EURO"] = 100       # 100.000 sats, col cambio del banco
+    amb["SALVADANAIO_RITIRI_AL_GIORNO"] = 0
+    b.versa(250_000)
+    for sats in (60_000, 39_000):
+        b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(sats)}, "", "")
+    b.giro()
+    sotto = len(b.admin)
+    b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(2_000)}, "", "")
+    b.giro()
+    b.giro()
+    prova("l'allarme di Andrea: sopra la soglia di uscite in un'ora i moderatori lo "
+          "sanno, una volta all'ora; sotto no",
+          [0, 1, True], [sotto, len(b.admin), "sono usciti 101.000 sats" in b.admin[-1][0]])
+    prova("...la soglia e' in euro col cambio di adesso; senza cambio vale la cifra "
+          "in sats; a 0 e' spento",
+          [100_000, 500_000, 0],
+          [amb["salvadanaio_soglia_uscite"](CAMBIO), amb["salvadanaio_soglia_uscite"](0),
+           (amb.__setitem__("SALVADANAIO_ALLARME_USCITE_EURO", 0),
+            amb["salvadanaio_soglia_uscite"](CAMBIO))[1]])
+    n_admin = len(b.admin)
+    b.portafoglio[0] = None
+    gira(amb["_salvadanaio_quadratura"]())
+    senza = amb["_salvadanaio_freno"]["fermo"]
+    b.portafoglio[0] = b.saldo() - 1
+    gira(amb["_salvadanaio_quadratura"]())
+    gira(amb["_salvadanaio_quadratura"]())
+    prova("la quadratura: un portafoglio che ha MENO di quel che devono i "
+          "salvadanai ferma i ritiri e avvisa (una volta); un saldo che non si "
+          "legge non decide niente",
+          [False, True, 1, 503],
+          [senza, amb["_salvadanaio_freno"]["fermo"], len(b.admin) - n_admin,
+           b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(1_000)}, "", "")[0]])
+    b.portafoglio[0] = b.saldo()
+    gira(amb["_salvadanaio_quadratura"]())
+    prova("...e quando i conti tornano i ritiri ripartono", False,
+          amb["_salvadanaio_freno"]["fermo"])
+    loop.close()
+
+    # --- 10) GLI AGGANCI NEL SERVER (sentinelle) ---------------------------
+    srv = _SORGENTE
+    cp = pezzo("compra")
+    prova("le leve nascono accese, solo per i moderatori, e senza chiave tutto resta fermo",
+          True, "    SALVADANAIO_ATTIVO = True " in srv
+          and "    SALVADANAIO_SOLO_ADMIN = True\n" in srv
+          and '    LNBITS_SALVADANAIO_ADMIN_KEY = ""\n' in srv
+          and "    SALVADANAIO_TETTO_EURO = 300\n" in srv
+          and "    SALVADANAIO_ALLARME_USCITE_EURO = 500\n" in srv
+          and "    SALVADANAIO_SCONTO_PERCENTO = 0.1\n" in srv
+          and "    SALVADANAIO_RITIRI_AL_GIORNO = 5\n" in srv)
+    es = open(os.path.join(QUI, "config_esempio.py"), encoding="utf-8").read()
+    prova("...e le gemelle stanno in config_esempio, la chiave col segnaposto", True,
+          all(x in es for x in (
+              "\nSALVADANAIO_ATTIVO = True\n", "\nSALVADANAIO_SOLO_ADMIN = True\n",
+              '\nLNBITS_SALVADANAIO_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY_DEL_SALVADANAIO"\n',
+              "\nSALVADANAIO_TETTO_EURO = 300\n", "\nSALVADANAIO_ALLARME_USCITE_EURO = 500\n",
+              "\nSALVADANAIO_SCONTO_PERCENTO = 0.1\n", "\nSALVADANAIO_RITIRI_AL_GIORNO = 5\n")))
+    cc = pezzo("_chiavi_cassaforte")
+    prova("il portafoglio e' un altro: la sua chiave, sulla cassaforte nodo", True,
+          'if nome == "salvadanaio":' in cc and "LNBITS_SALVADANAIO_ADMIN_KEY" in cc
+          and "return _Cassaforte(nome, LNBITS_NODO_URL, chiave, chiave)" in cc)
+    prova("compra: il salvadanaio passa solo dalla porta di «Non hai sats?», a leva accesa",
+          True, 'sd_conto = d.get("salvadanaio") if giroconto else None' in cp
+          and "salvadanaio_attivo() and via_euro_ammesso(user[\"id\"])" in cp)
+    prova("compra: le letture PRIMA della fattura, il blocco DOPO l'INSERT, nello "
+          "stesso tratto senza await, e se il saldo non basta piu' l'ordine non nasce",
+          True,
+          cp.index("sd_prep = salvadanaio_prepara(") < cp.index("inv = await crea_invoice_escrow(")
+          < cp.index("if sd_prep and not salvadanaio_blocca(con, sd_prep, ordine_id, user[\"id\"]):")
+          and "await" not in cp[cp.index("if sd_prep and not salvadanaio_blocca("):
+                                cp.index("    con.commit()\n    con.close()\n    if sd_prep:")]
+          and "            con.rollback()\n            con.close()\n"
+              "            raise HTTPException(409, \"Questa offerta non c'è più: riprova\")" in cp)
+    prova("compra: la fattura del deposito vive quanto serve, l'ordine rifatto "
+          "libera i sats di quello vecchio, e con gli euro per strada non se ne apre un altro",
+          True, "vita_fattura_sd = (SALVADANAIO_FATTURA_SECONDI if salvadanaio" in cp
+          and "salvadanaio_libera_ordine(con, mio[\"id\"])" in cp
+          and "SALVADANAIO_GIA_IN_CORSO" in cp)
+    prova("compra: a chi paga il bot dice subito di mandare gli euro, con le "
+          "parole gia' approvate e l'ora che ha", True,
+          '_testo_via_euro(\n            "recapito", "",' in cp
+          and "minuti=SALVADANAIO_INVIO_S // 60), _bottone_via_euro(ordine_id))" in cp)
+    ao = pezzo("annulla_ordine")
+    prova("l'annullo di chi compra: fermo dopo «Ho inviato gli euro», e prima "
+          "libera i sats nello stesso commit", True,
+          "if salvadanaio_ferma_annullo(con, ordine_id):" in ao
+          and "SALVADANAIO_NON_SI_ANNULLA" in ao
+          and "salvadanaio_libera_ordine(con, ordine_id)" in ao
+          and ao.index("salvadanaio_libera_ordine(con, ordine_id)") < ao.rindex("con.commit()"))
+    prova("i tasti del bot arrivano al salvadanaio", True,
+          'if azione == "sd":\n' in srv and "return await callback_salvadanaio(cb, token)" in srv)
+    prova("la lista degli ordini porta il campo a chi compra, il profilo le due "
+          "porte, e la cancellazione dell'account si ferma coi sats dentro", True,
+          "salvadanaio_di_ordini(con, righe, user[\"id\"])" in pezzo("miei_ordini")
+          and 'profilo["salvadanaio"] = salvadanaio_per(user["id"])' in srv
+          and 'profilo["salvadanaio_offerte"] = bool(salvadanaio_attivo() and profilo["via_euro"])' in srv
+          and "sats nel salvadanaio di" in pezzo("_impegni_cancellazione"))
+    prova("il deposito scontato da Sbaratto pagato dal salvadanaio e' un deposito "
+          "in regola", True, "salvadanaio_impegni" in pezzo("_sbaratto_senza_scambio"))
+    prova("l'orologio gira anche a leva spenta, se c'e' la chiave: un acquisto "
+          "nato prima deve finire", True,
+          "if not _salvadanaio_chiave():\n            continue" in pezzo("orologio_salvadanaio")
+          and "_TASK_SALVADANAIO = asyncio.create_task(orologio_salvadanaio())" in srv)
+
+    # --- 11) LA PAGINA -------------------------------------------------------
+    prova("il cassetto 🐷 sta in «Incassi», sotto «Paga senza sats», e nasce nascosto",
+          True, '<div class="acc" id="accSalvadanaio" style="display:none">' in mini
+          and mini.index('id="grpIncassi"') < mini.index('id="accViaEuroValuta"')
+          < mini.index('id="accSalvadanaio"') < mini.index('id="accComeRicevi"')
+          and "<span class=\"em\">🐷</span>Salvadanaio di vendita " in mini)
+    rs = _fn_js(mini, "function renderSalvadanaio(){")
+    prova("...con la frase approvata da Andrea, alla lettera", True,
+          "Versa dei sats e chi paga in euro con $₿aratto li prende subito, senza "
+          "aspettarti. Hai lo '" in rs
+          and "'% di sconto sulla commissione e li ritiri quando vuoi.</div>'" in rs)
+    off = _fn_js(mini, "function viaEuroOfferta(sats){")
+    prova("le offerte dei salvadanai entrano nella STESSA scelta del libro, e "
+          "bastano anche a libro muto", True,
+          "const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];" in off
+          and "if (!p2pLibro && !sd.length) return null;" in off
+          and "viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats," in off
+          and "if (typeof caricaSdOfferte === 'function') caricaSdOfferte(poi);"
+              in _fn_js(mini, "function viaEuroLibro(poi){"))
+    cont = _fn_js(mini, "async function viaEuroContinuaSd(s){")
+    prova("«Continua» su un salvadanaio fa nascere l'ordine senza nessuna presa, "
+          "e apre la pagina dell'ordine", True,
+          "if (viaEuroSdId(s.id)) return viaEuroContinuaSd(s);"
+          in _fn_js(mini, "async function viaEuroContinua(){")
+          and "{metodo: 'giroconto', sats_giroconto: viaEuroSats - sconto," in cont
+          and "salvadanaio: viaEuroSdId(s.id), euro: s.euro, metodo_euro: s.metodo});" in cont
+          and "eseguiPresaP2P" not in cont and "openOrder(d.ordine_id)" in cont)
+    prova("«Ho inviato gli euro» di un ordine del salvadanaio va al server, e "
+          "mapOrder porta il campo", True,
+          "if (typeof viaEuroSdOrdine === 'function' && viaEuroSdOrdine(id)) return viaEuroHoPagatoSd(id);"
+          in _fn_js(mini, "function viaEuroHoPagato(){")
+          and "`${API_BASE}/salvadanaio/inviato/${n}`" in _fn_js(mini, "function viaEuroHoPagatoSd(id){")
+          and "    salvadanaio: o.salvadanaio || null,\n" in _fn_js(mini, "function mapOrder(o){"))
+    pezzi = "\n".join(_fn_js(mini, f) for f in (
+        "function viaEuroPriorita(o){", "function euroBloccoAutoP2P(o){",
+        "function viaEuroSdId(id){", "function viaEuroSdOrdine(id){", "function viaEuroOrdiniSd(offerte, sats){",
+        "function viaEuroSdRigaDi(o){", "function viaEuroSdRiga(id){",
+        "function viaEuroScambioDellOrdine(id){", "function viaEuroPagatoOrdine(id){",
+        "function viaEuroCadutoDellOrdine(id){", "function viaEuroPasso(o){",
+        "function recapitoEuroArrivatoP2P(o){",
+        "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){"))
+    testa = ("".join(_riga_js(mini, x) for x in (
+        "const VIA_EURO_MARGINE = ", "const VIA_EURO_MINUTI_SERIE = ",
+        "const VIA_EURO_SOGLIA_PCT = ", "const VIA_EURO_SOGLIA_MIN = ",
+        "const VIA_EURO_METODI = ", "const VIA_EURO_METODI_CHF = "))
+        + "const P2P_FINALI = ['concluso', 'annullato', 'rifiutato'];\n"
+        # il rango 1 vale solo entro il tetto del blocco automatico (4 dic
+        # 2026, revisione di $₿aratto): qui 100 €, e l'ordine `b` ne vale 40
+        + "let p2pFacce = {b: {blocco_auto: true}};\nlet myBloccoAutoMax = 100;\n"
+        + "let orders = [];\nlet tab = {};\n"
+        + "function ordiniP2P(){ return tab; }\n")
+    prove_js = r"""
+const r = {};
+r.rango = [viaEuroPriorita({id: 'sd1', salvadanaio: true}), viaEuroPriorita({id: 'b', euro: 40}),
+           viaEuroPriorita({id: 'b', euro: 40, salvadanaio: true}), viaEuroPriorita({id: 'z'}),
+           viaEuroPriorita({id: 'z', salvadanaio: 1})];
+r.id = [viaEuroSdId('sd12'), viaEuroSdId('sd12f'), viaEuroSdId('oc12'), viaEuroSdId('sdo12'),
+        viaEuroSdOrdine('sdo45'), viaEuroSdOrdine('sd45'), viaEuroSdOrdine('45')];
+const off = premio => [
+  {id: 'sd1', fiat: 'EUR', metodi: ['SEPA Instant'], premio: premio, sats_max: 150000, creato: 5},
+  {id: 'sd1f', fiat: 'CHF', metodi: ['TWINT'], premio: premio, sats_max: 150000},
+  {id: 'sd2', fiat: 'EUR', metodi: ['Satispay'], premio: 0, sats_max: 50000},
+  {id: 'x9', fiat: 'EUR', metodi: ['Satispay'], premio: 0, sats_max: 1e9}];
+r.vestiti = viaEuroOrdiniSd(off(2), 100000).map(o => [o.id, o.lato, o.salvadanaio, o.premium]);
+const libro = [{id: 'L0', lato: 'sell', fiat: 'EUR', stato: 'pending', euro: 1, euroMax: 1e9,
+                metodi: ['Satispay'], premium: 0, creato: 9}];
+const sc = (ordini, premio, valuta) => {
+  const s = viaEuroScelta(ordini.concat(viaEuroOrdiniSd(off(premio), 100000)), 100000, 0.001, 0.02,
+    {}, [], valuta || 'EUR', valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI, null, null,
+    viaEuroPriorita);
+  return s ? [s.id, s.euro, s.metodi] : null;
+};
+r.entroSoglia = sc(libro, 2);
+r.fuoriSoglia = sc(libro, 5);
+r.soloSalvadanaio = sc([], 2);
+r.franchi = sc(libro, 2, 'CHF');
+r.euro = [];
+for (const sats of [21000, 100000, 123456])
+  for (const premio of [0, 2, -3]) {
+    const s = viaEuroScelta(viaEuroOrdiniSd([{id: 'sd1', fiat: 'EUR', metodi: ['Satispay'],
+      premio: premio, sats_max: 1e9}], sats), sats, 0.001, 0.02, {}, [], 'EUR', VIA_EURO_METODI,
+      null, null, viaEuroPriorita);
+    r.euro.push(s.euro);
+  }
+const ord = (stato, role) => ({id: 45, role: role || 'buyer', salvadanaio: {id: 3, euro: 104,
+  fiat: 'EUR', metodo: 'SEPA Instant', stato: stato,
+  recapito: stato === 'attesa' ? 'Luca Bianchi\nIT60X0542811101000000123456' : '', entro: 1700}});
+const stati = ['attesa', 'inviato', 'disputa', 'confermato', 'pagato', 'liberato'];
+r.righe = stati.map(s => viaEuroSdRigaDi(ord(s)).stato);
+r.venditore = viaEuroSdRigaDi(ord('attesa', 'seller'));
+r.senza = viaEuroSdRigaDi({id: 46, role: 'buyer'});
+const riga = viaEuroSdRigaDi(ord('attesa'));
+r.riga = [riga.id, riga.euro, riga.metodoScelto, riga.pagaEntro, !!riga.campiLoro.euro,
+          riga.viaEuro.ordine, riga.lato];
+r.passi = stati.map(s => {
+  orders = [ord(s)];
+  const a = viaEuroScambioDellOrdine(45), b = viaEuroPagatoOrdine(45), c = viaEuroCadutoDellOrdine(45);
+  return [a ? viaEuroPasso(a) : null, !!b, !!c];
+});
+orders = [{id: 46, role: 'buyer'}];
+tab = {x: {id: 'x', lato: 'compro', viaEuro: {ordine: 46}, stato: 'attivo', campiLoro: {euro: {testo: 'x'}}}};
+r.scambioVero = (viaEuroScambioDellOrdine(46) || {}).id || null;
+console.log(JSON.stringify(r));
+"""
+    out = _node_banco(testa + pezzi + prove_js)
+    if out is None:
+        salta("il salvadanaio nella pagina", "node non c'e'")
+    else:
+        prova("il rango: 0 il salvadanaio (vince anche sul blocco automatico), e "
+              "solo con `salvadanaio === true`", [0, 1, 0, 3, 3], out.get("rango"))
+        prova("gli id: 'sd12' e 'sd12f' sono offerte, 'sdo45' la riga di un ordine, "
+              "il resto no", [12, 12, 0, 0, 45, 0, 0], out.get("id"))
+        prova("le offerte si vestono da ordini del libro solo se il saldo copre "
+              "l'acquisto (e un id storto non entra)",
+              [["sd1", "sell", True, 2], ["sd1f", "sell", True, 2]], out.get("vestiti"))
+        prova("la scelta: entro la soglia del prezzo (3%, almeno 1 €) vince il "
+              "salvadanaio anche se costa un po' di piu'",
+              ["sd1", 104, ["SEPA Instant"]], out.get("entroSoglia"))
+        prova("...fuori soglia vince il prezzo, sempre", "L0", (out.get("fuoriSoglia") or [None])[0])
+        prova("...a libro vuoto basta il salvadanaio, e in franchi esce la riga TWINT",
+              ["sd1", "sd1f"], [(out.get("soloSalvadanaio") or [None])[0],
+                               (out.get("franchi") or [None])[0]])
+        b = banco()
+        prova("il conto degli euro e' LO STESSO sul telefono e sul server "
+              "(tre cifre per tre premi)",
+              [b.amb["salvadanaio_euro"](s, 0.02, p, 100_000.0)
+               for s in (21_000, 100_000, 123_456) for p in (0, 2, -3)], out.get("euro"))
+        prova("la riga finta dell'ordine: lo stato del server diventa quello che la "
+              "pagina di chi paga in euro sa gia' leggere",
+              ["attivo", "euro_inviati", "euro_inviati", "euro_inviati", "concluso", "annullato"],
+              out.get("righe"))
+        prova("...solo a chi compra, e solo se l'ordine porta il campo", [None, None],
+              [out.get("venditore"), out.get("senza")])
+        prova("...con la cifra, il metodo, il recapito e l'ora entro cui pagare",
+              ["sdo45", 104, "SEPA Instant", 1700, True, 45, "compro"], out.get("riga"))
+        prova("la pagina dell'ordine: subito «manda gli euro» (mai l'attesa), poi il "
+              "controllo, poi pagato; liberato = caduto",
+              [["paga", False, False], ["controllo", False, False], ["controllo", False, False],
+               ["controllo", False, False], ["fine", True, False], [None, False, True]],
+              out.get("passi"))
+        prova("...e un ordine senza salvadanaio legge lo scambio vero, come prima",
+              "x", out.get("scambioVero"))
+        senza_rango = pezzi.replace("  if (o && o.salvadanaio === true) return 0;\n", "", 1)
+        out2 = _node_banco(testa + senza_rango + prove_js) if senza_rango != pezzi else {}
+        prova("controprova: senza la riga del rango 0 il salvadanaio non passa davanti",
+              [[3, 1, 1, 3, 3], "L0"],
+              [(out2 or {}).get("rango"), ((out2 or {}).get("entroSoglia") or [None])[0]])
 
 
 def prove_non_hai_sats_onchain():
@@ -224996,7 +225985,8 @@ console.log(JSON.stringify(r));
 
     off = _fn_js(mini, "function viaEuroOfferta(sats){")
     prova("Lightning prima, l'on-chain solo se Lightning non c'e'", True,
-          "|| viaEuroOffertaOc(sats, valuta, perSat, fee);" in off)
+          # (4 dic 2026) ...e solo col libro letto: coi soli salvadanai l'on-chain non si cerca
+          "|| (p2pLibro ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);" in off)
     cont = _fn_js(mini, "async function viaEuroContinuaOc(s){")
     prova("la presa legata: prima l'ordine on-chain dell'oggetto, poi la presa "
           "con `via_euro`; se non va, l'ordine si annulla; dal QR si chiude "
@@ -234732,7 +235722,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_avvisi_venditore blocco_automatico link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_avvisi_venditore blocco_automatico salvadanaio link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -236091,6 +237081,7 @@ def main():
     prove_sconto_sbaratto,
     prove_sbaratto_avvisi_venditore,
     prove_blocco_automatico,
+    prove_salvadanaio,
     prove_link_pagamento,
     prove_non_hai_sats_onchain,
     prove_chiedi_al_venditore,

@@ -1324,3 +1324,9 @@ frase: Sul sito barattolo.store «Cerco» adesso si vede anche senza essere entr
 dove: barattolo.store → Esplora → il riquadro «Cerco» col megafono.
 leva: RICHIESTE
 pubblico: sì
+
+## 2026-12-04 · salvadanaio
+frase: Chi vende sats ha un cassetto nuovo nel Profilo, «🐷 Salvadanaio di vendita»: versa dei sats, sceglie il premio e dove riceve gli euro, e chi paga un oggetto in euro con $₿aratto li prende subito, senza aspettarlo. Quando gli euro arrivano tocca «Ho ricevuto gli euro» dal bot; ha lo 0,1% di sconto sulla commissione e ritira quando vuole.
+dove: Profilo → Incassi → «🐷 Salvadanaio di vendita»; per chi compra, la cassa di un annuncio → «€ Paghi in euro».
+leva: SALVADANAIO_ATTIVO (per ora solo i moderatori)
+pubblico: no

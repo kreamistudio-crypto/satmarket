@@ -39556,3 +39556,62 @@ il foglio `estrazioneSheet`).
   in `rigaBloccoAuto` (Profilo, sotto il wallet), scelta in
   `barattolo_blocco_auto@<tg_id>`. Il perché: CANTIERI, «Il blocco
   automatico della garanzia dal wallet collegato».
+- IL «🐷 SALVADANAIO DI VENDITA» (4 dic 2026, cantiere salvadanaio): leve
+  `SALVADANAIO_ATTIVO` (accesa) con la porticina `SALVADANAIO_SOLO_ADMIN`
+  (chiusa, `salvadanaio_per`), il tetto a persona `SALVADANAIO_TETTO_EURO`
+  (300), lo sconto `SALVADANAIO_SCONTO_PERCENTO` (0,1 punti), i ritiri al
+  giorno `SALVADANAIO_RITIRI_AL_GIORNO` (5) e l'allarme delle uscite
+  `SALVADANAIO_ALLARME_USCITE_EURO` (500 all'ora). INERTE senza
+  `LNBITS_SALVADANAIO_ADMIN_KEY` (`_salvadanaio_chiave`): è la chiave del
+  portafoglio «salvadanaio» sulla cassaforte nodo, la terza voce di
+  `_chiavi_cassaforte` dopo depositi e riserva (`CASSAFORTE_SALVADANAIO`).
+  Chi vende sats li versa PRIMA; chi paga in euro con $₿aratto li prende
+  senza passare da Mostro. LE TABELLE (`_tabelle_salvadanaio`, nascono
+  all'avvio): `salvadanaio_conti` (premio, metodi, recapiti, acceso),
+  `salvadanaio_movimenti` (IL REGISTRO: saldo libero = somma delle righe,
+  `rif` UNIQUE: `v:` versamento, `b:` blocco, `s:` sblocco, `r:` ritiro,
+  `rr:` ritiro reso), `salvadanaio_versamenti` (le fatture), `salvadanaio_impegni`
+  (un acquisto: attesa → inviato → confermato → pagato, oppure disputa o
+  liberato; colonne `payout_*`), `salvadanaio_ritiri` (in_corso, uscito,
+  fallito, incerto; colonne `payout_*`). LE ROTTE (sessione, no-store):
+  `GET /api/salvadanaio` (saldo, bloccati, impostazioni, acquisti da
+  confermare), `POST /api/salvadanaio/impostazioni`, `POST
+  /api/salvadanaio/versa` e `GET /api/salvadanaio/versa/{hash}` (accredito
+  una volta sola, `_accredita_versamento`), `POST /api/salvadanaio/ritira`
+  (fattura con l'importo, o il proprio indirizzo Lightning), `GET
+  /api/salvadanaio/offerte` (per chi vede «Non hai sats?»: id `sd<conto>`,
+  mai gli id Telegram), `POST /api/salvadanaio/inviato/{ordine}` (chi
+  compra), `POST /api/salvadanaio/ricevuto/{impegno}` e
+  `/non-arrivati/{impegno}` (chi vende; gli stessi gesti dai tasti del bot,
+  `callback_salvadanaio`, azione `sd`). L'ACQUISTO passa da `compra`
+  (`metodo giroconto` + `salvadanaio: <conto>`, `euro`, `metodo_euro`):
+  `salvadanaio_prepara` prima della fattura (niente scrive; il conto degli
+  euro lo rifà `salvadanaio_euro`, gemello di `viaEuroScelta`), poi
+  `salvadanaio_blocca` nel tratto senza await (saldo riletto, impegno e riga
+  negativa insieme). Il deposito + la commissione (`salvadanaio_commissione`:
+  quella del P2P meno lo sconto) escono dal saldo di chi vende; col
+  «ricevuto» (`_salvadanaio_conferma`) `_salvadanaio_paga` paga la fattura
+  del deposito dall'UNICA uscita (`paga_venditore`, cassaforte salvadanaio,
+  riga `salvadanaio_impegni`: la SESTA funzione d'uscita, la settima è il
+  ritiro `_paga_ritiro`) e `_incassa_ordine` fa il resto; la commissione
+  resta nel portafoglio. IL GIRO (`orologio_salvadanaio`, ogni minuto;
+  gira con la sola chiave, anche a leva spenta): versamenti arrivati,
+  l'ora di chi paga (`SALVADANAIO_INVIO_S`), i promemoria a chi vende
+  (`SALVADANAIO_PROMEMORIA_S`, 10 minuti e 2 ore), i moderatori a 24 ore
+  (`SALVADANAIO_MODERATORI_S`), gli acquisti caduti, i passaggi da
+  riprovare (`BACKOFF_PAYOUT`, `MAX_TENTATIVI_PAYOUT`), i ritiri incerti
+  (`_salvadanaio_ritiri_incerti`, la verità da `_verita_pagamento`),
+  l'allarme delle uscite; ogni ora la quadratura (`_salvadanaio_quadratura`:
+  portafoglio ≥ saldi + bloccati, sennò i ritiri si fermano). GLI AGGANCI:
+  `annulla_ordine` (`salvadanaio_ferma_annullo` dopo «Ho inviato»,
+  `salvadanaio_libera_ordine` prima), `_sbaratto_senza_scambio`,
+  `miei_ordini` (`salvadanaio_di_ordini`: l'ordine porta `salvadanaio` con
+  stato, euro, metodo, recapito e scadenza, solo a chi compra),
+  `_impegni_cancellazione`, `/api/me` (`salvadanaio`, `salvadanaio_offerte`),
+  il pannello delle leve. NEL TELEFONO: il cassetto `accSalvadanaio` in
+  `grpIncassi` (`renderSalvadanaio`), le offerte vestite da ordini del libro
+  (`viaEuroOrdiniSd` dentro `viaEuroOfferta`), il rango 0 di
+  `viaEuroPriorita` (`salvadanaio === true`), l'acquisto
+  (`viaEuroContinuaSd`) e la riga finta da scambio P2P (`viaEuroSdRiga`)
+  che fa disegnare la pagina in euro di sempre. Il perché: CANTIERI, «Il
+  salvadanaio di vendita».

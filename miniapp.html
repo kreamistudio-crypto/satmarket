@@ -18999,6 +18999,16 @@ document.getElementById('cartello')?.remove();</script>
         <div class="acc-b"><div id="viaEuroValutaBlocco"></div></div>
       </div>
 
+      <!-- 🐷 IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio):
+           chi vende sats li versa qui prima, e chi paga in euro con
+           $₿aratto li prende subito. Saldo, versa, ritira, il premio e
+           dove ricevere gli euro. C'e' dove la leva lo accende, o finche'
+           dentro restano dei sats da ritirare (`/api/salvadanaio`). -->
+      <div class="acc" id="accSalvadanaio" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="em">🐷</span>Salvadanaio di vendita <span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
+      </div>
+
       <!-- 📥 COME RICEVI (9 nov 2026 sera, Andrea: «perché mi hai messo
            tutto nella sezione onchain?», scelta sulla carta «Voce nuova
            Come ricevi»). Le due righe «Quando ti pagano in Lightning /
@@ -23124,6 +23134,9 @@ function mapOrder(o){
              : o.venditore_id===myTgId ? 'seller' : 'admin';
   return {id:o.id, listing:{emoji:'📦', title:o.titolo, price:o.prezzo_sats},
     state:o.stato, role,
+    /* pagato in euro da un salvadanaio di vendita (4 dic 2026): cifra,
+       metodo, dove mandare gli euro e a che punto, solo a chi compra */
+    salvadanaio: o.salvadanaio || null,
     /* LA CHAT DELL'ORDINE (16 ott 2026, cantiere chat-mercatino): la dice
        il server — 'aperta', 'chiusa', 'moderazione' o '' (vedi
        `_chat_mercatino_vista`) */
@@ -90244,10 +90257,12 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
    mediana di dieci minuti, nessuna presa lasciata senza risposta —
    `_veloci_p2p` sul server), 3 gli altri. (4 dic 2026) 1 se chi l'ha
    pubblicato ha il «⚡ Blocco automatico» PRONTO (interruttore acceso e
-   app aperta negli ultimi cinque minuti: `blocco_auto` del volto). Lo 0
-   del salvadanaio arrivera' col suo cantiere. */
+   app aperta negli ultimi cinque minuti: `blocco_auto` del volto). 0 il
+   salvadanaio di vendita (4 dic 2026, cantiere salvadanaio): i sats sono
+   gia' versati, chi paga vede subito dove mandare gli euro. */
 function viaEuroPriorita(o){
   const f = o && typeof p2pFacce === 'object' && p2pFacce ? p2pFacce[o.id] : null;
+  if (o && o.salvadanaio === true) return 0;
   /* (4 dic 2026, revisione) ...ma solo entro il tetto: sopra, il telefono di
      chi vende non paga da solo (`bloccoAutoPuoP2P`, lo stesso metro: un
      intervallo vale il suo massimo) e il rango 1 sarebbe una promessa vuota */
@@ -90289,21 +90304,28 @@ function viaEuroOrdiniPrendibili(){
 }
 /* l'offerta di adesso per un ordine da `sats`, col libro che c'e' */
 function viaEuroOfferta(sats){
-  if (!viaEuroPerMe() || !p2pLibro || !(sats > 0)) return null;
+  if (!viaEuroPerMe() || !(sats > 0)) return null;
+  /* I SALVADANAI DI VENDITA (4 dic 2026) entrano nella stessa scelta,
+     vestiti da ordini del libro: bastano loro, anche se il libro tace */
+  const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];
+  if (!p2pLibro && !sd.length) return null;
   const valuta = viaEuroValuta();
   const perSat = viaEuroPerSat(valuta);
-  const fee = commissioneVivaP2P();
+  let fee = commissioneVivaP2P();
+  /* senza la commissione letta dal coordinatore, quella con cui il server
+     fa il conto dei salvadanai */
+  if (fee === null && sd.length && sdFee > 0) fee = sdFee;
   if (fee === null) return null;
   /* oltre il tetto del giroconto la riserva non salda: Lightning no (resta l'on-chain) */
   const lnOk = !(myViaEuroTettoSats > 0 && sats > myViaEuroTettoSats);
   /* PRIMA LIGHTNING, POI ON-CHAIN (27 nov 2026, cantiere via-euro-onchain):
      un ordine Lightning salda il deposito subito, l'on-chain aspetta una
      conferma; se nel libro c'e' solo l'on-chain, va quello */
-  const o = (lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili(), sats, perSat, fee, ordiniP2P(), viaEuroNonHo,
+  const o = (lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats, perSat, fee, ordiniP2P(), viaEuroNonHo,
                           valuta, valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI,
                           typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
                           viaEuroSconto(), viaEuroPriorita) : null)
-    || viaEuroOffertaOc(sats, valuta, perSat, fee);
+    || (p2pLibro ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);
   if (!o) return null;
   /* il tetto in euro vale per gli euro; in franchi non c'e' (Andrea) */
   /* ...e dal 27 nov 2026 il tetto in euro e' tolto di serie (Andrea: «leviamo
@@ -90318,6 +90340,8 @@ function viaEuroOfferta(sats){
    si accoda a quella: il ridisegno arriva lo stesso (26 nov 2026) */
 function viaEuroLibro(poi){
   if (!viaEuroPerMe()) return;
+  /* ...e con lui le offerte dei salvadanai (4 dic 2026) */
+  if (typeof caricaSdOfferte === 'function') caricaSdOfferte(poi);
   const fresco = p2pLibro && (Date.now() - p2pLibro.quando) < P2P_LIBRO_FRESCO_MS;
   if (fresco) return;
   const dopo = () => { if (typeof poi === 'function') poi(); };
@@ -90506,6 +90530,8 @@ async function viaEuroContinua(){
   if (!s || !l) return;
   haptic();
   if (viaEuroOcId(s.id)) return viaEuroContinuaOc(s);
+  /* un salvadanaio di vendita: niente presa, l'ordine nasce subito (4 dic 2026) */
+  if (viaEuroSdId(s.id)) return viaEuroContinuaSd(s);
   const offAcc = offertaAccettataPer(l.id, true);
   viaEuroInCorso[s.id] = {
     totale: viaEuroSats,
@@ -90685,6 +90711,8 @@ function viaEuroHoPagato(){
   const id = viaEuroSeguo;
   if (!id) return;
   haptic();
+  /* pagato da un salvadanaio di vendita: il gesto va al server (4 dic 2026) */
+  if (typeof viaEuroSdOrdine === 'function' && viaEuroSdOrdine(id)) return viaEuroHoPagatoSd(id);
   /* SENZA PASSARE DALLA PAGINA P2P (25 nov 2026, Andrea: «Sam non deve
      neanche sapere che cos'e' la scheda peer-to-peer»): la conferma di
      sempre esce dove si e'. `euroInviatiP2P` legge lo scambio aperto una
@@ -90700,6 +90728,10 @@ function viaEuroHoPagato(){
 function viaEuroScambioDellOrdine(id){
   const n = Number(id) || 0;
   if (!(n > 0)) return null;
+  /* pagato da un salvadanaio di vendita (4 dic 2026): lo scambio non c'e',
+     la riga la fa il campo `salvadanaio` dell'ordine */
+  const sd = typeof viaEuroSdRiga === 'function' ? viaEuroSdRiga(n) : null;
+  if (sd) return sd.stato === 'annullato' ? null : sd;
   const tutti = ordiniP2P();
   for (const k in tutti) {
     const p = tutti[k];
@@ -90716,6 +90748,8 @@ function viaEuroScambioDellOrdine(id){
 function viaEuroPagatoOrdine(id){
   const n = Number(id) || 0;
   if (!(n > 0)) return null;
+  const sd = typeof viaEuroSdRiga === 'function' ? viaEuroSdRiga(n) : null;
+  if (sd) return sd.stato === 'concluso' ? sd : null;
   const tutti = ordiniP2P();
   for (const k in tutti) {
     const p = tutti[k];
@@ -90732,6 +90766,8 @@ function viaEuroPagatoOrdine(id){
 function viaEuroCadutoDellOrdine(id){
   const n = Number(id) || 0;
   if (!(n > 0) || viaEuroScambioDellOrdine(n)) return null;
+  const sd = typeof viaEuroSdRiga === 'function' ? viaEuroSdRiga(n) : null;
+  if (sd) return sd.stato === 'annullato' ? sd : null;
   const tutti = ordiniP2P();
   let caduto = null;
   for (const k in tutti) {
@@ -90948,6 +90984,366 @@ function viaEuroRiprendiP2P(o){
   const passo = viaEuroPasso(o);
   if (passo !== 'attesa' && passo !== 'paga') return '';
   return '<button type="button" class="btn orange" onclick="viaEuroSegui(\'' + esc(o.id) + '\')">Riprendi il pagamento</button>';
+}
+/* ============ IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio;
+   decisioni di Andrea: tetto 300 € a persona, lo 0,1% di sconto sulla
+   commissione, prima scelta di $₿aratto). Chi vende sats li VERSA prima
+   nel suo salvadanaio qui su Barattolo, sceglie il premio e dice dove
+   riceve gli euro: chi paga con $₿aratto vede SUBITO l'IBAN, senza
+   aspettare che qualcuno blocchi una garanzia. Alla cassa le sue offerte
+   entrano in `viaEuroScelta` vestite come gli ordini del libro (id
+   'sd<conto>', 'sd<conto>f' in franchi), col rango 0. «Continua» fa
+   nascere l'ordine (POST /orders col `salvadanaio`): il server blocca i
+   sats e l'ordine porta `salvadanaio` (cifra, metodo, dove mandare gli
+   euro, a che punto). La pagina dell'ordine e' quella di chi paga in euro
+   (bozza A), con una riga finta di scambio fatta da quel campo: nessuna
+   scritta nuova per chi compra, mai sats. Chi vende conferma dal bot o dal
+   cassetto 🐷 del Profilo. ============ */
+let mySalvadanaio = false;          // il cassetto 🐷, da /api/me
+let mySalvadanaioOfferte = false;   // le offerte dentro $₿aratto, da /api/me
+let sdOfferte = [];                 // le offerte dei salvadanai, dal server
+let sdFee = 0;                      // la commissione con cui il server fa il conto
+let sdOfferteQuando = 0, sdOfferteInVolo = false;
+let sdStato = null;                 // /api/salvadanaio: il mio salvadanaio
+let sdBozza = null;                 // le impostazioni che sto cambiando
+let sdPasso = '';                   // '' | 'versa' | 'ritira'
+let sdVersamento = null;            // {payment_request, payment_hash, sats}
+let sdBattito = null;
+const SD_PREMI = [0, 1, 2, 3, 5];
+/* PURA: il conto di un'offerta del salvadanaio ('sd12' -> 12, 'sd12f' -> 12), 0 se altro */
+function viaEuroSdId(id){
+  const m = /^sd(\d+)f?$/.exec(String(id || ''));
+  return m ? Number(m[1]) : 0;
+}
+/* PURA: l'ordine del mercatino di una riga finta ('sdo45' -> 45), 0 se altro */
+function viaEuroSdOrdine(id){
+  const m = /^sdo(\d+)$/.exec(String(id || ''));
+  return m ? Number(m[1]) : 0;
+}
+/* le offerte si leggono in sottofondo, al piu' una volta ogni mezzo
+   minuto; a risposta arrivata si ridisegnano la cassa e il foglio */
+function caricaSdOfferte(poi){
+  if (!mySalvadanaioOfferte || DEMO || VETRINA || sdOfferteInVolo) return;
+  if (Date.now() - sdOfferteQuando < 30000) return;
+  sdOfferteInVolo = true;
+  fetch(`${API_BASE}/salvadanaio/offerte`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'})
+    .then(r => r.ok ? r.json() : {offerte: []})
+    .catch(() => ({offerte: []}))
+    .then(d => {
+      sdOfferteInVolo = false;
+      sdOfferteQuando = Date.now();
+      sdOfferte = Array.isArray(d && d.offerte) ? d.offerte : [];
+      sdFee = Math.max(0, Number(d && d.fee) || 0);
+      if (typeof poi === 'function') poi();
+    });
+}
+/* PURA: le offerte dei salvadanai vestite come gli ordini del libro per
+   `viaEuroScelta`: vendono sats a prezzo di mercato col loro premio, e la
+   cifra che ci sta e' qualunque fino al saldo (`sats_max`: il deposito
+   piu' grande che il saldo copre, commissione compresa). */
+function viaEuroOrdiniSd(offerte, sats){
+  const fuori = [];
+  for (const x of (Array.isArray(offerte) ? offerte : [])) {
+    if (!x || !viaEuroSdId(x.id) || !(Number(x.sats_max) >= sats)) continue;
+    fuori.push({id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending',
+                euro: 1, euroMax: 1e9, metodi: Array.isArray(x.metodi) ? x.metodi : [],
+                premium: Number(x.premio) || 0, creato: Number(x.creato) || 0,
+                minuti: Number(x.minuti) || 0, salvadanaio: true});
+  }
+  return fuori;
+}
+/* «CONTINUA» SU UN SALVADANAIO: nasce l'ordine, i sats si bloccano sul
+   server, e si apre la pagina dell'ordine coi dati per mandare gli euro.
+   Niente presa, niente attesa. */
+async function viaEuroContinuaSd(s){
+  const l = currentListing;
+  if (!s || !l) return;
+  /* lo sconto Sbaratto di chi vende l'oggetto sta nell'offerta, non nella
+     scelta mostrata (`viaEuroScelto` porta solo id, cifra e metodo) */
+  const off = viaEuroOfferta(viaEuroSats);
+  const sconto = off && off.id === s.id ? Math.max(0, Number(off.scontoSats) || 0) : 0;
+  const offAcc = offertaAccettataPer(l.id, true);
+  const corpo = Object.assign({annuncio_id: l.id,
+                               quantita: (acqDati && acqDati.qta) || qtaScelta,
+                               offerta_id: offAcc ? offAcc.id : 0},
+                              corpoConsegna(), corpoCodiceSconto(),
+                              {metodo: 'giroconto', sats_giroconto: viaEuroSats - sconto,
+                               salvadanaio: viaEuroSdId(s.id), euro: s.euro, metodo_euro: s.metodo});
+  chiudiFoglioP2P('viaEuroSheet');
+  /* dal foglio del QR: la fattura da 15 minuti la sostituisce il server */
+  if (viaEuroDove === 'qr' && pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+  const rip = attesaP2P('Sto preparando il pagamento…');
+  try {
+    const r = await fetch(`${API_BASE}/orders`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify(corpo)});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.ordine_id) throw new Error(d.detail || 'errore');
+    sdOfferteQuando = 0;
+    await loadOrders().catch(() => {});
+    rip();
+    if (orders.find(x => x.id === d.ordine_id)) openOrder(d.ordine_id);
+    else go('affari');
+  } catch(e) {
+    rip();
+    sdOfferteQuando = 0;
+    caricaSdOfferte(viaEuroDopoLibro);
+    toast((e && e.message) || 'errore', 8000);
+  }
+}
+/* LA RIGA FINTA DI SCAMBIO, dal campo `salvadanaio` dell'ordine: la
+   leggono le tre funzioni della pagina di chi paga in euro
+   (`viaEuroScambioDellOrdine`, `viaEuroPagatoOrdine`,
+   `viaEuroCadutoDellOrdine`) come leggono uno scambio vero. PURA. */
+function viaEuroSdRigaDi(o){
+  const s = o && o.salvadanaio;
+  if (!s || o.role !== 'buyer') return null;
+  const stato = s.stato === 'attesa' ? 'attivo'
+    : (s.stato === 'inviato' || s.stato === 'disputa' || s.stato === 'confermato') ? 'euro_inviati'
+    : s.stato === 'pagato' ? 'concluso' : 'annullato';
+  return {id: 'sdo' + o.id, lato: 'compro', stato: stato, euro: Number(s.euro) || 0,
+          fiat: s.fiat || 'EUR', metodi: [s.metodo], metodoScelto: s.metodo,
+          campiLoro: s.recapito ? {euro: {testo: String(s.recapito)}} : {},
+          pagaEntro: Number(s.entro) || 0, salvadanaio: true,
+          viaEuro: {ordine: o.id, deposito: true}};
+}
+function viaEuroSdRiga(id){
+  const n = Number(id) || 0;
+  const o = n > 0 && Array.isArray(orders) ? orders.find(x => x.id === n) : null;
+  return viaEuroSdRigaDi(o);
+}
+/* «HO INVIATO GLI EURO» su un ordine del salvadanaio: la conferma di
+   sempre, poi il server avvisa chi vende i sats */
+function viaEuroHoPagatoSd(id){
+  const n = viaEuroSdOrdine(id);
+  const p = viaEuroSdRiga(n);
+  if (!p || p.stato !== 'attivo') return;
+  const chf = String(p.fiat).toUpperCase() === 'CHF';
+  chiediConferma({
+    titolo: chf ? 'Hai inviato i franchi?' : 'Hai inviato gli euro?',
+    corpo: 'Dillo solo dopo aver davvero mandato ' + cifraEuroDetta(p.euro) + (chf ? ' CHF' : ' €')
+      + '. Da qui non potrai più annullare.',
+    etichetta: 'Sì, li ho inviati',
+    poi: async () => {
+      try {
+        const r = await fetch(`${API_BASE}/salvadanaio/inviato/${n}`, {method: 'POST',
+          headers: {'X-Tg-Init-Data': authHdr()}});
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.detail || 'errore');
+        await loadOrders().catch(() => {});
+        if (currentOrder && currentOrder.id === n && orders.find(x => x.id === n)) openOrder(n);
+      } catch(e) { toast((e && e.message) || 'errore', 6000); }
+    }
+  });
+}
+/* ---------- IL CASSETTO 🐷 DEL PROFILO ---------- */
+async function caricaSalvadanaio(){
+  if (DEMO || VETRINA) return;
+  try {
+    const r = await fetch(`${API_BASE}/salvadanaio`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'});
+    sdStato = r.ok ? await r.json() : null;
+  } catch(e) { sdStato = null; }
+  renderSalvadanaio();
+}
+function sdBozzaDaStato(){
+  const s = sdStato || {};
+  return {premio: Number(s.premio) || 0, metodi: (s.metodi || []).slice(),
+          recapiti: Object.assign({}, s.recapiti || {}), acceso: !!s.acceso};
+}
+function renderSalvadanaio(){
+  const box = el('salvadanaioBlocco'), sez = el('accSalvadanaio');
+  if (!box || !sez) return;
+  const s = sdStato;
+  const si = !!(s && s.attivo) && !DEMO && !VETRINA;
+  sez.style.display = si ? '' : 'none';
+  if (typeof aggiornaGruppiProfilo === 'function') aggiornaGruppiProfilo();
+  if (!si) { box.innerHTML = ''; return; }
+  if (!sdBozza) sdBozza = sdBozzaDaStato();
+  el('salvadanaioConta').textContent = (s.saldo + s.bloccati) > 0 ? fmt(s.saldo + s.bloccati) + ' sats' : '';
+  const b = sdBozza;
+  const piccolo = 'font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin:0 0 8px';
+  const attese = (s.attese || []).filter(a => a.stato === 'inviato').map(a => {
+    const chf = String(a.fiat).toUpperCase() === 'CHF';
+    const soldi = esc(String(a.euro)) + (chf ? ' CHF' : ' €');
+    return '<div class="trust-note" style="margin:0 0 10px;display:block">💶 <b>Ti arrivano ' + soldi + '</b> con '
+      + esc(VIA_EURO_NOMI[a.metodo] || a.metodo) + '. Quando li vedi sul conto, tocca il tasto.'
+      + '<div class="via-euro-metodi" style="margin:8px 0 0">'
+      + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + ', this)">Ho ricevuto ' + (chf ? 'i franchi' : 'gli euro') + '</button>'
+      + '<button type="button" class="btn ghost" onclick="sdNonArrivati(' + Number(a.id) + ', this)">Non li vedo</button></div></div>';
+  }).join('');
+  const saldo = '<div class="pe-dati" style="margin:0 0 10px">'
+    + rigaDato('Liberi', fmt(s.saldo) + ' sats', {})
+    + (s.bloccati > 0 ? rigaDato('Bloccati per acquisti in corso', fmt(s.bloccati) + ' sats', {}) : '')
+    + '</div>';
+  const tasti = '<div class="via-euro-metodi">'
+    + (s.solo_ritiro ? '' : '<button type="button" class="btn ' + (sdPasso === 'versa' ? 'orange' : 'ghost') + '" onclick="sdApri(\'versa\')">Versa</button>')
+    + '<button type="button" class="btn ' + (sdPasso === 'ritira' ? 'orange' : 'ghost') + '" onclick="sdApri(\'ritira\')">Ritira</button></div>';
+  let passo = '';
+  if (sdPasso === 'versa' && sdVersamento) {
+    passo = '<div style="' + piccolo + '">Paga questa fattura dal tuo wallet: i sats compaiono qui appena arrivano.</div>'
+      + '<div class="qr" id="sdQr" style="margin:0 auto 10px"></div>'
+      + '<div class="via-euro-metodi"><button type="button" class="btn ghost" onclick="copiaLink(sdVersamento.payment_request, \'Fattura copiata 📋\')">Copia la fattura</button>'
+      + '<a class="btn orange" id="sdWallet" href="#">Apri il wallet</a></div>';
+  } else if (sdPasso === 'versa') {
+    passo = '<div style="' + piccolo + '">Quanti sats versi? Puoi tenerne fino a ' + esc(String(s.tetto_euro)) + ' €.</div>'
+      + '<div class="field" style="margin:0 0 10px"><input id="sdVersaSats" inputmode="numeric" placeholder="Es. 100000"></div>'
+      + '<button type="button" class="btn orange" onclick="sdVersa(this)">Crea la fattura</button>';
+  } else if (sdPasso === 'ritira') {
+    passo = (s.ritiri_fermi ? '<div class="trust-note" style="margin:0 0 10px">⚠️ <span>I ritiri sono fermi per un controllo: riprova più tardi.</span></div>' : '')
+      + '<div style="' + piccolo + '">Incolla una fattura Lightning con l\'importo che vuoi ritirare (al massimo i sats liberi).</div>'
+      + '<div class="field" style="margin:0 0 10px"><textarea id="sdRitiraFattura" rows="3" autocomplete="off" spellcheck="false" placeholder="lnbc…"></textarea></div>'
+      + '<button type="button" class="btn orange" onclick="sdRitira(this, false)">Ritira</button>'
+      + (myLnAddress ? '<div style="' + piccolo + ';margin-top:12px">Oppure sul tuo indirizzo Lightning (' + esc(myLnAddress) + '): quanti sats?</div>'
+        + '<div class="field" style="margin:0 0 10px"><input id="sdRitiraSats" inputmode="numeric" placeholder="Es. 50000"></div>'
+        + '<button type="button" class="btn ghost" onclick="sdRitira(this, true)">Ritira sul mio indirizzo</button>' : '');
+  }
+  const premi = '<div style="' + piccolo + ';margin-top:14px">Il premio che chiedi sul cambio</div>'
+    + '<div class="via-euro-metodi">' + SD_PREMI.map(v => '<button type="button" class="btn ' + (b.premio === v ? 'orange' : 'ghost')
+      + '" onclick="sdPremio(' + v + ')">' + v + '%</button>').join('') + '</div>';
+  const metodi = '<div style="' + piccolo + '">Come ricevi gli euro</div>'
+    + (s.metodi_ammessi || []).map(m => {
+        const on = b.metodi.indexOf(m) >= 0;
+        return '<label style="display:flex;align-items:center;gap:8px;font-weight:700;margin:0 0 6px"><input type="checkbox" '
+          + (on ? 'checked ' : '') + 'onchange="sdMetodo(\'' + esc(m) + '\', this.checked)" style="width:auto">'
+          + esc(VIA_EURO_NOMI[m] || m) + '</label>'
+          + (on ? '<div class="field" style="margin:0 0 10px"><textarea rows="2" maxlength="300" autocomplete="off" spellcheck="false" oninput="sdRecapito(\''
+              + esc(m) + '\', this.value)" placeholder="' + (m === 'SEPA Instant' ? 'Intestatario e IBAN' : 'Numero di telefono o nome utente')
+              + '">' + esc(b.recapiti[m] || '') + '</textarea></div>' : '');
+      }).join('');
+  const acceso = '<div style="' + piccolo + ';margin-top:6px">Vendi dal salvadanaio</div>'
+    + '<div class="via-euro-metodi"><button type="button" class="btn ' + (b.acceso ? 'orange' : 'ghost') + '" onclick="sdAcceso(true)">Acceso</button>'
+    + '<button type="button" class="btn ' + (!b.acceso ? 'orange' : 'ghost') + '" onclick="sdAcceso(false)">Spento</button></div>'
+    + '<div id="sdErrore"></div>'
+    + '<button type="button" class="btn primary" onclick="sdSalva(this)">Salva</button>';
+  box.innerHTML = '<div style="' + piccolo + '">Versa dei sats e chi paga in euro con $₿aratto li prende subito, senza aspettarti. Hai lo '
+    + esc(String(s.sconto).replace('.', ',')) + '% di sconto sulla commissione e li ritiri quando vuoi.</div>'
+    + attese + saldo + tasti + passo
+    + (s.solo_ritiro ? '' : premi + metodi + acceso);
+  if (sdPasso === 'versa' && sdVersamento) {
+    const bolt = sdVersamento.payment_request;
+    disegnaQr(el('sdQr'), ('lightning:' + bolt).toUpperCase(), 'Alphanumeric');
+    if (typeof portaWallet === 'function') portaWallet(el('sdWallet'), bolt);
+  }
+}
+function sdApri(passo){
+  haptic();
+  sdPasso = sdPasso === passo ? '' : passo;
+  if (sdPasso !== 'versa') sdFermaBattito();
+  else if (sdVersamento) sdArmaBattito();
+  renderSalvadanaio();
+}
+function sdPremio(v){ haptic(); if (sdBozza) sdBozza.premio = v; renderSalvadanaio(); }
+function sdAcceso(v){ haptic(); if (sdBozza) sdBozza.acceso = !!v; renderSalvadanaio(); }
+function sdMetodo(m, on){
+  if (!sdBozza) return;
+  const i = sdBozza.metodi.indexOf(m);
+  if (on && i < 0) sdBozza.metodi.push(m);
+  if (!on && i >= 0) sdBozza.metodi.splice(i, 1);
+  renderSalvadanaio();
+}
+/* il testo si tiene nella bozza senza ridisegnare: il cursore resta dov'e' */
+function sdRecapito(m, testo){ if (sdBozza) sdBozza.recapiti[m] = String(testo || ''); }
+function sdDiErrore(testo){
+  const dove = el('sdErrore');
+  if (dove) dove.innerHTML = '<div class="trust-note" style="margin:0 0 10px">⚠️ <span>' + esc(testo) + '</span></div>';
+  else toast(testo, 6000);
+}
+async function sdChiama(via, corpo){
+  const r = await fetch(`${API_BASE}/salvadanaio/${via}`, {method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+    body: JSON.stringify(corpo || {})});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.detail || 'Non ci sono riuscito, riprova');
+  return d;
+}
+async function sdSalva(btn){
+  haptic();
+  if (!sdBozza) return;
+  const rip = bottoneInAttesa(btn, 'Salvo…');
+  try {
+    await sdChiama('impostazioni', {premio: sdBozza.premio, metodi: sdBozza.metodi,
+                                    recapiti: sdBozza.recapiti, acceso: sdBozza.acceso});
+    sdBozza = null;
+    await caricaSalvadanaio();
+    toast('Salvato ✅');
+  } catch(e) { rip(); sdDiErrore((e && e.message) || 'errore'); }
+}
+function sdFermaBattito(){ if (sdBattito) { clearInterval(sdBattito); sdBattito = null; } }
+function sdArmaBattito(){
+  sdFermaBattito();
+  sdBattito = setInterval(async () => {
+    const v = sdVersamento;
+    if (!v || sdPasso !== 'versa' || !el('sdQr')) { sdFermaBattito(); return; }
+    try {
+      const r = await fetch(`${API_BASE}/salvadanaio/versa/${v.payment_hash}`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'});
+      const d = r.ok ? await r.json() : {};
+      if (d.stato === 'accreditato' && sdVersamento === v) {
+        sdFermaBattito();
+        sdVersamento = null; sdPasso = '';
+        toast('🐷 Versamento arrivato: ' + fmt(v.sats) + ' sats', 5000);
+        caricaSalvadanaio();
+      }
+    } catch(e) {}
+  }, 4000);
+}
+async function sdVersa(btn){
+  haptic();
+  const sats = Math.floor(Number(String((el('sdVersaSats') || {}).value || '').replace(/[^\d]/g, '')) || 0);
+  if (!(sats > 0)) { toast('Scrivi quanti sats versi'); return; }
+  const rip = bottoneInAttesa(btn, 'Creo la fattura…');
+  try {
+    sdVersamento = await sdChiama('versa', {sats: sats});
+    renderSalvadanaio();
+    sdArmaBattito();
+  } catch(e) { rip(); toast((e && e.message) || 'errore', 7000); }
+}
+async function sdRitira(btn, indirizzo){
+  haptic();
+  let corpo;
+  if (indirizzo) {
+    const sats = Math.floor(Number(String((el('sdRitiraSats') || {}).value || '').replace(/[^\d]/g, '')) || 0);
+    if (!(sats > 0)) { toast('Scrivi quanti sats ritiri'); return; }
+    corpo = {indirizzo: true, sats: sats};
+  } else {
+    const inv = String((el('sdRitiraFattura') || {}).value || '').trim().replace(/^lightning:/i, '');
+    if (!inv) { toast('Incolla una fattura Lightning'); return; }
+    corpo = {invoice: inv};
+  }
+  const rip = bottoneInAttesa(btn, 'Ritiro…');
+  try {
+    const d = await sdChiama('ritira', corpo);
+    sdPasso = '';
+    await caricaSalvadanaio();
+    toast(d.stato === 'uscito' ? '✅ Ritirati ' + fmt(d.sats) + ' sats'
+      : d.stato === 'fallito' ? 'Il ritiro non è partito: i sats sono di nuovo nel salvadanaio'
+      : 'Il ritiro è in viaggio: lo controlliamo noi e ti avvisiamo', 7000);
+  } catch(e) { rip(); toast((e && e.message) || 'errore', 7000); }
+}
+async function sdRicevuto(id, btn){
+  haptic();
+  chiediConferma({
+    titolo: 'Hai ricevuto i soldi?',
+    corpo: 'Dillo solo dopo averli visti davvero sul tuo conto: i tuoi sats passano subito a chi ha comprato, e non si torna indietro.',
+    etichetta: 'Sì, li ho ricevuti',
+    poi: async () => {
+      try { await sdChiama('ricevuto/' + Number(id)); toast('✅ Fatto'); }
+      catch(e) { toast((e && e.message) || 'errore', 6000); }
+      await caricaSalvadanaio();
+    }
+  });
+}
+async function sdNonArrivati(id, btn){
+  haptic();
+  chiediConferma({
+    titolo: 'Non vedi i soldi?',
+    corpo: 'Lo diciamo ai moderatori, che sentono te e chi ha comprato. I tuoi sats restano fermi finché non decidono.',
+    etichetta: 'Sì, avvisa i moderatori',
+    poi: async () => {
+      try { await sdChiama('non-arrivati/' + Number(id)); toast('🛟 Ci pensano i moderatori'); }
+      catch(e) { toast((e && e.message) || 'errore', 6000); }
+      await caricaSalvadanaio();
+    }
+  });
 }
 /* ============ «NON HAI SATS?» ANCHE ON-CHAIN (27 nov 2026, cantiere
    via-euro-onchain; Andrea: «Abbiamo detto anche quelli on-chain», e «il
@@ -132903,6 +133299,11 @@ async function avvia(){
     sbarattoVenditori = (me.sbaratto_venditori && typeof me.sbaratto_venditori === 'object')
       ? me.sbaratto_venditori : {};
     if (typeof renderSbaratto === 'function') renderSbaratto();
+    /* ...e il salvadanaio di vendita (4 dic 2026): il cassetto 🐷 e le sue
+       offerte dentro $₿aratto */
+    mySalvadanaio = !!me.salvadanaio;
+    mySalvadanaioOfferte = !!me.salvadanaio_offerte;
+    if (typeof caricaSalvadanaio === 'function') caricaSalvadanaio();
     /* ...e il tasto «🔗 Link e QR di pagamento» sui miei annunci (29 nov
        2026, cantiere link-pagamento): dove c'e' lo Sbaratto */
     myLinkPagamento = !!me.link_pagamento;

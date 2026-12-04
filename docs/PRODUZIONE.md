@@ -6721,3 +6721,46 @@ accenderlo, in quest'ordine, UN COMANDO ALLA VOLTA:
   `printf 'ASSISTENTE_AI_ATTIVO = False\n' | sudo tee -a /srv/barattolo/config.py > /dev/null`
   e riavvio (l'ultima riga vince). Una chiave esposta si REVOCA dalla
   Console e se ne fa un'altra (regola ferrea 1).
+
+IL SALVADANAIO DI VENDITA: IL PORTAFOGLIO, LA CHIAVE E LE LEVE (4 dic
+2026, cantiere salvadanaio)
+  COS'È SUL SERVER: un TERZO portafoglio sulla cassaforte nodo (LNbits),
+  accanto ai depositi e alla riserva dei giroconti, con la SUA chiave
+  admin nel config del VPS: `LNBITS_SALVADANAIO_ADMIN_KEY`. Dentro stanno
+  i sats versati da chi vende, e le commissioni trattenute. Senza la riga
+  (o col segnaposto) tutto resta fermo: il cassetto 🐷 non compare, le
+  rotte rispondono come se non ci fosse, il giro non gira. I passi per metterla (portafoglio,
+  scorta, riga col `read -s`, riavvio, prova): DA-FARE-ANDREA, voce 40.
+  LE LEVE (pannello «⚙️ Stato delle leve», di serie nel codice):
+  `SALVADANAIO_ATTIVO` True; `SALVADANAIO_SOLO_ADMIN` True (si apre a
+  tutti con `SALVADANAIO_SOLO_ADMIN = False`, quando lo dice Andrea);
+  `SALVADANAIO_TETTO_EURO` 300; `SALVADANAIO_SCONTO_PERCENTO` 0.1;
+  `SALVADANAIO_RITIRI_AL_GIORNO` 5 (0 = nessun limite);
+  `SALVADANAIO_ALLARME_USCITE_EURO` 500 (0 = allarme spento).
+  SPEGNERE: `printf '\nSALVADANAIO_ATTIVO = False\n' | sudo tee -a /srv/barattolo/config.py > /dev/null`
+  e riavvio. Niente versamenti né acquisti nuovi; chi ha sats dentro li
+  RITIRA lo stesso e gli acquisti cominciati finiscono (finché c'è la
+  chiave). LA CHIAVE NON SI TOGLIE con dei sats dentro: senza, nessuno
+  ritira più.
+  GLI AVVISI AI MODERATORI (argomento errori): «🚨 Salvadanaio: nell'ultima
+  ora sono usciti N sats» = l'allarme delle uscite, avvisa e basta: si
+  guardano i ritiri e gli acquisti dell'ora. «⛔ Salvadanaio: i conti non
+  tornano» = il portafoglio ha MENO di quel che devono i salvadanai
+  (saldi + bloccati), e i RITIRI SONO FERMI finché non torna (il controllo
+  è ogni ora): la causa innocua sono le commissioni di rete dei ritiri
+  che hanno consumato la scorta (si rimette qualche migliaio di sats nel
+  portafoglio dal pannello di LNbits); ogni altra causa si guarda prima
+  di toccare. «🐷 Salvadanaio, ordine #N» (argomento moderazione) coi
+  tasti «✅ Euro arrivati: paga» e «↩️ Non arrivati: annulla» = un
+  acquisto che deve decidere una persona (chi vende non conferma da 24
+  ore, «Non li vedo», il deposito pagato da qualcun altro, il passaggio
+  che non riesce): si sentono le due parti PRIMA di toccare, «paga» non
+  si torna indietro.
+  SOLA LETTURA, solo numeri:
+  `sqlite3 -readonly /srv/barattolo/dati/satmarket.db "SELECT (SELECT COALESCE(SUM(sats),0) FROM salvadanaio_movimenti), (SELECT COALESCE(SUM(sats+commissione),0) FROM salvadanaio_impegni WHERE stato IN ('attesa','inviato','disputa','confermato')), (SELECT COUNT(*) FROM salvadanaio_ritiri WHERE stato='incerto');"`
+  (liberi di tutti, bloccati di tutti, ritiri incerti). I primi due
+  sommati devono stare SOTTO il saldo del portafoglio su LNbits.
+  UN RITIRO INCERTO non si ripaga a mano: lo chiude il giro quando il
+  portafoglio dice la verità (uscito, o reso al saldo), e chi ritira
+  riceve il bot. Regola di sempre: prima di ripagare si guarda sul nodo
+  che non esista già un pagamento riuscito (caso #241).

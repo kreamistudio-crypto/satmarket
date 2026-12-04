@@ -1591,6 +1591,31 @@ VIA_EURO_ONCHAIN = True
 # gratis» del profilo, e /sbaratto_proposta dal bot). False spegne tutto:
 # cassetto, bollino, conto e proposta. Solo Lightning.
 SBARATTO_SCONTO_ATTIVO = True
+# IL SALVADANAIO DI VENDITA (4 dic 2026): chi vende sats li versa prima in
+# un portafoglio custodito qui (cassetto «🐷 Salvadanaio di vendita» del
+# profilo) e chi paga in euro con $₿aratto li prende subito, senza
+# aspettare che qualcuno blocchi una garanzia. False ferma versamenti e
+# acquisti nuovi; chi ha ancora dei sats dentro li puo' sempre ritirare.
+SALVADANAIO_ATTIVO = True
+# solo i moderatori finche' e' True (come «Non hai sats?»)
+SALVADANAIO_SOLO_ADMIN = True
+# La chiave ADMIN del portafoglio «salvadanaio», sulla stessa cassaforte
+# nodo (LNBITS_NODO_URL) ma portafoglio DIVERSO da depositi e riserva: ci
+# stanno SOLO i sats versati da chi vende. SEGRETA. Vuota o segnaposto =
+# il salvadanaio resta fermo, anche a leva accesa.
+LNBITS_SALVADANAIO_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY_DEL_SALVADANAIO"
+# quanti euro puo' tenere una persona nel salvadanaio (si conta quando
+# versa, col cambio di quel momento); a 0 non si versa piu' niente
+SALVADANAIO_TETTO_EURO = 300
+# l'allarme ai moderatori se in un'ora dal salvadanaio esce piu' di questa
+# cifra (ritiri e acquisti insieme); 0 = allarme spento
+SALVADANAIO_ALLARME_USCITE_EURO = 500
+# lo sconto sulla commissione P2P per chi vende dal salvadanaio, in punti
+# percentuali
+SALVADANAIO_SCONTO_PERCENTO = 0.1
+# quanti ritiri al giorno puo' fare una persona (le commissioni di rete
+# dei ritiri le paga il portafoglio); 0 = nessun limite
+SALVADANAIO_RITIRI_AL_GIORNO = 5
 # IL LINK E IL QR DI PAGAMENTO (29 nov 2026): il tasto «🔗 Link e QR di
 # pagamento» sui propri annunci (dove c'e' «Non hai sats?»), le 72 ore
 # ai venditori nuovi sugli ordini pagati col giroconto (con «⛔ Ferma»

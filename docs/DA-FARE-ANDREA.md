@@ -1398,3 +1398,75 @@ diagnosi» e incollala nel thread.
 
 Andata bene, si apre a tutti con UNA riga nel config del VPS e il riavvio:
 `P2P_FAI_OFFERTA_SOLO_ADMIN = False`. Fatta, questa voce si cancella.
+
+## 40. Il salvadanaio di vendita: il portafoglio, la chiave sul VPS e la prova (4 dic 2026, cantiere salvadanaio; Andrea: «salvadanaio LN custodito», piano approvato «Vai, continua»)
+
+**Perché.** Il codice arriva con la promozione a leva ACCESA
+(`SALVADANAIO_ATTIVO`) e chiuso ai soli moderatori
+(`SALVADANAIO_SOLO_ADMIN`), ma resta INERTE finché nel config del VPS
+non c'è la chiave del suo portafoglio: niente cassetto 🐷, niente
+offerte. Il perché intero: CANTIERI, «Il salvadanaio di vendita». Va
+fatto DOPO la promozione su main. Sono soldi veri e config del VPS:
+ogni passo col tuo via.
+
+**1) Il portafoglio, dal pannello di LNbits nodo** (il tunnel di sempre
+dal PC verso il VPS sulla porta 5001, poi `http://127.0.0.1:5001`, super
+utente). Nuovo portafoglio «Salvadanaio venditori». Dentro: «Ricevi» →
+10.000 sats (la scorta per le commissioni di rete dei ritiri) → paga
+la fattura dal telefono. La chiave ADMIN di quel portafoglio si copia
+SOLO nel `read -s` del passo 3, mai in chat.
+
+**2) Sola lettura, sul VPS (root).** Che le righe non ci siano già:
+```
+grep -n "^LNBITS_SALVADANAIO_ADMIN_KEY\|^SALVADANAIO" /srv/barattolo/config.py
+```
+Niente righe = bene.
+
+**3) La riga, sul VPS (root).** La copia di riserva:
+```
+cp -p /srv/barattolo/config.py /srv/barattolo/config.py.prima-salvadanaio
+```
+La chiave, incollata al buio:
+```
+read -s -p "Admin key del salvadanaio: " K && printf '\nLNBITS_SALVADANAIO_ADMIN_KEY = "%s"\n' "$K" | sudo tee -a /srv/barattolo/config.py >/dev/null && unset K && echo ok
+```
+Il riavvio e la salute:
+```
+systemctl restart barattolo && sleep 5 && curl -s -o /dev/null -w 'salute %{http_code}\n' http://127.0.0.1:8080/api/salute
+```
+Deve dire `salute 200`. Nel pannello «⚙️ Stato delle leve» le righe
+«🐷 Salvadanaio di vendita» sono accese.
+
+**4) La prova, piccola, in produzione** (tu, Alan, e un terzo account
+moderatore che compra):
+1. Alan: Profilo → Incassi → «🐷 Salvadanaio di vendita» → «Versa» 5.000
+   sats, paga la fattura: «Liberi: 5.000 sats». Sceglie il premio 0%
+   (con un ordine del libro più economico di oltre il 3%, $₿aratto
+   prenderebbe quello), un metodo col suo recapito, «Vendi dal
+   salvadanaio: Acceso», «Salva».
+2. Tu pubblichi un oggetto da 1-2 €.
+3. Il terzo account apre l'oggetto, «$₿aratto» → il metodo di Alan →
+   «Continua»: la pagina in euro di sempre coi dati di Alan. Nel
+   salvadanaio di Alan: «Bloccati per acquisti in corso».
+4. Il terzo account manda davvero gli euro e tocca «Ho inviato gli euro».
+   Ad Alan arriva il bot «💶 Ti arrivano N €…» coi due tasti.
+5. Alan tocca «Ho ricevuto gli euro» → «Sì»: l'ordine passa a pagato da
+   solo, i bloccati spariscono dal salvadanaio di Alan.
+6. Alan: «Ritira» il resto sul suo indirizzo Lightning: «✅ Ritirati…».
+7. Una seconda volta SENZA «Ho inviato gli euro»: dopo un'ora l'ordine
+   si chiude da solo e i sats di Alan tornano liberi.
+
+Se qualcosa resta fermo, non ripagare niente a mano: scrivi nel thread
+cosa vedi (il numero dell'ordine basta).
+
+**5) Sola lettura dopo la prova, sul VPS (root), solo numeri:**
+```
+sqlite3 -readonly /srv/barattolo/dati/satmarket.db "SELECT (SELECT COALESCE(SUM(sats),0) FROM salvadanaio_movimenti), (SELECT COALESCE(SUM(sats+commissione),0) FROM salvadanaio_impegni WHERE stato IN ('attesa','inviato','disputa','confermato')), (SELECT COUNT(*) FROM salvadanaio_ritiri WHERE stato='incerto');"
+```
+Liberi di tutti, bloccati di tutti, ritiri incerti (deve essere 0). I
+primi due sommati devono stare sotto il saldo del portafoglio su LNbits.
+
+Andata bene, si apre a tutti con UNA riga nel config del VPS e il
+riavvio: `SALVADANAIO_SOLO_ADMIN = False` (quando lo dici tu). Si spegne
+con `SALVADANAIO_ATTIVO = False`: chi ha sats dentro li ritira lo stesso.
+Fatta, questa voce si cancella.

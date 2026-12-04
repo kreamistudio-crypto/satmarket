@@ -16566,6 +16566,11 @@ def _chiavi_cassaforte(nome: str = "") -> _Cassaforte:
         # direbbe «in volo» a un pagamento mai partito.
         return _Cassaforte(nome, LNBITS_NODO_URL, LNBITS_RISERVA_ADMIN_KEY,
                            LNBITS_RISERVA_ADMIN_KEY)
+    if nome == "salvadanaio":   # CASSAFORTE_SALVADANAIO (4 dic 2026): come
+        # la riserva, un portafoglio della cassaforte nodo con la SUA
+        # chiave, che legge e paga. Vedi «IL SALVADANAIO DI VENDITA».
+        chiave = globals().get("LNBITS_SALVADANAIO_ADMIN_KEY") or ""
+        return _Cassaforte(nome, LNBITS_NODO_URL, chiave, chiave)
     raise ValueError(f"cassaforte sconosciuta: {nome!r}")
 
 
@@ -20256,6 +20261,15 @@ def _sbaratto_senza_scambio(con, o) -> bool:
                         (int(o["id"]),)).fetchone()
     except sqlite3.OperationalError:
         g = None
+    if not g:
+        # (4 dic 2026) ...o il salvadanaio di vendita: il suo impegno e'
+        # 'confermato' PRIMA che il portafoglio paghi (`_salvadanaio_paga`)
+        try:
+            g = con.execute("SELECT 1 FROM salvadanaio_impegni WHERE ordine_id=? "
+                            "AND stato IN ('confermato','pagato')",
+                            (int(o["id"]),)).fetchone()
+        except sqlite3.OperationalError:
+            g = None
     return not g
 
 
@@ -20987,6 +21001,1441 @@ async def giroconto_p2p(req: Request):
           flush=True)
     await _incassa_ordine(o["id"])
     return si
+
+
+#  ============ IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere
+#  salvadanaio; decisioni di Andrea: «il salvadanaio lo sì», tetto 300 €
+#  a persona, lo 0,1% di sconto sulla commissione, prima scelta di
+#  $₿aratto) ============
+#  Luca vende sats a chi paga in euro. Con lo scambio P2P di sempre chi
+#  compra aspetta che Luca blocchi la garanzia su Mostro (minuti, a volte
+#  ore). Col salvadanaio i sats Luca li ha GIA' versati qui: chi paga con
+#  $₿aratto vede subito l'IBAN, manda gli euro, tocca «Ho inviato gli
+#  euro»; Luca riceve dal bot «💶 Ti arrivano 12 € …» e quando li vede
+#  tocca «Ho ricevuto gli euro»; Barattolo sposta i sats dal salvadanaio
+#  al deposito dell'ordine. Mostro non c'entra; le dispute sono dei
+#  moderatori.
+#  DOVE STANNO I SATS: un portafoglio LNbits TUTTO SUO sulla cassaforte
+#  nodo (stesso LNbits, chiave sua: `LNBITS_SALVADANAIO_ADMIN_KEY`), come
+#  la riserva dei giroconti. Il passaggio al deposito e' interno (niente
+#  rete, niente commissioni). Chi ruba quella chiave svuota il
+#  salvadanaio e basta: i depositi degli ordini stanno altrove.
+#  LA CONTABILITA': un registro a righe (`salvadanaio_movimenti`), e il
+#  saldo e' la SOMMA delle righe. Ogni riga ha un `rif` UNIQUE: una
+#  fattura si accredita una volta, un ordine blocca una volta, un ritiro
+#  si scala una volta e si rende una volta. I sats BLOCCATI per un
+#  acquisto escono dal saldo nell'attimo in cui nasce l'ordine (riga
+#  negativa) e tornano con una riga positiva se l'acquisto cade.
+#  NIENTE DOPPIA SPESA: controllo del saldo e riga che blocca stanno
+#  nello stesso tratto SENZA await (il patto mono-processo di `compra`);
+#  il ritiro scala il saldo PRIMA di pagare; i pagamenti passano
+#  dall'unica uscita (`paga_venditore`) con la loro riga e la loro mano.
+#  LA COMMISSIONE: quella del coordinatore P2P (`_fee_p2p_ora`, le due
+#  meta') meno SALVADANAIO_SCONTO_PERCENTO punti; la trattiene Barattolo
+#  e resta nel portafoglio (fa anche da margine per le commissioni di
+#  rete dei ritiri). Chi paga in euro paga quel che pagherebbe a uno
+#  scambio P2P con lo stesso premio: il confronto in $₿aratto e' giusto.
+try:
+    from config import SALVADANAIO_ATTIVO
+    SALVADANAIO_ATTIVO = bool(SALVADANAIO_ATTIVO)
+except ImportError:
+    SALVADANAIO_ATTIVO = True       # leva nuova, accesa di serie (regola del 14 nov)
+# all'inizio il riquadro 🐷 lo vedono solo i moderatori, come «Non hai
+# sats?»: False = tutti (lo dice Andrea)
+try:
+    from config import SALVADANAIO_SOLO_ADMIN
+    SALVADANAIO_SOLO_ADMIN = bool(SALVADANAIO_SOLO_ADMIN)
+except ImportError:
+    SALVADANAIO_SOLO_ADMIN = True
+# La chiave ADMIN del portafoglio «salvadanaio» sulla cassaforte nodo.
+# SEGRETA: paga. Vuota o segnaposto = il salvadanaio resta fermo.
+try:
+    from config import LNBITS_SALVADANAIO_ADMIN_KEY
+except ImportError:
+    LNBITS_SALVADANAIO_ADMIN_KEY = ""
+# il tetto a persona (Andrea, 4 dic): si conta al VERSAMENTO, col cambio
+# di allora; se poi il prezzo sale nessuno deve ritirare niente
+try:
+    from config import SALVADANAIO_TETTO_EURO
+except ImportError:
+    SALVADANAIO_TETTO_EURO = 300
+# NIENTE TETTO DI TUTTI I SALVADANAI INSIEME (Andrea, 4 dic: «quello si
+# autolimita per la capacita' dei canali»). Al suo posto L'ALLARME DELLE
+# USCITE («un allarme se escono troppi sats in un'ora, quello si'»): se in
+# un'ora dal portafoglio esce piu' di questa cifra (ritiri e passaggi ai
+# depositi insieme) i moderatori lo sanno. In euro, col cambio di adesso;
+# senza cambio vale la cifra in sats. 0 = allarme spento.
+try:
+    from config import SALVADANAIO_ALLARME_USCITE_EURO
+except ImportError:
+    SALVADANAIO_ALLARME_USCITE_EURO = 500
+SALVADANAIO_ALLARME_USCITE_SATS = 500_000
+# lo sconto sulla commissione, in punti percentuali (Andrea: 0,1%)
+try:
+    from config import SALVADANAIO_SCONTO_PERCENTO
+except ImportError:
+    SALVADANAIO_SCONTO_PERCENTO = 0.1
+# quanti ritiri al giorno a persona (Andrea, 4 dic: «Okay, va bene» a
+# cinque): le commissioni di rete dei ritiri le paga il portafoglio, e
+# senza un limite versare e ritirare in tondo lo consumerebbe. Contano i
+# ritiri partiti nelle ultime 24 ore; quelli falliti no. 0 = nessun limite.
+try:
+    from config import SALVADANAIO_RITIRI_AL_GIORNO
+except ImportError:
+    SALVADANAIO_RITIRI_AL_GIORNO = 5
+CASSAFORTE_SALVADANAIO = "salvadanaio"
+SALVADANAIO_METODI = ("SEPA Instant", "Satispay", "Revolut", "TWINT")
+# TWINT e' in franchi, gli altri in euro: la valuta la dice il metodo
+SALVADANAIO_METODI_CHF = ("TWINT",)
+SALVADANAIO_NOMI = {"SEPA Instant": "bonifico istantaneo", "Satispay": "Satispay",
+                    "Revolut": "Revolut", "TWINT": "TWINT"}
+SALVADANAIO_PREMIO_MIN, SALVADANAIO_PREMIO_MAX = -5.0, 15.0
+SALVADANAIO_RECAPITO_MAX = 300
+SALVADANAIO_VERSA_MIN_SATS = 1000
+SALVADANAIO_VERSA_SECONDI = 3600          # vita della fattura del versamento
+SALVADANAIO_INVIO_S = 3600                # chi paga ha un'ora per «Ho inviato»
+SALVADANAIO_PROMEMORIA_S = (600, 7200)    # i promemoria a chi vende i sats
+SALVADANAIO_MODERATORI_S = 86400          # poi decidono i moderatori
+# la fattura del deposito: vive abbastanza da coprire l'ora di chi paga,
+# il giorno di chi vende e i moderatori (Mostro qui non c'entra)
+SALVADANAIO_FATTURA_SECONDI = 7 * 86400
+# il margine sul cambio, lo stesso del telefono (VIA_EURO_MARGINE)
+SALVADANAIO_MARGINE = 0.005
+# quanto la cifra in euro del telefono puo' stare SOTTO quella del server
+# (il cambio del telefono e' di qualche minuto fa): oltre, 409
+SALVADANAIO_TOLLERANZA = 0.02
+# gli stati di un acquisto che tengono i sats bloccati
+SALVADANAIO_VIVI = ("attesa", "inviato", "disputa", "confermato")
+_salvadanaio_mani = defaultdict(asyncio.Lock)
+# i ritiri si fermano se il portafoglio non torna coi conti (vedi la quadratura)
+_salvadanaio_freno = {"fermo": False, "avvisato": 0, "uscite": 0}
+# un ritiro senza nome dopo tanto non e' mai partito (vedi il giro)
+SALVADANAIO_RITIRO_ORFANO_S = 600
+
+
+def _salvadanaio_chiave() -> bool:
+    """La chiave del portafoglio c'e' davvero (non vuota, non il
+    segnaposto), sulla cassaforte nodo configurata. Basta questa per far
+    FINIRE quel che e' cominciato (ritiri, acquisti in corso) anche a
+    leva spenta: i sats sono di chi li ha versati."""
+    def vero(v):
+        v = str(v or "").strip()
+        return bool(v) and "INCOLLA" not in v
+    return bool(vero(LNBITS_SALVADANAIO_ADMIN_KEY) and vero(LNBITS_NODO_URL)
+                and str(LNBITS_NODO_URL).startswith("http"))
+
+
+def salvadanaio_attivo() -> bool:
+    """Il salvadanaio ESISTE? Leva accesa e chiave vera."""
+    return bool(SALVADANAIO_ATTIVO and _salvadanaio_chiave())
+
+
+def salvadanaio_per(tg_id) -> bool:
+    """Chi vede il riquadro 🐷 (moderatori soli finche' la leva lo dice)."""
+    if not salvadanaio_attivo():
+        return False
+    return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id)
+
+
+def _tabelle_salvadanaio(con) -> None:
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS salvadanaio_conti("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " tg_id INTEGER UNIQUE NOT NULL,"
+        " premio REAL DEFAULT 0,"
+        " metodi TEXT DEFAULT '[]',"        # i metodi scelti
+        " recapiti TEXT DEFAULT '{}',"      # metodo -> dove mandare gli euro
+        " acceso INTEGER DEFAULT 0,"
+        " creato INTEGER, aggiornato INTEGER)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS salvadanaio_movimenti("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " tg_id INTEGER NOT NULL,"
+        " sats INTEGER NOT NULL,"           # + entra, - esce o si blocca
+        # versamento | blocco | sblocco | ritiro | ritiro_reso — e domani
+        # altri tipi (il registro e' fatto per allargarsi: un tipo nuovo e'
+        # una riga nuova col suo `rif`, il saldo resta la somma)
+        " tipo TEXT NOT NULL,"
+        " rif TEXT UNIQUE NOT NULL,"
+        " nota TEXT DEFAULT '',"
+        " creato INTEGER)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_sd_mov_tg ON "
+                "salvadanaio_movimenti(tg_id)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS salvadanaio_versamenti("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " tg_id INTEGER NOT NULL,"
+        " payment_hash TEXT UNIQUE NOT NULL,"
+        " bolt11 TEXT NOT NULL,"
+        " sats INTEGER NOT NULL,"
+        " stato TEXT DEFAULT 'attesa',"     # attesa | accreditato
+        " creato INTEGER, scade INTEGER)")
+    # le colonne payout_* sono quelle di ogni riga che paga (l'uscita
+    # unica, `paga_venditore` con la sua `riga`)
+    payout = (" payout_stato TEXT DEFAULT '', payout_hash TEXT DEFAULT '',"
+              " payout_verso TEXT DEFAULT '', payout_tentativi INTEGER DEFAULT 0,"
+              " payout_ultimo INTEGER DEFAULT 0, payout_verificato INTEGER DEFAULT 0,"
+              " payout_errore TEXT DEFAULT '')")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS salvadanaio_impegni("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " ordine_id INTEGER UNIQUE NOT NULL,"
+        " venditore_tg INTEGER NOT NULL,"   # chi vende i SATS
+        " compratore_tg INTEGER NOT NULL,"
+        " sats INTEGER NOT NULL,"           # il deposito dell'ordine
+        " commissione INTEGER NOT NULL,"
+        " euro INTEGER NOT NULL, fiat TEXT DEFAULT 'EUR',"
+        " metodo TEXT NOT NULL, recapito TEXT NOT NULL,"
+        # attesa | inviato | disputa | confermato | pagato | liberato
+        " stato TEXT DEFAULT 'attesa',"
+        " creato INTEGER, inviato_il INTEGER DEFAULT 0,"
+        " promemoria INTEGER DEFAULT 0, confermato_il INTEGER DEFAULT 0,"
+        " chiuso_il INTEGER DEFAULT 0, deciso_da INTEGER DEFAULT 0,"
+        + payout)
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS salvadanaio_ritiri("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " tg_id INTEGER NOT NULL,"
+        " sats INTEGER NOT NULL,"
+        " bolt11 TEXT NOT NULL,"
+        " stato TEXT DEFAULT 'in_corso',"   # in_corso | uscito | fallito | incerto
+        " creato INTEGER, chiuso_il INTEGER DEFAULT 0, avvisato INTEGER DEFAULT 0,"
+        + payout)
+
+
+def salvadanaio_saldo(con, tg_id) -> int:
+    """I sats LIBERI di chi vende: la somma delle sue righe."""
+    r = con.execute("SELECT COALESCE(SUM(sats),0) FROM salvadanaio_movimenti "
+                    "WHERE tg_id=?", (int(tg_id),)).fetchone()
+    return int(r[0] or 0)
+
+
+def salvadanaio_bloccati(con, tg_id) -> int:
+    """I sats impegnati in acquisti in corso (gia' fuori dal saldo)."""
+    r = con.execute(
+        "SELECT COALESCE(SUM(sats+commissione),0) FROM salvadanaio_impegni "
+        "WHERE venditore_tg=? AND stato IN (?,?,?,?)",
+        (int(tg_id),) + SALVADANAIO_VIVI).fetchone()
+    return int(r[0] or 0)
+
+
+def _salvadanaio_in_arrivo(con, tg_id=None, adesso=None) -> int:
+    """I versamenti con la fattura ancora viva (contano nel tetto)."""
+    adesso = int(adesso or time.time())
+    q = ("SELECT COALESCE(SUM(sats),0) FROM salvadanaio_versamenti WHERE "
+         "stato='attesa' AND scade>?")
+    args = [adesso]
+    if tg_id is not None:
+        q += " AND tg_id=?"
+        args.append(int(tg_id))
+    return int(con.execute(q, args).fetchone()[0] or 0)
+
+
+def _salvadanaio_tutti(con) -> int:
+    """Quanto devono tutti i salvadanai insieme: saldi + bloccati."""
+    s = con.execute("SELECT COALESCE(SUM(sats),0) FROM salvadanaio_movimenti").fetchone()[0]
+    b = con.execute("SELECT COALESCE(SUM(sats+commissione),0) FROM "
+                    "salvadanaio_impegni WHERE stato IN (?,?,?,?)",
+                    SALVADANAIO_VIVI).fetchone()[0]
+    return int(s or 0) + int(b or 0)
+
+
+def salvadanaio_euro_in_sats(euro, eur_btc: float) -> int:
+    """PURA: euro -> sats col cambio `eur_btc`; 0 = cambio ignoto."""
+    try:
+        e, c = float(euro), float(eur_btc)
+    except (TypeError, ValueError):
+        return 0
+    if e <= 0 or c <= 0:
+        return 0
+    return int(e * 100_000_000 / c)
+
+
+def salvadanaio_commissione(sats: int, fee) -> int:
+    """PURA: la commissione di un acquisto dal salvadanaio, in sats. La
+    commissione del coordinatore P2P (`fee`, frazione: le due meta')
+    meno SALVADANAIO_SCONTO_PERCENTO punti, arrotondata in su."""
+    try:
+        f = max(0.0, float(fee or 0) - float(SALVADANAIO_SCONTO_PERCENTO) / 100)
+        s = int(sats)
+    except (TypeError, ValueError):
+        return 0
+    if s <= 0:
+        return 0
+    return int(math.ceil(s * f - 1e-9))
+
+
+def salvadanaio_euro(sats: int, fee, premio, eur_btc: float) -> int:
+    """PURA: gli euro (interi) che chi compra manda per un deposito di
+    `sats`: lo STESSO conto del telefono (`viaEuroScelta`), cioe' quel che
+    pagherebbe a uno scambio P2P con lo stesso premio — la meta' della
+    commissione di chi compra, il margine sul cambio, il premio di chi
+    vende. 0 = non si sa (cambio o commissione ignoti)."""
+    try:
+        s, f, p, c = int(sats), float(fee), float(premio or 0), float(eur_btc)
+    except (TypeError, ValueError):
+        return 0
+    if s <= 0 or c <= 0 or not (0 <= f < 2):
+        return 0
+    quota = 1 - p / 100
+    if quota <= 0:
+        return 0
+    lordo = math.ceil(s / (1 - f / 2)) + 1
+    return int(math.ceil(lordo * (c / 100_000_000) * (1 + SALVADANAIO_MARGINE) / quota - 1e-9))
+
+
+def salvadanaio_sats_max(saldo: int, fee) -> int:
+    """PURA: il deposito piu' grande che un saldo copre, commissione compresa."""
+    try:
+        saldo = int(saldo)
+        f = max(0.0, float(fee or 0) - float(SALVADANAIO_SCONTO_PERCENTO) / 100)
+    except (TypeError, ValueError):
+        return 0
+    if saldo <= 0:
+        return 0
+    n = int(saldo / (1 + f))
+    while n > 0 and n + salvadanaio_commissione(n, fee) > saldo:
+        n -= 1
+    return max(0, n)
+
+
+def _conto_salvadanaio(con, tg_id=None, conto_id=None):
+    if conto_id is not None:
+        r = con.execute("SELECT * FROM salvadanaio_conti WHERE id=?",
+                        (int(conto_id),)).fetchone()
+    else:
+        r = con.execute("SELECT * FROM salvadanaio_conti WHERE tg_id=?",
+                        (int(tg_id),)).fetchone()
+    if not r:
+        return None
+    d = dict(r)
+    try:
+        d["metodi"] = [m for m in json.loads(d.get("metodi") or "[]")
+                       if m in SALVADANAIO_METODI]
+    except (TypeError, ValueError):
+        d["metodi"] = []
+    try:
+        rec = json.loads(d.get("recapiti") or "{}")
+        d["recapiti"] = {k: str(v) for k, v in rec.items()
+                         if k in SALVADANAIO_METODI} if isinstance(rec, dict) else {}
+    except (TypeError, ValueError):
+        d["recapiti"] = {}
+    # i metodi buoni: scelti E con un recapito
+    d["pronti"] = [m for m in d["metodi"] if d["recapiti"].get(m, "").strip()]
+    return d
+
+
+def salvadanaio_impostazioni_valide(d: dict) -> tuple:
+    """PURA: (premio, metodi, recapiti, acceso) puliti, o alza ValueError
+    con la frase per chi li ha scritti."""
+    try:
+        premio = round(float(d.get("premio") or 0), 2)
+    except (TypeError, ValueError):
+        raise ValueError("Premio non valido")
+    if not (SALVADANAIO_PREMIO_MIN <= premio <= SALVADANAIO_PREMIO_MAX):
+        raise ValueError(f"Il premio va da {SALVADANAIO_PREMIO_MIN:g}% "
+                         f"a {SALVADANAIO_PREMIO_MAX:g}%")
+    metodi = d.get("metodi") or []
+    if not isinstance(metodi, list) or any(m not in SALVADANAIO_METODI for m in metodi):
+        raise ValueError("Metodo non ammesso")
+    metodi = [m for m in SALVADANAIO_METODI if m in metodi]
+    rec_in = d.get("recapiti") or {}
+    if not isinstance(rec_in, dict):
+        raise ValueError("Dati non validi")
+    recapiti = {}
+    for m in metodi:
+        t = str(rec_in.get(m) or "").strip()
+        if len(t) > SALVADANAIO_RECAPITO_MAX:
+            raise ValueError("Dati troppo lunghi")
+        if t:
+            recapiti[m] = t
+    acceso = bool(d.get("acceso"))
+    if acceso and not recapiti:
+        raise ValueError("Scegli almeno un metodo e scrivi dove ricevi gli euro")
+    return premio, metodi, recapiti, acceso
+
+
+def _salvadanaio_movimento(con, tg_id, sats: int, tipo: str, rif: str) -> bool:
+    """Scrive una riga del registro. Falso se il `rif` c'era gia' (la
+    stessa cosa non si conta due volte). Non committa."""
+    try:
+        con.execute("INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif, "
+                    "creato) VALUES(?,?,?,?,?)",
+                    (int(tg_id), int(sats), tipo, rif, int(time.time())))
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+
+@app.get("/api/salvadanaio")
+async def salvadanaio_stato(x_tg_init_data: str = Header(""),
+                            barattolo_sessione: str = Cookie("")):
+    """Il riquadro 🐷 del Profilo: saldo, bloccati, tetto, impostazioni e
+    gli acquisti che aspettano la conferma di chi vende."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    uid = int(user["id"])
+    per_me = salvadanaio_per(uid)
+    if not per_me and not _salvadanaio_chiave():
+        return {"attivo": False}
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        # a leva spenta (o fuori dai moderatori) il riquadro resta a chi
+        # ha ancora dei sats dentro: sono suoi, e li deve poter ritirare
+        if not per_me and not (salvadanaio_saldo(con, uid)
+                               or salvadanaio_bloccati(con, uid)):
+            return {"attivo": False}
+        c = _conto_salvadanaio(con, uid) or {}
+        attese = [dict(r) for r in con.execute(
+            "SELECT id, ordine_id, euro, fiat, metodo, stato, inviato_il "
+            "FROM salvadanaio_impegni WHERE venditore_tg=? AND stato IN "
+            "('attesa','inviato','disputa') ORDER BY id DESC LIMIT 20", (uid,))]
+        versamenti = [dict(r) for r in con.execute(
+            "SELECT payment_hash, bolt11, sats, scade FROM salvadanaio_versamenti "
+            "WHERE tg_id=? AND stato='attesa' AND scade>? ORDER BY id DESC LIMIT 3",
+            (uid, int(time.time())))]
+        saldo = salvadanaio_saldo(con, uid)
+        bloccati = salvadanaio_bloccati(con, uid)
+    finally:
+        con.close()
+    cambio = cambio_noto_ora()
+    return {"attivo": True, "solo_ritiro": not per_me,
+            "saldo": saldo, "bloccati": bloccati,
+            "tetto_euro": SALVADANAIO_TETTO_EURO,
+            "tetto_sats": salvadanaio_euro_in_sats(SALVADANAIO_TETTO_EURO, cambio),
+            "versa_min": SALVADANAIO_VERSA_MIN_SATS,
+            "sconto": SALVADANAIO_SCONTO_PERCENTO,
+            "premio": float(c.get("premio") or 0), "metodi": c.get("metodi") or [],
+            "recapiti": c.get("recapiti") or {}, "acceso": bool(c.get("acceso")),
+            "metodi_ammessi": list(SALVADANAIO_METODI),
+            "premio_min": SALVADANAIO_PREMIO_MIN, "premio_max": SALVADANAIO_PREMIO_MAX,
+            "attese": attese, "versamenti": versamenti,
+            "ritiri_fermi": bool(_salvadanaio_freno["fermo"])}
+
+
+@app.post("/api/salvadanaio/impostazioni")
+async def salvadanaio_imposta(req: Request, x_tg_init_data: str = Header(""),
+                              barattolo_sessione: str = Cookie("")):
+    """Premio, metodi, dove ricevere gli euro, acceso/spento."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not salvadanaio_per(user["id"]):
+        raise HTTPException(404, "Non trovato")
+    d = await leggi_json(req)
+    try:
+        premio, metodi, recapiti, acceso = salvadanaio_impostazioni_valide(d)
+    except ValueError as e:
+        raise HTTPException(400, str(e))
+    adesso = int(time.time())
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        con.execute(
+            "INSERT INTO salvadanaio_conti(tg_id, premio, metodi, recapiti, acceso, "
+            "creato, aggiornato) VALUES(?,?,?,?,?,?,?) ON CONFLICT(tg_id) DO UPDATE "
+            "SET premio=excluded.premio, metodi=excluded.metodi, "
+            "recapiti=excluded.recapiti, acceso=excluded.acceso, "
+            "aggiornato=excluded.aggiornato",
+            (int(user["id"]), premio, json.dumps(metodi),
+             json.dumps(recapiti, ensure_ascii=False), int(acceso), adesso, adesso))
+        con.commit()
+    finally:
+        con.close()
+    return {"ok": True, "premio": premio, "metodi": metodi, "recapiti": recapiti,
+            "acceso": acceso}
+
+
+@app.post("/api/salvadanaio/versa")
+async def salvadanaio_versa(req: Request, x_tg_init_data: str = Header(""),
+                            barattolo_sessione: str = Cookie("")):
+    """La fattura per versare `{sats}`. Il tetto a persona si conta
+    QUI, coi versamenti ancora in arrivo; senza cambio non si versa
+    (fail-closed: il tetto e' in euro)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not salvadanaio_per(user["id"]):
+        raise HTTPException(404, "Non trovato")
+    d = await leggi_json(req)
+    sats = d.get("sats")
+    if isinstance(sats, bool) or not isinstance(sats, int) or sats < SALVADANAIO_VERSA_MIN_SATS:
+        raise HTTPException(400, f"Si versano almeno {_fmt_sats(SALVADANAIO_VERSA_MIN_SATS)} sats")
+    cambio = cambio_noto_ora()
+    tetto = salvadanaio_euro_in_sats(SALVADANAIO_TETTO_EURO, cambio)
+    if tetto <= 0:
+        raise HTTPException(503, "Il cambio non è disponibile: riprova fra poco")
+    uid = int(user["id"])
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        mio = (salvadanaio_saldo(con, uid) + salvadanaio_bloccati(con, uid)
+               + _salvadanaio_in_arrivo(con, uid))
+    finally:
+        con.close()
+    if mio + sats > tetto:
+        resta = max(0, tetto - mio)
+        raise HTTPException(409, f"Il salvadanaio tiene al massimo "
+                                 f"{SALVADANAIO_TETTO_EURO} €: puoi versare ancora "
+                                 f"{_fmt_sats(resta)} sats")
+    inv = await crea_invoice_escrow(sats, "Barattolo salvadanaio",
+                                    expiry=SALVADANAIO_VERSA_SECONDI,
+                                    cassaforte=CASSAFORTE_SALVADANAIO)
+    adesso = int(time.time())
+    con = db()
+    try:
+        # il tetto si rilegge QUI, nel tratto senza await che scrive la
+        # riga: due richieste insieme non lo passano tutt'e due. La
+        # fattura rifiutata non la vede nessuno, e muore da sola.
+        if (salvadanaio_saldo(con, uid) + salvadanaio_bloccati(con, uid)
+                + _salvadanaio_in_arrivo(con, uid) + sats > tetto):
+            raise HTTPException(409, "Hai già un versamento in corso: "
+                                     "pagalo, o aspetta che scada")
+        con.execute("INSERT INTO salvadanaio_versamenti(tg_id, payment_hash, bolt11, "
+                    "sats, stato, creato, scade) VALUES(?,?,?,?,'attesa',?,?)",
+                    (uid, inv["payment_hash"], inv["payment_request"], sats,
+                     adesso, adesso + SALVADANAIO_VERSA_SECONDI))
+        con.commit()
+    finally:
+        con.close()
+    return {"payment_request": inv["payment_request"],
+            "payment_hash": inv["payment_hash"], "sats": sats}
+
+
+def _accredita_versamento(payment_hash: str) -> bool:
+    """La fattura e' pagata (l'ha detto LNbits al chiamante): il saldo
+    sale, UNA volta sola (il `rif` e' l'hash). Vero se ha accreditato
+    adesso. Senza await: e' un tratto solo."""
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        v = con.execute("SELECT * FROM salvadanaio_versamenti WHERE payment_hash=?",
+                        (payment_hash,)).fetchone()
+        if not v:
+            return False
+        fatto = _salvadanaio_movimento(con, v["tg_id"], int(v["sats"]),
+                                       "versamento", "v:" + payment_hash)
+        con.execute("UPDATE salvadanaio_versamenti SET stato='accreditato' "
+                    "WHERE payment_hash=?", (payment_hash,))
+        con.commit()
+        return fatto
+    finally:
+        con.close()
+
+
+@app.get("/api/salvadanaio/versa/{payment_hash}")
+async def salvadanaio_versa_controlla(payment_hash: str, x_tg_init_data: str = Header(""),
+                                      barattolo_sessione: str = Cookie("")):
+    """Il telefono chiede «e' arrivato?»: se LNbits dice pagata, accredita."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not salvadanaio_attivo() or not FORMA_HASH_PAGAMENTO.match(payment_hash or ""):
+        raise HTTPException(404, "Non trovato")
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        v = con.execute("SELECT stato FROM salvadanaio_versamenti WHERE "
+                        "payment_hash=? AND tg_id=?",
+                        (payment_hash, int(user["id"]))).fetchone()
+    finally:
+        con.close()
+    if not v:
+        raise HTTPException(404, "Non trovato")
+    if v["stato"] == "attesa" and await invoice_pagata(payment_hash, CASSAFORTE_SALVADANAIO):
+        _accredita_versamento(payment_hash)
+        return {"stato": "accreditato"}
+    return {"stato": v["stato"]}
+
+
+async def _paga_ritiro(rid: int) -> str:
+    """Il ritiro passa dall'UNICA uscita, con la sua riga e la sua mano.
+    PAGATO: uscito. NON_PAGATO e NON_CHIESTO: niente e' partito, il saldo
+    torna (riga `rr:`). INCERTO: si ferma, i sats restano scalati, e lo
+    risolve il giro (`_salvadanaio_ritiri_incerti`) chiedendo a LNbits;
+    mai un secondo tentativo alla cieca."""
+    async with _salvadanaio_mani[("ritiro", rid)]:
+        return await _paga_ritiro_in_mano(rid)
+
+
+async def _paga_ritiro_in_mano(rid: int) -> str:
+    con = db()
+    r = con.execute("SELECT * FROM salvadanaio_ritiri WHERE id=?", (rid,)).fetchone()
+    con.close()
+    if not r or r["stato"] != "in_corso":
+        return r["stato"] if r else "ignoto"
+    taccuino = {"etichetta": f"Ritiro dal salvadanaio #{rid}"}
+    try:
+        esito = await paga_venditore(
+            r["bolt11"], int(r["sats"]), taccuino,
+            cassaforte=CASSAFORTE_SALVADANAIO, riga=("salvadanaio_ritiri", rid, "salvadanaio"))
+    except LnbitsMuto as e:
+        print(f"🔁 ritiro dal salvadanaio #{rid}: {e}", flush=True)
+        esito = NON_CHIESTO
+    adesso = int(time.time())
+    con = db()
+    try:
+        _timbra_pagamento(con, "salvadanaio_ritiri", rid, taccuino)
+        if esito == PAGATO:
+            con.execute("UPDATE salvadanaio_ritiri SET payout_stato='uscito', "
+                        "stato='uscito', chiuso_il=? WHERE id=?", (adesso, rid))
+            stato = "uscito"
+        elif esito == NON_CHIESTO or esito == NON_PAGATO:
+            _salvadanaio_rendi_ritiro(con, r, adesso)
+            stato = "fallito"
+        elif esito == INCERTO:
+            con.execute("UPDATE salvadanaio_ritiri SET stato='incerto' WHERE id=?",
+                        (rid,))
+            stato = "incerto"
+        else:
+            stato = "in_corso"
+        con.commit()
+    finally:
+        con.close()
+    return stato
+
+
+def salvadanaio_ritiri_finiti(con, tg_id, adesso=None) -> bool:
+    """I ritiri di oggi sono finiti? Contano quelli partiti nelle ultime
+    24 ore (usciti, o ancora per strada): uno fallito non ha consumato
+    niente, e non conta."""
+    tetto = int(SALVADANAIO_RITIRI_AL_GIORNO or 0)
+    if tetto <= 0:
+        return False
+    n = con.execute(
+        "SELECT COUNT(*) FROM salvadanaio_ritiri WHERE tg_id=? AND creato>? "
+        "AND stato IN ('in_corso','uscito','incerto')",
+        (int(tg_id), int(adesso or time.time()) - 86400)).fetchone()[0]
+    return int(n or 0) >= tetto
+
+
+@app.post("/api/salvadanaio/ritira")
+async def salvadanaio_ritira(req: Request, x_tg_init_data: str = Header(""),
+                             barattolo_sessione: str = Cookie("")):
+    """Ritira verso una fattura (`{invoice}`) o verso il proprio indirizzo
+    Lightning (`{sats, indirizzo: true}`). Solo la parte LIBERA: i sats
+    bloccati sono gia' fuori dal saldo. Il saldo scende PRIMA di pagare,
+    nello stesso tratto senza await in cui si controlla."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    uid = int(user["id"])
+    # ritirare si puo' anche a leva spenta o fuori dai moderatori: i sats
+    # sono di chi li ha versati. Serve solo la chiave che paga.
+    if not _salvadanaio_chiave():
+        raise HTTPException(404, "Non trovato")
+    if _salvadanaio_freno["fermo"]:
+        raise HTTPException(503, "I ritiri sono fermi per un controllo: riprova più tardi")
+    d = await leggi_json(req)
+    invoice = str(d.get("invoice") or "").strip()
+    if d.get("indirizzo"):
+        sats = d.get("sats")
+        if isinstance(sats, bool) or not isinstance(sats, int) or sats <= 0:
+            raise HTTPException(400, "Importo non valido")
+        con = db()
+        u = con.execute("SELECT COALESCE(ln_address,'') FROM utenti WHERE tg_id=?",
+                        (uid,)).fetchone()
+        con.close()
+        ln = (u[0] if u else "").strip()
+        if not ln:
+            raise HTTPException(400, "Non hai un indirizzo Lightning nel profilo")
+        invoice = await invoice_da_ln_address(ln, sats) or ""
+        if not invoice:
+            raise HTTPException(502, "Il tuo wallet non ha risposto: riprova")
+    if not invoice:
+        raise HTTPException(400, "Incolla una fattura Lightning")
+    dec = await decodifica_invoice(invoice, CASSAFORTE_SALVADANAIO)
+    sats = await importo_invoice(invoice, dec) if dec else None
+    if not sats or sats <= 0:
+        raise HTTPException(400, "Fattura non valida: serve una fattura con l'importo")
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        # IL TRATTO SENZA AWAIT: saldo, riga del ritiro, riga che scala
+        if salvadanaio_saldo(con, uid) < sats:
+            raise HTTPException(409, "Non hai abbastanza sats liberi nel salvadanaio")
+        if salvadanaio_ritiri_finiti(con, uid):
+            raise HTTPException(429, f"Hai già fatto {SALVADANAIO_RITIRI_AL_GIORNO} "
+                                     "ritiri nelle ultime 24 ore: riprova domani")
+        con.execute("INSERT INTO salvadanaio_ritiri(tg_id, sats, bolt11, stato, creato) "
+                    "VALUES(?,?,?,'in_corso',?)", (uid, sats, invoice, int(time.time())))
+        rid = con.execute("SELECT last_insert_rowid()").fetchone()[0]
+        _salvadanaio_movimento(con, uid, -sats, "ritiro", f"r:{rid}")
+        con.commit()
+    finally:
+        con.close()
+    stato = await _paga_ritiro(rid)
+    return {"stato": stato, "sats": sats}
+
+
+def salvadanaio_offerte(con, tg_id, fee) -> list:
+    """Le offerte del salvadanaio per $₿aratto, vestite come gli ordini del
+    libro (`viaEuroScelta`): id 'sd<conto>', la valuta, i metodi pronti, il
+    premio, e `sats_max` (il deposito piu' grande che il saldo copre).
+    Mai il proprio, mai chi e' spento o vuoto."""
+    _tabelle_salvadanaio(con)
+    fuori = []
+    for r in con.execute("SELECT id, tg_id FROM salvadanaio_conti WHERE acceso=1 "
+                         "AND tg_id<>?", (int(tg_id or 0),)).fetchall():
+        c = _conto_salvadanaio(con, conto_id=r["id"])
+        if not c or not c["pronti"]:
+            continue
+        smax = salvadanaio_sats_max(salvadanaio_saldo(con, c["tg_id"]), fee)
+        if smax <= 0:
+            continue
+        # una riga per valuta: TWINT e' in franchi, il resto in euro
+        for fiat, coda in (("EUR", ""), ("CHF", "f")):
+            metodi = [m for m in c["pronti"]
+                      if (m in SALVADANAIO_METODI_CHF) == (fiat == "CHF")]
+            if not metodi:
+                continue
+            fuori.append({"id": f"sd{c['id']}{coda}", "conto": int(c["id"]),
+                          "fiat": fiat, "metodi": metodi,
+                          "premio": float(c["premio"] or 0), "sats_max": smax,
+                          "creato": int(c.get("aggiornato") or 0),
+                          "minuti": SALVADANAIO_INVIO_S // 60})
+    return fuori
+
+
+@app.get("/api/salvadanaio/offerte")
+async def salvadanaio_offerte_rotta(x_tg_init_data: str = Header(""),
+                                    barattolo_sessione: str = Cookie("")):
+    """Solo a chi vede «Non hai sats?». Gli id Telegram non escono."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not salvadanaio_attivo() or not via_euro_ammesso(user["id"]):
+        return {"offerte": []}
+    fee = _fee_p2p_ora()
+    if fee <= 0:
+        return {"offerte": []}
+    con = db()
+    try:
+        # `fee`: la commissione con cui il server rifara' il conto degli
+        # euro (il telefono usa la sua, e se non l'ha ancora questa)
+        return {"offerte": salvadanaio_offerte(con, user["id"], fee),
+                "fee": fee, "sconto": SALVADANAIO_SCONTO_PERCENTO}
+    finally:
+        con.close()
+
+
+def salvadanaio_fiat(metodo: str) -> str:
+    """PURA: la valuta di un metodo (TWINT in franchi, il resto in euro)."""
+    return "CHF" if metodo in SALVADANAIO_METODI_CHF else "EUR"
+
+
+def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
+                        metodo: str, fee, cambi) -> dict:
+    """La parte di `compra` che si fa PRIMA della fattura (niente scrive):
+    il conto c'e', e' acceso, non e' il proprio, il metodo e' pronto, la
+    cifra in euro del telefono sta nella misura del server, il saldo
+    copre deposito + commissione. `cambi(valuta)` da' il cambio di adesso
+    ('eur' o 'chf'). Alza HTTPException col motivo."""
+    # NIENTE DDL ne' DML qui: siamo nel `compra`, prima del suo tratto
+    # atomico (le tabelle nascono all'avvio, `avvia_salvadanaio`)
+    try:
+        c = (_conto_salvadanaio(con, conto_id=conto_id)
+             if isinstance(conto_id, int) and not isinstance(conto_id, bool) else None)
+    except sqlite3.OperationalError:
+        c = None
+    if not c or not c["acceso"] or int(c["tg_id"]) == int(compratore):
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    if metodo not in c["pronti"]:
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    fiat = salvadanaio_fiat(metodo)
+    cambio = float(cambi(fiat.lower()) or 0)
+    if fee <= 0 or cambio <= 0:
+        raise HTTPException(503, "Il cambio non è disponibile: riprova fra poco")
+    giusti = salvadanaio_euro(deposito, fee, c["premio"], cambio)
+    if (isinstance(euro, bool) or not isinstance(euro, int) or giusti <= 0
+            or euro < giusti * (1 - SALVADANAIO_TOLLERANZA)
+            or euro > giusti * 1.10 + 1):
+        raise HTTPException(409, "Il prezzo è cambiato: riprova")
+    commissione = salvadanaio_commissione(deposito, fee)
+    if salvadanaio_saldo(con, c["tg_id"]) < deposito + commissione:
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    return {"conto": c, "venditore": int(c["tg_id"]), "sats": int(deposito),
+            "commissione": commissione, "euro": int(euro), "metodo": metodo,
+            "recapito": c["recapiti"][metodo], "fiat": fiat}
+
+
+def salvadanaio_blocca(con, p: dict, ordine_id: int, compratore: int) -> bool:
+    """Dentro il tratto SENZA await di `compra`, sulla stessa connessione:
+    il saldo si rilegge e i sats si bloccano (riga negativa) nello stesso
+    colpo in cui nasce l'impegno. Falso = il saldo nel frattempo non basta
+    piu' (un altro acquisto, un ritiro): chi chiama annulla. Non committa."""
+    tot = int(p["sats"]) + int(p["commissione"])
+    if salvadanaio_saldo(con, p["venditore"]) < tot:
+        return False
+    con.execute(
+        "INSERT INTO salvadanaio_impegni(ordine_id, venditore_tg, compratore_tg, "
+        "sats, commissione, euro, fiat, metodo, recapito, stato, creato) "
+        "VALUES(?,?,?,?,?,?,?,?,?,'attesa',?)",
+        (int(ordine_id), p["venditore"], int(compratore), int(p["sats"]),
+         int(p["commissione"]), int(p["euro"]), p["fiat"], p["metodo"],
+         p["recapito"], int(time.time())))
+    return _salvadanaio_movimento(con, p["venditore"], -tot, "blocco",
+                                  f"b:{int(ordine_id)}")
+
+
+def _salvadanaio_libera(con, imp, adesso=None, solo_attesa: bool = False) -> bool:
+    """I sats tornano liberi (riga `s:`) e l'impegno si chiude. Una volta
+    sola: il CAS sullo stato e il `rif` UNIQUE. Non committa.
+    `solo_attesa`: solo se chi compra NON ha ancora detto «Ho inviato gli
+    euro» (l'annullo di chi compra, l'ordine rifatto): dopo, gli euro
+    possono essere per strada e decide una persona.
+    MAI CON UN PAGAMENTO PER STRADA: se la mano sul passaggio al deposito
+    e' presa ('in_volo', 'incerto', 'uscito') i sats possono essere gia'
+    usciti, e renderli al saldo li conterebbe due volte."""
+    stati = "('attesa')" if solo_attesa else "('attesa','inviato','disputa')"
+    cur = con.execute("UPDATE salvadanaio_impegni SET stato='liberato', chiuso_il=? "
+                      f"WHERE id=? AND stato IN {stati} "
+                      "AND COALESCE(payout_stato,'') IN ('','da_riprovare')",
+                      (int(adesso or time.time()), int(imp["id"])))
+    if not cur.rowcount:
+        return False
+    _salvadanaio_movimento(con, imp["venditore_tg"],
+                           int(imp["sats"]) + int(imp["commissione"]),
+                           "sblocco", f"s:{int(imp['ordine_id'])}")
+    return True
+
+
+def salvadanaio_dell_ordine(con, ordine_id: int):
+    try:
+        return con.execute("SELECT * FROM salvadanaio_impegni WHERE ordine_id=?",
+                           (int(ordine_id),)).fetchone()
+    except sqlite3.OperationalError:
+        return None
+
+
+# le due frasi a chi compra quando gli euro sono gia' per strada
+SALVADANAIO_GIA_IN_CORSO = ("Hai già un pagamento in euro in corso per questo "
+                            "oggetto: lo trovi nei tuoi Ordini")
+SALVADANAIO_NON_SI_ANNULLA = ("Hai già detto di aver inviato gli euro: "
+                              "l'ordine non si annulla più da qui. Se "
+                              "qualcosa non va, scrivici da Assistenza")
+
+
+def salvadanaio_libera_ordine(con, ordine_id: int) -> bool:
+    """L'ordine e' stato annullato da chi compra (o rifatto) PRIMA di «Ho
+    inviato gli euro»: i sats bloccati tornano liberi subito, senza
+    aspettare il giro. Non committa; senza tabelle non fa niente."""
+    imp = salvadanaio_dell_ordine(con, ordine_id)
+    return bool(imp and _salvadanaio_libera(con, imp, solo_attesa=True))
+
+
+def salvadanaio_premio(con, conto_id):
+    """Il premio (in %) di un conto acceso, per lo sconto Sbaratto di
+    `compra`; None = il conto non c'e' (sola lettura, fail-closed)."""
+    try:
+        c = (_conto_salvadanaio(con, conto_id=conto_id)
+             if isinstance(conto_id, int) and not isinstance(conto_id, bool) else None)
+    except sqlite3.OperationalError:
+        c = None
+    return float(c["premio"] or 0) if c and c["acceso"] else None
+
+
+def salvadanaio_ferma_annullo(con, ordine_id: int) -> bool:
+    """Chi paga ha gia' detto «Ho inviato gli euro»: l'ordine non si
+    annulla piu' da solo (gli euro sono per strada)."""
+    imp = salvadanaio_dell_ordine(con, ordine_id)
+    return bool(imp and imp["stato"] in ("inviato", "disputa", "confermato"))
+
+
+def salvadanaio_di_ordini(con, righe, tg_id) -> None:
+    """Sulle righe di chi COMPRA: `salvadanaio` = il pagamento in euro
+    dal salvadanaio (cifra, metodo, dove mandarli, a che punto). Chi
+    vende l'oggetto non lo riceve. Fail-open."""
+    for r in righe:
+        try:
+            if r.get("compratore_id") != tg_id:
+                continue
+            imp = salvadanaio_dell_ordine(con, r["id"])
+        except (sqlite3.OperationalError, KeyError):
+            continue
+        if not imp:
+            continue
+        vivo = imp["stato"] in ("attesa", "inviato", "disputa")
+        r["salvadanaio"] = {
+            "id": int(imp["id"]), "euro": int(imp["euro"]), "fiat": imp["fiat"],
+            "metodo": imp["metodo"], "stato": imp["stato"],
+            "recapito": imp["recapito"] if vivo else "",
+            "entro": int(imp["creato"] or 0) + SALVADANAIO_INVIO_S
+                     if imp["stato"] == "attesa" else 0}
+
+
+def salvadanaio_testo_arrivo(euro: int, metodo: str, fiat: str = "EUR") -> str:
+    """PURA: il messaggio a chi vende i sats (testo approvato da Andrea,
+    4 dic 2026)."""
+    soldi = f"{int(euro)} CHF" if fiat == "CHF" else f"{int(euro)} €"
+    parola = "i franchi" if fiat == "CHF" else "gli euro"
+    return (f"💶 Ti arrivano {soldi} con {SALVADANAIO_NOMI.get(metodo, metodo)} "
+            f"da chi compra con $₿aratto. Quando li vedi sul conto, tocca "
+            f"«Ho ricevuto {parola}».")
+
+
+def _tastiera_salvadanaio(imp_id: int, fiat: str = "EUR") -> dict:
+    parola = "i franchi" if fiat == "CHF" else "gli euro"
+    return {"inline_keyboard": [[
+        {"text": f"Ho ricevuto {parola}", "callback_data": f"sd:ok:{int(imp_id)}"},
+        {"text": "Non li vedo", "callback_data": f"sd:no:{int(imp_id)}"}]]}
+
+
+async def _avvisa_arrivo_salvadanaio(imp_id: int) -> None:
+    con = db()
+    imp = con.execute("SELECT * FROM salvadanaio_impegni WHERE id=?", (imp_id,)).fetchone()
+    con.close()
+    if not imp:
+        return
+    await bot_api("sendMessage", {
+        "chat_id": int(imp["venditore_tg"]),
+        "text": salvadanaio_testo_arrivo(imp["euro"], imp["metodo"], imp["fiat"]),
+        "reply_markup": _tastiera_salvadanaio(imp_id, imp["fiat"])})
+
+
+@app.post("/api/salvadanaio/inviato/{ordine_id}")
+async def salvadanaio_inviato(ordine_id: int, x_tg_init_data: str = Header(""),
+                              barattolo_sessione: str = Cookie("")):
+    """«Ho inviato gli euro» di chi compra: l'impegno passa a 'inviato' e
+    chi vende i sats riceve il messaggio coi due tasti."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        imp = salvadanaio_dell_ordine(con, ordine_id)
+        if not imp or int(imp["compratore_tg"]) != int(user["id"]):
+            raise HTTPException(404, "Non trovato")
+        if imp["stato"] != "attesa":
+            return {"ok": True, "stato": imp["stato"]}
+        cur = con.execute("UPDATE salvadanaio_impegni SET stato='inviato', inviato_il=? "
+                          "WHERE id=? AND stato='attesa'", (int(time.time()), imp["id"]))
+        con.commit()
+    finally:
+        con.close()
+    if cur.rowcount:
+        await _avvisa_arrivo_salvadanaio(int(imp["id"]))
+    return {"ok": True, "stato": "inviato"}
+
+
+async def _salvadanaio_paga(imp_id: int) -> bool:
+    """Gli euro sono arrivati (lo dice chi vende, o un moderatore): i sats
+    passano dal salvadanaio al deposito dell'ordine, dall'UNICA uscita,
+    con la riga dell'impegno e la sua mano (la SESTA funzione d'uscita).
+    Prima di pagare si guarda se il deposito risulta gia' pagato: da NOI
+    (un giro di prima che non ha fatto in tempo a scriverlo: la riga porta
+    il suo hash) va bene; da QUALCUN ALTRO (chi compra ha pagato anche la
+    fattura dal wallet) no — i sats bloccati non sono usciti, e decide una
+    persona. Vero = deposito pagato dal salvadanaio e ordine incassato."""
+    async with _salvadanaio_mani[imp_id]:
+        con = db()
+        imp = con.execute("SELECT * FROM salvadanaio_impegni WHERE id=?",
+                          (imp_id,)).fetchone()
+        o = con.execute("SELECT * FROM ordini WHERE id=?",
+                        (imp["ordine_id"],)).fetchone() if imp else None
+        con.close()
+        if not imp or not o or imp["stato"] not in ("confermato", "pagato"):
+            return False
+        if imp["stato"] == "pagato":
+            return True
+        perche = ""
+        pagato = await invoice_pagata(o["payment_hash"], o["cassaforte"])
+        if pagato:
+            if not (imp["payout_stato"] in ("uscito", "in_volo")
+                    and (imp["payout_hash"] or "") == (o["payment_hash"] or "")):
+                perche = ("il deposito risulta già pagato, ma non dal "
+                          "salvadanaio: i sats bloccati non sono usciti.")
+        elif o["stato"] != "creato":
+            # gli euro sono arrivati ma l'ordine non aspetta piu' il
+            # pagamento (scaduto, annullato): niente si paga
+            perche = ("chi vende i sats ha confermato gli euro, ma l'ordine "
+                      "non aspetta più il pagamento.")
+        else:
+            taccuino = {"etichetta": f"Salvadanaio per l'ordine #{o['id']}"}
+            try:
+                esito = await paga_venditore(
+                    o["invoice"], int(imp["sats"]), taccuino,
+                    cassaforte=CASSAFORTE_SALVADANAIO,
+                    riga=("salvadanaio_impegni", imp_id, "salvadanaio"))
+            except LnbitsMuto as e:
+                print(f"🔁 salvadanaio dell'ordine #{o['id']}: {e}", flush=True)
+                esito = NON_CHIESTO
+            con = db()
+            try:
+                _timbra_pagamento(con, "salvadanaio_impegni", imp_id, taccuino)
+                if esito == PAGATO:
+                    con.execute("UPDATE salvadanaio_impegni SET "
+                                "payout_stato='uscito', payout_ultimo=? "
+                                "WHERE id=?", (int(time.time()), imp_id))
+                elif esito == NON_CHIESTO or esito == NON_PAGATO:
+                    con.execute("UPDATE salvadanaio_impegni SET payout_stato="
+                                "'da_riprovare' WHERE id=? AND payout_stato='in_volo'",
+                                (imp_id,))
+                elif esito == INCERTO:
+                    print(f"🧊 salvadanaio dell'ordine #{o['id']}: esito incerto, "
+                          f"la riga resta in volo", flush=True)
+                con.commit()
+            finally:
+                con.close()
+            pagato = esito == PAGATO and await invoice_pagata(
+                o["payment_hash"], o["cassaforte"])
+        if perche:
+            con = db()
+            cur = con.execute("UPDATE salvadanaio_impegni SET stato='disputa' "
+                              "WHERE id=? AND stato='confermato'", (imp_id,))
+            con.commit()
+            con.close()
+            if cur.rowcount:
+                await _salvadanaio_ai_moderatori(imp_id, perche)
+            return False
+        if not pagato:
+            return False
+        con = db()
+        cur = con.execute("UPDATE salvadanaio_impegni SET stato='pagato', chiuso_il=? "
+                          "WHERE id=? AND stato='confermato'", (int(time.time()), imp_id))
+        con.commit()
+        con.close()
+    await _incassa_ordine(int(imp["ordine_id"]))
+    if cur.rowcount:
+        await notifica(int(imp["compratore_tg"]), _testo_via_euro("concluso", ""),
+                       _bottone_via_euro(int(imp["ordine_id"])))
+    return True
+
+
+def _salvadanaio_conferma(imp_id: int, chi: int, admin: bool = False) -> str:
+    """«Ho ricevuto gli euro» (o il moderatore che decide per chi vende):
+    'confermato'. '' = gia' deciso o non suo."""
+    con = db()
+    try:
+        imp = con.execute("SELECT * FROM salvadanaio_impegni WHERE id=?",
+                          (imp_id,)).fetchone()
+        if not imp or (not admin and int(imp["venditore_tg"]) != int(chi)):
+            return ""
+        cur = con.execute("UPDATE salvadanaio_impegni SET stato='confermato', "
+                          "confermato_il=?, deciso_da=? WHERE id=? AND stato IN "
+                          "('attesa','inviato','disputa')",
+                          (int(time.time()), int(chi), imp_id))
+        con.commit()
+        return "confermato" if cur.rowcount else ""
+    finally:
+        con.close()
+
+
+async def _salvadanaio_ai_moderatori(imp_id: int, perche: str) -> None:
+    con = db()
+    imp = con.execute("SELECT * FROM salvadanaio_impegni WHERE id=?", (imp_id,)).fetchone()
+    con.close()
+    if not imp:
+        return
+    soldi = f"{imp['euro']} {'CHF' if imp['fiat'] == 'CHF' else '€'}"
+    await notifica_admin(
+        f"🐷 <b>Salvadanaio, ordine #{imp['ordine_id']}</b>: {perche}\n"
+        f"{soldi} con {html.escape(SALVADANAIO_NOMI.get(imp['metodo'], imp['metodo']))} "
+        f"da tg {imp['compratore_tg']} a tg {imp['venditore_tg']}. "
+        f"I sats ({_fmt_sats(imp['sats'])} + {_fmt_sats(imp['commissione'])} di "
+        f"commissione) restano bloccati finché non decidete.",
+        argomento="moderazione", urgente=True,
+        tastiera={"inline_keyboard": [[
+            {"text": "✅ Euro arrivati: paga", "callback_data": f"sd:paga:{imp_id}"},
+            {"text": "↩️ Non arrivati: annulla", "callback_data": f"sd:libera:{imp_id}"}]]})
+
+
+async def _salvadanaio_disputa(imp_id: int, perche: str) -> bool:
+    con = db()
+    cur = con.execute("UPDATE salvadanaio_impegni SET stato='disputa' WHERE id=? "
+                      "AND stato IN ('attesa','inviato')", (imp_id,))
+    con.commit()
+    con.close()
+    if cur.rowcount:
+        await _salvadanaio_ai_moderatori(imp_id, perche)
+    return bool(cur.rowcount)
+
+
+async def _salvadanaio_annulla(imp_id: int, avvisa_compratore: bool = True) -> bool:
+    """L'acquisto cade: i sats tornano liberi e l'ordine 'creato' diventa
+    la lapide 'annullato' (se intanto e' stato pagato da altri, resta)."""
+    con = db()
+    try:
+        imp = con.execute("SELECT * FROM salvadanaio_impegni WHERE id=?",
+                          (imp_id,)).fetchone()
+        if not imp or not _salvadanaio_libera(con, imp):
+            con.commit()
+            return False
+        con.execute("UPDATE ordini SET stato='annullato', aggiornato=? WHERE id=? "
+                    "AND stato='creato'", (int(time.time()), imp["ordine_id"]))
+        con.commit()
+    finally:
+        con.close()
+    if avvisa_compratore:
+        await notifica(int(imp["compratore_tg"]), _testo_via_euro("annullato", ""))
+    return True
+
+
+async def callback_salvadanaio(cb: dict, dati: str):
+    """`sd:ok|no:<id>` di chi vende i sats; `sd:paga|libera:<id>` dei
+    moderatori. Il tocco di chiunque altro non conta."""
+    chi = int((cb.get("from") or {}).get("id") or 0)
+    azione, _, sid = dati.partition(":")
+    if not sid.isdigit() or not chi:
+        return
+    imp_id = int(sid)
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+
+    async def scrivi(testo):
+        if chat:
+            await bot_api("editMessageText", {
+                "chat_id": chat, "message_id": msg.get("message_id"),
+                "text": testo, "parse_mode": "HTML"})
+
+    if azione == "ok":
+        if _salvadanaio_conferma(imp_id, chi):
+            await scrivi("✅ Fatto: i sats passano all'acquisto.")
+            await _salvadanaio_paga(imp_id)
+        return
+    if azione == "no":
+        con = db()
+        imp = con.execute("SELECT venditore_tg FROM salvadanaio_impegni WHERE id=?",
+                          (imp_id,)).fetchone()
+        con.close()
+        if imp and int(imp["venditore_tg"]) == chi and await _salvadanaio_disputa(
+                imp_id, "chi vende i sats dice che gli euro non sono arrivati."):
+            await scrivi("🛟 Va bene: ci pensano i moderatori. I tuoi sats restano "
+                         "fermi finché non decidono.")
+        return
+    if not e_admin(chi):
+        return
+    if azione == "paga":
+        if _salvadanaio_conferma(imp_id, chi, admin=True):
+            ok = await _salvadanaio_paga(imp_id)
+            await scrivi(f"✅ Salvadanaio #{imp_id}: "
+                         + ("sats passati all'ordine." if ok else
+                            "confermato, il pagamento si riprova da solo."))
+        else:
+            await scrivi(f"Salvadanaio #{imp_id}: già deciso.")
+    elif azione == "libera":
+        ok = await _salvadanaio_annulla(imp_id)
+        await scrivi(f"↩️ Salvadanaio #{imp_id}: "
+                     + ("annullato, i sats tornano liberi." if ok else "già deciso."))
+
+
+@app.post("/api/salvadanaio/ricevuto/{imp_id}")
+async def salvadanaio_ricevuto(imp_id: int, x_tg_init_data: str = Header(""),
+                               barattolo_sessione: str = Cookie("")):
+    """Lo stesso «Ho ricevuto gli euro» del bot, dal riquadro 🐷."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not _salvadanaio_conferma(imp_id, int(user["id"])):
+        raise HTTPException(409, "Già deciso")
+    ok = await _salvadanaio_paga(imp_id)
+    return {"ok": True, "pagato": ok}
+
+
+@app.post("/api/salvadanaio/non-arrivati/{imp_id}")
+async def salvadanaio_non_arrivati(imp_id: int, x_tg_init_data: str = Header(""),
+                                   barattolo_sessione: str = Cookie("")):
+    """«Non li vedo» dal riquadro 🐷: decidono i moderatori."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    imp = con.execute("SELECT venditore_tg FROM salvadanaio_impegni WHERE id=?",
+                      (imp_id,)).fetchone()
+    con.close()
+    if not imp or int(imp["venditore_tg"]) != int(user["id"]):
+        raise HTTPException(404, "Non trovato")
+    await _salvadanaio_disputa(imp_id, "chi vende i sats dice che gli euro non "
+                                       "sono arrivati.")
+    return {"ok": True}
+
+
+def _salvadanaio_rendi_ritiro(con, r, adesso: int) -> bool:
+    """Il ritiro non e' uscito: si chiude 'fallito' e il saldo torna, UNA
+    volta (il CAS sullo stato e il `rif` UNIQUE). Non committa."""
+    cur = con.execute("UPDATE salvadanaio_ritiri SET stato='fallito', chiuso_il=?, "
+                      "payout_stato=CASE WHEN payout_stato='in_volo' THEN "
+                      "'da_riprovare' ELSE payout_stato END WHERE id=? "
+                      "AND stato IN ('incerto','in_corso')", (adesso, r["id"]))
+    if not cur.rowcount:
+        return False
+    return _salvadanaio_movimento(con, r["tg_id"], int(r["sats"]), "ritiro_reso",
+                                  f"rr:{r['id']}")
+
+
+def salvadanaio_testo_ritiro(esito: str, sats: int) -> str:
+    """PURA: com'e' finito un ritiro rimasto in viaggio, a chi l'ha chiesto."""
+    if esito == "uscito":
+        return (f"✅ Il ritiro dal salvadanaio è arrivato: {_fmt_sats(sats)} sats.")
+    return (f"↩️ Il ritiro dal salvadanaio non è partito: i {_fmt_sats(sats)} "
+            "sats sono di nuovo nel tuo salvadanaio.")
+
+
+async def _salvadanaio_ritiri_incerti() -> None:
+    """I ritiri fermi: si chiede a LNbits com'e' andata. Uscito = chiuso;
+    fallito o mai partito = il saldo torna; ancora in corso = si aspetta,
+    e oltre IN_VOLO_LIMITE_S lo si dice ai moderatori, una volta. Mai un
+    secondo tentativo alla cieca (la regola del caso #241).
+    GLI ORFANI: un ritiro 'in_corso' SENZA nome dopo dieci minuti non e'
+    mai partito (la mano scrive l'hash PRIMA di toccare LNbits): il
+    server e' morto fra la riga e la mano. Il saldo torna, sotto la mano
+    del processo: un pagamento lento non puo' partire dopo."""
+    adesso = int(time.time())
+    con = db()
+    try:
+        righe = [dict(r) for r in con.execute(
+            "SELECT * FROM salvadanaio_ritiri WHERE stato IN ('incerto','in_corso') "
+            "AND COALESCE(payout_hash,'')<>'' AND payout_ultimo<?", (adesso - 120,))]
+        orfani = [dict(r) for r in con.execute(
+            "SELECT * FROM salvadanaio_ritiri WHERE stato='in_corso' AND "
+            "COALESCE(payout_hash,'')='' AND COALESCE(payout_stato,'')='' "
+            "AND creato<?", (adesso - SALVADANAIO_RITIRO_ORFANO_S,))]
+    finally:
+        con.close()
+    for r in orfani:
+        async with _salvadanaio_mani[("ritiro", r["id"])]:
+            con = db()
+            try:
+                ora = con.execute("SELECT * FROM salvadanaio_ritiri WHERE id=?",
+                                  (r["id"],)).fetchone()
+                if (ora and ora["stato"] == "in_corso" and not ora["payout_hash"]
+                        and not ora["payout_stato"]):
+                    _salvadanaio_rendi_ritiro(con, ora, adesso)
+                con.commit()
+            finally:
+                con.close()
+    for r in righe:
+        v = await _verita_pagamento(r["payout_hash"], CASSAFORTE_SALVADANAIO,
+                                    adesso - int(r["payout_ultimo"] or adesso),
+                                    f"salvadanaio_ritiri#{r['id']}")
+        avviso, esito = False, ""
+        con = db()
+        try:
+            if v["verdetto"] == USCITO:
+                cur = con.execute("UPDATE salvadanaio_ritiri SET stato='uscito', "
+                                  "payout_stato=?, chiuso_il=? WHERE id=? AND stato IN "
+                                  "('incerto','in_corso')", (USCITO, adesso, r["id"]))
+                if cur.rowcount:
+                    esito = "uscito"
+            elif v["verdetto"] in (FALLITO, MAI_PARTITO):
+                if _salvadanaio_rendi_ritiro(con, r, adesso):
+                    esito = "reso"
+            elif (adesso - int(r["payout_ultimo"] or adesso) > IN_VOLO_LIMITE_S
+                  and not r["avvisato"]):
+                cur = con.execute("UPDATE salvadanaio_ritiri SET avvisato=1 "
+                                  "WHERE id=? AND avvisato=0", (r["id"],))
+                avviso = bool(cur.rowcount)
+            con.commit()
+        finally:
+            con.close()
+        # a chi aspettava il ritiro si dice com'e' finita (il telefono gli
+        # aveva detto «lo controlliamo noi e ti avvisiamo»)
+        if esito:
+            await notifica(int(r["tg_id"]), salvadanaio_testo_ritiro(esito, r["sats"]))
+        if avviso:
+            await notifica_admin(
+                f"🐷 Ritiro dal salvadanaio #{r['id']} ({_fmt_sats(r['sats'])} "
+                f"sats, tg {r['tg_id']}): esito ancora sconosciuto "
+                f"(hash {r['payout_hash'][:16]}…). I sats restano scalati e "
+                f"non si ripaga da soli: guardate su LNbits.", argomento="errori")
+
+
+def salvadanaio_uscite(con, da: int) -> int:
+    """I sats usciti dal portafoglio da `da` in poi: i ritiri partiti
+    (usciti, o ancora per strada) e i passaggi ai depositi."""
+    r = con.execute(
+        "SELECT COALESCE(SUM(sats),0) FROM salvadanaio_ritiri WHERE "
+        "stato IN ('uscito','incerto','in_corso') AND creato>=?", (int(da),)).fetchone()[0]
+    i = con.execute(
+        "SELECT COALESCE(SUM(sats),0) FROM salvadanaio_impegni WHERE "
+        "stato='pagato' AND chiuso_il>=?", (int(da),)).fetchone()[0]
+    return int(r or 0) + int(i or 0)
+
+
+def salvadanaio_soglia_uscite(eur_btc: float) -> int:
+    """PURA: la soglia dell'allarme in sats (0 = spento). In euro col
+    cambio; senza cambio la cifra in sats."""
+    if not SALVADANAIO_ALLARME_USCITE_EURO:
+        return 0
+    return (salvadanaio_euro_in_sats(SALVADANAIO_ALLARME_USCITE_EURO, eur_btc)
+            or int(SALVADANAIO_ALLARME_USCITE_SATS))
+
+
+async def _salvadanaio_allarme_uscite(adesso=None) -> bool:
+    """L'ALLARME DI ANDREA (4 dic 2026): se nell'ultima ora dal
+    portafoglio sono usciti piu' sats della soglia, i moderatori lo sanno
+    (al piu' un avviso all'ora). Avvisa e basta: non ferma niente."""
+    adesso = int(adesso or time.time())
+    soglia = salvadanaio_soglia_uscite(cambio_noto_ora())
+    if soglia <= 0:
+        return False
+    con = db()
+    try:
+        usciti = salvadanaio_uscite(con, adesso - 3600)
+    finally:
+        con.close()
+    if usciti <= soglia or adesso - _salvadanaio_freno["uscite"] < 3600:
+        return False
+    _salvadanaio_freno["uscite"] = adesso
+    await notifica_admin(
+        f"🚨 <b>Salvadanaio: nell'ultima ora sono usciti "
+        f"{_fmt_sats(usciti)} sats</b> (ritiri e acquisti pagati), più della "
+        f"soglia di {_fmt_sats(soglia)}. Se non ve lo aspettate, guardate "
+        f"subito i ritiri e gli acquisti del salvadanaio.",
+        argomento="errori", urgente=True)
+    return True
+
+
+async def _salvadanaio_quadratura() -> None:
+    """Il portafoglio deve avere ALMENO quel che devono tutti i salvadanai
+    (saldi + bloccati; le commissioni trattenute lo fanno solo salire).
+    Se non torna, i ritiri si fermano e i moderatori lo sanno (al piu'
+    uno ogni sei ore). Un saldo che non si legge non decide niente."""
+    saldo = await _saldo_cassaforte(_chiavi_cassaforte(CASSAFORTE_SALVADANAIO))
+    if saldo is None:
+        return
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        dovuto = _salvadanaio_tutti(con)
+    finally:
+        con.close()
+    if saldo >= dovuto:
+        _salvadanaio_freno["fermo"] = False
+        return
+    _salvadanaio_freno["fermo"] = True
+    adesso = int(time.time())
+    if adesso - _salvadanaio_freno["avvisato"] > 6 * 3600:
+        _salvadanaio_freno["avvisato"] = adesso
+        await notifica_admin(
+            f"⛔ <b>Salvadanaio: i conti non tornano.</b> Il portafoglio ha "
+            f"{_fmt_sats(saldo)} sats, i salvadanai ne devono {_fmt_sats(dovuto)}. "
+            f"I ritiri sono FERMI finché non torna.", argomento="errori", urgente=True)
+
+
+async def giro_salvadanaio(adesso=None) -> None:
+    """Il giro dell'orologio: versamenti arrivati, acquisti senza «Ho
+    inviato» entro l'ora, promemoria a chi vende, i moderatori dopo un
+    giorno, gli acquisti caduti (l'ordine annullato o pagato da altri),
+    i pagamenti confermati da riprovare, i ritiri incerti."""
+    adesso = int(adesso or time.time())
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        versamenti = [r[0] for r in con.execute(
+            "SELECT payment_hash FROM salvadanaio_versamenti WHERE stato='attesa' "
+            "AND scade>?", (adesso - 3600,))]
+        imp = [dict(r) for r in con.execute(
+            "SELECT i.*, o.stato AS ordine_stato FROM salvadanaio_impegni i "
+            "LEFT JOIN ordini o ON o.id=i.ordine_id WHERE i.stato IN "
+            "('attesa','inviato','confermato')")]
+    finally:
+        con.close()
+    for h in versamenti:
+        try:
+            if await invoice_pagata(h, CASSAFORTE_SALVADANAIO):
+                _accredita_versamento(h)
+        except Exception as e:
+            print(f"⚠️ salvadanaio: versamento {h[:12]}…: {e}", flush=True)
+            break
+    for i in imp:
+        try:
+            if i["stato"] == "confermato":
+                # il passaggio non riuscito si riprova col passo di sempre
+                # (BACKOFF_PAYOUT), e dopo MAX_TENTATIVI_PAYOUT decide una
+                # persona: mai a oltranza
+                if int(i["payout_tentativi"] or 0) >= MAX_TENTATIVI_PAYOUT:
+                    con = db()
+                    cur = con.execute("UPDATE salvadanaio_impegni SET stato='disputa' "
+                                      "WHERE id=? AND stato='confermato'", (i["id"],))
+                    con.commit()
+                    con.close()
+                    if cur.rowcount:
+                        await _salvadanaio_ai_moderatori(
+                            i["id"], "gli euro sono confermati, ma il passaggio "
+                                     "dei sats al deposito non riesce.")
+                elif adesso - int(i["confermato_il"] or adesso) > SALVADANAIO_MODERATORI_S:
+                    # confermato da un giorno e il deposito ancora non
+                    # risulta pagato (un passaggio rimasto appeso): una
+                    # persona lo deve sapere
+                    con = db()
+                    cur = con.execute("UPDATE salvadanaio_impegni SET stato='disputa' "
+                                      "WHERE id=? AND stato='confermato'", (i["id"],))
+                    con.commit()
+                    con.close()
+                    if cur.rowcount:
+                        await _salvadanaio_ai_moderatori(
+                            i["id"], "gli euro sono confermati da un giorno, ma "
+                                     "il deposito non risulta ancora pagato: "
+                                     "guardate il portafoglio prima di decidere.")
+                elif adesso >= _quando_ritentare(int(i["payout_tentativi"] or 0),
+                                                 int(i["payout_ultimo"] or 0)):
+                    await _salvadanaio_paga(i["id"])
+                continue
+            if i["ordine_stato"] != "creato":
+                # l'ordine e' caduto (annullato) o l'ha pagato qualcun altro:
+                # prima di «Ho inviato» i sats tornano; dopo, decidono i
+                # moderatori (gli euro possono essere per strada)
+                if i["stato"] == "attesa":
+                    con = db()
+                    _salvadanaio_libera(con, i, adesso)
+                    con.commit()
+                    con.close()
+                else:
+                    await _salvadanaio_disputa(i["id"], "l'ordine non aspetta più "
+                                               "il pagamento, ma chi compra ha "
+                                               "detto di aver mandato gli euro.")
+                continue
+            if i["stato"] == "attesa" and adesso - int(i["creato"]) > SALVADANAIO_INVIO_S:
+                await _salvadanaio_annulla(i["id"])
+                continue
+            if i["stato"] == "inviato":
+                passati = adesso - int(i["inviato_il"] or adesso)
+                if passati > SALVADANAIO_MODERATORI_S:
+                    await _salvadanaio_disputa(i["id"], "chi vende i sats non ha "
+                                               "confermato in 24 ore.")
+                    continue
+                dovuti = sum(1 for s in SALVADANAIO_PROMEMORIA_S if passati >= s)
+                if dovuti > int(i["promemoria"] or 0):
+                    con = db()
+                    cur = con.execute("UPDATE salvadanaio_impegni SET promemoria=? "
+                                      "WHERE id=? AND promemoria<?",
+                                      (dovuti, i["id"], dovuti))
+                    con.commit()
+                    con.close()
+                    if cur.rowcount:
+                        await _avvisa_arrivo_salvadanaio(i["id"])
+        except Exception as e:
+            print(f"⚠️ salvadanaio: impegno #{i['id']}: {e}", flush=True)
+    try:
+        await _salvadanaio_ritiri_incerti()
+    except Exception as e:
+        print(f"⚠️ salvadanaio: ritiri incerti: {e}", flush=True)
+    try:
+        await _salvadanaio_allarme_uscite(adesso)
+    except Exception as e:
+        print(f"⚠️ salvadanaio: allarme delle uscite: {e}", flush=True)
+
+
+_TASK_SALVADANAIO = None   # stesso patto di _TASK_CAMBI_P2P: il riferimento tiene vivo il task
+
+
+async def orologio_salvadanaio():
+    """Ogni minuto il giro; ogni ora la quadratura. Gira anche a leva
+    spenta se c'e' la chiave: un acquisto nato prima deve poter finire."""
+    giri = 0
+    while True:
+        await asyncio.sleep(60)
+        if not _salvadanaio_chiave():
+            continue
+        try:
+            await giro_salvadanaio()
+        except Exception as e:
+            print(f"⚠️ Salvadanaio: giro saltato: {e}", flush=True)
+        if giri % 60 == 0:
+            try:
+                await _salvadanaio_quadratura()
+            except Exception as e:
+                print(f"⚠️ Salvadanaio: quadratura saltata: {e}", flush=True)
+        giri += 1
+
+
+@app.on_event("startup")
+async def avvia_salvadanaio():
+    global _TASK_SALVADANAIO
+    # le tabelle nascono qui: `compra` le legge nel suo tratto senza DML
+    try:
+        con = db()
+        _tabelle_salvadanaio(con)
+        con.commit()
+        con.close()
+    except Exception as e:
+        print(f"⚠️ Salvadanaio: tabelle non create all'avvio: {e}", flush=True)
+    _TASK_SALVADANAIO = asyncio.create_task(orologio_salvadanaio())
 
 
 #  ============ CHIEDERE A CHI VENDE A CIFRA FISSA (24 nov 2026, cantiere
@@ -28892,6 +30341,9 @@ async def gestisci_callback(cb: dict):
     if azione == "sb":
         # «✅ Accetto» / «No grazie» sotto la proposta dello sconto Sbaratto
         return await callback_sbaratto(cb, token)
+    if azione == "sd":
+        # «Ho ricevuto gli euro» / «Non li vedo» del salvadanaio di vendita
+        return await callback_salvadanaio(cb, token)
     if azione == "entra":
         # le figure dell'ingresso dal bot (ENTRA DAL BOT)
         return await callback_ingresso_bot(cb, token)
@@ -44846,6 +46298,28 @@ def _leve_stato():
                   acceso="l'interruttore lo vede solo un moderatore: per gli "
                          "altri è come spento",
                   spento="l'interruttore lo vede chiunque (se la leva è accesa)"),
+            # IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio)
+            _leva("«🐷 Salvadanaio di vendita» per chi vende sats",
+                  "SALVADANAIO_ATTIVO", SALVADANAIO_ATTIVO,
+                  acceso="chi vende sats li versa prima nel suo salvadanaio "
+                         "(Profilo) e chi paga in euro con $₿aratto li prende "
+                         "subito; resta fermo finché sul server non c'è la "
+                         "chiave del portafoglio del salvadanaio",
+                  spento="niente versamenti né acquisti dal salvadanaio; chi "
+                         "ha ancora dei sats dentro li può ritirare"),
+            _leva("Salvadanaio di vendita solo ai moderatori",
+                  "SALVADANAIO_SOLO_ADMIN", SALVADANAIO_SOLO_ADMIN,
+                  acceso="il cassetto 🐷 lo vede solo un moderatore: per gli "
+                         "altri è come spento",
+                  spento="il cassetto 🐷 lo vede chiunque (se la leva è accesa)"),
+            _leva("Salvadanaio di vendita: tetto a persona (€)",
+                  "SALVADANAIO_TETTO_EURO", SALVADANAIO_TETTO_EURO,
+                  spento="a zero non si versa più niente (i ritiri restano)"),
+            _leva("Salvadanaio di vendita: sconto sulla commissione (punti %)",
+                  "SALVADANAIO_SCONTO_PERCENTO", SALVADANAIO_SCONTO_PERCENTO),
+            _leva("Salvadanaio di vendita: ritiri al giorno a persona",
+                  "SALVADANAIO_RITIRI_AL_GIORNO", SALVADANAIO_RITIRI_AL_GIORNO,
+                  spento="nessun limite ai ritiri"),
             _leva("«Fai un'offerta» solo ai moderatori",
                   "P2P_FAI_OFFERTA_SOLO_ADMIN", P2P_FAI_OFFERTA_SOLO_ADMIN,
                   acceso="offre solo un moderatore, e solo sugli ordini di un "
@@ -54748,6 +56222,14 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                       or not isinstance(sats_giroconto, int)
                       or sats_giroconto <= 0):
         raise HTTPException(400, "Giroconto non disponibile")
+    # IL SALVADANAIO DI VENDITA (4 dic 2026): lo stesso deposito lungo, ma
+    # i sats che lo pagheranno sono GIA' qui, nel salvadanaio di chi li
+    # vende (`salvadanaio` = il suo conto): niente scambio P2P, chi compra
+    # vede subito dove mandare gli euro. Vedi «IL SALVADANAIO DI VENDITA».
+    sd_conto = d.get("salvadanaio") if giroconto else None
+    salvadanaio = sd_conto is not None
+    if salvadanaio and not (salvadanaio_attivo() and via_euro_ammesso(user["id"])):
+        raise HTTPException(400, "Giroconto non disponibile")
     # Il SET (lug 2026): col body a righe si passa dal ramo dedicato;
     # con annuncio_id tutto e' l'acquisto di sempre, byte per byte.
     if not d.get("annuncio_id") and isinstance(d.get("righe"), list):
@@ -55041,6 +56523,12 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         "SELECT * FROM ordini WHERE annuncio_id=? AND compratore_id=? "
         "AND stato='creato' ORDER BY id DESC LIMIT 1",
         (a["id"], user["id"])).fetchone()
+    # GLI EURO SONO GIA' PER STRADA (4 dic 2026, il salvadanaio): un ordine
+    # su cui chi compra ha detto «Ho inviato gli euro» non si rifa' e non
+    # si sostituisce — lo chiude chi vende i sats, o un moderatore
+    if mio and salvadanaio_ferma_annullo(con, mio["id"]):
+        con.close()
+        raise HTTPException(409, SALVADANAIO_GIA_IN_CORSO)
     # la ripresa e' di una FATTURA: chi sceglie l'on-chain non ne vuole
     # una, e la sua di prima muore da sola fra pochi minuti
     if mio and not onchain:
@@ -55112,6 +56600,12 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         # sempre solo a chi paga come sempre.
         scade = (mio["fattura_scade"] or 0) if "fattura_scade" in mio.keys() else 0
         stessa = (stessa and bool(scade) == giroconto
+                  # IL SALVADANAIO NON SI RIPRESENTA (4 dic 2026): il suo
+                  # ordine e' legato a QUEL conto e a QUELLA cifra in euro,
+                  # e i sats bloccati tornano liberi con lui. Ogni
+                  # richiesta e' un ordine nuovo, da una parte e dall'altra.
+                  and not salvadanaio
+                  and not salvadanaio_dell_ordine(con, mio["id"])
                   and (not giroconto or mio["prezzo_sats"] == sats_giroconto)
                   # ...e un deposito con lo sconto Sbaratto si ripresenta
                   # solo allo scambio su cui e' stato misurato (3 dic 2026)
@@ -55273,6 +56767,9 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                     (int(time.time()), mio["id"]))
         con.execute("UPDATE offerte SET ordine_id=0 WHERE ordine_id=?",
                     (mio["id"],))
+        # ...e i sats che un salvadanaio teneva bloccati per lui tornano
+        # liberi subito (solo prima di «Ho inviato gli euro»)
+        salvadanaio_libera_ordine(con, mio["id"])
         con.commit()   # committa subito: il patto del ricontrollo tiene
 
     # La prenotazione dello stock (lug 2026): i pezzi con una invoice
@@ -55642,7 +57139,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         if not giroconto_cifra_giusta(totale, sats_giroconto, cambio_noto_ora()):
             pct_sb = sbaratto_percento(con, a["venditore_id"])
             premio_sb = (await _premio_ordine_p2p_fresco(d.get("p2p_ordine"))
-                         if pct_sb else None)
+                         if pct_sb and not salvadanaio else None)
+            # col salvadanaio il premio e' quello del conto, non di un
+            # ordine del libro
+            if pct_sb and salvadanaio:
+                premio_sb = salvadanaio_premio(con, sd_conto)
             sb_max = (0 if premio_sb is None else sbaratto_sconto_massimo(
                 totale, totale - prot, pct_sb, premio_sb, _fee_p2p_ora()))
             sconto_sb = sconto_sbaratto_del_deposito(totale, sats_giroconto, sb_max)
@@ -55650,9 +57151,23 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                 con.close()
                 raise HTTPException(409, "Giroconto: cifra fuori misura")
         totale = sats_giroconto
+    # IL SALVADANAIO: il conto, il metodo, la cifra in euro e il saldo si
+    # guardano QUI (sole letture: il patto del ricontrollo resta), e i
+    # sats si bloccano dopo, insieme all'ordine
+    sd_prep = None
+    if salvadanaio:
+        try:
+            sd_prep = salvadanaio_prepara(
+                con, sd_conto, user["id"], totale, d.get("euro"),
+                str(d.get("metodo_euro") or ""), _fee_p2p_ora(), cambio_noto_ora)
+        except HTTPException:
+            con.close()
+            raise
+    vita_fattura_sd = (SALVADANAIO_FATTURA_SECONDI if salvadanaio
+                       else GIROCONTO_FATTURA_SECONDI)
     inv = await crea_invoice_escrow(
         totale, f"Barattolo escrow #{a['id']}: {a['titolo'][:40]}",
-        expiry=GIROCONTO_FATTURA_SECONDI if giroconto else INVOICE_EXPIRY,
+        expiry=vita_fattura_sd if giroconto else INVOICE_EXPIRY,
         cassaforte=cf,
         **({} if giroconto else globals().get("_mhold_kw", lambda c: {})(cf)))
     # Il ricontrollo che fa fede (patto mono-processo: da qui all'INSERT
@@ -55779,8 +57294,15 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # LA FATTURA LUNGA del giroconto: stessa transazione, stesso patto
     if giroconto:
         con.execute("UPDATE ordini SET fattura_scade=? WHERE id=?",
-                    (int(time.time()) + GIROCONTO_FATTURA_SECONDI,
-                     ordine_id))
+                    (int(time.time()) + vita_fattura_sd, ordine_id))
+        # IL SALVADANAIO BLOCCA I SATS nello stesso colpo in cui nasce
+        # l'ordine: il saldo si rilegge qui, senza await in mezzo. Se nel
+        # frattempo non basta piu' (un altro acquisto, un ritiro) l'ordine
+        # non nasce, e la fattura appena coniata muore da sola.
+        if sd_prep and not salvadanaio_blocca(con, sd_prep, ordine_id, user["id"]):
+            con.rollback()
+            con.close()
+            raise HTTPException(409, "Questa offerta non c'è più: riprova")
         # ...e lo scambio che la salda, per gli avvisi a chi paga in euro
         # (25 nov 2026, vedi «GLI AVVISI DI «NON HAI SATS?»»)
         _lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)
@@ -55802,6 +57324,15 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                     (str(off["id"]), ordine_id))
     con.commit()
     con.close()
+    if sd_prep:
+        # IL SALVADANAIO: il bot lo dice anche a chi paga, con le parole
+        # gia' approvate del recapito arrivato e l'ora che ha: se chiude
+        # l'app, i dati li ritrova dall'avviso
+        await notifica(user["id"], _testo_via_euro(
+            "recapito", "",
+            cifra=(f"{sd_prep['euro']} CHF" if sd_prep["fiat"] == "CHF"
+                   else f"{sd_prep['euro']} €"),
+            minuti=SALVADANAIO_INVIO_S // 60), _bottone_via_euro(ordine_id))
     # prezzo_sats resta il TOTALE (i client di ieri leggono quello);
     # le quote scomposte sono in piu', per il conto in chiaro.
     return await _avviso_importo_grosso({"ordine_id": ordine_id, "invoice": inv["payment_request"],
@@ -61891,6 +63422,11 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e il tasto «🔗 Link e QR di pagamento» sui propri annunci (29 nov
     # 2026, cantiere link-pagamento): dove c'e' lo Sbaratto, e con la leva
     profilo["link_pagamento"] = bool(LINK_PAGAMENTO and profilo["via_euro"])
+    # ...e il salvadanaio di vendita (4 dic 2026): il cassetto 🐷 del
+    # Profilo (ai moderatori soli, all'inizio) e le sue offerte dentro
+    # $₿aratto (a chi vede «Non hai sats?»)
+    profilo["salvadanaio"] = salvadanaio_per(user["id"])
+    profilo["salvadanaio_offerte"] = bool(salvadanaio_attivo() and profilo["via_euro"])
     # ...e lo sconto Sbaratto (3 dic 2026, cantiere sconto-sbaratto): il
     # cassetto c'e' per chi vende dove la porta del giroconto esiste (il
     # consenso si da' PRIMA, anche se lo Sbaratto e' ancora dei soli
@@ -109529,6 +111065,12 @@ async def annulla_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
                                  "niente da annullare — attendi un attimo "
                                  "la verifica, l'oggetto è tuo")
     con = db()
+    # IL SALVADANAIO (4 dic 2026): dopo «Ho inviato gli euro» l'ordine non
+    # si annulla piu' da qui (gli euro sono per strada: lo chiude chi vende
+    # i sats, o un moderatore). Nello stesso tratto senza await dell'annullo.
+    if salvadanaio_ferma_annullo(con, ordine_id):
+        con.close()
+        raise HTTPException(409, SALVADANAIO_NON_SI_ANNULLA)
     cur = con.execute("UPDATE ordini SET stato='annullato', aggiornato=? "
                       "WHERE id=? AND stato='creato'",
                       (int(time.time()), ordine_id))
@@ -109546,6 +111088,8 @@ async def annulla_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
     # riacciuffa la lapide (le spazza la purga, insieme a lei).
     con.execute("UPDATE offerte SET ordine_id=0 WHERE ordine_id=?",
                 (ordine_id,))
+    # ...e i sats che un salvadanaio teneva bloccati tornano liberi subito
+    salvadanaio_libera_ordine(con, ordine_id)
     con.commit()
     con.close()
     return {"ok": True}
@@ -109774,6 +111318,8 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
     # IL LINK DI PAGAMENTO (29 nov 2026): l'ora in cui partono i sats di
     # un ordine nelle 72 ore
     link_di_ordini(con, righe, user["id"])
+    # ...e il pagamento in euro dal salvadanaio di vendita (4 dic 2026)
+    salvadanaio_di_ordini(con, righe, user["id"])
     con.close()
     for r in righe:
         if r["id"] in stadi:
@@ -144904,6 +146450,21 @@ def _impegni_cancellazione(con, tg_id: int) -> list:
                     f"decisione del moderatore")
     # 5) LE TABELLE PIGRE: on-chain, scambi on-chain, cambi
     voci.extend(_impegni_onchain(con, tg, adesso))
+    # 6) IL SALVADANAIO DI VENDITA (4 dic 2026): i sats dentro sono suoi,
+    #    e un account cancellato non li potrebbe piu' ritirare
+    try:
+        dentro = salvadanaio_saldo(con, tg) + salvadanaio_bloccati(con, tg)
+        ritiri = con.execute(
+            "SELECT COUNT(*) FROM salvadanaio_ritiri WHERE tg_id=? AND "
+            "stato IN ('in_corso','incerto')", (tg,)).fetchone()[0]
+    except sqlite3.OperationalError:
+        dentro = ritiri = 0
+    if dentro > 0:
+        voci.append(f"hai {_fmt_sats(dentro)} sats nel salvadanaio di "
+                    f"vendita: ritirali prima")
+    if ritiri:
+        voci.append("un ritiro dal salvadanaio è ancora in viaggio: "
+                    "aspetta che arrivi")
     return voci
 
 
