@@ -337,8 +337,14 @@ jobs:
       # uvicorn (17 nov 2026, la promozione rossa della sentinella):
       # `collaudo_sentinella` fa nascere un server vero in un processo
       # figlio, come sul VPS; senza, il figlio muore all'import.
+      # opentelemetry-api < 1.46 (4 dic 2026, la promozione rossa della
+      # sera): la 1.46.0, uscita alle 17:20 UTC, ha cambiato get_logger()
+      # e la telemetria di fastapi 0.165 esplode a ogni richiesta del
+      # TestClient (collaudo_sponsor, collaudo_negozi_su_nostr). Il VPS
+      # non e' toccato (deploy.sh non fa pip). Da togliere quando
+      # fastapi si rimette in pari.
       - name: Le dipendenze del server, per i collaudi
-        run: pip install --quiet fastapi uvicorn httpx anthropic "$(grep -E '^embit==' requirements.txt)"
+        run: pip install --quiet fastapi uvicorn httpx anthropic "opentelemetry-api<1.46" "$(grep -E '^embit==' requirements.txt)"
 
       # LE OPZIONI DELLA CI LEGGERA (16 ott 2026) E DEI PEZZI (27 nov),
       # che cambiano QUANDO e COME girano i collaudi e mai QUALI (il

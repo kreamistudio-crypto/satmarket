@@ -98427,3 +98427,7 @@ La revisione del lotto ha visto che, tolti i sotto-blocchi «da 768» del traver
 ## L'anteprima in chat di Bitvero con la copertina nuova (4 dic 2026, suite della promozione)
 
 La copertina intera di Bitvero (722ef84c) era arrivata senza rilanciare `og_racconti.py`: la suite severa era rossa su «bitvero: e' la copertina di oggi». Rigenerato con `python og_racconti.py --scrivi` il solo `assets/og/racconto-bitvero.jpg` (quello di jj-bitcoin cambiava solo nei byte per un'altra libjpeg: lasciato com'era). `prove_storia_dal_link` 55/0; senza il file nuovo 54/1.
+
+## La CI rossa per opentelemetry-api 1.46 (4 dic 2026 sera, promozione 557a7073)
+
+La CI 47397411131 della promozione e' rossa in due collaudi (collaudo_sponsor, collaudo_negozi_su_nostr) con `TypeError: get_logger() takes 1 positional argument` dentro `fastapi/telemetry/_asgi.py`: opentelemetry-api 1.46.0, uscita il 4 dic alle 17:20 UTC, non va con la telemetria di fastapi 0.165 (la CI delle 16:12 era verde con la 1.45). Non e' il codice di Barattolo: in locale gli stessi collaudi sono verdi. CURA solo nella CI: `"opentelemetry-api<1.46"` nel pip install dei collaudi di `.github/workflows/prove.yml`. Il VPS non e' toccato: `deploy.sh` non installa niente. DA TOGLIERE quando fastapi esce aggiornata.
