@@ -222534,11 +222534,13 @@ def prove_non_hai_sats():
           "(27 nov 2026, Andrea)", True,
           "return !!myViaEuro && !DEMO && !VETRINA;" in per_me
           and "myLnAddress" not in per_me)
-    prova("i due tasti: arancioni, «Non hai sats?» e «Non hai sats? Paga in "
-          "altri modi» (26 nov 2026, Andrea: niente euro, chi e' di Lugano "
-          "paga in franchi), mai «paga in euro»", True,
+    prova("i tasti: «Non hai sats?» e, nel foglio del QR, il nero «Non hai "
+          "sats? Usa $₿aratto» (4 dic 2026); mai «paga in euro» (26 nov 2026, "
+          "Andrea: chi e' di Lugano paga in franchi)", True,
           "'Non hai sats? Paga in altri modi' : 'Non hai sats?'" in mini
-          and 'id="payViaEuro" class="btn orange via-euro-btn"' in mini
+          # (4 dic 2026) quello del QR e' diventato «Non hai sats? Usa $₿aratto»
+          and 'id="payViaEuro" class="btn-sbaratto via-euro-btn"' in mini
+          and '<span class="sb-pre">Non hai sats? Usa</span><span class="logo-sb">$<span class="b">B</span>aratto</span></button>' in mini
           and "paga in euro" not in _fn_js(mini, "function viaEuroTasto(sats, dove){").lower())
     # IL TASTO «$₿aratto» (4 dic 2026, la proposta D di Andrea): in cassa
     # l'interruttore, e in euro il tasto nero con la cifra vera

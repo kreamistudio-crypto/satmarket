@@ -12075,7 +12075,7 @@
     background:none;border:0;padding:8px 0;border-radius:9px;cursor:pointer}
   .sb-scelta button.on{background:var(--sats);color:#fff}
   .btn-sbaratto{position:relative;overflow:hidden;display:flex;align-items:center;justify-content:center;
-    width:100%;height:52px;border-radius:14px;cursor:pointer;color:#fff;box-sizing:border-box;
+    width:100%;height:52px;border-radius:14px;cursor:pointer;color:#fff;box-sizing:border-box;font:inherit;
     background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
     box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 18px rgba(247,147,26,.35)}
   .btn-sbaratto:active{transform:translateY(1px)}
@@ -12086,11 +12086,13 @@
   .logo-sb .b::before{top:-.005em}
   .logo-sb .b::after{bottom:.03em}
   .btn-sbaratto .cifra-sb{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:21px;line-height:1;margin-left:11px;white-space:nowrap}
-  .btn-sbaratto .stella{position:absolute;left:16%;top:9px;width:12px;height:12px;background:#fff;opacity:.9;
+  .btn-sbaratto .stella{position:absolute;left:7%;top:9px;width:12px;height:12px;background:#fff;opacity:.9;
     clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
     animation:sb-brilla 2.8s ease-in-out infinite}
   @keyframes sb-brilla{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:.95;transform:scale(1)}}
   @media (prefers-reduced-motion: reduce){.btn-sbaratto .stella{animation:none;opacity:.6}}
+  .btn-sbaratto .sb-pre{font-size:15px;font-weight:800;line-height:1;margin-right:7px;white-space:nowrap}
+  .btn-sbaratto .sb-pre + .logo-sb{font-size:21px}
   .sb-nota{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;margin-top:6px}
   .via-euro-cifra{font-size:40px;font-weight:900;text-align:center;margin:8px 0 2px;color:var(--ink)}
   .via-euro-sotto{font-size:13px;font-weight:600;color:var(--muted);text-align:center;margin:0 0 14px}
@@ -19473,7 +19475,9 @@ document.getElementById('cartello')?.remove();</script>
     <div class="qr" id="payQr"></div>
     <!-- «Non hai sats?» (23 nov 2026, giroconto interno): subito sotto il
          codice, senza scorrere; lo accende payViaEuroVista -->
-    <button type="button" id="payViaEuro" class="btn orange via-euro-btn" style="display:none;margin:0 0 12px" onclick="apriViaEuro('qr')">Non hai sats? Paga in altri modi</button>
+    <!-- (4 dic 2026, Andrea: «metti il tasto non hai sats, usa sbaratto»)
+         il tasto nero della cassa, con la domanda davanti al logo -->
+    <button type="button" id="payViaEuro" class="btn-sbaratto via-euro-btn" style="display:none;margin:0 0 12px" onclick="apriViaEuro('qr')" aria-label="Non hai sats? Usa Sbaratto"><span class="stella" aria-hidden="true"></span><span class="sb-pre">Non hai sats? Usa</span><span class="logo-sb">$<span class="b">B</span>aratto</span></button>
     <div class="invoice" id="payInvoice" onclick="copiaInvoice()" style="cursor:pointer" title="Tocca per copiare">lnbc…</div>
     <div id="payQrNota" style="font-size:11.5px;color:var(--muted);font-weight:600;text-align:center;margin:-8px 0 12px">inquadra il QR col wallet, o tocca la invoice per copiarla</div>
     <!-- la porta della guida «Il tuo primo wallet» (17 nov 2026): e' di
