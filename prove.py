@@ -117,6 +117,24 @@ def giudice_nascosto(amb):
     return amb
 
 
+def avvisi_ordine_nudi(amb):
+    """GLI AVVISI D'ORDINE NEI BANCHI (4 dic 2026, cantiere
+    avvisi-dicono-quale-ordine): ~120 avvisi a chi compra o vende passano
+    da `notifica_ordine`, che mette il titolo in testa e «📦 Apri
+    l'ordine» sotto e poi chiama `notifica`. Nei banchi che contano QUEL
+    che dice `notifica` (di cartone) la si fa passare dritta, com'era
+    prima: la testa e il tasto li prova `prove_avvisi_dicono_ordine`. La
+    `notifica` si cerca nell'ambiente AL MOMENTO della chiamata, cosi'
+    un banco che la cambia a meta' strada resta vero. Un banco che ha
+    una `notifica_ordine` sua la tiene."""
+    async def notifica_ordine(tg_id, ordine_id, testo, bottone=None):
+        if bottone:
+            return await amb["notifica"](tg_id, testo, bottone)
+        return await amb["notifica"](tg_id, testo)
+    amb.setdefault("notifica_ordine", notifica_ordine)
+    return amb
+
+
 def codice(testo):
     """Le sole righe di CODICE: via i commenti. Serve alle sentinelle
     che cercano una parola-spia (`await `, `INSERT`...) dentro una
@@ -3990,6 +4008,7 @@ def prove_chiusura_saas():
                 ("posso_spostare_nodo", 0), ("sposta_nodo", 1),
                 ("vista_cassaforte_saas", 0)):
             exec(("async " if asincrona else "") + pezzo(nome), amb)
+        avvisi_ordine_nudi(amb)
         return m
 
     def riga(m):
@@ -5518,6 +5537,9 @@ def ambiente_in_pagamento(notifica=None, commissione=0):
         exec(("async " if nome in ("_avvisa_in_pagamento",
                                    "_msg_swap_arrivato") else "")
              + pezzo(nome), p)
+    # `_avvisa_in_pagamento` parla con `notifica_ordine` (4 dic 2026): qui
+    # passa dritta alla `notifica` di questo mondo
+    avvisi_ordine_nudi(p)
     # ...e i quattro di «paga da un'altra cassaforte» (21 set 2026), che
     # stanno dentro le stesse funzioni d'uscita: chi monta questi monta
     # anche quelli, o `_sblocca_sats` e la ronda esplodono un cantiere dopo
@@ -5907,6 +5929,7 @@ def prove_pagamenti_in_volo(attrezzi=False):
                 ("deposita_invoice", 1)):
             try:
                 exec(("async " if asincrona else "") + pezzo(nome), amb)
+                avvisi_ordine_nudi(amb)
             except ValueError:
                 # sul codice di PRIMA i pezzi nuovi non ci sono: la scena
                 # dell'audit deve poter girare anche la', ed essere rossa
@@ -8086,6 +8109,7 @@ def prove_altra_cassaforte():
                 ("lista_crediti", 0), ("chiudi_credito", 1),
                 ("sorveglia_crediti", 1), ("deposita_invoice", 1)):
             exec(("async " if asincrona else "") + pezzo(nome), amb)
+            avvisi_ordine_nudi(amb)
         return m
 
     def riga(m):
@@ -9113,6 +9137,7 @@ def prove_pagamento_incerto():
         # a prescindere, e qui il punto e' proprio CHE COSA dice
         exec(pezzo("_msg_ritentiamo"), amb)
         exec(pezzo_async("_sblocca_sats"), amb)
+        avvisi_ordine_nudi(amb)
         return amb["_sblocca_sats"], vero, tentativi, coniate, detto
 
     def riga(vero):
@@ -9617,6 +9642,7 @@ def prove_disputa_cambia_strada():
                 ("pezzi_al_venditore", 0),
                 ("riprova_pagamenti_sospesi", 1), ("risolvi_disputa", 1)):
             exec(("async " if asincrona else "") + pezzo(nome), m.amb)
+        avvisi_ordine_nudi(m.amb)
         m.decide = lambda esito: tenta(
             m.amb["risolvi_disputa"](1, {"esito": esito}, "", ""))
         m.giro = lambda: m.amb["riprova_pagamenti_sospesi"]()
@@ -11158,6 +11184,7 @@ def prove_busta_ritiro():
     def deposita(chi, oid, body):
         amb = _amb(chi)
         exec("async " + pezzo("deposita_busta_ritiro"), amb)
+        avvisi_ordine_nudi(amb)
         return corri(amb, "deposita_busta_ritiro", oid, _Req(body))
 
     def leggi(chi, oid):
@@ -11213,6 +11240,7 @@ def prove_busta_ritiro():
     amb = _amb(222)
     exec(riga_senza_traccia(), amb)
     exec("async " + pezzo("segna_spedito"), amb)
+    avvisi_ordine_nudi(amb)
     corri(amb, "segna_spedito", 3,
           _Req({"corriere": "InPost", "tracking": "1234567890"}))
     prova("segna_spedito col codice gia' li': UN «ti aspetta»",
@@ -11239,6 +11267,7 @@ def prove_busta_ritiro():
     amb = _amb(222)
     exec(riga_senza_traccia(), amb)
     exec("async " + pezzo("segna_spedito"), amb)
+    avvisi_ordine_nudi(amb)
     corri(amb, "segna_spedito", 4,
           _Req({"corriere": "InPost", "tracking": "1234567890",
                 "busta_diretta": True}))
@@ -11268,6 +11297,7 @@ def prove_busta_ritiro():
     def dichiara(chi, oid):
         a2 = _amb(chi)
         exec("async " + pezzo("dichiara_busta_diretta"), a2)
+        avvisi_ordine_nudi(a2)
         return corri(a2, "dichiara_busta_diretta", oid)
 
     prova("il compratore non dichiara", "400 Operazione non permessa",
@@ -11611,6 +11641,7 @@ def prove_busta_ritiro():
     # email il sollecito nomina, o no, la porta tardiva
     exec(pezzo("_email_corriere_presente"), amb)
     exec("async " + pezzo("sollecita_buste_ferme"), amb)
+    avvisi_ordine_nudi(amb)
     asyncio.new_event_loop().run_until_complete(
         amb["sollecita_buste_ferme"]())
     prova("a 4 giorni senza busta squilla il SOLO venditore",
@@ -11673,6 +11704,7 @@ def prove_busta_ritiro():
             "PROMEMORIA_RITIRO_GIORNI": 2, "PROMEMORIA_CONFERMA_MAX": 3}
     corpo_r = pezzo("sollecita_ritiri_al_punto")
     exec("async " + corpo_r, ambr)
+    avvisi_ordine_nudi(ambr)
 
     def giro():
         asyncio.new_event_loop().run_until_complete(
@@ -11800,6 +11832,7 @@ def prove_busta_ritiro():
             "html": __import__("html"), "time": _t,
             "PROMEMORIA_RITIRO_GIORNI": 2, "PROMEMORIA_CONFERMA_MAX": 3}
     exec("async " + pezzo("sollecita_codici_diretti"), ambd)
+    avvisi_ordine_nudi(ambd)
 
     def girod():
         asyncio.new_event_loop().run_until_complete(
@@ -12589,6 +12622,7 @@ def prove_indirizzo_casa():
     def scrivi(chi, oid, body, collaudo=True):
         amb = _amb(chi, collaudo)
         exec("async " + pezzo("indica_indirizzo"), amb)
+        avvisi_ordine_nudi(amb)
         return corri(amb, "indica_indirizzo", oid, _Req(body))
 
     def leggi(chi, oid):
@@ -12656,11 +12690,13 @@ def prove_indirizzo_casa():
     def chiedi(chi, oid, body):
         amb = _amb(chi)
         exec("async " + pezzo("chiedi_cambio_indirizzo"), amb)
+        avvisi_ordine_nudi(amb)
         return corri(amb, "chiedi_cambio_indirizzo", oid, _Req(body))
 
     def rispondi(chi, oid, body):
         amb = _amb(chi)
         exec("async " + pezzo("rispondi_cambio_indirizzo"), amb)
+        avvisi_ordine_nudi(amb)
         return corri(amb, "rispondi_cambio_indirizzo", oid, _Req(body))
 
     rc = chiedi(111, 1, {"indirizzo": dict(pieno["indirizzo"], cap="27011")})
@@ -13060,6 +13096,7 @@ def prove_email_corriere():
     def scrivi(chi, oid, mail):
         amb = _amb(chi)
         exec("async " + pezzo("indica_email_corriere"), amb)
+        avvisi_ordine_nudi(amb)
         return corri(amb, "indica_email_corriere", oid,
                      _Req({"email_corriere": mail}))
 
@@ -13225,6 +13262,7 @@ def prove_email_corriere():
         exec(pezzo("_email_corriere_da_payload"), amb)
         exec(pezzo("_email_corriere_letta"), amb)
         exec("async " + pezzo("indica_email_corriere"), amb)
+        avvisi_ordine_nudi(amb)
         return amb
 
     vero.execute("UPDATE ordini SET email_corriere='', email_corriere_il=0,"
@@ -13999,6 +14037,7 @@ def prove_nota_compratore():
         exec(pezzo("_nota_da_payload"), amb)
         exec(pezzo("_coda_nota"), amb)
         exec("async " + pezzo("indica_nota"), amb)
+        avvisi_ordine_nudi(amb)
         try:
             return asyncio.new_event_loop().run_until_complete(
                 amb["indica_nota"](oid, _Req({"nota_compratore": testo})))
@@ -19361,7 +19400,7 @@ def prove_tracking_corretto():
     # --- 5) resta scritto: il registro e la traccia -----------------
     prova("la correzione finisce nel registro moderazione", True,
           "registra_moderazione(" in ct)
-    prova("chi aspetta il pacco viene avvisato", True, "await notifica(" in ct)
+    prova("chi aspetta il pacco viene avvisato", True, "await notifica_ordine(" in ct)
 
     # --- 6) il moderatore puo' ARRIVARCI ---------------------------
     # un ordine 'shipped' fra estranei non compare in nessuna coda:
@@ -19431,6 +19470,7 @@ def prove_tracking_venditore():
     giudice_nascosto(amb)
     exec(riga_senza_traccia(), amb)
     exec("async " + pezzo("correggi_tracking_venditore"), amb)
+    avvisi_ordine_nudi(amb)
 
     def correggi(oid, corriere, tracking, chi=222):
         corpo.clear()
@@ -19593,6 +19633,7 @@ def prove_posta_senza_traccia():
         gemelli_trackbot(amb)
         exec(riga_senza_traccia(), amb)
         exec("async " + pezzo("segna_spedito"), amb)
+        avvisi_ordine_nudi(amb)
         try:
             _aio.run(amb["segna_spedito"](7, None, "", ""))
         except NoHttp as e:
@@ -19656,6 +19697,7 @@ def prove_posta_senza_traccia():
     giudice_nascosto(amb)
     exec(riga_senza_traccia(), amb)
     exec("async " + pezzo("correggi_tracking_venditore"), amb)
+    avvisi_ordine_nudi(amb)
 
     def correggi(oid, corriere, tracking):
         corpo.clear()
@@ -19926,6 +19968,7 @@ def prove_tracking_facoltativo():
         gemelli_trackbot(amb)
         exec(riga_senza_traccia(), amb)
         exec("async " + pezzo("segna_spedito"), amb)
+        avvisi_ordine_nudi(amb)
         try:
             _aio.run(amb["segna_spedito"](7, None, "", ""))
         except amb["HTTPException"] as e:
@@ -20003,6 +20046,7 @@ def prove_tracking_facoltativo():
     giudice_nascosto(amb)
     exec(riga_senza_traccia(), amb)
     exec("async " + pezzo("correggi_tracking_venditore"), amb)
+    avvisi_ordine_nudi(amb)
 
     def correggi(oid, corriere, tracking):
         corpo.clear()
@@ -20508,6 +20552,7 @@ def prove_notifica_fail_open():
     exec(pezzo_async("notifica_admin"), catena)
     exec(pezzo_async("polso_ordini_admin"), catena)
     exec(pezzo_async("_incassa_ordine"), catena)
+    avvisi_ordine_nudi(catena)
     esito = gira(catena["_incassa_ordine"](151))
     prova("l'incasso arriva in fondo anche col trasporto tutto rotto",
           {"stato": "locked"}, esito)
@@ -41757,6 +41802,7 @@ def prove_avviso_spedizione():
         gemelli_trackbot(amb)
         exec(riga_senza_traccia(), amb)
         exec("async " + pezzo("segna_spedito"), amb)
+        avvisi_ordine_nudi(amb)
         asyncio.run(amb["segna_spedito"](7, None, "", ""))
         return (detto[0] if detto else ""), scritto
 
@@ -41851,6 +41897,7 @@ def prove_avviso_spedizione():
                "verifica_utente": lambda *a: {"id": 111},
                "HTTPException": type("HTTPException", (Exception,), {})}
         exec("async " + pezzo("reso_spedito"), amb)
+        avvisi_ordine_nudi(amb)
         asyncio.run(amb["reso_spedito"](5, None, "", ""))
         return detto[0], scritto
 
@@ -42145,6 +42192,7 @@ async function tocca(o){
         exec(pezzo("_email_corriere_presente"), amb)
         exec(riga_senza_traccia(), amb)
         exec("async " + pezzo("segna_spedito"), amb)
+        avvisi_ordine_nudi(amb)
         _aio.run(amb["segna_spedito"](7, None, "", ""))
         return detto[0] if detto else ""
 
@@ -42197,6 +42245,7 @@ async function tocca(o){
             "archivia_tracking": lambda *a, **k: None,
             "HTTPException": type("HTTPException", (Exception,), {})})
         exec("async " + pezzo("correggi_tracking"), amb)
+        avvisi_ordine_nudi(amb)
         _aio.run(amb["correggi_tracking"](9, None, "", ""))
         return detto[0]
 
@@ -42481,6 +42530,7 @@ def prove_ricevuta_compratore():
                **{k: _reg[k] for k in ("registra_uscita_negozio",
                                        "_coda_magazzino")}}
         exec("async " + pezzo("_incassa_ordine"), amb)
+        avvisi_ordine_nudi(amb)
         _aio.run(amb["_incassa_ordine"](7))
         return detto
 
@@ -42537,7 +42587,7 @@ def prove_ricevuta_compratore():
     # sposta su verifica_pagamento rimette il silenzio esattamente dove
     # faceva piu' male.
     prova("la ricevuta parte da _incassa_ordine, il funnel", True,
-          'notifica(o["compratore_id"]' in inc)
+          'notifica_ordine(o["compratore_id"], ordine_id' in inc)
     prova("...e la coda la decide il giudice, mai un if a mano", True,
           "_coda_ricevuta(" in inc)
     prova("il titolo si tronca PRIMA e si escapa DOPO", True,
@@ -49719,6 +49769,7 @@ def prove_sollecito_a_comando():
         amb.update(LEVE)
         amb.update(leve)
         exec("async " + pezzo("sollecita_venditore"), amb)
+        avvisi_ordine_nudi(amb)
         try:
             esito = asyncio.new_event_loop().run_until_complete(
                 amb["sollecita_venditore"](ordine_id))
@@ -49866,7 +49917,7 @@ def prove_sollecito_a_comando():
     prova("il titolo nasce scappato", True,
           "titolo = html.escape(" in c)
     prova("la notifica parte DOPO il commit", True,
-          c.index("con.commit()") < c.index("await notifica("))
+          c.index("con.commit()") < c.index("await notifica_ordine("))
     # il gemello del venditore resta quello che era: questo cantiere
     # non lo tocca (le due colonne sono diverse apposta)
     prova("il bottone del venditore non ha cambiato colonna", True,
@@ -49918,6 +49969,7 @@ def prove_sollecito_a_comando():
                "verifica_utente": lambda h, s: {"id": chi},
                **ambiente_in_pagamento()}
         exec("async " + pezzo("sollecita_acquirente"), amb)
+        avvisi_ordine_nudi(amb)
         try:
             esito = asyncio.new_event_loop().run_until_complete(
                 amb["sollecita_acquirente"](ordine_id))
@@ -50362,6 +50414,7 @@ def prove_obiezione_punto():
                    "html": _html,
                    "time": type("t", (), {"time": staticmethod(lambda: 900)})})
         exec("async " + pezzo("obietta_punto"), a2)
+        avvisi_ordine_nudi(a2)
         r = asyncio.run(a2["obietta_punto"](ordine, None, "", ""))
         return r, avvisi
 
@@ -50426,7 +50479,7 @@ def prove_obiezione_punto():
           "solleciti_obiezione=solleciti_obiezione+1" in spc
           and "sollecito_obiezione_il=?" in spc)
     prova("...bussa a CHI COMPRA a ogni squillo", True,
-          'notifica(r["compratore_id"]' in spc)
+          'notifica_ordine(r["compratore_id"], r["id"]' in spc)
     prova("...e al venditore SOLO l'ultimo", True,
           'r["solleciti_obiezione"] == PROMEMORIA_CONFERMA_MAX - 1' in spc)
     prova("...al tetto il 🧊 ai moderatori", True, "notifica_admin" in spc)
@@ -113678,6 +113731,7 @@ def prove_porta_timer():
         # fatto che la riga non si muove
         exec(pezzo("_timbra_pagamento"), amb)
         exec("async " + sbl, amb)
+        avvisi_ordine_nudi(amb)
         esito = asyncio.run(amb["_sblocca_sats"](7, automatico=automatico))
         riga = con.execute("SELECT * FROM ordini WHERE id=7").fetchone()
         return esito, dict(riga), detto
@@ -114286,7 +114340,7 @@ def prove_servizi():
     prova("...con colonne SUE, mai un contatore ereditato", True,
           "solleciti_appuntamento=solleciti_appuntamento+1" in ss)
     prova("bussa a ENTRAMBE le parti, come il gemello dei ritiri", True,
-          ss.count("await notifica(r[") == 4)
+          ss.count("await notifica_ordine(r[") == 4)
     prova("...e al tetto UNA segnalazione ai moderatori, poi silenzio",
           1, ss.count("notifica_admin("))
     prova("il sollecito non tocca i sats", True,
@@ -114386,6 +114440,7 @@ def prove_servizi():
         # `pezzo` taglia dal `def`, quindi l'`async` va rimesso: e' la
         # forma che usano gia' le prove delle altre rotte
         exec("async " + pezzo("apri_disputa"), amb)
+        avvisi_ordine_nudi(amb)
         # la disputa passa da `notifica_admin` (12 ott 2026): il pezzo
         # vero, a gruppo degli admin spento — cioe' un messaggio a testa
         amb.setdefault("MODALITA_COLLAUDO", False)
@@ -117394,7 +117449,7 @@ def prove_connettori_registro():
     prova("...e la coda arriva in fondo al messaggio del venditore",
           True,
           0 <= inc.find("_coda_magazzino(magazzino)")
-          < inc.find('notifica(o["venditore_id"], msg,'))
+          < inc.find('notifica_ordine(o["venditore_id"], ordine_id, msg,'))
     rim = codice(pezzo("_rimborsa_compratore"))
     # EMENDATA (13 ott 2026, cantiere annullata-pagata): il ramo della
     # fattura annullata e pagata ha un commit suo PRIMA — esce senza
@@ -133119,7 +133174,7 @@ def prove_presa_in_carico():
     # comprato, che e' precisamente il difetto che l'idempotenza esiste
     # per togliere. Si guarda la fetta dal ramo alla prima notifica.
     _i = corpo.index("if cur.rowcount == 0:")
-    _uscita = corpo[_i:corpo.index("await notifica(", _i)]
+    _uscita = corpo[_i:corpo.index("await notifica_ordine(", _i)]
     prova("...e il rowcount 0 esce senza riconiare e senza avvisare",
           (True, True),
           ("if cur.rowcount == 0:" in corpo, "return {" in _uscita))
@@ -133147,7 +133202,7 @@ def prove_presa_in_carico():
           True, "busta_il=?" in _upd)
     # LE DUE NOTIFICHE, e il codice che non entra in nessuna delle
     # due: si legge dall'ordine, dove vive cifrato.
-    prova("avvisa entrambe le parti", 2, corpo.count("await notifica("))
+    prova("avvisa entrambe le parti", 2, corpo.count("await notifica_ordine("))
     prova("...e il codice non entra in nessuna notifica",
           False, "{codice}" in rotta)
     prova("...mentre il titolo passa da html.escape (il tubo HTML)",
@@ -159136,7 +159191,9 @@ def prove_annullo_venditore():
                      "_avvisa_offerte_esaurito"):
             exec(f"async def {nome}(*a, **k):\n    return None", amb)
         exec(pezzo_async("_rimborsa_compratore"), amb)
+        avvisi_ordine_nudi(amb)
         exec(pezzo_async("annulla_vendita"), amb)
+        avvisi_ordine_nudi(amb)
         m.amb = amb
         return m
 
@@ -213882,7 +213939,7 @@ def prove_premi_fedelta():
           True, inc.index('"AND venditore_id=?", (o["compratore_id"]')
           < inc.index("premio_pagato = premio_al_pagamento(con, o)")
           < inc.index('riga_premio_pagato(premio_pagato, "venditore")')
-          < inc.index("await notifica(o[\"venditore_id\"], msg")
+          < inc.index("await notifica_ordine(o[\"venditore_id\"], ordine_id, msg")
           and 'riga_premio_pagato(premio_pagato, "compratore")' in inc)
     cl = codice(pezzo("classifica_clienti_negozio"))
     prova("la classifica: solo i MIEI clienti, conclusi, niente prove", True,
@@ -215374,7 +215431,7 @@ def prove_swap_pagamento():
           msg("lnbc-altra"))
     sb = codice(pezzo("_sblocca_sats"))
     prova("...in tutti e quattro i rami riusciti, a chi vende", 4,
-          sb.count('await notifica(o["venditore_id"], fine_swap or'))
+          sb.count('await notifica_ordine(o["venditore_id"], ordine_id, fine_swap or'))
     prova("il collaudo dello swap intero sta negli elenchi della CI", (True, True),
           ("\ncollaudo_swap_pagamento\n" in open("ci/collaudi.txt", encoding="utf-8").read(),
            "\ncollaudo_swap_pagamento.py\n" in open("ci/compila.txt", encoding="utf-8").read()))
@@ -215758,7 +215815,7 @@ def prove_swap_auto_tasto():
            # (9 nov, incasso-annuncio) col «Ogni volta» lo stesso tasto, e
            # il messaggio che chiede di scegliere
            0 < sb.find("bottone = _bottone_swap_auto(ordine_id)") < sb.find("else _msg_swap_auto_conferma)("),
-           'if (not ritenta or not gia_detto) and bottone:\n            await notifica(o["venditore_id"], msg, bottone)' in sb,
+           'if (not ritenta or not gia_detto) and bottone:\n            await notifica_ordine(o["venditore_id"], ordine_id, msg, bottone)' in sb,
            sb.count("_bottone_swap_auto(")))
     apri = pezzo_js(mini, "function apriOrdineDaUrl(){", "\n}\n")
     prova("LA PAGINA: `incasso=1` nell'indirizzo, e chi apre l'ordine dal tasto va all'incasso",
@@ -226745,7 +226802,7 @@ def prove_chiedi_al_venditore():
     inc_v = pezzo("_incassa_ordine")
     prova("«Hai venduto» porta SEMPRE «📦 Apri l'ordine», anche a mano e "
           "senza data (26 nov 2026); l'abbonamento no", True,
-          "if not canale_abbo:\n        await notifica(o[\"venditore_id\"], msg,\n"
+          "if not canale_abbo:\n        await notifica_ordine(o[\"venditore_id\"], ordine_id, msg,\n"
           "                       (BOTTONE_ORDINE_VENDUTO," in inc_v
           and "elif entro:\n        await notifica(o[\"venditore_id\"]" not in inc_v)
     # la spinta del 26 nov e' diventata l'intervallo obbligatorio (27 nov
@@ -235755,6 +235812,149 @@ setTimeout(() => console.log(JSON.stringify([acceso, spento, log, scelta])), 5);
           open("ci/compila.txt", encoding="utf-8").read() + "\n")
 
 
+def prove_avvisi_dicono_ordine():
+    """GLI AVVISI D'ORDINE DICONO DI QUALE ORDINE PARLANO (4 dic 2026).
+
+    Andrea, dalla prova da Tor con piu' annunci in trattativa: «è
+    difficile comprendere a quale annuncio si riferisce una notifica
+    (non capivo quale dei diversi annunci fosse stato spedito).
+    Soprattutto perché non a tutte le notifiche posso cliccare».
+    `notifica_ordine` mette il titolo in testa (se la frase non lo dice
+    gia') e «📦 Apri l'ordine» sotto (se chi chiama non ha un tasto suo).
+    Qui: la testa pura, il recapito coi pezzi intorno di cartone, e il
+    CENSIMENTO — nessun avviso a compratore o venditore di un ordine
+    (`o[...]`/`r[...]`) torna a `notifica` nuda, fuori da un elenco chiuso
+    di funzioni dove quella riga non e' un ordine del mercatino."""
+    print("\n[gli avvisi d'ordine dicono di quale ordine parlano]")
+    import asyncio
+    import html as _h
+
+    amb = {"html": _h, "BOTTONE_ORDINE_VENDUTO": "📦 Apri l'ordine",
+           "URL_PUBBLICO": "https://barattolo.store"}
+    for nome in ("_testa_ordine", "_bottone_ordine"):
+        exec(pezzo(nome), amb)
+    testa = amb["_testa_ordine"]
+    prova("il titolo va in testa, su una riga sua",
+          "🏷 «iPhone 12»\n📦 <b>Il tuo oggetto è in viaggio</b>",
+          testa("iPhone 12", "📦 <b>Il tuo oggetto è in viaggio</b>"))
+    prova("...troncato e POI scappato (testo del venditore, avviso HTML)",
+          "🏷 «&lt;b&gt;Vaso" + "x" * 53 + "»\nciao",
+          testa("<b>Vaso" + "x" * 60, "ciao"))
+    prova("se la frase lo dice gia' fra «» non si ripete",
+          "🔒 <b>Ordine pagato!</b> «iPhone 12» — i sats…",
+          testa("iPhone 12", "🔒 <b>Ordine pagato!</b> «iPhone 12» — i sats…"))
+    prova("...ne' in grassetto, come gli avvisi on-chain",
+          "₿ <b>iPhone 12:</b> chi vende ha scelto",
+          testa("iPhone 12", "₿ <b>iPhone 12:</b> chi vende ha scelto"))
+    prova("...ne' troncato a 40 da chi chiama",
+          "«" + "Bici da corsa Bianchi carbonio 2019 tg 5" + "» venduto",
+          testa("Bici da corsa Bianchi carbonio 2019 tg 54 come nuova",
+                "«" + "Bici da corsa Bianchi carbonio 2019 tg 5" + "» venduto"))
+    prova("...ne' dopo un'etichetta in grassetto («Disputa decisa:» X)",
+          "⚖️ <b>Disputa decisa:</b> Tv. Il moderatore…",
+          testa("Tv", "⚖️ <b>Disputa decisa:</b> Tv. Il moderatore…"))
+    prova("...ma un titolo corto per caso dentro una parola si dice lo stesso",
+          "🏷 «Mac»\nLa Macchina del caffè", testa("Mac", "La Macchina del caffè"))
+    prova("un set: «X + 2 altri», e la frase che dice «X» basta",
+          "«Lego 42115» spedito", testa("Lego 42115 + 2 altri", "«Lego 42115» spedito"))
+    prova("titolo vuoto o «?» (ordine senza righe): la frase com'era",
+          ["ciao", "ciao"], [testa("", "ciao"), testa("?", "ciao")])
+    prova("il tasto: l'indirizzo di «Hai venduto», che il bot traduce",
+          ("📦 Apri l'ordine", "https://barattolo.store/?ordine=42"),
+          amb["_bottone_ordine"](42))
+
+    # --- il recapito, coi pezzi intorno di cartone --------------------
+    mandati = []
+
+    async def _notifica(tg, testo, bottone=None):
+        mandati.append((tg, testo, bottone))
+        return "ok"
+
+    titoli = {7: "Vaso <blu>"}
+
+    def _titolo(oid):
+        if oid == 99:
+            raise RuntimeError("database is locked")
+        return titoli.get(oid, "")
+
+    amb.update({"notifica": _notifica, "_titolo_per_avviso": _titolo,
+                "print": lambda *a, **k: None})
+    exec("async " + pezzo("notifica_ordine"), amb)
+    no = amb["notifica_ordine"]
+
+    def gira(c):
+        return asyncio.new_event_loop().run_until_complete(c)
+
+    gira(no(111, 7, "📦 <b>Il tuo oggetto è in viaggio</b>"))
+    prova("titolo in testa e «📦 Apri l'ordine» sotto",
+          (111, "🏷 «Vaso &lt;blu&gt;»\n📦 <b>Il tuo oggetto è in viaggio</b>",
+           ("📦 Apri l'ordine", "https://barattolo.store/?ordine=7")),
+          mandati[-1])
+    gira(no(222, 7, "⚡ Blocca adesso", ("⚡ Blocca", "https://x/p2p")))
+    prova("il tasto di chi chiama vince", ("⚡ Blocca", "https://x/p2p"),
+          mandati[-1][2])
+    gira(no(222, 99, "ciao"))
+    prova("titolo illeggibile: l'avviso parte com'era, col tasto",
+          (222, "ciao", ("📦 Apri l'ordine", "https://barattolo.store/?ordine=99")),
+          mandati[-1])
+    gira(no(222, 0, "ciao"))
+    prova("senza numero d'ordine (on-chain vecchio): notifica nuda",
+          (222, "ciao", None), mandati[-1])
+
+    # --- il titolo letto dall'ordine vero (mono e set) ----------------
+    import sqlite3
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.executescript(
+        "CREATE TABLE ordini(id INTEGER PRIMARY KEY, annuncio_id INT, quantita INT,"
+        " prezzo_sats INT, spedizione_sats INT, protezione_sats INT, sconto_sats INT);"
+        "CREATE TABLE annunci(id INTEGER PRIMARY KEY, titolo TEXT);"
+        "CREATE TABLE ordine_righe(id INTEGER PRIMARY KEY, ordine_id INT,"
+        " annuncio_id INT, quantita INT, unitario_sats INT, titolo TEXT);"
+        "INSERT INTO annunci VALUES(5,'Bici rossa');"
+        "INSERT INTO ordini VALUES(1,5,1,1000,0,0,0),(2,0,1,3000,0,0,0);"
+        "INSERT INTO ordine_righe VALUES(1,2,8,1,1000,'Lego'),(2,2,9,1,1000,'Puzzle'),"
+        "(3,2,10,1,1000,'Dadi');")
+
+    class _Con:
+        def execute(self, *a):
+            return con.execute(*a)
+
+        def close(self):
+            pass
+
+    amb2 = {"db": _Con}
+    for nome in ("_righe_ordine", "_titolo_ordine", "_titolo_per_avviso"):
+        exec(pezzo(nome), amb2)
+    prova("il titolo di un ordine mono e di un set, e niente per chi non c'e'",
+          ["Bici rossa", "Lego + 2 altri", ""],
+          [amb2["_titolo_per_avviso"](i) for i in (1, 2, 404)])
+
+    # --- il censimento ------------------------------------------------
+    import re as _re
+    src = _SORGENTE
+    # dove `o`/`r` NON sono un ordine del mercatino (offerte, estrazioni,
+    # raccolte, gift card) o l'avviso porta gia' titolo e tasto suoi
+    # (l'abbonamento: il nome del canale e «Rinnova»)
+    fuori = {"ronda_abbonamenti", "scadenze_offerte",
+             "_avvisa_soglie_estrazioni", "raccolta_deposito_controlla",
+             "_raccolta_deposito_ritardatario", "_bitpost_ronda_scadute"}
+    nude = []
+    for m in _re.finditer(r'\bnotifica\(\s*(?:o|r)\["(?:compratore|venditore)_id"\]', src):
+        d = src.rfind("\ndef ", 0, m.start())
+        d2 = src.rfind("\nasync def ", 0, m.start())
+        inizio = max(d, d2)
+        nome = _re.match(r"\n(?:async )?def (\w+)", src[inizio:]).group(1)
+        if nome not in fuori:
+            nude.append(nome)
+    prova("nessun avviso d'ordine a compratore o venditore senza titolo e tasto",
+          [], sorted(set(nude)))
+    prova("...e l'avviso della spedizione, quello che Andrea non capiva, ci passa",
+          True, 'notifica_ordine(o["compratore_id"], ordine_id,' in pezzo("segna_spedito"))
+    prova("le funzioni fuori dal censimento esistono ancora (niente nomi morti)",
+          [], sorted(n for n in fuori if f"def {n}(" not in src))
+
+
 def prove_categorie_delle_prove():
     """LE CATEGORIE DELLE PROVE (5 nov 2026, cantiere «prove per
     categoria»). La mappa `CATEGORIE` regge solo se ogni sezione di
@@ -235991,7 +236191,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_avvisi_venditore blocco_automatico salvadanaio link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_avvisi_venditore blocco_automatico salvadanaio link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -237626,6 +237826,7 @@ def main():
               prove_bitpost_gift_card,
               prove_promozioni,
               prove_chat_spunte,
+              prove_avvisi_dicono_ordine,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(

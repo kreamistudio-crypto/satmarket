@@ -16964,7 +16964,7 @@ async def _mhold_avvisa_tenuta(ordine_id: int, entro: int) -> None:
         if not o:
             return
         giorno, ora = _quando_link(entro)
-        await notifica(o["compratore_id"],
+        await notifica_ordine(o["compratore_id"], ordine_id,
                        f"⏳ <b>Ordine #{int(ordine_id)}: pagamento in "
                        f"sospeso.</b> Il wallet può mostrarlo «in attesa» "
                        f"fino al {giorno} alle {ora}: se l'ordine si annulla "
@@ -19792,8 +19792,8 @@ async def _avvisa_in_pagamento(o, netto: int, automatico: bool,
     Sotto try: un avviso non rompe mai un'uscita."""
     try:
         if not automatico and not o["disputata"]:
-            await notifica(
-                o["compratore_id"],
+            await notifica_ordine(
+                o["compratore_id"], o["id"],
                 "✅ <b>Hai confermato: i sats vanno al venditore, ci pensa "
                 "Barattolo.</b> Per te è tutto fatto: non devi fare altro, "
                 "e la conferma è definitiva. Ti avvisiamo quando l'affare "
@@ -19803,8 +19803,8 @@ async def _avvisa_in_pagamento(o, netto: int, automatico: bool,
                       if o["disputata"] else
                       "Il tempo di conferma è scaduto" if automatico else
                       "L'acquirente ha confermato la ricezione")
-            await notifica(
-                o["venditore_id"],
+            await notifica_ordine(
+                o["venditore_id"], o["id"],
                 f"💸 <b>I tuoi {_fmt_sats(netto)} sats sono in arrivo.</b> "
                 f"{perche}: da qui consegnarteli tocca a Barattolo. Non "
                 f"devi fare niente — ti avvisiamo appena arrivano.")
@@ -20577,7 +20577,7 @@ async def _avvisa_attesa_link(ordine_id: int, paga_dopo: int) -> None:
     cliente = html.escape(nomi.get(o["compratore_id"]) or "Chi ha comprato")
     venditore = html.escape(nomi.get(o["venditore_id"]) or
                             f"id {o['venditore_id']}")
-    await notifica(o["venditore_id"],
+    await notifica_ordine(o["venditore_id"], ordine_id,
                    f"✅ {cliente} ha confermato. I sats ti arrivano il "
                    f"{giorno} alle {ora}: per i primi pagamenti in euro si "
                    f"aspettano {int(LINK_PAGAMENTO_ATTESA_ORE)} ore.")
@@ -26708,6 +26708,84 @@ async def notifica(tg_id: int, testo: str, bottone: tuple = None):
         npub_dice = "senza una npub provata" if not dest_npub else "con la npub"
         esito.append(f"NESSUN CANALE (canale «{canale}», {npub_dice})")
     return " + ".join(esito)
+
+
+# ═══ GLI AVVISI D'ORDINE DICONO DI QUALE ORDINE PARLANO (4 dic 2026) ═══
+# Andrea, dalla prova da Tor con tre annunci in trattativa: «se ho più
+# annunci in trattativa è difficile comprendere a quale annuncio si
+# riferisce una notifica (non capivo quale dei diversi annunci fosse
+# stato spedito). Soprattutto perché non a tutte le notifiche posso
+# cliccare». Su ~150 avvisi d'ordine del mercatino quasi tutti erano
+# senza tasto e piu' della meta' senza titolo («📦 Il tuo oggetto è in
+# viaggio» — quale?). Qui la regola diventa UNA: ogni avviso d'ordine
+# passa da `notifica_ordine`, che mette il titolo dell'oggetto in testa
+# (se la frase non lo dice gia') e il tasto «📦 Apri l'ordine» sotto (se
+# chi chiama non ne ha gia' uno suo, come «⚡ Blocca» o il link del
+# canale). Vale per le tre strade di `notifica`: Telegram, DM Nostr e
+# l'elenco in app. Nessuna frase nuova: solo il titolo, che e' un dato.
+# FAIL-OPEN: se il titolo non si legge l'avviso parte com'era, col tasto.
+def _testa_ordine(titolo: str, testo: str) -> str:
+    """PURA: il testo dell'avviso col titolo in testa, su una riga sua.
+    Il titolo e' testo del VENDITORE e l'avviso e' HTML: si tronca PRIMA
+    e si escapa DOPO (la lezione della ricevuta). Se la frase lo porta
+    gia' — fra «», in grassetto o dopo un'etichetta in grassetto, come
+    la ricevuta «Ordine pagato! «X»», gli avvisi on-chain «<b>X:</b>» o
+    «<b>Disputa decisa:</b> X» — non si ripete."""
+    t = str(titolo or "").strip()
+    if not t or t == "?":
+        return testo
+    corto = html.escape(t[:60])
+    # di un set conta il primo pezzo: «X + 2 altri» nelle frasi e' «X»
+    seme = html.escape(t.split(" + ")[0][:20])
+    # un titolo di almeno otto segni non capita per caso dentro una
+    # frase; uno piu' corto («Tv») si riconosce solo dalla cornice
+    if (len(seme) >= 8 and seme in testo) or any(
+            f"{d}{seme}" in testo for d in ("«", "<b>", "</b> ", "“", "\"")):
+        return testo
+    return f"🏷 «{corto}»\n" + testo
+
+
+def _bottone_ordine(ordine_id) -> tuple:
+    """PURA: il tasto «📦 Apri l'ordine» di un avviso d'ordine del
+    mercatino. Lo stesso indirizzo di «Hai venduto» (`/?ordine=<n>`), che
+    il bot traduce in `startapp=mercatino_<n>` (`_startapp_da_link`)."""
+    return (BOTTONE_ORDINE_VENDUTO, f"{URL_PUBBLICO}/?ordine={int(ordine_id)}")
+
+
+def _titolo_per_avviso(ordine_id) -> str:
+    """Il titolo dell'ordine come lo dicono ricevute e solleciti
+    (`_titolo_ordine`: l'annuncio, o «primo pezzo + N altri» per i set),
+    letto con una connessione sua. '' se l'ordine non c'e'."""
+    con = db()
+    try:
+        o = con.execute("SELECT * FROM ordini WHERE id=?",
+                        (int(ordine_id),)).fetchone()
+        return _titolo_ordine(_righe_ordine(con, o)) if o else ""
+    finally:
+        con.close()
+
+
+async def notifica_ordine(tg_id: int, ordine_id, testo: str,
+                          bottone: tuple = None):
+    """`notifica` per un avviso che parla di UN ordine del mercatino: il
+    titolo in testa e «📦 Apri l'ordine» sotto (il bottone di chi chiama
+    vince). Senza numero d'ordine (una cassaforte on-chain con
+    `ordine_id` a 0) e' `notifica` e basta. La lettura del titolo e'
+    nel loop come quella di `notifica`: una riga per chiave."""
+    try:
+        oid = int(ordine_id or 0)
+    except (TypeError, ValueError):
+        oid = 0
+    if oid <= 0:
+        if bottone:
+            return await notifica(tg_id, testo, bottone)
+        return await notifica(tg_id, testo)
+    try:
+        testo = _testa_ordine(_titolo_per_avviso(oid), testo)
+    except Exception as e:
+        print(f"⚠️ Titolo dell'ordine {oid} non letto per l'avviso ({e}): "
+              f"parte senza")
+    return await notifica(tg_id, testo, bottone or _bottone_ordine(oid))
 
 
 # ---------- I TIMBRI DEGLI AVVISI PERIODICI (ago 2026) --------------
@@ -43028,8 +43106,8 @@ async def _chiedi_fattura_nuova(ordine_id: int, esame: dict, a_verbale) -> dict:
             "📨 La fattura nuova era già stata chiesta a chi vende: "
             "aspettiamo che la incolli.")}
     a_verbale("chiesta la fattura nuova a chi vende")
-    await notifica(
-        o["venditore_id"],
+    await notifica_ordine(
+        o["venditore_id"], ordine_id,
         f"💸 <b>Ordine #{ordine_id}: ci serve una fattura nuova.</b> Il "
         f"pagamento dei tuoi <b>{_fmt_sats(esame['sats'])} sats</b> è "
         f"rimasto bloccato per un guasto <b>nostro</b>, non tuo, e te li "
@@ -52868,7 +52946,7 @@ async def scegli_consegna_ordine(ordine_id: int, req: Request,
     con.close()
     NOMI = {"spedizione": "spedizione (inclusa nel prezzo)",
             "ritiro": "ritiro in zona", "digitale": "codice online"}
-    await notifica(a["venditore_id"],
+    await notifica_ordine(a["venditore_id"], ordine_id,
                    f"📦 <b>Il vincitore ha scelto: "
                    f"{NOMI.get(scelta, scelta)}.</b> «{a['titolo'][:60]}» "
                    f"— prepara la consegna dal pannello dell'ordine "
@@ -58694,7 +58772,7 @@ async def _incassa_ordine(ordine_id: int) -> dict:
     # L'ABBONAMENTO (20 nov 2026) ha i suoi avvisi, nel giro del link:
     # «spedisci» e «il deposito aspetta il pacco» qui direbbero il falso
     if not canale_abbo:
-        await notifica(o["venditore_id"], msg,
+        await notifica_ordine(o["venditore_id"], ordine_id, msg,
                        (BOTTONE_ORDINE_VENDUTO,
                         f"{URL_PUBBLICO}/?ordine={int(ordine_id)}"))
     # LA RICEVUTA DEL COMPRATORE, su OGNI strada dell'accredito: da qui
@@ -58705,7 +58783,7 @@ async def _incassa_ordine(ordine_id: int) -> dict:
     # dell'avviso di spedizione).
     titolo = html.escape(_titolo_ordine(righe)[:60])
     if not canale_abbo:
-        await notifica(o["compratore_id"],
+        await notifica_ordine(o["compratore_id"], ordine_id,
                        f"🔒 <b>Ordine pagato!</b> «{titolo}» — i sats "
                        f"sono nel deposito di garanzia: "
                        + _coda_ricevuta(o["consegna_scelta"], o["via_punto"],
@@ -58802,7 +58880,7 @@ async def indica_punto_ritiro(ordine_id: int, req: Request,
     con.commit()
     con.close()
     if cambiato or apriva:
-        await notifica(o["venditore_id"],
+        await notifica_ordine(o["venditore_id"], ordine_id,
                        "📦 <b>Il compratore ha "
                        + ("risposto alla tua segnalazione" if apriva
                           else "indicato il punto di ritiro")
@@ -58938,7 +59016,7 @@ async def obietta_punto(ordine_id: int, req: Request,
     con.commit()
     con.close()
     etichetta = dict(MOTIVI_PUNTO)[motivo]
-    await notifica(o["compratore_id"],
+    await notifica_ordine(o["compratore_id"], ordine_id,
                    f"📦 <b>Il punto di ritiro che hai indicato non va "
                    f"bene</b> per l'ordine #{ordine_id}: «{etichetta}». "
                    + (f"Il venditore ne ha proposti {len(proposte)}: "
@@ -59012,7 +59090,7 @@ async def proponi_appuntamento(ordine_id: int, req: Request,
                 (quando, adesso, 0 if primo else adesso, adesso, ordine_id))
     con.commit()
     con.close()
-    await notifica(o["compratore_id"],
+    await notifica_ordine(o["compratore_id"], ordine_id,
                    f"📅 <b>{'Appuntamento proposto' if primo else 'Appuntamento spostato'}</b> "
                    f"per l'ordine #{ordine_id}: "
                    f"<b>{_quando_appuntamento(quando)}</b>. "
@@ -59084,7 +59162,7 @@ async def conferma_appuntamento(ordine_id: int, req: Request,
     if not fatto:
         raise HTTPException(409, "La data è cambiata mentre confermavi: "
                                  "guarda quella nuova")
-    await notifica(o["venditore_id"],
+    await notifica_ordine(o["venditore_id"], ordine_id,
                    f"✅ <b>Appuntamento confermato</b> per l'ordine "
                    f"#{ordine_id}: <b>{_quando_appuntamento(o['appuntamento_il'])}</b>. "
                    f"Lascia il collegamento nell'ordine, così chi ha "
@@ -59150,7 +59228,7 @@ async def deposita_accesso(ordine_id: int, req: Request,
     con.close()
     # STATICA: il collegamento non entra mai nell'HTML di una
     # notifica — si legge nell'ordine, sotto esc().
-    await notifica(o["compratore_id"],
+    await notifica_ordine(o["compratore_id"], ordine_id,
                    f"🔗 <b>{'Il collegamento è pronto' if primo else 'Il collegamento è cambiato'}</b> "
                    f"per l'ordine #{ordine_id}: lo trovi nell'ordine, "
                    f"nella Mini App.")
@@ -59239,7 +59317,7 @@ async def indica_nota(ordine_id: int, req: Request,
         # il journal dice il FATTO e la misura, mai il testo (il patto
         # del contenuto digitale)
         print(f"📝 Nota ordine #{ordine_id}: {len(prima)} -> {len(nota)} car.")
-        await notifica(o["venditore_id"], _coda_nota(bool(prima), bool(nota)))
+        await notifica_ordine(o["venditore_id"], ordine_id, _coda_nota(bool(prima), bool(nota)))
     return {"ok": True, "nota_compratore": nota}
 
 
@@ -59310,7 +59388,7 @@ async def indica_indirizzo(ordine_id: int, req: Request,
     # dentro i log del VPS sarebbe un indirizzo fuori dalla promessa.
     print(f"🏠 Ordine #{ordine_id}: indirizzo di casa indicato dal "
           f"compratore")
-    await notifica(o["venditore_id"],
+    await notifica_ordine(o["venditore_id"], ordine_id,
                    "📦 <b>L'acquirente ha indicato l'indirizzo di "
                    "spedizione</b>: lo trovi nell'ordine, nella Mini App.",
                    (BOTTONE_ORDINE_VENDUTO,
@@ -59387,7 +59465,7 @@ async def chiedi_cambio_indirizzo(ordine_id: int, req: Request,
     print(f"📮 Ordine #{ordine_id}: il compratore chiede di cambiare "
           f"l'indirizzo" + (" (nuova richiesta)" if sostituisce else ""))
     spedito = o["stato"] == "shipped"
-    await notifica(o["venditore_id"],
+    await notifica_ordine(o["venditore_id"], ordine_id,
                    "📮 <b>L'acquirente chiede di cambiare l'indirizzo di "
                    "spedizione.</b> Il nuovo indirizzo vale solo se lo "
                    "accetti: aprilo nell'ordine e scegli "
@@ -59476,12 +59554,12 @@ async def rispondi_cambio_indirizzo(ordine_id: int, req: Request,
           f"{'ACCETTATO' if accetta else 'rifiutato'} dal venditore")
     bottone = ("📦 Apri l'ordine", f"{URL_PUBBLICO}/?ordine={int(ordine_id)}")
     if accetta:
-        await notifica(o["compratore_id"],
+        await notifica_ordine(o["compratore_id"], ordine_id,
                        "✅ <b>Il venditore ha accettato il cambio "
                        "d'indirizzo</b>: il pacco va al nuovo indirizzo.",
                        bottone)
     else:
-        await notifica(o["compratore_id"],
+        await notifica_ordine(o["compratore_id"], ordine_id,
                        "✖️ <b>Il venditore non ha accettato il cambio "
                        "d'indirizzo</b>: il pacco va all'indirizzo di "
                        "prima (forse era già partito). Se serve, "
@@ -59697,7 +59775,7 @@ async def indica_email_corriere(ordine_id: int, req: Request,
     print(f"📧 Ordine #{ordine_id}: email per il corriere "
           f"{'tolta' if not dopo else 'corretta' if correzione else 'indicata'}"
           f" dal compratore")
-    await notifica(o["venditore_id"], _coda_email_corriere(prima, dopo))
+    await notifica_ordine(o["venditore_id"], ordine_id, _coda_email_corriere(prima, dopo))
     return {"ok": True,
             "email_corriere_il": o["email_corriere_il"]
             or (adesso if dopo else 0),
@@ -59951,12 +60029,12 @@ async def deposita_busta_ritiro(ordine_id: int, req: Request,
     # da una sola delle due strade. Testi statici, mai il contenuto.
     if o["stato"] != "locked":
         if correzione:
-            await notifica(o["compratore_id"],
+            await notifica_ordine(o["compratore_id"], ordine_id,
                            "📦 <b>Le istruzioni di ritiro sono state "
                            "aggiornate</b>: apri l'ordine e usa il "
                            "nome e il codice nuovi.")
         else:
-            await notifica(o["compratore_id"], MSG_BUSTA_PRONTA)
+            await notifica_ordine(o["compratore_id"], ordine_id, MSG_BUSTA_PRONTA)
     return {"ok": True, "busta_il": o["busta_il"] or adesso,
             "busta_correzioni": o["busta_correzioni"]
             + (1 if correzione else 0)}
@@ -60038,7 +60116,7 @@ async def dichiara_busta_diretta(ordine_id: int,
     # L'aspettativa del compratore cambia — gli era stato promesso
     # «ti avviseremo quando il codice sara' nell'ordine» — e glielo
     # si dice. Testo STATICO, la lingua della famiglia busta.
-    await notifica(o["compratore_id"],
+    await notifica_ordine(o["compratore_id"], ordine_id,
                    "📦 <b>Aggiornamento sul ritiro</b>: il venditore ha "
                    "indicato i tuoi recapiti come destinatario — il "
                    "codice di ritiro ti arriva direttamente dal "
@@ -60288,14 +60366,14 @@ async def punto_preso_in_carico(ordine_id: int,
     # venditore e' la PROVA che non aveva, cioe' la ragione per cui
     # questa rete puo' esistere. Il codice pero' non entra in nessuna
     # delle due notifiche: si legge dall'ordine, dove vive cifrato.
-    await notifica(o["compratore_id"],
+    await notifica_ordine(o["compratore_id"], ordine_id,
                    f"\U0001f3ea <b>Il tuo pacco e' arrivato</b> a {nome}."
                    f"\n\n«{titolo}»\n\n"
                    "Apri l'ordine: dentro trovi il <b>codice di ritiro</b> "
                    "da dire al banco. Vai a ritirarlo presto — e quando "
                    "ce l'hai in mano conferma la ricezione, così i sats "
                    "vanno al venditore.")
-    await notifica(o["venditore_id"],
+    await notifica_ordine(o["venditore_id"], ordine_id,
                    f"\U0001f3ea <b>Il pacco è arrivato al punto</b> "
                    f"({nome}).\n\n«{titolo}»\n\n"
                    "Il punto lo ha segnato qui dentro, con la data: adesso "
@@ -60786,7 +60864,7 @@ async def segna_spedito(ordine_id: int, req: Request,
     else:
         viaggio = ""
     if corriere == "Ritiro in zona":
-        await notifica(o["compratore_id"],
+        await notifica_ordine(o["compratore_id"], ordine_id,
                        f"🤝 <b>Il venditore ha segnato la consegna a mano</b>. "
                        f"Se hai ritirato l'oggetto, confermalo nella Mini App "
                        f"per sbloccare i sats al venditore.")
@@ -60798,12 +60876,12 @@ async def segna_spedito(ordine_id: int, req: Request,
             # depositata in silenzio su 'locked', e il segnale
             # d'arrivo parte da QUI — una volta sola, mai il doppione
             # «in viaggio» + «ti aspetta».
-            await notifica(o["compratore_id"], MSG_BUSTA_PRONTA)
+            await notifica_ordine(o["compratore_id"], ordine_id, MSG_BUSTA_PRONTA)
         elif diretta_ts:
             # LA BUSTA DIRETTA: qui non si promette «il codice sara'
             # nell'ordine», che non arrivera' mai — lo manda il
             # corriere ai recapiti del compratore, e lo si dice.
-            await notifica(o["compratore_id"],
+            await notifica_ordine(o["compratore_id"], ordine_id,
                 f"📦 <b>Il tuo oggetto è in viaggio verso il punto di "
                 f"ritiro</b>{viaggio}! Il venditore ha indicato i "
                 f"tuoi recapiti come destinatario: il codice per "
@@ -60813,7 +60891,7 @@ async def segna_spedito(ordine_id: int, req: Request,
             # Il caso normale: il pacco parte, il codice arrivera'
             # al venditore quando il pacco e' al punto — e sara' il
             # deposito della busta a dire «ti aspetta».
-            await notifica(o["compratore_id"],
+            await notifica_ordine(o["compratore_id"], ordine_id,
                 f"📦 <b>Il tuo oggetto è in viaggio verso il punto di "
                 f"ritiro</b>{viaggio}! Ti avviseremo quando il nome "
                 f"e il codice per ritirarlo saranno nell'ordine.")
@@ -60825,10 +60903,10 @@ async def segna_spedito(ordine_id: int, req: Request,
             # Sulla rete di casa il codice lo scrive il server alla
             # presa in carico: li' al venditore non si chiede niente.
             if not o["punto_barattolo"]:
-                await notifica(o["venditore_id"], MSG_CODICE_A_TE)
+                await notifica_ordine(o["venditore_id"], ordine_id, MSG_CODICE_A_TE)
         return {"ok": True}
     dettaglio = viaggio.strip() or "in consegna a mano"
-    await notifica(o["compratore_id"],
+    await notifica_ordine(o["compratore_id"], ordine_id,
                    f"📦 <b>Il tuo oggetto è in viaggio</b> {dettaglio}! "
                    f"Quando arriva, conferma nella Mini App per sbloccare i "
                    f"sats al venditore.")
@@ -60937,12 +61015,12 @@ def _impronta(testo: str) -> str:
 
 
 async def _avvisa_consegna_digitale(compratore_id: int, n: int,
-                                    riquadri: bool):
+                                    riquadri: bool, ordine_id: int = 0):
     """L'avviso a chi compra che il contenuto c'e': lo stesso dalla
     consegna a mano e dalla scorta (24 nov 2026), cosi' chi compra non
     vede differenze. `riquadri`: i codici si aprono uno alla volta."""
     if riquadri:
-        await notifica(compratore_id,
+        await notifica_ordine(compratore_id, ordine_id,
                        f"💾 <b>Il venditore ha consegnato i {n} codici</b> "
                        f"del tuo acquisto digitale! Si aprono <b>uno alla "
                        f"volta</b>: apri il primo nella Mini App, provalo e "
@@ -60951,7 +61029,7 @@ async def _avvisa_consegna_digitale(compratore_id: int, n: int,
                        f"disputa se non va. ⚠️ Un codice aperto non torna "
                        f"indietro.")
         return
-    await notifica(compratore_id,
+    await notifica_ordine(compratore_id, ordine_id,
                    f"💾 <b>Il venditore ha consegnato il contenuto</b> del "
                    f"tuo acquisto digitale! Rivelalo nella Mini App e "
                    f"provalo subito: dalla rivelazione hai "
@@ -61055,7 +61133,8 @@ async def _consegna_codici(con, o, d: dict) -> dict:
         print(f"💾 Ordine #{ordine_id}: {n} codici consegnati uno per "
               f"riquadro (impronte "
               f"{', '.join(_impronta(c) for c in finali)})")
-        await _avvisa_consegna_digitale(o["compratore_id"], n, True)
+        await _avvisa_consegna_digitale(o["compratore_id"], n, True,
+                                        o["id"])
         return {"ok": True, "stato": "shipped", "codici_n": n,
                 "correzioni": 0, "documento": False}
     cambiati = [k for k in range(1, n + 1) if finali[k - 1] != vecchi.get(k, "")]
@@ -61091,7 +61170,7 @@ async def _consegna_codici(con, o, d: dict) -> dict:
     con.close()
     print(f"💾 Ordine #{ordine_id}: codici corretti prima dell'apertura "
           f"({', '.join(f'{k}: {_impronta(finali[k - 1])}' for k in cambiati) or 'solo le istruzioni'})")
-    await notifica(o["compratore_id"],
+    await notifica_ordine(o["compratore_id"], o["id"],
                    "💾 <b>Il venditore ha aggiornato i codici non ancora "
                    "aperti</b> del tuo acquisto digitale: li trovi "
                    "nell'ordine, nella Mini App.")
@@ -61160,7 +61239,7 @@ async def _leggi_codici(con, o, user, admin_disputa: bool, req) -> dict:
                "correzioni": r["correzioni"]} for r in righe]
     if prima_volta:
         print(f"👁 Ordine #{ordine_id}: aperto il codice 1 di {n}")
-        await notifica(o["venditore_id"],
+        await notifica_ordine(o["venditore_id"], o["id"],
                        f"👁 L'acquirente ha <b>aperto il primo dei {n} "
                        f"codici</b>: gli altri si aprono uno alla volta, "
                        f"man mano che conferma che funzionano. I sats ti "
@@ -61553,7 +61632,7 @@ async def _abbonamento_dopo_incasso(ordine_id: int, canale: int):
             con.commit()
             print(f"🔑 Ordine #{ordine_id}: abbonamento rinnovato "
                   f"(scade {_giorno_abbonamento(scade)})")
-            await notifica(o["compratore_id"],
+            await notifica_ordine(o["compratore_id"], ordine_id,
                            f"🔑 <b>Abbonamento"
                            f"{' a ' + _nel(nome) if nome else ''} "
                            f"rinnovato</b> fino al "
@@ -61568,7 +61647,7 @@ async def _abbonamento_dopo_incasso(ordine_id: int, canale: int):
             await _avvisa_guasto_abbonamento("creare il link d'invito")
             return
         nome = await nome_canale(canale)
-        await notifica(o["compratore_id"],
+        await notifica_ordine(o["compratore_id"], ordine_id,
                        f"🔑 <b>Abbonamento"
                        f"{' a ' + _nel(nome) if nome else ''} pagato!</b> "
                        "Il tuo link d'invito è "
@@ -61579,7 +61658,7 @@ async def _abbonamento_dopo_incasso(ordine_id: int, canale: int):
                         f"{URL_PUBBLICO}/?ordine={int(ordine_id)}"))
         # a chi vende, qui e non in «Hai venduto»: sul rinnovo non c'e'
         # nessun link che parte, e i sats arrivano con «Affare concluso»
-        await notifica(o["venditore_id"],
+        await notifica_ordine(o["venditore_id"], ordine_id,
                        f"🔑 <b>Nuovo abbonamento"
                        f"{' a ' + _nel(nome) if nome else ''} venduto!</b> "
                        f"Il link d'invito è partito da solo: i sats ti "
@@ -61695,13 +61774,13 @@ async def abbonamento_richiesta_ingresso(rq: dict):
     finally:
         con.close()
     nome = await nome_canale(canale)
-    await notifica(o["compratore_id"],
+    await notifica_ordine(o["compratore_id"], o["id"],
                    f"✅ <b>Sei dentro"
                    f"{' ' + _nel(nome) if nome else ''}!</b> Abbonamento "
                    f"attivo fino al "
                    f"{_giorno_abbonamento(scade)}. Ti avvisiamo "
                    f"{ABBONAMENTO_AVVISO_GIORNI} giorni prima della scadenza.")
-    await notifica(o["venditore_id"],
+    await notifica_ordine(o["venditore_id"], o["id"],
                    f"🔑 <b>Un nuovo abbonato è entrato "
                    f"{'in ' + _nel(nome) if nome else 'nel canale'}:</b> "
                    f"i sats stanno arrivando.")
@@ -62074,8 +62153,9 @@ async def _scorta_dopo_incasso(ordine_id: int):
               f"{'codice consegnato' if n == 1 else 'codici consegnati'} "
               f"dalla scorta (ne restano {restano})")
         await _avvisa_consegna_digitale(o["compratore_id"], n,
-                                        n >= 2 and codici_uno_alla_volta(o))
-        await notifica(o["venditore_id"], msg_scorta_consegnato(n, restano))
+                                        n >= 2 and codici_uno_alla_volta(o),
+                                        ordine_id)
+        await notifica_ordine(o["venditore_id"], ordine_id, msg_scorta_consegnato(n, restano))
     except Exception as e:
         print(f"⚠️ Ordine #{ordine_id}: scorta dopo l'incasso interrotta: "
               f"{e}")
@@ -62087,7 +62167,7 @@ async def _avvisa_scorta_finita(o):
     """A chi vende: i codici pronti non bastano, quest'ordine va
     consegnato a mano come ieri."""
     print(f"🔑 Ordine #{o['id']}: la scorta non basta, consegna a mano")
-    await notifica(o["venditore_id"], msg_scorta_finita(o["id"]))
+    await notifica_ordine(o["venditore_id"], o["id"], msg_scorta_finita(o["id"]))
 
 
 @app.post("/api/orders/{ordine_id}/consegna-digitale")
@@ -62282,12 +62362,13 @@ async def consegna_digitale(ordine_id: int, req: Request,
     if correzione:
         # statica come le sorelle: nell'HTML di un avviso il contenuto
         # non ci entra per costruzione
-        await notifica(o["compratore_id"],
+        await notifica_ordine(o["compratore_id"], ordine_id,
                        "💾 <b>Il venditore ha aggiornato il contenuto</b> "
                        "del tuo acquisto digitale: apri l'ordine e rivela "
                        "quello nuovo.")
     else:
-        await _avvisa_consegna_digitale(o["compratore_id"], 1, False)
+        await _avvisa_consegna_digitale(o["compratore_id"], 1, False,
+                                        o["id"])
     return {"ok": True, "stato": "shipped",
             "correzioni": o["contenuto_correzioni"] + (1 if correzione else 0),
             "documento": bool(file_nome)}
@@ -62397,7 +62478,7 @@ async def leggi_contenuto_digitale(ordine_id: int,
     if prima_volta:
         print(f"👁 Ordine #{ordine_id}: contenuto digitale rivelato "
               f"dal compratore")
-        await notifica(o["venditore_id"],
+        await notifica_ordine(o["venditore_id"], ordine_id,
                        f"👁 L'acquirente ha <b>rivelato il contenuto</b> "
                        f"del suo acquisto digitale: ha "
                        f"{ORE_CONFERMA_DIGITALE} ore per provarlo, poi i "
@@ -62519,7 +62600,7 @@ async def sollecita_acquirente(ordine_id: int, x_tg_init_data: str = Header(""),
                 (int(time.time()), ordine_id))
     con.commit()
     con.close()
-    await notifica(o["compratore_id"],
+    await notifica_ordine(o["compratore_id"], ordine_id,
                    "🔔 <b>Promemoria dal venditore:</b> se il pacco è arrivato, "
                    "apri l'ordine nella Mini App e conferma la ricezione (o "
                    "segnala un problema). Grazie! 🙏")
@@ -62732,7 +62813,7 @@ async def sollecita_venditore(ordine_id: int, x_tg_init_data: str = Header(""),
         # solo lui puo' fare e da cui discende tutto il resto.
         # Il titolo dell'annuncio NON entra: il punto non sa cosa c'e'
         # nel pacco, ed e' la stessa minimizzazione della busta.
-        await notifica(a_chi,
+        await notifica_ordine(a_chi, ordine_id,
                        f"\U0001f3ea <b>Chi aspetta il pacco dell'ordine "
                        f"#{ordine_id} sta aspettando il codice di "
                        "ritiro.</b>\n"
@@ -62752,7 +62833,7 @@ async def sollecita_venditore(ordine_id: int, x_tg_init_data: str = Header(""),
         # l'indirizzo»: il recapito puo' essere giusto e il messaggio
         # essere finito nello spam, o il pacco non essere ancora
         # arrivato al punto.
-        await notifica(o["venditore_id"],
+        await notifica_ordine(o["venditore_id"], ordine_id,
                        f"📮 <b>Chi ha comprato «{titolo}» non ha "
                        "ricevuto il codice di ritiro.</b>\n"
                        "Hai indicato i suoi recapiti come "
@@ -62770,7 +62851,7 @@ async def sollecita_venditore(ordine_id: int, x_tg_init_data: str = Header(""),
         # compratore ad aver premuto — e non promette un arrivo che
         # non possiamo verificare (decisione di Andrea: niente «e'
         # arrivato al punto», Barattolo coi corrieri non parla).
-        await notifica(o["venditore_id"],
+        await notifica_ordine(o["venditore_id"], ordine_id,
                        f"🔔 <b>Chi ha comprato «{titolo}» sta aspettando "
                        "il codice di ritiro.</b>\n"
                        "Controlla la mail del corriere — il codice "
@@ -62784,7 +62865,7 @@ async def sollecita_venditore(ordine_id: int, x_tg_init_data: str = Header(""),
     # UN PROMEMORIA, NON UN RIMPROVERO: nella maggior parte dei casi
     # chi non ha spedito ha solo avuto una giornata storta, e il testo
     # deve dirlo — non e' cortesia, e' la verita' statistica.
-    await notifica(o["venditore_id"],
+    await notifica_ordine(o["venditore_id"], ordine_id,
                    f"👋 <b>Un promemoria gentile per «{titolo}»</b>\n"
                    + ("Chi ha comprato aspetta ancora la data."
                       if servizio else
@@ -67740,7 +67821,7 @@ async def imposta_ferie(req: Request,
                     else f"«{titolo}»")
             resta = ("Gli annunci restano" if o.get("carrello")
                      else "L'annuncio resta")
-            await notifica(o["compratore_id"],
+            await notifica_ordine(o["compratore_id"], o["id"],
                 f"🕊 Il venditore di {cosa} "
                 f"è andato in ferie: la tua offerta decade. {resta} "
                 f"in vetrina — riapre il {data_ferie(fino)}, e da "
@@ -105795,7 +105876,7 @@ async def swap_auto_rilancia_fermi() -> int:
             # la rete l'aveva buttato: ritrasmesso com'era, niente da dire
             # sui sats (la transazione e' la stessa)
             continue
-        await notifica(r["venditore_id"],
+        await notifica_ordine(r["venditore_id"], r["ordine_id"],
             f"🔁 <b>{titolo}:</b> la rete bitcoin è intasata e il tuo ritiro "
             "era fermo, così l'abbiamo rilanciato con una commissione più "
             f"alta. Arrivano <b>{_fmt_sats(esito['sats'])} sats</b> (prima "
@@ -106176,7 +106257,7 @@ async def swap_auto_giro() -> int:
         partiti += 1
         print(f"₿ Swap automatico dell'ordine #{r['ordine_id']}: ritiro "
               f"{esito['txid']} verso {r['destinazione'][:10]}…", flush=True)
-        await notifica(r["venditore_id"],
+        await notifica_ordine(r["venditore_id"], r["ordine_id"],
             f"₿ <b>{html.escape(str(r['titolo'] or '')[:40])}:</b> i tuoi "
             f"bitcoin sono partiti, <b>{_fmt_sats(esito.get('sats') or r['ricevi'])}"
             f" sats</b> verso "
@@ -107535,12 +107616,12 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
             fine_swap = await _msg_swap_arrivato(
                 ordine_id, o["invoice_venditore"] or bolt11, invito)
             if automatico:
-                await notifica(o["venditore_id"], fine_swap or
+                await notifica_ordine(o["venditore_id"], ordine_id, fine_swap or
                                f"🔓 <b>Sats sbloccati automaticamente!</b> Il tempo di "
                                f"conferma è scaduto senza problemi segnalati: "
                                f"<b>{_fmt_sats(netto)} sats</b> sono in arrivo nel tuo wallet. ⚡ "
                                f"{invito}")
-                await notifica(o["compratore_id"],
+                await notifica_ordine(o["compratore_id"], ordine_id,
                                f"✅ <b>Affare concluso:</b> «{titolo}». Il tempo per "
                                f"confermare o aprire una disputa è scaduto e i sats "
                                f"sono stati sbloccati al venditore. Grazie per aver "
@@ -107548,11 +107629,11 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
             elif o["disputata"]:
                 # Lo sblocco arriva da una disputa decisa al venditore:
                 # il messaggio dice la verita', non «ha confermato».
-                await notifica(o["venditore_id"], fine_swap or
+                await notifica_ordine(o["venditore_id"], ordine_id, fine_swap or
                                f"⚖️ <b>La disputa è stata decisa a tuo favore:</b> "
                                f"<b>{_fmt_sats(netto)} sats</b> sono in arrivo nel tuo wallet. "
                                f"Affare concluso! ⚡ {invito}")
-                await notifica(o["compratore_id"],
+                await notifica_ordine(o["compratore_id"], ordine_id,
                                f"⚖️ <b>La disputa su «{titolo}» è stata decisa a "
                                f"favore del venditore:</b> i sats gli sono stati "
                                f"sbloccati. {invito}")
@@ -107561,20 +107642,20 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
                 # «sono in arrivo» (o aspettava da un giro precedente),
                 # quindi qui non gli si ridice che l'acquirente ha
                 # confermato: gli si dice la sola cosa nuova.
-                await notifica(o["venditore_id"], fine_swap or
+                await notifica_ordine(o["venditore_id"], ordine_id, fine_swap or
                                f"✅ <b>Arrivati ✓</b> I tuoi "
                                f"<b>{_fmt_sats(netto)} sats</b> sono nel tuo "
                                f"wallet. Affare concluso! ⚡ {invito}")
-                await notifica(o["compratore_id"],
+                await notifica_ordine(o["compratore_id"], ordine_id,
                                f"✅ <b>Affare concluso:</b> «{titolo}». "
                                f"I sats sono arrivati al venditore. "
                                f"Grazie per aver usato Barattolo 🫙 {invito}")
             else:
-                await notifica(o["venditore_id"], fine_swap or
+                await notifica_ordine(o["venditore_id"], ordine_id, fine_swap or
                                f"🔓 <b>Sats sbloccati!</b> L'acquirente ha confermato la "
                                f"ricezione: <b>{_fmt_sats(netto)} sats</b> sono in arrivo nel tuo "
                                f"wallet. Affare concluso! ⚡ {invito}")
-                await notifica(o["compratore_id"],
+                await notifica_ordine(o["compratore_id"], ordine_id,
                                f"✅ <b>Affare concluso:</b> «{titolo}». "
                                f"Grazie per aver usato Barattolo 🫙 {invito}")
             # Un affare concluso puo' far scattare distintivi a
@@ -107678,8 +107759,8 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
         # sola: solo nel giro in cui l'ordine cambia stato davvero, o
         # ogni ritentativo fallito glielo ridirebbe.
         if o["disputata"] and primo_giro:
-            await notifica(
-                o["compratore_id"],
+            await notifica_ordine(
+                o["compratore_id"], ordine_id,
                 "⚖️ <b>La disputa è stata decisa a favore del venditore.</b> "
                 "I sats gli spettano; appena ci dà un modo per riceverli "
                 "l'ordine si chiude. Se pensi che ci sia stato un errore, "
@@ -107695,8 +107776,8 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
         # UNA volta sola, nel giro in cui l'ordine cambia stato
         # davvero, come la gemella qui sopra.
         if automatico and primo_giro:
-            await notifica(
-                o["compratore_id"],
+            await notifica_ordine(
+                o["compratore_id"], ordine_id,
                 f"⏳ <b>L'acquisto si è chiuso da solo:</b> il tempo per "
                 f"confermare o aprire una disputa è scaduto. I sats "
                 f"<b>non sono ancora usciti</b> — il venditore non ci ha dato "
@@ -107782,9 +107863,9 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
         # (il tasto solo quando c'e': chi chiama notifica senza, la
         # chiama come l'ha sempre chiamata)
         if (not ritenta or not gia_detto) and bottone:
-            await notifica(o["venditore_id"], msg, bottone)
+            await notifica_ordine(o["venditore_id"], ordine_id, msg, bottone)
         elif not ritenta or not gia_detto:
-            await notifica(o["venditore_id"], msg)
+            await notifica_ordine(o["venditore_id"], ordine_id, msg)
         return {"ok": False, "stato": "confirmed", "ritenta": ritenta,
                 "motivo": taccuino.get("motivo") or "",
                 "scaduta": taccuino.get("scaduta") or ""}
@@ -108206,7 +108287,7 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                     _titolo_ordine(_righe_ordine(con, o))[:60])
                 con.commit()
                 con.close()
-                await notifica(o["compratore_id"],
+                await notifica_ordine(o["compratore_id"], ordine_id,
                                f"↩️ <b>Rimborso della fattura annullata:</b> "
                                f"<b>{_fmt_sats(importo)} sats</b> in arrivo nel "
                                f"tuo wallet, per intero.")
@@ -108274,19 +108355,19 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                 # le parole dell'annullo: il motivo gliel'ha gia' detto
                 # l'avviso di annulla_vendita, qui si dice che i sats
                 # sono partiti
-                await notifica(o["compratore_id"],
+                await notifica_ordine(o["compratore_id"], ordine_id,
                                f"↩️ <b>Rimborso dell'ordine annullato:</b> "
                                f"<b>{_fmt_sats(importo)} sats</b> in arrivo nel "
                                f"tuo wallet, per intero. ⭐ Com'è andata? Apri "
                                f"l'ordine nella Mini App e lascia un feedback.")
-                await notifica(o["venditore_id"],
+                await notifica_ordine(o["venditore_id"], ordine_id,
                                "↩️ Ordine annullato: i sats sono tornati per "
                                "intero all'acquirente.")
             elif pezzi_v:
-                await notifica(o["compratore_id"],
+                await notifica_ordine(o["compratore_id"], ordine_id,
                                _msg_codici_compratore(importo, pezzi_v,
                                                       codici_n, True))
-                await notifica(o["venditore_id"],
+                await notifica_ordine(o["venditore_id"], ordine_id,
                                _msg_codici_venditore(spese_rese, pezzi_v,
                                                      codici_n, True)
                                + ("\n\n" + _coda_magazzino(magazzino)
@@ -108296,20 +108377,20 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
                 # due, e le parole lo dicono — a chi compra la cifra
                 # che arriva e quella che resta a chi ha spedito, a chi
                 # vende dove trova la sua
-                await notifica(o["compratore_id"],
+                await notifica_ordine(o["compratore_id"], ordine_id,
                                _msg_meno_spese_compratore(importo, spese_rese,
                                                           True))
-                await notifica(o["venditore_id"],
+                await notifica_ordine(o["venditore_id"], ordine_id,
                                _msg_meno_spese_venditore(spese_rese, True)
                                + ("\n\n" + _coda_magazzino(magazzino)
                                   if magazzino else ""))
             else:
-                await notifica(o["compratore_id"],
+                await notifica_ordine(o["compratore_id"], ordine_id,
                                f"↩️ <b>Disputa risolta a tuo favore:</b> il rimborso di "
                                f"<b>{_fmt_sats(importo)} sats</b> è in arrivo nel tuo wallet. "
                                f"⭐ Com'è andata? Apri l'ordine nella Mini App e "
                                f"lascia un feedback.")
-                await notifica(o["venditore_id"],
+                await notifica_ordine(o["venditore_id"], ordine_id,
                                "⚖️ La disputa è stata risolta a favore dell'acquirente: "
                                "i sats gli sono stati rimborsati e l'annuncio è tornato "
                                "in vetrina. ⭐ Puoi lasciare un feedback dall'ordine "
@@ -108346,15 +108427,15 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
             # LA FATTURA ANNULLATA E PAGATA fa lo stesso: il suo avviso
             # (`_avvisi_annullata_pagata`) e' gia' partito.
             if c_utente and c_utente["ln_address"]:
-                await notifica(
-                    o["compratore_id"],
+                await notifica_ordine(
+                    o["compratore_id"], ordine_id,
                     f"↩️ <b>Il rimborso di {_fmt_sats(importo)} sats non è "
                     f"partito</b> sul tuo Lightning address: apri l'ordine "
                     f"nella Mini App e incolla una invoice di esattamente "
                     f"quell'importo, o ricontrolla l'address nel Profilo.")
         else:
-            await notifica(
-                o["compratore_id"], _msg_ritentiamo(importo) if ritenta else
+            await notifica_ordine(
+                o["compratore_id"], ordine_id, _msg_ritentiamo(importo) if ritenta else
                 _msg_codici_compratore(importo, pezzi_v, codici_n, False)
                 if pezzi_v else
                 _msg_meno_spese_compratore(importo, spese_rese, False)
@@ -108366,8 +108447,8 @@ async def _rimborsa_compratore(ordine_id: int) -> dict:
         # Il gemello del ramo di sopra: anche qui chi ha perso deve
         # saperlo, e una volta sola
         if o["disputata"] and primo_giro:
-            await notifica(
-                o["venditore_id"],
+            await notifica_ordine(
+                o["venditore_id"], ordine_id,
                 _msg_codici_venditore(spese_rese, pezzi_v, codici_n, False)
                 if pezzi_v else
                 _msg_meno_spese_venditore(spese_rese, False) if spese_rese
@@ -108591,7 +108672,7 @@ async def risolvi_disputa(ordine_id: int, req: Request,
                                      "frattempo: riapri l'ordine e ricontrolla")
         if reso_venditore_il:
             scade = _data_etichetta_reso(reso_venditore_il)
-            await notifica(o["compratore_id"],
+            await notifica_ordine(o["compratore_id"], ordine_id,
                            "⚖️ <b>Disputa decisa: reso a spese del "
                            "venditore.</b> Rispedirai l'oggetto, ma "
                            "l'etichetta la paga lui: te la manda nella chat "
@@ -108599,7 +108680,7 @@ async def risolvi_disputa(ordine_id: int, req: Request,
                            "niente</b>: usa la sua etichetta, poi inserisci "
                            "il tracciamento nella Mini App. Il rimborso "
                            "partirà quando il venditore riceve l'oggetto.")
-            await notifica(o["venditore_id"],
+            await notifica_ordine(o["venditore_id"], ordine_id,
                            "⚖️ <b>Disputa decisa: reso a tue spese.</b> "
                            "Crea un'etichetta di reso prepagata (il "
                            "mittente è l'acquirente, il destinatario sei "
@@ -108610,12 +108691,12 @@ async def risolvi_disputa(ordine_id: int, req: Request,
                            "moderatore può rimborsarlo subito.")
             return {"ok": True, "stato": "return_pending",
                     "reso_venditore_il": reso_venditore_il}
-        await notifica(o["compratore_id"],
+        await notifica_ordine(o["compratore_id"], ordine_id,
                        "⚖️ <b>Disputa decisa: rimborso previa restituzione.</b> "
                        "Rispedisci l'oggetto al venditore (accordatevi in chat "
                        "per l'indirizzo) e inserisci il tracciamento del reso "
                        "nella Mini App: il rimborso partirà alla consegna.")
-        await notifica(o["venditore_id"],
+        await notifica_ordine(o["venditore_id"], ordine_id,
                        "⚖️ <b>Disputa decisa: reso.</b> L'acquirente ti "
                        "rispedirà l'oggetto; quando lo ricevi, confermalo "
                        "nella Mini App e i sats gli verranno rimborsati.")
@@ -108794,16 +108875,16 @@ async def correggi_tracking_venditore(ordine_id: int, req: Request,
                     f"{codice_tracking_bot(tracking)}")
         prima = (" Non era una consegna a mano: «Consegna a mano» resta "
                  "scritto nella storia dell'ordine." if da_mano else "")
-        await notifica(
-            o["compratore_id"],
+        await notifica_ordine(
+            o["compratore_id"], ordine_id,
             f"📦 <b>Il venditore ha corretto la spedizione</b> "
             f"dell'ordine #{ordine_id}: il pacco è partito {come}."
             f"{prima}")
     elif aggiunto:
         # AVVISA CHI ASPETTA IL PACCO che adesso lo puo' seguire: la
         # spedizione gli era arrivata «senza numero di tracciamento».
-        await notifica(
-            o["compratore_id"],
+        await notifica_ordine(
+            o["compratore_id"], ordine_id,
             f"📦 <b>Il venditore ha aggiunto il tracciamento</b> "
             f"dell'ordine #{ordine_id}: <b>{html.escape(corriere)}</b>, "
             f"tracciamento {codice_tracking_bot(tracking)}. Ora puoi "
@@ -108812,8 +108893,8 @@ async def correggi_tracking_venditore(ordine_id: int, req: Request,
         # AVVISA CHI ASPETTA IL PACCO, col codice di prima accanto: chi
         # l'ha gia' messo in un'app di tracciamento deve sapere che e'
         # cambiato.
-        await notifica(
-            o["compratore_id"],
+        await notifica_ordine(
+            o["compratore_id"], ordine_id,
             f"📦 <b>Il venditore ha corretto il tracciamento</b> dell'ordine "
             f"#{ordine_id}: ora è <b>{html.escape(corriere)}</b>, "
             f"tracciamento {codice_tracking_bot(tracking)}. Prima era "
@@ -108953,8 +109034,8 @@ async def correggi_tracking(ordine_id: int, req: Request,
     # perche' nell'app il codice del reso non apre trackbot.
     track_e = (f"<b>{html.escape(tracking)}</b>" if reso
                else codice_tracking_bot(tracking))
-    await notifica(
-        o["venditore_id"] if reso else o["compratore_id"],
+    await notifica_ordine(
+        o["venditore_id"] if reso else o["compratore_id"], ordine_id,
         f"📦 <b>Un moderatore ha corretto il tracciamento</b>"
         f"{' del reso' if reso else ''} dell'ordine #{ordine_id}: ora è "
         f"<b>{html.escape(corriere)}</b>, tracciamento "
@@ -108997,7 +109078,7 @@ async def reso_spedito(ordine_id: int, req: Request,
     dettaglio = (f"con <b>{html.escape(corriere)}</b>, tracciamento "
                  f"<b>{html.escape(tracking)}</b>"
                  if tracking else "in consegna a mano")
-    await notifica(o["venditore_id"],
+    await notifica_ordine(o["venditore_id"], ordine_id,
                    f"↩️ <b>Il reso è in viaggio</b> {dettaglio}. Quando ricevi "
                    f"l'oggetto, conferma nella Mini App: a quel punto "
                    f"l'acquirente verrà rimborsato.")
@@ -109074,7 +109155,7 @@ async def reso_etichetta_mancante(ordine_id: int,
         f"{GIORNI_ETICHETTA_RESO} giorni il venditore non gli ha mandato "
         f"l'etichetta prepagata. Leggi la chat dell'ordine: se non c'è, "
         f"puoi decidere «Rimborso».", argomento="dispute")
-    await notifica(o["venditore_id"],
+    await notifica_ordine(o["venditore_id"], ordine_id,
                    "⏰ <b>L'acquirente non ha ricevuto l'etichetta del "
                    "reso</b> e ha avvisato i moderatori. Se non l'hai "
                    "ancora fatto, mandala subito nella chat dell'ordine: "
@@ -109447,7 +109528,7 @@ async def apri_disputa(ordine_id: int, x_tg_init_data: str = Header(""),
         "decisione." + nota_digitale + nota_punto
         + nota_indirizzo + nota_email + nota_servizio
         + avviso_nota, argomento="dispute")
-    await notifica(o["venditore_id"],
+    await notifica_ordine(o["venditore_id"], ordine_id,
                    "⚠️ L'acquirente ha aperto una <b>disputa</b>. Un moderatore "
                    "vi contattera' entrambi. I sats restano nel deposito "
                    "di garanzia.")
@@ -110716,8 +110797,8 @@ async def _avvisi_annullata_pagata(ordine_id: int, fino_a: str):
     con.close()
     importo = importo_rimborso(o)
     if not fatto:
-        await notifica(
-            o["compratore_id"],
+        await notifica_ordine(
+            o["compratore_id"], ordine_id,
             _msg_annullata_pagata(
                 titolo, importo, perche,
                 bool(u and u["ln_address"]), o["stato"] == "refunded"))
@@ -111301,8 +111382,8 @@ async def annulla_vendita(ordine_id: int, req: Request,
         con.commit()
         con.close()
         _avvisa_piazze_annullo(passaggi, [])
-        await notifica(
-            o["compratore_id"],
+        await notifica_ordine(
+            o["compratore_id"], ordine_id,
             f"✖️ <b>Il venditore ha annullato il tuo ordine «{titolo}»</b> "
             f"prima del pagamento — motivo: {motivo_testo}. Non pagare la "
             f"fattura: nessun sat è stato trattenuto. (Se l'avevi appena "
@@ -111362,8 +111443,8 @@ async def annulla_vendita(ordine_id: int, req: Request,
     # L'AVVISO AL COMPRATORE PARTE SUBITO E SEMPRE, prima di provare a
     # pagare: se il rimborso resta in volo o aspetta un metodo, lui deve
     # sapere comunque che l'ordine e' saltato e perche'
-    await notifica(
-        o["compratore_id"],
+    await notifica_ordine(
+        o["compratore_id"], ordine_id,
         f"✖️ <b>Il venditore ha annullato il tuo ordine «{titolo}»</b> — "
         f"motivo: {motivo_testo}. I tuoi <b>{_fmt_sats(importo)} sats</b> "
         + ("tornano per intero, spedizione compresa: il venditore firma "
@@ -114002,13 +114083,13 @@ async def sollecita_ritiri_fermi():
         titolo = html.escape((r["titolo"] or "il vostro scambio")[:60])
         try:
             if r["solleciti_ritiro"] < SOLLECITO_INCASSO_MAX:
-                await notifica(r["compratore_id"],
+                await notifica_ordine(r["compratore_id"], r["id"],
                     f"🤝 <b>Il ritiro di «{titolo}» risulta ancora da "
                     f"concludere.</b> Se hai già l'oggetto in mano, apri "
                     f"l'ordine e conferma la ricezione: i sats si "
                     f"sbloccano al venditore. Se qualcosa è andato "
                     f"storto, dall'ordine puoi aprire una disputa.")
-                await notifica(r["venditore_id"],
+                await notifica_ordine(r["venditore_id"], r["id"],
                     f"🤝 <b>Il ritiro di «{titolo}» risulta ancora da "
                     f"concludere.</b> Se hai già consegnato l'oggetto a "
                     f"mano, segnalo nell'ordine: da lì l'acquirente ha "
@@ -114091,12 +114172,12 @@ async def sollecita_servizi_fermi():
                     f"Serve un occhio umano.", argomento="errori")
             elif not r["appuntamento_il"]:
                 # nessuno ha ancora proposto: la palla e' del venditore
-                await notifica(r["venditore_id"],
+                await notifica_ordine(r["venditore_id"], r["id"],
                     f"📅 <b>«{titolo}» aspetta una data.</b> Chi ha "
                     f"comprato ha già pagato: apri l'ordine nella Mini "
                     f"App e proponi giorno e ora. Se non riesci più a "
                     f"farlo, dillo — potrà farsi rimborsare.")
-                await notifica(r["compratore_id"],
+                await notifica_ordine(r["compratore_id"], r["id"],
                     f"📅 <b>«{titolo}»: il venditore non ha ancora "
                     f"proposto una data.</b> Gliel'abbiamo ricordato. I "
                     f"tuoi sats sono fermi nel deposito di garanzia e "
@@ -114104,12 +114185,12 @@ async def sollecita_servizi_fermi():
                     f"aspettare, dall'ordine puoi aprire una disputa.")
             else:
                 # la data e' passata: si chiude confermando
-                await notifica(r["compratore_id"],
+                await notifica_ordine(r["compratore_id"], r["id"],
                     f"📅 <b>«{titolo}» risulta ancora da concludere.</b> "
                     f"Se la prestazione c'è stata, apri l'ordine e "
                     f"conferma: i sats vanno al venditore. Se non c'è "
                     f"stata, dall'ordine puoi aprire una disputa.")
-                await notifica(r["venditore_id"],
+                await notifica_ordine(r["venditore_id"], r["id"],
                     f"📅 <b>«{titolo}» risulta ancora da concludere.</b> "
                     f"I sats si sbloccano quando chi ha comprato "
                     f"conferma. Se non si fa vivo lo solleciteremo noi, "
@@ -114193,7 +114274,7 @@ async def sollecita_conferme_ferme():
         titolo = html.escape((r["titolo"] or "il tuo acquisto")[:60])
         try:
             if r["solleciti_conferma"] < PROMEMORIA_CONFERMA_MAX:
-                await notifica(r["compratore_id"],
+                await notifica_ordine(r["compratore_id"], r["id"],
                     f"⏳ <b>L'affare «{titolo}» aspetta te.</b> I sats "
                     f"sono ancora nel deposito di garanzia e ci restano "
                     f"finché non decidi tu. Apri l'ordine nella Mini App "
@@ -114202,7 +114283,7 @@ async def sollecita_conferme_ferme():
                 if r["solleciti_conferma"] == 0:
                     # Una volta sola: il venditore non ha niente da fare
                     # qui, gli si dice solo come stanno le cose adesso.
-                    await notifica(r["venditore_id"],
+                    await notifica_ordine(r["venditore_id"], r["id"],
                         f"⏳ <b>L'acquirente di «{titolo}» non si è ancora "
                         f"fatto vivo.</b> I suoi sats sono al sicuro nel "
                         f"deposito di garanzia e ci restano: su Barattolo "
@@ -114316,7 +114397,7 @@ async def sollecita_venditori_fermi():
         digitale = r["strada"] == "digitale"
         try:
             if r["solleciti_venditore"] < PROMEMORIA_CONFERMA_MAX:
-                await notifica(r["venditore_id"],
+                await notifica_ordine(r["venditore_id"], r["id"],
                     f"{'💾' if digitale else '📦'} <b>«{titolo}» aspetta "
                     f"te.</b> L'acquirente ha pagato e i sats sono nel "
                     f"deposito di garanzia: arrivano a te quando l'affare "
@@ -114332,7 +114413,7 @@ async def sollecita_venditori_fermi():
                 if r["solleciti_venditore"] == 0:
                     # Una volta sola: al compratore non si chiede niente,
                     # gli si dice come stanno le cose e dov'e' la maniglia.
-                    await notifica(r["compratore_id"],
+                    await notifica_ordine(r["compratore_id"], r["id"],
                         f"⏳ <b>«{titolo}» non è ancora partito.</b> Il "
                         f"venditore non ha ancora "
                         + ("consegnato il codice."
@@ -114457,7 +114538,7 @@ async def sollecita_buste_ferme():
                     coda = ("L'acquirente non ha lasciato un'email: il "
                             "codice arriva solo a te, e solo tu puoi "
                             "passarglielo.")
-                await notifica(r["venditore_id"],
+                await notifica_ordine(r["venditore_id"], r["id"],
                     f"📦 <b>«{titolo}» aspetta le istruzioni di "
                     f"ritiro.</b> Appena il corriere ti manda il "
                     f"codice (arriva quando il pacco è al punto), "
@@ -114612,7 +114693,7 @@ async def sollecita_ritiri_al_punto():
         giorni = max(1, (adesso - r["da_quando"]) // 86400)
         quanti = f"{giorni} giorni" if giorni > 1 else "1 giorno"
         try:
-            await notifica(r["compratore_id"],
+            await notifica_ordine(r["compratore_id"], r["id"],
                 f"📦 <b>«{titolo}»: le istruzioni di ritiro sono "
                 f"nell'ordine da {quanti}.</b> Al punto il pacco non "
                 f"aspetta per sempre: la data esatta di scadenza è "
@@ -114623,7 +114704,7 @@ async def sollecita_ritiri_al_punto():
             if r["solleciti_punto"] == PROMEMORIA_CONFERMA_MAX - 1:
                 # SOLO l'ultimo: prima non ha niente da fare, e un
                 # allarme su un'attesa normale e' rumore.
-                await notifica(r["venditore_id"],
+                await notifica_ordine(r["venditore_id"], r["id"],
                     f"📦 <b>«{titolo}» potrebbe tornarti indietro.</b> "
                     f"L'acquirente ha le istruzioni di ritiro da "
                     f"{quanti} e non è ancora andato a prendere il "
@@ -114760,7 +114841,7 @@ async def sollecita_codici_diretti():
         giorni = max(1, (adesso - r["spedito_il"]) // 86400)
         quanti = f"{giorni} giorni" if giorni > 1 else "1 giorno"
         try:
-            await notifica(r["compratore_id"],
+            await notifica_ordine(r["compratore_id"], r["id"],
                 f"📦 <b>«{titolo}» è in viaggio verso il punto di "
                 f"ritiro da {quanti}.</b> Il codice per ritirarlo te lo "
                 f"manda il corriere ai recapiti che il venditore ha "
@@ -114772,7 +114853,7 @@ async def sollecita_codici_diretti():
             if r["solleciti_diretti"] == PROMEMORIA_CONFERMA_MAX - 1:
                 # SOLO l'ultimo, e non e' un rimprovero: fin qui non
                 # c'era niente che potesse fare. Adesso un fatto c'e'.
-                await notifica(r["venditore_id"],
+                await notifica_ordine(r["venditore_id"], r["id"],
                     f"📦 <b>«{titolo}» potrebbe tornarti indietro.</b> "
                     f"Il pacco è partito da {quanti} verso il punto di "
                     f"ritiro e l'acquirente non l'ha ancora preso. Hai "
@@ -114867,7 +114948,7 @@ async def sollecita_punti_obiettati():
         quanti = f"{giorni} giorni" if giorni > 1 else "1 giorno"
         try:
             if r["solleciti_obiezione"] < PROMEMORIA_CONFERMA_MAX:
-                await notifica(r["compratore_id"],
+                await notifica_ordine(r["compratore_id"], r["id"],
                     f"📦 <b>«{titolo}» aspetta un punto di ritiro "
                     f"nuovo.</b> Il venditore ha segnalato da {quanti} "
                     f"che quello che hai indicato non va bene: "
@@ -114880,7 +114961,7 @@ async def sollecita_punti_obiettati():
                 if r["solleciti_obiezione"] == PROMEMORIA_CONFERMA_MAX - 1:
                     # SOLO l'ultimo: prima ha gia' fatto la sua parte,
                     # e ripeterglielo sarebbe rumore.
-                    await notifica(r["venditore_id"],
+                    await notifica_ordine(r["venditore_id"], r["id"],
                         f"📦 <b>«{titolo}» è ancora fermo.</b> "
                         f"L'acquirente non ha ancora corretto il punto "
                         f"di ritiro dopo la tua segnalazione di "
@@ -115539,7 +115620,7 @@ async def sollecita_incassi():
         titolo = html.escape((r["titolo"] or "il tuo affare")[:60])
         try:
             if r["solleciti_incasso"] < SOLLECITO_INCASSO_MAX:
-                await notifica(r["venditore_id"],
+                await notifica_ordine(r["venditore_id"], r["id"],
                     f"💰 <b>Hai sats da incassare!</b> L'affare «{titolo}» "
                     f"è concluso e i tuoi <b>{_fmt_sats(netto)} sats</b> ti aspettano "
                     f"nel deposito di garanzia. Per riceverli apri l'ordine "
@@ -127577,7 +127658,7 @@ async def onchain_incasso_scegli(req: Request, x_tg_init_data: str = Header(""),
     await _p2p_onchain_avvisa_riempiti(riempiti_p2p)
     for o in riempiti:
         if o["rilascio_chiesto_il"]:
-            await notifica(o["compratore_id"],
+            await notifica_ordine(o["compratore_id"], o["ordine_id"],
                 f"₿ <b>{html.escape(o['titolo'][:40])}:</b> chi vende ha "
                 "scelto dove ricevere. Apri la Mini App: il tuo telefono firma "
                 "il rilascio che avevi confermato, e i sats partono.")
@@ -128750,7 +128831,7 @@ async def onchain_controlla(oid: int) -> str:
             "del momento dell'acquisto. Se l'annuncio era in euro e il "
             "bitcoin si è mosso, guardatelo.", argomento="moderazione")
     if in_arrivo:
-        await notifica(o["venditore_id"],
+        await notifica_ordine(o["venditore_id"], o["ordine_id"],
             f"₿ <b>Pagamento in arrivo:</b> {html.escape(o['titolo'][:40])}. "
             "Il compratore ha pagato on-chain e ora la rete deve confermarlo "
             "(di solito fra dieci minuti e un'ora). L'oggetto è prenotato per "
@@ -128765,7 +128846,7 @@ async def onchain_controlla(oid: int) -> str:
         # venduto senza aver detto dove ricevere (27 ott 2026): i sats
         # sono al sicuro nel 2-di-3, e chi vende lo sa subito
         if not o["incasso"]:
-            await notifica(o["venditore_id"],
+            await notifica_ordine(o["venditore_id"], o["ordine_id"],
                 f"₿ <b>Hai venduto on-chain:</b> {html.escape(o['titolo'][:40])}. "
                 "I sats sono al sicuro nel 2-di-3. Scegli dove riceverli "
                 "(Profilo → «Incassi on-chain»: un tuo indirizzo o la chiave "
@@ -129044,15 +129125,15 @@ async def _onchain_decide(ordine_id: int, verso: str, chi_id: int,
     finally:
         con.close()
     if perche == "reso":
-        await notifica(vince, f"↩️ <b>Reso ricevuto:</b> {tit}. Barattolo ha "
+        await notifica_ordine(vince, ordine_id, f"↩️ <b>Reso ricevuto:</b> {tit}. Barattolo ha "
                               "firmato il tuo rimborso on-chain: apri la Mini "
                               "App e il tuo telefono mette la seconda firma.")
     else:
-        await notifica(vince, f"⚖️ <b>Disputa decisa a tuo favore:</b> {tit}. "
+        await notifica_ordine(vince, ordine_id, f"⚖️ <b>Disputa decisa a tuo favore:</b> {tit}. "
                               "Barattolo ha firmato: apri la Mini App e il tuo "
                               "telefono mette la seconda firma, poi i sats "
                               "partono.")
-        await notifica(perde, f"⚖️ <b>Disputa decisa:</b> {tit}. Il moderatore "
+        await notifica_ordine(perde, ordine_id, f"⚖️ <b>Disputa decisa:</b> {tit}. Il moderatore "
                               "ha dato ragione all'altra parte, e Barattolo ha "
                               "firmato. Se pensi che ci sia un errore, scrivi "
                               "ai moderatori.")
@@ -129294,7 +129375,7 @@ async def onchain_rilascio_chiesto(oid: int, req: Request,
         con.close()
     if not gia and not o["incasso"]:
         tit = html.escape(o['titolo'][:40])
-        await notifica(o["venditore_id"],
+        await notifica_ordine(o["venditore_id"], o["ordine_id"],
             f"₿ <b>{tit}:</b> chi ha comprato ha confermato di averlo "
             "ricevuto. Scegli dove ricevere i sats (Profilo → «Incassi "
             "on-chain») e partono." + (
@@ -129387,7 +129468,7 @@ async def onchain_ordine_proposta(oid: int, req: Request,
         tit = html.escape(o["titolo"][:40])
     finally:
         con.close()
-    await notifica(altro, (
+    await notifica_ordine(altro, o["ordine_id"], (
         f"₿ <b>{tit}:</b> chi vende ha scelto dove ricevere. Apri la Mini "
         "App: il tuo telefono firma il rilascio che avevi confermato, e i "
         "sats partono."
@@ -129499,7 +129580,7 @@ async def onchain_ordine_firma(oid: int, req: Request,
              + ("al venditore." if verso == "venditore" else "rimborso a chi ha comprato.")
              + f" Transazione {(txid or arrivato)[:12]}…")
     for chi in (o["compratore_id"], o["venditore_id"]):
-        await notifica(chi, testo)
+        await notifica_ordine(chi, o["ordine_id"], testo)
     return {"ok": True, "stato": stato, "txid": txid or arrivato}
 
 
@@ -129766,7 +129847,7 @@ async def _onchain_cambio_togli(o, perche: str, avvisa: bool = True) -> bool:
     finally:
         con.close()
     if tolto and avvisa:
-        await notifica(o["venditore_id"],
+        await notifica_ordine(o["venditore_id"], o["ordine_id"],
             f"⚡ <b>{html.escape(o['titolo'][:40])}:</b> lo swap in "
             f"Lightning non è partito ({html.escape(perche)}). Non si è "
             "mosso niente: apri l'ordine e rifallo, o ricevi on-chain.")
@@ -129811,7 +129892,7 @@ async def onchain_incasso_modo(req: Request, x_tg_init_data: str = Header(""),
     await _p2p_onchain_avvisa_riempiti(riempiti_p2p)   # (17 nov 2026, avviso-indirizzo)
     for o in riempiti:
         if o["rilascio_chiesto_il"]:
-            await notifica(o["compratore_id"],
+            await notifica_ordine(o["compratore_id"], o["ordine_id"],
                 f"₿ <b>{html.escape(o['titolo'][:40])}:</b> chi vende ha "
                 "scelto dove ricevere. Apri la Mini App: il tuo telefono firma "
                 "il rilascio che avevi confermato, e i sats partono.")
@@ -130001,7 +130082,7 @@ async def onchain_cambio_nasce(oid: int, req: Request,
                                      "riaprilo")
     finally:
         con.close()
-    await notifica(o["compratore_id"],
+    await notifica_ordine(o["compratore_id"], o["ordine_id"],
         f"₿ <b>{html.escape(o['titolo'][:40])}:</b> chi vende ha scelto di "
         "ricevere in Lightning. Apri la Mini App: il tuo telefono firma il "
         "rilascio che avevi confermato, e i sats partono.")
@@ -143396,7 +143477,7 @@ async def esito_mancia(ordine_id: int, mancia_id: int, req: Request,
     print(f"🎁 Mancia {nuovo}: ordine #{ordine_id}, "
           f"{_fmt_sats(m['sats'])} sats (riga {m['id']})", flush=True)
     if avvisa:
-        await notifica(m["venditore_id"],
+        await notifica_ordine(m["venditore_id"], ordine_id,
                        testo_avviso_mancia(m["sats"], ordine_id, titolo,
                                            nuovo == "arrivata"))
     return {"stato": nuovo}

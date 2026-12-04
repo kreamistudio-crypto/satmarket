@@ -1336,3 +1336,9 @@ frase: Se entri con Nostr (anche da Tor) puoi ricevere gli avvisi dei tuoi ordin
 dove: Profilo → 🔔 Avvisi → «✈️ Avvisi anche su Telegram (in privato)».
 leva: AVVISI_PRIVATI_ATTIVO
 pubblico: sì
+
+## 2026-12-04 · avvisi-dicono-quale-ordine
+frase: Gli avvisi dei tuoi ordini del mercatino ora cominciano col titolo dell'oggetto e sotto hanno il tasto «📦 Apri l'ordine»: con più ordini aperti capisci subito di quale parlano, e un tocco ti porta proprio lì. Sul bot, nei messaggi Nostr e in «📬 I tuoi avvisi».
+dove: Telegram, i messaggi del bot sugli ordini; Profilo → «🔔 Avvisi» → «📬 I tuoi avvisi».
+leva: nessuna
+pubblico: sì

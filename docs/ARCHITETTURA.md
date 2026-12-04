@@ -39646,3 +39646,25 @@ il foglio `estrazioneSheet`).
   la chat. Pagina: `rigaAvvisiPrivati` nel ramo Nostr di `renderAvvisi`;
   aspetta il bot chiedendo ogni 5 s finche' il codice vale. Il perche':
   CANTIERI, «Gli avvisi su Telegram in privato».
+
+
+- GLI AVVISI D'ORDINE DEL MERCATINO (4 dic 2026, cantiere
+  avvisi-dicono-quale-ordine): ogni avviso a chi compra o vende che parla
+  di UN ordine passa da `notifica_ordine(tg_id, ordine_id, testo,
+  bottone=None)`, subito dopo `notifica()` in server.py. Mette in testa
+  `🏷 «titolo»` (`_testa_ordine`, pura: tronca a 60 e POI scappa; non lo
+  ripete se la frase lo porta gia' fra «», in grassetto o dopo
+  un'etichetta in grassetto, o se un titolo di almeno otto segni c'e'
+  gia') col titolo di `_titolo_per_avviso` (`_titolo_ordine` su
+  `_righe_ordine`: l'annuncio, o «primo + N altri»), e sotto
+  `_bottone_ordine` = «📦 Apri l'ordine» → `URL_PUBBLICO/?ordine=<n>` (il
+  bot lo traduce in `startapp=mercatino_<n>`). Il bottone di chi chiama
+  vince; `ordine_id` 0 (una cassaforte on-chain senza ordine) = `notifica`
+  nuda; titolo illeggibile = l'avviso parte senza testa, col tasto. Gli
+  avvisi on-chain passano col numero dell'ordine di sempre
+  (`onchain_ordini.ordine_id`). Il censimento di `prove_avvisi_dicono_ordine`
+  vieta `notifica(o|r["compratore_id"|"venditore_id"]` fuori da un elenco
+  chiuso (offerte, estrazioni, raccolte, gift card, rinnovo degli
+  abbonamenti). Nei banchi `avvisi_ordine_nudi(amb)` la fa passare dritta
+  alla `notifica` di cartone. Il perché: CANTIERI, «Gli avvisi d'ordine
+  dicono di quale ordine parlano».

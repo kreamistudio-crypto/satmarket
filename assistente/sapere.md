@@ -96,6 +96,8 @@ Nascondere le recensioni dal profilo pubblico (dal 22 novembre 2026, se nelle RE
 
 Per un contenuto digitale il venditore può chiederti qualche informazione prima di pagare (per esempio nome, cognome o email, una scelta da un elenco, un sì o un no): rispondi alla cassa. Le risposte viaggiano cifrate dentro l'ordine, le leggete solo tu e il venditore, e si cancellano come l'indirizzo. Il numero di telefono non si può chiedere.
 
+Gli avvisi di un ordine del mercatino dicono di quale ordine parlano (dal 4 dicembre 2026): ogni avviso che parla di un tuo ordine, comprato o venduto (pagato, spedito, in viaggio, al punto di ritiro, codice consegnato, soldi in arrivo, rimborso, reso, disputa, promemoria e solleciti), comincia col titolo dell'oggetto, su una riga sua dopo 🏷 (per un acquisto di più pezzi, il primo e «+ N altri»), così con più ordini aperti si capisce subito quale è stato spedito; se la frase dice già il titolo non si ripete. Sotto c'è il tasto «📦 Apri l'ordine», che apre proprio quell'ordine nella scheda «Ordini». Vale per i messaggi del bot, per i messaggi Nostr (dove il tasto è una riga in fondo col link) e per «📬 I tuoi avvisi» nel Profilo. Gli avvisi che hanno già un tasto loro (per esempio il link per entrare in un canale a pagamento) tengono quello.
+
 # Il deposito di garanzia
 
 Quando compri, i sats non vanno subito al venditore: si fermano in un deposito di garanzia (in gergo escrow) che custodisce Barattolo, su un nodo Lightning suo. Il venditore spedisce tranquillo perché sa che i soldi ci sono; tu sai che non si muovono finché l'oggetto non è arrivato davvero.
