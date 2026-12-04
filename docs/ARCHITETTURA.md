@@ -23392,6 +23392,34 @@
   quando). Punti di ritiro e locker restano com'erano (si correggono
   liberi fino al «Spedito»): la richiesta di Andrea parlava
   dell'indirizzo. Non tocca soldi né stato: Lightning e on-chain uguali.
+  DAL PUNTO DI RITIRO A CASA (4 dic 2026, dal campo; scelta di Andrea
+  «chiede chi compra, accetta chi vende»). Le due parti si erano
+  accordate per la spedizione a casa e l'ordine non aveva una strada:
+  `segna_spedito` ferma il corriere fuori dalla rete del punto
+  (`corriere_compatibile`), e il punto si correggeva, ma non si
+  lasciava. La strada è LA STESSA del cambio d'indirizzo: su un ordine
+  via punto `chiedi_cambio_indirizzo` scrive la proposta senza esigere
+  un indirizzo di prima (il «prima» è il punto), e
+  `rispondi_cambio_indirizzo`, al sì, fa in UN UPDATE condizionato
+  (proposta letta, `via_punto=1`, `busta_il=0`, `punto_barattolo=''`)
+  l'ordine via casa: `via_punto=0`, l'indirizzo come PRIMO (nasce
+  `indirizzo_il`, nessuna correzione contata), la conferma della
+  richiesta, `punto_a_casa_il` (il quando), e azzera quel che vive solo
+  sulla via punto e che la ronda degli invarianti vuole a zero fuori
+  (busta diretta, obiezione, email per il corriere). Il PUNTO resta
+  nelle sue colonne come storia: lo leggono il moderatore (riga del
+  punto in disputa, «passato alla spedizione a casa il…», e la nota di
+  disputa con la sola rete) e mai più le due parti (`puntoInVista`
+  vuole `viaPunto`). DUE PORTE CHIUSE, in `_punto_a_casa_chiuso`,
+  rilette al sì: il codice di ritiro già nell'ordine (il pacco è AL
+  punto) e la rete di casa (codice nostro e presa in carico del
+  titolare). `/indirizzo` su un ordine via punto con la richiesta viva
+  risponde coi campi vuoti e la proposta. Nella pagina: chi compra ha
+  `pannelloPuntoACasa` sotto il punto (su 'locked' e 'shipped'), chi
+  vende la richiesta in «📦 Spedisci a» (`cambioIndirizzoVenditore`, che
+  ora disegna anche la via punto), e l'avviso del corriere sbagliato
+  gli dice cosa chiedere (`FRASE_PUNTO_A_CASA_VENDITORE`, coda del no
+  del server, gemella nella pagina). Il prezzo pagato non cambia.
   L'EMAIL PER IL CORRIERE (ago 2026, tappa B della busta diretta, e la
   QUARTA volta che lo stesso buco morde): spedendo a un locker il
   venditore può mettere i recapiti del COMPRATORE come destinatario —

@@ -13668,6 +13668,15 @@ def init_db():
                     "indirizzo_proposto_conf INTEGER DEFAULT 0",
                     "indirizzo_rifiuti INTEGER DEFAULT 0",
                     "indirizzo_rifiutato_il INTEGER DEFAULT 0",
+                    # DAL PUNTO DI RITIRO A CASA (4 dic 2026, dal campo:
+                    # le due parti si erano accordate per la spedizione
+                    # a casa e «Segna come spedito» chiedeva per forza un
+                    # corriere InPost). Lo stesso cambio chiesto qui
+                    # sopra, partito da un ordine col punto: accettato,
+                    # l'ordine smette di essere via punto e questo e' il
+                    # quando. Il punto resta scritto nelle sue colonne:
+                    # e' la storia che il moderatore legge in disputa.
+                    "punto_a_casa_il INTEGER DEFAULT 0",
                     # L'EMAIL PER IL CORRIERE (ago 2026, tappa B): la
                     # scorciatoia perche' il codice del locker arrivi
                     # a chi compra DIRETTAMENTE dal corriere, invece
@@ -36272,13 +36281,25 @@ MSG_NIENTE_PUNTI = ("Questo venditore non spedisce ai punti di ritiro: "
 
 def frase_corriere_sbagliato(rete: str, corriere: str) -> str:
     """L'avviso che ferma, uguale a quello della pagina: dice chi
-    accetta il punto, cosa succede col corriere scelto e le due uscite."""
+    accetta il punto, cosa succede col corriere scelto e le due uscite.
+    LA TERZA USCITA (4 dic 2026, dal campo): le due parti si erano
+    accordate per la spedizione a un indirizzo, e chi vende si trovava davanti
+    questo no senza sapere che a cambiare strada e' chi compra — la
+    frase glielo dice, col nome del tasto che deve cercare."""
     ammessi = "/".join(corrieri_della_rete(rete))
     con_chi = (f"con {corriere}" if corriere in SPEDIZIONIERI
                and corriere != "Altro" else "con un altro corriere")
     return (f"Questo punto accetta solo {ammessi}: {con_chi} il pacco "
             f"verrà rifiutato. Cambia corriere, oppure segnala che il "
-            f"punto non va bene.")
+            f"punto non va bene. {FRASE_PUNTO_A_CASA_VENDITORE}")
+
+
+# Il cartello per chi vende (4 dic 2026): una frase sola, che il server
+# mette nel suo no e la pagina accanto ai bottoni dell'avviso.
+FRASE_PUNTO_A_CASA_VENDITORE = (
+    "Se vi siete accordati per la spedizione a un indirizzo, chiedi "
+    "all'acquirente di toccare «📦 Preferisco riceverlo a un indirizzo» "
+    "nell'ordine.")
 
 
 # ---- «CHIEDI AL VENDITORE SE SPEDISCE CON INPOST O POSTE» (17 nov 2026,
@@ -59565,6 +59586,26 @@ async def indica_indirizzo(ordine_id: int, req: Request,
             "indirizzo_correzioni": o["indirizzo_correzioni"] or 0}
 
 
+def _punto_a_casa_chiuso(o) -> str:
+    """«Questo ordine col punto puo' passare alla spedizione a un indirizzo?»
+    (4 dic 2026). '' = si'; altrimenti la frase del no.
+
+    DUE PORTE CHIUSE, ed e' la riga da non ammorbidire. Il CODICE DI
+    RITIRO gia' nell'ordine vuol dire che il pacco e' AL punto: non c'e'
+    piu' un viaggio da spostare, si ritira li'. La RETE DI CASA ha un
+    codice coniato da noi e una presa in carico del titolare, che una
+    casa non ha: cambiarla dall'app lascerebbe una presa in carico
+    senza punto (la ronda la chiama «guardia caduta»).
+    Pura: la chiamano la richiesta e la risposta, che la rilegge."""
+    if o["busta_il"]:
+        return ("Il codice di ritiro è già nell'ordine: il pacco è al "
+                "punto, ritiralo lì")
+    if o["punto_barattolo"]:
+        return ("Questo punto di ritiro non si può cambiare dall'app: "
+                "accordatevi nella chat dell'ordine")
+    return ""
+
+
 @app.post("/api/orders/{ordine_id}/indirizzo/cambio")
 async def chiedi_cambio_indirizzo(ordine_id: int, req: Request,
                                   x_tg_init_data: str = Header(""),
@@ -59601,11 +59642,23 @@ async def chiedi_cambio_indirizzo(ordine_id: int, req: Request,
     if not o:
         con.close()
         raise HTTPException(400, "Operazione non permessa")
-    if o["via_punto"] or o["consegna_scelta"] != "spedizione":
+    if o["consegna_scelta"] != "spedizione":
         con.close()
         raise HTTPException(400, "Questo ordine non è una spedizione a "
                                  "un indirizzo")
-    if not (o["indirizzo_il"] and o["indirizzo"]):
+    # DAL PUNTO DI RITIRO A CASA (4 dic 2026, dal campo: le due parti
+    # si erano accordate per la spedizione a un indirizzo, e «Segna come
+    # spedito» chiedeva per forza un corriere della rete del punto —
+    # nessuno dei due aveva una strada). E' LO STESSO GESTO del cambio
+    # d'indirizzo, con lo stesso si' di chi vende: qui l'indirizzo di
+    # prima e' il punto. Le porte che restano chiuse le dice
+    # `_punto_a_casa_chiuso`, e la risposta le rilegge.
+    da_punto = bool(o["via_punto"])
+    chiuso = _punto_a_casa_chiuso(o) if da_punto else ""
+    if chiuso:
+        con.close()
+        raise HTTPException(400, chiuso)
+    if not da_punto and not (o["indirizzo_il"] and o["indirizzo"]):
         con.close()
         raise HTTPException(400, "Prima indica l'indirizzo di "
                                  "spedizione nell'ordine")
@@ -59629,8 +59682,19 @@ async def chiedi_cambio_indirizzo(ordine_id: int, req: Request,
                 "WHERE id=?", (ind, quando, conf, ordine_id))
     con.commit()
     con.close()
-    print(f"📮 Ordine #{ordine_id}: il compratore chiede di cambiare "
-          f"l'indirizzo" + (" (nuova richiesta)" if sostituisce else ""))
+    print(f"📮 Ordine #{ordine_id}: il compratore chiede di "
+          + ("ricevere a un indirizzo invece che al punto" if da_punto
+             else "cambiare l'indirizzo")
+          + (" (nuova richiesta)" if sostituisce else ""))
+    if da_punto:
+        await notifica_ordine(o["venditore_id"], ordine_id,
+                       "📦 <b>L'acquirente chiede di ricevere il pacco a "
+                       "un indirizzo invece che al punto di ritiro.</b> Vale solo "
+                       "se accetti: apri l'ordine e scegli «Accetta» o "
+                       "«Rifiuta».",
+                       (BOTTONE_ORDINE_VENDUTO,
+                        f"{URL_PUBBLICO}/?ordine={int(ordine_id)}"))
+        return {"ok": True, "indirizzo_proposto_il": quando}
     spedito = o["stato"] == "shipped"
     await notifica_ordine(o["venditore_id"], ordine_id,
                    "📮 <b>L'acquirente chiede di cambiare l'indirizzo di "
@@ -59693,7 +59757,38 @@ async def rispondi_cambio_indirizzo(ordine_id: int, req: Request,
                                  "nuova: riapri l'ordine e leggila "
                                  "prima di rispondere")
     adesso = int(time.time())
-    if accetta:
+    da_punto = bool(o["via_punto"])
+    if accetta and da_punto:
+        # DAL PUNTO A CASA (4 dic 2026): le porte chiuse si RILEGGONO
+        # qui, perche' fra la richiesta e il si' chi vende puo' aver
+        # depositato il codice di ritiro — e allora il pacco e' al
+        # punto, non c'e' piu' niente da spostare. La WHERE le ripete:
+        # e' la stessa cintura contro la corsa, detta in SQL.
+        chiuso = _punto_a_casa_chiuso(o)
+        if chiuso:
+            con.close()
+            raise HTTPException(400, chiuso)
+        # L'ORDINE SMETTE DI ESSERE VIA PUNTO, e con lui se ne vanno le
+        # cose che vivono SOLO sulla via punto (gli invarianti della
+        # ronda le vogliono a zero fuori di li'): la busta diretta,
+        # l'obiezione, l'email per il corriere. Il PUNTO resta scritto
+        # nelle sue colonne — rete, tipo, testo — come storia per il
+        # moderatore, e `punto_a_casa_il` dice quando e' cambiato.
+        # E' il PRIMO indirizzo dell'ordine: `indirizzo_il` nasce
+        # adesso, e nessuna correzione si conta.
+        cur = con.execute(
+            "UPDATE ordini SET via_punto=0, punto_a_casa_il=?, "
+            "indirizzo=indirizzo_proposto, indirizzo_il=?, "
+            "indirizzo_confermato_il=indirizzo_proposto_conf, "
+            "indirizzo_proposto='', indirizzo_proposto_il=0, "
+            "indirizzo_proposto_conf=0, busta_diretta_il=0, "
+            "email_corriere='', punto_obiezione='', "
+            "punto_obiezione_nota='', punto_proposte='', "
+            "punto_obiettato_il=0 "
+            "WHERE id=? AND indirizzo_proposto_il=? AND via_punto=1 "
+            "AND busta_il=0 AND punto_barattolo=''",
+            (adesso, adesso, ordine_id, letta_il))
+    elif accetta:
         cur = con.execute(
             "UPDATE ordini SET indirizzo=indirizzo_proposto, "
             "indirizzo_corretto_il=?, "
@@ -59717,10 +59812,21 @@ async def rispondi_cambio_indirizzo(ordine_id: int, req: Request,
     if not fatto:
         raise HTTPException(409, "La richiesta è cambiata mentre "
                                  "rispondevi: riapri l'ordine")
-    print(f"📮 Ordine #{ordine_id}: cambio d'indirizzo "
-          f"{'ACCETTATO' if accetta else 'rifiutato'} dal venditore")
+    print(f"📮 Ordine #{ordine_id}: "
+          + ("spedizione a un indirizzo invece del punto" if da_punto
+             else "cambio d'indirizzo")
+          + f" {'ACCETTATO' if accetta else 'rifiutato'} dal venditore")
     bottone = ("📦 Apri l'ordine", f"{URL_PUBBLICO}/?ordine={int(ordine_id)}")
-    if accetta:
+    if da_punto:
+        await notifica_ordine(o["compratore_id"], ordine_id,
+                       "✅ <b>Il venditore ha accettato</b>: il pacco "
+                       "arriva all'indirizzo che hai indicato, non più al punto di ritiro."
+                       if accetta else
+                       "✖️ <b>Il venditore non ha accettato</b>: il pacco "
+                       "va al punto di ritiro scelto. Se serve, scrivigli "
+                       "nella chat dell'ordine.",
+                       bottone)
+    elif accetta:
         await notifica_ordine(o["compratore_id"], ordine_id,
                        "✅ <b>Il venditore ha accettato il cambio "
                        "d'indirizzo</b>: il pacco va al nuovo indirizzo.",
@@ -59762,9 +59868,14 @@ async def leggi_indirizzo(ordine_id: int,
                                time.localtime(o["indirizzo_purgato_il"]))
         raise HTTPException(404, f"L'indirizzo è stato cancellato il "
                                  f"{quando}, alla chiusura dell'ordine")
-    if not o["indirizzo"]:
+    # DAL PUNTO A CASA (4 dic 2026): sull'ordine col punto l'indirizzo
+    # non c'e' ancora, ma la richiesta si': chi vende la deve leggere per
+    # decidere. Allora i campi tornano vuoti e la proposta qui sotto.
+    proposta_viva = bool(o["indirizzo_proposto_il"] and o["indirizzo_proposto"]
+                         and o["stato"] in ("locked", "shipped"))
+    if not o["indirizzo"] and not (o["via_punto"] and proposta_viva):
         raise HTTPException(404, "Nessun indirizzo su questo ordine")
-    dati = _indirizzo_letto(o["indirizzo"])
+    dati = _indirizzo_letto(o["indirizzo"]) if o["indirizzo"] else {}
     if dati is None:
         raise HTTPException(503, "L'indirizzo non si riesce a leggere: "
                                  "chiedi all'acquirente di mandarlo di "
@@ -59781,8 +59892,7 @@ async def leggi_indirizzo(ordine_id: int,
     # con la risposta di chi vende: e' la guardia contro il «si'» a una
     # proposta mai letta. Solo prima della consegna: dopo, una proposta
     # rimasta appesa non e' piu' una domanda (la scopa la porta via).
-    if (o["indirizzo_proposto_il"] and o["indirizzo_proposto"]
-            and o["stato"] in ("locked", "shipped")):
+    if proposta_viva:
         nuovo = _indirizzo_letto(o["indirizzo_proposto"])
         if nuovo is not None:
             risposta["proposta"] = {campo: nuovo.get(campo, "")
@@ -109667,6 +109777,22 @@ async def apri_disputa(ordine_id: int, x_tg_init_data: str = Header(""),
                 stato_ind += (f". C'è una richiesta di cambio "
                               f"dell'acquirente IN ATTESA dal {quando_p}, "
                               f"mai accettata: vale l'indirizzo di prima")
+            # DAL PUNTO A CASA (4 dic 2026): l'ordine era nato verso un
+            # punto di ritiro, e le due parti l'hanno spostato a casa: e'
+            # il fatto che serve quando il pacco e' andato in uno dei due
+            # posti e non nell'altro. Qui solo la RETE, che e' nostra
+            # (catalogo): il punto l'ha scritto chi compra e questa nota
+            # e' HTML — si legge nell'ordine, sotto esc().
+            pac = o["punto_a_casa_il"] if "punto_a_casa_il" in k else 0
+            if pac:
+                quando_pc = time.strftime("%d/%m/%Y %H:%M",
+                                          time.localtime(pac))
+                rete_p = html.escape(o["rete_punto"] or "")
+                stato_ind += (f". L'ordine era per un PUNTO DI RITIRO"
+                              + (f" {rete_p}" if rete_p else "")
+                              + f": l'acquirente ha chiesto la spedizione "
+                              f"a un indirizzo e il venditore l'ha ACCETTATA il "
+                              f"{quando_pc}")
         else:
             stato_ind = "indirizzo MAI indicato dall'acquirente"
         nota_indirizzo = (

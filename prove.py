@@ -222,7 +222,8 @@ def gemelli_corrieri(amb=None):
         i = src.index(ancora)
         exec(src[i:src.index("\n", i)], amb)
     for ancora in ("RETE_DEL_CORRIERE = {", "CORRIERI_SENZA_RETE = (",
-                   "MSG_NIENTE_PUNTI = ("):
+                   "MSG_NIENTE_PUNTI = (",
+                   "FRASE_PUNTO_A_CASA_VENDITORE = ("):
         i = src.index(ancora)
         exec(src[i:src.index("\n\n", i)], amb)
     for nome in ("reti_punto", "corrieri_della_rete",
@@ -10855,8 +10856,12 @@ def prove_busta_ritiro():
     # passaggio di profilo si puo' fare. E' una lettura, e la cosa che
     # non torna indietro sta dietro la conferma — e' li' che il secondo
     # tocco trova la sua guardia, non qui.
-    prova("l'attesa ritardata la chiamano solo le quindici LETTURE",
+    # SEDICI dal 4 dic 2026: `apriPuntoACasa` rilegge la richiesta di
+    # spedizione a un indirizzo gia' mandata, per riaprire il modulo da
+    # quella — una LETTURA da /indirizzo, come mostraCambioIndirizzo.
+    prova("l'attesa ritardata la chiamano solo le sedici LETTURE",
           {"mostraBusta", "mostraContenuto", "mostraIndirizzo",
+           "apriPuntoACasa",
            "apriDocBusta", "mostraAccesso", "passaAlContoDalFoglioP2P",
            "allegatoDaTelegram",
            "apriFotoContenuto", "apriCorrezioneContenuto",
@@ -12536,7 +12541,18 @@ def prove_indirizzo_casa():
         indirizzo_proposto_conf INT DEFAULT 0,
         indirizzo_rifiuti INT DEFAULT 0,
         indirizzo_rifiutato_il INT DEFAULT 0,
-        indirizzo_atteso INT DEFAULT 0, disputata INT DEFAULT 0);
+        indirizzo_atteso INT DEFAULT 0, disputata INT DEFAULT 0,
+        -- dal punto di ritiro a casa (4 dic 2026): le colonne della via
+        -- punto che il si' di chi vende azzera, e il quando del cambio
+        punto_ritiro TEXT DEFAULT '', rete_punto TEXT DEFAULT '',
+        punto_barattolo TEXT DEFAULT '', busta_il INT DEFAULT 0,
+        busta_diretta_il INT DEFAULT 0, email_corriere TEXT DEFAULT '',
+        punto_obiezione TEXT DEFAULT '',
+        punto_obiezione_nota TEXT DEFAULT '',
+        punto_proposte TEXT DEFAULT '', punto_obiettato_il INT DEFAULT 0,
+        punto_a_casa_il INT DEFAULT 0, punto_obiezioni INT DEFAULT 0,
+        email_corriere_il INT DEFAULT 0,
+        email_corriere_purgata_il INT DEFAULT 0);
       -- 1: spedizione a un indirizzo, in attesa dell'indirizzo
       INSERT INTO ordini(id, compratore_id, venditore_id, stato,
         indirizzo_atteso) VALUES(1, 111, 222, 'locked', 1);
@@ -12562,6 +12578,25 @@ def prove_indirizzo_casa():
       INSERT INTO ordini(id, compratore_id, venditore_id, stato,
         indirizzo, indirizzo_il, aggiornato)
         VALUES(6, 111, 222, 'refunded', 'plain:{}', 500, 8999913600);
+      -- 7: la via del locker, gia' SPEDITO col corriere della rete, con
+      --    l'email per il corriere, la busta diretta e un'obiezione
+      --    vecchia: le due parti si accordano per la casa (4 dic 2026)
+      INSERT INTO ordini(id, compratore_id, venditore_id, stato,
+        via_punto, punto_ritiro, rete_punto, email_corriere,
+        busta_diretta_il, punto_obiezione, punto_obiettato_il,
+        punto_obiezioni, email_corriere_il)
+        VALUES(7, 111, 222, 'shipped', 1, 'Locker Via Roma 1', 'InPost',
+               'plain:a@b.it', 900, 'rete', 800, 1, 700);
+      -- 8: la via del locker col codice di ritiro gia' depositato: il
+      --    pacco e' al punto, non c'e' piu' niente da spostare
+      INSERT INTO ordini(id, compratore_id, venditore_id, stato,
+        via_punto, punto_ritiro, rete_punto, busta_il)
+        VALUES(8, 111, 222, 'shipped', 1, 'Locker Via Roma 1', 'InPost',
+               950);
+      -- 9: un punto della rete di casa
+      INSERT INTO ordini(id, compratore_id, venditore_id, stato,
+        via_punto, punto_ritiro, punto_barattolo)
+        VALUES(9, 111, 222, 'locked', 1, 'Bottega', 'p1');
     """)
     vero.commit()
 
@@ -12613,6 +12648,8 @@ def prove_indirizzo_casa():
         # mai stub
         exec(pezzo("_indirizzo_confermato"), amb)
         exec(pezzo("_indirizzo_letto"), amb)
+        # le porte chiuse del punto a casa (4 dic 2026): pezzo vero
+        exec(pezzo("_punto_a_casa_chiuso"), amb)
         return giudice_nascosto(amb)
 
     def corri(amb, nome, *args):
@@ -12751,10 +12788,103 @@ def prove_indirizzo_casa():
           ('_indirizzo_da_payload(d, o["paese_sped"] or "")' in _ch,
            _ch.count("_cifra_contenuto("), _ri.count("_cifra_contenuto(")))
     prova("...la risposta e' UN UPDATE condizionato al quando letto", True,
-          _ri.count("WHERE id=? AND indirizzo_proposto_il=?") == 2)
+          _ri.count("WHERE id=? AND indirizzo_proposto_il=?") == 3)
     prova("...e nessuno dei due tocca stato, aggiornato, consegnato", [],
           [x for x in ("stato=", "aggiornato=", "consegnato=")
            if x in _ch + _ri])
+
+    # --- DAL PUNTO DI RITIRO A CASA (4 dic 2026, dal campo) --------
+    # Le due parti si accordano per la casa: chi compra lo chiede con la
+    # rotta del cambio, chi vende accetta, e l'ordine smette di essere
+    # via punto. Prima del si' non cambia niente.
+    avvisi.clear()
+    casa = {"indirizzo": dict(pieno["indirizzo"]),
+            "indirizzo_confermato": True}
+    prova("dal punto: il venditore non lo chiede al posto suo",
+          "400 Operazione non permessa", chiedi(222, 7, casa))
+    prova("col codice di ritiro gia' nell'ordine non si sposta piu'",
+          True, str(chiedi(111, 8, casa))
+          .startswith("400 Il codice di ritiro è già nell'ordine"))
+    prova("...e nemmeno un punto della rete di casa", True,
+          str(chiedi(111, 9, casa)).startswith("400 Questo punto di "
+                                               "ritiro non si può"))
+    prova("...e un indirizzo a meta' si rifiuta come sempre", True,
+          str(chiedi(111, 7, {"indirizzo": {"nome": "Mario"}}))
+          .startswith("400 Per la spedizione"))
+    rp = chiedi(111, 7, casa)
+    o7 = vero.execute("SELECT * FROM ordini WHERE id=7").fetchone()
+    prova("la richiesta nasce cifrata, e l'ordine resta al punto", True,
+          isinstance(rp, dict) and o7["indirizzo_proposto"]
+          .startswith("plain:") and o7["via_punto"] == 1
+          and o7["indirizzo"] == "" and o7["indirizzo_il"] == 0)
+    prova("...il venditore riceve l'avviso della casa, senza il testo",
+          True, len(avvisi) == 1 and avvisi[0][0] == 222
+          and "a un indirizzo invece che al punto" in avvisi[0][1]
+          and "Via Roma" not in avvisi[0][1])
+    l7 = leggi(222, 7)
+    prova("il venditore legge la richiesta anche senza un indirizzo di "
+          "prima", True, isinstance(l7, dict)
+          and l7.get("proposta", {}).get("via") == "Via Roma 1"
+          and l7.get("proposta_il") == rp["indirizzo_proposto_il"]
+          and not any(l7["campi"].values()))
+    prova("l'ordine col punto e senza richiesta resta un 404", True,
+          str(leggi(222, 2)).startswith("404"))
+    rispondi(222, 7, {"accetta": False,
+                      "proposta_il": rp["indirizzo_proposto_il"]})
+    o7 = vero.execute("SELECT * FROM ordini WHERE id=7").fetchone()
+    prova("rifiutata: resta al punto, il no si conta, la proposta se ne "
+          "va", (1, 1, "", 0), (o7["via_punto"], o7["indirizzo_rifiuti"],
+                               o7["indirizzo_proposto"],
+                               o7["punto_a_casa_il"]))
+    prova("...e chi compra sa che il pacco va al punto", True,
+          avvisi[-1][0] == 111 and "al punto di ritiro scelto"
+          in avvisi[-1][1])
+    rp = chiedi(111, 7, casa)
+    # IL CODICE DI RITIRO ARRIVA FRA LA RICHIESTA E IL SI': il pacco e'
+    # al punto, e il si' non deve spostarlo
+    vero.execute("UPDATE ordini SET busta_il=990 WHERE id=7")
+    prova("il si' rilegge le porte: col codice arrivato intanto, no",
+          True, str(rispondi(222, 7, {"accetta": True, "proposta_il":
+                                       rp["indirizzo_proposto_il"]}))
+          .startswith("400 Il codice di ritiro"))
+    vero.execute("UPDATE ordini SET busta_il=0 WHERE id=7")
+    avvisi.clear()
+    ra = rispondi(222, 7, {"accetta": True,
+                           "proposta_il": rp["indirizzo_proposto_il"]})
+    o7 = vero.execute("SELECT * FROM ordini WHERE id=7").fetchone()
+    prova("accettata: l'ordine smette di essere via punto, e l'indirizzo "
+          "e' il PRIMO", (0, True, True, 0, True),
+          (o7["via_punto"], o7["indirizzo"].startswith("plain:"),
+           o7["indirizzo_il"] > 0, o7["indirizzo_correzioni"],
+           o7["indirizzo_confermato_il"] > 0))
+    prova("...il quando del cambio si scrive", True,
+          isinstance(ra, dict) and o7["punto_a_casa_il"] > 0)
+    prova("...le cose della sola via punto se ne vanno", ("", 0, "", 0),
+          (o7["email_corriere"], o7["busta_diretta_il"],
+           o7["punto_obiezione"], o7["punto_obiettato_il"]))
+    prova("...ma il punto resta scritto, come storia", ("Locker Via Roma 1",
+          "InPost"), (o7["punto_ritiro"], o7["rete_punto"]))
+    prova("...lo stato e il tracciamento non si muovono", "shipped",
+          o7["stato"])
+    prova("...e chi compra sa che il pacco arriva all'indirizzo", True,
+          avvisi[-1][0] == 111 and "arriva all'indirizzo che hai indicato" in avvisi[-1][1])
+    prova("...e ora l'indirizzo si legge come quello di sempre", True,
+          leggi(222, 7)["campi"]["via"] == "Via Roma 1")
+    # LA RONDA DEGLI INVARIANTI sulla riga cambiata: le sue query VERE,
+    # estratte per testo (le stringhe adiacenti, concatenate come le
+    # concatena Python), girate su questa tabella
+    import ast as _ast
+    def _query_ronda(etichetta):
+        k = src.index(f'("{etichetta}",')
+        tupla = src[k:src.index('"),', k) + 2]
+        return _ast.literal_eval(tupla)[-1]
+    suonano = [e for e in ("indirizzo fuori contratto",
+                           "email per il corriere fuori contratto",
+                           "obiezione sul punto fuori contratto")
+               if vero.execute("SELECT id FROM (" + _query_ronda(e)
+                               + ") WHERE id=7").fetchall()]
+    prova("...e la ronda degli invarianti non suona sulla riga cambiata",
+          [], suonano)
 
     # --- LA SCOPA, girata davvero, a DUE VELOCITA' -----------------
     # (decisione di Andrea: alla conferma di ricezione si cancella
@@ -28868,7 +28998,10 @@ console.log(JSON.stringify(fuori));
     prova("...e il Salva manda la conferma con l'indirizzo", True,
           "JSON.stringify({indirizzo: corpo, indirizzo_confermato: "
           "true})" in si)
-    prova("...con la STESSA casella della cassa", 1,
+    # DUE dal 4 dic 2026: anche la richiesta di spedizione a un
+    # indirizzo da un ordine col punto (`pannelloPuntoACasa`) manda
+    # l'indirizzo dallo stesso Salva, quindi con la stessa casella
+    prova("...con la STESSA casella della cassa", 2,
           mini.count("${casellaIndirizzo('ordIndOk', false, '')}"))
     prova("la pagina legge la data dall'ordine", True,
           "indirizzoConfermatoIl:o.indirizzo_confermato_il||0," in mini)
@@ -30144,11 +30277,15 @@ def prove_punti_corrieri():
     prova("la frase dice chi accetta, cosa succede e le due uscite",
           "Questo punto accetta solo Poste Italiane/SDA: con DHL il "
           "pacco verrà rifiutato. Cambia corriere, oppure segnala che "
-          "il punto non va bene.", frase("Poste Italiane", "DHL"))
+          "il punto non va bene. Se vi siete accordati per la "
+          "spedizione a un indirizzo, chiedi all'acquirente di toccare "
+          "«📦 Preferisco riceverlo a un indirizzo» nell'ordine.", frase("Poste Italiane", "DHL"))
     prova("...e un corriere senza nome non lo inventa",
           "Questo punto accetta solo InPost: con un altro corriere il "
           "pacco verrà rifiutato. Cambia corriere, oppure segnala che "
-          "il punto non va bene.", frase("InPost", "Altro corriere"))
+          "il punto non va bene. Se vi siete accordati per la "
+          "spedizione a un indirizzo, chiedi all'acquirente di toccare "
+          "«📦 Preferisco riceverlo a un indirizzo» nell'ordine.", frase("InPost", "Altro corriere"))
 
     # --- il server: chi offre e chi ferma ----------------------------
     # i quattro posti della cassa passano TUTTI dal giudice dei punti:
@@ -30266,6 +30403,18 @@ def prove_punti_corrieri():
                    mini.index("/* LA CARD DELL'ALTRA PARTE")]
             + pezzo_js(mini, "function htmlAvvisoCorriere(o, corriere){",
                        "\n}") + "}\n"
+            # DAL PUNTO A CASA (4 dic 2026): il pannello di chi compra e
+            # la richiesta dal lato di chi vende, coi pezzi che leggono
+            + "const CAMPI_IND = [{k:'nome', et:'Nome', max:80},"
+              "{k:'via', et:'Via', max:120}];\n"
+              "const SEGNAPOSTO_IND = {};\nlet propostaLetta = {};\n"
+              "const casellaIndirizzo = id => `<input id=\"${id}\">`;\n"
+              "const righeIndirizzo = i => '<righe>' + i.via + '</righe>';\n"
+              "const spedEstero = () => false;\n"
+            + pezzo_js(mini, "let puntoACasaAperto = 0;", "\nfunction "
+                       "ridisegnaPuntoACasa")
+            + pezzo_js(mini, "function cambioIndirizzoVenditore(o){", "\n}")
+            + "}\n"
             + r"""
 const ord = x => Object.assign({role:'buyer', state:'dispute',
   viaPunto:true, puntoRitiro:'Tabaccheria Rossi, Via Roma 1',
@@ -30317,7 +30466,35 @@ console.log(JSON.stringify({
                        'Consegna a mano'),
     htmlAvvisoCorriere(ord({role:'seller', state:'locked',
                             viaPunto:false}), 'DHL'),
-  ]}));
+    htmlAvvisoCorriere(ord({role:'seller', state:'locked',
+                            bustaIl:5}), 'DHL'),
+  ],
+  aCasa: {
+    vista: [vista({role:'buyer', state:'shipped', viaPunto:false}),
+            vista({role:'seller', state:'dispute', viaPunto:false}),
+            vista({role:'admin', state:'dispute', viaPunto:false})],
+    admin: puntoBannerAdmin(ord({role:'admin', viaPunto:false,
+                                 puntoACasaIl:1764849600})),
+    pann: [
+      pannelloPuntoACasa(ord({state:'locked'})),
+      pannelloPuntoACasa(ord({state:'shipped'})),
+      pannelloPuntoACasa(ord({state:'locked', role:'seller'})),
+      pannelloPuntoACasa(ord({state:'locked', bustaIl:5})),
+      pannelloPuntoACasa(ord({state:'locked', puntoBarattolo:'p1'})),
+      pannelloPuntoACasa(ord({state:'delivered'})),
+      pannelloPuntoACasa(ord({state:'locked', viaPunto:false})),
+      pannelloPuntoACasa(ord({state:'locked', indirizzoPropostoIl:1764849600})),
+      pannelloPuntoACasa(ord({state:'locked', indirizzoRifiutatoIl:1764849600})),
+      (() => { puntoACasaAperto = 7; return pannelloPuntoACasa(ord({id:7, state:'locked'})); })(),
+    ],
+    vende: [
+      (() => { propostaLetta[7] = {il: 10, campi: {via: 'Via Garibaldi 17'}};
+        return cambioIndirizzoVenditore(ord({id:7, role:'seller',
+          state:'locked', indirizzoPropostoIl:10})); })(),
+      cambioIndirizzoVenditore(ord({id:7, role:'seller', state:'shipped',
+          viaPunto:false, indirizzoPropostoIl:10})),
+    ],
+  }}));
 """)
         out = _node_banco(prog)
     except ValueError as e:
@@ -30336,6 +30513,41 @@ console.log(JSON.stringify({
           bool(out.get("frasi"))
           and frase("Poste Italiane", "DHL").startswith(out["frasi"][0])
           and frase("InPost", "Altro corriere").startswith(out["frasi"][1]))
+    # --- DAL PUNTO A CASA (4 dic 2026), fatto girare in node --------
+    ac = out.get("aCasa") or {}
+    avv = out.get("avviso") or [""] * 6
+    prova("l'avviso del corriere sbagliato dice a chi vende cosa chiedere",
+          True, "«📦 Preferisco riceverlo a un indirizzo»" in avv[0])
+    prova("...e tace col codice di ritiro gia' depositato", False,
+          "Preferisco riceverlo a un indirizzo" in (avv[5] if len(avv) > 5 else "x"))
+    prova("passato a casa: le due parti il punto non lo vedono piu', "
+          "l'admin si'", [False, False, True], ac.get("vista"))
+    prova("...e l'admin legge quando e' passato a casa", True,
+          "passato alla spedizione a un indirizzo" in (ac.get("admin") or ""))
+    pann = ac.get("pann") or [""] * 10
+    prova("il tasto c'e' per chi compra, prima e dopo «spedito»", True,
+          all("📦 Preferisco riceverlo a un indirizzo" in h for h in pann[0:2]))
+    prova("...non per chi vende, non col codice, non sulla rete di casa, "
+          "non a pacco consegnato, non fuori dalla via punto",
+          ["", "", "", "", ""], pann[2:7])
+    prova("la richiesta in attesa si dice, col punto che resta", True,
+          "Finché non accetta, il pacco va al punto di ritiro scelto"
+          in pann[7])
+    prova("...e il no di chi vende pure", True,
+          "non ha accettato la spedizione a un indirizzo" in pann[8])
+    prova("aperto: la frase approvata, i campi, la casella e il tasto",
+          True, "Vale solo se il venditore accetta: fino ad allora il "
+          "pacco va al punto di ritiro scelto." in pann[9]
+          and 'id="ordInd_nome"' in pann[9] and 'id="ordIndOk"' in pann[9]
+          and "salvaIndirizzo(this)" in pann[9])
+    vende = ac.get("vende") or ["", ""]
+    prova("chi vende legge la richiesta di casa, con Accetta e Rifiuta",
+          True, "📦 L'acquirente chiede la spedizione a questo indirizzo, al "
+          "posto del punto di ritiro:" in vende[0] and "Via Garibaldi 17" in vende[0]
+          and ">✅ Accetta<" in vende[0] and "✖️ Rifiuta" in vende[0])
+    prova("...e il cambio d'indirizzo di sempre non cambia", True,
+          "📮 L'acquirente chiede di spedire a un nuovo indirizzo"
+          in vende[1] and "deviare dal corriere" in vende[1])
     prova("IN DISPUTA il punto si vede: acquirente, venditore, admin",
           [True, True, True], (out.get("vista") or [])[0:3])
     prova("su 'locked' le parti lo hanno gia' sotto le dita, l'admin no",

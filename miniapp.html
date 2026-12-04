@@ -23664,6 +23664,8 @@ function mapOrder(o){
        indirizzo si legge da /indirizzo come il vecchio */
     indirizzoPropostoIl:o.indirizzo_proposto_il||0,
     indirizzoRifiutatoIl:o.indirizzo_rifiutato_il||0,
+    /* dal punto di ritiro a casa (4 dic 2026): il quando del si' */
+    puntoACasaIl:o.punto_a_casa_il||0,
     indirizzoCorrettoIl:o.indirizzo_corretto_il||0,
     /* le risposte alle domande del venditore (6 nov 2026): come
        l'indirizzo, qui solo i FATTI — il testo da /risposte */
@@ -33782,6 +33784,10 @@ const STATI_PUNTO_IN_VISTA = ['shipped', 'delivered', 'dispute',
 function puntoInVista(o, s){
   if (!o.puntoRitiro) return false;
   if (o.role === 'admin') return true;
+  /* passato alla spedizione a un indirizzo (4 dic 2026): per le due parti il
+     punto non e' piu' la strada — vale l'indirizzo. Il punto resta
+     scritto per il moderatore, che qui sopra lo vede sempre. */
+  if (!o.viaPunto) return false;
   if (serveSpedisciA(o)) return false;
   /* il caso incagliato: 'confirmed'/'refund' con la disputa ancora
      da decidere e' una disputa, e si legge come tale */
@@ -33823,9 +33829,14 @@ function puntoBannerAdmin(o){
   const contestato = n
     ? `ha contestato il punto <b>${n} ${n === 1 ? 'volta' : 'volte'}</b>`
     : 'non ha mai contestato il punto';
+  /* dal punto a casa (4 dic 2026): il FATTO con la data, perche' in
+     disputa il pacco puo' essere andato in uno dei due posti */
+  const aCasa = o.puntoACasaIl
+    ? ` · <b>passato alla spedizione a un indirizzo</b> il ${new Date(o.puntoACasaIl*1000).toLocaleString('it-IT', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'})}, col sì del venditore`
+    : '';
   return `<br><span class="eur-hint">⚖️ ${esc(nomePunto(o.tipoPunto, o.retePunto))}`
        + `${o.retePunto ? '' : ' · rete non indicata'}`
-       + ` · il venditore ${contestato}</span>`;
+       + ` · il venditore ${contestato}${aCasa}</span>`;
 }
 /* LA CARD DELL'ALTRA PARTE DENTRO UN ORDINE DEL MERCATINO (24 set
    2026, ritocco di Andrea): al posto dei bottoni giganti «Scrivi al
@@ -46757,6 +46768,7 @@ function openOrder(id){
             2026 vive in `pannelloPuntoOrdine`, che sa ridisegnarsi da
             solo. */
         (o.viaPunto && o.state==='locked' && o.role==='buyer') ? pannelloPuntoOrdine(o) : ''}
+      ${pannelloPuntoACasa(o)}
 
       ${/* LA TESTATA STA SOPRA IL RECINTO (ago 2026, decisione di
             Andrea): dice lo STATO dell'affare, che e' l'intestazione
@@ -46921,7 +46933,7 @@ function openOrder(id){
                 nel riquadro in cima col suo 📋, e qui resta la frase
                 col cartello — il dato in due posti e' il peccato che
                 questo punto ha gia' commesso una volta. */''}
-          ${o.puntoRitiro ? `<div class="hint">📦 L'acquirente ha scelto <b>${esc(nomePunto(o.tipoPunto, o.retePunto))}</b>${o.tipoPunto ? '' : ' <span class="eur-hint">(tipo non indicato)</span>'}: il punto e i recapiti sono in cima, in <b>«📦 Spedisci a»</b>.</div>` : ''}
+          ${o.puntoRitiro && o.viaPunto ? `<div class="hint">📦 L'acquirente ha scelto <b>${esc(nomePunto(o.tipoPunto, o.retePunto))}</b>${o.tipoPunto ? '' : ' <span class="eur-hint">(tipo non indicato)</span>'}: il punto e i recapiti sono in cima, in <b>«📦 Spedisci a»</b>.</div>` : ''}
           ${/* GLI ORDINI DI PRIMA (12 ott 2026): la' il punto si
                 sceglieva senza conoscere il corriere, e la rete non
                 c'e' — quindi non si puo' ne' fermare ne' tacere.
@@ -60647,13 +60659,20 @@ async function inviaSpedito(corriere, tracking, bustaDiretta){
    Il giudice e' `corriereCompatibile`: dove la rete non si sa torna
    vero, e qui non esce niente. */
 function htmlAvvisoCorriere(o, corriere){
+  const FRASE_PUNTO_A_CASA_VENDITORE = 'Se vi siete accordati per la spedizione a un indirizzo, chiedi '
+    + 'all\'acquirente di toccare «📦 Preferisco riceverlo a un indirizzo» nell\'ordine.';
   if (!o || !o.viaPunto || !o.puntoRitiro) return '';
   if (corriereCompatibile(o.retePunto, corriere)) return '';
   return `<div class="trust-note" style="background:var(--warn-bg);color:var(--danger);margin:0 0 8px">⚠️ <span>${esc(fraseCorriereSbagliato(o.retePunto, corriere))}
       <span style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
         <button type="button" class="btn mini" onclick="el('shipCorriere')?.focus()">Cambia corriere</button>
         <button type="button" class="btn mini" onclick="contestaPuntoDaAvviso()">Il punto non va bene</button>
-      </span></span></div>`;
+      </span>${/* LA TERZA USCITA (4 dic 2026, dal campo): l'accordo per la
+            spedizione a un indirizzo lo mette nell'ordine chi COMPRA, e chi
+            vende davanti a questo no non lo sapeva. Gemella della coda
+            del server (FRASE_PUNTO_A_CASA_VENDITORE); col codice di
+            ritiro gia' depositato il pacco e' al punto e tace. */
+        o.bustaIl ? '' : `<span style="display:block;margin-top:8px">${esc(FRASE_PUNTO_A_CASA_VENDITORE)}</span>`}</span></div>`;
 }
 /* ridisegna il solo avviso (il selettore non si tocca, o perderebbe
    la scelta): torna vero se l'avviso c'e', cioe' se si deve fermare */
@@ -61244,6 +61263,85 @@ function chiudiPuntoOrdine(){
   puntoOrdineAperto = 0;
   puntoOrdineBozza = null;
   ridisegnaPuntoOrdine();
+}
+
+/* DAL PUNTO DI RITIRO A CASA (4 dic 2026, dal campo, scelta di
+   Andrea: «chiede chi compra, accetta chi vende»). Le due parti si
+   erano accordate per la spedizione a un indirizzo, e l'ordine non aveva una
+   strada: «Segna come spedito» voleva un corriere della rete del
+   punto. Adesso chi compra scrive qui l'indirizzo e lo MANDA come
+   richiesta — la stessa rotta del cambio d'indirizzo (/cambio), lo
+   stesso si' di chi vende — e finche' non arriva il pacco va al punto.
+   Vale prima e dopo «Segna come spedito»; tace col codice di ritiro
+   gia' nell'ordine (il pacco e' al punto) e sulla rete di casa: sono
+   le due porte che il server tiene chiuse (`_punto_a_casa_chiuso`).
+   SI RIDISEGNA IL SOLO PANNELLO, mai `openOrder`: la lezione di busta
+   e indirizzo, riaprire riporta la pagina in cima. */
+let puntoACasaAperto = 0;
+function puntoACasaPossibile(o){
+  return !!o && o.role === 'buyer' && !!o.viaPunto
+    && ['locked','shipped'].includes(o.state)
+    && !o.bustaIl && !o.puntoBarattolo
+    && (!o.consegnaScelta || o.consegnaScelta === 'spedizione');
+}
+function pannelloPuntoACasa(o){
+  if (!puntoACasaPossibile(o)) return '';
+  const data = ts => new Date(ts*1000).toLocaleString('it-IT',
+    {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
+  const attesa = o.indirizzoPropostoIl
+    ? `<div class="hint" style="margin-top:6px">⏳ <b>Hai chiesto la spedizione a un indirizzo il ${data(o.indirizzoPropostoIl)}</b>: aspetta la risposta del venditore. Finché non accetta, il pacco va al punto di ritiro scelto.</div>`
+    : (o.indirizzoRifiutatoIl
+      ? `<div class="hint" style="margin-top:6px">✖️ Il venditore non ha accettato la spedizione a un indirizzo (${data(o.indirizzoRifiutatoIl)}): il pacco va al punto di ritiro scelto. Se serve, scrivigli nella chat dell'ordine.</div>`
+      : '');
+  if (puntoACasaAperto !== o.id) return `
+      <div class="payout" id="puntoACasaPannello">
+        ${attesa}
+        <button class="btn ghost" style="margin-top:${attesa ? '10px' : '0'}" onclick="apriPuntoACasa(this)">📦 Preferisco riceverlo a un indirizzo</button>
+      </div>`;
+  const pr = propostaLetta[o.id];
+  const v = (pr && pr.il === o.indirizzoPropostoIl && pr.campi) || {};
+  return `
+      <div class="payout" id="puntoACasaPannello">
+        <h4>📦 Preferisco riceverlo a un indirizzo</h4>
+        <div class="hint">Vale solo se il venditore accetta: fino ad allora il pacco va al punto di ritiro scelto.</div>
+        ${attesa}
+        <form onsubmit="return false" class="ind-campi">
+        ${CAMPI_IND.map(c => `<label for="ordInd_${c.k}">${c.et}</label>
+          <input id="ordInd_${c.k}" maxlength="${c.max}" value="${esc(v[c.k]||'')}"
+            ${c.ac ? `autocomplete="${c.ac}"` : 'autocomplete="off"'}
+            ${c.k==='cap' ? 'inputmode="numeric"' : ''}
+            ${c.k==='telefono' ? 'type="tel"' : ''}
+            placeholder="${esc(SEGNAPOSTO_IND[c.k]||'')}">`).join('')}
+        </form>
+        ${casellaIndirizzo('ordIndOk', false, '')}
+        <button class="btn orange" style="margin-top:10px" onclick="salvaIndirizzo(this)">📮 Manda la richiesta</button>
+        <button class="btn ghost" onclick="chiudiPuntoACasa()">Annulla</button>
+      </div>`;
+}
+function ridisegnaPuntoACasa(){
+  const p = el('puntoACasaPannello');
+  if (!p || !currentOrder) return;
+  p.outerHTML = pannelloPuntoACasa(currentOrder) || '<div id="puntoACasaPannello"></div>';
+}
+async function apriPuntoACasa(btn){
+  haptic();
+  const o = currentOrder; if (!o) return;
+  /* con una richiesta gia' mandata il modulo riparte da quella: chi la
+     corregge non riscrive tutto da capo */
+  if (o.indirizzoPropostoIl && !(propostaLetta[o.id] && propostaLetta[o.id].il === o.indirizzoPropostoIl)){
+    const ripristina = attesaRitardata(btn, 'Apro la richiesta…');
+    await caricaIndirizzo();
+    ripristina();
+    if (!currentOrder || currentOrder.id !== o.id) return;
+  }
+  puntoACasaAperto = o.id;
+  ridisegnaPuntoACasa();
+  el('ordInd_nome')?.focus();
+}
+function chiudiPuntoACasa(){
+  haptic();
+  puntoACasaAperto = 0;
+  ridisegnaPuntoACasa();
 }
 
 /* Il punto di ritiro dal campo dell'ordine (dal quarto giro la rete
@@ -63259,7 +63357,9 @@ async function salvaIndirizzo(btn){
   /* IL CAMBIO CHIESTO (2 dic 2026): la prima volta si salva, dopo
      si CHIEDE — la rotta /cambio scrive una proposta, e l'indirizzo
      resta quello di prima finche' chi vende non accetta */
-  const cambio = !!currentOrder.indirizzoIl;
+  /* dal punto a casa (4 dic 2026) e' anche lui una richiesta: sulla
+     via punto l'indirizzo vale solo col si' di chi vende */
+  const cambio = !!currentOrder.indirizzoIl || !!currentOrder.viaPunto;
   const ripristina = bottoneInAttesa(btn, cambio ? '📮 Mando la richiesta…' : '📦 Salvo l\'indirizzo…');
   const r = await fetch(`${API_BASE}/orders/${currentOrder.id}/indirizzo${cambio ? '/cambio' : ''}`, {
     method:'POST',
@@ -63270,6 +63370,7 @@ async function salvaIndirizzo(btn){
   if (!r.ok) { toast(d.detail||'Indirizzo non salvato, ricontrolla'); return; }
   if (cambio){
     propostaLetta[currentOrder.id] = {il: d.indirizzo_proposto_il || 0, campi: corpo};
+    puntoACasaAperto = 0;
     toast('📮 Richiesta mandata: il venditore deve accettarla');
   } else {
     /* quel che si e' appena scritto e' anche quel che si rilegge:
@@ -63386,7 +63487,7 @@ function riquadroSpedisciA(o){
       <div class="sped-tipo">${tipo}</div>
       ${corpo}
       ${coda}${bottoneTutto}
-      ${o.viaPunto ? '' : cambioIndirizzoVenditore(o)}
+      ${cambioIndirizzoVenditore(o)}
     </div>`;
 }
 
@@ -63401,16 +63502,20 @@ function cambioIndirizzoVenditore(o){
     {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'});
   const pr = propostaLetta[o.id];
   const letta = pr && pr.il === o.indirizzoPropostoIl && pr.campi;
-  const avviso = o.state === 'shipped'
+  /* DAL PUNTO A CASA (4 dic 2026): la stessa richiesta, partita da un
+     ordine col punto — l'indirizzo «di prima» e' il punto qui sopra */
+  const avviso = o.viaPunto ? ''
+    : o.state === 'shipped'
     ? 'Il pacco risulta già spedito: accetta solo se riesci a farlo deviare dal corriere.'
     : 'Se il pacco è già partito, rifiuta: resta valido l\'indirizzo qui sopra.';
   return `<div class="cambio-ind" id="cambioInd">
-      <h4>📮 L'acquirente chiede di spedire a un nuovo indirizzo</h4>
-      <div class="hint">Richiesta del ${data(o.indirizzoPropostoIl)}. Vale solo se la accetti. ${avviso}</div>
+      <h4>${o.viaPunto ? '📦 L\'acquirente chiede la spedizione a questo indirizzo, al posto del punto di ritiro:'
+                       : '📮 L\'acquirente chiede di spedire a un nuovo indirizzo'}</h4>
+      <div class="hint">Richiesta del ${data(o.indirizzoPropostoIl)}. Vale solo se la accetti.${avviso ? ' ' + avviso : ''}</div>
       ${letta
         ? righeIndirizzo(pr.campi, spedEstero(o)) + `
           <div class="cambio-ind-bottoni">
-            <button class="btn orange" onclick="rispondiCambioIndirizzo(this, true)">✅ Accetta il nuovo indirizzo</button>
+            <button class="btn orange" onclick="rispondiCambioIndirizzo(this, true)">${o.viaPunto ? '✅ Accetta' : '✅ Accetta il nuovo indirizzo'}</button>
             <button class="btn ghost" onclick="rispondiCambioIndirizzo(this, false)">✖️ Rifiuta</button>
           </div>`
         : `<button class="btn ghost" style="margin-top:8px" onclick="mostraCambioIndirizzo(this)">👁 Mostra il nuovo indirizzo</button>`}
@@ -63429,9 +63534,12 @@ async function mostraCambioIndirizzo(btn){
 function rispondiCambioIndirizzo(btn, accetta){
   haptic();
   if (accetta) return inviaRispostaCambio(btn, true);
+  const daPunto = !!(currentOrder && currentOrder.viaPunto);
   chiediConferma({
-    titolo: 'Rifiuti il cambio di indirizzo?',
-    corpo: 'Il pacco resta per l\'indirizzo di prima, e l\'acquirente riceve un avviso.',
+    titolo: daPunto ? 'Rifiuti la spedizione a un indirizzo?' : 'Rifiuti il cambio di indirizzo?',
+    corpo: daPunto
+      ? 'Il pacco va al punto di ritiro scelto, e l\'acquirente riceve un avviso.'
+      : 'Il pacco resta per l\'indirizzo di prima, e l\'acquirente riceve un avviso.',
     etichetta: '✖️ Rifiuta il cambio',
     poi: () => inviaRispostaCambio(null, false)});
 }
@@ -63455,7 +63563,9 @@ async function inviaRispostaCambio(btn, accetta){
   }
   if (accetta) indirizzoLetto[o.id] = pr.campi;
   propostaLetta[o.id] = null;
-  toast(accetta ? '✅ Indirizzo aggiornato: spedisci al nuovo' : 'Cambio rifiutato');
+  toast(accetta ? (o.viaPunto ? '✅ Accettato: spedisci all\'indirizzo indicato'
+                              : '✅ Indirizzo aggiornato: spedisci al nuovo')
+               : 'Cambio rifiutato');
   loadOrders().then(()=> openOrder(o.id));
 }
 

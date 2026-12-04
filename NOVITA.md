@@ -1390,3 +1390,9 @@ frase: In «📬 I tuoi avvisi», quando hai due o più avvisi nuovi, in cima c'
 dove: la riga degli avvisi in cima alla home, o Profilo → 🔔 Avvisi → 📬 I tuoi avvisi (per chi entra con Nostr).
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · punto-a-casa
+frase: Se tu e il venditore vi accordate per spedire a un indirizzo invece che al punto di ritiro, ora si cambia dentro l'ordine: tocchi «📦 Preferisco riceverlo a un indirizzo», scrivi l'indirizzo e mandi la richiesta. Vale quando il venditore la accetta, e da lì può spedire con qualunque corriere.
+dove: Ordini → l'ordine con il punto di ritiro → «📦 Preferisco riceverlo a un indirizzo»; chi vende la trova in «📦 Spedisci a».
+leva: nessuna
+pubblico: sì

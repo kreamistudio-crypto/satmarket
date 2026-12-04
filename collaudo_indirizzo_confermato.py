@@ -457,10 +457,55 @@ def prove_dall_ordine():
          lambda: esegui(SRV.indica_indirizzo, oid_p, None, "", "",
                         corpo={"indirizzo": dict(CASA)}),
          "non è una spedizione a un indirizzo")
-    alza("...anche per il cambio",
-         lambda: esegui(SRV.chiedi_cambio_indirizzo, oid_p, None, "", "",
-                        corpo={"indirizzo": dict(CASA)}),
-         "non è una spedizione a un indirizzo")
+    # DAL PUNTO DI RITIRO A CASA (4 dic 2026, dal campo): fino a ieri
+    # qui c'era un 400 «non è una spedizione a un indirizzo» anche per
+    # il cambio, ed era proprio il muro del caso vero — le due parti
+    # d'accordo per la casa, e «Segna come spedito» che voleva InPost.
+    # Adesso il cambio su un ordine col punto E' la richiesta di casa:
+    # col si' di chi vende l'ordine diventa una spedizione a un
+    # indirizzo, e il corriere torna libero.
+    come(222)
+    alza("dal punto: col corriere fuori rete chi vende e' fermato, e la "
+         "frase gli dice cosa chiedere",
+         lambda: esegui(SRV.segna_spedito, oid_p, None, "", "",
+                        corpo={"corriere": "BRT", "tracking": "1234567890"}),
+         "Preferisco riceverlo a un indirizzo")
+    come(111)
+    DETTI.clear()
+    r = esegui(SRV.chiedi_cambio_indirizzo, oid_p, None, "", "",
+               corpo={"indirizzo": dict(CASA), "indirizzo_confermato": True})
+    o = riga(oid_p)
+    prova("chi compra chiede la casa: la richiesta nasce, il punto resta",
+          (True, 1, ""), (recente(r.get("indirizzo_proposto_il")),
+                          o["via_punto"], o["indirizzo"]))
+    prova("...e chi vende riceve l'avviso della casa, senza l'indirizzo",
+          (True, True, False),
+          (len(DETTI) == 1 and DETTI[0][0] == 222,
+           "a un indirizzo invece che al punto" in (DETTI[0][1] if DETTI else ""),
+           "Garibaldi" in (DETTI[0][1] if DETTI else "")))
+    come(222)
+    letto = esegui(SRV.leggi_indirizzo, oid_p, "", "")
+    prova("chi vende legge la richiesta", "Via Garibaldi 17",
+          (letto.get("proposta") or {}).get("via"))
+    DETTI.clear()
+    esegui(SRV.rispondi_cambio_indirizzo, oid_p, None, "", "",
+           corpo={"accetta": True, "proposta_il": letto["proposta_il"]})
+    o = riga(oid_p)
+    prova("accettato: l'ordine e' una spedizione a un indirizzo, il punto "
+          "resta scritto", (0, True, True, "Locker InPost Via Verdi 3"),
+          (o["via_punto"], recente(o["indirizzo_il"]),
+           recente(o["punto_a_casa_il"]), o["punto_ritiro"]))
+    prova("...e chi compra lo sa", True,
+          len(DETTI) == 1 and DETTI[0][0] == 111
+          and "arriva all'indirizzo che hai indicato" in DETTI[0][1])
+    esegui(SRV.segna_spedito, oid_p, None, "", "",
+           corpo={"corriere": "BRT", "tracking": "1234567890"})
+    o = riga(oid_p)
+    prova("...e adesso «Segna come spedito» accetta il corriere vero",
+          ("shipped", "BRT"), (o["stato"], o["corriere"]))
+    prova("...e il pacco va a quell'indirizzo",
+          "Via Garibaldi 17",
+          esegui(SRV.leggi_indirizzo, oid_p, "", "")["campi"]["via"])
 
 
 def nota_disputa(oid):
