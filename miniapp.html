@@ -2002,6 +2002,14 @@
   .contatta-coppia .contatta-riga{min-width:0;padding:17px 14px;font-size:16.5px;border-radius:16px}
   .contatta-coppia .contatta-riga>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .contatta-coppia .contatta-conto{margin-left:0}
+  /* a 320 px «💬 Messaggi» col numerino non si tronca in «Messa…» (4 dic
+     2026, revisione della promozione): meno aria dentro e intorno */
+  @media (max-width:360px){
+    .contatta-coppia{gap:8px}
+    .contatta-coppia .contatta-riga{padding:15px 9px;font-size:14.5px;gap:6px}
+    .contatta-coppia .contatta-conto{min-width:18px;height:18px;padding:0 4px;font-size:10.5px}
+  }
+  #ordiniControlli.ordini-segno{border-radius:14px;box-shadow:0 0 0 2px var(--orange)}
   .contatta-voce{margin-top:10px;font-weight:600}
   .contatta-voce.nuova{border-color:var(--danger)}
   .contatta-voce .avatar{flex:none;width:40px;height:40px}
@@ -18314,7 +18322,10 @@ document.getElementById('cartello')?.remove();</script>
     <!-- «💬 MESSAGGI» (3 dic 2026, Andrea): le conversazioni di «💬
          Contatta», in cima, per chi chiede e per chi risponde
          (contattaSegna) -->
-    <div id="contattaRiga" style="display:none;margin:14px var(--pad) 0"></div>
+    <!-- ...e la coppia «📦 Ordini | 💬 Messaggi» c'e' SEMPRE (4 dic 2026,
+         revisione della promozione: senza, la lista restava senza titolo
+         sotto Offerte e Puntate); contattaSegna ci rimette il numerino -->
+    <div id="contattaRiga" style="margin:14px var(--pad) 0"><div class="contatta-coppia"><button type="button" class="contatta-riga" onclick="ordiniVaiAllaLista()"><span>📦 Ordini</span></button><button type="button" class="contatta-riga" onclick="contattaLista()"><span>💬 Messaggi</span></button></div></div>
     <!-- Le gare d'asta dell'utente, in cima: puntate vive con lo
          stato personale e i sats «Da riscuotere» (renderPuntate) -->
     <div id="puntateBlocco" style="display:none">
@@ -128151,18 +128162,20 @@ function contattaSegna(){
   if (b) { b.textContent = n > 99 ? '99+' : (n ? String(n) : ''); b.classList.toggle('on', n > 0); }
   const riga = el('contattaRiga');
   if (riga) {
-    const q = contattaVoci.length;
-    riga.style.display = q && !contattaSpenta ? '' : 'none';
+    /* SEMPRE, anche senza conversazioni e con la leva spenta (4 dic 2026,
+       revisione della promozione): e' il titolo della lista degli ordini.
+       «💬 Messaggi» senza conversazioni apre la lista vuota */
+    riga.style.display = '';
     /* la COPPIA in cima (4 dic 2026, Andrea): «📦 Ordini» a sinistra,
        che porta alla lista qui sotto, e «💬 Messaggi» a destra, sulla
        stessa riga e nello stesso stile, senza le freccette (Andrea: «non
      servono») */
-    riga.innerHTML = q ? '<div class="contatta-coppia">'
+    riga.innerHTML = '<div class="contatta-coppia">'
       + '<button type="button" class="contatta-riga" onclick="ordiniVaiAllaLista()">'
       + '<span>📦 Ordini</span></button>'
       + '<button type="button" class="contatta-riga" onclick="contattaLista()">'
       + '<span>💬 Messaggi</span>' + (n ? '<span class="contatta-conto">' + (n > 99 ? '99+' : n) + '</span>' : '')
-      + '</button></div>' : '';
+      + '</button></div>';
   }
   if (vistaAttivaP2P() === 'view-contatta' && !contattaAperta) renderContatta();
 }
@@ -128245,7 +128258,19 @@ function contattaApriChat(id){
 function ordiniVaiAllaLista(){
   haptic();
   const t = el('ordiniTesta');
-  if (t) t.scrollIntoView({behavior: 'smooth', block: 'start'});
+  /* secca con gli effetti ridotti, come ogni scorsa (4 dic 2026, cura
+     della promozione: il giudice e' `tourRidotto`, vedi
+     prove_effetti_ridotti) */
+  if (t) t.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'start'});
+  /* ...e un segno sui controlli della lista, anche quando non c'e' niente
+     da scorrere (senza offerte ne' puntate la lista e' gia' li' sotto, e
+     il tocco sembrava non fare nulla): un anello arancio per un attimo,
+     senza animazione */
+  const c = el('ordiniControlli');
+  if (c) {
+    c.classList.add('ordini-segno');
+    setTimeout(() => c.classList.remove('ordini-segno'), 900);
+  }
 }
 function contattaLista(tipo, cosa){
   haptic();

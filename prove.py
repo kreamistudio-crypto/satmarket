@@ -210958,6 +210958,20 @@ console.log(JSON.stringify(R));""")
           (True, True, True, False),
           ('onclick="ordiniVaiAllaLista()"' in _cs, "el('ordiniTesta')" in _cv,
            '<div id="ordiniTesta"' in _va, "I tuoi ordini</div>" in _va))
+    # (4 dic 2026, revisione della promozione) la coppia c'e' SEMPRE: e' il
+    # titolo della lista; «📦 Ordini» lascia un segno anche senza scorsa;
+    # a 320 px «Messaggi» col numerino non si tronca
+    _segna = _fn_js(mini, "function contattaSegna(){")
+    _riga = mini[mini.index('<div id="contattaRiga"'):mini.index('<div id="puntateBlocco"')]
+    prova("la coppia «📦 Ordini | 💬 Messaggi» c'e' sempre: nella pagina da subito, e contattaSegna non la nasconde",
+          (True, True, False, True),
+          ('onclick="ordiniVaiAllaLista()"' in _riga and 'onclick="contattaLista()"' in _riga,
+           "display:none" not in _riga, "'none'" in _segna,
+           "riga.style.display = '';" in _segna))
+    prova("...«📦 Ordini» accende un segno sui controlli della lista, e lo spegne",
+          (True, True), ("c.classList.add('ordini-segno')" in _cv, "c.classList.remove('ordini-segno')" in _cv))
+    prova("...e a 320 px la coppia stringe l'aria, cosi' «Messaggi» col numerino ci sta",
+          True, "@media (max-width:360px){\n    .contatta-coppia{gap:8px}\n    .contatta-coppia .contatta-riga{padding:15px 9px;font-size:14.5px;gap:6px}\n    .contatta-coppia .contatta-conto{min-width:18px;height:18px;padding:0 4px;font-size:10.5px}" in mini)
     prova("la riga rossa in cima alla chat e quella sotto chi chiede di spostarsi (testi di Andrea)",
           (True, True),
           ("Non pagare mai fuori da Barattolo: chi te lo chiede può essere una truffa." in mini,
