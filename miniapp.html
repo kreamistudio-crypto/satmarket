@@ -89928,9 +89928,11 @@ const VIA_EURO_MINUTI_SERIE = 1440;
 /* LA SOGLIA DEL PREZZO (4 dic 2026, priorita' di Andrea: «la fee deve
    essere sempre piu' conveniente per chi compra»): un venditore che
    blocca in fretta, o che da' piu' tempo per pagare, passa davanti al piu'
-   economico solo se costa al piu' l'1% o 10 centesimi in piu' */
-const VIA_EURO_SOGLIA_PCT = 1;
-const VIA_EURO_SOGLIA_MIN = 0.10;
+   economico solo se costa al piu' il 3% in piu', e mai meno di un euro
+   (era l'1% o 10 centesimi; Andrea: «troppo ristretta», e le cifre degli
+   ordini a intervallo sono euro interi) */
+const VIA_EURO_SOGLIA_PCT = 3;
+const VIA_EURO_SOGLIA_MIN = 1;
 function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){
   const no = Array.isArray(nonHo) ? nonHo : [];
   /* (26 nov 2026) anche in franchi: la valuta dell'ordine e i suoi metodi */

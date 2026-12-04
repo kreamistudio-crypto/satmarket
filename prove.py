@@ -222859,21 +222859,23 @@ r.chfNoEuro = viaEuroScelta([O('a', {metodi: ['SEPA Instant']})], 40000, per, 0.
 // (27 nov 2026) piu' tempo prima: 'a' costa meno ma da' 15 minuti, 'b' le 24 ore
 const MIN = {a: 15, c: 60, d: 30};
 const md = o => MIN[o.id] || 0;
-r.tempo = viaEuroScelta([O('a'), O('b', {premium: 3})], 40000, per, 0.02, {}, [], 'EUR', null, md);
+r.tempo = viaEuroScelta([O('a'), O('b', {premium: 5})], 40000, per, 0.02, {}, [], 'EUR', null, md);
 r.tempoCorti = viaEuroScelta([O('a'), O('c', {premium: 3}), O('d', {premium: 1})], 40000, per, 0.02, {}, [], 'EUR', null, md);
 r.senzaMinuti = viaEuroScelta([O('a'), O('b', {premium: 3})], 40000, per, 0.02, {});
-// (4 dic 2026) ...ma solo dentro la soglia: allo stesso prezzo vince il tempo
-r.tempoPari = viaEuroScelta([O('a', {creato: 9}), O('b')], 40000, per, 0.02, {}, [], 'EUR', null, md);
+// (4 dic 2026) ...ma solo dentro la soglia (3%, almeno un euro): con un euro
+// in piu' vince il tempo, con due no
+r.tempoPari = viaEuroScelta([O('a', {creato: 9}), O('b', {premium: 1})], 40000, per, 0.02, {}, [], 'EUR', null, md);
 // (4 dic 2026) LE PRIORITA': rango 2 = chi blocca in fretta, 3 gli altri
 const RANGO = {b: 2, f: 2, g: 2};
 const pr = o => RANGO[o.id] !== undefined ? RANGO[o.id] : 3;
 r.rango = viaEuroScelta([O('a', {creato: 9}), O('b')], 40000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
-r.rangoCaro = viaEuroScelta([O('a'), O('b', {premium: 3})], 40000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
+r.rangoCaro = viaEuroScelta([O('a'), O('b', {premium: 5})], 40000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
+r.rangoUnEuro = viaEuroScelta([O('a'), O('b', {premium: 1})], 40000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
 r.rangoTempo = viaEuroScelta([O('a', {creato: 9}), O('b')], 40000, per, 0.02, {}, [], 'EUR', null,
                              o => o.id === 'b' ? 15 : 0, null, pr);
-// la soglia dei 10 centesimi, su una cifra piccola (5 €): 5,08 dentro, 5,20 fuori
-r.dieci = viaEuroScelta([O('a', {euro: 5, euroMax: 0}), O('f', {euro: 5.08, euroMax: 0})], 4000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
-r.undici = viaEuroScelta([O('a', {euro: 5, euroMax: 0}), O('g', {euro: 5.2, euroMax: 0})], 4000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
+// la soglia minima di un euro, su una cifra piccola (5 €): 5,90 dentro, 6,20 fuori
+r.dieci = viaEuroScelta([O('a', {euro: 5, euroMax: 0}), O('f', {euro: 5.9, euroMax: 0})], 4000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
+r.undici = viaEuroScelta([O('a', {euro: 5, euroMax: 0}), O('g', {euro: 6.2, euroMax: 0})], 4000, per, 0.02, {}, [], 'EUR', null, null, null, pr);
 r.chiavi = Object.keys(r.rango).sort();
 console.log(JSON.stringify(r));
 """)
@@ -222913,18 +222915,18 @@ console.log(JSON.stringify(r));
           [r["chf"]["id"], r["chf"]["metodi"], r["chf"]["fiat"], r["chfNoEuro"]])
     prova("...e in euro l'offerta lo dice", "EUR", r["base"]["fiat"])
     prova("piu' tempo prima (27 nov 2026), ma dal 4 dic 2026 solo dentro la "
-          "soglia del prezzo (1% o 10 centesimi, Andrea: «la fee deve essere "
-          "sempre piu' conveniente per chi compra»): allo stesso prezzo le 24 "
-          "ore battono i 15 minuti; costando due euro in piu' no; l'offerta "
+          "soglia del prezzo (3%, almeno un euro; Andrea: «la fee deve essere "
+          "sempre piu' conveniente per chi compra»): con un euro in piu' le 24 "
+          "ore battono i 15 minuti; costando due euro in piu' no; fra tre dentro la soglia il piu' lungo; l'offerta "
           "porta i minuti (0 = 24 ore)",
-          [["b", 0], ["a", 15], "a", "a"],
+          [["b", 0], ["a", 15], "c", "a"],
           [[r["tempoPari"]["id"], r["tempoPari"]["minuti"]], [r["tempo"]["id"], r["tempo"]["minuti"]],
            r["tempoCorti"]["id"], r["senzaMinuti"]["id"]])
     prova("le priorita' (4 dic 2026): allo stesso prezzo passa davanti chi di "
           "solito blocca in fretta, anche contro il piu' nuovo e contro piu' "
-          "tempo per pagare; costando di piu' della soglia, no",
-          ["b", "a", "b"], [r["rango"]["id"], r["rangoCaro"]["id"], r["rangoTempo"]["id"]])
-    prova("...la soglia minima dei 10 centesimi: 5,08 € contro 5 € passa, 5,20 € "
+          "tempo per pagare; con un euro in piu' si', costando di piu' della soglia no",
+          ["b", "b", "a", "b"], [r["rango"]["id"], r["rangoUnEuro"]["id"], r["rangoCaro"]["id"], r["rangoTempo"]["id"]])
+    prova("...la soglia minima di un euro: 5,90 € contro 5 € passa, 6,20 € "
           "no", ["f", "a"], [r["dieci"]["id"], r["undici"]["id"]])
     prova("...e l'offerta resta la stessa di prima, senza campi nuovi",
           ["alTetto", "coperto", "creato", "euro", "fiat", "id", "intervallo",
