@@ -147313,6 +147313,25 @@ def _consigliati_file(src, mini, _pz):
                  # (27 nov 2026)
                  and not (f.endswith("-codice.webp")
                           and CAT.get(f[:-12], {}).get("effetti"))))
+    # NESSUN VELO DIETRO I LOGHI (4 dic 2026, Andrea: «il logo di Bitcoin
+    # Labs, mentre scorre tra i consigliati, si vede dietro un po' di
+    # sfondo rosso»): il file aveva un rettangolo arancio con alfa 6 su
+    # 255, invisibile sul bianco e un riquadro rossiccio sul bruno della
+    # home, con lo spigolo che si vede scorrere. Un logo vero ha i
+    # pixel quasi trasparenti solo lungo i tratti (fino al 3%); un velo
+    # ne riempie un pezzo intero (era il 31%)
+    _cf = os.path.join("assets", "consigliati")
+    _veli = []
+    for f in sorted(os.listdir(_cf)):
+        if not f.endswith(".webp"):
+            continue
+        _px = list(_Im.open(os.path.join(_cf, f)).convert("RGBA")
+                   .getchannel("A").getdata())
+        _quasi = sum(1 for a in _px if 0 < a < 16) / len(_px)
+        if _quasi > 0.10:
+            _veli.append((f, round(_quasi * 100)))
+    prova("nessun logo dei Consigliati ha un velo quasi trasparente dietro "
+          "(sul bruno della home diventa un riquadro colorato)", [], _veli)
 
 
 def _consigliati_porte(src, mini, _pz):
