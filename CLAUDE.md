@@ -30,10 +30,10 @@ I documenti in `docs/` NON sono import: si aprono quando servono.
   `docs/STUDIO-MERCATINI-BAZAR-2026-10-06.md` (lo stato 🎪, gli eventi),
   `docs/STUDIO-REGALO-2026-10-06.md` (il regalo a un iscritto, decisioni),
   `docs/STUDIO-ISTANZA-PROVA-2026-10-08.md` (la prova privata, il gesto),
-  `docs/STUDIO-ONCHAIN-P2P-2026-10-27.md` (il 2-di-3 nel P2P) e
-  `docs/STUDIO-LEVE-DAL-PANNELLO-2026-10-27.md` (le leve dal pannello).
-- `docs/GUIDA-P2P-PASSI.md` — i percorsi del P2P passo per passo coi
-  testi esatti di bottoni e avvisi, per i tutorial video (7 ott 2026).
+  `docs/STUDIO-ONCHAIN-P2P-2026-10-27.md` (il 2-di-3 nel P2P),
+  `docs/STUDIO-LEVE-DAL-PANNELLO-2026-10-27.md` (le leve dal pannello) e
+  `docs/STUDIO-SIMPLEX-AVVISI-2026-12-04.md` (gli avvisi su SimpleX).
+- `docs/GUIDA-P2P-PASSI.md` — il P2P passo per passo, per i tutorial video.
 
 I DOCUMENTI GRANDI NON SI LEGGONO MAI INTERI: CANTIERI (2 MB),
 ARCHITETTURA (2 MB) e PRODUZIONE sono da migliaia di righe, e una
