@@ -6451,16 +6451,27 @@
      pallino in fondo non c'e' piu', stirato diventerebbe un ovale. Il
      fondo e' pieno: niente piu' sfocatura dietro, e quindi niente vetro
      pieno da rimettere con gli effetti ridotti. */
-  :root{--valore-vetro:linear-gradient(180deg,#0A0A0A 0%,#000 100%)}
+  /* IL RIQUADRO DELLA HOME (4 dic 2026 pomeriggio, cantiere banner-btc,
+     Andrea sulla copertina appena promossa: «troppo nera la card»; poi
+     bocciati in fila quattro chiari — come le card, caffe', senza
+     riquadro, biglietto: «troppo simile alle card sotto» —, quattro tinte
+     leggere — «sbiadito, non si vede» —, sette pieni e ridisegnati col
+     lampo di luce — «l'effetto lucido specchiato non mi piace», «non
+     deve occupare tanto spazio» —; alla fine «guarda lo stile della
+     home», e fra quattro la «N3»): la card veste come i riquadri
+     Offerte, Sconti e Cerco della home. Marrone scuro con un bagliore
+     ambra dietro il grafico, gli angoli a 14, la stessa ombra corta, alta
+     86 px come «Cerco»; uguale di giorno e di sera, come quei riquadri.
+     Il grafico non tinge piu' la linea: e' il NASTRO DI LUCE dei riquadri,
+     oro che nasce trasparente a sinistra, con un alone ambra sotto; il
+     verso del mercato lo dicono il pallino in fondo e la percentuale,
+     verde se sale e rosso se scende. Niente maschere e niente luce di
+     proiettore: la linea sta a destra della cifra, non dietro. */
+  :root{--valore-riquadro:radial-gradient(60% 120% at 78% 50%,rgba(255,170,70,.28) 0%,rgba(255,170,70,0) 70%),
+      linear-gradient(135deg,#33241A 0%,#1E1812 100%)}
   .p2p-valore.mercato-su,.p2p-valore.mercato-giu{border-color:transparent;overflow:hidden;
-    border-radius:14px;min-height:112px;box-shadow:0 14px 30px rgba(0,0,0,.6);
-    /* LA LUCE DI PROIETTORE (4 dic 2026, Andrea: «al posto di metterlo
-       nero completo [...] qualche sfumatura [...] o qualche effetto», fra
-       sei — il colore del mercato dall'angolo, blu notte, arancio
-       Bitcoin, aurora viola e blu, proiettore, pellicola calda — la «E5»):
-       un cono di luce bianca tenue che scende dal centro in alto sul nero */
-    background:radial-gradient(60% 90% at 50% -25%,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 70%),
-      var(--valore-vetro);
+    border-radius:14px;min-height:86px;padding:10px 14px;box-shadow:0 4px 10px rgba(0,0,0,.25);
+    background:var(--valore-riquadro);
     /* lo sfondo parte dal bordo (3 dic 2026 notte, Andrea: «il bordo
        laterale sinistro [...] presenta una linea colorata»): il bordo
        trasparente da 1 px lasciava vedere la ripetizione dei gradienti */
@@ -6468,19 +6479,19 @@
   .p2p-valore.mercato-su{--valore-su:#46E39A}
   .p2p-valore.mercato-giu{--valore-giu:#FF6B5B}
   .p2p-valore.mercato-su .p2p-valore-sx,.p2p-valore.mercato-giu .p2p-valore-sx{position:relative}
-  .p2p-valore.mercato-su .p2p-valore-et,.p2p-valore.mercato-giu .p2p-valore-et{text-transform:uppercase;
-    letter-spacing:2.2px;font-size:10.5px;font-weight:800;color:#9A9A9A}
-  .p2p-valore.mercato-su .p2p-valore-cifra,.p2p-valore.mercato-giu .p2p-valore-cifra{font-size:34px;
-    letter-spacing:-.5px;color:#fff;text-shadow:0 2px 12px rgba(0,0,0,.9)}
-  .p2p-valore.mercato-su .p2p-valore-dx,.p2p-valore.mercato-giu .p2p-valore-dx{position:absolute;inset:0;
-    -webkit-mask:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 35%,#000 75%),
-      linear-gradient(0deg,rgba(0,0,0,.45) 0%,#000 45%);-webkit-mask-composite:source-in;
-    mask:linear-gradient(90deg,transparent 0%,rgba(0,0,0,.35) 35%,#000 75%),
-      linear-gradient(0deg,rgba(0,0,0,.45) 0%,#000 45%);mask-composite:intersect}
+  .p2p-valore.mercato-su .p2p-valore-et,.p2p-valore.mercato-giu .p2p-valore-et{font-size:11px;
+    font-weight:800;color:#E9D7B8;text-shadow:0 1px 4px rgba(0,0,0,.8)}
+  .p2p-valore.mercato-su .p2p-valore-cifra,.p2p-valore.mercato-giu .p2p-valore-cifra{font-size:28px;
+    letter-spacing:-.3px;margin:1px 0 2px;color:#fff;text-shadow:0 2px 8px rgba(0,0,0,.85)}
+  .p2p-valore.mercato-su .p2p-valore-var,.p2p-valore.mercato-giu .p2p-valore-var{font-size:12.5px;
+    text-shadow:0 1px 4px rgba(0,0,0,.8)}
+  /* il grafico a destra della cifra, dal 38% al bordo */
+  .p2p-valore.mercato-su .p2p-valore-dx,.p2p-valore.mercato-giu .p2p-valore-dx{position:absolute;
+    left:38%;right:14px;top:12px;bottom:12px}
   .p2p-valore.mercato-su .p2p-valore-linea,.p2p-valore.mercato-giu .p2p-valore-linea{width:100%;height:100%}
-  .p2p-valore.mercato-su .p2p-valore-linea path:not(.p2p-valore-area),
-  .p2p-valore.mercato-giu .p2p-valore-linea path:not(.p2p-valore-area){stroke-width:2.8;
-    filter:drop-shadow(0 0 4px currentColor) drop-shadow(0 0 10px currentColor)}
+  /* il nastro: un alone ambra sfocato sotto, il filo d'oro sopra */
+  .p2p-valore-linea path.p2p-valore-alone{stroke:#FFB347;stroke-opacity:.55;stroke-width:7;filter:blur(4px)}
+  .p2p-valore-linea path.p2p-valore-filo{stroke:url(#p2pNastro);stroke-width:2.6}
   .p2p-valore-simbolo{font:inherit;color:inherit;background:none;border:0;padding:0 2px;
     margin:0 -2px;cursor:pointer;-webkit-tap-highlight-color:transparent}
   .p2p-valore-simbolo:focus-visible{outline:2px solid var(--orange);outline-offset:2px;border-radius:4px}
@@ -6505,7 +6516,6 @@
   .p2p-valore-linea path{fill:none;stroke:currentColor;stroke-width:2.6;stroke-linejoin:round;stroke-linecap:round}
   .p2p-valore-pallino{position:absolute;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;
     background:currentColor;box-shadow:0 0 0 4px color-mix(in srgb,currentColor 22%,transparent),0 0 10px currentColor}
-  .p2p-valore-linea path.p2p-valore-area{fill:url(#p2pAreaV);stroke:none}
   @media (max-width:360px){
     .p2p-valore{padding:12px 12px;gap:10px}
     .p2p-valore-cifra{font-size:26px}
@@ -82541,34 +82551,28 @@ function cartaPrezzoP2P(){
     const W = (typeof innerWidth === 'number' && innerWidth < 360) ? 96 : 128, H = 50;
     const l = lineaPrezzoP2P(punti, W, H, 5);
     lineaHTML = '<span class="p2p-valore-dx ' + verso + '">'
-      /* LA COPERTINA (4 dic 2026): la linea si stira su tutto il banner
-         (`preserveAspectRatio="none"`) e tiene il suo spessore
+      /* la linea si stira sul riquadro del grafico (`preserveAspectRatio=
+         "none"`, dalla copertina del 4 dic 2026) e tiene il suo spessore
          (`vector-effect` sui due path) */
       + '<svg class="p2p-valore-linea" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="none" aria-hidden="true">'
-      /* l'ombra sotto la curva (3 dic 2026, il vetro cinema): sfuma in
-         giu' e ai due lati, mai un taglio netto */
-      + '<defs><linearGradient id="p2pAreaV" x1="0" y1="0" x2="0" y2="1">'
-      + '<stop offset="0" stop-color="currentColor" stop-opacity=".4"/>'
-      + '<stop offset=".6" stop-color="currentColor" stop-opacity="0"/></linearGradient>'
-      + '<linearGradient id="p2pAreaH" x1="0" y1="0" x2="1" y2="0">'
-      + '<stop offset=".08" stop-color="#fff" stop-opacity="0"/>'
-      + '<stop offset=".5" stop-color="#fff" stop-opacity="1"/>'
-      + '<stop offset=".68" stop-color="#fff" stop-opacity="1"/>'
-      /* ...e a destra arriva a zero proprio sotto il pallino, dove
-         l'ombra finisce dritta (Andrea sul verde: «si vede ancora il
-         taglio netto») */
-      + '<stop offset="' + (l.x / W).toFixed(3) + '" stop-color="#fff" stop-opacity="0"/></linearGradient>'
-      + '<mask id="p2pAreaM"><rect width="' + W + '" height="' + H + '" fill="url(#p2pAreaH)"/></mask></defs>'
-      + '<path class="p2p-valore-area" mask="url(#p2pAreaM)" d="' + l.d + ' L' + l.x.toFixed(1) + ' ' + H + ' L5 ' + H + ' Z" vector-effect="non-scaling-stroke"/>'
-      + '<path d="' + l.d + '" vector-effect="non-scaling-stroke"/></svg></span>'
+      /* IL NASTRO DI LUCE (4 dic 2026, la «N3»): l'oro nasce trasparente a
+         sinistra (in coordinate del disegno: una serie piatta ha la
+         scatola alta zero, e un gradiente sulla scatola sparirebbe) */
+      + '<defs><linearGradient id="p2pNastro" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="' + W + '" y2="0">'
+      + '<stop offset="0" stop-color="#FFE7B8" stop-opacity="0"/>'
+      + '<stop offset=".35" stop-color="#FFE7B8" stop-opacity=".9"/>'
+      + '<stop offset="1" stop-color="#FFF6E2"/></linearGradient></defs>'
+      + '<path class="p2p-valore-alone" d="' + l.d + '" vector-effect="non-scaling-stroke"/>'
+      + '<path class="p2p-valore-filo" d="' + l.d + '" vector-effect="non-scaling-stroke"/></svg>'
       /* IL PALLINO FUORI DAL DISEGNO (4 dic 2026, Andrea sulla C1: «mettere
          solamente il pallino alla fine della linea»): dentro il disegno
          stirato diventerebbe un ovale, cosi' e' un tondo vero messo in
          percentuale sull'ultimo punto, che il disegno stirato fa cadere
-         nello stesso posto. Sta FUORI dalla linea, cosi' la maschera che
-         sfuma la linea in basso non lo spegne quando la linea finisce giu' */
+         nello stesso posto. Sta nel riquadro del grafico (che e'
+         `position:absolute`), fuori dall'<svg>; e' lui, col suo colore, a
+         dire se sale o scende */
       + '<i class="p2p-valore-pallino ' + verso + '" aria-hidden="true" style="left:' + (l.x / W * 100).toFixed(2) + '%;top:'
-      + (l.y / H * 100).toFixed(2) + '%"></i>';
+      + (l.y / H * 100).toFixed(2) + '%"></i></span>';
     voce += ', ' + (perc >= 0 ? 'più ' : 'meno ') + pc + ' per cento in ' + scelto[1];
   }
   if (periodi.length > 1) voce += '. Tocca per cambiare periodo';

@@ -372,7 +372,7 @@ La garanzia: nello scambio Lightning chi vende paga una fattura «trattenuta» (
 
 Come si legge una card del libro: in alto a destra due quadratini con una freccia dicono cosa invii e cosa ricevi (le stelle blu dell'Europa per gli euro, la T verde di Tether per gli USDT, il fulmine nero per i sats su Lightning, la ₿ arancio per bitcoin on-chain). Sotto ci sono la cifra da inviare e quella da ricevere, i metodi di pagamento e, nel riquadro in fondo, la faccia di chi ha pubblicato con la stella, la media dei voti e quanti scambi P2P ha già fatto («⭐ 4,8 · 22 scambi», dal 3 dicembre 2026 senza altre icone); toccando la faccia si apre il suo negozio (anche sulle card on-chain; se non ha ancora un negozio, l'app te lo dice e non apre l'ordine). La riga colorata sul bordo di sotto è il tempo che resta all'ordine: si accorcia, diventa arancio negli ultimi tre giorni e rossa, lampeggiante, nell'ultimo.
 
-Il prezzo di bitcoin nel libro: in cima al libro P2P, sotto i rettangoli «Novità», c'è la card «1 BTC adesso» col prezzo in euro (lo stesso che l'app usa per i conti, aggiornato ogni minuto), quanto è salito o sceso e la linea del prezzo, verde se sale e rossa se scende. Toccandola si passa dalle ultime 24 ore ai 7 giorni e ai 30 giorni; toccando il simbolo € si passa ai dollari (prezzo, linea e percentuale in dollari) e un altro tocco torna agli euro. Il colore della card segue il mercato (dal 3 dicembre 2026): dal 4 dicembre 2026 è nera come la copertina di un film, con una luce tenue che scende dall'alto come quella di un proiettore, «1 BTC ADESSO» in maiuscolo e la cifra bianca grande; la linea attraversa tutta la card dietro la cifra, sfuma nel nero verso sinistra e finisce col pallino luminoso a destra, e brilla verde se nel periodo scelto bitcoin è salito, rossa se è sceso, sia di giorno sia di sera, per staccarsi dagli ordini; senza la storia del periodo resta grigio scuro; in dollari è identica a quella in euro (linea, percentuale e periodo, e il tocco cambia periodo anche lì). Subito dopo un aggiornamento può mostrare solo il prezzo, finché non ha la storia del periodo.
+Il prezzo di bitcoin nel libro: in cima al libro P2P, sotto i rettangoli «Novità», c'è la card «1 BTC adesso» col prezzo in euro (lo stesso che l'app usa per i conti, aggiornato ogni minuto), quanto è salito o sceso e la linea del prezzo, verde se sale e rossa se scende. Toccandola si passa dalle ultime 24 ore ai 7 giorni e ai 30 giorni; toccando il simbolo € si passa ai dollari (prezzo, linea e percentuale in dollari) e un altro tocco torna agli euro. Il colore della card segue il mercato (dal 3 dicembre 2026): dal 4 dicembre 2026 pomeriggio veste come i riquadri Offerte, Sconti e Cerco della home: marrone scuro con un bagliore ambra, bassa, uguale di giorno e di sera; a sinistra «1 BTC adesso» e la cifra bianca grande, a destra la linea del prezzo come un nastro di luce dorato che finisce con un pallino verde se nel periodo scelto bitcoin è salito, rosso se è sceso (anche la percentuale è verde o rossa); senza la storia del periodo resta grigio scuro; in dollari è identica a quella in euro (linea, percentuale e periodo, e il tocco cambia periodo anche lì). Subito dopo un aggiornamento può mostrare solo il prezzo, finché non ha la storia del periodo.
 
 <!-- pezzo libro-048 | libro -->
 ## Libro · Lo scambio P2P: comprare e vendere bitcoin per euro (3/33)
@@ -3596,5 +3596,13 @@ pubblico: sì
 
 frase: Cinque ritocchi nati da una prova da Tor Browser con la chiave Nostr. I link di «📬 I tuoi avvisi» restano sul sito da cui sei entrato, anche .onion. Un avviso resta «Nuovo» finché non lo tocchi. «I tuoi annunci» mostra «📦 1 ordine in corso ›». In Ordini c'è «🙋 Offerte per quello che cerchi». Nella chat P2P una riga rossa avvisa chi compra finché i sats non sono bloccati.
 dove: la riga in cima alla home e Profilo → 🔔 Avvisi → 📬 I tuoi avvisi (per chi entra con Nostr); Profilo → Annunci → I tuoi annunci; Ordini; la chat dello scambio P2P.
+leva: nessuna
+pubblico: sì
+
+<!-- pezzo novita-221 | novita -->
+## Novità · 2026-12-04 · p2p-prezzo-riquadro
+
+frase: Il prezzo «1 BTC adesso» in cima al libro P2P cambia ancora vestito: ora è un riquadro marrone come Offerte e Sconti della home, più basso, con la linea del prezzo che diventa un nastro di luce dorato e un pallino verde se bitcoin sale, rosso se scende.
+dove: P2P → il libro ordini, in cima.
 leva: nessuna
 pubblico: sì

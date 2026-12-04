@@ -1360,3 +1360,9 @@ frase: Cinque ritocchi nati da una prova da Tor Browser con la chiave Nostr. I l
 dove: la riga in cima alla home e Profilo → 🔔 Avvisi → 📬 I tuoi avvisi (per chi entra con Nostr); Profilo → Annunci → I tuoi annunci; Ordini; la chat dello scambio P2P.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · p2p-prezzo-riquadro
+frase: Il prezzo «1 BTC adesso» in cima al libro P2P cambia ancora vestito: ora è un riquadro marrone come Offerte e Sconti della home, più basso, con la linea del prezzo che diventa un nastro di luce dorato e un pallino verde se bitcoin sale, rosso se scende.
+dove: P2P → il libro ordini, in cima.
+leva: nessuna
+pubblico: sì

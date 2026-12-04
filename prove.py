@@ -144391,10 +144391,14 @@ def prove_effetti_ridotti():
     # EMENDATA (23 nov 2026, lo sfondo coi colori della card scelto da
     # Andrea): la terza e' la foto sfocata dietro «Da scoprire», ferma
     # (cambia solo l'opacita' fra i due strati), due regole per i due temi
-    prova("i `filter:blur` sono quattro regole: la luce dell'icona Nostr "
-          "(1.2px, fermo), la pagina dietro il tour del P2P e lo sfondo "
-          "di «Da scoprire» nei due temi",
+    # EMENDATA (4 dic 2026, cantiere banner-btc, la «N3» scelta da Andrea):
+    # la quinta e' l'alone ambra sotto il nastro di luce del banner «1 BTC
+    # adesso», fermo, su una sola linea di un <svg> piccolo
+    prova("i `filter:blur` sono cinque regole: la luce dell'icona Nostr "
+          "(1.2px, fermo), la pagina dietro il tour del P2P, lo sfondo "
+          "di «Da scoprire» nei due temi e l'alone del banner del prezzo",
           [".sc-sfondo i", 'html:not([data-tema="scuro"]) .sc-sfondo i',
+           ".p2p-valore-linea path.p2p-valore-alone",
            ".ico-nostr .lux",
            "html.p2p-sfocata #app>.view.active,html.p2p-sfocata #app>nav"],
           [" ".join(s.split()) for s, c in regole
@@ -174910,14 +174914,35 @@ console.log(JSON.stringify(out));
            "<circle" in g[0], bool(_pal) and 90 < float(_pal.group(1)) < 100,
            bool(_pal) and 0 <= float(_pal.group(2)) <= 100,
            -1 < g[0].find('class="p2p-valore-dx') < g[0].find('class="p2p-valore-sx"')])
-    prova("...e il CSS: nero pieno senza sfocatura, la linea a tutto banner sfumata da due "
-          "maschere, il pallino senza z-index; e la luce di proiettore dall'alto (4 dic 2026, la «E5»)",
-          [True, True, False, True, True],
-          [":root{--valore-vetro:linear-gradient(180deg,#0A0A0A 0%,#000 100%)}" in mini,
-           "background:radial-gradient(60% 90% at 50% -25%,rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 70%),\n      var(--valore-vetro);" in mini,
+    # IL RIQUADRO DELLA HOME (4 dic 2026 pomeriggio, cantiere banner-btc,
+    # Andrea: «troppo nera», poi fra quattro nello stile dei riquadri della
+    # home la «N3»): marrone di Offerte/Sconti/Cerco, il grafico a destra
+    # della cifra come nastro di luce d'oro, senza maschere e senza la luce
+    # di proiettore; il pallino nel riquadro del grafico dice il verso
+    prova("...e il CSS: il marrone dei riquadri della home, uguale giorno e sera, il "
+          "grafico a destra della cifra senza maschere, il nastro d'oro con l'alone; "
+          "niente nero, niente proiettore, niente sfocatura dietro",
+          [True, True, True, True, True, False, False, False, False, True],
+          [":root{--valore-riquadro:radial-gradient(60% 120% at 78% 50%,rgba(255,170,70,.28) 0%,"
+           "rgba(255,170,70,0) 70%),\n      linear-gradient(135deg,#33241A 0%,#1E1812 100%)}" in mini,
+           "border-radius:14px;min-height:86px;padding:10px 14px;box-shadow:0 4px 10px rgba(0,0,0,.25);\n"
+           "    background:var(--valore-riquadro);" in mini,
+           "position:absolute;\n    left:38%;right:14px;top:12px;bottom:12px}" in mini,
+           ".p2p-valore-linea path.p2p-valore-filo{stroke:url(#p2pNastro);stroke-width:2.6}" in mini,
+           ".p2p-valore-linea path.p2p-valore-alone{stroke:#FFB347;stroke-opacity:.55;stroke-width:7;filter:blur(4px)}" in mini,
+           "--valore-vetro" in mini,
+           bool(re.search(r"\.p2p-valore\.mercato-(su|giu) \.p2p-valore-dx[^{]*\{[^}]*mask", mini)),
+           "rgba(255,255,255,.16) 0%,rgba(255,255,255,0) 70%),\n      var(" in mini,
            bool(re.search(r"\.p2p-valore\.mercato-(su|giu)\{[^}]*backdrop-filter", mini)),
-           "mask-composite:intersect}" in mini,
            ".p2p-valore-pallino{position:absolute;width:8px;" in mini])
+    prova("...il disegno: il gradiente d'oro in coordinate del disegno (una serie piatta "
+          "non lo fa sparire), l'alone e il filo, niente ombra colorata sotto la curva, "
+          "il pallino DENTRO il riquadro del grafico, dopo l'<svg>",
+          [True, True, True, False, True],
+          ['<linearGradient id="p2pNastro" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="128" y2="0">' in g[0],
+           '<path class="p2p-valore-alone" d="' in g[0], '<path class="p2p-valore-filo" d="' in g[0],
+           "p2p-valore-area" in g[0],
+           -1 < g[0].find("</svg>") < g[0].find('<i class="p2p-valore-pallino') < g[0].find("</span>", g[0].find('<i class="p2p-valore-pallino'))])
     prova("...la card e' un role=button (dentro c'e' il bottone del simbolo) che dice "
           "tutto alla voce, e senza dollaro il simbolo e' solo un simbolo", [True, False],
           # (3 dic 2026) la classe porta anche il verso del mercato
