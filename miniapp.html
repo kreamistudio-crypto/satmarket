@@ -20156,6 +20156,7 @@ document.getElementById('cartello')?.remove();</script>
               title="Chiudi" aria-label="Chiudi">✕</button>
     </div>
     <div id="p2pOffTestata" style="margin-bottom:10px;font-size:14px;line-height:1.5"></div>
+    <div id="p2pOffSpiega" class="hint" style="margin:0 0 10px"></div>
     <div class="consegna-scelta" id="p2pOffChips" style="margin:0 0 10px"></div>
     <div class="field" style="display:flex;gap:10px;align-items:center">
       <input id="p2pOffPremio" inputmode="numeric" autocomplete="off" placeholder="Il tuo premio"
@@ -125181,14 +125182,38 @@ function simboloOffertaP2P(fiat){
 function vendeChiScriveP2P(lato, sono){
   return sono === 'maker' ? lato === 'sell' : lato === 'buy';
 }
-/* PURA: la riga sotto il campo, «Su 100 € dai sats per 97 € invece di
-   98 €»: chi vende consegna l'importo meno il premio (vedi «IL VERSO» in
-   Architettura), chi compra riceve lo stesso conto dall'altra parte */
-function rigaEffettoOffertaP2P(p, rif, vende, sim){
+/* PURA: la riga sotto il campo, «Su 500 USDT ricevi sats per 485 USDT
+   invece di 480 USDT»: chi vende consegna l'importo meno il premio (vedi
+   «IL VERSO» in Architettura), chi compra riceve lo stesso conto
+   dall'altra parte. IL CONTO SULLA CIFRA MINIMA DELL'ORDINE (4 dic 2026,
+   Andrea: su un ordine da 500 a 1.080 i 100 dell'esempio stavano fuori
+   dall'intervallo): `base` e' la cifra piu' piccola che si puo'
+   scambiare; senza, 100 */
+function rigaEffettoOffertaP2P(p, rif, vende, sim, base){
   if (p === null || p === undefined || p === rif) return '';
-  const cifra = x => String(100 - x).replace('.', ',') + ' ' + sim;
-  return 'Su 100 ' + sim + (vende ? ' dai' : ' ricevi') + ' sats per ' + cifra(p)
+  const b = Number(base) > 0 ? Number(base) : 100;
+  const num = x => (Math.round(x * 100) / 100).toLocaleString('it-IT', {maximumFractionDigits: 2});
+  const cifra = x => num(b * (100 - x) / 100) + ' ' + sim;
+  return 'Su ' + num(b) + ' ' + sim + (vende ? ' dai' : ' ricevi') + ' sats per ' + cifra(p)
     + ' invece di ' + cifra(rif) + '.';
+}
+/* PURA: la prima cifra di una scritta come «da 500,00 a 1.080,00 USDT» o
+   «50,00 €», come numero (500, 50), o 0. Serve alla controproposta, che
+   dell'ordine ha solo la scritta */
+function cifraMinimaOffertaP2P(testo){
+  const m = String(testo || '').match(/\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:,\d+)?/);
+  if (!m) return 0;
+  const n = Number(m[0].replace(/\./g, '').replace(',', '.'));
+  return n > 0 ? n : 0;
+}
+/* PURA: LA RIGA SOPRA IL CAMPO (4 dic 2026, Andrea: «come fa a capire su
+   che prezzo intendo?»): si propone un premio, non un importo, e vale
+   per tutto l'ordine. «La cifra la scegli quando lo prendi» solo a chi
+   prende un ordine a intervallo */
+function spiegaOffertaP2P(euro, intervallo, prende){
+  return 'Proponi un premio diverso, non un importo: vale per tutto l\'ordine'
+    + (euro ? ', ' + euro : '') + '.'
+    + (intervallo && prende ? ' La cifra la scegli quando lo prendi.' : '');
 }
 function oraOffertaP2P(t){
   try { return new Date(Number(t) * 1000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'}); }
@@ -125356,6 +125381,7 @@ function controOffertaP2P(id){
   if (!f) return;
   dopoFoglioOffertaP2P(() => apriOffertaP2P({ordine: f.ordine, offerta: f.id, rif: f.premio,
     lato: f.lato, sono: f.sono, nome: f.nome, euro: f.euro, onchain: f.onchain,
+    minimo: cifraMinimaOffertaP2P(f.euro), intervallo: /^da /.test(String(f.euro || '')),
     sim: /CHF$/.test(f.euro || '') ? 'CHF' : /USDT$/.test(f.euro || '') ? 'USDT' : '€'}));
 }
 /* dal piede del dettaglio Lightning */
@@ -125369,16 +125395,19 @@ function offertaDaDettaglioP2P(){
   const faccia = (typeof p2pFacce !== 'undefined' && p2pFacce[id]) || {};
   dopoFoglioOffertaP2P(() => apriOffertaP2P({ordine: id, offerta: 0,
     rif: Math.round(Number(riga.premium) || 0), lato: riga.lato, sono: 'chi',
-    nome: faccia.nome || '', euro: euro, sim: sim, daDettaglio: true}));
+    nome: faccia.nome || '', euro: euro, sim: sim, daDettaglio: true,
+    minimo: Number(riga.euro) || 0, intervallo: !!riga.euroMax}));
 }
 /* ...e dalla presa on-chain (il «ripensamento» del foglio di conferma) */
 function offertaDaOnchainP2P(o){
   const sim = simboloOffertaP2P(o.fiat);
   const euro = Number(o.euro_min) > 0 && Number(o.euro_min) < Number(o.euro)
     ? 'da ' + fmtEur(o.euro_min) + ' a ' + fmtEur(o.euro) + ' ' + sim : fmtEur(o.euro) + ' ' + sim;
+  const intervallo = Number(o.euro_min) > 0 && Number(o.euro_min) < Number(o.euro);
   apriOffertaP2P({ordine: String(o.ordine || ''), offerta: 0,
     rif: Math.round(Number(o.premio) || 0), lato: o.lato, sono: 'chi',
-    nome: o.nome || '', euro: euro, sim: sim, onchain: true});
+    nome: o.nome || '', euro: euro, sim: sim, onchain: true,
+    minimo: Number(intervallo ? o.euro_min : o.euro) || 0, intervallo: intervallo});
 }
 /* IL FOGLIO, gemello di #offertaSheet: testata, pillole, campo, riga, Offri */
 function apriOffertaP2P(c){
@@ -125392,6 +125421,7 @@ function apriOffertaP2P(c){
       : 'Il tuo ordine' + (c.euro ? ' · ' + esc(c.euro) : ''))
     + '<br>' + (c.offerta ? 'Proposta di adesso: ' : 'Premio dell\'ordine: ')
     + '<b>' + pctOffertaP2P(c.rif) + '</b>';
+  el('p2pOffSpiega').textContent = spiegaOffertaP2P(c.euro, c.intervallo, c.sono === 'chi');
   /* due pillole verso chi scrive: chi vende sale, chi compra scende */
   const passo = vende ? 1 : -1;
   const scelte = [c.rif + passo, c.rif + 2 * passo].filter(n => n >= -P2P_PREMIO_MAX && n <= P2P_PREMIO_MAX);
@@ -125421,7 +125451,7 @@ function premioOffertaScrittoP2P(){
   el('p2pOffRiga').textContent = p === null
     ? (scritto ? 'Scrivi un numero intero fra −' + P2P_PREMIO_MAX + ' e ' + P2P_PREMIO_MAX + '.' : '')
     : p === c.rif ? 'È già questo il premio: scrivine un altro.'
-    : rigaEffettoOffertaP2P(p, c.rif, vendeChiScriveP2P(c.lato, c.sono), c.sim || '€');
+    : rigaEffettoOffertaP2P(p, c.rif, vendeChiScriveP2P(c.lato, c.sono), c.sim || '€', c.minimo);
 }
 async function inviaOffertaP2P(btn){
   const c = p2pOffertaFoglio;

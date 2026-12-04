@@ -204285,7 +204285,9 @@ def prove_fai_offerta():
     js = "\n".join(pezzo_js(mini, f, "\n}\n") + "\n}" for f in (
         "function pctOffertaP2P(n){", "function premioOffertaP2P(v){",
         "function vendeChiScriveP2P(lato, sono){",
-        "function rigaEffettoOffertaP2P(p, rif, vende, sim){"))
+        "function rigaEffettoOffertaP2P(p, rif, vende, sim, base){",
+        "function cifraMinimaOffertaP2P(testo){",
+        "function spiegaOffertaP2P(euro, intervallo, prende){"))
     out = _node_banco("const P2P_PREMIO_MAX = 20;\n" + js + """
 console.log(JSON.stringify([
   ['3', '-2', '+4', '3%', '−5', '2,5', '21', '', 'x'].map(premioOffertaP2P),
@@ -204293,7 +204295,12 @@ console.log(JSON.stringify([
   [vendeChiScriveP2P('sell', 'maker'), vendeChiScriveP2P('buy', 'maker'),
    vendeChiScriveP2P('buy', 'chi'), vendeChiScriveP2P('sell', 'chi')],
   [rigaEffettoOffertaP2P(3, 4, true, '€'), rigaEffettoOffertaP2P(4, 2, false, 'CHF'),
-   rigaEffettoOffertaP2P(2, 2, true, '€'), rigaEffettoOffertaP2P(null, 2, true, '€')]
+   rigaEffettoOffertaP2P(2, 2, true, '€'), rigaEffettoOffertaP2P(null, 2, true, '€')],
+  [rigaEffettoOffertaP2P(3, 4, false, 'USDT', 500), rigaEffettoOffertaP2P(2, 4, true, '€', 25.5),
+   rigaEffettoOffertaP2P(3, 4, false, 'USDT', 0)],
+  ['da 500,00 a 1.080,00 USDT', '1.080,00 €', '50,00 €', 'da 20 a 100 €', '', 'niente'].map(cifraMinimaOffertaP2P),
+  [spiegaOffertaP2P('da 500,00 a 1.080,00 USDT', true, true), spiegaOffertaP2P('50,00 €', false, true),
+   spiegaOffertaP2P('da 500,00 a 1.080,00 USDT', true, false)]
 ]));""")
     if out is None:
         salta("il premio del campo e la riga dell'effetto in node", "node non installato")
@@ -204303,7 +204310,31 @@ console.log(JSON.stringify([
               [[3, -2, 4, 3, -5, None, None, None, None], ["3%", "−2%"],
                [True, False, True, False],
                ["Su 100 € dai sats per 97 € invece di 96 €.",
-                "Su 100 CHF ricevi sats per 96 CHF invece di 98 CHF.", "", ""]], out)
+                "Su 100 CHF ricevi sats per 96 CHF invece di 98 CHF.", "", ""],
+               # (4 dic 2026, Andrea) il conto sulla cifra minima dell'ordine
+               ["Su 500 USDT ricevi sats per 485 USDT invece di 480 USDT.",
+                "Su 25,5 € dai sats per 24,99 € invece di 24,48 €.",
+                "Su 100 USDT ricevi sats per 97 USDT invece di 96 USDT."],
+               [500, 1080, 50, 20, 0, 0],
+               ["Proponi un premio diverso, non un importo: vale per tutto l'ordine, da 500,00 a "
+                "1.080,00 USDT. La cifra la scegli quando lo prendi.",
+                "Proponi un premio diverso, non un importo: vale per tutto l'ordine, 50,00 €.",
+                "Proponi un premio diverso, non un importo: vale per tutto l'ordine, da 500,00 a "
+                "1.080,00 USDT."]], out)
+        # CONTROPROVA: la riga che torna al «Su 100» fisso esce di nuovo
+        # fuori dall'intervallo, e il foglio che non la scrive non spiega
+        rotto_b = js.replace("const b = Number(base) > 0 ? Number(base) : 100;", "const b = 100;", 1)
+        out_b = _node_banco("const P2P_PREMIO_MAX = 20;\n" + rotto_b
+                            + "\nconsole.log(JSON.stringify(rigaEffettoOffertaP2P(3, 4, false, 'USDT', 500)));")
+        apri_f = pezzo_js(mini, "function apriOffertaP2P(c){", "\n}\n")
+        scritto = pezzo_js(mini, "function premioOffertaScrittoP2P(){", "\n}\n")
+        prova("controprova: col «Su 100» fisso il conto esce dall'intervallo; e il foglio scrive la "
+              "riga sopra il campo e passa la cifra minima alla riga sotto",
+              [True, "Su 100 USDT ricevi sats per 97 USDT invece di 96 USDT.", True, True, True],
+              [rotto_b != js, out_b,
+               "el('p2pOffSpiega').textContent = spiegaOffertaP2P(c.euro, c.intervallo, c.sono === 'chi');" in apri_f,
+               "c.sim || '€', c.minimo);" in scritto,
+               'id="p2pOffSpiega"' in mini])
     # (la revisione del 3 dic 2026) il telefono non annulla un ordine che
     # non e' piu' nel libro: lo stesso cancello del paracadute
     rifai = pezzo_js(mini, "async function rifaiPerOffertaP2P(f, silenzio){", "\n}\n") + "\n}"
