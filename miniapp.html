@@ -1994,12 +1994,18 @@
   .contatta-riga .fr,.contatta-voce .fr,.contatta-cosa .fr{margin-left:auto;color:var(--muted);font-size:20px}
   /* la coppia in cima a Ordini (4 dic 2026): «📦 Ordini» e «💬 Messaggi»
      sulla stessa riga, meta' e meta' */
-  .contatta-coppia{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  /* (4 dic 2026) una fila che va a capo: una sola voce prende la riga
+     intera, due stanno meta' e meta', e quando non ci stanno intere (il
+     carattere «Grande» o «Molto grande», cioe' --fs-zoom, a 320 o a
+     390 px) vanno una sotto l'altra invece di troncare «Messaggi»: ogni
+     tasto non scende sotto la sua scritta (`max-content`) */
+  .contatta-coppia{display:flex;flex-wrap:wrap;gap:10px}
+  .contatta-coppia .contatta-riga{flex:1 1 0;min-width:max-content}
   /* piu' in basso e un filo piu' grandi del riquadro da solo (Andrea,
      sulle foto: «sposta i tasti più in basso facendolo leggermente più
      grandi») */
   .contatta-coppia{padding-top:22px}
-  .contatta-coppia .contatta-riga{min-width:0;padding:17px 14px;font-size:16.5px;border-radius:16px}
+  .contatta-coppia .contatta-riga{padding:17px 14px;font-size:16.5px;border-radius:16px}
   .contatta-coppia .contatta-riga>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .contatta-coppia .contatta-conto{margin-left:0}
   /* a 320 px «💬 Messaggi» col numerino non si tronca in «Messa…» (4 dic
@@ -18325,7 +18331,7 @@ document.getElementById('cartello')?.remove();</script>
     <!-- ...e la coppia «📦 Ordini | 💬 Messaggi» c'e' SEMPRE (4 dic 2026,
          revisione della promozione: senza, la lista restava senza titolo
          sotto Offerte e Puntate); contattaSegna ci rimette il numerino -->
-    <div id="contattaRiga" style="margin:14px var(--pad) 0"><div class="contatta-coppia"><button type="button" class="contatta-riga" onclick="ordiniVaiAllaLista()"><span>📦 Ordini</span></button><button type="button" class="contatta-riga" onclick="contattaLista()"><span>💬 Messaggi</span></button></div></div>
+    <div id="contattaRiga" style="margin:14px var(--pad) 0"><div class="contatta-coppia"><button type="button" class="contatta-riga" onclick="ordiniVaiAllaLista()"><span>📦 Ordini</span></button></div></div>
     <!-- Le gare d'asta dell'utente, in cima: puntate vive con lo
          stato personale e i sats «Da riscuotere» (renderPuntate) -->
     <div id="puntateBlocco" style="display:none">
@@ -128164,8 +128170,13 @@ function contattaSegna(){
   if (riga) {
     /* SEMPRE, anche senza conversazioni e con la leva spenta (4 dic 2026,
        revisione della promozione): e' il titolo della lista degli ordini.
-       «💬 Messaggi» senza conversazioni apre la lista vuota */
+       «💬 Messaggi» senza conversazioni apre la lista vuota... ma solo
+       dove «💬 Contatta» esiste: a leva spenta, in demo e in vetrina
+       resta il solo «📦 Ordini», a tutta riga (la pagina vuota rimandava
+       a un tasto che li' non c'e') */
     riga.style.display = '';
+    const conMessaggi = !contattaSpenta && !(typeof DEMO !== 'undefined' && DEMO)
+      && !(typeof VETRINA !== 'undefined' && VETRINA);
     /* la COPPIA in cima (4 dic 2026, Andrea): «📦 Ordini» a sinistra,
        che porta alla lista qui sotto, e «💬 Messaggi» a destra, sulla
        stessa riga e nello stesso stile, senza le freccette (Andrea: «non
@@ -128173,9 +128184,10 @@ function contattaSegna(){
     riga.innerHTML = '<div class="contatta-coppia">'
       + '<button type="button" class="contatta-riga" onclick="ordiniVaiAllaLista()">'
       + '<span>📦 Ordini</span></button>'
-      + '<button type="button" class="contatta-riga" onclick="contattaLista()">'
-      + '<span>💬 Messaggi</span>' + (n ? '<span class="contatta-conto">' + (n > 99 ? '99+' : n) + '</span>' : '')
-      + '</button></div>';
+      + (conMessaggi ? '<button type="button" class="contatta-riga" onclick="contattaLista()">'
+        + '<span>💬 Messaggi</span>' + (n ? '<span class="contatta-conto">' + (n > 99 ? '99+' : n) + '</span>' : '')
+        + '</button>' : '')
+      + '</div>';
   }
   if (vistaAttivaP2P() === 'view-contatta' && !contattaAperta) renderContatta();
 }

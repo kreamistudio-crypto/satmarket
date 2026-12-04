@@ -210951,7 +210951,7 @@ console.log(JSON.stringify(R));""")
           ("'<div class=\"contatta-coppia\">'" in _cs,
            -1 < _cs.find("<span>📦 Ordini</span>") < _cs.find("<span>💬 Messaggi</span>"),
            _cs.count('class="contatta-riga"'),
-           ".contatta-coppia{display:grid;grid-template-columns:1fr 1fr;" in mini,
+           ".contatta-coppia{display:flex;flex-wrap:wrap;gap:10px}" in mini,
            '<span class="fr">' in _cs))
     _va = mini[mini.index('<div class="view" id="view-affari">'):mini.index('<div id="ordiniControlli"')]
     prova("...«📦 Ordini» porta alla lista, e l'etichetta «I tuoi ordini» non c'e' piu' (Andrea)",
@@ -210963,15 +210963,38 @@ console.log(JSON.stringify(R));""")
     # a 320 px «Messaggi» col numerino non si tronca
     _segna = _fn_js(mini, "function contattaSegna(){")
     _riga = mini[mini.index('<div id="contattaRiga"'):mini.index('<div id="puntateBlocco"')]
-    prova("la coppia «📦 Ordini | 💬 Messaggi» c'e' sempre: nella pagina da subito, e contattaSegna non la nasconde",
+    prova("la coppia «📦 Ordini | 💬 Messaggi» c'e' sempre: nella pagina da subito «📦 Ordini», e contattaSegna non la nasconde",
           (True, True, False, True),
-          ('onclick="ordiniVaiAllaLista()"' in _riga and 'onclick="contattaLista()"' in _riga,
+          ('onclick="ordiniVaiAllaLista()"' in _riga and 'onclick="contattaLista()"' not in _riga,
            "display:none" not in _riga, "'none'" in _segna,
            "riga.style.display = '';" in _segna))
     prova("...«📦 Ordini» accende un segno sui controlli della lista, e lo spegne",
           (True, True), ("c.classList.add('ordini-segno')" in _cv, "c.classList.remove('ordini-segno')" in _cv))
     prova("...e a 320 px la coppia stringe l'aria, cosi' «Messaggi» col numerino ci sta",
           True, "@media (max-width:360px){\n    .contatta-coppia{gap:8px}\n    .contatta-coppia .contatta-riga{padding:15px 9px;font-size:14.5px;gap:6px}\n    .contatta-coppia .contatta-conto{min-width:18px;height:18px;padding:0 4px;font-size:10.5px}" in mini)
+    # (4 dic 2026, revisione della promozione) «💬 Messaggi» solo dove
+    # «💬 Contatta» esiste: a leva spenta, in demo e in vetrina il solo
+    # «📦 Ordini»; e col carattere grande i tasti vanno a capo, mai «Messa…»
+    rs = _node_banco(
+        "globalThis.document = {}; let contattaSpenta = false, DEMO = false, VETRINA = false;\n"
+        "const conti = {contattaRiga: {style: {}, innerHTML: ''}}; const el = id => conti[id] || null;\n"
+        "const contattaNonLette = () => 150; const vistaAttivaP2P = () => '';\n"
+        + _fn_js(mini, "function contattaSegna(){")
+        + "const R = [];\n"
+          "for (const [s, d, v] of [[false, false, false], [true, false, false], [false, true, false], [false, false, true]]) {\n"
+          "  contattaSpenta = s; DEMO = d; VETRINA = v; contattaSegna(); R.push(conti.contattaRiga.innerHTML); }\n"
+          "console.log(JSON.stringify(R));")
+    if rs is None:
+        salta("«💬 Messaggi» solo dove c'e' Contatta", "node assente")
+    else:
+        prova("«💬 Messaggi» (col 99+) solo dove c'e' Contatta: a leva spenta, in demo e in vetrina il solo «📦 Ordini»",
+              [(True, True, True), (True, False, False), (True, False, False), (True, False, False)],
+              [("<span>📦 Ordini</span>" in h, "<span>💬 Messaggi</span>" in h,
+                '<span class="contatta-conto">99+</span>' in h) for h in rs])
+    prova("...e col carattere grande (--fs-zoom) i due tasti vanno a capo invece di troncare «Messaggi»",
+          (True, False),
+          (".contatta-coppia .contatta-riga{flex:1 1 0;min-width:max-content}" in mini,
+           ".contatta-coppia .contatta-riga{min-width:0" in mini))
     prova("la riga rossa in cima alla chat e quella sotto chi chiede di spostarsi (testi di Andrea)",
           (True, True),
           ("Non pagare mai fuori da Barattolo: chi te lo chiede può essere una truffa." in mini,
