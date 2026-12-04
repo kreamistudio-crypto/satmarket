@@ -1284,7 +1284,7 @@ leva: VIA_EURO_SOLO_ADMIN (lo Sbaratto è ancora dei moderatori)
 pubblico: no
 
 ## 2026-12-04 · blocco-automatico
-frase: Chi vende sats nel P2P col wallet collegato può accendere «⚡ Blocco automatico»: quando qualcuno prende il tuo ordine, la garanzia parte da sola dal wallet, fino a 100 €, senza aprire niente. Funziona con l'app aperta, e chi paga in euro con $₿aratto ti preferisce.
+frase: Chi vende sats nel P2P col wallet collegato può accendere «⚡ Blocco automatico»: quando qualcuno prende il tuo ordine, la garanzia parte da sola dal wallet, fino a 300 €, senza aprire niente. Funziona con l'app aperta, e chi paga in euro con $₿aratto ti preferisce.
 dove: Profilo → wallet collegato → «⚡ Blocco automatico».
 leva: P2P_BLOCCO_AUTO (per ora solo i moderatori)
 pubblico: no

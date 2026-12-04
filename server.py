@@ -134882,7 +134882,7 @@ def p2p_onchain_giudica_nuovo(lato, sats, euro_cent, metodi, recapito,
         return f"Scrivi quanti {soldi}"
     if tetto_euro and euro_cent > tetto_euro * 100:
         return (f"In questa fase gli ordini P2P arrivano fino a {tetto_euro} "
-                + ("USDT (250 € al cambio di adesso)" if usdt
+                + (f"USDT ({int(globals().get('P2P_ONCHAIN_MAX_EURO') or 0)} € al cambio di adesso)" if usdt
                    else "CHF" if valuta == "CHF"
                    else f"€ (in {coin[0]} al cambio di adesso)" if coin else "€"))
     if tetto_sats and sats > tetto_sats:

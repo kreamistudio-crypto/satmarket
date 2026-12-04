@@ -35,9 +35,9 @@ Le leve che cambiano quel che si vede (valori al 7 ott 2026):
 | `fee` del coordinatore (letta viva) | — | 0,03 = 3% in tutto, 1,5% per parte (NODO-MOSTRO) |
 | `P2P_COMMISSIONE_PERCENTO` (listino) | 2 | 4 = 2% per parte (PRODUZIONE) |
 | `P2P_SCONTO_FEDELTA_PERCENTO` | 0 | 0,5 → 1% per parte a Pionieri e livello 5 (PRODUZIONE) |
-| `max_order_amount` del coordinatore | — | 500 000 sats (NODO-MOSTRO) |
+| `max_order_amount` del coordinatore | — | 1 300 000 sats dal 5 dic 2026, prima 500 000 (NODO-MOSTRO) |
 | `P2P_MAX_EURO` | 0 (spento) | da guardare nel pannello «⚙️ Stato delle leve» |
-| `P2P_CONTANTI_MAX_EURO` | 250 € | 250 € se il config non dice altro |
+| `P2P_CONTANTI_MAX_EURO` | 250 € | 1000 € nel config del VPS |
 | `BARATTOZON_MIN_EURO` | 25 € | 25 € se il config non dice altro |
 | `P2P_CAUZIONE` | False | da guardare nel pannello (il nodo -bar6 la chiede) |
 | `expiration_hours` (vita nel libro) | default client 168 h | 168 h = 7 giorni (NODO-MOSTRO) |
@@ -499,7 +499,7 @@ SEPA, 3% più conveniente / 🫙 Apri il libro ordini».
   tabacchino…», la riga «✋ Aspetta — Chi vende deve mandarti il
   PayCode», e il riquadro «🧾 Il PayCode non è ancora arrivato» col tempo.
 - Fuori dalla fascia: toast «Scegli una cifra fra 20 e 100 €.»
-- Contanti sopra il tetto: «In contanti di persona il massimo è 250 €
+- Contanti sopra il tetto: «In contanti di persona il massimo è 1000 €
   per scambio: sopra, si divide in più ordini»
 - Ordine sparito: «Quest'ordine non c'è più: aggiorna il libro»
 - Il tuo ordine: «È il tuo ordine: non puoi prenderlo» (e nel dettaglio
@@ -696,7 +696,7 @@ le sezioni in quest'ordine:
    ricevere — puoi sceglierne più di uno»: la tendina «Seleziona metodi
    di pagamento», con le voci da spuntare (✓). Barattozon c'è solo
    vendendo, e da solo (§7). Coi contanti compare la regola: «💵
-   **Contanti di persona** — al massimo **250 €** per scambio: sopra, si
+   **Contanti di persona** — al massimo **1000 €** per scambio: sopra, si
    divide in più ordini. <regola> Vedetevi in un posto pubblico e di
    giorno — un bar, un incontro bitcoin —, contate le banconote insieme, e
    mai grosse cifre da soli.»
@@ -789,7 +789,7 @@ La sezione col problema lampeggia e un toast dice cosa manca:
 - «Troppi: il massimo è <x> €»; «Troppi: il massimo è <x> sats»;
   «Troppo pochi: il minimo è <x> sats»; «Scrivi quanti sats»
 - «Scegli almeno un metodo di pagamento»
-- «In contanti di persona il massimo è 250 € per scambio: sopra, si
+- «In contanti di persona il massimo è 1000 € per scambio: sopra, si
   divide in più ordini»
 - «Il premio va da −20 a +20%, a numeri interi»
 - «Aspetta un attimo: sto leggendo il cambio»
@@ -843,9 +843,9 @@ contanti» (contanti di persona), «✅ Ho pagato al tabacchino»
 
 ### Prima: il tetto e la cauzione
 
-- **Tetto**: al massimo **250 €** per scambio in contanti, per chi
+- **Tetto**: al massimo **1000 €** per scambio in contanti, per chi
   pubblica e per chi prende. In «Info P2P»: «**Il tetto:** al massimo
-  **250 €** per scambio in contanti, sia per chi pubblica sia per chi
+  **1000 €** per scambio in contanti, sia per chi pubblica sia per chi
   prende. Sopra, si divide in più scambi: il rischio di ogni incontro si
   ferma lì.»
 - **La regola**, ripetuta nel foglio Pubblica e nel dettaglio: a chi
@@ -1973,10 +1973,10 @@ ancora fermo a quel punto; chi ha spento gli avvisi P2P non li riceve.
 
 | Limite | Valore | Messaggio |
 |---|---|---|
-| Massimo del coordinatore | 500 000 sats per ordine | «Troppi: il massimo è 500 000 sats»; nel foglio «Al momento si accettano ordini fino a 500 000 sats» |
+| Massimo del coordinatore | 1 300 000 sats per ordine (dal 5 dic 2026; prima 500 000) | «Troppi: il massimo è 1 300 000 sats»; nel foglio «Al momento si accettano ordini fino a 1 300 000 sats» |
 | Minimo del coordinatore | quello che dichiara | «Troppo pochi: il minimo è <x> sats» |
-| Tetto in euro di Barattolo (`P2P_MAX_EURO`) | spento nel codice | se acceso: «Troppi: il massimo è <x> €» e «Fase beta: max <x> €» |
-| Contanti di persona | 250 € per scambio | «In contanti di persona il massimo è 250 € per scambio: sopra, si divide in più ordini» |
+| Tetto in euro di Barattolo (`P2P_MAX_EURO`) | spento nel codice, 500 € nel config del VPS (dal 5 dic 2026; prima 250 €) | se acceso: «Troppi: il massimo è <x> €» e «Fase beta: max <x> €» |
+| Contanti di persona | 1000 € per scambio (nel config del VPS; 250 € nel codice) | «In contanti di persona il massimo è 1000 € per scambio: sopra, si divide in più ordini» |
 | Barattozon, minimo | 25 € | «Un PayCode Barattozon vale almeno 25 €: sotto non si pubblica» |
 | Barattozon, massimo | 999 € (Amazon) | «Amazon accetta il pagamento in contanti fino a 999 € per ordine» |
 | Cifre | euro interi; solo Barattozon coi centesimi | il campo non accetta la virgola |
