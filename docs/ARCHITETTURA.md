@@ -2894,6 +2894,15 @@
   pagina e lascia ai tasti solo le icone; le pagine si scrivono corte.
   Solo il vero True, nei due giudici. `sagoma` qui non c'e': e' una
   card come le altre, testo cotto a sinistra e foto a destra.
+  E SENZA TREMOLIO (4 dic 2026, AndreAI: «va bene il glitch, ma non a
+  destra e sinistra»): sullo schermo `grande` le pagine entrano ed
+  escono con `scSsEntraFermo`/`scSsEsceFermo` e le voci con
+  `scSsVoceFermo`, gli stessi glitch senza `translateX` ne' `skewX`:
+  fette, colore, inversione, lo sdoppiamento magenta/azzurro dei
+  `drop-shadow` e il lampo restano (l'entrata qui dura 0,65 s), il
+  testo sta fermo. Le regole portano `:not(.fermo)`, senno' con la
+  loro forza scavalcherebbero l'`animation:none` della card ferma; gli
+  effetti ridotti li spegne la regola universale col suo !important.
   IL COLORE DEL BOTTONE «ENTRA» (3 dic 2026): la foto col `bottone:
   True` puo' dire `"colore": "blu"`; il client lo passa a
   `bottoneEntra` (pagina in alto e sotto la foto, scheda dell'annuncio,

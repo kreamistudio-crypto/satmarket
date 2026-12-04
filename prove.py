@@ -58069,6 +58069,18 @@ def prove_racconti_bozza():
           (_gro.stdout or _gro.stderr[-300:]).strip())
     prova("...e il CSS ingrossa le pagine dello schermo piccolo", True,
           ".sc-ss.grande .sc-ss-frase p{" in mini and ".sc-ss.grande .sc-ss-tasto>span{display:none}" in mini)
+    # ...e SENZA TREMOLIO (4 dic 2026, AndreAI: «non a destra e sinistra
+    # così»): sullo schermo piccolo il glitch non sposta mai il testo di
+    # lato, e la guardia del `fermo` resta (gli effetti ridotti li spegne
+    # la regola universale col suo !important)
+    _fermi = re.findall(r"@keyframes (scSs(?:Entra|Esce|Voce)Fermo)\{(.*?)\}\}", mini, re.S)
+    prova("...e lo schermo piccolo cambia pagina senza strappi di lato",
+          (["scSsEntraFermo", "scSsEsceFermo", "scSsVoceFermo"], False),
+          (sorted(n for n, _ in _fermi), any("translate" in c or "skew" in c for _, c in _fermi)))
+    prova("...e il glitch calmo rispetta la card ferma", True,
+          ".sc-ss.grande:not(.fermo) .sc-ss-pag.entra{animation-name:scSsEntraFermo;animation-duration:.65s}" in mini
+          and ".sc-ss.grande:not(.fermo) .sc-ss-pag.esce{animation-name:scSsEsceFermo}" in mini
+          and ".sc-ss.grande .sc-ss-pag.su .sc-ss-voce{animation-name:scSsVoceFermo}" in mini)
     def _sc_rotto(**cambia):
         d = json.loads(json.dumps(_sc_buono))
         for k, v in cambia.items():

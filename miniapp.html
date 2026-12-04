@@ -2305,6 +2305,34 @@
   .sc-ss.grande .sc-ss-voce span{width:15cqw;height:15cqw}
   .sc-ss.grande .sc-ss-invito p{font-size:16cqw;line-height:1.05}
   .sc-ss.grande .sc-ss-invito i{font-size:14cqw;padding:5% 10%}
+  /* ...E SENZA TREMOLIO (4 dic 2026, AndreAI: «c'è il testo che va a
+     destra e a sinistra»): sullo schermo piccolo lo strappo laterale del
+     glitch, pochi pixel che vanno e vengono, si legge come testo che
+     balla. Restano le fette, il colore e il lampo; il testo sta fermo.
+     PIU' GLITCH (stesso giorno: «metti un po' di più l'effetto glitch»):
+     piu' fette, l'inversione e lo sdoppiamento dei colori (`drop-shadow`
+     magenta e azzurro) — l'alone si sposta, le lettere no.
+     La guardia `:not(.fermo)` tiene vivo il suo `none`; gli effetti
+     ridotti li spegne la regola universale col suo !important */
+  .sc-ss.grande:not(.fermo) .sc-ss-pag.entra{animation-name:scSsEntraFermo;animation-duration:.65s}
+  .sc-ss.grande:not(.fermo) .sc-ss-pag.esce{animation-name:scSsEsceFermo}
+  .sc-ss.grande .sc-ss-pag.su .sc-ss-voce{animation-name:scSsVoceFermo}
+  @keyframes scSsEntraFermo{
+    0%{filter:hue-rotate(90deg) saturate(4) drop-shadow(1.5cqw 0 #ff2bd6) drop-shadow(-1.5cqw 0 #00e5ff);clip-path:inset(10% 0 55% 0)}
+    12%{opacity:.3;filter:invert(1) contrast(2);clip-path:inset(62% 0 8% 0)}
+    24%{opacity:.5;filter:drop-shadow(2cqw 0 #00e5ff) drop-shadow(-2cqw 0 #ff2bd6);clip-path:inset(40% 0 20% 0)}
+    36%{filter:hue-rotate(180deg) saturate(3);clip-path:inset(0 0 78% 0)}
+    48%{filter:contrast(2.5) drop-shadow(1.5cqw 0 #ff2bd6);clip-path:inset(0 0 60% 0)}
+    60%{opacity:.6;filter:invert(1);clip-path:inset(30% 0 35% 0)}
+    72%{filter:hue-rotate(-60deg) drop-shadow(-1.5cqw 0 #00e5ff);clip-path:inset(25% 0 0 0)}
+    86%{filter:saturate(2) drop-shadow(.8cqw 0 #ff2bd6) drop-shadow(-.8cqw 0 #00e5ff);clip-path:inset(0 0 12% 0)}
+    100%{filter:none;clip-path:inset(0)}}
+  @keyframes scSsEsceFermo{
+    0%{filter:hue-rotate(140deg) drop-shadow(1.5cqw 0 #00e5ff) drop-shadow(-1.5cqw 0 #ff2bd6);clip-path:inset(30% 0 35% 0)}
+    30%{filter:invert(1) contrast(2);clip-path:inset(55% 0 10% 0)}
+    60%{filter:drop-shadow(2cqw 0 #ff2bd6);clip-path:inset(0 0 60% 0)}
+    100%{opacity:0;clip-path:inset(0)}}
+  @keyframes scSsVoceFermo{from{opacity:0}to{opacity:1}}
   @keyframes scSsPremi{0%,55%,100%{transform:none;box-shadow:0 1.4cqw 0 #A9560A,0 2.4cqw 3cqw rgba(0,0,0,.45)}
     68%,78%{transform:translateY(1.2cqw);box-shadow:0 .2cqw 0 #A9560A,0 .8cqw 1.2cqw rgba(0,0,0,.4)}}
   .sc-fx-riflesso{position:absolute;overflow:hidden;pointer-events:none;
