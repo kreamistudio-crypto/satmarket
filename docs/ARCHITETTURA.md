@@ -2874,7 +2874,7 @@
   pagina, `tasti` con quattro icone da `ICONE_SCHERMO`, `frase`, `lista`,
   `invito`), ognuna coi suoi testi corti: giudice `_schermo_card` sul
   server e `schermoValido` nel client, intero o niente; i testi passano
-  da esc(). Il giro (`avviaSchermo`, durate in `DURATA_SCHERMO`, 14 s)
+  da esc(). Il giro (`avviaSchermo`, durate in `DURATA_SCHERMO`, ~13 s: il logo 1,2 s dal 4 dic, AndreAI «più veloce»)
   riparte da capo quando la card arriva al centro, e `passoScoprire` non
   la sposta finche' il primo giro non e' finito (`_fine`). `"sagoma":
   True` vuol dire che la card E' il disegno, col fondo trasparente:
