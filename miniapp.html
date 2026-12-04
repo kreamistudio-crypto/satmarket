@@ -7512,6 +7512,44 @@
     font-variant-numeric:tabular-nums}
   /* ---- il riquadro di una sezione ---- */
   .p2p-sez{background:var(--chip-bg);border-radius:16px;padding:13px 14px;margin:12px 0}
+  /* IL FOGLIO A CASSETTI (4 dic 2026, cantiere card-p2p-semplici, scelta
+     «A» di Andrea): la testa col riepilogo, poi i cassetti <details> in un
+     riquadro solo, separati da un filo. Di sera la testa e' il vetro delle
+     card del libro. */
+  .p2p-dett-testa{background:var(--chip-bg);border-radius:20px;padding:16px 16px 12px;margin:2px 0 12px}
+  html[data-tema="scuro"] .p2p-dett-testa{background:linear-gradient(165deg,rgba(255,236,210,.10) 0%,rgba(255,236,210,.04) 100%)}
+  .p2p-dt-eti{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .p2p-dt-big{display:block;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:31px;line-height:1.08;
+    color:var(--ink);margin-top:2px;overflow-wrap:anywhere}
+  .p2p-dt-sats{color:var(--trust-text)}
+  .p2p-dt-sotto{font-size:15px;color:var(--muted);margin-top:3px}
+  .p2p-dt-sotto b{color:var(--ink);font-weight:800}
+  .p2p-dt-sotto b.p2p-dt-sats{color:var(--trust-text)}
+  .p2p-dt-pillole{display:flex;flex-wrap:wrap;gap:6px;margin-top:11px}
+  .p2p-dt-pillole > span{display:inline-flex;align-items:center;margin:0;padding:6px 10px;border-radius:999px;
+    font-size:12.5px;font-weight:700;line-height:1.1;background:rgba(127,127,127,.12);color:var(--ink)}
+  .p2p-dt-pillole .p2p-badge b{margin-right:3px}
+  .p2p-dett-testa .p2p-tempone{flex-direction:row;align-items:center;gap:10px;margin:12px 0 0}
+  .p2p-dett-testa .p2p-tempone .p2p-tempo{order:3;font-size:12.5px;flex:none}
+  .p2p-dett-testa .p2p-tempone .p2p-tempo > span{display:none}
+  .p2p-dett-testa .p2p-tempo-barra{height:4px;flex:1}
+  .p2p-cassetti{background:var(--chip-bg);border-radius:16px;overflow:hidden;margin:12px 0}
+  .p2p-cass + .p2p-cass{border-top:1px solid var(--line)}
+  .p2p-cass > summary{list-style:none;display:flex;align-items:center;gap:12px;padding:14px;cursor:pointer;
+    -webkit-tap-highlight-color:transparent}
+  .p2p-cass > summary::-webkit-details-marker{display:none}
+  .p2p-cass-ico{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;
+    background:rgba(127,127,127,.12);font-size:15px}
+  .p2p-cass-tit{font-weight:800;font-size:15px;color:var(--ink)}
+  .p2p-cass-val{margin-left:auto;font-size:13.5px;font-weight:700;color:var(--muted);white-space:nowrap;
+    font-variant-numeric:tabular-nums}
+  .p2p-cass-fr{margin-left:auto;color:var(--muted);font-size:18px;line-height:1;transition:transform .2s}
+  .p2p-cass-val + .p2p-cass-fr{margin-left:4px}
+  .p2p-cass[open] > summary .p2p-cass-fr{transform:rotate(90deg)}
+  @media (prefers-reduced-motion:reduce){ .p2p-cass-fr{transition:none} }
+  .p2p-cass-dentro{padding:0 14px 14px}
+  .p2p-cass-dentro > :first-child{margin-top:0}
+  .p2p-cass-dentro > :last-child{margin-bottom:0}
   /* IL PERCORSO BARATTOZON (23 set 2026): la testata dice il passo,
      ogni tappa porta il suo numero in un tondo che si spegne in
      verde a passo fatto; i due riquadri del PayCode (chi compra) e
@@ -15104,6 +15142,13 @@
   .p2p-bigl .p2p-testa{display:block;padding-right:84px}
   .p2p-bigl-eti{font-size:11px;font-weight:800;letter-spacing:.07em;text-transform:uppercase;
     color:var(--muted);padding-right:84px}
+  /* ...e sotto i 360 px la coppia e' 82 × .76 = 62 px: bastano 74 di posto
+     (4 dic 2026, dalla revisione della promozione). La cifra grande di «I
+     miei scambi» le lascia lo stesso posto, che coi milioni di sats a
+     360-390 px arrivava a toccarla. */
+  @media (max-width:360px){
+    .p2p-bigl .p2p-testa,.p2p-bigl-eti,body .p2p-sb .p2p-sb-cifra{padding-right:74px}
+  }
   .p2p-bigl .p2p-euro{display:block;font-size:26px;line-height:1.1;margin-top:1px}
   .p2p-bigl .p2p-sats{display:block;margin-top:4px;font-family:inherit;font-size:15px;font-weight:800}
   .p2p-bigl .p2p-badge-riga{display:block;margin-top:3px;font-size:13px;font-weight:700;color:var(--muted)}
@@ -15306,7 +15351,7 @@
      `bigliettoScambioP2P`. */
   .p2p-ord.p2p-scambio.p2p-sb{padding:0}
   .p2p-sb .p2p-bigl-eti .p2p-scambio-chiuso{float:right;margin:0;text-transform:none;letter-spacing:0;font-size:11.5px}
-  .p2p-sb .p2p-sb-cifra{display:block;margin-top:1px}
+  .p2p-sb .p2p-sb-cifra{display:block;margin-top:1px;padding-right:84px}
   body .p2p-ord.p2p-sb .p2p-sb-cifra .p2p-sats,.p2p-sb .p2p-sb-cifra .p2p-euro{display:block;margin:0;
     font-family:'Baloo 2',sans-serif;font-size:26px;font-weight:800;line-height:1.1}
   .p2p-sb .p2p-sb-cifra .p2p-euro{color:var(--ink)}
@@ -82670,6 +82715,11 @@ function apriOnchainP2P(id, modo){
   const sceltoOc = intOc ? sceltoOcP2P(o) : 0;
   const oS = sceltoOc ? conSceltaOcP2P(o) : o;
   const fasciaOc = Object.assign({}, o, {euro: Number(o.euro_min), euroMax: Number(o.euro)});
+  /* «Le regole» della presa on-chain (4 dic 2026, il foglio a cassetti):
+     la frase intera del tempo per pagare e quella del filtro */
+  p2pDettCassetti = {};
+  const regoleOc = (vendeLui && typeof rigaTempoPagareDettP2P === 'function' ? rigaTempoPagareDettP2P(o, false, true) : '')
+    + (Number(o.filtro) > 0 ? '<div class="p2p-box p2p-accesso">🛡️ ' + esc(fraseFiltroP2P(Number(o.filtro))) + '</div>' : '');
   chiediConferma({
     /* lo stesso cappello del dettaglio Lightning, con la rete sotto
        (20:24, Andrea): era «⛓️ Compri bitcoin on-chain» */
@@ -82685,7 +82735,10 @@ function apriOnchainP2P(id, modo){
       /* IL TEMPO PER PAGARE IN CIMA, come nel dettaglio Lightning (19 nov
          2026, regole-sulla-card; Andrea: «quando io clicco sulla card, deve
          essere informato subito chi la prende»): a chi compra */
-      + (vendeLui && typeof rigaTempoPagareDettP2P === 'function' ? rigaTempoPagareDettP2P(o, false, true) : ''),
+      /* ...dal 4 dic 2026 (il foglio a cassetti) solo su Barattozon: sugli
+         altri la dice la pillola «⏱ … per pagare» della testa, e la frase
+         intera sta in «Le regole» */
+      + (bzC && vendeLui && typeof rigaTempoPagareDettP2P === 'function' ? rigaTempoPagareDettP2P(o, false, true) : ''),
     /* le mie offerte su quest'ordine, in cima (3 dic 2026, fai-offerta-p2p) */
     testata: '' + (typeof riquadroOfferteP2P === 'function' ? riquadroOfferteP2P(String(o.ordine || ''), false) : '')
       /* BARATTOZON IN «COMPRA BTC» COME IL DETTAGLIO DI LIGHTNING (18 nov
@@ -82703,9 +82756,15 @@ function apriOnchainP2P(id, modo){
            li dice il conto, la rete degli USDT la frase in fondo. IL METODO
            RESTA dove sotto non lo dice nessuno (SEPA, Revolut...): con un
            metodo solo e niente pillole sarebbe sparito dal foglio. */
-        : '<div class="p2p-onchain-riass">'
-          + (metodi && !(typeof usdtOcP2P === 'function' && usdtOcP2P(o)) ? '<small>' + esc(metodi) + '</small>' : ''))
-      + (Number(o.filtro) > 0 ? '<small>🛡️ ' + esc(fraseFiltroP2P(Number(o.filtro))) + '</small>' : '')
+        /* IL FOGLIO A CASSETTI (4 dic 2026, cantiere card-p2p-semplici,
+           scelta «A» di Andrea), come il dettaglio di Lightning: la testa
+           col riepilogo (quanto ricevi, quanto e con cosa invii, le
+           pillole, la scadenza), poi metodo e chi ha pubblicato, e il conto
+           e le regole nei cassetti. Il metodo lo dice la testa («con SEPA»),
+           il filtro la sua pillola e, per intero, «Le regole». */
+        : (typeof testaOcDettP2P === 'function' ? testaOcDettP2P(o, oS, vendeLui) : '')
+          + '<div class="p2p-onchain-riass">')
+      + (bzC && Number(o.filtro) > 0 ? '<small>🛡️ ' + esc(fraseFiltroP2P(Number(o.filtro))) + '</small>' : '')
       /* «Pubblicato da» e' diventato il riquadro di Lightning, qui sotto
          (18 nov 2026); senza il riquadro resta la riga di prima */
       + (o.nome && typeof repRiquadroP2P !== 'function' ? '<small>Pubblicato da ' + esc(o.nome) + '</small>' : '') + '</div>'
@@ -82732,7 +82791,7 @@ function apriOnchainP2P(id, modo){
       /* IL TEMPO CHE SCORRE, come nel dettaglio Lightning (16 nov 2026,
          Andrea: «se prendo un ordine on-chain non c'è più il riquadro del
          tempo che scorre. Puoi metterlo anche lì?») */
-      + (typeof anelloneP2P === 'function' ? anelloneP2P(ordineVoltoOnchainP2P(o)) : '')
+      + (bzC && typeof anelloneP2P === 'function' ? anelloneP2P(ordineVoltoOnchainP2P(o)) : '')
       /* IL CONTO DI CHI PRENDE, come nel dettaglio Lightning (16 nov 2026,
          Andrea: «la schermata sarà similmente a quella del lighting»):
          i sats, la MIA meta' della fee e il totale, dal mio verso.
@@ -82744,13 +82803,19 @@ function apriOnchainP2P(id, modo){
       + (bzC ? contoAttesaP2P(Object.assign({}, o, {euro: Number(o.euro_min), euroMax: Number(o.euro)}),
                               'Scrivi i dati del tuo PayCode Amazon per vedere il dettaglio')
         /* l'intervallo senza cifra: la fascia e la frase di Lightning (27 nov 2026) */
-        : intOc && !sceltoOc ? contoAttesaP2P(fasciaOc,
-                                 'Scegli quanto vuoi ' + (vendeLui ? 'inviare' : 'ricevere') + ' per vedere il dettaglio')
+        : intOc && !sceltoOc ? '<div class="p2p-cassetti">'
+          + cassettoDettP2P('conto', '💰', 'Il conto', '', contoAttesaP2P(fasciaOc,
+                                 'Scegli quanto vuoi ' + (vendeLui ? 'inviare' : 'ricevere') + ' per vedere il dettaglio'))
+          + cassettoDettP2P('regole', '📋', 'Le regole', '', regoleOc) + '</div>'
         : typeof contoOnchainP2P === 'function'
         ? (sceltoOc ? rigaImportoSceltoP2P(fasciaOc, sceltoOc, 'cambiaSceltaOcP2P(' + Number(o.id) + ')') : '')
-          + '<div class="p2p-ord lato-' + (vendeLui ? 'compro' : 'vendo') + '" id="p2pOcPresaConto">'
-          + contoOnchainP2P({...oS, parte: vendeLui ? 'compro' : 'vendo',
-                             swap: conTasti ? swapOcPresaP2P(o.id, vendeLui) : null}) + '</div>' : ''),
+          + '<div class="p2p-cassetti">'
+          + cassettoDettP2P('conto', '💰', 'Il conto', '',
+              '<div class="p2p-ord lato-' + (vendeLui ? 'compro' : 'vendo') + '" id="p2pOcPresaConto">'
+              + contoOnchainP2P({...oS, parte: vendeLui ? 'compro' : 'vendo',
+                                 swap: conTasti ? swapOcPresaP2P(o.id, vendeLui) : null}) + '</div>')
+          + cassettoDettP2P('regole', '📋', 'Le regole', '', regoleOc)
+          + '</div>' : ''),
     /* in USDT le stesse frasi, con la rete (2 nov 2026); e col tasto
        «⚡ Lightning» scelto la frase dice Lightning (`corpoPresaOcP2P`) */
     corpo: corpoPresaOcP2P(o, vendeLui),
@@ -82774,7 +82839,7 @@ function apriOnchainP2P(id, modo){
        Lightning (3 dic 2026, fai-offerta-p2p): e' il ripensamento del
        foglio, che si chiude e poi apre il foglio dell'offerta */
     ...((typeof offribileOcP2P === 'function' && offribileOcP2P(o))
-      ? {indietro: 'Fai un\'offerta', poiNo: () => offertaDaOnchainP2P(o)} : {})});
+      ? {indietro: 'Offerta', poiNo: () => offertaDaOnchainP2P(o)} : {})});
 }
 
 /* ══ BARATTOZON IN «COMPRA BTC», LA PRESA ON-CHAIN (17 nov 2026 sera,
@@ -102625,6 +102690,7 @@ function apriDettaglioP2P(id){
      nessuno ha posto */
   p2pDettMetodo = (riga.metodi && riga.metodi.length === 1) ? riga.metodi[0] : '';
   p2pDettMetodiAperta = false;   // la tendina dei metodi riparte chiusa su ogni ordine
+  p2pDettCassetti = {};          // ...e i cassetti chiusi (4 dic 2026)
   renderDettaglioP2P();
   el('sheetBg').classList.add('open');
   el('p2pDettSheet').classList.add('open');
@@ -102737,27 +102803,32 @@ function renderDettaglioP2P(){
      2026): IN CIMA, la prima cosa che si legge (19 nov 2026,
      regole-sulla-card; Andrea: «deve essere informato subito») */
   const tempoDett = (typeof rigaTempoPagareDettP2P === 'function' ? rigaTempoPagareDettP2P(o, tuo) : '');
-  box.innerHTML =
-    /* I TASTI DELLA RETE E IL TEMPO RESTANO FISSI IN ALTO (20 nov 2026,
-       cantiere bottoni-fissi, Andrea: «i bottoni lightning e on-chain in
-       alto, quando scorro la pagina, devono stare bloccati in alto. E
-       anche la scritta… deve essere bloccata anche lei»): un blocco solo,
-       appiccicato in cima al corpo che scorre. Solo a chi prende: sul MIO
-       ordine i tasti non ci sono e la riga resta nel corpo. */
-    (!tuo && (reteTasti || tempoDett)
-      ? '<div class="p2p-dett-fissi">' + reteTasti + tempoDett + '</div>'
-      : reteTasti
-        + (tuo ? '<div class="p2p-box p2p-tuo">È il tuo ordine: l\'hai pubblicato tu, e non si può prendere.</div>' : '')
-        + tempoDett) +
-    metodiDettP2P(o) +
+  /* IL FOGLIO A CASSETTI (4 dic 2026, cantiere card-p2p-semplici, Andrea
+     davanti a tre fogli «troppo pasticciati»: «fammi una schermata piu' in
+     ordine, piu' minimal… fammi dei cassetti che la gente puo' aprire per
+     andare nel dettaglio»; scelta «A · Riepilogo e tre cassetti» sulle foto
+     DT1-DT3). In vista resta quel che decide la presa: la TESTA (quanto
+     ricevi, quanto e come invii, le pillole del premio, del tempo per
+     pagare, del filtro e della cauzione, la barra della scadenza), la
+     scelta del metodo quando ce n'e' piu' d'uno, chi ha pubblicato. Il
+     resto sta in tre cassetti chiusi: «Il conto» (il conto scorporato),
+     «Le regole» (le frasi intere: tempo per pagare, contanti, posta,
+     cauzione, filtro, tabacchino, e sul MIO ordine pausa, paracadute e
+     ripubblica) e «Come funziona» (i quattro passi). I bottoni in fondo,
+     «Condividi» compreso, restano come prima (Andrea: «il tasto condividi
+     ordine deve essere come era prima e anche le dimensioni dei tasti»).
+     ⚠️ LA FRASE DEL TEMPO PER PAGARE NON STA PIU' FISSA IN ALTO (era la
+     scelta del 20 nov): la dice la pillola «⏱ … per pagare» nella testa,
+     sempre, e la frase intera e' il primo pezzo di «Le regole». In alto,
+     fissi, restano i tasti della rete. */
+  const oConto = scelto ? Object.assign({}, o, {euro: scelto, euroMax: 0}) : o;
+  const metodoUno = (o.metodi || []).length === 1;
+  const regoleDett =
+    tempoDett +
     /* la regola e il tetto del contanti, a chi sta per prendere (30 set 2026).
-       SOLO SCEGLIENDO «CONTANTI» (12 ott 2026, cantiere contanti-solo-scelti,
-       ritocco di Andrea dal telefono): con piu' metodi e nessuna scelta la
-       riga usciva gia' all'apertura — «Contanti di persona: al massimo
-       250 €…» a chi stava per pagare con SEPA. Adesso, come la cauzione:
+       SOLO SCEGLIENDO «CONTANTI» (12 ott 2026, cantiere contanti-solo-scelti):
        con piu' metodi compare scegliendo «Contanti» e sparisce cambiando
-       metodo; con un metodo solo c'e' da subito; sul MIO ordine (nessuno
-       sceglie) resta com'era. */
+       metodo; con un metodo solo c'e' da subito; sul MIO ordine resta com'era. */
     regolaContantiFoglioP2P(p2pDettMetodo ? [p2pDettMetodo]
                               : ((tuo || (o.metodi || []).length === 1) ? (o.metodi || []) : []),
                             maxEuroContantiP2P(), compro ? 'compro' : 'vendo') +
@@ -102768,7 +102839,6 @@ function renderDettaglioP2P(){
                              compro ? 'compro' : 'vendo') : '') +
     /* la cauzione di chi prende, PRIMA di premere (1 ott 2026) */
     (tuo ? '' : rigaCauzioneDettP2P(o, p2pInfo, cauzioneAccesaP2P(), p2pDettMetodo, cauzioneSulMetodoP2P())) +
-    repRiquadroP2P(p2pFacce[o.id], o.id) +
     /* il filtro di chi ha pubblicato, a chi guarda (10 ott 2026) */
     (tuo || typeof rigaFiltroDettP2P !== 'function' ? '' : rigaFiltroDettP2P(o.id)) +
     /* la mia pausa, sul MIO ordine (12 ott 2026, tempo-di-chi-pubblica) */
@@ -102777,43 +102847,57 @@ function renderDettaglioP2P(){
     (tuo && typeof segnoParacaduteP2P === 'function' ? segnoParacaduteP2P(o) : '') +
     /* ...e la mia ripubblica (16 nov 2026) */
     (tuo && typeof segnoRipubblicaP2P === 'function' ? segnoRipubblicaP2P(o) : '') +
-    anelloneP2P(o) +
-    (tuo ? '' : avvisoPresaTabacchinoP2P(o)) +
-    /* IL CONTO SCORPORATO sotto l'anello: il calco del foglio «Paga»
-       del mercatino, righe nome/cifra e le due in evidenza. Su un
-       intervallo, prima la cifra (vedi `daScegliere` qui sopra). */
-    (daScegliere
+    (tuo ? '' : avvisoPresaTabacchinoP2P(o));
+  /* IL CONTO SCORPORATO, nel suo cassetto: il calco del foglio «Paga» del
+     mercatino, righe nome/cifra e le due in evidenza. Su un intervallo,
+     prima la cifra (vedi `daScegliere` qui sopra). */
+  const contoDett = daScegliere
       ? contoAttesaP2P(o, tuo ? FRASE_INTERVALLO_DOPO_PRESA
                               : bz ? 'Scrivi i dati del tuo PayCode Amazon per vedere il dettaglio'
                               : 'Scegli quanto vuoi ' + verboEuro + ' per vedere il dettaglio')
-      : (bzPronto ? rigaPresaBzP2P(bzPronto) : '')
-        + (scelto ? rigaImportoSceltoP2P(o, scelto) : '')
-        + contoDettP2P(Object.assign({}, o, scelto ? {euro: scelto, euroMax: 0} : {},
-            {swap: (tuo || typeof swapContoDettP2P !== 'function') ? null : swapContoDettP2P(o.id, compro)}))) +
+      : contoDettP2P(Object.assign({}, o, scelto ? {euro: scelto, euroMax: 0} : {},
+            {swap: (tuo || typeof swapContoDettP2P !== 'function') ? null : swapContoDettP2P(o.id, compro)}));
+  /* LA SPIEGAZIONE CHE STAVA NEL FOGLIO DI CONFERMA, diventata un elenco
+     (6 ott 2026, idea di Andrea): «Come funziona», quattro passi corti —
+     vedi `passiScambioP2P`. In USDT «Invii gli USDT col metodo scelto» (13
+     nov 2026), e con ETH, Monero o USDe la moneta scelta (16 nov 2026). Col
+     tabacchino, il rimando al passo per passo subito sotto (7 ott 2026). */
+  const passiDett = passiDettP2P(passiScambioP2P({
+      compro: compro, tuo: !!tuo,
+      metodo: p2pDettMetodo || ((o.metodi || []).length === 1 ? o.metodi[0] : ''),
+      cauzione: !tuo && cauzioneServeP2P(Object.assign({}, o, {mio: false, metodoScelto: p2pDettMetodo || ''}), p2pInfo, cauzioneAccesaP2P(), cauzioneSulMetodoP2P())
+    }).map(p => typeof paroleUsdtP2P === 'function'
+      ? paroleUsdtP2P(p2pDettMetodo ? Object.assign({}, o, {metodoScelto: p2pDettMetodo}) : o, p) : p), true) +
+    notaTabacchinoDettP2P(o);
+  box.innerHTML =
+    /* I TASTI DELLA RETE RESTANO FISSI IN ALTO (20 nov 2026, cantiere
+       bottoni-fissi, Andrea: «i bottoni lightning e on-chain in alto,
+       quando scorro la pagina, devono stare bloccati in alto»): solo a chi
+       prende. Sul MIO ordine i tasti non ci sono. */
+    (!tuo && reteTasti
+      ? '<div class="p2p-dett-fissi">' + reteTasti + '</div>'
+      : reteTasti
+        + (tuo ? '<div class="p2p-box p2p-tuo">È il tuo ordine: l\'hai pubblicato tu, e non si può prendere.</div>' : '')) +
+    testaDettP2P(oConto, {compro: compro, tuo: !!tuo, daScegliere: daScegliere,
+      metodo: p2pDettMetodo || (metodoUno ? o.metodi[0] : '')}) +
+    /* la cifra scelta su un intervallo, col suo «Cambia», e i dati del
+       PayCode di Barattozon: sono gesti, restano in vista */
+    (bzPronto ? rigaPresaBzP2P(bzPronto) : '') +
+    (scelto ? rigaImportoSceltoP2P(o, scelto) : '') +
+    /* il metodo si sceglie qui quando ce n'e' piu' d'uno; con uno solo lo
+       dice gia' la testa («Invii 100,00 € con Satispay») */
+    (metodoUno && !tuo ? '' : metodiDettP2P(o)) +
+    repRiquadroP2P(p2pFacce[o.id], o.id) +
+    '<div class="p2p-cassetti">'
+      + cassettoDettP2P('conto', '💰', 'Il conto',
+          daScegliere ? '' : valoreContoDettP2P(oConto, compro), contoDett)
+      + cassettoDettP2P('regole', '📋', 'Le regole', '', regoleDett)
+      + cassettoDettP2P('come', '❓', 'Come funziona', '', passiDett)
+    + '</div>' +
     /* (1 nov 2026, presa-altra-rete, caso 4) chi VENDEREBBE e ha solo
        bitcoin: il cambio prima della presa, sotto il conto */
     (tuo || compro || VETRINA || !myTgId || typeof rigaPresaOcP2P !== 'function'
       ? '' : rigaPresaOcP2P(scelto ? Object.assign({}, o, {euro: scelto, euroMax: 0}) : o)) +
-    /* LA SPIEGAZIONE CHE STAVA NEL FOGLIO DI CONFERMA: non si perde
-       col foglio, si sposta sopra i due bottoni — dove la legge chi
-       sta per premerli.
-       E DA FRASE E' DIVENTATA UN ELENCO (6 ott 2026, idea di Andrea):
-       «Come funziona», quattro passi corti col pallino di Barattozon,
-       al posto del riquadro grigio — vedi `passiScambioP2P`. */
-    /* in USDT «Invii gli USDT col metodo scelto» (13 nov 2026, cantiere
-       usdt-foglio-presa): il traduttore della pagina dello scambio, che
-       su un ordine in euro torna la frase lettera per lettera */
-    passiDettP2P(passiScambioP2P({
-      compro: compro, tuo: !!tuo,
-      metodo: p2pDettMetodo || ((o.metodi || []).length === 1 ? o.metodi[0] : ''),
-      cauzione: !tuo && cauzioneServeP2P(Object.assign({}, o, {mio: false, metodoScelto: p2pDettMetodo || ''}), p2pInfo, cauzioneAccesaP2P(), cauzioneSulMetodoP2P())
-    /* ...e con ETH, Monero o USDe la moneta scelta nel foglio (16 nov 2026,
-       p2p-monete-ritocchi): «Invii gli ETH col metodo scelto» */
-    }).map(p => typeof paroleUsdtP2P === 'function'
-      ? paroleUsdtP2P(p2pDettMetodo ? Object.assign({}, o, {metodoScelto: p2pDettMetodo}) : o, p) : p)) +
-    /* col tabacchino, il rimando al passo per passo SUBITO SOTTO i quattro
-       passi (7 ott 2026, sera: prima stava sopra, con la riga 🧾) */
-    notaTabacchinoDettP2P(o) +
     /* ⚠️ L'AVVISO «APPENA LO PRENDI VI VEDETE» NON C'E' PIU', NE' QUI
        NE' IN NESSUN ALTRO FOGLIO DEL P2P (17 set 2026, decisione di
        Andrea). Era nato la mattina stessa con «Le parti si vedono» e
@@ -102887,7 +102971,7 @@ function renderDettaglioP2P(){
          Andrea: come accanto ad «Acquista» nel mercatino): solo dove il
          server ha detto che si puo'; per chiudere resta la ✕ in alto */
       ((typeof offribileP2P === 'function' && offribileP2P(o.id))
-        ? '<button type="button" class="btn ghost" onclick="offertaDaDettaglioP2P()">Fai un\'offerta</button>'
+        ? '<button type="button" class="btn ghost" onclick="offertaDaDettaglioP2P()">Offerta</button>'
         : '<button type="button" class="btn ghost" onclick="navIndietro()">Annulla</button>') +
       '<button type="button" class="btn ' + (daScegliere ? 'orange' : compro ? 'primary p2p-ico-3d' : 'rosso p2p-ico-3d')
         + '" id="p2pDettVai"' +
@@ -102991,11 +103075,130 @@ function passiScambioP2P(q){
    Fuori da `.p2p-tappa` il tondo non diventa mai la ✓ del passo
    fatto. Il numero e' nascosto alla voce come nella tappa: l'elenco
    (`role="list"`, divs senza marcatori) lo conta da se', «1 di 4». */
-function passiDettP2P(passi){
-  return sezioneNuovoP2P({titolo: 'Come funziona',
-    corpo: '<div role="list">' + passi.map((p, i) =>
+function passiDettP2P(passi, nudo){
+  const corpo = '<div role="list">' + passi.map((p, i) =>
       '<div class="hint" role="listitem"><b aria-hidden="true"><b class="p2p-tappa-n">'
-        + (i + 1) + '</b></b>' + esc(p) + '</div>').join('') + '</div>'});
+        + (i + 1) + '</b></b>' + esc(p) + '</div>').join('') + '</div>';
+  /* `nudo` (4 dic 2026): nel cassetto «Come funziona» il titolo c'e' gia' */
+  return nudo ? '<div class="p2p-passi-nudi">' + corpo + '</div>'
+    : sezioneNuovoP2P({titolo: 'Come funziona', corpo: corpo});
+}
+/* ---- IL FOGLIO A CASSETTI (4 dic 2026, cantiere card-p2p-semplici,
+   scelta «A» di Andrea): vedi `renderDettaglioP2P` ---- */
+/* quali cassetti sono aperti, finche' il foglio e' quello: un ridisegno
+   (la risposta del server, la scelta del metodo) non li richiude, un
+   ordine nuovo riparte tutto chiuso (`apriDettaglioP2P`) */
+let p2pDettCassetti = {};
+/* un cassetto: la riga col nome e, a destra, il valore corto; dentro il
+   pezzo vero. Senza niente dentro il cassetto non c'e'. <details> nativo:
+   si apre col tocco e con la tastiera, e il lettore di schermo dice
+   «chiuso/aperto» da solo */
+function cassettoDettP2P(chiave, icona, titolo, valore, dentro){
+  if (!dentro) return '';
+  const k = String(chiave).replace(/[^a-z]/g, '');
+  return '<details class="p2p-cass"' + (p2pDettCassetti[k] ? ' open' : '')
+    + ' ontoggle="p2pDettCassetti[\'' + k + '\'] = this.open">'
+    + '<summary><span class="p2p-cass-ico" aria-hidden="true">' + icona + '</span>'
+    + '<span class="p2p-cass-tit">' + esc(titolo) + '</span>'
+    + (valore ? '<span class="p2p-cass-val">' + valore + '</span>' : '')
+    + '<span class="p2p-cass-fr" aria-hidden="true">›</span></summary>'
+    + '<div class="p2p-cass-dentro">' + dentro + '</div></details>';
+}
+/* il valore corto del cassetto «Il conto»: quel che ricevi, come nella
+   testa (sats per chi compra, la valuta per chi vende) */
+function valoreContoDettP2P(o, compro){
+  const t = cifreTestaDettP2P(o);
+  return compro ? (t.sats === 'sats' ? '' : esc(t.sats.replace(/^≈ /, ''))) : esc(t.euro);
+}
+/* le due cifre della testa, con le parole della card del libro
+   (`rigaOrdineP2P`): il netto di premio e meta' commissione */
+function cifreTestaDettP2P(o){
+  const stima = satsMercatoP2P(o);
+  const netto = nettoLatoP2P(o, o.sats > 0 ? o.sats : stima);
+  const sats = netto > 0 && !o.euroMax
+    ? (o.sats > 0 && netto === o.sats ? '' : '≈ ') + fmt(netto) + ' sats'
+    : 'sats';
+  const euro = capiP2P(euroBigliettoP2P(o.euro, o), o.euroMax ? euroBigliettoP2P(o.euroMax, o) : '') + ' '
+    + (typeof segnoValutaP2P === 'function' ? segnoValutaP2P(o.fiat) : '€');
+  return {sats: sats, euro: euro};
+}
+/* LA TESTA: in piccolo «Ricevi», grande quel che ricevi (i sats per chi
+   compra, la valuta per chi vende), sotto quel che invii e con cosa; poi
+   le pillole e la barra della scadenza. Su un intervallo ancora da
+   scegliere la cifra grande e' la fascia, e sotto «Ricevi sats» o
+   «Invii sats». */
+function testaDettP2P(o, opz){
+  opz = opz || {};
+  const t = cifreTestaDettP2P(o);
+  const compro = !!opz.compro;
+  const metodo = opz.metodo ? ' con ' + esc(typeof metodoBaseP2P === 'function' ? metodoBaseP2P(opz.metodo) : opz.metodo) : '';
+  let eti, grande, sotto;
+  if (o.euroMax) {
+    eti = compro ? 'Invii' : 'Ricevi';
+    grande = '<span class="p2p-dt-big">' + esc(t.euro) + '</span>';
+    sotto = (compro ? 'Ricevi <b class="p2p-dt-sats">sats</b>' : 'Invii <b class="p2p-dt-sats">sats</b>') + metodo;
+  } else {
+    eti = 'Ricevi';
+    grande = compro ? '<span class="p2p-dt-big p2p-dt-sats">' + esc(t.sats) + '</span>'
+                    : '<span class="p2p-dt-big">' + esc(t.euro) + '</span>';
+    sotto = 'Invii <b>' + esc(compro ? t.euro : t.sats) + '</b>' + metodo;
+  }
+  const min = typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P(o) : 0;
+  const pillole = [
+    badgePremioP2P(o),
+    min ? '<span class="p2p-bollino-tempo" title="Tempo per pagare">⏱ ' + esc(minutiPagareDetteP2P(min)) + ' per pagare</span>' : '',
+    opz.tuo ? '' : filtroCortoP2P(p2pFiltri[o.id] || 0),
+    !opz.tuo && cauzioneServeP2P(Object.assign({}, o, {mio: false, metodoScelto: p2pDettMetodo || ''}), p2pInfo, cauzioneAccesaP2P(), cauzioneSulMetodoP2P())
+      ? '<span class="p2p-bollino-tempo p2p-bollino-cauz" title="Chi prende blocca una cauzione in Lightning">🔐 Cauzione</span>' : ''
+  ].filter(Boolean).join('');
+  return testaHtmlDettP2P(eti, grande, sotto, pillole, anelloneP2P(o));
+}
+/* il vestito della testa, lo stesso per Lightning e on-chain */
+function testaHtmlDettP2P(eti, grande, sotto, pillole, anello){
+  return '<div class="p2p-dett-testa">'
+    + '<div class="p2p-dt-eti">' + eti + '</div>' + grande
+    + '<div class="p2p-dt-sotto">' + sotto + '</div>'
+    + (pillole ? '<div class="p2p-dt-pillole">' + pillole + '</div>' : '')
+    + (anello || '') + '</div>';
+}
+/* LA TESTA DELLA PRESA ON-CHAIN (4 dic 2026), come quella di Lightning:
+   le cifre con le parole della card on-chain del libro (`rigaOnchainP2P`),
+   `oS` = l'ordine con la cifra scelta su un intervallo */
+function testaOcDettP2P(o, oS, vendeLui){
+  const usdtOc = typeof usdtOcP2P === 'function' ? usdtOcP2P : () => false;
+  const segno = typeof segnoValutaP2P === 'function'
+    ? segnoValutaP2P(typeof valutaOrdineP2P === 'function' ? valutaOrdineP2P(o) : usdtOc(o) ? 'USDT' : 'EUR')
+    : usdtOc(o) ? 'USDT' : '€';
+  const fascia = Number(oS.euro_min) > 0;
+  const euro = (fascia ? capiP2P(euroBigliettoP2P(oS.euro_min, oS), euroBigliettoP2P(oS.euro, oS))
+                       : euroBigliettoP2P(oS.euro, oS)) + ' ' + segno;
+  const sats = fascia ? 'sats' : satsCardOnchainP2P(oS);
+  const metodi = o.metodi || [];
+  /* tutti i metodi: qui le pillole per sceglierlo ci sono solo col contanti */
+  const metodo = metodi.length
+    ? ' con ' + esc(metodi.map(m => typeof metodoBaseP2P === 'function' ? metodoBaseP2P(m) : m).join(', ')) : '';
+  let eti, grande, sotto;
+  if (fascia) {
+    eti = vendeLui ? 'Invii' : 'Ricevi';
+    grande = '<span class="p2p-dt-big">' + esc(euro) + '</span>';
+    sotto = (vendeLui ? 'Ricevi' : 'Invii') + ' <b class="p2p-dt-sats">sats</b>' + metodo;
+  } else {
+    eti = 'Ricevi';
+    grande = vendeLui ? '<span class="p2p-dt-big p2p-dt-sats">' + esc(sats) + '</span>'
+                      : '<span class="p2p-dt-big">' + esc(euro) + '</span>';
+    sotto = 'Invii <b>' + esc(vendeLui ? euro : sats) + '</b>' + metodo;
+  }
+  const min = vendeLui && typeof minutiPagareSceltaP2P === 'function'
+    ? minutiPagareSceltaP2P(Number(o.minuti_pagamento) || 0) : 0;
+  const pillole = [
+    o.mercato ? badgePremioP2P({lato: o.lato, premium: Number(o.premio) || 0, sats: 0}) : '',
+    min ? '<span class="p2p-bollino-tempo" title="Tempo per pagare">⏱ ' + esc(minutiPagareDetteP2P(min)) + ' per pagare</span>' : '',
+    filtroCortoP2P(Number(o.filtro) || 0),
+    o.cauzione_chiesta === true && p2pOnchainLibro.cauzione
+      ? '<span class="p2p-bollino-tempo p2p-bollino-cauz" title="Chi prende blocca una cauzione in Lightning">🔐 Cauzione</span>' : ''
+  ].filter(Boolean).join('');
+  return testaHtmlDettP2P(eti, grande, sotto, pillole,
+    typeof anelloneP2P === 'function' ? anelloneP2P(ordineVoltoOnchainP2P(o)) : '');
 }
 /* LA FRASE DI CHI HA PUBBLICATO UN INTERVALLO (7 ott 2026, decisione di
    Andrea): nella pagina del mio scambio, e sul mio ordine visto dal
