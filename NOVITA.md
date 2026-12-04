@@ -1294,3 +1294,9 @@ frase: Anche quando l'oggetto si paga on-chain, chi lo paga in euro con $₿arat
 dove: Ordini → l'ordine on-chain pagato con $₿aratto.
 leva: VIA_EURO_SOLO_ADMIN (lo Sbaratto è ancora dei moderatori)
 pubblico: no
+
+## 2026-12-04 · x-scambi-onchain
+frase: In «I miei scambi» del P2P anche gli scambi on-chain finiti hanno la ✕ in basso a destra, come quelli Lightning: un tocco, «Togli», e la card sparisce dalla lista su tutti i tuoi dispositivi.
+dove: P2P → I miei scambi → card on-chain conclusa o annullata.
+leva: nessuna
+pubblico: sì

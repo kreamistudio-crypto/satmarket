@@ -49356,8 +49356,9 @@ def prove_fogli_di_casa():
           "via «I tuoi annunci anche sul tuo profilo Nostr?» e dentro "
           "«Sostituire la copia sui relay?» del backup delle 12 parole, e "
           "«Rifiuti il cambio di indirizzo?» di chi vende; dal 4 dic "
-          "«🗑️ Cancelli questa chat?» dei Messaggi, che cancella per tutti e due)",
-          151, solo_codice(mini).count("chiediConferma({"))
+          "«🗑️ Cancelli questa chat?» dei Messaggi, che cancella per tutti e due; "
+          "e «Togliere questo scambio?» della ✕ sulle card on-chain)",
+          152, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -171315,6 +171316,8 @@ const bzCard = [{stato: 'pending', ruolo: 'maker'}, {stato: 'rilasciato', chiuso
 myP2POnchain = false;
 console.log(JSON.stringify({out, bzCard,
   manina: card.map(c => c.includes('👉')),
+  /* (4 dic 2026, x-scambi-onchain) la ✕ dello scambio finito */
+  croce: card.map(c => c.includes('onclick="togliScambioOnchainP2P(this.dataset.id, event)">✕</button>')),
   /* (3 dic 2026, IL BIGLIETTO) la rete la dice la coppia del biglietto,
      e la data del concluso/annullato sta a destra nell'etichetta */
   segno: card.every(c => c.includes('p2p-scambio-oc') && c.includes('apriScambioOnchainMioP2P(this.dataset.id)')),
@@ -171344,6 +171347,10 @@ console.log(JSON.stringify({out, bzCard,
               ([False, True, False, True, False, True, False, True, True, False, False,
                 False, False, False], True, [True, True, True], [True, True]),
               (x.get("manina"), x.get("segno"), x.get("passato"), x.get("verso")))
+        prova("...e LA ✕ (4 dic 2026, Andrea: «la X non va tolta, ci deve essere»): "
+              "come sulla card di Lightning, solo a scambio finito (concluso, "
+              "rimborsato, scaduto), mai su uno vivo",
+              [False] * 11 + [True, True, True], x.get("croce"))
         bzc = x.get("bzCard") or ["", "", "", "", ""]
         prova("BARATTOZON IN «I MIEI SCAMBI» ON-CHAIN (19 nov 2026): «Amazon da pagare» / "
               "«Amazon pagato» / annullato «Amazon … · per …» per chi fa pagare il suo "

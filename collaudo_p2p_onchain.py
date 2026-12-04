@@ -485,6 +485,26 @@ def main():
            uno(999, ox["id"]).get("rinato_in") == figlio["ordine"]))
     prova("...e chi l'ha pubblicato lo ritira con un tocco («Non ripubblicarlo»)", 200,
           gesto(999, figlio["id"], "annulla").status_code)
+    # (4 dic 2026, cantiere x-scambi-onchain) LA ✕ DI «I MIEI SCAMBI» anche
+    # on-chain: lo scambio annullato qui sopra si toglie, ognuno dalla sua
+    # lista; quello vivo (`oid`, preso) no
+    def miei_ids(tg):
+        come(tg)
+        return [int(x["id"]) for x in c.get("/api/p2p/onchain/miei").json()["ordini"]]
+    prova("la ✕ su uno scambio ancora in corso: 409, e resta", (409, True),
+          (gesto(888, oid, "togli").status_code, oid in miei_ids(888)))
+    prova("...su uno che non esiste: 404", 404, gesto(888, 987654, "togli").status_code)
+    prova("chi ha preso toglie lo scambio annullato: 200, sparisce dalla SUA lista "
+          "e resta in quella di chi l'ha pubblicato", (200, False, True),
+          (gesto(888, ox["id"], "togli").status_code, ox["id"] in miei_ids(888),
+           ox["id"] in miei_ids(999)))
+    prova("...una seconda ✕ non fa danni: 200", 200, gesto(888, ox["id"], "togli").status_code)
+    prova("...la toglie anche chi l'ha pubblicato, e lo scambio vivo gli resta",
+          (200, False, True),
+          (gesto(999, ox["id"], "togli").status_code, ox["id"] in miei_ids(999),
+           oid in miei_ids(999)))
+    prova("...e la riga nel database resta intera, annullata", "annullato",
+          uno(999, ox["id"])["stato"])
     prova("niente sull'indirizzo: resta preso", "preso",
           gesto(999, oid, "controlla").json()["stato"])
     banco.DETTO.clear()

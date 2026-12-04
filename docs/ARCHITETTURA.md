@@ -30950,6 +30950,18 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   cronaca (`P2P_LIBRO_MEMORIA_S`), via subito con «dimentica il
   profilo», segue la fusione dei conti. Verbale: CANTIERI, «La ✕ su
   ogni dispositivo».
+  LA ✕ ANCHE ON-CHAIN (4 dic 2026): la card on-chain di «I miei scambi»
+  (`rigaScambioOnchainP2P`) mette la stessa ✕ nel cedolino solo a
+  scambio finito (`gruppoOnchainP2P` «fatti» o «morti»);
+  `togliScambioOnchainP2P` chiede `POST /api/p2p/onchain/{oid}/togli`
+  (stesso cancello di `/miei`, `p2p_onchain_ammesso`). Il giudice
+  `_p2p_onchain_togli` segna l'ora nella colonna di CHI preme
+  (`tolto_maker_il` o `tolto_taker_il` su `p2p_onchain_ordini`) solo
+  fuori da `STATI_P2P_ONCHAIN_VIVI`: 200 tolto, 404 non c'è o non è
+  suo, 409 vivo. `/api/p2p/onchain/miei` salta le righe con la propria
+  colonna segnata (i trenta sono i trenta in vista); la riga resta
+  intera per l'altra parte, i moderatori e `/api/p2p/onchain/{oid}`.
+  Verbale: CANTIERI, «La ✕ sugli scambi on-chain».
   Le fatture di chi compra: il blocco
   resta la sola finestra del coordinatore (`finestraFatturaP2P`, dal
   38385); le 23 ore (`vitaMinimaFatturaP2P`) sono un consiglio, la

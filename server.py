@@ -130286,7 +130286,14 @@ def _p2p_onchain_prepara(con):
                       # scopa ha cancellato il recapito a scambio chiuso
                       # (0 = mai). Rende la promessa verificabile, come
                       # `ordini.indirizzo_purgato_il`: `pulisci_recapiti_onchain`
-                      ("recapito_purgato_il", "INTEGER DEFAULT 0")):
+                      ("recapito_purgato_il", "INTEGER DEFAULT 0"),
+                      # 4 dic 2026, cantiere x-scambi-onchain: quando chi ha
+                      # pubblicato e chi ha preso hanno tolto lo scambio
+                      # chiuso dalla loro «I miei scambi» con la ✕ (0 = mai).
+                      # Ognuno il suo: la ✕ di uno non tocca la lista
+                      # dell'altro. `_p2p_onchain_togli`
+                      ("tolto_maker_il", "INTEGER DEFAULT 0"),
+                      ("tolto_taker_il", "INTEGER DEFAULT 0")):
         if col not in gia:
             con.execute(f"ALTER TABLE p2p_onchain_ordini ADD COLUMN {col} {tipo}")
     # (19 nov 2026, recapito-nel-tempo) gli scambi gia' depositati senza
@@ -131464,13 +131471,77 @@ async def p2p_onchain_miei(x_tg_init_data: str = Header(""),
         raise HTTPException(404, "Non esiste")
     con = _p2p_onchain_db()
     try:
+        # (4 dic 2026) gli scambi tolti con la ✕ non tornano: ognuno guarda
+        # la SUA colonna (`_p2p_onchain_togli`), e i trenta sono i trenta
+        # ancora in vista
         righe = con.execute(
-            "SELECT * FROM p2p_onchain_ordini WHERE maker_id=? OR taker_id=? "
-            "ORDER BY id DESC LIMIT 30", (user["id"], user["id"])).fetchall()
+            "SELECT * FROM p2p_onchain_ordini"
+            " WHERE (maker_id=? AND COALESCE(tolto_maker_il,0)=0)"
+            " OR (taker_id=? AND COALESCE(tolto_taker_il,0)=0)"
+            " ORDER BY id DESC LIMIT 30", (user["id"], user["id"])).fetchall()
         return {"ordini": [_p2p_onchain_per(con, o, user["id"]) for o in righe],
                 "rete": ONCHAIN_RETE}
     finally:
         con.close()
+
+
+# ---- LA ✕ ANCHE SUGLI SCAMBI ON-CHAIN (4 dic 2026, Andrea: «la X non va
+# tolta, ci deve essere») ----
+# Sulle card Lightning di «I miei scambi» la ✕ c'era dal primo giorno; su
+# quelle on-chain non c'e' mai stata, e uno scambio chiuso restava li'
+# finche' trenta scambi piu' nuovi non lo spingevano fuori. Qui lo
+# scambio vive nel database e non nel telefono, quindi la ✕ non
+# cancella niente: segna l'ora nella colonna di CHI la preme
+# (`tolto_maker_il` o `tolto_taker_il`), e `p2p_onchain_miei` non la
+# manda piu' a lui, su nessun dispositivo. La riga resta intera per
+# l'altra parte, per i moderatori e per i conti.
+# SOLO UNO SCAMBIO FINITO (fuori da `STATI_P2P_ONCHAIN_VIVI`): uno in
+# corso ha ancora una firma o un passo da fare, e toglierlo dalla vista
+# vorrebbe dire perderlo.
+def _p2p_onchain_togli(con, io, oid: int, adesso: int) -> dict:
+    """PURA sulla connessione: la ✕ di `io` sullo scambio on-chain `oid`.
+    `{esito}`: 'tolto' (mio e finito: si segna, una seconda ✕ rinfresca
+    l'ora e basta), 'aperto' (mio ma ancora vivo: niente), 'ignoto' (non
+    esiste o non e' mio, la stessa risposta per i due casi)."""
+    o = con.execute("SELECT * FROM p2p_onchain_ordini WHERE id=?",
+                    (int(oid),)).fetchone()
+    io = int(io or 0)
+    if not o or not io:
+        return {"esito": "ignoto"}
+    if int(o["maker_id"] or 0) == io:
+        col = "tolto_maker_il"
+    elif int(o["taker_id"] or 0) == io:
+        col = "tolto_taker_il"
+    else:
+        return {"esito": "ignoto"}
+    if o["stato"] in STATI_P2P_ONCHAIN_VIVI:
+        return {"esito": "aperto"}
+    con.execute(f"UPDATE p2p_onchain_ordini SET {col}=? WHERE id=?",
+                (int(adesso), int(oid)))
+    con.commit()
+    return {"esito": "tolto"}
+
+
+@app.post("/api/p2p/onchain/{oid}/togli")
+async def p2p_onchain_togli(oid: int, x_tg_init_data: str = Header(""),
+                            barattolo_sessione: str = Cookie("")):
+    """La ✕ di una card on-chain di «I miei scambi». Il giudice e'
+    `_p2p_onchain_togli`. LE RISPOSTE come la sorella del Lightning
+    (`/api/p2p/scambi/togli`): 200 tolto, 404 non c'e' (o non e' tuo),
+    409 ancora in corso."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not p2p_onchain_ammesso(user["id"]):
+        raise HTTPException(404, "Non esiste")
+    con = _p2p_onchain_db()
+    try:
+        esito = _p2p_onchain_togli(con, user["id"], oid, int(time.time()))
+    finally:
+        con.close()
+    if esito["esito"] == "ignoto":
+        raise HTTPException(404, "Scambio non trovato")
+    if esito["esito"] == "aperto":
+        raise HTTPException(409, "Lo scambio risulta ancora in corso")
+    return {"ok": True}
 
 
 def _p2p_onchain_carica(con, oid: int):

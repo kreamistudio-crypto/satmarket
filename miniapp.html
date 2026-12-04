@@ -84465,6 +84465,48 @@ function righeOnchainMieiP2P(){
     euro: Number(o.euro) || 0,
     quando: Number(o.chiuso_il || o.euro_inviati_il || o.depositato_il || o.preso_il || o.creato) || 0}));
 }
+/* LA ✕ SULLE CARD ON-CHAIN (4 dic 2026, Andrea: «la X non va tolta, ci
+   deve essere»): sulle card Lightning c'era, su queste mai. Qui lo
+   scambio vive sul server e non nel telefono, quindi la ✕ non cancella
+   niente: chiede al server di non mandarlo piu' a questo account
+   (`/p2p/onchain/{id}/togli`, la colonna di chi la preme), e la riga
+   esce da tutti i suoi dispositivi alla prossima lettura. Solo a scambio
+   finito («fatti» o «morti», lo stesso giudice dei gruppi), e con la
+   stessa domanda e le stesse parole della ✕ del Lightning. */
+function togliScambioOnchainP2P(id, ev){
+  if (ev) ev.stopPropagation();
+  const n = Number(id);
+  const o = (p2pOnchainMiei || []).find(x => Number(x.id) === n);
+  if (!o) return;
+  const g = gruppoOnchainP2P(o);
+  if (g !== 'fatti' && g !== 'morti') { toast('Questo scambio è ancora aperto'); return; }
+  chiediConferma({
+    titolo: 'Togliere questo scambio?',
+    corpo: 'Lo scambio è chiuso, quindi non c\'è più niente da fare.',
+    etichetta: 'Togli',
+    poi: async () => {
+      let esito = 'rete';
+      try {
+        const r = await fetch(`${API_BASE}/p2p/onchain/${n}/togli`, {method: 'POST',
+          headers: {'X-Tg-Init-Data': authHdr()}});
+        esito = r.ok || r.status === 404 ? 'tolto' : r.status === 409 ? 'aperto' : 'rete';
+      } catch(e) {}
+      if (esito === 'rete') {
+        const t = 'Non riesco a toglierlo adesso: controlla la connessione e riprova';
+        toast(t, tempoLettura(t));
+        return;
+      }
+      if (esito === 'aperto') {
+        const t = 'Lo scambio risulta ancora in corso: lo potrai togliere quando sarà chiuso';
+        toast(t, tempoLettura(t));
+        return;
+      }
+      p2pOnchainMiei = (p2pOnchainMiei || []).filter(x => Number(x.id) !== n);
+      toast('Scambio tolto');
+      renderP2P();
+    }
+  });
+}
 /* entrando in «I miei scambi» (e tirando giu' la pagina): si rileggono
    dal server, e la lista si ridisegna se si e' ancora li' */
 function rileggiOnchainMieiP2P(){
@@ -84805,6 +84847,11 @@ function rigaScambioOnchainP2P(o){
       + (insegna ? ' p2p-paga-marchio' : '') + (insegna && (chiuso || annullato) ? ' p2p-paga-spenta' : '')
       + '" title="' + esc(metodi.join(', ')) + '">'
       + (insegna ? '' : iconaMetodiP2P(metodi)) + metodi.map(m => marchioCardP2P(m)).join(', ') + '</div>' : '',
+    /* la ✕ dello scambio finito, nel cedolino come sulla card di Lightning
+       (4 dic 2026): `togliScambioOnchainP2P` */
+    destra: chiuso || annullato
+      ? '<div class="p2p-meta"><button class="order-x p2p-x" title="Togli" aria-label="Togli questo scambio" '
+        + 'data-id="' + Number(o.id) + '" onclick="togliScambioOnchainP2P(this.dataset.id, event)">✕</button></div>' : '',
     barra: barra});
 }
 /* LA CONVENIENZA SULLA CARD ON-CHAIN DI «I MIEI SCAMBI» (17 nov 2026,
