@@ -5609,9 +5609,12 @@ def entra_del_negozio(codice: str, tg_id=None) -> dict | None:
     for slug, r in RACCONTI_NEGOZI.items():
         if not _e_suo(r, codice, tg_id):
             continue
+        # la prima foto col bottone DI TELEGRAM (4 dic 2026: il
+        # bottone del sito non va nelle schede degli annunci)
         b = next((x for x in (r.get("blocchi") or [])
                   if isinstance(x, dict) and x.get("t") == "foto"
-                  and x.get("bottone") is True), None)
+                  and x.get("bottone") is True
+                  and isinstance(x.get("link"), str)), None)
         if not b or not isinstance(b.get("link"), str) \
                 or not isinstance(b.get("link_testo"), str):
             return None
@@ -5638,9 +5641,12 @@ def entra_della_pagina(slug: str) -> str:
     r = RACCONTI_NEGOZI.get(slug) if isinstance(slug, str) else None
     if not r:
         return ""
+    # IL PRIMO BOTTONE DI TELEGRAM (4 dic 2026): una pagina puo'
+    # avere anche il bottone del sito, che qui non conta e non si redirige
     b = next((x for x in (r.get("blocchi") or [])
               if isinstance(x, dict) and x.get("t") == "foto"
-              and x.get("bottone") is True), None)
+              and x.get("bottone") is True
+              and isinstance(x.get("link"), str)), None)
     link = b.get("link") if b else None
     if not isinstance(link, str) or not _RE_LINK_ENTRA.fullmatch(link):
         return ""
@@ -141603,7 +141609,70 @@ def effetti_della_card(slug: str) -> dict:
     # bordo e la sua polvere; solo il vero False, il resto si ignora
     if fx.get("linea") is False:
         fuori["linea"] = False
+    # LO SCHERMO CHE SI ACCENDE (4 dic 2026, AndreAI per Bitvero): il
+    # SeedSigner della card accende il suo schermo a glitch e ci passano
+    # sopra delle pagine. Escono solo intere e in forma (_schermo_card).
+    sch = _schermo_card(fx.get("schermo"))
+    if sch:
+        fuori["schermo"] = sch
+    # LA CARD SENZA CONTORNO (4 dic 2026, AndreAI per Bitvero: «lasci
+    # direttamente l'immagine del SeedSigner»): il disegno ha il fondo
+    # trasparente, e la card non mette ne' il suo fondo ne' gli angoli
+    # tondi ne' l'ombra squadrata. Solo il vero True
+    if fx.get("sagoma") is True:
+        fuori["sagoma"] = True
     return fuori
+
+
+# ...LE PAGINE DELLO SCHERMO: cinque forme sole, coi loro campi corti, e
+# le icone dei tasti da una lista chiusa (i disegni stanno nel client).
+# Una sola cosa fuori posto e lo schermo non esce proprio: e' un
+# ornamento, e mezzo schermo e' peggio di nessuno (fail-closed). I testi
+# passano da esc() nel client, come tutto quel che arriva dal catalogo.
+ICONE_SCHERMO = ("corsi", "wallet", "lucchetto", "persone")
+
+
+def _schermo_card(sch) -> dict:
+    def corto(x, quanto, vuoto=False):
+        return isinstance(x, str) and (vuoto or x.strip()) and len(x) <= quanto
+    if not isinstance(sch, dict):
+        return {}
+    d = sch.get("dove")
+    pag = sch.get("pagine")
+    if not (isinstance(d, list) and len(d) == 4
+            and all(type(n) in (int, float) and 0 <= n <= 100 for n in d)):
+        return {}
+    if not (isinstance(pag, list) and 1 <= len(pag) <= 6):
+        return {}
+    fuori = []
+    for x in pag:
+        t = x.get("t") if isinstance(x, dict) else None
+        if t == "logo" and type(x.get("n")) is int and 1 <= x["n"] <= 9 \
+                and corto(x.get("h"), 24):
+            fuori.append({"t": t, "n": x["n"], "h": x["h"]})
+        elif t == "tasti" and isinstance(x.get("voci"), list) \
+                and len(x["voci"]) == 4 \
+                and all(isinstance(v, dict) and v.get("i") in ICONE_SCHERMO
+                        and corto(v.get("h"), 24)
+                        and corto(v.get("s", ""), 16, True)
+                        for v in x["voci"]):
+            fuori.append({"t": t, "voci": [
+                {"i": v["i"], "h": v["h"], "s": v.get("s", "")}
+                for v in x["voci"]]})
+        elif t == "frase" and corto(x.get("p"), 80) \
+                and corto(x.get("b", ""), 30, True):
+            fuori.append({"t": t, "p": x["p"], "b": x.get("b", "")})
+        elif t == "lista" and isinstance(x.get("voci"), list) \
+                and 1 <= len(x["voci"]) <= 5 \
+                and all(corto(v, 18) for v in x["voci"]):
+            fuori.append({"t": t, "voci": list(x["voci"])})
+        elif t == "invito" and corto(x.get("p"), 30) \
+                and corto(x.get("b", ""), 30, True) and corto(x.get("tasto"), 24):
+            fuori.append({"t": t, "p": x["p"], "b": x.get("b", ""),
+                          "tasto": x["tasto"]})
+        else:
+            return {}
+    return {"dove": [round(n, 1) for n in d], "pagine": fuori}
 
 
 # ...e la maschera si serve con la stretta del banner: pagina pubblicata

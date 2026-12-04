@@ -1396,3 +1396,9 @@ frase: Se tu e il venditore vi accordate per spedire a un indirizzo invece che a
 dove: Ordini → l'ordine con il punto di ritiro → «📦 Preferisco riceverlo a un indirizzo»; chi vende la trova in «📦 Spedisci a».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-04 · bitvero
+frase: In «Da scoprire» arriva Bitvero, formazione Bitcoin e self-custody col SeedSigner: tocca la card col loro SeedSigner acceso per la loro pagina, la community e i loro SeedSigner in vendita.
+dove: Esplora → «Da scoprire» → la card del SeedSigner (dopo che Andrea pubblica la pagina).
+leva: nessuna
+pubblico: no

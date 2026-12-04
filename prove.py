@@ -54362,6 +54362,7 @@ async function caricaRaccontiMiei(){ chieste++;
     # LA TESTATA ANCHE DAL TONDO (25 nov 2026): senza banner, in cima va
     # l'immagine della card di «Da scoprire»; col banner niente testata
     _ct = pezzo_js(mini, "function conTestata(chi, id, apri){", "\n}") + "\n}\n"
+    _ct = pezzo_js(mini, "function schermoFermo(card){", "\n}\n") + "\n}\n" + _ct
     _esito = _node_banco("""
 let negozioTestataDi = {chi: '', src: ''}, negozioInVolo = false;
 let pronti = {};
@@ -54429,10 +54430,29 @@ console.log(JSON.stringify(r));
           "del negozio non c'e'",
           (False, True, True, True, True),
           ("insegna" in _vo,
-           "negozioTestataDi = {chi, src};" in _vo,
+           "negozioTestataDi = {chi, src, sagoma, schermo};" in _vo,
            "const meta = t;" in _vo,
            "const testataSu = !!negozioTestataDi.src && negozioTestataDi.chi === v.negozio;" in _rn_neg,
            "${testataSu ? '' : bannerNegozio(v)}" in _rn_neg))
+    # LA CARD CHE E' SOLO IL SUO DISEGNO (4 dic 2026, Andrea sul tema
+    # chiaro: «guarda i bordi bianchi come sono»): in volo e in testata
+    # niente angoli tondi ne' ombra a rettangolo, l'ombra segue il disegno
+    prova("...e la card senza contorno vola e atterra senza cornice",
+          (True, True, True),
+          ("vola.className = 'negozio-volo' + (sagoma ? ' sagoma' : '');" in _vo,
+           "t.classList.toggle('sagoma', !!src && !!negozioTestataDi.sagoma);" in mini,
+           ".negozio-testata.sagoma,.negozio-volo.sagoma{border-radius:0;" in mini))
+    # (4 dic 2026, AndreAI: «non me lo mostrare spento, mostramelo acceso
+    # con dentro i quadrati») lo schermo vola e atterra fermo sui tasti
+    _sf = pezzo_js(mini, "function schermoFermo(card){", "\n}\n") + "\n}\n"
+    prova("...e lo schermo della card vola e atterra acceso, fermo sulla "
+          "pagina dei tasti, senza glitch",
+          (True, True, True, True, True),
+          ("if (schermo) vola.append(schermo.cloneNode(true));" in _vo,
+           "if (src && negozioTestataDi.schermo) t.append(negozioTestataDi.schermo.cloneNode(true));" in mini,
+           "const su = pag.find(p => p.dataset.t === 'tasti') || pag[0];" in _sf,
+           "if (p === su) p.className = 'sc-ss-pag su'; else p.remove();" in _sf,
+           ".sc-ss.fermo .sc-ss-pag,.sc-ss.fermo .sc-ss-lampo{animation:none}" in mini))
     prova("...e la copia si toglie solo a foto pronta, mai su un riquadro vuoto",
           (True, True),
           ("Promise.race([foto.decode().catch(() => {})," in _vo,
@@ -57814,8 +57834,8 @@ def prove_racconti_bozza():
           (['class="btn rac-entra rac-entra-blu"' in x for x in _c_r3]
            + ["<b>" in "".join(_c_r3)]) if len(_c_r3) == 3 else _out_c3.stderr[-300:])
     prova("...anche sotto la foto e in alto, nella scheda e nel foglio della "
-          "comunita'; e nel catalogo e' blu solo Jj",
-          (True, True, True, ["jj-bitcoin"]),
+          "comunita'; e nel catalogo e' blu solo Jj e Bitvero (4 dic 2026)",
+          (True, True, True, ["bitvero", "jj-bitcoin"]),
           ("bottoneEntra(x.link, x.link_testo, r.slug, x.colore)" in mini,
            "x.bottone === true && x.colore === 'blu' ? ' rac-bottone-blu' : ''" in mini,
            ".btn.rac-entra.rac-entra-blu,.rac-video .rac-video-eti.rac-bottone.rac-bottone-blu{" in mini,
@@ -57888,6 +57908,8 @@ def prove_racconti_bozza():
         "telfuori": {"effetti": {"riflesso": [66, 12, 28, 70],
                                  "telefono": [53.7, 16.9, 6, 127]}},
         "senza": {}}}
+    _efx["ICONE_SCHERMO"] = ("corsi", "wallet", "lucchetto", "persone")
+    exec(pezzo("_schermo_card"), _efx)
     exec(pezzo("effetti_della_card"), _efx)
     _fx_file = os.path.join("assets", "scoprire", "con-codice.webp")
     _fx_c = _efx["effetti_della_card"]
@@ -57933,10 +57955,62 @@ def prove_racconti_bozza():
           ('voce["effetti"] = fx' in _spp,
            "if not (_banner_consigliato(nome) or _codice_consigliato(nome)):" in src,
            "_banner_consigliato(slug + \".webp\")\n                and effetti_della_card(slug)" in pezzo("_codice_consigliato")))
+    # LO SCHERMO CHE SI ACCENDE E LA CARD SENZA CONTORNO (4 dic 2026,
+    # AndreAI per il SeedSigner): lo schermo esce intero o niente, la
+    # sagoma solo col vero True, e le icone dalla lista chiusa
+    _sc = _efx["_schermo_card"]
+    _sc_buono = {"dove": [34.7, 17.6, 32.5, 68.1], "pagine": [
+        {"t": "logo", "n": 5, "h": "Logo"},
+        {"t": "tasti", "voci": [{"i": "corsi", "h": "A"}, {"i": "wallet", "h": "B"},
+                                {"i": "lucchetto", "h": "C", "s": "c"}, {"i": "persone", "h": "D"}]},
+        {"t": "frase", "p": "Una frase", "b": "forte."},
+        {"t": "lista", "voci": ["Uno", "Due"]},
+        {"t": "invito", "p": "Vieni", "b": "qui", "tasto": "Tocca ›"}]}
+    _sc_ok = _sc(_sc_buono)
+    prova("lo schermo della card esce intero, coi campi suoi e basta",
+          (5, ["logo", "tasti", "frase", "lista", "invito"], "", "c"),
+          (len(_sc_ok.get("pagine", [])), [x["t"] for x in _sc_ok.get("pagine", [])],
+           _sc_ok["pagine"][1]["voci"][0]["s"], _sc_ok["pagine"][1]["voci"][2]["s"]))
+    def _sc_rotto(**cambia):
+        d = json.loads(json.dumps(_sc_buono))
+        for k, v in cambia.items():
+            if k == "pag":
+                d["pagine"].append(v)
+            else:
+                d[k] = v
+        return _sc(d)
+    prova("...e una cosa sola fuori posto e lo schermo non c'e' (icona "
+          "sconosciuta, tipo strano, testo lungo, zona storta, troppe pagine)",
+          [{}, {}, {}, {}, {}, {}, {}],
+          [_sc_rotto(pag={"t": "tasti", "voci": [{"i": "bomba", "h": "x"}] * 4}),
+           _sc_rotto(pag={"t": "script", "p": "x"}),
+           _sc_rotto(pag={"t": "frase", "p": "x" * 81}),
+           _sc_rotto(dove=[1, 2, 3, 101]),
+           _sc_rotto(dove=[1, 2, 3]),
+           _sc({"dove": [1, 2, 3, 4], "pagine": [{"t": "lista", "voci": ["a"]}] * 7}),
+           _sc("schermo")])
+    _efx["RACCONTI_NEGOZI"].update({
+        "ss": {"effetti": {"riflesso": [0, 0, 0, 0], "sagoma": True, "schermo": _sc_buono}},
+        "ssfinto": {"effetti": {"riflesso": [0, 0, 0, 0], "sagoma": 1,
+                                "schermo": {"dove": [1, 2, 3, 4], "pagine": []}}}})
+    _fx_ss = [os.path.join("assets", "scoprire", x + "-codice.webp") for x in ("ss", "ssfinto")]
+    for _f in _fx_ss:
+        open(_f, "wb").close()
+    try:
+        _fx_s = [_fx_c("ss"), _fx_c("ssfinto")]
+    finally:
+        for _f in _fx_ss:
+            os.remove(_f)
+    prova("...la busta porta lo schermo e la sagoma solo in forma (un 1 non "
+          "e' True, uno schermo vuoto non c'e')",
+          [(True, True), (False, False)],
+          [("schermo" in x, x.get("sagoma") is True) for x in _fx_s])
     prova("...e la pagina che li ha dichiarati ha la sua maschera, WebP",
           [], [sl for sl, r in CAT.items() if r.get("effetti")
                and not os.path.exists(os.path.join("assets", "scoprire", sl + "-codice.webp"))])
     _fxjs = (pezzo_js(mini, "function effettiValidi(e){", "\n}\n") + "\n}\n"
+             + pezzo_js(mini, "const ICONE_SCHERMO = {", "};\n") + "};\n"
+             + pezzo_js(mini, "function schermoValido(x){", "\n}\n") + "\n}\n"
              + pezzo_js(mini, "const TEL_BTC = ", ";\n") + ";\n"
              + pezzo_js(mini, "const TEL_EUR = ", ";\n") + ";\n"
              + "const scoprireFxVisti = new Set();\n"
@@ -57995,6 +58069,38 @@ console.log(JSON.stringify({
            # la card di Jj (3 dic 2026, «va bene solo il glitch nel
            # telefono»): zona vuota, niente linea, niente che cade
            "zonaVuota": [0, 0, 0, 0, 1]}, _fxr)
+    # ...E LO SCHERMO NEL CLIENT (4 dic 2026): stessa misura del server,
+    # e ogni testo passa da esc()
+    _ssjs = (pezzo_js(mini, "const esc = s => ", ";\n") + ";\n"
+             + pezzo_js(mini, "const ICONE_SCHERMO = {", "};\n") + "};\n"
+             + pezzo_js(mini, "function schermoValido(x){", "\n}\n") + "\n}\n"
+             + pezzo_js(mini, "function schermoHTML(sch, slug){", "\n}\n") + "\n}\n"
+             + """
+const buono = {dove: [34.7, 17.6, 32.5, 68.1], pagine: [
+  {t: 'logo', n: 5, h: '<b>x'},
+  {t: 'tasti', voci: [{i: 'corsi', h: 'A'}, {i: 'wallet', h: 'B'}, {i: 'lucchetto', h: 'C', s: 'c'}, {i: 'persone', h: 'D'}]},
+  {t: 'frase', p: 'Una <i>frase', b: 'forte.'},
+  {t: 'lista', voci: ['Uno', 'Due']},
+  {t: 'invito', p: 'Vieni', b: 'qui', tasto: 'Tocca'}]};
+const h = schermoHTML(schermoValido(buono), 'xx');
+console.log(JSON.stringify({
+  pagine: (h.match(/class="sc-ss-pag"/g) || []).length,
+  esc: !h.includes('<b>x') && !h.includes('<i>frase') && h.includes('&lt;b&gt;x'),
+  logo: h.includes('src="/assets/racconti/xx-5.webp"'),
+  dove: h.includes('style="left:34.7%;top:17.6%;width:32.5%;height:68.1%"'),
+  rotti: [schermoValido({dove: [1, 2, 3, 4], pagine: [{t: 'tasti', voci: [{i: 'toString', h: 'x'}, {i: 'corsi', h: 'x'}, {i: 'corsi', h: 'x'}, {i: 'corsi', h: 'x'}]}]}),
+          schermoValido({dove: [1, 2, 3, 4], pagine: [{t: 'boh'}]}),
+          schermoValido({dove: [1, 2, 3], pagine: [{t: 'lista', voci: ['a']}]}),
+          schermoValido(null)]}));""")
+    _sso = subprocess.run(["node", "-e", _ssjs], capture_output=True, text=True, timeout=30)
+    try:
+        _ssr = json.loads(_sso.stdout)
+    except ValueError:
+        _ssr = _sso.stderr[-300:]
+    prova("il client: lo schermo intero in cinque pagine, testi passati da "
+          "esc(), il logo dalla foto della pagina; una cosa storta e niente",
+          {"pagine": 5, "esc": True, "logo": True, "dove": True,
+           "rotti": [None, None, None, None]}, _ssr)
     prova("...e con gli effetti ridotti il telefono resta fermo sul ₿ "
           "(l'€ sparisce: i due disegni starebbero uno sopra l'altro)", True,
           "html.fx-ridotti .sc-fx-telefono .sc-tel-eur{display:none}" in mini)

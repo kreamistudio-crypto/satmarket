@@ -819,4 +819,106 @@ RACCONTI_NEGOZI = {
              "p": "Jj"},
         ],
     },
+    # BITVERO (4 dic 2026, AndreAI): formazione su Bitcoin, self-custody
+    # con SeedSigner e una community su Telegram. Erano gia' partner (il
+    # post del canale del 28 ott) e i loro SeedSigner sono gia' annunci
+    # su Barattolo: il moderatore collega il negozio dal pannello, come
+    # Piano B. I testi delle storie sono i loro; la card in home l'ha
+    # disegnata Andrea con noi.
+    #   bitvero-cop.webp   la loro copertina (AndreAI: «sotto mettimi tutte
+    #                      le immagini che mi hanno dato loro»)
+    #   bitvero-1..4.webp  le loro quattro foto: la storia, la formazione,
+    #                      la self-custody, la community (apre il gruppo)
+    #   bitvero-5.webp     lo scudo, per lo schermo del SeedSigner in home
+    "bitvero": {
+        "negozio": "",
+        "collega_dal_pannello": True,
+        "emoji": "🛡️",
+        "titolo": "Bitvero",
+        "in_breve": "Formazione Bitcoin e SeedSigner",
+        "sottotitolo": "Conoscenza, autonomia e adozione di Bitcoin.",
+        "intro": ("Bitvero nasce dalla voglia di studiare, sperimentare e "
+                  "condividere conoscenze, rendendo Bitcoin comprensibile e "
+                  "accessibile a tutti."),
+        "foto": True, "logo": False, "banner": True,
+        # la foto del quadrato in home (assets/racconti/<slug>-3.webp)
+        "quadro": 3,
+        # LA CARD IN HOME (4 dic 2026, AndreAI): il loro SeedSigner di
+        # fronte, grande quanto la card, con lo scudo appiccicato sopra il
+        # joystick (cotto nel disegno). Lo schermo si accende a glitch e
+        # passa le sue pagine: lo scudo grande, i quattro tasti, la frase,
+        # la lista con le spunte e l'invito a toccare. Niente riflesso,
+        # niente linea, niente che cade: solo lo schermo. `dove` e' lo
+        # schermo nella foto, in percentuali della card.
+        # «sagoma»: la card e' il disegno e basta, senza il contorno
+        # (AndreAI: «non mi piace questo bordo»), col fondo trasparente
+        "effetti": {"riflesso": [0, 0, 0, 0], "linea": False, "cade": "niente",
+                    "sagoma": True,
+                    "schermo": {
+                        "dove": [34.7, 17.6, 32.5, 68.1],
+                        "pagine": [
+                            {"t": "logo", "n": 5, "h": "Bitvero"},
+                            {"t": "tasti", "voci": [
+                                {"i": "corsi", "h": "Corsi e Guide"},
+                                {"i": "wallet", "h": "Wallet e Pagamenti"},
+                                {"i": "lucchetto", "h": "Self-custody", "s": "SeedSigner"},
+                                {"i": "persone", "h": "Community"},
+                            ]},
+                            {"t": "frase", "p": "Comprendere Bitcoin per utilizzarlo con",
+                             "b": "consapevolezza."},
+                            {"t": "lista", "voci": ["Studiare", "Sperimentare",
+                                                    "Imparare", "Condividere"]},
+                            {"t": "invito", "p": "Il tuo percorso", "b": "parte da qui",
+                             "tasto": "Tocca ed entra ›"},
+                        ]}},
+        "blocchi": [
+            {"t": "punti", "h": "PERCHÉ COMPRARE DA BITVERO SU BARATTOLO", "voci": [
+                {"e": "🔒", "h": "I tuoi sats sono al sicuro",
+                 "p": "Paghi nel deposito di garanzia, e i sats arrivano a Bitvero solo quando hai ricevuto quello che hai comprato."},
+                {"e": "⚡", "h": "Paghi in bitcoin",
+                 "p": "Dal tuo wallet, in sats."},
+                {"e": "⚖️", "h": "Se qualcosa va storto, non sei solo",
+                 "p": "Apri una disputa e un moderatore guarda le prove."},
+            ]},
+            {"t": "testo", "h": "COS'È BITVERO",
+             "p": ("Bitcoin è molto più di un prezzo da osservare o un "
+                   "investimento da acquistare. È una tecnologia, una rete "
+                   "monetaria aperta e una possibilità di ripensare il nostro "
+                   "rapporto con il denaro.")},
+            # la prima foto porta al loro sito: un bottone, anche in alto
+            {"t": "foto", "n": 1, "etichetta": "la nostra storia",
+             "alt": "La storia di Bitvero",
+             "sito": "https://www.bitvero.it/",
+             "link_testo": "Visita bitvero.it", "bottone": True},
+            {"t": "testo", "h": "IMPARARE, DALLA TEORIA ALLA PRATICA",
+             "p": ("Guide, contenuti gratuiti e corsi per approfondire "
+                   "Bitcoin: wallet, transazioni, Lightning Network, "
+                   "privacy, self-custody e strumenti decentralizzati.")},
+            {"t": "foto", "n": 2, "etichetta": "la formazione",
+             "alt": "Un corso di Bitvero"},
+            {"t": "testo", "h": "SELF-CUSTODY E AUTONOMIA",
+             "p": ("Promuoviamo la conoscenza e la gestione personale delle "
+                   "proprie chiavi private. Per questo dedichiamo particolare "
+                   "attenzione a SeedSigner, uno strumento open source e "
+                   "air-gapped per firmare transazioni Bitcoin.")},
+            {"t": "foto", "n": 3, "etichetta": "la self-custody",
+             "alt": "Un SeedSigner di Bitvero"},
+            {"t": "testo", "h": "UNA COMMUNITY, UN PERCORSO CONDIVISO",
+             "p": ("Crediamo nel confronto, nella collaborazione e nella "
+                   "voglia di imparare insieme. Nessuna domanda è banale e "
+                   "nessuno deve sentirsi escluso perché parte da zero.")},
+            # l'ultima foto apre il loro gruppo Telegram: e' il bottone
+            # «Entra» della pagina (contato, e /vai/bitvero)
+            {"t": "foto", "n": 4, "etichetta": "la community",
+             "alt": "La community di Bitvero",
+             "link": "https://t.me/bitvero",
+             "link_testo": "Entra nella community", "bottone": True,
+             # blu come Telegram: l'arancio e' gia' di «Acquista»
+             "colore": "blu"},
+            {"t": "firma", "h": ("Non vogliamo dirti cosa pensare di Bitcoin. "
+                                 "Vogliamo aiutarti a comprenderlo, verificarlo "
+                                 "e decidere consapevolmente come utilizzarlo."),
+             "p": "Bitvero"},
+        ],
+    },
 }

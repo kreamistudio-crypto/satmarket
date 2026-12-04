@@ -1549,6 +1549,9 @@
   .scoprire-card:active{transform:translateY(1px)}
   /* L'anello e' quello della card categoria accesa: stesso gesto
      (tocca per filtrare, ritocca per uscire), stessa grammatica. */
+  /* la card senza contorno (4 dic 2026): niente fondo e niente
+     angoli tondi, il disegno col fondo trasparente fa da forma */
+  .scoprire-card.sc-sagoma{background:transparent;border-radius:0}
   .scoprire-card.attiva{outline:2.5px solid var(--sats);
     outline-offset:2px}
   .scoprire-card img{position:absolute;inset:0;width:100%;height:100%;
@@ -2232,6 +2235,68 @@
       filter:drop-shadow(3px 0 #FF2A6D) drop-shadow(-3px 0 #00E5FF)}
     96%{opacity:1;transform:translateX(4%);clip-path:inset(30% 0 30% 0)}
     98%,100%{opacity:1;transform:none;clip-path:inset(0)}}
+  /* LO SCHERMO CHE SI ACCENDE (4 dic 2026, AndreAI): lo
+     schermo del SeedSigner nella foto, e sopra le sue pagine una dopo
+     l'altra (le passa avviaSchermo). Le misure stanno in cqw: lo schermo
+     cambia larghezza con la card, il disegno dentro deve seguirlo. Ogni
+     pagina entra a fette sfasate di colore, come un glitch, e il lampo
+     bianco segna ogni cambio. */
+  .sc-ss{position:absolute;overflow:hidden;pointer-events:none;background:#050506;
+    container-type:inline-size;color:#fff;font-weight:800}
+  .sc-ss-pag{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0}
+  .sc-ss-pag.su{opacity:1}
+  .sc-ss-pag.entra{animation:scSsEntra .5s linear both}
+  .sc-ss-pag.esce{animation:scSsEsce .25s linear both}
+  .sc-ss.spento .sc-ss-pag.su{animation:scSsSpegne .3s ease-in both}
+  @keyframes scSsEntra{
+    0%{transform:translateX(-6%);filter:hue-rotate(90deg) saturate(3);clip-path:inset(10% 0 55% 0)}
+    24%{opacity:.4;transform:translateX(8%);filter:none;clip-path:inset(40% 0 20% 0)}
+    48%{transform:translateX(-3%) skewX(8deg);filter:contrast(2);clip-path:inset(0 0 60% 0)}
+    72%{transform:translateX(4%);filter:hue-rotate(-60deg);clip-path:inset(25% 0 0 0)}
+    100%{transform:none;filter:none;clip-path:inset(0)}}
+  @keyframes scSsEsce{
+    0%{transform:translateX(5%);filter:hue-rotate(140deg);clip-path:inset(30% 0 35% 0)}
+    60%{transform:translateX(-4%);filter:none;clip-path:inset(0 0 60% 0)}
+    100%{opacity:0;transform:none;clip-path:inset(0)}}
+  @keyframes scSsSpegne{0%{filter:none;transform:none}50%{filter:brightness(.4);transform:scaleY(.04)}
+    100%{opacity:0;transform:scaleY(.02)}}
+  .sc-ss-righe{position:absolute;inset:0;opacity:.18;
+    background:repeating-linear-gradient(0deg,rgba(255,255,255,.12) 0 1px,transparent 1px 3px)}
+  .sc-ss-lampo{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:screen}
+  .sc-ss.lampo .sc-ss-lampo{animation:scSsLampo .35s ease-out}
+  @keyframes scSsLampo{0%{opacity:.75}100%{opacity:0}}
+  /* le cinque pagine */
+  .sc-ss-logo{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5%}
+  .scoprire-card img.sc-ss-img{position:static;inset:auto;width:52%;height:auto;object-fit:contain}
+  .sc-ss-nome{font-weight:900;font-size:21cqw;letter-spacing:-.5px;line-height:1}
+  .sc-ss-tasti{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:3.5%;padding:5% 4.5%}
+  .sc-ss-tasto{border-radius:5cqw;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    gap:4%;font-size:6.6cqw;line-height:1.05;text-align:center;background:#1240c4}
+  .sc-ss-tasto:nth-child(1){background:#F7931A}.sc-ss-tasto:nth-child(2){background:#1f6fd1}
+  .sc-ss-tasto:nth-child(3){background:#1a4fb8}
+  .sc-ss-tasto svg{width:34%;height:auto}
+  .sc-ss-tasto i{font-style:normal;color:#ffcf8a}
+  .sc-ss-frase{flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 9%;gap:5%}
+  .sc-ss-frase:before{content:'\201C';color:#F7931A;font:900 26cqw/.6 Georgia,serif}
+  .sc-ss-frase p,.sc-ss-invito p{margin:0;font-size:9.6cqw;line-height:1.15}
+  .sc-ss-frase b,.sc-ss-invito b{color:#F7931A}
+  .sc-ss-lista{flex:1;display:flex;flex-direction:column;justify-content:center;gap:6%;padding:0 8%}
+  .sc-ss-voce{display:flex;align-items:center;gap:6%;font-size:9.6cqw;opacity:0}
+  .sc-ss-pag.su .sc-ss-voce{animation:scSsVoce .2s ease-out both;animation-delay:calc(.4s + var(--k) * .35s)}
+  @keyframes scSsVoce{from{opacity:0;transform:translateX(-8%)}to{opacity:1;transform:none}}
+  .sc-ss-voce span{width:13cqw;height:13cqw;flex:none;border:1cqw solid #F7931A;border-radius:2cqw;
+    display:flex;align-items:center;justify-content:center}
+  .sc-ss-voce svg{width:85%}
+  .sc-ss-invito{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9%;text-align:center}
+  .sc-ss-invito p{font-size:10.5cqw}
+  /* il tasto alla Barattolo (gli angoli di --b-r su 44px), che ogni
+     tanto si preme da solo come sotto un dito */
+  .sc-ss-invito i{font-style:normal;background:linear-gradient(180deg,#FFA53A 0%,#F7931A 55%,#E9820C 100%);
+    border-radius:3.2cqw;padding:4.5% 9%;font-family:var(--b-font);font-size:9.5cqw;line-height:1.1;
+    box-shadow:0 1.4cqw 0 #A9560A,0 2.4cqw 3cqw rgba(0,0,0,.45);text-shadow:0 .4cqw 0 rgba(120,55,0,.45);
+    animation:scSsPremi 1.4s ease-in-out infinite}
+  @keyframes scSsPremi{0%,55%,100%{transform:none;box-shadow:0 1.4cqw 0 #A9560A,0 2.4cqw 3cqw rgba(0,0,0,.45)}
+    68%,78%{transform:translateY(1.2cqw);box-shadow:0 .2cqw 0 #A9560A,0 .8cqw 1.2cqw rgba(0,0,0,.4)}}
   .sc-fx-riflesso{position:absolute;overflow:hidden;pointer-events:none;
     mix-blend-mode:screen;
     -webkit-mask-image:radial-gradient(60% 55% at 55% 45%,#000 40%,transparent 75%);
@@ -2380,6 +2445,10 @@
        piccola nel mezzo secondo della transizione, proprio mentre partiva
        il volo. Ogni card tiene la sua misura anche premuta. */
     #scoprireStrip .scoprire-card.sc-centro:active{transform:scale(1.1) translateY(1px)}
+    /* LA CARD CHE E' SOLO IL SUO DISEGNO (4 dic 2026): l'ombra
+       segue la sagoma invece del rettangolo */
+    #scoprireStrip .scoprire-card.sc-sagoma.sc-centro{box-shadow:none;
+      filter:drop-shadow(0 5px 7px rgba(0,0,0,.4))}
     /* L'OMBRA STA DENTRO LA FILA (23 nov 2026, Andrea: «c'e' una linea
        scura fra la card grossa e le quadrate»): la fila scorre di lato,
        quindi ritaglia anche in verticale al bordo del padding, e l'ombra
@@ -9081,6 +9150,14 @@
   .negozio-volo{position:fixed;z-index:9001;overflow:hidden;
     border-radius:14px;pointer-events:none;
     box-shadow:0 18px 40px rgba(0,0,0,.45)}
+  /* ...E LA CARD CHE E' SOLO IL SUO DISEGNO (4 dic 2026, sc-sagoma): in
+     volo e in testata niente cornice tonda ne' ombra a rettangolo, che sul
+     fondo chiaro facevano gli angoli bianchi: l'ombra segue il disegno */
+  .negozio-testata{position:relative}
+  .sc-ss.fermo .sc-ss-pag,.sc-ss.fermo .sc-ss-lampo{animation:none}
+  .negozio-testata.sagoma,.negozio-volo.sagoma{border-radius:0;
+    overflow:visible;box-shadow:none!important;
+    filter:drop-shadow(0 5px 8px rgba(0,0,0,.3))}
   .negozio-velo{position:fixed;left:0;right:0;top:0;z-index:9000;
     background:var(--bg)}   /* prende i tocchi: niente doppio tocco a meta' volo */
   @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
@@ -11805,6 +11882,11 @@
       linear-gradient(100deg,#5B92FF 0%,#2864FF 55%,#1A47C9 100%),#2864FF;
     background-origin:border-box;border-color:rgba(255,255,255,.35);
     text-shadow:0 1px 2px rgba(0,20,80,.55);box-shadow:0 8px 24px -6px rgba(40,100,255,.9)}
+  /* ...E IL BOTTONE DEL SITO (4 dic 2026): il secondo, piu'
+     quieto del gruppo — scuro col bordo arancio, sotto quello pieno */
+  .btn.rac-entra.rac-entra-sito,.rac-video .rac-video-eti.rac-bottone.rac-bottone-sito{
+    background:#2A1A0C;border:1.5px solid #F7931A;color:#FFFFFF;
+    text-shadow:none;box-shadow:0 6px 16px -8px rgba(247,147,26,.8)}
   /* nella scheda dell'annuncio sta in cima, fra la foto e il titolo */
   .entra-scheda{display:flex;margin:0 0 14px}
   /* ...e sotto la foto la scritta diventa lo stesso bottone pieno */
@@ -15265,6 +15347,7 @@
   /* 5) il telefono della card (3 dic 2026): fermo, i due disegni
         starebbero uno sopra l'altro; resta il ₿ */
   html.fx-ridotti .sc-fx-telefono .sc-tel-eur{display:none}
+  html.fx-ridotti .sc-ss-invito i,html.fx-ridotti .sc-ss-pag.su .sc-ss-voce{animation:none;opacity:1}
 
   /* ---------- L'ARRIVO SECCO (23 set 2026) ----------
      Quando Chrome ha gia' fatto vedere la pagina d'arrivo con la sua
@@ -29375,7 +29458,98 @@ function effettiValidi(e){
   if (t && t.length === 4 && t.every(n => typeof n === 'number' && n >= 0 && n <= 100)) fuori.telefono = t.slice();
   /* la card senza la linea del bordo (3 dic 2026): solo il vero false */
   if (e.linea === false) fuori.linea = false;
+  /* lo schermo che si accende (4 dic 2026): intero o niente */
+  const sch = schermoValido(e.schermo);
+  if (sch) fuori.schermo = sch;
+  /* la card senza contorno, che e' il suo disegno e basta (4 dic 2026) */
+  if (e.sagoma === true) fuori.sagoma = true;
   return fuori;
+}
+/* LO SCHERMO DELLA CARD (4 dic 2026, AndreAI): la busta del
+   server lo manda gia' giudicato (_schermo_card), e qui si rigiudica la
+   forma con la stessa misura — cinque tipi di pagina, i testi corti, le
+   icone da una lista chiusa. Una cosa fuori posto e lo schermo non c'e'. */
+const ICONE_SCHERMO = {
+  corsi: '<path d="M22 10 12 5 2 10l10 5 10-5z"/><path d="M6 12v5c3 2 9 2 12 0v-5"/>',
+  wallet: '<path d="M3 7h15a3 3 0 0 1 3 3v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M3 7l12-4v4"/><circle cx="16.5" cy="14" r="1.3" fill="#fff"/>',
+  lucchetto: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  persone: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.4"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6"/><path d="M15 14.5c3 0 6 2 6 5"/>'};
+/* quanto resta accesa ogni pagina, in secondi: il tempo di leggerla
+   (Andrea: «fai durare la card in base a quanto dura il testo») */
+const DURATA_SCHERMO = {logo: 2, tasti: 3, frase: 3, lista: 3, invito: 2.5};
+function schermoValido(x){
+  const corto = (t, n, vuoto) => typeof t === 'string' && (vuoto || t.trim() !== '') && t.length <= n;
+  const d = x && x.dove, pag = x && x.pagine;
+  if (!(Array.isArray(d) && d.length === 4 && d.every(n => typeof n === 'number' && n >= 0 && n <= 100))) return null;
+  if (!(Array.isArray(pag) && pag.length >= 1 && pag.length <= 6)) return null;
+  const ok = pag.every(p => p && (
+    (p.t === 'logo' && Number.isInteger(p.n) && p.n >= 1 && p.n <= 9 && corto(p.h, 24))
+    || (p.t === 'tasti' && Array.isArray(p.voci) && p.voci.length === 4 && p.voci.every(v =>
+          v && Object.prototype.hasOwnProperty.call(ICONE_SCHERMO, v.i) && corto(v.h, 24) && corto(v.s || '', 16, true)))
+    || (p.t === 'frase' && corto(p.p, 80) && corto(p.b || '', 30, true))
+    || (p.t === 'lista' && Array.isArray(p.voci) && p.voci.length >= 1 && p.voci.length <= 5 && p.voci.every(v => corto(v, 18)))
+    || (p.t === 'invito' && corto(p.p, 30) && corto(p.b || '', 30, true) && corto(p.tasto, 24))));
+  return ok ? {dove: d.slice(), pagine: pag} : null;
+}
+/* ...il suo markup: le pagine una sopra l'altra, spente; le accende
+   avviaSchermo. Ogni testo passa da esc(), la foto del logo e' una foto
+   della pagina (`{slug}-N.webp`, la whitelist di sempre) */
+function schermoHTML(sch, slug){
+  const icona = i => `<svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${ICONE_SCHERMO[i]}</svg>`;
+  const spunta = '<span><svg viewBox="0 0 24 24" fill="none" stroke="#F7931A" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6"/></svg></span>';
+  const pagina = p => {
+    if (p.t === 'logo') return `<div class="sc-ss-logo"><img class="sc-ss-img" src="/assets/racconti/${esc(slug)}-${p.n}.webp" alt="" decoding="async" onerror="this.remove()"><span class="sc-ss-nome">${esc(p.h)}</span></div>`;
+    if (p.t === 'tasti') return `<div class="sc-ss-tasti">${p.voci.map(v =>
+      `<span class="sc-ss-tasto">${icona(v.i)}<span>${esc(v.h)}${v.s ? `<br><i>${esc(v.s)}</i>` : ''}</span></span>`).join('')}</div>`;
+    if (p.t === 'frase') return `<div class="sc-ss-frase"><p>${esc(p.p)}${p.b ? ` <b>${esc(p.b)}</b>` : ''}</p></div>`;
+    if (p.t === 'lista') return `<div class="sc-ss-lista">${p.voci.map((v, k) =>
+      `<span class="sc-ss-voce" style="--k:${k}">${spunta}${esc(v)}</span>`).join('')}</div>`;
+    return `<div class="sc-ss-invito"><p>${esc(p.p)}${p.b ? `<br><b>${esc(p.b)}</b>` : ''}</p><i>${esc(p.tasto)}</i></div>`;
+  };
+  const d = sch.dove;
+  return `<span class="sc-ss" aria-hidden="true" style="left:${d[0]}%;top:${d[1]}%;width:${d[2]}%;height:${d[3]}%">`
+    + sch.pagine.map(p => `<span class="sc-ss-pag" data-t="${p.t}">${pagina(p)}</span>`).join('')
+    + '<span class="sc-ss-righe"></span><span class="sc-ss-lampo"></span></span>';
+}
+/* ...E IL SUO GIRO: mezzo secondo di buio, poi ogni pagina entra a
+   glitch, resta il tempo di leggerla ed esce; dopo l'ultima lo schermo
+   si spegne e si riparte. RIPARTE DA CAPO ogni volta che la card arriva
+   al centro (centroScoprire), e la fila la tiene ferma finche' il primo
+   giro non e' finito (passoScoprire guarda `_fine`). Con gli effetti
+   ridotti resta accesa la prima pagina, ferma. */
+function avviaSchermo(carta){
+  const sc = carta && carta.querySelector('.sc-ss');
+  if (!sc) return;
+  clearTimeout(sc._giro);
+  const pag = Array.from(sc.querySelectorAll('.sc-ss-pag'));
+  pag.forEach(p => p.classList.remove('su', 'entra', 'esce'));
+  sc.classList.remove('spento');
+  if (effettiRidotti()) { pag[0].classList.add('su'); sc._fine = 0; return; }
+  const lampo = () => { sc.classList.remove('lampo'); void sc.offsetWidth; sc.classList.add('lampo'); };
+  const durata = p => (DURATA_SCHERMO[p.dataset.t] || 2) * 1000;
+  sc._fine = Date.now() + 500 + pag.reduce((a, p) => a + durata(p), 0);
+  let i = -1;
+  const passo = () => {
+    if (!sc.isConnected) return;
+    if (i >= 0) pag[i].classList.remove('su', 'entra', 'esce');
+    i++;
+    if (i >= pag.length) {
+      sc.classList.remove('spento');
+      i = -1;
+      sc._giro = setTimeout(passo, 500);
+      return;
+    }
+    pag[i].classList.add('su', 'entra');
+    lampo();
+    const ultima = i === pag.length - 1, t = durata(pag[i]);
+    sc._giro = setTimeout(() => {
+      if (!sc.isConnected) return;
+      if (ultima) { sc.classList.add('spento'); lampo(); }
+      else pag[i].classList.replace('entra', 'esce') || pag[i].classList.add('esce');
+      sc._giro = setTimeout(passo, ultima ? 300 : 250);
+    }, t - (ultima ? 300 : 250));
+  };
+  sc._giro = setTimeout(passo, 500);
 }
 /* IL TELEFONO DELLA CARD (3 dic 2026, AndreAI: «il logo di bitcoin bello
    grosso e poi il logo euro bello grosso dopo il glitch», l'euro «non
@@ -29423,6 +29597,8 @@ function effettiScoprireHTML(v){
   /* il telefono c'e' sempre, come il codice: e' la foto che si muove */
   const tel = v.effetti.telefono;
   if (tel) fx += `<span class="sc-fx-telefono" aria-hidden="true" style="left:${tel[0]}%;top:${tel[1]}%;width:${tel[2]}%;height:${tel[3]}%">${TEL_BTC}${TEL_EUR}</span>`;
+  /* ...e lo schermo che si accende (4 dic 2026), sempre come lui */
+  if (v.effetti.schermo) fx += schermoHTML(v.effetti.schermo, v.slug);
   if (scoprireFxVisti.has(v.id)) return fx;
   scoprireFxVisti.add(v.id);
   /* una zona vuota (larga o alta zero) e' «niente riflesso» (3 dic 2026, Jj) */
@@ -29676,7 +29852,7 @@ function renderScoprire(){
     const entra = !eb ? '' : `<span class="sc-entra" onclick="event.stopPropagation()"
       onkeydown="event.stopPropagation()">${eb}</span>`;
     return `
-    <div class="scoprire-card${v.quadra ? ' sc-quadra' : ''}${v.accesa() ? ' attiva' : ''}" role="button"
+    <div class="scoprire-card${v.quadra ? ' sc-quadra' : ''}${v.effetti && v.effetti.sagoma === true ? ' sc-sagoma' : ''}${v.accesa() ? ' attiva' : ''}" role="button"
          tabindex="0" data-id="${v.id}" aria-label="${testo}"${premuto}
          onclick="toccaScoperta(this.dataset.id)"
          onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toccaScoperta(this.dataset.id);}">
@@ -29691,6 +29867,9 @@ function renderScoprire(){
   el('scoprireStrip').classList.toggle('sc-sola', vive.length === 1);
   aggiornaFrecce('scoprireStrip');
   armaScorriScoprire();
+  /* sul computer non c'e' una card al centro: gli schermi girano da soli */
+  if (typeof mqNetflix === 'object' && !mqNetflix.matches)
+    el('scoprireStrip').querySelectorAll('.scoprire-card').forEach(avviaSchermo);
 }
 
 /* I DUE BANNER DELLE OCCASIONI sopra la griglia (24 nov 2026): la card di
@@ -29895,6 +30074,8 @@ function centroScoprire(){
     const q = c.getBoundingClientRect(), d = Math.abs(q.left + q.width / 2 - mezzo);
     if (d < dist) { dist = d; meglio = c; }
   });
+  /* la card che ARRIVA al centro riaccende il suo schermo da capo */
+  if (meglio && !meglio.classList.contains('sc-centro')) avviaSchermo(meglio);
   carte.forEach(c => c.classList.toggle('sc-centro', c === meglio));
   sfondoScoprire(meglio);
 }
@@ -29925,6 +30106,11 @@ function passoScoprire(){
   if (!s || document.visibilityState === 'hidden' || !scoprireVisto) return;
   if (effettiRidotti() || Date.now() < scoprireFermoFino) return;
   if (el('scoprireSez') && el('scoprireSez').style.display === 'none') return;
+  /* LA CARD COLLO SCHERMO RESTA AL CENTRO finche' il suo primo giro non
+     e' finito (4 dic 2026, AndreAI: «fai durare la card in base a quanto
+     dura il testo, sennò non si legge nulla»): le altre restano a 5 s */
+  const schermo = s.querySelector('.sc-centro .sc-ss');
+  if (schermo && schermo._fine && Date.now() < schermo._fine) return;
   const max = s.scrollWidth - s.clientWidth;
   if (max <= 1) return;
   if (mqNetflix.matches) {
@@ -32314,7 +32500,9 @@ function conTestata(chi, id, apri){
     ? document.querySelector(`#scoprireStrip .scoprire-card[data-id="${CSS.escape(id)}"] img`) : null;
   const src = img ? (img.currentSrc || img.src) : '';
   if (!src) return apri();
-  negozioTestataDi = {chi, src};
+  const carta = img.closest ? img.closest('.scoprire-card') : null;
+  negozioTestataDi = {chi, src, sagoma: !!(carta && carta.classList.contains('sc-sagoma')),
+                      schermo: schermoFermo(carta)};
   negozioInVolo = true;
   try { return apri(); } finally { negozioInVolo = false; }
 }
@@ -32401,8 +32589,26 @@ function testataNegozio(chi){
   if (!t) return;
   const src = negozioTestataDi.chi === chi ? negozioTestataDi.src : '';
   t.hidden = !src;
+  t.classList.toggle('sagoma', !!src && !!negozioTestataDi.sagoma);
   t.innerHTML = src ? `<img src="${esc(src)}" alt="" decoding="async"
     onerror="this.parentNode.hidden=true">` : '';
+  if (src && negozioTestataDi.schermo) t.append(negozioTestataDi.schermo.cloneNode(true));
+}
+/* LO SCHERMO ACCESO IN TESTATA (4 dic 2026, AndreAI: «non me lo
+   mostrare spento, mostramelo acceso con dentro i quadrati»): la card
+   con lo schermo vola e atterra con lo schermo fermo sui quattro tasti,
+   senza glitch. E' una copia del markup gia' disegnato (testi gia'
+   passati da esc), con la sola pagina dei tasti; senza tasti, la prima */
+function schermoFermo(card){
+  const ss = card && card.querySelector && card.querySelector('.sc-ss');
+  if (!ss) return null;
+  const c = ss.cloneNode(true);
+  c.classList.remove('spento', 'lampo');
+  c.classList.add('fermo');
+  const pag = Array.from(c.querySelectorAll('.sc-ss-pag'));
+  const su = pag.find(p => p.dataset.t === 'tasti') || pag[0];
+  pag.forEach(p => { if (p === su) p.className = 'sc-ss-pag su'; else p.remove(); });
+  return c;
 }
 const VOLO_MS = 420, VOLO_APRI_MS = 260, VOLO_ATTESA_MS = 1500;
 function voloNegozio(card, chi, aperto, da){
@@ -32428,9 +32634,11 @@ function voloNegozio(card, chi, aperto, da){
   velo.className = 'negozio-velo';
   velo.style.bottom = (nav ? nav.getBoundingClientRect().height : 0) + 'px';
   const vola = document.createElement('div');
-  vola.className = 'negozio-volo';
+  const sagoma = card.classList.contains('sc-sagoma'), schermo = schermoFermo(card);
+  vola.className = 'negozio-volo' + (sagoma ? ' sagoma' : '');
   vola.style.cssText = `left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px`;
   vola.innerHTML = `<img src="${esc(src)}" alt="">`;
+  if (schermo) vola.append(schermo.cloneNode(true));
   document.body.append(velo, vola);
   card.style.visibility = 'hidden';
   const curva = 'cubic-bezier(.2,.8,.2,1)';
@@ -32441,7 +32649,7 @@ function voloNegozio(card, chi, aperto, da){
     {duration: VOLO_MS, easing: curva, fill: 'forwards'});
   setTimeout(() => {
     /* il negozio si apre sotto la copia, che finisce la sua corsa */
-    negozioTestataDi = {chi, src};
+    negozioTestataDi = {chi, src, sagoma, schermo};
     negozioInVolo = true;
     let disegno;
     try { disegno = apriNegozio(chi, aperto, undefined, da); } finally { negozioInVolo = false; }
@@ -32841,6 +33049,15 @@ function raccontoNegozio(v){
          video di YouTube, giudicato dalla forma (linkVideoRacconto) —
          un indirizzo qualsiasi del catalogo non diventa un link. La
          scritta sotto viene dal catalogo, come ogni testo della pagina. */
+      /* LA FOTO CHE APRE IL SITO DEL PARTNER (4 dic 2026: «i
+         bottoni al sito e al gruppo Telegram»): un campo suo, `sito`, e
+         un giudice suo (linkSitoRacconto), cosi' quello dei video e di
+         Telegram resta stretto com'era */
+      const sito = !x.link && linkSitoRacconto(x.sito);
+      if (sito) return `<a class="rac-video" href="${sito}" target="_blank" ` +
+             `rel="noopener noreferrer" onclick="return apriSitoRacconto(this.href)">${guscio}` +
+             (x.link_testo ? `<span class="rac-video-eti${x.bottone === true ? ' rac-bottone rac-bottone-sito' : ''}">${esc(x.link_testo)}</span>` : '') +
+             `</a>`;
       const video = linkVideoRacconto(x.link);
       if (!video) return guscio;
       /* la foto col bottone (`bottone: true`) conta il tocco come il
@@ -32919,8 +33136,33 @@ function raccontoNegozio(v){
    foto (linkVideoRacconto) e la scritta e' quella del catalogo: niente
    link o niente scritta, niente bottone. */
 function entraInAlto(r){
-  const x = ((r && r.blocchi) || []).find(b => b && b.t === 'foto' && b.bottone === true);
-  return x ? bottoneEntra(x.link, x.link_testo, r.slug, x.colore) : '';
+  const bl = ((r && r.blocchi) || []).filter(b => b && b.t === 'foto' && b.bottone === true);
+  /* il bottone del gruppo per primo, e sotto quello del sito se la
+     pagina ce l'ha (4 dic 2026) */
+  const x = bl.find(b => !b.sito), y = bl.find(b => b.sito && !b.link);
+  return (x ? bottoneEntra(x.link, x.link_testo, r.slug, x.colore) : '')
+    + (y ? bottoneSito(y.sito, y.link_testo) : '');
+}
+/* IL SITO DI UN PARTNER (4 dic 2026): solo la PRIMA PAGINA di
+   un dominio con www, in https e con la barra in fondo — niente
+   percorso, niente parametri, niente porte. L'indirizzo lo scrive il
+   catalogo, ma passa lo stesso da qui: finisce in un href. */
+function linkSitoRacconto(u){
+  const m = /^https:\/\/www\.[a-z0-9]([a-z0-9-]{0,40}[a-z0-9])?\.[a-z]{2,6}\/$/.exec(String(u || ''));
+  return m ? m[0] : '';
+}
+function bottoneSito(link0, testo){
+  const link = linkSitoRacconto(link0);
+  if (!link || !testo || typeof testo !== 'string') return '';
+  return `<a class="btn rac-entra rac-entra-sito" href="${link}" target="_blank" ` +
+         `rel="noopener noreferrer" onclick="return apriSitoRacconto(this.href)">${esc(testo)}</a>`;
+}
+/* dentro Telegram il sito si apre col suo openLink, fuori l'<a> fa da se' */
+function apriSitoRacconto(url){
+  const giusto = linkSitoRacconto(url);
+  if (!giusto) return false;
+  if (tg?.initData && tg.openLink) { try { tg.openLink(giusto); return false; } catch(e){} }
+  return true;
 }
 /* lo stesso bottone, dal link e dalla scritta: lo usano la pagina
    (entraInAlto) e la scheda degli annunci del negozio (entraScheda).

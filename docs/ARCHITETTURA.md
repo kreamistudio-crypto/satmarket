@@ -2868,6 +2868,23 @@
   il codice; con gli effetti ridotti resta fermo sul ₿. Il ₿ e' una B
   con le stanghette e non il carattere U+20BF, che non tutti i telefoni
   hanno. Per Jj oggi esce SOLO il telefono.
+  Dal 4 dic 2026 (Bitvero, il SeedSigner) `"schermo": {"dove": [x, y,
+  l, a], "pagine": [...]}` accende lo schermo del disegno e ci fa passare
+  fino a sei pagine di cinque forme chiuse (`logo` con la foto N della
+  pagina, `tasti` con quattro icone da `ICONE_SCHERMO`, `frase`, `lista`,
+  `invito`), ognuna coi suoi testi corti: giudice `_schermo_card` sul
+  server e `schermoValido` nel client, intero o niente; i testi passano
+  da esc(). Il giro (`avviaSchermo`, durate in `DURATA_SCHERMO`, 14 s)
+  riparte da capo quando la card arriva al centro, e `passoScoprire` non
+  la sposta finche' il primo giro non e' finito (`_fine`). `"sagoma":
+  True` vuol dire che la card E' il disegno, col fondo trasparente:
+  niente fondo, angoli tondi e ombra squadrata (`.sc-sagoma`), e in volo
+  e in testata del negozio lo stesso (`.sagoma`), con l'ombra che segue
+  il disegno; in testata lo schermo resta acceso, fermo sui tasti
+  (`schermoFermo`). Nella pagina, una foto con `"sito":
+  "https://www.x.tld/"` (solo la prima pagina di un dominio,
+  `linkSitoRacconto`) fa il bottone del sito, scuro: «Entra» resta il
+  primo bottone Telegram (`entra_della_pagina`, `entra_del_negozio`).
   IL COLORE DEL BOTTONE «ENTRA» (3 dic 2026): la foto col `bottone:
   True` puo' dire `"colore": "blu"`; il client lo passa a
   `bottoneEntra` (pagina in alto e sotto la foto, scheda dell'annuncio,
