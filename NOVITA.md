@@ -1251,6 +1251,7 @@ pubblico: no
 frase: In Ordini → «💬 Messaggi» ora vedi solo le chat dove qualcuno ha scritto davvero, e ognuna ha la sua ✕ per cancellarla: sparisce per te e per l'altra persona, messaggi compresi.
 dove: Ordini → «💬 Messaggi» → la ✕ su una chat.
 leva: CONTATTA_ATTIVO
+pubblico: sì
 
 ## 2026-12-04 · p2p-dettaglio-cassetti
 frase: Il dettaglio di un ordine P2P è più ordinato: in cima la cifra grande con le pillole del premio, del tempo e della cauzione, e sotto tre cassetti da aprire, «Il conto», «Le regole» e «Come funziona».

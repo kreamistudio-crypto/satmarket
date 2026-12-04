@@ -3418,6 +3418,7 @@ pubblico: no
 frase: In Ordini → «💬 Messaggi» ora vedi solo le chat dove qualcuno ha scritto davvero, e ognuna ha la sua ✕ per cancellarla: sparisce per te e per l'altra persona, messaggi compresi.
 dove: Ordini → «💬 Messaggi» → la ✕ su una chat.
 leva: CONTATTA_ATTIVO
+pubblico: sì
 
 <!-- pezzo novita-203 | novita -->
 ## Novità · 2026-12-04 · p2p-dettaglio-cassetti
