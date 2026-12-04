@@ -16982,8 +16982,10 @@ async def _mhold_avvisa_tenuta(ordine_id: int, entro: int) -> None:
         if not o:
             return
         giorno, ora = _quando_link(entro)
+        # di quale ordine parla lo dice il titolo in testa
+        # (`notifica_ordine`), non piu' il numero
         await notifica_ordine(o["compratore_id"], ordine_id,
-                       f"⏳ <b>Ordine #{int(ordine_id)}: pagamento in "
+                       f"⏳ <b>Pagamento in "
                        f"sospeso.</b> Il wallet può mostrarlo «in attesa» "
                        f"fino al {giorno} alle {ora}: se l'ordine si annulla "
                        f"prima, i sats tornano da soli, senza commissioni. "
@@ -43126,7 +43128,7 @@ async def _chiedi_fattura_nuova(ordine_id: int, esame: dict, a_verbale) -> dict:
     a_verbale("chiesta la fattura nuova a chi vende")
     await notifica_ordine(
         o["venditore_id"], ordine_id,
-        f"💸 <b>Ordine #{ordine_id}: ci serve una fattura nuova.</b> Il "
+        f"💸 <b>Ci serve una fattura nuova.</b> Il "
         f"pagamento dei tuoi <b>{_fmt_sats(esame['sats'])} sats</b> è "
         f"rimasto bloccato per un guasto <b>nostro</b>, non tuo, e te li "
         f"mandiamo da un'altra strada. Apri l'ordine nella Mini App e "
@@ -113352,17 +113354,20 @@ async def _avvisi_gesto_feedback(f, user, voto_dopo, commento_dopo):
     cancellato. Su uno scambio P2P il numero non si dice (la firma
     negativa non dice niente a nessuno, e l'id dello scambio non esce:
     la regola di `recensione_p2p`)."""
-    dove = ("uno scambio di sats" if f["scambio"]
-            else f"l'affare #{f['ordine_id']}")
+    # (4 dic 2026, cantiere avvisi-dicono-quale-ordine) sul mercatino
+    # l'affare lo dice il titolo in testa (`notifica_ordine`), non piu'
+    # «l'affare #N», un numero che nessuno ricorda; lo scambio resta com'era
+    per_dove = " per uno scambio di sats" if f["scambio"] else ""
+    oid = 0 if f["scambio"] else f["ordine_id"]
     prima = "★" * int(f["voto"])
     if voto_dopo is None:
-        await notifica(f["per_tg_id"],
-                       f"🗑 Il feedback che avevi ricevuto per {dove} "
+        await notifica_ordine(f["per_tg_id"], oid,
+                       f"🗑 Il feedback che avevi ricevuto{per_dove} "
                        f"({prima}) è stato cancellato da chi l'aveva "
                        "lasciato.")
     else:
-        await notifica(f["per_tg_id"],
-                       f"✏️ <b>Il feedback per {dove} è stato modificato:</b>"
+        await notifica_ordine(f["per_tg_id"], oid,
+                       f"✏️ <b>Il feedback{per_dove} è stato modificato:</b>"
                        f" {prima} → {'★' * int(voto_dopo)} ({voto_dopo}/5)"
                        # il testo di un utente verso un altro: scappato,
                        # come nella sorella del primo feedback
@@ -113713,9 +113718,9 @@ async def lascia_feedback(ordine_id: int, req: Request,
     # entita' da soli (`spoglia_html`), quindi il testo resta quello
     # scritto. Stessa cosa per la recensione P2P, i titoli e i nomi
     # negli avvisi ad altri e ai moderatori.
-    await notifica(per,
-                   f"⭐ <b>Hai ricevuto un feedback:</b> {stelle} ({voto}/5) "
-                   f"per l'affare #{ordine_id}."
+    # l'affare lo dice il titolo in testa, non piu' «l'affare #N»
+    await notifica_ordine(per, ordine_id,
+                   f"⭐ <b>Hai ricevuto un feedback:</b> {stelle} ({voto}/5)."
                    + (f"\n«{html.escape(commento)}»" if commento else ""))
     # Un feedback puo' premiare entrambi: chi lo lascia (buon vicino)
     # e chi lo riceve (stimato)
@@ -113823,12 +113828,13 @@ async def rimuovi_feedback_admin(feedback_id: int,
     # DUE PROVENIENZE, DUE FRASI (set 2026): su una recensione di
     # scambio il numero dell'affare non esiste — `ordine_id` e' la
     # firma dello scambio, un negativo che non dice niente a nessuno.
-    await notifica(f["da_tg_id"],
+    # (4 dic 2026) l'affare del mercatino lo dice il titolo in testa
+    await notifica_ordine(f["da_tg_id"], 0 if f["scambio"] else f["ordine_id"],
                    ("🧹 Un moderatore ha rimosso la tua recensione su uno "
                     "scambio di sats perché non rispettava le regole del "
                     "mercatino." if f["scambio"] else
                     "🧹 Un moderatore ha rimosso il tuo feedback "
-                    f"sull'affare #{f['ordine_id']} perché non rispettava "
+                    "perché non rispettava "
                     "le regole del mercatino."))
     return {"ok": True}
 

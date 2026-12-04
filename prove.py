@@ -186848,7 +186848,10 @@ def prove_feedback_modificabile():
     prova("l'id dello scambio non esce dagli avvisi: sugli scambi si dice "
           "«uno scambio di sats» / «Scambio P2P»", [False, True, True],
           ["{f['scambio']}" in av or '{f["scambio"]}' in av,
-           '("uno scambio di sats" if f["scambio"]' in av,
+           # (4 dic 2026) e l'ordine del mercatino lo dice il titolo in
+           # testa: sullo scambio `notifica_ordine` riceve 0, cioe' niente
+           '" per uno scambio di sats" if f["scambio"]' in av
+           and 'oid = 0 if f["scambio"] else f["ordine_id"]' in av,
            '("Scambio P2P" if f["scambio"]' in av])
     prova("...e il cartello va in «moderazione»", True,
           'argomento="moderazione"' in av and "_voto_basso_toccato(" in av)
@@ -236114,6 +236117,26 @@ def prove_avvisi_dicono_ordine():
           [], sorted(set(nude)))
     prova("...e l'avviso della spedizione, quello che Andrea non capiva, ci passa",
           True, 'notifica_ordine(o["compratore_id"], ordine_id,' in pezzo("segna_spedito"))
+    # (4 dic 2026, giro dopo) il numero non si dice piu' accanto al titolo:
+    # «Ordine #N» negli avvisi d'ordine e «l'affare #N» nei feedback
+    con_numero = []
+    for m in _re.finditer(r"notifica_ordine\(", src):
+        # la chiamata intera e basta: le parentesi si contano (le frasi
+        # dentro hanno solo coppie chiuse, «(escrow)»)
+        i, aperte = m.end(), 1
+        while aperte and i < len(src):
+            aperte += {"(": 1, ")": -1}.get(src[i], 0)
+            i += 1
+        fetta = src[m.start():i]
+        if "Ordine #{" in fetta or "affare #{" in fetta:
+            con_numero.append(src.count("\n", 0, m.start()) + 1)
+    prova("nessun avviso d'ordine dice anche «Ordine #N» o «l'affare #N»",
+          [], con_numero)
+    prova("...e i feedback del mercatino passano dal titolo in testa", [True] * 3,
+          ["notifica_ordine(" in codice(pezzo(n))
+           and "l'affare #" not in codice(pezzo(n))
+           for n in ("_avvisi_gesto_feedback", "lascia_feedback",
+                     "rimuovi_feedback_admin")])
     prova("le funzioni fuori dal censimento esistono ancora (niente nomi morti)",
           [], sorted(n for n in fuori if f"def {n}(" not in src))
 
