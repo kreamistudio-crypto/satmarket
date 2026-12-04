@@ -135637,6 +135637,10 @@ def prove_vantaggi_livelli():
     amb = {"LIVELLI": _livelli_dal_sorgente()}
     i = _SORGENTE.index("COORTI = [")
     exec(_SORGENTE[i:_SORGENTE.index("]\n", i) + 1], amb)
+    # TITOLI legge le coorti che non si indossano (4 dic 2026): la riga
+    # del server entra nel banco cosi' com'e', senza riscriverla qui
+    i = _SORGENTE.index("COORTI_SENZA_TITOLO = (")
+    exec(_SORGENTE[i:_SORGENTE.index("\n", i)], amb)
     i = _SORGENTE.index("TITOLI = (")
     exec(_SORGENTE[i:_SORGENTE.index("\n\n\nNOMI_TITOLI", i)], amb)
     exec(pezzo("_gradino_livello"), amb)
