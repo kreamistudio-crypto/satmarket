@@ -217,7 +217,10 @@ def dispositivo_chat(mini):
                            "function chiaveScambioDaServerP2P(mz, id, s){",
                            "function adottaScambiServerP2P(locali){",
                            "function testoContropartePerMotivoP2P(motivo){")]
-        + [js("function p2pRitirato(o){", "\n}") + "\n", blocco])
+        # (4 dic 2026) la riga rossa «sats non ancora bloccati» della chat
+        # chiede `garanziaBloccataP2P`, che vive fuori dal blocco della chat
+        + [js("function p2pRitirato(o){", "\n}") + "\n",
+           js("function garanziaBloccataP2P(o){", "\n}") + "\n", blocco])
     return r"""
 const fs = require('fs'), vm = require('vm');
 const [BUNDLE, STATO, MODO, BASE, BISCOTTO, CONTO, NOME] = process.argv.slice(2, 9);

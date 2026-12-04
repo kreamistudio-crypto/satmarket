@@ -98351,3 +98351,4 @@ SCARTATE. Riscrivere il codice in `inviti_codici` e basta (i link già girati mo
 PROVE. `prove_inviti` (forme sì/no, banco node di `codiceInvitoInForma` e di `p2p_inv_`, scelta, doppione, codice vecchio che porta ancora alla stessa persona) e la sentinella in `prove_influencer_referral`: 204/0; `collaudo_inviti` verde. Controprove: senza il «mai 6» K7M4QO passa e la prova è rossa; senza `inviti_vecchi` nel lookup il codice vecchio non collega più, rossa.
 
 DA FARE. Dopo la promozione Andrea manda al bot `/influencer @satosats21 0.5 BITVERO`; il link nuovo sarà `?startapp=p2p_inv_BITVERO`. Il vecchio XNSF54 continua a funzionare.
+E `collaudo_chat_scambio` (sezione 16, «al battito dopo»): il telefono finto non montava `garanziaBloccataP2P`, che la riga rossa «sats non ancora bloccati» della chat (cantiere prova-tor) chiede per chi compra: il riquadro non nasceva. Ora la monta vera. Rosso prima (127/1), verde dopo (128/0); su main era 128/0.
