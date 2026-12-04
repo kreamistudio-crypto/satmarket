@@ -2247,7 +2247,6 @@
   .sc-ss-pag.su{opacity:1}
   .sc-ss-pag.entra{animation:scSsEntra .5s linear both}
   .sc-ss-pag.esce{animation:scSsEsce .25s linear both}
-  .sc-ss.spento .sc-ss-pag.su{animation:scSsSpegne .3s ease-in both}
   @keyframes scSsEntra{
     0%{transform:translateX(-6%);filter:hue-rotate(90deg) saturate(3);clip-path:inset(10% 0 55% 0)}
     24%{opacity:.4;transform:translateX(8%);filter:none;clip-path:inset(40% 0 20% 0)}
@@ -2258,8 +2257,6 @@
     0%{transform:translateX(5%);filter:hue-rotate(140deg);clip-path:inset(30% 0 35% 0)}
     60%{transform:translateX(-4%);filter:none;clip-path:inset(0 0 60% 0)}
     100%{opacity:0;transform:none;clip-path:inset(0)}}
-  @keyframes scSsSpegne{0%{filter:none;transform:none}50%{filter:brightness(.4);transform:scaleY(.04)}
-    100%{opacity:0;transform:scaleY(.02)}}
   .sc-ss-righe{position:absolute;inset:0;opacity:.18;
     background:repeating-linear-gradient(0deg,rgba(255,255,255,.12) 0 1px,transparent 1px 3px)}
   .sc-ss-lampo{position:absolute;inset:0;background:#fff;opacity:0;mix-blend-mode:screen}
@@ -29508,13 +29505,14 @@ function schermoHTML(sch, slug){
   };
   const d = sch.dove;
   return `<span class="sc-ss" aria-hidden="true" style="left:${d[0]}%;top:${d[1]}%;width:${d[2]}%;height:${d[3]}%">`
-    + sch.pagine.map(p => `<span class="sc-ss-pag" data-t="${p.t}">${pagina(p)}</span>`).join('')
+    + sch.pagine.map((p, k) => `<span class="sc-ss-pag${k ? '' : ' su'}" data-t="${p.t}">${pagina(p)}</span>`).join('')
     + '<span class="sc-ss-righe"></span><span class="sc-ss-lampo"></span></span>';
 }
-/* ...E IL SUO GIRO: mezzo secondo di buio, poi ogni pagina entra a
-   glitch, resta il tempo di leggerla ed esce; dopo l'ultima lo schermo
-   si spegne e si riparte. RIPARTE DA CAPO ogni volta che la card arriva
-   al centro (centroScoprire), e la fila la tiene ferma finche' il primo
+/* ...E IL SUO GIRO: lo schermo nasce gia' acceso sulla prima pagina
+   (AndreAI, 4 dic 2026: «non parte dal nero, ma parte dal logo»), poi
+   ogni pagina entra a glitch, resta il tempo di leggerla ed esce; dopo
+   l'ultima torna la prima, sempre a glitch e mai dal nero. RIPARTE DA
+   CAPO ogni volta che la card arriva al centro (centroScoprire), e la fila la tiene ferma finche' il primo
    giro non e' finito (passoScoprire guarda `_fine`). Con gli effetti
    ridotti resta accesa la prima pagina, ferma. */
 function avviaSchermo(carta){
@@ -29523,33 +29521,23 @@ function avviaSchermo(carta){
   clearTimeout(sc._giro);
   const pag = Array.from(sc.querySelectorAll('.sc-ss-pag'));
   pag.forEach(p => p.classList.remove('su', 'entra', 'esce'));
-  sc.classList.remove('spento');
-  if (effettiRidotti()) { pag[0].classList.add('su'); sc._fine = 0; return; }
+  pag[0].classList.add('su');
+  if (effettiRidotti()) { sc._fine = 0; return; }
   const lampo = () => { sc.classList.remove('lampo'); void sc.offsetWidth; sc.classList.add('lampo'); };
   const durata = p => (DURATA_SCHERMO[p.dataset.t] || 2) * 1000;
-  sc._fine = Date.now() + 500 + pag.reduce((a, p) => a + durata(p), 0);
-  let i = -1;
-  const passo = () => {
+  sc._fine = Date.now() + pag.reduce((a, p) => a + durata(p), 0);
+  const mostra = (i, entra) => {
     if (!sc.isConnected) return;
-    if (i >= 0) pag[i].classList.remove('su', 'entra', 'esce');
-    i++;
-    if (i >= pag.length) {
-      sc.classList.remove('spento');
-      i = -1;
-      sc._giro = setTimeout(passo, 500);
-      return;
-    }
-    pag[i].classList.add('su', 'entra');
-    lampo();
-    const ultima = i === pag.length - 1, t = durata(pag[i]);
+    pag.forEach(p => p.classList.remove('su', 'entra', 'esce'));
+    pag[i].classList.add('su');
+    if (entra) { pag[i].classList.add('entra'); lampo(); }
     sc._giro = setTimeout(() => {
       if (!sc.isConnected) return;
-      if (ultima) { sc.classList.add('spento'); lampo(); }
-      else pag[i].classList.replace('entra', 'esce') || pag[i].classList.add('esce');
-      sc._giro = setTimeout(passo, ultima ? 300 : 250);
-    }, t - (ultima ? 300 : 250));
+      pag[i].classList.replace('entra', 'esce') || pag[i].classList.add('esce');
+      sc._giro = setTimeout(() => mostra((i + 1) % pag.length, true), 250);
+    }, durata(pag[i]) - 250);
   };
-  sc._giro = setTimeout(passo, 500);
+  mostra(0, false);
 }
 /* IL TELEFONO DELLA CARD (3 dic 2026, AndreAI: «il logo di bitcoin bello
    grosso e poi il logo euro bello grosso dopo il glitch», l'euro «non
@@ -32612,7 +32600,7 @@ function schermoFermo(card){
   const ss = card && card.querySelector && card.querySelector('.sc-ss');
   if (!ss) return null;
   const c = ss.cloneNode(true);
-  c.classList.remove('spento', 'lampo');
+  c.classList.remove('lampo');
   c.classList.add('fermo');
   const pag = Array.from(c.querySelectorAll('.sc-ss-pag'));
   const su = pag.find(p => p.dataset.t === 'tasti') || pag[0];

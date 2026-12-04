@@ -58090,7 +58090,8 @@ const buono = {dove: [34.7, 17.6, 32.5, 68.1], pagine: [
   {t: 'invito', p: 'Vieni', b: 'qui', tasto: 'Tocca'}]};
 const h = schermoHTML(schermoValido(buono), 'xx');
 console.log(JSON.stringify({
-  pagine: (h.match(/class="sc-ss-pag"/g) || []).length,
+  pagine: (h.match(/class="sc-ss-pag[ "]/g) || []).length,
+  primaAccesa: (h.match(/class="sc-ss-pag su"/g) || []).length,
   esc: !h.includes('<b>x') && !h.includes('<i>frase') && h.includes('&lt;b&gt;x'),
   logo: h.includes('src="/assets/racconti/xx-5.webp"'),
   dove: h.includes('style="left:34.7%;top:17.6%;width:32.5%;height:68.1%"'),
@@ -58105,7 +58106,7 @@ console.log(JSON.stringify({
         _ssr = _sso.stderr[-300:]
     prova("il client: lo schermo intero in cinque pagine, testi passati da "
           "esc(), il logo dalla foto della pagina; una cosa storta e niente",
-          {"pagine": 5, "esc": True, "logo": True, "dove": True,
+          {"pagine": 5, "primaAccesa": 1, "esc": True, "logo": True, "dove": True,
            "rotti": [None, None, None, None]}, _ssr)
     prova("...e con gli effetti ridotti il telefono resta fermo sul ₿ "
           "(l'€ sparisce: i due disegni starebbero uno sopra l'altro)", True,
