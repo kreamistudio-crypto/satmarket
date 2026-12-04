@@ -143821,8 +143821,11 @@ def prove_effetti_ridotti():
     # (9 ott 2026, cantiere prendi-metodo: il terzo e' `.p2p-scegli`,
     # l'anello arancio della sezione dei metodi nel dettaglio P2P,
     # gemello di `.p2p-manca` e gemellato nella classe come lui)
-    prova("i ripieghi fermi dei blocchi reduced-motion sono tre",
-          [".btn.orange.in-evidenza", ".p2p-manca", ".p2p-scegli"], sorted(ripieghi))
+    # (4 dic 2026, cantiere tasto-sbaratto: il quarto e' la stellina del
+    # tasto nero «$₿aratto», ferma e piu' tenue)
+    prova("i ripieghi fermi dei blocchi reduced-motion sono quattro",
+          [".btn-sbaratto .stella", ".btn.orange.in-evidenza", ".p2p-manca",
+           ".p2p-scegli"], sorted(ripieghi))
     prova("...e la classe li gemella tutti, con le stesse dichiarazioni",
           [], [s for s, d in ripieghi.items()
                if "html.fx-ridotti %s{%s}" % (s, d) not in blocco])
