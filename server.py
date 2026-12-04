@@ -126692,7 +126692,28 @@ def _onchain_ordine_per(con, o, tg_id: int) -> dict:
         # (16 nov 2026, cantiere payjoin) la porta del PayJoin, solo a chi
         # paga e solo finche' serve: '' = il link di ieri, senza `pj=`
         "payjoin": _payjoin_link(con, o) if da_compratore else "",
+        # (4 dic 2026, la pagina in euro on-chain come la bozza A) la riga
+        # dell'oggetto: la prima foto dell'annuncio e il nome di chi vende
+        **_onchain_ordine_vetrina(con, o),
     }
+
+
+def _onchain_ordine_vetrina(con, o) -> dict:
+    """La prima foto dell'annuncio e il nome di chi vende l'oggetto, per la
+    riga dell'oggetto della pagina in euro (bozza A: «da Alan · paghi 12 €
+    con $₿aratto»). Annuncio tolto o nome mancante: stringhe vuote, mai
+    «utente N»."""
+    foto0 = ""
+    a = con.execute("SELECT foto FROM annunci WHERE id=?",
+                    (int(o["annuncio_id"] or 0),)).fetchone()
+    if a:
+        try:
+            foto0 = (json.loads(a["foto"] or "[]") or [""])[0] or ""
+        except (ValueError, TypeError):
+            foto0 = ""
+    u = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
+                    (int(o["venditore_id"] or 0),)).fetchone()
+    return {"foto0": str(foto0), "venditore_nome": (u["nome"] if u and u["nome"] else "") or ""}
 
 
 async def onchain_controlla(oid: int) -> str:

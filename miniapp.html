@@ -90888,13 +90888,22 @@ function viaEuroPagatoOc(o){
   const r = id ? viaEuroOcDiOrdine(id) : null;
   return r && r.stato === 'rilasciato' ? viaEuroOcComeLn(r) : null;
 }
+/* PURA: l'ordine on-chain del mercatino (`/api/onchain/ordini`) con le
+   parti che la pagina A legge da un ordine di sempre: la foto, chi vende,
+   la consegna scelta. Senza ordine, un ordine vuoto (📦, «Il venditore») */
+function viaEuroOcComeOrdine(oc){
+  const d = (oc && oc.dettagli) || {};
+  return {foto0: (oc && oc.foto0) || '', listing: {emoji: '📦', title: (oc && oc.titolo) || ''},
+          voltoVenditore: {nome: (oc && oc.venditore_nome) || ''},
+          consegnaScelta: String(d.consegna || '')};
+}
 function cardEuroOnchain(o, r, passo){
   const p = viaEuroOcComeLn(r);
   const badge = passo === 'paga' ? '<span class="badge dapagare">Da pagare</span>'
     : '<span class="badge attesa">' + (passo === 'controllo' ? 'In controllo' : 'In preparazione') + '</span>';
   return `<div class="order" onclick="viaEuroSegui('oc${Number(r.id)}')">
       <div class="ord-card">
-        <span class="order-ic ord-foto">💶</span>
+        ${fotoOrdine(viaEuroOcComeOrdine(o))}
         <div class="order-main">
           <b class="ord-titolo">${esc(o.titolo)}</b>
           <div class="ord-verbo">Paghi ${esc(String(p.euro))} € con ${viaEuroLogo()}</div>
@@ -90908,20 +90917,20 @@ function cardEuroOnchain(o, r, passo){
    pagina A. PURA sul pezzo: (scambio on-chain) -> html */
 function viaEuroFoglioOcHTML(r){
   const p = viaEuroOcComeLn(r);
-  /* chi vende l'oggetto e come consegna qui non si sanno: il terzo passo
-     resta senza la riga piccola */
-  const vista = viaEuroPaginaOrdine({consegnaScelta: ''}, p);
-  vista.steps[2].d = '';
+  /* l'ordine on-chain del mercatino che lo scambio salda, vestito da ordine
+     di sempre: la foto, chi vende l'oggetto, la consegna scelta (bozza A) */
+  const ocOrd = (typeof ordiniOnchainDaPagare !== 'undefined' && Array.isArray(ordiniOnchainDaPagare)
+    && r && r.via_euro) ? ordiniOnchainDaPagare.find(x => Number(x.id) === Number(r.via_euro.ordine)) : null;
+  const ordine = viaEuroOcComeOrdine(ocOrd);
+  const vista = viaEuroPaginaOrdine(ordine, p);
   const passi = vista.steps.map((st, i) => {
     const c = vista.progress < 0 ? 'dopo' : i < vista.progress ? 'fatto' : i === vista.progress ? 'ora' : 'dopo';
     return '<li class="' + c + '"><span class="n">' + (c === 'fatto' ? '✓' : (i + 1)) + '</span><div><b>'
       + st.t + '</b>' + (st.d ? '<small>' + st.d + '</small>' : '') + '</div></li>';
   }).join('');
-  /* la riga dell'oggetto, come la pagina A: il titolo dall'ordine on-chain
-     del mercatino che lo scambio salda */
-  const ocOrd = (typeof ordiniOnchainDaPagare !== 'undefined' && Array.isArray(ordiniOnchainDaPagare)
-    && r && r.via_euro) ? ordiniOnchainDaPagare.find(x => Number(x.id) === Number(r.via_euro.ordine)) : null;
-  const ogg = ocOrd && ocOrd.titolo ? '<div class="pe-ogg"><div><b>' + esc(ocOrd.titolo) + '</b><small>paghi '
+  const chi = ordine.voltoVenditore.nome ? String(ordine.voltoVenditore.nome).split(' ')[0] : '';
+  const ogg = ocOrd && ocOrd.titolo ? '<div class="pe-ogg">' + fotoOrdine(ordine) + '<div><b>' + esc(ocOrd.titolo)
+    + '</b><small>' + (chi ? 'da ' + esc(chi) + ' · ' : '') + 'paghi '
     + esc(String(p.euro)) + ' € con ' + viaEuroLogo() + '</small></div></div>' : '';
   return '<div class="pe">' + ogg + '<ol class="pe-passi">' + passi + '</ol>' + viaEuroPassoOrdine(p).html + '</div>';
 }

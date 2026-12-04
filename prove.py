@@ -224716,22 +224716,25 @@ console.log(JSON.stringify(r));
                + _riga_js(mini, "const P2P_FINALI = ")
                + "function viaEuroDi(o, t){ return t; }\n"
                + "function viaEuroDatiOrdine(p){ return '[dati:' + ((p.campiLoro.euro || {}).testo || '') + ']'; }\n"
+               + "function fotoOrdine(o){ return '<i>[foto:' + o.foto0 + ':' + o.listing.emoji + ']</i>'; }\n"
                + "".join(_fn_js(mini, f) + "\n" for f in (
                    "function viaEuroLogo(){", "function recapitoEuroArrivatoP2P(o){",
                    "function viaEuroPasso(o){", "function viaEuroPassoOc(o){",
                    "function cifraEuroDetta(x){", "function quandoDettoEuro(ts, adesso){",
                    "function viaEuroPaginaOrdine(o, p){", "function viaEuroPassoOrdine(p){",
                    "function viaEuroOcComeLn(r){", "function viaEuroOcDiOrdine(ocId){",
-                   "function viaEuroPagatoOc(o){", "function cardEuroOnchain(o, r, passo){",
+                   "function viaEuroPagatoOc(o){", "function viaEuroOcComeOrdine(oc){",
+                   "function cardEuroOnchain(o, r, passo){",
                    "function viaEuroFoglioOcHTML(r){"))
                + r"""
 const S = (id, ord, stato, extra) => Object.assign({id, stato, euro: 42, fiat: 'EUR', metodi: ['SEPA Instant'],
   metodo: 'SEPA Instant', altro: 'Sam', via_euro: {ordine: ord, stato: 'attesa', importo_sats: 40910, annuncio: 5}}, extra || {});
 let p2pOnchainMiei = [S(11, 7, 'rilasciato'), S(12, 7, 'depositato', {recapito: 'Samuele Rossi\nIT60X054'}),
   S(13, 8, 'annullato'), S(14, 9, 'rilasciato')];
-let ordiniOnchainDaPagare = [{id: 7, titolo: 'Felpa', creato: 1764842700, importo_sats: 40910}];
+let ordiniOnchainDaPagare = [{id: 7, titolo: 'Felpa', creato: 1764842700, importo_sats: 40910,
+  foto0: 'a1.jpg', venditore_nome: 'Alan Bimbati', dettagli: {consegna: 'digitale'}}];
 const veste = r => { const p = viaEuroOcComeLn(r); return [p.id, p.oc, p.stato, viaEuroPasso(p)]; };
-const card = passo => cardEuroOnchain({id: 7, titolo: 'Felpa', creato: 1764842700}, p2pOnchainMiei[1], passo);
+const card = passo => cardEuroOnchain(ordiniOnchainDaPagare[0], p2pOnchainMiei[1], passo);
 const foglio = st => viaEuroFoglioOcHTML(S(12, 7, st, st === 'preso' ? {} : {recapito: 'Samuele Rossi\nIT60X054'}));
 console.log(JSON.stringify({
   vesti: [S(1, 7, 'preso'), S(2, 7, 'depositato'), S(3, 7, 'depositato', {recapito: 'x'}),
@@ -224741,7 +224744,8 @@ console.log(JSON.stringify({
   pagato: [viaEuroPagatoOc({onchain: {id: 9}}) && viaEuroPagatoOc({onchain: {id: 9}}).euro,
            viaEuroPagatoOc({onchain: {id: 7}}), viaEuroPagatoOc({}), viaEuroPagatoOc({onchain: {id: 8}})],
   card: [card('paga'), card('controllo'), card('attesa')],
-  foglio: {paga: foglio('depositato'), attesa: foglio('preso'), controllo: foglio('euro_inviati')}
+  foglio: {paga: foglio('depositato'), attesa: foglio('preso'), controllo: foglio('euro_inviati')},
+  vuoto: viaEuroOcComeOrdine(null)
 }));
 """)
     rOc = _node_banco(bancoOc)
@@ -224771,12 +224775,18 @@ console.log(JSON.stringify({
         prova("il foglio on-chain: la riga dell'oggetto, i passi coi numeri, i "
               "dati del bonifico di chi vende e il tasto del gesto on-chain",
               [True, True, True, True, False],
-              ["<b>Felpa</b><small>paghi 42 € con " in fo["paga"],
+              ["<i>[foto:a1.jpg:📦]</i><div><b>Felpa</b><small>da Alan · paghi 42 € con " in fo["paga"],
                '<li class="fatto"><span class="n">✓</span><div><b>Pagamento pronto</b>' in fo["paga"]
                and '<li class="ora"><span class="n">2</span><div><b>Mandi 42 € con bonifico istantaneo</b>' in fo["paga"],
                "[dati:Samuele Rossi\nIT60X054]" in fo["paga"],
                "onclick=\"eseguiGestoOnchainP2P(12, 'euro-inviati', {}, this)\"" in fo["paga"],
                "viaEuroHoPagato" in fo["paga"]])
+        prova("...come la bozza A: il terzo passo nomina chi vende l'oggetto e "
+              "la consegna scelta; senza ordine, 📦 e «Il venditore»",
+              [True, True, {"foto0": "", "listing": {"emoji": "📦", "title": ""},
+                            "voltoVenditore": {"nome": ""}, "consegnaScelta": ""}],
+              ["<b>Alan ti consegna</b><small>Il codice arriva qui</small>" in fo["paga"],
+               all("[foto:a1.jpg:📦]" in x for x in c), rOc["vuoto"]])
         prova("...prima del recapito «Stiamo preparando il pagamento», dopo il "
               "tasto «Stiamo controllando il pagamento»", [True, True],
               ["<h3>Stiamo preparando il pagamento</h3>" in fo["attesa"],
@@ -224785,6 +224795,25 @@ console.log(JSON.stringify({
               "di chi vende i sats", [],
               [k + ":" + w for k in fo for w in ("sats", "garanzia", "deposit", "2-di-3", "Sam ")
                if w in fo[k]])
+    import sqlite3 as _sq3
+    cv = _sq3.connect(":memory:"); cv.row_factory = _sq3.Row
+    cv.execute("CREATE TABLE annunci(id INTEGER, foto TEXT)")
+    cv.execute("CREATE TABLE utenti(tg_id INTEGER, nome TEXT)")
+    cv.execute("INSERT INTO annunci VALUES (5, '[\"a1.jpg\", \"a2.jpg\"]'), (6, 'rotto')")
+    cv.execute("INSERT INTO utenti VALUES (222, 'Alan Bimbati')")
+    ns = {"json": _js}
+    exec(pezzo("_onchain_ordine_vetrina"), ns)
+    V = ns["_onchain_ordine_vetrina"]
+    prova("il server da' alla pagina on-chain la prima foto dell'annuncio e il "
+          "nome di chi vende; annuncio tolto, foto rotte o nome mancante: vuoti, "
+          "mai «utente N»",
+          [{"foto0": "a1.jpg", "venditore_nome": "Alan Bimbati"},
+           {"foto0": "", "venditore_nome": ""}, {"foto0": "", "venditore_nome": ""}],
+          [V(cv, {"annuncio_id": 5, "venditore_id": 222}), V(cv, {"annuncio_id": 6, "venditore_id": 333}),
+           V(cv, {"annuncio_id": 9, "venditore_id": 0})])
+    cv.close()
+    prova("...e la vista dell'ordine on-chain le porta", True,
+          "**_onchain_ordine_vetrina(con, o)," in pezzo("_onchain_ordine_per"))
     cdp = _fn_js(mini, "function cardOnchainDaPagare(o){")
     prova("la card on-chain passa alla card in euro finche' lo scambio corre, "
           "e la lista legge gli scambi on-chain miei", [True, True],
