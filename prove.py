@@ -61465,6 +61465,7 @@ LEVE_NEL_LIBRO = {
     "P2P_ALTRA_RETE_ATTIVO": "altra rete",
     "P2P_RESTO_INTERVALLO": "torna nel libro con l'intervallo intero",
     "P2P_FAI_OFFERTA": "«Fai un'offerta» nel P2P",
+    "P2P_BLOCCO_AUTO": "«⚡ Blocco automatico» della garanzia dal wallet collegato",
     "P2P_INDIRIZZI_NON_PASSANO": "Wallet of Satoshi non passa la verifica",
     "P2P_ONCHAIN_RITORNO_DA_SOLO": "Barattolo firma da solo il rimborso verso l'indirizzo di ritorno",
     "P2P_ONCHAIN_CAUZIONE_META_AUTO": "parte da sola verso il suo indirizzo Lightning del Profilo",
@@ -61517,6 +61518,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     P2P_ONCHAIN_AVVISO_INCASSO P2P_ONCHAIN_DEPOSITO_COL_TEMPO
     P2P_ONCHAIN_MAX_EURO P2P_ONCHAIN_RIPRENDI_SCADUTO
     P2P_ONCHAIN_RIPRENDI_SCADUTO_SOLO_ADMIN P2P_PRESE_DA
+    P2P_BLOCCO_AUTO_SOLO_ADMIN
     P2P_FAI_OFFERTA_SOLO_ADMIN
     P2P_RESTO_INTERVALLO_SOLO_ADMIN P2P_SCONTO_FEDELTA_PERCENTO
     P2P_USDT_SOLO_ADMIN POST_AUTOMATICI POST_CANALI_RICH POST_MAX_ORA
@@ -61554,6 +61556,7 @@ LEVE_DAL_PANNELLO = frozenset("""
 # accende per gli utenti, va spiegata nel libro e spostata in LEVE_NEL_LIBRO
 LEVE_INTERNE = frozenset("""
     BANNER_LINK_VIETATI BANNER_TEST_LINK BANNER_TEST_TESTO BLOSSOM_SERVER
+    P2P_BLOCCO_AUTO_MAX_EURO
     DB_BUSY_TIMEOUT DM_NIP04_RISERVA FONDATORI GIROCONTO_TETTO_SATS
     IMPARA_BITCOIN_LINK IMPARA_BITCOIN_NOME LINK_DESCRIZIONE_AMMESSI
     LINK_PAGAMENTO LINK_PAGAMENTO_ATTESA_ORE LINK_PAGAMENTO_VENDITE_FIDATE
@@ -224351,6 +224354,133 @@ def prove_sbaratto_avvisi_venditore():
           0 < invio.index("_bottoni_blocca_euro(") < invio.index("_bottone_via_euro(n_ve)"))
 
 
+def prove_blocco_automatico():
+    """IL «⚡ BLOCCO AUTOMATICO» (4 dic 2026, priorita' di $₿aratto). Chi
+    vende col wallet collegato accende l'interruttore, e il SUO telefono
+    paga da solo la richiesta della garanzia, fino al tetto; il server sa
+    solo acceso/spento e il battito, e lo dice al rango di $₿aratto. Le
+    funzioni sono quelle VERE: il server su sqlite in memoria, la pagina in
+    node. Ogni regola ha la sua controprova."""
+    print("\n[$₿aratto: il blocco automatico]")
+    import sqlite3 as _sq
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    ORA = 2_000_000_000
+
+    # --- 1) IL SERVER: la leva, il battito, chi e' pronto ----------------
+    amb = {"sqlite3": _sq, "e_admin": lambda t: int(t) == 999}
+    for riga in ("P2P_BLOCCO_AUTO_VIVO_S = ", "P2P_BLOCCO_AUTO_BATTITO_S = "):
+        i = src.index("\n" + riga) + 1
+        exec(src[i:src.index("\n", i)].split("  #")[0], amb)
+    for f in ("p2p_blocco_auto_per", "_tabella_blocco_auto_p2p",
+              "_segna_blocco_auto_p2p", "_blocco_auto_pronti_p2p"):
+        exec(_senza_prosa(pezzo(f)), amb)
+    per = amb["p2p_blocco_auto_per"]
+    esiti = []
+    for leva, porta in ((True, True), (True, False), (False, False)):
+        amb["P2P_BLOCCO_AUTO"], amb["P2P_BLOCCO_AUTO_SOLO_ADMIN"] = leva, porta
+        esiti.append([per(999), per(111)])
+    prova("la leva: porticina chiusa = solo i moderatori; aperta = tutti; spenta = nessuno",
+          [[True, False], [True, True], [False, False]], esiti)
+    prova("...accesa di serie con la porticina chiusa, e il tetto a 100 €",
+          [True, True, True],
+          ["except ImportError:\n    P2P_BLOCCO_AUTO = True\n" in src,
+           "except ImportError:\n    P2P_BLOCCO_AUTO_SOLO_ADMIN = True\n" in src,
+           "except ImportError:\n    P2P_BLOCCO_AUTO_MAX_EURO = 100\n" in src])
+    amb["P2P_BLOCCO_AUTO"] = True
+    con = _sq.connect(":memory:")
+    pronti, segna = amb["_blocco_auto_pronti_p2p"], amb["_segna_blocco_auto_p2p"]
+    prova("senza la tabella nessuno e' pronto (e niente errore)", set(),
+          pronti(con, [1, 2], ORA))
+    segna(con, 1, True, ORA - 60)          # acceso, battito fresco
+    segna(con, 2, True, ORA - 301)         # acceso, battito vecchio
+    segna(con, 3, False, ORA)              # spento
+    segna(con, 4, "1", ORA)                # un «acceso» che non e' True
+    prova("pronto = acceso E battito negli ultimi cinque minuti", {1},
+          pronti(con, [1, 2, 3, 4, 5], ORA))
+    prova("...un «acceso» che non e' un booleano vero vale spento", 0,
+          con.execute("SELECT acceso FROM p2p_blocco_auto WHERE tg_id=4").fetchone()[0])
+    segna(con, 2, True, ORA)
+    segna(con, 1, False, ORA)
+    prova("il battito rinfresca, lo spento toglie", {2}, pronti(con, [1, 2], ORA))
+    amb["P2P_BLOCCO_AUTO"] = False
+    prova("a leva spenta nessuno e' pronto", set(), pronti(con, [1, 2], ORA))
+    rotta = pezzo("blocco_auto_p2p")
+    prova("la rotta vuole la sessione e la leva PRIMA di scrivere, e dal telefono "
+          "legge solo `acceso`", [True, True, True],
+          [0 < rotta.index("verifica_utente(") < rotta.index("p2p_blocco_auto_per(")
+           < rotta.index("_segna_blocco_auto_p2p("),
+           '(d or {}).get("acceso")' in rotta,
+           all(x not in codice(rotta).lower() for x in ("nwc", "stringa", "secret"))])
+    facce = codice(_senza_prosa(pezzo("_facce_ordini_p2p")))
+    prova("il volto porta `blocco_auto` SOLO per chi e' pronto, come `veloce`", True,
+          'if int(r["autore"] or 0) in pronti:\n            volto["blocco_auto"] = True' in facce)
+    prova("il profilo dice al telefono la leva, il tetto e il passo del battito", True,
+          all(x in src for x in ('profilo["p2p_blocco_auto"] = p2p_blocco_auto_per(user["id"])',
+                                 'profilo["p2p_blocco_auto_max_euro"]',
+                                 'profilo["p2p_blocco_auto_battito_s"]')))
+
+    # --- 2) LA PAGINA ------------------------------------------------------
+    pezzi = "\n".join(_fn_js(mini, f) for f in (
+        "function viaEuroPriorita(o){", "function euroBloccoAutoP2P(o){",
+        "function bloccoAutoPuoP2P(o, tetto){"))
+    banco = """
+let p2pFacce = {};
+let viva = true;
+function holdVivaP2P(o){ return viva; }
+""" + pezzi + """
+const r = {};
+p2pFacce = {a: {blocco_auto: true}, b: {veloce: true}, c: {veloce: true, blocco_auto: true}, d: {}};
+r.rango = ['a', 'b', 'c', 'd', 'e'].map(id => viaEuroPriorita({id}));
+const base = {mio: true, lato: 'vendo', stato: 'attesa_mia_hold', hold: {bolt11: 'lnbc1x'}, euro: 40, euroMax: 0};
+const ok = o => bloccoAutoPuoP2P(Object.assign({}, base, o), 100);
+r.puo = [ok({}), ok({mio: false}), ok({lato: 'compro'}), ok({stato: 'attivo'}),
+         ok({hold: null}), ok({bloccoAuto: 'lnbc1x'}), ok({bloccoAuto: 'lnbc1vecchia'}),
+         ok({euro: 100}), ok({euro: 101}), ok({euro: 40, euroMax: 150}), ok({euro: 0})];
+viva = false; r.scaduta = ok({}); viva = true;
+r.tettoZero = bloccoAutoPuoP2P(base, 0);
+console.log(JSON.stringify(r));
+"""
+    out = _node_banco(banco)
+    if out is None:
+        salta("il blocco automatico nella pagina: node non c'e'")
+    else:
+        prova("il rango: 1 col blocco automatico pronto (vince sul badge), 2 col badge, 3 gli altri",
+              [1, 2, 1, 3, 3], out.get("rango"))
+        prova("si paga da solo SOLO il mio ordine di vendita, preso, con la richiesta "
+              "viva non ancora provata, entro il tetto (un intervallo vale il massimo)",
+              [True, False, False, False, False, False, True, True, False, False, False],
+              out.get("puo"))
+        prova("...mai con la richiesta scaduta, mai col tetto a zero", [False, False],
+              [out.get("scaduta"), out.get("tettoZero")])
+    bl = _fn_js(mini, "async function bloccoAutoP2P(id){")
+    prova("il pagamento: la richiesta si segna come provata PRIMA di pagare, il "
+          "tentativo si dichiara, e il silenzio del wallet (la hold) non e' un no",
+          [True, True, True],
+          [0 < bl.index("o.bloccoAuto = o.hold.bolt11;") < bl.index("scriviOrdineP2P(o);")
+           < bl.index("await cliente.paga(bolt11);"),
+           "segnaTentativoP2P(id, 'garanzia_wallet')" in bl,
+           "if (e && e.code)" in bl])
+    prova("il battito dice al server SOLO acceso o spento: la stringa del wallet "
+          "non esce mai dal telefono", [True, False],
+          ["body: JSON.stringify({acceso: !!acceso})" in _fn_js(mini, "function battitoBloccoAuto(acceso){"),
+           "walletNwc" in _fn_js(mini, "function battitoBloccoAuto(acceso){")])
+    i = mini.index("&& bloccoAutoPronto(nuovo)) {")
+    ramo = mini[i:mini.index("} else if (nuovo.stato === 'attesa_mia_hold'", i)]
+    prova("alla richiesta della garanzia col blocco pronto paga il wallet, e il "
+          "foglio col QR non si apre", [True, False],
+          ["setTimeout(() => bloccoAutoP2P(nuovo.id), 0);" in ramo, "apriHoldP2P" in ramo])
+    riga = _fn_js(mini, "function rigaBloccoAuto(){")
+    prova("l'interruttore nel Profilo, col testo approvato e solo con un wallet che "
+          "sa pagare", [True, True, True],
+          ["Quando qualcuno prende un tuo ordine, la garanzia parte da sola dal\n"
+           "        wallet collegato, fino a ${esc(String(myBloccoAutoMax))} €." in riga,
+           "if (!myBloccoAuto || !walletNwcPaga()) return '';" in riga,
+           "${rigaBloccoAuto()}" in _fn_js(mini, "function renderWallet(){")])
+    prova("scollegare il wallet spegne il blocco anche sul server", True,
+          "battitoBloccoAuto(false)" in _fn_js(mini, "function scollegaWallet(){"))
+
+
 def prove_non_hai_sats_onchain():
     """«NON HAI SATS?» ANCHE ON-CHAIN (27 nov 2026, cantiere via-euro-onchain;
     Andrea: «Abbiamo detto anche quelli on-chain», poi «il deposito del
@@ -234157,7 +234287,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    guida_wallet giroconto_interno non_hai_sats sconto_sbaratto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_avvisi_venditore blocco_automatico link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -235515,6 +235645,7 @@ def main():
     prove_non_hai_sats,
     prove_sconto_sbaratto,
     prove_sbaratto_avvisi_venditore,
+    prove_blocco_automatico,
     prove_link_pagamento,
     prove_non_hai_sats_onchain,
     prove_chiedi_al_venditore,

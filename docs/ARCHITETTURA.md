@@ -39526,3 +39526,21 @@ il foglio `estrazioneSheet`).
   `apriViaEuro('cassa')`; in sats il «Paga» `acqCompra`. Il ridisegno a
   libro nuovo guarda `cassaAccesaViaEuro`. Il perché: CANTIERI, «Il tasto
   «$₿aratto» in cassa».
+- IL «⚡ BLOCCO AUTOMATICO» (4 dic 2026, cantiere sbaratto-prova): leve
+  `P2P_BLOCCO_AUTO` (accesa) con la porticina `P2P_BLOCCO_AUTO_SOLO_ADMIN`
+  (chiusa, `p2p_blocco_auto_per`) e il tetto `P2P_BLOCCO_AUTO_MAX_EURO`
+  (100). Il telefono di chi vende, col wallet NWC che sa pagare, paga da
+  solo la richiesta della garanzia del SUO ordine di vendita preso
+  (`bloccoAutoPuoP2P`, `bloccoAutoP2P`: la bolt11 provata si segna in
+  `bloccoAuto` prima di pagare, tentativo `garanzia_wallet`; il ramo nel
+  passaggio a `attesa_mia_hold` non apre il foglio col QR). La stringa del
+  wallet resta nel telefono (regola ferrea 2): il server ha solo
+  `p2p_blocco_auto(tg_id, acceso, visto)`, scritta da `POST
+  /api/p2p/blocco-auto {acceso}` (sessione, leva, no-store) all'interruttore
+  e al battito della pagina visibile (`P2P_BLOCCO_AUTO_BATTITO_S`), e il
+  volto porta `blocco_auto: true` per chi e' acceso con un battito negli
+  ultimi `P2P_BLOCCO_AUTO_VIVO_S` (`_blocco_auto_pronti_p2p` in
+  `_facce_ordini_p2p`): e' il rango 1 di `viaEuroPriorita`. Interruttore
+  in `rigaBloccoAuto` (Profilo, sotto il wallet), scelta in
+  `barattolo_blocco_auto@<tg_id>`. Il perché: CANTIERI, «Il blocco
+  automatico della garanzia dal wallet collegato».

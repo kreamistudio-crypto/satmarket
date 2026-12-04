@@ -289,6 +289,17 @@ P2P_FAI_OFFERTA = True
 # solo sugli ordini di un moderatore, per la prova in produzione. Si apre a
 # tutti con False.
 P2P_FAI_OFFERTA_SOLO_ADMIN = True
+# «⚡ Blocco automatico» (4 dic 2026, priorita' di $₿aratto): chi vende col
+# wallet collegato (NWC) lo accende nel Profilo, e quando gli prendono un
+# ordine la garanzia parte da sola dal wallet, fino al tetto in euro. Il
+# segreto del wallet resta nel telefono: funziona con l'app aperta. $₿aratto
+# preferisce chi ce l'ha pronto. Accesa di serie...
+P2P_BLOCCO_AUTO = True
+# ...la porticina: True (di serie) = solo i moderatori (ADMIN_IDS), per la
+# prova in produzione. Si apre a tutti con False...
+P2P_BLOCCO_AUTO_SOLO_ADMIN = True
+# ...e il tetto in euro dell'ordine che si blocca da solo.
+P2P_BLOCCO_AUTO_MAX_EURO = 100
 # I sats on-chain tornano da soli (20 nov 2026, cantiere ritorno-da-solo-oc):
 # finito il tempo per pagare senza «Ho inviato gli euro», la ronda fa da sola
 # il gesto di «Riprendi i sats» per tutti (non Barattozon, non contanti di

@@ -81400,6 +81400,9 @@ let myP2PUsdt = false;
 let myP2PResto = false;
 /* «Fai un'offerta» nel P2P (3 dic 2026): `p2p_fai_offerta` di /api/me */
 let myP2POfferta = false;
+/* «⚡ Blocco automatico» (4 dic 2026): `p2p_blocco_auto` di /api/me, col
+   tetto in euro e il passo del battito. Vedi «IL BLOCCO AUTOMATICO». */
+let myBloccoAuto = false, myBloccoAutoMax = 0, myBloccoAutoBattito = 120;
 /* ...e gli ordini P2P in franchi svizzeri (14 nov 2026, cantiere p2p-chf):
    `p2p_chf` di /api/me. Vedi il blocco «I FRANCHI SVIZZERI». */
 let myP2PChf = false;
@@ -90013,10 +90016,13 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
    il badge «⚡ Risponde in fretta» (il volto del libro: negli ultimi 30
    giorni almeno tre scambi con persone diverse, garanzia pagata in una
    mediana di dieci minuti, nessuna presa lasciata senza risposta —
-   `_veloci_p2p` sul server), 3 gli altri. Lo 0 del salvadanaio e l'1 del
-   blocco automatico arriveranno coi loro cantieri. */
+   `_veloci_p2p` sul server), 3 gli altri. (4 dic 2026) 1 se chi l'ha
+   pubblicato ha il «⚡ Blocco automatico» PRONTO (interruttore acceso e
+   app aperta negli ultimi cinque minuti: `blocco_auto` del volto). Lo 0
+   del salvadanaio arrivera' col suo cantiere. */
 function viaEuroPriorita(o){
   const f = o && typeof p2pFacce === 'object' && p2pFacce ? p2pFacce[o.id] : null;
+  if (f && f.blocco_auto === true) return 1;
   return f && f.veloce === true ? 2 : 3;
 }
 /* chi vende l'annuncio offre lo sconto Sbaratto? Il suo tetto, o 0 (mai
@@ -91443,6 +91449,8 @@ async function collegaWallet(){
 
 function scollegaWallet(){
   haptic();
+  /* senza wallet il blocco automatico non c'e' piu': lo si dice al server */
+  if (typeof bloccoAutoAcceso === 'function' && bloccoAutoAcceso()) battitoBloccoAuto(false);
   localStorage.removeItem(chiaveNwcConto());
   renderWallet();
   toast('Wallet scollegato. Per pulizia completa revoca la connessione anche nella app del wallet', 5000);
@@ -101319,6 +101327,15 @@ function applicaMessaggioP2P(ord, dentro){
      la garanzia ha un quarto d'ora di vita, e prima si vedeva solo con
      lo scambio gia' aperto davanti. Il toast non guarda la vista. */
   if (nuovo.stato === 'attesa_mia_hold' && prima !== 'attesa_mia_hold'
+      && holdVivaP2P(nuovo) && typeof bloccoAutoPronto === 'function'
+      && bloccoAutoPronto(nuovo)) {
+    /* «⚡ BLOCCO AUTOMATICO» (4 dic 2026): la garanzia la paga il wallet
+       collegato, e il foglio col QR non si apre (un secondo pagamento da
+       un altro wallet sarebbe di troppo). Fuori dal giro, come la cassa:
+       la riga si scrive prima */
+    haptic();
+    setTimeout(() => bloccoAutoP2P(nuovo.id), 0);
+  } else if (nuovo.stato === 'attesa_mia_hold' && prima !== 'attesa_mia_hold'
       && holdVivaP2P(nuovo)) {
     haptic();
     toast(P2P_TOAST_HOLD, 6000);
@@ -131458,8 +131475,130 @@ function renderWallet(){
     <div style="margin-top:24px;font-size:13px;font-weight:800;color:var(--trust)">
       ⚡ Wallet collegato <span class="mono">${esc((w.pubkey||'').slice(0,8))}…</span>
       · solo su questo dispositivo</div>${righe}
+    ${rigaBloccoAuto()}
     <button class="btn ghost" style="margin-top:8px" onclick="scollegaWallet()">Scollega il wallet</button>` : '';
 }
+
+/* ═══ IL BLOCCO AUTOMATICO (4 dic 2026, priorita' di $₿aratto) ═══════════
+   Testo approvato da Andrea: «⚡ Blocco automatico: quando qualcuno prende
+   un tuo ordine, la garanzia parte da sola dal wallet collegato, fino a
+   100 €.» Chi vende col wallet collegato che sa pagare (`walletNwcPaga`)
+   accende l'interruttore nel Profilo; quando gli prendono un ordine di
+   vendita e arriva la richiesta della garanzia, QUESTO TELEFONO la paga
+   da solo col wallet. La stringa del wallet non esce mai di qui (come
+   «Compra subito»): per questo funziona con l'app aperta, e lo dice.
+   LA SCELTA STA NEL TELEFONO (`barattolo_blocco_auto@<tg_id>`, la stessa
+   convenzione del wallet): il wallet e' di questo dispositivo, e
+   l'interruttore con lui. AL SERVER il telefono dice solo acceso o spento,
+   e batte ogni `myBloccoAutoBattito` secondi a pagina visibile: e' cosi'
+   che $₿aratto sa chi la garanzia la blocca da solo ADESSO (rango 1 di
+   `viaEuroPriorita`). UNA VOLTA PER RICHIESTA: la bolt11 provata si segna
+   sulla riga (`bloccoAuto`); la garanzia e' una hold, il wallet risponde
+   solo a scambio finito, e il suo silenzio non e' un no — si dice solo un
+   NO detto, col codice. Fino al tetto: un ordine piu' grande si blocca a
+   mano, come sempre. */
+const BLOCCO_AUTO_CHIAVE = 'barattolo_blocco_auto';
+function chiaveBloccoAuto(){
+  return myTgId ? BLOCCO_AUTO_CHIAVE + '@' + myTgId : BLOCCO_AUTO_CHIAVE;
+}
+function bloccoAutoScelto(){
+  try { return localStorage.getItem(chiaveBloccoAuto()) === '1'; } catch(e){ return false; }
+}
+function bloccoAutoAcceso(){
+  return !!myBloccoAuto && !DEMO && !!walletNwcPaga() && bloccoAutoScelto();
+}
+function rigaBloccoAuto(){
+  if (!myBloccoAuto || !walletNwcPaga()) return '';
+  const su = bloccoAutoScelto();
+  return `<div style="display:flex;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">
+    <div style="min-width:0;flex:1">
+      <div style="font-size:13.5px;font-weight:800">⚡ Blocco automatico</div>
+      <div style="font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">
+        Quando qualcuno prende un tuo ordine, la garanzia parte da sola dal
+        wallet collegato, fino a ${esc(String(myBloccoAutoMax))} €. Funziona con l'app aperta.</div>
+    </div>
+    <button id="bloccoAutoLeva" onclick="setBloccoAuto(${su ? 'false' : 'true'})"
+      role="switch" aria-checked="${su ? 'true' : 'false'}" aria-label="Blocco automatico"
+      style="flex:none;font:inherit;font-size:12.5px;font-weight:800;border:1px solid ${su?'var(--sats)':'var(--line)'};background:${su?'var(--sats)':'transparent'};color:${su?'#fff':'var(--ink)'};border-radius:999px;padding:8px 14px;cursor:pointer">
+      ${su ? 'Attivo' : 'Spento'}</button>
+  </div>`;
+}
+function battitoBloccoAuto(acceso){
+  if (!myBloccoAuto || DEMO) return;
+  fetch(`${API_BASE}/p2p/blocco-auto`, {method: 'POST',
+    headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+    body: JSON.stringify({acceso: !!acceso})}).catch(() => {});
+}
+let bloccoAutoTimer = null;
+function armaBattitoBloccoAuto(){
+  if (bloccoAutoTimer) clearInterval(bloccoAutoTimer);
+  bloccoAutoTimer = null;
+  if (!bloccoAutoAcceso()) return;
+  battitoBloccoAuto(true);
+  bloccoAutoTimer = setInterval(() => {
+    if (document.visibilityState === 'visible' && bloccoAutoAcceso()) battitoBloccoAuto(true);
+  }, Math.max(30, Number(myBloccoAutoBattito) || 120) * 1000);
+}
+function setBloccoAuto(su){
+  haptic();
+  try {
+    if (su) localStorage.setItem(chiaveBloccoAuto(), '1');
+    else localStorage.removeItem(chiaveBloccoAuto());
+  } catch(e){}
+  if (su) armaBattitoBloccoAuto();
+  else { if (bloccoAutoTimer) clearInterval(bloccoAutoTimer); bloccoAutoTimer = null; battitoBloccoAuto(false); }
+  renderWallet();
+  if (su) bloccoAutoTutti();
+}
+/* PURA: gli euro dell'ordine per il tetto. Un intervallo non ancora
+   scelto vale il suo massimo: nel dubbio si blocca a mano. */
+function euroBloccoAutoP2P(o){
+  return Number(o && (Number(o.euroMax) > 0 ? o.euroMax : o.euro)) || 0;
+}
+/* PURA: questa richiesta si puo' pagare da sola? Il MIO ordine di
+   vendita, preso, con la richiesta della garanzia viva e non ancora
+   provata, entro il tetto. */
+function bloccoAutoPuoP2P(o, tetto){
+  const e = euroBloccoAutoP2P(o);
+  return !!(o && o.mio && o.lato === 'vendo' && o.stato === 'attesa_mia_hold'
+            && o.hold && o.hold.bolt11 && o.bloccoAuto !== o.hold.bolt11
+            && e > 0 && e <= (Number(tetto) || 0) && holdVivaP2P(o));
+}
+function bloccoAutoPronto(o){
+  return bloccoAutoAcceso() && bloccoAutoPuoP2P(o, myBloccoAutoMax);
+}
+async function bloccoAutoP2P(id){
+  const o = ordiniP2P()[id];
+  if (!bloccoAutoPronto(o)) return false;
+  const bolt11 = o.hold.bolt11.trim();
+  o.bloccoAuto = o.hold.bolt11;
+  scriviOrdineP2P(o);
+  if (typeof segnaTentativoP2P === 'function') segnaTentativoP2P(id, 'garanzia_wallet');
+  toast('⚡ Blocco automatico: la garanzia parte dal wallet collegato', 6000);
+  let cliente = null;
+  try {
+    cliente = await clientNwc(walletNwcPaga());
+    await cliente.paga(bolt11);
+  } catch(e) {
+    if (e && e.code)
+      toast(`Il wallet non ha bloccato la garanzia (${e.message || e.code}): bloccala dalla pagina dello scambio`, 8000);
+  } finally { if (cliente) cliente.chiudi(); }
+  return true;
+}
+function bloccoAutoTutti(){
+  if (!bloccoAutoAcceso()) return;
+  const tutti = ordiniP2P() || {};
+  Object.keys(tutti).forEach(id => {
+    if (bloccoAutoPuoP2P(tutti[id], myBloccoAutoMax)) bloccoAutoP2P(id);
+  });
+}
+/* la pagina che torna davanti batte subito, e guarda se c'e' una garanzia
+   da bloccare: e' il momento in cui chi vende apre l'app dall'avviso */
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !bloccoAutoAcceso()) return;
+  battitoBloccoAuto(true);
+  bloccoAutoTutti();
+});
 
 /* Link diretto a un negozio (barattolo.store/negozio/...): il server
    serve sempre la stessa Mini App, qui leggiamo l'URL e apriamo la
@@ -132384,6 +132523,10 @@ async function avvia(){
     /* ...e il resto dell'intervallo che torna nel libro (27 nov 2026) */
     myP2PResto = !!me.p2p_resto_intervallo;
     myP2POfferta = !!me.p2p_fai_offerta;
+    myBloccoAuto = !!me.p2p_blocco_auto;
+    myBloccoAutoMax = Number(me.p2p_blocco_auto_max_euro) || 0;
+    myBloccoAutoBattito = Number(me.p2p_blocco_auto_battito_s) || 120;
+    if (typeof armaBattitoBloccoAuto === 'function') armaBattitoBloccoAuto();
     /* ...e quelli in franchi (14 nov 2026, cantiere p2p-chf) */
     myP2PChf = !!me.p2p_chf;
     myP2POnchainUsdt = !!me.p2p_onchain_usdt;

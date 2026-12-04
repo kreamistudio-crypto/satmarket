@@ -44827,6 +44827,19 @@ def _leve_stato():
                          "minuti a chi ha offerto",
                   spento="il premio si prende com'è, o si tratta fuori da "
                          "Barattolo"),
+            # «⚡ BLOCCO AUTOMATICO» (4 dic 2026, priorita' di $₿aratto)
+            _leva("«⚡ Blocco automatico» della garanzia dal wallet collegato",
+                  "P2P_BLOCCO_AUTO", P2P_BLOCCO_AUTO,
+                  acceso="chi vende col wallet collegato puo' accendere "
+                         "l'interruttore nel Profilo: quando gli prendono un "
+                         "ordine la garanzia parte da sola dal wallet, con "
+                         "l'app aperta, e $₿aratto lo preferisce",
+                  spento="la garanzia si blocca a mano, come sempre"),
+            _leva("«⚡ Blocco automatico» solo ai moderatori",
+                  "P2P_BLOCCO_AUTO_SOLO_ADMIN", P2P_BLOCCO_AUTO_SOLO_ADMIN,
+                  acceso="l'interruttore lo vede solo un moderatore: per gli "
+                         "altri è come spento",
+                  spento="l'interruttore lo vede chiunque (se la leva è accesa)"),
             _leva("«Fai un'offerta» solo ai moderatori",
                   "P2P_FAI_OFFERTA_SOLO_ADMIN", P2P_FAI_OFFERTA_SOLO_ADMIN,
                   acceso="offre solo un moderatore, e solo sugli ordini di un "
@@ -61840,6 +61853,11 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["p2p_resto_intervallo"] = p2p_resto_intervallo_per(user["id"])
     # «Fai un'offerta» nel P2P (3 dic 2026): il tasto nasce solo a chi ce l'ha
     profilo["p2p_fai_offerta"] = p2p_fai_offerta_per(user["id"])
+    # «⚡ Blocco automatico» (4 dic 2026): l'interruttore nasce solo a chi ce
+    # l'ha, col tetto in euro e il passo del battito
+    profilo["p2p_blocco_auto"] = p2p_blocco_auto_per(user["id"])
+    profilo["p2p_blocco_auto_max_euro"] = int(P2P_BLOCCO_AUTO_MAX_EURO or 0)
+    profilo["p2p_blocco_auto_battito_s"] = P2P_BLOCCO_AUTO_BATTITO_S
     # ...e gli ordini P2P in franchi svizzeri (14 nov 2026, cantiere
     # p2p-chf): lo stesso cancello, con le sue due leve
     profilo["p2p_chf"] = p2p_chf_ammesso(user["id"])
@@ -77629,6 +77647,11 @@ def _facce_ordini_p2p(con, ordini, adesso) -> dict:
     zitti = _p2p_nascosti_fra(con, [r["autore"] for r in righe])
     fatti = {t: n for t, n in fatti.items() if t not in zitti}
     veloci = veloci - zitti
+    # ...e il «⚡ Blocco automatico» pronto (4 dic 2026): la chiave c'e' SOLO
+    # per chi ce l'ha, e serve al rango di $₿aratto. Da `globals()`: i banchi
+    # che ritagliano questa funzione non lo portano
+    _pronti = globals().get("_blocco_auto_pronti_p2p")
+    pronti = _pronti(con, [r["autore"] for r in righe], adesso) if _pronti else set()
     fuori = {}
     for r in righe:
         voti = int(r["n_feedback"] or 0)
@@ -77656,6 +77679,8 @@ def _facce_ordini_p2p(con, ordini, adesso) -> dict:
             volto["completati"] = fatti[int(r["autore"] or 0)]
         if int(r["autore"] or 0) in veloci:
             volto["veloce"] = True
+        if int(r["autore"] or 0) in pronti:
+            volto["blocco_auto"] = True
         fuori[r["ordine"]] = volto
     return fuori
 
@@ -78249,6 +78274,116 @@ async def parte_riconosciuta_p2p(req: Request, x_tg_init_data: str = Header(""),
         print(f"🧾 PayCode P2P fermo: {str((d or {}).get('ordine') or '')[:8]} "
               f"per {user['id']}: {esito['motivo']}", flush=True)
     return esito
+
+
+# ══ «⚡ BLOCCO AUTOMATICO» (4 dic 2026, priorita' di $₿aratto) ══════════
+# Testo approvato da Andrea: «⚡ Blocco automatico: quando qualcuno prende
+# un tuo ordine, la garanzia parte da sola dal wallet collegato, fino a 100
+# €.» Chi vende col wallet collegato (NWC, `pay_invoice`) accende
+# l'interruttore nel Profilo, e quando gli prendono un ordine di vendita il
+# SUO TELEFONO paga da solo la richiesta della garanzia. IL SEGRETO DEL
+# WALLET NON VIENE MAI QUI (regola ferrea 2, «LA SCALA NOSTR APPROVATA»: il
+# secret NWC sul server e' stato respinto, anche cifrato): per questo
+# funziona solo con l'app aperta, e il server sa al piu' che l'interruttore
+# e' acceso e quando il telefono si e' fatto vivo l'ultima volta.
+# A COSA SERVE IL SERVER: al rango 1 di $₿aratto (`viaEuroPriorita`): fra
+# offerte che costano quasi uguale, chi compra in euro preferisce chi la
+# garanzia la blocca da solo ADESSO. Il volto dell'ordine porta
+# `blocco_auto: true` solo se l'interruttore e' acceso e il telefono ha
+# battuto negli ultimi P2P_BLOCCO_AUTO_VIVO_S (il battito lo manda la
+# pagina aperta, ogni P2P_BLOCCO_AUTO_BATTITO_S); un telefono chiuso non
+# promette quel che non puo' mantenere.
+# LA LEVA accesa di serie con la porticina chiusa (solo i moderatori, per la
+# prova in produzione, come «Fai un'offerta»); il tetto e' in euro.
+try:
+    from config import P2P_BLOCCO_AUTO
+    P2P_BLOCCO_AUTO = P2P_BLOCCO_AUTO is not False
+except ImportError:
+    P2P_BLOCCO_AUTO = True
+try:
+    from config import P2P_BLOCCO_AUTO_SOLO_ADMIN
+    # solo un False scritto apre a tutti: una riga storta resta chiusa
+    P2P_BLOCCO_AUTO_SOLO_ADMIN = P2P_BLOCCO_AUTO_SOLO_ADMIN is not False
+except ImportError:
+    P2P_BLOCCO_AUTO_SOLO_ADMIN = True
+try:
+    from config import P2P_BLOCCO_AUTO_MAX_EURO
+except ImportError:
+    P2P_BLOCCO_AUTO_MAX_EURO = 100
+P2P_BLOCCO_AUTO_VIVO_S = 300          # il battito piu' vecchio di cosi' non promette niente
+P2P_BLOCCO_AUTO_BATTITO_S = 120       # ogni quanto batte la pagina aperta (lo legge il client)
+
+
+def p2p_blocco_auto_per(tg_id) -> bool:
+    """La leva PER QUESTA PERSONA: accesa e, a porticina chiusa, solo per
+    un moderatore."""
+    if P2P_BLOCCO_AUTO is not True:
+        return False
+    if P2P_BLOCCO_AUTO_SOLO_ADMIN is not False:
+        try:
+            return bool(tg_id) and e_admin(int(tg_id))
+        except (TypeError, ValueError):
+            return False
+    return True
+
+
+def _tabella_blocco_auto_p2p(con) -> None:
+    con.execute("CREATE TABLE IF NOT EXISTS p2p_blocco_auto("
+                " tg_id INTEGER PRIMARY KEY, acceso INTEGER NOT NULL DEFAULT 0,"
+                " visto INTEGER NOT NULL DEFAULT 0)")
+
+
+def _segna_blocco_auto_p2p(con, tg_id, acceso, adesso: int) -> dict:
+    """Il telefono dice se l'interruttore e' acceso, e cosi' batte. Pura
+    sulla connessione; COMMITTA. Un `acceso` che non e' un booleano vero
+    vale spento: nel dubbio non si promette niente."""
+    _tabella_blocco_auto_p2p(con)
+    acceso = acceso is True
+    con.execute("INSERT INTO p2p_blocco_auto(tg_id, acceso, visto) VALUES(?,?,?) "
+                "ON CONFLICT(tg_id) DO UPDATE SET acceso=excluded.acceso, "
+                "visto=excluded.visto", (int(tg_id), 1 if acceso else 0, int(adesso)))
+    con.commit()
+    return {"ok": True, "acceso": acceso}
+
+
+def _blocco_auto_pronti_p2p(con, autori, adesso: int) -> set:
+    """Fra questi autori, chi ha il «⚡ Blocco automatico» PRONTO adesso:
+    interruttore acceso e telefono vivo negli ultimi P2P_BLOCCO_AUTO_VIVO_S.
+    A leva spenta nessuno; senza la tabella nessuno."""
+    if P2P_BLOCCO_AUTO is not True:
+        return set()
+    ids = sorted({int(a) for a in autori or [] if a})
+    if not ids:
+        return set()
+    try:
+        righe = con.execute(
+            f"SELECT tg_id FROM p2p_blocco_auto WHERE acceso=1 AND visto>=? "
+            f"AND tg_id IN ({','.join('?' * len(ids))})",
+            [int(adesso) - P2P_BLOCCO_AUTO_VIVO_S] + ids).fetchall()
+    except sqlite3.OperationalError:
+        return set()
+    return {int(r[0]) for r in righe}
+
+
+@app.post("/api/p2p/blocco-auto")
+async def blocco_auto_p2p(req: Request, x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """L'interruttore «⚡ Blocco automatico» e il battito della pagina aperta
+    (`{acceso: bool}`). LA SESSIONE SERVE; niente id nell'URL. Chi non ha la
+    leva riceve `ok: false` e la riga non si scrive. Il segreto del wallet
+    non passa mai di qui: il telefono dice solo acceso o spento."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    if not p2p_blocco_auto_per(user["id"]):
+        return JSONResponse({"ok": False, "acceso": False},
+                            headers={"Cache-Control": "no-store"})
+    con = db()
+    try:
+        esito = _segna_blocco_auto_p2p(con, user["id"], (d or {}).get("acceso"),
+                                       int(time.time()))
+    finally:
+        con.close()
+    return JSONResponse(esito, headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/p2p/tentativo")
