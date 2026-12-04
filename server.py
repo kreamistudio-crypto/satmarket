@@ -9370,6 +9370,25 @@ def init_db():
         tg_id INTEGER PRIMARY KEY,
         creato INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS avvisi_recapiti(
+        -- GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-
+        -- privato, dalla prova di Andrea da Tor con Nostr): un account
+        -- entrato con Nostr (tg_id < 0) riceve gli avvisi ANCHE nella
+        -- chat del bot di un Telegram, SENZA unire gli account. Una riga
+        -- per account e per canale: `canale` 'telegram' oggi (indirizzo
+        -- = id della chat), domani 'simplex'. Lo stesso Telegram puo'
+        -- servire piu' profili Nostr. Nessun nome, nessuno @username:
+        -- solo il numero della chat, che non esce mai verso nessuno.
+        -- `senza_dettagli` = il bot scrive solo la frase fissa.
+        tg_id INTEGER NOT NULL,
+        canale TEXT NOT NULL DEFAULT 'telegram',
+        indirizzo TEXT NOT NULL,
+        senza_dettagli INTEGER NOT NULL DEFAULT 0,
+        creato INTEGER NOT NULL,
+        PRIMARY KEY(tg_id, canale)
+    );
+    CREATE INDEX IF NOT EXISTS idx_avvisi_recapiti_ind
+        ON avvisi_recapiti(canale, indirizzo);
     CREATE TABLE IF NOT EXISTS push_timbro(
         -- IL TIMBRO DELLE NOTIFICHE (la chiave VAPID, 14 nov 2026): la
         -- crea il server da solo al primo bisogno e resta qui, UNA riga.
@@ -25917,7 +25936,8 @@ def _bottoni_avviso(bottone) -> list:
             if isinstance(b, (tuple, list)) and len(b) == 2 and b[0] and b[1]]
 
 
-async def _manda_telegram(tg_id: int, testo: str, bottone: tuple = None):
+async def _manda_telegram(tg_id: int, testo: str, bottone: tuple = None,
+                          dentro_telegram: bool = True):
     """Il ramo Telegram di notifica(): il messaggio via bot (l'utente
     deve averlo avviato almeno una volta), simulato nel collaudo.
 
@@ -25979,7 +25999,12 @@ async def _manda_telegram(tg_id: int, testo: str, bottone: tuple = None):
     # del sito. A leva spenta, o con un indirizzo che non si traduce,
     # `_link_dentro_telegram` lo rende com'e' arrivato.
     # (13 ott 2026) uno o piu' bottoni, uno per riga: `_bottoni_avviso`
-    bottoni = ([(b[0], _link_dentro_telegram(b[1])) for b in _bottoni_avviso(bottone)]
+    # (4 dic 2026, avvisi in privato) `dentro_telegram=False` per la chat
+    # che riceve gli avvisi di un account NOSTR: la Mini App la aprirebbe
+    # col Telegram di chi legge, cioe' con l'account sbagliato. Li' il
+    # bottone resta l'indirizzo del sito, come nel DM.
+    bottoni = ([(b[0], _link_dentro_telegram(b[1]) if dentro_telegram else b[1])
+                for b in _bottoni_avviso(bottone)]
                if bottone else [])
     if MODALITA_COLLAUDO:
         print(f"📨 [notifica simulata per utente {tg_id}] {testo}"
@@ -26666,6 +26691,19 @@ async def notifica(tg_id: int, testo: str, bottone: tuple = None):
                   f"{tg_id} ({e}): il flusso continua")
     elif not via_nostr and MODALITA_COLLAUDO:
         print(f"🔕 [utente {tg_id}: nessun canale per la notifica] {testo}")
+    # GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-
+    # privato): l'account Nostr che ha collegato una chat del bot SOLO per
+    # gli avvisi li riceve ANCHE li' — DM e avviso in app restano. Il
+    # giudice e' `_avvisi_privati_manda`, fail-open come tutto il resto;
+    # il `try` largo e' per le prove che montano questa funzione da sola
+    # (li' la funzione non c'e', e la riga non deve cambiare niente).
+    if tg_id < 0:
+        try:
+            privato = await _avvisi_privati_manda(tg_id, testo, bottone)
+        except Exception:
+            privato = ""
+        if privato:
+            esito.append(privato)
     if not esito:
         npub_dice = "senza una npub provata" if not dest_npub else "con la npub"
         esito.append(f"NESSUN CANALE (canale «{canale}», {npub_dice})")
@@ -28044,6 +28082,10 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
         con.execute("UPDATE OR IGNORE push_voluti SET tg_id=? WHERE tg_id=?",
                     (id_telegram, id_nostr))
         con.execute("DELETE FROM push_voluti WHERE tg_id=?", (id_nostr,))
+        # ...e GLI AVVISI IN PRIVATO (4 dic 2026): servivano a un account
+        # senza Telegram; unito, gli avvisi arrivano nel suo bot e la chat
+        # collegata a parte non riceve piu' niente da questa meta'
+        con.execute("DELETE FROM avvisi_recapiti WHERE tg_id=?", (id_nostr,))
         # ...e L'ASSISTENZA IN APP (3 nov 2026): la conversazione della
         # meta' Nostr passa a quella Telegram (stessa persona, una
         # conversazione sola, in ordine di id); le righe che la meta'
@@ -28687,6 +28729,295 @@ async def avvia_fusione(id_telegram: int, codice: str):
             {"text": "✅ Si', collega", "callback_data": f"fondi:{token}"},
             {"text": "❌ No, annulla", "callback_data": f"annulla:{token}"},
         ]]}})
+
+
+# =====================================================================
+# GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato;
+# dalla prova di Andrea da Tor Browser con una chiave Nostr: «Si possono
+# ricevere IN PRIVACY le notifiche se si entra da Tor con Nostr? ... senza
+# che le persone con cui interagisco sappiano la mia identita' di
+# Telegram? E se cambio profilo Nostr, posso associare il nuovo?»; scelta
+# di Andrea sulla card: «Sì, fallo così»).
+#
+# IL BUCO. Chi entra con Nostr da Tor non vede gli avvisi in tempo: il DM
+# arriva solo se il suo client legge quel relay, e «📬 I tuoi avvisi» si
+# vede solo aprendo l'app — e il P2P da' 3 ore a chi vende. L'unica
+# strada verso il bot era «Collega Telegram», che UNISCE i due account:
+# nome e @username nel profilo, e chi tratta con te li vede.
+#
+# LA STRADA. Un collegamento SOLO per gli avvisi: l'account Nostr chiede
+# un codice monouso (8 caratteri, 10 minuti), lo scrive al bot, e il bot
+# salva la chat in `avvisi_recapiti`. Niente unione, niente nel profilo,
+# nessun nome salvato: il solo numero della chat. Il codice si SCRIVE (o
+# si incolla) e non viaggia solo in un link, apposta: da Tor il link
+# t.me non si apre, e il codice lo si batte dal telefono.
+#
+# QUELLO CHE SI DICE ONESTO: il server sa quale Telegram riceve gli
+# avvisi di quale profilo (la riga e' qui), e Telegram vede i messaggi
+# del bot. Per questo c'e' «Senza dettagli»: il bot scrive la sola frase
+# fissa, e il resto si legge nell'app.
+#
+# CONTRO CHI TIRA A INDOVINARE: 31 simboli alla ottava, al massimo
+# TENTATIVI_AVVISI_MAX codici sbagliati per chat in un'ora, un codice vivo
+# per account (chiederne uno nuovo brucia il vecchio). E a ogni
+# collegamento l'account riceve, sulle sue strade di prima (DM e avviso
+# in app), «un Telegram ora riceve i tuoi avvisi»: chi non e' stato lui
+# scollega con un tocco.
+# LA LEVA NASCE ACCESA (regola di Andrea, 14 nov 2026): spenta, il tasto
+# sparisce e il bot non manda piu' niente alle chat collegate (le righe
+# restano, e riaccesa si riparte).
+try:
+    from config import AVVISI_PRIVATI_ATTIVO
+except ImportError:
+    AVVISI_PRIVATI_ATTIVO = True
+
+# I codici vivono in memoria, nel loop (il patto di CODICI_FUSIONE).
+CODICI_AVVISI: dict[str, tuple[int, int]] = {}      # codice -> (tg_id, scade)
+TENTATIVI_AVVISI: dict[int, tuple[int, int]] = {}   # chat -> (sbagliati, dal)
+SECONDI_CODICE_AVVISI = 600
+TENTATIVI_AVVISI_MAX = 10
+# Senza 0/O, 1/I/L: si legge e si batte a mano senza dubbi
+ALFABETO_CODICE_AVVISI = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+PREFISSO_AVVISI = "avvisi_"
+TESTO_AVVISO_SENZA_DETTAGLI = "🔔 Novità su Barattolo: apri l'app per leggerla."
+
+
+def _pulisci_avvisi():
+    """Via i codici scaduti e le finestre dei tentativi passate."""
+    adesso = int(time.time())
+    for k in [k for k, v in CODICI_AVVISI.items() if v[1] < adesso]:
+        CODICI_AVVISI.pop(k, None)
+    for k in [k for k, v in TENTATIVI_AVVISI.items() if v[1] + 3600 < adesso]:
+        TENTATIVI_AVVISI.pop(k, None)
+    for d in (CODICI_AVVISI, TENTATIVI_AVVISI):
+        while len(d) >= 5000:
+            d.pop(next(iter(d)))
+
+
+def normalizza_codice_avvisi(testo) -> str:
+    """«k7qm-4xpa», «K7QM 4XPA», «K7QM4XPA» → «K7QM4XPA»; tutto il resto
+    → ''. Almeno una cifra, sempre: un messaggio qualunque di otto
+    lettere scritto al bot non deve sembrare un codice."""
+    t = re.sub(r"[\s\-]", "", str(testo or "")).upper()
+    if (len(t) == 8 and all(c in ALFABETO_CODICE_AVVISI for c in t)
+            and any(c.isdigit() for c in t)):
+        return t
+    return ""
+
+
+def _codice_avvisi_nuovo() -> str:
+    """Otto simboli, almeno due cifre e due lettere, mai uno gia' vivo."""
+    while True:
+        c = "".join(secrets.choice(ALFABETO_CODICE_AVVISI) for _ in range(8))
+        if (sum(x.isdigit() for x in c) >= 2 and sum(x.isalpha() for x in c) >= 2
+                and c not in CODICI_AVVISI):
+            return c
+
+
+def avvisi_privati_stato(tg_id: int) -> dict:
+    """Quel che il cassetto Avvisi deve sapere. Mai l'indirizzo: la
+    pagina non ha bisogno di sapere QUALE chat, solo se c'e'."""
+    if not AVVISI_PRIVATI_ATTIVO or int(tg_id) >= 0:
+        return {"attivo": False}
+    con = db()
+    try:
+        r = con.execute("SELECT senza_dettagli FROM avvisi_recapiti WHERE "
+                        "tg_id=? AND canale='telegram'", (int(tg_id),)).fetchone()
+    finally:
+        con.close()
+    return {"attivo": True, "collegato": bool(r),
+            "senza_dettagli": bool(r and r["senza_dettagli"])}
+
+
+async def _avvisi_privati_manda(tg_id: int, testo: str, bottone=None) -> str:
+    """Il ramo di notifica() per la chat collegata SOLO per gli avvisi.
+    '' = niente da fare (leva spenta, nessun collegamento). Mai un errore
+    al chiamante. «Senza dettagli» = la frase fissa e NESSUN bottone (anche
+    l'indirizzo di un ordine e' un dettaglio). Con i dettagli il bottone
+    resta il link del sito, mai la Mini App (`dentro_telegram=False`)."""
+    if not AVVISI_PRIVATI_ATTIVO or int(tg_id) >= 0:
+        return ""
+    try:
+        con = db()
+        try:
+            r = con.execute("SELECT indirizzo, senza_dettagli FROM avvisi_recapiti "
+                            "WHERE tg_id=? AND canale='telegram'",
+                            (int(tg_id),)).fetchone()
+        finally:
+            con.close()
+        if not r or not str(r["indirizzo"]).lstrip("-").isdigit():
+            return ""
+        chat = int(r["indirizzo"])
+        if r["senza_dettagli"]:
+            esito = await _manda_telegram(chat, TESTO_AVVISO_SENZA_DETTAGLI)
+        else:
+            esito = await _manda_telegram(chat, testo,
+                                          *([bottone] if bottone else []),
+                                          dentro_telegram=False)
+        return "telegram privato: " + (esito or "esito non detto")
+    except Exception as e:
+        print(f"⚠️ Avviso privato su Telegram non consegnato all'utente "
+              f"{tg_id} ({type(e).__name__}): il flusso continua")
+        return f"telegram privato NON consegnato ({type(e).__name__})"
+
+
+@app.post("/api/me/avvisi-privati/codice")
+async def avvisi_privati_codice(x_tg_init_data: str = Header(""),
+                                barattolo_sessione: str = Cookie("")):
+    """Il codice monouso da scrivere al bot. `async` per il patto dei
+    dizionari in memoria (`prove_dizionari_nel_loop`)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not AVVISI_PRIVATI_ATTIVO:
+        raise HTTPException(404, "Gli avvisi su Telegram in privato sono spenti")
+    if user["id"] >= 0:
+        raise HTTPException(400, "Questo account ha già Telegram: gli avvisi "
+                                 "arrivano già nella chat del bot")
+    _pulisci_avvisi()
+    for c in [c for c, v in CODICI_AVVISI.items() if v[0] == user["id"]]:
+        CODICI_AVVISI.pop(c, None)
+    codice = _codice_avvisi_nuovo()
+    CODICI_AVVISI[codice] = (user["id"], int(time.time()) + SECONDI_CODICE_AVVISI)
+    return {"codice": f"{codice[:4]}-{codice[4:]}",
+            "avvio": PREFISSO_AVVISI + codice,
+            "valida_secondi": SECONDI_CODICE_AVVISI}
+
+
+@app.get("/api/me/avvisi-privati")
+def avvisi_privati_leggi(x_tg_init_data: str = Header(""),
+                         barattolo_sessione: str = Cookie("")):
+    """Lo stato, per la pagina che aspetta il codice scritto al bot."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    return avvisi_privati_stato(user["id"])
+
+
+@app.post("/api/me/avvisi-privati")
+async def avvisi_privati_scegli(req: Request, x_tg_init_data: str = Header(""),
+                                barattolo_sessione: str = Cookie("")):
+    """`{"senza_dettagli": true|false}` o `{"scollega": true}`. Scollegare
+    funziona anche a leva spenta: togliere un recapito non si nega mai."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    if user["id"] >= 0:
+        raise HTTPException(400, "Questo serve a chi è entrato con Nostr")
+    con = db()
+    try:
+        if d.get("scollega"):
+            con.execute("DELETE FROM avvisi_recapiti WHERE tg_id=? AND "
+                        "canale='telegram'", (user["id"],))
+        elif "senza_dettagli" in d:
+            if not AVVISI_PRIVATI_ATTIVO:
+                raise HTTPException(404, "Gli avvisi su Telegram in privato sono spenti")
+            con.execute("UPDATE avvisi_recapiti SET senza_dettagli=? WHERE "
+                        "tg_id=? AND canale='telegram'",
+                        (1 if d.get("senza_dettagli") else 0, user["id"]))
+        else:
+            raise HTTPException(400, "Niente da fare")
+        con.commit()
+    finally:
+        con.close()
+    stato = avvisi_privati_stato(user["id"])
+    stato["ok"] = True
+    return stato
+
+
+async def avvisi_privati_dal_bot(chat: int, carico: str):
+    """Il codice arrivato al bot («/start avvisi_CODICE», «/avvisi CODICE»
+    o il codice da solo). Brucia il codice, salva la chat, avvisa l'account
+    sulle sue strade di prima, conferma in chat."""
+    if not AVVISI_PRIVATI_ATTIVO:
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": "🔕 Gli avvisi su Telegram per i profili Nostr oggi sono spenti."})
+    _pulisci_avvisi()
+    adesso = int(time.time())
+    sbagliati, dal = TENTATIVI_AVVISI.get(chat, (0, adesso))
+    if sbagliati >= TENTATIVI_AVVISI_MAX:
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": "⏳ Troppi codici sbagliati: riprova fra un'ora."})
+    codice = normalizza_codice_avvisi(carico)
+    dati = CODICI_AVVISI.pop(codice, None) if codice else None
+    if not dati or dati[1] < adesso:
+        TENTATIVI_AVVISI[chat] = (sbagliati + 1, dal)
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": "⏳ Codice scaduto o già usato: chiedine uno nuovo da "
+                    "Barattolo (Profilo → Avvisi)."})
+    id_nostr = int(dati[0])
+    con = db()
+    try:
+        u = con.execute("SELECT tg_id FROM utenti WHERE tg_id=?",
+                        (id_nostr,)).fetchone()
+    finally:
+        con.close()
+    if not u or id_nostr >= 0 or e_fantasma(id_nostr):
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": "⏳ Codice scaduto o già usato: chiedine uno nuovo da "
+                    "Barattolo (Profilo → Avvisi)."})
+    # L'avviso di sicurezza PRIMA della riga: cosi' parte sulle strade di
+    # prima (DM Nostr, avviso in app) e non sulla chat appena collegata
+    try:
+        await notifica(id_nostr, "✈️ Un Telegram ora riceve i tuoi avvisi. "
+                                 "Non sei stato tu? Profilo → Avvisi → Scollega.")
+    except Exception:
+        pass
+    con = db()
+    try:
+        # Ricollegare tiene la scelta «Senza dettagli» di prima
+        con.execute(
+            "INSERT INTO avvisi_recapiti(tg_id, canale, indirizzo, "
+            "senza_dettagli, creato) VALUES (?, 'telegram', ?, 0, ?) "
+            "ON CONFLICT(tg_id, canale) DO UPDATE SET "
+            "indirizzo=excluded.indirizzo, creato=excluded.creato",
+            (id_nostr, str(int(chat)), adesso))
+        con.commit()
+    finally:
+        con.close()
+    TENTATIVI_AVVISI.pop(chat, None)
+    return await bot_api("sendMessage", {"chat_id": chat,
+        "text": "✅ Fatto: qui riceverai gli avvisi di un profilo Nostr di "
+                "Barattolo. Chi tratta con te non vede questo Telegram. "
+                "Per smettere: /avvisi"})
+
+
+async def comando_avvisi(chat: int, testo: str):
+    """/avvisi: col codice collega; da solo dice quanti profili Nostr
+    mandano gli avvisi qui, col tasto per smettere."""
+    parti = testo.split(maxsplit=1)
+    if len(parti) == 2 and parti[1].strip():
+        return await avvisi_privati_dal_bot(chat, parti[1])
+    con = db()
+    try:
+        n = con.execute("SELECT COUNT(*) FROM avvisi_recapiti WHERE "
+                        "canale='telegram' AND indirizzo=?",
+                        (str(int(chat)),)).fetchone()[0]
+    finally:
+        con.close()
+    if not n:
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": "Qui non arriva nessun avviso di profili Nostr. Per "
+                    "collegarne uno: Barattolo → Profilo → Avvisi."})
+    return await bot_api("sendMessage", {"chat_id": chat,
+        "text": f"Qui ricevi gli avvisi di {n} profil{'o' if n == 1 else 'i'} Nostr.",
+        "reply_markup": {"inline_keyboard": [[
+            {"text": "🔕 Smetti di riceverli", "callback_data": "avp:via"}]]}})
+
+
+async def callback_avvisi_privati(cb: dict):
+    """«🔕 Smetti di riceverli»: via tutte le righe di QUESTA chat. Il
+    tocco vale per la chat da cui arriva, e basta: niente token, perche'
+    il gesto toglie e non da' niente."""
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+    if not chat or (msg.get("chat") or {}).get("type") != "private":
+        return
+    con = db()
+    try:
+        con.execute("DELETE FROM avvisi_recapiti WHERE canale='telegram' "
+                    "AND indirizzo=?", (str(int(chat)),))
+        con.commit()
+    finally:
+        con.close()
+    return await bot_api("editMessageText", {
+        "chat_id": chat, "message_id": msg.get("message_id"),
+        "text": "🔕 Fatto: qui non arriva più nessun avviso dei profili Nostr."})
 
 
 # ------------- ENTRA DAL BOT (19 ott 2026, cantiere account-doppio-bot) ----
@@ -30350,6 +30681,9 @@ async def gestisci_callback(cb: dict):
     if azione == "ass":
         # «🙋 Parla con una persona», sotto una risposta dell'assistente
         return await callback_persona_assistente(cb)
+    if azione == "avp":
+        # «🔕 Smetti di riceverli» sotto /avvisi (avvisi in privato)
+        return await callback_avvisi_privati(cb)
     if azione == "sfo":
         # la griglia «Sfoglia»: aperta a tutti, non tocca niente e non
         # dice niente di privato — nessun token da controllare
@@ -31447,6 +31781,12 @@ async def gestisci_update(update: dict):
             if carico.startswith(PREFISSO_INGRESSO):
                 return await avvia_ingresso_bot(
                     mittente, carico[len(PREFISSO_INGRESSO):])
+            # ...e GLI AVVISI IN PRIVATO (4 dic 2026): il loro prefisso,
+            # prima della fusione — un codice degli avvisi non unisce mai
+            # due account
+            if carico.startswith(PREFISSO_AVVISI):
+                return await avvisi_privati_dal_bot(
+                    chat, carico[len(PREFISSO_AVVISI):])
             # DUE PORTE SULLO STESSO /start (set 2026), e le separa la
             # FORMA: il lasciapassare della fusione e' un esadecimale da
             # 32, il codice invito sei caratteri del suo alfabeto. E
@@ -31492,6 +31832,13 @@ async def gestisci_update(update: dict):
         return await comando_influencer(mittente, testo)
     if testo.split()[0] == "/subito":
         return await comando_subito(mittente, testo)
+    if testo.split()[0] == "/avvisi":
+        return await comando_avvisi(chat, testo)
+    # IL CODICE DEGLI AVVISI SCRITTO DA SOLO (4 dic 2026): chi lo batte a
+    # mano dal telefono non deve sapere di un comando. La forma (otto
+    # simboli con una cifra) non si confonde con una frase.
+    if normalizza_codice_avvisi(testo):
+        return await avvisi_privati_dal_bot(chat, testo)
     if testo.startswith("/sbaratto_proposta"):
         return await comando_sbaratto_proposta(mittente, testo)
     if testo.startswith("/dove"):
@@ -46865,6 +47212,16 @@ def _leve_stato():
                                "tasto non compare"),
                   spento="nessuna notifica sul telefono e nessun tasto; "
                          "le iscrizioni restano, e riaccesa si riparte"),
+        ]},
+        {"gruppo": "✈️ Avvisi su Telegram in privato", "voci": [
+            # GLI AVVISI IN PRIVATO (4 dic 2026): accesa di serie
+            _leva("Avvisi su Telegram in privato (account Nostr)",
+                  "AVVISI_PRIVATI_ATTIVO", bool(AVVISI_PRIVATI_ATTIVO),
+                  acceso="chi entra con Nostr può ricevere gli avvisi anche "
+                         "nella chat del bot, con un codice, senza unire "
+                         "gli account e senza mostrare il suo Telegram",
+                  spento="nessun tasto e nessun avviso alle chat collegate; "
+                         "i collegamenti restano, e riaccesa si riparte"),
         ]},
         # LA MANCIA AL VENDITORE (14 nov 2026): accesa di serie
         {"gruppo": "🎁 Mancia al venditore", "voci": _mancia_leve()},
@@ -63900,6 +64257,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
         finally:
             _cn.close()
         _guarda_relay_dm(user["id"], u)
+        # ...e GLI AVVISI IN PRIVATO (4 dic 2026): se c'e' una chat del bot
+        # collegata solo per gli avvisi, e se senza dettagli
+        profilo["avvisi_privati"] = avvisi_privati_stato(user["id"])
     # LO SCONTO FEDELTA' DEL P2P, per il conto di CHI LEGGE: lo stesso
     # giudice che risponde al coordinatore, dai fatti che qui sono gia'
     # in mano. E' una STIMA per lo schermo: la cifra vera la dice
@@ -146616,6 +146976,8 @@ CANCELLA_TOGLI = (
     ("sessioni", "tg_id"), ("biglietti_collegamento", "tg_id"),
     ("avvisi_app", "tg_id"), ("avvisi_notificati", "tg_id"),
     ("push_iscrizioni", "tg_id"), ("push_voluti", "tg_id"),
+    # (4 dic 2026) la chat del bot collegata per i suoi avvisi in privato
+    ("avvisi_recapiti", "tg_id"),
     ("avvisi_ricerca", "tg_id"), ("badge_utente", "tg_id"),
     # «Cerco» (25 nov 2026): le sue richieste, i suoi avvisi, il suo «🔕»
     ("richieste", "tg_id"), ("richieste_avvisati", "tg_id"),

@@ -1330,3 +1330,9 @@ frase: Chi vende sats ha un cassetto nuovo nel Profilo, «🐷 Salvadanaio di ve
 dove: Profilo → Incassi → «🐷 Salvadanaio di vendita»; per chi compra, la cassa di un annuncio → «€ Paghi in euro».
 leva: SALVADANAIO_ATTIVO (per ora solo i moderatori)
 pubblico: no
+
+## 2026-12-04 · avvisi-telegram-in-privato
+frase: Se entri con Nostr (anche da Tor) puoi ricevere gli avvisi dei tuoi ordini e scambi anche nella chat del bot Telegram, senza unire gli account: chi tratta con te non vede il tuo Telegram. Tocchi «Collega», scrivi al bot il codice che compare, e da lì arrivano anche lì. Con «Senza dettagli» il bot scrive solo «Novità su Barattolo».
+dove: Profilo → 🔔 Avvisi → «✈️ Avvisi anche su Telegram (in privato)».
+leva: AVVISI_PRIVATI_ATTIVO
+pubblico: sì

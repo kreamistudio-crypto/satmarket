@@ -52983,7 +52983,9 @@ function renderAvvisi(){
       client (0xchat, Amethyst, Damus…).</div>`
       /* «📬 I tuoi avvisi» (20 ott 2026): qui, sotto la riga del canale,
          perche' e' QUESTO il ramo di chi non ha Telegram */
-      + rigaAvvisiApp();
+      + rigaAvvisiApp()
+      /* ...e «✈️ Avvisi anche su Telegram (in privato)» (4 dic 2026) */
+      + rigaAvvisiPrivati();
   }
   /* Il titolo «🔔 Avvisi» sta nell'header del cassetto: qui dentro
      solo lo stato e le scelte */
@@ -53055,6 +53057,133 @@ const setOfferteNegozi = attive => scegliOfferteNegozi({attive},
   () => attive ? '🎟️ Offerte dei negozi attive' : '🔕 Niente più offerte dai negozi');
 const zittisciNegozio = (invito, zitto) => scegliOfferteNegozi({invito, zitto},
   () => zitto ? '🔕 Niente più offerte da questo negozio' : '🎟️ Di nuovo le offerte di questo negozio');
+
+/* ✈️ GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-
+   privato, dalla prova di Andrea da Tor con Nostr). Per chi e' entrato
+   con Nostr: gli avvisi ANCHE nella chat del bot, senza unire gli
+   account. «Collega» chiede un codice monouso, e il codice si SCRIVE al
+   bot — da Tor il link t.me non si apre, e allora lo si batte dal
+   telefono (il tasto «Apri il bot» c'e' solo fuori da Tor). Intanto la
+   pagina chiede ogni pochi secondi se il bot l'ha ricevuto. La pagina
+   non sa mai QUALE Telegram: solo se c'e'. */
+let myAvvisiPrivati = {attivo: false};   // da /api/me: {attivo, collegato, senza_dettagli}
+let avvisiPrivatiCodice = null;          // {codice, avvio, scade} mentre si aspetta il bot
+let avvisiPrivatiGiro = null;
+function rigaAvvisiPrivati(){
+  const a = myAvvisiPrivati || {};
+  if (!a.attivo || DEMO || !(myTgId != null && myTgId < 0)) return '';
+  const pillola = (attiva, testo, azione) => `<button onclick="${azione}" aria-pressed="${attiva ? 'true' : 'false'}"
+      style="flex:none;font:inherit;font-size:12.5px;font-weight:800;border:1px solid ${attiva?'var(--sats)':'var(--line)'};background:${attiva?'var(--sats)':'transparent'};color:${attiva?'#fff':'var(--muted)'};border-radius:99px;padding:6px 14px;cursor:pointer">${testo}</button>`;
+  const piccolo = t => `<div style="font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">${t}</div>`;
+  const nota = `<div style="font-size:11.5px;color:var(--muted);font-weight:600;line-height:1.4;margin-top:8px">
+      Barattolo sa quale Telegram riceve i tuoi avvisi, e non lo mostra a nessuno.
+      Telegram vede i messaggi del bot: se non vuoi, accendi «Senza dettagli».</div>`;
+  const cod = avvisiPrivatiCodice && avvisiPrivatiCodice.scade > Date.now() ? avvisiPrivatiCodice : null;
+  let corpo;
+  if (a.collegato) {
+    const sd = !!a.senza_dettagli;
+    corpo = `
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="min-width:0;flex:1">
+        <div style="font-size:13.5px;font-weight:800">✈️ Avvisi anche su Telegram (in privato)</div>
+        ${piccolo('Attivi: arrivano nella chat del bot.')}
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-top:10px">
+      <div style="min-width:0;flex:1">
+        <div style="font-size:12.5px;font-weight:800">Senza dettagli</div>
+        ${piccolo('Il bot scrive solo "Novità su Barattolo", il resto lo leggi qui.')}
+      </div>
+      ${pillola(sd, sd ? 'Acceso' : 'Spento', `setAvvisiPrivati({senza_dettagli: ${sd ? 'false' : 'true'}})`)}
+    </div>
+    <button class="btn ghost" style="margin:10px 0 0" onclick="scollegaAvvisiPrivati()">Scollega</button>`;
+  } else if (cod) {
+    corpo = `
+    <div style="font-size:13.5px;font-weight:800">✈️ Avvisi anche su Telegram (in privato)</div>
+    ${piccolo('Scrivi questo codice al bot @' + esc(BOT_TG) + ' entro 10 minuti:')}
+    <div style="font:800 22px/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:2px;margin:10px 0;text-align:center;user-select:all">${esc(cod.codice)}</div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn ghost" style="margin:0;flex:1" onclick="copiaCodiceAvvisi()">Copia</button>
+      ${suOnion() ? '' : `<button class="btn ghost" style="margin:0;flex:1" onclick="apriBotAvvisi()">Apri il bot</button>`}
+    </div>`;
+  } else {
+    corpo = `
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="min-width:0;flex:1">
+        <div style="font-size:13.5px;font-weight:800">✈️ Avvisi anche su Telegram (in privato)</div>
+        ${piccolo('Ricevi gli avvisi nella chat del bot, senza unire gli account: chi tratta con te non vede il tuo Telegram.')}
+      </div>
+      ${pillola(false, 'Collega', 'chiediCodiceAvvisi()')}
+    </div>`;
+  }
+  return `
+  <div id="rigaAvvisiPrivati" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--line)">${corpo}${nota}</div>`;
+}
+function ridisegnaAvvisiPrivati(){
+  const r = el('rigaAvvisiPrivati');
+  if (r) r.outerHTML = rigaAvvisiPrivati();
+}
+async function chiediCodiceAvvisi(){
+  haptic();
+  if (DEMO) { toast('In demo non ci sono avvisi veri 🙂'); return; }
+  try {
+    const r = await fetch(`${API_BASE}/me/avvisi-privati/codice`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return; }
+    if (collaudo) console.log('🧪 codice avvisi (per il curl al webhook):', d.codice);
+    avvisiPrivatiCodice = {codice: d.codice, avvio: d.avvio,
+                           scade: Date.now() + (Number(d.valida_secondi) || 600) * 1000};
+  } catch(e) { toast('Rete assente: riprova'); return; }
+  ridisegnaAvvisiPrivati();
+  aspettaAvvisiPrivati();
+}
+function copiaCodiceAvvisi(){
+  if (avvisiPrivatiCodice) copiaLink(avvisiPrivatiCodice.codice, '📋 Codice copiato');
+}
+function apriBotAvvisi(){
+  if (!avvisiPrivatiCodice) return;
+  haptic();
+  window.open(`https://t.me/${BOT_TG}?start=${encodeURIComponent(avvisiPrivatiCodice.avvio)}`, '_blank', 'noopener');
+}
+/* chiede al server, ogni 5 secondi e finche' il codice vale, se il bot
+   l'ha ricevuto; un giro solo alla volta */
+function aspettaAvvisiPrivati(){
+  if (avvisiPrivatiGiro) clearInterval(avvisiPrivatiGiro);
+  avvisiPrivatiGiro = setInterval(async () => {
+    if (!avvisiPrivatiCodice || avvisiPrivatiCodice.scade <= Date.now()) {
+      clearInterval(avvisiPrivatiGiro); avvisiPrivatiGiro = null;
+      avvisiPrivatiCodice = null; ridisegnaAvvisiPrivati(); return;
+    }
+    try {
+      const r = await fetch(`${API_BASE}/me/avvisi-privati`, {headers:{'X-Tg-Init-Data':authHdr()}});
+      const d = await r.json().catch(()=>({}));
+      if (r.ok && d.collegato) {
+        clearInterval(avvisiPrivatiGiro); avvisiPrivatiGiro = null;
+        avvisiPrivatiCodice = null; myAvvisiPrivati = d;
+        ridisegnaAvvisiPrivati();
+        toast('✈️ Collegato: gli avvisi arrivano anche su Telegram', 5000);
+      }
+    } catch(e) { /* rete: si riprova al giro dopo */ }
+  }, 5000);
+}
+async function setAvvisiPrivati(corpo){
+  haptic();
+  if (DEMO) { toast('In demo non ci sono avvisi veri 🙂'); return; }
+  try {
+    const r = await fetch(`${API_BASE}/me/avvisi-privati`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
+       body: JSON.stringify(corpo)});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito, riprova', 6000); return false; }
+    myAvvisiPrivati = d;
+  } catch(e) { toast('Rete assente: riprova'); return false; }
+  ridisegnaAvvisiPrivati();
+  return true;
+}
+async function scollegaAvvisiPrivati(){
+  if (await setAvvisiPrivati({scollega: true})) toast('Telegram scollegato dagli avvisi');
+}
 
 /* «💡 Suggerimenti sui miei annunci»: l'interruttore dei consigli che
    il bot manda al venditore — cosa manca a un annuncio, e le leve del
@@ -133349,6 +133478,10 @@ async function avvia(){
     myRelayDmAvvisato = Number(me.relay_dm_avvisato) || 0;
     renderFasciaAvvisi();
     myCanaleNotifiche = me.canale_notifiche || '';
+    /* gli avvisi in privato (4 dic 2026): la chiave assente (un server di
+       ieri, o un account Telegram) vale «niente» */
+    myAvvisiPrivati = (me.avvisi_privati && me.avvisi_privati.attivo)
+      ? me.avvisi_privati : {attivo: false};
     myWebPush = (me.web_push && me.web_push.attivo && me.web_push.chiave)
       ? me.web_push : {attivo: false};
     riprendiPushTelefono();   // le aveva accese? al rientro tornano da sole

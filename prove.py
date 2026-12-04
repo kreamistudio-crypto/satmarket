@@ -61412,6 +61412,7 @@ LEVE_NEL_LIBRO = {
     "PROFILO_MIO_ATTIVO": "«Nome e foto scelti su Barattolo»",
     "SERIE_GIORNI_ATTIVA": "La serie dei giorni",
     "WEB_PUSH_ATTIVO": "Le notifiche sul telefono",
+    "AVVISI_PRIVATI_ATTIVO": "Avvisi anche su Telegram (in privato)",
     "AVVISO_DM_NOSTR": "Gli avvisi possono arrivarti anche su Nostr",
     "ACCOUNT_CANCELLABILE": "Cancellare l'account",
     "LINGUA_INGLESE": "Barattolo in inglese",
@@ -63721,7 +63722,10 @@ def prove_link_dentro_telegram():
            '"url": _link_dentro_telegram(bottone[1])' in pezzo("_foto_al_bot"),
            '"url": str(_link_dentro_telegram(bottone[1]))' in pezzo("_al_gruppo_admin"),
            # (13 ott 2026) uno o piu' bottoni: ognuno passa dalla traduzione
-           "(b[0], _link_dentro_telegram(b[1])) for b in _bottoni_avviso(bottone)"
+           # (4 dic 2026, avvisi in privato) salvo la chat che riceve gli
+           # avvisi di un account Nostr: li' la Mini App sbaglierebbe account
+           "(b[0], _link_dentro_telegram(b[1]) if dentro_telegram else b[1])\n"
+           "                for b in _bottoni_avviso(bottone)"
            in pezzo("_manda_telegram"),
            "_link_dentro_telegram(URL_PUBBLICO + '/p2p')" in pezzo("_testo_avviso_nuovi_p2p")])
 
@@ -121047,7 +121051,9 @@ def prove_dizionari_nel_loop():
     pulizie, e' `async def`."""
     print("\n[i dizionari in memoria, tutti nel loop]")
     nomi = {"CODICI_FUSIONE", "CONFERME_FUSIONE", "UNIONI_DAL_WEB", "_pulisci_fusioni",
-            "INGRESSI_BOT", "CODICI_INGRESSO", "TOKEN_INGRESSO", "_pulisci_ingressi"}
+            "INGRESSI_BOT", "CODICI_INGRESSO", "TOKEN_INGRESSO", "_pulisci_ingressi",
+            # (4 dic 2026, avvisi in privato) i codici degli avvisi
+            "CODICI_AVVISI", "TENTATIVI_AVVISI", "_pulisci_avvisi"}
     rotte = {}
     for f in ast.parse(_SORGENTE).body:
         if not isinstance(f, (ast.FunctionDef, ast.AsyncFunctionDef)):
@@ -121060,15 +121066,275 @@ def prove_dizionari_nel_loop():
             rotte[f.name] = isinstance(f, ast.AsyncFunctionDef)
     # (20 ott 2026, fusione-da-telegram) piu' le due della terza porta:
     # la firma che propone l'unione e il «Si', unisci» che la incassa
-    prova("le rotte che toccano lasciapassare e ingressi sono queste cinque",
-          ["collega_npub_firma", "collega_telegram", "inizia_login_bot",
-           "stato_login_bot", "unisci_nostr"], sorted(rotte))
+    # (4 dic 2026) piu' il codice degli avvisi in privato
+    prova("le rotte che toccano lasciapassare e ingressi sono queste sei",
+          ["avvisi_privati_codice", "collega_npub_firma", "collega_telegram",
+           "inizia_login_bot", "stato_login_bot", "unisci_nostr"], sorted(rotte))
     prova("...e sono tutte async: nessun thread sui dizionari", [],
           [n for n, a in rotte.items() if not a])
     prova("...e i gesti del bot che li toccano sono async anche loro", True,
           all(f"async def {n}(" in _SORGENTE for n in (
               "avvia_fusione", "gestisci_callback", "avvia_ingresso_bot",
-              "callback_ingresso_bot")))
+              "callback_ingresso_bot", "avvisi_privati_dal_bot")))
+
+
+def _banco_avvisi_privati(src=None, leva=True):
+    """Il banco degli avvisi in privato: il BLOCCO VERO di server.py (dal
+    suo titolo all'«ENTRA DAL BOT»), un database in memoria con la tabella
+    VERA dello schema, e di cartone solo il bot, il trasporto e la
+    notifica di sicurezza. `src` per le controprove (un sorgente rotto)."""
+    import asyncio as _aio, secrets as _sec, sqlite3 as _s, time as _t
+    src = src or _SORGENTE
+    i = src.index("\n# GLI AVVISI IN PRIVATO (4 dic 2026")
+    f = src.index("\n# ------------- ENTRA DAL BOT (19 ott 2026")
+    blocco = src[i:f]
+    m = re.search(r"CREATE TABLE IF NOT EXISTS avvisi_recapiti\(.*?\n    \);",
+                  src, re.S)
+    schema = re.sub(r"--[^\n]*", "", m.group(0))
+    mem = _s.connect(":memory:", check_same_thread=False)
+    mem.row_factory = _s.Row
+    mem.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT, "
+                "canale_notifiche TEXT DEFAULT '', npub TEXT DEFAULT '', "
+                "npub_verificata INTEGER DEFAULT 0, npub_accesso TEXT DEFAULT '')")
+    mem.execute(schema)
+    for tg in (-5, -6, 5):
+        mem.execute("INSERT INTO utenti(tg_id, nome, npub_accesso) VALUES(?,?,?)",
+                    (tg, f"u{tg}", "npub1prova" if tg < 0 else ""))
+    mem.commit()
+
+    class _Con:
+        """Il database in memoria, che sopravvive ai close()."""
+        def execute(self, *a):
+            return mem.execute(*a)
+
+        def commit(self):
+            mem.commit()
+
+        def close(self):
+            pass
+
+    class _App:
+        def post(self, *a, **k):
+            return lambda fn: fn
+        get = post
+
+    class _HE(Exception):
+        def __init__(self, code, detail=""):
+            super().__init__(f"{code} {detail}")
+            self.status_code, self.detail = code, detail
+
+    bot, tg, sicurezza = [], [], []
+
+    async def _bot(metodo, dati):
+        bot.append((metodo, dati))
+        return {"ok": True}
+
+    async def _tg(chat, testo, bottone=None, dentro_telegram=True):
+        tg.append((chat, testo, bottone, dentro_telegram))
+        return "consegnato"
+
+    async def _sicurezza(tg_id, testo, bottone=None):
+        righe = mem.execute("SELECT COUNT(*) FROM avvisi_recapiti WHERE "
+                            "tg_id=?", (tg_id,)).fetchone()[0]
+        sicurezza.append((tg_id, testo, righe))
+
+    async def _json(req):
+        return req
+
+    amb = {"app": _App(), "Header": lambda d="": d, "Cookie": lambda d="": d,
+           "Request": object, "HTTPException": _HE, "re": re, "secrets": _sec,
+           "time": _t, "db": _Con, "bot_api": _bot, "_manda_telegram": _tg,
+           "notifica": _sicurezza, "leggi_json": _json,
+           "verifica_utente": lambda x, s: {"id": int(x)},
+           "e_fantasma": lambda t: False, "print": lambda *a, **k: None}
+    exec(blocco, amb)
+    amb["AVVISI_PRIVATI_ATTIVO"] = leva
+    gira = lambda c: _aio.new_event_loop().run_until_complete(c)
+    return amb, mem, bot, tg, sicurezza, gira, _HE
+
+
+def prove_avvisi_privati():
+    """GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-
+    privato, dalla prova di Andrea da Tor con Nostr): l'account Nostr
+    collega una chat del bot SOLO per gli avvisi, con un codice monouso
+    scritto al bot, senza unire gli account. Si prova il giro vero (il
+    blocco di server.py su un database in memoria): il codice, il bot,
+    la riga, l'invio dentro notifica(), «Senza dettagli», Scollega e
+    /avvisi, la leva; poi le sentinelle sui fili (fusione, cancellazione,
+    /start, callback, cassetto) e le controprove."""
+    import asyncio as _aio
+    print("\n[gli avvisi in privato: Telegram senza unire gli account]")
+    amb, mem, bot, tg, sic, gira, HE = _banco_avvisi_privati()
+
+    def errore(coro):
+        try:
+            gira(coro)
+        except HE as e:
+            return e.status_code
+        return None
+
+    # --- il codice
+    norm = amb["normalizza_codice_avvisi"]
+    prova("il codice si legge anche minuscolo, col trattino o lo spazio",
+          ["K7QM4XPA"] * 3, [norm("k7qm-4xpa"), norm("K7QM 4XPA"), norm(" K7QM4XPA ")])
+    prova("...e una parola di otto lettere senza cifre NON è un codice", "",
+          norm("PERFETTA"))
+    prova("...né i simboli che si confondono (0 O 1 I L), né sei caratteri",
+          ["", "", ""], [norm("CIAO1234"), norm("K7QM4X0A"), norm("K7QM4X")])
+    d = gira(amb["avvisi_privati_codice"]("-5", ""))
+    prova("l'account Nostr riceve un codice XXXX-XXXX valido 10 minuti",
+          (True, 600, True),
+          (bool(re.fullmatch(r"[A-Z2-9]{4}-[A-Z2-9]{4}", d["codice"])),
+           d["valida_secondi"], d["avvio"] == "avvisi_" + d["codice"].replace("-", "")))
+    prova("...almeno due cifre e due lettere, sempre", True,
+          all(sum(c.isdigit() for c in x) >= 2 and sum(c.isalpha() for c in x) >= 2
+              for x in (amb["_codice_avvisi_nuovo"]() for _ in range(300))))
+    prova("un account Telegram non ne riceve (400)", 400,
+          errore(amb["avvisi_privati_codice"]("5", "")))
+    d2 = gira(amb["avvisi_privati_codice"]("-5", ""))
+    prova("chiederne uno nuovo brucia il vecchio: un codice vivo per account",
+          [d2["codice"].replace("-", "")],
+          [k for k, v in amb["CODICI_AVVISI"].items() if v[0] == -5])
+
+    # --- il bot: sbagliato, giusto, riusato
+    gira(amb["avvisi_privati_dal_bot"](777, "ZZZZ2222"))
+    prova("un codice sbagliato: «scaduto o già usato», nessuna riga",
+          (True, 0), ("scaduto" in bot[-1][1]["text"],
+                      mem.execute("SELECT COUNT(*) FROM avvisi_recapiti").fetchone()[0]))
+    gira(amb["avvisi_privati_dal_bot"](777, d2["codice"].lower()))
+    r = mem.execute("SELECT * FROM avvisi_recapiti WHERE tg_id=-5").fetchone()
+    prova("il codice giusto (anche minuscolo) salva la chat, canale telegram",
+          ("777", "telegram", 0), (r["indirizzo"], r["canale"], r["senza_dettagli"]))
+    prova("...e il bot conferma, con /avvisi per smettere", True,
+          "✅ Fatto" in bot[-1][1]["text"] and "/avvisi" in bot[-1][1]["text"])
+    prova("...l'avviso di sicurezza parte all'account PRIMA della riga "
+          "(sulle strade di prima, non sulla chat nuova)",
+          [(-5, 0)], [(s[0], s[2]) for s in sic])
+    prova("...e non si salva né nome né @username: solo il numero della chat",
+          ["canale", "creato", "indirizzo", "senza_dettagli", "tg_id"],
+          sorted(r.keys()))
+    n = len(bot)
+    gira(amb["avvisi_privati_dal_bot"](888, d2["codice"]))
+    prova("lo stesso codice una seconda volta: scaduto, la riga non cambia",
+          (True, "777"), ("scaduto" in bot[-1][1]["text"],
+                          mem.execute("SELECT indirizzo FROM avvisi_recapiti "
+                                      "WHERE tg_id=-5").fetchone()[0]))
+    amb["CODICI_AVVISI"]["AB23CD45"] = (-6, 1)
+    gira(amb["avvisi_privati_dal_bot"](888, "AB23CD45"))
+    prova("un codice scaduto non collega", 0,
+          mem.execute("SELECT COUNT(*) FROM avvisi_recapiti WHERE tg_id=-6").fetchone()[0])
+    for _ in range(12):
+        gira(amb["avvisi_privati_dal_bot"](999, "ZZZZ2222"))
+    d3 = gira(amb["avvisi_privati_codice"]("-6", ""))
+    gira(amb["avvisi_privati_dal_bot"](999, d3["codice"]))
+    prova("dopo dieci codici sbagliati in un'ora, anche quello giusto aspetta",
+          (True, 0), ("Troppi" in bot[-1][1]["text"],
+                      mem.execute("SELECT COUNT(*) FROM avvisi_recapiti "
+                                  "WHERE tg_id=-6").fetchone()[0]))
+
+    # --- l'invio, dentro notifica() VERA
+    async def _niente(*a, **k):
+        return None
+    amb.update(_avviso_in_app_sottofondo=_niente, _manda_push=_niente,
+               _dm_nostr_con_ripiego=_niente, asyncio=_aio,
+               MODALITA_COLLAUDO=False, WEB_PUSH_ATTIVO=False)
+    exec("async " + pezzo("notifica"), amb)
+    tg.clear()
+    esito = gira(amb["notifica"](-5, "📦 Spedito", ("Apri", "https://x/ordine/9")))
+    prova("notifica() manda ANCHE alla chat collegata, col bottone del sito "
+          "(mai la Mini App)", [(777, "📦 Spedito", ("Apri", "https://x/ordine/9"), False)], tg)
+    prova("...e il DM Nostr resta", True,
+          "DM Nostr" in esito and "telegram privato" in esito)
+    s = gira(amb["avvisi_privati_scegli"]({"senza_dettagli": True}, "-5", ""))
+    tg.clear()
+    gira(amb["notifica"](-5, "📦 Spedito: <b>Lampada</b>", ("Apri", "https://x/ordine/9")))
+    prova("«Senza dettagli»: la frase fissa e nessun bottone", [(777,
+          "🔔 Novità su Barattolo: apri l'app per leggerla.", None, True)], tg)
+    prova("...e lo stato lo dice", {"attivo": True, "collegato": True,
+                                    "senza_dettagli": True, "ok": True}, s)
+    tg.clear()
+    gira(amb["notifica"](-6, "x"))
+    prova("un account senza collegamento non manda niente su Telegram", [], tg)
+    prova("un account Telegram non passa mai dal ramo privato", "",
+          gira(amb["_avvisi_privati_manda"](5, "x")))
+
+    # --- un secondo profilo sullo stesso Telegram, ricollegare, /avvisi
+    amb["TENTATIVI_AVVISI"].clear()
+    d4 = gira(amb["avvisi_privati_codice"]("-6", ""))
+    gira(amb["avvisi_privati_dal_bot"](777, d4["codice"]))
+    gira(amb["comando_avvisi"](777, "/avvisi"))
+    prova("un Telegram riceve gli avvisi di più profili: /avvisi li conta",
+          (True, "avp:via"), ("2 profili Nostr" in bot[-1][1]["text"],
+           bot[-1][1]["reply_markup"]["inline_keyboard"][0][0]["callback_data"]))
+    d5 = gira(amb["avvisi_privati_codice"]("-5", ""))
+    gira(amb["comando_avvisi"](555, "/avvisi " + d5["codice"]))
+    prova("ricollegare (anche da /avvisi CODICE) sposta la chat e tiene "
+          "«Senza dettagli»", ("555", 1), tuple(mem.execute(
+              "SELECT indirizzo, senza_dettagli FROM avvisi_recapiti WHERE "
+              "tg_id=-5").fetchone()))
+    gira(amb["callback_avvisi_privati"]({"message": {"chat": {"id": 777, "type": "private"},
+                                                     "message_id": 1}}))
+    prova("«🔕 Smetti di riceverli» toglie le righe di QUELLA chat e basta",
+          [(-5, "555")], [tuple(x) for x in mem.execute(
+              "SELECT tg_id, indirizzo FROM avvisi_recapiti ORDER BY tg_id")])
+    s = gira(amb["avvisi_privati_scegli"]({"scollega": True}, "-5", ""))
+    prova("«Scollega» dall'app cancella la riga", (False, 0),
+          (s["collegato"], mem.execute("SELECT COUNT(*) FROM avvisi_recapiti").fetchone()[0]))
+
+    # --- la leva
+    amb["AVVISI_PRIVATI_ATTIVO"] = False
+    prova("a leva spenta niente codice (404) e niente stato nel cassetto",
+          (404, {"attivo": False}),
+          (errore(amb["avvisi_privati_codice"]("-5", "")), amb["avvisi_privati_stato"](-5)))
+    mem.execute("INSERT INTO avvisi_recapiti VALUES(-5,'telegram','777',0,1)")
+    prova("...e niente invio alle chat collegate", "",
+          gira(amb["_avvisi_privati_manda"](-5, "x")))
+    prova("...ma scollegare si può sempre", False,
+          gira(amb["avvisi_privati_scegli"]({"scollega": True}, "-5", "")).get("collegato", False))
+    gira(amb["avvisi_privati_dal_bot"](777, "AB23CD45"))
+    prova("...e il bot lo dice", True, "spenti" in bot[-1][1]["text"])
+
+    # --- i fili, per nome
+    src = _SORGENTE
+    canc = src[src.index("CANCELLA_TOGLI = (\n    (\"sessioni\""):]
+    canc = canc[:canc.index("\n)\n")]
+    prova("la cancellazione dell'account porta via il collegamento", True,
+          '("avvisi_recapiti", "tg_id")' in canc)
+    prova("l'unione dei due account (Collega Telegram) lo toglie", True,
+          'DELETE FROM avvisi_recapiti WHERE tg_id=?", (id_nostr,)' in pezzo("esegui_fusione"))
+    upd = pezzo("gestisci_update")
+    prova("/start avvisi_… passa PRIMA della fusione", True,
+          upd.index("PREFISSO_AVVISI") < upd.index("avvia_fusione(chat, carico)"))
+    prova("il codice scritto da solo passa PRIMA dell'assistente", True,
+          upd.index("normalizza_codice_avvisi(testo)") < upd.index("assistente_per(chat)"))
+    prova("la tastiera «avp» ha il suo gesto", True,
+          'azione == "avp"' in pezzo("gestisci_callback"))
+    prova("/api/me dice lo stato al cassetto (solo agli account Nostr)", True,
+          'profilo["avvisi_privati"] = avvisi_privati_stato(user["id"])' in src)
+    mini = _MINIAPP if "_MINIAPP" in globals() else open(
+        os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    js = pezzo_js(mini, "function rigaAvvisiPrivati(")
+    prova("il cassetto Avvisi di chi è entrato con Nostr ha la riga", True,
+          "+ rigaAvvisiPrivati();" in pezzo_js(mini, "function renderAvvisi("))
+    prova("...«Apri il bot» solo fuori da Tor, il codice sempre", True,
+          "suOnion() ? ''" in js and "esc(cod.codice)" in js)
+
+    # --- controprove: si rompe apposta, e la prova deve vedere
+    rotto = _SORGENTE.replace("dentro_telegram=False)", "dentro_telegram=True)", 1)
+    a2, m2, _, tg2, _, gira2, _ = _banco_avvisi_privati(rotto)
+    m2.execute("INSERT INTO avvisi_recapiti VALUES(-5,'telegram','777',0,1)")
+    gira2(a2["_avvisi_privati_manda"](-5, "x", ("Apri", "https://x")))
+    prova("controprova: il bottone verso la Mini App si vede", True, tg2[-1][3])
+    rotto = _SORGENTE.replace("and any(c.isdigit() for c in t)):", "):", 1)
+    a3 = _banco_avvisi_privati(rotto)[0]
+    prova("controprova: senza la cifra obbligatoria «PERFETTA» passerebbe",
+          "PERFETTA", a3["normalizza_codice_avvisi"]("PERFETTA"))
+    rotto = _SORGENTE.replace("    if sbagliati >= TENTATIVI_AVVISI_MAX:", "    if False:", 1)
+    a4, m4, b4, _, _, gira4, _ = _banco_avvisi_privati(rotto)
+    for _ in range(12):
+        gira4(a4["avvisi_privati_dal_bot"](999, "ZZZZ2222"))
+    prova("controprova: senza il freno il dodicesimo tentativo passa", False,
+          "Troppi" in b4[-1][1]["text"])
 
 
 def prove_logout_apk():
@@ -192654,8 +192920,11 @@ def prove_canale_admin():
     # `/provawidget` e `/ordini` (10 nov 2026, cantieri widget-prova e
     # widget-ordini) restano in privato: i widget Telegram li accetta
     # SOLO in chat privata
+    # ...e `/avvisi` (4 dic 2026, avvisi in privato): collega la CHAT da cui
+    # si scrive agli avvisi di un profilo Nostr, e in un gruppo li
+    # leggerebbero tutti
     in_privato = set(re.findall(r"await (comando_\w+)\(", smista)) - {
-        "comando_provawidget", "comando_ordini"}
+        "comando_provawidget", "comando_ordini", "comando_avvisi"}
     nel_gruppo = set(re.findall(r"(?<!\w)comando_\w+",
                                 codice(pezzo("_comando_nel_gruppo"))))
     prova("i comandi di servizio sono gli stessi in privato e nel gruppo: "
@@ -235797,7 +236066,7 @@ CATEGORIE = {
     categorie_delle_prove widget_prova widget_ordini quadro_servizi
     nome_nostr initdata portachiavi piu_account_ovunque
     pallino_altri_account account_doppio login_dal_bot
-    dizionari_nel_loop logout_apk logout_apk_due nome_da_nostr
+    dizionari_nel_loop avvisi_privati logout_apk logout_apk_due nome_da_nostr
     foto_nostr_relay_muti idor_verifica contenuti_cifrati ssrf_redirect
     firme_nostr firme_nsec trasloco_nostr collega_npub_firma
     npub_una_casa accesso_di_casa parole_che_avvisano leve relay_leva relay_di_barattolo posta_relay
@@ -236837,7 +237106,7 @@ def main():
               prove_annullo, prove_annullo_venditore, prove_spunta_rimborso,
               prove_abbandonati, prove_pagamenti_non_arrivati,
               prove_ritiro, prove_disarmo, prove_importo_uscita,
-              prove_initdata, prove_portachiavi, prove_piu_account_ovunque, prove_pallino_altri_account, prove_account_doppio, prove_login_dal_bot, prove_dizionari_nel_loop, prove_logout_apk, prove_logout_apk_due,
+              prove_initdata, prove_portachiavi, prove_piu_account_ovunque, prove_pallino_altri_account, prove_account_doppio, prove_login_dal_bot, prove_dizionari_nel_loop, prove_avvisi_privati, prove_logout_apk, prove_logout_apk_due,
               prove_foto, prove_foto_scarti, prove_fotocamera_pagina,
               prove_tela_bugiarda,
               prove_duplica_annuncio, prove_avatar,

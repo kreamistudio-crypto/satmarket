@@ -2548,6 +2548,14 @@ DM_NIP04_RISERVA = False
 # che si prova sul collaudo arriva in produzione gia' acceso); False e
 # riavvia (o il pannello) per spegnerla.
 WEB_PUSH_ATTIVO = True
+
+# Gli avvisi su Telegram in privato (4 dic 2026): chi entra con Nostr puo'
+# collegare la chat del bot SOLO per gli avvisi, con un codice monouso,
+# senza unire gli account (Profilo → Avvisi → «✈️ Avvisi anche su Telegram
+# (in privato)»). Nasce ACCESA; False e riavvia (o il pannello) per
+# spegnerla: il tasto sparisce e il bot non manda piu' niente alle chat
+# collegate (i collegamenti restano).
+AVVISI_PRIVATI_ATTIVO = True
 # Il timbro delle notifiche (chiave VAPID) lo crea il server da solo e lo
 # tiene nel database: questa riga resta VUOTA. Serve solo per imporne uno
 # (base64url della chiave privata P-256). E' un segreto: mai in chat.

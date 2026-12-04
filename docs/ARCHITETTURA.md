@@ -39615,3 +39615,34 @@ il foglio `estrazioneSheet`).
   (`viaEuroContinuaSd`) e la riga finta da scambio P2P (`viaEuroSdRiga`)
   che fa disegnare la pagina in euro di sempre. Il perché: CANTIERI, «Il
   salvadanaio di vendita».
+- GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato):
+  leva `AVVISI_PRIVATI_ATTIVO` (accesa). Un account entrato con Nostr
+  (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza
+  `esegui_fusione`. Tabella `avvisi_recapiti(tg_id, canale, indirizzo,
+  senza_dettagli, creato)`, chiave `(tg_id, canale)`: `canale` 'telegram'
+  (indirizzo = id della chat), pronta per 'simplex'; un Telegram puo'
+  servire piu' profili. Nessun nome, nessun @username salvato. Giro:
+  `POST /api/me/avvisi-privati/codice` (async, solo tg_id < 0) da' un
+  codice di 8 simboli da `ALFABETO_CODICE_AVVISI` (niente 0/O/1/I/L,
+  almeno due cifre), 10 minuti, uno vivo per account, in `CODICI_AVVISI`
+  (in memoria, nel loop come `CODICI_FUSIONE`); il bot lo accetta come
+  `/start avvisi_CODICE` (`PREFISSO_AVVISI`, prima della fusione), come
+  `/avvisi CODICE` o scritto da solo (`normalizza_codice_avvisi`: vuole
+  una cifra, cosi' una parola non sembra un codice; prima dell'assistente).
+  Freno: `TENTATIVI_AVVISI_MAX` codici sbagliati per chat in un'ora.
+  `avvisi_privati_dal_bot` manda prima l'avviso di sicurezza all'account
+  (notifica(): DM e avviso in app, la riga non c'e' ancora) e poi scrive
+  la riga (un ricollegamento sposta la chat e tiene `senza_dettagli`).
+  L'invio: in `notifica()`, per tg_id < 0, `_avvisi_privati_manda` ANCHE
+  alla chat, col bottone che resta il link del sito
+  (`_manda_telegram(..., dentro_telegram=False)`: la Mini App aprirebbe
+  l'account Telegram di chi legge); con `senza_dettagli` la sola
+  `TESTO_AVVISO_SENZA_DETTAGLI` e nessun bottone. Via la riga: `POST
+  /api/me/avvisi-privati {scollega}` (anche a leva spenta), `/avvisi` →
+  «🔕 Smetti di riceverli» (`avp:via`, tutte le righe di QUELLA chat
+  privata), la cancellazione dell'account (`CANCELLA_TOGLI`) e l'unione
+  (`esegui_fusione`). `GET /api/me/avvisi-privati` e `/api/me`
+  (`avvisi_privati`) danno solo `{attivo, collegato, senza_dettagli}`, mai
+  la chat. Pagina: `rigaAvvisiPrivati` nel ramo Nostr di `renderAvvisi`;
+  aspetta il bot chiedendo ogni 5 s finche' il codice vale. Il perche':
+  CANTIERI, «Gli avvisi su Telegram in privato».
