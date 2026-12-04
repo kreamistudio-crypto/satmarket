@@ -141681,7 +141681,7 @@ def prove_pagina_scambio_ridisegno():
         return pezzo_js(mini, firma, "\n}\n") + "\n}"
 
     FIRME = ["function ridisegnaSeCambiaP2P(box, html){",
-             "function posaPezziP2P(box, nuovi){",
+             "function posaPezziP2P(box, nuovi, firma){",
              "function pezziCheRestanoP2P(vecchi, nuovi){"]
     prova("le tre funzioni ci sono, una volta sola", [1, 1, 1],
           [mini.count(f) for f in FIRME])
@@ -141694,7 +141694,8 @@ def prove_pagina_scambio_ridisegno():
     if not node:
         salta("il banco della pagina che si ridisegna", "node non c'e'")
         return
-    banco = "\n".join(fn(f) for f in FIRME) + r"""
+    # la firma di ogni pezzo (4 dic 2026, vedi prove_chat_non_si_rifa)
+    banco = "\n".join(fn(f) for f in FIRME + ["function firmaPezzoP2P(n){"]) + r"""
 class Nodo {
   constructor(html){ this.nodeType = 1; this.outerHTML = html;
                      this.parentNode = null; this.mosse = 0; }
@@ -141792,6 +141793,265 @@ console.log(JSON.stringify(out));
           [[[0, 0], [2, 2]], [[1, 1], [2, 2]], [], [[0, 0]]], out["coppie"])
     prova("il ripiego senza un DOM vero e' la pagina di sempre, intera",
           "<p>nuovo</p>", out["ripiego"])
+
+
+def prove_chat_non_si_rifa():
+    """LA CHAT NON SI RIFA' MENTRE SI SCRIVE (4 dic 2026, cantiere
+    chat-p2p-chiude, da un utente in uno scambio vero: «mi si chiude da
+    sola senza aver cliccato su Invia»). Il campo di testo, nell'HTML,
+    porta la bozza di quando e' nato; quello nuovo la bozza di adesso:
+    alla prima lettera il riquadro della chat non era piu' «uguale» e a
+    ogni ridisegno della pagina dello scambio si riscriveva intero — il
+    campo col fuoco spariva, la tastiera del telefono si chiudeva. La
+    pagina on-chain era peggio: `box.innerHTML` a ogni giro.
+    Adesso il riquadro resta lo STESSO nodo e si rimette in pari da
+    dentro: la lista che cambia si riscrive, il piede solo se cambia
+    mestiere, il campo mai per quel che ci si e' scritto. Qui la
+    meccanica su un DOM di cartone; il fuoco e il cursore veri li ha
+    provati il banco nel Chromium della sessione (verbale in CANTIERI)."""
+    print("\n[la chat non si rifa' mentre si scrive]")
+    import json as _js
+    import shutil as _sh
+    import subprocess as _sp
+    import tempfile as _tf
+    mini = open("miniapp.html", encoding="utf-8").read()
+    nudo = lambda js: re.sub(r"/\*[\s\S]*?\*/", "", js)
+
+    def fn(firma):
+        if firma not in mini:
+            return ""
+        return pezzo_js(mini, firma, "\n}\n") + "\n}"
+
+    FIRME = ["function posaPezziP2P(box, nuovi, firma){",
+             "function pezziCheRestanoP2P(vecchi, nuovi){",
+             "function firmaPezzoP2P(n){",
+             "function firmaDentroChatP2P(n){",
+             "function chatScRiposaP2P(vecchio, nuovo){",
+             "function firmaSoloChatP2P(n){",
+             "function ridisegnaTenendoChatP2P(box, html){"]
+    prova("le funzioni della chat che resta ci sono, una volta sola",
+          [1] * len(FIRME), [mini.count(f) for f in FIRME])
+    oc = nudo(fn("async function renderP2POnchain(){"))
+    prova("la pagina on-chain passa da ridisegnaTenendoChatP2P, e la "
+          "scheda non si scrive piu' con innerHTML",
+          (1, False),
+          (oc.count("ridisegnaTenendoChatP2P(box, offOc + schedaOnchainP2P(o));"),
+           "box.innerHTML = schedaOnchainP2P(o)" in oc))
+
+    node = _sh.which("node")
+    if not node:
+        salta("il banco della chat che resta", "node non c'e'")
+        return
+    banco = "let p2pFirmaUnica = 0;\n" + "\n".join(fn(f) for f in FIRME[:-1]) + r"""
+/* un DOM di cartone con quel che serve: id, attributi, figli, e un
+   campo di testo che nell'HTML porta la bozza di QUANDO E' NATO */
+class El {
+  constructor(tag, at, figli){
+    this.nodeType = 1; this.tagName = tag.toUpperCase(); this.at = at || {};
+    this.id = this.at.id || ''; this.childNodes = []; this.parentNode = null;
+    this.mosse = 0; this.scrollTop = 0; this.scrollHeight = 100; this.clientHeight = 100;
+    (figli || []).forEach(f => { this.insertBefore(f, null); });
+    this.childNodes.forEach(f => { f.mosse = 0; });
+  }
+  getAttribute(k){ return k in this.at ? this.at[k] : null; }
+  get outerHTML(){
+    const a = Object.keys(this.at).map(k => ' ' + k + '="' + this.at[k] + '"').join('');
+    return '<' + this.tagName + a + '>' + this.childNodes.map(f => f.outerHTML).join('') + '</' + this.tagName + '>';
+  }
+  get nextSibling(){
+    if (!this.parentNode) return null;
+    const f = this.parentNode.childNodes;
+    return f[f.indexOf(this) + 1] || null;
+  }
+  remove(){
+    if (!this.parentNode) return;
+    const f = this.parentNode.childNodes;
+    f.splice(f.indexOf(this), 1);
+    this.parentNode = null;
+  }
+  insertBefore(n, rif){
+    if (n.parentNode) n.remove();
+    const i = rif ? this.childNodes.indexOf(rif) : this.childNodes.length;
+    this.childNodes.splice(i, 0, n);
+    n.parentNode = this; n.mosse++;
+    return n;
+  }
+  querySelector(sel){
+    const cl = sel.replace(/^\./, '');
+    for (const f of this.childNodes) {
+      if (f.nodeType !== 1) continue;
+      if (String(f.at.class || '').split(' ').indexOf(cl) >= 0) return f;
+      const g = f.querySelector(sel); if (g) return g;
+    }
+    return null;
+  }
+}
+class Campo extends El {
+  constructor(id, nato){ super('textarea', {id: id}); this.nato = nato; this.value = nato; }
+  get outerHTML(){ return '<TEXTAREA id="' + this.id + '">' + this.nato + '</TEXTAREA>'; }
+}
+const T = (s) => ({nodeType: 3, nodeValue: s, parentNode: null, mosse: 0,
+                   get outerHTML(){ return s; },
+                   remove(){ if (this.parentNode) { const f = this.parentNode.childNodes; f.splice(f.indexOf(this), 1); this.parentNode = null; } }});
+function chat(bozza, msgs, modo){
+  return new El('div', {class: 'chatmod chatsc', id: 'p2pChatSc', 'data-scheda': 'chat'}, [
+    new El('b', {}, [T('Chat con Ada')]),
+    new El('div', {class: 'chatmod-lista', id: 'p2pChatScLista'}, msgs.map(m => new El('div', {}, [T(m)]))),
+    new El('div', {id: 'p2pChatScPiede', 'data-modo': modo || 'scrivi'}, (modo || 'scrivi') === 'scrivi'
+      ? [new Campo('p2pChatScTesto', bozza), new El('small', {id: 'p2pChatScConto'}, [T(bozza.length + '/500')])]
+      : [new El('div', {class: 'hint'}, [T('Si apre appena Ada apre lo scambio.')])]),
+    new El('div', {class: 'hint'}, [T('patto')])]);
+}
+function pagina(anello, bozza, msgs, modo, senzaChat){
+  return [new El('div', {class: 'anello'}, [T(anello)]), new El('div', {'data-scheda': 'passi'}, [T('passi')])]
+    .concat(senzaChat ? [] : [chat(bozza, msgs, modo)])
+    .concat([new El('div', {'data-scheda': 'passi'}, [T('esci')])]);
+}
+/* chi scrive: la pagina c'e', il campo ha il testo nuovo (la bozza la
+   tiene `p2pChatScBozza`, quindi il riquadro nuovo nasce con quella) */
+function giro(prima, dopo, firma){
+  const box = new El('div', {id: 'p2pOrdineCorpo'}, prima);
+  const c0 = box.querySelector('.chatsc'), campo0 = c0 && c0.childNodes[2].childNodes[0];
+  if (campo0 && campo0.tagName === 'TEXTAREA') campo0.value = 'Ciao, ti pago appe';
+  const lista0 = c0 && c0.childNodes[1];
+  posaPezziP2P(box, dopo, firma);
+  const c1 = box.querySelector('.chatsc'), piede1 = c1 && c1.childNodes[2];
+  const campo1 = piede1 && piede1.childNodes[0];
+  return {chatStessa: !!c1 && c1 === c0, chatMossa: c0 ? c0.mosse : -1,
+          campoStesso: !!campo1 && campo1 === campo0,
+          testo: campo1 && campo1.tagName === 'TEXTAREA' ? campo1.value : null,
+          listaStessa: !!c1 && c1.childNodes[1] === lista0,
+          messaggi: c1 ? c1.childNodes[1].childNodes.length : 0,
+          modo: piede1 ? piede1.getAttribute('data-modo') : null,
+          anello: box.childNodes[0].childNodes[0].nodeValue,
+          pezzi: box.childNodes.length};
+}
+const out = {};
+out.scrive = giro(pagina('10s', '', ['a']), pagina('9s', 'Ciao, ti pago appe', ['a']));
+out.arriva = giro(pagina('10s', '', ['a']), pagina('9s', 'Ciao, ti pago appe', ['a', 'b']));
+out.mestiere = giro(pagina('10s', '', [], 'attesa'), pagina('9s', '', [], 'scrivi'));
+out.finita = giro(pagina('10s', '', ['a']), pagina('9s', '', [], 'scrivi', true));
+out.onchain = giro(pagina('10s', '', ['a']), pagina('9s', 'Ciao, ti pago appe', ['a', 'b']), firmaSoloChatP2P);
+console.log(JSON.stringify(out));
+"""
+    f = _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8")
+    f.write(banco)
+    f.close()
+    try:
+        r = _sp.run([node, f.name], capture_output=True, timeout=60,
+                    encoding="utf-8", errors="replace")
+    finally:
+        os.unlink(f.name)
+    try:
+        out = _js.loads(r.stdout.strip().splitlines()[-1])
+    except Exception:
+        out = None
+    if r.returncode != 0 or not isinstance(out, dict):
+        prova("il banco della chat che resta gira", "",
+              (r.stderr or r.stdout or "")[-600:])
+        return
+    prova("IL CASO VERO: si scrive e la pagina si ridisegna (l'anello "
+          "cambia) — il riquadro e il campo restano gli STESSI nodi, mai "
+          "spostati, col testo scritto",
+          {"chatStessa": True, "chatMossa": 0, "campoStesso": True,
+           "testo": "Ciao, ti pago appe", "anello": "9s"},
+          {k: out["scrive"][k] for k in ("chatStessa", "chatMossa", "campoStesso", "testo", "anello")})
+    prova("arriva un messaggio mentre si scrive: la lista si riscrive, il "
+          "campo resta",
+          {"chatStessa": True, "campoStesso": True, "listaStessa": False,
+           "messaggi": 2, "testo": "Ciao, ti pago appe"},
+          {k: out["arriva"][k] for k in ("chatStessa", "campoStesso", "listaStessa", "messaggi", "testo")})
+    prova("il piede che cambia mestiere («si apre appena…» → «scrivi») "
+          "si rifa': il campo nasce",
+          {"chatStessa": True, "modo": "scrivi", "testo": ""},
+          {k: out["mestiere"][k] for k in ("chatStessa", "modo", "testo")})
+    prova("la chat che se ne va dalla pagina se ne va davvero",
+          {"chatStessa": False, "pezzi": 3},
+          {k: out["finita"][k] for k in ("chatStessa", "pezzi")})
+    prova("LA PAGINA ON-CHAIN: tutto si rifa' come con innerHTML, tranne "
+          "la chat, che resta col campo e prende il messaggio nuovo",
+          {"chatStessa": True, "campoStesso": True, "messaggi": 2,
+           "testo": "Ciao, ti pago appe", "anello": "9s", "pezzi": 4},
+          {k: out["onchain"][k] for k in ("chatStessa", "campoStesso", "messaggi", "testo", "anello", "pezzi")})
+
+    # IL «FATTO» CHE BUTTAVA FUORI (stesso cantiere, dal video
+    # dell'utente): il battito del deposito on-chain, a deposito gia'
+    # visto, rimandava a «I miei scambi» chi era rientrato per scrivere
+    bat = nudo(fn("async function battitoDepositoOnchainP2P(){"))
+    prova("il battito del deposito guarda solo un deposito NON ancora visto",
+          True, "o.stato === 'preso' && !depositoVistoOnchainP2P(o)" in bat)
+    banco2 = "\n".join(fn(f) for f in [
+        "async function battitoDepositoOnchainP2P(){",
+        "function depositoVistoOnchainP2P(o){",
+        "function scriveInChatOcP2P(){"]) + r"""
+let p2pOnchainOsserva = 0, p2pOnchainAperto = 7, p2pOnchainMiei = [];
+const API_BASE = '/api', P2P_TORNA_MS = 1;
+const diario = [];
+let risposta = null, campo = null, schede = '';
+const document = {visibilityState: 'visible', activeElement: null};
+const vistaAttivaP2P = () => 'view-p2ponchain';
+const authHdr = () => 'x';
+const setTimeout = () => 0, clearTimeout = () => {};
+const osservaDepositoOnchainP2P = () => {};
+const fetch = async (u) => { diario.push('fetch'); return {ok: true, json: async () => risposta}; };
+const attesaP2P = () => () => {};
+const spuntaAttesaP2P = async (t) => { diario.push('velo ' + t); };
+const chiudiFoglioP2P = () => {};
+const go = v => { diario.push('go ' + v); };
+const renderP2POnchain = () => { diario.push('ridisegna'); };
+const chatScEl = id => id === 'p2pChatScTesto' ? campo : null;
+const el = id => id === 'p2pOnchainCorpo' ? {classList: {contains: c => c === 'a-schede' && !!schede},
+                                             getAttribute: () => schede} : null;
+async function caso(o, srv, conCampo, scheda){
+  diario.length = 0; p2pOnchainAperto = 7; p2pOnchainMiei = [o]; risposta = srv;
+  campo = conCampo ? {value: conCampo === 'fuoco' ? '' : conCampo} : null;
+  document.activeElement = conCampo === 'fuoco' ? campo : null;
+  schede = scheda || '';
+  await battitoDepositoOnchainP2P();
+  return diario.slice();
+}
+(async () => {
+  const base = {id: 7, ruolo: 'compratore', stato: 'preso', importo_sats: 1000, ammanco_ok_sats: 0};
+  const visto = Object.assign({}, base, {visti_sats: 1000});
+  const out = {};
+  out.giaVisto = await caso(Object.assign({}, visto), visto, 'Ciao, ti pa');
+  out.giaVistoVuota = await caso(Object.assign({}, visto), visto, null);
+  out.appenaVisto = await caso(Object.assign({}, base, {visti_sats: 0}), visto, null);
+  out.scrive = await caso(Object.assign({}, base, {visti_sats: 0}), visto, 'fuoco');
+  out.bozza = await caso(Object.assign({}, base, {visti_sats: 0}), visto, 'Ciao');
+  out.schedaChat = await caso(Object.assign({}, base, {visti_sats: 0}), visto, null, 'chat');
+  out.nonAncora = await caso(Object.assign({}, base, {visti_sats: 0}), Object.assign({}, base, {visti_sats: 10}), null);
+  console.log(JSON.stringify(out));
+})();
+"""
+    f = _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8")
+    f.write(banco2)
+    f.close()
+    try:
+        r = _sp.run([node, f.name], capture_output=True, timeout=60,
+                    encoding="utf-8", errors="replace")
+    finally:
+        os.unlink(f.name)
+    try:
+        out = _js.loads(r.stdout.strip().splitlines()[-1])
+    except Exception:
+        out = None
+    if r.returncode != 0 or not isinstance(out, dict):
+        prova("il banco del battito del deposito gira", "",
+              (r.stderr or r.stdout or "")[-600:])
+        return
+    prova("IL CASO VERO: deposito gia' visto (card «Deposito inviato»), chi "
+          "rientra a scrivere non viene rimandato fuori — e il server non si "
+          "richiama", {"giaVisto": [], "giaVistoVuota": []},
+          {k: out[k] for k in ("giaVisto", "giaVistoVuota")})
+    prova("il deposito che si vede ADESSO, a chat ferma: il velo «Fatto» e "
+          "«I miei scambi», come prima",
+          ["fetch", "velo Fatto", "go p2pmiei"], out["appenaVisto"])
+    prova("...ma chi in quel momento scrive in chat (cursore, bozza, scheda "
+          "«Chat») resta dov'e', e la pagina si rimette in pari",
+          [["fetch", "ridisegna"]] * 3, [out["scrive"], out["bozza"], out["schedaChat"]])
+    prova("il deposito non ancora visto: si guarda e si resta",
+          ["fetch"], out["nonAncora"])
 
 
 def prove_dati_spedizione_copia():
@@ -235487,14 +235747,20 @@ console.log(JSON.stringify({segni, r1, dopoImporti, dopoChat, r2, r3, r4, r5}));
                         "chatOcModHTML(o) : '');"])])
     rid = _fn_js(mini, "function ridisegnaSeCambiaP2P(box, html){")
     roc = _fn_js(mini, "async function renderP2POnchain(){")
+    # la pagina on-chain dal 4 dic 2026 passa da `ridisegnaTenendoChatP2P`
+    # (la chat non si rifa' mentre si scrive, vedi prove_chat_non_si_rifa):
+    # il segno anche li' prima del confronto, poi la barra
+    rtc = _fn_js(mini, "function ridisegnaTenendoChatP2P(box, html){")
     prova("il segno si mette PRIMA del confronto dei pezzi (sennò ogni ridisegno rifà tutto); "
-          "nella pagina on-chain dopo il disegno, e la barra si spegne sull'elenco",
-          [True, True, 3],
+          "nella pagina on-chain anche, e la barra si spegne sull'elenco",
+          [True, True, True, 3],
           [in_fila(rid, ["t.innerHTML = html;",
                          "if (typeof segnaSchedeP2P === 'function') segnaSchedeP2P(Array.from(t.content.childNodes));",
                          "posaPezziP2P(box, Array.from(t.content.childNodes));"]),
-           in_fila(roc, ["box.innerHTML = schedaOnchainP2P(o);",
-                         "segnaSchedeP2P(Array.from(box.childNodes));",
+           in_fila(rtc, ["t.innerHTML = html;",
+                         "segnaSchedeP2P(Array.from(t.content.childNodes));",
+                         "posaPezziP2P(box, Array.from(t.content.childNodes), firmaSoloChatP2P);"]),
+           in_fila(roc, ["ridisegnaTenendoChatP2P(box, offOc + schedaOnchainP2P(o));",
                          "aggiornaSchedeP2P('p2pOnchainCorpo');"]),
            roc.count("aggiornaSchedeP2P('p2pOnchainCorpo');")])
     vai = _fn_js(mini, "function vaiAllaChatP2P(){")
@@ -238322,7 +238588,7 @@ CATEGORIE = {
     importo_foglio pubblica_metodo_prima libro_vuoto_monete revolut_tre_modi eth_xmr usde p2p_monete_ritocchi p2p_monete_scelta
     indietro_dal_libro ricarica_resta p2p_canale p2p_canonico p2p_bundle
     p2p_nuvola p2p_conto_dispositivo chiavi_dalle_parole recensione_p2p ritocchi_scambio
-    pagina_scambio_ridisegno foglio_tastiera_iphone chiavi_p2p_firmate
+    pagina_scambio_ridisegno chat_non_si_rifa foglio_tastiera_iphone chiavi_p2p_firmate
     rotte_p2p_riverificate vestito_bottoni p2p_schermi_larghi
     scambi_verso passi_libro_p2p tolti_ovunque spia_passi_barattozon
     stellina_card_p2p recapito_corto causale_sepa falso_annullo iban_in_una_riga testi_p2p_confondono
@@ -239772,6 +240038,7 @@ def main():
               prove_recensione_p2p,
               prove_ritocchi_scambio,
               prove_pagina_scambio_ridisegno,
+              prove_chat_non_si_rifa,
               prove_dati_spedizione_copia,
               prove_foglio_tastiera_iphone,
               prove_servizi, prove_swap_cella, prove_swap_preventivo, prove_leve_mai_doppie,

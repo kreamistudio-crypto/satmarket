@@ -85487,7 +85487,17 @@ async function battitoDepositoOnchainP2P(){
   if (vistaAttivaP2P() !== 'view-p2ponchain') return;
   const id = Number(p2pOnchainAperto) || 0;
   const o = id && p2pOnchainMiei.find(x => Number(x.id) === id);
-  if (o && o.ruolo === 'compratore' && o.stato === 'preso' && document.visibilityState !== 'hidden') {
+  /* ⚠️ IL «FATTO» E' DEL MOMENTO IN CUI IL DEPOSITO SI VEDE, UNA VOLTA
+     (4 dic 2026, cantiere chat-p2p-chiude, da uno scambio USDT vero: «mi
+     si chiude da sola senza aver cliccato su Invia», e il video: il velo
+     «Fatto» a meta' di una frase, poi «I miei scambi»). Lo stato resta
+     `preso` finche' la rete non conferma: chi rientrava nello scambio a
+     deposito gia' visto — la sua card dice «Deposito inviato» — per
+     scrivere in chat veniva rimandato fuori dopo 15 secondi, a ogni
+     rientro. Il deposito gia' visto qui non si guarda piu' (la conferma
+     la guarda la ronda del server, e arriva con l'avviso del bot). */
+  if (o && o.ruolo === 'compratore' && o.stato === 'preso' && !depositoVistoOnchainP2P(o)
+      && document.visibilityState !== 'hidden') {
     try {
       const r = await fetch(`${API_BASE}/p2p/onchain/${id}/controlla`, {method: 'POST',
         headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()}, body: '{}'});
@@ -85495,6 +85505,12 @@ async function battitoDepositoOnchainP2P(){
       if (n && depositoVistoOnchainP2P(n) && vistaAttivaP2P() === 'view-p2ponchain'
           && Number(p2pOnchainAperto) === id) {
         Object.assign(o, n);
+        /* ...e chi sta scrivendo in chat in quel momento resta dov'e':
+           la pagina si rimette in pari da sola, senza velo e senza uscire */
+        if (typeof scriveInChatOcP2P === 'function' && scriveInChatOcP2P()) {
+          renderP2POnchain();
+          return;
+        }
         const rip = attesaP2P('');
         try { await spuntaAttesaP2P('Fatto', P2P_TORNA_MS); }
         finally { rip(); }
@@ -85510,6 +85526,15 @@ async function battitoDepositoOnchainP2P(){
     } catch(e) { /* al prossimo battito */ }
   }
   osservaDepositoOnchainP2P();
+}
+/* la chat dello scambio on-chain e' in uso: il campo ha il cursore o un
+   testo non mandato, o si sta guardando la scheda «💬 Chat» */
+function scriveInChatOcP2P(){
+  if (typeof document === 'undefined') return false;
+  const c = chatScEl('p2pChatScTesto');
+  if (c && (document.activeElement === c || String(c.value || '').trim())) return true;
+  const box = el('p2pOnchainCorpo');
+  return !!box && box.classList.contains('a-schede') && box.getAttribute('data-vedi') === 'chat';
 }
 /* PURA: il deposito di questo scambio si vede in rete? Visti almeno
    l'importo (prezzo + margine), meno l'ammanco che il margine copre
@@ -86534,9 +86559,9 @@ async function renderP2POnchain(){
     /* le offerte ricevute sul mio ordine on-chain nel libro (3 dic 2026) */
     const offOc = (o.stato === 'pending' && typeof riquadroOfferteP2P === 'function')
       ? riquadroOfferteP2P(String(o.ordine || ''), true) : '';
-    box.innerHTML = schedaOnchainP2P(o);
-    if (offOc) box.insertAdjacentHTML('afterbegin', offOc);
-    segnaSchedeP2P(Array.from(box.childNodes));
+    /* la chat non si rifa' mentre si scrive (4 dic 2026, vedi «LA CHAT
+       NON SI RIFA' MENTRE SI SCRIVE») */
+    ridisegnaTenendoChatP2P(box, offOc + schedaOnchainP2P(o));
     aggiornaSchedeP2P('p2pOnchainCorpo');
     if (bozzaV !== null && el('p2pOcRecCommento')) el('p2pOcRecCommento').value = bozzaV;
     if (rimbV && el('ocP2pRimbValore')) { el('ocP2pRimbValore').value = rimbV; onchainIncassoGuardaPresto('ocP2pRimb'); }
@@ -107419,10 +107444,15 @@ function ridisegnaSeCambiaP2P(box, html){
     box.innerHTML = html;
   }
 }
-function posaPezziP2P(box, nuovi){
-  const firma = n => n.nodeType === 1 ? n.outerHTML : n.nodeType + ':' + n.nodeValue;
+function posaPezziP2P(box, nuovi, firma){
+  firma = firma || firmaPezzoP2P;
   const vecchi = Array.from(box.childNodes);
+  /* la chat di adesso e quella nuova: se la prima resta, si rimette in
+     pari da dentro (vedi «LA CHAT NON SI RIFA' MENTRE SI SCRIVE») */
+  const chatV = vecchi.find(n => n.nodeType === 1 && n.id === 'p2pChatSc');
+  const chatN = nuovi.find(n => n.nodeType === 1 && n.id === 'p2pChatSc');
   const restano = pezziCheRestanoP2P(vecchi.map(firma), nuovi.map(firma));
+  if (chatV && chatN && restano.some(c => vecchi[c[0]] === chatV)) chatScRiposaP2P(chatV, chatN);
   if (restano.length === vecchi.length && restano.length === nuovi.length) return;
   const tenuti = new Set(restano.map(c => c[0]));
   vecchi.forEach((n, i) => { if (!tenuti.has(i)) n.remove(); });
@@ -107436,6 +107466,63 @@ function posaPezziP2P(box, nuovi){
     const n = alPosto.get(j) || nuovi[j];
     if (n.parentNode !== box || n.nextSibling !== dopo) box.insertBefore(n, dopo);
     dopo = n;
+  }
+}
+/* LA CHAT NON SI RIFA' MENTRE SI SCRIVE (4 dic 2026, cantiere
+   chat-p2p-chiude, da un utente in uno scambio vero: «mi si chiude da
+   sola senza aver cliccato su Invia»). Il riquadro della chat e' un
+   pezzo della pagina come gli altri, e il confronto e' sull'HTML: ma
+   il campo di testo, nell'HTML, porta la bozza di quando e' NATO,
+   mentre quello nuovo porta la bozza di ADESSO (`p2pChatScBozza`).
+   Alla prima lettera scritta i due non erano piu' uguali, e a ogni
+   ridisegno della pagina — un passo dello scambio, il profilo, le
+   offerte, il tempo — il riquadro si riscriveva intero: il campo col
+   fuoco spariva e sul telefono la tastiera si chiudeva. Il cursore
+   rimesso dopo (`bloccoChatScambioP2P`) non la riapre, perche' non e'
+   un tocco. Adesso il riquadro conta per quello che E' — la chat, in
+   quella scheda — e resta lo STESSO nodo; dentro si rimette in pari
+   come fa il ridisegno sul posto (`chatScRidisegnaP2P`): i pezzi
+   cambiati si riscrivono, il piede solo se ha cambiato mestiere, e un
+   campo di testo non si rifa' mai per quel che ci si e' scritto. */
+function firmaPezzoP2P(n){
+  if (n.nodeType === 1 && n.id === 'p2pChatSc')
+    return 'chatsc|' + (n.getAttribute('data-scheda') || '');
+  return n.nodeType === 1 ? n.outerHTML : n.nodeType + ':' + n.nodeValue;
+}
+/* dentro il riquadro: il piede per il suo mestiere, il campo per il suo
+   nome (la chat di Mostro ha il campo senza piede), il resto per l'HTML */
+function firmaDentroChatP2P(n){
+  if (n.nodeType === 1 && n.id === 'p2pChatScPiede')
+    return 'piede|' + (n.getAttribute('data-modo') || '');
+  if (n.nodeType === 1 && n.tagName === 'TEXTAREA') return 'campo|' + n.id;
+  return n.nodeType === 1 ? n.outerHTML : n.nodeType + ':' + n.nodeValue;
+}
+/* il riquadro che resta si rimette in pari col nuovo. La lista che
+   cambia si riscrive, e se si era in fondo ci si resta */
+function chatScRiposaP2P(vecchio, nuovo){
+  const lista = vecchio.querySelector && vecchio.querySelector('.chatmod-lista');
+  const inFondo = !lista || lista.scrollHeight - lista.scrollTop - lista.clientHeight < 40;
+  posaPezziP2P(vecchio, Array.from(nuovo.childNodes), firmaDentroChatP2P);
+  const lista2 = vecchio.querySelector && vecchio.querySelector('.chatmod-lista');
+  if (lista2 && lista2 !== lista && inFondo) lista2.scrollTop = lista2.scrollHeight;
+}
+/* LA PAGINA DELLO SCAMBIO ON-CHAIN si riscrive intera com'era, tranne
+   la chat: ogni altro pezzo ha una firma che non torna mai uguale, e
+   cosi' si rifa' come prima; il riquadro della chat resta e si rimette
+   in pari (vedi qui sopra) */
+let p2pFirmaUnica = 0;
+function firmaSoloChatP2P(n){
+  return (n.nodeType === 1 && n.id === 'p2pChatSc') ? firmaPezzoP2P(n) : 'pezzo|' + (++p2pFirmaUnica);
+}
+function ridisegnaTenendoChatP2P(box, html){
+  try {
+    const t = document.createElement('template');
+    t.innerHTML = html;
+    segnaSchedeP2P(Array.from(t.content.childNodes));
+    posaPezziP2P(box, Array.from(t.content.childNodes), firmaSoloChatP2P);
+  } catch(e) {
+    box.innerHTML = html;
+    segnaSchedeP2P(Array.from(box.childNodes));
   }
 }
 /* PURA: i pezzi che restano, cioe' la sottosequenza comune piu' lunga
