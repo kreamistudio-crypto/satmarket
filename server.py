@@ -4611,9 +4611,17 @@ _GRUPPO_RISPOSTI: dict = {}      # "chat:message_id" -> quando
 
 async def _rispondi_annuncio_gruppo(dati: dict):
     """La risposta al «#vendo», dopo l'attesa: se nel frattempo l'annuncio
-    e' stato cancellato Telegram dice di no, e non esce niente."""
+    e' stato cancellato Telegram dice di no, e non esce niente. IL NO SI
+    SCRIVE NEL LOG (5 dic 2026, il «#cerco» delle 09:57 senza risposta,
+    sì di Andrea): il numero dell'annuncio e il motivo di Telegram, mai
+    il testo di nessuno. Un errore di rete lo scrive gia' `bot_api`."""
     await asyncio.sleep(GRUPPO_INFLUENCER_ATTESA_S)
-    await bot_api("sendMessage", dati)
+    r = await bot_api("sendMessage", dati)
+    if isinstance(r, dict) and not r.get("ok"):
+        motivo = str(r.get("description") or "")[:200]
+        print(f"⚠️ Pubblicalo nel gruppo: Telegram non lo manda "
+              f"(annuncio {dati['reply_parameters']['message_id']}, "
+              f"errore {r.get('error_code')}: {motivo})")
 
 
 async def annuncio_nel_gruppo_influencer(msg: dict, mittente: dict, testo: str):

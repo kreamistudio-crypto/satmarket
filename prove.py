@@ -39045,6 +39045,31 @@ def prove_gruppo_influencer():
     amb["asyncio"] = _aio
     prova("...e prima aspetta 10 secondi: il «#vendo» cancellato fa in tempo a sparire",
           [[10], 103], [dormite, chiamate[0][1]["reply_parameters"]["message_id"]])
+    # IL NO DI TELEGRAM NEL LOG (5 dic 2026, il «#cerco» delle 09:57 senza
+    # risposta): numero dell'annuncio e motivo, mai il testo di nessuno
+    import io as _io, contextlib as _cl
+    amb["GRUPPO_INFLUENCER_ATTESA_S"] = 0
+    vecchio_bot = amb["bot_api"]
+
+    def scritto(risposta):
+        async def bot_no(metodo, dati):
+            return risposta
+        amb["bot_api"] = bot_no
+        fuori = _io.StringIO()
+        with _cl.redirect_stdout(fuori):
+            _aio.run(f_(*a_))
+        return fuori.getvalue()
+    no = scritto({"ok": False, "error_code": 400,
+                  "description": "Bad Request: message to be replied not found"})
+    si = scritto({"ok": True, "result": {"message_id": 5}})
+    muto = scritto(None)
+    amb["bot_api"] = vecchio_bot
+    prova("quando Telegram dice di no, il log scrive il numero dell'annuncio e il "
+          "motivo, senza il testo della risposta; quando dice si' (o la rete l'ha "
+          "gia' detto `bot_api`) tace",
+          [True, True, False, "", ""],
+          ["annuncio 103, errore 400: Bad Request: message to be replied not found" in no,
+           no.startswith("⚠️ Pubblicalo nel gruppo"), "deposito di garanzia" in no, si, muto])
     smista = codice(pezzo("gestisci_update"))
     prova("il campanello passa al gruppo dell'influencer quel che non e' un comando, "
           "PRIMA DELLA GUARDIA (che scarta didascalie e post a nome di un canale) e della "

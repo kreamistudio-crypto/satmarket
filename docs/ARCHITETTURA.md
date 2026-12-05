@@ -8564,7 +8564,9 @@
   `GRUPPO_INFLUENCER_ATTESA_S` (10 s), esce SOLO citando l'annuncio
   (`allow_sending_without_reply: False`: il «#vendo» a mano che il bot
   dell'Espositorio cancella e ripubblica dal canale non prende risposta)
-  e una volta per messaggio (`_GRUPPO_RISPOSTI`, in memoria, un'ora). Il link è
+  e una volta per messaggio (`_GRUPPO_RISPOSTI`, in memoria, un'ora); un no
+  di Telegram si legge nel journal, «⚠️ Pubblicalo nel gruppo: Telegram
+  non lo manda» col numero dell'annuncio e il motivo. Il link è
   `link_p2p_invito`: `?startapp=p2p_inv_<codice>[_v|_c]`, che la pagina
   rilegge in `/p2p?invito=<codice>[&pubblica=vendo|compro]` — il codice
   si applica subito a chi è appena arrivato (`collega_invito`), e
