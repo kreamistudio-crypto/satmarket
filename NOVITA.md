@@ -1420,3 +1420,9 @@ frase: «🎁 Apri un'estrazione» adesso c'è su tutti i tuoi annunci, non solo
 dove: la scheda di un tuo annuncio → «🎁 Apri un'estrazione».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-05 · biglietto-gratis-o-a-pagamento
+frase: Vuoi far pagare i biglietti della tua estrazione? Al passo «Quando si estrae» la prima scelta è il biglietto: «🎟 Gratis» o «⚡ A pagamento», e con «A pagamento» scrivi subito quanti sats. Se vuoi chiudere a un numero di partecipanti col biglietto a pagamento, scegli «⏱ Il primo dei due».
+dove: «🎁 Apri un'estrazione» nella scheda del tuo annuncio, o «Vendi» → «🎁 Mettere in palio», passo 3.
+leva: ESTRAZIONI_BIGLIETTO_A_PAGAMENTO
+pubblico: sì

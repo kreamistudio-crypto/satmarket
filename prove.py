@@ -214676,12 +214676,14 @@ def prove_premio_da_vendi():
            in pezzo_js(mini, "async function inviaEstrazione(btn){", "\n}\n")))
     js_b = ("const campi = {estrPrezzo: {value: '1.500'}, estrMinimo: {value: '10'}};\n"
             "const el = id => campi[id];\nlet estrBigliettoAcceso = true;\n"
+            "let estrBigliettoScelto = 'paga';\n"
             + pezzo_js(mini, "function estrBiglietto(sc){", "\n}\n") + "\n}\n"
             "const L = {modo: 'link', quando: 'data'};\n"
             "const f = [estrBiglietto(L), estrBiglietto({...L, quando: 'numero'}),"
             " estrBiglietto({...L, modo: 'inviti'}), estrBiglietto({...L, quando: 'primo'})];\n"
             "campi.estrPrezzo.value = '0'; f.push(estrBiglietto(L));\n"
             "campi.estrPrezzo.value = '900'; estrBigliettoAcceso = false; f.push(estrBiglietto(L));\n"
+            "estrBigliettoAcceso = true; estrBigliettoScelto = 'gratis'; f.push(estrBiglietto(L));\n"
             "console.log(JSON.stringify(f));\n")
     rb = _node_banco(js_b)
     if rb is None:
@@ -214690,10 +214692,34 @@ def prove_premio_da_vendi():
         g = {"prezzo_sats": 0, "minimo": 0}
         prova("il biglietto per il server: prezzo e minimo col link a una "
               "data; «il primo dei due» col prezzo ma senza minimo (3 dic "
-              "2026); gratis (0 e 0) «solo a N», con gli invitati, a prezzo 0 "
-              "o a leva spenta",
+              "2026); gratis (0 e 0) «solo a N», con gli invitati, a prezzo 0, "
+              "a leva spenta, o con «🎟 Gratis» scelto (5 dic 2026)",
               [{"prezzo_sats": 1500, "minimo": 10}, g, g,
-               {"prezzo_sats": 1500, "minimo": 0}, g, g], rb)
+               {"prezzo_sats": 1500, "minimo": 0}, g, g, g], rb)
+    # IL BIGLIETTO IN CIMA AL PASSO (5 dic 2026, Andrea: «il prezzo
+    # opzionale, di default gratis e se no con un costo»)
+    _pag = mini[mini.index('data-pagina="quando"'):]
+    _pag = _pag[:_pag.index('data-pagina="fine"')]
+    prova("il biglietto e' la prima cosa del passo «quando»: «🎟 Gratis» "
+          "acceso di serie, «⚡ A pagamento», e il prezzo li' sotto",
+          (True, True, True, True),
+          (_pag.index('id="estrBigliettoBox"') < _pag.index('id="estrQuando"'),
+           'data-big="gratis" class="on" onclick="estrScegliBiglietto(\'gratis\')">🎟 Gratis</button>' in _pag,
+           'onclick="estrScegliBiglietto(\'paga\')">⚡ A pagamento</button>' in _pag,
+           _pag.index('id="estrBigliettoBox"') < _pag.index('id="estrPrezzoRiga"')
+           < _pag.index('id="estrBigliettoInviti"')))
+    _agg = pezzo_js(mini, "function estrAggiornaPrezzo(){", "\n}\n")
+    _sce = pezzo_js(mini, "function estrScegliBiglietto(b){", "\n}\n")
+    prova("...a pagamento «A un numero» si spegne e lo dice, e se era scelto "
+          "passa al «primo dei due»; con gli invitati la riga del gratis",
+          (True, True, True, True, True),
+          ("num.disabled = paga;" in _agg,
+           "'Solo col biglietto gratis'" in _agg,
+           "if (estrBigliettoScelto === 'paga' && estrQuandoScelto === 'numero') {\n    estrScegliQuando('primo');" in _sce,
+           "el('estrBigliettoInviti').style.display = (estrBigliettoAcceso && !link) ? '' : 'none';" in _agg,
+           "Con I miei invitati il biglietto è gratis</div>" in _pag))
+    prova("...e ogni foglio nuovo riparte da «Gratis»", True,
+          "estrBigliettoScelto = 'gratis';" in pezzo_js(mini, "function estrAzzera(){", "\n}\n"))
     prova("aggiornaFormVendi veste il banner per ultimo", True,
           pezzo_js(mini, "function aggiornaFormVendi(){", "\n}\n")
           .rstrip().endswith("vestiCosaVendi();"))

@@ -21174,9 +21174,38 @@ document.getElementById('cartello')?.remove();</script>
          parte l'estrazione»): la data com'era, il numero di partecipanti
          da solo, o il primo dei due. Il notaio e' lo stesso blocco. -->
     <div class="estr-pagina" data-pagina="quando" hidden>
+      <!-- IL BIGLIETTO IN CIMA (5 dic 2026, Andrea: «forse serve qualcosa
+           di piu semplice, il prezzo opzionale, di default gratis e se no
+           con un costo»): stava in fondo, sotto le scelte del «quando», e
+           spariva con alcune di loro — un utente non l'ha trovato. Ora la
+           scelta e' la prima cosa del passo; le regole del 3 dic restano
+           (`estrAggiornaPrezzo`). Testi approvati da Andrea. -->
+      <div id="estrBigliettoBox" style="display:none">
+        <b style="font-size:13.5px">Prezzo del biglietto</b>
+        <div class="estr-modo" id="estrBiglietto">
+          <button type="button" data-big="gratis" class="on" onclick="estrScegliBiglietto('gratis')">🎟 Gratis</button>
+          <button type="button" data-big="paga" onclick="estrScegliBiglietto('paga')">⚡ A pagamento</button>
+        </div>
+      <div id="estrPrezzoRiga" style="display:none">
+        <div class="field" style="display:flex;gap:10px;align-items:center">
+          <input id="estrPrezzo" type="text" inputmode="numeric" autocomplete="off" value="0" style="flex:1">
+          <span style="font-weight:800;color:var(--muted)">sats</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = gratis. Con un prezzo, ogni biglietto si paga dritto al tuo Lightning address (Barattolo non lo tocca e non prende niente), e finché l'estrazione non è fatta l'annuncio non si toglie.</div>
+        <div id="estrMinimoRiga">
+        <div class="qta-riga"><span class="qta-lab">Minimo di biglietti</span></div>
+        <div class="field" style="display:flex;gap:10px;align-items:center">
+          <input id="estrMinimo" type="text" inputmode="numeric" autocomplete="off" value="0" style="flex:1">
+          <span style="font-weight:800;color:var(--muted)">biglietti</span>
+        </div>
+        <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = nessun minimo. Con un minimo, chi compra il biglietto lo paga a Barattolo e il pagamento resta in sospeso: se entro 48 ore si arriva al minimo l'estrazione si fa e i sats ti arrivano a estrazione fatta; se no, tornano da soli a chi li ha pagati, senza costi. Dura almeno 3 giorni.</div>
+        </div>
+      </div>
+      </div>
+      <div id="estrBigliettoInviti" style="display:none;font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px">Con I miei invitati il biglietto è gratis</div>
       <b style="font-size:13.5px">Quando si estrae</b>
       <div class="estr-quando" id="estrQuando">
-        <button type="button" data-quando="numero" onclick="estrScegliQuando('numero')"><span class="eq-ico" aria-hidden="true">👥</span><span><b>A un numero di partecipanti</b><span class="eq-sub">Per esempio 100: al centesimo la lista si chiude e si estrae</span></span></button>
+        <button type="button" data-quando="numero" onclick="estrScegliQuando('numero')"><span class="eq-ico" aria-hidden="true">👥</span><span><b>A un numero di partecipanti</b><span class="eq-sub" id="estrNumeroSub">Per esempio 100: al centesimo la lista si chiude e si estrae</span></span></button>
         <button type="button" data-quando="data" class="on" onclick="estrScegliQuando('data')"><span class="eq-ico" aria-hidden="true">📅</span><span><b>A una data</b><span class="eq-sub">Fra quanti giorni si chiude, con chi c'è</span></span></button>
         <button type="button" data-quando="primo" onclick="estrScegliQuando('primo')"><span class="eq-ico" aria-hidden="true">⏱</span><span><b>Il primo dei due</b><span class="eq-sub">Il numero, o al più tardi la data</span></span></button>
       </div>
@@ -21195,22 +21224,6 @@ document.getElementById('cartello')?.remove();</script>
         </div>
       </div>
       <div id="estrQuandoNota" style="font-size:13px;color:var(--muted);font-weight:600;margin-bottom:10px"></div>
-      <div id="estrPrezzoRiga" style="display:none">
-        <div class="qta-riga"><span class="qta-lab">Prezzo del biglietto</span></div>
-        <div class="field" style="display:flex;gap:10px;align-items:center">
-          <input id="estrPrezzo" type="text" inputmode="numeric" autocomplete="off" value="0" style="flex:1">
-          <span style="font-weight:800;color:var(--muted)">sats</span>
-        </div>
-        <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = gratis. Con un prezzo, ogni biglietto si paga dritto al tuo Lightning address (Barattolo non lo tocca e non prende niente), e finché l'estrazione non è fatta l'annuncio non si toglie.</div>
-        <div id="estrMinimoRiga">
-        <div class="qta-riga"><span class="qta-lab">Minimo di biglietti</span></div>
-        <div class="field" style="display:flex;gap:10px;align-items:center">
-          <input id="estrMinimo" type="text" inputmode="numeric" autocomplete="off" value="0" style="flex:1">
-          <span style="font-weight:800;color:var(--muted)">biglietti</span>
-        </div>
-        <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;margin:-4px 0 10px">0 = nessun minimo. Con un minimo, chi compra il biglietto lo paga a Barattolo e il pagamento resta in sospeso: se entro 48 ore si arriva al minimo l'estrazione si fa e i sats ti arrivano a estrazione fatta; se no, tornano da soli a chi li ha pagati, senza costi. Dura almeno 3 giorni.</div>
-        </div>
-      </div>
     </div>
     <div class="estr-pagina" data-pagina="fine" hidden>
       <!-- IL PREMIO IN SATS (4 dic 2026, cantiere premio-sats; Andrea aveva
@@ -65293,11 +65306,39 @@ const ESTR_PAGINE_TITOLO = {chi: '🎁 Chi partecipa', quando: '🎁 Quando si e
                             fine: '🎁 Regolamento e riepilogo'};
 let estrQuandoScelto = 'data', estrDaVendi = false, estrPasso = 0;
 /* il biglietto a pagamento c'e' solo dall'annuncio, col link e con la data */
+/* IL BIGLIETTO IN CIMA AL PASSO (5 dic 2026): «🎟 Gratis» di serie o
+   «⚡ A pagamento», e solo col link nuovo (con gli invitati una riga lo
+   dice). Le regole del 3 dic non cambiano, cambia l'ordine: a pagamento
+   «👥 A un numero» si spegne («Solo col biglietto gratis»: senza data i
+   sats pagati sarebbero gia' da chi regala), e se era scelto passa a
+   «⏱ Il primo dei due», che si chiude comunque al numero. */
+let estrBigliettoScelto = 'gratis';
+const ESTR_NUMERO_SUB = 'Per esempio 100: al centesimo la lista si chiude e si estrae';
+function estrScegliBiglietto(b){
+  haptic();
+  estrBigliettoScelto = b === 'paga' ? 'paga' : 'gratis';
+  if (estrBigliettoScelto === 'paga' && estrQuandoScelto === 'numero') {
+    estrScegliQuando('primo');     // chiama estrAggiornaPrezzo
+    return;
+  }
+  estrAggiornaPrezzo();
+}
 function estrAggiornaPrezzo(){
-  el('estrPrezzoRiga').style.display = (estrBigliettoAcceso && estrModo === 'link'
-    && estrQuandoScelto !== 'numero') ? '' : 'none';
+  const link = estrBigliettoAcceso && estrModo === 'link';
+  const paga = link && estrBigliettoScelto === 'paga';
+  el('estrBigliettoBox').style.display = link ? '' : 'none';
+  el('estrBigliettoInviti').style.display = (estrBigliettoAcceso && !link) ? '' : 'none';
+  document.querySelectorAll('#estrBiglietto button').forEach(b =>
+    b.classList.toggle('on', b.dataset.big === estrBigliettoScelto));
+  el('estrPrezzoRiga').style.display = (paga && estrQuandoScelto !== 'numero') ? '' : 'none';
   /* il minimo solo a una data (3 dic 2026) */
   if (el('estrMinimoRiga')) el('estrMinimoRiga').style.display = estrQuandoScelto === 'data' ? '' : 'none';
+  const num = document.querySelector('#estrQuando button[data-quando="numero"]');
+  if (num) {
+    num.disabled = paga;
+    num.style.opacity = paga ? '.45' : '';
+    el('estrNumeroSub').textContent = paga ? 'Solo col biglietto gratis' : ESTR_NUMERO_SUB;
+  }
 }
 function estrScegliQuando(q){
   haptic();
@@ -65410,6 +65451,7 @@ function estrAzzera(){
   el('estrRegole').value = '';
   el('estrPrezzo').value = '0';
   el('estrMinimo').value = '0';
+  estrBigliettoScelto = 'gratis';
   el('estrEscludi').checked = false;
   el('estrEscludiRiga').hidden = !estrEscludiAcceso;
   /* il premio in sats (4 dic 2026): di serie «lo consegno io», com'era */
@@ -65495,7 +65537,8 @@ function apriEstrazione(id){
    col link nuovo e con una data (anche «il primo dei due»: «solo a N»
    potrebbe non estrarre mai), il minimo solo col prezzo e a una data. */
 function estrBiglietto(sc){
-  const prezzo = (estrBigliettoAcceso && sc.modo === 'link' && sc.quando !== 'numero')
+  const prezzo = (estrBigliettoAcceso && sc.modo === 'link' && sc.quando !== 'numero'
+                  && estrBigliettoScelto === 'paga')
     ? parseInt(el('estrPrezzo').value.replace(/\D/g, '') || '0', 10) : 0;
   const minimo = (prezzo > 0 && sc.quando === 'data')
     ? parseInt(el('estrMinimo').value.replace(/\D/g, '') || '0', 10) : 0;
