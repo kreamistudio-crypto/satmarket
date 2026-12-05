@@ -8598,6 +8598,15 @@
   inventato), la pagina chiede il secondo tocco, e `metti_influencer` /
   `togli_influencer` — gli stessi del bot — scrivono la riga di
   `influencer_storia` (chi, su chi, acceso/spento, bot|pannello).
+  QUANTO CI RENDE (5 dic 2026, cantiere cruscotto-jj): ogni riga dice
+  il guadagno vero su quell'influencer, del mese e da sempre — le
+  commissioni P2P pagate dai suoi invitati (`commissioni_invitati`: la
+  sola metà della parte sua, cifre da `p2p_conti` con ripiego su
+  `p2p_scambi`, più l'on-chain con la quota di ogni parte) meno la sua
+  quota (del mese da `conto_influencer`, dei mesi chiusi quella scritta
+  in `influencer_mesi`). Accanto al nome il logo dei Consigliati della
+  pagina partner PUBBLICATA del suo negozio (`logo_influencer`, nessun
+  nome scritto nel codice).
   IL CANALE LO DECIDE IL BOT (ago 2026): `/canale @nome` (o l'id
   numerico) lo cambia da Telegram, `/canale` senza argomenti dice
   quello in uso, `/canale spento` lo spegne. Tabella `impostazioni`

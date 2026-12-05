@@ -1361,8 +1361,9 @@ function nomeI(a){
 function sezioneInfluencer(){
   if (!INF) return '';
   const righe = (INF.influencer || []).map(f => `<div class="riga" style="flex-wrap:wrap${f.attivo ? '' : ';opacity:.6'}">
-      <b style="min-width:0;flex:1">${nomeI(f)}${f.attivo ? '' : ' (spento)'}
-        <div class="nota" style="margin:0;font-weight:600">${percI(f.percento)}% per parte · ${fmt(f.invitati)} invitati · questo mese ${fmt(f.scambi_mese)} scambi, ${fmt(f.sats_mese)} sats${f.ln_address ? '' : ' · ⚠️ senza Lightning address'}</div></b>
+      <b style="min-width:0;flex:1">${logoGU(f.logo)}${nomeI(f)}${f.attivo ? '' : ' (spento)'}
+        <div class="nota" style="margin:0;font-weight:600">${percI(f.percento)}% per parte · ${fmt(f.invitati)} invitati · questo mese ${fmt(f.scambi_mese)} scambi, ${fmt(f.sats_mese)} sats${f.ln_address ? '' : ' · ⚠️ senza Lightning address'}</div>
+        <div class="nota" style="margin:0">Ci hanno fatto guadagnare ${fmt(f.resa_mese)} sats questo mese, ${fmt(f.resa_sempre)} da sempre, tolta la sua quota</div></b>
       <span class="azioni">${f.attivo
         ? `<button onclick="spegniInfluencer('${esc(f.tg_id)}')">${infSicuro === 'spegni' + f.tg_id ? 'Sicuro?' : 'Spegni'}</button>`
         : `<button onclick="riaccendiInfluencer('${esc(f.tg_id)}')">Riaccendi</button>`}</span>

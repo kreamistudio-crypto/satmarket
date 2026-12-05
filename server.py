@@ -4724,6 +4724,76 @@ def conto_influencer(con, tg_id: int, percento: float, dal: int,
     return len({r["ordine"] for r in righe}), quota
 
 
+def commissioni_invitati(con, tg_id: int, dal: int, da: int, a: int,
+                         onchain=()) -> int:
+    """QUANTO CI RENDONO I SUOI INVITATI (5 dic 2026, cantiere cruscotto-jj;
+    Andrea: «devi mostrare la fee degli utenti meno il loro 0,5%, quello e'
+    il nostro guadagno»). Le commissioni P2P pagate fra `da` e `a` dalle
+    parti invitate da lui (dal `dal` in poi), SOLO la meta' di chi e' suo:
+    chi compra paga `sats - sats_compratore`, chi vende `sats_venditore -
+    sats` (sono le due meta' di `_fonti_guadagni`). Uno scambio fra due
+    suoi invitati porta tutte e due le meta'.
+    LE CIFRE DAL REGISTRO (`p2p_conti`, che non si pota) e, dove la riga
+    non c'e' ancora, dalla cronaca (`p2p_scambi`, quaranta giorni): il «da
+    sempre» non perde i mesi vecchi. L'ON-CHAIN (`onchain`, le righe di
+    `_leggi_onchain_conti_p2p`) ha la sua quota per parte: chi deposita
+    paga `quota - quota_ricevente`, chi riceve `quota_ricevente`.
+    La quota dell'influencer NON e' tolta qui: la toglie chi chiama, con
+    quella davvero scritta (`influencer_mesi`, `conto_influencer`)."""
+    tot = 0
+    for r in con.execute(
+            "SELECT e.ruolo, COALESCE(c.sats, s.sats) AS sats, "
+            "COALESCE(c.sats_compratore, s.sats_compratore) AS sc, "
+            "COALESCE(c.sats_venditore, s.sats_venditore) AS sv "
+            "FROM p2p_esiti e "
+            "JOIN inviti i ON i.invitato=e.tg_id AND i.invitante=? AND i.creato>=? "
+            "LEFT JOIN p2p_conti c ON c.ordine=e.ordine AND c.giro=e.giro "
+            "AND c.esito='completato' "
+            "LEFT JOIN p2p_scambi s ON s.ordine=e.ordine "
+            "AND COALESCE(s.giro,0)=e.giro "
+            "WHERE e.esito='completato' AND e.quando>=? AND e.quando<?",
+            (int(tg_id), int(dal), int(da), int(a))).fetchall():
+        sats, sc, sv = (int(r["sats"] or 0), int(r["sc"] or 0),
+                        int(r["sv"] or 0))
+        if not (sats > 0 and sc > 0 and sv >= sc):
+            continue          # cifre che non ci sono (o l'on-chain, qui sotto)
+        tot += max(0, sats - sc) if r["ruolo"] == "compra" else max(0, sv - sats)
+    if onchain:
+        suoi = {int(r[0]) for r in con.execute(
+            "SELECT invitato FROM inviti WHERE invitante=? AND creato>=?",
+            (int(tg_id), int(dal)))}
+        for o in onchain:
+            if (o.get("stato") or "") != "rilasciato":
+                continue
+            chiuso = int(o.get("chiuso_il") or o.get("aggiornato") or 0)
+            if not (int(da) <= chiuso < int(a)):
+                continue
+            quota = int(o.get("quota_sats") or 0)
+            q_ric = max(0, min(quota, int(o.get("quota_ricevente_sats") or 0)))
+            if int(o.get("depositante_id") or 0) in suoi:
+                tot += quota - q_ric
+            if int(o.get("ricevente_id") or 0) in suoi:
+                tot += q_ric
+    return tot
+
+
+def logo_influencer(con, tg_id: int) -> str:
+    """IL LOGO ACCANTO AL NOME (5 dic 2026, cantiere cruscotto-jj): quello
+    dei Consigliati della pagina partner PUBBLICATA il cui negozio e' suo
+    (la tazza di Jj, lo scudo di Bitvero). Nessun nome scritto qui: un
+    influencer nuovo con la sua pagina ha il logo da solo. '' se non ce
+    l'ha — la rotta del logo servirebbe un 404."""
+    for slug, r in RACCONTI_NEGOZI.items():
+        if not (r.get("logo") is True and racconto_stato(slug) == "pubblicato"
+                and os.path.exists(os.path.join("assets", "consigliati",
+                                                slug + ".webp"))):
+            continue
+        v = _venditore_racconto(con, r)
+        if v is not None and int(v["tg_id"] or 0) == int(tg_id):
+            return f"/assets/consigliati/{slug}.webp"
+    return ""
+
+
 def _fmt_percento(p: float) -> str:
     """0.5 -> «0,5»: la virgola dei numeri per le persone."""
     return f"{p:g}".replace(".", ",")
@@ -45466,6 +45536,8 @@ def influencer_admin(x_tg_init_data: str = Header(""),
     inizio = int(ora.replace(day=1, hour=0, minute=0, second=0,
                              microsecond=0).timestamp())
     adesso = int(time.time())
+    mese = ora.strftime("%Y-%m")
+    onchain = _leggi_onchain_conti_p2p()
     con = db()
     try:
         elenco = []
@@ -45479,10 +45551,24 @@ def influencer_admin(x_tg_init_data: str = Header(""),
                 (r["tg_id"], r["dal"])).fetchone()[0]
             scambi, sats = conto_influencer(con, r["tg_id"], r["percento"],
                                             r["dal"], inizio, adesso + 1)
+            # QUANTO CI RENDE (5 dic 2026, cantiere cruscotto-jj): le
+            # commissioni dei suoi invitati meno la sua quota — quella del
+            # mese in corso, e da sempre i conti GIA' SCRITTI dei mesi
+            # chiusi (`influencer_mesi`, con la percentuale di allora)
+            comm_mese = commissioni_invitati(con, r["tg_id"], r["dal"],
+                                             inizio, adesso + 1, onchain)
+            comm_sempre = commissioni_invitati(con, r["tg_id"], r["dal"],
+                                               r["dal"], adesso + 1, onchain)
+            quote_chiuse = con.execute(
+                "SELECT COALESCE(SUM(sats),0) FROM influencer_mesi "
+                "WHERE tg_id=? AND mese<?", (r["tg_id"], mese)).fetchone()[0]
             elenco.append({**_account_influencer(r),
                            "percento": float(r["percento"]), "dal": r["dal"],
                            "attivo": bool(r["attivo"]), "invitati": persone,
                            "scambi_mese": scambi, "sats_mese": sats,
+                           "resa_mese": comm_mese - sats,
+                           "resa_sempre": comm_sempre - sats - int(quote_chiuse or 0),
+                           "logo": logo_influencer(con, r["tg_id"]),
                            "ln_address": bool(r["ln_address"])})
         storia = [{"quando": h["quando"], "gesto": h["gesto"],
                    "percento": float(h["percento"]), "come": h["come"],

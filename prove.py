@@ -39844,6 +39844,97 @@ def prove_influencer_pannello():
            "if (infSicuro !== 'spegni' + id)" in pag,
            "'⚠️ ' + esc(e.message)" in pag])
 
+    # --- QUANTO CI RENDE, E IL LOGO (5 dic 2026, cantiere cruscotto-jj;
+    # Andrea: «devi mostrare la fee degli utenti meno il loro 0,5%, quello
+    # e' il nostro guadagno»). Si rompe in silenzio: la meta' dell'altra
+    # parte contata come sua, l'invitato di prima o di un altro, uno
+    # scambio annullato, la cifra di un altro giro, l'on-chain contato due
+    # volte (sta anche in p2p_esiti), il «da sempre» che perde i mesi
+    # potati, il logo di una pagina in bozza o di un altro negozio.
+    r2 = _sq.connect(":memory:")
+    r2.row_factory = _sq.Row
+    r2.executescript("""
+        CREATE TABLE inviti(invitato INTEGER PRIMARY KEY, invitante INTEGER, creato INTEGER);
+        CREATE TABLE p2p_esiti(tg_id INTEGER, ordine TEXT, giro INTEGER DEFAULT 0,
+            esito TEXT, ruolo TEXT, quando INTEGER, dettaglio TEXT DEFAULT '');
+        CREATE TABLE p2p_conti(ordine TEXT, giro INTEGER, esito TEXT, sats INTEGER,
+            sats_compratore INTEGER, sats_venditore INTEGER);
+        CREATE TABLE p2p_scambi(ordine TEXT PRIMARY KEY, giro INTEGER, sats INTEGER,
+            sats_compratore INTEGER, sats_venditore INTEGER);
+        CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, negozio TEXT, nome TEXT);""")
+    r2.executemany("INSERT INTO inviti VALUES(?,?,?)", [
+        (11, 777, 1010), (12, 777, 1020), (13, 777, 1030),
+        (14, 777, 900),                 # invitato PRIMA che diventasse influencer
+        (21, 888, 1010)])               # invitato da un altro
+    # A: solo chi compra e' suo, cifre dal registro (meta' 1.000 + 1.000)
+    # B: tutte e due sue, cifre solo nella cronaca (registro non ancora scritto)
+    # F: la cronaca parla del giro 1, l'esito e' del giro 0: cifre non sue
+    r2.executemany("INSERT INTO p2p_conti VALUES(?,?,?,?,?,?)", [
+        ("A", 0, "completato", 100_000, 99_000, 101_000),
+        ("A", 0, "annullato", 100_000, 0, 0)])
+    r2.executemany("INSERT INTO p2p_scambi VALUES(?,?,?,?,?)", [
+        ("B", 0, 200_000, 198_000, 202_000), ("C", 0, 50_000, 49_000, 51_000),
+        ("D", 0, 300_000, 297_000, 303_000), ("E", 0, 80_000, 79_000, 81_000),
+        ("F", 1, 60_000, 59_000, 61_000), ("G", 0, 70_000, 69_000, 71_000)])
+    r2.executemany("INSERT INTO p2p_esiti(tg_id, ordine, giro, esito, ruolo, quando, "
+                   "dettaglio) VALUES(?,?,?,?,?,?,?)", [
+        (11, "A", 0, "completato", "compra", 5000, ""), (99, "A", 0, "completato", "vende", 5000, ""),
+        (12, "B", 0, "completato", "compra", 5000, ""), (13, "B", 0, "completato", "vende", 5000, ""),
+        (14, "C", 0, "completato", "compra", 5000, ""),
+        (21, "D", 0, "completato", "compra", 5000, ""),
+        (11, "E", 0, "annullato", "compra", 5000, ""),
+        (12, "F", 0, "completato", "compra", 5000, ""),
+        (13, "G", 0, "completato", "vende", 9000, ""),          # fuori finestra
+        (11, "oc-ord1", 0, "completato", "vende", 5000, "onchain")])
+    oc = [
+        {"stato": "rilasciato", "chiuso_il": 5000, "quota_sats": 3000,
+         "quota_ricevente_sats": 1200, "depositante_id": 11, "ricevente_id": 98},
+        {"stato": "rilasciato", "chiuso_il": 5000, "quota_sats": 3000,
+         "quota_ricevente_sats": 1500, "depositante_id": 98, "ricevente_id": 12},
+        {"stato": "rimborsato", "chiuso_il": 5000, "quota_sats": 3000,
+         "quota_ricevente_sats": 1500, "depositante_id": 11, "ricevente_id": 12},
+        {"stato": "rilasciato", "chiuso_il": 9000, "quota_sats": 3000,
+         "quota_ricevente_sats": 1500, "depositante_id": 11, "ricevente_id": 12}]
+    amb2 = {"os": os}
+    for nome in ("commissioni_invitati", "_venditore_racconto", "logo_influencer"):
+        exec(pezzo(nome), amb2)
+    ci = amb2["commissioni_invitati"]
+    prova("le commissioni dei suoi invitati: solo la meta' sua (1.000), tutte e due "
+          "se le parti sono sue (4.000, anche senza registro), niente prima di lui, "
+          "di un altro, annullato, di un altro giro o fuori finestra",
+          5000, ci(r2, 777, 1000, 0, 8000))
+    prova("...piu' l'on-chain, ognuno la sua quota (1.800 chi deposita, 1.500 chi "
+          "riceve), mai il rimborsato e mai due volte (l'esito «onchain» non ha "
+          "cifre nel registro)", 8300, ci(r2, 777, 1000, 0, 8000, oc))
+    prova("la finestra conta: da sempre ci sono anche G (1.000) e l'on-chain tardo "
+          "(3.000)", 12300, ci(r2, 777, 1000, 0, 10_000, oc))
+    prova("un influencer senza invitati vale zero", 0, ci(r2, 555, 0, 0, 10_000, oc))
+    r2.executemany("INSERT INTO utenti VALUES(?,?,?)", [
+        (777, "NEGJJ", "Jj"), (888, "NEGBV", "Sato"), (999, "NEGBZ", "Bozza")])
+    amb2["RACCONTI_NEGOZI"] = {
+        "jj-bitcoin": {"logo": True, "negozio": "NEGJJ"},
+        "bitvero": {"logo": True, "negozio": "NEGBV"},
+        "bitcoinlabs": {"logo": True, "negozio": "NEGBZ"},
+        "senza-logo": {"negozio": "NEGBZ"}}
+    amb2["racconto_stato"] = lambda s: "bozza" if s == "bitcoinlabs" else "pubblicato"
+    lg = amb2["logo_influencer"]
+    prova("il logo e' quello della pagina partner del SUO negozio, pubblicata; "
+          "nessuno se la pagina e' in bozza o non c'e'",
+          ["/assets/consigliati/jj-bitcoin.webp", "/assets/consigliati/bitvero.webp", "", ""],
+          [lg(r2, 777), lg(r2, 888), lg(r2, 999), lg(r2, 4242)])
+    rotta = pezzo("influencer_admin")
+    prova("la rotta toglie la quota del mese e quelle GIA' SCRITTE dei mesi chiusi, "
+          "e legge l'on-chain una volta sola", [True, True, True, 1],
+          ['"resa_mese": comm_mese - sats' in rotta,
+           '"resa_sempre": comm_sempre - sats - int(quote_chiuse or 0)' in rotta,
+           "FROM influencer_mesi " in rotta and "mese<?" in rotta,
+           rotta.count("_leggi_onchain_conti_p2p()")])
+    prova("la pagina mette il logo accanto al nome e la riga di quanto ci rende",
+          [True, True],
+          ["${logoGU(f.logo)}${nomeI(f)}" in pag,
+           "Ci hanno fatto guadagnare ${fmt(f.resa_mese)} sats questo mese, "
+           "${fmt(f.resa_sempre)} da sempre, tolta la sua quota" in pag])
+
 
 def prove_canale_comunita():
     """IL CANALE DELLA COMUNITA' (ago 2026, decisione di Andrea): i
