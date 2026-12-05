@@ -341,7 +341,10 @@ def scena_venditore_senza_metodo(aid):
     asyncio.run(SRV.sollecita_rimborsi_puntate())
     sol = detti_a(222)
     prova("il sollecito arriva, e parla di spese di spedizione", True,
-          "spese di spedizione da incassare" in sol and f"#{oid}" in sol)
+          # (5 dic 2026, notifiche-titolo) l'ordine lo dice il titolo in
+          # testa, non piu' «sull'ordine #N»
+          "spese di spedizione da incassare" in sol and "🏷 «Atlante»" in sol
+          and f"#{oid}" not in sol)
     prova("...mai di un'asta", False, "asta" in sol.lower())
     db_esegui("UPDATE rimborsi_asta SET aggiornato=?, sollecito_il=0, "
               "solleciti=? WHERE id=?", vecchio, SRV.SOLLECITO_INCASSO_MAX,

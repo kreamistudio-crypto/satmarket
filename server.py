@@ -21094,6 +21094,37 @@ def _sollecito_via_euro(momento: str, nome: str = "", resto_s: int = 0) -> str:
     return ""
 
 
+def _testa_via_euro(con, ordine_id, testo: str) -> str:
+    """L'avviso a chi paga in euro col titolo dell'acquisto in testa (5 dic
+    2026, cantiere notifiche-titolo, ok di Andrea): la stessa riga 🏷 di
+    `notifica_ordine`, letta con la connessione di chi chiama. Ordine che
+    non c'e' = il testo com'era."""
+    o = con.execute("SELECT * FROM ordini WHERE id=?", (int(ordine_id),)).fetchone()
+    if not o:
+        return testo
+    return _testa_ordine(_titolo_ordine(_righe_ordine(con, o)), testo)
+
+
+def _testa_annuncio(annuncio_id, testo: str) -> str:
+    """Il testo col titolo dell'ANNUNCIO in testa (5 dic 2026, cantiere
+    notifiche-titolo): per gli avvisi di «Non hai sats?» che vengono prima
+    dell'ordine. Una connessione sua; fail-open, mai un avviso in meno."""
+    try:
+        if int(annuncio_id or 0) <= 0:
+            return testo
+        con = db()
+        try:
+            a = con.execute("SELECT titolo FROM annunci WHERE id=?",
+                            (int(annuncio_id),)).fetchone()
+        finally:
+            con.close()
+        return _testa_ordine(a["titolo"] or "", testo) if a else testo
+    except Exception as e:
+        print(f"⚠️ Titolo dell'annuncio {annuncio_id} non letto per l'avviso ({e}): "
+              f"parte senza")
+        return testo
+
+
 def _bottone_via_euro(ordine_id: int) -> tuple:
     """PURA: «📦 Apri l'ordine» sotto gli avvisi di chi paga in euro."""
     return (BOTTONE_ORDINE_VENDUTO, f"{URL_PUBBLICO}/?ordine={int(ordine_id)}")
@@ -22406,8 +22437,10 @@ async def _salvadanaio_paga(imp_id: int) -> bool:
         con.close()
     await _incassa_ordine(int(imp["ordine_id"]))
     if cur.rowcount:
-        await notifica(int(imp["compratore_tg"]), _testo_via_euro("concluso", ""),
-                       _bottone_via_euro(int(imp["ordine_id"])))
+        # col titolo in testa (5 dic 2026, notifiche-titolo)
+        await notifica_ordine(int(imp["compratore_tg"]), int(imp["ordine_id"]),
+                              _testo_via_euro("concluso", ""),
+                              _bottone_via_euro(int(imp["ordine_id"])))
     return True
 
 
@@ -22476,7 +22509,8 @@ async def _salvadanaio_annulla(imp_id: int, avvisa_compratore: bool = True) -> b
     finally:
         con.close()
     if avvisa_compratore:
-        await notifica(int(imp["compratore_tg"]), _testo_via_euro("annullato", ""))
+        await notifica_ordine(int(imp["compratore_tg"]), int(imp["ordine_id"]),
+                              _testo_via_euro("annullato", ""))
     return True
 
 
@@ -23010,8 +23044,11 @@ async def _dopo_avanza_via_euro(esito) -> None:
         await notifica(c["venditore"], _testo_chiedi_venditore(c["euro"], c["tot"]),
                        bottone=("Rispondi", link) if link else None)
     elif esito[0] == "nessuno":
-        await notifica(esito[1], "Nessun venditore ha accettato: per ora l'annuncio "
-                       "si può pagare solo in sats.")
+        # di QUALE annuncio (5 dic 2026, notifiche-titolo): il titolo in testa
+        await notifica(esito[1], _testa_annuncio(
+            esito[2] if len(esito) > 2 else 0,
+            "Nessun venditore ha accettato: per ora l'annuncio "
+            "si può pagare solo in sats."))
 
 
 async def _giro_via_euro(adesso: int = 0) -> int:
@@ -23160,9 +23197,10 @@ async def rispondi_via_euro(req: Request, x_tg_init_data: str = Header(""),
     finally:
         con.close()
     if avvisa_mario:
-        await notifica(avvisa_mario[0],
+        await notifica(avvisa_mario[0], _testa_annuncio(
+                       avvisa_mario[1],
                        "✅ Un venditore ha accettato. Torna all'annuncio e tocca "
-                       "«Non hai sats?» per continuare.",
+                       "«Non hai sats?» per continuare."),
                        bottone=("Apri l'annuncio", link_telegram("annuncio", avvisa_mario[1])))
         return {"ok": True, "stato": "accettato"}
     await _dopo_avanza_via_euro(esito)
@@ -58403,7 +58441,7 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         # IL SALVADANAIO: il bot lo dice anche a chi paga, con le parole
         # gia' approvate del recapito arrivato e l'ora che ha: se chiude
         # l'app, i dati li ritrova dall'avviso
-        await notifica(user["id"], _testo_via_euro(
+        await notifica_ordine(user["id"], ordine_id, _testo_via_euro(
             "recapito", "",
             cifra=(f"{sd_prep['euro']} CHF" if sd_prep["fiat"] == "CHF"
                    else f"{sd_prep['euro']} €"),
@@ -83508,7 +83546,7 @@ async def recapito_p2p(req: Request, x_tg_init_data: str = Header(""),
         # con un id nella forma di sempre; sennò l'avviso parte nudo
         o_avviso = (d or {}).get("ordine")
         if n_ve:
-            esito = await notifica(a_chi, testo, _bottone_via_euro(n_ve))
+            esito = await notifica_ordine(a_chi, n_ve, testo, _bottone_via_euro(n_ve))
         elif isinstance(o_avviso, str) and FORMA_ORDINE_P2P.fullmatch(o_avviso):
             esito = await notifica(a_chi, testo, _bottone_scambio_p2p(o_avviso))
         else:
@@ -84319,7 +84357,9 @@ def _chat_chiama_testo(ordine: str, lato: str) -> str:
     if FORMA_CHAT_ONCHAIN.fullmatch(str(ordine or "")):
         return (f"💬 <b>{chi} vuole scriverti nello scambio on-chain.</b>\n"
                 "Apri la chat dello scambio: si apre appena entri, ed è cifrata fra voi due.")
-    return (f"💬 <b>{chi} vuole scriverti nell'ordine #{int(ordine[1:])}.</b>\n"
+    # senza «#N» (5 dic 2026, cantiere notifiche-titolo): l'ordine lo dice
+    # il titolo in testa, che mette `_notifica_chat`
+    return (f"💬 <b>{chi} vuole scriverti nell'ordine.</b>\n"
             "Apri la chat dell'ordine: si apre appena entri, ed è cifrata fra voi due.")
 
 
@@ -84738,11 +84778,13 @@ def _chat_p2p_avviso(cc, ordine: str, giro: int, altro: int, n: int,
     # «💬 Contatta» (3 dic 2026): dove, e il tasto porta alla chat
     if FORMA_CHAT_CONTATTA.fullmatch(ordine):
         return int(altro), _contatta_avviso_testo(tipo_contatta)
-    # nel mercatino (16 ott 2026) l'ordine col suo numero, come in ogni
-    # altro avviso dell'ordine; e anche li' il messaggio non c'e'
+    # nel mercatino (16 ott 2026) l'ordine, e anche li' il messaggio non
+    # c'e'. Dal 5 dic 2026 (notifiche-titolo) senza «#N»: quale ordine lo
+    # dice il titolo in testa, che mette `_notifica_chat` come in ogni
+    # altro avviso dell'ordine
     if FORMA_CHAT_MERCATINO.fullmatch(ordine):
         return int(altro), (
-            f"💬 <b>Hai un nuovo messaggio nell'ordine #{int(ordine[1:])}.</b>\n"
+            "💬 <b>Hai un nuovo messaggio nell'ordine.</b>\n"
             "Apri l'ordine nella Mini App per leggerlo: è cifrato fra voi due, "
             "e di qui il testo non passa.")
     # nell'on-chain (17 nov 2026) lo scambio non ha un numero breve che la
@@ -84754,6 +84796,48 @@ def _chat_p2p_avviso(cc, ordine: str, giro: int, altro: int, n: int,
     return int(altro), (
         f"💬 <b>Hai un nuovo messaggio nello scambio #{html.escape(ordine[:4])}.</b>\n"
         "Aprilo per leggerlo: è cifrato fra voi due, e di qui il testo non passa.")
+
+
+def _titolo_contatta(ordine: str) -> str:
+    """Di che cosa parla una conversazione di «💬 Contatta» (5 dic 2026,
+    cantiere notifiche-titolo): il titolo dell'annuncio, o «Cerco: …» con
+    la richiesta (che in Cerco e' gia' pubblica). Una connessione sua; ''
+    se la riga non c'e'."""
+    con = db()
+    try:
+        r = con.execute("SELECT tipo, cosa FROM contatti WHERE id=?",
+                        (int(ordine[1:]),)).fetchone()
+        if not r:
+            return ""
+        if r["tipo"] == "annuncio":
+            a = con.execute("SELECT titolo FROM annunci WHERE id=?",
+                            (int(r["cosa"]),)).fetchone()
+            return (a["titolo"] or "") if a else ""
+        if r["tipo"] == "richiesta":
+            q = con.execute("SELECT testo FROM richieste WHERE id=?",
+                            (int(r["cosa"]),)).fetchone()
+            return f"Cerco: {q['testo']}" if q and q["testo"] else ""
+        return ""
+    finally:
+        con.close()
+
+
+async def _notifica_chat(tg_id: int, ordine: str, testo: str, bottone: tuple):
+    """L'avviso della chat che dice DI QUALE ANNUNCIO parla (5 dic 2026,
+    cantiere notifiche-titolo, ok di Andrea): l'ordine del mercatino passa
+    da `notifica_ordine` (la riga 🏷 col titolo in testa, il tasto della
+    chat vince), «💬 Contatta» prende la stessa riga col titolo
+    dell'annuncio o con la richiesta di Cerco. Titolo illeggibile = parte
+    senza testa, mai un avviso in meno. Gli scambi P2P non hanno annuncio."""
+    if FORMA_CHAT_MERCATINO.fullmatch(str(ordine or "")):
+        return await notifica_ordine(tg_id, int(ordine[1:]), testo, bottone)
+    if FORMA_CHAT_CONTATTA.fullmatch(str(ordine or "")):
+        try:
+            testo = _testa_ordine(_titolo_contatta(ordine), testo)
+        except Exception as e:
+            print(f"⚠️ Titolo di Contatta {ordine} non letto per l'avviso ({e}): "
+                  f"parte senza")
+    return await notifica(tg_id, testo, bottone)
 
 
 async def _chat_p2p_avvisa(ordine: str, giro: int, altro: int, n: int,
@@ -84805,10 +84889,10 @@ async def _chat_p2p_avvisa(ordine: str, giro: int, altro: int, n: int,
             # Mini App (`mercatino_<n>_chat`, `scambio_<id>_chat`), altrove
             # il sito o l'APK — vedi `_startapp_da_link`
             if contatta:
-                esito = await notifica(a_chi, testo, (
+                esito = await _notifica_chat(a_chi, ordine, testo, (
                     CONTATTA_BOTTONE, f"{URL_PUBBLICO}/?contatta={int(ordine[1:])}"))
             elif mercatino:
-                esito = await notifica(a_chi, testo, (
+                esito = await _notifica_chat(a_chi, ordine, testo, (
                     CHAT_MERCATINO_BOTTONE, f"{URL_PUBBLICO}/?ordine={int(ordine[1:])}&chat=1"))
             elif FORMA_CHAT_ONCHAIN.fullmatch(ordine):
                 esito = await notifica(a_chi, testo, (
@@ -85222,7 +85306,8 @@ async def chat_chiama_p2p(req: Request, x_tg_init_data: str = Header(""),
         bottone = (CHAT_MERCATINO_CHIAMA_BOTTONE,
                    f"{URL_PUBBLICO}/?ordine={int(ordine[1:])}&chat=1")
     try:
-        e = await notifica(st["altro"], _chat_chiama_testo(ordine, lato), bottone)
+        e = await _notifica_chat(st["altro"], ordine, _chat_chiama_testo(ordine, lato),
+                                 bottone)
     except Exception as x:
         e = f"SALTATO ({type(x).__name__}: {x})"
     j = _chat_nel_journal(ordine)
@@ -89086,6 +89171,11 @@ def _scarica_attese_p2p(con, adesso: int, bottoni: dict = None) -> tuple:
                 _chf_fr = globals().get("p2p_chf_frase")
                 if _chf_ve and _chf_fr and _chf_ve(con, r["ordine"]):
                     testo = _chf_fr(testo)
+            # ...e di QUALE acquisto (5 dic 2026, notifiche-titolo): il
+            # titolo in testa, a chi paga in euro, su ogni attesa
+            _tve = globals().get("_testa_via_euro")
+            if n_ve and _tve:
+                testo = _tve(con, n_ve, testo)
         except Exception as e:
             print(f"⚠️ Attese P2P: {corto} il promemoria di «Non hai sats?» non "
                   f"si fa ({type(e).__name__}: {e}): resta quello di sempre", flush=True)
@@ -95058,13 +95148,19 @@ def _avvisi_evento_p2p(con, ev: dict, fatto: dict, adesso: int) -> list:
         via_euro = ""
         try:
             _ve = globals().get("_ordine_via_euro")
-            if testo and ruolo == "compra" and _ve and _ve(con, ordine, chi):
+            _n_ve = _ve(con, ordine, chi) if (testo and ruolo == "compra" and _ve) else 0
+            if _n_ve:
                 _euro = str(dati.get("euro") or "")
                 via_euro = _testo_via_euro(
                     momento, ev["dettaglio"], nome=nome_altro,
                     cifra=_euro if _euro and not _euro.startswith("da ") else "",
                     detto=bool(dati.get("recapito_detto")),
                     minuti=_minuti_pagare_scelta_p2p(int(dati.get("minuti_pagare") or 0)))
+                # ...col titolo dell'acquisto in testa (5 dic 2026,
+                # notifiche-titolo)
+                _tve = globals().get("_testa_via_euro")
+                if via_euro and _tve:
+                    via_euro = _tve(con, _n_ve, via_euro)
         except Exception as e:
             print(f"⚠️ Evento P2P: {corto} la frase di «Non hai sats?» non si "
                   f"fa ({type(e).__name__}: {e}): resta quella di sempre", flush=True)
@@ -116248,10 +116344,11 @@ async def sollecita_rimborsi_puntate():
                      else "Spese di spedizione ferme")
             try:
                 if r["solleciti"] < SOLLECITO_INCASSO_MAX:
-                    await notifica(r["tg_id"],
+                    # quale ordine lo dice il titolo in testa, non «#N»
+                    # (5 dic 2026, notifiche-titolo)
+                    await notifica_ordine(r["tg_id"], r["ordine_id"],
                         f"📦 <b>Hai {_fmt_sats(r['importo_sats'])} sats "
-                        f"{cosa} da incassare</b> "
-                        f"sull'ordine #{r['ordine_id']}: ti aspettano nel "
+                        f"{cosa} da incassare</b>: ti aspettano nel "
                         f"deposito di garanzia. Imposta il tuo Lightning "
                         f"address nel Profilo, oppure apri l'ordine nella "
                         f"Mini App e incolla una invoice di esattamente "

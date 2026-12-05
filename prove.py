@@ -29232,7 +29232,10 @@ def prove_rimborso_meno_spese():
     prova("...dice cosa sono e dove si incassano", [True] * 3,
           ['else "di spese di spedizione")' in ramo
            and "{cosa} da incassare</b>" in ramo,
-           "sull'ordine #{r['ordine_id']}" in ramo,
+           # quale ordine: il titolo in testa da `notifica_ordine`, non «#N»
+           # (5 dic 2026, notifiche-titolo)
+           'notifica_ordine(r["tg_id"], r["ordine_id"],' in ramo
+           and "sull'ordine #" not in ramo,
            "apri l'ordine nella" in ramo])
     prova("...e ai moderatori, a solleciti finiti, dice «spese» e l'ordine",
           True, 'else "Spese di spedizione ferme")' in ramo
@@ -209502,8 +209505,12 @@ def prove_chat_mercatino():
           ('if tipo == "chiave_ordine" and mercatino:' in invia, "chiave_ordine" in blocco.split("P2P_CHAT_TIPI")[0],
            0 < invia.find('if tipo == "chiave_ordine" and mercatino:') < invia.find("if tipo not in P2P_CHAT_TIPI")))
     avv = _senza_prosa(pezzo("_chat_p2p_avviso"))
-    prova("L'AVVISO dice il numero dell'ordine e basta: al giudice la busta non arriva", (True, False),
-          ("Hai un nuovo messaggio nell'ordine #{int(ordine[1:])}." in avv, "busta" in avv.split(":")[0]))
+    # (5 dic 2026, notifiche-titolo) senza «#N»: l'ordine lo dice il titolo
+    # in testa, che mette `_notifica_chat` (`notifica_ordine`)
+    prova("L'AVVISO dice l'ordine, senza numero, e basta: al giudice la busta non arriva",
+          (True, False, False),
+          ("Hai un nuovo messaggio nell'ordine.</b>" in avv, "busta" in avv.split(":")[0],
+           "nell'ordine #" in avv))
     avvisa = codice(pezzo("_chat_p2p_avvisa"))
     prova("...col tasto che apre l'ordine (`/?ordine=`), e senza l'interruttore degli avvisi P2P", (True, True),
           # (20 ott 2026, chat-dalla-notifica) ...e dritto alla chat: `&chat=1`
@@ -210315,8 +210322,8 @@ def prove_chat_dalla_notifica():
           [ch(cc, "m1", 0, 111, 222, 20), ch(cc, "m7", 0, 111, 888, 20), ch(cc, "m7", 0, 111, 888, 21),
            ch(cc, "m7", 0, 888, 111, 22)])
     prova("...e l'avviso dice chi e l'ordine, mai un testo di nessuno",
-          ["💬 <b>Chi compra vuole scriverti nell'ordine #7.</b>\nApri la chat dell'ordine: si apre appena entri, ed è cifrata fra voi due.",
-           "💬 <b>Chi vende vuole scriverti nell'ordine #7.</b>"],
+          ["💬 <b>Chi compra vuole scriverti nell'ordine.</b>\nApri la chat dell'ordine: si apre appena entri, ed è cifrata fra voi due.",
+           "💬 <b>Chi vende vuole scriverti nell'ordine.</b>"],
           [amb["_chat_chiama_testo"]("m7", "compra"), amb["_chat_chiama_testo"]("m7", "vende").split("\n")[0]])
     # la scopa: i lucchetti bruciati e le chiamate di un ordine concluso se ne vanno; la scorta mai
     class _Cassetto:
@@ -214336,7 +214343,7 @@ console.log(JSON.stringify(R));""")
           ("contatta_avvisi:{int(st['altro'])}" in cr,
            cr.index('esito = "tetto"') > cr.index('"DELETE FROM chiamate WHERE ordine=? AND giro=? AND da=?"')
            > cr.index("_chat_mercatino_chiamata("),
-           cr.index('if esito == "tetto":') < cr.index("await notifica(")))
+           cr.index('if esito == "tetto":') < cr.index("await _notifica_chat(")))
     prova("le tabelle di Contatta nella cancellazione dell'account", True,
           '("contatti", "chi"), ("contatti", "padrone")' in srv)
 
@@ -226366,7 +226373,7 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
           and 'if giroconto and _lega_via_euro(con, d.get("p2p_ordine"),' in srv
           and 'via_euro = _testo_via_euro(' in pezzo("_avvisi_evento_p2p")
           and "bottoni[tg] = _bottone_via_euro(n_ve)" in pezzo("_manda_evento_p2p")
-          and "esito = await notifica(a_chi, testo, _bottone_via_euro(n_ve))" in srv
+          and "esito = await notifica_ordine(a_chi, n_ve, testo, _bottone_via_euro(n_ve))" in srv
           and 'if n_ve and testo.startswith("💶 "):' in srv
           and "bottoni[len(fuori) - 1] = _bottone_via_euro(n_ve)" in pezzo("_scarica_attese_p2p")
           and "if _ve:\n                    for tg, _ in avvisi:" in pezzo("_manda_evento_p2p"))
@@ -228086,6 +228093,7 @@ def prove_salvadanaio():
             "_saldo_cassaforte": _saldo_cassaforte, "_chiavi_cassaforte": lambda n: n,
             "print": lambda *a, **k: None,
         }
+        avvisi_ordine_nudi(amb)
         for nome in ("_fmt_sats", "_timbra_pagamento", "_quando_ritentare"):
             exec(pezzo(nome), amb)
         exec(sorgente, amb)
@@ -229942,9 +229950,11 @@ def prove_chat_onchain():
           ("Chat on-chain", "sullo scambio on-chain 89abcdef", False),
           (j["etichetta"], j["su"], oc in " ".join(j.values())))
     t = amb["_chat_chiama_testo"](oc, "compra")
-    prova("«VUOLE SCRIVERTI» dice lo scambio on-chain, e il mercatino resta col numero",
-          (True, True), ("nello scambio on-chain" in t,
-                         "nell'ordine #42" in amb["_chat_chiama_testo"]("m42", "vende")))
+    prova("«VUOLE SCRIVERTI» dice lo scambio on-chain, e il mercatino l'ordine (il titolo "
+          "in testa lo mette `_notifica_chat`, 5 dic 2026)",
+          (True, True, False), ("nello scambio on-chain" in t,
+                         "vuole scriverti nell'ordine." in amb["_chat_chiama_testo"]("m42", "vende"),
+                         "#42" in amb["_chat_chiama_testo"]("m42", "vende")))
     # I FILI NELLE ROTTE: dove il mercatino guardava la sua forma, adesso il giudice comune
     leggi, invia = pezzo("chat_leggi_p2p"), pezzo("chat_invia_p2p")
     chiama, mod = pezzo("chat_chiama_p2p"), pezzo("_chat_mercatino_per_moderatore")
@@ -238869,6 +238879,115 @@ def prove_avvisi_dicono_ordine():
           (True, False),
           ("await notifica(a_chi," in _al_punto,
            "notifica_ordine(" in _al_punto))
+
+
+    # --- (5 dic 2026, cantiere notifiche-titolo) LE ULTIME QUATTRO -------
+    # Il censimento di Andrea, dopo la sua stessa frase rimandata: la chat
+    # dell'ordine, «💬 Contatta» (annuncio e Cerco), chi paga in euro con
+    # $₿aratto e i sats da incassare «sull'ordine #N». Tutti col titolo in
+    # testa, nessuno col numero.
+    import sqlite3 as _sq3
+    cz = _sq3.connect(":memory:")
+    cz.row_factory = _sq3.Row
+    cz.executescript(
+        "CREATE TABLE ordini(id INTEGER PRIMARY KEY, annuncio_id INT, quantita INT,"
+        " prezzo_sats INT, spedizione_sats INT, protezione_sats INT, sconto_sats INT);"
+        "CREATE TABLE annunci(id INTEGER PRIMARY KEY, titolo TEXT);"
+        "CREATE TABLE ordine_righe(id INTEGER PRIMARY KEY, ordine_id INT,"
+        " annuncio_id INT, quantita INT, unitario_sats INT, titolo TEXT);"
+        "CREATE TABLE contatti(id INTEGER PRIMARY KEY, tipo TEXT, cosa INT);"
+        "CREATE TABLE richieste(id INTEGER PRIMARY KEY, testo TEXT);"
+        "INSERT INTO annunci VALUES(5,'Bici <rossa>');"
+        "INSERT INTO ordini VALUES(1,5,1,1000,0,0,0);"
+        "INSERT INTO contatti VALUES(3,'annuncio',5),(4,'richiesta',8),(6,'annuncio',404);"
+        "INSERT INTO richieste VALUES(8,'iPhone 13');")
+    rotto = [False]
+
+    class _Cz:
+        def execute(self, *a):
+            if rotto[0]:
+                raise _sq3.OperationalError("database is locked")
+            return cz.execute(*a)
+
+        def close(self):
+            pass
+
+    detti, per_ordine = [], []
+
+    async def _notifica(tg, testo, bottone=None):
+        detti.append((tg, testo, bottone))
+
+    async def _notifica_ordine(tg, oid, testo, bottone=None):
+        per_ordine.append((tg, oid, testo, bottone))
+
+    amb3 = {"db": _Cz, "html": _h, "re": _re, "print": lambda *a, **k: None,
+            "notifica": _notifica, "notifica_ordine": _notifica_ordine,
+            "FORMA_CHAT_MERCATINO": _re.compile(r"^m[1-9][0-9]{0,11}$"),
+            "FORMA_CHAT_CONTATTA": _re.compile(r"^c[1-9][0-9]{0,11}$")}
+    exec(pezzo("_testa_ordine"), amb3)
+    for nome in ("_righe_ordine", "_titolo_ordine", "_titolo_contatta",
+                 "_testa_via_euro", "_testa_annuncio"):
+        exec(pezzo(nome), amb3)
+    exec("async " + pezzo("_notifica_chat"), amb3)
+    tasto = ("💬 Apri la chat", "https://x/?y")
+    for o in ("m7", "c3", "c4", "c6", "ab12cd34-0000"):
+        asyncio.run(amb3["_notifica_chat"](11, o, "💬 testo", tasto))
+    prova("LA CHAT DELL'ORDINE passa da `notifica_ordine` col numero e il tasto della chat",
+          [(11, 7, "💬 testo", tasto)], per_ordine)
+    prova("...«💬 Contatta» col titolo dell'annuncio (scappato) o la richiesta di "
+          "Cerco in testa; una cosa sparita o uno scambio P2P partono com'erano",
+          [(11, "🏷 «Bici &lt;rossa&gt;»\n💬 testo", tasto),
+           (11, "🏷 «Cerco: iPhone 13»\n💬 testo", tasto),
+           (11, "💬 testo", tasto), (11, "💬 testo", tasto)], detti)
+    rotto[0] = True
+    detti.clear()
+    asyncio.run(amb3["_notifica_chat"](11, "c3", "💬 testo", tasto))
+    prova("...e col database in affanno parte lo stesso, senza testa (fail-open)",
+          [(11, "💬 testo", tasto)], detti)
+    prova("$₿ARATTO prima dell'ordine: il titolo dell'annuncio in testa, "
+          "e niente testa per chi non c'e' o col database in affanno",
+          ["Nessuno", "Nessuno", "Nessuno"],
+          [amb3["_testa_annuncio"](5, "Nessuno"), amb3["_testa_annuncio"](0, "Nessuno"),
+           amb3["_testa_annuncio"](404, "Nessuno")])
+    rotto[0] = False
+    prova("...a database sano la riga 🏷 dell'annuncio",
+          ["🏷 «Bici &lt;rossa&gt;»\nNessuno", "Nessuno"],
+          [amb3["_testa_annuncio"](5, "Nessuno"), amb3["_testa_annuncio"](404, "Nessuno")])
+    prova("...e dopo l'ordine il titolo dell'acquisto, con la connessione di chi chiama",
+          ["🏷 «Bici &lt;rossa&gt;»\n💶 Manda 50 €", "💶 Manda 50 €"],
+          [amb3["_testa_via_euro"](_Cz(), 1, "💶 Manda 50 €"),
+           amb3["_testa_via_euro"](_Cz(), 404, "💶 Manda 50 €")])
+    # i fili: chi chiama cosa
+    _avvisa = codice(pezzo("_chat_p2p_avvisa"))
+    prova("i fili della chat: messaggio nuovo (mercatino e Contatta) e «vuole "
+          "scriverti» passano da `_notifica_chat`, e nessuno dice «nell'ordine #»",
+          (2, True, False, False),
+          (_avvisa.count("await _notifica_chat(a_chi, ordine, testo,"),
+           "await _notifica_chat(st[\"altro\"], ordine, _chat_chiama_testo(ordine, lato)"
+           in codice(pezzo("chat_chiama_p2p")),
+           "nell'ordine #" in codice(pezzo("_chat_p2p_avviso")),
+           "nell'ordine #" in codice(pezzo("_chat_chiama_testo"))))
+    prova("i fili di $₿aratto: pagato e annullato, recapito alla cassa e dal "
+          "libro con `notifica_ordine`; «nessuno»/«accettato» col titolo "
+          "dell'annuncio; attese ed eventi col titolo dell'acquisto",
+          [True] * 7,
+          ["notifica_ordine(int(imp[\"compratore_tg\"]), int(imp[\"ordine_id\"])," in codice(pezzo("_salvadanaio_paga")),
+           "notifica_ordine(int(imp[\"compratore_tg\"]), int(imp[\"ordine_id\"])," in codice(pezzo("_salvadanaio_annulla")),
+           "notifica_ordine(user[\"id\"], ordine_id, _testo_via_euro(" in src,
+           "_testa_annuncio(" in codice(pezzo("_dopo_avanza_via_euro"))
+           and "_testa_annuncio(" in codice(pezzo("rispondi_via_euro")),
+           "notifica_ordine(a_chi, n_ve, testo, _bottone_via_euro(n_ve))" in codice(pezzo("recapito_p2p")),
+           "testo = _tve(con, n_ve, testo)" in codice(pezzo("_scarica_attese_p2p")),
+           "via_euro = _tve(con, _n_ve, via_euro)" in codice(pezzo("_avvisi_evento_p2p"))])
+    prova("...ma CHI VENDE I SATS in $₿aratto non sa cosa si compra: la domanda "
+          "e l'arrivo degli euro restano senza titolo",
+          (False, False),
+          ("_testa" in codice(pezzo("_testo_chiedi_venditore")),
+           "_testa" in codice(pezzo("_avvisa_arrivo_salvadanaio"))))
+    prova("I SATS DA INCASSARE dicono l'ordine col titolo in testa, non «sull'ordine #N»",
+          (True, False),
+          ('notifica_ordine(r["tg_id"], r["ordine_id"],' in codice(pezzo("sollecita_rimborsi_puntate")),
+           "sull'ordine #" in codice(pezzo("sollecita_rimborsi_puntate"))))
 
 
 def prove_prova_tor():

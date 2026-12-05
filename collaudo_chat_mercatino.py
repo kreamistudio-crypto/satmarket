@@ -72,9 +72,16 @@ def adesso():
 def nuovo_ordine(stato="creato", venditore=V, compratore=C):
     """Una riga di `ordini`, com'e' dopo il checkout. Torna il numero."""
     con = banco.con_db()
+    # (5 dic 2026, notifiche-titolo) con un annuncio vero dietro: l'avviso
+    # della chat dice il suo TITOLO in testa, e qui lo si guarda
+    a = con.execute("INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+                    "categoria,zona,stato,creato,consegna,quantita,quantita_max,valuta,"
+                    "condizione) VALUES(?,'Lampada da tavolo','desc',15000,'Altro',"
+                    "'Torino (TO)','attivo',?,'spedizione',5,5,'sats','buono')",
+                    (venditore, adesso())).lastrowid
     n = con.execute("INSERT INTO ordini(annuncio_id, compratore_id, venditore_id, prezzo_sats, "
-                    "stato, creato, aggiornato) VALUES(0,?,?,15000,?,?,?)",
-                    (compratore, venditore, stato, adesso(), adesso())).lastrowid
+                    "stato, creato, aggiornato) VALUES(?,?,?,15000,?,?,?)",
+                    (a, compratore, venditore, stato, adesso(), adesso())).lastrowid
     con.commit()
     con.close()
     return n
@@ -117,7 +124,8 @@ def scorta_pulita():
 
 
 def avvisi_chat():
-    return [(chi, t, b) for chi, t, b in DETTI if t.startswith("💬 <b>Hai un nuovo messaggio")]
+    # (5 dic 2026, notifiche-titolo) in testa c'e' la riga 🏷 col titolo
+    return [(chi, t, b) for chi, t, b in DETTI if "💬 <b>Hai un nuovo messaggio" in t]
 
 
 def dispositivo(mini):
@@ -429,9 +437,12 @@ async def giro():
                cs.no(await ca.ritira(X, o, f.get("id", "")))))
         detti = avvisi_chat()
         # (20 ott 2026, chat-dalla-notifica) il tasto porta dritto alla chat: `&chat=1`
-        prova("L'AVVISO: uno solo, a chi compra, col NUMERO DELL'ORDINE e il tasto che lo apre",
-              [(C, True, (SRV.CHAT_MERCATINO_BOTTONE, f"{SRV.URL_PUBBLICO}/?ordine={n}&chat=1"))],
-              [(chi, f"nell'ordine #{n}." in t, bt) for chi, t, bt in detti])
+        # (5 dic 2026, notifiche-titolo) l'ordine lo dice il TITOLO in testa,
+        # non piu' il numero
+        prova("L'AVVISO: uno solo, a chi compra, col TITOLO DELL'ORDINE in testa e il tasto che lo apre",
+              [(C, True, False, (SRV.CHAT_MERCATINO_BOTTONE, f"{SRV.URL_PUBBLICO}/?ordine={n}&chat=1"))],
+              [(chi, t.startswith("🏷 «Lampada da tavolo»\n") and "nell'ordine.</b>" in t, f"#{n}" in t, bt)
+               for chi, t, bt in detti])
         prova("...e il testo del messaggio non c'e', ne' la busta", [False],
               [segreto in t or cs.busta(segreto) in t for _, t, _ in detti])
         prova("...il tasto, dentro Telegram, apre la Mini App sull'ordine", "mercatino_" + str(n),
@@ -803,7 +814,9 @@ async def giro():
             # l'avviso parte in un compito del server: si aspetta che arrivi, e
             # si guardano solo quelli di QUESTO ordine (un compito di una
             # sezione di prima puo' arrivare adesso)
-            suo = lambda d: d[0] == chi_riceve and f"nell'ordine #{numero}." in d[1]
+            # (5 dic 2026) l'ordine dal tasto: il testo non ha piu' il numero
+            suo = lambda d: (d[0] == chi_riceve and "Hai un nuovo messaggio" in d[1]
+                             and bool(d[2]) and f"?ordine={numero}&chat=1" in d[2][1])
             for _ in range(80):
                 v = [d for d in DETTI[inizio:] if suo(d)]
                 if v:
@@ -875,9 +888,12 @@ async def giro():
             r2 = await cs.chiama(SRV.chat_chiama_p2p, C, {"ordine": o3})
             av = [d for d in DETTI[inizio:] if d[0] == X]
             prova("...il tocco manda UN avviso «vuole scriverti», col tasto dritto alla chat; il secondo no",
-                  (True, True, ["💬 <b>Chi compra vuole scriverti nell'ordine #%d.</b>" % n3],
+                  (True, True, ["💬 <b>Chi compra vuole scriverti nell'ordine.</b>"],
                    [("💬 Apri la chat", f"{SRV.URL_PUBBLICO}/?ordine={n3}&chat=1")]),
-                  (r1.get("avvisato"), r2.get("gia"), [d[1].split("\n")[0] for d in av], [d[2] for d in av]))
+                  # (5 dic 2026, notifiche-titolo) sopra, la riga 🏷 col titolo
+                  (r1.get("avvisato"), r2.get("gia"),
+                   [d[1].split("\n")[1] for d in av if d[1].startswith("🏷 «Lampada da tavolo»")],
+                   [d[2] for d in av]))
             f = telefono("C", "battito")
             prova("...e il piede dice che e' avvisato", "chiamato", f.get("modo"))
             r3 = await cs.chiama(SRV.chat_chiama_p2p, C, {"ordine": o1})

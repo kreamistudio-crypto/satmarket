@@ -1432,3 +1432,9 @@ frase: Entri con Nostr e gli avvisi non ti arrivano nella tua app Nostr? Ora Bar
 dove: il cartello «📭» all'apertura (solo se servono); Profilo → 🔔 Avvisi → «🟣 Imposta per me» e «🟣 Mandami un DM di prova».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-05 · avvisi-col-titolo-ovunque
+frase: Con più trattative aperte capisci subito di quale annuncio parla un avviso: adesso il titolo in testa c'è anche nei messaggi nuovi della chat di un ordine, in «💬 Contatta» (su Cerco la tua richiesta), negli avvisi di chi paga in euro con $₿aratto e nel promemoria dei sats da incassare. Al posto del numero dell'ordine, il titolo dell'oggetto.
+dove: gli avvisi del bot, i messaggi Nostr e «📬 I tuoi avvisi» nel Profilo.
+leva: nessuna
+pubblico: sì
