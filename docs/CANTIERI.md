@@ -98592,3 +98592,30 @@ PROVATO: `prove_influencer_referral`, due prove nuove (la parte sua on-chain, ma
 ## Il titolo dell'annuncio anche negli ultimi avvisi (5 dic 2026, cantiere notifiche-titolo; AndreAI: «va bene il titolo dell'annuncio in ogni notifica»)
 
 Andrea ha rimandato la frase dell'utente da cui era nato `notifica_ordine` («se ho più annunci in trattativa è difficile comprendere a quale annuncio si riferisce una notifica»). Quel cantiere (4 dic, in produzione dal 5 mattina) copriva ~120 avvisi d'ordine; il censimento di oggi sulle ~200 chiamate rimaste a `notifica(` ha trovato quattro gruppi che parlano di un annuncio senza dirlo. DECISO (proposta mandata con prima/dopo, «va bene» di Andrea): la stessa riga `🏷 «titolo»` in testa e via il «#N». (1) LA CHAT DELL'ORDINE: «💬 Hai un nuovo messaggio nell'ordine #241» e «Chi compra vuole scriverti nell'ordine #241» diventano «…nell'ordine.» e passano da `_notifica_chat`, che per il mercatino chiama `notifica_ordine` (il tasto della chat vince). (2) «💬 CONTATTA»: `_titolo_contatta` legge `contatti` → il titolo dell'annuncio, o «Cerco: <richiesta>» (la richiesta in Cerco è già pubblica); la frase resta «su un annuncio»/«su Cerco». (3) $₿ARATTO, A CHI PAGA IN EURO: pagato e annullato dal salvadanaio, il recapito alla cassa e dal libro con `notifica_ordine`; le attese (`_scarica_attese_p2p`) e gli eventi (`_avvisi_evento_p2p`) con `_testa_via_euro(con, n, testo)`, dalla connessione di chi chiama e da `globals()` come le altre frasi di «Non hai sats?» (i banchi che ritagliano non la portano); «Nessun venditore ha accettato» e «Un venditore ha accettato», che vengono prima dell'ordine, con `_testa_annuncio(annuncio_id, testo)` (fail-open). (4) I SATS DA INCASSARE per spese o codici: via «sull'ordine #N», dentro `notifica_ordine`. FUORI, APPOSTA: il sollecito al titolare del punto di ritiro (già deciso il 4 dic) e chi vende i sats a chi paga in euro (`_testo_chiedi_venditore`, `_avvisa_arrivo_salvadanaio`): non devono sapere cosa c'è nel pacco. Fuori anche gli scambi P2P (non hanno un annuncio) e quelli che il titolo lo dicono già (offerte, aste, estrazioni, raccolte). Visti e lasciati: il cambio di nome «della persona del tuo ordine in corso», il premio fedeltà al venditore, le puntate fuori tempo (aste spente). SCARTATO: il titolo dentro `_chat_p2p_avviso` (è pura sulla connessione del cassetto, e il titolo sta nel database principale). PROVATO: `prove_avvisi_dicono_ordine` estesa (10 spunte: `_notifica_chat` su mercatino, Contatta annuncio/Cerco/sparito, P2P, database in affanno; `_testa_annuncio` e `_testa_via_euro`; i fili; chi vende i sats e il punto restano senza titolo); controprove rosse una alla volta (chat tornata a `notifica`, Contatta senza testa, «sull'ordine #N» rimesso, attese senza testa, `_testa_annuncio` muto). 96 sezioni che ritagliano le funzioni toccate verdi (le sentinelle di testo di `prove_chat_mercatino`, `prove_chat_onchain`, `prove_chat_dalla_notifica`, `prove_contatta`, `prove_rimborso_meno_spese`, `prove_non_hai_sats` puntano alle frasi nuove; `prove_salvadanaio` prende `avvisi_ordine_nudi`); 3 sezioni rosse per l'ambiente e non per il diff (`prove_logo_p2p_nitido`, `prove_tasto_barattozon`: Pillow del container non legge quei webp; `prove_titoli_importati`: niente websocket). Collaudi in un venv SENZA coincurve: `collaudo_chat_mercatino` (gli ordini di cartone hanno ora un annuncio, «Lampada da tavolo», e l'avviso lo dice in testa), `collaudo_chat_onchain`, `collaudo_rimborso_meno_spese` («🏷 «Atlante»», niente «#N»), `collaudo_reso_spese_venditore`, `collaudo_canale_admin`, `collaudo_allegati_chat`, `collaudo_chat_scambio`, `collaudo_richieste`, `collaudo_notifiche_telefono`: verdi. Libro di Tappo e `conoscenza.md` rifatto, voce in NOVITA. Niente suite intera. NON PROVATO DAL VIVO: un messaggio in chat d'ordine e uno di Contatta su Telegram e Nostr, un pagamento $₿aratto.
+
+## Il conto in euro di $₿aratto: prezzo esatto, «Commissione» o «Sconto» (5 dic 2026, cantiere conto-euro-centesimo)
+
+Dalla prova dal vivo di Andrea (profumo da 10 €, Top34 senza wallet):
+passando da «Paghi in sats» a «Paghi in euro» il Prezzo diventava
+10,01 €, e la riga «Cambio» non si capiva. Due cure in
+`viaEuroContoEuro`:
+- IL PREZZO E' QUELLO DELL'ANNUNCIO: il conto ricalcolava l'euro dai
+  sats col cambio di adesso. Ora, quando la strada scelta porta il
+  `totale_eur` ESATTO del server (articolo nato in euro, tariffa in euro
+  o zero), Prezzo e Spedizione sono quelli, e la riga di mezzo è la
+  differenza fino alla cifra del tasto: 10,00 + 3,00 = 13,00. Senza euro
+  esatto (oggetto in sats, franchi) resta il conto di prima.
+- IL NOME DELLA RIGA (card di Andrea, due giri): «Costo $₿aratto»
+  scartato da lui stesso («quando ci sarà uno sconto, come lo
+  chiameremo?»). Scelto «due nomi secondo il segno»: «Commissione
+  $₿aratto» quando si paga più del prezzo, «Sconto $₿aratto» in verde
+  col meno quando si paga meno (premio negativo di chi vende i sats,
+  Sbaratto gratis). Prima, sotto zero, la riga spariva e le righe non
+  sommavano. Scartati: «$₿aratto» da solo col segno, «Differenza
+  $₿aratto», «Commissione P2P» (chi paga in euro non sa cosa sia P2P).
+Visto nella stessa prova: 3 € di differenza su 10 € vengono quasi tutti
+dal premio dell'ordine di chi vende i sats (la commissione P2P su 10 € è
+0,15 €). Il minimo P2P resta 10 € anche in Lightning (Andrea: valutato 5,
+poi «lasciamo 10»). Prove: `prove_sbaratto_avvisi_venditore` col pezzo
+nuovo, controprova (euro esatto ignorato) rossa. Libro di Tappo
+aggiornato.

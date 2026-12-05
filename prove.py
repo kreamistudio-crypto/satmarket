@@ -227753,9 +227753,20 @@ def prove_sbaratto_avvisi_venditore():
           "o.euro = o.fasciaMin;\n        o.euroMax = o.fasciaMax;" in mini)
     prova("il conto della cassa in euro dice la cifra del tasto, e l'interruttore "
           "parte dal wallet", [True, True, True],
-          ["viaEuroContoEuro(tot, sped, viaOk && !sped && (d.via==='casa' || d.via==='punto'))) || conto}" in mini,
+          ["viaEuroContoEuro(tot, sped, viaOk && !sped && (d.via==='casa' || d.via==='punto'),\n"
+           "                          stradaSel && {tot: stradaSel.totale_eur||0, sped: stradaSel.spedizione_eur||0})) || conto}" in mini,
            "let viaEuroScelgoEuro = null;" in mini,
            "return !(nwc || ln);" in mini])
+    ce = _fn_js(mini, "function viaEuroContoEuro(tot, sped, gratis, esatti){")
+    prova("il conto in euro: il prezzo e' quello dell'annuncio quando il server "
+          "ha l'euro esatto (10,00 e non 10,01), e la riga sopra il prezzo si "
+          "chiama «Commissione $₿aratto», o «Sconto $₿aratto» quando si paga meno (5 dic 2026)",
+          [True, True, True, True, False],
+          ["Number(esatti.tot) > 0) ? Number(esatti.tot) : 0;" in ce,
+           "const cambio = o.euro - (totE > 0 ? totE : tot * per);" in ce,
+           "r('Commissione $₿aratto', c(cambio))" in ce,
+           "cambio <= -0.005 ? r('Sconto $₿aratto', '<span class=\"via-gratis\">−' + c(-cambio) + '</span>')" in ce,
+           "r('Cambio'" in ce])
 
 
 def prove_blocco_automatico():
