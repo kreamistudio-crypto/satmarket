@@ -92304,12 +92304,14 @@ function viaEuroTasto(sats, dove){
 /* (4 dic 2026, decisione di Andrea sulla card dopo la prova dal vivo) null =
    chi compra non ha ancora toccato l'interruttore: parte su EURO chi non ha
    un wallet (ne' NWC ne' Lightning address), su sats chi ce l'ha
-   (`viaEuroEuroDiSerie`). Ogni cassa nuova riparte da null. */
+   (`viaEuroEuroDiSerie`). Ogni cassa nuova riparte da null.
+   DAL 5 DIC 2026 PARTE SU EURO PER TUTTI (Andrea dalla prova: «anche
+   coloro che hanno un wallet vedano subito il tasto sbaratto, perché
+   alla fine incentiviamo con il nostro guadagno»): chi ha i sats tocca
+   ₿ o «Paghi in sats», e «Paga» torna. */
 let viaEuroScelgoEuro = null;
 function viaEuroEuroDiSerie(){
-  const nwc = typeof walletNwcPaga === 'function' && !!walletNwcPaga();
-  const ln = typeof myLnAddress === 'string' && !!myLnAddress;
-  return !(nwc || ln);
+  return true;
 }
 /* PURA: in euro questa cassa e' ora? La scelta toccata vince */
 function viaEuroInEuro(){
