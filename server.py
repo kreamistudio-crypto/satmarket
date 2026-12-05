@@ -121930,7 +121930,9 @@ def _conto_partecipanti(con, estrazione_id: int) -> int:
 # «fuori tempo». Ora il posto si tiene fino alla SCADENZA VERA della
 # bolt11 (`estrazioni_pagamenti.scade`, letta da `_bolt11_scadenza`),
 # piu' un minuto per il pagamento in volo; il foglio si chiude li'.
-# Una fattura che vive piu' di un giorno, su una lista a N, non si da'.
+# Una fattura che vive piu' di un giorno, su una lista a N, si da' col
+# POSTO di un giorno al piu' (5 dic 2026, prima si rifiutava: vedi
+# `_fattura_biglietto`, «LA FATTURA LUNGA COL POSTO SCADUTO»).
 # I dieci minuti restano solo per le righe di prima della colonna.
 ESTRAZIONE_POSTO_TENUTO_S = 600
 ESTRAZIONE_POSTO_MARGINE_S = 60
@@ -122588,15 +122590,44 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
     vecchia = con.execute(
         f"SELECT id, bolt11, sats, {_SCADE_POSTO} AS fine FROM "
         "estrazioni_pagamenti WHERE estrazione_id=? AND tg_id=? AND "
-        f"stato='chiesta' AND {_SCADE_POSTO}>? ORDER BY id DESC LIMIT 1",
-        (e["id"], tg_id, int(time.time()) + ESTRAZIONE_POSTO_MARGINE_S)
-    ).fetchone()
-    if vecchia and vecchia["sats"] == prezzo:
+        "stato='chiesta' ORDER BY id DESC LIMIT 1",
+        (e["id"], tg_id)).fetchone()
+    adesso = int(time.time())
+    if vecchia and vecchia["sats"] == prezzo \
+            and vecchia["fine"] > adesso + ESTRAZIONE_POSTO_MARGINE_S:
         con.close()
         return {"ok": True, "da_pagare": {
             "id": vecchia["id"], "invoice": vecchia["bolt11"],
             "sats": prezzo,
             "scade_tra": _scade_tra_biglietto(e, vecchia["fine"])}}
+    # LA FATTURA LUNGA COL POSTO SCADUTO (5 dic 2026, la lista a 70 di un
+    # negozio il cui Lightning address da' fatture di piu' giorni): il
+    # posto si tiene al piu' un giorno (`ESTRAZIONE_FATTURA_MAX_S`), ma la
+    # fattura nel wallet vive ancora. Chi ripreme riceve LA STESSA, mai una
+    # seconda che potrebbe pagare insieme alla prima, e il posto si
+    # riprende per un altro giorno al piu' — se ce n'e' uno da dare.
+    vera = _bolt11_scadenza(vecchia["bolt11"]) if vecchia else 0
+    if vecchia and vecchia["sats"] == prezzo \
+            and vera > adesso + ESTRAZIONE_POSTO_MARGINE_S:
+        no = ""
+        if _posti_liberi(con, e) == 0:
+            no = ("La lista è al completo: fra poco il blocco Bitcoin "
+                  "sceglie il vincitore")
+        elif _posti_da_dare(con, e, tg_id) == 0:
+            no = ("Gli ultimi posti li stanno pagando altri proprio adesso: "
+                  "riprova fra qualche minuto")
+        if no:
+            con.close()
+            raise HTTPException(400, no)
+        fine = (min(vera, adesso + ESTRAZIONE_FATTURA_MAX_S)
+                if _posti_liberi(con, e) is not None else vera)
+        con.execute("UPDATE estrazioni_pagamenti SET scade=? WHERE id=? "
+                    "AND stato='chiesta'", (fine, vecchia["id"]))
+        con.commit()
+        con.close()
+        return {"ok": True, "da_pagare": {
+            "id": vecchia["id"], "invoice": vecchia["bolt11"],
+            "sats": prezzo, "scade_tra": _scade_tra_biglietto(e, fine)}}
     # ...E NIENTE FATTURA NUOVA SE UNA VECCHIA E' GIA' PAGATA (2 dic 2026,
     # revisione autonoma del lotto): chi ha pagato e chiuso il foglio
     # prima che il battito lo vedesse, e torna dopo i dieci minuti, sennò
@@ -122643,13 +122674,17 @@ async def _fattura_biglietto(e, tg_id: int, prezzo: int) -> dict:
     if scade <= adesso + ESTRAZIONE_POSTO_MARGINE_S:
         raise HTTPException(400, "Il wallet di chi regala ci ha dato una "
                                  "fattura già scaduta: riprova più tardi")
-    if (_posti_liberi_di(e) is not None
-            and scade - adesso > ESTRAZIONE_FATTURA_MAX_S):
+    if _posti_liberi_di(e) is not None:
         # su una lista a N un posto tenuto per piu' di un giorno ferma
-        # tutti gli altri: quella fattura non si da'
-        raise HTTPException(400, "Il wallet di chi regala dà fatture che "
-                                 "durano più di un giorno: con un numero di "
-                                 "partecipanti non si possono usare")
+        # tutti gli altri. Fino al 5 dic 2026 la fattura lunga si
+        # rifiutava, e con un wallet da fatture di piu' giorni NESSUNO
+        # poteva entrare (l'apertura non lo vede: la prova LUD-21 e' di
+        # un altro momento). Ora la fattura si da', e il POSTO dura al piu'
+        # un giorno: il foglio col QR si chiude li', chi ripreme riceve la
+        # stessa fattura (qui sopra), e chi paga dopo a lista piena e'
+        # «fuori tempo» come sempre (`_guarda_biglietti_in_volo` la vede
+        # finche' il wallet la tiene viva)
+        scade = min(scade, adesso + ESTRAZIONE_FATTURA_MAX_S)
     con = db()
     # IL RICONTROLLO DOPO LA RETE (3 dic 2026, revisione della promozione):
     # il conto dei posti di `partecipa_estrazione` e' di PRIMA di due
@@ -122822,12 +122857,18 @@ async def esito_biglietto(pagamento_id: int, req: Request,
 async def _guarda_biglietti_in_volo(estrazione_id: int) -> None:
     """Prima di fermare la lista, l'ultima occhiata alle fatture in volo
     (LUD-21): chi ha pagato in tempo entra, anche se il suo foglio era
-    chiuso. Le fatture di piu' di un giorno non si guardano piu'."""
+    chiuso. Le fatture di piu' di un giorno non si guardano piu', a
+    meno che il wallet di chi regala non le tenga ancora vive (5 dic 2026:
+    le fatture lunghe, col posto di un giorno al piu', si pagano anche
+    dopo — e chi paga cosi' deve saperlo)."""
     con = db()
-    righe = con.execute("SELECT id, verify, payment_hash FROM "
-                        "estrazioni_pagamenti WHERE estrazione_id=? AND "
-                        "stato='chiesta' AND creato>?",
-                        (estrazione_id, int(time.time()) - 86400)).fetchall()
+    adesso = int(time.time())
+    righe = [r for r in con.execute(
+        "SELECT id, verify, payment_hash, bolt11, creato FROM "
+        "estrazioni_pagamenti WHERE estrazione_id=? AND stato='chiesta'",
+        (estrazione_id,)).fetchall()
+        if r["creato"] > adesso - 86400
+        or _bolt11_scadenza(r["bolt11"] or "") > adesso - 86400]
     tenute = con.execute("SELECT id FROM estrazioni_pagamenti WHERE "
                          "estrazione_id=? AND hold=1 AND stato='tenuta'",
                          (estrazione_id,)).fetchall()

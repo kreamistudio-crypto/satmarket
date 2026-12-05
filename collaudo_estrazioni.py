@@ -1723,22 +1723,78 @@ def posto_fino_alla_scadenza(SRV, fattura, lud21, pagate, persona_ok, nuova,
           (lambda v: (v["stato"], (v["estrazione"].get("mio") or {})
                       .get("numero")))(esito(7201, fa["id"])))
 
-    # una fattura di piu' di un giorno, su una lista a N, non si da'
+    # LA FATTURA LUNGA (5 dic 2026, la lista a 70 di un negozio il cui
+    # wallet da' fatture di piu' giorni: prima NESSUNO entrava). Si da', e
+    # il POSTO dura al piu' un giorno; chi ripreme riceve la stessa.
     aid, eid = nuova("Bussola della scadenza")
 
     async def fattura_lunga(ln, sats, extra=None):
         if extra is not None:
             extra["verify"] = "https://wallet.example/verify/lunga"
-        return bolt11_finta(int(time.time()), 2 * 86400)
+        return bolt11_finta(int(time.time()), 3 * 86400)
     SRV.invoice_da_ln_address = fattura_lunga
+    banco.come(7203)
+    fl = banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                      corpo={"annuncio": aid}).get("da_pagare") or {}
+    rl = _db().execute("SELECT scade, creato FROM estrazioni_pagamenti "
+                         "WHERE id=?", (fl.get("id", 0),)).fetchone()
+    prova("una fattura di tre giorni su una lista a N si da', col posto "
+          "tenuto un giorno al piu' (foglio e riga)", (True, True),
+          (86400 - 60 < fl.get("scade_tra", 0) <= 86400,
+           bool(rl) and rl[0] - rl[1] <= 86400 + 5))
+    # passato il giorno, un altro prende la sua fattura (il posto e' libero)
+    con = _db()
+    con.execute("UPDATE estrazioni_pagamenti SET scade=? WHERE id=?",
+                (int(time.time()) - 120, fl.get("id", 0)))
+    con.commit()
+    con.close()
+    fl2 = (banco.come(7204), banco.chiama(
+        SRV.partecipa_estrazione, None, "x", "",
+        corpo={"annuncio": aid}))[1].get("da_pagare") or {}
+    prova("...passato il giorno il posto torna libero: un altro riceve la "
+          "sua fattura", True, bool(fl2.get("id")) and fl2["id"] != fl["id"])
     no = (banco.come(7203), errore(SRV.partecipa_estrazione, None, "x", "",
                                    corpo={"annuncio": aid}))[1]
-    SRV.invoice_da_ln_address = fattura
-    prova("una fattura di due giorni su una lista a N: no, e nessun posto "
-          "tenuto", (400, True, 0),
-          (no and no[0], bool(no) and "più di un giorno" in no[1],
+    prova("...e chi aveva la fattura lunga, ripremendo a posti tenuti da "
+          "altri, si sente dire di riprovare, e nessuna fattura nuova",
+          (400, True, 1),
+          (no and no[0], bool(no) and "stanno pagando" in no[1],
            _db().execute("SELECT COUNT(*) FROM estrazioni_pagamenti WHERE "
-                         "estrazione_id=?", (eid,)).fetchone()[0]))
+                         "estrazione_id=? AND tg_id=7203",
+                         (eid,)).fetchone()[0]))
+    # il posto di 7204 scade a sua volta: 7203 ripreme e riceve LA STESSA
+    con = _db()
+    con.execute("UPDATE estrazioni_pagamenti SET scade=? WHERE id=?",
+                (int(time.time()) - 120, fl2.get("id", 0)))
+    con.commit()
+    con.close()
+    banco.come(7203)
+    fl3 = banco.chiama(SRV.partecipa_estrazione, None, "x", "",
+                       corpo={"annuncio": aid}).get("da_pagare") or {}
+    prova("...a posto libero riceve LA STESSA fattura (mai due da pagare), "
+          "col posto ripreso per un giorno al piu'", (True, True),
+          (fl3.get("id") == fl.get("id") and fl3.get("invoice") == fl.get("invoice"),
+           86400 - 60 < fl3.get("scade_tra", 0) <= 86400))
+    # pagata dopo il giorno e dopo la chiusura a lista piena: l'ultima
+    # occhiata la vede ancora (il wallet la tiene viva) e lo dice
+    con = _db()
+    con.execute("UPDATE estrazioni_pagamenti SET creato=creato-?, scade=? "
+                "WHERE id=?", (2 * 86400, int(time.time()) - 120,
+                               fl.get("id", 0)))
+    con.execute("INSERT INTO estrazioni_partecipanti(estrazione_id, tg_id, "
+                "numero, biglietto, entrato) VALUES(?,7205,2,'LUN2',?)",
+                (eid, int(time.time())))
+    con.commit()
+    con.close()
+    pagate.add("h-" + fl.get("invoice", ""))
+    banco.DETTO.clear()
+    asyncio.run(SRV._guarda_biglietti_in_volo(eid))
+    SRV.invoice_da_ln_address = fattura
+    prova("...pagata due giorni dopo a lista piena: la chiusura la guarda "
+          "ancora, «fuori tempo», e chi ha pagato lo sa", ("fuori_tempo", True),
+          (_db().execute("SELECT stato FROM estrazioni_pagamenti WHERE id=?",
+                         (fl.get("id", 0),)).fetchone()[0],
+           any("posti erano finiti" in t for t in detti_a(7203))))
 
     # il freno viene PRIMA delle domande a LUD-21 del «Partecipo»
     aid, eid = nuova("Lente della scadenza")
