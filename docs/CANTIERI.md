@@ -98671,8 +98671,23 @@ dava 'pagina', `viaEuroScambioDellOrdine` lo scartava e
 `viaEuroFermoComeVivo` lo vestiva da disputa. Ora `pagamento_ritentato`
 è 'controllo': «Stiamo controllando il pagamento», come dopo «Ho
 inviato gli euro». La causa del pagamento non passato si cerca nei log
-di mostrod (comando dato ad Andrea). RESTA APERTO: `fattura_nuova` per
-chi paga in euro (il coordinatore che, finiti i tentativi, chiede una
-fattura nuova): oggi nessuno la dà da solo; si guarda coi log.
+di mostrod: «self-payments not allowed» perché la RISERVA del giroconto
+era a secco (journal: «giroconti#3: saldo 16253, servono 25647»; la
+prova del 4 dic l'aveva consumata). Il server diceva «no» e mostrod
+ripagava da solo verso il suo stesso LND. Andrea ricarica la riserva
+dal pannello di LNbits (300.000 sats).
+`fattura_nuova` per chi paga in euro (i tre tentativi finiti, il
+coordinatore chiede una fattura nuova): nessuno la dava, e chi paga in
+euro non sa cos'è. Ora `viaEuroRidaiFattura` rilegge dal server il
+deposito dell'ordine (ancora 'creato', fattura viva oltre due minuti) e
+lo ridà con `add-invoice`, una volta per richiesta; il pagamento torna
+dal giroconto (stessa garanzia, riga già presente). MAI l'indirizzo
+Lightning di chi compra: i sats andrebbero a lui e l'ordine resterebbe
+da pagare. Il campanello e il foglio a mano non partono per lui. Per chi
+ha l'app chiusa al momento della richiesta: la ridà alla prossima
+transizione letta (al riascolto dei messaggi).
+DA FARE (sì di Andrea, dopo le prove): avviso ai moderatori quando la
+riserva scende sotto una soglia; la riserva si ricarica solo da un wallet
+esterno (il nodo non può pagare LNbits: è lo stesso LND).
 Prove: `prove_non_hai_sats` (la tabella dei passi), salvadanaio,
 on-chain, sconto, avvisi. Libro di Tappo aggiornato.
