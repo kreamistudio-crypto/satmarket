@@ -32321,8 +32321,11 @@ def prove_pagina_acquisto():
     #    aggiornaCurToggle a doverli conoscere tutti — ed e' anche il
     #    motivo per cui quel foglio non ha inventato nessun comando
     #    suo, ha aggiunto una superficie a quello che c'era gia'.
-    prova("...e le superfici del toggle sono dieci", 10,
-          mini3.count('class="cur-seg'))
+    #    UNDICI dal 5 dic 2026: nella stessa fabbrica la variante «come
+    #    paghi» della cassa con $₿aratto, coi `data-paga` e NON coi
+    #    data-cur: aggiornaCurToggle non deve toccarla (vedi toggleValuta).
+    prova("...e le superfici del toggle sono undici (una e' «come paghi»)", [11, 1],
+          [mini3.count('class="cur-seg'), mini3.count('data-paga="eur"')])
     prova("...tutte pescate per data-cur, mai per id", True,
           "'.cur-seg button[data-cur]'" in mini3)
     # LA MISURA PIU' GRANDE E' SOLO DELLA SEARCHBAR (ago 2026, dal
@@ -32346,11 +32349,11 @@ def prove_pagina_acquisto():
           "padding:11px 92px 11px 38px" in mini3)
     prova("...e la chiamano i due rami del render", 2,
           pezzo_js(mini3, "function renderAcquisto(){",
-                   "\n}").count("${toggleValuta()}"))
+                   "\n}").count("${toggleValuta("))
     prova("...accanto al titolo del conto, che pesa un gradino in piu'",
           (True, True),
           ('class="section-label conto-tit">Il conto${toggleValuta()}'
-           in mini3, ".conto-tit{font-size:13px}" in mini3))
+           in mini3 and 'class="section-label conto-tit">Il conto${toggleValuta(sbLegato)}' in mini3, ".conto-tit{font-size:13px}" in mini3))
     prova("...e sta a destra DOPO la linea puntinata", True,
           ".conto-tit .conto-cur{order:2}" in mini3
           and ".section-label::after{" in mini3
@@ -226179,11 +226182,15 @@ console.log(JSON.stringify(r));
 
     # --- i passi dopo «Continua» (secondo giro) ------------------------------
     rp = _fn_js(mini, "function renderViaEuroPasso(){")
-    prova("le scritte approvate: «Ordine preso» (26 nov 2026), «Manda N € con i "
+    prova("dietro le quinte il velo della presa dice gia' «Sto preparando il "
+          "pagamento…»: un messaggio solo fino alla pagina (5 dic 2026)", True,
+          ": dietro ? 'Sto preparando il pagamento…'\n" in mini
+          and "await eseguiPresaP2P(s.id, s.euro, s.metodo, {dietro: true});" in mini)
+    prova("le scritte approvate: «Sto preparando il pagamento…» (5 dic 2026; prima «Ordine preso»), «Manda N € con i "
           "dati qui sotto», «Ho inviato gli euro», «Stiamo controllando il pagamento» "
           "(4 dic 2026: senza il nome di chi vende i sats), «Puoi chiudere "
           "l'app, ti avvisiamo noi.»", True,
-          "'<div class=\"via-euro-attesa\">Ordine preso</div>'" in rp and "viaEuroPasso1(o, nome)" in rp
+          "'<div class=\"via-euro-attesa\">Sto preparando il pagamento…</div>'" in rp and "viaEuroPasso1(o, nome)" in rp
           and "viaEuroPassi(o, 'viaEuroHoPagato()')" in rp and "'Stiamo controllando il pagamento'" in rp
           and "Puoi chiudere l\\'app, ti avvisiamo noi." in rp)
     prova("...il recapito e il tempo sono quelli della pagina di sempre, e "
@@ -227749,6 +227756,39 @@ def prove_sbaratto_avvisi_venditore():
           ["toast(viaEuroDi(o, 'Il pagamento in euro non è partito') + ': non hai pagato niente', 6000);" in rvp,
            "openOrder(nOrdine)" in rvp,
            rvp.index("VIA_EURO_CADUTI.indexOf(o.stato) >= 0") < rvp.index("openOrder(nOrdine)")])
+    # IL TOGGLE DEL CONTO E' COME PAGHI (5 dic 2026, Andrea dalla prova)
+    prog_t = ("let valutaVista = 'eur'; let viaEuroScelgoEuro = null; let inEuro = false;\n"
+              "function viaEuroInEuro(){ return viaEuroScelgoEuro === null ? inEuro : viaEuroScelgoEuro; }\n"
+              + _fn_js(mini, "function toggleValuta(oSb){")
+              + _fn_js(mini, "function conVistaSats(si, fn){")
+              + r"""
+const att = h => (h.match(/data-paga="(eur|sats)" class="active"/) || [])[1] || null;
+const r = {};
+r.normale = [toggleValuta().includes('data-cur="eur"'), toggleValuta().includes('data-paga')];
+r.sats = att(toggleValuta({fiat: 'EUR'}));
+inEuro = true; r.euro = att(toggleValuta({fiat: 'EUR'}));
+viaEuroScelgoEuro = false; r.tocco = att(toggleValuta({fiat: 'EUR'}));
+r.chf = toggleValuta({fiat: 'CHF'}).includes('>CHF</button>');
+r.vista = [conVistaSats(true, () => valutaVista), valutaVista, conVistaSats(false, () => valutaVista)];
+try { conVistaSats(true, () => { throw new Error('x'); }); } catch (e) {}
+r.dopoErrore = valutaVista;
+console.log(JSON.stringify(r));
+""")
+    rt = _node_banco(prog_t)
+    if rt is None:
+        salta("il toggle del conto di $₿aratto", "node non installato")
+        rt = {}
+    prova("il toggle del conto con $₿aratto e' come paghi: ₿ acceso in sats, € in "
+          "euro, il tocco vince; senza $₿aratto il toggle di vista di sempre; in "
+          "franchi «CHF»", [[True, False], "sats", "eur", "sats", True],
+          [rt.get("normale"), rt.get("sats"), rt.get("euro"), rt.get("tocco"), rt.get("chf")])
+    prova("in sats il conto si disegna in sats e la vista dell'app torna com'era, "
+          "anche se il disegno inciampa", [["sats", "eur", "eur"], "eur"],
+          [rt.get("vista"), rt.get("dopoErrore")])
+    ra = _fn_js(mini, "function renderAcquisto(){")
+    prova("la cassa lega il toggle solo al singolo che propone $₿aratto", True,
+          "? viaEuroOfferta(tot) : null;" in ra
+          and "conVistaSats(!!sbLegato && !viaEuroInEuro(), () => contoRighe({" in ra)
     prova("l'intervallo tornato nel libro riprende i due capi", True,
           "o.euro = o.fasciaMin;\n        o.euroMax = o.fasciaMax;" in mini)
     prova("il conto della cassa in euro dice la cifra del tasto, e l'interruttore "

@@ -37625,6 +37625,15 @@ function cifraCtrl(sats, circa, eurNativo, meno){
    (che a costo 0 resta, invece di sparire), la protezione solo
    quando esiste, e il totale evidenziato. artEur/spedEur/totEur sono
    gli euro NATIVI dal server (0 = quella cifra e' nata in sats). */
+/* il conto disegnato in sats anche se la vista dell'app e' in euro, per
+   un momento solo: la preferenza torna com'era anche se il disegno
+   inciampa (5 dic 2026, la cassa di $₿aratto in «Paghi in sats») */
+function conVistaSats(si, fn){
+  if (!si) return fn();
+  const prima = valutaVista;
+  valutaVista = 'sats';
+  try { return fn(); } finally { valutaVista = prima; }
+}
 function contoChiuso(frase){
   return `<div class="acq-nota conto-chiuso" role="status">${esc(frase)}</div>`;
 }
@@ -38632,7 +38641,24 @@ function barreCorri(box, barraDa){
    la leva non e' rimetterlo in testata (li' governava le stesse cifre
    e si vedeva meno) ma un secondo toggle sulla card, che pero'
    sarebbe due comandi per una preferenza sola. */
-function toggleValuta(){
+/* IL TOGGLE DEL CONTO E' COME PAGHI (5 dic 2026, Andrea dalla prova:
+   «il toggle del conto deve essere già selezionato sul tasto Bitcoin…
+   se tocco euro il tasto sotto sbaratto, se tocco Bitcoin paga in
+   sats»). Quando la cassa propone $₿aratto (`oSb` = la sua offerta) i
+   due bottoni sono l'interruttore «Paghi in sats | Paghi in euro»: ₿ =
+   conto in sats e «Paga», € = conto in euro e il tasto nero. Portano
+   `data-paga` e non `data-cur`, cosi' aggiornaCurToggle non li tocca,
+   e la preferenza di vista del resto dell'app (valutaVista) resta
+   com'era. Senza $₿aratto, il toggle di vista di sempre. */
+function toggleValuta(oSb){
+  if (oSb && typeof viaEuroInEuro === 'function') {
+    const eur = viaEuroInEuro();
+    const segno = String(oSb.fiat || '').toUpperCase() === 'CHF' ? 'CHF' : '€';
+    return `<span class="cur-seg inriga conto-cur" title="Come paghi: in ${segno === 'CHF' ? 'franchi' : 'euro'} con $₿aratto o in sats">
+    <button type="button" data-paga="eur" class="${eur ? 'active' : ''}" aria-pressed="${eur}" onclick="viaEuroScegli(true)">${segno}</button>
+    <button type="button" data-paga="sats" class="${eur ? '' : 'active'}" aria-pressed="${!eur}" onclick="viaEuroScegli(false)">₿</button>
+  </span>`;
+  }
   return `<span class="cur-seg inriga conto-cur" title="Mostra i prezzi in euro o in sats">
     <button type="button" data-cur="eur" onclick="setValuta('eur')">€</button>
     <button type="button" data-cur="sats" onclick="setValuta('sats')">₿</button>
@@ -39660,8 +39686,13 @@ function renderAcquisto(){
   const st = statoCassa(p, d.via);
   const viaOk = st.viaOk, sped = st.sped, tot = st.tot;
   const circa = (p.stima || (stradaSel && stradaSel.stima)) ? '≈ ' : '';
+  /* la cassa che propone $₿aratto: il toggle del conto e' come paghi, e
+     in sats il conto si legge in sats (5 dic 2026, vedi toggleValuta) */
+  const sbLegato = (!st.chiuso && viaOk && d.tipo==='mono' && tot > 0
+                    && typeof viaEuroTasto==='function' && viaEuroTasto(tot, 'cassa'))
+                   ? viaEuroOfferta(tot) : null;
   const conto = st.chiuso ? contoChiuso(st.chiuso)
-              : contoRighe({/* «Prezzo» e' il LORDO, lo sconto la riga
+              : conVistaSats(!!sbLegato && !viaEuroInEuro(), () => contoRighe({/* «Prezzo» e' il LORDO, lo sconto la riga
                                sotto: il ripiego copre il server di
                                ieri. Dall'ago 2026 anche sul MONO —
                                il mono sconta, e la riga nasce da se'. */
@@ -39693,7 +39724,7 @@ function renderAcquisto(){
                             pezzi: viaOk ? (stradaSel.pezzi||0) : 0,
                             spedEur: viaOk ? (stradaSel.spedizione_eur||0) : 0,
                             totEur: viaOk ? (stradaSel.totale_eur||0)
-                                  : ((p.protezione_sats||0) ? 0 : p.articolo_eur||0)});
+                                  : ((p.protezione_sats||0) ? 0 : p.articolo_eur||0)}));
   /* IL BOTTONE CHE RIPORTA AL CARRELLO (ago 2026, decisione di
      Andrea): «Il badge dice la cosa, il bottone da' la strada» — sta
      SOTTO la fila delle promesse, ed e' la risposta all'invito che
@@ -39731,7 +39762,7 @@ function renderAcquisto(){
      barreCattura/barreCorri, qui sopra */
   const barraDa = barreCattura(box);
   box.innerHTML = `${articoli}${rigaPremioOmaggio(primo && primo.negozio)}${accQta}${cassettoScelteAcquisto(d)}${fila}${tornaCarrello}${vie}${note}${cassettoDomandeAcquisto(d)}${cassettoNota}${cassettoCodice}
-    <div class="section-label conto-tit">Il conto${toggleValuta()}</div>
+    <div class="section-label conto-tit">Il conto${toggleValuta(sbLegato)}</div>
     <div class="ctrl-conto">${(viaOk && d.tipo==='mono' && !st.chiuso
       && typeof viaEuroContoEuro==='function'
       && viaEuroContoEuro(tot, sped, viaOk && !sped && (d.via==='casa' || d.via==='punto'),
@@ -92649,8 +92680,11 @@ function renderViaEuroPasso(){
   if (passo === 'attesa') {
     if (tit) tit.textContent = '';
     /* «ORDINE PRESO» e basta (26 nov 2026, Andrea dalla prova con Sam: «dovrebbe
-       dire semplicemente ordine preso e fine») */
-    box.innerHTML = '<div class="via-euro-attesa">Ordine preso</div>';
+       dire semplicemente ordine preso e fine»). DAL 5 DIC 2026 (Andrea dalla
+       prova: «Sto prendendo l'ordine», poi «Sto preparando il pagamento», poi
+       «Ordine preso»: «non ha senso») un messaggio solo, lo stesso del velo,
+       fino alla pagina dell'ordine coi passi */
+    box.innerHTML = '<div class="via-euro-attesa">Sto preparando il pagamento…</div>';
     return;
   }
   if (passo === 'paga') {
@@ -106641,7 +106675,11 @@ async function eseguiPresaP2P(id, scelto, metodo, opz){
        velo dice cosa si sta aspettando, e quando la busta arriva il
        foglio si apre da solo (`applicaMessaggioP2P`). Se non arriva
        nel tempo del velo non e' un errore: vedi il `catch`. */
+    /* ...e dietro le quinte, per chi paga in euro con $₿aratto, il velo
+       dice gia' quel che dira' dopo: un messaggio solo dalla presa alla
+       pagina dell'ordine (5 dic 2026, Andrea dalla prova) */
     rip = attesaP2P(ord.lato === 'vendo' ? 'Sto preparando la garanzia…'
+                    : dietro ? 'Sto preparando il pagamento…'
                                          : 'Sto prendendo l\'ordine…');
     await registraChiaviP2P([tk.pub]);
     await mostroRiascolta();
