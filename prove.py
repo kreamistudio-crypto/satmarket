@@ -226223,7 +226223,8 @@ console.log(JSON.stringify([P(null), P({stato: 'prendo'}), P({stato: 'attesa_mia
   P({stato: 'in_disputa'}), P({stato: 'pagamento_ritentato'}),
   P({stato: 'annullo_proposto', campiLoro: {euro: {testo: 'IBAN'}}}),
   P({stato: 'annullo_proposto', primaAnnullo: 'euro_inviati', campiLoro: {euro: {testo: 'IBAN'}}}),
-  P({stato: 'annullo_chiesto', primaAnnullo: 'euro_inviati'})]));
+  P({stato: 'annullo_chiesto', primaAnnullo: 'euro_inviati'}),
+  P({stato: 'fattura_nuova', viaEuro: {ordine: 5}}), P({stato: 'fattura_nuova'})]));
 """)
     with _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
         f.write(prog2)
@@ -226238,8 +226239,49 @@ console.log(JSON.stringify([P(null), P({stato: 'prendo'}), P({stato: 'attesa_mia
           "pagamento che il coordinatore riprova dopo la liberazione e' ancora "
           "controllo, mai la disputa (5 dic 2026)",
           ["fine", "attesa", "attesa", "attesa", "attesa", "paga", "controllo",
-           "fine", "fine", "fine", "pagina", "controllo", "paga", "controllo", "controllo"],
+           "fine", "fine", "fine", "pagina", "controllo", "paga", "controllo", "controllo",
+           "controllo", "pagina"],
           _js.loads(out2.stdout) if out2.returncode == 0 else out2.stderr[-300:])
+
+    # --- LA FATTURA NUOVA DI CHI PAGA IN EURO (5 dic 2026) -----------------
+    rid = _fn_js(mini, "async function viaEuroRidaiFattura(id){")
+    prog_r = ("const viaEuroRidata = {};\nlet orders = [];\nlet mandate = [];\nlet P2 = {};\n"
+              "const ordiniP2P = () => P2;\n"
+              "let ORD = [];\nasync function loadOrders(){ orders = ORD; }\n"
+              "function leggiBolt11(i){ return i === 'lnbc-morta' ? {scade: 10} : {scade: 9e12}; }\n"
+              "async function chiamataOrdineP2P(o, az, pl){ mandate.push([o.id, az, pl.payment_request[1]]); }\n"
+              + rid + r"""
+(async () => {
+  const r = {};
+  P2 = {a: {id: 'a', lato: 'compro', stato: 'fattura_nuova', viaEuro: {ordine: 7}},
+        b: {id: 'b', lato: 'compro', stato: 'fattura_nuova'},
+        c: {id: 'c', lato: 'compro', stato: 'rilasciato', viaEuro: {ordine: 7}},
+        d: {id: 'd', lato: 'compro', stato: 'fattura_nuova', viaEuro: {ordine: 8}},
+        e: {id: 'e', lato: 'compro', stato: 'fattura_nuova', viaEuro: {ordine: 9}}};
+  ORD = [{id: 7, state: 'creato', fattura: 'lnbc-deposito'}, {id: 8, state: 'locked', fattura: ''},
+         {id: 9, state: 'creato', fattura: 'lnbc-morta'}];
+  r.a = await viaEuroRidaiFattura('a');
+  r.a2 = await viaEuroRidaiFattura('a');
+  r.b = await viaEuroRidaiFattura('b');
+  r.c = await viaEuroRidaiFattura('c');
+  r.d = await viaEuroRidaiFattura('d');
+  r.e = await viaEuroRidaiFattura('e');
+  r.mandate = mandate;
+  console.log(JSON.stringify(r));
+})();
+""")
+    rr = _node_banco(prog_r)
+    if rr is None:
+        salta("la fattura nuova di chi paga in euro", "node non installato")
+    else:
+        prova("a tentativi finiti il telefono ridà al coordinatore il deposito "
+              "dell'ordine, una volta sola; mai senza $₿aratto, mai fuori da "
+              "«fattura nuova», mai su un ordine gia' pagato o con la fattura morta",
+              [True, False, False, False, False, False, [["a", "add-invoice", "lnbc-deposito"]]],
+              [rr.get(k) for k in ("a", "a2", "b", "c", "d", "e", "mandate")])
+        prova("...e a chi paga in euro il campanello di sempre non suona (niente foglio "
+              "da riempire a mano)", True,
+              "setTimeout(() => viaEuroRidaiFattura(nuovo.id), 0);\n  } else if (nuovo.stato === 'fattura_nuova'" in mini)
 
     # --- GLI ORDINI CHE SAM NON PUO' PRENDERE (25 nov 2026) ------------------
     # Dalla prova con Alan: il suo ordine voleva 5 scambi P2P completati, Sam

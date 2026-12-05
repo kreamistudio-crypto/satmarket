@@ -92616,7 +92616,42 @@ function viaEuroPasso(o){
      arrivati e il coordinatore riprova da solo: per chi paga in euro e'
      ancora «stiamo controllando», mai una disputa */
   if (o.stato === 'pagamento_ritentato') return 'controllo';
+  /* ...e a tentativi finiti il coordinatore chiede una fattura nuova: la
+     ridà da sola `viaEuroRidaiFattura` (il deposito dell'ordine, lo
+     stesso), e per chi paga in euro si resta sul controllo */
+  if (o.stato === 'fattura_nuova' && o.viaEuro && Number(o.viaEuro.ordine) > 0) return 'controllo';
   return 'pagina';
+}
+/* LA FATTURA NUOVA DI CHI PAGA IN EURO (5 dic 2026, prova dal vivo: la
+   riserva del giroconto era a secco, il coordinatore ha finito i suoi
+   tre tentativi e ha chiesto a chi compra una fattura nuova; chi paga in
+   euro non sa cos'e' e il foglio non si apriva). La fattura giusta e'
+   SEMPRE il deposito dell'ordine del mercatino, che e' ancora da pagare
+   e vive a lungo: il telefono la rilegge dal server e la ridà al
+   coordinatore, una volta per richiesta. Il pagamento poi ripassa dal
+   giroconto (stessa garanzia, la riga c'e' gia'). Mai l'indirizzo
+   Lightning di chi compra: i sats finirebbero a lui e l'ordine resterebbe
+   da pagare. */
+const viaEuroRidata = {};
+async function viaEuroRidaiFattura(id){
+  const o = ordiniP2P()[id];
+  if (!o || o.lato !== 'compro' || o.stato !== 'fattura_nuova' || !o.viaEuro) return false;
+  const n = Number(o.viaEuro.ordine) || 0;
+  if (!(n > 0) || viaEuroRidata[id]) return false;
+  viaEuroRidata[id] = true;
+  try {
+    await loadOrders();
+    const x = orders.find(y => y.id === n);
+    const inv = x && x.state === 'creato' ? String(x.fattura || '') : '';
+    const b = inv ? leggiBolt11(inv) : null;
+    /* scaduta o quasi: non si manda una fattura che morira' in volo */
+    if (!inv || !b || b.scade <= Math.floor(Date.now() / 1000) + 120) { viaEuroRidata[id] = false; return false; }
+    await chiamataOrdineP2P(ordiniP2P()[id] || o, 'add-invoice', {payment_request: [null, inv, null]});
+    return true;
+  } catch(e) {
+    viaEuroRidata[id] = false;
+    return false;
+  }
 }
 function viaEuroSegui(id){
   viaEuroSeguo = id;
@@ -104187,7 +104222,12 @@ function applicaMessaggioP2P(ord, dentro){
      wallet collegato la fattura la chiede lui (vedi apriIncassoP2P).
      A chi ha l'app CHIUSA lo dice il server, col motivo: glielo
      racconta il coordinatore (patch 0007, l'evento `payout-failed`). */
-  if (nuovo.stato === 'fattura_nuova' && prima !== 'fattura_nuova'
+  /* ...ma a chi paga in euro la fattura la ridà il telefono da solo: il
+     deposito dell'ordine (5 dic 2026, `viaEuroRidaiFattura`) */
+  if (nuovo.stato === 'fattura_nuova' && nuovo.lato === 'compro' && nuovo.viaEuro
+      && Number(nuovo.viaEuro.ordine) > 0 && typeof viaEuroRidaiFattura === 'function') {
+    setTimeout(() => viaEuroRidaiFattura(nuovo.id), 0);
+  } else if (nuovo.stato === 'fattura_nuova' && prima !== 'fattura_nuova'
       && nuovo.lato === 'compro') {
     haptic();
     toast(P2P_TOAST_FATTURA_NUOVA, 8000);
