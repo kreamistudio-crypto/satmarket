@@ -226234,9 +226234,11 @@ console.log(JSON.stringify([P(null), P({stato: 'prendo'}), P({stato: 'attesa_mia
         os.unlink(nome2)
     prova("il passo del foglio: attesa fino al recapito, poi paga, poi controllo; "
           "fine e pagina per il resto; con l'annullo chiesto si resta su «paga», "
-          "ma a euro gia' segnati sul controllo (non si torna a «Manda»)",
+          "ma a euro gia' segnati sul controllo (non si torna a «Manda»); il "
+          "pagamento che il coordinatore riprova dopo la liberazione e' ancora "
+          "controllo, mai la disputa (5 dic 2026)",
           ["fine", "attesa", "attesa", "attesa", "attesa", "paga", "controllo",
-           "fine", "fine", "fine", "pagina", "pagina", "paga", "controllo", "controllo"],
+           "fine", "fine", "fine", "pagina", "controllo", "paga", "controllo", "controllo"],
           _js.loads(out2.stdout) if out2.returncode == 0 else out2.stderr[-300:])
 
     # --- GLI ORDINI CHE SAM NON PUO' PRENDERE (25 nov 2026) ------------------
