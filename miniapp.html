@@ -92609,6 +92609,13 @@ function viaEuroPasso(o){
   if (o.stato === 'attivo' || o.stato === 'annullo_proposto' || o.stato === 'annullo_chiesto')
     return recapitoEuroArrivatoP2P(o) ? 'paga' : 'attesa';
   if (['prendo', 'attesa_mia_fattura', 'attesa_hold_venditore'].indexOf(o.stato) >= 0) return 'attesa';
+  /* IL PAGAMENTO DOPO LA LIBERAZIONE CHE SI RIPROVA (5 dic 2026, prova dal
+     vivo: chi vende aveva liberato, il coordinatore non era riuscito al
+     primo colpo a pagare il deposito dell'ordine, e la pagina A tornava a
+     «Pagamento in verifica», la frase della disputa). Gli euro sono
+     arrivati e il coordinatore riprova da solo: per chi paga in euro e'
+     ancora «stiamo controllando», mai una disputa */
+  if (o.stato === 'pagamento_ritentato') return 'controllo';
   return 'pagina';
 }
 function viaEuroSegui(id){

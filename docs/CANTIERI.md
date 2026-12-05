@@ -98659,3 +98659,20 @@ vero: la cassa con un'offerta parte su «€ Paghi in euro» e sul toggle
 L'etichetta «Risparmi N €» resta, e si vede solo dopo un tocco su sats.
 Prove: `prove_sbaratto_avvisi_venditore`, `prove_non_hai_sats`. Libro di
 Tappo aggiornato.
+
+## $₿aratto: il pagamento che si riprova dopo la liberazione non è una disputa (5 dic 2026, cantiere sbaratto-pagamento-ritentato)
+
+Prova dal vivo, ordine #327 (profumo, 13 € SEPA Instant): Andrea libera,
+la pagina A di Top34 passa un attimo a «Alessia ti consegna» e poi torna
+al passo 2 con «Pagamento in verifica». Lo scambio era passato da
+`rilasciato` a `pagamento_ritentato` (il coordinatore non era riuscito
+al primo colpo a pagare la fattura del giroconto): `viaEuroPasso` lo
+dava 'pagina', `viaEuroScambioDellOrdine` lo scartava e
+`viaEuroFermoComeVivo` lo vestiva da disputa. Ora `pagamento_ritentato`
+è 'controllo': «Stiamo controllando il pagamento», come dopo «Ho
+inviato gli euro». La causa del pagamento non passato si cerca nei log
+di mostrod (comando dato ad Andrea). RESTA APERTO: `fattura_nuova` per
+chi paga in euro (il coordinatore che, finiti i tentativi, chiede una
+fattura nuova): oggi nessuno la dà da solo; si guarda coi log.
+Prove: `prove_non_hai_sats` (la tabella dei passi), salvadanaio,
+on-chain, sconto, avvisi. Libro di Tappo aggiornato.
