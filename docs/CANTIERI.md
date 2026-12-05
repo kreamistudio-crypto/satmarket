@@ -98703,3 +98703,47 @@ paga in euro non sa cosa sono i sats. Ora a chi compra, su un ordine
 la card dice «Pagato», la parola della pagina A. A chi vende resta
 «Sats depositati». Prove: `prove_non_hai_sats`, `prove_card_ordini`,
 `prove_lista_ordini`, `prove_paga_ora`. Libro di Tappo aggiornato.
+
+## $₿aratto: il recapito salvato si apre da solo dopo il blocco, la riserva bassa si dice, la fattura ridata per richiesta (5 dic 2026, cantiere recapito-dopo-blocco)
+
+Tre cure prima della promozione, chieste da Andrea («portiamo in
+produzione tutte le modifiche e poi proseguiamo con le prove»).
+1) IL RECAPITO DOPO IL BLOCCO (card di Andrea «Sì, ma chiedi conferma»):
+bloccati i sats, chi vende doveva cercare «💶 Indica dove ricevere gli
+euro». Ora, se sta guardando lo scambio (`seguibileP2P`) e il telefono
+ricorda il recapito di quel metodo (`recapitiMiei`), il foglio «🤝 I
+vostri recapiti» si apre da solo, precompilato; l'invio resta un suo
+tocco. Due strade, una funzione (`apriRecapitoDopoBloccoP2P`, una volta
+per scambio): il passo dopo la garanzia in `applicaMessaggioP2P` e il
+gesto riuscito in `mossaScrittaP2P` (se non si torna a «I miei scambi»).
+Fuori: PayCode (`ricorda === false`), contanti di persona (l'ora non si
+ricorda), chi compra, recapito già partito.
+2) LA SOGLIA DELLA RISERVA (sì di Andrea 21:34, dalla prova #327 ferma a
+riserva vuota): `_avvisa_riserva_bassa` dopo ogni giroconto PAGATO legge
+il saldo con la sola chiave della riserva e, sotto
+`RISERVA_SOGLIA_AVVISO_SATS` (100.000), avvisa i moderatori (liquidità,
+timbro `avviso_riserva_bassa`, 6 ore). Sotto try: non rompe un giroconto.
+Leva interna (`LEVE_INTERNE`), procedura in PRODUZIONE.
+3) LA REVISIONE DELLA PROMOZIONE su `viaEuroRidaiFattura` (due difetti):
+il segno «già ridata» restava vero per tutta la sessione (una seconda
+richiesta del coordinatore, riserva ancora a secco, lasciava chi paga in
+euro su «Stiamo controllando» per sempre), e la guardia di 120 s non
+bastava (il coordinatore vuole un'ora: `finestraFatturaP2P`). Ora il
+segno sta sulla riga (`viaEuro.ridata` / `viaEuro.ridaiNo`) e si toglie a
+ogni `add-invoice` applicato (il passato non si riapplica, quindi è una
+richiesta nuova); la fattura deve avere davanti finestra + 120 s. Quando
+non si può (ordine non più da pagare, deposito troppo corto, un «no» del
+coordinatore) si esce dal controllo: avviso con la frase del bot al
+pagamento fermo («Scrivici da Assistenza», testo del 25 nov), la pagina
+dell'ordine resta su «stiamo controllando» (`viaEuroFermoComeVivo`), la
+pagina dello scambio torna col campo della fattura (per un moderatore).
+Un guasto di rete non segna niente e si riprova al messaggio dopo, senza
+rileggere gli ordini se la riga è segnata. Il titolo del commit 5defa36
+diceva «fattura nuova»: è il deposito di prima, ridato.
+NON FATTO (minore, dalla revisione): senza cambio BTC il toggle dice € e
+il conto ricade sulla vista dell'app (`viaEuroContoEuro` vuoto); caso
+raro, il tasto $₿aratto senza cambio di solito non c'è.
+Prove con controprove: `prove_p2p_recapito_passo`,
+`prove_margine_cassaforte`, `prove_non_hai_sats`, `prove_leve_nel_libro`,
+`prove_leve_mai_doppie`, `prove_giroconto_interno`. Libro di Tappo
+aggiornato (passo 3 del P2P). NON provato dal vivo.

@@ -20277,6 +20277,20 @@ try:
     from config import GIROCONTO_TETTO_SATS
 except ImportError:
     GIROCONTO_TETTO_SATS = 0
+# LA SOGLIA DELLA RISERVA (5 dic 2026, si' di Andrea alle 21:34, dalla
+# prova dell'ordine #327 fermata a riserva vuota: saldo 16.253, servivano
+# 25.647, e Mostro ha finito i suoi tre tentativi). La riserva si ricarica
+# SOLO da un wallet esterno (il nodo non puo' pagare LNbits: stesso LND,
+# «self-payments not allowed»), quindi va detto PRIMA che sia vuota: dopo
+# ogni giroconto riuscito, col saldo sotto questa soglia, un avviso ai
+# moderatori nella stanza della liquidita', al piu' uno ogni sei ore. Il
+# vuoto vero lo dice gia' `_avvisa_margine`. 0 = nessun avviso.
+try:
+    from config import RISERVA_SOGLIA_AVVISO_SATS
+except ImportError:
+    RISERVA_SOGLIA_AVVISO_SATS = 100_000
+RISERVA_AVVISO_PAUSA_S = 6 * 3600
+TIMBRO_RISERVA_BASSA = "avviso_riserva_bassa"
 # LA FATTURA LUNGA del deposito che si salda col giroconto: Mostro vuole
 # da chi compra sats una fattura con almeno un'ora di vita davanti (il
 # suo `invoice_expiration_window`, 3600 sul nodo), e fra la presa e il
@@ -21261,6 +21275,47 @@ async def _garanzia_incassata(hash_hex: str) -> int:
         return 0
 
 
+def _riserva_bassa(saldo, soglia) -> bool:
+    """PURA: il saldo letto della riserva e' sotto la soglia? Un saldo che
+    non si e' potuto leggere (None) o una soglia a 0 non dicono niente."""
+    return saldo is not None and int(soglia or 0) > 0 and int(saldo) < int(soglia)
+
+
+async def _avvisa_riserva_bassa() -> None:
+    """Dopo un giroconto riuscito: la riserva si sta svuotando? Lo si dice
+    ai moderatori prima che il prossimo $₿aratto si fermi. Il timbro si
+    scrive prima di mandare (come `_avvisa_margine`): al piu' un avviso
+    ogni `RISERVA_AVVISO_PAUSA_S`. Sotto try: non rompe mai un giroconto."""
+    try:
+        if not int(RISERVA_SOGLIA_AVVISO_SATS or 0) > 0:
+            return
+        saldo = await _saldo_cassaforte(_chiavi_cassaforte(CASSAFORTE_RISERVA))
+        if not _riserva_bassa(saldo, RISERVA_SOGLIA_AVVISO_SATS):
+            return
+        adesso = int(time.time())
+        try:
+            ultimo = int(float(timbro_letto(TIMBRO_RISERVA_BASSA) or 0))
+        except (TypeError, ValueError):
+            ultimo = 0
+        if ultimo and adesso - ultimo < RISERVA_AVVISO_PAUSA_S:
+            return
+        timbro_scrivi(TIMBRO_RISERVA_BASSA, str(adesso))
+        await notifica_admin(
+            f"🪫 <b>La riserva dei giroconti si sta svuotando.</b> Saldo "
+            f"<b>{_fmt_sats(saldo)} sats</b>, sotto la soglia di "
+            f"<b>{_fmt_sats(int(RISERVA_SOGLIA_AVVISO_SATS))}</b>.\n\n"
+            f"È il portafoglio che paga i depositi di $₿aratto: quando non "
+            f"basta, chi paga in euro resta fermo finché non la ricarichi. "
+            f"Si ricarica solo da un wallet esterno (il nodo non può: è lo "
+            f"stesso LND), dal pannello LNbits, portafoglio «Riserva "
+            f"giroconti» → Ricevi.\n\n"
+            f"<i>Questo avviso non si ripete prima di "
+            f"{RISERVA_AVVISO_PAUSA_S // 3600} ore.</i>",
+            argomento="liquidita")
+    except Exception as e:
+        print(f"⚠️ Avviso della riserva bassa non partito: {e}", flush=True)
+
+
 async def _paga_dalla_riserva(o, riga_id: int) -> bool:
     """Paga la fattura del deposito dal portafoglio riserva: stesso
     LNbits, quindi un passaggio interno. Passa dall'UNICA uscita
@@ -21295,6 +21350,8 @@ async def _paga_dalla_riserva(o, riga_id: int) -> bool:
         con.commit()
     finally:
         con.close()
+    if esito == PAGATO:
+        await _avvisa_riserva_bassa()
     return esito == PAGATO
 
 

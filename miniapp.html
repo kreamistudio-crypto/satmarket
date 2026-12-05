@@ -92624,7 +92624,8 @@ function viaEuroPasso(o){
   /* ...e a tentativi finiti il coordinatore chiede una fattura nuova: la
      ridà da sola `viaEuroRidaiFattura` (il deposito dell'ordine, lo
      stesso), e per chi paga in euro si resta sul controllo */
-  if (o.stato === 'fattura_nuova' && o.viaEuro && Number(o.viaEuro.ordine) > 0) return 'controllo';
+  if (o.stato === 'fattura_nuova' && o.viaEuro && Number(o.viaEuro.ordine) > 0
+      && !o.viaEuro.ridaiNo) return 'controllo';
   return 'pagina';
 }
 /* LA FATTURA NUOVA DI CHI PAGA IN EURO (5 dic 2026, prova dal vivo: la
@@ -92637,26 +92638,58 @@ function viaEuroPasso(o){
    giroconto (stessa garanzia, la riga c'e' gia'). Mai l'indirizzo
    Lightning di chi compra: i sats finirebbero a lui e l'ordine resterebbe
    da pagare. */
+/* LA CURA DELLA REVISIONE (5 dic 2026, prima della promozione): «una volta
+   per richiesta» vale davvero per RICHIESTA. Il segno sta sulla riga
+   (`viaEuro.ridata`: mandata; `viaEuro.ridaiNo`: non si puo') e si toglie
+   a ogni nuova richiesta del coordinatore (un `add-invoice` applicato, in
+   `applicaMessaggioP2P`): se la riserva e' ancora a secco e il
+   coordinatore chiede di nuovo, il telefono ridà di nuovo. `viaEuroRidata`
+   tiene solo la chiamata in volo. La fattura deve avere davanti la
+   finestra che il coordinatore pretende (`finestraFatturaP2P`, un'ora sul
+   nostro nodo) piu' due minuti: una piu' corta la rifiuterebbe. Quando
+   non si puo' (ordine non piu' da pagare, deposito troppo vicino alla
+   scadenza, un «no» del coordinatore) si esce dal «controllo»: un avviso
+   con la frase del bot al pagamento fermo («Scrivici da Assistenza»), la
+   pagina dell'ordine resta su «stiamo controllando» (`viaEuroFermoComeVivo`,
+   niente «non è partito»), e quella dello scambio torna quella di sempre,
+   col campo per la fattura (la strada che ha sbloccato la prova del 5
+   dic, a mano, per un moderatore). Un guasto di rete
+   non segna niente: si riprova al prossimo messaggio, che non rilegge
+   gli ordini se la riga e' gia' segnata. */
 const viaEuroRidata = {};
+function viaEuroSegnaRidai(id, campi){
+  const a = ordiniP2P()[id];
+  if (!a || !a.viaEuro) return;
+  a.viaEuro = Object.assign({}, a.viaEuro, campi);
+  scriviOrdineP2P(a);
+  /* il «non si puo'» si dice, con la frase del bot al pagamento fermo
+     (testi approvati da Andrea il 25 nov 2026, `_testo_via_euro`) */
+  if (campi.ridaiNo) toast('⚠️ Il pagamento del tuo acquisto si è fermato: i tuoi soldi sono al sicuro. Scrivici da Assistenza e lo sistemiamo.', 10000);
+}
 async function viaEuroRidaiFattura(id){
   const o = ordiniP2P()[id];
   if (!o || o.lato !== 'compro' || o.stato !== 'fattura_nuova' || !o.viaEuro) return false;
   const n = Number(o.viaEuro.ordine) || 0;
-  if (!(n > 0) || viaEuroRidata[id]) return false;
+  if (!(n > 0) || viaEuroRidata[id] || o.viaEuro.ridata || o.viaEuro.ridaiNo) return false;
   viaEuroRidata[id] = true;
   try {
     await loadOrders();
     const x = orders.find(y => y.id === n);
-    const inv = x && x.state === 'creato' ? String(x.fattura || '') : '';
+    if (!x) return false;
+    const inv = x.state === 'creato' ? String(x.fattura || '') : '';
     const b = inv ? leggiBolt11(inv) : null;
-    /* scaduta o quasi: non si manda una fattura che morira' in volo */
-    if (!inv || !b || b.scade <= Math.floor(Date.now() / 1000) + 120) { viaEuroRidata[id] = false; return false; }
+    /* troppo corta per il coordinatore: non si manda, si esce dal controllo */
+    if (!inv || !b || b.scade <= Math.floor(Date.now() / 1000) + finestraFatturaP2P() + 120) {
+      viaEuroSegnaRidai(id, {ridaiNo: 1});
+      return false;
+    }
     await chiamataOrdineP2P(ordiniP2P()[id] || o, 'add-invoice', {payment_request: [null, inv, null]});
+    viaEuroSegnaRidai(id, {ridata: Math.floor(Date.now() / 1000)});
     return true;
   } catch(e) {
-    viaEuroRidata[id] = false;
+    if (e && e.cantDo) viaEuroSegnaRidai(id, {ridaiNo: 1});
     return false;
-  }
+  } finally { viaEuroRidata[id] = false; }
 }
 function viaEuroSegui(id){
   viaEuroSeguo = id;
@@ -104169,6 +104202,8 @@ function applicaMessaggioP2P(ord, dentro){
       toast(passo, 6000);
       if (p2pOrdineAperto === nuovo.id) evidenziaPassoP2P();
     }
+    /* ...e col recapito gia' salvato il foglio si apre da solo (5 dic 2026) */
+    setTimeout(() => apriRecapitoDopoBloccoP2P(nuovo.id), 0);
   }
   /* TOCCA A TE, OVUNQUE TU SIA (17 set 2026): la richiesta di bloccare
      la garanzia ha un quarto d'ora di vita, e prima si vedeva solo con
@@ -104229,8 +104264,16 @@ function applicaMessaggioP2P(ord, dentro){
      racconta il coordinatore (patch 0007, l'evento `payout-failed`). */
   /* ...ma a chi paga in euro la fattura la ridà il telefono da solo: il
      deposito dell'ordine (5 dic 2026, `viaEuroRidaiFattura`) */
+  /* ogni richiesta nuova del coordinatore (un `add-invoice` applicato: il
+     passato non si riapplica) toglie il segno di quella prima */
+  if (azione === 'add-invoice' && nuovo.stato === 'fattura_nuova' && nuovo.viaEuro
+      && (nuovo.viaEuro.ridata || nuovo.viaEuro.ridaiNo)) {
+    nuovo.viaEuro = Object.assign({}, nuovo.viaEuro, {ridata: 0, ridaiNo: 0});
+    scriviOrdineP2P(nuovo);
+  }
   if (nuovo.stato === 'fattura_nuova' && nuovo.lato === 'compro' && nuovo.viaEuro
-      && Number(nuovo.viaEuro.ordine) > 0 && typeof viaEuroRidaiFattura === 'function') {
+      && Number(nuovo.viaEuro.ordine) > 0 && !nuovo.viaEuro.ridaiNo
+      && typeof viaEuroRidaiFattura === 'function') {
     setTimeout(() => viaEuroRidaiFattura(nuovo.id), 0);
   } else if (nuovo.stato === 'fattura_nuova' && prima !== 'fattura_nuova'
       && nuovo.lato === 'compro') {
@@ -128198,7 +128241,38 @@ function mossaScrittaP2P(prima, o){
   if (!pagamentoRiuscitoP2P(prima.stato, o.stato)) return;
   p2pPagamentoAperto = '';
   diarioP2P('gesto ' + String(o.id).slice(0, 8) + ': pagato (' + prima.stato + ' → ' + o.stato + ')');
-  setTimeout(() => { dopoGestoP2P(o.id).catch(() => {}); }, 0);
+  setTimeout(() => {
+    dopoGestoP2P(o.id).then(tornato => { if (!tornato) apriRecapitoDopoBloccoP2P(o.id); }).catch(() => {});
+  }, 0);
+}
+/* IL RECAPITO SALVATO SI APRE DA SOLO DOPO IL BLOCCO (5 dic 2026, prova
+   dal vivo di Andrea, card «Sì, ma chiedi conferma»): chi vende ha appena
+   bloccato i sats e sta guardando lo scambio; il suo IBAN (o @tag,
+   numero…) per QUEL metodo questo telefono lo ricorda gia'. Prima doveva
+   cercare «💶 Indica dove ricevere gli euro» e toccarlo: adesso il foglio
+   si apre davanti, precompilato, e basta toccare Invia — mai da solo,
+   la conferma resta sua. Solo se il ricordo c'e': il PayCode del
+   tabacchino (`ricorda === false`) e l'appuntamento dei contanti (l'ora
+   non si ricorda) restano col bottone. Una volta per scambio, e mai
+   sopra un altro foglio o da un'altra vista (`seguibileP2P`).
+   PURA la prima: lo scambio e' pronto per il foglio da solo? */
+function recapitoProntoDopoBloccoP2P(o){
+  if (!o || o.lato !== 'vendo' || o.stato !== 'attivo' || !o.peer) return false;
+  if ((o.campiMiei || {}).euro) return false;
+  const fr = formaRecapito(metodoRecapitoScelto(o));
+  if (!fr || fr.ricorda === false || fr.appuntamento) return false;
+  const salvato = recapitiMiei()[fr.forma];
+  return !!(salvato && salvato.campi && Object.keys(salvato.campi).length);
+}
+const p2pRecapitoAutoAperto = {};
+function apriRecapitoDopoBloccoP2P(id){
+  const o = ordiniP2P()[id];
+  if (!id || p2pRecapitoAutoAperto[id] || !recapitoProntoDopoBloccoP2P(o)) return false;
+  if (!seguibileP2P(id) || !chiaviChatOrdine(o)) return false;
+  p2pRecapitoAutoAperto[id] = true;
+  diarioP2P('recapito ' + String(id).slice(0, 8) + ': foglio aperto da solo dopo il blocco');
+  apriCampiP2P();
+  return true;
 }
 /* PURA: la fattura di chi compra e' passata? La riga non chiede piu'
    dove ricevere i sats, e lo scambio non e' finito storto: un annullo
