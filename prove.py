@@ -44568,6 +44568,25 @@ def prove_onion():
           "Da Tor il collegamento non si può fare" in ri)
     prova("...e indica la strada che funziona", True,
           "barattolo.store" in ri)
+    # LA STRADA CHE FUNZIONA DA TOR (5 dic 2026, testi scelti da Andrea
+    # sulla scheda): un utente da Tor leggeva «non si può fare» e si
+    # fermava, mentre gli avvisi in privato da Tor funzionano. Il
+    # rimando al cassetto 🔔 Avvisi, in tutti e due i rami (fuori da Tor
+    # avvisa che l'unione mostra nome e @username), e SOLO a leva
+    # accesa: a leva spenta il riquadro non c'e' e tornano le frasi di
+    # prima.
+    prova("riga Telegram: il rimando agli avvisi privati segue la leva",
+          True, "const privati = !!(myAvvisiPrivati && myAvvisiPrivati.attivo);" in ri)
+    prova("...da Tor manda a «🔔 Avvisi → Avvisi anche su Telegram (in privato)»",
+          True, "? \"Da Tor l'unione con Telegram non si può fare. Per gli "
+                "avvisi su Telegram senza mostrare chi sei: 🔔 Avvisi → "
+                "Avvisi anche su Telegram (in privato).\"" in ri)
+    prova("...fuori da Tor dice che l'unione mostra nome e @username",
+          True, "Unisce gli account: chi tratta con te vede nome e @username. "
+                "Solo gli avvisi, in privato: 🔔 Avvisi.'" in ri)
+    prova("...e il riquadro a cui manda esiste, nel cassetto 🔔 Avvisi",
+          (True, True), ("+ rigaAvvisiPrivati();" in pezzo_js(mini, "function renderAvvisi(", "\n}\n"),
+                         "✈️ Avvisi anche su Telegram (in privato)" in mini))
 
     # 8e) LA PROVA CHE VALE: il foglio GIRATO PER DAVVERO su un DOM di
     # cartone. Le sentinelle dicono che le righe ci sono, mai che il

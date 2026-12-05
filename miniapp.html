@@ -16543,7 +16543,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'e519973bd2';
+const LINGUA_VER = '8a0d549579';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -53637,10 +53637,24 @@ function renderIdentita(){
        `collegaTelegram` fa emettere al server il codice monouso PRIMA
        di aprire il link, quindi il tocco brucerebbe un lasciapassare
        e il link non si aprirebbe lo stesso. E lo si DICE, o al posto
-       del bottone resterebbe un'assenza che sembra un guasto. */
+       del bottone resterebbe un'assenza che sembra un guasto.
+       LA STRADA CHE FUNZIONA (5 dic 2026, testi scelti da Andrea sulla
+       scheda): chi da Tor leggeva «non si può fare» si fermava li', e
+       gli avvisi su Telegram da Tor invece si possono avere — in
+       privato, dal cassetto 🔔 Avvisi (`rigaAvvisiPrivati`). E fuori da
+       Tor la riga diceva solo «collegalo per gli avvisi»: chi voleva
+       gli avvisi finiva nell'UNIONE, che mostra nome e @username a chi
+       tratta con lui. Il rimando c'e' solo dove il cassetto lo mostra
+       davvero (`myAvvisiPrivati.attivo`, la leva AVVISI_PRIVATI_ATTIVO):
+       a leva spenta tornano le frasi di prima. */
+    const privati = !!(myAvvisiPrivati && myAvvisiPrivati.attivo);
     tgRiga = suOnion()
-      ? riga('✈️','Telegram','Non collegato. Da Tor il collegamento non si può fare: il codice viaggia dentro un link di Telegram, che qui non si apre. Si fa da barattolo.store, con la stessa chiave Nostr.')
-      : riga('✈️','Telegram','Non collegato: collegalo per ricevere gli avvisi sui tuoi affari direttamente in chat.',
+      ? riga('✈️','Telegram', privati
+          ? "Da Tor l'unione con Telegram non si può fare. Per gli avvisi su Telegram senza mostrare chi sei: 🔔 Avvisi → Avvisi anche su Telegram (in privato)."
+          : 'Non collegato. Da Tor il collegamento non si può fare: il codice viaggia dentro un link di Telegram, che qui non si apre. Si fa da barattolo.store, con la stessa chiave Nostr.')
+      : riga('✈️','Telegram', privati
+          ? 'Non collegato: collegalo per ricevere gli avvisi sui tuoi affari direttamente in chat. Unisce gli account: chi tratta con te vede nome e @username. Solo gli avvisi, in privato: 🔔 Avvisi.'
+          : 'Non collegato: collegalo per ricevere gli avvisi sui tuoi affari direttamente in chat.',
       `<button class="btn ghost" style="margin:0 0 8px" onclick="collegaTelegram()">✈️ Collega Telegram</button>`);
   } else {
     tgRiga = riga('✈️','Telegram',

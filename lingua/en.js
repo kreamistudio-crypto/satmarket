@@ -3596,6 +3596,8 @@
   "Nome lasciato: ora è di nuovo libero": "Name given up: it is free again now",
   "Non collegato. Da Tor il collegamento non si può fare: il codice viaggia dentro un link di Telegram, che qui non si apre. Si fa da barattolo.store, con la stessa chiave Nostr.": "Not linked. From Tor the link cannot be made: the code travels inside a Telegram link, which does not open here. It is done from barattolo.store, with the same Nostr key.",
   "Non collegato: collegalo per ricevere gli avvisi sui tuoi affari direttamente in chat.": "Not linked: link it to receive the notices about your deals straight in the chat.",
+  "Da Tor l'unione con Telegram non si può fare. Per gli avvisi su Telegram senza mostrare chi sei: 🔔 Avvisi → Avvisi anche su Telegram (in privato).": "From Tor, merging with Telegram cannot be done. For notices on Telegram without showing who you are: 🔔 Notifications → Notices on Telegram too (privately).",
+  "Non collegato: collegalo per ricevere gli avvisi sui tuoi affari direttamente in chat. Unisce gli account: chi tratta con te vede nome e @username. Solo gli avvisi, in privato: 🔔 Avvisi.": "Not linked: link it to receive the notices about your deals straight in the chat. It merges the accounts: whoever deals with you sees your name and @username. Just the notices, privately: 🔔 Notifications.",
   "{}{} — collegato": "{}{} — linked",
   "Sei senza username:": "You have no username:",
   "nessuno può scriverti. Aggiungilo da Telegram (Impostazioni → Nome utente), o verifica una npub qui sotto.": "nobody can write to you. Add it from Telegram (Settings → Username), or verify an npub below.",
