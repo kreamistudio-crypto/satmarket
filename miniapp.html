@@ -16543,7 +16543,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '8a0d549579';
+const LINGUA_VER = 'c8c60c017d';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -36709,12 +36709,9 @@ function renderFasciaAvvisi(){
   if (!cartello && !nuovi && !quieta) { f.style.display = 'none'; f.innerHTML = ''; return; }
   f.style.display = '';
   f.innerHTML = (cartello ? `<div class="fascia-test fascia-relay-dm" role="status">
-       <span>📭 <b>Non riceverai i messaggi su Nostr.</b> Il tuo profilo non dice
-       dove riceverli: imposta i <b>relay dei messaggi</b> nel tuo client (in
-       Amethyst è la voce «DM Inbox Relays» della pagina dei relay) oppure
-       collega Telegram. Intanto ogni avviso lo trovi anche qui, in 📬 I tuoi avvisi.</span>
+       <span>${passiRelayDm()}Intanto li trovi in 📬 I tuoi avvisi.</span>
        <span class="frd-bottoni">
-         <button type="button" class="btn ghost" style="width:auto;margin:0" onclick="collegaTelegram()">✈️ Collega Telegram</button>
+         <button type="button" class="btn ghost" style="width:auto;margin:0" onclick="impostaRelayDm()">${etichettaNostr('Imposta per me')}</button>
          <button type="button" class="btn ghost" style="width:auto;margin:0" onclick="chiudiCartelloRelayDm()">Ho capito</button>
        </span>
      </div>` : '')
@@ -36737,6 +36734,123 @@ function chiudiCartelloRelayDm(){
   haptic();
   cartelloRelayDmChiuso = true;
   renderFasciaAvvisi();
+}
+/* GLI AVVISI NOSTR SENZA CONFIGURARE NIENTE (5 dic 2026, cantiere
+   avvisi-nostr-semplici, Andrea: «facciamo 1, 2 e 3»; testi corti scelti
+   da lui). Un utente da Tor con Nostr: «basta inserire la chiave sul
+   client e le notifiche arrivano?». Quasi: senza il 10050 il client non
+   sa dove guardare. Il cartello e la nota del cassetto mandavano a
+   «✈️ Collega Telegram», cioe' all'UNIONE (nome e @username a chi tratta
+   con te): ora mandano a «Imposta per me», e la nota anche agli avvisi su
+   Telegram in privato.
+   «🟣 Imposta per me»: la PAGINA firma il kind 10050 col firmatario
+   dell'utente (nsec conservata nel browser, bunker, estensione o foglio
+   a mano: regola ferrea 2, il server non vede ne' firma niente) e lo
+   pubblica sui relay. MAI SOPRA UNA LISTA CHE C'E': prima si chiede al
+   server di riguardare il 10050 a cache svuotata, e si firma solo se
+   dice 'no' (relay che hanno risposto, e nessun 10050). Un 'si' e' «era
+   gia' a posto», un «non si sa» (relay muti) non firma niente. I relay
+   li dice il server (`proposti`): gli stessi del 10050 di Barattolo,
+   che prendono la busta 1059 senza AUTH. La chiave che firma deve essere
+   QUELLA dell'account: un'altra pubblicherebbe la lista di qualcun
+   altro. */
+let relayDmInCorso = false;
+/* i tre passi, uguali nel cartello e nel cassetto (a passi: Andrea, «così
+   si capisce poco, forse a mo' di passaggi») */
+const passiRelayDm = () => `📭 I nostri avvisi non arrivano nella tua app Nostr. Per riceverli:
+  <ol style="margin:6px 0 6px 18px;padding:0">
+    <li>Tocca «Imposta per me»</li>
+    <li>Approva la firma (una volta sola)</li>
+    <li>Fatto: arrivano in 0xchat, Amethyst o nella tua app</li>
+  </ol>`;
+async function riguardaRelayDm(){
+  const r = await fetch(`${API_BASE}/me/relay-dm/riguarda`,
+    {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+  const d = await r.json().catch(()=>({}));
+  if (!r.ok) throw new Error(d.detail || ('HTTP ' + r.status));
+  return d;
+}
+async function impostaRelayDm(){
+  haptic();
+  if (DEMO) { toast('In demo non c\'è niente da impostare 🙂'); return; }
+  if (relayDmInCorso) return;
+  const fallito = () => toast('Non ci sono riuscito: riprova fra poco', 5000);
+  relayDmInCorso = true;
+  let prima;
+  try { prima = await riguardaRelayDm(); }
+  catch(e){ relayDmInCorso = false; fallito(); return; }
+  if (prima.relay_dm === 'si') {
+    relayDmInCorso = false;
+    myRelayDm = 'si'; renderFasciaAvvisi();
+    if (el('avvisiBlocco')) renderAvvisi();
+    toast('🟣 Era già a posto', 4000);
+    return;
+  }
+  const proposti = (Array.isArray(prima.proposti) ? prima.proposti : [])
+    .filter(x => /^wss:\/\//.test(String(x)));
+  if (prima.relay_dm !== 'no' || !proposti.length) {
+    relayDmInCorso = false; fallito(); return;
+  }
+  const firmaEPubblica = async (f) => {
+    try {
+      const mia = await pubAccount();
+      const evento = await f.firma({kind: 10050, content: '',
+        created_at: Math.floor(Date.now() / 1000),
+        tags: proposti.map(x => ['relay', x])});
+      if (!evento || !mia || String(evento.pubkey || '').toLowerCase() !== mia) {
+        fallito(); return;
+      }
+      /* dove i client e il server lo cercano: i relay della lista, piu'
+         quelli grandi che il server legge (mai il nostro: whitelist) */
+      const dove = [...new Set(proposti.concat(RELAY_DM_DOVE_CERCANO))];
+      const presi = await pubblicaEventoSuRelay(dove, evento);
+      if (!presi) { fallito(); return; }
+      await new Promise(ok => setTimeout(ok, 1500));
+      let dopo = null;
+      try { dopo = await riguardaRelayDm(); } catch(e){}
+      myRelayDm = 'si';
+      renderFasciaAvvisi();
+      if (el('avvisiBlocco')) renderAvvisi();
+      console.log(`🟪 [10050] su ${presi}/${dove.length} relay, il server vede: ${dopo ? dopo.relay_dm : '?'}`);
+      toast('🟣 Fatto: ora gli avvisi arrivano nella tua app Nostr', 5000);
+    } catch(e) {
+      console.log(`🟪 [10050] non firmato: ${e.message || e}`);
+      fallito();
+    } finally { relayDmInCorso = false; }
+  };
+  let auto = null;
+  try { auto = await firmatarioAutomatico(); } catch(e){ auto = null; }
+  if (auto) {
+    try { await firmaEPubblica(auto.f); }
+    finally { if (auto.chiudi) { try { auto.f.chiudi(); } catch(e){} } }
+    return;
+  }
+  relayDmInCorso = false;
+  apriNostrSheet(async (f) => {
+    closeSheet();
+    await ricordaNsecSeMia(f);
+    relayDmInCorso = true;
+    await firmaEPubblica(f);
+  });
+  el('nostrSheetSub').innerHTML =
+    'Serve la firma della tua chiave, una volta sola. La chiave non lascia questo dispositivo.';
+}
+/* dove si pubblica il 10050 oltre ai suoi relay: quelli che il server
+   legge (RELAY_NOSTR) e che i client guardano, MENO relay.barattolo.store
+   (accetta solo le chiavi in whitelist) */
+const RELAY_DM_DOVE_CERCANO = ['wss://relay.primal.net', 'wss://nos.lol',
+  'wss://relay.nostr.net', 'wss://nostr.oxtr.dev', 'wss://relay.damus.io'];
+/* «🟣 Mandami un DM di prova»: un DM NIP-17 vero, per vedere se arriva */
+async function mandaDmProva(){
+  haptic();
+  if (DEMO) { toast('In demo non parte niente 🙂'); return; }
+  try {
+    const r = await fetch(`${API_BASE}/me/dm-prova`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr()}});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail || 'Non ci sono riuscito: riprova fra poco', 5000); return; }
+    toast('🟣 Inviato: aprilo nella tua app Nostr', 5000);
+  } catch(e) { toast('Rete assente: riprova'); }
 }
 /* PURA: la data e l'ora di un avviso, l'anno solo se non e' questo */
 function quandoAvvisoApp(ts){
@@ -36922,11 +37036,10 @@ const rigaAvvisiApp = () => !soloNostr() ? '' : `
         style="flex:none;font:inherit;font-size:12.5px;font-weight:800;border:1px solid ${myAvvisiAppNuovi?'var(--sats)':'var(--line)'};background:${myAvvisiAppNuovi?'var(--sats)':'transparent'};color:${myAvvisiAppNuovi?'#fff':'var(--muted)'};border-radius:99px;padding:6px 14px;cursor:pointer">
         ${myAvvisiAppNuovi ? esc(testoNuoviAvvisi(myAvvisiAppNuovi).replace('Hai ', '')) : 'Apri'}</button>
     </div>
-    ${myRelayDm === 'no' ? `<div class="acq-nota" style="margin-top:10px">📭 <b>Il tuo profilo Nostr
-      non dice dove ricevere i messaggi</b> (la lista dei relay dei messaggi, kind
-      10050): i nostri DM possono non comparire nel tuo client. Impostala nel
-      client (in Amethyst: «DM Inbox Relays») oppure collega Telegram dal
-      blocco 🆔 Nostr e identità.</div>` : ''}
+    ${myRelayDm === 'no' ? `<div class="acq-nota" style="margin-top:10px">${passiRelayDm()}${
+      (myAvvisiPrivati && myAvvisiPrivati.attivo)
+        ? 'Oppure ricevili su Telegram in privato, qui sotto.' : ''}
+      <button type="button" class="btn ghost" style="width:auto;margin:8px 0 0;display:block" onclick="impostaRelayDm()">${etichettaNostr('Imposta per me')}</button></div>` : ''}
   </div>`;
 
 /* IL CASSETTO «🧅 Sito Tor» (ago 2026). NON RISPIEGA NIENTE, ed e' la
@@ -54012,7 +54125,9 @@ function renderAvvisi(){
   } else {
     dentro = `<div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-top:6px">
       Arrivano come DM Nostr cifrati alla tua npub: aprili col tuo
-      client (0xchat, Amethyst, Damus…).</div>`
+      client (0xchat, Amethyst, Damus…).</div>
+    <button onclick="mandaDmProva()"
+      style="margin-top:8px;font:inherit;font-size:12.5px;font-weight:700;border:0;background:none;color:var(--sats);padding:0;cursor:pointer">${etichettaNostr('Mandami un DM di prova')}</button>`
       /* «📬 I tuoi avvisi» (20 ott 2026): qui, sotto la riga del canale,
          perche' e' QUESTO il ramo di chi non ha Telegram */
       + rigaAvvisiApp()
@@ -89957,7 +90072,10 @@ const NIP46_GRAZIA_MS = 2500;
    scambio»): la firma del kind 30078 e la cifratura NIP-44 verso se
    stessi. Chi ha una sessione di prima li concede al momento, o rifiuta
    — e il rifiuto e' un esito detto nel foglio del profilo. */
-const NIP46_PERMESSI = 'sign_event:22242,sign_event:30402,sign_event:30078,sign_event:5,nip44_encrypt,nip44_decrypt';
+/* ...PIU' IL 10050 (5 dic 2026, avvisi-nostr-semplici): «🟣 Imposta per
+   me» firma la lista dei relay dei messaggi. Una sessione di prima lo
+   chiede al momento, o rifiuta: il rifiuto e' «Non ci sono riuscito». */
+const NIP46_PERMESSI = 'sign_event:22242,sign_event:30402,sign_event:30078,sign_event:5,sign_event:10050,nip44_encrypt,nip44_decrypt';
 
 /* I TEMPI DELL'UMANO (10 ott 2026, dal campo: due utenti in due giorni
    fuori dalla porta, uno col bunker e uno con Clave su iPhone). Dall'altra

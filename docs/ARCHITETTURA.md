@@ -36574,6 +36574,16 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `relay_dm_avvisato = 0`; quando compare il client chiama `POST
   /api/me/relay-dm/avvisato`, che scrive l'ora una volta sola. Resta per
   la sessione fino a «Ho capito»; dopo, la riga ferma nel cassetto.
+  3b) «🟣 IMPOSTA PER ME» E IL DM DI PROVA (5 dic 2026, cantiere
+  avvisi-nostr-semplici): il cartello e la riga ferma mostrano tre passi
+  e il tasto; la pagina chiede `POST /api/me/relay-dm/riguarda` (cache
+  della chiave svuotata, `_controlla_relay_dm`; `relay_dm` torna solo se
+  scritto ADESSO, sennò ''), firma il kind 10050 coi `proposti`
+  (`RELAY_DM_PROPOSTI`) col firmatario dell'utente SOLO su un 'no', lo
+  pubblica da sé (`pubblicaEventoSuRelay`, `RELAY_DM_DOVE_CERCANO`, mai il
+  nostro relay) e riguarda. Il server non firma niente (regola ferrea 2).
+  `POST /api/me/dm-prova`: un DM NIP-17 alla npub degli avvisi, uno ogni
+  `DM_PROVA_OGNI` secondi.
   4) IL GIUDICE DEI RELAY SCRITTI DALL'UTENTE (20 ott 2026, cantiere
   filtro-10050): `relay_esterno(r)`, puro, vale per il 10050 e per il
   10002, mai per i nostri. Passa solo un wss:// il cui host è un IP

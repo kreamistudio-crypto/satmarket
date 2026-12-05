@@ -66118,6 +66118,93 @@ async def relay_dm_avvisato(x_tg_init_data: str = Header(""),
     return {"ok": True}
 
 
+# ═══ GLI AVVISI NOSTR SENZA CONFIGURARE NIENTE (5 dic 2026) ═══════════
+# Cantiere avvisi-nostr-semplici, Andrea: «facciamo 1, 2 e 3». Un utente
+# entrato da Tor con Nostr: «basta inserire la chiave nostr sul client e
+# si ricevono le notifiche li' senza fare nulla?». Quasi: senza la lista
+# dei relay dei messaggi (kind 10050) il suo client non sa dove
+# guardare. Due rotte qui, il resto e' nella pagina:
+# 1) «🟣 Mandami un DM di prova»: un DM NIP-17 vero, per vedere coi
+#    propri occhi se arriva. Uno ogni DM_PROVA_OGNI secondi.
+# 2) «🟣 Imposta per me»: la PAGINA firma il 10050 col firmatario
+#    dell'utente (nel browser: regola ferrea 2) e lo pubblica sui relay;
+#    il server non vede ne' firma niente, e qui si limita a RIGUARDARE il
+#    10050 a cache svuotata, prima (c'e' gia'? allora non si sovrascrive
+#    niente) e dopo (ora c'e'?). Una ogni RELAY_DM_RIGUARDA_OGNI secondi.
+DM_PROVA_OGNI = 60
+RELAY_DM_RIGUARDA_OGNI = 3
+_DM_PROVE: dict[int, float] = {}
+_RELAY_DM_RIGUARDATI: dict[int, float] = {}
+TESTO_DM_PROVA = "🫙 Prova di Barattolo: gli avvisi ti arrivano qui."
+# I RELAY DA METTERE NEL 10050 DELL'UTENTE sono quelli del 10050 DI
+# BARATTOLO (`AVVISO_DM_NOSTR_RELAY`, PRODUZIONE «IL KIND 10050 DI
+# BARATTOLO»), letti al momento: ricevono la busta 1059 senza AUTH, e un
+# cambio di quella lista vale anche qui. Mai il nostro relay (whitelist
+# di chiavi: la busta la firma una chiave usa-e-getta).
+
+
+def _npub_avvisi_di(tg_id: int) -> str:
+    con = db()
+    try:
+        u = con.execute("SELECT npub, npub_verificata, npub_accesso FROM "
+                        "utenti WHERE tg_id=?", (int(tg_id),)).fetchone()
+    finally:
+        con.close()
+    return _npub_avvisi(u)
+
+
+@app.post("/api/me/dm-prova")
+async def dm_prova(x_tg_init_data: str = Header(""),
+                   barattolo_sessione: str = Cookie("")):
+    """«🟣 Mandami un DM di prova»: un DM NIP-17 alla npub degli avvisi."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    npub = await asyncio.to_thread(_npub_avvisi_di, user["id"])
+    if not npub:
+        raise HTTPException(409, "Questo account non ha una chiave Nostr "
+                                 "a cui mandare i messaggi")
+    adesso = time.time()
+    if adesso - _DM_PROVE.get(user["id"], 0) < DM_PROVA_OGNI:
+        raise HTTPException(429, "Una prova alla volta: riprova fra poco")
+    if len(_DM_PROVE) > 5000:
+        _DM_PROVE.clear()
+    _DM_PROVE[user["id"]] = adesso
+    ok = await manda_dm_nostr(npub_to_hex(npub), TESTO_DM_PROVA)
+    if not ok:
+        raise HTTPException(502, "Nessun relay l'ha preso: riprova fra poco")
+    return {"ok": True}
+
+
+@app.post("/api/me/relay-dm/riguarda")
+async def relay_dm_riguarda(x_tg_init_data: str = Header(""),
+                            barattolo_sessione: str = Cookie("")):
+    """Riguarda SUBITO il 10050 (cache svuotata) e dice cosa si vede:
+    `relay_dm` 'si' | 'no' | '' (nessun relay ha risposto: non si sa).
+    `proposti` = i relay che la pagina mette nel 10050 da firmare."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    npub = await asyncio.to_thread(_npub_avvisi_di, user["id"])
+    if not npub:
+        raise HTTPException(409, "Questo account non ha una chiave Nostr "
+                                 "a cui mandare i messaggi")
+    adesso = time.time()
+    if adesso - _RELAY_DM_RIGUARDATI.get(user["id"], 0) < RELAY_DM_RIGUARDA_OGNI:
+        raise HTTPException(429, "Un attimo: riprova fra qualche secondo")
+    if len(_RELAY_DM_RIGUARDATI) > 5000:
+        _RELAY_DM_RIGUARDATI.clear()
+    _RELAY_DM_RIGUARDATI[user["id"]] = adesso
+    _RELAY_DM_CACHE.pop(npub_to_hex(npub), None)
+    await _controlla_relay_dm(user["id"], npub)
+    con = db()
+    try:
+        r = con.execute("SELECT relay_dm, relay_dm_visto FROM utenti "
+                        "WHERE tg_id=?", (user["id"],)).fetchone()
+    finally:
+        con.close()
+    # un giro andato a vuoto non riscrive la riga: vale solo se e' di adesso
+    fresco = bool(r and (r["relay_dm_visto"] or 0) >= int(adesso))
+    return {"ok": True, "relay_dm": (r["relay_dm"] if fresco else ""),
+            "proposti": list(AVVISO_DM_NOSTR_RELAY)}
+
+
 @app.post("/api/me/canale-notifiche")
 async def scegli_canale_notifiche(req: Request,
                                   x_tg_init_data: str = Header(""),

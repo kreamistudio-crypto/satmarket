@@ -1426,3 +1426,9 @@ frase: Vuoi far pagare i biglietti della tua estrazione? Al passo «Quando si es
 dove: «🎁 Apri un'estrazione» nella scheda del tuo annuncio, o «Vendi» → «🎁 Mettere in palio», passo 3.
 leva: ESTRAZIONI_BIGLIETTO_A_PAGAMENTO
 pubblico: sì
+
+## 2026-12-05 · avvisi-nostr-semplici
+frase: Entri con Nostr e gli avvisi non ti arrivano nella tua app Nostr? Ora Barattolo te lo dice e lo sistema lui: tocchi «🟣 Imposta per me», approvi la firma una volta sola, e gli avvisi arrivano in 0xchat, Amethyst o nella tua app. Con «🟣 Mandami un DM di prova» controlli subito che arrivino.
+dove: il cartello «📭» all'apertura (solo se servono); Profilo → 🔔 Avvisi → «🟣 Imposta per me» e «🟣 Mandami un DM di prova».
+leva: nessuna
+pubblico: sì

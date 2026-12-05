@@ -44433,8 +44433,15 @@ def prove_onion():
     # nona e' ora la porta Nostr piena del foglio account su onion.
     # ⚠️ E SONO DIECI (20 ott 2026, cantiere collaudo-privato): la porta
     # Nostr della copertina «Collaudo privato» — dallo stesso giudice.
-    prova("...e le chiamate al giudice sono DIECI", 10,
+    # ⚠️ E SONO TREDICI (5 dic 2026, cantiere avvisi-nostr-semplici):
+    # «Imposta per me» nel cartello 📭 e nella riga ferma del cassetto, e
+    # «Mandami un DM di prova» — bottoni Nostr, dallo stesso giudice
+    # (il glifo 🟣 nei bottoni il censimento qui sotto non lo vuole).
+    prova("...e le chiamate al giudice sono TREDICI", 13,
           mini.count("etichettaNostr("))
+    prova("...le tre nuove sono i bottoni degli avvisi Nostr", (2, 1),
+          (mini.count("etichettaNostr('Imposta per me')"),
+           mini.count("etichettaNostr('Mandami un DM di prova')")))
     prova("...la decima e' la porta Nostr della copertina del collaudo", True,
           "etichettaNostr('\u2026o entra con Nostr')" in
           pezzo_js(mini, "function mostraCollaudoPrivato(stato){", "\n}\n"))
@@ -122010,6 +122017,149 @@ def _banco_avvisi_privati(src=None, leva=True):
     amb["AVVISI_PRIVATI_ATTIVO"] = leva
     gira = lambda c: _aio.new_event_loop().run_until_complete(c)
     return amb, mem, bot, tg, sicurezza, gira, _HE
+
+
+def _banco_avvisi_nostr_semplici(src=None):
+    """Il blocco VERO di server.py degli avvisi Nostr senza configurare
+    niente, su un database in memoria; di cartone il DM, il 10050 e il
+    giudice dell'utente. `src` per le controprove."""
+    import asyncio as _aio, sqlite3 as _s, time as _t
+    src = src or _SORGENTE
+    i = src.index("\n# ═══ GLI AVVISI NOSTR SENZA CONFIGURARE NIENTE (5 dic 2026)")
+    f = src.index('\n@app.post("/api/me/canale-notifiche")')
+    mem = _s.connect(":memory:", check_same_thread=False)
+    mem.row_factory = _s.Row
+    mem.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, npub TEXT "
+                "DEFAULT '', npub_verificata INTEGER DEFAULT 0, npub_accesso "
+                "TEXT DEFAULT '', relay_dm TEXT DEFAULT '', relay_dm_visto "
+                "INTEGER DEFAULT 0)")
+    mem.execute("INSERT INTO utenti(tg_id, npub_accesso) VALUES(-5, 'npub1cinque')")
+    mem.execute("INSERT INTO utenti(tg_id, npub, npub_verificata) VALUES(-6, 'npub1sei', 0)")
+    mem.execute("INSERT INTO utenti(tg_id, npub, npub_verificata) VALUES(7, 'npub1sette', 1)")
+    mem.commit()
+
+    class _Con:
+        def execute(self, *a):
+            return mem.execute(*a)
+
+        def commit(self):
+            mem.commit()
+
+        def close(self):
+            pass
+
+    class _App:
+        def post(self, *a, **k):
+            return lambda fn: fn
+
+    class _HE(Exception):
+        def __init__(self, code, detail=""):
+            super().__init__(f"{code} {detail}")
+            self.status_code, self.detail = code, detail
+
+    dm, guardati, stato = [], [], {"dm_ok": True, "vede": "si"}
+
+    async def _dm(dest, testo):
+        dm.append((dest, testo))
+        return stato["dm_ok"]
+
+    async def _controlla(tg_id, npub):
+        guardati.append((tg_id, npub))
+        if stato["vede"] in ("si", "no"):
+            mem.execute("UPDATE utenti SET relay_dm=?, relay_dm_visto=? WHERE "
+                        "tg_id=?", (stato["vede"], int(_t.time()), tg_id))
+
+    amb = {"app": _App(), "Header": lambda d="": d, "Cookie": lambda d="": d,
+           "HTTPException": _HE, "time": _t, "asyncio": _aio, "db": _Con,
+           "verifica_utente": lambda x, s: {"id": int(x)},
+           "manda_dm_nostr": _dm, "npub_to_hex": lambda n: "hex-" + n,
+           "_controlla_relay_dm": _controlla,
+           "_RELAY_DM_CACHE": {"hex-npub1cinque": (9e9, [], "no")},
+           "AVVISO_DM_NOSTR_RELAY": ["wss://nos.lol", "wss://relay.primal.net"],
+           "print": lambda *a, **k: None}
+    exec(pezzo("_npub_avvisi"), amb)
+    exec(src[i:f], amb)
+    gira = lambda c: _aio.new_event_loop().run_until_complete(c)
+    return amb, mem, dm, guardati, stato, gira, _HE
+
+
+def prove_avvisi_nostr_semplici():
+    """GLI AVVISI NOSTR SENZA CONFIGURARE NIENTE (5 dic 2026, cantiere
+    avvisi-nostr-semplici, Andrea: «facciamo 1, 2 e 3»). Le due rotte del
+    server: «🟣 Mandami un DM di prova» (un DM vero alla npub degli
+    avvisi, uno al minuto) e il riguardo del 10050 a cache svuotata che
+    «🟣 Imposta per me» chiede prima e dopo la firma (la firma e la
+    pubblicazione sono nella pagina: `prove_avvisi_nostr_arrivano`)."""
+    print("\n[gli avvisi Nostr senza configurare niente: DM di prova e 10050]")
+    amb, mem, dm, guardati, stato, gira, HE = _banco_avvisi_nostr_semplici()
+
+    def errore(coro):
+        try:
+            gira(coro)
+        except HE as e:
+            return e.status_code
+        return None
+
+    prova("DM di prova: parte alla npub d'accesso, col testo approvato",
+          ({"ok": True}, [("hex-npub1cinque",
+                           "🫙 Prova di Barattolo: gli avvisi ti arrivano qui.")]),
+          (gira(amb["dm_prova"]("-5", "")), dm[:]))
+    prova("...una al minuto: la seconda subito dopo e' un 429, e non parte",
+          (429, 1), (errore(amb["dm_prova"]("-5", "")), len(dm)))
+    prova("...una npub NON verificata non riceve niente (409)", (409, 1),
+          (errore(amb["dm_prova"]("-6", "")), len(dm)))
+    prova("...un account Telegram con la npub verificata si'", "hex-npub1sette",
+          (gira(amb["dm_prova"]("7", "")), dm[-1][0])[1])
+    amb["_DM_PROVE"].clear()
+    stato["dm_ok"] = False
+    prova("...nessun relay l'ha preso: 502, la pagina lo dice", 502,
+          errore(amb["dm_prova"]("-5", "")))
+
+    stato["vede"] = "no"
+    r = gira(amb["relay_dm_riguarda"]("-5", ""))
+    prova("RIGUARDA: svuota la cache di QUELLA chiave e riguarda il 10050",
+          (False, [(-5, "npub1cinque")]),
+          ("hex-npub1cinque" in amb["_RELAY_DM_CACHE"], guardati[:]))
+    prova("...dice cosa vede, coi relay da mettere nel 10050 (quelli del "
+          "10050 di Barattolo, letti al momento)",
+          {"ok": True, "relay_dm": "no",
+           "proposti": ["wss://nos.lol", "wss://relay.primal.net"]}, r)
+    prova("...subito dopo un'altra volta: 429", 429,
+          errore(amb["relay_dm_riguarda"]("-5", "")))
+    amb["_RELAY_DM_RIGUARDATI"].clear()
+    stato["vede"] = "?"
+    mem.execute("UPDATE utenti SET relay_dm='no', relay_dm_visto=1 WHERE tg_id=-5")
+    prova("...relay muti: «non si sa» (''), MAI il 'no' di ieri: la pagina "
+          "allora non firma", "", gira(amb["relay_dm_riguarda"]("-5", ""))["relay_dm"])
+    amb["_RELAY_DM_RIGUARDATI"].clear()
+    stato["vede"] = "si"
+    prova("...e il 'si' appena visto", "si",
+          gira(amb["relay_dm_riguarda"]("-5", ""))["relay_dm"])
+    prova("...senza una chiave Nostr degli avvisi: 409", 409,
+          errore(amb["relay_dm_riguarda"]("-6", "")))
+    # le rotte nella pagina: le chiamano i due tasti
+    mini = open("miniapp.html", encoding="utf-8").read()
+    prova("i relay proposti SONO la lista del 10050 di Barattolo, mai il "
+          "nostro relay", (True, False),
+          ('"proposti": list(AVVISO_DM_NOSTR_RELAY)}' in _SORGENTE,
+           "relay.barattolo.store" in _SORGENTE[
+               _SORGENTE.index("# ═══ GLI AVVISI NOSTR SENZA CONFIGURARE"):
+               _SORGENTE.index('@app.post("/api/me/canale-notifiche")')].replace(
+                   "Mai il nostro relay", "")))
+    prova("la pagina chiama le due rotte coi loro nomi", (True, True),
+          ("`${API_BASE}/me/dm-prova`" in mini, "`${API_BASE}/me/relay-dm/riguarda`" in mini))
+    prova("...e il bunker chiede anche la firma del 10050", True,
+          "sign_event:10050," in re.search(r"const NIP46_PERMESSI = '([^']+)';", mini).group(1))
+    # CONTROPROVA: senza il controllo di freschezza il «no» di ieri passerebbe
+    rotto = _SORGENTE.replace(
+        'fresco = bool(r and (r["relay_dm_visto"] or 0) >= int(adesso))',
+        "fresco = bool(r)")
+    amb2, mem2, _d, _g, st2, gira2, _he = _banco_avvisi_nostr_semplici(rotto)
+    st2["vede"] = "?"
+    mem2.execute("UPDATE utenti SET relay_dm='no', relay_dm_visto=1 WHERE tg_id=-5")
+    prova("CONTROPROVA: senza la freschezza un relay muto darebbe il 'no' di "
+          "ieri (e la pagina firmerebbe)", "no",
+          gira2(amb2["relay_dm_riguarda"]("-5", ""))["relay_dm"])
 
 
 def prove_avvisi_privati():
@@ -212870,8 +213020,33 @@ const authHdr = () => '';
 const haptic = () => {};
 const collegaTelegram = () => {};
 const renderAvvisi = () => {};
+// (5 dic 2026, avvisi-nostr-semplici) la nota del cassetto guarda la leva
+// degli avvisi privati, e «Imposta per me» il firmatario e i relay
+let myAvvisiPrivati = {attivo: true};
 const CHIAMATE = [];
-const fetch = async (url, o) => { CHIAMATE.push(url); return {ok:true, json: async () => ({})}; };
+let RIGUARDA = [];          // le risposte di /me/relay-dm/riguarda, in fila
+let FIRMATE = [], PUBBLICATE = [], TOAST = [], CHIAVE = 'aa'.repeat(32);
+let FIRMATARIO = null;      // {f, chiudi} o null (allora il foglio)
+let FOGLIO = null;
+const fetch = async (url, o) => {
+  CHIAMATE.push(url);
+  if (url.endsWith('/me/relay-dm/riguarda')) {
+    const d = RIGUARDA.shift() || {relay_dm: ''};
+    return {ok: !d.errore, status: d.errore || 200, json: async () => d};
+  }
+  return {ok:true, json: async () => ({})};
+};
+const toast = t => TOAST.push(t);
+const etichettaNostr = t => '[N] ' + t;
+const pubAccount = async () => CHIAVE;
+const firmatarioAutomatico = async () => FIRMATARIO;
+const firmaFinta = (pub) => ({firma: async (ev) => { FIRMATE.push(ev); return Object.assign({pubkey: pub, id: 'x', sig: 'y'}, ev); },
+                              chiudi: () => FIRMATE.push('chiuso')});
+const pubblicaEventoSuRelay = async (relays, ev) => { PUBBLICATE.push([relays, ev.kind]); return relays.length; };
+const apriNostrSheet = (scopo) => { FOGLIO = scopo; };
+const closeSheet = () => {};
+const ricordaNsecSeMia = async () => {};
+const setTimeout = (fn) => fn();
 """ + _fn_js(mini, "function percorsoDaStartapp(p){") + blocco + r"""
 (async () => {
   const fuori = {};
@@ -212881,11 +213056,14 @@ const fetch = async (url, o) => { CHIAMATE.push(url); return {ok:true, json: asy
   renderFasciaAvvisi(); await null;
   const h1 = el('fasciaAvvisi').innerHTML;
   renderFasciaAvvisi(); await null;
-  fuori.primo = [el('fasciaAvvisi').style.display, h1.includes('Non riceverai i messaggi su Nostr'),
+  fuori.primo = [el('fasciaAvvisi').style.display, h1.includes('I nostri avvisi non arrivano nella tua app Nostr'),
                  h1.includes('Hai 2 avvisi nuovi'), CHIAMATE.slice(),
-                 el('fasciaAvvisi').innerHTML.includes('Non riceverai')];
+                 el('fasciaAvvisi').innerHTML.includes('non arrivano nella tua app Nostr')];
+  fuori.cartello = [h1.includes('onclick="impostaRelayDm()">[N] Imposta per me</button>'),
+                    h1.includes('collegaTelegram'), (h1.match(/<li>/g) || []).length,
+                    h1.includes('Intanto li trovi in 📬 I tuoi avvisi.')];
   chiudiCartelloRelayDm();
-  fuori.chiuso = [el('fasciaAvvisi').innerHTML.includes('Non riceverai'),
+  fuori.chiuso = [el('fasciaAvvisi').innerHTML.includes('non arrivano nella tua app Nostr'),
                   el('fasciaAvvisi').innerHTML.includes('Hai 2 avvisi nuovi')];
   cartelloRelayDmQui = false; cartelloRelayDmChiuso = false; myRelayDmAvvisato = 1700000000;
   myAvvisiAppNuovi = 0;
@@ -212893,7 +213071,7 @@ const fetch = async (url, o) => { CHIAMATE.push(url); return {ok:true, json: asy
   fuori.dopo = [el('fasciaAvvisi').style.display, CHIAMATE.length];
   myRelayDmAvvisato = 0; myRelayDm = 'si'; myAvvisiAppNuovi = 1;
   renderFasciaAvvisi();
-  fuori.si = [el('fasciaAvvisi').innerHTML.includes('Non riceverai'),
+  fuori.si = [el('fasciaAvvisi').innerHTML.includes('non arrivano nella tua app Nostr'),
               el('fasciaAvvisi').innerHTML.includes('Hai un avviso nuovo')];
   DEMO = true; renderFasciaAvvisi();
   fuori.demo = el('fasciaAvvisi').style.display;
@@ -212906,7 +213084,35 @@ const fetch = async (url, o) => { CHIAMATE.push(url); return {ok:true, json: asy
                  l.includes('javascript:'), l.includes('<b>Nuovo</b>')];
   fuori.vuota = listaAvvisiApp([]).includes('Nessun avviso');
   myRelayDm = 'no';
-  fuori.riga = [rigaAvvisiApp().includes('📬 I tuoi avvisi'), rigaAvvisiApp().includes('DM Inbox Relays')];
+  fuori.riga = [rigaAvvisiApp().includes('📬 I tuoi avvisi'), rigaAvvisiApp().includes('[N] Imposta per me'),
+                rigaAvvisiApp().includes('Oppure ricevili su Telegram in privato, qui sotto.'),
+                rigaAvvisiApp().includes('collegaTelegram')];
+  myAvvisiPrivati = {attivo: false};
+  fuori.rigaLevaSpenta = [rigaAvvisiApp().includes('[N] Imposta per me'),
+                          rigaAvvisiApp().includes('Telegram in privato')];
+  myAvvisiPrivati = {attivo: true};
+  // «🟣 Imposta per me», i suoi rami
+  const giro = async (risposte, firmatario) => {
+    RIGUARDA = risposte.slice(); FIRMATE = []; PUBBLICATE = []; TOAST = [];
+    FIRMATARIO = firmatario; FOGLIO = null; relayDmInCorso = false; myRelayDm = 'no';
+    await impostaRelayDm();
+    return {firmate: FIRMATE.map(e => e === 'chiuso' ? e : [e.kind, e.tags]),
+            pubblicate: PUBBLICATE, toast: TOAST.slice(), foglio: !!FOGLIO, relay: myRelayDm};
+  };
+  const PROP = ['wss://nos.lol', 'wss://relay.primal.net'];
+  fuori.giaSi = await giro([{relay_dm: 'si', proposti: PROP}], {f: firmaFinta(CHIAVE), chiudi: true});
+  fuori.nonSo = await giro([{relay_dm: '', proposti: PROP}], {f: firmaFinta(CHIAVE), chiudi: true});
+  fuori.errore = await giro([{errore: 429, detail: 'Un attimo'}], {f: firmaFinta(CHIAVE), chiudi: true});
+  fuori.fatto = await giro([{relay_dm: 'no', proposti: PROP}, {relay_dm: 'si', proposti: PROP}],
+                           {f: firmaFinta(CHIAVE), chiudi: true});
+  fuori.altraChiave = await giro([{relay_dm: 'no', proposti: PROP}], {f: firmaFinta('bb'.repeat(32)), chiudi: false});
+  fuori.relayStorti = await giro([{relay_dm: 'no', proposti: ['ws://127.0.0.1:9', 'http://x']}],
+                                 {f: firmaFinta(CHIAVE), chiudi: true});
+  const conFoglio = await giro([{relay_dm: 'no', proposti: PROP}], null);
+  const sub = (el('nostrSheetSub') || {}).innerHTML || '';
+  if (FOGLIO) await FOGLIO(firmaFinta(CHIAVE));
+  fuori.foglio = [conFoglio.foglio, conFoglio.firmate.length, FIRMATE.length, TOAST.slice(-1)[0],
+                  sub.includes('La chiave non lascia questo dispositivo.')];
   console.log(JSON.stringify(fuori));
 })();
 """)
@@ -212931,8 +213137,45 @@ const fetch = async (url, o) => { CHIAMATE.push(url); return {ok:true, json: asy
           "(https), mai javascript:, il «Nuovo»",
           [True, False, True, 1, True, False, True], out.get("lista"))
     prova("...vuota dice che non c'e' niente", True, out.get("vuota"))
-    prova("il cassetto: la riga 📬 e, senza 10050, la riga ferma", [True, True],
-          out.get("riga"))
+    prova("il cassetto: la riga 📬 e, senza 10050, la riga ferma coi passi, "
+          "«Imposta per me» e gli avvisi su Telegram in privato (mai l'unione)",
+          [True, True, True, False], out.get("riga"))
+    # --- 6) GLI AVVISI NOSTR SENZA CONFIGURARE NIENTE (5 dic 2026, cantiere
+    # avvisi-nostr-semplici, Andrea: «facciamo 1, 2 e 3», testi a passi
+    # scelti da lui). Il cartello e la nota mandavano a «✈️ Collega
+    # Telegram», cioe' all'UNIONE (nome e @username a chi tratta con te).
+    prova("IL CARTELLO: «Imposta per me» (col disegno di Nostr), niente «Collega Telegram», i tre "
+          "passi, e la riga di 📬", [True, False, 3, True], out.get("cartello"))
+    prova("...a leva degli avvisi privati spenta la nota non li nomina",
+          [True, False], out.get("rigaLevaSpenta"))
+    prova("IMPOSTA PER ME, gia' a posto: niente firma, «Era gia' a posto»",
+          {"firmate": [], "pubblicate": [], "toast": ["🟣 Era già a posto"],
+           "foglio": False, "relay": "si"}, out.get("giaSi"))
+    prova("...relay muti (non si sa): NIENTE firma, non si scrive sopra a "
+          "niente", ([], [], ["Non ci sono riuscito: riprova fra poco"]),
+          (out.get("nonSo", {}).get("firmate"), out.get("nonSo", {}).get("pubblicate"),
+           out.get("nonSo", {}).get("toast")))
+    prova("...il server dice di no (429): niente firma", ([], []),
+          (out.get("errore", {}).get("firmate"), out.get("errore", {}).get("pubblicate")))
+    prova("...10050 assente: firma il kind 10050 coi relay del server, lo "
+          "pubblica su quelli piu' i grandi (mai il nostro), chiude il "
+          "firmatario, e dice «Fatto»",
+          [[[10050, [["relay", "wss://nos.lol"], ["relay", "wss://relay.primal.net"]]], "chiuso"],
+           True, False, ["🟣 Fatto: ora gli avvisi arrivano nella tua app Nostr"], "si"],
+          [out.get("fatto", {}).get("firmate"),
+           all(r in (out.get("fatto", {}).get("pubblicate") or [[[]]])[0][0]
+               for r in ("wss://nos.lol", "wss://relay.primal.net", "wss://relay.damus.io")),
+           any("barattolo.store" in r for r in (out.get("fatto", {}).get("pubblicate") or [[[]]])[0][0]),
+           out.get("fatto", {}).get("toast"), out.get("fatto", {}).get("relay")])
+    prova("...una chiave che non e' quella dell'account: firmata ma MAI "
+          "pubblicata", ([], ["Non ci sono riuscito: riprova fra poco"], "no"),
+          (out.get("altraChiave", {}).get("pubblicate"), out.get("altraChiave", {}).get("toast"),
+           out.get("altraChiave", {}).get("relay")))
+    prova("...relay proposti storti (non wss://): niente firma", [],
+          out.get("relayStorti", {}).get("firmate"))
+    prova("...senza firmatario pronto: il foglio, col testo approvato, e la "
+          "firma parte dal foglio", [True, 0, 1, "🟣 Fatto: ora gli avvisi arrivano nella tua app Nostr", True],
+          out.get("foglio"))
 
 
 def prove_app_negozio():
@@ -239366,7 +239609,7 @@ CATEGORIE = {
     categorie_delle_prove widget_prova widget_ordini quadro_servizi
     nome_nostr initdata portachiavi piu_account_ovunque
     pallino_altri_account account_doppio login_dal_bot
-    dizionari_nel_loop avvisi_privati logout_apk logout_apk_due nome_da_nostr
+    dizionari_nel_loop avvisi_privati avvisi_nostr_semplici logout_apk logout_apk_due nome_da_nostr
     foto_nostr_relay_muti idor_verifica contenuti_cifrati ssrf_redirect
     firme_nostr firme_nsec trasloco_nostr collega_npub_firma
     npub_una_casa accesso_di_casa parole_che_avvisano leve relay_leva relay_di_barattolo posta_relay
@@ -240406,7 +240649,7 @@ def main():
               prove_annullo, prove_annullo_venditore, prove_spunta_rimborso,
               prove_abbandonati, prove_pagamenti_non_arrivati,
               prove_ritiro, prove_disarmo, prove_importo_uscita,
-              prove_initdata, prove_portachiavi, prove_piu_account_ovunque, prove_pallino_altri_account, prove_account_doppio, prove_login_dal_bot, prove_dizionari_nel_loop, prove_avvisi_privati, prove_logout_apk, prove_logout_apk_due,
+              prove_initdata, prove_portachiavi, prove_piu_account_ovunque, prove_pallino_altri_account, prove_account_doppio, prove_login_dal_bot, prove_dizionari_nel_loop, prove_avvisi_privati, prove_avvisi_nostr_semplici, prove_logout_apk, prove_logout_apk_due,
               prove_foto, prove_foto_scarti, prove_fotocamera_pagina,
               prove_tela_bugiarda,
               prove_duplica_annuncio, prove_avatar,
