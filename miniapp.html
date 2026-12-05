@@ -104118,6 +104118,18 @@ function applicaMessaggioP2P(ord, dentro){
       diarioP2P('msg ' + String(ord.id).slice(0, 8) + ': l\'annullo '
                 + eco.annulloDisputa + ' prima della disputa vale ancora');
     }
+    /* ...e la richiesta di fattura PIU' NUOVA di quella segnata da chi paga
+       in euro (revisione 5 dic 2026, sera): alla riapertura la fotografia
+       del server porta la riga a «fattura nuova» con un'ora che puo'
+       superare quella del messaggio, e la seconda richiesta arriverebbe
+       come passato col segno della prima ancora su: niente ridata, niente
+       avviso. E' un fatto, non una mossa: toglie il segno, e la riprova
+       (`viaEuroRiprovaRidai`) ridà il deposito */
+    if (azione === 'add-invoice' && ord.stato === 'fattura_nuova' && ord.viaEuro
+        && quando > (Number(ord.viaEuro.richiesta) || 0)) {
+      ord.viaEuro = Object.assign({}, ord.viaEuro, {richiesta: quando, ridata: 0, ridaiNo: 0, tentativi: 0});
+      preso = true;
+    }
     if (preso) {
       scriviOrdineP2P(ord);
       if (ord.disputaId && typeof dichiaraDisputaP2P === 'function') dichiaraDisputaP2P(ord.id);
@@ -104317,6 +104329,14 @@ function applicaMessaggioP2P(ord, dentro){
      quella della richiesta segnata: alla pari il messaggio si riapplica, e
      lo stesso `add-invoice` riletto non deve ridare ne' ripetere l'avviso)
      toglie il segno di quella prima */
+  /* ...e la richiesta finisce quando la riga esce da «fattura nuova» (il
+     coordinatore riprova a pagare): il segno non deve restare per la
+     prossima (revisione 5 dic 2026, sera) */
+  if (prima === 'fattura_nuova' && nuovo.stato !== 'fattura_nuova' && nuovo.viaEuro
+      && (nuovo.viaEuro.ridata || nuovo.viaEuro.ridaiNo || nuovo.viaEuro.tentativi)) {
+    nuovo.viaEuro = Object.assign({}, nuovo.viaEuro, {ridata: 0, ridaiNo: 0, tentativi: 0});
+    scriviOrdineP2P(nuovo);
+  }
   if (azione === 'add-invoice' && nuovo.stato === 'fattura_nuova' && nuovo.viaEuro
       && (quando > 0 ? quando > (Number(nuovo.viaEuro.richiesta) || 0) : true)) {
     nuovo.viaEuro = Object.assign({}, nuovo.viaEuro, {richiesta: quando, ridata: 0, ridaiNo: 0, tentativi: 0});
