@@ -122094,18 +122094,23 @@ def _banco_avvisi_nostr_semplici(src=None):
         dm.append((dest, testo))
         return stato["dm_ok"]
 
+    cache = {"hex-npub1cinque": (9e9, [], "no")}
+
     async def _controlla(tg_id, npub):
+        # come il vero: relay_dm_dove riempie la cache, 'fuori' vale «no»
         guardati.append((tg_id, npub))
-        if stato["vede"] in ("si", "no"):
+        if stato["vede"] in ("si", "no", "fuori"):
+            cache["hex-" + npub] = (9e9, [], stato["vede"])
             mem.execute("UPDATE utenti SET relay_dm=?, relay_dm_visto=? WHERE "
-                        "tg_id=?", (stato["vede"], int(_t.time()), tg_id))
+                        "tg_id=?", ("no" if stato["vede"] == "fuori" else stato["vede"],
+                                    int(_t.time()), tg_id))
 
     amb = {"app": _App(), "Header": lambda d="": d, "Cookie": lambda d="": d,
            "HTTPException": _HE, "time": _t, "asyncio": _aio, "db": _Con,
            "verifica_utente": lambda x, s: {"id": int(x)},
            "manda_dm_nostr": _dm, "npub_to_hex": lambda n: "hex-" + n,
            "_controlla_relay_dm": _controlla,
-           "_RELAY_DM_CACHE": {"hex-npub1cinque": (9e9, [], "no")},
+           "_RELAY_DM_CACHE": cache,
            "AVVISO_DM_NOSTR_RELAY": ["wss://nos.lol", "wss://relay.primal.net"],
            "print": lambda *a, **k: None}
     exec(pezzo("_npub_avvisi"), amb)
@@ -122149,8 +122154,8 @@ def prove_avvisi_nostr_semplici():
     stato["vede"] = "no"
     r = gira(amb["relay_dm_riguarda"]("-5", ""))
     prova("RIGUARDA: svuota la cache di QUELLA chiave e riguarda il 10050",
-          (False, [(-5, "npub1cinque")]),
-          ("hex-npub1cinque" in amb["_RELAY_DM_CACHE"], guardati[:]))
+          (True, [(-5, "npub1cinque")]),
+          (amb["_RELAY_DM_CACHE"].get("hex-npub1cinque") == (9e9, [], "no"), guardati[:]))
     prova("...dice cosa vede, coi relay da mettere nel 10050 (quelli del "
           "10050 di Barattolo, letti al momento)",
           {"ok": True, "relay_dm": "no",
@@ -122162,6 +122167,14 @@ def prove_avvisi_nostr_semplici():
     mem.execute("UPDATE utenti SET relay_dm='no', relay_dm_visto=1 WHERE tg_id=-5")
     prova("...relay muti: «non si sa» (''), MAI il 'no' di ieri: la pagina "
           "allora non firma", "", gira(amb["relay_dm_riguarda"]("-5", ""))["relay_dm"])
+    amb["_RELAY_DM_RIGUARDATI"].clear()
+    stato["vede"] = "fuori"
+    prova("...un 10050 coi soli relay che da qui non si raggiungono (sul "
+          "telefono, .onion): nel database «no» per il cartello, ma alla "
+          "pagina 'fuori', che allora NON firma sopra (revisione 5 dic)",
+          ("fuori", "no"),
+          (gira(amb["relay_dm_riguarda"]("-5", ""))["relay_dm"],
+           mem.execute("SELECT relay_dm FROM utenti WHERE tg_id=-5").fetchone()[0]))
     amb["_RELAY_DM_RIGUARDATI"].clear()
     stato["vede"] = "si"
     prova("...e il 'si' appena visto", "si",
@@ -122191,6 +122204,13 @@ def prove_avvisi_nostr_semplici():
     prova("CONTROPROVA: senza la freschezza un relay muto darebbe il 'no' di "
           "ieri (e la pagina firmerebbe)", "no",
           gira2(amb2["relay_dm_riguarda"]("-5", ""))["relay_dm"])
+    rotto3 = _SORGENTE.replace('if vede == "no" and voce and voce[2] == "fuori":',
+                               'if False:')
+    amb3, _m3, _d3, _g3, st3, gira3, _he3 = _banco_avvisi_nostr_semplici(rotto3)
+    st3["vede"] = "fuori"
+    prova("CONTROPROVA: senza il 'fuori' un 10050 sul telefono darebbe 'no' "
+          "(e la pagina lo sostituirebbe)", "no",
+          gira3(amb3["relay_dm_riguarda"]("-5", ""))["relay_dm"])
 
 
 def prove_avvisi_privati():
@@ -213137,6 +213157,7 @@ const setTimeout = (fn) => fn();
   const PROP = ['wss://nos.lol', 'wss://relay.primal.net'];
   fuori.giaSi = await giro([{relay_dm: 'si', proposti: PROP}], {f: firmaFinta(CHIAVE), chiudi: true});
   fuori.nonSo = await giro([{relay_dm: '', proposti: PROP}], {f: firmaFinta(CHIAVE), chiudi: true});
+  fuori.suoi = await giro([{relay_dm: 'fuori', proposti: PROP}], {f: firmaFinta(CHIAVE), chiudi: true});
   fuori.errore = await giro([{errore: 429, detail: 'Un attimo'}], {f: firmaFinta(CHIAVE), chiudi: true});
   fuori.fatto = await giro([{relay_dm: 'no', proposti: PROP}, {relay_dm: 'si', proposti: PROP}],
                            {f: firmaFinta(CHIAVE), chiudi: true});
@@ -213190,6 +213211,13 @@ const setTimeout = (fn) => fn();
           "niente", ([], [], ["Non ci sono riuscito: riprova fra poco"]),
           (out.get("nonSo", {}).get("firmate"), out.get("nonSo", {}).get("pubblicate"),
            out.get("nonSo", {}).get("toast")))
+    prova("...un 10050 suo su relay che non raggiungiamo ('fuori'): NIENTE "
+          "firma, non lo si sostituisce, e glielo dice",
+          ([], [], 1, True, "no"),
+          (out.get("suoi", {}).get("firmate"), out.get("suoi", {}).get("pubblicate"),
+           len(out.get("suoi", {}).get("toast") or []),
+           "non la tocco" in ((out.get("suoi", {}).get("toast") or [""])[0]),
+           out.get("suoi", {}).get("relay")))
     prova("...il server dice di no (429): niente firma", ([], []),
           (out.get("errore", {}).get("firmate"), out.get("errore", {}).get("pubblicate")))
     prova("...10050 assente: firma il kind 10050 coi relay del server, lo "

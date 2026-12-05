@@ -16543,7 +16543,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'c8c60c017d';
+const LINGUA_VER = '5be35bb8f4';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -36784,6 +36784,13 @@ async function impostaRelayDm(){
     myRelayDm = 'si'; renderFasciaAvvisi();
     if (el('avvisiBlocco')) renderAvvisi();
     toast('🟣 Era già a posto', 4000);
+    return;
+  }
+  /* un 10050 che c'e' gia', coi soli relay che il server non raggiunge
+     (sul telefono, .onion): MAI firmarne uno nuovo sopra, lo sostituirebbe */
+  if (prima.relay_dm === 'fuori') {
+    relayDmInCorso = false;
+    toast('🟣 Hai già una lista dei messaggi, su relay che da qui non raggiungiamo: non la tocco. Aggiungi un relay wss:// nella tua app Nostr; intanto gli avvisi sono in 📬 I tuoi avvisi.', 9000);
     return;
   }
   const proposti = (Array.isArray(prima.proposti) ? prima.proposti : [])

@@ -2391,6 +2391,7 @@
   "Oppure ricevili su Telegram in privato, qui sotto.": "Or get them on Telegram privately, below.",
   "Mandami un DM di prova": "Send me a test DM",
   "🟣 Era già a posto": "🟣 It was already set up",
+  "🟣 Hai già una lista dei messaggi, su relay che da qui non raggiungiamo: non la tocco. Aggiungi un relay wss:// nella tua app Nostr; intanto gli avvisi sono in 📬 I tuoi avvisi.": "🟣 You already have a messages list, on relays we can't reach from here: I won't touch it. Add a wss:// relay in your Nostr app; meanwhile notifications are in 📬 Your notifications.",
   "Non ci sono riuscito: riprova fra poco": "Could not do it: try again shortly",
   "🟣 Fatto: ora gli avvisi arrivano nella tua app Nostr": "🟣 Done: notifications now reach your Nostr app",
   "🟣 Inviato: aprilo nella tua app Nostr": "🟣 Sent: open it in your Nostr app",

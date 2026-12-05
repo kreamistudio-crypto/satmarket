@@ -80,7 +80,7 @@ Avvisi anche su Telegram (in privato) (se nelle REGOLAZIONI del pannello «Avvis
 <!-- pezzo libro-010 | libro -->
 ## Libro · Entrare e il profilo (8/8)
 
-Gli avvisi nella tua app Nostr, senza configurare niente (dal 5 dicembre 2026): chi entra su Barattolo con Nostr riceve gli avvisi come messaggi privati cifrati (NIP-17) nella sua app Nostr (0xchat, Amethyst e le altre che li leggono). Arrivano sicuri solo se il profilo Nostr dice dove riceverli (la lista dei «relay dei messaggi», kind 10050). Se manca, Barattolo lo dice una volta con il cartello «📭 I nostri avvisi non arrivano nella tua app Nostr. Per riceverli:» e tre passi: 1) tocca «🟣 Imposta per me»; 2) approva la firma (una volta sola); 3) fatto, arrivano in 0xchat, Amethyst o nella tua app. Lo stesso tasto resta nel Profilo → «🔔 Avvisi», con «Oppure ricevili su Telegram in privato, qui sotto». La firma si fa sul tuo dispositivo, con la tua chiave (estensione, bunker come Amber, o la chiave salvata in questo browser): Barattolo non vede mai la chiave. I relay messi nella lista sono nos.lol e relay.primal.net. Se il profilo ha già una sua lista, Barattolo non la tocca («🟣 Era già a posto»). Nel Profilo → «🔔 Avvisi», per chi è entrato con Nostr, c'è anche «🟣 Mandami un DM di prova»: arriva il messaggio «🫙 Prova di Barattolo: gli avvisi ti arrivano qui.» (uno al minuto). Se non arriva: controlla di guardare i messaggi privati della stessa chiave con cui sei entrato, e che la tua app legga i messaggi NIP-17. In ogni caso tutti gli avvisi restano anche nell'app, in «📬 I tuoi avvisi».
+Gli avvisi nella tua app Nostr, senza configurare niente (dal 5 dicembre 2026): chi entra su Barattolo con Nostr riceve gli avvisi come messaggi privati cifrati (NIP-17) nella sua app Nostr (0xchat, Amethyst e le altre che li leggono). Arrivano sicuri solo se il profilo Nostr dice dove riceverli (la lista dei «relay dei messaggi», kind 10050). Se manca, Barattolo lo dice una volta con il cartello «📭 I nostri avvisi non arrivano nella tua app Nostr. Per riceverli:» e tre passi: 1) tocca «🟣 Imposta per me»; 2) approva la firma (una volta sola); 3) fatto, arrivano in 0xchat, Amethyst o nella tua app. Lo stesso tasto resta nel Profilo → «🔔 Avvisi», con «Oppure ricevili su Telegram in privato, qui sotto». La firma si fa sul tuo dispositivo, con la tua chiave (estensione, bunker come Amber, o la chiave salvata in questo browser): Barattolo non vede mai la chiave. I relay messi nella lista sono nos.lol e relay.primal.net. Se il profilo ha già una sua lista, Barattolo non la tocca («🟣 Era già a posto»). Se la sua lista c'è ma usa solo relay che Barattolo non raggiunge (un relay sul telefono, un .onion), Barattolo non la tocca lo stesso e lo dice: basta aggiungere un relay wss:// nella propria app Nostr. Nel Profilo → «🔔 Avvisi», per chi è entrato con Nostr, c'è anche «🟣 Mandami un DM di prova»: arriva il messaggio «🫙 Prova di Barattolo: gli avvisi ti arrivano qui.» (uno al minuto). Se non arriva: controlla di guardare i messaggi privati della stessa chiave con cui sei entrato, e che la tua app legga i messaggi NIP-17. In ogni caso tutti gli avvisi restano anche nell'app, in «📬 I tuoi avvisi».
 
 <!-- pezzo libro-011 | libro -->
 ## Libro · Il wallet Lightning (1/2)
@@ -3723,5 +3723,13 @@ pubblico: sì
 
 frase: Entri con Nostr e gli avvisi non ti arrivano nella tua app Nostr? Ora Barattolo te lo dice e lo sistema lui: tocchi «🟣 Imposta per me», approvi la firma una volta sola, e gli avvisi arrivano in 0xchat, Amethyst o nella tua app. Con «🟣 Mandami un DM di prova» controlli subito che arrivino.
 dove: il cartello «📭» all'apertura (solo se servono); Profilo → 🔔 Avvisi → «🟣 Imposta per me» e «🟣 Mandami un DM di prova».
+leva: nessuna
+pubblico: sì
+
+<!-- pezzo novita-233 | novita -->
+## Novità · 2026-12-05 · avvisi-col-titolo-ovunque
+
+frase: Con più trattative aperte capisci subito di quale annuncio parla un avviso: adesso il titolo in testa c'è anche nei messaggi nuovi della chat di un ordine, in «💬 Contatta» (su Cerco la tua richiesta), negli avvisi di chi paga in euro con $₿aratto e nel promemoria dei sats da incassare. Al posto del numero dell'ordine, il titolo dell'oggetto.
+dove: gli avvisi del bot, i messaggi Nostr e «📬 I tuoi avvisi» nel Profilo.
 leva: nessuna
 pubblico: sì

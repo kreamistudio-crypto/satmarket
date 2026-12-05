@@ -66236,7 +66236,11 @@ async def dm_prova(x_tg_init_data: str = Header(""),
 async def relay_dm_riguarda(x_tg_init_data: str = Header(""),
                             barattolo_sessione: str = Cookie("")):
     """Riguarda SUBITO il 10050 (cache svuotata) e dice cosa si vede:
-    `relay_dm` 'si' | 'no' | '' (nessun relay ha risposto: non si sa).
+    `relay_dm` 'si' | 'no' | 'fuori' | '' (nessun relay ha risposto: non
+    si sa). 'fuori' = un 10050 C'E', ma coi soli relay che da qui non si
+    raggiungono (sul telefono, .onion, rete privata): nel database vale
+    «no» per il cartello, ma la pagina NON ne firma uno nuovo sopra (lo
+    sostituirebbe: e' un evento che si rimpiazza). Revisione 5 dic 2026.
     `proposti` = i relay che la pagina mette nel 10050 da firmare."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     npub = await asyncio.to_thread(_npub_avvisi_di, user["id"])
@@ -66259,7 +66263,11 @@ async def relay_dm_riguarda(x_tg_init_data: str = Header(""),
         con.close()
     # un giro andato a vuoto non riscrive la riga: vale solo se e' di adesso
     fresco = bool(r and (r["relay_dm_visto"] or 0) >= int(adesso))
-    return {"ok": True, "relay_dm": (r["relay_dm"] if fresco else ""),
+    vede = r["relay_dm"] if fresco else ""
+    voce = _RELAY_DM_CACHE.get(npub_to_hex(npub))
+    if vede == "no" and voce and voce[2] == "fuori":
+        vede = "fuori"
+    return {"ok": True, "relay_dm": vede,
             "proposti": list(AVVISO_DM_NOSTR_RELAY)}
 
 
