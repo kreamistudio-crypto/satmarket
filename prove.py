@@ -240143,7 +240143,7 @@ CATEGORIE = {
     dettaglio_ordine card_ordini righe_ordine niente_ai_nella_ricerca
     tracking_corretto tracking_venditore tracking_facoltativo
     posta_senza_traccia spedisci_entro
-    vantaggi_livelli stradina cruscotto_admin cruscotto_semplice cruscotto_guadagni buoni_cumulabili
+    vantaggi_livelli stradina cruscotto_admin cruscotto_semplice cruscotto_guadagni di_chi_sono buoni_cumulabili
     barattolo savers_proprietario visualizzazioni barattolo_in_striscia
     interesse barattolo_filtra barattolo_condiviso notifica_fail_open
     messaggio_admin avviso_contatto forma_tracking bip353 conta_feedback
