@@ -8579,7 +8579,11 @@
   `INFLUENCER_PERCENTO_MAX`) prende `percento` dell'importo di ogni
   scambio P2P concluso da una persona invitata da lui dopo `dal`, PER
   OGNI PARTE sua. Il giudice del conto è `conto_influencer`: `p2p_esiti`
-  completati nel mese × `inviti` × `p2p_scambi.sats`. Il primo del mese,
+  completati nel mese × `inviti` × `p2p_scambi.sats`, e dal 5 dic 2026
+  anche l'ON-CHAIN (Andrea: «la quota deve valere anche sull'on-chain»):
+  gli esiti «onchain» × il prezzo dell'ordine rilasciato
+  (`_leggi_onchain_conti_p2p`, passato da conto del mese, `/influencer` e
+  cruscotto). Il primo del mese,
   dalle `INFLUENCER_ORA_CONTO`, `_giro_influencer_mese` (orologio P2P)
   scrive il conto in `influencer_mesi` (PK tg_id+mese: un riavvio non ne
   fa due) e lo manda agli admin col tasto «⚡ Paga» (`inf:paga:<tg>:<mese>`,

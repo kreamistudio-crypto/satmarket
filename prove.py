@@ -39205,7 +39205,7 @@ def prove_influencer_referral():
         CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, username TEXT, ln_address TEXT);
         CREATE TABLE inviti(invitato INTEGER PRIMARY KEY, invitante INTEGER, creato INTEGER, via TEXT);
         CREATE TABLE p2p_esiti(tg_id INTEGER, ordine TEXT, giro INTEGER DEFAULT 0,
-            esito TEXT, ruolo TEXT, quando INTEGER);
+            esito TEXT, ruolo TEXT, quando INTEGER, dettaglio TEXT DEFAULT '');
         CREATE TABLE p2p_scambi(ordine TEXT PRIMARY KEY, sats INTEGER);
         CREATE TABLE rimborsi_asta(id INTEGER PRIMARY KEY AUTOINCREMENT,
             annuncio_id INTEGER, tg_id INTEGER, puntata_id INTEGER, importo_sats INTEGER,
@@ -39267,6 +39267,33 @@ def prove_influencer_referral():
           amb["conto_influencer"](c, 777, 0.5, dal, ts(2026, 11, 1), ts(2026, 12, 1)))
     prova("la percentuale e' di ciascuno, e la quota si arrotonda per difetto",
           (1, 0), amb["conto_influencer"](c, 888, 0.0001, dal, ts(2026, 11, 1), ts(2026, 12, 1)))
+    # ANCHE L'ON-CHAIN (5 dic 2026, cantiere influencer-onchain; Andrea: «la
+    # quota deve valere anche sull'on-chain»): chi ha concluso lo dice
+    # p2p_esiti («onchain»), l'importo il prezzo dell'ordine rilasciato
+    oc = [{"ordine": "oc-uno", "stato": "rilasciato", "prezzo_sats": 400_000},
+          {"ordine": "oc-due", "stato": "rimborsato", "prezzo_sats": 900_000},
+          {"ordine": "oc-tre", "stato": "rilasciato", "prezzo_sats": 700_000},
+          {"ordine": "oc-quattro", "stato": "rilasciato", "prezzo_sats": 500_000}]
+    c.executemany("INSERT INTO p2p_esiti(tg_id, ordine, esito, ruolo, quando, dettaglio) "
+                  "VALUES(?,?,?,?,?,'onchain')", [
+        (13, "oc-uno", "completato", "vende", nov), (98, "oc-uno", "completato", "compra", nov),
+        (11, "oc-due", "completato", "compra", nov),      # rimborsato: non e' uno scambio
+        (21, "oc-tre", "completato", "compra", nov),      # invitato da un altro
+        (12, "oc-quattro", "completato", "compra", ts(2026, 12, 1, 0, 0, 1))])  # mese dopo
+    c.commit()
+    prova("l'on-chain conta come il Lightning: la parte sua (400.000 -> 2.000), mai il "
+          "rimborsato, quello di un altro o il mese dopo; senza righe on-chain solo il "
+          "Lightning come prima",
+          [(3, 2500 + 2000), (2, 2500), (2, 750 + 1750)],
+          [amb["conto_influencer"](c, 777, 0.5, dal, ts(2026, 11, 1), ts(2026, 12, 1), oc),
+           amb["conto_influencer"](c, 777, 0.5, dal, ts(2026, 11, 1), ts(2026, 12, 1), []),
+           amb["conto_influencer"](c, 888, 0.25, dal, ts(2026, 11, 1), ts(2026, 12, 1), oc)])
+    _cia = {n: pezzo(n) for n in ("_giro_influencer_mese", "comando_influencer",
+                                  "influencer_admin")}
+    prova("il conto del primo del mese, l'elenco di /influencer e il cruscotto leggono "
+          "l'on-chain e lo passano al conto", [True] * 6,
+          [("_leggi_onchain_conti_p2p()" in v) for v in _cia.values()]
+          + ["onchain)" in v[v.index("conto_influencer("):][:220] for v in _cia.values()])
     c.execute("INSERT INTO utenti VALUES(777, 'Nojobact', 'jj@wallet.it')")
     c.execute("INSERT INTO utenti VALUES(888, 'altro', '')")
     c.execute("INSERT INTO influencer VALUES(777, 0.5, ?, 1)", (dal,))
@@ -39280,6 +39307,7 @@ def prove_influencer_referral():
     async def notifica_admin(testo, bottone=None, argomento="", tastiera=None, urgente=None):
         avvisi.append((testo, argomento, tastiera))
     amb["notifica_admin"] = notifica_admin
+    amb["_leggi_onchain_conti_p2p"] = lambda: []
     ora = {"t": _dt(2026, 12, 1, 9, 59, tzinfo=roma)}
     amb["_x_oggi_italiano"] = lambda: ora["t"]
     giro = lambda: _aio.run(amb["_giro_influencer_mese"]())

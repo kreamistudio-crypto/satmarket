@@ -4709,19 +4709,37 @@ def mese_precedente(ora) -> tuple:
 
 
 def conto_influencer(con, tg_id: int, percento: float, dal: int,
-                     da: int, a: int) -> tuple:
+                     da: int, a: int, onchain=()) -> tuple:
     """(scambi, sats) di un influencer fra `da` e `a`: le parti invitate
     da lui (dal `dal` in poi) che hanno concluso uno scambio P2P, e la sua
     quota — `percento` dell'importo dell'ordine per ogni parte, per
-    difetto. Uno scambio fra due suoi invitati conta due parti."""
-    righe = con.execute(
+    difetto. Uno scambio fra due suoi invitati conta due parti.
+    ANCHE L'ON-CHAIN (5 dic 2026, cantiere influencer-onchain; Andrea: «la
+    quota deve valere anche sull'on-chain»): `onchain` sono le righe di
+    `_leggi_onchain_conti_p2p`, e chi ha concluso lo dice `p2p_esiti`
+    (dettaglio «onchain», la regola di `_p2p_onchain_segna_esiti`: dopo
+    una disputa conta solo chi ha ricevuto); l'importo e' il prezzo
+    dell'ordine. Senza `onchain` (un server senza on-chain) solo il
+    Lightning, come prima."""
+    righe = [(r["ordine"], int(max(0, r["sats"] or 0))) for r in con.execute(
         "SELECT e.ordine, e.tg_id, s.sats FROM p2p_esiti e "
         "JOIN inviti i ON i.invitato=e.tg_id AND i.invitante=? AND i.creato>=? "
         "JOIN p2p_scambi s ON s.ordine=e.ordine "
         "WHERE e.esito='completato' AND e.quando>=? AND e.quando<?",
-        (tg_id, int(dal), int(da), int(a))).fetchall()
-    quota = sum(int(max(0, r["sats"] or 0) * float(percento) / 100) for r in righe)
-    return len({r["ordine"] for r in righe}), quota
+        (tg_id, int(dal), int(da), int(a))).fetchall()]
+    prezzi = {str(o.get("ordine") or ""): int(o.get("prezzo_sats") or 0)
+              for o in onchain or ()
+              if (o.get("stato") or "") == "rilasciato" and o.get("ordine")}
+    if prezzi:
+        righe += [(r["ordine"], max(0, prezzi[r["ordine"]])) for r in con.execute(
+            "SELECT e.ordine FROM p2p_esiti e "
+            "JOIN inviti i ON i.invitato=e.tg_id AND i.invitante=? AND i.creato>=? "
+            "WHERE e.esito='completato' AND e.dettaglio='onchain' "
+            "AND e.quando>=? AND e.quando<?",
+            (tg_id, int(dal), int(da), int(a))).fetchall()
+            if r["ordine"] in prezzi]
+    quota = sum(int(sats * float(percento) / 100) for _, sats in righe)
+    return len({o for o, _ in righe}), quota
 
 
 def commissioni_invitati(con, tg_id: int, dal: int, da: int, a: int,
@@ -4808,6 +4826,7 @@ async def _giro_influencer_mese():
     if ora.day != 1 or ora.hour < INFLUENCER_ORA_CONTO:
         return
     mese, da, a = mese_precedente(ora)
+    onchain = _leggi_onchain_conti_p2p()
     con = db()
     nuovi = []
     try:
@@ -4819,7 +4838,7 @@ async def _giro_influencer_mese():
                            (r["tg_id"], mese)).fetchone():
                 continue
             scambi, sats = conto_influencer(con, r["tg_id"], r["percento"],
-                                            r["dal"], da, a)
+                                            r["dal"], da, a, onchain)
             con.execute("INSERT OR IGNORE INTO influencer_mesi(tg_id, mese, scambi, "
                         "sats, stato, creato) VALUES(?,?,?,?,?,?)",
                         (r["tg_id"], mese, scambi, sats,
@@ -4946,7 +4965,7 @@ async def comando_influencer(mittente: dict, testo: str):
             ora = _x_oggi_italiano()
             inizio = int(ora.replace(day=1, hour=0, minute=0, second=0,
                                      microsecond=0).timestamp())
-            righe = []
+            righe, onchain = [], _leggi_onchain_conti_p2p()
             for r in con.execute(
                     "SELECT f.tg_id, f.percento, f.dal, f.attivo, u.username, "
                     "u.ln_address FROM influencer f LEFT JOIN utenti u "
@@ -4955,7 +4974,8 @@ async def comando_influencer(mittente: dict, testo: str):
                     "SELECT COUNT(*) FROM inviti WHERE invitante=? AND creato>=?",
                     (r["tg_id"], r["dal"])).fetchone()[0]
                 scambi, sats = conto_influencer(con, r["tg_id"], r["percento"],
-                                                r["dal"], inizio, int(time.time()) + 1)
+                                                r["dal"], inizio, int(time.time()) + 1,
+                                                onchain)
                 righe.append(
                     f"• @{html.escape(r['username'] or str(r['tg_id']))}"
                     f" — {_fmt_percento(r['percento'])}% per parte"
@@ -45550,7 +45570,7 @@ def influencer_admin(x_tg_init_data: str = Header(""),
                 "SELECT COUNT(*) FROM inviti WHERE invitante=? AND creato>=?",
                 (r["tg_id"], r["dal"])).fetchone()[0]
             scambi, sats = conto_influencer(con, r["tg_id"], r["percento"],
-                                            r["dal"], inizio, adesso + 1)
+                                            r["dal"], inizio, adesso + 1, onchain)
             # QUANTO CI RENDE (5 dic 2026, cantiere cruscotto-jj): le
             # commissioni dei suoi invitati meno la sua quota — quella del
             # mese in corso, e da sempre i conti GIA' SCRITTI dei mesi
