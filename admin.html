@@ -1030,6 +1030,15 @@ function disegnaP2P(){
   const sc = n => n === 1 ? 'scambio' : 'scambi';
   const t = (k, val, d) => `<div class="tile"><div class="k">${k}</div><div class="v">${val}</div><div class="d">${d || ''}</div></div>`;
   const eurOra = sats => P.eur_per_btc > 0 ? `≈ ${euro2(sats / 1e8 * P.eur_per_btc)} al cambio di adesso` : '';
+  /* le commissioni in euro (5 dic 2026, cantiere cruscotto-cambio-oggi):
+     in grande i sats incassati al cambio di OGGI, sotto più piccola la
+     cifra di quando sono arrivate (ogni scambio al cambio della sua presa,
+     cioè c.euro del server). Senza il cambio di adesso resta la seconda. */
+  const quandoArrivate = c.senza_cambio ? ` (${fmtP(c.senza_cambio)} ${sc(c.senza_cambio)} senza cambio)` : '';
+  const incassateEuro = !c.lorde_sats ? ''
+    : P.eur_per_btc > 0
+      ? `<b>≈ ${euro2(c.lorde_sats / 1e8 * P.eur_per_btc)} oggi</b><br><span style="font-size:12px">${euro2(c.euro)} quando sono arrivate${quandoArrivate}</span>`
+      : `≈ ${euro2(c.euro)} quando sono arrivate${quandoArrivate}`;
   const motivi = Object.entries(s.motivi || {}).sort((a, b) => b[1] - a[1])
     .map(([k, n]) => `${fmtP(n)} ${esc(MOTIVI_P2P[k] || k)}`).join(' · ');
   const gruppi = (righe, nome) => righe.map(g => [nome(g.nome), fmtP(g.scambi), g.euro ? euro2(g.euro) : '—', fmtP(g.sats)]);
@@ -1086,7 +1095,7 @@ function disegnaP2P(){
 
   <div class="card"><h2>Commissioni</h2>
     <div class="tiles">
-      ${t('Incassate', fmtP(c.lorde_sats) + ' sats', [c.lorde_sats ? `≈ ${euro2(c.euro)} al cambio del momento${c.senza_cambio ? ` (${fmtP(c.senza_cambio)} ${sc(c.senza_cambio)} senza cambio)` : ''}` : '', diviseRete].filter(Boolean).join('<br>'))}
+      ${t('Incassate', fmtP(c.lorde_sats) + ' sats', [incassateEuro, diviseRete].filter(Boolean).join('<br>'))}
       ${t('Routing dei payout', routing, routingD)}
       ${t('Nette', c.nette_sats == null ? '—' : fmtP(c.nette_sats) + ' sats', c.nette_sats == null ? 'servono le fee di routing di tutti gli scambi' : 'incassate meno il routing')}
     </div>
