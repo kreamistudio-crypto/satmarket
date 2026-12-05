@@ -41943,10 +41943,15 @@ function openDetail(id){
              ? `<button class="btn ghost" onclick="annullaLampo()">⚡ Offerta lampo attiva (−${l.lampoPct}%) — annullala</button>`
              : `<button class="btn ghost" onclick="apriLampo()">⚡ Lancia un'offerta lampo</button>`)}
            ${linkPagamentoTasto(l, asta, esa)}
-           ${/* L'ESTRAZIONE (26 nov 2026): un pezzo solo, attivo, nato
-                qui e non all'asta — le stesse guardie del server, che
-                resta il giudice */''}${(!l.nostr && !asta && !esa && !l.inPalio && !l.abbonamento && (l.quantita||1) <= 1 && !DEMO)
-             ? `<button class="btn ghost" onclick="apriEstrazione(${l.id})">🎁 Apri un'estrazione</button>` : ''}
+           ${/* L'ESTRAZIONE (26 nov 2026; su tutti gli articoli dal 5 dic
+                2026): la porta la sceglie `palioPorta`, il server resta
+                il giudice */''}${(() => {
+              const porta = (!asta && !esa && !DEMO) ? palioPorta(l, mieiDi(l)) : '';
+              return porta === 'qui'
+                ? `<button class="btn ghost" onclick="apriEstrazione(${l.id})">🎁 Apri un'estrazione</button>`
+                : porta === 'copia'
+                ? `<button class="btn ghost" onclick="palioDaAnnuncio(${l.id})">🎁 Apri un'estrazione</button>` : '';
+            })()}
            ${/* MODIFICA, DUPLICA, NASCONDI E WIDGET sono icone in alto,
                 accanto al condividi (27 nov 2026, `azioniMie`). Qui
                 sotto restano le occasioni, questa riga leggera per lo
@@ -65411,6 +65416,45 @@ function estrScegliModo(m){
   el('estrModoNota').textContent = ESTR_MODO_NOTA[estrModo];
   estrAggiornaPrezzo();
 }
+/* «🎁 APRI UN'ESTRAZIONE» SU TUTTI GLI ARTICOLI (5 dic 2026, Andrea dal
+   negozio di Luca a Dro: il tasto c'era SOLO sui due importati da
+   WooCommerce, e proprio li' il server diceva «arriva da fuori»). Il
+   tasto guardava `l.nostr` e basta, e chiedeva un pezzo solo: gli
+   importati da un negozio collegato passavano, i servizi (la loro
+   `quantita` e' il sentinel) e gli articoli a piu' pezzi no.
+   Due porte, PURA (le prove la girano in node):
+   - 'qui': nato qui, un pezzo, non servizio — l'estrazione si apre
+     sull'annuncio stesso, come dal 26 nov (`_no_in_palio` giudica);
+   - 'copia': servizio, piu' pezzi, importato da WooCommerce/Shopify —
+     si apre «Vendi → Mettere in palio» gia' compilato con l'articolo
+     (`palioDaAnnuncio`): nasce un premio NUOVO da un pezzo, l'originale
+     resta in vendita com'e'. Le sue regole sono quelle del premio da
+     Vendi (`pubblica` con `palio`), niente strada nuova sul server;
+   - '': l'asta e l'esaurito non arrivano qui; l'abbonamento non si
+     mette in palio; l'importato da NOSTR no, perche' la copia nativa
+     sarebbe il doppione che la deduplica toglie (v. duplicaAnnuncio);
+     gia' in palio, niente.
+   `mio` e' la riga di `myListings` (a.*, l'unica che porta `fonte` e
+   `connettore_id`: la scheda pubblica no). */
+function palioPorta(l, mio){
+  if (!l || l.nostr || l.abbonamento || l.inPalio) return '';
+  const fuori = !!(l.connettore_id || (mio && (mio.connettore_id || mio.fonte)));
+  if (fuori || l.consegna === 'servizio' || (l.quantita || 1) > 1) return 'copia';
+  return 'qui';
+}
+function mieiDi(l){
+  return l ? ((myListings || []).find(x => x.id === l.id) || null) : null;
+}
+/* la porta 'copia': il riempimento del DUPLICATO (titolo, prezzo, foto
+   copiate dal server senza ricomprimerle, descrizione) e poi la faccia
+   «Mettere in palio», che toglie quantita', varianti e servizio. Il
+   banner del duplicato resta e dice gia' la cosa giusta: l'annuncio di
+   partenza resta com'e', da qui ne nasce uno nuovo. */
+function palioDaAnnuncio(id){
+  if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
+  duplicaAnnuncio(id);
+  if (duplicaDaId === id) impostaCosaVendi('palio');
+}
 function apriEstrazione(id){
   haptic();
   if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
@@ -65915,8 +65959,12 @@ function impostaCosaVendi(c){
 function vestiCosaVendi(){
   const box = el('vendiCosa');
   if (!box) return;
+  /* il premio ricalcato da un articolo (`palioDaAnnuncio`, 5 dic 2026)
+     e' un duplicato che resta in faccia «Mettere in palio» */
+  const copiaPalio = !!(duplicaDaId && !editandoId && !offertaRichiesta
+                        && cosaVendi === 'palio');
   const altrove = !!(editandoId || duplicaDaId || offertaRichiesta);
-  if (altrove && cosaVendi !== 'vendi') { cosaVendi = 'vendi'; palioVendi = false; }
+  if (altrove && !copiaPalio && cosaVendi !== 'vendi') { cosaVendi = 'vendi'; palioVendi = false; }
   box.hidden = altrove;
   const c = {vendi: true, palio: !DEMO,
              servizio: serviziAccesi() && !editandoNostr,
@@ -65926,7 +65974,7 @@ function vestiCosaVendi(){
     bt.classList.toggle('on', bt.dataset.cosa === cosaVendi);
     bt.setAttribute('aria-pressed', bt.dataset.cosa === cosaVendi ? 'true' : 'false');
   });
-  const palio = palioVendi && !altrove;
+  const palio = palioVendi && (!altrove || copiaPalio);
   el('view-vendi')?.classList.toggle('palio-mode', palio);
   if (el('palioGuida')) el('palioGuida').hidden = !palio;
   if (el('sellPrezzoLab')) el('sellPrezzoLab').textContent = palio ? 'Quanto vale il premio' : 'Prezzo';
@@ -71716,6 +71764,9 @@ function duplicaAnnuncio(id){
      e se si arriva qui da un form in modifica quella si abbandona */
   editandoId = null; editandoTitolo = '';
   editandoNostr = false; consegnaFirmata = false;
+  /* un duplicato nasce «Vendere»: la faccia del premio la rimette solo
+     `palioDaAnnuncio`, dopo (vestiCosaVendi non la spegne piu' da sola) */
+  cosaVendi = 'vendi'; palioVendi = false;
   duplicaDaId = id; duplicaTitolo = l.title;
   riempiFormDa(l);
   /* IL COSTO STANDARD VALE ANCHE QUI (set 2026, chiesto da Andrea): il
@@ -71763,6 +71814,9 @@ function annullaModificaChiedendo(){
    quello di sempre — il patto dei nomi interni, si rinominano i testi
    e mai le chiavi — ma da ago 2026 chiude anche il duplicato. */
 function annullaModifica(){
+  /* il premio ricalcato da un articolo si annulla tutto: il prossimo
+     giro in Vendi riparte da «Vendere» (5 dic 2026) */
+  if (duplicaDaId && cosaVendi === 'palio') { cosaVendi = 'vendi'; palioVendi = false; estrDaVendi = false; }
   editandoId = null; editandoTitolo = ''; fotoAttuali = [];
   duplicaDaId = null; duplicaTitolo = '';
   editandoNostr = false;

@@ -214782,6 +214782,44 @@ def prove_in_palio():
                r.get("mia"), r.get("inviti"), r.get("chiusa")])
         prova("a pagamento il tasto dice il prezzo", ["🎟 Partecipo", "🎟 Partecipo · 2 100 sats"],
               [r.get("gratis"), r.get("paga")])
+    # «🎁 APRI UN'ESTRAZIONE» SU TUTTI GLI ARTICOLI (5 dic 2026, il negozio
+    # «Un tempo per te»): il tasto c'era solo sugli importati WooCommerce,
+    # dove il server dice «arriva da fuori». La porta in node.
+    js = (pezzo_js(mini, "function palioPorta(", "\n}\n") + "\n}\n"
+          "const f = {}, p = (l, m) => palioPorta(Object.assign({id: 1,"
+          " quantita: 1, consegna: 'spedizione'}, l), m || null);\n"
+          "f.nativo = p({});\n"
+          "f.woo = p({}, {id: 1, connettore_id: 7, fonte: 'woo'});\n"
+          "f.vecchio = p({}, {id: 1, connettore_id: 0, fonte: 'shopify'});\n"
+          "f.servizio = p({consegna: 'servizio', quantita: 999});\n"
+          "f.pezzi = p({quantita: 3});\n"
+          "f.nostr = p({nostr: 'abc'});\n"
+          "f.abbo = p({abbonamento: true});\n"
+          "f.palio = p({inPalio: true});\n"
+          "console.log(JSON.stringify(f));\n")
+    r = _node_banco(js)
+    if r is None:
+        salta("la porta dell'estrazione in node", "node non c'e'")
+    else:
+        prova("l'estrazione: sul posto solo il pezzo unico nato qui; servizi, "
+              "piu' pezzi e importati da un negozio passano dalla copia; "
+              "Nostr, abbonamento e gia' in palio niente",
+              ["qui", "copia", "copia", "copia", "copia", "", "", ""],
+              [r.get(k) for k in ("nativo", "woo", "vecchio", "servizio",
+                                  "pezzi", "nostr", "abbo", "palio")])
+    prova("...e la scheda la legge: due tasti uguali, due strade",
+          [True, True, True, False],
+          ["const porta = (!asta && !esa && !DEMO) ? palioPorta(l, mieiDi(l)) : '';" in mini,
+           'onclick="palioDaAnnuncio(${l.id})">🎁 Apri un\'estrazione</button>' in mini,
+           'onclick="apriEstrazione(${l.id})">🎁 Apri un\'estrazione</button>' in mini,
+           "(!l.nostr && !asta && !esa && !l.inPalio && !l.abbonamento && (l.quantita||1) <= 1 && !DEMO)" in mini])
+    prova("la copia e' un duplicato in faccia «Mettere in palio», che "
+          "vestiCosaVendi non spegne e l'annullo rimette a «Vendere»",
+          [True, True, True, True],
+          ["  duplicaAnnuncio(id);\n  if (duplicaDaId === id) impostaCosaVendi('palio');" in mini,
+           "const palio = palioVendi && (!altrove || copiaPalio);" in mini,
+           "if (altrove && !copiaPalio && cosaVendi !== 'vendi')" in mini,
+           "if (duplicaDaId && cosaVendi === 'palio') { cosaVendi = 'vendi';" in mini])
 
 def prove_canali_rich():
     """I POST DEI CANALI COME «RICH MESSAGE» (28 nov 2026, Andrea: «sulle

@@ -1414,3 +1414,9 @@ frase: Il «Contante per posta» del P2P si scambia solo on-chain, nel deposito 
 dove: P2P → «Pubblica» on-chain → «Altri metodi ▾» → «Contante per posta»; la pagina dello scambio on-chain, riquadro delle regole e «✉️ Ho spedito i contanti»; «Info P2P», voce «Contante per posta».
 leva: P2P_POSTA_ATTIVO spenta di serie
 pubblico: no
+
+## 2026-12-05 · estrazione-tutti-articoli
+frase: «🎁 Apri un'estrazione» adesso c'è su tutti i tuoi annunci, non solo su quelli da un pezzo. Su un servizio, un articolo con più pezzi o uno che arriva dal tuo negozio WooCommerce o Shopify, il tasto apre «Mettere in palio» già compilato con quell'articolo: nasce il premio, e l'annuncio di partenza resta in vendita com'è.
+dove: la scheda di un tuo annuncio → «🎁 Apri un'estrazione».
+leva: nessuna
+pubblico: sì
