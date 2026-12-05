@@ -98747,3 +98747,23 @@ Prove con controprove: `prove_p2p_recapito_passo`,
 `prove_margine_cassaforte`, `prove_non_hai_sats`, `prove_leve_nel_libro`,
 `prove_leve_mai_doppie`, `prove_giroconto_interno`. Libro di Tappo
 aggiornato (passo 3 del P2P). NON provato dal vivo.
+
+## Cruscotto P2P: le commissioni al cambio di oggi (5 dic 2026, cantiere cruscotto-cambio-oggi)
+
+In /admin, riquadro «Commissioni», la voce «Incassate» diceva «≈ 741,33 €
+al cambio del momento», ma `c.euro` del server somma ogni scambio al
+cambio della SUA presa (o, dove manca, agli euro sui suoi sats): era la
+cifra di quando sono arrivate, non quella di adesso. Andrea vuole il
+valore del momento; scelte le due cifre (consiglio accettato con «ok»):
+in grassetto `lorde_sats × P.eur_per_btc` (`cambio_noto_ora()`, già
+nella risposta) con «oggi», sotto più piccola `c.euro` «quando sono
+arrivate», col conto degli scambi senza cambio attaccato a lei (la
+prima li comprende tutti). Senza il cambio di adesso resta la sola
+seconda. Solo admin.html: il server non cambia. Guardate le altre righe
+in euro del cruscotto: «Sats passati» e le cifre di «💰 Guadagni» usano
+già il cambio di adesso, «ci hanno fatto guadagnare» degli influencer è
+in sats; le spese in euro diventano sats al prezzo del loro giorno, ed
+è giusto (sono euro pagati quel giorno). Prove: `prove_statistiche_p2p`
+(sentinella nuova, rossa con la riga di prima e con `c.euro` al posto
+del cambio di oggi), più le sezioni che leggono admin.html; resa vera
+della tile con Playwright (515,19 € a 42.250 €/BTC, 741,33 sotto).

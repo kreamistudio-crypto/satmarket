@@ -135556,6 +135556,16 @@ def prove_statistiche_p2p():
     prova("...a un 403 il riquadro resta VUOTO: la sezione non compare",
           True, "if (r && (r.status === 403 || r.status === 401)) "
                 "{ P = null; box.innerHTML = ''; return; }" in pagina)
+    # le commissioni in euro (5 dic 2026, cantiere cruscotto-cambio-oggi):
+    # in grande i sats di tutte al cambio di OGGI, sotto la somma di
+    # quando sono arrivate (c.euro, ogni scambio al cambio della presa)
+    i_inc = pagina.index("const incassateEuro")
+    inc = pagina[i_inc:pagina.index("const motivi = ", i_inc)]
+    prova("...«Incassate» in euro: tutti i sats al cambio di oggi, sotto "
+          "quelli di quando sono arrivate", (True, True, False),
+          ("c.lorde_sats / 1e8 * P.eur_per_btc" in inc,
+           "${euro2(c.euro)} quando sono arrivate" in inc,
+           "al cambio del momento" in inc))
     prova("...i quattro periodi sono quelli del server",
           list(amb["P2P_PERIODI_CONTI"]),
           re.findall(r"\['(\w+)', '[^']+'\]",
