@@ -1598,6 +1598,12 @@ GIROCONTO_TETTO_SATS = 150_000
 # moderatori ricevono «la riserva si sta svuotando» (al piu' ogni 6 ore).
 # 0 = nessun avviso.
 RISERVA_SOGLIA_AVVISO_SATS = 100_000
+# Il cruscotto «🫙 Di chi sono i sats» (5 dic 2026): i sats che Andrea ha
+# versato DI TASCA SUA nella riserva dei giroconti (sono suoi, e si
+# alzano a ogni ricarica). E il saldo on-chain di LND scritto a mano,
+# finche' il macaroon di lettura del ponte non lo lascia leggere.
+RISERVA_VERSATI_ANDREA_SATS = 550_000
+NODO_ONCHAIN_A_MANO_SATS = 148_468
 # «Non hai sats?» alla cassa: solo i moderatori finche' e' True; il tetto
 # in euro dell'ordine pagato cosi'.
 VIA_EURO_SOLO_ADMIN = True
