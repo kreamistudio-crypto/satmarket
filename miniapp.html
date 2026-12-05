@@ -23644,6 +23644,15 @@ function mapListing(a){
            && typeof a.venditore_entra.testo === 'string')
           ? {link: a.venditore_entra.link, testo: a.venditore_entra.testo,
              slug: typeof a.venditore_entra.slug === 'string' ? a.venditore_entra.slug : ''} : null,
+    /* DA DOVE ARRIVA (5 dic 2026, revisione della promozione): le righe
+       dei propri annunci (CAMPI_MIEI = a.*) portano `connettore_id` e
+       `fonte` ('' nato qui, 'woo' | 'shopify'), e senza copiarli qui
+       `palioPorta` e `daNegozioCollegato` non vedevano mai l'importato:
+       l'articolo WooCommerce da un pezzo apriva l'estrazione sul posto
+       e il server rispondeva «arriva da fuori». La scheda pubblica non
+       li porta: restano 0 e ''. */
+    connettore_id: Number(a.connettore_id) || 0,
+    fonte: typeof a.fonte === 'string' ? a.fonte : '',
     fotoNomi};
 }
 function mapOrder(o){

@@ -214797,6 +214797,38 @@ def prove_in_palio():
           "f.abbo = p({abbonamento: true});\n"
           "f.palio = p({inPalio: true});\n"
           "console.log(JSON.stringify(f));\n")
+    # (revisione del 5 dic: la riga VERA dei propri annunci passa da
+    # mapListing; prima la prova dava a palioPorta un `mio` grezzo, e
+    # mapListing buttava via connettore_id e fonte senza che nessuno se
+    # ne accorgesse)
+    js_ml = ("const EMOJI_CAT = {};\n"
+             "function fotoUrl(n){ return '/foto/' + n; }\n"
+             "function fotoMini(n){ return n; }\n"
+             + pezzo_js(mini, "function mapListing(", "\n}\n") + "\n}\n"
+             + pezzo_js(mini, "function palioPorta(", "\n}\n") + "\n}\n"
+             + pezzo_js(mini, "function daNegozioCollegato(", "\n}\n") + "\n}\n"
+             "let myListings = [];\n"
+             "const riga = o => Object.assign({id: 1, titolo: 'Cesto', quantita: 1,"
+             " consegna: 'spedizione', prezzo_sats: 1000}, o);\n"
+             "const woo = mapListing(riga({connettore_id: 7, fonte: 'woo'}));\n"
+             "const qui = mapListing(riga({connettore_id: 0, fonte: ''}));\n"
+             "const pub = mapListing(riga({}));\n"
+             "const g = {};\n"
+             "g.woo = palioPorta(pub, woo);\n"
+             "g.qui = palioPorta(pub, qui);\n"
+             "g.pub = palioPorta(pub, null);\n"
+             "myListings = [woo]; g.rimuovi = daNegozioCollegato(pub);\n"
+             "myListings = [qui]; g.elimina = daNegozioCollegato(pub);\n"
+             "console.log(JSON.stringify(g));\n")
+    r_ml = _node_banco(js_ml)
+    if r_ml is None:
+        salta("la porta dell'estrazione sulle righe di mapListing", "node non c'e'")
+    else:
+        prova("...e sulla riga vera dei propri annunci (da mapListing): "
+              "l'importato WooCommerce da un pezzo passa dalla copia e "
+              "la sua scheda dice «Rimuovi da qui»; il nato qui resta sul posto",
+              ["copia", "qui", "qui", True, False],
+              [r_ml.get(k) for k in ("woo", "qui", "pub", "rimuovi", "elimina")])
     r = _node_banco(js)
     if r is None:
         salta("la porta dell'estrazione in node", "node non c'e'")
