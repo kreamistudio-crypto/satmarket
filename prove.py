@@ -113947,6 +113947,9 @@ process.stdout.write(JSON.stringify(out));
         "const P2P_TOAST_FATTURA = 'DOVE';",
         "function seguibileP2P(id){ return false; }",
         "function apriHoldP2P(){}",
+        # (5 dic 2026, sbaratto) il recapito salvato che si apre da solo
+        # dopo il blocco: il suo banco e' altrove, qui di cartone
+        "function apriRecapitoDopoBloccoP2P(){}",
         # (19 set 2026) chi vende torna dal wallet: il giudice e' quello
         # vero, l'evidenza e' di cartone e si conta
         fn("function passoDopoGaranziaP2P(o){"),
@@ -194829,8 +194832,10 @@ def prove_canale_admin():
           # uscite in un'ora, i conti che non tornano (ritiri fermi), il
           # ritiro dall'esito sconosciuto; uno nella moderazione:
           # l'acquisto dal salvadanaio che deve decidere una persona
+          # (5 dic 2026, sbaratto) la riserva dei giroconti bassa, nella
+          # liquidita'
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 47,
-           "liquidita": 5, "moderazione": 32, "riepiloghi": 35}, per_stanza)
+           "liquidita": 6, "moderazione": 32, "riepiloghi": 35}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -194910,7 +194915,8 @@ def prove_canale_admin():
           "o rimette dentro qualcuno da Subito Crypto; e la sua lista storta o "
           "che non si legge; dal 4 dic i quattro del salvadanaio di vendita: "
           "l'allarme delle uscite, i conti che non tornano, il ritiro "
-          "dall'esito sconosciuto, l'acquisto che decide una persona)", 142,
+          "dall'esito sconosciuto, l'acquisto che decide una persona; dal "
+          "5 dic la riserva dei giroconti $₿aratto bassa)", 143,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
