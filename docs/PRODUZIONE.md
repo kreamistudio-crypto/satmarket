@@ -6764,3 +6764,16 @@ IL SALVADANAIO DI VENDITA: IL PORTAFOGLIO, LA CHIAVE E LE LEVE (4 dic
   portafoglio dice la verità (uscito, o reso al saldo), e chi ritira
   riceve il bot. Regola di sempre: prima di ripagare si guarda sul nodo
   che non esista già un pagamento riuscito (caso #241).
+
+- LA RISERVA DEI GIROCONTI (5 dic 2026): il portafoglio LNbits «Riserva
+  giroconti» paga i depositi di $₿aratto. Sotto `RISERVA_SOGLIA_AVVISO_SATS`
+  (100.000 di serie, 0 = spento; una riga nel config la cambia), dopo un
+  giroconto riuscito, i moderatori ricevono «🪫 La riserva dei giroconti si
+  sta svuotando» (stanza liquidità, al più ogni 6 ore); a secco del tutto
+  parla già «💧 Manca margine nella cassaforte riserva». SI RICARICA SOLO DA
+  UN WALLET ESTERNO: il nodo non può pagare LNbits (stesso LND, mostrod
+  scrive «self-payments not allowed»). Pannello: dal PC
+  `ssh -N -L 5001:127.0.0.1:5001 root@46.62.162.103`, poi
+  http://127.0.0.1:5001, super utente, «Riserva giroconti» → Ricevi. I sats
+  versati lì da Andrea di tasca sua restano suoi: spesi da un giroconto
+  finiscono nel saldo del nodo, e nei conti del nodo vanno tolti.

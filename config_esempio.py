@@ -1594,6 +1594,10 @@ LNBITS_RISERVA_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY_DELLA_RISERVA"
 # Il deposito piu' grande che si salda col giroconto, in sats: la rete di
 # sicurezza sotto il tetto in euro di chi compra (100 €, Andrea 23 nov).
 GIROCONTO_TETTO_SATS = 150_000
+# Sotto questo saldo della riserva (in sats), dopo un giroconto, i
+# moderatori ricevono «la riserva si sta svuotando» (al piu' ogni 6 ore).
+# 0 = nessun avviso.
+RISERVA_SOGLIA_AVVISO_SATS = 100_000
 # «Non hai sats?» alla cassa: solo i moderatori finche' e' True; il tetto
 # in euro dell'ordine pagato cosi'.
 VIA_EURO_SOLO_ADMIN = True

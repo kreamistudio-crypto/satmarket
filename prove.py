@@ -62405,6 +62405,7 @@ LEVE_INTERNE = frozenset("""
     P2P_TENTATIVI_PAGAMENTO P2P_TETTO_ROTTA SENTINELLA_ATTIVA
     SOLLECITO_FIRME_GIORNI SOLLECITO_FIRME_MAX TAPPO_LINK
     TELEGRAM_MINIAPP_LINK TRASLOCO_NOSTR VIA_EURO_MAX_EURO
+    RISERVA_SOGLIA_AVVISO_SATS
 """.split())
 
 
@@ -113652,6 +113653,51 @@ const pausa = ms => new Promise(r => setTimeout(r, ms));
           o.get("senzaOra"))
     prova("se il server non risponde non si segna (si riprovera')", [1, True], o["fallitoNonSegna"])
     prova("...ma non prima di un minuto: niente martello", 0, o["nonMartella"])
+
+    # --- IL RECAPITO SALVATO SI APRE DA SOLO DOPO IL BLOCCO (5 dic 2026) ---
+    # Prova dal vivo di Andrea: bloccati i sats, doveva cercare «Indica dove
+    # ricevere gli euro». Col ricordo di quel metodo il foglio si apre da
+    # solo, precompilato; l'Invia resta suo.
+    prog_b = ("let P2 = {}; const ordiniP2P = () => P2;\nlet SALVATI = {};\n"
+              "const recapitiMiei = () => SALVATI;\n"
+              "function formaRecapito(m){ return m === 'Tabacchino' ? {forma: 'tabacchino', ricorda: false}"
+              " : m === 'Contanti' ? {forma: 'contanti', appuntamento: true} : {forma: m.toLowerCase()}; }\n"
+              "function metodoRecapitoScelto(o){ return o.metodi[0]; }\n"
+              "let SEGUE = true; const seguibileP2P = () => SEGUE;\n"
+              "const chiaviChatOrdine = o => !!o.peer;\nfunction diarioP2P(){}\n"
+              "let aperti = []; function apriCampiP2P(){ aperti.push(1); }\n"
+              + _fn_js(mini, "function recapitoProntoDopoBloccoP2P(o){")
+              + "\nconst p2pRecapitoAutoAperto = {};\n"
+              + _fn_js(mini, "function apriRecapitoDopoBloccoP2P(id){") + r"""
+const v = (stato, metodo, extra) => Object.assign({lato: 'vendo', stato: stato, peer: 'pk', metodi: [metodo]}, extra || {});
+SALVATI = {sepa: {campi: {iban: 'IT00'}}, contanti: {campi: {luogo: 'Como'}}, tabacchino: {campi: {x: 1}}};
+P2 = {a: v('attivo', 'SEPA'), b: v('attivo', 'Satispay'), c: v('attivo', 'SEPA', {campiMiei: {euro: {testo: 'x'}}}),
+      d: v('attesa_mia_hold', 'SEPA'), e: v('attivo', 'Contanti'), f: v('attivo', 'Tabacchino'),
+      g: Object.assign(v('attivo', 'SEPA'), {lato: 'compro'}), h: v('attivo', 'SEPA')};
+const r = {};
+r.a = apriRecapitoDopoBloccoP2P('a');
+r.a2 = apriRecapitoDopoBloccoP2P('a');
+r.altri = ['b', 'c', 'd', 'e', 'f', 'g'].map(apriRecapitoDopoBloccoP2P);
+SEGUE = false; r.h = apriRecapitoDopoBloccoP2P('h');
+SEGUE = true; r.h2 = apriRecapitoDopoBloccoP2P('h');
+r.aperti = aperti.length;
+console.log(JSON.stringify(r));
+""")
+    rb = _node_banco(prog_b)
+    if rb is None:
+        salta("il recapito salvato dopo il blocco", "node non installato")
+    else:
+        prova("bloccati i sats, col recapito di quel metodo gia' salvato il foglio si "
+              "apre da solo, una volta per scambio; mai senza ricordo, mai a recapito "
+              "partito, mai prima del blocco, mai per contanti o PayCode, mai a chi compra",
+              [True, False, [False, False, False, False, False, False]],
+              [rb.get("a"), rb.get("a2"), rb.get("altri")])
+        prova("...e mai da un'altra vista o sopra un altro foglio: torna buono quando "
+              "si guarda lo scambio", [False, True, 2], [rb.get("h"), rb.get("h2"), rb.get("aperti")])
+    prova("il foglio si apre da tutt'e due le strade: il passo dopo la garanzia e il "
+          "gesto riuscito (se non si torna a «I miei scambi»)", [1, 1],
+          [mini.count("setTimeout(() => apriRecapitoDopoBloccoP2P(nuovo.id), 0);"),
+           mini.count("dopoGestoP2P(o.id).then(tornato => { if (!tornato) apriRecapitoDopoBloccoP2P(o.id); })")])
 
 
 def prove_p2p_silenzi():
@@ -221381,6 +221427,66 @@ def prove_margine_cassaforte():
           ("\ncollaudo_margine_cassaforte\n" in open("ci/collaudi.txt", encoding="utf-8").read(),
            "\ncollaudo_margine_cassaforte.py\n" in open("ci/compila.txt", encoding="utf-8").read()))
 
+    # --- LA SOGLIA DELLA RISERVA DEI GIROCONTI (5 dic 2026) ---------------
+    # Prova dell'ordine #327: riserva a secco, Mostro ha finito i tentativi.
+    # Si ricarica solo da fuori, quindi si dice PRIMA che sia vuota.
+    amb = {}
+    exec(pezzo("_riserva_bassa"), amb)
+    rb = amb["_riserva_bassa"]
+    prova("la riserva e' bassa solo con un saldo letto sotto una soglia accesa",
+          [True, False, False, False, False],
+          [rb(99_999, 100_000), rb(100_000, 100_000), rb(None, 100_000),
+           rb(5, 0), rb(5, None)])
+    timbri, detti, saldi = {}, [], [50_000]
+    ora = [1_800_000_000]
+
+    async def _admin_r(t, **k):
+        detti.append((k.get("argomento"), t))
+
+    async def _saldo_r(cf):
+        return saldi[0]
+    amb = {"time": type("T", (), {"time": staticmethod(lambda: ora[0])}),
+           "RISERVA_SOGLIA_AVVISO_SATS": 100_000, "RISERVA_AVVISO_PAUSA_S": 21_600,
+           "TIMBRO_RISERVA_BASSA": "avviso_riserva_bassa",
+           "CASSAFORTE_RISERVA": "riserva", "_chiavi_cassaforte": lambda n: n,
+           "_saldo_cassaforte": _saldo_r, "_riserva_bassa": rb,
+           "timbro_letto": lambda n: timbri.get(n, ""),
+           "timbro_scrivi": lambda n, v: timbri.__setitem__(n, v),
+           "notifica_admin": _admin_r, "_fmt_sats": reale("_fmt_sats"),
+           "print": lambda *a, **k: None}
+    exec("async " + pezzo("_avvisa_riserva_bassa"), amb)
+    avr = lambda: asyncio.run(amb["_avvisa_riserva_bassa"]())
+    avr()
+    avr()
+    ora[0] += 21_599
+    avr()
+    ora[0] += 2
+    saldi[0] = 150_000
+    avr()
+    saldi[0] = None
+    avr()
+    saldi[0] = 40_000
+    amb["RISERVA_SOGLIA_AVVISO_SATS"] = 0
+    avr()
+    amb["RISERVA_SOGLIA_AVVISO_SATS"] = 100_000
+    avr()
+    prova("l'avviso della riserva bassa: uno, poi silenzio sei ore; niente sopra "
+          "la soglia, a saldo muto o a soglia 0; poi di nuovo",
+          2, len(detti))
+    prova("...nella stanza della liquidità, col saldo, la soglia e come ricaricarla",
+          ("liquidita", True, True, True, True),
+          (detti[0][0], "<b>50.000 sats</b>" in detti[0][1], "<b>100.000</b>" in detti[0][1],
+           "«Riserva giroconti» → Ricevi" in detti[0][1], "<b>40.000 sats</b>" in detti[1][1]))
+    pr = pezzo("_paga_dalla_riserva")
+    prova("...e parte SOLO dopo un giroconto riuscito, a riga scritta", True,
+          "    if esito == PAGATO:\n        await _avvisa_riserva_bassa()\n    return esito == PAGATO"
+          in pr and pr.index("con.commit()") < pr.index("_avvisa_riserva_bassa()"))
+    prova("la soglia: 100.000 di serie, nel config d'esempio e fra le leve interne",
+          [True, True, True],
+          ["    RISERVA_SOGLIA_AVVISO_SATS = 100_000\n" in src,
+           "\nRISERVA_SOGLIA_AVVISO_SATS = 100_000\n" in esempio,
+           "RISERVA_SOGLIA_AVVISO_SATS" in LEVE_INTERNE])
+
 
 def prove_leve_mai_doppie():
     """UNA LEVA, UN POSTO (20 ott 2026, cantiere leve-doppie, richiesta di
@@ -226224,7 +226330,8 @@ console.log(JSON.stringify([P(null), P({stato: 'prendo'}), P({stato: 'attesa_mia
   P({stato: 'annullo_proposto', campiLoro: {euro: {testo: 'IBAN'}}}),
   P({stato: 'annullo_proposto', primaAnnullo: 'euro_inviati', campiLoro: {euro: {testo: 'IBAN'}}}),
   P({stato: 'annullo_chiesto', primaAnnullo: 'euro_inviati'}),
-  P({stato: 'fattura_nuova', viaEuro: {ordine: 5}}), P({stato: 'fattura_nuova'})]));
+  P({stato: 'fattura_nuova', viaEuro: {ordine: 5}}), P({stato: 'fattura_nuova'}),
+  P({stato: 'fattura_nuova', viaEuro: {ordine: 5, ridaiNo: 1}})]));
 """)
     with _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
         f.write(prog2)
@@ -226237,10 +226344,11 @@ console.log(JSON.stringify([P(null), P({stato: 'prendo'}), P({stato: 'attesa_mia
           "fine e pagina per il resto; con l'annullo chiesto si resta su «paga», "
           "ma a euro gia' segnati sul controllo (non si torna a «Manda»); il "
           "pagamento che il coordinatore riprova dopo la liberazione e' ancora "
-          "controllo, mai la disputa (5 dic 2026)",
+          "controllo, mai la disputa (5 dic 2026); col deposito che non si puo' "
+          "ridare si esce dal controllo (revisione 5 dic)",
           ["fine", "attesa", "attesa", "attesa", "attesa", "paga", "controllo",
            "fine", "fine", "fine", "pagina", "controllo", "paga", "controllo", "controllo",
-           "controllo", "pagina"],
+           "controllo", "pagina", "pagina"],
           _js.loads(out2.stdout) if out2.returncode == 0 else out2.stderr[-300:])
 
     # --- LA CARD IN «ORDINI» DI CHI HA PAGATO IN EURO (5 dic 2026) --------
@@ -226250,27 +226358,45 @@ console.log(JSON.stringify([P(null), P({stato: 'prendo'}), P({stato: 'attesa_mia
 
     # --- LA FATTURA NUOVA DI CHI PAGA IN EURO (5 dic 2026) -----------------
     rid = _fn_js(mini, "async function viaEuroRidaiFattura(id){")
+    seg = _fn_js(mini, "function viaEuroSegnaRidai(id, campi){")
     prog_r = ("const viaEuroRidata = {};\nlet orders = [];\nlet mandate = [];\nlet P2 = {};\n"
-              "const ordiniP2P = () => P2;\n"
+              "const ordiniP2P = () => P2;\nlet avvisi = 0; function toast(){ avvisi++; }\n"
+              "function scriviOrdineP2P(o){ P2[o.id] = o; }\n"
+              "const ADESSO = Math.floor(Date.now() / 1000);\n"
+              "function finestraFatturaP2P(){ return 3600; }\n"
               "let ORD = [];\nasync function loadOrders(){ orders = ORD; }\n"
-              "function leggiBolt11(i){ return i === 'lnbc-morta' ? {scade: 10} : {scade: 9e12}; }\n"
-              "async function chiamataOrdineP2P(o, az, pl){ mandate.push([o.id, az, pl.payment_request[1]]); }\n"
-              + rid + r"""
+              "const SCADE = {'lnbc-morta': ADESSO + 10, 'lnbc-corta': ADESSO + 3000, 'lnbc-al-pelo': ADESSO + 3800};\n"
+              "function leggiBolt11(i){ return {scade: SCADE[i] || ADESSO + 4 * 3600}; }\n"
+              "let NO = {};\n"
+              "async function chiamataOrdineP2P(o, az, pl){ if (NO[o.id]) throw Object.assign(new Error('no'), {cantDo: true});\n"
+              "  mandate.push([o.id, az, pl.payment_request[1]]); }\n"
+              + seg + "\n" + rid + r"""
 (async () => {
   const r = {};
-  P2 = {a: {id: 'a', lato: 'compro', stato: 'fattura_nuova', viaEuro: {ordine: 7}},
-        b: {id: 'b', lato: 'compro', stato: 'fattura_nuova'},
-        c: {id: 'c', lato: 'compro', stato: 'rilasciato', viaEuro: {ordine: 7}},
-        d: {id: 'd', lato: 'compro', stato: 'fattura_nuova', viaEuro: {ordine: 8}},
-        e: {id: 'e', lato: 'compro', stato: 'fattura_nuova', viaEuro: {ordine: 9}}};
+  const F = (id, ordine, extra) => Object.assign({id: id, lato: 'compro', stato: 'fattura_nuova', viaEuro: {ordine: ordine}}, extra || {});
+  P2 = {a: F('a', 7), b: {id: 'b', lato: 'compro', stato: 'fattura_nuova'},
+        c: Object.assign(F('c', 7), {stato: 'rilasciato'}), d: F('d', 8), e: F('e', 9),
+        f: F('f', 10), g: F('g', 11), h: F('h', 7), k: F('k', 99)};
+  NO = {h: true};
   ORD = [{id: 7, state: 'creato', fattura: 'lnbc-deposito'}, {id: 8, state: 'locked', fattura: ''},
-         {id: 9, state: 'creato', fattura: 'lnbc-morta'}];
+         {id: 9, state: 'creato', fattura: 'lnbc-morta'}, {id: 10, state: 'creato', fattura: 'lnbc-corta'},
+         {id: 11, state: 'creato', fattura: 'lnbc-al-pelo'}];
   r.a = await viaEuroRidaiFattura('a');
   r.a2 = await viaEuroRidaiFattura('a');
+  r.aSegno = !!P2.a.viaEuro.ridata;
+  /* una richiesta nuova del coordinatore toglie il segno: si ridà ancora */
+  P2.a.viaEuro = Object.assign({}, P2.a.viaEuro, {ridata: 0, ridaiNo: 0});
+  r.a3 = await viaEuroRidaiFattura('a');
   r.b = await viaEuroRidaiFattura('b');
   r.c = await viaEuroRidaiFattura('c');
   r.d = await viaEuroRidaiFattura('d');
   r.e = await viaEuroRidaiFattura('e');
+  r.f = await viaEuroRidaiFattura('f');
+  r.g = await viaEuroRidaiFattura('g');
+  r.h = await viaEuroRidaiFattura('h');
+  r.k = await viaEuroRidaiFattura('k');
+  r.no = ['d', 'e', 'f', 'h', 'k', 'g'].map(x => !!P2[x].viaEuro.ridaiNo);
+  r.avvisi = avvisi;
   r.mandate = mandate;
   console.log(JSON.stringify(r));
 })();
@@ -226280,13 +226406,29 @@ console.log(JSON.stringify([P(null), P({stato: 'prendo'}), P({stato: 'attesa_mia
         salta("la fattura nuova di chi paga in euro", "node non installato")
     else:
         prova("a tentativi finiti il telefono ridà al coordinatore il deposito "
-              "dell'ordine, una volta sola; mai senza $₿aratto, mai fuori da "
-              "«fattura nuova», mai su un ordine gia' pagato o con la fattura morta",
-              [True, False, False, False, False, False, [["a", "add-invoice", "lnbc-deposito"]]],
-              [rr.get(k) for k in ("a", "a2", "b", "c", "d", "e", "mandate")])
-        prova("...e a chi paga in euro il campanello di sempre non suona (niente foglio "
-              "da riempire a mano)", True,
-              "setTimeout(() => viaEuroRidaiFattura(nuovo.id), 0);\n  } else if (nuovo.stato === 'fattura_nuova'" in mini)
+              "dell'ordine, una volta per RICHIESTA (con una richiesta nuova "
+              "ridà ancora); mai senza $₿aratto, mai fuori da «fattura nuova»",
+              [True, False, True, True, False, False],
+              [rr.get(k) for k in ("a", "a2", "aSegno", "a3", "b", "c")])
+        prova("...mai su un ordine gia' pagato, con la fattura morta o con meno "
+              "dell'ora che il coordinatore pretende (piu' due minuti); un «no» del "
+              "coordinatore non si ripete",
+              [False, False, False, True, False, False],
+              [rr.get(k) for k in ("d", "e", "f", "g", "h", "k")])
+        prova("...e quando non si puo' si esce dal controllo con l'avviso del pagamento "
+              "fermo; un ordine che non si legge (rete) non segna niente",
+              [[True, True, True, True, False, False], 4],
+              [rr.get("no"), rr.get("avvisi")])
+        prova("...partono solo le fatture buone, e una volta per richiesta",
+              [["a", "add-invoice", "lnbc-deposito"], ["a", "add-invoice", "lnbc-deposito"],
+               ["g", "add-invoice", "lnbc-al-pelo"]], rr.get("mandate"))
+        prova("...ogni nuova richiesta del coordinatore toglie il segno, e il "
+              "campanello di sempre non suona finche' si puo' ridare", True,
+              "if (azione === 'add-invoice' && nuovo.stato === 'fattura_nuova' && nuovo.viaEuro\n"
+              "      && (nuovo.viaEuro.ridata || nuovo.viaEuro.ridaiNo)) {" in mini
+              and "&& Number(nuovo.viaEuro.ordine) > 0 && !nuovo.viaEuro.ridaiNo\n"
+              "      && typeof viaEuroRidaiFattura === 'function') {\n"
+              "    setTimeout(() => viaEuroRidaiFattura(nuovo.id), 0);\n  } else if (nuovo.stato === 'fattura_nuova'" in mini)
 
     # --- GLI ORDINI CHE SAM NON PUO' PRENDERE (25 nov 2026) ------------------
     # Dalla prova con Alan: il suo ordine voleva 5 scambi P2P completati, Sam
