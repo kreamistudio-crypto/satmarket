@@ -226243,6 +226243,11 @@ console.log(JSON.stringify([P(null), P({stato: 'prendo'}), P({stato: 'attesa_mia
            "controllo", "pagina"],
           _js.loads(out2.stdout) if out2.returncode == 0 else out2.stderr[-300:])
 
+    # --- LA CARD IN «ORDINI» DI CHI HA PAGATO IN EURO (5 dic 2026) --------
+    prova("in «Ordini» chi ha pagato con $₿aratto legge «Pagato», mai «Sats depositati»",
+          True, "(o.role==='buyer' && o.state==='locked' && typeof viaEuroPagatoOrdine==='function'\n"
+          "           && viaEuroPagatoOrdine(o.id)) ? 'Pagato' :" in mini)
+
     # --- LA FATTURA NUOVA DI CHI PAGA IN EURO (5 dic 2026) -----------------
     rid = _fn_js(mini, "async function viaEuroRidaiFattura(id){")
     prog_r = ("const viaEuroRidata = {};\nlet orders = [];\nlet mandate = [];\nlet P2 = {};\n"

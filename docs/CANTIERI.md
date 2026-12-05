@@ -98691,3 +98691,15 @@ riserva scende sotto una soglia; la riserva si ricarica solo da un wallet
 esterno (il nodo non può pagare LNbits: è lo stesso LND).
 Prove: `prove_non_hai_sats` (la tabella dei passi), salvadanaio,
 on-chain, sconto, avvisi. Libro di Tappo aggiornato.
+
+## $₿aratto: «Pagato» nella card di «Ordini» (5 dic 2026, cantiere sbaratto-card-ordini)
+
+Prova dal vivo, ordine #327 pagato col giroconto dopo la ricarica della
+riserva (journal «✅ giroconto: ordine #327 saldato dalla riserva»;
+bot: «concluso» taciuto a chi ha pagato in euro, come voluto). Andrea:
+nella lista «Ordini» la card di Top34 diceva «Sats depositati», e chi
+paga in euro non sa cosa sono i sats. Ora a chi compra, su un ordine
+`locked` che QUESTO telefono ha pagato in euro (`viaEuroPagatoOrdine`),
+la card dice «Pagato», la parola della pagina A. A chi vende resta
+«Sats depositati». Prove: `prove_non_hai_sats`, `prove_card_ordini`,
+`prove_lista_ordini`, `prove_paga_ora`. Libro di Tappo aggiornato.

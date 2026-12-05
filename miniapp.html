@@ -46894,6 +46894,11 @@ function renderOrders(){
           /* «Da pagare» e' la parola di chi compra: a chi vende lo
              stesso ordine si dice per quello che e' per lui */
           (o.role==='seller' && o.state==='creato') ? 'In attesa del pagamento' :
+          /* ...e chi ha pagato in euro con $₿aratto non sa cosa sono i
+             sats (5 dic 2026, Andrea dalla prova): «Pagato», la parola
+             della sua pagina, al posto di «Sats depositati» */
+          (o.role==='buyer' && o.state==='locked' && typeof viaEuroPagatoOrdine==='function'
+           && viaEuroPagatoOrdine(o.id)) ? 'Pagato' :
           inPagamento(o) && !(o.role==='seller' && o.pagamento.gesto_venditore)
             ? '💸 In pagamento' : inPagamento(o) ? STATES.confirmed.label : STATES[o.state].label}</span>
         <div class="ord-foto-data">${o.when}</div>${x}
