@@ -114137,6 +114137,30 @@ out.diagnosi = {
 };
 p2pMieiOrdini = null;
 out.diagnosiSenzaRestore = testoDiagnosiP2P().includes('restore: mai conclusa in questa sessione');
+// (5 dic 2026, revisione della sera) LA SECONDA RICHIESTA DI FATTURA DI CHI
+// PAGA IN EURO: la fotografia del server ha gia' portato l'ora oltre il
+// messaggio, che arriva come PASSATO col segno della prima ancora su
+righe = {}; toasts = [];
+righe.e = {id: 'e', lato: 'compro', mio: false, stato: 'fattura_nuova', ultimaMossa: T + 500,
+  viaEuro: {ordine: 5, richiesta: T + 100, ridata: 1, ridaiNo: 0, tentativi: 2},
+  metodi: [], cantDo: '', errore: ''};
+applicaMessaggioP2P(righe.e, {action: 'add-invoice', payload: {order: {amount: 16000}}, quando: T + 400});
+out.ridataPassato = [righe.e.stato, righe.e.ultimaMossa, righe.e.viaEuro.richiesta,
+                     righe.e.viaEuro.ridata, righe.e.viaEuro.tentativi];
+righe.e.viaEuro = Object.assign({}, righe.e.viaEuro, {ridata: 1});
+applicaMessaggioP2P(righe.e, {action: 'add-invoice', payload: {order: {amount: 16000}}, quando: T + 400});
+out.ridataRiletto = righe.e.viaEuro.ridata;
+righe.v2 = {id: 'v2', lato: 'compro', mio: false, stato: 'fattura_nuova', ultimaMossa: T + 500,
+  viaEuro: {ordine: 5, richiesta: T + 450, ridata: 1}, metodi: [], cantDo: '', errore: ''};
+applicaMessaggioP2P(righe.v2, {action: 'add-invoice', payload: {order: {amount: 16000}}, quando: T + 400});
+out.ridataVecchia = righe.v2.viaEuro.ridata;
+// ...e uscendo da «fattura nuova» il segno della richiesta finita si toglie
+righe.f = {id: 'f', lato: 'compro', mio: false, stato: 'fattura_nuova', ultimaMossa: T,
+  viaEuro: {ordine: 5, richiesta: T, ridata: 1, ridaiNo: 1, tentativi: 3},
+  metodi: [], cantDo: '', errore: ''};
+applicaMessaggioP2P(righe.f, {action: 'payment-failed', payload: null, quando: T + 10});
+out.ridataUscita = [righe.f.stato, righe.f.viaEuro.ridata, righe.f.viaEuro.ridaiNo,
+                    righe.f.viaEuro.tentativi];
 process.stdout.write(JSON.stringify(out));
 """
     d = _tf.mkdtemp()
@@ -114150,6 +114174,15 @@ process.stdout.write(JSON.stringify(out));
         o2 = _json.loads(r.stdout.strip().splitlines()[-1])
     finally:
         _sh.rmtree(d, ignore_errors=True)
+    prova("$₿ARATTO, LA SECONDA RICHIESTA DI FATTURA arrivata come passato "
+          "(revisione 5 dic, sera): non muove lo stato ne' l'ora, ma toglie il "
+          "segno della prima, cosi' la riprova ridà il deposito",
+          ["fattura_nuova", 1758100500, 1758100400, 0, 0], o2.get("ridataPassato"))
+    prova("...la stessa richiesta riletta, o una piu' vecchia, il segno non lo toglie",
+          [1, 1], [o2.get("ridataRiletto"), o2.get("ridataVecchia")])
+    prova("...e uscendo da «fattura nuova» (il coordinatore riprova) il segno "
+          "della richiesta finita si toglie", ["pagamento_ritentato", 0, 0, 0],
+          o2.get("ridataUscita"))
     prova("lo scambio vero, in ordine: «Sats in garanzia», con l'ora, la controparte e UN «tocca a te»",
           ["attivo", True, True, 1], o2["inOrdine"])
     # --- CHI VENDE TORNA DAL WALLET (19 set 2026) ---
