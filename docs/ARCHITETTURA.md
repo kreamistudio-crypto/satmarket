@@ -8559,7 +8559,12 @@
   scritto a mano (`annuncio_contanti_btc`) risponde col tasto
   «📲 Pubblicalo su Barattolo» sotto ogni annuncio, senza tetti (3 dic
   2026; chi nomina solo un pagamento a distanza e mai i contanti tace,
-  `_ANNUNCIO_ALTRI_PAGAMENTI`). Il link è
+  `_ANNUNCIO_ALTRI_PAGAMENTI`). La risposta (5 dic 2026, il
+  «Pubblicalo» orfano) parte DOPO il 200 (`_DOPO_LA_RISPOSTA`), aspetta
+  `GRUPPO_INFLUENCER_ATTESA_S` (10 s), esce SOLO citando l'annuncio
+  (`allow_sending_without_reply: False`: il «#vendo» a mano che il bot
+  dell'Espositorio cancella e ripubblica dal canale non prende risposta)
+  e una volta per messaggio (`_GRUPPO_RISPOSTI`, in memoria, un'ora). Il link è
   `link_p2p_invito`: `?startapp=p2p_inv_<codice>[_v|_c]`, che la pagina
   rilegge in `/p2p?invito=<codice>[&pubblica=vendo|compro]` — il codice
   si applica subito a chi è appena arrivato (`collega_invito`), e

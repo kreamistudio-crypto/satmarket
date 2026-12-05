@@ -38830,6 +38830,11 @@ def prove_gruppo_influencer():
         exec(pezzo(nome), amb)
     i = _SORGENTE.index("# un annuncio, non una chiacchiera: un verbo da mercato")
     exec(_SORGENTE[i:_SORGENTE.index("\n\n\ndef annuncio_contanti_btc(", i)], amb)
+    i = _SORGENTE.index("GRUPPO_INFLUENCER_ATTESA_S = ")
+    exec(_SORGENTE[i:_SORGENTE.index("\n", _SORGENTE.index("_GRUPPO_RISPOSTI: dict"))], amb)
+    amb.update(time=__import__("time"), asyncio=_aio,
+               _DOPO_LA_RISPOSTA=__import__("contextvars").ContextVar("d", default=None))
+    exec("async " + pezzo("_rispondi_annuncio_gruppo"), amb)
     exec("async " + pezzo("annuncio_nel_gruppo_influencer"), amb)
     exec("async " + pezzo("_giro_gruppo_influencer"), amb)
     exec("_GRUPPO_INFLUENCER = None", amb)
@@ -38987,19 +38992,59 @@ def prove_gruppo_influencer():
            e_g({"chat": {"id": -1001}}),
            e_g({"chat": {"id": -1001}, "is_topic_message": True, "message_thread_id": 7})])
     chiamate.clear()
-    risp = lambda t, chi=5: _aio.run(amb["annuncio_nel_gruppo_influencer"](
-        {"message_id": 99, "chat": {"id": -1001}}, {"id": chi}, t))
-    risp("Vendo 0,01 BTC contanti zona Milano"); risp("ciao a tutti, bella giornata", 6)
-    risp("Compro bitcoin cash a Roma, 300€")
+    amb["GRUPPO_INFLUENCER_ATTESA_S"] = 0     # l'attesa vera si guarda sotto
+    risp = lambda t, chi=5, mid=99: _aio.run(amb["annuncio_nel_gruppo_influencer"](
+        {"message_id": mid, "chat": {"id": -1001}}, {"id": chi}, t))
+    risp("Vendo 0,01 BTC contanti zona Milano"); risp("ciao a tutti, bella giornata", 6, 100)
+    risp("Compro bitcoin cash a Roma, 300€", 5, 101)
     prova("a ogni annuncio risponde col tasto nel suo argomento, anche al secondo "
           "della stessa persona; alla chiacchiera no",
           [("sendMessage", "-1001", 42, 99,
             "https://t.me/bot/app?startapp=p2p_inv_BCD234_v", "📲 Pubblicalo su Barattolo"),
-           ("sendMessage", "-1001", 42, 99,
+           ("sendMessage", "-1001", 42, 101,
             "https://t.me/bot/app?startapp=p2p_inv_BCD234_c", "📲 Pubblicalo su Barattolo")],
           [(m, d["chat_id"], d.get("message_thread_id"), d["reply_parameters"]["message_id"],
             d["reply_markup"]["inline_keyboard"][0][0]["url"],
             d["reply_markup"]["inline_keyboard"][0][0]["text"]) for m, d in chiamate])
+    # IL «PUBBLICALO» ORFANO (5 dic 2026, screenshot di Andrea alle 08:09): il
+    # «#vendo» scritto a mano, cancellato e ripubblicato dal canale, prendeva una
+    # risposta che non citava nessuno. Mai senza citazione, mai due volte
+    prova("la risposta esce SOLO citando l'annuncio: se e' sparito, Telegram la "
+          "rifiuta e non esce niente",
+          [False, False], [d["reply_parameters"]["allow_sending_without_reply"]
+                           for _, d in chiamate])
+    chiamate.clear()
+    risp("Vendo 0,01 BTC contanti zona Milano"); risp("Vendo 0,01 BTC contanti zona Milano")
+    risp("Vendo 0,02 BTC contanti zona Roma", 5, 0)
+    prova("...una volta sola per messaggio (Telegram che rimanda lo stesso update "
+          "non ne fa due); un messaggio senza numero non prende risposta",
+          [], chiamate)
+    for k in amb["_GRUPPO_RISPOSTI"]:
+        amb["_GRUPPO_RISPOSTI"][k] -= 3601
+    risp("Vendo 0,01 BTC contanti zona Milano", 5, 102)
+    prova("...e il registro si svuota da solo dopo un'ora", ["-1001:102"],
+          sorted(amb["_GRUPPO_RISPOSTI"]))
+
+    class Dopo:
+        def __init__(self): self.lavori = []
+        def add_task(self, f, *a): self.lavori.append((f, a))
+    dopo = Dopo()
+    gettone = amb["_DOPO_LA_RISPOSTA"].set(dopo)
+    chiamate.clear()
+    risp("Compro bitcoin cash a Roma, 300€", 5, 103)
+    amb["_DOPO_LA_RISPOSTA"].reset(gettone)
+    prova("...dal campanello la risposta parte DOPO il 200, e non subito",
+          [1, []], [len(dopo.lavori), chiamate])
+    dormite = []
+
+    async def dormi(s): dormite.append(s)
+    amb["asyncio"] = type("A", (), {"sleep": staticmethod(dormi)})
+    amb["GRUPPO_INFLUENCER_ATTESA_S"] = 10
+    f_, a_ = dopo.lavori[0]
+    _aio.run(f_(*a_))
+    amb["asyncio"] = _aio
+    prova("...e prima aspetta 10 secondi: il «#vendo» cancellato fa in tempo a sparire",
+          [[10], 103], [dormite, chiamate[0][1]["reply_parameters"]["message_id"]])
     smista = codice(pezzo("gestisci_update"))
     prova("il campanello passa al gruppo dell'influencer quel che non e' un comando, "
           "PRIMA DELLA GUARDIA (che scarta didascalie e post a nome di un canale) e della "

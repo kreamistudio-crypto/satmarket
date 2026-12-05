@@ -4595,25 +4595,59 @@ def testo_annuncio_gruppo(msg: dict) -> str:
     return t
 
 
+# IL «PUBBLICALO» ORFANO (5 dic 2026, screenshot di Andrea alle 08:09):
+# nel gruppo di Jj chi scrive «#vendo...» a mano viene cancellato dal bot
+# dell'Espositorio, che ripubblica l'annuncio dal canale. Il nostro bot
+# rispondeva a tutti e due, e al primo — gia' sparito — con «manda lo
+# stesso»: un «Pubblicalo» che non cita nessuno. Adesso: si aspetta un
+# poco (il messaggio cancellato fa in tempo a sparire), la risposta esce
+# SOLO citando l'annuncio (se non c'e' piu', Telegram la rifiuta), e una
+# volta sola per messaggio (un aggiornamento che Telegram rimanda non ne
+# fa due). Il registro sta in memoria, come le sfide del login: un
+# riavvio lo svuota, e pazienza (dopo un'ora un doppione non arriva piu').
+GRUPPO_INFLUENCER_ATTESA_S = 10
+_GRUPPO_RISPOSTI: dict = {}      # "chat:message_id" -> quando
+
+
+async def _rispondi_annuncio_gruppo(dati: dict):
+    """La risposta al «#vendo», dopo l'attesa: se nel frattempo l'annuncio
+    e' stato cancellato Telegram dice di no, e non esce niente."""
+    await asyncio.sleep(GRUPPO_INFLUENCER_ATTESA_S)
+    await bot_api("sendMessage", dati)
+
+
 async def annuncio_nel_gruppo_influencer(msg: dict, mittente: dict, testo: str):
     """Un messaggio (non un comando) nel gruppo dell'influencer: se e' un
     annuncio, il bot gli risponde col tasto che apre Barattolo sul foglio
-    «pubblica»; se no tace, come in ogni gruppo."""
+    «pubblica»; se no tace, come in ogni gruppo. La risposta parte dopo
+    il 200 a Telegram (`_DOPO_LA_RISPOSTA`): l'attesa non trattiene il
+    campanello."""
     lato = annuncio_contanti_btc(testo)
     g = gruppo_influencer()
-    if not lato or not g:
+    mid = int(msg.get("message_id") or 0)
+    if not lato or not g or mid <= 0:
         return
+    ora = time.time()
+    for k in [k for k, t in _GRUPPO_RISPOSTI.items() if ora - t > 3600]:
+        del _GRUPPO_RISPOSTI[k]
+    chiave = f"{g['chat']}:{mid}"
+    if chiave in _GRUPPO_RISPOSTI:
+        return   # gia' risposto: mai due volte allo stesso messaggio
+    _GRUPPO_RISPOSTI[chiave] = ora
     dati = {"chat_id": g["chat"],
             "text": "📲 Pubblicalo anche su Barattolo: i sats restano bloccati "
                     "in un deposito di garanzia fino allo scambio.",
-            "reply_parameters": {"message_id": int(msg.get("message_id") or 0),
-                                 "allow_sending_without_reply": True},
+            "reply_parameters": {"message_id": mid,
+                                 "allow_sending_without_reply": False},
             "reply_markup": {"inline_keyboard": [[{
                 "text": "📲 Pubblicalo su Barattolo",
                 "url": link_p2p_invito(g["codice"], lato)}]]}}
     if g["stanza"]:
         dati["message_thread_id"] = g["stanza"]
-    await bot_api("sendMessage", dati)
+    dopo = _DOPO_LA_RISPOSTA.get()
+    if dopo is None:
+        return await _rispondi_annuncio_gruppo(dati)
+    dopo.add_task(_rispondi_annuncio_gruppo, dati)
 
 
 def link_p2p_invito(codice: str, lato: str = "") -> str:
