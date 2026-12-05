@@ -39734,7 +39734,8 @@ function renderAcquisto(){
     <div class="section-label conto-tit">Il conto${toggleValuta()}</div>
     <div class="ctrl-conto">${(viaOk && d.tipo==='mono' && !st.chiuso
       && typeof viaEuroContoEuro==='function'
-      && viaEuroContoEuro(tot, sped, viaOk && !sped && (d.via==='casa' || d.via==='punto'))) || conto}</div>
+      && viaEuroContoEuro(tot, sped, viaOk && !sped && (d.via==='casa' || d.via==='punto'),
+                          stradaSel && {tot: stradaSel.totale_eur||0, sped: stradaSel.spedizione_eur||0})) || conto}</div>
     <div class="ctrl-fondo">${nwc}
       ${/* A CONTO CHIUSO «PAGA» E' SPENTO, e come nello scheletro
             NON porta l'id acqCompra: quello e' il bottone che paga. */
@@ -92298,7 +92299,13 @@ function viaEuroRisparmio(prezzo, offerta){
    conto dice la stessa cifra del tasto, riga per riga — Prezzo, Cambio
    (solo se c'e': con lo Sbaratto gratis tutto offerto sparisce),
    Spedizione, Totale. '' = resta il conto di sempre. */
-function viaEuroContoEuro(tot, sped, gratis){
+/* IL PREZZO E' QUELLO DELL'ANNUNCIO (5 dic 2026, Andrea dalla prova: «da
+   10 euro va a 10 e un centesimo»): ricalcolato dai sats col cambio di
+   adesso un oggetto da 10,00 € diventava 10,01 €. Quando il server ha
+   l'euro ESATTO (`totale_eur` della strada: articolo nato in euro) si usa
+   quello, e la riga sotto e' il resto fino alla cifra del tasto, cosi'
+   le righe sommano. Senza (oggetto in sats, franchi) il conto di prima. */
+function viaEuroContoEuro(tot, sped, gratis, esatti){
   if (!(tot > 0) || typeof viaEuroInEuro !== 'function' || !viaEuroInEuro()) return '';
   if (typeof viaEuroTasto === 'function' && !viaEuroTasto(tot, 'cassa')) return '';
   const o = viaEuroOfferta(tot);
@@ -92309,11 +92316,16 @@ function viaEuroContoEuro(tot, sped, gratis){
   const c = x => fmtEur(Math.max(0, x)) + '<span class="unit eur">' + unit + '</span>';
   const r = (t, v, cls) => '<div class="ctrl-riga' + (cls ? ' ' + cls : '') + '"><span>' + t
     + '</span><span class="mono">' + v + '</span></div>';
-  const spedE = Math.max(0, Number(sped) || 0) * per;
-  const prezzo = Math.max(0, tot * per - spedE);
-  const cambio = o.euro - tot * per;
+  const totE = (unit === '€' && esatti && Number(esatti.tot) > 0) ? Number(esatti.tot) : 0;
+  const spedE = totE > 0 ? Math.max(0, Number(esatti.sped) || 0) : Math.max(0, Number(sped) || 0) * per;
+  const prezzo = Math.max(0, (totE > 0 ? totE : tot * per) - spedE);
+  const cambio = o.euro - (totE > 0 ? totE : tot * per);
   return r('Prezzo', c(prezzo))
-    + (cambio >= 0.005 ? r('Cambio', c(cambio)) : '')
+    /* «Commissione» quando si paga piu' del prezzo, «Sconto» quando meno
+       (premio negativo di chi vende i sats, Sbaratto gratis): prima la
+       riga spariva e le cifre non sommavano (5 dic 2026, card di Andrea) */
+    + (cambio >= 0.005 ? r('Commissione $₿aratto', c(cambio))
+       : cambio <= -0.005 ? r('Sconto $₿aratto', '<span class="via-gratis">−' + c(-cambio) + '</span>') : '')
     + r('Spedizione', gratis ? '<span class="via-gratis">gratuita</span>' : c(spedE))
     + '<div class="ctrl-chiusa">' + r('Totale da pagare', c(o.euro), 'tot') + '</div>';
 }
