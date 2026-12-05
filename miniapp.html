@@ -23652,7 +23652,7 @@ function mapListing(a){
        e il server rispondeva «arriva da fuori». La scheda pubblica non
        li porta: restano 0 e ''. */
     connettore_id: Number(a.connettore_id) || 0,
-    fonte: typeof a.fonte === 'string' ? a.fonte : '',
+    fonte: String(a.fonte || ''),
     fotoNomi};
 }
 function mapOrder(o){
