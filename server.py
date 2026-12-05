@@ -21350,8 +21350,10 @@ async def _paga_dalla_riserva(o, riga_id: int) -> bool:
         con.commit()
     finally:
         con.close()
+    # fuori dalla risposta a Mostro (revisione 5 dic): il saldo letto e il
+    # messaggio Telegram non devono allungare /api/p2p/giroconto
     if esito == PAGATO:
-        await _avvisa_riserva_bassa()
+        asyncio.create_task(_avvisa_riserva_bassa())
     return esito == PAGATO
 
 

@@ -98767,3 +98767,27 @@ in sats; le spese in euro diventano sats al prezzo del loro giorno, ed
 (sentinella nuova, rossa con la riga di prima e con `c.euro` al posto
 del cambio di oggi), più le sezioni che leggono admin.html; resa vera
 della tile con Playwright (515,19 € a 42.250 €/BTC, 741,33 sotto).
+
+## $₿aratto: la ridata del deposito si riprova da sola (5 dic 2026, cantiere ridai-riprova, secondo giro della revisione su 09ee3f1)
+
+Andrea: «prima la cura, poi la promozione». Restava un caso: con un
+guasto (ordini che non si leggono, ordine non trovato, relay giù o
+risposta del coordinatore che non arriva) `viaEuroRidaiFattura` rendeva
+false senza segnare niente, e ripartiva solo con un `add-invoice`
+nuovo; alla riapertura la fotografia del server porta la riga a
+«fattura nuova» prima dei messaggi, e chi paga in euro restava su
+«stiamo controllando» in silenzio. Ora: la riprova (`viaEuroRiprovaRidai`,
+al più una al minuto per scambio) gira dall'orologio della pagina
+dell'ordine e dopo ogni `adottaScambiServerP2P`; i guasti si contano
+sulla riga (`viaEuro.tentativi`) e al quinto si esce dal controllo con
+l'avviso del pagamento fermo; il «no» `not-allowed-by-status` smette in
+silenzio (non è un pagamento fermo: lo stato vero arriva coi messaggi);
+il segno lo toglie solo un `add-invoice` più nuovo della richiesta
+segnata (`viaEuro.richiesta`, l'ora del messaggio: alla pari i messaggi
+si riapplicano, e lo stesso riletto alla riapertura ripeteva ridata e
+avviso). Server: `_avvisa_riserva_bassa` in `asyncio.create_task`, fuori
+dalla risposta a Mostro su /api/p2p/giroconto (lettura del saldo fino a
+8 s più Telegram). Prove con controprove: `prove_non_hai_sats`,
+`prove_margine_cassaforte`, più le sezioni che montano
+`adottaScambiServerP2P` (p2p_server, scambi_ovunque, chiavi, chat,
+avviso_chi_annulla), giroconto_interno, esito_pagamento. NON provato dal vivo.

@@ -43476,6 +43476,8 @@ function avviaOrologioOrdine(o){
       ? (viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) : null;
     const ormaBox = (box.dataset && box.dataset.orma) || '';
     if (ve || ormaBox) {
+      /* la ridata del deposito che si riprova da sola (5 dic 2026) */
+      if (ve && typeof viaEuroRiprovaRidai === 'function') viaEuroRiprovaRidai();
       const v = ve ? viaEuroPassoOrdine(ve) : null;
       if (!v && ormaBox === 'caduto') return;   /* gia' detto, si resta fermi */
       if (!v || v.orma !== ormaBox) box.outerHTML = pannelloDaPagare(o);
@@ -92653,10 +92655,29 @@ function viaEuroPasso(o){
    pagina dell'ordine resta su «stiamo controllando» (`viaEuroFermoComeVivo`,
    niente «non è partito»), e quella dello scambio torna quella di sempre,
    col campo per la fattura (la strada che ha sbloccato la prova del 5
-   dic, a mano, per un moderatore). Un guasto di rete
-   non segna niente: si riprova al prossimo messaggio, che non rilegge
-   gli ordini se la riga e' gia' segnata. */
+   dic, a mano, per un moderatore). I guasti: vedi qui sotto. */
 const viaEuroRidata = {};
+/* SECONDO GIRO DELLA REVISIONE (5 dic 2026, sera): un guasto di rete (gli
+   ordini che non si leggono, il relay giu', la risposta del coordinatore
+   che non arriva) non segnava niente, e la ridata ripartiva solo con una
+   richiesta NUOVA: alla riapertura, con la fotografia del server che
+   porta la riga a «fattura nuova» prima dei messaggi, non ripartiva piu' e
+   la pagina restava su «stiamo controllando» in silenzio. Adesso:
+   - si RIPROVA da sola (`viaEuroRiprovaRidai`), al piu' una volta al
+     minuto per scambio, dall'orologio della pagina dell'ordine e dopo ogni
+     fotografia del server (`adottaScambiServerP2P`);
+   - i guasti si CONTANO sulla riga (`viaEuro.tentativi`): al quinto si
+     esce dal controllo con l'avviso, come per un «no»;
+   - il «no» del coordinatore perche' lo scambio non e' piu' in quello
+     stato (`not-allowed-by-status`) non e' un pagamento fermo: si smette
+     in silenzio (lo stato vero arriva coi messaggi);
+   - il segno si toglie solo con una richiesta PIU' NUOVA di quella che
+     l'ha messo (`viaEuro.richiesta`, l'ora del messaggio): lo stesso
+     `add-invoice` riletto alla riapertura (alla pari si riapplica) non
+     ridà e non ripete l'avviso. */
+const VIA_EURO_RIDAI_PAUSA_MS = 60000;
+const VIA_EURO_RIDAI_TENTATIVI = 5;
+const viaEuroRidaiUltimo = {};
 function viaEuroSegnaRidai(id, campi){
   const a = ordiniP2P()[id];
   if (!a || !a.viaEuro) return;
@@ -92666,16 +92687,24 @@ function viaEuroSegnaRidai(id, campi){
      (testi approvati da Andrea il 25 nov 2026, `_testo_via_euro`) */
   if (campi.ridaiNo) toast('⚠️ Il pagamento del tuo acquisto si è fermato: i tuoi soldi sono al sicuro. Scrivici da Assistenza e lo sistemiamo.', 10000);
 }
+/* un guasto (non un «no»): si conta, e al quinto si esce dal controllo */
+function viaEuroGuastoRidai(id){
+  const a = ordiniP2P()[id];
+  if (!a || !a.viaEuro) return;
+  const n = (Number(a.viaEuro.tentativi) || 0) + 1;
+  viaEuroSegnaRidai(id, n >= VIA_EURO_RIDAI_TENTATIVI ? {tentativi: n, ridaiNo: 1} : {tentativi: n});
+}
 async function viaEuroRidaiFattura(id){
   const o = ordiniP2P()[id];
   if (!o || o.lato !== 'compro' || o.stato !== 'fattura_nuova' || !o.viaEuro) return false;
   const n = Number(o.viaEuro.ordine) || 0;
   if (!(n > 0) || viaEuroRidata[id] || o.viaEuro.ridata || o.viaEuro.ridaiNo) return false;
   viaEuroRidata[id] = true;
+  viaEuroRidaiUltimo[id] = Date.now();
   try {
-    await loadOrders();
-    const x = orders.find(y => y.id === n);
-    if (!x) return false;
+    try { await loadOrders(); } catch(e) { viaEuroGuastoRidai(id); return false; }
+    const x = (orders || []).find(y => y.id === n);
+    if (!x) { viaEuroGuastoRidai(id); return false; }
     const inv = x.state === 'creato' ? String(x.fattura || '') : '';
     const b = inv ? leggiBolt11(inv) : null;
     /* troppo corta per il coordinatore: non si manda, si esce dal controllo */
@@ -92683,13 +92712,33 @@ async function viaEuroRidaiFattura(id){
       viaEuroSegnaRidai(id, {ridaiNo: 1});
       return false;
     }
-    await chiamataOrdineP2P(ordiniP2P()[id] || o, 'add-invoice', {payment_request: [null, inv, null]});
+    try {
+      await chiamataOrdineP2P(ordiniP2P()[id] || o, 'add-invoice', {payment_request: [null, inv, null]});
+    } catch(e) {
+      if (e && e.cantDo && e.motivo === 'not-allowed-by-status') viaEuroSegnaRidai(id, {ridata: Math.floor(Date.now() / 1000)});
+      else if (e && e.cantDo) viaEuroSegnaRidai(id, {ridaiNo: 1});
+      else viaEuroGuastoRidai(id);
+      return false;
+    }
     viaEuroSegnaRidai(id, {ridata: Math.floor(Date.now() / 1000)});
     return true;
-  } catch(e) {
-    if (e && e.cantDo) viaEuroSegnaRidai(id, {ridaiNo: 1});
-    return false;
   } finally { viaEuroRidata[id] = false; }
+}
+/* la riprova: ogni scambio in «fattura nuova» pagato in euro, non ancora
+   ridato, non fermo, non in volo, al piu' una volta al minuto */
+function viaEuroRiprovaRidai(){
+  const tutti = ordiniP2P() || {};
+  const adesso = Date.now();
+  let partiti = 0;
+  Object.keys(tutti).forEach(id => {
+    const o = tutti[id];
+    if (!o || o.lato !== 'compro' || o.stato !== 'fattura_nuova' || !o.viaEuro) return;
+    if (!(Number(o.viaEuro.ordine) > 0) || o.viaEuro.ridata || o.viaEuro.ridaiNo || viaEuroRidata[id]) return;
+    if (adesso - (viaEuroRidaiUltimo[id] || 0) < VIA_EURO_RIDAI_PAUSA_MS) return;
+    partiti++;
+    viaEuroRidaiFattura(id).catch(() => {});
+  });
+  return partiti;
 }
 function viaEuroSegui(id){
   viaEuroSeguo = id;
@@ -104264,11 +104313,13 @@ function applicaMessaggioP2P(ord, dentro){
      racconta il coordinatore (patch 0007, l'evento `payout-failed`). */
   /* ...ma a chi paga in euro la fattura la ridà il telefono da solo: il
      deposito dell'ordine (5 dic 2026, `viaEuroRidaiFattura`) */
-  /* ogni richiesta nuova del coordinatore (un `add-invoice` applicato: il
-     passato non si riapplica) toglie il segno di quella prima */
+  /* ogni richiesta PIU' NUOVA del coordinatore (l'ora del messaggio oltre
+     quella della richiesta segnata: alla pari il messaggio si riapplica, e
+     lo stesso `add-invoice` riletto non deve ridare ne' ripetere l'avviso)
+     toglie il segno di quella prima */
   if (azione === 'add-invoice' && nuovo.stato === 'fattura_nuova' && nuovo.viaEuro
-      && (nuovo.viaEuro.ridata || nuovo.viaEuro.ridaiNo)) {
-    nuovo.viaEuro = Object.assign({}, nuovo.viaEuro, {ridata: 0, ridaiNo: 0});
+      && (quando > 0 ? quando > (Number(nuovo.viaEuro.richiesta) || 0) : true)) {
+    nuovo.viaEuro = Object.assign({}, nuovo.viaEuro, {richiesta: quando, ridata: 0, ridaiNo: 0, tentativi: 0});
     scriviOrdineP2P(nuovo);
   }
   if (nuovo.stato === 'fattura_nuova' && nuovo.lato === 'compro' && nuovo.viaEuro
@@ -123992,6 +124043,9 @@ function chiaveDalParcheggioP2P(id, s){
   return null;
 }
 function adottaScambiServerP2P(locali){
+  /* dopo la fotografia del server, la ridata del deposito di chi paga in
+     euro riparte da sola (5 dic 2026): fuori dal giro, a righe scritte */
+  setTimeout(() => { if (typeof viaEuroRiprovaRidai === 'function') viaEuroRiprovaRidai(); }, 0);
   if (!p2pScambiServer) return 0;
   const mz = mazzoMostro();
   const adesso = Math.floor(Date.now() / 1000);
