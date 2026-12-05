@@ -62405,7 +62405,8 @@ LEVE_INTERNE = frozenset("""
     P2P_TENTATIVI_PAGAMENTO P2P_TETTO_ROTTA SENTINELLA_ATTIVA
     SOLLECITO_FIRME_GIORNI SOLLECITO_FIRME_MAX TAPPO_LINK
     TELEGRAM_MINIAPP_LINK TRASLOCO_NOSTR VIA_EURO_MAX_EURO
-    RISERVA_SOGLIA_AVVISO_SATS
+    RISERVA_SOGLIA_AVVISO_SATS RISERVA_VERSATI_ANDREA_SATS
+    NODO_ONCHAIN_A_MANO_SATS
 """.split())
 
 
@@ -129758,6 +129759,82 @@ def prove_cruscotto_guadagni():
           "esc(m.voce)" in pagina
           and "if (!D || !D.p2p_statistiche) return '';" in pagina
           and "if (D.p2p_statistiche) caricaGuadagni();" in pagina)
+
+
+def prove_di_chi_sono():
+    """🫙 DI CHI SONO I SATS (5 dic 2026, cantiere cruscotto-di-chi-sono):
+    il conto del 5 dic (totale = nodo + wallet delle quote; venditori,
+    guadagno P2P e il resto ad Andrea), la rotta chiusa a chi non vede i
+    conti, e la pagina che non nomina persone oltre ad Andrea."""
+    print("\n🫙 Il cruscotto: di chi sono i sats")
+    amb = {}
+    exec(pezzo("conti_di_chi_sono"), amb)
+    c = amb["conti_di_chi_sono"]
+    # i numeri letti a mano il 5 dic: nodo 2.545.644 (canali 2.397.176 +
+    # on-chain 148.468), quote on-chain 642.631, venditori 1.032.262,
+    # commissioni P2P 576.742 + 642.631, riserva versata 550.000
+    d = c(2_397_176, 148_468, 642_631, 1_032_262, 576_742, 642_631, 550_000)
+    prova("il conto del 5 dic: totale, guadagno, Andrea e il suo saldo",
+          (3_188_275, 1_219_373, 936_640, 386_640),
+          (d["totale"], d["guadagno"], d["andrea"], d["saldo_barattolo"]))
+    prova("...le tre parti fanno il totale", d["totale"],
+          d["venditori"] + d["guadagno"] + d["andrea"])
+    for buco in range(3):
+        fonti = [2_397_176, 148_468, 642_631]
+        fonti[buco] = None
+        d = c(*fonti, 1_032_262, 576_742, 642_631, 550_000)
+        prova(f"una fonte non letta ({buco + 1}a): totale e Andrea restano "
+              "«non lo so», mai una differenza su un totale a metà",
+              (None, None, None),
+              (d["totale"], d["andrea"], d["saldo_barattolo"]))
+    r = pezzo("di_chi_sono_admin")
+    prova("la rotta: il controllo degli amministratori è il primo gesto",
+          True, "_solo_amministratori(" in r
+          and r.index("_solo_amministratori(") < r.index("db()")
+          and r.index("_solo_amministratori(") < r.index("_leggi_onchain_conti_p2p()"))
+    prova("...i venditori sono quelli della cassaforte del nodo, con la "
+          "domanda del 5 dic (pagati, sats non ancora usciti)", True,
+          'venditori.get("nodo")' in r
+          and "COALESCE(payout_stato,'')<>'uscito'" in pezzo("_venditori_da_pagare")
+          and "'locked','dispute','shipped','delivered','confirmed'," in pezzo("_venditori_da_pagare"))
+    q = pezzo("_saldo_quote_onchain")
+    prova("il wallet delle quote: un indirizzo che non risponde si conta, "
+          "e un saldo a metà non entra nella cache", True,
+          '"non_letti"' in q and 'if not dati["non_letti"]:' in q)
+    prova("il saldo on-chain di LND: se il nodo non lo lascia leggere vale "
+          "la cifra a mano, e lo si dice", True,
+          '"a_mano": True' in pezzo("_onchain_lnd_di_chi_sono"))
+    sorgente = _SORGENTE
+    esempio = open("config_esempio.py", encoding="utf-8").read()
+    prova("le due leve: di serie nel codice, nel config d'esempio, fra le "
+          "interne di Tappo", [True] * 6,
+          ["    RISERVA_VERSATI_ANDREA_SATS = 550_000\n" in sorgente,
+           "    NODO_ONCHAIN_A_MANO_SATS = 148_468\n" in sorgente,
+           "\nRISERVA_VERSATI_ANDREA_SATS = 550_000" in esempio,
+           "\nNODO_ONCHAIN_A_MANO_SATS = 148_468" in esempio,
+           "RISERVA_VERSATI_ANDREA_SATS" in LEVE_INTERNE,
+           "NODO_ONCHAIN_A_MANO_SATS" in LEVE_INTERNE])
+    pagina = open("admin.html", encoding="utf-8").read()
+    i = pagina.index("function sezioneDiChiSono(){")
+    js = pagina[i:pagina.index("async function caricaInfluencer(){", i)]
+    prova("la pagina: la sezione nasce solo per chi vede i conti, sopra i "
+          "Guadagni, e si carica con loro", True,
+          "if (!D || !D.p2p_statistiche) return '';" in js
+          and "if (D.p2p_statistiche) caricaDiChiSono();" in pagina
+          and pagina.index('<div id="sezDiChiSono">')
+          < pagina.index('<div id="sezGuadagni">'))
+    prova("...tre parti (venditori, guadagno P2P, Andrea) e da dove "
+          "arrivano quelli di Andrea: la riserva $₿aratto e il saldo", True,
+          all(t in js for t in ("Venditori del mercatino",
+                                "Guadagno P2P di Barattolo", "Di Andrea",
+                                "$₿aratto, la riserva che hai versato tu",
+                                "Saldo di Barattolo")))
+    prova("...e nessun altro nome: i sats che Andrea restituisce stanno "
+          "nei suoi senza riga (parola sua, 5 dic)", [],
+          [p for p in ("Alan", "40.452", "40452", "cuscinetto")
+           if p in js or p in pezzo("di_chi_sono_admin")])
+    prova("...un totale che manca si scrive «—», mai 0", True,
+          "s == null ? '—'" in js)
 
 
 def prove_grazie_zap():
@@ -241584,6 +241661,7 @@ def main():
               prove_x_risonanza,
               prove_indirizzo_lightning, prove_grazie_zap,
               prove_cruscotto_guadagni,
+              prove_di_chi_sono,
               prove_indirizzo_swap,
               prove_logo_compra_vendi,
               prove_avviso_dm_nostr,

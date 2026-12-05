@@ -98793,3 +98793,38 @@ dalla risposta a Mostro su /api/p2p/giroconto (lettura del saldo fino a
 avviso_chi_annulla), giroconto_interno, esito_pagamento. NON provato dal vivo.
 
 CURA DELLA REVISIONE, LA SECONDA RICHIESTA DI FATTURA DI CHI PAGA IN EURO (5 dic 2026, sera, promozione): dopo a833aedb restava un caso. Richiesta n.1 ridata (`viaEuro.ridata`), il coordinatore riprova e fallisce, l'app è chiusa quando arriva la richiesta n.2; alla riapertura la fotografia del server porta la riga a «fattura nuova» con l'ora dell'evento di mostrod, e se quell'ora supera di un secondo quella dell'`add-invoice` n.2 il messaggio arriva come PASSATO, che non toccava il segno: niente ridata, niente avviso, «Stiamo controllando» per sempre. Due cure in `applicaMessaggioP2P`: nel ramo PASSATO un `add-invoice` più nuovo di `viaEuro.richiesta` su una riga in «fattura nuova» toglie il segno (è un fatto, non una mossa: stato e ora restano), e la riprova `viaEuroRiprovaRidai` ridà il deposito; uscendo da «fattura nuova» (il coordinatore riprova) `ridata`/`ridaiNo`/`tentativi` si azzerano. PROVATO: `prove_p2p_silenzi`, tre prove nuove sul banco node vero dei messaggi ripetuti (passato più nuovo toglie il segno senza muovere stato e ora; riletto o più vecchio no; uscita azzera); controprova: senza la cura le due prove sul segno sono rosse. NON PROVATO DAL VIVO: serve un giroconto a secco due volte con l'app chiusa.
+## Cruscotto: «🫙 Di chi sono i sats» (5 dic 2026, cantiere cruscotto-di-chi-sono)
+
+Andrea, dopo i conti del nodo della sera: «fai un pannello in barattolo
+admin dove mostri questi dati in maniera aggiornata, con anche il totale
+complessivo». Un riquadro in `/admin`, sopra i Guadagni, solo per chi
+vede i conti (`/api/admin/di-chi-sono`, `_solo_amministratori` primo
+gesto). Il conto è quello letto a mano il 5 dic: TOTALE = nodo (la
+nostra parte dei canali, dalla cache di `dati_lnd_cruscotto`, + l'on-chain
+di LND) + il wallet on-chain delle quote (gli indirizzi `quota_indirizzo`
+di P2P e mercatino on-chain, saldo da mempool, quattro alla volta, tenuto
+10 minuti; un indirizzo muto si conta e la pagina dice «parziale»).
+Diviso in tre: VENDITORI (ordini pagati e non usciti sulla cassaforte
+«nodo», la stessa domanda del 5 dic), GUADAGNO P2P (commissioni lorde di
+sempre, LN + on-chain, la regola del riquadro «Commissioni») e DI ANDREA,
+il resto. Regola sua: «i miei sono quelli di Barattolo, tolto il
+guadagno del peer-to-peer, più i 550.000»; sotto la sua parte da dove
+arrivano: la riserva $₿aratto versata da lui (leva
+`RISERVA_VERSATI_ANDREA_SATS`, 550.000, da alzare a ogni ricarica) e il
+«Saldo di Barattolo». I sats che Andrea restituisce di tasca sua non
+hanno una riga né un nome (parola sua: «non segnare che sono di Alan,
+sono miei»). Gli ordini on-chain aperti stanno nei loro 2-di-3: fuori
+dal totale, detti in una riga. LA STRADA NON PRESA: il saldo on-chain di
+LND letto dal ponte. Il macaroon di lettura ha solo offchain:read e
+info:read, quindi si chiede lo stesso (vale da solo il giorno che il
+macaroon lo permette) e, al no, vale `NODO_ONCHAIN_A_MANO_SATS`
+(148.468, ferma dal 5 ott) e la pagina scrive «scritto a mano». Una
+fonte che non si legge fa il totale «—», mai una differenza su un totale
+a metà. Prove: `prove_di_chi_sono` con controprove (conto rotto, cache
+del saldo a metà, un nome in più nella pagina: rosse), più
+`prove_cruscotto_guadagni` e `prove_leve_nel_libro`; la rotta girata sul
+server vero del banco di `collaudo_pagamento_p2p` (403 a chi non vede i
+conti, venditori per cassaforte) e la pagina disegnata in Chromium senza
+errori. NON provato dal vivo coi numeri veri; restano da guardare: il
+saldo vero del wallet delle quote (642.631 attesi) e se mempool regge
+una trentina di letture ogni 10 minuti.

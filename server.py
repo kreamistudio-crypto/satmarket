@@ -45639,6 +45639,215 @@ def cassa_cancella_admin(mid: int, x_tg_init_data: str = Header(""),
     return {"ok": True}
 
 
+# --- DI CHI SONO I SATS (5 dic 2026, cantiere cruscotto-di-chi-sono) ---
+# Andrea: «fai un pannello in barattolo admin dove mostri questi dati in
+# maniera aggiornata, con anche il totale complessivo». E' il conto fatto
+# a mano il 5 dic (thread «Far tornare i conti del nodo»), messo in pagina
+# e rifatto a ogni apertura:
+#   IL TOTALE = il nodo (la nostra parte dei canali + l'on-chain di LND)
+#       + il wallet on-chain delle quote (la chiave di Barattolo, `/1/`:
+#       gli indirizzi `quota_indirizzo`, saldo letto da mempool).
+#   I VENDITORI = gli ordini del mercatino da pagare o rimborsare sulla
+#       cassaforte del nodo: la stessa domanda del 5 dic.
+#   IL GUADAGNO P2P = le commissioni P2P LORDE di sempre, Lightning e
+#       on-chain, contate come il riquadro «Commissioni» (vende − compra).
+#   DI ANDREA = il resto. Regola sua (5 dic): «i miei sono quelli di
+#       Barattolo, tolto il guadagno del peer-to-peer, più i 550.000 che
+#       ho messo stasera». Sotto, da dove arrivano: la riserva $₿aratto
+#       che ha versato lui (`RISERVA_VERSATI_ANDREA_SATS`, da alzare a
+#       ogni ricarica) e il saldo di Barattolo. NIENTE righe per persona
+#       oltre a queste: i sats che Andrea restituisce di tasca sua stanno
+#       nel suo, e non si nominano (parola sua, 5 dic).
+# I sats chiusi negli indirizzi 2-di-3 degli ordini on-chain aperti NON
+# sono nel totale: non stanno ne' nel nodo ne' nel wallet delle quote. La
+# pagina li dice a parte, in una riga.
+# IL SALDO ON-CHAIN DI LND: il macaroon di lettura del ponte ha solo
+# offchain:read e info:read (PRODUZIONE, «IL PONTE»), e quel saldo vuole
+# onchain:read. Si chiede lo stesso — il giorno che il macaroon lo
+# permette vale da solo — e se LND dice no vale la cifra scritta a mano
+# (`NODO_ONCHAIN_A_MANO_SATS`, letta sul nodo il 5 dic: ferma dal 5 ott),
+# e la pagina dice che e' a mano.
+try:
+    from config import RISERVA_VERSATI_ANDREA_SATS
+except ImportError:
+    RISERVA_VERSATI_ANDREA_SATS = 550_000
+try:
+    from config import NODO_ONCHAIN_A_MANO_SATS
+except ImportError:
+    NODO_ONCHAIN_A_MANO_SATS = 148_468
+DI_CHI_SONO_QUOTE_TTL_S = 600      # mempool si richiede al piu' ogni 10 minuti
+DI_CHI_SONO_LND_TTL_S = 300        # come la cache del cruscotto
+_di_chi_sono_cache = {"quote": None, "quote_quando": 0.0,
+                      "lnd": None, "lnd_quando": 0.0}
+
+
+def conti_di_chi_sono(canali, onchain_nodo, quote, venditori,
+                      guadagno_ln, guadagno_oc, versati) -> dict:
+    """PURA: il conto del riquadro «🫙 Di chi sono i sats». Una fonte che
+    non si e' potuta leggere (None) fa il totale None, e con lui la parte
+    di Andrea: un numero che manca non si sostituisce con zero, e una
+    differenza su un totale a meta' darebbe ad Andrea dei sats che non
+    ci sono."""
+    guadagno = int(guadagno_ln) + int(guadagno_oc)
+    totale = (None if None in (canali, onchain_nodo, quote)
+              else int(canali) + int(onchain_nodo) + int(quote))
+    andrea = None if totale is None else totale - int(venditori) - guadagno
+    return {"totale": totale, "venditori": int(venditori),
+            "guadagno": guadagno, "andrea": andrea,
+            "riserva": int(versati),
+            "saldo_barattolo": None if andrea is None else andrea - int(versati)}
+
+
+def _venditori_da_pagare(con) -> dict:
+    """Gli ordini del mercatino coi sats ancora in cassaforte: pagati e
+    non ancora usciti verso chi vende (o tornati a chi compra). Per
+    cassaforte, come la domanda letta sul VPS il 5 dic."""
+    out = {}
+    try:
+        for r in con.execute(
+                "SELECT COALESCE(NULLIF(cassaforte_payout,''),cassaforte) AS cf,"
+                " COUNT(*) AS n, COALESCE(SUM(prezzo_sats),0) AS s FROM ordini"
+                " WHERE stato IN ('locked','dispute','shipped','delivered','confirmed',"
+                "'return_pending','return_shipped','refund')"
+                " AND COALESCE(payout_stato,'')<>'uscito' GROUP BY 1"):
+            out[r["cf"] or ""] = {"ordini": int(r["n"]), "sats": int(r["s"])}
+    except sqlite3.OperationalError:
+        pass
+    return out
+
+
+def _commissioni_p2p_da_sempre(con, adesso: int, onchain: list) -> tuple:
+    """(Lightning, on-chain): le commissioni P2P lorde di tutti gli scambi
+    conclusi, con la regola del riquadro «Commissioni» (quel che blocca
+    chi vende meno quel che riceve chi compra)."""
+    def lorde(righe):
+        tot = 0
+        for r in righe:
+            v, c = int(r["sats_venditore"] or 0), int(r["sats_compratore"] or 0)
+            if v > 0 and c > 0 and v >= c:
+                tot += v - c
+        return tot
+    try:
+        _consolida_conti_p2p(con, adesso)
+        ln = lorde(con.execute("SELECT sats_venditore, sats_compratore FROM "
+                               "p2p_conti WHERE esito='completato'"))
+    except sqlite3.OperationalError:
+        ln = 0
+    try:
+        oc = lorde(r for r in _conti_onchain_p2p(con, onchain)["righe"]
+                   if r["esito"] == "completato")
+    except Exception as e:
+        print(f"⚠️ Di chi sono i sats: il P2P on-chain non si legge ({e})")
+        oc = 0
+    return ln, oc
+
+
+def _indirizzi_quote_barattolo(con) -> list:
+    """Gli indirizzi delle quote della chiave di Barattolo (P2P e
+    mercatino on-chain): dove sono finite le commissioni on-chain."""
+    out = set()
+    for tab in ("p2p_onchain_ordini", "onchain_ordini"):
+        try:
+            out.update(r[0] for r in con.execute(
+                f"SELECT DISTINCT quota_indirizzo FROM {tab} "
+                "WHERE quota_sats>0 AND quota_indirizzo!=''"))
+        except sqlite3.OperationalError:
+            pass    # la tabella nasce col primo gesto
+    return sorted(out)
+
+
+async def _saldo_quote_onchain(indirizzi: list) -> dict:
+    """Il saldo del wallet delle quote: la somma degli indirizzi, chiesti
+    a mempool (dati pubblici, sola lettura) quattro alla volta. Tenuto
+    dieci minuti finche' gli indirizzi sono gli stessi. Quelli che non
+    rispondono si contano: la pagina dice che il totale e' parziale."""
+    chiave = tuple(indirizzi)
+    adesso = time.time()
+    c = _di_chi_sono_cache
+    if (c["quote"] is not None and c["quote"]["chiave"] == chiave
+            and adesso - c["quote_quando"] < DI_CHI_SONO_QUOTE_TTL_S):
+        return c["quote"]
+    porta = asyncio.Semaphore(4)
+
+    async def uno(a):
+        async with porta:
+            try:
+                j = await onchain_mempool_indirizzo(a)
+            except Exception:
+                return None
+        s = 0
+        for k in ("chain_stats", "mempool_stats"):
+            st = j.get(k) or {}
+            s += int(st.get("funded_txo_sum") or 0) - int(st.get("spent_txo_sum") or 0)
+        return s
+    saldi = await asyncio.gather(*(uno(a) for a in indirizzi))
+    letti = [s for s in saldi if s is not None]
+    dati = {"chiave": chiave, "sats": sum(letti), "indirizzi": len(indirizzi),
+            "non_letti": len(saldi) - len(letti)}
+    if not dati["non_letti"]:
+        c.update(quote=dati, quote_quando=adesso)
+    return dati
+
+
+async def _onchain_lnd_di_chi_sono() -> dict:
+    """Il saldo on-chain di LND, o la cifra a mano se il macaroon non
+    lo lascia leggere (vedi sopra)."""
+    adesso = time.time()
+    c = _di_chi_sono_cache
+    if c["lnd"] is not None and adesso - c["lnd_quando"] < DI_CHI_SONO_LND_TTL_S:
+        return c["lnd"]
+    d, _ = await _lnd_leggi("/v1/balance/blockchain")
+    if d is not None and str(d.get("total_balance", "")).strip().isdigit():
+        dati = {"sats": int(d["total_balance"]), "a_mano": False}
+    else:
+        dati = {"sats": int(NODO_ONCHAIN_A_MANO_SATS or 0), "a_mano": True}
+    c.update(lnd=dati, lnd_quando=adesso)
+    return dati
+
+
+@app.get("/api/admin/di-chi-sono")
+async def di_chi_sono_admin(x_tg_init_data: str = Header(""),
+                            barattolo_sessione: str = Cookie("")):
+    """SOLO AMMINISTRATORI: il riquadro «🫙 Di chi sono i sats» di
+    `/admin`. Il controllo e' il primo gesto, prima del database, del
+    nodo e di mempool."""
+    _solo_amministratori(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    onchain = _leggi_onchain_conti_p2p()
+    con = db()
+    try:
+        venditori = _venditori_da_pagare(con)
+        ln, oc = _commissioni_p2p_da_sempre(con, adesso, onchain)
+        indirizzi = _indirizzi_quote_barattolo(con)
+        nostri, rimborsi = hash_nostri(con), hash_rimborsi(con)
+    finally:
+        con.close()
+    lnd = await dati_lnd_cruscotto(nostri, rimborsi)
+    canali = lnd.get("canali") or []
+    canali_sats = (sum(int(x["nostri"]) for x in canali)
+                   if canali or not lnd.get("canali_motivo") else None)
+    onchain_nodo = await _onchain_lnd_di_chi_sono()
+    quote = await _saldo_quote_onchain(indirizzi)
+    nodo = venditori.get("nodo") or {"ordini": 0, "sats": 0}
+    fuori = venditori.get("onchain") or {"ordini": 0, "sats": 0}
+    dati = conti_di_chi_sono(canali_sats, onchain_nodo["sats"], quote["sats"],
+                             nodo["sats"], ln, oc, RISERVA_VERSATI_ANDREA_SATS)
+    try:
+        eur = await cambio_btc_eur()
+    except Exception:
+        eur = cambio_noto_ora()
+    dati.update(
+        venditori_ordini=nodo["ordini"], guadagno_ln=ln, guadagno_oc=oc,
+        canali=canali_sats, canali_n=len(canali),
+        canali_motivo=lnd.get("canali_motivo") or "",
+        onchain_nodo=onchain_nodo["sats"], onchain_nodo_a_mano=onchain_nodo["a_mano"],
+        quote=quote["sats"], quote_indirizzi=quote["indirizzi"],
+        quote_non_letti=quote["non_letti"],
+        fuori_ordini=fuori["ordini"], fuori_sats=fuori["sats"],
+        eur_per_btc=eur, generato=adesso)
+    return JSONResponse(dati, headers={"Cache-Control": "no-store"})
+
+
 # ═══ GLI INFLUENCER DAL PANNELLO (2 dic 2026): le rotte della sezione
 # «🤝 Influencer del P2P» di `/admin`. Il giudice di chi e' chi e'
 # `trova_account_influencer`; i gesti sono quelli di `/influencer`

@@ -257,6 +257,7 @@ async function carica(){
   if (D.p2p_statistiche) caricaP2P();
   if (D.p2p_statistiche) caricaSettimanaP2P();
   if (D.p2p_statistiche) caricaGuadagni();
+  if (D.p2p_statistiche) caricaDiChiSono();
   caricaInfluencer();
 }
 function stato(t){ el('sub').textContent = ''; el('corpo').innerHTML = `<div class="stato">${esc(t)}</div>`; }
@@ -409,6 +410,7 @@ function disegna(){
   ${sezioneSalute(L)}
   <div id="sezServizi">${sezioneServizi()}</div>
   ${sezioneSettimana()}
+  <div id="sezDiChiSono">${sezioneDiChiSono()}</div>
   <div id="sezGuadagni">${sezioneGuadagni()}</div>
   <div id="sezInfluencer">${sezioneInfluencer()}</div>
 
@@ -1348,6 +1350,80 @@ let ridisegno = 0;
    gesto lascia una riga nella storia, qui sotto. La rotta risponde solo
    agli amministratori: per gli altri la sezione non c'e'. */
 let INF = null, infTrovato = null, infEsito = '', infSicuro = '', infChi = '', infPerc = '0.5';
+/* ===== 🫙 DI CHI SONO I SATS (5 dic 2026, cantiere cruscotto-di-chi-sono) =====
+   Andrea: «un pannello dove mostri questi dati in maniera aggiornata, con
+   anche il totale complessivo». Il totale (nodo + wallet on-chain delle
+   commissioni) diviso in tre: i venditori del mercatino, il guadagno P2P
+   di Barattolo, e il resto, che è di Andrea; sotto la sua parte, da dove
+   arriva. I numeri li fa il server (`/api/admin/di-chi-sono`): qui solo
+   il disegno. Un totale che il server non sa (None) resta «—». */
+let DCS = null, erroreDCS = '', caricaDCS = false;
+async function caricaDiChiSono(){
+  caricaDCS = true; erroreDCS = '';
+  ridisegnaDiChiSono();
+  try {
+    const r = await fetch('/api/admin/di-chi-sono', {credentials: 'same-origin',
+      headers: {'X-Tg-Init-Data': intestazione()}});
+    if (r.status === 403 || r.status === 401) { DCS = null; caricaDCS = false; return ridisegnaDiChiSono(); }
+    if (!r.ok) throw new Error(r.status);
+    DCS = await r.json();
+  } catch(e) { erroreDCS = 'Non riesco a fare il conto: riprova fra poco.'; }
+  caricaDCS = false;
+  ridisegnaDiChiSono();
+}
+function ridisegnaDiChiSono(){
+  const box = el('sezDiChiSono');
+  if (box) box.innerHTML = sezioneDiChiSono();
+}
+function sezioneDiChiSono(){
+  if (!D || !D.p2p_statistiche) return '';
+  const titolo = '<div class="sez">🫙 Di chi sono i sats</div>';
+  const X = DCS;
+  if (!X) return titolo + `<div class="riquadro"><div class="nota" style="margin:0">${esc(erroreDCS || 'Faccio il conto…')}</div></div>`;
+  const eur = s => X.eur_per_btc > 0 && s != null ? '≈ ' + euro2(s / 1e8 * X.eur_per_btc) : '';
+  const sats = s => s == null ? '—' : (s < 0 ? '−' : '') + fmt(Math.abs(s)) + ' sats';
+  const parti = [
+    ['🛒 Venditori del mercatino', X.venditori, '--f-merc',
+      `${fmt(X.venditori_ordini)} ${piu(X.venditori_ordini, 'ordine', 'ordini')} da pagare o rimborsare`],
+    ['🔁 Guadagno P2P di Barattolo', X.guadagno, '--f-p2p',
+      `commissioni da sempre: Lightning ${fmt(X.guadagno_ln)} · on-chain ${fmt(X.guadagno_oc)}`],
+    ['🧑 Di Andrea', X.andrea, '--f-zap', 'tutto il resto']];
+  const larga = s => X.totale > 0 && s > 0 ? Math.min(100, s / X.totale * 100) : 0;
+  const ora = new Date(X.generato * 1000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
+  const parziale = X.quote_non_letti > 0
+    ? `<div class="nota" style="color:var(--urgente)">⚠️ ${fmt(X.quote_non_letti)} ${piu(X.quote_non_letti, 'indirizzo', 'indirizzi')} del wallet on-chain non ${piu(X.quote_non_letti, 'ha', 'hanno')} risposto: il totale è più basso del vero. Riprova fra poco.</div>` : '';
+  return titolo + `
+  <div class="carte" style="grid-template-columns:1fr">
+    ${carta(sats(X.totale), `in tutto${eur(X.totale) ? ' · ' + eur(X.totale) : ''}`, X.totale == null ? 'guarda' : '')}
+  </div>
+  <div class="riquadro" style="margin-top:10px">
+    ${X.totale > 0 ? `<div class="barra" style="height:12px;margin-bottom:6px">${parti.map(([, s, col]) =>
+      `<b style="width:${larga(s)}%;background:${colore(col)}"></b>`).join('')}</div>` : ''}
+    <div class="fonti">${parti.map(([nome, s, col, d]) => `<div class="fonte">
+      <span class="pezzo" style="background:${colore(col)}"></span><b>${esc(nome)}</b>
+      <span style="text-align:right">${sats(s)}<br><span class="sub">${eur(s)}</span></span>
+      <div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">${esc(d)}</div></div>`).join('')}</div>
+    <div style="font-weight:800;margin-top:12px">Da dove arrivano quelli di Andrea</div>
+    <div class="fonti">
+      <div class="fonte"><span></span><b>$₿aratto, la riserva che hai versato tu</b><span style="text-align:right">${sats(X.riserva)}</span></div>
+      <div class="fonte"><span></span><b>Saldo di Barattolo</b><span style="text-align:right">${sats(X.saldo_barattolo)}</span>
+        <div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">i sats di Barattolo nel nodo, zap compresi, tolto il guadagno P2P</div></div>
+    </div>
+    <div style="font-weight:800;margin-top:12px">Dove stanno</div>
+    <div class="fonti">
+      <div class="fonte"><span></span><b>⚡ Nodo, canali</b><span style="text-align:right">${sats(X.canali)}</span>
+        <div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">${X.canali == null ? esc(X.canali_motivo || 'il nodo non risponde') : `la nostra parte di ${fmt(X.canali_n)} ${piu(X.canali_n, 'canale', 'canali')}`}</div></div>
+      <div class="fonte"><span></span><b>⛓️ Nodo, on-chain</b><span style="text-align:right">${sats(X.onchain_nodo)}</span>
+        ${X.onchain_nodo_a_mano ? '<div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">scritto a mano: il nodo non lascia leggere questo saldo</div>' : ''}</div>
+      <div class="fonte"><span></span><b>⛓️ Wallet on-chain delle commissioni</b><span style="text-align:right">${sats(X.quote)}</span>
+        <div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">la chiave di Barattolo, ${fmt(X.quote_indirizzi)} ${piu(X.quote_indirizzi, 'indirizzo', 'indirizzi')}</div></div>
+    </div>
+    ${parziale}
+    ${X.fuori_ordini ? `<div class="nota">Fuori dal conto: ${fmt(X.fuori_ordini)} ${piu(X.fuori_ordini, 'ordine', 'ordini')} on-chain del mercatino (${fmt(X.fuori_sats)} sats) ${piu(X.fuori_ordini, 'nel suo indirizzo', 'nei loro indirizzi')} 2-di-3.</div>` : ''}
+    <div class="scelte" style="margin:8px 0 0"><button onclick="caricaDiChiSono()"${caricaDCS ? ' disabled' : ''}>↻ Aggiorna</button></div>
+    <div class="nota" style="margin:6px 0 0">Conto delle ${ora}. Il nodo si rilegge ogni 5 minuti, il wallet on-chain ogni 10.</div>
+  </div>`;
+}
 async function caricaInfluencer(){
   try {
     const r = await fetch('/api/admin/influencer', {credentials: 'same-origin',
