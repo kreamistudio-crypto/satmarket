@@ -227792,11 +227792,11 @@ console.log(JSON.stringify(r));
     prova("l'intervallo tornato nel libro riprende i due capi", True,
           "o.euro = o.fasciaMin;\n        o.euroMax = o.fasciaMax;" in mini)
     prova("il conto della cassa in euro dice la cifra del tasto, e l'interruttore "
-          "parte dal wallet", [True, True, True],
+          "parte su euro per tutti (5 dic 2026; prima su sats per chi aveva un wallet)", [True, True, True],
           ["viaEuroContoEuro(tot, sped, viaOk && !sped && (d.via==='casa' || d.via==='punto'),\n"
            "                          stradaSel && {tot: stradaSel.totale_eur||0, sped: stradaSel.spedizione_eur||0})) || conto}" in mini,
            "let viaEuroScelgoEuro = null;" in mini,
-           "return !(nwc || ln);" in mini])
+           "function viaEuroEuroDiSerie(){\n  return true;\n}" in mini])
     ce = _fn_js(mini, "function viaEuroContoEuro(tot, sped, gratis, esatti){")
     prova("il conto in euro: il prezzo e' quello dell'annuncio quando il server "
           "ha l'euro esatto (10,00 e non 10,01), e la riga sopra il prezzo si "

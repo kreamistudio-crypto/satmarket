@@ -98645,3 +98645,17 @@ Prove: `prove_sbaratto_avvisi_venditore` (toggle in node: di serie,
 tocco, CHF, vista rimessa anche dopo un errore), `prove_pagina_acquisto`,
 `prove_non_hai_sats`, `prove_p2p_motore`; controprova (conto non forzato
 in sats, vista non rimessa) rossa. Libro di Tappo aggiornato.
+
+## $₿aratto di serie per tutti in cassa (5 dic 2026, cantiere sbaratto-di-serie)
+
+Andrea, durante la prova dal vivo, rovescia la card del 4 dic sera
+(«senza wallet su euro, con wallet su sats»): «mettiamo di default che
+tutti, anche coloro che hanno un wallet, vedano subito il tasto
+sbaratto, perché alla fine incentiviamo con il nostro guadagno». Il
+consiglio contrario (chi ha i sats pagherebbe di più senza accorgersene)
+gli era stato detto; ha deciso lui. `viaEuroEuroDiSerie` torna sempre
+vero: la cassa con un'offerta parte su «€ Paghi in euro» e sul toggle
+€ del conto; chi vuole pagare in sats tocca ₿ o «⚡ Paghi in sats».
+L'etichetta «Risparmi N €» resta, e si vede solo dopo un tocco su sats.
+Prove: `prove_sbaratto_avvisi_venditore`, `prove_non_hai_sats`. Libro di
+Tappo aggiornato.
