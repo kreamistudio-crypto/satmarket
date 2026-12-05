@@ -98619,3 +98619,29 @@ dal premio dell'ordine di chi vende i sats (la commissione P2P su 10 € è
 poi «lasciamo 10»). Prove: `prove_sbaratto_avvisi_venditore` col pezzo
 nuovo, controprova (euro esatto ignorato) rossa. Libro di Tappo
 aggiornato.
+
+## La cassa di $₿aratto: il toggle del conto è «come paghi», e un messaggio solo dopo «Continua» (5 dic 2026, cantiere cassa-toggle-legato)
+
+Dalla prova dal vivo di Andrea (Top34 col wallet, parte su «Paghi in
+sats»): il toggle € / ₿ accanto a «Il conto» era la vista dei prezzi
+di tutta l'app e non c'entrava col tasto sotto. Andrea: «se tocco euro
+il tasto sotto sbaratto, se tocco Bitcoin paga in sats», e di serie
+acceso sulla scelta (₿ per chi ha un wallet, € per chi no, la regola
+del 4 dic).
+- `toggleValuta(oSb)`: con l'offerta di $₿aratto la stessa fabbrica
+  disegna i due bottoni «come paghi» (`data-paga`, mai `data-cur`, così
+  `aggiornaCurToggle` non li tocca), che chiamano `viaEuroScegli`. La
+  preferenza di vista dell'app (`valutaVista`) NON cambia: altrimenti
+  una cassa sola avrebbe girato in sats tutta l'app.
+- In «Paghi in sats» il conto si disegna in sats (`conVistaSats`, che
+  rimette la vista com'era anche se il disegno inciampa); in euro resta
+  `viaEuroContoEuro`. Solo sul singolo con l'offerta (`sbLegato`), come
+  il tasto. La censita delle superfici del toggle passa a undici.
+- Dopo «Continua» il velo della presa dietro le quinte dice già «Sto
+  preparando il pagamento…» e il foglio in attesa dice lo stesso (prima
+  «Sto prendendo l'ordine…», poi lo stesso, poi «Ordine preso»): un
+  messaggio solo fino alla pagina A. Frase già approvata, ora l'unica.
+Prove: `prove_sbaratto_avvisi_venditore` (toggle in node: di serie,
+tocco, CHF, vista rimessa anche dopo un errore), `prove_pagina_acquisto`,
+`prove_non_hai_sats`, `prove_p2p_motore`; controprova (conto non forzato
+in sats, vista non rimessa) rossa. Libro di Tappo aggiornato.
