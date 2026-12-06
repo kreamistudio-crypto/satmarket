@@ -12455,6 +12455,9 @@
      che da interfaccia. */
   .sicu{padding:6px var(--pad) 30px;max-width:640px;margin:0 auto}
   .sicu-hero{text-align:center;padding:10px 0 4px}
+  /* l'indice di Info P2P vive solo sul computer (blocco dello schermo
+     largo, «INFO P2P SUL COMPUTER»): altrove non c'e' */
+  .p2pinfo-indice{display:none}
   .sicu-hero img{width:132px;height:132px;object-fit:contain;
     filter:drop-shadow(0 12px 18px rgba(60,45,10,.22));
     animation:floaty 4s ease-in-out infinite}
@@ -16291,18 +16294,22 @@
     html.fuori-telegram #p2pCorpo>:not(.p2p-ord),
     html.fuori-telegram #p2pMieiCorpo>:not(.p2p-ord){grid-column:1 / -1}
 
-    /* LE PAGINE DA LEGGERE (Sicurezza, Privacy, Info P2P): il testo va
+    /* LE PAGINE DA LEGGERE (Sicurezza, Privacy): il testo va
        su piu' colonne da circa 460 px, come un giornale — righe da
        70-80 caratteri e niente vuoto ai lati. Titoli e liste non si
-       spezzano lontano dal loro testo. */
-    html.fuori-telegram #view-sicurezza .sicu,html.fuori-telegram #view-privacy .sicu,
-    html.fuori-telegram #view-p2pinfo .sicu{max-width:none;columns:460px;column-gap:48px}
-    html.fuori-telegram #view-sicurezza .sicu>*,html.fuori-telegram #view-privacy .sicu>*,
-    html.fuori-telegram #view-p2pinfo .sicu>*{break-inside:avoid}
-    html.fuori-telegram #view-sicurezza .sicu h3,html.fuori-telegram #view-privacy .sicu h3,
-    html.fuori-telegram #view-p2pinfo .sicu h3{break-after:avoid}
-    html.fuori-telegram .sicu-hero,html.fuori-telegram .sicu-apre,
-    html.fuori-telegram #view-p2pinfo .foglio-testa{column-span:all}
+       spezzano lontano dal loro testo.
+       ⚠️ INFO P2P NON PIU' (6 dic 2026, bozza B di Andrea): coi suoi
+       tredici capitoli, i passi lunghi del PayCode e le liste, a
+       colonne di giornale era «un muro di testo messo in disordine»
+       — si leggeva giu' per una colonna e su per la seguente, e un
+       capitolo finiva a meta' di un altro. Adesso ha la sua regola,
+       qui sotto («INFO P2P SUL COMPUTER»): indice a sinistra, un
+       capitolo alla volta a destra. */
+    html.fuori-telegram #view-sicurezza .sicu,html.fuori-telegram #view-privacy .sicu{max-width:none;columns:460px;column-gap:48px}
+    html.fuori-telegram #view-sicurezza .sicu>*,html.fuori-telegram #view-privacy .sicu>*{break-inside:avoid}
+    html.fuori-telegram #view-sicurezza .sicu h3,html.fuori-telegram #view-privacy .sicu h3{break-after:avoid}
+    html.fuori-telegram #view-sicurezza .sicu-hero,html.fuori-telegram #view-privacy .sicu-hero,
+    html.fuori-telegram #view-sicurezza .sicu-apre,html.fuori-telegram #view-privacy .sicu-apre{column-span:all}
 
     /* VENDI, ORDINI: le sezioni diventano carte in griglia (il Profilo
        non piu': ha le sue due colonne, «IL PROFILO IN DUE COLONNE») */
@@ -16408,6 +16415,64 @@
       position:sticky;top:76px}
     html.fuori-telegram #view-profilo .form>.grp,
     html.fuori-telegram #view-profilo .form>.profilo-piede{grid-column:2}
+  }
+
+  /* ---- INFO P2P SUL COMPUTER (6 dic 2026, bozza B di Andrea) ----
+     Da 1024 px col mouse, fuori da Telegram: una colonna da 1180 al
+     centro, come il Profilo (scelta B dello stesso giorno). A
+     sinistra, FERMA mentre si legge, il cappello e l'indice dei
+     capitoli; a destra la frase che apre e UN capitolo alla volta,
+     in una carta sola. Il capitolo acceso lo decide l'indice
+     (`sezioniInfoP2P` timbra ogni figlio della pagina col suo
+     capitolo e accende `.pi-on` su quelli scelti): qui si spengono
+     gli altri. Sotto i 1024 px, sul telefono e nella Mini App
+     queste regole non esistono e la pagina e' quella di sempre.
+     LA CARTA SENZA INVOLUCRO: i paragrafi sono figli diretti della
+     `.sicu` (lo vuole la regola delle note, che conta la prosa per
+     genitore), quindi la carta e' un `::before` steso dalla seconda
+     riga della griglia all'ultima, sotto i figli. ⚠️ ASSOLUTO, e non
+     un figlio della griglia come gli altri: un `::before` in griglia
+     OCCUPA le sue celle, e i paragrafi messi in fila dalla griglia le
+     scavalcano — la carta restava vuota e il capitolo finiva sotto
+     (visto alla prima prova). Assoluto, la sua area di griglia gli fa
+     da contenitore e non tocca la fila. L'ultima riga e' `1fr`: se la
+     colonna di sinistra e' piu' alta del capitolo, la carta scende
+     con lei invece di finire a meta'. */
+  @media (min-width:1024px) and (hover:hover) and (pointer:fine){
+    html.fuori-telegram #view-p2pinfo .sicu{max-width:1180px;display:grid;
+      grid-template-columns:340px minmax(0,1fr);grid-template-rows:repeat(40,auto) 1fr;
+      column-gap:32px;align-items:start;padding-top:18px;position:relative}
+    html.fuori-telegram #view-p2pinfo .sicu>*{grid-column:2}
+    html.fuori-telegram #view-p2pinfo .sicu>.p2pinfo-lato{grid-column:1;grid-row:1 / -1;
+      position:sticky;top:76px}
+    html.fuori-telegram #view-p2pinfo .sicu::before{content:"";grid-column:2 / 3;grid-row:2 / -1;
+      position:absolute;inset:0;background:var(--card);border:1px solid var(--line-soft);
+      border-radius:16px;z-index:0}
+    html.fuori-telegram #view-p2pinfo .sicu>:not(.p2pinfo-lato):not(.sicu-apre){
+      position:relative;z-index:1;margin-left:26px;margin-right:26px}
+    /* (la fine `/ 3` scritta: per un assoluto una fine `auto` e' il
+       bordo della pagina, e la carta sporgeva di 32 px a destra) */
+    html.fuori-telegram #view-p2pinfo .sicu.a-capitoli>[data-pisez]:not(.pi-on){display:none}
+    /* i bottoni larghi «100%» piu' i 26 px per lato uscivano dalla
+       carta: larghi quanto la loro cella, come i paragrafi */
+    html.fuori-telegram #view-p2pinfo .sicu>.btn{width:auto}
+    html.fuori-telegram #view-p2pinfo .sicu>h3{margin-top:22px;font-size:21px}
+    html.fuori-telegram #view-p2pinfo .sicu>.sicu-apre{margin:0 0 14px}
+    html.fuori-telegram #view-p2pinfo .sicu>.sicu-piede{margin-bottom:22px}
+    html.fuori-telegram #view-p2pinfo .p2pinfo-lato .sicu-hero{padding:4px 0 6px}
+    html.fuori-telegram #view-p2pinfo .p2pinfo-lato .sicu-hero img{width:96px;height:96px}
+    html.fuori-telegram #view-p2pinfo .p2pinfo-lato .sicu-hero h2{font-size:24px}
+    html.fuori-telegram #view-p2pinfo .p2pinfo-indice{display:flex;flex-direction:column;gap:2px;
+      margin-top:16px;padding:8px;background:var(--card);border:1px solid var(--line-soft);
+      border-radius:16px}
+    html.fuori-telegram #view-p2pinfo .p2pinfo-indice button{display:block;width:100%;
+      padding:9px 12px;border:0;border-radius:10px;background:none;font:inherit;cursor:pointer;
+      text-align:left;color:var(--ink);font-size:14.5px;font-weight:700;line-height:1.3}
+    html.fuori-telegram #view-p2pinfo .p2pinfo-indice button:hover{background:var(--line-soft)}
+    html.fuori-telegram #view-p2pinfo .p2pinfo-indice button[aria-selected="true"]{
+      background:rgba(255,138,0,.16);color:#B35F00}
+    html.fuori-telegram[data-tema="scuro"] #view-p2pinfo .p2pinfo-indice button[aria-selected="true"]{
+      color:#FF9A2E}
   }
 
   /* ---- da 1600: tre pannelli ---- */
@@ -17702,6 +17767,17 @@ document.getElementById('cartello')?.remove();</script>
        leva del coordinatore gira. -->
   <div class="view" id="view-p2pinfo">
     <div class="sicu">
+      <!-- IL LATO SINISTRO DEL COMPUTER (6 dic 2026, bozza B di Andrea:
+           «un muro di testo messo in disordine»). Nel browser del PC,
+           da 1024 px col mouse, questo involucro e' la colonna ferma a
+           sinistra: il cappello e, sotto, l'INDICE delle sezioni, che
+           a destra se ne mostra UNA alla volta. L'indice lo scrive
+           `sezioniInfoP2P` dai titoli `h3` della pagina — mai una
+           seconda stesura dei titoli, che si scollerebbe al primo
+           ritocco. Sul telefono, nella Mini App e sotto i 1024 px
+           l'involucro e' un div qualunque e l'indice non si vede: la
+           pagina e' quella di prima, al pixel. -->
+      <div class="p2pinfo-lato">
       <div class="sicu-hero">
         <!-- IL LOGO NITIDO (22 set 2026, richiesta di Andrea: «quella
              e' sgranata»): qui il logo e' grande 132px, e il PNG da 152
@@ -17712,6 +17788,8 @@ document.getElementById('cartello')?.remove();</script>
         <img src="/assets/p2p-logo-grande.webp" alt="" onerror="this.remove()">
         <h2>Lo scambio P2P</h2>
         <p class="occhiello">Comprare e vendere bitcoin fra persone, coi sats fermi in garanzia finché non è tutto a posto.</p>
+      </div>
+      <div class="p2pinfo-indice" id="p2pInfoIndice" role="tablist" aria-label="Sezioni"></div>
       </div>
 
       <p class="sicu-apre">Qui non compri da Barattolo: compri da <b>un'altra persona</b>. Vi mettete d'accordo su un prezzo, gli <b>euro viaggiano fra voi due</b> col metodo che scegliete, e i <b>sats restano bloccati in garanzia</b> finché gli euro non sono arrivati davvero. Barattolo non tocca i tuoi euro, e i sats li tiene <b>in garanzia</b>: solo per farli arrivare a chi compra, o tornare a chi vende.</p>
@@ -96781,6 +96859,66 @@ function renderP2PInfo(){
       /* ...e il paracadute (13 ott 2026), con la sua leva */
       + (typeof testoParacaduteInfoP2P === 'function'
          ? testoParacaduteInfoP2P(paracaduteAttivoP2P(), !tempoPubblicaP2P()) : '');
+  /* ...e per ultimo l'indice dei capitoli, che legge i titoli appena
+     scritti (quello di «Se pubblichi» nasce qui sopra) */
+  sezioniInfoP2P();
+}
+
+/* ---- L'INDICE E UN CAPITOLO ALLA VOLTA (6 dic 2026, bozza B di Andrea) ----
+   Nel browser del PC Info P2P era un muro di testo a colonne di
+   giornale. Adesso a sinistra c'e' l'indice dei capitoli e a destra
+   se ne legge uno alla volta (le regole sono nel blocco dello schermo
+   largo, «INFO P2P SUL COMPUTER»).
+   COME: ogni figlio della pagina riceve `data-pisez` col numero del
+   capitolo a cui appartiene — un capitolo comincia a ogni `h3`, o a
+   ogni involucro VISIBILE che ne porta uno in testa (il contante per
+   posta, «Se pubblichi un ordine»); il cappello, la frase che apre e
+   il piede non sono di nessuno e restano sempre. I figli del capitolo
+   scelto prendono `.pi-on`, e il CSS spegne gli altri.
+   ⚠️ GIRA OVUNQUE, ed e' voluto: sul telefono e nella Mini App le
+   regole che spengono non esistono e l'indice e' `display:none`,
+   quindi timbri e classi non cambiano un pixel. Un controllo sulla
+   larghezza qui sarebbe una seconda verita' accanto alla @media.
+   IL CAPITOLO SI RICORDA PER TITOLO e non per numero: a leva accesa
+   «Contante per posta» o «Se pubblichi un ordine» compaiono in mezzo
+   e i numeri dopo scorrono. Se il titolo non c'e' piu', il primo. */
+let capitoloInfoP2P = '';
+function sezioniInfoP2P(){
+  const sicu = document.querySelector('#view-p2pinfo .sicu');
+  const indice = el('p2pInfoIndice');
+  if (!sicu || !indice) return;
+  const titoli = [];
+  let n = -1;
+  for (const f of sicu.children) {
+    f.removeAttribute('data-pisez');
+    if (f.classList.contains('p2pinfo-lato') || f.classList.contains('sicu-apre')
+        || f.classList.contains('sicu-piede')) continue;
+    const h = (f.tagName === 'H3') ? f
+      : (!f.hidden && f.firstElementChild && f.firstElementChild.tagName === 'H3')
+      ? f.firstElementChild : null;
+    if (h) titoli[++n] = h.textContent.trim();
+    if (n >= 0) f.setAttribute('data-pisez', String(n));
+  }
+  const scelto = Math.max(0, titoli.indexOf(capitoloInfoP2P));
+  for (const f of sicu.children)
+    f.classList.toggle('pi-on', f.getAttribute('data-pisez') === String(scelto));
+  indice.textContent = '';
+  titoli.forEach((t, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.setAttribute('role', 'tab');
+    b.setAttribute('aria-selected', i === scelto ? 'true' : 'false');
+    b.textContent = t;
+    b.onclick = () => scegliCapitoloInfoP2P(t);
+    indice.appendChild(b);
+  });
+  sicu.classList.add('a-capitoli');
+}
+/* il tocco sull'indice: il capitolo nuovo si legge dal suo titolo, in cima */
+function scegliCapitoloInfoP2P(titolo){
+  capitoloInfoP2P = titolo;
+  sezioniInfoP2P();
+  window.scrollTo(0, 0);
 }
 
 /* ---- I TRE GIUDIZI CHE I DUE ELENCHI SI DIVIDONO ----
@@ -106472,6 +106610,11 @@ function apriInfoTabacchinoP2P(){
   if (STORIA) navLasciaFoglio = {k: 'p2pDettSheet', o: p2pDettOrdine, verso: 'p2pinfo'};
   /* ...e senza corse, come la porta del negozio (7 ott 2026) */
   chiudiFoglioFermoP2P('p2pDettSheet');
+  /* sul computer la pagina mostra un capitolo alla volta (6 dic 2026):
+     si accende quello del PayCode, o il salto finirebbe su un titolo
+     spento. Sul telefono non cambia niente: e' tutto acceso. */
+  const tit = el('p2pinfo-tabacchino');
+  if (tit && tit.textContent) capitoloInfoP2P = tit.textContent.trim();
   go('p2pinfo');
   fermaCorse(el('view-p2pinfo'));
   setTimeout(() => {

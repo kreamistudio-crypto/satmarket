@@ -1462,3 +1462,9 @@ frase: Sul computer il Profilo è in ordine: a sinistra la tua scheda e i giorni
 dove: il sito nel browser del computer → Profilo.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-06 · info-p2p-pc
+frase: Sul computer «Info P2P» non è più un muro di testo: a sinistra l'indice dei capitoli, a destra se ne legge uno alla volta.
+dove: il P2P nel browser del computer, voce «Info P2P».
+leva: nessuna
+pubblico: no

@@ -164975,8 +164975,10 @@ def prove_schermo_largo():
           "left:auto;right:0;top:60px;bottom:0;width:var(--pannello);" in corpo)
     # (19 ott 2026, chat-mercatino-2) la quarta: la chat delle parti per il
     # moderatore, nella colonna di destra dell'ordine; (6 dic 2026,
-    # profilo-pc) la quinta: la testata del Profilo, colonna di sinistra
-    prova("foto e chat si fermano sotto la barra (76)", [0, 5],
+    # profilo-pc) la quinta: la testata del Profilo, colonna di sinistra;
+    # (6 dic 2026, info-p2p-computer) la sesta: il lato di Info P2P,
+    # cappello e indice fermi mentre a destra si legge un capitolo
+    prova("foto e chat si fermano sotto la barra (76)", [0, 6],
           [corpo.count("sticky;top:16px"), corpo.count("sticky;top:76px")])
 
 
@@ -165214,6 +165216,131 @@ console.log(JSON.stringify(esiti));
               "e scelta foto no; da un campo all'altro resta accesa",
               [True, True, True, True, False, False, False, False, False,
                True, False], r)
+
+
+def prove_info_p2p_computer():
+    """INFO P2P SUL COMPUTER (6 dic 2026, bozza B di Andrea: «un muro di
+    testo messo in disordine»). Nel browser del PC, da 1024 px col
+    mouse, la pagina non e' piu' a colonne di giornale: a sinistra,
+    ferma, il cappello e l'indice dei capitoli; a destra la frase che
+    apre e UN capitolo alla volta, in una carta. Qui le sentinelle: il
+    blocco vive solo col mouse e fuori da Telegram, le colonne di
+    giornale restano a Sicurezza e Privacy, l'indice nasce dai titoli
+    (mai una seconda stesura), e in node il timbro dei capitoli —
+    l'involucro nascosto del contante per posta non fa capitolo, il
+    capitolo si ricorda per titolo. Il giro dal vivo (telefono, Mini
+    App, 900, Sicurezza e Privacy uguali al pixel a develop) sta nel
+    verbale in CANTIERI, «Info P2P sul computer»."""
+    print("\n[info p2p sul computer]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    css = mini[mini.index("<style>"):mini.index("</style>")]
+    testa = "/* ---- INFO P2P SUL COMPUTER (6 dic 2026, bozza B di Andrea) ----"
+    i = css.find(testa)
+    prova("il blocco c'e', una volta, nello schermo largo", (1, True),
+          (css.count(testa),
+           0 <= css.find("/* ==================== LO SCHERMO LARGO (16 ott 2026)") < i))
+    blocco = css[i:css.index("\n  }\n", i)] if i >= 0 else ""
+    prova("...col mouse e da 1024", True,
+          "@media (min-width:1024px) and (hover:hover) and (pointer:fine){" in blocco)
+    nudo = re.sub(r"/\*.*?\*/", "", blocco, flags=re.S)
+    regole = [r.strip() for r in re.findall(r"([^{}]+)\{", nudo) if "@media" not in r]
+    prova("...e ogni regola porta html.fuori-telegram (la Mini App non lo vede)",
+          [], [r for r in regole for s in r.split(",")
+               if s.strip() and "html.fuori-telegram" not in s])
+    prova("...due colonne, la carta assoluta sull'area 2 / 3, i capitoli spenti",
+          (True, True, True),
+          ("grid-template-columns:340px minmax(0,1fr)" in blocco,
+           'content:"";grid-column:2 / 3;grid-row:2 / -1;' in blocco
+           and "position:absolute;inset:0;" in blocco,
+           ".sicu.a-capitoli>[data-pisez]:not(.pi-on){display:none}" in blocco))
+    prova("le colonne di giornale non vestono piu' Info P2P (Sicurezza e Privacy si')",
+          (False, True),
+          ("#view-p2pinfo .sicu{max-width:none;columns:460px" in css,
+           "html.fuori-telegram #view-sicurezza .sicu,html.fuori-telegram #view-privacy .sicu{max-width:none;columns:460px;column-gap:48px}" in css))
+    prova("l'indice fuori dal computer non si vede", True,
+          "\n  .p2pinfo-indice{display:none}\n" in css)
+
+    v = mini[mini.index('<div class="view" id="view-p2pinfo">'):]
+    v = v[:v.index('<p class="sicu-apre">')]
+    prova("markup: il lato tiene cappello e indice, prima della frase che apre",
+          True, v.index('<div class="p2pinfo-lato">') < v.index('<div class="sicu-hero">')
+          < v.index('<div class="p2pinfo-indice" id="p2pInfoIndice"'))
+    prova("...e l'indice e' vuoto: lo scrive il JS dai titoli", True,
+          '<div class="p2pinfo-indice" id="p2pInfoIndice" role="tablist" aria-label="Sezioni"></div>' in v)
+    rend = _fn_js(mini, "function renderP2PInfo(){")
+    prova("renderP2PInfo chiude con l'indice, dopo «Se pubblichi»", True,
+          0 <= rend.find("pubblica.innerHTML") < rend.find("sezioniInfoP2P();"))
+    tab = _fn_js(mini, "function apriInfoTabacchinoP2P(){")
+    prova("il salto al PayCode accende il suo capitolo PRIMA di aprire la pagina",
+          True, 0 <= tab.find("capitoloInfoP2P = tit.textContent.trim();")
+          < tab.find("go('p2pinfo');"))
+
+    import json as _jsIP, shutil as _shIP, subprocess as _spIP, tempfile as _tfIP
+    if not _shIP.which("node"):
+        salta("i capitoli di Info P2P in node", "node non installato")
+        return
+    banco = r"""
+function nodo(tag, cls, testo, figli){
+  const n = {tagName: tag, hidden: false, attr: {}, kids: figli || [], _t: testo || '',
+    classList: {s: new Set((cls || '').split(' ').filter(Boolean)),
+      contains(c){ return this.s.has(c); }, add(c){ this.s.add(c); },
+      toggle(c, on){ on ? this.s.add(c) : this.s.delete(c); }},
+    setAttribute(k, x){ this.attr[k] = String(x); }, getAttribute(k){ return k in this.attr ? this.attr[k] : null; },
+    removeAttribute(k){ delete this.attr[k]; }, appendChild(c){ this.kids.push(c); }};
+  Object.defineProperty(n, 'children', {get(){ return n.kids; }});
+  Object.defineProperty(n, 'firstElementChild', {get(){ return n.kids[0] || null; }});
+  Object.defineProperty(n, 'textContent', {get(){ return n._t; }, set(x){ n._t = x; n.kids = []; }});
+  return n;
+}
+const indice = nodo('DIV', 'p2pinfo-indice');
+const posta = nodo('DIV', '', '', [nodo('H3', '', 'P')]); posta.hidden = true;
+const pubblica = nodo('DIV', '', '', []);
+const F = [nodo('DIV', 'p2pinfo-lato', '', [indice]), nodo('P', 'sicu-apre'),
+  nodo('H3', '', ' A '), nodo('P'), nodo('H3', '', 'B'), nodo('OL'), posta,
+  nodo('H3', '', 'C'), nodo('UL'), pubblica, nodo('H3', '', 'E'), nodo('P'), nodo('DIV', 'sicu-piede')];
+const sicu = nodo('DIV', 'sicu', '', F);
+const document = {querySelector: () => sicu, createElement: t => nodo(t.toUpperCase())};
+const el = id => id === 'p2pInfoIndice' ? indice : null;
+const window = {scrollTo(){ window.su = true; }};
+""" + _riga_js(mini, "let capitoloInfoP2P = ") + _fn_js(mini, "function sezioniInfoP2P(){") \
+        + _fn_js(mini, "function scegliCapitoloInfoP2P(titolo){") + r"""
+const foto = () => ({voci: indice.kids.map(b => b.textContent + (b.getAttribute('aria-selected') === 'true' ? '*' : '')),
+  sez: F.map(f => f.getAttribute('data-pisez')), on: F.map(f => f.classList.contains('pi-on') ? 1 : 0),
+  a: sicu.classList.contains('a-capitoli')});
+const out = {};
+sezioniInfoP2P(); out.primo = foto();
+indice.kids[2].onclick(); out.c = foto(); out.su = !!window.su;
+posta.hidden = false; sezioniInfoP2P(); out.posta = foto();
+pubblica.kids.push(nodo('H3', '', 'D')); sezioniInfoP2P(); out.pubblica = foto();
+capitoloInfoP2P = 'non esiste piu'; sezioniInfoP2P(); out.sparito = foto().voci;
+console.log(JSON.stringify(out));
+"""
+    with _tfIP.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+        f.write(banco)
+        nome = f.name
+    try:
+        r = _spIP.run(["node", nome], capture_output=True, text=True,
+                      encoding="utf-8", timeout=60)
+    finally:
+        os.unlink(nome)
+    if r.returncode != 0:
+        prova("i capitoli in node: il banco gira", "", r.stderr[:400])
+        return
+    o = _jsIP.loads(r.stdout)
+    prova("node: l'indice sono i titoli, il primo acceso", ["A*", "B", "C", "E"], o["primo"]["voci"])
+    prova("...cappello, frase e piede di nessuno; la posta nascosta resta a «B»",
+          [None, None, "0", "0", "1", "1", "1", "2", "2", "2", "3", "3", None],
+          o["primo"]["sez"])
+    prova("...accesi solo i figli del primo, e la pagina e' a capitoli",
+          ([0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], True), (o["primo"]["on"], o["primo"]["a"]))
+    prova("node: il tocco su «C» accende «C» e riporta in cima",
+          (["A", "B", "C*", "E"], [0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0], True),
+          (o["c"]["voci"], o["c"]["on"], o["su"]))
+    prova("node: a posta accesa il capitolo nuovo entra e «C» resta «C» (per titolo)",
+          ["A", "B", "P", "C*", "E"], o["posta"]["voci"])
+    prova("node: «Se pubblichi» scritto diventa un capitolo suo", ["A", "B", "P", "C*", "D", "E"],
+          o["pubblica"]["voci"])
+    prova("node: un titolo sparito riporta al primo", ["A*", "B", "P", "C", "D", "E"], o["sparito"])
 
 
 def prove_telefono_di_traverso():
@@ -240774,7 +240901,7 @@ CATEGORIE = {
     caccia_a_tappo
     timbri_visti effetti_ridotti morfosi_vendi copertura_home
     profilo_sezioni profilo_elegante utenti_home negozi_fuori_dal_ciclo
-    db_contesa_negozi negozi_grandi pc_tema_e_ricerca schermo_largo telefono_di_traverso pieno_girato girato_sempre_telefono tastiera_girata
+    db_contesa_negozi negozi_grandi pc_tema_e_ricerca schermo_largo info_p2p_computer telefono_di_traverso pieno_girato girato_sempre_telefono tastiera_girata
     carrello_salvato bollino_staff anello_ovunque avvisi_mercatino
     x_risonanza indirizzo_lightning grazie_zap foto_obbligatorie foto_varianti foto_in_fila_e_incolla vibrazione
     servizio_senza_corriere gesti_ordine backfill_annullo_venditore
@@ -242493,6 +242620,7 @@ def main():
               prove_p2p_schermi_larghi,
               prove_pc_tema_e_ricerca,
               prove_schermo_largo,
+              prove_info_p2p_computer,
               prove_telefono_di_traverso,
               prove_pieno_girato,
               prove_girato_sempre_telefono,

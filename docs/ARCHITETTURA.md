@@ -3270,7 +3270,12 @@
   (il velo sparisce solo se e' l'unico foglio aperto); l'ordine e lo
   scambio a due colonne, la terza alla chat quando la chat c'e'
   (`:has(>.chatsc)`); il pagamento con il QR a sinistra; la cassa e le
-  pagine da leggere a colonne di giornale.
+  pagine da leggere a colonne di giornale. INFO P2P NO (6 dic 2026,
+  bozza B di Andrea): da 1024 col mouse indice a sinistra e un
+  capitolo alla volta a destra; i capitoli li timbra `sezioniInfoP2P`
+  sui figli piatti della `.sicu` (`data-pisez`, `.pi-on`), ed e' l'unico
+  pezzo di JavaScript di questo blocco (CANTIERI, «Info P2P sul
+  computer»).
   IL TRUCCO DELLA RIGA CHE SI ALLARGA: dove una colonna di destra deve
   stare accanto a tanti pezzi di sinistra senza un contenitore suo, la
   griglia ha `repeat(N,auto) 1fr` e il pezzo di destra occupa tutte le
