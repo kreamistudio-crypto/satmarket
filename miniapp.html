@@ -41155,7 +41155,13 @@ function annunciPacco(){
    (`cassaDati.annunci`), e il tocco sulla card che aggiunge un pezzo
    invece di aprire la scheda (al banco si batte, non si sfoglia). */
 function cellaPacco(x, cassa){
-  if (cassa) return cellaCassa(x);
+  /* SOLO `true` APRE LA CASSA (6 dic 2026): renderPacco passava la
+     funzione nuda a .map(), che le da' l'INDICE come secondo
+     argomento — dalla seconda cella in poi il carrello diventava la
+     cassa in negozio, senza cassaDati: «manca il cambio» e «Aggiungi»
+     spento su tutto tranne il primo pezzo. Il confronto stretto tiene
+     la cella al riparo anche se la funzione nuda tornasse in un map. */
+  if (cassa === true) return cellaCassa(x);
   const qta = setScelte.get(x.id) || 0;
   /* col carrello pieno le righe NUOVE si spengono col perche' scritto:
      meglio del tocco che risponde con un toast (il campo non mente) */
@@ -41229,7 +41235,7 @@ function renderPacco(){
     ? '<div class="eur-hint" style="grid-column:1/-1">💾 Gli articoli digitali si comprano singolarmente, dalla loro scheda.</div>'
     : '';
   el('paccoGrid').innerHTML =
-    (inGriglia.map(cellaPacco).join('') + rigaDigitali)
+    (inGriglia.map(x => cellaPacco(x)).join('') + rigaDigitali)
     || '<div class="eur-hint" style="grid-column:1/-1">Questo venditore non ha oggetti attivi.</div>';
   armaViste();
   /* il sottotitolo dice il MODELLO, in una riga corta: un venditore

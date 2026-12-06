@@ -98891,3 +98891,34 @@ PROVATO: `prove_conoscenza_tappo` e `prove_leve_nel_libro` 22/0 nel
 worktree; controprova: col conoscenza.md vecchio la prima è rossa.
 Suite intera non girata (regola del 27 nov). Tappo legge conoscenza.md da
 main: la riga arriva con la prossima promozione.
+
+## Il carrello del negozio: «Aggiungi» spento dal secondo articolo (6 dic 2026, cantiere carrello-indice)
+
+Andrea in produzione (6 dic, 18:11), carrello del negozio «Un tempo per
+te» (WooCommerce): sotto ogni articolo tranne il primo «manca il cambio:
+scrivi l'importo a mano» e «Aggiungi» grigio, anche se la card mostrava
+euro e sats. Letto su main (8c70854). CAUSA: `renderPacco` passava la
+funzione nuda a `.map()` — `inGriglia.map(cellaPacco)` — e dal 16 nov
+(5132440f, «Cassa in negozio: la stessa griglia e la stessa barra del
+carrello») `cellaPacco(x, cassa)` ha un secondo argomento: `.map()` gli
+dava l'INDICE, e dall'indice 1 in poi `if (cassa)` mandava la cella a
+`cellaCassa`, che cerca prezzi e stock in `cassaDati` (null fuori dalla
+cassa al banco) e spegne tutto col suo motivo. Salvo solo l'indice 0,
+cioè il pezzo di provenienza (ordinato in testa). Rotto il carrello di
+TUTTI i venditori da 20 giorni, non solo dei negozi collegati; anche il
+tocco sulla card non apriva più la scheda. L'estrazione su tutti gli
+articoli (5 dic) non c'entra. CURA: la chiamata diventa
+`inGriglia.map(x => cellaPacco(x))`, e `cellaPacco` apre la cassa solo
+con `cassa === true` (l'unico chiamante della cassa, `disegnaArticoliCassa`,
+passa già `true`): due cinture, una per lato. Visti e NON errori: la
+riga «🎀 Premio in omaggio: … · 0 sats» è il premio fedeltà del negozio
+(`rigaPremioOmaggio`); il totale «≈ 5,69 €» per un pezzo da 13.200 sats
+è giusto, la card arrotonda all'euro (`eur()`, `toFixed(0)`) e la barra
+ha i centesimi. Nessun testo nuovo, niente da cambiare nel libro di
+Tappo (torna com'era). PROVATO: in `prove_app_negozio` tre prove nuove
+— nessun `.map(cellaPacco)` nudo in miniapp, il confronto stretto, e il
+banco node con le vere `renderPacco`/`cellaPacco`/`cellaCassa` (4 celle,
+un pezzo dentro: 0 «manca il cambio», 0 spenti, 3 «Aggiungi», 4 card che
+aprono la scheda). Controprova: col codice di main il banco dice 3
+«manca il cambio», 3 spenti, 0 «Aggiungi», 1 card che apre — le schermate
+di Andrea; tolta una sola delle due cure, la sua prova è rossa.

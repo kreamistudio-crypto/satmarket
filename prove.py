@@ -213513,6 +213513,47 @@ def prove_app_negozio():
           and "con-cassa" in bc and "body.con-cassa #barraPacco{display:flex}" in mini)
     prova("...go() non la tocca: la sua classe non e' con-pacco", 0,
           pezzo_js(mini, "function go(view){", "\n}\n").count("con-cassa"))
+    # (6 dic 2026, cantiere carrello-indice) IL CARRELLO NON E' LA CASSA:
+    # renderPacco passava cellaPacco nuda a .map(), che le dava l'INDICE
+    # come `cassa` — dalla seconda cella in poi «manca il cambio» e
+    # «Aggiungi» spento (Andrea in produzione, negozio «Un tempo per te»).
+    rp = pezzo_js(mini, "function renderPacco(){", "\n}\n")
+    prova("il carrello non passa cellaPacco nuda a .map() (l'indice diventerebbe «cassa»)", 0,
+          len(re.findall(r"\.map\(\s*cellaPacco\s*\)", mini)))
+    prova("...e cellaPacco apre la cassa solo con `true`", True,
+          "  if (cassa === true) return cellaCassa(x);" in pezzo_js(mini, "function cellaPacco(x, cassa){", "\n}\n"))
+    if not _sh.which("node"):
+        salta("il carrello in node: ogni cella col suo «Aggiungi»", "node assente")
+    else:
+        bancoc = "".join(pezzo_js(mini, f, "\n}\n") + "\n}\n" for f in (
+            "function cellaPacco(x, cassa){", "function cellaCassa(x){", "function renderPacco(){")) + r"""
+const N = {paccoGrid:{innerHTML:''}, paccoSub:{textContent:''}, paccoPremio:{innerHTML:''}};
+const el = id => N[id] || null;
+let paccoDati = {sellerId: 7, origineId: 1}, cassaDati = null, cassaCarrello = {};
+const setScelte = new Map([[1, 1]]); const MAX_PACCO = 20;
+const annunciPacco = () => [1,2,3,4].map(id => ({id, sellerId: 7, consegna: 'spedizione', quantita: 5}));
+const motivoEsclusione = () => '', offertaAccettataPer = () => null;
+const stepperMini = () => '<span class="stepper"></span>';
+const cardHTML = x => `<a onclick="apriCard(event,${x.id})">card ${x.id}</a>`;
+const esc = s => String(s), fmt = n => String(n);
+const armaViste = () => {}, rigaPremioOmaggio = () => '', renderNoteCarrello = () => {}, aggiornaBarraPacco = () => {};
+renderPacco();
+const celle = N.paccoGrid.innerHTML.split('<div class="pacco-cella"').slice(1);
+console.log(JSON.stringify({
+  n: celle.length,
+  manca: celle.filter(c => c.includes('manca il cambio')).length,
+  spenti: celle.filter(c => c.includes(' disabled')).length,
+  aggiungi: celle.filter(c => c.includes('onclick="aggiungiAlPacco(')).length,
+  apre: celle.filter(c => c.includes('apriCard(event,')).length}));
+"""
+        rc = _sp.run(["node", "-e", bancoc], capture_output=True, text=True, timeout=60)
+        try:
+            esito = _json.loads(rc.stdout.strip().splitlines()[-1])
+        except Exception:
+            esito = {"errore": (rc.stderr or rc.stdout)[-400:]}
+        prova("il carrello in node: 4 celle, nessuna «manca il cambio», nessun bottone spento, "
+              "tre «Aggiungi» (la quarta e' il pezzo gia' dentro) e ogni card apre la scheda",
+              {"n": 4, "manca": 0, "spenti": 0, "aggiungi": 3, "apre": 4}, esito)
 
     node = _sh.which("node")
     if not node:
