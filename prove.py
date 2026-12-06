@@ -164967,8 +164967,9 @@ def prove_schermo_largo():
     prova("il pannello del libro parte sotto la barra (top 60)", True,
           "left:auto;right:0;top:60px;bottom:0;width:var(--pannello);" in corpo)
     # (19 ott 2026, chat-mercatino-2) la quarta: la chat delle parti per il
-    # moderatore, nella colonna di destra dell'ordine
-    prova("foto e chat si fermano sotto la barra (76)", [0, 4],
+    # moderatore, nella colonna di destra dell'ordine; (6 dic 2026,
+    # profilo-pc) la quinta: la testata del Profilo, colonna di sinistra
+    prova("foto e chat si fermano sotto la barra (76)", [0, 5],
           [corpo.count("sticky;top:16px"), corpo.count("sticky;top:76px")])
 
 

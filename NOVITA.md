@@ -1456,3 +1456,9 @@ frase: Nella scheda «Ordini» i due tasti «📦 Ordini» e «💬 Messaggi» o
 dove: la scheda «Ordini» della barra in basso.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-06 · profilo-pc
+frase: Sul computer il Profilo è in ordine: a sinistra la tua scheda e i giorni di fila, a destra i cassetti uno sotto l'altro, come sul telefono. Aprendone uno si allunga solo lui, e Tutorial ed Esci stanno in fondo.
+dove: il sito nel browser del computer → Profilo.
+leva: nessuna
+pubblico: sì

@@ -53,6 +53,8 @@ Nome e foto: di serie vengono dal tuo profilo Telegram o Nostr. La foto la scegl
 <!-- pezzo libro-005 | libro -->
 ## Libro · Entrare e il profilo (3/8)
 
+Il Profilo sul computer (il sito aperto nel browser, col mouse), dal 6 dicembre 2026: sta su due colonne al centro dello schermo. A sinistra la tua scheda (nome, livello, recensioni), i giorni di fila, «Classifica Streak» e il Podio, che restano fermi mentre scorri; a destra i cassetti uno sotto l'altro, come sul telefono, con «Tutorial» ed «Esci» in fondo. Aprendo un cassetto si allunga solo lui. Prima i cassetti stavano in una griglia a quattro colonne di altezze diverse. Sul telefono, nella Mini App e sui tablet non cambia niente.
+
 Nel Profilo si impostano le cose che servono a vendere e a scambiare: soprattutto l'indirizzo Lightning per incassare (voce «Lightning address»), il wallet collegato con NWC (facoltativo) e gli avvisi. Chi usa anche i bitcoin on-chain trova altre due voci: «📥 Come ricevi» e «₿ On-chain» (vedi «Bitcoin on-chain»).
 
 La serie dei giorni (se nelle REGOLAZIONI del pannello «Serie dei giorni» è accesa): nel Profilo, sotto le stelle, c'è una fiamma con scritto quanti giorni di fila hai aperto Barattolo e il tuo record, per esempio «5 giorni di fila · record 12»; subito sotto ci sono gli ultimi sette giorni, accesi quelli della serie. Conta aprire Barattolo da dentro il tuo account, almeno una volta al giorno, da Telegram, dal sito o dall'app: contano i giorni, non quante volte. Il giorno è quello italiano, da mezzanotte a mezzanotte. Se salti un giorno la serie riparte da 1 e il record resta. È solo un contatore: non dà XP, livelli, sconti né premi, e sul tuo negozio e sul profilo che vedono gli altri non compare. Sotto i sette giorni c'è il bottone «Classifica Streak» con la fiamma (fino al 17 nov sera si chiamava «Classifica dei giorni di fila»): mostra chi ha la fila più lunga ancora accesa (nome, foto e giorni), la vede solo chi è entrato in Barattolo, ci si entra dal secondo giorno di fila e a pari giorni la posizione è la stessa (per questo all'inizio, quando tutti hanno gli stessi giorni, sono tutti 1°; le posizioni si separano quando le serie diventano diverse); accanto a ognuno c'è sempre il numero della posizione, e la medaglia 🥇🥈🥉 solo ai primi tre posti se quel posto è diviso al più da tre persone; escono le prime 50 righe, e chi sta più giù vede la sua posizione a parte. Chi non vuole comparire accende «🏆 Non mostrarmi in classifica» nel Profilo (dove c'è il livello): esce da questa classifica e da quella del mercatino, e la sua serie continua a vederla lui. Al primo accesso del giorno, dal secondo giorno di fila, compare per un attimo un saluto con il numero. La prima volta del giorno che apri il Profilo, il cerchio di oggi si accende piano come una brace e il numero dei giorni sale da ieri a oggi (per esempio da 4 a 5): succede una volta al giorno, ed è solo un'animazione. Il bot non manda promemoria per non farla scadere.
@@ -3782,5 +3784,13 @@ pubblico: no
 
 frase: Nella scheda «Ordini» i due tasti «📦 Ordini» e «💬 Messaggi» ora sono schede fisse in alto: restano visibili mentre scorri, quella dove sei è arancione, e toccando l'altra cambia solo la parte sotto. Dalle chat torni agli ordini con un tocco, senza cercare l'uscita.
 dove: la scheda «Ordini» della barra in basso.
+leva: nessuna
+pubblico: sì
+
+<!-- pezzo novita-237 | novita -->
+## Novità · 2026-12-06 · profilo-pc
+
+frase: Sul computer il Profilo è in ordine: a sinistra la tua scheda e i giorni di fila, a destra i cassetti uno sotto l'altro, come sul telefono. Aprendone uno si allunga solo lui, e Tutorial ed Esci stanno in fondo.
+dove: il sito nel browser del computer → Profilo.
 leva: nessuna
 pubblico: sì

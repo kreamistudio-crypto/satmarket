@@ -16063,8 +16063,10 @@
        contenuto si dispone piu' sotto, soglia per soglia */
     html.fuori-telegram #view-dettaglio,
     html.fuori-telegram #view-vendi,html.fuori-telegram #view-affari,
-    html.fuori-telegram #view-ordine,html.fuori-telegram #view-profilo,
+    html.fuori-telegram #view-ordine,
     html.fuori-telegram #negozioHeader{max-width:none}
+    /* (il Profilo NO: resta nella colonna da 680 fino a 1024, poi va in
+       due colonne — «IL PROFILO IN DUE COLONNE», qui sotto) */
   }
   @media (min-width:1024px) and (hover:hover) and (pointer:fine){
     html.fuori-telegram{--colonne:4;--gap-griglia:16px}
@@ -16193,11 +16195,11 @@
     html.fuori-telegram .sicu-hero,html.fuori-telegram .sicu-apre,
     html.fuori-telegram #view-p2pinfo .foglio-testa{column-span:all}
 
-    /* VENDI, PROFILO, ORDINI: le sezioni diventano carte in griglia */
-    html.fuori-telegram #view-vendi .form,html.fuori-telegram #view-profilo .form{display:grid;
+    /* VENDI, ORDINI: le sezioni diventano carte in griglia (il Profilo
+       non piu': ha le sue due colonne, «IL PROFILO IN DUE COLONNE») */
+    html.fuori-telegram #view-vendi .form{display:grid;
       grid-template-columns:repeat(auto-fill,minmax(440px,1fr));column-gap:24px;align-items:start}
-    html.fuori-telegram #view-vendi .form>:not(.field),
-    html.fuori-telegram #view-profilo .form>:not(.grp){grid-column:1 / -1}
+    html.fuori-telegram #view-vendi .form>:not(.field){grid-column:1 / -1}
     /* il bottone che pubblica non diventa una striscia lunga uno schermo */
     html.fuori-telegram #vendiPiede{max-width:560px;margin-left:auto;margin-right:auto}
     /* LE FOTO IN FILA SUL COMPUTER (24 nov 2026, chiesto da Zzap con lo
@@ -16265,6 +16267,38 @@
     html.fuori-telegram #orderContent>.detail-body.con-chatsc>.vault{grid-column:1;grid-row:auto}
     html.fuori-telegram #orderContent>.detail-body>.chatsc-mod{grid-column:2;grid-row:1 / -1;
       position:sticky;top:76px}
+  }
+
+  /* ============ IL PROFILO IN DUE COLONNE (6 dic 2026, cantiere profilo-pc) ============
+     Andrea, dal browser del PC: «fa veramente pietà, non si capisce
+     niente... i tasti sono tutti disordinati». Da 1280 i cassetti
+     andavano in una griglia da 440 (4 colonne a 1920): righe di altezze
+     diverse (il razzo «Promuovi» allungava solo «Annunci»), un cassetto
+     aperto spingeva giu' la sua riga intera, la scheda utente e la
+     striscia dei giorni stirate su tutto lo schermo, Tutorial ed Esci
+     larghi mezzo schermo l'uno. Scelta B di Andrea sulle bozze
+     (/mnt/project-files/profilo-pc/): a SINISTRA, larga 380, la testata
+     (scheda, giorni di fila, Classifica, Podio, il primo wallet), che
+     resta ferma mentre si scorre; a DESTRA i cassetti UNO SOTTO L'ALTRO,
+     come sul telefono, con Tutorial ed Esci in fondo. Aperto un cassetto
+     si allunga solo lui. Il tutto in 1180 al centro.
+     IL TRUCCO DELLA RIGA CHE SI ALLARGA (quello del pagamento, qui
+     sopra): la testata occupa TUTTE le righe e l'ultima e' `1fr`, quindi
+     quel che lei ha in piu' finisce in fondo, mai fra due cassetti.
+     Venti righe: i cassetti oggi sono al piu' dieci, piu' il piede.
+     SOLO IMPAGINAZIONE: niente markup, testi o JavaScript toccati; il
+     telefono, la Mini App e il telefono girato non lo vedono (chiede il
+     mouse e il sito fuori da Telegram). */
+  @media (min-width:1024px) and (hover:hover) and (pointer:fine){
+    html.fuori-telegram #view-profilo{max-width:1180px;margin:0 auto}
+    html.fuori-telegram #view-profilo .form{display:grid;
+      grid-template-columns:380px minmax(0,1fr);column-gap:28px;
+      grid-template-rows:auto auto repeat(20,auto) 1fr;align-items:start}
+    html.fuori-telegram #view-profilo .form>*{grid-column:1 / -1}
+    html.fuori-telegram #view-profilo .form>#profiloTestata{grid-column:1;grid-row:3 / -1;
+      position:sticky;top:76px}
+    html.fuori-telegram #view-profilo .form>.grp,
+    html.fuori-telegram #view-profilo .form>.profilo-piede{grid-column:2}
   }
 
   /* ---- da 1600: tre pannelli ---- */
