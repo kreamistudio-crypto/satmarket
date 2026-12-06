@@ -227716,10 +227716,26 @@ for (const sats of [12000, 50000, 100000, 333333, 1000000])
                  euro: o ? o.euro : -1, nudo: nudo ? nudo.euro : -1,
                  prezzo: sats * perSat});
     }
-console.log(JSON.stringify(casi));
+/* (6 dic 2026) SOLO IL MINIMO: la prova E di Andrea, oggetto da 10 €,
+   premio 0, commissione 3%, Sbaratto gratis 5% — e un sat di sconto in
+   meno deve far salire la cifra (la ricetta di `viaEuroScelta`) */
+const euroDi = (c, f, ps, q) => Math.ceil((Math.ceil(c / (1 - f / 2)) + 1) * ps * (1 + VIA_EURO_MARGINE) / q);
+const provaE = viaEuroScelta([O('a', 0)], 23530, 0.000425, 0.03, null, [], 'EUR', null, null,
+                             {pct: 5, agio: 1.5, premioMax: PREMIO_MAX});
+const minimi = casi.filter(c => c.sconto > 0).map(c =>
+  euroDi(c.sats - c.sconto + 1, fee, perSat, 1 - c.prem / 100) > c.euro);
+console.log(JSON.stringify({casi, provaE, minimi}));
 """)
     prog = prog.replace("@@PREMIO_MAX@@", str(amb["SBARATTO_SCONTO_PREMIO_MAX"]))
-    casi = _node_banco(prog)
+    # lo sconto PIENO di prima (6 dic 2026: il blocco «SOLO IL MINIMO» tolto)
+    blocco_minimo = ("      if (scontoSats > 0) {\n"
+                     "        const euroDi = c => Math.ceil(lordoDi(c) * perSat * (1 + VIA_EURO_MARGINE) / quota);")
+    prog_pieno = (prog.replace(blocco_minimo, "      if (false) {\n        const euroDi = c => 0;")
+                  if blocco_minimo in prog else None)
+    tutto = _node_banco(prog)
+    tutto_pieno = _node_banco(prog_pieno) if prog_pieno else None
+    casi = tutto["casi"] if tutto else None
+    casi_pieni = tutto_pieno["casi"] if tutto_pieno else None
     # (cure della promozione) le controprove del telefono: senza il tetto del
     # premio chiede piu' di quanto il server ammette; senza il numero da
     # /api/me (premioMax 0) chiede meno, mai di piu'
@@ -227728,7 +227744,9 @@ console.log(JSON.stringify(casi));
     casi_rotti = (_node_banco(prog.replace(riga_tetto, "const tetto = Math.max(0, "
                                            "Number(o.premium) || 0) / 100 + fee / 2 + agio / 100;"))
                   if riga_tetto in prog else None)
+    casi_rotti = casi_rotti["casi"] if casi_rotti else None
     casi_vecchi = _node_banco(prog.replace("premioMax: PREMIO_MAX", "premioMax: undefined"))
+    casi_vecchi = casi_vecchi["casi"] if casi_vecchi else None
     if casi is None:
         salta("il telefono contro il conto del server", "node non installato")
     else:
@@ -227737,10 +227755,24 @@ console.log(JSON.stringify(casi));
                                                      c["prem"], 0.006)]
         prova("lo sconto chiesto dal telefono non supera MAI quello che il server "
               "ammette (stesso premio, stessa commissione)", [], oltre[:3])
-        pieni = [c for c in casi if c["alTetto"]
-                 and c["sconto"] != sm(c["sats"], c["sats"], c["pct"], c["prem"], 0.006)]
-        prova("...e quando si ferma al tetto chiede proprio il massimo del server",
-              [], pieni[:3])
+        # (6 dic 2026) SOLO IL MINIMO: la stessa cifra dello sconto pieno di
+        # prima, con meno sconto o uguale, e un sat in meno farebbe salire
+        # la cifra; nella prova E il 2% e non il 3%
+        diversi = [(c, p) for c, p in zip(casi, casi_pieni or [])
+                   if c["euro"] != p["euro"] or c["sconto"] > p["sconto"]]
+        prova("solo il minimo: la cifra e' quella dello sconto pieno, e lo sconto "
+              "non e' mai piu' grande", [True, []],
+              [bool(casi_pieni) and len(casi_pieni) == len(casi), diversi[:3]])
+        prova("...e un sat di sconto in meno farebbe salire la cifra (in tutti i "
+              "casi con sconto)", [True, True],
+              [bool(tutto["minimi"]), all(tutto["minimi"])])
+        pe = tutto["provaE"] or {}
+        prova("...la prova E (10 €, premio 0, commissione 3%, 5% offerto): chi "
+              "compra manda 10 € e chi vende paga il 2%, non il 3%",
+              [10, True], [pe.get("euro"), 0.015 < (pe.get("scontoSats") or 0) / 23530 < 0.025])
+        prova("controprova: lo sconto pieno di prima, in quei casi, toglie di piu' "
+              "a chi vende", True, bool(casi_pieni) and any(
+                  p["sconto"] > c["sconto"] for c, p in zip(casi, casi_pieni)))
         prova("controprova: il telefono senza il tetto del premio chiede piu' del server "
               "(i premi sopra il 5%)", True, bool(casi_rotti) and any(
                   c["sconto"] > sm(c["sats"], c["sats"], c["pct"], c["prem"], 0.006)

@@ -92376,6 +92376,24 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
       scontoSats = Math.max(0, Math.floor(sats * fraz));
       chiesti = sats - scontoSats;
       alTetto = scontoSats > 0 && fraz >= pct / 100;
+      /* SOLO IL MINIMO (6 dic 2026, Andrea sulla card dopo la prova E):
+         la cifra in euro e' un intero arrotondato all'insu', e lo sconto
+         pieno spesso ne regala un pezzo a nessuno (oggetto da 10 €: il 3%
+         tolto a chi vende, quando il 2% portava gia' a 10 €). Si tiene la
+         stessa cifra e si toglie a chi vende solo quanto serve: il
+         `chiesti` piu' grande che resta su quell'euro intero */
+      if (scontoSats > 0) {
+        const euroDi = c => Math.ceil(lordoDi(c) * perSat * (1 + VIA_EURO_MARGINE) / quota);
+        const fine = euroDi(chiesti);
+        let giu = chiesti, su = sats;
+        if (euroDi(su) <= fine) giu = su;
+        else while (su - giu > 1) {
+          const mezzo = Math.floor((giu + su) / 2);
+          if (euroDi(mezzo) <= fine) giu = mezzo; else su = mezzo;
+        }
+        chiesti = giu;
+        scontoSats = sats - giu;
+      }
     }
     const euro = Math.ceil(lordoDi(chiesti) * perSat * (1 + VIA_EURO_MARGINE) / quota);
     /* «il cambio te lo offre» si dice solo se chi compra manda il prezzo,
