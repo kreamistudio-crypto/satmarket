@@ -98985,3 +98985,83 @@ Visto anche: il wallet NWC vale solo sul dispositivo dove è collegato
 Prove con controprova: `prove_blocco_automatico` (rossa col vecchio
 `prima !==` e senza la riga dopo l'adozione), `prove_p2p_silenzi`.
 NON provato dal vivo.
+
+## La pagina a passi ovunque: ordini del mercatino, scambi P2P, Ordini e I miei scambi (6 dic 2026, cantiere passi-ovunque)
+
+Dopo la prova di $₿aratto riuscita (6 dic), Andrea: «questa interfaccia
+dei passi mi piace molto, mettiamola dappertutto, negli ordini P2P e nel
+mercatino», e «anche nel riepilogo dei miei ordini». Il 4 dic aveva detto
+«se funziona lo facciamo anche per i normali». Bozze a 360 px (la
+larghezza del suo telefono in Telegram) approvate il 6 dic, con tre
+ritocchi suoi: il tasto della conferma su UNA riga («✅ Ricevuto, libera i
+sats», non più «Ho ricevuto l'oggetto — libera i sats»); nel dettaglio P2P
+niente riga dell'oggetto (immagine e «Compri X sats»: card «Niente, solo
+i passi»); la barra anche in «I miei scambi» (mia proposta).
+
+COSA. La veste è quella di `paginaEuroHTML` (classi `.pe-*`), riusata:
+- MERCATINO (`openOrder`): per chi compra e chi vende, fuori dalla
+  pagina di chi paga in euro. In cima numero e riga dell'oggetto
+  (`testaPassiOrdineHTML`), i tre passi della strada normale detti a chi
+  legge (`passiOrdineSemplici`: Paghi / X ti spedisce / Ricevi e
+  confermi; X paga / Spedisci il pacco / X riceve e conferma), poi i
+  riquadri di sempre che devono stare davanti (codice di ritiro, «📦
+  Spedisci a», il punto), poi il riquadro del passo di adesso
+  (`riquadroOrdineSemplice`: vivo = tocca a te, ok = verde). Dispute,
+  resi, rimborsi e annullati tengono i loro passi di sempre, nella veste
+  nuova, e come riquadro la testata di sempre. Il moderatore tiene la
+  pagina di prima (vault-head e recinto), che resta nel codice.
+- I GESTI DENTRO IL RIQUADRO senza riscrivere i pannelli: nel template
+  ogni gesto resta al suo posto fra due segni `<!--riq:nome-->`, e
+  `traslocaNelRiquadro` (pura, sulle stringhe) li sposta al segnaposto del
+  riquadro nell'ordine voluto. Senza segnaposto (moderatore, euro) la
+  pagina resta com'era. Nel mercatino traslocano la spedizione del
+  venditore (tutto il pannello, coi suoi avvisi: Packlink, copertura del
+  corriere, busta diretta; perde solo scatola e h4 col CSS
+  `.pe-card .payout`), la conferma, la disputa e il voto.
+- P2P (`renderOrdineP2P`): quattro passi detti a chi legge
+  (`passiScambioSempliciP2P`, sulle tacche di sempre di `passoScambioP2P`)
+  e il riquadro con lo stato di sempre (`statoTestoP2P`) come titolo;
+  nei due momenti del gesto il titolo dice cosa fare
+  (`riquadroScambioP2P`: «Manda 50,00 € a questi dati», «Sono arrivati
+  50,00 €?»), solo in euro e franchi. Traslocano nel riquadro il recapito
+  (in euro coi dati a righe e «Copia» di `viaEuroDatiOrdine`, PRIMA del
+  tasto come nella bozza A), il tempo del gesto, il tasto, il tasto spento
+  di chi aspetta il recapito e il rilascio in disputa. Con contanti,
+  PayCode e posta il gesto NON trasloca (`p2pGestoFuori`): le loro regole
+  si leggono prima del tasto (decisione del 30 set, `riquadroContantiP2P`).
+  Lo stepper di prima (`passi`) resta: lo usa il moderatore.
+- ON-CHAIN P2P: solo la veste (passi coi numeri e riquadro), con i passi e
+  le parole di sempre di `passiOnchainP2P`; i gesti restano sotto.
+- LISTE: card di «Ordini» con barra di tre tacche e la frase del passo di
+  adesso, «👉 tocca a te» quando la mossa è tua (`passiCardOrdine`; non
+  per chi ha pagato in euro, che i sats non li vede); card di «I miei
+  scambi» con la barra di quattro tacche sopra la riga dello stato
+  (`barraScambioCardP2P`). Barra unica: `barraPassiHTML`.
+
+SCARTATO: riscrivere i pannelli dentro il riquadro (diff enorme, e
+ognuno porta decisioni scritte); il DOM che sposta i nodi dopo il disegno
+(non provabile in node, e la chat dell'ordine ha il suo ridisegno).
+
+PROVATO: a schermo in Chromium a 360 px, tema scuro, font Baloo vero, con
+ordini e scambi finti (mercatino creato/locked/shipped/released/dispute/
+ritiro, chi compra e chi vende; P2P fattura/paga/attesa/libera/concluso/
+annullato/pubblicato/disputa; le due liste). Prove nuove in
+`prove_pagina_a_passi_ovunque` (i giudici puri girati in node: i tre passi,
+il riquadro, «l'8 dic», la barra, il trasloco, i passi e il riquadro dello
+scambio, i nomi escapati), con controprove rosse (elisione tolta, ritiro a
+mano come pacco, ordine del trasloco girato, chi vende fatto troppo presto,
+USDT con le parole dell'euro, nome non escapato). Aggiornate le sentinelle
+che leggevano lo stepper e la testata di prima (Paga ora, motore, card,
+on-chain, schede, mancia, Sbaratto, annullati, orari).
+
+LEZIONI: 1) i passi sono HTML (portano i Copia del tracciamento): il NOME
+dell'altra parte va escapato lì dentro, una volta sola. 2) «ad» davanti al
+ripiego «il venditore» faceva «ad il venditore»: senza nome si dice «al
+venditore» / «a chi compra». 3) I pezzi nuovi dentro il motore dello
+scambio (fra `MOSTRO_ORDINI_CHIAVE` e «fine del motore») girano nei banchi
+del motore: quel che sta fuori (`VIA_EURO_NOMI`, `quandoDettoEuro`,
+`viaEuroDatiOrdine`, `barraPassiHTML`) si chiede con `typeof`, e il
+trasloco del P2P sta dentro il motore.
+
+NON PROVATO DAL VIVO: tutto, su ordini veri; l'on-chain P2P solo nella
+forma.

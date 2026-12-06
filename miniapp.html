@@ -14140,6 +14140,24 @@
   .pe-dati .p2p-recapito-copia{background:none;padding:4px 0 4px 4px;font-size:0;min-width:0}
   .pe-dati .p2p-recapito-copia::after{content:'Copia';font-family:'Baloo 2',sans-serif;font-weight:800;font-size:12.5px;color:var(--sats-su-carta)}
   .pe-dati .p2p-recapito-copia.fatto::after{content:'✓';color:var(--trust-text)}
+  /* LA PAGINA A PASSI DEGLI ORDINI DI SEMPRE (6 dic 2026, passi-ovunque):
+     i pannelli che traslocano nel riquadro (la spedizione, il voto)
+     perdono la loro scatola e il loro titolo, che e' gia' l'h3 del
+     riquadro; i passi e il riquadro stanno nel corpo della pagina */
+  .pe-card .payout{background:none;border:0;border-radius:0;padding:0;margin:6px 0 0;box-shadow:none}
+  .pe-card .payout>h4{display:none}
+  .pe-card>.btn.allarme{margin-bottom:0}
+  .pr-barra{display:flex;gap:5px;margin:7px 0 5px}
+  .pr-barra i{flex:1;height:5px;border-radius:3px;background:var(--line)}
+  .pr-barra i.f{background:var(--trust)}
+  .pr-barra i.o{background:var(--sats)}
+  .pr-frase{font-size:12.5px;font-weight:700;color:var(--ink-soft);line-height:1.35}
+  .pr-frase .p2p-tocca{margin:0 4px 0 0}
+  .pe-passi .stop .n{background:var(--line);color:var(--muted)}
+  .pe-passi .stop b{color:var(--muted)}
+  .pe-card .p2p-recapito{margin:10px 0}
+  .pe-card>.hint{margin-top:8px}
+  #orderContent .pe-passi{margin-top:6px}
   html[data-tema="scuro"] .pe-dati .p2p-recapito-copia::after{color:var(--sats)}
   /* il tasto dell'avviso dello swap automatico (6 nov 2026): il riquadro
      dell'incasso si accende due secondi, come la chat dal suo tasto */
@@ -46822,6 +46840,33 @@ async function nascondiOrdine(id, valore, ev){
     if (d.nascosto) toast('Nascosto — lo ritrovi da «mostrali»');
   } catch(e) { toast('Connessione assente, riprova'); }
 }
+/* LA BARRA DEI PASSI NELLE CARD (6 dic 2026, cantiere passi-ovunque,
+   Andrea: «anche nel riepilogo dei miei ordini sarebbe figo vederla»):
+   una tacca per passo, verde se fatto, arancio quello di adesso, grigia
+   dopo; sullo scambio chiuso a meta' le tacche dopo restano spente.
+   PURA. */
+function barraPassiHTML(n, prog, fermo){
+  let h = '<div class="pr-barra" aria-hidden="true">';
+  for (let i = 0; i < n; i++)
+    h += '<i class="' + (fermo >= 0 ? (i < fermo ? 'f' : '') : i < prog ? 'f' : i === prog ? 'o' : '') + '"></i>';
+  return h + '</div>';
+}
+/* PURA: la barra e la frase del passo di adesso sotto il verbo della card
+   dell'ordine; '' fuori dalla strada normale (dispute, resi, annullati) e
+   per chi ha pagato in euro, che i sats non li vede mai */
+function passiCardOrdine(o){
+  if (o.role !== 'buyer' && o.role !== 'seller') return '';
+  if (o.role === 'buyer' && typeof viaEuroScambioDellOrdine === 'function'
+      && (viaEuroScambioDellOrdine(o.id) || viaEuroPagatoOrdine(o.id))) return '';
+  const v = passiOrdineSemplici(o, o.state, null);
+  if (!v) return '';
+  const rq = riquadroOrdineSemplice(o, o.state, {b:'', d:''});
+  const tocca = (o.role === 'buyer' && o.state === 'creato') || (rq && rq.cls === 'vivo');
+  const ora = v.progress < v.steps.length ? v.steps[v.progress] : null;
+  return barraPassiHTML(v.steps.length, v.progress, -1)
+    + (ora ? '<div class="pr-frase">' + (tocca ? '<span class="p2p-tocca">👉 tocca a te</span> ' : '')
+      + ora.t + '</div>' : '');
+}
 function renderOrders(){
   /* Il filtro vive QUI e mai in loadOrders: `orders` resta INTERO,
      o si romperebbero openOrder dal deep link, il ritorno
@@ -46919,6 +46964,7 @@ function renderOrders(){
         <div class="order-main">
           <b class="ord-titolo">${esc(o.listing.title)}</b>
           <div class="ord-verbo">${verboOrdine(o)}</div>
+          ${passiCardOrdine(o)}
           ${/* LA CHAT DELL'ORDINE (16 ott 2026): il segno «Nuovo messaggio
                nella chat», lo stesso della card dello scambio */''}
           ${o.chat === 'aperta' ? chatScSegnoCardP2P(chatScRigaP2P('m' + o.id)) : ''}
@@ -46946,6 +46992,160 @@ function renderOrders(){
     + rigaNascosti
     + `<div class="csv-line"><button class="btn link" style="margin:0;font-size:12px;font-weight:700" onclick="esportaDati(true)">📄 Esporta tutti gli ordini in CSV</button></div>`;
 }
+
+/* ══ LA PAGINA A PASSI ANCHE PER GLI ORDINI DI SEMPRE (6 dic 2026,
+   cantiere passi-ovunque; Andrea dopo la prova di $₿aratto: «questa
+   interfaccia dei passi mi piace molto, mettiamola dappertutto»; bozze
+   approvate il 6 dic). La veste e' quella di chi paga in euro
+   (`paginaEuroHTML`): il numero, la riga dell'oggetto, i passi coi numeri
+   e sotto il riquadro del passo di adesso, col suo gesto DENTRO. I
+   pannelli di sempre (il pacco, la busta, l'incasso, la chat) restano
+   sotto, uguali; il moderatore tiene la pagina di prima. ══ */
+/* PURA: il nome di battesimo dell'altra parte, o '' */
+function primoNomeParte(o, lato){
+  const v = lato === 'venditore' ? o.voltoVenditore : o.voltoCompratore;
+  return v && v.nome ? String(v.nome).split(' ')[0] : '';
+}
+/* PURA: i TRE passi della strada normale (creato -> concluso), girati a
+   chi legge. null fuori dalla strada normale (dispute, resi, rimborsi,
+   annullati): li' restano i passi di sempre, con la veste nuova.
+   `vecchi` = i passi di sempre, da cui si prendono le righe piccole che
+   sanno gia' tutto (il tracciamento col suo Copia, il codice rivelato,
+   l'appuntamento). */
+function passiOrdineSemplici(o, s, vecchi){
+  if (!['creato','locked','shipped','delivered','confirmed','released'].includes(s)) return null;
+  const compro = o.role === 'buyer';
+  /* il nome arriva da fuori: i passi si scrivono come HTML */
+  const altro = esc(primoNomeParte(o, compro ? 'venditore' : 'compratore'))
+    || (compro ? 'Il venditore' : 'Chi compra');
+  /* «ad Alan», «a Top», e senza nome «al venditore» / «a chi compra» */
+  const nomeAltro = primoNomeParte(o, compro ? 'venditore' : 'compratore');
+  const aLui = nomeAltro ? (/^[aeiouAEIOU]/.test(nomeAltro) ? 'ad ' : 'a ') + esc(nomeAltro)
+    : (compro ? 'al venditore' : 'a chi compra');
+  const cifra = cifraOrdine(o, o.listing.price);
+  const pagato = s !== 'creato';
+  const quando = pagato && o.pagatoIl ? quandoDettoEuro(o.pagatoIl) : '';
+  const Quando = quando ? quando.charAt(0).toUpperCase() + quando.slice(1) : '';
+  const c = o.consegnaScelta;
+  const entro = o.spedireEntro && s === 'locked' ? ilGiorno(o.spedireEntro) : '';
+  const fatto2 = !['creato','locked'].includes(s);
+  const v1 = vecchi && vecchi[1] ? vecchi[1] : {t:'', d:''};
+  const p1 = compro
+    ? (pagato ? {t:'Hai pagato ' + cifra, d:Quando} : {t:'Paghi ' + cifra, d:'Con il tuo wallet Lightning'})
+    : (pagato ? {t:altro + ' ha pagato ' + cifra, d:(Quando ? Quando + ' · ' : '') + 'sono nel deposito di garanzia'}
+              : {t:altro + ' paga ' + cifra, d:'Aspetti il suo pagamento'});
+  /* il passo di mezzo: la sua strada. Il servizio tiene i suoi tre stati
+     dell'appuntamento (sono dati di disputa), il digitale e il pacco la
+     riga di sempre a passo fatto */
+  const p2 = c === 'servizio' ? v1
+    : c === 'digitale'
+      ? (compro ? {t:fatto2 ? altro + ' ti ha dato il contenuto' : altro + ' ti consegna il contenuto', d:fatto2 ? v1.d : 'Arriva qui, lo riveli con un tocco'}
+                : {t:fatto2 ? 'Hai consegnato il contenuto' : 'Consegni il contenuto', d:fatto2 ? v1.d : 'Qui nell\'ordine'})
+    : c === 'ritiro'
+      ? {t:'Vi incontrate', d:'L\'oggetto passa di mano'}
+      : (compro ? {t:fatto2 ? altro + ' ha spedito' : altro + ' ti spedisce', d:fatto2 ? v1.d : (entro ? 'Spedisce entro ' + entro : 'Ti spedisce il pacco'), ora:fatto2 ? v1.ora : ''}
+                : {t:fatto2 ? 'Hai spedito' : 'Spedisci il pacco', d:fatto2 ? v1.d : (entro ? 'Entro ' + entro : 'E lo segni qui col tracciamento'), ora:fatto2 ? v1.ora : ''});
+  const chiuso = ['confirmed','released'].includes(s) || inPagamento(o);
+  const p3 = compro
+    ? (chiuso ? {t:'Hai confermato', d:'I sats sono andati ' + aLui}
+       : {t:'Ricevi e confermi', d:s === 'shipped' || s === 'delivered' || c === 'ritiro'
+           ? (c === 'digitale' ? 'Prova il contenuto e conferma' : 'Controlla l\'oggetto, poi conferma')
+           : 'Poi i sats vanno ' + aLui})
+    : (chiuso ? {t:altro + ' ha confermato', d:s === 'released' ? 'I sats sono arrivati a te' : 'I sats stanno arrivando a te'}
+       : {t:altro + ' riceve e conferma', d:'Poi i sats arrivano a te'});
+  /* il ritiro a mano e' un passo solo: si conferma quando l'oggetto e'
+     in mano, quindi da pagato il passo di adesso e' gia' il terzo */
+  const progress = s === 'creato' ? 0
+    : chiuso ? 3
+    : (s === 'locked' && !(c === 'ritiro' && compro)) ? 1 : 2;
+  return {steps:[p1, p2, p3], progress};
+}
+/* PURA: «7 dic» dal timbro (il giorno detto corto dei passi) */
+function giornoCorto(ts){
+  const n = Math.floor(Number(ts) || 0);
+  if (n <= 0) return '';
+  const d = new Date(n * 1000);
+  return d.getDate() + ' ' + P2P_MESI_BREVI[d.getMonth()];
+}
+/* PURA: «il 7 dic», «l'8 dic», «l'11 dic» */
+function ilGiorno(ts){
+  const g = giornoCorto(ts);
+  return !g ? '' : (/^(8|11) /.test(g) ? 'l\'' : 'il ') + g;
+}
+/* PURA: il riquadro del passo di adesso. {cls, h3, p}: 'vivo' quando
+   tocca a chi legge, 'ok' a cose fatte bene, '' quando si aspetta.
+   Fuori dalla strada normale dice la testata di sempre (`testa`). */
+function riquadroOrdineSemplice(o, s, testa){
+  const compro = o.role === 'buyer';
+  const altro = primoNomeParte(o, compro ? 'venditore' : 'compratore')
+    || (compro ? 'il venditore' : 'chi compra');
+  /* «ad Alan», «a Top», e senza nome «al venditore» / «a chi compra» */
+  const nomeAltro = primoNomeParte(o, compro ? 'venditore' : 'compratore');
+  const aLui = nomeAltro ? (/^[aeiouAEIOU]/.test(nomeAltro) ? 'ad ' : 'a ') + esc(nomeAltro)
+    : (compro ? 'al venditore' : 'a chi compra');
+  const c = o.consegnaScelta;
+  const titolo = '«' + esc(o.listing.title) + '»';
+  const pagina = {cls:'', h3:testa.b, p:testa.d};
+  if (inPagamento(o)) return pagina;
+  /* da pagare il riquadro e' quello della fattura (`pannelloDaPagare`) */
+  if (compro && s === 'creato') return null;
+  if (s === 'released') return compro
+    /* la domanda «com'e' andata?» la fa il voto, che entra qui sotto */
+    ? {cls:'ok', h3:'Affare concluso ✓', p:'I sats sono arrivati ' + aLui + '.'}
+    : {cls:'ok', h3:'Hai incassato ' + cifraOrdine(o, nettoVenditore(o)) + ' ✓', p:'Sono nel tuo wallet.'};
+  if (compro && s === 'locked' && c === 'ritiro')
+    return {cls:'vivo', h3:'Vi incontrate', p:'Quando hai l\'oggetto in mano, conferma qui: solo allora i sats vanno ' + aLui + '.'};
+  if (compro && s === 'locked' && c !== 'servizio')
+    return {cls:'ok', h3:'Pagato ✓', p:'Ora ' + esc(altro) + (c === 'digitale' ? ' ti consegna ' : ' ti spedisce ') + titolo
+      + '. I sats restano fermi nel deposito finché non dici che è tutto ok.'};
+  if (compro && s === 'shipped' && c !== 'digitale')
+    return {cls:'vivo', h3:'Il pacco è in viaggio', p:'Quando arriva, controllalo e conferma: solo allora i sats vanno ' + aLui + '.'};
+  if (!compro && s === 'locked' && !(o.asta && !c)) {
+    if (c === 'digitale') return {cls:'vivo', h3:'Consegna il contenuto', p:''};
+    if (c === 'ritiro') return {cls:'vivo', h3:'Consegna a mano', p:''};
+    if (c === 'servizio') return {cls:'vivo', h3:testa.b, p:''};
+    return {cls:'vivo', h3:o.spedireEntro ? 'Spedisci entro ' + ilGiorno(o.spedireEntro) : 'Spedisci il pacco', p:''};
+  }
+  if (!compro && s === 'shipped' && c !== 'digitale')
+    return {cls:'', h3:'Il pacco è in viaggio', p:'Quando ' + esc(altro) + ' lo riceve e conferma, i sats arrivano a te.'};
+  return pagina;
+}
+/* LA CORNICE in tre pezzi, perche' fra l'uno e l'altro restano i riquadri
+   di sempre al loro posto (il conto del set sotto l'oggetto, il codice di
+   ritiro e «📦 Spedisci a» davanti al riquadro). PURE. */
+function testaPassiOrdineHTML(o){
+  const compro = o.role === 'buyer';
+  const altro = primoNomeParte(o, compro ? 'venditore' : 'compratore');
+  const conto = (compro ? (o.state === 'creato' ? 'paghi ' : 'pagato ')
+                        : (o.state === 'released' ? 'incassato ' : 'incassi '))
+    + cifraOrdine(o, compro ? o.listing.price : nettoVenditore(o)) + incisoConto(o);
+  return '<div class="pe-num">' + numeroOrdine(o) + '</div>'
+    + '<div class="pe-ogg">' + fotoOrdine(o) + '<div><b>' + esc(o.listing.title) + '</b><small>'
+    + (altro ? (compro ? 'da ' : 'a ') + esc(altro) + ' · ' : '') + conto + '</small></div></div>';
+}
+function passiOrdineHTML(vista){
+  return '<ol class="pe-passi">' + vista.steps.map((st, i) => {
+    const c = vista.progress < 0 ? 'dopo' : i < vista.progress ? 'fatto' : i === vista.progress ? 'ora' : 'dopo';
+    return '<li class="' + c + '"><span class="n">' + (c === 'fatto' ? '✓' : (i + 1)) + '</span><div><b>' + st.t + '</b>'
+      + (st.d ? '<small>' + st.d + '</small>' : '')
+      + (st.ora && typeof rigaOraPassoP2P === 'function' ? rigaOraPassoP2P(st.ora) : '') + '</div></li>';
+  }).join('') + '</ol>';
+}
+/* il riquadro: i gesti ci entrano dopo, dal segnaposto (`dentroRiquadroOrdine`) */
+function riquadroPassiOrdineHTML(rq){
+  if (!rq || !rq.h3) return RIQ_QUI;
+  return '<div class="pe-card' + (rq.cls ? ' ' + rq.cls : '') + '"><h3>' + rq.h3 + '</h3>'
+    + (rq.p ? '<p>' + rq.p + '</p>' : '') + RIQ_QUI + '</div>';
+}
+const RIQ_QUI = '<!--riq-qui-->';
+/* I GESTI DENTRO IL RIQUADRO: nella pagina di sempre ogni gesto ha il suo
+   posto (la spedizione in mezzo, la conferma piu' giu', la disputa in
+   fondo, il voto dopo la chat), e li' resta scritto, fra due segni
+   `<!--riq:nome-->`. Con la pagina a passi i pezzi segnati traslocano,
+   nell'ordine di `RIQ_ORDINE`, al segnaposto del riquadro. PURA sulle
+   stringhe: senza segnaposto la pagina resta com'e'. */
+const RIQ_ORDINE = ['vendita', 'conferma', 'disputa', 'voto'];
+function dentroRiquadroOrdine(html){ return traslocaNelRiquadro(html, RIQ_QUI, RIQ_ORDINE); }
 
 function openOrder(id){
   /* il documento scelto e non ancora depositato non passa da un
@@ -47337,7 +47537,19 @@ function openOrder(id){
                          : 'L\'acquirente non ha ancora pagato: nel deposito non c\'è niente'}
     : pagEuro                   ? {ic:'🔒', b:'Pagato ✓', d:'I soldi restano fermi finché non dici che è tutto ok'}
     :                             {ic:'🔒', b:'Sats nel deposito di garanzia', d:'I sats sono al sicuro, nessuno può toccarli'};
-  const htmlOrdine = `
+  /* LA PAGINA A PASSI (6 dic 2026, cantiere passi-ovunque): per chi
+     compra e chi vende, fuori dalla pagina di chi paga in euro (che ce
+     l'ha gia'). Il moderatore tiene la pagina di prima. */
+  const vistaPassi = !vistaA && (o.role === 'buyer' || o.role === 'seller');
+  const vistaP = vistaPassi ? (passiOrdineSemplici(o, s, steps) || {steps, progress}) : null;
+  const rqP = vistaPassi ? riquadroOrdineSemplice(o, s, testa) : null;
+  /* il gesto della conferma su una riga (6 dic 2026, Andrea: «deve stare
+     su una riga, non su 2») */
+  const confermaDetta = (vistaPassi && !pagEuro)
+    ? (o.consegnaScelta==='digitale' ? 'Funziona' : o.consegnaScelta==='servizio' ? 'C\'è stata'
+       : o.consegnaScelta==='ritiro' ? 'Ritirato' : 'Ricevuto') + ', libera i sats'
+    : (o.consegnaScelta==='digitale'?'Il contenuto funziona':o.consegnaScelta==='servizio'?'C\'è stata':o.consegnaScelta==='ritiro'?'L\'ho ritirato':'Ho ricevuto l\'oggetto') + ' — ' + (pagEuro ? 'sblocca il pagamento' : 'libera i sats');
+  const htmlOrdine0 = `
     <div class="detail-body">
       ${/* LA CHAT DELL'ORDINE (16 ott 2026): il richiamo «💬 Chat» in
            cima, come nella pagina dello scambio */''}
@@ -47349,7 +47561,8 @@ function openOrder(id){
             : testa.d}</p></div>`
           + (['locked','shipped','delivered'].includes(s) ? `<div class="pe-info">🛟<span>Se qualcosa va storto non perdi niente: ti rimborsiamo nell'app.</span></div>` : ''),
           true, '', '') : ''}
-      ${vistaA ? '' : `<div class="ordine-testa">${fotoOrdine(o, true)}<div class="ord-col">${numeroOrdine(o)}<h2 style="font-size:17px">${esc(o.listing.title)}</h2></div></div>
+      ${vistaPassi ? testaPassiOrdineHTML(o) : ''}
+      ${vistaA || vistaPassi ? '' : `<div class="ordine-testa">${fotoOrdine(o, true)}<div class="ord-col">${numeroOrdine(o)}<h2 style="font-size:17px">${esc(o.listing.title)}</h2></div></div>
       <div class="detail-price" style="font-size:20px">${(veOrd || veCaduto || pagEuro)
         /* chi paga in euro vede la cifra in euro che paga (4 dic 2026) */
         ? esc(String((veOrd || veCaduto || pagEuro).euro)) + ' ' + viaEuroSegno(veOrd || veCaduto || pagEuro)
@@ -47387,6 +47600,7 @@ function openOrder(id){
             sta davanti al locker non lo trovava. Quando c'e', per chi
             compra e' la cosa piu' importante della pagina: sale qui,
             sotto il prezzo, e non si ripete giu' fra le buste. */''}
+      ${vistaPassi ? passiOrdineHTML(vistaP) : ''}
       ${bustaInCima(o) ? pannelloBustaRitiro(o) : ''}
       ${riquadroSpedisciA(o)}
       ${/* IL PUNTO NON SI DICE DUE VOLTE (ago 2026): qui sotto il
@@ -47423,7 +47637,8 @@ function openOrder(id){
             riga in piu' li' dentro ripeterebbe la frase appena letta
             un centimetro piu' su. Il recinto tratteggiato resta il
             sigillo dell'escrow — non era la testata a dirlo. */''}
-      ${vistaA ? '' : `<div class="vault-head">
+      ${vistaPassi ? riquadroPassiOrdineHTML(rqP) : ''}
+      ${vistaA || vistaPassi ? '' : `<div class="vault-head">
         <div class="lock">${testa.ic}</div>
         <div><b>${testa.b}</b>
         <small>${testa.d}</small></div>
@@ -47537,7 +47752,7 @@ function openOrder(id){
           <h4>🔨 In attesa della scelta del vincitore</h4>
           <div class="hint">L'asta è conclusa e i sats sono al sicuro in cassaforte. Il vincitore sta scegliendo come riceverlo: ti avviso appena decide — fino ad allora non c'è nulla da spedire, e nessun timer parte.</div>
         </div>`:''}
-      ${o.role==='seller' && s==='locked' && !(o.asta && !o.consegnaScelta) ? (o.consegnaScelta==='digitale' ? (o.codiciRiquadri ? formCodiciVenditore(o) : `
+      <!--riq:vendita-->${o.role==='seller' && s==='locked' && !(o.asta && !o.consegnaScelta) ? (o.consegnaScelta==='digitale' ? (o.codiciRiquadri ? formCodiciVenditore(o) : `
         <div class="payout" id="digForm">
           <h4>💾 Consegna il contenuto</h4>
           <div class="hint">I sats sono al sicuro in cassaforte. Scrivi qui il contenuto (codice, istruzioni, link di riscatto): l'acquirente lo rivelerà con un tocco, che fa da ricevuta. 💡 Tieni uno screenshot datato del saldo o della validità: in disputa, le prove decidono.</div>
@@ -47646,7 +47861,7 @@ function openOrder(id){
           <div class="hint avviso-tracking" id="shipAvviso" style="display:none"></div>
           </div>
           <button class="btn orange" onclick="markShipped()">📦 Segna come spedito</button>
-        </div>`):''}
+        </div>`):''}<!--/riq:vendita-->
       ${busteOrdine(o)}
       ${pannelloServizioCompratore(o)}
       ${o.role==='buyer' && s==='creato' ? (euroInCorsa ? '' : pannelloDaPagare(o))
@@ -47687,7 +47902,7 @@ function openOrder(id){
             comunque (409): qui semplicemente non si offrono. */''}
       ${notaPremioFedelta(o)}
       ${pannelloOnchainOrdine(o, s)}
-      ${o.role==='buyer' && !inPagamento(o) && !(o.onchain && o.onchain.proposta && o.onchain.proposta.mia) && (['delivered'].includes(s) && !codiciInCorso(o) || (s==='shipped' && o.consegnaScelta!=='digitale') || (s==='locked' && (o.consegnaScelta==='ritiro' || (o.consegnaScelta==='servizio' && o.appuntamentoIl && o.appuntamentoIl < Date.now()/1000)))) ? `<button class="btn orange" onclick="confirmReceived(this)">✅ ${o.consegnaScelta==='digitale'?'Il contenuto funziona':o.consegnaScelta==='servizio'?'C\'è stata':o.consegnaScelta==='ritiro'?'L\'ho ritirato':'Ho ricevuto l\'oggetto'} — ${pagEuro ? 'sblocca il pagamento' : 'libera i sats'}</button>`:''}
+      <!--riq:conferma-->${o.role==='buyer' && !inPagamento(o) && !(o.onchain && o.onchain.proposta && o.onchain.proposta.mia) && (['delivered'].includes(s) && !codiciInCorso(o) || (s==='shipped' && o.consegnaScelta!=='digitale') || (s==='locked' && (o.consegnaScelta==='ritiro' || (o.consegnaScelta==='servizio' && o.appuntamentoIl && o.appuntamentoIl < Date.now()/1000)))) ? `<button class="btn orange" onclick="confirmReceived(this)">✅ ${confermaDetta}</button>`:''}<!--/riq:conferma-->
       ${/* A 'confirmed' ci si arriva in TRE modi, e la riga ne
             raccontava uno solo: «Hai confermato… per te e' tutto
             fatto!», che a chi l'affare l'ha chiuso un TIMER dice
@@ -47705,12 +47920,12 @@ function openOrder(id){
       ${notaChiusoDalTimer(o, s)}
       ${notaFermo(o)}
       ${bottoneSollecito(o)}
-      ${puoiLasciareFeedback(o) ? feedbackPanel(o) : ''}
+      <!--riq:voto-->${puoiLasciareFeedback(o) ? feedbackPanel(o) : ''}<!--/riq:voto-->
       ${pannelloMancia(o)}
       ${/* UN CODICE ALLA VOLTA (16 nov 2026): a codici aperti la
             disputa e' il «⚠️ Non funziona» del codice di turno, nel
             pannello dei codici: qui il bottone generico non c'e' */''}
-      ${o.role==='buyer' && !(s==='delivered' && codiciInCorso(o)) && ['locked','shipped','delivered'].includes(s) && !inPagamento(o) ? `<button class="btn allarme" onclick="openDispute()">⚠️ C'è un problema — apri disputa</button>`:''}
+      <!--riq:disputa-->${o.role==='buyer' && !(s==='delivered' && codiciInCorso(o)) && ['locked','shipped','delivered'].includes(s) && !inPagamento(o) ? `<button class="btn allarme" onclick="openDispute()">⚠️ C'è un problema — apri disputa</button>`:''}<!--/riq:disputa-->
       ${/* LA CHAT DELL'ORDINE (16 ott 2026, cantiere chat-mercatino): il
            riquadro della chat dello scambio, dal pagamento alla
            decisione; a ordine concluso la riga «chat chiusa»; al
@@ -47729,6 +47944,8 @@ function openOrder(id){
         : euroInCorsa ? ''
         : cardParteOrdine(o, o.role==='buyer' ? 'venditore' : 'compratore')}
     </div>`;
+  /* i gesti traslocano nel riquadro (vedi «I GESTI DENTRO IL RIQUADRO») */
+  const htmlOrdine = dentroRiquadroOrdine(htmlOrdine0);
   /* la chat dell'ordine non si rifa' mentre si scrive (4 dic 2026, vedi
      «LA CHAT NON SI RIFA' MENTRE SI SCRIVE»): resta, e il resto si
      riscrive come sempre */
@@ -47760,7 +47977,7 @@ function openOrder(id){
   if (s==='released' && o.role!=='admin' && !festaGiaFatta(o.id)) {
     ricordaFesta(o.id);
     setTimeout(()=>festaSats(
-      document.querySelector('#orderContent .vault-head'),
+      document.querySelector('#orderContent .vault-head') || document.querySelector('#orderContent .pe-card'),
       o.role!=='seller'), 250);
   }
 }
@@ -88140,17 +88357,14 @@ function schedaOnchainP2P(o){
        2026, cantiere versato-p2p): vedi `versatoOnchainP2P` */
     + (typeof versatoOnchainP2P === 'function' ? versatoOnchainP2P(o) : '')
     + '<!--scheda:passi-->'
-    + '<div class="p2p-passi"><div class="steps">'
-    + ps.passi.map((p, i) => {
-        const cl = ps.fermo >= 0 ? (i < ps.fermo ? 'done' : i === ps.fermo ? 'stop' : 'todo')
-                                 : (i < ps.prog ? 'done' : i === ps.prog ? 'now' : 'todo');
-        return '<div class="step ' + cl + '"><span class="dot"></span><b>' + esc(p.t) + '</b><small>' + esc(p.d) + '</small></div>';
-      }).join('')
-    + '</div></div>'
-    + '<div class="trust-note nota-scambio"><span><b>' + esc(contOc && o.stato === 'euro_inviati' ? 'Contanti consegnati'
-        : paroleOc(o, P2P_ONCHAIN_STATI[o.stato] || o.stato)) + '</b>'
-      + (tocca ? '<span class="p2p-tocca">👉 tocca a te</span>' : (finito || mod ? '' : '<span class="p2p-aspetta">✋ Aspetta</span>'))
-      + '<br>' + testo + '</span></div>'
+    /* LA PAGINA A PASSI anche on-chain (6 dic 2026, cantiere
+       passi-ovunque): i passi coi numeri e il riquadro del passo di
+       adesso; i passi e le parole restano quelli di `passiOnchainP2P` */
+    + (typeof passiScambioHTML === 'function'
+      ? passiScambioHTML({steps: ps.passi.map(p => ({t: esc(p.t), d: esc(p.d)})), progress: ps.prog}, ps.fermo) : '')
+    + '<div class="pe-card' + (tocca ? ' vivo' : o.stato === 'rilasciato' ? ' ok' : '') + '"><h3>' + esc(contOc && o.stato === 'euro_inviati' ? 'Contanti consegnati'
+        : paroleOc(o, P2P_ONCHAIN_STATI[o.stato] || o.stato)) + '</h3>'
+      + '<p>' + (tocca || finito || mod ? '' : '<span class="p2p-aspetta">✋ Aspetta</span> ') + testo + '</p></div>'
     /* il tempo per depositare, sotto la nota (20 nov 2026, timer-deposito) */
     + tempoDep
     /* il tempo per pagare, sotto la nota (17 nov 2026) */
@@ -108356,6 +108570,122 @@ try {
   if (mq.addEventListener) mq.addEventListener('change', rifai);
   else if (mq.addListener) mq.addListener(rifai);
 } catch(e) {}
+/* lo stesso trasloco per lo scambio P2P: i dati dove mandare gli euro
+   PRIMA del tasto, come nella pagina di chi paga in euro (bozza A) */
+const RIQ_QUI_P2P = '<!--riq-qui-->';
+const RIQ_ORDINE_P2P = ['recapito', 'tempo', 'gesto', 'spento', 'rilascio'];
+function dentroRiquadroP2P(html){ return traslocaNelRiquadro(html, RIQ_QUI_P2P, RIQ_ORDINE_P2P); }
+/* (sta qui, dentro il motore dello scambio, e la usa anche la pagina
+   dell'ordine del mercatino, che sta piu' su) */
+function traslocaNelRiquadro(html, qui, ordine){
+  if (typeof html !== 'string' || html.indexOf(qui) < 0) return html;
+  let dentro = '';
+  ordine.forEach(k => {
+    const a = '<!--riq:' + k + '-->', b = '<!--/riq:' + k + '-->';
+    const i = html.indexOf(a), j = html.indexOf(b);
+    if (i < 0 || j < i) return;
+    dentro += html.slice(i + a.length, j);
+    html = html.slice(0, i) + html.slice(j + b.length);
+  });
+  return html.replace(qui, dentro);
+}
+/* ══ I PASSI DELLO SCAMBIO COME LA PAGINA A PASSI (6 dic 2026, cantiere
+   passi-ovunque, bozze approvate da Andrea): quattro passi che dicono
+   CHI fa COSA, girati a chi legge, e il riquadro del passo di adesso col
+   suo gesto dentro. Le tacche restano quelle di `passoScambioP2P`; qui
+   si decide solo come si dicono. PURA: {steps, progress} (`ore` = l'ora
+   di ogni passo fatto, nello stesso ordine). ══ */
+function passiScambioSempliciP2P(o, prog, fermo, ore, contanti, tab){
+  const compro = o.lato === 'compro';
+  /* il nome arriva da fuori: i passi si scrivono come HTML */
+  const nome = esc(nomeControparteP2P(o, ''));
+  const Altro = nome || (compro ? 'Chi vende' : 'Chi compra');
+  const altro = nome || (compro ? 'chi vende' : 'chi compra');
+  const segno = typeof segnoValutaP2P === 'function' ? segnoValutaP2P(o.fiat) : '€';
+  const cifra = !o.euroMax && Number(o.euro) > 0
+    ? esc(typeof euroBigliettoP2P === 'function' ? euroBigliettoP2P(o.euro, o) : String(o.euro)) + ' ' + esc(segno)
+    : (segno === '€' ? 'gli euro' : esc(segno));
+  const m = o.metodoScelto || ((o.metodi || []).length === 1 ? o.metodi[0] : '');
+  /* (i pezzi di $₿aratto stanno fuori dal motore: si chiede se ci sono) */
+  const nomeVia = typeof VIA_EURO_NOMI === 'object' && VIA_EURO_NOMI[m];
+  const metodo = m ? ' con ' + esc(nomeVia ? nomeVia.toLowerCase() : m) : '';
+  const n = Number(o.satsNetti || o.sats) || 0;
+  const sats = n > 0 ? fmt(n) + ' sats' : 'i sats';
+  const st = o.stato;
+  const libero = ['rilasciato', 'pagamento_ritentato', 'fattura_nuova', 'concluso'].indexOf(st) >= 0;
+  const entro = typeof pagaEntroP2P === 'function' ? pagaEntroP2P(o) : 0;
+  const fino = entro > 0 && typeof quandoDettoEuro === 'function' ? quandoDettoEuro(entro) : '';
+  const tempo = fino ? 'Hai tempo fino ' + (/^oggi alle /.test(fino) ? fino.replace(/^oggi /, '') : 'a ' + fino) : '';
+  let passi, fatti;
+  if (compro) {
+    const s0f = prog >= 2 || (prog === 1 && st !== 'attesa_mia_fattura');
+    passi = [
+      s0f ? {t: 'Hai detto dove ricevere i sats', d: '', ora: ore[0]}
+        : st === 'attesa_mia_cauzione' ? {t: 'Blocchi la cauzione', d: 'Poi dici dove ricevere i sats'}
+        : (o.mio && prog === 0) ? {t: 'Aspetti chi ti vende i sats', d: 'Il tuo ordine è nel libro'}
+        : {t: 'Dici dove ricevere i sats', d: 'Un indirizzo Lightning o una fattura'},
+      prog >= 2 ? {t: Altro + ' ha bloccato i sats', d: '', ora: ore[1]}
+        : {t: Altro + ' blocca i sats', d: 'Restano in garanzia fino alla fine'},
+      prog >= 3 ? {t: contanti ? 'Hai consegnato i contanti' : tab ? 'Hai pagato il PayCode' : 'Hai mandato ' + cifra + metodo, d: '', ora: ore[2]}
+        : {t: contanti ? 'Consegni i contanti' : tab ? 'Paghi il PayCode' : 'Mandi ' + cifra + metodo,
+           d: contanti ? 'Di persona, a ' + altro : tab ? 'Alla cassa del tabacchino'
+            : (prog === 2 && !recapitoEuroArrivatoP2P(o)) ? 'Aspetti che ' + altro + ' ti dica dove'
+            : prog === 2 ? (tempo || 'I dati sono qui sotto') : 'I dati arrivano qui'},
+      st === 'concluso' ? {t: 'Hai ricevuto ' + sats, d: '', ora: ore[3]}
+        : {t: 'Ricevi ' + sats, d: st === 'fattura_nuova' ? 'Serve una fattura nuova'
+            : libero ? 'Stanno arrivando' : 'Appena ' + altro + ' vede ' + (contanti ? 'i contanti' : 'il pagamento')}];
+    fatti = [s0f, prog >= 2, prog >= 3, st === 'concluso'];
+  } else {
+    const s1f = prog >= 3 || (prog === 2 && !!(o.campiMiei || {}).euro);
+    passi = [
+      prog >= 2 ? {t: 'Hai bloccato i sats', d: '', ora: ore[1]}
+        : st === 'attesa_mia_cauzione' ? {t: 'Blocchi la cauzione', d: 'Poi blocchi i sats'}
+        : (o.mio && prog === 0) ? {t: 'Aspetti chi ti compra i sats', d: 'Il tuo ordine è nel libro'}
+        : st === 'attesa_fattura_compratore' ? {t: 'Blocchi i sats', d: 'Prima ' + altro + ' dice dove riceverli'}
+        : {t: 'Blocchi i sats', d: 'Restano in garanzia fino alla fine'},
+      s1f ? {t: contanti ? 'Avete fissato l\'incontro' : tab ? 'Hai mandato il PayCode' : 'Hai detto dove ricevere ' + (segno === '€' ? 'gli euro' : 'i soldi'), d: ''}
+        : {t: contanti ? 'Fissate dove e quando vedervi' : tab ? 'Mandi il PayCode' : 'Dici dove ricevere ' + (segno === '€' ? 'gli euro' : 'i soldi'),
+           d: contanti ? '' : tab ? 'A ' + altro : 'Lo vede solo ' + altro},
+      prog >= 3 ? {t: Altro + (contanti ? ' ti ha dato i contanti' : tab ? ' ha pagato il PayCode' : ' dice di aver mandato ' + cifra), d: '', ora: ore[2]}
+        : {t: Altro + (contanti ? ' ti dà i contanti' : tab ? ' paga il PayCode' : ' manda ' + cifra), d: contanti ? 'Di persona' : metodo ? metodo.slice(1, 2).toUpperCase() + metodo.slice(2) : ''},
+      libero ? {t: 'Hai liberato i sats', d: '', ora: ore[3]}
+        : {t: 'Liberi i sats', d: contanti ? 'Solo dopo aver contato i contanti' : 'Solo quando vedi i soldi sul conto'}];
+    fatti = [prog >= 2, s1f, prog >= 3, libero];
+  }
+  let progress = fatti.indexOf(false);
+  if (progress < 0) progress = passi.length;
+  return {steps: passi, progress: fermo >= 0 ? fermo : progress};
+}
+/* PURA: il titolo e la frase del riquadro, come nelle bozze, nei tre
+   momenti che contano; altrove lo stato di sempre (`st`). Solo in euro o
+   in franchi: USDT e monete tengono le loro parole. */
+function riquadroScambioP2P(o, st, azione){
+  const segno = typeof segnoValutaP2P === 'function' ? segnoValutaP2P(o.fiat) : '€';
+  const soldi = segno === '€' || segno === 'CHF';
+  const cifra = !o.euroMax && Number(o.euro) > 0
+    ? (typeof cifraEuroDetta === 'function' ? cifraEuroDetta(o.euro) : String(o.euro)) + ' ' + segno : '';
+  const nome = nomeControparteP2P(o, o.lato === 'compro' ? 'chi vende' : 'chi compra');
+  const n = Number(o.satsNetti || o.sats) || 0;
+  if (o.stato === 'concluso') return {h3: 'Scambio concluso ✓', p: o.lato === 'compro'
+    ? (n > 0 ? 'I ' + fmt(n) + ' sats sono nel tuo wallet.' : 'I sats sono nel tuo wallet.')
+    : 'Hai ricevuto ' + (cifra || 'il pagamento') + ' e ' + nome + ' ha i suoi sats.'};
+  if (soldi && cifra && azione === 'euro-inviati')
+    return {h3: 'Manda ' + cifra + ' a questi dati', p: 'Poi torna qui e tocca il tasto: se non lo tocchi in tempo, lo scambio si annulla.'};
+  if (soldi && cifra && azione === 'rilascia')
+    return {h3: 'Sono arrivati ' + cifra + '?', p: 'Apri la tua banca o la tua app e controlla. Libera i sats solo quando vedi i soldi sul conto, mai prima.'};
+  return {h3: st.t, p: st.d};
+}
+/* PURA: i passi coi numeri; `fermo` >= 0 = lo scambio si e' chiuso su
+   quel passo (la ✕ spenta, come nello stepper di prima) */
+function passiScambioHTML(vista, fermo){
+  return '<ol class="pe-passi">' + vista.steps.map((st, i) => {
+    const c = fermo >= 0 ? (i < fermo ? 'fatto' : i === fermo ? 'stop' : 'dopo')
+      : i < vista.progress ? 'fatto' : i === vista.progress ? 'ora' : 'dopo';
+    return '<li class="' + c + '"><span class="n">' + (c === 'fatto' ? '✓' : c === 'stop' ? '✕' : (i + 1)) + '</span><div><b>' + st.t + '</b>'
+      + (st.d ? '<small>' + st.d + '</small>' : '')
+      + (st.ora ? rigaOraPassoP2P(st.ora) : '') + '</div></li>';
+  }).join('') + '</ol>';
+}
 function renderOrdineP2P(){
   const box = el('p2pOrdineCorpo');
   if (!box) return;
@@ -108468,6 +108798,14 @@ function renderOrdineP2P(){
       && adessoS - (Number(o.ultimaMossa) || 0) < P2P_ORARI_FRESCHI_S
       && typeof chiediOrariP2P === 'function') chiediOrariP2P(o.id);
   const tog = p2pTogliibile(o);
+  /* i passi detti a chi legge (vedi «I PASSI DELLO SCAMBIO COME LA PAGINA
+     A PASSI»): l'ora di ogni passo fatto, e sul passo fermo il nome dello
+     stato; in disputa, sotto il passo di adesso, quando e' stata aperta */
+  const contantiPassi = !tabOrd && typeof pagaInContantiP2P === 'function' && pagaInContantiP2P(o);
+  const vistaS = passiScambioSempliciP2P(o, prog, fermo, ore.map(t => oraPassoP2P(t, adessoS)), contantiPassi, tabOrd);
+  if (fermo >= 0 && vistaS.steps[fermo]) vistaS.steps[fermo] = {t: esc(st.t), d: '', ora: oraPassoP2P(ore[fermo], adessoS)};
+  if (fermo < 0 && o.stato === 'in_disputa' && orari.disputa && vistaS.steps[vistaS.progress])
+    vistaS.steps[vistaS.progress].ora = '⚖️ Disputa aperta ' + oraPassoP2P(orari.disputa, adessoS);
   /* IL CONTO E' QUELLO DEL LIBRO, tradotto al verso di chi l'ordine
      ce l'ha (set 2026, richiesta di Andrea): stesse righe, stessi
      nomi, stesso vestito — Controvalore, premio o sconto, Subtotale,
@@ -108524,6 +108862,18 @@ function renderOrdineP2P(){
      volta per recapito, e solo se non sono gia' partiti dal foglio */
   if (typeof registraAppuntamentoP2P === 'function') registraAppuntamentoP2P(o.id);
   const contantiQui = typeof pagaInContantiP2P === 'function' && pagaInContantiP2P(o) && !tabOrd;
+  /* col contanti, il PayCode e la posta il gesto resta dov'era: le loro
+     regole si leggono PRIMA del bottone (vedi `riquadroContantiP2P`) */
+  const p2pGestoFuori = !!(contantiQui || tabOrd
+    || (typeof scambioInPostaP2P === 'function' && scambioInPostaP2P(o)));
+  const rqS = p2pGestoFuori ? {h3: st.t, p: st.d} : riquadroScambioP2P(o, st, azione);
+  /* i dati del bonifico come nella pagina di chi paga in euro: una riga
+     per dato col suo «Copia», e l'importo in fondo (`viaEuroDatiOrdine`,
+     che per ogni recapito che non e' testo torna al riquadro di sempre) */
+  const datiComeA = !p2pGestoFuori && azione === 'euro-inviati' && /^Manda /.test(rqS.h3)
+    && typeof viaEuroDatiOrdine === 'function'
+    && !(typeof usdtP2P === 'function' && usdtP2P(o))
+    && !(typeof reteCoinScambioP2P === 'function' && reteCoinScambioP2P(o));
   const bottoni = {
     fattura: '<button class="btn orange" onclick="apriIncassoP2P()">💸 Dove ricevere i sats</button>',
     'fattura-nuova': '<button class="btn orange" onclick="apriIncassoP2P()">⚡ Dai una fattura nuova</button>',
@@ -108599,8 +108949,10 @@ function renderOrdineP2P(){
   /* ...e in USDT con le sue parole (2 nov 2026, usdt-moderatori): vedi
      `paroleUsdtHtmlP2P`. PRIMA del confronto, cosi' un pezzo uguale
      resta uguale e il ridisegno non lo tocca */
-  const paroleUsdt = typeof paroleUsdtHtmlP2P === 'function'
+  const paroleUsdt0 = typeof paroleUsdtHtmlP2P === 'function'
     ? h => paroleUsdtHtmlP2P(o, h, P2P_USDT_DOVE) : h => h;
+  /* (6 dic 2026) prima i gesti traslocano nel riquadro */
+  const paroleUsdt = h => paroleUsdt0(dentroRiquadroP2P(h));
   ridisegnaSeCambiaP2P(box, paroleUsdt(
     /* ⚠️ SOTTO IL CONTO NON C'E' PIU' LA RIGA DI SERVIZIO (set 2026,
        decisione di Andrea): portava il metodo di pagamento e il lato
@@ -108641,26 +108993,15 @@ function renderOrdineP2P(){
     /* ...e quello degli ETH o degli XMR (13 nov 2026, cantiere eth-xmr) */
     (typeof riquadroTxCoinP2P === 'function' ? riquadroTxCoinP2P(o) : '') +
     anelloneTabacchinoP2P(o) +
-    '<div class="p2p-passi"><div class="steps">' +
-      passi.map((p, i) => {
-        const cl = fermo >= 0 ? (i < fermo ? 'done' : i === fermo ? 'stop' : 'todo')
-                              : (i < prog ? 'done' : i === prog ? 'now' : 'todo');
-        /* l'ora sotto i passi fatti e sotto quello fermo; in disputa,
-           sotto il passo in corso, quando e' stata aperta */
-        const ora = (cl === 'done' || cl === 'stop') ? oraPassoP2P(ore[i], adessoS)
-          : (cl === 'now' && o.stato === 'in_disputa' && orari.disputa)
-            ? '⚖️ Disputa aperta ' + oraPassoP2P(orari.disputa, adessoS) : '';
-        return '<div class="step ' + cl + '">' +
-          '<span class="dot"></span><b>' + esc(p.t) + '</b><small>'
-          + esc(p.d) + '</small>' + rigaOraPassoP2P(ora) + '</div>';
-      }).join('') +
-    '</div></div>' +
-    /* LE DUE PILLOLE ANCHE NELLA PAGINA (24 set 2026): «👉 tocca a te»
-       quando c'e' il bottone pieno, «✋ Aspetta» con la riga di chi fa
-       cosa quando la mossa e' dell'altra persona */
-    '<div class="trust-note nota-scambio"><span><b>' + esc(st.t) + '</b>'
-      + (azione ? '<span class="p2p-tocca">👉 tocca a te</span>' : pillolaAttesaP2P(o))
-      + (rigaAttesaP2P(o) || '<br>') + esc(st.d) + '</span></div>' +
+    /* LA PAGINA A PASSI (6 dic 2026, cantiere passi-ovunque): i passi
+       coi numeri e il riquadro del passo di adesso, col gesto dentro
+       (trasloca dal suo posto qui sotto: vedi «I GESTI DENTRO IL
+       RIQUADRO»). Lo stepper di prima si e' tenuto la sua tabella
+       (`passi`): la usa ancora il moderatore. */
+    passiScambioHTML(vistaS, fermo) +
+    '<div class="pe-card' + (azione && !p2pGestoFuori ? ' vivo' : o.stato === 'concluso' ? ' ok' : '') + '"><h3>' + esc(rqS.h3) + '</h3>'
+      + '<p>' + (azione ? '' : pillolaAttesaP2P(o)) + (rigaAttesaP2P(o) || '') + esc(rqS.p) + '</p>'
+      + (p2pGestoFuori ? '' : RIQ_QUI_P2P) + '</div>' +
     /* IL CONTO, NELL'APP (10 ott 2026, l'avviso del blocco sui filtri):
        la stessa riga del Telegram, dal server (`contoServer`), sotto lo
        stato dello scambio tornato nel libro — solo quando questo giro
@@ -108696,17 +109037,17 @@ function renderOrdineP2P(){
     (typeof riquadroPostaP2P === 'function' ? riquadroPostaP2P(o) : '') +
     /* IL TEMPO DEL GESTO (10 ott 2026): sopra il suo bottone, quanto
        manca prima che il coordinatore annulli */
-    rigaTempoGestoP2P(o, azione) +
-    (bottoni[azione] || '') +
+    '<!--riq:tempo-->' + rigaTempoGestoP2P(o, azione) + '<!--/riq:tempo-->' +
+    '<!--riq:gesto-->' + (bottoni[azione] || '') + '<!--/riq:gesto-->' +
     /* IL RECAPITO STA SOTTO IL SUO GESTO (23 set 2026): subito dopo «Ho
        inviato gli euro», che e' dove l'IBAN si legge e si copia */
-    recapitoCompratoreP2P(o) +
+    '<!--riq:recapito-->' + (datiComeA ? viaEuroDatiOrdine(o) : recapitoCompratoreP2P(o)) + '<!--/riq:recapito-->' +
     /* A DISPUTA APERTA chi vende puo' ancora rilasciare (13 ott 2026):
        nel posto del bottone del passo, senza «tocca a te». Sta DOPO il
        recapito di chi compra e non fra i due — fra il bottone e il suo
        recapito non entra niente — e a chi vende quel recapito non c'e',
        quindi il posto e' lo stesso */
-    rilascioInDisputaP2P(o) +
+    '<!--riq:rilascio-->' + rilascioInDisputaP2P(o) + '<!--/riq:rilascio-->' +
     /* IL PAYCODE CHE NON E' PARTITO DA SOLO (24 set 2026): a chi vende,
        sotto il suo gesto, con la strada a mano */
     avvisoRecapitoFermoP2P(o) +
@@ -108719,11 +109060,11 @@ function renderOrdineP2P(){
        l'altra persona puo' scambiare da un'altra app, e li' il nostro
        foglio dei recapiti non esiste: senza, lo scambio resterebbe
        fermo per sempre su un bottone spento. */
-    (aspettaRecapitoP2P(o)
+    '<!--riq:spento-->' + (aspettaRecapitoP2P(o)
       ? '<button class="btn orange" disabled>✅ ' + esc(gestoPagoP2P(o)) + '</button>'
         + '<div class="hint">Si accende quando arriva il recapito. '
         + '<button type="button" class="scopri-link" onclick="recapitoAltroveP2P()">Te l\'ha già dato per un\'altra strada?</button></div>'
-      : '') +
+      : '') + '<!--/riq:spento-->' +
     /* IL «RIPROVA» HA DUE VERSI (15 set 2026, dal campo con Alan): su
        un ordine PUBBLICATO senza risposta il bottone mandava una
        take-buy del proprio ordine, e siccome quello un nome vero non
@@ -123198,6 +123539,15 @@ function dataBreveP2P(ts){
     ? {day: 'numeric', month: 'short'}
     : {day: 'numeric', month: 'short', year: 'numeric'});
 }
+/* la barra dei passi sulla card di «I miei scambi» (6 dic 2026): le
+   tacche di `passoScambioP2P`, contate come nella pagina dello scambio */
+function barraScambioCardP2P(o){
+  if (!o || o.stato === 'rifiutato' || typeof barraPassiHTML !== 'function') return '';
+  const passo = passoScambioP2P(o, typeof euroPartitiP2P === 'function' ? euroPartitiP2P(o, {}) : false);
+  const tab = tabacchinoP2P(o.metodi);
+  const v = passiScambioSempliciP2P(o, passo.prog, passo.fermo, [], !tab && pagaInContantiP2P(o), tab);
+  return barraPassiHTML(v.steps.length, v.progress, passo.fermo);
+}
 function rigaScambioP2P(o){
   /* la card on-chain ha la sua (`rigaScambioOnchainP2P`, 30 ott 2026) */
   if (o && o.oc) return rigaScambioOnchainP2P(o.oc);
@@ -123360,7 +123710,7 @@ function rigaScambioP2P(o){
     attr: (acceso ? ' style="--fatto-da:-' + acceso + 'ms"' : '')
       + ' role="button" tabindex="0" data-id="' + esc(o.id) + '" onclick="apriScambioDallaCardP2P(this.dataset.id)"',
     premio: premioMioP2P(l),
-    stato: '<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tintaStatoP2P(o), !!agire) + '">'
+    stato: (typeof barraScambioCardP2P === 'function' ? barraScambioCardP2P(o) : '') + '<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tintaStatoP2P(o), !!agire) + '">'
       /* ...e quando non tocca a me la casella dice «✋ Aspetta» con la
          riga di cosa fa l'altra persona (24 set 2026) */
       + '<span>' + esc(st.t) + '</span>' + (agire || pillolaAttesaP2P(o)) + rigaAttesaP2P(o) + '</div>',

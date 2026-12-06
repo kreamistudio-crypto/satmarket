@@ -1438,3 +1438,9 @@ frase: Con più trattative aperte capisci subito di quale annuncio parla un avvi
 dove: gli avvisi del bot, i messaggi Nostr e «📬 I tuoi avvisi» nel Profilo.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-06 · pagina-a-passi-ovunque
+frase: Ogni ordine ora si legge come una ricetta: passi numerati, la spunta verde su quelli fatti e un riquadro che dice cosa fare adesso, col tasto dentro. Vale per gli ordini del mercatino (chi compra e chi vende) e per gli scambi P2P, e nella lista «Ordini» e in «I miei scambi» una barra ti dice a che punto sei.
+dove: la scheda «Ordini» e la pagina di ogni ordine; nel P2P, «I miei scambi» e la scheda «📋 Passi» di ogni scambio.
+leva: nessuna
+pubblico: sì
