@@ -228370,8 +228370,20 @@ def prove_sbaratto_avvisi_venditore():
     prova("dopo «Continua»: presa caduta = il foglio si chiude e si resta in cassa; "
           "ordine nato = la pagina dell'ordine coi passi", [True, True, True],
           ["toast(viaEuroDi(o, 'Il pagamento in euro non è partito') + ': non hai pagato niente', 6000);" in rvp,
-           "openOrder(nOrdine)" in rvp,
-           rvp.index("VIA_EURO_CADUTI.indexOf(o.stato) >= 0") < rvp.index("openOrder(nOrdine)")])
+           "viaEuroApriOrdine(nOrdine);" in rvp,
+           rvp.index("VIA_EURO_CADUTI.indexOf(o.stato) >= 0") < rvp.index("viaEuroApriOrdine(nOrdine);")])
+    # L'INDIETRO DALL'ORDINE VA A «I TUOI ORDINI» (6 dic 2026, Andrea dalla
+    # prova: tornava alla cassa): prima la radice Ordini, che sostituisce la
+    # entry della cassa, e al giro dopo l'ordine, che le si spinge sopra
+    apr = _fn_js(mini, "function viaEuroApriOrdine(n){")
+    prova("l'ordine di $₿aratto si apre sopra «I tuoi ordini»: go('affari') e "
+          "l'ordine al giro dopo (anche dal salvadanaio e a scambio finito)",
+          [True, True, True, False],
+          [0 < apr.index("go('affari');") < apr.index("setTimeout(() => { if (orders.find(x => x.id === n)) openOrder(n); }, 0);"),
+           "viaEuroApriOrdine(n);" in rvp,
+           "go('affari');\n    if (orders.find(x => x.id === d.ordine_id)) setTimeout(() => openOrder(d.ordine_id), 0);"
+           in _fn_js(mini, "async function viaEuroContinuaSd(s){"),
+           "openOrder(" in rvp])
     # SOLO IL CERCHIO CHE GIRA (6 dic 2026, Andrea dalla prova): finche'
     # l'ordine non c'e', il velo al centro e niente foglio dal basso
     prog_v = ("let viaEuroSeguo = '', viaEuroOrma = '', viaEuroBattito = 1;\n"

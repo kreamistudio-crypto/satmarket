@@ -93049,6 +93049,20 @@ function viaEuroSegui(id){
     renderViaEuroPasso();
   }, 2000);
 }
+/* L'ORDINE DI $₿ARATTO SI APRE SOPRA «I TUOI ORDINI» (6 dic 2026, Andrea
+   dalla prova: dal dettaglio dell'ordine l'indietro tornava al foglio di
+   pagamento, cioe' alla cassa). La cassa ha fatto il suo lavoro: prima si
+   passa dalla radice «Ordini» — che fra viste alla stessa profondita'
+   SOSTITUISCE la entry della cassa (`navRiflette`) — e solo al giro dopo,
+   quando la cronologia l'ha scritta, si apre l'ordine, che le si spinge
+   sopra. Cosi' l'indietro dall'ordine porta alla lista degli ordini. */
+function viaEuroApriOrdine(n){
+  loadOrders().then(() => {
+    if (!orders.find(x => x.id === n)) return;
+    go('affari');
+    setTimeout(() => { if (orders.find(x => x.id === n)) openOrder(n); }, 0);
+  }).catch(() => {});
+}
 function renderViaEuroPasso(){
   if (viaEuroOcId(viaEuroSeguo)) return renderViaEuroPassoOc();
   const box = el('viaEuroCorpo'), tit = el('viaEuroTit');
@@ -93097,7 +93111,7 @@ function renderViaEuroPasso(){
   if (nOrdine > 0 && (passo === 'attesa' || passo === 'paga' || passo === 'controllo')) {
     viaEuroSeguo = '';
     chiudiFoglioP2P('viaEuroSheet');
-    loadOrders().then(() => { if (orders.find(x => x.id === nOrdine)) openOrder(nOrdine); }).catch(() => {});
+    viaEuroApriOrdine(nOrdine);
     return;
   }
   if (passo === 'fine' || passo === 'pagina') {
@@ -93106,7 +93120,7 @@ function renderViaEuroPasso(){
     /* finito bene: si torna all'ORDINE del mercatino, non allo scambio */
     const n = o && o.viaEuro ? Number(o.viaEuro.ordine) || 0 : 0;
     if (n > 0 && (o.stato === 'concluso' || o.stato === 'rilasciato')) {
-      loadOrders().then(() => { if (orders.find(x => x.id === n)) openOrder(n); }).catch(() => {});
+      viaEuroApriOrdine(n);
       return;
     }
     if (o) apriOrdineP2P(o.id);
@@ -93551,8 +93565,9 @@ async function viaEuroContinuaSd(s){
     sdOfferteQuando = 0;
     await loadOrders().catch(() => {});
     rip();
-    if (orders.find(x => x.id === d.ordine_id)) openOrder(d.ordine_id);
-    else go('affari');
+    /* sopra «I tuoi ordini», come `viaEuroApriOrdine` (6 dic 2026) */
+    go('affari');
+    if (orders.find(x => x.id === d.ordine_id)) setTimeout(() => openOrder(d.ordine_id), 0);
   } catch(e) {
     rip();
     sdOfferteQuando = 0;

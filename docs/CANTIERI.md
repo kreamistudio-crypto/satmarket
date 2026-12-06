@@ -99100,3 +99100,20 @@ aggiornato. NON provato dal vivo.
 Visto anche (non curato): chi offre lo Sbaratto gratis la cassa lo sa
 solo da /api/me all'apertura dell'app; con l'app già aperta il prezzo
 resta quello senza sconto finché non si riapre.
+
+## L'indietro dall'ordine di $₿aratto porta a «I tuoi ordini», non alla cassa (6 dic 2026, cantiere sbaratto-indietro)
+
+Dalla prova di Andrea (Top34): dopo $₿aratto la pagina dell'ordine si
+apre da sola, ma l'indietro riportava alla cassa (il «foglio di
+pagamento»), perché l'ordine veniva spinto sopra la entry della cassa e
+la cassa, con `acqDati` ancora suo, si ridisegnava. Ora
+`viaEuroApriOrdine(n)` passa prima dalla radice «Ordini»
+(`go('affari')`: fra viste alla stessa profondità `navRiflette`
+SOSTITUISCE la entry della cassa) e solo al giro dopo (setTimeout, dopo
+il microtask del MutationObserver che scrive la cronologia) apre
+l'ordine, che le si spinge sopra. Vale per l'ordine nato, per lo scambio
+finito e per il salvadanaio. Strada scartata: azzerare `acqDati` come
+dopo un pagamento normale, che porta l'indietro alla vetrina e non agli
+ordini. Prova: `prove_sbaratto_avvisi_venditore` (controprova rossa).
+NON provato dal vivo: il motore della cronologia si fida del giro dei
+microtask, da guardare sul telefono.
