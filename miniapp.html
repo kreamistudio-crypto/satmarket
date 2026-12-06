@@ -95,6 +95,12 @@
     color-scheme:light;
     --bg:#FAF4E4; --card:#FFFFFF; --ink:#23282C; --muted:#8A8271;
     --line:#E8DFC8; --sats:#F7931A; --sats-soft:#FDEBD3;
+    /* L'ARANCIO DI CASA (6 dic 2026, cantiere arancio-mancante): nove
+       regole lo chiamavano `var(--orange)` (il bordo del mio biglietto
+       P2P, «mancati», «tuo», gli anelli della tastiera) ma nessun :root
+       lo dichiarava, e quei contorni non si vedevano. E' lo stesso
+       #FF8A00 dei «quadri», uguale di giorno e di sera. */
+    --orange:#FF8A00;
     --trust:#1B8B54; --trust-soft:#E7F5EC;
     --barra-da:#DCEEE4; --barra-a:#8FCBAB;
     --danger:#C2410C;
@@ -1118,8 +1124,9 @@
      pagamento (`sponsor_fino`), anche dopo che la card e' scesa.
      La tinta e' un background-IMAGE sopra il colore della card, che
      resta il suo in chiaro e in scuro. L'ARANCIO E' SCRITTO IN CHIARO (#FF8A00, quello dei «quadri» di
-     casa): `var(--orange)` in questo file NON e' definita — la cita un
-     commento, ma nessun :root la dichiara — e la cornice spariva. */
+     casa): quando nacque `var(--orange)` non era definita — la citava un
+     commento, ma nessun :root la dichiarava — e la cornice spariva (dal
+     6 dic 2026 il :root la dichiara, stesso #FF8A00). */
   .card.sponsor{
     background-image:linear-gradient(180deg,rgba(255,138,0,.22),rgba(255,138,0,.08));
     box-shadow:0 0 0 2px #FF8A00,0 8px 22px rgba(255,138,0,.35)}

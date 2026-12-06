@@ -99202,3 +99202,7 @@ Controprove: cinque rotture, ognuna rossa sulla sua prova. Dal vivo
 scuro e chiaro, desktop a 1700 px, nessun errore JS; da anonimi il tocco
 apre il negozio. Da guardare dopo la promozione, entrati: il tocco sul
 riquadro apre il carrello vuoto.
+
+## L'arancio che mancava (6 dic 2026, cantiere arancio-mancante)
+
+Notato nel cantiere ordini-schede: nove regole CSS di `miniapp.html` chiamavano `var(--orange)` (il bordo e l'anello del mio biglietto P2P `.p2p-mio`, la scritta `.p2p-mancati`, il `.p2p-tuo`, gli anelli `:focus-visible` del banner fee, del valore P2P e della porta della classifica dei giorni) ma nessun `:root` la dichiarava: il valore non valeva e quei colori e contorni non si vedevano. Il coordinatore, per Andrea: «sistema anche gli altri». DECISO: una riga nel `:root`, `--orange:#FF8A00`, l'arancio dei «quadri» già scritto in chiaro nelle card promosse; uguale di giorno e di sera (il tema scuro la eredita). SCARTATO: riscrivere le nove regole col colore in chiaro (nove ritocchi invece di uno, e la prossima regola che scrive `var(--orange)` cadrebbe di nuovo). Corretti il commento delle card promosse e il nome della spunta di `prove_promozioni`, che dicevano «non esiste». PROVATO: spunta nuova in `prove_reputazione_p2p` (chi chiama `var(--orange)` la trova nel `:root`), controprova rossa togliendo la riga; in Chromium `--orange` vale #FF8A00 e `.p2p-mancati` è rgb(255, 138, 0). NON PROVATO DAL VIVO: i contorni sul telefono.

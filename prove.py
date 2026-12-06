@@ -192733,6 +192733,12 @@ console.log(JSON.stringify(c));
     prova("...e il CSS del marchio e' arancio, il veto ha il suo riquadro, le scelte sono pillole",
           [True, True, True],
           [".p2p-mancati{color:var(--orange);" in m, ".p2p-veto{" in m, ".p2p-accesso-chip.on{" in m])
+    # L'ARANCIO DI CASA (6 dic 2026, cantiere arancio-mancante): chi usa
+    # var(--orange) deve trovarla dichiarata, o il contorno non si vede
+    _root = m[m.index("  :root{\n    color-scheme:light;"):]
+    _root = _root[:_root.index("\n  }")]
+    prova("...e l'arancio che chiamano (var(--orange)) e' dichiarato nel :root, il #FF8A00 di casa",
+          (True, True), ("var(--orange)" in m, "\n    --orange:#FF8A00;\n" in _root))
 
 
 def prove_logo_compra_vendi():
@@ -239678,8 +239684,8 @@ INSERT INTO utenti VALUES(1, 500),(2, 300),(3, 0),(4, 50),(5, 900);""")
            "76%,100%{top:8px;left:21%;transform:none;\n"
            "      box-shadow:0 0 0 1.5px #FF8A00" in _css,
            "  .pa-v.pa-vt{background-image:linear-gradient(" in _css))
-    prova("...l'arancio delle card promosse e' scritto in chiaro: "
-          "var(--orange) qui non esiste", 0,
+    prova("...l'arancio delle card promosse e' scritto in chiaro "
+          "(nato quando var(--orange) non esisteva)", 0,
           sum(_css[_css.index(k):_css.index("}", _css.index(k))].count("var(--orange)")
               for k in ("  .card.sponsor{", "  .card-sponsor{", "  .pa-v.pa-vt{", "  .pa-sp{")))
     # «IN VETRINA» (25 nov 2026, Andrea: «togli tappo», poi «usa la 6» fra
