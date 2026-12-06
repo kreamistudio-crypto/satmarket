@@ -98964,3 +98964,24 @@ Prove con controprove: `prove_sbaratto_avvisi_venditore` (banco node del
 velo: su in attesa, foglio chiuso, giù a ordine nato, foglio dopo il
 tempo massimo) e `prove_non_hai_sats`. Nessun testo nuovo. NON provato
 dal vivo.
+
+## Il blocco automatico parte appena arriva la richiesta, non solo tornando sulla scheda (6 dic 2026, cantiere blocco-auto-subito)
+
+Prova D dal vivo (Andrea vende col wallet Coinos collegato sul PC, nel
+browser, pagina aperta sul Profilo; Top34 paga con $₿aratto): lo
+scambio sul PC diceva «Blocca i sats» e il wallet NON partiva; è partito
+appena Andrea ha cambiato scheda ed è tornato (`visibilitychange` →
+`bloccoAutoTutti`). Causa: in `applicaMessaggioP2P` il ramo del wallet
+scattava solo all'INGRESSO nello stato (`prima !== 'attesa_mia_hold'`),
+ma sul PC lo stato era già arrivato dalla foto del server
+(`adottaScambiServerP2P`) prima del messaggio di Mostro con la fattura:
+al messaggio `prima` era già attesa_mia_hold, e nessuno pagava. Cura: il
+ramo del wallet guarda solo che la richiesta sia viva e non provata
+(`bloccoAutoPronto`; il segno `o.bloccoAuto` = bolt11 tiene una prova
+sola per richiesta), e dopo ogni adozione delle righe del server parte
+anche `bloccoAutoTutti`. Il toast «tocca a te» resta all'ingresso.
+Visto anche: il wallet NWC vale solo sul dispositivo dove è collegato
+(voluto: la stringa non esce mai dal browser), detto nel libro di Tappo.
+Prove con controprova: `prove_blocco_automatico` (rossa col vecchio
+`prima !==` e senza la riga dopo l'adozione), `prove_p2p_silenzi`.
+NON provato dal vivo.

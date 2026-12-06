@@ -104357,7 +104357,13 @@ function applicaMessaggioP2P(ord, dentro){
   /* TOCCA A TE, OVUNQUE TU SIA (17 set 2026): la richiesta di bloccare
      la garanzia ha un quarto d'ora di vita, e prima si vedeva solo con
      lo scambio gia' aperto davanti. Il toast non guarda la vista. */
-  if (nuovo.stato === 'attesa_mia_hold' && prima !== 'attesa_mia_hold'
+  /* NON SOLO ALL'INGRESSO (6 dic 2026, prova D dal vivo): sul PC di chi
+     vendeva lo stato era gia' arrivato dalla foto del server
+     (`adottaScambiServerP2P`) prima del messaggio con la fattura, quindi
+     `prima` era gia' attesa_mia_hold e il wallet partiva solo quando la
+     pagina tornava davanti. Basta la richiesta viva e non provata: il
+     segno sulla riga (`o.bloccoAuto` = la bolt11) tiene una prova sola. */
+  if (nuovo.stato === 'attesa_mia_hold'
       && holdVivaP2P(nuovo) && typeof bloccoAutoPronto === 'function'
       && bloccoAutoPronto(nuovo)) {
     /* «⚡ BLOCCO AUTOMATICO» (4 dic 2026): la garanzia la paga il wallet
@@ -124154,6 +124160,10 @@ function adottaScambiServerP2P(locali){
   /* dopo la fotografia del server, la ridata del deposito di chi paga in
      euro riparte da sola (5 dic 2026): fuori dal giro, a righe scritte */
   setTimeout(() => { if (typeof viaEuroRiprovaRidai === 'function') viaEuroRiprovaRidai(); }, 0);
+  /* ...e il blocco automatico guarda subito le righe adottate (6 dic 2026):
+     una richiesta della garanzia arrivata intanto si paga senza aspettare
+     che la pagina torni davanti */
+  setTimeout(() => { if (typeof bloccoAutoTutti === 'function') bloccoAutoTutti(); }, 0);
   if (!p2pScambiServer) return 0;
   const mz = mazzoMostro();
   const adesso = Math.floor(Date.now() / 1000);

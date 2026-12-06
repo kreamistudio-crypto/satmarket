@@ -228573,6 +228573,17 @@ console.log(JSON.stringify(r));
     prova("alla richiesta della garanzia col blocco pronto paga il wallet, e il "
           "foglio col QR non si apre", [True, False],
           ["setTimeout(() => bloccoAutoP2P(nuovo.id), 0);" in ramo, "apriHoldP2P" in ramo])
+    # (6 dic 2026, prova D dal vivo) non solo all'INGRESSO nello stato: sul
+    # PC lo stato era arrivato prima dalla foto del server, e il wallet
+    # partiva solo tornando sulla scheda
+    testa = mini[mini.rindex("if (nuovo.stato === 'attesa_mia_hold'", 0, i):i]
+    prova("...anche se lo stato era gia' arrivato dalla foto del server (niente "
+          "«prima !== attesa_mia_hold» nel ramo del wallet), e dopo l'adozione "
+          "delle righe del server il blocco guarda subito tutte le richieste",
+          [False, True],
+          ["prima !==" in testa,
+           "setTimeout(() => { if (typeof bloccoAutoTutti === 'function') bloccoAutoTutti(); }, 0);"
+           in _fn_js(mini, "function adottaScambiServerP2P(locali){")])
     riga = _fn_js(mini, "function rigaBloccoAuto(){")
     prova("l'interruttore nel Profilo, col testo approvato e solo con un wallet che "
           "sa pagare", [True, True, True],
