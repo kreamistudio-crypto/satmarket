@@ -43490,6 +43490,10 @@ function pannelloDaPagare(o){
    quando l'ordine non e' piu' quello a schermo — nessuno deve
    ricordarsi di spegnerlo. */
 let orologioOrdine = null;
+/* il tasto dell'annullo di chi compra, con l'id: l'orologio lo aggiunge
+   quando lo scambio di $₿aratto cade a pagina aperta (6 dic 2026, Andrea
+   dalla prova C: «sono dovuto uscire e rientrare per vederlo») */
+const ANNULLA_ORDINE_BTN = `<button class="btn danger-ghost" id="ordAnnullaBtn" onclick="annullaOrdine()">✖️ Annulla questo ordine</button>`;
 function avviaOrologioOrdine(o){
   if (orologioOrdine) { clearInterval(orologioOrdine); orologioOrdine = null; }
   if (!(o && o.role === 'buyer' && o.state === 'creato')) return;
@@ -43508,7 +43512,12 @@ function avviaOrologioOrdine(o){
       if (ve && typeof viaEuroRiprovaRidai === 'function') viaEuroRiprovaRidai();
       const v = ve ? viaEuroPassoOrdine(ve) : null;
       if (!v && ormaBox === 'caduto') return;   /* gia' detto, si resta fermi */
-      if (!v || v.orma !== ormaBox) box.outerHTML = pannelloDaPagare(o);
+      if (!v || v.orma !== ormaBox) {
+        /* lo scambio e' appena caduto: il riquadro dice «Annulla l'ordine
+           qui sotto», e il tasto (che a scambio vivo non c'era) arriva qui */
+        box.outerHTML = pannelloDaPagare(o)
+          + (!v && !el('ordAnnullaBtn') ? ANNULLA_ORDINE_BTN : '');
+      }
       return;
     }
     const riga = el('ordFatturaScade');
@@ -47642,7 +47651,7 @@ function openOrder(id){
       ${pannelloServizioCompratore(o)}
       ${o.role==='buyer' && s==='creato' ? (euroInCorsa ? '' : pannelloDaPagare(o))
         + (typeof viaEuroScambioDellOrdine === 'function' && (viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) ? ''
-           : `<button class="btn danger-ghost" onclick="annullaOrdine()">✖️ Annulla questo ordine</button>`) : ''}
+           : ANNULLA_ORDINE_BTN) : ''}
       ${/* L'ANNULLO DEL VENDITORE (1 ott 2026): finche' non ha spedito
             — in attesa del pagamento o coi sats gia' in cassaforte — e
             mai a pagamento in volo. Da 'shipped' in poi il bottone non
@@ -92579,9 +92588,11 @@ async function viaEuroContinua(){
     o.viaEuro = {annuncio: l.id, totale: viaEuroSats};
     scriviOrdineP2P(o);
   }
-  if (o && o.stato === 'attesa_mia_fattura') viaEuroDeposito(s.id);
-  /* ...e il foglio segue lo scambio, un passo alla volta */
+  /* ...e il foglio segue lo scambio, un passo alla volta: PRIMA del
+     deposito, cosi' il velo dell'attesa e' gia' su e non c'e' un attimo
+     scoperto fra la presa e la pagina dell'ordine (6 dic 2026) */
   if (o && o.viaEuro) viaEuroSegui(s.id);
+  if (o && o.stato === 'attesa_mia_fattura') viaEuroDeposito(s.id);
 }
 /* LA FATTURA AL COORDINATORE E' IL DEPOSITO DELL'ORDINE: la cassa del
    server la conia per i sats esatti che il coordinatore ha chiesto
@@ -92596,7 +92607,9 @@ async function viaEuroDeposito(id){
   const sats = Number(o.satsMiei) || 0;
   if (!(sats > 0)) return false;
   ve.inviando = true;
-  const rip = attesaP2P('Sto preparando il pagamento…');
+  /* col velo dell'attesa gia' su non se ne alza un secondo: chiudendosi
+     toglierebbe anche quello (6 dic 2026) */
+  const rip = viaEuroVelo ? null : attesaP2P('Sto preparando il pagamento…');
   try {
     const r = await fetch(`${API_BASE}/orders`, {
       method: 'POST',
@@ -92614,6 +92627,7 @@ async function viaEuroDeposito(id){
     scriviOrdineP2P(agg);
     delete viaEuroInCorso[id];
     if (p2pOrdineAperto === id) renderOrdineP2P();
+    if (viaEuroSeguo === id) renderViaEuroPasso();
     return true;
   } catch(e) {
     ve.inviando = false;
@@ -92773,15 +92787,43 @@ function viaEuroRiprovaRidai(){
   });
   return partiti;
 }
+/* SOLO IL CERCHIO CHE GIRA (6 dic 2026, Andrea dalla prova: dopo
+   «Continua» il velo al centro diceva «Sto preparando il pagamento…», e
+   sotto saliva anche il foglio con la stessa frase: «non c'è bisogno»).
+   Finche' l'ordine del mercatino non c'e' (passo 'attesa' senza ordine)
+   resta alzato il velo, e il foglio non sale; appena c'e', il velo
+   scende e si apre la pagina dell'ordine. Il velo non puo' restare su
+   per sempre (un velo aperto e' l'app bloccata): dopo
+   VIA_EURO_VELO_MAX_MS scende e torna il foglio con la frase, come prima. */
+let viaEuroVelo = null;       // il velo alzato per lo scambio seguito
+let viaEuroVeloDa = 0;
+let VIA_EURO_VELO_MAX_MS = 45000;
+function viaEuroVeloSu(){
+  if (viaEuroVelo) return;
+  viaEuroVelo = attesaP2P('Sto preparando il pagamento…');
+  viaEuroVeloDa = Date.now();
+}
+function viaEuroVeloGiu(){
+  if (!viaEuroVelo) return;
+  const rip = viaEuroVelo;
+  viaEuroVelo = null;
+  viaEuroVeloDa = 0;
+  rip();
+}
 function viaEuroSegui(id){
   viaEuroSeguo = id;
   viaEuroOrma = '';
   renderViaEuroPasso();
-  el('sheetBg').classList.add('open');
-  el('viaEuroSheet').classList.add('open');
+  /* il foglio sale solo se serve ancora (non col velo, non se il passo
+     ha gia' portato altrove) */
+  if (viaEuroSeguo === id && !viaEuroVelo) {
+    el('sheetBg').classList.add('open');
+    el('viaEuroSheet').classList.add('open');
+  }
   if (!viaEuroBattito) viaEuroBattito = setInterval(() => {
     const f = el('viaEuroSheet');
-    if (!viaEuroSeguo || !f || !f.classList.contains('open')) {
+    if (!viaEuroSeguo || !f || (!f.classList.contains('open') && !viaEuroVelo)) {
+      viaEuroVeloGiu();
       clearInterval(viaEuroBattito); viaEuroBattito = null; return;
     }
     /* lo scambio on-chain lo sa il server: si rilegge ogni dieci secondi */
@@ -92800,8 +92842,21 @@ function renderViaEuroPasso(){
   if (passo === 'attesa' && o && o.stato === 'attesa_mia_fattura'
       && (viaEuroInCorso[o.id] || {}).fallito) passo = 'pagina';
   const nOrdine = o && o.viaEuro ? Number(o.viaEuro.ordine) || 0 : 0;
+  /* il velo resta solo nell'attesa senza ordine, e non oltre il suo tempo */
+  const colVelo = passo === 'attesa' && !(nOrdine > 0)
+    && !(viaEuroVelo && Date.now() - viaEuroVeloDa >= VIA_EURO_VELO_MAX_MS);
+  if (colVelo) viaEuroVeloSu();
+  else if (viaEuroVelo) {
+    viaEuroVeloGiu();
+    /* scaduto il tempo del velo si torna al foglio con la frase */
+    if (passo === 'attesa' && !(nOrdine > 0) && viaEuroSeguo) {
+      viaEuroOrma = '';
+      el('sheetBg').classList.add('open');
+      el('viaEuroSheet').classList.add('open');
+    }
+  }
   const orma = passo + ':' + (o ? o.stato : '') + ':' + (o && recapitoEuroArrivatoP2P(o) ? 1 : 0)
-    + ':' + (nOrdine > 0 ? 1 : 0);
+    + ':' + (nOrdine > 0 ? 1 : 0) + ':' + (viaEuroVelo ? 'v' : '');
   if (!box || orma === viaEuroOrma) return;
   viaEuroOrma = orma;
   /* LA PRESA NON E' ANDATA (4 dic 2026, prova dal vivo: l'ordine l'aveva

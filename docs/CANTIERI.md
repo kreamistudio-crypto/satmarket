@@ -98942,3 +98942,25 @@ sinistra e ₿ a destra, al contrario dell'interruttore grande sotto
 toggle di vista di sempre (senza $₿aratto) resta com'era.
 Prove con controprove: `prove_pagina_acquisto`. Libro di Tappo aggiornato.
 NON provato dal vivo.
+
+## $₿aratto dopo Continua: solo il velo che gira, niente foglio dal basso; «Annulla questo ordine» subito quando lo scambio cade (6 dic 2026, cantiere sbaratto-senza-velo)
+
+Dalla prova di Andrea del 6 dic: dopo «Continua» girava il velo al
+centro «Sto preparando il pagamento…» e INSIEME saliva dal basso il
+foglio $₿aratto con la stessa frase. Andrea: il velo è giusto, il foglio
+no. Ora mentre il pagamento si prepara (passo 'attesa', ordine non ancora
+nato) resta su SOLO il velo (`viaEuroVeloSu`/`viaEuroVeloGiu`, tenuto da
+`renderViaEuroPasso` a ogni battito), e il foglio non si apre
+(`viaEuroSegui` lo apre solo senza velo); appena nasce l'ordine il velo
+scende e si apre la pagina a passi come prima. Se dopo 45 s
+(`VIA_EURO_VELO_MAX_MS`) è ancora tutto fermo, il velo scende e torna il
+foglio, così chi aspetta vede a che punto è e può annullare. Poi: quando
+lo scambio cadeva con la pagina dell'ordine aperta, l'orologio metteva il
+riquadro «Il pagamento in euro non è partito» ma il tasto «✖️ Annulla
+questo ordine» compariva solo uscendo e rientrando: ora l'orologio lo
+aggiunge subito (`ANNULLA_ORDINE_BTN`, una sola stringa per openOrder e
+orologio, mai doppio).
+Prove con controprove: `prove_sbaratto_avvisi_venditore` (banco node del
+velo: su in attesa, foglio chiuso, giù a ordine nato, foglio dopo il
+tempo massimo) e `prove_non_hai_sats`. Nessun testo nuovo. NON provato
+dal vivo.

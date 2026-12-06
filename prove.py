@@ -226373,7 +226373,8 @@ def prove_non_hai_sats():
           and "'Ho inviato gli euro'" in pvo
           and "'<div class=\"pe-card vivo\"><h3>Stiamo controllando il pagamento</h3>'" in pvo and "verificaDaOrdine(this)" in pvo
           and "(viaEuroScambioDellOrdine(o.id) || viaEuroFermoComeVivo(o.id)) ? ''" in mini
-          and "if (!v || v.orma !== ormaBox) box.outerHTML = pannelloDaPagare(o);" in mini)
+          and "if (!v || v.orma !== ormaBox) {\n        /* lo scambio e' appena caduto" in mini
+          and "box.outerHTML = pannelloDaPagare(o)\n" in mini)
     prog0 = (_fn_js(mini, "function viaEuroScambioDellOrdine(id){") + r"""
 const P2P_FINALI = ['annullato'];
 const tab = {
@@ -228302,6 +228303,52 @@ def prove_sbaratto_avvisi_venditore():
           ["toast(viaEuroDi(o, 'Il pagamento in euro non è partito') + ': non hai pagato niente', 6000);" in rvp,
            "openOrder(nOrdine)" in rvp,
            rvp.index("VIA_EURO_CADUTI.indexOf(o.stato) >= 0") < rvp.index("openOrder(nOrdine)")])
+    # SOLO IL CERCHIO CHE GIRA (6 dic 2026, Andrea dalla prova): finche'
+    # l'ordine non c'e', il velo al centro e niente foglio dal basso
+    prog_v = ("let viaEuroSeguo = '', viaEuroOrma = '', viaEuroBattito = 1;\n"
+              "const F = {sheetBg: new Set(), viaEuroSheet: new Set()};\n"
+              "const el = id => ({classList: {add: c => F[id].add(c), remove: c => F[id].delete(c),"
+              " contains: c => F[id].has(c)}});\n"
+              "let veli = 0; function attesaP2P(t){ veli++; return () => { veli--; }; }\n"
+              "let ATTESA = true;\n"
+              "function renderViaEuroPasso(){ if (ATTESA) viaEuroVeloSu(); else viaEuroVeloGiu(); }\n"
+              + _fn_js(mini, "function viaEuroVeloSu(){") + "\n"
+              + _fn_js(mini, "function viaEuroVeloGiu(){") + "\n"
+              + "let viaEuroVelo = null, viaEuroVeloDa = 0;\n"
+              + _fn_js(mini, "function viaEuroSegui(id){") + r'''
+const r = {};
+viaEuroSegui('x');
+r.attesa = [veli, F.viaEuroSheet.has('open')];
+viaEuroSegui('x');
+r.unSolo = veli;
+ATTESA = false; renderViaEuroPasso();
+r.giu = veli;
+viaEuroSegui('y');
+r.foglio = F.viaEuroSheet.has('open');
+console.log(JSON.stringify(r));
+''')
+    rv = _node_banco(prog_v)
+    if rv is None:
+        salta("il velo dell'attesa di $₿aratto", "node non installato")
+    else:
+        prova("dopo «Continua», nell'attesa senza ordine: il cerchio al centro (uno "
+              "solo) e il foglio NON sale; fuori dall'attesa il velo scende e il "
+              "foglio torna", [[1, False], 1, 0, True],
+              [rv.get("attesa"), rv.get("unSolo"), rv.get("giu"), rv.get("foglio")])
+    prova("...il velo ha un tempo massimo (poi torna il foglio), il deposito non "
+          "ne alza un secondo, e il foglio segue lo scambio PRIMA del deposito",
+          [True, True, True, True],
+          ["&& !(viaEuroVelo && Date.now() - viaEuroVeloDa >= VIA_EURO_VELO_MAX_MS);" in rvp,
+           "const rip = viaEuroVelo ? null : attesaP2P('Sto preparando il pagamento…');" in mini,
+           "if (o && o.viaEuro) viaEuroSegui(s.id);\n  if (o && o.stato === 'attesa_mia_fattura') viaEuroDeposito(s.id);" in mini,
+           "let VIA_EURO_VELO_MAX_MS = 45000;" in mini])
+    # IL TASTO DELL'ANNULLO ARRIVA CON LO SCAMBIO CADUTO (6 dic 2026, prova C)
+    ao = _fn_js(mini, "function avviaOrologioOrdine(o){")
+    prova("lo scambio cade a pagina aperta: l'orologio ridisegna il riquadro E "
+          "aggiunge «Annulla questo ordine» se non c'e' (prima serviva uscire e "
+          "rientrare)", [True, True],
+          ["+ (!v && !el('ordAnnullaBtn') ? ANNULLA_ORDINE_BTN : '');" in ao,
+           'id="ordAnnullaBtn" onclick="annullaOrdine()">✖️ Annulla questo ordine</button>' in mini])
     # IL TOGGLE DEL CONTO E' COME PAGHI (5 dic 2026, Andrea dalla prova)
     prog_t = ("let valutaVista = 'eur'; let viaEuroScelgoEuro = null; let inEuro = false;\n"
               "function viaEuroInEuro(){ return viaEuroScelgoEuro === null ? inEuro : viaEuroScelgoEuro; }\n"
