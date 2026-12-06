@@ -71138,8 +71138,12 @@ const LOG = [], ALLOG = [];
 const _push = LOG.push.bind(LOG);
 LOG.push = (...x) => { ALLOG.push(...x); return _push(...x); };
 function fintoEl(id){ const cl = new Set(); let html = '', scritte = 0;
+  /* querySelector (6 dic 2026): `misuraFilaP2P` (Home dal PC) cerca la
+     prima card della fila per misurarla; nel banco non ce n'e', larghezza 0,
+     e lo zoom resta quello di serie */
   return {id, style: {}, textContent: '', value: '', className: '', dataset: {},
     classList: {add: c => cl.add(c), remove: c => cl.delete(c), contains: c => cl.has(c)},
+    querySelector: () => null,
     get innerHTML(){ return html; }, set innerHTML(v){ html = v; scritte++; },
     get scritte(){ return scritte; }}; }
 const EL = {};
