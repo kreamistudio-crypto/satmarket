@@ -92480,6 +92480,8 @@ function viaEuroOrdiniPrendibili(){
   return tutti.filter(o => {
     const v = (o && typeof p2pPrendibili === 'object' && p2pPrendibili[o.id]) || null;
     if (v && v.ok === false) return false;
+    /* (6 dic 2026, niente-bitsa) mai uno coi codici al posto dei contanti */
+    if (typeof nascostoPerCodiciP2P === 'function' && nascostoPerCodiciP2P(o)) return false;
     const filtro = typeof filtroOrdineP2P === 'function' ? filtroOrdineP2P(o) : 0;
     return !(filtro > 0) || !!(v && v.ok === true);
   });
@@ -95191,6 +95193,9 @@ function passaFiltroP2P(o, f){
      ogni altra regola e anche senza un filtro, tranne che per chi l'ha
      scritto. */
   if (typeof nascostoPerParacaduteP2P === 'function' && nascostoPerParacaduteP2P(o)) return false;
+  /* ...e QUELLO COI CODICI (6 dic 2026, niente-bitsa): Bitsa o una
+     ricarica al posto dei contanti, anche senza un filtro */
+  if (typeof nascostoPerCodiciP2P === 'function' && nascostoPerCodiciP2P(o)) return false;
   if (!o || !f) return true;
   /* «No altcoin» e «No stablecoin» (18 nov 2026): fuori chi si paga solo in quelle */
   if (typeof fuoriPerMoneteP2P === 'function' && fuoriPerMoneteP2P(o, f)) return false;
@@ -115356,9 +115361,41 @@ function zonaPulitaP2P(t){
    «Contanti» e' fra i metodi (anche insieme ad altri: chi prende puo'
    scegliere proprio quello — la regola del tetto); senza contanti il
    campo non c'e' e il giudice tace, qualunque cosa ci sia scritta. */
+/* NIENTE CODICI NEL CONTANTI (6 dic 2026, cantiere niente-bitsa, si' di
+   Andrea): con «Contanti» la zona e' un POSTO. Una zona che parla di
+   Bitsa, ricariche, buoni, codici o tabacchino non si pubblica — il
+   codice al tabacchino e' al portatore, e in disputa non c'e' prova. La
+   STESSA espressione del server (`P2P_CODICI_VIETATI`: una sentinella di
+   prove.py le tiene uguali). Il perche' intero sta li'. */
+const P2P_CODICI_VIETATI = /bitsa|ricaric|tabacc|gift\s*card|voucher|paysafe|coupon|codic|\bbuon[oi]\b/i;
+const P2P_CODICI_NO_FRASE = 'Bitsa, ricariche, buoni e codici non si accettano su Barattolo: un codice si usa una volta sola e, se qualcosa va storto, nessuno può provare chi ha ragione. Nella zona scrivi solo dove vi incontrate, per esempio «Milano centro».';
+/* PURA: la zona parla di codici? */
+function zonaVietataP2P(z){
+  return typeof z === 'string' && P2P_CODICI_VIETATI.test(z);
+}
+/* PURA: un ordine coi codici al posto dei contanti — la zona (solo col
+   contanti) o un metodo scritto a mano da un altro client. Il tabacchino
+   di Barattozon e' nostro, e si salta per nome (con la sua cifra). */
+function codiciVietatiP2P(metodi, zona){
+  const m = (Array.isArray(metodi) ? metodi : []).map(x => String(x || '').trim());
+  const tab = x => typeof P2P_TABACCHINO_PM !== 'undefined' ? P2P_TABACCHINO_PM.test(x)
+    : x === 'Contanti al tabacchino';
+  if (m.some(x => !tab(x) && zonaVietataP2P(x))) return true;
+  return m.indexOf('Contanti') >= 0 && zonaVietataP2P(zona);
+}
+/* l'ordine di un ALTRO coi codici: fuori dal libro e dalla fila della
+   home. Il mio resta, che lo devo poter ritirare (come il paracadute) */
+function nascostoPerCodiciP2P(o){
+  if (!o || !o.id) return false;
+  if (typeof ordineTuoP2P === 'function' && ordineTuoP2P(o.id, o)) return false;
+  const z = typeof zonaOrdineP2P === 'function' ? zonaOrdineP2P(o) : (o.zona || '');
+  return codiciVietatiP2P(o.metodi, z);
+}
 function giudiceZonaP2P(zona, metodi){
   if (!contantiAManoP2P(metodi)) return '';
-  if (zonaPulitaP2P(zona)) return '';
+  if (zonaPulitaP2P(zona))
+    return typeof zonaVietataP2P === 'function' && zonaVietataP2P(zonaPulitaP2P(zona))
+      ? P2P_CODICI_NO_FRASE : '';
   const scritta = String(zona == null ? '' : zona).replace(/\s+/g, ' ').trim();
   return Array.from(scritta).length > P2P_ZONA_MAX
     ? 'La zona di scambio è troppo lunga: al massimo ' + P2P_ZONA_MAX + ' caratteri'
@@ -126564,6 +126601,8 @@ function ordiniVetrinaP2P(libro, adesso, mio){
     .filter(o => !(typeof nascostoPerPausaP2P === 'function' && nascostoPerPausaP2P(o)))
     /* ...e quelli col paracadute aperto (13 ott 2026) */
     .filter(o => !(typeof nascostoPerParacaduteP2P === 'function' && nascostoPerParacaduteP2P(o)))
+    /* ...e quelli coi codici al posto dei contanti (6 dic 2026, niente-bitsa) */
+    .filter(o => !(typeof nascostoPerCodiciP2P === 'function' && nascostoPerCodiciP2P(o)))
     /* ...e quelli in moneta col «₿ Bitcoin only» acceso (18 nov 2026),
        PRIMA del taglio: i posti vanno a chi resta */
     .filter(o => !(typeof nascostoBitcoinOnlyP2P === 'function' && nascostoBitcoinOnlyP2P(o)))

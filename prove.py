@@ -15822,7 +15822,12 @@ def contanti_zona_js(mini):
             + _riga_js(mini, "const P2P_CONTANTI_ICO = ") + _riga_js(mini, "let p2pZone = ")
             # (10 ott 2026, i ritocchi) l'ultima zona usata
             + _riga_js(mini, "let p2pZonaUltima = ") + _riga_js(mini, "let p2pZonaToccata = ")
+            # (6 dic 2026, niente-bitsa) i codici al posto dei contanti
+            + _riga_js(mini, "const P2P_CODICI_VIETATI = ")
+            + _riga_js(mini, "const P2P_CODICI_NO_FRASE = ")
             + "".join(_fn_js(mini, f) for f in (
+                "function zonaVietataP2P(z){", "function codiciVietatiP2P(metodi, zona){",
+                "function nascostoPerCodiciP2P(o){",
                 "function contantiAManoP2P(metodi){", "function zonaPulitaP2P(t){",
                 "function giudiceZonaP2P(zona, metodi){", "function zonaDaCampiP2P(campi){",
                 "function zonaOrdineP2P(o){", "function zoneDaDichiarareP2P(ids){",
@@ -93766,9 +93771,12 @@ def prove_p2p_server():
     # ...E IN DIECI (4 dic 2026 sera, cantiere sbaratto-cure): anche «Salva»
     # del foglio della pausa, a pausa non attiva, toglie il segno dalle MIE
     # card (`salvaPausaP2P`), come «Togli la pausa».
+    # ...E IN UNDICI (6 dic 2026, cantiere niente-bitsa): l'ordine coi codici
+    # al posto dei contanti esce dal libro degli ALTRI e resta a chi l'ha
+    # scritto (`nascostoPerCodiciP2P`), come il paracadute.
     prova("...e il giudice unico lo chiamano la card, la porta, la cintura, il "
           "dettaglio, la fila della home, il «Condividi», la pausa, la pausa tolta, "
-          "il salva della pausa e il paracadute", 10,
+          "il salva della pausa, il paracadute e i codici al posto dei contanti", 11,
           solo_codice(mini).count("ordineTuoP2P(") - 1)
     # --- 15c) LA CINTURA PRIMA DI FIRMARE (14 set 2026) ------------
     # Lo strato sotto all'avviso: OTTO posti derivano la trade key dal
@@ -240437,7 +240445,7 @@ def _esce(f):
 # cambio libero), onchain (il 2-di-3 e RGB).
 CATEGORIE = {
     "p2p": """
-    gruppo_influencer influencer_referral influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
+    niente_bitsa gruppo_influencer influencer_referral influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
     controllo_fattura_p2p incasso_da_solo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
@@ -241755,6 +241763,139 @@ console.log(JSON.stringify({
           ": o.consegnaScelta==='ritiro' ? 'Ritirato' : 'Ricevuto') + ', libera i sats'" in oo)
 
 
+def prove_niente_bitsa():
+    """NIENTE CODICI NEL CONTANTI (6 dic 2026, cantiere niente-bitsa, si' di
+    Andrea «si a tutto»): un utente pubblicava ordini «Contanti» con
+    «Ricarica Bitsa Tabacchino» nel campo della zona. Il codice Bitsa e'
+    al portatore e in disputa non c'e' prova: la zona coi codici non si
+    pubblica (telefono e server, Lightning e on-chain), un metodo scritto
+    a mano che li dice nemmeno, e gli ordini gia' nel libro spariscono
+    dal libro, dalla fila della home, dalla mappa, dalla 🔔 e dai canali —
+    tranne a chi li ha scritti. I giudici sono PURI: il server qui in
+    exec, il telefono in node; le due espressioni sono la stessa."""
+    print("\n[niente Bitsa: i codici al posto dei contanti]")
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+
+    # --- 1) IL SERVER, puro --------------------------------------------
+    amb = {"re": re, "json": json, "_euro_tabacchino":
+           lambda m: 23.47 if str(m).startswith("Contanti al tabacchino ") else 0}
+    i = src.index("\nP2P_CODICI_VIETATI = ") + 1
+    exec(src[i:src.index("\n\n\ndef _dichiara_zone_p2p(", i)], amb)
+    for riga in ("\nP2P_ZONA_MAX = ", "\n_ZONA_VIA_P2P = "):
+        j = src.index(riga) + 1
+        exec(src[j:src.index("\n", j)], amb)
+    for f in ("_fmt_sats", "_metodi_libro", "_zona_pulita_p2p", "_p2p_onchain_campo",
+              "p2p_onchain_giudica_contanti"):
+        exec(pezzo(f), amb)
+    zv, cv = amb["_zona_vietata_p2p"], amb["_codici_vietati_p2p"]
+    SI = ["Ricarica Bitsa Tabacchino", "Comodamente con ricarica Bitsa", "BITSA",
+          "dal tabaccaio sotto casa", "Tabaccheria via Roma", "Gift Card Amazon",
+          "giftcard", "PaySafeCard", "voucher", "coupon", "ti mando il codice",
+          "buoni pasto", "buono Amazon"]
+    NO = ["Milano centro", "Buonconvento", "Codogno", "Bitcoin meetup Torino",
+          "Roma Termini", "Ricca di Mezzo", ""]
+    prova("la zona coi codici: Bitsa, ricariche, tabacchino, gift card, buoni e codici",
+          [True] * len(SI), [zv(z) for z in SI])
+    prova("...i posti veri no, nemmeno Buonconvento e Codogno; un non-testo non e' una zona",
+          [False] * (len(NO) + 2), [zv(z) for z in NO] + [zv(None), zv(12)])
+    prova("l'ordine coi codici: la zona conta solo col «Contanti», anche fra piu' metodi; "
+          "un metodo a mano coi codici sempre; il tabacchino di Barattozon e' nostro",
+          [True, False, True, True, True, False, False, False, False],
+          [cv(["Contanti"], "Ricarica Bitsa Tabacchino"), cv(["SEPA"], "Ricarica Bitsa"),
+           cv(["SEPA", "Contanti"], "buono Amazon"), cv(["Bitsa"], ""),
+           cv(["Revolut", "ricarica Postepay"]), cv(["Contanti al tabacchino 23.47"], ""),
+           cv(["Contanti al tabacchino"]), cv(["Contanti"], "Milano centro"), cv(None, None)])
+    G, F = amb["p2p_onchain_giudica_contanti"], amb["P2P_CODICI_NO_FRASE"]
+    prova("on-chain il giudice del pubblica dice la frase: zona coi codici col contanti, "
+          "metodo a mano coi codici anche senza; il resto com'era",
+          [F, F, F, "", "", "Scrivi la zona di scambio: una città o una zona, come «Milano centro»"],
+          [G(["Contanti"], 10000, "Ricarica Bitsa Tabacchino", 250),
+           G(["Contanti"], 10000, "  ricarica   BITSA ", 250),
+           G(["Bitsa"], 10000, "", 250), G(["SEPA"], 10000, "Ricarica Bitsa", 250),
+           G(["Contanti"], 10000, "Milano centro", 250), G(["Contanti"], 10000, "", 250)])
+    prova("la frase e' quella approvata da Andrea", True,
+          F.startswith("Bitsa, ricariche, buoni e codici non si accettano su Barattolo: un "
+                       "codice si usa una volta sola") and F.endswith("«Milano centro».")
+          and "assicurat" not in F.lower())
+
+    # --- 2) LE GEMELLE: stessa espressione, stessa frase ------------------
+    rx_js = re.search(r"\nconst P2P_CODICI_VIETATI = /(.*)/(\w*);\n", mini)
+    prova("l'espressione del telefono e' quella del server, senza maiuscole",
+          [amb["P2P_CODICI_VIETATI"].pattern, "i"],
+          [rx_js.group(1) if rx_js else None, rx_js.group(2) if rx_js else None])
+    fr_js = re.search(r"\nconst P2P_CODICI_NO_FRASE = '(.*)';\n", mini)
+    prova("...e la frase pure", F, fr_js.group(1).replace("\\'", "'") if fr_js else None)
+
+    # --- 3) IL TELEFONO, in node -----------------------------------------
+    banco = ("const esc = s => String(s == null ? '' : s);\n"
+             "let ordiniFinti = {}; function ordiniP2P(){ return ordiniFinti; }\n"
+             "const MIEI = {}; function ordineTuoP2P(id, o){ return !!MIEI[id]; }\n"
+             + _riga_js(mini, "const P2P_TABACCHINO_PM = ")
+             + contanti_zona_js(mini) + r"""
+p2pZone = {a: 'Ricarica Bitsa Tabacchino', b: 'Milano centro', c: 'Comodamente con ricarica Bitsa',
+           d: 'Ricarica Bitsa'};
+MIEI.c = true;
+console.log(JSON.stringify({
+  giudice: [giudiceZonaP2P('Ricarica Bitsa Tabacchino', ['Contanti']),
+            giudiceZonaP2P(' ricarica   bitsa ', ['SEPA', 'Contanti']),
+            giudiceZonaP2P('Milano centro', ['Contanti']),
+            giudiceZonaP2P('Ricarica Bitsa', ['SEPA']),
+            giudiceZonaP2P('', ['Contanti'])],
+  nascosti: [nascostoPerCodiciP2P({id: 'a', metodi: ['Contanti']}),
+             nascostoPerCodiciP2P({id: 'b', metodi: ['Contanti']}),
+             nascostoPerCodiciP2P({id: 'c', metodi: ['Contanti']}),
+             nascostoPerCodiciP2P({id: 'd', metodi: ['SEPA']}),
+             nascostoPerCodiciP2P({id: 'e', metodi: ['Bitsa']}),
+             nascostoPerCodiciP2P({id: 'f', metodi: ['Contanti al tabacchino 23.47']}),
+             nascostoPerCodiciP2P({id: 'g', metodi: ['Contanti'], zona: 'buono Amazon'}),
+             nascostoPerCodiciP2P(null)],
+  frase: P2P_CODICI_NO_FRASE
+}));
+""")
+    r = _node_banco(banco)
+    if r is None:
+        salta("niente Bitsa nel telefono", "node non c'e'")
+    else:
+        prova("il foglio Pubblica dice la frase con la zona coi codici (anche fra piu' "
+              "metodi); senza contanti tace; senza zona la frase di sempre",
+              [F, F, "", "", "Scrivi la zona di scambio: una città o una zona, come «Milano centro»"],
+              r.get("giudice"))
+        prova("nel libro: fuori l'ordine di un altro con la zona coi codici o un metodo a "
+              "mano coi codici; il MIO resta (lo devo ritirare); SEPA, Barattozon e Milano restano",
+              [True, False, False, False, True, False, True, False], r.get("nascosti"))
+        prova("...e la frase del telefono e' quella del server", F, r.get("frase"))
+
+    # --- 4) LE SENTINELLE: chi li usa ------------------------------------
+    fn = lambda firma: _fn_js(mini, firma)
+    pf = fn("function passaFiltroP2P(o, f){")
+    prova("il libro li tiene fuori anche senza un filtro (prima di «!f»), la fila della "
+          "home e $₿aratto pure", [True, True, True],
+          ["nascostoPerCodiciP2P(o)" in pf
+           and pf.index("nascostoPerCodiciP2P(o)") < pf.index("if (!o || !f) return true;"),
+           "nascostoPerCodiciP2P(o)" in fn("function ordiniVetrinaP2P(libro, adesso, mio){"),
+           "nascostoPerCodiciP2P(o)" in fn("function viaEuroOrdiniPrendibili(){")])
+    rc = src[src.index("    chf_chiuso = valuta == \"CHF\""):src.index("    postato = False")]
+    prova("il server: niente post nei canali, niente 🔔 (metodo subito, zona al momento di "
+          "mandare), niente punto sulla mappa, niente zona riproposta, niente card on-chain "
+          "a chi non l'ha scritta",
+          [True] * 6,
+          ["if _codici_vietati_p2p(_metodi_lista_p2p(metodo), str(d.get(\"zona\") or \"\")):\n"
+           "        chf_chiuso = True" in rc,
+           "_cv = globals().get(\"_codici_vietati_p2p\")\n        if _cv and _cv(o[\"metodi\"]):"
+           in pezzo("_accoda_nuovi_p2p"),
+           "if _zv(z))" in pezzo("_ferme_nuovi_p2p"),
+           "if _zv and _zv(zona):" in pezzo("_posti_p2p"),
+           "return \"\" if _zv and _zv(z) else z" in pezzo("_zona_ultima_p2p"),
+           "if int(maker or 0) != int(chi or 0) and _codici_vietati_p2p(" in pezzo("_p2p_onchain_libro")])
+    prova("...i nomi che i globals() cercano esistono davvero nel server", [True] * 4,
+          [f"\ndef {n}(" in src for n in ("_codici_vietati_p2p", "_zona_vietata_p2p", "_zone_p2p")]
+          + ["\nP2P_CODICI_NO_FRASE = (" in src])
+    sapere = open("assistente/sapere.md", encoding="utf-8").read()
+    prova("Tappo sa che Bitsa non e' un metodo, e perche'", [True, True],
+          ["Bitsa" in sapere, "al portatore" in sapere])
+
+
 def main():
     print("=" * 58)
     print("  LE PROVE DI BARATTOLO")
@@ -242020,6 +242161,7 @@ def main():
     prove_sbaratto_avvisi_venditore,
     prove_blocco_automatico,
     prove_pagina_a_passi_ovunque,
+    prove_niente_bitsa,
     prove_salvadanaio,
     prove_link_pagamento,
     prove_non_hai_sats_onchain,

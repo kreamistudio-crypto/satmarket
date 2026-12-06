@@ -77606,6 +77606,52 @@ def _zona_pulita_p2p(testo) -> str:
     return t if 0 < len(t) <= P2P_ZONA_MAX else ""
 
 
+# ═══ NIENTE CODICI NEL CONTANTI (6 dic 2026, cantiere niente-bitsa, sì di
+# Andrea «si a tutto»). IL CASO: un utente pubblicava ordini «Vende BTC»
+# col metodo «Contanti» e nel campo della zona scriveva «Ricarica Bitsa
+# Tabacchino» o «Comodamente con ricarica Bitsa». Bitsa NON e' un metodo
+# di Barattolo (studio del 4 dic): al tabacchino non si ricarica la carta
+# di un altro, si compra un CODICE al portatore che chi lo riscatta per
+# primo si prende — e se poi chi vende dice «non mi e' arrivato niente»
+# non c'e' prova, come con le gift card. Il moderatore non puo' decidere.
+# LA REGOLA: con «Contanti» la zona e' un POSTO; una zona che parla di
+# ricariche, buoni, codici o tabacchino non si pubblica (il giudice qui
+# sotto, nel telefono `zonaVietataP2P` con la STESSA espressione: una
+# sentinella di prove.py le tiene uguali), e un metodo scritto a mano
+# che dice lo stesso nemmeno. Gli ordini gia' nel libro non si cancellano
+# (stanno su Mostro), si NASCONDONO: dal libro di Barattolo, dalla 🔔,
+# dai post nei canali — tranne a chi li ha scritti, che li deve poter
+# ritirare. «Tabacchino» dentro perche' l'ha deciso Andrea (6 dic), anche
+# se ferma chi vuole solo incontrarsi davanti a una tabaccheria: il
+# tabacchino di Barattolo e' Barattozon, che col suo PayCode una prova la
+# lascia. L'unico metodo NOSTRO che l'espressione prende, «Contanti al
+# tabacchino», e' fuori dal conto per nome.
+P2P_CODICI_VIETATI = re.compile(
+    r"bitsa|ricaric|tabacc|gift\s*card|voucher|paysafe|coupon|codic|\bbuon[oi]\b",
+    re.IGNORECASE)
+P2P_CODICI_NO_FRASE = (
+    "Bitsa, ricariche, buoni e codici non si accettano su Barattolo: un "
+    "codice si usa una volta sola e, se qualcosa va storto, nessuno può "
+    "provare chi ha ragione. Nella zona scrivi solo dove vi incontrate, "
+    "per esempio «Milano centro».")
+
+
+def _zona_vietata_p2p(zona) -> bool:
+    """PURA: la zona parla di codici, ricariche o tabacchino?"""
+    return isinstance(zona, str) and bool(P2P_CODICI_VIETATI.search(zona))
+
+
+def _codici_vietati_p2p(metodi, zona="") -> bool:
+    """PURA: un ordine coi codici al posto dei contanti — la zona (se
+    c'e' «Contanti» fra i metodi: senza, la zona non e' di nessuna card)
+    o un metodo scritto a mano. I metodi passano da `_metodi_libro`, che
+    al tabacchino di Barattozon toglie la cifra: quello si salta per nome."""
+    m = _metodi_libro(metodi if isinstance(metodi, list) else [])
+    if any(x != "Contanti al tabacchino" and _zona_vietata_p2p(x) for x in m):
+        return True
+    return "Contanti" in m and _zona_vietata_p2p(zona)
+
+
 def _dichiara_zone_p2p(con, tg_id: int, zone) -> int:
     """Scrive le zone dichiarate, `{ordine: zona}`, e torna quante ne
     ha scritte. SOLO sulla riga di chi l'ordine l'ha PUBBLICATO
@@ -77771,6 +77817,10 @@ def _posti_p2p(zone) -> dict:
         return {}
     fuori = {}
     for ordine, zona in zone.items():
+        # (6 dic 2026, niente-bitsa) una zona coi codici non e' un posto
+        _zv = globals().get("_zona_vietata_p2p")
+        if _zv and _zv(zona):
+            continue
         punti = _punti_zona_p2p(zona)
         if punti:
             fuori[ordine] = punti[0] if len(punti) == 1 else punti
@@ -77788,7 +77838,11 @@ def _zona_ultima_p2p(con, tg_id: int) -> str:
     r = con.execute(
         "SELECT zona FROM p2p_ordini WHERE tg_id=? AND maker=1 AND zona <> '' "
         "ORDER BY creato DESC, rowid DESC LIMIT 1", (int(tg_id),)).fetchone()
-    return _zona_pulita_p2p(r[0]) if r else ""
+    # (6 dic 2026, niente-bitsa) una zona coi codici non si ripropone: il
+    # foglio la rifiuterebbe al primo «Avanti»
+    z = _zona_pulita_p2p(r[0]) if r else ""
+    _zv = globals().get("_zona_vietata_p2p")
+    return "" if _zv and _zv(z) else z
 
 # ═══ LA REPUTAZIONE DEL P2P: GLI SCAMBI NON COMPLETATI, IL FILTRO DI CHI
 # PUBBLICA E IL LIMITE DELLE PRESE (10 ott 2026, cantiere reputazione-p2p,
@@ -87433,6 +87487,11 @@ async def annuncia_ordine_p2p_canale(req: Request,
         letto = _coin_ordine_libro([f"{nome} {str(d.get('cifra') or '').strip()[:20]}"])
         cifra_coin = f"{letto[1]} {letto[0]}" if letto else ""
         chf_chiuso = chf_chiuso or not P2P_COIN_ATTIVO
+    # NIENTE CODICI NEI CANALI (6 dic 2026, niente-bitsa): un ordine con
+    # Bitsa o una ricarica al posto dei contanti non si annuncia, come i
+    # franchi chiusi — la zona letta GREZZA, prima del taglio a 40
+    if _codici_vietati_p2p(_metodi_lista_p2p(metodo), str(d.get("zona") or "")):
+        chf_chiuso = True
     postato = False
     # UN POST PER ORDINE, E UNO OGNI DIECI MINUTI PER PERSONA (cura 4, la
     # M3 del secondo audit): il doppione e il raffica NON sono un 429 —
@@ -92402,6 +92461,12 @@ def _accoda_nuovi_p2p(con, nuovi: list, cambio: float, adesso: int) -> int:
         # avvisi-chf-metodi): lo stesso scarto, lo stesso rimedio
         if fiat == "CHF" and not _chf_visto_avviso_p2p(o["metodi"]):
             continue
+        # ...e un metodo scritto a mano coi codici (6 dic 2026, niente-bitsa):
+        # il libro dell'app non lo mostra. La ZONA arriva dopo l'evento, e
+        # la guarda `_ferme_nuovi_p2p` al momento di mandare
+        _cv = globals().get("_codici_vietati_p2p")
+        if _cv and _cv(o["metodi"]):
+            continue
         # ...e un ordine IN MONETA (24 nov 2026, avvisi-p2p-valute): sul
         # filo e' EUR, la moneta la dicono i metodi; arriva solo a chi le
         # monete le vede, e il messaggio dice la cifra nella moneta
@@ -92482,6 +92547,16 @@ def _ferme_nuovi_p2p(con, adesso: int, vivi) -> set:
             ferme.update(_ferme_offerte_p2p(con, ids[k:k + MAX_ORDINI_P2P], adesso))
         except Exception:
             pass
+        # ...e quelli col contanti e una zona coi codici (6 dic 2026,
+        # niente-bitsa): restano fermi finche' sono nel libro, cioe' mai
+        # annunciati — il libro dell'app non li mostra
+        _zp, _zv = globals().get("_zone_p2p"), globals().get("_zona_vietata_p2p")
+        if _zp and _zv:
+            try:
+                ferme.update(o for o, z in _zp(con, ids[k:k + MAX_ORDINI_P2P]).items()
+                             if _zv(z))
+            except ValueError:
+                pass
     return ferme
 
 
@@ -135009,6 +135084,11 @@ def _p2p_onchain_libro(chi: int) -> dict:
         # ...e quelli in franchi o in moneta a chi li vede (16 nov 2026)
         if (p2p_onchain_chf(o) and not chf_si) or (p2p_onchain_coin(o) and not coin_si):
             continue
+        # ...e quelli coi codici al posto dei contanti (6 dic 2026,
+        # niente-bitsa), tranne a chi li ha scritti: li deve poter ritirare
+        if int(maker or 0) != int(chi or 0) and _codici_vietati_p2p(
+                _metodi_lista_p2p(o.get("metodi")), _p2p_onchain_zona(o)):
+            continue
         riga = _p2p_onchain_riga_pubblica(o, nome if chi else "")
         # la porta del volto, con la sessione come il nome (12 nov 2026)
         if chi and o.get("_negozio"):
@@ -135567,7 +135647,15 @@ def p2p_onchain_giudica_contanti(metodi, euro_cent, zona, tetto_contanti: int,
     tetto del contanti (`P2P_CONTANTI_MAX_EURO`, gia' tradotto se in
     franchi; 0 = spento) e la ZONA DI SCAMBIO obbligatoria, pulita dallo
     stesso giudice di Lightning. Le frasi sono quelle del telefono
-    (`giudiceContantiP2P`, `giudiceZonaP2P`). Senza «Contanti» tace."""
+    (`giudiceContantiP2P`, `giudiceZonaP2P`). Senza «Contanti» tace.
+    NIENTE CODICI (6 dic 2026, cantiere niente-bitsa): un metodo scritto a
+    mano che dice Bitsa, ricarica, buono o codice non passa nemmeno senza
+    «Contanti», e col contanti nemmeno una zona che lo dice — vedi
+    `P2P_CODICI_VIETATI`. Dal `globals()`, come le sorelle: i banchi che
+    estraggono il giudice da solo non lo portano."""
+    _cv = globals().get("_codici_vietati_p2p")
+    if _cv and _cv(metodi, zona if isinstance(zona, str) else ""):
+        return globals()["P2P_CODICI_NO_FRASE"]
     if "Contanti" not in _metodi_libro(metodi if isinstance(metodi, list) else []):
         return ""
     try:

@@ -33780,6 +33780,24 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   e la riga del metodo nel post del canale («💳 SEPA, 💵 Contanti»: il
   💵 solo davanti a «Contanti», a parola intera). Prove: `prove_contanti_zona`, la
   coda di `prove_p2p_libro` e `prove_card_p2p_vetrina`.
+  NIENTE CODICI NEL CONTANTI (6 dic 2026, perché in CANTIERI, «Niente
+  Bitsa negli ordini in contanti»): la zona è un POSTO. Una zona (col
+  «Contanti») o un metodo scritto a mano che dice Bitsa, ricarica,
+  tabacchino, gift card, voucher, Paysafe, coupon, codice o buono/i
+  (`P2P_CODICI_VIETATI` nel server, `P2P_CODICI_VIETATI` nel telefono, la
+  stessa espressione: la gemella la guarda `prove_niente_bitsa`) non si
+  pubblica: `giudiceZonaP2P` (Lightning e on-chain nel foglio) e
+  `p2p_onchain_giudica_contanti` (on-chain, server) dicono
+  `P2P_CODICI_NO_FRASE`. «Contanti al tabacchino» (Barattozon) si salta
+  per nome. Gli ordini già nel libro si NASCONDONO a chi non li ha scritti
+  (`nascostoPerCodiciP2P` in `passaFiltroP2P`, `ordiniVetrinaP2P`,
+  `viaEuroOrdiniPrendibili`; `_p2p_onchain_libro` per l'on-chain); niente
+  punto in `_posti_p2p`, niente zona riproposta da `_zona_ultima_p2p`,
+  niente post nei canali (`/api/p2p/canale`, come i franchi chiusi),
+  niente 🔔 (`_accoda_nuovi_p2p` sul metodo, `_ferme_nuovi_p2p` sulla
+  zona, che arriva dopo l'evento). Il server li chiama dal `globals()`,
+  per i banchi che estraggono i giudici da soli. Su Mostro restano: un
+  altro client li vede.
 
 - IL CONTANTE PER POSTA NEL P2P (17 nov 2026, perché in CANTIERI, «Il
   contante per posta: la nona voce del P2P»). La voce «Contante per

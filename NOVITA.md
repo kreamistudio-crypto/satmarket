@@ -1444,3 +1444,9 @@ frase: Ogni ordine ora si legge come una ricetta: passi numerati, la spunta verd
 dove: la scheda «Ordini» e la pagina di ogni ordine; nel P2P, «I miei scambi» e la scheda «📋 Passi» di ogni scambio.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-06 · niente-bitsa
+frase: Negli scambi P2P in contanti la zona è solo il posto dell'incontro: ricariche Bitsa, buoni, gift card e codici non si accettano, perché un codice si usa una volta sola e, se qualcosa va storto, nessuno può provare chi ha ragione. Per pagare dal tabacchino c'è Barattozon.
+dove: il foglio «Pubblica» del P2P, alla voce «Zona di scambio».
+leva: nessuna
+pubblico: no

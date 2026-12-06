@@ -436,6 +436,8 @@ I metodi di pagamento degli euro sono un elenco chiuso: SEPA (il bonifico), SEPA
 <!-- pezzo libro-057 | libro -->
 ## Libro · Lo scambio P2P: comprare e vendere bitcoin per euro (7/36)
 
+Bitsa, le ricariche e i codici non sono un metodo di Barattolo (dal 6 dicembre 2026). Al tabacchino Bitsa non ricarica la carta di un altro: dà un codice da riscattare nell'app, al portatore, e chi lo riscatta per primo se lo prende. Se poi chi vende dice «non mi è arrivato niente», non c'è nessuna prova, come con le gift card, e il moderatore non può decidere chi ha ragione. Per questo in un ordine coi contanti la zona di scambio è solo il posto dell'incontro: se ci si scrive Bitsa, una ricarica, un buono, una gift card, un voucher, Paysafecard, un codice o il tabacchino, l'app non pubblica l'ordine e dice «Bitsa, ricariche, buoni e codici non si accettano su Barattolo: un codice si usa una volta sola e, se qualcosa va storto, nessuno può provare chi ha ragione. Nella zona scrivi solo dove vi incontrate, per esempio «Milano centro».». Lo stesso vale per un metodo di pagamento scritto così da un'altra app. Gli ordini pubblicati così prima del 6 dicembre non si vedono più nel libro di Barattolo, nella fila della home, sulla mappa, negli avvisi 🔔 e nei canali; chi li ha pubblicati li vede ancora e può ritirarli. A chi chiede di Bitsa si risponde che non è previsto e perché, e si sconsiglia di accordarsi così fuori dall'app. Chi vuole pagare dal tabacchino usa Barattozon (col PayCode di un ordine Amazon resta una prova); altrimenti bonifico istantaneo, Satispay, Revolut o contanti di persona.
+
 I tempi: se il tempo scade prima che i sats siano bloccati non perde niente nessuno, e l'ordine torna nel libro o si chiude. Coi sats in garanzia avete circa quattro giorni: se chi compra non ha detto di aver pagato, allo scadere i sats tornano da soli a chi vende; se l'ha detto, si apre una disputa.
 
 <!-- pezzo libro-058 | libro -->
@@ -3762,3 +3764,11 @@ frase: Ogni ordine ora si legge come una ricetta: passi numerati, la spunta verd
 dove: la scheda «Ordini» e la pagina di ogni ordine; nel P2P, «I miei scambi» e la scheda «📋 Passi» di ogni scambio.
 leva: nessuna
 pubblico: sì
+
+<!-- pezzo novita-235 | novita -->
+## Novità · 2026-12-06 · niente-bitsa
+
+frase: Negli scambi P2P in contanti la zona è solo il posto dell'incontro: ricariche Bitsa, buoni, gift card e codici non si accettano, perché un codice si usa una volta sola e, se qualcosa va storto, nessuno può provare chi ha ragione. Per pagare dal tabacchino c'è Barattozon.
+dove: il foglio «Pubblica» del P2P, alla voce «Zona di scambio».
+leva: nessuna
+pubblico: no
