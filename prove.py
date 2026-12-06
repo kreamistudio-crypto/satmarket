@@ -95952,6 +95952,8 @@ def prove_p2p_vista_miei():
         # (27 set 2026) il metro di «Più recenti»
         "function chiusuraP2P(o){",
         "function ordinaMieiP2P(righe, criterio){",
+        # (6 dic 2026) lo scambio di $₿aratto di chi paga in euro: fuori dalla lista
+        "function nascostoViaEuroP2P(o){",
         "function mieiMostratiP2P(righe){")]
     banco = "\n".join(pezzi) + r"""
 /* le sole cose di cartone: il deposito dell'ordine (che nel client e'
@@ -226675,7 +226677,8 @@ console.log(JSON.stringify(r));
           and "const o = ordiniP2P()[p2pOrdineAperto];" in _fn_js(mini, "function euroInviatiP2P(){"))
     prova("...e a scambio concluso si torna all'ORDINE del mercatino", True,
           "if (n > 0 && (o.stato === 'concluso' || o.stato === 'rilasciato')) {" in rp
-          and "openOrder(n);" in rp)
+          # (6 dic 2026) sopra «I tuoi ordini», da `viaEuroApriOrdine`
+          and "viaEuroApriOrdine(n);" in rp)
     prova("«Riprendi il pagamento» nella pagina dello scambio nato dalla cassa",
           True, "(typeof viaEuroRiprendiP2P === 'function' ? viaEuroRiprendiP2P(o) : '') +" in mini
           and ">Riprendi il pagamento</button>" in _fn_js(mini, "function viaEuroRiprendiP2P(o){"))
