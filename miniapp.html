@@ -47962,7 +47962,12 @@ async function caricaCerco(){
   const box = el('cercoCorpo');
   if (box && !cercoDati) box.innerHTML = '<div class="hint">Carico le richieste…</div>';
   try {
-    const r = await fetch(`${API_BASE}/richieste`, {headers: {'X-Tg-Init-Data': authHdr()}});
+    /* IN VETRINA ANONIMA NESSUN HEADER (6 dic 2026), come le altre
+       letture della vetrina: fuori da Telegram e senza cookie `authHdr`
+       ripiega sull'identita' finta del collaudo («collaudo:111:…»), e il
+       server, che la bacheca la apre solo a header VUOTO, risponde 401 */
+    const opz = VETRINA ? {} : {headers: {'X-Tg-Init-Data': authHdr()}};
+    const r = await fetch(`${API_BASE}/richieste`, opz);
     cercoDati = r.ok ? await r.json() : null;
   } catch(e) { cercoDati = null; }
   renderCerco();
@@ -135527,6 +135532,14 @@ async function avviaVetrina(){
   try {
     await loadListings(true);  // anonimo: nessun header, prima pagina
     VETRINA = true; DEMO = false; orders = [];
+    /* «CERCO» ANCHE SENZA LOGIN (6 dic 2026, Andrea: «continua a non
+       esserci la sezione cerco senza login»): i riquadri della home li
+       ha gia' disegnati loadListings, qui sopra, quando VETRINA era
+       ancora false — e `cercoAttivo` allora leggeva `cercoLeva` (di
+       /api/me, che qui non c'e'), cioe' no. La busta diceva cerco:1, ma
+       nessuno ridisegnava: la firma restava senza «cerco». Adesso che
+       la vetrina e' dichiarata, si ridisegnano, come fa /api/me. */
+    occasioniFirma = ''; renderOccasioni();
     renderAvatar();            // in vetrina anonima il tappo non compare
     mostraBanner(suOnion() ? BANNER_VETRINA_ONION : BANNER_VETRINA);
     /* SU ONION IL WIDGET TELEGRAM NON SI OFFRE, e non e' prudenza:

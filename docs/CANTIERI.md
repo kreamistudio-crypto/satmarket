@@ -98828,3 +98828,38 @@ conti, venditori per cassaforte) e la pagina disegnata in Chromium senza
 errori. NON provato dal vivo coi numeri veri; restano da guardare: il
 saldo vero del wallet delle quote (642.631 attesi) e se mempool regge
 una trentina di letture ogni 10 minuti.
+
+## «Cerco» senza login, davvero (6 dic 2026, cantiere cerco-anonimo)
+
+Andrea, con lo screenshot della home del sito senza accesso: «continua a
+non esserci la sezione cerco senza login» (solo Offerte, Sconti, Aste,
+In palio). Il cantiere del 4 dic era in main (la busta e la bacheca
+anonime), e il server faceva la sua parte: `curl` senza cookie su
+`/api/listings?limit=24` dice `occasioni.cerco: 1`, e `/api/richieste`
+risponde 200 con le richieste. I buchi erano due, tutti nel client, e
+nessuna prova li vedeva perché le prove del 4 dic guardavano i pezzi da
+soli (`cercoAttivo` col banco, la bacheca dal server), mai l'avvio.
+1) L'ORDINE IN `avviaVetrina`: i riquadri della home li disegna
+`loadListings(true)` (via `renderScoprire` → `renderOccasioni`) PRIMA
+di `VETRINA = true`; a quel punto `cercoAttivo` legge `cercoLeva`, che
+viene da `/api/me` (qui 401), cioè no. Dopo nessuno ridisegnava: la
+firma restava «lampo|sconto|aste|palio». Cura: subito dopo `VETRINA =
+true`, `occasioniFirma = ''; renderOccasioni();`, lo stesso gesto che fa
+già `/api/me` quando arriva la leva. 2) LA BACHECA CON L'HEADER FINTO:
+toccato il riquadro, `caricaCerco` mandava `X-Tg-Init-Data: authHdr()`,
+e fuori da Telegram senza cookie `authHdr` ripiega su
+«collaudo:111:Compratore»; il server apre la bacheca solo a header
+VUOTO, quindi 401 e «Le richieste adesso non si caricano». Cura: in
+vetrina nessun header, come le altre letture anonime (`VETRINA ? {} :
+{headers…}`). Non era config del VPS. Mini App e utenti dentro non
+cambiano (`cercoLeva` da `/api/me`); la .onion passa dallo stesso avvio.
+PROVATO: Chromium su https://barattolo.store vero, senza cookie, con la
+pagina di produzione e le due cure iniettate: in home «Offerte Sconti
+Cerco Aste In palio» (400 e 1280 px), il tocco apre Cerco con le
+richieste vere (200), «Offri» apre l'invito a entrare; la pagina
+originale, stesso giro, non ha il riquadro. Prove nuove in
+`prove_richieste` (l'ordine in `avviaVetrina`; la bacheca eseguita in
+node: header dentro, nessuno in vetrina), con controprove: tolta l'una o
+l'altra cura, la sua prova è rossa. Nessun testo nuovo. Resta da
+guardare dopo la promozione: home del sito e della .onion in finestra
+anonima.

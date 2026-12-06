@@ -215081,6 +215081,32 @@ def prove_richieste():
           ['occ["cerco"] = 1 if richieste_per(0) else 0' in srv,
            "if x_tg_init_data or e.status_code != 401:\n            raise\n        user = {\"id\": 0}" in srv,
            '"mia": bool(mio_id) and r["tg_id"] == mio_id' in srv])
+    # (6 dic 2026, Andrea: «continua a non esserci la sezione cerco senza
+    # login») due buchi dal vivo su barattolo.store: (1) i riquadri li
+    # disegnava loadListings con VETRINA ancora false, e nessuno li
+    # ridisegnava dopo; (2) la bacheca partiva con l'header finto del
+    # collaudo («collaudo:111:…»), che il server rimbalza 401
+    _av = pezzo_js(mini, "async function avviaVetrina(){", "\n}\n")
+    _iv = _av.find("VETRINA = true;")
+    prova("in vetrina i riquadri si ridisegnano DOPO aver dichiarato la "
+          "vetrina (dopo loadListings, che li ha disegnati prima)", [True, True],
+          [0 <= _av.find("await loadListings(true);") < _iv,
+           _iv < _av.find("occasioniFirma = ''; renderOccasioni();")])
+    _cc = pezzo_js(mini, "async function caricaCerco(){", "\n}\n") + "\n}"
+    _r = _node_banco(
+        "let VETRINA = false, cercoDati = null; const API_BASE = '/api';\n"
+        "const el = () => null; const renderCerco = () => {};\n"
+        "const authHdr = () => 'collaudo:111:Compratore';\n"
+        "const visti = [];\n"
+        "globalThis.fetch = async (u, o) => { visti.push(!!(o && o.headers"
+        " && 'X-Tg-Init-Data' in o.headers)); return {ok: true, json: async () => ({richieste: []})}; };\n"
+        + _cc + "\n(async () => { await caricaCerco(); VETRINA = true; await caricaCerco();\n"
+        "console.log(JSON.stringify(visti)); })();\n")
+    if _r is None:
+        salta("la bacheca di «Cerco» senza header in vetrina", "node non c'e'")
+    else:
+        prova("la bacheca: dentro con l'header, in vetrina anonima nessun "
+              "header (o il ripiego del collaudo prende 401)", [True, False], _r)
     for _f in ("occ-offerte.webp", "occ-sconti.webp", "cerco.webp",
                "cerco-etichetta.webp", "cerco-omino.webp"):
         prova("il disegno %s c'e' e la rotta lo serve" % _f, (True, True),
