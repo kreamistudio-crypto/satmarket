@@ -228299,6 +228299,11 @@ def prove_sbaratto_avvisi_venditore():
     prova("la ricevuta di chi ha pagato in euro: un messaggio, senza sats",
           [True, True], ["✅ <b>Gli euro sono arrivati:</b> «{titolo}» è " in ric,
                          '"e i sats vanno a lui", "e il pagamento va a lui")' in ric])
+    # (6 dic 2026) il polso dei moderatori dice «Nuovo ordine $₿aratto»
+    # quando il deposito l'ha saldato $₿aratto: «quanti usano sbaratto»
+    prova("il polso dei moderatori: «Nuovo ordine $₿aratto» se pagato in euro",
+          [True, True], ['f"🛒 <b>Nuovo ordine $₿aratto:</b> «{titolo}» — " if pagato_euro else' in ric,
+                         'f"🛒 <b>Nuovo ordine:</b> «{titolo}» — ")' in ric])
     # (revisione della promozione, 4 dic 2026) CHI HA PAGATO IN EURO lo
     # dicono le righe del server, mai il legame che porta il client: un
     # ordine legato ma pagato col wallet ha la ricevuta di sempre

@@ -59867,10 +59867,14 @@ async def _incassa_ordine(ordine_id: int) -> dict:
                         f"sono nel deposito di garanzia: ")
                        + coda
                        + riga_premio_pagato(premio_pagato, "compratore"))
-    # Il polso dei moderatori: e' nato un ordine, sats in cassaforte
+    # Il polso dei moderatori: e' nato un ordine, sats in cassaforte.
+    # «NUOVO ORDINE $₿ARATTO» (6 dic 2026, Andrea: «cosi' riusciamo a capire
+    # in quanti usano sbaratto»): l'ordine il cui deposito l'ha saldato
+    # $₿aratto (`_pagato_in_euro`, le righe del server) lo dice nel titolo
     await polso_ordini_admin(
-        f"🛒 <b>Nuovo ordine:</b> «{titolo}» — "
-        f"{_fmt_sats(o['prezzo_sats'])} sats. Ordini aperti: {{aperti}}")
+        (f"🛒 <b>Nuovo ordine $₿aratto:</b> «{titolo}» — " if pagato_euro else
+         f"🛒 <b>Nuovo ordine:</b> «{titolo}» — ")
+        + f"{_fmt_sats(o['prezzo_sats'])} sats. Ordini aperti: {{aperti}}")
     # Il garbo verso chi restava in trattativa: l'oggetto e' andato.
     # MAI al compratore che ha appena pagato: se aveva un'altra
     # offerta sua, decade in silenzio (dirgli «venduto a qualcun
