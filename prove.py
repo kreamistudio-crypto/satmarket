@@ -228469,6 +228469,9 @@ console.log(JSON.stringify(r));
            "r('Commissione $₿aratto', c(cambio))" in ce,
            "cambio <= -0.005 ? r('Sconto $₿aratto', '<span class=\"via-gratis\">−' + c(-cambio) + '</span>')" in ce,
            "r('Cambio'" in ce])
+    prova("...e a zero la riga resta, «Commissione $₿aratto: gratis» (6 dic 2026, "
+          "Andrea dalla prova dello Sbaratto gratis)", True,
+          ": r('Commissione $₿aratto', '<span class=\"via-gratis\">gratis</span>'))" in ce)
 
 
 def prove_blocco_automatico():

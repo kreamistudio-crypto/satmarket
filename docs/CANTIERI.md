@@ -99085,3 +99085,18 @@ dispositivo la riga adottata dal server non lo porta.
 Prove: `prove_non_hai_sats` (banco node del giudice, controprova rossa),
 sezioni di «I miei scambi» e del pallino coi banchi aggiornati. NON
 provato dal vivo.
+
+## «Commissione $₿aratto: gratis» quando il cambio è zero (6 dic 2026, cantiere sbaratto-gratis-riga)
+
+Dalla prova E di Andrea (Sbaratto gratis 5% di chi vende l'oggetto,
+ordine P2P al premio 0%): l'oggetto da 10 € costava 10 € con $₿aratto,
+ma nel conto in euro della cassa la riga del cambio spariva (a zero non
+si scriveva niente), e non si capiva che il cambio lo pagava chi vende.
+Proposta di Andrea, testo suo: a zero la riga resta, «Commissione
+$₿aratto» con «gratis» in verde (`via-gratis`, come «Spedizione
+gratuita»). Commissione e Sconto restano come prima. Prova:
+`prove_sbaratto_avvisi_venditore` (controprova rossa). Libro di Tappo
+aggiornato. NON provato dal vivo.
+Visto anche (non curato): chi offre lo Sbaratto gratis la cassa lo sa
+solo da /api/me all'apertura dell'app; con l'app già aperta il prezzo
+resta quello senza sconto finché non si riapre.

@@ -92620,8 +92620,11 @@ function viaEuroContoEuro(tot, sped, gratis, esatti){
     /* «Commissione» quando si paga piu' del prezzo, «Sconto» quando meno
        (premio negativo di chi vende i sats, Sbaratto gratis): prima la
        riga spariva e le cifre non sommavano (5 dic 2026, card di Andrea) */
+    /* ...e a zero «gratis» (6 dic 2026, Andrea dalla prova dello Sbaratto
+       gratis: la riga che spariva non diceva che il cambio te lo offre) */
     + (cambio >= 0.005 ? r('Commissione $₿aratto', c(cambio))
-       : cambio <= -0.005 ? r('Sconto $₿aratto', '<span class="via-gratis">−' + c(-cambio) + '</span>') : '')
+       : cambio <= -0.005 ? r('Sconto $₿aratto', '<span class="via-gratis">−' + c(-cambio) + '</span>')
+       : r('Commissione $₿aratto', '<span class="via-gratis">gratis</span>'))
     + r('Spedizione', gratis ? '<span class="via-gratis">gratuita</span>' : c(spedE))
     + '<div class="ctrl-chiusa">' + r('Totale da pagare', c(o.euro), 'tot') + '</div>';
 }
