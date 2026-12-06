@@ -98863,3 +98863,31 @@ node: header dentro, nessuno in vetrina), con controprove: tolta l'una o
 l'altra cura, la sua prova è rossa. Nessun testo nuovo. Resta da
 guardare dopo la promozione: home del sito e della .onion in finestra
 anonima.
+
+## Tappo: il QR Lightning di chi vende on-chain (6 dic 2026, cantiere tappo-qr-onchain)
+
+Un utente ha chiesto a Tappo «Perché se voglio vendere btc on chain, il
+deposito di sicurezza è lightning?». Tappo ha risposto con cifre giuste
+(cauzione 3%, minimo 1.000, tetto 50.000: `p2p_onchain_cauzione_sats`)
+ma dal lato sbagliato: ha spiegato «🔐 Chiedila» a chi pubblica, mentre
+chi pubblica un «Vendi BTC» on-chain non paga mai niente in Lightning.
+Letto su main (8c70854): il QR Lightning compare solo a chi PRENDE un
+«Compra BTC» vendendo, in due casi. 1) Contanti o contante per posta:
+`p2p_onchain_cauzione_serve` non guarda il lato, la cauzione la blocca
+chi prende anche quando è lui a depositare. 2) Il deposito pagato in
+Lightning (`deposito_ln_possibile`, solo se depositante = chi ha preso),
+lo swap facoltativo del foglio «🔒 Blocca i sats». Il libro aveva i due
+pezzi, ma lontani (righe del contanti on-chain e dell'altra rete): Tappo
+non li ha messi insieme. DECISO (Andrea, «Ok sul testo»): una riga in
+`assistente/sapere.md`, sotto il deposito in Lightning, che risponde prima
+coi due casi. Ritocco mio al testo approvato: «la perdi se rinunci o lasci
+scadere il tempo» è diventato «se lo scambio salta per colpa sua la può
+perdere», perché coi contanti la perdita da sola non c'è
+(`rinuncia_cauzione` esclude il contanti: decide un moderatore).
+Visto anche: il libro dice già che nel P2P Lightning, prima che i sats
+siano in garanzia, «✕ Annulla» non fa perdere niente a nessuno (riga
+«Annullare uno scambio Lightning appena preso»): niente da aggiungere.
+PROVATO: `prove_conoscenza_tappo` e `prove_leve_nel_libro` 22/0 nel
+worktree; controprova: col conoscenza.md vecchio la prima è rossa.
+Suite intera non girata (regola del 27 nov). Tappo legge conoscenza.md da
+main: la riga arriva con la prossima promozione.
