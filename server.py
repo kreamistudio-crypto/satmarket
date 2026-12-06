@@ -4433,44 +4433,117 @@ GRUPPO_INFLUENCER_ORA = 18      # l'ora italiana del riepilogo del giorno
 GRUPPO_INFLUENCER_MAX_RIGHE = 15  # oltre, «…e altri N» (un post, non un muro)
 
 
-def righe_gruppo_influencer(eventi, zone: dict) -> list:
-    """PURA: dagli ordini vivi della fotografia del libro alle righe del
-    riepilogo, solo quelli che passano il filtro di Jj, dal piu' nuovo.
+def _riga_gruppo_influencer(lato: str, euro: list, zona: str, premio,
+                            mercato: bool = True) -> str:
+    """PURA: una riga del riepilogo, uguale per Lightning e on-chain.
     «• Vende BTC · da 250 a 999 € · 📍 Abruzzo · 15% fee al compratore».
-    Un ordine senza cifra in euro non si racconta."""
-    righe = []
+    "" se non c'e' una cifra in euro: un ordine senza cifra non si
+    racconta. Il premio si dice solo a mercato: a prezzo fisso «al prezzo
+    di mercato» sarebbe una bugia."""
+    cifre = []
+    for x in (euro or [])[:2]:
+        try:
+            v = float(x)
+        except (TypeError, ValueError):
+            v = 0.0
+        if v > 0 and v == v and v != float("inf"):
+            cifre.append(v)
+    if not cifre:
+        return ""
+    eur = lambda v: f"{v:.0f}" if v == int(v) else _fmt_eur(v)
+    cifra = (f"da {eur(cifre[0])} a {eur(cifre[1])} €" if len(cifre) == 2
+             else f"{eur(cifre[0])} €")
+    verbo = "Vende" if lato == "sell" else "Compra"
+    riga = f"• {verbo} BTC · {cifra}"
+    if zona:
+        riga += f" · 📍 {html.escape(zona)}"
+    if mercato:
+        riga += f" · {_premio_canale_p2p('', round(float(premio or 0)))}"
+    return riga
+
+
+def righe_gruppo_influencer(eventi, zone: dict, onchain=None,
+                            pause: dict = None, adesso: int = 0) -> list:
+    """PURA: dagli ordini vivi delle fotografie del libro alle righe del
+    riepilogo, solo quelli che passano il filtro di Jj.
+    TUTTI E DUE I LIBRI (6 dic 2026, cantiere jj-tutti-contanti): fino a
+    oggi leggeva solo i 38383 di Lightning, e gli ordini on-chain in
+    contanti — quasi tutti quelli della squadra di Jj, le sue regioni —
+    nel post non c'erano mai (il 5 dic sera ne usci' uno solo su dieci).
+    `onchain` sono le righe pubbliche del libro on-chain
+    (`_p2p_onchain_riga_pubblica`, con `pausa_fino` se c'e'); `pause` le
+    pause di Lightning `{ordine: fino}`. Un ordine in pausa non si prende,
+    e nel riepilogo non entra.
+    IN ORDINE DI ZONA (6 dic 2026, scelta di Andrea sulla card): alfabetico
+    senza badare alle maiuscole, dentro la stessa zona prima chi vende, poi
+    il piu' nuovo; chi non ha scritto la zona va in fondo. Nel gruppo si
+    cerca chi sta vicino."""
+    adesso = int(adesso or 0)
+    pause = pause or {}
+    voci = []
+
+    def _metti(lato, euro, zona, premio, mercato, quando):
+        riga = _riga_gruppo_influencer(lato, euro, zona, premio, mercato)
+        if riga:
+            z = " ".join(str(zona or "").split()).casefold()
+            voci.append(((0 if z else 1, z, 0 if lato == "sell" else 1,
+                          -int(quando or 0)), riga))
+
     for ev in eventi or []:
         if ev.get("kind") != 38383:
             continue
         o = _evento_libro_p2p(ev)
         if not o or o["stato"] != "pending":
             continue
+        try:
+            if int(pause.get(o["id"]) or 0) > adesso:
+                continue
+        except (TypeError, ValueError):
+            pass
         metodi = ", ".join(x.strip() for m in o["metodi"]
                            for x in str(m).split(",") if x.strip())
         if not ordine_per_gruppo_influencer(metodi, o["fiat"], ""):
             continue
-        cifre = []
-        for x in o["euro"][:2]:
-            try:
-                v = float(x)
-            except (TypeError, ValueError):
-                v = 0.0
-            if v > 0 and v == v:
-                cifre.append(v)
-        if not cifre:
+        _metti(o["lato"], o["euro"], (zone or {}).get(o["id"]) or "",
+               o["premio"], True, o["quando"])
+    for r in onchain or []:
+        if not isinstance(r, dict) or r.get("stato") != "pending":
             continue
-        eur = lambda v: f"{v:.0f}" if v == int(v) else _fmt_eur(v)
-        cifra = (f"da {eur(cifre[0])} a {eur(cifre[1])} €" if len(cifre) == 2
-                 else f"{eur(cifre[0])} €")
-        verbo = "Vende" if o["lato"] == "sell" else "Compra"
-        riga = f"• {verbo} BTC · {cifra}"
-        zona = (zone or {}).get(o["id"]) or ""
-        if zona:
-            riga += f" · 📍 {html.escape(zona)}"
-        riga += f" · {_premio_canale_p2p('', round(o['premio']))}"
-        righe.append((o["quando"], riga))
-    righe.sort(key=lambda t: t[0], reverse=True)
-    return [r for _, r in righe]
+        try:
+            if int(r.get("pausa_fino") or 0) > adesso:
+                continue
+        except (TypeError, ValueError):
+            continue
+        metodi = ", ".join(x.strip() for m in (r.get("metodi") or [])
+                           for x in str(m).split(",") if x.strip())
+        if not ordine_per_gruppo_influencer(metodi, r.get("fiat"), ""):
+            continue
+        euro = ([r["euro_min"], r.get("euro")] if r.get("euro_min")
+                else [r.get("euro")])
+        _metti(r.get("lato"), euro, r.get("zona") or "", r.get("premio"),
+               bool(r.get("mercato")), r.get("creato"))
+    voci.sort(key=lambda t: t[0])
+    return [r for _, r in voci]
+
+
+def _onchain_per_gruppo_influencer() -> list:
+    """Le righe pubbliche del libro on-chain per il riepilogo di Jj, dalla
+    SUA fotografia in memoria (rifatta se vecchia, come fa la busta del
+    libro). A leva spenta, nessuna: l'on-chain non c'e'."""
+    if not p2p_onchain_leva():
+        return []
+    F = _P2P_ONCHAIN_FOTO
+    if not F["quando"] or time.time() - F["quando"] > 300:
+        _p2p_onchain_rifai_foto()
+    fuori = []
+    for o, _maker, _nome in F["righe"]:
+        try:
+            riga = _p2p_onchain_riga_pubblica(o)
+        except Exception:
+            continue
+        riga["pausa_fino"] = int(o.get("_pausa_fino") or 0)
+        fuori.append(riga)
+    return fuori
 
 
 def testo_gruppo_influencer(righe: list, link: str) -> str:
@@ -4491,28 +4564,39 @@ def testo_gruppo_influencer(righe: list, link: str) -> str:
     return testo
 
 
-async def _giro_gruppo_influencer():
+async def _giro_gruppo_influencer(forza: bool = False) -> str:
     """Un battito dell'orologio P2P, dopo la fotografia: alle
     `GRUPPO_INFLUENCER_ORA` italiane, una volta al giorno, il riepilogo
     nel gruppo. IL TIMBRO PRIMA DELL'INVIO (il patto delle campagne): un
     riavvio alle 18:00 non deve farne uscire due. Il post di ieri si
     toglie prima di mettere quello di oggi; se Telegram non lo lascia
-    togliere (piu' di 48 ore, o gia' tolto a mano) pazienza: resta li'."""
+    togliere (piu' di 48 ore, o gia' tolto a mano) pazienza: resta li'.
+    `forza` (6 dic 2026, cantiere jj-tutti-contanti, Andrea: «manda
+    subito il messaggio nel canale di Jj e poi da domani riprendi
+    l'orario giusto»): `/canale gruppo ora` lo manda adesso, fuori
+    dall'ora e anche se oggi e' gia' uscito — toglie il post di prima e
+    timbra oggi, cosi' domani si torna alle 18 da soli. Dice com'e'
+    andata: "fatto", "vuoto" (nessun ordine, niente post), "" se non e'
+    partito."""
     g = gruppo_influencer()
     if not g or not _P2P_FOTO.get("quando"):
-        return
+        return ""
     ora = _x_oggi_italiano()
-    if ora.hour != GRUPPO_INFLUENCER_ORA:
-        return
+    if ora.hour != GRUPPO_INFLUENCER_ORA and not forza:
+        return ""
     oggi = ora.strftime("%Y-%m-%d")
     try:
         ieri = json.loads(impostazione("gruppo_influencer_post", "") or "{}")
     except Exception:
         ieri = {}
-    if not isinstance(ieri, dict) or ieri.get("giorno") == oggi:
-        return
+    if not isinstance(ieri, dict):
+        ieri = {}
+    if ieri.get("giorno") == oggi and not forza:
+        return ""
     testo = testo_gruppo_influencer(
-        righe_gruppo_influencer(_P2P_FOTO.get("eventi"), _P2P_FOTO.get("zone")),
+        righe_gruppo_influencer(_P2P_FOTO.get("eventi"), _P2P_FOTO.get("zone"),
+                                _onchain_per_gruppo_influencer(),
+                                _P2P_FOTO.get("pause"), int(time.time())),
         link_p2p_invito(g["codice"]))
     scrivi_impostazione("gruppo_influencer_post",
                         json.dumps({"giorno": oggi, "mid": 0}))
@@ -4523,11 +4607,12 @@ async def _giro_gruppo_influencer():
         except Exception as e:
             print(f"⚠️ Gruppo dell'influencer: il post di ieri resta ({e})")
     if not testo:
-        return
+        return "vuoto"
     mid = await _manda_post_canale(g["chat"], testo, [], stanza=g["stanza"])
     if mid:
         scrivi_impostazione("gruppo_influencer_post", json.dumps(
             {"giorno": oggi, "mid": mid, "chat": g["chat"]}))
+    return "fatto" if mid else ""
 
 
 # un annuncio, non una chiacchiera: un verbo da mercato E un bitcoin
@@ -30403,7 +30488,22 @@ async def _canale_gruppo_comando(chat: int, arg: str):
     e' casa d'altri, piena di gente, e un «Barattolo è collegato» lo
     leggerebbero 1.400 persone. Si chiede a Telegram se il gruppo c'e'
     e se il bot ne e' amministratore (`getChat`, `getChatMember`), e la
-    risposta va solo a chi ha scritto il comando."""
+    risposta va solo a chi ha scritto il comando.
+    `/canale gruppo ora` (6 dic 2026) manda il riepilogo ADESSO, al posto
+    di quello di oggi: vedi `_giro_gruppo_influencer(forza=True)`."""
+    if arg.lower() == "ora":
+        if not gruppo_influencer():
+            esito = "Il gruppo dell'influencer è spento."
+        else:
+            fatto = await _giro_gruppo_influencer(forza=True)
+            esito = {"fatto": "✅ Fatto: riepilogo mandato adesso nel gruppo. "
+                              "Domani torna alle 18.",
+                     "vuoto": "Nessun ordine in contanti adesso: niente post."
+                     }.get(fatto, "❌ Non è partito: il libro P2P non è ancora "
+                                  "pronto, o Telegram ha detto no. Riprova fra "
+                                  "un minuto.")
+        return await bot_api("sendMessage", {"chat_id": chat, "text": esito,
+                                             "parse_mode": "HTML"})
     if not arg:
         imposta_gruppo_influencer("", 0, "")
         return await bot_api("sendMessage", {"chat_id": chat,

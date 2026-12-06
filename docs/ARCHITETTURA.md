@@ -8554,7 +8554,16 @@
   (`ordine_per_gruppo_influencer`, `righe_gruppo_influencer`,
   `testo_gruppo_influencer`) e toglie quello di ieri; timbro
   `gruppo_influencer_post` (giorno, message_id, gruppo) scritto PRIMA
-  dell'invio. Nel solo gruppo dell'influencer il campanello passa ciò che
+  dell'invio. DAI DUE LIBRI (6 dic 2026, cantiere jj-tutti-contanti):
+  i 38383 di Lightning della fotografia E le righe pubbliche del libro
+  on-chain (`_onchain_per_gruppo_influencer`, dalla sua fotografia in
+  memoria, a leva on-chain spenta nessuna); gli ordini in pausa fuori;
+  IN ORDINE DI ZONA (alfabetico senza maiuscole, nella zona prima chi
+  vende e poi il più nuovo, senza zona in fondo); la riga è
+  `_riga_gruppo_influencer`, e a prezzo fisso non dice la fee.
+  `/canale gruppo ora` lo manda subito (`_giro_gruppo_influencer(forza=True)`):
+  toglie il post di prima e timbra oggi, quindi l'indomani si torna alle
+  18 da soli. Nel solo gruppo dell'influencer il campanello passa ciò che
   non è un comando ad `annuncio_nel_gruppo_influencer`: a un annuncio
   scritto a mano (`annuncio_contanti_btc`) risponde col tasto
   «📲 Pubblicalo su Barattolo» sotto ogni annuncio, senza tetti (3 dic

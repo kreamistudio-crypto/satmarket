@@ -38831,7 +38831,8 @@ def prove_gruppo_influencer():
     for nome in ("normalizza_codice_invito", "gruppo_influencer",
                  "imposta_gruppo_influencer", "ordine_per_gruppo_influencer",
                  "link_p2p_invito", "_evento_libro_p2p", "_premio_canale_p2p",
-                 "_fmt_eur", "righe_gruppo_influencer", "testo_gruppo_influencer",
+                 "_fmt_eur", "_riga_gruppo_influencer", "righe_gruppo_influencer",
+                 "testo_gruppo_influencer",
                  "annuncio_contanti_btc", "_e_gruppo_influencer"):
         exec(pezzo(nome), amb)
     i = _SORGENTE.index("# un annuncio, non una chiacchiera: un verbo da mercato")
@@ -38902,10 +38903,55 @@ def prove_gruppo_influencer():
               ev("h", "sell", ["50.5"], ["Contanti"], -3, quando=50),
               {"kind": 38385, "tags": []}]
     righe = amb["righe_gruppo_influencer"](eventi, {"a": "Abruzzo", "b": "<Roma>"})
-    prova("solo il contanti da solo, vivo e in euro, dal piu' nuovo, con zona e fee",
-          ["• Vende BTC · da 250 a 999 € · 📍 Abruzzo · 15% fee al compratore",
-           "• Compra BTC · 300 € · 📍 &lt;Roma&gt; · al prezzo di mercato",
+    prova("solo il contanti da solo, vivo e in euro, per zona, con zona e fee",
+          ["• Compra BTC · 300 € · 📍 &lt;Roma&gt; · al prezzo di mercato",
+           "• Vende BTC · da 250 a 999 € · 📍 Abruzzo · 15% fee al compratore",
            "• Vende BTC · 50,50 € · 3% fee al venditore"], righe)
+
+    # --- 4bis) TUTTI E DUE I LIBRI, IN ORDINE DI ZONA (6 dic 2026, cantiere
+    # jj-tutti-contanti): il riepilogo del 5 dic sera ne mostrava uno solo
+    # su dieci, perche' leggeva solo Lightning; Andrea sulla card: «per
+    # zona, in ordine alfabetico», e dentro la zona prima chi vende
+    def oc(lato, euro, metodi, zona="", euro_min=0, premio=0, mercato=True,
+           creato=100, stato="pending", fiat="EUR", pausa=0):
+        r = {"lato": lato, "euro": euro, "metodi": metodi, "fiat": fiat,
+             "premio": premio, "mercato": mercato, "creato": creato,
+             "stato": stato, "pausa_fino": pausa}
+        if zona:
+            r["zona"] = zona
+        if euro_min:
+            r["euro_min"] = euro_min
+        return r
+    ln = [ev("t", "buy", ["10", "249"], ["Contanti"], quando=500),
+          ev("p", "sell", ["100"], ["Contanti"], quando=600),
+          ev("x", "buy", ["100", "200"], ["Contanti al tabacchino"])]
+    libro_oc = [oc("buy", 999.0, ["Contanti"], "Torino", 10.0, creato=400),
+                oc("sell", 500.0, ["Contanti"], "Abruzzo", 250.0, 12),
+                oc("buy", 250.0, ["Contanti"], "como", 200.0, 8, creato=300),
+                oc("sell", 999.0, ["Contanti"], "Como", 250.0, 20, creato=50),
+                oc("buy", 500.0, ["Contanti"], "Lazio", 100.0, 6),
+                oc("sell", 300.0, ["Contanti"], "", mercato=False),
+                oc("buy", 999.0, ["Contanti al tabacchino"]),
+                oc("buy", 999.0, ["Revolut", "Contanti"], "Firenze"),
+                oc("buy", 350.0, ["SEPA Instant"]),
+                oc("sell", 500.0, ["Contanti"], "Umbria", stato="in-progress"),
+                oc("sell", 500.0, ["Contanti"], "Veneto", pausa=2000),
+                oc("sell", 500.0, ["Contanti"], "Marche", fiat="CHF")]
+    righe = amb["righe_gruppo_influencer"](ln, {"t": "Torino", "p": "Bari"}, libro_oc,
+                                           {"p": 2000}, 1000)
+    prova("Lightning e on-chain insieme, per zona senza badare alle maiuscole, "
+          "nella zona prima chi vende e poi il piu' nuovo, senza zona in fondo; tabacchino, misti, "
+          "presi, in pausa e franchi fuori; a prezzo fisso niente fee",
+          ["• Vende BTC · da 250 a 500 € · 📍 Abruzzo · 12% fee al compratore",
+           "• Vende BTC · da 250 a 999 € · 📍 Como · 20% fee al compratore",
+           "• Compra BTC · da 200 a 250 € · 📍 como · 8% fee al compratore",
+           "• Compra BTC · da 100 a 500 € · 📍 Lazio · 6% fee al compratore",
+           "• Compra BTC · da 10 a 249 € · 📍 Torino · al prezzo di mercato",
+           "• Compra BTC · da 10 a 999 € · 📍 Torino · al prezzo di mercato",
+           "• Vende BTC · 300 €"], righe)
+    prova("...la pausa vale finche' dura: scaduta, l'ordine torna nel riepilogo",
+          True, "• Vende BTC · 100 € · 📍 Bari · al prezzo di mercato" in
+          amb["righe_gruppo_influencer"](ln, {"p": "Bari"}, [], {"p": 2000}, 3000))
     t = amb["testo_gruppo_influencer"](righe, "https://t.me/bot/app?startapp=p2p_inv_BCD234")
     prova("il riepilogo: le righe, il deposito di garanzia e il link col codice",
           [True, True, True, ""],
@@ -38936,7 +38982,8 @@ def prove_gruppo_influencer():
         def strftime(self, _): return ora["giorno"]
     amb.update(bot_api=finto_bot, _manda_post_canale=finto_post,
                _x_oggi_italiano=lambda: Ora(),
-               _P2P_FOTO={"quando": 1, "eventi": eventi, "zone": {}})
+               _P2P_FOTO={"quando": 1, "eventi": eventi, "zone": {}},
+               _onchain_per_gruppo_influencer=lambda: [])
     deposito.clear()
     amb["imposta_gruppo_influencer"]("-1001", 42, "BCD234")
     deposito["gruppo_influencer_post"] = json.dumps({"giorno": "2026-11-30", "mid": 5, "chat": "-1001"})
@@ -38960,6 +39007,42 @@ def prove_gruppo_influencer():
     chiamate.clear(); ora["giorno"] = "2026-12-03"
     amb["imposta_gruppo_influencer"]("", 0, ""); giro()
     prova("spento, non fa niente", [], chiamate)
+    testi = []
+
+    async def post_col_testo(dove, testo, foto, rich="", stanza=0):
+        testi.append(testo)
+        return 78
+    amb.update(_manda_post_canale=post_col_testo,
+               _onchain_per_gruppo_influencer=lambda: [
+                   oc("sell", 500.0, ["Contanti"], "Abruzzo", 250.0, 12)])
+    amb["imposta_gruppo_influencer"]("-1001", 0, "BCD234")
+    ora["giorno"] = "2026-12-04"; giro()
+    prova("IL GIRO LEGGE ANCHE L'ON-CHAIN (6 dic 2026): senza ordini Lightning "
+          "il post esce lo stesso, con quello on-chain",
+          [1, True], [len(testi), bool(testi) and
+                      "• Vende BTC · da 250 a 500 € · 📍 Abruzzo" in testi[0]])
+    chiamate.clear(); testi.clear(); ora["h"] = 20; giro()
+    esito = _aio.run(amb["_giro_gruppo_influencer"](forza=True))
+    prova("«/canale gruppo ora» (6 dic 2026, Andrea: «manda subito [...] e da "
+          "domani riprendi l'orario giusto»): fuori dall'ora e gia' uscito oggi "
+          "il giro normale tace, quello forzato toglie il post di prima, manda "
+          "e timbra oggi",
+          [[("deleteMessage", {"chat_id": "-1001", "message_id": 78})], 1, "fatto",
+           {"giorno": "2026-12-04", "mid": 78, "chat": "-1001"}],
+          [chiamate, len(testi), esito, json.loads(deposito["gruppo_influencer_post"])])
+    chiamate.clear(); testi.clear(); ora["h"] = 18; giro()
+    prova("...e alle 18 dello stesso giorno non ne esce un altro: domani si', da solo",
+          [[], 0], [chiamate, len(testi)])
+    amb["_onchain_per_gruppo_influencer"] = lambda: []
+    amb["_P2P_FOTO"] = {"quando": 1, "eventi": [], "zone": {}}
+    prova("...senza ordini il forzato dice «vuoto», e non posta",
+          ["vuoto", 0], [_aio.run(amb["_giro_gruppo_influencer"](forza=True)), len(testi)])
+    ramo = codice(pezzo("_canale_gruppo_comando"))
+    prova("...e il comando c'e': «/canale gruppo ora» chiama il giro forzato",
+          True, 'if arg.lower() == "ora":' in ramo
+          and "await _giro_gruppo_influencer(forza=True)" in ramo
+          and ramo.index('if arg.lower() == "ora":') < ramo.index("if not arg:"))
+    amb["_manda_post_canale"] = finto_post
     loop = codice(pezzo("orologio_p2p"))
     prova("il giro gira nell'orologio P2P, dopo la fotografia, col suo tetto",
           True, "await asyncio.wait_for(_giro_gruppo_influencer(), P2P_PASSATA_MAX_S)" in loop
