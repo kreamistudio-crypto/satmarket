@@ -38981,6 +38981,18 @@ def prove_gruppo_influencer():
            "• Compra BTC · da 10 a 249 € · 📍 Torino · al prezzo di mercato",
            "• Compra BTC · da 10 a 999 € · 📍 Torino · al prezzo di mercato",
            "• Vende BTC · 300 €"], righe)
+    prova("UNA ZONA CHE NON E' UN POSTO (6 dic 2026): «ricarica Bitsa» e il "
+          "tabacchino scritti nella zona di un «Contanti» restano fuori, Lightning "
+          "e on-chain; Como e Toscana no",
+          ["• Vende BTC · 300 € · 📍 Como · al prezzo di mercato",
+           "• Vende BTC · 200 € · 📍 Toscana · al prezzo di mercato"],
+          amb["righe_gruppo_influencer"](
+              [ev("z1", "sell", ["100"], ["Contanti"]),
+               ev("z2", "sell", ["300"], ["Contanti"])],
+              {"z1": "Ricarica Bitsa Tabacchino", "z2": "Como"},
+              [oc("sell", 999.0, ["Contanti"], "Comodamente con ricarica BITSA", 50.0),
+               oc("sell", 999.0, ["Contanti"], "dal tabaccaio sotto casa", 100.0),
+               oc("sell", 200.0, ["Contanti"], "Toscana")], {}, 1000))
     prova("...la pausa vale finche' dura: scaduta, l'ordine torna nel riepilogo",
           True, "• Vende BTC · 100 € · 📍 Bari · al prezzo di mercato" in
           amb["righe_gruppo_influencer"](ln, {"p": "Bari"}, [], {"p": 2000}, 3000))

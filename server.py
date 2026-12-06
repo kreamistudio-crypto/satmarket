@@ -4430,6 +4430,13 @@ def ordine_per_gruppo_influencer(metodo: str, valuta: str, cifra_coin: str) -> b
 
 
 GRUPPO_INFLUENCER_ORA = 18      # l'ora italiana del riepilogo del giorno
+# UNA ZONA CHE NON E' UN POSTO (6 dic 2026, Andrea sulla card): nel post
+# delle 19 di quel giorno due ordini «Contanti» avevano per zona
+# «Comodamente con ricarica Bitsa» e «Ricarica Bitsa Tabacchino» — il
+# tabacchino scritto a mano, che Andrea aveva chiesto di tenere fuori (e
+# Bitsa non e' un metodo, 4 dic). Nel riepilogo non entrano; nel libro
+# restano come sono.
+GRUPPO_INFLUENCER_ZONA_NO = re.compile(r"bitsa|tabacc|ricaric", re.IGNORECASE)
 GRUPPO_INFLUENCER_MAX_RIGHE = 15  # oltre, «…e altri N» (un post, non un muro)
 
 
@@ -4483,6 +4490,8 @@ def righe_gruppo_influencer(eventi, zone: dict, onchain=None,
     voci = []
 
     def _metti(lato, euro, zona, premio, mercato, quando):
+        if GRUPPO_INFLUENCER_ZONA_NO.search(str(zona or "")):
+            return
         riga = _riga_gruppo_influencer(lato, euro, zona, premio, mercato)
         if riga:
             z = " ".join(str(zona or "").split()).casefold()

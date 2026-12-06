@@ -8561,6 +8561,9 @@
   IN ORDINE DI ZONA (alfabetico senza maiuscole, nella zona prima chi
   vende e poi il più nuovo, senza zona in fondo); la riga è
   `_riga_gruppo_influencer`, e a prezzo fisso non dice la fee.
+  Una zona con «bitsa», «tabacc» o «ricaric» (`GRUPPO_INFLUENCER_ZONA_NO`,
+  6 dic 2026) non entra: è il tabacchino scritto a mano dentro un
+  «Contanti».
   `/canale gruppo ora` lo manda subito (`_giro_gruppo_influencer(forza=True)`):
   toglie il post di prima e timbra oggi, quindi l'indomani si torna alle
   18 da soli. Nel solo gruppo dell'influencer il campanello passa ciò che

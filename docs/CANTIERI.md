@@ -99117,3 +99117,6 @@ dopo un pagamento normale, che porta l'indietro alla vetrina e non agli
 ordini. Prova: `prove_sbaratto_avvisi_venditore` (controprova rossa).
 NON provato dal vivo: il motore della cronologia si fida del giro dei
 microtask, da guardare sul telefono.
+## Il riepilogo di Jj senza le ricariche Bitsa (6 dic 2026, cantiere jj-niente-bitsa)
+
+Il primo riepilogo con tutti i contanti (`/canale gruppo ora`, dopo la promozione della sera) è uscito con dodici righe, due delle quali non erano contanti di persona: ordini col metodo «Contanti» e per zona «Comodamente con ricarica Bitsa» e «Ricarica Bitsa Tabacchino», pubblicati dopo l'anteprima delle 18:20. Andrea aveva chiesto di togliere i tabacchini, e Bitsa non è un metodo (4 dic). DECISO (Andrea sulla card): si scartano dal riepilogo gli ordini la cui zona contiene «bitsa», «tabacc» o «ricaric» (`GRUPPO_INFLUENCER_ZONA_NO`, in `_metti` di `righe_gruppo_influencer`, per i due libri); gli ordini restano nel libro come sono. Scartati: toglierli anche dalla mappa (più codice), passarli al moderatore. PROVATO: `prove_gruppo_influencer` 47/0, con la spunta nuova (Lightning e on-chain, maiuscole, «tabaccaio»; Como e Toscana restano); controprova rossa col filtro spento. NON PROVATO DAL VIVO: il prossimo riepilogo.
