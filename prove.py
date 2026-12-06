@@ -61613,7 +61613,7 @@ def prove_strisce_web():
     # card e si scorda il titolo lo sente qui, gradino per gradino.
     _largo = mini[mini.index("==================== LO SCHERMO LARGO"):
                   mini.index("</style>", mini.index("LO SCHERMO LARGO"))]
-    for _soglia, _larga in ((1280, 620), (1440, 680)):
+    for _soglia, _larga in ((1280, 680), (1440, 760)):
         _tm = ("@media (min-width:%dpx) and (hover:hover) and (pointer:fine){\n"
                "    html.fuori-telegram .scoprire-card{width:%dpx}" % (_soglia, _larga))
         prova("da %d le card di Da scoprire sono %d" % (_soglia, _larga),
@@ -61638,22 +61638,29 @@ def prove_strisce_web():
         # commento del CSS), e questa riga dice di quanto al massimo.
         from PIL import Image as _Im
         _fw = _Im.open(os.path.join("assets", "scoprire", "lampo.webp")).size[0]
-        prova("da %d i banner reggono a 1x, e a 2x al massimo x1,35"
-              % _soglia, True, _larga <= _fw and _larga * 2 / _fw <= 1.35)
+        # (6 dic 2026: 760 da 1440, «ingrandisci ancora un po'», x1,46)
+        prova("da %d i banner reggono a 1x, e a 2x al massimo x1,5"
+              % _soglia, True, _larga <= _fw and _larga * 2 / _fw <= 1.5)
     # la mensola: 160 fissi, e DENTRO il blocco del mouse
     prova("la mensola da PC sta a 160", True,
           "html.fuori-telegram #evidenzaSez .ev-strip{gap:var(--gap-griglia);\n"
           "      --ev-larga:160px}" in _largo)
     # ...e da 1280 sale a 200 (4 dic sera: «sono troppo piccole»), dentro
-    # il blocco dove Da scoprire e' gia' 620: resta piu' bassa di lei
-    _b1280 = _largo[_largo.index("html.fuori-telegram .scoprire-card{width:620px}"):]
+    # il blocco dove Da scoprire e' gia' 620: resta piu' bassa di lei.
+    # DAL 6 DIC 2026 (Andrea: «sono più piccole delle card normali che
+    # sono sotto») da 1280 e' larga quanto una colonna degli annunci: la
+    # stessa divisione della griglia e della fila P2P, alta come Da scoprire
+    _b1280 = _largo[_largo.index("html.fuori-telegram .scoprire-card{width:680px}"):]
     _b1280 = _b1280[:_b1280.index("\n  }")]
-    prova("da 1280 la mensola sale a 200", True,
-          "html.fuori-telegram #evidenzaSez .ev-strip{--ev-larga:200px}" in _b1280)
+    prova("da 1280 la mensola e' larga una colonna degli annunci", True,
+          "html.fuori-telegram #evidenzaSez .ev-strip{\n      --ev-larga:calc((100% - "
+          "(var(--colonne) - 1) * var(--gap-griglia)) / var(--colonne))}" in _b1280)
+    prova("...e il 200 di prima non c'e' piu'", False,
+          "--ev-larga:200px" in mini)
     # ...e la Mini App non ne sa niente: nessuna regola nuova fuori
     # da fuori-telegram
-    prova("le card da 620/680 solo fuori da Telegram", 0,
-          len(re.findall(r"(?<!fuori-telegram )\.scoprire-card\{width:(?:620|680)px",
+    prova("le card da 680/760 solo fuori da Telegram", 0,
+          len(re.findall(r"(?<!fuori-telegram )\.scoprire-card\{width:(?:680|760)px",
                          mini)))
 
     # ---- 5. IL VETRO DEL BARATTOLO e' l'unica card il cui contenuto
@@ -240326,6 +240333,152 @@ tutto().then(() => console.log(JSON.stringify(fuori)), e => console.log(JSON.str
            amb_ol["_onion_location"]("barattolo.store", "/", "ordine=7", False, v3)])
 
 
+def prove_occasioni_a_fianco():
+    """LE OCCASIONI A FIANCO DEGLI ANNUNCI, IL BIGLIETTO P2P E LA MENSOLA
+    SUL COMPUTER (6 dic 2026, Andrea, sulle bozze di
+    /mnt/project-files/banner-pc/). Tre ritocchi solo da PC col mouse:
+    (1) il blocco di Offerte/Sconti/Cerco/Aste/In palio resta la pila di
+    sempre ma prende il posto delle prime due card della griglia, che gli
+    scorre a fianco — senza spostarlo da casa sua (la sentinella del 24
+    nov: dentro la griglia, filtrando, «fa casino con le card»);
+    (2) il biglietto della fila «Scambi P2P» cresce con la card, che e'
+    larga una colonna («sembrano tutte schiacciate»); (3) la mensola da
+    1280 e' larga una colonna (la prova sta in prove_strisce_web). Il
+    telefono e la Mini App non cambiano."""
+    print("\n[le occasioni a fianco degli annunci, il biglietto P2P cresciuto]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    i = mini.find("/* LE OCCASIONI A FIANCO DEGLI ANNUNCI")
+    prova("il blocco delle occasioni a fianco c'e'", True, i > 0)
+    if i < 0:
+        return
+    blk = mini[i:mini.index("\n    }\n  }\n", i)]
+    # tutto dentro @supports :has e dentro il blocco del mouse da 1024:
+    # senza :has non resta un segnaposto vuoto
+    prova("...dentro @supports :has e il blocco del mouse da 1024", True,
+          "@supports selector(:has(a)){\n    @media (min-width:1024px) and "
+          "(hover:hover) and (pointer:fine){" in blk)
+    # ogni selettore del blocco comincia da html.fuori-telegram: la Mini
+    # App (anche Telegram Desktop) resta com'e'
+    sel = [r.strip() for r in re.findall(r"\n\s+(html[^{]*|#[^{]*|\.[^{]*)\{",
+                                         re.sub(r"/\*.*?\*/", "", blk, flags=re.S))]
+    prova("...e solo fuori da Telegram", (True, True),
+          (len(sel) >= 8, all(x.startswith("html.fuori-telegram") for x in sel)))
+    prova("il riquadro diventa assoluto senza top, con le colonne della griglia",
+          True,
+          "{position:absolute;left:0;right:0;pointer-events:none;" in blk
+          and "top:" not in blk.split("{position:absolute")[1].split("}")[0]
+          and "grid-template-columns:repeat(var(--colonne),minmax(0,1fr));" in blk
+          and "column-gap:var(--gap-griglia);" in blk)
+    prova("...le card del riquadro restano toccabili", True,
+          "> .scoprire-card{pointer-events:auto;" in blk)
+    prova("il segnaposto largo due colonne sta nella griglia, solo col riquadro acceso",
+          True,
+          '#occasioniBanner:not([style*="none"]) + #mercMappaBox:empty + '
+          "#grid::before{\n        content:'';grid-column:1/span 2;" in blk)
+    prova("...con la mappa aperta e in Lavoro torna la pila di prima", True,
+          ":not(:has(+ #mercMappaBox:not(:empty)))" in blk
+          and blk.count('#app:not([data-sez="lavoro"])') >= 2)
+    # le scritte alla misura del telefono: 14, 96, 17 su 160 e 17 su 328
+    tel = mini[mini.index("  .sc-titolo{position:absolute;"):]
+    tel = tel[:tel.index("}")]
+    lt = float(re.search(r"left:([\d.]+)px", tel).group(1))
+    wt = float(re.search(r"width:([\d.]+)px", tel).group(1))
+    ft = float(re.search(r"font-size:([\d.]+)px", tel).group(1))
+    m = re.search(r"\.scoprire-card \.sc-titolo\{left:([\d.]+)cqw;"
+                  r"width:([\d.]+)cqw;font-size:([\d.]+)cqw\}", blk)
+    prova("le scritte crescono con la card come sul telefono (su 160)", True,
+          bool(m) and [round(float(x), 3) for x in m.groups()]
+          == [round(lt / 160 * 100, 3), round(wt / 160 * 100, 3),
+              round(ft / 160 * 100, 3)])
+    m = re.search(r"\.occ-cerco \.sc-titolo\{left:([\d.]+)cqw;"
+                  r"width:([\d.]+)cqw;font-size:([\d.]+)cqw\}", blk)
+    prova("...e su «Cerco», largo due colonne, la stessa scritta (su 328)", True,
+          bool(m) and abs(float(m.group(3)) - ft / 328 * 100) < .01
+          and abs(float(m.group(1)) - lt / 328 * 100) < .01)
+    # il pannello (scelta B di Andrea: contorno neutro, mai l'arancio
+    # della card «In vetrina») e il segnaposto che segue la pila
+    prova("il pannello sta sulle due colonne, col filo neutro", True,
+          "::before{content:'';position:absolute;grid-column:1/span 2;" in blk
+          and "border:1.5px solid var(--line);" in blk
+          and "--sats" not in re.sub(r"/\*.*?\*/", "", blk, flags=re.S))
+    prova("...le card rientrano di 12 su ogni lato", True,
+          all(x in blk for x in ('> [data-id="lampo"],', '> .occ-aste{margin-left:12px}',
+                                 '> .occ-palio{margin-right:12px}', '> .occ-cerco{margin:0 12px}',
+                                 '> [data-id="sconto"]{margin-top:12px}',
+                                 '> .occ-palio{margin-bottom:12px}')))
+    m = re.search(r"padding-top:calc\(([\d.]+)% \+ 16px \+ ([\d.]+)px - \.425 \* "
+                  r"var\(--gap-griglia\)\)", blk)
+    def _pila(W, g=16, p=12, rg=8):
+        w = (W - g) / 2
+        return 2 * (w - p) * 68 / 160 + (W - 2 * p) * 86 / 328 + 2 * rg + 2 * p
+    prova("il segnaposto e' alto quanto la pila nel pannello (±0,5 px, 380-900)",
+          True, bool(m) and all(
+              abs(float(m.group(1)) / 100 * W + 16 + float(m.group(2)) - .425 * 16
+                  - _pila(W)) < .5 for W in range(380, 901, 20)))
+    prova("il riquadro resta a casa sua, davanti alla griglia", True,
+          mini.index('<div class="occ-banner" id="occasioniBanner"')
+          < mini.index('<div id="mercMappaBox"></div>')
+          < mini.index('<div class="grid" id="grid">')
+          and mini.index('<div id="mercMappaBox"></div>')
+          - mini.index('<div class="occ-banner" id="occasioniBanner"') < 120)
+    # (2) il biglietto P2P
+    j = mini.index("html.fuori-telegram .p2p-vt-fila .card{\n      flex:0 0 calc(")
+    d768 = mini.rfind("@media (min-width:768px) and (hover:hover) and (pointer:fine){", 0, j)
+    pezzo = mini[d768:mini.index("\n  }\n", j)]
+    prova("il biglietto P2P cresce con lo zoom, nel blocco desktop da 768", True,
+          "html.fuori-telegram .p2p-vt-fila .card.p2p-vt-bigl > *{zoom:var(--p2p-k,1)}"
+          in pezzo)
+    prova("...una regola sola, mai fuori da fuori-telegram", 1,
+          mini.count("zoom:var(--p2p-k"))
+    fn = mini[mini.index("function misuraFilaP2P(id){"):]
+    fn = fn[:fn.index("\n}\n")]
+    prova("--p2p-k e' larghezza della card / 150, con un ResizeObserver per fila",
+          True,
+          "c.offsetWidth" in fn and "w / 150" in fn
+          and "new ResizeObserver(metti).observe(fila)" in fn
+          and "filaP2POsservata.has(id)" in fn)
+    prova("...misurata nella fila di Esplora e in quella del negozio", [1, 1],
+          [mini.count("misuraFilaP2P('p2pVetrinaFila')"),
+           mini.count("misuraFilaP2P('negozioP2PFila')")])
+    # il conto, su un banco: 271 di card fa 1,807
+    js = fn + "\n}\n" + """
+const stili = {};
+const card = {offsetWidth: 271};
+const fila = {querySelector: () => card,
+              style: {setProperty: (k, v) => { stili[k] = v; }}};
+const el = () => fila;
+let osservati = 0;
+global.ResizeObserver = function(){ this.observe = () => { osservati++; }; };
+misuraFilaP2P('a'); misuraFilaP2P('a');
+console.log(JSON.stringify([stili['--p2p-k'], osservati]));
+"""
+    if True:
+        import subprocess, tempfile
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False) as t:
+            t.write("const filaP2POsservata = new Set();\n" + js)
+        try:
+            r = subprocess.run(["node", t.name], capture_output=True, text=True, timeout=30)
+            out = json.loads(r.stdout.strip().splitlines()[-1]) if r.returncode == 0 else r.stderr[-300:]
+        except FileNotFoundError:
+            out = "node assente"
+        finally:
+            os.unlink(t.name)
+    prova("a 271 di card il biglietto cresce di 1,807, e l'osservatore e' uno", ["1.807", 1], out)
+    # (4) lo Swap in colonna e la voce «Swap» della topbar
+    j = mini.index("    nav button .nav-ico{width:22px;height:22px}\n")
+    top = mini.rfind("@media (min-width:768px) and (min-height:501px),"
+                     "(min-width:768px) and (pointer:fine){", 0, j)
+    pezzo = mini[top:mini.index("\n  }\n", j)]
+    prova("lo Swap da schermo largo e' una colonna di 560 al centro", True,
+          "#view-swap > *{max-width:560px;margin-left:auto;margin-right:auto;" in pezzo)
+    prova("...e «Swap» in topbar e' grande come le altre voci", True,
+          "nav .eti-ricevi{font-size:inherit;" in pezzo
+          and mini.index("nav .eti-ricevi{font-size:inherit;")
+          > mini.index("nav .eti-ricevi{display:block;font-size:9.5px;"))
+    prova("...regole che sul telefono non esistono", 1,
+          mini.count("#view-swap > *{max-width:560px"))
+
+
 def prove_categorie_delle_prove():
     """LE CATEGORIE DELLE PROVE (5 nov 2026, cantiere «prove per
     categoria»). La mappa `CATEGORIE` regge solo se ogni sezione di
@@ -240601,7 +240754,7 @@ CATEGORIE = {
     sollecito_a_comando sat_non_e_barattolo ai_segnala piani_condivisi
     filtro_avorio obiezione_punto ordini_fermi numero_ordine
     promesse_badge promesse_raggiungibili percentuale_della_promessa
-    verde_e_filtri prezzo_accordo scoprire scoprire_quadra strisce_web sponsor
+    verde_e_filtri prezzo_accordo scoprire scoprire_quadra strisce_web sponsor occasioni_a_fianco
     numeri_negozio racconto_girato racconti_bozza storia_dal_link
     consigliati salti_home link_invito_canale guardia_is_bot altri_scorrimento widget ricerca
     condivisione_venditore condividi_col_link link_dentro_telegram
@@ -242500,6 +242653,7 @@ def main():
               prove_chat_spunte,
               prove_avvisi_dicono_ordine,
               prove_prova_tor,
+              prove_occasioni_a_fianco,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(
