@@ -152433,7 +152433,7 @@ def prove_volto_unico():
         # negozio e' quello vero, mai lo username (`_contatta_volto`)
         "messaggi di Contatta": (
             "voltoHTML({nome: v.altro.nome, avatar: v.altro.avatar, negozio: v.altro.negozio}",
-            "function contattaListaHTML(){"),
+            "function contattaListaHTML(filtro = contattaFiltro){"),
     }
     prova("il volto si disegna da quattordici posti, ognuno col suo nome nel censimento",
           [14, [1] * 14], [fuori.count("voltoHTML("),
@@ -214624,7 +214624,7 @@ console.log(JSON.stringify(R));""")
     prova("il numerino sta sulla voce «Ordini» della barra, prima del nome",
           True, '<span class="nav-conto" id="msgConto"></span>' in mini)
     # LA ✕ E LE MUTE NEL TELEFONO (4 dic 2026)
-    _cl = _fn_js(mini, "function contattaListaHTML(){")
+    _cl = _fn_js(mini, "function contattaListaHTML(filtro = contattaFiltro){")
     _cvis = _fn_js(mini, "function contattaVisibili(){")
     _cc = _fn_js(mini, "function contattaCancella(id, ev){")
     prova("la lista mostra solo le conversazioni con messaggi (o quella aperta), e ha la ✕ al posto di ›",
@@ -214639,54 +214639,106 @@ console.log(JSON.stringify(R));""")
            "/contatta/cancella`" in _cc))
     # LA COPPIA IN CIMA (4 dic 2026, Andrea: «A destra messaggi e a
     # sinistra sullo stesso livello ordini»): due riquadri nello stesso
-    # stile, «📦 Ordini» prima, e porta alla lista «I tuoi ordini»
+    # stile, «📦 Ordini» prima
     _cs = _fn_js(mini, "function contattaSegna(){")
-    _cv = _fn_js(mini, "function ordiniVaiAllaLista(){")
     prova("in cima a Ordini la coppia: «📦 Ordini» a sinistra, «💬 Messaggi» a destra, stesso stile",
           (True, True, 2, True, False),
-          ("'<div class=\"contatta-coppia\">'" in _cs,
+          ("'<div class=\"contatta-coppia\" role=\"tablist\">'" in _cs,
            -1 < _cs.find("<span>📦 Ordini</span>") < _cs.find("<span>💬 Messaggi</span>"),
            _cs.count('class="contatta-riga"'),
            ".contatta-coppia{display:flex;flex-wrap:wrap;gap:10px}" in mini,
            '<span class="fr">' in _cs))
     _va = mini[mini.index('<div class="view" id="view-affari">'):mini.index('<div id="ordiniControlli"')]
-    prova("...«📦 Ordini» porta alla lista, e l'etichetta «I tuoi ordini» non c'e' piu' (Andrea)",
-          (True, True, True, False),
-          ('onclick="ordiniVaiAllaLista()"' in _cs, "el('ordiniTesta')" in _cv,
-           '<div id="ordiniTesta"' in _va, "I tuoi ordini</div>" in _va))
-    # (4 dic 2026, revisione della promozione) la coppia c'e' SEMPRE: e' il
-    # titolo della lista; «📦 Ordini» lascia un segno anche senza scorsa;
-    # a 320 px «Messaggi» col numerino non si tronca
-    _segna = _fn_js(mini, "function contattaSegna(){")
+    prova("...l'etichetta «I tuoi ordini» non c'e' piu' (Andrea), e lo scorrere fino alla lista neppure",
+          (True, False, False),
+          ('<div id="ordiniTesta"' in _va, "I tuoi ordini</div>" in _va,
+           "function ordiniVaiAllaLista(" in mini))
+    # LE DUE SCHEDE FISSE IN ALTO (6 dic 2026, Andrea: «dovrebbero essere 2
+    # tasti fissi, e se io clicco uno o l'altro dovrebbe switchare la parte
+    # sotto»; bozza approvata «Sì, perfetto così»)
+    _segna = _cs
     _riga = mini[mini.index('<div id="contattaRiga"'):mini.index('<div id="puntateBlocco"')]
-    prova("la coppia «📦 Ordini | 💬 Messaggi» c'e' sempre: nella pagina da subito «📦 Ordini», e contattaSegna non la nasconde",
-          (True, True, False, True),
-          ('onclick="ordiniVaiAllaLista()"' in _riga and 'onclick="contattaLista()"' not in _riga,
-           "display:none" not in _riga, "'none'" in _segna,
+    prova("la coppia c'e' sempre ed e' fatta di SCHEDE: nella pagina da subito «📦 Ordini» scelta, "
+          "e il posto della lista delle chat",
+          (True, True, True, False, True, True),
+          ('class="ordini-schede"' in _riga,
+           'role="tab" aria-selected="true" onclick="ordiniSchedaVai(\'ordini\')"' in _riga,
+           '<div id="messaggiLista" class="messaggi-lista"></div>' in _riga,
+           "display:none" in _riga[:_riga.index("</div></div>")], "'none'" not in _segna,
            "riga.style.display = '';" in _segna))
-    prova("...«📦 Ordini» accende un segno sui controlli della lista, e lo spegne",
-          (True, True), ("c.classList.add('ordini-segno')" in _cv, "c.classList.remove('ordini-segno')" in _cv))
+    prova("...appese in cima scorrendo, col fondo da bordo a bordo; sotto la topbar del computer "
+          "e sotto i tasti di Telegram a schermo intero",
+          (True, True, True, True),
+          (".ordini-schede{position:sticky;top:0;z-index:4;" in mini,
+           "box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}\n  .ordini-schede .contatta-coppia{padding-top:0}" in mini,
+           "    .ordini-schede{top:60px}\n" in mini,
+           "html.tg-pieno .p2p-schede,html.tg-pieno .ordini-schede," in mini))
+    prova("...la scheda scelta e' piena (il bottone principale), e con «💬 Messaggi» la parte "
+          "sotto e' solo la lista delle chat",
+          (True, True),
+          ('.ordini-schede .contatta-riga[aria-selected="true"]{background:var(--b-pri-bg);' in mini,
+           '#view-affari:not([data-scheda="messaggi"]) > #messaggiLista,\n'
+           '  #view-affari[data-scheda="messaggi"] > :not(#contattaRiga):not(#messaggiLista){display:none !important}'
+           in mini))
+    _vai = _fn_js(mini, "function ordiniSchedaVai(s){")
+    _go = pezzo_js(mini, "function go(view){", "\n}\n")
+    prova("...toccare la scheda gia' scelta riporta in cima (secca con gli effetti ridotti); "
+          "l'altra cambia la parte sotto e chiede le chat al server",
+          (True, True, True),
+          ("if (s === ordiniScheda) {\n    /* secca" in _vai
+           and "window.scrollTo({top: 0, behavior: tourRidotto() ? 'auto' : 'smooth'});" in _vai,
+           "ordiniScheda = s;\n  contattaSegna();" in _vai,
+           "if (s === 'messaggi') contattaCarica(true);" in _vai))
+    prova("...dalla barra si entra in «📦 Ordini», col gesto indietro (da una chat) si ritrova la scheda",
+          True, "if (!navApplicando) ordiniScheda = 'ordini';\n    contattaSegna();" in _go)
+    prova("...la lista della scheda non tocca il filtro della pagina «💬 Messaggi da N persone»",
+          (True, True, False),
+          ("box.innerHTML = contattaListaHTML(null);" in _fn_js(mini, "function ordiniSchedaMostra(){"),
+           "function contattaListaHTML(filtro = contattaFiltro){" in mini,
+           "contattaFiltro = null" in _fn_js(mini, "function ordiniSchedaMostra(){")))
     prova("...e a 320 px la coppia stringe l'aria, cosi' «Messaggi» col numerino ci sta",
           True, "@media (max-width:360px){\n    .contatta-coppia{gap:8px}\n    .contatta-coppia .contatta-riga{padding:15px 9px;font-size:14.5px;gap:6px}\n    .contatta-coppia .contatta-conto{min-width:18px;height:18px;padding:0 4px;font-size:10.5px}" in mini)
     # (4 dic 2026, revisione della promozione) «💬 Messaggi» solo dove
     # «💬 Contatta» esiste: a leva spenta, in demo e in vetrina il solo
-    # «📦 Ordini»; e col carattere grande i tasti vanno a capo, mai «Messa…»
+    # «📦 Ordini» (e la scheda torna su Ordini); col carattere grande i
+    # tasti vanno a capo, mai «Messa…»
     rs = _node_banco(
         "globalThis.document = {}; let contattaSpenta = false, DEMO = false, VETRINA = false;\n"
-        "const conti = {contattaRiga: {style: {}, innerHTML: ''}}; const el = id => conti[id] || null;\n"
+        "let ordiniScheda = 'messaggi';\n"
+        "const conti = {contattaRiga: {style: {}, innerHTML: ''}, 'view-affari': {dataset: {}},\n"
+        "  messaggiLista: {innerHTML: ''}}; const el = id => conti[id] || null;\n"
         "const contattaNonLette = () => 150; const vistaAttivaP2P = () => '';\n"
+        "let contattaFiltro = {tipo: 'annuncio', cosa: 5};\n"
+        "const contattaListaHTML = (f = contattaFiltro) => 'LISTA:' + JSON.stringify(f);\n"
         + _fn_js(mini, "function contattaSegna(){")
+        + _fn_js(mini, "function ordiniSchedaMostra(){")
         + "const R = [];\n"
           "for (const [s, d, v] of [[false, false, false], [true, false, false], [false, true, false], [false, false, true]]) {\n"
-          "  contattaSpenta = s; DEMO = d; VETRINA = v; contattaSegna(); R.push(conti.contattaRiga.innerHTML); }\n"
+          "  ordiniScheda = 'messaggi'; conti['view-affari'].dataset = {}; conti.messaggiLista.innerHTML = '';\n"
+          "  contattaSpenta = s; DEMO = d; VETRINA = v; contattaSegna();\n"
+          "  R.push([conti.contattaRiga.innerHTML, conti['view-affari'].dataset.scheda || '', conti.messaggiLista.innerHTML]); }\n"
+          "ordiniScheda = 'ordini'; contattaSegna(); R.push([conti.contattaRiga.innerHTML, conti['view-affari'].dataset.scheda || '', '']);\n"
+          "R.push(JSON.stringify(contattaFiltro));\n"
           "console.log(JSON.stringify(R));")
     if rs is None:
         salta("«💬 Messaggi» solo dove c'e' Contatta", "node assente")
     else:
+        _sch = lambda h, n: ('<span>' + n + '</span>') in h and h.split('<span>' + n + '</span>')[0].rsplit('<button', 1)[-1].count('aria-selected="true"') == 1
         prova("«💬 Messaggi» (col 99+) solo dove c'e' Contatta: a leva spenta, in demo e in vetrina il solo «📦 Ordini»",
               [(True, True, True), (True, False, False), (True, False, False), (True, False, False)],
               [("<span>📦 Ordini</span>" in h, "<span>💬 Messaggi</span>" in h,
-                '<span class="contatta-conto">99+</span>' in h) for h in rs])
+                '<span class="contatta-conto">99+</span>' in h) for h, _, _ in rs[:4]])
+        prova("...con «💬 Messaggi» scelta: la scheda piena e' lei, la pagina lo dice e la lista "
+              "si riempie con TUTTE le chat (filtro null)",
+              (True, False, "messaggi", "LISTA:null"),
+              (_sch(rs[0][0], "💬 Messaggi"), _sch(rs[0][0], "📦 Ordini"), rs[0][1], rs[0][2]))
+        prova("...dove Messaggi non c'e' la scheda torna su «📦 Ordini» (piena) e la parte sotto e' la lista",
+              [(True, "", "")] * 3,
+              [(_sch(h, "📦 Ordini"), sc, ml) for h, sc, ml in rs[1:4]])
+        prova("...con «📦 Ordini» scelta la pagina non porta la scheda, e il filtro della pagina "
+              "«Messaggi da N persone» resta suo",
+              (True, "", '{"tipo":"annuncio","cosa":5}'),
+              (_sch(rs[4][0], "📦 Ordini"), rs[4][1], rs[5]))
     prova("...e col carattere grande (--fs-zoom) i due tasti vanno a capo invece di troncare «Messaggi»",
           (True, False),
           (".contatta-coppia .contatta-riga{flex:1 1 0;min-width:max-content}" in mini,

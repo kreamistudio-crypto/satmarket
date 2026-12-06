@@ -2024,7 +2024,22 @@
     .contatta-coppia .contatta-riga{padding:15px 9px;font-size:14.5px;gap:6px}
     .contatta-coppia .contatta-conto{min-width:18px;height:18px;padding:0 4px;font-size:10.5px}
   }
-  #ordiniControlli.ordini-segno{border-radius:14px;box-shadow:0 0 0 2px var(--orange)}
+  /* LE SCHEDE APPESE (6 dic 2026, Andrea): la coppia sta in cima mentre
+     si scorre, col fondo da bordo a bordo (il trucco di `.p2p-sticky`:
+     un'ombra piena del colore della pagina), e l'aria sopra i tasti e'
+     MARGINE finche' non si attacca — appesa ne restano 8 px, non 22.
+     La scheda scelta e' piena, del colore del bottone principale; con
+     «💬 Messaggi» scelta la parte sotto e' solo la lista delle chat. */
+  .ordini-schede{position:sticky;top:0;z-index:4;margin:36px var(--pad) 0;
+    padding:8px 0 10px;background:var(--bg);
+    box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
+  .ordini-schede .contatta-coppia{padding-top:0}
+  .ordini-schede .contatta-riga[aria-selected="true"]{background:var(--b-pri-bg);
+    border-color:var(--b-pri-line);color:var(--b-pri-fg);box-shadow:var(--b-pri-sh)}
+  .ordini-schede .contatta-riga[aria-selected="true"] .contatta-conto{background:#fff;color:var(--danger)}
+  .messaggi-lista{margin:0 var(--pad);padding-bottom:12px}
+  #view-affari:not([data-scheda="messaggi"]) > #messaggiLista,
+  #view-affari[data-scheda="messaggi"] > :not(#contattaRiga):not(#messaggiLista){display:none !important}
   .contatta-voce{margin-top:10px;font-weight:600}
   .contatta-voce.nuova{border-color:var(--danger)}
   .contatta-voce .avatar{flex:none;width:40px;height:40px}
@@ -15116,6 +15131,8 @@
        foglio, fra i metodi. Via anche l'alone del trascino, che e' suo */
     #navTendina,nav::after{display:none}
     header{top:60px}
+    /* le schede di Ordini (6 dic 2026) si appendono sotto la topbar */
+    .ordini-schede{top:60px}
     header .brand{display:none}   /* il logo ora sta nella topbar */
     /* LA RICERCA AL CENTRO (6 ott 2026, ritocco di Andrea): larga 640
        dentro una colonna da 960 o 1160 stava appoggiata a sinistra,
@@ -15898,7 +15915,7 @@
   }
   /* le parti appiccicate in cima stavano a 0: sotto i tasti */
   @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5){
-    html.tg-pieno .p2p-sticky,html.tg-pieno .p2p-schede,
+    html.tg-pieno .p2p-sticky,html.tg-pieno .p2p-schede,html.tg-pieno .ordini-schede,
     html.tg-pieno .pacco-appiccicato,html.tg-pieno .altri-azione{top:var(--tg-sopra)}
     /* la foto dell'annuncio, appiccicata a 12 px: a schermo intero la
        sua cima finiva sotto i tasti di Telegram (revisione 4 dic) */
@@ -18974,7 +18991,14 @@ document.getElementById('cartello')?.remove();</script>
     <!-- ...e la coppia «📦 Ordini | 💬 Messaggi» c'e' SEMPRE (4 dic 2026,
          revisione della promozione: senza, la lista restava senza titolo
          sotto Offerte e Puntate); contattaSegna ci rimette il numerino -->
-    <div id="contattaRiga" style="margin:14px var(--pad) 0"><div class="contatta-coppia"><button type="button" class="contatta-riga" onclick="ordiniVaiAllaLista()"><span>📦 Ordini</span></button></div></div>
+    <!-- LE DUE SCHEDE FISSE IN ALTO (6 dic 2026, Andrea: «dovrebbero
+         essere 2 tasti fissi, e se io clicco uno o l'altro dovrebbe
+         switchare la parte sotto»): la coppia resta appesa in cima
+         mentre si scorre, quella scelta e' piena, e «💬 Messaggi» mostra
+         le conversazioni QUI sotto (#messaggiLista) invece di aprire una
+         pagina a parte senza ritorno. Vedi `ordiniSchedaVai`. -->
+    <div id="contattaRiga" class="ordini-schede"><div class="contatta-coppia" role="tablist"><button type="button" class="contatta-riga" role="tab" aria-selected="true" onclick="ordiniSchedaVai('ordini')"><span>📦 Ordini</span></button></div></div>
+    <div id="messaggiLista" class="messaggi-lista"></div>
     <!-- «🙋 Offerte per quello che cerchi» (4 dic 2026, cantiere prova-tor):
          la riga c'e' solo se le proprie richieste di Cerco hanno offerte
          (renderRigaCercoOrdini) -->
@@ -18993,7 +19017,8 @@ document.getElementById('cartello')?.remove();</script>
     </div>
     <!-- l'etichetta «I tuoi ordini» se n'e' andata (4 dic 2026, Andrea:
          «non c'entra piu' nulla», ora che in cima c'e' «📦 Ordini»): resta
-         il segnaposto dove porta quel riquadro (ordiniVaiAllaLista) -->
+         il segnaposto dove portava quel riquadro (dal 6 dic 2026 le schede
+         cambiano la parte sotto: `ordiniSchedaVai`) -->
     <div id="ordiniTesta" style="height:6px"></div>
     <!-- I controlli della lista (ago 2026): filtro in alto, pillole
          sotto. Lo stato vive nelle variabili ordini* (sessione, mai
@@ -26938,6 +26963,10 @@ function go(view){
     aggiornaHintPolitiche();
   }
   if (view==='affari') {
+    /* LE SCHEDE (6 dic 2026): dalla barra si entra in «📦 Ordini»; col
+       gesto indietro (da una chat) si ritrova la scheda di prima */
+    if (!navApplicando) ordiniScheda = 'ordini';
+    contattaSegna();
     if (!DEMO) {
       loadOrders().then(renderOrders).catch(()=>renderOrders());
       loadOfferte().then(() => { renderOfferte(); rinfrescaAccordi(); })
@@ -132640,13 +132669,19 @@ function contattaSegna(){
        che porta alla lista qui sotto, e «💬 Messaggi» a destra, sulla
        stessa riga e nello stesso stile, senza le freccette (Andrea: «non
      servono») */
-    riga.innerHTML = '<div class="contatta-coppia">'
-      + '<button type="button" class="contatta-riga" onclick="ordiniVaiAllaLista()">'
+    /* ...e sono SCHEDE (6 dic 2026, Andrea): quella scelta e' piena
+       (aria-selected), e «💬 Messaggi» cambia la parte sotto invece di
+       aprire un'altra pagina (`ordiniSchedaVai`) */
+    if (!conMessaggi) ordiniScheda = 'ordini';
+    const sel = s => ' role="tab" aria-selected="' + (ordiniScheda === s) + '"';
+    riga.innerHTML = '<div class="contatta-coppia" role="tablist">'
+      + '<button type="button" class="contatta-riga"' + sel('ordini') + ' onclick="ordiniSchedaVai(\'ordini\')">'
       + '<span>📦 Ordini</span></button>'
-      + (conMessaggi ? '<button type="button" class="contatta-riga" onclick="contattaLista()">'
+      + (conMessaggi ? '<button type="button" class="contatta-riga"' + sel('messaggi') + ' onclick="ordiniSchedaVai(\'messaggi\')">'
         + '<span>💬 Messaggi</span>' + (n ? '<span class="contatta-conto">' + (n > 99 ? '99+' : n) + '</span>' : '')
         + '</button>' : '')
       + '</div>';
+    ordiniSchedaMostra();
   }
   if (vistaAttivaP2P() === 'view-contatta' && !contattaAperta) renderContatta();
 }
@@ -132725,23 +132760,39 @@ function contattaApriChat(id){
   go('contatta');
 }
 /* la lista: tutte le mie conversazioni, o quelle di UNA mia cosa */
-/* «📦 Ordini» della coppia in cima: la lista degli ordini, qui sotto */
-function ordiniVaiAllaLista(){
+/* LE DUE SCHEDE DI «ORDINI» (6 dic 2026, Andrea: «se io clicco uno o
+   l'altro dovrebbe switchare la parte sotto»). Prima «📦 Ordini» faceva
+   scorrere giu' fino alla lista — e a chi era gia' negli ordini sembrava
+   di non esserci — e «💬 Messaggi» apriva una pagina a parte. Adesso la
+   coppia resta appesa in cima (`.ordini-schede`) e cambia solo quel che
+   sta sotto: la scheda vive in `ordiniScheda`, la pagina la legge da
+   `data-scheda` (il CSS nasconde l'altra parte). Toccare la scheda gia'
+   scelta riporta in cima. Entrando in Ordini dalla barra si riparte da
+   «📦 Ordini»; tornando indietro da una chat si ritrova «💬 Messaggi». */
+let ordiniScheda = 'ordini';
+function ordiniSchedaVai(s){
   haptic();
-  const t = el('ordiniTesta');
-  /* secca con gli effetti ridotti, come ogni scorsa (4 dic 2026, cura
-     della promozione: il giudice e' `tourRidotto`, vedi
-     prove_effetti_ridotti) */
-  if (t) t.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'start'});
-  /* ...e un segno sui controlli della lista, anche quando non c'e' niente
-     da scorrere (senza offerte ne' puntate la lista e' gia' li' sotto, e
-     il tocco sembrava non fare nulla): un anello arancio per un attimo,
-     senza animazione */
-  const c = el('ordiniControlli');
-  if (c) {
-    c.classList.add('ordini-segno');
-    setTimeout(() => c.classList.remove('ordini-segno'), 900);
+  s = s === 'messaggi' ? 'messaggi' : 'ordini';
+  if (s === ordiniScheda) {
+    /* secca con gli effetti ridotti, come ogni scorsa (vedi
+       prove_effetti_ridotti) */
+    window.scrollTo({top: 0, behavior: tourRidotto() ? 'auto' : 'smooth'});
+    return;
   }
+  ordiniScheda = s;
+  contattaSegna();
+  window.scrollTo(0, 0);
+  if (s === 'messaggi') contattaCarica(true);
+}
+/* la pagina dice la scheda, e la lista delle chat si rifa' se si vede */
+function ordiniSchedaMostra(){
+  const v = el('view-affari');
+  if (!v) return;
+  if (ordiniScheda === 'messaggi') {
+    v.dataset.scheda = 'messaggi';
+    const box = el('messaggiLista');
+    if (box) box.innerHTML = contattaListaHTML(null);
+  } else delete v.dataset.scheda;
 }
 function contattaLista(tipo, cosa){
   haptic();
@@ -132770,11 +132821,14 @@ function contattaVisibili(){
   if (mute && Date.now() - contattaUltimoElenco > 5000) contattaCarica(true);
   return contattaVoci.filter(v => v && (v.messaggi > 0 || v.ordine === contattaAperta));
 }
-function contattaListaHTML(){
+/* (6 dic 2026) `filtro` e' quello della pagina «💬 Messaggi da N
+   persone»; la scheda di Ordini passa null e vede tutte le chat, senza
+   toccare il filtro della pagina */
+function contattaListaHTML(filtro = contattaFiltro){
   let voci = contattaVisibili();
-  if (contattaFiltro) voci = voci.filter(v => v.mia && v.tipo === contattaFiltro.tipo && Number(v.cosa) === contattaFiltro.cosa);
+  if (filtro) voci = voci.filter(v => v.mia && v.tipo === filtro.tipo && Number(v.cosa) === filtro.cosa);
   if (!voci.length)
-    return '<div class="hint" style="padding:14px 0">' + (contattaFiltro
+    return '<div class="hint" style="padding:14px 0">' + (filtro
       ? 'Nessun messaggio, per ora.'
       : 'Nessun messaggio, per ora. Per scrivere a chi vende o a chi cerca tocca «💬 Contatta» sotto l\'annuncio o sotto la richiesta.') + '</div>';
   return voci.map(v => {

@@ -1450,3 +1450,9 @@ frase: Negli scambi P2P in contanti la zona è solo il posto dell'incontro: rica
 dove: il foglio «Pubblica» del P2P, alla voce «Zona di scambio».
 leva: nessuna
 pubblico: no
+
+## 2026-12-06 · ordini-messaggi-schede
+frase: Nella scheda «Ordini» i due tasti «📦 Ordini» e «💬 Messaggi» ora sono schede fisse in alto: restano visibili mentre scorri, quella dove sei è arancione, e toccando l'altra cambia solo la parte sotto. Dalle chat torni agli ordini con un tocco, senza cercare l'uscita.
+dove: la scheda «Ordini» della barra in basso.
+leva: nessuna
+pubblico: sì
