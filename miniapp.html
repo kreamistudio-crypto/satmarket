@@ -97992,7 +97992,7 @@ function renderFiltroMieiP2P(){
      vuoto si vede prima di toccarlo, e nessuno sceglie una pillola
      che non lascerebbe passare niente. Le stesse pillole del foglio
      del libro — `tema-pill` — che qui non nasce nessun vestito. */
-  const righe = mieiRigheP2P();
+  const righe = mieiRigheP2P().filter(o => !nascostoViaEuroP2P(o));
   const vb = p2pMieiVersoBozza || 'tutti';
   /* E I DUE CONTI SI GUARDANO L'UN L'ALTRO (6 ott 2026): il numero
      accanto a un gruppo conta solo il verso scelto, e quello accanto a
@@ -122968,7 +122968,7 @@ function gruppoScambioP2P(o){
    pallino sono la stessa domanda — una lista di stati sua si
    scollerebbe dalle altre al primo gesto nuovo. */
 function quantiToccaAMeP2P(righe){
-  return (righe || []).filter(o => gruppoScambioP2P(o) === 'fare').length;
+  return (righe || []).filter(o => gruppoScambioP2P(o) === 'fare' && !nascostoViaEuroP2P(o)).length;
 }
 /* ---- L'INTESTAZIONE DI «I MIEI SCAMBI»: la riga del conto (22 set
    2026, richiesta di Andrea) ----
@@ -122994,7 +122994,7 @@ function quantiToccaAMeP2P(righe){
    in M. Il giudice e' `presoP2P`, qui sotto. */
 function contoScambiP2P(righe){
   const r = righe || [];
-  return {aperti: r.filter(presoP2P).length, fare: quantiToccaAMeP2P(r)};
+  return {aperti: r.filter(o => presoP2P(o) && !nascostoViaEuroP2P(o)).length, fare: quantiToccaAMeP2P(r)};
 }
 /* PURA: c'e' qualcuno dall'altra parte? (22 set 2026, ritocco di
    Andrea: «contano solo gli scambi presi»).
@@ -123043,6 +123043,8 @@ function intestaScambiP2P(righe){
   const testa = el('p2pMieiIntesta');
   const conto = el('p2pMieiConto');
   if (!testa || !conto) return;
+  /* gli scambi di $₿aratto di chi paga in euro non si contano (6 dic 2026) */
+  if (righe) righe = righe.filter(o => !nascostoViaEuroP2P(o));
   const ci = !!(righe && righe.length);
   testa.classList.toggle('vuota', !!righe && !ci);
   const f = typeof p2pMieiFiltro !== 'undefined' ? p2pMieiFiltro : [];
@@ -123069,7 +123071,7 @@ const P2P_NOMI_FILTRO = {morti: ['annullato', 'annullati'], fatti: ['concluso', 
 const P2P_VERSO_FRASE = {compro: ' in acquisto', vendo: ' in vendita'};
 function fraseFiltroScambiP2P(righe, f, v){
   const tutte = righe || [];
-  const n = tutte.filter(o => passaStatoMieiP2P(o, f) && passaVersoMieiP2P(o, v)).length;
+  const n = tutte.filter(o => !nascostoViaEuroP2P(o) && passaStatoMieiP2P(o, f) && passaVersoMieiP2P(o, v)).length;
   const fare = quantiToccaAMeP2P(tutte);
   const coda = fare + ' tocca a te';
   const nomi = f.length === 1 ? P2P_NOMI_FILTRO[f[0]] : null;
@@ -124776,7 +124778,7 @@ function scambiP2P(){
   if (!mostrati.length && !filtroAccesoMieiP2P(p2pMieiFiltro, p2pMieiVerso)) return '';
   if (!mostrati.length)
     return '<div class="empty"><img class="scambi-img scambi-mini" ' + (typeof attrBannerScambiP2P === 'function' ? attrBannerScambiP2P() : 'src="/assets/scambi-monete.webp" width="883" height="300"') + ' alt="" onerror="this.remove()">'
-      + vuotoFiltroMieiP2P(righe.length, p2pMieiFiltro, p2pMieiVerso)
+      + vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, p2pMieiFiltro, p2pMieiVerso)
       + '<button type="button" class="scopri-link" onclick="azzeraFiltroMieiP2P()">Togli il filtro</button></div>';
   const troppi = mostrati.length - P2P_SCAMBI_MAX;
   /* in USDT con le sue parole (2 nov 2026, usdt-moderatori) */
@@ -124811,7 +124813,8 @@ function vuotoFiltroMieiP2P(quanti, f, v){
    modo piu' facile di scrivere un numero che non corrisponde a quel
    che si vede, ed e' la bugia piu' difficile da notare. */
 function mieiMostratiP2P(righe){
-  return ordinaMieiP2P(righe.filter(o => passaStatoMieiP2P(o, p2pMieiFiltro)
+  return ordinaMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)
+                                         && passaStatoMieiP2P(o, p2pMieiFiltro)
                                          && passaVersoMieiP2P(o, p2pMieiVerso)),
                        ordineMieiP2P());
 }
@@ -124825,6 +124828,19 @@ function mieiRigheP2P(){
   const tutti = ordiniP2P();
   return Object.keys(tutti).map(k => tutti[k]).filter(o => o && o.id)
     .concat(typeof righeOnchainMieiP2P === 'function' ? righeOnchainMieiP2P() : []);
+}
+/* GLI SCAMBI DI $₿ARATTO NON SI VEDONO IN «I MIEI SCAMBI» (6 dic 2026,
+   prova dal vivo di Andrea): chi paga in euro non vede mai sats, e lo
+   scambio P2P che compra i sats per lui vive dietro le quinte — la sua
+   pagina e' quella dell'ordine, coi passi in euro. Fuori dalla LISTA
+   (`mieiMostratiP2P`), dai CONTI (`quantiToccaAMeP2P`, `contoScambiP2P`,
+   l'intestazione, il foglio del filtro) e quindi dal PALLINO; il motore
+   invece li tiene tutti (`mieiRigheP2P`: riascolto, stato pubblico,
+   ridata del deposito, blocco automatico). Il segno e' `o.viaEuro`,
+   scritto alla presa di $₿aratto. Chi vende i sats lo vede come sempre:
+   e' il suo scambio. */
+function nascostoViaEuroP2P(o){
+  return !!(o && o.viaEuro && o.lato === 'compro');
 }
 /* PURA: dei propri scambi, quelli ancora APERTI — lo stesso giudice
    con cui «I miei scambi» decide cosa riascoltare e di cosa chiedere

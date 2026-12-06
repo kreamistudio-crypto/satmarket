@@ -94125,6 +94125,7 @@ console.log(JSON.stringify(out));
                       "function chiusuraP2P(o){",
                       "function ordinaMieiP2P(righe, criterio){",
                       "function mieiMostratiP2P(righe){",
+                      "function nascostoViaEuroP2P(o){",
                       "function mieiRigheP2P(){",
                       # gli aperti (9 ott 2026, le prese dalle 10): il
                       # giudice che la striscia chiama, e la porta riusa
@@ -96243,6 +96244,7 @@ def prove_pallino_scambi():
         "function cauzioneVivaP2P(o, adesso){",
         "function gruppoScambioP2P(o){",
         "function quantiToccaAMeP2P(righe){",
+        "function nascostoViaEuroP2P(o){",
         "function aggiornaPallinoScambiP2P(){")]
     banco = "\n".join(pezzi) + r"""
 /* il cartone: la memoria del telefono, i due pallini, il conto e la leva */
@@ -96684,7 +96686,7 @@ def prove_intestazione_scambi():
     # conto non sa piu' niente da solo — chiede a `presoP2P` e alla
     # contatrice del pallino, e di stati non ne nomina nemmeno uno.
     prova("il conto chiede a presoP2P e a quantiToccaAMeP2P", True,
-          "r.filter(presoP2P)" in cf and "quantiToccaAMeP2P(r)" in cf)
+          "r.filter(o => presoP2P(o) && !nascostoViaEuroP2P(o))" in cf and "quantiToccaAMeP2P(r)" in cf)
     prova("...e non nomina niente per conto suo", [],
           sorted(set(re.findall(r"'([a-z_-]+)'", cf))))
     # «PRESO» LO DECIDE IL GIUDICE DEI GRUPPI: le sole parole fra apici
@@ -96868,6 +96870,7 @@ def prove_intestazione_scambi():
         "function gruppoScambioP2P(o){",
         "function presoP2P(o){",
         "function quantiToccaAMeP2P(righe){",
+        "function nascostoViaEuroP2P(o){",
         "function contoScambiP2P(righe){",
         "function fraseContoScambiP2P(c){",
         # (27 set 2026) col filtro acceso la riga dice cosa si guarda
@@ -152040,6 +152043,7 @@ def prove_ritocchi_flusso_p2p():
         fn("function rigaAttesaP2P(o){"), fn("function serveRecapitiP2P(o){"),
         fn("function walletNonPassaP2P(indirizzo){"), fn("function fondiLibroP2P(libro, ev, adesso){"),
         fn("function gruppoScambioP2P(o){"), fn("function quantiToccaAMeP2P(righe){"),
+        fn("function nascostoViaEuroP2P(o){"),
         mini[mini.index("let p2pToccaServer = 0;"):
              mini.index("\n}\n", mini.index("function aggiornaPallinoScambiP2P(){")) + 3],
     ])
@@ -168015,7 +168019,7 @@ def prove_scambi_verso():
     sp = pezzo_js(mini, "function scambiP2P(){", "\n}\n")
     prova("lo stato vuoto sa del verso, e la riga la scrive il giudice", True,
           "!filtroAccesoMieiP2P(p2pMieiFiltro, p2pMieiVerso)) return '';" in sp
-          and "vuotoFiltroMieiP2P(righe.length, p2pMieiFiltro, p2pMieiVerso)" in sp
+          and "vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, p2pMieiFiltro, p2pMieiVerso)" in sp
           and "azzeraFiltroMieiP2P()" in sp)
     it = pezzo_js(mini, "function intestaScambiP2P(righe){", "\n}\n")
     prova("la riga in cima dice anche il verso", True,
@@ -168099,6 +168103,7 @@ def prove_scambi_verso():
         "function gruppoScambioP2P(o){",
         "function presoP2P(o){",
         "function quantiToccaAMeP2P(righe){",
+        "function nascostoViaEuroP2P(o){",
         "function filtroAccesoMieiP2P(f, v){",
         "function passaStatoMieiP2P(o, f){",
         "function passaVersoMieiP2P(o, v){",
@@ -227007,6 +227012,33 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
           and "o.stato === 'annullo_proposto'" in pas and ">Annulla il pagamento</button>" in pas
           and "await chiamataOrdineP2P(o, 'cancel');" in _fn_js(mini, "async function viaEuroAnnulla(id){")
           and "o.stato === 'annullo_proposto' || o.stato === 'annullo_chiesto'" in _fn_js(mini, "function viaEuroPasso(o){"))
+    # --- lo scambio di $₿aratto non si vede in «I miei scambi» (6 dic 2026,
+    # prova dal vivo di Andrea): fuori da lista, conti e pallino, dentro il motore
+    nasc = _fn_js(mini, "function nascostoViaEuroP2P(o){")
+    out = _node_banco(nasc + """
+console.log(JSON.stringify([
+  nascostoViaEuroP2P({id: 'a', lato: 'compro', viaEuro: {annuncio: 1}}),
+  nascostoViaEuroP2P({id: 'b', lato: 'vendo', viaEuro: {annuncio: 1}}),
+  nascostoViaEuroP2P({id: 'c', lato: 'compro'}),
+  nascostoViaEuroP2P(null)]));
+""")
+    if out is None:
+        salta("$₿aratto nascosto in I miei scambi", "node non c'e'")
+    else:
+        prova("nascosto SOLO lo scambio di chi compra con $₿aratto: chi vende i "
+              "sats lo vede, gli altri scambi restano", [True, False, False, False], out)
+    prova("...fuori dalla lista, dai conti, dall'intestazione, dal foglio del "
+          "filtro e dal pallino; il motore (righe, aperti) li tiene tutti",
+          [True, True, True, True, True, True, False, False],
+          ["!nascostoViaEuroP2P(o)" in _fn_js(mini, "function mieiMostratiP2P(righe){"),
+           "!nascostoViaEuroP2P(o)" in _fn_js(mini, "function quantiToccaAMeP2P(righe){"),
+           "!nascostoViaEuroP2P(o)" in _fn_js(mini, "function contoScambiP2P(righe){"),
+           "if (righe) righe = righe.filter(o => !nascostoViaEuroP2P(o));"
+           in _fn_js(mini, "function intestaScambiP2P(righe){"),
+           "!nascostoViaEuroP2P(o)" in _fn_js(mini, "function fraseFiltroScambiP2P(righe, f, v){"),
+           "const righe = mieiRigheP2P().filter(o => !nascostoViaEuroP2P(o));" in mini,
+           "nascosto" in _fn_js(mini, "function mieiRigheP2P(){"),
+           "nascosto" in _fn_js(mini, "function apertiMieiP2P(righe){")])
 
 
 

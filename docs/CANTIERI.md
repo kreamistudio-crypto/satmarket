@@ -99065,3 +99065,23 @@ trasloco del P2P sta dentro il motore.
 
 NON PROVATO DAL VIVO: tutto, su ordini veri; l'on-chain P2P solo nella
 forma.
+## Lo scambio di $₿aratto non si vede in «I miei scambi» di chi paga in euro (6 dic 2026, cantiere sbaratto-nascosto)
+
+Dalla prova D di Andrea: Top34, che pagava in euro, nel P2P → «I miei
+scambi» vedeva lo scambio dietro le quinte («Ricevi 24.112 sats · Invii
+13 € · Sats in garanzia · tocca a te · Hai ancora 23 h 58 min») e anche
+quello concluso della prova A. Contro la regola del 4 dic: chi paga in
+euro non vede mai sats. Ora `nascostoViaEuroP2P(o)` (la riga di chi
+compra col segno `o.viaEuro`, scritto alla presa di $₿aratto) tiene
+fuori quelle righe dalla LISTA (`mieiMostratiP2P`), dai CONTI
+(`quantiToccaAMeP2P`, `contoScambiP2P`, intestazione, frase del filtro,
+foglio del filtro, stato vuoto) e quindi dal pallino. Il MOTORE no:
+`mieiRigheP2P` e `apertiMieiP2P` restano interi (riascolto, stato
+pubblico, ridata del deposito, blocco automatico). Chi vende i sats vede
+lo scambio come sempre. Strada scartata: una lista «visibili» a ogni
+chiamata (otto posti, banchi da rifare); il giudice nei contatori è uno.
+Limite: il segno è del dispositivo che ha fatto la presa; su un altro
+dispositivo la riga adottata dal server non lo porta.
+Prove: `prove_non_hai_sats` (banco node del giudice, controprova rossa),
+sezioni di «I miei scambi» e del pallino coi banchi aggiornati. NON
+provato dal vivo.
