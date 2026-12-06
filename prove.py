@@ -32328,6 +32328,37 @@ def prove_pagina_acquisto():
           [mini3.count('class="cur-seg'), mini3.count('data-paga="eur"')])
     prova("...tutte pescate per data-cur, mai per id", True,
           "'.cur-seg button[data-cur]'" in mini3)
+    # ₿ A SINISTRA E € A DESTRA nel «come paghi» (6 dic 2026, Andrea dalla
+    # prova): in fila con l'interruttore grande «Paghi in sats | Paghi in euro»
+    tv = _fn_js(mini3, "function toggleValuta(oSb){")
+    prova("...e nel «come paghi» ₿ sta a sinistra, € a destra (come sotto)", True,
+          0 < tv.index('data-paga="sats"') < tv.index('data-paga="eur"'))
+    # LA RIGA «≈ 12,00 €» SOTTO IL TOTALE IN SATS (6 dic 2026, card di Andrea)
+    prog_e = ("const fmtEur = e => e.toFixed(2).replace('.', ',');\n"
+              "let eurPerSat = 0.0004, chfPerSat = 0.00037, cambioVivo = true;\n"
+              + _fn_js(mini3, "function viaEuroPerSat(valuta){") + "\n"
+              + _fn_js(mini3, "function viaEuroTotaleSotto(tot, offerta, esatti){") + r'''
+const r = [viaEuroTotaleSotto(30000, {fiat: 'EUR'}, 12),
+           viaEuroTotaleSotto(30000, {fiat: 'EUR'}, 0),
+           viaEuroTotaleSotto(30000, {fiat: 'CHF'}, 12),
+           viaEuroTotaleSotto(30000, null, 12),
+           viaEuroTotaleSotto(0, {fiat: 'EUR'}, 12)];
+cambioVivo = false;
+r.push(viaEuroTotaleSotto(30000, {fiat: 'EUR'}, 0));
+console.log(JSON.stringify(r));
+''')
+    re_ = _node_banco(prog_e)
+    if re_ is None:
+        salta("la riga in euro sotto il totale in sats", "node non installato")
+    else:
+        prova("in sats, sotto il Totale, «≈ 12,00 €»: gli euro esatti del server, "
+              "sennò al cambio di oggi; in franchi al cambio; niente senza "
+              "$₿aratto, senza totale o senza cambio",
+              ["≈ 12,00 €", "≈ 12,00 €", "≈ 11,10 CHF", "", "", ""], re_)
+    prova("...e la riga c'e' solo su ₿ con $₿aratto proposto, dentro la scatola "
+          "del Totale", [True, True],
+          ["euroSotto: (sbLegato && !viaEuroInEuro())" in mini3,
+           "+ (c.euroSotto ? r('', '<span class=\"ctrl-nota\">' + c.euroSotto + '</span>', 'euro-sotto') : '')\n    + '</div>';" in mini3])
     # LA MISURA PIU' GRANDE E' SOLO DELLA SEARCHBAR (ago 2026, dal
     # campo: li' dentro il campo Cerca, a 13px, si leggeva poco e il
     # bersaglio era minuscolo). Vive su `#curSeg` e vince per

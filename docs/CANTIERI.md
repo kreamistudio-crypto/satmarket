@@ -98925,3 +98925,20 @@ di Andrea; tolta una sola delle due cure, la sua prova è rossa.
 ## Il riepilogo di Jj con tutti gli ordini in contanti (6 dic 2026, cantiere jj-tutti-contanti)
 
 Andrea ha girato il riepilogo delle 18 nel gruppo di Jj, che mostrava un solo ordine («Compra BTC · da 10 a 249 € · 📍 Torino»), chiedendo se l'avesse preso a caso: nel libro ce n'erano parecchi, della squadra di Jj e di altri. CAUSA: nessun caso. `righe_gruppo_influencer` leggeva solo i 38383 di Lightning della fotografia, e gli ordini on-chain non li guardava proprio; le zone di Jj e soci (Abruzzo, Umbria-Marche-Lazio, Lombardia-Piemonte-Liguria, Toscana/Emilia/Veneto, Lazio, Como…) sono tutte on-chain. Contati sul libro pubblico di produzione alle 17:20 UTC (solo numeri, senza VPS): 10 ordini col solo «Contanti» in euro, 1 Lightning e 9 on-chain; fuori 8 al tabacchino (5 + 3) e 2 «Revolut, Contanti». DECISO (Andrea sulla card): IN ORDINE DI ZONA, alfabetico; dentro la zona prima chi vende (mia proposta nella stessa opzione), poi il più nuovo; senza zona in fondo. Scartati: per importo, dal più nuovo come prima. FATTO: `righe_gruppo_influencer(eventi, zone, onchain, pause, adesso)` prende anche le righe pubbliche on-chain (`_onchain_per_gruppo_influencer`, dalla fotografia `_P2P_ONCHAIN_FOTO`, rifatta se più vecchia di 5 minuti come fa la busta del libro; a leva on-chain spenta nessuna); stesso filtro di Jj (`ordine_per_gruppo_influencer`: solo «Contanti», euro); la riga è una sola funzione per i due libri (`_riga_gruppo_influencer`): a prezzo fisso non dice la fee, perché «al prezzo di mercato» sarebbe falso. Gli ordini IN PAUSA restano fuori, Lightning (`_P2P_FOTO["pause"]`) e on-chain (`_pausa_fino`): non si possono prendere. POI Andrea: «manda subito il messaggio nel canale di JJ e poi da domani riprendi l'orario giusto». Il post di oggi era già timbrato, e il VPS non si tocca: nasce `/canale gruppo ora` (solo admin, nel gruppo admin come gli altri `/canale`), che chiama `_giro_gruppo_influencer(forza=True)`: fuori dall'ora e anche se oggi è già uscito, toglie il post di prima (il `mid` del timbro), manda e timbra oggi; alle 18 dello stesso giorno non ne esce un secondo, l'indomani riparte da solo. Le tre risposte del comando sono testi per l'admin, non per gli utenti. Libro di Tappo (la frase del riepilogo) e `conoscenza.md` rifatti; Architettura, «IL GRUPPO DI UN INFLUENCER». PROVATO: `prove_gruppo_influencer` 46/0 (nuove: i due libri insieme per zona, maiuscole, vende prima, pausa che scade, fisso senza fee, il giro con solo on-chain, il forzato che toglie e timbra, il «vuoto», il ramo del comando); controprove rosse una alla volta (libro on-chain ignorato, ordine dal più nuovo, `forza` ignorato, pausa Lightning ignorata). NON PROVATO DAL VIVO: il post nel gruppo, che parte solo dopo la promozione con `/canale gruppo ora`.
+
+## $₿aratto in cassa: «≈ 12,00 €» sotto il totale in sats, e ₿ a sinistra nel toggle del conto (6 dic 2026, cantiere conto-sats-euro)
+
+Dalla prova di Andrea da capo (oggetto da 12 € di iPhone): su ₿ il conto
+era tutto in sats e non si capiva se convenisse pagare in sats o con
+$₿aratto (l'etichetta «Risparmi N €» c'è solo quando $₿aratto costa
+almeno 1 € in meno). Card di Andrea «Sì, riga «≈ 12,00 €» sotto»: nella
+scatola del Totale, solo nella cassa che propone $₿aratto e solo su ₿,
+una riga piccola (`ctrl-nota`) con gli euro (`viaEuroTotaleSotto`):
+quelli esatti del server (`totale_eur`, il prezzo al centesimo) se ci
+sono, sennò al cambio di oggi; in franchi al cambio CHF; senza cambio
+niente. Poi: il toggle «come paghi» accanto a «Il conto» aveva € a
+sinistra e ₿ a destra, al contrario dell'interruttore grande sotto
+(«Paghi in sats | Paghi in euro»): ora ₿ a sinistra ed € a destra. Il
+toggle di vista di sempre (senza $₿aratto) resta com'era.
+Prove con controprove: `prove_pagina_acquisto`. Libro di Tappo aggiornato.
+NON provato dal vivo.

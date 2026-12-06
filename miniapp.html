@@ -37759,7 +37759,23 @@ function contoRighe(c){
        dice quanto si paga davvero. */
     + '<div class="ctrl-chiusa">'
     + r('Totale da pagare', cifraCtrl(c.tot, c.circa, c.totEur), 'tot')
+    /* in sats, quanto fa in euro (6 dic 2026, card di Andrea «Sì, riga
+       «≈ 12,00 €» sotto»): solo nella cassa che propone $₿aratto, per
+       confrontare a colpo d'occhio con la cifra del tasto nero */
+    + (c.euroSotto ? r('', '<span class="ctrl-nota">' + c.euroSotto + '</span>', 'euro-sotto') : '')
     + '</div>';
+}
+/* PURA: «≈ 12,00 €» (o CHF) del totale in sats, per la riga sotto il
+   Totale quando la cassa di $₿aratto e' su ₿. Gli euro ESATTI del server
+   se ci sono (il prezzo dell'annuncio al centesimo), sennò al cambio di
+   oggi; '' senza cambio. */
+function viaEuroTotaleSotto(tot, offerta, esatti){
+  if (!(tot > 0) || !offerta) return '';
+  const chf = offerta.fiat === 'CHF';
+  const e = (!chf && esatti && Number(esatti) > 0) ? Number(esatti)
+    : tot * viaEuroPerSat(chf ? 'CHF' : 'EUR');
+  if (!(e > 0)) return '';
+  return '≈ ' + fmtEur(e) + (chf ? ' CHF' : ' €');
 }
 /* «Chiedi info» → la pagina del venditore, coi ponti di contatto che
    vivono gia' la'. Il codice negozio arriva dagli annunci del pacco.
@@ -38649,14 +38665,17 @@ function barreCorri(box, barraDa){
    conto in sats e «Paga», € = conto in euro e il tasto nero. Portano
    `data-paga` e non `data-cur`, cosi' aggiornaCurToggle non li tocca,
    e la preferenza di vista del resto dell'app (valutaVista) resta
-   com'era. Senza $₿aratto, il toggle di vista di sempre. */
+   com'era. Senza $₿aratto, il toggle di vista di sempre.
+   ₿ A SINISTRA, € A DESTRA (6 dic 2026, Andrea dalla prova): come
+   l'interruttore grande sotto («Paghi in sats | Paghi in euro»), cosi'
+   i due comandi stanno in fila. Il toggle di vista di sempre no. */
 function toggleValuta(oSb){
   if (oSb && typeof viaEuroInEuro === 'function') {
     const eur = viaEuroInEuro();
     const segno = String(oSb.fiat || '').toUpperCase() === 'CHF' ? 'CHF' : '€';
     return `<span class="cur-seg inriga conto-cur" title="Come paghi: in ${segno === 'CHF' ? 'franchi' : 'euro'} con $₿aratto o in sats">
-    <button type="button" data-paga="eur" class="${eur ? 'active' : ''}" aria-pressed="${eur}" onclick="viaEuroScegli(true)">${segno}</button>
     <button type="button" data-paga="sats" class="${eur ? '' : 'active'}" aria-pressed="${!eur}" onclick="viaEuroScegli(false)">₿</button>
+    <button type="button" data-paga="eur" class="${eur ? 'active' : ''}" aria-pressed="${eur}" onclick="viaEuroScegli(true)">${segno}</button>
   </span>`;
   }
   return `<span class="cur-seg inriga conto-cur" title="Mostra i prezzi in euro o in sats">
@@ -39724,7 +39743,10 @@ function renderAcquisto(){
                             pezzi: viaOk ? (stradaSel.pezzi||0) : 0,
                             spedEur: viaOk ? (stradaSel.spedizione_eur||0) : 0,
                             totEur: viaOk ? (stradaSel.totale_eur||0)
-                                  : ((p.protezione_sats||0) ? 0 : p.articolo_eur||0)}));
+                                  : ((p.protezione_sats||0) ? 0 : p.articolo_eur||0),
+                            /* su ₿ con $₿aratto proposto: «≈ 12,00 €» sotto il Totale */
+                            euroSotto: (sbLegato && !viaEuroInEuro())
+                              ? viaEuroTotaleSotto(tot, sbLegato, viaOk ? (stradaSel.totale_eur||0) : 0) : ''}));
   /* IL BOTTONE CHE RIPORTA AL CARRELLO (ago 2026, decisione di
      Andrea): «Il badge dice la cosa, il bottone da' la strada» — sta
      SOTTO la fila delle promesse, ed e' la risposta all'invito che
