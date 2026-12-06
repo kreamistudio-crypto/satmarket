@@ -51939,36 +51939,34 @@ def prove_promesse_badge():
     # l'indice cadeva sul commento (l'ha detto la tortura, non la
     # rilettura).
     _ao = pezzo_js(mini, "async function sezioneAltriOggetti(l){")
-    prova("il bottone viene PRIMA dei badge (terza rigirata)", True,
-          _ao.index('🛒 Aggiungi al carrello</button>')
-          < _ao.index('<div class="pills altri-promo fila-promesse">'))
-    prova("...e i badge stanno DENTRO il blocco appiccicato", True,
-          '</button>${badge ? `<div class="pills altri-promo'
-          ' fila-promesse">' in _ao)
-    prova("...che precede la griglia", True,
-          _ao.index('<div class="altri-azione">')
-          < _ao.index('<div class="grid altri-griglia">')
-          and 'fila-promesse">${badge}</div>`' in _ao)
-    # IL TITOLO STA SU UNA RIGA (13 ago 2026, dal campo: col gradino
-    # a 13px andava a capo). MISURATO prima di scegliere, ed e' il
-    # numero che ha deciso: a 320 il titolo andava a capo ANCHE agli
-    # 11px di serie (250px di testo contro 246 di budget) — il
-    # difetto era PREESISTENTE e il gradino l'ha solo reso evidente,
-    # quindi «tornare al corpo di prima» non era una cura. La cura ha
-    # due gambe: il padding laterale DOPPIO tolto (32px restituiti, e
-    # il titolo si allinea a bottone e card) e la formula piu' corta
-    # («questo» via). Il testo INTERO a 13px non ci sta a 320 in
-    # nessun modo che non mangi il letter-spacing del maiuscoletto.
-    prova("...e il titolo della sezione ha il suo gradino", True,
-          'class="section-label altri-tit"' in _ao
-          and ".altri-tit{font-size:13px;" in mini)
-    prova("...senza il padding laterale doppio (che lo mandava a capo"
-          " e lo disallineava)", True,
-          ".altri-tit{font-size:13px;padding-left:0;padding-right:0}"
-          in mini)
-    prova("...e con la formula corta, quella che ci sta a 320", True,
-          "<span>Altri articoli del negozio</span>" in _ao
-          and "Altri oggetti" not in _ao.split("corpo.insertAdjacentHTML")[1])
+    # (6 dic 2026, Andrea, bozza A «chiuso») LA TENDINA E' DIVENTATA UN
+    # CASSETTO CHE APRE IL CARRELLO, e il bottone e' salito sotto
+    # Acquista: le sentinelle della terza rigirata (bottone → badge nel
+    # blocco appiccicato, titolo puntinato a 13px) cedono il posto a
+    # queste. Il markup, non i nomi nudi: il commento della funzione
+    # nomina le classi prima del template.
+    _tpl = _ao.split("corpo.insertAdjacentHTML")[1].split("const posto")[0]
+    prova("«Altri articoli» e' un riquadro-bottone, non piu' una tendina", True,
+          '<div class="altri-cassetto" role="button" tabindex="0"' in _tpl
+          and "<details" not in _tpl)
+    prova("...che al tocco (e con Invio/spazio) apre il carrello o il negozio", 2,
+          _tpl.count("apriAltriDelNegozio(${promoOk ? 1 : 0})"))
+    prova("...col titolo, il nome del negozio, il conto e la freccina ›", True,
+          '<span class="ac-tit">Altri articoli del negozio${nome ? `<small>${esc(nome)}</small>` : \'\'}</span>' in _tpl
+          and '<span class="ac-conta">' in _tpl and '<i class="ac-fr" aria-hidden="true">›</i>' in _tpl)
+    prova("...senza il cestino della bozza (Andrea: confonde)", False, "🧺" in _tpl)
+    prova("...con al massimo quattro foto, e le promesse sotto le foto", True,
+          ".filter(Boolean).slice(0, 4)" in _ao
+          and _tpl.index('class="ac-foto"') < _tpl.index('<div class="pills altri-promo fila-promesse">'))
+    prova("«🛒 Aggiungi al carrello» non sta piu' nel cassetto", 0,
+          _tpl.count("Aggiungi al carrello"))
+    prova("...ma sotto Acquista, nel posto #escrowCarrello, solo se il carrello esiste", True,
+          "if (posto && promoOk)" in _ao
+          and "onclick=\"apriPacco()\">🛒 Aggiungi al carrello</button>" in _ao
+          and mini.index('<div id="escrowCarrello"></div>')
+              > mini.index('<button class="btn orange acquista-cta" onclick="compraDaBarra()">'))
+    prova("...e la griglia resta solo nella terza colonna del desktop largo", True,
+          '${largo ? `<div class="grid altri-griglia">' in _tpl)
     # Il chip azzurro della spedizione e' morto con lo sfollamento
     # colori: la regola CSS restava orfana a far credere che vivesse.
     # Si guardano la REGOLA e l'USO e non il nome nudo, che vive ancora
@@ -165512,14 +165510,14 @@ def prove_carrello_salvato():
     for firma, cosa in (("function aggiungiAlPacco(id){", "«Aggiungi»"),
                         ("function setQtaPacco(id, d){", "il − e il +"),
                         ("function svuotaPacco(){", "lo svuota della ✕"),
-                        ("async function apriPacco(){", "l'apertura dall'articolo"),
+                        ("async function apriPacco(senzaQuesto){", "l'apertura dall'articolo"),
                         ("async function rileggiVenditore(l){", "la potatura")):
         prova(f"{cosa} salva il carrello", True,
               "salvaCarrello();" in pezzo_js(mini, firma, "\n}\n"))
     prova("...anche il − che toglie la riga intera", 2,
           pezzo_js(mini, "function setQtaPacco(id, d){", "\n}\n")
           .count("salvaCarrello();"))
-    ap = pezzo_js(mini, "async function apriPacco(){", "\n}\n")
+    ap = pezzo_js(mini, "async function apriPacco(senzaQuesto){", "\n}\n")
     prova("apriPacco aspetta il carrello in arrivo PRIMA di decidere", True,
           0 <= ap.find("await carrelloInArrivo")
           < ap.find("paccoDati.sellerId !== l.sellerId"))
@@ -165678,7 +165676,7 @@ def prove_carrello_salvato():
     # (l'accordo che mette da parte il carrello vero). Di cartone ci sono
     # il fetch — che registra le scritture e sa sospenderne una — e il
     # contorno che disegna.
-    apri = pezzo_js(mini, "async function apriPacco(){", "\n}\n") + "\n}\n"
+    apri = pezzo_js(mini, "async function apriPacco(senzaQuesto){", "\n}\n") + "\n}\n"
     rilegg = pezzo_js(mini, "async function rileggiVenditore(l){", "\n}\n") + "\n}\n"
     accordo = pezzo_js(mini, "async function pagaOffertaCarrello(id){",
                        "\n}\n") + "\n}\n"
@@ -166040,6 +166038,68 @@ const out = {};
     prova("a carrello vuoto la ✕ esce e basta, senza domanda",
           [[], 1], out.get("xVuoto"))
     prova("in DEMO niente scritture e niente card", [0, None], out.get("demo"))
+
+    # (6 dic 2026, cantiere cassetto-negozio) IL CASSETTO «ALTRI ARTICOLI
+    # DEL NEGOZIO» APRE IL CARRELLO SENZA METTERCI L'ARTICOLO: apriPacco
+    # e apriAltriDelNegozio VERE, il resto di cartone.
+    apri2 = pezzo_js(mini, "async function apriPacco(senzaQuesto){", "\n}\n") + "\n}\n"
+    altri2 = pezzo_js(mini, "function apriAltriDelNegozio(conCarrello){", "\n}\n") + "\n}\n"
+    js2 = r"""
+let DEMO = false, VETRINA = false, carrelloInArrivo = null, qtaScelta = 1, consegnaSetScelta = '';
+let setScelte = new Map(), paccoDati = null, currentListing = {id: 5, sellerId: 222};
+const MAX_PACCO = 8, viste = [], conferme = [], negozi = [];
+const haptic = () => {}, rimettiCarrelloPrimaAccordo = () => {}, motivoEsclusione = () => '';
+const salvaCarrello = () => {}, renderPacco = () => {}, go = v => viste.push(v);
+const rileggiVenditore = () => Promise.resolve();
+const el = () => ({classList: {contains: () => false}});
+const nomeVenditoreCarrello = () => 'Anna', toast = () => {}, invitoTelegram = () => {};
+const chiediConferma = c => conferme.push(c);
+const azzeraCarrello = () => { setScelte = new Map(); paccoDati = null; };
+const apriNegozioDaAnnuncio = () => negozi.push(currentListing.id);
+""" + apri2 + altri2 + r"""
+(async () => {
+  const out = {};
+  try {
+    apriAltriDelNegozio(1); await null;
+    out.cassetto = [[...setScelte], paccoDati, viste.slice()];
+    setScelte = new Map(); paccoDati = null;
+    await apriPacco();
+    out.aggiungi = [[...setScelte], paccoDati];
+    setScelte = new Map(); paccoDati = null;
+    await apriPacco({type: 'click'});
+    out.evento = [...setScelte];
+    setScelte = new Map([[9, 2]]); paccoDati = {sellerId: 333, origineId: 9};
+    apriAltriDelNegozio(1); await null;
+    out.domanda = [conferme.length, [...setScelte]];
+    await conferme[0].poi();
+    out.dopoSi = [[...setScelte], paccoDati];
+    apriAltriDelNegozio(0);
+    VETRINA = true; apriAltriDelNegozio(1); VETRINA = false;
+    DEMO = true; apriAltriDelNegozio(1); DEMO = false;
+    out.negozio = negozi.slice();
+  } catch (e) { out.esploso = String((e && e.stack) || e).slice(0, 300); }
+  console.log(JSON.stringify(out));
+})();
+"""
+    out2 = _node_banco(js2)
+    if out2 is None:
+        salta("il cassetto «Altri articoli» in node", "node assente")
+        return
+    prova("cassetto: il banco gira senza eccezioni", None, out2.get("esploso"))
+    prova("il tocco sul cassetto apre il carrello vuoto, con l'articolo in testa "
+          "ma NON dentro", [[], {"sellerId": 222, "origineId": 5}, ["pacco"]],
+          out2.get("cassetto"))
+    prova("«🛒 Aggiungi al carrello» lo mette dentro, come prima",
+          [[[5, 1]], {"sellerId": 222, "origineId": 5}], out2.get("aggiungi"))
+    prova("...e un evento passato per sbaglio conta come Aggiungi, non come cassetto",
+          [[5, 1]], out2.get("evento"))
+    prova("dal cassetto, con un carrello di un altro venditore: prima la domanda, "
+          "carrello intatto", [1, [[9, 2]]], out2.get("domanda"))
+    prova("...e dopo il sì il carrello nuovo resta vuoto (la scelta del cassetto "
+          "sopravvive alla domanda)", [[], {"sellerId": 222, "origineId": 5}],
+          out2.get("dopoSi"))
+    prova("senza carrello possibile, nella vetrina senza accesso e nella demo "
+          "il cassetto porta al negozio", [5, 5, 5], out2.get("negozio"))
 
 
 def prove_bollino_staff():

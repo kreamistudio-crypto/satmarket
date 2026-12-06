@@ -1468,3 +1468,9 @@ frase: Sul computer «Info P2P» non è più un muro di testo: a sinistra l'indi
 dove: il P2P nel browser del computer, voce «Info P2P».
 leva: nessuna
 pubblico: no
+
+## 2026-12-06 · altri-articoli-e-carrello
+frase: Nella scheda di un annuncio gli altri articoli dello stesso negozio si vedono subito: un riquadro con quattro foto, quanti sono e le promesse del negozio. Un tocco apre il carrello con tutti i suoi articoli, e «🛒 Aggiungi al carrello» ora sta subito sotto «Acquista».
+dove: la scheda di un annuncio, in fondo («Altri articoli del negozio») e nel riquadro verde del pagamento protetto.
+leva: nessuna
+pubblico: sì

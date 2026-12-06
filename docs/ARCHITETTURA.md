@@ -15975,6 +15975,18 @@
   nell'etichetta: il barattolo è dei preferiti (il foglio `#setSheet`
   che ne portava il nome non esiste più dall'ago 2026, vedi «LA
   PAGINA CONTROLLA IL PACCO» più sotto).
+  DAL 6 DIC 2026 (cantiere cassetto-negozio, bozza A di Andrea) la
+  sezione è un RIQUADRO-BOTTONE `.altri-cassetto` (non più la tendina
+  `<details>`): titolo, nome del negozio, conto, quattro miniature e
+  le promesse; il tocco chiama `apriAltriDelNegozio(promoOk)` →
+  `apriPacco(true)`, cioè la pagina del carrello SENZA mettere dentro
+  l'annuncio di partenza (`senzaQuesto === true`, confronto stretto:
+  un evento passato da un onclick non conta), oppure il negozio dove
+  un carrello non c'è (promoOk falso, VETRINA, DEMO). Il bottone
+  «🛒 Aggiungi al carrello» vive nel recinto escrow sotto Acquista, nel
+  posto `#escrowCarrello` che `sezioneAltriOggetti` riempie solo con
+  promoOk e almeno un altro articolo. Sul desktop largo (≥1600) la
+  terza colonna resta la griglia, sotto il riquadro.
   LO SCONTO CARRELLO 🎁 (ago 2026): il venditore premia chi compra più
   cose in un ordine solo — UNA regola per tutto il negozio, «da N
   articoli −X%», senza scaglioni: uno sconto che si spiega in mezza

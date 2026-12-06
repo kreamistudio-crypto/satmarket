@@ -99163,3 +99163,42 @@ COME: il markup resta piatto, perché la regola delle note conta la prosa per ge
 DUE INCIAMPI della carta, che è un `::before` perché non c'è involucro: in griglia OCCUPAVA le sue celle e i paragrafi le scavalcavano (carta vuota, capitolo sotto) → assoluto sulla sua area; e per un assoluto la fine `auto` è il bordo della pagina, quindi `grid-column:2 / 3` scritto per intero (sporgeva di 32 px). I bottoni larghi 100% più i 26 px per lato uscivano dalla carta → `width:auto`.
 PROVATO: `prove_info_p2p_computer` (blocco col mouse e `html.fuori-telegram` su ogni regola, colonne di giornale rimaste solo a Sicurezza e Privacy, markup, ordine di render e salto al PayCode; in node il timbro con posta nascosta/accesa, «Se pubblichi» vuoto/scritto, titolo sparito), controprove rotte a mano una per una e tornate rosse; `prove_schermo_largo` aggiornata (le sticky a 76 diventano cinque). Dal vivo con Playwright e la pagina vera: 1920 scuro e chiaro, 1024; confronto al pixel col develop di partenza a 390 (telefono), 900, nella Mini App simulata (senza `fuori-telegram`) a 1920, e per Sicurezza e Privacy a 1400 e 1920: identici. Nessuna leva.
 DA GUARDARE: Andrea nel suo Chrome dopo la promozione; con la traduzione inglese l'indice prende i titoli già tradotti (non provato).
+
+## Il cassetto «Altri articoli del negozio» che apre il carrello (6 dic 2026, cantiere cassetto-negozio)
+
+Andrea (6 dic sera, dopo la cura del carrello): la tendina «Altri
+articoli del negozio» in fondo alla scheda si notava poco (etichetta
+puntinata a 13px), e per aggiungere un pezzo al carrello bisognava
+aprirla, perché «🛒 Aggiungi al carrello» stava dentro. Proposte due
+bozze sulla pagina vera dell'Arachidata (A con quattro foto, B senza;
+/mnt/project-files/carrello-tasto/). DECISO (Andrea): A chiuso, senza il
+cestino 🧺 della bozza («confonde»), e il tocco sul riquadro apre la
+PAGINA DEL CARRELLO, come «Aggiungi al carrello». Mia la lettura, detta
+ad Andrea e accettata («Ok»): il riquadro apre il carrello SENZA metterci
+l'articolo che si sta guardando (in testa col suo «Aggiungi»), il tasto
+lo mette dentro come sempre. FATTO: `sezioneAltriOggetti` disegna
+`.altri-cassetto` (role=button, Invio/spazio; titolo, nome del negozio,
+conto, al più quattro miniature `thumbs`, le promesse di sempre) dentro
+la `section.altri-sez` (il nome resta per la terza colonna del desktop
+largo, dove la griglia resta sotto il riquadro); `apriAltriDelNegozio`
+porta a `apriPacco(true)` o, dove un carrello non c'è (asta, solo
+digitali, ferie, vetrina senza accesso, demo), al negozio; `apriPacco`
+salta l'inserimento del pezzo con `senzaQuesto === true` e se lo porta
+dietro nella domanda «Hai già un carrello da…». Il bottone sta in
+`#escrowCarrello`, sotto Acquista nel recinto verde: ROVESCIA «dentro il
+recinto SOLO Acquista» (il carrello si paga nello stesso deposito di
+garanzia; la trattativa resta fuori). Nessun testo nuovo nell'app: solo
+il nome del negozio sotto il titolo. La barra fissa in fondo non cambia.
+Restano nel CSS le regole di `.altri-azione` (sticky, istanza di prova,
+desktop): orfane ma provate da altre sezioni, si tolgono in un giro a
+parte. Libro di Tappo, NOVITA e ARCHITETTURA aggiornati. PROVATO: in
+`prove_promesse_badge` le sentinelle della terza rigirata cedono a otto
+nuove sul markup; in `prove_carrello_salvato` un banco node con
+`apriPacco` e `apriAltriDelNegozio` VERE (cassetto vuoto con l'articolo
+in testa, Aggiungi che lo mette, evento che non conta come cassetto,
+domanda e sì che tengono la scelta, negozio dove il carrello non c'è).
+Controprove: cinque rotture, ognuna rossa sulla sua prova. Dal vivo
+(Chromium, pagina di produzione col miniapp del worktree): telefono
+scuro e chiaro, desktop a 1700 px, nessun errore JS; da anonimi il tocco
+apre il negozio. Da guardare dopo la promozione, entrati: il tocco sul
+riquadro apre il carrello vuoto.

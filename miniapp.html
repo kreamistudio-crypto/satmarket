@@ -11167,6 +11167,29 @@
   .p2p-metodi-letto{margin-top:4px;font-size:13px;font-weight:700;color:var(--ink-soft)}
   .vt-corpo-altri{padding-bottom:4px}
   .altri-tutto{margin:12px 0 4px}
+  /* IL CASSETTO «ALTRI ARTICOLI DEL NEGOZIO» (6 dic 2026, bozza A di
+     Andrea): un riquadro-bottone incorniciato come «Info di spedizione»
+     ma un gradino piu' in vista — titolo grande, nome del negozio, il
+     conto arancio, quattro miniature in fila e le promesse sotto. Il
+     tocco apre il carrello (apriAltriDelNegozio): la freccina e' ›, non
+     ▾, perche' porta altrove. Solo variabili di casa: chiaro e scuro
+     vanno da soli. */
+  .altri-cassetto{margin:22px 0 12px;border:1.5px solid var(--line);border-radius:16px;
+    background:var(--card);box-shadow:0 2px 10px rgba(0,0,0,.06);padding:14px 14px 12px;
+    cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .altri-cassetto:active{transform:translateY(1px)}
+  .ac-testa{display:flex;align-items:center;gap:10px}
+  .ac-tit{flex:1;min-width:0;font-weight:800;font-size:16px;line-height:1.2;color:var(--ink)}
+  .ac-tit small{display:block;font-weight:600;font-size:13px;color:var(--muted);margin-top:2px;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ac-conta{font-weight:800;color:var(--sats-deep);font-size:15px;flex:none}
+  .ac-fr{font-style:normal;color:var(--muted);font-size:22px;line-height:1;flex:none}
+  .ac-foto{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .ac-foto img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;
+    border:1px solid var(--line);display:block}
+  .altri-cassetto .altri-promo{margin-top:10px}
+  /* il tasto del carrello sotto Acquista, nel recinto: largo quanto lui */
+  .escrow-zone .escrow-carrello{width:auto;min-width:76%;display:block;margin:10px auto 2px}
   /* le righe di «Info di spedizione»: una per strada, col DOVE e il
      QUANTO sotto il nome della strada */
   .isp-righe{list-style:none;margin:0;padding:0;display:grid;gap:10px}
@@ -16497,6 +16520,8 @@
     html.fuori-telegram #detailContent:has(.altri-sez)>.detail-body>*{grid-column:2}
     html.fuori-telegram #detailContent:has(.altri-sez)>.detail-body>.altri-sez{
       grid-column:3;grid-row:1 / -1;margin-top:0;align-self:start}
+    /* il cassetto in cima alla terza colonna, a filo con la foto */
+    html.fuori-telegram #detailContent:has(.altri-sez) .altri-cassetto{margin-top:0}
 
     /* L'ORDINE E LO SCAMBIO CON LA CHAT: tre colonne — cosa fare, i
        passi, la chat */
@@ -37681,16 +37706,49 @@ async function sezioneAltriOggetti(l){
      piu' semplice: niente CSS nuovo, chi lo chiude lo chiude). */
   const largo = document.documentElement.classList.contains('fuori-telegram')
     && window.matchMedia('(min-width:1600px) and (hover:hover) and (pointer:fine)').matches;
+  /* IL CASSETTO CHE APRE IL CARRELLO (6 dic 2026, Andrea, bozza A
+     «chiuso»): la tendina col titolo puntinato si notava poco, e per
+     aggiungere un pezzo bisognava aprirla. Adesso e' un RIQUADRO che
+     non si apre in pagina: titolo, nome del negozio, il conto, quattro
+     foto e le promesse; il tocco porta alla pagina del carrello coi
+     pezzi del negozio, SENZA mettere dentro questo (apriAltriDelNegozio).
+     «🛒 Aggiungi al carrello» e' salito sotto Acquista (#escrowCarrello).
+     Il cestino 🧺 della bozza e' stato tolto (Andrea: confonde).
+     Dove il carrello non esiste (promoOk falso: asta, solo digitali,
+     ferie) il tocco porta al negozio. SUL DESKTOP LARGO la terza
+     colonna resta la griglia di sempre, sotto il riquadro: li' c'e'
+     spazio e una colonna vuota sarebbe un buco. */
+  const nome = l.seller && l.seller !== '—' ? l.seller : '';
+  /* le miniature delle card (thumbs), la foto piena se manca: chi non
+     ha foto (l'emoji di serie) resta fuori, il riquadro non mente */
+  const foto = altri.map(x => (x.thumbs && x.thumbs[0]) || (x.photos && x.photos[0]) || '')
+                    .filter(Boolean).slice(0, 4);
   corpo.insertAdjacentHTML('beforeend', `
-    <details class="altri-sez vt-tendina"${largo ? ' open' : ''}>
-      <summary><div class="section-label altri-tit"><span>Altri articoli del negozio</span><span class="conta">${altri.length}${haAltri ? '+' : ''}</span><i class="vt-fr" aria-hidden="true">▾</i></div></summary>
-      <div class="vt-corpo-altri">
-      ${promoOk ? `<div class="altri-azione"><button class="btn ghost" onclick="apriPacco()">🛒 Aggiungi al carrello</button>${badge ? `<div class="pills altri-promo fila-promesse">${badge}</div>` : ''}</div>` : ''}
-      <div class="grid altri-griglia">${altri.map(cardHTML).join('')}</div>
-      ${haAltri ? `<button class="btn ghost altri-tutto" onclick="apriNegozioDaAnnuncio()">Vedi tutto il negozio ›</button>` : ''}
+    <section class="altri-sez">
+      <div class="altri-cassetto" role="button" tabindex="0"
+           onclick="apriAltriDelNegozio(${promoOk ? 1 : 0})"
+           onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriAltriDelNegozio(${promoOk ? 1 : 0})}">
+        <div class="ac-testa"><span class="ac-tit">Altri articoli del negozio${nome ? `<small>${esc(nome)}</small>` : ''}</span><span class="ac-conta">${altri.length}${haAltri ? '+' : ''}</span><i class="ac-fr" aria-hidden="true">›</i></div>
+        ${foto.length ? `<div class="ac-foto">${foto.map(u => `<img src="${esc(u)}" alt="" loading="lazy">`).join('')}</div>` : ''}
+        ${badge ? `<div class="pills altri-promo fila-promesse">${badge}</div>` : ''}
       </div>
-    </details>`);
+      ${largo ? `<div class="grid altri-griglia">${altri.map(cardHTML).join('')}</div>
+      ${haAltri ? `<button class="btn ghost altri-tutto" onclick="apriNegozioDaAnnuncio()">Vedi tutto il negozio ›</button>` : ''}` : ''}
+    </section>`);
+  const posto = el('escrowCarrello');
+  if (posto && promoOk)
+    posto.innerHTML = '<button type="button" class="btn ghost escrow-carrello" onclick="apriPacco()">🛒 Aggiungi al carrello</button>';
   armaViste();
+}
+/* Il tocco sul cassetto «Altri articoli del negozio» (6 dic 2026): la
+   pagina del carrello coi pezzi del negozio, senza mettere dentro
+   l'annuncio che si sta guardando — quello lo fa «🛒 Aggiungi al
+   carrello». Dove un carrello non c'e' — asta, solo digitali, ferie
+   (`conCarrello` falso), la vetrina senza accesso, la demo — si va al
+   negozio, che mostra le stesse cose senza promettere un carrello. */
+function apriAltriDelNegozio(conCarrello){
+  if (conCarrello && !VETRINA && !DEMO) { apriPacco(true); return; }
+  apriNegozioDaAnnuncio();
 }
 
 /* La pagina dopo di «Altri oggetti»: il calco di caricaAltriNegozio,
@@ -41023,7 +41081,7 @@ function cassaPronta(){
    venditore AGGIUNGE, non ricomincia. Il pull-to-refresh qui non
    esiste di proposito (la vista non e' in VISTE_PTR): un gesto di
    ricarica non deve costare un pacco composto. */
-async function apriPacco(){
+async function apriPacco(senzaQuesto){
   haptic();
   const l = currentListing;
   if (!l) return;
@@ -41054,7 +41112,7 @@ async function apriPacco(){
           + 'è una sola. Se lo sostituisci, quello di prima si svuota e non '
           + 'si può recuperare.',
         etichetta: 'Sì, sostituiscilo',
-        poi: () => { azzeraCarrello(); return apriPacco(); }});
+        poi: () => { azzeraCarrello(); return apriPacco(senzaQuesto); }});
       return;
     }
     setScelte = new Map();
@@ -41064,7 +41122,12 @@ async function apriPacco(){
   /* il pezzo di partenza entra gia' nel pacco (coi pezzi scelti nel
      dettaglio), ma solo se puo': asta, solo-digitale e incompatibili
      restano fuori col loro motivo scritto in cella */
-  if (!setScelte.has(l.id) && !motivoEsclusione(l)
+  /* ...tranne quando si arriva dal cassetto «Altri articoli del
+     negozio» (6 dic 2026, `senzaQuesto === true`): li' si guarda il
+     negozio, e il pezzo di partenza resta in testa col suo «Aggiungi».
+     Il confronto stretto: un onclick che passasse l'evento non deve
+     contare come un sì. */
+  if (senzaQuesto !== true && !setScelte.has(l.id) && !motivoEsclusione(l)
       && setScelte.size < MAX_PACCO)
     setScelte.set(l.id, qtaScelta);
   /* aprirlo e' gia' un tocco: il venditore nuovo, il pezzo di
@@ -42506,6 +42569,13 @@ function openDetail(id){
                   2026): l'ordine nasce SOLO dalla pagina d'acquisto,
                   e il wallet paga da la' -->
              <button class="btn orange acquista-cta" onclick="compraDaBarra()">Acquista${stepperAcquista(l)}</button>
+             <!-- «🛒 AGGIUNGI AL CARRELLO» SOTTO ACQUISTA (6 dic 2026,
+                  Andrea): nasce vuoto e lo riempie sezioneAltriOggetti,
+                  solo se il negozio ha altri articoli e il carrello per
+                  lui esiste (stesso predicato del cassetto). Rovescia
+                  «dentro il recinto SOLO Acquista»: il carrello si paga
+                  nello stesso deposito di garanzia, la trattativa no. -->
+             <div id="escrowCarrello"></div>
              <!-- Sotto il bottone non c'e' piu' nulla, davvero: la riga
                   «Ricevi una invoice Lightning...» e' uscita (troppo
                   lunga, e chi ha un wallet lo sa gia'), con lei il badge
