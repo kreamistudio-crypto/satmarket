@@ -63630,11 +63630,42 @@ async def ronda_abbonamenti():
         if r["canale"] not in canali:
             continue
         nome = await nome_canale(r["canale"])
+        # LA RIGA DI ADESSO (7 dic 2026, revisione della promozione): le
+        # righe sono lette a inizio giro, e fra un abbonato e l'altro ci
+        # sono le attese di Telegram. Chi ha rinnovato nel frattempo
+        # (Satispay o sats, anche nei giorni di tolleranza) ha una
+        # scadenza nuova: il gesto si ridecide sulla riga riletta qui,
+        # e da qui alla scrittura che lo prenota niente attese
         con = db()
-        # il nome del canale, o il titolo dell'annuncio se Telegram tace:
-        # tutti e due testo altrui, scappati prima dell'HTML
-        titolo = html.escape(_titolo_abbonamento(con, r["annuncio_id"]))
-        con.close()
+        try:
+            fresca = con.execute(
+                "SELECT * FROM abbonati_canale WHERE canale=? AND "
+                "compratore_id=?", (r["canale"], r["compratore_id"])
+            ).fetchone()
+            ancora = bool(fresca) and [
+                g for _f, g in scadenze_abbonamenti([fresca], adesso)] == [
+                    gesto]
+            if ancora and gesto == "togli":
+                # CHI ESCE SI PRENOTA PRIMA DEL BAN, con la scadenza
+                # appena letta nella UPDATE: da qui `_allunga_abbonato`
+                # non lo allunga piu' (vuole espulso_il=0), e chi paga
+                # durante il ban riceve il link per rientrare, invece di
+                # un mese che il ban butterebbe via
+                ancora = con.execute(
+                    "UPDATE abbonati_canale SET espulso_il=? WHERE canale=? "
+                    "AND compratore_id=? AND espulso_il=0 AND scade=?",
+                    (adesso, r["canale"], r["compratore_id"],
+                     fresca["scade"])).rowcount == 1
+                con.commit()
+            # il nome del canale, o il titolo dell'annuncio se Telegram
+            # tace: tutti e due testo altrui, scappati prima dell'HTML
+            titolo = html.escape(_titolo_abbonamento(
+                con, (fresca or r)["annuncio_id"]))
+        finally:
+            con.close()
+        if not ancora:
+            continue
+        r = fresca
         dove = _nel(nome, f"«{titolo}»")
         rinnova = (BOTTONE_RINNOVA,
                    f"{URL_PUBBLICO}/annuncio/{int(r['annuncio_id'] or 0)}")
@@ -63656,14 +63687,18 @@ async def ronda_abbonamenti():
             tolto = await _bot_canale("banChatMember", {
                 "chat_id": r["canale"], "user_id": int(r["membro_tg"])})
             if not (tolto and tolto.get("ok")):
-                # un avviso ai moderatori per abbonato, non uno a giro
+                # non e' uscito: la prenotazione torna indietro, e un
+                # avviso ai moderatori per abbonato, non uno a giro
+                con = db()
+                con.execute("UPDATE abbonati_canale SET espulso_il=0, "
+                            "guasto_il=CASE WHEN guasto_il>0 THEN guasto_il "
+                            "ELSE ? END WHERE canale=? AND compratore_id=? "
+                            "AND espulso_il=?",
+                            (adesso, r["canale"], r["compratore_id"],
+                             adesso))
+                con.commit()
+                con.close()
                 if not r["guasto_il"]:
-                    con = db()
-                    con.execute("UPDATE abbonati_canale SET guasto_il=? "
-                                "WHERE canale=? AND compratore_id=?",
-                                (adesso, r["canale"], r["compratore_id"]))
-                    con.commit()
-                    con.close()
                     await _avvisa_guasto_abbonamento("togliere un abbonato")
                 continue
             # fuori, ma non bandito: se ripaga, il link nuovo lo fa entrare
@@ -63688,10 +63723,15 @@ async def ronda_abbonamenti():
                 await notifica(riga_v["venditore_id"],
                                f"🚪 Un abbonato non ha rinnovato ed è "
                                f"uscito {'da ' + _nel(nome) if nome else 'dal canale'}.")
+        if colonna == "espulso_il":
+            continue        # scritto prima del ban, dalla prenotazione
+        # il promemoria si segna solo se la scadenza e' ancora quella:
+        # un rinnovo arrivato mentre il messaggio partiva ha azzerato i
+        # promemoria del mese nuovo, e restano azzerati
         con = db()
         con.execute(f"UPDATE abbonati_canale SET {colonna}=? "
-                    f"WHERE canale=? AND compratore_id=?",
-                    (adesso, r["canale"], r["compratore_id"]))
+                    f"WHERE canale=? AND compratore_id=? AND scade=?",
+                    (adesso, r["canale"], r["compratore_id"], r["scade"]))
         con.commit()
         con.close()
     # 3) SATISPAY: i link confermati mai nati e i solleciti a chi vende
@@ -63932,9 +63972,15 @@ async def abbonamento_satispay_foglio(annuncio_id: int,
     - `in_attesa`: ha detto «Ho pagato» e chi vende non ha risposto;
     - `fino_al`: e' gia' abbonato, sopra le istruzioni del mese dopo.
     Nei primi tre il foglio non ripropone «Ho pagato»: sarebbe la strada
-    per pagare due volte lo stesso mese."""
+    per pagare due volte lo stesso mese. IL LINK CHE NON SERVE (seconda
+    revisione, 7 dic 2026): chi e' gia' nel canale non lo puo' usare
+    (Telegram non fa chiedere di entrare a chi c'e' gia': per esempio chi
+    e' entrato da YouTube, e una riga in `abbonati_canale` non ce l'ha),
+    quindi per lui il link non tiene fermo il foglio; e per nessuno dopo
+    un mese dalla consegna. Il link resta buono: entrando si usa."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     chi = int(user["id"])
+    adesso = int(time.time())
     con = db()
     try:
         a, canale, link = _annuncio_satispay(con, annuncio_id)
@@ -63947,9 +63993,10 @@ async def abbonamento_satispay_foglio(annuncio_id: int,
             (canale, chi)).fetchone()
         invito = con.execute(
             "SELECT link FROM abbonamenti_satispay WHERE canale=? AND "
-            "compratore_id=? AND esito='arrivati' AND consegnato_il>0 AND "
+            "compratore_id=? AND esito='arrivati' AND consegnato_il>? AND "
             "usato_da=0 AND link<>'' ORDER BY id DESC LIMIT 1",
-            (canale, chi)).fetchone()
+            (canale, chi,
+             adesso - ABBONAMENTO_GIORNI * 86400)).fetchone()
         ab = con.execute("SELECT scade, espulso_il FROM abbonati_canale "
                          "WHERE canale=? AND compratore_id=?",
                          (canale, chi)).fetchone()
@@ -63957,7 +64004,10 @@ async def abbonamento_satispay_foglio(annuncio_id: int,
         con.close()
     fino_al = (_giorno_abbonamento(ab["scade"])
                if ab and not ab["espulso_il"]
-               and int(ab["scade"] or 0) > int(time.time()) else "")
+               and int(ab["scade"] or 0) > adesso else "")
+    if invito and 0 < chi < 2 ** 52 and await _ancora_nel_canale(canale,
+                                                                 chi):
+        invito = None       # e' gia' dentro: il link non gli serve
     testo_invito = (testo_link_abbonamento(invito["link"],
                                            await nome_canale(canale))
                     if invito else "")

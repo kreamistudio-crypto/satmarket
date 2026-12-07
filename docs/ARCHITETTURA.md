@@ -39379,7 +39379,10 @@ mai il kind 0 di nessuno: regola ferrea 2).
   andata (`_satispay_gia_consegnato`). Il foglio legge dal GET a che
   punto è chi guarda (`invito` > `confermato` > `in_attesa`, poi
   `fino_al`) e «Ho pagato» rimanda la cifra vista (`cent`, giudicata da
-  `cent_satispay_detto`).
+  `cent_satispay_detto`). LA RONDA (seconda revisione, 7 dic 2026)
+  rilegge la riga di ogni abbonato prima del suo gesto e chi esce lo
+  PRENOTA (`espulso_il`, CAS sulla scadenza riletta) prima del ban: da
+  li' `_allunga_abbonato` non lo allunga, e chi paga riceve il link.
 
 - I DUE SEGRETI DI BITPOST DAL PANNELLO (21 nov 2026): tabella
   `bitpost_segreti(nome, valore, chi, quando)`, porta

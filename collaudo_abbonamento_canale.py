@@ -141,6 +141,9 @@ def avvio():
 
     async def notifica_col_tasto(chi, testo, bottone=None, *a, **k):
         banco.DETTO.append((chi, testo))
+        # anche il messaggio e' un'attesa vera (13. e 14., `cede`)
+        for _ in range(TG["cede"].get("notifica", 0)):
+            await asyncio.sleep(0)
         if bottone:
             TASTI.append((chi, bottone[0], bottone[1]))
 
@@ -1021,6 +1024,134 @@ def scena_satispay_cure(aid):
                              "Pagamento Satispay arrivato!" in detti_a(111)))
 
 
+# ---------------------------------------------------------------
+# 14. LA RONDA E I RINNOVI CHE ARRIVANO MENTRE GIRA, E IL LINK CHE NON
+# SERVE (7 dic 2026, la seconda revisione della promozione)
+def riga_abbonato(chi, scade):
+    """Un abbonato entrato coi nostri link, con la sua scadenza."""
+    db_esegui("INSERT INTO abbonati_canale(canale, compratore_id, membro_tg, "
+              "annuncio_id, ultimo_ordine, scade) VALUES(?,?,?,?,0,?) "
+              "ON CONFLICT(canale, compratore_id) DO UPDATE SET "
+              "scade=excluded.scade, espulso_il=0, avviso_prima_il=0, "
+              "avviso_scaduto_il=0, guasto_il=0", CANALE, chi, chi, AID[0],
+              scade)
+
+
+def scena_ronda_e_rinnovi(aid):
+    print("\n── 14. LA RONDA E I RINNOVI CHE ARRIVANO MENTRE GIRA ──")
+    trenta = SRV.ABBONAMENTO_GIORNI * 86400
+    adesso = int(time.time())
+    vecchia = adesso - 4 * 86400          # tolleranza finita: si esce
+    db_esegui("DELETE FROM abbonamenti_satispay")
+    SRV._SECCHI.clear()
+
+    # 1) chi rinnova mentre la ronda e' su un altro abbonato: le righe
+    # lette a inizio giro sono vecchie, quella riletta no
+    riga_abbonato(111, vecchia)
+    riga_abbonato(333, vecchia)
+    TG["stato_membro"].update({111: "member", 333: "member"})
+    r333 = confermata(aid, chi=333)
+    pulisci_giro()
+    TG["cede"] = {"banChatMember": 3, "getChatMember": 1}
+    esiti = asyncio.run(insieme(SRV.ronda_abbonamenti(),
+                                SRV._satispay_consegna(r333)))
+    TG["cede"] = {}
+    tolti = [d["user_id"] for m, d in BOT if m == "banChatMember"]
+    prova("chi rinnova mentre la ronda gira non viene tolto: la ronda "
+          "rilegge la sua riga prima del ban",
+          ([111], 0, vecchia + trenta, f"rinnovato:{vecchia + trenta}"),
+          (tolti, abbonato(333)["espulso_il"], abbonato(333)["scade"],
+           esiti[1]))
+    prova("...e non legge «sei uscito»", False,
+          "sei uscito" in detti_a(333))
+    # lo stesso coi promemoria: chi ha rinnovato non legge «è scaduto»
+    riga_abbonato(111, vecchia)
+    riga_abbonato(333, adesso - 3600)
+    TG["stato_membro"].update({111: "member", 333: "member"})
+    r333 = confermata(aid, chi=333)
+    pulisci_giro()
+    TG["cede"] = {"banChatMember": 3, "getChatMember": 1}
+    asyncio.run(insieme(SRV.ronda_abbonamenti(),
+                        SRV._satispay_consegna(r333)))
+    TG["cede"] = {}
+    prova("...e chi rinnova nei giorni di tolleranza non riceve «è scaduto "
+          "oggi» per il mese gia' pagato", (False, True),
+          ("è scaduto oggi" in detti_a(333),
+           "rinnovato</b> fino al" in detti_a(333)))
+
+    # 2) chi paga MENTRE il bot lo toglie: niente mese buttato dal ban,
+    # riceve il link per rientrare
+    riga_abbonato(111, vecchia)
+    TG["stato_membro"][111] = "member"
+    r111 = confermata(aid)
+    pulisci_giro()
+    TG["cede"] = {"banChatMember": 3}
+    esiti = asyncio.run(insieme(SRV.ronda_abbonamenti(),
+                                SRV._satispay_consegna(r111)))
+    TG["cede"] = {}
+    s = db_uno("SELECT link, consegnato_il FROM abbonamenti_satispay "
+               "WHERE id=?", r111)
+    prova("chi paga mentre il bot lo toglie: fuori, ma col link per "
+          "rientrare (il mese non si perde)",
+          ("link", True, vecchia, True),
+          (esiti[1], abbonato()["espulso_il"] > 0, abbonato()["scade"],
+           bool(s["link"]) and "Pagamento Satispay arrivato!" in detti_a(111)))
+    pulisci_giro()
+    metodi = bussa_satispay(r111, 111)
+    prova("...e col link rientra, un mese da adesso",
+          (["approveChatJoinRequest", "revokeChatInviteLink"], 0, True),
+          (metodi, abbonato()["espulso_il"],
+           abbonato()["scade"] >= int(time.time()) + trenta - 5))
+
+    # 3) il promemoria e il rinnovo insieme: i promemoria del mese nuovo
+    # restano da mandare
+    riga_abbonato(111, int(time.time()) + 2 * 86400)
+    TG["stato_membro"][111] = "member"
+    prima = abbonato()["scade"]
+    r111 = confermata(aid)
+    pulisci_giro()
+    TG["cede"] = {"notifica": 2}
+    asyncio.run(insieme(SRV.ronda_abbonamenti(),
+                        SRV._satispay_consegna(r111)))
+    TG["cede"] = {}
+    prova("promemoria e rinnovo insieme: il mese nuovo ha ancora il suo "
+          "promemoria", (prima + trenta, 0),
+          (abbonato()["scade"], abbonato()["avviso_prima_il"]))
+
+    # 4) IL LINK CHE NON SERVE: chi e' gia' nel canale senza la riga
+    # (entrato da YouTube) non puo' usarlo, e il foglio non resta fermo
+    print("\n── 14b. IL LINK CHE NON SERVE ──")
+    db_esegui("DELETE FROM abbonamenti_satispay")
+    db_esegui("DELETE FROM abbonati_canale WHERE compratore_id=444")
+    db_esegui("INSERT OR REPLACE INTO utenti(tg_id,nome,negozio,registrato,"
+              "ln_address) VALUES(444,'Tubo','neg444',1,?)", A_COMPRA)
+    SRV._SECCHI.clear()
+    TG["stato_membro"][444] = "left"
+    satispay_pagato(aid, chi=444, corpo={"cent": 4000})
+    rid = ultima_satispay(444)["id"]
+    tocca(rid, "ok")
+    d = satispay_foglio(aid, chi=444)
+    prova("fuori dal canale: il foglio mostra il suo link", True,
+          bool(ultima_satispay(444)["link"])
+          and ultima_satispay(444)["link"] in str(d.get("invito")))
+    TG["stato_membro"][444] = "member"
+    d = satispay_foglio(aid, chi=444)
+    prova("gia' nel canale (da YouTube, senza riga): il link non gli serve, "
+          "e il foglio torna a «Ho pagato»", ("", False, False, ""),
+          (d.get("invito"), d["in_attesa"], d.get("confermato"),
+           d.get("fino_al")))
+    TG["stato_membro"][444] = "left"
+    db_esegui("UPDATE abbonamenti_satispay SET consegnato_il=? WHERE id=?",
+              int(time.time()) - trenta - 60, rid)
+    d = satispay_foglio(aid, chi=444)
+    prova("un link consegnato da piu' di un mese non tiene fermo il foglio",
+          "", d.get("invito"))
+    pulisci_giro()
+    prova("...e resta buono: entrando si usa",
+          ["approveChatJoinRequest", "revokeChatInviteLink"],
+          bussa_satispay(rid, 444))
+
+
 AID = [0]
 
 
@@ -1041,6 +1172,7 @@ def main():
     scena_campanello()
     scena_satispay(aid)
     scena_satispay_cure(aid)
+    scena_ronda_e_rinnovi(aid)
     print(f"\n{banco.PASSATE} passate, {banco.FALLITE} fallite")
     raise SystemExit(1 if banco.FALLITE else 0)
 
