@@ -127398,19 +127398,28 @@ async def callback_estrazione(cb: dict, dati: str):
 # sconto-sbaratto) ── Andrea la lancia quando vuole, dal bot: ai venditori
 # con almeno un annuncio attivo su Telegram, che lo sconto non l'hanno gia'
 # acceso, UNA volta sola a testa (la riga di `sbaratto_proposte` nasce
-# prima del messaggio). «✅ Accetto» accende il cassetto al
-# SBARATTO_SCONTO_PROPOSTA; «No grazie» non tocca niente. Testo della
+# prima del messaggio). «✅ Accetto» accende il cassetto al numero scritto
+# nel tasto (SBARATTO_SCONTO_PROPOSTA quando e' partito il messaggio);
+# «No grazie» non tocca niente. Testo della
 # proposta approvato da Andrea col piano.
 SBARATTO_PROPOSTA_TESTO = (
     "Novità: chi non ha sats ora può comprare i tuoi oggetti pagando in "
     "euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Paghi "
     "solo quanto serve. Vendi di più e ricevi sempre sats.")
 SBARATTO_PROPOSTA_PAUSA_S = 0.05     # sotto i 30 messaggi al secondo di Telegram
+# LA PERCENTUALE STA NEL TASTO (7 dic 2026 sera, revisione della
+# promozione): la proposta passa dal 5 al 10, ma i messaggi gia' mandati
+# dicono «fino al 5%» e il loro tasto e' un `sb:si` nudo. Se il tasto
+# leggesse la costante viva, chi tocca «✅ Accetto» su una proposta vecchia
+# si troverebbe il 10% che non ha letto. Ora il tasto porta il numero
+# scritto nel messaggio (`sb:si:10`, controllato contro le scelte), e il
+# vecchio `sb:si` vale il 5 di allora.
+SBARATTO_PROPOSTA_VECCHIA = 5
 
 
-def _tastiera_sbaratto() -> dict:
+def _tastiera_sbaratto(pct: int) -> dict:
     return {"inline_keyboard": [[
-        {"text": "✅ Accetto", "callback_data": "sb:si"},
+        {"text": "✅ Accetto", "callback_data": f"sb:si:{int(pct)}"},
         {"text": "No grazie", "callback_data": "sb:no"}]]}
 
 
@@ -127431,7 +127440,7 @@ async def _manda_proposta_sbaratto(tg_id: int) -> bool:
     r = await bot_api("sendMessage", {
         "chat_id": tg_id,
         "text": SBARATTO_PROPOSTA_TESTO.format(pct=SBARATTO_SCONTO_PROPOSTA),
-        "reply_markup": _tastiera_sbaratto()})
+        "reply_markup": _tastiera_sbaratto(SBARATTO_SCONTO_PROPOSTA)})
     return bool(r and r.get("ok"))
 
 
@@ -127481,7 +127490,7 @@ async def comando_sbaratto_proposta(mittente: dict, testo: str):
     if arg == "prova":
         return await bot_api("sendMessage", {"chat_id": chat,
             "text": SBARATTO_PROPOSTA_TESTO.format(pct=SBARATTO_SCONTO_PROPOSTA),
-            "reply_markup": _tastiera_sbaratto()})
+            "reply_markup": _tastiera_sbaratto(SBARATTO_SCONTO_PROPOSTA)})
     con = db()
     try:
         candidati = _candidati_proposta_sbaratto(con)
@@ -127513,11 +127522,23 @@ async def comando_sbaratto_proposta(mittente: dict, testo: str):
 
 
 async def callback_sbaratto(cb: dict, dati: str):
-    """«✅ Accetto» / «No grazie» sotto la proposta: `sb:si` / `sb:no`.
-    Vale per chi tocca, sul suo negozio e basta."""
+    """«✅ Accetto» / «No grazie» sotto la proposta: `sb:si:<pct>` /
+    `sb:no`. Vale per chi tocca, sul suo negozio e basta. La percentuale e'
+    quella scritta nel messaggio toccato (vedi SBARATTO_PROPOSTA_VECCHIA):
+    un `sb:si` nudo e' una proposta di prima, al 5; un numero fuori dalle
+    scelte non fa nulla."""
     chi = int((cb.get("from") or {}).get("id") or 0)
+    dati, due_punti, num = dati.partition(":")
     if dati not in ("si", "no") or not chi:
         return
+    proposta = SBARATTO_PROPOSTA_VECCHIA
+    if due_punti:
+        try:
+            proposta = int(num)
+        except ValueError:
+            return
+        if dati != "si" or proposta not in SBARATTO_SCONTO_SCELTE:
+            return
     msg = cb.get("message") or {}
     chat = (msg.get("chat") or {}).get("id")
     con = db()
@@ -127525,7 +127546,7 @@ async def callback_sbaratto(cb: dict, dati: str):
         _tabelle_sbaratto(con)
         pct = 0
         if dati == "si" and SBARATTO_SCONTO_ATTIVO and giroconto_attivo():
-            pct = sbaratto_imposta(con, chi, SBARATTO_SCONTO_PROPOSTA)
+            pct = sbaratto_imposta(con, chi, proposta)
         con.execute("INSERT INTO sbaratto_proposte(tg_id, inviata, risposta) "
                     "VALUES(?,?,?) ON CONFLICT(tg_id) DO UPDATE SET "
                     "risposta=excluded.risposta", (chi, 0, dati))

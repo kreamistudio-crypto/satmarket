@@ -230695,7 +230695,8 @@ def prove_sconto_sbaratto():
           and 'if testo.startswith("/sbaratto_proposta"):' in srv
           and 'if azione == "sb":' in srv
           and "if not e_admin_bot(mittente):" in pezzo("comando_sbaratto_proposta")
-          and '"callback_data": "sb:si"' in srv and '"callback_data": "sb:no"' in srv)
+          and '"callback_data": f"sb:si:{int(pct)}"' in srv and '"callback_data": "sb:no"' in srv
+          and pezzo("_manda_proposta_sbaratto").count("SBARATTO_SCONTO_PROPOSTA") == 2)
     prova("...il testo della proposta e' quello approvato", True,
           "Novità: chi non ha sats ora può comprare i tuoi oggetti pagando in "
           "\"\n    \"euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Paghi "
@@ -230717,24 +230718,37 @@ def prove_sconto_sbaratto():
         mandati.append((metodo, dati))
         return {"ok": True}
     acb = dict(amb, db=lambda: _ConCb(), bot_api=bot_api,
-               giroconto_attivo=lambda: True, SBARATTO_SCONTO_PROPOSTA=10)
+               giroconto_attivo=lambda: True, SBARATTO_SCONTO_PROPOSTA=10,
+               SBARATTO_PROPOSTA_VECCHIA=5)
     exec("async " + pezzo("callback_sbaratto"), acb)
 
-    def tocco(chi, dati):
-        asyncio.run(acb["callback_sbaratto"](
+    def tocco(chi, dati, dove=None):
+        dove = dove or acb
+        asyncio.run(dove["callback_sbaratto"](
             {"from": {"id": chi}, "message": {"chat": {"id": chi}, "message_id": 5}}, dati))
-    tocco(222, "si")
+    tocco(222, "si:10")
     tocco(333, "no")
     tocco(444, "boh")
-    prova("«✅ Accetto» accende il 10% per chi tocca; «No grazie» non accende "
-          "niente; un tasto storto non fa nulla", [10, 0, 0],
-          [amb["sbaratto_percento"](cb_db, 222), amb["sbaratto_percento"](cb_db, 333),
-           amb["sbaratto_percento"](cb_db, 444)])
+    tocco(555, "si")
+    for chi, dati in ((666, "si:7"), (777, "si:x"), (888, "no:10"), (999, "si:")):
+        tocco(chi, dati)
+    prova("«✅ Accetto» accende il numero scritto nel tasto (10); il tasto nudo "
+          "di una proposta di prima («fino al 5%») accende il 5, mai il 10 di "
+          "oggi; «No grazie» non accende niente; un tasto storto (7%, «x», "
+          "«no:10», «si:» vuoto) non fa nulla", [10, 0, 0, 5, 0, 0, 0, 0],
+          [amb["sbaratto_percento"](cb_db, t) for t in (222, 333, 444, 555, 666, 777, 888, 999)])
     prova("...le risposte restano scritte, e i tasti spariscono dal messaggio",
-          [("222", "si"), ("333", "no"), 2],
+          [("222", "si"), ("333", "no"), ("555", "si"), 3],
           [tuple(map(str, r)) for r in cb_db.execute(
               "SELECT tg_id, risposta FROM sbaratto_proposte ORDER BY tg_id")]
           + [sum(1 for m, _ in mandati if m == "editMessageReplyMarkup")])
+    rotto = dict(acb)
+    exec("async " + pezzo("callback_sbaratto").replace(
+        "sbaratto_imposta(con, chi, proposta)",
+        "sbaratto_imposta(con, chi, SBARATTO_SCONTO_PROPOSTA)"), rotto)
+    tocco(1555, "si", rotto)
+    prova("controprova: col numero della costante viva il «✅ Accetto» di una "
+          "proposta al 5% accende il 10%", 10, amb["sbaratto_percento"](cb_db, 1555))
 
     # --- il telefono: lo stesso conto, mai di piu' --------------------
     prog = (_riga_js(mini, "const VIA_EURO_METODI = ")

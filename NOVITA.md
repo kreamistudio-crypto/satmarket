@@ -1152,8 +1152,8 @@ leva: ESTRAZIONI_ESCLUDI_VINCITORE
 pubblico: sì
 
 ## 2026-12-03 · sconto-sbaratto
-frase: Chi vende può offrire lui il costo del cambio a chi compra pagando in euro con «Non hai sats?»: nel Profilo c'è il cassetto «⚡ Sbaratto gratis», si sceglie fino a quanto (3%, 5% o 10%) una volta sola, e chi compra manda circa il prezzo dell'oggetto. Sugli annunci di chi lo offre compare il bollino «⚡ Sbaratto gratis».
-dove: Profilo → «⚡ Sbaratto gratis»; per chi compra, la scheda dell'annuncio → «Non hai sats?».
+frase: Chi vende può offrire lui il costo del cambio a chi compra pagando in euro con «Non hai sats?»: nel Profilo c'è il cassetto «$₿aratto: offri la commissione» (fino al 7 dicembre «⚡ Sbaratto gratis»), si sceglie fino a quanto (3%, 5% o 10%) una volta sola, e chi compra manda circa il prezzo dell'oggetto. Lo sconto si vede in cassa (dal 7 dicembre niente più bollino sugli annunci).
+dove: Profilo → «$₿aratto: offri la commissione»; per chi compra, la scheda dell'annuncio → «Non hai sats?».
 leva: SBARATTO_SCONTO_ATTIVO (e «Non hai sats?», oggi solo per i moderatori)
 pubblico: no
 
