@@ -233594,6 +233594,16 @@ console.log(JSON.stringify(r));
               "nessuna; la cifra coi punti, il premio con la virgola; a meta' no)",
               [{"premio_soglia": 0, "premio_sopra": 0}, {"premio_soglia": 0, "premio_sopra": 0},
                {"premio_soglia": 1500, "premio_sopra": 4.5}, None], out.get("corpo"))
+    rs = mini[mini.index("function renderSalvadanaio("):]
+    rs = rs[:rs.index("\n}\n")]
+    prova("IL PREMIO SPIEGATO (Andrea, 7 dic 2026 sera): sotto «1 Il premio che vuoi» la "
+          "frase approvata; via la riga «Sopra quella cifra vale il secondo premio.» (si "
+          "capisce da sola)",
+          [1, True, False],
+          [mini.count("const SD_PREMIO_SPIEGA = 'È il tuo guadagno: chi paga in euro ti dà "
+                      "questa percentuale in più del prezzo di mercato.';"),
+           "Il premio che vuoi</h3>'\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA" in rs,
+           "Sopra quella cifra vale il secondo premio." in rs])
 
 
 def prove_salvadanaio_onchain():

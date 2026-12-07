@@ -94888,6 +94888,9 @@ let sdVersamento = null;            // {payment_request, payment_hash, sats}
 let sdBattito = null;
 /* (7 dic 2026 sera, Andrea: «è normale che il premio arrivi al 5%?»):
    fino al 10, il server ne accetta fino a SALVADANAIO_PREMIO_MAX */
+// cos'è il premio, sotto il titolo (Andrea, 7 dic 2026 sera: «la gente
+// magari non sa di che cosa stiamo parlando»)
+const SD_PREMIO_SPIEGA = 'È il tuo guadagno: chi paga in euro ti dà questa percentuale in più del prezzo di mercato.';
 const SD_PREMI = [0, 1, 2, 3, 5, 7, 10];
 /* PURA: il conto di un'offerta del salvadanaio ('sd12' -> 12, 'sd12f' -> 12), 0 se altro */
 function viaEuroSdId(id){
@@ -95253,9 +95256,9 @@ function renderSalvadanaio(){
     : '<div class="sd-fascia">Sopra <input inputmode="numeric" autocomplete="off" placeholder="150" value="' + esc(b.soglia)
       + '" oninput="sdFascia(\'soglia\', this.value)"> € il premio è <input inputmode="decimal" autocomplete="off" placeholder="5" value="'
       + esc(b.sopra) + '" oninput="sdFascia(\'sopra\', this.value)"> %'
-      + '<button type="button" class="sd-via" onclick="sdFasce(false)" aria-label="Togli">✕</button></div>'
-      + '<div class="sd-nota">Sopra quella cifra vale il secondo premio.</div>';
+      + '<button type="button" class="sd-via" onclick="sdFasce(false)" aria-label="Togli">✕</button></div>';
   const premi = '<div class="sd-sez"><h3><span class="n">1</span>Il premio che vuoi</h3>'
+    + '<div class="sd-nota">' + SD_PREMIO_SPIEGA + '</div>'
     + '<div class="sd-chips">' + tasti.map(v => '<button type="button" class="sd-chip' + (b.premio === v ? ' on' : '')
       + '" onclick="sdPremio(' + v + ')">' + String(v).replace('.', ',') + '%</button>').join('') + '</div>'
     + fasce + '</div>';
