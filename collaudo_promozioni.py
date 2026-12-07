@@ -553,6 +553,10 @@ def main():
           "e' quella approvata (vuota finche' non c'e')",
           (server.ADULTI_PROMO_RIMBORSO, False),
           (d18.get("avviso"), any("Fatto" in t for _, t in AVVISI)))
+    prova("...e il bot gli manda la stessa scritta, quella scelta da Andrea",
+          [(2, "lo staff ti rimborsa i sats")],
+          [(tg, "lo staff ti rimborsa i sats") for tg, t in AVVISI
+           if "lo staff ti rimborsa i sats" in t])
     r, no = compra({"tipo": "evidenza:7", "annuncio_id": di_altro})
     prova("un articolo per adulti non conia nemmeno la fattura", 400,
           no[0] if no else None)

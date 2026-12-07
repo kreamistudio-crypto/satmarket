@@ -34720,9 +34720,11 @@ ADULTI_TITOLO = "🔞 Articolo per adulti"
 ADULTI_NON_SI_PROMUOVE = ("Gli articoli per adulti non si promuovono: "
                           "non vanno in home né nei canali.")
 # a chi ha pagato una promozione su un annuncio diventato 18+ prima
-# dell'incasso (lo staff rimborsa a mano): nell'app e nel bot. VUOTO =
-# nessuna scritta, finche' Andrea non approva il testo (7 dic 2026)
-ADULTI_PROMO_RIMBORSO = ""
+# dell'incasso (lo staff rimborsa a mano): nell'app e nel bot. Testo
+# scelto da Andrea il 7 dic 2026 (proposta A). VUOTO = nessuna scritta.
+ADULTI_PROMO_RIMBORSO = ("💸 Pagamento ricevuto, ma questo annuncio ora è "
+                         "per adulti e non si promuove: lo staff ti "
+                         "rimborsa i sats.")
 
 
 def parola_per_adulti(titolo: str, descrizione: str = "") -> str:
