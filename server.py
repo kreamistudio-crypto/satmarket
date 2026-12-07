@@ -109697,17 +109697,27 @@ def swap_auto_stato_parole() -> dict:
         return {"dove": "rotta", "motivo": str(e)[:200]}
     if not d:
         return {"dove": "nessuna", "rete": swap_rete()}
-    ultimo = 0
-    try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(DB)), "backup",
-                               "fuori", ".ultimo-successo")) as h:
-            ultimo = int(h.read().strip() or 0)
-    except Exception:
-        pass
+    # (7 dic 2026, revisione della promozione) «nel backup» vuol dire che
+    # `backup-fuori.sh` ha COPIATO `chiavi/` dopo la nascita in un archivio
+    # arrivato (`.chiavi-nel-backup`, l'ora della copia): `.ultimo-successo`
+    # si scrive anche a copia delle chiavi fallita, e alla fine del giro
+    fuori = os.path.join(os.path.dirname(os.path.abspath(DB)), "backup", "fuori")
+    ultimo = chiavi = 0
+    for nome in (".ultimo-successo", ".chiavi-nel-backup"):
+        try:
+            with open(os.path.join(fuori, nome)) as h:
+                v = int(h.read().strip() or 0)
+        except Exception:
+            v = 0
+        if nome == ".ultimo-successo":
+            ultimo = v
+        else:
+            chiavi = v
     nata = int(d.get("creata_il") or 0)
     return {"dove": "vps", "xpub": d["xpub"], "impronta": d.get("impronta", ""),
             "rete": d["rete"], "creata_il": nata, "file": _swap_auto_file(),
-            "backup_ultimo": ultimo, "nel_backup": ultimo >= nata > 0}
+            "backup_ultimo": ultimo, "chiavi_copiate": chiavi,
+            "nel_backup": nata > 0 and chiavi > nata}
 
 
 # OGNI SWAP HA LA SUA CHIAVE: l'indice e' una riga di `swap_auto`, scritta
@@ -132297,27 +132307,37 @@ def onchain_stato_chiave_barattolo() -> dict:
     """Quel che il pannello mostra della terza chiave, mai le parole:
     di cartone, sul VPS, o solo pubblica dal config (e allora qui non si
     firma). Col backup: l'ultimo archivio fuori sede riuscito
-    (`backup-fuori.sh` scrive `.ultimo-successo`) e se e' venuto dopo
-    la nascita della chiave, cioe' se la contiene."""
+    (`backup-fuori.sh` scrive `.ultimo-successo`) e se ha COPIATO la
+    chiave dopo la sua nascita (`.chiavi-nel-backup`), cioe' se la contiene."""
     try:
         vps = _onchain_chiave_vps()
     except Exception as e:
         return {"dove": "rotta", "motivo": str(e)[:200]}
-    ultimo = 0
-    try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(DB)), "backup",
-                               "fuori", ".ultimo-successo")) as h:
-            ultimo = int(h.read().strip() or 0)
-    except Exception:
-        pass
+    # (7 dic 2026, revisione della promozione) «nel backup» = `backup-fuori.sh`
+    # ha COPIATO `chiavi/` dopo la nascita in un archivio arrivato
+    # (`.chiavi-nel-backup`, l'ora della copia; `.ultimo-successo` si scrive
+    # anche a copia delle chiavi fallita, e alla fine del giro)
+    fuori = os.path.join(os.path.dirname(os.path.abspath(DB)), "backup", "fuori")
+    ultimo = chiavi = 0
+    for nome in (".ultimo-successo", ".chiavi-nel-backup"):
+        try:
+            with open(os.path.join(fuori, nome)) as h:
+                v = int(h.read().strip() or 0)
+        except Exception:
+            v = 0
+        if nome == ".ultimo-successo":
+            ultimo = v
+        else:
+            chiavi = v
     if vps:
+        nata = int(vps.get("creata_il") or 0)
         return {"dove": "vps", "xpub": vps["xpub"],
                 "impronta": vps.get("impronta", ""),
                 "strada": vps.get("strada", ONCHAIN_STRADA_CONTO),
-                "creata_il": int(vps.get("creata_il") or 0),
+                "creata_il": nata,
                 "file": _onchain_file_chiave(),
-                "backup_ultimo": ultimo,
-                "nel_backup": ultimo >= int(vps.get("creata_il") or 0) > 0}
+                "backup_ultimo": ultimo, "chiavi_copiate": chiavi,
+                "nel_backup": nata > 0 and chiavi > nata}
     if (ONCHAIN_XPUB or "").strip():
         return {"dove": "config", "xpub": ONCHAIN_XPUB.strip()}
     return {"dove": "cartone", "xpub": XPUB_CARTONE}

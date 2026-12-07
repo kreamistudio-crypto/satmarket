@@ -37174,8 +37174,10 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `ONCHAIN_XPUB` (le due insieme e diverse: il server si ferma).
   Finché non nasce la terza chiave è quella di cartone, che il server
   sa firmare. Il pannello (`GET`) mostra xpub, impronta, data e se
-  l'ultimo backup fuori sede (`backup/fuori/.ultimo-successo`) è
-  venuto dopo; le parole non escono mai. `backup-fuori.sh` copia
+  un backup fuori sede arrivato ha COPIATO `chiavi/` dopo la nascita
+  (`backup/fuori/.chiavi-nel-backup`, l'ora della copia; dal 7 dic 2026
+  non più `.ultimo-successo`, che si scrive anche a copia fallita: vale
+  anche per le parole dello swap); le parole non escono mai. `backup-fuori.sh` copia
   `chiavi/` nell'archivio age. Prove: `prove_onchain_disputa`; il
   collaudo `collaudo_onchain_ordine` (sezioni 5b e 5c).
 - IL PAYJOIN DEGLI ACQUISTI ON-CHAIN (16 nov 2026, cantiere payjoin; il

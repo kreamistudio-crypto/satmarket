@@ -170919,6 +170919,28 @@ def prove_onchain_disputa():
            in crea])
     stato = pezzo("onchain_stato_chiave_barattolo")
     prova("il pannello non vede mai le parole", False, '"parole"' in stato)
+    # (7 dic 2026, revisione della promozione) la terza chiave e' «nel
+    # backup» solo se `backup-fuori.sh` ha COPIATO chiavi/ dopo la nascita
+    # (`.chiavi-nel-backup`): `.ultimo-successo` da solo non basta
+    import tempfile as _tf3
+    cart3 = _tf3.mkdtemp()
+    segni3 = os.path.join(cart3, "backup", "fuori")
+    os.makedirs(segni3)
+    amb3 = {"os": os, "DB": os.path.join(cart3, "barattolo.db"),
+            "ONCHAIN_STRADA_CONTO": "m/48'/0'/0'/2'", "ONCHAIN_XPUB": "",
+            "XPUB_CARTONE": "cartone",
+            "_onchain_chiave_vps": lambda: {"xpub": "xpub-prova", "creata_il": 1000},
+            "_onchain_file_chiave": lambda: "chiavi/onchain-barattolo.json"}
+    exec(stato, amb3)
+
+    def _nel3(**segni):
+        for nome, v in segni.items():
+            open(os.path.join(segni3, "." + nome.replace("_", "-")), "w").write(str(v))
+        return amb3["onchain_stato_chiave_barattolo"]()["nel_backup"]
+    prova("la terza chiave e' «nel backup» solo con la copia di chiavi/ DOPO "
+          "la nascita (il solo successo del giro non basta)", [False, False, True],
+          [_nel3(ultimo_successo=5000), _nel3(chiavi_nel_backup=1000),
+           _nel3(chiavi_nel_backup=1001)])
     ris = pezzo("risolvi_disputa")
     prova("un moderatore che e' parte non decide un ordine on-chain, e il "
           "no viene PRIMA della firma", True,
@@ -221682,6 +221704,21 @@ console.log(JSON.stringify(out));
     prova("...nate su un'altra rete non si usano: il pannello lo dice", "rotta",
           amb["swap_auto_stato_parole"]()["dove"])
     amb["swap_rete"] = lambda: "bitcoin"
+    # (7 dic 2026, revisione della promozione) «nel backup» solo se il
+    # backup fuori sede ha COPIATO chiavi/ dopo la nascita: il solo
+    # `.ultimo-successo` si scrive anche a copia delle chiavi fallita
+    segni = os.path.join(cartella, "backup", "fuori")
+    os.makedirs(segni, exist_ok=True)
+    nata = int(salvato["creata_il"])
+    open(os.path.join(segni, ".ultimo-successo"), "w").write(str(nata + 60))
+    solo_successo = amb["swap_auto_stato_parole"]()["nel_backup"]
+    open(os.path.join(segni, ".chiavi-nel-backup"), "w").write(str(nata))
+    copia_vecchia = amb["swap_auto_stato_parole"]()["nel_backup"]
+    open(os.path.join(segni, ".chiavi-nel-backup"), "w").write(str(nata + 1))
+    copia_dopo = amb["swap_auto_stato_parole"]()["nel_backup"]
+    prova("swap auto: le parole sono «nel backup» solo con la copia di chiavi/ "
+          "DOPO la nascita (il solo successo del giro non basta)",
+          (False, False, True), (solo_successo, copia_vecchia, copia_dopo))
     fuori = open(os.path.join("deploy", "backup-fuori.sh"), encoding="utf-8").read()
     prova("...e il backup fuori sede porta via la cartella chiavi/ intera", True,
           'cp -a "$DIR_APP/chiavi" "$TMP/chiavi"' in fuori)

@@ -70479,7 +70479,7 @@ function boxChiaveBarattolo(){
       <div class="hint" style="margin-top:8px">Impronta <b>${esc(k.impronta)}</b> · nata il ${dataOraBreve(k.creata_il)} · strada ${esc(k.strada)}</div>
       <div class="hint" style="word-break:break-all">Chiave pubblica: <code>${esc(k.xpub)}</code></div>
       <div class="hint">${k.nel_backup
-        ? `✅ <b>È nel backup fuori sede</b> del ${dataOraBreve(k.backup_ultimo)}: l'archivio age su Telegram, che si apre solo con la chiave age del PC.`
+        ? `✅ <b>È nel backup fuori sede</b> del ${dataOraBreve(k.chiavi_copiate || k.backup_ultimo)}: l'archivio age su Telegram, che si apre solo con la chiave age del PC.`
         : '⚠️ <b>Non è ancora in un backup fuori sede</b>: entra nel prossimo (alle 04:30, o al prossimo deploy). Fino ad allora la copia è una sola.'}</div>
       <div class="hint">Le dodici parole non escono da qui. Per ripristinarla si prendono dall'archivio (<code>chiavi/onchain-barattolo.json</code>) e in Sparrow si importano come terzo firmatario, sulla strada ${esc(k.strada)}.</div>`;
   } else if (k.dove === 'config') {
@@ -70539,7 +70539,7 @@ function boxChiaveSdOc(){
       <div class="hint" style="margin-top:8px">Impronta <b>${esc(k.impronta)}</b> · nata il ${dataOraBreve(k.creata_il)} · rete ${esc(k.rete)} · strada ${esc(k.strada)}</div>
       <div class="hint" style="word-break:break-all">Chiave pubblica del conto: <code>${esc(k.xpub)}</code></div>
       <div class="hint">${k.nel_backup
-        ? `✅ <b>È nel backup fuori sede</b> del ${dataOraBreve(k.backup_ultimo)}.`
+        ? `✅ <b>È nel backup fuori sede</b> del ${dataOraBreve(k.chiavi_copiate || k.backup_ultimo)}.`
         : '⚠️ <b>Non è ancora in un backup fuori sede</b>: entra nel prossimo (alle 04:30, o al prossimo deploy). Fino ad allora la copia è una sola.'}</div>
       <div class="hint">Se il server si perde, le parole sono nell'archivio (<code>chiavi/salvadanaio-onchain.json</code>) e si aprono in Sparrow come un wallet normale, sulla strada ${esc(k.strada)}.</div>`;
   } else if (k.dove === 'rotta') {
@@ -70584,7 +70584,7 @@ function boxParoleSwap(){
       <div class="hint" style="margin-top:8px">Impronta <b>${esc(k.impronta)}</b> · nate il ${dataOraBreve(k.creata_il)} · rete ${esc(k.rete)}</div>
       <div class="hint" style="word-break:break-all">Chiave pubblica di radice: <code>${esc(k.xpub)}</code></div>
       <div class="hint">${k.nel_backup
-        ? `✅ <b>Sono nel backup fuori sede</b> del ${dataOraBreve(k.backup_ultimo)}.`
+        ? `✅ <b>Sono nel backup fuori sede</b> del ${dataOraBreve(k.chiavi_copiate || k.backup_ultimo)}.`
         : '⚠️ <b>Non sono ancora in un backup fuori sede</b>: entrano nel prossimo (alle 04:30, o al prossimo deploy). Fino ad allora la copia è una sola.'}</div>
       <div class="hint">Se il server si perde, uno swap si ritrova anche dalla pagina «Rescue» di SATS Routing con le parole dell'archivio (<code>chiavi/swap-barattolo.json</code>).</div>`;
   } else if (k.dove === 'rotta') {

@@ -638,6 +638,13 @@ def main():
     with open(os.path.join(fuori, ".ultimo-successo"), "w") as h:
         h.write(str(int(time.time()) + 1))
     come(777)
+    # (7 dic 2026, revisione della promozione) il solo «successo» non basta:
+    # conta l'ora in cui il backup ha COPIATO le chiavi, dopo la nascita
+    prova("...il solo segno del successo non basta (la copia delle chiavi "
+          "poteva essere fallita)", False,
+          c.get("/api/admin/onchain/chiave").json()["nel_backup"])
+    with open(os.path.join(fuori, ".chiavi-nel-backup"), "w") as h:
+        h.write(str(int(time.time()) + 1))
     prova("...dopo un backup fuori sede riuscito, il pannello dice che c'e'",
           True, c.get("/api/admin/onchain/chiave").json()["nel_backup"])
 
