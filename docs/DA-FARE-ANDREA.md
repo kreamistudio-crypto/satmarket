@@ -1548,22 +1548,26 @@ Accanto a `onchain-barattolo.json` c'è `salvadanaio-onchain.json`, e
 deve dire `-rw-------`. Il file NON si apre e non si copia in chat.
 
 **3) La prova, piccola, in produzione** (Andrea principale vende, Top34
-compra, iPhone vende l'oggetto):
-1. Andrea: P2P → pubblica un ordine «Vendi BTC» ON-CHAIN a prezzo di
-   mercato, premio 0%, da 10 a 50 €, Bonifico istantaneo.
-2. Andrea: Profilo → Incassi → «🐷 Salvadanaio di vendita» → «₿ On-chain»
-   → «Versa»: manda 30.000 sats all'indirizzo dal tuo wallet. Dopo una
-   conferma: «Liberi: 30.000 sats» e il bot «🐷 Sono arrivati…».
-3. Andrea: nel cassetto 🐷 «Vendi dal salvadanaio: Acceso», «Salva» (coi
-   dati di «💶 Dove ricevi gli euro»).
-4. iPhone: un oggetto da ~15 € pagabile on-chain.
-5. Top34: l'oggetto → «$₿aratto» → «Continua»: la pagina in euro coi
-   dati di Andrea. Nel cassetto di Andrea: «Bloccati per acquisti in corso».
-6. Top34 manda davvero gli euro e tocca «Ho inviato gli euro». Ad Andrea
+compra, iPhone vende l'oggetto). NIENTE ordine nel libro P2P (7 dic 2026
+sera): premio e metodi stanno nel cassetto, e la liquidità la vede solo
+$₿aratto.
+1. Andrea: Profilo → Incassi → «🐷 Salvadanaio di vendita»: «Il premio
+   che chiedi sul cambio» 0%, «Come ricevi gli euro» Bonifico istantaneo
+   coi tuoi dati, «Vendi dal salvadanaio: Acceso», «Salva» (vale anche
+   per la parte on-chain).
+2. Andrea: nello stesso cassetto → «₿ On-chain» → «Versa»: manda 30.000
+   sats all'indirizzo dal tuo wallet. Dopo una conferma: «Liberi: 30.000
+   sats» e il bot «🐷 Sono arrivati…».
+3. iPhone: un oggetto da ~15 € pagabile on-chain.
+4. Top34: l'oggetto → «$₿aratto» → «Continua»: la pagina in euro coi
+   dati di Andrea. Nel cassetto di Andrea: «Bloccati per acquisti in
+   corso» = il deposito dell'ordine + l'1,5% (la metà di chi paga: chi
+   vende non paga commissione) + una piccola riserva per la rete.
+5. Top34 manda davvero gli euro e tocca «Ho inviato gli euro». Ad Andrea
    arriva «💶 Ti arrivano N €…» coi due tasti.
-7. Andrea tocca «Ho ricevuto gli euro»: parte UNA transazione verso il
+6. Andrea tocca «Ho ricevuto gli euro»: parte UNA transazione verso il
    deposito dell'ordine; dopo una conferma l'ordine è pagato.
-8. Andrea: «Ritira» → «Ritira tutto» su un suo indirizzo: «✅ Ritiro
+7. Andrea: «Ritira» → «Ritira tutto» su un suo indirizzo: «✅ Ritiro
    partito…».
 
 Se qualcosa resta fermo, non mandare niente a mano: scrivi nel thread

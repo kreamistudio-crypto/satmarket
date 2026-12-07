@@ -62597,6 +62597,7 @@ LEVE_NEL_LIBRO = {
     "SALVADANAIO_ATTIVO": "«🐷 Salvadanaio di vendita»",
     "SALVADANAIO_SOLO_ADMIN": "«🐷 Salvadanaio di vendita»",
     "SALVADANAIO_DALL_ORDINE": "Il salvadanaio nella versione di Alan",
+    "SALVADANAIO_VENDE_GRATIS": "Salvadanaio di vendita: chi vende non paga commissione",
     "SALVADANAIO_ONCHAIN": "Il salvadanaio on-chain",
     "AUTO_SBLOCCO_ATTIVO": "Oggi i sats non partono da soli",
     "CODICI_UNO_ALLA_VOLTA": "si aprono uno alla volta",
@@ -231567,6 +231568,10 @@ def prove_salvadanaio():
             "SALVADANAIO_TETTO_EURO": 300, "SALVADANAIO_ALLARME_USCITE_EURO": 500,
             "SALVADANAIO_ALLARME_USCITE_SATS": 500_000,
             "SALVADANAIO_SCONTO_PERCENTO": 0.1, "SALVADANAIO_RITIRI_AL_GIORNO": 5,
+            # chi vende non paga commissione (7 dic 2026 sera): SPENTA nel
+            # banco, cosi' le prove della commissione meno lo sconto restano
+            # quelle di prima; la sezione 14 la accende
+            "SALVADANAIO_VENDE_GRATIS": False,
             # la versione di Alan (7 dic 2026): spenta come di serie, il
             # suo banco la accende (sezione 12)
             "SALVADANAIO_DALL_ORDINE": False,
@@ -232216,6 +232221,8 @@ def prove_salvadanaio():
           and "    SALVADANAIO_DALL_ORDINE = False\n" in srv
           and "    SALVADANAIO_ALLARME_USCITE_EURO = 500\n" in srv
           and "    SALVADANAIO_SCONTO_PERCENTO = 0.5\n" in srv
+          # (7 dic 2026 sera) chi vende non paga commissione, accesa
+          and "    SALVADANAIO_VENDE_GRATIS = True\n" in srv
           and "    SALVADANAIO_RITIRI_AL_GIORNO = 5\n" in srv)
     es = open(os.path.join(QUI, "config_esempio.py"), encoding="utf-8").read()
     prova("...e le gemelle stanno in config_esempio, la chiave col segnaposto", True,
@@ -232224,7 +232231,8 @@ def prove_salvadanaio():
               '\nLNBITS_SALVADANAIO_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY_DEL_SALVADANAIO"\n',
               "\nSALVADANAIO_TETTO_EURO = 300\n", "\nSALVADANAIO_TETTO_SATS = 300_000\n",
               "\nSALVADANAIO_DALL_ORDINE = False\n", "\nSALVADANAIO_ALLARME_USCITE_EURO = 500\n",
-              "\nSALVADANAIO_SCONTO_PERCENTO = 0.5\n", "\nSALVADANAIO_RITIRI_AL_GIORNO = 5\n")))
+              "\nSALVADANAIO_SCONTO_PERCENTO = 0.5\n", "\nSALVADANAIO_RITIRI_AL_GIORNO = 5\n",
+              "\nSALVADANAIO_VENDE_GRATIS = True\n")))
     cc = pezzo("_chiavi_cassaforte")
     prova("il portafoglio e' un altro: la sua chiave, sulla cassaforte nodo", True,
           'if nome == "salvadanaio":' in cc and "LNBITS_SALVADANAIO_ADMIN_KEY" in cc
@@ -232288,12 +232296,70 @@ def prove_salvadanaio():
           True, '<div class="acc" id="accSalvadanaio" style="display:none">' in mini
           and mini.index('id="grpIncassi"') < mini.index('id="accViaEuroValuta"')
           < mini.index('id="accSalvadanaio"') < mini.index('id="accComeRicevi"')
-          and "<span class=\"em\">🐷</span>Salvadanaio di vendita " in mini)
-    rs = _fn_js(mini, "function renderSalvadanaio(){")
-    prova("...con la frase approvata da Andrea, alla lettera", True,
-          "Versa dei sats e chi paga in euro con $₿aratto li prende subito, senza "
-          "aspettarti. Hai lo '" in rs
-          and "'% di sconto sulla commissione e li ritiri quando vuoi.</div>'" in rs)
+          # (7 dic 2026 sera, bozza A approvata) il logo $₿aratto al posto
+          # del maiale, che ad Andrea non piaceva
+          and '<span class="sb-pill"><span class="logo-sb">$<span class="b">B</span>aratto</span></span>'
+              '<span class="sb-dopo">Salvadanaio di vendita</span>' in mini
+          and "🐷</span>Salvadanaio di vendita" not in mini)
+    js = ("const fmt = n => String(n);\nlet cambioVivo = true;\nconst eur = s => (s / 1000).toFixed(0);\n"
+          "const esc = x => String(x);\n" + _fn_js(mini, "function sdPct(x){")
+          + _fn_js(mini, "function sdPctArt(x){")
+          + _fn_js(mini, "function sdEroeHTML(s, lnSi, oc){") + r"""
+const t = (k, ln, oc) => sdEroeHTML(Object.assign({saldo: 120000, solo_ritiro: false,
+  commissione_normale: 1.5, commissione_tua: 0}, k || {}), ln === undefined ? true : ln,
+  oc === undefined ? {saldo: 300000} : oc).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const r = {zero: t(), sconto: t({commissione_tua: 0.5}), ritiro: t({solo_ritiro: true}),
+  ignota: t({commissione_normale: null}), soloOc: t({}, false), senzaOc: t({}, true, null)};
+cambioVivo = false; r.senzaCambio = t();
+r.art = [1.5, 3, 0.5, 8, 11, 1, 2.25].map(sdPctArt);
+console.log(JSON.stringify(r));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("il riquadro in alto del salvadanaio", "node non c'e'")
+    else:
+        prova("il riquadro in alto: i sats liberi delle due tasche, gli euro col cambio "
+              "vero, l'1,5% barrato e lo zero, e la frase approvata (7 dic 2026 sera)",
+              "Pronti per chi paga in euro 420000 sats circa 420 € 1,5% → 0% commissione "
+              "Nel P2P pagheresti l'1,5%: da qui vendi senza commissione e il premio sul "
+              "cambio lo decidi tu.", out.get("zero"))
+        prova("...a leva spenta il numero vero di chi vende; a chi puo' solo ritirare o "
+              "senza commissione nota niente sconto; senza cambio niente euro",
+              [True, "Pronti per chi paga in euro 420000 sats circa 420 €",
+               "Pronti per chi paga in euro 420000 sats circa 420 €",
+               "Pronti per chi paga in euro 300000 sats", "Pronti per chi paga in euro 120000 sats",
+               True],
+              ["1,5% → 0,5% commissione Nel P2P pagheresti l'1,5%: da qui paghi solo lo 0,5%"
+               in out.get("sconto", ""), out.get("ritiro"), out.get("ignota"),
+               out.get("soloOc", "").split(" circa")[0], out.get("senzaOc", "").split(" circa")[0],
+               "circa" not in out.get("senzaCambio", "x circa")])
+        prova("...e il percento ha l'articolo giusto", ["l'1,5%", "il 3%", "lo 0,5%", "l'8%",
+              "l'11%", "l'1%", "il 2,25%"], out.get("art"))
+    # LA PORTA IN CIMA AL PROFILO (7 dic 2026 sera, Andrea: «questo tasto
+    # devono schiacciarlo tutti»): c'e' dove c'e' il cassetto, e lo apre
+    js = ("const fmt = n => String(n);\n" + _fn_js(mini, "function sdPortaRiga(s){") + r"""
+const b = {attivo: true, ln: true, saldo: 0, bloccati: 0, acceso: false, commissione_tua: 0, oc: {saldo: 0, bloccati: 0}};
+const r = (k) => sdPortaRiga(Object.assign({}, b, k || {}));
+console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, saldo: 5, oc: {saldo: 7, bloccati: 0}}),
+  r({acceso: true}), r({solo_ritiro: true, saldo: 3, bloccati: 2}), r({solo_ritiro: true})]));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("la porta del salvadanaio", "node non c'e'")
+    else:
+        prova("la porta in cima al Profilo: chi non ha cominciato, a leva spenta, chi "
+              "vende gia', chi e' acceso vuoto, chi deve solo ritirare",
+              ["<b>0% commissione</b>, il guadagno lo decidi tu",
+               "il guadagno lo decidi tu",
+               "In vendita: 12 sats",
+               "<b>0% commissione</b>, il guadagno lo decidi tu",
+               "Hai 5 sats da ritirare", ""], out)
+    prova("...sta in cima al Profilo, nasce nascosta, la accende il cassetto e apre "
+          "il cassetto", True,
+          '<button type="button" id="sdPorta" class="sd-porta" style="display:none" '
+          "onclick=\"haptic();apriCassettoProfilo('accSalvadanaio')\"></button>" in mini
+          and mini.index('id="profiloTestata"') < mini.index('id="sdPorta"') < mini.index('id="grpChecklist"')
+          and "  renderPortaSalvadanaio(si);\n" in _fn_js(mini, "function renderSalvadanaio(){"))
     off = _fn_js(mini, "function viaEuroOfferta(sats){")
     prova("le offerte dei salvadanai entrano nella STESSA scelta del libro, e "
           "bastano anche a libro muto", True,
@@ -232319,7 +232385,8 @@ def prove_salvadanaio():
           and "    salvadanaio: o.salvadanaio || null,\n" in _fn_js(mini, "function mapOrder(o){"))
     pezzi = "\n".join(_fn_js(mini, f) for f in (
         "function viaEuroPriorita(o){", "function euroBloccoAutoP2P(o){",
-        "function viaEuroSdId(id){", "function viaEuroSdOrdine(id){", "function viaEuroOrdiniSd(offerte, sats){",
+        "function viaEuroSdId(id){", "function viaEuroSdOrdine(id){", "function sdRigheFasce(riga, x){",
+        "function viaEuroOrdiniSd(offerte, sats){",
         "function viaEuroSdRigaDi(o){", "function viaEuroSdRiga(id){",
         "function viaEuroScambioDellOrdine(id){", "function viaEuroPagatoOrdine(id){",
         "function viaEuroCadutoDellOrdine(id){", "function viaEuroPasso(o){",
@@ -232548,7 +232615,8 @@ console.log(JSON.stringify(r));
                   "function campoInViaP2P(c, via){", "function giudiceTwintP2P(tel){",
                   "function datiEuroRaccogli(fr, valori){",
                   "function sdRecapitiDalProfilo(metodi, salvati){",
-                  "function viaEuroSdId(id){", "function viaEuroOrdiniSd(offerte, sats){"))
+                  "function viaEuroSdId(id){", "function sdRigheFasce(riga, x){",
+                  "function viaEuroOrdiniSd(offerte, sats){"))
               + r"""
 const r = {};
 const fr = m => formaRecapito(m);
@@ -232616,14 +232684,273 @@ console.log(JSON.stringify(r));
     rsd = _fn_js(mini, "function renderSalvadanaio(){")
     prova("Alan, 🐷: con la leva il cassetto non chiede premio e metodi, e il "
           "Salva manda i dati del Profilo", True,
-          # (7 dic 2026, salvadanaio-onchain) anche col solo on-chain, che
-          # e' sempre la versione di Alan
-          "if (s.dall_ordine || !lnSi) {" in rsd
-          and rsd.index("if (s.dall_ordine || !lnSi) {") < rsd.index("const premi = ")
-          and "if (sdStato && (sdStato.dall_ordine || sdStato.ln === false)) {"
+          # (7 dic 2026 sera, salvadanaio-cassetto) SOLO con la sua leva: il
+          # solo on-chain non e' piu' la versione di Alan, ha premio e
+          # metodi dal cassetto come il Lightning
+          "if (s.dall_ordine) {" in rsd
+          and rsd.index("if (s.dall_ordine) {") < rsd.index("const premi = ")
+          and "if (sdStato && sdStato.dall_ordine) {"
               in _fn_js(mini, "async function sdSalva(btn){")
           and "sdRecapitiDalProfilo((sdStato.metodi_ammessi || []), recapitiMiei())"
               in _fn_js(mini, "async function sdSalva(btn){"))
+    prova("cassetto senza Lightning (il solo on-chain): premio, metodi e Salva ci "
+          "sono, le parti Lightning no", True,
+          "const tasche = sdEroeHTML(s, lnSi, oc) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);" in rsd
+          and "box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class=\"sd-regole\">' "
+              "+ premi + metodi + interr + '</div>');" in rsd
+          and "sdStato.ln === false" not in _fn_js(mini, "async function sdSalva(btn){"))
+
+    # --- 14) CHI VENDE NON PAGA COMMISSIONE (7 dic 2026 sera, card di
+    # Andrea «Solo a chi vende», e «Barattolo dovrebbe continuare a
+    # guadagnare l'1,5%»): con SALVADANAIO_VENDE_GRATIS Barattolo tiene la
+    # sola meta' di chi paga in euro, e lo sconto non conta piu' ---------
+    loop = asyncio.new_event_loop()
+    gira = loop.run_until_complete
+    b = banco()
+    amb = b.amb
+    amb["SALVADANAIO_VENDE_GRATIS"] = True
+    C, Q = amb["salvadanaio_commissione"], amb["salvadanaio_quota"]
+    prova("commissione zero a chi vende: Barattolo tiene la meta' di chi paga "
+          "(con la commissione P2P di oggi, 3%, l'1,5%), in su",
+          [0.015, 1500, 1000, 1, 0],
+          [Q(0.03), C(100_000, 0.03), C(100_000, 0.02), C(1, 0.02), C(0, 0.02)])
+    amb["SALVADANAIO_SCONTO_PERCENTO"] = 5
+    prova("...e lo sconto non conta piu'", 1500, C(100_000, 0.03))
+    amb["SALVADANAIO_SCONTO_PERCENTO"] = 0.1
+    prova("...il deposito piu' grande che un saldo copre segue la commissione nuova",
+          [100_000, 99_999], [amb["salvadanaio_sats_max"](101_500, 0.03),
+                              amb["salvadanaio_sats_max"](101_499, 0.03)])
+    # chi vende non ci rimette: i sats che escono dal salvadanaio (deposito
+    # + commissione) non superano quelli che chi paga compra coi suoi euro
+    # (`salvadanaio_euro`: il deposito diviso per 1 - meta' commissione, + 1)
+    peggio = [(s, f) for f in (0.01, 0.02, 0.03, 0.04)
+              for s in list(range(1, 3000, 7)) + [10_000, 99_999, 100_000, 1_000_000, 2_999_999]
+              if s + C(s, f) > _math.ceil(s / (1 - f / 2)) + 1]
+    prova("...e chi vende non ci rimette mai: i sats che escono dal salvadanaio sono "
+          "al piu' quelli che chi paga compra con gli euro che gli manda", [], peggio[:3])
+    b.versa(200_000)
+    b.imposta()
+    imp = b.ordine(1, 100_000)
+    prova("...l'acquisto blocca il deposito e la sola meta' di chi paga (qui 1%)",
+          [True, 101_000, 99_000], [isinstance(imp, int), b.bloccati(), b.saldo()])
+    st = b.come(VEND, amb["salvadanaio_stato"], "", "")
+    amb["SALVADANAIO_VENDE_GRATIS"] = False
+    st2 = b.come(VEND, amb["salvadanaio_stato"], "", "")
+    prova("...e il cassetto lo sa: la sua frase dipende da li'", [True, False],
+          [st.get("vende_gratis"), st2.get("vende_gratis")])
+    prova("a leva spenta torna la commissione di prima, meno lo sconto", 2900,
+          C(100_000, 0.03))
+    # le controprove: il codice rotto deve far diventare rosso
+    for rotto, perche in (
+            (blocco.replace("return max(0.0, f / 2)", "return max(0.0, f)", 1),
+             "chi vende paga anche la meta' di chi paga"),
+            (blocco.replace("    if SALVADANAIO_VENDE_GRATIS:\n", "    if False:\n", 1),
+             "la leva non conta")):
+        if rotto == blocco:
+            prova(f"controprova ({perche}): il pezzo da rompere c'e'", True, False)
+            continue
+        x = banco(rotto)
+        x.amb["SALVADANAIO_VENDE_GRATIS"] = True
+        prova(f"controprova ({perche}): la commissione non e' piu' l'1,5%", True,
+              x.amb["salvadanaio_commissione"](100_000, 0.03) != 1500)
+    loop.close()
+
+    # --- 15) LA RIGA 💡 NEL P2P (7 dic 2026 sera, Andrea: «si suggerira' di
+    # aggiungere liquidita' [...] per azzerare le commissioni, lato suo») --
+    cons = _fn_js(mini, "function consiglioSalvadanaioP2P(compro, tabMetodo, moneta){")
+    js = ("""
+let sdStato = null, mySalvadanaio = true, dismessi = {};
+const hintAttivi = () => true, hintDismesso = id => !!dismessi[id];
+const hintHTML = (id, testo, cta, js, dopo) => [id, testo, cta, js, dopo].join('|');
+""" + cons + """
+const base = {attivo: true, solo_ritiro: false, vende_gratis: true, acceso: false, saldo: 0,
+              ln: true, oc: {saldo: 0}};
+const con = (k, a) => { sdStato = Object.assign({}, base, k || {}); return consiglioSalvadanaioP2P(...(a || [false, false, false])); };
+const r = {};
+r.si = con();
+r.casi = [con({}, [true, false, false]), con({}, [false, true, false]), con({}, [false, false, true]),
+          con({solo_ritiro: true}), con({vende_gratis: false}), con({attivo: false}),
+          con({acceso: true, saldo: 5}), con({acceso: true, oc: {saldo: 5}})].map(x => x === '');
+r.vende = [con({acceso: true}), con({acceso: false, saldo: 5}), con({acceso: true, ln: false, saldo: 5})].map(x => x !== '');
+mySalvadanaio = false; r.senza = con() === ''; mySalvadanaio = true;
+dismessi.salvadanaio_p2p = 1; r.nonOra = con() === '';
+console.log(JSON.stringify(r));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("la riga 💡 del salvadanaio nel P2P", "node non c'e'")
+    else:
+        prova("la riga 💡: la frase approvata, «Apri il salvadanaio» e «Non ora»",
+              "salvadanaio_p2p|Vendi più in fretta: versa i sats nel salvadanaio di vendita. "
+              "Chi paga in euro con $₿aratto li prende subito, e tu non paghi commissioni."
+              "|Apri il salvadanaio|apriSalvadanaioDaP2P()|Non ora", out.get("si"))
+        prova("...mai in «Compra BTC», col PayCode, nelle monete, a chi puo' solo "
+              "ritirare, a commissione zero spenta, a salvadanaio spento, a chi vende "
+              "gia' dal salvadanaio (acceso con sats dentro, Lightning o on-chain)",
+              [True] * 8, out.get("casi"))
+        prova("...si' a chi l'ha acceso vuoto, o pieno ma spento (o col solo "
+              "on-chain, dove i sats Lightning non contano)", [True, True, True], out.get("vende"))
+        prova("...mai a chi non puo' versare, ne' dopo «Non ora»", [True, True],
+              [out.get("senza"), out.get("nonOra")])
+    rnp = _fn_js(mini, "function renderNuovoOrdineP2P(){")
+    prova("...sta in cima al foglio «Pubblica» e al primo passo, e «Apri il "
+          "salvadanaio» chiude il foglio e apre il cassetto 🐷", True,
+          "    consiglio + valuta + metodi + zona + importo" in rnp
+          and "foglioAPassiP2P(box, [consiglio + valuta + metodi + zona," in rnp
+          and "consiglioSalvadanaioP2P(compro, tabMetodo, usdtRete) : '';" in rnp
+          and "chiudiFoglioP2P('p2pNuovoSheet');\n  apriCassettoProfilo('accSalvadanaio');"
+              in _fn_js(mini, "function apriSalvadanaioDaP2P(){")
+          and '"salvadanaio_p2p")' in _SORGENTE)
+
+
+    # --- 16) IL PREMIO A FASCE (7 dic 2026 sera, Andrea: «se uno compra un
+    # oggetto che costa 10 € [...] il 10% di premio. Se invece uno scambia
+    # 1.000 € potrebbe impostare anche il 5»): la regola del P2P a fasce,
+    # una soglia e un secondo premio che conviene di piu' a chi compra ---
+    loop = asyncio.new_event_loop()
+    gira = loop.run_until_complete
+    b = banco()
+    amb = b.amb
+    V = amb["salvadanaio_fascia_valida"]
+
+    def no(d, premio=10):
+        try:
+            V(d, premio)
+            return None
+        except ValueError as e:
+            return str(e)
+    prova("la fascia: niente soglia = niente fascia; «Sopra 150 € il premio e' 5 %» "
+          "si tiene in centesimi",
+          [(0, 0.0), (0, 0.0), (15000, 5.0)],
+          [V({}, 10), V({"premio_soglia": 0, "premio_sopra": 3}, 10),
+           V({"premio_soglia": 150, "premio_sopra": 5}, 10)])
+    prova("...e dice no a: secondo premio non piu' basso, cifra non intera, cifra "
+          "storta, cifra enorme, secondo premio fuori misura",
+          ["Sopra quella cifra il premio deve convenire di più a chi prende",
+           "Sopra quella cifra il premio deve convenire di più a chi prende",
+           "La cifra non è valida", "La cifra non è valida", "La cifra non è valida",
+           "Il premio va da -5% a 10%"],
+          [no({"premio_soglia": 150, "premio_sopra": 10}),
+           no({"premio_soglia": 150, "premio_sopra": 9}, 8),
+           no({"premio_soglia": 150.5, "premio_sopra": 5}),
+           no({"premio_soglia": "tanti", "premio_sopra": 5}),
+           no({"premio_soglia": 100_001, "premio_sopra": 5}),
+           no({"premio_soglia": 150, "premio_sopra": -6})])
+    D = amb["salvadanaio_premio_di"]
+    conto = {"premio": 10, "premio_soglia_cent": 15000, "premio_sopra": 5}
+    # 1 € = 1000 sats (CAMBIO): al 10% 100.000 sats fanno ~114 €, 140.000 ~159 €
+    prova("il premio di un acquisto: sotto la soglia quello di base, sopra il "
+          "secondo; senza fascia sempre quello di base",
+          [10, 5, 10],
+          [D(conto, 100_000, FEE, CAMBIO), D(conto, 140_000, FEE, CAMBIO),
+           D({"premio": 10}, 140_000, FEE, CAMBIO)])
+    E = amb["salvadanaio_euro"]
+    prova("...e chi passa la soglia non paga mai di piu' di chi le sta sotto "
+          "(nessun salto all'insu')", [],
+          [n for n in range(120_000, 140_000, 250)
+           if E(n + 250, FEE, D(conto, n + 250, FEE, CAMBIO), CAMBIO)
+           > E(n, FEE, 10, CAMBIO) * 1.0 + 2
+           and D(conto, n, FEE, CAMBIO) == 10 and D(conto, n + 250, FEE, CAMBIO) == 5][:3])
+    b.versa(290_000)
+    r = b.come(VEND, amb["salvadanaio_imposta"], {
+        "premio": 10, "premio_soglia": 150, "premio_sopra": 5, "metodi": ["SEPA Instant"],
+        "acceso": True, "recapiti": {"SEPA Instant": "Luca Bianchi\nIT60X0542811101000000123456"}},
+        "", "")
+    st = b.come(VEND, amb["salvadanaio_stato"], "", "")
+    off = b.come(COMP, amb["salvadanaio_offerte_rotta"], "", "")["offerte"]
+    prova("il Salva la tiene, il cassetto la rilegge, e l'offerta la porta al "
+          "telefono", [[150.0, 5.0], [150.0, 5.0], [10.0, 150.0, 5.0]],
+          [[r.get("premio_soglia"), r.get("premio_sopra")],
+           [st.get("premio_soglia"), st.get("premio_sopra")],
+           [off[0].get("premio"), off[0].get("premio_soglia"), off[0].get("premio_sopra")]])
+    prova("...un secondo premio non piu' basso non si salva", 400,
+          b.come(VEND, amb["salvadanaio_imposta"], {
+              "premio": 5, "premio_soglia": 150, "premio_sopra": 7, "metodi": [],
+              "acceso": False, "recapiti": {}}, "", "")[0])
+    piccolo, grande = E(100_000, FEE, 10, CAMBIO), E(140_000, FEE, 5, CAMBIO)
+    prova("l'acquisto: sotto la soglia al premio di base, sopra al secondo; al "
+          "secondo premio sotto la soglia no (il prezzo e' cambiato)",
+          [True, True, 409],
+          [isinstance(b.ordine(1, 100_000, euro=piccolo), int),
+           isinstance(b.ordine(2, 140_000, euro=grande), int),
+           b.ordine(3, 20_000, euro=E(20_000, FEE, 5, CAMBIO))[0]])
+    G = amb["salvadanaio_euro_giusti"]
+    # a cavallo della soglia: il telefono ha visto la cifra di base appena
+    # sopra 150 €, il server appena sotto (il cambio si e' mosso di un filo)
+    # (la soglia portata al 5%: `salvadanaio_soglia_sopra`, 142 €)
+    bordo = next(n for n in range(100_000, 200_000, 50) if D(conto, n, FEE, CAMBIO) == 5) - 100
+    prova("...a cavallo della soglia il secondo premio si accetta anche col cambio "
+          "del server un filo diverso (a favore di chi compra)", [10, True],
+          [D(conto, bordo, FEE, CAMBIO), G(conto, bordo, E(bordo, FEE, 5, CAMBIO), FEE, CAMBIO)])
+    for rotto, perche in (
+            (blocco.replace("        return sopra\n    return base\n",
+                            "        return base\n    return base\n", 1),
+             "il secondo premio non vale mai"),
+            (blocco.replace("    if sopra >= float(premio):\n", "    if False:\n", 1),
+             "un secondo premio piu' alto passa")):
+        if rotto == blocco:
+            prova(f"controprova ({perche}): il pezzo da rompere c'e'", True, False)
+            continue
+        x = banco(rotto).amb
+
+        def passa_piu_alto(f=x["salvadanaio_fascia_valida"]):
+            try:
+                f({"premio_soglia": 150, "premio_sopra": 9}, 8)
+                return True
+            except ValueError:
+                return False
+        prova(f"controprova ({perche}): la prova diventa rossa", True,
+              x["salvadanaio_premio_di"](conto, 140_000, FEE, CAMBIO) != 5
+              or passa_piu_alto())
+    loop.close()
+    # la cassa: l'offerta diventa due righe, e il telefono sceglie lo STESSO
+    # premio del server per ogni cifra
+    testa = ("".join(_riga_js(mini, x) for x in (
+        "const VIA_EURO_MARGINE = ", "const VIA_EURO_MINUTI_SERIE = ",
+        "const VIA_EURO_SOGLIA_PCT = ", "const VIA_EURO_SOGLIA_MIN = ",
+        "const VIA_EURO_METODI = ", "const VIA_EURO_METODI_CHF = "))
+        + "let p2pFacce = {};\nlet myBloccoAutoMax = 100;\n")
+    pz = "\n".join(_fn_js(mini, f) for f in (
+        "function viaEuroPriorita(o){", "function euroBloccoAutoP2P(o){",
+        "function viaEuroSdId(id){", "function sdRigheFasce(riga, x){",
+        "function viaEuroOrdiniSd(offerte, sats){", "function sdFasciaCorpo(b){",
+        "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){"))
+    cifre = list(range(20_000, 300_000, 1_700))
+    js = testa + pz + """
+const off = [{id: 'sd1', fiat: 'EUR', metodi: ['SEPA Instant'], premio: 10, premio_soglia: 150,
+              premio_sopra: 5, sats_max: 1e9}];
+const r = {};
+r.righe = viaEuroOrdiniSd(off, 1000).map(o => [o.id, o.euro, o.euroMax, o.premium]);
+r.senza = viaEuroOrdiniSd([{id: 'sd1', fiat: 'EUR', metodi: ['SEPA Instant'], premio: 10, sats_max: 1e9}], 1000).length;
+r.scelte = """ + json.dumps(cifre) + """.map(n => {
+  const s = viaEuroScelta(viaEuroOrdiniSd(off, n), n, 0.001, """ + str(FEE) + """, {}, [], 'EUR',
+    VIA_EURO_METODI, null, null, viaEuroPriorita);
+  return s ? [s.premium, s.euro, viaEuroSdId(s.id)] : null;
+});
+r.corpo = [sdFasciaCorpo({fasce: false, soglia: '150', sopra: '5'}),
+           sdFasciaCorpo({fasce: true, soglia: '', sopra: ''}),
+           sdFasciaCorpo({fasce: true, soglia: '1.500', sopra: '4,5'}),
+           sdFasciaCorpo({fasce: true, soglia: '150', sopra: ''})];
+console.log(JSON.stringify(r));
+"""
+    out = _node_banco(js)
+    if out is None:
+        salta("il premio a fasce nella cassa", "node non c'e'")
+    else:
+        prova("la cassa spezza l'offerta in due righe: fino a 150 € al 10%, sopra "
+              "al 5% da dove al 10% si passerebbe la soglia; senza fascia una riga",
+              [[["sd1", 1, 151, 10], ["sd1s", 142, 1e9, 5]], 1],
+              [out.get("righe"), out.get("senza")])
+        attesi = [[D(conto, n, FEE, CAMBIO), E(n, FEE, D(conto, n, FEE, CAMBIO), CAMBIO), 1]
+                  for n in cifre]
+        diversi = [(n, a, b2) for n, a, b2 in zip(cifre, attesi, out.get("scelte") or [])
+                   if a != b2]
+        prova("...e per ogni cifra il telefono sceglie lo STESSO premio e la STESSA "
+              "cifra in euro del server", [], diversi[:3])
+        prova("...il Salva manda la fascia come la vuole il server (chiusa o vuota = "
+              "nessuna; la cifra coi punti, il premio con la virgola; a meta' no)",
+              [{"premio_soglia": 0, "premio_sopra": 0}, {"premio_soglia": 0, "premio_sopra": 0},
+               {"premio_soglia": 1500, "premio_sopra": 4.5}, None], out.get("corpo"))
 
 
 def prove_salvadanaio_onchain():
@@ -232635,8 +232962,10 @@ def prove_salvadanaio_onchain():
     trasmessa (sighash segwit e chiave dell'indirizzo speso): la chiave
     nasce una volta sola e dal gesto di un moderatore; gli indirizzi sono
     quelli che Sparrow rifa' con le dodici parole; un versamento conta
-    solo con una conferma e una volta sola; il tetto; l'offerta solo con
-    l'ordine «Vendi BTC» on-chain nel libro; l'acquisto blocca deposito,
+    solo con una conferma e una volta sola; il tetto; l'offerta dal
+    cassetto (premio e metodi del conto, 7 dic 2026 sera) e, nella
+    versione di Alan, solo con l'ordine «Vendi BTC» on-chain nel libro;
+    l'acquisto blocca deposito,
     commissione e riserva di rete; dopo «Ho ricevuto gli euro» UNA
     transazione manda la cifra esatta all'indirizzo del deposito, mai
     due; un indirizzo gia' pagato da altri va ai moderatori; la rete muta
@@ -232815,6 +233144,11 @@ def prove_salvadanaio_onchain():
             "SALVADANAIO_TETTO_EURO": 300, "SALVADANAIO_ALLARME_USCITE_EURO": 500,
             "SALVADANAIO_ALLARME_USCITE_SATS": 500_000,
             "SALVADANAIO_SCONTO_PERCENTO": 0.5, "SALVADANAIO_RITIRI_AL_GIORNO": 5,
+            # chi vende non paga commissione (7 dic 2026 sera): accesa, come
+            # di serie; le prove leggono la commissione da `salvadanaio_commissione`
+            "SALVADANAIO_VENDE_GRATIS": True,
+            # la versione di Alan ACCESA nel banco: le sezioni 3-11 sono
+            # nate con lei; la 3b prova il cassetto (la versione di serie)
             "SALVADANAIO_DALL_ORDINE": True, "SALVADANAIO_TETTO_SATS": 300_000,
             "SALVADANAIO_ACQUISTI_VIVI_MAX": 0,
             "DB": os.path.join(cartella, "dati", "satmarket.db"),
@@ -232896,12 +233230,12 @@ def prove_salvadanaio_onchain():
             con.commit()
         b.libro = libro
 
-        def conto(tg=VEND, recapiti=None, acceso=1):
+        def conto(tg=VEND, recapiti=None, acceso=1, premio=0.0):
             rec = recapiti if recapiti is not None else {
                 "SEPA Instant": "Luca Bianchi\nIT60X0542811101000000123456"}
-            con.execute("INSERT OR REPLACE INTO salvadanaio_conti(tg_id, metodi, recapiti, "
-                        "acceso, creato, aggiornato) VALUES(?,?,?,?,?,?)",
-                        (tg, json.dumps(list(rec)), json.dumps(rec), acceso,
+            con.execute("INSERT OR REPLACE INTO salvadanaio_conti(tg_id, premio, metodi, "
+                        "recapiti, acceso, creato, aggiornato) VALUES(?,?,?,?,?,?,?)",
+                        (tg, premio, json.dumps(list(rec)), json.dumps(rec), acceso,
                          b.ora[0], b.ora[0]))
             con.commit()
             return con.execute("SELECT id FROM salvadanaio_conti WHERE tg_id=?",
@@ -233064,6 +233398,71 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
                                              "recapito": ""}],
                                            "EUR", ["SEPA Instant"])["metodi"])
     prova("mai la propria offerta", [], amb["salvadanaio_oc_offerte"](b.con, VEND, FEE, 2.0))
+
+    # --- 3b) DAL CASSETTO (7 dic 2026 sera, Andrea: «chi fornisce liquidita'
+    # nel wallet custodial non pubblichera' gli ordini nel peer to peer»):
+    # la versione di serie. Premio e metodi del conto, nessun ordine nel
+    # libro, qualunque cifra fino al saldo. Un banco suo: il giro di sopra
+    # resta nella versione di Alan
+    def dal_cassetto(sorgente=blocco):
+        x = banco(sorgente)
+        x.amb["SALVADANAIO_DALL_ORDINE"] = False
+        x.chiave()
+        x.pieno(220_000)
+        cx = x.conto(premio=2.0, recapiti={
+            "SEPA Instant": "Luca Bianchi\nIT60X0542811101000000123456",
+            "TWINT": "+41 79 000 00 00", "Satispay": ""})
+        return x, cx
+    b3, c3 = dal_cassetto()
+    a3 = b3.amb
+    off3 = a3["salvadanaio_oc_offerte"](b3.con, COMP, FEE, 2.0)
+    rete3 = a3["salvadanaio_oc_rete_riserva"](2.0)
+    prova("dal cassetto, SENZA ordine nel libro: un'offerta in euro e una in franchi, "
+          "il premio del conto, solo i metodi coi dati (Satispay no), qualunque cifra",
+          [[f"so{c3}", f"so{c3}f"], [2.0, 2.0], [["SEPA Instant"], ["TWINT"]],
+           [False, False], a3["salvadanaio_sats_max"](220_000 - rete3, FEE)],
+          [[o["id"] for o in off3], [o["premio"] for o in off3], [o["metodi"] for o in off3],
+           ["euro_max" in o for o in off3], off3[0]["sats_max"] if off3 else None])
+    b3.libro(premio=0.5, metodi="Satispay,Revolut", recapito="333 1234567")
+    off3b = a3["salvadanaio_oc_offerte"](b3.con, COMP, FEE, 2.0)
+    prova("...e un ordine «Vendi BTC» on-chain nel libro non c'entra: premio e metodi "
+          "restano quelli del cassetto", [[2.0, ["SEPA Instant"]], 0],
+          [[off3b[0]["premio"], off3b[0]["metodi"]] if off3b else None,
+           b3.come(VEND, a3["salvadanaio_stato"], "", "")["oc"]["ordini"]])
+    b3.ordine_oc(17, 100_000)
+    prova("dal cassetto: un metodo senza i suoi dati e' un no",
+          (409, "Questa offerta non c'è più: riprova"),
+          b3.compra(17, c3, metodo="Satispay", premio=2.0))
+    prova("...e gli euro al premio sbagliato (meta' prezzo) pure",
+          (409, "Il prezzo è cambiato: riprova"), b3.compra(17, c3, euro=50, premio=2.0))
+    r3 = b3.compra(17, c3, premio=2.0)
+    comm3 = a3["salvadanaio_commissione"](100_000, FEE)
+    prova("dal cassetto: l'acquisto col premio del conto blocca il deposito, la sola "
+          "meta' di chi paga (1% qui) e la riserva di rete",
+          [True, 1000, 100_000 + 1000 + rete3],
+          [r3.get("ok"), comm3, b3.bloccati()])
+    prova("...e chi compra vede i dati del cassetto", "Luca Bianchi\nIT60X0542811101000000123456",
+          (b3.come(COMP, a3["salvadanaio_oc_acquisti"], "", "")["acquisti"] or [{}])[0].get("recapito"))
+    # le controprove: il codice rotto deve far diventare rosso
+    rotto = blocco.replace(
+        "        if metodo not in c[\"pronti\"] or isinstance(euro, bool) or not isinstance(euro, int):",
+        "        if isinstance(euro, bool) or not isinstance(euro, int):", 1)
+    if rotto == blocco:
+        prova("controprova del metodo senza dati: il pezzo da rompere c'e'", True, False)
+    else:
+        x, cx = dal_cassetto(rotto)
+        x.ordine_oc(17, 100_000)
+        prova("controprova: senza la guardia dei metodi pronti si compra con un metodo "
+              "senza dati", True, bool(x.compra(17, cx, metodo="Satispay", premio=2.0).get("ok")))
+    rotto = blocco.replace(
+        "        vivi = salvadanaio_oc_ordini_vivi(con, c[\"tg_id\"]) if SALVADANAIO_DALL_ORDINE else None",
+        "        vivi = salvadanaio_oc_ordini_vivi(con, c[\"tg_id\"])", 1)
+    if rotto == blocco:
+        prova("controprova delle offerte dal cassetto: il pezzo da rompere c'e'", True, False)
+    else:
+        x, cx = dal_cassetto(rotto)
+        prova("controprova: se l'offerta chiede l'ordine nel libro, dal cassetto non "
+              "si vende piu'", [], x.amb["salvadanaio_oc_offerte"](x.con, COMP, FEE, 2.0))
 
     # --- 4) L'ACQUISTO E IL PASSAGGIO AL DEPOSITO ----------------------
     dove = b.ordine_oc(7, 100_000)
@@ -233336,7 +233735,7 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
 
     # --- 13) LA PAGINA: i giudici puri --------------------------------------
     pezzi = "".join(pezzo_js(mini, f, "\n}\n") + "\n}\n" for f in (
-        "function viaEuroSoId(", "function viaEuroSoImp(", "function viaEuroOrdiniSo(",
+        "function viaEuroSoId(", "function viaEuroSoImp(", "function sdRigheFasce(", "function viaEuroOrdiniSo(",
         "function viaEuroSoMeglio(", "function viaEuroSoRigaDi("))
     js = ("const VIA_EURO_SOGLIA_PCT = 3, VIA_EURO_SOGLIA_MIN = 1;\n" + pezzi + """
 const fuori = {
@@ -233345,7 +233744,9 @@ const fuori = {
   ordini: viaEuroOrdiniSo([{id: 'so4', sats_max: 100000, euro_min: 10, euro_max: 500,
       metodi: ['SEPA Instant'], premio: 1, fiat: 'EUR'},
     {id: 'so5', sats_max: 9000, euro_min: 10, euro_max: 500},
-    {id: 'sd6', sats_max: 900000, euro_min: 10, euro_max: 500}], 50000).map(o => [o.id, o.euro, o.euroMax, o.salvadanaio]),
+    {id: 'sd6', sats_max: 900000, euro_min: 10, euro_max: 500},
+    {id: 'so7', sats_max: 100000, metodi: ['Satispay'], premio: 2, fiat: 'EUR'},
+    {id: 'so8', sats_max: 100000, euro_min: 20, euro_max: 20}], 50000).map(o => [o.id, o.euro, o.euroMax, o.salvadanaio]),
   meglio: [viaEuroSoMeglio({euro: 103}, {euro: 100}).euro, viaEuroSoMeglio({euro: 104}, {euro: 100}).euro,
            viaEuroSoMeglio(null, {euro: 100}).euro, viaEuroSoMeglio({euro: 9}, null).euro],
   righe: ['attesa', 'inviato', 'disputa', 'confermato', 'pagato', 'liberato'].map(s =>
@@ -233361,8 +233762,10 @@ console.log(JSON.stringify(fuori));
         return
     prova("pagina: gli id delle offerte e delle righe finte",
           [[12, 12, 0, 0], [7, 0]], [out.get("id"), out.get("imp")])
-    prova("pagina: le offerte vestite da ordini, solo quelle che il saldo copre",
-          [["so4", 10, 500, True]], out.get("ordini"))
+    prova("pagina: le offerte vestite da ordini, solo quelle che il saldo copre; "
+          "dal cassetto (senza cifra) qualunque cifra, a cifra fissa una sola",
+          [["so4", 10, 500, True], ["so7", 1, 1e9, True], ["so8", 20, 0, True]],
+          out.get("ordini"))
     prova("pagina: il salvadanaio vince entro la soglia (3%, minimo 1 €), non oltre",
           [103, 100, 100, 9], out.get("meglio"))
     prova("pagina: gli stati dell'acquisto come quelli di uno scambio",
@@ -233520,6 +233923,7 @@ def prove_non_hai_sats_onchain():
             # il salvadanaio on-chain (7 dic 2026): vuoto qui, le sue
             # prove stanno in `prove_salvadanaio_onchain`
             + _fn_js(mini, "function viaEuroSoId(id){")
+            + _fn_js(mini, "function sdRigheFasce(riga, x){")
             + _fn_js(mini, "function viaEuroOrdiniSo(offerte, sats){")
             + _fn_js(mini, "function viaEuroSoMeglio(so, p2p){")
             + r"""
@@ -241404,7 +241808,8 @@ console.log(JSON.stringify({p1, p2, p3, p4, r5a, r5b, r5c, a1, a2, a3, a4, a5, a
         return True
     rnd = _fn_js(mini, "function renderNuovoOrdineP2P(){")
     import re as _re
-    i = rnd.index("    valuta + metodi + zona + importo")
+    # (7 dic 2026 sera) la riga 💡 del salvadanaio sta in cima, prima della valuta
+    i = rnd.index("    consiglio + valuta + metodi + zona + importo")
     scatole = rnd[i:rnd.index("riquadroLimitiP2P() +", i)]
     j = rnd.index("foglioAPassiP2P(box, [")
     gruppi = rnd[j + len("foglioAPassiP2P(box, ["):rnd.index("],", j)]

@@ -1666,8 +1666,12 @@ SALVADANAIO_ONCHAIN_TETTO_SATS = 1_000_000
 # cifra (ritiri e acquisti insieme); 0 = allarme spento
 SALVADANAIO_ALLARME_USCITE_EURO = 500
 # lo sconto sulla commissione P2P per chi vende dal salvadanaio, in punti
-# percentuali
+# percentuali (conta solo con SALVADANAIO_VENDE_GRATIS spenta)
 SALVADANAIO_SCONTO_PERCENTO = 0.5
+# chi vende dal salvadanaio non paga commissione (7 dic 2026 sera, Andrea:
+# «Solo a chi vende»): Barattolo tiene la sola meta' di chi paga in euro,
+# come nello scambio P2P. False = le due meta' meno lo sconto qui sopra
+SALVADANAIO_VENDE_GRATIS = True
 # quanti ritiri al giorno puo' fare una persona (le commissioni di rete
 # dei ritiri le paga il portafoglio); 0 = nessun limite
 SALVADANAIO_RITIRI_AL_GIORNO = 5

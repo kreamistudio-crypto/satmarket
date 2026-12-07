@@ -12505,6 +12505,111 @@
   /* (Andrea, 21:54) il logo piu' grosso, «Paga in euro» a destra vicino alla freccina */
   .acc-h .sb-pill .logo-sb{font-size:27px}
   .acc-h .sb-dopo{margin-left:auto;color:#fff}
+  /* IL SALVADANAIO DI VENDITA, SCENOGRAFICO (7 dic 2026 sera, Andrea:
+     «falla molto più bella, più scenografica»; bozza A con le regole
+     come la B, foto approvata): lo stesso vestito nero del cassetto
+     $₿aratto, il riquadro grande coi sats pronti e lo sconto detto in
+     chiaro, le due tasche ⚡ Lightning e ₿ On-chain con le monete del P2P,
+     e le regole in un foglio bianco a passi numerati */
+  #accSalvadanaio{background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
+    box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 14px rgba(247,147,26,.28)}
+  #accSalvadanaio>.acc-h{color:#fff}
+  #accSalvadanaio>.acc-h .fr{color:rgba(255,255,255,.7);margin-left:10px}
+  #accSalvadanaio>.acc-h .conta{display:none}
+  #accSalvadanaio .acc-b{color:#fff;padding:2px 12px 14px}
+  .sd-eroe{position:relative;text-align:center;padding:18px 10px 16px;border-radius:18px;overflow:hidden;
+    background:radial-gradient(120% 90% at 50% 0%,rgba(247,147,26,.38),rgba(247,147,26,0) 70%),#15120F}
+  .sd-stella{position:absolute;width:12px;height:12px;background:#fff;opacity:.85;
+    clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+    animation:sb-brilla 2.8s ease-in-out infinite}
+  @media (prefers-reduced-motion: reduce){.sd-stella{animation:none}}
+  .sd-k{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.6)}
+  .sd-n{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:44px;line-height:1.05;margin:4px 0 0;color:#fff}
+  .sd-n small{font-size:20px;color:#F7931A;margin-left:4px}
+  .sd-e{font-size:14px;font-weight:700;color:rgba(255,255,255,.75)}
+  .sd-commis{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:12px}
+  .sd-vecchia{position:relative;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:20px;color:#fff;
+    padding:3px 10px 1px;border-radius:999px;background:rgba(255,255,255,.12)}
+  .sd-vecchia::after{content:"";position:absolute;left:4px;right:4px;top:50%;height:2px;border-radius:2px;
+    background:#FF5A4A;transform:rotate(-9deg)}
+  .sd-freccia{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:20px;color:rgba(255,255,255,.75)}
+  .sd-zero{background:#16A34A;color:#fff;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15px;
+    padding:6px 12px 5px;border-radius:999px;box-shadow:0 0 16px rgba(34,197,94,.55)}
+  .sd-sconto{font-size:12.5px;font-weight:700;line-height:1.4;color:rgba(255,255,255,.7);margin:6px auto 0;max-width:300px}
+  .sd-tasca{border-radius:18px;padding:14px;margin:12px 0 0;background:linear-gradient(135deg,#2E2614 0%,#1D1A15 70%)}
+  .sd-tasca.oc{background:linear-gradient(135deg,#33210F 0%,#1D1A15 70%)}
+  .sd-cima{display:flex;align-items:center;gap:10px}
+  .sd-tasca .cambio-moneta.ln{box-shadow:inset 0 0 0 2px #FFC83D}
+  #accSalvadanaio>.acc-h .sb-pill .logo-sb{font-size:23px}
+  #accSalvadanaio>.acc-h .sb-dopo{font-size:14px;white-space:nowrap}
+  .sd-nome{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:19px;line-height:1}
+  .sd-quanti{margin-left:auto;text-align:right}
+  .sd-quanti b{display:block;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:22px;line-height:1}
+  .sd-quanti span{font-size:12px;font-weight:700;color:rgba(255,255,255,.6)}
+  .sd-barra{height:8px;border-radius:999px;background:rgba(255,255,255,.14);overflow:hidden;margin:12px 0 4px}
+  .sd-barra i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#FFD23F,#F7931A)}
+  .sd-tasca.oc .sd-barra i{background:linear-gradient(90deg,#F7931A,#E8590C)}
+  .sd-tetto{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;color:rgba(255,255,255,.55)}
+  .sd-testo{font-size:12.5px;font-weight:600;line-height:1.45;color:rgba(255,255,255,.78);margin:10px 0 0}
+  .sd-tasca .via-euro-metodi{margin:12px 0 0;align-items:stretch}
+  .sd-tasca .via-euro-metodi .btn{margin:0;min-height:46px;font-size:15px}
+  .sd-tasca .cambio-moneta.p2p-oc-moneta{width:42px;height:42px}
+  .sd-tasca .cambio-moneta.p2p-oc-moneta .cambio-svg{width:23px;height:23px}
+  .sd-tasca .btn.ghost{--b-bg:rgba(255,255,255,.1);--b-fg:#fff;--b-line:rgba(255,255,255,.18);
+    --b-sh:none;--b-bg-on:rgba(255,255,255,.16);--b-sh-on:none;margin-top:0}
+  .sd-tasca .trust-note{margin:12px 0 0}
+  .sd-tasca .qr{margin:10px auto 0}
+  .sd-tasca .field{margin:10px 0 0}
+  .sd-tasca .pe-dati{margin:10px 0 0;color:var(--ink)}
+  .sd-regole{background:var(--card);color:var(--ink);border-radius:18px;padding:16px 14px 14px;margin:12px 0 0}
+  .sd-sez h3{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:18px;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+  .sd-sez h3 .n{width:24px;height:24px;border-radius:50%;background:#1C1916;color:#F7931A;font-size:13px;
+    display:flex;align-items:center;justify-content:center;flex:none}
+  .sd-sez + .sd-sez{margin-top:12px}
+  .sd-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
+  .sd-chip{font:inherit;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15px;min-width:52px;height:40px;
+    padding:0 12px;border:0;border-radius:12px;background:var(--chip-bg);color:var(--ink);cursor:pointer}
+  .sd-chip.on{background:var(--sats);color:#fff;box-shadow:0 6px 14px -6px rgba(247,147,26,.8)}
+  .sd-piu{font:inherit;font-weight:800;font-size:14px;color:var(--sats-text);background:none;border:0;padding:2px 0 10px;cursor:pointer}
+  .sd-fascia{background:var(--sats-soft);border-radius:14px;padding:10px;font-weight:800;font-size:14px;
+    display:flex;align-items:center;gap:5px;margin:0 0 6px;white-space:nowrap}
+  .sd-fascia input{width:48px;min-width:0;border:0;border-radius:10px;padding:6px 4px;text-align:center;font:inherit;
+    font-family:'Baloo 2',sans-serif;font-size:17px;background:var(--card);color:var(--ink)}
+  .sd-fascia .sd-via{margin-left:auto;font:inherit;border:0;background:none;color:var(--muted);font-size:16px;cursor:pointer}
+  .sd-nota{font-size:12.5px;font-weight:600;color:var(--ink-soft);line-height:1.45;margin:0 0 10px}
+  .sd-metodo{position:relative;display:flex;align-items:center;gap:10px;background:var(--chip-bg);border-radius:12px;
+    padding:11px 12px;margin:0 0 8px;font-weight:800;font-size:14.5px;cursor:pointer}
+  .sd-metodo.on{background:var(--trust-soft)}
+  .sd-metodo input{position:absolute;opacity:0;pointer-events:none}
+  .sd-metodo .ck{width:22px;height:22px;border-radius:7px;background:var(--card);flex:none;
+    box-shadow:inset 0 0 0 1.5px var(--field-line);display:flex;align-items:center;justify-content:center}
+  .sd-metodo.on .ck{background:var(--trust);box-shadow:none}
+  .sd-metodo.on .ck::after{content:"✓";color:#fff;font-size:13px;font-weight:900}
+  .sd-regole .field{margin:-2px 0 10px 32px}
+  .sd-interr{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;border:0;cursor:pointer;
+    border-radius:16px;padding:14px;margin:14px 0 12px;background:#1C1916;color:#fff}
+  .sd-interr .t{display:block;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:17px;line-height:1.1}
+  .sd-interr .s{display:block;font-size:12.5px;font-weight:600;opacity:.7}
+  .sd-sw{margin-left:auto;width:54px;height:32px;border-radius:999px;background:#5C5546;position:relative;flex:none;transition:background .15s}
+  .sd-sw::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;
+    box-shadow:0 2px 4px rgba(0,0,0,.25);transition:left .15s}
+  .sd-interr.on .sd-sw{background:#1B8B54}
+  .sd-interr.on .sd-sw::after{left:25px}
+  .sd-regole .btn.orange{width:100%;margin:0;min-height:48px;font-size:16px}
+  .sd-porta{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 0;
+    padding:14px 14px 14px 16px;border-radius:16px;cursor:pointer;text-align:left;font:inherit;color:#fff;
+    background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
+    box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 18px rgba(247,147,26,.35)}
+  .sd-porta:active{transform:translateY(1px)}
+  .sd-porta .stella{position:absolute;right:46px;top:9px;width:11px;height:11px;background:#fff;opacity:.9;
+    clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:sb-brilla 2.8s ease-in-out infinite}
+  @media (prefers-reduced-motion: reduce){.sd-porta .stella{animation:none}}
+  .sd-porta .logo-sb{font-size:24px;flex:none}
+  .sd-porta .tx{min-width:0;flex:1}
+  .sd-porta .t{display:block;font-weight:800;font-size:15px;line-height:1.2}
+  .sd-porta .s{display:block;font-size:12.5px;font-weight:700;line-height:1.3;color:rgba(255,255,255,.72);margin-top:2px}
+  .sd-porta .s b{color:#4ADE80}
+  .sd-porta .fr{font-size:22px;font-weight:800;color:#F7931A;flex:none}
   .via-euro-cifra{font-size:40px;font-weight:900;text-align:center;margin:8px 0 2px;color:var(--ink)}
   .via-euro-sotto{font-size:13px;font-weight:600;color:var(--muted);text-align:center;margin:0 0 14px}
   .via-euro-metodi{display:flex;gap:10px;margin:0 0 14px}
@@ -19482,6 +19587,12 @@ document.getElementById('cartello')?.remove();</script>
            «I tuoi account», la scrive renderPastigliaAccount() -->
       <div id="contoPastiglia" style="display:flex;justify-content:center"></div>
       <div id="profiloTestata"></div>
+      <!-- LA PORTA DEL SALVADANAIO (7 dic 2026 sera, Andrea: «nel profilo
+           metti un tasto visibile che riporta a questa impostazione,
+           perché questo tasto devono schiacciarlo tutti»): il riquadro
+           nero $₿aratto in cima, solo a chi il salvadanaio lo vede; apre
+           il cassetto in «Wallet e incassi» (`renderPortaSalvadanaio`) -->
+      <button type="button" id="sdPorta" class="sd-porta" style="display:none" onclick="haptic();apriCassettoProfilo('accSalvadanaio')"></button>
       <!-- (Gli account aperti NON stanno qui: vivono nel foglio che si
            apre col SECONDO tocco sul tappo — vedi toccaTappo(). Un
            elenco in pagina e uno nel foglio sarebbero due posti per la
@@ -19876,7 +19987,7 @@ document.getElementById('cartello')?.remove();</script>
            dove ricevere gli euro. C'e' dove la leva lo accende, o finche'
            dentro restano dei sats da ritirare (`/api/salvadanaio`). -->
       <div class="acc" id="accSalvadanaio" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="em">🐷</span>Salvadanaio di vendita <span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
+        <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="sb-pill"><span class="logo-sb">$<span class="b">B</span>aratto</span></span><span class="sb-dopo">Salvadanaio di vendita</span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
       </div>
 
@@ -94535,10 +94646,12 @@ let sdBozza = null;                 // le impostazioni che sto cambiando
 let sdPasso = '';                   // '' | 'versa' | 'ritira'
 let sdVersamento = null;            // {payment_request, payment_hash, sats}
 let sdBattito = null;
-const SD_PREMI = [0, 1, 2, 3, 5];
+/* (7 dic 2026 sera, Andrea: «è normale che il premio arrivi al 5%?»):
+   fino al 10, il server ne accetta fino a SALVADANAIO_PREMIO_MAX */
+const SD_PREMI = [0, 1, 2, 3, 5, 7, 10];
 /* PURA: il conto di un'offerta del salvadanaio ('sd12' -> 12, 'sd12f' -> 12), 0 se altro */
 function viaEuroSdId(id){
-  const m = /^sd(\d+)f?$/.exec(String(id || ''));
+  const m = /^sd(\d+)f?s?$/.exec(String(id || ''));
   return m ? Number(m[1]) : 0;
 }
 /* PURA: l'ordine del mercatino di una riga finta ('sdo45' -> 45), 0 se altro */
@@ -94568,6 +94681,22 @@ function caricaSdOfferte(poi){
    `viaEuroScelta`: vendono sats a prezzo di mercato col loro premio, e la
    cifra che ci sta e' qualunque fino al saldo (`sats_max`: il deposito
    piu' grande che il saldo copre, commissione compresa). */
+/* PURA: IL PREMIO A FASCE del cassetto (7 dic 2026 sera, Andrea: un
+   oggetto da 10 € al 10%, uno scambio da 1.000 € al 5%). Una riga del
+   libro diventa due: fino alla soglia il premio di base, sopra il secondo
+   premio, che parte dove al premio di base si passerebbe la soglia (la
+   regola del server, `salvadanaio_premio_di` e `salvadanaio_soglia_sopra`:
+   stesse operazioni). Dove le due righe si toccano vince la piu' economica,
+   come per il server; la prima arriva a un euro sopra la soglia solo per
+   l'arrotondamento all'insu' della cifra. Senza fascia la riga com'e'. */
+function sdRigheFasce(riga, x){
+  const soglia = Number(x && x.premio_soglia) || 0;
+  const base = Number(x && x.premio) || 0, sopra = Number(x && x.premio_sopra);
+  if (!(soglia > 0) || !isFinite(sopra) || sopra >= base || riga.euroMax !== 1e9) return [riga];
+  const da = Math.max(1, Math.floor(soglia * (1 - base / 100) / (1 - sopra / 100)));
+  return [Object.assign({}, riga, {euroMax: soglia + 1}),
+          Object.assign({}, riga, {id: riga.id + 's', euro: da, premium: sopra})];
+}
 function viaEuroOrdiniSd(offerte, sats){
   const fuori = [];
   for (const x of (Array.isArray(offerte) ? offerte : [])) {
@@ -94575,11 +94704,11 @@ function viaEuroOrdiniSd(offerte, sats){
     /* la versione di Alan (7 dic 2026): la cifra dell'ordine «Vendi BTC»
        di chi vende (`euro_min`/`euro_max`); senza, qualunque cifra */
     const emin = Number(x.euro_min) || 0, emax = Number(x.euro_max) || 0;
-    fuori.push({id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending',
+    fuori.push(...sdRigheFasce({id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending',
                 euro: emax > 0 ? emin : 1, euroMax: emax > 0 ? emax : 1e9,
                 metodi: Array.isArray(x.metodi) ? x.metodi : [],
                 premium: Number(x.premio) || 0, creato: Number(x.creato) || 0,
-                minuti: Number(x.minuti) || 0, salvadanaio: true});
+                minuti: Number(x.minuti) || 0, salvadanaio: true}, x));
   }
   return fuori;
 }
@@ -94824,8 +94953,12 @@ async function caricaSalvadanaio(){
 }
 function sdBozzaDaStato(){
   const s = sdStato || {};
+  const soglia = Number(s.premio_soglia) || 0;
   return {premio: Number(s.premio) || 0, metodi: (s.metodi || []).slice(),
-          recapiti: Object.assign({}, s.recapiti || {}), acceso: !!s.acceso};
+          recapiti: Object.assign({}, s.recapiti || {}), acceso: !!s.acceso,
+          /* la seconda fascia: `fasce` dice se la riga e' aperta */
+          fasce: soglia > 0, soglia: soglia > 0 ? String(soglia) : '',
+          sopra: soglia > 0 ? String(Number(s.premio_sopra) || 0).replace('.', ',') : ''};
 }
 function renderSalvadanaio(){
   const box = el('salvadanaioBlocco'), sez = el('accSalvadanaio');
@@ -94834,96 +94967,198 @@ function renderSalvadanaio(){
   const si = !!(s && s.attivo) && !DEMO && !VETRINA;
   sez.style.display = si ? '' : 'none';
   if (typeof aggiornaGruppiProfilo === 'function') aggiornaGruppiProfilo();
+  renderPortaSalvadanaio(si);
   if (!si) { box.innerHTML = ''; return; }
   if (!sdBozza) sdBozza = sdBozzaDaStato();
   /* (7 dic 2026) la parte on-chain conta anche lei; senza Lightning (`ln`
-     falso) restano solo lei e le impostazioni, nella versione di Alan */
+     falso) restano solo lei e le impostazioni (premio e metodi dal
+     cassetto, o la riga della versione di Alan) */
   const oc = s.oc || null;
   const lnSi = s.ln !== false;
   const tutti = (lnSi ? s.saldo + s.bloccati : 0) + (oc ? oc.saldo + oc.bloccati : 0);
   el('salvadanaioConta').textContent = tutti > 0 ? fmt(tutti) + ' sats' : '';
   const b = sdBozza;
-  const piccolo = 'font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin:0 0 8px';
+  /* LA PAGINA SCENOGRAFICA (7 dic 2026 sera, bozza A con le regole come
+     la B, approvata da Andrea): in alto i sats pronti e lo sconto in
+     chiaro, poi le due tasche, poi le regole a passi numerati */
+  const tasche = sdEroeHTML(s, lnSi, oc) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);
+  const interr = '<button type="button" class="sd-interr' + (b.acceso ? ' on' : '') + '" onclick="sdAcceso('
+      + (b.acceso ? 'false' : 'true') + ')" aria-pressed="' + (b.acceso ? 'true' : 'false') + '">'
+      + '<span><span class="t">In vendita</span><span class="s">Chi paga in euro prende i tuoi sats subito</span></span>'
+      + '<span class="sd-sw"></span></button>'
+    + '<div id="sdErrore"></div>'
+    + '<button type="button" class="btn orange" onclick="sdSalva(this)">Salva</button>';
+  /* LA VERSIONE DI ALAN (leva SALVADANAIO_DALL_ORDINE, 7 dic 2026): niente
+     premio e niente metodi qui. Il premio e' quello del proprio ordine
+     «Vendi BTC» nel libro, i dati per ricevere gli euro quelli di «💶 Dove
+     ricevi gli euro» (`sdRecapitiDalProfilo`, mandati col Salva) */
+  if (s.dall_ordine) {
+    const op = s.ordine_premio;
+    const riga = (op === null || op === undefined)
+      ? 'Pubblica un ordine Vendi BTC: il salvadanaio vende al suo premio.'
+      : 'Vende al premio del tuo ordine Vendi BTC: ' + String(Number(op)).replace('.', ',') + '%.';
+    box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class="sd-regole">'
+      + (lnSi ? '<div class="sd-nota">' + esc(riga) + '</div>' : '') + interr + '</div>');
+    sdQrVersa();
+    sdOcQr();
+    return;
+  }
+  /* i tasti del premio: quelli di serie, e quello salvato se e' un altro
+     (il server ne accetta fino a SALVADANAIO_PREMIO_MAX) */
+  const tasti = SD_PREMI.indexOf(b.premio) >= 0 ? SD_PREMI.slice() : SD_PREMI.concat([b.premio]).sort((x, y) => x - y);
+  /* IL PREMIO A FASCE (7 dic 2026 sera): le frasi approvate del P2P a
+     fasce, una soglia sola e un secondo premio */
+  const fasce = !b.fasce
+    ? '<button type="button" class="sd-piu" onclick="sdFasce(true)">＋ Premio diverso sopra una cifra</button>'
+    : '<div class="sd-fascia">Sopra <input inputmode="numeric" autocomplete="off" placeholder="150" value="' + esc(b.soglia)
+      + '" oninput="sdFascia(\'soglia\', this.value)"> € il premio è <input inputmode="decimal" autocomplete="off" placeholder="5" value="'
+      + esc(b.sopra) + '" oninput="sdFascia(\'sopra\', this.value)"> %'
+      + '<button type="button" class="sd-via" onclick="sdFasce(false)" aria-label="Togli">✕</button></div>'
+      + '<div class="sd-nota">Sopra quella cifra vale il secondo premio.</div>';
+  const premi = '<div class="sd-sez"><h3><span class="n">1</span>Il premio sul cambio</h3>'
+    + '<div class="sd-chips">' + tasti.map(v => '<button type="button" class="sd-chip' + (b.premio === v ? ' on' : '')
+      + '" onclick="sdPremio(' + v + ')">' + String(v).replace('.', ',') + '%</button>').join('') + '</div>'
+    + fasce + '</div>';
+  const metodi = '<div class="sd-sez"><h3><span class="n">2</span>Come ricevi gli euro</h3>'
+    + (s.metodi_ammessi || []).map(m => {
+        const on = b.metodi.indexOf(m) >= 0;
+        return '<label class="sd-metodo' + (on ? ' on' : '') + '"><input type="checkbox" '
+          + (on ? 'checked ' : '') + 'onchange="sdMetodo(\'' + esc(m) + '\', this.checked)"><span class="ck"></span>'
+          + esc(VIA_EURO_NOMI[m] || m) + '</label>'
+          + (on ? '<div class="field"><textarea rows="2" maxlength="300" autocomplete="off" spellcheck="false" oninput="sdRecapito(\''
+              + esc(m) + '\', this.value)" placeholder="' + (m === 'SEPA Instant' ? 'Intestatario e IBAN' : 'Numero di telefono o nome utente')
+              + '">' + esc(b.recapiti[m] || '') + '</textarea></div>' : '');
+      }).join('') + '</div>';
+  box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class="sd-regole">' + premi + metodi + interr + '</div>');
+  sdQrVersa();
+  sdOcQr();
+}
+/* LA PORTA IN CIMA AL PROFILO (7 dic 2026 sera, Andrea: «questo tasto
+   devono schiacciarlo tutti»): c'e' dove c'e' il cassetto, e la riga
+   sotto dice a che punto sei (`sdPortaRiga`) */
+function renderPortaSalvadanaio(si){
+  const p = el('sdPorta');
+  if (!p) return;
+  if (!si) { p.style.display = 'none'; p.innerHTML = ''; return; }
+  p.style.display = '';
+  p.innerHTML = '<span class="stella" aria-hidden="true"></span><span class="logo-sb">$<span class="b">B</span>aratto</span>'
+    + '<span class="tx"><span class="t">Salvadanaio di vendita</span><span class="s">' + sdPortaRiga(sdStato) + '</span></span>'
+    + '<span class="fr" aria-hidden="true">›</span>';
+}
+/* PURA: la riga sotto il nome della porta, in HTML: chi deve ancora
+   ritirare, chi vende gia', e chi non ha cominciato (lo zero in verde
+   solo se chi vende non paga davvero commissione) */
+function sdPortaRiga(s){
+  const oc = (s && s.oc) || null, ln = !!s && s.ln !== false;
+  const liberi = (ln ? Number(s.saldo) || 0 : 0) + (oc ? Number(oc.saldo) || 0 : 0);
+  const dentro = liberi + (ln ? Number(s.bloccati) || 0 : 0) + (oc ? Number(oc.bloccati) || 0 : 0);
+  if (s && s.solo_ritiro) return dentro > 0 ? 'Hai ' + fmt(dentro) + ' sats da ritirare' : '';
+  if (s && s.acceso && liberi > 0) return 'In vendita: ' + fmt(liberi) + ' sats';
+  /* (Andrea: «che faccia capire che ovviamente ci guadagnano loro», e
+     «più corto, più incisivo») */
+  return (s && s.commissione_tua === 0 ? '<b>0% commissione</b>, ' : '') + 'il guadagno lo decidi tu';
+}
+/* PURA: un numero in percento come si legge (1.5 -> «1,5%») */
+function sdPct(x){ return String(Math.round(Number(x) * 100) / 100).replace('.', ',') + '%'; }
+/* PURA: il percento con l'articolo giusto («l'1,5%», «il 3%», «lo 0,5%») */
+function sdPctArt(x){
+  const t = sdPct(x);
+  return (/^(1|8|11|18|8\d)(,|%)/.test(t) ? 'l\'' : /^0/.test(t) ? 'lo ' : 'il ') + t;
+}
+/* PURA: IL RIQUADRO IN ALTO: i sats liberi delle due tasche, quanto fanno
+   in euro (solo col cambio vero), e lo SCONTO DETTO IN CHIARO (Andrea, 7
+   dic 2026 sera: «al posto dell'1,5% lui paga lo 0, deve essere
+   chiaro»): la meta' di chi vende di uno scambio P2P barrata, e quel che
+   paga dal salvadanaio. I due numeri li da' il server */
+function sdEroeHTML(s, lnSi, oc){
+  const liberi = (lnSi ? Number(s.saldo) || 0 : 0) + (oc ? Number(oc.saldo) || 0 : 0);
+  const normale = s.commissione_normale, tua = s.commissione_tua;
+  const sconto = !s.solo_ritiro && typeof normale === 'number' && typeof tua === 'number' && tua < normale;
+  return '<div class="sd-eroe"><span class="sd-stella" style="left:9%;top:16px"></span>'
+    + '<span class="sd-stella" style="right:12%;top:40px;width:8px;height:8px;opacity:.55"></span>'
+    + '<div class="sd-k">Pronti per chi paga in euro</div>'
+    + '<div class="sd-n">' + fmt(liberi) + '<small>sats</small></div>'
+    + (cambioVivo && liberi > 0 ? '<div class="sd-e">circa ' + eur(liberi) + ' €</div>' : '')
+    + (sconto ? '<div class="sd-commis"><span class="sd-vecchia">' + sdPct(normale) + '</span>'
+        + '<span class="sd-freccia">→</span><span class="sd-zero">' + sdPct(tua) + ' commissione</span></div>'
+        + '<div class="sd-sconto">Nel P2P pagheresti ' + sdPctArt(normale) + ': da qui '
+        + (tua > 0 ? 'paghi solo ' + sdPctArt(tua) : 'vendi senza commissione')
+        + ' e il premio sul cambio lo decidi tu.</div>' : '')
+    + '</div>';
+}
+/* PURA: la cima di una tasca: la moneta del P2P (mai ⛓️), il nome, i sats
+   liberi, e la barra del tetto */
+function sdTascaCima(moneta, nome, liberi, pieni, tetto, tettoDetto){
+  const pct = tetto > 0 ? Math.max(0, Math.min(100, Math.round(pieni / tetto * 100))) : 0;
+  return '<div class="sd-cima">' + moneta + '<div class="sd-nome">' + nome + '</div>'
+    + '<div class="sd-quanti"><b>' + fmt(liberi) + '</b><span>sats liberi</span></div></div>'
+    + (tetto > 0 ? '<div class="sd-barra"><i style="width:' + pct + '%"></i></div>'
+        + '<div class="sd-tetto"><span>Puoi tenerne fino a ' + fmt(tetto) + '</span><span>' + pct + '%</span></div>'
+      : (tettoDetto ? '<div class="sd-tetto" style="margin-top:8px"><span>Puoi tenerne fino a ' + esc(tettoDetto) + '</span></div>' : ''));
+}
+/* ---------- LA TASCA «⚡ LIGHTNING» DEL CASSETTO ---------- */
+function sdLnHTML(s){
   const attese = (s.attese || []).filter(a => a.stato === 'inviato').map(a => {
     const chf = String(a.fiat).toUpperCase() === 'CHF';
     const soldi = esc(String(a.euro)) + (chf ? ' CHF' : ' €');
-    return '<div class="trust-note" style="margin:0 0 10px;display:block">💶 <b>Ti arrivano ' + soldi + '</b> con '
+    return '<div class="trust-note" style="display:block">💶 <b>Ti arrivano ' + soldi + '</b> con '
       + esc(VIA_EURO_NOMI[a.metodo] || a.metodo) + '. Quando li vedi sul conto, tocca il tasto.'
       + '<div class="via-euro-metodi" style="margin:8px 0 0">'
       + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + ', this)">Ho ricevuto ' + (chf ? 'i franchi' : 'gli euro') + '</button>'
       + '<button type="button" class="btn ghost" onclick="sdNonArrivati(' + Number(a.id) + ', this)">Non li vedo</button></div></div>';
   }).join('');
-  const saldo = '<div class="pe-dati" style="margin:0 0 10px">'
-    + rigaDato('Liberi', fmt(s.saldo) + ' sats', {})
-    + (s.bloccati > 0 ? rigaDato('Bloccati per acquisti in corso', fmt(s.bloccati) + ' sats', {}) : '')
-    + '</div>';
+  const bloccati = Number(s.bloccati) || 0;
+  const cima = sdTascaCima(P2P_LN_MONETA, 'Lightning', Number(s.saldo) || 0, (Number(s.saldo) || 0) + bloccati,
+                           Number(s.tetto_sats) || 0, s.tetto_detto || '');
+  const versa = !(s.solo_ritiro || s.ln_solo_ritiro);
   const tasti = '<div class="via-euro-metodi">'
-    + (s.solo_ritiro || s.ln_solo_ritiro ? '' : '<button type="button" class="btn ' + (sdPasso === 'versa' ? 'orange' : 'ghost') + '" onclick="sdApri(\'versa\')">Versa</button>')
-    + '<button type="button" class="btn ' + (sdPasso === 'ritira' ? 'orange' : 'ghost') + '" onclick="sdApri(\'ritira\')">Ritira</button></div>';
+    + (versa ? '<button type="button" class="btn ' + (sdPasso === 'ritira' ? 'ghost' : 'orange') + '" onclick="sdApri(\'versa\')">＋ Versa</button>' : '')
+    + '<button type="button" class="btn ' + (sdPasso === 'ritira' || !versa ? 'orange' : 'ghost') + '" onclick="sdApri(\'ritira\')">Ritira</button></div>';
   let passo = '';
   if (sdPasso === 'versa' && sdVersamento) {
-    passo = '<div style="' + piccolo + '">Paga questa fattura dal tuo wallet: i sats compaiono qui appena arrivano.</div>'
-      + '<div class="qr" id="sdQr" style="margin:0 auto 10px"></div>'
+    passo = '<div class="sd-testo">Paga questa fattura dal tuo wallet: i sats compaiono qui appena arrivano.</div>'
+      + '<div class="qr" id="sdQr"></div>'
       + '<div class="via-euro-metodi"><button type="button" class="btn ghost" onclick="copiaLink(sdVersamento.payment_request, \'Fattura copiata 📋\')">Copia la fattura</button>'
       + '<a class="btn orange" id="sdWallet" href="#">Apri il wallet</a></div>';
   } else if (sdPasso === 'versa') {
-    passo = '<div style="' + piccolo + '">Quanti sats versi? Puoi tenerne fino a ' + esc(s.tetto_detto || (String(s.tetto_euro) + ' €')) + '.</div>'
-      + '<div class="field" style="margin:0 0 10px"><input id="sdVersaSats" inputmode="numeric" placeholder="Es. 100000"></div>'
-      + '<button type="button" class="btn orange" onclick="sdVersa(this)">Crea la fattura</button>';
+    passo = '<div class="sd-testo">Quanti sats versi? Puoi tenerne fino a ' + esc(s.tetto_detto || (String(s.tetto_euro) + ' €')) + '.</div>'
+      + '<div class="field"><input id="sdVersaSats" inputmode="numeric" placeholder="Es. 100000"></div>'
+      + '<div class="via-euro-metodi"><button type="button" class="btn orange" onclick="sdVersa(this)">Crea la fattura</button></div>';
   } else if (sdPasso === 'ritira') {
-    passo = (s.ritiri_fermi ? '<div class="trust-note" style="margin:0 0 10px">⚠️ <span>I ritiri sono fermi per un controllo: riprova più tardi.</span></div>' : '')
-      + '<div style="' + piccolo + '">Incolla una fattura Lightning con l\'importo che vuoi ritirare (al massimo i sats liberi).</div>'
-      + '<div class="field" style="margin:0 0 10px"><textarea id="sdRitiraFattura" rows="3" autocomplete="off" spellcheck="false" placeholder="lnbc…"></textarea></div>'
-      + '<button type="button" class="btn orange" onclick="sdRitira(this, false)">Ritira</button>'
-      + (myLnAddress ? '<div style="' + piccolo + ';margin-top:12px">Oppure sul tuo indirizzo Lightning (' + esc(myLnAddress) + '): quanti sats?</div>'
-        + '<div class="field" style="margin:0 0 10px"><input id="sdRitiraSats" inputmode="numeric" placeholder="Es. 50000"></div>'
-        + '<button type="button" class="btn ghost" onclick="sdRitira(this, true)">Ritira sul mio indirizzo</button>' : '');
+    passo = (s.ritiri_fermi ? '<div class="trust-note">⚠️ <span>I ritiri sono fermi per un controllo: riprova più tardi.</span></div>' : '')
+      + '<div class="sd-testo">Incolla una fattura Lightning con l\'importo che vuoi ritirare (al massimo i sats liberi).</div>'
+      + '<div class="field"><textarea id="sdRitiraFattura" rows="3" autocomplete="off" spellcheck="false" placeholder="lnbc…"></textarea></div>'
+      + '<div class="via-euro-metodi"><button type="button" class="btn orange" onclick="sdRitira(this, false)">Ritira</button></div>'
+      + (myLnAddress ? '<div class="sd-testo">Oppure sul tuo indirizzo Lightning (' + esc(myLnAddress) + '): quanti sats?</div>'
+        + '<div class="field"><input id="sdRitiraSats" inputmode="numeric" placeholder="Es. 50000"></div>'
+        + '<div class="via-euro-metodi"><button type="button" class="btn ghost" onclick="sdRitira(this, true)">Ritira sul mio indirizzo</button></div>' : '');
   }
-  /* LA VERSIONE DI ALAN (leva SALVADANAIO_DALL_ORDINE, 7 dic 2026): niente
-     premio e niente metodi qui. Il premio e' quello del proprio ordine
-     «Vendi BTC» nel libro, i dati per ricevere gli euro quelli di «💶 Dove
-     ricevi gli euro» (`sdRecapitiDalProfilo`, mandati col Salva) */
-  if (s.dall_ordine || !lnSi) {
-    const op = s.ordine_premio;
-    const riga = (op === null || op === undefined)
-      ? 'Pubblica un ordine Vendi BTC: il salvadanaio vende al suo premio.'
-      : 'Vende al premio del tuo ordine Vendi BTC: ' + String(Number(op)).replace('.', ',') + '%.';
-    box.innerHTML = (lnSi ? '<div style="' + piccolo + '">Versa dei sats: quando qualcuno compra dal tuo ordine Vendi BTC con $₿aratto, li prende da qui, senza aspettarti.</div>'
-      + attese + saldo + tasti + passo : '') + sdOcHTML(s)
-      + (s.solo_ritiro ? '' : (lnSi ? '<div style="' + piccolo + ';margin-top:14px">' + esc(riga) + '</div>' : '')
-        + '<div style="' + piccolo + ';margin-top:6px">Vendi dal salvadanaio</div>'
-        + '<div class="via-euro-metodi"><button type="button" class="btn ' + (b.acceso ? 'orange' : 'ghost') + '" onclick="sdAcceso(true)">Acceso</button>'
-        + '<button type="button" class="btn ' + (!b.acceso ? 'orange' : 'ghost') + '" onclick="sdAcceso(false)">Spento</button></div>'
-        + '<div id="sdErrore"></div>'
-        + '<button type="button" class="btn primary" onclick="sdSalva(this)">Salva</button>');
-    sdQrVersa();
-    sdOcQr();
-    return;
-  }
-  const premi = '<div style="' + piccolo + ';margin-top:14px">Il premio che chiedi sul cambio</div>'
-    + '<div class="via-euro-metodi">' + SD_PREMI.map(v => '<button type="button" class="btn ' + (b.premio === v ? 'orange' : 'ghost')
-      + '" onclick="sdPremio(' + v + ')">' + v + '%</button>').join('') + '</div>';
-  const metodi = '<div style="' + piccolo + '">Come ricevi gli euro</div>'
-    + (s.metodi_ammessi || []).map(m => {
-        const on = b.metodi.indexOf(m) >= 0;
-        return '<label style="display:flex;align-items:center;gap:8px;font-weight:700;margin:0 0 6px"><input type="checkbox" '
-          + (on ? 'checked ' : '') + 'onchange="sdMetodo(\'' + esc(m) + '\', this.checked)" style="width:auto">'
-          + esc(VIA_EURO_NOMI[m] || m) + '</label>'
-          + (on ? '<div class="field" style="margin:0 0 10px"><textarea rows="2" maxlength="300" autocomplete="off" spellcheck="false" oninput="sdRecapito(\''
-              + esc(m) + '\', this.value)" placeholder="' + (m === 'SEPA Instant' ? 'Intestatario e IBAN' : 'Numero di telefono o nome utente')
-              + '">' + esc(b.recapiti[m] || '') + '</textarea></div>' : '');
-      }).join('');
-  const acceso = '<div style="' + piccolo + ';margin-top:6px">Vendi dal salvadanaio</div>'
-    + '<div class="via-euro-metodi"><button type="button" class="btn ' + (b.acceso ? 'orange' : 'ghost') + '" onclick="sdAcceso(true)">Acceso</button>'
-    + '<button type="button" class="btn ' + (!b.acceso ? 'orange' : 'ghost') + '" onclick="sdAcceso(false)">Spento</button></div>'
-    + '<div id="sdErrore"></div>'
-    + '<button type="button" class="btn primary" onclick="sdSalva(this)">Salva</button>';
-  box.innerHTML = '<div style="' + piccolo + '">Versa dei sats e chi paga in euro con $₿aratto li prende subito, senza aspettarti. Hai lo '
-    + esc(String(s.sconto).replace('.', ',')) + '% di sconto sulla commissione e li ritiri quando vuoi.</div>'
-    + attese + saldo + tasti + passo + sdOcHTML(s)
-    + (s.solo_ritiro ? '' : premi + metodi + acceso);
-  sdQrVersa();
-  sdOcQr();
+  return '<div class="sd-tasca ln">' + cima + attese
+    + (bloccati > 0 ? '<div class="sd-testo">🔒 Bloccati per acquisti in corso: ' + fmt(bloccati) + ' sats</div>' : '')
+    + tasti + passo + '</div>';
+}
+/* IL SUGGERIMENTO NEL P2P (7 dic 2026 sera, Andrea: «quando uno vuole
+   vendere bitcoin nel peer to peer [...] si suggerira' di aggiungere
+   liquidita' in questo wallet custodial per azzerare le commissioni,
+   lato suo»): una riga 💡 in cima al foglio «Pubblica» di «Vendi BTC».
+   Solo a chi puo' versare, a commissione zero accesa
+   (SALVADANAIO_VENDE_GRATIS), e finche' il salvadanaio non vende (spento
+   o vuoto); col PayCode di Barattozon e nelle monete no, li' gli euro non
+   c'entrano. «Non ora» la spegne per sempre, come le altre righe 💡 */
+function consiglioSalvadanaioP2P(compro, tabMetodo, moneta){
+  const s = sdStato;
+  if (compro || tabMetodo || moneta || !mySalvadanaio || !s || !s.attivo || s.solo_ritiro
+      || !s.vende_gratis || !hintAttivi() || hintDismesso('salvadanaio_p2p')) return '';
+  const dentro = (s.ln !== false ? Number(s.saldo) || 0 : 0) + (s.oc ? Number(s.oc.saldo) || 0 : 0);
+  if (s.acceso && dentro > 0) return '';
+  return hintHTML('salvadanaio_p2p', 'Vendi più in fretta: versa i sats nel salvadanaio di vendita. '
+    + 'Chi paga in euro con $₿aratto li prende subito, e tu non paghi commissioni.',
+    'Apri il salvadanaio', 'apriSalvadanaioDaP2P()', 'Non ora');
+}
+function apriSalvadanaioDaP2P(){
+  haptic();
+  if (el('p2pNuovoSheet')?.classList.contains('open')) chiudiFoglioP2P('p2pNuovoSheet');
+  apriCassettoProfilo('accSalvadanaio');
 }
 /* il QR del versamento, per tutte e due le versioni del cassetto */
 function sdQrVersa(){
@@ -94941,6 +95176,18 @@ function sdApri(passo){
   renderSalvadanaio();
 }
 function sdPremio(v){ haptic(); if (sdBozza) sdBozza.premio = v; renderSalvadanaio(); }
+function sdFasce(on){ haptic(); if (sdBozza) sdBozza.fasce = !!on; renderSalvadanaio(); }
+function sdFascia(campo, testo){ if (sdBozza) sdBozza[campo] = String(testo || ''); }
+/* PURA: la seconda fascia come la vuole il server, {premio_soglia,
+   premio_sopra}; null se la cifra o il premio non sono numeri. Chiusa o
+   vuota = nessuna fascia (soglia 0) */
+function sdFasciaCorpo(b){
+  if (!b || !b.fasce || !String(b.soglia || '').trim()) return {premio_soglia: 0, premio_sopra: 0};
+  const soglia = Number(String(b.soglia).replace(/[.\s€]/g, '').replace(',', '.'));
+  const sopra = Number(String(b.sopra || '').replace('%', '').trim().replace(',', '.'));
+  if (!(soglia > 0) || !isFinite(sopra) || !String(b.sopra || '').trim()) return null;
+  return {premio_soglia: soglia, premio_sopra: sopra};
+}
 function sdAcceso(v){ haptic(); if (sdBozza) sdBozza.acceso = !!v; renderSalvadanaio(); }
 function sdMetodo(m, on){
   if (!sdBozza) return;
@@ -94968,9 +95215,11 @@ async function sdSalva(btn){
   haptic();
   if (!sdBozza) return;
   /* la versione di Alan: metodi e recapiti dal Profilo, il premio non conta */
-  let corpo = {premio: sdBozza.premio, metodi: sdBozza.metodi,
-               recapiti: sdBozza.recapiti, acceso: sdBozza.acceso};
-  if (sdStato && (sdStato.dall_ordine || sdStato.ln === false)) {
+  const fascia = sdFasciaCorpo(sdBozza);
+  if (!fascia) { sdDiErrore('Scrivi la cifra e il secondo premio'); return; }
+  let corpo = Object.assign({premio: sdBozza.premio, metodi: sdBozza.metodi,
+               recapiti: sdBozza.recapiti, acceso: sdBozza.acceso}, fascia);
+  if (sdStato && sdStato.dall_ordine) {
     const rec = sdRecapitiDalProfilo((sdStato.metodi_ammessi || []), recapitiMiei());
     if (sdBozza.acceso && !Object.keys(rec).length) {
       sdDiErrore('Scrivi dove ricevi gli euro nel Profilo, in «💶 Dove ricevi gli euro».');
@@ -95386,7 +95635,7 @@ let sdOcPasso = '';         // '' | 'versa' | 'ritira'
 let sdOcIndirizzo = null;   // {indirizzo, posto, min}
 /* PURA: il conto di un'offerta on-chain ('so12' -> 12, 'so12f' -> 12), 0 se altro */
 function viaEuroSoId(id){
-  const m = /^so(\d+)f?$/.exec(String(id || ''));
+  const m = /^so(\d+)f?s?$/.exec(String(id || ''));
   return m ? Number(m[1]) : 0;
 }
 /* PURA: l'acquisto della riga finta ('soi7' -> 7), 0 se altro */
@@ -95395,22 +95644,27 @@ function viaEuroSoImp(id){
   return m ? Number(m[1]) : 0;
 }
 /* PURA: le offerte on-chain vestite come gli ordini del libro, come quelle
-   di Lightning (`viaEuroOrdiniSd`): la cifra del suo ordine, e il deposito
-   da `sats` che il saldo deve coprire */
+   di Lightning (`viaEuroOrdiniSd`): il deposito da `sats` che il saldo deve
+   coprire, e qualunque cifra (premio e metodi dal cassetto, 7 dic 2026
+   sera); nella versione di Alan la cifra del suo ordine «Vendi BTC» */
 function viaEuroOrdiniSo(offerte, sats){
   const fuori = [];
   for (const x of (Array.isArray(offerte) ? offerte : [])) {
     if (!x || !viaEuroSoId(x.id) || !(Number(x.sats_max) >= sats)) continue;
     const emin = Number(x.euro_min) || 0, emax = Number(x.euro_max) || 0;
-    if (!(emax > 0)) continue;
-    /* col premio a fasce del suo ordine (7 dic 2026) una riga per fascia */
-    fuori.push(...(typeof pezziFasceP2P === 'function' ? pezziFasceP2P : r => [r])(
-               {id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending',
-                euro: emin, euroMax: emax > emin ? emax : 0,
+    const riga = {id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending',
+                euro: emax > 0 ? emin : 1,
+                euroMax: emax > 0 ? (emax > emin ? emax : 0) : 1e9,
                 metodi: Array.isArray(x.metodi) ? x.metodi : [],
                 premium: Number(x.premio) || 0, creato: Number(x.creato) || 0,
-                minuti: Number(x.minuti) || 0, salvadanaio: true},
-               typeof fasceOcP2P === 'function' ? fasceOcP2P(x) : null));
+                minuti: Number(x.minuti) || 0, salvadanaio: true};
+    /* il premio a fasce (7 dic 2026): nella versione di Alan quello del
+       suo ordine, una riga per fascia (`pezziFasceP2P`); dal cassetto
+       quello del conto (`sdRigheFasce`, la regola del server) */
+    if (emax > 0)
+      fuori.push(...(typeof pezziFasceP2P === 'function' ? pezziFasceP2P : r => [r])(
+                 riga, typeof fasceOcP2P === 'function' ? fasceOcP2P(x) : null));
+    else fuori.push(...sdRigheFasce(riga, x));
   }
   return fuori;
 }
@@ -95537,53 +95791,54 @@ function viaEuroHoPagatoSo(n){
     }
   });
 }
-/* ---------- LA PARTE «₿ ON-CHAIN» DEL CASSETTO 🐷 ---------- */
+/* ---------- LA TASCA «₿ ON-CHAIN» DEL CASSETTO ---------- */
 function sdOcHTML(s){
   const oc = s && s.oc;
   if (!oc) return '';
-  const piccolo = 'font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin:0 0 8px';
   const attese = (oc.attese || []).filter(a => a.stato === 'inviato').map(a => {
     const chf = String(a.fiat).toUpperCase() === 'CHF';
     const soldi = esc(String(a.euro)) + (chf ? ' CHF' : ' €');
-    return '<div class="trust-note" style="margin:0 0 10px;display:block">💶 <b>Ti arrivano ' + soldi + '</b> con '
+    return '<div class="trust-note" style="display:block">💶 <b>Ti arrivano ' + soldi + '</b> con '
       + esc(VIA_EURO_NOMI[a.metodo] || a.metodo) + '. Quando li vedi sul conto, tocca il tasto.'
       + '<div class="via-euro-metodi" style="margin:8px 0 0">'
       + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + ', this, true)">Ho ricevuto ' + (chf ? 'i franchi' : 'gli euro') + '</button>'
       + '<button type="button" class="btn ghost" onclick="sdNonArrivati(' + Number(a.id) + ', this, true)">Non li vedo</button></div></div>';
   }).join('');
-  const saldo = '<div class="pe-dati" style="margin:0 0 10px">'
-    + rigaDato('Liberi', fmt(oc.saldo) + ' sats', {})
-    + (oc.bloccati > 0 ? rigaDato('Bloccati per acquisti in corso', fmt(oc.bloccati) + ' sats', {}) : '')
-    + (oc.in_arrivo > 0 ? rigaDato('In arrivo, aspettano una conferma', fmt(oc.in_arrivo) + ' sats', {}) : '')
-    + '</div>';
+  const bloccati = Number(oc.bloccati) || 0, arrivo = Number(oc.in_arrivo) || 0;
+  const cima = sdTascaCima(P2P_OC_MONETA, 'On-chain', Number(oc.saldo) || 0,
+                           (Number(oc.saldo) || 0) + bloccati + arrivo, Number(oc.tetto) || 0, '');
+  const versa = !oc.solo_ritiro;
   const tasti = '<div class="via-euro-metodi">'
-    + (oc.solo_ritiro ? '' : '<button type="button" class="btn ' + (sdOcPasso === 'versa' ? 'orange' : 'ghost') + '" onclick="sdOcApri(\'versa\')">Versa</button>')
-    + '<button type="button" class="btn ' + (sdOcPasso === 'ritira' ? 'orange' : 'ghost') + '" onclick="sdOcApri(\'ritira\')">Ritira</button></div>';
+    + (versa ? '<button type="button" class="btn ' + (sdOcPasso === 'ritira' ? 'ghost' : 'orange') + '" onclick="sdOcApri(\'versa\')">＋ Versa</button>' : '')
+    + '<button type="button" class="btn ' + (sdOcPasso === 'ritira' || !versa ? 'orange' : 'ghost') + '" onclick="sdOcApri(\'ritira\')">Ritira</button></div>';
   let passo = '';
   if (sdOcPasso === 'versa' && sdOcIndirizzo) {
     const ind = String(sdOcIndirizzo.indirizzo || '');
-    passo = '<div style="' + piccolo + '">Manda i bitcoin a questo indirizzo da un tuo wallet (puoi versare ancora '
+    passo = '<div class="sd-testo">Manda i bitcoin a questo indirizzo da un tuo wallet (puoi versare ancora '
       + fmt(sdOcIndirizzo.posto) + ' sats). Compaiono qui dopo una conferma della rete.</div>'
-      + '<div class="qr" id="sdOcQr" style="margin:0 auto 10px"></div>'
-      + '<div class="pe-dati" style="margin:0 0 10px">' + rigaDato('Indirizzo', ind, {mono: true, copia: true}) + '</div>';
+      + '<div class="qr" id="sdOcQr"></div>'
+      + '<div class="pe-dati">' + rigaDato('Indirizzo', ind, {mono: true, copia: true}) + '</div>';
   } else if (sdOcPasso === 'versa') {
-    passo = '<div style="' + piccolo + '">Preparo l\'indirizzo…</div>';
+    passo = '<div class="sd-testo">Preparo l\'indirizzo…</div>';
   } else if (sdOcPasso === 'ritira') {
-    passo = (oc.ritiri_fermi ? '<div class="trust-note" style="margin:0 0 10px">⚠️ <span>I ritiri sono fermi per un controllo: riprova più tardi.</span></div>' : '')
-      + '<div style="' + piccolo + '">Incolla un tuo indirizzo bitcoin. La commissione della rete la paghi tu, dal salvadanaio.</div>'
-      + '<div class="field" style="margin:0 0 10px"><input id="sdOcRitiraDove" autocomplete="off" spellcheck="false" placeholder="' + esc((typeof onchainRete === 'function' && onchainRete().prova) ? 'tb1…' : 'bc1…') + '"></div>'
-      + '<div class="field" style="margin:0 0 10px"><input id="sdOcRitiraSats" inputmode="numeric" placeholder="Quanti sats (almeno ' + fmt(oc.min) + ')"></div>'
+    passo = (oc.ritiri_fermi ? '<div class="trust-note">⚠️ <span>I ritiri sono fermi per un controllo: riprova più tardi.</span></div>' : '')
+      + '<div class="sd-testo">Incolla un tuo indirizzo bitcoin. La commissione della rete la paghi tu, dal salvadanaio.</div>'
+      + '<div class="field"><input id="sdOcRitiraDove" autocomplete="off" spellcheck="false" placeholder="' + esc((typeof onchainRete === 'function' && onchainRete().prova) ? 'tb1…' : 'bc1…') + '"></div>'
+      + '<div class="field"><input id="sdOcRitiraSats" inputmode="numeric" placeholder="Quanti sats (almeno ' + fmt(oc.min) + ')"></div>'
       + '<div class="via-euro-metodi"><button type="button" class="btn orange" onclick="sdOcRitira(this, false)">Ritira</button>'
       + '<button type="button" class="btn ghost" onclick="sdOcRitira(this, true)">Ritira tutto</button></div>';
   }
   const ritiri = (oc.ritiri || []).filter(r => r.stato === 'firmata' || r.stato === 'trasmessa').map(r =>
-    '<div style="' + piccolo + '">⏳ Ritiro di ' + fmt(r.sats) + ' sats in viaggio: aspetta una conferma della rete.</div>').join('');
-  const riga = oc.solo_ritiro ? '' : '<div style="' + piccolo + ';margin-top:10px">' + (oc.ordini > 0
+    '<div class="sd-testo">⏳ Ritiro di ' + fmt(r.sats) + ' sats in viaggio: aspetta una conferma della rete.</div>').join('');
+  /* la riga dell'ordine solo nella versione di Alan; dal cassetto premio
+     e metodi stanno nelle regole qui sotto (7 dic 2026 sera) */
+  const riga = (oc.solo_ritiro || !s.dall_ordine) ? '' : '<div class="sd-testo">' + (oc.ordini > 0
     ? 'Vende al premio del tuo ordine Vendi BTC on-chain.'
     : 'Pubblica un ordine Vendi BTC on-chain: il salvadanaio on-chain vende al suo premio.') + '</div>';
-  return '<div class="section-label" style="margin:16px 0 8px">₿ On-chain</div>'
-    + (oc.solo_ritiro ? '' : '<div style="' + piccolo + '">Versa dei bitcoin: quando qualcuno compra dal tuo ordine Vendi BTC on-chain con $₿aratto, partono da qui, senza aspettarti.</div>')
-    + attese + saldo + tasti + passo + ritiri + riga;
+  return '<div class="sd-tasca oc">' + cima + attese
+    + (bloccati > 0 ? '<div class="sd-testo">🔒 Bloccati per acquisti in corso: ' + fmt(bloccati) + ' sats</div>' : '')
+    + (arrivo > 0 ? '<div class="sd-testo">⏳ In arrivo, aspettano una conferma: ' + fmt(arrivo) + ' sats</div>' : '')
+    + tasti + passo + ritiri + riga + '</div>';
 }
 function sdOcQr(){
   if (sdOcPasso === 'versa' && sdOcIndirizzo && el('sdOcQr'))
@@ -120431,6 +120686,10 @@ function renderNuovoOrdineP2P(){
      in garanzia resta detto dove serve davvero — nella pagina dello
      scambio e in «I tuoi dati» — e la riga in fondo a questo foglio lo
      ripete a chi arriva fin la'. */
+  /* la riga 💡 del salvadanaio di vendita, in cima (7 dic 2026 sera):
+     vedi `consiglioSalvadanaioP2P` */
+  const consiglio = typeof consiglioSalvadanaioP2P === 'function'
+    ? consiglioSalvadanaioP2P(compro, tabMetodo, usdtRete) : '';
   const foglio =
     /* ⚠️ LA RIGA DEL TETTO E DELLA COMMISSIONE STA QUI, SOTTO
        L'IMPORTO (17 set 2026, ritocco di Andrea): erano due righe
@@ -120462,7 +120721,7 @@ function renderNuovoOrdineP2P(){
        percorso segue i metodi come prima — e la LEVA del prezzo sta
        PRIMA del percorso (30 set 2026): il passo 4 e il riepilogo
        cambiano parole con lei, quindi si sceglie prima di arrivarci. */
-    valuta + metodi + zona + importo + (tab ? tipo + percorso : percorso + tipo)
+    consiglio + valuta + metodi + zona + importo + (tab ? tipo + percorso : percorso + tipo)
     + quanti + premio + accesso + tempoPagare + cauzioneNuovo + pausa + paracadute + ripubblica + riquadroLimitiP2P() +
     /* ⚠️ SOTTO LE SCATOLE NON C'E' PIU' NIENTE (17 set 2026,
        decisione di Andrea): qui stavano due righe sciolte — «Finche'
@@ -120521,7 +120780,7 @@ function renderNuovoOrdineP2P(){
      pubblica», e resta com'era. */
   box.innerHTML = foglio;
   if (typeof foglioAPassiP2P === 'function' && passiNuovoAccesiP2P(tabMetodo))
-    foglioAPassiP2P(box, [valuta + metodi + zona,
+    foglioAPassiP2P(box, [consiglio + valuta + metodi + zona,
                           importo + (tab ? tipo + percorso : percorso + tipo) + quanti + premio,
                           accesso + tempoPagare + cauzioneNuovo + pausa + paracadute + ripubblica],
                     compro, val, valCoin);
