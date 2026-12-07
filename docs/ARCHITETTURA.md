@@ -8563,9 +8563,16 @@
   i 38383 di Lightning della fotografia E le righe pubbliche del libro
   on-chain (`_onchain_per_gruppo_influencer`, dalla sua fotografia in
   memoria, a leva on-chain spenta nessuna); gli ordini in pausa fuori;
-  IN ORDINE DI ZONA (alfabetico senza maiuscole, nella zona prima chi
-  vende e poi il più nuovo, senza zona in fondo); la riga è
-  `_riga_gruppo_influencer`, e a prezzo fisso non dice la fee.
+  IN DUE GRUPPI (7 dic 2026, cantiere riepilogo-contanti, bozza B di
+  Andrea): «🟢 VENDONO BITCOIN» poi «🔵 COMPRANO BITCOIN», dentro per
+  zona (alfabetico senza maiuscole, il più nuovo prima, senza zona in
+  fondo al gruppo); `righe_gruppo_influencer` dà coppie `(lato, testo)`.
+  Ogni ordine è due righe (`_riga_gruppo_influencer`): «📍 <b>zona</b>»
+  sopra, «250–500 € · 12% fee al compratore» sotto; a prezzo fisso
+  niente fee. La zona passa da `zona_gruppo_influencer` (separatori →
+  virgole, TUTTO MAIUSCOLO → normale, sigle corte intatte, regioni col
+  trattino intere, al più 40 segni). I DOPPIONI si fondono: stesso lato,
+  zona, fee e fasce che si toccano → un ordine con la fascia intera.
   Una zona con «bitsa», «tabacc» o «ricaric» (`GRUPPO_INFLUENCER_ZONA_NO`,
   6 dic 2026) non entra: è il tabacchino scritto a mano dentro un
   «Contanti».
