@@ -39000,11 +39000,12 @@ def prove_gruppo_influencer():
            "INVITO_LUNGHEZZA": 6, "TELEGRAM_MINIAPP_LINK": "https://t.me/bot/app",
            "URL_PUBBLICO": "https://barattolo.store"}
     i = _SORGENTE.index("GRUPPO_INFLUENCER_ORA = ")
-    exec(_SORGENTE[i:_SORGENTE.index("\n", _SORGENTE.index("GRUPPO_INFLUENCER_MAX_RIGHE = "))], amb)
+    exec(_SORGENTE[i:_SORGENTE.index("\n\n\ndef zona_gruppo_influencer(")], amb)
     for nome in ("normalizza_codice_invito", "gruppo_influencer",
                  "imposta_gruppo_influencer", "ordine_per_gruppo_influencer",
                  "link_p2p_invito", "_evento_libro_p2p", "_premio_canale_p2p",
-                 "_fmt_eur", "_riga_gruppo_influencer", "righe_gruppo_influencer",
+                 "_fmt_eur", "zona_gruppo_influencer", "_cifre_gruppo_influencer",
+                 "_riga_gruppo_influencer", "righe_gruppo_influencer",
                  "testo_gruppo_influencer",
                  "annuncio_contanti_btc", "_e_gruppo_influencer"):
         exec(pezzo(nome), amb)
@@ -39076,10 +39077,11 @@ def prove_gruppo_influencer():
               ev("h", "sell", ["50.5"], ["Contanti"], -3, quando=50),
               {"kind": 38385, "tags": []}]
     righe = amb["righe_gruppo_influencer"](eventi, {"a": "Abruzzo", "b": "<Roma>"})
-    prova("solo il contanti da solo, vivo e in euro, per zona, con zona e fee",
-          ["• Compra BTC · 300 € · 📍 &lt;Roma&gt; · al prezzo di mercato",
-           "• Vende BTC · da 250 a 999 € · 📍 Abruzzo · 15% fee al compratore",
-           "• Vende BTC · 50,50 € · 3% fee al venditore"], righe)
+    prova("solo il contanti da solo, vivo e in euro, prima chi vende, con zona e fee "
+          "(due righe: la zona sopra, la cifra e la fee sotto)",
+          [("sell", "📍 <b>Abruzzo</b>\n250–999 € · 15% fee al compratore"),
+           ("sell", "📍 <i>zona non scritta</i>\n50,50 € · 3% fee al venditore"),
+           ("buy", "📍 <b>&lt;Roma&gt;</b>\n300 € · al prezzo di mercato")], righe)
 
     # --- 4bis) TUTTI E DUE I LIBRI, IN ORDINE DI ZONA (6 dic 2026, cantiere
     # jj-tutti-contanti): il riepilogo del 5 dic sera ne mostrava uno solo
@@ -39112,21 +39114,52 @@ def prove_gruppo_influencer():
                 oc("sell", 500.0, ["Contanti"], "Marche", fiat="CHF")]
     righe = amb["righe_gruppo_influencer"](ln, {"t": "Torino", "p": "Bari"}, libro_oc,
                                            {"p": 2000}, 1000)
-    prova("Lightning e on-chain insieme, per zona senza badare alle maiuscole, "
-          "nella zona prima chi vende e poi il piu' nuovo, senza zona in fondo; tabacchino, misti, "
+    prova("Lightning e on-chain insieme, prima chi vende e poi chi compra, dentro per zona "
+          "senza badare alle maiuscole, senza zona in fondo al suo gruppo; i due Torino "
+          "uguali (Lightning 10-249 e on-chain 10-999) fusi in uno; tabacchino, misti, "
           "presi, in pausa e franchi fuori; a prezzo fisso niente fee",
-          ["• Vende BTC · da 250 a 500 € · 📍 Abruzzo · 12% fee al compratore",
-           "• Vende BTC · da 250 a 999 € · 📍 Como · 20% fee al compratore",
-           "• Compra BTC · da 200 a 250 € · 📍 como · 8% fee al compratore",
-           "• Compra BTC · da 100 a 500 € · 📍 Lazio · 6% fee al compratore",
-           "• Compra BTC · da 10 a 249 € · 📍 Torino · al prezzo di mercato",
-           "• Compra BTC · da 10 a 999 € · 📍 Torino · al prezzo di mercato",
-           "• Vende BTC · 300 €"], righe)
+          [("sell", "📍 <b>Abruzzo</b>\n250–500 € · 12% fee al compratore"),
+           ("sell", "📍 <b>Como</b>\n250–999 € · 20% fee al compratore"),
+           ("sell", "📍 <i>zona non scritta</i>\n300 €"),
+           ("buy", "📍 <b>Como</b>\n200–250 € · 8% fee al compratore"),
+           ("buy", "📍 <b>Lazio</b>\n100–500 € · 6% fee al compratore"),
+           ("buy", "📍 <b>Torino</b>\n10–999 € · al prezzo di mercato")], righe)
+
+    # --- 4ter) LE ZONE IN UN MODO SOLO E I DOPPIONI (7 dic 2026, cantiere
+    # riepilogo-contanti, Andrea: «un po' troppo disordinato»; bozza B)
+    z = amb["zona_gruppo_influencer"]
+    prova("le zone scritte pulite: trattini e barre diventano virgole, il TUTTO "
+          "MAIUSCOLO torna normale, le sigle corte restano, le regioni col trattino intere",
+          ["Lombardia, Piemonte, Liguria", "Toscana, Emilia Romagna, Veneto",
+           "Umbria, Marche, Lazio", "Lazio RM", "Como", "L'Aquila",
+           "Emilia-Romagna, Friuli-Venezia Giulia", "Trentino-Alto Adige", "Torino", ""],
+          [z("LOMBARDIA-PIEMONTE-LIGURIA"), z("Toscana/Emilia Romagna/Veneto"),
+           z("Umbria-Marche-Lazio"), z("Lazio RM"), z("  como "), z("L'AQUILA"),
+           z("emilia - romagna / friuli-Venezia Giulia"), z("TRENTINO-ALTO ADIGE"),
+           z("Torino;"), z("  ")])
+    lunga = z("Milano centro, zona stazione centrale o anche Sesto San Giovanni")
+    prova("...una zona e' un posto e non una frase: oltre 40 segni si taglia coi puntini",
+          [True, True], [len(lunga) <= 40, lunga.endswith("…")])
+    doppi = amb["righe_gruppo_influencer"]([], {}, [
+        oc("buy", 249.0, ["Contanti"], "TORINO", 10.0, creato=10),
+        oc("buy", 999.0, ["Contanti"], "Torino", 200.0, creato=20),
+        oc("buy", 999.0, ["Contanti"], "Milano", 500.0, creato=30),
+        oc("buy", 50.0, ["Contanti"], "Milano", 10.0, creato=40),
+        oc("buy", 300.0, ["Contanti"], "Torino", 100.0, 5, creato=50),
+        oc("sell", 300.0, ["Contanti"], "Torino", 100.0, creato=60)], {}, 1000)
+    prova("i doppioni si fondono solo se tutto torna: stesso lato, stessa zona (scritta "
+          "come si vuole), stessa fee e fasce che si toccano; fasce staccate, fee diversa "
+          "o lato diverso restano a parte",
+          [("sell", "📍 <b>Torino</b>\n100–300 € · al prezzo di mercato"),
+           ("buy", "📍 <b>Milano</b>\n10–50 € · al prezzo di mercato"),
+           ("buy", "📍 <b>Milano</b>\n500–999 € · al prezzo di mercato"),
+           ("buy", "📍 <b>Torino</b>\n100–300 € · 5% fee al compratore"),
+           ("buy", "📍 <b>Torino</b>\n10–999 € · al prezzo di mercato")], doppi)
     prova("UNA ZONA CHE NON E' UN POSTO (6 dic 2026): «ricarica Bitsa» e il "
           "tabacchino scritti nella zona di un «Contanti» restano fuori, Lightning "
           "e on-chain; Como e Toscana no",
-          ["• Vende BTC · 300 € · 📍 Como · al prezzo di mercato",
-           "• Vende BTC · 200 € · 📍 Toscana · al prezzo di mercato"],
+          [("sell", "📍 <b>Como</b>\n300 € · al prezzo di mercato"),
+           ("sell", "📍 <b>Toscana</b>\n200 € · al prezzo di mercato")],
           amb["righe_gruppo_influencer"](
               [ev("z1", "sell", ["100"], ["Contanti"]),
                ev("z2", "sell", ["300"], ["Contanti"])],
@@ -39135,18 +39168,32 @@ def prove_gruppo_influencer():
                oc("sell", 999.0, ["Contanti"], "dal tabaccaio sotto casa", 100.0),
                oc("sell", 200.0, ["Contanti"], "Toscana")], {}, 1000))
     prova("...la pausa vale finche' dura: scaduta, l'ordine torna nel riepilogo",
-          True, "• Vende BTC · 100 € · 📍 Bari · al prezzo di mercato" in
+          True, ("sell", "📍 <b>Bari</b>\n100 € · al prezzo di mercato") in
           amb["righe_gruppo_influencer"](ln, {"p": "Bari"}, [], {"p": 2000}, 3000))
     t = amb["testo_gruppo_influencer"](righe, "https://t.me/bot/app?startapp=p2p_inv_BCD234")
     prova("il riepilogo: le righe, il deposito di garanzia e il link col codice",
           [True, True, True, ""],
-          [t.startswith("💵 <b>Bitcoin in contanti su Barattolo</b>\nGli ordini aperti adesso:\n\n• Vende"),
+          [t.startswith("💵 <b>Bitcoin in contanti su Barattolo</b>\nGli ordini aperti adesso:\n\n"
+                        "🟢 <b>VENDONO BITCOIN</b>\n\n📍 <b>Abruzzo</b>\n250–500 €"),
            "🔒 Sats bloccati in un deposito di garanzia fino allo scambio" in t,
            '<a href="https://t.me/bot/app?startapp=p2p_inv_BCD234">🫙 Apri lo Scambio P2P su Barattolo</a>' in t,
            amb["testo_gruppo_influencer"]([], "x")])
-    tante = amb["testo_gruppo_influencer"]([f"• riga {n}" for n in range(20)], "x")
-    prova("...un post e non un muro: quindici righe e «…e altri 5»",
-          [15, True], [tante.count("• riga"), "\n…e altri 5\n" in tante])
+    prova("DUE GRUPPI (7 dic 2026, bozza B): chi vende, poi chi compra, separati da una "
+          "riga vuota, gli ordini uno sotto l'altro",
+          "🟢 <b>VENDONO BITCOIN</b>\n\n📍 <b>Abruzzo</b>\n250–500 € · 12% fee al compratore\n"
+          "📍 <b>Como</b>\n250–999 € · 20% fee al compratore\n📍 <i>zona non scritta</i>\n300 €"
+          "\n\n🔵 <b>COMPRANO BITCOIN</b>\n\n📍 <b>Como</b>\n200–250 € · 8% fee al compratore\n"
+          "📍 <b>Lazio</b>\n100–500 € · 6% fee al compratore\n"
+          "📍 <b>Torino</b>\n10–999 € · al prezzo di mercato\n\n🔒",
+          t[t.index("🟢"):t.index("🔒") + 1])
+    solo_chi_compra = amb["testo_gruppo_influencer"]([("buy", "📍 <b>Lazio</b>\n100 €")], "x")
+    prova("...un gruppo senza ordini non si scrive",
+          [False, True], ["VENDONO" in solo_chi_compra, "COMPRANO" in solo_chi_compra])
+    tante = amb["testo_gruppo_influencer"](
+        [("sell" if n < 8 else "buy", f"📍 riga {n}") for n in range(20)], "x")
+    prova("...un post e non un muro: quindici ordini e «…e altri 5»",
+          [15, 8, True], [tante.count("📍 riga"), tante[:tante.index("🔵")].count("📍 riga"),
+                          "\n\n…e altri 5\n" in tante])
 
     # --- 5) IL GIRO: alle 18, una volta al giorno, ieri via, timbro prima
     chiamate = []
@@ -39205,7 +39252,7 @@ def prove_gruppo_influencer():
     prova("IL GIRO LEGGE ANCHE L'ON-CHAIN (6 dic 2026): senza ordini Lightning "
           "il post esce lo stesso, con quello on-chain",
           [1, True], [len(testi), bool(testi) and
-                      "• Vende BTC · da 250 a 500 € · 📍 Abruzzo" in testi[0]])
+                      "📍 <b>Abruzzo</b>\n250–500 € · 12% fee al compratore" in testi[0]])
     chiamate.clear(); testi.clear(); ora["h"] = 20; giro()
     esito = _aio.run(amb["_giro_gruppo_influencer"](forza=True))
     prova("«/canale gruppo ora» (6 dic 2026, Andrea: «manda subito [...] e da "

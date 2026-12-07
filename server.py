@@ -4457,15 +4457,48 @@ GRUPPO_INFLUENCER_ORA = 18      # l'ora italiana del riepilogo del giorno
 # restano come sono.
 GRUPPO_INFLUENCER_ZONA_NO = re.compile(r"bitsa|tabacc|ricaric", re.IGNORECASE)
 GRUPPO_INFLUENCER_MAX_RIGHE = 15  # oltre, «…e altri N» (un post, non un muro)
+GRUPPO_INFLUENCER_ZONA_MAX = 40   # una zona e' un posto, non una frase
+# LE ZONE SCRITTE IN UN MODO SOLO (7 dic 2026, cantiere riepilogo-contanti,
+# Andrea: «un po' troppo disordinato»): nel post delle 18 dello stesso
+# giorno c'erano «LOMBARDIA-PIEMONTE-LIGURIA», «Toscana/Emilia Romagna/
+# Veneto», «Umbria-Marche-Lazio». Trattini, barre e punti e virgola
+# diventano virgole, il TUTTO MAIUSCOLO torna normale (le sigle corte
+# come «RM» no), e le regioni col trattino nel nome restano intere.
+_ZONA_SEPARATORI = re.compile(r"\s*[/\-|;,+]\s*")
+_ZONA_COMPOSTE = {("emilia", "romagna"): "Emilia-Romagna",
+                  ("friuli", "venezia giulia"): "Friuli-Venezia Giulia",
+                  ("trentino", "alto adige"): "Trentino-Alto Adige"}
 
 
-def _riga_gruppo_influencer(lato: str, euro: list, zona: str, premio,
-                            mercato: bool = True) -> str:
-    """PURA: una riga del riepilogo, uguale per Lightning e on-chain.
-    «• Vende BTC · da 250 a 999 € · 📍 Abruzzo · 15% fee al compratore».
-    "" se non c'e' una cifra in euro: un ordine senza cifra non si
-    racconta. Il premio si dice solo a mercato: a prezzo fisso «al prezzo
-    di mercato» sarebbe una bugia."""
+def zona_gruppo_influencer(zona: str) -> str:
+    """PURA: la zona scritta da chi ha pubblicato, come la dice il
+    riepilogo. «LOMBARDIA-PIEMONTE-LIGURIA» -> «Lombardia, Piemonte,
+    Liguria»; «como» -> «Como»; «Lazio RM» resta com'e'. Non inventa
+    niente: cambia solo come e' scritta."""
+    z = " ".join(str(zona or "").split())
+    pezzi = [p for p in _ZONA_SEPARATORI.split(z) if p]
+    uniti = []
+    for p in pezzi:
+        if uniti:
+            comp = _ZONA_COMPOSTE.get((uniti[-1].casefold(), p.casefold()))
+            if comp:
+                uniti[-1] = comp
+                continue
+        uniti.append(p)
+    fuori = []
+    for p in uniti:
+        parole = [w.title() if (w.isupper() and sum(c.isalpha() for c in w) >= 4)
+                  else w for w in p.split(" ")]
+        p = " ".join(parole)
+        fuori.append(p[:1].upper() + p[1:])
+    z = ", ".join(fuori)
+    if len(z) > GRUPPO_INFLUENCER_ZONA_MAX:
+        z = z[:GRUPPO_INFLUENCER_ZONA_MAX - 1].rstrip(" ,") + "…"
+    return z
+
+
+def _cifre_gruppo_influencer(euro: list) -> list:
+    """PURA: le cifre in euro buone di un ordine (una, o la fascia)."""
     cifre = []
     for x in (euro or [])[:2]:
         try:
@@ -4474,36 +4507,49 @@ def _riga_gruppo_influencer(lato: str, euro: list, zona: str, premio,
             v = 0.0
         if v > 0 and v == v and v != float("inf"):
             cifre.append(v)
+    return cifre
+
+
+def _riga_gruppo_influencer(cifre: list, zona: str, fee: str) -> str:
+    """PURA: un ordine nel riepilogo, due righe (7 dic 2026, bozza B scelta
+    da Andrea): sopra la zona in grassetto, sotto la cifra e la fee.
+    «📍 <b>Lazio RM</b>\\n500–999 € · 20% fee al compratore». Le righe
+    corte non si spezzano a meta' sul telefono. "" senza cifra: un ordine
+    senza cifra non si racconta."""
     if not cifre:
         return ""
     eur = lambda v: f"{v:.0f}" if v == int(v) else _fmt_eur(v)
-    cifra = (f"da {eur(cifre[0])} a {eur(cifre[1])} €" if len(cifre) == 2
-             else f"{eur(cifre[0])} €")
-    verbo = "Vende" if lato == "sell" else "Compra"
-    riga = f"• {verbo} BTC · {cifra}"
-    if zona:
-        riga += f" · 📍 {html.escape(zona)}"
-    if mercato:
-        riga += f" · {_premio_canale_p2p('', round(float(premio or 0)))}"
-    return riga
+    cifra = (f"{eur(cifre[0])}–{eur(cifre[1])} €"
+             if len(cifre) == 2 and cifre[1] != cifre[0] else f"{eur(cifre[0])} €")
+    sotto = cifra + (f" · {fee}" if fee else "")
+    sopra = (f"📍 <b>{html.escape(zona)}</b>" if zona
+             else "📍 <i>zona non scritta</i>")
+    return f"{sopra}\n{sotto}"
 
 
 def righe_gruppo_influencer(eventi, zone: dict, onchain=None,
                             pause: dict = None, adesso: int = 0) -> list:
-    """PURA: dagli ordini vivi delle fotografie del libro alle righe del
-    riepilogo, solo quelli che passano il filtro di Jj.
+    """PURA: dagli ordini vivi delle fotografie del libro agli ordini del
+    riepilogo, solo quelli che passano il filtro di Jj, come coppie
+    `(lato, testo)` — il lato serve a `testo_gruppo_influencer` per i due
+    gruppi.
     TUTTI E DUE I LIBRI (6 dic 2026, cantiere jj-tutti-contanti): fino a
-    oggi leggeva solo i 38383 di Lightning, e gli ordini on-chain in
+    allora leggeva solo i 38383 di Lightning, e gli ordini on-chain in
     contanti — quasi tutti quelli della squadra di Jj, le sue regioni —
     nel post non c'erano mai (il 5 dic sera ne usci' uno solo su dieci).
     `onchain` sono le righe pubbliche del libro on-chain
     (`_p2p_onchain_riga_pubblica`, con `pausa_fino` se c'e'); `pause` le
     pause di Lightning `{ordine: fino}`. Un ordine in pausa non si prende,
     e nel riepilogo non entra.
-    IN ORDINE DI ZONA (6 dic 2026, scelta di Andrea sulla card): alfabetico
-    senza badare alle maiuscole, dentro la stessa zona prima chi vende, poi
-    il piu' nuovo; chi non ha scritto la zona va in fondo. Nel gruppo si
-    cerca chi sta vicino."""
+    PRIMA CHI VENDE, POI CHI COMPRA, E DENTRO PER ZONA (7 dic 2026, bozza B
+    scelta da Andrea; la zona in ordine alfabetico era la scelta del 6):
+    alfabetico senza badare alle maiuscole, nella stessa zona il piu'
+    nuovo prima; chi non ha scritto la zona va in fondo al suo gruppo.
+    I DOPPIONI SI FONDONO (7 dic): stesso lato, stessa zona, stessa fee e
+    fasce che si toccano — i due «Torino, 10–249 € e 10–999 €, al prezzo
+    di mercato» del post di quel giorno — diventano un ordine solo con la
+    fascia intera. Fasce staccate restano due: «10–999» su due ordini
+    «10–50» e «500–999» direbbe che a 100 € qualcuno c'e'."""
     adesso = int(adesso or 0)
     pause = pause or {}
     voci = []
@@ -4511,11 +4557,14 @@ def righe_gruppo_influencer(eventi, zone: dict, onchain=None,
     def _metti(lato, euro, zona, premio, mercato, quando):
         if GRUPPO_INFLUENCER_ZONA_NO.search(str(zona or "")):
             return
-        riga = _riga_gruppo_influencer(lato, euro, zona, premio, mercato)
-        if riga:
-            z = " ".join(str(zona or "").split()).casefold()
-            voci.append(((0 if z else 1, z, 0 if lato == "sell" else 1,
-                          -int(quando or 0)), riga))
+        cifre = _cifre_gruppo_influencer(euro)
+        if not cifre:
+            return
+        z = zona_gruppo_influencer(zona)
+        fee = _premio_canale_p2p("", round(float(premio or 0))) if mercato else ""
+        lato = "sell" if lato == "sell" else "buy"
+        voci.append({"lato": lato, "zona": z, "fee": fee,
+                     "da": cifre[0], "a": cifre[-1], "quando": int(quando or 0)})
 
     for ev in eventi or []:
         if ev.get("kind") != 38383:
@@ -4550,8 +4599,23 @@ def righe_gruppo_influencer(eventi, zone: dict, onchain=None,
                 else [r.get("euro")])
         _metti(r.get("lato"), euro, r.get("zona") or "", r.get("premio"),
                bool(r.get("mercato")), r.get("creato"))
-    voci.sort(key=lambda t: t[0])
-    return [r for _, r in voci]
+    # i doppioni: dal piu' nuovo, ognuno si fonde nel primo uguale che tocca
+    voci.sort(key=lambda v: -v["quando"])
+    fusi = []
+    for v in voci:
+        for f in fusi:
+            if ((f["lato"], f["zona"].casefold(), f["fee"])
+                    == (v["lato"], v["zona"].casefold(), v["fee"])
+                    and v["da"] <= f["a"] and f["da"] <= v["a"]):
+                f["da"], f["a"] = min(f["da"], v["da"]), max(f["a"], v["a"])
+                break
+        else:
+            fusi.append(dict(v))
+    fusi.sort(key=lambda v: (0 if v["lato"] == "sell" else 1,
+                             0 if v["zona"] else 1, v["zona"].casefold(),
+                             -v["quando"]))
+    return [(v["lato"], _riga_gruppo_influencer(
+                [v["da"], v["a"]], v["zona"], v["fee"])) for v in fusi]
 
 
 def _onchain_per_gruppo_influencer() -> list:
@@ -4575,17 +4639,27 @@ def _onchain_per_gruppo_influencer() -> list:
 
 
 def testo_gruppo_influencer(righe: list, link: str) -> str:
-    """PURA: il riepilogo del giorno nel gruppo dell'influencer. Vuoto se
-    non c'e' nessun ordine: un post «0 ordini» non e' una notizia, e in
-    casa d'altri e' rumore."""
+    """PURA: il riepilogo del giorno nel gruppo dell'influencer, dalle
+    coppie `(lato, testo)` di `righe_gruppo_influencer`. Vuoto se non c'e'
+    nessun ordine: un post «0 ordini» non e' una notizia, e in casa d'altri
+    e' rumore.
+    DUE GRUPPI (7 dic 2026, bozza B scelta da Andrea): «🟢 VENDONO BITCOIN»
+    e «🔵 COMPRANO BITCOIN», ognuno solo se ha ordini. Prima erano
+    mescolati in righe lunghe che sul telefono andavano a capo a meta'."""
     if not righe:
         return ""
     corpo = righe[:GRUPPO_INFLUENCER_MAX_RIGHE]
     altri = len(righe) - len(corpo)
+    gruppi = []
+    for lato, titolo in (("sell", "🟢 <b>VENDONO BITCOIN</b>"),
+                         ("buy", "🔵 <b>COMPRANO BITCOIN</b>")):
+        suoi = [t for l, t in corpo if l == lato]
+        if suoi:
+            gruppi.append(titolo + "\n\n" + "\n".join(suoi))
     testo = ("💵 <b>Bitcoin in contanti su Barattolo</b>\n"
-             "Gli ordini aperti adesso:\n\n" + "\n".join(corpo))
+             "Gli ordini aperti adesso:\n\n" + "\n\n".join(gruppi))
     if altri:
-        testo += f"\n…e altri {altri}"
+        testo += f"\n\n…e altri {altri}"
     testo += ("\n\n🔒 Sats bloccati in un deposito di garanzia fino allo scambio"
               f"\n<a href=\"{link}\">🫙 Apri lo Scambio P2P su Barattolo</a>"
               "\n\n#p2p #barattolo")
