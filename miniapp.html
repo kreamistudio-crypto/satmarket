@@ -84759,6 +84759,10 @@ let myP2PCoin = false;
    LTC, TRX, DOGE, ZEC, USDC e la rete Solana degli USDT, `p2p_coin_nuove`
    di /api/me (la leva P2P_MONETE_NUOVE_ATTIVO). Vedi `coinNuoveVisteP2P`. */
 let myP2PCoinNuove = false;
+/* ...e l'intervallo nelle monete su Lightning (7 dic 2026 sera, cantiere
+   range-monete): `p2p_intervallo_monete` di /api/me, la leva
+   P2P_INTERVALLO_MONETE (on-chain la porta la busta del libro on-chain) */
+let myP2PIntervalloMonete = false;
 let p2pOnchainLibro = {eventi: [], miei: [], quando: 0, rete: 'signet', minSats: 10000, oreDeposito: 6};
 let p2pOnchainMiei = [];        // /api/p2p/onchain/miei, gli ultimi trenta
 let p2pOnchainAperto = 0;       // lo scambio nella pagina; 0 = l'elenco
@@ -105593,14 +105597,17 @@ function avanzaOrdineP2P(ordine, azione, payload){
        della sua risposta. Senza questa riga la pagina dello scambio
        continuerebbe a mostrare «20–100 €» su uno scambio che vale 30. */
     const quantoCoin = (typeof valutaCoinP2P === 'function' && valutaCoinP2P(o.fiat)) ? o.euro : null;
+    /* ...e sull'intervallo nella moneta (7 dic 2026 sera, range-monete) i
+       capi del filo, in euro: servono al resto come per l'euro */
+    const coinIv = quantoCoin !== null && !!o.coinIntervallo;
     /* ...MA I DUE CAPI SI RICORDANO (27 nov 2026, il resto dell'intervallo):
        servono al rilascio, per sapere se e quanto resto torna nel libro
        (`restoIntervalloP2P`). Prima quelli del filo — il coordinatore li
        porta sull'ordine preso, ed e' la sua regola a fare il figlio — e se
        mancano quelli della riga. Una volta sola: la prima presa li dice. */
-    if (!(o.fasciaMax > 0) && quantoCoin === null) {
-      const lo = Math.floor(Number(ord.min_amount) || 0) || Math.floor(Number(o.euro) || 0);
-      const hi = Math.floor(Number(ord.max_amount) || 0) || Math.floor(Number(o.euroMax) || 0);
+    if (!(o.fasciaMax > 0) && (quantoCoin === null || coinIv)) {
+      const lo = Math.floor(Number(ord.min_amount) || 0) || Math.floor(Number(coinIv ? o.euroNodo : o.euro) || 0);
+      const hi = Math.floor(Number(ord.max_amount) || 0) || Math.floor(Number(coinIv ? o.euroNodoMax : o.euroMax) || 0);
       if (lo > 0 && hi > lo) { o.fasciaMin = lo; o.fasciaMax = hi; }
     }
     if (Number(ord.fiat_amount) > 0) { o.euro = Number(ord.fiat_amount); o.euroMax = 0; }
@@ -105618,6 +105625,24 @@ function avanzaOrdineP2P(ordine, azione, payload){
       if (Number(ord.fiat_amount) > 0) { o.euroNodo = Number(ord.fiat_amount); o.euroNodoMax = 0; }
       const cc = ordineCoinDaPmP2P(o.metodi || []);
       o.euro = cc ? cc.quanto : quantoCoin;
+      /* L'INTERVALLO NELLA MONETA (7 dic 2026 sera): i metodi dicono i due
+         capi, non la cifra. Chi ha preso ha la sua (`quantoScelto`); chi ha
+         pubblicato la riceve da lui (campo «quanto») e intanto la stima dal
+         controvalore, al cambio di adesso (`coinStimato`) */
+      if (cc && cc.quantoMin < cc.quanto) {
+        o.coinIntervallo = true;
+        o.coinMin = cc.quantoMin; o.coinMax = cc.quanto;
+        /* la cifra puo' essere arrivata prima di questo messaggio */
+        const giaDetta = !(Number(o.quantoScelto) > 0) && quantoValidoP2P(o, ((o.campiLoro || {}).quanto || {}).testo);
+        if (giaDetta) { o.quantoScelto = giaDetta; o.quantoDaLoro = true; }
+        if (Number(o.quantoScelto) > 0) { o.euro = Number(o.quantoScelto); o.coinStimato = false; }
+        else {
+          const r = typeof eurPerValutaCoinP2P === 'function' ? eurPerValutaCoinP2P(o.fiat) : 0;
+          o.euro = r > 0 && Number(o.euroNodo) > 0 ? Number(testoQuantoCoinP2P(o.euroNodo / r, o.fiat)) || cc.quantoMin
+                                                    : cc.quantoMin;
+          o.coinStimato = true;
+        }
+      }
       o.metodi = cc ? cc.metodi : (o.metodi || []).map(m => { const x = pmCoinP2P(m); return x ? x.metodo : m; });
     }
     /* i centesimi del tabacchino tornano dal `pm` (22 set 2026), con la
@@ -109532,7 +109557,8 @@ function confermaDettaglioP2P(){
   if (g && !g.ok) { toast(g.dillo); p2pDettImporto = 0; renderDettaglioP2P(); return; }
   /* IN MONETA A MERCATO (16 nov 2026, ricevi-mercato) la cifra in euro la
      fa il cambio di adesso, e fuori dalla fascia non si parte */
-  const gc = o.coinMercato && typeof sceltaCoinMercatoP2P === 'function' ? sceltaCoinMercatoP2P(o) : null;
+  const gc = o.coinMercato && typeof sceltaCoinMercatoP2P === 'function'
+    ? sceltaCoinMercatoP2P(o, undefined, o.coinIntervallo ? Number(p2pDettImporto) || 0 : 0) : null;
   if (gc && !gc.ok) { toast(gc.dillo, 6000); return; }
   /* in franchi il tetto tradotto e il suo segno (14 nov 2026, p2p-chf) */
   const codPresa = typeof valutaOrdineP2P === 'function' ? valutaOrdineP2P(o) : 'EUR';
@@ -109662,11 +109688,21 @@ async function eseguiPresaP2P(id, scelto, metodo, opz){
      `euroMax` a zero: questa riga non e' piu' un intervallo, e' lo
      scambio che ne e' nato. */
   let scelta = riga.euroMax ? Math.floor(Number(scelto) || 0) : 0;
+  /* L'INTERVALLO NELLA MONETA (7 dic 2026 sera, range-monete): la cifra
+     scelta e' nella moneta, coi decimali — niente floor —, ed e' quella
+     che la riga dello scambio porta e che parte verso chi ha pubblicato
+     (`quantoScelto`, campo cifrato «quanto»); al nodo va il suo controvalore */
+  const quantoCoin = riga.coinIntervallo && !riga.onchain ? Number(scelto) || 0 : 0;
+  if (riga.coinIntervallo && !riga.onchain && !(quantoCoin >= riga.euro && quantoCoin <= riga.euroMax)) {
+    toast('Scegli una cifra fra ' + fmtSoldiP2P(riga.euro, riga) + ' e ' + fmtSoldiP2P(riga.euroMax, riga) + ' '
+      + quantoSegnoP2P(riga) + '.');
+    return;
+  }
   /* IN MONETA A MERCATO (16 nov 2026, ricevi-mercato) la scelta si rifa'
      QUI col cambio di adesso, da qualunque strada si arrivi: e' la cifra in
      euro che il nodo trasforma in sats, e la riga resta nella moneta */
   if (riga.coinMercato) {
-    const gc = sceltaCoinMercatoP2P(riga);
+    const gc = sceltaCoinMercatoP2P(riga, undefined, quantoCoin);
     if (!gc.ok) { toast(gc.dillo, 6000); return; }
     scelta = gc.euro;
   }
@@ -109684,7 +109720,7 @@ async function eseguiPresaP2P(id, scelto, metodo, opz){
   let rip = null;
   let ord = {
     id: id, lato: riga.lato === 'sell' ? 'compro' : 'vendo', indice: 0, pubTrade: '',
-    stato: 'prendo', euro: riga.coinMercato ? riga.euro : (scelta || riga.euro), euroMax: 0, importoScelto: scelta,
+    stato: 'prendo', euro: riga.coinMercato ? (quantoCoin || riga.euro) : (scelta || riga.euro), euroMax: 0, importoScelto: scelta,
     sats: riga.sats, satsNetti: 0, metodoScelto: met,
     metodi: (riga.metodi || []).slice(), premium: riga.premium || 0, peer: '',
     /* la valuta della riga viaggia con lo scambio (gli USDT, 1 nov 2026):
@@ -109697,6 +109733,7 @@ async function eseguiPresaP2P(id, scelto, metodo, opz){
   if (typeof valutaCoinP2P === 'function' && valutaCoinP2P(riga.fiat))
     ord.euroNodo = scelta || Number(riga.euroNodo) || 0;
   if (riga.coinMercato) ord.coinMercato = true;
+  if (quantoCoin) ord.quantoScelto = quantoCoin;
   /* «Ricevi on-chain» scelto nel foglio dell'ordine (24 nov 2026): la riga
      lo ricorda, e l'indirizzo degli incassi non parte da solo */
   if (p2pDettOnchain === id && ord.lato === 'compro') ord.riceviOc = true;
@@ -109950,10 +109987,13 @@ function restoIntervalloP2P(o, azione){
   if (!((azione === 'release' && o.lato === 'vendo') || (azione === 'fiat-sent' && o.lato === 'compro')))
     return null;
   if (o.tabacchino) return null;
-  if (typeof valutaCoinP2P === 'function' && valutaCoinP2P(o.fiat)) return null;
+  /* in una moneta solo sull'intervallo nella moneta (7 dic 2026 sera): la
+     cifra presa e' il controvalore in euro del filo */
+  const coin = typeof valutaCoinP2P === 'function' && !!valutaCoinP2P(o.fiat);
+  if (coin && !o.coinIntervallo) return null;
   const lo = Math.floor(Number(o.fasciaMin) || 0);
   const hi = Math.floor(Number(o.fasciaMax) || 0);
-  const preso = Math.floor(Number(o.euro) || 0);
+  const preso = Math.floor(Number(coin ? o.euroNodo : o.euro) || 0);
   if (!(lo > 0 && hi > lo) || !(preso >= lo && preso <= hi)) return null;
   const resto = hi - preso;
   if (resto < lo) return null;
@@ -110485,6 +110525,9 @@ function reteCoinDaRecapitoP2P(righe){
    controvalore al cambio di adesso, arrotondato in su */
 function quantoDaMandareCoinP2P(o, r){
   const vc = o && typeof coinP2P === 'function' ? coinP2P(o) : null;
+  /* (7 dic 2026 sera, range-monete) la cifra di chi ha preso non e' ancora
+     arrivata: il controvalore del filo al cambio di adesso */
+  if (vc && r && vc.coin === r.coin && o.coinStimato) return importoCoinP2P(Number(o.euroNodo) || 0, eurPerCoinP2P(r));
   if (vc && r && vc.coin === r.coin) return testoQuantoCoinP2P(o.euro, vc.cod);
   return importoCoinP2P(o ? Number(o.euro) || 0 : 0, eurPerCoinP2P(r));
 }
@@ -110492,7 +110535,10 @@ function riquadroCifraCoinP2P(r, indirizzo, euro, o){
   if (!r) return '';
   /* in un ordine in moneta la cifra e' quella dell'ordine (16 nov 2026) */
   const vc = o && typeof coinP2P === 'function' ? coinP2P(o) : null;
-  if (vc && vc.coin === r.coin) {
+  /* (7 dic 2026 sera, range-monete) finche' la cifra di chi ha preso non
+     arriva, quella di un ordine in euro: il controvalore al cambio di adesso */
+  if (vc && vc.coin === r.coin && o.coinStimato) euro = Number(o.euroNodo) || euro;
+  if (vc && vc.coin === r.coin && !o.coinStimato) {
     const qc = testoQuantoCoinP2P(o.euro, vc.cod);
     return (qc ? rigaDato('Da mandare', qc + ' ' + r.coin,
         {vista: fmtQuantoCoinP2P(o.euro, vc.cod) + ' ' + r.coin, mono: true, copia: true})
@@ -115166,7 +115212,20 @@ function vestiCoinOrdineP2P(o){
   if (c.quantoMin < c.quanto) {
     o.coinIntervallo = true;
     if (o.onchain) o.euro_min = c.quantoMin;
-    else { o.euro = c.quantoMin; o.euroMax = c.quanto; }
+    else {
+      o.euro = c.quantoMin; o.euroMax = c.quanto;
+      /* SU LIGHTNING I CAPI DEL FILO SONO IN EURO (7 dic 2026 sera): al
+         cambio di adesso si prende solo dove la cifra in euro ci sta — e il
+         resto che torna nel libro ha il «Fino a» in euro abbassato, non
+         quello nel metodo. Senza il cambio, quelli scritti */
+      const r = o.coinMercato && typeof eurPerValutaCoinP2P === 'function' ? eurPerValutaCoinP2P(c.cod) : 0;
+      if (r > 0) {
+        const k = Math.pow(10, (valutaCoinP2P(c.cod) || {decimali: 6}).decimali);
+        const a = Math.max(c.quantoMin, Math.ceil((o.euroNodo - 0.5) / r * k - 1e-9) / k);
+        const b = Math.min(c.quanto, Math.floor((o.euroNodoMax + 0.5) / r * k - 1e-9) / k);
+        if (a < b) { o.euro = a; o.euroMax = b; }
+      }
+    }
   }
   return o;
 }
@@ -115233,12 +115292,15 @@ function intervalloCoinP2P(eur, tettoEur, cambio, minSats, maxSats, premio){
    dillo}. Fuori dalla fascia non si prende: la moneta si e' mossa troppo
    da quando l'ordine e' nato (alla scadenza la ripubblica lo rifa' col
    cambio nuovo) */
-function sceltaCoinMercatoP2P(o, eurPerUno){
+function sceltaCoinMercatoP2P(o, eurPerUno, quanto){
   const vc = coinP2P(o);
   const c = eurPerUno !== undefined ? (Number(eurPerUno) || 0) : (vc ? eurPerValutaCoinP2P(vc.cod) : 0);
   if (!vc || !(c > 0))
     return {ok: false, euro: 0, dillo: 'Aspetta un attimo: sto leggendo il cambio di ' + (vc ? vc.segno : 'questa moneta')};
-  const euro = Math.round((Number(o.euro) || 0) * c);
+  /* (7 dic 2026 sera, range-monete) sull'intervallo nella moneta la cifra
+     scelta da chi prende, `quanto` */
+  const q = Number(quanto) > 0 ? Number(quanto) : (Number(o.euro) || 0);
+  const euro = Math.round(q * c);
   const min = Number(o.euroNodo) || 0, max = Number(o.euroNodoMax) || 0;
   if (!(euro >= min && euro <= max))
     return {ok: false, euro: euro, dillo: 'Il prezzo di ' + vc.segno
@@ -117823,7 +117885,13 @@ function campiRipubblicaUgualeP2P(o, adesso){
   const c = campiRipubblicaP2P(o, null, 0);
   const valuta = typeof valutaOrdineP2P === 'function' ? valutaOrdineP2P(o) : 'EUR';
   const r = miaRipubblicaP2P(o);
-  return {euro: c.euro, euroMax: c.euroMax, sats: c.fisso ? c.sats : '', fisso: c.fisso,
+  /* L'INTERVALLO NELLA MONETA torna intervallo (7 dic 2026 sera,
+     range-monete): coi capi della riga, cioe' quel che resta da prendere al
+     cambio di adesso — su un resto, il resto; senza, il giudice del foglio
+     direbbe «l'importo è uno solo» e la ripubblica non partirebbe */
+  const ivCoin = !!(o && o.coinIntervallo && !o.onchain && Number(o.euroMax) > Number(o.euro));
+  return Object.assign(ivCoin ? {intervallo: true} : {},
+   {euro: c.euro, euroMax: c.euroMax, sats: c.fisso ? c.sats : '', fisso: c.fisso,
     metodi: c.metodi, zona: c.zona, filtro: c.filtro, paracadute: c.paracadute,
     /* il tempo per pagare torna uguale (18 nov 2026) */
     minutiPagare: typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P(o) : 0,
@@ -117840,7 +117908,7 @@ function campiRipubblicaUgualeP2P(o, adesso){
     lato: o && o.lato === 'compro' ? 'compro' : 'vendo',
     tab: {ordine: '', importo: '', scade: '', barre: ''},
     finestra: finestraGaranziaP2P(typeof p2pInfo !== 'undefined' ? p2pInfo : null),
-    adesso: adesso, scade: 0};
+    adesso: adesso, scade: 0});
 }
 /* ============ fine della ripubblica nel motore ============ */
 /* ---- la pausa: il foglio ---- */
@@ -120679,6 +120747,36 @@ function ordineCoinDaCampiP2P(v, lato, vc){
   }).join(',');
   const tettoEur = v.tettoEur !== undefined ? (Number(v.tettoEur) || 0)
     : (typeof maxEuroP2P === 'function' ? maxEuroP2P() : 0);
+  /* L'INTERVALLO NELLA MONETA (7 dic 2026 sera, cantiere range-monete):
+     «ETH (Ethereum) 0.01-0.3» nei metodi, e sul filo l'intervallo in euro
+     ESATTO al cambio di adesso — niente ±30%: preso un pezzo, il nodo
+     rimette nel libro il resto in euro, e con la fascia larga chi ha
+     pubblicato venderebbe fino al 30% oltre il suo massimo. Se la moneta
+     si muove, i capi che si possono prendere si stringono un poco
+     (`vestiCoinOrdineP2P` li conta al cambio di adesso); la ripubblica li
+     rifa' col cambio nuovo */
+  const qMax = v.intervallo && !v.fisso ? quantoCoinP2P(v.euroMax, vc.cod).n : 0;
+  if (qMax > q && Number(v.cambioCoin) > 0) {
+    const cc = Number(v.cambioCoin);
+    const min = Math.max(1, Math.round(q * cc));
+    let max = Math.round(qMax * cc);
+    if (tettoEur > 0) max = Math.min(max, Math.floor(tettoEur));
+    if (min < max) return {
+      kind: lato === 'compro' ? 'buy' : 'sell',
+      status: 'pending',
+      amount: 0,
+      fiat_code: 'EUR',
+      min_amount: min,
+      max_amount: max,
+      fiat_amount: 0,
+      payment_method: (v.metodi || []).map(m => {
+        const p = pmCoinP2P(m);
+        return metodoPmCoinIntervalloP2P(p ? p.metodo : m, q, qMax, vc.cod);
+      }).join(','),
+      premium: Math.round(Number(v.premio) || 0),
+      created_at: 0
+    };
+  }
   const rg = !v.fisso && eur > 0
     ? intervalloCoinP2P(eur, tettoEur, v.cambio, Number(v.minSats) || 0, Number(v.maxSats) || 0, v.premio) : null;
   if (rg) return {
@@ -123500,17 +123598,20 @@ function riempiDaP2P(){
    «Fino a» grande, «Da» piccolo e gia' pieno, le stesse frasi con la
    moneta al posto dell'euro; i due capi viaggiano nel metodo,
    «ETH (Ethereum) 0.01-0.5» (`metodoPmCoinP2P`), e la cifra scelta si
-   fissa alla presa. Per ora on-chain, dietro la leva del server
-   (`intervalloMonete` del libro) e a mercato: a prezzo fisso i sats sono
-   uno solo, quindi la cifra anche. ═══ */
+   fissa alla presa. On-chain e (dal 7 dic 2026 sera) su Lightning, dietro
+   la leva del server (`intervalloMonete` del libro on-chain,
+   `p2p_intervallo_monete` di /api/me) e a mercato: a prezzo fisso i sats
+   sono uno solo, quindi la cifra anche. ═══ */
 function coinFoglioP2P(){
   return typeof valutaCoinP2P === 'function'
     ? valutaCoinP2P(typeof valutaFoglioP2P === 'function' ? valutaFoglioP2P() : 'EUR') : null;
 }
 function intervalloMoneteFoglioP2P(){
   if (p2pNuovoFisso) return false;
-  if (!(typeof p2pNuovoOc !== 'undefined' && p2pNuovoOc)) return false;
-  return typeof p2pOnchainLibro === 'object' && !!p2pOnchainLibro && p2pOnchainLibro.intervalloMonete === true;
+  if (typeof p2pNuovoOc !== 'undefined' && p2pNuovoOc)
+    return typeof p2pOnchainLibro === 'object' && !!p2pOnchainLibro && p2pOnchainLibro.intervalloMonete === true;
+  /* ...e su Lightning (7 dic 2026 sera) con la leva di /api/me */
+  return typeof myP2PIntervalloMonete !== 'undefined' && myP2PIntervalloMonete === true;
 }
 /* la cifra di un campo del foglio: euro interi, o la moneta coi decimali */
 function cifraFoglioP2P(t){
@@ -123715,6 +123816,9 @@ async function inviaNuovoOrdineP2P(confermato){
      possono raccontare due cose diverse. */
   const ordine = ordineDaCampiP2P(
     {euro: campi.euro, euroMax: campi.euroMax, sats: campi.sats,
+     /* l'intervallo nella moneta (7 dic 2026 sera, range-monete): senza,
+        in moneta partirebbe il «Da» come cifra unica */
+     intervallo: campi.intervallo,
      fisso: campi.fisso, metodi: metodi, premio: p2pNuovoPremio,
      /* ⚠️ IL PREMIO DI BARATTOZON PASSA DA QUI (26 set 2026, il difetto
         «il premio non si vede»): fino a oggi qui c'era `sconto:
@@ -123891,8 +123995,9 @@ async function inviaNuovoOrdineP2P(confermato){
                       provvisorioP2P(agg.id) ? '' : agg.id,
                       /* la valuta dei franchi (14 nov 2026, cantiere p2p-chf) */
                       coinOrd ? coinOrd.cod : typeof chfP2P === 'function' && chfP2P(agg) ? 'CHF' : '',
-                      /* ...e la cifra della moneta (16 nov 2026) */
-                      coinOrd ? testoQuantoCoinP2P(ord.euro, coinOrd.cod) : '',
+                      /* ...e la cifra della moneta (16 nov 2026), o i suoi
+                         due capi col trattino (7 dic 2026 sera, range-monete) */
+                      coinOrd ? cifraCanaleCoinP2P(ord, ordine, coinOrd.cod) : '',
                       /* ...e il capo alto dell'intervallo (26 nov 2026): in
                          moneta no, la' il post dice la cifra della moneta */
                       coinOrd ? 0 : ord.euroMax);
@@ -124278,7 +124383,7 @@ const CHAT_RAFFICA = 60;         // quante buste si accettano al minuto
    una rottura: chi vende non vede la scelta e sceglie lui, com'era
    ieri. Fuori di casa non lo capisce nessuno per costruzione: e'
    la nostra busta cifrata, non un campo del coordinatore. */
-const CAMPI_P2P = ['euro', 'contatto', 'metodo'];
+const CAMPI_P2P = ['euro', 'contatto', 'metodo', 'quanto'];
 let p2pCampiOrdine = '';
 let p2pCampoMetodo = '';         // il metodo scelto con le pillole nel foglio
 let p2pChiaviChat = {};          // sk+peer -> {conv, firma}: l'ECDH costa
@@ -124379,6 +124484,9 @@ function campoScrivi(o, tipo, campo, mio){
   const primoEuro = !mio && tipo === 'euro' && !c;
   mappa[tipo] = campo;
   if (mio) o.campiMiei = mappa; else o.campiLoro = mappa;
+  /* LA CIFRA SCELTA NELLA MONETA (7 dic 2026 sera, range-monete): chi ha
+     preso la dice, e la riga di chi ha pubblicato smette di stimarla */
+  if (!mio && tipo === 'quanto') quantoArrivatoP2P(o, campo.testo);
   if (!mio && p2pCampiOrdine !== o.id) o.campiNuovi = 1;
   scriviOrdineP2P(o);
   /* IL RECAPITO DEGLI EURO MUOVE LO SCAMBIO (18 set 2026, terzo giro):
@@ -125355,7 +125463,68 @@ function metodoDaDireP2P(o){
   if (typeof P2P_FINALI !== 'undefined' && P2P_FINALI.indexOf(o.stato) >= 0) return '';
   return (o.metodi || []).indexOf(o.metodoScelto) >= 0 ? o.metodoScelto : '';
 }
+/* ---- LA CIFRA SCELTA NELLA MONETA (7 dic 2026 sera, cantiere
+   range-monete, Andrea: «Tutto su tutto») ----
+   Su Lightning un ordine «da 0,01 a 0,3 ETH» e' sul filo un intervallo in
+   euro: il nodo sa quanti euro ha preso chi prende, non quanti ETH. La
+   cifra nella moneta la dice chi ha preso a chi ha pubblicato con un
+   campo cifrato in piu', «quanto», gemello di «metodo»: un fatto deciso
+   alla presa, che riparte finche' non e' arrivato. Chi ha pubblicato la
+   prende solo se sta nei capi dell'ordine e torna col controvalore del
+   filo al cambio di adesso (scarto `P2P_QUANTO_SCARTO`, o un euro): se no
+   resta la stima, e il riquadro di chi paga dice la cifra in euro. */
+const P2P_QUANTO_SCARTO = 0.1;
+/* PURA: la cifra arrivata, se si puo' credere, o 0 */
+function quantoValidoP2P(o, testo, eurPerUno){
+  if (!o || !o.coinIntervallo) return 0;
+  const vc = typeof coinP2P === 'function' ? coinP2P(o) : null;
+  if (!vc) return 0;
+  const q = quantoCoinP2P(testo, vc.cod);
+  if (q.vuoto || q.storto || !(q.n > 0)) return 0;
+  const lo = Number(o.coinMin) || 0, hi = Number(o.coinMax) || 0;
+  if (!(lo > 0 && hi > lo) || q.n < lo || q.n > hi) return 0;
+  const r = eurPerUno !== undefined ? (Number(eurPerUno) || 0)
+    : (typeof eurPerValutaCoinP2P === 'function' ? eurPerValutaCoinP2P(vc.cod) : 0);
+  const eur = Number(o.euroNodo) || 0;
+  if (r > 0 && eur > 0 && Math.abs(q.n * r - eur) > Math.max(1, eur * P2P_QUANTO_SCARTO)) return 0;
+  return q.n;
+}
+/* dal campo «quanto» arrivato: la riga di chi ha pubblicato smette di
+   stimare. Chi ha preso la sua l'ha gia', e non la cambia nessuno */
+function quantoArrivatoP2P(o, testo){
+  if (!o || (Number(o.quantoScelto) > 0 && !o.quantoDaLoro)) return o;
+  const n = quantoValidoP2P(o, testo);
+  if (!n) return o;
+  o.quantoScelto = n; o.quantoDaLoro = true;
+  o.euro = n; o.coinStimato = false;
+  return o;
+}
+/* PURA: la cifra che questo telefono deve ancora dire, o '' — come il
+   metodo: solo chi ha preso, a controparte nota, non gia' partita, non a
+   scambio finito */
+function quantoDaDireP2P(o){
+  if (!o || o.quantoDaLoro || !(Number(o.quantoScelto) > 0) || !o.peer) return '';
+  if ((o.campiMiei || {}).quanto) return '';
+  if (typeof P2P_FINALI !== 'undefined' && P2P_FINALI.indexOf(o.stato) >= 0) return '';
+  return testoQuantoCoinP2P(o.quantoScelto, o.fiat);
+}
+let p2pQuantoInviato = {};      // per sessione, come `p2pMetodoInviato`
+function pianificaQuantoP2P(id){
+  const o = ordiniP2P()[id];
+  const q = quantoDaDireP2P(o);
+  if (!q) return;
+  const st = p2pQuantoInviato[id];
+  if (st === 'in-corso' || st === 'fatto') return;
+  if (typeof st === 'number' && Date.now() - st < P2P_METODO_RIPROVA_MS) return;
+  if (!chiaviChatOrdine(o)) return;
+  p2pQuantoInviato[id] = 'in-corso';
+  campoInvia(o, 'quanto', q)
+    .then(() => { p2pQuantoInviato[id] = 'fatto'; })
+    .catch(() => { p2pQuantoInviato[id] = Date.now(); });
+}
 function pianificaMetodoP2P(id){
+  /* la cifra scelta nella moneta parte per la stessa strada */
+  if (typeof pianificaQuantoP2P === 'function') pianificaQuantoP2P(id);
   const o = ordiniP2P()[id];
   const m = metodoDaDireP2P(o);
   /* ...e lo stesso fatto al server, per l'avviso a chi ha pubblicato
@@ -125377,7 +125546,7 @@ function pianificaMetodoP2P(id){
    messaggio del coordinatore */
 function pianificaMetodiP2P(){
   const tutti = ordiniP2P();
-  for (const id in tutti) if (tutti[id] && tutti[id].metodoScelto && tutti[id].peer) pianificaMetodoP2P(id);
+  for (const id in tutti) if (tutti[id] && (tutti[id].metodoScelto || tutti[id].quantoScelto) && tutti[id].peer) pianificaMetodoP2P(id);
 }
 
 /* ---- LA SCELTA SI VEDE, DI QUA E DI LA' (13 nov 2026, cantiere
@@ -132706,10 +132875,11 @@ async function pubblicaDaSoloP2P(o, cambia){
   /* in moneta col cambio di adesso e i tetti del nodo (16 nov 2026,
      ricevi-mercato): a mercato l'intervallo si rifa' attorno al
      controvalore di oggi */
-  const ordine = ordineDaCampiP2P({euro: campi.euro, euroMax: campi.euroMax, sats: campi.sats,
+  const ordine = ordineDaCampiP2P(Object.assign(campi.intervallo ? {intervallo: true} : {},
+   {euro: campi.euro, euroMax: campi.euroMax, sats: campi.sats,
     fisso: campi.fisso, metodi: campi.metodi.slice(), premio: campi.premio, premioTab: '',
     scade: 0, adesso: adesso, cambio: campi.cambio, valuta: campi.valuta,
-    cambioCoin: campi.cambioCoin || 0, minSats: campi.minSats, maxSats: campi.maxSats}, lato);
+    cambioCoin: campi.cambioCoin || 0, minSats: campi.minSats, maxSats: campi.maxSats}), lato);
   const ord = {
     id: '', lato: lato, indice: 0, pubTrade: '', mio: true, stato: 'pubblico',
     euro: ordine.max_amount ? ordine.min_amount : ordine.fiat_amount,
@@ -135068,6 +135238,16 @@ function convenienzaCanaleP2P(ord){
   }
   const p = Number(ord.premium);
   return Number.isFinite(p) ? Math.round(p) : null;
+}
+/* PURA: la cifra di un ordine in moneta per il post del canale, col
+   punto: «0.0153», o i capi dei metodi del filo «0.01-0.3» (7 dic 2026
+   sera, range-monete: il server la legge col giudice del libro) */
+function cifraCanaleCoinP2P(ord, ordine, cod){
+  const cc = ord && ord.coinIntervallo && ordine
+    ? ordineCoinDaPmP2P(String(ordine.payment_method || '').split(',').filter(Boolean)) : null;
+  if (cc && cc.quantoMin < cc.quanto)
+    return testoQuantoCoinP2P(cc.quantoMin, cod) + '-' + testoQuantoCoinP2P(cc.quanto, cod);
+  return testoQuantoCoinP2P(ord ? ord.euro : 0, cod);
 }
 async function annunciaCanaleP2P(lato, euro, metodo, premio, ordine, valuta, cifra, euroMax){
   if (DEMO || VETRINA || !myTgId) return;
@@ -139664,6 +139844,7 @@ async function avvia(){
     myP2POnchainUsdt = !!me.p2p_onchain_usdt;
     myP2PCoin = !!me.p2p_coin;
     myP2PCoinNuove = me.p2p_coin_nuove === true;
+    myP2PIntervalloMonete = me.p2p_intervallo_monete === true;
     /* ...e le pillole «No altcoin» e «No stablecoin» (18 nov 2026): la leva
        le offre, e quelle ricordate su questo telefono rientrano nel filtro */
     myP2PBitcoinOnly = !!me.p2p_bitcoin_only;

@@ -32299,7 +32299,8 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   e PUBBLICA si mostra comunque, col profilo che ha qui — era già così
   dai volti sul libro. Il verbale: CANTIERI, «L'avviso vi vedete esce
   da tutti i fogli del P2P».
-  LA LETTURA DEL VECCHIO CAMPO RESTA: `CAMPI_P2P` è ancora di tre e
+  LA LETTURA DEL VECCHIO CAMPO RESTA: `CAMPI_P2P` è ancora di tre (di
+  quattro dal 7 dic 2026, con `quanto`: la cifra scelta nella moneta) e
   `campoArriva` accetta un `contatto` da un'app di ieri; a cambiare è
   `inviaCampoP2P`, che scrive il solo `euro`. Il verbale: CANTIERI,
   «Le parti si vedono».
@@ -40388,7 +40389,28 @@ L'INTERVALLO NELLE MONETE (7 dic 2026, cantiere range-monete; il perché in
   minimo, `euroMax`); `metodoPmCoinIntervalloP2P` scrive il metodo,
   `daMonetaP2P` il «Da» di serie (10 € o i sats minimi ×1,25, per eccesso a
   due cifre), `corpoSceltaOcP2P` la cifra mandata, `valeCoinOrdineP2P` i
-  capi coi messaggi dell'euro. Lightning NON ancora: in moneta l'importo e'
-  uno solo (il nodo vede un ordine EUR; la cifra scelta dovrebbe viaggiare
-  come la scelta del metodo, `p2p_metodi_scelti`). Prove:
+  capi coi messaggi dell'euro. SU LIGHTNING (7 dic 2026 sera; il perche' in
+  CANTIERI, «L'intervallo nelle monete, su Lightning») Mostro non tocca
+  niente: `ordineCoinDaCampiP2P` manda un ordine EUR a mercato coi capi
+  ESATTI al cambio di quando si pubblica (`round(lo·c)`, `round(hi·c)`,
+  tagliato dal tetto; niente ±30% di `intervalloCoinP2P`, che col resto del
+  nodo farebbe vendere fino al 30% oltre il massimo) e i capi nella moneta
+  nei metodi. `vestiCoinOrdineP2P` stringe i capi della riga a quel che i
+  capi in euro del filo comprano al cambio di adesso (cosi' il resto rimesso
+  nel libro dice il suo «Fino a»). Chi prende sceglie x nella moneta: al
+  nodo va `round(x·cambio)` (`sceltaCoinMercatoP2P(o, r, quanto)`), la
+  riga porta `quantoScelto`, e x viaggia a chi ha pubblicato nel campo
+  cifrato `quanto` (`CAMPI_P2P` a quattro; `pianificaQuantoP2P`, gemella di
+  `pianificaMetodoP2P`, riparte finche' non e' partita). Chi ha pubblicato
+  la crede solo dentro i capi (`coinMin`/`coinMax`, dall'aggiornamento del
+  nodo) e se torna col filo entro `P2P_QUANTO_SCARTO` (10%, o un euro)
+  (`quantoValidoP2P`); intanto `coinStimato`: la cifra dal controvalore del
+  filo al cambio di adesso, e il riquadro di chi paga usa il ramo
+  dell'euro. Il resto (`restoIntervalloP2P`) conta il preso in euro del
+  filo (`euroNodo`). La ripubblica rifa' l'intervallo coi capi della riga
+  (`campiRipubblicaUgualeP2P`). Server: `/api/me` porta
+  `p2p_intervallo_monete`; `_euro_libro` di un ordine preso (un `fa` solo)
+  dice «≈ 0,2 ETH» al cambio di adesso (`cambio_coin_noto_ora`), senza
+  cambio gli euro; il post del canale «da 0,01 a 0,3 ETH». Le altre app
+  Mostro vedono un ordine in euro «da… a…» col metodo coi due capi. Prove:
   `prove_intervallo_monete`, `collaudo_intervallo_monete`.

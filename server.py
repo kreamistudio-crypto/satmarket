@@ -67588,6 +67588,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e le monete nuove (7 dic 2026, cantiere p2p-reti-monete): la loro
     # leva d'emergenza; sul telefono valgono insieme ai cancelli di sopra
     profilo["p2p_coin_nuove"] = P2P_MONETE_NUOVE_ATTIVO is True
+    # ...e l'intervallo nelle monete su Lightning (7 dic 2026 sera, cantiere
+    # range-monete): la sua leva (on-chain la porta la busta del libro)
+    profilo["p2p_intervallo_monete"] = P2P_INTERVALLO_MONETE is True
     # ...e l'interruttore «₿ Bitcoin only» del Filtro (18 nov 2026,
     # cantiere bitcoin-only): la leva lo OFFRE, la scelta sta nel telefono
     profilo["p2p_bitcoin_only"] = bool(P2P_BITCOIN_ONLY_ATTIVO)
@@ -90201,6 +90204,9 @@ async def annuncia_ordine_p2p_canale(req: Request,
         nome = next(n for n, c in P2P_COIN_METODI.items() if c == moneta)
         letto = _coin_ordine_libro([f"{nome} {str(d.get('cifra') or '').strip()[:20]}"])
         cifra_coin = f"{letto[1]} {letto[0]}" if letto else ""
+        # (7 dic 2026 sera, range-monete) coi due capi, «da 0,01 a 0,3 ETH»
+        if letto and len(letto) > 4 and letto[3]:
+            cifra_coin = f"da {letto[4]} a {letto[1]} {letto[0]}"
         # (7 dic 2026, p2p-reti-monete) una moneta nuova a leva spenta: niente post
         chf_chiuso = chf_chiuso or not P2P_COIN_ATTIVO or p2p_metodi_nuovi_spenti([nome])
     # NIENTE CODICI NEI CANALI (6 dic 2026, niente-bitsa): un ordine con
@@ -96485,11 +96491,6 @@ def _euro_libro(valori, metodi=None) -> str:
     moneta, «0,0153 ETH»: il `fa` e' solo il controvalore per il nodo."""
     co = globals().get("_coin_ordine_libro")
     coin = co(metodi) if co and metodi else None
-    if coin:
-        # (7 dic 2026, range-monete) l'intervallo, «da 0,01 a 0,5 ETH»
-        if len(coin) > 4 and coin[3]:
-            return f"da {coin[4]} a {coin[1]} {coin[0]}"
-        return f"{coin[1]} {coin[0]}"
     nums = []
     for v in valori or []:
         try:
@@ -96498,6 +96499,25 @@ def _euro_libro(valori, metodi=None) -> str:
             continue
         if n > 0:
             nums.append(n)
+    if coin:
+        # (7 dic 2026, range-monete) l'intervallo, «da 0,01 a 0,5 ETH»...
+        if len(coin) > 4 and coin[3]:
+            # ...ma su Lightning, preso, il `fa` e' UNO: il controvalore in
+            # euro della cifra scelta, e la cifra si dice al cambio di
+            # adesso, «≈ 0,05 ETH»; senza il cambio, gli euro del filo
+            if len(nums) == 1:
+                cn = globals().get("cambio_coin_noto_ora")
+                r = float((cn() if cn else {}).get(coin[0].lower()) or 0)
+                if r > 0:
+                    q = nums[0] / r
+                    t = (f"{q:,.2f}" if coin[0] in ("USDe", "USDC")
+                         else f"{q:,.6f}".rstrip("0").rstrip("."))
+                    return "≈ " + t.replace(",", "X").replace(".", ",").replace("X", ".") + f" {coin[0]}"
+                coin = None
+            else:
+                return f"da {coin[4]} a {coin[1]} {coin[0]}"
+        if coin:
+            return f"{coin[1]} {coin[0]}"
     esatto = max([_euro_tabacchino(m) for m in metodi or []] + [0.0])
     cent = round(esatto * 100)
     tondi = {round(esatto), -(-cent // 100)}   # il piu' vicino, e per eccesso

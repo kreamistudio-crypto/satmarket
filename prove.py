@@ -76480,17 +76480,20 @@ def prove_p2p_dettaglio():
     _rq = pezzo_js(mini, "function renderQuantoP2P(){", "\n}\n")
     prova("...e chi torna a cambiare la cifra ritrova la sua; la prima volta il campo e' vuoto",
           (True, False),
-          ("esc(String((p2pDettOrdine === riga.id && p2pDettImporto) || ''))" in _rq,
+          # (7 dic 2026, range-monete) la cifra scritta come la moneta la vuole
+          ("((p2pDettOrdine === riga.id && p2pDettImporto) || '')" in _rq
+           and "esc(giaScelto ? scritto(giaScelto) : '')" in _rq,
            "|| riga.euro))" in _senza_commenti_js(_rq)))
     prova("...la fascia sta nel segnaposto, e i due capi sono due tasti che non confermano",
           (True, True, True, False),
-          ("placeholder=\"' + esc(String(riga.euro)) + ' \\u2013 '" in _rq,
+          ("placeholder=\"' + esc(scritto(riga.euro)) + ' \\u2013 '" in _rq,
            "onclick=\"mettiQuantoP2P(\\'min\\')\">Minimo · ' + capo(riga.euro)" in _rq,
            "onclick=\"mettiQuantoP2P(\\'max\\')\">Massimo · ' + capo(riga.euroMax)" in _rq,
            "confermaQuantoP2P(" in _senza_commenti_js(
                pezzo_js(mini, "function mettiQuantoP2P(quale){", "\n}\n"))))
     _bq = (_fn_js(mini, "function stimaQuantoP2P(){")
-           + _fn_js(mini, "function mettiQuantoP2P(quale){") + r"""
+           + _fn_js(mini, "function mettiQuantoP2P(quale){")
+           + _fn_js(mini, "function ripuliQuantoP2P(riga, inp){") + r"""
 const NODI = {p2pQuantoInp: {value: ''}, p2pQuantoStima: {textContent: 'vecchia'}};
 const el = id => NODI[id];
 const ripuliCifreP2P = i => String(i.value).replace(/[^0-9]/g, '');
@@ -76625,8 +76628,10 @@ console.log(JSON.stringify(out));
     # lo ripesca da `order.payment_method`, cioe' l'elenco intero di
     # chi ha pubblicato. Quindi la scelta viaggia sul NOSTRO filo, e la
     # riga che lo dice sta scritta accanto al lettore.
-    prova("il vocabolario dei tipi e' chiuso a tre", True,
-          "const CAMPI_P2P = ['euro', 'contatto', 'metodo'];" in mini)
+    # (7 dic 2026 sera, range-monete) a quattro: «quanto», la cifra scelta
+    # nella moneta, gemella di «metodo» (prove_intervallo_monete)
+    prova("il vocabolario dei tipi e' chiuso a quattro", True,
+          "const CAMPI_P2P = ['euro', 'contatto', 'metodo', 'quanto'];" in mini)
     prova("...e la verifica sui byte e' a verbale accanto al lettore",
           True, "`order.payment_method`" in mini
           and "get_fiat_amount_requested" in mini
@@ -78456,8 +78461,8 @@ def prove_parti_si_vedono():
     # LA LETTURA RESTA, ed e' la parte da non togliere: un'app di ieri
     # (o di un altro) puo' ancora mandarne uno, e quel che arriva si
     # mostra. Il vocabolario delle buste non si tocca.
-    prova("il vocabolario delle buste resta di tre", True,
-          "const CAMPI_P2P = ['euro', 'contatto', 'metodo'];" in mini)
+    prova("il vocabolario delle buste resta chiuso (a quattro dal 7 dic 2026)", True,
+          "const CAMPI_P2P = ['euro', 'contatto', 'metodo', 'quanto'];" in mini)
     prova("...e quel che arriva si mostra ancora", True,
           "esc(loro.contatto.testo)" in mini)
 
@@ -87593,8 +87598,8 @@ def prove_p2p_chat():
     # vietato, e il perche' e' qui sopra): e' UNO per scambio, lo
     # scrive un lato solo, e vince il piu' recente come gli altri due.
     # I suoi casi girano in prove_p2p_dettaglio.
-    prova("il vocabolario dei tipi resta chiuso, e adesso a tre", True,
-          "const CAMPI_P2P = ['euro', 'contatto', 'metodo'];" in mini)
+    prova("il vocabolario dei tipi resta chiuso, e adesso a quattro", True,
+          "const CAMPI_P2P = ['euro', 'contatto', 'metodo', 'quanto'];" in mini)
     prova("le cinque forme conosciute, piu' quella libera", True,
           all("forma: '" + f + "'" in cod for f in
               ("sepa", "revolut", "satispay", "paypal", "contanti"))
@@ -88664,8 +88669,11 @@ def prove_p2p_pubblica():
             continue
         prova("il campo %s e' testo filtrato, non un number" % _id, True,
               'type="text"' in _tag and 'type="number"' not in _tag
-              and 'inputmode="numeric"' in _tag
-              and 'onbeforeinput="soloCifreP2P(event)"' in _tag)
+              # (7 dic 2026, range-monete) «Quanto» in una moneta ha la virgola
+              and ('inputmode="numeric"' in _tag
+                   or 'inputmode="\' + (vcQ ? \'decimal\' : \'numeric\') + \'"' in _tag)
+              and ('onbeforeinput="soloCifreP2P(event)"' in _tag
+                   or 'onbeforeinput="\' + (vcQ ? \'soloCentesimiP2P\' : \'soloCifreP2P\') + \'(event)"' in _tag))
     # E IL TRONCAMENTO MUTO NON TORNA: nessuno dei posti che portano una
     # cifra rifa' `Math.floor` su quel che arriva dai campi.
     prova("nessun troncamento muto su una cifra dei campi", [],
@@ -88685,7 +88693,8 @@ def prove_p2p_pubblica():
     prova("i tre campi del foglio si leggono dalla rete", True,
           # (16 nov 2026) ...e in una moneta coi suoi decimali
           "p2pNuovoEuro = ((tabacchinoP2P(p2pNuovoMetodi) && p2pLato !== 'compro') || inCoin) ? ripuliCentesimiP2P(e) : ripuliCifreP2P(e)" in camb
-          and "p2pNuovoEuroMax = ripuliCifreP2P(x)" in camb
+          # (7 dic 2026, range-monete) ...anche il massimo nella moneta
+          and "p2pNuovoEuroMax = inCoin ? ripuliCentesimiP2P(x) : ripuliCifreP2P(x)" in camb
           and "p2pNuovoSats = ripuliCifreP2P(s)" in camb)
     # E IL SECONDO CAMPO DELL'IMPORTO NON C'E' PIU' (22 set 2026): con
     # lui se ne vanno la nota «non combaciano» e il dialogo, che con
@@ -88693,8 +88702,12 @@ def prove_p2p_pubblica():
     prova("del secondo importo del tabacchino non resta niente", [0, 0, 0, 0],
           [mini.count("p2pNuovoTabImporto"), mini.count("notaTabP2P"),
            mini.count("p2pNuovoTabConfermato"), mini.count("Gli importi non combaciano")])
-    prova("...e cosi' l'importo scelto", 2,
-          mini.count("quantoValeP2P(riga, ripuliCifreP2P(inp))"))
+    # (7 dic 2026, range-monete) dalla rete di «Quanto», che in moneta e'
+    # quella dei centesimi
+    prova("...e cosi' l'importo scelto", [2, True],
+          [mini.count("quantoValeP2P(riga, ripuliQuantoP2P(riga, inp))"),
+           "return vc ? ripuliCentesimiP2P(inp) : ripuliCifreP2P(inp);"
+           in pezzo_js(mini, "function ripuliQuantoP2P(riga, inp){", "\n}\n")])
     # IL BOTTONE SPENTO DICE PERCHE': un «Invia» che non risponde e
     # non spiega e' un vicolo cieco muto (la lezione dell'annullo).
     prova("...e quel che manca ha sempre un nome",
@@ -178453,8 +178466,11 @@ console.log(JSON.stringify(out));
     prova("le strade del mercato in moneta: lettore, presa, risposta del nodo, scarto, ripubblica, Riprova",
           [True] * 9,
           ["(fa.length === 1 && typeof vestiCoinOrdineP2P" not in ev and "vestiCoinOrdineP2P(o)" in ev,
-           "sceltaCoinMercatoP2P(riga)" in ep and "euro: riga.coinMercato ? riga.euro" in ep,
-           "sceltaCoinMercatoP2P(o)" in cd and "gc ? gc.euro : 0" in cd,
+           # (7 dic 2026 sera, range-monete) ...con la cifra scelta nella moneta
+           "sceltaCoinMercatoP2P(riga, undefined, quantoCoin)" in ep
+           and "euro: riga.coinMercato ? (quantoCoin || riga.euro)" in ep,
+           "sceltaCoinMercatoP2P(o, undefined, o.coinIntervallo ? Number(p2pDettImporto) || 0 : 0)" in cd
+           and "gc ? gc.euro : 0" in cd,
            "o.euro = cc ? cc.quanto : quantoCoin;" in mini and "o.euroNodo = Number(ord.fiat_amount)" in mini,
            "avvisoCambioCoinP2P(o)" in rn,
            "return false;\n  if (!valeNuovoOrdineP2P" not in ps and "valutaCoinP2P(campi.valuta)) return false" not in ps,
@@ -178503,7 +178519,7 @@ console.log(JSON.stringify(out));
           ["return vesti({" in ev,
            "vestiCoinOrdineP2P(o);" in _fn_js(mini, "function rigaDaServerP2P(id, s, tk, stato, adesso){"),
            "ord.metodi = String(ordine.payment_method || '').split(',').filter(Boolean);\n    vestiCoinOrdineP2P(ord);" in pub,
-           "coinOrd ? testoQuantoCoinP2P(ord.euro, coinOrd.cod) : ''" in pub,
+           "coinOrd ? cifraCanaleCoinP2P(ord, ordine, coinOrd.cod) : ''" in pub,
            "((p2pNuovoFisso || valCoin) ? '' :" in fog,
            # (7 dic 2026, range-monete) ...e il massimo dell'intervallo nella moneta
            "if ((modo === 'min' || modo === 'max') && typeof valutaCoinP2P === 'function'" in _fn_js(mini, "function apriEuroTabP2P(modo){")])
@@ -178547,9 +178563,7 @@ console.log(JSON.stringify(out));
     prova("controprova: col tastierino a due decimali «0,0153 ETH» non si scriverebbe", "0,12",
           (r.get("tasti") or [""])[0])
     amb2 = dict(amb)
-    _ramo = ("    if coin:\n        # (7 dic 2026, range-monete) l'intervallo, «da 0,01 a 0,5 ETH»\n"
-             "        if len(coin) > 4 and coin[3]:\n            return f\"da {coin[4]} a {coin[1]} {coin[0]}\"\n"
-             "        return f\"{coin[1]} {coin[0]}\"\n")
+    _ramo = ("        if coin:\n            return f\"{coin[1]} {coin[0]}\"\n")
     prova("(il ramo della moneta, da togliere, c'e')", True, _ramo in pezzo("_euro_libro"))
     exec(pezzo("_euro_libro").replace(_ramo, ""), amb2)
     prova("controprova: senza il ramo della moneta l'avviso direbbe «46,00 €»", "46,00 €",
@@ -210735,7 +210749,7 @@ const pm = m => { const r = pmCoinP2P(m); return r ? [r.metodo, r.quantoMin, r.q
 out.pm = [pm('ETH (Ethereum) 0.01-0.3'), pm('ETH (Ethereum) 0.2'), pm('ETH (Ethereum) 0.3-0.01'),
   pm('ETH (Ethereum) 0.3-0.3'), pm('ETH (Ethereum) 0.01-0.1234567'), pm('ETH (Ethereum) 0.01-')];
 const oc = vestiCoinOrdineP2P({onchain: true, fiat: 'EUR', euro: 900, euroMax: 0, metodi: ['ETH (Ethereum) 0.01-0.3']});
-const ln = vestiCoinOrdineP2P({fiat: 'EUR', euro: 30, euroMax: 900, metodi: ['USDC (Ethereum) 20-500', 'USDC (Base) 20-500']});
+const ln = vestiCoinOrdineP2P({fiat: 'EUR', euro: 20, euroMax: 500, metodi: ['USDC (Ethereum) 20-500', 'USDC (Base) 20-500']});
 const uno = vestiCoinOrdineP2P({onchain: true, fiat: 'EUR', euro: 600, euroMax: 0, metodi: ['ETH (Ethereum) 0.2']});
 out.vesti = [[oc.fiat, oc.euro, oc.euro_min, !!oc.coinIntervallo, oc.metodi],
   [ln.fiat, ln.euro, ln.euroMax, !!ln.coinIntervallo, ln.metodi],
@@ -210825,8 +210839,8 @@ console.log(JSON.stringify(out));
     r = rotto("(r[3] !== undefined && !(lo < q))", "false")
     prova("controprova: senza «il primo piu' piccolo» il telefono leggerebbe «0.3-0.01»",
           ["ETH (Ethereum)", 0.3, 0.01], (r.get("pm") or [0, 0, 0])[2])
-    r = rotto("    if (o.onchain) o.euro_min = c.quantoMin;\n    else { o.euro = c.quantoMin; o.euroMax = c.quanto; }",
-              "    o.euro = c.quantoMin; o.euroMax = c.quanto;")
+    r = rotto("    if (o.onchain) o.euro_min = c.quantoMin;\n    else {\n      o.euro = c.quantoMin; o.euroMax = c.quanto;",
+              "    o.euro = c.quantoMin; o.euroMax = c.quanto;\n    {")
     prova("controprova: vestita come su Lightning, la riga on-chain perderebbe il massimo in `euro`",
           0.01, ((r.get("vesti") or [[0, 0]])[0])[1])
     r = rotto("if (!a || !b || !(Number(a) < Number(b))) return metodoPmCoinP2P(metodo, hi, cod);", "")
@@ -210842,6 +210856,200 @@ console.log(JSON.stringify(out));
     r = rotto("  if (iv && x.n < q.n)\n", "  if (false)\n", "fns")
     prova("controprova: senza il giudice dei capi un massimo sotto il minimo passerebbe", "ok",
           (r.get("giudice") or [0, 0])[1])
+
+    # === SU LIGHTNING (7 dic 2026 sera, Andrea: «Ok, anche Lightning») ===
+    # Sul filo un ordine EUR a mercato coi capi ESATTI al cambio di quando
+    # si pubblica (niente ±30%: il resto che il nodo rimette nel libro
+    # farebbe vendere fino al 30% oltre il massimo), i capi nella moneta
+    # nel metodo; chi prende sceglie la cifra nella moneta, al nodo va il
+    # suo controvalore, e la cifra viaggia a chi ha pubblicato col campo
+    # cifrato «quanto»; chi ha pubblicato la crede solo se torna col filo.
+    fns_ln = fns + "".join(_fn_js(mini, f) for f in (
+        "function ordineCoinDaCampiP2P(v, lato, vc){",
+        "function quantoValidoP2P(o, testo, eurPerUno){",
+        "function quantoArrivatoP2P(o, testo){",
+        "function quantoDaDireP2P(o){",
+        "function restoIntervalloP2P(o, azione){",
+        "function quantoDaMandareCoinP2P(o, r){",
+        "function cifraCanaleCoinP2P(ord, ordine, cod){")) + _riga_js(mini, "const P2P_QUANTO_SCARTO = ")
+    ln_js = r"""
+impostaCambioCoinP2P({eth: 3000, xmr: 300, usde: 0.86, usdc: 1, sol: 150});
+const P2P_FINALI = ['concluso', 'annullato', 'rifiutato'];
+const out = {};
+const V = x => Object.assign({euro: '0,01', euroMax: '0,3', intervallo: true, fisso: false,
+  metodi: ['ETH (Ethereum)'], premio: 3, cambio: 0.001, cambioCoin: 3000, tettoEur: 999,
+  minSats: 0, maxSats: 0}, x);
+const ETH = P2P_VALUTE_COIN.find(v => v.cod === 'ETH');
+const f = x => { const o = ordineCoinDaCampiP2P(V(x), 'vendo', ETH);
+  return [o.amount, o.min_amount, o.max_amount, o.fiat_amount, o.payment_method, o.premium]; };
+out.filo = [f({}), f({tettoEur: 500}), f({euroMax: '0,01'}), f({intervallo: false})[4]];
+// la riga del libro: i capi del metodo, stretti a quel che si prende al cambio di adesso
+const riga = (fa, faMax, metodo) => vestiCoinOrdineP2P({fiat: 'EUR', euro: fa, euroMax: faMax, metodi: [metodo]});
+const capi = o => [o.fiat, o.euro, o.euroMax, !!o.coinIntervallo, !!o.coinMercato, o.euroNodo, o.euroNodoMax];
+out.libro = [capi(riga(30, 900, 'ETH (Ethereum) 0.01-0.3'))];
+impostaCambioCoinP2P({eth: 3600, usdc: 1});
+out.libro.push(capi(riga(30, 900, 'ETH (Ethereum) 0.01-0.3')));
+// il figlio che il nodo rimette nel libro: 300 € restano, «Fino a» 0,1 ETH
+impostaCambioCoinP2P({eth: 3000, usdc: 1});
+out.libro.push(capi(riga(30, 300, 'ETH (Ethereum) 0.01-0.3')));
+// la scelta di chi prende: la cifra nella moneta → gli euro del nodo, dentro i capi del filo
+const L = riga(30, 900, 'ETH (Ethereum) 0.01-0.3');
+const sc = (q, r) => { const g = sceltaCoinMercatoP2P(L, r, q); return [g.ok, g.euro]; };
+out.scelta = [sc(0.2, 3000), sc(0.01, 3000), sc(0.3, 3000), sc(0.31, 3000), sc(0.2, 3600)];
+// la cifra che arriva a chi ha pubblicato
+const P = x => Object.assign({fiat: 'ETH', coinIntervallo: true, coinMin: 0.01, coinMax: 0.3, euroNodo: 600}, x);
+out.valido = [quantoValidoP2P(P(), '0.2', 3000), quantoValidoP2P(P(), '0,2', 3000),
+  quantoValidoP2P(P(), '0.15', 3000), quantoValidoP2P(P(), '0.35', 3000), quantoValidoP2P(P(), '0.2', 0),
+  quantoValidoP2P(P(), 'due', 3000), quantoValidoP2P(P({coinIntervallo: false}), '0.2', 3000),
+  quantoValidoP2P(P({euroNodo: 2, coinMin: 0.0001}), '0.001', 3000), quantoValidoP2P(P(), '0.1234567', 3000)];
+const mk = quantoArrivatoP2P(P({euro: 0.19, coinStimato: true}), '0.2');
+const tk = quantoArrivatoP2P(P({euro: 0.2, quantoScelto: 0.2}), '0.21');
+out.arriva = [[mk.euro, mk.coinStimato, mk.quantoScelto, mk.quantoDaLoro], [tk.euro, tk.quantoScelto, !!tk.quantoDaLoro]];
+const D = x => quantoDaDireP2P(Object.assign({fiat: 'ETH', quantoScelto: 0.2, peer: 'ab', stato: 'attivo'}, x));
+out.dire = [D({}), D({campiMiei: {quanto: {testo: '0.2'}}}), D({quantoDaLoro: true}), D({stato: 'concluso'}),
+  D({peer: ''}), D({quantoScelto: 0})];
+// il resto: in moneta sull'intervallo nella moneta, coi capi in euro del filo
+const R = x => restoIntervalloP2P(Object.assign({mio: true, lato: 'vendo', fiat: 'ETH', coinIntervallo: true,
+  fasciaMin: 30, fasciaMax: 900, euroNodo: 600, euro: 0.2}, x), 'release');
+out.resto = [R({}), R({coinIntervallo: false}), R({euroNodo: 880}), R({fiat: 'EUR', euro: 600})];
+// chi paga senza la cifra arrivata: il controvalore del filo al cambio di adesso
+const RETE = P2P_RETI_COIN.find(r => r.coin === 'ETH');
+out.manda = [quantoDaMandareCoinP2P({fiat: 'ETH', euro: 0.19, euroNodo: 600, coinStimato: true}, RETE),
+  quantoDaMandareCoinP2P({fiat: 'ETH', euro: 0.2, euroNodo: 600}, RETE)];
+// la ripubblica: i capi della riga tornano intervallo, o il giudice la ferma
+const RV = x => valeCoinOrdineP2P(Object.assign({euro: '0.01', euroMax: '0.250138', fisso: false, premio: 3,
+  cambio: 0.001, cambioCoin: 3600, maxEuro: 0, maxSats: 0, minSats: 0, metodi: ['ETH (Ethereum)']}, x), ETH);
+out.rip = [RV({intervallo: true}).ok, RV({}).manca];
+// il post del canale coi due capi
+out.canale = [cifraCanaleCoinP2P({coinIntervallo: true, euro: 0.01}, {payment_method: 'ETH (Ethereum) 0.01-0.3'}, 'ETH'),
+  cifraCanaleCoinP2P({euro: 0.0153}, {payment_method: 'ETH (Ethereum) 0.0153'}, 'ETH')];
+console.log(JSON.stringify(out));
+"""
+
+    def banco_ln(m_blocco, m_fns):
+        return banco(m_blocco, m_fns).replace(prova_js, ln_js)
+    o2 = _node_banco(banco_ln(blocco, fns_ln))
+    if o2 is None:
+        salta("l'intervallo nelle monete su Lightning", "node non c'e'")
+        return
+    prova("LIGHTNING, IL FILO: ordine EUR a mercato coi capi ESATTI al cambio di adesso (0,01-0,3 ETH "
+          "a 3.000 € = 30-900 €, niente ±30%), il tetto taglia il massimo, il premio sul filo, i capi "
+          "nella moneta in ogni metodo; capi uguali o senza intervallo la cifra unica di sempre",
+          [[0, 30, 900, 0, "ETH (Ethereum) 0.01-0.3", 3],
+           [0, 30, 500, 0, "ETH (Ethereum) 0.01-0.3", 3],
+           "ETH (Ethereum) 0.01", "ETH (Ethereum) 0.01"],
+          (lambda fl: [fl[0], fl[1], (fl[2] or [0] * 5)[4], fl[3]])(o2.get("filo") or [[], [], [0] * 5, ""]))
+    prova("LIGHTNING, IL LIBRO: la riga si legge nella moneta coi capi del metodo; se l'ETH sale a "
+          "3.600 € il «Fino a» scende a quel che i 900 € comprano (0,250138); il resto da 300 € "
+          "rimesso dal nodo dice «fino a 0,1 ETH», non 0,3",
+          [["ETH", 0.01, 0.3, True, True, 30, 900], ["ETH", 0.01, 0.250138, True, True, 30, 900],
+           ["ETH", 0.01, 0.100166, True, True, 30, 300]],
+          o2.get("libro"))
+    prova("LIGHTNING, LA SCELTA: la cifra nella moneta fa gli euro del nodo (0,2 ETH = 600 €), ai "
+          "capi compresi; oltre il filo (0,31 = 930 €) o col cambio salito (0,2 a 3.600 = 720 €, "
+          "dentro) giudica il filo",
+          [[True, 600], [True, 30], [True, 900], [False, 930], [True, 720]], o2.get("scelta"))
+    prova("LIGHTNING, LA CIFRA CHE ARRIVA a chi ha pubblicato: dentro i capi e col filo (0,2 ETH "
+          "su 600 €) si crede, anche con la virgola; fuori dallo scarto del 10% (0,15 = 450 € su "
+          "600), fuori dai capi, storta, con sette decimali o su un ordine senza intervallo no; "
+          "senza cambio bastano i capi; sotto un euro lo scarto e' un euro",
+          [0.2, 0.2, 0, 0, 0.2, 0, 0, 0.001, 0], o2.get("valido"))
+    prova("...la riga di chi ha pubblicato smette di stimare; quella di chi ha preso non la cambia "
+          "nessuno",
+          [[0.2, False, 0.2, True], [0.2, 0.2, False]], o2.get("arriva"))
+    prova("...e chi ha preso la dice una volta: non gia' partita, non a chi l'ha ricevuta, non a "
+          "scambio finito, non prima di sapere con chi, non senza cifra",
+          ["0.2", "", "", "", "", ""], o2.get("dire"))
+    prova("LIGHTNING, IL RESTO: in moneta torna nel libro coi capi in euro del filo (600 presi su "
+          "30-900 = 30-300); a cifra unica no, sotto il minimo no; in euro com'era",
+          [{"min": 30, "max": 300}, None, None, {"min": 30, "max": 300}], o2.get("resto"))
+    prova("LIGHTNING, CHI PAGA senza la cifra arrivata manda il controvalore del filo al cambio di "
+          "adesso (coi sei decimali, come in un ordine in euro); arrivata, quella", ["0.200000", "0.2"],
+          o2.get("manda"))
+    inv = _fn_js(mini, "async function inviaNuovoOrdineP2P(confermato){")
+    prova("LIGHTNING, IL FOGLIO: l'intervallo del foglio arriva al costruttore (senza, in moneta "
+          "partirebbe il «Da» come cifra unica: vedi la controprova del filo)", True,
+          "     intervallo: campi.intervallo,\n" in inv)
+    rip = _fn_js(mini, "function campiRipubblicaUgualeP2P(o, adesso){")
+    ps = _fn_js(mini, "async function pubblicaDaSoloP2P(o, cambia){")
+    prova("LIGHTNING, LA RIPUBBLICA: la riga con l'intervallo nella moneta torna intervallo, coi capi "
+          "di adesso (su un resto, il resto), e il costruttore lo riceve; senza, il giudice del foglio "
+          "la fermerebbe",
+          [True, True, True, "In ETH l'importo è uno solo, senza massimo"],
+          ["const ivCoin = !!(o && o.coinIntervallo && !o.onchain && Number(o.euroMax) > Number(o.euro));" in rip
+           and "Object.assign(ivCoin ? {intervallo: true} : {}," in rip,
+           "ordineDaCampiP2P(Object.assign(campi.intervallo ? {intervallo: true} : {}," in ps,
+           *(o2.get("rip") or [False, ""])])
+    prova("...e il post del canale coi due capi, col punto («0.01-0.3»); a cifra unica la cifra",
+          ["0.01-0.3", "0.0153"], o2.get("canale"))
+
+    def rotto_ln(a, b, dove="fns"):
+        m_b, m_f = blocco, fns_ln
+        if dove == "blocco":
+            assert m_b.count(a) == 1, a
+            m_b = m_b.replace(a, b)
+        else:
+            assert m_f.count(a) == 1, a
+            m_f = m_f.replace(a, b)
+        return _node_banco(banco_ln(m_b, m_f)) or {}
+    r = rotto_ln("  if (qMax > q && Number(v.cambioCoin) > 0) {", "  if (false) {")
+    prova("controprova: senza il ramo dell'intervallo sul filo partirebbe la cifra sola, «0.01»",
+          "ETH (Ethereum) 0.01", ((r.get("filo") or [[0] * 5])[0] or [0] * 5)[4])
+    r = rotto_ln("    if (tettoEur > 0) max = Math.min(max, Math.floor(tettoEur));\n", "")
+    prova("controprova: senza il tetto il massimo passerebbe i 500 €", 900,
+          ((r.get("filo") or [0, [0] * 3])[1] or [0] * 3)[2])
+    r = rotto_ln("        if (a < b) { o.euro = a; o.euroMax = b; }", "", "blocco")
+    prova("controprova: senza lo stringere al cambio il resto da 300 € direbbe ancora «fino a 0,3 ETH»",
+          0.3, ((r.get("libro") or [0, 0, [0] * 3])[2] or [0] * 3)[2])
+    r = rotto_ln("  const q = Number(quanto) > 0 ? Number(quanto) : (Number(o.euro) || 0);",
+                 "  const q = Number(o.euro) || 0;", "blocco")
+    prova("controprova: senza la cifra scelta al nodo andrebbe il controvalore del minimo (30 €)",
+          [True, 30], (r.get("scelta") or [0])[0])
+    r = rotto_ln("  if (r > 0 && eur > 0 && Math.abs(q.n * r - eur) > Math.max(1, eur * P2P_QUANTO_SCARTO)) return 0;\n", "")
+    prova("controprova: senza lo scarto 0,15 ETH su 600 € si crederebbe", 0.15,
+          (r.get("valido") or [0, 0, 0])[2])
+    r = rotto_ln("  if (!o || (Number(o.quantoScelto) > 0 && !o.quantoDaLoro)) return o;", "  if (!o) return o;")
+    prova("controprova: senza la cintura la riga di chi ha preso la cambierebbe un messaggio",
+          0.21, ((r.get("arriva") or [0, [0]])[1] or [0])[0])
+    r = rotto_ln("  if ((o.campiMiei || {}).quanto) return '';\n", "")
+    prova("controprova: senza «gia' partita» la cifra ripartirebbe a ogni giro", "0.2",
+          (r.get("dire") or [0, 0])[1])
+    r = rotto_ln("  if (coin && !o.coinIntervallo) return null;\n", "")
+    prova("controprova: senza «solo sull'intervallo» una riga in moneta a cifra unica farebbe un resto",
+          {"min": 30, "max": 300}, (r.get("resto") or [0, 0])[1])
+    r = rotto_ln("  const preso = Math.floor(Number(coin ? o.euroNodo : o.euro) || 0);",
+                 "  const preso = Math.floor(Number(o.euro) || 0);")
+    prova("controprova: contando la cifra nella moneta (0,2) come euro il resto non nascerebbe", None,
+          (r.get("resto") or [0])[0])
+    r = rotto_ln("  if (vc && r && vc.coin === r.coin && o.coinStimato) return importoCoinP2P(Number(o.euroNodo) || 0, eurPerCoinP2P(r));\n", "")
+    prova("controprova: senza la stima chi paga manderebbe la cifra stimata scritta sulla riga, non il "
+          "controvalore del filo di adesso", "0.19", (r.get("manda") or [0])[0])
+
+    # --- il server di Lightning: la leva al telefono, gli avvisi, il canale ---
+    prova("LIGHTNING, LA LEVA AL TELEFONO: /api/me dice `p2p_intervallo_monete`", True,
+          'profilo["p2p_intervallo_monete"] = P2P_INTERVALLO_MONETE is True' in src)
+    amb_e = dict(amb)
+    for f2 in ("_euro_tabacchino", "_metodi_libro", "_euro_libro"):
+        exec(pezzo(f2), amb_e)
+    amb_e["cambio_coin_noto_ora"] = lambda: {"eth": 3000.0, "usdc": 1.0}
+    EL = amb_e["_euro_libro"]
+    prova("LIGHTNING, GLI AVVISI: in vetrina «da 0,01 a 0,3 ETH»; preso (un `fa` solo) la cifra al "
+          "cambio di adesso, «≈ 0,2 ETH» (USDC ai centesimi); senza cambio gli euro del filo",
+          ["da 0,01 a 0,3 ETH", "≈ 0,2 ETH", "≈ 120,50 USDC", "0,0153 ETH"],
+          [EL(["30", "900"], ["ETH (Ethereum) 0.01-0.3"]), EL(["600"], ["ETH (Ethereum) 0.01-0.3"]),
+           EL(["120.5"], ["USDC (Base) 20-500"]), EL(["46"], ["ETH (Ethereum) 0.0153"])])
+    amb_e["cambio_coin_noto_ora"] = lambda: {"eth": 0.0}
+    prova("...e senza cambio", "600,00 €", amb_e["_euro_libro"](["600"], ["ETH (Ethereum) 0.01-0.3"]))
+    amb_e2 = dict(amb_e)
+    amb_e2["cambio_coin_noto_ora"] = lambda: {"eth": 3000.0}
+    exec(pezzo("_euro_libro").replace("            if len(nums) == 1:\n", "            if False:\n"), amb_e2)
+    prova("controprova: senza il ramo del preso l'avviso direbbe ancora i due capi",
+          "da 0,01 a 0,3 ETH", amb_e2["_euro_libro"](["600"], ["ETH (Ethereum) 0.01-0.3"]))
+    can = pezzo("annuncia_ordine_p2p_canale")
+    prova("LIGHTNING, IL CANALE: la cifra coi due capi si legge col giudice del libro e si dice "
+          "«da… a…»", True,
+          'cifra_coin = f"da {letto[4]} a {letto[1]} {letto[0]}"' in can
+          and "if letto and len(letto) > 4 and letto[3]:" in can)
 
 
 
@@ -246822,7 +247030,7 @@ CATEGORIE = {
     logo_compra_vendi tempo_di_chi_pubblica tempo_pubblica_app
     disputa_automatica_p2p pausa_in_vista paracadute_p2p paracadute_app
     selettore_di_casa ordine_in_pausa relay_per_mostro
-    notifica_porta_allo_scambio barre_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce importo_copia
+    notifica_porta_allo_scambio barre_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce intervallo_monete importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
     presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale

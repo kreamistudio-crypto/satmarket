@@ -1554,8 +1554,8 @@ leva: SBARATTO_SCONTO_ATTIVO
 pubblico: no
 
 ## 2026-12-07 · range-monete
-frase: Negli scambi P2P on-chain anche gli ordini in moneta possono avere un minimo e un massimo: per esempio «da 0,01 a 0,3 ETH» o «da 20 a 500 USDC», come gli ordini in euro. Chi prende sceglie quanto mandare e vede il conto di quella cifra. Vale con ETH, Monero, USDe, SOL, BNB, Litecoin, Tron, Dogecoin, Zcash e USDC, e anche col premio diverso sopra una cifra.
-dove: il foglio «Pubblica» del P2P on-chain scelta una moneta («Fino a» e «Da»), la card dell'ordine e «Quanto vuoi scambiare?» di chi prende.
+frase: Negli scambi P2P, on-chain e Lightning, anche gli ordini in moneta possono avere un minimo e un massimo: per esempio «da 0,01 a 0,3 ETH» o «da 20 a 500 USDC», come gli ordini in euro. Chi prende sceglie quanto mandare e vede il conto di quella cifra. Vale con ETH, Monero, USDe, SOL, BNB, Litecoin, Tron, Dogecoin, Zcash e USDC, e anche col premio diverso sopra una cifra.
+dove: il foglio «Pubblica» del P2P, on-chain e Lightning, scelta una moneta («Fino a» e «Da»), la card dell'ordine e «Quanto vuoi scambiare?» di chi prende.
 leva: P2P_INTERVALLO_MONETE
 pubblico: sì
 
