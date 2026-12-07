@@ -39983,8 +39983,12 @@ il foglio `estrazioneSheet`).
   `salvadanaio_prepara` prima della fattura (niente scrive; il conto degli
   euro lo rifà `salvadanaio_euro`, gemello di `viaEuroScelta`), poi
   `salvadanaio_blocca` nel tratto senza await (saldo riletto, impegno e riga
-  negativa insieme). Il deposito + la commissione (`salvadanaio_commissione`:
-  quella del P2P meno lo sconto) escono dal saldo di chi vende; col
+  negativa insieme). Il deposito + la commissione (`salvadanaio_commissione`
+  sulla quota di `salvadanaio_quota`: con `SALVADANAIO_VENDE_GRATIS`, accesa
+  dal 7 dic 2026 sera, la sola meta' di chi paga, la stessa che
+  `salvadanaio_euro` mette negli euro di chi compra, quindi chi vende non
+  paga niente; spenta, quella del P2P meno lo sconto) escono dal saldo di
+  chi vende; col
   «ricevuto» (`_salvadanaio_conferma`) `_salvadanaio_paga` paga la fattura
   del deposito dall'UNICA uscita (`paga_venditore`, cassaforte salvadanaio,
   riga `salvadanaio_impegni`: la SESTA funzione d'uscita, la settima è il
@@ -40031,6 +40035,33 @@ il foglio `estrazioneSheet`).
   metodi e al Salva manda i recapiti composti da «💶 Dove ricevi gli
   euro» (`sdRecapitiDalProfilo`). La pagina: `viaEuroOrdiniSd` veste
   l'offerta con l'intervallo dell'ordine.
+  LA LIQUIDITA' SOLO PER $₿ARATTO (7 dic 2026 sera, cantiere
+  salvadanaio-cassetto, la visione di Andrea): premio e metodi nel
+  cassetto, per il Lightning e per l'on-chain; chi versa non pubblica
+  niente nel libro P2P. `GET /api/salvadanaio` porta `vende_gratis`: la
+  frase del cassetto e la riga 💡 del P2P (`consiglioSalvadanaioP2P`, in
+  cima al foglio «Pubblica» di «Vendi BTC», timbro `salvadanaio_p2p` in
+  `VISTI_NOTI`, «Apri il salvadanaio» = `apriSalvadanaioDaP2P`) la leggono
+  da li'.
+  IL CASSETTO SCENOGRAFICO (stessa sera, bozza A con le regole della B,
+  foto approvata): `#accSalvadanaio` veste il nero del cassetto $₿aratto
+  col logo; `sdEroeHTML` (i sats liberi, lo sconto in chiaro da
+  `commissione_normale`/`commissione_tua` di `/api/salvadanaio`,
+  `sdPctArt` per l'articolo), le tasche `sdLnHTML`/`sdOcHTML` con
+  `P2P_LN_MONETA`/`P2P_OC_MONETA` (mai ⛓️) e `sdTascaCima` (barra del
+  tetto), poi il foglio `.sd-regole`. SALVADANAIO_PREMIO_MAX = 10.
+  IL PREMIO A FASCE del salvadanaio (regola del P2P a fasce, frasi sue):
+  colonne `premio_soglia_cent`/`premio_sopra` su `salvadanaio_conti`,
+  `salvadanaio_fascia_valida` al Salva, `salvadanaio_fasce_premio` (⚠️
+  `salvadanaio_fascia` e' un'altra funzione, la cifra del libro). Il
+  premio di sopra vale quando, a quel premio, chi compra manda almeno
+  `salvadanaio_soglia_sopra` euro (la soglia portata dal premio di base:
+  150 € al 10% = 142 € al 5%), cioe' quando al premio di base passerebbe
+  la soglia; `salvadanaio_premio_di` lo decide, `salvadanaio_euro_giusti`
+  accetta il premio di sopra anche appena sotto (tolleranza del cambio).
+  Il telefono fa le STESSE operazioni: `sdRigheFasce` spezza l'offerta in
+  due righe del libro (`sd1` fino a soglia+1, `sd1s` da quella cifra al
+  premio di sopra) e `viaEuroScelta` prende la piu' economica.
 - «💶 DOVE RICEVI GLI EURO» (7 dic 2026, cantiere salvadanaio-alan): il
   cassetto `accDatiEuro` in `grpIncassi` (`renderDatiEuro`, `salvaDatiEuro`,
   `datiEuroRaccogli` PURA) scrive nello STESSO ricordo del P2P
@@ -40077,9 +40108,12 @@ il foglio `estrazioneSheet`).
   `.../ricevuto/{id}`, `.../non-arrivati/{id}`; tasti del bot `sdo:`
   (`callback_salvadanaio_oc`). `GET /api/salvadanaio` porta `oc`
   (`salvadanaio_oc_stato`), `GET /api/salvadanaio/offerte` anche
-  `offerte_oc` (id `so<conto>`, `so<conto>f` in franchi: premio, metodi e
+  `offerte_oc` (id `so<conto>`, `so<conto>f` in franchi: premio e metodi
+  pronti del conto, lo STESSO del Lightning, qualunque cifra fino al saldo,
+  dal 7 dic 2026 sera; con `SALVADANAIO_DALL_ORDINE` premio, metodi e
   cifra dal proprio ordine «Vendi BTC» ON-CHAIN nel libro,
-  `salvadanaio_oc_ordini_vivi`). IL PASSAGGIO (`_salvadanaio_oc_paga`):
+  `salvadanaio_oc_ordini_vivi`; lo stesso bivio in `salvadanaio_oc_prepara`).
+  IL PASSAGGIO (`_salvadanaio_oc_paga`):
   dopo «Ho ricevuto gli euro» una transazione dal portafoglio all'indirizzo
   2-di-3 dell'ordine, se l'ordine aspetta ancora e non ha visto sats
   (sennò disputa ai moderatori); la commissione resta nel portafoglio,
@@ -40094,7 +40128,8 @@ il foglio `estrazioneSheet`).
   QUADRATURA (monete + perso >= saldi + bloccati di tutti, sennò ritiri
   fermi e moderatori avvisati). La pagina: `viaEuroOffertaOc` sceglie fra
   il salvadanaio (`viaEuroOrdiniSo`, `viaEuroSoMeglio`: entro la soglia di
-  `viaEuroScelta`) e il P2P on-chain; l'acquisto e' una riga finta 'soi<id>'
+  `viaEuroScelta`; un'offerta senza `euro_max`, dal cassetto, vale
+  qualunque cifra) e il P2P on-chain; l'acquisto e' una riga finta 'soi<id>'
   (`viaEuroSoRigaDi`) per la pagina A; il cassetto «₿ On-chain» in
   `renderSalvadanaio` (`sdOcHTML`); il riquadro della chiave nel pannello
   (`boxChiaveSdOc`). Il perché: CANTIERI, «Il salvadanaio on-chain».

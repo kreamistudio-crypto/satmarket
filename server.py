@@ -21743,11 +21743,14 @@ async def giroconto_p2p(req: Request):
 #  nello stesso tratto SENZA await (il patto mono-processo di `compra`);
 #  il ritiro scala il saldo PRIMA di pagare; i pagamenti passano
 #  dall'unica uscita (`paga_venditore`) con la loro riga e la loro mano.
-#  LA COMMISSIONE: quella del coordinatore P2P (`_fee_p2p_ora`, le due
-#  meta') meno SALVADANAIO_SCONTO_PERCENTO punti; la trattiene Barattolo
-#  e resta nel portafoglio (fa anche da margine per le commissioni di
-#  rete dei ritiri). Chi paga in euro paga quel che pagherebbe a uno
-#  scambio P2P con lo stesso premio: il confronto in $₿aratto e' giusto.
+#  LA COMMISSIONE: chi vende dal salvadanaio NON la paga (7 dic 2026 sera,
+#  card di Andrea «Solo a chi vende», leva SALVADANAIO_VENDE_GRATIS):
+#  Barattolo trattiene solo la meta' di chi paga, come nel P2P (la meta'
+#  di `_fee_p2p_ora`, oggi 1,5%). A leva spenta: le due meta' meno
+#  SALVADANAIO_SCONTO_PERCENTO punti. Resta nel portafoglio (fa anche da
+#  margine per le commissioni di rete dei ritiri). Chi paga in euro paga
+#  quel che pagherebbe a uno scambio P2P con lo stesso premio: il
+#  confronto in $₿aratto e' giusto.
 try:
     from config import SALVADANAIO_ATTIVO
     SALVADANAIO_ATTIVO = bool(SALVADANAIO_ATTIVO)
@@ -21797,6 +21800,18 @@ try:
     from config import SALVADANAIO_SCONTO_PERCENTO
 except ImportError:
     SALVADANAIO_SCONTO_PERCENTO = 0.5
+# CHI VENDE DAL SALVADANAIO NON PAGA COMMISSIONE (7 dic 2026 sera, Andrea:
+# «in questa fase azzerare le commissioni perche' ci da' liquidita'», poi
+# la card «Solo a chi vende»: «Barattolo dovrebbe continuare a guadagnare
+# l'1,5%»). Accesa: Barattolo tiene solo la meta' di chi paga in euro, la
+# stessa dello scambio P2P; lo sconto qui sopra non conta. Spenta: le due
+# meta' meno lo sconto, com'era. Una leva, perche' «poi magari cambiamo le
+# commissioni man mano».
+try:
+    from config import SALVADANAIO_VENDE_GRATIS
+    SALVADANAIO_VENDE_GRATIS = bool(SALVADANAIO_VENDE_GRATIS)
+except ImportError:
+    SALVADANAIO_VENDE_GRATIS = True
 # quanti ritiri al giorno a persona (Andrea, 4 dic: «Okay, va bene» a
 # cinque): le commissioni di rete dei ritiri le paga il portafoglio, e
 # senza un limite versare e ritirare in tondo lo consumerebbe. Contano i
@@ -21831,7 +21846,9 @@ SALVADANAIO_METODI = ("SEPA Instant", "Satispay", "Revolut", "TWINT")
 SALVADANAIO_METODI_CHF = ("TWINT",)
 SALVADANAIO_NOMI = {"SEPA Instant": "bonifico istantaneo", "Satispay": "Satispay",
                     "Revolut": "Revolut", "TWINT": "TWINT"}
-SALVADANAIO_PREMIO_MIN, SALVADANAIO_PREMIO_MAX = -5.0, 15.0
+# il premio al piu' 10% (7 dic 2026 sera, Andrea: «per incentivare piu'
+# e' basso e piu' la gente usa $₿aratto»; prima 15)
+SALVADANAIO_PREMIO_MIN, SALVADANAIO_PREMIO_MAX = -5.0, 10.0
 SALVADANAIO_RECAPITO_MAX = 300
 SALVADANAIO_VERSA_MIN_SATS = 1000
 SALVADANAIO_VERSA_SECONDI = 3600          # vita della fattura del versamento
@@ -21893,6 +21910,15 @@ def _tabelle_salvadanaio(con) -> None:
         " recapiti TEXT DEFAULT '{}',"      # metodo -> dove mandare gli euro
         " acceso INTEGER DEFAULT 0,"
         " creato INTEGER, aggiornato INTEGER)")
+    # IL PREMIO A FASCE (7 dic 2026 sera, Andrea: «se uno compra un oggetto
+    # che costa 10 € [...] il 10% di premio, se uno scambia 1.000 € anche
+    # il 5»): la stessa regola del P2P on-chain (`p2p_onchain_giudica_fasce`),
+    # una soglia sola e un secondo premio che conviene di piu' a chi compra
+    gia = {r[1] for r in con.execute("PRAGMA table_info(salvadanaio_conti)")}
+    for col, tipo in (("premio_soglia_cent", "INTEGER DEFAULT 0"),
+                      ("premio_sopra", "REAL DEFAULT 0")):
+        if col not in gia:
+            con.execute(f"ALTER TABLE salvadanaio_conti ADD COLUMN {col} {tipo}")
     con.execute(
         "CREATE TABLE IF NOT EXISTS salvadanaio_movimenti("
         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -22016,12 +22042,23 @@ def salvadanaio_euro_in_sats(euro, eur_btc: float) -> int:
     return int(e * 100_000_000 / c)
 
 
+def salvadanaio_quota(fee) -> float:
+    """PURA: la frazione che Barattolo trattiene su un acquisto dal
+    salvadanaio. `fee` e' la commissione del coordinatore P2P (frazione:
+    le due meta'). Con SALVADANAIO_VENDE_GRATIS la sola meta' di chi paga
+    (chi vende non paga niente); senza, le due meta' meno
+    SALVADANAIO_SCONTO_PERCENTO punti. ValueError se `fee` non e' un numero."""
+    f = float(fee or 0)
+    if SALVADANAIO_VENDE_GRATIS:
+        return max(0.0, f / 2)
+    return max(0.0, f - float(SALVADANAIO_SCONTO_PERCENTO) / 100)
+
+
 def salvadanaio_commissione(sats: int, fee) -> int:
-    """PURA: la commissione di un acquisto dal salvadanaio, in sats. La
-    commissione del coordinatore P2P (`fee`, frazione: le due meta')
-    meno SALVADANAIO_SCONTO_PERCENTO punti, arrotondata in su."""
+    """PURA: la commissione di un acquisto dal salvadanaio, in sats: la
+    quota di Barattolo (`salvadanaio_quota`) sul deposito, in su."""
     try:
-        f = max(0.0, float(fee or 0) - float(SALVADANAIO_SCONTO_PERCENTO) / 100)
+        f = salvadanaio_quota(fee)
         s = int(sats)
     except (TypeError, ValueError):
         return 0
@@ -22053,7 +22090,7 @@ def salvadanaio_sats_max(saldo: int, fee) -> int:
     """PURA: il deposito piu' grande che un saldo copre, commissione compresa."""
     try:
         saldo = int(saldo)
-        f = max(0.0, float(fee or 0) - float(SALVADANAIO_SCONTO_PERCENTO) / 100)
+        f = salvadanaio_quota(fee)
     except (TypeError, ValueError):
         return 0
     if saldo <= 0:
@@ -22120,6 +22157,96 @@ def salvadanaio_impostazioni_valide(d: dict) -> tuple:
     return premio, metodi, recapiti, acceso
 
 
+SALVADANAIO_SOGLIA_MAX_EURO = 100_000
+
+
+def salvadanaio_fascia_valida(d: dict, premio: float) -> tuple:
+    """PURA: (soglia in centesimi, premio sopra) dal corpo del Salva, o
+    (0, 0.0) se la seconda fascia non c'e'. Una soglia sola, in euro
+    interi; sopra la soglia il premio deve convenire di piu' a chi compra
+    (le frasi approvate del P2P a fasce, 7 dic 2026). ValueError con la
+    frase per chi l'ha scritta."""
+    raw = d.get("premio_soglia")
+    if raw in (None, "", 0, False):
+        return 0, 0.0
+    if isinstance(raw, bool):
+        raise ValueError("La cifra non è valida")
+    try:
+        soglia = float(raw)
+    except (TypeError, ValueError):
+        raise ValueError("La cifra non è valida")
+    if soglia != int(soglia) or not (1 <= soglia <= SALVADANAIO_SOGLIA_MAX_EURO):
+        raise ValueError("La cifra non è valida")
+    try:
+        sopra = round(float(d.get("premio_sopra")), 2)
+    except (TypeError, ValueError):
+        raise ValueError("Premio non valido")
+    if not (SALVADANAIO_PREMIO_MIN <= sopra <= SALVADANAIO_PREMIO_MAX):
+        raise ValueError(f"Il premio va da {SALVADANAIO_PREMIO_MIN:g}% "
+                         f"a {SALVADANAIO_PREMIO_MAX:g}%")
+    if sopra >= float(premio):
+        raise ValueError("Sopra quella cifra il premio deve convenire di più a chi prende")
+    return int(soglia) * 100, sopra
+
+
+def salvadanaio_fasce_premio(c) -> tuple:
+    """PURA: (soglia in euro, premio sopra) di un conto, (0, 0.0) senza."""
+    try:
+        soglia = int((c or {}).get("premio_soglia_cent") or 0)
+        sopra = float((c or {}).get("premio_sopra") or 0)
+    except (TypeError, ValueError):
+        return 0, 0.0
+    if soglia <= 0 or sopra >= float((c or {}).get("premio") or 0):
+        return 0, 0.0
+    return soglia / 100, sopra
+
+
+def salvadanaio_soglia_sopra(soglia: float, base: float, sopra: float) -> int:
+    """PURA: da quanti euro, al premio di sopra, comincia la seconda fascia:
+    la soglia portata dal premio di base a quello di sopra (150 € al 10%
+    sono 142 € al 5%), almeno 1. LO STESSO conto del telefono
+    (`sdRigheFasce`), operazione per operazione."""
+    return max(1, math.floor(soglia * (1 - base / 100) / (1 - sopra / 100)))
+
+
+def salvadanaio_premio_di(c, deposito: int, fee, cambio: float) -> float:
+    """PURA: il premio di un acquisto di `deposito` sats da un conto. Con
+    la seconda fascia vale il premio di sopra quando chi compra, a quel
+    premio, manda almeno `salvadanaio_soglia_sopra` euro, cioe' quando al
+    premio di base passerebbe la soglia: chi passa la soglia paga sempre
+    meno del premio di base, mai un salto all'insu'. E' la regola delle
+    due righe del telefono (`sdRigheFasce`): stesse cifre, stesso premio."""
+    base = float((c or {}).get("premio") or 0)
+    soglia, sopra = salvadanaio_fasce_premio(c)
+    if (soglia > 0 and salvadanaio_euro(deposito, fee, sopra, cambio)
+            >= salvadanaio_soglia_sopra(soglia, base, sopra)):
+        return sopra
+    return base
+
+
+def salvadanaio_euro_giusti(c, deposito: int, euro, fee, cambio: float) -> bool:
+    """PURA: la cifra in euro del telefono sta nella misura del server
+    (SALVADANAIO_TOLLERANZA sotto, 10% sopra) col premio della fascia
+    giusta. A cavallo della soglia il cambio del telefono puo' essere
+    un filo diverso: il premio di sopra si accetta anche quando la cifra
+    di base sta appena sotto la soglia (a favore di chi compra)."""
+    if isinstance(euro, bool) or not isinstance(euro, int):
+        return False
+
+    def dentro(premio):
+        g = salvadanaio_euro(deposito, fee, premio, cambio)
+        return g > 0 and g * (1 - SALVADANAIO_TOLLERANZA) <= euro <= g * 1.10 + 1
+
+    if dentro(salvadanaio_premio_di(c, deposito, fee, cambio)):
+        return True
+    soglia, sopra = salvadanaio_fasce_premio(c)
+    if soglia <= 0:
+        return False
+    da = salvadanaio_soglia_sopra(soglia, float((c or {}).get("premio") or 0), sopra)
+    return bool(salvadanaio_euro(deposito, fee, sopra, cambio) >= da * (1 - SALVADANAIO_TOLLERANZA)
+                and dentro(sopra))
+
+
 def _salvadanaio_movimento(con, tg_id, sats: int, tipo: str, rif: str) -> bool:
     """Scrive una riga del registro. Falso se il `rif` c'era gia' (la
     stessa cosa non si conta due volte). Non committa."""
@@ -22174,6 +22301,13 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
         con.close()
     ordine_premio = min((o["premio"] for o in vivi), default=None)
     cambio = cambio_noto_ora()
+    # LO SCONTO DETTO IN CHIARO (7 dic 2026 sera, Andrea: «al posto
+    # dell'1,5% lui paga lo 0»): la meta' di chi vende in uno scambio P2P,
+    # e quel che paga chi vende dal salvadanaio; None = commissione ignota
+    fee = _fee_p2p_ora()
+    normale = round(fee * 100 / 2, 2) if fee > 0 else None
+    tua = (round(max(0.0, salvadanaio_quota(fee) - fee / 2) * 100, 2)
+           if fee > 0 else None)
     return {"attivo": True, "solo_ritiro": not (per_me or oc_per_me),
             "saldo": saldo, "bloccati": bloccati,
             "tetto_euro": SALVADANAIO_TETTO_EURO,
@@ -22181,8 +22315,12 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
             "tetto_detto": salvadanaio_tetto_detto(),
             "versa_min": SALVADANAIO_VERSA_MIN_SATS,
             "sconto": SALVADANAIO_SCONTO_PERCENTO,
+            "vende_gratis": bool(SALVADANAIO_VENDE_GRATIS),
+            "commissione_normale": normale, "commissione_tua": tua,
             "premio": float(c.get("premio") or 0), "metodi": c.get("metodi") or [],
             "recapiti": c.get("recapiti") or {}, "acceso": bool(c.get("acceso")),
+            "premio_soglia": salvadanaio_fasce_premio(c)[0],
+            "premio_sopra": salvadanaio_fasce_premio(c)[1],
             "metodi_ammessi": list(SALVADANAIO_METODI),
             "premio_min": SALVADANAIO_PREMIO_MIN, "premio_max": SALVADANAIO_PREMIO_MAX,
             "attese": attese, "versamenti": versamenti,
@@ -22203,6 +22341,7 @@ async def salvadanaio_imposta(req: Request, x_tg_init_data: str = Header(""),
     d = await leggi_json(req)
     try:
         premio, metodi, recapiti, acceso = salvadanaio_impostazioni_valide(d)
+        soglia_cent, sopra = salvadanaio_fascia_valida(d, premio)
     except ValueError as e:
         raise HTTPException(400, str(e))
     adesso = int(time.time())
@@ -22211,17 +22350,21 @@ async def salvadanaio_imposta(req: Request, x_tg_init_data: str = Header(""),
         _tabelle_salvadanaio(con)
         con.execute(
             "INSERT INTO salvadanaio_conti(tg_id, premio, metodi, recapiti, acceso, "
-            "creato, aggiornato) VALUES(?,?,?,?,?,?,?) ON CONFLICT(tg_id) DO UPDATE "
+            "premio_soglia_cent, premio_sopra, "
+            "creato, aggiornato) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(tg_id) DO UPDATE "
             "SET premio=excluded.premio, metodi=excluded.metodi, "
             "recapiti=excluded.recapiti, acceso=excluded.acceso, "
+            "premio_soglia_cent=excluded.premio_soglia_cent, "
+            "premio_sopra=excluded.premio_sopra, "
             "aggiornato=excluded.aggiornato",
             (int(user["id"]), premio, json.dumps(metodi),
-             json.dumps(recapiti, ensure_ascii=False), int(acceso), adesso, adesso))
+             json.dumps(recapiti, ensure_ascii=False), int(acceso),
+             soglia_cent, sopra, adesso, adesso))
         con.commit()
     finally:
         con.close()
     return {"ok": True, "premio": premio, "metodi": metodi, "recapiti": recapiti,
-            "acceso": acceso}
+            "acceso": acceso, "premio_soglia": soglia_cent / 100, "premio_sopra": sopra}
 
 
 @app.post("/api/salvadanaio/versa")
@@ -22545,6 +22688,11 @@ def salvadanaio_offerte(con, tg_id, fee) -> list:
             metodi = [m for m in c["pronti"]
                       if (m in SALVADANAIO_METODI_CHF) == (fiat == "CHF")]
             premio, fascia = float(c["premio"] or 0), {}
+            # la seconda fascia del cassetto: il telefono spezza l'offerta
+            # in due righe (`viaEuroOrdiniSd`)
+            soglia, sopra = salvadanaio_fasce_premio(c)
+            if vivi is None and soglia > 0:
+                fascia = {"premio_soglia": soglia, "premio_sopra": sopra}
             if vivi is not None:
                 o = salvadanaio_ordine_per(vivi, fiat, c["pronti"])
                 if not o:
@@ -22631,10 +22779,10 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     cambio = float(cambi(fiat.lower()) or 0)
     if fee <= 0 or cambio <= 0:
         raise HTTPException(503, "Il cambio non è disponibile: riprova fra poco")
-    giusti = salvadanaio_euro(deposito, fee, premio, cambio)
-    if (isinstance(euro, bool) or not isinstance(euro, int) or giusti <= 0
-            or euro < giusti * (1 - SALVADANAIO_TOLLERANZA)
-            or euro > giusti * 1.10 + 1):
+    # dal cassetto il premio puo' avere due fasce; nella versione di Alan
+    # e' quello dell'ordine (un premio solo)
+    misura = c if not SALVADANAIO_DALL_ORDINE else {"premio": premio}
+    if not salvadanaio_euro_giusti(misura, deposito, euro, fee, cambio):
         raise HTTPException(409, "Il prezzo è cambiato: riprova")
     commissione = salvadanaio_commissione(deposito, fee)
     if salvadanaio_saldo(con, c["tg_id"]) < deposito + commissione:
@@ -48575,8 +48723,14 @@ def _leve_stato():
             _leva("Salvadanaio di vendita: tetto a persona (€)",
                   "SALVADANAIO_TETTO_EURO", SALVADANAIO_TETTO_EURO,
                   spento="a zero (e senza tetto in sats) non si versa più niente (i ritiri restano)"),
+            _leva("Salvadanaio di vendita: chi vende non paga commissione",
+                  "SALVADANAIO_VENDE_GRATIS", SALVADANAIO_VENDE_GRATIS,
+                  acceso="Barattolo tiene solo la metà di chi paga in euro, "
+                         "come nello scambio P2P",
+                  spento="chi vende paga la commissione meno lo sconto qui sotto"),
             _leva("Salvadanaio di vendita: sconto sulla commissione (punti %)",
-                  "SALVADANAIO_SCONTO_PERCENTO", SALVADANAIO_SCONTO_PERCENTO),
+                  "SALVADANAIO_SCONTO_PERCENTO", SALVADANAIO_SCONTO_PERCENTO,
+                  spento="conta solo se chi vende paga la commissione"),
             _leva("Salvadanaio di vendita: ritiri al giorno a persona",
                   "SALVADANAIO_RITIRI_AL_GIORNO", SALVADANAIO_RITIRI_AL_GIORNO,
                   spento="nessun limite ai ritiri"),
@@ -70038,7 +70192,10 @@ VISTI_NOTI = ("tour", "tour_p2p", "cartello", "notizie", "condcat", "checklistvi
               "banner_p2p",
               # «Scambi P2P nella home», 27 set 2026: spenta / riaccesa,
               # vince il piu' recente — il patto di fx_ridotti / fx_pieni
-              "p2p_home_via", "p2p_home_su")
+              "p2p_home_via", "p2p_home_su",
+              # la riga 💡 del salvadanaio di vendita nel foglio «Pubblica»
+              # di «Vendi BTC», 7 dic 2026 sera: «Non ora» e' della persona
+              "salvadanaio_p2p")
 
 
 def _visti_leggi(grezzo) -> dict:
@@ -151898,11 +152055,14 @@ def _wallet_prenota(tg_id: int, minimo: int):
 # all'indirizzo 2-di-3 del deposito dell'ordine del mercatino. Una
 # transazione sola, una conferma, e da li' e' il deposito on-chain di
 # sempre.
-# LA VERSIONE DI ALAN, sempre: premio, metodi e cifra sono quelli del
+# PREMIO E METODI DAL CASSETTO, come il salvadanaio Lightning (7 dic 2026
+# sera, Andrea: «chi fornisce liquidita' nel wallet custodial non
+# pubblichera' gli ordini nel peer to peer»): lo stesso conto (premio,
+# metodi coi loro dati, acceso), e la liquidita' la vede SOLO $₿aratto,
+# mai il libro P2P. LA VERSIONE DI ALAN resta dietro la stessa leva del
+# Lightning, `SALVADANAIO_DALL_ORDINE` (spenta): premio, metodi e cifra dal
 # proprio ordine «Vendi BTC» ON-CHAIN ancora nel libro (`p2p_onchain_ordini`,
-# a prezzo di mercato); senza un ordine il salvadanaio on-chain non vende.
-# I dati per ricevere gli euro: quelli del conto del salvadanaio (mandati
-# dal Profilo, «💶 Dove ricevi gli euro»), o il recapito dell'ordine.
+# a prezzo di mercato), i dati per gli euro dal conto o dall'ordine.
 # LA CHIAVE E' NUOVA E SUA (punto 1 del piano): dodici parole sul VPS in
 # `chiavi/salvadanaio-onchain.json`, nate con un gesto di un moderatore dal
 # pannello, mai al deploy; NON sono la terza chiave del 2-di-3 ne' le
@@ -152642,9 +152802,10 @@ def salvadanaio_oc_ordine_per(ordini, fiat: str, pronti, metodo: str = "") -> di
 def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
     """Le offerte del salvadanaio on-chain per $₿aratto on-chain, vestite
     come gli ordini del libro: id 'so<conto>' ('so<conto>f' in franchi),
-    premio, metodi e cifra dal suo ordine, e `sats_max` (il deposito piu'
-    grande che il saldo copre, commissione e riserva di rete comprese).
-    Mai il proprio, mai chi e' spento, vuoto o senza ordine."""
+    premio e metodi pronti del conto (con la versione di Alan: premio,
+    metodi e cifra dal suo ordine), e `sats_max` (il deposito piu' grande
+    che il saldo copre, commissione e riserva di rete comprese). Mai il
+    proprio, mai chi e' spento o vuoto (o, con Alan, senza ordine)."""
     _tabelle_salvadanaio_oc(con)
     rete = salvadanaio_oc_rete_riserva(tariffa)
     fuori = []
@@ -152656,19 +152817,32 @@ def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
         smax = salvadanaio_sats_max(salvadanaio_oc_saldo(con, c["tg_id"]) - rete, fee)
         if smax < SALVADANAIO_OC_MIN_SATS:
             continue
-        vivi = salvadanaio_oc_ordini_vivi(con, c["tg_id"])
+        vivi = salvadanaio_oc_ordini_vivi(con, c["tg_id"]) if SALVADANAIO_DALL_ORDINE else None
         for fiat, coda in (("EUR", ""), ("CHF", "f")):
-            o = salvadanaio_oc_ordine_per(vivi, fiat, c["pronti"])
+            if vivi is None:
+                # dal cassetto: i metodi pronti di questa valuta, il premio
+                # del conto, qualunque cifra fino al saldo
+                metodi = [m for m in c["pronti"]
+                          if (m in SALVADANAIO_METODI_CHF) == (fiat == "CHF")]
+                o = {"metodi": metodi, "premio": float(c["premio"] or 0)} if metodi else None
+                soglia, sopra = salvadanaio_fasce_premio(c)
+                if o and soglia > 0:
+                    o.update(premio_soglia=soglia, premio_sopra=sopra)
+            else:
+                o = salvadanaio_oc_ordine_per(vivi, fiat, c["pronti"])
             if not o:
                 continue
             offerta = {"id": f"so{c['id']}{coda}", "conto": int(c["id"]),
                        "fiat": fiat, "metodi": o["metodi"], "premio": o["premio"],
-                       "sats_max": smax, "euro_min": o["euro_min"],
-                       "euro_max": o["euro_max"],
+                       "sats_max": smax,
                        "creato": int(c.get("aggiornato") or 0),
                        "minuti": SALVADANAIO_INVIO_S // 60}
-            # ...e il premio a fasce, se il suo ordine ce l'ha (7 dic 2026):
-            # il telefono sceglie la fascia della cifra, come il server
+            if "euro_max" in o:
+                offerta["euro_min"] = o["euro_min"]
+                offerta["euro_max"] = o["euro_max"]
+            # ...e il premio a fasce (7 dic 2026): del cassetto, o del suo
+            # ordine nella versione di Alan; il telefono sceglie la fascia
+            # della cifra, come il server
             if o.get("premio_soglia"):
                 offerta["premio_soglia"] = o["premio_soglia"]
                 offerta["premio_sopra"] = o["premio_sopra"]
@@ -152696,10 +152870,11 @@ def salvadanaio_oc_troppi_vivi(con, compratore) -> bool:
 def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
                            metodo: str, fee, rete: int, cambi) -> dict:
     """Il giudice dell'acquisto, PRIMA di scrivere: il conto c'e', e'
-    acceso, non e' il proprio; chi vende ha un ordine on-chain nel libro
-    col metodo e la cifra; gli euro del telefono stanno nella misura del
-    server; il saldo copre deposito, commissione e riserva di rete.
-    HTTPException col motivo."""
+    acceso, non e' il proprio; il metodo e' pronto nel cassetto (con la
+    versione di Alan: chi vende ha un ordine on-chain nel libro col metodo
+    e la cifra); gli euro del telefono stanno nella misura del server; il
+    saldo copre deposito, commissione e riserva di rete. HTTPException col
+    motivo."""
     try:
         c = (_conto_salvadanaio(con, conto_id=conto_id)
              if isinstance(conto_id, int) and not isinstance(conto_id, bool) else None)
@@ -152710,18 +152885,31 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
     if salvadanaio_oc_troppi_vivi(con, compratore):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     fiat = salvadanaio_fiat(metodo)
-    o = salvadanaio_oc_ordine_per(salvadanaio_oc_ordini_vivi(con, c["tg_id"]),
-                                  fiat, c["pronti"], metodo)
-    if (not o or isinstance(euro, bool) or not isinstance(euro, int)
-            or not (o["euro_min"] - 1e-9 <= euro <= o["euro_max"] + 1e-9)):
-        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    if SALVADANAIO_DALL_ORDINE:
+        # la versione di Alan: premio, metodo e cifra dal suo ordine nel libro
+        o = salvadanaio_oc_ordine_per(salvadanaio_oc_ordini_vivi(con, c["tg_id"]),
+                                      fiat, c["pronti"], metodo)
+        if (not o or isinstance(euro, bool) or not isinstance(euro, int)
+                or not (o["euro_min"] - 1e-9 <= euro <= o["euro_max"] + 1e-9)):
+            raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    else:
+        # dal cassetto: un metodo coi suoi dati, il premio del conto
+        if metodo not in c["pronti"] or isinstance(euro, bool) or not isinstance(euro, int):
+            raise HTTPException(409, "Questa offerta non c'è più: riprova")
+        o = {"premio": float(c["premio"] or 0), "recapito": ""}
     cambio = float(cambi(fiat.lower()) or 0)
     if fee <= 0 or cambio <= 0:
         raise HTTPException(503, "Il cambio non è disponibile: riprova fra poco")
-    # col premio a fasce (7 dic 2026) quello della fascia della cifra mandata
-    giusti = salvadanaio_euro(deposito, fee, salvadanaio_oc_premio_per(o, euro), cambio)
-    if (giusti <= 0 or euro < giusti * (1 - SALVADANAIO_TOLLERANZA)
-            or euro > giusti * 1.10 + 1):
+    if SALVADANAIO_DALL_ORDINE:
+        # la versione di Alan: col premio a fasce del suo ordine quello
+        # della fascia della cifra mandata (7 dic 2026, P2P a fasce)
+        giusti = salvadanaio_euro(deposito, fee, salvadanaio_oc_premio_per(o, euro), cambio)
+        buona = (giusti > 0 and giusti * (1 - SALVADANAIO_TOLLERANZA) <= euro
+                 <= giusti * 1.10 + 1)
+    else:
+        # dal cassetto il premio puo' avere due fasce (`salvadanaio_premio_di`)
+        buona = salvadanaio_euro_giusti(c, deposito, euro, fee, cambio)
+    if not buona:
         raise HTTPException(409, "Il prezzo è cambiato: riprova")
     commissione = salvadanaio_commissione(deposito, fee)
     if salvadanaio_oc_saldo(con, c["tg_id"]) < deposito + commissione + int(rete):
@@ -153006,7 +153194,8 @@ def salvadanaio_oc_stato(con, uid: int, per_me: bool) -> dict:
             "min": SALVADANAIO_OC_MIN_SATS, "attese": attese, "ritiri": ritiri,
             "solo_ritiro": not per_me,
             "ritiri_fermi": bool(_salvadanaio_oc_freno["fermo"]),
-            "ordini": len(salvadanaio_oc_ordini_vivi(con, uid)) if per_me else 0,
+            "ordini": (len(salvadanaio_oc_ordini_vivi(con, uid))
+                       if per_me and SALVADANAIO_DALL_ORDINE else 0),
             "rete": ONCHAIN_RETE}
 
 
