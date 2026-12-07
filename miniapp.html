@@ -95255,7 +95255,7 @@ function renderSalvadanaio(){
       + esc(b.sopra) + '" oninput="sdFascia(\'sopra\', this.value)"> %'
       + '<button type="button" class="sd-via" onclick="sdFasce(false)" aria-label="Togli">✕</button></div>'
       + '<div class="sd-nota">Sopra quella cifra vale il secondo premio.</div>';
-  const premi = '<div class="sd-sez"><h3><span class="n">1</span>Il premio sul cambio</h3>'
+  const premi = '<div class="sd-sez"><h3><span class="n">1</span>Il premio che vuoi</h3>'
     + '<div class="sd-chips">' + tasti.map(v => '<button type="button" class="sd-chip' + (b.premio === v ? ' on' : '')
       + '" onclick="sdPremio(' + v + ')">' + String(v).replace('.', ',') + '%</button>').join('') + '</div>'
     + fasce + '</div>';
@@ -95323,7 +95323,7 @@ function sdEroeHTML(s, lnSi, oc){
         + '<span class="sd-freccia">→</span><span class="sd-zero">' + sdPct(tua) + ' commissione</span></div>'
         + '<div class="sd-sconto">Nel P2P pagheresti ' + sdPctArt(normale) + ': da qui '
         + (tua > 0 ? 'paghi solo ' + sdPctArt(tua) : 'vendi senza commissione')
-        + ' e il premio sul cambio lo decidi tu.</div>' : '')
+        + ' e il premio lo decidi tu.</div>' : '')
     + '</div>';
 }
 /* PURA: la cima di una tasca: la moneta del P2P (mai ⛓️), il nome, i sats

@@ -232964,8 +232964,8 @@ console.log(JSON.stringify(r));
         prova("il riquadro in alto: i sats liberi delle due tasche, gli euro col cambio "
               "vero, l'1,5% barrato e lo zero, e la frase approvata (7 dic 2026 sera)",
               "Pronti per chi paga in euro 420000 sats circa 420 € 1,5% → 0% commissione "
-              "Nel P2P pagheresti l'1,5%: da qui vendi senza commissione e il premio sul "
-              "cambio lo decidi tu.", out.get("zero"))
+              "Nel P2P pagheresti l'1,5%: da qui vendi senza commissione e il premio "
+              "lo decidi tu.", out.get("zero"))
         prova("...a leva spenta il numero vero di chi vende; a chi puo' solo ritirare o "
               "senza commissione nota niente sconto; senza cambio niente euro",
               [True, "Pronti per chi paga in euro 420000 sats circa 420 €",
