@@ -12540,21 +12540,18 @@
   .btn-sbaratto .sb-pre{font-size:15px;font-weight:800;line-height:1;margin-right:7px;white-space:nowrap}
   .btn-sbaratto .sb-pre + .logo-sb{font-size:21px}
   .sb-nota{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;margin-top:6px}
-  /* «Solo euro» (7 dic 2026, cantiere sbaratto-usdt): acceso di serie, spento compaiono gli USDT */
-  .sb-valute{margin:12px 0 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+  /* la linguetta € Euro / ₮ USDT sopra il tasto $₿aratto (8 dic 2026, bozza B) */
+  .sb-con-ling{display:flex;flex-direction:column;align-items:center}
+  .sb-ling{display:flex;gap:4px;padding:4px 6px 3px;margin-bottom:-1px;border:1.5px solid rgba(247,147,26,.55);
+    border-bottom:none;border-radius:12px 12px 0 0;background:rgba(247,147,26,.08)}
+  .sb-ling-moneta{display:flex;align-items:center;gap:6px;font:inherit;font-size:13px;color:var(--muted);
+    background:none;border:0;padding:4px 10px;border-radius:9px;cursor:pointer;opacity:.55}
+  .sb-ling-moneta .sb-ico{width:20px;height:20px;filter:grayscale(1)}
+  .sb-ling-moneta.on{opacity:1;background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .sb-ling-moneta.on .sb-ico{filter:none}
   .sb-ico{width:22px;height:22px;flex:none;vertical-align:middle}
   .sb-scelta .sb-ico{width:17px;height:17px;margin:-3px 2px 0 0}
   .conto-cur .sb-ico{width:16px;height:16px;margin-top:-2px}
-  .sb-solo{display:flex;align-items:center;gap:10px;width:100%;font:inherit;font-size:14px;font-weight:800;color:var(--ink);
-    background:none;border:0;padding:0;cursor:pointer;text-align:left}
-  .sb-solo .sd-sw{width:46px;height:28px}
-  .sb-solo .sd-sw::after{width:22px;height:22px}
-  .sb-solo.on .sd-sw{background:#1B8B54}
-  .sb-solo.on .sd-sw::after{left:21px}
-  .sb-moneta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 0}
-  .sb-moneta button{display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:14px;font-weight:800;
-    color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:9px 6px;cursor:pointer}
-  .sb-moneta button.on{border-color:var(--sats);background:rgba(247,147,26,.10)}
   /* L'ETICHETTA DEL RISPARMIO (4 dic 2026, foto approvata da Andrea): esce
      dall'angolo del tab euro, verde, e pulsa */
   .sb-scelta{position:relative}
@@ -94072,11 +94069,16 @@ function viaEuroMieiVivi(tutti){
   }
   return out;
 }
-/* LA SCELTA FRA EURO E USDT (7 dic 2026, cantiere sbaratto-usdt): '' =
-   chi paga non ha toccato le pillole (vale la sua valuta, euro o franchi,
-   e gli USDT solo se nella sua valuta non c'e' niente), 'USDT' o 'fiat'
-   dopo il tocco. Resta finche' l'app e' aperta, come l'interruttore. */
-let viaEuroMoneta = '';
+/* LA SCELTA FRA EURO E USDT (7 dic 2026, cantiere sbaratto-usdt; dall'8
+   dic la LINGUETTA sopra il tasto, Andrea: il riquadro «Solo euro» era
+   «troppo invasivo», la bozza B): '' = chi paga non l'ha toccata (vale la
+   sua valuta, euro o franchi, e gli USDT solo se nella sua valuta non
+   c'e' niente), 'USDT' o 'fiat' dopo il tocco. Resta su questo telefono. */
+const VIA_EURO_MONETA = 'barattolo_sbaratto_moneta';
+let viaEuroMoneta = (() => {
+  try { const v = localStorage.getItem(VIA_EURO_MONETA); return v === 'USDT' || v === 'fiat' ? v : ''; }
+  catch(e) { return ''; }
+})();
 /* le due offerte di adesso, nella valuta di chi paga e in USDT (null
    dove non c'e'), per le pillole e per la scelta */
 function viaEuroOfferte(sats){
@@ -94089,22 +94091,8 @@ function viaEuroOfferte(sats){
 function viaEuroOfferta(sats){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
   const x = viaEuroOfferte(sats);
-  /* L'INTERRUTTORE «SOLO EURO» (7 dic 2026, Andrea: «disattivandolo
-     compaiono anche le crypto se disponibili»): finche' e' acceso, solo
-     la sua valuta */
-  if (viaEuroSoloFiat) return x.fiat;
   return viaEuroMoneta === 'USDT' ? (x.usdt || x.fiat) : (x.fiat || x.usdt);
 }
-/* l'interruttore «Solo euro»: SPENTO DI SERIE (7 dic 2026 sera, Andrea:
-   «di serie è acceso paghi in euro, ma … solo euro è disattivato e si
-   vede euro e USDT comunque»): si vedono subito € e USDT, con l'euro
-   scelto. Chi lo accende vede solo la sua valuta, anche nella linguetta
-   della home («chi ha selezionato solo euro si deve vedere in home anche
-   solo euro»): la scelta resta su questo telefono */
-const VIA_EURO_SOLO_FIAT = 'barattolo_sbaratto_solo_fiat';
-let viaEuroSoloFiat = (() => {
-  try { return localStorage.getItem(VIA_EURO_SOLO_FIAT) === '1'; } catch(e) { return false; }
-})();
 /* I SEGNI DELLE DUE VALUTE (7 dic 2026, Andrea: «euro metti il simbolo
    dell'euro e USDT il simbolo originale di USDT»): la moneta col € e il
    logo vero di Tether, la T bianca nel cerchio verde (lo stesso del P2P) */
@@ -94113,38 +94101,14 @@ const VIA_EURO_ICO_EUR = '<svg class="sb-ico" viewBox="0 0 32 32" aria-hidden="t
   + 'font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#FFCC00">€</text></svg>';
 const VIA_EURO_ICO_USDT = '<svg class="sb-ico" viewBox="0 0 32 32" aria-hidden="true">'
   + '<circle cx="16" cy="16" r="16" fill="#26A17B"/><path fill="#FFF" transform="translate(16 16) scale(.78) translate(-16 -16)" d="M17.922 17.383v-.002c-.11.008-.677.042-1.942.042-1.01 0-1.721-.03-1.971-.042v.003c-3.888-.171-6.79-.848-6.79-1.658 0-.809 2.902-1.486 6.79-1.66v2.644c.254.018.982.061 1.988.061 1.207 0 1.812-.05 1.925-.06v-2.643c3.88.173 6.775.85 6.775 1.658 0 .81-2.895 1.485-6.775 1.657m0-3.59v-2.366h5.414V7.819H8.595v3.608h5.414v2.365c-4.4.202-7.709 1.074-7.709 2.118 0 1.044 3.309 1.915 7.709 2.118v7.582h3.913v-7.584c4.393-.202 7.694-1.073 7.694-2.116 0-1.043-3.301-1.914-7.694-2.117"/></svg>';
-function viaEuroSoloFiatCambia(on){
-  haptic();
-  viaEuroSoloFiat = !!on;
-  try { localStorage.setItem(VIA_EURO_SOLO_FIAT, on ? '1' : '0'); } catch(e) {}
-  /* a ogni tocco si riparte dalla propria valuta */
-  viaEuroMoneta = '';
-  if (acqDati && typeof renderAcquisto === 'function') renderAcquisto();
-}
 /* LA LINGUETTA DELLA HOME (7 dic 2026 sera, Andrea: «anche nella home si
    deve vedere … paga in euro o in USDT»): «Paga in euro o USDT» a chi puo'
-   pagare in USDT e non ha acceso «Solo euro», sennò «Paga in euro» (o in
-   franchi a chi paga in franchi) */
+   pagare in USDT, sennò «Paga in euro» (o in franchi a chi paga in
+   franchi). Il «Solo euro» della cassa non c'e' piu' (8 dic 2026). */
 function viaEuroPagaIn(){
   const chf = typeof viaEuroValuta === 'function' && viaEuroValuta() === 'CHF';
-  const usdt = typeof myViaEuroUsdt !== 'undefined' && myViaEuroUsdt && !viaEuroSoloFiat;
+  const usdt = typeof myViaEuroUsdt !== 'undefined' && !!myViaEuroUsdt;
   return (chf ? 'Paga in franchi' : 'Paga in euro') + (usdt ? ' o USDT' : '');
-}
-/* PURA sul testo: «Solo euro», o «Solo franchi» a chi paga in franchi */
-function viaEuroSoloFiatNome(){
-  return (typeof viaEuroValuta === 'function' && viaEuroValuta() === 'CHF') ? 'Solo franchi' : 'Solo euro';
-}
-/* la riga dell'interruttore, sotto la nota: c'e' solo se in USDT c'e'
-   un'offerta (sennò non cambierebbe niente) */
-function viaEuroSoloFiatRiga(sats){
-  const x = viaEuroOfferte(sats);
-  if (!x.usdt) return '';
-  /* il riquadro ordinato (Andrea: «mettili in maniera più ordinata»): in
-     alto l'interruttore, sotto, a interruttore spento, le due valute */
-  return '<div class="sb-valute"><button type="button" class="sb-solo' + (viaEuroSoloFiat ? ' on' : '')
-    + '" role="switch" aria-checked="' + viaEuroSoloFiat + '" onclick="viaEuroSoloFiatCambia(' + !viaEuroSoloFiat + ')">'
-    + VIA_EURO_ICO_EUR + '<span>' + esc(viaEuroSoloFiatNome()) + '</span><span class="sd-sw"></span></button>'
-    + viaEuroPillole(sats) + '</div>';
 }
 function viaEuroOffertaIn(sats, valuta){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
@@ -94307,10 +94271,7 @@ function viaEuroAccanto(paga, sats){
   const t = sats > 0 ? viaEuroTasto(sats, 'cassa') : '';
   if (!t) {
     viaEuroLibro(viaEuroDopoLibro);
-    /* «Solo euro» acceso e in euro niente, ma in USDT si': l'interruttore
-       c'e' lo stesso, con la riga che dice di spegnerlo (7 dic 2026) */
-    const u = sats > 0 && viaEuroSoloFiat ? viaEuroOfferte(sats).usdt : null;
-    return u ? viaEuroSoloCryptoHTML(paga, sats) : paga;
+    return paga;
   }
   const o = viaEuroOfferta(sats);
   if (!o) return paga;
@@ -94331,53 +94292,41 @@ function viaEuroAccanto(paga, sats){
     ? viaEuroRisparmio(sats * per, o) : 0;
   const etichetta = risp > 0
     ? '<span class="sb-risparmio" aria-hidden="true">Risparmi ' + risp + ' ' + segno + '</span>' : '';
+  /* LA LINGUETTA SOPRA IL TASTO (8 dic 2026, card di Andrea, bozza B: il
+     riquadro «Solo euro» era «troppo invasivo», la voleva «più elegante,
+     scenografica»): con un'offerta in euro E una in USDT, attaccata sopra
+     il tasto nero, come quella della home ma sopra, le due monete col
+     simbolo dell'euro e il logo di Tether; quella scelta e' accesa */
+  const x = viaEuroOfferte(sats);
+  const moneta = (on, v, ico, nome) => '<button type="button" role="tab" aria-selected="' + on
+    + '" class="sb-ling-moneta' + (on ? ' on' : '') + '" onclick="viaEuroScegliMoneta(\'' + v + '\')">'
+    + ico + '<b>' + nome + '</b></button>';
+  const linguetta = x.fiat && x.usdt
+    ? '<div class="sb-ling" role="tablist" aria-label="Paghi in">'
+      + moneta(!usdt, 'fiat', chf ? '' : VIA_EURO_ICO_EUR, chf ? 'Franchi' : 'Euro')
+      + moneta(usdt, 'USDT', VIA_EURO_ICO_USDT, 'USDT') + '</div>'
+    : '';
   return '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
     + '<button type="button" role="tab" aria-selected="' + !euro + '" class="' + (euro ? '' : 'on')
     + '" onclick="viaEuroScegli(false)">⚡ Paghi in sats</button>'
     + '<button type="button" role="tab" aria-selected="' + euro + '" class="' + (euro ? 'on' : '')
     + '" onclick="viaEuroScegli(true)">' + (usdt ? VIA_EURO_ICO_USDT + ' Paghi in USDT' : chf ? 'Paghi in franchi' : '€ Paghi in euro') + etichetta + '</button></div>'
+    + (euro && linguetta ? '<div class="sb-con-ling">' + linguetta : '')
     + (euro
       ? '<button type="button" class="btn-sbaratto" onclick="apriViaEuro(\'cassa\')" aria-label="Sbaratto, paghi '
         + o.euro + ' ' + segno + '"><span class="stella" aria-hidden="true"></span>' + viaEuroLogo()
         + '<span class="cifra-sb">' + o.euro + ' ' + segno + '</span></button>'
+        + (linguetta ? '</div>' : '')
         + '<div class="sb-nota">' + nota + ' · chi vende riceve sats</div>'
-        + viaEuroSoloFiatRiga(sats)
       : paga);
 }
-/* la cassa quando in euro non c'e' niente e in USDT si', a «Solo euro»
-   acceso: l'interruttore di sempre e, in euro, la riga che lo dice */
-const VIA_EURO_SOLO_CRYPTO = 'Adesso nessuno vende in {valuta}: togli «{solo}» per pagare in USDT.';
-function viaEuroSoloCryptoHTML(paga, sats){
-  const euro = typeof viaEuroInEuro === 'function' ? viaEuroInEuro() : !!viaEuroScelgoEuro;
-  const chf = typeof viaEuroValuta === 'function' && viaEuroValuta() === 'CHF';
-  return '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
-    + '<button type="button" role="tab" aria-selected="' + !euro + '" class="' + (euro ? '' : 'on')
-    + '" onclick="viaEuroScegli(false)">⚡ Paghi in sats</button>'
-    + '<button type="button" role="tab" aria-selected="' + euro + '" class="' + (euro ? 'on' : '')
-    + '" onclick="viaEuroScegli(true)">' + (chf ? 'Paghi in franchi' : '€ Paghi in euro') + '</button></div>'
-    + (euro
-      ? '<div class="sb-nota">' + esc(VIA_EURO_SOLO_CRYPTO.replace('{valuta}', chf ? 'franchi' : 'euro')
-          .replace('{solo}', viaEuroSoloFiatNome())) + '</div>' + viaEuroSoloFiatRiga(sats)
-      : paga);
-}
-/* LE PILLOLE «€ Euro · ₮ USDT» (7 dic 2026, cantiere sbaratto-usdt, testi
-   della bozza approvata da Andrea): sotto la nota, solo quando ci sono
-   TUTTE E DUE le offerte; con una sola, la cassa e' quella di prima (il
-   tab dice gia' in che cosa si paga). In franchi la prima e' «Franchi». */
-function viaEuroPillole(sats){
-  if (viaEuroSoloFiat) return '';
-  const x = viaEuroOfferte(sats);
-  if (!x.fiat || !x.usdt) return '';
-  const inUsdt = viaEuroMoneta === 'USDT';
-  const pill = (on, v, nome) => '<button type="button" role="tab" aria-selected="' + on + '" class="'
-    + (on ? 'on' : '') + '" onclick="viaEuroScegliMoneta(\'' + v + '\')">' + nome + '</button>';
-  return '<div class="sb-moneta" role="tablist" aria-label="Paghi in">'
-    + pill(!inUsdt, 'fiat', x.fiat.fiat === 'CHF' ? 'Franchi' : VIA_EURO_ICO_EUR + 'Euro')
-    + pill(inUsdt, 'USDT', VIA_EURO_ICO_USDT + 'USDT') + '</div>';
-}
+/* una moneta della linguetta: si paga in quella valuta, e la scelta
+   resta sul telefono */
 function viaEuroScegliMoneta(v){
   haptic();
   viaEuroMoneta = v === 'USDT' ? 'USDT' : 'fiat';
+  viaEuroScelgoEuro = true;
+  try { localStorage.setItem(VIA_EURO_MONETA, viaEuroMoneta); } catch(e) {}
   if (acqDati && typeof renderAcquisto === 'function') renderAcquisto();
 }
 /* la cassa e' aperta e ha un «Paga» acceso o il tasto «$₿aratto»: col

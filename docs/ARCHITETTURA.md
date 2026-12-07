@@ -40229,10 +40229,11 @@ il foglio `estrazioneSheet`).
   `SBARATTO_VALUTE` = EUR, CHF, USDT; il cambio degli USDT e' la chiave
   'usd' (1 USDT = 1 $). Il telefono: `viaEuroOffertaIn(sats, valuta)` per
   una valuta, `viaEuroOfferte` le due di adesso, `viaEuroOfferta` sceglie
-  con l'interruttore `viaEuroSoloFiat` (SPENTO di serie, salvato in
-  `barattolo_sbaratto_solo_fiat`) e la pillola `viaEuroMoneta`;
-  `viaEuroSoloFiatRiga` + `viaEuroPillole` in cassa (solo se in USDT c'e'
-  un'offerta), `viaEuroPagaIn` per la linguetta della home. Il passo
+  con la moneta della linguetta `viaEuroMoneta` (salvata in
+  `barattolo_sbaratto_moneta`); dall'8 dic la linguetta € Euro / ₮ USDT
+  sta attaccata SOPRA il tasto nero in `viaEuroAccanto` (solo con offerte
+  in tutte e due le valute; via l'interruttore «Solo euro»),
+  `viaEuroPagaIn` per la linguetta della home. Il passo
   «Manda N USDT su <rete>» usa il recapito composto come nel P2P
   (`P2P_RETI_USDT`, contratto, avviso della rete), con l'id della
   transazione prima di «Ho inviato gli USDT». IL SALVADANAIO IN USDT: i

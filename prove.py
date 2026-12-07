@@ -230732,8 +230732,8 @@ def prove_non_hai_sats():
         "let libro = 0; const viaEuroLibro = () => { libro++; }; const viaEuroDopoLibro = null;\n"
         "let viaEuroScelgoEuro = false;\n"
         # (7 dic 2026, sbaratto-usdt) la valuta e il segno; le pillole qui tacciono
-        "const viaEuroPillole = () => '', viaEuroSoloFiatRiga = () => '';\n"
-        "let viaEuroSoloFiat = false;\n"
+        # (8 dic 2026) i tre tab solo con un'offerta anche in USDT: qui no
+        "const viaEuroOfferte = () => ({fiat: offerta, usdt: null});\n"
         + _fn_js(mini, "function viaEuroFiat(o){") + "\n"
         + _fn_js(mini, "function viaEuroSegno(o){") + "\n"
         + _fn_js(mini, "function viaEuroLogo(){") + "\n" + acc + "\n"
@@ -232871,8 +232871,6 @@ function toccaScoperta(id){ filtri.push(id); filtroSbaratto = !filtroSbaratto; }
 async function fetch(url, opt){ chiamate.push([url, JSON.parse(opt.body)]); return await risposte.shift(); }
 """ + _fn_js(mini, "function viaEuroLogo(){")
         # (7 dic 2026 sera, sbaratto-usdt) la linguetta «Paga in euro o USDT»
-        + _riga_js(mini, "const VIA_EURO_SOLO_FIAT = ")
-        + pezzo_js(mini, "let viaEuroSoloFiat = (", "})();\n") + "})();\n"
         + _fn_js(mini, "function viaEuroPagaIn(){")
         + _fn_js(mini, "function sbarattoChiave(l){")
         + _fn_js(mini, "function sbarattoTettoDi(l, negozio){")
@@ -232929,8 +232927,8 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
   out.riq = sbarattoRiquadro(); valuta = 'CHF'; out.riqChf = sbarattoRiquadro(); valuta = 'EUR';
   filtroSbaratto = true; out.riqAcceso = sbarattoRiquadro(); filtroSbaratto = false;
   myViaEuroUsdt = true; out.riqUsdt = [sbarattoRiquadro()]; valuta = 'CHF';
-  out.riqUsdt.push(sbarattoRiquadro()); valuta = 'EUR'; viaEuroSoloFiat = true;
-  out.riqUsdt.push(sbarattoRiquadro()); viaEuroSoloFiat = false; myViaEuroUsdt = false;
+  out.riqUsdt.push(sbarattoRiquadro()); valuta = 'EUR'; myViaEuroUsdt = false;
+  out.riqUsdt.push(sbarattoRiquadro());
   /* I TRE PASSI: al primo tocco il foglio, il suo tasto accende il filtro;
      dal secondo filtra subito; acceso si spegne; senza articoli scontati
      solo i passi */
@@ -232947,11 +232945,11 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
   valuta = 'CHF'; apriSbarattoSpiega();
   giri.push([el('sbarattoSpiegaTit').innerHTML, el('sbarattoSpiegaPassi').innerHTML]); valuta = 'EUR';
   /* (7 dic 2026, sbaratto-usdt) chi puo' pagare in USDT: i due tasti;
-     con «Solo euro» acceso solo quello degli euro */
+     chi non puo' pagare in USDT solo quello degli euro */
   myViaEuroUsdt = true; apriSbarattoSpiega();
   out.passiUsdt = [el('sbarattoSpiegaPassi').innerHTML];
-  viaEuroSoloFiat = true; apriSbarattoSpiega();
-  out.passiUsdt.push(el('sbarattoSpiegaPassi').innerHTML); viaEuroSoloFiat = false; myViaEuroUsdt = false;
+  myViaEuroUsdt = false; apriSbarattoSpiega();
+  out.passiUsdt.push(el('sbarattoSpiegaPassi').innerHTML);
   out.giri = giri;
   /* il foglio: la scelta ottimista, poi il patto della riga del server */
   mySbaratto = 5; sbarattoAnnunci = {}; currentListing = L(5, 222);
@@ -233029,7 +233027,7 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
                "occ-sbaratto attiva" in r.get("riqAcceso", ""),
                "occ-sbaratto attiva" in r.get("riq", "")])
         prova("...chi puo' pagare in USDT legge «Paga in euro o USDT» (Andrea, 7 "
-              "dic sera), anche in franchi; chi ha acceso «Solo euro» in cassa "
+              "dic sera), anche in franchi; chi non puo' pagare in USDT "
               "legge solo «Paga in euro»; l'etichetta per chi non vede dice lo stesso",
               ["$₿aratto Non hai sats? Paga in euro o USDT i",
                "$₿aratto Non hai sats? Paga in franchi o USDT i",
@@ -233062,7 +233060,7 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
               [_testo(giri[6][0]) if giri[6] else "", _testo(giri[6][1]) if giri[6] else ""])
         pu = r.get("passiUsdt") or ["", ""]
         prova("...chi puo' pagare in USDT legge i due tasti veri (coordinatore, 7 "
-              "dic sera); con «Solo euro» acceso solo quello degli euro",
+              "dic sera); chi non puo' pagare in USDT solo quello degli euro",
               ["3 Paga e tocca Ho inviato gli euro o Ho inviato gli USDT . ",
                "3 Paga e tocca Ho inviato gli euro . "],
               [_testo(x).split("2 In cassa tocca $₿aratto: ti diciamo quanto e a chi pagare. ")[-1]
@@ -235656,7 +235654,7 @@ def prove_sbaratto_usdt():
     «anche la pagina del salvadanaio di vendita», poi «metterei un flag
     "solo fiat" di default»). Il salvadanaio in USDT ha le sue prove in
     `prove_salvadanaio` e `prove_salvadanaio_onchain`; qui la cassa in node
-    (l'interruttore «Solo euro», le offerte, il passo «Manda»), i gemelli
+    (la linguetta € Euro / USDT sopra il tasto, le offerte, il passo «Manda»), i gemelli
     telefono/server e gli agganci del server."""
     print("\n[$₿aratto in USDT]")
     import json as _js
@@ -235703,7 +235701,7 @@ def prove_sbaratto_usdt():
     cassa = (
         "const esc = s => String(s);\n"
         "const VIA_EURO_NOMI = {'SEPA Instant': 'Bonifico istantaneo'};\n"
-        "let viaEuroScelgoEuro = true, viaEuroMoneta = '', viaEuroSats = 0, acqDati = null;\n"
+        "let viaEuroScelgoEuro = true, viaEuroSats = 0, acqDati = null;\n"
         "let FI = {euro: 61, fiat: 'EUR', metodi: ['SEPA Instant']}, US = {euro: 66, fiat: 'USDT', metodi: ['USDT (Tron)']};\n"
         "const viaEuroOfferte = () => ({fiat: FI, usdt: US});\n"
         "const viaEuroPerMe = () => true, viaEuroValuta = () => 'EUR', viaEuroPerSat = () => 0;\n"
@@ -235711,33 +235709,26 @@ def prove_sbaratto_usdt():
         "const elencoRetiUsdtP2P = m => 'Tron';\nfunction haptic(){}\n"
         "const memoria = {}, localStorage = {getItem: k => (k in memoria ? memoria[k] : null), "
         "setItem: (k, v) => { memoria[k] = String(v); }};\n"
-        + _riga_js(mini, "const VIA_EURO_SOLO_FIAT = ")
-        + pezzo_js(mini, "let viaEuroSoloFiat = (", "})();\n") + "})();\n"
+        + _riga_js(mini, "const VIA_EURO_MONETA = ")
+        + (lambda i: mini[i:mini.index("})();\n", i) + 6])(mini.index("let viaEuroMoneta = ("))
         + (lambda i: mini[i:mini.index("</svg>';", mini.index("const VIA_EURO_ICO_USDT", i)) + 8])(
             mini.index("const VIA_EURO_ICO_EUR")) + "\n"
-        + _riga_js(mini, "const VIA_EURO_SOLO_CRYPTO = ")
         + "".join(_fn_js(mini, f) + "\n" for f in (
             "function viaEuroFiat(o){", "function viaEuroSegno(o){", "function viaEuroLogo(){",
             "function viaEuroTasto(sats, dove){", "function viaEuroOfferta(sats){",
-            "function viaEuroSoloFiatCambia(on){",
-            "function viaEuroSoloFiatNome(){", "function viaEuroSoloFiatRiga(sats){",
-            "function viaEuroPillole(sats){", "function viaEuroScegliMoneta(v){",
-            "function viaEuroSoloCryptoHTML(paga, sats){", "function viaEuroAccanto(paga, sats){"))
+            "function viaEuroScegliMoneta(v){", "function viaEuroAccanto(paga, sats){"))
         + r"""
 const P = '<button id="acqCompra">Paga</button>';
 const r = {};
-r.serie = [viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000)];
+r.serie = [viaEuroMoneta, viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000)];
 viaEuroScegliMoneta('USDT');
-r.usdt = [viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000)];
-viaEuroSoloFiatCambia(true);
-r.acceso = [viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000), viaEuroMoneta];
-viaEuroScegliMoneta('USDT');
-viaEuroSoloFiatCambia(false);
-r.rispento = [viaEuroOfferta(50000).fiat, viaEuroMoneta, memoria[VIA_EURO_SOLO_FIAT]];
-viaEuroSoloFiatCambia(true);
-r.salvato = memoria[VIA_EURO_SOLO_FIAT];
+r.usdt = [viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000), memoria[VIA_EURO_MONETA]];
+viaEuroScelgoEuro = false;
+r.sats = viaEuroAccanto(P, 50000);
+viaEuroScegliMoneta('fiat');
+r.euro = [viaEuroOfferta(50000).fiat, viaEuroScelgoEuro, memoria[VIA_EURO_MONETA]];
 FI = null;
-r.soloCrypto = [viaEuroOfferta(50000), viaEuroAccanto(P, 50000)];
+r.soloUsdt = [viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000)];
 US = null;
 r.niente = viaEuroAccanto(P, 50000);
 FI = {euro: 61, fiat: 'EUR', metodi: ['SEPA Instant']};
@@ -235746,45 +235737,42 @@ console.log(JSON.stringify(r));
 """)
     r = _node_banco(cassa)
     if r is None:
-        salta("la cassa «Solo euro»", "node non c'e'")
+        salta("la cassa con la linguetta", "node non c'e'")
     else:
-        se, ac, us = r["serie"][1], r["acceso"][1], r["usdt"][1]
-        prova("«SOLO EURO» SPENTO DI SERIE (Andrea, 7 dic sera): si vedono "
-              "l'interruttore spento e i due tasti, € Euro e il logo vero di "
-              "Tether, con l'euro scelto", ["EUR", True, True, True, True],
-              [r["serie"][0], 'class="sb-solo" role="switch" aria-checked="false"' in se,
-               "<span>Solo euro</span>" in se,
-               '<button type="button" role="tab" aria-selected="true" class="on" '
-               'onclick="viaEuroScegliMoneta(\'fiat\')"><svg class="sb-ico"' in se,
-               'fill="#26A17B"' in se and "USDT</button></div>" in se])
-        prova("...scelto USDT: offerta, cifra e tab in USDT col logo, la nota con la rete",
-              ["USDT", True, True, True],
+        se, us = r["serie"][2], r["usdt"][1]
+        prova("LA LINGUETTA SOPRA IL TASTO (card di Andrea, 8 dic, bozza B): di "
+              "serie l'euro, la linguetta con € Euro acceso e il logo di Tether, "
+              "attaccata SOPRA il tasto $₿aratto; niente riquadro né interruttore",
+              ["", "EUR", True, True, True, False],
+              [r["serie"][0], r["serie"][1],
+               '<button type="button" role="tab" aria-selected="true" class="sb-ling-moneta on" '
+               'onclick="viaEuroScegliMoneta(\'fiat\')"><svg class="sb-ico"' in se
+               and "<b>Euro</b>" in se,
+               'fill="#26A17B"' in se and "<b>USDT</b></button></div>" in se,
+               0 <= se.find('class="sb-ling"') < se.find('class="btn-sbaratto"'),
+               "sb-valute" in se or "sb-solo" in se or "Solo euro" in se])
+        prova("...tocco USDT: offerta, cifra e tab in USDT col logo, la nota con la "
+              "rete, la moneta accesa; la scelta resta sul telefono",
+              ["USDT", True, True, True, True, "USDT"],
               [r["usdt"][0], '<span class="cifra-sb">66 USDT</span>' in us,
                'fill="#26A17B"' in us.split("</div>")[0] and "Paghi in USDT" in us,
-               "USDT su Tron · chi vende riceve sats" in us])
-        prova("...acceso: solo euro, i due tasti spariscono, la scelta di prima "
-              "si dimentica", ["EUR", True, False, ""],
-              [r["acceso"][0], 'class="sb-solo on" role="switch" aria-checked="true"' in ac,
-               "sb-moneta" in ac, r["acceso"][2]])
-        prova("...rispento si riparte dall'euro; la scelta resta sul telefono "
-              "(per la linguetta della home)", [["EUR", "", "0"], "1"],
-              [r["rispento"], r.get("salvato")])
-        prova("...in euro niente e in USDT si': nessuna offerta (resta solo euro), "
-              "ma la riga che dice di spegnerlo e l'interruttore", [None, True, True, False],
-              [r["soloCrypto"][0],
-               "Adesso nessuno vende in euro: togli «Solo euro» per pagare in USDT." in r["soloCrypto"][1],
-               "sb-solo on" in r["soloCrypto"][1], "acqCompra" in r["soloCrypto"][1]])
-        prova("...senza nessuna offerta la cassa di ieri; senza USDT niente "
-              "interruttore", [True, False, True],
-              [r["niente"] == '<button id="acqCompra">Paga</button>', "sb-solo" in r["senzaUsdt"],
-               "cifra-sb" in r["senzaUsdt"]])
-        # CONTROPROVA: senza la riga «solo euro» nella scelta, la cassa
-        # pagherebbe in USDT anche a interruttore acceso
-        rotta = cassa.replace("  if (viaEuroSoloFiat) return x.fiat;\n", "")
+               "USDT su Tron · chi vende riceve sats" in us,
+               'class="sb-ling-moneta on" onclick="viaEuroScegliMoneta(\'USDT\')"' in us,
+               r["usdt"][2]])
+        prova("...in sats niente linguetta; toccare Euro paga in euro (e accende il "
+              "tab euro)", [False, True, ["EUR", True, "fiat"]],
+              ["sb-ling" in r["sats"], "acqCompra" in r["sats"], r["euro"]])
+        prova("...con una sola valuta niente linguetta: solo USDT paga in USDT, "
+              "senza offerte la cassa di ieri, senza USDT quella in euro",
+              ["USDT", False, True, False, True],
+              [r["soloUsdt"][0], "sb-ling" in r["soloUsdt"][1],
+               r["niente"] == '<button id="acqCompra">Paga</button>',
+               "sb-ling" in r["senzaUsdt"], "cifra-sb" in r["senzaUsdt"]])
+        # CONTROPROVA: senza la moneta scelta la cassa resterebbe in euro
+        rotta = cassa.replace("  viaEuroMoneta = v === 'USDT' ? 'USDT' : 'fiat';\n", "")
         r2 = _node_banco(rotta) if rotta != cassa else None
-        prova("controprova: senza la riga dell'interruttore, «in euro niente» "
-              "pagherebbe in USDT", "USDT", (r2 or {}).get("soloCrypto", [{}])[0].get("fiat")
-              if r2 and r2.get("soloCrypto", [None])[0] else None)
+        prova("controprova: senza la scelta della linguetta, il tocco su USDT "
+              "resterebbe in euro", "EUR", (r2 or {}).get("usdt", [None])[0])
     # --- il passo «Manda» e le righe ---------------------------------------
     passo = (
         "const esc = s => String(s);\n"
