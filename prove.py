@@ -233602,7 +233602,9 @@ console.log(JSON.stringify(r));
           [1, True, False],
           [mini.count("const SD_PREMIO_SPIEGA = 'È il tuo guadagno: chi paga in euro ti dà "
                       "questa percentuale in più del prezzo di mercato.';"),
-           "Il premio che vuoi</h3>'\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA" in rs,
+           "Il premio che vuoi</h3>'\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA"
+           " + '<br><b>' + SD_PREMIO_VELOCE + '</b></div>'" in rs
+           and mini.count("const SD_PREMIO_VELOCE = 'Più è basso, prima vendi.';") == 1,
            "Sopra quella cifra vale il secondo premio." in rs])
 
 
