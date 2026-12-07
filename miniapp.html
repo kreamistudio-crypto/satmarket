@@ -25232,6 +25232,8 @@ async function caricaOnchainDaPagare(){
      card e la pagina chiedono allo scambio che lo salda (`viaEuroOcDiOrdine`) */
   if (typeof myViaEuroOc !== 'undefined' && myViaEuroOc && typeof leggiMieiOnchainP2P === 'function')
     await leggiMieiOnchainP2P().catch(() => {});
+  /* ...e quelli pagati dal salvadanaio on-chain di chi vende (7 dic 2026) */
+  if (typeof caricaSdOcAcquisti === 'function') await caricaSdOcAcquisti().catch(() => {});
 }
 /* PURA: il pagamento on-chain si vede gia' in rete? Visti almeno i sats
    da mandare (11 nov 2026, cantiere foglio-oc-visto, Andrea: «quando pago
@@ -68828,6 +68830,13 @@ async function loadAdminStats(){
     } catch(e) {}
     /* le parole dello swap automatico (2 nov 2026): solo dove lo swap
        c'e' per questo admin */
+    /* la chiave del salvadanaio on-chain (7 dic 2026): dove c'e' l'on-chain */
+    admSdOcChiave = null;
+    if (myOnchain) try {
+      const rso = await fetch(`${API_BASE}/admin/salvadanaio-onchain/chiave`,
+        {headers:{'X-Tg-Init-Data':authHdr()}});
+      if (rso.ok) admSdOcChiave = await rso.json();
+    } catch(e) {}
     admSwapParole = null;
     if (swapAcceso()) try {
       const rp = await fetch(`${API_BASE}/admin/swap/parole`,
@@ -68989,6 +68998,7 @@ async function loadAdminStats(){
       ${boxLeve(leve)}
       ${boxChiaveBarattolo()}
       ${boxParoleSwap()}
+      ${boxChiaveSdOc()}
       ${boxBadgeLive()}
       ${boxPersonalizzazioniPreview()}
       <button class="btn ghost" style="margin-top:10px" onclick="trattamiDaNuovo()"
@@ -70161,6 +70171,56 @@ function creaChiaveBarattolo(btn){
    chiavi di Barattolo: dodici parole sul VPS, una chiave nuova per ogni
    swap. Qui si vede se sono nate e se il backup le ha; le parole NON
    arrivano mai qui. Nascono con un gesto, una volta sola. */
+/* ---- 🐷 LA CHIAVE DEL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere
+   salvadanaio-onchain) ----
+   Dodici parole sul VPS, solo sue: non sono la terza chiave del 2-di-3 ne'
+   le parole dello swap. Qui si vede se sono nate e se il backup le ha; le
+   parole NON arrivano mai qui. Nascono con un gesto, una volta sola. */
+let admSdOcChiave = null;
+function boxChiaveSdOc(){
+  const k = admSdOcChiave;
+  if (!k) return '';
+  let conta, dentro;
+  if (k.dove === 'vps') {
+    conta = k.nel_backup ? 'sul VPS' : '⚠️ senza backup';
+    dentro = `<div class="sub">La chiave del salvadanaio on-chain sta <b>solo sul VPS</b>: tiene i bitcoin versati da chi vende e li manda ai depositi degli ordini e ai ritiri.</div>
+      <div class="hint" style="margin-top:8px">Impronta <b>${esc(k.impronta)}</b> · nata il ${dataOraBreve(k.creata_il)} · rete ${esc(k.rete)} · strada ${esc(k.strada)}</div>
+      <div class="hint" style="word-break:break-all">Chiave pubblica del conto: <code>${esc(k.xpub)}</code></div>
+      <div class="hint">${k.nel_backup
+        ? `✅ <b>È nel backup fuori sede</b> del ${dataOraBreve(k.backup_ultimo)}.`
+        : '⚠️ <b>Non è ancora in un backup fuori sede</b>: entra nel prossimo (alle 04:30, o al prossimo deploy). Fino ad allora la copia è una sola.'}</div>
+      <div class="hint">Se il server si perde, le parole sono nell'archivio (<code>chiavi/salvadanaio-onchain.json</code>) e si aprono in Sparrow come un wallet normale, sulla strada ${esc(k.strada)}.</div>`;
+  } else if (k.dove === 'rotta') {
+    conta = '⚠️ illeggibile';
+    dentro = `<div class="sub">⚠️ Il file della chiave c'è ma non si usa (${esc(k.motivo || '')}). Non si ricrea da qui: va guardato sul VPS.</div>`;
+  } else {
+    conta = 'non nata';
+    dentro = `<div class="sub">Il salvadanaio on-chain ha bisogno della sua chiave: dodici parole nuove, solo sul VPS. Finché non nasce, il salvadanaio on-chain resta spento.</div>
+      <button class="btn orange" style="margin-top:10px" onclick="creaChiaveSdOc(this)">🐷 Crea la chiave del salvadanaio on-chain</button>`;
+  }
+  return cassettoAdm('accAdmChiaveSdOc', '🐷', 'Chiave del salvadanaio on-chain', conta, dentro);
+}
+function creaChiaveSdOc(btn){
+  haptic();
+  chiediConferma({
+    titolo: 'Crei la chiave del salvadanaio on-chain?',
+    corpo: 'Nascono dodici parole nuove, solo sul VPS: tengono i bitcoin che chi vende versa nel salvadanaio on-chain.\n\nSi crea una volta sola e non si rifà. Entra nel prossimo backup fuori sede.',
+    etichetta: 'Crea la chiave',
+    poi: async () => {
+      const rip = bottoneInAttesa(btn, 'Creo la chiave…');
+      try {
+        const r = await fetch(`${API_BASE}/admin/salvadanaio-onchain/chiave`,
+          {method: 'POST', headers: {'X-Tg-Init-Data': authHdr()}});
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.detail || 'non creata');
+        admSdOcChiave = d;
+        accAdmAperti.add('accAdmChiaveSdOc');
+        toast('🐷 Chiave del salvadanaio on-chain creata, impronta ' + (d.impronta || '?'), 6000);
+        loadAdminStats();
+      } catch(e) { toast('🐷 ' + (e.message || 'errore'), 6000); }
+      finally { rip(); }
+    }});
+}
 let admSwapParole = null;
 function boxParoleSwap(){
   const k = admSwapParole;
@@ -93358,13 +93418,15 @@ function viaEuroOfferta(sats){
   /* I SALVADANAI DI VENDITA (4 dic 2026) entrano nella stessa scelta,
      vestiti da ordini del libro: bastano loro, anche se il libro tace */
   const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];
-  if (!p2pLibro && !sd.length) return null;
+  /* ...e quelli on-chain (7 dic 2026), per un oggetto pagato on-chain */
+  const so = typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) ? sdOcOfferte.length : 0;
+  if (!p2pLibro && !sd.length && !so) return null;
   const valuta = viaEuroValuta();
   const perSat = viaEuroPerSat(valuta);
   let fee = commissioneVivaP2P();
   /* senza la commissione letta dal coordinatore, quella con cui il server
      fa il conto dei salvadanai */
-  if (fee === null && sd.length && sdFee > 0) fee = sdFee;
+  if (fee === null && (sd.length || so) && sdFee > 0) fee = sdFee;
   if (fee === null) return null;
   /* oltre il tetto del giroconto la riserva non salda: Lightning no (resta l'on-chain) */
   const lnOk = !(myViaEuroTettoSats > 0 && sats > myViaEuroTettoSats);
@@ -93375,7 +93437,7 @@ function viaEuroOfferta(sats){
                           valuta, valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI,
                           typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
                           viaEuroSconto(), viaEuroPriorita) : null)
-    || (p2pLibro ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);
+    || ((p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);
   if (!o) return null;
   /* il tetto in euro vale per gli euro; in franchi non c'e' (Andrea) */
   /* ...e dal 27 nov 2026 il tetto in euro e' tolto di serie (Andrea: «leviamo
@@ -93658,6 +93720,8 @@ async function viaEuroContinua(){
   if (!s || !l) return;
   haptic();
   if (viaEuroOcId(s.id)) return viaEuroContinuaOc(s);
+  /* il salvadanaio on-chain (7 dic 2026): l'ordine on-chain e i sats bloccati */
+  if (viaEuroSoId(s.id)) return viaEuroContinuaSo(s);
   /* un salvadanaio di vendita: niente presa, l'ordine nasce subito (4 dic 2026) */
   if (viaEuroSdId(s.id)) return viaEuroContinuaSd(s);
   const offAcc = offertaAccettataPer(l.id, true);
@@ -93916,6 +93980,9 @@ function viaEuroSegui(id){
     /* lo scambio on-chain lo sa il server: si rilegge ogni dieci secondi */
     if (viaEuroOcId(viaEuroSeguo) && ++viaEuroOcGiri % 5 === 0)
       leggiMieiOnchainP2P().then(renderViaEuroPasso).catch(() => {});
+    /* ...e l'acquisto dal salvadanaio on-chain (7 dic 2026) */
+    if (viaEuroSoImp(viaEuroSeguo) && ++viaEuroOcGiri % 5 === 0)
+      caricaSdOcAcquisti().then(renderViaEuroPasso).catch(() => {});
     renderViaEuroPasso();
   }, 2000);
 }
@@ -93934,6 +94001,7 @@ function viaEuroApriOrdine(n){
   }).catch(() => {});
 }
 function renderViaEuroPasso(){
+  if (viaEuroSoImp(viaEuroSeguo)) return renderViaEuroPassoSo();
   if (viaEuroOcId(viaEuroSeguo)) return renderViaEuroPassoOc();
   const box = el('viaEuroCorpo'), tit = el('viaEuroTit');
   const o = ordiniP2P()[viaEuroSeguo];
@@ -94219,7 +94287,9 @@ function viaEuroPassoOrdine(p){
       + viaEuroDatiOrdine(p)
       + '<p>' + esc(viaEuroDi(p, 'Poi torna qui e tocca il tasto: se non lo tocchi, l\'acquisto salta.')) + '</p>'
       /* (4 dic 2026) on-chain il gesto e' quello dello scambio on-chain */
-      + '<button type="button" class="btn primary" onclick="' + (p.oc
+      + '<button type="button" class="btn primary" onclick="' + (p.so
+          ? 'viaEuroHoPagatoSo(' + Number(p.so) + ')'
+          : p.oc
           ? 'eseguiGestoOnchainP2P(' + Number(p.oc) + ', \'euro-inviati\', {}, this)'
           : 'viaEuroSeguo=\'' + esc(p.id) + '\';viaEuroHoPagato()') + '">'
       + esc(viaEuroDi(p, 'Ho inviato gli euro')) + '</button>'
@@ -94386,6 +94456,7 @@ function caricaSdOfferte(poi){
       sdOfferteInVolo = false;
       sdOfferteQuando = Date.now();
       sdOfferte = Array.isArray(d && d.offerte) ? d.offerte : [];
+      sdOcOfferte = Array.isArray(d && d.offerte_oc) ? d.offerte_oc : [];
       sdFee = Math.max(0, Number(d && d.fee) || 0);
       if (typeof poi === 'function') poi();
     });
@@ -94662,7 +94733,12 @@ function renderSalvadanaio(){
   if (typeof aggiornaGruppiProfilo === 'function') aggiornaGruppiProfilo();
   if (!si) { box.innerHTML = ''; return; }
   if (!sdBozza) sdBozza = sdBozzaDaStato();
-  el('salvadanaioConta').textContent = (s.saldo + s.bloccati) > 0 ? fmt(s.saldo + s.bloccati) + ' sats' : '';
+  /* (7 dic 2026) la parte on-chain conta anche lei; senza Lightning (`ln`
+     falso) restano solo lei e le impostazioni, nella versione di Alan */
+  const oc = s.oc || null;
+  const lnSi = s.ln !== false;
+  const tutti = (lnSi ? s.saldo + s.bloccati : 0) + (oc ? oc.saldo + oc.bloccati : 0);
+  el('salvadanaioConta').textContent = tutti > 0 ? fmt(tutti) + ' sats' : '';
   const b = sdBozza;
   const piccolo = 'font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin:0 0 8px';
   const attese = (s.attese || []).filter(a => a.stato === 'inviato').map(a => {
@@ -94679,7 +94755,7 @@ function renderSalvadanaio(){
     + (s.bloccati > 0 ? rigaDato('Bloccati per acquisti in corso', fmt(s.bloccati) + ' sats', {}) : '')
     + '</div>';
   const tasti = '<div class="via-euro-metodi">'
-    + (s.solo_ritiro ? '' : '<button type="button" class="btn ' + (sdPasso === 'versa' ? 'orange' : 'ghost') + '" onclick="sdApri(\'versa\')">Versa</button>')
+    + (s.solo_ritiro || s.ln_solo_ritiro ? '' : '<button type="button" class="btn ' + (sdPasso === 'versa' ? 'orange' : 'ghost') + '" onclick="sdApri(\'versa\')">Versa</button>')
     + '<button type="button" class="btn ' + (sdPasso === 'ritira' ? 'orange' : 'ghost') + '" onclick="sdApri(\'ritira\')">Ritira</button></div>';
   let passo = '';
   if (sdPasso === 'versa' && sdVersamento) {
@@ -94704,20 +94780,21 @@ function renderSalvadanaio(){
      premio e niente metodi qui. Il premio e' quello del proprio ordine
      «Vendi BTC» nel libro, i dati per ricevere gli euro quelli di «💶 Dove
      ricevi gli euro» (`sdRecapitiDalProfilo`, mandati col Salva) */
-  if (s.dall_ordine) {
+  if (s.dall_ordine || !lnSi) {
     const op = s.ordine_premio;
     const riga = (op === null || op === undefined)
       ? 'Pubblica un ordine Vendi BTC: il salvadanaio vende al suo premio.'
       : 'Vende al premio del tuo ordine Vendi BTC: ' + String(Number(op)).replace('.', ',') + '%.';
-    box.innerHTML = '<div style="' + piccolo + '">Versa dei sats: quando qualcuno compra dal tuo ordine Vendi BTC con $₿aratto, li prende da qui, senza aspettarti.</div>'
-      + attese + saldo + tasti + passo
-      + (s.solo_ritiro ? '' : '<div style="' + piccolo + ';margin-top:14px">' + esc(riga) + '</div>'
+    box.innerHTML = (lnSi ? '<div style="' + piccolo + '">Versa dei sats: quando qualcuno compra dal tuo ordine Vendi BTC con $₿aratto, li prende da qui, senza aspettarti.</div>'
+      + attese + saldo + tasti + passo : '') + sdOcHTML(s)
+      + (s.solo_ritiro ? '' : (lnSi ? '<div style="' + piccolo + ';margin-top:14px">' + esc(riga) + '</div>' : '')
         + '<div style="' + piccolo + ';margin-top:6px">Vendi dal salvadanaio</div>'
         + '<div class="via-euro-metodi"><button type="button" class="btn ' + (b.acceso ? 'orange' : 'ghost') + '" onclick="sdAcceso(true)">Acceso</button>'
         + '<button type="button" class="btn ' + (!b.acceso ? 'orange' : 'ghost') + '" onclick="sdAcceso(false)">Spento</button></div>'
         + '<div id="sdErrore"></div>'
         + '<button type="button" class="btn primary" onclick="sdSalva(this)">Salva</button>');
     sdQrVersa();
+    sdOcQr();
     return;
   }
   const premi = '<div style="' + piccolo + ';margin-top:14px">Il premio che chiedi sul cambio</div>'
@@ -94740,9 +94817,10 @@ function renderSalvadanaio(){
     + '<button type="button" class="btn primary" onclick="sdSalva(this)">Salva</button>';
   box.innerHTML = '<div style="' + piccolo + '">Versa dei sats e chi paga in euro con $₿aratto li prende subito, senza aspettarti. Hai lo '
     + esc(String(s.sconto).replace('.', ',')) + '% di sconto sulla commissione e li ritiri quando vuoi.</div>'
-    + attese + saldo + tasti + passo
+    + attese + saldo + tasti + passo + sdOcHTML(s)
     + (s.solo_ritiro ? '' : premi + metodi + acceso);
   sdQrVersa();
+  sdOcQr();
 }
 /* il QR del versamento, per tutte e due le versioni del cassetto */
 function sdQrVersa(){
@@ -94789,7 +94867,7 @@ async function sdSalva(btn){
   /* la versione di Alan: metodi e recapiti dal Profilo, il premio non conta */
   let corpo = {premio: sdBozza.premio, metodi: sdBozza.metodi,
                recapiti: sdBozza.recapiti, acceso: sdBozza.acceso};
-  if (sdStato && sdStato.dall_ordine) {
+  if (sdStato && (sdStato.dall_ordine || sdStato.ln === false)) {
     const rec = sdRecapitiDalProfilo((sdStato.metodi_ammessi || []), recapitiMiei());
     if (sdBozza.acceso && !Object.keys(rec).length) {
       sdDiErrore('Scrivi dove ricevi gli euro nel Profilo, in «💶 Dove ricevi gli euro».');
@@ -94856,27 +94934,27 @@ async function sdRitira(btn, indirizzo){
       : 'Il ritiro è in viaggio: lo controlliamo noi e ti avvisiamo', 7000);
   } catch(e) { rip(); toast((e && e.message) || 'errore', 7000); }
 }
-async function sdRicevuto(id, btn){
+async function sdRicevuto(id, btn, oc){
   haptic();
   chiediConferma({
     titolo: 'Hai ricevuto i soldi?',
     corpo: 'Dillo solo dopo averli visti davvero sul tuo conto: i tuoi sats passano subito a chi ha comprato, e non si torna indietro.',
     etichetta: 'Sì, li ho ricevuti',
     poi: async () => {
-      try { await sdChiama('ricevuto/' + Number(id)); toast('✅ Fatto'); }
+      try { await sdChiama((oc ? 'onchain/' : '') + 'ricevuto/' + Number(id)); toast('✅ Fatto'); }
       catch(e) { toast((e && e.message) || 'errore', 6000); }
       await caricaSalvadanaio();
     }
   });
 }
-async function sdNonArrivati(id, btn){
+async function sdNonArrivati(id, btn, oc){
   haptic();
   chiediConferma({
     titolo: 'Non vedi i soldi?',
     corpo: 'Lo diciamo ai moderatori, che sentono te e chi ha comprato. I tuoi sats restano fermi finché non decidono.',
     etichetta: 'Sì, avvisa i moderatori',
     poi: async () => {
-      try { await sdChiama('non-arrivati/' + Number(id)); toast('🛟 Ci pensano i moderatori'); }
+      try { await sdChiama((oc ? 'onchain/' : '') + 'non-arrivati/' + Number(id)); toast('🛟 Ci pensano i moderatori'); }
       catch(e) { toast((e && e.message) || 'errore', 6000); }
       await caricaSalvadanaio();
     }
@@ -94934,7 +95012,8 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee){
   const offAcc = l && typeof offertaAccettataPer === 'function' ? offertaAccettataPer(l.id, true) : null;
   if (!l || !portaOnchainPossibile(l, offAcc)) return null;
   const righe = viaEuroOrdiniOc();
-  if (!righe.length) return null;
+  const conSo = typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) && sdOcOfferte.length > 0;
+  if (!righe.length && !conSo) return null;
   const pr = viaEuroOcPronto[l.sellerId];
   if (!pr || Date.now() - pr.quando > 10 * 60000) { viaEuroOcChiediPronto(l, sats); return null; }
   if (!pr.pronto) return null;
@@ -94942,11 +95021,20 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee){
   const minimo = Number(p2pOnchainLibro.minSats) || 10000;
   const polvere = Math.max(0, Math.ceil(ONCHAIN_POLVERE / 2) - Math.floor(chiesti * fee / 2));
   if (chiesti < minimo) return null;
-  const o = viaEuroScelta(righe, chiesti + polvere, perSat, fee, null, viaEuroNonHo,
+  const o = righe.length ? viaEuroScelta(righe, chiesti + polvere, perSat, fee, null, viaEuroNonHo,
                           valuta, valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI,
-                          x => Number(x && x.minuti) || 0);
-  if (o) { o.onchain = true; o.chiesti = chiesti; }
-  return o;
+                          x => Number(x && x.minuti) || 0) : null;
+  /* IL SALVADANAIO ON-CHAIN (7 dic 2026): i bitcoin sono gia' versati, e
+     vince lui se costa al piu' la soglia di sempre in piu' (3%, minimo un
+     euro) del P2P on-chain piu' economico. Lo stesso conto degli euro
+     (`chiesti`, senza la polvere del P2P: qui non c'e' la sua commissione) */
+  const sd = conSo ? viaEuroOrdiniSo(sdOcOfferte, chiesti) : [];
+  const s0 = sd.length ? viaEuroScelta(sd, chiesti, perSat, fee, null, viaEuroNonHo,
+                          valuta, valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI,
+                          x => Number(x && x.minuti) || 0) : null;
+  const meglio = viaEuroSoMeglio(s0, o);
+  if (meglio) { meglio.onchain = true; meglio.chiesti = chiesti; }
+  return meglio;
 }
 /* /onchain/pronto di questo venditore, al piu' una volta al minuto: a
    risposta arrivata si ridisegnano la cassa e il foglio della fattura */
@@ -95036,6 +95124,12 @@ function viaEuroOcComeLn(r){
     : passo === 'paga' ? 'attivo'
     : passo === 'fine' ? (r && r.stato === 'rilasciato' ? 'rilasciato' : 'annullato')
     : passo === 'attesa' ? 'attesa_hold_venditore' : 'disputa';
+  /* (7 dic 2026) la riga del salvadanaio on-chain: il suo numero e' quello
+     dell'acquisto ('soi<n>'), e il tasto e' il suo */
+  if (r && r.so) return {id: 'soi' + Number(r.so), oc: 0, so: Number(r.so), lato: 'compro', stato,
+          euro: Number(r.euro) || 0, fiat: r.fiat || 'EUR', metodi: Array.isArray(r.metodi) ? r.metodi : [],
+          metodoScelto: r.metodo_scelto || '', campiLoro: r.recapito ? {euro: {testo: String(r.recapito)}} : {},
+          pagaEntro: Number(r.paga_entro) || 0};
   return {id: 'oc' + Number(r && r.id), oc: Number(r && r.id) || 0, lato: 'compro', stato,
           euro: Number(r && r.euro) || 0, fiat: (r && r.fiat) || 'EUR',
           metodi: (r && Array.isArray(r.metodi)) ? r.metodi : [],
@@ -95048,6 +95142,9 @@ function viaEuroOcComeLn(r){
    mercatino: quello in corsa, o quello che ha sbloccato; null se nessuno */
 function viaEuroOcDiOrdine(ocId){
   const n = Number(ocId) || 0;
+  /* (7 dic 2026) pagato dal salvadanaio on-chain di chi vende i bitcoin */
+  const so = n > 0 && typeof viaEuroSoDiOrdine === 'function' ? viaEuroSoDiOrdine(n) : null;
+  if (so) return so;
   if (!(n > 0) || typeof p2pOnchainMiei === 'undefined' || !Array.isArray(p2pOnchainMiei)) return null;
   /* (revisione del 4 dic) anche quello in disputa o con l'annullo chiesto
      (passo 'pagina'): l'ordine e' pagato o in pagamento in euro, e il QR
@@ -95089,7 +95186,8 @@ function cardEuroOnchain(o, r, passo){
   const badge = passo === 'paga' ? '<span class="badge dapagare">Da pagare</span>'
     : '<span class="badge attesa">' + (passo === 'controllo' ? 'In controllo'
       : passo === 'attesa' ? 'In preparazione' : passo === 'fine' ? 'In arrivo' : 'In corso') + '</span>';
-  const tocco = r && ['attesa', 'paga', 'controllo'].indexOf(passo) >= 0 ? `viaEuroSegui('oc${Number(r.id)}')`
+  const tocco = r && ['attesa', 'paga', 'controllo'].indexOf(passo) >= 0
+      ? (r.so ? `viaEuroSegui('soi${Number(r.so)}')` : `viaEuroSegui('oc${Number(r.id)}')`)
     : r && passo === 'pagina' ? `apriDettaglioOnchainP2P(${Number(r.id)})`
     : passo === 'fine' ? `toast('Pagato: aspettiamo la conferma della rete, di solito una decina di minuti.', 6000)`
     : `toast('Lo stai pagando con $₿aratto: lo trovi in P2P → I miei scambi.', 6000)`;
@@ -95148,6 +95246,254 @@ function renderViaEuroPassoOc(){
   if (tit) tit.textContent = o ? 'Paghi ' + String(Number(o.euro) || 0) + ' ' + viaEuroSegno(o) : '';
   box.innerHTML = o ? viaEuroFoglioOcHTML(o)
     : '<div class="pe-card vivo"><h3>Stiamo preparando il pagamento</h3><p>Puoi chiudere l\'app: ti avvisiamo noi.</p></div>';
+}
+/* ============ IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere
+   salvadanaio-onchain; l'idea di Alan, il via di Andrea, 1.000.000 sats a
+   persona). Chi vende bitcoin on-chain li versa prima su un indirizzo di
+   Barattolo (il cassetto 🐷, parte «₿ On-chain»). Alla cassa, per un
+   oggetto pagato on-chain, le sue offerte entrano accanto agli ordini P2P
+   on-chain (id 'so<conto>', 'so<conto>f' in franchi), col premio, i metodi
+   e la cifra del suo ordine «Vendi BTC» on-chain, e vincono se costano al
+   piu' la soglia in piu' (`viaEuroSoMeglio`). «Continua» fa nascere
+   l'ordine on-chain dell'oggetto e blocca i sats sul server: niente presa,
+   niente attesa. Chi paga vede i passi della pagina A (la riga finta
+   `viaEuroSoRigaDi`, letta come uno scambio on-chain); dopo «Ho ricevuto
+   gli euro» di chi vende i bitcoin partono dritti al deposito dell'ordine.
+   ============ */
+let sdOcOfferte = [];       // le offerte dei salvadanai on-chain, dal server
+let sdOcAcquisti = [];      // i miei acquisti pagati da un salvadanaio on-chain
+let sdOcPasso = '';         // '' | 'versa' | 'ritira'
+let sdOcIndirizzo = null;   // {indirizzo, posto, min}
+/* PURA: il conto di un'offerta on-chain ('so12' -> 12, 'so12f' -> 12), 0 se altro */
+function viaEuroSoId(id){
+  const m = /^so(\d+)f?$/.exec(String(id || ''));
+  return m ? Number(m[1]) : 0;
+}
+/* PURA: l'acquisto della riga finta ('soi7' -> 7), 0 se altro */
+function viaEuroSoImp(id){
+  const m = /^soi(\d+)$/.exec(String(id || ''));
+  return m ? Number(m[1]) : 0;
+}
+/* PURA: le offerte on-chain vestite come gli ordini del libro, come quelle
+   di Lightning (`viaEuroOrdiniSd`): la cifra del suo ordine, e il deposito
+   da `sats` che il saldo deve coprire */
+function viaEuroOrdiniSo(offerte, sats){
+  const fuori = [];
+  for (const x of (Array.isArray(offerte) ? offerte : [])) {
+    if (!x || !viaEuroSoId(x.id) || !(Number(x.sats_max) >= sats)) continue;
+    const emin = Number(x.euro_min) || 0, emax = Number(x.euro_max) || 0;
+    if (!(emax > 0)) continue;
+    fuori.push({id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending',
+                euro: emin, euroMax: emax > emin ? emax : 0,
+                metodi: Array.isArray(x.metodi) ? x.metodi : [],
+                premium: Number(x.premio) || 0, creato: Number(x.creato) || 0,
+                minuti: Number(x.minuti) || 0, salvadanaio: true});
+  }
+  return fuori;
+}
+/* PURA: fra la scelta del salvadanaio on-chain e quella del P2P on-chain,
+   la prima vince se costa al piu' la soglia in piu' (le regole di
+   `viaEuroScelta`: 3%, minimo un euro) */
+function viaEuroSoMeglio(so, p2p){
+  if (!so) return p2p || null;
+  if (!p2p) return so;
+  const soglia = Math.max(p2p.euro * VIA_EURO_SOGLIA_PCT / 100, VIA_EURO_SOGLIA_MIN);
+  return so.euro <= p2p.euro + soglia + 1e-9 ? so : p2p;
+}
+async function caricaSdOcAcquisti(){
+  if (!myViaEuroOc || DEMO || VETRINA) { sdOcAcquisti = []; return; }
+  try {
+    const r = await fetch(`${API_BASE}/salvadanaio/onchain/acquisti`, {headers: {'X-Tg-Init-Data': authHdr()}, cache: 'no-store'});
+    const d = r.ok ? await r.json() : {};
+    sdOcAcquisti = Array.isArray(d.acquisti) ? d.acquisti : [];
+  } catch(e) {}
+}
+/* PURA: l'acquisto come una riga di scambio on-chain, per i giudici e i
+   riquadri della pagina A (`viaEuroPassoOc`, `viaEuroOcComeLn`). La
+   disputa e' «stiamo controllando»: gli euro sono gia' partiti */
+function viaEuroSoRigaDi(a){
+  if (!a) return null;
+  const stato = a.stato === 'attesa' ? 'depositato'
+    : (a.stato === 'inviato' || a.stato === 'disputa' || a.stato === 'confermato') ? 'euro_inviati'
+    : a.stato === 'pagato' ? 'rilasciato' : 'annullato';
+  return {id: 0, so: Number(a.id) || 0, stato: stato, euro: Number(a.euro) || 0,
+          fiat: a.fiat || 'EUR', metodi: [a.metodo], metodo_scelto: a.metodo,
+          recapito: a.recapito || '', paga_entro: Number(a.entro) || 0,
+          via_euro: {ordine: Number(a.oc_ordine) || 0}, salvadanaio: true};
+}
+/* l'acquisto dal salvadanaio on-chain che paga l'ordine on-chain `n`, come
+   riga di scambio; mai uno caduto (i sats sono tornati a chi vende) */
+function viaEuroSoDiOrdine(n){
+  const a = (Array.isArray(sdOcAcquisti) ? sdOcAcquisti : [])
+    .find(x => x && Number(x.oc_ordine) === Number(n) && x.stato !== 'liberato');
+  return a ? viaEuroSoRigaDi(a) : null;
+}
+/* «CONTINUA» SU UN SALVADANAIO ON-CHAIN: l'ordine on-chain dell'oggetto
+   (dal foglio del QR prima si chiude la fattura Lightning, come per il P2P
+   on-chain), poi l'acquisto. Se l'acquisto non va, l'ordine si annulla. */
+async function viaEuroContinuaSo(s){
+  chiudiFoglioP2P('viaEuroSheet');
+  const rip = attesaP2P('Sto preparando il pagamento…');
+  let ordine = null;
+  try {
+    if (viaEuroDove === 'qr' && currentOrderId) {
+      const oid = currentOrderId;
+      if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+      const r = await fetch(`${API_BASE}/orders/${oid}/annulla`, {method: 'POST', headers: {'X-Tg-Init-Data': authHdr()}});
+      if (!r.ok) {
+        pollTimer = setInterval(() => verificaOrdine(oid), 4000);
+        throw new Error((await r.json().catch(() => ({}))).detail || 'errore');
+      }
+      ordineAnnullatoQui = oid;
+      currentOrderId = null;
+    }
+    const x = await onchainOrdineDallaCassa();
+    ordine = x.o;
+    const r = await fetch(`${API_BASE}/salvadanaio/onchain/compra`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({ordine: ordine.id, conto: viaEuroSoId(s.id), euro: s.euro, metodo: s.metodo})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.impegno) throw new Error(d.detail || 'errore');
+    sdOfferteQuando = 0;
+    await caricaSdOcAcquisti();
+    if (typeof caricaOnchainDaPagare === 'function') await caricaOnchainDaPagare().catch(() => {});
+    rip();
+    viaEuroSegui('soi' + Number(d.impegno));
+  } catch(e) {
+    rip();
+    sdOfferteQuando = 0;
+    if (ordine) fetch(`${API_BASE}/onchain/ordini/${ordine.id}/annulla`, {method: 'POST',
+      headers: {'X-Tg-Init-Data': authHdr()}}).catch(() => {});
+    toast((e && e.message) || 'errore', 8000);
+  }
+}
+function renderViaEuroPassoSo(){
+  const box = el('viaEuroCorpo'), tit = el('viaEuroTit');
+  const n = viaEuroSoImp(viaEuroSeguo);
+  const a = (Array.isArray(sdOcAcquisti) ? sdOcAcquisti : []).find(x => Number(x.id) === n) || null;
+  const o = viaEuroSoRigaDi(a);
+  const passo = viaEuroPassoOc(o);
+  const orma = 'so:' + passo + ':' + (o ? o.stato : '');
+  if (!box || orma === viaEuroOrma) return;
+  viaEuroOrma = orma;
+  if (passo === 'fine') {
+    viaEuroSeguo = '';
+    chiudiFoglioP2P('viaEuroSheet');
+    /* partiti: i bitcoin vanno al deposito dell'ordine, che nasce alla
+       prima conferma — si va agli Ordini */
+    if (o && o.stato === 'rilasciato') loadOrders().then(() => go('affari')).catch(() => go('affari'));
+    return;
+  }
+  if (tit) tit.textContent = o ? 'Paghi ' + String(o.euro) + ' ' + viaEuroSegno(o) : '';
+  box.innerHTML = o ? viaEuroFoglioOcHTML(o)
+    : '<div class="pe-card vivo"><h3>Stiamo preparando il pagamento</h3><p>Puoi chiudere l\'app: ti avvisiamo noi.</p></div>';
+}
+/* «HO INVIATO GLI EURO» su un acquisto dal salvadanaio on-chain: la
+   conferma di sempre (le parole di quella Lightning), poi il server avvisa
+   chi vende i bitcoin */
+function viaEuroHoPagatoSo(n){
+  const a = (Array.isArray(sdOcAcquisti) ? sdOcAcquisti : []).find(x => Number(x.id) === Number(n));
+  const p = viaEuroSoRigaDi(a);
+  if (!p || p.stato !== 'depositato') return;
+  const chf = String(p.fiat).toUpperCase() === 'CHF';
+  chiediConferma({
+    titolo: chf ? 'Hai inviato i franchi?' : 'Hai inviato gli euro?',
+    corpo: 'Dillo solo dopo aver davvero mandato ' + cifraEuroDetta(p.euro) + (chf ? ' CHF' : ' €')
+      + '. Da qui non potrai più annullare.',
+    etichetta: 'Sì, li ho inviati',
+    poi: async () => {
+      try {
+        const r = await fetch(`${API_BASE}/salvadanaio/onchain/inviato/${Number(n)}`, {method: 'POST',
+          headers: {'X-Tg-Init-Data': authHdr()}});
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.detail || 'errore');
+        await caricaSdOcAcquisti();
+        viaEuroOrma = '';
+        renderViaEuroPasso();
+      } catch(e) { toast((e && e.message) || 'errore', 6000); }
+    }
+  });
+}
+/* ---------- LA PARTE «₿ ON-CHAIN» DEL CASSETTO 🐷 ---------- */
+function sdOcHTML(s){
+  const oc = s && s.oc;
+  if (!oc) return '';
+  const piccolo = 'font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin:0 0 8px';
+  const attese = (oc.attese || []).filter(a => a.stato === 'inviato').map(a => {
+    const chf = String(a.fiat).toUpperCase() === 'CHF';
+    const soldi = esc(String(a.euro)) + (chf ? ' CHF' : ' €');
+    return '<div class="trust-note" style="margin:0 0 10px;display:block">💶 <b>Ti arrivano ' + soldi + '</b> con '
+      + esc(VIA_EURO_NOMI[a.metodo] || a.metodo) + '. Quando li vedi sul conto, tocca il tasto.'
+      + '<div class="via-euro-metodi" style="margin:8px 0 0">'
+      + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + ', this, true)">Ho ricevuto ' + (chf ? 'i franchi' : 'gli euro') + '</button>'
+      + '<button type="button" class="btn ghost" onclick="sdNonArrivati(' + Number(a.id) + ', this, true)">Non li vedo</button></div></div>';
+  }).join('');
+  const saldo = '<div class="pe-dati" style="margin:0 0 10px">'
+    + rigaDato('Liberi', fmt(oc.saldo) + ' sats', {})
+    + (oc.bloccati > 0 ? rigaDato('Bloccati per acquisti in corso', fmt(oc.bloccati) + ' sats', {}) : '')
+    + (oc.in_arrivo > 0 ? rigaDato('In arrivo, aspettano una conferma', fmt(oc.in_arrivo) + ' sats', {}) : '')
+    + '</div>';
+  const tasti = '<div class="via-euro-metodi">'
+    + (oc.solo_ritiro ? '' : '<button type="button" class="btn ' + (sdOcPasso === 'versa' ? 'orange' : 'ghost') + '" onclick="sdOcApri(\'versa\')">Versa</button>')
+    + '<button type="button" class="btn ' + (sdOcPasso === 'ritira' ? 'orange' : 'ghost') + '" onclick="sdOcApri(\'ritira\')">Ritira</button></div>';
+  let passo = '';
+  if (sdOcPasso === 'versa' && sdOcIndirizzo) {
+    const ind = String(sdOcIndirizzo.indirizzo || '');
+    passo = '<div style="' + piccolo + '">Manda i bitcoin a questo indirizzo da un tuo wallet (puoi versare ancora '
+      + fmt(sdOcIndirizzo.posto) + ' sats). Compaiono qui dopo una conferma della rete.</div>'
+      + '<div class="qr" id="sdOcQr" style="margin:0 auto 10px"></div>'
+      + '<div class="pe-dati" style="margin:0 0 10px">' + rigaDato('Indirizzo', ind, {mono: true, copia: true}) + '</div>';
+  } else if (sdOcPasso === 'versa') {
+    passo = '<div style="' + piccolo + '">Preparo l\'indirizzo…</div>';
+  } else if (sdOcPasso === 'ritira') {
+    passo = (oc.ritiri_fermi ? '<div class="trust-note" style="margin:0 0 10px">⚠️ <span>I ritiri sono fermi per un controllo: riprova più tardi.</span></div>' : '')
+      + '<div style="' + piccolo + '">Incolla un tuo indirizzo bitcoin. La commissione della rete la paghi tu, dal salvadanaio.</div>'
+      + '<div class="field" style="margin:0 0 10px"><input id="sdOcRitiraDove" autocomplete="off" spellcheck="false" placeholder="' + esc((typeof onchainRete === 'function' && onchainRete().prova) ? 'tb1…' : 'bc1…') + '"></div>'
+      + '<div class="field" style="margin:0 0 10px"><input id="sdOcRitiraSats" inputmode="numeric" placeholder="Quanti sats (almeno ' + fmt(oc.min) + ')"></div>'
+      + '<div class="via-euro-metodi"><button type="button" class="btn orange" onclick="sdOcRitira(this, false)">Ritira</button>'
+      + '<button type="button" class="btn ghost" onclick="sdOcRitira(this, true)">Ritira tutto</button></div>';
+  }
+  const ritiri = (oc.ritiri || []).filter(r => r.stato === 'firmata' || r.stato === 'trasmessa').map(r =>
+    '<div style="' + piccolo + '">⏳ Ritiro di ' + fmt(r.sats) + ' sats in viaggio: aspetta una conferma della rete.</div>').join('');
+  const riga = oc.solo_ritiro ? '' : '<div style="' + piccolo + ';margin-top:10px">' + (oc.ordini > 0
+    ? 'Vende al premio del tuo ordine Vendi BTC on-chain.'
+    : 'Pubblica un ordine Vendi BTC on-chain: il salvadanaio on-chain vende al suo premio.') + '</div>';
+  return '<div class="section-label" style="margin:16px 0 8px">₿ On-chain</div>'
+    + (oc.solo_ritiro ? '' : '<div style="' + piccolo + '">Versa dei bitcoin: quando qualcuno compra dal tuo ordine Vendi BTC on-chain con $₿aratto, partono da qui, senza aspettarti.</div>')
+    + attese + saldo + tasti + passo + ritiri + riga;
+}
+function sdOcQr(){
+  if (sdOcPasso === 'versa' && sdOcIndirizzo && el('sdOcQr'))
+    disegnaQr(el('sdOcQr'), `bitcoin:${sdOcIndirizzo.indirizzo}`, 'Byte');
+}
+async function sdOcApri(passo){
+  haptic();
+  sdOcPasso = sdOcPasso === passo ? '' : passo;
+  renderSalvadanaio();
+  if (sdOcPasso !== 'versa') return;
+  try {
+    sdOcIndirizzo = await sdChiama('onchain/indirizzo');
+  } catch(e) { sdOcPasso = ''; toast((e && e.message) || 'errore', 7000); }
+  renderSalvadanaio();
+}
+async function sdOcRitira(btn, tutto){
+  haptic();
+  const dove = String((el('sdOcRitiraDove') || {}).value || '').trim().replace(/^bitcoin:/i, '').replace(/\?.*$/, '');
+  if (!dove) { toast('Incolla un tuo indirizzo bitcoin'); return; }
+  const corpo = {indirizzo: dove};
+  if (tutto) corpo.tutto = true;
+  else {
+    const sats = Math.floor(Number(String((el('sdOcRitiraSats') || {}).value || '').replace(/[^\d]/g, '')) || 0);
+    if (!(sats > 0)) { toast('Scrivi quanti sats ritiri'); return; }
+    corpo.sats = sats;
+  }
+  const rip = bottoneInAttesa(btn, 'Ritiro…');
+  try {
+    const d = await sdChiama('onchain/ritira', corpo);
+    sdOcPasso = '';
+    await caricaSalvadanaio();
+    toast('✅ Ritiro partito: ' + fmt(d.sats) + ' sats (rete ' + fmt(d.rete) + ' sats). Arriva dopo una conferma.', 8000);
+  } catch(e) { rip(); toast((e && e.message) || 'errore', 7000); }
 }
 /* ============ CHIEDERE A CHI VENDE A CIFRA FISSA (24 nov 2026, cantiere
    chiedi-al-venditore; Andrea: «il barattolo dovrebbe chiedere prima ad un

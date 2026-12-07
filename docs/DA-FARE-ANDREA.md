@@ -188,7 +188,7 @@ sudo systemctl start barattolo-backup && sudo journalctl -u barattolo-backup -n 
 Il pannello delle leve deve poi dire «sul VPS (impronta …)» senza l'avviso del backup.
 
 **Passo 4, la prova da 5 €.** Andrea e Alan aprono la Mini App (l'on-chain
-si accende da solo con la xpub di mainnet); Profilo → «⛓️ On-chain» →
+si accende da solo con la xpub di mainnet); Profilo → «₿ On-chain» →
 Tecnico dice in rosso «Rete Bitcoin (mainnet): i sats sono veri». Alan
 mette in vendita un oggetto sotto i 10 €; Andrea sceglie ⛓️ alla cassa,
 paga il `bc1q…` da un wallet vero, aspetta UNA conferma, tocca «🔓
@@ -1523,3 +1523,59 @@ Consegna digitale», la riga «Abbonamenti pagati con Satispay» dice 1.
 scritti) → si paga → «✅ Ho pagato». Ad Andrea arriva il messaggio del
 bot coi due tasti: «✅ Arrivati» → a chi compra arriva il link, entra.
 Poi si cancella questa voce.
+
+## 42. Il salvadanaio on-chain: la chiave dal pannello e la prova (7 dic 2026, cantiere salvadanaio-onchain; Andrea: «Ok.» al piano in sette punti, tetto 1.000.000 sats)
+
+**Perché.** Il codice arriva con la promozione a leva ACCESA
+(`SALVADANAIO_ONCHAIN`) e chiuso ai soli moderatori
+(`SALVADANAIO_SOLO_ADMIN`), ma resta INERTE finché non nasce la sua chiave.
+Niente config da toccare: la chiave nasce dal pannello. Sono bitcoin veri
+(mainnet sul VPS): ogni passo col tuo via. Il perché intero: CANTIERI,
+«Il salvadanaio on-chain».
+
+**1) La chiave, dal pannello** (dopo la promozione su main): Pannello →
+il riquadro «🐷 Chiave del salvadanaio on-chain» → «🐷 Crea la chiave del
+salvadanaio on-chain» → «Crea la chiave». Il riquadro deve dire l'impronta
+e la rete «mainnet». Fino al prossimo backup fuori sede (alle 04:30, o al
+prossimo deploy) dice «⚠️ senza backup»: prima di versare cifre grosse,
+aspetta che dica «✅ È nel backup fuori sede».
+
+**2) Sola lettura, sul VPS (root)**, che il file ci sia e sia chiuso:
+```
+sudo ls -l /root/satmarket/chiavi/
+```
+Accanto a `onchain-barattolo.json` c'è `salvadanaio-onchain.json`, e
+deve dire `-rw-------`. Il file NON si apre e non si copia in chat.
+
+**3) La prova, piccola, in produzione** (Andrea principale vende, Top34
+compra, iPhone vende l'oggetto):
+1. Andrea: P2P → pubblica un ordine «Vendi BTC» ON-CHAIN a prezzo di
+   mercato, premio 0%, da 10 a 50 €, Bonifico istantaneo.
+2. Andrea: Profilo → Incassi → «🐷 Salvadanaio di vendita» → «₿ On-chain»
+   → «Versa»: manda 30.000 sats all'indirizzo dal tuo wallet. Dopo una
+   conferma: «Liberi: 30.000 sats» e il bot «🐷 Sono arrivati…».
+3. Andrea: nel cassetto 🐷 «Vendi dal salvadanaio: Acceso», «Salva» (coi
+   dati di «💶 Dove ricevi gli euro»).
+4. iPhone: un oggetto da ~15 € pagabile on-chain.
+5. Top34: l'oggetto → «$₿aratto» → «Continua»: la pagina in euro coi
+   dati di Andrea. Nel cassetto di Andrea: «Bloccati per acquisti in corso».
+6. Top34 manda davvero gli euro e tocca «Ho inviato gli euro». Ad Andrea
+   arriva «💶 Ti arrivano N €…» coi due tasti.
+7. Andrea tocca «Ho ricevuto gli euro»: parte UNA transazione verso il
+   deposito dell'ordine; dopo una conferma l'ordine è pagato.
+8. Andrea: «Ritira» → «Ritira tutto» su un suo indirizzo: «✅ Ritiro
+   partito…».
+
+Se qualcosa resta fermo, non mandare niente a mano: scrivi nel thread
+cosa vedi (il numero dell'ordine basta).
+
+**4) Sola lettura dopo la prova, sul VPS (root), solo numeri:**
+```
+sqlite3 -readonly /srv/barattolo/dati/satmarket.db "SELECT (SELECT COALESCE(SUM(sats),0) FROM salvadanaio_oc_monete WHERE uscita_id=0 AND (stato='buona' OR (stato='vista' AND nostra=1))), (SELECT COALESCE(SUM(sats),0) FROM salvadanaio_oc_movimenti), (SELECT COUNT(*) FROM salvadanaio_oc_uscite WHERE stato='ferma');"
+```
+Monete, saldi di tutti, uscite ferme (deve essere 0). Le monete devono
+stare sopra i saldi.
+
+Si spegne con `SALVADANAIO_ONCHAIN = False` nel config: chi ha bitcoin
+dentro li ritira lo stesso. Fatta, questa voce si cancella.
+
