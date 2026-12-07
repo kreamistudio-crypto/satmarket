@@ -40009,6 +40009,30 @@ il foglio `estrazioneSheet`).
   ritiro di almeno 1.000 sats tranne il saldo intero, e la cancellazione
   dell'account che aspetta l'acquisto in euro vivo e il premio in sats
   di un'estrazione non ancora uscito.
+  LA VERSIONE DI ALAN (7 dic 2026, cantiere salvadanaio-alan): leva
+  `SALVADANAIO_DALL_ORDINE`, SPENTA di serie (Andrea sceglie fra le due).
+  Accesa, il conto non ha piu' premio e metodi suoi: `salvadanaio_ordini_vivi`
+  legge da `p2p_ordini` gli ordini «Vendi BTC» di chi ha versato (maker,
+  `lato='sell'`, `stato='pending'`, i numeri pubblici del 38383 che scrive
+  il giro del libro) e `salvadanaio_ordine_per` (PURA) sceglie per valuta
+  quello coi metodi che hanno un recapito, premio piu' basso. Lo leggono
+  le tre porte: `salvadanaio_offerte` (premio, metodi e `euro_min`/`euro_max`
+  dell'ordine; senza ordine niente offerta), `salvadanaio_prepara` (premio
+  dell'ordine nel conto degli euro, cifra dentro l'intervallo) e
+  `salvadanaio_premio` (lo sconto Sbaratto). `GET /api/salvadanaio` porta
+  `dall_ordine` e `ordine_premio` al cassetto, che non chiede piu' premio e
+  metodi e al Salva manda i recapiti composti da «💶 Dove ricevi gli
+  euro» (`sdRecapitiDalProfilo`). La pagina: `viaEuroOrdiniSd` veste
+  l'offerta con l'intervallo dell'ordine.
+- «💶 DOVE RICEVI GLI EURO» (7 dic 2026, cantiere salvadanaio-alan): il
+  cassetto `accDatiEuro` in `grpIncassi` (`renderDatiEuro`, `salvaDatiEuro`,
+  `datiEuroRaccogli` PURA) scrive nello STESSO ricordo del P2P
+  (`recapitiMiei`/`ricordaRecapito`, localStorage per account: un IBAN non
+  passa dal server) coi moduli di `formaRecapito` per SEPA Instant,
+  Revolut, Satispay e TWINT, senza la causale. Il P2P lo trova gia' scritto
+  (il foglio del recapito dopo il blocco); sul server arriva solo quel che
+  il salvadanaio deve dare a chi paga. Il perché: CANTIERI, «Il salvadanaio
+  nella versione di Alan».
 - GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato):
   leva `AVVISI_PRIVATI_ATTIVO` (accesa). Un account entrato con Nostr
   (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza

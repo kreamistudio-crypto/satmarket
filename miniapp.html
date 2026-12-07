@@ -19818,6 +19818,17 @@ document.getElementById('cartello')?.remove();</script>
         <div class="acc-b"><div id="viaEuroValutaBlocco"></div></div>
       </div>
 
+      <!-- 💶 DOVE RICEVI GLI EURO (7 dic 2026, idea di Alan): i dati per
+           ricevere gli euro (bonifico, Revolut, Satispay, TWINT) scritti
+           UNA volta. Sono gli stessi del ricordo del P2P (`recapitiMiei`,
+           solo su questo telefono): lo scambio li trova gia' scritti, e il
+           salvadanaio (versione di Alan) li manda a chi paga
+           (`renderDatiEuro`). -->
+      <div class="acc" id="accDatiEuro" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accDatiEuro')"><span class="em">💶</span>Dove ricevi gli euro <span class="conta" id="datiEuroConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="datiEuroBlocco"></div></div>
+      </div>
+
       <!-- 🐷 IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio):
            chi vende sats li versa qui prima, e chi paga in euro con
            $₿aratto li prende subito. Saldo, versa, ritira, il premio e
@@ -94387,8 +94398,12 @@ function viaEuroOrdiniSd(offerte, sats){
   const fuori = [];
   for (const x of (Array.isArray(offerte) ? offerte : [])) {
     if (!x || !viaEuroSdId(x.id) || !(Number(x.sats_max) >= sats)) continue;
+    /* la versione di Alan (7 dic 2026): la cifra dell'ordine «Vendi BTC»
+       di chi vende (`euro_min`/`euro_max`); senza, qualunque cifra */
+    const emin = Number(x.euro_min) || 0, emax = Number(x.euro_max) || 0;
     fuori.push({id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending',
-                euro: 1, euroMax: 1e9, metodi: Array.isArray(x.metodi) ? x.metodi : [],
+                euro: emax > 0 ? emin : 1, euroMax: emax > 0 ? emax : 1e9,
+                metodi: Array.isArray(x.metodi) ? x.metodi : [],
                 premium: Number(x.premio) || 0, creato: Number(x.creato) || 0,
                 minuti: Number(x.minuti) || 0, salvadanaio: true});
   }
@@ -94479,6 +94494,151 @@ function viaEuroHoPagatoSd(id){
     }
   });
 }
+/* ---------- IL CASSETTO 💶 «DOVE RICEVI GLI EURO» (7 dic 2026) ----------
+   L'idea di Alan: i dati per ricevere gli euro si scrivono UNA volta, e
+   poi arrivano da soli a chi paga. Il cassetto scrive nello STESSO ricordo
+   del P2P (`recapitiMiei` / `ricordaRecapito`, per forma, solo su questo
+   telefono: un IBAN non passa dal server), quindi lo scambio P2P trova
+   il foglio del recapito gia' compilato, e il salvadanaio nella versione
+   di Alan li manda col suo Salva. I moduli sono quelli del P2P
+   (`formaRecapito`), senza la causale, che e' di uno scambio solo. */
+const DATI_EURO_METODI = ['SEPA Instant', 'Revolut', 'Satispay', 'TWINT'];
+/* PURA: dai valori scritti (`{k: testo}`) ai campi da ricordare, con le
+   stesse regole del foglio del P2P. {vuoto: true} se non c'e' scritto
+   niente (il ricordo si toglie), {errore, k} se manca o e' storto un
+   campo, sennò {campi}. */
+function datiEuroRaccogli(fr, valori){
+  const v0 = valori || {};
+  const via = viaFormaP2P(fr, v0.via);
+  const campi = {};
+  let scritto = false;
+  for (const c of fr.campi) {
+    if (c.nonRicordato) continue;
+    if (c.tipo === 'scelta') { campi[c.k] = via; continue; }
+    if (!campoInViaP2P(c, via)) continue;
+    let v = String(v0[c.k] || '').trim();
+    if (c.k === 'iban') v = v.replace(/\s+/g, '').toUpperCase();
+    if (v) scritto = true;
+    campi[c.k] = v;
+  }
+  if (!scritto) return {vuoto: true};
+  for (const c of fr.campi) {
+    if (c.tipo === 'scelta' || c.nonRicordato || c.facoltativo || !campoInViaP2P(c, via)) continue;
+    if (!campi[c.k]) return {errore: 'Compila: ' + c.et, k: c.k};
+  }
+  if (fr.forma === 'twint') {
+    const no = giudiceTwintP2P(campi.tel);
+    if (no) return {errore: no, k: 'tel'};
+  }
+  if (campi.iban && !/^[A-Z]{2}[0-9]{2}[A-Z0-9]{8,30}$/.test(campi.iban))
+    return {errore: 'Questo IBAN non sembra completo: controllalo', k: 'iban'};
+  return {campi: campi};
+}
+/* PURA: i recapiti del salvadanaio (versione di Alan) dai dati salvati:
+   `{metodo: testo}` per i metodi che hanno un ricordo, col testo composto
+   come lo legge chi paga (lo stesso del P2P) */
+function sdRecapitiDalProfilo(metodi, salvati){
+  const fuori = {};
+  for (const m of (Array.isArray(metodi) ? metodi : [])) {
+    const fr = formaRecapito(m);
+    const sv = (salvati || {})[fr.forma];
+    if (!sv || !sv.campi || !Object.keys(sv.campi).length) continue;
+    const testo = String(fr.componi(sv.campi, m) || '').slice(0, 300);
+    if (testo.trim()) fuori[m] = testo;
+  }
+  return fuori;
+}
+function idDatiEuro(forma, k){ return 'deEuro_' + forma.replace(/[^a-z0-9]/gi, '') + '_' + k; }
+/* `forza`: si ridisegna anche se c'e' gia' (dopo il Salva). Senza, un
+   /api/me che torna non cancella quel che si sta scrivendo: si ridisegna
+   solo la prima volta o se e' cambiato l'account (il ricordo e' suo) */
+function renderDatiEuro(forza){
+  const box = el('datiEuroBlocco'), sez = el('accDatiEuro');
+  if (!box || !sez) return;
+  const si = !DEMO && !VETRINA;
+  sez.style.display = si ? '' : 'none';
+  if (typeof aggiornaGruppiProfilo === 'function') aggiornaGruppiProfilo();
+  if (!si) { box.innerHTML = ''; box.dataset.chiave = ''; return; }
+  const chiave = String(myTgId || '');
+  if (!forza && box.dataset.chiave === chiave && box.innerHTML) return;
+  box.dataset.chiave = chiave;
+  const salvati = recapitiMiei();
+  const piccolo = 'font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin:0 0 8px';
+  let quanti = 0;
+  const parti = DATI_EURO_METODI.map(m => {
+    const fr = formaRecapito(m);
+    const sv = salvati[fr.forma];
+    if (sv && sv.campi && Object.keys(sv.campi).length) quanti++;
+    const campi = fr.campi.filter(c => !c.nonRicordato).map(c => {
+      const id = idDatiEuro(fr.forma, c.k);
+      if (c.tipo === 'scelta')
+        return '<div class="field"><label>' + esc(c.et) + '</label><div class="p2p-metodi">'
+          + c.opzioni.map(op => '<button type="button" class="tema-pill de-via-pill" data-forma="' + esc(fr.forma)
+            + '" data-v="' + esc(op.v) + '" onclick="scegliViaDatiEuro(this.dataset.forma, this.dataset.v)">' + esc(op.nome) + '</button>').join('')
+          + '</div><input type="hidden" id="' + id + '"></div>';
+      return '<div class="field"' + (c.via ? ' data-de-via="' + esc(c.via) + '" data-forma="' + esc(fr.forma) + '"' : '') + '>'
+        + '<label for="' + id + '">' + esc(c.et) + '</label>'
+        + '<input type="text" id="' + id + '" maxlength="' + (c.max || 120) + '" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="' + esc(c.ph || '') + '"></div>';
+    }).join('');
+    return '<div style="margin:0 0 14px"><div style="font-weight:800;margin:0 0 6px">'
+      + esc(VIA_EURO_NOMI[m] || m) + '</div>' + campi + '</div>';
+  }).join('');
+  box.innerHTML = '<div style="' + piccolo + '">Scrivili una volta: quando vendi sats li diamo noi a chi ti paga. Restano solo su questo telefono.</div>'
+    + parti + '<button type="button" class="btn primary" onclick="salvaDatiEuro(this)">Salva</button>';
+  el('datiEuroConta').textContent = quanti > 0 ? String(quanti) : '';
+  /* i valori entrano col .value, mai interpolati */
+  for (const m of DATI_EURO_METODI) {
+    const fr = formaRecapito(m);
+    const sv = (salvati[fr.forma] || {}).campi || {};
+    for (const c of fr.campi) {
+      const inp = el(idDatiEuro(fr.forma, c.k));
+      if (inp) inp.value = String(sv[c.k] || '');
+    }
+    allineaViaDatiEuro(fr.forma);
+  }
+}
+function allineaViaDatiEuro(forma){
+  const fr = DATI_EURO_METODI.map(formaRecapito).find(f => f.forma === forma);
+  const inp = el(idDatiEuro(forma, 'via'));
+  if (!fr || !inp) return;
+  const via = viaFormaP2P(fr, inp.value);
+  inp.value = via;
+  document.querySelectorAll('#datiEuroBlocco .de-via-pill').forEach(b => {
+    if (b.dataset.forma === forma) b.classList.toggle('active', b.dataset.v === via);
+  });
+  document.querySelectorAll('#datiEuroBlocco [data-de-via]').forEach(d => {
+    if (d.dataset.forma === forma) d.hidden = d.dataset.deVia !== via;
+  });
+}
+function scegliViaDatiEuro(forma, v){
+  if (typeof haptic === 'function') haptic();
+  const inp = el(idDatiEuro(forma, 'via'));
+  if (inp) inp.value = v;
+  allineaViaDatiEuro(forma);
+}
+function salvaDatiEuro(btn){
+  haptic();
+  const pronti = [];
+  for (const m of DATI_EURO_METODI) {
+    const fr = formaRecapito(m);
+    const valori = {};
+    fr.campi.forEach(c => { const inp = el(idDatiEuro(fr.forma, c.k)); valori[c.k] = inp ? inp.value : ''; });
+    const r = datiEuroRaccogli(fr, valori);
+    if (r.errore) {
+      toast(r.errore, 6000);
+      const inp = el(idDatiEuro(fr.forma, r.k));
+      if (inp) inp.focus();
+      return;
+    }
+    pronti.push({fr: fr, m: m, r: r});
+  }
+  for (const x of pronti) {
+    if (x.r.vuoto) { if (x.fr.forma in recapitiMiei()) ricordaRecapito(x.fr.forma, null, ''); }
+    else ricordaRecapito(x.fr.forma, x.r.campi, x.fr.componi(x.r.campi, x.m));
+  }
+  renderDatiEuro(true);
+  toast('Salvato ✅');
+}
 /* ---------- IL CASSETTO 🐷 DEL PROFILO ---------- */
 async function caricaSalvadanaio(){
   if (DEMO || VETRINA) return;
@@ -94528,7 +94688,7 @@ function renderSalvadanaio(){
       + '<div class="via-euro-metodi"><button type="button" class="btn ghost" onclick="copiaLink(sdVersamento.payment_request, \'Fattura copiata 📋\')">Copia la fattura</button>'
       + '<a class="btn orange" id="sdWallet" href="#">Apri il wallet</a></div>';
   } else if (sdPasso === 'versa') {
-    passo = '<div style="' + piccolo + '">Quanti sats versi? Puoi tenerne fino a ' + esc(String(s.tetto_euro)) + ' €.</div>'
+    passo = '<div style="' + piccolo + '">Quanti sats versi? Puoi tenerne fino a ' + esc(s.tetto_detto || (String(s.tetto_euro) + ' €')) + '.</div>'
       + '<div class="field" style="margin:0 0 10px"><input id="sdVersaSats" inputmode="numeric" placeholder="Es. 100000"></div>'
       + '<button type="button" class="btn orange" onclick="sdVersa(this)">Crea la fattura</button>';
   } else if (sdPasso === 'ritira') {
@@ -94539,6 +94699,26 @@ function renderSalvadanaio(){
       + (myLnAddress ? '<div style="' + piccolo + ';margin-top:12px">Oppure sul tuo indirizzo Lightning (' + esc(myLnAddress) + '): quanti sats?</div>'
         + '<div class="field" style="margin:0 0 10px"><input id="sdRitiraSats" inputmode="numeric" placeholder="Es. 50000"></div>'
         + '<button type="button" class="btn ghost" onclick="sdRitira(this, true)">Ritira sul mio indirizzo</button>' : '');
+  }
+  /* LA VERSIONE DI ALAN (leva SALVADANAIO_DALL_ORDINE, 7 dic 2026): niente
+     premio e niente metodi qui. Il premio e' quello del proprio ordine
+     «Vendi BTC» nel libro, i dati per ricevere gli euro quelli di «💶 Dove
+     ricevi gli euro» (`sdRecapitiDalProfilo`, mandati col Salva) */
+  if (s.dall_ordine) {
+    const op = s.ordine_premio;
+    const riga = (op === null || op === undefined)
+      ? 'Pubblica un ordine Vendi BTC: il salvadanaio vende al suo premio.'
+      : 'Vende al premio del tuo ordine Vendi BTC: ' + String(Number(op)).replace('.', ',') + '%.';
+    box.innerHTML = '<div style="' + piccolo + '">Versa dei sats: quando qualcuno compra dal tuo ordine Vendi BTC con $₿aratto, li prende da qui, senza aspettarti.</div>'
+      + attese + saldo + tasti + passo
+      + (s.solo_ritiro ? '' : '<div style="' + piccolo + ';margin-top:14px">' + esc(riga) + '</div>'
+        + '<div style="' + piccolo + ';margin-top:6px">Vendi dal salvadanaio</div>'
+        + '<div class="via-euro-metodi"><button type="button" class="btn ' + (b.acceso ? 'orange' : 'ghost') + '" onclick="sdAcceso(true)">Acceso</button>'
+        + '<button type="button" class="btn ' + (!b.acceso ? 'orange' : 'ghost') + '" onclick="sdAcceso(false)">Spento</button></div>'
+        + '<div id="sdErrore"></div>'
+        + '<button type="button" class="btn primary" onclick="sdSalva(this)">Salva</button>');
+    sdQrVersa();
+    return;
   }
   const premi = '<div style="' + piccolo + ';margin-top:14px">Il premio che chiedi sul cambio</div>'
     + '<div class="via-euro-metodi">' + SD_PREMI.map(v => '<button type="button" class="btn ' + (b.premio === v ? 'orange' : 'ghost')
@@ -94562,6 +94742,10 @@ function renderSalvadanaio(){
     + esc(String(s.sconto).replace('.', ',')) + '% di sconto sulla commissione e li ritiri quando vuoi.</div>'
     + attese + saldo + tasti + passo
     + (s.solo_ritiro ? '' : premi + metodi + acceso);
+  sdQrVersa();
+}
+/* il QR del versamento, per tutte e due le versioni del cassetto */
+function sdQrVersa(){
   if (sdPasso === 'versa' && sdVersamento) {
     const bolt = sdVersamento.payment_request;
     disegnaQr(el('sdQr'), ('lightning:' + bolt).toUpperCase(), 'Alphanumeric');
@@ -94602,10 +94786,20 @@ async function sdChiama(via, corpo){
 async function sdSalva(btn){
   haptic();
   if (!sdBozza) return;
+  /* la versione di Alan: metodi e recapiti dal Profilo, il premio non conta */
+  let corpo = {premio: sdBozza.premio, metodi: sdBozza.metodi,
+               recapiti: sdBozza.recapiti, acceso: sdBozza.acceso};
+  if (sdStato && sdStato.dall_ordine) {
+    const rec = sdRecapitiDalProfilo((sdStato.metodi_ammessi || []), recapitiMiei());
+    if (sdBozza.acceso && !Object.keys(rec).length) {
+      sdDiErrore('Scrivi dove ricevi gli euro nel Profilo, in «💶 Dove ricevi gli euro».');
+      return;
+    }
+    corpo = {premio: 0, metodi: Object.keys(rec), recapiti: rec, acceso: sdBozza.acceso};
+  }
   const rip = bottoneInAttesa(btn, 'Salvo…');
   try {
-    await sdChiama('impostazioni', {premio: sdBozza.premio, metodi: sdBozza.metodi,
-                                    recapiti: sdBozza.recapiti, acceso: sdBozza.acceso});
+    await sdChiama('impostazioni', corpo);
     sdBozza = null;
     await caricaSalvadanaio();
     toast('Salvato ✅');
@@ -123375,7 +123569,10 @@ function recapitiMiei(){
 }
 function ricordaRecapito(forma, campi, testo){
   const tutti = recapitiMiei();
-  tutti[forma] = {campi: campi, testo: testo, t: Math.floor(Date.now() / 1000)};
+  /* (7 dic 2026, «💶 Dove ricevi gli euro») `campi` null = dimenticato:
+     chi svuota un metodo nel Profilo lo toglie */
+  if (campi === null) delete tutti[forma];
+  else tutti[forma] = {campi: campi, testo: testo, t: Math.floor(Date.now() / 1000)};
   try { localStorage.setItem(chiaveP2P(RECAPITI_CHIAVE), JSON.stringify(tutti)); } catch(e){}
 }
 /* ---- IL METODO SCELTO VIAGGIA (set 2026, col dettaglio-pagina) ----
@@ -137647,6 +137844,8 @@ async function avvia(){
     mySalvadanaio = !!me.salvadanaio;
     mySalvadanaioOfferte = !!me.salvadanaio_offerte;
     if (typeof caricaSalvadanaio === 'function') caricaSalvadanaio();
+    /* ...e «💶 Dove ricevi gli euro» (7 dic 2026): sta su questo telefono */
+    if (typeof renderDatiEuro === 'function') renderDatiEuro();
     /* ...e il tasto «🔗 Link e QR di pagamento» sui miei annunci (29 nov
        2026, cantiere link-pagamento): dove c'e' lo Sbaratto */
     myLinkPagamento = !!me.link_pagamento;

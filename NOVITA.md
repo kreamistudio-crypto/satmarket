@@ -1510,3 +1510,9 @@ frase: In cima a «I miei scambi» le monete bitcoin ed euro restano grandi, e a
 dove: il P2P → «I miei scambi».
 leva: nessuna
 pubblico: no
+
+## 2026-12-07 · dove-ricevi-gli-euro
+frase: Nel Profilo c'è «💶 Dove ricevi gli euro»: scrivi una volta il tuo IBAN, il RevTag di Revolut, il numero Satispay o TWINT. Quando vendi sats nel P2P, dopo il blocco il foglio per chi ti paga è già compilato e basta toccare Invia. Restano solo sul tuo telefono.
+dove: il Profilo → «Wallet e incassi» → «💶 Dove ricevi gli euro».
+leva: nessuna
+pubblico: sì
