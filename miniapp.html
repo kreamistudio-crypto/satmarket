@@ -122935,9 +122935,14 @@ function testoCode128P2P(v){
 }
 /* PURA: il GS1-128 di un'immagine in grigi (Uint8, larghezza `w`,
    altezza `h`), cercato su molte righe; '' se non c'e'. Torna il numero
-   lungo SOLO se e' un GS1 di sole cifre */
+   lungo SOLO se e' un GS1 di sole cifre e DUE righe diverse lo danno
+   uguale (revisione del 7 dic 2026): il modulo 103 lascia passare un
+   numero storto circa una volta su 103, e su uno screenshot sfocato le
+   righe sono 120; due righe d'accordo sullo stesso numero storto non
+   capitano. Un codice vero e' alto molte righe: ne bastano due. */
 function gs1128DaGrigiP2P(grigi, w, h){
   const passi = Math.max(1, Math.floor(h / 120));
+  const visti = new Set();
   for (let y = Math.floor(passi / 2); y < h; y += passi) {
     const riga = new Float32Array(w);
     for (let d = -2; d <= 2; d++) {
@@ -122947,7 +122952,9 @@ function gs1128DaGrigiP2P(grigi, w, h){
     const c = corseRigaP2P(riga);
     if (c.length < 30) continue;
     const t = testoCode128P2P(valoriCode128DaCorseP2P(c));
-    if (t.gs1 && /^\d{16,}$/.test(t.testo)) return t.testo;
+    if (!t.gs1 || !/^\d{16,}$/.test(t.testo)) continue;
+    if (visti.has(t.testo)) return t.testo;
+    visti.add(t.testo);
   }
   return '';
 }
@@ -123098,25 +123105,51 @@ function caricaTesseractP2P(){
 /* l'OCR del canvas: un lavoratore per screenshot, chiuso subito dopo.
    Il lavoratore e' un file nostro (niente blob:, la CSP ammette solo
    'self'); il nucleo e il modello li chiede lui, dalle stesse rotte.
-   Mezzo minuto al massimo: poi si va avanti col solo codice a barre */
+   Mezzo minuto al massimo per TUTTO (revisione del 7 dic 2026): lo
+   script, la nascita del lavoratore coi suoi ~4,5 MB e la lettura.
+   Scaduto il tempo si va avanti col solo codice a barre, e il lavoratore
+   si chiude in ogni caso, anche quando nasce storto (rete bloccata):
+   Tesseract in quel caso non lo restituisce, quindi lo si prende alla
+   nascita, avvolgendo `Worker` per il solo istante sincrono di
+   createWorker (lo crea prima del suo primo await). */
 const BZ_OCR_MAX_MS = 30000;
 async function ocrPayCodeP2P(canvas){
-  const T = await caricaTesseractP2P();
-  const w = await T.createWorker('ita', 1, {
-    workerPath: `${FOTO_BASE}/vendor/tesseract-worker.js`,
-    corePath: `${FOTO_BASE}/vendor/tesseract-core-simd-lstm.js`,
-    langPath: `${FOTO_BASE}/vendor/tesseract`,
-    workerBlobURL: false, gzip: true, cachePath: 'barattolo-ocr',
-    logger: () => {}, errorHandler: () => {}
-  });
-  let tempo = null;
-  try {
-    const r = await Promise.race([w.recognize(canvas),
-      new Promise((ok, no) => { tempo = setTimeout(() => no(new Error('OCR troppo lento')), BZ_OCR_MAX_MS); })]);
+  let nato = null, ww = null, finito = false, tempo = null;
+  const chiudi = () => {
+    try { if (ww) ww.terminate(); } catch(e) {}
+    try { if (nato) nato.terminate(); } catch(e) {}
+  };
+  const lavoro = (async () => {
+    const T = await caricaTesseractP2P();
+    if (finito) throw new Error('OCR troppo lento');
+    const Prima = window.Worker;
+    let promessa;
+    try {
+      if (typeof Prima === 'function')
+        window.Worker = class extends Prima { constructor(u, o){ super(u, o); nato = this; } };
+      promessa = T.createWorker('ita', 1, {
+        workerPath: `${FOTO_BASE}/vendor/tesseract-worker.js`,
+        corePath: `${FOTO_BASE}/vendor/tesseract-core-simd-lstm.js`,
+        langPath: `${FOTO_BASE}/vendor/tesseract`,
+        workerBlobURL: false, gzip: true, cachePath: 'barattolo-ocr',
+        logger: () => {}, errorHandler: () => {}
+      });
+    } finally {
+      window.Worker = Prima;
+    }
+    ww = await promessa;
+    if (finito) { chiudi(); throw new Error('OCR troppo lento'); }
+    const r = await ww.recognize(canvas);
     return String((r && r.data && r.data.text) || '');
+  })();
+  lavoro.catch(() => {});
+  try {
+    return await Promise.race([lavoro,
+      new Promise((ok, no) => { tempo = setTimeout(() => no(new Error('OCR troppo lento')), BZ_OCR_MAX_MS); })]);
   } finally {
+    finito = true;
     clearTimeout(tempo);
-    try { await w.terminate(); } catch(e) {}
+    chiudi();
   }
 }
 /* lo screenshot sul canvas, col lato lungo al massimo BZ_FOTO_LATO */

@@ -29871,10 +29871,14 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `segniViciniCode128P2P` sceglie il segno piu' vicino fra i 107 (uno
   schermo disegna le barre a pixel interi, e l'arrotondamento secco
   sbagliava sullo screenshot vero), e vale solo un codice col controllo
-  modulo 103 che torna, MAI corretto; (2) l'OCR, Tesseract.js 7 con il
-  nucleo SIMD+LSTM e il modello italiano best_int, caricato al primo
-  screenshot (`caricaTesseractP2P`, `ocrPayCodeP2P`: un lavoratore per
-  screenshot, 30 s al massimo, poi chiuso). I dati scritti li leggono
+  modulo 103 che torna, MAI corretto, e solo se DUE righe diverse
+  danno lo stesso numero (revisione del 7 dic: il 103 da solo lascia
+  passare un numero storto circa una volta su 103); (2) l'OCR,
+  Tesseract.js 7 con il nucleo SIMD+LSTM e il modello italiano best_int,
+  caricato al primo screenshot (`caricaTesseractP2P`, `ocrPayCodeP2P`:
+  un lavoratore per screenshot, 30 s al massimo per TUTTO, script e
+  nascita del lavoratore compresi, poi chiuso sempre, anche nato
+  storto). Le licenze: `vendor/tesseract-LICENZE.md`. I dati scritti li leggono
   tre giudici puri (`importoDaTestoP2P`, `scadenzaDaTestoP2P` coi fusi
   CET/MET/CEST/MEST/UTC, `estraiPayCodeP2P`) e li mette insieme
   `datiScreenshotPayCodeP2P`: il PayCode scritto vince, quello del codice

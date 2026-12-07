@@ -16076,7 +16076,26 @@ console.log(JSON.stringify({
          rigaScreenshotPayCodeP2P('presa', true, {dove: 'presa', frase: 'X<y', legge: false}),
          rigaScreenshotPayCodeP2P('pubblica', true, {dove: 'pubblica', frase: '', legge: true}),
          rigaScreenshotPayCodeP2P('pubblica', true, {dove: 'presa', frase: 'altrove', legge: true})],
-  testi: BZ_FOTO_TESTI
+  testi: BZ_FOTO_TESTI,
+  /* DUE RIGHE D'ACCORDO (revisione del 7 dic): un codice alto tre righe
+     su un'immagine di 1200 (si guarda una riga ogni dieci) lo legge UNA
+     riga sola, e non basta; alto tredici, due, e basta; due numeri
+     diversi letti una volta ciascuno: niente; il secondo letto due
+     volte: il secondo */
+  righe: (() => {
+    const imA = immagine(VERO, 2, 4, 'sfumato', 0), imB = immagine(finto('987654321'), 2, 4, 'sfumato', 0);
+    const W = Math.max(imA.W, imB.W), H = 1200;
+    const fasce = pezzi => {
+      const g = new Uint8Array(W * H).fill(255);
+      for (const [im, y0, k] of pezzi) for (let y = y0; y < y0 + k; y++)
+        for (let p = 0; p < im.W; p++) g[y * W + p] = im.g[40 * im.W + p];
+      return g;
+    };
+    return [gs1128DaGrigiP2P(fasce([[imA, 14, 3]]), W, H),
+            gs1128DaGrigiP2P(fasce([[imA, 14, 13]]), W, H),
+            gs1128DaGrigiP2P(fasce([[imA, 14, 3], [imB, 54, 3]]), W, H),
+            gs1128DaGrigiP2P(fasce([[imA, 14, 3], [imB, 54, 13]]), W, H)];
+  })()
 }));
 """)
     out = _node_banco(prog)
@@ -16088,8 +16107,12 @@ console.log(JSON.stringify({
           "20 numeri × 6 moduli × pixel/sfumato, col rumore)", (240, 240),
           (giri, out.get("letti")))
     prova("...e non rende MAI un numero diverso", [], out.get("sbagliati"))
-    prova("un segno storto a caso, cento volte: il numero giusto (corretto col "
-          "modulo 103) o niente, mai un altro", [], out.get("storti"))
+    prova("un segno storto a caso, cento volte: il modulo 103 non torna e il "
+          "lettore dice niente (mai corretto), mai un altro numero", [], out.get("storti"))
+    prova("un numero vale solo se DUE righe diverse lo danno uguale: una riga sola "
+          "niente, due righe si', due numeri una volta ciascuno niente, il secondo due volte si'",
+          ["", "0100860003622209216085740002128029880", "",
+           "0100860003622209216085740009876543210"], out.get("righe"))
     prova("le larghezze esatte: il numero, col segno GS1",
           {"testo": "0100860003622209216085740002128029880", "gs1": True}, out.get("giusto"))
     prova("due segni storti: il controllo non torna e il lettore dice niente", [], out.get("doppio"))
@@ -16135,6 +16158,79 @@ console.log(JSON.stringify({
           (True, True, False, True),
           (' disabled aria-busy="true"' in r[2], "Leggo lo screenshot…" in r[2],
            "disabled" in r[3], "altrove" not in r[3]))
+
+    # --- D) IL TEMPO DELL'OCR (revisione del 7 dic) -----------------------------
+    # Il mezzo minuto copre TUTTO (lo script, la nascita del lavoratore coi
+    # suoi ~4,5 MB, la lettura) e il lavoratore si chiude SEMPRE, anche
+    # quando nasce storto e Tesseract non lo restituisce. Un Tesseract finto
+    # in node, il tempo accorciato a 80 ms.
+    assert "const BZ_OCR_MAX_MS = 30000;" in blocco
+    prog2 = (
+        "const window = globalThis; const FOTO_BASE = '';\n"
+        "const esc = s => String(s ?? '');\n"
+        + barre_paycode_js(mini)
+        + _fn_js(mini, "function estraiPayCodeP2P(testo){")
+        + blocco.replace("const BZ_OCR_MAX_MS = 30000;", "const BZ_OCR_MAX_MS = 80;")
+        + r"""
+const vivi = [];
+class FintoWorker { constructor(u){ this.u = u; this.morto = false; vivi.push(this); } terminate(){ this.morto = true; } }
+globalThis.Worker = FintoWorker;
+const dorme = ms => new Promise(ok => setTimeout(ok, ms));
+const caricaVero = caricaTesseractP2P;
+async function giro(crea, carica){
+  vivi.length = 0;
+  window.Tesseract = crea ? {createWorker: crea} : undefined;
+  caricaTesseractP2P = carica || caricaVero;
+  const t0 = Date.now();
+  let esito;
+  try { esito = 'testo:' + await ocrPayCodeP2P({}); } catch(e) { esito = 'errore:' + e.message; }
+  const ms = Date.now() - t0;
+  await dorme(200);
+  return {esito, presto: ms < 1000, nati: vivi.length, vivi: vivi.filter(w => !w.morto).length,
+          rimesso: window.Worker === FintoWorker};
+}
+const nasce = (opz) => new Worker(opz.workerPath);
+const lettore = (testo, ferma) => ({chiuso: false,
+  recognize: () => ferma ? new Promise(() => {}) : Promise.resolve({data: {text: testo}}),
+  terminate(){ this.chiuso = true; }});
+(async () => {
+  const tardi = lettore('tardi');
+  const buono = lettore('PayCode 987-654-321');
+  const r = {
+    buono: await giro((l, o, opz) => { nasce(opz); return Promise.resolve(buono); }),
+    buonoChiuso: buono.chiuso,
+    nascitaFerma: await giro((l, o, opz) => { nasce(opz); return new Promise(() => {}); }),
+    nascitaStorta: await giro((l, o, opz) => { nasce(opz); return Promise.reject(new Error('rete')); }),
+    letturaFerma: await giro((l, o, opz) => { nasce(opz); return Promise.resolve(lettore('', true)); }),
+    scriptFermo: await giro(null, () => new Promise(() => {})),
+    nascitaTarda: await giro((l, o, opz) => { nasce(opz); return new Promise(ok => setTimeout(() => ok(tardi), 120)); }),
+    tardiChiuso: tardi.chiuso
+  };
+  console.log(JSON.stringify(r));
+})();
+""")
+    o2 = _node_banco(prog2)
+    if o2 is None:
+        salta("il tempo dell'OCR in node", "node non c'e'")
+        return
+    v = lambda k: o2.get(k) or {}
+    prova("letto in tempo: il testo, e il lavoratore chiuso (Tesseract e il suo Worker)",
+          ({"esito": "testo:PayCode 987-654-321", "presto": True, "nati": 1, "vivi": 0, "rimesso": True}, True),
+          (v("buono"), o2.get("buonoChiuso")))
+    prova("la nascita del lavoratore non finisce mai (rete bloccata): esce col tempo "
+          "e il Worker nato si chiude", {"esito": "errore:OCR troppo lento", "presto": True,
+                                         "nati": 1, "vivi": 0, "rimesso": True}, v("nascitaFerma"))
+    prova("la nascita fallisce (Tesseract non restituisce il lavoratore): il Worker si chiude lo stesso",
+          {"esito": "errore:rete", "presto": True, "nati": 1, "vivi": 0, "rimesso": True}, v("nascitaStorta"))
+    prova("la lettura non finisce: esce col tempo, chiuso",
+          {"esito": "errore:OCR troppo lento", "presto": True, "nati": 1, "vivi": 0, "rimesso": True},
+          v("letturaFerma"))
+    prova("lo script dell'OCR non arriva: esce col tempo, nessun lavoratore",
+          {"esito": "errore:OCR troppo lento", "presto": True, "nati": 0, "vivi": 0, "rimesso": True},
+          v("scriptFermo"))
+    prova("il lavoratore nasce DOPO il tempo: si chiude appena nasce",
+          ({"esito": "errore:OCR troppo lento", "presto": True, "nati": 1, "vivi": 0, "rimesso": True}, True),
+          (v("nascitaTarda"), o2.get("tardiChiuso")))
 
 
 def _fn_js(mini, firma):
