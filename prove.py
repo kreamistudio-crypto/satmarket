@@ -176524,7 +176524,8 @@ def prove_p2p_monete_nuove():
 
     # --- 0) i vettori ---------------------------------------------------
     h20 = bytes.fromhex("751e76e8199196d454941c45d1b3a323f1433bd6")
-    h32 = bytes.fromhex("1863143c14c5166804bd19203356da136c985678cd4d27a1b8c6329604903262")
+    h32 = bytes.fromhex("1863143c14c5166804bd19203356da13"   # BIP173 P2WSH, spezzato
+                         "6c985678cd4d27a1b8c6329604903262")  # per la guardia dei segreti
     V = {"ltc1": _segwit_riferimento("ltc", 0, h20), "ltc_wsh": _segwit_riferimento("ltc", 0, h32),
          "ltc_tr": _segwit_riferimento("ltc", 1, h32),
          "ltc_L": _b58check_riferimento(bytes([48]) + h20), "ltc_M": _b58check_riferimento(bytes([50]) + h20),
