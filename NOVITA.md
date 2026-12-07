@@ -1546,3 +1546,9 @@ frase: Chi vende dal salvadanaio di vendita non paga commissione, e i suoi sats 
 dove: Profilo → Wallet e incassi → «$₿aratto Salvadanaio di vendita»; nel P2P, in cima al foglio per pubblicare un ordine «Vendi BTC».
 leva: SALVADANAIO_VENDE_GRATIS accesa di serie (il salvadanaio è per ora solo dei moderatori)
 pubblico: no
+
+## 2026-12-07 · sbaratto-articolo
+frase: Chi vende può offrire la commissione di $₿aratto anche su un articolo solo: nella scheda del tuo annuncio, sotto l'offerta lampo, tocca «$₿aratto: offri la commissione» e scegli 3%, 5% o 10%. Col 10% l'articolo prende il bollino nero «$₿aratto gratis», e in home la striscia «$₿aratto gratis · paghi in euro, senza commissione» mostra tutti gli articoli col bollino.
+dove: la scheda del proprio annuncio (sotto «⚡ Lancia un'offerta lampo»), le card del mercatino, la home sotto «In palio» e il pannello «Filtro».
+leva: SBARATTO_SCONTO_ATTIVO
+pubblico: no

@@ -39913,6 +39913,27 @@ il foglio `estrazioneSheet`).
   ripresenta solo con lo scambio legato in `via_euro_scambi` quando e'
   nato (`_sbaratto_scambio_giusto`). Il perché: CANTIERI, «Lo sconto
   Sbaratto offerto da chi vende» e «Lo sconto Sbaratto, lo scambio giusto».
+  LO SCONTO PER ARTICOLO (7 dic 2026, cantiere sbaratto-articolo): tabella
+  `sbaratto_annunci` (chiave primaria chiave + venditore_id; chiave
+  `f:<famiglia>` o `a:<id>`: `sbaratto_chiave` = `_SBARATTO_CHIAVE_SQL` =
+  `sbarattoChiave`), nata anche all'avvio (`crea_tabelle_sbaratto`). `POST
+  /api/listings/{id}/sbaratto {percento}` (solo chi vende, annuncio attivo
+  e non all'asta; accendere solo col cassetto) scrive la riga solo se
+  diversa dal negozio (`sbaratto_imposta_annuncio`); `compra` prende il
+  tetto da `sbaratto_percento_annuncio` (l'articolo vince, anche col suo
+  0). `/api/me` porta `sbaratto_annunci` (tutti a chi vede $₿aratto, i
+  propri agli altri; solo le righe di chi ha ancora l'articolo). La
+  vetrina: `solo_sbaratto` e `occasioni.sbaratto` col giudice
+  `_where_sbaratto` (in AND; aste, ferie e i miei fuori). IL BOLLINO
+  SOLO COL 10% (card di Andrea, stessa sera): bollino, striscia e filtro
+  solo dai tetti `SBARATTO_BOLLINO_DA` (10) in su, dove «gratis» e' vero;
+  `/api/me` la manda (`sbaratto_bollino_da`) e `sbarattoGratis` la
+  guarda; 3% e 5% scontano solo in cassa. Il telefono:
+  `sbarattoTettoDi` dentro `sbarattoPct`, il bollino nero
+  `sbarattoBollino`, il tasto `sbarattoTastoMio` e il foglio
+  `#sbarattoArtSheet`, la striscia `sbarattoRiquadro` in fondo a
+  `#occasioniBanner` e la spunta `#filtroSbarattoInp` (`filtroSbaratto`).
+  Il perché: CANTIERI, «Lo sconto $₿aratto per articolo».
 
   «Non hai sats?». Solo Lightning. Il perché: CANTIERI, «Lo sconto
   Sbaratto offerto da chi vende».
