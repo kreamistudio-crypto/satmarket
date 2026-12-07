@@ -15341,9 +15341,16 @@ def prove_card_ordini():
     prova("la foto abbraccia le prime due righe", True,
           "grid-column:1;grid-row:1/3;" in regola(".ord-card>.ord-foto"))
     stato = regola(".ord-card>.badge")
-    prova("lo stato sta nella seconda riga, in basso a destra", True,
-          "grid-row:2;" in stato and "justify-self:end;" in stato
+    # (7 dic 2026, Andrea: «lo stile del p2p») la pillola e' diventata la
+    # fascia larga del P2P: stessa riga, ma tesa da un capo all'altro
+    prova("lo stato sta nella seconda riga, in basso, largo come il testo", True,
+          "grid-row:2;" in stato and "justify-self:stretch;" in stato
           and "align-self:end;" in stato)
+    prova("...coi pieni del P2P: concluso verde, disputa rosso, «Da pagare» arancio",
+          [True, True, True],
+          ["linear-gradient(90deg,#2E9E5E,#1F7A45)" in regola(".ord-card>.badge.released"),
+           "linear-gradient(90deg,#D9443A,#A92E26)" in regola(".ord-card>.badge.dispute"),
+           "linear-gradient(90deg,#E8850F,#C9690A)" in regola(".ord-card>.badge.dapagare")])
     # ...e ABBRACCIA TESTO E ✕: il suo bordo destro e' quello della
     # card in TUTTE le card, con la ✕ o senza
     prova("...e abbraccia testo e ✕, cosi' sta dritto in tutte le card",
@@ -108015,9 +108022,12 @@ def prove_paycode_ripresa():
     prova("...e col PayCode gia' partito resta «aspetta gli euro»",
           "🔒 <b>Garanzia bloccata ✓:</b> aspetta gli euro.",
           testo("garanzia_pagata", "active", "vende", dict(dati, recapito_detto=True)))
-    prova("...chi vende che ha preso: tocca a lui mandarlo dopo la fattura", True,
+    # (7 dic 2026, testo di Andrea) il PayCode l'ha scritto alla presa e
+    # parte da solo: niente «tocca a te mandargli», e niente nome
+    prova("...chi vende che ha preso: il suo PayCode parte da solo dopo la fattura", True,
           testo("garanzia_pagata", "invoice-next", "vende", dati, nome="Anna")
-          .endswith("appena Anna indica dove ricevere i sats, tocca a te mandargli il PayCode."))
+          .endswith("appena chi compra indica dove ricevere i sats, il tuo PayCode "
+                    "gli parte da solo quando apri Barattolo."))
     prova("...e senza il timbro le frasi sono quelle degli euro, come ieri",
           ["🔒 <b>Garanzia bloccata ✓:</b> ora indica dove ricevere gli euro.", True],
           [testo("garanzia_pagata", "active", "vende", dict(dati, tabacchino=False)),
@@ -240875,7 +240885,7 @@ CATEGORIE = {
     p2p_orologio p2p_tutti_i_relay p2p_ascolto p2p_esito_notifiche
     p2p_silenzi p2p_avvisi_precisi p2p_recapito_passo p2p_motore
     p2p_stati p2p_chat p2p_pubblica p2p_velo_pubblica p2p_barattozon
-    p2p_paycode premio_barattozon convenienza_vera barattozon_mercato
+    p2p_paycode bz_passi_garanzia premio_barattozon convenienza_vera barattozon_mercato
     scadenza_barattozon foglio_coperto passi_barattozon_fogli
     importo_foglio pubblica_metodo_prima libro_vuoto_monete revolut_tre_modi eth_xmr usde p2p_monete_ritocchi p2p_monete_scelta
     indietro_dal_libro ricarica_resta p2p_canale p2p_canonico p2p_bundle
@@ -242009,6 +242019,104 @@ const out = {};
           [out["statoAltro"][0], out["statoAltro"][1], out["statoAltro"][2]])
 
 
+def prove_bz_passi_garanzia():
+    """LA GARANZIA GIA' BLOCCATA PRIMA DEL RECAPITO (7 dic 2026, cantiere
+    bz-passi-garanzia, dal Barattozon vero di Andrea). Chi VENDE su un
+    ordine di ACQUISTO preso blocca la garanzia per prima, e
+    `attesa_fattura_compratore` arriva DOPO: la pagina diceva «Appena lo fa
+    ti chiederemo di bloccare i sats» col passo 1 da fare. In piu' un nome
+    di sola punteggiatura («.») finiva nelle frasi («Prima . dice»)."""
+    import re as _re
+    print("\n[Barattozon: la garanzia bloccata prima del recapito di chi compra]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    def blocco_const(nome):
+        i = mini.index("const " + nome + " = {")
+        return mini[i:mini.index("\n};", i) + 3]
+    liste = "\n".join(_re.findall(r"^const P2P_[A-Z_]+ = \[[^\]]*\];", mini, _re.M))
+    banco = "\n".join([
+        "const esc = x => String(x).replace(/</g, '&lt;');",
+        "function fmt(n){ return String(n); }",
+        "let p2pControparti = {};",
+        "function tabacchinoP2P(m){ return (m || []).indexOf('Contanti al tabacchino') >= 0; }",
+        blocco_const("STATI_P2P"), blocco_const("P2P_PROGRESSO"), liste,
+        _fn_js(mini, "function recapitoEuroArrivatoP2P(o){"),
+        _fn_js(mini, "function aspettaRecapitoP2P(o){"),
+        _fn_js(mini, "function nomeControparteP2P(o, ripiego){"),
+        _fn_js(mini, "function garanziaBloccataP2P(o){"),
+        _fn_js(mini, "function garanziaPrimaDelRecapitoP2P(o){"),
+        _fn_js(mini, "function statoTestoP2P(o){"),
+        _fn_js(mini, "function passiScambioSempliciP2P(o, prog, fermo, ore, contanti, tab){"),
+    ]) + r"""
+const riga = (mio, extra) => Object.assign({id: 'x', lato: 'vendo', stato: 'attesa_fattura_compratore',
+  mio, euro: 195, sats: 383796, metodi: ['SEPA Instant']}, extra || {});
+const bz = (mio, extra) => riga(mio, Object.assign({metodi: ['Contanti al tabacchino'],
+  tabacchino: {testo: 'PayCode 479-868-518'}}, extra || {}));
+const ps = o => passiScambioSempliciP2P(o, P2P_PROGRESSO[o.stato], -1, ['', '', '', ''], false, tabacchinoP2P(o.metodi));
+const tit = o => { const v = ps(o); return [v.steps.map(x => x.t + (x.d ? ' / ' + x.d : '')), v.progress]; };
+const presa = riga(false), mia = riga(true);
+const nomi = n => { p2pControparti = {x: {nome: n}}; return nomeControparteP2P({id: 'x'}, 'chi compra'); };
+console.log(JSON.stringify({
+  giudice: [garanziaPrimaDelRecapitoP2P(presa), garanziaPrimaDelRecapitoP2P(mia),
+            garanziaPrimaDelRecapitoP2P(riga(false, {lato: 'compro'})),
+            garanziaPrimaDelRecapitoP2P(riga(false, {stato: 'attesa_mia_hold'})),
+            garanziaPrimaDelRecapitoP2P(null)],
+  frase: [statoTestoP2P(presa).d, statoTestoP2P(mia).d, statoTestoP2P(presa).t],
+  passo1: [ps(presa).steps[0].t, ps(presa).progress, ps(mia).steps[0].t, ps(mia).progress],
+  cancello: [garanziaBloccataP2P(presa), P2P_PROGRESSO[presa.stato]],
+  nomi: [nomi('.'), nomi(' . '), nomi('...'), nomi('-_-'), nomi('Mario Rossi'), nomi('.Mario'),
+         nomi('Ж'), nomi('🙂'), nomi(''), nomi('Ok.')],
+  passiNome: (p2pControparti = {x: {nome: '.'}}, [ps(bz(false, {tabacchino: null})).steps[1].d,
+                                                  ps(bz(false, {tabacchino: null})).steps[2].t]),
+  bzPassi: (p2pControparti = {}, [tit(bz(false)), tit(bz(true)), tit(bz(false, {stato: 'attivo'})),
+            tit(bz(false, {stato: 'attivo', campiMiei: {euro: {testo: 'x'}}})),
+            tit(bz(false, {stato: 'euro_inviati'})), tit(bz(false, {stato: 'concluso'}))]),
+  bzRiquadro: [statoTestoP2P(bz(false)), statoTestoP2P(bz(true)).d]
+}));
+"""
+    r = _node_banco(banco)
+    if r is None:
+        salta("Barattozon: la garanzia bloccata prima del recapito", "node non c'e'")
+        return
+    prova("il giudice: chi VENDE su una riga NON sua in `attesa_fattura_compratore`; "
+          "non il mio ordine di vendita, non chi compra, non un altro stato",
+          [True, False, False, False, False], r.get("giudice"))
+    prova("...la frase dice che i sats sono gia' in garanzia; sul mio ordine di vendita "
+          "resta «ti chiederemo di bloccare»; il titolo non cambia",
+          ["I tuoi sats sono in garanzia ✓: non devi fare niente.",
+           "Appena lo fa ti chiederemo di bloccare i sats.",
+           "Chi compra sta indicando dove ricevere"], r.get("frase"))
+    prova("...il passo 1 e' fatto («Hai bloccato i sats», si e' al passo 2); sul mio "
+          "ordine resta da fare", ["Hai bloccato i sats", 1, "Blocchi i sats", 0], r.get("passo1"))
+    prova("...e il cancello del PayCode e la tacca restano quelli di prima", [False, 1],
+          r.get("cancello"))
+    prova("un nome di sola punteggiatura ASCII vale il ripiego; lettere, altre scritture, "
+          "emoji e un punto dentro il nome restano",
+          ["chi compra", "chi compra", "chi compra", "chi compra", "Mario", ".Mario",
+           "Ж", "🙂", "chi compra", "Ok."], r.get("nomi"))
+    prova("...e nei passi «A chi compra», «Chi compra paga il PayCode» al posto del punto",
+          ["A chi compra", "Chi compra paga il PayCode"], r.get("passiNome"))
+    P1, P4 = "Hai scritto il PayCode", "Liberi i sats / Solo quando su Amazon lo vedi pagato"
+    PAGA = "Chi compra paga il tuo PayCode al tabacchino"
+    prova("CHI VENDE COL PAYCODE (testi di Andrea): scritto il PayCode e bloccati i sats "
+          "gia' fatti a ordine preso; sul mio ordine i sats sono ancora da bloccare; a scambio "
+          "attivo la riga «gli arriva» se ne va col PayCode partito; poi pagato e liberato",
+          [[[P1, "Hai bloccato i sats", PAGA + " / Gli arriva appena dice dove ricevere i sats", P4], 2],
+           [[P1, "Blocchi i sats / Restano in garanzia fino alla fine",
+             PAGA + " / Gli arriva appena dice dove ricevere i sats", P4], 1],
+           [[P1, "Hai bloccato i sats", PAGA + " / Gli arriva appena dice dove ricevere i sats", P4], 2],
+           [[P1, "Hai bloccato i sats", PAGA, P4], 2],
+           [[P1, "Hai bloccato i sats", "Chi compra ha pagato il PayCode", P4], 3],
+           [[P1, "Hai bloccato i sats", "Chi compra ha pagato il PayCode", "Hai liberato i sats"], 4]],
+          r.get("bzPassi"))
+    prova("...e il riquadro: «Sats in garanzia ✓» e il PayCode che parte da solo; sul mio "
+          "ordine di vendita resta «ti chiederemo di bloccare»",
+          [{"t": "Sats in garanzia ✓", "d": "Appena chi compra indica dove ricevere i sats, il tuo "
+            "PayCode gli parte da solo quando apri Barattolo. Non devi fare niente."},
+           "Appena lo fa ti chiederemo di bloccare i sats."], r.get("bzRiquadro"))
+    prova("la riga «chi fa cosa» nel riquadro del passo sta su una riga sua", True,
+          ".pe-card p .p2p-aspetta-riga{display:block;" in mini)
+
+
 def prove_pagina_a_passi_ovunque():
     """LA PAGINA A PASSI OVUNQUE (6 dic 2026, cantiere passi-ovunque,
     richiesta di Andrea): la pagina di $₿aratto (bozza A) nell'ordine del
@@ -242048,7 +242156,7 @@ def prove_pagina_a_passi_ovunque():
                  "function passiOrdineSemplici(o, s, vecchi){", "function giornoCorto(ts){",
                  "function ilGiorno(ts){", "function riquadroOrdineSemplice(o, s, testa){",
                  "function traslocaNelRiquadro(html, qui, ordine){",
-                 "function barraPassiHTML(n, prog, fermo){", "function passiCardOrdine(o){",
+                 "function passiCardOrdine(o){",
                  "function passiScambioSempliciP2P(o, prog, fermo, ore, contanti, tab){",
                  "function riquadroScambioP2P(o, st, azione){",
                  "function passiScambioHTML(vista, fermo){"))
@@ -242060,7 +242168,6 @@ const ord = (role, state, extra) => Object.assign({id: 7, role, state, consegnaS
 const prog = (role, st, extra) => { const v = passiOrdineSemplici(ord(role, st, extra), st, null); return v ? v.progress : null; };
 const rq = (role, st, extra) => { const r = riquadroOrdineSemplice(ord(role, st, extra), st, {b: 'TESTA', d: 'riga'});
   return r ? [r.cls, r.h3] : null; };
-const classiBarra = h => (h.match(/<i class="(\w*)"/g) || []).map(x => x.slice(10, -1));
 const p2p = (lato, stato, p, extra) => Object.assign({lato, stato, euro: 50, sats: 80000, nome: 'Mirko',
   metodi: ['SEPA Instant']}, extra || {});
 const ps = (o, p) => passiScambioSempliciP2P(o, p, -1, ['', '', '', ''], false, false);
@@ -242080,7 +242187,6 @@ console.log(JSON.stringify({
   trasloco: [dentroRiquadroOrdine('A<!--riq-qui-->B<!--riq:conferma-->C<!--/riq:conferma-->D<!--riq:vendita-->V<!--/riq:vendita-->'),
              dentroRiquadroOrdine('X<!--riq:voto-->Y<!--/riq:voto-->'),
              dentroRiquadroP2P('<!--riq-qui-->|<!--riq:gesto-->G<!--/riq:gesto--><!--riq:recapito-->R<!--/riq:recapito--><!--riq:rilascio-->L<!--/riq:rilascio-->')],
-  barra: [classiBarra(barraPassiHTML(3, 1, -1)), classiBarra(barraPassiHTML(4, 0, 2)), classiBarra(barraPassiHTML(3, 3, -1))],
   card: [passiCardOrdine(ord('buyer', 'creato')).indexOf('tocca a te') >= 0,
          passiCardOrdine(ord('seller', 'shipped')).indexOf('tocca a te') >= 0,
          passiCardOrdine(ord('buyer', 'shipped')).indexOf('tocca a te') >= 0,
@@ -242130,10 +242236,10 @@ console.log(JSON.stringify({
     prova("i gesti traslocano nel riquadro nel loro ordine (la spedizione prima della "
           "conferma); senza segnaposto la pagina resta com'e'; nel P2P i dati prima del tasto",
           ["AVCBD", "X<!--riq:voto-->Y<!--/riq:voto-->", "RGL|"], r.get("trasloco"))
-    prova("la barra delle card: verde i fatti, arancio adesso; un fermo spegne da li'",
-          [["f", "o", ""], ["f", "f", "", ""], ["f", "f", "f"]], r.get("barra"))
-    prova("...la card dice «tocca a te» solo quando tocca (pagare, confermare il pacco); "
-          "niente barra fuori strada ne' al moderatore", [True, False, True, "", ""], r.get("card"))
+    # (7 dic 2026, Andrea: «ste linee confondono solo... levale») la barra
+    # delle card non c'e' piu': resta la frase del passo di adesso
+    prova("la card dice «tocca a te» solo quando tocca (pagare, confermare il pacco); "
+          "niente frase fuori strada ne' al moderatore", [True, False, True, "", ""], r.get("card"))
     prova("i passi dello scambio P2P: chi compra al pagamento, chi vende fermo finche' "
           "non dice dove ricevere gli euro, concluso tutti fatti, l'annullato fermo li'",
           [2, 0, 1, 2, 4, 1], r.get("p2pProg"))
@@ -242158,10 +242264,11 @@ console.log(JSON.stringify({
            "const htmlOrdine = dentroRiquadroOrdine(htmlOrdine0);" in oo,
            "<!--riq:conferma-->" in oo and "<!--/riq:conferma-->" in oo])
     ro = pezzo_js(mini, "function renderOrders(", "\n}\n")
-    prova("...la lista Ordini porta la barra sotto il verbo", True,
+    prova("...la lista Ordini porta la frase del passo sotto il verbo", True,
           "${passiCardOrdine(o)}" in ro)
-    prova("...e la card degli scambi P2P la sua", True,
-          "stato: (typeof barraScambioCardP2P === 'function' ? barraScambioCardP2P(o) : '') + " in mini)
+    prova("...e la barra dei passi non c'e' piu', ne' negli Ordini ne' negli scambi P2P "
+          "(7 dic 2026, Andrea: «levale»)", [False, False, False],
+          ["function barraPassiHTML(" in mini, "barraScambioCardP2P(" in mini, ".pr-barra" in mini])
     prova("il tasto della conferma sta su una riga: «✅ Ricevuto, libera i sats»", True,
           ": o.consegnaScelta==='ritiro' ? 'Ritirato' : 'Ricevuto') + ', libera i sats'" in oo)
 
@@ -242564,6 +242671,7 @@ def main():
     prove_sbaratto_avvisi_venditore,
     prove_blocco_automatico,
     prove_pagina_a_passi_ovunque,
+    prove_bz_passi_garanzia,
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_link_pagamento,

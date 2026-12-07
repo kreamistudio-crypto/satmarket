@@ -94802,9 +94802,16 @@ def _testo_evento_p2p(momento: str, dettaglio: str, ruolo: str, dati: dict,
         # attivo — quindi le coordinate cifrate non puo' ancora mandarle:
         # «ora indica» sarebbe un bottone che non c'e'. Glielo dira' la
         # fattura data, che e' il momento in cui il bottone compare.
+        # COL PAYCODE NON TOCCA A LUI (7 dic 2026, testo di Andrea, dal
+        # Barattozon vero): il PayCode l'ha gia' scritto alla presa e
+        # parte da solo dal suo telefono a scambio attivo
+        # (`recapitoDaAutoInvio`); «tocca a te mandargli il PayCode»
+        # chiedeva un gesto gia' fatto. «chi compra» e non il nome: un
+        # nome di sola punteggiatura diceva «appena . indica».
         if paycode:
-            return (f"🔒 <b>Garanzia bloccata ✓:</b> appena {l_altro} indica "
-                    "dove ricevere i sats, tocca a te mandargli il PayCode.")
+            return ("🔒 <b>Garanzia bloccata ✓:</b> appena chi compra indica "
+                    "dove ricevere i sats, il tuo PayCode gli parte da solo "
+                    "quando apri Barattolo.")
         return (f"🔒 <b>Garanzia bloccata ✓:</b> appena {l_altro} indica dove "
                 "ricevere i sats, tocca a te indicare dove ricevere gli euro.")
     if momento == "garanzia_pagata":

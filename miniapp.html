@@ -13499,8 +13499,23 @@
   .ord-card>.order-main{grid-column:2/4;grid-row:1}
   .ord-card>.order-x{grid-column:3;grid-row:1;margin-left:10px}
   .ord-card.con-x .ord-titolo{padding-right:32px}
-  .ord-card>.badge{grid-column:2/4;grid-row:2;justify-self:end;
-    align-self:end;margin-top:6px}
+  /* LO STATO VESTE COME NEL P2P (7 dic 2026, Andrea: «le pillole ordine
+     concluso, da pagare, ecc. fammele con questo stile, cioè lo stile del
+     p2p»): non piu' la pillolina tonda in basso a destra, ma la fascia
+     larga quanto il testo, coi colori della card di «I miei scambi» —
+     concluso verde PIENO, disputa rosso PIENO, «Da pagare» (il gesto di
+     chi compra) arancio PIENO come «tocca a te»; gli altri stati la
+     scatola col filo grigio. Le parole restano quelle di `STATES`. */
+  .ord-card>.badge{grid-column:2/4;grid-row:2;justify-self:stretch;
+    align-self:end;margin-top:8px;padding:8px 12px;border-radius:10px;
+    font-size:13px;font-weight:700;white-space:normal;text-align:left;
+    border:1.5px solid var(--line);background:transparent;color:var(--ink-soft)}
+  .ord-card>.badge.released{border:2px solid #34B36B;
+    background:linear-gradient(90deg,#2E9E5E,#1F7A45);color:#FFFFFF}
+  .ord-card>.badge.dispute{border:2px solid #E5534B;
+    background:linear-gradient(90deg,#D9443A,#A92E26);color:#FFFFFF}
+  .ord-card>.badge.dapagare{border:2px solid #F7931A;box-shadow:0 0 0 3px rgba(247,147,26,.18);
+    background:linear-gradient(90deg,#E8850F,#C9690A);color:#FFFFFF}
   /* la data dell'ordine, piccola: e' un riferimento e non una notizia,
      e incolonnata sotto le foto si scorre con l'occhio. Il margine a
      destra e' quello della foto, o il centro cadrebbe 6px piu' in la' */
@@ -14176,6 +14191,9 @@
   .pe-card.ok{border:2px solid var(--trust);background:var(--trust-soft)}
   .pe-card h3{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:20px;margin:0 0 4px;line-height:1.2}
   .pe-card p{margin:0 0 8px;font-size:14px;font-weight:600;color:var(--muted);line-height:1.4}
+  /* la riga «chi fa cosa» nel riquadro del passo sta su una riga sua (7 dic
+     2026): in un <p> che non e' flex si attaccava alla frase («satsAppena») */
+  .pe-card p .p2p-aspetta-riga{display:block;margin:2px 0 4px}
   .pe-card p:last-child{margin-bottom:0}
   .pe-card .btn{margin-top:10px}
   .pe-info{display:flex;gap:8px;font-size:12.5px;font-weight:600;color:var(--ink-soft);line-height:1.4;margin:8px 2px 12px}
@@ -14195,10 +14213,6 @@
   .pe-card .payout{background:none;border:0;border-radius:0;padding:0;margin:6px 0 0;box-shadow:none}
   .pe-card .payout>h4{display:none}
   .pe-card>.btn.allarme{margin-bottom:0}
-  .pr-barra{display:flex;gap:5px;margin:7px 0 5px}
-  .pr-barra i{flex:1;height:5px;border-radius:3px;background:var(--line)}
-  .pr-barra i.f{background:var(--trust)}
-  .pr-barra i.o{background:var(--sats)}
   .pr-frase{font-size:12.5px;font-weight:700;color:var(--ink-soft);line-height:1.35}
   .pr-frase .p2p-tocca{margin:0 4px 0 0}
   .pe-passi .stop .n{background:var(--line);color:var(--muted)}
@@ -16818,7 +16832,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '5be35bb8f4';
+const LINGUA_VER = 'a480d33ed0';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -47167,18 +47181,13 @@ async function nascondiOrdine(id, valore, ev){
     if (d.nascosto) toast('Nascosto — lo ritrovi da «mostrali»');
   } catch(e) { toast('Connessione assente, riprova'); }
 }
-/* LA BARRA DEI PASSI NELLE CARD (6 dic 2026, cantiere passi-ovunque,
-   Andrea: «anche nel riepilogo dei miei ordini sarebbe figo vederla»):
-   una tacca per passo, verde se fatto, arancio quello di adesso, grigia
-   dopo; sullo scambio chiuso a meta' le tacche dopo restano spente.
-   PURA. */
-function barraPassiHTML(n, prog, fermo){
-  let h = '<div class="pr-barra" aria-hidden="true">';
-  for (let i = 0; i < n; i++)
-    h += '<i class="' + (fermo >= 0 ? (i < fermo ? 'f' : '') : i < prog ? 'f' : i === prog ? 'o' : '') + '"></i>';
-  return h + '</div>';
-}
-/* PURA: la barra e la frase del passo di adesso sotto il verbo della card
+/* LA BARRA DEI PASSI NELLE CARD NON C'E' PIU' (7 dic 2026, Andrea sugli
+   scatti di Ordini e «I miei scambi»: «Non mi piacciono ste linee
+   confondono solo... levale»). Era nata il 6 dic (passi-ovunque): una
+   tacca per passo sotto il verbo della card. Lo stato lo dice gia' la
+   pillola («Concluso», «✋ Aspetta», «tocca a te»), e i passi coi numeri
+   restano nella pagina dell'ordine e dello scambio.
+   PURA: la frase del passo di adesso sotto il verbo della card
    dell'ordine; '' fuori dalla strada normale (dispute, resi, annullati) e
    per chi ha pagato in euro, che i sats non li vede mai */
 function passiCardOrdine(o){
@@ -47190,8 +47199,7 @@ function passiCardOrdine(o){
   const rq = riquadroOrdineSemplice(o, o.state, {b:'', d:''});
   const tocca = (o.role === 'buyer' && o.state === 'creato') || (rq && rq.cls === 'vivo');
   const ora = v.progress < v.steps.length ? v.steps[v.progress] : null;
-  return barraPassiHTML(v.steps.length, v.progress, -1)
-    + (ora ? '<div class="pr-frase">' + (tocca ? '<span class="p2p-tocca">👉 tocca a te</span> ' : '')
+  return (ora ? '<div class="pr-frase">' + (tocca ? '<span class="p2p-tocca">👉 tocca a te</span> ' : '')
       + ora.t + '</div>' : '');
 }
 function renderOrders(){
@@ -104067,10 +104075,15 @@ function aspettaRecapitoP2P(o){
 }
 /* il nome dell'altra parte, se la pagina lo mostra gia' (`LE PARTI SI
    VEDONO`): la frase non dice mai un nome che sopra non c'e' */
+/* ...E UN NOME DI SOLA PUNTEGGIATURA NON E' UN NOME (7 dic 2026, cantiere
+   bz-passi-garanzia, dal telefono di Andrea): chi su Telegram si chiama
+   «.» diventava «Prima . dice dove riceverli», «A .», «. paga il
+   PayCode». Se la prima parola e' fatta solo di segni ASCII (punti,
+   trattini, virgolette...) vale il ripiego, «chi compra»/«chi vende». */
 function nomeControparteP2P(o, ripiego){
   const c = (typeof p2pControparti !== 'undefined' && o) ? p2pControparti[o.id] : null;
-  const primo = c && c.nome ? String(c.nome).split(' ')[0] : '';
-  return primo || ripiego;
+  const primo = c && c.nome ? String(c.nome).trim().split(' ')[0] : '';
+  return primo && !/^[!-\/:-@\[-`{-~]+$/.test(primo) ? primo : ripiego;
 }
 /* PURA: cosa dire a chi VENDE quando la garanzia risulta bloccata, o ''
    se non lo e' (da `attesa_mia_hold` si esce anche con un annullo). E'
@@ -104272,6 +104285,23 @@ const P2P_PROGRESSO = {
 function garanziaBloccataP2P(o){
   return !!o && (P2P_PROGRESSO[o.stato] || 0) >= P2P_PROGRESSO.attivo
     && P2P_FINALI.indexOf(o.stato) < 0;
+}
+/* PURA: LA GARANZIA GIA' BLOCCATA PRIMA DEL RECAPITO DI CHI COMPRA (7 dic
+   2026, cantiere bz-passi-garanzia, dal Barattozon vero di Andrea: «I
+   sats li ho già bloccati», e la pagina diceva «Appena lo fa ti
+   chiederemo di bloccare i sats»). `attesa_fattura_compratore` vive in
+   DUE momenti: su un ordine di VENDITA preso da chi compra viene PRIMA
+   della garanzia; su un ordine di ACQUISTO preso da chi vende viene
+   DOPO, perche' mostrod a chi prende un `buy` chiede subito la garanzia
+   (`waiting-payment`) e la fattura di chi compra solo a hold pagata
+   (`hold_invoice_paid` → `waiting-buyer-invoice`: Architettura, «a chi
+   vende la garanzia — da `waiting-payment`»; Cantieri, «la fattura
+   chiesta DOPO la garanzia»). Il secondo caso e' chi VENDE su una riga
+   NON sua. Solo le parole: la tacca resta 1 e `garanziaBloccataP2P`
+   non cambia (e' il cancello del PayCode e della chat, e la chiave di
+   chi compra il coordinatore la dice solo a scambio attivo). */
+function garanziaPrimaDelRecapitoP2P(o){
+  return !!o && o.lato === 'vendo' && !o.mio && o.stato === 'attesa_fattura_compratore';
 }
 const STATI_P2P = {
   prendo: {t: 'Sto prendendo l\'ordine…', d: 'Chiedo di riservartelo.'},
@@ -104510,6 +104540,13 @@ function statoTestoP2P(o){
   const appuntamento = typeof pagaInContantiP2P === 'function' && pagaInContantiP2P(o);
   /* ...e per posta l'indirizzo della busta (17 nov 2026) */
   const perPosta = !appuntamento && typeof scambioInPostaP2P === 'function' && scambioInPostaP2P(o);
+  if (typeof garanziaPrimaDelRecapitoP2P === 'function' && garanziaPrimaDelRecapitoP2P(o))
+    /* ...e col PayCode di Barattozon il riquadro dice dove va il codice
+       (7 dic 2026, testi di Andrea): parte da solo, dal telefono di chi
+       vende (`recapitoDaAutoInvio`), a scambio attivo */
+    return (typeof tabacchinoP2P === 'function' && tabacchinoP2P(o.metodi))
+      ? {t: 'Sats in garanzia ✓', d: 'Appena chi compra indica dove ricevere i sats, il tuo PayCode gli parte da solo quando apri Barattolo. Non devi fare niente.'}
+      : {t: s.t, d: 'I tuoi sats sono in garanzia ✓: non devi fare niente.'};
   if (aspettaRecapitoP2P(o))
     return {t: s.t, d: appuntamento
       ? 'I sats sono al sicuro in garanzia. Aspetta che ' + nomeControparteP2P(o, 'chi vende')
@@ -109070,8 +109107,33 @@ function passiScambioSempliciP2P(o, prog, fermo, ore, contanti, tab){
     fatti = [s0f, prog >= 2, prog >= 3, st === 'concluso'];
   } else {
     const s1f = prog >= 3 || (prog === 2 && !!(o.campiMiei || {}).euro);
+    /* (7 dic 2026) su un ordine di acquisto preso, la garanzia viene
+       prima del recapito di chi compra: il primo passo e' gia' fatto */
+    const s0f = prog >= 2 || (typeof garanziaPrimaDelRecapitoP2P === 'function' && garanziaPrimaDelRecapitoP2P(o));
+    /* CHI VENDE COL PAYCODE DI BARATTOZON (7 dic 2026, testi di Andrea:
+       «In realtà prima ho dato il paycode e poi bloccato i sats»): il
+       PayCode l'ha scritto PRIMA, nel foglio della presa o della
+       pubblicazione, e parte da solo a scambio attivo. I passi seguono
+       i suoi gesti: scritto il PayCode, bloccati i sats, chi compra
+       paga al tabacchino, liberi i sats. Senza il PayCode sulla riga
+       (scambi vecchi) restano i passi di sempre. */
+    if (tab && (o.tabacchino || (o.campiMiei || {}).euro)) {
+      const partito = !!(o.campiMiei || {}).euro || prog >= 3;
+      passi = [
+        {t: 'Hai scritto il PayCode', d: ''},
+        s0f ? {t: 'Hai bloccato i sats', d: '', ora: ore[1]}
+          : {t: 'Blocchi i sats', d: 'Restano in garanzia fino alla fine'},
+        prog >= 3 ? {t: Altro + ' ha pagato il PayCode', d: '', ora: ore[2]}
+          : {t: Altro + ' paga il tuo PayCode al tabacchino', d: partito ? '' : 'Gli arriva appena dice dove ricevere i sats'},
+        libero ? {t: 'Hai liberato i sats', d: '', ora: ore[3]}
+          : {t: 'Liberi i sats', d: 'Solo quando su Amazon lo vedi pagato'}];
+      fatti = [true, s0f, prog >= 3, libero];
+      let pt = fatti.indexOf(false);
+      if (pt < 0) pt = passi.length;
+      return {steps: passi, progress: fermo >= 0 ? fermo : pt};
+    }
     passi = [
-      prog >= 2 ? {t: 'Hai bloccato i sats', d: '', ora: ore[1]}
+      s0f ? {t: 'Hai bloccato i sats', d: '', ora: ore[1]}
         : st === 'attesa_mia_cauzione' ? {t: 'Blocchi la cauzione', d: 'Poi blocchi i sats'}
         : (o.mio && prog === 0) ? {t: 'Aspetti chi ti compra i sats', d: 'Il tuo ordine è nel libro'}
         : st === 'attesa_fattura_compratore' ? {t: 'Blocchi i sats', d: 'Prima ' + altro + ' dice dove riceverli'}
@@ -109083,7 +109145,7 @@ function passiScambioSempliciP2P(o, prog, fermo, ore, contanti, tab){
         : {t: Altro + (contanti ? ' ti dà i contanti' : tab ? ' paga il PayCode' : ' manda ' + cifra), d: contanti ? 'Di persona' : metodo ? metodo.slice(1, 2).toUpperCase() + metodo.slice(2) : ''},
       libero ? {t: 'Hai liberato i sats', d: '', ora: ore[3]}
         : {t: 'Liberi i sats', d: contanti ? 'Solo dopo aver contato i contanti' : 'Solo quando vedi i soldi sul conto'}];
-    fatti = [prog >= 2, s1f, prog >= 3, libero];
+    fatti = [s0f, s1f, prog >= 3, libero];
   }
   let progress = fatti.indexOf(false);
   if (progress < 0) progress = passi.length;
@@ -124006,15 +124068,8 @@ function dataBreveP2P(ts){
     ? {day: 'numeric', month: 'short'}
     : {day: 'numeric', month: 'short', year: 'numeric'});
 }
-/* la barra dei passi sulla card di «I miei scambi» (6 dic 2026): le
-   tacche di `passoScambioP2P`, contate come nella pagina dello scambio */
-function barraScambioCardP2P(o){
-  if (!o || o.stato === 'rifiutato' || typeof barraPassiHTML !== 'function') return '';
-  const passo = passoScambioP2P(o, typeof euroPartitiP2P === 'function' ? euroPartitiP2P(o, {}) : false);
-  const tab = tabacchinoP2P(o.metodi);
-  const v = passiScambioSempliciP2P(o, passo.prog, passo.fermo, [], !tab && pagaInContantiP2P(o), tab);
-  return barraPassiHTML(v.steps.length, v.progress, passo.fermo);
-}
+/* (la barra dei passi sulla card di «I miei scambi», 6 dic 2026, tolta il
+   7 dic su richiesta di Andrea: vedi `passiCardOrdine`) */
 function rigaScambioP2P(o){
   /* la card on-chain ha la sua (`rigaScambioOnchainP2P`, 30 ott 2026) */
   if (o && o.oc) return rigaScambioOnchainP2P(o.oc);
@@ -124177,7 +124232,7 @@ function rigaScambioP2P(o){
     attr: (acceso ? ' style="--fatto-da:-' + acceso + 'ms"' : '')
       + ' role="button" tabindex="0" data-id="' + esc(o.id) + '" onclick="apriScambioDallaCardP2P(this.dataset.id)"',
     premio: premioMioP2P(l),
-    stato: (typeof barraScambioCardP2P === 'function' ? barraScambioCardP2P(o) : '') + '<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tintaStatoP2P(o), !!agire) + '">'
+    stato: '<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tintaStatoP2P(o), !!agire) + '">'
       /* ...e quando non tocca a me la casella dice «✋ Aspetta» con la
          riga di cosa fa l'altra persona (24 set 2026) */
       + '<span>' + esc(st.t) + '</span>' + (agire || pillolaAttesaP2P(o)) + rigaAttesaP2P(o) + '</div>',
