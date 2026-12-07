@@ -1534,3 +1534,9 @@ frase: In «I miei scambi» ci sono due schede in alto, «In corso» e «Le tue 
 dove: il P2P → «I miei scambi».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-07 · premio-fasce
+frase: Negli ordini P2P on-chain a prezzo di mercato puoi mettere un secondo premio sopra una cifra: un ordine solo invece di due. Per esempio da 10 a 999 €, +10% fino a 150 € e +7% sopra. Nel foglio «Pubblica», sotto il premio, tocchi «＋ Premio diverso sopra una cifra». Sopra quella cifra il premio deve convenire di più a chi prende, e chi prende vede nel conto quello della sua cifra.
+dove: il foglio «Pubblica» del P2P on-chain (sotto il premio), la card dell'ordine e il conto della presa.
+leva: P2P_PREMIO_FASCE
+pubblico: sì

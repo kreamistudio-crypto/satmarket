@@ -7786,6 +7786,10 @@
   .p2p-dt-pillole > span{display:inline-flex;align-items:center;margin:0;padding:6px 10px;border-radius:999px;
     font-size:12.5px;font-weight:700;line-height:1.1;background:rgba(127,127,127,.12);color:var(--ink)}
   .p2p-dt-pillole .p2p-badge b{margin-right:3px}
+  /* le due fasce (7 dic 2026): in una pillola inline-flex gli spazi attorno
+     al «·» cadono (testo fra due figli flex), e si leggeva «+10% ·+7%» */
+  .p2p-dt-pillole > span.p2p-badge-fasce{display:inline-block;white-space:nowrap}
+  .p2p-dt-pillole .p2p-badge-fasce b{margin-right:0}
   .p2p-dett-testa .p2p-tempone{flex-direction:row;align-items:center;gap:10px;margin:12px 0 0}
   .p2p-dett-testa .p2p-tempone .p2p-tempo{order:3;font-size:12.5px;flex:none}
   .p2p-dett-testa .p2p-tempone .p2p-tempo > span{display:none}
@@ -8237,6 +8241,17 @@
     font-weight:700;font-size:11.5px;padding:0;cursor:pointer}
   .p2p-premio-capi{flex:1 1 auto;min-width:0;display:flex;
     justify-content:space-between;font-size:11.5px;font-weight:800}
+  /* IL PREMIO A FASCE (7 dic 2026, cantiere premio-fasce): sotto la nota
+     del premio, chiusa e' un collegamento «＋ Premio diverso sopra una
+     cifra»; aperta e' la frase «Sopra [150] € il premio è [7] %», coi due
+     campi stretti DENTRO la frase (il campo dei riquadri e' largo tutto) */
+  .p2p-fasce-apri{display:block;margin-top:12px;border:0;background:none;padding:0;
+    font:inherit;font-weight:800;font-size:13.5px;color:var(--sats);cursor:pointer;text-align:left}
+  .p2p-fasce{display:flex;align-items:baseline;flex-wrap:wrap;gap:6px 8px;margin-top:12px;
+    font-size:14px;font-weight:700;color:var(--ink)}
+  .p2p-fasce label{display:inline;margin:0;font:inherit;color:inherit;text-transform:none;letter-spacing:0}
+  .p2p-sez .p2p-fasce input[type=text],.p2p-sez .p2p-fasce input[type=number]{
+    width:64px;flex:0 0 auto;text-align:center}
   /* LA BARRA DICE DUE COSE. LA PRIMA: VA A SCATTI — una LINEA
      tratteggiata bianca dentro il binario, venti tratti, uno per ogni
      punto percentuale da -10 a +10, e chi la guarda capisce che non
@@ -84476,6 +84491,9 @@ function accogliLibroOnchainP2P(busta){
        server. Mancava qui e il foglio Pubblica non mostrava mai il «Da»
        on-chain (Andrea in produzione, 27 nov 15:30) */
     intervallo: busta.intervallo === true,
+    /* il premio a fasce (7 dic 2026): la leva del server, per la riga
+       «＋ Premio diverso sopra una cifra» del foglio Pubblica */
+    fasce: busta.fasce === true,
     /* la cauzione di chi prende in contanti (17 nov 2026 sera): la leva
        e la regola del server; null = spenta, o server di ieri */
     cauzione: busta.cauzione && busta.cauzione.accesa === true
@@ -85758,7 +85776,11 @@ function rigaOnchainP2P(o){
   const pausa = pausaOnchainP2P(o, adesso);
   const fermo = pausa && !mio ? '<div class="p2p-pausa-tra" data-fine="' + pausa + '">⏸ Puoi prenderlo tra <b>'
     + esc(traQuantoP2P(pausa - adesso)) + '</b></div>' : '';
-  const badge = o.mercato && typeof badgePremioP2P === 'function'
+  /* col premio a fasce (7 dic 2026) le due fasce al posto del badge */
+  const fasceCard = o.mercato && typeof fasceOcP2P === 'function' ? fasceOcP2P(o) : null;
+  const badge = fasceCard && typeof badgeFasceP2P === 'function'
+    ? badgeFasceP2P(o.lato, Number(o.premio) || 0, fasceCard, segnoOc)
+    : o.mercato && typeof badgePremioP2P === 'function'
     ? badgePremioP2P({lato: o.lato, premium: Number(o.premio) || 0, sats: 0}) : '';
   /* ...col cartellino dell'affare accanto, lo stesso giudice e le stesse
      soglie di Lightning (18 nov 2026) */
@@ -86057,7 +86079,14 @@ function conSceltaOcP2P(o){
    di `s` (la stessa retta di `conSceltaOcP2P`, per qualunque cifra) */
 function ocACifraP2P(o, s){
   const max = Number(o.euro) || 0;
-  const stima = Number(o.stima) > 0 && max > 0 ? Math.round(Number(o.stima) * s / max) : 0;
+  /* COL PREMIO A FASCE (7 dic 2026) la retta cambia pendenza alla soglia:
+     la stima del capo alto ha il premio del capo alto, e alla cifra `s`
+     vale quello della sua fascia (`premioFasciaP2P`): si toglie l'uno e si
+     mette l'altro, sempre con la formula del server */
+  const f = typeof fasceOcP2P === 'function' ? fasceOcP2P(o) : null;
+  const pMax = f ? premioFasciaP2P(o.premio, f, max) : 0, pS = f ? premioFasciaP2P(o.premio, f, s) : 0;
+  const k = (f && pMax !== pS && 100 - pMax > 0) ? (100 - pS) / (100 - pMax) : 1;
+  const stima = Number(o.stima) > 0 && max > 0 ? Math.round(Number(o.stima) * s / max * k) : 0;
   return Object.assign({}, o, {euro: s, euro_min: 0, stima: stima, stima_min: 0});
 }
 /* LO SWAP SULL'INTERVALLO SI MISURA SUL MINIMO (4 dic 2026, cantiere
@@ -86110,7 +86139,10 @@ function rigaQuantoOcP2P(n){
   const o = (p2pOnchainLibro.eventi || []).find(x => +x.id === +n);
   if (!intervalloOcP2P(o)) return null;
   return {id: 'oc-' + Number(o.id), lato: o.lato, euro: Number(o.euro_min), euroMax: Number(o.euro),
-          premium: Number(o.premio) || 0, fiat: o.fiat, metodi: o.metodi || [], onchain: true};
+          premium: Number(o.premio) || 0, fiat: o.fiat, metodi: o.metodi || [], onchain: true,
+          /* il premio a fasce (7 dic 2026): la stima di «Quanto» sceglie la
+             fascia. La chiave c'è solo sugli ordini a due premi */
+          ...(typeof fasceOcP2P === 'function' && fasceOcP2P(o) ? {fasce: fasceOcP2P(o)} : {})};
 }
 /* «Cambia»: il foglio della presa si chiude e si riapre «Quanto» */
 function cambiaSceltaOcP2P(n){
@@ -87962,7 +87994,11 @@ function rigaScambioOnchainP2P(o){
 function premioOcMioP2P(o){
   if (!o || typeof premioMioP2P !== 'function') return '';
   const lato = o.parte === 'compro' ? 'sell' : 'buy';
-  if (o.mercato) return premioMioP2P({lato: lato, premium: Number(o.premio) || 0, sats: 0});
+  /* col premio a fasce (7 dic 2026), preso, quello della fascia della cifra
+     scelta (`o.euro`); nel libro quello pubblicato */
+  const fasceM = o.mercato && o.stato !== 'pending' && typeof fasceOcP2P === 'function' ? fasceOcP2P(o) : null;
+  if (o.mercato) return premioMioP2P({lato: lato, sats: 0,
+    premium: fasceM ? premioFasciaP2P(o.premio, fasceM, o.euro) : Number(o.premio) || 0});
   const sats = Number(o.sats) || 0;
   if (o.stato !== 'pending' || !(sats > 0) || typeof convenienzaFissaP2P !== 'function') return '';
   const p = convenienzaFissaP2P({sats: sats, euro: Number(o.euro) || 0},
@@ -88826,6 +88862,13 @@ async function pubblicaOnchainDalFoglioP2P(confermato){
     delete corpo.sats;
     corpo.premio = Number(campi.premio) || 0;
   }
+  /* IL PREMIO A FASCE (7 dic 2026, cantiere premio-fasce): solo con
+     l'intervallo, come lo vuole il server (che lo rigiudica, e a leva
+     spenta lo ignora); la soglia a cifre intere, in centesimi */
+  if (campi.fasce && !tabOc && !bzOcCompro && corpo.euro_min_cent > 0) {
+    corpo.premio_soglia_cent = interoP2P(campi.fasce.soglia).n * 100;
+    corpo.premio_sopra = Number(String(campi.fasce.sopra).trim().replace('−', '-')) || 0;
+  }
   const rip = onchainAttesa(el('p2pNuovoInvia'), 'Pubblico…');
   let fatto = 0;
   try {
@@ -88872,7 +88915,11 @@ function schedaOnchainP2P(o){
     case 'pending':
       testo = 'È nel libro: chi lo prende fa nascere l\'indirizzo 2-di-3. Scade ' + quando(o.scade) + '.';
       /* le scelte del foglio di Lightning (30 ott 2026, cantiere oc-identico) */
-      if (o.mercato) testo += ' A prezzo di mercato' + (Number(o.premio) ? ' (' + (o.premio > 0 ? '+' : '') + Number(o.premio) + '%)' : '')
+      /* col premio a fasce (7 dic 2026) le due fasce, come sulla card */
+      if (o.mercato && typeof fasceOcP2P === 'function' && fasceOcP2P(o))
+        testo += ' A prezzo di mercato (' + esc(testoFasceP2P(o.premio, fasceOcP2P(o), segnoOcFasceP2P(o)))
+          + '): i sats si contano quando qualcuno lo prende.';
+      else if (o.mercato) testo += ' A prezzo di mercato' + (Number(o.premio) ? ' (' + (o.premio > 0 ? '+' : '') + Number(o.premio) + '%)' : '')
         + ': i sats si contano quando qualcuno lo prende.';
       if (Number(o.filtro) > 0) testo += ' 🛡️ ' + esc(fraseFiltroP2P(Number(o.filtro))) + '.';
       if (haParacaduteP2P(versiParacaduteOcP2P(o))) testo += ' 🪂 Paracadute ' + etichettaParacaduteP2P(versiParacaduteOcP2P(o)) + '.';
@@ -89907,7 +89954,14 @@ function contoOnchainP2P(o){
      SOMMANO: Controvalore − premio = Subtotale. Col typeof, come i
      fratelli: i banchi che ritagliano questa funzione da sola restano
      quelli di ieri. */
-  const prem = o.mercato ? Math.round(Number(o.premio) || 0) : 0;
+  /* IL PREMIO A FASCE (7 dic 2026, cantiere premio-fasce): quello della
+     fascia della cifra (`o.euro`: la scelta, o il capo alto finche' nessuno
+     prende, come la stima del server), e sopra la soglia la nota lo dice
+     al posto di «richiesto dall'utente»: «Premio +7% (sopra 150 €)» */
+  const fasceC = o.mercato && typeof fasceOcP2P === 'function' ? fasceOcP2P(o) : null;
+  const prem = !o.mercato ? 0 : fasceC ? premioFasciaP2P(o.premio, fasceC, o.euro)
+    : Math.round(Number(o.premio) || 0);
+  const notaFascia = fasceC && Number(o.euro) > fasceC.soglia ? notaFasciaP2P(prem, fasceC, segnoOcFasceP2P(o)) : '';
   const conPremio = !!prem && base > 0 && typeof scorporaPremioP2P === 'function'
     && typeof etichettaPremioP2P === 'function' && typeof affareP2P === 'function';
   const ctrl = conPremio ? scorporaPremioP2P(base, prem) : 0;
@@ -89926,7 +89980,7 @@ function contoOnchainP2P(o){
          Andrea: «così con un importo grande non ci sta più in una riga») */
       + r('<b>' + esc(cifraOc(o)) + '</b>', circaSats(ctrl))
       + (typeof conNotaPremioP2P === 'function' && typeof notaPremioP2P === 'function'
-        ? conNotaPremioP2P(rigaPremio, notaPremioP2P(o.mio, affare, prem)) : rigaPremio)
+        ? conNotaPremioP2P(rigaPremio, notaFascia ? esc(notaFascia) : notaPremioP2P(o.mio, affare, prem)) : rigaPremio)
       + r('Subtotale', sats(o.sats), 'sub')
     : r('Sats dello scambio', sats(o.sats));
   /* «RISPETTO AL MERCATO» A PREZZO FISSO, COME SU LIGHTNING (18 nov 2026,
@@ -95043,12 +95097,29 @@ function viaEuroOrdiniOc(){
     if (miei.indexOf(String(r.ordine)) >= 0 || Number(r.filtro) > 0 || r.coin) continue;
     if (typeof bzOcInCompraP2P === 'function' && bzOcInCompraP2P(r)) continue;
     const inter = Number(r.euro_min) > 0 && Number(r.euro) > Number(r.euro_min);
-    fuori.push({id: 'oc' + r.id, lato: 'sell', fiat: r.fiat || 'EUR', stato: r.stato || 'pending',
+    /* col premio a fasce (7 dic 2026) una riga per fascia (`pezziFasceP2P`) */
+    fuori.push(...(typeof pezziFasceP2P === 'function' ? pezziFasceP2P : x => [x])({id: 'oc' + r.id, lato: 'sell', fiat: r.fiat || 'EUR', stato: r.stato || 'pending',
                 euro: inter ? Number(r.euro_min) : Number(r.euro), euroMax: inter ? Number(r.euro) : 0,
                 metodi: Array.isArray(r.metodi) ? r.metodi : [], premium: Number(r.premio) || 0,
-                creato: Number(r.creato) || 0, minuti: Number(r.minuti_pagamento) || 0});
+                creato: Number(r.creato) || 0, minuti: Number(r.minuti_pagamento) || 0},
+                typeof fasceOcP2P === 'function' ? fasceOcP2P(r) : null));
   }
   return fuori;
+}
+/* PURA: IL PREMIO A FASCE IN $₿ARATTO ON-CHAIN (7 dic 2026, cantiere
+   premio-fasce): una riga di `viaEuroScelta` con le fasce diventa DUE
+   righe con lo stesso id, una per fascia — fino alla soglia compresa il
+   premio dell'ordine, dall'intero dopo la soglia il secondo (le cifre di
+   $₿aratto sono euro interi, e «sopra» e' strettamente sopra, come sul
+   server). Cosi' la cifra che esce e' quella della fascia del suo premio,
+   e il server, che alla presa sceglie la fascia dalla cifra, fa lo stesso
+   conto. Senza fasce, o senza intervallo, la riga com'e'. */
+function pezziFasceP2P(riga, fasce){
+  const s = fasce ? Number(fasce.soglia) || 0 : 0;
+  if (!(s > 0) || !(Number(riga.euroMax) > 0) || !(Number(riga.euro) < s && s < Number(riga.euroMax)))
+    return [riga];
+  return [Object.assign({}, riga, {euroMax: s}),
+          Object.assign({}, riga, {euro: Math.floor(s) + 1, premium: Math.round(Number(fasce.sopra) || 0)})];
 }
 /* l'offerta on-chain per un oggetto da `sats`: il deposito on-chain chiede
    il prezzo + la quota + il margine per la rete (`/onchain/pronto` di QUESTO
@@ -95332,11 +95403,14 @@ function viaEuroOrdiniSo(offerte, sats){
     if (!x || !viaEuroSoId(x.id) || !(Number(x.sats_max) >= sats)) continue;
     const emin = Number(x.euro_min) || 0, emax = Number(x.euro_max) || 0;
     if (!(emax > 0)) continue;
-    fuori.push({id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending',
+    /* col premio a fasce del suo ordine (7 dic 2026) una riga per fascia */
+    fuori.push(...(typeof pezziFasceP2P === 'function' ? pezziFasceP2P : r => [r])(
+               {id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending',
                 euro: emin, euroMax: emax > emin ? emax : 0,
                 metodi: Array.isArray(x.metodi) ? x.metodi : [],
                 premium: Number(x.premio) || 0, creato: Number(x.creato) || 0,
-                minuti: Number(x.minuti) || 0, salvadanaio: true});
+                minuti: Number(x.minuti) || 0, salvadanaio: true},
+               typeof fasceOcP2P === 'function' ? fasceOcP2P(x) : null));
   }
   return fuori;
 }
@@ -106566,8 +106640,12 @@ function quantoValeP2P(riga, valore){
      in USDT e misurava col metro dell'euro — 50 USDT stimati come 50 €,
      74 745 sats invece di 67 464. Il metro lo sceglie `perSatP2P`
      dall'ordine intero, quindi l'ordine gli arriva intero. */
+  /* col premio a fasce on-chain (7 dic 2026) il premio della fascia della
+     cifra: sopra la soglia il secondo */
+  const premio = riga.fasce && typeof premioFasciaP2P === 'function'
+    ? premioFasciaP2P(riga.premium, riga.fasce, euro) : (riga.premium || 0);
   const s = nettoLatoP2P(riga,
-    satsMercatoP2P({euro: euro, premium: riga.premium || 0, fiat: riga.fiat, metodi: riga.metodi}));
+    satsMercatoP2P({euro: euro, premium: premio, fiat: riga.fiat, metodi: riga.metodi}));
   return {ok: true, euro: euro,
     dillo: s ? ((riga.lato === 'sell' ? 'Riceverai circa ' : 'Invierai circa ') + fmt(s) + ' sats.') : ''};
 }
@@ -108431,8 +108509,11 @@ function testaOcDettP2P(o, oS, vendeLui){
   if (bzVende) eti = 'Ti paga il tuo ordine Amazon';
   const min = vendeLui && typeof minutiPagareSceltaP2P === 'function'
     ? minutiPagareSceltaP2P(Number(o.minuti_pagamento) || 0) : 0;
+  /* col premio a fasce (7 dic 2026) le due fasce, come sulla card */
+  const fasceT = o.mercato && typeof fasceOcP2P === 'function' ? fasceOcP2P(o) : null;
   const pillole = [
-    o.mercato ? badgePremioP2P({lato: o.lato, premium: Number(o.premio) || 0, sats: 0}) : '',
+    fasceT && typeof badgeFasceP2P === 'function' ? badgeFasceP2P(o.lato, Number(o.premio) || 0, fasceT, segno)
+      : o.mercato ? badgePremioP2P({lato: o.lato, premium: Number(o.premio) || 0, sats: 0}) : '',
     min ? '<span class="p2p-bollino-tempo" title="Tempo per pagare">⏱ ' + esc(minutiPagareDetteP2P(min)) + ' per pagare</span>' : '',
     filtroCortoP2P(Number(o.filtro) || 0),
     o.cauzione_chiesta === true && p2pOnchainLibro.cauzione
@@ -118130,6 +118211,7 @@ let p2pNuovoFisso = false;    // true = prezzo fisso in sats | false = prezzo di
 let p2pNuovoPasso = 0;       // il passo del foglio a passi (cerca «IL FOGLIO «PUBBLICA» A PASSI»)
 let p2pNuovoPremio = 0;       // il premio in percento, quando e' a mercato
 let p2pNuovoPremioMano = false;  // il premio si scrive invece di trascinarlo
+let p2pNuovoFasce = {aperta: false, soglia: '', sopra: ''};  // il premio a fasce on-chain (7 dic 2026): la riga aperta, e la soglia e il premio di sopra COME LI SCRIVONO i campi
 let p2pNuovoTab = {ordine: '', importo: '', scade: '', barre: ''};  // i tre dati del tabacchino; `scade` come lo scrive il campo data; `barre` il codice a barre facoltativo, gia' giudicato
 let p2pNuovoPremioTab = '';   // il premio di Barattozon, COME LO SCRIVE il campo (o il cursore): il testo, perche' «20,1» si deve poter rifiutare invece che tosare
 let p2pNuovoPremioTabMano = false;  // il premio di Barattozon si scrive invece di trascinarlo
@@ -118624,6 +118706,7 @@ function apriNuovoOrdineP2P(metodo){
   p2pNuovoFisso = false;
   p2pNuovoPremio = 0;
   p2pNuovoPremioMano = false;
+  p2pNuovoFasce = {aperta: false, soglia: '', sopra: ''};
   p2pNuovoTab = {ordine: '', importo: '', scade: '', barre: ''};
   p2pNuovoPremioTab = '';
   p2pNuovoPremioTabMano = false;
@@ -119054,6 +119137,136 @@ function premioTestoP2P(n){
   const v = Math.round(Number(n) || 0);
   return (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '%';
 }
+/* IL PREMIO A FASCE (7 dic 2026, cantiere premio-fasce; idea di un utente
+   girata da Andrea: «fee dinamiche in base all'importo», es. 10–999 €, 10%
+   sotto i 150 €, 7% sopra). Un ordine on-chain a mercato con l'intervallo
+   puo' avere UNA soglia dentro i suoi capi: sopra quella cifra vale un
+   secondo premio, che deve convenire DI PIU' a chi prende (su «Vendi BTC»
+   piu' basso, su «Compra BTC» piu' alto). Cosi' il premio pubblicato, quello
+   di sotto, resta il caso peggiore per chi prende: chi legge l'ordine da
+   un'altra app non paga mai di piu'. «Sopra» e' strettamente sopra: alla
+   soglia esatta vale il primo. Il giudice vero e' il server
+   (`p2p_onchain_giudica_fasce`); qui le stesse regole, per dire subito cosa
+   manca. Testi approvati da Andrea (7 dic 2026, 18:47). */
+const P2P_FASCE_APRI = '＋ Premio diverso sopra una cifra';
+const P2P_FASCE_NOTA = '💡 Un ordine solo: sopra quella cifra vale il secondo premio.';
+const P2P_FASCE_FUORI = 'La cifra deve stare fra il minimo e il massimo dell\'ordine';
+const P2P_FASCE_VERSO = 'Sopra quella cifra il premio deve convenire di più a chi prende';
+/* PURA: le fasce di un ordine on-chain come le manda il server,
+   `{soglia, sopra}` (la soglia nell'unita' della cifra), o null */
+function fasceOcP2P(o){
+  const s = o ? Number(o.premio_soglia) || 0 : 0;
+  return s > 0 ? {soglia: s, sopra: Math.round(Number(o.premio_sopra) || 0)} : null;
+}
+/* PURA: il premio che vale per la cifra `euro`: sopra la soglia il
+   secondo, alla soglia e sotto quello dell'ordine (`p2p_onchain_premio_per`) */
+function premioFasciaP2P(premio, fasce, euro){
+  return fasce && Number(fasce.soglia) > 0 && Number(euro) > Number(fasce.soglia)
+    ? Math.round(Number(fasce.sopra) || 0) : Math.round(Number(premio) || 0);
+}
+/* PURA: «+10% · +7% sopra 150 €», il testo approvato della card */
+function testoFasceP2P(premio, fasce, segno){
+  return premioTestoP2P(premio) + ' · ' + premioTestoP2P(fasce.sopra) + ' sopra '
+    + fmt(Number(fasce.soglia) || 0) + ' ' + (segno || '€');
+}
+/* LA CARD DI UN ORDINE A FASCE: al posto di «X% più/meno conveniente» le
+   due fasce, «+10% · +7% sopra 150 €» (testo approvato), coi due numeri
+   tinti dallo stesso giudice del badge (`affareP2P`, col lato del libro) */
+function badgeFasceP2P(lato, premio, fasce, segno){
+  const num = p => {
+    const v = Math.round(Number(p) || 0);
+    const t = !v || typeof affareP2P !== 'function' ? ''
+      : affareP2P({lato: lato, premium: v}) ? 'p2p-affare' : 'p2p-avviso';
+    return '<b' + (t ? ' class="' + t + '"' : '') + '>' + esc(premioTestoP2P(v)) + '</b>';
+  };
+  return '<span class="p2p-badge p2p-badge-fasce">' + num(premio) + ' · ' + num(fasce.sopra)
+    + ' sopra ' + esc(fmt(Number(fasce.soglia) || 0) + ' ' + (segno || '€')) + '</span>';
+}
+/* PURA: «Premio +7% (sopra 150 €)», la nota approvata del conto */
+function notaFasciaP2P(prem, fasce, segno){
+  return 'Premio ' + premioTestoP2P(prem) + ' (sopra ' + fmt(Number(fasce.soglia) || 0) + ' '
+    + (segno || '€') + ')';
+}
+/* il segno della valuta di un ordine on-chain: €, CHF o USDT (le monete
+   non hanno fasce) */
+function segnoOcFasceP2P(o){
+  if (typeof segnoValutaP2P === 'function' && typeof valutaOrdineP2P === 'function')
+    return segnoValutaP2P(valutaOrdineP2P(o));
+  return typeof usdtOcP2P === 'function' && usdtOcP2P(o) ? 'USDT' : '€';
+}
+/* PURA: il giudice della riga, sui campi del foglio (`campiNuovoP2P`):
+   null = niente da dire (riga chiusa, o fasce buone). Le frasi dei capi
+   e del verso sono quelle approvate; per un premio storto quella di
+   sempre del premio a numeri interi */
+function giudiceFasceP2P(v){
+  const f = v && v.fasce;
+  if (!f) return null;
+  const lo = interoP2P(v.euro).n, hi = interoP2P(v.euroMax).n, s = interoP2P(f.soglia);
+  if (s.storto || !(s.n > 0) || !(lo < s.n && s.n < hi))
+    return {ok: false, manca: P2P_FASCE_FUORI, campo: 'p2pNuovoFasceSoglia'};
+  const max = typeof P2P_PREMIO_MAX !== 'undefined' ? P2P_PREMIO_MAX : 20;
+  const testo = String(f.sopra == null ? '' : f.sopra).trim().replace('−', '-');
+  if (!/^[-+]?[0-9]{1,3}$/.test(testo) || Math.abs(Number(testo)) > max)
+    return {ok: false, manca: 'Il premio va da −' + max + ' a +' + max + '%, a numeri interi',
+            campo: 'p2pNuovoFasceSopra'};
+  const q = Number(testo), p = Math.round(Number(v.premio) || 0);
+  if (!(v.lato === 'compro' ? q > p : q < p))
+    return {ok: false, manca: P2P_FASCE_VERSO, campo: 'p2pNuovoFasceSopra'};
+  return null;
+}
+/* la riga c'e' solo on-chain, a leva accesa sul server (`fasce` del libro),
+   e solo dove l'intervallo c'e': a mercato, niente moneta ne' Barattozon */
+function fasceNuovoVisibiliP2P(){
+  return typeof p2pNuovoOc !== 'undefined' && !!p2pNuovoOc
+    && typeof myP2POnchain !== 'undefined' && !!myP2POnchain
+    && typeof p2pOnchainLibro === 'object' && !!p2pOnchainLibro && p2pOnchainLibro.fasce === true
+    && typeof intervalloObbligatorioP2P === 'function' && intervalloObbligatorioP2P();
+}
+/* quel che c'e' nella riga, come lo scrivono i campi: null = riga chiusa,
+   nascosta, o lasciata vuota (allora l'ordine ha il premio unico) */
+function fasceCampiNuovoP2P(){
+  if (typeof p2pNuovoFasce === 'undefined' || !p2pNuovoFasce || !p2pNuovoFasce.aperta
+      || !fasceNuovoVisibiliP2P()) return null;
+  const soglia = String(p2pNuovoFasce.soglia || '').trim(), sopra = String(p2pNuovoFasce.sopra || '').trim();
+  return (soglia || sopra) ? {soglia: soglia, sopra: sopra} : null;
+}
+/* LA RIGA DEL FOGLIO: chiusa e' un bottone, aperta i due campi nella frase
+   approvata «Sopra [150] € il premio è [7] %», con la nota sotto. Sta
+   DENTRO la sezione del premio: il foglio a passi conta i pezzi di primo
+   livello (`foglioAPassiP2P`), e la riga e' parte del premio */
+function rigaFasceNuovoP2P(segno){
+  if (!fasceNuovoVisibiliP2P()) return '';
+  if (!p2pNuovoFasce.aperta)
+    return '<button type="button" class="p2p-fasce-apri" id="p2pNuovoFasceApri" ' +
+      'onclick="apriFasceNuovoP2P()">' + esc(P2P_FASCE_APRI) + '</button>';
+  /* il premio di sopra si scrive col segno: `type=number` SENZA
+     `inputmode`, che su iOS toglierebbe il meno (su un «Compra BTC» il
+     premio e' spesso negativo) */
+  return '<div class="p2p-fasce" id="p2pNuovoFasce">' +
+    '<label for="p2pNuovoFasceSoglia">Sopra</label>' +
+    '<input id="p2pNuovoFasceSoglia" type="text" inputmode="numeric" pattern="[0-9]*" ' +
+      'autocomplete="off" placeholder="150" value="' + esc(p2pNuovoFasce.soglia) + '" ' +
+      'onbeforeinput="soloCifreP2P(event)" oninput="ripuliCifreP2P(this); cambiaFasceNuovoP2P()">' +
+    '<label for="p2pNuovoFasceSopra">' + esc(segno || '€') + ' il premio è</label>' +
+    '<input id="p2pNuovoFasceSopra" type="number" step="1" min="-' + P2P_PREMIO_MAX + '" ' +
+      'max="' + P2P_PREMIO_MAX + '" autocomplete="off" placeholder="7" value="' + esc(p2pNuovoFasce.sopra) + '" ' +
+      'oninput="cambiaFasceNuovoP2P()">' +
+    '<span>%</span></div>' +
+    '<div class="hint">' + esc(P2P_FASCE_NOTA) + '</div>';
+}
+function apriFasceNuovoP2P(){
+  haptic();
+  p2pNuovoFasce.aperta = true;
+  renderNuovoOrdineP2P();
+  setTimeout(() => { const i = el('p2pNuovoFasceSoglia'); if (i) try { i.focus(); } catch(e){} }, 60);
+}
+/* SI LEGGE E BASTA, MAI UN RIDISEGNO mentre si scrive: rifare il foglio
+   toglierebbe il campo da sotto il dito (e la tastiera con lui) */
+function cambiaFasceNuovoP2P(){
+  const s = el('p2pNuovoFasceSoglia'), q = el('p2pNuovoFasceSopra');
+  if (s) p2pNuovoFasce.soglia = String(s.value || '');
+  if (q) p2pNuovoFasce.sopra = String(q.value || '');
+}
 /* PURO: dice se i campi bastano, e se non bastano DICE COSA MANCA —
    un bottone spento che non dice perche' e' un vicolo cieco muto, ed
    e' la lezione dell'annullo. Prende un oggetto e non il DOM, cosi' si
@@ -119356,6 +119569,9 @@ function valeNuovoOrdineP2P(v){
       return {ok: false, manca: 'Troppo pochi: il minimo è ' + fmt(v.minSats) + ' sats',
               campo: 'p2pNuovoSats'};
   }
+  /* IL PREMIO A FASCE (7 dic 2026): per ultimo, dopo i capi che giudica */
+  const fasceNo = typeof giudiceFasceP2P === 'function' ? giudiceFasceP2P(v) : null;
+  if (fasceNo) return fasceNo;
   return {ok: true, manca: '', campo: ''};
 }
 /* quel che c'e' nei campi adesso: un posto solo a leggerlo, cosi' il
@@ -119398,6 +119614,9 @@ function campiNuovoP2P(){
     ripMin: typeof capiRipubblicaNuovoP2P === 'function' ? capiRipubblicaNuovoP2P(p2pNuovoRipSi === true)[0] : '',
     ripMax: typeof capiRipubblicaNuovoP2P === 'function' ? capiRipubblicaNuovoP2P(p2pNuovoRipSi === true)[1] : '',
     premio: p2pNuovoPremio,
+    /* il premio a fasce on-chain (7 dic 2026): {soglia, sopra} come li
+       scrivono i campi, null = premio unico */
+    fasce: typeof fasceCampiNuovoP2P === 'function' ? fasceCampiNuovoP2P() : null,
     /* il premio del percorso Barattozon, come scritto (23 set 2026) */
     premioTab: p2pNuovoPremioTab,
     /* il cambio vivo, 0 = non lo so: serve ai sats del tabacchino */
@@ -120200,7 +120419,9 @@ function renderNuovoOrdineP2P(){
       fasciaPremioP2P(-P2P_PREMIO_MAX, p2pLato).tinta + '">−' + P2P_PREMIO_MAX +
       '%</span><span style="color:' + fasciaPremioP2P(P2P_PREMIO_MAX, p2pLato).tinta +
       '">+' + P2P_PREMIO_MAX + '%</span></span></div>' +
-      '<div class="hint" id="p2pNuovoPremioNota">' + premioNotaP2P(compro, p2pNuovoPremio) + '</div>'
+      '<div class="hint" id="p2pNuovoPremioNota">' + premioNotaP2P(compro, p2pNuovoPremio) + '</div>' +
+      /* il premio a fasce (7 dic 2026): la riga sotto la nota, on-chain */
+      (typeof rigaFasceNuovoP2P === 'function' ? rigaFasceNuovoP2P(val.segno) : '')
   });
 
   /* LA RIGA D'APERTURA NON C'E' PIU' (ritocco di Andrea): «Stai
@@ -120431,9 +120652,14 @@ function riepilogoNuovoP2P(compro, val, valCoin){
   if (!p2pNuovoFisso && !valCoin && p2pNuovoDue && interoP2P(p2pNuovoEuroMax).n > 0)
     importo += ' – ' + etichettaEuroFoglioP2P(p2pNuovoEuroMax, segno, 'max');
   const sats = interoP2P(p2pNuovoSats).n;
+  /* col premio a fasce (7 dic 2026) i due premi, come sulla card */
+  const fasceR = typeof fasceCampiNuovoP2P === 'function' ? fasceCampiNuovoP2P() : null;
+  const sogliaR = fasceR ? interoP2P(fasceR.soglia).n : 0;
   const prezzo = p2pNuovoFisso
     ? 'Prezzo fisso' + (sats > 0 ? ', ' + fmt(sats) + ' sats' : '')
-    : 'Mercato, ' + premioTestoP2P(p2pNuovoPremio);
+    : 'Mercato, ' + (sogliaR > 0
+      ? testoFasceP2P(p2pNuovoPremio, {soglia: sogliaR, sopra: Number(String(fasceR.sopra).replace('−', '-')) || 0}, segno)
+      : premioTestoP2P(p2pNuovoPremio));
   const filtro = typeof p2pNuovoFiltro === 'number' ? p2pNuovoFiltro : 0;
   const righe = [
     [compro ? 'Compri' : 'Vendi', 'Bitcoin'],
@@ -128696,7 +128922,10 @@ function cardVetrinaP2P(o, opz){
      l'hanno; una riga sola coi puntini (la card e' stretta), e per
      intero nell'etichetta che si legge ad alta voce */
   const zona = typeof zonaOrdineP2P === 'function' ? zonaOrdineP2P(o) : '';
-  const premio = affaroneP2P(o) || badgePremioP2P(o);
+  /* col premio a fasce on-chain (7 dic 2026) le due fasce, come nel libro */
+  const premio = o.fasce && typeof badgeFasceP2P === 'function'
+    ? badgeFasceP2P(o.lato, o.premium, o.fasce, inUsdt ? 'USDT' : inChf ? 'CHF' : '€')
+    : affaroneP2P(o) || badgePremioP2P(o);
   /* il tempo per pagare e la cauzione, come nel libro (19 nov 2026) */
   const regole = typeof bolliniVetrinaP2P === 'function' ? bolliniVetrinaP2P(o, z.rete === 'btc') : '';
   const lato = compro ? 'Compra BTC' : 'Vendi BTC';
@@ -128830,7 +129059,10 @@ function cardVetrinaOnchainP2P(o){
   if (o.staff === true) faccia.staff = true;
   const sats = Number(o.sats) > 0 ? Number(o.sats) : (o.mercato ? Number(o.stima) || 0 : 0);
   return cardVetrinaP2P(Object.assign({}, o, {id: 'oc-' + Number(o.id), premium: Number(o.premio) || 0,
-                                              euroMax: 0, sats}), {faccia, sats, rete: 'btc'});
+                                              euroMax: 0, sats,
+                                              /* il premio a fasce (7 dic 2026), per il badge */
+                                              fasce: typeof fasceOcP2P === 'function' ? fasceOcP2P(o) : null}),
+                       {faccia, sats, rete: 'btc'});
 }
 /* `spenta` (24 nov 2026, cantiere home-card-pulite): chi guarda l'ha
    spenta con l'interruttore accanto al titolo. La sezione resta, col solo
@@ -131653,6 +131885,9 @@ function offribileOcP2P(o){
   if (DEMO || VETRINA || !myTgId || !myP2POfferta || !o || !o.mercato) return false;
   if (typeof tabacchinoP2P === 'function' && tabacchinoP2P(o.metodi || [])) return false;
   if (typeof coinP2P === 'function' && coinP2P(o)) return false;
+  /* ...e niente offerte sul premio a fasce (7 dic 2026): il premio lo
+     decidono gia' le fasce (il server lo rifiuta comunque) */
+  if (typeof fasceOcP2P === 'function' && fasceOcP2P(o)) return false;
   return !offertaVivaMiaP2P(String(o.ordine || ''));
 }
 async function chiediOfferteP2P(){
