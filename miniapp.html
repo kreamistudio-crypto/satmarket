@@ -87508,11 +87508,20 @@ async function renderP2POnchain(){
        deposita trova lo scambio da depositare (dopo «Prendi», o dal
        tocco sull'avviso), come la garanzia di Lightning; se e' gia'
        aperto sullo stesso scambio si rifa' coi numeri nuovi */
+    /* (7 dic 2026, Andrea alla prova F: «Apri lo scambio» dall'avviso
+       «La rete ha visto il tuo deposito» riapriva il QR) a deposito VISTO
+       il foglio non si apre piu' da solo, e se e' aperto si chiude: la
+       pagina dice gia' «Non depositare di nuovo». Il Set dei fogli aperti
+       vive solo in memoria, e un'app riaperta dall'avviso lo trova vuoto */
     if (depositoDaFareOnchainP2P(o)) {
+      const vistoDep = depositoVistoOnchainP2P(o);
       if (el('p2pOcDepositoSheet').classList.contains('open') && p2pOcDeposito && p2pOcDeposito.id === o.id) {
-        p2pOcDeposito = o;
-        renderDepositoOnchainP2P();
-      } else if (!p2pOcDepositoVisti.has(o.id)) {
+        if (vistoDep) chiudiFoglioP2P('p2pOcDepositoSheet');
+        else {
+          p2pOcDeposito = o;
+          renderDepositoOnchainP2P();
+        }
+      } else if (!vistoDep && !p2pOcDepositoVisti.has(o.id)) {
         apriDepositoOnchainP2P(o.id, o);
       }
     }
