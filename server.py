@@ -39568,13 +39568,11 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
     if cat and cat != "Tutto":
         dove += " AND a.categoria=?"
         par.append(cat)
-    elif ARTICOLI_ADULTI_VELO and not q.strip():
-        # IL VELO 18+ (7 dic 2026): la vetrina di tutto, quella della
-        # home, non li mostra — si trovano cercandoli o aprendo la loro
-        # categoria, col velo. Qui la colonna SALVATA (`ricalcola_adulti`):
-        # in SQL il giudice non entra, e la rete e' il client, che leva
-        # dalla home anche quel che la colonna non sa ancora.
-        dove += " AND COALESCE(a.adulti,0)=0"
+    # IL VELO 18+ E LA HOME (7 dic 2026 sera, Andrea dopo la segnalazione
+    # di un venditore: «gli articoli per adulti devono star dentro alla
+    # home e il titolo non deve essere coperto»): la vetrina di tutto li
+    # mostra come gli altri, col titolo e la foto sfocata. Fuori restano
+    # i canali, la sitemap e la mensola (non si promuovono).
     if MERCATO_LAVORO and sezione in ("mercato", "lavoro"):
         # MERCATO E LAVORO (22 ott 2026, i due tasti in cima alla
         # vetrina, alla Subito.it): Lavoro tiene SOLO i servizi, Mercato

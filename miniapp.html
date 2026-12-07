@@ -24149,12 +24149,10 @@ function svelaCard18(){
     else c.classList.remove('velata18');
   });
 }
-/* la home non mostra gli articoli per adulti (si trovano cercandoli o
-   aprendo la loro categoria): il server li toglie gia' dalla vetrina di
-   tutto, questa e' la rete per quel che la sua colonna non sa ancora */
-/* i «solo maggiorenni» (alcol, tabacco, CBD, softair: 7 dic 2026,
-   cantiere vietati-minori) restano nella home, velati */
-function fuoriDallaHome18(arr){ return (arr || []).filter(l => !l.adulti || l.adultiPerche === 'maggiorenni'); }
+/* GLI ARTICOLI PER ADULTI STANNO NELLA HOME, COL TITOLO (7 dic 2026
+   sera, Andrea: «devono star dentro alla home e il titolo non deve
+   essere coperto. Al massimo la foto sfocata col banner 18+»): il velo
+   copre la foto e chiede i 18 anni prima della scheda, e basta. */
 
 function mapListing(a){
   let photos = [], thumbs = [], fotoNomi = [];
@@ -25198,9 +25196,6 @@ async function loadListings(anonimo){
   if (giro !== vetrinaGiro) return;
   if (!datiVivi) { datiVivi = true; listings = []; }   // via il seme demo
   vetrina = (j.annunci || []).map(mapListing);
-  /* il velo 18+: la vetrina di tutto senza ricerca e' la home */
-  if (activeCat === 'Tutto' && !(el('q') && el('q').value.trim()))
-    vetrina = fuoriDallaHome18(vetrina);
   inCatalogo(vetrina);
   vetrinaCursore = j.cursore || null;
   /* il cambio del SERVER, prima che la griglia si disegni (vedi
@@ -25268,7 +25263,7 @@ async function loadListings(anonimo){
   consigliatiServer = Array.isArray(j.consigliati) ? j.consigliati : [];
   /* ...e le promozioni a pagamento (23 nov 2026) */
   negoziPromossi = Array.isArray(j.negozi_promossi) ? j.negozi_promossi : [];
-  inEvidenzaServer = Array.isArray(j.in_evidenza) ? fuoriDallaHome18(j.in_evidenza.map(mapListing)) : [];
+  inEvidenzaServer = Array.isArray(j.in_evidenza) ? j.in_evidenza.map(mapListing) : [];
   /* ...E NEL CATALOGO (3 dic 2026, Andrea: «quando clicco sulla card del
      laboratorio su GrapheneOS sulla mensola mi dice annuncio non
      trovato»): openDetail cerca in `listings`, e un annuncio della
@@ -25350,10 +25345,7 @@ async function caricaAltri(){
     const r = await fetch(`${API_BASE}/listings?${p}`, opz);
     const j = leggiPagina(await r.json());
     if (giro !== vetrinaGiro) return;   // superati: si butta, mai si appende
-    let nuovi = (j.annunci || []).map(mapListing);
-    /* il velo 18+: la rete della home anche sulle pagine dopo */
-    if (activeCat === 'Tutto' && !(el('q') && el('q').value.trim()))
-      nuovi = fuoriDallaHome18(nuovi);
+    const nuovi = (j.annunci || []).map(mapListing);
     vetrinaCursore = j.cursore || null;
     vetrina = vetrina.concat(nuovi);
     inCatalogo(nuovi);
@@ -31129,7 +31121,7 @@ function cardMensolaHTML(l){
         : l.emoji}</div>
       <div class="mc-tx">
         <div class="mc-oc">${sopra}</div>
-        <div class="mc-fr">${v18 ? (l.adultiPerche === 'maggiorenni' ? 'Solo maggiorenni' : 'Articolo per adulti') : esc(l.fraseMensola || l.title)}</div>
+        <div class="mc-fr">${esc(l.fraseMensola || l.title)}</div>
       </div>
       </a>
     </div>`;
@@ -32837,7 +32829,7 @@ const cardHTML = l => {
       </div>
       <div class="info">
         ${sponsor ? `<div class="card-sponsor">${PROMO_ETICHETTA}</div>` : ''}
-        <div class="title">${v18 ? (l.adultiPerche === 'maggiorenni' ? 'Solo maggiorenni' : 'Articolo per adulti') : esc(famigliaCard(l) && l.famigliaTitolo ? l.famigliaTitolo : l.title)}</div>
+        <div class="title">${esc(famigliaCard(l) && l.famigliaTitolo ? l.famigliaTitolo : l.title)}</div>
         ${/* RISERVATA (3 dic 2026, Andrea): si vede nel filtro «In palio»
              ma si entra solo iscrivendosi col link di chi regala */
           l.inPalio && l.palioRiservata ? `<div class="card-palio-ris">🔒 Riservata agli iscritti di ${esc(l.seller)}</div>` : ''}
@@ -39504,9 +39496,7 @@ function facciaMini(x, qta){
   /* `data-sbircia` solo dove c'e' una foto da aprire (vedi LA SBIRCIATA):
      l'emoji resta un francobollo e basta. Il titolo che spunta col
      mouse, sul velato, e' quello della card velata */
-  const nomeMini = !x ? '' : v18
-    ? (x.adultiPerche === 'maggiorenni' ? 'Solo maggiorenni' : 'Articolo per adulti')
-    : x.title;
+  const nomeMini = x ? x.title : '';   // il titolo si vede sempre (7 dic sera)
   return `<div class="ctrl-mini"${x ? ` title="${esc(nomeMini)}"` : ''}${
     t ? ` data-sbircia="${Number(x.id)}"` : ''}>${
     t ? `<img src="${esc(t)}" alt="">` : `<span>${x ? x.emoji : '📦'}</span>`}${

@@ -245890,11 +245890,15 @@ def prove_velo_adulti():
     # --- 4) LE SENTINELLE --------------------------------------------
     mini = open("miniapp.html", encoding="utf-8").read()
     ch = pezzo_js(mini, "const cardHTML = l => {", "    </div>`; };")
-    prova("la card chiede il velo al suo giudice e copre foto e titolo",
-          (True, True, True),
+    # (7 dic 2026 sera, Andrea: «il titolo si deve vedere, se no non si
+    # capisce nemmeno che cos'e'») il velo copre la sola foto
+    prova("la card chiede il velo al suo giudice, copre la foto e lascia "
+          "il titolo vero", (True, True, True, False),
           ("const v18 = velato18(l);" in ch,
            "${v18?' velata18':''}" in ch,
-           "${v18 ? (l.adultiPerche === 'maggiorenni' ? 'Solo maggiorenni' : 'Articolo per adulti') : esc(" in ch))
+           '<div class="title">${esc(famigliaCard(l) && l.famigliaTitolo ? '
+           'l.famigliaTitolo : l.title)}</div>' in ch,
+           "'Articolo per adulti'" in ch))
     prova("...col bollo e «Tocca per vedere»", True,
           '<div class="velo18"><span class="bollo18">18+</span><small>Tocca per vedere</small></div>' in ch)
     od = pezzo_js(mini, "function openDetail(id){", "\n}\n")
@@ -245912,8 +245916,9 @@ def prove_velo_adulti():
            "/me/maggiorenne" in pezzo_js(mini, "function segnaMaggiorenne18(alServer){", "\n}\n")))
     prova("il «sì» detto altrove arriva da /api/me", True,
           "if (Number(me.maggiorenne_il) > 0) segnaMaggiorenne18(false);" in mini)
-    prova("la home ha la sua rete: vetrina di tutto, pagine dopo, In evidenza",
-          3, mini.count("fuoriDallaHome18(") - mini.count("function fuoriDallaHome18("))
+    prova("la home li mostra (7 dic sera): nessuna rete che li toglie dalla "
+          "vetrina, dalle pagine dopo o dalla busta", 0,
+          mini.count("fuoriDallaHome18("))
     prova("Vendi ha l'interruttore e lo manda (pubblica e modifica)",
           (True, 2), ('id="sellAdulti"' in mini,
                       mini.count("adulti: !!el('sellAdulti')?.checked")))
@@ -245924,8 +245929,8 @@ def prove_velo_adulti():
           '"a.adulti_venditore, a.adulti_moderatore, "' in srv)
     prova("arricchisci_righe_vetrina scrive il verdetto dal giudice unico", True,
           'r["adulti_perche"] = adulti_perche(r)' in pezzo("arricchisci_righe_vetrina"))
-    prova("la vetrina di tutto senza ricerca li toglie (colonna salvata)", True,
-          'dove += " AND COALESCE(a.adulti,0)=0"' in pezzo("lista_annunci"))
+    prova("...e il server non li toglie dalla vetrina di tutto", False,
+          "COALESCE(a.adulti,0)=0" in pezzo("lista_annunci"))
     prova("i canali non li annunciano", True,
           "and not annuncio_per_adulti(a):" in pezzo("_drena_promo"))
     prova("gli avvisi del bot dicono «🔞 Articolo per adulti» al posto del "
@@ -245954,9 +245959,6 @@ def prove_velo_adulti():
           "giudice dei canali", (True, False),
           ('r["adulti_perche"] = "maggiorenni"' in pezzo("arricchisci_righe_vetrina"),
            "solo_maggiorenni" in pezzo("adulti_perche")))
-    prova("...e il client li lascia nella home, col titolo «Solo maggiorenni»",
-          True, "l.adultiPerche === 'maggiorenni'" in pezzo_js(
-              mini, "function fuoriDallaHome18(arr){", "\n"))
     prova("la foto del riepilogo su X li salta", True,
           "if annuncio_per_adulti(r):\n            continue" in pezzo("_x_riepilogo_di_oggi"))
     prova("Vendi, modifica e modifica firmata riscrivono il verdetto salvato",
@@ -246025,11 +246027,11 @@ def prove_velo_adulti():
     # il client: la mensola, il riquadro «Altri articoli del negozio», il
     # francobollo del carrello, l'interruttore di Vendi prima di /api/me
     cm = pezzo_js(mini, "function cardMensolaHTML(l){", "\n}\n")
-    prova("la mensola vela foto e frase dei «solo maggiorenni»", (True, True, True),
+    prova("la mensola vela la foto dei «solo maggiorenni» e lascia la frase",
+          (True, True, True),
           ("const v18 = velato18(l);" in cm,
            "${v18 ? '<span class=\"bollo18\">18+</span>'" in cm,
-           "${v18 ? (l.adultiPerche === 'maggiorenni' ? 'Solo maggiorenni' : "
-           "'Articolo per adulti') : esc(l.fraseMensola || l.title)}" in cm))
+           '<div class="mc-fr">${esc(l.fraseMensola || l.title)}</div>' in cm))
     prova("...e dopo il «sì» si ridisegna come mensola, non come card della "
           "griglia", True, "c.outerHTML = cardMensolaHTML(m)" in pezzo_js(
               mini, "function svelaCard18(){", "\n}\n"))
@@ -246090,9 +246092,9 @@ def prove_velo_adulti():
           True, "function perAdulti18(l){ return !!(l && l.adulti) && "
           "l.adultiPerche !== 'maggiorenni'; }" in mini)
     fm = pezzo_js(mini, "function facciaMini(x, qta){", "\n}\n")
-    prova("il francobollo del velato non porta il titolo vero nel title",
-          (True, False), ("title=\"${esc(nomeMini)}\"" in fm,
-                          "title=\"${esc(x.title)}\"" in fm))
+    prova("il francobollo del velato copre la foto, il titolo resta (7 dic sera)",
+          (True, True), ("title=\"${esc(nomeMini)}\"" in fm,
+                         "const nomeMini = x ? x.title : '';" in fm))
 
 
 CATEGORIE = {
