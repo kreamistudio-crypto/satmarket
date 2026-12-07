@@ -362,6 +362,31 @@ def main():
     DETTO.clear()
     banco.chiama(S.collega_offerta_richiesta, rid, aid2, VENDITORI[1], False)
     prova("in revisione si lega senza avviso", 0, len(DETTO))
+    # (7 dic 2026, il velo 18+) un'offerta per adulti non porta il titolo
+    # vero nell'avviso: lo dicono le parole, e il moderatore che dice NO
+    # rimette il titolo
+    con = S.db()
+    con.execute("UPDATE annunci SET titolo='Dildo nuovo' WHERE id=?", (aid2,))
+    con.commit()
+    con.close()
+    DETTO.clear()
+    banco.chiama(S.collega_offerta_richiesta, rid, aid2, VENDITORI[1], True)
+    prova("offerta 18+: l'avviso dice «🔞 Articolo per adulti», mai il titolo",
+          (True, False), (bool(DETTO) and "🔞 Articolo per adulti" in DETTO[0][1],
+                          bool(DETTO) and "Dildo" in DETTO[0][1]))
+    con = S.db()
+    con.execute("UPDATE annunci SET adulti_moderatore=0 WHERE id=?", (aid2,))
+    con.commit()
+    con.close()
+    DETTO.clear()
+    banco.chiama(S.collega_offerta_richiesta, rid, aid2, VENDITORI[1], True)
+    prova("...e col «Togli il 18+» del moderatore torna il titolo", True,
+          bool(DETTO) and "<b>Dildo nuovo</b>" in DETTO[0][1])
+    con = S.db()
+    con.execute("UPDATE annunci SET titolo='<b>Buono</b>', adulti_moderatore=-1 "
+                "WHERE id=?", (aid2,))
+    con.commit()
+    con.close()
 
     # (4 dic 2026) con le richieste vere: l'anonimo le vede tutte, nessuna
     # «sua», col volto di chi cerca come chiunque altro, e niente «🔕»

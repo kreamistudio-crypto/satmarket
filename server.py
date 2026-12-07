@@ -74175,15 +74175,18 @@ async def collega_offerta_richiesta(richiesta_id, annuncio_id: int,
         con.execute("INSERT OR IGNORE INTO richieste_offerte(richiesta_id, "
                     "annuncio_id, tg_id, creato) VALUES(?,?,?,?)",
                     (rid, annuncio_id, venditore_id, int(time.time())))
-        a = con.execute("SELECT titolo FROM annunci WHERE id=?",
+        a = con.execute("SELECT titolo, descrizione, adulti_venditore, "
+                        "adulti_moderatore FROM annunci WHERE id=?",
                         (annuncio_id,)).fetchone()
         con.commit()
         con.close()
         if attivo and a:
+            # il velo 18+ (7 dic 2026): l'avviso non porta il titolo vero
+            titolo = ADULTI_TITOLO if annuncio_per_adulti(a) else a["titolo"]
             await notifica(
                 r["tg_id"],
                 f"📬 C'è un'offerta per la tua richiesta "
-                f"«{html.escape(r['testo'])}»: <b>{html.escape(a['titolo'])}</b>",
+                f"«{html.escape(r['testo'])}»: <b>{html.escape(titolo)}</b>",
                 bottone=("Apri l'annuncio", link_telegram("annuncio",
                                                           annuncio_id)))
     except Exception as e:
