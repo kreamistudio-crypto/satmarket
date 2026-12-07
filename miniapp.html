@@ -16869,7 +16869,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '936e8033bf';
+const LINGUA_VER = '8db45c5ee5';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -19248,7 +19248,7 @@ document.getElementById('cartello')?.remove();</script>
            lo dichiara da se'; le parole e i moderatori fanno il resto
            (il giudice e' il server). Nascosto a leva spenta e sugli
            annunci importati da Nostr, che lo dicono col loro tag. -->
-      <label class="cons-riga" id="sellAdultiRiga" style="margin:0 0 12px"><input type="checkbox" id="sellAdulti"> <span><span class="cons-ico" aria-hidden="true">🔞</span>Articolo per adulti<span class="cons-sub">Vietato ai minori: foto e dettagli si vedono solo dopo la conferma dei 18 anni.</span></span></label>
+      <label class="cons-riga" id="sellAdultiRiga" style="margin:0 0 12px;display:none"><input type="checkbox" id="sellAdulti"> <span><span class="cons-ico" aria-hidden="true">🔞</span>Articolo per adulti<span class="cons-sub">Vietato ai minori: foto e dettagli si vedono solo dopo la conferma dei 18 anni.</span></span></label>
       <!-- L'ETICHETTA DEGLI ALIMENTI (17 nov 2026): solo in «Alimenti e
            bevande», la disegna renderEtichettaForm -->
       <div class="field" id="sellEtichettaField" style="display:none">
@@ -23842,7 +23842,10 @@ function svelaCard18(){
     const id = Number(c.dataset.vid);
     const l = (myListings || []).find(x => x.id === id)
       || (listings || []).find(x => x.id === id);
-    if (l) c.outerHTML = cardHTML(l);
+    const mensola = c.classList.contains('mensola-card');
+    const m = mensola && (inEvidenzaServer || []).find(x => x.id === id);
+    if (m) { c.outerHTML = cardMensolaHTML(m); evidenzaFirma = ''; }
+    else if (l && !mensola) c.outerHTML = cardHTML(l);
     else c.classList.remove('velata18');
   });
 }
@@ -30791,15 +30794,21 @@ function cardMensolaHTML(l){
     + (l.consegna === 'ritiro' && l.comune
        /* «Trieste», non «Trieste (TS)»: la sigla non ci sta, e la dice la scheda */
        ? ' · ' + esc(l.comune.replace(/\s*\([^)]*\)\s*$/, '')) : '');
+  /* IL VELO 18+ (7 dic 2026, revisione della promozione): sulla mensola
+     restano i «solo maggiorenni» (alcol, tabacco…), e chi non ha detto
+     i 18 anni non vede ne' la foto ne' la frase: al posto della foto il
+     bollo, al posto della frase le parole della card velata */
+  const v18 = velato18(l);
   return `
-    <div class="card mensola-card" data-vid="${l.id}">
+    <div class="card mensola-card${v18 ? ' velata18' : ''}" data-vid="${l.id}">
       <a class="card-link"${linkAnnuncio(l)} onclick="apriCard(event,${l.id})">
-      <div class="mc-ph">${l.photos && l.photos[0]
+      <div class="mc-ph">${v18 ? '<span class="bollo18">18+</span>'
+        : l.photos && l.photos[0]
         ? `<img src="${esc((l.thumbs&&l.thumbs[0])||l.photos[0])}" data-full="${esc(l.photos[0])}" loading="lazy" decoding="async" onerror="this.onerror=null;if(this.dataset.full)this.src=this.dataset.full" alt="">`
         : l.emoji}</div>
       <div class="mc-tx">
         <div class="mc-oc">${sopra}</div>
-        <div class="mc-fr">${esc(l.fraseMensola || l.title)}</div>
+        <div class="mc-fr">${v18 ? (l.adultiPerche === 'maggiorenni' ? 'Solo maggiorenni' : 'Articolo per adulti') : esc(l.fraseMensola || l.title)}</div>
       </div>
       </a>
     </div>`;
@@ -37862,7 +37871,9 @@ async function sezioneAltriOggetti(l){
   const nome = l.seller && l.seller !== '—' ? l.seller : '';
   /* le miniature delle card (thumbs), la foto piena se manca: chi non
      ha foto (l'emoji di serie) resta fuori, il riquadro non mente */
-  const foto = altri.map(x => (x.thumbs && x.thumbs[0]) || (x.photos && x.photos[0]) || '')
+  /* (velo 18+, 7 dic 2026) le foto di un articolo velato non entrano */
+  const foto = altri.filter(x => !velato18(x))
+                    .map(x => (x.thumbs && x.thumbs[0]) || (x.photos && x.photos[0]) || '')
                     .filter(Boolean).slice(0, 4);
   corpo.insertAdjacentHTML('beforeend', `
     <section class="altri-sez">
@@ -39156,7 +39167,8 @@ function toggleValuta(oSb){
    disegna mentre il conto arriva — e tre copie divergono al primo
    ritocco. */
 function facciaMini(x, qta){
-  const t = x && ((x.thumbs && x.thumbs[0]) || (x.photos && x.photos[0]) || '');
+  /* (velo 18+, 7 dic 2026) la foto di un articolo velato non si mostra */
+  const t = x && !velato18(x) && ((x.thumbs && x.thumbs[0]) || (x.photos && x.photos[0]) || '');
   /* `data-sbircia` solo dove c'e' una foto da aprire (vedi LA SBIRCIATA):
      l'emoji resta un francobollo e basta */
   return `<div class="ctrl-mini"${x ? ` title="${esc(x.title)}"` : ''}${

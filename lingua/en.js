@@ -208,6 +208,13 @@
   "Spedizione gratis da {}": "Free shipping from {}",
   "Consegna": "Delivery",
   "Il carrello è pieno: al massimo {} oggetti diversi": "The cart is full: at most {} different items",
+  /* il velo 18+ (7 dic 2026): la card velata e il foglio dei 18 anni */
+  "Articolo per adulti": "Adult item",
+  "Solo maggiorenni": "Adults only",
+  "Tocca per vedere": "Tap to view",
+  "Vietato ai minori di 18 anni": "Not for under-18s",
+  "Questo articolo è per adulti. Per vedere foto e dettagli conferma di essere maggiorenne. Lo chiediamo una volta sola su questo dispositivo.": "This item is for adults. To see photos and details, confirm you are 18 or older. We ask only once on this device.",
+  "Ho almeno 18 anni": "I am 18 or older",
 
   /* ---- la scheda dell'annuncio ---- */
   "Annuncio non trovato": "Listing not found",

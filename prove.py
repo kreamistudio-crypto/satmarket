@@ -239396,8 +239396,8 @@ def prove_promozioni():
     con.row_factory = _sq.Row
     con.executescript("""
       CREATE TABLE annunci(id INTEGER PRIMARY KEY, stato TEXT,
-        evidenza_fino INT DEFAULT 0);
-      INSERT INTO annunci VALUES(1,'attivo',5000),(2,'attivo',3000),
+        evidenza_fino INT DEFAULT 0, adulti INT DEFAULT 0);
+      INSERT INTO annunci(id, stato, evidenza_fino) VALUES(1,'attivo',5000),(2,'attivo',3000),
         (3,'venduto',9000),(4,'attivo',500);
     """)
     amb = {"PROMO_EVIDENZA_POSTI": 2}
@@ -239758,8 +239758,8 @@ console.log(JSON.stringify([a.includes(' disabled'), a.includes('data-serve="ban
         (3,'promo_scoprire','30','pagato',{A-90*G}),
         (4,'promo_scoprire','30','rimborsato',{A-G});
       CREATE TABLE annunci(id INTEGER PRIMARY KEY, stato TEXT,
-        evidenza_fino INT DEFAULT 0);
-      INSERT INTO annunci VALUES(1,'attivo',{A+5*G}),(2,'attivo',{A+3*G}),
+        evidenza_fino INT DEFAULT 0, adulti INT DEFAULT 0);
+      INSERT INTO annunci(id, stato, evidenza_fino) VALUES(1,'attivo',{A+5*G}),(2,'attivo',{A+3*G}),
         (3,'venduto',{A+6*G}),(4,'attivo',{A+10*G}),(5,'attivo',{A+6*G}),
         (6,'attivo',{A+4*G});
       CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, promo_scoprire_fino INT);
@@ -241656,6 +241656,76 @@ def prove_velo_adulti():
                    r"    ARTICOLI_ADULTI_VELO = (.+)\n", srv)
     prova("la leva ARTICOLI_ADULTI_VELO nasce ACCESA (leve nuove accese di serie)",
           "True", m.group(1) if m else None)
+
+    # --- 5) LE CURE DELLA REVISIONE (7 dic 2026, promozione) ----------
+    # i falsi «solo maggiorenni»: l'eta' di un gioco per bimbi, i colori,
+    # l'alcol che pulisce; e la controprova che le parole vere restano
+    prova("solo maggiorenni: «18+ mesi», «color tabacco», «rosso vino» nel "
+          "titolo e l'alcol isopropilico non accendono il velo", [False] * 5,
+          [sm("Gioco a incastro 18+ mesi"), sm("Giacca color tabacco"),
+           sm("Borsa colore vino"), sm("Alcol isopropilico 99% 1 litro"),
+           sm("Alcool denaturato per pulizie")])
+    prova("...e le parole vere restano accese (vino, tabacco, alcol, la sigla)",
+          [True] * 4, [sm("Vino rosso Barbera 2019"), sm("Tabacco trinciato"),
+                       sm("Alcol puro 95 gradi"), sm("Gioco da tavolo 18+")])
+    # il canale: gli altri articoli del venditore senza quelli per adulti,
+    # su un database di cartone (la colonna e il giudice, tutti e due)
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.execute("CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id INTEGER, "
+                "titolo TEXT, descrizione TEXT DEFAULT '', stato TEXT DEFAULT 'attivo', "
+                "creato INTEGER, adulti INTEGER DEFAULT 0, adulti_venditore INTEGER "
+                "DEFAULT 0, adulti_moderatore INTEGER DEFAULT -1, evidenza_fino "
+                "INTEGER DEFAULT 0)")
+    con.executemany("INSERT INTO annunci(id, venditore_id, titolo, creato, adulti, "
+                    "adulti_venditore) VALUES(?,?,?,?,?,?)", [
+        (1, 7, "Lampada", 100, 0, 0), (2, 7, "Dildo in silicone", 200, 0, 0),
+        (3, 7, "Manette in pelle", 300, 1, 1), (4, 7, "Vino rosso", 400, 0, 0),
+        (5, 7, "Sedia", 500, 0, 0)])
+    amb5 = _monta_velo18({"sqlite3": sqlite3, "MAX_VETRINA_PROMO": 3,
+                          "PROMO_EVIDENZA_POSTI": 2})
+    for f in ("_altri_del_venditore", "_annuncio_promuovibile", "posti_evidenza"):
+        exec(pezzo(f), amb5)
+    altri = amb5["_altri_del_venditore"](con, {"id": 1, "venditore_id": 7})
+    prova("gli altri articoli del post nel canale: niente articoli per adulti "
+          "(ne' quello della colonna ne' quello che la colonna non sa ancora), "
+          "i «solo maggiorenni» si'", [5, 4], [x["id"] for x in altri])
+    prova("...e il post riceve solo id e titolo, come prima",
+          [["id", "titolo"]] * 2, [sorted(x) for x in altri])
+    prova("il post nuovo di «In cima» e la lampo saltano gli articoli per "
+          "adulti", (True, True),
+          ("or annuncio_per_adulti(a):" in pezzo("promo_in_cima_canale"),
+           "or annuncio_per_adulti(a):" in pezzo("promo_lampo")))
+    # le promozioni: un articolo per adulti non si compra un posto che
+    # non si vede; i «solo maggiorenni» si' (restano in home)
+    pr = amb5["_annuncio_promuovibile"]
+    prova("«🚀 Promuovi» rifiuta l'articolo per adulti (parole e venditore), "
+          "accetta gli altri", [False, False, True, True],
+          [bool(pr(con, i, 7)[0]) for i in (2, 3, 4, 5)])
+    prova("...col perche' scritto", amb["ADULTI_NON_SI_PROMUOVE"],
+          pr(con, 2, 7)[1])
+    con.execute("UPDATE annunci SET evidenza_fino=9999 WHERE id IN (3, 5)")
+    prova("i posti della mensola non contano un articolo per adulti", (1, 0),
+          amb5["posti_evidenza"](con, 1000))
+    con.close()
+    # il client: la mensola, il riquadro «Altri articoli del negozio», il
+    # francobollo del carrello, l'interruttore di Vendi prima di /api/me
+    cm = pezzo_js(mini, "function cardMensolaHTML(l){", "\n}\n")
+    prova("la mensola vela foto e frase dei «solo maggiorenni»", (True, True, True),
+          ("const v18 = velato18(l);" in cm,
+           "${v18 ? '<span class=\"bollo18\">18+</span>'" in cm,
+           "${v18 ? (l.adultiPerche === 'maggiorenni' ? 'Solo maggiorenni' : "
+           "'Articolo per adulti') : esc(l.fraseMensola || l.title)}" in cm))
+    prova("...e dopo il «sì» si ridisegna come mensola, non come card della "
+          "griglia", True, "c.outerHTML = cardMensolaHTML(m)" in pezzo_js(
+              mini, "function svelaCard18(){", "\n}\n"))
+    prova("«Altri articoli del negozio»: le foto dei velati restano fuori", True,
+          "const foto = altri.filter(x => !velato18(x))" in mini)
+    prova("il francobollo del carrello non mostra la foto di un velato", True,
+          "const t = x && !velato18(x) &&" in pezzo_js(
+              mini, "function facciaMini(x, qta){", "\n}\n"))
+    prova("l'interruttore di Vendi nasce nascosto (lo accende /api/me)", True,
+          'id="sellAdultiRiga" style="margin:0 0 12px;display:none"' in mini)
 
 
 CATEGORIE = {

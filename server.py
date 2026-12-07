@@ -34629,6 +34629,8 @@ ADULTI_MOTIVO_NOSTR = "Articolo per adulti (18+)"
 # ...e il titolo al posto di quello vero dove il velo non c'e': gli
 # avvisi del bot, l'anteprima del link (testo approvato da Andrea)
 ADULTI_TITOLO = "🔞 Articolo per adulti"
+ADULTI_NON_SI_PROMUOVE = ("Gli articoli per adulti non si promuovono: "
+                          "non vanno in home né nei canali.")
 
 
 def parola_per_adulti(titolo: str, descrizione: str = "") -> str:
@@ -34681,7 +34683,23 @@ MAGGIORENNI_TITOLO = MAGGIORENNI_FORTI + (
     "cannabis", "canapa light", "infiorescenze",
     # repliche e difesa personale
     "soft air", "pistola ad aria compressa", "spray al peperoncino")
-MAGGIORENNI_SIGLA = re.compile(r"(?<!\d)18\s*\+|\bv\.?\s*m\.?\s*18\b", re.I)
+# «18+ mesi» e' l'eta' di un gioco per bimbi, non un divieto (7 dic 2026,
+# revisione della promozione): la sigla non conta se la seguono i mesi
+MAGGIORENNI_SIGLA = re.compile(
+    r"(?<!\d)18\s*\+(?!\s*(?:mesi|mese|m\b))|\bv\.?\s*m\.?\s*18\b", re.I)
+# LE PAROLE CHE FERMANO (7 dic 2026, revisione della promozione), come
+# `ADULTI_FERMANO`: «color tabacco» e «rosso vino» sono colori, «alcol
+# isopropilico» si pulisce lo schermo, non si beve
+_FERMA_COLORE = ("color", "colore", "colori", "tinta", "tonalita")
+_FERMA_ALCOL_TECNICO = ("isopropilico", "isopropanolo", "denaturato",
+                        "igienizzante", "disinfettante", "etilico denaturato")
+MAGGIORENNI_FERMANO = {
+    "tabacco": _FERMA_COLORE, "vino": _FERMA_COLORE, "vini": _FERMA_COLORE,
+    "champagne": _FERMA_COLORE, "cognac": _FERMA_COLORE,
+    "whisky": _FERMA_COLORE, "bourbon": _FERMA_COLORE,
+    "prosecco": _FERMA_COLORE,
+    "alcol": _FERMA_ALCOL_TECNICO, "alcool": _FERMA_ALCOL_TECNICO,
+}
 
 
 def solo_maggiorenni(r) -> bool:
@@ -34696,11 +34714,13 @@ def solo_maggiorenni(r) -> bool:
     titolo, descr = r.get("titolo") or "", r.get("descrizione") or ""
     if MAGGIORENNI_SIGLA.search(f"{titolo} {descr}"):
         return True
-    t = f" {normalizza(titolo)} "
-    if any(f" {p} " in t for p in MAGGIORENNI_TITOLO):
+    def _presa(testo, parole):
+        return any(f" {p} " in testo and not any(
+            f" {f} " in testo for f in MAGGIORENNI_FERMANO.get(p, ()))
+            for p in parole)
+    if _presa(f" {normalizza(titolo)} ", MAGGIORENNI_TITOLO):
         return True
-    d = f" {normalizza(descr)} "
-    return any(f" {p} " in d for p in MAGGIORENNI_FORTI)
+    return _presa(f" {normalizza(descr)} ", MAGGIORENNI_FORTI)
 
 
 def adulti_perche(r) -> str:
@@ -71273,10 +71293,13 @@ def posti_evidenza(con, adesso: int, escluso: int = 0) -> tuple:
     posto c'e' gia' adesso. `escluso` e' l'annuncio che allunga: il suo
     posto ce l'ha, e contarlo lo farebbe aspettare se stesso.
     Contano solo gli annunci ATTIVI: un venduto o un rimosso libera il
-    posto subito, anche se la sua data correrebbe ancora."""
+    posto subito, anche se la sua data correrebbe ancora. E nemmeno un
+    articolo per adulti (velo 18+, 7 dic 2026): la mensola non lo mostra,
+    e un posto che non si vede non si conta."""
     righe = [r["evidenza_fino"] for r in con.execute(
         "SELECT evidenza_fino FROM annunci WHERE stato='attivo' "
-        "AND evidenza_fino>? AND id<>? ORDER BY evidenza_fino",
+        "AND evidenza_fino>? AND id<>? AND COALESCE(adulti,0)=0 "
+        "ORDER BY evidenza_fino",
         (adesso, int(escluso)))]
     posti = max(0, int(PROMO_EVIDENZA_POSTI or 0))
     if len(righe) < posti:
@@ -71787,13 +71810,20 @@ async def frase_promo(req: Request,
 
 
 def _annuncio_promuovibile(con, aid: int, tg_id: int):
-    """L'annuncio, se e' di chi chiede ed e' attivo; sennò il motivo."""
-    a = con.execute("SELECT id, venditore_id, stato, creato, evidenza_fino "
+    """L'annuncio, se e' di chi chiede ed e' attivo; sennò il motivo.
+    IL VELO 18+ (7 dic 2026): un articolo per adulti non si promuove —
+    «In cima» e «In evidenza» lo porterebbero nel canale e nella home,
+    da dove il velo lo tiene fuori: si pagherebbe un posto che non si
+    vede. I «solo maggiorenni» (alcol, tabacco…) si', restano in home."""
+    a = con.execute("SELECT id, venditore_id, stato, creato, evidenza_fino, "
+                    "titolo, descrizione, adulti_venditore, adulti_moderatore "
                     "FROM annunci WHERE id=?", (int(aid),)).fetchone()
     if not a or a["venditore_id"] != tg_id:
         return None, "Annuncio non trovato"
     if a["stato"] != "attivo":
         return None, "Si promuove solo un annuncio in vendita"
+    if annuncio_per_adulti(a):
+        return None, ADULTI_NON_SI_PROMUOVE
     return a, ""
 
 
@@ -72174,8 +72204,12 @@ async def promo_in_cima_canale(annuncio_id: int):
             "u.spedizioniere AS venditore_spedizioniere "
             "FROM annunci a JOIN utenti u ON u.tg_id=a.venditore_id "
             "WHERE a.id=?", (annuncio_id,)).fetchone()
+        # (7 dic 2026) gli articoli per adulti non vanno nel canale: lo
+        # legge chiunque, e il velo la' non c'e' (la promozione stessa
+        # e' chiusa da `_annuncio_promuovibile`: questa e' la cintura)
         if not a or a["stato"] != "attivo" or origine_annuncio(a) \
-                or in_ferie(a["ferie_fino"], int(time.time())):
+                or in_ferie(a["ferie_fino"], int(time.time())) \
+                or annuncio_per_adulti(a):
             con.close()
             return
         a = dict(a)
@@ -103313,11 +103347,20 @@ def _altri_del_venditore(con, a: dict, quanti: int = MAX_VETRINA_PROMO):
     mandare su uno scaffale vuoto chi era venuto a comprare.
     NE LEGGE UNO IN PIU' di `quanti`, ed e' voluto: il post elenca i
     primi `quanti` e, se ce n'e' un altro, chiude con «Vedi tutto il
-    negozio ›» — senza leggerlo non saprebbe se il negozio ne ha ancora."""
-    return [dict(r) for r in con.execute(
-        "SELECT id, titolo FROM annunci WHERE venditore_id=? "
-        "AND stato='attivo' AND id<>? ORDER BY creato DESC, id DESC "
-        "LIMIT ?", (a["venditore_id"], a["id"], quanti + 1)).fetchall()]
+    negozio ›» — senza leggerlo non saprebbe se il negozio ne ha ancora.
+    IL VELO 18+ (7 dic 2026): gli articoli per adulti non entrano, perche'
+    questa lista finisce nei post del canale (nuovo, In cima, ✅ Venduto).
+    La colonna `adulti` taglia in SQL, il giudice ripassa le righe per
+    quel che la colonna non sa ancora (il giro ogni 10 minuti): per
+    questo se ne leggono qualcuna in piu' e si taglia dopo."""
+    righe = con.execute(
+        "SELECT id, titolo, descrizione, adulti_venditore, adulti_moderatore "
+        "FROM annunci WHERE venditore_id=? "
+        "AND stato='attivo' AND id<>? AND COALESCE(adulti,0)=0 "
+        "ORDER BY creato DESC, id DESC "
+        "LIMIT ?", (a["venditore_id"], a["id"], quanti + 6)).fetchall()
+    return [{"id": r["id"], "titolo": r["titolo"]} for r in righe
+            if not annuncio_per_adulti(r)][:quanti + 1]
 
 
 def _lunghezza_visibile(testo: str) -> int:
@@ -104114,7 +104157,8 @@ async def promo_lampo(annuncio_id: int, percento: int, scadenza: int):
         adesso = time.time()
         if not a or a["stato"] != "attivo" or origine_annuncio(a) \
                 or in_ferie(a["ferie_fino"], int(adesso)) \
-                or a["lampo_scadenza"] <= adesso:
+                or a["lampo_scadenza"] <= adesso \
+                or annuncio_per_adulti(a):   # il velo 18+ (7 dic 2026)
             return
         _post_promo_recenti[:] = [t for t in _post_promo_recenti
                                   if adesso - t < 3600]
