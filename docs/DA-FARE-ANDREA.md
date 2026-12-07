@@ -1490,6 +1490,12 @@ promozione: una riga che il codice di oggi non conosce non fa niente, e
 il riavvio del deploy la legge da solo. Il perché intero: CANTIERI,
 «L'abbonamento al canale si paga anche con Satispay».
 
+✅ **Punti 1 e 2 FATTI il 7 dic 2026 alle 12:01** (Andrea): la riga è la
+258 del config, copia di riserva `config.py.prima-satispay`, controllata
+col grep. Niente riavvio: la legge la promozione. Resta il punto 3, dopo
+la promozione (e prima del 10 dicembre, quando chi paga direttamente
+esce dal canale e rientra da Barattolo).
+
 **1) Sola lettura, sul VPS (root).** Che la riga non ci sia già:
 ```
 grep -n "^SATISPAY_ABBONAMENTO" /srv/barattolo/config.py
