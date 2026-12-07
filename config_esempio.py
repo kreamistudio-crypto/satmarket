@@ -1933,6 +1933,13 @@ P2P_ONCHAIN_BARATTOZON = True
 # su quella. Mai a prezzo fisso, nelle monete o con Barattozon. Acceso di
 # serie; False torna alla cifra unica (il minimo si ignora).
 P2P_ONCHAIN_INTERVALLO = True
+# IL PREMIO A FASCE (7 dic 2026, cantiere premio-fasce): un ordine on-chain
+# a prezzo di mercato con l'intervallo puo' avere una soglia dentro i suoi
+# capi, e sopra quella cifra un secondo premio che conviene di piu' a chi
+# prende (es. da 10 a 999 €, +10% fino a 150 €, +7% sopra). Acceso di
+# serie; False: il server ignora la soglia e il foglio non mostra la riga
+# (gli ordini gia' a fasce tengono le loro).
+P2P_PREMIO_FASCE = True
 # GLI ORDINI P2P IN FRANCHI SVIZZERI (14 nov 2026, cantiere p2p-chf,
 # Andrea: «abbiamo stretto una collaborazione con Lugano»). Accanto agli
 # ordini in euro e in USDT, ordini Mostro in CHF: la garanzia resta la

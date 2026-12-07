@@ -62653,6 +62653,7 @@ LEVE_NEL_LIBRO = {
     "P2P_ONCHAIN_USDT_ATTIVO": "USDT",
     "P2P_ONCHAIN_BARATTOZON": "Barattozon",
     "P2P_ONCHAIN_INTERVALLO": "L'intervallo anche on-chain",
+    "P2P_PREMIO_FASCE": "Il premio a fasce (dal 7 dicembre 2026",
     "P2P_ONCHAIN_CAUZIONE": "«Cauzione nel contanti on-chain (in Lightning)»",
     "P2P_ONCHAIN_CAUZIONE_SOLO_ADMIN": "«Cauzione on-chain solo ai moderatori»",
     "P2P_ONCHAIN_CAUZIONE_A_SCELTA": "«Cauzione di chi prende»",
@@ -127509,7 +127510,9 @@ def prove_avvisi_nuovi_ordini():
           "CREATE TABLE IF NOT EXISTS p2p_avvisi_nuovi(" in src
           and "        mandato INTEGER DEFAULT 0,\n" in src
           # (18 nov 2026, vetrina-pulita) il lato in coda, prima della chiave
-          and "        lato TEXT DEFAULT '',\n        PRIMARY KEY(tg_id, ordine)\n    );\n"
+          and "        lato TEXT DEFAULT '',\n        -- il premio a fasce di un ordine on-chain" in src
+          # (7 dic 2026, premio-fasce) ...e dopo il lato il testo delle fasce
+          and "        fasce TEXT DEFAULT '',\n        PRIMARY KEY(tg_id, ordine)\n    );\n"
           "    CREATE INDEX IF NOT EXISTS idx_p2p_avvisi_nuovi_coda" in src)
     rotta = pezzo("scegli_avvisi_nuovi_p2p")
     prova("la rotta esiste, dietro il cancello del P2P e la leva globale", True,
@@ -176273,13 +176276,17 @@ def prove_p2p_onchain_valute():
            'para_giu,\n             fascia[0] if fascia else 0, minuti_pagare, cauzione_chiesta,\n'
            '             adesso if recapito else 0,\n'
            # (27 nov 2026, intervallo-onchain) ...e in fondo i due capi dell'intervallo
-           '             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0))' in pub
+           '             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n'
+           # (7 dic 2026, premio-fasce) ...e in fondo le due colonne del premio a fasce
+           '             fasce[0] if fasce else 0, fasce[1] if fasce else 0))' in pub
            and '("fiat", "TEXT DEFAULT \'\'")' in pezzo("_p2p_onchain_prepara"),
            # (7 dic 2026) nella funzione sola dei cancelli, che la presa chiama
            'if coin_o and not p2p_coin_ammesso(tg_id):' in pezzo("p2p_onchain_cancelli_presa")
            and 'if p2p_onchain_chf(o) and not p2p_chf_ammesso(tg_id):' in pezzo("p2p_onchain_cancelli_presa")
            and 'perche = p2p_onchain_cancelli_presa(o, user["id"])' in pre,
-           "prezzo = p2p_onchain_sats_mercato(cent, o[\"premio\"], cambio_presa)" in pre,
+           # (7 dic 2026, premio-fasce) col premio della fascia della cifra
+           "prezzo = p2p_onchain_sats_mercato(cent, p2p_onchain_premio_per(o, cent),\n"
+           "                                              cambio_presa)" in pre,
            "if (p2p_onchain_chf(o) and not chf_si) or (p2p_onchain_coin(o) and not coin_si):"
            in pezzo("_p2p_onchain_libro"),
            "if (chf and not p2p_chf_ammesso(tg)) or (coin and not p2p_coin_ammesso(tg)):"
@@ -208084,7 +208091,9 @@ def prove_barattozon_onchain():
            'json.dumps(tab) if tab else "", zona, para_su, para_giu,\n             fascia[0] if fascia else 0, minuti_pagare, cauzione_chiesta,\n'
            '             adesso if recapito else 0,\n'
            # (27 nov 2026, intervallo-onchain) ...e in fondo i due capi dell'intervallo
-           '             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0))' in pub,
+           '             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n'
+           # (7 dic 2026, premio-fasce) ...e in fondo le due colonne del premio a fasce
+           '             fasce[0] if fasce else 0, fasce[1] if fasce else 0))' in pub,
            '("paycode", "TEXT DEFAULT \'\'")' in src])
     prova("il recapito di un Barattozon non si scrive, e un Barattozon in pausa si prende lo stesso",
           [True, True, True],
@@ -208372,8 +208381,10 @@ def prove_intervallo_onchain():
           ["if not perche and not tab and not fascia:\n        intervallo = p2p_onchain_giudica_intervallo(\n"
            "            metodi, d.get(\"euro_min_cent\"), euro_cent, tipo == \"mercato\", bool(coin))" in pub,
            "perche = p2p_onchain_giudica_nuovo(\n                lato, d.get(\"sats\"), intervallo[0]," in pub,
-           "\" fascia_min_cent, fascia_max_cent)\"" in pub,
-           "intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0))" in pub])
+           # (7 dic 2026, premio-fasce) dopo i due capi le due colonne delle fasce
+           "\" fascia_min_cent, fascia_max_cent, premio_soglia_cent, premio_sopra)\"" in pub,
+           "intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n"
+           "             fasce[0] if fasce else 0, fasce[1] if fasce else 0))" in pub])
     pr = src[src.index('@app.post("/api/p2p/onchain/{oid}/prendi")'):src.index("P2P_ONCHAIN_AMMANCO_MAX_SATS = 1000")]
     prova("la presa: la cifra giudicata, i sats su quella, mai oltre la cauzione, e `euro_cent` "
           "riscritto nella stessa scrittura della presa",
@@ -208395,6 +208406,9 @@ def prove_intervallo_onchain():
             "p2p_onchain_cent_mercato": lambda o: int(o["euro_cent"]),
             "_p2p_onchain_mercato": lambda o: True}
     exec(pezzo("p2p_onchain_sats_mercato"), amb2)
+    # (7 dic 2026, premio-fasce) la cauzione col premio della fascia
+    for f in ("_p2p_onchain_campo", "p2p_onchain_fasce", "p2p_onchain_premio_per"):
+        exec(pezzo(f), amb2)
     exec(pezzo("_p2p_onchain_cauzione_base_sats"), amb2)
     B = amb2["_p2p_onchain_cauzione_base_sats"]
     prova("i sats della cauzione: sulla cifra scelta (20 € a 50.000 €/BTC = 40.000 sats), "
@@ -208410,9 +208424,11 @@ def prove_intervallo_onchain():
           "coi due capi, la leva nella busta, e gli avvisi del bot «da … a …»",
           [True, True, True, True, True],
           ["capi = p2p_onchain_intervallo_libro(o)\n    if capi:\n        d[\"euro_min\"] = capi[0] / 100" in pezzo("_p2p_onchain_foglio"),
-           "capi[0] if capi else int(_p2p_onchain_campo(o, \"tab_min_cent\", 0) or 0)," in pezzo("_p2p_onchain_foglio"),
+           # (7 dic 2026, premio-fasce) il primo capo in una variabile, per la fascia
+           "cent_min = capi[0] if capi else int(_p2p_onchain_campo(o, \"tab_min_cent\", 0) or 0)" in pezzo("_p2p_onchain_foglio"),
            "[_p2p_onchain_euro_testo(p2p_onchain_intervallo_libro(o)[0])]" in src,
-           '"intervallo": P2P_ONCHAIN_INTERVALLO is True}' in pezzo("_p2p_onchain_libro"),
+           # (7 dic 2026, premio-fasce) dopo l'intervallo viene la leva delle fasce
+           '"intervallo": P2P_ONCHAIN_INTERVALLO is True,' in pezzo("_p2p_onchain_libro"),
            "euro_txt = _euro_libro([capi[0] / 100, capi[1] / 100] if capi else [euro])" in pezzo("_accoda_onchain_nuovo_p2p")])
     # --- la rinascita, sul database ---
     amb3 = {"json": json, "sqlite3": sqlite3, "time": time, "secrets": __import__("secrets"),
@@ -208423,7 +208439,9 @@ def prove_intervallo_onchain():
         j = src.index(f"\n{nome} = ") + 1
         exec(src[j:src.index("\n", j)].split("  #")[0], amb3)
     for f in ("_p2p_onchain_campo", "_p2p_onchain_mercato", "p2p_onchain_scade_libro",
-              "p2p_onchain_intervallo", "_p2p_onchain_rinasci"):
+              "p2p_onchain_intervallo", "_p2p_onchain_rinasci",
+              # (7 dic 2026, premio-fasce) la rinascita rimette le fasce
+              "p2p_onchain_fasce"):
         exec(pezzo(f), amb3)
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
@@ -208722,7 +208740,9 @@ def prove_resto_intervallo():
         exec(src[j:src.index("\n", j)].split("  #")[0], amb3)
     for f in ("_p2p_onchain_campo", "_p2p_onchain_mercato", "p2p_onchain_scade_libro",
               "p2p_onchain_intervallo", "p2p_resto_intervallo_capi", "p2p_onchain_capi_resto",
-              "_p2p_onchain_rinasci"):
+              "_p2p_onchain_rinasci",
+              # (7 dic 2026, premio-fasce) la rinascita rimette le fasce
+              "p2p_onchain_fasce"):
         exec(pezzo(f), amb3)
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
@@ -209012,9 +209032,11 @@ def prove_fai_offerta():
            # (7 dic 2026, revisione della promozione) ...e i cancelli della
            # valuta della presa, finti anche loro
            "p2p_onchain_cancelli_presa": lambda o, t: CANCELLI_OC.get(t, ""),
+           # (7 dic 2026, premio-fasce) le fasce, finte: quelle scritte dal banco
+           "p2p_onchain_fasce": lambda o: FASCE_OC.get(o["ordine"], ()),
            "P2P_PRESE_APERTE_MAX": 3, "P2P_MANCATI_TOLLERATI": 1}
     SPENTI, FILTRI, COMPLETATI, PRESE, PORTA_OC = set(), {}, {}, {}, {}
-    CANCELLI_OC = {}
+    CANCELLI_OC, FASCE_OC = {}, {}
     exec(pezzo("_giudice_presa_p2p"), amb)
     j = src.index("\nP2P_ONCHAIN_NO_FILTRO = {") + 1
     exec(src[j:src.index("}\n", j) + 2], amb)
@@ -209335,6 +209357,15 @@ def prove_fai_offerta():
     prova("on-chain: a mercato si', a prezzo fisso no",
           [True, "Le offerte si fanno solo sugli ordini a prezzo di mercato"],
           [bool(oc), O(con, "bar-onchain-oc2", ALTRO, ORA + 7000)[1]])
+    # (7 dic 2026, premio-fasce) un ordine a due premi: il premio lo decidono
+    # gia' le fasce, un'offerta ne cambierebbe uno solo
+    con.execute("INSERT INTO p2p_onchain_ordini VALUES(9, 'bar-onchain-oc3', 'pending', ?, ?, 10, "
+                "1, '[\"SEPA\"]', 'sell', 99900, 0)", (ORA + 86400, V))
+    con.commit()
+    FASCE_OC["bar-onchain-oc3"] = (15000, 7)
+    prova("...e sugli ordini a due premi (premio a fasce) no",
+          "Sugli ordini con due premi non si fanno offerte",
+          O(con, "bar-onchain-oc3", ALTRO, ORA + 7000)[1])
     r5 = N(con, oc, ALTRO, 3, ORA + 7000)
     e = G(con, r5["id"], V, "accetta", adesso=ORA + 7010)
     premio_oc = con.execute("SELECT premio FROM p2p_onchain_ordini WHERE id=7").fetchone()[0]
@@ -209889,6 +209920,444 @@ def _offerte_quiete(src, mini):
            '@app.post("/api/me/avvisi-offerte-p2p")' in src
            and 'con.execute("UPDATE utenti SET avvisi_offerte_p2p=? WHERE tg_id=?",' in src,
            '"avvisi_offerte_p2p INTEGER DEFAULT 1",' in src])
+
+
+def prove_premio_fasce():
+    """IL PREMIO A FASCE (7 dic 2026, cantiere premio-fasce; l'idea di un
+    utente girata da Andrea: «fee dinamiche in base all'importo», un ordine
+    da 10 a 999 € al 10% sotto i 150 € e al 7% sopra; Andrea: «lo
+    facciamo», piano e testi approvati il 7 dic alle 18:47). Tappa 1,
+    l'on-chain. Il server: la leva, il giudice (la soglia DENTRO i capi,
+    il verso che conviene a chi prende), le fasce di un ordine, il premio
+    della cifra, il testo dell'avviso; la pubblicazione, la presa, la
+    cauzione, il foglio, la rinascita sul database, il salvadanaio, gli
+    avvisi 🔔, niente offerte. Il telefono, in node: il giudice della riga,
+    la riga del foglio (dentro il premio), la card, il conto, «Quanto», la
+    retta della stima, $₿aratto. Con le controprove."""
+    print("\n[Il premio a fasce]")
+    import sqlite3, html as _html
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    # --- la leva ---
+    prova("la leva: accesa di serie, una riga storta la spegne; nel pannello, nella busta del "
+          "libro on-chain e nel config d'esempio",
+          [True, True, True, True, True],
+          ["except ImportError:\n    P2P_PREMIO_FASCE = True\n" in src,
+           "if not isinstance(P2P_PREMIO_FASCE, bool):" in src
+           and "    P2P_PREMIO_FASCE = False\nP2P_FASCE_FUORI = " in src,
+           '"P2P_PREMIO_FASCE", P2P_PREMIO_FASCE,' in src,
+           '"fasce": P2P_PREMIO_FASCE is True}' in pezzo("_p2p_onchain_libro"),
+           "\nP2P_PREMIO_FASCE = True\n" in open("config_esempio.py", encoding="utf-8").read()])
+    # --- il server, i pezzi puri ---
+    amb = {"P2P_PREMIO_FASCE": True}
+    for riga_cost in ("P2P_ONCHAIN_PREMIO_MAX = ", "P2P_FASCE_FUORI = ", "P2P_FASCE_VERSO = "):
+        j = src.index("\n" + riga_cost) + 1
+        exec(src[j:src.index("\n", j)].split("  #")[0], amb)
+    for f in ("_p2p_onchain_campo", "p2p_onchain_giudica_fasce", "p2p_onchain_fasce",
+              "p2p_onchain_premio_per", "_fmt_sats", "_fmt_eur", "p2p_onchain_testo_fasce",
+              "salvadanaio_oc_premio_per", "p2p_onchain_sats_mercato"):
+        exec(pezzo(f), amb)
+    G = amb["p2p_onchain_giudica_fasce"]
+    FUORI, VERSO = amb["P2P_FASCE_FUORI"], amb["P2P_FASCE_VERSO"]
+    CAPI = (1000, 99900)                   # da 10 a 999 €, in centesimi
+    prova("i due testi approvati da Andrea (7 dic 2026)",
+          ["La cifra deve stare fra il minimo e il massimo dell'ordine",
+           "Sopra quella cifra il premio deve convenire di più a chi prende"], [FUORI, VERSO])
+    prova("IL GIUDICE: senza soglia il premio unico; l'esempio dell'utente (da 10 a 999 €, 10% e "
+          "7% sopra 150 €) passa; su un «Compra BTC» il secondo premio e' piu' alto, anche "
+          "sotto zero",
+          [("", None), ("", None), ("", None), ("", (15000, 7)), ("", (15000, 4)), ("", (5000, -1))],
+          [G("sell", CAPI, 10, None, None), G("sell", CAPI, 10, 0, 7), G("sell", CAPI, 10, "", ""),
+           G("sell", CAPI, 10, 15000, 7), G("buy", CAPI, 2, "15000", "4"),
+           G("buy", CAPI, -3, 5000, -1)])
+    prova("...la soglia DENTRO i capi e strettamente (a un capo una fascia sarebbe vuota), un "
+          "numero, e solo su un ordine con l'intervallo",
+          [FUORI] * 7,
+          [G("sell", CAPI, 10, 1000, 7)[0], G("sell", CAPI, 10, 99900, 7)[0],
+           G("sell", CAPI, 10, 999, 7)[0], G("sell", CAPI, 10, 100000, 7)[0],
+           G("sell", CAPI, 10, "150 €", 7)[0], G("sell", CAPI, 10, True, 7)[0],
+           G("sell", None, 10, 15000, 7)[0]])
+    prova("...sopra la soglia il premio conviene DI PIU' a chi prende: su «Vendi BTC» ne' uguale "
+          "ne' piu' alto, su «Compra BTC» ne' uguale ne' piu' basso",
+          [VERSO] * 4,
+          [G("sell", CAPI, 10, 15000, 10)[0], G("sell", CAPI, 10, 15000, 12)[0],
+           G("buy", CAPI, 2, 15000, 2)[0], G("buy", CAPI, 2, 15000, 1)[0]])
+    prova("...il premio di sopra e' un intero fra −20 e +20, con le frasi di sempre",
+          ["Il premio va da −20% a +20%", "Il premio va da −20% a +20%",
+           "Il premio dev'essere un numero", "Il premio dev'essere un numero"],
+          [G("sell", CAPI, 10, 15000, -21)[0], G("buy", CAPI, 2, 15000, 21)[0],
+           G("sell", CAPI, 10, 15000, "sette")[0], G("sell", CAPI, 10, 15000, None)[0]])
+    amb["P2P_PREMIO_FASCE"] = False
+    spenta = [G("sell", CAPI, 10, 15000, 7), G("sell", CAPI, 10, 1000, 99)]
+    amb["P2P_PREMIO_FASCE"] = True
+    prova("...a leva spenta la soglia si ignora, anche storta: l'ordine nasce col premio unico",
+          [("", None), ("", None)], spenta)
+    vero_g = pezzo("p2p_onchain_giudica_fasce")
+    rotto = vero_g.replace('if not ((lato == "sell" and q < p) or (lato == "buy" and q > p)):',
+                           "if False:", 1)
+    amb_r = dict(amb)
+    exec(rotto, amb_r)
+    prova("controprova: senza la regola del verso un «Vendi BTC» al 10% potrebbe chiedere il 12% "
+          "sopra 150 € (chi lo legge da un'altra app vede il 10% e pagherebbe di piu')",
+          [True, ("", (15000, 12))],
+          [rotto != vero_g, amb_r["p2p_onchain_giudica_fasce"]("sell", CAPI, 10, 15000, 12)])
+    rotto = vero_g.replace("if not capi or not (int(capi[0]) < s < int(capi[1])):", "if not capi:", 1)
+    amb_r = dict(amb)
+    exec(rotto, amb_r)
+    prova("controprova: senza i capi nel giudice una soglia a 999 € (il massimo) lascerebbe una "
+          "seconda fascia vuota",
+          [True, ("", (99900, 7))],
+          [rotto != vero_g, amb_r["p2p_onchain_giudica_fasce"]("sell", CAPI, 10, 99900, 7)])
+    F, P = amb["p2p_onchain_fasce"], amb["p2p_onchain_premio_per"]
+    o = {"prezzo_tipo": "mercato", "premio": 10, "premio_soglia_cent": 15000, "premio_sopra": 7}
+    prova("LE FASCE DI UN ORDINE: a mercato con la soglia; a prezzo fisso, senza soglia o senza "
+          "le colonne (le righe di ieri) nessuna",
+          [(15000, 7), (), (), ()],
+          [F(o), F(dict(o, prezzo_tipo="fisso")), F(dict(o, premio_soglia_cent=0)),
+           F({"prezzo_tipo": "mercato", "premio": 10})])
+    prova("IL PREMIO DELLA CIFRA: fino alla soglia COMPRESA il primo (150,00 € → 10%), appena "
+          "sopra il secondo (150,01 € → 7%); senza fasce sempre quello dell'ordine",
+          [10, 10, 7, 7, 10, 10],
+          [P(o, 1000), P(o, 15000), P(o, 15001), P(o, 99900), P(o, None),
+           P(dict(o, premio_soglia_cent=0), 99900)])
+    vero_p = pezzo("p2p_onchain_premio_per")
+    rotto = vero_p.replace("c > fasce[0]", "c >= fasce[0]", 1)
+    amb_r = dict(amb)
+    exec(rotto, amb_r)
+    prova("controprova: con «da» al posto di «sopra», a 150 € esatti varrebbe gia' il 7%",
+          [True, 7], [rotto != vero_p, amb_r["p2p_onchain_premio_per"](o, 15000)])
+    T = amb["p2p_onchain_testo_fasce"]
+    prova("il testo approvato della card, per l'avviso 🔔: «+10% · +7% sopra 150 €»; i centesimi "
+          "con la virgola, il meno tipografico, i franchi e gli USDT",
+          ["+10% · +7% sopra 150 €", "−2% · 0% sopra 150,50 CHF", "+3% · +5% sopra 1.000 USDT"],
+          [T(10, (15000, 7)), T(-2, (15050, 0), "CHF"), T(3, (100000, 5), "USDT")])
+    SP = amb["salvadanaio_oc_premio_per"]
+    v = {"premio": 10, "premio_soglia": 150.0, "premio_sopra": 7.0}
+    prova("IL SALVADANAIO ON-CHAIN: il premio della cifra con la stessa regola (a 150 € il primo, "
+          "a 150,50 € il secondo); senza soglia quello dell'ordine",
+          [10.0, 7.0, 10.0], [SP(v, 150), SP(v, 150.5), SP({"premio": 10}, 500)])
+    # --- la cauzione: la cifra scelta col premio della sua fascia ---
+    amb_c = dict(amb, cambio_noto_ora=lambda v: 50000.0, _p2p_onchain_metro=lambda o: "eur",
+                 p2p_onchain_cent_mercato=lambda o: int(o["euro_cent"]),
+                 _p2p_onchain_mercato=lambda o: True)
+    exec(pezzo("_p2p_onchain_cauzione_base_sats"), amb_c)
+    B, S = amb_c["_p2p_onchain_cauzione_base_sats"], amb["p2p_onchain_sats_mercato"]
+    oc = dict(o, euro_cent=99900)
+    prova("LA CAUZIONE si conta sulla cifra scelta col premio della SUA fascia (100 € al 10%, "
+          "200 € al 7%); senza scelta sul massimo, al 7%",
+          [S(10000, 10, 50000), S(20000, 7, 50000), S(99900, 7, 50000), True],
+          [B(oc, 10000), B(oc, 20000), B(oc), S(20000, 7, 50000) != S(20000, 10, 50000)])
+    # --- i fili del server ---
+    pub = src[src.index('@app.post("/api/p2p/onchain/pubblica")'):src.index('@app.post("/api/p2p/onchain/{oid}/annulla")')]
+    pre = src[src.index('@app.post("/api/p2p/onchain/{oid}/prendi")'):src.index("P2P_ONCHAIN_AMMANCO_MAX_SATS = 1000")]
+    fog = pezzo("_p2p_onchain_foglio")
+    prova("I FILI: la pubblicazione giudica le fasce dopo il resto (sull'intervallo gia' "
+          "giudicato) e le scrive in coda; la presa conta i sats col premio della cifra scelta; "
+          "il foglio manda soglia e premio di sopra, e stima ogni capo con la sua fascia",
+          [True] * 5,
+          ["    fasce = None\n    if not perche:\n        perche, fasce = p2p_onchain_giudica_fasce(\n"
+           "            lato, intervallo, premio, d.get(\"premio_soglia_cent\"), d.get(\"premio_sopra\"))" in pub,
+           "\" fascia_min_cent, fascia_max_cent, premio_soglia_cent, premio_sopra)\"" in pub
+           and "             fasce[0] if fasce else 0, fasce[1] if fasce else 0))" in pub,
+           "prezzo = p2p_onchain_sats_mercato(cent, p2p_onchain_premio_per(o, cent),\n" in pre,
+           'd["premio_soglia"] = fasce[0] / 100\n        d["premio_sopra"] = fasce[1]' in fog,
+           "p2p_onchain_sats_mercato(cent_max, p2p_onchain_premio_per(o, cent_max)," in fog
+           and "cent_min, p2p_onchain_premio_per(o, cent_min), _p2p_onchain_cambio(o))" in fog])
+    prova("...le due colonne nascono da sole, a zero (zero = premio unico); niente offerte sugli "
+          "ordini a fasce; il salvadanaio le porta nelle sue offerte e compra con la fascia della cifra",
+          [True] * 4,
+          ['("premio_soglia_cent", "INTEGER DEFAULT 0")' in pezzo("_p2p_onchain_prepara")
+           and '("premio_sopra", "INTEGER DEFAULT 0")' in pezzo("_p2p_onchain_prepara"),
+           'if p2p_onchain_fasce(o):\n        return "Sugli ordini con due premi non si fanno offerte"'
+           in pezzo("_offribile_onchain_p2p"),
+           'voce["premio_soglia"] = fasce[0] / 100' in pezzo("salvadanaio_oc_ordini_vivi")
+           and 'offerta["premio_soglia"] = o["premio_soglia"]' in pezzo("salvadanaio_oc_offerte"),
+           "giusti = salvadanaio_euro(deposito, fee, salvadanaio_oc_premio_per(o, euro), cambio)"
+           in pezzo("salvadanaio_oc_prepara")])
+    # --- la rinascita, sul database ---
+    amb3 = {"json": json, "sqlite3": sqlite3, "time": time, "secrets": __import__("secrets"),
+            "cambio_noto_ora": lambda *a: 60000.0, "_cambio_cache": {"quando": 777},
+            "print": lambda *a, **k: None}
+    for nome in ("P2P_ONCHAIN_PREFISSO", "P2P_ONCHAIN_ORE_LIBRO", "P2P_ONCHAIN_ORE_DEPOSITO",
+                 "P2P_ONCHAIN_TAB_MARGINE_S"):
+        j = src.index(f"\n{nome} = ") + 1
+        exec(src[j:src.index("\n", j)].split("  #")[0], amb3)
+    for f in ("_p2p_onchain_campo", "_p2p_onchain_mercato", "p2p_onchain_scade_libro",
+              "p2p_onchain_intervallo", "p2p_onchain_fasce", "_p2p_onchain_rinasci"):
+        exec(pezzo(f), amb3)
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    i = src.index("CREATE TABLE IF NOT EXISTS p2p_onchain_ordini(")
+    con.execute(src[i:src.index('aggiornato INTEGER NOT NULL)"""', i)] + "aggiornato INTEGER NOT NULL)")
+    k = src.index("PRAGMA table_info(p2p_onchain_ordini)")
+    a = src.index("for col, tipo in (", k) + len("for col, tipo in ")
+    for col, tipo in eval(src[a:src.index(":\n        if col not in gia:", a)]):
+        con.execute(f"ALTER TABLE p2p_onchain_ordini ADD COLUMN {col} {tipo}")
+    con.execute("CREATE TABLE onchain_xpub(tg_id INTEGER)")
+    con.execute("INSERT INTO onchain_xpub VALUES(111)")
+
+    def riga(**kw):
+        d = {"ordine": "bar-onchain-fasce" + str(next(_NOMI_FINTI)), "lato": "sell",
+             "maker_id": 111, "taker_id": 222, "prezzo_sats": 50000, "euro_cent": 30000,
+             "metodi": '["Revolut"]', "recapito": "IT60", "stato": "annullato", "scade": 10,
+             "creato": 1, "aggiornato": 1, "prezzo_tipo": "mercato", "premio": 10,
+             "fascia_min_cent": 1000, "fascia_max_cent": 99900, "premio_soglia_cent": 15000,
+             "premio_sopra": 7}
+        d.update(kw)
+        cur = con.execute(f"INSERT INTO p2p_onchain_ordini({','.join(d)}) VALUES("
+                          f"{','.join('?' * len(d))})", list(d.values()))
+        return con.execute("SELECT * FROM p2p_onchain_ordini WHERE id=?", (cur.lastrowid,)).fetchone()
+
+    def nato(nid):
+        n = con.execute("SELECT * FROM p2p_onchain_ordini WHERE id=?", (nid,)).fetchone()
+        return [n["fascia_min_cent"], n["fascia_max_cent"], n["premio"],
+                n["premio_soglia_cent"], n["premio_sopra"]]
+    Rn = amb3["_p2p_onchain_rinasci"]
+    prova("LA RINASCITA: lo scambio salta e l'ordine torna nel libro con le sue fasce; il resto che "
+          "arriva ancora sopra la soglia (da 10 a 499 €) le tiene; il resto sotto la soglia (da 10 "
+          "a 140 €) o fino alla soglia esatta torna al premio unico (vale tutto il primo)",
+          [[1000, 99900, 10, 15000, 7], [1000, 49900, 10, 15000, 7], [1000, 14000, 10, 0, 0],
+           [1000, 15000, 10, 0, 0]],
+          [nato(Rn(con, riga(), 100000)), nato(Rn(con, riga(), 100000, (1000, 49900))),
+           nato(Rn(con, riga(), 100000, (1000, 14000))), nato(Rn(con, riga(), 100000, (1000, 15000)))])
+    vero_r = pezzo("_p2p_onchain_rinasci")
+    rotto = vero_r.replace("if fasce and not (capi and capi[0] < fasce[0] < capi[1]):", "if False:", 1)
+    amb_r = dict(amb3)
+    exec(rotto, amb_r)
+    prova("controprova: senza il controllo della soglia il resto da 10 a 140 € rinascerebbe con una "
+          "soglia fuori dai capi",
+          [True, [1000, 14000, 10, 15000, 7]],
+          [rotto != vero_r, nato(amb_r["_p2p_onchain_rinasci"](con, riga(), 100000, (1000, 14000)))])
+    con.close()
+    # --- gli avvisi 🔔 ---
+    a2 = {"html": _html, "URL_PUBBLICO": "https://barattolo.store", "time": time}
+    gemelli_link_telegram(a2)
+    i = src.index("\nTIPI_AVVISI_NUOVI_P2P = ") + 1
+    exec(src[i:src.index("\n", i)].split("   #")[0], a2)
+    i = src.index("\nNOMI_TIPI_AVVISI_NUOVI_P2P = {") + 1
+    exec(src[i:src.index("}\n", i) + 2], a2)
+    for f in ("_frase_convenienza_p2p", "_avviso_onchain_p2p", "_testo_avviso_nuovi_p2p"):
+        exec(_senza_prosa(pezzo(f)), a2)
+    riga_av = {"tipo": "vendita", "conv": -10.0, "euro": "da 10,00 a 999,00 €", "metodi": "SEPA",
+               "lato": "sell", "fasce": "+10% · +7% sopra 150 €"}
+    avviso = a2["_testo_avviso_nuovi_p2p"]([riga_av])
+    prova("L'AVVISO 🔔: la riga dice le due fasce come la card, al posto della convenienza del "
+          "premio di sotto; senza fasce la convenienza di sempre",
+          [True, False, True],
+          ["SEPA · +10% · +7% sopra 150 €" in avviso, "meno conveniente" in avviso,
+           "SEPA · 10% meno conveniente" in a2["_testo_avviso_nuovi_p2p"]([dict(riga_av, fasce="")])])
+    vero_a = _senza_prosa(pezzo("_testo_avviso_nuovi_p2p"))
+    rotto = vero_a.replace('if r.get("fasce"):', "if False:", 1)
+    amb_r = dict(a2)
+    exec(rotto, amb_r)
+    prova("controprova: senza il ramo delle fasce l'avviso direbbe solo «10% meno conveniente», e "
+          "chi legge non saprebbe del 7% sopra 150 €",
+          [True, False], [rotto != vero_a, "+7% sopra 150 €" in amb_r["_testo_avviso_nuovi_p2p"]([riga_av])])
+    acc = pezzo("_accoda_onchain_nuovo_p2p")
+    prova("...la coda scrive il testo delle fasce (mai nelle monete), la soglia di chi legge si "
+          "misura sulla fascia di sopra (la migliore per lui), e la colonna nasce da sola",
+          [True] * 4,
+          ["if fasce and not coin:\n        fasce_txt = p2p_onchain_testo_fasce(o[\"premio\"], fasce, "
+           "p2p_onchain_valuta(o))" in acc,
+           'conv_soglia = _convenienza_nuovo_p2p(o["lato"], fasce[1], 0, euro, cambio)' in acc
+           and "_passa_avviso_nuovo_p2p(_pref_rete_vista_p2p(p), tipo, conv_soglia," in acc,
+           '"euro, metodi, quando, accodato, mandato, lato, fasce) "' in acc
+           and "SELECT ordine, tipo, conv, euro, metodi, lato, fasce FROM p2p_avvisi_nuovi" in src,
+           "ALTER TABLE p2p_avvisi_nuovi ADD COLUMN fasce TEXT DEFAULT ''" in src])
+    # --- il telefono, in node ---
+    aiuti = mini[mini.index("/* IL PREMIO A FASCE (7 dic 2026, cantiere premio-fasce; idea di un utente"):
+                 mini.index("function apriFasceNuovoP2P(){")]
+    j = mini.index("\nconst fmt = n => ") + 1
+    blocco_oc = mini[mini.index("let p2pOcScelto = {id: 0, euro: 0};"):mini.index("function cambiaSceltaOcP2P(n){")]
+    prog = ("const P2P_PREMIO_MAX = 20;\n"
+            "function esc(s){ return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')"
+            ".replace(/>/g, '&gt;').replace(/\"/g, '&quot;'); }\n"
+            + mini[j:mini.index("\n", j)] + "\n"
+            + pezzo_js(mini, "function interoP2P(testo){", "\n}\n") + "\n}\n"
+            + pezzo_js(mini, "function premioTestoP2P(n){", "\n}\n") + "\n}\n"
+            + pezzo_js(mini, "function affareP2P(o){", "\n}\n") + "\n}\n"
+            "let p2pNuovoOc = true, myP2POnchain = true, obbl = true, myViaEuroOc = true;\n"
+            "function intervalloObbligatorioP2P(){ return obbl; }\n"
+            "let p2pNuovoFasce = {aperta: false, soglia: '', sopra: ''};\n"
+            "const p2pOnchainLibro = {intervallo: true, fasce: true, miei: [], eventi: [\n"
+            " {id: 5, ordine: 'bar-onchain-a', lato: 'sell', mercato: true, euro: 999, euro_min: 10,"
+            " stima: 1858140, stima_min: 18000, premio: 10, premio_soglia: 150, premio_sopra: 7,"
+            " fiat: 'EUR', metodi: ['SEPA']},\n"
+            " {id: 6, ordine: 'bar-onchain-b', lato: 'sell', mercato: true, euro: 100, euro_min: 20,"
+            " stima: 200000, premio: 2, fiat: 'EUR', metodi: ['Revolut']}]};\n"
+            "function tabacchinoP2P(m){ return (m || []).some(x => String(x).indexOf('tabacchino') >= 0); }\n"
+            "function bzOcInCompraP2P(o){ return false; }\n"
+            "const p2pLibro = {ordini: []};\n"
+            "function nettoLatoP2P(r, s){ return s; }\n"
+            "function satsMercatoP2P(o){ return (100 - o.premium) * 10; }\n"
+            "function fmtSoldiP2P(n){ return String(n); }\n"
+            "function quantoSegnoP2P(){ return '€'; }\n"
+            + aiuti + "\n"
+            + pezzo_js(mini, "function pezziFasceP2P(riga, fasce){", "\n}\n") + "\n}\n"
+            + pezzo_js(mini, "function viaEuroOrdiniOc(){", "\n}\n") + "\n}\n"
+            + blocco_oc + "\n"
+            + pezzo_js(mini, "function rigaLibroP2P(id){", "\n}\n") + "\n}\n"
+            + pezzo_js(mini, "function quantoValeP2P(riga, valore){", "\n}\n") + "\n}\n"
+            "const f = {}, E = p2pOnchainLibro.eventi, FA = {soglia: 150, sopra: 7};\n"
+            "const V = o => giudiceFasceP2P(Object.assign({euro: '10', euroMax: '999', premio: 10,"
+            " lato: 'vendo'}, o));\n"
+            "f.g = [V({fasce: null}), V({fasce: {soglia: '150', sopra: '7'}}),"
+            " V({fasce: {soglia: '150', sopra: '−3'}, lato: 'compro', premio: -5})];\n"
+            "f.gNo = [V({fasce: {soglia: '10', sopra: '7'}}), V({fasce: {soglia: '999', sopra: '7'}}),"
+            " V({fasce: {soglia: '', sopra: '7'}}), V({fasce: {soglia: '1,5', sopra: '7'}}),"
+            " V({fasce: {soglia: '150', sopra: '10'}}), V({fasce: {soglia: '150', sopra: '1'},"
+            " lato: 'compro', premio: 2}), V({fasce: {soglia: '150', sopra: '21'}}),"
+            " V({fasce: {soglia: '150', sopra: '7.5'}}), V({fasce: {soglia: '150', sopra: ''}})];\n"
+            "f.p = [premioFasciaP2P(10, FA, 150), premioFasciaP2P(10, FA, 150.01),"
+            " premioFasciaP2P(10, FA, 999), premioFasciaP2P(10, null, 999)];\n"
+            "f.t = [testoFasceP2P(10, FA, '€'), testoFasceP2P(-2, {soglia: 150, sopra: 0}, 'CHF'),"
+            " notaFasciaP2P(7, FA, '€')];\n"
+            "f.b = badgeFasceP2P('sell', 10, FA, '€');\n"
+            "f.bBuy = badgeFasceP2P('buy', 2, {soglia: 150, sopra: 4}, 'USDT');\n"
+            "f.oc = [fasceOcP2P(E[0]), fasceOcP2P(E[1]), fasceOcP2P({premio_soglia: 0, premio_sopra: 7})];\n"
+            "f.pezzi = [pezziFasceP2P({id: 'oc5', euro: 10, euroMax: 999, premium: 10}, FA),"
+            " pezziFasceP2P({id: 'oc5', euro: 10, euroMax: 999, premium: 10}, {soglia: 150.5, sopra: 7}),"
+            " pezziFasceP2P({id: 'oc5', euro: 200, euroMax: 999, premium: 10}, FA).length,"
+            " pezziFasceP2P({id: 'oc5', euro: 10, euroMax: 999, premium: 10}, null).length];\n"
+            "f.via = viaEuroOrdiniOc().map(r => [r.id, r.euro, r.euroMax, r.premium]);\n"
+            "f.retta = [ocACifraP2P(E[0], 100).stima, ocACifraP2P(E[0], 150).stima,"
+            " ocACifraP2P(E[0], 500).stima, ocACifraP2P(E[1], 50).stima];\n"
+            "f.riga = [rigaQuantoOcP2P(5).fasce, 'fasce' in rigaQuantoOcP2P(6)];\n"
+            "f.quanto = [quantoValeP2P(rigaLibroP2P('oc-5'), '150').dillo,"
+            " quantoValeP2P(rigaLibroP2P('oc-5'), '151').dillo,"
+            " quantoValeP2P(rigaLibroP2P('oc-6'), '50').dillo];\n"
+            "f.chiusa = rigaFasceNuovoP2P('€');\n"
+            "p2pNuovoFasce = {aperta: true, soglia: '150', sopra: '7'};\n"
+            "f.aperta = rigaFasceNuovoP2P('€');\n"
+            "f.campi = fasceCampiNuovoP2P();\n"
+            "p2pOnchainLibro.fasce = false;\n"
+            "f.spenta = [rigaFasceNuovoP2P('€'), fasceCampiNuovoP2P()];\n"
+            "p2pOnchainLibro.fasce = true; obbl = false;\n"
+            "f.senzaIntervallo = [rigaFasceNuovoP2P('€'), fasceCampiNuovoP2P()];\n"
+            "obbl = true; p2pNuovoOc = false;\n"
+            "f.lightning = [rigaFasceNuovoP2P('€'), fasceCampiNuovoP2P()];\n"
+            "p2pNuovoOc = true; p2pNuovoFasce = {aperta: true, soglia: '', sopra: ''};\n"
+            "f.vuota = fasceCampiNuovoP2P();\n"
+            "console.log(JSON.stringify(f));\n")
+    out = _node_banco(prog)
+    if out is None:
+        salta("il premio a fasce nel telefono", "node non installato")
+    else:
+        prova("IL GIUDICE DELLA RIGA: niente da dire senza fasce o con fasce buone (anche un "
+              "«Compra BTC» sotto zero, col meno tipografico)",
+              [None, None, None], out.get("g"))
+        fuori_ = {"ok": False, "manca": "La cifra deve stare fra il minimo e il massimo dell'ordine",
+                  "campo": "p2pNuovoFasceSoglia"}
+        verso_ = {"ok": False, "manca": "Sopra quella cifra il premio deve convenire di più a chi prende",
+                  "campo": "p2pNuovoFasceSopra"}
+        premio_ = {"ok": False, "manca": "Il premio va da −20 a +20%, a numeri interi",
+                   "campo": "p2pNuovoFasceSopra"}
+        prova("...e coi testi approvati sul campo giusto: la cifra a un capo, vuota o storta; il "
+              "verso sbagliato nei due lati; il premio fuori scala, coi decimali o vuoto",
+              [fuori_, fuori_, fuori_, fuori_, verso_, verso_, premio_, premio_, premio_], out.get("gNo"))
+        prova("IL PREMIO DELLA CIFRA nel telefono, come il server: a 150 € il primo, appena sopra il "
+              "secondo; il testo della card e la nota del conto approvati",
+              [[10, 7, 7, 10], ["+10% · +7% sopra 150 €", "−2% · 0% sopra 150 CHF",
+                                "Premio +7% (sopra 150 €)"]],
+              [out.get("p"), out.get("t")])
+        prova("LA CARD: le due fasce in un badge, coi numeri tinti dal giudice del libro (vendere al "
+              "+10% e al +7% sfavorisce chi compra: rossi; comprare al +2% e +4% conviene a chi "
+              "vende: verdi)",
+              ['<span class="p2p-badge p2p-badge-fasce"><b class="p2p-avviso">+10%</b> · '
+               '<b class="p2p-avviso">+7%</b> sopra 150 €</span>',
+               '<span class="p2p-badge p2p-badge-fasce"><b class="p2p-affare">+2%</b> · '
+               '<b class="p2p-affare">+4%</b> sopra 150 USDT</span>'],
+              [out.get("b"), out.get("bBuy")])
+        prova("le fasce di un ordine del libro: soglia e premio di sopra, null senza soglia",
+              [{"soglia": 150, "sopra": 7}, None, None], out.get("oc"))
+        prova("$₿ARATTO: un ordine a fasce diventa due righe con lo stesso id, fino a 150 € al 10% e "
+              "da 151 € al 7% (anche con una soglia a 150,50 €); un intervallo tutto sopra la "
+              "soglia, o niente fasce, resta una riga",
+              [[{"id": "oc5", "euro": 10, "euroMax": 150, "premium": 10},
+                {"id": "oc5", "euro": 151, "euroMax": 999, "premium": 7}],
+               [{"id": "oc5", "euro": 10, "euroMax": 150.5, "premium": 10},
+                {"id": "oc5", "euro": 151, "euroMax": 999, "premium": 7}], 1, 1],
+              out.get("pezzi"))
+        prova("...e gli ordini on-chain del libro per $₿aratto: quello a fasce in due pezzi, l'altro uno",
+              [["oc5", 10, 150, 10], ["oc5", 151, 999, 7], ["oc6", 20, 100, 2]], out.get("via"))
+        prova("LA RETTA DELLA STIMA cambia pendenza alla soglia: la stima del massimo (999 € al 7%, "
+              "1.858.140 sats a 50.000 €/BTC) scende a 100 € al 10% (180.000), a 150 € al 10% "
+              "(270.000), a 500 € al 7% (930.000), i conti del server; senza fasce la retta di sempre",
+              [180000, 270000, 930000, 100000], out.get("retta"))
+        prova("«QUANTO»: la riga porta le fasce solo dove ci sono, e la stima della cifra usa il "
+              "premio della sua fascia (150 € al 10%, 151 € al 7%)",
+              [[{"soglia": 150, "sopra": 7}, False],
+               ["Riceverai circa 900 sats.", "Riceverai circa 930 sats.", "Riceverai circa 980 sats."]],
+              [out.get("riga"), out.get("quanto")])
+        ap = out.get("aperta") or ""
+        prova("LA RIGA DEL FOGLIO: chiusa e' il bottone approvato; aperta la frase «Sopra [150] € il "
+              "premio è [7] %» con la nota; il premio di sopra si scrive col segno (type=number "
+              "SENZA inputmode, che su iOS toglierebbe il meno), la cifra a sole cifre",
+              [True, True, True, True, True],
+              ['class="p2p-fasce-apri"' in (out.get("chiusa") or "")
+               and ">＋ Premio diverso sopra una cifra</button>" in (out.get("chiusa") or ""),
+               '<label for="p2pNuovoFasceSoglia">Sopra</label>' in ap
+               and '<label for="p2pNuovoFasceSopra">€ il premio è</label>' in ap
+               and "<span>%</span></div>" in ap,
+               '<div class="hint">💡 Un ordine solo: sopra quella cifra vale il secondo premio.</div>' in ap,
+               '<input id="p2pNuovoFasceSopra" type="number" step="1" min="-20" max="20" ' in ap
+               and "inputmode" not in ap[ap.index('id="p2pNuovoFasceSopra" type='):],
+               'id="p2pNuovoFasceSoglia" type="text" inputmode="numeric"' in ap
+               and 'value="150"' in ap and 'value="7"' in ap])
+        prova("...i campi arrivano al giudice solo con la riga aperta e visibile: a leva spenta sul "
+              "server, senza intervallo (prezzo fisso, monete, Barattozon) o su Lightning niente "
+              "riga e niente fasce; vuota vale premio unico",
+              [{"soglia": "150", "sopra": "7"}, ["", None], ["", None], ["", None], None],
+              [out.get("campi"), out.get("spenta"), out.get("senzaIntervallo"), out.get("lightning"),
+               out.get("vuota")])
+    # controprove in node: la «sopra» del telefono e il giudice del verso
+    prog_r = (prog.replace("Number(euro) > Number(fasce.soglia)", "Number(euro) >= Number(fasce.soglia)", 1)
+                  .replace("if (!(v.lato === 'compro' ? q > p : q < p))", "if (false)", 1))
+    out_r = _node_banco(prog_r) if out is not None else None
+    if out is not None:
+        prova("controprova: con «da» al posto di «sopra» nel telefono, a 150 € il conto direbbe 7% "
+              "e il server 10%; senza il verso, un «Vendi BTC» al 10% passerebbe col 10% sopra",
+              [True, 7, None],
+              [prog_r != prog, (out_r.get("p") or [None])[0], (out_r.get("gNo") or [None] * 5)[4]])
+    # --- i fili del telefono ---
+    prova("I FILI DEL TELEFONO: la riga sta DENTRO la sezione del premio (il foglio a passi conta i "
+          "pezzi di primo livello), il giudice del foglio la giudica per ultima, la busta del libro "
+          "porta la leva, la pubblicazione manda la soglia solo con l'intervallo, mai con "
+          "Barattozon, in centesimi",
+          [True] * 5,
+          ["'<div class=\"hint\" id=\"p2pNuovoPremioNota\">' + premioNotaP2P(compro, p2pNuovoPremio) + '</div>' +\n"
+           "      /* il premio a fasce (7 dic 2026): la riga sotto la nota, on-chain */\n"
+           "      (typeof rigaFasceNuovoP2P === 'function' ? rigaFasceNuovoP2P(val.segno) : '')\n  });" in mini,
+           "const fasceNo = typeof giudiceFasceP2P === 'function' ? giudiceFasceP2P(v) : null;\n"
+           "  if (fasceNo) return fasceNo;\n  return {ok: true, manca: '', campo: ''};" in mini,
+           "fasce: busta.fasce === true," in pezzo_js(mini, "function accogliLibroOnchainP2P(busta){", "\n}\n"),
+           "if (campi.fasce && !tabOc && !bzOcCompro && corpo.euro_min_cent > 0) {\n"
+           "    corpo.premio_soglia_cent = interoP2P(campi.fasce.soglia).n * 100;" in mini,
+           "fasce: typeof fasceCampiNuovoP2P === 'function' ? fasceCampiNuovoP2P() : null," in mini])
+    prova("...la card del libro, il dettaglio, la vetrina e la scheda del mio ordine dicono le due "
+          "fasce; il conto e «il mio premio» quello della fascia della cifra, con la nota "
+          "approvata sopra la soglia; niente «Offerta» sugli ordini a fasce",
+          [True] * 6,
+          ["? badgeFasceP2P(o.lato, Number(o.premio) || 0, fasceCard, segnoOc)" in mini,
+           "fasceT && typeof badgeFasceP2P === 'function' ? badgeFasceP2P(o.lato, Number(o.premio) || 0, fasceT, segno)" in mini,
+           "? badgeFasceP2P(o.lato, o.premium, o.fasce, inUsdt ? 'USDT' : inChf ? 'CHF' : '€')" in mini
+           and "fasce: typeof fasceOcP2P === 'function' ? fasceOcP2P(o) : null})," in mini
+           and "testo += ' A prezzo di mercato (' + esc(testoFasceP2P(o.premio, fasceOcP2P(o), segnoOcFasceP2P(o)))" in mini,
+           "const prem = !o.mercato ? 0 : fasceC ? premioFasciaP2P(o.premio, fasceC, o.euro)" in mini
+           and "notaFascia ? esc(notaFascia) : notaPremioP2P(o.mio, affare, prem)" in mini,
+           "premium: fasceM ? premioFasciaP2P(o.premio, fasceM, o.euro) : Number(o.premio) || 0});" in mini,
+           "if (typeof fasceOcP2P === 'function' && fasceOcP2P(o)) return false;" in pezzo_js(mini, "function offribileOcP2P(o){", "\n}\n")])
+    prova("LA PILLOLA DEL DETTAGLIO tiene gli spazi attorno al «·» (dal giro con le schermate: "
+          "in una pillola inline-flex il testo fra due figli li perde, e si leggeva «+10% ·+7%»)",
+          [True, True],
+          [".p2p-dt-pillole > span.p2p-badge-fasce{display:inline-block;white-space:nowrap}" in mini,
+           ".p2p-dt-pillole .p2p-badge-fasce b{margin-right:0}" in mini])
+    prova("I TESTI DEL TELEFONO sono quelli approvati, una volta sola nelle costanti",
+          [1, 1, 1, 1],
+          [mini.count("const P2P_FASCE_APRI = '＋ Premio diverso sopra una cifra';"),
+           mini.count("const P2P_FASCE_NOTA = '💡 Un ordine solo: sopra quella cifra vale il secondo premio.';"),
+           mini.count("const P2P_FASCE_FUORI = 'La cifra deve stare fra il minimo e il massimo dell\\'ordine';"),
+           mini.count("const P2P_FASCE_VERSO = 'Sopra quella cifra il premio deve convenire di più a chi prende';")])
 
 
 def prove_estensione_barattozon():
@@ -227188,7 +227657,9 @@ def prove_onchain_contanti():
            # (19 nov 2026, ritorno-nel-libro) e il momento del recapito
            and "json.dumps(tab) if tab else \"\", zona, para_su, para_giu,\n             fascia[0] if fascia else 0, minuti_pagare, cauzione_chiesta,\n             adesso if recapito else 0,\n"
            # (27 nov 2026, intervallo-onchain) e in fondo i due capi dell'intervallo
-           "             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0))" in rotta,
+           "             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n"
+           # (7 dic 2026, premio-fasce) e in fondo le due colonne del premio a fasce
+           "             fasce[0] if fasce else 0, fasce[1] if fasce else 0))" in rotta,
            "tetto_c = p2p_onchain_tetto_usdt(tetto_c, cambio_noto_ora(\"eur\"), cambio)" in rotta))
     prova("la colonna nasce da sola, e la zona esce nel libro e nella scheda dello scambio",
           (True, True, True),
@@ -232370,7 +232841,9 @@ def prove_salvadanaio_onchain():
         avvisi_ordine_nudi(amb)
         for nome in ("_fmt_sats", "_timbra_pagamento", "_quando_ritentare",
                      "_onchain_rete", "_onchain_rete_di_prova", "_onchain_prefisso",
-                     "_onchain_serve_embit", "_via_euro_oc_esito"):
+                     "_onchain_serve_embit", "_via_euro_oc_esito",
+                     # (7 dic 2026, premio-fasce) le fasce dell'ordine nella voce
+                     "p2p_onchain_fasce"):
             exec(pezzo(nome), amb)
         exec(reti, amb)
         exec(blocco_ln, amb)
@@ -239953,7 +240426,9 @@ def prove_ritorno_nel_libro_onchain():
               "p2p_onchain_rinasce_perche", "_p2p_onchain_rinasci", "p2p_onchain_testo_rinato",
               "_p2p_onchain_depositi_mancati", "_p2p_onchain_rinato_in",
               # (27 nov 2026, intervallo-onchain) la rinascita rimette l'intervallo
-              "p2p_onchain_intervallo"):
+              "p2p_onchain_intervallo",
+              # (7 dic 2026, premio-fasce) ...e le fasce
+              "p2p_onchain_fasce"):
         exec(pezzo(f), amb)
     R = amb["p2p_onchain_rinasce_perche"]
 
@@ -244190,7 +244665,7 @@ CATEGORIE = {
     logo_compra_vendi tempo_di_chi_pubblica tempo_pubblica_app
     disputa_automatica_p2p pausa_in_vista paracadute_p2p paracadute_app
     selettore_di_casa ordine_in_pausa relay_per_mostro
-    notifica_porta_allo_scambio barre_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta importo_copia
+    notifica_porta_allo_scambio barre_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
     presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
@@ -246213,6 +246688,7 @@ def main():
               prove_intervallo_onchain,
               prove_resto_intervallo,
               prove_fai_offerta,
+              prove_premio_fasce,
               prove_allegati_chat,
               prove_pdf_allegati,
               prove_stampa_e_salti,

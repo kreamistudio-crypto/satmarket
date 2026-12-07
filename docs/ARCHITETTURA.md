@@ -40227,3 +40227,31 @@ SOLO MAGGIORENNI (7 dic 2026, cantiere vietati-minori): il velo 18+
   `adulti`, quindi home, canali, avvisi, sitemap e anteprime non li
   toccano. Client: `fuoriDallaHome18` li lascia, la card dice «Solo
   maggiorenni».
+
+IL PREMIO A FASCE (7 dic 2026, cantiere premio-fasce; il perché in
+  CANTIERI, «Il premio a fasce, tappa 1»). Solo on-chain per ora. Due
+  colonne su `p2p_onchain_ordini`: `premio_soglia_cent` (0 = premio unico)
+  e `premio_sopra`; restano dopo la presa (la fascia dello scambio la dice
+  `euro_cent`, la cifra scelta). Il giudice `p2p_onchain_giudica_fasce`
+  (lato, capi, premio, soglia, sopra) sta nella pubblicazione dopo
+  l'intervallo: soglia strettamente dentro i capi, sopra un premio che
+  conviene di più a chi prende (sell più basso, buy più alto), così il
+  `premio` pubblicato resta il caso peggiore. `p2p_onchain_fasce(o)` e
+  `p2p_onchain_premio_per(o, cent)` («sopra» stretto) li leggono la presa
+  (`prezzo`), la cauzione (`_p2p_onchain_cauzione_base_sats`), il foglio
+  (`premio_soglia` in unità, `premio_sopra`; `stima` e `stima_min` ognuna
+  con la sua fascia), la rinascita (le tiene se la soglia sta ancora dentro
+  i capi del resto), il salvadanaio on-chain (`salvadanaio_oc_premio_per`
+  sui suoi dizionari) e gli avvisi 🔔 (colonna `fasce` di
+  `p2p_avvisi_nuovi` col testo di `p2p_onchain_testo_fasce`; la soglia di
+  chi legge sulla convenienza della fascia di sopra). `_offribile_onchain_p2p`
+  rifiuta le offerte. Leva `P2P_PREMIO_FASCE` (di serie True, nel pannello,
+  `fasce` nella busta del libro on-chain). Telefono: `fasceOcP2P`,
+  `premioFasciaP2P`, `giudiceFasceP2P` (l'ultimo giudice di
+  `valeNuovoOrdineP2P`), `rigaFasceNuovoP2P` DENTRO la sezione del premio
+  (il foglio a passi conta i pezzi di primo livello), `badgeFasceP2P`
+  (libro, dettaglio, vetrina), `notaFasciaP2P` (conto), `ocACifraP2P` col
+  fattore `(100−pS)/(100−pMax)` (la stima del capo alto ha il premio di
+  sopra), `pezziFasceP2P` ($₿aratto: due righe con lo stesso id, fino alla
+  soglia e da `floor(soglia)+1`). Prove: `prove_premio_fasce`. Lightning
+  (tappa 2) passa da Mostro: patch 0017.
