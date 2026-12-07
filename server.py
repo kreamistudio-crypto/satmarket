@@ -63371,15 +63371,37 @@ async def _crea_link_abbonamento(con, o, canale: int) -> str:
 async def _ancora_nel_canale(canale: int, membro_tg: int) -> bool:
     """Chi abbiamo fatto entrare e' ancora nel canale? Se Telegram non
     risponde si dice di no: riceve un link nuovo, che e' il male minore
-    (rinnovare e restare fuori sarebbe il peggiore)."""
+    (rinnovare e restare fuori sarebbe il peggiore). Chi ha una
+    restrizione ('restricted') e' dentro solo se `is_member` lo dice:
+    Telegram tiene la restrizione anche a chi e' uscito (revisione finale
+    della promozione, 7 dic 2026: senza, chi e' uscito e compra in sats
+    non riceveva il link e l'ordine si chiudeva come un rinnovo)."""
     if not membro_tg:
         return False
     r = await _bot_canale("getChatMember", {"chat_id": canale,
                                             "user_id": int(membro_tg)})
     res = (r or {}).get("result")
+    res = res if isinstance(res, dict) else {}
+    stato = res.get("status") or ""
+    return bool(r and r.get("ok")) and (
+        stato in ("member", "administrator", "creator")
+        or (stato == "restricted" and res.get("is_member") is True))
+
+
+async def _capo_del_canale(canale: int, membro_tg: int) -> str:
+    """'administrator' o 'creator' se chi abbiamo fatto entrare e' un capo
+    del canale, sennò '' (anche se Telegram non risponde). Telegram i
+    capi non li toglie: la ronda non ci prova a ogni giro e non gli dice
+    «poi esci dal canale» (revisione finale della promozione, 7 dic
+    2026)."""
+    if not membro_tg:
+        return ""
+    r = await _bot_canale("getChatMember", {"chat_id": canale,
+                                            "user_id": int(membro_tg)})
+    res = (r or {}).get("result")
     stato = (res.get("status") if isinstance(res, dict) else "") or ""
-    return bool(r and r.get("ok")) and stato in (
-        "member", "administrator", "creator", "restricted")
+    return stato if (r and r.get("ok")
+                     and stato in ("administrator", "creator")) else ""
 
 
 async def _abbonamento_dopo_incasso(ordine_id: int, canale: int):
@@ -63676,10 +63698,15 @@ def _mese_pagato_in_mano(con, canale: int, compratore_id: int) -> bool:
     della promozione) Un link d'invito pagato e mai usato — in sats con
     l'ordine pagato e non conteso, come lo vuole l'ingresso, o con
     Satispay — oppure un pagamento che lo sta diventando: un ordine pagato
-    senza link (lo rifa' la ronda), un Satispay confermato senza link, un
-    «Ho pagato» che aspetta chi vende. A lui «Abbonamento non rinnovato…
-    ricompri» non si dice: comprerebbe due volte lo stesso mese. Esce lo
-    stesso (e' fuori, o lo sara'), e col suo link rientra."""
+    senza link (lo rifa' la ronda), un Satispay confermato senza link. A
+    lui «Abbonamento non rinnovato… ricompri» non si dice: comprerebbe due
+    volte lo stesso mese. Esce lo stesso (e' fuori, o lo sara'), e col suo
+    link rientra. UN «HO PAGATO» IN ATTESA NO (revisione finale, 7 dic
+    2026): e' la parola di chi compra, non un pagamento, e non scade mai
+    (chi vende puo' non rispondere): fermava il messaggio a ogni uscita,
+    e con un «Non arrivati» dopo l'uscita chi compra non sapeva di essere
+    fuori. Se poi chi vende conferma, il link arriva lo stesso, e un mese
+    comprato intanto in sats si somma: niente va perso."""
     if con.execute(
             "SELECT 1 FROM ordini o LEFT JOIN abbonamenti_link l "
             "ON l.ordine_id=o.id WHERE o.compratore_id=? AND "
@@ -63690,8 +63717,8 @@ def _mese_pagato_in_mano(con, canale: int, compratore_id: int) -> bool:
         return True
     return con.execute(
         "SELECT 1 FROM abbonamenti_satispay WHERE canale=? AND "
-        "compratore_id=? AND (esito='' OR (esito='arrivati' AND "
-        "(consegnato_il=0 OR (link<>'' AND usato_da=0)))) LIMIT 1",
+        "compratore_id=? AND esito='arrivati' AND (consegnato_il=0 OR "
+        "(link<>'' AND usato_da=0)) LIMIT 1",
         (canale, compratore_id)).fetchone() is not None
 
 
@@ -63763,6 +63790,27 @@ async def _togli_abbonato_passi(r, marca: int, nome: str, dove: str,
                 await _avvisa_guasto_abbonamento("togliere un abbonato")
             return True
     else:
+        # AMMINISTRATORI E CREATOR (revisione finale della promozione, 7
+        # dic 2026): Telegram non li toglie, e la prenotazione tornata
+        # indietro faceva riprovare il ban a ogni giro. Un abbonato che e'
+        # capo del canale esce dai conti di Barattolo e basta: niente ban,
+        # niente avviso ai moderatori, niente messaggi (resta dentro).
+        # Se ripaga e' «gia' dentro», e il mese conta come a tutti
+        ruolo = await _capo_del_canale(canale, r["membro_tg"])
+        if ruolo:
+            con = db()
+            try:
+                chiusa = con.execute(
+                    "UPDATE abbonati_canale SET espulso_il=? WHERE canale=? "
+                    "AND compratore_id=? AND espulso_il=?",
+                    (int(time.time()), canale, cid, marca)).rowcount == 1
+                con.commit()
+            finally:
+                con.close()
+            if chiusa:
+                print(f"🚪 Compratore {cid}: {ruolo} del canale, Telegram "
+                      f"non lo toglie: abbonamento chiuso senza ban")
+            return False
         # non e' uscito: la prenotazione torna indietro, e un avviso ai
         # moderatori per abbonato, non uno a giro
         con = db()
@@ -63919,11 +63967,17 @@ async def ronda_abbonamenti():
                            f"annuncio.", rinnova)
             colonna = "avviso_prima_il"
         elif gesto == "avviso_scaduto":
-            await notifica(r["compratore_id"],
-                           f"⏳ Il tuo abbonamento a {dove} è scaduto "
-                           f"oggi. Hai ancora {ABBONAMENTO_TOLLERANZA_GIORNI} "
-                           f"giorni per rinnovarlo, poi esci dal canale.",
-                           rinnova)
+            # UN CAPO DEL CANALE NON ESCE (revisione finale, 7 dic 2026):
+            # promosso amministratore dopo l'abbonamento, Telegram non lo
+            # toglie, e «poi esci dal canale» per lui non e' vero. Il
+            # promemoria si salta, ma si segna come fatto: non si
+            # richiede a Telegram a ogni giro
+            if not await _capo_del_canale(r["canale"], r["membro_tg"]):
+                await notifica(r["compratore_id"],
+                               f"⏳ Il tuo abbonamento a {dove} è scaduto "
+                               f"oggi. Hai ancora "
+                               f"{ABBONAMENTO_TOLLERANZA_GIORNI} giorni per "
+                               f"rinnovarlo, poi esci dal canale.", rinnova)
             colonna = "avviso_scaduto_il"
         else:
             await _togli_abbonato(r, -adesso, nome, dove, rinnova)
@@ -144843,8 +144897,13 @@ async def mio_canale_notizie(x_tg_init_data: str = Header(""),
                                             "user_id": tg})
         res = (r or {}).get("result")
         if r and r.get("ok") and isinstance(res, dict) and res.get("status"):
-            esito = res["status"] in ("member", "administrator", "creator",
-                                      "restricted")
+            # 'restricted' e' iscritto solo con `is_member`: Telegram
+            # tiene la restrizione anche a chi e' uscito (revisione
+            # finale della promozione, 7 dic 2026)
+            esito = res["status"] in ("member", "administrator",
+                                      "creator") or (
+                res["status"] == "restricted"
+                and res.get("is_member") is True)
     except Exception as e:
         print(f"⚠️ [notizie] il canale non risponde: {e}")
     if len(_NOTIZIE_ISCRITTI) > 20000:

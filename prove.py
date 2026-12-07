@@ -21729,7 +21729,32 @@ def prove_barattolo_in_striscia():
     prova("il server chiede a Telegram di CHI BUSSA, con tre risposte", (True, True, True),
           ('"user_id": tg}' in _cn and 'tg = int(user["id"])' in _cn,
            "esito = None" in _cn,
-           'res["status"] in ("member", "administrator", "creator",' in _cn))
+           'res["status"] in ("member", "administrator",' in _cn))
+    # LA RESTRIZIONE DI CHI E' USCITO (revisione finale della promozione,
+    # 7 dic 2026): Telegram la tiene anche a chi ha lasciato il canale, e
+    # lo dice `is_member`. La rotta vera, eseguita con un Telegram finto
+    import asyncio as _aio_cn
+    _risposta_cn = {}
+
+    async def _bot_cn(metodo, dati):
+        return {"ok": True, "result": dict(_risposta_cn)}
+    _amb_cn = {"time": time, "_NOTIZIE_ISCRITTI": {}, "NOTIZIE_CACHE_S": 1,
+               "CANALE_NOTIZIE_CHAT": "@notizie", "bot_api": _bot_cn,
+               "verifica_utente": lambda a, b: {"id": 5},
+               "Header": lambda *a, **k: "", "Cookie": lambda *a, **k: ""}
+    exec("async " + _cn, _amb_cn)
+
+    def _iscritto_cn(**res):
+        _amb_cn["_NOTIZIE_ISCRITTI"].clear()
+        _risposta_cn.clear()
+        _risposta_cn.update(res)
+        return _aio_cn.run(_amb_cn["mio_canale_notizie"]("", ""))["iscritto"]
+    prova("...con una restrizione e' iscritto solo se e' ancora nel canale",
+          (True, False, True, True, False),
+          (_iscritto_cn(status="restricted", is_member=True),
+           _iscritto_cn(status="restricted", is_member=False),
+           _iscritto_cn(status="member"), _iscritto_cn(status="creator"),
+           _iscritto_cn(status="left")))
     prova("...e il suo tasto apre il canale come il megafono", True,
           'onclick="chiudiModaleTest(); apriNotizie()"' in _mn)
     prova("...e l'altro tasto riporta all'app (Andrea: «Esplora l'app» al posto di «Più tardi»)",
