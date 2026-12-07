@@ -40033,6 +40033,64 @@ il foglio `estrazioneSheet`).
   (il foglio del recapito dopo il blocco); sul server arriva solo quel che
   il salvadanaio deve dare a chi paga. Il perché: CANTIERI, «Il salvadanaio
   nella versione di Alan».
+- IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain): leve
+  `SALVADANAIO_ONCHAIN` (accesa) e `SALVADANAIO_ONCHAIN_TETTO_SATS`
+  (1.000.000 a persona); valgono anche `SALVADANAIO_ATTIVO`,
+  `SALVADANAIO_SOLO_ADMIN`, lo sconto, i ritiri al giorno e l'allarme.
+  INERTE senza la SUA chiave: `chiavi/salvadanaio-onchain.json` (accanto al
+  database, 0600, O_EXCL), dodici parole nate col gesto di un moderatore
+  (`POST /api/admin/salvadanaio-onchain/chiave`, una volta sola; `GET` per
+  il riquadro, mai le parole), conto BIP-84 sulla strada della rete
+  (`salvadanaio_oc_strada`), P2WPKH, rami 0 versamenti e 1 resti: Sparrow
+  le apre come un wallet qualunque. NON e' la terza chiave del 2-di-3 ne'
+  le parole dello swap. `backup-fuori.sh` porta via `chiavi/` intera.
+  `salvadanaio_oc_attivo` = leve + `ONCHAIN_ATTIVO` + chiave;
+  `salvadanaio_oc_per` = la porticina dei moderatori. LE TABELLE
+  (`_tabelle_salvadanaio_oc`): `salvadanaio_oc_indirizzi` (xpub, ramo,
+  numero, tg_id), `salvadanaio_oc_monete` (txid:vout; vista | buona |
+  spesa; `nostra` = un resto; `uscita_id`), `salvadanaio_oc_movimenti` (IL
+  REGISTRO: `ov:` versamento con una conferma, `b:` blocco, `s:` sblocco,
+  `ra:` avanzo della rete, `or:` ritiro), `salvadanaio_oc_impegni` (un
+  acquisto, `oc_ordine` = `onchain_ordini.id`; attesa → inviato →
+  confermato → pagato, o disputa o liberato; `rete` = la riserva bloccata)
+  e `salvadanaio_oc_uscite` (pagamento | ritiro; la transazione FIRMATA e
+  scritta prima di trasmetterla, `rif` UNIQUE, firmata → trasmessa →
+  confermata, o ferma dopo `SALVADANAIO_OC_TRASMISSIONI_MAX` rifiuti;
+  `perso` = un resto-polvere andato alla rete). Le monete sono di tutti:
+  UNA firma alla volta (`_salvadanaio_oc_mano`), `_salvadanaio_oc_firma`
+  sceglie (`salvadanaio_oc_costruisci`, PURA: confermate prima, poi le
+  piu' grosse; rete alla tariffa mai oltre la riserva; resto-polvere: una
+  moneta in piu'), firma e ricontrolla ogni moneta contro la chiave. LE
+  ROTTE (sessione): `POST /api/salvadanaio/onchain/indirizzo` (un
+  indirizzo nuovo dopo ogni arrivo), `/ritira` (`{indirizzo, sats}` o
+  `tutto`; rete a chi ritira), `GET .../acquisti` (di chi compra, la
+  pagina A), `POST .../compra` (`{ordine, conto, euro, metodo}`: l'ordine
+  on-chain del mercatino appena nato alla cassa; `salvadanaio_oc_prepara`
+  + `salvadanaio_oc_blocca` nel tratto senza await), `.../inviato/{id}`,
+  `.../ricevuto/{id}`, `.../non-arrivati/{id}`; tasti del bot `sdo:`
+  (`callback_salvadanaio_oc`). `GET /api/salvadanaio` porta `oc`
+  (`salvadanaio_oc_stato`), `GET /api/salvadanaio/offerte` anche
+  `offerte_oc` (id `so<conto>`, `so<conto>f` in franchi: premio, metodi e
+  cifra dal proprio ordine «Vendi BTC» ON-CHAIN nel libro,
+  `salvadanaio_oc_ordini_vivi`). IL PASSAGGIO (`_salvadanaio_oc_paga`):
+  dopo «Ho ricevuto gli euro» una transazione dal portafoglio all'indirizzo
+  2-di-3 dell'ordine, se l'ordine aspetta ancora e non ha visto sats
+  (sennò disputa ai moderatori); la commissione resta nel portafoglio,
+  l'avanzo della riserva torna. `_via_euro_oc_esito` legge anche gli
+  impegni (vivi e pagati = 'vivo', liberati = 'fallito'): l'ordine on-chain
+  non scade e non si annulla a mano mentre il salvadanaio lo paga; l'annullo
+  dell'ordine libera prima i sats (`salvadanaio_oc_libera_ordine`). IL GIRO
+  (`orologio_salvadanaio_oc`, ogni 2 minuti con la sola chiave): le monete
+  da mempool (`_salvadanaio_oc_scansiona`), le uscite da trasmettere o da
+  vedere confermate (ritrasmesse identiche), gli acquisti (l'ora, i
+  promemoria, i moderatori a 24 ore), l'allarme delle uscite; ogni ora la
+  QUADRATURA (monete + perso >= saldi + bloccati di tutti, sennò ritiri
+  fermi e moderatori avvisati). La pagina: `viaEuroOffertaOc` sceglie fra
+  il salvadanaio (`viaEuroOrdiniSo`, `viaEuroSoMeglio`: entro la soglia di
+  `viaEuroScelta`) e il P2P on-chain; l'acquisto e' una riga finta 'soi<id>'
+  (`viaEuroSoRigaDi`) per la pagina A; il cassetto «₿ On-chain» in
+  `renderSalvadanaio` (`sdOcHTML`); il riquadro della chiave nel pannello
+  (`boxChiaveSdOc`). Il perché: CANTIERI, «Il salvadanaio on-chain».
 - GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato):
   leva `AVVISI_PRIVATI_ATTIVO` (accesa). Un account entrato con Nostr
   (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza

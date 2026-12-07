@@ -22057,15 +22057,21 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     uid = int(user["id"])
     per_me = salvadanaio_per(uid)
-    if not per_me and not _salvadanaio_chiave():
+    # IL SALVADANAIO ON-CHAIN (7 dic 2026): la sua parte, `oc`, c'e' anche
+    # senza quella Lightning (ha la sua chiave); `ln` dice se c'e' l'altra
+    oc_per_me = salvadanaio_oc_per(uid)
+    if not per_me and not _salvadanaio_chiave() and not (oc_per_me or _salvadanaio_oc_chiave()):
         return {"attivo": False}
     con = db()
     try:
         _tabelle_salvadanaio(con)
+        oc = (salvadanaio_oc_stato(con, uid, oc_per_me)
+              if (oc_per_me or _salvadanaio_oc_chiave()) else None)
         # a leva spenta (o fuori dai moderatori) il riquadro resta a chi
         # ha ancora dei sats dentro: sono suoi, e li deve poter ritirare
-        if not per_me and not (salvadanaio_saldo(con, uid)
-                               or salvadanaio_bloccati(con, uid)):
+        ln = bool(per_me or (_salvadanaio_chiave() and (salvadanaio_saldo(con, uid)
+                                                         or salvadanaio_bloccati(con, uid))))
+        if not ln and not oc:
             return {"attivo": False}
         c = _conto_salvadanaio(con, uid) or {}
         attese = [dict(r) for r in con.execute(
@@ -22085,7 +22091,7 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
         con.close()
     ordine_premio = min((o["premio"] for o in vivi), default=None)
     cambio = cambio_noto_ora()
-    return {"attivo": True, "solo_ritiro": not per_me,
+    return {"attivo": True, "solo_ritiro": not (per_me or oc_per_me),
             "saldo": saldo, "bloccati": bloccati,
             "tetto_euro": SALVADANAIO_TETTO_EURO,
             "tetto_sats": salvadanaio_tetto(cambio),
@@ -22099,15 +22105,17 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
             "attese": attese, "versamenti": versamenti,
             "ritiri_fermi": bool(_salvadanaio_freno["fermo"]),
             "dall_ordine": bool(SALVADANAIO_DALL_ORDINE),
-            "ordine_premio": ordine_premio}
+            "ordine_premio": ordine_premio,
+            "ln": ln, "ln_solo_ritiro": not per_me, "oc": oc}
 
 
 @app.post("/api/salvadanaio/impostazioni")
 async def salvadanaio_imposta(req: Request, x_tg_init_data: str = Header(""),
                               barattolo_sessione: str = Cookie("")):
-    """Premio, metodi, dove ricevere gli euro, acceso/spento."""
+    """Premio, metodi, dove ricevere gli euro, acceso/spento. Lo stesso
+    conto per il salvadanaio Lightning e per quello on-chain (7 dic 2026)."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
-    if not salvadanaio_per(user["id"]):
+    if not (salvadanaio_per(user["id"]) or salvadanaio_oc_per(user["id"])):
         raise HTTPException(404, "Non trovato")
     d = await leggi_json(req)
     try:
@@ -22475,16 +22483,21 @@ async def salvadanaio_offerte_rotta(x_tg_init_data: str = Header(""),
                                     barattolo_sessione: str = Cookie("")):
     """Solo a chi vede «Non hai sats?». Gli id Telegram non escono."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
-    if not salvadanaio_attivo() or not via_euro_ammesso(user["id"]):
-        return {"offerte": []}
+    ln = salvadanaio_attivo() and via_euro_ammesso(user["id"])
+    # (7 dic 2026) le offerte del salvadanaio on-chain, per $₿aratto on-chain
+    oc = salvadanaio_oc_attivo() and via_euro_onchain_ammesso(user["id"])
+    if not ln and not oc:
+        return {"offerte": [], "offerte_oc": []}
     fee = _fee_p2p_ora()
     if fee <= 0:
-        return {"offerte": []}
+        return {"offerte": [], "offerte_oc": []}
+    tariffa = await onchain_mempool_tariffa() if oc else 0
     con = db()
     try:
         # `fee`: la commissione con cui il server rifara' il conto degli
         # euro (il telefono usa la sua, e se non l'ha ancora questa)
-        return {"offerte": salvadanaio_offerte(con, user["id"], fee),
+        return {"offerte": salvadanaio_offerte(con, user["id"], fee) if ln else [],
+                "offerte_oc": salvadanaio_oc_offerte(con, user["id"], fee, tariffa) if oc else [],
                 "fee": fee, "sconto": SALVADANAIO_SCONTO_PERCENTO}
     finally:
         con.close()
@@ -31711,6 +31724,9 @@ async def gestisci_callback(cb: dict):
     if azione == "sd":
         # «Ho ricevuto gli euro» / «Non li vedo» del salvadanaio di vendita
         return await callback_salvadanaio(cb, token)
+    if azione == "sdo":
+        # ...e del salvadanaio on-chain (7 dic 2026)
+        return await callback_salvadanaio_oc(cb, token)
     if azione == "abs":
         # «✅ Arrivati» / «❌ Non arrivati» sotto un abbonamento pagato con
         # Satispay (solo chi vende)
@@ -48473,6 +48489,19 @@ def _leve_stato():
             _leva("Salvadanaio di vendita: ritiri al giorno a persona",
                   "SALVADANAIO_RITIRI_AL_GIORNO", SALVADANAIO_RITIRI_AL_GIORNO,
                   spento="nessun limite ai ritiri"),
+            # IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain)
+            _leva("Salvadanaio di vendita on-chain",
+                  "SALVADANAIO_ONCHAIN", SALVADANAIO_ONCHAIN,
+                  acceso="chi vende bitcoin on-chain li versa prima su un "
+                         "indirizzo di Barattolo, e $₿aratto on-chain li manda "
+                         "dritti al deposito dell'ordine dopo «Ho ricevuto gli "
+                         "euro»; resta fermo finché un moderatore non crea la "
+                         "chiave del salvadanaio on-chain nel pannello",
+                  spento="niente versamenti né acquisti dal salvadanaio "
+                         "on-chain; chi ha ancora dei sats dentro li ritira"),
+            _leva("Salvadanaio di vendita on-chain: tetto a persona (sats)",
+                  "SALVADANAIO_ONCHAIN_TETTO_SATS", SALVADANAIO_ONCHAIN_TETTO_SATS,
+                  spento="nessun tetto ai versamenti on-chain"),
             _leva("«Fai un'offerta» solo ai moderatori",
                   "P2P_FAI_OFFERTA_SOLO_ADMIN", P2P_FAI_OFFERTA_SOLO_ADMIN,
                   acceso="offre solo un moderatore, e solo sugli ordini di un "
@@ -66847,8 +66876,12 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e il salvadanaio di vendita (4 dic 2026): il cassetto 🐷 del
     # Profilo (ai moderatori soli, all'inizio) e le sue offerte dentro
     # $₿aratto (a chi vede «Non hai sats?»)
-    profilo["salvadanaio"] = salvadanaio_per(user["id"])
-    profilo["salvadanaio_offerte"] = bool(salvadanaio_attivo() and profilo["via_euro"])
+    # (7 dic 2026) ...e quello on-chain, che ha la sua chiave e vive anche
+    # senza quello Lightning
+    profilo["salvadanaio"] = bool(salvadanaio_per(user["id"])
+                                  or salvadanaio_oc_per(user["id"]))
+    profilo["salvadanaio_offerte"] = bool((salvadanaio_attivo() or salvadanaio_oc_attivo())
+                                          and profilo["via_euro"])
     # ...e lo sconto Sbaratto (3 dic 2026, cantiere sconto-sbaratto): il
     # cassetto c'e' per chi vende dove la porta del giroconto esiste (il
     # consenso si da' PRIMA, anche se lo Sbaratto e' ancora dei soli
@@ -133599,6 +133632,11 @@ async def onchain_ordine_annulla(oid: int, x_tg_init_data: str = Header(""),
                                      "cieca, riprova fra poco")
     con = _onchain_db_ordini()
     try:
+        # (7 dic 2026) pagato dal salvadanaio on-chain e chi compra non ha
+        # ancora detto «Ho inviato gli euro»: i sats di chi vende tornano
+        # liberi subito, e l'ordine si chiude come sempre
+        if salvadanaio_oc_libera_ordine(con, oid):
+            con.commit()
         # (27 nov 2026, via-euro-onchain) lo sta pagando uno scambio P2P in
         # corsa: chiuderlo adesso manderebbe i bitcoin a un ordine chiuso
         if _via_euro_oc_esito(con, oid) == "vivo":
@@ -140221,10 +140259,20 @@ def _via_euro_oc_esito(con, ordine_id: int) -> str:
         righe = con.execute("SELECT stato FROM p2p_onchain_ordini WHERE"
                             " via_euro_ordine=?", (int(ordine_id),)).fetchall()
     except sqlite3.OperationalError:
-        return ""
-    if not righe:
-        return ""
+        righe = []
     stati = {str(r["stato"] or "") for r in righe}
+    # IL SALVADANAIO ON-CHAIN (7 dic 2026): un acquisto pagato in euro dal
+    # salvadanaio di chi vende bitcoin vale come uno scambio — vivo finche'
+    # i sats sono bloccati o partiti ('pagato'), caduto quando si liberano
+    try:
+        sd = con.execute("SELECT stato FROM salvadanaio_oc_impegni WHERE"
+                         " oc_ordine=?", (int(ordine_id),)).fetchall()
+    except sqlite3.OperationalError:
+        sd = []
+    stati |= {"rilasciato" if r["stato"] == "pagato"
+              else "annullato" if r["stato"] == "liberato" else "preso" for r in sd}
+    if not stati:
+        return ""
     if stati & {"preso", "depositato", "euro_inviati", "disputa", "rilasciato"}:
         return "vivo"
     return "fallito"
@@ -140254,9 +140302,9 @@ def _via_euro_oc_giudica(con, ve, o, tg_id: int, arrivano: int,
     if (r["stato"] != "attesa" or int(r["scade"] or 0) <= int(adesso)
             or int(r["visti_sats"] or 0) > 0):
         return "L'ordine del mercatino non aspetta più il pagamento", 0, ""
-    if con.execute("SELECT 1 FROM p2p_onchain_ordini WHERE via_euro_ordine=?"
-                   " AND stato IN ('preso','depositato','euro_inviati',"
-                   "'disputa','rilasciato')", (oid,)).fetchone():
+    # (7 dic 2026) lo stesso giudice dell'esito: uno scambio P2P vivo, o un
+    # acquisto dal salvadanaio on-chain
+    if _via_euro_oc_esito(con, oid) == "vivo":
         return "Questo ordine lo paga già un altro scambio", 0, ""
     chiesto = int(r["importo_sats"] or 0)
     if not chiesto or int(arrivano) < chiesto \
@@ -151582,6 +151630,1587 @@ def _wallet_prenota(tg_id: int, minimo: int):
         con.close()
 
 
+# ============ IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere
+# salvadanaio-onchain; Alan: «300k sats sono il tetto su LN, ma onchain
+# possiamo pure alzarlo»; Andrea: «salvadanaio onchain 1M sats», poi «Vai,
+# quello di Alan, facciamolo» sul piano in sette punti, e il tetto di
+# 1.000.000 sats a persona sulla card) ============
+# Il fratello on-chain del salvadanaio di vendita. Chi vende bitcoin li
+# versa PRIMA su un indirizzo di Barattolo; quando chi paga in euro con
+# $₿aratto compra un oggetto pagato on-chain, i bitcoin non aspettano che
+# chi vende li blocchi in un 2-di-3 del P2P (un'ora, una conferma, la sua
+# firma): dopo «Ho ricevuto gli euro» il server li manda DRITTI
+# all'indirizzo 2-di-3 del deposito dell'ordine del mercatino. Una
+# transazione sola, una conferma, e da li' e' il deposito on-chain di
+# sempre.
+# LA VERSIONE DI ALAN, sempre: premio, metodi e cifra sono quelli del
+# proprio ordine «Vendi BTC» ON-CHAIN ancora nel libro (`p2p_onchain_ordini`,
+# a prezzo di mercato); senza un ordine il salvadanaio on-chain non vende.
+# I dati per ricevere gli euro: quelli del conto del salvadanaio (mandati
+# dal Profilo, «💶 Dove ricevi gli euro»), o il recapito dell'ordine.
+# LA CHIAVE E' NUOVA E SUA (punto 1 del piano): dodici parole sul VPS in
+# `chiavi/salvadanaio-onchain.json`, nate con un gesto di un moderatore dal
+# pannello, mai al deploy; NON sono la terza chiave del 2-di-3 ne' le
+# parole dello swap: quella da sola non sposta niente, questa si' (e' un
+# portafoglio caldo), e un incidente su una non deve aprire le altre.
+# `backup-fuori.sh` porta via la cartella `chiavi/` intera.
+# IL RISCHIO, DETTO (punto 6): chi prende il VPS svuota il salvadanaio
+# on-chain. Il contrappeso: il tetto a persona, l'allarme delle uscite
+# in un'ora, i ritiri contati e la quadratura che li ferma.
+# IL REGISTRO E' QUELLO DEL SALVADANAIO LIGHTNING, in tabelle sue
+# (`salvadanaio_oc_*`): il saldo e' la somma delle righe, un versamento si
+# conta UNA volta (il `rif` e' txid:vout) e solo con una conferma. Le
+# monete sono di tutti insieme (un portafoglio solo); le commissioni di
+# rete le paga chi le fa nascere: chi vende per il passaggio al deposito
+# (una riserva bloccata con l'acquisto, l'avanzo torna), chi ritira per il
+# suo ritiro.
+try:
+    from config import SALVADANAIO_ONCHAIN
+    SALVADANAIO_ONCHAIN = bool(SALVADANAIO_ONCHAIN)
+except ImportError:
+    SALVADANAIO_ONCHAIN = True
+try:
+    from config import SALVADANAIO_ONCHAIN_TETTO_SATS
+except ImportError:
+    SALVADANAIO_ONCHAIN_TETTO_SATS = 1_000_000
+# il versamento e il ritiro piu' piccoli: sotto, la rete costa troppo
+SALVADANAIO_OC_MIN_SATS = 10_000
+# i pesi di una transazione del portafoglio (P2WPKH): l'intestazione, un
+# ingresso, un'uscita (43 = quella P2WSH del 2-di-3, la piu' grossa)
+SALVADANAIO_OC_VB_BASE = 11
+SALVADANAIO_OC_VB_INGRESSO = 68
+SALVADANAIO_OC_VB_USCITA = 43
+# la riserva di rete di un acquisto: tre ingressi e due uscite, al doppio
+# della tariffa di adesso (l'avanzo torna a chi vende)
+SALVADANAIO_OC_INGRESSI_STIMA = 3
+SALVADANAIO_OC_RETE_X = 2
+SALVADANAIO_OC_RETE_MIN = 500
+# un'uscita che la rete rifiuta tante volte si ferma: decide una persona
+SALVADANAIO_OC_TRASMISSIONI_MAX = 10
+# una transazione trasmessa e mai vista si ritrasmette dopo tanto
+SALVADANAIO_OC_RITRASMETTI_S = 1800
+# gli indirizzi di versamento si guardano per un mese (l'ultimo sempre)
+SALVADANAIO_OC_GUARDA_S = 30 * 86400
+_salvadanaio_oc_mano = asyncio.Lock()       # una firma alla volta: le monete sono di tutti
+_salvadanaio_oc_mani = defaultdict(asyncio.Lock)
+_salvadanaio_oc_freno = {"fermo": False, "avvisato": 0, "uscite": 0, "tetto": set()}
+
+
+def _salvadanaio_oc_file() -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(DB)), "chiavi",
+                        "salvadanaio-onchain.json")
+
+
+def salvadanaio_oc_strada() -> str:
+    """La strada del conto BIP-84 sulla rete di adesso (m/84'/1'/0' sulle
+    reti di prova, m/84'/0'/0' su mainnet): le parole si aprono anche in
+    Sparrow come un wallet qualunque."""
+    return ONCHAIN_PREFISSI[ONCHAIN_RETE]["strada_wallet"]
+
+
+def _salvadanaio_oc_chiave_vps():
+    """Il file della chiave letto, o None se non e' nato. Un file che c'e'
+    e non si legge, o nato su un'altra rete, ALZA: tirare dritto vorrebbe
+    dire dare indirizzi che non sappiamo spendere."""
+    f = _salvadanaio_oc_file()
+    if not os.path.exists(f):
+        return None
+    with open(f, encoding="utf-8") as h:
+        d = json.load(h)
+    if not d.get("parole") or not d.get("xpub"):
+        raise ValueError("il file della chiave del salvadanaio on-chain e' monco")
+    if (_onchain_rete_di_prova(d.get("rete") or "signet")
+            != _onchain_rete_di_prova(ONCHAIN_RETE)):
+        raise ValueError(f"la chiave del salvadanaio on-chain e' nata su "
+                         f"{d.get('rete')}, ma la rete adesso e' {ONCHAIN_RETE}")
+    return d
+
+
+def _salvadanaio_oc_chiave() -> bool:
+    """La chiave c'e' davvero (e si legge). Basta questa per far FINIRE
+    quel che e' cominciato (ritiri, acquisti) anche a leva spenta."""
+    try:
+        return bool(EMBIT and _salvadanaio_oc_chiave_vps())
+    except Exception:
+        return False
+
+
+def salvadanaio_oc_attivo() -> bool:
+    """Il salvadanaio on-chain ESISTE? Le leve, l'on-chain, la chiave."""
+    return bool(SALVADANAIO_ATTIVO and SALVADANAIO_ONCHAIN and ONCHAIN_ATTIVO
+                and _salvadanaio_oc_chiave())
+
+
+def salvadanaio_oc_per(tg_id) -> bool:
+    """Chi vede la parte on-chain del cassetto 🐷 (i moderatori soli
+    finche' SALVADANAIO_SOLO_ADMIN lo dice, come quella Lightning)."""
+    if not salvadanaio_oc_attivo():
+        return False
+    return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id)
+
+
+def salvadanaio_oc_crea_chiave(admin_id: int) -> dict:
+    """Il gesto del moderatore: dodici parole nuove (os.urandom), il conto
+    BIP-84, il file. Una volta sola (FileExistsError). Torna solo la parte
+    pubblica."""
+    from embit import bip39
+    f = _salvadanaio_oc_file()
+    if os.path.exists(f):
+        raise FileExistsError(f)
+    parole = bip39.mnemonic_from_bytes(os.urandom(16))
+    radice = _embit_bip32.HDKey.from_seed(bip39.mnemonic_to_seed(parole),
+                                          version=_onchain_rete()["xprv"])
+    strada = salvadanaio_oc_strada()
+    xpub = radice.derive(strada).to_public().to_string(version=_onchain_rete()["xpub"])
+    d = {"parole": parole, "strada": strada, "rete": ONCHAIN_RETE, "xpub": xpub,
+         "impronta": radice.my_fingerprint.hex(),
+         "creata_il": int(time.time()), "creata_da": int(admin_id)}
+    os.makedirs(os.path.dirname(f), mode=0o700, exist_ok=True)
+    # O_EXCL: due moderatori che premono insieme non fanno due chiavi
+    fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as h:
+        json.dump(d, h)
+    return {k: d[k] for k in ("xpub", "impronta", "creata_il", "strada", "rete")}
+
+
+def salvadanaio_oc_stato_chiave() -> dict:
+    """Quel che il pannello mostra della chiave, mai le parole: nata o no,
+    l'impronta, la xpub del conto, e se l'ultimo backup fuori sede e'
+    venuto dopo la nascita."""
+    try:
+        d = _salvadanaio_oc_chiave_vps()
+    except Exception as e:
+        return {"dove": "rotta", "motivo": str(e)[:200]}
+    if not d:
+        return {"dove": "nessuna", "rete": ONCHAIN_RETE}
+    ultimo = 0
+    try:
+        with open(os.path.join(os.path.dirname(os.path.abspath(DB)), "backup",
+                               "fuori", ".ultimo-successo")) as h:
+            ultimo = int(h.read().strip() or 0)
+    except Exception:
+        pass
+    nata = int(d.get("creata_il") or 0)
+    return {"dove": "vps", "xpub": d["xpub"], "impronta": d.get("impronta", ""),
+            "rete": d.get("rete", ""), "strada": d.get("strada", ""),
+            "creata_il": nata, "file": _salvadanaio_oc_file(),
+            "backup_ultimo": ultimo, "nel_backup": ultimo >= nata > 0}
+
+
+def _salvadanaio_oc_xpub() -> str:
+    d = _salvadanaio_oc_chiave_vps()
+    if not d:
+        raise ValueError("la chiave del salvadanaio on-chain non c'e'")
+    return d["xpub"]
+
+
+def _salvadanaio_oc_conto_privato():
+    """Il conto PRIVATO (embit) dietro la xpub del file, ricontrollato: una
+    chiave che non da' la sua xpub non firma niente."""
+    from embit import bip39
+    d = _salvadanaio_oc_chiave_vps()
+    if not d:
+        raise ValueError("la chiave del salvadanaio on-chain non c'e'")
+    radice = _embit_bip32.HDKey.from_seed(bip39.mnemonic_to_seed(d["parole"]),
+                                          version=_onchain_rete()["xprv"])
+    conto = radice.derive(d.get("strada") or salvadanaio_oc_strada())
+    if conto.to_public().to_string(version=_onchain_rete()["xpub"]) != d["xpub"]:
+        raise ValueError("le parole del salvadanaio on-chain non danno la sua xpub")
+    return conto
+
+
+def salvadanaio_oc_indirizzo_da(xpub: str, ramo: int, numero: int) -> str:
+    """L'indirizzo `ramo/numero` del conto (0 = versamenti, 1 = resti), a
+    una firma (P2WPKH), come lo rifa' Sparrow con le stesse parole."""
+    from embit.script import p2wpkh
+    k = _embit_bip32.HDKey.from_string(xpub).derive([int(ramo), int(numero)])
+    return p2wpkh(k.key).address(_onchain_rete())
+
+
+def _tabelle_salvadanaio_oc(con) -> None:
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS salvadanaio_oc_indirizzi("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " xpub TEXT NOT NULL,"
+        " ramo INTEGER NOT NULL,"            # 0 versamenti, 1 resti
+        " numero INTEGER NOT NULL,"
+        " tg_id INTEGER DEFAULT 0,"          # di chi versa (0 = un resto)
+        " indirizzo TEXT UNIQUE NOT NULL,"
+        " creato INTEGER,"
+        " UNIQUE(xpub, ramo, numero))")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS salvadanaio_oc_monete("
+        " txid TEXT NOT NULL, vout INTEGER NOT NULL,"
+        " sats INTEGER NOT NULL,"
+        " indirizzo TEXT NOT NULL,"
+        " tg_id INTEGER DEFAULT 0,"
+        # vista (in mempool) | buona (una conferma) | spesa (da noi)
+        " stato TEXT DEFAULT 'vista',"
+        " accreditata INTEGER DEFAULT 0,"
+        " nostra INTEGER DEFAULT 0,"         # il resto di una nostra uscita
+        " uscita_id INTEGER DEFAULT 0,"
+        " creato INTEGER,"
+        " PRIMARY KEY(txid, vout))")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS salvadanaio_oc_movimenti("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " tg_id INTEGER NOT NULL,"
+        " sats INTEGER NOT NULL,"
+        # versamento | blocco | sblocco | rete_avanzo | ritiro | ritiro_reso
+        " tipo TEXT NOT NULL,"
+        " rif TEXT UNIQUE NOT NULL,"
+        " creato INTEGER)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_sdoc_mov_tg ON "
+                "salvadanaio_oc_movimenti(tg_id)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS salvadanaio_oc_impegni("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " oc_ordine INTEGER UNIQUE NOT NULL,"   # onchain_ordini.id
+        " venditore_tg INTEGER NOT NULL,"       # chi vende i BITCOIN
+        " compratore_tg INTEGER NOT NULL,"
+        " sats INTEGER NOT NULL,"               # l'importo del deposito
+        " commissione INTEGER NOT NULL,"
+        " rete INTEGER NOT NULL,"               # la riserva per la rete
+        " euro INTEGER NOT NULL, fiat TEXT DEFAULT 'EUR',"
+        " metodo TEXT NOT NULL, recapito TEXT NOT NULL,"
+        # attesa | inviato | disputa | confermato | pagato | liberato
+        " stato TEXT DEFAULT 'attesa',"
+        " creato INTEGER, inviato_il INTEGER DEFAULT 0,"
+        " promemoria INTEGER DEFAULT 0, confermato_il INTEGER DEFAULT 0,"
+        " chiuso_il INTEGER DEFAULT 0, deciso_da INTEGER DEFAULT 0,"
+        " uscita_id INTEGER DEFAULT 0)")
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS salvadanaio_oc_uscite("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " tipo TEXT NOT NULL,"                  # pagamento | ritiro
+        " rif TEXT UNIQUE NOT NULL,"
+        " tg_id INTEGER NOT NULL,"
+        " verso TEXT NOT NULL,"
+        " sats INTEGER NOT NULL,"
+        " rete INTEGER NOT NULL,"
+        " txid TEXT NOT NULL, hex TEXT NOT NULL,"
+        # firmata | trasmessa | confermata | ferma
+        " stato TEXT DEFAULT 'firmata',"
+        " tentativi INTEGER DEFAULT 0, errore TEXT DEFAULT '',"
+        " trasmessa_il INTEGER DEFAULT 0,"
+        # i sats che la rete ha preso oltre a quel che si e' scalato a chi
+        # l'ha fatta nascere (un resto-polvere): li perde il portafoglio, e
+        # la quadratura li conta invece di fermare i ritiri
+        " perso INTEGER DEFAULT 0,"
+        " creato INTEGER, aggiornato INTEGER)")
+
+
+def salvadanaio_oc_saldo(con, tg_id) -> int:
+    """I sats on-chain LIBERI di chi vende: la somma delle sue righe."""
+    r = con.execute("SELECT COALESCE(SUM(sats),0) FROM salvadanaio_oc_movimenti "
+                    "WHERE tg_id=?", (int(tg_id),)).fetchone()
+    return int(r[0] or 0)
+
+
+def salvadanaio_oc_bloccati(con, tg_id) -> int:
+    """I sats impegnati in acquisti in corso, rete compresa."""
+    r = con.execute(
+        "SELECT COALESCE(SUM(sats+commissione+rete),0) FROM salvadanaio_oc_impegni "
+        "WHERE venditore_tg=? AND stato IN (?,?,?,?)",
+        (int(tg_id),) + SALVADANAIO_VIVI).fetchone()
+    return int(r[0] or 0)
+
+
+def salvadanaio_oc_in_arrivo(con, tg_id) -> int:
+    """I versamenti visti in rete e non ancora confermati."""
+    r = con.execute("SELECT COALESCE(SUM(sats),0) FROM salvadanaio_oc_monete WHERE "
+                    "tg_id=? AND nostra=0 AND accreditata=0 AND stato='vista'",
+                    (int(tg_id),)).fetchone()
+    return int(r[0] or 0)
+
+
+def _salvadanaio_oc_tutti(con) -> int:
+    """Quanto devono tutti i salvadanai on-chain insieme: saldi + bloccati."""
+    s = con.execute("SELECT COALESCE(SUM(sats),0) FROM salvadanaio_oc_movimenti").fetchone()[0]
+    b = con.execute("SELECT COALESCE(SUM(sats+commissione+rete),0) FROM "
+                    "salvadanaio_oc_impegni WHERE stato IN (?,?,?,?)",
+                    SALVADANAIO_VIVI).fetchone()[0]
+    return int(s or 0) + int(b or 0)
+
+
+def _salvadanaio_oc_cassa(con) -> int:
+    """Quel che il portafoglio ha secondo le sue monete: le confermate non
+    spese e i nostri resti in viaggio."""
+    r = con.execute("SELECT COALESCE(SUM(sats),0) FROM salvadanaio_oc_monete WHERE "
+                    "uscita_id=0 AND (stato='buona' OR (stato='vista' AND nostra=1))"
+                    ).fetchone()
+    return int(r[0] or 0)
+
+
+def salvadanaio_oc_posto(con, tg_id) -> int:
+    """Quanti sats puo' ancora versare (il tetto meno saldo, bloccati e in
+    arrivo); 0 = pieno. Senza tetto, il tetto e' spento: tanto posto."""
+    t = int(SALVADANAIO_ONCHAIN_TETTO_SATS or 0)
+    if t <= 0:
+        return 21_000_000 * 100_000_000
+    mio = (salvadanaio_oc_saldo(con, tg_id) + salvadanaio_oc_bloccati(con, tg_id)
+           + salvadanaio_oc_in_arrivo(con, tg_id))
+    return max(0, t - mio)
+
+
+def _salvadanaio_oc_movimento(con, tg_id, sats: int, tipo: str, rif: str) -> bool:
+    """Una riga del registro. Falso se il `rif` c'era gia'. Non committa."""
+    try:
+        con.execute("INSERT INTO salvadanaio_oc_movimenti(tg_id, sats, tipo, rif, "
+                    "creato) VALUES(?,?,?,?,?)",
+                    (int(tg_id), int(sats), tipo, rif, int(time.time())))
+        return True
+    except sqlite3.IntegrityError:
+        return False
+
+
+def salvadanaio_oc_peso(ingressi: int, uscite: int) -> int:
+    """PURA: i vbyte di una transazione del portafoglio."""
+    return (SALVADANAIO_OC_VB_BASE + SALVADANAIO_OC_VB_INGRESSO * int(ingressi)
+            + SALVADANAIO_OC_VB_USCITA * int(uscite))
+
+
+def salvadanaio_oc_rete_riserva(tariffa: float) -> int:
+    """PURA: la riserva di rete di un acquisto alla tariffa di adesso."""
+    try:
+        t = max(1.0, float(tariffa or 0))
+    except (TypeError, ValueError):
+        t = 1.0
+    return max(SALVADANAIO_OC_RETE_MIN, math.ceil(
+        salvadanaio_oc_peso(SALVADANAIO_OC_INGRESSI_STIMA, 2) * t * SALVADANAIO_OC_RETE_X))
+
+
+def _salvadanaio_oc_ordinate(monete) -> list:
+    """Le monete nell'ordine in cui si spendono: prima le confermate, poi
+    le piu' grosse (meno ingressi, meno rete), poi sempre lo stesso."""
+    return sorted(monete or [], key=lambda m: (0 if m.get("stato") == "buona" else 1,
+                                               -int(m["sats"]), str(m["txid"]), int(m["vout"])))
+
+
+def salvadanaio_oc_quante(monete, serve: int, tariffa: float, uscite: int) -> tuple:
+    """PURA: (ingressi, rete) perche' le monete coprano `serve` piu' la rete
+    con `uscite` uscite (resto compreso). ValueError se non bastano."""
+    t = max(1.0, float(tariffa or 0))
+    n, tot = 0, 0
+    for m in _salvadanaio_oc_ordinate(monete):
+        n += 1
+        tot += int(m["sats"])
+        rete = math.ceil(salvadanaio_oc_peso(n, uscite) * t)
+        if tot >= int(serve) + rete:
+            return n, rete
+    raise ValueError("non ci sono abbastanza monete pronte")
+
+
+def salvadanaio_oc_costruisci(monete, uscite, resto: str, tariffa: float,
+                              rete_max: int, chiave_di, rete_embit) -> dict:
+    """PURA (embit a parte): la transazione firmata che manda `uscite`
+    ([(indirizzo, sats)]) con le monete del portafoglio, il resto su
+    `resto`. La rete alla tariffa, mai oltre `rete_max` (se costa di piu'
+    va piu' piano), mai sotto un sat per vbyte; un resto sotto la polvere
+    va alla rete. `chiave_di(ramo, numero)` da' la privata di una moneta,
+    e ogni moneta si ricontrolla: la chiave deve dare il suo indirizzo.
+    {hex, txid, rete, monete, resto, resto_vout}; ValueError col perche'."""
+    from embit import script as _sc
+    from embit.script import Witness
+    from embit.transaction import Transaction, TransactionInput, TransactionOutput
+    importo = sum(int(v) for _, v in uscite)
+    if not uscite or any(int(v) < ONCHAIN_POLVERE for _, v in uscite):
+        raise ValueError("un'uscita sotto la polvere")
+    t = max(1.0, float(tariffa or 0))
+    ordinate = _salvadanaio_oc_ordinate(monete)
+
+    def _rete(n):
+        return min(int(rete_max), math.ceil(salvadanaio_oc_peso(n, len(uscite) + 1) * t))
+    scelte, tot, rete = [], 0, 0
+    for m in ordinate:
+        scelte.append(m)
+        tot += int(m["sats"])
+        rete = _rete(len(scelte))
+        if tot >= importo + rete:
+            break
+    else:
+        raise ValueError("non ci sono abbastanza monete pronte")
+    # un resto sotto la polvere andrebbe alla rete (e lo perderebbe il
+    # portafoglio): se c'e' un'altra moneta, si prende anche quella
+    if 0 < tot - importo - rete < ONCHAIN_POLVERE and len(scelte) < len(ordinate):
+        altra = ordinate[len(scelte)]
+        r2 = _rete(len(scelte) + 1)
+        if tot + int(altra["sats"]) - importo - r2 >= ONCHAIN_POLVERE:
+            scelte.append(altra)
+            tot += int(altra["sats"])
+            rete = r2
+    if rete < salvadanaio_oc_peso(len(scelte), len(uscite)):
+        raise ValueError("la riserva per la rete non basta")
+    avanzo = tot - importo - rete
+    vout = [TransactionOutput(int(v), _sc.address_to_scriptpubkey(a)) for a, v in uscite]
+    resto_vout = -1
+    if avanzo >= ONCHAIN_POLVERE:
+        resto_vout = len(vout)
+        vout.append(TransactionOutput(avanzo, _sc.address_to_scriptpubkey(resto)))
+    else:
+        rete += avanzo
+        avanzo = 0
+    tx = Transaction(vin=[TransactionInput(bytes.fromhex(m["txid"]), int(m["vout"]))
+                          for m in scelte], vout=vout)
+    for i, m in enumerate(scelte):
+        k = chiave_di(int(m["ramo"]), int(m["numero"]))
+        pub = k.get_public_key()
+        if _sc.p2wpkh(pub).address(rete_embit) != m["indirizzo"]:
+            raise ValueError("una moneta non è di questa chiave")
+        h = tx.sighash_segwit(i, _sc.p2pkh(pub), int(m["sats"]))
+        tx.vin[i].witness = Witness([k.sign(h).serialize() + b"\x01", pub.sec()])
+    return {"hex": tx.serialize().hex(), "txid": tx.txid().hex(), "rete": int(rete),
+            "monete": scelte, "resto": int(avanzo), "resto_vout": resto_vout}
+
+
+def _salvadanaio_oc_nuovo_indirizzo(con, ramo: int, tg_id: int = 0) -> str:
+    """Un indirizzo nuovo del conto sul `ramo`, scritto. Non committa."""
+    xpub = _salvadanaio_oc_xpub()
+    r = con.execute("SELECT COALESCE(MAX(numero), -1) FROM salvadanaio_oc_indirizzi "
+                    "WHERE xpub=? AND ramo=?", (xpub, int(ramo))).fetchone()
+    numero = int(r[0]) + 1
+    ind = salvadanaio_oc_indirizzo_da(xpub, ramo, numero)
+    con.execute("INSERT INTO salvadanaio_oc_indirizzi(xpub, ramo, numero, tg_id, "
+                "indirizzo, creato) VALUES(?,?,?,?,?,?)",
+                (xpub, int(ramo), numero, int(tg_id), ind, int(time.time())))
+    return ind
+
+
+def salvadanaio_oc_indirizzo_di(con, tg_id) -> str:
+    """L'indirizzo dove `tg_id` versa adesso: l'ultimo suo, finche' non ci
+    e' arrivato niente; sennò uno nuovo (un indirizzo, un versamento).
+    Non committa."""
+    xpub = _salvadanaio_oc_xpub()
+    r = con.execute("SELECT indirizzo FROM salvadanaio_oc_indirizzi WHERE xpub=? "
+                    "AND ramo=0 AND tg_id=? ORDER BY numero DESC LIMIT 1",
+                    (xpub, int(tg_id))).fetchone()
+    if r and not con.execute("SELECT 1 FROM salvadanaio_oc_monete WHERE indirizzo=?",
+                             (r["indirizzo"],)).fetchone():
+        return r["indirizzo"]
+    return _salvadanaio_oc_nuovo_indirizzo(con, 0, tg_id)
+
+
+def _salvadanaio_oc_registra(con, riga, utxo, adesso: int) -> list:
+    """Le monete che mempool dice su un indirizzo del portafoglio, scritte:
+    quelle nuove, quelle che si confermano, quelle sparite prima della
+    conferma (sostituite o cadute). Un versamento confermato si accredita
+    UNA volta (il `rif` e' txid:vout). Torna [(tg_id, sats)] accreditati
+    adesso. Non committa."""
+    accreditati, viste = [], set()
+    versamento = int(riga["ramo"]) == 0
+    for u in utxo or []:
+        try:
+            txid, vout, sats = str(u["txid"]), int(u["vout"]), int(u["value"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        viste.add((txid, vout))
+        conf = bool((u.get("status") or {}).get("confirmed"))
+        m = con.execute("SELECT * FROM salvadanaio_oc_monete WHERE txid=? AND vout=?",
+                        (txid, vout)).fetchone()
+        if not m:
+            con.execute("INSERT INTO salvadanaio_oc_monete(txid, vout, sats, indirizzo, "
+                        "tg_id, stato, nostra, creato) VALUES(?,?,?,?,?,?,?,?)",
+                        (txid, vout, sats, riga["indirizzo"],
+                         int(riga["tg_id"] or 0) if versamento else 0,
+                         "buona" if conf else "vista", 0 if versamento else 1, adesso))
+        elif m["stato"] == "vista" and conf:
+            con.execute("UPDATE salvadanaio_oc_monete SET stato='buona' WHERE txid=? "
+                        "AND vout=? AND stato='vista'", (txid, vout))
+        if versamento and conf and int(riga["tg_id"] or 0):
+            cur = con.execute("UPDATE salvadanaio_oc_monete SET accreditata=1 WHERE "
+                              "txid=? AND vout=? AND accreditata=0 AND nostra=0",
+                              (txid, vout))
+            if cur.rowcount and _salvadanaio_oc_movimento(
+                    con, riga["tg_id"], sats, "versamento", f"ov:{txid}:{vout}"):
+                accreditati.append((int(riga["tg_id"]), sats))
+    # un versamento visto e mai confermato che non c'e' piu': caduto o
+    # sostituito, non si aspetta per sempre (il resto nostro si', e' nostro)
+    for m in con.execute("SELECT txid, vout FROM salvadanaio_oc_monete WHERE "
+                         "indirizzo=? AND stato='vista' AND nostra=0 AND "
+                         "accreditata=0 AND uscita_id=0", (riga["indirizzo"],)).fetchall():
+        if (m["txid"], int(m["vout"])) not in viste:
+            con.execute("DELETE FROM salvadanaio_oc_monete WHERE txid=? AND vout=? "
+                        "AND stato='vista' AND accreditata=0", (m["txid"], m["vout"]))
+    return accreditati
+
+
+def _salvadanaio_oc_da_guardare(con, adesso: int) -> list:
+    """Gli indirizzi da chiedere a mempool: i versamenti dell'ultimo mese,
+    l'ultimo di ognuno sempre, e ogni indirizzo con una moneta in viaggio."""
+    try:
+        xpub = _salvadanaio_oc_xpub()
+    except Exception:
+        return []
+    return [dict(r) for r in con.execute(
+        "SELECT * FROM salvadanaio_oc_indirizzi i WHERE i.xpub=? AND ("
+        " (i.ramo=0 AND i.creato>=?)"
+        " OR (i.ramo=0 AND i.id IN (SELECT MAX(id) FROM salvadanaio_oc_indirizzi"
+        "     WHERE ramo=0 AND xpub=? GROUP BY tg_id))"
+        " OR EXISTS(SELECT 1 FROM salvadanaio_oc_monete m WHERE"
+        "     m.indirizzo=i.indirizzo AND m.stato='vista' AND m.uscita_id=0))"
+        " ORDER BY i.id DESC LIMIT 300",
+        (xpub, adesso - SALVADANAIO_OC_GUARDA_S, xpub))]
+
+
+async def _salvadanaio_oc_scansiona(adesso: int = None) -> None:
+    """Chiede a mempool le monete degli indirizzi da guardare e le scrive.
+    Rete muta: si riprova al giro dopo, niente si accredita alla cieca."""
+    adesso = int(adesso or time.time())
+    con = db()
+    try:
+        _tabelle_salvadanaio_oc(con)
+        righe = _salvadanaio_oc_da_guardare(con, adesso)
+    finally:
+        con.close()
+    arrivati = []
+    for riga in righe:
+        try:
+            utxo = await onchain_mempool_utxo(riga["indirizzo"])
+        except Exception as e:
+            print(f"⚠️ salvadanaio on-chain: mempool muto: {e}", flush=True)
+            break
+        con = db()
+        try:
+            arrivati += _salvadanaio_oc_registra(con, riga, utxo, adesso)
+            con.commit()
+        finally:
+            con.close()
+    for tg, sats in arrivati:
+        await notifica(tg, salvadanaio_oc_testo_arrivato(sats))
+        await _salvadanaio_oc_guarda_tetto(tg)
+
+
+def salvadanaio_oc_testo_arrivato(sats: int) -> str:
+    """PURA: a chi ha versato, alla conferma."""
+    return (f"🐷 Sono arrivati {_fmt_sats(sats)} sats on-chain nel tuo "
+            "salvadanaio di vendita.")
+
+
+async def _salvadanaio_oc_guarda_tetto(tg_id: int) -> None:
+    """Un versamento on-chain non si puo' rifiutare: se qualcuno passa il
+    tetto (ha versato due volte sullo stesso indirizzo, o oltre il posto),
+    i sats restano suoi, e i moderatori lo sanno una volta."""
+    t = int(SALVADANAIO_ONCHAIN_TETTO_SATS or 0)
+    if t <= 0 or int(tg_id) in _salvadanaio_oc_freno["tetto"]:
+        return
+    con = db()
+    try:
+        dentro = salvadanaio_oc_saldo(con, tg_id) + salvadanaio_oc_bloccati(con, tg_id)
+    finally:
+        con.close()
+    if dentro > t:
+        _salvadanaio_oc_freno["tetto"].add(int(tg_id))
+        await notifica_admin(
+            f"🐷 <b>Salvadanaio on-chain oltre il tetto</b>: tg {int(tg_id)} ha "
+            f"{_fmt_sats(dentro)} sats, il tetto è {_fmt_sats(t)}. I sats sono "
+            "suoi e restano: se serve, chiedetegli di ritirare l'eccedenza.",
+            argomento="moderazione")
+
+
+async def onchain_mempool_tx_confermata(txid: str):
+    """True confermata, False in mempool, None se mempool non la conosce.
+    Solleva se la rete non risponde."""
+    async with httpx.AsyncClient(timeout=10) as cl:
+        r = await cl.get(f"{onchain_mempool_api()}/tx/{txid}/status")
+        if r.status_code == 404:
+            return None
+        r.raise_for_status()
+        return bool(r.json().get("confirmed"))
+
+
+def _salvadanaio_oc_firma(con, tipo: str, rif: str, tg_id: int, verso: str,
+                          sats: int, rete_max: int, tariffa: float) -> dict:
+    """LA FIRMA, dentro la mano unica: sceglie le monete, firma, e scrive
+    l'uscita PRIMA di trasmetterla (con le monete segnate spese e il resto
+    gia' nostro): un giro che muore dopo la ritrasmette, mai la rifa'
+    diversa. Una seconda chiamata con lo stesso `rif` torna la prima.
+    ValueError col perche'. Non committa (chi chiama scrive le sue righe
+    nello stesso colpo, o torna indietro)."""
+    gia = con.execute("SELECT * FROM salvadanaio_oc_uscite WHERE rif=?", (rif,)).fetchone()
+    if gia:
+        return dict(gia)
+    xpub = _salvadanaio_oc_xpub()
+    monete = [dict(r) for r in con.execute(
+        "SELECT m.*, i.ramo, i.numero FROM salvadanaio_oc_monete m JOIN "
+        "salvadanaio_oc_indirizzi i ON i.indirizzo=m.indirizzo WHERE i.xpub=? "
+        "AND m.uscita_id=0 AND (m.stato='buona' OR (m.stato='vista' AND m.nostra=1))",
+        (xpub,))]
+    if con.execute("SELECT 1 FROM salvadanaio_oc_indirizzi WHERE indirizzo=?",
+                   (verso,)).fetchone():
+        raise ValueError("non si manda al portafoglio stesso")
+    resto = _salvadanaio_oc_nuovo_indirizzo(con, 1, 0)
+    conto = _salvadanaio_oc_conto_privato()
+    c = salvadanaio_oc_costruisci(monete, [(verso, int(sats))], resto, tariffa, rete_max,
+                                  lambda r, n: conto.derive([r, n]).key, _onchain_rete())
+    adesso = int(time.time())
+    con.execute("INSERT INTO salvadanaio_oc_uscite(tipo, rif, tg_id, verso, sats, rete, "
+                "txid, hex, stato, creato, aggiornato) VALUES(?,?,?,?,?,?,?,?,"
+                "'firmata',?,?)", (tipo, rif, int(tg_id), verso, int(sats), c["rete"],
+                                   c["txid"], c["hex"], adesso, adesso))
+    uid = con.execute("SELECT last_insert_rowid()").fetchone()[0]
+    for m in c["monete"]:
+        cur = con.execute("UPDATE salvadanaio_oc_monete SET stato='spesa', uscita_id=? "
+                          "WHERE txid=? AND vout=? AND uscita_id=0", (uid, m["txid"], m["vout"]))
+        if not cur.rowcount:
+            raise ValueError("una moneta è già stata spesa")
+    if c["resto"]:
+        con.execute("INSERT INTO salvadanaio_oc_monete(txid, vout, sats, indirizzo, tg_id, "
+                    "stato, nostra, creato) VALUES(?,?,?,?,0,'vista',1,?)",
+                    (c["txid"], c["resto_vout"], c["resto"], resto, adesso))
+    return dict(con.execute("SELECT * FROM salvadanaio_oc_uscite WHERE id=?",
+                            (uid,)).fetchone())
+
+
+async def _salvadanaio_oc_trasmetti(uscita_id: int) -> str:
+    """Manda in rete un'uscita firmata (la stessa, byte per byte, ogni
+    volta). La rete muta non cambia niente; un rifiuto si conta, e dopo
+    SALVADANAIO_OC_TRASMISSIONI_MAX l'uscita si ferma e decide una
+    persona. Torna lo stato."""
+    con = db()
+    u = con.execute("SELECT * FROM salvadanaio_oc_uscite WHERE id=?",
+                    (int(uscita_id),)).fetchone()
+    con.close()
+    if not u or u["stato"] not in ("firmata", "trasmessa"):
+        return u["stato"] if u else ""
+    adesso = int(time.time())
+    try:
+        await onchain_mempool_invia(u["hex"])
+    except ValueError as e:
+        testo = str(e).lower()
+        if not any(x in testo for x in ("already", "known", "in block chain")):
+            con = db()
+            try:
+                con.execute("UPDATE salvadanaio_oc_uscite SET tentativi=tentativi+1, "
+                            "errore=?, aggiornato=? WHERE id=?",
+                            (str(e)[:200], adesso, u["id"]))
+                cur = con.execute(
+                    "UPDATE salvadanaio_oc_uscite SET stato='ferma' WHERE id=? AND "
+                    "stato='firmata' AND tentativi>=?",
+                    (u["id"], SALVADANAIO_OC_TRASMISSIONI_MAX))
+                con.commit()
+            finally:
+                con.close()
+            if cur.rowcount:
+                await notifica_admin(
+                    f"⛔ <b>Salvadanaio on-chain: un'uscita non parte</b> (#{u['id']}, "
+                    f"{u['tipo']}, {_fmt_sats(u['sats'])} sats): la rete la rifiuta "
+                    f"({html.escape(str(e)[:120])}). È ferma: guardatela prima di "
+                    "fare altro.", argomento="errori", urgente=True)
+                return "ferma"
+            return u["stato"]
+    except Exception as e:
+        print(f"🔁 salvadanaio on-chain: uscita #{u['id']}: {e}", flush=True)
+        return u["stato"]
+    con = db()
+    try:
+        con.execute("UPDATE salvadanaio_oc_uscite SET stato='trasmessa', trasmessa_il=?, "
+                    "aggiornato=? WHERE id=? AND stato IN ('firmata','trasmessa')",
+                    (adesso, adesso, u["id"]))
+        con.commit()
+    finally:
+        con.close()
+    return "trasmessa"
+
+
+def salvadanaio_oc_ordini_vivi(con, tg_id, adesso: int = None) -> list:
+    """Gli ordini «Vendi BTC» ON-CHAIN di `tg_id` ancora nel libro, a prezzo
+    di mercato, in euro o in franchi (niente USDT, monete, PayCode,
+    Barattozon): premio, metodi, cifra (minimo e massimo in euro), valuta
+    e il recapito che ci ha scritto. Senza tabella: []."""
+    adesso = int(adesso or time.time())
+    try:
+        righe = con.execute(
+            "SELECT * FROM p2p_onchain_ordini WHERE maker_id=? AND lato='sell' "
+            "AND stato='pending' AND scade>?", (int(tg_id), adesso)).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    fuori = []
+    for o in righe:
+        try:
+            if (not _p2p_onchain_mercato(o) or p2p_onchain_usdt(o) or p2p_onchain_coin(o)
+                    or p2p_onchain_tab_compra(o)
+                    or str(_p2p_onchain_campo(o, "paycode", "") or "")):
+                continue
+            capi = p2p_onchain_intervallo_libro(o)
+            lo, hi = capi if capi else (int(o["euro_cent"] or 0), int(o["euro_cent"] or 0))
+            if hi <= 0:
+                continue
+            fuori.append({"ordine": int(o["id"]),
+                          "premio": float(_p2p_onchain_campo(o, "premio", 0) or 0),
+                          "metodi": [str(m) for m in _p2p_onchain_metodi(o)],
+                          "euro_min": lo / 100, "euro_max": hi / 100,
+                          "fiat": p2p_onchain_valuta(o),
+                          "recapito": str(o["recapito"] or "").strip()})
+        except Exception:
+            continue
+    return fuori
+
+
+def salvadanaio_oc_ordine_per(ordini, fiat: str, pronti, metodo: str = "") -> dict:
+    """PURA: fra gli ordini on-chain vivi di chi vende, quello con cui il
+    salvadanaio on-chain vende in `fiat`. Un metodo e' buono se l'ordine
+    ce l'ha e chi vende ha dove riceverli: un recapito nel conto (`pronti`)
+    o quello scritto nell'ordine. Vince il premio piu' basso, poi l'id."""
+    buoni = []
+    for o in ordini or []:
+        if str(o.get("fiat") or "EUR").upper() != fiat:
+            continue
+        nomi = {str(m).strip().lower() for m in o.get("metodi") or []}
+        metodi = [m for m in SALVADANAIO_METODI if m.lower() in nomi
+                  and (m in SALVADANAIO_METODI_CHF) == (fiat == "CHF")
+                  and (m in (pronti or []) or o.get("recapito"))]
+        if not metodi or (metodo and metodo not in metodi):
+            continue
+        buoni.append(dict(o, metodi=metodi))
+    if not buoni:
+        return None
+    return min(buoni, key=lambda o: (float(o.get("premio") or 0), int(o.get("ordine") or 0)))
+
+
+def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
+    """Le offerte del salvadanaio on-chain per $₿aratto on-chain, vestite
+    come gli ordini del libro: id 'so<conto>' ('so<conto>f' in franchi),
+    premio, metodi e cifra dal suo ordine, e `sats_max` (il deposito piu'
+    grande che il saldo copre, commissione e riserva di rete comprese).
+    Mai il proprio, mai chi e' spento, vuoto o senza ordine."""
+    _tabelle_salvadanaio_oc(con)
+    rete = salvadanaio_oc_rete_riserva(tariffa)
+    fuori = []
+    for r in con.execute("SELECT id, tg_id FROM salvadanaio_conti WHERE acceso=1 "
+                         "AND tg_id<>?", (int(tg_id or 0),)).fetchall():
+        c = _conto_salvadanaio(con, conto_id=r["id"])
+        if not c:
+            continue
+        smax = salvadanaio_sats_max(salvadanaio_oc_saldo(con, c["tg_id"]) - rete, fee)
+        if smax < SALVADANAIO_OC_MIN_SATS:
+            continue
+        vivi = salvadanaio_oc_ordini_vivi(con, c["tg_id"])
+        for fiat, coda in (("EUR", ""), ("CHF", "f")):
+            o = salvadanaio_oc_ordine_per(vivi, fiat, c["pronti"])
+            if not o:
+                continue
+            fuori.append({"id": f"so{c['id']}{coda}", "conto": int(c["id"]),
+                          "fiat": fiat, "metodi": o["metodi"], "premio": o["premio"],
+                          "sats_max": smax, "euro_min": o["euro_min"],
+                          "euro_max": o["euro_max"],
+                          "creato": int(c.get("aggiornato") or 0),
+                          "minuti": SALVADANAIO_INVIO_S // 60})
+    return fuori
+
+
+def salvadanaio_oc_vivi_di_compratore(con, compratore) -> int:
+    try:
+        segni = ",".join("?" * len(SALVADANAIO_VIVI))
+        r = con.execute("SELECT COUNT(*) FROM salvadanaio_oc_impegni WHERE "
+                        f"compratore_tg=? AND stato IN ({segni})",
+                        (int(compratore),) + SALVADANAIO_VIVI).fetchone()
+    except sqlite3.OperationalError:
+        return 0
+    return int(r[0] or 0)
+
+
+def salvadanaio_oc_troppi_vivi(con, compratore) -> bool:
+    """Un acquisto vivo alla volta per chi compra (come in Lightning)."""
+    tetto = int(SALVADANAIO_ACQUISTI_VIVI_MAX or 0)
+    return tetto > 0 and salvadanaio_oc_vivi_di_compratore(con, compratore) >= tetto
+
+
+def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
+                           metodo: str, fee, rete: int, cambi) -> dict:
+    """Il giudice dell'acquisto, PRIMA di scrivere: il conto c'e', e'
+    acceso, non e' il proprio; chi vende ha un ordine on-chain nel libro
+    col metodo e la cifra; gli euro del telefono stanno nella misura del
+    server; il saldo copre deposito, commissione e riserva di rete.
+    HTTPException col motivo."""
+    try:
+        c = (_conto_salvadanaio(con, conto_id=conto_id)
+             if isinstance(conto_id, int) and not isinstance(conto_id, bool) else None)
+    except sqlite3.OperationalError:
+        c = None
+    if not c or not c["acceso"] or int(c["tg_id"]) == int(compratore):
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    if salvadanaio_oc_troppi_vivi(con, compratore):
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    fiat = salvadanaio_fiat(metodo)
+    o = salvadanaio_oc_ordine_per(salvadanaio_oc_ordini_vivi(con, c["tg_id"]),
+                                  fiat, c["pronti"], metodo)
+    if (not o or isinstance(euro, bool) or not isinstance(euro, int)
+            or not (o["euro_min"] - 1e-9 <= euro <= o["euro_max"] + 1e-9)):
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    cambio = float(cambi(fiat.lower()) or 0)
+    if fee <= 0 or cambio <= 0:
+        raise HTTPException(503, "Il cambio non è disponibile: riprova fra poco")
+    giusti = salvadanaio_euro(deposito, fee, o["premio"], cambio)
+    if (giusti <= 0 or euro < giusti * (1 - SALVADANAIO_TOLLERANZA)
+            or euro > giusti * 1.10 + 1):
+        raise HTTPException(409, "Il prezzo è cambiato: riprova")
+    commissione = salvadanaio_commissione(deposito, fee)
+    if salvadanaio_oc_saldo(con, c["tg_id"]) < deposito + commissione + int(rete):
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    recapito = c["recapiti"].get(metodo, "").strip() or o["recapito"]
+    return {"conto": c, "venditore": int(c["tg_id"]), "sats": int(deposito),
+            "commissione": commissione, "rete": int(rete), "euro": int(euro),
+            "metodo": metodo, "recapito": recapito, "fiat": fiat}
+
+
+def salvadanaio_oc_blocca(con, p: dict, oc_ordine: int, compratore: int) -> bool:
+    """Nello stesso tratto senza await della rotta: il saldo si rilegge e
+    i sats si bloccano (riga negativa) nello stesso colpo in cui nasce
+    l'impegno. Falso = non basta piu'. Non committa."""
+    tot = int(p["sats"]) + int(p["commissione"]) + int(p["rete"])
+    if salvadanaio_oc_saldo(con, p["venditore"]) < tot:
+        return False
+    if salvadanaio_oc_troppi_vivi(con, compratore):
+        return False
+    try:
+        con.execute(
+            "INSERT INTO salvadanaio_oc_impegni(oc_ordine, venditore_tg, compratore_tg, "
+            "sats, commissione, rete, euro, fiat, metodo, recapito, stato, creato) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,'attesa',?)",
+            (int(oc_ordine), p["venditore"], int(compratore), int(p["sats"]),
+             int(p["commissione"]), int(p["rete"]), int(p["euro"]), p["fiat"],
+             p["metodo"], p["recapito"], int(time.time())))
+    except sqlite3.IntegrityError:
+        return False
+    return _salvadanaio_oc_movimento(con, p["venditore"], -tot, "blocco",
+                                     f"b:{int(oc_ordine)}")
+
+
+def _salvadanaio_oc_libera(con, imp, adesso=None, solo_attesa: bool = False) -> bool:
+    """I sats tornano liberi (riga `s:`) e l'impegno si chiude, una volta
+    sola. MAI CON UN'USCITA FIRMATA: i sats possono essere gia' in rete.
+    Non committa."""
+    stati = "('attesa')" if solo_attesa else "('attesa','inviato','disputa','confermato')"
+    cur = con.execute("UPDATE salvadanaio_oc_impegni SET stato='liberato', chiuso_il=? "
+                      f"WHERE id=? AND stato IN {stati} AND uscita_id=0",
+                      (int(adesso or time.time()), int(imp["id"])))
+    if not cur.rowcount:
+        return False
+    _salvadanaio_oc_movimento(con, imp["venditore_tg"],
+                              int(imp["sats"]) + int(imp["commissione"]) + int(imp["rete"]),
+                              "sblocco", f"s:{int(imp['oc_ordine'])}")
+    return True
+
+
+def salvadanaio_oc_libera_ordine(con, oc_ordine: int) -> bool:
+    """Chi compra annulla l'ordine on-chain PRIMA di «Ho inviato gli euro»:
+    i sats tornano liberi subito. Non committa; senza tabelle niente."""
+    try:
+        imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE oc_ordine=?",
+                          (int(oc_ordine),)).fetchone()
+    except sqlite3.OperationalError:
+        return False
+    return bool(imp and _salvadanaio_oc_libera(con, imp, solo_attesa=True))
+
+
+def _tastiera_salvadanaio_oc(imp_id: int, fiat: str = "EUR") -> dict:
+    parola = "i franchi" if fiat == "CHF" else "gli euro"
+    return {"inline_keyboard": [[
+        {"text": f"Ho ricevuto {parola}", "callback_data": f"sdo:ok:{int(imp_id)}"},
+        {"text": "Non li vedo", "callback_data": f"sdo:no:{int(imp_id)}"}]]}
+
+
+async def _avvisa_arrivo_salvadanaio_oc(imp_id: int) -> None:
+    con = db()
+    imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE id=?",
+                      (imp_id,)).fetchone()
+    con.close()
+    if not imp:
+        return
+    await bot_api("sendMessage", {
+        "chat_id": int(imp["venditore_tg"]),
+        "text": salvadanaio_testo_arrivo(imp["euro"], imp["metodo"], imp["fiat"]),
+        "reply_markup": _tastiera_salvadanaio_oc(imp_id, imp["fiat"])})
+
+
+def _salvadanaio_oc_conferma(imp_id: int, chi: int, admin: bool = False) -> str:
+    """«Ho ricevuto gli euro» (o un moderatore per chi vende): 'confermato'.
+    '' = gia' deciso o non suo."""
+    con = db()
+    try:
+        imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE id=?",
+                          (imp_id,)).fetchone()
+        if not imp or (not admin and int(imp["venditore_tg"]) != int(chi)):
+            return ""
+        cur = con.execute("UPDATE salvadanaio_oc_impegni SET stato='confermato', "
+                          "confermato_il=?, deciso_da=? WHERE id=? AND stato IN "
+                          "('attesa','inviato','disputa')",
+                          (int(time.time()), int(chi), imp_id))
+        con.commit()
+        return "confermato" if cur.rowcount else ""
+    finally:
+        con.close()
+
+
+async def _salvadanaio_oc_ai_moderatori(imp_id: int, perche: str) -> None:
+    con = db()
+    imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE id=?",
+                      (imp_id,)).fetchone()
+    con.close()
+    if not imp:
+        return
+    soldi = f"{imp['euro']} {'CHF' if imp['fiat'] == 'CHF' else '€'}"
+    await notifica_admin(
+        f"🐷 <b>Salvadanaio on-chain, ordine on-chain #{imp['oc_ordine']}</b>: {perche}\n"
+        f"{soldi} con {html.escape(SALVADANAIO_NOMI.get(imp['metodo'], imp['metodo']))} "
+        f"da tg {imp['compratore_tg']} a tg {imp['venditore_tg']}. "
+        f"I sats ({_fmt_sats(imp['sats'])} + {_fmt_sats(imp['commissione'])} di "
+        f"commissione + {_fmt_sats(imp['rete'])} per la rete) restano bloccati "
+        "finché non decidete.",
+        argomento="moderazione", urgente=True,
+        tastiera={"inline_keyboard": [[
+            {"text": "✅ Euro arrivati: paga", "callback_data": f"sdo:paga:{imp_id}"},
+            {"text": "↩️ Non arrivati: annulla", "callback_data": f"sdo:libera:{imp_id}"}]]})
+
+
+async def _salvadanaio_oc_disputa(imp_id: int, perche: str,
+                                  stati=("attesa", "inviato")) -> bool:
+    con = db()
+    segni = ",".join("?" * len(stati))
+    cur = con.execute("UPDATE salvadanaio_oc_impegni SET stato='disputa' WHERE id=? "
+                      f"AND stato IN ({segni})", (imp_id,) + tuple(stati))
+    con.commit()
+    con.close()
+    if cur.rowcount:
+        await _salvadanaio_oc_ai_moderatori(imp_id, perche)
+    return bool(cur.rowcount)
+
+
+async def _salvadanaio_oc_annulla(imp_id: int, avvisa_compratore: bool = True) -> bool:
+    """L'acquisto cade: i sats tornano liberi e l'ordine on-chain che
+    aspettava (e su cui non e' arrivato niente) si chiude."""
+    con = db()
+    try:
+        imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE id=?",
+                          (imp_id,)).fetchone()
+        if not imp or not _salvadanaio_oc_libera(con, imp):
+            con.commit()
+            return False
+        adesso = int(time.time())
+        con.execute("UPDATE onchain_ordini SET stato='annullato', chiuso_il=?, "
+                    "aggiornato=? WHERE id=? AND stato='attesa' AND visti_sats=0",
+                    (adesso, adesso, imp["oc_ordine"]))
+        con.commit()
+    finally:
+        con.close()
+    if avvisa_compratore:
+        await notifica(int(imp["compratore_tg"]), _testo_via_euro("annullato", ""))
+    return True
+
+
+async def _salvadanaio_oc_paga(imp_id: int) -> bool:
+    """Gli euro sono arrivati (lo dice chi vende, o un moderatore): i
+    bitcoin partono dal portafoglio verso l'indirizzo 2-di-3 dell'ordine
+    on-chain del mercatino. Prima si guarda l'ordine: se non aspetta piu'
+    (chiuso, o qualcun altro ci ha gia' mandato dei sats) niente parte, e
+    decide una persona. La firma si scrive prima di trasmettere; la rete
+    muta la lascia ferma lì, e il giro la ritrasmette. Vero = trasmessa."""
+    async with _salvadanaio_oc_mani[imp_id]:
+        con = db()
+        try:
+            imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE id=?",
+                              (imp_id,)).fetchone()
+            o = con.execute("SELECT o.*, i.indirizzo AS dove FROM onchain_ordini o "
+                            "JOIN onchain_indirizzi i ON i.id=o.indirizzo_id WHERE o.id=?",
+                            (imp["oc_ordine"],)).fetchone() if imp else None
+        finally:
+            con.close()
+        if not imp or imp["stato"] not in ("confermato", "pagato"):
+            return False
+        if imp["stato"] == "pagato":
+            return True
+        uscita = int(imp["uscita_id"] or 0)
+        if not uscita:
+            perche = ""
+            if not o or o["stato"] != "attesa":
+                perche = ("chi vende ha confermato gli euro, ma l'ordine on-chain "
+                          "non aspetta più il pagamento.")
+            elif int(o["visti_sats"] or 0) > 0:
+                perche = ("sull'indirizzo dell'ordine sono già arrivati dei sats da "
+                          "qualcun altro: quelli del salvadanaio non sono usciti.")
+            if perche:
+                await _salvadanaio_oc_disputa(imp_id, perche, stati=("confermato",))
+                return False
+            tariffa = await onchain_mempool_tariffa()
+            async with _salvadanaio_oc_mano:
+                con = db()
+                try:
+                    u = _salvadanaio_oc_firma(con, "pagamento", f"p:{imp_id}",
+                                              int(imp["venditore_tg"]), o["dove"],
+                                              int(imp["sats"]), int(imp["rete"]), tariffa)
+                    cur = con.execute("UPDATE salvadanaio_oc_impegni SET uscita_id=? "
+                                      "WHERE id=? AND stato='confermato' AND uscita_id=0",
+                                      (u["id"], imp_id))
+                    if not cur.rowcount:
+                        con.rollback()
+                        return False
+                    if int(u["rete"]) > int(imp["rete"]):
+                        con.execute("UPDATE salvadanaio_oc_uscite SET perso=? WHERE id=?",
+                                    (int(u["rete"]) - int(imp["rete"]), u["id"]))
+                    con.commit()
+                    uscita = int(u["id"])
+                except ValueError as e:
+                    con.rollback()
+                    print(f"🐷 salvadanaio on-chain #{imp_id}: non firmo ancora: {e}",
+                          flush=True)
+                    return False
+                finally:
+                    con.close()
+        stato = await _salvadanaio_oc_trasmetti(uscita)
+        if stato not in ("trasmessa", "confermata"):
+            return False
+        con = db()
+        try:
+            u = con.execute("SELECT rete FROM salvadanaio_oc_uscite WHERE id=?",
+                            (uscita,)).fetchone()
+            cur = con.execute("UPDATE salvadanaio_oc_impegni SET stato='pagato', chiuso_il=? "
+                              "WHERE id=? AND stato='confermato'", (int(time.time()), imp_id))
+            avanzo = int(imp["rete"]) - min(int(u["rete"]), int(imp["rete"]))
+            if cur.rowcount and avanzo > 0:
+                _salvadanaio_oc_movimento(con, imp["venditore_tg"], avanzo,
+                                          "rete_avanzo", f"ra:{imp_id}")
+            con.commit()
+        finally:
+            con.close()
+    if cur.rowcount:
+        await notifica(int(imp["compratore_tg"]), _testo_via_euro("concluso", ""))
+    return True
+
+
+def salvadanaio_oc_indirizzo_valido(testo: str) -> str:
+    """PURA (embit a parte): l'indirizzo pulito se e' un indirizzo della
+    rete di adesso, sennò ''."""
+    from embit import script as _sc
+    s = str(testo or "").strip()
+    if not s or len(s) > 100:
+        return ""
+    try:
+        sp = _sc.address_to_scriptpubkey(s)
+        rifatto = sp.address(_onchain_rete())
+    except Exception:
+        return ""
+    if s.lower().startswith(("bc1", "tb1")):
+        return rifatto if rifatto == s.lower() else ""
+    return rifatto if rifatto == s else ""
+
+
+def salvadanaio_oc_ritiri_finiti(con, tg_id, adesso=None) -> bool:
+    """I ritiri on-chain di oggi sono finiti? (lo stesso limite di quelli
+    Lightning, contato a parte)"""
+    tetto = int(SALVADANAIO_RITIRI_AL_GIORNO or 0)
+    if tetto <= 0:
+        return False
+    n = con.execute("SELECT COUNT(*) FROM salvadanaio_oc_uscite WHERE tipo='ritiro' "
+                    "AND tg_id=? AND creato>?",
+                    (int(tg_id), int(adesso or time.time()) - 86400)).fetchone()[0]
+    return int(n or 0) >= tetto
+
+
+def salvadanaio_oc_stato(con, uid: int, per_me: bool) -> dict:
+    """La parte on-chain del riquadro 🐷, o None se per lui non c'e'."""
+    _tabelle_salvadanaio_oc(con)
+    saldo = salvadanaio_oc_saldo(con, uid)
+    bloccati = salvadanaio_oc_bloccati(con, uid)
+    arrivo = salvadanaio_oc_in_arrivo(con, uid)
+    if not per_me and not (saldo or bloccati or arrivo):
+        return None
+    attese = [dict(r) for r in con.execute(
+        "SELECT id, oc_ordine, euro, fiat, metodo, stato, inviato_il FROM "
+        "salvadanaio_oc_impegni WHERE venditore_tg=? AND stato IN "
+        "('attesa','inviato','disputa') ORDER BY id DESC LIMIT 20", (int(uid),))]
+    ritiri = [dict(r) for r in con.execute(
+        "SELECT id, sats, rete, txid, stato, creato FROM salvadanaio_oc_uscite "
+        "WHERE tipo='ritiro' AND tg_id=? ORDER BY id DESC LIMIT 3", (int(uid),))]
+    return {"saldo": saldo, "bloccati": bloccati, "in_arrivo": arrivo,
+            "tetto": int(SALVADANAIO_ONCHAIN_TETTO_SATS or 0),
+            "posto": salvadanaio_oc_posto(con, uid) if per_me else 0,
+            "min": SALVADANAIO_OC_MIN_SATS, "attese": attese, "ritiri": ritiri,
+            "solo_ritiro": not per_me,
+            "ritiri_fermi": bool(_salvadanaio_oc_freno["fermo"]),
+            "ordini": len(salvadanaio_oc_ordini_vivi(con, uid)) if per_me else 0,
+            "rete": ONCHAIN_RETE}
+
+
+@app.post("/api/salvadanaio/onchain/indirizzo")
+async def salvadanaio_oc_indirizzo(x_tg_init_data: str = Header(""),
+                                   barattolo_sessione: str = Cookie("")):
+    """«Versa on-chain»: l'indirizzo dove mandare i bitcoin, se c'e' posto
+    sotto il tetto. Il saldo sale alla prima conferma."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    uid = int(user["id"])
+    if not salvadanaio_oc_per(uid):
+        raise HTTPException(404, "Non trovato")
+    con = db()
+    try:
+        _tabelle_salvadanaio_oc(con)
+        posto = salvadanaio_oc_posto(con, uid)
+        if posto < SALVADANAIO_OC_MIN_SATS:
+            raise HTTPException(409, f"Il salvadanaio on-chain tiene al massimo "
+                                     f"{_fmt_sats(SALVADANAIO_ONCHAIN_TETTO_SATS)} sats: "
+                                     "è pieno")
+        ind = salvadanaio_oc_indirizzo_di(con, uid)
+        con.commit()
+    finally:
+        con.close()
+    return {"indirizzo": ind, "posto": posto, "min": SALVADANAIO_OC_MIN_SATS}
+
+
+@app.post("/api/salvadanaio/onchain/ritira")
+async def salvadanaio_oc_ritira(req: Request, x_tg_init_data: str = Header(""),
+                                barattolo_sessione: str = Cookie("")):
+    """Ritira on-chain verso un indirizzo suo: `{indirizzo, sats}` o
+    `{indirizzo, tutto: true}`. La rete la paga chi ritira. Il saldo scende
+    nello stesso colpo in cui si firma; poi la transazione parte."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    uid = int(user["id"])
+    if not _salvadanaio_oc_chiave():
+        raise HTTPException(404, "Non trovato")
+    if _salvadanaio_oc_freno["fermo"]:
+        raise HTTPException(503, "I ritiri sono fermi per un controllo: riprova più tardi")
+    d = await leggi_json(req)
+    verso = salvadanaio_oc_indirizzo_valido(d.get("indirizzo"))
+    if not verso:
+        raise HTTPException(400, f"Non è un indirizzo bitcoin valido "
+                                 f"(deve cominciare per {_onchain_prefisso('indirizzo')}…, "
+                                 "o essere un indirizzo bitcoin di questa rete)")
+    tutto = d.get("tutto") is True
+    sats = d.get("sats")
+    if not tutto and (isinstance(sats, bool) or not isinstance(sats, int)
+                      or sats < SALVADANAIO_OC_MIN_SATS):
+        raise HTTPException(400, f"Si ritirano almeno {_fmt_sats(SALVADANAIO_OC_MIN_SATS)} "
+                                 "sats, o tutto")
+    tariffa = await onchain_mempool_tariffa()
+    async with _salvadanaio_oc_mano:
+        con = db()
+        try:
+            _tabelle_salvadanaio_oc(con)
+            if salvadanaio_oc_ritiri_finiti(con, uid):
+                raise HTTPException(429, f"Hai già fatto {SALVADANAIO_RITIRI_AL_GIORNO} "
+                                         "ritiri nelle ultime 24 ore: riprova domani")
+            saldo = salvadanaio_oc_saldo(con, uid)
+            if saldo <= 0 or (not tutto and sats > saldo):
+                raise HTTPException(409, "Non hai abbastanza sats liberi nel "
+                                         "salvadanaio on-chain")
+            monete = [dict(r) for r in con.execute(
+                "SELECT * FROM salvadanaio_oc_monete WHERE uscita_id=0 AND "
+                "(stato='buona' OR (stato='vista' AND nostra=1))")]
+            try:
+                if tutto:
+                    _, rete = salvadanaio_oc_quante(monete, saldo, tariffa, 2)
+                    sats = saldo - rete
+                else:
+                    _, rete = salvadanaio_oc_quante(monete, sats, tariffa, 2)
+            except ValueError:
+                raise HTTPException(503, "Il salvadanaio on-chain aspetta una conferma "
+                                         "della rete: riprova fra una decina di minuti")
+            if sats < ONCHAIN_POLVERE or sats + rete > saldo:
+                raise HTTPException(409, "Non hai abbastanza sats liberi nel salvadanaio "
+                                         "on-chain (la rete costa "
+                                         f"{_fmt_sats(rete)} sats)")
+            try:
+                # il numero del ritiro, dentro la mano unica: mai due uguali
+                # (l'orologio in millisecondi lo sarebbe, con due tocchi)
+                n = con.execute("SELECT COUNT(*) FROM salvadanaio_oc_uscite WHERE "
+                                "tipo='ritiro' AND tg_id=?", (uid,)).fetchone()[0]
+                rif = f"r:{uid}:{int(n) + 1}"
+                u = _salvadanaio_oc_firma(con, "ritiro", rif, uid, verso, sats, rete, tariffa)
+            except ValueError as e:
+                con.rollback()
+                raise HTTPException(409, f"Il ritiro non si può fare adesso: {e}")
+            # la rete che costa davvero, mai oltre quel che resta del saldo
+            preso = sats + min(int(u["rete"]), saldo - sats)
+            _salvadanaio_oc_movimento(con, uid, -preso, "ritiro", f"or:{u['id']}")
+            if sats + int(u["rete"]) > preso:
+                con.execute("UPDATE salvadanaio_oc_uscite SET perso=? WHERE id=?",
+                            (sats + int(u["rete"]) - preso, u["id"]))
+            con.commit()
+        finally:
+            con.close()
+    stato = await _salvadanaio_oc_trasmetti(int(u["id"]))
+    return {"stato": stato, "sats": sats, "rete": int(u["rete"]), "txid": u["txid"]}
+
+
+@app.get("/api/salvadanaio/onchain/acquisti")
+async def salvadanaio_oc_acquisti(x_tg_init_data: str = Header(""),
+                                  barattolo_sessione: str = Cookie("")):
+    """Gli acquisti on-chain pagati in euro da un salvadanaio, di chi
+    compra (gli ultimi trenta): la pagina A li legge come scambi."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        _tabelle_salvadanaio_oc(con)
+        righe = [dict(r) for r in con.execute(
+            "SELECT id, oc_ordine, euro, fiat, metodo, recapito, stato, creato "
+            "FROM salvadanaio_oc_impegni WHERE compratore_tg=? ORDER BY id DESC "
+            "LIMIT 30", (int(user["id"]),))]
+    finally:
+        con.close()
+    for r in righe:
+        vivo = r["stato"] in ("attesa", "inviato", "disputa")
+        if not vivo:
+            r["recapito"] = ""
+        r["entro"] = int(r["creato"] or 0) + SALVADANAIO_INVIO_S if r["stato"] == "attesa" else 0
+    return {"acquisti": righe}
+
+
+@app.post("/api/salvadanaio/onchain/compra")
+async def salvadanaio_oc_compra(req: Request, x_tg_init_data: str = Header(""),
+                                barattolo_sessione: str = Cookie("")):
+    """«Continua» su un salvadanaio on-chain: `{ordine, conto, euro,
+    metodo}`. `ordine` e' l'ordine on-chain del mercatino appena nato alla
+    cassa (di chi compra, che aspetta i sats, senza niente sopra). Il
+    giudice e il blocco stanno nello stesso tratto senza await."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    uid = int(user["id"])
+    if not salvadanaio_oc_attivo() or not via_euro_onchain_ammesso(uid):
+        raise HTTPException(404, "Non trovato")
+    _frena("salvadanaio_oc_compra", uid)
+    d = await leggi_json(req)
+    oc_id = d.get("ordine")
+    if isinstance(oc_id, bool) or not isinstance(oc_id, int) or oc_id <= 0:
+        raise HTTPException(400, "Ordine non valido")
+    fee = _fee_p2p_ora()
+    if fee <= 0:
+        raise HTTPException(503, "Il cambio non è disponibile: riprova fra poco")
+    rete = salvadanaio_oc_rete_riserva(await onchain_mempool_tariffa())
+    adesso = int(time.time())
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        _tabelle_salvadanaio_oc(con)
+        r = con.execute("SELECT * FROM onchain_ordini WHERE id=?", (oc_id,)).fetchone()
+        if not r or int(r["compratore_id"]) != uid:
+            raise HTTPException(404, "Ordine non trovato")
+        if (r["stato"] != "attesa" or int(r["scade"] or 0) <= adesso
+                or int(r["visti_sats"] or 0) > 0):
+            raise HTTPException(409, "L'ordine del mercatino non aspetta più il pagamento")
+        if _via_euro_oc_esito(con, oc_id) == "vivo":
+            raise HTTPException(409, "Questo ordine lo paga già un altro scambio")
+        p = salvadanaio_oc_prepara(con, d.get("conto"), uid, int(r["importo_sats"]),
+                                   d.get("euro"), str(d.get("metodo") or ""), fee, rete,
+                                   cambio_noto_ora)
+        if not salvadanaio_oc_blocca(con, p, oc_id, uid):
+            con.rollback()
+            raise HTTPException(409, "Questa offerta non c'è più: riprova")
+        imp = con.execute("SELECT id FROM salvadanaio_oc_impegni WHERE oc_ordine=?",
+                          (oc_id,)).fetchone()
+        con.commit()
+    finally:
+        con.close()
+    return {"ok": True, "impegno": int(imp["id"])}
+
+
+@app.post("/api/salvadanaio/onchain/inviato/{imp_id}")
+async def salvadanaio_oc_inviato(imp_id: int, x_tg_init_data: str = Header(""),
+                                 barattolo_sessione: str = Cookie("")):
+    """«Ho inviato gli euro» di chi compra."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        _tabelle_salvadanaio_oc(con)
+        imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE id=?",
+                          (int(imp_id),)).fetchone()
+        if not imp or int(imp["compratore_tg"]) != int(user["id"]):
+            raise HTTPException(404, "Non trovato")
+        if imp["stato"] != "attesa":
+            return {"ok": True, "stato": imp["stato"]}
+        cur = con.execute("UPDATE salvadanaio_oc_impegni SET stato='inviato', inviato_il=? "
+                          "WHERE id=? AND stato='attesa'", (int(time.time()), imp["id"]))
+        con.commit()
+    finally:
+        con.close()
+    if cur.rowcount:
+        await _avvisa_arrivo_salvadanaio_oc(int(imp["id"]))
+    return {"ok": True, "stato": "inviato"}
+
+
+@app.post("/api/salvadanaio/onchain/ricevuto/{imp_id}")
+async def salvadanaio_oc_ricevuto(imp_id: int, x_tg_init_data: str = Header(""),
+                                  barattolo_sessione: str = Cookie("")):
+    """«Ho ricevuto gli euro» dal riquadro 🐷."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not _salvadanaio_oc_conferma(int(imp_id), int(user["id"])):
+        raise HTTPException(409, "Già deciso")
+    ok = await _salvadanaio_oc_paga(int(imp_id))
+    return {"ok": True, "pagato": ok}
+
+
+@app.post("/api/salvadanaio/onchain/non-arrivati/{imp_id}")
+async def salvadanaio_oc_non_arrivati(imp_id: int, x_tg_init_data: str = Header(""),
+                                      barattolo_sessione: str = Cookie("")):
+    """«Non li vedo» dal riquadro 🐷: decidono i moderatori."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    imp = con.execute("SELECT venditore_tg FROM salvadanaio_oc_impegni WHERE id=?",
+                      (int(imp_id),)).fetchone()
+    con.close()
+    if not imp or int(imp["venditore_tg"]) != int(user["id"]):
+        raise HTTPException(404, "Non trovato")
+    await _salvadanaio_oc_disputa(int(imp_id), "chi vende i bitcoin dice che gli "
+                                               "euro non sono arrivati.")
+    return {"ok": True}
+
+
+async def callback_salvadanaio_oc(cb: dict, dati: str):
+    """`sdo:ok|no:<id>` di chi vende; `sdo:paga|libera:<id>` dei moderatori."""
+    chi = int((cb.get("from") or {}).get("id") or 0)
+    azione, _, sid = dati.partition(":")
+    if not sid.isdigit() or not chi:
+        return
+    imp_id = int(sid)
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+
+    async def scrivi(testo):
+        if chat:
+            await bot_api("editMessageText", {
+                "chat_id": chat, "message_id": msg.get("message_id"),
+                "text": testo, "parse_mode": "HTML"})
+
+    if azione == "ok":
+        if _salvadanaio_oc_conferma(imp_id, chi):
+            await scrivi("✅ Fatto: i sats passano all'acquisto.")
+            await _salvadanaio_oc_paga(imp_id)
+        return
+    if azione == "no":
+        con = db()
+        imp = con.execute("SELECT venditore_tg FROM salvadanaio_oc_impegni WHERE id=?",
+                          (imp_id,)).fetchone()
+        con.close()
+        if imp and int(imp["venditore_tg"]) == chi and await _salvadanaio_oc_disputa(
+                imp_id, "chi vende i bitcoin dice che gli euro non sono arrivati."):
+            await scrivi("🛟 Va bene: ci pensano i moderatori. I tuoi sats restano "
+                         "fermi finché non decidono.")
+        return
+    if not e_admin(chi):
+        return
+    if azione == "paga":
+        if _salvadanaio_oc_conferma(imp_id, chi, admin=True):
+            ok = await _salvadanaio_oc_paga(imp_id)
+            await scrivi(f"✅ Salvadanaio on-chain #{imp_id}: "
+                         + ("bitcoin mandati al deposito dell'ordine." if ok else
+                            "confermato, l'invio si riprova da solo."))
+        else:
+            await scrivi(f"Salvadanaio on-chain #{imp_id}: già deciso.")
+    elif azione == "libera":
+        ok = await _salvadanaio_oc_annulla(imp_id)
+        await scrivi(f"↩️ Salvadanaio on-chain #{imp_id}: "
+                     + ("annullato, i sats tornano liberi." if ok else "già deciso."))
+
+
+def salvadanaio_oc_uscite_ora(con, da: int) -> int:
+    """I sats usciti dal portafoglio on-chain da `da` in poi (pagamenti e
+    ritiri firmati)."""
+    r = con.execute("SELECT COALESCE(SUM(sats),0) FROM salvadanaio_oc_uscite WHERE "
+                    "creato>=? AND stato<>'ferma'", (int(da),)).fetchone()
+    return int(r[0] or 0)
+
+
+async def _salvadanaio_oc_allarme_uscite(adesso=None) -> bool:
+    """L'allarme di Andrea anche on-chain: piu' della soglia in un'ora, i
+    moderatori lo sanno (al piu' un avviso all'ora). Non ferma niente."""
+    adesso = int(adesso or time.time())
+    soglia = salvadanaio_soglia_uscite(cambio_noto_ora())
+    if soglia <= 0:
+        return False
+    con = db()
+    try:
+        usciti = salvadanaio_oc_uscite_ora(con, adesso - 3600)
+    finally:
+        con.close()
+    if usciti <= soglia or adesso - _salvadanaio_oc_freno["uscite"] < 3600:
+        return False
+    _salvadanaio_oc_freno["uscite"] = adesso
+    await notifica_admin(
+        f"🚨 <b>Salvadanaio on-chain: nell'ultima ora sono usciti "
+        f"{_fmt_sats(usciti)} sats</b> (ritiri e acquisti pagati), più della "
+        f"soglia di {_fmt_sats(soglia)}. Se non ve lo aspettate, guardate subito.",
+        argomento="errori", urgente=True)
+    return True
+
+
+async def _salvadanaio_oc_quadratura() -> None:
+    """Le monete del portafoglio devono coprire quel che devono tutti i
+    salvadanai on-chain (le commissioni trattenute lo fanno solo salire).
+    Se non torna, i ritiri si fermano e i moderatori lo sanno."""
+    con = db()
+    try:
+        _tabelle_salvadanaio_oc(con)
+        cassa, dovuto = _salvadanaio_oc_cassa(con), _salvadanaio_oc_tutti(con)
+        perso = int(con.execute("SELECT COALESCE(SUM(perso),0) FROM "
+                                "salvadanaio_oc_uscite").fetchone()[0] or 0)
+    finally:
+        con.close()
+    if cassa + perso >= dovuto:
+        _salvadanaio_oc_freno["fermo"] = False
+        return
+    _salvadanaio_oc_freno["fermo"] = True
+    adesso = int(time.time())
+    if adesso - _salvadanaio_oc_freno["avvisato"] > 6 * 3600:
+        _salvadanaio_oc_freno["avvisato"] = adesso
+        await notifica_admin(
+            f"⛔ <b>Salvadanaio on-chain: i conti non tornano.</b> Le monete fanno "
+            f"{_fmt_sats(cassa)} sats, i salvadanai ne devono {_fmt_sats(dovuto)}. "
+            "I ritiri sono FERMI finché non torna.", argomento="errori", urgente=True)
+
+
+async def giro_salvadanaio_oc(adesso=None) -> None:
+    """Il giro: le monete nuove e confermate, le uscite da trasmettere e
+    da vedere confermate, gli acquisti (l'ora di chi compra, i promemoria
+    a chi vende, i moderatori dopo un giorno, i pagamenti da riprovare),
+    l'allarme delle uscite."""
+    adesso = int(adesso or time.time())
+    try:
+        await _salvadanaio_oc_scansiona(adesso)
+    except Exception as e:
+        print(f"⚠️ salvadanaio on-chain: monete: {e}", flush=True)
+    con = db()
+    try:
+        _tabelle_salvadanaio_oc(con)
+        firmate = [dict(r) for r in con.execute(
+            "SELECT id, stato, txid, trasmessa_il FROM salvadanaio_oc_uscite WHERE "
+            "stato IN ('firmata','trasmessa') ORDER BY id LIMIT 30")]
+        imp = [dict(r) for r in con.execute(
+            "SELECT i.*, o.stato AS ordine_stato, o.visti_sats AS ordine_visti FROM "
+            "salvadanaio_oc_impegni i LEFT JOIN onchain_ordini o ON o.id=i.oc_ordine "
+            "WHERE i.stato IN ('attesa','inviato','confermato')")]
+    finally:
+        con.close()
+    for u in firmate:
+        try:
+            if u["stato"] == "firmata":
+                await _salvadanaio_oc_trasmetti(u["id"])
+                continue
+            vista = await onchain_mempool_tx_confermata(u["txid"])
+            if vista:
+                con = db()
+                con.execute("UPDATE salvadanaio_oc_uscite SET stato='confermata', "
+                            "aggiornato=? WHERE id=? AND stato='trasmessa'", (adesso, u["id"]))
+                con.commit()
+                con.close()
+            elif vista is None and adesso - int(u["trasmessa_il"] or 0) > SALVADANAIO_OC_RITRASMETTI_S:
+                await _salvadanaio_oc_trasmetti(u["id"])
+        except Exception as e:
+            print(f"⚠️ salvadanaio on-chain: uscita #{u['id']}: {e}", flush=True)
+            break
+    for i in imp:
+        try:
+            if i["stato"] == "confermato":
+                if adesso - int(i["confermato_il"] or adesso) > SALVADANAIO_MODERATORI_S:
+                    await _salvadanaio_oc_disputa(
+                        i["id"], "gli euro sono confermati da un giorno, ma i bitcoin "
+                                 "non sono ancora partiti verso il deposito.",
+                        stati=("confermato",))
+                else:
+                    await _salvadanaio_oc_paga(i["id"])
+                continue
+            if i["ordine_stato"] != "attesa" or int(i["ordine_visti"] or 0) > 0:
+                # l'ordine e' caduto o l'ha pagato qualcun altro: prima di
+                # «Ho inviato» i sats tornano; dopo decidono i moderatori
+                if i["stato"] == "attesa":
+                    con = db()
+                    _salvadanaio_oc_libera(con, i, adesso)
+                    con.commit()
+                    con.close()
+                else:
+                    await _salvadanaio_oc_disputa(i["id"], "l'ordine on-chain non aspetta "
+                                                  "più il pagamento, ma chi compra ha "
+                                                  "detto di aver mandato gli euro.")
+                continue
+            if i["stato"] == "attesa" and adesso - int(i["creato"]) > SALVADANAIO_INVIO_S:
+                await _salvadanaio_oc_annulla(i["id"])
+                continue
+            if i["stato"] == "inviato":
+                passati = adesso - int(i["inviato_il"] or adesso)
+                if passati > SALVADANAIO_MODERATORI_S:
+                    await _salvadanaio_oc_disputa(i["id"], "chi vende i bitcoin non ha "
+                                                  "confermato in 24 ore.")
+                    continue
+                dovuti = sum(1 for s in SALVADANAIO_PROMEMORIA_S if passati >= s)
+                if dovuti > int(i["promemoria"] or 0):
+                    con = db()
+                    cur = con.execute("UPDATE salvadanaio_oc_impegni SET promemoria=? "
+                                      "WHERE id=? AND promemoria<?", (dovuti, i["id"], dovuti))
+                    con.commit()
+                    con.close()
+                    if cur.rowcount:
+                        await _avvisa_arrivo_salvadanaio_oc(i["id"])
+        except Exception as e:
+            print(f"⚠️ salvadanaio on-chain: impegno #{i['id']}: {e}", flush=True)
+    try:
+        await _salvadanaio_oc_allarme_uscite(adesso)
+    except Exception as e:
+        print(f"⚠️ salvadanaio on-chain: allarme: {e}", flush=True)
+
+
+_TASK_SALVADANAIO_OC = None
+
+
+async def orologio_salvadanaio_oc():
+    """Ogni due minuti il giro; ogni ora la quadratura. Gira anche a leva
+    spenta se c'e' la chiave: quel che e' cominciato deve finire."""
+    giri = 0
+    while True:
+        await asyncio.sleep(120)
+        if not _salvadanaio_oc_chiave():
+            continue
+        try:
+            await giro_salvadanaio_oc()
+        except Exception as e:
+            print(f"⚠️ Salvadanaio on-chain: giro saltato: {e}", flush=True)
+        if giri % 30 == 0:
+            try:
+                await _salvadanaio_oc_quadratura()
+            except Exception as e:
+                print(f"⚠️ Salvadanaio on-chain: quadratura saltata: {e}", flush=True)
+        giri += 1
+
+
+@app.on_event("startup")
+async def avvia_salvadanaio_oc():
+    global _TASK_SALVADANAIO_OC
+    try:
+        con = db()
+        _tabelle_salvadanaio_oc(con)
+        con.commit()
+        con.close()
+    except Exception as e:
+        print(f"⚠️ Salvadanaio on-chain: tabelle non create all'avvio: {e}", flush=True)
+    _TASK_SALVADANAIO_OC = asyncio.create_task(orologio_salvadanaio_oc())
+
+
+@app.get("/api/admin/salvadanaio-onchain/chiave")
+async def salvadanaio_oc_chiave_vedi(x_tg_init_data: str = Header(""),
+                                     barattolo_sessione: str = Cookie("")):
+    """SOLO ADMIN: la chiave del salvadanaio on-chain com'e' (mai le parole)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not e_admin(user["id"]):
+        raise HTTPException(403, "Riservato ai moderatori")
+    return salvadanaio_oc_stato_chiave()
+
+
+@app.post("/api/admin/salvadanaio-onchain/chiave")
+async def salvadanaio_oc_chiave_crea(x_tg_init_data: str = Header(""),
+                                     barattolo_sessione: str = Cookie("")):
+    """SOLO ADMIN: «Crea la chiave del salvadanaio on-chain», una volta sola."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not e_admin(user["id"]):
+        raise HTTPException(403, "Riservato ai moderatori")
+    _onchain_serve_embit()
+    try:
+        d = salvadanaio_oc_crea_chiave(user["id"])
+    except FileExistsError:
+        raise HTTPException(409, "La chiave del salvadanaio on-chain c'è già: non si rifà")
+    print(f"🐷 Chiave del salvadanaio on-chain creata da {user['id']} "
+          f"(impronta {d['impronta']})", flush=True)
+    await notifica_admin(argomento="liquidita", testo=
+        f"🐷 <b>Nata la chiave del salvadanaio on-chain</b> (impronta "
+        f"{d['impronta']}), creata dal moderatore {int(user['id'])}. Sta solo sul "
+        "VPS ed entra nel prossimo backup fuori sede: fino ad allora non c'è una copia.")
+    return salvadanaio_oc_stato_chiave()
+# ============ FINE DEL SALVADANAIO ON-CHAIN ============
+
+
 # ============ LA CANCELLAZIONE DELL'ACCOUNT (1 nov 2026) ============
 # Cantiere «cancella-account», richiesta di Andrea: «dobbiamo dare la
 # possibilita' agli utenti di cancellare il proprio account [...]
@@ -151838,6 +153467,15 @@ def _impegni_cancellazione(con, tg_id: int) -> list:
             "stato IN ('in_corso','incerto')", (tg,)).fetchone()[0]
     except sqlite3.OperationalError:
         dentro = ritiri = 0
+    # ...e in quello on-chain (7 dic 2026), con le uscite ancora in viaggio
+    try:
+        dentro += salvadanaio_oc_saldo(con, tg) + salvadanaio_oc_bloccati(con, tg)
+        ritiri += con.execute(
+            "SELECT COUNT(*) FROM salvadanaio_oc_uscite WHERE tg_id=? AND "
+            "tipo='ritiro' AND stato IN ('firmata','trasmessa')", (tg,)).fetchone()[0]
+        in_euro_oc = salvadanaio_oc_vivi_di_compratore(con, tg)
+    except sqlite3.OperationalError:
+        in_euro_oc = 0
     if dentro > 0:
         voci.append(f"hai {_fmt_sats(dentro)} sats nel salvadanaio di "
                     f"vendita: ritirali prima")
@@ -151848,7 +153486,7 @@ def _impegni_cancellazione(con, tg_id: int) -> list:
     #    euro col salvadanaio di qualcuno, ancora aperto: i sats bloccati
     #    e gli euro per strada hanno bisogno di chi compra fino alla fine
     try:
-        in_euro = salvadanaio_vivi_di_compratore(con, tg)
+        in_euro = salvadanaio_vivi_di_compratore(con, tg) + in_euro_oc
     except Exception:
         in_euro = 0
     if in_euro:

@@ -1651,6 +1651,17 @@ SALVADANAIO_TETTO_EURO = 300
 # ...ma se questo e' piu' di zero vince lui: il tetto a persona in sats
 # (7 dic 2026, Andrea: 300.000 sats su Lightning). 0 = vale quello in euro
 SALVADANAIO_TETTO_SATS = 300_000
+# IL SALVADANAIO ON-CHAIN (7 dic 2026, Alan e Andrea): chi vende bitcoin
+# li versa su un indirizzo di Barattolo e, dopo «Ho ricevuto gli euro»,
+# partono dritti al deposito dell'ordine on-chain del mercatino. Gira solo
+# con l'on-chain acceso e la SUA chiave (nata dal pannello, «🐷 Crea la
+# chiave del salvadanaio on-chain», in chiavi/salvadanaio-onchain.json):
+# senza, resta fermo anche a leva accesa. Le altre leve del salvadanaio
+# (solo moderatori, ritiri al giorno, sconto, allarme) valgono anche qui.
+SALVADANAIO_ONCHAIN = True
+# il tetto a persona del salvadanaio on-chain, in sats (Andrea, 7 dic:
+# 1.000.000); 0 = senza tetto
+SALVADANAIO_ONCHAIN_TETTO_SATS = 1_000_000
 # l'allarme ai moderatori se in un'ora dal salvadanaio esce piu' di questa
 # cifra (ritiri e acquisti insieme); 0 = allarme spento
 SALVADANAIO_ALLARME_USCITE_EURO = 500

@@ -1516,3 +1516,9 @@ frase: Nel Profilo c'è «💶 Dove ricevi gli euro»: scrivi una volta il tuo I
 dove: il Profilo → «Wallet e incassi» → «💶 Dove ricevi gli euro».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-07 · salvadanaio-onchain
+frase: Il salvadanaio di vendita ha anche la parte «₿ On-chain»: chi vende bitcoin on-chain li versa prima, e quando qualcuno compra dal suo ordine «Vendi BTC» on-chain con $₿aratto partono da lì, dritti al deposito dell'ordine, appena tocca «Ho ricevuto gli euro». Fino a 1.000.000 di sats a persona; si ritirano quando si vuole.
+dove: Profilo → Incassi → «🐷 Salvadanaio di vendita» → «₿ On-chain».
+leva: SALVADANAIO_ONCHAIN (per ora solo i moderatori)
+pubblico: no

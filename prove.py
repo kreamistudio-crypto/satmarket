@@ -50275,8 +50275,10 @@ def prove_fogli_di_casa():
           "e «Togliere questo scambio?» della ✕ sulle card on-chain; e le tre "
           "del salvadanaio di vendita: «Hai ricevuto i soldi?» e «Non vedi i "
           "soldi?» di chi vende i sats, «Hai inviato gli euro?» di chi compra; "
-          "dal 7 dic «Vietato ai minori di 18 anni» del velo 18+)",
-          156, solo_codice(mini).count("chiediConferma({"))
+          "dal 7 dic «Vietato ai minori di 18 anni» del velo 18+; e del "
+          "salvadanaio on-chain «Crei la chiave del salvadanaio on-chain?» "
+          "del moderatore e «Hai inviato gli euro?» di chi compra)",
+          158, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -62548,6 +62550,7 @@ LEVE_NEL_LIBRO = {
     "SALVADANAIO_ATTIVO": "«🐷 Salvadanaio di vendita»",
     "SALVADANAIO_SOLO_ADMIN": "«🐷 Salvadanaio di vendita»",
     "SALVADANAIO_DALL_ORDINE": "Il salvadanaio nella versione di Alan",
+    "SALVADANAIO_ONCHAIN": "Il salvadanaio on-chain",
     "AUTO_SBLOCCO_ATTIVO": "Oggi i sats non partono da soli",
     "CODICI_UNO_ALLA_VOLTA": "si aprono uno alla volta",
     # vendere
@@ -62665,6 +62668,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     P2P_ONCHAIN_RIPRENDI_SCADUTO_SOLO_ADMIN P2P_PRESE_DA
     P2P_BLOCCO_AUTO_SOLO_ADMIN
     SALVADANAIO_TETTO_EURO SALVADANAIO_TETTO_SATS SALVADANAIO_SCONTO_PERCENTO
+    SALVADANAIO_ONCHAIN_TETTO_SATS
     SALVADANAIO_RITIRI_AL_GIORNO
     P2P_FAI_OFFERTA_SOLO_ADMIN P2P_POSTA_SOLO_ADMIN
     P2P_RESTO_INTERVALLO_SOLO_ADMIN P2P_SCONTO_FEDELTA_PERCENTO
@@ -196905,8 +196909,13 @@ def prove_canale_admin():
           # liquidita'
           # (7 dic 2026, adulti-18) la promozione pagata su un articolo
           # diventato 18+ (`_giro_adulti`, da rimborsare): negli errori
-          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 48,
-           "liquidita": 6, "moderazione": 32, "riepiloghi": 35}, per_stanza)
+          # (7 dic 2026, salvadanaio-onchain) sei: negli errori l'uscita
+          # che la rete rifiuta, l'allarme delle uscite e i conti che non
+          # tornano; nella liquidita' la nascita della sua chiave; nella
+          # moderazione il versamento oltre il tetto e l'acquisto che
+          # decide una persona
+          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 51,
+           "liquidita": 7, "moderazione": 34, "riepiloghi": 35}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -196988,7 +196997,9 @@ def prove_canale_admin():
           "l'allarme delle uscite, i conti che non tornano, il ritiro "
           "dall'esito sconosciuto, l'acquisto che decide una persona; dal "
           "5 dic la riserva dei giroconti $₿aratto bassa; dal 7 dic la "
-          "promozione pagata su un articolo diventato 18+)", 144,
+          "promozione pagata su un articolo diventato 18+; e i sei del "
+          "salvadanaio on-chain: l'uscita ferma, l'allarme, i conti, la "
+          "chiave nata, il tetto passato, l'acquisto ai moderatori)", 150,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -230870,6 +230881,11 @@ def prove_salvadanaio():
             # il banco fa tanti acquisti con la stessa persona (COMP): la
             # guardia di un acquisto vivo alla volta ha la sua prova a parte
             "SALVADANAIO_ACQUISTI_VIVI_MAX": 0,
+            # il salvadanaio ON-CHAIN (7 dic 2026) ha le sue prove in
+            # `prove_salvadanaio_onchain`: qui non c'e' (niente chiave)
+            "salvadanaio_oc_per": lambda t: False, "salvadanaio_oc_attivo": lambda: False,
+            "_salvadanaio_oc_chiave": lambda: False, "salvadanaio_oc_stato": lambda *a: None,
+            "salvadanaio_oc_offerte": lambda *a: [], "via_euro_onchain_ammesso": lambda t: False,
             "db": lambda: _Con(), "e_admin": lambda t: int(t) == ADMIN,
             "verifica_utente": lambda *a: {"id": b.chi[0]},
             "leggi_json": leggi_json, "cambio_noto_ora": lambda v="eur": b.cambio[0],
@@ -231551,8 +231567,12 @@ def prove_salvadanaio():
     prova("la lista degli ordini porta il campo a chi compra, il profilo le due "
           "porte, e la cancellazione dell'account si ferma coi sats dentro", True,
           "salvadanaio_di_ordini(con, righe, user[\"id\"])" in pezzo("miei_ordini")
-          and 'profilo["salvadanaio"] = salvadanaio_per(user["id"])' in srv
-          and 'profilo["salvadanaio_offerte"] = bool(salvadanaio_attivo() and profilo["via_euro"])' in srv
+          # (7 dic 2026, salvadanaio-onchain) le porte valgono anche per
+          # il salvadanaio on-chain, senza quello Lightning
+          and 'profilo["salvadanaio"] = bool(salvadanaio_per(user["id"])\n'
+              '                                  or salvadanaio_oc_per(user["id"]))' in srv
+          and 'profilo["salvadanaio_offerte"] = bool((salvadanaio_attivo() or salvadanaio_oc_attivo())\n'
+              '                                          and profilo["via_euro"])' in srv
           and "sats nel salvadanaio di" in pezzo("_impegni_cancellazione"))
     prova("il deposito scontato da Sbaratto pagato dal salvadanaio e' un deposito "
           "in regola", True, "salvadanaio_impegni" in pezzo("_sbaratto_senza_scambio"))
@@ -231583,7 +231603,8 @@ def prove_salvadanaio():
     prova("le offerte dei salvadanai entrano nella STESSA scelta del libro, e "
           "bastano anche a libro muto", True,
           "const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];" in off
-          and "if (!p2pLibro && !sd.length) return null;" in off
+          # (7 dic 2026) ...o i soli salvadanai on-chain
+          and "if (!p2pLibro && !sd.length && !so) return null;" in off
           and "viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats," in off
           and "if (typeof caricaSdOfferte === 'function') caricaSdOfferte(poi);"
               in _fn_js(mini, "function viaEuroLibro(poi){"))
@@ -231900,10 +231921,758 @@ console.log(JSON.stringify(r));
     rsd = _fn_js(mini, "function renderSalvadanaio(){")
     prova("Alan, 🐷: con la leva il cassetto non chiede premio e metodi, e il "
           "Salva manda i dati del Profilo", True,
-          "if (s.dall_ordine) {" in rsd
-          and rsd.index("if (s.dall_ordine) {") < rsd.index("const premi = ")
+          # (7 dic 2026, salvadanaio-onchain) anche col solo on-chain, che
+          # e' sempre la versione di Alan
+          "if (s.dall_ordine || !lnSi) {" in rsd
+          and rsd.index("if (s.dall_ordine || !lnSi) {") < rsd.index("const premi = ")
+          and "if (sdStato && (sdStato.dall_ordine || sdStato.ln === false)) {"
+              in _fn_js(mini, "async function sdSalva(btn){")
           and "sdRecapitiDalProfilo((sdStato.metodi_ammessi || []), recapitiMiei())"
               in _fn_js(mini, "async function sdSalva(btn){"))
+
+
+def prove_salvadanaio_onchain():
+    """IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain;
+    piano in sette punti approvato da Andrea, tetto 1.000.000 sats a
+    persona). Sul banco gira il blocco VERO del server, col blocco del
+    salvadanaio Lightning sotto (conti, euro, commissione), embit VERO e
+    una mempool di cartone che CONTROLLA LE FIRME di ogni transazione
+    trasmessa (sighash segwit e chiave dell'indirizzo speso): la chiave
+    nasce una volta sola e dal gesto di un moderatore; gli indirizzi sono
+    quelli che Sparrow rifa' con le dodici parole; un versamento conta
+    solo con una conferma e una volta sola; il tetto; l'offerta solo con
+    l'ordine «Vendi BTC» on-chain nel libro; l'acquisto blocca deposito,
+    commissione e riserva di rete; dopo «Ho ricevuto gli euro» UNA
+    transazione manda la cifra esatta all'indirizzo del deposito, mai
+    due; un indirizzo gia' pagato da altri va ai moderatori; la rete muta
+    ritrasmette la STESSA transazione; i ritiri, il limite al giorno, la
+    quadratura che ferma i ritiri, l'allarme. Poi i ganci nel server e i
+    giudici puri della pagina."""
+    print("\n[il salvadanaio on-chain]")
+    try:
+        from embit import bip32 as E32, bip39 as E39, script as ESC
+        from embit.ec import PublicKey as EPub, Signature as ESig
+        from embit.networks import NETWORKS as ERETI
+        from embit.transaction import Transaction as ETx
+    except ImportError:
+        salta("il salvadanaio on-chain", "embit non c'e'")
+        return
+    import asyncio
+    import html as _html
+    import hashlib as _hl
+    import math as _math
+    import shutil as _shutil
+    import sqlite3 as _sq
+    import tempfile as _tf
+    import types
+    from collections import defaultdict as _dd
+    src = _SORGENTE
+    i0 = src.index('CASSAFORTE_SALVADANAIO = "salvadanaio"\n')
+    blocco_ln = src[i0:src.index("#  ============ CHIEDERE A CHI VENDE A CIFRA FISSA", i0)]
+    j0 = src.index("# ============ IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere")
+    blocco = src[j0:src.index("# ============ FINE DEL SALVADANAIO ON-CHAIN ============", j0)]
+    k0 = src.index("ONCHAIN_RETE_EMBIT = {")
+    reti = src[k0:src.index("# la versione BIP-32 della chiave di CONTO", k0)]
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    loop = asyncio.new_event_loop()
+    gira = loop.run_until_complete
+    RETE = ERETI["signet"]
+
+    class _HTTPExc(Exception):
+        def __init__(self, codice, testo=""):
+            super().__init__(testo)
+            self.status_code, self.detail = codice, testo
+    VEND, COMP, TERZO, ADMIN = 222, 111, 333, 999
+    FEE, CAMBIO = 0.02, 100_000.0          # 1 € = 1000 sats
+    cartelle = []
+
+    def fuori_di_qui(seme):
+        """Un indirizzo di qualcun altro (P2WPKH), per depositi e ritiri."""
+        k = E32.HDKey.from_seed(_hl.sha256(seme.encode()).digest(), version=RETE["xprv"])
+        return ESC.p2wpkh(k.derive("m/84h/1h/0h/0/0").key).address(RETE)
+
+    def banco(sorgente=blocco):
+        b = types.SimpleNamespace()
+        b.ora = [1_800_000_000]
+        cartella = _tf.mkdtemp()
+        cartelle.append(cartella)
+        os.makedirs(os.path.join(cartella, "dati"))
+        con = _sq.connect(":memory:", check_same_thread=False)
+        con.row_factory = _sq.Row
+        con.execute("CREATE TABLE onchain_indirizzi(id INTEGER PRIMARY KEY, indirizzo TEXT)")
+        con.execute("CREATE TABLE onchain_ordini(id INTEGER PRIMARY KEY, indirizzo_id INTEGER, "
+                    "compratore_id INTEGER, importo_sats INTEGER, stato TEXT, "
+                    "visti_sats INTEGER DEFAULT 0, scade INTEGER, chiuso_il INTEGER, "
+                    "aggiornato INTEGER)")
+        con.execute("CREATE TABLE p2p_onchain_ordini(id INTEGER PRIMARY KEY, maker_id INTEGER, "
+                    "lato TEXT, stato TEXT, scade INTEGER, euro_cent INTEGER, lo INTEGER, "
+                    "hi INTEGER, premio REAL, metodi TEXT, valuta TEXT DEFAULT 'EUR', "
+                    "recapito TEXT DEFAULT '', mercato INTEGER DEFAULT 1, "
+                    "via_euro_ordine INTEGER DEFAULT 0)")
+        b.con = con
+
+        class _Con:
+            def __getattr__(self, n):
+                return getattr(con, n)
+
+            def close(self):
+                pass
+        b.bot, b.avvisi, b.admin = [], [], []
+        b.chi = [VEND]
+        # LA MEMPOOL DI CARTONE: le monete per indirizzo, le transazioni
+        # viste; ogni trasmissione si controlla firma per firma
+        b.monete = {}                      # (txid, vout) -> {indirizzo, sats, conf}
+        b.inviate, b.rifiuti, b.muta = [], [], [False]
+        b.conferme = {}                    # txid -> True/False
+
+        def versa(indirizzo, sats, conf=False):
+            txid = _hl.sha256(f"{indirizzo}{sats}{len(b.monete)}".encode()).hexdigest()
+            b.monete[(txid, 0)] = {"indirizzo": indirizzo, "sats": sats, "conf": conf}
+            return txid
+        b.versa = versa
+
+        def mina():
+            for m in b.monete.values():
+                m["conf"] = True
+            for t in b.conferme:
+                b.conferme[t] = True
+        b.mina = mina
+
+        async def onchain_mempool_utxo(ind):
+            if b.muta[0]:
+                raise RuntimeError("mempool muta")
+            return [{"txid": t, "vout": v, "value": m["sats"],
+                     "status": {"confirmed": m["conf"]}}
+                    for (t, v), m in b.monete.items() if m["indirizzo"] == ind]
+
+        async def onchain_mempool_tariffa():
+            return 2.0
+
+        async def onchain_mempool_invia(h):
+            if b.muta[0]:
+                raise RuntimeError("mempool muta")
+            if b.rifiuti:
+                raise ValueError(b.rifiuti.pop(0))
+            tx = ETx.parse(bytes.fromhex(h))
+            dentro = 0
+            for i, vin in enumerate(tx.vin):
+                chiave = (vin.txid.hex(), vin.vout)
+                m = b.monete.get(chiave)
+                if not m:
+                    raise ValueError("bad-txns-inputs-missingorspent")
+                sig, sec = vin.witness.items
+                pub = EPub.parse(sec)
+                if ESC.p2wpkh(pub).address(RETE) != m["indirizzo"]:
+                    raise ValueError("chiave di un altro indirizzo")
+                hh = tx.sighash_segwit(i, ESC.p2pkh(pub), m["sats"])
+                if sig[-1] != 1 or not pub.verify(ESig.parse(sig[:-1]), hh):
+                    raise ValueError("mandatory-script-verify-flag-failed")
+                dentro += m["sats"]
+            fuori = sum(o.value for o in tx.vout)
+            if dentro - fuori < len(tx.serialize()):     # almeno 1 sat/byte
+                raise ValueError("min relay fee not met")
+            txid = tx.txid().hex()
+            for vin in tx.vin:
+                del b.monete[(vin.txid.hex(), vin.vout)]
+            for j, o in enumerate(tx.vout):
+                b.monete[(txid, j)] = {"indirizzo": o.script_pubkey.address(RETE),
+                                       "sats": o.value, "conf": False}
+            b.inviate.append({"hex": h, "txid": txid, "rete": dentro - fuori,
+                              "uscite": [(o.script_pubkey.address(RETE), o.value)
+                                         for o in tx.vout]})
+            b.conferme[txid] = False
+            return txid
+
+        async def onchain_mempool_tx_confermata(txid):
+            return b.conferme.get(txid)
+
+        async def notifica(tg, testo, bottone=None):
+            b.avvisi.append((tg, testo))
+
+        async def notifica_admin(testo="", **k):
+            b.admin.append((testo, k))
+
+        async def bot_api(metodo, corpo):
+            b.bot.append((metodo, corpo))
+
+        async def leggi_json(req):
+            return req
+
+        def campo(o, k, d=None):
+            return o[k] if k in o.keys() else d
+        amb = {
+            "re": re, "json": json, "math": _math, "html": _html, "sqlite3": _sq,
+            "asyncio": asyncio, "defaultdict": _dd, "os": os, "httpx": None,
+            "time": types.SimpleNamespace(time=lambda: b.ora[0]),
+            "HTTPException": _HTTPExc, "LnbitsMuto": RuntimeError, "Request": object,
+            "Header": lambda *a, **k: "", "Cookie": lambda *a, **k: "",
+            "app": type("A", (), {
+                "get": staticmethod(lambda *a, **k: (lambda f: f)),
+                "post": staticmethod(lambda *a, **k: (lambda f: f)),
+                "on_event": staticmethod(lambda *a, **k: (lambda f: f))})(),
+            "PAGATO": "pagato", "NON_PAGATO": "non_pagato", "INCERTO": "incerto",
+            "NON_CHIESTO": "non_chiesto", "USCITO": "uscito", "FALLITO": "fallito",
+            "MAI_PARTITO": "mai_partito", "IN_VOLO_LIMITE_S": 1800,
+            "MAX_TENTATIVI_PAYOUT": 5, "BACKOFF_PAYOUT": (300, 1800, 7200, 21600, 86400),
+            "FORMA_HASH_PAGAMENTO": re.compile(r"^[0-9a-f]{64}$"),
+            "SALVADANAIO_ATTIVO": True, "SALVADANAIO_SOLO_ADMIN": False,
+            "LNBITS_SALVADANAIO_ADMIN_KEY": "", "LNBITS_NODO_URL": "http://127.0.0.1:5001",
+            "SALVADANAIO_TETTO_EURO": 300, "SALVADANAIO_ALLARME_USCITE_EURO": 500,
+            "SALVADANAIO_ALLARME_USCITE_SATS": 500_000,
+            "SALVADANAIO_SCONTO_PERCENTO": 0.5, "SALVADANAIO_RITIRI_AL_GIORNO": 5,
+            "SALVADANAIO_DALL_ORDINE": True, "SALVADANAIO_TETTO_SATS": 300_000,
+            "SALVADANAIO_ACQUISTI_VIVI_MAX": 0,
+            "DB": os.path.join(cartella, "dati", "satmarket.db"),
+            "EMBIT": True, "_embit_bip32": E32, "_EMBIT_RETI": ERETI,
+            "ONCHAIN_RETE": "signet", "ONCHAIN_ATTIVO": True, "ONCHAIN_POLVERE": 546,
+            "db": lambda: _Con(), "e_admin": lambda t: int(t) == ADMIN,
+            "verifica_utente": lambda *a: {"id": b.chi[0]},
+            "leggi_json": leggi_json, "cambio_noto_ora": lambda v="eur": CAMBIO,
+            "_fee_p2p_ora": lambda: FEE, "via_euro_ammesso": lambda t: True,
+            "via_euro_onchain_ammesso": lambda t: True, "_frena": lambda *a: None,
+            "notifica": notifica, "notifica_admin": notifica_admin, "bot_api": bot_api,
+            "_testo_via_euro": lambda momento, dettaglio, **k: "via-euro:" + momento,
+            "_bottone_via_euro": lambda oid: ("apri", oid),
+            "_saldo_cassaforte": lambda cf: None, "_chiavi_cassaforte": lambda n: n,
+            "_p2p_onchain_mercato": lambda o: bool(o["mercato"]),
+            "p2p_onchain_usdt": lambda o: o["valuta"] == "USDT",
+            "p2p_onchain_coin": lambda o: "", "p2p_onchain_tab_compra": lambda o: False,
+            "_p2p_onchain_campo": campo,
+            "p2p_onchain_intervallo_libro": lambda o: (o["lo"], o["hi"]) if o["lo"] else None,
+            "_p2p_onchain_metodi": lambda o: [m for m in (o["metodi"] or "").split(",") if m],
+            "p2p_onchain_valuta": lambda o: o["valuta"],
+            "print": lambda *a, **k: None,
+        }
+        avvisi_ordine_nudi(amb)
+        for nome in ("_fmt_sats", "_timbra_pagamento", "_quando_ritentare",
+                     "_onchain_rete", "_onchain_rete_di_prova", "_onchain_prefisso",
+                     "_onchain_serve_embit", "_via_euro_oc_esito"):
+            exec(pezzo(nome), amb)
+        exec(reti, amb)
+        exec(blocco_ln, amb)
+        exec(sorgente, amb)
+        # dopo il blocco: le sue leve di serie (dal config che qui non c'e')
+        # e la mempool di cartone al posto di quella vera
+        amb.update(SALVADANAIO_ONCHAIN=True, SALVADANAIO_ONCHAIN_TETTO_SATS=1_000_000,
+                   onchain_mempool_utxo=onchain_mempool_utxo,
+                   onchain_mempool_tariffa=onchain_mempool_tariffa,
+                   onchain_mempool_invia=onchain_mempool_invia,
+                   onchain_mempool_tx_confermata=onchain_mempool_tx_confermata,
+                   _salvadanaio_oc_mano=asyncio.Lock(),
+                   _salvadanaio_oc_mani=_dd(asyncio.Lock))
+        amb["_tabelle_salvadanaio"](con)
+        amb["_tabelle_salvadanaio_oc"](con)
+        b.amb = amb
+        b.saldo = lambda tg=VEND: amb["salvadanaio_oc_saldo"](con, tg)
+        b.bloccati = lambda tg=VEND: amb["salvadanaio_oc_bloccati"](con, tg)
+        b.giro = lambda: gira(amb["giro_salvadanaio_oc"](b.ora[0]))
+
+        def come(tg, coro_f, *a):
+            b.chi[0] = tg
+            try:
+                return gira(coro_f(*a))
+            except _HTTPExc as e:
+                return (e.status_code, e.detail)
+        b.come = come
+
+        def chiave():
+            b.chi[0] = ADMIN
+            return gira(amb["salvadanaio_oc_chiave_crea"]("", ""))
+        b.chiave = chiave
+
+        def pieno(sats=300_000, tg=VEND):
+            """Versa e conferma: il saldo sale di `sats`."""
+            ind = come(tg, amb["salvadanaio_oc_indirizzo"], "", "")["indirizzo"]
+            versa(ind, sats)
+            mina()
+            b.giro()
+            return ind
+        b.pieno = pieno
+
+        def libro(tg=VEND, premio=1.0, metodi="SEPA Instant,Satispay", valuta="EUR",
+                  recapito="", lo=1000, hi=50_000, stato="pending", lato="sell"):
+            con.execute("INSERT INTO p2p_onchain_ordini(maker_id, lato, stato, scade, "
+                        "euro_cent, lo, hi, premio, metodi, valuta, recapito) VALUES"
+                        "(?,?,?,?,?,?,?,?,?,?,?)",
+                        (tg, lato, stato, b.ora[0] + 86400, 0, lo, hi, premio,
+                         metodi, valuta, recapito))
+            con.commit()
+        b.libro = libro
+
+        def conto(tg=VEND, recapiti=None, acceso=1):
+            rec = recapiti if recapiti is not None else {
+                "SEPA Instant": "Luca Bianchi\nIT60X0542811101000000123456"}
+            con.execute("INSERT OR REPLACE INTO salvadanaio_conti(tg_id, metodi, recapiti, "
+                        "acceso, creato, aggiornato) VALUES(?,?,?,?,?,?)",
+                        (tg, json.dumps(list(rec)), json.dumps(rec), acceso,
+                         b.ora[0], b.ora[0]))
+            con.commit()
+            return con.execute("SELECT id FROM salvadanaio_conti WHERE tg_id=?",
+                               (tg,)).fetchone()[0]
+        b.conto = conto
+
+        def ordine_oc(oid, sats=100_000, compratore=COMP):
+            dove = fuori_di_qui(f"deposito-{oid}")
+            con.execute("INSERT INTO onchain_indirizzi(id, indirizzo) VALUES(?,?)", (oid, dove))
+            con.execute("INSERT INTO onchain_ordini(id, indirizzo_id, compratore_id, "
+                        "importo_sats, stato, scade) VALUES(?,?,?,?,?,?)",
+                        (oid, oid, compratore, sats, "attesa", b.ora[0] + 3600))
+            con.commit()
+            return dove
+        b.ordine_oc = ordine_oc
+
+        def compra(oid, conto_id, euro=None, metodo="SEPA Instant", compratore=COMP,
+                   premio=1.0):
+            sats = con.execute("SELECT importo_sats FROM onchain_ordini WHERE id=?",
+                               (oid,)).fetchone()[0]
+            if euro is None:
+                euro = amb["salvadanaio_euro"](sats, FEE, premio, CAMBIO)
+            return come(compratore, amb["salvadanaio_oc_compra"],
+                        {"ordine": oid, "conto": conto_id, "euro": euro, "metodo": metodo},
+                        "", "")
+        b.compra = compra
+        b.imp = lambda n: dict(con.execute(
+            "SELECT * FROM salvadanaio_oc_impegni WHERE id=?", (n,)).fetchone())
+        b.tocco = lambda tg, dati: gira(amb["callback_salvadanaio_oc"](
+            {"from": {"id": tg}, "message": {"chat": {"id": tg}, "message_id": 1}}, dati))
+        b.cassa_meno_dovuto = lambda: (amb["_salvadanaio_oc_cassa"](con)
+                                       - amb["_salvadanaio_oc_tutti"](con))
+        return b
+
+    try:
+        _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_qui,
+                                   VEND, COMP, TERZO, ADMIN, FEE, CAMBIO, _HTTPExc, blocco)
+    finally:
+        loop.close()
+        for c in cartelle:
+            _shutil.rmtree(c, ignore_errors=True)
+
+
+def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_qui,
+                               VEND, COMP, TERZO, ADMIN, FEE, CAMBIO, _HTTPExc, blocco):
+    # --- 1) LA CHIAVE: inerte senza, una volta sola, dal moderatore -----
+    b = banco()
+    amb = b.amb
+    prova("senza la chiave il salvadanaio on-chain non c'e' (inerte, come promesso)",
+          [False, "nessuna", (404, "Non trovato")],
+          [amb["salvadanaio_oc_attivo"](), amb["salvadanaio_oc_stato_chiave"]()["dove"],
+           b.come(VEND, amb["salvadanaio_oc_indirizzo"], "", "")])
+    b.chi[0] = VEND
+    try:
+        gira(amb["salvadanaio_oc_chiave_crea"]("", ""))
+        no = None
+    except _HTTPExc as e:
+        no = e.status_code
+    prova("la chiave la crea solo un moderatore", 403, no)
+    st = b.chiave()
+    f = amb["_salvadanaio_oc_file"]()
+    prova("la chiave nasce: sul VPS in chiavi/, 0600, la xpub tpub, mai le parole fuori",
+          ["vps", True, "0o600", "tpub", False, True],
+          [st["dove"], f.endswith(os.path.join("chiavi", "salvadanaio-onchain.json")),
+           oct(os.stat(f).st_mode & 0o777), st["xpub"][:4],
+           "parole" in json.dumps(st), amb["salvadanaio_oc_attivo"]()])
+    try:
+        b.chiave()
+        no = None
+    except _HTTPExc as e:
+        no = e.status_code
+    prova("la chiave non si rifa' (un secondo gesto e' un 409, il file resta)", 409, no)
+    prova("l'avviso ai moderatori della chiave nata", True,
+          any("Nata la chiave del salvadanaio on-chain" in t for t, _ in b.admin))
+    d = json.load(open(f))
+    seme = E39.mnemonic_to_seed(d["parole"])
+    sparrow = ESC.p2wpkh(E32.HDKey.from_seed(seme, version=RETE["xprv"])
+                         .derive("m/84h/1h/0h/0/0").key).address(RETE)
+    prova("dodici parole, e il primo indirizzo e' quello che Sparrow rifa' con loro",
+          [12, sparrow], [len(d["parole"].split()),
+                          amb["salvadanaio_oc_indirizzo_da"](d["xpub"], 0, 0)])
+    altra = dict(d, rete="mainnet")
+    json.dump(altra, open(f, "w"))
+    prova("controprova: una chiave nata su un'altra rete spegne tutto (mai indirizzi "
+          "che non sappiamo spendere)", [False, "rotta"],
+          [amb["salvadanaio_oc_attivo"](), amb["salvadanaio_oc_stato_chiave"]()["dove"]])
+    json.dump(d, open(f, "w"))
+    amb["SALVADANAIO_SOLO_ADMIN"] = True
+    prova("solo ai moderatori finche' SALVADANAIO_SOLO_ADMIN", [False, True],
+          [amb["salvadanaio_oc_per"](VEND), amb["salvadanaio_oc_per"](ADMIN)])
+    amb["SALVADANAIO_SOLO_ADMIN"] = False
+
+    # --- 2) IL VERSAMENTO: una conferma, una volta ---------------------
+    r = b.come(VEND, amb["salvadanaio_oc_indirizzo"], "", "")
+    ind = r["indirizzo"]
+    prova("«Versa on-chain»: un indirizzo tb1, lo stesso finche' non arriva niente",
+          ["tb1", ind, 1_000_000],
+          [ind[:3], b.come(VEND, amb["salvadanaio_oc_indirizzo"], "", "")["indirizzo"],
+           r["posto"]])
+    b.versa(ind, 200_000)
+    b.giro()
+    prova("visto in rete e non confermato: in arrivo, il saldo no",
+          [200_000, 0], [amb["salvadanaio_oc_in_arrivo"](b.con, VEND), b.saldo()])
+    nuovo = b.come(VEND, amb["salvadanaio_oc_indirizzo"], "", "")["indirizzo"]
+    prova("arrivato qualcosa: il prossimo versamento va su un indirizzo nuovo", True,
+          nuovo != ind)
+    b.mina()
+    b.giro()
+    b.giro()
+    prova("una conferma: il saldo sale, UNA volta (due giri), e lui lo sa",
+          [200_000, 0, 1],
+          [b.saldo(), amb["salvadanaio_oc_in_arrivo"](b.con, VEND),
+           sum(1 for tg, t in b.avvisi if tg == VEND and
+               t == "🐷 Sono arrivati 200.000 sats on-chain nel tuo salvadanaio di vendita.")])
+    finto = b.versa(nuovo, 50_000)
+    b.giro()
+    del b.monete[(finto, 0)]
+    b.giro()
+    prova("un versamento sparito prima della conferma (sostituito) non resta in arrivo",
+          [0, 200_000], [amb["salvadanaio_oc_in_arrivo"](b.con, VEND), b.saldo()])
+    b.muta[0] = True
+    b.giro()
+    b.muta[0] = False
+    prova("mempool muta: niente cambia, niente si accredita alla cieca", 200_000, b.saldo())
+    # il tetto
+    amb["SALVADANAIO_ONCHAIN_TETTO_SATS"] = 205_000
+    prova("il tetto: sotto il minimo di posto, «Versa» dice pieno",
+          409, b.come(VEND, amb["salvadanaio_oc_indirizzo"], "", "")[0])
+    b.versa(nuovo, 20_000, conf=True)
+    b.giro()
+    b.giro()
+    prova("un versamento oltre il tetto si accredita (i sats sono suoi) e i moderatori "
+          "lo sanno una volta", [220_000, 1],
+          [b.saldo(), sum(1 for t, _ in b.admin if "oltre il tetto" in t)])
+    amb["SALVADANAIO_ONCHAIN_TETTO_SATS"] = 1_000_000
+
+    # --- 3) L'OFFERTA: solo con l'ordine «Vendi BTC» on-chain nel libro --
+    cid = b.conto()
+    b.libro(premio=0.0, stato="canceled")
+    b.libro(premio=0.0, lato="buy")
+    b.libro(premio=0.0, valuta="USDT")
+    prova("senza ordine «Vendi BTC» on-chain NEL LIBRO il salvadanaio non vende "
+          "(versione di Alan): un ordine annullato, uno «Compra», uno in USDT non contano",
+          [], amb["salvadanaio_oc_offerte"](b.con, COMP, FEE, 2.0))
+    b.libro(premio=1.0)
+    b.libro(premio=3.0)
+    off = amb["salvadanaio_oc_offerte"](b.con, COMP, FEE, 2.0)
+    rete = amb["salvadanaio_oc_rete_riserva"](2.0)
+    prova("con l'ordine: un'offerta 'so<conto>', premio piu' basso dei suoi, solo i "
+          "metodi coi dati (Satispay no: ne' il conto ne' l'ordine li hanno), cifra "
+          "dall'ordine, sats_max col saldo meno la rete",
+          [[f"so{cid}"], 1.0, ["SEPA Instant"], 10.0, 500.0,
+           amb["salvadanaio_sats_max"](220_000 - rete, FEE)],
+          [[o["id"] for o in off], off[0]["premio"], off[0]["metodi"], off[0]["euro_min"],
+           off[0]["euro_max"], off[0]["sats_max"]])
+    prova("Satispay passa perche' l'ordine non ha un recapito? no: il conto non ce l'ha, "
+          "e allora solo se l'ordine lo scrive", ["SEPA Instant"],
+          amb["salvadanaio_oc_ordine_per"]([{"ordine": 1, "premio": 1, "fiat": "EUR",
+                                             "metodi": ["SEPA Instant", "Satispay"],
+                                             "recapito": ""}],
+                                           "EUR", ["SEPA Instant"])["metodi"])
+    prova("mai la propria offerta", [], amb["salvadanaio_oc_offerte"](b.con, VEND, FEE, 2.0))
+
+    # --- 4) L'ACQUISTO E IL PASSAGGIO AL DEPOSITO ----------------------
+    dove = b.ordine_oc(7, 100_000)
+    prova("gli euro a meta' prezzo: no", (409, "Il prezzo è cambiato: riprova"),
+          b.compra(7, cid, euro=50))
+    r = b.compra(7, cid)
+    comm = amb["salvadanaio_commissione"](100_000, FEE)
+    prova("«Continua»: l'acquisto blocca deposito, commissione e riserva di rete",
+          [True, 220_000 - 100_000 - comm - rete, 100_000 + comm + rete],
+          [r.get("ok"), b.saldo(), b.bloccati()])
+    prova("l'ordine on-chain ora e' «vivo» (niente scadenza, niente annullo a mano)",
+          "vivo", amb["_via_euro_oc_esito"](b.con, 7))
+    prova("un secondo acquisto sullo stesso ordine: no",
+          (409, "Questo ordine lo paga già un altro scambio"), b.compra(7, cid))
+    imp = r["impegno"]
+    a = b.come(COMP, amb["salvadanaio_oc_acquisti"], "", "")["acquisti"][0]
+    prova("chi compra vede i dati per pagare e quanto tempo ha",
+          ["attesa", "Luca Bianchi\nIT60X0542811101000000123456",
+           b.ora[0] + amb["SALVADANAIO_INVIO_S"]], [a["stato"], a["recapito"], a["entro"]])
+    b.come(COMP, amb["salvadanaio_oc_inviato"], imp, "", "")
+    tasti = b.bot[-1][1]["reply_markup"]["inline_keyboard"][0]
+    prova("«Ho inviato gli euro»: a chi vende il messaggio coi due tasti",
+          [VEND, [f"sdo:ok:{imp}", f"sdo:no:{imp}"]],
+          [b.bot[-1][1]["chat_id"], [t["callback_data"] for t in tasti]])
+    b.tocco(COMP, f"ok:{imp}")
+    prova("«Ho ricevuto» lo tocca solo chi vende", [0, "inviato"],
+          [len(b.inviate), b.imp(imp)["stato"]])
+    b.tocco(VEND, f"ok:{imp}")
+    tx = b.inviate[-1] if b.inviate else {"uscite": [], "rete": 0}
+    resto = [u for u in tx["uscite"] if u[0] != dove]
+    prova("«Ho ricevuto gli euro»: UNA transazione, firmata giusta, la cifra esatta "
+          "all'indirizzo del deposito, il resto a un indirizzo nostro di resto",
+          [1, [(dove, 100_000)], True, "pagato"],
+          [len(b.inviate), [u for u in tx["uscite"] if u[0] == dove],
+           bool(resto) and all(b.con.execute(
+               "SELECT ramo FROM salvadanaio_oc_indirizzi WHERE indirizzo=?",
+               (u[0],)).fetchone()[0] == 1 for u in resto),
+           b.imp(imp)["stato"]])
+    prova("la rete la paga la riserva di chi vende, e l'avanzo torna",
+          [True, 220_000 - 100_000 - comm - tx["rete"], 0],
+          [0 < tx["rete"] <= rete, b.saldo(), b.bloccati()])
+    prova("i conti tornano: le monete coprono tutti, e avanza la commissione", comm,
+          b.cassa_meno_dovuto())
+    prova("chi compra sa che e' pagato", True, (COMP, "via-euro:concluso") in b.avvisi)
+    prova("pagato, l'ordine on-chain resta «vivo» (i sats arrivano li': niente scade)",
+          "vivo", amb["_via_euro_oc_esito"](b.con, 7))
+    b.tocco(VEND, f"ok:{imp}")
+    b.giro()
+    prova("un secondo tocco o un giro non rimandano niente", 1, len(b.inviate))
+
+    # --- 5) L'INDIRIZZO GIA' PAGATO DA ALTRI: decidono i moderatori -----
+    b.ordine_oc(8, 50_000)
+    imp8 = b.compra(8, cid)["impegno"]
+    prima = b.saldo()
+    b.con.execute("UPDATE onchain_ordini SET visti_sats=50000 WHERE id=8")
+    b.con.commit()
+    amb["_salvadanaio_oc_conferma"](imp8, VEND)
+    gira(amb["_salvadanaio_oc_paga"](imp8))
+    prova("deposito gia' pagato da qualcun altro: niente parte, disputa ai moderatori "
+          "coi tasti paga/annulla", [1, "disputa", True],
+          [len(b.inviate), b.imp(imp8)["stato"],
+           any(f"sdo:libera:{imp8}" in json.dumps(k) for _, k in b.admin)])
+    b.tocco(VEND, f"libera:{imp8}")
+    prova("«Annulla» non lo tocca chi vende", "disputa", b.imp(imp8)["stato"])
+    b.tocco(ADMIN, f"libera:{imp8}")
+    prova("il moderatore annulla: i sats tornano liberi", ["liberato", prima + 50_000 +
+          amb["salvadanaio_commissione"](50_000, FEE) + rete],
+          [b.imp(imp8)["stato"], b.saldo()])
+
+    # --- 6) LA RETE MUTA: la STESSA transazione si ritrasmette ----------
+    b.ordine_oc(9, 30_000)
+    imp9 = b.compra(9, cid)["impegno"]
+    amb["_salvadanaio_oc_conferma"](imp9, VEND)
+    b.muta[0] = True
+    gira(amb["_salvadanaio_oc_paga"](imp9))
+    u = dict(b.con.execute("SELECT * FROM salvadanaio_oc_uscite WHERE rif=?",
+                           (f"p:{imp9}",)).fetchone())
+    prova("rete muta: la transazione e' firmata e scritta, l'acquisto aspetta",
+          ["firmata", "confermato", u["id"]],
+          [u["stato"], b.imp(imp9)["stato"], b.imp(imp9)["uscita_id"]])
+    b.muta[0] = False
+    b.giro()
+    prova("il giro la ritrasmette byte per byte (mai una seconda diversa)",
+          [u["hex"], "pagato", 1],
+          [b.inviate[-1]["hex"], b.imp(imp9)["stato"],
+           b.con.execute("SELECT COUNT(*) FROM salvadanaio_oc_uscite WHERE rif=?",
+                         (f"p:{imp9}",)).fetchone()[0]])
+    b.mina()
+    b.giro()
+    prova("confermata in rete: l'uscita si chiude", "confermata", b.con.execute(
+        "SELECT stato FROM salvadanaio_oc_uscite WHERE id=?", (u["id"],)).fetchone()[0])
+
+    # --- 7) ANNULLI E TEMPI ---------------------------------------------
+    b.ordine_oc(10, 20_000)
+    imp10 = b.compra(10, cid)["impegno"]
+    prima = b.saldo()
+    prova("chi compra annulla prima di «Ho inviato»: i sats tornano subito",
+          [True, "liberato"], [amb["salvadanaio_oc_libera_ordine"](b.con, 10),
+                               b.imp(imp10)["stato"]])
+    b.con.commit()
+    prova("…e l'ordine on-chain torna «fallito» (si annulla come sempre)",
+          "fallito", amb["_via_euro_oc_esito"](b.con, 10))
+    b.ordine_oc(11, 20_000)
+    imp11 = b.compra(11, cid)["impegno"]
+    b.come(COMP, amb["salvadanaio_oc_inviato"], imp11, "", "")
+    prova("dopo «Ho inviato gli euro» annullare non libera niente", False,
+          amb["salvadanaio_oc_libera_ordine"](b.con, 11))
+    b.ora[0] += 600 + 1
+    b.giro()
+    prova("10 minuti: il promemoria a chi vende", "sendMessage", b.bot[-1][0])
+    b.ordine_oc(12, 20_000)
+    imp12 = b.compra(12, cid)["impegno"]
+    b.ora[0] += amb["SALVADANAIO_INVIO_S"] + 1
+    b.giro()
+    prova("chi compra non manda gli euro entro l'ora: annullato, sats liberi, ordine "
+          "chiuso, lui lo sa", ["liberato", "annullato", True],
+          [b.imp(imp12)["stato"], b.con.execute(
+              "SELECT stato FROM onchain_ordini WHERE id=12").fetchone()[0],
+           (COMP, "via-euro:annullato") in b.avvisi])
+    b.ora[0] += 86400
+    b.giro()
+    prova("chi vende non conferma in 24 ore: decidono i moderatori", "disputa",
+          b.imp(imp11)["stato"])
+    b.tocco(ADMIN, f"paga:{imp11}")
+    prova("il moderatore dice «euro arrivati»: i bitcoin partono", "pagato",
+          b.imp(imp11)["stato"])
+
+    # --- 8) IL RITIRO -----------------------------------------------------
+    mio = fuori_di_qui("ritiro-luca")
+    rit = lambda corpo: b.come(VEND, amb["salvadanaio_oc_ritira"], corpo, "", "")
+    prova("un indirizzo storto, uno di mainnet, troppo poco: no", [400, 400, 400],
+          [rit({"indirizzo": "ciao", "sats": 20_000})[0],
+           rit({"indirizzo": "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq",
+                "sats": 20_000})[0],
+           rit({"indirizzo": mio, "sats": 999})[0]])
+    prova("mai al portafoglio stesso", 409, rit({"indirizzo": ind, "sats": 20_000})[0])
+    prima = b.saldo()
+    r = rit({"indirizzo": mio, "sats": 20_000})
+    prova("ritiro: la transazione parte (firmata giusta), il saldo scende di cifra e rete",
+          ["trasmessa", (mio, 20_000), prima - 20_000 - r["rete"]],
+          [r["stato"], [x for x in b.inviate[-1]["uscite"] if x[0] == mio][0], b.saldo()])
+    prova("i conti tornano dopo i ritiri (avanzano le sole commissioni)", True,
+          b.cassa_meno_dovuto() >= 0)
+    for _ in range(4):
+        rit({"indirizzo": mio, "sats": 10_000})
+    prova("cinque ritiri nello stesso istante: cinque transazioni diverse", 5,
+          len({x["txid"] for x in b.inviate if any(u[0] == mio for u in x["uscite"])}))
+    prova("il sesto ritiro in 24 ore: no", 429, rit({"indirizzo": mio, "sats": 10_000})[0])
+    b.ora[0] += 86400 + 1
+    r = rit({"indirizzo": mio, "tutto": True})
+    prova("«tutto»: il saldo va a zero, la rete compresa", [0, "trasmessa"],
+          [b.saldo(), r["stato"]])
+    prova("col saldo a zero: no (non un 503 confuso)", 409,
+          rit({"indirizzo": mio, "sats": 10_000})[0])
+
+    # --- 9) LA QUADRATURA E L'ALLARME -------------------------------------
+    b2 = banco()
+    b2.chiave()
+    b2.pieno(300_000)
+    gira(b2.amb["_salvadanaio_oc_quadratura"]())
+    prova("i conti tornano: i ritiri vanno", False,
+          b2.amb["_salvadanaio_oc_freno"]["fermo"])
+    b2.con.execute("UPDATE salvadanaio_oc_monete SET sats=sats-1000")
+    b2.con.commit()
+    gira(b2.amb["_salvadanaio_oc_quadratura"]())
+    prova("controprova: mille sats spariti dalle monete → ritiri FERMI e i moderatori "
+          "lo sanno", [True, 503, True],
+          [b2.amb["_salvadanaio_oc_freno"]["fermo"],
+           b2.come(VEND, b2.amb["salvadanaio_oc_ritira"],
+                   {"indirizzo": fuori_di_qui("x"), "sats": 20_000}, "", "")[0],
+           any("i conti non tornano" in t for t, _ in b2.admin)])
+    b3 = banco()
+    b3.chiave()
+    b3.pieno(900_000)
+    b3.amb["SALVADANAIO_ALLARME_USCITE_EURO"] = 0
+    b3.amb["SALVADANAIO_ALLARME_USCITE_SATS"] = 0
+    b3.come(VEND, b3.amb["salvadanaio_oc_ritira"],
+            {"indirizzo": fuori_di_qui("y"), "sats": 600_000}, "", "")
+    b3.amb["SALVADANAIO_ALLARME_USCITE_EURO"] = 500
+    gira(b3.amb["_salvadanaio_oc_allarme_uscite"](b3.ora[0]))
+    gira(b3.amb["_salvadanaio_oc_allarme_uscite"](b3.ora[0] + 60))
+    prova("piu' di 500 € usciti in un'ora: i moderatori lo sanno, una volta l'ora", 1,
+          sum(1 for t, _ in b3.admin if "nell'ultima ora sono usciti" in t))
+
+    # --- 10) LA FIRMA, PURA: polvere, tetto della rete, chiave giusta ----
+    conto = E32.HDKey.from_seed(b"\x01" * 32, version=RETE["xprv"]).derive("m/84h/1h/0h")
+
+    def moneta(n, sats, stato="buona"):
+        k = conto.derive([0, n])
+        return {"txid": f"{n:064x}", "vout": 0, "sats": sats, "stato": stato, "ramo": 0,
+                "numero": n, "indirizzo": ESC.p2wpkh(k.key).address(RETE)}
+    chiave_di = lambda r, n: conto.derive([r, n]).key
+    resto = ESC.p2wpkh(conto.derive([1, 0]).key).address(RETE)
+    costr = amb["salvadanaio_oc_costruisci"]
+    c = costr([moneta(0, 100_300), moneta(1, 50_000)], [(mio, 100_000)], resto, 1.0, 5000,
+              chiave_di, RETE)
+    prova("un resto sotto la polvere: si prende un'altra moneta invece di regalarlo",
+          [2, True], [len(c["monete"]), c["resto"] >= 546])
+    c = costr([moneta(0, 100_300)], [(mio, 100_000)], resto, 1.0, 5000, chiave_di, RETE)
+    prova("…e se non ce n'e' un'altra, la polvere va alla rete", [-1, 300],
+          [c["resto_vout"], c["rete"]])
+    c = costr([moneta(0, 200_000)], [(mio, 100_000)], resto, 50.0, 1000, chiave_di, RETE)
+    prova("la rete mai oltre la riserva (si va piu' piano)", 1000, c["rete"])
+    try:
+        costr([moneta(0, 200_000)], [(mio, 100_000)], resto, 50.0, 100, chiave_di, RETE)
+        no = ""
+    except ValueError as e:
+        no = str(e)
+    prova("…ma mai sotto un sat per vbyte", "la riserva per la rete non basta", no)
+    storta = dict(moneta(0, 200_000), indirizzo=fuori_di_qui("altro"))
+    try:
+        costr([storta], [(mio, 100_000)], resto, 1.0, 5000, chiave_di, RETE)
+        no = ""
+    except ValueError as e:
+        no = str(e)
+    prova("una moneta che la chiave non apre non si firma", "una moneta non è di questa "
+          "chiave", no)
+
+    # --- 11) LE CONTROPROVE: il codice rotto deve far diventare rosso ------
+    rotto = blocco.replace("if versamento and conf and int(", "if versamento and int(", 1)
+    if rotto == blocco:
+        prova("controprova della conferma: il pezzo da rompere c'e'", True, False)
+    else:
+        b4 = banco(rotto)
+        b4.chiave()
+        i4 = b4.come(VEND, b4.amb["salvadanaio_oc_indirizzo"], "", "")["indirizzo"]
+        b4.versa(i4, 100_000)
+        b4.giro()
+        prova("controprova: senza la guardia della conferma il saldo sale con un "
+              "versamento ancora in mempool", 100_000, b4.saldo())
+    rotto = blocco.replace('elif int(o["visti_sats"] or 0) > 0:', "elif False:", 1)
+    if rotto == blocco:
+        prova("controprova dei sats gia' arrivati: il pezzo da rompere c'e'", True, False)
+    else:
+        b5 = banco(rotto)
+        b5.chiave()
+        b5.pieno(300_000)
+        c5 = b5.conto()
+        b5.libro()
+        b5.ordine_oc(8, 50_000)
+        i5 = b5.compra(8, c5)["impegno"]
+        b5.con.execute("UPDATE onchain_ordini SET visti_sats=50000 WHERE id=8")
+        b5.con.commit()
+        b5.amb["_salvadanaio_oc_conferma"](i5, VEND)
+        gira(b5.amb["_salvadanaio_oc_paga"](i5))
+        prova("controprova: senza il controllo dell'indirizzo gia' pagato i bitcoin "
+              "partono due volte per lo stesso ordine", 1, len(b5.inviate))
+
+    # --- 12) I GANCI NEL SERVER -------------------------------------------
+    src = _SORGENTE
+    esito = pezzo("_via_euro_oc_esito")
+    prova("l'esito on-chain legge anche gli acquisti dal salvadanaio", True,
+          "salvadanaio_oc_impegni" in esito)
+    i = src.index("async def onchain_ordine_annulla(")
+    annulla = src[i:src.index("\n\n\n", i)]
+    prova("l'annullo dell'ordine on-chain libera i sats del salvadanaio PRIMA di "
+          "guardare l'esito", True,
+          bool(annulla) and 0 <= annulla.find("salvadanaio_oc_libera_ordine(")
+          < annulla.find("_via_euro_oc_esito("))
+    prova("il tocco 'sdo' arriva al salvadanaio on-chain", True,
+          'if azione == "sdo": return await callback_salvadanaio_oc(cb, token)' in src
+          or ('azione == "sdo"' in src and "callback_salvadanaio_oc(cb" in src))
+    prova("le offerte on-chain viaggiano con quelle Lightning", True,
+          '"offerte_oc"' in src)
+    prova("le due leve nel pannello", [True, True],
+          ['"SALVADANAIO_ONCHAIN"' in src and "Salvadanaio di vendita on-chain\"" in src,
+           '"SALVADANAIO_ONCHAIN_TETTO_SATS"' in src])
+    prova("la chiave e' sua: mai le parole dello swap o la terza chiave", [False, False],
+          ["parole-swap" in blocco, "terza" in codice(blocco)])
+
+    # --- 13) LA PAGINA: i giudici puri --------------------------------------
+    pezzi = "".join(pezzo_js(mini, f, "\n}\n") + "\n}\n" for f in (
+        "function viaEuroSoId(", "function viaEuroSoImp(", "function viaEuroOrdiniSo(",
+        "function viaEuroSoMeglio(", "function viaEuroSoRigaDi("))
+    js = ("const VIA_EURO_SOGLIA_PCT = 3, VIA_EURO_SOGLIA_MIN = 1;\n" + pezzi + """
+const fuori = {
+  id: [viaEuroSoId('so12'), viaEuroSoId('so12f'), viaEuroSoId('sd12'), viaEuroSoId('soi3')],
+  imp: [viaEuroSoImp('soi7'), viaEuroSoImp('so7')],
+  ordini: viaEuroOrdiniSo([{id: 'so4', sats_max: 100000, euro_min: 10, euro_max: 500,
+      metodi: ['SEPA Instant'], premio: 1, fiat: 'EUR'},
+    {id: 'so5', sats_max: 9000, euro_min: 10, euro_max: 500},
+    {id: 'sd6', sats_max: 900000, euro_min: 10, euro_max: 500}], 50000).map(o => [o.id, o.euro, o.euroMax, o.salvadanaio]),
+  meglio: [viaEuroSoMeglio({euro: 103}, {euro: 100}).euro, viaEuroSoMeglio({euro: 104}, {euro: 100}).euro,
+           viaEuroSoMeglio(null, {euro: 100}).euro, viaEuroSoMeglio({euro: 9}, null).euro],
+  righe: ['attesa', 'inviato', 'disputa', 'confermato', 'pagato', 'liberato'].map(s =>
+      viaEuroSoRigaDi({id: 3, stato: s, euro: 12, oc_ordine: 7, metodo: 'Satispay'}).stato),
+  riga: (r => [r.so, r.via_euro.ordine, r.metodo_scelto, r.salvadanaio])(
+      viaEuroSoRigaDi({id: 3, stato: 'attesa', euro: 12, oc_ordine: 7, metodo: 'Satispay'})),
+};
+console.log(JSON.stringify(fuori));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("il salvadanaio on-chain nella pagina", "node non c'e'")
+        return
+    prova("pagina: gli id delle offerte e delle righe finte",
+          [[12, 12, 0, 0], [7, 0]], [out.get("id"), out.get("imp")])
+    prova("pagina: le offerte vestite da ordini, solo quelle che il saldo copre",
+          [["so4", 10, 500, True]], out.get("ordini"))
+    prova("pagina: il salvadanaio vince entro la soglia (3%, minimo 1 €), non oltre",
+          [103, 100, 100, 9], out.get("meglio"))
+    prova("pagina: gli stati dell'acquisto come quelli di uno scambio",
+          ["depositato", "euro_inviati", "euro_inviati", "euro_inviati", "rilasciato",
+           "annullato"], out.get("righe"))
+    prova("pagina: la riga porta l'acquisto, l'ordine on-chain e il metodo",
+          [3, 7, "Satispay", True], out.get("riga"))
 
 
 def prove_non_hai_sats_onchain():
@@ -232051,6 +232820,11 @@ def prove_non_hai_sats_onchain():
             + _fn_js(mini, "function viaEuroOrdiniOc(){")
             + _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){")
             + _fn_js(mini, "function viaEuroPassoOc(o){")
+            # il salvadanaio on-chain (7 dic 2026): vuoto qui, le sue
+            # prove stanno in `prove_salvadanaio_onchain`
+            + _fn_js(mini, "function viaEuroSoId(id){")
+            + _fn_js(mini, "function viaEuroOrdiniSo(offerte, sats){")
+            + _fn_js(mini, "function viaEuroSoMeglio(so, p2p){")
             + r"""
 let myViaEuroOc = true, DEMO = false, VETRINA = false, viaEuroNonHo = [];
 let currentListing = {id: 5, sellerId: 222};
@@ -232115,7 +232889,8 @@ console.log(JSON.stringify(r));
     off = _fn_js(mini, "function viaEuroOfferta(sats){")
     prova("Lightning prima, l'on-chain solo se Lightning non c'e'", True,
           # (4 dic 2026) ...e solo col libro letto: coi soli salvadanai l'on-chain non si cerca
-          "|| (p2pLibro ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);" in off)
+          # (7 dic 2026) ...o coi soli salvadanai on-chain
+          "|| ((p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);" in off)
     cont = _fn_js(mini, "async function viaEuroContinuaOc(s){")
     prova("la presa legata: prima l'ordine on-chain dell'oggetto, poi la presa "
           "con `via_euro`; se non va, l'ordine si annulla; dal QR si chiude "
@@ -243210,7 +243985,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -245010,6 +245785,7 @@ def main():
     prove_bz_passi_garanzia,
     prove_niente_bitsa,
     prove_salvadanaio,
+    prove_salvadanaio_onchain,
     prove_link_pagamento,
     prove_non_hai_sats_onchain,
     prove_chiedi_al_venditore,
