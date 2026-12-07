@@ -433,13 +433,27 @@ def main():
     prova("Alan compra bitcoin pagando USDT su Tron o Ethereum: nasce, rete "
           "da decidere", (200, "USDT", ""), (r.status_code, r.json()["fiat"],
                                             r.json()["usdt"]["rete"]))
-    r = gesto(999, oid2, "prendi", recapito="bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq")
-    prova("chi prende vendendo con un indirizzo bitcoin al posto degli USDT: 400",
-          (400, True), (r.status_code, "indirizzo bitcoin" in r.json()["detail"]))
+    # PIU' RETI (7 dic 2026, cantiere p2p-reti-monete): con due reti la
+    # sceglie chi prende, con le pillole del telefono che mandano `metodo`,
+    # e l'indirizzo si giudica sulla rete scelta. Fino a ieri la rete la
+    # diceva la forma dell'indirizzo: quella strada resta per gli ordini
+    # presi prima (`p2p_onchain_rete_scambio`)
     r = gesto(999, oid2, "prendi", recapito=ETH)
-    prova("...con un indirizzo Ethereum: preso, e la rete dello scambio e' "
-          "Ethereum (la dice l'indirizzo)", (200, "ethereum"),
-          (r.status_code, r.json()["usdt"]["rete"]))
+    prova("chi prende senza scegliere la rete: 400, «Su che rete?»",
+          (400, True), (r.status_code, "Su che rete" in r.json().get("detail", "")))
+    r = gesto(999, oid2, "prendi", metodo="USDT (Ethereum)",
+              recapito="bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq")
+    prova("chi prende vendendo con un indirizzo bitcoin al posto degli USDT: 400",
+          (400, True), (r.status_code, "indirizzo bitcoin" in r.json().get("detail", "")))
+    r = gesto(999, oid2, "prendi", metodo="USDT (Tron)", recapito=ETH)
+    prova("...con Tron scelta e un indirizzo Ethereum: 400, la rete sbagliata "
+          "detta per nome", (400, True),
+          (r.status_code, "lo scambio è su Tron" in r.json().get("detail", "")))
+    r = gesto(999, oid2, "prendi", metodo="USDT (Ethereum)", recapito=ETH)
+    prova("...con Ethereum scelta e un indirizzo Ethereum: preso, la rete dello "
+          "scambio e' quella scelta", (200, "ethereum", "USDT (Ethereum)"),
+          (r.status_code, r.json().get("usdt", {}).get("rete"),
+           uno(999, oid2).get("metodo_scelto")))
     o2 = uno(999, oid2)
     paga(o2)
     gesto(999, oid2, "controlla")
