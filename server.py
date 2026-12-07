@@ -12461,7 +12461,13 @@ def init_db():
                     # si vedono tutte, come prima. Escono da /api/me col
                     # SELECT *. Il giudice e' `_recensioni_nascoste_di`.
                     "recensioni_mercatino_nascoste INTEGER DEFAULT 0",
-                    "recensioni_p2p_nascoste INTEGER DEFAULT 0"):
+                    "recensioni_p2p_nascoste INTEGER DEFAULT 0",
+                    # IL «HO ALMENO 18 ANNI» (7 dic 2026, il velo degli
+                    # articoli per adulti): quando l'ha detto (0 = mai).
+                    # Una dichiarazione, non una verifica. Esce da
+                    # /api/me col SELECT *: chi entra da un telefono nuovo
+                    # non se lo sente richiedere.
+                    "maggiorenne_il INTEGER DEFAULT 0"):
         try:
             con.execute(f"ALTER TABLE utenti ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -13032,7 +13038,16 @@ def init_db():
                     # compra paga un mese del canale Telegram di chi vende
                     # (`e_abbonamento`); vale solo col canale in
                     # CANALI_ABBONAMENTO.
-                    "abbonamento INTEGER DEFAULT 0"):
+                    "abbonamento INTEGER DEFAULT 0",
+                    # IL VELO 18+ (7 dic 2026, vedi «GLI ARTICOLI PER
+                    # ADULTI»): l'interruttore di chi vende (1 = per
+                    # adulti), la parola del moderatore (-1 = niente
+                    # detto, 0 = no, 1 = si', vince su tutto) e il
+                    # verdetto SALVATO, che serve solo ai filtri SQL
+                    # (`ricalcola_adulti`): le card lo ricalcolano.
+                    "adulti_venditore INTEGER DEFAULT 0",
+                    "adulti_moderatore INTEGER DEFAULT -1",
+                    "adulti INTEGER DEFAULT 0"):
         try:
             con.execute(f"ALTER TABLE annunci ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -32955,6 +32970,46 @@ async def registra_handler_nostro():
     _TASK_HANDLER_NOSTRO = asyncio.create_task(aggiorna_handler_nostro())
 
 
+_TASK_ADULTI = None   # stesso motivo di _TASK_WEBHOOK qui sopra
+ADULTI_GIRO_SECONDI = 600
+
+
+def _giro_adulti_una_volta() -> int:
+    """Un giro del verdetto salvato del velo 18+, nel SUO thread con la
+    SUA connessione (aperta e chiusa qui: la regola del socket)."""
+    con = db()
+    try:
+        n = ricalcola_adulti(con)
+        con.commit()
+        return n
+    finally:
+        con.close()
+
+
+async def _giro_adulti():
+    """IL VERDETTO SALVATO SI RIALLINEA DA SOLO (7 dic 2026, il velo
+    18+): all'avvio e ogni dieci minuti. Chi pubblica, modifica o
+    modera lo riscrive subito; questo giro prende tutto il resto — gli
+    annunci dei negozi collegati, gli importati da Nostr, gli UPDATE a
+    mano, una parola nuova nella lista. La colonna serve solo ai filtri
+    SQL (la home, la sitemap): le card il verdetto lo ricalcolano, quindi
+    dieci minuti di ritardo li vede al piu' la vetrina di tutto."""
+    while True:
+        try:
+            n = await asyncio.to_thread(_giro_adulti_una_volta)
+            if n:
+                print(f"🔞 Velo 18+: {n} annunci riallineati", flush=True)
+        except Exception as ex:
+            print(f"⚠️ Velo 18+: giro non riuscito ({ex})", flush=True)
+        await asyncio.sleep(ADULTI_GIRO_SECONDI)
+
+
+@app.on_event("startup")
+async def avvia_giro_adulti():
+    global _TASK_ADULTI
+    _TASK_ADULTI = asyncio.create_task(_giro_adulti())
+
+
 # ------------------------- API: ANNUNCI -----------------------------
 
 FOTO_DIR = "foto"
@@ -34482,6 +34537,165 @@ def promette_recupero_wallet(titolo: str, descrizione: str = "") -> bool:
            if any(w.startswith(p) for p in RECUPERO_ACCESSI)]
     return any(abs(a - b) <= RECUPERO_VICINANZA for a in atti for b in acc)
 
+
+
+# --- GLI ARTICOLI PER ADULTI (7 dic 2026, decisione di Andrea: «mettere
+# vietato ai minori di 18 gli articoli sessuali sex toys in automatico,
+# si mostra solo dichiarando di essere maggiorenni»). NON e' un divieto:
+# i sex toys si vendono, come in qualunque negozio. E' un VELO: in card
+# la foto sfocata col bollo 18+ e il titolo «Articolo per adulti»
+# (prezzo e zona restano, decisione di Andrea), e foto e dettagli si
+# aprono solo dopo «Ho almeno 18 anni». Fuori dalle vetrine della home,
+# dai canali e dalla sitemap; anteprima del link senza foto ne' titolo;
+# su Nostr il tag NIP-36 «content-warning».
+#
+# CHI DECIDE, in ordine: il MODERATORE (colonna `adulti_moderatore`,
+# -1 = non ha detto niente, 0 = no, 1 = si') vince su tutto, perche'
+# e' l'unico che corregge l'automatico in tutt'e due i versi; poi chi
+# VENDE (`adulti_venditore`, l'interruttore di Vendi, o il tag
+# content-warning dell'evento Nostr importato); poi le PAROLE qui sotto.
+#
+# LE PAROLE, ad alta precisione come PAROLE_VIETATE: dentro solo cio'
+# che in un mercatino non ha quasi mai un'altra lettura. GIA'
+# normalizzate (vedi `normalizza`), e si cercano come FRASI INTERE fra
+# spazi: «dildo» non prende niente dentro un'altra parola. Le letture
+# innocenti si fermano con ADULTI_FERMANO (il «vibratore per
+# calcestruzzo» del cantiere, il motorino vibrante di un telefono).
+# STRADE SCARTATE: una categoria «Adulti» (un annuncio sta in una
+# categoria sola, e la crema intima sta bene in Bellezza: il velo e'
+# ORTOGONALE alla categoria, come la strada); l'AI (la moderazione AI
+# e' spenta: se si riaccende, puo' scrivere qui accanto); «giochi per
+# adulti» (sono anche i giochi da tavolo, vedi le sottocategorie) e
+# «lingerie» (l'intimo non e' vietato ai minori).
+# LA LEVA: accesa di serie (le leve nuove nascono accese, 14 nov 2026);
+# `ARTICOLI_ADULTI_VELO = False` nel config spegne il velo ovunque in un
+# colpo, perche' tutto passa da `adulti_perche`.
+try:
+    from config import ARTICOLI_ADULTI_VELO
+    ARTICOLI_ADULTI_VELO = ARTICOLI_ADULTI_VELO is not False
+except ImportError:
+    ARTICOLI_ADULTI_VELO = True
+ADULTI_PAROLE = (
+    "sex toy", "sex toys", "sextoy", "sextoys", "sex shop", "sexy shop",
+    "dildo", "dildi", "dildos", "vibratore", "vibratori", "vibrator",
+    "vibrators", "ovetto vibrante", "ovetti vibranti", "uovo vibrante",
+    "plug anale", "plug anali", "butt plug", "anal plug",
+    "fleshlight", "masturbatore", "masturbatori", "masturbatore maschile",
+    "stimolatore clitoride", "stimolatore clitorideo",
+    "stimolatore del clitoride", "succhia clitoride",
+    "stimolatore prostatico", "massaggiatore prostatico",
+    "satisfyer", "womanizer", "lovense", "we vibe",
+    "bambola sessuale", "bambole sessuali", "sex doll", "love doll",
+    "bambola gonfiabile", "strap on", "pene finto", "vagina finta",
+    "anello fallico", "anelli fallici", "cock ring", "pompa per il pene",
+    "pompa pene", "palline vaginali", "palline cinesi", "geisha balls",
+    "lubrificante intimo", "lubrificante anale", "gel stimolante",
+    "afrodisiaco", "afrodisiaci", "giocattolo per adulti",
+    "giocattoli per adulti", "giocattolo erotico", "giocattoli erotici",
+    "erotico", "erotica", "erotici", "erotiche", "bdsm", "bondage",
+    "fetish", "porno", "pornografico", "pornografici", "pornografia",
+    "film hard", "dvd hard", "video hard", "xxx", "hentai")
+# Le letture innocenti, per PAROLA: se nel testo c'e' anche una di
+# queste, QUELLA parola non conta (le altre si'). Sono parole intere
+# normalizzate, cercate come le frasi qui sopra.
+_FERMA_VIBRATORE = ("calcestruzzo", "cemento", "betoniera", "edilizia",
+                    "edile", "immersione", "ago vibrante", "massetto",
+                    "compattatore", "motorino", "motore vibrazione",
+                    "ricambio", "ricambi", "smartphone", "telefono",
+                    "cellulare", "iphone", "samsung", "xiaomi", "huawei",
+                    "joypad", "controller", "gamepad", "vaglio",
+                    "setaccio", "pesca", "sveglia", "orologio")
+ADULTI_FERMANO = {
+    "vibratore": _FERMA_VIBRATORE, "vibratori": _FERMA_VIBRATORE,
+    "vibrator": _FERMA_VIBRATORE, "vibrators": _FERMA_VIBRATORE,
+    # la «bambola gonfiabile» dei bambini al mare esiste: col contesto
+    # dei giochi d'acqua non conta
+    "bambola gonfiabile": ("piscina", "mare", "spiaggia", "bambini",
+                           "bambino", "bambina"),
+    # Womanizer e' anche un titolo di canzone (Britney Spears)
+    "womanizer": ("britney", "spears", "cd", "vinile", "singolo"),
+    # «palline cinesi» sono anche le palline anti-stress / Baoding
+    "palline cinesi": ("baoding", "antistress", "anti stress",
+                       "meditazione", "qi gong", "qigong", "tai chi"),
+}
+
+
+# Il motivo del tag NIP-36 sugli eventi che escono da qui: in piazza il
+# pubblico e' bitcoiner e internazionale, ma i nostri eventi parlano
+# italiano (il content e' la descrizione), quindi anche lui.
+ADULTI_MOTIVO_NOSTR = "Articolo per adulti (18+)"
+# ...e il titolo al posto di quello vero dove il velo non c'e': gli
+# avvisi del bot, l'anteprima del link (testo approvato da Andrea)
+ADULTI_TITOLO = "🔞 Articolo per adulti"
+
+
+def parola_per_adulti(titolo: str, descrizione: str = "") -> str:
+    """La prima parola di ADULTI_PAROLE che accende il velo, '' se
+    nessuna. Frasi intere su testo normalizzato; una parola con una
+    lettura innocente nel testo (ADULTI_FERMANO) non conta."""
+    testo = f" {normalizza(f'{titolo} {descrizione}')} "
+    for p in ADULTI_PAROLE:
+        if f" {p} " not in testo:
+            continue
+        if any(f" {f} " in testo for f in ADULTI_FERMANO.get(p, ())):
+            continue
+        return p
+    return ""
+
+
+def adulti_perche(r) -> str:
+    """Perche' un annuncio e' (o non e') per adulti: 'moderatore',
+    'venditore', 'parole' oppure '' (non lo e'). `r` e' una riga
+    d'annuncio (dict o sqlite3.Row) con titolo, descrizione e le due
+    colonne del velo; dove mancano valgono «nessuno ha detto niente».
+    Il moderatore che ha detto NO vince anche sulle parole: torna ''."""
+    if not ARTICOLI_ADULTI_VELO:
+        return ""
+    r = dict(r) if not isinstance(r, dict) else r
+    try:
+        mod = int(r.get("adulti_moderatore", -1)
+                  if r.get("adulti_moderatore") is not None else -1)
+    except (TypeError, ValueError):
+        mod = -1
+    if mod in (0, 1):
+        return "moderatore" if mod == 1 else ""
+    if r.get("adulti_venditore"):
+        return "venditore"
+    if parola_per_adulti(r.get("titolo") or "", r.get("descrizione") or ""):
+        return "parole"
+    return ""
+
+
+def annuncio_per_adulti(r) -> bool:
+    """IL GIUDICE UNICO del velo 18+: card, scheda, canali, avvisi del
+    bot, pagina /annuncio, sitemap e Nostr chiedono tutti a lui. Leva
+    spenta = False ovunque, cioe' il mondo di ieri."""
+    return bool(adulti_perche(r))
+
+
+def ricalcola_adulti(con, ids=None) -> int:
+    """Riscrive la colonna `adulti` (il verdetto SALVATO, che serve solo
+    ai filtri SQL: la home, la sitemap) per gli annunci dati o, senza
+    `ids`, per tutti quelli vivi. Torna quante righe sono cambiate; il
+    commit lo fa chi chiama. Le card NON la leggono: il loro verdetto
+    lo ricalcola `arricchisci_righe_vetrina`, quindi una parola nuova
+    nella lista vale subito anche dove la colonna e' ancora vecchia."""
+    sql = ("SELECT id, titolo, descrizione, adulti_venditore, "
+           "adulti_moderatore, adulti FROM annunci ")
+    if ids is None:
+        righe = con.execute(sql + "WHERE stato IN ('attivo','revisione',"
+                            "'nascosto')").fetchall()
+    else:
+        ids = [int(i) for i in ids if i]
+        if not ids:
+            return 0
+        righe = con.execute(sql + "WHERE id IN (%s)"
+                            % ",".join("?" * len(ids)), ids).fetchall()
+    cambi = [(1 if annuncio_per_adulti(r) else 0, r["id"]) for r in righe
+             if (1 if annuncio_per_adulti(r) else 0) != (r["adulti"] or 0)]
+    if cambi:
+        con.executemany("UPDATE annunci SET adulti=? WHERE id=?", cambi)
+    return len(cambi)
 
 
 def messaggio_rifiuto(motivo: str = "", divieto: str = "",
@@ -37361,6 +37575,10 @@ CAMPI_VETRINA = (
     "a.scelte, "
     # LE DESCRIZIONI DELLE FOTO (23 nov 2026): pubbliche come le foto
     "a.didascalie, "
+    # IL VELO 18+ (7 dic 2026): le due parole di chi vende e del
+    # moderatore. Il verdetto `adulti` lo scrive arricchisci_righe_vetrina
+    # col giudice unico (la colonna salvata serve solo ai filtri SQL)
+    "a.adulti_venditore, a.adulti_moderatore, "
     # il massimo mai dichiarato NON esce da qui: lo legge
     # arricchisci_righe_vetrina per decidere il flag `ultimo`, e poi lo
     # butta via — grezzo racconterebbe «ne ha venduti N», che e' un dato
@@ -37523,6 +37741,12 @@ def arricchisci_righe_vetrina(righe):
         # dove oggi la riga si disegna.
         r["avviso_wallet"] = promette_recupero_wallet(
             r.get("titolo") or "", r.get("descrizione") or "")
+        # IL VELO 18+ (7 dic 2026): il verdetto e il suo perche', dal
+        # giudice unico — un campo DERIVATO come avviso_wallet, quindi
+        # lo ereditano tutte le rotte che diventano card. Il perche'
+        # serve alla riga dei moderatori nella scheda.
+        r["adulti_perche"] = adulti_perche(r)
+        r["adulti"] = bool(r["adulti_perche"])
         # 3-ter) I LINK TOCCABILI della descrizione (set 2026): il
         # verdetto lo da' il server e il client non rifa' nessun
         # giudizio — non e' una preferenza, e' la ragione scritta sopra
@@ -38468,6 +38692,13 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
     if cat and cat != "Tutto":
         dove += " AND a.categoria=?"
         par.append(cat)
+    elif ARTICOLI_ADULTI_VELO and not q.strip():
+        # IL VELO 18+ (7 dic 2026): la vetrina di tutto, quella della
+        # home, non li mostra — si trovano cercandoli o aprendo la loro
+        # categoria, col velo. Qui la colonna SALVATA (`ricalcola_adulti`):
+        # in SQL il giudice non entra, e la rete e' il client, che leva
+        # dalla home anche quel che la colonna non sa ancora.
+        dove += " AND COALESCE(a.adulti,0)=0"
     if MERCATO_LAVORO and sezione in ("mercato", "lavoro"):
         # MERCATO E LAVORO (22 ott 2026, i due tasti in cima alla
         # vetrina, alla Subito.it): Lavoro tiene SOLO i servizi, Mercato
@@ -39264,6 +39495,12 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     if scelte_nuove:
         con.execute("UPDATE annunci SET scelte=? WHERE id=?",
                     (scelte_nuove, annuncio_id))
+    # il velo 18+ (7 dic 2026): l'interruttore di Vendi, e il verdetto
+    # salvato per i filtri SQL (le parole valgono anche senza interruttore)
+    if d.get("adulti") is True:
+        con.execute("UPDATE annunci SET adulti_venditore=1 WHERE id=?",
+                    (annuncio_id,))
+    ricalcola_adulti(con, [annuncio_id])
     con.commit()
     con.close()
     # Le foto in un thread: convertire una HEIC da 15MB costa secondi
@@ -42344,6 +42581,13 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     if scelte_nuove is not None:
         con.execute("UPDATE annunci SET scelte=? WHERE id=?",
                     (scelte_nuove, annuncio_id))
+    # (7 dic 2026) il velo 18+: l'interruttore si tocca solo se il
+    # payload lo porta (un client di prima non lo spegne), e il verdetto
+    # salvato si rifa' sui testi nuovi
+    if isinstance(d.get("adulti"), bool):
+        con.execute("UPDATE annunci SET adulti_venditore=? WHERE id=?",
+                    (1 if d["adulti"] else 0, annuncio_id))
+    ricalcola_adulti(con, [annuncio_id])
     # Il prezzo cambiato fa decadere le trattative APERTE: erano una
     # percentuale di un prezzo che non esiste piu'. Le offerte gia'
     # ACCETTATE sopravvivono — l'accordo e' stretto.
@@ -42786,6 +43030,7 @@ async def modifica_firmata(annuncio_id: int, req: Request,
          b["zona"], b["valuta"], b["prezzo_eur"], lat, lon,
          regione_da_zona(b["zona"]), *valori,
          int(time.time()), annuncio_id))
+    ricalcola_adulti(con, [annuncio_id])   # il velo 18+ sui testi nuovi
     con.commit()
     con.close()
     # Backstop: l'evento firmato riparte anche da qui verso i relay
@@ -42802,6 +43047,70 @@ async def modifica_firmata(annuncio_id: int, req: Request,
         f"Venditore: {html.escape(user['first_name'] or '')} (id {user['id']})",
         argomento="moderazione")
     return {"ok": True, "id": annuncio_id}
+
+
+@app.post("/api/admin/listings/{annuncio_id}/adulti")
+async def adulti_annuncio_admin(annuncio_id: int, req: Request,
+                                x_tg_init_data: str = Header(""),
+                                barattolo_sessione: str = Cookie("")):
+    """SOLO ADMIN (7 dic 2026, il velo 18+): «Segna 18+» (valore 1) o
+    «Togli il 18+» (valore 0). La parola del moderatore vince su chi
+    vende e sulle parole, in tutt'e due i versi, e resta finche' un
+    moderatore non la cambia; -1 la ritira (torna l'automatico).
+    Un annuncio gia' pubblicato su Nostr riparte col tag giusto."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not e_admin(user["id"]):
+        raise HTTPException(403, "Riservato ai moderatori")
+    try:
+        d = await req.json()
+        valore = int(d.get("valore"))
+    except Exception:
+        raise HTTPException(400, "Richiesta non valida")
+    if valore not in (-1, 0, 1):
+        raise HTTPException(400, "Richiesta non valida")
+    con = db()
+    a = con.execute("SELECT id, titolo, stato, nostr_event_id, "
+                    "contatto_nostr FROM annunci WHERE id=?",
+                    (annuncio_id,)).fetchone()
+    if not a:
+        con.close()
+        raise HTTPException(404, "Annuncio non trovato")
+    con.execute("UPDATE annunci SET adulti_moderatore=? WHERE id=?",
+                (valore, annuncio_id))
+    ricalcola_adulti(con, [annuncio_id])
+    r = con.execute("SELECT titolo, descrizione, adulti_venditore, "
+                    "adulti_moderatore FROM annunci WHERE id=?",
+                    (annuncio_id,)).fetchone()
+    con.commit()
+    con.close()
+    perche = adulti_perche(r)
+    print(f"🔞 Annuncio #{annuncio_id}: velo 18+ "
+          f"{'acceso' if perche else 'spento'} dal moderatore "
+          f"{user['id']} (valore {valore})", flush=True)
+    # l'evento NIP-99 nato qui si ripubblica col content-warning giusto
+    # (gli importati restano di chi li ha firmati)
+    if a["stato"] == "attivo" and a["nostr_event_id"] \
+            and not a["contatto_nostr"]:
+        asyncio.create_task(annuncio_su_nostr(annuncio_id, "active"))
+    return {"ok": True, "adulti": bool(perche), "adulti_perche": perche,
+            "adulti_moderatore": valore}
+
+
+@app.post("/api/me/maggiorenne")
+async def dichiara_maggiorenne(x_tg_init_data: str = Header(""),
+                               barattolo_sessione: str = Cookie("")):
+    """«Ho almeno 18 anni» (7 dic 2026, il velo 18+): la data della
+    dichiarazione sull'account, cosi' un telefono nuovo non la richiede.
+    Una DICHIARAZIONE e non una verifica, ed e' scritto nel foglio. La
+    prima data resta: ridirlo non la sposta."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    con.execute("UPDATE utenti SET maggiorenne_il=? WHERE tg_id=? AND "
+                "COALESCE(maggiorenne_il,0)=0",
+                (int(time.time()), user["id"]))
+    con.commit()
+    con.close()
+    return {"ok": True}
 
 
 @app.post("/api/admin/listings/{annuncio_id}/rimuovi")
@@ -47050,6 +47359,17 @@ def _leve_stato():
                   acceso="ogni richiesta nuova arriva nella stanza "
                          "«Moderazione» del gruppo degli admin",
                   spento="le richieste nuove non avvisano i moderatori"),
+            # IL VELO 18+ (7 dic 2026, cantiere articoli-per-adulti)
+            _leva("Velo 18+ sugli articoli per adulti",
+                  "ARTICOLI_ADULTI_VELO", bool(ARTICOLI_ADULTI_VELO),
+                  acceso="gli articoli per adulti (riconosciuti dalle "
+                         "parole, dichiarati da chi vende o segnati da un "
+                         "moderatore) hanno la foto sfocata e il titolo "
+                         "coperto, si aprono solo dopo «Ho almeno 18 "
+                         "anni», non stanno in home, nei canali e nella "
+                         "sitemap, e su Nostr escono col content-warning",
+                  spento="nessun velo: gli articoli per adulti si vedono "
+                         "come tutti gli altri"),
             # «💬 CONTATTA» (3 dic 2026, cantiere cerco-chiedi-info)
             _leva("Contatta su annunci e richieste", "CONTATTA_ATTIVO",
                   bool(CONTATTA_ATTIVO),
@@ -65169,6 +65489,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # interruttori in «Recensioni ricevute» nascano solo quando la loro
     # rotta risponde. Le due scelte escono col SELECT * di sempre.
     profilo["recensioni_nascondibili"] = RECENSIONI_NASCONDIBILI
+    # il velo 18+ (7 dic 2026): la leva viva, per l'interruttore di Vendi
+    # e il tasto dei moderatori (spenta = niente dei due)
+    profilo["articoli_adulti_velo"] = ARTICOLI_ADULTI_VELO
     # L'etichetta degli alimenti (17 nov 2026): la leva VIVA, perche' il
     # form non disegni una sezione che il server non scriverebbe.
     profilo["etichetta_alimenti"] = ETICHETTA_ALIMENTI
@@ -71111,6 +71434,10 @@ def in_evidenza_pubblici(con, campi: str, adesso: int | None = None) -> list:
     except Exception as e:
         print(f"⚠️ [promozioni] la fila in evidenza non si legge: {e}")
         return []
+    # IL VELO 18+ (7 dic 2026): la mensola sta in home, e la home non
+    # mostra gli articoli per adulti (il verdetto lo ha appena scritto
+    # arricchisci_righe_vetrina col giudice unico)
+    righe = [r for r in righe if not r.get("adulti")]
     # LA FRASE NON MANCA MAI (3 dic 2026, Andrea): chi e' sulla mensola
     # senza frase (un regalo di `/promossi`, chi c'era prima del 3 dic)
     # esce con una frase di riserva, e l'AI gliene scrive una vera in
@@ -99346,6 +99673,11 @@ def evento_annuncio(a: dict, status: str) -> dict:
     # come prosa nel content (che resta, per gli umani e per i client
     # che i tag non li conoscono).
     tags += tag_commercio(a)
+    # IL VELO 18+ ANCHE IN PIAZZA (7 dic 2026): il tag NIP-36
+    # «content-warning», che i client Nostr usano per coprire foto e
+    # testo finche' non si tocca. Lo stesso giudice delle card.
+    if annuncio_per_adulti(a):
+        tags.append(["content-warning", ADULTI_MOTIVO_NOSTR])
     for url in _foto_url_nostr(a.get("foto", "")):
         tags.append(["image", url])
     # La consegna ANCHE nel content, non solo nei tag qui sopra: i tag
@@ -99440,6 +99772,10 @@ def evento_annuncio_importato(a: dict, titolo: str, descrizione: str,
     # a["categoria"] divergessero, l'evento direbbe una cosa e la riga
     # un'altra.
     tags += tag_commercio({**a, "categoria": categoria})
+    # il content-warning dell'autore (7 dic 2026): l'import lo ha letto
+    # in `adulti_venditore`, e l'evento sostitutivo non deve perderlo
+    if a.get("adulti_venditore"):
+        tags.append(["content-warning", ADULTI_MOTIVO_NOSTR])
     # Le foto ripartono con gli URL ORIGINALI del venditore (v1: nella
     # modifica firmata non si cambiano). Se la colonna origine e' vuota
     # ma le foto ci sono (riga battezzata prima della colonna), ripiego
@@ -103355,8 +103691,11 @@ async def _drena_promo():
                 "u.spedizioniere AS venditore_spedizioniere "
                 "FROM annunci a JOIN utenti u ON u.tg_id=a.venditore_id "
                 "WHERE a.id=?", (i,)).fetchone()
+            # (7 dic 2026) gli articoli per adulti non vanno nei canali:
+            # li legge chiunque, minori compresi, e il velo la' non c'e'
             if a and a["stato"] == "attivo" and not origine_annuncio(a) \
-                    and not in_ferie(a["ferie_fino"], adesso_f):
+                    and not in_ferie(a["ferie_fino"], adesso_f) \
+                    and not annuncio_per_adulti(a):
                 annunci.append(dict(a))
         con.close()
         giorni, max_ora, soglia_aggrega = ritmo_vetrina()
@@ -104614,12 +104953,17 @@ def _x_riepilogo_di_oggi(con, adesso) -> dict:
     inizio = int(adesso.replace(hour=0, minute=0, second=0,
                                 microsecond=0).timestamp())
     righe = con.execute(
-        "SELECT foto FROM annunci WHERE stato='attivo' AND creato>=? "
+        "SELECT foto, titolo, descrizione, adulti_venditore, "
+        "adulti_moderatore FROM annunci WHERE stato='attivo' AND creato>=? "
         "ORDER BY creato DESC", (inizio,)).fetchall()
     if not righe:
         return None
     foto = []
     for r in righe:
+        # (7 dic 2026) la foto di un articolo per adulti non esce su X:
+        # conta nel numero, ma non si mostra
+        if annuncio_per_adulti(r):
+            continue
         for url in _foto_url_nostr(r["foto"] or "")[:1]:
             if url not in foto:
                 foto.append(url)
@@ -105021,8 +105365,10 @@ async def _notifica_match(tg_id: int, annunci: list, cambio: float):
         return
     if len(annunci) == 1:
         a = annunci[0]
+        # (7 dic 2026) di un articolo per adulti non si dice il titolo
+        titolo = ADULTI_TITOLO if annuncio_per_adulti(a) else a['titolo']
         testo = (f"🔎 Un annuncio fa per te!\n"
-                 f"<b>{html.escape(a['titolo'])}</b> — "
+                 f"<b>{html.escape(titolo)}</b> — "
                  f"{_prezzo_promo(a, cambio)}")
         if a.get("zona"):
             testo += f"\n📍 {html.escape(a['zona'])}"
@@ -105381,12 +105727,16 @@ def _scarica_avvisi_mercatino(con, adesso: int) -> list:
         if adesso - int(g["ultimo"] or 0) < finestre.get(motivo, finestre["tutti"]):
             continue
         righe = con.execute(
-            "SELECT c.annuncio_id, c.titolo, a.stato, a.titolo AS titolo_vivo, u.ferie_fino "
+            "SELECT c.annuncio_id, c.titolo, a.stato, a.titolo AS titolo_vivo, u.ferie_fino, "
+            "a.titolo, a.descrizione, a.adulti_venditore, a.adulti_moderatore "
             "FROM mercatino_avvisi_coda c LEFT JOIN annunci a ON a.id=c.annuncio_id "
             "LEFT JOIN utenti u ON u.tg_id=a.venditore_id "
             "WHERE c.tg_id=? AND c.mandato=0 AND c.motivo=? AND (?=0 OR c.venditore_id=?) "
             "ORDER BY c.accodato, c.annuncio_id", (tg, motivo, chi, chi)).fetchall()
-        vive = [{"annuncio_id": r["annuncio_id"], "titolo": r["titolo_vivo"] or r["titolo"]}
+        # (7 dic 2026) di un articolo per adulti l'avviso non dice il titolo
+        vive = [{"annuncio_id": r["annuncio_id"],
+                 "titolo": (ADULTI_TITOLO if annuncio_per_adulti(r)
+                            else r["titolo_vivo"] or r["titolo"])}
                 for r in righe
                 if r["stato"] == "attivo" and not in_ferie(r["ferie_fino"] or 0, adesso)]
         if not vive:
@@ -125906,8 +126256,17 @@ def _conta_settimana(con, da: int) -> tuple[int, int, list]:
         f"  FROM ordine_righe r JOIN ordini o ON o.id=r.ordine_id "
         f"  WHERE o.creato>=? AND {vivi}"
         ") GROUP BY annuncio_id, titolo "
-        "ORDER BY pezzi DESC, annuncio_id DESC LIMIT 3", (da, da)).fetchall()
-    return nuovi, ordini, [dict(r) for r in top]
+        "ORDER BY pezzi DESC, annuncio_id DESC LIMIT 12", (da, da)).fetchall()
+    # (7 dic 2026) un articolo per adulti non sale sul podio del canale:
+    # la colonna salvata del velo, e un database senza (cartone, file di
+    # ieri) vuol dire nessuno
+    try:
+        adulti = {r[0] for r in con.execute(
+            "SELECT id FROM annunci WHERE adulti=1")}
+    except Exception:
+        adulti = set()
+    return nuovi, ordini, [dict(r) for r in top
+                           if r["annuncio_id"] not in adulti][:3]
 
 
 async def riepilogo_settimana():
@@ -127782,6 +128141,12 @@ def _ld(dati) -> str:
 
 
 META_NOINDEX = '<meta name="robots" content="noindex,follow">\n'
+# Il velo 18+ nell'anteprima del link (7 dic 2026): il meta che i motori
+# leggono come «contenuto per adulti» (SafeSearch), e le parole approvate
+# da Andrea al posto del titolo e della descrizione
+META_RATING_ADULTI = '<meta name="rating" content="adult">\n'
+ADULTI_TITOLO_ANTEPRIMA = "Articolo per adulti"
+ADULTI_FRASE_ANTEPRIMA = "🔞 Vietato ai minori di 18 anni"
 
 
 def _testa_seo(titolo: str, descrizione: str, url: str,
@@ -128028,8 +128393,12 @@ def _schede_cartello(con, dove: str, valori: tuple,
     schede. E' META' DEL VALORE di tutto il cantiere: e' il modo in cui
     un crawler scopre ottocento annunci, ed e' l'unica ragione per cui
     le pagine categoria esistono."""
+    # (7 dic 2026) gli articoli per adulti non entrano nell'elenco: e'
+    # testo che legge chiunque, e il titolo e' proprio quel che il velo
+    # copre. La colonna salvata del velo (`ricalcola_adulti`)
     righe = con.execute(
         f"SELECT {CAMPI_CARTELLO} FROM annunci a WHERE {dove} "
+        "AND COALESCE(a.adulti,0)=0 "
         "ORDER BY a.creato DESC, a.id DESC LIMIT ?",
         valori + (quanti,)).fetchall()
     cambio = cambio_noto_ora()
@@ -128240,6 +128609,8 @@ def _seo_annuncio(aid):
             "SELECT a.id, a.titolo, a.descrizione, a.zona, a.valuta, "
             "a.prezzo_sats, a.prezzo_eur, a.foto, a.stato, a.categoria, "
             "a.consegna, a.condizione, a.quantita, "
+            # il velo 18+ (7 dic 2026): le due parole del giudice
+            "a.adulti_venditore, a.adulti_moderatore, "
             "u.nome AS venditore, u.negozio AS venditore_negozio, "
             "u.ferie_fino AS venditore_ferie, "
             # lo sconto del negozio, per il prezzo dell'anteprima
@@ -128272,6 +128643,22 @@ def _seo_annuncio(aid):
     comune = comune_da_zona(a["zona"] or "")
     if comune:
         testa += f" · {comune}"
+    if annuncio_per_adulti(a):
+        # IL VELO 18+ NELL'ANTEPRIMA (7 dic 2026): chi riceve il link in
+        # una chat non vede ne' la foto ne' il titolo — la card dice
+        # «Articolo per adulti», il prezzo e il comune (come la card della
+        # vetrina), l'immagine e' quella di casa. Indirizzo SENZA slug
+        # (lo slug e' il titolo), niente dati strutturati, e il meta
+        # «rating» che i motori leggono come contenuto per adulti.
+        url = f"{URL_PUBBLICO}/annuncio/{a['id']}"
+        testa_html = (_testa_seo(ADULTI_TITOLO_ANTEPRIMA,
+                                 f"{testa} — {ADULTI_FRASE_ANTEPRIMA}", url)
+                      + META_RATING_ADULTI)
+        corpo = [f"<h1>{_testo(ADULTI_TITOLO_ANTEPRIMA)}</h1>",
+                 f"<p>{_testo(testa)}</p>",
+                 f"<p>{_testo(ADULTI_FRASE_ANTEPRIMA)}</p>"]
+        return (f"{_testo(ADULTI_TITOLO_ANTEPRIMA)} — Barattolo", testa_html,
+                "".join(corpo))
     coda = _taglia_meta(a["descrizione"], 150)
     corto = _taglia_meta(a["titolo"], 90)
     img = _immagine_anteprima(a["foto"])
@@ -128545,10 +128932,14 @@ def _sitemap() -> bytes:
         return _SITEMAP_CACHE["xml"]
     con = db()
     try:
-        annunci = con.execute(
-            "SELECT id, titolo, creato, modificato FROM annunci "
+        # (7 dic 2026) gli articoli per adulti non si propongono ai
+        # motori: la loro pagina c'e' (col meta «rating»), ma non siamo
+        # noi a farla trovare. Giudice unico, quindi le sue due colonne
+        annunci = [r for r in con.execute(
+            "SELECT id, titolo, descrizione, adulti_venditore, "
+            "adulti_moderatore, creato, modificato FROM annunci "
             "WHERE stato='attivo' ORDER BY id LIMIT ?",
-            (TETTO_SITEMAP,)).fetchall()
+            (TETTO_SITEMAP,)).fetchall() if not annuncio_per_adulti(r)]
         negozi = con.execute(
             "SELECT u.negozio, u.nome, MAX(a.creato) AS ultimo FROM utenti u "
             "JOIN annunci a ON a.venditore_id = u.tg_id "

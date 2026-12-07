@@ -1480,3 +1480,9 @@ frase: Negli scambi P2P on-chain in USDe o in USDT puoi spuntare più reti nello
 dove: il foglio «Pubblica» del P2P on-chain (valuta USDe o USDT, voce delle reti) e la conferma della presa.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-07 · velo-18
+frase: Gli articoli per adulti ora hanno un velo 🔞: nella lista vedi solo prezzo e zona, con la foto sfocata e la scritta «Articolo per adulti». Per aprire foto e dettagli confermi una volta sola di avere almeno 18 anni, e non compaiono più nelle vetrine della home né nei canali. Chi vende può segnarlo da solo in Vendi con «🔞 Articolo per adulti».
+dove: le card del mercatino, la scheda dell'annuncio e il foglio Vendi, sotto la descrizione.
+leva: ARTICOLI_ADULTI_VELO
+pubblico: no

@@ -710,6 +710,7 @@ def prove_tag_client():
     i = _SORGENTE.index("CONDIZIONE_NIP99 = {")
     exec(_SORGENTE[i:_SORGENTE.index(
         "\n\n\n", _SORGENTE.index("def tag_commercio"))], amb)
+    _monta_velo18(amb)   # il content-warning del velo 18+ (7 dic 2026)
     exec(pezzo("evento_annuncio"), amb)
     exec(pezzo("evento_annuncio_importato"), amb)
 
@@ -43731,6 +43732,28 @@ def _types_orologio(vero, lunedi):
         time=vero.time)
 
 # ====================================================================
+def _monta_velo18(amb, leva=True):
+    """Il giudice VERO del velo 18+ (7 dic 2026) dentro un ambiente di
+    prova: parole, letture innocenti, motivi e le tre funzioni, piu' le
+    righe dell'anteprima. `normalizza` la chiede il giudice: se manca la
+    si monta. La leva la decide chi chiama."""
+    import re as _re
+    import unicodedata as _ud
+    amb.setdefault("re", _re)
+    amb.setdefault("unicodedata", _ud)
+    if "normalizza" not in amb:
+        exec(pezzo("normalizza"), amb)
+    amb["ARTICOLI_ADULTI_VELO"] = leva
+    for blocco in ("ADULTI_PAROLE = (", "_FERMA_VIBRATORE = (",
+                   "ADULTI_FERMANO = {", "ADULTI_MOTIVO_NOSTR = ",
+                   "META_RATING_ADULTI = "):
+        i = _SORGENTE.index(blocco)
+        exec(_SORGENTE[i:_SORGENTE.index("\n\n", i)], amb)
+    for f in ("parola_per_adulti", "adulti_perche", "annuncio_per_adulti"):
+        exec(pezzo(f), amb)
+    return amb
+
+
 def _amb_seo():
     """L'ambiente condiviso delle prove sulle anteprime e sul cantiere
     «farsi trovare»: i pezzi VERI di server.py montati senza importarlo
@@ -43792,6 +43815,9 @@ def _amb_seo():
                    "SEGNO_TG = ("):
         i = _SORGENTE.index(blocco)
         exec(_SORGENTE[i:_SORGENTE.index("\n\n", i)], amb)
+    # IL VELO 18+ (7 dic 2026): il giudice VERO, a leva accesa — lo
+    # chiedono l'anteprima del link e la sitemap
+    _monta_velo18(amb)
     # la whitelist VERA delle forme dei nomi: `_immagine_anteprima` la
     # chiede prima di toccare il disco (14 nov 2026, audit-chiusure)
     i = _SORGENTE.index("NOME_FOTO = re.compile(")
@@ -43862,7 +43888,11 @@ def _vetrina_finta(con):
                 "prezzo_eur REAL, foto TEXT, stato TEXT, venditore_id INT, "
                 "categoria TEXT DEFAULT '', consegna TEXT DEFAULT '', "
                 "condizione TEXT DEFAULT '', quantita INT DEFAULT 1, "
-                "creato INT DEFAULT 0, modificato INT DEFAULT 0)")
+                "creato INT DEFAULT 0, modificato INT DEFAULT 0, "
+                # il velo 18+ (7 dic 2026): le parole del giudice e il
+                # verdetto salvato, che leggono anteprima, elenchi e sitemap
+                "adulti_venditore INT DEFAULT 0, "
+                "adulti_moderatore INT DEFAULT -1, adulti INT DEFAULT 0)")
     con.execute("CREATE TABLE utenti (tg_id INT, nome TEXT, username TEXT, "
                 "negozio TEXT, negozio_slug TEXT DEFAULT '', rating REAL, "
                 "n_feedback INT, ferie_fino INT DEFAULT 0, "
@@ -50198,8 +50228,9 @@ def prove_fogli_di_casa():
           "«🗑️ Cancelli questa chat?» dei Messaggi, che cancella per tutti e due; "
           "e «Togliere questo scambio?» della ✕ sulle card on-chain; e le tre "
           "del salvadanaio di vendita: «Hai ricevuto i soldi?» e «Non vedi i "
-          "soldi?» di chi vende i sats, «Hai inviato gli euro?» di chi compra)",
-          155, solo_codice(mini).count("chiediConferma({"))
+          "soldi?» di chi vende i sats, «Hai inviato gli euro?» di chi compra; "
+          "dal 7 dic «Vietato ai minori di 18 anni» del velo 18+)",
+          156, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -62455,6 +62486,7 @@ LEVE_NEL_LIBRO = {
     "RICHIESTE_SOLO_MODERATORI": "«Cerco», chiedere una cosa che non trovi",
     "POST_CERCO_CANALI": "«Cerco», chiedere una cosa che non trovi",
     "CONTATTA_ATTIVO": "«💬 Contatta», scrivere a chi vende prima di comprare",
+    "ARTICOLI_ADULTI_VELO": "Gli articoli per adulti (il velo 18+)",
     "RICHIESTA_PUNTI": "«Chiedi al venditore se spedisce con InPost o Poste»",
     "ESTRAZIONI_IN_HOME": "c'è il riquadro «🎁 In palio»",
     "ESTRAZIONI_ESCLUDI_VINCITORE": "Escludi chi ha vinto la mia estrazione precedente",
@@ -128774,13 +128806,15 @@ def prove_avvisi_mercatino():
                "npub_verificata INTEGER DEFAULT 0, npub_accesso TEXT DEFAULT '');"
                "CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id INTEGER, titolo TEXT, categoria TEXT, "
                "prezzo_sats INTEGER DEFAULT 0, prezzo_eur REAL DEFAULT 0, valuta TEXT DEFAULT 'sats', "
-               "stato TEXT DEFAULT 'attivo');")
+               "stato TEXT DEFAULT 'attivo', descrizione TEXT DEFAULT '', "
+               "adulti_venditore INTEGER DEFAULT 0, adulti_moderatore INTEGER DEFAULT -1);")
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
     con.executescript(schema)
     for f in ("_accoda_avvisi_mercatino", "_scarica_avvisi_mercatino"):
         exec(_senza_prosa(pezzo(f)), amb)
     accoda, scarica = amb["_accoda_avvisi_mercatino"], amb["_scarica_avvisi_mercatino"]
+    _monta_velo18(amb)   # i titoli 18+ diventano «Articolo per adulti» (7 dic 2026)
     # 111 segue 999; 222 «tutti» solo Elettronica fino a 50.000 sats; 333
     # «tutti» fino a 20 €; 444 spento; 555 segue 999 E ha «tutti»; 999 e
     # 888 vendono (999 con «tutti» acceso); -5 entra con Nostr e segue 999
@@ -128798,7 +128832,8 @@ def prove_avvisi_mercatino():
     CAMBIO = 100_000.0
 
     def annuncio(aid, chi, titolo, cat, sats, eur=0, val="sats", stato="attivo"):
-        con.execute("INSERT INTO annunci VALUES(?,?,?,?,?,?,?,?)", (aid, chi, titolo, cat, sats, eur, val, stato))
+        con.execute("INSERT INTO annunci(id, venditore_id, titolo, categoria, prezzo_sats, prezzo_eur, "
+                    "valuta, stato) VALUES(?,?,?,?,?,?,?,?)", (aid, chi, titolo, cat, sats, eur, val, stato))
         return {"id": aid, "venditore_id": chi, "titolo": titolo, "categoria": cat, "prezzo_sats": sats,
                 "prezzo_eur": eur, "valuta": val, "stato": stato}
     A1 = annuncio(1, 999, "Cuffie", "Elettronica", 30000)
@@ -128904,7 +128939,7 @@ def prove_avvisi_mercatino():
     con4.execute("INSERT INTO utenti(tg_id, nome, negozio, canale_notifiche, npub, npub_verificata) "
                  "VALUES(222, 'Due', 'neg222', 'nostr', 'npub1badge', 1)")
     con4.execute("INSERT INTO utenti(tg_id, nome, negozio) VALUES(999, 'Anna', 'ab12cd34')")
-    con4.execute("INSERT INTO annunci VALUES(1, 999, 'Cuffie', 'Elettronica', 1000, 0, 'sats', 'attivo')")
+    con4.execute("INSERT INTO annunci(id, venditore_id, titolo, categoria, prezzo_sats, prezzo_eur, valuta, stato) VALUES(1, 999, 'Cuffie', 'Elettronica', 1000, 0, 'sats', 'attivo')")
     for tg in (111, -5, 222):
         con4.execute("INSERT INTO venditori_seguiti VALUES(?, 999, 1)", (tg,))
     con4.commit()
@@ -129119,6 +129154,7 @@ def _banco_x(extra=None):
         asincrona = f in ("_x_elabora", "_x_giro_riepilogo",
                           "_x_carica_media", "_x_posta")
         exec(("async " if asincrona else "") + pezzo(f), amb)
+    _monta_velo18(amb)   # il riepilogo salta le foto del velo 18+ (7 dic 2026)
     amb.update(extra or {})
     return amb
 
@@ -129434,7 +129470,8 @@ def prove_x_risonanza():
     from datetime import datetime, timezone, timedelta
     con = db()
     con.execute("CREATE TABLE annunci(id INTEGER PRIMARY KEY, foto TEXT, "
-                "stato TEXT, creato INTEGER)")
+                "stato TEXT, creato INTEGER, titolo TEXT DEFAULT '', descrizione TEXT DEFAULT '', "
+                "adulti_venditore INTEGER DEFAULT 0, adulti_moderatore INTEGER DEFAULT -1)")
     fuso = timezone(timedelta(hours=1))
     adesso = datetime(2026, 10, 9, 19, 0, tzinfo=fuso)
     prova("senza annunci nuovi niente riepilogo", None,
@@ -146100,15 +146137,24 @@ def prove_effetti_ridotti():
     # EMENDATA (4 dic 2026, cantiere banner-btc, la «N3» scelta da Andrea):
     # la quinta e' l'alone ambra sotto il nastro di luce del banner «1 BTC
     # adesso», fermo, su una sola linea di un <svg> piccolo
-    prova("i `filter:blur` sono cinque regole: la luce dell'icona Nostr "
+    # EMENDATA (7 dic 2026, il velo 18+ approvato da Andrea): la sesta e'
+    # la foto di un articolo per adulti in card, ferma; con gli effetti
+    # ridotti la foto si nasconde del tutto (sotto, nel blocco)
+    prova("i `filter:blur` sono sei regole: la luce dell'icona Nostr "
           "(1.2px, fermo), la pagina dietro il tour del P2P, lo sfondo "
-          "di «Da scoprire» nei due temi e l'alone del banner del prezzo",
-          [".sc-sfondo i", 'html:not([data-tema="scuro"]) .sc-sfondo i',
+          "di «Da scoprire» nei due temi, l'alone del banner del prezzo "
+          "e la foto velata 18+",
+          [".card.velata18 .ph img",
+           ".sc-sfondo i", 'html:not([data-tema="scuro"]) .sc-sfondo i',
            ".p2p-valore-linea path.p2p-valore-alone",
            ".ico-nostr .lux",
            "html.p2p-sfocata #app>.view.active,html.p2p-sfocata #app>nav"],
           [" ".join(s.split()) for s, c in regole
            if re.search(r"(?<![a-z-])filter:[^;]*blur\(", c)])
+    prova("...e con la classe la foto velata 18+ sparisce invece di "
+          "tornare nitida", True,
+          "html.fx-ridotti .card.velata18 .ph img{filter:none;transform:none;"
+          "visibility:hidden}" in blocco)
     prova("...e la classe spegne la seconda e rimette il fondo pieno", [True, True],
           ["html.fx-ridotti.p2p-sfocata #app>nav{filter:none}" in blocco,
            "html.fx-ridotti #tourP2P{background:var(--bg)}" in blocco])
@@ -241311,6 +241357,255 @@ def _esce(f):
 # vetrina), infrastruttura (deploy, CI, backup, collaudo, sicurezza,
 # account e identita' Nostr, relay, leve, app Android), swap (swap e
 # cambio libero), onchain (il 2-di-3 e RGB).
+def prove_velo_adulti():
+    """IL VELO 18+ (7 dic 2026, Andrea: «mettere vietato ai minori di 18
+    gli articoli sessuali sex toys in automatico, si mostra solo
+    dichiarando di essere maggiorenni»). Le cose che si FANNO GIRARE:
+    1) il giudice unico — parole, letture innocenti, chi vende, il
+       moderatore che vince nei due versi, la leva spenta — con la
+       controprova di una parola tolta dalla lista;
+    2) l'evento NIP-99 col content-warning, e l'import che lo rilegge
+       (anche nella forma corta, senza motivo);
+    3) l'anteprima del link, l'elenco delle pagine e la sitemap su un
+       database di cartone: niente titolo, niente foto, niente slug;
+    4) le sentinelle dei posti dove il velo deve stare: card, scheda,
+       home, canali, avvisi, Vendi, moderatori, i testi approvati."""
+    import importa_nostr as imp
+    import json as _json
+    import re as _re
+    import sqlite3
+    print("\n[il velo 18+ sugli articoli per adulti]")
+    amb = _monta_velo18({})
+    g = amb["annuncio_per_adulti"]
+    perche = amb["adulti_perche"]
+
+    def r(titolo, descrizione="", vend=0, mod=-1):
+        return {"titolo": titolo, "descrizione": descrizione,
+                "adulti_venditore": vend, "adulti_moderatore": mod}
+
+    # --- 1) IL GIUDICE ------------------------------------------------
+    accesi = ["Vibratore rabbit ricaricabile", "Dildo in silicone medicale",
+              "Satisfyer Pro 2 nuovo", "Plug anale in acciaio",
+              "Lotto DVD hard anni 90", "Sex toy di coppia",
+              "Masturbatore maschile Fleshlight", "Manette BDSM in pelle"]
+    prova("le parole accendono il velo su tutti gli articoli di prova",
+          [True] * len(accesi), [g(r(t)) for t in accesi])
+    prova("...anche quando la parola sta nella sola descrizione", True,
+          g(r("Novità in scatola", "Ovetto vibrante con telecomando")))
+    spenti = ["Vibratore per calcestruzzo 230V",
+              "Motorino vibratore ricambio iPhone 8",
+              "Bambola gonfiabile per piscina, bambini 3+",
+              "Giochi da tavolo per adulti e famiglie",
+              "Lingerie in pizzo nero", "Massaggiatore cervicale",
+              "Palline cinesi Baoding antistress",
+              "Womanizer di Britney Spears, CD singolo",
+              "Crema viso naturale"]
+    prova("le letture innocenti restano senza velo",
+          [False] * len(spenti), [g(r(t)) for t in spenti])
+    prova("una lettura innocente ferma SOLO la sua parola: il dildo resta",
+          True, g(r("Vibratore per calcestruzzo", "e un dildo in regalo")))
+    prova("chi vende lo dichiara: velo anche senza parole", "venditore",
+          perche(r("Scatola regalo", vend=1)))
+    prova("il moderatore che dice NO vince sulle parole", ("", False),
+          (perche(r("Dildo artistico in ceramica", mod=0)),
+           g(r("Dildo artistico in ceramica", mod=0))))
+    prova("...e anche su chi vende", False,
+          g(r("Scatola regalo", vend=1, mod=0)))
+    prova("il moderatore che dice SI' vince sul silenzio", "moderatore",
+          perche(r("Scatola misteriosa", mod=1)))
+    prova("il perche' delle parole e' «parole»", "parole",
+          perche(r("Vibratore rabbit")))
+    prova("una riga senza le colonne del velo vale «nessuno ha detto "
+          "niente»", (True, False),
+          (g({"titolo": "Dildo", "descrizione": ""}),
+           g({"titolo": "Lampada", "descrizione": ""})))
+    amb["ARTICOLI_ADULTI_VELO"] = False
+    prova("leva spenta: nessun velo, nemmeno dichiarato o moderato",
+          [False, False, False],
+          [g(r("Dildo")), g(r("x", vend=1)), g(r("x", mod=1))])
+    amb["ARTICOLI_ADULTI_VELO"] = True
+    # CONTROPROVA: una parola tolta dalla lista spegne il suo velo, cioe'
+    # la prova qui sopra guarda davvero la lista e non un altro giudice
+    rotto = _monta_velo18({})
+    rotto["ADULTI_PAROLE"] = tuple(p for p in rotto["ADULTI_PAROLE"]
+                                   if p != "dildo")
+    prova("controprova: senza «dildo» nella lista il dildo non e' piu' 18+",
+          False, rotto["annuncio_per_adulti"](r("Dildo in silicone medicale")))
+    # ...e le letture innocenti tolte riaccendono il calcestruzzo
+    rotto2 = _monta_velo18({})
+    rotto2["ADULTI_FERMANO"] = {}
+    prova("controprova: senza le letture innocenti il calcestruzzo e' 18+",
+          True, rotto2["annuncio_per_adulti"](r("Vibratore per calcestruzzo")))
+
+    # il verdetto salvato si riallinea (ricalcola_adulti) su un cartone
+    con = sqlite3.connect(":memory:")
+    con.row_factory = sqlite3.Row
+    con.execute("CREATE TABLE annunci (id INTEGER PRIMARY KEY, titolo TEXT, "
+                "descrizione TEXT, stato TEXT, adulti_venditore INT DEFAULT 0,"
+                " adulti_moderatore INT DEFAULT -1, adulti INT DEFAULT 0)")
+    con.executemany("INSERT INTO annunci (id, titolo, descrizione, stato, "
+                    "adulti) VALUES (?,?,?,?,?)",
+                    [(1, "Dildo", "", "attivo", 0),
+                     (2, "Lampada", "", "attivo", 1),
+                     (3, "Dildo", "", "rimosso", 0),
+                     (4, "Lampada", "", "nascosto", 0)])
+    exec(pezzo("ricalcola_adulti"), amb)
+    n = amb["ricalcola_adulti"](con)
+    prova("ricalcola_adulti: accende il dildo, spegne la lampada, lascia "
+          "stare il rimosso", (2, [(1, 1), (2, 0), (3, 0), (4, 0)]),
+          (n, [tuple(x) for x in con.execute(
+              "SELECT id, adulti FROM annunci ORDER BY id")]))
+    con.execute("UPDATE annunci SET adulti_moderatore=1 WHERE id=4")
+    prova("...e per id: il moderatore che segna la lampada nascosta", 1,
+          amb["ricalcola_adulti"](con, [4]))
+
+    # --- 2) NOSTR ------------------------------------------------------
+    nam = {"json": _json, "URL_PUBBLICO": "https://barattolo.store",
+           "LINK_BOT": "https://t.me/ilbarattolobot", "CONDIZIONI": {},
+           "_NOSTR": None, "RELAYS_VERIFICA": ("wss://relay.damus.io",),
+           "firma_evento": lambda kind, tags, content: {
+               "kind": kind, "tags": tags, "content": content}}
+    i = _SORGENTE.index("CATEGORIE_SENZA_CONDIZIONE = frozenset(")
+    exec(_SORGENTE[i:_SORGENTE.index("\n\n", i)], nam)
+    for f in ("senza_condizione", "condizione_da_mostrare",
+              "_foto_url_nostr", "tag_client"):
+        exec(pezzo(f), nam)
+    i = _SORGENTE.index("CONDIZIONE_NIP99 = {")
+    exec(_SORGENTE[i:_SORGENTE.index(
+        "\n\n\n", _SORGENTE.index("def tag_commercio"))], nam)
+    _monta_velo18(nam)
+    exec(pezzo("evento_annuncio"), nam)
+    riga = {"id": 7, "titolo": "Vibratore rabbit", "descrizione": "Nuovo",
+            "prezzo_sats": 1000, "creato": 1, "categoria": "", "zona": "",
+            "consegna": "", "condizione": "", "quantita": 1, "foto": ""}
+    cw = lambda ev: [t for t in ev["tags"] if t[0] == "content-warning"]  # noqa: E731
+    prova("l'evento NIP-99 di un articolo per adulti porta il content-warning",
+          [["content-warning", "Articolo per adulti (18+)"]],
+          cw(nam["evento_annuncio"](dict(riga), "active")))
+    prova("...e quello di una lampada no", [],
+          cw(nam["evento_annuncio"](dict(riga, titolo="Lampada"), "active")))
+    prova("...e nemmeno quello che il moderatore ha sbiancato", [],
+          cw(nam["evento_annuncio"](dict(riga, adulti_moderatore=0), "active")))
+    prova("l'import legge il content-warning come la parola di chi vende",
+          {"adulti_venditore": 1},
+          imp.estrai_commercio({"tags": [["content-warning", "nsfw"]]}))
+    prova("...anche nella forma corta, senza motivo (NIP-36)",
+          {"adulti_venditore": 1},
+          imp.estrai_commercio({"tags": [["content-warning"]]}))
+    prova("...e senza tag non dice niente (un tag assente non riscrive)", {},
+          imp.estrai_commercio({"tags": [["t", "casa"]]}))
+    ei = pezzo("evento_annuncio_importato")
+    prova("l'evento sostitutivo di un importato non perde il content-warning",
+          True, 'if a.get("adulti_venditore"):\n        tags.append(["content-warning", ADULTI_MOTIVO_NOSTR])' in ei)
+
+    # --- 3) L'ANTEPRIMA, GLI ELENCHI, LA SITEMAP -----------------------
+    sa = _amb_seo()
+    con = _vetrina_finta(sqlite3.connect(":memory:"))
+    con.executemany(
+        "INSERT INTO annunci (id, titolo, descrizione, zona, valuta, "
+        "prezzo_sats, prezzo_eur, foto, stato, venditore_id, categoria, "
+        "adulti_venditore, adulti_moderatore, adulti) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        [(1, "Dildo segretissimo XL", "Descrizione piccante", "Carmagnola",
+          "sats", 5000, 0, '["a1_1_1.jpg"]', "attivo", 9, "Bellezza e benessere",
+          0, -1, 1),
+         (2, "Lampada da tavolo", "Bella", "Carmagnola", "sats", 3000, 0,
+          '["a2_1_1.jpg"]', "attivo", 9, "Bellezza e benessere", 0, -1, 0),
+         (3, "Scatola dichiarata", "niente parole", "", "sats", 100, 0, "",
+          "attivo", 9, "Bellezza e benessere", 1, -1, 1)])
+    con.execute("INSERT INTO utenti (tg_id, nome, negozio) VALUES (9,'Ada','abc')")
+    sa["db"] = _db_finto(con)
+    tit, testa, corpo = sa["_seo_annuncio"](1)
+    tutto = tit + testa + corpo
+    prova("l'anteprima di un articolo per adulti non dice il titolo, la "
+          "descrizione ne' la foto", (False, False, False),
+          ("segretissimo" in tutto, "piccante" in tutto, "a1_1_1" in tutto))
+    prova("...dice «Articolo per adulti» e «Vietato ai minori di 18 anni»",
+          (True, True), ("Articolo per adulti" in testa,
+                         "Vietato ai minori di 18 anni" in testa))
+    prova("...porta il meta «rating» per i motori, e niente dati strutturati",
+          (True, False), ('<meta name="rating" content="adult">' in testa,
+                          "ld+json" in testa))
+    prova("...e l'indirizzo senza slug (lo slug e' il titolo)", True,
+          'href="https://barattolo.store/annuncio/1"' in testa)
+    prova("...la parola di chi vende basta, anche senza parole nel testo",
+          False, "dichiarata" in "".join(sa["_seo_annuncio"](3)))
+    _, testa2, _ = sa["_seo_annuncio"](2)
+    prova("la lampada ha la sua anteprima di sempre", (True, False),
+          ("Lampada da tavolo" in testa2, "rating" in testa2))
+    el = sa["_schede_cartello"](con, "a.venditore_id=? AND a.stato='attivo'",
+                                (9,))
+    prova("l'elenco delle pagine (negozio, reparto) salta gli articoli per "
+          "adulti", (True, False, False),
+          ("Lampada" in el, "segretissimo" in el, "dichiarata" in el))
+    sa["_SITEMAP_CACHE"]["xml"] = None
+    mappa = sa["_sitemap"]().decode()
+    prova("la sitemap non propone gli articoli per adulti", (True, False, False),
+          ("/annuncio/2-" in mappa, "/annuncio/1" in mappa,
+           "/annuncio/3" in mappa))
+
+    # --- 4) LE SENTINELLE --------------------------------------------
+    mini = open("miniapp.html", encoding="utf-8").read()
+    ch = pezzo_js(mini, "const cardHTML = l => {", "    </div>`; };")
+    prova("la card chiede il velo al suo giudice e copre foto e titolo",
+          (True, True, True),
+          ("const v18 = velato18(l);" in ch,
+           "${v18?' velata18':''}" in ch,
+           "${v18 ? 'Articolo per adulti' : esc(" in ch))
+    prova("...col bollo e «Tocca per vedere»", True,
+          '<div class="velo18"><span class="bollo18">18+</span><small>Tocca per vedere</small></div>' in ch)
+    od = pezzo_js(mini, "function openDetail(id){", "\n}\n")
+    prova("la scheda chiede i 18 anni prima di aprirsi (il proprio no)", True,
+          "if (!mio && velato18(l)) { chiediMaggiorenne18(() => openDetail(id)); return; }" in od)
+    cm = pezzo_js(mini, "function chiediMaggiorenne18(poi){", "\n}\n")
+    prova("il foglio dice i testi approvati da Andrea",
+          [True] * 5,
+          ["'Vietato ai minori di 18 anni'" in cm,
+           "'Questo articolo è per adulti. Per vedere foto e dettagli '" in cm,
+           "'Ho almeno 18 anni'" in cm, "'Torna indietro'" in cm,
+           "Lo chiediamo una volta sola su '" in cm])
+    prova("...e il «sì» resta sul dispositivo e va all'account", (True, True),
+          ("segnaMaggiorenne18(true)" in cm,
+           "/me/maggiorenne" in pezzo_js(mini, "function segnaMaggiorenne18(alServer){", "\n}\n")))
+    prova("il «sì» detto altrove arriva da /api/me", True,
+          "if (Number(me.maggiorenne_il) > 0) segnaMaggiorenne18(false);" in mini)
+    prova("la home ha la sua rete: vetrina di tutto, pagine dopo, In evidenza",
+          3, mini.count("fuoriDallaHome18(") - mini.count("function fuoriDallaHome18("))
+    prova("Vendi ha l'interruttore e lo manda (pubblica e modifica)",
+          (True, 2), ('id="sellAdulti"' in mini,
+                      mini.count("adulti: !!el('sellAdulti')?.checked")))
+    prova("i moderatori hanno il tasto nella scheda", True,
+          "adultiModerazione(${l.id}, ${l.adulti ? 0 : 1})" in od)
+    srv = _SORGENTE
+    prova("le colonne del velo escono con la vetrina", True,
+          '"a.adulti_venditore, a.adulti_moderatore, "' in srv)
+    prova("arricchisci_righe_vetrina scrive il verdetto dal giudice unico", True,
+          'r["adulti_perche"] = adulti_perche(r)' in pezzo("arricchisci_righe_vetrina"))
+    prova("la vetrina di tutto senza ricerca li toglie (colonna salvata)", True,
+          'dove += " AND COALESCE(a.adulti,0)=0"' in pezzo("lista_annunci"))
+    prova("i canali non li annunciano", True,
+          "and not annuncio_per_adulti(a):" in pezzo("_drena_promo"))
+    prova("gli avvisi del bot dicono «🔞 Articolo per adulti» al posto del "
+          "titolo", (True, True),
+          ("ADULTI_TITOLO if annuncio_per_adulti(r)" in pezzo("_scarica_avvisi_mercatino"),
+           "ADULTI_TITOLO if annuncio_per_adulti(a)" in pezzo("_notifica_match")))
+    prova("la mensola In evidenza li salta", True,
+          'righe = [r for r in righe if not r.get("adulti")]' in pezzo("in_evidenza_pubblici"))
+    prova("la foto del riepilogo su X li salta", True,
+          "if annuncio_per_adulti(r):\n            continue" in pezzo("_x_riepilogo_di_oggi"))
+    prova("Vendi, modifica e modifica firmata riscrivono il verdetto salvato",
+          (True, True, True),
+          ("ricalcola_adulti(con, [annuncio_id])" in pezzo("pubblica"),
+           "ricalcola_adulti(con, [annuncio_id])" in pezzo("modifica_annuncio"),
+           "ricalcola_adulti(con, [annuncio_id])" in pezzo("modifica_firmata")))
+    prova("solo un moderatore cambia la parola del moderatore", True,
+          'if not e_admin(user["id"]):' in pezzo("adulti_annuncio_admin"))
+    m = _re.search(r"from config import ARTICOLI_ADULTI_VELO\n.*\nexcept ImportError:\n"
+                   r"    ARTICOLI_ADULTI_VELO = (.+)\n", srv)
+    prova("la leva ARTICOLI_ADULTI_VELO nasce ACCESA (leve nuove accese di serie)",
+          "True", m.group(1) if m else None)
+
+
 CATEGORIE = {
     "p2p": """
     niente_bitsa gruppo_influencer influencer_referral influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
@@ -241416,7 +241711,7 @@ CATEGORIE = {
     sollecito_a_comando sat_non_e_barattolo ai_segnala piani_condivisi
     filtro_avorio obiezione_punto ordini_fermi numero_ordine
     promesse_badge promesse_raggiungibili percentuale_della_promessa
-    verde_e_filtri prezzo_accordo scoprire scoprire_quadra strisce_web sponsor occasioni_a_fianco
+    verde_e_filtri prezzo_accordo scoprire scoprire_quadra strisce_web sponsor occasioni_a_fianco velo_adulti
     numeri_negozio racconto_girato racconti_bozza storia_dal_link
     consigliati salti_home link_invito_canale guardia_is_bot altri_scorrimento widget ricerca
     condivisione_venditore condividi_col_link link_dentro_telegram
@@ -243427,6 +243722,7 @@ def main():
               prove_avvisi_dicono_ordine,
               prove_prova_tor,
               prove_occasioni_a_fianco,
+              prove_velo_adulti,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(

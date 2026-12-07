@@ -501,6 +501,13 @@ def estrai_commercio(e):
     spedisce = ritira = digitale = False
     costo, valuta_costo = 0.0, ""
     for t in e.get("tags", []):
+        # IL CONTENT-WARNING (NIP-36, 7 dic 2026): chi l'ha messo dice
+        # da se' che l'annuncio e' per adulti, e qui diventa il suo
+        # interruttore del velo 18+. Il motivo e' facoltativo, quindi
+        # il tag puo' essere lungo uno: si guarda prima del filtro sotto.
+        if t and t[0] == "content-warning":
+            fuori["adulti_venditore"] = 1
+            continue
         if not t or len(t) < 2:
             continue
         nome, val = t[0], (t[1] or "").strip()

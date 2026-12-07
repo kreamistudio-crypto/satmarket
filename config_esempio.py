@@ -112,6 +112,12 @@ RICHIESTE_AVVISO_MODERATORI = True
 # «Offri» di ogni richiesta, una chat cifrata con chi l'ha messa; si
 # cancella quando chiude o dopo 30 giorni senza messaggi. False la spegne.
 CONTATTA_ATTIVO = True
+# Il velo 18+ (7 dic 2026): gli articoli per adulti (sex toys e simili,
+# riconosciuti dalle parole, dichiarati da chi vende o segnati da un
+# moderatore) hanno foto sfocata e titolo coperto finche' chi guarda non
+# dice «Ho almeno 18 anni»; fuori da home, canali e sitemap, e su Nostr
+# col tag content-warning. False lo spegne ovunque.
+ARTICOLI_ADULTI_VELO = True
 
 # --- L'assistente del bot (28 ott 2026, cantiere bot-assistente) -----
 # Chi scrive una domanda al bot riceve la risposta di Claude, che si

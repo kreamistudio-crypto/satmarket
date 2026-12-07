@@ -1113,6 +1113,24 @@
     overflow:hidden;
   }
   .card .ph img{width:100%;height:100%;object-fit:cover}
+  /* IL VELO 18+ (7 dic 2026, bozza approvata da Andrea): la foto
+     sfocata e il bollo rosso col «Tocca per vedere». Il velo copre la
+     sola foto (il wrapper e' alto quanto lei): il cartellino del prezzo
+     viene dopo nel DOM e resta sopra, perche' il prezzo si vede. */
+  .card.velata18 .ph img{filter:blur(18px) saturate(.7);transform:scale(1.25)}
+  .velo18{position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:4px;
+    background:rgba(20,16,30,.35);color:#fff;pointer-events:none}
+  .velo18 small{font-size:11.5px;font-weight:700;text-shadow:0 1px 2px rgba(0,0,0,.6)}
+  .bollo18{width:46px;height:46px;border-radius:50%;border:3px solid #fff;
+    display:inline-flex;align-items:center;justify-content:center;flex:none;
+    font-family:var(--b-font);font-weight:800;font-size:16px;line-height:1;
+    color:#fff;background:#C33A1A;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+  .bollo18.grande{width:64px;height:64px;font-size:22px;margin:0 auto}
+  /* il riquadro dei moderatori nella scheda: tratteggio rosso, come
+     nella bozza */
+  .mod18{border:1px dashed #C33A1A;border-radius:14px;padding:10px 12px;margin:10px 0}
+  .mod18 b{display:block;font-size:13px;color:#C33A1A;margin-bottom:8px}
   /* «IN VETRINA» (25 nov 2026, Andrea: la card spinta in alto
      «deve essere scontornata e messa in evidenza, magari con una
      scritta sopra»; «in cima» come parola no). Stile scelto da lui fra
@@ -15506,6 +15524,11 @@
   html.fx-ridotti #tourP2P{background:var(--bg)}
   html.fx-ridotti.p2p-sfocata #app > .view.active,
   html.fx-ridotti.p2p-sfocata #app > nav{filter:none}
+  /* 4) il velo 18+ (7 dic 2026): senza sfocatura la foto di un articolo
+        per adulti non si mostra affatto — resta il bollo sul fondo a
+        righe della card, cosi' la regola delle prestazioni non apre il
+        velo */
+  html.fx-ridotti .card.velata18 .ph img{filter:none;transform:none;visibility:hidden}
   html.fx-ridotti .btn.orange.in-evidenza{
     box-shadow:var(--b-sh),0 0 0 4px rgba(247,147,26,.35)}
   /* la stellina del tasto «$₿aratto» (4 dic 2026): ferma e piu' tenue,
@@ -19221,6 +19244,11 @@ document.getElementById('cartello')?.remove();</script>
         <div id="zonaHint" style="display:none;margin-top:6px;font-size:12.5px;font-weight:700;color:var(--sats-text);line-height:1.45"></div></div>
       <div class="field"><label>Descrizione</label>
         <textarea id="sellDesc" placeholder="Condizioni, difetti, motivo della vendita…"></textarea></div>
+      <!-- IL VELO 18+ (7 dic 2026, testi approvati da Andrea): chi vende
+           lo dichiara da se'; le parole e i moderatori fanno il resto
+           (il giudice e' il server). Nascosto a leva spenta e sugli
+           annunci importati da Nostr, che lo dicono col loro tag. -->
+      <label class="cons-riga" id="sellAdultiRiga" style="margin:0 0 12px"><input type="checkbox" id="sellAdulti"> <span><span class="cons-ico" aria-hidden="true">🔞</span>Articolo per adulti<span class="cons-sub">Vietato ai minori: foto e dettagli si vedono solo dopo la conferma dei 18 anni.</span></span></label>
       <!-- L'ETICHETTA DEGLI ALIMENTI (17 nov 2026): solo in «Alimenti e
            bevande», la disegna renderEtichettaForm -->
       <div class="field" id="sellEtichettaField" style="display:none">
@@ -23764,6 +23792,65 @@ function iconeCard(l){
      Solo il mercatino: le card del P2P hanno la loro rete e restano. */
   return i ? `<span class="ico">${i}</span>` : '';
 }
+/* ---------------- IL VELO 18+ (7 dic 2026) ----------------
+   Andrea: «mettere vietato ai minori di 18 gli articoli sessuali, sex
+   toys, in automatico; si mostra solo dichiarando di essere
+   maggiorenni». In card la foto sfocata col bollo 18+ e il titolo
+   «Articolo per adulti» (prezzo e zona restano); al tocco il foglio che
+   chiede i 18 anni, e solo dopo la scheda. Il «sì» resta sul
+   dispositivo e, con un account, sul server (`maggiorenne_il`, letto da
+   /api/me): un telefono nuovo non lo richiede. Una DICHIARAZIONE e non
+   una verifica, ed e' scritto nel foglio. Chi decide cosa e' 18+ e' il
+   server; testi approvati da Andrea il 7 dic 2026. */
+const CHIAVE_18 = 'barattolo_maggiorenne';
+let adultiVeloLeva = false;   // da /api/me: l'interruttore di Vendi e il tasto dei moderatori
+function maggiorenne18(){
+  try { return localStorage.getItem(CHIAVE_18) === '1'; } catch(e){ return false; }
+}
+function velato18(l){ return !!(l && l.adulti) && !maggiorenne18(); }
+function segnaMaggiorenne18(alServer){
+  try { localStorage.setItem(CHIAVE_18, '1'); } catch(e){}
+  if (alServer && !DEMO && typeof myTgId !== 'undefined' && myTgId)
+    fetch(`${API_BASE}/me/maggiorenne`, {method:'POST',
+      headers:{'X-Tg-Init-Data': authHdr()}}).catch(()=>{});
+}
+const BOLLO_18 = '<span class="bollo18 grande" aria-hidden="true">18+</span>';
+function chiediMaggiorenne18(poi){
+  chiediConferma({
+    titolo: 'Vietato ai minori di 18 anni',
+    testata: BOLLO_18,
+    corpo: 'Questo articolo è per adulti. Per vedere foto e dettagli '
+      + 'conferma di essere maggiorenne.\n\nLo chiediamo una volta sola su '
+      + 'questo dispositivo.',
+    etichetta: 'Ho almeno 18 anni',
+    indietro: 'Torna indietro',
+    poi: () => { segnaMaggiorenne18(true); svelaCard18(); if (poi) poi(); }});
+}
+/* l'interruttore di Vendi: acceso o spento, e visibile solo a leva
+   accesa e fuori dagli annunci importati da Nostr */
+function impostaAdultiForm(acceso){
+  if (el('sellAdulti')) el('sellAdulti').checked = !!acceso;
+  if (el('sellAdultiRiga'))
+    el('sellAdultiRiga').style.display =
+      (adultiVeloLeva && !editandoNostr) ? '' : 'none';
+}
+/* dopo il «sì» le card gia' disegnate si ridisegnano senza velo: si
+   cercano nella rubrica delle schede, e una che non c'e' perde almeno
+   la sfocatura (il titolo vero torna al prossimo disegno) */
+function svelaCard18(){
+  document.querySelectorAll('.card.velata18[data-vid]').forEach(c => {
+    const id = Number(c.dataset.vid);
+    const l = (myListings || []).find(x => x.id === id)
+      || (listings || []).find(x => x.id === id);
+    if (l) c.outerHTML = cardHTML(l);
+    else c.classList.remove('velata18');
+  });
+}
+/* la home non mostra gli articoli per adulti (si trovano cercandoli o
+   aprendo la loro categoria): il server li toglie gia' dalla vetrina di
+   tutto, questa e' la rete per quel che la sua colonna non sa ancora */
+function fuoriDallaHome18(arr){ return (arr || []).filter(l => !l.adulti); }
+
 function mapListing(a){
   let photos = [], thumbs = [], fotoNomi = [];
   try {
@@ -23868,6 +23955,14 @@ function mapListing(a){
        rifà il giudizio — e un server di ieri non manda il campo, che
        vuol dire nessuna riga: un'assenza, non una bugia */
     avvisoWallet:!!a.avviso_wallet,
+    /* IL VELO 18+ (7 dic 2026): il verdetto lo da' il SERVER (il giudice
+       unico `annuncio_per_adulti`), qui non si rifa'. `adultiPerche` e'
+       la riga dei moderatori; le due parole grezze servono al form di
+       Vendi (l'interruttore) e al tasto dei moderatori. Un server di ieri
+       non manda niente: nessun velo, un'assenza e non una bugia. */
+    adulti:!!a.adulti, adultiPerche:a.adulti_perche||'',
+    adultiVend:!!a.adulti_venditore,
+    adultiMod: typeof a.adulti_moderatore === 'number' ? a.adulti_moderatore : -1,
     /* le date della riga «pubblicato/aggiornato N giorni fa» del
        dettaglio: modificato = 0 se mai toccato (per gli importati
        porta la data dell'EVENTO Nostr, che e' la pubblicazione vera) */
@@ -24791,6 +24886,9 @@ async function loadListings(anonimo){
   if (giro !== vetrinaGiro) return;
   if (!datiVivi) { datiVivi = true; listings = []; }   // via il seme demo
   vetrina = (j.annunci || []).map(mapListing);
+  /* il velo 18+: la vetrina di tutto senza ricerca e' la home */
+  if (activeCat === 'Tutto' && !(el('q') && el('q').value.trim()))
+    vetrina = fuoriDallaHome18(vetrina);
   inCatalogo(vetrina);
   vetrinaCursore = j.cursore || null;
   /* il cambio del SERVER, prima che la griglia si disegni (vedi
@@ -24858,7 +24956,7 @@ async function loadListings(anonimo){
   consigliatiServer = Array.isArray(j.consigliati) ? j.consigliati : [];
   /* ...e le promozioni a pagamento (23 nov 2026) */
   negoziPromossi = Array.isArray(j.negozi_promossi) ? j.negozi_promossi : [];
-  inEvidenzaServer = Array.isArray(j.in_evidenza) ? j.in_evidenza.map(mapListing) : [];
+  inEvidenzaServer = Array.isArray(j.in_evidenza) ? fuoriDallaHome18(j.in_evidenza.map(mapListing)) : [];
   /* ...E NEL CATALOGO (3 dic 2026, Andrea: «quando clicco sulla card del
      laboratorio su GrapheneOS sulla mensola mi dice annuncio non
      trovato»): openDetail cerca in `listings`, e un annuncio della
@@ -24940,7 +25038,10 @@ async function caricaAltri(){
     const r = await fetch(`${API_BASE}/listings?${p}`, opz);
     const j = leggiPagina(await r.json());
     if (giro !== vetrinaGiro) return;   // superati: si butta, mai si appende
-    const nuovi = (j.annunci || []).map(mapListing);
+    let nuovi = (j.annunci || []).map(mapListing);
+    /* il velo 18+: la rete della home anche sulle pagine dopo */
+    if (activeCat === 'Tutto' && !(el('q') && el('q').value.trim()))
+      nuovi = fuoriDallaHome18(nuovi);
     vetrinaCursore = j.cursore || null;
     vetrina = vetrina.concat(nuovi);
     inCatalogo(nuovi);
@@ -32362,6 +32463,8 @@ const cardHTML = l => {
      lampo. Non e' un badge della foto — sta sopra il titolo — e
      quindi convive con tutti gli altri. */
   const sponsor = (+l.sponsorFino || 0) * 1000 > Date.now();
+  /* il velo 18+ (7 dic 2026): foto sfocata col bollo, titolo coperto */
+  const v18 = velato18(l);
   const rif = bottoneRifornisci(l);
   const jar = rif ? ''
     : bottoneJar(l, 'card-jar', 16, 'event.stopPropagation();');
@@ -32377,12 +32480,13 @@ const cardHTML = l => {
      apra una scheda nuova; il tocco normale lo spegne e apre in pagina
      come sempre, senza toccare l'URL (il patto del motore). */
   return `
-    <div class="card${esa?' esaurito':ferie?' in-ferie':asta?' in-asta':lampo?' in-lampo':sconto?' in-sconto':''}${sponsor?' sponsor':''}" data-vid="${l.id}">
+    <div class="card${esa?' esaurito':ferie?' in-ferie':asta?' in-asta':lampo?' in-lampo':sconto?' in-sconto':''}${sponsor?' sponsor':''}${v18?' velata18':''}" data-vid="${l.id}">
       <a class="card-link"${linkAnnuncio(l)} onclick="apriCard(event,${l.id})">
       <div class="ph-wrap">
         <div class="ph">${l.photos && l.photos[0]
           ? `<img src="${esc((l.thumbs&&l.thumbs[0])||l.photos[0])}" data-full="${esc(l.photos[0])}" loading="lazy" decoding="async" onerror="this.onerror=null;if(this.dataset.full)this.src=this.dataset.full" alt="">`
           : l.emoji}</div>
+        ${v18 ? '<div class="velo18"><span class="bollo18">18+</span><small>Tocca per vedere</small></div>' : ''}
         <div class="tag-price${esa?' esaurito':ferie?' ferie':asta?' asta':''}">${(lampo||sconto||(acc&&piuBasso(g.v,l)))?`<div class="price-was"><s>${prezzoParte(l).big}</s></div>`:''}<div class="price">${famigliaCard(l) && l.famigliaVaria ? '<span class="price-da">da </span>' : ''}${p.big}</div><div class="price-sub">${p.small}</div></div>
         ${flash}
       </div>
@@ -32391,7 +32495,7 @@ const cardHTML = l => {
         ${/* LO SCONTO SBARATTO (3 dic 2026): chi vende offre il cambio a
              chi paga in euro; lo vede solo chi vede «Non hai sats?» */
           typeof sbarattoGratis === 'function' && sbarattoGratis(l) ? '<div class="card-sbaratto">⚡ Sbaratto gratis</div>' : ''}
-        <div class="title">${esc(famigliaCard(l) && l.famigliaTitolo ? l.famigliaTitolo : l.title)}</div>
+        <div class="title">${v18 ? 'Articolo per adulti' : esc(famigliaCard(l) && l.famigliaTitolo ? l.famigliaTitolo : l.title)}</div>
         ${/* RISERVATA (3 dic 2026, Andrea): si vede nel filtro «In palio»
              ma si entra solo iscrivendosi col link di chi regala */
           l.inPalio && l.palioRiservata ? `<div class="card-palio-ris">🔒 Riservata agli iscritti di ${esc(l.seller)}</div>` : ''}
@@ -42279,6 +42383,9 @@ function openDetail(id){
   if (!currentListing) { toast('Annuncio non trovato'); return; }
   const l = currentListing;
   const mio = !DEMO && myTgId && l.sellerId===myTgId;
+  /* IL VELO 18+ (7 dic 2026): prima la domanda, poi la scheda. Il
+     proprio annuncio si apre sempre (chi lo vende sa cos'e') */
+  if (!mio && velato18(l)) { chiediMaggiorenne18(() => openDetail(id)); return; }
   /* Il conteggio delle visualizzazioni (set 2026): aprire la scheda è
      la vista più forte che c'è. Sul proprio annuncio non si manda
      nemmeno — il server la scarterebbe comunque, ma perché chiedere. */
@@ -42634,6 +42741,12 @@ function openDetail(id){
       ${(!DEMO && !VETRINA && !l.nostr && (l.stato||'attivo') === 'attivo')
         ? `<div id="contattaTastoAnnuncio">${contattaTastoHTML('annuncio', l.id, !!mio)}</div>` : ''}
       <div id="estrazioneBox"></div>
+      ${/* IL VELO 18+ DEI MODERATORI (7 dic 2026): correggere
+            l'automatico nei due versi; la loro parola vince */
+        (!DEMO && isAdmin && adultiVeloLeva)
+        ? `<div class="mod18">${l.adulti && l.adultiPerche === 'parole'
+              ? '<b>Riconosciuto in automatico come 18+</b>' : ''}
+            <button class="btn ghost" onclick="adultiModerazione(${l.id}, ${l.adulti ? 0 : 1})">${l.adulti ? 'Togli il 18+' : '🔞 Segna 18+'}</button></div>` : ''}
       ${(!DEMO && isAdmin && !mio)
         ? `<button class="btn allarme" onclick="rimuoviModerazione(${l.id})">🛡 Rimuovi (moderazione)</button>` : ''}
     </div>`;
@@ -70928,6 +71041,27 @@ async function nascondiAnnuncio(id, nascondi){
   if (nascondi) go('profilo');
 }
 
+/* Il velo 18+ dal moderatore (7 dic 2026): 1 = segna, 0 = togli. Il
+   server risponde col verdetto nuovo, che si scrive nella rubrica e
+   ridisegna la scheda (gia' aperta: il velo non si richiede). */
+async function adultiModerazione(id, valore){
+  haptic();
+  try {
+    const r = await fetch(`${API_BASE}/admin/listings/${id}/adulti`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
+      body: JSON.stringify({valore})});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail||'Operazione non riuscita'); return; }
+    [myListings, listings, vetrina].forEach(arr => (arr || []).forEach(x => {
+      if (x.id === id) { x.adulti = !!d.adulti; x.adultiPerche = d.adulti_perche || '';
+                         x.adultiMod = d.adulti_moderatore; }
+    }));
+    toast(d.adulti ? '🔞 Segnato 18+' : 'Tolto il 18+');
+    if (currentListing && currentListing.id === id) openDetail(id);
+  } catch(e) { toast('Rete assente: riprova'); }
+}
+
 /* Moderazione (solo admin): rimuove dal mercatino un annuncio altrui */
 async function rimuoviModerazione(id){
   haptic();
@@ -72511,6 +72645,7 @@ function riempiFormDa(l){
   impostaConsegnaForm(l.consegna||'', l.ancheDigitale,
                       l.servDove, l.durataMin, l.servizioLimiteOrdine,
                       l.abbonamento);
+  impostaAdultiForm(l.adultiVend);
   caricaDomandeForm(l);
   el('sellTaglia').value = l.taglia||'';
   /* uno storico senza condizione arriva vuoto: publish() la esige,
@@ -72701,6 +72836,7 @@ function annullaModifica(){
   if (el('sellAsta')) { el('sellAsta').checked = false; aggiornaAstaForm(); }
   aggiornaPickerVendi();
   impostaConsegnaForm('', 0);
+  impostaAdultiForm(false);
   domandeSell = []; renderDomandeForm();
   incassoSell = ''; renderIncassoForm();
   etichettaSell = etichettaVuota(); etichettaEnergiaAuto = ''; renderEtichettaForm();
@@ -73914,6 +74050,8 @@ async function publish(){
         /* «Offri» da una richiesta di «Cerco» (25 nov 2026) */
         ...(offertaRichiesta ? {richiesta_id: offertaRichiesta.id} : {}),
         ...(conPalio ? {palio: (sc => ({...sc, ...estrBiglietto(sc)}))(estrScelte())} : {}),
+        /* il velo 18+ (7 dic 2026): l'interruttore di chi vende */
+        adulti: !!el('sellAdulti')?.checked,
         foto:sellFoto, didascalie:didascaliePayload()})});
     const d = await r.json().catch(()=>({}));
     /* 413: il corpo intero e' stato rifiutato prima di arrivare al
@@ -73970,6 +74108,7 @@ async function publish(){
   if (el('sellAsta')) { el('sellAsta').checked = false; aggiornaAstaForm(); }
   aggiornaPickerVendi();
   impostaConsegnaForm('', 0);
+  impostaAdultiForm(false);
   domandeSell = []; renderDomandeForm();
   incassoSell = ''; renderIncassoForm();
   etichettaSell = etichettaVuota(); etichettaEnergiaAuto = ''; renderEtichettaForm();
@@ -74060,7 +74199,9 @@ async function salvaModifica(t, p){
     const body = {titolo:t, ...prezzo, ...cns, categoria:el('sellCat').value,
       ...sottoPayload(),
       condizione:el('sellCond').value, quantita:qtaForm(),
-      zona:el('sellZone').value||'', descrizione:el('sellDesc').value||''};
+      zona:el('sellZone').value||'', descrizione:el('sellDesc').value||'',
+      /* il velo 18+ (7 dic 2026): l'interruttore di chi vende */
+      adulti: !!el('sellAdulti')?.checked};
     /* (23 nov 2026) l'annuncio INTERO nell'ordine scelto: le foto che
        restano col loro nome, le nuove come data:, e le descrizioni
        accanto. Il server toglie quelle che non ci sono piu'. */
@@ -137198,6 +137339,11 @@ async function avvia(){
     recensioniNascondibili = me.recensioni_nascondibili === true;
     myRecMercNascoste = !!me.recensioni_mercatino_nascoste;
     myRecP2pNascoste = !!me.recensioni_p2p_nascoste;
+    /* il velo 18+ (7 dic 2026): il «sì» detto su un altro dispositivo
+       vale anche qui, e la leva viva per l'interruttore di Vendi */
+    if (Number(me.maggiorenne_il) > 0) segnaMaggiorenne18(false);
+    adultiVeloLeva = me.articoli_adulti_velo === true;
+    if (el('sellAdultiRiga') && !adultiVeloLeva) el('sellAdultiRiga').style.display = 'none';
     myNip05 = (me.nip05 && typeof me.nip05 === 'object') ? me.nip05 : null;
     myAffari = (me.vendite_ok || 0) + (me.acquisti_ok || 0);
     myTitoli = me.titoli || []; myTitolo = me.titolo || '';
