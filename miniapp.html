@@ -89119,6 +89119,12 @@ function schedaOnchainP2P(o){
         : o.proposta.verso === 'venditore' ? 'I sats stanno per arrivare sul tuo wallet' : 'Il rimborso sta per tornare a te')
       + ':</b> manca solo la tua firma: tocca «✍️ Metti la seconda firma».';
   } else if (o.proposta && o.proposta.mia && o.stato !== 'rilasciato' && o.stato !== 'rimborsato') {
+    /* (7 dic 2026, Andrea alla prova USDT: «dopo che ho cliccato il
+       bottone rilascia continuo comunque a vederlo cliccabile») la mia
+       firma c'e' gia': «Ricevuti: libera i sats» non ha piu' niente da
+       fare, e ripremuto ridava solo un errore. Via, come dopo «Ricevuti»
+       in Lightning qui sopra */
+    gesti = gesti.replace(bott('orange', `liberaOnchainP2P(this, ${o.id})`, '🔓 Ricevuti: libera i sats'), '');
     testo += '<br>Hai firmato: si aspetta la seconda firma dell\'altra parte (la mette quando apre lo scambio).';
   }
   /* (19 nov 2026) la rinuncia in corso: resta solo la firma, detta chiara */
