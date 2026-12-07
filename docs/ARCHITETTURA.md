@@ -37900,7 +37900,9 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   mercato col dollaro), il libro `_p2p_onchain_libro` (gli USDT solo a chi
   è ammesso), gli avvisi «ordine nuovo» `_accoda_onchain_nuovo_p2p`. La
   RETE dello scambio `p2p_onchain_rete_scambio` (l'unica dei metodi, o
-  con due quella dell'indirizzo di chi riceve: `p2p_onchain_rete_indirizzo`,
+  con due quella scelta alla presa, `metodo_scelto`, dal 7 dic 2026: «PIÙ
+  RETI NELLO STESSO ORDINE ON-CHAIN»; per gli ordini di prima senza
+  scelta quella dell'indirizzo di chi riceve: `p2p_onchain_rete_indirizzo`,
   Tron col controllo Base58Check `_tron_valido`, EVM solo la forma — il
   controllo EIP-55 lo fa il telefono); il giudice dell'indirizzo
   `p2p_onchain_giudica_recapito_usdt` (pubblica, presa, `recapito`) e
@@ -39986,3 +39988,29 @@ il foglio `estrazioneSheet`).
   abbonamenti). Nei banchi `avvisi_ordine_nudi(amb)` la fa passare dritta
   alla `notifica` di cartone. Il perché: CANTIERI, «Gli avvisi d'ordine
   dicono di quale ordine parlano».
+- PIÙ RETI NELLO STESSO ORDINE ON-CHAIN (7 dic 2026, cantiere
+  p2p-reti-monete; il perché in CANTIERI, «Più reti nello stesso scambio
+  on-chain»). In moneta (USDe) e in USDT l'ordine on-chain può avere più
+  reti della stessa moneta: il giudice `p2p_onchain_giudica_nuovo` e
+  `valeCoinOrdineP2P` non le contano più. Le reti dell'ordine:
+  `p2p_onchain_reti_metodi(metodi)` / `p2p_onchain_reti(o)` (in USDT i
+  metodi, in moneta i nomi nudi di `_coin_ordine_libro`, sennò []); la
+  rete dello scambio `p2p_onchain_rete_scelta(o)` = l'unica, o
+  `metodo_scelto` se è fra le reti, sennò "". La PRESA: con più reti
+  `p2p_onchain_metodo_presa` deve dare una rete dell'ordine, sennò 400
+  «Su che rete? Scegli la rete» prima di `onchain_nuovo_indirizzo`; la
+  rete va in `metodo_scelto`; il recapito del libro che non va bene per
+  quella rete si toglie. La leggono `p2p_onchain_coin(o)["rete"]`,
+  `p2p_onchain_rete_scambio` (la scelta prima della forma
+  dell'indirizzo), `_p2p_onchain_quanto`, `_p2p_onchain_testi_presa`
+  (a chi ha pubblicato la prima riga di `_testo_metodo_p2p`), la rotta
+  `euro-inviati` e il giudice della rotta `recapito`, che con più reti
+  dice 409 finché l'ordine è `pending`; la `pubblica` con più reti butta
+  il recapito. TELEFONO, nel blocco «GLI USDT NEGLI SCAMBI ON-CHAIN»:
+  `P2P_OC_PIU_RETI` (la riga al posto del campo dell'indirizzo, nel foglio
+  e nel riquadro dello scambio nel libro), `retiOcP2P(o)`,
+  `retiScambioOcP2P(o)` (la scelta, o tutte), `reteOcCoinP2P(o)` (la rete
+  di indirizzo, QR ed explorer, solo se è una); `sceltaReteOcP2P(o)`
+  accende le pillole di `metodiPresaOcHtmlP2P` con «Su che rete? Scegli
+  la rete.», e `pubblicaOnchainDalFoglioP2P` con più reti salta i giudici
+  del recapito e non lo manda. Prove: `prove_p2p_reti_onchain`.

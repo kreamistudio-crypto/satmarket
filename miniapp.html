@@ -16832,7 +16832,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'a480d33ed0';
+const LINGUA_VER = '936e8033bf';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -85894,7 +85894,11 @@ function corpoPresaOcP2P(o, vendeLui){
              + 'Amazon ti conferma il pagamento. Se non arriva, apri una disputa: decide un moderatore.'
            : 'Depositi i sats entro ' + p2pOnchainLibro.oreDeposito + ' ore e li liberi solo quando vedi gli euro. '
              + 'Se non arrivano, apri una disputa.'))
-    + (usdtOc(o) ? ' ⚠️ Gli USDT viaggiano solo su ' + (o.metodi || []).map(m => (reteUsdtDaMetodoP2P(m) || {}).nome).filter(Boolean).join(' o ')
+    /* con piu' reti, scelta la rete la frase dice quella sola (7 dic 2026,
+       cantiere p2p-reti-monete) */
+    + (usdtOc(o) ? ' ⚠️ Gli USDT viaggiano solo su '
+      + ((typeof metodoPresaOcP2P === 'function' && metodoPresaOcP2P(o)) ? [metodoPresaOcP2P(o)] : (o.metodi || []))
+        .map(m => (reteUsdtDaMetodoP2P(m) || {}).nome).filter(Boolean).join(' o ')
       + (vendeLui ? '.' : ': dopo la presa scrivi nello scambio il tuo indirizzo USDT.') : '');
 }
 /* L'ICONA DEL «COMPRA» / «VENDI» SEGUE IL TASTO DELLA RETE (16 nov 2026,
@@ -86002,7 +86006,15 @@ function sceltaMetodoOcP2P(o){
   /* ...anche col contante per posta, per chi ce l'ha acceso (4 dic 2026
      notte, revisione): senza pillole la busta non si sceglieva mai */
   return m.length > 1 && (m.indexOf('Contanti') >= 0
-    || (m.indexOf('Contante per posta') >= 0 && typeof postaAttivaP2P === 'function' && postaAttivaP2P()));
+    || (m.indexOf('Contante per posta') >= 0 && typeof postaAttivaP2P === 'function' && postaAttivaP2P())
+    /* ...e la rete, con piu' reti della stessa moneta (7 dic 2026,
+       cantiere p2p-reti-monete) */
+    || (typeof sceltaReteOcP2P === 'function' && sceltaReteOcP2P(o)));
+}
+/* PURA: su quest'ordine si sceglie la RETE? In USDT o in moneta con piu'
+   reti (7 dic 2026, cantiere p2p-reti-monete) */
+function sceltaReteOcP2P(o){
+  return typeof retiOcP2P === 'function' && retiOcP2P(o).length > 1;
 }
 /* PURA: le pillole della presa, senza la busta per chi non l'ha accesa */
 function metodiPilloleOcP2P(metodi, posta){
@@ -86061,15 +86073,20 @@ function rigaCauzioneOcP2P(o, c){
 function metodiPresaOcHtmlP2P(o, vendeLui){
   const scelta = sceltaMetodoOcP2P(o);
   const m = metodoPresaOcP2P(o);
+  /* con piu' reti della stessa moneta la domanda e' la rete (7 dic 2026,
+     cantiere p2p-reti-monete; il testo l'ha approvato Andrea), e la frase
+     del metodo fissato, che parla dei contanti, non serve */
+  const rete = typeof sceltaReteOcP2P === 'function' && sceltaReteOcP2P(o);
   const pillole = !scelta ? '' :
-    '<div class="hint" style="margin-top:10px"><b>Come paghi?</b> Scegli il metodo.</div>'
+    (rete ? '<div class="hint" style="margin-top:10px"><b>Su che rete?</b> Scegli la rete.</div>'
+      : '<div class="hint" style="margin-top:10px"><b>Come paghi?</b> Scegli il metodo.</div>')
     + '<div class="p2p-metodi">' + (typeof metodiPilloleOcP2P === 'function'
       ? metodiPilloleOcP2P(o.metodi, typeof postaAttivaP2P === 'function' && postaAttivaP2P()) : (o.metodi || [])).map(x =>
       '<button type="button" class="tema-pill' + (x === m ? ' active' : '')
       + (typeof vesteMetodoP2P === 'function' && vesteMetodoP2P(x) ? ' p2p-pill-marchio' : '')
       + '" data-m="' + esc(x) + '" onclick="scegliMetodoPresaOcP2P(' + Number(o.id) + ', this.dataset.m)">'
       + (typeof marchioMetodoP2P === 'function' ? marchioMetodoP2P(x) : esc(x)) + '</button>').join('') + '</div>'
-    + (typeof P2P_METODO_FISSO !== 'undefined' ? '<div class="hint p2p-metodo-fisso">' + esc(P2P_METODO_FISSO) + '</div>' : '');
+    + (!rete && typeof P2P_METODO_FISSO !== 'undefined' ? '<div class="hint p2p-metodo-fisso">' + esc(P2P_METODO_FISSO) + '</div>' : '');
   /* zona e regola: con la scelta solo a «Contanti» scelto, sennò come ieri */
   const perZona = scelta ? (m ? [m] : []) : (o.metodi || []);
   const zona = typeof zonaDettP2P === 'function' ? zonaDettP2P({metodi: perZona, zona: o.zona}) : '';
@@ -86285,7 +86302,9 @@ async function prendiOnchainP2P(id, extra){
   const riga = (p2pOnchainLibro.eventi || []).find(x => +x.id === +id);
   const metodo = riga ? metodoPresaOcP2P(riga) : '';
   if (riga && sceltaMetodoOcP2P(riga) && !metodo) {
-    toast('Scegli prima come paghi: tocca un metodo', 4000);
+    /* con piu' reti la domanda e' la rete (7 dic 2026, p2p-reti-monete) */
+    toast(typeof sceltaReteOcP2P === 'function' && sceltaReteOcP2P(riga)
+      ? 'Su che rete? Scegli la rete.' : 'Scegli prima come paghi: tocca un metodo', 4000);
     return apriOnchainP2P(id);
   }
   /* L'INTERVALLO (27 nov 2026): senza la cifra si torna al foglio, che la
@@ -88009,10 +88028,40 @@ function txCoinOcP2P(o){
 function vestiOcP2P(o){
   return o && typeof vestiCoinOrdineP2P === 'function' ? vestiCoinOrdineP2P(o) : o;
 }
-/* la rete della moneta dello scambio (una voce di P2P_RETI_COIN), o null */
+/* ═══ PIU' RETI NELLO STESSO ORDINE ON-CHAIN (7 dic 2026, cantiere
+   p2p-reti-monete; l'utente Lollo: «permettere più chain in contemporanea
+   nella stessa offerta e far selezionare all'acquirente al momento
+   dell'acquisto quella che preferisce»). Come su Lightning: chi pubblica
+   spunta piu' reti della stessa moneta, chi prende sceglie la sua con le
+   pillole («Su che rete? Scegli la rete.», testo approvato da Andrea) e il
+   server la tiene in `metodo_scelto`. Prima della presa la rete non c'e',
+   quindi l'indirizzo di chi riceve si scrive DOPO, su quella: al suo posto
+   la frase qui sotto. Gli USDT a due reti di ieri, presi senza scelta,
+   tengono la rete detta dall'indirizzo (`o.usdt.rete` del server). ═══ */
+const P2P_OC_PIU_RETI = 'Con più reti l\'indirizzo lo scrivi dopo la presa, sulla rete che sceglie chi prende.';
+/* PURA: le reti fra cui si paga uno scambio in USDT o in moneta (i metodi
+   che sono reti), [] per euro e franchi */
+function retiOcP2P(o){
+  const m = (o && o.metodi) || [];
+  if (typeof usdtOcP2P === 'function' && usdtOcP2P(o)) return m.filter(x => !!reteUsdtDaMetodoP2P(x));
+  if (typeof coinP2P === 'function' && coinP2P(o)) return m.filter(x => !!reteCoinDaMetodoP2P(x));
+  return [];
+}
+/* PURA: le reti dove si manda adesso: con piu' reti quella scelta alla
+   presa, e finche' nessuno ha scelto tutte */
+function retiScambioOcP2P(o){
+  const reti = retiOcP2P(o);
+  const s = String((o && o.metodo_scelto) || '');
+  return reti.length > 1 && reti.indexOf(s) >= 0 ? [s] : reti;
+}
+/* la rete della moneta dello scambio (una voce di P2P_RETI_COIN), o null:
+   l'unica, o con piu' reti quella scelta alla presa (7 dic 2026) — prima
+   della presa nessuna */
 function reteOcCoinP2P(o){
   if (!(typeof coinP2P === 'function' && coinP2P(o))) return null;
-  return (o.metodi || []).map(reteCoinDaMetodoP2P).filter(Boolean)[0] || null;
+  const reti = (typeof retiScambioOcP2P === 'function' ? retiScambioOcP2P(o) : (o.metodi || []))
+    .map(reteCoinDaMetodoP2P).filter(Boolean);
+  return reti.length === 1 ? reti[0] : null;
 }
 /* PURA: il giudice dell'indirizzo di chi vende bitcoin in moneta, sulla
    rete dell'ordine. '' = va bene, anche vuoto (si scrive dopo). */
@@ -88044,6 +88093,11 @@ function riquadroCoinOcP2P(o){
    della rete mentre si scrive) */
 function sezioneRecapitoOnchainP2P(){
   const usdt = typeof valutaFoglioP2P === 'function' && valutaFoglioP2P() === 'USDT';
+  /* CON PIU' RETI (7 dic 2026, cantiere p2p-reti-monete) la rete la sceglie
+     chi prende: l'indirizzo si scrive dopo la presa, e qui c'e' la frase */
+  if (usdt && p2pNuovoMetodi.length > 1)
+    return sezioneNuovoP2P({ico: 'scontrino', titolo: 'Dove vuoi gli USDT',
+      corpo: '<div class="hint p2p-oc-piu-reti">' + esc(P2P_OC_PIU_RETI) + '</div>'});
   if (usdt) {
     const no = giudiceRecapitoOcUsdtP2P(p2pOcRecapito, p2pNuovoMetodi);
     return sezioneNuovoP2P({
@@ -88059,6 +88113,9 @@ function sezioneRecapitoOnchainP2P(){
      (16 nov 2026, cantiere ricevi-mercato) */
   const vcF = typeof valutaCoinP2P === 'function' && typeof valutaFoglioP2P === 'function'
     ? valutaCoinP2P(valutaFoglioP2P()) : null;
+  if (vcF && p2pNuovoMetodi.length > 1)
+    return sezioneNuovoP2P({ico: 'scontrino', titolo: 'Dove vuoi ' + soldiValutaP2P(vcF.cod),
+      corpo: '<div class="hint p2p-oc-piu-reti">' + esc(P2P_OC_PIU_RETI) + '</div>'});
   if (vcF) {
     const rF = p2pNuovoMetodi.map(reteCoinDaMetodoP2P).filter(Boolean)[0];
     const noF = giudiceRecapitoOcCoinP2P(p2pOcRecapito, p2pNuovoMetodi);
@@ -88144,17 +88201,22 @@ async function pubblicaOnchainDalFoglioP2P(confermato){
     return;
   }
   const vendo = campi.lato === 'vendo';
+  /* CON PIU' RETI (7 dic 2026, cantiere p2p-reti-monete) l'indirizzo si
+     scrive dopo la presa, sulla rete che sceglie chi prende: qui niente
+     giudice e niente recapito (il server lo toglie comunque) */
+  const inUsdtP = typeof valutaFoglioP2P === 'function' && valutaFoglioP2P() === 'USDT';
+  const vcP = typeof valutaCoinP2P === 'function' ? valutaCoinP2P(campi.valuta) : null;
+  const piuRetiP = (campi.metodi || []).length > 1 && (inUsdtP || !!vcP);
   /* in USDT l'indirizzo di chi vende passa dal giudice della rete prima
      di partire (2 nov 2026); il server lo rigiudica */
-  if (vendo && typeof valutaFoglioP2P === 'function' && valutaFoglioP2P() === 'USDT') {
+  if (vendo && inUsdtP && !piuRetiP) {
     const no = giudiceRecapitoOcUsdtP2P(p2pOcRecapito, campi.metodi);
     if (no) { toast(no, 7000); const i = el('p2pOcRecapito'); if (i) i.focus(); return; }
   }
   /* IN MONETA (16 nov 2026): l'indirizzo della sua rete passa dal giudice,
      la cifra va DENTRO il metodo come sul filo di Mostro, e il
      controvalore in euro lo rifa' il server al suo cambio */
-  const vcP = typeof valutaCoinP2P === 'function' ? valutaCoinP2P(campi.valuta) : null;
-  if (vcP && vendo) {
+  if (vcP && vendo && !piuRetiP) {
     const no = giudiceRecapitoOcCoinP2P(p2pOcRecapito, campi.metodi);
     if (no) { toast(no, 7000); const i = el('p2pOcRecapito'); if (i) i.focus(); return; }
   }
@@ -88164,7 +88226,7 @@ async function pubblicaOnchainDalFoglioP2P(confermato){
     metodi: vcP ? campi.metodi.map(m => metodoPmCoinP2P(m, qP, vcP.cod)) : campi.metodi.slice(),
     /* i franchi li dice la valuta: i loro metodi esistono anche in euro */
     valuta: String(campi.valuta || 'EUR').toUpperCase() === 'CHF' ? 'CHF' : '',
-    recapito: vendo && !(typeof soloContantiP2P === 'function' && soloContantiP2P(campi.metodi))
+    recapito: vendo && !piuRetiP && !(typeof soloContantiP2P === 'function' && soloContantiP2P(campi.metodi))
       ? (typeof bancaOcP2P === 'function' && bancaOcP2P(campi.metodi)
         ? componiIntestatarioOcP2P(p2pOcIntestatario, p2pOcRecapito) : String(p2pOcRecapito).trim()) : '',
     /* la zona di scambio del contanti, come su Lightning (17 nov 2026,
@@ -88609,6 +88671,10 @@ function schedaOnchainP2P(o){
       /* la cauzione di chi ha preso in contanti (17 nov 2026 sera): a lui e al moderatore */
       + (typeof riquadroCauzioneOcP2P === 'function' ? riquadroCauzioneOcP2P(o) : '')
       + (mod && typeof confrontoModOcP2P === 'function' ? confrontoModOcP2P(o) : '')
+    /* CON PIU' RETI NEL LIBRO (7 dic 2026, cantiere p2p-reti-monete): la
+       rete la sceglie chi prende, e l'indirizzo si scrive dopo, su quella */
+    : recapito && o.stato === 'pending' && typeof sceltaReteOcP2P === 'function' && sceltaReteOcP2P(o)
+    ? '<div class="p2p-box p2p-oc-piu-reti">' + esc(P2P_OC_PIU_RETI) + '</div>'
     : recapito && ['pending', 'preso', 'depositato'].includes(o.stato) && rCoinR
     ? '<div class="p2p-box"><label>Il tuo indirizzo ' + esc(rCoinR.coin) + ' (' + esc(rCoinR.nome) + ')</label>'
       + '<input id="p2pOcRecapitoVivo" maxlength="120" autocapitalize="off" spellcheck="false" value="' + esc(o.recapito || '')
@@ -88629,8 +88695,10 @@ function schedaOnchainP2P(o){
       + (typeof riquadroCauzioneOcP2P === 'function' ? riquadroCauzioneOcP2P(o) : '')
     : recapito && ['pending', 'preso', 'depositato'].includes(o.stato)
     ? (usdt
-      /* in USDT e' l'indirizzo, sulla rete dell'ordine (2 nov 2026) */
-      ? '<div class="p2p-box"><label>Il tuo indirizzo USDT (' + esc((o.metodi || []).map(m => (reteUsdtDaMetodoP2P(m) || {}).nome).filter(Boolean).join(' o '))
+      /* in USDT e' l'indirizzo, sulla rete dell'ordine (2 nov 2026); con
+         piu' reti quella scelta alla presa (7 dic 2026) */
+      ? '<div class="p2p-box"><label>Il tuo indirizzo USDT (' + esc((typeof retiScambioOcP2P === 'function' ? retiScambioOcP2P(o) : (o.metodi || []))
+        .map(m => (reteUsdtDaMetodoP2P(m) || {}).nome).filter(Boolean).join(' o '))
         + ')</label><input id="p2pOcRecapitoVivo" maxlength="80" autocapitalize="off" spellcheck="false" value="' + esc(o.recapito || '')
         + '" placeholder="Copialo dal tuo wallet"> ' + bott('ghost', `recapitoOnchainP2P(this, ${o.id})`, 'Salva') + '</div>'
       : (typeof bancaOcP2P === 'function' && bancaOcP2P(o.metodi)
@@ -90006,13 +90074,14 @@ async function recapitoOnchainP2P(btn, id){
   const v = (el('p2pOcRecapitoVivo') || {}).value || '';
   /* in USDT l'indirizzo passa dal giudice della rete (2 nov 2026) */
   const oo = p2pOnchainMiei.find(x => x.id === id);
+  /* con piu' reti la rete scelta alla presa (7 dic 2026, p2p-reti-monete) */
   if (oo && usdtOc(oo)) {
-    const no = giudiceRecapitoOcUsdtP2P(v, oo.metodi);
+    const no = giudiceRecapitoOcUsdtP2P(v, typeof retiScambioOcP2P === 'function' ? retiScambioOcP2P(oo) : oo.metodi);
     if (no) return toast(no, 7000);
   }
   /* ...e in moneta quello della sua rete (16 nov 2026) */
   if (oo && typeof reteOcCoinP2P === 'function' && reteOcCoinP2P(oo)) {
-    const no = giudiceRecapitoOcCoinP2P(v, oo.metodi);
+    const no = giudiceRecapitoOcCoinP2P(v, [reteOcCoinP2P(oo).metodo]);
     if (no) return toast(no, 7000);
   }
   const rip = onchainAttesa(btn, '…');
@@ -117713,12 +117782,10 @@ function valeCoinOrdineP2P(v, vc){
   if ((v.metodi || []).some(m => reti.indexOf(m) < 0))
     return {ok: false, manca: 'In ' + vc.segno + ' si paga solo con ' + reti.join(', '),
             campo: 'p2pNuovoMetodiBtn'};
-  /* ON-CHAIN UNA RETE SOLA (16 nov 2026, cantiere ricevi-mercato): e'
-     quella dell'indirizzo e del QR di chi paga; le reti 0x di USDe hanno la
-     stessa forma, e un indirizzo non direbbe quale */
-  if (v.oc && (v.metodi || []).length > 1)
-    return {ok: false, manca: 'Negli scambi on-chain in ' + vc.segno + ' scegli una rete sola',
-            campo: 'p2pNuovoMetodiBtn'};
+  /* ON-CHAIN ANCHE PIU' RETI (7 dic 2026, cantiere p2p-reti-monete): fino a
+     ieri una sola, quella dell'indirizzo e del QR di chi paga. Adesso la
+     sceglie chi prende, come su Lightning, e l'indirizzo si scrive dopo la
+     presa, su quella (`sezioneRecapitoOnchainP2P`, `retiOcP2P`) */
   return {ok: true, manca: '', campo: ''};
 }
 function valeNuovoOrdineP2P(v){

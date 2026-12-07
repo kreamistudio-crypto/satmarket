@@ -133959,14 +133959,19 @@ def p2p_onchain_usdt(o) -> bool:
 # nella moneta al cambio della presa (`p2p_onchain_cent_mercato`), mai lui.
 def p2p_onchain_coin(o) -> dict:
     """PURA: la moneta di uno scambio pagato in ETH, XMR o USDe —
-    `{moneta, cifra (come si legge), quanto (numero), metodi (nudi)}` —
-    o {} se si paga in euro, franchi o USDT."""
+    `{moneta, cifra (come si legge), quanto (numero), metodi (nudi),
+    rete}` — o {} se si paga in euro, franchi o USDT. `rete` (7 dic 2026,
+    cantiere p2p-reti-monete) e' il metodo della rete dove si manda:
+    l'unica, o con piu' reti quella scelta alla presa (`metodo_scelto`);
+    '' finche' nessuno ha scelto."""
     metodi = _p2p_onchain_metodi(o)
     c = _coin_ordine_libro(metodi)
     if not c:
         return {}
+    scelto = str(_p2p_onchain_campo(o, "metodo_scelto", "") or "")
     return {"moneta": c[0], "cifra": c[1],
-            "quanto": float(_coin_pm_libro(metodi[0])[1]), "metodi": c[2]}
+            "quanto": float(_coin_pm_libro(metodi[0])[1]), "metodi": c[2],
+            "rete": c[2][0] if len(c[2]) == 1 else scelto if scelto in c[2] else ""}
 
 
 def p2p_onchain_chf(o) -> bool:
@@ -133980,6 +133985,45 @@ def p2p_onchain_valuta(o) -> str:
     if p2p_onchain_usdt(o):
         return "USDT"
     return "CHF" if p2p_onchain_chf(o) else "EUR"
+
+
+# PIU' RETI NELLO STESSO ORDINE (7 dic 2026, cantiere p2p-reti-monete;
+# l'utente Lollo: «permettere più chain in contemporanea nella stessa
+# offerta e far selezionare all'acquirente al momento dell'acquisto quella
+# che preferisce»). Come su Lightning: chi pubblica spunta piu' reti della
+# stessa moneta (USDe su Ethereum e Arbitrum, USDT su Tron ed Ethereum),
+# chi prende sceglie la sua con le pillole («Su che rete? Scegli la rete.»,
+# testo di Andrea) e la scelta resta in `metodo_scelto`, la colonna del
+# metodo scelto alla presa. Da li' indirizzo, QR, id della transazione e
+# avvisi parlano di QUELLA rete sola. L'indirizzo di chi riceve si scrive
+# DOPO la presa: prima la rete non si sa, e le reti 0x di USDe hanno la
+# stessa forma (un indirizzo non direbbe quale). Fino a oggi una moneta
+# on-chain voleva una rete sola, e gli USDT a due reti la facevano
+# scegliere all'indirizzo di chi riceve: quella strada resta per gli
+# ordini di ieri (`p2p_onchain_rete_scambio`).
+def p2p_onchain_reti_metodi(metodi) -> list:
+    """PURA: le reti fra cui si paga un ordine in USDT o in moneta, coi
+    nomi nudi (senza la cifra della moneta); [] per euro e franchi."""
+    m = [str(x) for x in metodi] if isinstance(metodi, list) else []
+    if p2p_onchain_metodi_usdt(m):
+        return m
+    c = _coin_ordine_libro(m)
+    return list(c[2]) if c else []
+
+
+def p2p_onchain_reti(o) -> list:
+    """PURA: le reti di uno scambio (una riga o un dizionario)."""
+    return p2p_onchain_reti_metodi(_p2p_onchain_metodi(o))
+
+
+def p2p_onchain_rete_scelta(o) -> str:
+    """PURA: la rete dove si manda: l'unica, o con piu' reti quella scelta
+    alla presa; '' finche' nessuno ha scelto, e per euro e franchi."""
+    reti = p2p_onchain_reti(o)
+    if len(reti) == 1:
+        return reti[0]
+    s = str(_p2p_onchain_campo(o, "metodo_scelto", "") or "")
+    return s if s in reti else ""
 
 
 def p2p_onchain_ore_pagamento(o) -> int:
@@ -134233,13 +134277,17 @@ def p2p_onchain_rete_indirizzo(testo: str) -> str:
 
 def p2p_onchain_rete_scambio(o) -> dict:
     """PURA: la rete USDT dello scambio, o {} se non si sa ancora. Con una
-    rete sola e' quella; con due la dice l'indirizzo di chi riceve (Tron
-    ed Ethereum hanno forme che non si confondono)."""
+    rete sola e' quella; con due quella scelta alla presa (7 dic 2026,
+    p2p-reti-monete) e, negli scambi presi prima, quella dell'indirizzo di
+    chi riceve (Tron ed Ethereum hanno forme che non si confondono)."""
     metodi = [m for m in _p2p_onchain_metodi(o) if m in P2P_ONCHAIN_RETI_USDT]
     if not metodi:
         return {}
     if len(metodi) == 1:
         return dict(P2P_ONCHAIN_RETI_USDT[metodi[0]], metodo=metodi[0])
+    scelto = str(_p2p_onchain_campo(o, "metodo_scelto", "") or "")
+    if scelto in metodi:
+        return dict(P2P_ONCHAIN_RETI_USDT[scelto], metodo=scelto)
     forma = p2p_onchain_rete_indirizzo(_p2p_onchain_campo(o, "recapito", ""))
     for m in metodi:
         r = P2P_ONCHAIN_RETI_USDT[m]
@@ -134732,11 +134780,17 @@ def _p2p_onchain_quanto(o, netti: bool = False) -> str:
     esserci scritto ciò che ricevo al netto della fee»): per chi RICEVE
     i bitcoin, i sats meno la SUA meta' della commissione
     (`quota_ricevente_sats`), cioe' quel che arriva al suo wallet — la
-    stessa cifra della card e del conto. Senza commissione resta uguale."""
+    stessa cifra della card e del conto. Senza commissione resta uguale.
+    CON PIU' RETI (7 dic 2026, p2p-reti-monete) dopo la presa la sola rete
+    scelta: «via USDe (Arbitrum)», non tutte quelle del libro."""
     c = p2p_onchain_coin(o)
     try:
-        metodi = ", ".join(html.escape(str(m)) for m in
-                           (c["metodi"] if c else json.loads(o["metodi"] or "[]")))
+        nudi = c["metodi"] if c else json.loads(o["metodi"] or "[]")
+        # dal `globals()`, come le sorelle: i banchi che ritagliano questa
+        # funzione da sola non portano il giudice della rete scelta
+        _rs = globals().get("p2p_onchain_rete_scelta")
+        scelta = _rs(o) if _rs and isinstance(nudi, list) and len(nudi) > 1 else ""
+        metodi = ", ".join(html.escape(str(m)) for m in ([scelta] if scelta else nudi))
     except Exception:
         metodi = ""
     sats = int(o['prezzo_sats'])
@@ -134777,7 +134831,16 @@ def _p2p_onchain_testi_presa(o, nome: str = "") -> dict:
             return f"{S} <b>Il tuo ordine on-chain è stato preso!</b> "
         return (f"{S} <b>Hai preso l'ordine on-chain"
                 + (f" di {html.escape(str(nome))}" if nome else "") + "!</b> ")
-    return {
+    # PIU' RETI (7 dic 2026, p2p-reti-monete): a chi ha pubblicato anche la
+    # rete scelta da chi ha preso, con le parole gia' approvate del
+    # Lightning (`_testo_metodo_p2p`): chi riceve la moneta scrive
+    # l'indirizzo su quella, chi la manda manda su quella. Dal `globals()`:
+    # i banchi che ritagliano questa funzione restano quelli di ieri
+    _reti, _rs = globals().get("p2p_onchain_reti"), globals().get("p2p_onchain_rete_scelta")
+    _tm = globals().get("_testo_metodo_p2p")
+    scelta = _rs(o) if _reti and _rs and _tm and len(_reti(o)) > 1 else ""
+    rete = ("\n\n" + _tm("", scelta, maker == dep).split("\n\n")[0]) if scelta else ""
+    testi = {
         dep: (testa(dep) + f"Vendi {quanto}.\n\n"
               f"Apri Barattolo: tocca a te depositare <b>{_fmt_sats(int(o['importo_sats']))} "
               "sats</b> (prezzo + margine di rete"
@@ -134793,6 +134856,9 @@ def _p2p_onchain_testi_presa(o, nome: str = "") -> dict:
               + ("conferma, vedi il PayCode da pagare al tabacchino."
                  if p2p_onchain_tab_scade(o) else "conferma, tocca a te mandare gli euro.")),
     }
+    if rete and maker in testi:
+        testi[maker] += rete
+    return testi
 
 
 def p2p_onchain_tags(o, adesso: int = None) -> list:
@@ -135756,11 +135822,10 @@ def p2p_onchain_giudica_nuovo(lato, sats, euro_cent, metodi, recapito,
             not usdt and any("usdt" in m.lower() for m in metodi)):
         return ("Gli USDT si scambiano solo su Tron o Ethereum, e senza i "
                 "metodi dell'euro: scegli la valuta USDT nel foglio")
-    # IN MONETA (16 nov 2026) una rete sola: e' li' che chi paga manda, con
-    # l'indirizzo e il QR di QUELLA catena (le reti 0x di USDe hanno la
-    # stessa forma, e un indirizzo non direbbe quale)
-    if coin and len(metodi) != 1:
-        return f"Negli scambi on-chain in {coin[0]} scegli una rete sola"
+    # IN MONETA una rete sola fino al 7 dic 2026: era quella dell'indirizzo
+    # e del QR di chi paga. Dal cantiere p2p-reti-monete le reti possono
+    # essere piu' d'una, come su Lightning: la sceglie chi prende, e
+    # l'indirizzo si scrive dopo la presa, su quella (`p2p_onchain_reti`)
     if not coin and any(_cpm(m) for m in metodi):
         return ("ETH, Monero e USDe si scelgono come valuta nel foglio, "
                 "non mescolati agli altri metodi")
@@ -135928,6 +135993,11 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
     # un suo testo non deve prendere il posto di quello di chi vendera'.
     # L'app manda gia' '' per chi compra: qui si ferma la richiesta a mano
     if lato != "sell":
+        recapito = ""
+    # PIU' RETI (7 dic 2026, cantiere p2p-reti-monete): la rete la sceglie
+    # chi prende, e l'indirizzo si scrive dopo la presa, su quella. L'app
+    # con piu' reti non lo chiede; un testo arrivato lo stesso non resta
+    if len(p2p_onchain_reti_metodi(metodi)) > 1:
         recapito = ""
     tipo = str(d.get("tipo") or "fisso")
     premio = d.get("premio") or 0
@@ -137899,9 +137969,18 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
         if coin_o and not p2p_coin_ammesso(user["id"]):
             raise HTTPException(409, f"Quest'ordine si paga in {coin_o['moneta']}, che "
                                      "per te non sono accesi")
+        # PIU' RETI (7 dic 2026, cantiere p2p-reti-monete): chi prende sceglie
+        # la rete con le pillole, come su Lightning, e senza scelta non si
+        # prende: e' la rete dove andranno indirizzo, QR e id della transazione
+        reti = p2p_onchain_reti(o)
+        rete_presa = p2p_onchain_metodo_presa(o, d.get("metodo")) if len(reti) > 1 else ""
+        if len(reti) > 1 and rete_presa not in reti:
+            raise HTTPException(400, "Su che rete? Scegli la rete")
         if usdt and o["lato"] == "buy" and recapito:
-            # chi prende vendendo bitcoin scrive dove vuole gli USDT
-            perche = p2p_onchain_giudica_recapito_usdt(recapito, _p2p_onchain_metodi(o))
+            # chi prende vendendo bitcoin scrive dove vuole gli USDT (con
+            # piu' reti, sulla rete che ha scelto)
+            perche = p2p_onchain_giudica_recapito_usdt(
+                recapito, [rete_presa] if rete_presa else _p2p_onchain_metodi(o))
             if perche:
                 raise HTTPException(400, perche)
         if _p2p_onchain_vivi_di(con, user["id"]) >= P2P_ONCHAIN_APERTI_MAX:
@@ -138017,6 +138096,14 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
             rec = ""
         if tab_presa:
             rec = ""    # il recapito e' il PayCode
+        # PIU' RETI (7 dic 2026, p2p-reti-monete): il recapito del libro
+        # resta solo se e' della rete scelta. Un ordine nuovo con piu' reti
+        # non ne ha (si scrive dopo la presa); uno in USDT di ieri, a due
+        # reti, puo' averlo: se e' dell'altra rete lo riscrive chi vende
+        libro = o["recapito"] or ""
+        if rete_presa and libro and rec == libro and (
+                coin_o or p2p_onchain_giudica_recapito_usdt(libro, [rete_presa])):
+            rec = ""
         # LA COMMISSIONE, uguale a quella di Lightning (16 nov 2026): la
         # meta' di chi deposita entra nell'importo, quella di chi riceve
         # esce dal suo incasso, e le due vanno a Barattolo su `/1/n` della
@@ -138313,7 +138400,9 @@ async def p2p_onchain_euro_inviati(oid: int, req: Request, x_tg_init_data: str =
             if not (o["recapito"] or "").strip():
                 raise HTTPException(409, "Chi vende non ha ancora scritto il suo "
                                          "indirizzo: aspetta che lo scriva")
-            metodo = (coin.get("metodi") or [""])[0]
+            # (7 dic 2026, p2p-reti-monete) la rete scelta alla presa: l'id di
+            # Solana non ha la forma di quello delle reti 0x
+            metodo = coin.get("rete") or (coin.get("metodi") or [""])[0]
             perche, txid = p2p_onchain_giudica_txid_coin(d.get("txid"), metodo)
             if perche:
                 raise HTTPException(400, perche)
@@ -138352,7 +138441,7 @@ async def p2p_onchain_euro_inviati(oid: int, req: Request, x_tg_init_data: str =
     finally:
         con.close()
     if coin and not usdt:
-        rete_c = (coin.get("metodi") or [""])[0]
+        rete_c = coin.get("rete") or (coin.get("metodi") or [""])[0]
         rete_c = rete_c[rete_c.find("(") + 1:rete_c.rfind(")")] if "(" in rete_c else rete_c
         testo = (f"🪙 <b>Chi compra dice di averti inviato {html.escape(p2p_onchain_cifra(o))} "
                  f"su {html.escape(rete_c)}.</b> Vendi {_p2p_onchain_quanto(o)}.\n\n"
@@ -138609,9 +138698,18 @@ async def p2p_onchain_recapito(oid: int, req: Request, x_tg_init_data: str = Hea
             # (17 nov 2026) in un Barattozon il recapito e' il PayCode
             raise HTTPException(409, "Con Barattozon non c'è un recapito: chi "
                                      "compra paga il PayCode al tabacchino")
+        # PIU' RETI (7 dic 2026, p2p-reti-monete): nel libro la rete non c'e'
+        # ancora (la sceglie chi prende), e l'indirizzo si scrive dopo la
+        # presa, su quella. Svuotarlo si puo' sempre
+        rete_s = p2p_onchain_rete_scelta(o)
+        if testo and o["stato"] == "pending" and len(p2p_onchain_reti(o)) > 1:
+            raise HTTPException(409, "Con più reti l'indirizzo lo scrivi dopo la "
+                                     "presa, sulla rete che sceglie chi prende")
         if p2p_onchain_usdt(o):
-            # in USDT e' un indirizzo, sulla rete giusta (2 nov 2026)
-            perche = p2p_onchain_giudica_recapito_usdt(testo, _p2p_onchain_metodi(o))
+            # in USDT e' un indirizzo, sulla rete giusta (2 nov 2026); con piu'
+            # reti quella scelta alla presa (negli scambi di ieri, tutte)
+            perche = p2p_onchain_giudica_recapito_usdt(
+                testo, [rete_s] if rete_s else _p2p_onchain_metodi(o))
             if perche:
                 raise HTTPException(400, perche)
         # (14 nov 2026, audit) DOPO IL DEPOSITO il recapito vecchio non si

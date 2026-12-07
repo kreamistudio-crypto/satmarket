@@ -173002,8 +173002,10 @@ def prove_p2p_onchain_usdt():
            "indirizzo USDT: aspetta che lo scriva" in inv,
            "txid_usdt=?" in inv,
            "except Exception:\n        d = {}" in inv))
+    # (7 dic 2026, p2p-reti-monete) con piu' reti, sulla rete scelta alla presa
     prova("il recapito in USDT passa dal giudice della rete, anche dopo",
-          True, "perche = p2p_onchain_giudica_recapito_usdt(testo, _p2p_onchain_metodi(o))"
+          True, "perche = p2p_onchain_giudica_recapito_usdt(\n"
+          "                testo, [rete_s] if rete_s else _p2p_onchain_metodi(o))"
           in pezzo("p2p_onchain_recapito"))
     blocco = src[src.index("async def p2p_onchain_pubblica_rotta("):src.index("def _p2p_onchain_passata_paracadute(")]
     nudi = [r.strip() for r in codice(blocco).split("\n") if "await notifica(" in r]
@@ -175430,9 +175432,11 @@ def prove_p2p_onchain_valute():
     eur = {"metodi": '["SEPA"]', "euro_cent": 5000, "prezzo_sats": 50000}
     usdt = {"metodi": '["USDT (Tron)"]', "euro_cent": 5000, "prezzo_sats": 46000}
     C = amb["p2p_onchain_coin"]
+    # (7 dic 2026, p2p-reti-monete) ...e la rete dove si manda: l'unica
     prova("la moneta dai metodi con la cifra; un metodo dell'euro, due monete o un metodo "
           "senza cifra restano fuori",
-          [{"moneta": "ETH", "cifra": "0,0153", "quanto": 0.0153, "metodi": ["ETH (Ethereum)"]},
+          [{"moneta": "ETH", "cifra": "0,0153", "quanto": 0.0153, "metodi": ["ETH (Ethereum)"],
+            "rete": "ETH (Ethereum)"},
            "USDe", {}, {}, {}],
           [C(eth), C(usde)["moneta"], C({"metodi": '["ETH (Ethereum) 0.0153", "SEPA"]'}),
            C({"metodi": '["ETH (Ethereum)"]'}), C(eur)])
@@ -175466,9 +175470,11 @@ def prove_p2p_onchain_valute():
     exec(pezzo("p2p_onchain_giudica_nuovo"), amb)
     G = lambda metodi, valuta="EUR", cent=4590: amb["p2p_onchain_giudica_nuovo"](
         "sell", 45900, cent, metodi, "", 999, 0, "fisso", 0, 0, valuta)
-    prova("IL GIUDICE: una moneta su una rete va; due reti on-chain no; una moneta mescolata "
-          "all'euro no; una moneta che dice anche franchi no; i franchi coi loro metodi vanno",
-          ["", "Negli scambi on-chain in USDe scegli una rete sola",
+    # (7 dic 2026, p2p-reti-monete) due reti on-chain vanno: la sceglie chi prende
+    prova("IL GIUDICE: una moneta su una rete va; due reti on-chain anche (dal 7 dic 2026); una "
+          "moneta mescolata all'euro no; una moneta che dice anche franchi no; i franchi coi loro "
+          "metodi vanno",
+          ["", "",
            "ETH, Monero e USDe si scelgono come valuta nel foglio, non mescolati agli altri metodi",
            "Un ordine in moneta non è anche in franchi o in USDT", ""],
           [G(["ETH (Ethereum) 0.0153"]), G(["USDe (Ethereum) 50", "USDe (Base) 50"]),
@@ -175601,6 +175607,266 @@ console.log(JSON.stringify(out));
            "return metodiPubblicabiliP2P(lato, true).filter(m => m !== P2P_TABACCHINO\n"
            "    || (typeof bzOnchainP2P === 'function' && bzOnchainP2P()));" in mini,
            "if (ricevo && rCoin) {" in pezzo_js(mini, "function schedaOnchainP2P(o){", "\n}\n")])
+
+
+def prove_p2p_reti_onchain():
+    """PIU' RETI NELLO STESSO ORDINE ON-CHAIN (7 dic 2026, cantiere
+    p2p-reti-monete; l'utente Lollo: «permettere più chain in
+    contemporanea nella stessa offerta e far selezionare all'acquirente al
+    momento dell'acquisto quella che preferisce»). Chi pubblica spunta piu'
+    reti della stessa moneta (USDe, USDT), chi prende sceglie la sua con le
+    pillole («Su che rete? Scegli la rete.», testo di Andrea), la rete resta
+    in `metodo_scelto` e da li' indirizzo, id della transazione e avvisi
+    parlano di quella sola; l'indirizzo di chi riceve si scrive dopo la
+    presa. I pezzi puri del server e del telefono, i fili, le controprove."""
+    print("\n[più reti nello stesso ordine on-chain]")
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    # --- 1) il server: i pezzi puri ---
+    amb = {"json": json, "re": __import__("re"), "html": __import__("html"),
+           "hashlib": __import__("hashlib")}
+    for testa in ("P2P_COIN_METODI = {", "P2P_ONCHAIN_RETI_USDT = {"):
+        i = src.index(testa)
+        exec(src[i:src.index("\n}\n", i) + 3], amb)
+    amb["_fmt_eur"] = lambda e: f"{e:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    amb["_fmt_sats"] = lambda n: f"{int(n):,}".replace(",", ".")
+    amb["_BASE58_ALFABETO"] = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+    amb.update(P2P_ONCHAIN_SEGNO="🟠", P2P_ONCHAIN_ORE_DEPOSITO=6,
+               p2p_onchain_tab_scade=lambda o: 0)
+    for f in ("_p2p_onchain_campo", "_p2p_onchain_metodi", "p2p_onchain_metodi_usdt",
+              "p2p_onchain_usdt", "_coin_pm_libro", "_coin_ordine_libro", "p2p_onchain_coin",
+              "p2p_onchain_reti_metodi", "p2p_onchain_reti", "p2p_onchain_rete_scelta",
+              "_tron_valido", "p2p_onchain_rete_indirizzo", "p2p_onchain_rete_scambio",
+              "p2p_onchain_giudica_recapito_usdt", "_p2p_onchain_quanto", "_testo_metodo_p2p",
+              "_p2p_onchain_testi_presa"):
+        exec(pezzo(f), amb)
+    due = {"metodi": json.dumps(["USDe (Ethereum) 50", "USDe (Arbitrum) 50"]),
+           "euro_cent": 4300, "prezzo_sats": 43000}
+    arb = dict(due, metodo_scelto="USDe (Arbitrum)")
+    storta = dict(due, metodo_scelto="USDe (Base)")           # non e' fra le reti
+    una = {"metodi": json.dumps(["USDe (Base) 50"]), "euro_cent": 4300, "prezzo_sats": 43000}
+    usdt2 = {"metodi": json.dumps(["USDT (Tron)", "USDT (Ethereum)"]), "euro_cent": 5000,
+             "prezzo_sats": 46000}
+    eur = {"metodi": json.dumps(["SEPA", "Revolut"]), "euro_cent": 5000, "prezzo_sats": 50000}
+    R, S, C = amb["p2p_onchain_reti"], amb["p2p_onchain_rete_scelta"], amb["p2p_onchain_coin"]
+    prova("LE RETI: in moneta i nomi nudi, in USDT le reti, una rete sola resta una; l'euro e una "
+          "moneta mescolata all'euro non ne hanno",
+          [["USDe (Ethereum)", "USDe (Arbitrum)"], ["USDT (Tron)", "USDT (Ethereum)"], ["USDe (Base)"],
+           [], []],
+          [R(due), R(usdt2), R(una), R(eur),
+           R({"metodi": json.dumps(["USDe (Base) 50", "SEPA"])})])
+    prova("LA RETE SCELTA: con piu' reti nessuna finche' chi prende non sceglie, poi la sua; una "
+          "scelta che non e' fra le reti non vale; con una rete sola e' quella",
+          ["", "USDe (Arbitrum)", "", "USDe (Base)", ""],
+          [S(due), S(arb), S(storta), S(una), S(eur)])
+    prova("...e la moneta la porta con se' (`rete`), per «Ho inviato» e gli avvisi",
+          ["", "USDe (Arbitrum)", "", "USDe (Base)"],
+          [C(due)["rete"], C(arb)["rete"], C(storta)["rete"], C(una)["rete"]])
+    tron = "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
+    eth = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed"
+    U = amb["p2p_onchain_rete_scambio"]
+    prova("GLI USDT A DUE RETI: la rete scelta alla presa vince sulla forma dell'indirizzo; negli "
+          "scambi presi prima (senza scelta) decide ancora l'indirizzo, e senza nessuno dei due non si sa",
+          ["ethereum", "tron", "ethereum", None],
+          [U(dict(usdt2, metodo_scelto="USDT (Ethereum)", recapito=tron)).get("rete"),
+           U(dict(usdt2, recapito=tron)).get("rete"), U(dict(usdt2, recapito=eth)).get("rete"),
+           U(usdt2).get("rete")])
+    Q = amb["_p2p_onchain_quanto"]
+    prova("«QUANTO» NEGLI AVVISI: dopo la presa la sola rete scelta; prima tutte quelle del libro",
+          ["43.000 sats per 50,00 USDe via USDe (Arbitrum)",
+           "43.000 sats per 50,00 USDe via USDe (Ethereum), USDe (Arbitrum)",
+           "46.000 sats per 50,00 € via USDT (Tron)"],
+          [Q(arb), Q(due), Q(dict(usdt2, metodo_scelto="USDT (Tron)"))])
+    T = amb["_p2p_onchain_testi_presa"]
+    vende = dict(arb, maker_id=1, depositante_id=1, ricevente_id=2, importo_sats=44000, quota_sats=0)
+    compra = dict(arb, maker_id=2, depositante_id=1, ricevente_id=2, importo_sats=44000, quota_sats=0)
+    tv, tc = T(vende), T(compra)
+    tu = T(dict(una, maker_id=1, depositante_id=1, ricevente_id=2, importo_sats=44000, quota_sats=0))
+    prova("L'AVVISO DELLA PRESA a chi ha pubblicato dice la rete scelta, con le parole gia' approvate "
+          "del Lightning: chi riceve gli USDe scrive l'indirizzo su quella, chi li manda manda su quella; "
+          "a chi ha preso no; con una rete sola nessuna riga in piu'",
+          [True, True, False, True, False],
+          ["🔗 <b>Chi ti compra i sats ha scelto USDe su Arbitrum.</b>\nIndica dove ricevere gli USDe "
+           "solo su questa rete: un indirizzo di un'altra rete non gli serve." in tv[1],
+           "Vendi 43.000 sats per 50,00 USDe via USDe (Arbitrum)." in tv[1],
+           "ha scelto" in tv[2],
+           "🔗 <b>Chi ti vende i sats ha scelto USDe su Arbitrum.</b>\nManda gli USDe solo su questa rete."
+           in tc[2],
+           "ha scelto" in tu[1] or "ha scelto" in tu[2]])
+    amb.update(P2P_ONCHAIN_PREMIO_MAX=20, P2P_ONCHAIN_MIN_SATS=10000, P2P_ONCHAIN_METODI_MAX=5,
+               P2P_ONCHAIN_METODO_MAX=40, P2P_ONCHAIN_RECAPITO_MAX=300)
+    amb["p2p_onchain_sats_mercato"] = lambda cent, premio, cambio: 0
+    exec(pezzo("p2p_onchain_giudica_nuovo"), amb)
+    G = amb["p2p_onchain_giudica_nuovo"]
+    prova("IL GIUDICE DELL'ORDINE NUOVO lascia passare due reti, in moneta e in USDT",
+          ["", ""],
+          [G("sell", 43000, 4300, ["USDe (Ethereum) 50", "USDe (Arbitrum) 50"], "", 999, 0),
+           G("sell", 46000, 5000, ["USDT (Tron)", "USDT (Ethereum)"], "", 999, 0, valuta="USDT")])
+    # le controprove sui pezzi puri: si rompe apposta, la prova diventa rossa
+    rotto = dict(amb)
+    exec(pezzo("p2p_onchain_rete_scambio").replace(
+        "    if scelto in metodi:\n        return dict(P2P_ONCHAIN_RETI_USDT[scelto], metodo=scelto)\n", ""),
+        rotto)
+    prova("controprova: senza la scelta nel giudice degli USDT, l'indirizzo Tron di ieri porterebbe "
+          "su Tron chi ha scelto Ethereum", "tron",
+          rotto["p2p_onchain_rete_scambio"](dict(usdt2, metodo_scelto="USDT (Ethereum)",
+                                                  recapito=tron)).get("rete"))
+    rotto = dict(amb)
+    exec(pezzo("p2p_onchain_coin").replace(
+        '"rete": c[2][0] if len(c[2]) == 1 else scelto if scelto in c[2] else ""', '"rete": c[2][0]'),
+        rotto)
+    prova("controprova: con la prima rete al posto della scelta, «Ho inviato» giudicherebbe l'id su "
+          "Ethereum anche a chi ha scelto Arbitrum", "USDe (Ethereum)", rotto["p2p_onchain_coin"](arb)["rete"])
+    rotto = dict(amb)
+    exec(pezzo("_p2p_onchain_quanto").replace("([scelta] if scelta else nudi)", "nudi"), rotto)
+    prova("controprova: senza la scelta, l'avviso direbbe ancora tutte le reti",
+          True, rotto["_p2p_onchain_quanto"](arb).endswith("via USDe (Ethereum), USDe (Arbitrum)"))
+    # --- 2) il server: i fili delle rotte ---
+    pub, pre = pezzo("p2p_onchain_pubblica_rotta"), pezzo("p2p_onchain_prendi")
+    inv, rec = pezzo("p2p_onchain_euro_inviati"), pezzo("p2p_onchain_recapito")
+    prova("I FILI: pubblicando con piu' reti il recapito non resta; prendendo senza rete il 400 PRIMA "
+          "che nasca l'indirizzo 2-di-3, e la rete in `metodo_scelto`; il recapito del libro di un'altra "
+          "rete si toglie; «Ho inviato» e il suo avviso sulla rete scelta; nel libro con piu' reti "
+          "l'indirizzo non si scrive; il giudice non dice piu' «una rete sola»",
+          [True] * 7,
+          ['if len(p2p_onchain_reti_metodi(metodi)) > 1:\n        recapito = ""' in pub,
+           'if len(reti) > 1 and rete_presa not in reti:\n'
+           '            raise HTTPException(400, "Su che rete? Scegli la rete")' in pre
+           and pre.index("Su che rete? Scegli la rete") < pre.index("onchain_nuovo_indirizzo(con"),
+           'quota_dove, q_ric, scelto if piu_metodi else "",' in pre,
+           "coin_o or p2p_onchain_giudica_recapito_usdt(libro, [rete_presa])):\n            rec = \"\"" in pre,
+           'metodo = coin.get("rete") or (coin.get("metodi") or [""])[0]' in inv
+           and 'rete_c = coin.get("rete") or (coin.get("metodi") or [""])[0]' in inv,
+           'if testo and o["stato"] == "pending" and len(p2p_onchain_reti(o)) > 1:' in rec,
+           "scegli una rete sola" not in pezzo("p2p_onchain_giudica_nuovo")])
+    # --- 3) il telefono ---
+    i = mini.index("const P2P_VALUTE = [")
+    valute = mini[i:mini.index("];", i) + 2]
+    blocco = mini[mini.index("/* ═══ I FRANCHI SVIZZERI (14 nov 2026"):
+                  mini.index("/* ---- IL PERCORSO BARATTOZON (23 set 2026")]
+    oc = mini[mini.index("/* ═══ GLI USDT NEGLI SCAMBI ON-CHAIN (2 nov 2026"):
+              mini.index("/* «Dove vuoi gli euro»: la sezione in piu' di chi vende on-chain")]
+    fns = "".join(_fn_js(mini, f) for f in (
+        "function sceltaMetodoOcP2P(o){", "function sceltaReteOcP2P(o){",
+        "function metodiPilloleOcP2P(metodi, posta){", "function metodoPresaOcP2P(o){",
+        "function cauzioneOcSatsP2P(sats, c){", "function cauzioneOcServeP2P(o){",
+        "function rigaCauzioneOcP2P(o, c){", "function metodiPresaOcHtmlP2P(o, vendeLui){",
+        "function corpoPresaOcP2P(o, vendeLui){", "function sezioneRecapitoOnchainP2P(){"))
+    fns += _riga_js(mini, "const P2P_METODO_FISSO = ")
+
+    def banco(m_oc, m_fns):
+        return ("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.0011, chfPerSat = 0.00096;\n"
+                "var myP2PUsdt = true, myP2PCoin = true, myP2PChf = true, p2pFiltro = null;\n"
+                "const P2P_VALUTA = 'EUR';\n"
+                "const P2P_METODI = ['SEPA', 'Revolut', 'Contanti'];\n"
+                "const esc = s => String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;')"
+                ".replace(/>/g,'&gt;').replace(/\"/g,'&quot;').replace(/'/g,'&#39;');\n"
+                "const fmt = n => String(n);\n"
+                "const fmtEur = e => Number(e).toLocaleString('it-IT', {minimumFractionDigits: 2, maximumFractionDigits: 2});\n"
+                "const reteCoinScambioP2P = () => null;\n"
+                "const rigaDato = (et, v, op) => '[' + et + ':' + v + ']';\n"
+                "const vesteMetodoP2P = () => null;\n"
+                "const marchioMetodoP2P = m => '{' + m + '}';\n"
+                "const sezioneNuovoP2P = o => '<sez ' + o.titolo + '>' + o.corpo + (o.sotto || '');\n"
+                "const P2P_STELLE_EU = '<eu>', P2P_TETHER_SEGNO = '<t>';\n"
+                "const p2pOcPresaRete = {};\n"
+                "let p2pOnchainLibro = {eventi: [], oreDeposito: 6, cauzione: null};\n"
+                "let p2pOcPresaMetodo = {id: 0, metodo: ''};\n"
+                "let p2pNuovoMetodi = [], p2pOcRecapito = '', FOGLIO = 'USDE';\n"
+                "const valutaFoglioP2P = () => FOGLIO;\n"
+                + valute + "\n" + blocco + "\n" + m_oc + "\n" + m_fns + r"""
+impostaCambioCoinP2P({eth: 3000, xmr: 300, usde: 0.86});
+const out = {};
+const riga = x => vestiOcP2P(Object.assign({id: 7, lato: 'sell', fiat: 'EUR', euro: 43, sats: 43000}, x));
+const due = riga({metodi: ['USDe (Ethereum) 50', 'USDe (Arbitrum) 50']});
+const una = riga({id: 8, metodi: ['USDe (Base) 50']});
+const usdt2 = riga({id: 9, fiat: 'USDT', euro: 50, metodi: ['USDT (Tron)', 'USDT (Ethereum)']});
+const eur = riga({id: 10, metodi: ['SEPA', 'Contanti']});
+const arb = Object.assign({}, due, {metodo_scelto: 'USDe (Arbitrum)'});
+out.reti = [retiOcP2P(due), retiOcP2P(usdt2), retiOcP2P(una), retiOcP2P(eur)];
+out.scambio = [retiScambioOcP2P(due), retiScambioOcP2P(arb),
+  retiScambioOcP2P(Object.assign({}, due, {metodo_scelto: 'USDe (Base)'})),
+  retiScambioOcP2P(Object.assign({}, usdt2, {metodo_scelto: 'USDT (Tron)'}))];
+out.moneta = [reteOcCoinP2P(due), (reteOcCoinP2P(arb) || {}).nome, (reteOcCoinP2P(una) || {}).nome];
+out.scelta = [sceltaMetodoOcP2P(due), sceltaReteOcP2P(due), sceltaMetodoOcP2P(usdt2), sceltaMetodoOcP2P(una),
+  sceltaReteOcP2P(eur), sceltaMetodoOcP2P(eur)];
+const h0 = metodiPresaOcHtmlP2P(due, true);
+p2pOcPresaMetodo = {id: 7, metodo: 'USDe (Arbitrum)'};
+const h1 = metodiPresaOcHtmlP2P(due, true);
+out.pillole = [h0.includes('<b>Su che rete?</b> Scegli la rete.'), h0.includes('Come paghi?'),
+  h0.split('tema-pill').length - 1, h0.includes('active'), h1.includes('tema-pill active" data-m="USDe (Arbitrum)"'),
+  h0.includes(esc(P2P_METODO_FISSO)), metodoPresaOcP2P(due),
+  metodiPresaOcHtmlP2P(eur, true).includes('Come paghi?')];
+p2pOcPresaMetodo = {id: 9, metodo: ''};
+const c0 = corpoPresaOcP2P(usdt2, false);
+p2pOcPresaMetodo = {id: 9, metodo: 'USDT (Tron)'};
+out.corpo = [c0.includes('Gli USDT viaggiano solo su Tron o Ethereum: dopo la presa'),
+  corpoPresaOcP2P(usdt2, false).includes('Gli USDT viaggiano solo su Tron: dopo la presa')];
+p2pNuovoMetodi = ['USDe (Ethereum)', 'USDe (Arbitrum)'];
+const s2 = sezioneRecapitoOnchainP2P();
+p2pNuovoMetodi = ['USDe (Base)'];
+const s1 = sezioneRecapitoOnchainP2P();
+FOGLIO = 'USDT'; p2pNuovoMetodi = ['USDT (Tron)', 'USDT (Ethereum)'];
+const u2 = sezioneRecapitoOnchainP2P();
+out.sezione = [s2.includes(esc(P2P_OC_PIU_RETI)), s2.includes('<input'), s1.includes('<input'),
+  s1.includes('(Base)'), u2.includes(esc(P2P_OC_PIU_RETI)), u2.includes('<input')];
+console.log(JSON.stringify(out));
+""")
+    o = _node_banco(banco(oc, fns))
+    if o is None:
+        salta("il banco del telefono delle reti on-chain", "node assente")
+        return
+    if "reti" not in o:
+        prova("il banco del telefono delle reti on-chain gira", True, False)
+        return
+    prova("LE RETI DEL TELEFONO: in moneta e in USDT i metodi che sono reti, in euro nessuna",
+          [["USDe (Ethereum)", "USDe (Arbitrum)"], ["USDT (Tron)", "USDT (Ethereum)"], ["USDe (Base)"], []],
+          o["reti"])
+    prova("...dove si manda: tutte finche' nessuno sceglie, poi la scelta; una scelta storta non vale",
+          [["USDe (Ethereum)", "USDe (Arbitrum)"], ["USDe (Arbitrum)"], ["USDe (Ethereum)", "USDe (Arbitrum)"],
+           ["USDT (Tron)"]], o["scambio"])
+    prova("LA RETE DELLA MONETA: con piu' reti nessuna prima della scelta (mai la prima a caso), poi "
+          "quella scelta; con una sola e' lei", [None, "Arbitrum", "Base"], o["moneta"])
+    prova("LE PILLOLE ALLA PRESA: con piu' reti si sceglie (USDe e USDT), con una rete no; l'euro col "
+          "contanti come ieri", [True, True, True, False, False, True], o["scelta"])
+    prova("...con la domanda «Su che rete? Scegli la rete.» al posto di «Come paghi?», due pillole, "
+          "nessuna accesa finche' non si tocca, poi quella; senza la frase del metodo fissato (parla "
+          "dei contanti); l'euro col contanti resta «Come paghi?»",
+          [True, False, 2, False, True, False, "USDe (Arbitrum)", True], o["pillole"])
+    prova("«COME FUNZIONA» IN USDT: prima della scelta le due reti, dopo quella sola",
+          [True, True], o["corpo"])
+    prova("PUBBLICA CON PIU' RETI: al posto del campo dell'indirizzo la frase (in moneta e in USDT); "
+          "con una rete il campo di sempre, col nome della rete",
+          [True, False, True, True, True, False], o["sezione"])
+    # le controprove del telefono
+    r = _node_banco(banco(oc, fns.replace(
+        "    || (typeof sceltaReteOcP2P === 'function' && sceltaReteOcP2P(o)));", "    );"))) or {}
+    prova("controprova: senza la rete nel giudice delle pillole, chi prende un ordine a due reti non "
+          "sceglierebbe niente", False, (r.get("scelta") or [True])[0])
+    r = _node_banco(banco(oc.replace(
+        "return reti.length > 1 && reti.indexOf(s) >= 0 ? [s] : reti;", "return reti;"), fns)) or {}
+    prova("controprova: senza la scelta, la moneta dopo la presa non avrebbe una rete (riquadro, QR e "
+          "indirizzo spariti)", None, (r.get("moneta") or [0, 0])[1])
+    # i fili del telefono
+    pub = pezzo_js(mini, "async function pubblicaOnchainDalFoglioP2P(confermato){", "\n}\n")
+    pre = pezzo_js(mini, "async function prendiOnchainP2P(id, extra){", "\n}\n")
+    sch = pezzo_js(mini, "function schedaOnchainP2P(o){", "\n}\n")
+    rcp = pezzo_js(mini, "async function recapitoOnchainP2P(btn, id){", "\n}\n")
+    vale = pezzo_js(mini, "function valeCoinOrdineP2P(v, vc){", "\n}\n")
+    prova("I FILI DEL TELEFONO: pubblicando con piu' reti niente giudice e recapito vuoto; prendendo "
+          "senza rete il toast con la domanda; nella pagina dello scambio la frase nel libro e "
+          "l'etichetta USDT della rete scelta; il recapito giudicato sulla rete scelta; il giudice "
+          "del foglio non ferma piu' due reti on-chain",
+          [True] * 6,
+          ["const piuRetiP = (campi.metodi || []).length > 1 && (inUsdtP || !!vcP);" in pub
+           and "recapito: vendo && !piuRetiP && " in pub,
+           "? 'Su che rete? Scegli la rete.' : 'Scegli prima come paghi: tocca un metodo', 4000);" in pre,
+           ": recapito && o.stato === 'pending' && typeof sceltaReteOcP2P === 'function' && sceltaReteOcP2P(o)\n"
+           "    ? '<div class=\"p2p-box p2p-oc-piu-reti\">' + esc(P2P_OC_PIU_RETI) + '</div>'" in sch,
+           "esc((typeof retiScambioOcP2P === 'function' ? retiScambioOcP2P(o) : (o.metodi || []))" in sch,
+           "giudiceRecapitoOcUsdtP2P(v, typeof retiScambioOcP2P === 'function' ? retiScambioOcP2P(oo) : oo.metodi)"
+           in rcp and "giudiceRecapitoOcCoinP2P(v, [reteOcCoinP2P(oo).metodo])" in rcp,
+           "scegli una rete sola" not in vale])
 
 
 def prove_ritocchi_sera_p2p():
@@ -176420,7 +176686,7 @@ const gg = x => { const r = g(x); return r.ok ? 'ok' : r.manca + ' @' + r.campo;
 out.giudice = [gg({}), gg({euro: ''}), gg({euro: '0,1234567'}), gg({valuta: 'USDE', euro: '10,123',
   metodi: ['USDe (Base)'], cambioCoin: 0.86, maxEuro: tettoInValutaP2P(250, 'USDE')}),
   gg({euroMax: '1'}), gg({cambioCoin: 0}), gg({cambio: 0}), gg({euro: '0,1'}),
-  /* on-chain (16 nov 2026): una rete sola */
+  /* on-chain: una rete sola fino al 7 dic 2026, poi anche piu' reti (p2p-reti-monete) */
   gg({oc: true, valuta: 'USDE', euro: '50', metodi: ['USDe (Ethereum)', 'USDe (Base)'], cambioCoin: 0.86,
     maxEuro: tettoInValutaP2P(250, 'USDE')}),
   gg({metodi: []}), gg({metodi: ['SEPA']}), gg({valuta: 'USDE', euro: '50', metodi: [], cambioCoin: 0.86,
@@ -176518,8 +176784,8 @@ console.log(JSON.stringify(out));
           [sc[0], sc[1], "55 € per 0,0153 ETH" in sc[2] and "(+20%)" in sc[2], "(−13%)" in sc[3],
            sc[4], sc[5], sc[6]])
     prova("IL GIUDICE: buono; poi ogni frase col suo campo — vuoto, sei decimali (due in USDe), niente "
-          "massimo, cambio della moneta o dei sats che manca, il tetto in ETH, on-chain una rete sola, "
-          "le reti, i sats; e on-chain con una rete va",
+          "massimo, cambio della moneta o dei sats che manca, il tetto in ETH, on-chain anche due reti "
+          "(dal 7 dic 2026), le reti, i sats; e on-chain con una rete va",
           ["ok",
            "Scrivi l'importo in ETH @p2pNuovoEuro",
            "In ETH al massimo sei decimali @p2pNuovoEuro",
@@ -176528,7 +176794,7 @@ console.log(JSON.stringify(out));
            "Aspetta un attimo: sto leggendo il cambio di ETH @p2pNuovoEuro",
            "Aspetta un attimo: sto leggendo il cambio di ETH @p2pNuovoEuro",
            "Troppi: il massimo è 0,083333 ETH @p2pNuovoEuro",
-           "Negli scambi on-chain in USDe scegli una rete sola @p2pNuovoMetodiBtn",
+           "ok",
            "Scegli «ETH (Ethereum)» @p2pNuovoMetodiBtn",
            "In ETH si paga solo con ETH (Ethereum) @p2pNuovoMetodiBtn",
            "Scegli almeno una rete @p2pNuovoMetodiBtn",
@@ -225579,7 +225845,7 @@ def prove_onchain_contanti_scambio():
            "if (cambiato && p2pOnchainAperto === o.id" in _fn_js(mini, "function battitoContantiOcP2P(){")))
     pubb = pezzo_js(mini, "async function pubblicaOnchainDalFoglioP2P(confermato){", "\n}\n")
     prova("il foglio «Pubblica» col solo «Contanti» non manda un recapito scritto prima di cambiare metodo",
-          True, "recapito: vendo && !(typeof soloContantiP2P === 'function' && soloContantiP2P(campi.metodi))" in pubb)
+          True, "recapito: vendo && !piuRetiP && !(typeof soloContantiP2P === 'function' && soloContantiP2P(campi.metodi))" in pubb)
     passi = _fn_js(mini, "function passiOnchainP2P(o){")
     prova("il terzo passo in contanti e' «Contanti consegnati»", True,
           "passi[2] = {t: 'Contanti consegnati', d: vendo ? 'Di persona, da chi compra' : 'Di persona, a chi vende'};" in passi)
@@ -240912,7 +241178,7 @@ CATEGORIE = {
     selettore_di_casa ordine_in_pausa relay_per_mostro
     notifica_porta_allo_scambio barre_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
-    presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
+    presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
     lista_corta_metodi
     ripubblica_p2p
@@ -242662,6 +242928,7 @@ def main():
     prove_tasti_rete_foglio,
     prove_ritocchi_sera_p2p,
     prove_p2p_onchain_valute,
+    prove_p2p_reti_onchain,
     prove_prezzo_btc_libro,
     prove_usdt_foglio_presa,
     prove_sconto_fisso_decimale,
