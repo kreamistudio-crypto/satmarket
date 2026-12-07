@@ -109121,7 +109121,12 @@ function passiScambioSempliciP2P(o, prog, fermo, ore, contanti, tab){
       const partito = !!(o.campiMiei || {}).euro || prog >= 3;
       passi = [
         {t: 'Hai scritto il PayCode', d: ''},
+        /* (7 dic 2026, revisione) il PayCode e' sulla riga gia' dalla
+           pubblicazione: col mio ordine ancora nel libro nessuno l'ha
+           preso, e il passo di adesso resta «Aspetti chi ti compra» */
         s0f ? {t: 'Hai bloccato i sats', d: '', ora: ore[1]}
+          : st === 'attesa_mia_cauzione' ? {t: 'Blocchi la cauzione', d: 'Poi blocchi i sats'}
+          : (o.mio && prog === 0) ? {t: 'Aspetti chi ti compra i sats', d: 'Il tuo ordine è nel libro'}
           : {t: 'Blocchi i sats', d: 'Restano in garanzia fino alla fine'},
         prog >= 3 ? {t: Altro + ' ha pagato il PayCode', d: '', ora: ore[2]}
           : {t: Altro + ' paga il tuo PayCode al tabacchino', d: partito ? '' : 'Gli arriva appena dice dove ricevere i sats'},

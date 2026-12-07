@@ -242070,7 +242070,9 @@ console.log(JSON.stringify({
   bzPassi: (p2pControparti = {}, [tit(bz(false)), tit(bz(true)), tit(bz(false, {stato: 'attivo'})),
             tit(bz(false, {stato: 'attivo', campiMiei: {euro: {testo: 'x'}}})),
             tit(bz(false, {stato: 'euro_inviati'})), tit(bz(false, {stato: 'concluso'}))]),
-  bzRiquadro: [statoTestoP2P(bz(false)), statoTestoP2P(bz(true)).d]
+  bzRiquadro: [statoTestoP2P(bz(false)), statoTestoP2P(bz(true)).d],
+  bzLibro: (p2pControparti = {}, [tit(bz(true, {stato: 'pubblicato'})), tit(bz(true, {stato: 'pubblico'})),
+            tit(bz(true, {stato: 'attesa_mia_cauzione'}))])
 }));
 """
     r = _node_banco(banco)
@@ -242113,6 +242115,15 @@ console.log(JSON.stringify({
           [{"t": "Sats in garanzia ✓", "d": "Appena chi compra indica dove ricevere i sats, il tuo "
             "PayCode gli parte da solo quando apri Barattolo. Non devi fare niente."},
            "Appena lo fa ti chiederemo di bloccare i sats."], r.get("bzRiquadro"))
+    LIBRO = [[P1, "Aspetti chi ti compra i sats / Il tuo ordine è nel libro",
+              PAGA + " / Gli arriva appena dice dove ricevere i sats", P4], 1]
+    prova("...e col MIO ordine di vendita ancora nel libro (il PayCode e' sulla riga gia' "
+          "dalla pubblicazione) il passo di adesso e' «Aspetti chi ti compra», non «Blocchi "
+          "i sats»; con la cauzione da bloccare, «Blocchi la cauzione» (revisione 7 dic)",
+          [LIBRO, LIBRO,
+           [[P1, "Blocchi la cauzione / Poi blocchi i sats",
+             PAGA + " / Gli arriva appena dice dove ricevere i sats", P4], 1]],
+          r.get("bzLibro"))
     prova("la riga «chi fa cosa» nel riquadro del passo sta su una riga sua", True,
           ".pe-card p .p2p-aspetta-riga{display:block;" in mini)
 
