@@ -40203,8 +40203,11 @@ il foglio `estrazioneSheet`).
   degli acquisti (obbligatoria in `salvadanaio_inviato` /
   `salvadanaio_oc_inviato` per un acquisto USDT, `salvadanaio_txid_valido`),
   i testi con `salvadanaio_soldi` / `salvadanaio_parola`. La versione di
-  Alan (`SALVADANAIO_DALL_ORDINE`) resta in euro e franchi. Il perché:
-  CANTIERI, «$₿aratto in USDT».
+  Alan (`SALVADANAIO_DALL_ORDINE`) resta in euro e franchi. La soglia
+  della seconda fascia, scritta in euro, si porta in USDT con
+  `salvadanaio_soglia_in` (offerte, prepara, premio dello sconto); le
+  valute dello sconto dal libro passano da `sbaratto_valute()` (gli USDT
+  solo a leva accesa). Il perché: CANTIERI, «$₿aratto in USDT» e «due cure».
 - GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato):
   leva `AVVISI_PRIVATI_ATTIVO` (accesa). Un account entrato con Nostr
   (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza

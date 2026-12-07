@@ -48980,7 +48980,10 @@ function apriSbarattoSpiega(){
   el('sbarattoSpiegaPassi').innerHTML = [
     'Scegli un articolo e tocca <b>Acquista</b>.',
     'In cassa tocca ' + viaEuroLogo() + ': ti diciamo quanto e a chi pagare.',
-    'Paga e tocca <b>Ho inviato ' + (chf ? 'i franchi' : 'gli euro') + '</b>.'
+    /* (7 dic 2026, sbaratto-usdt) a chi puo' pagare anche in USDT il
+       nome del tasto vero per tutte e due le valute */
+    'Paga e tocca <b>Ho inviato ' + (chf ? 'i franchi' : 'gli euro') + '</b>'
+      + (viaEuroPagaIn().indexOf(' o USDT') > 0 ? ' o <b>Ho inviato gli USDT</b>' : '') + '.'
   ].map((t, i) => '<div class="sb-passo"><span class="sb-passo-n">' + (i + 1) + '</span><span>' + t + '</span></div>').join('')
     + '<div class="sb-passo-garanzia">🔒 Sei protetto dal deposito di garanzia di Barattolo.</div>';
   const vedi = !filtroSbaratto && sbarattoFiltrabile();
@@ -88840,7 +88843,11 @@ function usdtInviatiOcP2P(btn, id){
   const no = giudiceTxidUsdtP2P(txid, r);
   if (no) { toast(no, 7000); if (inp) inp.focus(); return; }
   chiediConferma({titolo: 'Hai inviato gli USDT?', etichetta: 'Sì, li ho inviati',
-    corpo: 'Dillo solo dopo aver davvero mandato ' + cifraOcP2P(o) + ' su ' + r.nome
+    /* chi paga con $₿aratto (`via_euro`) non legge mai «sats» (4 dic 2026):
+       la conferma del flusso euro (`viaEuroHoPagatoSo`), con gli USDT */
+    corpo: o.via_euro
+      ? 'Dillo solo dopo aver davvero mandato ' + cifraOcP2P(o) + '. Da qui non potrai più annullare.'
+      : 'Dillo solo dopo aver davvero mandato ' + cifraOcP2P(o) + ' su ' + r.nome
       + ' all\'indirizzo di chi vende. L\'id della transazione arriva a chi vende, che controlla e libera i sats. '
       + 'Da qui non potrai più rinunciare: se qualcosa va storto, resta la disputa.',
     poi: () => eseguiGestoOnchainP2P(id, 'euro-inviati', {txid}, btn)});
@@ -113461,7 +113468,11 @@ function usdtInviatiP2P(o){
   scriviOrdineP2P(o);
   chiediConferma({
     titolo: 'Hai inviato gli USDT?',
-    corpo: 'Dillo solo dopo aver davvero mandato ' + fmtSoldiP2P(o.euro, o) + ' USDT su ' + r.nome
+    /* chi paga con $₿aratto non legge mai «sats» (4 dic 2026): la
+       conferma del flusso euro (`viaEuroHoPagatoSd`), con gli USDT */
+    corpo: o.viaEuro
+      ? 'Dillo solo dopo aver davvero mandato ' + fmtSoldiP2P(o.euro, o) + ' USDT. Da qui non potrai più annullare.'
+      : 'Dillo solo dopo aver davvero mandato ' + fmtSoldiP2P(o.euro, o) + ' USDT su ' + r.nome
       + ' all\'indirizzo di chi vende. L\'id della transazione parte nella chat dello scambio. '
       + 'Chi vende lo controlla e libera i sats. Da qui non potrai più annullare: se qualcosa va storto, resta la disputa.',
     etichetta: 'Sì, li ho inviati',
@@ -113651,6 +113662,10 @@ function euroInviatiP2P(){
                          + ' Puoi tornare indietro e segnarlo adesso, o proseguire.\n\n' : '')
         + 'Dillo quando consegni ' + fmtSoldiP2P(o.euro, o) + ' € a chi vende, lì di persona. ' + REGOLA_CONTANTI_COMPRA
         + ' Da qui non potrai più annullare: se qualcosa va storto, resta la disputa.'
+      /* chi paga con $₿aratto non legge mai «sats» (4 dic 2026): la
+         conferma del flusso euro (`viaEuroHoPagatoSd`) */
+      : o.viaEuro
+      ? 'Dillo solo dopo aver davvero mandato ' + fmtSoldiP2P(o.euro, o) + ' ' + (typeof segnoValutaP2P === 'function' ? segnoValutaP2P(typeof valutaOrdineP2P === 'function' ? valutaOrdineP2P(o) : o.fiat) : '€') + '. Da qui non potrai più annullare.'
       : 'Dillo solo dopo aver davvero mandato ' + fmtSoldiP2P(o.euro, o) + ' ' + (typeof segnoValutaP2P === 'function' ? segnoValutaP2P(typeof valutaOrdineP2P === 'function' ? valutaOrdineP2P(o) : o.fiat) : '€') + ' con il metodo concordato. Chi vende lo vedrà e libererà i sats. Da qui non potrai più annullare: se qualcosa va storto, resta la disputa.',
     etichetta: tab ? 'Sì, ho pagato' : contanti ? 'Sì, li ho consegnati' : 'Sì, li ho inviati',
     /* il ripensamento ha il nome che la frase gli da' */

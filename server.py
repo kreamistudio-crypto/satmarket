@@ -20980,6 +20980,13 @@ def sconto_sbaratto_del_deposito(totale: int, sats: int, sb_max: int) -> int:
 # ordine allo 0%. Che lo scambio saldato sia PROPRIO questo lo controlla
 # il giroconto (`_sbaratto_scambio_giusto`).
 SBARATTO_VALUTE = ("EUR", "CHF", "USDT")   # USDT: 7 dic 2026, sbaratto-usdt
+
+
+def sbaratto_valute() -> tuple:
+    """Le valute dello sconto adesso: gli USDT solo a leva VIA_EURO_USDT
+    accesa (revisione della promozione, 7 dic 2026 sera)."""
+    return tuple(v for v in SBARATTO_VALUTE
+                 if v != "USDT" or globals().get("VIA_EURO_USDT", False))
 SBARATTO_ATTESA_FOTO_S = 8     # quanto si aspetta un ordine appena nato
 
 
@@ -20993,7 +21000,7 @@ def _premio_ordine_p2p(ordine_p2p):
         return None
     if (_tag_evento_p2p(ev, "k").lower() != "sell"
             or _tag_evento_p2p(ev, "s") not in ("pending",) + tuple(STATI_LIBRO_PRESO)
-            or _tag_evento_p2p(ev, "f").upper() not in SBARATTO_VALUTE):
+            or _tag_evento_p2p(ev, "f").upper() not in sbaratto_valute()):
         return None
     try:
         return float(_tag_evento_p2p(ev, "premium") or 0)
@@ -23098,8 +23105,9 @@ def salvadanaio_offerte(con, tg_id, fee) -> list:
             metodi = [m for m in c["pronti"] if salvadanaio_fiat(m) == fiat]
             premio, fascia = float(c["premio"] or 0), {}
             # la seconda fascia del cassetto: il telefono spezza l'offerta
-            # in due righe (`viaEuroOrdiniSd`)
-            soglia, sopra = salvadanaio_fasce_premio(c)
+            # in due righe (`viaEuroOrdiniSd`); in USDT la soglia in USDT
+            soglia, sopra = salvadanaio_fasce_premio(salvadanaio_soglia_in(
+                c, fiat, cambio_noto_ora("usd"), cambio_noto_ora()) if fiat == "USDT" else c)
             if vivi is None and soglia > 0:
                 fascia = {"premio_soglia": soglia, "premio_sopra": sopra}
             if vivi is not None:
@@ -23160,6 +23168,26 @@ def salvadanaio_cambio_di(fiat: str) -> str:
     return {"USDT": "usd", "CHF": "chf"}.get(str(fiat or "").upper(), "eur")
 
 
+def salvadanaio_soglia_in(c, fiat: str, cambio_valuta: float, cambio_eur: float):
+    """PURA: il conto con la soglia della seconda fascia portata nella
+    valuta dell'acquisto (7 dic 2026, revisione della promozione di
+    sbaratto-usdt). Chi vende la scrive in euro nel cassetto; un acquisto
+    in USDT si conta in USDT, e 150 € non sono 150 USDT (~8% di scarto).
+    Senza i due cambi la fascia si spegne (vale il premio di base, quello
+    piu' alto: mai a spese di chi vende). In euro (e, come prima, in
+    franchi) il conto resta com'e'."""
+    if str(fiat or "").upper() != "USDT" or not c:
+        return c
+    d = dict(c)
+    try:
+        cent = int(d.get("premio_soglia_cent") or 0)
+        cv, ce = float(cambio_valuta or 0), float(cambio_eur or 0)
+    except (TypeError, ValueError):
+        cent, cv, ce = 0, 0.0, 0.0
+    d["premio_soglia_cent"] = int(round(cent * cv / ce)) if cent > 0 and cv > 0 and ce > 0 else 0
+    return d
+
+
 def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
                         metodo: str, fee, cambi) -> dict:
     """La parte di `compra` che si fa PRIMA della fattura (niente scrive):
@@ -23204,7 +23232,8 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
         raise HTTPException(503, "Il cambio non è disponibile: riprova fra poco")
     # dal cassetto il premio puo' avere due fasce; nella versione di Alan
     # e' quello dell'ordine (un premio solo)
-    misura = c if not SALVADANAIO_DALL_ORDINE else {"premio": premio}
+    misura = ({"premio": premio} if SALVADANAIO_DALL_ORDINE
+              else salvadanaio_soglia_in(c, fiat, cambio, cambi("eur")) if fiat == "USDT" else c)
     if not salvadanaio_euro_giusti(misura, deposito, euro, fee, cambio):
         raise HTTPException(409, "Il prezzo è cambiato: riprova")
     commissione = salvadanaio_commissione(deposito, fee)
@@ -23326,6 +23355,9 @@ def salvadanaio_premio(con, conto_id, metodo: str = "", deposito: int = 0,
                                    salvadanaio_fiat(metodo), c["pronti"], metodo)
         return float(o["premio"]) if o else None
     if deposito > 0 and fee and cambio:
+        # in USDT la soglia in USDT (`cambio` e' quello della valuta)
+        if salvadanaio_fiat(metodo) == "USDT":
+            c = salvadanaio_soglia_in(c, "USDT", cambio, cambio_noto_ora())
         p = salvadanaio_premio_accettato(c, int(deposito), euro, fee, float(cambio))
         if p is None:
             p = salvadanaio_premio_di(c, int(deposito), fee, float(cambio))
@@ -60135,7 +60167,10 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                 metodo_sb = str(d.get("metodo_euro") or "")
                 premio_sb = salvadanaio_premio(
                     con, sd_conto, metodo_sb, sats_giroconto, _fee_p2p_ora(),
-                    cambio_noto_ora(salvadanaio_fiat(metodo_sb).lower()) or 0,
+                    # la chiave del cambio della valuta ('usd' per gli USDT:
+                    # «usdt» la cache non ce l'ha, e col cambio a 0 si
+                    # saltava il premio accettato, revisione 7 dic sera)
+                    cambio_noto_ora(salvadanaio_cambio_di(salvadanaio_fiat(metodo_sb))) or 0,
                     d.get("euro"))
             sb_max = (0 if premio_sb is None else sbaratto_sconto_massimo(
                 totale, totale - prot, pct_sb, premio_sb, _fee_p2p_ora()))
@@ -153861,7 +153896,8 @@ def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
                 # del conto, qualunque cifra fino al saldo
                 metodi = [m for m in c["pronti"] if salvadanaio_fiat(m) == fiat]
                 o = {"metodi": metodi, "premio": float(c["premio"] or 0)} if metodi else None
-                soglia, sopra = salvadanaio_fasce_premio(c)
+                soglia, sopra = salvadanaio_fasce_premio(salvadanaio_soglia_in(
+                    c, fiat, cambio_noto_ora("usd"), cambio_noto_ora()) if fiat == "USDT" else c)
                 if o and soglia > 0:
                     o.update(premio_soglia=soglia, premio_sopra=sopra)
             else:
@@ -153949,8 +153985,11 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
         buona = (giusti > 0 and giusti * (1 - SALVADANAIO_TOLLERANZA) <= euro
                  <= giusti * 1.10 + 1)
     else:
-        # dal cassetto il premio puo' avere due fasce (`salvadanaio_premio_di`)
-        buona = salvadanaio_euro_giusti(c, deposito, euro, fee, cambio)
+        # dal cassetto il premio puo' avere due fasce (`salvadanaio_premio_di`),
+        # in USDT con la soglia in USDT
+        buona = salvadanaio_euro_giusti(
+            salvadanaio_soglia_in(c, fiat, cambio, cambi("eur")) if fiat == "USDT" else c,
+            deposito, euro, fee, cambio)
     if not buona:
         raise HTTPException(409, "Il prezzo è cambiato: riprova")
     commissione = salvadanaio_commissione(deposito, fee)
