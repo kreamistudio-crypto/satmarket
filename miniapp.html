@@ -88352,8 +88352,9 @@ function campoTxidOcP2P(o){
   if (!r) return '';
   const v = p2pOcTxidBozza[o.id] !== undefined ? p2pOcTxidBozza[o.id] : '';
   return '<div class="field"><label for="p2pOcTxid">Id della transazione su ' + esc(r.nome) + '</label>'
-    + '<input type="text" id="p2pOcTxid" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" '
-    + 'placeholder="' + (r.forma === 'tron' ? '64 caratteri, dal tuo wallet' : '0x… (66 caratteri), dal tuo wallet') + '" '
+    + '<input type="text" id="p2pOcTxid" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" '
+    + 'placeholder="' + (r.forma === 'tron' ? '64 caratteri, dal tuo wallet'
+      : r.forma === 'solana' ? '87-88 caratteri, dal tuo wallet' : '0x… (66 caratteri), dal tuo wallet') + '" '
     + 'value="' + esc(v) + '" oninput="p2pOcTxidBozza[' + Number(o.id) + ']=this.value">'
     + '<div class="hint">Lo trovi nei dettagli dell\'invio. Lo vedono chi vende e, in disputa, il moderatore.</div></div>';
 }
@@ -111787,8 +111788,9 @@ function campoTxidUsdtP2P(o){
   if (!r) return '';
   const v = p2pTxidBozza[o.id] !== undefined ? p2pTxidBozza[o.id] : (o.txidUsdt || '');
   return '<div class="field"><label for="p2pTxidUsdt">Id della transazione su ' + esc(r.nome) + '</label>'
-    + '<input type="text" id="p2pTxidUsdt" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" '
-    + 'placeholder="' + (r.forma === 'tron' ? '64 caratteri, dal tuo wallet' : '0x… (66 caratteri), dal tuo wallet') + '" '
+    + '<input type="text" id="p2pTxidUsdt" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" '
+    + 'placeholder="' + (r.forma === 'tron' ? '64 caratteri, dal tuo wallet'
+      : r.forma === 'solana' ? '87-88 caratteri, dal tuo wallet' : '0x… (66 caratteri), dal tuo wallet') + '" '
     + 'value="' + esc(v) + '" oninput="p2pTxidBozza[' + JSON.stringify(String(o.id)).replace(/"/g, '&quot;') + ']=this.value">'
     + '<div class="hint">Lo trovi nei dettagli dell\'invio. Lo vedono chi vende e, in disputa, il moderatore.</div></div>';
 }
@@ -111854,7 +111856,7 @@ function campoTxidCoinP2P(o){
   const v = p2pTxidBozza[o.id] !== undefined ? p2pTxidBozza[o.id] : (o.txidCoin || '');
   const k = p2pChiaveXmrBozza[o.id] !== undefined ? p2pChiaveXmrBozza[o.id] : (o.chiaveTxCoin || '');
   return '<div class="field"><label for="p2pTxidCoin">Id della transazione ' + esc(r.nome) + '</label>'
-    + '<input type="text" id="p2pTxidCoin" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" '
+    + '<input type="text" id="p2pTxidCoin" maxlength="100" autocomplete="off" autocapitalize="off" spellcheck="false" '
     + 'placeholder="' + (r.forma === 'evm' ? '0x… (66 caratteri), dal tuo wallet'
       : r.forma === 'solana' ? '87-88 caratteri, dal tuo wallet' : '64 caratteri, dal tuo wallet') + '" '
     + 'value="' + esc(v) + '" oninput="p2pTxidBozza[' + id + ']=this.value">'
@@ -112353,6 +112355,13 @@ function reteNuovaSpentaP2P(r){
 /* le reti USDT che si offrono adesso: tutte, meno le nuove a leva spenta */
 function metodiUsdtVistiP2P(){
   return P2P_RETI_USDT.filter(r => !reteNuovaSpentaP2P(r)).map(r => r.metodo);
+}
+/* PURA: le reti di questi metodi per una frase: «Tron o Ethereum» e, con
+   la leva delle monete nuove accesa, «Tron, Ethereum o Solana» (7 dic
+   2026, revisione del cantiere p2p-reti-monete) */
+function elencoRetiUsdtP2P(metodi){
+  const n = (metodi || []).map(m => (reteUsdtDaMetodoP2P(m) || {}).nome).filter(Boolean);
+  return n.length > 1 ? n.slice(0, -1).join(', ') + ' o ' + n[n.length - 1] : (n[0] || '');
 }
 /* la rete di un metodo, o null: si guarda il nome ESATTO, che e' quello
    che scriviamo e che il protocollo chiede */
@@ -112871,6 +112880,18 @@ function evmValidoP2P(s){
 function reteIndirizzoP2P(testo){
   const s = String(testo || '').trim();
   if (!s) return null;
+  /* I DUE BECH32 DI LITECOIN PRIMA DI SOLANA (7 dic 2026, revisione del
+     cantiere p2p-reti-monete): un ltc1 scritto tutto maiuscolo, come lo
+     mettono certi QR, senza zeri sta nell'alfabeto Base58 e circa uno su
+     tre fa 32 byte: passava per una chiave Solana. Il loro perche' e'
+     piu' sotto, con le altre catene nate da bitcoin */
+  if (/^ltcmweb1[02-9ac-hj-np-z]{20,}$/i.test(s)) return {forma: 'litecoin', valido: true, mweb: true};
+  if (/^ltc1[02-9ac-hj-np-z]{8,87}$/i.test(s)) {
+    const x = bech32P2P(s);
+    const n = x ? x.dati.length : 0, v = x ? x.dati[0] : -1;
+    return {forma: 'litecoin', valido: !!x && x.hrp === 'ltc'
+      && ((v === 0 && !x.m && (n === 33 || n === 53)) || (v === 1 && x.m && n === 53))};
+  }
   /* SOLANA (13 nov 2026, cantiere usde): una chiave pubblica da 32 byte
      in Base58, 32-44 caratteri, SENZA controllo dentro (un refuso fa un
      altro indirizzo valido: per questo il recapito si copia, non si
@@ -112902,13 +112923,6 @@ function reteIndirizzoP2P(testo){
      Litecoin (ltcmweb1…) e gli indirizzi Zcash che non cominciano con t1
      o t3 (gli schermati zs1… e u1…, e i TEX degli exchange, tex1…):
      `mweb` e `schermato`, fermati da `giudiceIndirizzoCoinP2P`. */
-  if (/^ltcmweb1[02-9ac-hj-np-z]{20,}$/i.test(s)) return {forma: 'litecoin', valido: true, mweb: true};
-  if (/^ltc1[02-9ac-hj-np-z]{8,87}$/i.test(s)) {
-    const x = bech32P2P(s);
-    const n = x ? x.dati.length : 0, v = x ? x.dati[0] : -1;
-    return {forma: 'litecoin', valido: !!x && x.hrp === 'ltc'
-      && ((v === 0 && !x.m && (n === 33 || n === 53)) || (v === 1 && x.m && n === 53))};
-  }
   if (/^(?:zs1|u1|tex1)[02-9ac-hj-np-z]{30,}$/i.test(s)) return {forma: 'zcash', valido: true, schermato: true};
   if (/^[LMDA9][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(s) || /^t[13][1-9A-HJ-NP-Za-km-z]{33}$/.test(s)) {
     const x = base58CheckP2P(s);
@@ -118527,7 +118541,8 @@ function valeNuovoOrdineP2P(v){
      ordine in USDT — o una rete USDT in un ordine in euro — direbbe a chi
      prende di pagare in un modo che l'ordine non conosce */
   if (inUsdt && (v.metodi || []).some(m => retiUsdt.indexOf(m) < 0))
-    return {ok: false, manca: 'In USDT si sceglie la rete: Tron o Ethereum',
+    return {ok: false, manca: 'In USDT si sceglie la rete: ' + (typeof elencoRetiUsdtP2P === 'function'
+              ? elencoRetiUsdtP2P(retiUsdt) : 'Tron o Ethereum'),
             campo: 'p2pNuovoMetodiBtn'};
   if (!inUsdt && (v.metodi || []).some(m => retiUsdt.indexOf(m) >= 0))
     return {ok: false, manca: 'Le reti USDT valgono solo per un ordine in USDT',

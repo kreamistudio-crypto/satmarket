@@ -173882,7 +173882,7 @@ console.log(JSON.stringify(out));
     prova("il giudice del foglio: in USDT solo le reti, le reti solo in USDT; e dal 16 nov "
           "2026 gli USDT passano anche on-chain (il blocco «solo in euro» fermava il foglio)",
           (True, True, False),
-          ("'In USDT si sceglie la rete: Tron o Ethereum'" in vale,
+          ("manca: 'In USDT si sceglie la rete: ' + (typeof elencoRetiUsdtP2P === 'function'" in vale,
            "'Le reti USDT valgono solo per un ordine in USDT'" in vale,
            "'Gli scambi on-chain sono solo in euro'" in vale))
     prova("il cambio del dollaro arriva dal server come quello dell'euro", (True, True),
@@ -176494,6 +176494,10 @@ def prove_p2p_monete_nuove():
     ZS = "zs1z7rejlpsa98s2rrrfkwmaxu53e4ue0ulcrw0h4x5g8jl04tak0d3mm47vdtahatqrlkngh9sly"
     U1 = "u1" + "q" * 104
     TEX = "tex1" + "s" * 38
+    # (7 dic 2026, revisione) un ltc1 TUTTO MAIUSCOLO, come lo mettono certi
+    # QR: senza zeri sta nell'alfabeto Base58 e questo fa 32 byte, come una
+    # chiave Solana (il programma vecchio lo dava per Solana)
+    LTC_MAIUSC = _segwit_riferimento("ltc", 0, bytes.fromhex("3a86e146466cc873afeef8112d73f0ef7f42359b")).upper()
     SBAGLIATI = {"ltc1_rotto": rotto(V["ltc1"]), "ltc_tr_rotto": rotto(V["ltc_tr"]),
                  "ltc_L_rotto": rotto(VERI["ltc_L"]),
                  "doge_rotto": rotto(VERI["doge_D"]), "zec_rotto": rotto(VERI["zec_t3"]),
@@ -176598,16 +176602,33 @@ def prove_p2p_monete_nuove():
            GU("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", ["USDT (Solana)"]).startswith(
               "Questo è l'indirizzo del contratto USDT"),
            GTU(firma, "solana"), GTU(tx64, "solana").startswith("⚠️ Questo id ha la forma di Tron")])
+    prova("IL LTC1 TUTTO MAIUSCOLO SENZA ZERI (revisione): sta nell'alfabeto Base58 e fa 32 byte come "
+          "una chiave Solana, ma resta Litecoin: passa per LTC, si ferma su SOL e sugli USDT su Solana",
+          [True, 32, "litecoin", "",
+           "⚠️ Questo è un indirizzo Litecoin, non Solana: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Solana (SOL)",
+           "", "Questo non sembra un indirizzo USDT su Solana: copialo di nuovo dal tuo wallet"],
+          [all(c in amb["_BASE58_ALFABETO"] for c in LTC_MAIUSC), len(amb["_base58_byte"](LTC_MAIUSC)),
+           F(LTC_MAIUSC), GC(LTC_MAIUSC, ["LTC (Litecoin)"]), GC(LTC_MAIUSC, ["SOL (Solana)"]),
+           RU(LTC_MAIUSC), GU(LTC_MAIUSC, ["USDT (Solana)"])])
     # LA LEVA, PURA: spenta ferma solo le nuove (anche con la cifra in coda)
     S = amb["p2p_metodi_nuovi_spenti"]
     acceso = [S(["SOL (Solana) 0.35"]), S(["USDT (Solana)"]), S(["ETH (Ethereum)", "USDC (Base) 50"])]
     amb["P2P_MONETE_NUOVE_ATTIVO"] = False
     spento = [S(["SOL (Solana) 0.35"]), S(["USDT (Solana)"]), S(["ETH (Ethereum)", "USDC (Base) 50"]),
               S(["ETH (Ethereum) 0.02"]), S(["USDT (Tron)", "USDT (Ethereum)"]), S(["SEPA"]), S("SOL (Solana)")]
+    # (revisione) come il telefono, che le riconosce senza badare alle
+    # maiuscole: un ordine scritto da un'altra app non passa la leva
+    maiuscole = [S(["sol (solana) 0.35"]), S(["usdt (solana)"]), S(["SOL (Solana)\t0.35"]),
+                 S(["  Usdc (Base)  "]), S(["SOL (Solana)x"]), S(["solana"]), S(["usdt (tron)"])]
     amb["P2P_MONETE_NUOVE_ATTIVO"] = True
     prova("LA LEVA: accesa non ferma niente; spenta ferma le monete nuove e gli USDT su Solana (anche "
           "con la cifra in coda, anche in un ordine misto), e mai ETH, gli USDT di prima o la SEPA",
           [[False] * 3, [True, True, True, False, False, False, False]], [acceso, spento])
+    prova("...e senza badare alle maiuscole, come il telefono (revisione): «sol (solana) 0.35» e «usdt "
+          "(solana)» si fermano, anche col tab prima della cifra o gli spazi intorno; un nome che "
+          "continua attaccato, «solana» da solo o gli USDT su Tron no",
+          [True, True, True, True, False, False, False], maiuscole)
 
     # --- controprove del server ---
     def server_rotto(f, vecchio, nuovo):
@@ -176641,7 +176662,27 @@ def prove_p2p_monete_nuove():
     r = server_rotto("p2p_onchain_giudica_recapito_coin", 'if porta == "schermato":', "if False:")
     prova("controprova: senza la frase dello schermato un zs1 passerebbe", "",
           r["p2p_onchain_giudica_recapito_coin"](ZS, ["ZEC (Zcash)"]))
-    r = server_rotto("p2p_metodi_nuovi_spenti", "i = t.rfind(\") \")", "i = -1")
+    r = server_rotto("p2p_onchain_forma_indirizzo_coin", '    s = str(testo or "").strip()\n',
+                     '    s = str(testo or "").strip()\n'
+                     '    if re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", s) and len(_base58_byte(s)) == 32:\n'
+                     '        return "solana"\n')
+    prova("controprova: con Solana guardata prima di Litecoin, come prima della revisione, il ltc1 "
+          "maiuscolo passerebbe per Solana e la moneta SOL lo prenderebbe",
+          ["solana", ""], [r["p2p_onchain_forma_indirizzo_coin"](LTC_MAIUSC),
+                           r["p2p_onchain_giudica_recapito_coin"](LTC_MAIUSC, ["SOL (Solana)"])])
+    r = server_rotto("p2p_onchain_rete_indirizzo",
+                     'if re.fullmatch(r"(?i)ltc1[02-9ac-hj-np-z]{8,87}", s):\n        return ""',
+                     'if False:\n        return ""')
+    prova("controprova: senza il ltc1 fermato prima di Solana, il ltc1 maiuscolo passerebbe per un "
+          "indirizzo degli USDT su Solana",
+          ["solana", ""], [r["p2p_onchain_rete_indirizzo"](LTC_MAIUSC),
+                           r["p2p_onchain_giudica_recapito_usdt"](LTC_MAIUSC, ["USDT (Solana)"])])
+    r = server_rotto("p2p_metodi_nuovi_spenti", "nuovi = [n.lower() for n in P2P_METODI_NUOVI]",
+                     "nuovi = list(P2P_METODI_NUOVI)")
+    r["P2P_MONETE_NUOVE_ATTIVO"] = False
+    prova("controprova: guardando le maiuscole «sol (solana) 0.35» sfuggirebbe alla leva",
+          False, r["p2p_metodi_nuovi_spenti"](["sol (solana) 0.35"]))
+    r = server_rotto("p2p_metodi_nuovi_spenti", "(t.startswith(n) and t[len(n)].isspace())", "False")
     r["P2P_MONETE_NUOVE_ATTIVO"] = False
     prova("controprova: senza togliere la cifra in coda «SOL (Solana) 0.35» sfuggirebbe alla leva",
           False, r["p2p_metodi_nuovi_spenti"](["SOL (Solana) 0.35"]))
@@ -176726,6 +176767,16 @@ def prove_p2p_monete_nuove():
           + _fn_js(mini, "function valutaAvvisiVistaP2P(c){")
           + _fn_js(mini, "function esploraUsdtP2P(r, cosa, valore){")
           + _fn_js(mini, "function notaReteUsdtP2P(r){")
+          # i tre campi dell'id: la rete la danno aiutanti finti, in una
+          # scatola loro (il blocco vero chiede `reteCoinScambioP2P` altrove)
+          + "const CAMPI_ID = (function(){\n"
+          + "const reteOcUsdtP2P = o => o.rete, reteUsdtScambioP2P = o => o.rete, reteCoinScambioP2P = o => o.rete;\n"
+          + "var p2pOcTxidBozza = {}, p2pChiaveXmrBozza = {};\n"
+          + _fn_js(mini, "function campoTxidOcP2P(o){")
+          + _fn_js(mini, "function campoTxidUsdtP2P(o){")
+          + _fn_js(mini, "function campoTxidCoinP2P(o){")
+          + "return {oc: campoTxidOcP2P, usdt: campoTxidUsdtP2P, coin: campoTxidCoinP2P};\n})();\n"
+          + "const LTC_M = " + json.dumps(LTC_MAIUSC) + ";\n"
           + "const V = " + json.dumps(V) + ", VERI = " + json.dumps(VERI) + ", SB = " + json.dumps(SBAGLIATI) + ";\n"
           + "const MWEB = " + json.dumps(MWEB) + ", ZS = " + json.dumps(ZS) + ", U1 = " + json.dumps(U1)
           + ", TEX = " + json.dumps(TEX) + ";\n"
@@ -176768,11 +176819,20 @@ out.esplora = [ex('LTC (Litecoin)', 'tx', TX), ex('LTC (Litecoin)', 'address', V
 const US = P2P_RETI_USDT.find(r => r.rete === 'solana');
 out.usdt = [giudiceIndirizzoUsdtP2P(SOL, US), qrUsdtP2P(US, SOL, 25), esploraUsdtP2P(US, 'tx', FIRMA),
   giudiceTxidUsdtP2P(FIRMA, US), notaReteUsdtP2P(US)];
+// il ltc1 tutto maiuscolo che fa 32 byte in Base58 (revisione)
+out.ltcMaiusc = [fam(LTC_M), giudiceIndirizzoUsdtP2P(LTC_M, US), gi(LTC_M, 'LTC (Litecoin)'), gi(LTC_M, 'SOL (Solana)')];
+// I CAMPI DELL'ID: quanto ci sta dentro e cosa dice il segnaposto, rete per rete
+const att = h => [Number((/maxlength="(\d+)"/.exec(h) || [])[1]), (/placeholder="([^"]*)"/.exec(h) || [])[1]];
+const UT = P2P_RETI_USDT.find(r => r.rete === 'tron'), UE = P2P_RETI_USDT.find(r => r.rete === 'ethereum');
+out.campiId = [US, UT, UE].map(r => [att(CAMPI_ID.oc({id: 1, rete: r})), att(CAMPI_ID.usdt({id: 2, fiat: 'USDT', rete: r}))])
+  .concat([[att(CAMPI_ID.coin({id: 3, lato: 'compro', rete: R('SOL (Solana)')}))]]);
+out.firma = FIRMA.length;
 // I CANCELLI: accesi, poi la leva spenta (myP2PCoinNuove = false)
 const vista = () => [valuteVisibiliP2P(false).map(v => v.cod).filter(c => ['SOL', 'USDC', 'ETH'].indexOf(c) >= 0),
   metodiCoinValutaP2P('USDC').length, metodiUsdtVistiP2P().indexOf('USDT (Solana)') >= 0,
   valutaVistaP2P('SOL', ['SOL (Solana) 0.35']), valutaVistaP2P('USDT', ['USDT (Tron)', 'USDT (Solana)']),
-  valutaVistaP2P('EUR', ['SEPA', 'LTC (Litecoin)']), valutaAvvisiVistaP2P('DOGE'), valutaVistaP2P('ETH', ['ETH (Ethereum)'])];
+  valutaVistaP2P('EUR', ['SEPA', 'LTC (Litecoin)']), valutaAvvisiVistaP2P('DOGE'), valutaVistaP2P('ETH', ['ETH (Ethereum)']),
+  elencoRetiUsdtP2P(metodiUsdtVistiP2P())];
 out.acceso = vista();
 myP2PCoinNuove = false;
 out.spento = vista();
@@ -176857,11 +176917,36 @@ console.log(JSON.stringify(out));
            "https://solscan.io/tx/" + firma, "",
            "⚠️ Solo rete Solana: l'indirizzo del tuo wallet Solana (32-44 caratteri)."],
           o["usdt"])
-    prova("I CANCELLI DEL TELEFONO: con la leva accesa le nuove si vedono e si offrono",
-          [["ETH", "SOL", "USDC"], 4, True, True, True, True, True, True], o["acceso"])
+    prova("IL LTC1 TUTTO MAIUSCOLO sul telefono resta Litecoin (revisione): si ferma sugli USDT su "
+          "Solana e su SOL, passa per LTC, come sul server",
+          [["litecoin", True, False, False],
+           "⚠️ Questo è un indirizzo Litecoin, ma hai scelto Solana: con la rete sbagliata gli USDT si "
+           "perdono. Usa il tuo indirizzo su Solana", "",
+           "⚠️ Questo è un indirizzo Litecoin, non Solana: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Solana (SOL)"],
+          o["ltcMaiusc"])
+    SOL_ID, TRON_ID, ETH_ID = ("87-88 caratteri, dal tuo wallet", "64 caratteri, dal tuo wallet",
+                               "0x… (66 caratteri), dal tuo wallet")
+    prova("I CAMPI DELL'ID (revisione): la firma di Solana (87-88 caratteri) ci sta intera, in USDT "
+          "on-chain e Lightning e in moneta, e il segnaposto degli USDT su Solana dice la sua lunghezza",
+          [[[100, SOL_ID], [100, SOL_ID]], [[100, TRON_ID], [100, TRON_ID]], [[100, ETH_ID], [100, ETH_ID]],
+           [[100, SOL_ID]]], o["campiId"])
+    prova("...e la firma di queste prove e' davvero lunga cosi'", True, 87 <= o["firma"] <= 88)
+    prova("I CANCELLI DEL TELEFONO: con la leva accesa le nuove si vedono e si offrono, e la frase "
+          "del foglio dice le tre reti degli USDT",
+          [["ETH", "SOL", "USDC"], 4, True, True, True, True, True, True, "Tron, Ethereum o Solana"],
+          o["acceso"])
     prova("...e con la leva spenta spariscono: la valuta, le reti di USDC, la rete Solana degli USDT, "
           "l'ordine in moneta nuova, l'ordine in USDT con Solana, l'euro che si paga in LTC, la chip "
-          "degli avvisi; ETH resta", [["ETH"], 0, False, False, False, False, False, True], o["spento"])
+          "degli avvisi; ETH resta, e la frase torna quella di prima",
+          [["ETH"], 0, False, False, False, False, False, True, "Tron o Ethereum"], o["spento"])
+    vale = pezzo_js(mini, "function valeNuovoOrdineP2P(v){", "\n}\n")
+    prova("...la frase del foglio e' quella di `elencoRetiUsdtP2P` sulle reti che si offrono, e il "
+          "server dice le stesse (Solana con la leva)", (True, True, True),
+          ("? elencoRetiUsdtP2P(retiUsdt) : 'Tron o Ethereum')" in vale,
+           "const retiUsdt = typeof metodiUsdtVistiP2P === 'function' ? metodiUsdtVistiP2P()" in vale,
+           'nomi = [r["nome"] for m, r in P2P_ONCHAIN_RETI_USDT.items() if not (_mn and _mn([m]))]'
+           in pezzo("p2p_onchain_giudica_nuovo")))
 
     # --- controprove del telefono ---
     def tel_rotto(vecchio, nuovo, chiave):
@@ -176883,6 +176968,23 @@ console.log(JSON.stringify(out));
                   "return false;", "spento")
     prova("controprova: senza il cancello delle reti nuove, a leva spenta USDC e gli USDT su Solana si "
           "offrirebbero", [4, True], [x[1], x[2]] if x else None)
+    x = tel_rotto("  if (/^ltcmweb1[02-9ac-hj-np-z]{20,}$/i.test(s)) return {forma: 'litecoin', valido: true, mweb: true};\n",
+                  "  if (/^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(s) && (base58P2P(s) || []).length === 32) "
+                  "return {forma: 'solana', valido: true};\n"
+                  "  if (/^ltcmweb1[02-9ac-hj-np-z]{20,}$/i.test(s)) return {forma: 'litecoin', valido: true, mweb: true};\n",
+                  "ltcMaiusc")
+    prova("controprova: con Solana guardata prima di Litecoin sul telefono, il ltc1 maiuscolo passerebbe "
+          "per un indirizzo degli USDT su Solana", [["solana", True, False, False], ""],
+          [x[0], x[1]] if x else None)
+    x = tel_rotto('id="p2pTxidCoin" maxlength="100"', 'id="p2pTxidCoin" maxlength="80"', "campiId")
+    prova("controprova: col campo a 80 caratteri la firma di Solana resterebbe tagliata", True,
+          bool(x) and x[3][0][0] < 87)
+    x = tel_rotto("      : r.forma === 'solana' ? '87-88 caratteri, dal tuo wallet' : '0x… (66 caratteri), dal tuo wallet') + '\" '\n"
+                  "    + 'value=\"' + esc(v) + '\" oninput=\"p2pOcTxidBozza[",
+                  "      : '0x… (66 caratteri), dal tuo wallet') + '\" '\n"
+                  "    + 'value=\"' + esc(v) + '\" oninput=\"p2pOcTxidBozza[", "campiId")
+    prova("controprova: senza il ramo di Solana il segnaposto degli USDT on-chain direbbe «0x…»", ETH_ID,
+          x[0][0][1] if x else None)
     x = tel_rotto("const dec = Number(r.decimaliToken) || 18;", "const dec = 18;", "qr")
     prova("controprova: con 18 decimali per tutti il QR di USDC chiederebbe mille miliardi di volte tanto",
           True, bool(x) and x[7].endswith("&uint256=50000000000000000000"))

@@ -40075,9 +40075,14 @@ il foglio `estrazioneSheet`).
   'litecoin', 'dogecoin', 'zcash' dal byte della rete del Base58Check e
   dal Bech32 «ltc»; le porte chiuse sono 'litecoin-mweb' e
   'zcash-schermato' sul server (`mweb`/`schermato` sul telefono), fermate
-  da `p2p_onchain_giudica_recapito_coin` e `giudiceIndirizzoCoinP2P`. LA
+  da `p2p_onchain_giudica_recapito_coin` e `giudiceIndirizzoCoinP2P`.
+  L'ORDINE DEI CONTROLLI conta: i due Bech32 di Litecoin (ltcmweb1, ltc1)
+  PRIMA di Solana, perché un ltc1 tutto maiuscolo senza zeri sta
+  nell'alfabeto Base58 e può fare 32 byte; e `p2p_onchain_rete_indirizzo`
+  (USDT) non dà mai un ltc1 per Solana. LA
   LEVA `P2P_MONETE_NUOVE_ATTIVO` (di serie True): server
-  `P2P_METODI_NUOVI` + `p2p_metodi_nuovi_spenti(metodi)` (libro on-chain,
+  `P2P_METODI_NUOVI` + `p2p_metodi_nuovi_spenti(metodi)`, senza badare
+  alle maiuscole come il telefono (libro on-chain,
   pubblica 400, presa 409, avvisi, canale); telefono `p2p_coin_nuove` di
   /api/me → `myP2PCoinNuove` → `coinNuoveVisteP2P()`, e una voce `nuova`
   passa da `reteNuovaSpentaP2P(r)` in `valutaVistaP2P`,

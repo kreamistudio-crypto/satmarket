@@ -600,6 +600,12 @@ def main():
     prova("...USDe invece si'", 200, r.status_code)
     if r.status_code == 200:
         gesto(999, r.json()["id"], "annulla")
+    # (revisione) la frase delle reti USDT torna quella di prima, senza Solana
+    r = pubblica(999, metodi=["USDT (Polygon)"])
+    prova("...e la frase delle reti USDT torna quella di prima, «Tron o Ethereum»",
+          (400, "Gli USDT si scambiano solo su Tron o Ethereum, e senza i metodi "
+                "dell'euro: scegli la valuta USDT nel foglio"),
+          (r.status_code, r.json().get("detail")))
     SRV.P2P_MONETE_NUOVE_ATTIVO = True
     SRV._p2p_onchain_rifai_foto()
     r = gesto(888, oid7, "prendi")

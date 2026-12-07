@@ -77912,13 +77912,17 @@ P2P_COIN_FRASI = (
 def p2p_metodi_nuovi_spenti(metodi) -> bool:
     """PURA: fra questi metodi (anche con la cifra della moneta in coda)
     ce n'e' uno NUOVO mentre `P2P_MONETE_NUOVE_ATTIVO` e' spenta? Allora
-    l'ordine non si pubblica, non si prende e non si mostra."""
+    l'ordine non si pubblica, non si prende e non si mostra. Il nome si
+    guarda SENZA BADARE ALLE MAIUSCOLE (7 dic 2026, revisione): il telefono
+    riconosce «sol (solana) 0.35» per SOL (`reteCoinDaMetodoP2P`), e un
+    ordine scritto cosi' da un'altra app non deve passare la leva."""
     if globals().get("P2P_MONETE_NUOVE_ATTIVO", True) is True:
         return False
+    nuovi = [n.lower() for n in P2P_METODI_NUOVI]
     for m in metodi if isinstance(metodi, list) else []:
-        t = str(m or "").strip()
-        i = t.rfind(") ")
-        if (t[:i + 1] if i >= 0 else t) in P2P_METODI_NUOVI:
+        t = str(m or "").strip().lower()
+        # il nome nudo, o col suo seguito (la cifra) dopo uno spazio
+        if any(t == n or (t.startswith(n) and t[len(n)].isspace()) for n in nuovi):
             return True
     return False
 
@@ -135887,6 +135891,12 @@ def p2p_onchain_rete_indirizzo(testo: str) -> str:
         return "tron"
     if re.fullmatch(r"0x[0-9a-fA-F]{40}", s):
         return "evm"
+    # (7 dic 2026, revisione del cantiere p2p-reti-monete) un ltc1 di
+    # Litecoin scritto TUTTO MAIUSCOLO, come lo mettono certi QR, senza
+    # zeri sta nell'alfabeto Base58 e circa uno su tre fa 32 byte: passava
+    # per Solana. Non e' mai un indirizzo USDT
+    if re.fullmatch(r"(?i)ltc1[02-9ac-hj-np-z]{8,87}", s):
+        return ""
     # dal `globals()`, come le sorelle: i banchi che ritagliano questa
     # funzione da sola non portano il Base58 dei byte
     b58 = globals().get("_base58_byte")
@@ -135979,18 +135989,14 @@ def p2p_onchain_forma_indirizzo_coin(testo: str) -> str:
         return "tron"
     if re.fullmatch(r"[48][1-9A-HJ-NP-Za-km-z]{94}|4[1-9A-HJ-NP-Za-km-z]{105}", s):
         return "monero"
-    # (7 dic 2026, revisione) Solana PRIMA dei prefissi bc1/tb1 e
-    # Lightning, come il telefono (`reteIndirizzoP2P`): circa una chiave
-    # Solana su 17.600 comincia con «BC1»/«tb1»… e passava per bitcoin. Un
-    # bc1/tb1 vero non fa mai 32 byte in Base58, un lnbc/lnurl e' piu' lungo
-    if re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", s) and len(_base58_byte(s)) == 32:
-        return "solana"
     # LITECOIN, DOGECOIN E ZCASH (7 dic 2026, cantiere p2p-reti-monete), come
     # `reteIndirizzoP2P` del telefono: le catene nate da bitcoin. Il
     # Base58Check di bitcoin col LORO byte della rete davanti (Litecoin 48 e
     # 50, Dogecoin 30 e 22, Zcash i due byte 0x1CB8 e 0x1CBD) e il Bech32
     # con «ltc»: PRIMA di bitcoin, che ha lo stesso alfabeto. Col controllo
-    # che non torna l'indirizzo non e' di nessuno ('')
+    # che non torna l'indirizzo non e' di nessuno (''). I due Bech32 di
+    # Litecoin anche PRIMA di Solana (revisione): un ltc1 tutto maiuscolo
+    # senza zeri sta nell'alfabeto Base58 e puo' fare 32 byte
     if re.fullmatch(r"(?i)ltcmweb1[02-9ac-hj-np-z]{20,}", s):
         return "litecoin-mweb"
     if re.fullmatch(r"(?i)ltc1[02-9ac-hj-np-z]{8,87}", s):
@@ -135998,6 +136004,12 @@ def p2p_onchain_forma_indirizzo_coin(testo: str) -> str:
         n, v = (len(x[1]), x[1][0]) if x and x[1] else (0, -1)
         return "litecoin" if x and x[0] == "ltc" and (
             (v == 0 and not x[2] and n in (33, 53)) or (v == 1 and x[2] and n == 53)) else ""
+    # (7 dic 2026, revisione) Solana PRIMA dei prefissi bc1/tb1 e
+    # Lightning, come il telefono (`reteIndirizzoP2P`): circa una chiave
+    # Solana su 17.600 comincia con «BC1»/«tb1»… e passava per bitcoin. Un
+    # bc1/tb1 vero non fa mai 32 byte in Base58, un lnbc/lnurl e' piu' lungo
+    if re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", s) and len(_base58_byte(s)) == 32:
+        return "solana"
     if re.fullmatch(r"(?i)(zs1|u1|tex1)[02-9ac-hj-np-z]{30,}", s):
         return "zcash-schermato"
     if re.fullmatch(r"[LMDA9][1-9A-HJ-NP-Za-km-z]{25,34}|t[13][1-9A-HJ-NP-Za-km-z]{33}", s):
@@ -137600,8 +137612,12 @@ def p2p_onchain_giudica_nuovo(lato, sats, euro_cent, metodi, recapito,
             return "Un metodo di pagamento non si legge"
     if usdt != p2p_onchain_metodi_usdt(metodi) or (
             not usdt and any("usdt" in m.lower() for m in metodi)):
-        return ("Gli USDT si scambiano solo su Tron, Ethereum o Solana, e senza i "
-                "metodi dell'euro: scegli la valuta USDT nel foglio")
+        # le reti che si offrono adesso (7 dic 2026, revisione): Solana con
+        # la leva delle monete nuove, come la frase del foglio del telefono
+        _mn = globals().get("p2p_metodi_nuovi_spenti")
+        nomi = [r["nome"] for m, r in P2P_ONCHAIN_RETI_USDT.items() if not (_mn and _mn([m]))]
+        return ("Gli USDT si scambiano solo su " + ", ".join(nomi[:-1]) + " o " + nomi[-1]
+                + ", e senza i metodi dell'euro: scegli la valuta USDT nel foglio")
     # IN MONETA una rete sola fino al 7 dic 2026: era quella dell'indirizzo
     # e del QR di chi paga. Dal cantiere p2p-reti-monete le reti possono
     # essere piu' d'una, come su Lightning: la sceglie chi prende, e
