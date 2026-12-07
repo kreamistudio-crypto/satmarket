@@ -1076,7 +1076,6 @@
   .filtro-check{display:flex;align-items:center;gap:8px;
     font-size:13.5px;font-weight:700;cursor:pointer}
   .filtro-check input{width:auto;accent-color:var(--sats)}
-  .filtro-check .logo-sb{color:var(--ink);font-size:17px}
   /* ---------- griglia annunci ---------- */
   .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:14px var(--pad)}
   .card{
@@ -1153,24 +1152,18 @@
      titolo, sobria, che si taglia invece di andare a capo */
   .card-palio-ris{font-size:13px;font-weight:700;color:var(--muted);line-height:1.25;
     margin:2px 0 1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  /* il bollino dello sconto Sbaratto (3 dic 2026): la forma di «In vetrina».
-     (7 dic 2026, cantiere sbaratto-articolo, scelta A di Andrea) nero col
-     logo, il vestito del tasto $₿aratto della cassa, coi due temi:
-     «$₿aratto gratis». Il logo e' testo (vedi IL TASTO «$₿aratto») */
-  .card-sbaratto{display:inline-flex;align-items:center;gap:4px;margin:0 0 3px;padding:3px 7px 2px;
-    border-radius:6px;font-family:'Baloo 2',sans-serif;font-size:11.5px;font-weight:800;
-    line-height:1.1;color:#fff;background:linear-gradient(180deg,#3A332C,#1C1916);
-    border:1px solid #F7931A;white-space:nowrap}
-  .card-sbaratto .logo-sb{font-size:13px}
-  /* ...e la sua pillola nella scheda, stessa misura delle sorelle */
-  .pill.pill-sbaratto{display:inline-flex;align-items:center;gap:5px;color:#fff;
-    font-family:'Baloo 2',sans-serif;font-weight:800;padding:5px 12px 4px;
-    background:linear-gradient(180deg,#3A332C,#1C1916);border-color:#F7931A}
-  .pill-sbaratto .logo-sb{font-size:16px}
   /* il tasto sul mio annuncio e il titolo del suo foglio: il logo prende
      l'inchiostro della pagina (bianco su bianco non si vedrebbe) */
   .btn-sb-mio .logo-sb{color:var(--ink);font-size:18px}
   #sbarattoArtTit .logo-sb{color:var(--ink);font-size:23px}
+  #accSbaratto>.acc-h .logo-sb{color:var(--ink);font-size:19px}
+  #sbarattoSpiegaTit .logo-sb{color:var(--ink);font-size:23px}
+  #sbarattoSpiegaPassi .logo-sb{color:var(--ink);font-size:17px}
+  .sb-passo{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.4;margin:0 0 10px}
+  .sb-passo-n{flex:0 0 26px;height:26px;border-radius:50%;background:var(--sats);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13.5px}
+  .sb-passo-garanzia{font-size:13.5px;line-height:1.4;font-weight:600;color:var(--muted);
+    background:rgba(247,147,26,.1);border-radius:12px;padding:10px 12px;margin-top:4px}
   .sb-art-nota{font-size:12px;color:var(--muted);font-weight:600;line-height:1.4;margin:-4px 0 10px}
   .card-sponsor{display:inline-block;margin:0 0 3px;padding:3px 7px;
     border-radius:6px;background:#FF8A00;color:#fff;white-space:nowrap;
@@ -2140,19 +2133,36 @@
      sola nella sua colonna */
   #occasioniBanner .scoprire-card.occ-aste{grid-column:1;
     aspect-ratio:160/68;background:var(--cat-fondo)}
-  /* «$₿ARATTO GRATIS» (7 dic 2026, cantiere sbaratto-articolo): la striscia
-     larga quanto «Cerco», SOTTO tutti (il nastro di luce resta intero),
-     col vestito del tasto della cassa: nero, bordo e alone arancio, la
-     stellina. Niente disegno: il logo e' testo. Alta 58 a ogni larghezza */
-  #occasioniBanner .scoprire-card.occ-sbaratto{grid-column:1/-1;aspect-ratio:auto;height:58px;
+  /* IL TASTO $₿ARATTO DELLA HOME (7 dic 2026, cantiere sbaratto-articolo;
+     era la striscia «$₿aratto gratis», tolta la sera stessa da Andrea):
+     largo quanto «Cerco», SOTTO tutti (il nastro di luce resta intero).
+     Due pezzi (Andrea: «dentro il tasto nero solo la scritta sbaratto… e
+     sotto un'appendice che esce fuori dal tasto, neutra»): il tasto nero
+     col vestito di quello della cassa (bordo e alone arancio, la
+     stellina) e SOLO il logo; sotto la linguetta chiara «Non hai sats?
+     Paga in euro» con la «i» dei passi. Il riquadro e' trasparente: alto
+     84 (56 il tasto, 28 la linguetta) a ogni larghezza. Il logo e' testo */
+  #occasioniBanner .scoprire-card.occ-sbaratto{grid-column:1/-1;aspect-ratio:auto;height:84px;
     box-sizing:border-box;display:flex;flex-direction:column;align-items:center;
-    justify-content:center;gap:4px;background:linear-gradient(180deg,#3A332C,#1C1916);
-    border:2px solid #F7931A;box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 14px rgba(247,147,26,.3)}
-  .occ-sbaratto .sb-occ-riga{display:flex;align-items:baseline;gap:6px;color:#fff;
-    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:19px;line-height:1}
-  .occ-sbaratto .logo-sb{font-size:22px}
-  .occ-sbaratto .sb-occ-sotto{font-size:11.5px;font-weight:700;line-height:1.1;
-    color:rgba(255,255,255,.8)}
+    background:transparent;box-shadow:none;border-radius:0;overflow:visible}
+  #occasioniBanner .scoprire-card.occ-sbaratto.attiva{outline:none}
+  .occ-sbaratto .sb-occ-tasto{position:relative;width:100%;height:56px;flex:0 0 56px;box-sizing:border-box;
+    display:flex;align-items:center;justify-content:center;border-radius:14px;
+    background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
+    box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 14px rgba(247,147,26,.3)}
+  .occ-sbaratto.attiva .sb-occ-tasto{outline:2.5px solid var(--sats);outline-offset:2px}
+  .occ-sbaratto .sb-occ-riga{display:flex;align-items:baseline;color:#fff;
+    font-family:'Baloo 2',sans-serif;font-weight:800;line-height:1}
+  .occ-sbaratto .logo-sb{font-size:29px}
+  /* la linguetta: esce da sotto il tasto, piu' stretta, chiara */
+  .occ-sbaratto .sb-occ-coda{display:flex;align-items:center;gap:8px;height:28px;box-sizing:border-box;
+    margin-top:-1px;padding:0 10px 1px 14px;border:1.5px solid rgba(247,147,26,.55);border-top:none;
+    border-radius:0 0 12px 12px;background:rgba(247,147,26,.08);
+    font-size:12.5px;font-weight:700;line-height:1;color:var(--ink)}
+  /* la «i» che riapre i tre passi, in coda alla linguetta */
+  .occ-sbaratto .sb-occ-info{flex:0 0 18px;width:18px;height:18px;padding:0;
+    border-radius:50%;border:1.5px solid var(--muted);background:transparent;color:var(--ink);
+    font:italic 800 11px/1 Georgia,serif;display:flex;align-items:center;justify-content:center;cursor:pointer}
   #occasioniBanner .occ-palio img,#occasioniBanner .occ-aste img{inset:0;
     width:100%;height:100%;object-fit:cover;
     animation:sc-alone 9s ease-in-out infinite}
@@ -16477,11 +16487,11 @@
       html.fuori-telegram #app:not([data-sez="lavoro"]) #occasioniBanner:not([style*="none"]) + #mercMappaBox:empty + #grid::before{
         content:'';grid-column:1/span 2;height:0;
         padding-top:calc(68.72% + 16px + 7.51px - .425 * var(--gap-griglia))}
-      /* «$₿aratto gratis» (7 dic 2026): la striscia dentro il pannello, e il
-         segnaposto si allunga di lei: 8 di spazio, 58 d'altezza, 12 sotto */
+      /* il tasto $₿aratto (7 dic 2026): dentro il pannello, e il
+         segnaposto si allunga di lui: 8 di spazio, 84 d'altezza, 12 sotto */
       html.fuori-telegram #app:not([data-sez="lavoro"]) #occasioniBanner:not([style*="none"]):not(:has(+ #mercMappaBox:not(:empty))) > .occ-sbaratto{grid-column:1/span 2;margin:0 12px 12px}
       html.fuori-telegram #app:not([data-sez="lavoro"]) #occasioniBanner:not([style*="none"]):has(> .occ-sbaratto) + #mercMappaBox:empty + #grid::before{
-        padding-top:calc(68.72% + 16px + 7.51px - .425 * var(--gap-griglia) + 78px)}
+        padding-top:calc(68.72% + 16px + 7.51px - .425 * var(--gap-griglia) + 104px)}
     }
   }
   @media (min-width:2100px) and (hover:hover) and (pointer:fine){
@@ -17552,13 +17562,6 @@ document.getElementById('cartello')?.remove();</script>
         <label class="filtro-check">
           <input type="checkbox" id="filtroScontoInp">
           🎁 In sconto</label>
-      </div>
-      <!-- «$₿aratto gratis» (7 dic 2026, cantiere sbaratto-articolo): solo a
-           chi vede $₿aratto, la riga la accende toggleFiltri -->
-      <div class="filtri-riga" id="filtroSbarattoRiga" style="display:none">
-        <label class="filtro-check">
-          <input type="checkbox" id="filtroSbarattoInp">
-          <span><span class="logo-sb">$<span class="b">B</span>aratto</span> gratis</span></label>
       </div>
       <div class="filtri-riga">
         <label class="filtro-check">
@@ -19920,7 +19923,7 @@ document.getElementById('cartello')?.remove();</script>
            una volta sola: all'acquisto non si aspetta nessuno. C'e' dove
            la porta del giroconto esiste (`sbaratto_cassetto`). -->
       <div class="acc" id="accSbaratto" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accSbaratto')"><span class="em">⚡</span>Sbaratto gratis <span class="conta" id="sbarattoConta"></span><span class="fr">▾</span></button>
+        <button class="acc-h" onclick="toggleAcc('accSbaratto')"><span><span class="logo-sb">$<span class="b">B</span>aratto</span>: offri la commissione</span> <span class="conta" id="sbarattoConta"></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="sbarattoBlocco"></div></div>
       </div>
 
@@ -21731,8 +21734,18 @@ document.getElementById('cartello')?.remove();</script>
     <h3 id="sbarattoArtTit"></h3>
     <div id="sbarattoArtTestata" style="display:flex;align-items:center;gap:10px;margin-bottom:12px"></div>
     <div class="via-euro-metodi" id="sbarattoArtScelte"></div>
-    <div class="sb-art-nota">Vale solo per questo articolo. Per tutto il negozio: Profilo → Sbaratto gratis</div>
+    <div class="sb-art-nota">Vale solo per questo articolo. Per tutto il negozio: Profilo → $₿aratto: offri la commissione</div>
     <button class="btn ghost" onclick="navIndietro()">Chiudi</button>
+  </div>
+
+  <!-- ============ SHEET «NON HAI SATS? USA $₿ARATTO» ============
+       (7 dic 2026 sera) i tre passi della striscia nera in home; testi
+       scritti da apriSbarattoSpiega() -->
+  <div class="sheet" id="sbarattoSpiegaSheet">
+    <div class="grab"></div>
+    <h3 id="sbarattoSpiegaTit"></h3>
+    <div id="sbarattoSpiegaPassi" style="margin-bottom:14px"></div>
+    <button class="btn orange" id="sbarattoSpiegaOk" onclick="okSbarattoSpiega()">Ho capito</button>
   </div>
 
   <!-- ============ SHEET RIFORNIMENTO (solo il venditore) ============
@@ -24889,7 +24902,7 @@ let filtroSpedGratis = false;// «spedizione gratis» (ago 2026: la
                              // parola che la card scrive gia')
 let filtroSconto = false;    // «in sconto» (ago 2026: il badge verde)
 let filtroAsta = false;      // «solo all'asta» (ago 2026, stesso patto)
-let filtroSbaratto = false;  // «$₿aratto gratis» (7 dic 2026, stesso patto)
+let filtroSbaratto = false;  // gli articoli con lo sconto $₿aratto (7 dic 2026, la striscia nera)
 let filtroCond = '';         // condizione dell'oggetto ('' = qualsiasi)
 let filtroReg = '';          // regione ('' = tutta l'Italia)
 function paramsVetrina(){
@@ -24933,7 +24946,7 @@ function paramsVetrina(){
   if (filtroSconto) p.set('solo_sconto', '1');
   /* «In palio» (30 nov 2026): il riquadro sotto «Cerco» */
   if (filtroPalio) p.set('solo_palio', '1');
-  /* «$₿aratto gratis» (7 dic 2026): il riquadro nero e la spunta */
+  /* (7 dic 2026) la striscia «Non hai sats? Usa $₿aratto» */
   if (filtroSbaratto) p.set('solo_sbaratto', '1');
   if (filtroCond && condFiltrabile()) p.set('condizione', filtroCond);
   if (filtroReg) p.set('regione', filtroReg);
@@ -25020,9 +25033,6 @@ function toggleFiltri(){
     /* dove la condizione non vuol dire niente la riga non c'e' */
     if (el('filtroCondRiga'))
       el('filtroCondRiga').style.display = condFiltrabile() ? '' : 'none';
-    /* «$₿aratto gratis» (7 dic 2026): solo a chi vede $₿aratto */
-    if (el('filtroSbarattoRiga'))
-      el('filtroSbarattoRiga').style.display = viaEuroPerMe() ? '' : 'none';
     renderFiltroRegioni();
   }
 }
@@ -25102,8 +25112,6 @@ function applicaFiltri(){
   filtroAsta = !!el('filtroAstaInp').checked;
   filtroSpedGratis = !!el('filtroSpedGratisInp').checked;
   filtroSconto = !!el('filtroScontoInp').checked;
-  /* (7 dic 2026) solo a chi vede $₿aratto: la riga agli altri non c'e' */
-  filtroSbaratto = !!el('filtroSbarattoInp').checked && viaEuroPerMe();
   /* «In palio» sta da solo anche qui (vedi toccaScoperta) */
   if (filtroLampo || filtroSconto) filtroPalio = false;
   filtroCond = el('filtroCondSel').value;
@@ -25131,7 +25139,6 @@ function azzeraFiltri(){
   el('filtroAstaInp').checked = false;
   el('filtroSpedGratisInp').checked = false;
   el('filtroScontoInp').checked = false;
-  el('filtroSbarattoInp').checked = false;
   el('filtroCondSel').value = '';
   aggiornaPicker('filtroCondSel');
   el('filtroRegSel').value = '';
@@ -30822,13 +30829,14 @@ function renderOccasioni(){
   /* «Aste» (30 nov 2026): la porta delle aste a sinistra di «In palio»,
      sempre (era la tessera delle categorie), tranne col barattolo aperto */
   const aste = !vistaBarattolo;
-  /* «$₿aratto gratis» (7 dic 2026): l'ultimo, largo, sotto tutti */
+  /* «Non hai sats? Usa $₿aratto» (7 dic 2026): l'ultimo, largo, sotto
+     tutti */
   const sb = !vistaBarattolo && sbarattoRiquadroVivo();
   box.style.display = (vive.length || cerco || palio || aste || sb) ? '' : 'none';
   const firma = vive.map(v => v.id + (v.accesa() ? '!' : '')).join('|')
     + (cerco ? '|cerco' : '') + (aste ? '|aste' : '')
     + (palio ? '|palio' + (filtroPalio ? '!' : '') : '')
-    + (sb ? '|sbaratto' + viaEuroValuta() + (filtroSbaratto ? '!' : '') : '');
+    + (sb ? '|sbaratto' + viaEuroValuta() + (sbarattoFiltrabile() ? '+' : '') + (filtroSbaratto ? '!' : '') : '');
   if (firma === occasioniFirma) return;
   occasioniFirma = firma;
   box.innerHTML = vive.map(v => `
@@ -31729,19 +31737,14 @@ function toccaScoperta(id, daQuadro){
     if (el('filtroLampoInp')) el('filtroLampoInp').checked = false;
     if (el('filtroScontoInp')) el('filtroScontoInp').checked = false;
   } else if (!acceso) filtroPalio = false;
-  /* «$₿ARATTO GRATIS» STA DA SOLO DAL RIQUADRO (7 dic 2026, cantiere
-     sbaratto-articolo): il tocco promette gli articoli col bollino nero,
-     quindi spegne «Offerte» e «Sconti» (e «In palio», qui sopra), e
-     accendere una di loro spegne lui. Dal pannello Filtri resta in AND col
-     resto, come la spedizione gratis. */
+  /* LO SCONTO $₿ARATTO STA DA SOLO (7 dic 2026, la striscia nera): acceso
+     spegne «Offerte» e «Sconti» (e «In palio», qui sopra), e accendere una
+     di loro spegne lui. */
   if (!acceso && id === 'sbaratto') {
     filtroLampo = false; filtroSconto = false;
     if (el('filtroLampoInp')) el('filtroLampoInp').checked = false;
     if (el('filtroScontoInp')) el('filtroScontoInp').checked = false;
-  } else if (!acceso) {
-    filtroSbaratto = false;
-    if (el('filtroSbarattoInp')) el('filtroSbarattoInp').checked = false;
-  }
+  } else if (!acceso) filtroSbaratto = false;
   if (id === 'palio') {
     filtroPalio = !acceso;
   } else if (id === 'sconto') {
@@ -31749,7 +31752,6 @@ function toccaScoperta(id, daQuadro){
     if (el('filtroScontoInp')) el('filtroScontoInp').checked = !acceso;
   } else if (id === 'sbaratto') {
     filtroSbaratto = !acceso;
-    if (el('filtroSbarattoInp')) el('filtroSbarattoInp').checked = !acceso;
   } else {
     filtroLampo = !acceso;
     if (el('filtroLampoInp')) el('filtroLampoInp').checked = !acceso;
@@ -32187,8 +32189,8 @@ function renderGrid(items){
       data = data.filter(l => spedGratis(l) || spedGratisQui(l, 1));
     /* «In palio» (30 nov 2026): solo gli oggetti con l'estrazione viva */
     if (filtroPalio) data = data.filter(l => l.inPalio);
-    /* «$₿aratto gratis» (7 dic 2026): il giudice del bollino */
-    if (filtroSbaratto) data = data.filter(l => sbarattoGratis(l));
+    /* (7 dic 2026) gli articoli con lo sconto $₿aratto */
+    if (filtroSbaratto) data = data.filter(l => sbarattoConSconto(l));
 
     /* lo STESSO giudice della vetrina vera, o demo e vetrina
        ordinerebbero diverso */
@@ -32835,9 +32837,6 @@ const cardHTML = l => {
       </div>
       <div class="info">
         ${sponsor ? `<div class="card-sponsor">${PROMO_ETICHETTA}</div>` : ''}
-        ${/* LO SCONTO SBARATTO (3 dic 2026): chi vende offre il cambio a
-             chi paga in euro; lo vede solo chi vede «Non hai sats?» */
-          typeof sbarattoGratis === 'function' && sbarattoGratis(l) ? sbarattoBollino('card') : ''}
         <div class="title">${v18 ? (l.adultiPerche === 'maggiorenni' ? 'Solo maggiorenni' : 'Articolo per adulti') : esc(famigliaCard(l) && l.famigliaTitolo ? l.famigliaTitolo : l.title)}</div>
         ${/* RISERVATA (3 dic 2026, Andrea): si vede nel filtro «In palio»
              ma si entra solo iscrivendosi col link di chi regala */
@@ -42910,8 +42909,6 @@ function openDetail(id){
       </div>
       ${(p => p ? `<div class="pills">${p}</div>` : '')(
         spedBadge(l) + pilloleModalita(l)
-        /* (3 dic 2026) lo sconto Sbaratto di chi vende */
-        + (typeof sbarattoGratis === 'function' && sbarattoGratis(l) ? sbarattoBollino('scheda') : '')
         /* (2 nov 2026, swap-auto) come preferisce ricevere chi vende */
         + (l.incasso ? `<span class="pill pill-incasso">${l.incasso === 'onchain'
             ? P2P_OC_MONETA + 'Preferisce ricevere on-chain'
@@ -45419,6 +45416,7 @@ function closeSheet(){
   el('puntaSheet').classList.remove('open');
   el('lampoSheet').classList.remove('open');
   el('sbarattoArtSheet').classList.remove('open');
+  el('sbarattoSpiegaSheet').classList.remove('open');
   el('rifornisciSheet').classList.remove('open');
   el('estrazioneSheet').classList.remove('open');
   el('estrPagaSheet').classList.remove('open');
@@ -48909,30 +48907,76 @@ const ASTE_RIQUADRO = `
         decoding="async" onerror="this.remove()">
       <span class="sc-titolo" aria-hidden="true">Aste</span>
     </div>`;
-/* ══ «$₿ARATTO GRATIS»: IL FILTRO DEGLI ARTICOLI SCONTATI (7 dic 2026,
-   cantiere sbaratto-articolo; Andrea: «una card relativa proprio agli
-   articoli di sbaratto con cui si filtrano», piano approvato). Il riquadro
-   nero col logo, il vestito del tasto della cassa, LARGO E SOTTO TUTTI:
-   fra «Sconti» e «Cerco», e fra «Cerco» e «In palio», corre il nastro di
-   luce del disegno, e una striscia in mezzo lo taglierebbe. E' un filtro
-   come «In palio» (`filtroSbaratto`, `solo_sbaratto` al server): c'e' solo
-   a chi vede $₿aratto e se il server dice che il filtro trova qualcosa
-   (`occasioni.sbaratto`, col predicato del filtro); acceso resta in vista
-   anche se si svuota, cosi' si spegne dallo stesso riquadro. In franchi
-   per chi paga in franchi (mai «euro» a Lugano, 26 nov). */
+/* ══ «NON HAI SATS? USA $₿ARATTO» (7 dic 2026 sera, cantiere
+   sbaratto-articolo; card e idea di Andrea). Era «$₿aratto gratis» col
+   bollino: tolto, perche' «gratis» dipende dal libro P2P (CANTIERI, «VIA
+   IL BOLLINO»). Ora la striscia fa due cose: AL PRIMO TOCCO spiega in tre
+   passi come si compra pagando in euro, e il tasto del foglio accende il
+   filtro degli articoli dove chi vende offre lo sconto (3, 5 o 10%, il
+   predicato del server `_where_sbaratto`); DAL SECONDO filtra subito, e la
+   «i» nell'angolo riapre i passi. Se nessuno offre lo sconto
+   (`occasioni.sbaratto` = 0) il tocco apre solo i passi. Acceso resta in
+   vista e si spegne dallo stesso riquadro, come «In palio».
+   Il riquadro nero col logo, il vestito del tasto della cassa, LARGO E
+   SOTTO TUTTI: fra «Sconti» e «Cerco», e fra «Cerco» e «In palio», corre
+   il nastro di luce del disegno, e una striscia in mezzo lo taglierebbe.
+   La frase grande e' quella del foglio QR («Non hai sats? Usa $₿aratto»,
+   4 dic). In franchi per chi paga in franchi (mai «euro» a Lugano). */
+const SB_SPIEGA_VISTA = 'barattolo_sbaratto_spiega_vista';
 function sbarattoRiquadroVivo(){
-  return viaEuroPerMe() && (filtroSbaratto
-    || (!DEMO && !!(occasioniServer && occasioniServer.sbaratto)));
+  return viaEuroPerMe() && !DEMO && !VETRINA;
+}
+function sbarattoFiltrabile(){
+  return filtroSbaratto || !!(occasioniServer && occasioniServer.sbaratto);
+}
+/* chi vende offre lo sconto su questo articolo, e si compra adesso: il
+   gemello di `_where_sbaratto` (per la griglia della demo) */
+function sbarattoConSconto(l){
+  return sbarattoPct(l) > 0 && !esaurito(l) && !inFerie(l) && !astaE(l);
 }
 const sbarattoRiquadro = () => `
     <div class="scoprire-card occ-sbaratto${filtroSbaratto ? ' attiva' : ''}" role="button" tabindex="0"
-         data-sbaratto="1" aria-label="$₿aratto gratis" aria-pressed="${filtroSbaratto ? 'true' : 'false'}"
-         onclick="toccaScoperta('sbaratto')"
-         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();toccaScoperta('sbaratto');}">
-      <span class="stella" aria-hidden="true"></span>
-      <span class="sb-occ-riga">${viaEuroLogo()}<span class="sb-occ-gratis">gratis</span></span>
-      <span class="sb-occ-sotto">${viaEuroValuta() === 'CHF' ? 'paghi in franchi' : 'paghi in euro'}, senza commissione</span>
+         data-sbaratto="1" aria-label="$₿aratto: non hai sats? Paga in euro" aria-pressed="${filtroSbaratto ? 'true' : 'false'}"
+         onclick="toccaSbarattoRiquadro()"
+         onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toccaSbarattoRiquadro();}">
+      <span class="sb-occ-tasto"><span class="stella" aria-hidden="true"></span><span class="sb-occ-riga">${viaEuroLogo()}</span></span>
+      <span class="sb-occ-coda">Non hai sats? ${viaEuroValuta() === 'CHF' ? 'Paga in franchi' : 'Paga in euro'}<button type="button" class="sb-occ-info" aria-label="Come funziona"
+              onclick="event.stopPropagation();apriSbarattoSpiega()">i</button></span>
     </div>`;
+function toccaSbarattoRiquadro(){
+  let vista = false;
+  try { vista = localStorage.getItem(SB_SPIEGA_VISTA) === '1'; } catch(e) {}
+  /* spegnere si spegne sempre dal riquadro; accendere solo se c'e' qualcosa
+     e i passi sono gia' stati visti una volta */
+  if (filtroSbaratto || (vista && sbarattoFiltrabile())) { toccaScoperta('sbaratto'); return; }
+  apriSbarattoSpiega();
+}
+/* ...e il suo foglio: tre passi e il tasto. La valuta e i metodi sono
+   quelli di chi guarda (mai «euro» a Lugano) */
+function apriSbarattoSpiega(){
+  haptic();
+  try { localStorage.setItem(SB_SPIEGA_VISTA, '1'); } catch(e) {}
+  const chf = viaEuroValuta() === 'CHF';
+  el('sbarattoSpiegaTit').innerHTML = viaEuroLogo() + (chf ? ': paghi in franchi' : ': paghi in euro');
+  /* a chi paga in euro mai «sats» (prova del 4 dic, voci 12 e 13); il
+     deposito di garanzia detto sempre (Andrea, 7 dic sera) */
+  el('sbarattoSpiegaPassi').innerHTML = [
+    'Scegli un articolo e tocca <b>Acquista</b>.',
+    'In cassa tocca ' + viaEuroLogo() + ': ti diciamo quanto e a chi pagare.',
+    'Paga e tocca <b>Ho inviato ' + (chf ? 'i franchi' : 'gli euro') + '</b>.'
+  ].map((t, i) => '<div class="sb-passo"><span class="sb-passo-n">' + (i + 1) + '</span><span>' + t + '</span></div>').join('')
+    + '<div class="sb-passo-garanzia">🔒 Sei protetto dal deposito di garanzia di Barattolo.</div>';
+  const vedi = !filtroSbaratto && sbarattoFiltrabile();
+  el('sbarattoSpiegaOk').textContent = vedi ? 'Vedi gli sconti' : 'Ho capito';
+  el('sbarattoSpiegaOk').dataset.vedi = vedi ? '1' : '';
+  el('sheetBg').classList.add('open');
+  el('sbarattoSpiegaSheet').classList.add('open');
+}
+function okSbarattoSpiega(){
+  const vedi = el('sbarattoSpiegaOk').dataset.vedi === '1';
+  navIndietro();
+  if (vedi && !filtroSbaratto) toccaScoperta('sbaratto');
+}
 const inPalioRiquadro = () => `
     <div class="scoprire-card occ-palio${filtroPalio ? ' attiva' : ''}" role="button" tabindex="0"
          data-palio="1" aria-label="In palio" aria-pressed="${filtroPalio ? 'true' : 'false'}"
@@ -93511,10 +93555,6 @@ let myViaEuro = false;      // il cancello, da /api/me
    ({tg_id: percento}) */
 let mySbaratto = 0, mySbarattoCassetto = false, mySbarattoScelte = [];
 let sbarattoAgio = 0, sbarattoPremioMax = 0, sbarattoVenditori = {};
-/* (7 dic 2026, card di Andrea) il tetto da cui l'articolo prende il
-   bollino «$₿aratto gratis», da /api/me (SBARATTO_BOLLINO_DA): 0 = un
-   server di ieri, che il numero non lo manda */
-let sbarattoBollinoDa = 0;
 /* (7 dic 2026, cantiere sbaratto-articolo) ...e gli articoli col tetto loro,
    anche 0 ({chiave: percento}): tutti a chi vede $₿aratto, i propri agli
    altri (vedi LO SCONTO PER ARTICOLO, piu' sotto) */
@@ -93784,25 +93824,6 @@ function sbarattoPct(l){
 function viaEuroSconto(){
   const p = sbarattoPct(currentListing);
   return p > 0 ? {pct: p, agio: sbarattoAgio, premioMax: sbarattoPremioMax} : null;
-}
-/* il bollino «$₿aratto gratis» su card e scheda: chi vende lo offre e
-   l'annuncio si compra adesso. SOLO DOVE E' VERO (7 dic 2026, card di
-   Andrea «Bollino solo col 10%»): dal tetto `sbarattoBollinoDa` in su,
-   che copre tutto il cambio; il 3% e il 5% restano card normali e lo
-   sconto vale lo stesso in cassa. Gemello di `_where_sbaratto` (la
-   striscia e il filtro) nel server. */
-function sbarattoGratis(l){
-  const p = sbarattoPct(l);
-  return p > 0 && p >= sbarattoBollinoDa && !esaurito(l) && !inFerie(l) && !astaE(l);
-}
-/* IL BOLLINO «$₿aratto gratis» (7 dic 2026, scelta A di Andrea): nero col
-   logo, come il tasto della cassa, al posto di «⚡ Sbaratto gratis».
-   «gratis» e non «−5%»: lo sconto toglie solo la commissione (a chi vende
-   solo il minimo, 6 dic), e chi compra paga il prezzo dell'annuncio. */
-function sbarattoBollino(dove){
-  return dove === 'scheda'
-    ? '<span class="pill pill-sbaratto">' + viaEuroLogo() + ' gratis</span>'
-    : '<div class="card-sbaratto">' + viaEuroLogo() + ' gratis</div>';
 }
 /* IL TASTO SUL MIO ANNUNCIO (7 dic 2026): sotto l'offerta lampo, dove c'e'
    il cassetto «⚡ Sbaratto gratis» del Profilo (lo vedono tutti quelli che
@@ -139337,7 +139358,6 @@ async function avvia(){
       ? me.sbaratto_scelte.map(Number).filter(n => n > 0) : [];
     sbarattoAgio = Math.max(0, Number(me.sbaratto_agio) || 0);
     sbarattoPremioMax = Math.max(0, Number(me.sbaratto_premio_max) || 0);
-    sbarattoBollinoDa = Math.max(0, Number(me.sbaratto_bollino_da) || 0);
     sbarattoVenditori = (me.sbaratto_venditori && typeof me.sbaratto_venditori === 'object')
       ? me.sbaratto_venditori : {};
     /* (7 dic 2026) ...e gli articoli col tetto loro (un server di ieri tace) */

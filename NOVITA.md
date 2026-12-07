@@ -1548,8 +1548,8 @@ leva: SALVADANAIO_VENDE_GRATIS accesa di serie (il salvadanaio è per ora solo d
 pubblico: no
 
 ## 2026-12-07 · sbaratto-articolo
-frase: Chi vende può offrire la commissione di $₿aratto anche su un articolo solo: nella scheda del tuo annuncio, sotto l'offerta lampo, tocca «$₿aratto: offri la commissione» e scegli 3%, 5% o 10%. Col 10% l'articolo prende il bollino nero «$₿aratto gratis», e in home la striscia «$₿aratto gratis · paghi in euro, senza commissione» mostra tutti gli articoli col bollino.
-dove: la scheda del proprio annuncio (sotto «⚡ Lancia un'offerta lampo»), le card del mercatino, la home sotto «In palio» e il pannello «Filtro».
+frase: Chi vende può offrire la commissione di $₿aratto anche su un articolo solo: nella scheda dell'annuncio, sotto l'offerta lampo, tocca «$₿aratto: offri la commissione» (così si chiama ora anche il cassetto del Profilo). In home il tasto nero $₿aratto, con sotto «Non hai sats? Paga in euro», spiega in tre passi come comprare in euro e mostra gli articoli con lo sconto.
+dove: la scheda del proprio annuncio (sotto «⚡ Lancia un'offerta lampo») e la home sotto «In palio».
 leva: SBARATTO_SCONTO_ATTIVO
 pubblico: no
 

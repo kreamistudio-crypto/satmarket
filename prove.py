@@ -53680,10 +53680,10 @@ def prove_verde_e_filtri():
     _pan = mini[mini.index('id="filtroSpedInp"'):
                 mini.index('id="filtroAstaInp"')]
     _spunte = re.findall(r'id="filtro(\w+?)Inp"', _pan)
-    # (7 dic 2026, cantiere sbaratto-articolo) «$₿aratto gratis» dopo
-    # «In sconto», prima di «All'asta»
+    # (7 dic 2026 sera) la spunta «$₿aratto gratis» non c'e' piu': il
+    # filtro degli articoli scontati e' della striscia nera in home
     prova("«Spedizione gratis» sta accanto a «Spedizione»",
-          ["Sped", "SpedGratis", "Ritiro", "Dig", "Lampo", "Sconto", "Sbaratto"],
+          ["Sped", "SpedGratis", "Ritiro", "Dig", "Lampo", "Sconto"],
           _spunte)
 
 
@@ -62664,7 +62664,7 @@ LEVE_NEL_LIBRO = {
     "CHAT_SPUNTE": "le due ✓✓ diventano arancioni",
     "VIA_EURO_SOLO_ADMIN": "«Non hai sats?», pagare un oggetto in euro",
     "VIA_EURO_ONCHAIN": "«Non hai sats?», pagare un oggetto in euro",
-    "SBARATTO_SCONTO_ATTIVO": "«⚡ Sbaratto gratis»",
+    "SBARATTO_SCONTO_ATTIVO": "«$₿aratto: offri la commissione», lo sconto del cambio",
     "SALVADANAIO_ATTIVO": "«🐷 Salvadanaio di vendita»",
     "SALVADANAIO_SOLO_ADMIN": "«🐷 Salvadanaio di vendita»",
     "SALVADANAIO_DALL_ORDINE": "Il salvadanaio nella versione di Alan",
@@ -132426,9 +132426,12 @@ def prove_profilo_elegante():
     voci_h = re.findall(r'<div class="acc[^"]*" id="[^"]+"[^>]*>\s*<button[^>]*class="acc-h"[^>]*>(.*?)</button>',
                         vista, re.S)
     # (4 dic 2026 sera, Andrea: il cassetto di $₿aratto e' tutto nero col
-    # logo dentro) l'unica voce senza icona: l'icona e' il logo
-    prova("le voci dentro tengono l'icona (o, quella di $₿aratto, il logo)", [],
-          [v[:40] for v in voci_h if 'class="em' not in v and 'class="sb-pill"' not in v])
+    # logo dentro) l'unica voce senza icona: l'icona e' il logo. Anche il
+    # cassetto di chi vende (7 dic 2026 sera, «$₿aratto: offri la
+    # commissione»): al posto del ⚡ il logo nero
+    prova("le voci dentro tengono l'icona (o, quelle di $₿aratto, il logo)", [],
+          [v[:40] for v in voci_h if 'class="em' not in v and 'class="sb-pill"' not in v
+           and 'class="logo-sb"' not in v])
 
     # --- 6) I NOMI DECISI ---
     inc = vista[campate["grpIncassi"][0]:campate["grpIncassi"][1]]
@@ -230676,10 +230679,16 @@ def prove_sconto_sbaratto():
           "tetto, e chi lo offre solo a chi vede «Non hai sats?»", True,
           'profilo["sbaratto_cassetto"] = bool(SBARATTO_SCONTO_ATTIVO and giroconto_attivo())' in me
           and "if profilo[\"via_euro\"] else {})" in me)
-    prova("la leva accesa di serie, e le scelte 3/5/10 col 5 della proposta",
+    prova("la leva accesa di serie, e le scelte 3/5/10 col 10 della proposta "
+          "(7 dic sera, Andrea: «il 10% lascialo»)",
           True, "    SBARATTO_SCONTO_ATTIVO = True\n" in srv
           and "SBARATTO_SCONTO_SCELTE = (3, 5, 10)" in srv
-          and "SBARATTO_SCONTO_PROPOSTA = 5" in srv)
+          and "SBARATTO_SCONTO_PROPOSTA = 10" in srv)
+    _ns = {}
+    exec(re.search(r"\n(SBARATTO_SCONTO_SCELTE = .*?)\n", srv).group(1)
+         + "\n" + re.search(r"\n(SBARATTO_SCONTO_PROPOSTA = .*?)\n", srv).group(1), _ns)
+    prova("...la proposta e' una delle scelte (il tasto la scrive com'e')", True,
+          _ns["SBARATTO_SCONTO_PROPOSTA"] in _ns["SBARATTO_SCONTO_SCELTE"])
     prova("il bot: /sbaratto_proposta (solo admin, nel gruppo e in privato) e i "
           "tasti «✅ Accetto» / «No grazie»", True,
           '"/sbaratto_proposta": comando_sbaratto_proposta}' in srv
@@ -230689,8 +230698,8 @@ def prove_sconto_sbaratto():
           and '"callback_data": "sb:si"' in srv and '"callback_data": "sb:no"' in srv)
     prova("...il testo della proposta e' quello approvato", True,
           "Novità: chi non ha sats ora può comprare i tuoi oggetti pagando in "
-          "\"\n    \"euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Vendi "
-          "\"\n    \"di più e ricevi sempre sats." in srv)
+          "\"\n    \"euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Paghi "
+          "\"\n    \"solo quanto serve. Vendi di più e ricevi sempre sats." in srv)
 
     # --- il bot, coi tasti: accetto e no grazie ---------------------
     cb_db = _sq.connect(":memory:", check_same_thread=False)
@@ -230708,7 +230717,7 @@ def prove_sconto_sbaratto():
         mandati.append((metodo, dati))
         return {"ok": True}
     acb = dict(amb, db=lambda: _ConCb(), bot_api=bot_api,
-               giroconto_attivo=lambda: True, SBARATTO_SCONTO_PROPOSTA=5)
+               giroconto_attivo=lambda: True, SBARATTO_SCONTO_PROPOSTA=10)
     exec("async " + pezzo("callback_sbaratto"), acb)
 
     def tocco(chi, dati):
@@ -230717,8 +230726,8 @@ def prove_sconto_sbaratto():
     tocco(222, "si")
     tocco(333, "no")
     tocco(444, "boh")
-    prova("«✅ Accetto» accende il 5% per chi tocca; «No grazie» non accende "
-          "niente; un tasto storto non fa nulla", [5, 0, 0],
+    prova("«✅ Accetto» accende il 10% per chi tocca; «No grazie» non accende "
+          "niente; un tasto storto non fa nulla", [10, 0, 0],
           [amb["sbaratto_percento"](cb_db, 222), amb["sbaratto_percento"](cb_db, 333),
            amb["sbaratto_percento"](cb_db, 444)])
     prova("...le risposte restano scritte, e i tasti spariscono dal messaggio",
@@ -230845,16 +230854,17 @@ console.log(JSON.stringify({casi, provaE, minimi}));
           "viaEuroSconto(), viaEuroPriorita) : null)" in _fn_js(mini, "function viaEuroOfferta(sats){")
           and "viaEuroSconto" not in _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){"))
     sp = _fn_js(mini, "function sbarattoPct(l){")
-    prova("il bollino solo a chi vede «Non hai sats?», mai sui miei annunci, "
-          "e non su esauriti, ferie e aste", True,
+    prova("lo sconto solo a chi vede «Non hai sats?», mai sui miei annunci; il "
+          "filtro della striscia non su esauriti, ferie e aste", True,
           "!viaEuroPerMe()" in sp and "String(l.sellerId) === String(myTgId)" in sp
-          and "!esaurito(l) && !inFerie(l) && !astaE(l)" in _fn_js(mini, "function sbarattoGratis(l){")
-          and "sbarattoGratis(l) ? sbarattoBollino('card') : ''" in mini
-          and "sbarattoGratis(l) ? sbarattoBollino('scheda') : ''" in mini)
+          and "!esaurito(l) && !inFerie(l) && !astaE(l)" in _fn_js(mini, "function sbarattoConSconto(l){"))
     rs = _fn_js(mini, "function renderSbaratto(){")
-    prova("il cassetto «⚡ Sbaratto gratis»: la frase approvata e Spento · 3% · "
+    prova("il cassetto «$₿aratto: offri la commissione» (fino al 7 dic «⚡ Sbaratto "
+          "gratis»): il nome col logo, la frase approvata e Spento · 3% · "
           "5% · 10%, salvato con POST /api/me/sbaratto", True,
           'id="accSbaratto"' in mini
+          and "<span><span class=\"logo-sb\">$<span class=\"b\">B</span>aratto</span>: offri la commissione</span>" in mini
+          and "Sbaratto gratis <span class=\"conta\"" not in mini
           and "Se chi compra paga in euro con Sbaratto, offro io il costo del cambio fino al" in rs
           and "tasto(0, 'Spento')" in rs and "mySbarattoScelte.map(" in rs
           and "`${API_BASE}/me/sbaratto`" in _fn_js(mini, "async function setSbaratto(v){")
@@ -231146,23 +231156,23 @@ def prove_sbaratto_articolo():
     sbaratto-articolo; piano approvato da Andrea alle 19:12, «la A»). Chi
     vende offre la commissione anche su un articolo solo, dal foglio del
     suo annuncio sotto l'offerta lampo, e l'articolo VINCE sul negozio
-    (anche col suo «Nessuno»); il bollino nero «$₿aratto gratis»; il
-    riquadro nero sotto le occasioni e la spunta dei Filtri, col giudice
-    del server. Provato: la chiave (famiglia o annuncio) uguale in Python,
+    (anche col suo «Nessuno»). Niente bollino (7 dic 2026 sera, card di
+    Andrea «Toglierlo, sconto solo in cassa»): la striscia nera «Non hai
+    sats? Usa $₿aratto» sotto le occasioni spiega i tre passi al primo
+    tocco e poi filtra gli articoli con lo sconto, col giudice del server. Provato: la chiave (famiglia o annuncio) uguale in Python,
     in SQL e nel telefono; la precedenza articolo > negozio e «la riga
     solo se diversa»; il filtro su un database vero (aste, ferie, miei,
     famiglie, righe d'altri); la rotta del foglio (solo chi vende, attivo,
     non all'asta, accendere solo col cassetto); il telefono che fa lo
-    stesso conto, le scritte approvate, il riquadro e il tocco che sta da
-    solo; le cuciture. Ogni giudice con la sua controprova."""
+    stesso conto, le scritte, il riquadro coi suoi tre passi e il tocco che
+    sta da solo; le cuciture; il bollino che non torna. Ogni giudice con la sua controprova."""
     print("\n[lo sconto $₿aratto per articolo]")
     import asyncio
     import sqlite3 as _sq
     import tempfile as _tf
     mini = open("miniapp.html", encoding="utf-8").read()
     amb = {"re": re, "time": time, "sqlite3": _sq,
-           "SBARATTO_SCONTO_ATTIVO": True, "SBARATTO_SCONTO_SCELTE": (3, 5, 10),
-           "SBARATTO_BOLLINO_DA": 10}
+           "SBARATTO_SCONTO_ATTIVO": True, "SBARATTO_SCONTO_SCELTE": (3, 5, 10)}
     nomi = ("sbaratto_percento_valido", "sbaratto_percento", "sbaratto_imposta",
             "_tabelle_sbaratto", "sbaratto_chiave", "_campo_annuncio",
             "sbaratto_percento_annuncio", "sbaratto_imposta_annuncio",
@@ -231264,7 +231274,7 @@ def prove_sbaratto_articolo():
           [pa(con, _a(con, 2)), rotto["sbaratto_percento_annuncio"](con, _a(con, 2))])
 
     an = amb["sbaratto_annunci"]
-    prova("gli articoli col tetto loro: tutti (per il bollino di chi vede "
+    prova("gli articoli col tetto loro: tutti (per la cassa di chi vede "
           "$₿aratto) o solo i miei (per il tasto del foglio); la riga di chi "
           "non ha l'articolo (un account unito, un annuncio cancellato) non "
           "arriva al telefono, come non conta nel server",
@@ -231276,9 +231286,9 @@ def prove_sbaratto_articolo():
         "\"JOIN annunci a ON a.venditore_id=sa.venditore_id AND sa.chiave=\"\n"
         "           + _SBARATTO_CHIAVE_SQL", "\"\""), amb, rotto)
     prova("controprova: senza il legame con l'articolo la riga d'altri accende "
-          "il bollino sul telefono", 10, rotto["sbaratto_annunci"](con).get("a:4"))
+          "lo sconto sul telefono", 10, rotto["sbaratto_annunci"](con).get("a:4"))
 
-    # --- il filtro «$₿aratto gratis» su un database vero ---------------
+    # --- il filtro della striscia nera su un database vero --------------
     ws = amb["_where_sbaratto"]
 
     def _filtro(w, escludi=0):
@@ -231287,33 +231297,29 @@ def prove_sbaratto_articolo():
             "SELECT a.id FROM annunci a WHERE a.stato='attivo'" + sql
             + " ORDER BY a.id", par)]
 
-    # IL BOLLINO SOLO COL 10% (7 dic 2026, card di Andrea): il negozio 333
-    # sale al 10% (il «Nessuno» del 2 e della famiglia u:8 restano), 222
-    # resta al 5%, la famiglia u:10 al 3%; una famiglia nuova di 444 al 10%
+    # OGNI TETTO (7 dic 2026 sera, niente bollino): il negozio 333 sale al
+    # 10% (il «Nessuno» del 2 e della famiglia u:8 restano), 222 resta al
+    # 5%, la famiglia u:10 al 3%; una famiglia nuova di 444 al 10%
     amb["sbaratto_imposta"](con, 333, 10)
     for riga in ((14, 444, "u:14", "attivo", 0), (15, 444, "u:14", "attivo", 0)):
         con.execute("INSERT INTO annunci VALUES(?,?,?,?,?)", riga)
     imp(con, _a(con, 15), 10)
-    prova("il filtro: il negozio al 10% si', il suo «Nessuno» no; il 10% di un "
-          "articolo o di una famiglia intera di un negozio senza si'; SOTTO IL "
-          "10% NO (il negozio al 5%, la famiglia al 3%: lo sconto vale in "
-          "cassa, ma «gratis» non e' detto); fuori aste, ferie, venduti, righe "
-          "d'altri e tetti storti; i miei fuori",
-          [[1], [1, 3, 14, 15]],
+    prova("il filtro: ogni tetto (il negozio al 10% e al 5%, la famiglia al "
+          "3%, l'articolo al 10% di un negozio senza), mai il «Nessuno»; fuori "
+          "aste, ferie, venduti, righe d'altri e tetti storti; i miei fuori",
+          [[1, 7], [1, 3, 7, 10, 11, 14, 15]],
           [_filtro(ws, 444), _filtro(ws)])
     rotto = {}
     exec(pezzo("_where_sbaratto").replace(
-        " if int(p) >= SBARATTO_BOLLINO_DA]", "]"), amb, rotto)
-    prova("controprova: senza la soglia del bollino entrano il negozio al 5% "
-          "e la famiglia al 3%", [True, True, True],
-          [7 in _filtro(rotto["_where_sbaratto"]),
-           10 in _filtro(rotto["_where_sbaratto"]),
-           11 in _filtro(rotto["_where_sbaratto"])])
-    amb["SBARATTO_BOLLINO_DA"] = 20
-    prova("...una soglia sopra tutte le scelte non trova niente, senza un "
-          "«IN ()» che la WHERE non digerisce", [(" AND 0", []), []],
+        "\"ss.tg_id=a.venditore_id), 0) IN (\"\n           + \",\".join(str(p) for p in tetti) + \")\")",
+        "\"ss.tg_id=a.venditore_id), 0) > 0\")"), amb, rotto)
+    prova("controprova: senza l'elenco delle scelte il tetto storto (7%) "
+          "scritto a mano entra", True, 13 in _filtro(rotto["_where_sbaratto"]))
+    amb["SBARATTO_SCONTO_SCELTE"] = ()
+    prova("...senza scelte il filtro non trova niente, senza un «IN ()» che "
+          "la WHERE non digerisce", [(" AND 0", []), []],
           [ws(adesso, 222), _filtro(ws, 222)])
-    amb["SBARATTO_BOLLINO_DA"] = 10
+    amb["SBARATTO_SCONTO_SCELTE"] = (3, 5, 10)
     rotto = {}
     exec(pezzo("_where_sbaratto").replace(
         "COALESCE((SELECT sa.percento", "COALESCE((SELECT ss2.percento FROM "
@@ -231331,7 +231337,7 @@ def prove_sbaratto_articolo():
     prova("controprova: senza la riga delle aste l'asta entra", True,
           5 in _filtro(rotto["_where_sbaratto"], 222))
 
-    # LA LEVA SPENTA: niente bollino, niente filtro, niente righe
+    # LA LEVA SPENTA: niente sconto, niente filtro, niente righe
     amb["SBARATTO_SCONTO_ATTIVO"] = False
     prova("a leva spenta: tetto 0, nessun articolo, il filtro non trova niente",
           [0, {}, (" AND 0", []), []],
@@ -231424,7 +231430,7 @@ def prove_sbaratto_articolo():
     _sh.rmtree(cartella, ignore_errors=True)
 
     # --- le cuciture del server ---------------------------------------
-    prova("le tabelle nascono all'avvio: il filtro della vetrina le legge "
+    prova("le tabelle nascono all'avvio: il filtro della striscia le legge "
           "nella WHERE, e una che manca sarebbe un 500 sulla home", True,
           "@app.on_event(\"startup\")\nasync def crea_tabelle_sbaratto():" in _SORGENTE
           and "_tabelle_sbaratto(con)" in pezzo("crea_tabelle_sbaratto")
@@ -231436,26 +231442,27 @@ def prove_sbaratto_articolo():
               mini, "async function setSbarattoArticolo(v){"))
     la = pezzo("lista_annunci")
     prova("la vetrina: `solo_sbaratto` e il riquadro col giudice unico (i miei "
-          "fuori, come il bollino); una tabella che manca vale «niente»", True,
+          "fuori); una tabella che manca vale «niente»", True,
           "solo_sbaratto: int = 0," in la
           and la.count("_where_sbaratto(_ora, user[\"id\"] if user else 0)") == 2
           and "occ[\"sbaratto\"] = 1 if con.execute(" in la
           and la.index("occ[\"sbaratto\"] = 0") < la.index("except sqlite3.OperationalError:\n                occ[\"sbaratto\"] = 0"))
     me = pezzo("mio_profilo")
     prova("/api/me: gli articoli col tetto loro, tutti a chi vede $₿aratto, "
-          "i propri agli altri; e la soglia del bollino, che il telefono legge",
+          "i propri agli altri; NIENTE BOLLINO: la soglia non c'e' piu' ne' "
+          "nel server ne' nel telefono",
           True,
           "profilo[\"sbaratto_annunci\"] = sbaratto_annunci(\n"
           "            con_sb, None if profilo[\"via_euro\"] else user[\"id\"])" in me
-          and "profilo[\"sbaratto_bollino_da\"] = SBARATTO_BOLLINO_DA" in me
-          and "sbarattoBollinoDa = Math.max(0, Number(me.sbaratto_bollino_da) || 0);" in mini)
+          and "sbaratto_bollino_da" not in me and "SBARATTO_BOLLINO_DA" not in _SORGENTE
+          and "sbarattoBollinoDa" not in mini)
 
     # --- il telefono ---------------------------------------------------
     banco_js = ("""
 let myTgId = 222, euroOk = true, valuta = 'EUR', DEMO = false, VETRINA = false;
 function viaEuroPerMe(){ return euroOk; }
 function viaEuroValuta(){ return valuta; }
-let sbarattoVenditori = {}, sbarattoAnnunci = {}, sbarattoBollinoDa = 10;
+let sbarattoVenditori = {}, sbarattoAnnunci = {};
 let mySbaratto = 0, mySbarattoCassetto = true, mySbarattoScelte = [3, 5, 10];
 let filtroSbaratto = false, occasioniServer = null;
 function esaurito(l){ return !!l.esaurito; }
@@ -231468,19 +231475,30 @@ const API_BASE = '/api';
 function authHdr(){ return 'x'; }
 function renderSbarattoArticolo(){ disegni++; }
 function renderSbaratto(){}
+const memoria = {}, aperti = [], filtri = [];
+const localStorage = {getItem: k => (k in memoria ? memoria[k] : null), setItem: (k, v) => { memoria[k] = String(v); }};
+const elementi = {};
+function el(id){ return elementi[id] || (elementi[id] = {id: id, innerHTML: '', textContent: '', dataset: {},
+  classList: {add: c => aperti.push(id + ':' + c), remove(){}}}); }
+function navIndietro(){ aperti.push('indietro'); }
+function toccaScoperta(id){ filtri.push(id); filtroSbaratto = !filtroSbaratto; }
 async function fetch(url, opt){ chiamate.push([url, JSON.parse(opt.body)]); return await risposte.shift(); }
 """ + _fn_js(mini, "function viaEuroLogo(){")
         + _fn_js(mini, "function sbarattoChiave(l){")
         + _fn_js(mini, "function sbarattoTettoDi(l, negozio){")
         + _fn_js(mini, "function sbarattoPct(l){")
-        + _fn_js(mini, "function sbarattoGratis(l){")
-        + _fn_js(mini, "function sbarattoBollino(dove){")
+        + _fn_js(mini, "function sbarattoConSconto(l){")
         + _fn_js(mini, "function sbarattoTastoTesto(l){")
         + _fn_js(mini, "function sbarattoTastoMio(l){")
         + _riga_js(mini, "let sbarattoArtGiro = ")
         + _fn_js(mini, "async function setSbarattoArticolo(v){")
+        + _riga_js(mini, "const SB_SPIEGA_VISTA = ")
         + _fn_js(mini, "function sbarattoRiquadroVivo(){")
+        + _fn_js(mini, "function sbarattoFiltrabile(){")
         + pezzo_js(mini, "const sbarattoRiquadro = () => `", "`;\n") + "`;\n"
+        + _fn_js(mini, "function toccaSbarattoRiquadro(){")
+        + _fn_js(mini, "function apriSbarattoSpiega(){")
+        + _fn_js(mini, "function okSbarattoSpiega(){")
         + """
 const L = (id, sellerId, extra) => Object.assign({id: id, sellerId: sellerId, famiglia: ''}, extra || {});
 const ok = (o) => Promise.resolve({ok: true, json: async () => o});
@@ -231495,13 +231513,10 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
              sbarattoPct(L(4, 444, {famiglia: 'u:9'})), sbarattoPct(L(5, 222)),
              sbarattoPct(L(6, 444))];
   euroOk = false; out.pctSenzaEuro = sbarattoPct(L(1, 333)); euroOk = true;
-  out.gratis = [sbarattoGratis(L(3, 444)), sbarattoGratis(L(3, 444, {asta: true})),
-                sbarattoGratis(L(3, 444, {esaurito: true})), sbarattoGratis(L(3, 444, {ferie: true})),
-                sbarattoGratis(L(2, 333)), sbarattoGratis(L(1, 333)),
-                sbarattoGratis(L(4, 444, {famiglia: 'u:9'}))];
-  /* un server di ieri non manda la soglia: il bollino come prima */
-  sbarattoBollinoDa = 0; out.gratis.push(sbarattoGratis(L(1, 333))); sbarattoBollinoDa = 10;
-  out.bollino = [sbarattoBollino('card'), sbarattoBollino('scheda')];
+  out.conSconto = [sbarattoConSconto(L(3, 444)), sbarattoConSconto(L(3, 444, {asta: true})),
+                sbarattoConSconto(L(3, 444, {esaurito: true})), sbarattoConSconto(L(3, 444, {ferie: true})),
+                sbarattoConSconto(L(2, 333)), sbarattoConSconto(L(1, 333)),
+                sbarattoConSconto(L(4, 444, {famiglia: 'u:9'}))];
   sbarattoAnnunci = {}; mySbaratto = 0;
   out.tasti = [sbarattoTastoTesto(L(5, 222))];
   mySbaratto = 5; out.tasti.push(sbarattoTastoTesto(L(5, 222)));
@@ -231516,8 +231531,29 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
   filtroSbaratto = true; out.vivo.push(sbarattoRiquadroVivo());
   euroOk = false; out.vivo.push(sbarattoRiquadroVivo()); euroOk = true; filtroSbaratto = false;
   DEMO = true; occasioniServer = {sbaratto: 1}; out.vivo.push(sbarattoRiquadroVivo()); DEMO = false;
+  out.filtrabile = [sbarattoFiltrabile()];
+  occasioniServer = {sbaratto: 0}; out.filtrabile.push(sbarattoFiltrabile());
+  out.riqVuoto = sbarattoRiquadro();
+  filtroSbaratto = true; out.filtrabile.push(sbarattoFiltrabile()); filtroSbaratto = false;
+  occasioniServer = {sbaratto: 1};
   out.riq = sbarattoRiquadro(); valuta = 'CHF'; out.riqChf = sbarattoRiquadro(); valuta = 'EUR';
   filtroSbaratto = true; out.riqAcceso = sbarattoRiquadro(); filtroSbaratto = false;
+  /* I TRE PASSI: al primo tocco il foglio, il suo tasto accende il filtro;
+     dal secondo filtra subito; acceso si spegne; senza articoli scontati
+     solo i passi */
+  const giri = [];
+  toccaSbarattoRiquadro();
+  giri.push([filtri.length, aperti.slice(), el('sbarattoSpiegaOk').textContent, el('sbarattoSpiegaPassi').innerHTML]);
+  okSbarattoSpiega(); giri.push([filtri.slice(), filtroSbaratto, aperti.pop()]);
+  toccaSbarattoRiquadro(); giri.push([filtri.length, filtroSbaratto]);
+  aperti.length = 0;
+  toccaSbarattoRiquadro(); giri.push([filtri.length, filtroSbaratto, aperti.length]);
+  filtroSbaratto = false; occasioniServer = {sbaratto: 0};
+  toccaSbarattoRiquadro(); giri.push([filtri.length, el('sbarattoSpiegaOk').textContent]);
+  okSbarattoSpiega(); giri.push([filtri.length, filtroSbaratto]);
+  valuta = 'CHF'; apriSbarattoSpiega();
+  giri.push([el('sbarattoSpiegaTit').innerHTML, el('sbarattoSpiegaPassi').innerHTML]); valuta = 'EUR';
+  out.giri = giri;
   /* il foglio: la scelta ottimista, poi il patto della riga del server */
   mySbaratto = 5; sbarattoAnnunci = {}; currentListing = L(5, 222);
   const giro = [];
@@ -231558,22 +231594,16 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
         prova("il tetto nel telefono: il negozio, l'articolo che vince anche col "
               "suo 0, la famiglia, mai i miei; solo a chi vede $₿aratto",
               [[5, 0, 10, 3, 0, 0], 0], [r.get("pct"), r.get("pctSenzaEuro")])
-        prova("...il bollino solo dal 10% (il negozio al 5% e la famiglia al 3% "
-              "no, lo sconto resta in cassa); mai su aste, esauriti, ferie e sul "
-              "«Nessuno»; senza la soglia (un server di ieri) come prima",
-              [True, False, False, False, False, False, False, True], r.get("gratis"))
+        prova("...lo sconto per il filtro della striscia: ogni tetto (il negozio "
+              "al 5%, la famiglia al 3%, l'articolo al 10%); mai su aste, "
+              "esauriti, ferie e sul «Nessuno»",
+              [True, False, False, False, False, True, True], r.get("conSconto"))
 
         def _testo(h):
             h = h.replace("<span class=\"logo-sb\">$<span class=\"b\">B</span>aratto</span>",
                           "$₿aratto")
             return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h)).strip()
 
-        prova("le scritte approvate: il bollino «$₿aratto gratis» su card e "
-              "scheda, nero (le sue classi)",
-              ["$₿aratto gratis", "$₿aratto gratis", True, True],
-              [_testo(x) for x in r.get("bollino", ["", ""])]
-              + [r.get("bollino", ["", ""])[0].startswith("<div class=\"card-sbaratto\">"),
-                 r.get("bollino", ["", ""])[1].startswith("<span class=\"pill pill-sbaratto\">")])
         prova("...il tasto sul mio annuncio: «$₿aratto: offri la commissione», "
               "e acceso «$₿aratto −5% attivo · cambia» (anche dal negozio); il "
               "«Nessuno» dell'articolo vince sul negozio",
@@ -231582,17 +231612,46 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
               [_testo(x) for x in r.get("tasti", [])])
         prova("...e il tasto c'e' solo col cassetto, fuori da aste e demo",
               [True, False, False, False], r.get("mio"))
-        prova("il riquadro: solo a chi vede $₿aratto, se il server trova "
-              "qualcosa; acceso resta (si spegne da li'); in demo no",
-              [True, False, True, False, False], r.get("vivo"))
+        prova("il riquadro: a chi vede $₿aratto, anche se nessuno offre lo "
+              "sconto (allora spiega e basta); in demo no",
+              [True, True, True, False, False], r.get("vivo"))
+        prova("...filtra solo se il server trova qualcosa, o se e' gia' acceso",
+              [True, False, True], r.get("filtrabile"))
         riq, riq_chf = _testo(r.get("riq", "")), _testo(r.get("riqChf", ""))
-        prova("...le sue scritte: «$₿aratto gratis · paghi in euro, senza "
-              "commissione», in franchi per chi paga in franchi; acceso con "
-              "l'anello", [True, True, True, True],
-              [riq.startswith("$₿aratto gratis"),
-               riq.endswith("paghi in euro, senza commissione"),
-               riq_chf.endswith("paghi in franchi, senza commissione"),
-               "occ-sbaratto attiva" in r.get("riqAcceso", "")])
+        prova("...le sue scritte: il logo grande e sotto «Non hai sats? Paga in "
+              "euro» (Andrea: «un tasto unico con scritto sbaratto… e sotto…»), "
+              "in franchi per chi paga in franchi; la «i» dei passi; acceso con "
+              "l'anello",
+              ["$₿aratto Non hai sats? Paga in euro i",
+               "$₿aratto Non hai sats? Paga in franchi i",
+               "$₿aratto Non hai sats? Paga in euro i", True, True, False],
+              [riq, riq_chf, _testo(r.get("riqVuoto", "")),
+               "event.stopPropagation();apriSbarattoSpiega()" in r.get("riq", ""),
+               "occ-sbaratto attiva" in r.get("riqAcceso", ""),
+               "occ-sbaratto attiva" in r.get("riq", "")])
+        giri = r.get("giri") or [[]] * 7
+        garanzia = "🔒 Sei protetto dal deposito di garanzia di Barattolo."
+        passi_eur = ("1 Scegli un articolo e tocca Acquista . 2 In cassa tocca $₿aratto: "
+                     "ti diciamo quanto e a chi pagare. 3 Paga e tocca Ho inviato gli "
+                     "euro . " + garanzia)
+        prova("i tre passi: al PRIMO tocco il foglio (non il filtro), coi passi "
+              "approvati, il deposito di garanzia, mai «sats», e il tasto «Vedi "
+              "gli sconti»",
+              [0, ["sheetBg:open", "sbarattoSpiegaSheet:open"], "Vedi gli sconti", passi_eur],
+              [giri[0][0], giri[0][1], giri[0][2], _testo(giri[0][3]) if len(giri[0]) > 3 else ""])
+        prova("...il tasto chiude il foglio e accende il filtro; dal secondo "
+              "tocco filtra subito; acceso, il tocco lo spegne senza passi",
+              [[["sbaratto"], True, "indietro"], [2, False], [3, True, 0]],
+              [giri[1], giri[2], giri[3]])
+        prova("...senza articoli scontati il tocco apre solo i passi, con «Ho "
+              "capito», che non accende niente",
+              [[3, "Ho capito"], [3, False]], [giri[4], giri[5]])
+        prova("...in franchi: titolo e «Ho inviato i franchi»",
+              ["$₿aratto: paghi in franchi",
+               "1 Scegli un articolo e tocca Acquista . 2 In cassa tocca $₿aratto: "
+               "ti diciamo quanto e a chi pagare. 3 Paga e tocca "
+               "Ho inviato i franchi . " + garanzia],
+              [_testo(giri[6][0]) if giri[6] else "", _testo(giri[6][1]) if giri[6] else ""])
         prova("il foglio: «Nessuno» resta (vince sul 5% del negozio), il 10% "
               "resta, il 5% del negozio toglie la riga; il negozio arriva dal "
               "server; un errore rimette com'era e lo dice",
@@ -231609,9 +231668,10 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
             "if (sbarattoAnnunci && sbarattoAnnunci[k])"))
         prova("controprova: se lo 0 dell'articolo valesse «niente», il «Nessuno» "
               "prenderebbe il 5% del negozio", 5, (r2 or {}).get("pct", [0, 0])[1])
-        r4 = _node_banco(banco_js.replace("p > 0 && p >= sbarattoBollinoDa && ", "p > 0 && "))
-        prova("controprova: senza la soglia il negozio al 5% prende il bollino "
-              "«gratis»", True, ((r4 or {}).get("gratis") or [0] * 6)[5])
+        r4 = _node_banco(banco_js.replace("filtroSbaratto || (vista && sbarattoFiltrabile())",
+                                          "filtroSbaratto || sbarattoFiltrabile()"))
+        prova("controprova: senza il ricordo dei passi il primo tocco filtra "
+              "subito e i passi non si vedono", 1, (((r4 or {}).get("giri") or [[0]])[0] or [0])[0])
         r3 = _node_banco(banco_js.replace(
             "    if (giro !== sbarattoArtGiro) return;\n    /* la riga", "    /* la riga"))
         prova("controprova: senza il giro la risposta lenta scavalca l'ultimo tocco",
@@ -231627,7 +231687,7 @@ const caselle = {};
 function el(id){ return caselle[id] || (caselle[id] = {checked: false}); }
 function tocca(id){
 """ + ts[i:j] + """}
-const foto = () => [filtroLampo, filtroSconto, filtroPalio, filtroSbaratto, el('filtroSbarattoInp').checked];
+const foto = () => [filtroLampo, filtroSconto, filtroPalio, filtroSbaratto];
 const out = [];
 filtroLampo = true; filtroSconto = true;
 tocca('sbaratto'); out.push(foto());
@@ -231638,49 +231698,52 @@ tocca('sbaratto'); out.push(foto());
 console.log(JSON.stringify(out));
 """)
     rt = _node_banco(banco_t)
-    atteso_t = [[False, False, False, True, True], [False, True, False, False, False],
-                [False, False, True, False, False], [False, False, False, True, True],
-                [False, False, False, False, False]]
+    atteso_t = [[False, False, False, True], [False, True, False, False],
+                [False, False, True, False], [False, False, False, True],
+                [False, False, False, False]]
     if rt is None:
         salta("il tocco del riquadro $₿aratto", "node non c'e'")
     else:
         prova("il tocco: acceso spegne Offerte, Sconti e In palio; accendere una "
-              "di loro spegne lui (e la sua spunta); il ritocco spegne",
+              "di loro spegne lui; il ritocco spegne",
               atteso_t, rt)
         rt2 = _node_banco(banco_t.replace(
-            "  } else if (!acceso) {\n    filtroSbaratto = false;\n", "  } else if (false) {\n"))
+            "  } else if (!acceso) filtroSbaratto = false;\n", "  }\n"))
         prova("controprova: senza il ramo che lo spegne, «Sconti» si somma a "
-              "$₿aratto e la griglia si svuota", True, (rt2 or [[], []])[1][3:] == [True, True])
+              "$₿aratto e la griglia si svuota", True, (rt2 or [[], []])[1][3:] == [True])
 
     # --- le cuciture del telefono --------------------------------------
-    prova("i filtri: `solo_sbaratto` al server, la spunta solo a chi vede "
-          "$₿aratto, e il filtro conta per «filtri vivi», per l'azzera e per "
-          "la vetrina nuda", True,
+    prova("il filtro: `solo_sbaratto` al server, e conta per «filtri vivi», "
+          "per l'azzera, per la vetrina nuda e per la griglia della demo; la "
+          "spunta nei Filtri non c'e' (il filtro e' della striscia)", True,
           "if (filtroSbaratto) p.set('solo_sbaratto', '1');" in _fn_js(mini, "function paramsVetrina(){")
-          and "el('filtroSbarattoRiga').style.display = viaEuroPerMe() ? '' : 'none';"
-          in _fn_js(mini, "function toggleFiltri(){")
-          and "filtroSbaratto = !!el('filtroSbarattoInp').checked && viaEuroPerMe();"
-          in _fn_js(mini, "function applicaFiltri(){")
           and "|| filtroSconto || filtroPalio || filtroSbaratto || !!filtroCond" in mini
-          and "el('filtroSbarattoInp').checked = false;" in _fn_js(mini, "function azzeraFiltri(){")
+          and "filtroSbaratto = false;" in _fn_js(mini, "function azzeraFiltri(){")
           and "|| filtroPalio || filtroSbaratto) return false;" in _fn_js(mini, "function vetrinaNuda(){")
-          and "if (filtroSbaratto) data = data.filter(l => sbarattoGratis(l));" in mini)
+          and "if (filtroSbaratto) data = data.filter(l => sbarattoConSconto(l));" in mini
+          and "filtroSbarattoRiga" not in mini and "filtroSbarattoInp" not in mini)
+    prova("NIENTE BOLLINO (card di Andrea, 7 dic sera): ne' sulla card ne' "
+          "nella scheda, ne' le sue classi", True,
+          all(x not in mini for x in ("sbarattoGratis", "sbarattoBollino",
+                                       "card-sbaratto", "pill-sbaratto")))
+    prova("il foglio dei passi: chiuso con gli altri fogli, tasto suo",
+          True, "id=\"sbarattoSpiegaSheet\"" in mini
+          and "id=\"sbarattoSpiegaOk\" onclick=\"okSbarattoSpiega()\"" in mini
+          and "el('sbarattoSpiegaSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){"))
     ro = _fn_js(mini, "function renderOccasioni(){")
     prova("il riquadro sta SOTTO tutti (il nastro di luce fra Sconti, Cerco e "
           "In palio resta intero) e cambia la firma", True,
           "const sb = !vistaBarattolo && sbarattoRiquadroVivo();" in ro
           and ro.index("(palio ? inPalioRiquadro() : '')") < ro.index("(sb ? sbarattoRiquadro() : '')")
-          and "'|sbaratto' + viaEuroValuta()" in ro)
+          and "'|sbaratto' + viaEuroValuta() + (sbarattoFiltrabile() ? '+' : '')" in ro)
     od = _fn_js(mini, "function openDetail(id){")
-    prova("la scheda: il bollino nella fila delle pillole; il tasto sul mio "
-          "annuncio sotto l'offerta lampo", True,
-          "sbarattoGratis(l) ? sbarattoBollino('scheda') : ''" in od
-          and od.index("apriLampo()") < od.index("sbarattoTastoMio(l)"))
+    prova("la scheda: il tasto sul mio annuncio sotto l'offerta lampo", True,
+          od.index("apriLampo()") < od.index("sbarattoTastoMio(l)"))
     prova("il foglio: Nessuno e le scelte del cassetto, la nota approvata, "
           "chiuso con gli altri fogli; /api/me lo riempie (un server di ieri tace)",
           True,
           "id=\"sbarattoArtSheet\"" in mini
-          and "Vale solo per questo articolo. Per tutto il negozio: Profilo → Sbaratto gratis" in mini
+          and "Vale solo per questo articolo. Per tutto il negozio: Profilo → $₿aratto: offri la commissione" in mini
           and "tasto(0, 'Nessuno') + mySbarattoScelte.map(" in _fn_js(mini, "function renderSbarattoArticolo(){")
           and "el('sbarattoArtSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){")
           and "sbarattoAnnunci = (me.sbaratto_annunci && typeof me.sbaratto_annunci === 'object'" in mini)

@@ -20688,9 +20688,13 @@ try:
 except ImportError:
     SBARATTO_SCONTO_ATTIVO = True
 # i tetti che chi vende puo' scegliere (0 = spento), e quello che porta
-# il tasto «✅ Accetto» della proposta del bot
+# il tasto «✅ Accetto» della proposta del bot: il 10 (7 dic 2026 sera,
+# Andrea: «il 10% lascialo»). Il tetto non e' quanto paga chi vende: paga
+# solo quanto serve («solo il minimo», 6 dic), e del premio il conto ne
+# prende al piu' SBARATTO_SCONTO_PREMIO_MAX. Chi ha gia' detto si' al 5%
+# resta al 5%.
 SBARATTO_SCONTO_SCELTE = (3, 5, 10)
-SBARATTO_SCONTO_PROPOSTA = 5
+SBARATTO_SCONTO_PROPOSTA = 10
 # Il margine del cambio oltre premio e mezza commissione: il mezzo punto
 # del telefono (VIA_EURO_MARGINE) e l'euro intero arrotondato. Il server
 # non ammette uno sconto piu' largo di premio + meta' commissione + questo.
@@ -20705,19 +20709,13 @@ SBARATTO_SCONTO_AGIO_PERCENTO = 1.5
 # telefono (`sbaratto_premio_max` in /api/me), cosi' i due conti restano
 # uguali e il server non dice mai di no dopo che l'ordine e' preso.
 SBARATTO_SCONTO_PREMIO_MAX = 5
-# IL BOLLINO SOLO DOVE E' VERO (7 dic 2026, card di Andrea: «Bollino solo
-# col 10%»): «$₿aratto gratis» promette che chi compra paga il prezzo
-# dell'annuncio, e lo e' solo se il tetto di chi vende copre tutto il
-# cambio, premio dell'ordine + mezza commissione (1,5%) + il mezzo punto
-# del telefono. Il 3% copre un premio fino all'1%, il 5% fino al 3%, il
-# 10% fino a circa il 6% (e del premio il server ne conta al piu'
-# SBARATTO_SCONTO_PREMIO_MAX): bollino, striscia della home e filtro li
-# prendono solo i tetti da qui in su. Il 3% e il 5% restano card normali
-# e lo sconto vale lo stesso in cassa, dove la commissione scende (Andrea:
-# «sennò poi è troppo un casino»). Chi vende al 10% non paga il 10%: paga
-# solo quanto serve («solo il minimo», 6 dic). Il telefono lo riceve in
-# /api/me (`sbaratto_bollino_da`), e `sbarattoGratis` e' il gemello.
-SBARATTO_BOLLINO_DA = 10
+# NIENTE BOLLINO (7 dic 2026 sera, card di Andrea «Toglierlo, sconto solo
+# in cassa»): «$₿aratto gratis» su card, scheda, striscia della home e
+# filtro prometteva che chi compra paga il prezzo dell'annuncio, ed e'
+# vero solo se il premio dell'ordine P2P piu' economico, in quel momento,
+# sta sotto il tetto di chi vende. Col libro tutto a premi alti (20%) il
+# bollino diceva il falso. Lo sconto resta, e si vede solo in cassa, dove
+# la cifra si fa sul libro vero (CANTIERI, «VIA IL BOLLINO»).
 
 
 def _tabelle_sbaratto(con) -> None:
@@ -20785,8 +20783,8 @@ def sbaratto_imposta(con, tg_id: int, percento) -> int:
 
 
 def sbaratto_venditori(con) -> dict:
-    """{tg_id: percento} di chi offre lo sconto: per il bollino, solo a chi
-    vede «Non hai sats?». Gli id dei venditori sono gia' negli annunci."""
+    """{tg_id: percento} di chi offre lo sconto: per il conto della cassa,
+    solo a chi vede «Non hai sats?». Gli id dei venditori sono gia' negli annunci."""
     if not SBARATTO_SCONTO_ATTIVO:
         return {}
     try:
@@ -20815,8 +20813,8 @@ def sbaratto_venditori(con) -> dict:
 # collegamento o il capofila), o l'annuncio ('a:<id>') se non ce l'ha.
 # Il resto non cambia: il conto e' quello di sempre
 # (`sbaratto_sconto_massimo`, e «solo il minimo» nel telefono), solo
-# Lightning, il bollino «$₿aratto gratis» solo a chi vede $₿aratto (e solo
-# dal tetto SBARATTO_BOLLINO_DA in su, card di Andrea della sera).
+# Lightning, e si vede solo in cassa (niente bollino, card di Andrea della
+# sera: vedi NIENTE BOLLINO).
 def sbaratto_chiave(annuncio_id, famiglia="") -> str:
     """PURA: la chiave dello sconto di un articolo. Gemella, lettera per
     lettera, di `_SBARATTO_CHIAVE_SQL` e di `sbarattoChiave` nel telefono:
@@ -20877,7 +20875,7 @@ def sbaratto_imposta_annuncio(con, a, percento) -> int:
 
 def sbaratto_annunci(con, venditore_id=None) -> dict:
     """{chiave: percento} degli articoli col tetto loro (anche 0): a chi
-    vede $₿aratto tutti (per il bollino), agli altri solo i propri (per il
+    vede $₿aratto tutti (per il conto della cassa), agli altri solo i propri (per il
     tasto del foglio). Solo le righe che il server userebbe davvero: quelle
     di chi ha ANCORA un articolo con quella chiave (un annuncio passato a un
     altro account, o cancellato, non porta la riga vecchia nel telefono).
@@ -20899,16 +20897,17 @@ def sbaratto_annunci(con, venditore_id=None) -> dict:
 
 
 def _where_sbaratto(adesso: int, escludi: int = 0):
-    """IL FILTRO «$₿aratto gratis» (7 dic 2026): gli articoli col bollino.
-    Chi vende offre la commissione su quell'articolo o su tutto il negozio
-    (l'articolo vince, anche col suo 0), e l'articolo si compra adesso:
-    niente aste, negozio non in ferie (lo stato 'attivo' la vetrina lo
-    chiede gia'), mai i miei (`escludi`). E' il gemello di `sbarattoGratis`
-    nel telefono. In AND col resto: e' un asse di COME si paga, come la
-    spedizione gratis. A leva spenta non da' niente. Le tabelle le crea
-    l'avvio (`crea_tabelle_sbaratto`). Solo i tetti da SBARATTO_BOLLINO_DA
-    in su: sotto, «gratis» non sarebbe vero (vedi la costante)."""
-    tetti = [int(p) for p in SBARATTO_SCONTO_SCELTE if int(p) >= SBARATTO_BOLLINO_DA]
+    """IL FILTRO DELLA STRISCIA «Non hai sats? Usa $₿aratto» (7 dic 2026
+    sera, card di Andrea): gli articoli dove chi vende offre lo sconto,
+    qualunque tetto (3, 5 o 10%). Era «$₿aratto gratis» col bollino: il
+    bollino e' tolto, il filtro no, perche' non promette «gratis» (vedi
+    NIENTE BOLLINO). Chi vende offre la commissione su quell'articolo o su
+    tutto il negozio (l'articolo vince, anche col suo 0), e l'articolo si
+    compra adesso: niente aste, negozio non in ferie (lo stato 'attivo' la
+    vetrina lo chiede gia'), mai i miei (`escludi`). E' il gemello di
+    `sbarattoConSconto` nel telefono. In AND col resto. A leva spenta non
+    da' niente. Le tabelle le crea l'avvio (`crea_tabelle_sbaratto`)."""
+    tetti = [int(p) for p in SBARATTO_SCONTO_SCELTE if int(p) > 0]
     if not SBARATTO_SCONTO_ATTIVO or not tetti:
         return " AND 0", []
     chiave = _SBARATTO_CHIAVE_SQL
@@ -21124,9 +21123,9 @@ async def imposta_sbaratto_annuncio(annuncio_id: int, req: Request,
 @app.on_event("startup")
 async def crea_tabelle_sbaratto():
     """Le tabelle dello sconto Sbaratto nascono all'avvio (7 dic 2026): il
-    filtro «$₿aratto gratis» della vetrina le legge nella WHERE, e una
-    tabella che manca la' sarebbe un 500 sulla home (il patto del
-    salvadanaio, `avvia_salvadanaio`)."""
+    filtro della striscia «Non hai sats? Usa $₿aratto» le legge nella
+    WHERE, e una tabella che manca la' sarebbe un 500 sulla home (il patto
+    del salvadanaio, `avvia_salvadanaio`)."""
     try:
         con = db()
         _tabelle_sbaratto(con)
@@ -39663,9 +39662,9 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
     if solo_palio and ESTRAZIONI_IN_HOME:
         dove += " AND " + SQL_IN_PALIO
         par.append(_ora)
-    # «$₿aratto gratis» (7 dic 2026, cantiere sbaratto-articolo): il
-    # riquadro nero sotto le occasioni e la spunta dei Filtri. In AND,
-    # come la spedizione gratis; i miei annunci il bollino non ce l'hanno
+    # «Non hai sats? Usa $₿aratto» (7 dic 2026, cantiere sbaratto-articolo):
+    # la striscia nera sotto le occasioni filtra gli articoli con lo sconto
+    # di chi vende. In AND, come la spedizione gratis; mai i miei
     if solo_sbaratto:
         _sql, _par = _where_sbaratto(_ora, user["id"] if user else 0)
         dove += _sql
@@ -39870,10 +39869,11 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # la vetrina anonima non passa da /api/me, quindi la porta le
         # arriva qui, col giudice di sempre per chi non e' nessuno (0)
         occ["cerco"] = 1 if richieste_per(0) else 0
-        # ...e «$₿aratto gratis» (7 dic 2026): il riquadro nero c'e' solo
-        # se il suo filtro trova qualcosa, col predicato del filtro (i miei
-        # fuori anche qui: il riquadro non promette una vetrina vuota). Una
-        # tabella che mancasse vale «niente», mai un 500 sulla home.
+        # ...e lo sconto di $₿aratto (7 dic 2026): la striscia nera filtra
+        # solo se il suo filtro trova qualcosa, col predicato del filtro (i
+        # miei fuori anche qui: il tocco non promette una vetrina vuota);
+        # sennò apre solo i tre passi. Una tabella che mancasse vale
+        # «niente», mai un 500 sulla home.
         occ["sbaratto"] = 0
         if SBARATTO_SCONTO_ATTIVO:
             _w, _wp = _where_sbaratto(_ora, user["id"] if user else 0)
@@ -67437,20 +67437,18 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # cassetto c'e' per chi vende dove la porta del giroconto esiste (il
     # consenso si da' PRIMA, anche se lo Sbaratto e' ancora dei soli
     # moderatori); chi vede «Non hai sats?» riceve chi lo offre, per il
-    # bollino e per il conto del foglio
+    # conto del foglio (niente bollino dal 7 dic 2026 sera)
     profilo["sbaratto_cassetto"] = bool(SBARATTO_SCONTO_ATTIVO and giroconto_attivo())
     profilo["sbaratto_scelte"] = list(SBARATTO_SCONTO_SCELTE)
     profilo["sbaratto_agio"] = SBARATTO_SCONTO_AGIO_PERCENTO
     profilo["sbaratto_premio_max"] = SBARATTO_SCONTO_PREMIO_MAX
-    # (7 dic 2026) ...e il tetto da cui l'articolo prende il bollino
-    profilo["sbaratto_bollino_da"] = SBARATTO_BOLLINO_DA
     con_sb = db()
     try:
         profilo["sbaratto_sconto"] = sbaratto_percento(con_sb, user["id"])
         profilo["sbaratto_venditori"] = (sbaratto_venditori(con_sb)
                                          if profilo["via_euro"] else {})
         # (7 dic 2026) ...e gli articoli col tetto loro: tutti a chi vede
-        # $₿aratto (il bollino), i propri agli altri (il tasto del foglio)
+        # $₿aratto (il conto della cassa), i propri agli altri (il tasto del foglio)
         profilo["sbaratto_annunci"] = sbaratto_annunci(
             con_sb, None if profilo["via_euro"] else user["id"])
     finally:
@@ -127405,8 +127403,8 @@ async def callback_estrazione(cb: dict, dati: str):
 # proposta approvato da Andrea col piano.
 SBARATTO_PROPOSTA_TESTO = (
     "Novità: chi non ha sats ora può comprare i tuoi oggetti pagando in "
-    "euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Vendi "
-    "di più e ricevi sempre sats.")
+    "euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Paghi "
+    "solo quanto serve. Vendi di più e ricevi sempre sats.")
 SBARATTO_PROPOSTA_PAUSA_S = 0.05     # sotto i 30 messaggi al secondo di Telegram
 
 
@@ -127542,12 +127540,12 @@ async def callback_sbaratto(cb: dict, dati: str):
     if dati == "si" and pct:
         testo = (f"✅ Fatto: offri tu il costo del cambio fino al {pct}% a "
                  "chi paga in euro. Lo cambi o lo spegni dal Profilo, alla "
-                 "voce «⚡ Sbaratto gratis».")
+                 "voce «$₿aratto: offri la commissione».")
     elif dati == "si":
         testo = "⚡ Lo sconto Sbaratto adesso non è disponibile: riprova più tardi."
     else:
         testo = ("Va bene, niente sconto. Se cambi idea lo trovi nel "
-                 "Profilo, alla voce «⚡ Sbaratto gratis».")
+                 "Profilo, alla voce «$₿aratto: offri la commissione».")
     await bot_api("sendMessage", {"chat_id": chat, "text": testo})
 
 

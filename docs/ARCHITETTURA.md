@@ -39924,15 +39924,19 @@ il foglio `estrazioneSheet`).
   0). `/api/me` porta `sbaratto_annunci` (tutti a chi vede $₿aratto, i
   propri agli altri; solo le righe di chi ha ancora l'articolo). La
   vetrina: `solo_sbaratto` e `occasioni.sbaratto` col giudice
-  `_where_sbaratto` (in AND; aste, ferie e i miei fuori). IL BOLLINO
-  SOLO COL 10% (card di Andrea, stessa sera): bollino, striscia e filtro
-  solo dai tetti `SBARATTO_BOLLINO_DA` (10) in su, dove «gratis» e' vero;
-  `/api/me` la manda (`sbaratto_bollino_da`) e `sbarattoGratis` la
-  guarda; 3% e 5% scontano solo in cassa. Il telefono:
-  `sbarattoTettoDi` dentro `sbarattoPct`, il bollino nero
-  `sbarattoBollino`, il tasto `sbarattoTastoMio` e il foglio
-  `#sbarattoArtSheet`, la striscia `sbarattoRiquadro` in fondo a
-  `#occasioniBanner` e la spunta `#filtroSbarattoInp` (`filtroSbaratto`).
+  `_where_sbaratto` (ogni tetto delle scelte; in AND; aste, ferie e i
+  miei fuori). NIENTE BOLLINO (card di Andrea, stessa sera): «gratis»
+  dipende dal premio del libro P2P, quindi lo sconto si vede solo in
+  cassa. Il telefono: `sbarattoTettoDi` dentro `sbarattoPct`, il tasto
+  `sbarattoTastoMio` e il foglio `#sbarattoArtSheet`; il cassetto del
+  negozio `#accSbaratto` si chiama «$₿aratto: offri la commissione»; la
+  tasto nero col solo logo e la linguetta «Non hai sats? Paga in euro»
+  (`sbarattoRiquadro`: `.sb-occ-tasto` + `.sb-occ-coda`, in fondo a
+  `#occasioniBanner`): al primo tocco i tre passi (`apriSbarattoSpiega`,
+  `#sbarattoSpiegaSheet`, ricordo in localStorage `SB_SPIEGA_VISTA`), il
+  cui tasto accende `filtroSbaratto`; dal secondo filtra subito
+  (`toccaSbarattoRiquadro`); la «i» riapre i passi. Niente spunta nei
+  Filtri. La proposta del bot: `SBARATTO_SCONTO_PROPOSTA` = 10.
   Il perché: CANTIERI, «Lo sconto $₿aratto per articolo».
 
   «Non hai sats?». Solo Lightning. Il perché: CANTIERI, «Lo sconto
