@@ -40447,7 +40447,7 @@ L'INTERVALLO NELLE MONETE (7 dic 2026, cantiere range-monete; il perché in
   cifrato `quanto` (`CAMPI_P2P` a quattro; `pianificaQuantoP2P`, gemella di
   `pianificaMetodoP2P`, riparte finche' non e' partita). Chi ha pubblicato
   la crede solo dentro i capi (`coinMin`/`coinMax`, dall'aggiornamento del
-  nodo) e se torna col filo entro `P2P_QUANTO_SCARTO` (10%, o un euro)
+  nodo) e se torna col filo entro `P2P_QUANTO_SCARTO` (1,5% dal 7 dic sera, era il 10%; o un euro)
   (`quantoValidoP2P`); intanto `coinStimato`: la cifra dal controvalore del
   filo al cambio di adesso, e il riquadro di chi paga usa il ramo
   dell'euro. Il resto (`restoIntervalloP2P`) conta il preso in euro del
@@ -40458,3 +40458,36 @@ L'INTERVALLO NELLE MONETE (7 dic 2026, cantiere range-monete; il perché in
   cambio gli euro; il post del canale «da 0,01 a 0,3 ETH». Le altre app
   Mostro vedono un ordine in euro «da… a…» col metodo coi due capi. Prove:
   `prove_intervallo_monete`, `collaudo_intervallo_monete`.
+  CURE DELLA REVISIONE (7 dic 2026 sera): il giro morto di una riga in
+  moneta rimette `euro`/`euroMax` ai capi nella moneta (`coinMin`,
+  `coinMax`) e la fascia in euro del filo in `euroNodo`/`euroNodoMax`;
+  `quantoScelto`, `quantoDaLoro` e `coinStimato` stanno in
+  `P2P_DELLA_PRESA`; `nasceRigaRestoP2P` fa nascere il resto in moneta come
+  lo porta il nodo (EUR, coi capi nel metodo) e lo passa da
+  `vestiCoinOrdineP2P`; la leva ferma anche la presa Lightning.
+
+GRAM (EX TONCOIN), XRP E HYPE NEL P2P (7 dic 2026 sera, cantiere ton-xrp-hype;
+  il perche' in CANTIERI). Tre voci in piu' di P2P_COIN_METODI/P2P_RETI_COIN,
+  `nuova` e con la LORO leva `P2P_GRAM_XRP_HYPE_ATTIVO` (P2P_METODI_GXH,
+  `p2p_metodi_nuovi_spenti`, `p2p_coin_gxh` in /api/me). Indirizzi, gemelli
+  server/telefono: `_ton_indirizzo`/`tonIndirizzoP2P` (48 caratteri base64,
+  36 byte, CRC16 XMODEM, etichetta 0x11/0x51, catena 0; col bit 0x80
+  'ton-testnet', porta chiusa), `_xrp_valido`/`xrpValidoP2P` (Base58Check
+  con l'alfabeto di Ripple), X-address 'xrp-x' porta chiusa; HYPE forma evm,
+  catena 999, `hyperevm`. IL MEMO: `P2P_COIN_MEMO` (GRAM memo, XRP tag);
+  giudice `p2p_coin_giudica_memo`/`giudiceMemoP2P` (risposta OBBLIGATORIA
+  «si»/«no», tag intero fino a 4294967295, memo fino a 120). On-chain la
+  colonna `memo` di p2p_onchain_ordini ('' non detto, '-' «No, è il mio
+  wallet», o il memo), scritta con il recapito (pubblica, presa, gesto del
+  recapito; segue il recapito nella rinascita, si cancella con lui), nella
+  busta alle parti (`memo`) e al moderatore (`coin_tx.memo`). Su Lightning
+  una riga «Memo:»/«Tag:» nel recapito cifrato (`componi`), riletta da
+  `reteCoinDaRecapitoP2P`. LA RETE XRP: `xrp_conto_dalla_rete` chiede
+  `account_info` a xrplcluster.com o s2.ripple.com (cache 10 minuti, flag
+  lsfRequireDestTag 0x20000, `actNotFound` = conto nuovo), solo on-chain:
+  prima del database nelle tre rotte (`_xrp_tag_rete`) e per il telefono
+  da `GET /api/p2p/xrp/conto` (freno, leva). Chi paga: `riquadroMemoP2P`,
+  QR `ton://transfer/<ind>?amount=<nanogram>&text=<memo>`, XRP solo
+  l'indirizzo (`notaQrMemoP2P`), la spunta `spuntaPagaP2P` prima di «Ho
+  inviato» (`spuntaPagaFattaP2P` nei due «Ho inviato»). Il moderatore:
+  `guidaMemoModP2P`. Prove: `prove_gram_xrp_hype`.

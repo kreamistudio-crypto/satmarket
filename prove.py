@@ -63060,6 +63060,8 @@ LEVE_NEL_LIBRO = {
     "P2P_COIN_ATTIVO": "Monero",
     # (7 dic 2026, cantiere p2p-reti-monete) le monete nuove, con la loro leva
     "P2P_MONETE_NUOVE_ATTIVO": "Monete nuove nel P2P",
+    # (7 dic 2026 sera, cantiere ton-xrp-hype) GRAM, XRP e HYPE
+    "P2P_GRAM_XRP_HYPE_ATTIVO": "GRAM, XRP e HYPE",
     "P2P_BITCOIN_ONLY_ATTIVO": "No altcoin",
     "P2P_ONCHAIN_ATTIVO": "scambi P2P on-chain",
     "P2P_ONCHAIN_USDT_ATTIVO": "USDT",
@@ -128114,8 +128116,8 @@ def prove_avvisi_nuovi_ordini():
           [["EUR", "XMR"], ["CHF", "ETH", "USDE"], ["USDT"]],
           [pref({"avvisi_nuovi_p2p": 1, "avvisi_nuovi_valuta": v})["valute"]
            # (7 dic 2026) lo sconosciuto non e' piu' DOGE, che e' diventata una
-           # moneta del P2P: XRP (non approvata da Andrea)
-           for v in ("|XMR|EUR|", "|usde|eth|chf|", "|BTC|USDT|XRP|")])
+           # moneta del P2P, e nemmeno XRP (7 dic sera, ton-xrp-hype): ADA
+           for v in ("|XMR|EUR|", "|usde|eth|chf|", "|BTC|USDT|ADA|")])
     amb["P2P_COIN_METODI"] = {"ETH (Ethereum)": "ETH", "XMR (Monero)": "XMR", "USDe (Base)": "USDe"}
     for _n in ("_coin_pm_libro", "_coin_ordine_libro"):
         exec(pezzo(_n), amb)
@@ -128933,10 +128935,12 @@ console.log(JSON.stringify(out));
           and re.findall(r"\['(\w*)', '[^']+'\]", m[m.index("const P2P_AVVISI_VALUTE = ["):
                                                  m.index("];", m.index("const P2P_AVVISI_VALUTE = ["))])
           # (16 nov 2026) il franco dopo l'euro; (24 nov 2026) le tre monete;
-          # (7 dic 2026, cantiere p2p-reti-monete) le sette monete nuove
-          == ["", "EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC"]
+          # (7 dic 2026, cantiere p2p-reti-monete) le sette monete nuove;
+          # (7 dic 2026 sera, ton-xrp-hype) GRAM, XRP e HYPE
+          == ["", "EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC",
+              "GRAM", "XRP", "HYPE"]
           and ('VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", '
-               '"LTC", "TRX", "DOGE", "ZEC", "USDC")') in src
+               '"LTC", "TRX", "DOGE", "ZEC", "USDC", "GRAM", "XRP", "HYPE")') in src
           and '"avvisi_nuovi_valuta TEXT DEFAULT \'\'",' in src
           and "avvisi_nuovi_rete=?, avvisi_nuovi_valuta=?, " in src)
     prova("...e i due giri la passano al giudice: la valuta dell'ordine Lightning, "
@@ -164442,7 +164446,11 @@ def prove_freni():
            "estrazione_biglietto_rivedi": (20, 3600),
            # «💬 Contatta» (3 dic 2026): aprire una conversazione, per
            # persona (le nuove sono gia' 10 al giorno nel database)
-           "contatta": (60, 3600)}, F)
+           "contatta": (60, 3600),
+           # la rete XRP per l'indirizzo on-chain (7 dic 2026 sera,
+           # ton-xrp-hype): una domanda a un nodo pubblico per indirizzo
+           # scritto, con la cache di dieci minuti
+           "p2p_xrp_conto": (60, 3600)}, F)
     prova("...e cinque ordini «creato» vivi per compratore", 5, amb["MAX_ORDINI_CREATO"])
 
     # --- il secchio, con l'orologio di cartone ----------------------------
@@ -173344,13 +173352,15 @@ console.log(JSON.stringify(out));
         prova("lista corta: le voci delle monete stanno sotto «Altri metodi ▾»",
               # (17 nov 2026) ...e il contante per posta fra gli euro nascosti;
               # (20 nov 2026) SEPA Instant no: si vede subito, sotto SEPA;
-              # (7 dic 2026) ...e le dieci reti delle monete nuove
-              [["SEPA", "SEPA Instant", "Revolut", "Satispay", "Contanti"], 4 + 17], o.get("chiusa"))
-        prova("...aperta ci sono tutte, euro e monete", 9 + 17, o.get("aperta"))
+              # (7 dic 2026) ...e le dieci reti delle monete nuove; (7 dic
+              # 2026 sera) ...e GRAM, XRP e HYPE
+              [["SEPA", "SEPA Instant", "Revolut", "Satispay", "Contanti"], 4 + 20], o.get("chiusa"))
+        prova("...aperta ci sono tutte, euro e monete", 9 + 20, o.get("aperta"))
         prova("...e una moneta gia' scelta resta in vista, al suo posto",
               ["SEPA", "SEPA Instant", "Revolut", "Satispay", "Contanti", "USDe (Solana)"], o.get("scelta"))
-        prova("le voci delle monete sono diciassette (ETH, XMR, cinque reti di USDe e, dal 7 dic, "
-              "SOL, BNB, LTC, TRX, DOGE, ZEC e quattro reti di USDC)", [17, 26], o.get("solo"))
+        prova("le voci delle monete sono venti (ETH, XMR, cinque reti di USDe e, dal 7 dic, "
+              "SOL, BNB, LTC, TRX, DOGE, ZEC, quattro reti di USDC, e la sera GRAM, XRP e HYPE)",
+              [20, 29], o.get("solo"))
     rn = pezzo_js(mini, "function paroleUsdtHtmlP2P(o, html, dove){", "\n}\n")
     prova("anche l'HTML della pagina e delle card passa dal traduttore con una moneta",
           True, "coinParoleP2P(o)" in rn)
@@ -176780,7 +176790,7 @@ def prove_p2p_onchain_valute():
            # (27 nov 2026, intervallo-onchain) ...e in fondo i due capi dell'intervallo
            '             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n'
            # (7 dic 2026, premio-fasce) ...e in fondo le due colonne del premio a fasce
-           '             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0))' in pub
+           '             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0, memo))' in pub
            and '("fiat", "TEXT DEFAULT \'\'")' in pezzo("_p2p_onchain_prepara"),
            # (7 dic 2026) nella funzione sola dei cancelli, che la presa chiama
            'if coin_o and not p2p_coin_ammesso(tg_id):' in pezzo("p2p_onchain_cancelli_presa")
@@ -177014,7 +177024,11 @@ def prove_p2p_reti_onchain():
     exec(src[i:src.index("\n}\n", i) + 3], amb)
     i = src.index("P2P_NOME_FORMA_COIN = {")
     exec(src[i:src.index("}\n", i) + 2], amb)
-    for f in ("_base58_byte", "p2p_onchain_forma_indirizzo_coin", "p2p_onchain_giudica_recapito_coin"):
+    # (7 dic 2026 sera, ton-xrp-hype) ...e i controlli di TON e di XRP
+    amb.update(base64=__import__("base64"),
+               _XRP_ALFABETO="rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz")
+    for f in ("_base58_byte", "_crc16_xmodem", "_ton_indirizzo", "_xrp_valido",
+              "p2p_onchain_forma_indirizzo_coin", "p2p_onchain_giudica_recapito_coin"):
         exec(pezzo(f), amb)
     sol = "7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV"   # Base58, 32 byte
     xmr = ("4AdUndXHHZ6cfufTMvppY6JwXNouMBzSkbLYfpAV5Usx3skxNgYeYTRj5UzqtReoS44qo9mtmXCqY45DJ852K5Jv2684Rge")
@@ -177323,14 +177337,16 @@ def prove_p2p_monete_nuove():
     tx64 = "ab" * 32
 
     # --- 1) il server: il catalogo, la famiglia, i giudici --------------
-    amb = {"re": re, "hashlib": _hl}
-    for testa, chiude in (("CHARSET_BECH32 = ", "\n"), ("_BASE58_ALFABETO = ", "\n"),
+    amb = {"re": re, "hashlib": _hl, "base64": __import__("base64")}
+    for testa, chiude in (("CHARSET_BECH32 = ", "\n"), ("_BASE58_ALFABETO = ", "\n"), ("_XRP_ALFABETO = ", "\n"),
                           ("P2P_COIN_METODI = {", "\n}\n"), ("P2P_COIN_FORMA = {", "\n}\n"),
                           ("P2P_METODI_NUOVI = frozenset({", "\n})\n"), ("P2P_NOME_FORMA_COIN = {", "}\n"),
                           ("P2P_ONCHAIN_RETI_USDT = {", "\n}\n"), ("P2P_COIN_GECKO = {", "}\n")):
         i = src.index("\n" + testa) + 1
         exec(src[i:src.index(chiude, i) + len(chiude)], amb)
     FUNZIONI = ("_bech32_polymod", "_base58_byte", "_base58check_byte", "_bech32_dati", "_tron_valido",
+                # (7 dic 2026 sera, ton-xrp-hype) i controlli di TON e di XRP
+                "_crc16_xmodem", "_ton_indirizzo", "_xrp_valido",
                 "p2p_onchain_forma_indirizzo_coin", "p2p_onchain_giudica_recapito_coin",
                 "p2p_onchain_giudica_txid_coin", "p2p_onchain_rete_indirizzo",
                 "p2p_onchain_giudica_recapito_usdt", "p2p_onchain_giudica_txid_usdt",
@@ -177346,7 +177362,9 @@ def prove_p2p_monete_nuove():
            ["solana", "evm", "litecoin", "tron", "dogecoin", "zcash", "evm", "evm", "evm", "solana"],
            True, ["Solana", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"], False],
           [[amb["P2P_COIN_METODI"].get(m) for m in NUOVE], [amb["P2P_COIN_FORMA"].get(m) for m in NUOVE],
-           amb["P2P_METODI_NUOVI"] == frozenset(NUOVE + ["USDT (Solana)"]),
+           # (7 dic 2026 sera) ...e GRAM, XRP e HYPE (prove_gram_xrp_hype)
+           amb["P2P_METODI_NUOVI"] == frozenset(NUOVE + ["USDT (Solana)", "GRAM (TON)", "XRP (XRP Ledger)",
+                                                         "HYPE (HyperEVM)"]),
            [amb["P2P_ONCHAIN_RETI_USDT"]["USDT (Solana)"][k] for k in ("nome", "contratto")],
            "USDT (BNB Chain)" in amb["P2P_ONCHAIN_RETI_USDT"]])
     prova("LA FAMIGLIA SUL SERVER: Litecoin (ltc1 v0 e taproot, L, M), Dogecoin (D, A), Zcash "
@@ -177610,7 +177628,9 @@ def prove_p2p_monete_nuove():
     prova("IL CAMBIO: le sette monete nuove nella stessa domanda a CoinGecko, coi loro id",
           {"eth": "ethereum", "xmr": "monero", "usde": "ethena-usde", "sol": "solana",
            "bnb": "binancecoin", "ltc": "litecoin", "trx": "tron", "doge": "dogecoin",
-           "zec": "zcash", "usdc": "usd-coin"}, amb["P2P_COIN_GECKO"])
+           "zec": "zcash", "usdc": "usd-coin",
+           # (7 dic 2026 sera, ton-xrp-hype)
+           "gram": "the-open-network", "xrp": "ripple", "hype": "hyperliquid"}, amb["P2P_COIN_GECKO"])
     amb2 = {"time": __import__("time"), "CAMBIO_COIN_VALIDO_S": 900, "P2P_COIN_GECKO": amb["P2P_COIN_GECKO"],
             "_cambio_coin_cache": dict({k: 2.0 for k in amb["P2P_COIN_GECKO"]}, quando=0.0, tentato=0.0)}
     exec(pezzo("cambio_coin_noto_ora"), amb2)
@@ -177666,7 +177686,8 @@ const fam = s => { const d = reteIndirizzoP2P(s); return d ? [d.forma, !!d.valid
 out.catalogo = NUOVE.map(m => { const r = R(m); return r ? [r.coin, r.forma, !!r.nuova] : null; });
 out.usdtSol = (P2P_RETI_USDT.find(r => r.rete === 'solana') || {});
 out.usdtSol = [out.usdtSol.metodo, out.usdtSol.contratto, !!out.usdtSol.nuova, out.usdtSol.forma];
-out.valuteNuove = P2P_VALUTE_COIN.filter(v => v.nuova).map(v => [v.cod, v.decimali]);
+// (7 dic 2026 sera) GRAM, XRP e HYPE hanno la loro sezione (prove_gram_xrp_hype)
+out.valuteNuove = P2P_VALUTE_COIN.filter(v => v.nuova && !v.gxh).map(v => [v.cod, v.decimali]);
 out.avvisi = P2P_AVVISI_VALUTE.map(v => v[0]).filter(Boolean);
 out.famiglie = Object.keys(V).map(k => fam(V[k]));
 out.veri = Object.keys(VERI).map(k => fam(VERI[k]));
@@ -177840,8 +177861,9 @@ console.log(JSON.stringify(out));
                   "", "no")
     prova("controprova: senza la porta chiusa sul telefono un MWEB non sarebbe fermato con la sua frase", True,
           bool(x) and x[0] != MW_FRASE)
-    x = tel_rotto("return !!(r && r.nuova) && !(typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P());",
-                  "return false;", "spento")
+    # (7 dic 2026 sera, ton-xrp-hype) la riga ha anche il cancello di GRAM, XRP e HYPE
+    x = tel_rotto("return !!(r && r.nuova) && !(typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P())\n",
+                  "return false\n", "spento")
     prova("controprova: senza il cancello delle reti nuove, a leva spenta USDC e gli USDT su Solana si "
           "offrirebbero", [4, True], [x[1], x[2]] if x else None)
     x = tel_rotto("  if (/^ltcmweb1[02-9ac-hj-np-z]{20,}$/i.test(s)) return {forma: 'litecoin', valido: true, mweb: true};\n",
@@ -179938,7 +179960,9 @@ console.log(JSON.stringify(out));
     prova("il foglio del recapito, senza scelta arrivata, dice di chiederla in chat", True,
           "ha scelto: chiediglielo in chat prima di inviare." in _fn_js(mini, "function renderCampiP2P(){"))
     prova("l'avviso del metodo si toglie con la presa caduta", True,
-          "'metodoAvvisato'];" in mini[mini.index("const P2P_DELLA_PRESA = ["):])
+          # (7 dic 2026 sera) dentro la lista, non piu' l'ultima
+          "'metodoAvvisato'," in mini[mini.index("const P2P_DELLA_PRESA = ["):
+                                      mini.index("];", mini.index("const P2P_DELLA_PRESA = ["))])
 
     # --- IL SERVER: l'avviso su Telegram a chi ha pubblicato -------------
     con, amb = _banco_eventi_p2p()
@@ -208618,7 +208642,7 @@ def prove_barattozon_onchain():
            # (27 nov 2026, intervallo-onchain) ...e in fondo i due capi dell'intervallo
            '             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n'
            # (7 dic 2026, premio-fasce) ...e in fondo le due colonne del premio a fasce
-           '             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0))' in pub,
+           '             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0, memo))' in pub,
            '("paycode", "TEXT DEFAULT \'\'")' in src])
     prova("il recapito di un Barattozon non si scrive, e un Barattozon in pausa si prende lo stesso",
           [True, True, True],
@@ -208909,9 +208933,9 @@ def prove_intervallo_onchain():
            # (7 dic 2026, premio-fasce) dopo i due capi le due colonne delle fasce
            "\" fascia_min_cent, fascia_max_cent, premio_soglia_cent, premio_sopra,\"\n"
            # (7 dic 2026, range-monete) ...e le tre colonne in milionesimi
-           "            \" fascia_min_micro, fascia_max_micro, premio_soglia_micro)\"" in pub,
+           "            \" fascia_min_micro, fascia_max_micro, premio_soglia_micro, memo)\"" in pub,
            "intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n"
-           "             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0))" in pub])
+           "             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0, memo))" in pub])
     pr = src[src.index('@app.post("/api/p2p/onchain/{oid}/prendi")'):src.index("P2P_ONCHAIN_AMMANCO_MAX_SATS = 1000")]
     prova("la presa: la cifra giudicata, i sats su quella, mai oltre la cauzione, e `euro_cent` "
           "riscritto nella stessa scrittura della presa",
@@ -210593,8 +210617,8 @@ def prove_premio_fasce():
            "            lato, intervallo, premio, d.get(\"premio_soglia_cent\"), d.get(\"premio_sopra\"))" in pub,
            "\" fascia_min_cent, fascia_max_cent, premio_soglia_cent, premio_sopra,\"\n"
            # (7 dic 2026, range-monete) ...e le tre colonne in milionesimi
-           "            \" fascia_min_micro, fascia_max_micro, premio_soglia_micro)\"" in pub
-           and "             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0))" in pub,
+           "            \" fascia_min_micro, fascia_max_micro, premio_soglia_micro, memo)\"" in pub
+           and "             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0, memo))" in pub,
            "cent, p2p_onchain_premio_per_moneta(o, scelta_m) if scelta_m\n"
            "                else p2p_onchain_premio_per(o, cent), cambio_presa)" in pre,
            'd["premio_soglia"] = fasce[0] / 100\n        d["premio_sopra"] = fasce[1]' in fog,
@@ -211258,9 +211282,11 @@ const P = x => Object.assign({fiat: 'ETH', coinIntervallo: true, coinMin: 0.01, 
 out.valido = [quantoValidoP2P(P(), '0.2', 3000), quantoValidoP2P(P(), '0,2', 3000),
   quantoValidoP2P(P(), '0.15', 3000), quantoValidoP2P(P(), '0.35', 3000), quantoValidoP2P(P(), '0.2', 0),
   quantoValidoP2P(P(), 'due', 3000), quantoValidoP2P(P({coinIntervallo: false}), '0.2', 3000),
-  quantoValidoP2P(P({euroNodo: 2, coinMin: 0.0001}), '0.001', 3000), quantoValidoP2P(P(), '0.1234567', 3000)];
+  quantoValidoP2P(P({euroNodo: 2, coinMin: 0.0001}), '0.001', 3000), quantoValidoP2P(P(), '0.1234567', 3000),
+  /* (7 dic 2026 sera, revisione) lo scarto e' l'1,5%: 606 € su 600 si', 615 no */
+  quantoValidoP2P(P(), '0.202', 3000), quantoValidoP2P(P(), '0.205', 3000)];
 const mk = quantoArrivatoP2P(P({euro: 0.19, coinStimato: true}), '0.2');
-const tk = quantoArrivatoP2P(P({euro: 0.2, quantoScelto: 0.2}), '0.21');
+const tk = quantoArrivatoP2P(P({euro: 0.2, quantoScelto: 0.2}), '0.201');
 out.arriva = [[mk.euro, mk.coinStimato, mk.quantoScelto, mk.quantoDaLoro], [tk.euro, tk.quantoScelto, !!tk.quantoDaLoro]];
 const D = x => quantoDaDireP2P(Object.assign({fiat: 'ETH', quantoScelto: 0.2, peer: 'ab', stato: 'attivo'}, x));
 out.dire = [D({}), D({campiMiei: {quanto: {testo: '0.2'}}}), D({quantoDaLoro: true}), D({stato: 'concluso'}),
@@ -211307,10 +211333,11 @@ console.log(JSON.stringify(out));
           "dentro) giudica il filo",
           [[True, 600], [True, 30], [True, 900], [False, 930], [True, 720]], o2.get("scelta"))
     prova("LIGHTNING, LA CIFRA CHE ARRIVA a chi ha pubblicato: dentro i capi e col filo (0,2 ETH "
-          "su 600 €) si crede, anche con la virgola; fuori dallo scarto del 10% (0,15 = 450 € su "
-          "600), fuori dai capi, storta, con sette decimali o su un ordine senza intervallo no; "
-          "senza cambio bastano i capi; sotto un euro lo scarto e' un euro",
-          [0.2, 0.2, 0, 0, 0.2, 0, 0, 0.001, 0], o2.get("valido"))
+          "su 600 €) si crede, anche con la virgola; fuori dallo scarto dell'1,5% (0,15 = 450 € su "
+          "600; 0,205 = 615 €) no, dentro (0,202 = 606 €) si'; fuori dai capi, storta, con sette "
+          "decimali o su un ordine senza intervallo no; senza cambio bastano i capi; sotto un euro "
+          "lo scarto e' un euro",
+          [0.2, 0.2, 0, 0, 0.2, 0, 0, 0.001, 0, 0.202, 0], o2.get("valido"))
     prova("...la riga di chi ha pubblicato smette di stimare; quella di chi ha preso non la cambia "
           "nessuno",
           [[0.2, False, 0.2, True], [0.2, 0.2, False]], o2.get("arriva"))
@@ -211367,7 +211394,7 @@ console.log(JSON.stringify(out));
           (r.get("valido") or [0, 0, 0])[2])
     r = rotto_ln("  if (!o || (Number(o.quantoScelto) > 0 && !o.quantoDaLoro)) return o;", "  if (!o) return o;")
     prova("controprova: senza la cintura la riga di chi ha preso la cambierebbe un messaggio",
-          0.21, ((r.get("arriva") or [0, [0]])[1] or [0])[0])
+          0.201, ((r.get("arriva") or [0, [0]])[1] or [0])[0])
     r = rotto_ln("  if ((o.campiMiei || {}).quanto) return '';\n", "")
     prova("controprova: senza «gia' partita» la cifra ripartirebbe a ogni giro", "0.2",
           (r.get("dire") or [0, 0])[1])
@@ -211408,6 +211435,620 @@ console.log(JSON.stringify(out));
           'cifra_coin = f"da {letto[4]} a {letto[1]} {letto[0]}"' in can
           and "if letto and len(letto) > 4 and letto[3]:" in can)
 
+
+
+def prove_gram_xrp_hype():
+    """GRAM (EX TONCOIN), XRP E HYPE NEL P2P (7 dic 2026 sera, cantiere
+    ton-xrp-hype; Andrea: TON «col controllo obbligatorio sul memo, così la
+    gente non perde i soldi… un controllo di sicurezza», anche XRP col tag,
+    HYPE «facendo tutte le dovute ricerche»; piano e testi approvati alle
+    19:48Z). Il server in Python: gli indirizzi veri di TON e di XRP (il CRC16
+    e il doppio SHA-256 dell'alfabeto di Ripple), le porte chiuse (TON di
+    prova, X-address), gli id, il giudice del memo e del tag, quel che dice
+    la rete XRP, la leva loro accesa di serie, i fili. Il telefono in node: gli
+    stessi indirizzi IN PARI, il riquadro di chi riceve, quel che vede chi
+    paga, il QR di TON col memo, la spunta prima di «Ho inviato», la guida
+    del moderatore. Poi le cure della revisione del lotto range-monete (lo
+    scarto della cifra detta, il giro morto, il resto in moneta, la leva
+    alla presa) e la riga del tetto nella moneta. Ogni giudice ha la sua
+    controprova."""
+    print("\n🪙 GRAM, XRP e HYPE nel P2P (memo e tag obbligatori)")
+    import base64 as _b64
+    import hashlib as _hl
+    import types as _types_leva
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    GXH = ["GRAM (TON)", "XRP (XRP Ledger)", "HYPE (HyperEVM)"]
+
+    # --- 0) gli indirizzi VERI (letti su Tonviewer e Bithomp il 7 dic 2026) ---
+    TON = ["UQAGJV7m2dn7__P9FlyXxvYnM7iF67-x85J-byriv1Kb0_e2",
+           "UQBmj4f7deahvoy4MePK09AsByXyX_gqkDVxr7FEETSvVzdq",
+           "EQCD39VS5jcptHL8vMjEXrzGaRcCVYto7HUn4bpAOg8xqB2N",
+           "EQBvW8Z5huBkMJYdnfAEM5JqTNkuWX3diqYENkWsIL0XggGG"]
+    XRP = ["rsh5HHkNnFMvBoPm5FveQMkiMMYxFDCK74", "r4hYwnBsNH764iTfhRSopu4M3Ct5gMkCGD",
+           "rnXCZ8pmDEA55FUfwiiT2S4KKeKibTzwYU", "ra6nTqZDVRRuAoAvbbY1gm2ujduGzv6HRP",
+           "rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh", "rrrrrrrrrrrrrrrrrrrrrhoLvTp",
+           "rrrrrrrrrrrrrrrrrrrrBZbvji"]
+
+    def crc16(b):
+        c = 0
+        for x in b:
+            c ^= x << 8
+            for _ in range(8):
+                c = ((c << 1) ^ 0x1021) & 0xFFFF if c & 0x8000 else (c << 1) & 0xFFFF
+        return c
+
+    def ton_con(flag, s=TON[0]):
+        """lo stesso conto con un'altra etichetta, e il CRC rifatto qui"""
+        b = bytearray(_b64.urlsafe_b64decode(s))
+        b[0] = flag
+        b[34:] = crc16(bytes(b[:34])).to_bytes(2, "big")
+        return _b64.urlsafe_b64encode(bytes(b)).decode()
+
+    def rotto(s, k=-3):
+        c = s[k]
+        return s[:k] + ("q" if c != "q" else "p") + (s[k + 1:] if k != -1 else "")
+    TON_PROVA = ton_con(0x91)            # testnet: kQ…/0Q…
+    TON_CATENA = None                    # la catena -1 (masterchain): byte 1 = 0xff
+    b = bytearray(_b64.urlsafe_b64decode(TON[0]))
+    b[1] = 0xFF
+    b[34:] = crc16(bytes(b[:34])).to_bytes(2, "big")
+    TON_CATENA = _b64.urlsafe_b64encode(bytes(b)).decode()
+    TON_ROTTO = rotto(TON[2])
+    XRP_ROTTO = rotto(XRP[0])
+    XADDR = "X7AcgcsBL6XDcUb289X4mJ8djcdyKaB5hJDWMArnXr61cqZ"
+    EVM = "0x" + "1f" * 20
+    HEX64 = "ab" * 32
+
+    # --- 1) il server: il catalogo, la famiglia, i giudici ---
+    amb = {"re": re, "hashlib": _hl, "base64": _b64, "json": json}
+    for testa, chiude in (("CHARSET_BECH32 = ", "\n"), ("_BASE58_ALFABETO = ", "\n"),
+                          ("_XRP_ALFABETO = ", "\n"),
+                          ("P2P_COIN_METODI = {", "\n}\n"), ("P2P_COIN_FORMA = {", "\n}\n"),
+                          ("P2P_METODI_NUOVI = frozenset({", "\n})\n"), ("P2P_METODI_GXH = ", "\n"),
+                          ("P2P_COIN_MEMO = ", "\n"), ("P2P_NOME_FORMA_COIN = {", "}\n"),
+                          ("P2P_ONCHAIN_RETI_USDT = {", "\n}\n"), ("P2P_COIN_GECKO = {", "}\n"),
+                          ("P2P_MEMO_MAX = ", "\n"), ("XRP_TAG_MAX = ", "\n"), ("XRP_FLAG_TAG = ", "\n")):
+        i = src.index("\n" + testa) + 1
+        exec(src[i:src.index(chiude, i) + len(chiude)], amb)
+    FUNZIONI = ("_bech32_polymod", "_base58_byte", "_base58check_byte", "_bech32_dati", "_tron_valido",
+                "_crc16_xmodem", "_ton_indirizzo", "_xrp_valido",
+                "p2p_onchain_forma_indirizzo_coin", "p2p_onchain_giudica_recapito_coin",
+                "p2p_onchain_giudica_txid_coin", "p2p_metodi_nuovi_spenti",
+                "p2p_coin_giudica_memo", "xrp_conto_letto")
+    for f in FUNZIONI:
+        exec(pezzo(f), amb)
+    F, GC, GT, GM = (amb["p2p_onchain_forma_indirizzo_coin"], amb["p2p_onchain_giudica_recapito_coin"],
+                     amb["p2p_onchain_giudica_txid_coin"], amb["p2p_coin_giudica_memo"])
+    prova("IL CATALOGO DEL SERVER: GRAM su TON, XRP sul suo Ledger, HYPE su HyperEVM (indirizzi 0x); "
+          "fra le NUOVE e fra le loro tre; il memo a GRAM e il tag a XRP, HYPE niente",
+          [["GRAM", "XRP", "HYPE"], ["ton", "xrp", "evm"], True, True,
+           {"GRAM (TON)": "memo", "XRP (XRP Ledger)": "tag"}],
+          [[amb["P2P_COIN_METODI"].get(m) for m in GXH], [amb["P2P_COIN_FORMA"].get(m) for m in GXH],
+           set(GXH) <= amb["P2P_METODI_NUOVI"], amb["P2P_METODI_GXH"] == frozenset(GXH),
+           amb["P2P_COIN_MEMO"]])
+    exec(pezzo("p2p_coin_decimali"), amb)
+    prova("I DECIMALI, gli stessi del telefono: GRAM e XRP due, HYPE sei", [2, 2, 6],
+          [amb["p2p_coin_decimali"](c) for c in ("GRAM", "XRP", "HYPE")])
+    prova("IL CAMBIO: Gram con l'id di quando si chiamava Toncoin, XRP «ripple», HYPE «hyperliquid»",
+          ["the-open-network", "ripple", "hyperliquid"],
+          [amb["P2P_COIN_GECKO"].get(k) for k in ("gram", "xrp", "hype")])
+    prova("GLI INDIRIZZI VERI SUL SERVER: i quattro TON (UQ ed EQ) e i sette XRP (anche i due tutti r, "
+          "con gli zeri davanti) passano il loro controllo",
+          ["ton"] * 4 + ["xrp"] * 7, [F(s) for s in TON] + [F(s) for s in XRP])
+    prova("...e quelli sbagliati no: un carattere cambiato (TON, XRP), un TON di prova (la sua porta), "
+          "un TON della masterchain, un X-address (la sua porta)",
+          ["", "", "ton-testnet", "", "xrp-x"],
+          [F(TON_ROTTO), F(XRP_ROTTO), F(TON_PROVA), F(TON_CATENA), F(XADDR)])
+    prova("I VECCHI NON SI MUOVONO: un 0x resta evm, un bitcoin resta bitcoin",
+          ["evm", "bitcoin"], [F(EVM), F("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq")])
+    PROVA_T = ("⚠️ Questo è un indirizzo TON di prova (testnet): qui servono quelli veri, che "
+               "cominciano con UQ o EQ")
+    PORTA_X = "Copia l'indirizzo che comincia con r, e il tag a parte"
+    prova("IL GIUDICE DELL'INDIRIZZO: i veri vanno; la testnet e l'X-address con le frasi approvate; "
+          "la rete sbagliata con la frase di sempre (un XRP su TON, un TON su HyperEVM); HYPE vuole "
+          "lo 0x",
+          ["", "", "", PROVA_T, PORTA_X,
+           "⚠️ Questo è un indirizzo XRP Ledger, non TON: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo TON (GRAM)",
+           "⚠️ Questo è un indirizzo TON, non HyperEVM (che usa gli indirizzi 0x): con la rete "
+           "sbagliata i fondi si perdono. Serve il tuo indirizzo HyperEVM (HYPE)"],
+          [GC(TON[0], ["GRAM (TON)"]), GC(XRP[1], ["XRP (XRP Ledger)"]), GC(EVM, ["HYPE (HyperEVM)"]),
+           GC(TON_PROVA, ["GRAM (TON)"]), GC(XADDR, ["XRP (XRP Ledger)"]),
+           GC(XRP[0], ["GRAM (TON)"]), GC(TON[0], ["HYPE (HyperEVM)"])])
+    prova("GLI ID: GRAM e XRP 64 cifre esadecimali; un 0x… su TON no; HYPE come una rete 0x",
+          [("", HEX64), ("", HEX64), True, ("", "0x" + HEX64)],
+          [GT(HEX64, "GRAM (TON)"), GT(HEX64, "XRP (XRP Ledger)"), bool(GT("0x" + HEX64, "GRAM (TON)")[0]),
+           GT("0x" + HEX64, "HYPE (HyperEVM)")])
+    DICCI_M, DICCI_T = "Dicci se questo indirizzo vuole un memo", "Dicci se questo indirizzo vuole un tag"
+    RETE_NO = "⚠️ La rete XRP dice che questo indirizzo vuole il tag: scrivilo, o l'invio viene rifiutato"
+    prova("IL GIUDICE DEL MEMO E DEL TAG: la risposta e' OBBLIGATORIA; «Sì» col memo (gli spazi "
+          "puliti) o col tag (senza zeri davanti); «No» tiene '-'; il tag solo cifre fino a "
+          "4294967295; il memo non vuoto e non piu' lungo di 120; un «No» che la rete XRP smentisce "
+          "si ferma; senza indirizzo o in un'altra moneta niente da tenere",
+          [(DICCI_M, ""), ("", "123 456"), ("", "-"), (DICCI_T, ""), ("", "100193343"),
+           ("", "4294967295"), ("Il tag è fatto solo di numeri (al massimo 4294967295)", ""),
+           ("Il tag è fatto solo di numeri (al massimo 4294967295)", ""),
+           ("Scrivi il tag che ti dà l'exchange", ""), (RETE_NO, ""), ("", "-"),
+           ("Scrivi il memo che ti dà l'exchange", ""),
+           ("Il memo è troppo lungo: copialo di nuovo dall'exchange", ""), ("", ""), ("", ""),
+           ("", "Sì-1")],
+          [GM(["GRAM (TON)"], TON[0], "", ""), GM(["GRAM (TON)"], TON[0], "si", "  123   456 "),
+           GM(["GRAM (TON)"], TON[0], "no", "qualcosa"), GM(["XRP (XRP Ledger)"], XRP[1], "forse", "1"),
+           GM(["XRP (XRP Ledger)"], XRP[1], "si", "00100193343"),
+           GM(["XRP (XRP Ledger)"], XRP[1], "si", "4294967295"),
+           GM(["XRP (XRP Ledger)"], XRP[1], "si", "4294967296"),
+           GM(["XRP (XRP Ledger)"], XRP[1], "si", "12a"),
+           GM(["XRP (XRP Ledger)"], XRP[1], "si", "  "),
+           GM(["XRP (XRP Ledger)"], XRP[3], "no", "", True),
+           GM(["XRP (XRP Ledger)"], XRP[0], "no", "", None),
+           GM(["GRAM (TON)"], TON[0], "si", "-"), GM(["GRAM (TON)"], TON[0], "si", "x" * 121),
+           GM(["GRAM (TON)"], "", "si", "123"), GM(["ETH (Ethereum)"], EVM, "", ""),
+           GM(["GRAM (TON)"], TON[0], "Sì", "Sì-1")])
+    XL = amb["xrp_conto_letto"]
+    prova("QUEL CHE DICE LA RETE XRP (`account_info`): il flag lsfRequireDestTag (0x20000) vuole il "
+          "tag; un conto che non c'e' e' nuovo; una risposta storta non sa niente",
+          [{"vuole_tag": True, "nuovo": False}, {"vuole_tag": False, "nuovo": False},
+           {"vuole_tag": False, "nuovo": True}, {"vuole_tag": None, "nuovo": None},
+           {"vuole_tag": None, "nuovo": None}, {"vuole_tag": None, "nuovo": None}],
+          [XL({"result": {"status": "success", "account_data": {"Flags": 131072 | 8388608}}}),
+           XL({"result": {"status": "success", "account_data": {"Flags": 8388608}}}),
+           XL({"result": {"status": "error", "error": "actNotFound"}}),
+           XL({"result": {"status": "success", "account_data": {"Flags": "x"}}}),
+           XL({"result": "niente"}), XL(None)])
+    SP = amb["p2p_metodi_nuovi_spenti"]
+
+    def spenti(metodi, nuove=True, gxh=True):
+        amb["P2P_MONETE_NUOVE_ATTIVO"], amb["P2P_GRAM_XRP_HYPE_ATTIVO"] = nuove, gxh
+        try:
+            return SP(metodi)
+        finally:
+            amb.pop("P2P_MONETE_NUOVE_ATTIVO"), amb.pop("P2P_GRAM_XRP_HYPE_ATTIVO")
+    prova("LA LORO LEVA: spenta ferma solo GRAM, XRP e HYPE (anche con la cifra in coda e in "
+          "minuscolo), non SOL; spenta quella delle nuove li ferma comunque; tutte accese niente",
+          [True, True, True, False, True, False],
+          [spenti(["GRAM (TON) 12.5"], gxh=False), spenti(["xrp (xrp ledger) 0.1-2"], gxh=False),
+           spenti(["SEPA", "HYPE (HyperEVM)"], gxh=False), spenti(["SOL (Solana) 0.35"], gxh=False),
+           spenti(["GRAM (TON)"], nuove=False), spenti(GXH)])
+
+    # le controprove del server
+    def server_rotto(nome, a, b):
+        p = pezzo(nome)
+        assert p.count(a) == 1, (nome, a)
+        r = dict(amb)
+        exec(p.replace(a, b), r)
+        return r
+    r = server_rotto("_ton_indirizzo", "_crc16_xmodem(b[:34]) != int.from_bytes(b[34:], \"big\")", "False")
+    prova("controprova: senza il CRC16 un TON con un carattere cambiato passerebbe", "ton",
+          r["_ton_indirizzo"](TON_ROTTO))
+    r = server_rotto("_ton_indirizzo", 'return "ton-testnet" if b[0] & 0x80 else "ton"', 'return "ton"')
+    prova("controprova: senza il bit della testnet un TON di prova passerebbe per vero", "ton",
+          r["_ton_indirizzo"](TON_PROVA))
+    r = server_rotto("_xrp_valido", "hashlib.sha256(hashlib.sha256(b[:21]).digest()).digest()[:4] == b[21:]",
+                     "True")
+    prova("controprova: senza il doppio SHA-256 un XRP con un carattere cambiato passerebbe", True,
+          r["_xrp_valido"](XRP_ROTTO))
+    r = server_rotto("_xrp_valido", 'zeri = len(s) - len(s.lstrip("r"))', "zeri = 0")
+    prova("controprova: senza gli zeri davanti l'indirizzo tutto r non passerebbe", False,
+          r["_xrp_valido"](XRP[5]))
+    r = server_rotto("p2p_coin_giudica_memo", "int(t) > XRP_TAG_MAX", "False")
+    prova("controprova: senza il tetto del tag 4294967296 passerebbe", ("", "4294967296"),
+          r["p2p_coin_giudica_memo"](["XRP (XRP Ledger)"], XRP[1], "si", "4294967296"))
+    r = server_rotto("p2p_coin_giudica_memo", 'if cosa == "tag" and tag_rete is True:', "if False:")
+    prova("controprova: senza la rete un «No» su un conto che pretende il tag passerebbe", ("", "-"),
+          r["p2p_coin_giudica_memo"](["XRP (XRP Ledger)"], XRP[3], "no", "", True))
+    r = server_rotto("p2p_coin_giudica_memo", 'if not t or t == "-":', "if not t:")
+    prova("controprova: senza quella riga un memo «-» si confonderebbe col «No»", ("", "-"),
+          r["p2p_coin_giudica_memo"](["GRAM (TON)"], TON[0], "si", "-"))
+    r = server_rotto("p2p_coin_giudica_memo", 'return f"Dicci se questo indirizzo vuole un {cosa}", ""',
+                     'return "", ""')
+    prova("controprova: senza la domanda obbligatoria si pubblicherebbe senza rispondere", ("", ""),
+          r["p2p_coin_giudica_memo"](["GRAM (TON)"], TON[0], "", ""))
+    r = server_rotto("xrp_conto_letto", "flag & XRP_FLAG_TAG", "flag & 0x10000")
+    prova("controprova: col flag sbagliato il conto di un exchange sembrerebbe senza tag", False,
+          r["xrp_conto_letto"]({"result": {"status": "success", "account_data": {"Flags": 131072}}})["vuole_tag"])
+    r = server_rotto("p2p_onchain_forma_indirizzo_coin",
+                     '    if re.fullmatch(r"[XT][1-9A-HJ-NP-Za-km-z]{46}", s):\n        return "xrp-x"\n', "")
+    prova("controprova: senza la porta dell'X-address il tag dentro l'indirizzo passerebbe muto", "",
+          r["p2p_onchain_forma_indirizzo_coin"](XADDR))
+
+    # --- 2) la leva nel config: accesa di serie, storta = spenta ---
+    inizio = src.index("try:\n    from config import P2P_GRAM_XRP_HYPE_ATTIVO\n")
+    righe_leva = []
+    for riga in src[inizio:].split("\n"):
+        if righe_leva and not (riga.startswith(" ") or riga.startswith(("except", "if not isinstance"))):
+            break
+        righe_leva.append(riga)
+    blocco_leva = "\n".join(righe_leva) + "\n"
+    for nome, valore, attesa in (("assente", None, True), ("True", True, True),
+                                 ("False", False, False), ("storta", "si", False)):
+        cfg = _types_leva.ModuleType("config")
+        if valore is not None:
+            cfg.P2P_GRAM_XRP_HYPE_ATTIVO = valore
+        vecchio_cfg = sys.modules.get("config")
+        sys.modules["config"] = cfg
+        try:
+            spazio = {"print": lambda *a, **k: None}
+            exec(blocco_leva, spazio)
+        finally:
+            if vecchio_cfg is None:
+                sys.modules.pop("config", None)
+            else:
+                sys.modules["config"] = vecchio_cfg
+        prova(f"P2P_GRAM_XRP_HYPE_ATTIVO {nome} nel config: {attesa}", attesa,
+              spazio["P2P_GRAM_XRP_HYPE_ATTIVO"])
+    prova("la leva sta nel pannello, nei numeri di Tappo, nel config d'esempio (accesa) e in /api/me",
+          (1, 1, 1, 1),
+          (src.count('_leva("GRAM, XRP e HYPE nel P2P", "P2P_GRAM_XRP_HYPE_ATTIVO",'),
+           src.count('f"- GRAM (ex Toncoin), XRP e HYPE nel P2P, col memo o il tag "'),
+           len(re.findall(r"(?m)^P2P_GRAM_XRP_HYPE_ATTIVO = True$",
+                          open("config_esempio.py", encoding="utf-8").read())),
+           src.count('profilo["p2p_coin_gxh"] = P2P_GRAM_XRP_HYPE_ATTIVO is True')))
+    # --- 3) i fili del server ---
+    pub = src[src.index('@app.post("/api/p2p/onchain/pubblica")'):src.index('@app.post("/api/p2p/onchain/{oid}/annulla")')]
+    pre = src[src.index('@app.post("/api/p2p/onchain/{oid}/prendi")'):src.index("P2P_ONCHAIN_AMMANCO_MAX_SATS = 1000")]
+    rec = pezzo("p2p_onchain_recapito")
+    rotta = pezzo("p2p_xrp_conto")
+    prova("I FILI: chi pubblica, chi prende e chi riscrive l'indirizzo passano dal giudice del memo; "
+          "la rete XRP si chiede PRIMA di aprire il database; il memo si scrive con l'indirizzo e lo "
+          "segue nella presa; la busta lo da' alle due parti e al moderatore; la rotta della rete ha "
+          "il freno e la leva",
+          [True] * 8,
+          ["p2p_coin_giudica_memo(" in pub and "await _xrp_tag_rete(recapito, d)" in pub,
+           "p2p_coin_giudica_memo(" in pre and "memo_rec" in pre and "memo=?" in pre,
+           "p2p_coin_giudica_memo(" in rec and "memo=?" in rec,
+           "_xrp_tag_rete(" in rec and rec.index("_xrp_tag_rete(") < rec.index("_p2p_onchain_db()"),
+           'd["memo"] = str(_p2p_onchain_campo(o, "memo", "") or "")' in src,
+           'd["coin_tx"]["memo"] = str(_p2p_onchain_campo(o, "memo", "") or "")' in src,
+           '_frena("p2p_xrp_conto", user["id"])' in rotta and 'p2p_metodi_nuovi_spenti(["XRP (XRP Ledger)"])' in rotta,
+           '("memo", "TEXT DEFAULT \'\'")' in src])
+    # --- 4) il telefono, in node ---
+    ini = mini.index("/* ═══ GLI ORDINI IN USDT (1 nov 2026")
+    fine = mini.index("/* ---- IL PERCORSO BARATTOZON (23 set 2026")
+    blocco = mini[ini:fine]
+    i = mini.index("const P2P_VALUTE = [")
+    valute = mini[i:mini.index("];", i) + 2]
+    i = mini.index("const P2P_AVVISI_VALUTE = [")
+    avvisi = mini[i:mini.index("]];", i) + 3]
+    fns = "".join(_fn_js(mini, f) for f in (
+        "function righeRecapitoP2P(testo){",
+        "function reteCoinDaRecapitoP2P(righe){",
+        "function memoCoinScambioP2P(o){",
+        "function guidaMemoModP2P(metodi){",
+        "function rigaTettoFeeP2P(){")) + _riga_js(mini, "const P2P_GUIDA_MEMO_MOD = ")
+    prova_js = r"""
+impostaCambioCoinP2P({eth: 3000, gram: 1.5, xrp: 2, hype: 30});
+const out = {};
+const forma = s => { const d = reteIndirizzoP2P(s); return d ? [d.forma, !!d.testnet, !!d.xaddr] : null; };
+out.forme = [...TON, ...XRP].map(forma).concat([forma(TON_ROTTO), forma(XRP_ROTTO), forma(TON_PROVA),
+  forma(TON_CATENA), forma(XADDR), forma(EVM)]);
+const R = c => P2P_RETI_COIN.find(r => r.coin === c);
+const G = R('GRAM'), X = R('XRP'), H = R('HYPE');
+out.giudice = [giudiceIndirizzoCoinP2P(TON[0], G), giudiceIndirizzoCoinP2P(XRP[1], X),
+  giudiceIndirizzoCoinP2P(EVM, H), giudiceIndirizzoCoinP2P(TON_PROVA, G), giudiceIndirizzoCoinP2P(XADDR, X),
+  giudiceIndirizzoCoinP2P(XRP[0], G), giudiceIndirizzoCoinP2P(TON[0], H)];
+out.catalogo = [G.metodo, X.metodo, H.metodo, G.memo, X.memo, !!H.hyperevm, H.catena, G.nuova && X.nuova && H.nuova,
+  G.gxh && X.gxh && H.gxh, notaReteCoinP2P(G), notaReteCoinP2P(X), notaReteCoinP2P(H), G.ph, X.ph];
+out.valute = ['GRAM', 'XRP', 'HYPE'].map(c => { const v = valutaCoinP2P(c); return v ? [v.nome, v.decimali] : null; });
+// la leva al telefono
+myP2PCoinGxh = false;
+out.leva = [reteNuovaSpentaP2P(G), reteNuovaSpentaP2P(R('SOL'))];
+myP2PCoinGxh = true;
+out.leva.push(reteNuovaSpentaP2P(G));
+myP2PCoinNuove = false;
+out.leva.push(reteNuovaSpentaP2P(X));
+myP2PCoinNuove = true;
+// il giudice del riquadro di chi riceve
+const gm = (r, st, rete) => giudiceMemoP2P(r, st, rete);
+out.memo = [gm(G, {}), gm(G, {vuole: 'si', testo: ' 123  456 '}), gm(G, {vuole: 'no'}), gm(X, {vuole: 'si', testo: '4294967296'}),
+  gm(X, {vuole: 'si', testo: '12a'}), gm(X, {vuole: 'si', testo: ''}), gm(X, {vuole: 'no'}, true), gm(X, {vuole: 'no'}, null),
+  gm(G, {vuole: 'si', testo: '-'}), gm(G, {vuole: 'si', testo: 'x'.repeat(121)}), gm(H, {}), gm(H, {spunta: true}),
+  gm(R('ETH'), {})];
+out.valore = [valoreMemoP2P(G, {vuole: 'si', testo: ' 123   456 '}), valoreMemoP2P(X, {vuole: 'si', testo: '00100193343'}),
+  valoreMemoP2P(X, {vuole: 'no'}), valoreMemoP2P(R('ETH'), {vuole: 'si', testo: '1'})];
+out.corpo = [corpoMemoP2P(G, {vuole: 'si', testo: '123'}), corpoMemoP2P(X, {vuole: 'no', testo: '5'}),
+  corpoMemoP2P(H, {spunta: true}), corpoMemoP2P(G, {})];
+// il riquadro di chi riceve: la domanda coi due tasti, il campo col «Sì»
+p2pMemoStato = {};
+const vuoto = bloccoMemoP2P(G, 'ln:7');
+statoMemoP2P('ln:7').vuole = 'si';
+const conSi = dentroMemoP2P(G, 'ln:7');
+statoMemoP2P('oc:3').vuole = 'no';
+statoMemoP2P('oc:3').rete = {vuole_tag: true, nuovo: false};
+const xrpNo = dentroMemoP2P(X, 'oc:3');
+statoMemoP2P('oc:4').rete = {vuole_tag: false, nuovo: true};
+const xrpNuovo = dentroMemoP2P(X, 'oc:4');
+out.blocco = [vuoto.includes('Questo indirizzo vuole un memo?'), vuoto.includes('Sì, ha un memo'),
+  vuoto.includes('No, è il mio wallet'), vuoto.includes('p2pMemoTesto_'), conSi.includes('p2pMemoTesto_ln_7'),
+  dentroMemoP2P(X, 'x:1').includes('Questo indirizzo vuole un tag?'),
+  xrpNo.includes('La rete XRP dice che questo indirizzo vuole il tag'),
+  xrpNuovo.includes('1 XRP resta fermo come riserva della rete'),
+  bloccoMemoP2P(H, 'ln:8').includes('Questo indirizzo riceve HYPE sulla rete HyperEVM'),
+  bloccoMemoP2P(R('ETH'), 'ln:9')];
+// la risposta gia' data torna nel riquadro, una volta sola
+p2pMemoStato = {};
+precompilaMemoP2P('oc:1', '42'); precompilaMemoP2P('oc:1', '-');
+precompilaMemoP2P('oc:2', '-'); precompilaMemoP2P('oc:5', '');
+out.precompila = [statoMemoP2P('oc:1'), statoMemoP2P('oc:2').vuole, statoMemoP2P('oc:5').vuole];
+// chi paga
+out.paga = [riquadroMemoP2P(G, '123456').includes('⚠️ Memo obbligatorio: 123456'),
+  riquadroMemoP2P(G, '123456').includes('📋 Copia memo'),
+  riquadroMemoP2P(X, '100193343').includes('⚠️ Tag obbligatorio: 100193343'),
+  riquadroMemoP2P(X, '100193343').includes('📋 Copia tag'),
+  riquadroMemoP2P(G, '-'), riquadroMemoP2P(G, ''),
+  riquadroMemoP2P(H, '').includes('Manda da un wallet sulla rete HyperEVM (999)'),
+  notaQrMemoP2P(X, '100193343'), notaQrMemoP2P(G, '1'), notaQrMemoP2P(X, '-'),
+  spuntaPagaTestoP2P(G, '123456'), spuntaPagaTestoP2P(X, '100193343'), spuntaPagaTestoP2P(H, ''),
+  spuntaPagaTestoP2P(G, '-'), spuntaPagaTestoP2P(R('ETH'), '')];
+p2pMemoStato = {};
+out.spunta = [spuntaPagaFattaP2P(G, '123', 'paga:1'), spuntaPagaFattaP2P(G, '-', 'paga:1'),
+  spuntaPagaFattaP2P(R('ETH'), '', 'paga:1')];
+statoMemoP2P('paga:1').spunta = true;
+out.spunta.push(spuntaPagaFattaP2P(G, '123', 'paga:1'));
+// i QR
+out.qr = [qrCoinP2P(G, TON[0], '1.500000', '123 456'), qrCoinP2P(G, TON[0], '', '-'),
+  qrCoinP2P(G, TON[0], '0.000001', ''), qrCoinP2P(X, XRP[1], '2.000000', '100193343'),
+  qrCoinP2P(H, EVM, '0.100000')];
+// il recapito Lightning: la riga «Memo:»/«Tag:» si rilegge
+const tx = (r, ind, memo) => '⚠️ Manda solo ' + r.coin + ' sulla rete ' + r.nome + '\nRete: ' + r.nome + ' (' + r.coin + ')'
+  + '\nIndirizzo: ' + ind + (memo ? (r.memo === 'tag' ? '\nTag: ' : '\nMemo: ') + memo : '');
+const rl = t => { const d = reteCoinDaRecapitoP2P(righeRecapitoP2P(t)); return d ? [d.rete.coin, d.indirizzo, d.memo] : null; };
+out.recapito = [rl(tx(G, TON[0], '123 456')), rl(tx(X, XRP[1], '100193343')), rl(tx(G, TON[0], '')),
+  rl(tx(R('ETH'), EVM, '')), memoCoinScambioP2P({campiLoro: {euro: {testo: tx(X, XRP[1], '77')}}}),
+  memoCoinScambioP2P({})];
+out.guida = [guidaMemoModP2P(['GRAM (TON) 12.5']).includes('Tonviewer «Text Comment»'),
+  guidaMemoModP2P('XRP (XRP Ledger)').includes('Bithomp «Destination tag»'), guidaMemoModP2P(['ETH (Ethereum)']),
+  guidaMemoModP2P(['HYPE (HyperEVM)'])];
+// la riga del tetto nel foglio Pubblica: nella moneta, coi suoi decimali
+FOGLIO = 'ETH';
+out.tetto = [rigaTettoFeeP2P()];
+FOGLIO = 'EUR';
+out.tetto.push(rigaTettoFeeP2P());
+console.log(JSON.stringify(out));
+"""
+
+    def banco(m_blocco, m_fns):
+        return ("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.00108;\n"
+                "var myP2PUsdt = true, myP2PCoin = true, myP2PCoinNuove = true, myP2PCoinGxh = true, FOGLIO = 'EUR';\n"
+                "const P2P_VALUTA = 'EUR';\n"
+                "const P2P_METODI = ['SEPA', 'Revolut', 'Contanti', 'Contanti al tabacchino'];\n"
+                "const P2P_TABACCHINO = 'Contanti al tabacchino';\n"
+                "const maxEuroP2P = () => 500;\n"
+                "const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\"/g, '&quot;');\n"
+                "const fmtEur = n => Number(n).toFixed(2).replace('.', ',');\n"
+                "const fmt = n => String(n).replace('.', ',');\n"
+                "const rigaDato = (et, v, op) => '[' + et + '=' + v + ']';\n"
+                "const vesteMetodoP2P = () => null;\n"
+                "const P2P_STELLE_EU = '<svg-eu>', P2P_TETHER_SEGNO = '<svg-t>';\n"
+                "var p2pTxidBozza = {};\n"
+                "const valutaFoglioP2P = () => FOGLIO;\n"
+                "const maxSatsTestoP2P = () => '';\n"
+                "const feeMiaP2P = () => 0;\n"
+                + valute + "\n" + m_blocco + "\n" + avvisi + "\n" + m_fns
+                + "const TON = " + json.dumps(TON) + ", XRP = " + json.dumps(XRP) + ";\n"
+                + "const TON_ROTTO = " + json.dumps(TON_ROTTO) + ", XRP_ROTTO = " + json.dumps(XRP_ROTTO)
+                + ", TON_PROVA = " + json.dumps(TON_PROVA) + ", TON_CATENA = " + json.dumps(TON_CATENA)
+                + ", XADDR = " + json.dumps(XADDR) + ", EVM = " + json.dumps(EVM) + ";\n"
+                + prova_js)
+
+    out = _node_banco(banco(blocco, fns))
+    if out is None:
+        salta("il telefono di GRAM, XRP e HYPE", "node non c'e'")
+        return
+    prova("GLI INDIRIZZI SUL TELEFONO, IN PARI COL SERVER: i veri passano; il carattere cambiato e la "
+          "masterchain no; la testnet e l'X-address con la loro porta; lo 0x resta evm",
+          [["ton", False, False]] * 4 + [["xrp", False, False]] * 7
+          + [None, None, ["ton", True, False], None, ["xrp", False, True], ["evm", False, False]],
+          out.get("forme"))
+    prova("IL GIUDICE DEL TELEFONO, con le stesse frasi del server",
+          ["", "", "", PROVA_T, PORTA_X,
+           "⚠️ Questo è un indirizzo XRP Ledger, non TON: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo TON (GRAM)",
+           "⚠️ Questo è un indirizzo TON, non HyperEVM (che usa gli indirizzi 0x): con la rete "
+           "sbagliata i fondi si perdono. Serve il tuo indirizzo HyperEVM (HYPE)"],
+          out.get("giudice"))
+    prova("IL CATALOGO DEL TELEFONO coi testi approvati: i metodi del server, il memo e il tag, HYPE "
+          "sulla catena 999, le righe sotto il campo e i segnaposti",
+          [*GXH, "memo", "tag", True, 999, True, True,
+           "Solo GRAM sulla rete TON: l'indirizzo comincia con UQ o EQ.",
+           "Solo XRP sulla rete XRP Ledger: l'indirizzo comincia con r.",
+           "Solo HYPE sulla rete HyperEVM: l'indirizzo comincia con 0x.",
+           "UQ… o EQ… (48 caratteri)", "r… (25-35 caratteri)"],
+          out.get("catalogo"))
+    prova("LE VALUTE: «Gram (ex Toncoin)» a due decimali, XRP a due, HYPE a sei",
+          [["Gram (ex Toncoin)", 2], ["XRP", 2], ["HYPE", 6]], out.get("valute"))
+    prova("LA LEVA AL TELEFONO: spenta la loro, GRAM non si offre e SOL si'; accesa si'; spenta "
+          "quella delle nuove, XRP no", [True, False, False, True], out.get("leva"))
+    prova("IL GIUDICE DEL RIQUADRO, gemello del server: la risposta obbligatoria, i tag, il «No» "
+          "smentito dalla rete, il memo, la spunta di HyperEVM; le altre monete niente",
+          [DICCI_M, "", "", "Il tag è fatto solo di numeri (al massimo 4294967295)",
+           "Il tag è fatto solo di numeri (al massimo 4294967295)", "Scrivi il tag che ti dà l'exchange",
+           RETE_NO, "", "Scrivi il memo che ti dà l'exchange",
+           "Il memo è troppo lungo: copialo di nuovo dall'exchange",
+           "Conferma che l'indirizzo riceve HYPE su HyperEVM", "", ""],
+          out.get("memo"))
+    prova("QUEL CHE PARTE: il memo pulito, il tag senza zeri davanti, «No» = '-'; e il corpo delle "
+          "rotte on-chain (niente per HYPE e per una risposta mancante il server dice di rispondere)",
+          [["123 456", "100193343", "-", ""],
+           [{"memo_vuole": "si", "memo": "123"}, {"memo_vuole": "no", "memo": ""}, {},
+            {"memo_vuole": "", "memo": ""}]],
+          [out.get("valore"), out.get("corpo")])
+    prova("IL RIQUADRO DI CHI RICEVE: la domanda e i due tasti approvati, il campo solo col «Sì»; con "
+          "XRP la domanda del tag, il «No» smentito dalla rete e il conto nuovo; HYPE la spunta; "
+          "l'ETH niente",
+          [True, True, True, False, True, True, True, True, True, ""], out.get("blocco"))
+    prova("LA RISPOSTA GIA' DATA torna nel riquadro una volta sola; '-' e' «No»; vuota niente",
+          [{"vuole": "si", "testo": "42", "spunta": False, "rete": None}, "no", ""],
+          out.get("precompila"))
+    prova("CHI PAGA: il memo e il tag in grande coi loro «📋 Copia»; con «No» niente; HYPE l'avviso di "
+          "HyperEVM; sotto il QR di XRP la riga del tag; la spunta coi testi approvati",
+          [True, True, True, True, "", "", True,
+           '<div class="hint">Il QR porta solo l\'indirizzo: il tag scrivilo a mano</div>', "", "",
+           "Ho scritto il memo 123456 nel mio invio", "Ho scritto il tag 100193343 nel mio invio",
+           "Ho mandato su HyperEVM", "", ""],
+          out.get("paga"))
+    prova("«HO INVIATO» SOLO DOPO LA SPUNTA: col memo no, con «No» o un'altra moneta si', a spunta "
+          "fatta si'", [False, True, True, True], out.get("spunta"))
+    prova("I QR: TON col link `ton://transfer` della documentazione, la cifra in nanogram e il memo "
+          "nel commento (codificato); «No» senza memo; XRP l'indirizzo e basta; HYPE l'EIP-681 sulla "
+          "catena 999",
+          ["ton://transfer/" + TON[0] + "?amount=1500000000&text=123%20456",
+           "ton://transfer/" + TON[0], "ton://transfer/" + TON[0] + "?amount=1000",
+           XRP[1], "ethereum:" + EVM + "@999?value=100000000000000000"],
+          out.get("qr"))
+    prova("IL RECAPITO LIGHTNING: la riga «Memo:» o «Tag:» si rilegge per chi paga; senza, vuota; "
+          "l'ETH com'era",
+          [["GRAM", TON[0], "123 456"], ["XRP", XRP[1], "100193343"], ["GRAM", TON[0], ""],
+           ["ETH", EVM, ""], "77", ""],
+          out.get("recapito"))
+    prova("LA GUIDA DEL MODERATORE (testo approvato) con GRAM e XRP, anche col metodo con la cifra; "
+          "ETH e HYPE niente", [True, True, "", ""], out.get("guida"))
+    prova("LA RIGA DEL TETTO NEL FOGLIO PUBBLICA nella moneta (era «fino a 0,167 €»): 500 € a "
+          "3.000 € l'ETH sono 0,166666 ETH; in euro com'era",
+          ['<div class="hint">Al momento si accettano ordini fino a 0,166666 ETH</div>',
+           '<div class="hint">Al momento si accettano ordini fino a 500 €</div>'],
+          out.get("tetto"))
+    prova("IL RECAPITO LIGHTNING SCRIVE LA RIGA: `componi` mette «Memo:»/«Tag:» (mai per «No») e il "
+          "memo non si ricorda al prossimo scambio; chi riceve passa dal giudice prima dell'invio",
+          [1, 1, 1],
+          [mini.count("+ (c._memo && c._memo !== '-' ? (r.memo === 'tag' ? '\\nTag: ' : '\\nMemo: ') + c._memo : '')"),
+           mini.count("    delete ricordo._memo;"),
+           mini.count("        const noM = giudiceMemoP2P(fr.coin, stM);")])
+
+    def rotto(a, b, dove="blocco"):
+        m_b, m_f = blocco, fns
+        if dove == "blocco":
+            assert m_b.count(a) == 1, a
+            m_b = m_b.replace(a, b)
+        else:
+            assert m_f.count(a) == 1, a
+            m_f = m_f.replace(a, b)
+        return _node_banco(banco(m_b, m_f)) or {}
+    r = rotto("if (b.length !== 36 || crc16XmodemP2P(b.slice(0, 34)) !== b[34] * 256 + b[35]) return '';",
+              "if (b.length !== 36) return '';")
+    prova("controprova: senza il CRC16 il telefono prenderebbe il TON col carattere cambiato",
+          ["ton", False, False], (r.get("forme") or [0] * 12)[11])
+    r = rotto("return h[0] === b[21] && h[1] === b[22] && h[2] === b[23] && h[3] === b[24];\n}\n/* Tron",
+              "return true;\n}\n/* Tron")
+    prova("controprova: senza il doppio SHA-256 il telefono prenderebbe l'XRP col carattere cambiato",
+          ["xrp", False, False], (r.get("forme") or [0] * 13)[12])
+    r = rotto("if (v !== 'si' && v !== 'no') return 'Dicci se questo indirizzo vuole un ' + cosa;", "")
+    prova("controprova: senza la domanda obbligatoria il telefono lascerebbe partire senza risposta",
+          "Scrivi il memo che ti dà l'exchange", (r.get("memo") or [0])[0])
+    r = rotto("return !spuntaPagaTestoP2P(r, memo) || !!statoMemoP2P(posto).spunta;",
+              "return true;")
+    prova("controprova: senza la spunta «Ho inviato» partirebbe senza aver scritto il memo",
+          True, (r.get("spunta") or [0])[0])
+    r = rotto("    const extra = (ng ? ['amount=' + ng] : []).concat(m ? ['text=' + encodeURIComponent(m)] : []);",
+              "    const extra = ng ? ['amount=' + ng] : [];")
+    prova("controprova: senza il memo nel QR il wallet di chi paga partirebbe senza", "ton://transfer/"
+          + TON[0] + "?amount=1500000000", (r.get("qr") or [0])[0])
+    r = rotto("  const mr = cosa ? riga(cosa === 'tag' ? 'tag' : 'memo') : null;", "  const mr = null;", "fns")
+    prova("controprova: senza rileggere la riga chi paga su Lightning non vedrebbe il memo",
+          ["GRAM", TON[0], ""], (r.get("recapito") or [0])[0])
+    r = rotto("  const vcT = typeof valutaCoinP2P === 'function' && typeof fmtQuantoCoinP2P === 'function' ? valutaCoinP2P(codT) : null;",
+              "  const vcT = null;", "fns")
+    prova("controprova: senza il ramo della moneta la riga dell'ETH tornerebbe «0,166666 €»",
+          '<div class="hint">Al momento si accettano ordini fino a 0,166666 €</div>', (r.get("tetto") or [0])[0])
+
+    # --- 5) le cure della revisione del lotto range-monete ---
+    # (a) lo scarto della cifra detta da chi prende: 1,5%, non 10%
+    prova("CURA 1, LO SCARTO: la cifra che arriva da chi ha preso si crede entro l'1,5% del filo "
+          "(era il 10%, troppo largo)", ["const P2P_QUANTO_SCARTO = 0.015;\n"],
+          [_riga_js(mini, "const P2P_QUANTO_SCARTO = ")])
+    # (b) il giro morto: la riga in moneta torna coi capi nella moneta
+    a = mini.index("      if (nuovo === 'pubblicato' && o.fasciaMax > o.fasciaMin && o.fasciaMin > 0) {")
+    z = mini.index("    } else if (nuovo !== 'pubblicato' && nuovo !== 'annullato') delete o.giroMorto;", a)
+    giro = mini[a:z].rstrip()
+    assert giro.endswith("}"), giro[-40:]
+    giro_js = ("function giroP2P(o, nuovo){\n" + giro + "\n  return o;\n}\n")
+    tetto_js = r"""
+impostaCambioCoinP2P({eth: 3000});
+const out = {};
+const g = x => { const o = giroP2P(Object.assign({fiat: 'ETH', coinIntervallo: true, coinMin: 0.01, coinMax: 0.3,
+  euro: 0.2, euroMax: 0, fasciaMin: 30, fasciaMax: 900, quantoScelto: 0.2, quantoDaLoro: 0.2, coinStimato: true}, x), 'pubblicato');
+  return [o.fiat, o.euro, o.euroMax, o.euroNodo, o.euroNodoMax, 'quantoScelto' in o, 'quantoDaLoro' in o, 'coinStimato' in o]; };
+out.giro = [g({}), g({fiat: 'EUR', coinIntervallo: false, euro: 50})];
+console.log(JSON.stringify(out));
+"""
+    out2 = _node_banco("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.00108;\n"
+                       "var myP2PUsdt = true, myP2PCoin = true, myP2PCoinNuove = true, myP2PCoinGxh = true;\n"
+                       "const esc = s => String(s);\nconst fmtEur = n => String(n);\nconst fmt = n => String(n);\n"
+                       "const vesteMetodoP2P = () => null;\nconst P2P_STELLE_EU = '', P2P_TETHER_SEGNO = '';\n"
+                       "const P2P_METODI = ['SEPA'];\nconst P2P_TABACCHINO = 'Contanti al tabacchino';\n"
+                       + valute + "\n" + blocco + "\n" + giro_js + tetto_js) or {}
+    prova("CURA 2, IL GIRO MORTO: una riga in moneta presa e lasciata cadere torna coi capi NELLA "
+          "MONETA (0,01-0,3 ETH, non «da 30 a 900 ETH»), la fascia in euro al controvalore, e la cifra "
+          "di chi aveva preso se ne va; in euro com'era",
+          [["ETH", 0.01, 0.3, 30, 900, False, False, False], ["EUR", 30, 900, None, None, True, True, True]],
+          out2.get("giro"))
+    giro_r = giro.replace("if (o.coinIntervallo && Number(o.coinMax)", "if (false && Number(o.coinMax)")
+    out3 = _node_banco("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.00108;\n"
+                       "var myP2PUsdt = true, myP2PCoin = true, myP2PCoinNuove = true, myP2PCoinGxh = true;\n"
+                       "const esc = s => String(s);\nconst fmtEur = n => String(n);\nconst fmt = n => String(n);\n"
+                       "const vesteMetodoP2P = () => null;\nconst P2P_STELLE_EU = '', P2P_TETHER_SEGNO = '';\n"
+                       "const P2P_METODI = ['SEPA'];\nconst P2P_TABACCHINO = 'Contanti al tabacchino';\n"
+                       + valute + "\n" + blocco + "\nfunction giroP2P(o, nuovo){\n" + giro_r
+                       + "\n  return o;\n}\n" + tetto_js) or {}
+    prova("controprova: senza il ramo della moneta la riga tornerebbe «da 30 a 900 ETH»",
+          ["ETH", 30, 900], ((out3.get("giro") or [[0, 0, 0]])[0])[:3])
+    i = mini.index("const P2P_DELLA_PRESA = [")
+    della = mini[i:mini.index("];", i)]
+    prova("...e la cifra di chi aveva preso e' DELLA PRESA: si toglie con lui",
+          [True, True, True], [f"'{k}'" in della for k in ("quantoScelto", "quantoDaLoro", "coinStimato")])
+    # (c) il resto in moneta nasce vestito come una riga del filo
+    resto_js = _fn_js(mini, "async function nasceRigaRestoP2P(o){")
+    resto_banco = r"""
+impostaCambioCoinP2P({eth: 3000});
+let scritti = [];
+const mazzoMostro = () => ({sk: 'x'});
+const ordiniP2P = () => ({});
+const chiaveScambio = () => ({pub: 'p'});
+const nomeProvvisorioP2P = i => 'prov' + i;
+const scriviOrdineP2P = o => scritti.push(o);
+const diarioP2P = () => {};
+const mostroRiascolta = async () => {};
+(async () => {
+  const out = {};
+  const padre = {id: 'A', lato: 'vendo', fiat: 'ETH', coinIntervallo: true, coinMin: 0.01, coinMax: 0.3,
+    metodi: ['ETH (Ethereum)'], restoIndice: 5, restoMin: 30, restoMax: 300};
+  await nasceRigaRestoP2P(padre);
+  await nasceRigaRestoP2P(Object.assign({}, padre, {restoIndice: 6, restoMin: 30, restoMax: 30}));
+  await nasceRigaRestoP2P({id: 'B', lato: 'vendo', fiat: 'EUR', metodi: ['SEPA'], restoIndice: 7, restoMin: 20, restoMax: 80});
+  out.resto = scritti.map(f => [f.fiat, f.euro, f.euroMax, f.metodi, !!f.coinIntervallo]);
+  console.log(JSON.stringify(out));
+})();
+"""
+    pre_resto = ("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.00108;\n"
+                 "var myP2PUsdt = true, myP2PCoin = true, myP2PCoinNuove = true, myP2PCoinGxh = true;\n"
+                 "const esc = s => String(s);\nconst fmtEur = n => String(n);\nconst fmt = n => String(n);\n"
+                 "const vesteMetodoP2P = () => null;\nconst P2P_STELLE_EU = '', P2P_TETHER_SEGNO = '';\n"
+                 "const P2P_METODI = ['SEPA'];\nconst P2P_TABACCHINO = 'Contanti al tabacchino';\n"
+                 + valute + "\n" + blocco + "\n")
+    out4 = _node_banco(pre_resto + resto_js + resto_banco) or {}
+    prova("CURA 3, IL RESTO IN MONETA: nasce come lo porta il nodo e si veste (0,01-0,1 ETH: 300 € a "
+          "3.000 €, non «da 30 a 300 ETH»), i capi nella moneta nel metodo; un resto a cifra sola "
+          "e' la cifra al cambio; in euro com'era",
+          [["ETH", 0.01, 0.1, ["ETH (Ethereum)"], True], ["ETH", 0.01, 0, ["ETH (Ethereum)"], True],
+           ["EUR", 20, 80, ["SEPA"], False]],
+          [[f, a, round(b, 3), m, c] for f, a, b, m, c in (out4.get("resto") or [])])
+    a_r = "  if (o.coinIntervallo && typeof valutaCoinP2P === 'function' && valutaCoinP2P(o.fiat)\n"
+    assert resto_js.count(a_r) == 1
+    out5 = _node_banco(pre_resto + resto_js.replace(a_r, "  if (false\n") + resto_banco) or {}
+    prova("controprova: senza vestirlo il resto direbbe «da 30 a 300 ETH»", ["ETH", 30, 300],
+          ((out5.get("resto") or [[0, 0, 0]])[0])[:3])
+    # (d) la leva dell'intervallo nelle monete ferma anche la PRESA Lightning
+    prova("CURA 4, LA LEVA ALLA PRESA: spenta P2P_INTERVALLO_MONETE, non si pubblica e nemmeno si "
+          "prende un intervallo in moneta su Lightning", 1,
+          mini.count("if (riga.coinIntervallo && !riga.onchain\n      && typeof myP2PIntervalloMonete !== 'undefined' "
+                     "&& myP2PIntervalloMonete !== true) {\n    toast('Questa moneta adesso non è accesa', 5000);"))
+    # il libro di Tappo
+    sap = open(os.path.join("assistente", "sapere.md"), encoding="utf-8").read()
+    prova("IL LIBRO DI TAPPO: GRAM, XRP e HYPE col memo e il tag obbligatori, HYPE solo HyperEVM; "
+          "l'intervallo nelle monete anche su Lightning",
+          [True, True, True, True],
+          ["GRAM, XRP e HYPE" in sap, "memo" in sap and "tag" in sap, "HyperEVM" in sap,
+           "Ethereum (ETH), Monero (XMR)" not in sap or "anche su Lightning" in sap])
 
 
 def prove_estensione_barattozon():
@@ -226055,7 +226696,9 @@ def _banco_assistente(**leve):
            # (18 nov 2026, cantiere sottocategorie) la tendina della vetrina
            "SOTTOCATEGORIE_VETRINA": True,
            # (7 dic 2026, cantiere p2p-reti-monete) le monete nuove del P2P
-           "P2P_MONETE_NUOVE_ATTIVO": True}
+           "P2P_MONETE_NUOVE_ATTIVO": True,
+           # (7 dic 2026 sera, cantiere ton-xrp-hype) GRAM, XRP e HYPE
+           "P2P_GRAM_XRP_HYPE_ATTIVO": True}
     CHI_GUARDA = []
     for nome in ("cambio_libero_per", "swap_per", "onchain_ammesso",
                  "swap_auto_per", "p2p_usdt_ammesso", "p2p_onchain_ammesso",
@@ -228727,7 +229370,7 @@ def prove_onchain_contanti():
            # (27 nov 2026, intervallo-onchain) e in fondo i due capi dell'intervallo
            "             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n"
            # (7 dic 2026, premio-fasce) e in fondo le due colonne del premio a fasce
-           "             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0))" in rotta,
+           "             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0, memo))" in rotta,
            "tetto_c = p2p_onchain_tetto_usdt(tetto_c, cambio_noto_ora(\"eur\"), cambio)" in rotta))
     prova("la colonna nasce da sola, e la zona esce nel libro e nella scheda dello scambio",
           (True, True, True),
@@ -232921,7 +233564,9 @@ console.log(JSON.stringify(r));
           "? viaEuroOfferta(tot) : null;" in ra
           and "conVistaSats(!!sbLegato && !viaEuroInEuro(), () => contoRighe({" in ra)
     prova("l'intervallo tornato nel libro riprende i due capi", True,
-          "o.euro = o.fasciaMin;\n        o.euroMax = o.fasciaMax;" in mini)
+          # (7 dic 2026 sera) in euro un ramo piu' dentro: nella moneta i capi
+          # tornano nella moneta (prove_gram_xrp_hype, «CURA 2»)
+          "o.euro = o.fasciaMin;\n          o.euroMax = o.fasciaMax;" in mini)
     prova("il conto della cassa in euro dice la cifra del tasto, e l'interruttore "
           "parte su euro per tutti (5 dic 2026; prima su sats per chi aveva un wallet)", [True, True, True],
           ["viaEuroContoEuro(tot, sped, viaOk && !sped && (d.via==='casa' || d.via==='punto'),\n"
@@ -238426,7 +239071,9 @@ def prove_audit_tornata_tutto():
           ["T-vecchio-1", "T-vecchio-2"], amb["_p2p_onchain_recapiti_prima"](c, 5))
     rr = codice(pezzo("p2p_onchain_recapito"))
     prova("...si scrive solo DOPO il deposito, e i moderatori lo sanno", True,
-          "cambiato_dopo = (o[\"stato\"] == \"depositato\" and prima and prima != testo)" in rr
+          # (7 dic 2026 sera, ton-xrp-hype) ...e anche un memo cambiato
+          "cambiato_dopo = (o[\"stato\"] == \"depositato\" and prima\n"
+          "                         and (prima != testo or memo_prima != memo))" in rr
           and 'argomento="moderazione"' in rr)
     # (20 nov 2026, audit giro 4) svuotato dopo il deposito, chi compra non
     # tocca piu' «Ho inviato» e la ronda del recapito nel tempo firmerebbe il
@@ -243454,7 +244101,8 @@ def prove_ritorno_nel_libro_onchain():
           "recapito (una volta: cambiarlo non rifa' partire il tempo, cancellarlo lo ferma)",
           [True, True, True],
           ["adesso if recapito else 0,\n" in pezzo("p2p_onchain_pubblica_rotta"),
-           '" recapito_il=?"' in pezzo("p2p_onchain_prendi"),
+           # (7 dic 2026 sera, ton-xrp-hype) ...col memo accanto
+           '" recapito_il=?, memo=?"' in pezzo("p2p_onchain_prendi"),
            "WHEN COALESCE(recapito_il, 0)>0 THEN recapito_il ELSE ? END" in pezzo("p2p_onchain_recapito")])
     prova("...i promemoria a chi paga contano dallo stesso inizio del termine, e la pagina "
           "lo riceve", [True, True],
@@ -247521,7 +248169,7 @@ CATEGORIE = {
     logo_compra_vendi tempo_di_chi_pubblica tempo_pubblica_app
     disputa_automatica_p2p pausa_in_vista paracadute_p2p paracadute_app
     selettore_di_casa ordine_in_pausa relay_per_mostro
-    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce intervallo_monete importo_copia
+    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce intervallo_monete gram_xrp_hype importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
     presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
@@ -249549,6 +250197,7 @@ def main():
               prove_fai_offerta,
               prove_premio_fasce,
               prove_intervallo_monete,
+              prove_gram_xrp_hype,
               prove_allegati_chat,
               prove_pdf_allegati,
               prove_stampa_e_salti,

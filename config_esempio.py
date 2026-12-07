@@ -1990,6 +1990,12 @@ P2P_COIN_ATTIVO = True
 # delle sole nuove. ACCESA di serie (regola del 14 nov 2026): False le
 # toglie, e il libro nasconde gli ordini che le portano.
 P2P_MONETE_NUOVE_ATTIVO = True
+# GRAM (EX TONCOIN), XRP E HYPE NEL P2P (7 dic 2026 sera, cantiere
+# ton-xrp-hype): tre monete nuove come le altre, piu' il memo (GRAM) e il tag
+# (XRP) obbligatori da dire per chi riceve e HYPE solo sulla rete HyperEVM.
+# L'interruttore d'emergenza delle sole tre. ACCESA di serie (regola del 14
+# nov 2026): False le toglie, e il libro nasconde gli ordini che le portano.
+P2P_GRAM_XRP_HYPE_ATTIVO = True
 # «₿ BITCOIN ONLY» NEL FILTRO DEL LIBRO P2P (18 nov 2026, cantiere
 # bitcoin-only): le pillole «No altcoin» (via ETH e XMR) e «No
 # stablecoin» (via USDT e USDe). Per chi guarda nascono SPENTE e il

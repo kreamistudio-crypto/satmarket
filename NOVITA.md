@@ -1570,3 +1570,9 @@ frase: Con Barattozon non devi più copiare a mano il PayCode: tocca «📷 Cari
 dove: il foglio «🧾 Il tuo PayCode Amazon» quando prendi un Barattozon in «Compra BTC», e il foglio «Pubblica» di Barattozon in «Vendi BTC».
 leva: BZ_SCREENSHOT_ATTIVO
 pubblico: sì
+
+## 2026-12-07 · ton-xrp-hype
+frase: Nel P2P si paga anche in GRAM (la moneta di TON, ex Toncoin), XRP e HYPE (solo sulla rete HyperEVM). Con GRAM e XRP il memo o il tag è obbligatorio: chi riceve dice se il suo indirizzo lo vuole, chi paga lo vede in grande col tasto «Copia» e conferma di averlo scritto prima di «Ho inviato». Così nessuno perde i soldi su un exchange.
+dove: il foglio «Pubblica» del P2P (valute Gram, XRP e HYPE), il foglio dei recapiti sotto l'indirizzo, la pagina dello scambio di chi paga, on-chain e Lightning.
+leva: P2P_GRAM_XRP_HYPE_ATTIVO
+pubblico: sì

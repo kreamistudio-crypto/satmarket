@@ -3396,6 +3396,8 @@ FRENI = {
     "p2p_offerta": (20, 3600),
     "p2p_offerta_gesto": (120, 3600),
     "p2p_onchain_prendi": (10, 3600),    # una presa (nasce un 2-di-3), per persona
+    # (7 dic 2026 sera, ton-xrp-hype) la domanda alla rete XRP sul tag
+    "p2p_xrp_conto": (60, 3600),
     "p2p_onchain_cauzione": (10, 3600),  # una cauzione chiesta (nasce una hold su LND), per persona
     # il battito della pagina di chi deposita (30 ott 2026): uno ogni 15
     # secondi mentre guarda lo scambio, piu' i tocchi di «controlla»
@@ -33273,6 +33275,9 @@ def numeri_assistente() -> str:
         # (7 dic 2026, cantiere p2p-reti-monete) le monete nuove, con la loro leva
         f"- Monete nuove nel P2P (SOL, BNB, LTC, TRX, DOGE, ZEC, USDC, e gli USDT "
         f"anche su Solana): {si(P2P_MONETE_NUOVE_ATTIVO is True and p2p_coin_ammesso(0))}.",
+        # (7 dic 2026 sera, cantiere ton-xrp-hype) GRAM, XRP e HYPE, con la loro leva
+        f"- GRAM (ex Toncoin), XRP e HYPE nel P2P, col memo o il tag "
+        f"obbligatorio: {si(P2P_MONETE_NUOVE_ATTIVO is True and P2P_GRAM_XRP_HYPE_ATTIVO is True and p2p_coin_ammesso(0))}.",
         # (18 nov 2026, cantiere bitcoin-only) l'interruttore del Filtro
         f"- Pillole «No altcoin» e «No stablecoin» nel Filtro del P2P: "
         f"{si(bool(P2P_BITCOIN_ONLY_ATTIVO))}.",
@@ -49633,6 +49638,17 @@ def _leve_stato():
                          "offrono e il libro nasconde gli ordini che le portano; "
                          "ETH, Monero, USDe e gli USDT su Tron ed Ethereum "
                          "restano"),
+            # GRAM, XRP E HYPE (7 dic 2026 sera, cantiere ton-xrp-hype):
+            # accesa di serie, l'interruttore d'emergenza delle sole tre
+            _leva("GRAM, XRP e HYPE nel P2P", "P2P_GRAM_XRP_HYPE_ATTIVO",
+                  P2P_GRAM_XRP_HYPE_ATTIVO is True,
+                  acceso="si paga anche in GRAM (ex Toncoin, rete TON), XRP "
+                         "(XRP Ledger) e HYPE (solo rete HyperEVM); chi riceve "
+                         "GRAM o XRP deve dire se l'indirizzo vuole il memo o "
+                         "il tag, e chi paga lo vede in grande; valgono anche "
+                         "i cancelli delle monete nuove",
+                  spento="GRAM, XRP e HYPE non si offrono e il libro nasconde "
+                         "gli ordini che li portano; le altre monete restano"),
             # «₿ BITCOIN ONLY» (18 nov 2026, cantiere bitcoin-only)
             _leva("No altcoin e No stablecoin nel Filtro P2P", "P2P_BITCOIN_ONLY_ATTIVO",
                   bool(P2P_BITCOIN_ONLY_ATTIVO),
@@ -67635,6 +67651,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e le monete nuove (7 dic 2026, cantiere p2p-reti-monete): la loro
     # leva d'emergenza; sul telefono valgono insieme ai cancelli di sopra
     profilo["p2p_coin_nuove"] = P2P_MONETE_NUOVE_ATTIVO is True
+    # ...e GRAM, XRP e HYPE (7 dic 2026 sera, cantiere ton-xrp-hype): la
+    # loro leva, insieme a quella delle monete nuove
+    profilo["p2p_coin_gxh"] = P2P_GRAM_XRP_HYPE_ATTIVO is True
     # ...e l'intervallo nelle monete su Lightning (7 dic 2026 sera, cantiere
     # range-monete): la sua leva (on-chain la porta la busta del libro)
     profilo["p2p_intervallo_monete"] = P2P_INTERVALLO_MONETE is True
@@ -78339,6 +78358,21 @@ if not isinstance(P2P_MONETE_NUOVE_ATTIVO, bool):
     print("[p2p] P2P_MONETE_NUOVE_ATTIVO non e' True/False: SOL, BNB, LTC, "
           "TRX, DOGE, ZEC, USDC e gli USDT su Solana restano spenti", flush=True)
     P2P_MONETE_NUOVE_ATTIVO = False
+# GRAM (EX TON), XRP E HYPE NEL P2P (7 dic 2026 sera, cantiere ton-xrp-hype;
+# Andrea: TON «col controllo obbligatorio sul memo, così la gente non perde i
+# soldi», anche XRP col tag, e HYPE «facendo tutte le dovute ricerche»). Tre
+# monete NUOVE come le altre (stanno in `P2P_METODI_NUOVI`, quindi anche
+# dietro `P2P_MONETE_NUOVE_ATTIVO`), piu' il controllo del memo e del tag e
+# HYPE solo sulla rete HyperEVM. Questa e' l'interruttore d'emergenza delle
+# sole tre: ACCESA di serie (regola del 14 nov 2026). Storta: spenta, e si dice.
+try:
+    from config import P2P_GRAM_XRP_HYPE_ATTIVO
+except ImportError:
+    P2P_GRAM_XRP_HYPE_ATTIVO = True
+if not isinstance(P2P_GRAM_XRP_HYPE_ATTIVO, bool):
+    print("[p2p] P2P_GRAM_XRP_HYPE_ATTIVO non e' True/False: GRAM, XRP e HYPE "
+          "restano spenti", flush=True)
+    P2P_GRAM_XRP_HYPE_ATTIVO = False
 # «₿ BITCOIN ONLY» NEL LIBRO P2P (18 nov 2026, cantiere bitcoin-only, dal
 # gruppo Telegram: «per quelli come me ai quali interessa solo bitcoin»).
 # Due pillole nelle Valute del Filtro: «No altcoin» nasconde gli scambi
@@ -79222,6 +79256,8 @@ P2P_COIN_METODI = {
     "TRX (Tron)": "TRX", "DOGE (Dogecoin)": "DOGE", "ZEC (Zcash)": "ZEC",
     "USDC (Ethereum)": "USDC", "USDC (Arbitrum)": "USDC", "USDC (Base)": "USDC",
     "USDC (Solana)": "USDC",
+    # GRAM (ex Toncoin), XRP e HYPE (7 dic 2026 sera, cantiere ton-xrp-hype)
+    "GRAM (TON)": "GRAM", "XRP (XRP Ledger)": "XRP", "HYPE (HyperEVM)": "HYPE",
 }
 # ...e la FORMA dell'id della transazione su ogni rete (17 nov 2026,
 # cantiere onchain-chat-sollecito): quella del giudice del telefono
@@ -79234,6 +79270,7 @@ P2P_COIN_FORMA = {
     "TRX (Tron)": "tron", "DOGE (Dogecoin)": "dogecoin", "ZEC (Zcash)": "zcash",
     "USDC (Ethereum)": "evm", "USDC (Arbitrum)": "evm", "USDC (Base)": "evm",
     "USDC (Solana)": "solana",
+    "GRAM (TON)": "ton", "XRP (XRP Ledger)": "xrp", "HYPE (HyperEVM)": "evm",
 }
 # ...e quali metodi sono NUOVI (7 dic 2026, cantiere p2p-reti-monete): li
 # spegne da soli `P2P_MONETE_NUOVE_ATTIVO`, anche la rete Solana degli USDT
@@ -79241,7 +79278,14 @@ P2P_METODI_NUOVI = frozenset({
     "SOL (Solana)", "BNB (BNB Chain)", "LTC (Litecoin)", "TRX (Tron)",
     "DOGE (Dogecoin)", "ZEC (Zcash)", "USDC (Ethereum)", "USDC (Arbitrum)",
     "USDC (Base)", "USDC (Solana)", "USDT (Solana)",
+    "GRAM (TON)", "XRP (XRP Ledger)", "HYPE (HyperEVM)",
 })
+# ...e fra le nuove le tre con la loro leva in piu' (7 dic 2026 sera,
+# cantiere ton-xrp-hype), `P2P_GRAM_XRP_HYPE_ATTIVO`
+P2P_METODI_GXH = frozenset({"GRAM (TON)", "XRP (XRP Ledger)", "HYPE (HyperEVM)"})
+# ...e quelle dove chi riceve deve dire se l'indirizzo vuole il memo (TON) o
+# il tag (XRP): il nome della cosa, per le frasi
+P2P_COIN_MEMO = {"GRAM (TON)": "memo", "XRP (XRP Ledger)": "tag"}
 P2P_COIN_FRASI = (
     (P2P_USDT_FRASI[0][0], P2P_USDT_FRASI[0][1]),
     (P2P_USDT_FRASI[1][0], P2P_USDT_FRASI[1][1]),
@@ -79260,9 +79304,14 @@ def p2p_metodi_nuovi_spenti(metodi) -> bool:
     guarda SENZA BADARE ALLE MAIUSCOLE (7 dic 2026, revisione): il telefono
     riconosce «sol (solana) 0.35» per SOL (`reteCoinDaMetodoP2P`), e un
     ordine scritto cosi' da un'altra app non deve passare la leva."""
+    # (7 dic 2026 sera, cantiere ton-xrp-hype) GRAM, XRP e HYPE hanno anche
+    # la LORO leva: spenta quella, sono spente solo loro tre
     if globals().get("P2P_MONETE_NUOVE_ATTIVO", True) is True:
-        return False
-    nuovi = [n.lower() for n in P2P_METODI_NUOVI]
+        if globals().get("P2P_GRAM_XRP_HYPE_ATTIVO", True) is True:
+            return False
+        nuovi = [n.lower() for n in globals().get("P2P_METODI_GXH", ())]
+    else:
+        nuovi = [n.lower() for n in P2P_METODI_NUOVI]
     for m in metodi if isinstance(metodi, list) else []:
         t = str(m or "").strip().lower()
         # il nome nudo, o col suo seguito (la cifra) dopo uno spazio
@@ -79466,7 +79515,14 @@ CAMBIO_COIN_RIPROVA_S = 60
 P2P_COIN_GECKO = {"eth": "ethereum", "xmr": "monero", "usde": "ethena-usde",
                   "sol": "solana", "bnb": "binancecoin", "ltc": "litecoin",
                   "trx": "tron", "doge": "dogecoin", "zec": "zcash",
-                  "usdc": "usd-coin"}
+                  "usdc": "usd-coin",
+                  # (7 dic 2026 sera, cantiere ton-xrp-hype) il Gram tiene
+                  # l'id di quando si chiamava Toncoin: la pagina di
+                  # CoinGecko «the-open-network» oggi dice «Gram (prev.
+                  # Toncoin)»; un id sbagliato da' 0, e senza cambio non si
+                  # pubblica (mai una cifra inventata)
+                  "gram": "the-open-network", "xrp": "ripple",
+                  "hype": "hyperliquid"}
 _cambio_coin_cache = dict({k: 0.0 for k in P2P_COIN_GECKO}, quando=0.0, tentato=0.0)
 
 
@@ -94689,7 +94745,7 @@ NOMI_TIPI_AVVISI_NUOVI_P2P = {"vendita": "vendita BTC", "acquisto": "acquisto BT
 # X% meglio» col segno girato — il giudice resta `conv >= soglia`
 SOGLIE_AVVISI_NUOVI_P2P = ("-10", "-5", "-2", "0", "2", "5")   # le sei chip, gemelle di P2P_AVVISI_SOGLIE nel client
 RETI_AVVISI_NUOVI_P2P = ("onchain", "ln")   # '' = tutte; gemelle di P2P_AVVISI_RETI nel client
-VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC")   # [] = tutte; gemelle di P2P_AVVISI_VALUTE nel client; una riga sola (la legge prove_avvisi_nuovi_ordini)
+VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC", "GRAM", "XRP", "HYPE")   # [] = tutte; gemelle di P2P_AVVISI_VALUTE nel client; una riga sola (la legge prove_avvisi_nuovi_ordini)
 # LE ALTRE VALUTE DEGLI AVVISI, A SCELTA MULTIPLA (24 nov 2026, cantiere
 # avvisi-p2p-valute, Andrea: «poter selezionare in VALUTA oltre a euro anche
 # eventualmente qualche shitcoin»). Fino ad allora una scelta sola fra euro,
@@ -95088,7 +95144,10 @@ def _pref_rete_vista_p2p(riga) -> dict:
             # perdita. Chi aveva scelto «solo Solana» a leva spenta resta
             # zitto (le code non mettono gli ordini delle monete nuove) e
             # non sente «tutte»; a leva riaccesa torna a sentire le sue
-            if v in ("SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC"):
+            # ...e GRAM, XRP e HYPE (7 dic 2026 sera, cantiere ton-xrp-hype)
+            # nello stesso modo, con la loro leva
+            if v in ("SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC",
+                     "GRAM", "XRP", "HYPE"):
                 return bool(coin and coin(tg))
             return True
         pref["valute"] = [v for v in pref["valute"] if _vista(v)]
@@ -108612,8 +108671,9 @@ def pulisci_recapiti_onchain():
                       "COALESCE(NULLIF(chiuso_il,0), aggiornato) < ?)")
             soglia = adesso - P2P_ONCHAIN_RECAPITO_GIORNI_DISPUTA * 86400
             n = con.execute(
-                "UPDATE p2p_onchain_ordini SET recapito='', recapito_purgato_il=? "
-                "WHERE recapito<>'' AND " + chiusi, (adesso, soglia)).rowcount
+                "UPDATE p2p_onchain_ordini SET recapito='', recapito_purgato_il=?"
+                + (", memo=''" if "memo" in _colonne_di(con, "p2p_onchain_ordini") else "")
+                + " WHERE recapito<>'' AND " + chiusi, (adesso, soglia)).rowcount
             vecchi = 0
             if _colonne_di(con, "p2p_onchain_recapiti_storia"):
                 vecchi = con.execute(
@@ -137097,8 +137157,9 @@ def p2p_coin_cifra_testo(n, moneta: str) -> str:
 def p2p_coin_decimali(moneta: str) -> int:
     """PURA: i decimali di una cifra nella moneta, quelli del telefono
     (`P2P_VALUTE_COIN`): due per i dollari digitali, TRX e DOGE (valgono
-    centesimi), sei per le altre."""
-    return 2 if moneta in ("USDe", "USDC", "TRX", "DOGE") else 6
+    centesimi), sei per le altre. (7 dic 2026 sera, ton-xrp-hype) GRAM e XRP
+    a due come sul telefono, HYPE a sei."""
+    return 2 if moneta in ("USDe", "USDC", "TRX", "DOGE", "GRAM", "XRP") else 6
 
 
 def p2p_coin_metodi_cifra(metodi, lo, hi=None) -> list:
@@ -137767,7 +137828,64 @@ def p2p_onchain_giudica_recapito_usdt(recapito, metodi) -> str:
 # col keccak (le maiuscole di EIP-55, la somma di Monero) restano la'.
 P2P_NOME_FORMA_COIN = {"tron": "Tron", "evm": "Ethereum", "monero": "Monero",
                        "solana": "Solana", "litecoin": "Litecoin",
-                       "dogecoin": "Dogecoin", "zcash": "Zcash"}
+                       "dogecoin": "Dogecoin", "zcash": "Zcash",
+                       # (7 dic 2026 sera, cantiere ton-xrp-hype)
+                       "ton": "TON", "xrp": "XRP Ledger"}
+
+
+def _crc16_xmodem(b: bytes) -> int:
+    """PURA: il CRC16 XMODEM (polinomio 0x1021, partenza 0), quello degli
+    indirizzi TON (7 dic 2026 sera, cantiere ton-xrp-hype)."""
+    c = 0
+    for x in b:
+        c ^= x << 8
+        for _ in range(8):
+            c = ((c << 1) ^ 0x1021) if c & 0x8000 else c << 1
+            c &= 0xFFFF
+    return c
+
+
+def _ton_indirizzo(s: str) -> str:
+    """PURA: un indirizzo TON «da persona» (7 dic 2026 sera, cantiere
+    ton-xrp-hype): 48 caratteri in base64 (anche nella forma da link, con
+    - e _), 36 byte — l'etichetta, la catena di lavoro, i 32 byte del conto
+    e il CRC16 XMODEM dei 34 davanti. Etichetta 0x11 (EQ…, «bounceable») o
+    0x51 (UQ…), catena 0: 'ton'. Col bit 0x80 e' un indirizzo di prova
+    (kQ…, 0Q…): 'ton-testnet'. Tutto il resto, o il controllo che non
+    torna: ''. Il gemello di `tonIndirizzoP2P` del telefono."""
+    if not re.fullmatch(r"[A-Za-z0-9+/_-]{48}", s or ""):
+        return ""
+    try:
+        b = base64.b64decode(s.replace("-", "+").replace("_", "/"), validate=True)
+    except Exception:
+        return ""
+    if len(b) != 36 or _crc16_xmodem(b[:34]) != int.from_bytes(b[34:], "big"):
+        return ""
+    if b[1] != 0 or (b[0] & 0x7F) not in (0x11, 0x51):
+        return ""
+    return "ton-testnet" if b[0] & 0x80 else "ton"
+
+
+_XRP_ALFABETO = "rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz"
+
+
+def _xrp_valido(s: str) -> bool:
+    """PURA: un indirizzo XRP classico (r…, 25-35 caratteri; 7 dic 2026
+    sera, cantiere ton-xrp-hype): il Base58Check di bitcoin con l'alfabeto
+    di Ripple, 25 byte, il primo 0, gli ultimi quattro i primi quattro del
+    doppio SHA-256 dei ventuno davanti. Il gemello di `xrpValidoP2P`."""
+    if not re.fullmatch(r"r[1-9A-HJ-NP-Za-km-z]{24,34}", s or ""):
+        return False
+    n = 0
+    for c in s:
+        i = _XRP_ALFABETO.find(c)
+        if i < 0:
+            return False
+        n = n * 58 + i
+    zeri = len(s) - len(s.lstrip("r"))
+    b = b"\x00" * zeri + (n.to_bytes((n.bit_length() + 7) // 8, "big") if n else b"")
+    return (len(b) == 25 and b[0] == 0
+            and hashlib.sha256(hashlib.sha256(b[:21]).digest()).digest()[:4] == b[21:])
 
 
 def p2p_onchain_forma_indirizzo_coin(testo: str) -> str:
@@ -137784,6 +137902,19 @@ def p2p_onchain_forma_indirizzo_coin(testo: str) -> str:
         return "tron"
     if re.fullmatch(r"[48][1-9A-HJ-NP-Za-km-z]{94}|4[1-9A-HJ-NP-Za-km-z]{105}", s):
         return "monero"
+    # GRAM SU TON E XRP (7 dic 2026 sera, cantiere ton-xrp-hype). TON: 48
+    # caratteri in base64 col CRC16, e quelli di prova sono una porta chiusa
+    # ('ton-testnet'). XRP: r… col controllo, e SOLO se torna (una chiave
+    # Solana puo' cominciare con r: col controllo sbagliato si va avanti);
+    # gli X-address (X… o T…, 47 caratteri) hanno il tag DENTRO: porta
+    # chiusa, si chiede quello che comincia con r e il tag a parte
+    ton = _ton_indirizzo(s)
+    if ton:
+        return ton
+    if re.fullmatch(r"[XT][1-9A-HJ-NP-Za-km-z]{46}", s):
+        return "xrp-x"
+    if s.startswith("r") and _xrp_valido(s):
+        return "xrp"
     # LITECOIN, DOGECOIN E ZCASH (7 dic 2026, cantiere p2p-reti-monete), come
     # `reteIndirizzoP2P` del telefono: le catene nate da bitcoin. Il
     # Base58Check di bitcoin col LORO byte della rete davanti (Litecoin 48 e
@@ -137861,7 +137992,144 @@ def p2p_onchain_giudica_recapito_coin(recapito, metodi) -> str:
     if porta == "schermato":
         return ("⚠️ Qui vanno solo gli indirizzi Zcash che cominciano con t1 o t3: copia "
                 "dal tuo wallet uno di quelli")
+    # ...e le due di GRAM e XRP (7 dic 2026 sera, cantiere ton-xrp-hype)
+    if porta == "testnet":
+        return ("⚠️ Questo è un indirizzo TON di prova (testnet): qui servono quelli "
+                "veri, che cominciano con UQ o EQ")
+    if porta == "x":
+        return "Copia l'indirizzo che comincia con r, e il tag a parte"
     return ""
+
+
+# IL MEMO E IL TAG OBBLIGATORI (7 dic 2026 sera, cantiere ton-xrp-hype;
+# Andrea: «col controllo obbligatorio sul memo, così la gente non perde i
+# soldi… un controllo di sicurezza»). Gli exchange danno a tutti lo STESSO
+# indirizzo GRAM o XRP e riconoscono chi paga dal memo (TON) o dal tag
+# (XRP): un invio senza, su TON non si accredita, e su un conto XRP che lo
+# pretende la rete lo rifiuta. Chi riceve DEVE rispondere: «Sì, ha un
+# memo» col memo, o «No, è il mio wallet». Il memo sta nella colonna
+# `memo` accanto al recapito (testi approvati da Andrea il 7 dic, 19:48Z).
+P2P_MEMO_MAX = 120
+XRP_TAG_MAX = 4294967295
+
+
+def p2p_coin_giudica_memo(metodi, recapito, vuole, testo, tag_rete=None) -> tuple:
+    """PURA: la risposta di chi riceve sul memo (GRAM) o sul tag (XRP) del
+    suo indirizzo. `vuole` 'si' | 'no' (dal telefono); `tag_rete` quel che
+    la rete XRP dice dell'indirizzo (True = lo pretende, None = non si sa:
+    vale la risposta di chi riceve). Torna `(perche, memo)`: perche '' va
+    bene; memo '' (niente da tenere: moneta senza memo o recapito vuoto),
+    '-' (wallet suo, niente memo) o il memo."""
+    cosa = next((P2P_COIN_MEMO[m] for m in (metodi or []) if m in P2P_COIN_MEMO), "")
+    if not cosa or not str(recapito or "").strip():
+        return "", ""
+    v = str(vuole or "").strip().lower()
+    if v not in ("si", "sì", "no"):
+        return f"Dicci se questo indirizzo vuole un {cosa}", ""
+    if v == "no":
+        if cosa == "tag" and tag_rete is True:
+            return ("⚠️ La rete XRP dice che questo indirizzo vuole il tag: scrivilo, "
+                    "o l'invio viene rifiutato"), ""
+        return "", "-"
+    t = re.sub(r"\s+", " ", str(testo or "")).strip()
+    if cosa == "tag":
+        t = t.replace(" ", "")
+        if not t:
+            return "Scrivi il tag che ti dà l'exchange", ""
+        # (gli zeri davanti non contano: il tag e' un numero)
+        if (not re.fullmatch(r"\d{1,20}", t) or len(t.lstrip("0")) > 10
+                or int(t) > XRP_TAG_MAX):
+            return "Il tag è fatto solo di numeri (al massimo 4294967295)", ""
+        return "", str(int(t))
+    if not t or t == "-":
+        return "Scrivi il memo che ti dà l'exchange", ""
+    if len(t) > P2P_MEMO_MAX:
+        return "Il memo è troppo lungo: copialo di nuovo dall'exchange", ""
+    return "", t
+
+
+# LA RETE XRP SA DA SOLA SE UN CONTO VUOLE IL TAG (7 dic 2026 sera, cantiere
+# ton-xrp-hype): il flag `lsfRequireDestTag` del conto, che gli exchange
+# accendono e che fa rifiutare dalla rete gli invii senza tag
+# (tecDST_TAG_NEEDED). Una domanda `account_info` a un nodo pubblico, come
+# quella a CoinGecko per il cambio; se il nodo non risponde vale la
+# risposta di chi riceve. Un conto che non esiste ancora («actNotFound») si
+# attiva col primo invio, e 1 XRP resta fermo come riserva della rete.
+XRP_RETE_NODI = ("https://xrplcluster.com/", "https://s2.ripple.com:51234/")
+XRP_FLAG_TAG = 0x00020000
+XRP_CONTO_VALIDO_S = 10 * 60
+_xrp_conti_cache = {}
+
+
+def xrp_conto_letto(j) -> dict:
+    """PURA: la risposta di `account_info` → {vuole_tag, nuovo}, None dove
+    la risposta non lo dice."""
+    r = (j or {}).get("result") if isinstance(j, dict) else None
+    if not isinstance(r, dict):
+        return {"vuole_tag": None, "nuovo": None}
+    if r.get("error") == "actNotFound":
+        return {"vuole_tag": False, "nuovo": True}
+    dati = r.get("account_data")
+    if r.get("status") == "success" and isinstance(dati, dict):
+        try:
+            flag = int(dati.get("Flags") or 0)
+        except (TypeError, ValueError):
+            return {"vuole_tag": None, "nuovo": None}
+        return {"vuole_tag": bool(flag & XRP_FLAG_TAG), "nuovo": False}
+    return {"vuole_tag": None, "nuovo": None}
+
+
+async def xrp_conto_dalla_rete(indirizzo: str) -> dict:
+    """{vuole_tag, nuovo} di un indirizzo XRP, dalla cache (dieci minuti) o
+    da un nodo pubblico; mai un errore: senza risposta tutto None."""
+    s = str(indirizzo or "").strip()
+    if not _xrp_valido(s):
+        return {"vuole_tag": None, "nuovo": None}
+    adesso = time.time()
+    c = _xrp_conti_cache.get(s)
+    if c and adesso - c[0] < XRP_CONTO_VALIDO_S:
+        return dict(c[1])
+    for nodo in XRP_RETE_NODI:
+        try:
+            async with httpx.AsyncClient(timeout=6) as cl:
+                r = await cl.post(nodo, json={"method": "account_info", "params": [
+                    {"account": s, "ledger_index": "validated"}]})
+                r.raise_for_status()
+                letto = xrp_conto_letto(r.json())
+        except Exception:
+            continue
+        if letto["vuole_tag"] is not None:
+            if len(_xrp_conti_cache) > 500:
+                _xrp_conti_cache.clear()
+            _xrp_conti_cache[s] = (adesso, letto)
+            return dict(letto)
+    return {"vuole_tag": None, "nuovo": None}
+
+
+async def _xrp_tag_rete(recapito, d) -> object:
+    """Prima di aprire il database: se chi riceve dice «No» su un indirizzo
+    XRP, la rete pretende il tag? True/False, o None (non chiesto, o
+    nessuna risposta). Mai una domanda per le altre monete."""
+    if str((d or {}).get("memo_vuole") or "").strip().lower() != "no":
+        return None
+    s = str(recapito or "").strip()
+    if not _xrp_valido(s):
+        return None
+    return (await xrp_conto_dalla_rete(s)).get("vuole_tag")
+
+
+@app.get("/api/p2p/xrp/conto")
+async def p2p_xrp_conto(indirizzo: str = "", x_tg_init_data: str = Header(""),
+                        barattolo_sessione: str = Cookie("")):
+    """Il telefono, mentre chi riceve XRP in uno scambio ON-CHAIN scrive
+    l'indirizzo (che il server poi tiene comunque): la rete vuole il tag?
+    il conto e' nuovo? Nel Lightning non si chiama: li' il recapito viaggia
+    cifrato fra le due parti, «nemmeno Barattolo» lo vede."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _frena("p2p_xrp_conto", user["id"])
+    if not (p2p_coin_ammesso(user["id"]) and not p2p_metodi_nuovi_spenti(["XRP (XRP Ledger)"])):
+        raise HTTPException(404, "XRP adesso non è acceso")
+    return await xrp_conto_dalla_rete(str(indirizzo or "").strip()[:40])
 
 
 def p2p_onchain_giudica_txid_usdt(txid, rete: str) -> str:
@@ -137978,6 +138246,10 @@ def p2p_onchain_giudica_txid_coin(txid, metodo: str) -> tuple:
     # (7 dic 2026, p2p-reti-monete) Litecoin, Dogecoin, Zcash e Tron: 64
     # cifre esadecimali senza 0x, come Monero
     if forma in ("litecoin", "dogecoin", "zcash", "tron") and nudo:
+        return ("", s)
+    # (7 dic 2026 sera, cantiere ton-xrp-hype) GRAM e XRP: l'hash della
+    # transazione, 64 cifre esadecimali, come le leggono Tonviewer e Bithomp
+    if forma in ("ton", "xrp") and nudo:
         return ("", s)
     return (f"Questo non sembra l'id di una transazione {nome}: copialo di nuovo "
             "dal wallet", "")
@@ -138249,7 +138521,13 @@ def _p2p_onchain_prepara(con):
                       # scelta), per la rinascita e il resto
                       ("fascia_min_micro", "INTEGER DEFAULT 0"),
                       ("fascia_max_micro", "INTEGER DEFAULT 0"),
-                      ("premio_soglia_micro", "INTEGER DEFAULT 0")):
+                      ("premio_soglia_micro", "INTEGER DEFAULT 0"),
+                      # 7 dic 2026 sera, cantiere ton-xrp-hype: il memo (GRAM)
+                      # o il tag (XRP) dell'indirizzo di chi riceve. '' = non
+                      # detto (o una moneta che non lo usa), '-' = «No, è il
+                      # mio wallet», sennò il memo. Segue il recapito: nasce,
+                      # cambia e si cancella con lui
+                      ("memo", "TEXT DEFAULT ''")):
         if col not in gia:
             con.execute(f"ALTER TABLE p2p_onchain_ordini ADD COLUMN {col} {tipo}")
     # (19 nov 2026, recapito-nel-tempo) gli scambi gia' depositati senza
@@ -139116,6 +139394,8 @@ def _p2p_onchain_per(con, o, tg_id: int, admin: bool = False) -> dict:
     }
     if parte_vera and not admin:
         d["recapito"] = o["recapito"] or ""
+        # (7 dic 2026 sera, ton-xrp-hype) il memo o il tag di GRAM e XRP
+        d["memo"] = str(_p2p_onchain_campo(o, "memo", "") or "")
         # CHI E' L'ALTRO (17 nov 2026, cantiere onchain-controparte; un
         # utente: «come faccio a capire chi ha preso l'ordine?»): il volto
         # della card dell'altra parte, lo STESSO di `_controparti_p2p` nel
@@ -139159,6 +139439,9 @@ def _p2p_onchain_per(con, o, tg_id: int, admin: bool = False) -> dict:
         if admin and not parte_vera:
             d["coin_tx"]["indirizzo"] = o["recapito"] or ""
             d["coin_tx"]["indirizzi_prima"] = _p2p_onchain_recapiti_prima(con, int(o["id"]))
+            # ...e il memo o il tag (7 dic 2026 sera): in disputa si guarda
+            # sull'explorer che sia quello scritto da chi riceve
+            d["coin_tx"]["memo"] = str(_p2p_onchain_campo(o, "memo", "") or "")
     # LA CHAT (17 nov 2026, «come la parte lighting»): 'aperta' alle due
     # parti dalla presa alla fine (disputa compresa), 'moderazione' al
     # moderatore che non e' una parte a disputa aperta, '' altrimenti
@@ -139731,6 +140014,12 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
         # lo giudicava solo il telefono)
         perche = p2p_onchain_giudica_recapito_coin(
             recapito, p2p_onchain_reti_metodi(metodi))
+    # ...e col GRAM e l'XRP il memo o il tag (7 dic 2026 sera, ton-xrp-hype)
+    memo = ""
+    if not perche and coin and lato == "sell":
+        perche, memo = p2p_coin_giudica_memo(
+            p2p_onchain_reti_metodi(metodi), recapito, d.get("memo_vuole"),
+            d.get("memo"), await _xrp_tag_rete(recapito, d))
     # BARATTOZON ON-CHAIN (17 nov 2026): il PayCode, giudicato qui
     tab, fascia = None, None
     if not perche and lato == "buy":
@@ -139879,8 +140168,8 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
             " rip_minimo, rip_massimo, fiat, paycode, zona, para_su, para_giu,"
             " tab_min_cent, minuti_pagare, cauzione_chiesta, recapito_il,"
             " fascia_min_cent, fascia_max_cent, premio_soglia_cent, premio_sopra,"
-            " fascia_min_micro, fascia_max_micro, premio_soglia_micro)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " fascia_min_micro, fascia_max_micro, premio_soglia_micro, memo)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (ordine, lato, user["id"], sats, int(euro_cent),
              json.dumps(metodi, ensure_ascii=False), recapito,
              p2p_onchain_scade_libro(adesso, tab["scade"] if tab else 0),
@@ -139895,7 +140184,7 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
              fasce[0] if fasce else 0,
              fasce[1] if fasce else fasce_m[1] if fasce_m else 0,
              intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,
-             fasce_m[0] if fasce_m else 0))
+             fasce_m[0] if fasce_m else 0, memo))
         con.commit()
         oid = cur.lastrowid
         riga = _p2p_onchain_carica(con, oid)
@@ -141716,6 +142005,9 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
     _frena("p2p_onchain_prendi", user["id"])
     d = await leggi_json(req)
     recapito = str(d.get("recapito") or "").strip()[:P2P_ONCHAIN_RECAPITO_MAX]
+    # (7 dic 2026 sera, ton-xrp-hype) la rete XRP si interroga QUI, prima del
+    # database: un «No» su un conto che pretende il tag non passa
+    tag_rete = await _xrp_tag_rete(recapito, d)
     try:
         onchain_xpub_barattolo()
     except ValueError as e:
@@ -141762,6 +142054,14 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
             # ...e in moneta, sulla rete scelta (7 dic 2026, revisione)
             perche = p2p_onchain_giudica_recapito_coin(
                 recapito, [rete_presa] if rete_presa else p2p_onchain_reti(o))
+            if perche:
+                raise HTTPException(400, perche)
+        # ...e col GRAM e l'XRP il memo o il tag (7 dic 2026 sera, ton-xrp-hype)
+        memo_presa = ""
+        if coin_o and o["lato"] == "buy" and recapito:
+            perche, memo_presa = p2p_coin_giudica_memo(
+                [rete_presa] if rete_presa else p2p_onchain_reti(o), recapito,
+                d.get("memo_vuole"), d.get("memo"), tag_rete)
             if perche:
                 raise HTTPException(400, perche)
         if _p2p_onchain_vivi_di(con, user["id"]) >= P2P_ONCHAIN_APERTI_MAX:
@@ -141909,6 +142209,10 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
         if rete_presa and libro and rec == libro and (
                 coin_o or p2p_onchain_giudica_recapito_usdt(libro, [rete_presa])):
             rec = ""
+        # IL MEMO SEGUE IL RECAPITO (7 dic 2026 sera, ton-xrp-hype): quello
+        # del libro col recapito del libro, quello di chi prende col suo
+        memo_rec = (str(_p2p_onchain_campo(o, "memo", "") or "") if rec and rec == libro
+                    else memo_presa if rec else "")
         # LA COMMISSIONE, uguale a quella di Lightning (16 nov 2026): la
         # meta' di chi deposita entra nell'importo, quella di chi riceve
         # esce dal suo incasso, e le due vanno a Barattolo su `/1/n` della
@@ -141948,7 +142252,7 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
             " cambio_presa=?, rimborso_tipo=?, rimborso_valore=?,"
             " rimborso_firma=?, rimborso_indice=?, quota_sats=?,"
             " quota_indirizzo=?, quota_ricevente_sats=?, metodo_scelto=?,"
-            " recapito_il=?"
+            " recapito_il=?, memo=?"
             " WHERE id=? AND stato='pending'",
             (user["id"], dep, ric, ind_id, margine, prezzo + margine + q_dep,
              incasso, i_tipo, i_val, i_firma, i_ind, rimborso, rec, adesso,
@@ -141964,7 +142268,7 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
              # chi prende parte adesso, nessun recapito = nessun momento
              (int(_p2p_onchain_campo(o, "recapito_il", 0) or 0) or adesso
               if rec and rec == (o["recapito"] or "") else adesso if rec else 0),
-             oid))
+             memo_rec, oid))
         if cur.rowcount and tab_presa:
             # nella stessa scrittura della presa: l'importo e' quello del
             # PayCode, e il PayCode sta nella sua colonna
@@ -142500,6 +142804,8 @@ async def p2p_onchain_recapito(oid: int, req: Request, x_tg_init_data: str = Hea
     testo = str(d.get("recapito") or "").strip()
     if len(testo) > P2P_ONCHAIN_RECAPITO_MAX:
         raise HTTPException(400, "Il recapito è troppo lungo")
+    # (7 dic 2026 sera, ton-xrp-hype) la rete XRP prima del database
+    tag_rete = await _xrp_tag_rete(testo, d)
     con = _p2p_onchain_db()
     try:
         o = _p2p_onchain_carica(con, oid)
@@ -142534,6 +142840,14 @@ async def p2p_onchain_recapito(oid: int, req: Request, x_tg_init_data: str = Hea
                 testo, [rete_s] if rete_s else p2p_onchain_reti(o))
             if perche:
                 raise HTTPException(400, perche)
+        # ...e col GRAM e l'XRP il memo o il tag (7 dic 2026 sera, ton-xrp-hype)
+        memo = ""
+        if p2p_onchain_coin(o):
+            perche, memo = p2p_coin_giudica_memo(
+                [rete_s] if rete_s else p2p_onchain_reti(o), testo,
+                d.get("memo_vuole"), d.get("memo"), tag_rete)
+            if perche:
+                raise HTTPException(400, perche)
         # (14 nov 2026, audit) DOPO IL DEPOSITO il recapito vecchio non si
         # perde: chi compra puo' aver gia' pagato li', e in una disputa il
         # moderatore deve poterlo trovare. Per chi usa l'app non cambia
@@ -142551,9 +142865,16 @@ async def p2p_onchain_recapito(oid: int, req: Request, x_tg_init_data: str = Hea
         if o["stato"] == "depositato" and prima.strip() and not testo:
             raise HTTPException(409, "Dopo il deposito il recapito non si "
                                      "cancella: puoi solo cambiarlo")
-        cambiato_dopo = (o["stato"] == "depositato" and prima and prima != testo)
+        # ...e il memo conta come il recapito (7 dic 2026 sera): un memo
+        # cambiato dopo il deposito e' un recapito cambiato, e lo storico
+        # tiene quello di prima accanto all'indirizzo
+        memo_prima = str(_p2p_onchain_campo(o, "memo", "") or "")
+        cambiato_dopo = (o["stato"] == "depositato" and prima
+                         and (prima != testo or memo_prima != memo))
         if cambiato_dopo:
-            _p2p_onchain_recapito_storia(con, oid, prima, user["id"])
+            _p2p_onchain_recapito_storia(
+                con, oid, prima + (f" (memo/tag: {memo_prima})"
+                                   if memo_prima not in ("", "-") else ""), user["id"])
         # IN CONTANTI il recapito e' «📍 Dove vedervi» (17 nov 2026,
         # onchain-contanti): l'ora e il punto viaggiano accanto al testo
         contanti = _p2p_onchain_contanti(o)
@@ -142567,9 +142888,10 @@ async def p2p_onchain_recapito(oid: int, req: Request, x_tg_init_data: str = Hea
         # e cambiarlo dopo non lo rifa' partire; cancellarlo lo ferma
         con.execute("UPDATE p2p_onchain_ordini SET recapito=?, aggiornato=?,"
                     " recapito_il=CASE WHEN ?='' THEN 0"
-                    " WHEN COALESCE(recapito_il, 0)>0 THEN recapito_il ELSE ? END"
+                    " WHEN COALESCE(recapito_il, 0)>0 THEN recapito_il ELSE ? END,"
+                    " memo=?"
                     " WHERE id=?",
-                    (testo, int(time.time()), testo, int(time.time()), oid))
+                    (testo, int(time.time()), testo, int(time.time()), memo, oid))
         con.commit()
     finally:
         con.close()
@@ -143242,6 +143564,8 @@ def _p2p_onchain_rinasci(con, o, adesso: int, resto: tuple = ()) -> int:
     mercato = _p2p_onchain_mercato(o)
     lato = str(o["lato"])
     recapito = str(o["recapito"] or "") if lato == "sell" else ""
+    # (7 dic 2026 sera, ton-xrp-hype) il memo rinasce col suo recapito
+    memo = str(_p2p_onchain_campo(o, "memo", "") or "") if recapito else ""
     para = int(_p2p_onchain_campo(o, "paracadute", 0) or 0)
     para_da = cambio_noto_ora() if para else 0.0
     para_da = para_da if para_da > 0 else 0.0
@@ -143297,8 +143621,8 @@ def _p2p_onchain_rinasci(con, o, adesso: int, resto: tuple = ()) -> int:
         " rip_minimo, rip_massimo, fiat, paycode, zona, para_su, para_giu,"
         " tab_min_cent, minuti_pagare, cauzione_chiesta, recapito_il, rinato_da,"
         " fascia_min_cent, fascia_max_cent, premio_soglia_cent, premio_sopra,"
-        " fascia_min_micro, fascia_max_micro, premio_soglia_micro)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        " fascia_min_micro, fascia_max_micro, premio_soglia_micro, memo)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (ordine, lato, maker, 0 if mercato else int(o["prezzo_sats"]),
          capi[1] if capi else cifra, metodi_txt, recapito,
          p2p_onchain_scade_libro(adesso, tab_scade), adesso, adesso,
@@ -143319,7 +143643,7 @@ def _p2p_onchain_rinasci(con, o, adesso: int, resto: tuple = ()) -> int:
          fasce[0] if fasce else 0,
          fasce[1] if fasce else fasce_m[1] if fasce_m else 0,
          capi_m[0] if capi_m else 0, capi_m[1] if capi_m else 0,
-         fasce_m[0] if fasce_m else 0))
+         fasce_m[0] if fasce_m else 0, memo))
     con.commit()
     return int(cur.lastrowid)
 
@@ -155456,8 +155780,9 @@ def esegui_cancellazione(tg_id: int) -> dict:
                         f"{', '.join(c + '=' + chr(39) * 2 for c in vuote)} "
                         f"WHERE compratore_id=?", (tg,))
         if "recapito" in _colonne_di(con, "p2p_onchain_ordini"):
-            con.execute("UPDATE p2p_onchain_ordini SET recapito='' WHERE "
-                        "maker_id=? OR taker_id=?", (tg, tg))
+            con.execute("UPDATE p2p_onchain_ordini SET recapito=''"
+                        + (", memo=''" if "memo" in _colonne_di(con, "p2p_onchain_ordini") else "")
+                        + " WHERE maker_id=? OR taker_id=?", (tg, tg))
             # (30 nov 2026, cantiere recapito-onchain) ...e i recapiti che
             # aveva sostituito: lo storico prima restava per sempre
             if _colonne_di(con, "p2p_onchain_recapiti_storia"):

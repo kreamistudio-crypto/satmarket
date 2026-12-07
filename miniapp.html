@@ -55794,7 +55794,9 @@ const P2P_AVVISI_VALUTE = [['', 'Tutte'], ['EUR', 'Euro'], ['CHF', 'Franchi'], [
                            ['ETH', 'Ethereum'], ['XMR', 'Monero'], ['USDE', 'USDe'],
                            /* le monete nuove (7 dic 2026, p2p-reti-monete) */
                            ['SOL', 'Solana'], ['BNB', 'BNB'], ['LTC', 'Litecoin'], ['TRX', 'Tron'],
-                           ['DOGE', 'Dogecoin'], ['ZEC', 'Zcash'], ['USDC', 'USDC']];
+                           ['DOGE', 'Dogecoin'], ['ZEC', 'Zcash'], ['USDC', 'USDC'],
+                           /* (7 dic 2026 sera, ton-xrp-hype) */
+                           ['GRAM', 'Gram'], ['XRP', 'XRP'], ['HYPE', 'HYPE']];
 /* PURA: chi guarda la vede, questa chip della valuta? */
 function valutaAvvisiVistaP2P(c){
   if (c === 'USDT') return typeof usdtVistoP2P === 'function' && usdtVistoP2P();
@@ -55804,6 +55806,11 @@ function valutaAvvisiVistaP2P(c){
   if (['SOL', 'BNB', 'LTC', 'TRX', 'DOGE', 'ZEC', 'USDC'].indexOf(c) >= 0)
     return typeof coinVistoP2P === 'function' && coinVistoP2P()
       && typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P();
+  /* ...e GRAM, XRP e HYPE con la loro in piu' (7 dic 2026 sera) */
+  if (['GRAM', 'XRP', 'HYPE'].indexOf(c) >= 0)
+    return typeof coinVistoP2P === 'function' && coinVistoP2P()
+      && typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P()
+      && typeof coinGxhVisteP2P === 'function' && coinGxhVisteP2P();
   return true;
 }
 /* IL METODO DI PAGAMENTO DEGLI AVVISI (18 nov 2026, cantiere vetrina-pulita;
@@ -84766,6 +84773,9 @@ let myP2PCoin = false;
    LTC, TRX, DOGE, ZEC, USDC e la rete Solana degli USDT, `p2p_coin_nuove`
    di /api/me (la leva P2P_MONETE_NUOVE_ATTIVO). Vedi `coinNuoveVisteP2P`. */
 let myP2PCoinNuove = false;
+/* ...e GRAM, XRP e HYPE (7 dic 2026 sera, cantiere ton-xrp-hype):
+   `p2p_coin_gxh` di /api/me, la leva P2P_GRAM_XRP_HYPE_ATTIVO */
+let myP2PCoinGxh = false;
 /* ...e l'intervallo nelle monete su Lightning (7 dic 2026 sera, cantiere
    range-monete): `p2p_intervallo_monete` di /api/me, la leva
    P2P_INTERVALLO_MONETE (on-chain la porta la busta del libro on-chain) */
@@ -88882,7 +88892,9 @@ function campoTxidCoinOcP2P(o){
         + '<input type="text" id="p2pOcChiaveCoin" maxlength="1200" ' + attr + ' placeholder="64 caratteri, dai dettagli dell\'invio" '
         + 'value="' + esc(b.chiave || '') + '" ' + scrivi('chiave') + '>'
       : '')
-    + '<div class="hint">Lo trovi nei dettagli dell\'invio. Lo vedono chi vende e, in disputa, il moderatore.</div></div>';
+    + '<div class="hint">Lo trovi nei dettagli dell\'invio. Lo vedono chi vende e, in disputa, il moderatore.</div></div>'
+    /* GRAM, XRP, HYPE (7 dic 2026 sera): la spunta prima di «Ho inviato» */
+    + (typeof spuntaPagaP2P === 'function' ? spuntaPagaP2P(r, o.memo, 'paga:oc' + o.id) : '');
 }
 /* «HO INVIATO» IN MONETA: l'id (e la chiave di Monero) prima */
 function coinInviatiOcP2P(btn, id){
@@ -88890,6 +88902,8 @@ function coinInviatiOcP2P(btn, id){
   const o = p2pOnchainMiei.find(x => x.id === id);
   const r = o && typeof reteOcCoinP2P === 'function' ? reteOcCoinP2P(o) : null;
   if (!o || !r || !o.recapito) return toast('Chi vende non ha ancora scritto il suo indirizzo', 5000);
+  if (typeof spuntaPagaFattaP2P === 'function' && !spuntaPagaFattaP2P(r, o.memo, 'paga:oc' + id))
+    return toast(r.hyperevm ? 'Prima conferma di aver mandato su HyperEVM' : 'Prima conferma di aver scritto il ' + nomeMemoP2P(r), 6000);
   const b = p2pOcTxCoinBozza[id] || {};
   const iT = el('p2pOcTxidCoin'), iC = el('p2pOcChiaveCoin');
   const txid = txidCoinNormaleP2P(String((iT && iT.value) || b.txid || ''), r);
@@ -88917,6 +88931,10 @@ function txCoinOcP2P(o){
   return '<div class="p2p-recapito">' + rigaDato('Id della transazione', t, {mono: true, copia: true})
     + (o.coin_tx.chiave ? rigaDato('Chiave della transazione', o.coin_tx.chiave, {mono: true, copia: true}) : '')
     + (o.coin_tx.indirizzo ? rigaDato('Indirizzo di chi vende', o.coin_tx.indirizzo, {mono: true, copia: true}) : '')
+    /* il memo o il tag che chi vende aveva scritto (7 dic 2026 sera): al
+       moderatore, per guardare sull'explorer che l'invio lo porti */
+    + (typeof nomeMemoP2P !== 'function' ? '' : o.coin_tx.memo && o.coin_tx.memo !== '-' ? rigaDato(nomeMemoP2P(r) === 'tag' ? 'Tag di chi vende' : 'Memo di chi vende', o.coin_tx.memo, {mono: true, copia: true})
+       : o.coin_tx.memo === '-' && nomeMemoP2P(r) ? rigaDato(nomeMemoP2P(r) === 'tag' ? 'Tag di chi vende' : 'Memo di chi vende', 'nessuno (il suo wallet)') : '')
     + prima.map(x => rigaDato('⚠️ Indirizzo di prima', String(x), {mono: true, copia: true})).join('')
     + tastoEsploraCoinP2P(r, t) + '</div>';
 }
@@ -88990,7 +89008,10 @@ function riquadroCoinOcP2P(o){
        sotto il contratto (17 nov 2026): vedi `riquadroUsdtOcP2P` */
     + rigaDato('Indirizzo di destinazione', o.recapito, {mono: true, copia: true})
     + (q ? rigaDato('Da mandare', q, {vista: fmtQuantoCoinP2P(o.euro, vc.cod) + ' ' + vc.segno, mono: true, copia: true}) : '')
-    + '<div id="p2pOcUsdtQr" class="qr" data-qr="' + esc(qrCoinP2P(r, o.recapito, (Number(o.euro) || 0).toFixed(6))) + '"></div>'
+    /* GRAM e XRP (7 dic 2026 sera): il memo in grande, e nel QR di TON */
+    + (typeof riquadroMemoP2P === 'function' ? riquadroMemoP2P(r, o.memo) : '')
+    + '<div id="p2pOcUsdtQr" class="qr" data-qr="' + esc(qrCoinP2P(r, o.recapito, (Number(o.euro) || 0).toFixed(6), o.memo)) + '"></div>'
+    + (typeof notaQrMemoP2P === 'function' ? notaQrMemoP2P(r, o.memo) : '')
     + '<div class="hint">⚠️ Solo sulla rete ' + esc(r.nome) + ': con un\'altra rete i fondi si perdono.'
     + (r.token ? ' Contratto del vero ' + esc(vc.segno) + ': <span class="mono">' + esc(r.token) + '</span>' : '')
     + ' Conserva l\'id della transazione: in una disputa lo chiede il moderatore.</div></div>';
@@ -89032,9 +89053,12 @@ function sezioneRecapitoOnchainP2P(){
       corpo: '<input type="text" id="p2pOcRecapito" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" '
         + 'placeholder="Il tuo indirizzo ' + esc(vcF.segno) + (rF ? ' (' + esc(rF.nome) + ')' : '') + '" '
         + 'aria-label="Dove vuoi ' + esc(soldiValutaP2P(vcF.cod)) + '" value="' + esc(p2pOcRecapito) + '" '
-        + 'oninput="p2pOcRecapito=this.value" onchange="renderNuovoOrdineP2P()">',
+        + 'oninput="p2pOcRecapito=this.value" onchange="renderNuovoOrdineP2P();if(typeof chiediReteXrpP2P===\'function\')chiediReteXrpP2P(\'ocnuovo\')">',
       sotto: (noF ? '<div class="hint"><b>' + esc(noF) + '</b></div>' : '')
-        + '<div class="hint">Copialo dal tuo wallet. Lo legge solo chi prende il tuo scambio. Puoi scriverlo anche dopo.</div>'});
+        + '<div class="hint">Copialo dal tuo wallet. Lo legge solo chi prende il tuo scambio. Puoi scriverlo anche dopo.</div>'
+        /* GRAM, XRP e HYPE (7 dic 2026 sera): la domanda del memo o del
+           tag, o la spunta di HyperEVM */
+        + (typeof bloccoMemoP2P === 'function' ? bloccoMemoP2P(rF, 'ocnuovo') : '')});
   }
   /* il contante per posta da solo (4 dic 2026, posta-onchain): l'indirizzo
      della busta */
@@ -89124,9 +89148,19 @@ async function pubblicaOnchainDalFoglioP2P(confermato){
   /* IN MONETA (16 nov 2026): l'indirizzo della sua rete passa dal giudice,
      la cifra va DENTRO il metodo come sul filo di Mostro, e il
      controvalore in euro lo rifa' il server al suo cambio */
+  let memoP = {};
   if (vcP && vendo && !piuRetiP) {
     const no = giudiceRecapitoOcCoinP2P(p2pOcRecapito, campi.metodi);
     if (no) { toast(no, 7000); const i = el('p2pOcRecapito'); if (i) i.focus(); return; }
+    /* ...e col GRAM e l'XRP la risposta sul memo o sul tag, con
+       l'indirizzo scritto (7 dic 2026 sera); il server la rigiudica */
+    const rM = (campi.metodi || []).map(reteCoinDaMetodoP2P).filter(Boolean)[0];
+    if (rM && String(p2pOcRecapito || '').trim() && typeof giudiceMemoP2P === 'function') {
+      const stM = statoMemoP2P('ocnuovo');
+      const noM = giudiceMemoP2P(rM, stM, (stM.rete || {}).vuole_tag);
+      if (noM) { toast(noM, 7000); return; }
+      memoP = corpoMemoP2P(rM, stM);
+    }
   }
   const qP = vcP ? quantoCoinP2P(campi.euro, vcP.cod).n : 0;
   /* L'INTERVALLO NELLA MONETA (7 dic 2026, cantiere range-monete): i due
@@ -89151,6 +89185,7 @@ async function pubblicaOnchainDalFoglioP2P(confermato){
     filtro: campi.filtro || 0,
     /* le due soglie, una per verso (17 nov 2026) */
     paracadute: typeof versiParacaduteP2P === 'function' ? versiParacaduteP2P(campi.paracadute) : {su: 0, giu: 0}};
+  Object.assign(corpo, memoP);
   /* la ripubblica (16 nov 2026): qui la rifa' la ronda del server */
   const ripOc = typeof ripubblicaDaCampiP2P === 'function' ? ripubblicaDaCampiP2P(campi) : null;
   if (ripOc) corpo.ripubblica = ripOc;
@@ -89617,7 +89652,12 @@ function schedaOnchainP2P(o){
     : recapito && ['pending', 'preso', 'depositato'].includes(o.stato) && rCoinR
     ? '<div class="p2p-box"><label>Il tuo indirizzo ' + esc(rCoinR.coin) + ' (' + esc(rCoinR.nome) + ')</label>'
       + '<input id="p2pOcRecapitoVivo" maxlength="120" autocapitalize="off" spellcheck="false" value="' + esc(o.recapito || '')
-      + '" placeholder="Copialo dal tuo wallet"> ' + bott('ghost', `recapitoOnchainP2P(this, ${o.id})`, 'Salva') + '</div>'
+      + '" placeholder="Copialo dal tuo wallet" onchange="if(typeof chiediReteXrpP2P===\'function\')chiediReteXrpP2P(\'oc:' + o.id + '\')"> '
+      /* GRAM, XRP e HYPE (7 dic 2026 sera): la domanda del memo o del tag,
+         con la risposta gia' data rimessa dentro */
+      + (typeof bloccoMemoP2P === 'function'
+         ? (precompilaMemoP2P('oc:' + o.id, o.recapito ? o.memo : ''), bloccoMemoP2P(rCoinR, 'oc:' + o.id)) : '')
+      + bott('ghost', `recapitoOnchainP2P(this, ${o.id})`, 'Salva') + '</div>'
     : rCoinR && ricevo && o.stato === 'depositato' ? riquadroCoinOcP2P(o)
     : rCoinR && o.recapito && (ricevo || deposito)
       ? '<div class="p2p-box">🪙 Indirizzo per ' + esc(soldiValutaP2P(coinP2P(o).cod)) + ' (' + esc(rCoinR.nome)
@@ -89736,6 +89776,7 @@ function schedaOnchainP2P(o){
     + (gesti.includes('usdtInviatiOcP2P') ? campoTxidOcP2P(o) : '')
     + (gesti.includes('coinInviatiOcP2P') && typeof campoTxidCoinOcP2P === 'function' ? campoTxidCoinOcP2P(o) : '')
     + (typeof txCoinOcP2P === 'function' ? txCoinOcP2P(o) : '')
+    + (mod && typeof guidaMemoModP2P === 'function' ? guidaMemoModP2P(o.metodi) : '')
     + (usdt ? txidUsdtOcP2P(o) : '')
     + (usdt && mod ? modUsdtOcP2P(o) : '')
     + indirizzoBox
@@ -91011,6 +91052,30 @@ async function eseguiGestoOnchainP2P(id, cosa, corpo, btn){
   rinfrescaOnchainP2P(true);
 }
 
+/* L'INDIRIZZO XRP SI CHIEDE ALLA RETE, SOLO ON-CHAIN (7 dic 2026 sera,
+   cantiere ton-xrp-hype; qui e non nel modulo del memo, che sta dentro il
+   motore dello scambio, e il motore non chiama il server): li' il server lo
+   tiene comunque, e alla rotta lo ricontrolla da se'. Nel Lightning no: il
+   recapito viaggia cifrato fra le due parti, «nemmeno Barattolo» lo vede.
+   Una risposta per indirizzo; un servizio che non risponde non ferma
+   niente (vale la risposta di chi riceve) */
+function indirizzoPostoMemoP2P(posto){
+  if (posto === 'ocnuovo') return typeof p2pOcRecapito !== 'undefined' ? String(p2pOcRecapito || '').trim() : '';
+  if (/^oc:/.test(String(posto))) return String(((typeof el === 'function' && el('p2pOcRecapitoVivo')) || {}).value || '').trim();
+  return '';
+}
+async function chiediReteXrpP2P(posto){
+  const a = indirizzoPostoMemoP2P(posto);
+  const st = statoMemoP2P(posto);
+  if (!a || !xrpValidoP2P(a) || (st.rete && st.rete.indirizzo === a)) return;
+  try {
+    const r = await fetch(`${API_BASE}/p2p/xrp/conto?indirizzo=` + encodeURIComponent(a),
+      {headers: {'X-Tg-Init-Data': authHdr()}});
+    const d = r.ok ? await r.json() : null;
+    st.rete = {indirizzo: a, vuole_tag: d ? d.vuole_tag : null, nuovo: d ? d.nuovo : null};
+  } catch(e) { st.rete = {indirizzo: a, vuole_tag: null, nuovo: null}; }
+  ridisegnaMemoP2P(posto);
+}
 async function recapitoOnchainP2P(btn, id){
   /* i pezzi degli USDT on-chain (2 nov 2026) col typeof: i banchi che
      ritagliano questa funzione da sola restano quelli di ieri */
@@ -91026,17 +91091,26 @@ async function recapitoOnchainP2P(btn, id){
     if (no) return toast(no, 7000);
   }
   /* ...e in moneta quello della sua rete (16 nov 2026) */
+  let memoR = {};
   if (oo && typeof reteOcCoinP2P === 'function' && reteOcCoinP2P(oo)) {
+    const rR = reteOcCoinP2P(oo);
     const no = giudiceRecapitoOcCoinP2P(v, [reteOcCoinP2P(oo).metodo]);
     if (no) return toast(no, 7000);
+    /* ...e col GRAM e l'XRP la risposta sul memo o sul tag (7 dic 2026 sera) */
+    if (typeof nomeMemoP2P === 'function' && (nomeMemoP2P(rR) || rR.hyperevm) && v.trim()) {
+      const stR = statoMemoP2P('oc:' + id);
+      const noM = giudiceMemoP2P(rR, stR, (stR.rete || {}).vuole_tag);
+      if (noM) return toast(noM, 7000);
+      memoR = corpoMemoP2P(rR, stR);
+    }
   }
   const rip = onchainAttesa(btn, '…');
   try {
     const r = await fetch(`${API_BASE}/p2p/onchain/${id}/recapito`, {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
       /* col campo dell'intestatario il nome sale sopra l'IBAN (3 dic 2026) */
-      body: JSON.stringify({recapito: el('p2pOcIntestatarioVivo') && typeof componiIntestatarioOcP2P === 'function'
-        ? componiIntestatarioOcP2P(el('p2pOcIntestatarioVivo').value, v) : v.trim()})});
+      body: JSON.stringify(Object.assign({recapito: el('p2pOcIntestatarioVivo') && typeof componiIntestatarioOcP2P === 'function'
+        ? componiIntestatarioOcP2P(el('p2pOcIntestatarioVivo').value, v) : v.trim()}, memoR))});
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || 'non salvato');
     toast('💶 Recapito salvato', 3000);
@@ -105783,8 +105857,24 @@ function avanzaOrdineP2P(ordine, azione, payload){
          preso per 13 e lasciato cadere tornava «Di nuovo nel libro» a 13):
          la presa l'aveva fatto collassare, i due capi si ricordano */
       if (nuovo === 'pubblicato' && o.fasciaMax > o.fasciaMin && o.fasciaMin > 0) {
-        o.euro = o.fasciaMin;
-        o.euroMax = o.fasciaMax;
+        /* ⚠️ NELLA MONETA I CAPI SONO DUE COPPIE (7 dic 2026 sera, revisione
+           della promozione del cantiere range-monete): la fascia del filo e'
+           in EURO, e scritta in `euro` di una riga in ETH diceva «da 30 a 900
+           ETH», e la ripubblica partiva da li'. La cifra torna ai capi nella
+           moneta (`coinMin`, `coinMax`), la fascia in euro va al controvalore
+           (`euroNodo`, `euroNodoMax`), e la cifra scelta da chi aveva preso
+           se ne va con lui */
+        if (o.coinIntervallo && Number(o.coinMax) > Number(o.coinMin) && Number(o.coinMin) > 0
+            && typeof valutaCoinP2P === 'function' && valutaCoinP2P(o.fiat)) {
+          o.euro = Number(o.coinMin);
+          o.euroMax = Number(o.coinMax);
+          o.euroNodo = o.fasciaMin;
+          o.euroNodoMax = o.fasciaMax;
+          delete o.quantoScelto; delete o.quantoDaLoro; delete o.coinStimato;
+        } else {
+          o.euro = o.fasciaMin;
+          o.euroMax = o.fasciaMax;
+        }
       }
     } else if (nuovo !== 'pubblicato' && nuovo !== 'annullato') delete o.giroMorto;
     /* L'ORDINE E' STATO PRESO (24 set 2026): la riga se lo scrive
@@ -109709,6 +109799,14 @@ async function eseguiPresaP2P(id, scelto, metodo, opz){
      che la riga dello scambio porta e che parte verso chi ha pubblicato
      (`quantoScelto`, campo cifrato «quanto»); al nodo va il suo controvalore */
   const quantoCoin = riga.coinIntervallo && !riga.onchain ? Number(scelto) || 0 : 0;
+  /* ...e con la sua leva spenta non si prende (7 dic 2026 sera, revisione
+     della promozione: la leva fermava solo chi pubblica). La frase e'
+     quella del server per una moneta spenta */
+  if (riga.coinIntervallo && !riga.onchain
+      && typeof myP2PIntervalloMonete !== 'undefined' && myP2PIntervalloMonete !== true) {
+    toast('Questa moneta adesso non è accesa', 5000);
+    return;
+  }
   if (riga.coinIntervallo && !riga.onchain && !(quantoCoin >= riga.euro && quantoCoin <= riga.euroMax)) {
     toast('Scegli una cifra fra ' + fmtSoldiP2P(riga.euro, riga) + ' e ' + fmtSoldiP2P(riga.euroMax, riga) + ' '
       + quantoSegnoP2P(riga) + '.');
@@ -110066,6 +110164,27 @@ async function nasceRigaRestoP2P(o){
   };
   for (const k of ['zona', 'filtro', 'minutiPagare', 'paracadute', 'ripubblica'])
     if (o[k]) figlio[k] = o[k];
+  /* ⚠️ IL RESTO IN MONETA SI VESTE COME UNA RIGA DEL FILO (7 dic 2026 sera,
+     revisione della promozione del cantiere range-monete): il resto e' in
+     EURO (i capi del filo), e scritto in `euro` di una riga in ETH diceva
+     «da 0,01 a 300 ETH», e il giudice fermava la sua ripubblica. Il figlio
+     nasce come lo porta il nodo — in euro, coi due capi nella moneta dentro
+     il metodo — e `vestiCoinOrdineP2P` lo traduce, stretto al cambio di
+     adesso, come ogni riga del libro */
+  if (o.coinIntervallo && typeof valutaCoinP2P === 'function' && valutaCoinP2P(o.fiat)
+      && Number(o.coinMax) > Number(o.coinMin) && Number(o.coinMin) > 0
+      && typeof metodoPmCoinIntervalloP2P === 'function' && typeof vestiCoinOrdineP2P === 'function') {
+    figlio.fiat = 'EUR';
+    figlio.metodi = (o.metodi || []).map(m => metodoPmCoinIntervalloP2P(m, o.coinMin, o.coinMax, o.fiat));
+    vestiCoinOrdineP2P(figlio);
+    figlio.coinMin = Number(o.coinMin); figlio.coinMax = Number(o.coinMax);
+    /* un resto a cifra sola (il minimo giusto giusto): la cifra al cambio */
+    if (!(Number(o.restoMax) > Number(o.restoMin))) {
+      const r = typeof eurPerValutaCoinP2P === 'function' ? eurPerValutaCoinP2P(figlio.fiat) : 0;
+      figlio.euro = r > 0 ? (Number(testoQuantoCoinP2P(o.restoMin / r, figlio.fiat)) || figlio.coinMin) : figlio.coinMin;
+      figlio.euroMax = 0;
+    }
+  }
   scriviOrdineP2P(figlio);
   diarioP2P('resto ' + String(o.id).slice(0, 8) + ': ' + o.restoMin + '–' + o.restoMax
             + ' torna nel libro con l\'indice ' + indice);
@@ -110453,7 +110572,7 @@ function riquadroRecapitoP2P(testo, titolo, o){
      col formato della catena e, su Ethereum, l'indirizzo sull'explorer */
   const coin = !usdt && typeof reteCoinDaRecapitoP2P === 'function' ? reteCoinDaRecapitoP2P(righe) : null;
   const euroCoin = coin && o ? Number(o.euro) || 0 : 0;
-  const qrCoin = coin ? qrCoinP2P(coin.rete, coin.indirizzo, o ? quantoDaMandareCoinP2P(o, coin.rete) : '') : '';
+  const qrCoin = coin ? qrCoinP2P(coin.rete, coin.indirizzo, o ? quantoDaMandareCoinP2P(o, coin.rete) : '', coin.memo) : '';
   if (qrCoin && typeof disegnaQr === 'function' && typeof setTimeout === 'function')
     setTimeout(() => { const b = typeof el === 'function' ? el('p2pQrCoin') : null;
                        if (b) disegnaQr(b, qrCoin); }, 0);
@@ -110478,7 +110597,9 @@ function riquadroRecapitoP2P(testo, titolo, o){
                         : linkIndirizzoCoinP2P(coin.rete, coin.indirizzo))
         + '<div class="qr p2p-qr-usdt" id="p2pQrCoin" role="img" aria-label="QR dell\'indirizzo '
         + esc(coin.rete.nome) + '"></div>'
-        + '<div class="hint">Inquadralo col wallet ' + esc(coin.rete.nome) + ': dentro ci sono indirizzo e cifra.</div>' : '')
+        + ((typeof notaQrMemoP2P === 'function' && notaQrMemoP2P(coin.rete, coin.memo))
+           || '<div class="hint">Inquadralo col wallet ' + esc(coin.rete.nome) + ': dentro ci sono indirizzo e cifra.</div>')
+        + (typeof riquadroMemoP2P === 'function' ? riquadroMemoP2P(coin.rete, coin.memo) : '') : '')
     + '</div>';
 }
 /* ---- LA CIFRA IN USDT DA COPIARE (14 nov 2026, cantiere
@@ -110528,7 +110649,12 @@ function reteCoinDaRecapitoP2P(righe){
   const m = /^(.+?)\s+\(([A-Za-z]+)\)$/.exec(String(rete.v).trim());
   if (!m) return null;
   const r = P2P_RETI_COIN.find(x => x.coin.toUpperCase() === m[2].toUpperCase() && x.nome.toLowerCase() === m[1].toLowerCase());
-  return r ? {rete: r, indirizzo: String(ind.v).trim()} : null;
+  if (!r) return null;
+  /* (7 dic 2026 sera, ton-xrp-hype) il memo o il tag di chi riceve, dalla
+     sua riga «Memo:»/«Tag:» (la scrive `componi` del modulo) */
+  const cosa = typeof nomeMemoP2P === 'function' ? nomeMemoP2P(r) : '';
+  const mr = cosa ? riga(cosa === 'tag' ? 'tag' : 'memo') : null;
+  return {rete: r, indirizzo: String(ind.v).trim(), memo: mr ? String(mr.v).trim() : ''};
 }
 /* IL RIQUADRO DELLA CIFRA IN ETH O XMR, per chi paga (13 nov 2026): la
    cifra da mandare al cambio di adesso, da toccare e copiare, col
@@ -113526,6 +113652,12 @@ function indirizzoCoinScambioP2P(o){
   const d = testo ? reteCoinDaRecapitoP2P(righeRecapitoP2P(testo)) : null;
   return d ? d.indirizzo : '';
 }
+/* il memo o il tag di chi riceve, dal suo recapito, o '' (7 dic 2026 sera) */
+function memoCoinScambioP2P(o){
+  const testo = ((o && o.campiLoro || {}).euro || {}).testo || '';
+  const d = testo ? reteCoinDaRecapitoP2P(righeRecapitoP2P(testo)) : null;
+  return d ? d.memo || '' : '';
+}
 function campoTxidCoinP2P(o){
   const r = o && o.lato === 'compro' ? reteCoinScambioP2P(o) : null;
   if (!r) return '';
@@ -113543,11 +113675,19 @@ function campoTxidCoinP2P(o){
         + '<input type="text" id="p2pChiaveXmr" maxlength="1100" autocomplete="off" autocapitalize="off" spellcheck="false" '
         + 'placeholder="64 caratteri, nei dettagli dell\'invio" value="' + esc(k) + '" oninput="p2pChiaveXmrBozza[' + id + ']=this.value">'
         + '<div class="hint">Monero è privato: con questa chiave chi vende vede che gli XMR sono arrivati proprio a lui. Non apre il tuo wallet.</div></div>'
-      : '');
+      : '')
+    /* GRAM, XRP, HYPE (7 dic 2026 sera): la spunta prima di «Ho inviato» */
+    + (typeof spuntaPagaP2P === 'function' && typeof memoCoinScambioP2P === 'function'
+       ? spuntaPagaP2P(r, memoCoinScambioP2P(o), 'paga:' + o.id) : '');
 }
 function coinInviatiP2P(o){
   const r = reteCoinScambioP2P(o);
   if (!r) return;
+  if (typeof spuntaPagaFattaP2P === 'function' && typeof memoCoinScambioP2P === 'function'
+      && !spuntaPagaFattaP2P(r, memoCoinScambioP2P(o), 'paga:' + o.id)) {
+    toast(r.hyperevm ? 'Prima conferma di aver mandato su HyperEVM' : 'Prima conferma di aver scritto il ' + nomeMemoP2P(r), 6000);
+    return;
+  }
   const inp = el('p2pTxidCoin');
   const txid = txidCoinNormaleP2P((inp && inp.value) || p2pTxidBozza[o.id] || o.txidCoin || '', r);
   const no = giudiceTxidCoinP2P(txid, r);
@@ -114031,7 +114171,9 @@ const P2P_METODI_USDT = P2P_RETI_USDT.map(r => r.metodo);
    (`coinNuoveVisteP2P`). Spenta, non si offre e un ordine che la porta non
    si mostra; il catalogo intero resta, per riconoscerla. PURA sul cancello */
 function reteNuovaSpentaP2P(r){
-  return !!(r && r.nuova) && !(typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P());
+  return !!(r && r.nuova) && !(typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P())
+    /* ...e GRAM, XRP e HYPE anche con la loro (7 dic 2026 sera, ton-xrp-hype) */
+    || !!(r && r.gxh) && !(typeof coinGxhVisteP2P === 'function' && coinGxhVisteP2P());
 }
 /* le reti USDT che si offrono adesso: tutte, meno le nuove a leva spenta */
 function metodiUsdtVistiP2P(){
@@ -114487,6 +114629,49 @@ function base58P2P(s){
   for (const ch of String(s)) { if (ch === '1') n.push(0); else break; }
   return Uint8Array.from(n.reverse());
 }
+/* GRAM SU TON (7 dic 2026 sera, cantiere ton-xrp-hype): l'indirizzo «da
+   persona», 48 caratteri in base64 (anche da link, con - e _), 36 byte —
+   l'etichetta, la catena di lavoro, i 32 byte del conto e il CRC16 XMODEM
+   dei 34 davanti. Etichetta 0x11 (EQ…) o 0x51 (UQ…), catena 0: 'ton'; col
+   bit 0x80 e' di prova (kQ…, 0Q…): 'testnet'. Tutto il resto, o il
+   controllo che non torna: ''. Il gemello di `_ton_indirizzo` del server */
+const ALFABETO_B64_P2P = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function crc16XmodemP2P(b){
+  let c = 0;
+  for (const x of b) {
+    c ^= x << 8;
+    for (let i = 0; i < 8; i++) c = ((c & 0x8000) ? ((c << 1) ^ 0x1021) : (c << 1)) & 0xFFFF;
+  }
+  return c;
+}
+function tonIndirizzoP2P(s){
+  const t = String(s || '');
+  if (!/^[A-Za-z0-9+/_-]{48}$/.test(t)) return '';
+  const b = [];
+  let acc = 0, bit = 0;
+  for (const ch of t.replace(/-/g, '+').replace(/_/g, '/')) {
+    acc = (acc << 6) | ALFABETO_B64_P2P.indexOf(ch);
+    bit += 6;
+    if (bit >= 8) { bit -= 8; b.push((acc >> bit) & 255); }
+  }
+  if (b.length !== 36 || crc16XmodemP2P(b.slice(0, 34)) !== b[34] * 256 + b[35]) return '';
+  if (b[1] !== 0 || [0x11, 0x51].indexOf(b[0] & 0x7F) < 0) return '';
+  return (b[0] & 0x80) ? 'testnet' : 'ton';
+}
+/* XRP (7 dic 2026 sera, ton-xrp-hype): l'indirizzo classico r…, il
+   Base58Check di bitcoin con l'ALFABETO DI RIPPLE — 25 byte, il primo 0,
+   gli ultimi quattro i primi quattro del doppio SHA-256 dei ventuno
+   davanti. Il gemello di `_xrp_valido` del server */
+const ALFABETO_XRP_P2P = 'rpshnaf39wBUDNEGHJKLM4PQRST7VWXYZ2bcdeCg65jkm8oFqi1tuvAxyz';
+function xrpValidoP2P(s){
+  const t = String(s || '');
+  if (!/^r[1-9A-HJ-NP-Za-km-z]{24,34}$/.test(t)) return false;
+  /* lo stesso conto di `base58P2P`, con l'altro alfabeto: si traduce */
+  const b = base58P2P(Array.from(t).map(ch => ALFABETO_B58_P2P[ALFABETO_XRP_P2P.indexOf(ch)]).join(''));
+  if (!b || b.length !== 25 || b[0] !== 0) return false;
+  const h = sha256P2P(sha256P2P(b.slice(0, 21)));
+  return h[0] === b[21] && h[1] === b[22] && h[2] === b[23] && h[3] === b[24];
+}
 /* Tron: 25 byte, il primo 0x41, gli ultimi quattro = i primi quattro
    del doppio SHA-256 dei ventuno davanti */
 function tronValidoP2P(s){
@@ -114573,6 +114758,17 @@ function reteIndirizzoP2P(testo){
     return {forma: 'litecoin', valido: !!x && x.hrp === 'ltc'
       && ((v === 0 && !x.m && (n === 33 || n === 53)) || (v === 1 && x.m && n === 53))};
   }
+  /* GRAM SU TON E XRP (7 dic 2026 sera, cantiere ton-xrp-hype), come il
+     server (`p2p_onchain_forma_indirizzo_coin`). TON col CRC16, e quelli
+     di prova sono una porta chiusa (`testnet`). XRP r… solo col controllo
+     che torna (una chiave Solana puo' cominciare con r: col controllo
+     sbagliato si va avanti); gli X-address (X… o T…, 47 caratteri) hanno
+     il tag dentro: porta chiusa (`xaddr`), si chiede quello con la r e il
+     tag a parte */
+  const ton = tonIndirizzoP2P(s);
+  if (ton) return ton === 'testnet' ? {forma: 'ton', valido: true, testnet: true} : {forma: 'ton', valido: true};
+  if (/^[XT][1-9A-HJ-NP-Za-km-z]{46}$/.test(s)) return {forma: 'xrp', valido: true, xaddr: true};
+  if (/^r/.test(s) && xrpValidoP2P(s)) return {forma: 'xrp', valido: true};
   /* SOLANA (13 nov 2026, cantiere usde): una chiave pubblica da 32 byte
      in Base58, 32-44 caratteri, SENZA controllo dentro (un refuso fa un
      altro indirizzo valido: per questo il recapito si copia, non si
@@ -114620,7 +114816,9 @@ function reteIndirizzoP2P(testo){
 }
 const P2P_NOME_FORMA_USDT = {tron: 'Tron', evm: 'Ethereum', monero: 'Monero', solana: 'Solana',
   /* ...e le catene nate da bitcoin (7 dic 2026, cantiere p2p-reti-monete) */
-  litecoin: 'Litecoin', dogecoin: 'Dogecoin', zcash: 'Zcash'};
+  litecoin: 'Litecoin', dogecoin: 'Dogecoin', zcash: 'Zcash',
+  /* (7 dic 2026 sera, ton-xrp-hype) */
+  ton: 'TON', xrp: 'XRP Ledger'};
 /* PURA: il giudice dell'indirizzo USDT di chi riceve, per la rete dello
    scambio (`r` = una voce di P2P_RETI_USDT). '' = va bene; sennò la
    frase da dire, che nomina la rete sbagliata e quella giusta. */
@@ -114824,7 +115022,31 @@ const P2P_RETI_COIN = [
    esplora: 'https://basescan.org', esploraNome: 'Basescan'},
   {coin: 'USDC', chiave: 'usdc-solana', logo: 'usdc', prezzo: 'usdc', nome: 'Solana', metodo: 'USDC (Solana)',
    forma: 'solana', token: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', nuova: true,
-   esplora: 'https://solscan.io', esploraNome: 'Solscan'}
+   esplora: 'https://solscan.io', esploraNome: 'Solscan'},
+  /* GRAM (EX TONCOIN), XRP E HYPE (7 dic 2026 sera, cantiere ton-xrp-hype;
+     Andrea: TON «col controllo obbligatorio sul memo, così la gente non
+     perde i soldi», anche XRP col tag, HYPE «facendo tutte le dovute
+     ricerche»; testi approvati alle 19:48Z). Nuove come le altre
+     (`nuova`) e in piu' dietro la loro leva, P2P_GRAM_XRP_HYPE_ATTIVO
+     (`gxh`, `coinGxhVisteP2P`). TON dal 15 giugno 2026 chiama la sua
+     moneta Gram: stessa rete, stessi indirizzi, nessuno scambio di token.
+     `memo`: chi riceve deve dire se l'indirizzo lo vuole (il memo di TON,
+     il tag di XRP) e chi paga lo vede in grande (`bloccoMemoP2P`,
+     `riquadroMemoP2P`). HYPE SOLO SU HyperEVM (la catena 999, dove HYPE
+     paga il gas): HyperCore, il saldo dentro l'app Hyperliquid, ha lo
+     stesso indirizzo 0x ma saldi separati, e due spunte lo dicono
+     (`hyperevm`). Explorer aperti il 7 dic 2026 su transazioni vere:
+     Tonviewer (riga «Text Comment»), Bithomp («Destination tag»),
+     HyperEVMScan. */
+  {coin: 'GRAM', chiave: 'gram', nome: 'TON', metodo: 'GRAM (TON)', forma: 'ton', nuova: true, gxh: true,
+   memo: 'memo', ph: 'UQ… o EQ… (48 caratteri)', inizio: 'l\'indirizzo comincia con UQ o EQ',
+   esplora: 'https://tonviewer.com', esploraNome: 'Tonviewer', percorsoTx: '/transaction/', percorsoIndirizzo: '/'},
+  {coin: 'XRP', chiave: 'xrp', nome: 'XRP Ledger', metodo: 'XRP (XRP Ledger)', forma: 'xrp', nuova: true, gxh: true,
+   memo: 'tag', ph: 'r… (25-35 caratteri)', inizio: 'l\'indirizzo comincia con r',
+   esplora: 'https://bithomp.com/explorer', esploraNome: 'Bithomp', percorsoTx: '/', percorsoIndirizzo: '/'},
+  {coin: 'HYPE', chiave: 'hype', nome: 'HyperEVM', metodo: 'HYPE (HyperEVM)', forma: 'evm', catena: 999,
+   nuova: true, gxh: true, hyperevm: true, inizio: 'l\'indirizzo comincia con 0x',
+   esplora: 'https://hyperevmscan.io', esploraNome: 'HyperEVMScan'}
 ];
 /* la chiave del disegno e quella del cambio di una voce: USDe ne ha una
    per tutte le reti, ETH e XMR la loro */
@@ -114857,6 +115079,195 @@ function coinVistoP2P(){
    Solana degli USDT `usdtVistoP2P` (`reteNuovaSpentaP2P`) */
 function coinNuoveVisteP2P(){
   return typeof myP2PCoinNuove !== 'undefined' && !!myP2PCoinNuove;
+}
+/* ...e GRAM, XRP e HYPE (7 dic 2026 sera, ton-xrp-hype): la loro leva,
+   INSIEME a quella delle nuove (`reteNuovaSpentaP2P`) */
+function coinGxhVisteP2P(){
+  return typeof myP2PCoinGxh !== 'undefined' && !!myP2PCoinGxh;
+}
+/* ═══ IL MEMO E IL TAG OBBLIGATORI, E HYPE SOLO SU HyperEVM (7 dic 2026
+   sera, cantiere ton-xrp-hype; Andrea: TON «col controllo obbligatorio sul
+   memo, così la gente non perde i soldi… un controllo di sicurezza»; testi
+   approvati alle 19:48Z). Gli exchange danno a tutti lo STESSO indirizzo
+   GRAM o XRP e riconoscono chi paga dal memo (il commento di TON) o dal tag
+   (XRP): senza, su TON i soldi non si accreditano, e un conto XRP che lo
+   pretende li fa rifiutare dalla rete. CHI RICEVE deve rispondere
+   «Questo indirizzo vuole un memo?» (o «…un tag?»): «Sì, ha un memo» col
+   memo, o «No, è il mio wallet». CHI PAGA vede il memo in grande col suo
+   «📋 Copia memo», nel QR di GRAM, e «Ho inviato» parte solo dopo la spunta
+   «Ho scritto il memo … nel mio invio». HYPE: chi riceve spunta che il suo
+   indirizzo riceve su HyperEVM, chi paga che manda da HyperEVM.
+   Lo stato di quel che si sta scrivendo vive qui, per POSTO: 'ln:<id>' il
+   foglio dei recapiti del Lightning, 'ocnuovo' il foglio «Pubblica»
+   on-chain, 'oc:<id>' l'indirizzo scritto dopo la presa, 'paga:<id>' la
+   spunta di chi paga. I giudici sono GEMELLI di `p2p_coin_giudica_memo` del
+   server. ═══ */
+let p2pMemoStato = {};
+function statoMemoP2P(posto){
+  const k = String(posto || '');
+  if (!p2pMemoStato[k]) p2pMemoStato[k] = {vuole: '', testo: '', spunta: false, rete: null};
+  return p2pMemoStato[k];
+}
+/* la risposta gia' data rimessa nel riquadro, una volta sola (quando il
+   posto e' ancora vuoto): `memo` '' = non detta, '-' = «No, è il mio
+   wallet», altrimenti il memo o il tag */
+function precompilaMemoP2P(posto, memo){
+  const st = statoMemoP2P(posto), m = String(memo || '');
+  if (st.vuole || !m) return;
+  if (m === '-') st.vuole = 'no'; else { st.vuole = 'si'; st.testo = m; }
+}
+/* PURA: 'memo' (TON), 'tag' (XRP), o '' per le monete che non lo usano */
+function nomeMemoP2P(r){
+  return r && (r.memo === 'tag' || r.memo === 'memo') ? r.memo : '';
+}
+const XRP_TAG_MAX_P2P = 4294967295;
+/* PURA: il giudice della risposta di chi riceve. '' = va bene. `tagRete`:
+   quel che dice la rete XRP (true = lo pretende; altro = non si sa, e
+   vale la risposta). HYPE: la spunta di HyperEVM. */
+function giudiceMemoP2P(r, st, tagRete){
+  if (!r) return '';
+  const s = st || {};
+  if (r.hyperevm) return s.spunta ? '' : 'Conferma che l\'indirizzo riceve HYPE su HyperEVM';
+  const cosa = nomeMemoP2P(r);
+  if (!cosa) return '';
+  const v = String(s.vuole || '');
+  if (v !== 'si' && v !== 'no') return 'Dicci se questo indirizzo vuole un ' + cosa;
+  if (v === 'no')
+    return cosa === 'tag' && tagRete === true
+      ? '⚠️ La rete XRP dice che questo indirizzo vuole il tag: scrivilo, o l\'invio viene rifiutato' : '';
+  const t = String(s.testo || '').replace(/\s+/g, ' ').trim();
+  if (cosa === 'tag') {
+    const n = t.replace(/ /g, '');
+    if (!n) return 'Scrivi il tag che ti dà l\'exchange';
+    /* gli zeri davanti non contano: il tag e' un numero */
+    if (!/^\d{1,20}$/.test(n) || n.replace(/^0+/, '').length > 10 || Number(n) > XRP_TAG_MAX_P2P)
+      return 'Il tag è fatto solo di numeri (al massimo 4294967295)';
+    return '';
+  }
+  if (!t || t === '-') return 'Scrivi il memo che ti dà l\'exchange';
+  if (t.length > 120) return 'Il memo è troppo lungo: copialo di nuovo dall\'exchange';
+  return '';
+}
+/* PURA: quel che parte, a giudice passato: '-' per «No, è il mio wallet»,
+   il memo pulito, il tag senza zeri davanti; '' per le altre monete */
+function valoreMemoP2P(r, st){
+  const cosa = nomeMemoP2P(r), s = st || {};
+  if (!cosa) return '';
+  if (s.vuole === 'no') return '-';
+  const t = String(s.testo || '').replace(/\s+/g, ' ').trim();
+  return cosa === 'tag' ? String(Number(t.replace(/ /g, ''))) : t;
+}
+/* i due campi del corpo per le rotte on-chain (vuoti per le altre monete) */
+function corpoMemoP2P(r, st){
+  if (!nomeMemoP2P(r)) return {};
+  const s = st || {};
+  return {memo_vuole: s.vuole || '', memo: s.vuole === 'si' ? valoreMemoP2P(r, s) : ''};
+}
+/* il riquadro di CHI RICEVE, sotto il campo dell'indirizzo: la domanda coi
+   due tasti e il campo del memo (GRAM, XRP), o la spunta di HyperEVM
+   (HYPE). '' per le altre monete. Si ridisegna da solo (`ridisegnaMemoP2P`) */
+function bloccoMemoP2P(r, posto){
+  if (!r || !(nomeMemoP2P(r) || r.hyperevm)) return '';
+  return '<div class="p2p-memo" id="p2pMemo_' + esc(idMemoP2P(posto)) + '" data-p="' + esc(posto)
+    + '" data-c="' + esc(r.chiave) + '">' + dentroMemoP2P(r, posto) + '</div>';
+}
+function idMemoP2P(posto){ return String(posto || '').replace(/[^a-z0-9]/gi, '_'); }
+function dentroMemoP2P(r, posto){
+  const st = statoMemoP2P(posto);
+  const p = esc(posto);
+  if (r.hyperevm)
+    return '<label class="cons-riga p2p-memo-spunta"><input type="checkbox" data-p="' + p + '"'
+      + (st.spunta ? ' checked' : '') + ' onchange="spuntaMemoP2P(this)"> '
+      + '<span>Questo indirizzo riceve HYPE sulla rete HyperEVM</span></label>'
+      + '<div class="hint">💡 Alcuni exchange accettano HYPE solo su Hyperliquid (HyperCore): lì un invio da HyperEVM si perde. Controlla la rete nel tuo exchange.</div>';
+  const tag = nomeMemoP2P(r) === 'tag';
+  const tasto = (v, nome) => '<button type="button" class="tema-pill' + (st.vuole === v ? ' active' : '')
+    + '" data-p="' + p + '" data-v="' + v + '" onclick="scegliMemoP2P(this)">' + nome + '</button>';
+  const rete = st.rete || {};
+  return '<div class="field"><label>' + (tag ? 'Questo indirizzo vuole un tag?' : 'Questo indirizzo vuole un memo?')
+    + '</label><div class="p2p-metodi">'
+    + tasto('si', tag ? 'Sì, ha un tag' : 'Sì, ha un memo') + tasto('no', 'No, è il mio wallet') + '</div>'
+    + '<div class="hint">💡 Gli exchange danno l\'indirizzo insieme a un memo (o tag): copiali tutti e due.</div></div>'
+    + (st.vuole === 'si'
+      ? '<div class="field"><label for="p2pMemoTesto_' + esc(idMemoP2P(posto)) + '">' + (tag ? 'Tag' : 'Memo') + '</label>'
+        + '<input type="text" id="p2pMemoTesto_' + esc(idMemoP2P(posto)) + '" data-p="' + p + '" maxlength="' + (tag ? 20 : 140) + '"'
+        + (tag ? ' inputmode="numeric"' : '') + ' autocomplete="off" autocapitalize="off" spellcheck="false"'
+        + ' placeholder="' + (tag ? 'Solo numeri' : 'Il memo che ti dà l\'exchange') + '" value="' + esc(st.testo || '')
+        + '" oninput="scriviMemoP2P(this)"></div>'
+      : '')
+    /* quel che dice la rete XRP (solo on-chain: `chiediReteXrpP2P`) */
+    + (tag && st.vuole === 'no' && rete.vuole_tag === true
+      ? '<div class="hint" style="color:var(--rosso-p2p-testo)">⚠️ La rete XRP dice che questo indirizzo vuole il tag: scrivilo, o l\'invio viene rifiutato</div>' : '')
+    + (tag && rete.nuovo === true
+      ? '<div class="hint">💡 Questo indirizzo XRP è nuovo: il primo invio lo attiva e 1 XRP resta fermo come riserva della rete</div>' : '');
+}
+function ridisegnaMemoP2P(posto){
+  if (typeof document === 'undefined') return;
+  const box = document.getElementById('p2pMemo_' + idMemoP2P(posto));
+  const r = box && typeof P2P_RETI_COIN !== 'undefined' ? P2P_RETI_COIN.find(x => x.chiave === box.dataset.c) : null;
+  if (box && r) box.innerHTML = dentroMemoP2P(r, posto);
+}
+function scegliMemoP2P(b){
+  if (typeof haptic === 'function') haptic();
+  const posto = b.dataset.p, st = statoMemoP2P(posto);
+  st.vuole = b.dataset.v === 'si' ? 'si' : 'no';
+  ridisegnaMemoP2P(posto);
+  if (st.vuole === 'si') {
+    const inp = document.getElementById('p2pMemoTesto_' + idMemoP2P(posto));
+    if (inp) inp.focus();
+  }
+  if (typeof chiediReteXrpP2P === 'function') chiediReteXrpP2P(posto);
+}
+function scriviMemoP2P(inp){ statoMemoP2P(inp.dataset.p).testo = inp.value; }
+function spuntaMemoP2P(inp){
+  statoMemoP2P(inp.dataset.p).spunta = !!inp.checked;
+  if (typeof allineaSpuntaPagaP2P === 'function') allineaSpuntaPagaP2P();
+}
+/* ---- CHI PAGA ---- */
+/* il memo in grande, col suo «📋 Copia memo» (GRAM, XRP), o l'avviso di
+   HyperEVM (HYPE). `memo` '' o '-': niente riquadro */
+function riquadroMemoP2P(r, memo){
+  if (!r) return '';
+  if (r.hyperevm)
+    return '<div class="hint" style="color:var(--rosso-p2p-testo)"><b>⚠️ Manda da un wallet sulla rete HyperEVM (999), non dal saldo dell\'app Hyperliquid: da lì l\'invio va su HyperCore e può perdersi.</b></div>';
+  const cosa = nomeMemoP2P(r), m = String(memo || '');
+  if (!cosa || !m || m === '-') return '';
+  return '<div class="p2p-recapito-riga p2p-memo-paga"><div class="p2p-recapito-dato"><b class="mono">⚠️ '
+    + (cosa === 'tag' ? 'Tag' : 'Memo') + ' obbligatorio: ' + esc(m) + '</b></div>'
+    + '<button type="button" class="p2p-recapito-copia" data-v="' + esc(m) + '" onclick="copiaRecapitoP2P(this)" aria-label="Copia '
+    + cosa + '">📋 Copia ' + cosa + '</button></div>';
+}
+/* PURA: la riga sotto il QR, solo con XRP e un tag */
+function notaQrMemoP2P(r, memo){
+  return r && nomeMemoP2P(r) === 'tag' && memo && memo !== '-'
+    ? '<div class="hint">Il QR porta solo l\'indirizzo: il tag scrivilo a mano</div>' : '';
+}
+/* PURA: serve la spunta prima di «Ho inviato»? E con che parole */
+function spuntaPagaTestoP2P(r, memo){
+  if (!r) return '';
+  if (r.hyperevm) return 'Ho mandato su HyperEVM';
+  const cosa = nomeMemoP2P(r), m = String(memo || '');
+  return cosa && m && m !== '-' ? 'Ho scritto il ' + cosa + ' ' + m + ' nel mio invio' : '';
+}
+function spuntaPagaP2P(r, memo, posto){
+  const t = spuntaPagaTestoP2P(r, memo);
+  if (!t) return '';
+  const st = statoMemoP2P(posto);
+  if (typeof setTimeout === 'function' && typeof allineaSpuntaPagaP2P === 'function') setTimeout(allineaSpuntaPagaP2P, 0);
+  return '<label class="cons-riga p2p-memo-spunta"><input type="checkbox" class="p2p-spunta-paga" data-p="' + esc(posto) + '"'
+    + (st.spunta ? ' checked' : '') + ' onchange="spuntaMemoP2P(this)"> <span>' + esc(t) + '</span></label>';
+}
+/* PURA: si puo' dire «Ho inviato»? */
+function spuntaPagaFattaP2P(r, memo, posto){
+  return !spuntaPagaTestoP2P(r, memo) || !!statoMemoP2P(posto).spunta;
+}
+/* «Ho inviato» acceso solo a spunta fatta: i tasti dei due «Ho inviato»
+   in moneta, finche' nella pagina c'e' una spunta da fare */
+function allineaSpuntaPagaP2P(){
+  if (typeof document === 'undefined') return;
+  const sp = document.querySelector('.p2p-spunta-paga');
+  const tasti = document.querySelectorAll('button[onclick^="coinInviatiOcP2P"], button[onclick="euroInviatiP2P()"]');
+  tasti.forEach(b => { b.disabled = !!sp && !sp.checked; });
 }
 /* PURA: fra questi metodi c'e' ETH o XMR? */
 function metodiConCoinP2P(metodi){
@@ -114948,6 +115359,11 @@ function giudiceIndirizzoCoinP2P(testo, r){
     return '⚠️ Qui vanno solo gli indirizzi Litecoin che cominciano con ltc1, L o M (non MWEB): copia dal tuo wallet uno di quelli';
   if (d.schermato)
     return '⚠️ Qui vanno solo gli indirizzi Zcash che cominciano con t1 o t3: copia dal tuo wallet uno di quelli';
+  /* ...e le due di GRAM e XRP (7 dic 2026 sera, ton-xrp-hype) */
+  if (d.testnet)
+    return '⚠️ Questo è un indirizzo TON di prova (testnet): qui servono quelli veri, che cominciano con UQ o EQ';
+  if (d.xaddr)
+    return 'Copia l\'indirizzo che comincia con r, e il tag a parte';
   if (!d.valido)
     return 'In questo indirizzo c\'è un carattere sbagliato (il controllo non torna): copialo di nuovo dal tuo wallet';
   if (d.forma === 'monero' && d.rete !== 'mainnet')
@@ -115002,10 +115418,11 @@ function importoCoinP2P(euro, eurPerUno){
 /* il cambio di adesso per una moneta (euro per UNA moneta), o 0 */
 /* ...con le monete nuove (7 dic 2026): le stesse chiavi di
    `P2P_COIN_GECKO` del server, che le legge da CoinGecko in una domanda */
-let cambioCoinP2P = {eth: 0, xmr: 0, usde: 0, sol: 0, bnb: 0, ltc: 0, trx: 0, doge: 0, zec: 0, usdc: 0};
+let cambioCoinP2P = {eth: 0, xmr: 0, usde: 0, sol: 0, bnb: 0, ltc: 0, trx: 0, doge: 0, zec: 0, usdc: 0,
+  gram: 0, xrp: 0, hype: 0};
 function impostaCambioCoinP2P(c){
   if (!c || typeof c !== 'object') return;
-  for (const k of ['eth', 'xmr', 'usde', 'sol', 'bnb', 'ltc', 'trx', 'doge', 'zec', 'usdc']) {
+  for (const k of ['eth', 'xmr', 'usde', 'sol', 'bnb', 'ltc', 'trx', 'doge', 'zec', 'usdc', 'gram', 'xrp', 'hype']) {
     const v = Number(c[k]) || 0;
     cambioCoinP2P[k] = v > 0 ? v : 0;
   }
@@ -115016,9 +115433,22 @@ function eurPerCoinP2P(r){
 /* PURA: quel che va nel QR. Ethereum: l'EIP-681 nativo con la catena e
    l'importo in wei (sei decimali seguiti da dodici zeri); Monero: lo
    schema `monero:` con `tx_amount`. Senza cifra, l'indirizzo e la catena. */
-function qrCoinP2P(r, indirizzo, importo){
+function qrCoinP2P(r, indirizzo, importo, memo){
   const a = String(indirizzo || '').trim();
   if (!r || !a) return '';
+  /* GRAM (7 dic 2026 sera, cantiere ton-xrp-hype): il link `ton://transfer`
+     della documentazione di TON, con la cifra in nanogram (nove decimali)
+     e il memo nel commento, `text`. Un memo '-' e' «No, è il mio wallet».
+     XRP: un formato letto da tutti i wallet non c'e' (XLS-32 e' fermo),
+     quindi l'indirizzo e basta, e sotto il QR lo si dice */
+  if (r.forma === 'ton') {
+    const qq = /^\d+\.\d{6}$/.test(String(importo || '')) ? String(importo) : '';
+    const ng = qq ? (qq.replace('.', '') + '000').replace(/^0+(?=\d)/, '') : '';
+    const m = memo && memo !== '-' ? String(memo) : '';
+    const extra = (ng ? ['amount=' + ng] : []).concat(m ? ['text=' + encodeURIComponent(m)] : []);
+    return 'ton://transfer/' + a + (extra.length ? '?' + extra.join('&') : '');
+  }
+  if (r.forma === 'xrp') return a;
   const q = /^\d+\.\d{6}$/.test(String(importo || '')) ? String(importo) : '';
   if (r.forma === 'evm') {
     /* la cifra nelle unita' piu' piccole: sei decimali scritti, e gli
@@ -115096,6 +115526,13 @@ P2P_LOGHI_COIN.trx = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/sv
 P2P_LOGHI_COIN.doge = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#C2A633"/><path fill="#FFF" d="M13.248 14.61h4.314v2.286h-4.314v4.818h2.721c1.077 0 1.958-.145 2.644-.437.686-.291 1.224-.694 1.615-1.21a4.4 4.4 0 0 0 .796-1.815 11.4 11.4 0 0 0 .21-2.252 11.4 11.4 0 0 0-.21-2.252 4.396 4.396 0 0 0-.796-1.815c-.391-.516-.93-.919-1.615-1.21-.686-.292-1.567-.437-2.644-.437h-2.721v4.325zm-2.766 2.286H9v-2.285h1.482V8h6.549c1.21 0 2.257.21 3.142.627.885.419 1.607.99 2.168 1.715.56.724.977 1.572 1.25 2.543.273.971.409 2.01.409 3.115a11.47 11.47 0 0 1-.41 3.115c-.272.97-.689 1.819-1.25 2.543-.56.725-1.282 1.296-2.167 1.715-.885.418-1.933.627-3.142.627h-6.549v-7.104z"/></svg>';
 P2P_LOGHI_COIN.zec = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#F4B728"/><path fill="#231F20" d="M15 6.5h2v3h4.5v2.4l-6.4 8.2h6.4v2.4H17v3h-2v-3h-4.5v-2.4l6.4-8.2h-6.4V9.5H15z"/></svg>';
 P2P_LOGHI_COIN.usdc = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#2775CA"/><g fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="round"><path d="M13.2 5.4A11 11 0 0 0 13.2 26.6M18.8 5.4A11 11 0 0 1 18.8 26.6"/><path d="M16 6.8v2.4M16 22.8v2.4M19.9 11.8c0-1.6-1.8-2.6-3.9-2.6s-3.9 1.1-3.9 2.9c0 4 7.8 2.3 7.8 6.3 0 1.8-1.8 2.8-3.9 2.8s-3.9-1-3.9-2.6"/></g></svg>';
+/* GRAM, XRP E HYPE (7 dic 2026 sera, cantiere ton-xrp-hype), nei colori dei
+   loghi ufficiali, 32×32 come gli altri: il diamante di TON sull'azzurro,
+   la X di XRP sul nero, l'onda di Hyperliquid menta sul verde scuro. Una
+   riga sola per logo, senza apici singoli e senza «;» dentro */
+P2P_LOGHI_COIN.gram = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#0098EA"/><path fill="none" stroke="#FFF" stroke-width="2" stroke-linejoin="round" d="M10.2 9.5h11.6c1 0 1.6 1.1 1.1 1.9L16 23.5 9.1 11.4c-.5-.8.1-1.9 1.1-1.9zM16 9.5v14"/></svg>';
+P2P_LOGHI_COIN.xrp = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#23292F"/><path fill="none" stroke="#FFF" stroke-width="2.2" stroke-linecap="round" d="M8.5 8.5l4.6 4.6a4.1 4.1 0 0 0 5.8 0l4.6-4.6M8.5 23.5l4.6-4.6a4.1 4.1 0 0 1 5.8 0l4.6 4.6"/></svg>';
+P2P_LOGHI_COIN.hype = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#072723"/><path fill="#97FCE4" d="M24.5 15.6c0 5-3.1 6.8-4.9 5.4-1.6-1.2-2.1-3.7-3.6-3.9-1.9-.3-2 2.4-4.4 2.4-2.7 0-4.1-3.9-4.1-6.6 0-2.7.8-5 3.3-5 2.8 0 3 4.4 5.6 4.5 2.5.1 2.6-4.9 5-4.9 1.8 0 3.1 2.6 3.1 8.1z"/></svg>';
 
 /* ═══ ETH, MONERO E USDe COME VALUTE (16 nov 2026, cantiere
    p2p-monete-valute) ══════════════════════════════════════════════════
@@ -115138,7 +115575,12 @@ const P2P_VALUTE_COIN = [
   {cod: 'TRX', nome: 'Tron', segno: 'TRX', coin: 'TRX', logo: 'trx', decimali: 2, nuova: true},
   {cod: 'DOGE', nome: 'Dogecoin', segno: 'DOGE', coin: 'DOGE', logo: 'doge', decimali: 2, nuova: true},
   {cod: 'ZEC', nome: 'Zcash', segno: 'ZEC', coin: 'ZEC', logo: 'zec', decimali: 6, nuova: true},
-  {cod: 'USDC', nome: 'USDC', segno: 'USDC', coin: 'USDC', logo: 'usdc', decimali: 2, nuova: true}
+  {cod: 'USDC', nome: 'USDC', segno: 'USDC', coin: 'USDC', logo: 'usdc', decimali: 2, nuova: true},
+  /* GRAM, XRP e HYPE (7 dic 2026 sera, ton-xrp-hype): due decimali per
+     GRAM e XRP, che valgono qualche euro; sei per HYPE, come SOL */
+  {cod: 'GRAM', nome: 'Gram (ex Toncoin)', segno: 'GRAM', coin: 'GRAM', logo: 'gram', decimali: 2, nuova: true, gxh: true},
+  {cod: 'XRP', nome: 'XRP', segno: 'XRP', coin: 'XRP', logo: 'xrp', decimali: 2, nuova: true, gxh: true},
+  {cod: 'HYPE', nome: 'HYPE', segno: 'HYPE', coin: 'HYPE', logo: 'hype', decimali: 6, nuova: true, gxh: true}
 ];
 /* nel catalogo di tutte le valute, col logo al posto della bandierina:
    a chi non le vede le toglie `valuteVisibiliP2P` */
@@ -121049,15 +121491,19 @@ function rigaTettoFeeP2P(){
   /* nella valuta del foglio (1 nov 2026, cantiere p2p-usdt) */
   const codT = typeof valutaFoglioP2P === 'function' ? valutaFoglioP2P() : 'EUR';
   const tettoEur = typeof tettoValutaP2P === 'function' ? tettoValutaP2P(codT) : maxEuroP2P();
-  const segT = codT === 'USDT' ? ' USDT' : codT === 'CHF' ? ' CHF' : ' €';
+  /* IN UNA MONETA (7 dic 2026 sera) la cifra e' gia' nella moneta, coi
+     suoi decimali: «fino a 0,167 ETH», non «0,167 €» */
+  const vcT = typeof valutaCoinP2P === 'function' && typeof fmtQuantoCoinP2P === 'function' ? valutaCoinP2P(codT) : null;
+  const segT = vcT ? ' ' + vcT.segno : codT === 'USDT' ? ' USDT' : codT === 'CHF' ? ' CHF' : ' €';
+  const cifraT = vcT ? fmtQuantoCoinP2P(tettoEur, vcT.cod) : fmt(tettoEur);
   /* con TUTT'E DUE i tetti si dicono tutt'e due: quello in euro e'
      la regola di Barattolo, quello in sats resta valido sotto —
      tacerne uno lo farebbe scoprire al momento del rifiuto */
   if (tettoEur > 0 && tetto)
-    pezzi.push('al momento si accettano ordini fino a ' + fmt(tettoEur)
+    pezzi.push('al momento si accettano ordini fino a ' + cifraT
                + segT + ' (e mai oltre ' + tetto + ')');
   else if (tettoEur > 0)
-    pezzi.push('al momento si accettano ordini fino a ' + fmt(tettoEur) + segT);
+    pezzi.push('al momento si accettano ordini fino a ' + cifraT + segT);
   else if (tetto)
     pezzi.push('al momento si accettano ordini fino a ' + tetto);
   const fee = feeMiaP2P(null);
@@ -125405,7 +125851,11 @@ const P2P_FORME_RECAPITO = [
       + '\nRete: ' + r.nome + ' (' + r.coin + ')'
       + '\nIndirizzo: ' + c.indirizzo
       /* il contratto vero del token, come per gli USDT (13 nov 2026, cantiere usde) */
-      + (r.token ? '\nContratto ' + r.coin + ': ' + r.token : '')})),
+      + (r.token ? '\nContratto ' + r.coin + ': ' + r.token : '')
+      /* GRAM e XRP (7 dic 2026 sera, ton-xrp-hype): il memo o il tag che
+         chi riceve ha scritto, in una riga sua che `reteCoinDaRecapitoP2P`
+         rilegge per chi paga. «No, è il mio wallet» ('-') non scrive niente */
+      + (c._memo && c._memo !== '-' ? (r.memo === 'tag' ? '\nTag: ' : '\nMemo: ') + c._memo : '')})),
   /* LA CAUSALE (9 ott 2026, richiesta di Andrea): facoltativa, al piu'
      140 caratteri — il limite del bonifico SEPA — e solo i caratteri che
      il circuito accetta (`giudiceCausaleSepaP2P`, chiamato dall'invio
@@ -125951,8 +126401,12 @@ function metodoDaDireP2P(o){
    alla presa, che riparte finche' non e' arrivato. Chi ha pubblicato la
    prende solo se sta nei capi dell'ordine e torna col controvalore del
    filo al cambio di adesso (scarto `P2P_QUANTO_SCARTO`, o un euro): se no
-   resta la stima, e il riquadro di chi paga dice la cifra in euro. */
-const P2P_QUANTO_SCARTO = 0.1;
+   resta la stima, e il riquadro di chi paga dice la cifra in euro.
+   (7 dic 2026 sera, revisione della promozione) L'1,5%, non piu' il 10%:
+   col 10% chi prende poteva dire una cifra piu' piccola del 10% e far
+   ricevere meno moneta per gli stessi sats. Se la moneta si muove piu'
+   dell'1,5% fra la presa e la lettura, si torna alla stima: il lato sicuro. */
+const P2P_QUANTO_SCARTO = 0.015;
 /* PURA: la cifra arrivata, se si puo' credere, o 0 */
 function quantoValidoP2P(o, testo, eurPerUno){
   if (!o || !o.coinIntervallo) return 0;
@@ -126450,7 +126904,12 @@ function renderCampiP2P(){
         + '<div class="hint" id="p2pUsdtGiudizio" style="color:var(--rosso-p2p-testo)" hidden></div>' : '') +
       /* ...e con ETH o XMR la stessa riga e lo stesso giudizio (13 nov 2026) */
       (fr.coin ? '<div class="hint">' + iconaCoinP2P(fr.coin) + ' ' + esc(notaReteCoinP2P(fr.coin)) + '</div>'
-        + '<div class="hint" id="p2pUsdtGiudizio" style="color:var(--rosso-p2p-testo)" hidden></div>' : '') +
+        + '<div class="hint" id="p2pUsdtGiudizio" style="color:var(--rosso-p2p-testo)" hidden></div>'
+        /* GRAM, XRP e HYPE (7 dic 2026 sera): la domanda del memo o del
+           tag, o la spunta di HyperEVM */
+        + (typeof bloccoMemoP2P !== 'function' ? '' : miei.euro && miei.euro.testo && nomeMemoP2P(fr.coin)
+           ? (precompilaMemoP2P('ln:' + o.id, ((reteCoinDaRecapitoP2P(righeRecapitoP2P(miei.euro.testo)) || {}).memo) || '-'), '') : '')
+        + (typeof bloccoMemoP2P === 'function' ? bloccoMemoP2P(fr.coin, 'ln:' + o.id) : '') : '') +
       (fr.appuntamento
         ? '<button class="btn orange" onclick="inviaCampoP2P(\'euro\', this)">📍 ' +
           (miei.euro ? 'Aggiorna l\'appuntamento' : 'Invia a chi compra') + '</button>' +
@@ -126609,6 +127068,13 @@ async function inviaCampoP2P(tipo, btn){
       campi.indirizzo = String(campi.indirizzo || '').replace(/\s+/g, '');
       const no = giudiceIndirizzoCoinP2P(campi.indirizzo, fr.coin);
       if (no) { toast(no, 7000); el('p2pCampoEuro_indirizzo')?.focus(); return; }
+      /* ...e la risposta sul memo o sul tag, obbligatoria (7 dic 2026 sera) */
+      if (typeof giudiceMemoP2P === 'function') {
+        const stM = statoMemoP2P('ln:' + o.id);
+        const noM = giudiceMemoP2P(fr.coin, stM);
+        if (noM) { toast(noM, 7000); return; }
+        if (nomeMemoP2P(fr.coin)) campi._memo = valoreMemoP2P(fr.coin, stM);
+      }
     }
     /* I FRANCHI COI LORO CONTROLLI (14 nov 2026, cantiere p2p-chf): il
        cellulare svizzero di TWINT e l'IBAN CH o LI col modulo 97 */
@@ -126690,6 +127156,8 @@ async function inviaCampoP2P(tipo, btn){
        falsi: l'ora dell'incontro (1 ott 2026) */
     const ricordo = Object.assign({}, campi);
     fr.campi.forEach(c => { if (c.nonRicordato) delete ricordo[c.k]; });
+    /* il memo e' di QUESTO invio: al prossimo scambio si richiede */
+    delete ricordo._memo;
     daRicordare = fr.ricorda === false ? null : {forma: fr.forma, campi: ricordo};
     if (tabRiga) tabRiga.testo = testo;
   }
@@ -127498,6 +127966,15 @@ function guidaUsdtModP2P(d){
     + 'un\'altra rete, non prova l\'invio.'
     + '<ul>' + righe.join('') + '</ul></span></div>';
 }
+/* GRAM E XRP NELLA DISPUTA (7 dic 2026 sera, cantiere ton-xrp-hype, testo
+   approvato da Andrea): un invio senza il memo o il tag giusto arriva
+   all'exchange ma non a chi vende. PURA: '' senza GRAM ne' XRP */
+const P2P_GUIDA_MEMO_MOD = 'Con GRAM e XRP guarda anche il memo o il tag sull\'explorer (Tonviewer «Text Comment», Bithomp «Destination tag»): deve essere quello scritto da chi riceve.';
+function guidaMemoModP2P(metodi){
+  const m = Array.isArray(metodi) ? metodi.join(', ') : String(metodi || '');
+  return /GRAM \(TON\)|XRP \(XRP Ledger\)/.test(m)
+    ? '<div class="trust-note"><span>🪙</span><span>' + esc(P2P_GUIDA_MEMO_MOD) + '</span></div>' : '';
+}
 /* PURA: la riga piccola e grigia sotto un passo */
 function rigaOraPassoP2P(testo){
   return testo ? '<small class="step-ora">' + esc(testo) + '</small>' : '';
@@ -127941,7 +128418,11 @@ const P2P_DELLA_PRESA = ['peer', 'hold', 'satsMiei', 'satsNetti', 'importoScelto
   'cauzione', 'incasso', 'moderatore', 'disputaId', 'annulloDisputa', 'chatMod',
   'chatModNuovi', 'campiNuovi', 'recapitoFermo', 'recapitoAltrove', 'fatturaScade',
   /* ...e l'avviso del metodo scelto (13 nov 2026, cantiere rete-scelta) */
-  'metodoAvvisato'];
+  'metodoAvvisato',
+  /* ...e la cifra nella moneta scelta alla presa (7 dic 2026 sera,
+     revisione della promozione del cantiere range-monete): alla presa
+     dopo non deve comparire quella vecchia */
+  'quantoScelto', 'quantoDaLoro', 'coinStimato'];
 function riparaChiaveMakerP2P(id, locali){
   const mz = mazzoMostro();
   const tutti = locali || ordiniP2P();
@@ -135233,6 +135714,8 @@ function cardDisputaModP2P(d, ho){
     + rigaIncontroModP2P(d, aperta)
     /* in USDT, cosa guardare sull'explorer (2 nov 2026, usdt-moderatori) */
     + (aperta && d.usdt && typeof guidaUsdtModP2P === 'function' ? guidaUsdtModP2P(d) : '')
+    /* ...e con GRAM e XRP il memo o il tag (7 dic 2026 sera) */
+    + (aperta && typeof guidaMemoModP2P === 'function' ? guidaMemoModP2P(d.metodi) : '')
     /* la linea dei passi con le loro ore, a card aperta (16 ott 2026,
        orari-passi): le stesse che leggono le due parti */
     + (aperta ? passiModP2P(d) : '');
@@ -140323,6 +140806,7 @@ async function avvia(){
     myP2POnchainUsdt = !!me.p2p_onchain_usdt;
     myP2PCoin = !!me.p2p_coin;
     myP2PCoinNuove = me.p2p_coin_nuove === true;
+    myP2PCoinGxh = me.p2p_coin_gxh === true;
     myP2PIntervalloMonete = me.p2p_intervallo_monete === true;
     /* ...e le pillole «No altcoin» e «No stablecoin» (18 nov 2026): la leva
        le offre, e quelle ricordate su questo telefono rientrano nel filtro */
