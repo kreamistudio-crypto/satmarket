@@ -235727,6 +235727,11 @@ viaEuroScelgoEuro = false;
 r.sats = viaEuroAccanto(P, 50000);
 viaEuroScegliMoneta('fiat');
 r.euro = [viaEuroOfferta(50000).fiat, viaEuroScelgoEuro, memoria[VIA_EURO_MONETA]];
+FI = {euro: 57, fiat: 'CHF', metodi: ['TWINT']};
+viaEuroScegliMoneta('USDT');
+r.lugano = [viaEuroAccanto(P, 50000)];
+viaEuroScegliMoneta('fiat');
+r.lugano.push(viaEuroAccanto(P, 50000));
 FI = null;
 r.soloUsdt = [viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000)];
 US = null;
@@ -235768,6 +235773,16 @@ console.log(JSON.stringify(r));
               [r["soloUsdt"][0], "sb-ling" in r["soloUsdt"][1],
                r["niente"] == '<button id="acqCompra">Paga</button>',
                "sb-ling" in r["senzaUsdt"], "cifra-sb" in r["senzaUsdt"]])
+        lu = r.get("lugano") or ["", ""]
+        prova("...a Lugano la prima moneta dice «Franchi» (senza la moneta del €) "
+              "anche con USDT acceso, e il tasto la cifra in USDT (revisione, 8 dic)",
+              [True, False, True, True, True],
+              ["<b>Franchi</b>" in lu[0], "<b>Euro</b>" in lu[0], "66 USDT" in lu[0],
+               "<b>Franchi</b>" in lu[1], "57 CHF" in lu[1]])
+        r3 = _node_banco(cassa.replace("x.fiat.fiat === 'CHF' ? 'Franchi'", "chf ? 'Franchi'"))
+        prova("controprova: con la valuta dell'offerta scelta, a Lugano con USDT "
+              "acceso la prima moneta direbbe «Euro»", True,
+              "<b>Euro</b>" in ((r3 or {}).get("lugano") or [""])[0])
         # CONTROPROVA: senza la moneta scelta la cassa resterebbe in euro
         rotta = cassa.replace("  viaEuroMoneta = v === 'USDT' ? 'USDT' : 'fiat';\n", "")
         r2 = _node_banco(rotta) if rotta != cassa else None

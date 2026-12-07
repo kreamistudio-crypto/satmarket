@@ -94071,9 +94071,10 @@ function viaEuroMieiVivi(tutti){
 }
 /* LA SCELTA FRA EURO E USDT (7 dic 2026, cantiere sbaratto-usdt; dall'8
    dic la LINGUETTA sopra il tasto, Andrea: il riquadro «Solo euro» era
-   «troppo invasivo», la bozza B): '' = chi paga non l'ha toccata (vale la
-   sua valuta, euro o franchi, e gli USDT solo se nella sua valuta non
-   c'e' niente), 'USDT' o 'fiat' dopo il tocco. Resta su questo telefono. */
+   «troppo invasivo», la bozza B): 'USDT' o 'fiat' = l'ultima moneta
+   toccata nella linguetta, salvata su questo telefono; '' = su questo
+   telefono non e' mai stata toccata (vale la sua valuta, euro o franchi,
+   e gli USDT solo se nella sua valuta non c'e' niente). */
 const VIA_EURO_MONETA = 'barattolo_sbaratto_moneta';
 let viaEuroMoneta = (() => {
   try { const v = localStorage.getItem(VIA_EURO_MONETA); return v === 'USDT' || v === 'fiat' ? v : ''; }
@@ -94303,7 +94304,9 @@ function viaEuroAccanto(paga, sats){
     + ico + '<b>' + nome + '</b></button>';
   const linguetta = x.fiat && x.usdt
     ? '<div class="sb-ling" role="tablist" aria-label="Paghi in">'
-      + moneta(!usdt, 'fiat', chf ? '' : VIA_EURO_ICO_EUR, chf ? 'Franchi' : 'Euro')
+      /* la prima moneta e' quella dell'offerta in euro o franchi, non di
+         quella scelta: a Lugano con USDT acceso resta «Franchi» */
+      + moneta(!usdt, 'fiat', x.fiat.fiat === 'CHF' ? '' : VIA_EURO_ICO_EUR, x.fiat.fiat === 'CHF' ? 'Franchi' : 'Euro')
       + moneta(usdt, 'USDT', VIA_EURO_ICO_USDT, 'USDT') + '</div>'
     : '';
   return '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
