@@ -1474,3 +1474,9 @@ frase: Nella scheda di un annuncio gli altri articoli dello stesso negozio si ve
 dove: la scheda di un annuncio, in fondo («Altri articoli del negozio») e nel riquadro verde del pagamento protetto.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-07 · p2p-reti-onchain
+frase: Negli scambi P2P on-chain in USDe o in USDT puoi spuntare più reti nello stesso ordine, come su Lightning: chi prende sceglie la sua alla presa («Su che rete? Scegli la rete.») e a te arriva l'avviso con la rete scelta. Con più reti l'indirizzo dove ricevere le monete lo scrivi nello scambio dopo la presa, sulla rete scelta. Un ordine solo al posto di tre, e il libro più pulito.
+dove: il foglio «Pubblica» del P2P on-chain (valuta USDe o USDT, voce delle reti) e la conferma della presa.
+leva: nessuna
+pubblico: sì
