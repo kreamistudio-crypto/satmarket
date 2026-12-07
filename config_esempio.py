@@ -1975,6 +1975,13 @@ P2P_PREMIO_FASCE = True
 # serie; False: l'ordine nasce a cifra unica sul massimo e il foglio non
 # mostra il «Da» nelle monete (gli ordini gia' a intervallo restano).
 P2P_INTERVALLO_MONETE = True
+# AMAZON COL PREZZO BARATTOZON (7 dic 2026, cantiere amazon-link): in home la
+# card blu dove chi ha sats incolla il link di un prodotto Amazon, scrive il
+# prezzo e vede quanto spende con Barattozon al premio scelto; poi apre Amazon
+# (fuori dall'app) e il foglio «Pubblica» di Barattozon gia' compilato. Il
+# link resta sul telefono: il server non apre niente di Amazon. Accesa di
+# serie; False toglie la card.
+BZ_AMAZON_ATTIVO = True
 # GLI ORDINI P2P IN FRANCHI SVIZZERI (14 nov 2026, cantiere p2p-chf,
 # Andrea: «abbiamo stretto una collaborazione con Lugano»). Accanto agli
 # ordini in euro e in USDT, ordini Mostro in CHF: la garanzia resta la

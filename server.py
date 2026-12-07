@@ -49345,6 +49345,13 @@ def _leve_stato():
                          "conveniente per chi prende",
                   spento="un premio solo per ordine; gli ordini già a fasce "
                          "tengono le loro"),
+            # AMAZON COL PREZZO BARATTOZON (7 dic 2026, cantiere amazon-link)
+            _leva("Card «Amazon col prezzo Barattozon» in home",
+                  "BZ_AMAZON_ATTIVO", BZ_AMAZON_ATTIVO,
+                  acceso="in home la card blu: chi ha sats incolla il link "
+                         "di un prodotto Amazon e vede quanto spende con "
+                         "Barattozon",
+                  spento="la card non c'è; Barattozon resta com'è"),
             # L'INTERVALLO NELLE MONETE (7 dic 2026, cantiere range-monete)
             _leva("Intervallo «da… a…» negli ordini in moneta",
                   "P2P_INTERVALLO_MONETE", P2P_INTERVALLO_MONETE,
@@ -67859,6 +67866,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e l'intervallo nelle monete su Lightning (7 dic 2026 sera, cantiere
     # range-monete): la sua leva (on-chain la porta la busta del libro)
     profilo["p2p_intervallo_monete"] = P2P_INTERVALLO_MONETE is True
+    # ...e la card «Amazon col prezzo Barattozon» in home (7 dic 2026,
+    # cantiere amazon-link): la sua leva d'emergenza
+    profilo["bz_amazon"] = BZ_AMAZON_ATTIVO is True
     # ...e l'interruttore «₿ Bitcoin only» del Filtro (18 nov 2026,
     # cantiere bitcoin-only): la leva lo OFFRE, la scelta sta nel telefono
     profilo["p2p_bitcoin_only"] = bool(P2P_BITCOIN_ONLY_ATTIVO)
@@ -137494,6 +137504,20 @@ def p2p_onchain_testo_oltre_cauzione(o, base_cent: int) -> str:
 # Leva accesa di serie: spenta, l'ordine nasce a cifra unica sul massimo e
 # il foglio non mostra il «Da» nelle monete; gli ordini gia' a intervallo
 # restano com'erano (sono patti pubblicati).
+# AMAZON COL PREZZO BARATTOZON (7 dic 2026, cantiere amazon-link): la card
+# in home dove chi ha sats incolla il link di un prodotto Amazon e il
+# telefono fa il conto di Barattozon. Il server non vede il link e non apre
+# niente di Amazon: porta solo la leva a /api/me. Accesa di serie (regola
+# del 14 nov); False la toglie dalla home, Barattozon resta com'e'.
+try:
+    from config import BZ_AMAZON_ATTIVO
+except ImportError:
+    BZ_AMAZON_ATTIVO = True
+if not isinstance(BZ_AMAZON_ATTIVO, bool):
+    print("[p2p] BZ_AMAZON_ATTIVO non e' True/False: la card Amazon resta "
+          "spenta", flush=True)
+    BZ_AMAZON_ATTIVO = False
+
 try:
     from config import P2P_INTERVALLO_MONETE
 except ImportError:
