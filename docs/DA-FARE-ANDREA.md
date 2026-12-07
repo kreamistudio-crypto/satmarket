@@ -1537,7 +1537,7 @@ Niente config da toccare: la chiave nasce dal pannello. Sono bitcoin veri
 il riquadro «🐷 Chiave del salvadanaio on-chain» → «🐷 Crea la chiave del
 salvadanaio on-chain» → «Crea la chiave». Il riquadro deve dire l'impronta
 e la rete «mainnet». Fino al prossimo backup fuori sede (alle 04:30, o al
-prossimo deploy, almeno un'ora dopo la nascita) dice «⚠️ senza backup»,
+prossimo deploy, che deve aver copiato la chiave) dice «⚠️ senza backup»,
 e la parte on-chain del cassetto NON si vede: niente indirizzi per versare
 finché la chiave non è nel backup (7 dic 2026, revisione della
 promozione). Quando dice «✅ È nel backup fuori sede», compare da sola.

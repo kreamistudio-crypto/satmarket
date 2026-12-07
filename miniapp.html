@@ -95265,7 +95265,10 @@ function sdBozzaDaStato(){
   return {premio: tra(s.premio), metodi: (s.metodi || []).slice(),
           recapiti: Object.assign({}, s.recapiti || {}), acceso: !!s.acceso,
           /* la seconda fascia: `fasce` dice se la riga e' aperta */
-          fasce: soglia > 0, soglia: soglia > 0 ? String(soglia) : '',
+          /* (una fascia che dentro il tetto non conviene piu' si chiude,
+             come fa il server) */
+          fasce: soglia > 0 && tra(s.premio_sopra) < tra(s.premio),
+          soglia: soglia > 0 ? String(soglia) : '',
           sopra: soglia > 0 ? String(tra(s.premio_sopra)).replace('.', ',') : ''};
 }
 function renderSalvadanaio(){

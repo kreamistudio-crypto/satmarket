@@ -233447,7 +233447,7 @@ console.log(JSON.stringify(r));
     js = ("let sdStato = null;\n" + _fn_js(mini, "function sdBozzaDaStato(){") + r"""
 const r = [];
 sdStato = {premio: 15, premio_min: -5, premio_max: 10, premio_soglia: 150, premio_sopra: 12};
-r.push((b => [b.premio, b.sopra])(sdBozzaDaStato()));
+r.push((b => [b.premio, b.sopra, b.fasce])(sdBozzaDaStato()));
 sdStato = {premio: -8, premio_min: -5, premio_max: 10};
 r.push((b => [b.premio, b.sopra])(sdBozzaDaStato()));
 sdStato = {premio: 7, premio_min: -5, premio_max: 10};
@@ -233460,7 +233460,7 @@ console.log(JSON.stringify(r));
     else:
         prova("un premio salvato quando il tetto era il 15% parte dal tetto di adesso "
               "(se no ogni Salva darebbe errore; 7 dic 2026, revisione della promozione)",
-              [[10, "10"], [-5, ""], [7, ""]], out)
+              [[10, "10", False], [-5, ""], [7, ""]], out)
     # LA PORTA IN CIMA AL PROFILO (7 dic 2026 sera, Andrea: «questo tasto
     # devono schiacciarlo tutti»): c'e' dove c'e' il cassetto, e lo apre
     js = ("const fmt = n => String(n);\n" + _fn_js(mini, "function sdPortaRiga(s){") + r"""
@@ -233999,6 +233999,26 @@ console.log(JSON.stringify(r));
           [P(b.con, cid, "SEPA Instant", 100_000, FEE, CAMBIO),
            P(b.con, cid, "SEPA Instant", 140_000, FEE, CAMBIO),
            P(b.con, cid, "SEPA Instant")])
+    # (7 dic 2026, revisione della promozione) a cavallo della soglia: la
+    # cifra si accetta col premio di sopra, e lo sconto conta quello
+    PA = amb["salvadanaio_premio_accettato"]
+    c_v = amb["_conto_salvadanaio"](b.con, conto_id=cid)
+    D_ = amb["salvadanaio_premio_di"]
+    bordo = next(n for n in range(100_000, 200_000, 50) if D_(c_v, n, FEE, CAMBIO) == 5) - 100
+    e5 = amb["salvadanaio_euro"](bordo, FEE, 5, CAMBIO)
+    prova("...e col premio con cui la cifra e' stata accettata: a cavallo della "
+          "soglia il secondo, anche se la fascia stretta direbbe il primo",
+          [10, 5.0, 5.0, None],
+          [D_(c_v, bordo, FEE, CAMBIO), PA(c_v, bordo, e5, FEE, CAMBIO),
+           P(b.con, cid, "SEPA Instant", bordo, FEE, CAMBIO, e5), PA(c_v, bordo, 1, FEE, CAMBIO)])
+    # IL PREMIO DENTRO IL TETTO (7 dic 2026, revisione della promozione)
+    b.con.execute("UPDATE salvadanaio_conti SET premio=15, premio_sopra=12 WHERE id=?", (cid,))
+    c15 = amb["_conto_salvadanaio"](b.con, conto_id=cid)
+    prova("un premio salvato al 15% (il tetto di prima) vale il 10% anche nel server, "
+          "e la fascia che non conviene piu' si spegne",
+          [10.0, (0, 0.0), 10.0], [c15["premio"], amb["salvadanaio_fasce_premio"](c15),
+                                   P(b.con, cid, "SEPA Instant")])
+    b.con.execute("UPDATE salvadanaio_conti SET premio=10, premio_sopra=5 WHERE id=?", (cid,))
     prova("...un secondo premio non piu' basso non si salva", 400,
           b.come(VEND, amb["salvadanaio_imposta"], {
               "premio": 5, "premio_soglia": 150, "premio_sopra": 7, "metodi": [],
@@ -234477,23 +234497,57 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
     amb["SALVADANAIO_SOLO_ADMIN"] = False
     # LA CHIAVE NEL BACKUP PRIMA DEI VERSAMENTI (7 dic 2026, revisione della
     # promozione): su mainnet (qui finta: la rete «non di prova») niente
-    # indirizzi finche' un backup finito almeno un'ora dopo la nascita
-    # non l'ha portata via
+    # indirizzi finche' un archivio arrivato non ha COPIATO la chiave dopo
+    # la sua nascita (`.chiavi-nel-backup`, l'ora della copia); il segno
+    # del successo da solo non basta (si scrive anche a copia fallita)
     vera_prova = amb["_onchain_rete_di_prova"]
     amb["_onchain_rete_di_prova"] = lambda r: False
-    segno = os.path.join(os.path.dirname(amb["DB"]), "backup", "fuori", ".ultimo-successo")
-    os.makedirs(os.path.dirname(segno), exist_ok=True)
+    fuori = os.path.join(os.path.dirname(amb["DB"]), "backup", "fuori")
+    os.makedirs(fuori, exist_ok=True)
     nata = int(d["creata_il"])
     esiti = [amb["salvadanaio_oc_per"](VEND),
              b.come(VEND, amb["salvadanaio_oc_indirizzo"], "", "")]
-    for quando in (nata + 60, nata + amb["SALVADANAIO_OC_BACKUP_MARGINE_S"]):
-        open(segno, "w").write(str(quando))
+    open(os.path.join(fuori, ".ultimo-successo"), "w").write(str(nata + 86400))
+    esiti.append([amb["salvadanaio_oc_per"](VEND),
+                  amb["salvadanaio_oc_stato_chiave"]()["nel_backup"]])
+    for quando in (nata - 5, nata + 5):
+        open(os.path.join(fuori, ".chiavi-nel-backup"), "w").write(str(quando))
         esiti.append([amb["salvadanaio_oc_per"](VEND),
                       amb["salvadanaio_oc_stato_chiave"]()["nel_backup"]])
-    prova("su mainnet niente indirizzi prima del backup (un backup finito un minuto "
-          "dopo la nascita non basta: poteva essere partito prima); dopo, si'",
-          [False, (404, "Non trovato"), [False, False], [True, True]], esiti)
-    os.remove(segno)
+    prova("su mainnet niente indirizzi prima del backup: il solo «successo» non "
+          "basta, ne' una copia delle chiavi fatta prima della nascita; una copia "
+          "dopo, in un archivio arrivato, si'",
+          [False, (404, "Non trovato"), [False, False], [False, False], [True, True]], esiti)
+    for n in (".ultimo-successo", ".chiavi-nel-backup"):
+        os.remove(os.path.join(fuori, n))
+    # ...e lo script del backup scrive l'ora della copia SOLO a copia
+    # riuscita e archivio arrivato: il pezzo vero, in bash, sulle cartelle
+    bk = open(os.path.join(QUI, "deploy", "backup-fuori.sh"), encoding="utf-8").read()
+    i_c = bk.index('CHIAVI_COPIATE=""\n')
+    pezzo_sh = bk[i_c:bk.index("\nfi\n", bk.index('if [ -d "$DIR_APP/chiavi" ]; then', i_c)) + 4]
+    import shutil as _sh_b, subprocess as _sp_b, tempfile as _tf_b
+    esiti_sh = []
+    if _sh_b.which("bash"):
+        for guasto in (False, True):
+            c = _tf_b.mkdtemp()
+            os.makedirs(os.path.join(c, "app", "chiavi"))
+            os.makedirs(os.path.join(c, "tmp"))
+            if guasto:          # al posto della cartella, un file: cp -a fallisce
+                open(os.path.join(c, "tmp", "chiavi"), "w").write("x")
+            r = _sp_b.run(["bash", "-c", 'DIR_APP="$1"; TMP="$2"\n' + pezzo_sh
+                           + '\necho "[$CHIAVI_COPIATE]"', "_", os.path.join(c, "app"),
+                           os.path.join(c, "tmp")], capture_output=True, text=True)
+            esiti_sh.append(r.stdout.strip().split("\n")[-1] != "[]")
+            _sh_b.rmtree(c, ignore_errors=True)
+        prova("lo script: copia riuscita = l'ora c'e'; copia fallita = niente",
+              [True, False], esiti_sh)
+    else:
+        salta("il pezzo del backup in bash", "bash non c'e'")
+    succ = bk[bk.index('if [ "$INVIATI" -eq "${#PEZZI[@]}" ]; then'):]
+    succ = succ[:succ.index("\nelse\n")]
+    prova("...e il segno si scrive solo nel ramo dell'archivio arrivato", True,
+          '[ -z "$CHIAVI_COPIATE" ] || echo "$CHIAVI_COPIATE" > "$DIR_OUT/.chiavi-nel-backup"'
+          in succ and bk.count(".chiavi-nel-backup\"") == 1)
     amb["_onchain_rete_di_prova"] = vera_prova
     prova("...sulle reti di prova (il collaudo non ha il backup fuori sede) si' sempre",
           True, amb["salvadanaio_oc_per"](VEND))

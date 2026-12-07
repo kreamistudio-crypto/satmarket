@@ -213,8 +213,20 @@ cp "$DIR_APP/config.py" "$TMP/"
 #    SOLO li' e qui dentro: un archivio senza di lei e' un archivio che
 #    non ridecide nessuna disputa, quindi si dice forte. `cp -a`: i
 #    permessi 0700/0600 viaggiano con lei.
+#    L'ORA DELLA COPIA DELLE CHIAVI (7 dic 2026, revisione della
+#    promozione): il salvadanaio on-chain da' indirizzi per versare solo
+#    quando la SUA chiave e' in un archivio arrivato. `.chiavi-nel-backup`
+#    dice l'ora in cui le chiavi sono state copiate, e si scrive solo se
+#    la copia e' riuscita E l'archivio e' partito (vedi sotto): una copia
+#    fallita, o un archivio non arrivato, non apre niente.
+CHIAVI_COPIATE=""
 if [ -d "$DIR_APP/chiavi" ]; then
-    cp -a "$DIR_APP/chiavi" "$TMP/chiavi" ||       echo "ATTENZIONE: chiave di Barattolo NON copiata da $DIR_APP/chiavi - le dispute on-chain non si ridecidono da questo archivio" >&2
+    ORA_CHIAVI=$(date +%s)
+    if cp -a "$DIR_APP/chiavi" "$TMP/chiavi"; then
+        CHIAVI_COPIATE="$ORA_CHIAVI"
+    else
+        echo "ATTENZIONE: chiave di Barattolo NON copiata da $DIR_APP/chiavi - le dispute on-chain non si ridecidono da questo archivio" >&2
+    fi
 fi
 mkdir -p "$TMP/sistema"
 cp /etc/caddy/Caddyfile "$TMP/sistema/" 2>/dev/null || true
@@ -373,6 +385,7 @@ done
 rm -f "$ARCHIVIO".parte-*
 if [ "$INVIATI" -eq "${#PEZZI[@]}" ]; then
     date +%s > "$DIR_OUT/.ultimo-successo"
+    [ -z "$CHIAVI_COPIATE" ] || echo "$CHIAVI_COPIATE" > "$DIR_OUT/.chiavi-nel-backup"
     STATO_ARCHIVIO="mandato"
     echo "📦 backup inviato: $(basename "$ARCHIVIO") ($DIM byte, ${#PEZZI[@]} file)"
 else

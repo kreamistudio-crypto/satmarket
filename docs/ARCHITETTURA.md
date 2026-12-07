@@ -40171,8 +40171,9 @@ il foglio `estrazioneSheet`).
   (`boxChiaveSdOc`). Il perché: CANTIERI, «Il salvadanaio on-chain».
   Dalla revisione della promozione (7 dic 2026 sera): niente indirizzi
   su mainnet finché la chiave non è nel backup fuori sede
-  (`salvadanaio_oc_versamenti_aperti`, un backup finito almeno un'ora
-  dopo la nascita); un impegno con l'uscita già firmata conta nel dovuto
+  (`salvadanaio_oc_versamenti_aperti`: `backup-fuori.sh` scrive
+  `.chiavi-nel-backup` con l'ora della copia di `chiavi/`, solo a copia e
+  invio riusciti, e deve venire dopo la nascita); un impegno con l'uscita già firmata conta nel dovuto
   solo commissione e avanzo di rete; si vende al più il tetto
   (`salvadanaio_oc_vendibili`), l'eccedenza si ritira e basta; la
   soglia del salvadanaio in `viaEuroScelta`/`viaEuroSoMeglio` è sua

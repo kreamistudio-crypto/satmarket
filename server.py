@@ -22399,6 +22399,19 @@ def _conto_salvadanaio(con, tg_id=None, conto_id=None):
         d["recapiti"] = {}
     # i metodi buoni: scelti E con un recapito
     d["pronti"] = [m for m in d["metodi"] if d["recapiti"].get(m, "").strip()]
+    # IL PREMIO DENTRO IL TETTO DI ADESSO (7 dic 2026, revisione della
+    # promozione): un premio salvato quando il tetto era il 15% vale il 10%
+    # su offerte, cifre e sconti, come lo mostra il cassetto; la seconda
+    # fascia che cosi' non conviene piu' si spegne da sola
+    # (`salvadanaio_fasce_premio`)
+    def tra(v):
+        try:
+            return min(SALVADANAIO_PREMIO_MAX, max(SALVADANAIO_PREMIO_MIN, float(v or 0)))
+        except (TypeError, ValueError):
+            return 0.0
+    d["premio"] = tra(d.get("premio"))
+    if "premio_sopra" in d:
+        d["premio_sopra"] = tra(d.get("premio_sopra"))
     return d
 
 
@@ -22505,21 +22518,32 @@ def salvadanaio_euro_giusti(c, deposito: int, euro, fee, cambio: float) -> bool:
     giusta. A cavallo della soglia il cambio del telefono puo' essere
     un filo diverso: il premio di sopra si accetta anche quando la cifra
     di base sta appena sotto la soglia (a favore di chi compra)."""
+    return salvadanaio_premio_accettato(c, deposito, euro, fee, cambio) is not None
+
+
+def salvadanaio_premio_accettato(c, deposito: int, euro, fee, cambio: float):
+    """PURA: il premio CON CUI la cifra del telefono si accetta (quello
+    della fascia, o quello di sopra a cavallo della soglia), None se la
+    cifra non sta nella misura. Lo sconto $₿aratto si conta con lo stesso
+    (7 dic 2026, revisione della promozione)."""
     if isinstance(euro, bool) or not isinstance(euro, int):
-        return False
+        return None
 
     def dentro(premio):
         g = salvadanaio_euro(deposito, fee, premio, cambio)
         return g > 0 and g * (1 - SALVADANAIO_TOLLERANZA) <= euro <= g * 1.10 + 1
 
-    if dentro(salvadanaio_premio_di(c, deposito, fee, cambio)):
-        return True
+    premio = salvadanaio_premio_di(c, deposito, fee, cambio)
+    if dentro(premio):
+        return premio
     soglia, sopra = salvadanaio_fasce_premio(c)
     if soglia <= 0:
-        return False
+        return None
     da = salvadanaio_soglia_sopra(soglia, float((c or {}).get("premio") or 0), sopra)
-    return bool(salvadanaio_euro(deposito, fee, sopra, cambio) >= da * (1 - SALVADANAIO_TOLLERANZA)
-                and dentro(sopra))
+    if (salvadanaio_euro(deposito, fee, sopra, cambio) >= da * (1 - SALVADANAIO_TOLLERANZA)
+            and dentro(sopra)):
+        return sopra
+    return None
 
 
 def _salvadanaio_movimento(con, tg_id, sats: int, tipo: str, rif: str) -> bool:
@@ -23160,14 +23184,16 @@ def salvadanaio_libera_ordine(con, ordine_id: int) -> bool:
 
 
 def salvadanaio_premio(con, conto_id, metodo: str = "", deposito: int = 0,
-                       fee=0, cambio: float = 0):
+                       fee=0, cambio: float = 0, euro=None):
     """Il premio (in %) di un conto acceso, per lo sconto Sbaratto di
     `compra`; None = il conto non c'e' (sola lettura, fail-closed). Con
     la versione di Alan e' il premio del suo ordine nel libro per quel
     `metodo` (None se non c'e'). Col premio a fasce del cassetto (7 dic
     2026, revisione della promozione) quello della fascia di `deposito`,
     la stessa regola di `salvadanaio_premio_di`: senza deposito, fee o
-    cambio quello di base."""
+    cambio quello di base. Con la cifra in `euro` del telefono, il premio
+    con cui quella cifra si accetta (`salvadanaio_premio_accettato`: a
+    cavallo della soglia puo' essere quello di sopra)."""
     try:
         c = (_conto_salvadanaio(con, conto_id=conto_id)
              if isinstance(conto_id, int) and not isinstance(conto_id, bool) else None)
@@ -23180,7 +23206,10 @@ def salvadanaio_premio(con, conto_id, metodo: str = "", deposito: int = 0,
                                    salvadanaio_fiat(metodo), c["pronti"], metodo)
         return float(o["premio"]) if o else None
     if deposito > 0 and fee and cambio:
-        return float(salvadanaio_premio_di(c, int(deposito), fee, float(cambio)))
+        p = salvadanaio_premio_accettato(c, int(deposito), euro, fee, float(cambio))
+        if p is None:
+            p = salvadanaio_premio_di(c, int(deposito), fee, float(cambio))
+        return float(p)
     return float(c["premio"] or 0)
 
 
@@ -59968,7 +59997,8 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                 metodo_sb = str(d.get("metodo_euro") or "")
                 premio_sb = salvadanaio_premio(
                     con, sd_conto, metodo_sb, sats_giroconto, _fee_p2p_ora(),
-                    cambio_noto_ora(salvadanaio_fiat(metodo_sb).lower()) or 0)
+                    cambio_noto_ora(salvadanaio_fiat(metodo_sb).lower()) or 0,
+                    d.get("euro"))
             sb_max = (0 if premio_sb is None else sbaratto_sconto_massimo(
                 totale, totale - prot, pct_sb, premio_sb, _fee_p2p_ora()))
             sconto_sb = sconto_sbaratto_del_deposito(totale, sats_giroconto, sb_max)
@@ -152853,10 +152883,12 @@ SALVADANAIO_OC_RITRASMETTI_S = 1800
 SALVADANAIO_OC_GUARDA_S = 30 * 86400
 # LA CHIAVE NEL BACKUP PRIMA DEI VERSAMENTI (7 dic 2026, revisione della
 # promozione): finche' un archivio fuori sede non l'ha portata via, un disco
-# perso sarebbero bitcoin persi. Il backup copia `chiavi/` all'inizio e
-# scrive `.ultimo-successo` alla fine: conta solo un backup finito almeno
-# un'ora dopo la nascita (uno partito prima e finito dopo non la contiene)
-SALVADANAIO_OC_BACKUP_MARGINE_S = 3600
+# perso sarebbero bitcoin persi. `backup-fuori.sh` scrive
+# `.chiavi-nel-backup` con l'ORA IN CUI HA COPIATO `chiavi/`, solo se la
+# copia e' riuscita e l'archivio e' arrivato: conta se quell'ora viene dopo
+# la nascita della chiave (`.ultimo-successo` no: si scrive anche con la
+# copia delle chiavi fallita, e alla fine, quando un backup partito prima
+# della nascita sembrerebbe venuto dopo)
 _salvadanaio_oc_mano = asyncio.Lock()       # una firma alla volta: le monete sono di tutti
 _salvadanaio_oc_mani = defaultdict(asyncio.Lock)
 _salvadanaio_oc_freno = {"fermo": False, "avvisato": 0, "uscite": 0, "tetto": set()}
@@ -152949,19 +152981,21 @@ def salvadanaio_oc_stato_chiave() -> dict:
         return {"dove": "rotta", "motivo": str(e)[:200]}
     if not d:
         return {"dove": "nessuna", "rete": ONCHAIN_RETE}
-    ultimo = 0
-    try:
-        with open(os.path.join(os.path.dirname(os.path.abspath(DB)), "backup",
-                               "fuori", ".ultimo-successo")) as h:
-            ultimo = int(h.read().strip() or 0)
-    except Exception:
-        pass
+    fuori = os.path.join(os.path.dirname(os.path.abspath(DB)), "backup", "fuori")
+
+    def segno(nome):
+        try:
+            with open(os.path.join(fuori, nome)) as h:
+                return int(h.read().strip() or 0)
+        except Exception:
+            return 0
+    ultimo, chiavi = segno(".ultimo-successo"), segno(".chiavi-nel-backup")
     nata = int(d.get("creata_il") or 0)
     return {"dove": "vps", "xpub": d["xpub"], "impronta": d.get("impronta", ""),
             "rete": d.get("rete", ""), "strada": d.get("strada", ""),
             "creata_il": nata, "file": _salvadanaio_oc_file(),
-            "backup_ultimo": ultimo,
-            "nel_backup": nata > 0 and ultimo >= nata + SALVADANAIO_OC_BACKUP_MARGINE_S}
+            "backup_ultimo": ultimo, "chiavi_copiate": chiavi,
+            "nel_backup": nata > 0 and chiavi > nata}
 
 
 def salvadanaio_oc_versamenti_aperti() -> bool:
