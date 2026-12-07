@@ -40014,3 +40014,15 @@ il foglio `estrazioneSheet`).
   accende le pillole di `metodiPresaOcHtmlP2P` con «Su che rete? Scegli
   la rete.», e `pubblicaOnchainDalFoglioP2P` con più reti salta i giudici
   del recapito e non lo manda. Prove: `prove_p2p_reti_onchain`.
+
+VIETATO AI MINORI (7 dic 2026, cantiere vietati-minori). Il giudice è
+  `vietato_ai_minori(titolo, descrizione)` in server.py (liste
+  `VM18_TITOLO`, `VM18_FORTI`, sigla `VM18_SIGLA`), e il suo verdetto
+  esce come `vm18` da `arricchisci_righe_vetrina` (tutte le card). La
+  dichiarazione dei 18 anni è dell'account: `utenti.maggiorenne_il`,
+  scritta da `POST /api/me/maggiorenne`. TELEFONO: `vm18Velato(l)`
+  decide la sfocatura (classe `vm18-velo` sulle card, bollo
+  `.vm18-bollo`), `openDetail` chiama `chiediMaggiorenne` (foglio
+  `vm18Sheet`) e `confermaMaggiorenne` toglie il velo da tutte le card
+  in pagina. Restano in chiaro le pagine pubbliche /annuncio/ e i post
+  verso canali e Nostr.

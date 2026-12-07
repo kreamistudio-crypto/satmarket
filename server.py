@@ -12461,7 +12461,14 @@ def init_db():
                     # si vedono tutte, come prima. Escono da /api/me col
                     # SELECT *. Il giudice e' `_recensioni_nascoste_di`.
                     "recensioni_mercatino_nascoste INTEGER DEFAULT 0",
-                    "recensioni_p2p_nascoste INTEGER DEFAULT 0"):
+                    "recensioni_p2p_nascoste INTEGER DEFAULT 0",
+                    # LA DICHIARAZIONE «HO 18 ANNI» (7 dic 2026): la data
+                    # in cui l'account l'ha fatta (0 = mai). Una volta
+                    # per account: dopo, gli annunci da maggiorenni non
+                    # si sfocano piu' su nessun dispositivo. Esce da
+                    # /api/me col SELECT *; la scrive
+                    # POST /api/me/maggiorenne.
+                    "maggiorenne_il INTEGER DEFAULT 0"):
         try:
             con.execute(f"ALTER TABLE utenti ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -34483,6 +34490,74 @@ def promette_recupero_wallet(titolo: str, descrizione: str = "") -> bool:
     return any(abs(a - b) <= RECUPERO_VICINANZA for a in atti for b in acc)
 
 
+# ---------------------------------------------------------------
+# VIETATO AI MINORI DI 18 ANNI (7 dic 2026, richiesta di Andrea: «un
+# prodotto vietato ai minori si mostra sfocato e si apre solo
+# dichiarando di avere 18 anni; la dichiarazione e' una volta per
+# account»). Il VERDETTO lo da' il server, come `avviso_wallet`: un
+# campo derivato `vm18` in arricchisci_righe_vetrina, cosi' lo
+# ereditano per costruzione tutte le rotte che diventano card — e gli
+# annunci di ieri si riconoscono da soli, senza migrazioni ne' gesti.
+# La DICHIARAZIONE vive sull'account (`utenti.maggiorenne_il`, la
+# data), scritta da POST /api/me/maggiorenne: un timbro, non si torna
+# indietro.
+#
+# EURISTICA E NON VERIFICA, ed e' scritto: sbaglia LARGO apposta. Un
+# falso positivo costa UN tocco una volta nella vita dell'account (dopo
+# la dichiarazione non si sfoca piu' niente); un falso negativo e' una
+# bottiglia di grappa in chiaro, cioe' com'era ieri.
+# DUE LISTE, per la stessa ragione di DIVIETI_BLOCCANTI: nel TITOLO
+# contano anche le parole comuni («vino», «birra»), nella DESCRIZIONE
+# solo quelle che non hanno una lettura innocente — «rosso vino» o
+# «casa non fumatori, niente sigarette» in una descrizione non sono un
+# annuncio di alcolici o tabacco. A PAROLE INTERE su testo normalizzato
+# (gli spazi ai lati: «gin» non sta dentro «ginocchiera»), e le frasi
+# di piu' parole valgono uguale.
+# le parole FORTI, che valgono anche nella descrizione
+VM18_FORTI = (
+    "erotico", "erotica", "erotici", "erotiche", "porno", "sex toy",
+    "sex toys", "sextoy", "vibratore", "dildo", "bdsm", "hentai",
+    "playboy", "vietato ai minori", "solo maggiorenni",
+    "sigaretta elettronica", "sigarette elettroniche", "liquidi svapo",
+    "liquido svapo", "superalcolici", "cbd", "softair", "airsoft")
+# FUORI APPOSTA, e sono la meta' da leggere: «hard» (hard disk),
+# «amaro» (cioccolato amaro), «balestra» (la sospensione dell'auto),
+# «aria compressa» (i compressori), «magnum» (il gelato) e il «18»
+# nudo (iPhone 18, bici 18 marce): il «18+» scritto si prende a parte.
+VM18_TITOLO = VM18_FORTI + (
+    # alcolici
+    "alcol", "alcool", "alcolici", "alcolico", "vino", "vini", "birra",
+    "birre", "grappa", "grappe", "whisky", "whiskey", "vodka", "rum",
+    "gin", "liquore", "liquori", "spumante", "prosecco", "champagne",
+    "cognac", "brandy", "tequila", "mezcal", "limoncello", "sambuca",
+    "assenzio", "vermouth", "bourbon", "sidro", "distillato",
+    "distillati",
+    # tabacco e svapo
+    "sigaretta", "sigarette", "sigaro", "sigari", "sigarillo",
+    "tabacco", "trinciato", "svapo", "e cig", "ecig", "iqos", "heets",
+    "narghile", "shisha", "pipa da fumo",
+    # cannabis light (in Italia la vendita e' ai soli maggiorenni)
+    "cannabis", "canapa light", "infiorescenze",
+    # repliche e difesa personale (solo maggiorenni)
+    "soft air", "pistola ad aria compressa", "spray al peperoncino")
+# «18+», «VM18», «V.M. 18», «vm 18»: sul testo GREZZO, perche'
+# normalizzato il «+» sparisce e resterebbe il 18 nudo.
+VM18_SIGLA = re.compile(r"(?<!\d)18\s*\+|\bv\.?\s*m\.?\s*18\b", re.I)
+
+
+def vietato_ai_minori(titolo: str, descrizione: str = "") -> bool:
+    """L'annuncio e' da maggiorenni? Il TITOLO con tutta la lista, la
+    DESCRIZIONE con le sole parole forti, e ovunque la sigla «18+» /
+    «VM18» (vedi sopra). Fail-open verso il chiaro: un testo vuoto o
+    strano non sfoca niente, com'era ieri."""
+    if VM18_SIGLA.search(f"{titolo or ''} {descrizione or ''}"):
+        return True
+    t = f" {normalizza(titolo)} "
+    if any(f" {p} " in t for p in VM18_TITOLO):
+        return True
+    d = f" {normalizza(descrizione)} "
+    return any(f" {p} " in d for p in VM18_FORTI)
+
 
 def messaggio_rifiuto(motivo: str = "", divieto: str = "",
                       parola: str = "") -> str:
@@ -37523,6 +37598,12 @@ def arricchisci_righe_vetrina(righe):
         # dove oggi la riga si disegna.
         r["avviso_wallet"] = promette_recupero_wallet(
             r.get("titolo") or "", r.get("descrizione") or "")
+        # 3-quater) VIETATO AI MINORI (7 dic 2026): il verdetto, non le
+        # parole — il client sfoca e chiede la dichiarazione, non rifa'
+        # il giudizio (vedi `vietato_ai_minori`). Un server di ieri non
+        # manda il campo: niente sfocatura, com'era.
+        r["vm18"] = vietato_ai_minori(r.get("titolo") or "",
+                                      r.get("descrizione") or "")
         # 3-ter) I LINK TOCCABILI della descrizione (set 2026): il
         # verdetto lo da' il server e il client non rifa' nessun
         # giudizio — non e' una preferenza, e' la ragione scritta sopra
@@ -72091,6 +72172,28 @@ async def scegli_recensioni_nascoste(req: Request,
     con.commit()
     con.close()
     return {"ok": True, "mercatino": not merc, "p2p": not p2p}
+
+
+@app.post("/api/me/maggiorenne")
+async def dichiara_maggiorenne(x_tg_init_data: str = Header(""),
+                               barattolo_sessione: str = Cookie("")):
+    """«Dichiaro di avere 18 anni» (7 dic 2026): il timbro sull'ACCOUNT,
+    non sul dispositivo — una volta per account, poi gli annunci da
+    maggiorenni (`vietato_ai_minori`) si aprono ovunque senza sfocatura.
+
+    Niente body: l'unico valore possibile e' «si'», e non esiste il
+    verso opposto. La data resta quella della PRIMA dichiarazione (il
+    `maggiorenne_il=0` nel WHERE): ripeterla non la sposta."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    adesso = int(time.time())
+    con = db()
+    con.execute("UPDATE utenti SET maggiorenne_il=? WHERE tg_id=? "
+                "AND COALESCE(maggiorenne_il,0)=0", (adesso, user["id"]))
+    con.commit()
+    r = con.execute("SELECT maggiorenne_il FROM utenti WHERE tg_id=?",
+                    (user["id"],)).fetchone()
+    con.close()
+    return {"ok": True, "maggiorenne_il": (r["maggiorenne_il"] if r else adesso)}
 
 
 @app.post("/api/me/avviso-trasporto")

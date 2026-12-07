@@ -1480,3 +1480,9 @@ frase: Negli scambi P2P on-chain in USDe o in USDT puoi spuntare più reti nello
 dove: il foglio «Pubblica» del P2P on-chain (valuta USDe o USDT, voce delle reti) e la conferma della presa.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-07 · vietati-minori
+frase: Gli annunci vietati ai minori di 18 anni (alcolici, tabacco e svapo, CBD, softair, articoli per adulti) ora si vedono sfocati, con il bollo «🔞 Solo maggiorenni». Per aprirli basta dichiarare una volta di avere 18 anni: la risposta resta sul tuo account e non te la chiediamo più, su nessun dispositivo.
+dove: la vetrina, le ricerche, i negozi e la scheda dell'annuncio.
+leva: nessuna
+pubblico: sì

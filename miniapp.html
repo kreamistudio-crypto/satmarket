@@ -1107,6 +1107,16 @@
   /* La foto vive in un wrapper relativo: l'etichetta del prezzo le
      sta a cavallo del bordo inferiore, storta come al mercatino */
   .ph-wrap{position:relative}
+  /* VIETATO AI MINORI (7 dic 2026): foto e titolo sfocati finche'
+     l'account non dichiara i 18 anni (vm18Velato); il bollo al centro
+     dice perche'. Il prezzo resta leggibile. */
+  .card.vm18-velo .ph-wrap,.card.vm18-velo .mc-ph{overflow:hidden}
+  .card.vm18-velo .ph,.card.vm18-velo .mc-ph>*{filter:blur(16px)}
+  .card.vm18-velo .title,.card.vm18-velo .mc-fr{filter:blur(5px)}
+  .vm18-bollo{position:absolute;left:50%;top:50%;z-index:3;
+    transform:translate(-50%,-50%);white-space:nowrap;
+    background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:800;
+    padding:5px 10px;border-radius:999px;pointer-events:none}
   .card .ph{
     aspect-ratio:1/1;display:flex;align-items:center;justify-content:center;
     font-size:44px;background:repeating-linear-gradient(45deg,var(--ph-a) 0 10px,var(--ph-b) 10px 20px);
@@ -16846,7 +16856,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '936e8033bf';
+const LINGUA_VER = '1bee4f5196';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -20979,6 +20989,22 @@ document.getElementById('cartello')?.remove();</script>
        consuma appena parte: chiuderlo senza leggere e' una scelta,
        riproporlo a ogni spedizione sarebbe rumore — e col rumore si
        smette di leggere anche il resto. -->
+  <!-- ============ SHEET: HAI 18 ANNI? (7 dic 2026) ============ -->
+  <!-- Si apre toccando un annuncio da maggiorenni sfocato (vm18Velato).
+       La risposta vale una volta per account (POST /api/me/maggiorenne). -->
+  <div class="sheet" id="vm18Sheet" role="dialog" aria-modal="true"
+       aria-labelledby="vm18Tit">
+    <div class="grab"></div>
+    <h3 id="vm18Tit">🔞 Solo per maggiorenni</h3>
+    <div style="font-size:13.5px;color:var(--desc);font-weight:600;
+      line-height:1.55;margin-bottom:14px">
+      Questo annuncio è vietato ai minori di 18 anni. Per vederlo devi
+      dichiarare di essere maggiorenne: lo chiediamo una volta sola.
+    </div>
+    <button class="btn orange" onclick="confermaMaggiorenne()">Ho 18 anni o più</button>
+    <button class="btn ghost" onclick="navIndietro()">No, torna indietro</button>
+  </div>
+
   <div class="sheet" id="trasportoSheet" role="dialog" aria-modal="true"
        aria-labelledby="trasportoTit">
     <div class="grab"></div>
@@ -23072,6 +23098,7 @@ if (diagnosiApertura) mostraDiagnosiApertura();
 let collaudo = false;
 let collaudoId = 111, collaudoName = 'Compratore';
 let myTgId = null, isAdmin = false;
+let myMaggiorenne = false, vm18Dopo = null;   /* vietato ai minori, 7 dic 2026 */
 /* Chi passa dal cancello dell'on-chain (16 ott 2026): lo dice il
    SERVER in /api/me, e non si deduce da `isAdmin` — a leva spenta e'
    falso anche per i moderatori. */
@@ -23868,6 +23895,10 @@ function mapListing(a){
        rifà il giudizio — e un server di ieri non manda il campo, che
        vuol dire nessuna riga: un'assenza, non una bugia */
     avvisoWallet:!!a.avviso_wallet,
+    /* VIETATO AI MINORI (7 dic 2026): il verdetto lo da' il server
+       (vietato_ai_minori), qui non si rifa'; la sfocatura la decide
+       vm18Velato */
+    vm18:!!a.vm18,
     /* le date della riga «pubblicato/aggiornato N giorni fa» del
        dettaglio: modificato = 0 se mai toccato (per gli importati
        porta la data dell'EVENTO Nostr, che e' la pubblicazione vera) */
@@ -30689,9 +30720,9 @@ function cardMensolaHTML(l){
        /* «Trieste», non «Trieste (TS)»: la sigla non ci sta, e la dice la scheda */
        ? ' · ' + esc(l.comune.replace(/\s*\([^)]*\)\s*$/, '')) : '');
   return `
-    <div class="card mensola-card" data-vid="${l.id}">
+    <div class="card mensola-card${vm18Velato(l)?' vm18-velo':''}" data-vid="${l.id}">
       <a class="card-link"${linkAnnuncio(l)} onclick="apriCard(event,${l.id})">
-      <div class="mc-ph">${l.photos && l.photos[0]
+      <div class="mc-ph" style="position:relative">${vm18Velato(l) ? '<div class="vm18-bollo">🔞 18+</div>' : ''}${l.photos && l.photos[0]
         ? `<img src="${esc((l.thumbs&&l.thumbs[0])||l.photos[0])}" data-full="${esc(l.photos[0])}" loading="lazy" decoding="async" onerror="this.onerror=null;if(this.dataset.full)this.src=this.dataset.full" alt="">`
         : l.emoji}</div>
       <div class="mc-tx">
@@ -32377,9 +32408,9 @@ const cardHTML = l => {
      apra una scheda nuova; il tocco normale lo spegne e apre in pagina
      come sempre, senza toccare l'URL (il patto del motore). */
   return `
-    <div class="card${esa?' esaurito':ferie?' in-ferie':asta?' in-asta':lampo?' in-lampo':sconto?' in-sconto':''}${sponsor?' sponsor':''}" data-vid="${l.id}">
+    <div class="card${esa?' esaurito':ferie?' in-ferie':asta?' in-asta':lampo?' in-lampo':sconto?' in-sconto':''}${sponsor?' sponsor':''}${vm18Velato(l)?' vm18-velo':''}" data-vid="${l.id}">
       <a class="card-link"${linkAnnuncio(l)} onclick="apriCard(event,${l.id})">
-      <div class="ph-wrap">
+      <div class="ph-wrap">${vm18Velato(l) ? '<div class="vm18-bollo">🔞 Solo maggiorenni</div>' : ''}
         <div class="ph">${l.photos && l.photos[0]
           ? `<img src="${esc((l.thumbs&&l.thumbs[0])||l.photos[0])}" data-full="${esc(l.photos[0])}" loading="lazy" decoding="async" onerror="this.onerror=null;if(this.dataset.full)this.src=this.dataset.full" alt="">`
           : l.emoji}</div>
@@ -39117,6 +39148,8 @@ function sbirciaFoto(mini, x, y, tocco, bersaglio){
   const l = listings.find(t=>t.id===id) || myListings.find(t=>t.id===id);
   const piccola = l && ((l.thumbs && l.thumbs[0]) || (l.photos && l.photos[0]));
   if (!piccola) return false;
+  /* vietato ai minori (7 dic 2026): niente sbirciata della foto sfocata */
+  if (vm18Velato(l)) return false;
   const grande = (l.photos && l.photos[0]) || piccola;
   const pre = new Image();
   pre.src = grande;
@@ -42278,6 +42311,9 @@ function openDetail(id){
   currentListing = myListings.find(l=>l.id===id) || listings.find(l=>l.id===id);
   if (!currentListing) { toast('Annuncio non trovato'); return; }
   const l = currentListing;
+  /* VIETATO AI MINORI (7 dic 2026): la scheda si apre solo dopo la
+     dichiarazione dei 18 anni — una volta per account, poi mai piu' */
+  if (vm18Velato(l)) { chiediMaggiorenne(() => openDetail(id)); return; }
   const mio = !DEMO && myTgId && l.sellerId===myTgId;
   /* Il conteggio delle visualizzazioni (set 2026): aprire la scheda è
      la vista più forte che c'è. Sul proprio annuncio non si manda
@@ -51663,6 +51699,47 @@ let myClassificaNascosta = false; // «Non mostrarmi in classifica», dal server
    da /api/me. Un server di ieri non manda niente: niente interruttori */
 let recensioniNascondibili = false;
 let myRecMercNascoste = false, myRecP2pNascoste = false;
+/* ---- VIETATO AI MINORI (7 dic 2026, Andrea: «si mostra sfocato e si
+   apre solo dichiarando di avere 18 anni; la dichiarazione e' una volta
+   per account») ----
+   Il verdetto per annuncio arriva dal server (`vm18`); qui si decide
+   solo SE sfocare: no dopo la dichiarazione dell'account
+   (`maggiorenne_il` da /api/me), no sui propri annunci. Chi guarda la
+   vetrina senza account dichiara per la sola visita (sessionStorage):
+   un account a cui legarla non c'e'. */
+/* (myMaggiorenne e vm18Dopo stanno accanto a myTgId: le card si
+   disegnano anche prima di arrivare qui) */
+function vm18Velato(l){
+  if (!l || !l.vm18 || myMaggiorenne) return false;
+  if (myTgId && l.sellerId === myTgId) return false;
+  try { if (sessionStorage.getItem('bar_vm18') === '1') return false; } catch(e){}
+  return true;
+}
+/* apre il foglio della dichiarazione; `poi` e' il gesto che aspettava
+   (di solito aprire la scheda) */
+function chiediMaggiorenne(poi){
+  vm18Dopo = poi || null;
+  el('sheetBg').classList.add('open');
+  el('vm18Sheet').classList.add('open');
+}
+function confermaMaggiorenne(){
+  if (typeof haptic === 'function') haptic();
+  myMaggiorenne = true;
+  try { sessionStorage.setItem('bar_vm18', '1'); } catch(e){}
+  document.querySelectorAll('.vm18-velo').forEach(c => {
+    c.classList.remove('vm18-velo');
+    c.querySelectorAll('.vm18-bollo').forEach(b => b.remove());
+  });
+  /* il timbro sull'ACCOUNT: e' lui che vale su ogni dispositivo.
+     Fail-open: se la POST non arriva, in questa sessione resta aperto
+     e al prossimo avvio si richiede — mai un annuncio aperto per errore
+     a chi non ha dichiarato. */
+  if (myTgId && !DEMO) fetch(`${API_BASE}/me/maggiorenne`, {method:'POST',
+    headers:{'X-Tg-Init-Data':authHdr()}}).catch(()=>{});
+  const poi = vm18Dopo; vm18Dopo = null;
+  navIndietro();
+  if (poi) setTimeout(poi, 350);
+}
 /* IL NOME VERIFICATO SU NOSTR (17 nov 2026, cantiere nip05-utenti): lo
    stato da /api/me (`nip05`), null a leva spenta o con un server di ieri
    = nessuna riga. I FATTI li dice il server (nome, chiave provata,
@@ -68107,7 +68184,9 @@ function renderPreferiti(){
        piu'. */
     const vivo = l.stato === 'attivo';
     const apre = vivo || esaurito(l);
-    const spento = vivo ? '' : ';filter:grayscale(1);opacity:.6';
+    const spento = (vivo ? '' : ';filter:grayscale(1);opacity:.6')
+      /* vietato ai minori (7 dic 2026): sfocata come nella vetrina */
+      + (vm18Velato(l) ? ';filter:blur(8px)' : '');
     const th = l.photos && l.photos[0]
       ? `<img src="${esc((l.thumbs&&l.thumbs[0])||l.photos[0])}" data-full="${esc(l.photos[0])}" loading="lazy" decoding="async" onerror="this.onerror=null;if(this.dataset.full)this.src=this.dataset.full" alt="" style="width:44px;height:44px;object-fit:cover;border-radius:10px;flex:none${spento}">`
       : `<span style="font-size:22px${spento}">${l.emoji}</span>`;
@@ -137197,6 +137276,7 @@ async function avvia(){
     myClassificaNascosta = !!me.classifica_nascosta;
     recensioniNascondibili = me.recensioni_nascondibili === true;
     myRecMercNascoste = !!me.recensioni_mercatino_nascoste;
+    myMaggiorenne = (+me.maggiorenne_il || 0) > 0;
     myRecP2pNascoste = !!me.recensioni_p2p_nascoste;
     myNip05 = (me.nip05 && typeof me.nip05 === 'object') ? me.nip05 : null;
     myAffari = (me.vendite_ok || 0) + (me.acquisti_ok || 0);
