@@ -243967,6 +243967,8 @@ def prove_bz_passi_garanzia():
         _fn_js(mini, "function garanziaPrimaDelRecapitoP2P(o){"),
         _fn_js(mini, "function statoTestoP2P(o){"),
         _fn_js(mini, "function passiScambioSempliciP2P(o, prog, fermo, ore, contanti, tab){"),
+        _fn_js(mini, "function metodoSceltoP2P(o){"),
+        _fn_js(mini, "function tabScambioP2P(o){"),
     ]) + r"""
 const riga = (mio, extra) => Object.assign({id: 'x', lato: 'vendo', stato: 'attesa_fattura_compratore',
   mio, euro: 195, sats: 383796, metodi: ['SEPA Instant']}, extra || {});
@@ -243994,7 +243996,27 @@ console.log(JSON.stringify({
   bzRiquadro: [statoTestoP2P(bz(false)), statoTestoP2P(bz(true)).d,
                statoTestoP2P(bz(false, {metodi: ['SEPA Instant', 'Contanti al tabacchino'], tabacchino: null})).d],
   bzLibro: (p2pControparti = {}, [tit(bz(true, {stato: 'pubblicato'})), tit(bz(true, {stato: 'pubblico'})),
-            tit(bz(true, {stato: 'attesa_mia_cauzione'}))])
+            tit(bz(true, {stato: 'attesa_mia_cauzione'}))]),
+  /* (7 dic 2026, revisione) l'ordine misto: decide il metodo scelto, poi
+     il PayCode sulla riga, poi l'elenco solo se e' tutto PayCode */
+  tabMisto: (() => {
+    const MIX = ['SEPA Instant', 'Contanti al tabacchino'];
+    const t = x => tabScambioP2P(x);
+    return [t(bz(false)), t(bz(false, {tabacchino: null})),
+            t(riga(false, {metodi: MIX})),
+            t(riga(false, {metodi: MIX, metodoScelto: 'SEPA Instant'})),
+            t(riga(false, {metodi: MIX, metodoScelto: 'SEPA Instant', tabacchino: {testo: 'PayCode 1'}})),
+            t(riga(false, {metodi: MIX, campiLoro: {metodo: {testo: 'Contanti al tabacchino'}}})),
+            t(riga(false, {metodi: MIX, tabacchino: {testo: 'PayCode 1'}})),
+            t(riga(false, {metodi: MIX, metodoScelto: 'Bitcoin'})),
+            t(riga(false)), t(null)];
+  })(),
+  passiMisto: (p2pControparti = {}, (() => {
+    const o = riga(false, {stato: 'attivo', metodi: ['SEPA Instant', 'Contanti al tabacchino'],
+                           metodoScelto: 'SEPA Instant'});
+    return passiScambioSempliciP2P(o, P2P_PROGRESSO[o.stato], -1, ['', '', '', ''], false,
+                                   tabScambioP2P(o)).steps.map(x => x.t);
+  })())
 }));
 """
     r = _node_banco(banco)
@@ -244039,6 +244061,15 @@ console.log(JSON.stringify({
            "Appena lo fa ti chiederemo di bloccare i sats.",
            # (revisione) ordine misto senza PayCode sulla riga: niente «parte da solo»
            "I tuoi sats sono in garanzia ✓: non devi fare niente."], r.get("bzRiquadro"))
+    prova("L'ORDINE MISTO (revisione): il PayCode lo dice il metodo scelto, poi il "
+          "PayCode sulla riga, poi l'elenco solo se e' tutto PayCode",
+          [True, True, False, False, False, True, True, False, False, False],
+          r.get("tabMisto"))
+    prova("...e chi vende col SEPA su un misto legge i passi del bonifico, mai del PayCode",
+          False, any("PayCode" in t for t in (r.get("passiMisto") or ["PayCode"])))
+    prova("...la pagina dello scambio chiede a `tabScambioP2P`, non all'elenco", True,
+          "const tabOrd = tabScambioP2P(o);" in mini
+          and "const tabOrd = tabacchinoP2P(o.metodi);" not in mini)
     LIBRO = [[P1, "Aspetti chi ti compra i sats / Il tuo ordine è nel libro",
               PAGA + " / Gli arriva appena dice dove ricevere i sats", P4], 1]
     prova("...e col MIO ordine di vendita ancora nel libro (il PayCode e' sulla riga gia' "

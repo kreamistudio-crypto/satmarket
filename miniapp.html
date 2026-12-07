@@ -109713,7 +109713,9 @@ function renderOrdineP2P(){
      scadenza vicina o passata il riquadro dice quello, e la tabella
      degli stati resta per tutto il resto */
   const st = statoTabacchinoP2P(o) || statoPayCodeP2P(o) || statoTestoP2P(o);
-  const tabOrd = tabacchinoP2P(o.metodi);
+  /* le parole del PayCode: dal metodo scelto e dal PayCode sulla riga,
+     non dall'elenco dei metodi (7 dic 2026, `tabScambioP2P`) */
+  const tabOrd = tabScambioP2P(o);
   /* ⚠️ I QUATTRO PASSI PARLANO A CHI L'ORDINE CE L'HA (set 2026,
      richiesta di Andrea), e prima parlavano di lui in terza persona:
      «Al recapito indicato da chi vende» lo leggeva anche IL
@@ -114189,6 +114191,22 @@ function metodoTabacchinoP2P(importo){
 }
 function tabacchinoP2P(metodi){
   return (metodi || []).some(m => metodoBaseP2P(m) === P2P_TABACCHINO);
+}
+/* PURA: QUESTO SCAMBIO SI PAGA COL PAYCODE? (7 dic 2026, revisione
+   della promozione) Su un ordine misto «SEPA, Contanti al tabacchino»
+   l'elenco dei metodi dice si' anche quando si paga con SEPA, e la
+   pagina dello scambio parlava di PayCode a chi non ne aveva uno.
+   Decide, in quest'ordine: il metodo scelto (`metodoSceltoP2P`, gia'
+   ristretto all'elenco), il PayCode scritto sulla riga (lo stesso dato
+   di `recapitoDaAutoInvio` e del riquadro «Sats in garanzia ✓»), e
+   solo senza nessuno dei due un elenco fatto SOLO di PayCode. Su un
+   ordine di solo PayCode non cambia niente. */
+function tabScambioP2P(o){
+  if (!o || !tabacchinoP2P(o.metodi)) return false;
+  const scelto = typeof metodoSceltoP2P === 'function' ? metodoSceltoP2P(o) : '';
+  if (scelto) return tabacchinoP2P([scelto]);
+  if (o.tabacchino && o.tabacchino.testo) return true;
+  return (o.metodi || []).every(m => tabacchinoP2P([m]));
 }
 /* ---- IL CONTANTI DI PERSONA (30 set 2026, decisione di Andrea: tutti
    i punti dello studio attivi dal 10 ottobre) ----
