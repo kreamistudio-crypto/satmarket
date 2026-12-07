@@ -6231,6 +6231,14 @@
   .p2p-pausa-riga .btn{margin:0}
   .p2p-sez-riga > .p2p-pausa-riga{flex:1 1 auto;min-width:0;margin:0}
   #p2pMieiCorpo > .p2p-pausa-riga{margin:0 0 14px}
+  /* la riga che e' anche il tasto (7 dic 2026): la stessa pillola, col ›
+     a destra, e tutta toccabile */
+  .p2p-pausa-tasto{display:flex;align-items:center;gap:10px;width:100%;margin:0;border:0;
+    font-family:inherit;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .p2p-pausa-tasto > span:first-child{flex:1 1 auto;min-width:0}
+  .p2p-pausa-fr{flex:none;font-size:22px;font-weight:400;line-height:1;color:var(--muted)}
+  #p2pMieiCorpo > .p2p-pausa-riga:first-child{margin-top:12px}
+  .p2p-pausa-tasto:focus-visible{outline:2px solid var(--sats);outline-offset:2px}
   .p2p-veloce{color:var(--trust-text);font-weight:800;white-space:nowrap}
   .p2p-veloce-segno{color:var(--trust-text);font-weight:800;font-size:11.5px;padding:5px 8px}
   .p2p-pausa-fascia{border:1.5px solid var(--line);border-radius:14px;padding:10px;margin-bottom:10px}
@@ -99740,7 +99748,12 @@ function renderP2P(){
      decide `rigaPausaVistaP2P`, che a pagina vuota e senza una pausa
      impostata non scrive niente — lo stato vuoto resta la frase e il
      bottone del 30 set. Vive col tempo di chi pubblica, da qui il typeof. */
-  if (mieiBox && typeof rigaPausaVistaP2P === 'function')
+  /* ...e dal 7 dic 2026 SOLO in «Le tue offerte» (la pausa e' delle
+     offerte, non degli scambi presi), o dove le schede non ci sono */
+  const tuttiMiei = mieiRigheP2P().filter(o => !nascostoViaEuroP2P(o));
+  const pausaQui = !tuttiMiei.length || typeof schedaMieiOraP2P !== 'function'
+    || schedaMieiOraP2P(tuttiMiei) === 'offerte';
+  if (mieiBox && pausaQui && typeof rigaPausaVistaP2P === 'function')
     mieiBox.insertAdjacentHTML('afterbegin',
       rigaPausaVistaP2P('miei', !mieiBox.querySelector('.scambi-vuoto')));
   /* l'intestazione DOPO il corpo, e non con la riga di strumenti: il
@@ -117514,13 +117527,27 @@ function rigaPausaVistaP2P(dove, piena, conBarattozon){
   if (typeof rinfrescaMiaPausaP2P === 'function') rinfrescaMiaPausaP2P();
   const s = statoPausaP2P(p2pMiaPausa);
   if (dove === 'miei' && !piena && s.stato === 'nessuna') return '';
+  /* IN «I MIEI SCAMBI» LA RIGA E' IL TASTO (7 dic 2026, Andrea dal
+     telefono: «è troppo invasivo […] fai il tasto cliccabile, già quello
+     lì pausa notti 21-8»). Prima erano tre pezzi uno sotto l'altro —
+     lo stato, la frase di Barattozon, il bottone grande «⏸ Pausa degli
+     ordini» —; adesso e' la sola riga dello stato, col › che dice che si
+     tocca, e apre lo stesso foglio. La frase di Barattozon qui non c'e'
+     piu': la legge chi pubblica un ordine Barattozon, nel foglio. */
+  if (dove === 'miei')
+    return '<div class="p2p-pausa-riga" data-dove="miei"' + (piena ? ' data-piena="1"' : '') + '>'
+      + '<button type="button" class="p2p-box p2p-pausa p2p-pausa-tasto' + (s.stato === 'nessuna' ? ' libera' : '')
+      /* senza pausa la riga corta, sorella di «⏸ Pausa: notti 21-8» */
+      + '" onclick="apriPausaP2P()"><span>' + esc(s.stato === 'nessuna' ? '⏸ Pausa: nessuna' : s.frase) + '</span>'
+      + '<span class="p2p-pausa-fr" aria-hidden="true">›</span></button></div>';
   return '<div class="p2p-pausa-riga" data-dove="' + (dove === 'miei' ? 'miei' : 'nuovo') + '"'
     + (piena ? ' data-piena="1"' : '') + (conBarattozon ? ' data-bz="1"' : '') + '>'
     + '<div class="p2p-box p2p-pausa' + (s.stato === 'nessuna' ? ' libera' : '') + '">' + esc(s.frase) + '</div>'
-    + ((s.stato !== 'nessuna' || conBarattozon)
-       ? '<div class="hint">' + esc(P2P_PAUSA_BARATTOZON) + '</div>' : '')
-    + '<button type="button" class="btn ghost" onclick="apriPausaP2P()">'
-    + (dove === 'miei' ? '⏸ Pausa degli ordini' : '⏸ Imposta la pausa') + '</button></div>';
+    /* la frase di Barattozon SOLO a chi ne sta pubblicando uno (7 dic
+       2026, Andrea: «per gli ordini Barattozon informa la gente quando uno
+       lo pubblica»): prima usciva anche con una pausa impostata qualsiasi */
+    + (conBarattozon ? '<div class="hint">' + esc(P2P_PAUSA_BARATTOZON) + '</div>' : '')
+    + '<button type="button" class="btn ghost" onclick="apriPausaP2P()">⏸ Imposta la pausa</button></div>';
 }
 /* la sezione del foglio che pubblica: stesso vestito delle sorelle */
 function sezionePausaNuovoP2P(tab){

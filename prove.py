@@ -168936,6 +168936,12 @@ def prove_scambi_schede():
     prova("renderP2P scrive le schede dopo il corpo", True,
           "schedeMieiHtmlP2P(tutte, schedaMieiOraP2P(tutte))" in rp
           and rp.find("mieiBox.innerHTML = scambiP2P()") < rp.find("schedeMieiHtmlP2P("))
+    # (7 dic 2026 sera, cantiere pausa-ordinata) la riga della pausa e' delle
+    # offerte: sta in «Le tue offerte», o dove le schede non ci sono
+    prova("la riga della pausa solo in «Le tue offerte» (o senza schede)", True,
+          "schedaMieiOraP2P(tuttiMiei) === 'offerte';" in rp
+          and "const pausaQui = !tuttiMiei.length" in rp
+          and "if (mieiBox && pausaQui && typeof rigaPausaVistaP2P === 'function')" in rp)
     prova("la pillola dice «offerte» nella seconda scheda", True,
           "' offert' + (mieiVisti === 1 ? 'a' : 'e')" in rp)
     sp = pezzo_js(mini, "function scambiP2P(){", "\n}\n")
@@ -193208,16 +193214,29 @@ console.log(JSON.stringify(c));
     prova("...pubblicando un ordine BARATTOZON la frase c'e' anche senza pausa, e la riga "
           "se lo ricorda (per rivestirsi)",
           [True, True], [FRASE_BZ in c["nuovoBarattozon"], ' data-bz="1"' in c["nuovoBarattozon"]])
-    prova("...con una pausa impostata la frase c'e' sempre, e lo stato non e' piu' grigio",
-          [True, True, False],
+    # (7 dic 2026, cantiere pausa-ordinata, Andrea: «per gli ordini Barattozon
+    # informa la gente quando uno lo pubblica») la frase esce SOLO pubblicando
+    # un ordine Barattozon, non per ogni pausa impostata
+    prova("...con una pausa impostata la frase NON c'e' (e' di chi pubblica Barattozon), "
+          "e lo stato non e' piu' grigio",
+          [False, True, False],
           [FRASE_BZ in c["nuovoImpostata"],
            '<div class="p2p-box p2p-pausa">⏸ Pausa: notti 22-6, lun-ven 8-20</div>'
            in c["nuovoImpostata"], "libera" in c["nuovoImpostata"]])
-    prova("in «I miei scambi»: il bottone «⏸ Pausa degli ordini»; a pagina VUOTA e senza "
+    # (7 dic 2026, cantiere pausa-ordinata, Andrea: «fai il tasto cliccabile,
+    # già quello lì pausa notti 21-8») in «I miei scambi» la riga E' il tasto:
+    # niente bottone grande, niente frase di Barattozon, «⏸ Pausa: nessuna»
+    prova("in «I miei scambi»: la riga dello stato e' il tasto che apre il foglio, "
+          "col ›, senza bottone grande ne' frase di Barattozon; a pagina VUOTA e senza "
           "pausa non scrive niente, ma con una pausa impostata si' (va potuta togliere)",
-          [True, "", True, True],
-          ['onclick="apriPausaP2P()">⏸ Pausa degli ordini</button>' in c["mieiPiena"],
+          [True, False, False, "", True, True, True],
+          ['<button type="button" class="p2p-box p2p-pausa p2p-pausa-tasto libera" '
+           'onclick="apriPausaP2P()"><span>⏸ Pausa: nessuna</span>'
+           '<span class="p2p-pausa-fr" aria-hidden="true">›</span></button>' in c["mieiPiena"],
+           "Pausa degli ordini" in c["mieiPiena"], FRASE_BZ in c["mieiPiena"],
            c["mieiVuota"], 'data-dove="miei"' in c["mieiVuotaImpostata"],
+           'p2p-pausa-tasto" onclick="apriPausaP2P()"><span>⏸ Pausa: notti 22-6, lun-ven 8-20</span>'
+           in c["mieiVuotaImpostata"],
            "⏸ In pausa fino a domani alle 06:00" in c["mieiInPausa"]])
     prova("...la sezione del foglio ha il vestito delle sorelle, e la mia pausa si chiede "
           "a OGNI riga (anche a quella che poi non scrive niente): il freno sta in chi chiede",
