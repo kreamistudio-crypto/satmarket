@@ -1841,6 +1841,21 @@ try:
     from config import FERIE_PREAVVISO_ORE
 except ImportError:
     FERIE_PREAVVISO_ORE = 24       # «domani riapri» (0 = nessun promemoria)
+# LE FERIE PROGRAMMATE (7 dic 2026, richiesta di Andrea): oltre al
+# rientro, il giorno in cui si chiude — facoltativo. Fino ad allora si
+# compra come sempre, e chi passa vede l'avviso «ordina entro il...».
+# Accesa di serie (la regola delle leve nuove): spenta, il cassetto
+# torna quello di prima e nessuno puo' PROGRAMMARE — le ferie gia'
+# programmate restano come sono, perche' spegnere una leva non deve
+# chiudere in anticipo il negozio di nessuno.
+try:
+    from config import FERIE_PROGRAMMATE
+except ImportError:
+    FERIE_PROGRAMMATE = True       # spenta = si chiude solo da subito
+try:
+    from config import FERIE_AVVISO_GIORNI
+except ImportError:
+    FERIE_AVVISO_GIORNI = 14       # da quanti giorni prima si vede l'avviso
 
 # IL BANNER DEL NEGOZIO (ago 2026): il venditore mette la sua insegna
 # sulla pagina del suo negozio — una foto e un link al suo sito. Vive
@@ -12297,6 +12312,17 @@ def init_db():
                     # avviso di cortesia, mai raddoppiarlo — e lo
                     # rimette a zero la scopa, per le ferie successive
                     "ferie_avvisato INTEGER DEFAULT 0",
+                    # LE FERIE PROGRAMMATE (7 dic 2026): il giorno in cui
+                    # il negozio si chiude, 0 = da subito (le ferie di
+                    # prima, tutte con lo zero: il DEFAULT e' anche la
+                    # migrazione). Il gate resta in LETTURA, come il
+                    # rientro: il negozio si chiude DA SOLO all'istante
+                    # giusto, senza che nessun orologio passi a girare
+                    # un interruttore (in_ferie).
+                    "ferie_dal INTEGER DEFAULT 0",
+                    # il timbro del promemoria «domani chiudi»
+                    # (avvisa_partenza_ferie), stesso patto del rientro
+                    "ferie_partenza_avvisata INTEGER DEFAULT 0",
                     # LO SCONTO CARRELLO (ago 2026): la regola del
                     # negozio — «da N articoli, −X%» — che vale su
                     # tutti i suoi annunci. 0/0 = spento, e non serve
@@ -20929,13 +20955,13 @@ def _where_sbaratto(adesso: int, escludi: int = 0):
     chiave = _SBARATTO_CHIAVE_SQL
     sql = (" AND a.asta_base_sats=0"
            " AND NOT EXISTS (SELECT 1 FROM utenti uf WHERE "
-           "uf.tg_id=a.venditore_id AND uf.ferie_fino>?)"
+           "uf.tg_id=a.venditore_id AND uf.ferie_fino>? AND uf.ferie_dal<=?)"
            " AND COALESCE((SELECT sa.percento FROM sbaratto_annunci sa WHERE "
            "sa.chiave=" + chiave + " AND sa.venditore_id=a.venditore_id),"
            " (SELECT ss.percento FROM sbaratto_sconti ss WHERE "
            "ss.tg_id=a.venditore_id), 0) IN ("
            + ",".join(str(p) for p in tetti) + ")")
-    par = [adesso]
+    par = [adesso, adesso]
     if escludi:
         sql += " AND a.venditore_id!=?"
         par.append(int(escludi))
@@ -27224,9 +27250,10 @@ def guardia_ferie(con, venditore_id: int):
     come fanno le guardie sorelle prima del loro raise: la richiesta
     finisce li' e nessun chiamante lo tocca piu' (e un close doppio,
     se un domani qualcuno ne aggiungesse uno dopo, e' innocuo)."""
-    r = con.execute("SELECT ferie_fino FROM utenti WHERE tg_id=?",
+    r = con.execute("SELECT ferie_fino, ferie_dal FROM utenti WHERE tg_id=?",
                     (venditore_id,)).fetchone()
-    if not r or not in_ferie(r["ferie_fino"], int(time.time())):
+    if not r or not in_ferie(r["ferie_fino"], int(time.time()),
+                             r["ferie_dal"]):
         return
     con.close()
     raise HTTPException(400,
@@ -27241,15 +27268,61 @@ def guardia_ferie_venditore(con, tg_id: int, cosa: str):
     perche' e' un'altra persona a leggerlo — li' si dice a un
     compratore di aspettare, qui si ricorda a un venditore che la
     bottega e' sua e la riapre quando vuole, dal Profilo."""
-    r = con.execute("SELECT ferie_fino FROM utenti WHERE tg_id=?",
+    r = con.execute("SELECT ferie_fino, ferie_dal FROM utenti WHERE tg_id=?",
                     (tg_id,)).fetchone()
-    if not r or not in_ferie(r["ferie_fino"], int(time.time())):
+    if not r or not in_ferie(r["ferie_fino"], int(time.time()),
+                             r["ferie_dal"]):
         return
     con.close()
     raise HTTPException(400,
         f"Il tuo negozio è in ferie fino al {data_ferie(r['ferie_fino'])}: "
         f"{cosa} quando riapri. Puoi rientrare quando vuoi dal Profilo, "
         f"in «🌴 Negozio in ferie».")
+
+
+def con_articolo(prep: str, giorno: str) -> str:
+    """L'ARTICOLO DAVANTI AL GIORNO (7 dic 2026): «entro l'11
+    dicembre», «fino all'8», mai «il 11». I giorni che vogliono
+    l'apostrofo sono due, 8 e 11. Gemello di conArticolo nel telefono;
+    vale per le frasi nuove delle ferie programmate."""
+    if not re.match(r"(8|11)\b", giorno):
+        return f"{prep} {giorno}"
+    elisa = {"il": "l'", "Il": "L'", "al": "all'", "dal": "dall'"}
+    return elisa.get(prep, prep + " ") + giorno
+
+
+# Il giorno della partenza arriva dal telefono come la MEZZANOTTE del
+# giorno scelto, nel fuso di chi vende: letta col fuso del server (UTC)
+# cadrebbe sul giorno PRIMA. Mezza giornata in avanti sta dentro il
+# giorno giusto per ogni fuso d'Europa — il rientro lo evita nascendo
+# gia' a mezzogiorno (setFerie), la partenza no perche' deve chiudere
+# a inizio giornata.
+PARTENZA_A_MEZZOGIORNO = 12 * 3600
+
+
+def guardia_partenza_ferie(con, tg_id: int, fine: int, cosa: str):
+    """LE FERIE PROGRAMMATE (7 dic 2026): a negozio ancora aperto ma
+    con la chiusura in calendario, un'asta o una lampo che finirebbero
+    DOPO la partenza non si aprono — sono le due cose che alla
+    programmazione trattengono (_impegni_prima_della_partenza), e
+    senza questa guardia si rientrerebbe dalla porta di servizio:
+    programmi, poi lanci l'asta che scavalca il giorno. Finire PRIMA
+    va benissimo, ed e' il senso delle ferie programmate: si vende
+    fino all'ultimo giorno.
+    Stesso patto delle sorelle: chiude il `con` prestato sulla via del
+    rifiuto. `cosa` e' «l'asta» o «l'offerta lampo»."""
+    r = con.execute("SELECT ferie_fino, ferie_dal FROM utenti "
+                    "WHERE tg_id=?", (tg_id,)).fetchone()
+    if not r or not ferie_programmate(r["ferie_fino"], r["ferie_dal"],
+                                      int(time.time())):
+        return
+    if fine <= r["ferie_dal"]:
+        return
+    con.close()
+    raise HTTPException(400,
+        f"Il tuo negozio chiude per ferie "
+        f"{con_articolo('il', data_ferie(r['ferie_dal'] + PARTENZA_A_MEZZOGIORNO))}: "
+        f"{cosa} deve finire prima.")
 
 
 def testo_prezzo(valuta: str, prezzo_sats: int, prezzo_eur: float) -> str:
@@ -31154,7 +31227,8 @@ async def mostra_categoria(chat: int, indice: int, pagina: int,
     con.close()
     righe = arricchisci_righe_vetrina(righe)
     adesso = int(time.time())
-    righe = [r for r in righe if not in_ferie(r.get("venditore_ferie"), adesso)]
+    righe = [r for r in righe if not in_ferie(r.get("venditore_ferie"), adesso,
+                                              r.get("venditore_ferie_dal"))]
     ancora = len(righe) > SFOGLIA_PER_PAGINA
     righe = righe[:SFOGLIA_PER_PAGINA]
     icona = EMOJI_CATEGORIA.get(cat, "📦")
@@ -38594,6 +38668,21 @@ def categoria_tollerante(c: str) -> str:
         SINONIMI_CATEGORIA.get(prima, "Altro")
 
 
+# L'AVVISO DELLE FERIE PROGRAMMATE (7 dic 2026): il giorno in cui il
+# negozio chiude, ma SOLO negli ultimi FERIE_AVVISO_GIORNI — prima di
+# allora 0, e la scheda tace. La finestra la decide il server, cosi' il
+# client non ricopia un numero che la leva potrebbe cambiare (il patto
+# di max_barattolo), e vale identica per l'anonimo della vetrina, che
+# /api/me non ce l'ha. L'orologio e' quello di SQLite, in secondi UTC
+# come time.time(). Il GATE no: quello legge `venditore_ferie_dal`.
+_SQL_FERIE_AVVISO = (
+    "(CASE WHEN u.ferie_dal > CAST(strftime('%s','now') AS INTEGER) "
+    "AND u.ferie_fino > u.ferie_dal "
+    "AND u.ferie_dal <= CAST(strftime('%s','now') AS INTEGER) + "
+    f"{int(FERIE_AVVISO_GIORNI) * 86400} "
+    "THEN u.ferie_dal ELSE 0 END) AS venditore_ferie_avviso, ")
+
+
 # La vetrina e' PUBBLICA (si guarda anche dal browser, senza Telegram):
 # questi sono gli UNICI campi che escono verso gli anonimi. Niente
 # venditore_id: l'ID Telegram del venditore non appare mai in vetrina.
@@ -38689,6 +38778,10 @@ CAMPI_VETRINA = (
     # arriva in un colpo solo a vetrina, negozio, singolo, miei,
     # ricerca AI e preferiti: il prezzo grigio si disegna ovunque
     "u.ferie_fino AS venditore_ferie, "
+    # le ferie programmate (7 dic 2026): il giorno in cui si chiude,
+    # per il gate (in_ferie) e per l'avviso «ordina entro il...»
+    "u.ferie_dal AS venditore_ferie_dal, "
+    + _SQL_FERIE_AVVISO +
     # lo sconto sul carrello (ago 2026): la promessa di negozio e'
     # pubblica per natura, come il percento della lampo — e' scritta in
     # vetrina. Costo ZERO, il JOIN su `u` c'era gia', e da qui arriva
@@ -39513,9 +39606,9 @@ def _sql_soglia_negozio(col_sats: str, col_eur: str, col_val: str,
                     f" >= us.{col_eur})")
         p += par + [cambio]
     return (" EXISTS (SELECT 1 FROM utenti us WHERE us.tg_id=a.venditore_id"
-            " AND us.ferie_fino<=?"
+            " AND (us.ferie_fino<=? OR us.ferie_dal>?)"
             + (f" AND {extra}" if extra else "")
-            + f" AND ({' OR '.join(rami)}))"), [adesso] + p
+            + f" AND ({' OR '.join(rami)}))"), [adesso, adesso] + p
 
 
 def _where_occasioni(solo_lampo: int, solo_asta: int, solo_sconto: int,
@@ -40518,6 +40611,9 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         # gia' pagato e nessuno che spedisce. Pubblicare un annuncio
         # NORMALE resta lecito — si prepara il negozio per il rientro.
         guardia_ferie_venditore(con, user["id"], "aprirai un'asta")
+        # ...e con le ferie in calendario l'asta deve finire prima
+        guardia_partenza_ferie(con, user["id"], adesso + asta_secondi,
+                               "l'asta")
         # Il tetto prudenziale delle aste vive per venditore:
         # count-guard senza await (il patto anti-doppione). Contano
         # anche quelle in revisione: approvate, tornano in gara.
@@ -40873,6 +40969,8 @@ CAMPI_MIEI = (
     # che incrocia questo elenco con CAMPI_VETRINA: il campo che
     # qualcuno aggiungera' di la' fra sei mesi si fa sentire da qui.
     "u.ferie_fino AS venditore_ferie, "
+    "u.ferie_dal AS venditore_ferie_dal, "
+    + _SQL_FERIE_AVVISO +
     "u.sconto_pacco_criterio AS venditore_sconto_criterio, "
     "u.sconto_pacco_soglia AS venditore_sconto_soglia, "
     "u.sconto_pacco_valore AS venditore_sconto_valore, "
@@ -41197,7 +41295,8 @@ def foto_barattolo(a, adesso: int) -> dict:
             "u": bool(ultimo_pezzo(a["quantita"] or 0,
                                    a["quantita_max"] or 0)),
             "c": a["stato"] == "attivo"
-                 and not in_ferie(a["ferie_fino"] or 0, adesso)}
+                 and not in_ferie(a["ferie_fino"] or 0, adesso,
+                                  a["ferie_dal"])}
 
 
 def eventi_barattolo(vecchia: dict, nuova: dict, scelti) -> list:
@@ -41259,7 +41358,7 @@ _SQL_RIGHE_AVVISI_BARATTOLO = (
     "SELECT p.tg_id, p.annuncio_id, p.avvisi, p.avvisi_foto, p.avvisato, "
     "a.titolo, a.venditore_id, a.stato, a.valuta, a.prezzo_sats, "
     "a.prezzo_eur, a.quantita, a.quantita_max, a.asta_base_sats, "
-    "u.ferie_fino FROM preferiti p "
+    "u.ferie_fino, u.ferie_dal FROM preferiti p "
     "JOIN annunci a ON a.id = p.annuncio_id "
     "LEFT JOIN utenti u ON u.tg_id = a.venditore_id ")
 
@@ -41269,7 +41368,8 @@ def _foto_barattolo_ora(con, annuncio_id: int, adesso: int) -> str:
     che nasce e per chi accende gli avvisi su una riga di prima."""
     a = con.execute(
         "SELECT a.stato, a.valuta, a.prezzo_sats, a.prezzo_eur, a.quantita, "
-        "a.quantita_max, a.asta_base_sats, u.ferie_fino FROM annunci a "
+        "a.quantita_max, a.asta_base_sats, u.ferie_fino, u.ferie_dal "
+        "FROM annunci a "
         "LEFT JOIN utenti u ON u.tg_id = a.venditore_id WHERE a.id=?",
         (annuncio_id,)).fetchone()
     return json.dumps(foto_barattolo(a, adesso), separators=(",", ":")) \
@@ -42233,7 +42333,7 @@ def negozio(chi: str, limit: int = 0, cursore: str = "", da: str = "",
     con = db()
     campi_profilo = ("SELECT tg_id, nome, username, npub, npub_verificata, "
                      "rating, n_feedback, n_recensori, vendite_ok, negozio, "
-                     "titolo, xp, acquisti_ok, ferie_fino, "
+                     "titolo, xp, acquisti_ok, ferie_fino, ferie_dal, "
                      "sconto_pacco_criterio, sconto_pacco_soglia, "
                      "sconto_pacco_valore, sconto_pacco_valore_eur, "
                      "sconto_pacco_valore_valuta, sconto_pacco_percento, "
@@ -42474,6 +42574,14 @@ def negozio(chi: str, limit: int = 0, cursore: str = "", da: str = "",
     con.close()
     venditore = dict(v)
     venditore["seguito"] = seguito
+    # LE FERIE PROGRAMMATE (7 dic 2026): l'avviso in cima al negozio,
+    # con la STESSA finestra della scheda (_SQL_FERIE_AVVISO): il giorno
+    # della chiusura negli ultimi FERIE_AVVISO_GIORNI, altrimenti 0.
+    _ora_f = int(time.time())
+    _dal = int(venditore.get("ferie_dal") or 0)
+    venditore["ferie_avviso"] = (
+        _dal if ferie_programmate(venditore.get("ferie_fino"), _dal, _ora_f)
+        and _dal <= _ora_f + FERIE_AVVISO_GIORNI * 86400 else 0)
     venditore["non_completati"] = non_completati
     venditore["dispute_perse"] = dispute_perse
     # ...e quanti scambi P2P ha completato (10 ott 2026, feedback-p2p)
@@ -48346,6 +48454,12 @@ def _leve_stato():
             _leva("Ferie: preavviso di rientro (ore)", "FERIE_PREAVVISO_ORE",
                   FERIE_PREAVVISO_ORE,
                   spento="nessun «domani riapri» al venditore"),
+            _leva("Ferie programmate", "FERIE_PROGRAMMATE",
+                  bool(FERIE_PROGRAMMATE),
+                  spento="si chiude solo da subito (le ferie già "
+                         "programmate restano come sono)"),
+            _leva("Ferie: avviso prima della chiusura (giorni)",
+                  "FERIE_AVVISO_GIORNI", FERIE_AVVISO_GIORNI),
             _leva("Banner del negozio", "BANNER_NEGOZIO_ATTIVO",
                   bool(BANNER_NEGOZIO_ATTIVO),
                   acceso="i venditori possono appendere un'insegna con "
@@ -53938,7 +54052,7 @@ def appuntamento_ammesso(quando: int, adesso: int,
     return quando <= adesso + max_giorni * 86400
 
 
-def in_ferie(ferie_fino: int, adesso: int) -> bool:
+def in_ferie(ferie_fino: int, adesso: int, ferie_dal: int = 0) -> bool:
     """IL NEGOZIO E' CHIUSO? (ago 2026) Gate in LETTURA sulla data di
     rientro — lo stesso patto di lampo e asta: alla scadenza il
     negozio riapre DA SOLO, senza che nessun orologio debba passare a
@@ -53948,8 +54062,28 @@ def in_ferie(ferie_fino: int, adesso: int) -> bool:
     Prende un INT e non una riga, apposta: lo stesso giudice serve la
     riga utenti, l'alias venditore_ferie della vetrina e la prova in
     CI, senza assumere la forma del contenitore. Al filo esatto
-    (ferie_fino == adesso) il negozio e' APERTO, come _asta_viva."""
+    (ferie_fino == adesso) il negozio e' APERTO, come _asta_viva.
+    LE FERIE PROGRAMMATE (7 dic 2026): `ferie_dal` e' il giorno in cui
+    si chiude, 0 = da subito. Stesso patto in lettura anche per la
+    partenza: all'istante `ferie_dal` il negozio e' CHIUSO (il filo
+    esatto della partenza e' gia' ferie, quello del rientro e' gia'
+    aperto — le due porte si danno il cambio senza un secondo di
+    buco). Il terzo argomento ha il default solo per le prove di
+    ieri: in server.py OGNI chiamata lo passa, e una sentinella di
+    prove_ferie_programmate lo conta — una lettura che lo dimentica
+    chiuderebbe in anticipo il negozio di chi ha solo programmato."""
+    ferie_fino = int(ferie_fino or 0)
+    if int(ferie_dal or 0) > adesso:
+        return False
     return ferie_fino > adesso
+
+
+def ferie_programmate(ferie_fino: int, ferie_dal: int, adesso: int) -> bool:
+    """LE FERIE SONO IN ARRIVO? (7 dic 2026) Vero se il venditore ha
+    scelto un giorno di chiusura ancora futuro — il negozio e' aperto,
+    ma chi passa deve saperlo. PURA come in_ferie, e le due non sono
+    mai vere insieme: o la porta e' gia' chiusa, o sta per chiudersi."""
+    return int(ferie_dal or 0) > adesso and int(ferie_fino or 0) > int(ferie_dal or 0)
 
 
 def ultimo_pezzo(quantita: int, quantita_max: int) -> bool:
@@ -55372,6 +55506,7 @@ async def rilancia_asta_deserta(annuncio_id: int, req: Request,
                                  "offerte")
     # Rimettere in gara e' aprire un'asta nuova: stessa guardia.
     guardia_ferie_venditore(con, user["id"], "rilancerai l'asta")
+    guardia_partenza_ferie(con, user["id"], adesso + secondi, "l'asta")
     vive = con.execute(
         "SELECT COUNT(*) AS n FROM annunci WHERE venditore_id=? "
         "AND stato IN ('attivo','revisione') AND asta_base_sats>0 "
@@ -56738,6 +56873,8 @@ async def lancia_lampo(annuncio_id: int, req: Request,
                                  "offerte lampo su questo annuncio negli "
                                  "ultimi 7 giorni: riprova più avanti")
     scadenza = adesso + ore * 3600
+    # le ferie in calendario: la lampo deve finire prima della partenza
+    guardia_partenza_ferie(con, user["id"], scadenza, "l'offerta lampo")
     con.execute("UPDATE annunci SET lampo_percento=?, lampo_scadenza=?, "
                 "lampo_creato=? WHERE id=?",
                 (percento, scadenza, adesso, annuncio_id))
@@ -56966,6 +57103,35 @@ def _impegni_aperti(con, tg_id: int) -> list:
             "SELECT id, titolo FROM annunci WHERE venditore_id=? AND "
             "lampo_percento>0 AND lampo_scadenza>? ORDER BY id",
             (tg_id, adesso)):
+        voci.append(f"offerta lampo su «{a['titolo'][:40]}»: annullala "
+                    f"dal suo annuncio")
+    return voci
+
+
+def _impegni_prima_della_partenza(con, tg_id: int, dal: int) -> list:
+    """LE FERIE PROGRAMMATE (7 dic 2026): cosa trattiene chi PROGRAMMA
+    la chiusura per il giorno `dal`. Molto meno di _impegni_aperti, ed
+    e' tutto il senso: fino a quel giorno il negozio vende, quindi un
+    ordine da spedire o un accordo da pagare non sono un ostacolo — c'e'
+    il tempo per chiuderli. Trattiene solo cio' che per costruzione
+    SCAVALCA la partenza: un'asta o una lampo che finiscono dopo `dal`.
+    Stesse righe leggibili della sorella, con la loro via d'uscita.
+    Quel che resta aperto al giorno della partenza ha la sua regola
+    (decisione di Andrea, 7 dic): il negozio chiude lo stesso, gli
+    ordini pagati si spediscono come sempre, le offerte decadono
+    (parti_per_ferie)."""
+    voci = []
+    for a in con.execute(
+            "SELECT titolo, asta_scadenza FROM annunci WHERE "
+            "venditore_id=? AND stato IN ('attivo','revisione') AND "
+            "asta_base_sats>0 AND asta_scadenza>? ORDER BY asta_scadenza",
+            (tg_id, dal)):
+        voci.append(f"asta «{a['titolo'][:40]}»: si chiude il "
+                    f"{data_ferie(a['asta_scadenza'])}")
+    for a in con.execute(
+            "SELECT titolo FROM annunci WHERE venditore_id=? AND "
+            "lampo_percento>0 AND lampo_scadenza>? ORDER BY id",
+            (tg_id, dal)):
         voci.append(f"offerta lampo su «{a['titolo'][:40]}»: annullala "
                     f"dal suo annuncio")
     return voci
@@ -67891,7 +68057,10 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # tetto e l'interruttore no.
     profilo["ferie_leve"] = {
         "attive": bool(FERIE_ATTIVE),
-        "max_giorni": FERIE_MAX_GIORNI}
+        "max_giorni": FERIE_MAX_GIORNI,
+        # le ferie programmate (7 dic 2026): il campo «Chiudo il» nasce
+        # solo a leva accesa
+        "programmate": bool(FERIE_PROGRAMMATE)}
     # Il banner del negozio, per il cassetto «🖼». Le sue colonne
     # escono gia' dal SELECT * — e' il SUO profilo, quindi vede anche
     # cio' che aspetta una decisione e il motivo di un rifiuto — e qui
@@ -71720,16 +71889,32 @@ async def imposta_ferie(req: Request,
     Le offerte PENDENTI ricevute decadono nella stessa transazione
     (decisione di Andrea): lasciarle vive sarebbe la trappola «il
     venditore accetta dalle ferie e il compratore non puo' pagare».
-    Le notifiche 🕊 partono DOPO il commit, come sempre."""
+    Le notifiche 🕊 partono DOPO il commit, come sempre.
+    LE FERIE PROGRAMMATE (7 dic 2026, richiesta di Andrea): `dal`,
+    facoltativo, e' il giorno in cui si chiude. Con `dal` nel futuro il
+    negozio resta APERTO fino ad allora (in_ferie lo legge), chi passa
+    vede l'avviso «ordina entro il...», e qui trattiene solo cio' che
+    scavalca la partenza (_impegni_prima_della_partenza); le offerte
+    pendenti NON decadono adesso ma alla partenza (parti_per_ferie).
+    `dal` nel passato o a zero = da subito, il cassetto di prima."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     d = await leggi_json(req)
     if not FERIE_ATTIVE:
         raise HTTPException(400, "Le ferie del negozio non sono attive")
     try:
         fino = int(d.get("fino") or 0)
+        dal = int(d.get("dal") or 0)
     except (TypeError, ValueError):
         raise HTTPException(400, "Data di rientro non valida")
     adesso = int(time.time())
+    # una partenza gia' passata (il giorno scelto e' oggi) e' «da
+    # subito»: le ferie di sempre, con tutte le loro guardie
+    if not fino or dal <= adesso:
+        dal = 0
+    if dal and not FERIE_PROGRAMMATE:
+        raise HTTPException(400, "Le ferie programmate non sono attive: "
+                                 "lascia vuoto «Chiudo il» per chiudere "
+                                 "da subito.")
     con = db()
     if fino:
         if fino <= adesso:
@@ -71737,23 +71922,38 @@ async def imposta_ferie(req: Request,
             raise HTTPException(400, "La data di rientro deve essere nel "
                                      "futuro: scegli il giorno in cui "
                                      "riapri.")
-        if fino > adesso + FERIE_MAX_GIORNI * 86400:
+        if dal and fino <= dal:
+            con.close()
+            raise HTTPException(400, "Il giorno in cui chiudi deve venire "
+                                     "prima del rientro.")
+        if dal > adesso + FERIE_MAX_GIORNI * 86400:
+            con.close()
+            raise HTTPException(400,
+                f"Puoi programmare le ferie al massimo "
+                f"{FERIE_MAX_GIORNI} giorni prima.")
+        # il tetto della durata si conta dalla partenza: da adesso per
+        # le ferie di subito, dal giorno scelto per quelle programmate
+        if fino > max(adesso, dal) + FERIE_MAX_GIORNI * 86400:
             con.close()
             raise HTTPException(400,
                 f"Le ferie durano al massimo {FERIE_MAX_GIORNI} giorni: "
                 f"per una pausa piu' lunga conviene ritirare gli annunci.")
-        impegni = _impegni_aperti(con, user["id"])
+        impegni = (_impegni_prima_della_partenza(con, user["id"], dal)
+                   if dal else _impegni_aperti(con, user["id"]))
         if impegni:
             con.close()
             raise HTTPException(400,
                 "Prima di chiudere devi sistemare questi impegni:\n• "
                 + "\n• ".join(impegni)
-                + "\nGli affari gia' spediti seguono il loro corso: quelli "
-                  "non ti trattengono.")
+                + ("" if dal else
+                   "\nGli affari gia' spediti seguono il loro corso: quelli "
+                   "non ti trattengono."))
     # Le offerte pendenti ricevute decadono: il venditore non sara' li'
     # a rispondere, e chi ha offerto deve poter cercare altrove subito.
+    # Con le ferie PROGRAMMATE no: il negozio e' ancora aperto, e le
+    # fa decadere la partenza (parti_per_ferie).
     pendenti = []
-    if fino:
+    if fino and not dal:
         # LEFT JOIN e non JOIN: le offerte sul CARRELLO hanno la
         # testata con annuncio_id=0, e con l'INNER decadrebbero senza
         # che nessuno lo dica a chi ha offerto (la lezione dei set).
@@ -71771,25 +71971,39 @@ async def imposta_ferie(req: Request,
                         "WHERE id=?", (adesso, o["id"]))
     # ferie_avvisato torna a zero: il promemoria del rientro e' di
     # QUESTE ferie, non di quelle dell'anno scorso.
-    con.execute("UPDATE utenti SET ferie_fino=?, ferie_avvisato=0 "
-                "WHERE tg_id=?", (fino, user["id"]))
+    # ...e i due timbri tornano a zero insieme: anche il «domani
+    # chiudi» e' di QUESTE ferie (cambiare le date lo rifa' suonare)
+    con.execute("UPDATE utenti SET ferie_fino=?, ferie_dal=?, "
+                "ferie_avvisato=0, ferie_partenza_avvisata=0 "
+                "WHERE tg_id=?", (fino, dal, user["id"]))
     con.commit()
     con.close()
-    for o in pendenti:
+    await _avvisa_decadute_per_ferie(pendenti, fino)
+    return {"ok": True, "ferie_fino": fino, "ferie_dal": dal}
+
+
+async def _avvisa_decadute_per_ferie(decadute: list, fino: int):
+    """Il 🕊 a chi aveva offerto, DOPO il commit: della chiusura da
+    subito (imposta_ferie) e della partenza programmata
+    (parti_per_ferie), con le stesse parole. L'accordo gia' accettato
+    (solo alla partenza programmata: da subito, un accordo vivo
+    trattiene) lo dice col suo nome — non era piu' un'offerta."""
+    for o in decadute:
         try:
             titolo = html.escape((o["titolo"] or "?")[:60])
             cosa = (f"il carrello ({titolo})" if o.get("carrello")
                     else f"«{titolo}»")
             resta = ("Gli annunci restano" if o.get("carrello")
                      else "L'annuncio resta")
+            decade = ("l'accordo decade" if o.get("stato") == "accettata"
+                      else "la tua offerta decade")
             await notifica_ordine(o["compratore_id"], o["id"],
                 f"🕊 Il venditore di {cosa} "
-                f"è andato in ferie: la tua offerta decade. {resta} "
+                f"è andato in ferie: {decade}. {resta} "
                 f"in vetrina — riapre il {data_ferie(fino)}, e da "
                 f"lì potrai riprovare.")
         except Exception as e:
             print(f"⚠️ Avviso decadenza per ferie saltato (#{o['id']}): {e}")
-    return {"ok": True, "ferie_fino": fino}
 
 
 # ---------------------- IL BANNER DEL NEGOZIO -----------------------
@@ -73738,9 +73952,10 @@ def in_evidenza_pubblici(con, campi: str, adesso: int | None = None) -> list:
             f"SELECT {campi}, a.frase_mensola FROM annunci a "
             "JOIN utenti u ON u.tg_id = a.venditore_id "
             "WHERE a.stato='attivo' AND a.evidenza_fino>? "
-            "AND COALESCE(u.ferie_fino,0)<=? AND COALESCE(a.adulti,0)=0 "
+            "AND (COALESCE(u.ferie_fino,0)<=? OR COALESCE(u.ferie_dal,0)>?) "
+            "AND COALESCE(a.adulti,0)=0 "
             "ORDER BY a.evidenza_fino DESC, a.id DESC LIMIT ?",
-            (adesso, adesso, tetto))])
+            (adesso, adesso, adesso, tetto))])
     except Exception as e:
         print(f"⚠️ [promozioni] la fila in evidenza non si legge: {e}")
         return []
@@ -74408,7 +74623,7 @@ async def promo_in_cima_canale(annuncio_id: int):
     try:
         con = db()
         a = con.execute(
-            "SELECT a.*, u.ferie_fino, u.promo_canale_il, "
+            "SELECT a.*, u.ferie_fino, u.ferie_dal, u.promo_canale_il, "
             "u.nome AS venditore, u.username AS venditore_username, "
             "u.npub AS venditore_npub, "
             "u.npub_verificata AS venditore_npub_verificata, "
@@ -74422,7 +74637,8 @@ async def promo_in_cima_canale(annuncio_id: int):
         # legge chiunque, e il velo la' non c'e' (la promozione stessa
         # e' chiusa da `_annuncio_promuovibile`: questa e' la cintura)
         if not a or a["stato"] != "attivo" or origine_annuncio(a) \
-                or in_ferie(a["ferie_fino"], int(time.time())) \
+                or in_ferie(a["ferie_fino"], int(time.time()),
+                            a["ferie_dal"]) \
                 or annuncio_per_adulti(a):
             con.close()
             return
@@ -75830,14 +76046,15 @@ def _candidati_richiesta(con, rich: dict) -> list:
         (adesso - 86400, RICHIESTE_TETTO_GIORNO)).fetchall()}
     righe = con.execute(
         "SELECT a.venditore_id, a.titolo, a.descrizione, a.categoria, "
-        "u.ferie_fino FROM annunci a JOIN utenti u ON u.tg_id=a.venditore_id "
+        "u.ferie_fino, u.ferie_dal FROM annunci a JOIN utenti u ON u.tg_id=a.venditore_id "
         "WHERE a.stato='attivo' AND a.venditore_id!=? "
         "ORDER BY a.id DESC LIMIT 5000", (rich["tg_id"],)).fetchall()
     punti: dict = {}
     titoli: dict = {}
     for a in righe:
         v = a["venditore_id"]
-        if v in muti or v in pieni or in_ferie(a["ferie_fino"] or 0, adesso):
+        if v in muti or v in pieni or in_ferie(a["ferie_fino"] or 0, adesso,
+                                               a["ferie_dal"]):
             continue
         token = normalizza(f"{a['titolo']} {a['descrizione'] or ''}").split()
         p = (2 if a["categoria"] == rich["categoria"] else 0) + sum(
@@ -106233,7 +106450,7 @@ def _chi_esce_dalla_coda(righe: list[dict], giorni: int,
             via.append(r["annuncio_id"])
             continue
         if r["stato"] != "attivo" or in_ferie(r.get("ferie_fino") or 0,
-                                              adesso):
+                                              adesso, r.get("ferie_dal")):
             continue
         if giorni > 0 and (r.get("promo_canale_il") or 0) > soglia:
             continue
@@ -106260,7 +106477,7 @@ async def richiama_coda_vetrina():
         for r in con.execute(
                 "SELECT c.annuncio_id, a.venditore_id, a.stato, a.creato, "
                 "a.contatto_nostr, a.fonte, u.promo_canale_il, "
-                "u.ferie_fino FROM coda_vetrina c "
+                "u.ferie_fino, u.ferie_dal FROM coda_vetrina c "
                 "LEFT JOIN annunci a ON a.id=c.annuncio_id "
                 "LEFT JOIN utenti u ON u.tg_id=a.venditore_id"):
             r = dict(r)
@@ -106307,7 +106524,7 @@ async def _drena_promo():
             # chiuso non si annuncia in piazza — sarebbe una vetrina
             # che promette una cosa che non si puo' comprare
             a = con.execute(
-                "SELECT a.*, u.ferie_fino, u.promo_canale_il, "
+                "SELECT a.*, u.ferie_fino, u.ferie_dal, u.promo_canale_il, "
                 "u.nome AS venditore, u.username AS venditore_username, "
                 "u.npub AS venditore_npub, "
                 "u.npub_verificata AS venditore_npub_verificata, "
@@ -106320,7 +106537,8 @@ async def _drena_promo():
             # (7 dic 2026) gli articoli per adulti non vanno nei canali:
             # li legge chiunque, minori compresi, e il velo la' non c'e'
             if a and a["stato"] == "attivo" and not origine_annuncio(a) \
-                    and not in_ferie(a["ferie_fino"], adesso_f) \
+                    and not in_ferie(a["ferie_fino"], adesso_f,
+                                     a["ferie_dal"]) \
                     and not annuncio_per_adulti(a):
                 annunci.append(dict(a))
         con.close()
@@ -106639,13 +106857,13 @@ async def promo_lampo(annuncio_id: int, percento: int, scadenza: int):
         # le guardie di _posta_promo_singolo: un negozio in ferie o un
         # annuncio importato non si annunciano in piazza
         a = con.execute(
-            "SELECT a.*, u.ferie_fino FROM annunci a "
+            "SELECT a.*, u.ferie_fino, u.ferie_dal FROM annunci a "
             "JOIN utenti u ON u.tg_id=a.venditore_id WHERE a.id=?",
             (annuncio_id,)).fetchone()
         con.close()
         adesso = time.time()
         if not a or a["stato"] != "attivo" or origine_annuncio(a) \
-                or in_ferie(a["ferie_fino"], int(adesso)) \
+                or in_ferie(a["ferie_fino"], int(adesso), a["ferie_dal"]) \
                 or a["lampo_scadenza"] <= adesso \
                 or annuncio_per_adulti(a):   # il velo 18+ (7 dic 2026)
             return
@@ -107924,11 +108142,11 @@ async def _drena_match():
             # come nel drenatore promo: un avviso di ricerca che suona
             # per un negozio chiuso manderebbe qualcuno davanti a una
             # vetrina da cui non si compra
-            a = con.execute("SELECT a.*, u.ferie_fino FROM annunci a "
+            a = con.execute("SELECT a.*, u.ferie_fino, u.ferie_dal FROM annunci a "
                             "JOIN utenti u ON u.tg_id=a.venditore_id "
                             "WHERE a.id=?", (i,)).fetchone()
             if not a or a["stato"] != "attivo" \
-                    or in_ferie(a["ferie_fino"], adesso_f):
+                    or in_ferie(a["ferie_fino"], adesso_f, a["ferie_dal"]):
                 continue
             a = dict(a)
             in_vetrina.append(a)
@@ -108355,7 +108573,7 @@ def _scarica_avvisi_mercatino(con, adesso: int) -> list:
         if adesso - int(g["ultimo"] or 0) < finestre.get(motivo, finestre["tutti"]):
             continue
         righe = con.execute(
-            "SELECT c.annuncio_id, c.titolo, a.stato, a.titolo AS titolo_vivo, u.ferie_fino, "
+            "SELECT c.annuncio_id, c.titolo, a.stato, a.titolo AS titolo_vivo, u.ferie_fino, u.ferie_dal, "
             "a.titolo, a.descrizione, a.adulti_venditore, a.adulti_moderatore "
             "FROM mercatino_avvisi_coda c LEFT JOIN annunci a ON a.id=c.annuncio_id "
             "LEFT JOIN utenti u ON u.tg_id=a.venditore_id "
@@ -108365,7 +108583,7 @@ def _scarica_avvisi_mercatino(con, adesso: int) -> list:
         vive = [{"annuncio_id": r["annuncio_id"],
                  "titolo": r["titolo_vivo"] or r["titolo"]}
                 for r in righe
-                if r["stato"] == "attivo" and not in_ferie(r["ferie_fino"] or 0, adesso)]
+                if r["stato"] == "attivo" and not in_ferie(r["ferie_fino"] or 0, adesso, r["ferie_dal"])]
         if not vive:
             con.execute("UPDATE mercatino_avvisi_coda SET mandato=1 WHERE tg_id=? AND mandato=0 "
                         "AND motivo=? AND (?=0 OR venditore_id=?)", (tg, motivo, chi, chi))
@@ -124764,11 +124982,108 @@ def scadenze_ferie():
     per le ferie successive. Nessuna notifica: il preavviso l'ha gia'
     detto, e un secondo squillo sarebbe rumore."""
     con = db()
-    con.execute("UPDATE utenti SET ferie_fino=0, ferie_avvisato=0 "
+    # (7 dic 2026) anche la partenza programmata e il suo timbro: alla
+    # fine delle ferie non resta nulla in calendario
+    con.execute("UPDATE utenti SET ferie_fino=0, ferie_avvisato=0, "
+                "ferie_dal=0, ferie_partenza_avvisata=0 "
                 "WHERE ferie_fino>0 AND ferie_fino<=?",
                 (int(time.time()),))
     con.commit()
     con.close()
+
+
+async def parti_per_ferie():
+    """LA PARTENZA PROGRAMMATA (7 dic 2026). NON E' LEI A CHIUDERE IL
+    NEGOZIO, come la scopa non lo riapre: in_ferie legge `ferie_dal`,
+    quindi dall'istante della partenza nessuno compra, offre o punta
+    anche se questa non gira. Qui si fa quel che la chiusura da subito
+    fa nella sua transazione (imposta_ferie), e che alla partenza
+    programmata nessuno e' li' a fare a mano:
+    - le offerte PENDENTI ricevute decadono, col 🕊 — il venditore non
+      sara' li' a rispondere;
+    - e anche gli accordi ACCETTATI non ancora pagati: era la regola
+      che alla chiusura da subito li faceva trattenere, e alla partenza
+      programmata (decisione di Andrea, 7 dic) il negozio chiude LO
+      STESSO — chi ha visto la data deve poterci contare — quindi
+      l'accordo decade invece di trattenere. Quelli con un ordine gia'
+      legato (ordine_id) no: e' un pagamento in viaggio, e un ordine
+      pagato prima della partenza si spedisce come tutti;
+    - gli ordini pagati e non spediti restano dove sono: si spediscono
+      come sempre, coi solleciti di sempre (il promemoria del giorno
+      prima glielo ha gia' detto).
+    Poi `ferie_dal` torna a zero: da qui sono ferie come le altre, e
+    il turno dopo non ripete niente (e' il timbro, senza una colonna in
+    piu'). Notifiche DOPO il commit."""
+    adesso = int(time.time())
+    con = db()
+    partenti = [dict(r) for r in con.execute(
+        "SELECT tg_id, ferie_fino FROM utenti WHERE ferie_dal>0 "
+        "AND ferie_dal<=?", (adesso,))]
+    if not partenti:
+        con.close()
+        return
+    avvisi = []
+    for u in partenti:
+        decadute = []
+        if int(u["ferie_fino"] or 0) > adesso:
+            # LEFT JOIN, la lezione dei carrelli (annuncio_id=0)
+            decadute = [dict(r) for r in con.execute(
+                "SELECT o.id, o.annuncio_id, o.compratore_id, o.stato, "
+                "a.titolo FROM offerte o "
+                "LEFT JOIN annunci a ON a.id = o.annuncio_id "
+                "WHERE o.venditore_id=? AND (o.stato IN "
+                "('proposta','controproposta') OR (o.stato='accettata' "
+                "AND COALESCE(o.ordine_id,0)=0))", (u["tg_id"],))]
+            for o in decadute:
+                if not o["annuncio_id"]:
+                    o["titolo"] = _titolo_offerta_carrello(con, o["id"])
+                    o["carrello"] = True
+                con.execute("UPDATE offerte SET stato='decaduta', "
+                            "aggiornato=? WHERE id=?", (adesso, o["id"]))
+        con.execute("UPDATE utenti SET ferie_dal=0 WHERE tg_id=?",
+                    (u["tg_id"],))
+        avvisi.append((decadute, int(u["ferie_fino"] or 0)))
+    con.commit()
+    con.close()
+    for decadute, fino in avvisi:
+        await _avvisa_decadute_per_ferie(decadute, fino)
+
+
+async def avvisa_partenza_ferie():
+    """«Domani chiudi» (7 dic 2026): il promemoria del giorno prima
+    della partenza programmata, gemello di avvisa_rientro_ferie — stessa
+    leva (FERIE_PREAVVISO_ORE), stesso TIMBRO PRIMA dell'invio. Conta
+    gli ordini pagati e non ancora chiusi da chi vende: sono quelli che
+    alla partenza restano da spedire, ed e' il momento di dirlo."""
+    if FERIE_PREAVVISO_ORE <= 0:
+        return
+    adesso = int(time.time())
+    con = db()
+    righe = [dict(r) for r in con.execute(
+        "SELECT tg_id, ferie_fino FROM utenti WHERE ferie_dal>? "
+        "AND ferie_dal<=? AND ferie_fino>ferie_dal "
+        "AND ferie_partenza_avvisata=0",
+        (adesso, adesso + FERIE_PREAVVISO_ORE * 3600))]
+    for r in righe:
+        r["da_spedire"] = con.execute(
+            "SELECT COUNT(*) AS n FROM ordini WHERE venditore_id=? "
+            "AND stato='locked'", (r["tg_id"],)).fetchone()["n"]
+        con.execute("UPDATE utenti SET ferie_partenza_avvisata=1 "
+                    "WHERE tg_id=?", (r["tg_id"],))
+    con.commit()
+    con.close()
+    for r in righe:
+        n = r["da_spedire"]
+        coda = (f"Hai ancora {n} ordin{'e' if n == 1 else 'i'} da "
+                f"spedire: spedisci{'lo' if n == 1 else 'li'} prima di "
+                f"partire." if n else
+                "Buone vacanze! Puoi cambiare le date dal Profilo.")
+        try:
+            await notifica(r["tg_id"],
+                f"🌴 <b>Domani il tuo negozio va in ferie fino "
+                f"{con_articolo('al', data_ferie(r['ferie_fino']))}.</b> {coda}")
+        except Exception as e:
+            print(f"⚠️ Preavviso partenza saltato (#{r['tg_id']}): {e}")
 
 
 ORE_PREAVVISO_SPONSOR = 72
@@ -124838,8 +125153,8 @@ async def avvisa_rientro_ferie():
     con = db()
     righe = [dict(r) for r in con.execute(
         "SELECT tg_id, ferie_fino FROM utenti WHERE ferie_fino>? "
-        "AND ferie_fino<=? AND ferie_avvisato=0",
-        (adesso, adesso + FERIE_PREAVVISO_ORE * 3600))]
+        "AND ferie_fino<=? AND ferie_avvisato=0 AND ferie_dal<=?",
+        (adesso, adesso + FERIE_PREAVVISO_ORE * 3600, adesso))]
     if not righe:
         con.close()
         return
@@ -128297,6 +128612,8 @@ async def orologio():
             print(f"⚠️ Avvisi del barattolo saltati: {e}")
         try:
             await avvisa_rientro_ferie()   # prima: legge le ferie ancora vive
+            await avvisa_partenza_ferie()  # «domani chiudi» (7 dic 2026)
+            await parti_per_ferie()        # le offerte decadono alla partenza
             await avvisa_scadenza_sponsor()
             scadenze_ferie()               # poi la scopa azzera le passate
         except Exception as e:
@@ -131135,7 +131452,7 @@ def _disponibilita_ld(a: dict):
     if a.get("stato") == "venduto":
         return "SoldOut", ""
     ferie = int(a.get("venditore_ferie") or 0)
-    if in_ferie(ferie, int(time.time())):
+    if in_ferie(ferie, int(time.time()), a.get("venditore_ferie_dal")):
         return "OutOfStock", time.strftime("%Y-%m-%d", time.gmtime(ferie))
     if int(a.get("quantita") or 0) <= 0:
         return "OutOfStock", ""
@@ -131204,7 +131521,8 @@ def _listino_condiviso(a: dict, cambio: float, adesso: int) -> dict:
     valuta, stessi arrotondamenti del conto: i sats col netto a floor
     (`_sconto_percento`), l'euro coi centesimi (`_sconto_pacco_eur`)."""
     if a.get("stato") == "venduto" or in_ferie(a.get("venditore_ferie") or 0,
-                                                adesso):
+                                                adesso,
+                                                a.get("venditore_ferie_dal")):
         return a
     regole = _regole_sconto(a.get("venditore_sconto_criterio") or "",
                             a.get("venditore_sconto_valuta") or "",
@@ -131271,6 +131589,7 @@ def _seo_annuncio(aid):
             "a.adulti_venditore, a.adulti_moderatore, "
             "u.nome AS venditore, u.negozio AS venditore_negozio, "
             "u.ferie_fino AS venditore_ferie, "
+            "u.ferie_dal AS venditore_ferie_dal, "
             # lo sconto del negozio, per il prezzo dell'anteprima
             # (_listino_condiviso): le stesse colonne della cassa
             "u.sconto_pacco_criterio AS venditore_sconto_criterio, "

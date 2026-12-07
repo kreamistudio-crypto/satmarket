@@ -71,6 +71,9 @@ VENDITORE = {
     "npub": "venditore_npub", "npub_verificata": "venditore_npub_verificata",
     "negozio": "venditore_negozio", "titolo": "venditore_titolo",
     "ferie_fino": "venditore_ferie", "avatar": "venditore_avatar",
+    # le ferie programmate (7 dic 2026): senza il giorno di partenza un
+    # negozio che chiude fra una settimana arriverebbe gia' chiuso
+    "ferie_dal": "venditore_ferie_dal",
     "rating": "rating", "vendite_ok": "vendite_ok",
     "sconto_pacco_criterio": "venditore_sconto_criterio",
     "sconto_pacco_valore_valuta": "venditore_sconto_valuta",

@@ -22832,6 +22832,187 @@ def prove_ferie():
           "&& !inFerie(l)" in mini)
 
 
+def prove_ferie_programmate():
+    """LE FERIE PROGRAMMATE (7 dic 2026, richiesta di Andrea: «una data
+    di inizio ferie facoltativa, cosi' chi visita il negozio viene
+    avvertito e fa l'ordine prima della chiusura»). Il giro sul server
+    vero sta in collaudo_ferie_programmate; qui le cose che una lettura
+    del sorgente sa vedere e un collaudo no: i giudici PURI ai fili
+    esatti, la SENTINELLA che conta gli argomenti di ogni in_ferie (una
+    lettura che dimentica la partenza chiuderebbe in anticipo il
+    negozio di chi ha solo programmato), e il gemello nel telefono."""
+    print("\n[le ferie programmate]")
+    import re as _re
+    cfg = open("config_esempio.py", encoding="utf-8").read()
+    for riga in ("FERIE_PROGRAMMATE = True", "FERIE_AVVISO_GIORNI = 14"):
+        prova(f"leva gemella server/config: {riga}", True,
+              riga in _SORGENTE and riga in cfg)
+
+    # --- i giudici puri, ai fili esatti --------------------------------
+    amb = {}
+    exec(pezzo("in_ferie"), amb)
+    exec(pezzo("ferie_programmate"), amb)
+    inf, prog = amb["in_ferie"], amb["ferie_programmate"]
+    prova("programmate: prima della partenza il negozio e' APERTO", False,
+          inf(3000, 1000, 2000))
+    prova("al filo esatto della partenza e' gia' CHIUSO", True,
+          inf(3000, 2000, 2000))
+    prova("fra partenza e rientro chiuso", True, inf(3000, 2500, 2000))
+    prova("al filo del rientro di nuovo aperto", False, inf(3000, 3000, 2000))
+    prova("partenza 0 = da subito, le ferie di prima", True, inf(3000, 10, 0))
+    prova("valori nulli (righe di ieri) non esplodono", False,
+          inf(None, 10, None))
+    prova("in arrivo: partenza futura e rientro dopo", True,
+          prog(3000, 2000, 1000))
+    prova("...al filo della partenza non e' piu' «in arrivo»", False,
+          prog(3000, 2000, 2000))
+    prova("...senza partenza niente avviso", False, prog(3000, 0, 1000))
+    prova("...rientro prima della partenza: niente avviso", False,
+          prog(1500, 2000, 1000))
+    amb_a = {"re": _re}
+    exec(pezzo("con_articolo"), amb_a)
+    ca = amb_a["con_articolo"]
+    prova("server: l'articolo davanti al giorno, gemello del telefono",
+          ["l'11 dicembre", "all'8 agosto", "al 1 gennaio", "il 18 maggio"],
+          [ca("il", "11 dicembre"), ca("al", "8 agosto"), ca("al", "1 gennaio"),
+           ca("il", "18 maggio")])
+    prova("le due porte non sono MAI vere insieme", True,
+          all(not (inf(f, t, d) and prog(f, d, t))
+              for f in (0, 1500, 3000) for d in (0, 1000, 2000, 2500)
+              for t in (500, 1000, 2000, 2500, 3000, 3500)))
+
+    # --- LA SENTINELLA: ogni in_ferie di server.py passa la partenza ---
+    def chiamate(src):
+        """(riga, quanti argomenti) di ogni chiamata a in_ferie fuori
+        dalla sua def, contando le virgole al primo livello."""
+        fuori = []
+        for m in _re.finditer(r"(?<![\w.])in_ferie\(", src):
+            i = m.start()
+            if src[max(0, i - 4):i] == "def ":
+                continue
+            j, liv, n = m.end(), 1, 1
+            while liv:
+                c = src[j]
+                if c in "([{":
+                    liv += 1
+                elif c in ")]}":
+                    liv -= 1
+                elif c == "," and liv == 1:
+                    n += 1
+                j += 1
+            fuori.append((src.count("\n", 0, i) + 1, n))
+        return fuori
+    # le docstring nominano la funzione senza chiamarla: via i commenti
+    # e le stringhe a tre virgolette prima di contare
+    codice = _re.sub(r'"""[\s\S]*?"""', '""', _SORGENTE)
+    codice = _re.sub(r"#[^\n]*", "", codice)
+    tutte = chiamate(codice)
+    prova("la sentinella vede le letture (sono piu' di dieci)", True,
+          len(tutte) >= 10)
+    prova("OGNI in_ferie del server passa anche la partenza", [],
+          [r for r, n in tutte if n != 3])
+    # CONTROPROVA: una lettura di ieri, a due argomenti, si vede
+    prova("controprova: una chiamata a due argomenti si conta", [(1, 2)],
+          chiamate("x = in_ferie(a['ferie_fino'], adesso)"))
+
+    # --- le SELECT che leggono le ferie portano anche la partenza ------
+    # le gemelle dei due cataloghi e dell'anteprima: l'alias c'e' dove
+    # c'e' venditore_ferie (una scheda senza la partenza grigerebbe il
+    # prezzo di chi ha solo programmato)
+    prova("ogni «AS venditore_ferie» ha accanto la sua partenza", True,
+          _SORGENTE.count('"u.ferie_fino AS venditore_ferie, "')
+          == _SORGENTE.count('"u.ferie_dal AS venditore_ferie_dal, "') >= 3)
+    prova("l'avviso con la finestra del server nei due cataloghi", 2,
+          _SORGENTE.count("+ _SQL_FERIE_AVVISO +"))
+
+    # --- l'endpoint: programmare NON fa decadere le offerte ------------
+    imp = pezzo("imposta_ferie")
+    prova("programmare non fa decadere le offerte (lo fa la partenza)", True,
+          "if fino and not dal:" in imp)
+    prova("le ferie programmate guardano solo cio' che scavalca", True,
+          '_impegni_prima_della_partenza(con, user["id"], dal)' in imp)
+    pp = pezzo("parti_per_ferie")
+    prova("la partenza: notifiche DOPO il commit", True,
+          pp.index("con.commit()") < pp.index("await _avvisa_decadute_per_ferie"))
+    prova("...e l'accordo col pagamento in viaggio non si tocca", True,
+          "COALESCE(o.ordine_id,0)=0" in pp)
+    av = pezzo("avvisa_partenza_ferie")
+    prova("«domani chiudi»: il timbro prima dell'invio", True,
+          av.index("ferie_partenza_avvisata=1") < av.index("await notifica"))
+    orol = pezzo("orologio")
+    prova("agganciati all'orologio, prima della scopa", True,
+          orol.index("avvisa_partenza_ferie()") < orol.index("scadenze_ferie()")
+          and orol.index("parti_per_ferie()") < orol.index("scadenze_ferie()"))
+    for f, cosa in (("lancia_lampo", "l'offerta lampo"), ("pubblica", "l'asta"),
+                    ("rilancia_asta_deserta", "l'asta")):
+        prova(f"guardia della partenza in {f}", True,
+              "guardia_partenza_ferie(" in pezzo(f) and cosa in pezzo(f))
+
+    # --- il gemello nel telefono ---------------------------------------
+    mini = open("miniapp.html", encoding="utf-8").read()
+    js = (pezzo_js(mini, "function inFerie(l){", "\n}\n") + "\n}\n"
+          + "const MESI_IT = ['gennaio','febbraio','marzo','aprile','maggio',"
+            "'giugno','luglio','agosto','settembre','ottobre','novembre',"
+            "'dicembre'];\n"
+          + pezzo_js(mini, "function ferieData(ts){", "\n}\n") + "\n}\n"
+          + pezzo_js(mini, "function ferieAvvisoHTML(dal, fino){", "\n}\n")
+          + "\n}\n"
+          + pezzo_js(mini, "function conArticolo(prep, giorno){", "\n}\n")
+          + "\n}\n"
+          + """
+const ora = Math.floor(Date.now()/1000), G = 86400;
+// la mezzanotte locale di fra 3 giorni, come la manda setFerie
+const d = new Date(); d.setHours(0,0,0,0); d.setDate(d.getDate()+3);
+const dal = Math.floor(d.getTime()/1000);
+const r = new Date(); r.setHours(12,0,0,0); r.setDate(r.getDate()+10);
+const fino = Math.floor(r.getTime()/1000);
+const vigilia = new Date(d.getTime()); vigilia.setDate(vigilia.getDate()-1);
+console.log(JSON.stringify({
+  programmato: inFerie({ferie: fino, ferieDal: dal}),
+  partito: inFerie({ferie: fino, ferieDal: ora - 5}),
+  diPrima: inFerie({ferie: fino}),
+  avviso: ferieAvvisoHTML(dal, fino),
+  vigilia: conArticolo('il', vigilia.getDate() + ' ' + MESI_IT[vigilia.getMonth()]),
+  elisioni: [conArticolo('il', '11 dicembre'), conArticolo('Dal', '8 agosto'),
+             conArticolo('al', '1 gennaio'), conArticolo('il', '18 maggio')],
+  muto: ferieAvvisoHTML(0, fino) + ferieAvvisoHTML(ora - 5, fino),
+}));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("il gemello inFerie nel telefono", "node non c'e'")
+    else:
+        prova("telefono: programmate = aperto, partito = chiuso, di prima = chiuso",
+              [False, True, True],
+              [out.get("programmato"), out.get("partito"), out.get("diPrima")])
+        prova("l'avviso con le parole approvate, «ordina entro» il giorno prima",
+              True, out.get("avviso", "").startswith(
+                  '<div class="ferie-avviso">🌴 <span><b>Dal ')
+              and (" il negozio è in ferie:</b> se ti serve, ordina entro "
+                   + out.get("vigilia", "?") + ".</span></div>") in out.get("avviso", ""))
+        prova("l'articolo davanti al giorno: «l'11», «Dall'8», mai «il 11»",
+              ["l'11 dicembre", "Dall'8 agosto", "al 1 gennaio", "il 18 maggio"],
+              out.get("elisioni"))
+        prova("senza partenza, o a partenza passata, l'avviso tace", "",
+              out.get("muto"))
+    prova("l'avviso nella scheda solo a chi guarda (non al proprietario)",
+          True, "${!mio && !esa && !ferie ? ferieAvvisoHTML(l.ferieAvviso, l.ferie) : ''}"
+          in mini)
+    prova("...e in cima al negozio", True,
+          "ferieAvvisoHTML(v.ferie_avviso || 0, v.ferie_fino || 0));" in mini)
+    prova("il selettore di casa avvisa chi lo usa (il bottone delle ferie)",
+          True, "if (c.dopo) c.dopo();" in mini
+          and "dopo: ferieBottone" in mini)
+    prova("le parole del cassetto, approvate da Andrea", True,
+          all(t in mini for t in (
+              "Parti più avanti? Scegli\n           anche il giorno in cui chiudi",
+              "📅 Programma le ferie", "📅 Cambia le date", "✕ Annulla le ferie",
+              "Annullare le ferie programmate?",
+              "Il negozio resta aperto e l'avviso sparisce.",
+              "Ferie annullate: il negozio resta aperto",
+              "📅 Ferie programmate: chiudi ${conArticolo('il'")))
+
+
 def prove_vetrina_reti_punto():
     """LE RETI DI PUNTI IN VETRINA (26 nov 2026, la tendina «Info di
     spedizione» della scheda): ogni riga d'annuncio porta
@@ -38387,6 +38568,7 @@ def _censimento(acceso, dopo=None):
                  "SOLLECITO_INCASSO_GIORNI", "PROMEMORIA_CONFERMA_GIORNI",
                  "PROMEMORIA_SPEDIZIONE_GIORNI", "PROMEMORIA_DIGITALE_ORE",
                  "REVISIONE_SOLLECITO_GIORNI", "FERIE_PREAVVISO_ORE",
+                 "FERIE_PROGRAMMATE", "FERIE_AVVISO_GIORNI",
                  "GIORNI_DATA_ANNUNCIO", "ORE_CAMBIO_VALIDO",
                  "CAMBIO_RINFRESCO_S", "TETTO_DIGITALE_NUOVI",
                  "DIGITALE_MIN_VENDITE", "SUGGERIMENTI_DI_SERIE",
@@ -44385,7 +44567,7 @@ def _vetrina_finta(con):
                 "adulti_moderatore INT DEFAULT -1, adulti INT DEFAULT 0)")
     con.execute("CREATE TABLE utenti (tg_id INT, nome TEXT, username TEXT, "
                 "negozio TEXT, negozio_slug TEXT DEFAULT '', rating REAL, "
-                "n_feedback INT, ferie_fino INT DEFAULT 0, "
+                "n_feedback INT, ferie_fino INT DEFAULT 0, ferie_dal INT DEFAULT 0, "
                 "sconto_pacco_criterio TEXT DEFAULT '', "
                 "sconto_pacco_valore_valuta TEXT DEFAULT '', "
                 "sconto_pacco_soglia INT DEFAULT 0, "
@@ -50682,6 +50864,8 @@ def prove_fogli_di_casa():
     # riprendi i sats?» di chi ha depositato, a tempo per pagare finito.
     # CENTOQUARANTATRE (23 nov 2026, cantiere promozioni): il foglio di
     # «🚀 Promuovi» sull'annuncio e quello del negozio in Da scoprire.
+    # CENTOCINQUANTANOVE (7 dic 2026, cantiere ferie-programmate):
+    # «Annullare le ferie programmate?» nel cassetto 🌴 del Profilo.
     prova("i gesti che passano dalla domanda unica sono centoquarantotto (dal 30 ott "
           "2026 i sette degli scambi P2P on-chain: prendi, info, annulla, "
           "disputa, libera, rinuncia, decidi; «Togli» dove si riceve on-chain; "
@@ -50723,8 +50907,9 @@ def prove_fogli_di_casa():
           "soldi?» di chi vende i sats, «Hai inviato gli euro?» di chi compra; "
           "dal 7 dic «Vietato ai minori di 18 anni» del velo 18+; e del "
           "salvadanaio on-chain «Crei la chiave del salvadanaio on-chain?» "
-          "del moderatore e «Hai inviato gli euro?» di chi compra)",
-          158, solo_codice(mini).count("chiediConferma({"))
+          "del moderatore e «Hai inviato gli euro?» di chi compra; e "
+          "«Annullare le ferie programmate?» del Profilo)",
+          159, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -53692,13 +53877,13 @@ def prove_verde_e_filtri():
                 "venditore_id INT, prezzo_sats INT, prezzo_eur REAL, "
                 "valuta TEXT, lampo_percento INT DEFAULT 0, "
                 "lampo_scadenza INT DEFAULT 0)")
-    con.execute("CREATE TABLE utenti(tg_id INT, ferie_fino INT, "
+    con.execute("CREATE TABLE utenti(tg_id INT, ferie_fino INT, ferie_dal INT DEFAULT 0, "
                 "sped_gratis_soglia INT, sped_gratis_soglia_eur INT, "
                 "sped_gratis_valuta TEXT)")
     CAMBIO = 55_000.0
     NEG = {1: (0, 40_000, 0, "sats"), 2: (0, 0, 25, "eur"),
            3: (9_999_999_999, 40_000, 0, "sats")}   # il terzo e' in ferie
-    con.executemany("INSERT INTO utenti VALUES(?,?,?,?,?)",
+    con.executemany("INSERT INTO utenti(tg_id,ferie_fino,sped_gratis_soglia,sped_gratis_soglia_eur,sped_gratis_valuta) VALUES(?,?,?,?,?)",
                     [(k,) + v for k, v in NEG.items()])
     righe = [(10, 1, 39_999, 0.0, "sats"), (11, 1, 40_000, 0.0, "sats"),
              (12, 1, 90_000, 0.0, "sats"), (13, 2, 40_000, 0.0, "sats"),
@@ -53786,14 +53971,16 @@ def prove_verde_e_filtri():
                 "spedizione_extra_eur REAL, lampo_percento INT, "
                 "lampo_scadenza INT, asta_base_sats INT, asta_scadenza INT, "
                 "non_spedisce_casa INT DEFAULT 0)")
-    con.execute("CREATE TABLE utenti(tg_id INT, ferie_fino INT, "
+    con.execute("CREATE TABLE utenti(tg_id INT, ferie_fino INT, ferie_dal INT DEFAULT 0, "
                 "sped_gratis_soglia INT, sped_gratis_soglia_eur INT, "
                 "sped_gratis_valuta TEXT, sconto_pacco_percento INT, "
                 "sconto_pacco_criterio TEXT, sconto_pacco_valore INT, "
                 "sconto_pacco_valore_eur INT, "
                 "sconto_pacco_valore_valuta TEXT)")
     ORA = 1_000_000
-    con.execute("INSERT INTO utenti VALUES(1,0,45000,0,'sats',"
+    con.execute("INSERT INTO utenti(tg_id,ferie_fino,sped_gratis_soglia,sped_gratis_soglia_eur,"
+                "sped_gratis_valuta,sconto_pacco_percento,sconto_pacco_criterio,"
+                "sconto_pacco_valore,sconto_pacco_valore_eur,sconto_pacco_valore_valuta) VALUES(1,0,45000,0,'sats',"
                 "15,'valore',45000,0,'sats')")
     # (id, prezzo, sped, lampo%, asta_base) e cosa DEVE avere ognuno:
     # e' l'atteso scritto a mano, non una seconda copia della regola
@@ -53871,7 +54058,9 @@ def prove_verde_e_filtri():
     # il difetto piu' brutto di un filtro, perche' non fallisce: mostra
     # la vetrina sbagliata. (Si semina in fondo, o cambierebbe gli
     # insiemi attesi delle prove qui sopra.)
-    con.execute("INSERT INTO utenti VALUES(2,0,0,0,'eur',"
+    con.execute("INSERT INTO utenti(tg_id,ferie_fino,sped_gratis_soglia,sped_gratis_soglia_eur,"
+                "sped_gratis_valuta,sconto_pacco_percento,sconto_pacco_criterio,"
+                "sconto_pacco_valore,sconto_pacco_valore_eur,sconto_pacco_valore_valuta) VALUES(2,0,0,0,'eur',"
                 "15,'entrambi',45000,0,'sats')")
     con.execute("INSERT INTO annunci VALUES(7,2,60000,0,'sats',"
                 "'spedizione',1500,0,0,0,0,0,0,0,0)")
@@ -55010,14 +55199,16 @@ def prove_scoprire():
                 "prezzo_eur REAL, valuta TEXT, lampo_percento INT, "
                 "lampo_scadenza INT, asta_base_sats INT, "
                 "asta_scadenza INT)")
-    con.execute("CREATE TABLE utenti(tg_id INT, ferie_fino INT, "
+    con.execute("CREATE TABLE utenti(tg_id INT, ferie_fino INT, ferie_dal INT DEFAULT 0, "
                 "sped_gratis_soglia INT, sped_gratis_soglia_eur INT, "
                 "sped_gratis_valuta TEXT, sconto_pacco_percento INT, "
                 "sconto_pacco_criterio TEXT, sconto_pacco_valore INT, "
                 "sconto_pacco_valore_eur INT, "
                 "sconto_pacco_valore_valuta TEXT)")
     ORA = 1_000_000
-    con.execute("INSERT INTO utenti VALUES(1,0,0,0,'sats',"
+    con.execute("INSERT INTO utenti(tg_id,ferie_fino,sped_gratis_soglia,sped_gratis_soglia_eur,"
+                "sped_gratis_valuta,sconto_pacco_percento,sconto_pacco_criterio,"
+                "sconto_pacco_valore,sconto_pacco_valore_eur,sconto_pacco_valore_valuta) VALUES(1,0,0,0,'sats',"
                 "15,'valore',45000,0,'sats')")
     # una lampo viva, un annuncio sopra la soglia a valore, e una
     # lampo viva su un annuncio RIMOSSO (il flag guarda i soli attivi)
@@ -63032,6 +63223,7 @@ LEVE_NEL_LIBRO = {
     "PREMI_FEDELTA_ATTIVI": "I premi fedeltà del negozio",
     "CLASSIFICA_CLIENTI_ATTIVA": "«🏆 I tuoi clienti»",
     "FERIE_ATTIVE": "«🌴 Negozio in ferie»",
+    "FERIE_PROGRAMMATE": "Le ferie programmate",
     "BANNER_NEGOZIO_ATTIVO": "cassetto del banner",
     "PROMOZIONI_ATTIVE": "Le promozioni a pagamento",
     "PROMO_SCOPRIRE_IN_ARRIVO": "«Negozio nella home: in arrivo»",
@@ -63106,7 +63298,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     DIGITALE_MIN_VENDITE ESTRAZIONE_BIGLIETTO_MAX_SATS ESTRAZIONE_PREMIO_MAX_SATS
     ESTRAZIONI_BIGLIETTO_A_PAGAMENTO ETICHETTA_OBBLIGATORIA
     FEEDBACK_MODIFICA_GIORNI FEE_DINAMICA_TOTALE_PERCENTO FERIE_MAX_GIORNI
-    FERIE_PREAVVISO_ORE GIORNI_COLPO GIORNI_DATA_ANNUNCIO GIORNI_INDIRIZZO
+    FERIE_PREAVVISO_ORE FERIE_AVVISO_GIORNI GIORNI_COLPO GIORNI_DATA_ANNUNCIO GIORNI_INDIRIZZO
     IMPORT_NOSTR_APERTO INVITO_CORRIERI_MAX LAMPO_MAX_PERCENTO
     LAMPO_MIN_PERCENTO LAMPO_SCONTI LIQUIDITA_MARGINE_MIN_SATS
     LIQUIDITA_MARGINE_PERCENTO MANCIA_MAX_SATS MAX_ACCOUNT_BROWSER
@@ -129584,7 +129776,7 @@ def prove_avvisi_mercatino():
     schema += ("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT DEFAULT '', negozio TEXT DEFAULT '', "
                "avvisi_mercatino INTEGER DEFAULT 0, avvisi_mercatino_categorie TEXT DEFAULT '', "
                "avvisi_mercatino_prezzo REAL DEFAULT 0, avvisi_mercatino_valuta TEXT DEFAULT '', "
-               "ferie_fino INTEGER DEFAULT 0, canale_notifiche TEXT DEFAULT '', npub TEXT DEFAULT '', "
+               "ferie_fino INTEGER DEFAULT 0, ferie_dal INTEGER DEFAULT 0, canale_notifiche TEXT DEFAULT '', npub TEXT DEFAULT '', "
                "npub_verificata INTEGER DEFAULT 0, npub_accesso TEXT DEFAULT '');"
                "CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id INTEGER, titolo TEXT, categoria TEXT, "
                "prezzo_sats INTEGER DEFAULT 0, prezzo_eur REAL DEFAULT 0, valuta TEXT DEFAULT 'sats', "
@@ -152086,13 +152278,13 @@ def prove_paga_ora():
         vero.execute("CREATE TABLE ordine_righe(id INTEGER PRIMARY KEY, "
                      "ordine_id INT, annuncio_id INT, quantita INT, "
                      "unitario_sats INT, titolo TEXT)")
-        vero.execute("CREATE TABLE utenti(tg_id INT, ferie_fino INT)")
+        vero.execute("CREATE TABLE utenti(tg_id INT, ferie_fino INT, ferie_dal INT DEFAULT 0)")
         vero.execute("INSERT INTO ordini VALUES(196,?,111,222,7,?,'hash-vecchio',"
                      "'saas',?,?,25000,1,0,0,0,?)",
                      (stato, invoice, creato, creato, rinnovata))
         vero.execute("INSERT INTO annunci VALUES(7,?,'Pesto genovese')",
                      (annuncio,))
-        vero.execute("INSERT INTO utenti VALUES(222,?)", (ferie,))
+        vero.execute("INSERT INTO utenti(tg_id, ferie_fino) VALUES(222,?)", (ferie,))
         # IL CONTO DELLA FATTURA RIFATTA (19 nov 2026): le colonne che il
         # conto legge, e la regola del negozio
         for c in ("consegna_scelta TEXT DEFAULT ''", "zona_sped TEXT "
@@ -198999,7 +199191,8 @@ def prove_selettore_di_casa():
           "la settimana del suo giudice, e aperto resta aperto a un ridisegno)",
           [True, True, True],
           ["selettoreCasaCampo('ferieData', {valore: val, soloData: true, vuoto: 'Scegli il giorno',\n"
-           "          min: selLeggi(dom, true), max: selLeggi(max, true) + 86399})" in ferie,
+           "          min: selLeggi(dom, true), max: maxRientro})" in ferie
+           and "return base + maxG*86400 + 86399;" in ferie,
            "selettoreCasaCampo('servQuando', {valore: '', min: a => a + 60, max: a => a + 366 * 86400})"
            in servizio,
            "selettoreCasaCampo(id, {valore: '', tieni: true, min: a => a,\n"
@@ -219180,7 +219373,7 @@ def prove_richieste():
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
     con.executescript(
-        "CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ferie_fino INTEGER DEFAULT 0);"
+        "CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ferie_fino INTEGER DEFAULT 0, ferie_dal INTEGER DEFAULT 0);"
         "CREATE TABLE annunci(id INTEGER PRIMARY KEY, venditore_id INT, titolo TEXT,"
         " descrizione TEXT, categoria TEXT, stato TEXT);"
         "CREATE TABLE richieste_muti(tg_id INTEGER PRIMARY KEY, creato INT);"
@@ -219189,7 +219382,7 @@ def prove_richieste():
     ora = int(_t.time())
     for tg, ferie in ((10, 0), (11, 0), (12, 0), (13, ora + 9999), (14, 0),
                       (15, 0), (16, 0), (17, None)):
-        con.execute("INSERT INTO utenti VALUES(?,?)", (tg, ferie))
+        con.execute("INSERT INTO utenti(tg_id,ferie_fino) VALUES(?,?)", (tg, ferie))
     for vid, tit, cat, st in (
             (10, "Buono Amazon 25 euro", "Buoni ed esperienze", "attivo"),
             (10, "Buono Amazon 100", "Buoni ed esperienze", "attivo"),
@@ -232583,10 +232776,10 @@ def prove_sbaratto_articolo():
                     "INTEGER, famiglia TEXT DEFAULT '', stato TEXT DEFAULT 'attivo', "
                     "asta_base_sats INTEGER DEFAULT 0)")
         con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ferie_fino "
-                    "INTEGER DEFAULT 0)")
+                    "INTEGER DEFAULT 0, ferie_dal INTEGER DEFAULT 0)")
         amb["_tabelle_sbaratto"](con)
         for tg, ferie in ((222, 0), (333, 0), (444, 0), (555, adesso + 3600)):
-            con.execute("INSERT INTO utenti VALUES(?,?)", (tg, ferie))
+            con.execute("INSERT INTO utenti(tg_id,ferie_fino) VALUES(?,?)", (tg, ferie))
         for riga in ((1, 333, "", "attivo", 0), (2, 333, "", "attivo", 0),
                      (3, 444, "", "attivo", 0), (4, 444, "", "attivo", 0),
                      (5, 333, "", "attivo", 1000), (6, 555, "", "attivo", 0),
@@ -240327,7 +240520,7 @@ def prove_avvisi_barattolo():
     ADESSO = 2_000_000_000
     base = {"stato": "attivo", "valuta": "sats", "prezzo_sats": 100000,
             "prezzo_eur": 0, "quantita": 3, "quantita_max": 3,
-            "asta_base_sats": 0, "ferie_fino": 0}
+            "asta_base_sats": 0, "ferie_fino": 0, "ferie_dal": 0}
     f0 = foto(base, ADESSO)
     prova("la fotografia: valuta, prezzo nella sua valuta, ultimo, comprabile",
           {"v": "sats", "p": 100000, "u": False, "c": True}, f0)
@@ -240378,14 +240571,14 @@ def prove_avvisi_barattolo():
         con = sqlite3.connect(":memory:")
         con.row_factory = sqlite3.Row
         con.executescript("""
-          CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ferie_fino INTEGER DEFAULT 0);
+          CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ferie_fino INTEGER DEFAULT 0, ferie_dal INTEGER DEFAULT 0);
           CREATE TABLE annunci(id INTEGER PRIMARY KEY, titolo TEXT, venditore_id INTEGER,
             stato TEXT, valuta TEXT, prezzo_sats INTEGER, prezzo_eur REAL,
             quantita INTEGER, quantita_max INTEGER, asta_base_sats INTEGER DEFAULT 0);
           CREATE TABLE preferiti(tg_id INTEGER, annuncio_id INTEGER, creato INTEGER,
             avvisi TEXT DEFAULT NULL, avvisi_foto TEXT DEFAULT '', avvisato INTEGER DEFAULT 0,
             PRIMARY KEY(tg_id, annuncio_id));
-          INSERT INTO utenti VALUES(222, 0);
+          INSERT INTO utenti(tg_id,ferie_fino) VALUES(222, 0);
           INSERT INTO annunci VALUES(1,'Bici',222,'attivo','sats',100000,0,3,3,0);
           INSERT INTO annunci VALUES(2,'Lampada',222,'attivo','sats',50000,0,1,1,0);
         """)
@@ -248306,7 +248499,7 @@ CATEGORIE = {
     barattolo savers_proprietario visualizzazioni barattolo_in_striscia
     interesse barattolo_filtra barattolo_condiviso notifica_fail_open
     messaggio_admin avviso_contatto forma_tracking bip353 conta_feedback
-    classifica classifica_nascosta classifica_p2p classifica_recensioni_tutte ferie
+    classifica classifica_nascosta classifica_p2p classifica_recensioni_tutte ferie ferie_programmate
     stock_raccontato pausa xp inviti coorti_titoli pionieri_congelati
     conto_acquisto zone_spedizione supplemento_spedizione sconto_pacco
     forma_sconto_pacco codice_a_valore invito_codice divisione_a_ritroso sped_gratis
@@ -249877,7 +250070,7 @@ def main():
               prove_conta_feedback,
               prove_classifica, prove_classifica_nascosta, prove_classifica_p2p,
               prove_classifica_recensioni_tutte,
-              prove_ferie, prove_vetrina_reti_punto, prove_stock_raccontato, prove_pausa,
+              prove_ferie, prove_ferie_programmate, prove_vetrina_reti_punto, prove_stock_raccontato, prove_pausa,
               prove_xp, prove_inviti, prove_coorti_titoli,
               prove_pionieri_congelati,
               prove_conto_acquisto,

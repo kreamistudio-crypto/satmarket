@@ -233,3 +233,4 @@ collaudo_richieste
 collaudo_categorie_una_volta
 collaudo_estrazioni
 collaudo_hold_mercatino
+collaudo_ferie_programmate

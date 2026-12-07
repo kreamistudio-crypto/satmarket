@@ -2900,6 +2900,15 @@
   .detail-price.ferie, .detail-price.esaurito{color:var(--muted)}
   /* Anche questa non nomina .unit, per la regola qui sopra. */
   /* La riga sotto il prezzo, nella forma discreta di .asta-riga */
+  /* L'avviso delle ferie programmate (7 dic 2026): QUI un richiamo
+     c'e', al contrario delle ferie in corso — il negozio e' aperto e
+     chi passa deve accorgersene per ordinare in tempo. Arancio velato
+     sui due temi, nessun colore nuovo: e' la tinta di casa. */
+  .ferie-avviso{display:flex;gap:9px;align-items:flex-start;margin-top:10px;
+    background:rgba(255,138,0,.10);border:1px solid rgba(255,138,0,.38);
+    border-radius:14px;padding:10px 12px;font-size:13.5px;font-weight:600;
+    line-height:1.4;color:var(--ink)}
+  .ferie-avviso b{font-weight:800}
   .ferie-riga, .esaurito-riga{font-size:13px;color:var(--muted);
     font-weight:700;margin-top:4px;line-height:1.35}
   /* L'UNICA cosa che l'esaurito ha in piu' delle ferie: la FOTO si
@@ -24347,6 +24356,13 @@ function mapListing(a){
        del rientro (unix, come lampoFine e astaFine). L'annuncio resta
        in vetrina: cambia solo che non si compra. */
     ferie:a.venditore_ferie||0,
+    /* le ferie programmate (7 dic 2026): il giorno in cui il negozio
+       chiude (0 = gia' chiuso o niente in calendario), e lo stesso
+       giorno SOLO se e' gia' tempo di avvisare — la finestra la decide
+       il server (_SQL_FERIE_AVVISO). Server di ieri = due zeri = le
+       ferie di prima. */
+    ferieDal:a.venditore_ferie_dal||0,
+    ferieAvviso:a.venditore_ferie_avviso||0,
     /* lo sconto sul carrello del negozio (ago 2026): la REGOLA — il
        criterio, quanto ci vuole, quanta percentuale — non il conto,
        che resta del server. Vale per tutti gli annunci del venditore,
@@ -28307,7 +28323,10 @@ function selettoreCasaCampo(id, cfg){
   const aperto = !!(cfg.tieni && prima && prima.aperto && el(id));
   const c = SEL_CAMPI[id] = {soloData: !!cfg.soloData, min: cfg.min || 0, max: cfg.max || 0,
     vuoto: cfg.vuoto || (cfg.soloData ? 'Scegli il giorno' : 'Scegli giorno e ora'),
-    aperto: aperto, mese: aperto ? prima.mese : 0};
+    aperto: aperto, mese: aperto ? prima.mese : 0,
+    /* `dopo` (7 dic 2026, ferie programmate): chi deve sapere che il
+       valore e' cambiato — il bottone delle ferie cambia parola */
+    dopo: typeof cfg.dopo === 'function' ? cfg.dopo : null};
   const ts = selLeggi(cfg.valore, c.soloData);
   return '<input type="hidden" id="' + id + '" value="' + esc(ts ? selScrivi(ts, c.soloData) : '') + '">'
     + '<button type="button" class="sel-casa-riga' + (ts ? '' : ' vuota') + '" id="' + id + '_btn" aria-expanded="'
@@ -28330,6 +28349,7 @@ function selettoreCasaAllinea(id){
   const t = btn.querySelector('span');
   if (t) t.textContent = ts ? selParole(ts, c.soloData) : c.vuoto;
   if (c.aperto) selettoreCasaDisegna(id);
+  if (c.dopo) c.dopo();
 }
 function selettoreCasaAllineaTutti(){
   Object.keys(SEL_CAMPI).forEach(id => { if (el(id)) selettoreCasaAllinea(id); else delete SEL_CAMPI[id]; });
@@ -34680,6 +34700,10 @@ function renderNegozio(v, annunci, feedback=[], esauriti=[]){
       </div>
       ${tondi}
     </div>`;
+  /* LE FERIE PROGRAMMATE (7 dic 2026): l'avviso «ordina entro» sotto la
+     card di chi vende, solo nei giorni prima della chiusura */
+  el('negozioHeader').insertAdjacentHTML('beforeend',
+    ferieAvvisoHTML(v.ferie_avviso || 0, v.ferie_fino || 0));
   /* LE DUE PROMESSE SCENDONO SOTTO «In vetrina in questo negozio»
      (ago 2026, decisione di Andrea), e l'ordine di montaggio non
      cambia: 🚚 PRIMA della 🎁, come in Paga, in «Altri oggetti» e nel
@@ -35753,7 +35777,28 @@ function astaCifra(l){ return l.astaTop > 0 ? l.astaTop : l.astaBase; }
    torna comprabile da solo appena la data passa, senza ricaricare
    niente. Al filo esatto e' aperto, come astaViva. */
 function inFerie(l){
+  /* le ferie programmate (7 dic 2026): prima del giorno della
+     partenza il negozio e' aperto — la gemella di in_ferie */
+  if (((l && l.ferieDal) || 0)*1000 > Date.now()) return false;
   return ((l && l.ferie) || 0)*1000 > Date.now();
+}
+/* L'AVVISO DELLE FERIE PROGRAMMATE (7 dic 2026, testo approvato da
+   Andrea): nella scheda e in cima al negozio, a negozio ancora aperto,
+   perche' chi passa faccia l'ordine prima della chiusura. `dal` e' la
+   mezzanotte del giorno in cui si chiude: «ordina entro» e' il giorno
+   prima, cioe' l'ultimo secondo prima di `dal`. */
+function ferieAvvisoHTML(dal, fino){
+  if (!dal || dal*1000 <= Date.now() || !(fino > dal)) return '';
+  return `<div class="ferie-avviso">🌴 <span><b>${conArticolo('Dal', ferieData(dal))} ${conArticolo('al', ferieData(fino))} il negozio è in ferie:</b> se ti serve, ordina entro ${conArticolo('il', ferieData(dal - 1))}.</span></div>`;
+}
+/* L'ARTICOLO DAVANTI AL GIORNO (7 dic 2026): «entro l'11 dicembre»,
+   «dall'8», mai «entro il 11». I giorni che vogliono l'apostrofo sono
+   due, 8 e 11 (si leggono «otto», «undici»). Gemello di
+   con_articolo del server. */
+function conArticolo(prep, giorno){
+  if (!/^(8|11)\b/.test(String(giorno))) return `${prep} ${giorno}`;
+  const elisa = {il: "l'", Il: "L'", dal: "dall'", Dal: "Dall'", al: "all'", Al: "All'"};
+  return (elisa[prep] || prep + ' ') + giorno;
 }
 const MESI_IT = ['gennaio','febbraio','marzo','aprile','maggio','giugno',
   'luglio','agosto','settembre','ottobre','novembre','dicembre'];
@@ -42888,6 +42933,7 @@ function openDetail(id){
           <div class="eur-hint">${prezzoParte(asta ? Object.assign({}, l, {price: astaCifra(l)}) : prezzoMostrato(l)).small}</div>
           ${esa?`<div class="esaurito-riga"><b>Esaurito</b> — al momento non c'è nessun pezzo disponibile</div>`:''}
           ${ferie?`<div class="ferie-riga">🌴 <b>Il negozio è in ferie</b> — torna il ${ferieData(l.ferie)}</div>`:''}
+          ${!mio && !esa && !ferie ? ferieAvvisoHTML(l.ferieAvviso, l.ferie) : ''}
           ${!ferie && asta?`<div class="asta-riga">🔨 <b>${l.astaTop>0?'puntata in testa':"base d'asta"}</b>${l.astaPuntate>0?` · ${l.astaPuntate} offerent${l.astaPuntate===1?'e':'i'}`:''} · ${astaViva(l)?`si chiude tra <b class="asta-count mono" data-fine="${l.astaFine}">${astaResta(l.astaFine)}</b>`:'asta chiusa'}</div>`:''}
           <!-- il countdown della lampo TACE su un esaurito: le colonne
                lampo_* restano vive anche a scorte finite, e «Scade tra
@@ -52173,6 +52219,9 @@ let myInvitoCorrieri = 0, invitoCorrieriMax = 0;
    Le leve (attive, tetto in giorni) arrivano dal server come tutte le
    altre — il client non ne tiene una copia a memoria. */
 let myFerieFino = 0, ferieLeve = null;
+/* le ferie programmate (7 dic 2026): il giorno in cui chiudo, 0 =
+   niente in calendario (o gia' partito: da li' sono ferie e basta) */
+let myFerieDal = 0;
 /* Il banner del negozio: quel che il server dice del MIO (compreso
    cio' che aspetta una decisione e il motivo di un rifiuto — e' il
    mio profilo) e le sue leve. `bannerScelta` e' la foto appena scelta
@@ -59514,16 +59563,32 @@ function renderFerie(){
     box.innerHTML = ''; return;
   }
   if (sez) sez.style.display = '';
-  const chiuso = (myFerieFino||0)*1000 > Date.now();
+  const ora = Date.now();
+  /* TRE STATI (7 dic 2026): aperto, ferie PROGRAMMATE (il giorno di
+     chiusura e' ancora davanti), chiuso. Le due ultime non sono mai
+     vere insieme: alla partenza il server rimette `ferie_dal` a zero. */
+  const programmate = (myFerieDal||0)*1000 > ora && myFerieFino > myFerieDal;
+  const chiuso = !programmate && (myFerieFino||0)*1000 > ora;
+  /* il campo «Chiudo il» nasce solo a leva accesa — ma chi ha gia'
+     programmato le vede sempre, anche se poi la leva si spegne */
+  const conDal = programmate || (!chiuso && !!ferieLeve.programmate);
   el('ferieConta').textContent = chiuso
-    ? `chiuso fino al ${ferieData(myFerieFino)}` : '';
+    ? `chiuso fino al ${ferieData(myFerieFino)}`
+    : programmate ? `${conArticolo('dal', ferieDataCorta(myFerieDal))} ${conArticolo('al', ferieDataCorta(myFerieFino))}` : '';
   /* il valore di default del campo: domani, che e' la scelta piu'
      probabile di chi apre il cassetto per chiudere */
-  const dom = new Date(Date.now() + 86400000).toISOString().slice(0,10);
-  const max = new Date(Date.now() + (ferieLeve.max_giorni||90)*86400000)
-    .toISOString().slice(0,10);
-  const val = chiuso
-    ? new Date(myFerieFino*1000).toISOString().slice(0,10) : dom;
+  const iso = t => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; };
+  const dom = iso(ora + 86400000);
+  const maxG = (ferieLeve.max_giorni||90);
+  const val = (chiuso || programmate) ? iso(myFerieFino*1000) : dom;
+  const valDal = programmate ? iso(myFerieDal*1000) : '';
+  /* il tetto del rientro si conta dalla partenza, come sul server: da
+     oggi per le ferie di subito, dal giorno scelto per le programmate */
+  const maxRientro = () => {
+    const d = el('ferieDal')?.value;
+    const base = d ? selLeggi(d, true) : Math.floor(ora/1000);
+    return base + maxG*86400 + 86399;
+  };
   box.innerHTML = `
     <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">
       ${chiuso
@@ -59532,11 +59597,30 @@ function renderFerie(){
            in vetrina, col prezzo in grigio: nessuno può comprarli,
            fare offerte o puntare. Al rientro tornano comprabili da
            soli — non devi fare niente.`
+        : programmate
+        ? `Le tue ferie sono programmate: <b style="color:var(--ink)">chiudi
+           ${conArticolo('il', ferieData(myFerieDal))} e riapri ${conArticolo('il', ferieData(myFerieFino))}</b>.
+           Fino ad allora si compra come sempre, e chi visita il negozio
+           e i tuoi annunci vede l'avviso. ${conArticolo('Il', ferieData(myFerieDal))} il
+           negozio si chiude da solo.`
         : `Parti? Chiudi il negozio e dì quando torni. I tuoi annunci
            <b style="color:var(--ink)">restano in vetrina</b> ma non si
            comprano, e chi guarda vede la data del tuo rientro.
-           Non si chiude con affari da spedire o aste in corso.`}</div>
+           Non si chiude con affari da spedire o aste in corso.
+           ${conDal ? `<div style="margin-top:8px">Parti più avanti? Scegli
+           anche il giorno in cui chiudi: fino ad allora si compra, e chi
+           passa dal tuo negozio vede l'avviso.</div>` : ''}`}</div>
     <div id="ferieErrore"></div>
+    ${conDal ? `<div class="field" style="margin-top:12px">
+      <label for="ferieDal_btn" style="display:flex;align-items:center">Chiudo il
+        <span style="text-transform:none;letter-spacing:0;font-weight:700;margin-left:6px">(facoltativo)</span>
+        <button type="button" id="ferieDalVia" class="ghost" aria-label="Da subito"
+          style="margin-left:auto;border:0;background:none;color:var(--muted);font-size:16px;padding:0 4px;${valDal ? '' : 'display:none'}"
+          onclick="ferieDalVia()">✕</button></label>
+      ${selettoreCasaCampo('ferieDal', {valore: valDal, soloData: true,
+          min: selLeggi(dom, true), max: selLeggi(iso(ora + maxG*86400000), true) + 86399,
+          dopo: ferieBottone})}
+    </div>` : ''}
     <div class="field" style="margin-top:12px">
       <label for="ferieData_btn">${chiuso ? 'Sposta il rientro a' : 'Torno il'}</label>
       ${/* IL SELETTORE DI CASA (12 ott 2026, pausa-leggera) al posto del
@@ -59544,22 +59628,61 @@ function renderFerie(){
            ferie. Il deposito e' un nascosto con lo STESSO id e lo stesso
            formato («2026-10-18»): `setFerie` lo legge come prima. */
         selettoreCasaCampo('ferieData', {valore: val, soloData: true, vuoto: 'Scegli il giorno',
-          min: selLeggi(dom, true), max: selLeggi(max, true) + 86399})}
+          min: selLeggi(dom, true), max: maxRientro})}
     </div>
-    <button class="btn ${chiuso?'ghost':'orange'}" style="margin-top:0" onclick="setFerie()">
-      ${chiuso ? '📅 Sposta la data' : '🌴 Chiudi il negozio'}</button>
-    ${chiuso ? `<button class="btn orange" onclick="setFerie(true)">☀️ Riapri adesso</button>` : ''}`;
+    <button class="btn ${(chiuso||programmate)?'ghost':'orange'}" id="ferieVai" style="margin-top:0" onclick="setFerie()">
+      ${chiuso ? '📅 Sposta la data' : programmate ? '📅 Cambia le date'
+        : valDal ? '📅 Programma le ferie' : '🌴 Chiudi il negozio'}</button>
+    ${chiuso ? `<button class="btn orange" onclick="setFerie(true)">☀️ Riapri adesso</button>` : ''}
+    ${programmate ? `<button class="btn ghost" onclick="setFerie(true)">✕ Annulla le ferie</button>` : ''}`;
+}
+/* il giorno corto per il titolo del cassetto: «20 dic» */
+function ferieDataCorta(ts){
+  const d = new Date(ts*1000);
+  return `${d.getDate()} ${MESI_IT[d.getMonth()].slice(0,3)}`;
+}
+/* il bottone segue il campo «Chiudo il»: con un giorno scelto si
+   PROGRAMMA, senza si chiude da subito (a ferie gia' programmate resta
+   «Cambia le date»). La ✕ accanto all'etichetta svuota il campo. */
+function ferieBottone(){
+  const b = el('ferieVai'), via = el('ferieDalVia');
+  const v = el('ferieDal')?.value || '';
+  if (via) via.style.display = v ? '' : 'none';
+  const programmate = (myFerieDal||0)*1000 > Date.now() && myFerieFino > myFerieDal;
+  if (!b || programmate || (myFerieFino||0)*1000 > Date.now()) return;
+  b.textContent = v ? '📅 Programma le ferie' : '🌴 Chiudi il negozio';
+}
+function ferieDalVia(){
+  haptic();
+  const inp = el('ferieDal');
+  if (!inp) return;
+  inp.value = '';
+  selettoreCasaAllinea('ferieDal');
 }
 async function setFerie(riapri){
   haptic();
   if (DEMO) { toast('In demo si guarda soltanto 🙂'); return; }
-  let fino = 0;
+  let fino = 0, dal = 0;
   if (!riapri){
     const v = el('ferieData')?.value;
     if (!v) { toast('Scegli la data del rientro'); return; }
     /* mezzogiorno locale: cosi' il giorno scelto e' quello giusto in
        qualunque fuso, senza sorprese da mezzanotte */
     fino = Math.floor(new Date(v + 'T12:00:00').getTime()/1000);
+    /* la partenza invece e' la MEZZANOTTE del giorno scelto: da li' il
+       negozio e' chiuso, e «ordina entro» e' il giorno prima */
+    const vd = el('ferieDal')?.value;
+    if (vd) {
+      if (vd >= v) { toast('Il giorno in cui chiudi deve venire prima del rientro.', 5000); return; }
+      dal = Math.floor(new Date(vd + 'T00:00:00').getTime()/1000);
+    }
+  } else if ((myFerieDal||0)*1000 > Date.now()) {
+    chiediConferma({
+      titolo: 'Annullare le ferie programmate?',
+      corpo: "Il negozio resta aperto e l'avviso sparisce.",
+      etichetta: '✕ Annulla le ferie',
+      poi: () => inviaFerie(0, 0, true)});
+    return;
   } else {
     chiediConferma({
       titolo: 'Riapri il negozio adesso?',
@@ -59568,16 +59691,16 @@ async function setFerie(riapri){
       poi: () => inviaFerie(0)});
     return;
   }
-  inviaFerie(fino);
+  inviaFerie(fino, dal);
 }
-async function inviaFerie(fino){
+async function inviaFerie(fino, dal, annulla){
   const box = el('ferieErrore');
   if (box) box.innerHTML = '';
   let d = {};
   try {
     const r = await fetch(`${API_BASE}/me/ferie`,
       {method:'POST', headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
-       body: JSON.stringify({fino})});
+       body: JSON.stringify({fino, dal: dal || 0})});
     d = await r.json().catch(()=>({}));
     if (!r.ok) {
       /* l'elenco degli impegni aperti vive nel cassetto: e' lungo, e
@@ -59594,10 +59717,12 @@ async function inviaFerie(fino){
       return;
     }
     myFerieFino = d.ferie_fino || 0;
+    myFerieDal = d.ferie_dal || 0;
   } catch(e) { toast('Rete assente: riprova'); return; }
   renderFerie();
-  toast(myFerieFino
-    ? `🌴 Negozio chiuso: riapre il ${ferieData(myFerieFino)}`
+  toast(annulla ? 'Ferie annullate: il negozio resta aperto'
+    : myFerieDal ? `📅 Ferie programmate: chiudi ${conArticolo('il', ferieData(myFerieDal))}`
+    : myFerieFino ? `🌴 Negozio chiuso: riapre il ${ferieData(myFerieFino)}`
     : '☀️ Bentornato: i tuoi annunci sono di nuovo comprabili');
 }
 
@@ -140944,6 +141069,7 @@ async function avvia(){
     myInvitoCorrieri = me.invito_corrieri || 0;
     invitoCorrieriMax = me.invito_corrieri_max || 0;
     myFerieFino = me.ferie_fino || 0;
+    myFerieDal = me.ferie_dal || 0;
     ferieLeve = me.ferie_leve || null;   // server di ieri = cassetto assente
     bannerLeve = me.banner_leve || null; // idem: leva assente = niente cassetto
     myBanner = {stato: me.banner_stato || '', motivo: me.banner_motivo || '',

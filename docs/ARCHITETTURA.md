@@ -14747,6 +14747,62 @@
   volte per ferie sarebbe una raffica verso i relay per
   un'informazione che lì non cambia nulla — su Nostr non si compra
   dentro Barattolo. Le ferie restano una regola di CASA.
+  LE FERIE PROGRAMMATE 🌴📅 (7 dic 2026, richiesta di Andrea): oltre
+  al rientro, il giorno in cui si chiude — facoltativo. Colonna
+  `utenti.ferie_dal` (0 = da subito, e il DEFAULT e' la migrazione: le
+  ferie di prima restano identiche). IL GATE RESTA IN LETTURA anche per
+  la partenza: `in_ferie(ferie_fino, adesso, ferie_dal)` e' falso
+  prima di `ferie_dal`, vero dal suo filo esatto (la partenza e' gia'
+  ferie, il rientro e' gia' aperto: le due porte si danno il cambio
+  senza buco). Nessun orologio chiude il negozio, cosi' come nessuno lo
+  riapre. Il terzo argomento ha il default solo per le prove di ieri:
+  in server.py OGNI chiamata lo passa, e la sentinella di
+  `prove_ferie_programmate` conta gli argomenti di ognuna (una lettura
+  che lo dimentica chiuderebbe in anticipo chi ha solo programmato).
+  Le quattro letture SQL (sbaratto, soglie delle occasioni, mensola)
+  hanno la loro forma `(ferie_fino<=? OR ferie_dal>?)`.
+  IL GIORNO DI PARTENZA e' la mezzanotte LOCALE del giorno scelto
+  (setFerie), il rientro resta a mezzogiorno: il server, che vive in
+  UTC, legge la partenza con `PARTENZA_A_MEZZOGIORNO` in avanti per
+  scrivere il giorno giusto.
+  L'AVVISO (`ferieAvvisoHTML`, scheda di chi guarda e cima del
+  negozio, MAI sulle card della home): «Dal X al Y il negozio è in
+  ferie: se ti serve, ordina entro il giorno prima». La FINESTRA
+  (`FERIE_AVVISO_GIORNI`, 14) la decide il server: `_SQL_FERIE_AVVISO`
+  nei due cataloghi (alias `venditore_ferie_avviso`, la partenza solo
+  se e' tempo di avvisare, altrimenti 0) e `ferie_avviso` nel profilo
+  di /api/negozio — cosi' vale identica per l'anonimo della vetrina,
+  che /api/me non ce l'ha, e il client non ricopia un numero che la
+  leva puo' cambiare. Il GATE invece legge `venditore_ferie_dal`, che
+  viaggia sempre.
+  PROGRAMMARE TRATTIENE MENO (`_impegni_prima_della_partenza`): solo
+  un'asta o una lampo che SCAVALCANO la partenza. Ordini da spedire e
+  accordi da pagare no: c'e' il tempo per chiuderli, e trattenere
+  quelli vorrebbe dire non poter programmare mai, che e' il contrario
+  della richiesta. La porta di servizio la chiude
+  `guardia_partenza_ferie` in `lancia_lampo`, nel ramo asta di
+  `pubblica()` e in `rilancia_asta_deserta`: con le ferie in calendario
+  una gara o uno sconto nuovi devono finire PRIMA della partenza.
+  ALLA PARTENZA SI CHIUDE LO STESSO (decisione di Andrea, 7 dic 2026):
+  chi ha visto la data deve poterci contare. `parti_per_ferie`
+  (orologio, prima della scopa) fa quel che la chiusura da subito fa
+  nella sua transazione: le offerte pendenti E gli accordi accettati
+  non ancora pagati decadono col 🕊 («l'accordo decade» per questi);
+  quelli con `ordine_id` restano (un pagamento in viaggio: l'ordine
+  pagato si spedisce come tutti); gli ordini pagati restano dove sono,
+  coi solleciti di sempre. Poi `ferie_dal` torna a zero, che fa da
+  timbro: il turno dopo non ripete niente. Strada scartata: RIMANDARE
+  la chiusura finche' tutto e' chiuso — la data detta in vetrina
+  diventerebbe falsa, e il negozio potrebbe restare aperto con il
+  venditore gia' via.
+  «DOMANI CHIUDI» (`avvisa_partenza_ferie`, stessa leva del rientro
+  `FERIE_PREAVVISO_ORE`, timbro `ferie_partenza_avvisata` PRIMA
+  dell'invio, rimesso a zero da ogni nuova data) conta gli ordini
+  `locked`. Il «domani riapri» non parte per chi non e' ancora partito.
+  LA LEVA `FERIE_PROGRAMMATE` (accesa di serie) spenta toglie il campo
+  e rifiuta nuove programmazioni, ma NON chiude in anticipo chi ha gia'
+  programmato. Le frasi nuove dicono «l'11», «dall'8»
+  (`conArticolo`/`con_articolo`); quelle di prima no, non toccate.
   Offerta lampo ⚡ (lug 2026, modello Vinted «sconto ai follower»):
   sconto PUBBLICO a percentuale, a tempo, sul SOLO articolo —
   spedizione e protezione si sommano sopra, e il listino NON si tocca

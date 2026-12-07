@@ -649,6 +649,12 @@ MAX_RILANCI_OFFERTA = 2      # quante volte chi compra puo' RILANCIARE
 FERIE_ATTIVE = True          # interruttore generale (False = spento)
 FERIE_MAX_GIORNI = 90        # quanto in la' puo' stare la data di rientro
 FERIE_PREAVVISO_ORE = 24     # «domani riapri» (0 = nessun promemoria)
+# Ferie programmate: il venditore sceglie anche il giorno in cui chiude.
+# Fino ad allora si compra, e chi visita negozio e annunci vede l'avviso
+# «ordina entro il...». Spenta, si chiude solo da subito (le ferie gia'
+# programmate restano).
+FERIE_PROGRAMMATE = True     # accesa di serie
+FERIE_AVVISO_GIORNI = 14     # da quanti giorni prima si vede l'avviso
 
 # --- Il banner del negozio -------------------------------------------
 # L'insegna che il venditore appende sopra il suo catalogo: una foto e

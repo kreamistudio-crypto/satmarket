@@ -1576,3 +1576,9 @@ frase: Nel P2P si paga anche in GRAM (la moneta di TON, ex Toncoin), XRP e HYPE 
 dove: il foglio «Pubblica» del P2P (valute Gram, XRP e HYPE), il foglio dei recapiti sotto l'indirizzo, la pagina dello scambio di chi paga, on-chain e Lightning.
 leva: P2P_GRAM_XRP_HYPE_ATTIVO
 pubblico: sì
+
+## 2026-12-07 · ferie-programmate
+frase: Le ferie del negozio ora si programmano in anticipo. In «🌴 Negozio in ferie» scegli anche il giorno in cui chiudi: fino ad allora vendi come sempre, chi visita il tuo negozio e i tuoi annunci vede «Dal 20 dicembre al 7 gennaio il negozio è in ferie: se ti serve, ordina entro il 19 dicembre», e quel giorno il negozio si chiude da solo. Il giorno prima il bot te lo ricorda.
+dove: Profilo → «Il tuo negozio» → «🌴 Negozio in ferie» (campo «Chiudo il», facoltativo); l'avviso nella scheda degli annunci e in cima alla pagina del negozio.
+leva: FERIE_PROGRAMMATE
+pubblico: sì
