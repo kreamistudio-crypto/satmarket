@@ -83848,6 +83848,15 @@ def _presa_offerta_p2p(con, info: dict, io, adesso: int) -> str:
     aperte e il filtro di chi ha pubblicato). Un conto che non riesce
     non chiude la porta, come nelle due porte."""
     if info["onchain"]:
+        # ...e i cancelli della valuta della presa, la leva delle monete
+        # nuove compresa (7 dic 2026, revisione della promozione): a leva
+        # spenta un ordine con gli USDT su Solana non si riserva a nessuno
+        try:
+            perche = p2p_onchain_cancelli_presa(info["riga"], int(io or 0))
+        except Exception:
+            perche = ""
+        if perche:
+            return perche
         try:
             return _p2p_onchain_porta_presa(con, info["riga"], int(io or 0), adesso)
         except Exception:
@@ -137673,6 +137682,34 @@ def _p2p_onchain_porta_presa(con, o, tg_id: int, adesso: int) -> str:
     return P2P_ONCHAIN_NO_FILTRO.get(motivo, P2P_ONCHAIN_NO_FILTRO["filtro"]).format(n=soglia)
 
 
+def p2p_onchain_cancelli_presa(o, tg_id: int) -> str:
+    """I CANCELLI DELLA VALUTA DI CHI PRENDE: '' se `tg_id` puo' prendere
+    quest'ordine per la sua valuta, sennò il perche' (un 409). Chi ha
+    pubblicato deve poter ancora scambiare on-chain; in USDT (2 nov 2026)
+    li prende solo chi li puo' usare, e chi ha pubblicato deve poterli
+    usare ancora; in franchi o in moneta (16 nov 2026) li prende chi li
+    vede; e una moneta nuova (7 dic 2026, cantiere p2p-reti-monete) solo
+    a leva accesa. UNA FUNZIONE SOLA (7 dic 2026, revisione della
+    promozione): la chiedono la presa, la cauzione e «Fai un'offerta»,
+    perche' una cauzione bloccata o una riserva di dieci minuti per uno
+    scambio che poi non si puo' prendere fermano sats e ordini per niente."""
+    if not p2p_onchain_ammesso(o["maker_id"]):
+        return "Chi ha pubblicato non può più scambiare on-chain adesso"
+    usdt = p2p_onchain_usdt(o)
+    if usdt and not p2p_onchain_usdt_ammesso(tg_id):
+        return "Quest'ordine si paga in USDT, che per te non sono accesi"
+    if usdt and not p2p_onchain_usdt_ammesso(o["maker_id"]):
+        return "Chi ha pubblicato non può più scambiare in USDT adesso"
+    if p2p_onchain_chf(o) and not p2p_chf_ammesso(tg_id):
+        return "Quest'ordine si paga in franchi, che per te non sono accesi"
+    coin_o = p2p_onchain_coin(o)
+    if coin_o and not p2p_coin_ammesso(tg_id):
+        return f"Quest'ordine si paga in {coin_o['moneta']}, che per te non sono accesi"
+    if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):
+        return "Questa moneta adesso non è accesa"
+    return ""
+
+
 def p2p_onchain_giudica_contanti(metodi, euro_cent, zona, tetto_contanti: int,
                                  valuta: str = "EUR") -> str:
     """PURA: IL CONTANTI DI PERSONA ON-CHAIN HA LE REGOLE DEL LIGHTNING
@@ -139315,11 +139352,12 @@ async def p2p_onchain_cauzione_chiedi(oid: int, req: Request,
             raise HTTPException(409, "È il tuo ordine: non puoi prenderlo")
         if o["stato"] != "pending" or int(o["scade"]) <= adesso:
             raise HTTPException(409, "Quest'ordine non è più nel libro")
-        # (7 dic 2026, revisione della promozione) la leva delle monete
-        # nuove vale anche qui, come alla presa: a leva spenta niente
-        # cauzione bloccata per uno scambio che poi non si può prendere
-        if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):
-            raise HTTPException(409, "Questa moneta adesso non è accesa")
+        # (7 dic 2026, revisione della promozione) i cancelli della valuta
+        # della presa valgono anche qui, la leva delle monete nuove compresa:
+        # niente cauzione bloccata per uno scambio che poi non si può prendere
+        perche = p2p_onchain_cancelli_presa(o, user["id"])
+        if perche:
+            raise HTTPException(409, perche)
         scelto = p2p_onchain_metodo_presa(o, d.get("metodo"))
         # (4 dic 2026 notte, revisione della promozione) la leva della posta
         # e la sua porticina valgono anche qui, non solo alla pubblicazione
@@ -139928,28 +139966,14 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
             raise HTTPException(409, "È il tuo ordine: non puoi prenderlo")
         if o["stato"] != "pending" or int(o["scade"]) <= adesso:
             raise HTTPException(409, "Quest'ordine non è più nel libro")
-        if not p2p_onchain_ammesso(o["maker_id"]):
-            raise HTTPException(409, "Chi ha pubblicato non può più scambiare "
-                                     "on-chain adesso")
-        # in USDT (2 nov 2026): li prende solo chi li puo' usare, e chi ha
-        # pubblicato deve poterli usare ancora
+        # i cancelli della valuta (chi ha pubblicato, USDT, franchi, monete,
+        # la leva delle monete nuove): una funzione sola, la stessa della
+        # cauzione e di «Fai un'offerta» (7 dic 2026, revisione della promozione)
+        perche = p2p_onchain_cancelli_presa(o, user["id"])
+        if perche:
+            raise HTTPException(409, perche)
         usdt = p2p_onchain_usdt(o)
-        if usdt and not p2p_onchain_usdt_ammesso(user["id"]):
-            raise HTTPException(409, "Quest'ordine si paga in USDT, che per te "
-                                     "non sono accesi")
-        if usdt and not p2p_onchain_usdt_ammesso(o["maker_id"]):
-            raise HTTPException(409, "Chi ha pubblicato non può più scambiare "
-                                     "in USDT adesso")
-        # in franchi o in moneta (16 nov 2026): li prende chi li vede
-        if p2p_onchain_chf(o) and not p2p_chf_ammesso(user["id"]):
-            raise HTTPException(409, "Quest'ordine si paga in franchi, che per te "
-                                     "non sono accesi")
         coin_o = p2p_onchain_coin(o)
-        if coin_o and not p2p_coin_ammesso(user["id"]):
-            raise HTTPException(409, f"Quest'ordine si paga in {coin_o['moneta']}, che "
-                                     "per te non sono accesi")
-        if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):
-            raise HTTPException(409, "Questa moneta adesso non è accesa")
         # PIU' RETI (7 dic 2026, cantiere p2p-reti-monete): chi prende sceglie
         # la rete con le pillole, come su Lightning, e senza scelta non si
         # prende: e' la rete dove andranno indirizzo, QR e id della transazione

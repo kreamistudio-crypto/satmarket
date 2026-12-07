@@ -173392,12 +173392,17 @@ def prove_p2p_onchain_usdt():
            mini.count("myP2POnchainUsdt = !!me.p2p_onchain_usdt;")))
     pub = pezzo("p2p_onchain_pubblica_rotta")
     pre = pezzo("p2p_onchain_prendi")
+    # (7 dic 2026, revisione della promozione) i cancelli della presa stanno
+    # in una funzione sola, che la presa chiama (e la cauzione e le offerte)
+    canc = pezzo("p2p_onchain_cancelli_presa")
+    chiama = ('perche = p2p_onchain_cancelli_presa(o, user["id"])\n        if perche:\n'
+              '            raise HTTPException(409, perche)')
     prova("i cancelli in ogni porta: pubblicare, prendere (chi prende E chi ha "
           "pubblicato), il libro, gli avvisi «ordine nuovo»",
           (True, True, True, True, True),
           ("if usdt and not p2p_onchain_usdt_ammesso(user[\"id\"]):" in pub,
-           "if usdt and not p2p_onchain_usdt_ammesso(user[\"id\"]):" in pre,
-           "if usdt and not p2p_onchain_usdt_ammesso(o[\"maker_id\"]):" in pre,
+           "if usdt and not p2p_onchain_usdt_ammesso(tg_id):" in canc and chiama in pre,
+           "if usdt and not p2p_onchain_usdt_ammesso(o[\"maker_id\"]):" in canc,
            "if p2p_onchain_usdt(o) and not usdt_si:" in pezzo("_p2p_onchain_libro"),
            "if usdt and not p2p_onchain_usdt_ammesso(tg):" in pezzo("_accoda_onchain_nuovo_p2p")))
     prova("a mercato in USDT i sats si contano col dollaro, la stima del libro "
@@ -176030,8 +176035,10 @@ def prove_p2p_onchain_valute():
            # (27 nov 2026, intervallo-onchain) ...e in fondo i due capi dell'intervallo
            '             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0))' in pub
            and '("fiat", "TEXT DEFAULT \'\'")' in pezzo("_p2p_onchain_prepara"),
-           'if coin_o and not p2p_coin_ammesso(user["id"]):' in pre
-           and 'if p2p_onchain_chf(o) and not p2p_chf_ammesso(user["id"]):' in pre,
+           # (7 dic 2026) nella funzione sola dei cancelli, che la presa chiama
+           'if coin_o and not p2p_coin_ammesso(tg_id):' in pezzo("p2p_onchain_cancelli_presa")
+           and 'if p2p_onchain_chf(o) and not p2p_chf_ammesso(tg_id):' in pezzo("p2p_onchain_cancelli_presa")
+           and 'perche = p2p_onchain_cancelli_presa(o, user["id"])' in pre,
            "prezzo = p2p_onchain_sats_mercato(cent, o[\"premio\"], cambio_presa)" in pre,
            "if (p2p_onchain_chf(o) and not chf_si) or (p2p_onchain_coin(o) and not coin_si):"
            in pezzo("_p2p_onchain_libro"),
@@ -176767,23 +176774,85 @@ def prove_p2p_monete_nuove():
            len(re.findall(r"(?m)^P2P_MONETE_NUOVE_ATTIVO = True$",
                           open("config_esempio.py", encoding="utf-8").read())),
            src.count('profilo["p2p_coin_nuove"] = P2P_MONETE_NUOVE_ATTIVO is True')))
-    _no409 = ('if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):\n            raise HTTPException(409, '
-              '"Questa moneta adesso non è accesa")')
+    _canc = ('perche = p2p_onchain_cancelli_presa(o, user["id"])\n        if perche:\n'
+             '            raise HTTPException(409, perche)')
     _cauz = pezzo("p2p_onchain_cauzione_chiedi")
-    prova("I FILI DELLA LEVA SUL SERVER: il libro on-chain le nasconde, pubblicare e prendere le "
-          "rifiutano, la cauzione pure (prima che nasca la hold su LND), gli avvisi e il canale "
-          "tacciono",
-          [True] * 6,
+    _offr = pezzo("_presa_offerta_p2p")
+    prova("I FILI DELLA LEVA SUL SERVER: il libro on-chain le nasconde, pubblicare le rifiuta, "
+          "prendere, la cauzione (prima che nasca la hold su LND) e «Fai un'offerta» chiedono la "
+          "stessa funzione dei cancelli, che ha la leva; gli avvisi e il canale tacciono",
+          [True] * 7,
           ["if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):\n            continue" in src,
            'if p2p_metodi_nuovi_spenti(metodi):\n        raise HTTPException(400, "Questa moneta adesso non è accesa")'
            in src,
-           _no409 in pezzo("p2p_onchain_prendi"),
+           'if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):\n        return "Questa moneta adesso non è accesa"'
+           in pezzo("p2p_onchain_cancelli_presa") and _canc in pezzo("p2p_onchain_prendi"),
            # (7 dic 2026, revisione della promozione) la cauzione chiesta a
            # leva spenta si bloccava, e poi la presa diceva 409
-           _no409 in _cauz and _cauz.index(_no409) < _cauz.index('_lnd_cauzione("POST"'),
+           _canc in _cauz and _cauz.index(_canc) < _cauz.index('_lnd_cauzione("POST"'),
+           # ...e un'offerta accettata riservava per dieci minuti un ordine
+           # con gli USDT su Solana che poi nessuno poteva prendere
+           'perche = p2p_onchain_cancelli_presa(info["riga"], int(io or 0))' in _offr
+           and _offr.index("p2p_onchain_cancelli_presa(") < _offr.index("_p2p_onchain_porta_presa("),
            "if p2p_metodi_nuovi_spenti(metodi):\n        return 0" in pezzo("_accoda_onchain_nuovo_p2p")
            and '_mn = globals().get("p2p_metodi_nuovi_spenti")' in pezzo("_accoda_nuovi_p2p"),
            "p2p_metodi_nuovi_spenti([nome])" in src])
+    # I CANCELLI DELLA PRESA, UNA FUNZIONE SOLA (7 dic 2026, revisione della
+    # promozione): la girano la presa, la cauzione e «Fai un'offerta». Il
+    # banco coi pezzi veri della valuta di un ordine; chi e' ammesso (1 ha
+    # pubblicato, 2 prende) lo dice il banco
+    ac = {"json": json}
+    for testa, chiude in (("P2P_COIN_METODI = {", "\n}\n"), ("P2P_METODI_NUOVI = frozenset({", "\n})\n"),
+                          ("P2P_ONCHAIN_RETI_USDT = {", "\n}\n")):
+        i = src.index("\n" + testa) + 1
+        exec(src[i:src.index(chiude, i) + len(chiude)], ac)
+    for f in ("_p2p_onchain_campo", "_p2p_onchain_metodi", "p2p_onchain_metodi_usdt", "p2p_onchain_usdt",
+              "p2p_onchain_chf", "_coin_pm_libro", "_coin_ordine_libro", "p2p_onchain_coin",
+              "p2p_metodi_nuovi_spenti", "p2p_onchain_cancelli_presa"):
+        exec(pezzo(f), ac)
+    _no_banco = set()
+    ac.update(p2p_onchain_ammesso=lambda tg: (tg, "onchain") not in _no_banco,
+              p2p_onchain_usdt_ammesso=lambda tg: (tg, "usdt") not in _no_banco,
+              p2p_chf_ammesso=lambda tg: (tg, "chf") not in _no_banco,
+              p2p_coin_ammesso=lambda tg: (tg, "coin") not in _no_banco)
+
+    def cancelli(metodi, fiat="", spenti=(), leva=True):
+        _no_banco.clear()
+        _no_banco.update(spenti)
+        ac["P2P_MONETE_NUOVE_ATTIVO"] = leva
+        return ac["p2p_onchain_cancelli_presa"](
+            {"maker_id": 1, "metodi": json.dumps(metodi), "fiat": fiat}, 2)
+    LEVA_NO = "Questa moneta adesso non è accesa"
+    prova("I CANCELLI DELLA PRESA: a leva spenta gli USDT su Solana (anche insieme a Tron) e una "
+          "moneta nuova no, gli USDT su Tron e l'euro si'; a leva accesa si'; e i cancelli di "
+          "chi prende e di chi ha pubblicato, coi perche' di sempre",
+          [LEVA_NO, LEVA_NO, LEVA_NO, "", "", "", "",
+           "Quest'ordine si paga in USDT, che per te non sono accesi",
+           "Chi ha pubblicato non può più scambiare in USDT adesso",
+           "Quest'ordine si paga in franchi, che per te non sono accesi",
+           "Quest'ordine si paga in SOL, che per te non sono accesi",
+           "Chi ha pubblicato non può più scambiare on-chain adesso"],
+          [cancelli(["USDT (Solana)"], leva=False),
+           cancelli(["USDT (Tron)", "USDT (Solana)"], leva=False),
+           cancelli(["SOL (Solana) 0.35"], leva=False),
+           cancelli(["USDT (Tron)"], leva=False), cancelli(["SEPA"], leva=False),
+           cancelli(["USDT (Solana)"]), cancelli(["SOL (Solana) 0.35"]),
+           cancelli(["USDT (Tron)"], spenti={(2, "usdt")}),
+           cancelli(["USDT (Tron)"], spenti={(1, "usdt")}),
+           cancelli(["TWINT"], fiat="CHF", spenti={(2, "chf")}),
+           cancelli(["SOL (Solana) 0.35"], spenti={(2, "coin")}),
+           cancelli(["SEPA"], spenti={(1, "onchain")})])
+    # IL LIBRO DI TAPPO (7 dic 2026, revisione della promozione): fra le
+    # valute degli avvisi dei nuovi ordini le pillole delle monete nuove,
+    # coi nomi delle pillole del telefono
+    _i = mini.index("const P2P_AVVISI_VALUTE = [")
+    _pillole = dict(re.findall(r"\['([A-Z]+)', '([^']+)'\]", mini[_i:mini.index("]];", _i) + 3]))
+    _riga = next((r for r in open(os.path.join("assistente", "sapere.md"), encoding="utf-8")
+                  if r.startswith("Gli avvisi dei nuovi ordini P2P:")), "")
+    prova("...e il libro di Tappo, alla riga degli avvisi dei nuovi ordini, nomina le pillole delle "
+          "monete nuove come le scrive il telefono",
+          [True] * 7, [f"«{_pillole.get(c, '?')}»" in _riga
+                       for c in ("SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC")])
     # IL CAMBIO NELLA STESSA DOMANDA: una tabella, gli id di CoinGecko
     prova("IL CAMBIO: le sette monete nuove nella stessa domanda a CoinGecko, coi loro id",
           {"eth": "ethereum", "xmr": "monero", "usde": "ethena-usde", "sol": "solana",
@@ -208681,8 +208750,12 @@ def prove_fai_offerta():
                                                 "mancati_30": 0, "dispute_90": 0},
            "_prese_aperte_p2p": lambda c, t, a: PRESE.get(t, 0),
            "_p2p_onchain_porta_presa": lambda c, o, t, a: PORTA_OC.get(t, ""),
+           # (7 dic 2026, revisione della promozione) ...e i cancelli della
+           # valuta della presa, finti anche loro
+           "p2p_onchain_cancelli_presa": lambda o, t: CANCELLI_OC.get(t, ""),
            "P2P_PRESE_APERTE_MAX": 3, "P2P_MANCATI_TOLLERATI": 1}
     SPENTI, FILTRI, COMPLETATI, PRESE, PORTA_OC = set(), {}, {}, {}, {}
+    CANCELLI_OC = {}
     exec(pezzo("_giudice_presa_p2p"), amb)
     j = src.index("\nP2P_ONCHAIN_NO_FILTRO = {") + 1
     exec(src[j:src.index("}\n", j) + 2], amb)
@@ -209112,7 +209185,13 @@ def prove_fai_offerta():
         cx.execute("INSERT INTO p2p_onchain_ordini VALUES(9, 'bar-onchain-rev', 'pending', ?, ?, 2,"
                    " 1, '[\"SEPA\"]', 'buy', 5000, 0)", (T0 + 86400, V))
         cx.commit()
+        # (7 dic 2026, revisione della promozione) i cancelli della valuta
+        # vengono prima della porta, col loro perche' (la leva delle monete
+        # nuove: gli USDT su Solana a leva spenta)
+        CANCELLI_OC[D] = "Questa moneta adesso non è accesa"
         PORTA_OC[D] = "la porta on-chain dice no"
+        filtro.append(Or(cx, "bar-onchain-rev", D, T0)[1])
+        CANCELLI_OC.clear()
         filtro.append(Or(cx, "bar-onchain-rev", D, T0)[1])
         PORTA_OC.clear()
         filtro.append(bool(Or(cx, "bar-onchain-rev", D, T0)[0]))
@@ -209135,12 +209214,21 @@ def prove_fai_offerta():
           "nuovo per una seconda offerta no",
           ["rifatta", "Il nuovo ordine non è quello dell'offerta"], vero["nuovo"])
     prova("REVISIONE 5: chi riceverebbe la riserva deve poter prendere — il filtro (anche se "
-          "cambia prima del «si'»), le prese aperte, il P2P acceso, la porta on-chain",
+          "cambia prima del «si'»), le prese aperte, il P2P acceso, i cancelli della valuta "
+          "on-chain (7 dic 2026) e la porta on-chain",
           ["Quest'ordine lo può prendere solo chi ha almeno 5 scambi completati",
            "Quest'ordine lo può prendere solo chi ha almeno 5 scambi completati",
            "Hai già troppi scambi aperti: chiudine uno prima di fare un'offerta",
            "Le offerte nel P2P per te non sono ancora attive",
+           "Questa moneta adesso non è accesa",
            "la porta on-chain dice no", True], vero["presa"])
+    _sc = ('        try:\n            perche = p2p_onchain_cancelli_presa(info["riga"], int(io or 0))\n'
+           '        except Exception:\n            perche = ""\n')
+    assert blocco.count(_sc) == 1
+    prova("controprova: senza i cancelli della valuta l'offerta su un ordine on-chain con la moneta "
+          "spenta arriverebbe alla porta (e si riserverebbe a chi poi non puo' prendere)",
+          "la porta on-chain dice no",
+          revisione(blocco.replace(_sc, '        perche = ""\n'))["presa"][4])
     rotti_rev = {
         "preso": ('ancora = isinstance(_offribile_ln_p2p(con, r["ordine"]), dict)', "ancora = True"),
         "due_si": ("    if _accettata_su_ordine_p2p(con, oid, escludi, adesso):",

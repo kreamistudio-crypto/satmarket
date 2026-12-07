@@ -37725,6 +37725,9 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   `cambio_noto_ora` non piu' vecchio di `P2P_ONCHAIN_CAMBIO_FRESCO_S`);
   la porta della presa `_p2p_onchain_porta_presa` (la pausa di chi
   pubblica, poi il filtro con `_reputazione_p2p` e `_giudice_presa_p2p`);
+  i cancelli della valuta `p2p_onchain_cancelli_presa` (chi ha
+  pubblicato, USDT, franchi, monete, la leva delle monete nuove): una
+  funzione sola per la presa, la cauzione e «Fai un'offerta» (7 dic 2026);
   la pausa nella busta come `pausa_fino` (letta con la fotografia); il
   paracadute in `_p2p_onchain_passata_paracadute` dentro la ronda, coi
   giudici puri del Lightning, che annulla da se' (`chiuso_perche =

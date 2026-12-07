@@ -349,6 +349,11 @@ def main():
     prova("chi prende senza gli USDT trova 409 col perche', anche se chi ha "
           "pubblicato li ha", (409, True),
           (r.status_code, "che per te non sono accesi" in r.json()["detail"]))
+    # (7 dic 2026, revisione della promozione) ...e la cauzione ha gli
+    # stessi cancelli della presa: niente hold bloccata per niente
+    r = gesto(888, oid, "cauzione")
+    prova("...e chiedere la cauzione pure, con lo stesso perche'", (409, True),
+          (r.status_code, "che per te non sono accesi" in r.json()["detail"]))
     SRV.p2p_usdt_ammesso = vero
     gesto(999, oid_euro, "annulla")
 
