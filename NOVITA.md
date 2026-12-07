@@ -1564,3 +1564,9 @@ frase: Con $₿aratto ora paghi anche in USDT, su Tron, Ethereum o Solana: in ca
 dove: la cassa di un oggetto (sotto il tasto «$₿aratto»), la pagina dell'ordine («Manda N USDT su …»), il cassetto «Salvadanaio di vendita» («Come ricevi euro o USDT») e la home.
 leva: VIA_EURO_USDT
 pubblico: no
+
+## 2026-12-07 · screenshot-paycode
+frase: Con Barattozon non devi più copiare a mano il PayCode: tocca «📷 Carica lo screenshot del PayCode» e scegli lo screenshot dell'app di Amazon (o del PDF). Il telefono legge da solo importo, PayCode, scadenza e codice a barre e riempie i campi; tu controlli e vai avanti. Lo legge il tuo telefono: l'immagine non parte e non si salva.
+dove: il foglio «🧾 Il tuo PayCode Amazon» quando prendi un Barattozon in «Compra BTC», e il foglio «Pubblica» di Barattozon in «Vendi BTC».
+leva: BZ_SCREENSHOT_ATTIVO
+pubblico: sì

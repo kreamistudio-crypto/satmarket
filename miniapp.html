@@ -7874,6 +7874,10 @@
      ogni tappa porta il suo numero in un tondo che si spegne in
      verde a passo fatto; i due riquadri del PayCode (chi compra) e
      del controllo (chi vende) hanno lo stesso vestito del recapito */
+  /* lo screenshot del PayCode (7 dic 2026) */
+  .bz-foto{margin:4px 0 12px}
+  .bz-foto .bz-foto-tasto{width:100%}
+  .bz-foto-esito:empty{display:none}
   .p2p-percorso-testa{font-size:13px;font-weight:800;color:var(--sats-text);
     background:var(--sats-soft);border-radius:12px;padding:9px 12px;margin:12px 0 4px}
   .p2p-tappa-n{display:inline-flex;align-items:center;justify-content:center;
@@ -17129,7 +17133,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'f4a30bc1e8';
+const LINGUA_VER = 'e3eccee967';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -107470,6 +107474,8 @@ function apriQuantoP2P(id){
   const riga = rigaLibroP2P(id);
   if (!riga || !(riga.euroMax || (typeof bzInCompraP2P === 'function' && bzInCompraP2P(riga)))) return;
   p2pQuantoOrdine = id;
+  /* la frase dello screenshot di un'altra apertura non si porta dietro */
+  if (typeof bzFoto !== 'undefined' && !bzFoto.legge) bzFoto = {dove: '', frase: '', legge: false};
   renderQuantoP2P();
   el('sheetBg').classList.add('open');
   el('p2pQuantoSheet').classList.add('open');
@@ -107763,7 +107769,10 @@ function oreMinutiBzP2P(sec){
    interpolati): qui solo la fascia e le etichette */
 function corpoPresaBzP2P(riga){
   const max = riga.euroMax || riga.euro;
-  return '<div class="hint">Chi ha pubblicato compra sats e li paga <b>in contanti al tabacchino</b>, '
+  /* (7 dic 2026, screenshot-paycode) il tasto dello screenshot in cima */
+  return (typeof rigaScreenshotPayCodeP2P === 'function'
+      ? rigaScreenshotPayCodeP2P('presa', screenshotPayCodeP2P(), bzFoto) : '')
+    + '<div class="hint">Chi ha pubblicato compra sats e li paga <b>in contanti al tabacchino</b>, '
       + 'con un PayCode Amazon da <b>' + esc(fmtSoldiP2P(riga.euro, riga)) + ' €</b> a <b>'
       + esc(fmtEur(max)) + ' €</b>. Fai l\'ordine su Amazon scegliendo «Paga in contanti», '
       + 'poi scrivi qui i dati della mail: partono cifrati a chi compra quando i tuoi sats sono in garanzia.</div>'
@@ -119738,6 +119747,7 @@ function apriNuovoOrdineP2P(metodo){
   p2pNuovoPremioMano = false;
   p2pNuovoFasce = {aperta: false, soglia: '', sopra: ''};
   p2pNuovoTab = {ordine: '', importo: '', scade: '', barre: ''};
+  if (typeof bzFoto !== 'undefined' && !bzFoto.legge) bzFoto = {dove: '', frase: '', legge: false};
   p2pNuovoPremioTab = '';
   p2pNuovoPremioTabMano = false;
   p2pNuovoEuroVia = '';
@@ -122051,6 +122061,10 @@ function percorsoTabacchinoP2P(val){
        il codice e basta, e che alla cassa non gli chiedono un
        documento. */
     '<div class="hint">🧾 ' + esc(cappelloBzPubblicaP2P(typeof p2pNuovoOc !== 'undefined' && p2pNuovoOc)) + '</div>' +
+    /* (7 dic 2026, screenshot-paycode) il tasto dello screenshot, che
+       riempie i passi 1, 2 e 3 */
+    (typeof rigaScreenshotPayCodeP2P === 'function'
+      ? rigaScreenshotPayCodeP2P('pubblica', screenshotPayCodeP2P(), bzFoto) : '') +
     /* I PASSI 1 E 2 COME IL 3 (9 ott 2026, sera): righe di casa che
        aprono il loro foglio. Tengono l'id (ogni «manca» del giudice le
        trova) e il `value` (che `cambiaTabP2P` e `cambiaCampoNuovoP2P`
@@ -122782,6 +122796,423 @@ function moduliTotGs1128P2P(numero){
   return w.length ? w.reduce((a, x) => a + x, 0) + 2 * GS1128_QUIETE : 0;
 }
 /* ============ fine del codice a barre del PayCode ============ */
+/* ══ LO SCREENSHOT DEL PAYCODE (7 dic 2026, cantiere screenshot-paycode,
+   richiesta di Andrea: «non c'è la possibilità di caricare lo screenshot
+   del pay code e i dati vengono compilati in maniera automatica»; piano
+   approvato col suo «Facciamolo») ═══════════════════════════════════
+   Il tasto «📷 Carica lo screenshot del PayCode» sta in cima al foglio
+   di chi PRENDE un Barattozon in compra (`corpoPresaBzP2P`) e nel
+   percorso di chi PUBBLICA un «Vendi BTC» Barattozon (sì di Andrea, 7 dic
+   sera). Lo screenshot si legge SOLO SUL TELEFONO, in due modi:
+   - IL CODICE A BARRE, col lettore qui sotto, scritto da noi sulla stessa
+     tabella dei 107 segni che serve a disegnarlo (`CODE128_SEGNI`). E'
+     il dato piu' sicuro: il Code 128 ha il controllo modulo 103 e il
+     codice prodotto la sua cifra di controllo, e dentro il seriale c'e'
+     il PayCode (regola provata ora su DUE esempi veri: il PDF del 16 ott
+     e lo screenshot dell'app di Amazon del 7 dic);
+   - IMPORTO, SCADENZA E PAYCODE SCRITTI, con Tesseract.js 7 (OCR, Apache
+     2.0) servito da casa come pdf.js: il lavoratore, il nucleo wasm
+     SIMD+LSTM e il modello italiano best_int, quattro rotte esplicite,
+     mai una CDN. Si scarica solo al primo screenshot (~4,7 MB; il
+     modello resta poi nella memoria del browser) e legge in pochi
+     secondi. Un telefono senza SIMD (iPhone sotto iOS 16.4) non ha
+     l'OCR: legge il solo codice a barre, e lo dice la frase «solo una
+     parte».
+   L'IMMAGINE NON ESCE DAL TELEFONO E NON SI SALVA: si disegna su un
+   canvas, si legge, e canvas e file si buttano. Nessuna rotta la riceve.
+   SCARTATE: la lettura sul server con l'AI (l'immagine uscirebbe dal
+   telefono) e il lettore di codici a barre del browser (su iPhone non
+   c'e').
+   I DATI LETTI PASSANO DAI GIUDICI DI SEMPRE e riempiono gli stessi
+   campi che si scrivono a mano: niente parte da solo, chi vende rilegge
+   e tocca lui «Continua» (o va avanti nei passi di «Pubblica»).
+   LA LEVA `BZ_SCREENSHOT_ATTIVO` (accesa di serie, regola del 14 nov):
+   viaggia nella busta del P2P (`screenshotPayCode`); spenta, il tasto
+   non c'e' e il foglio e' quello di ieri. */
+/* PURA: le corse di una riga di grigi (0 nero … 255 bianco): le
+   larghezze alterne, in pixel CON LA VIRGOLA, a partire dalla prima
+   barra scura. La soglia e' a meta' fra il piu' scuro e il piu' chiaro
+   della riga, e il bordo di ogni barra si mette dove il grigio la
+   attraversa fra due pixel: uno screenshot rimpicciolito ha moduli da
+   2,97 pixel, e a pixel interi un 3 diventa ora 2 ora 4. */
+function corseRigaP2P(riga){
+  let lo = 255, hi = 0;
+  for (let i = 0; i < riga.length; i++) { const v = riga[i]; if (v < lo) lo = v; if (v > hi) hi = v; }
+  if (hi - lo < 60) return [];
+  const soglia = (lo + hi) / 2, bordi = [];
+  let scuro = riga[0] < soglia;
+  if (scuro) bordi.push(0);
+  for (let i = 1; i < riga.length; i++) {
+    const s = riga[i] < soglia;
+    if (s === scuro) continue;
+    const a = riga[i - 1], b = riga[i];
+    bordi.push(i - 1 + (a - soglia) / (a - b));
+    scuro = s;
+  }
+  if (scuro) bordi.push(riga.length);
+  const corse = [];
+  for (let k = 1; k < bordi.length; k++) corse.push(bordi[k] - bordi[k - 1]);
+  return corse;
+}
+/* I SEGNI PIU' VICINI. Uno schermo disegna le barre a pixel interi: con
+   moduli da 2,97 pixel una barra da uno diventa ora due pixel ora
+   quattro, e l'arrotondamento secco sbaglia (provato sullo screenshot
+   vero dell'app di Amazon). Quindi ogni segno si confronta coi 107 del
+   Code 128 e vince il piu' vicino; a fare da giudice e' poi il controllo
+   modulo 103. Si tengono i primi due perche' le prove guardano quanto
+   il primo stacca il secondo. */
+function segniViciniCode128P2P(w){
+  const tot = w[0] + w[1] + w[2] + w[3] + w[4] + w[5];
+  if (!(tot > 0)) return [];
+  const n = w.map(x => x * 11 / tot), d = [];
+  for (let v = 0; v < CODE128_SEGNI.length; v++) {
+    const s = CODE128_SEGNI[v];
+    let e = 0;
+    for (let i = 0; i < 6; i++) e += Math.abs(n[i] - Number(s[i]));
+    d.push({v: v, e: e});
+  }
+  d.sort((a, b) => a.e - b.e);
+  return d.slice(0, 2);
+}
+/* PURA: il valore di un segno dalle sue sei larghezze, o -1 se e'
+   troppo lontano da tutti (piu' di tre moduli di scarto in tutto) */
+function segnoCode128P2P(w){
+  const c = segniViciniCode128P2P(w);
+  return c.length && c[0].e <= 3 ? c[0].v : -1;
+}
+/* PURA: il controllo modulo 103 torna? `v` = start, dati, controllo */
+function controlloCode128P2P(v){
+  let s = v[0];
+  for (let k = 1; k < v.length - 1; k++) s += k * v[k];
+  return s % 103 === v[v.length - 1];
+}
+/* PURA: i valori di un Code 128 dentro le corse (start, dati e
+   controllo, senza lo stop), cercando lo start a ogni barra. [] se non
+   ce n'e' uno buono. NIENTE CORREZIONI: un controllo che non torna e'
+   un codice non letto, mai «aggiustato». Provata e tolta la strada di
+   cambiare un segno col secondo piu' vicino finche' il conto tornava:
+   su cento codici con un segno storto rendeva nove numeri SBAGLIATI
+   (con 22 segni e un modulo 103, un cambio che fa tornare il conto si
+   trova spesso). Con un segno solo cambiato invece il modulo 103 non
+   torna mai (103 e' primo): il lettore dice niente, e si legge la riga
+   dopo. */
+function valoriCode128DaCorseP2P(corse){
+  for (let i = 0; i + 6 <= corse.length; i += 2) {
+    const s = segnoCode128P2P(corse.slice(i, i + 6));
+    if (s < 103 || s > 105) continue;
+    const v = [s];
+    let j = i + 6, stop = false;
+    while (j + 6 <= corse.length) {
+      const x = segnoCode128P2P(corse.slice(j, j + 6));
+      if (x < 0) break;
+      j += 6;
+      if (x === 106) { stop = true; break; }
+      v.push(x);
+    }
+    if (stop && v.length >= 3 && controlloCode128P2P(v)) return v;
+  }
+  return [];
+}
+/* PURA: il testo dai valori (start, dati, controllo): set A, B, C coi
+   cambi; il FNC1 in testa dice «GS1» e non e' una cifra. {testo, gs1} */
+function testoCode128P2P(v){
+  if (!v || v.length < 3) return {testo: '', gs1: false};
+  let set = v[0] === 105 ? 'C' : v[0] === 104 ? 'B' : 'A', testo = '', gs1 = false;
+  for (let k = 1; k < v.length - 1; k++) {
+    const x = v[k];
+    if (x === 102) { if (k === 1) gs1 = true; else testo += '\u001d'; continue; }
+    if (set === 'C') {
+      if (x < 100) { testo += (x < 10 ? '0' : '') + x; continue; }
+      set = x === 100 ? 'B' : x === 101 ? 'A' : set; continue;
+    }
+    if (x === 99) { set = 'C'; continue; }
+    if (set === 'B' && x === 101) { set = 'A'; continue; }
+    if (set === 'A' && x === 100) { set = 'B'; continue; }
+    if (x < 64 || set === 'B' && x < 96) testo += String.fromCharCode(x + 32);
+    else if (set === 'A' && x < 96) testo += String.fromCharCode(x - 64);
+  }
+  return {testo: testo, gs1: gs1};
+}
+/* PURA: il GS1-128 di un'immagine in grigi (Uint8, larghezza `w`,
+   altezza `h`), cercato su molte righe; '' se non c'e'. Torna il numero
+   lungo SOLO se e' un GS1 di sole cifre */
+function gs1128DaGrigiP2P(grigi, w, h){
+  const passi = Math.max(1, Math.floor(h / 120));
+  for (let y = Math.floor(passi / 2); y < h; y += passi) {
+    const riga = new Float32Array(w);
+    for (let d = -2; d <= 2; d++) {
+      const yy = Math.min(h - 1, Math.max(0, y + d));
+      for (let x = 0; x < w; x++) riga[x] += grigi[yy * w + x] / 5;
+    }
+    const c = corseRigaP2P(riga);
+    if (c.length < 30) continue;
+    const t = testoCode128P2P(valoriCode128DaCorseP2P(c));
+    if (t.gs1 && /^\d{16,}$/.test(t.testo)) return t.testo;
+  }
+  return '';
+}
+/* PURA: il PayCode DAL CODICE A BARRE, quando la scritta non si e'
+   letta. Nei due esempi veri il seriale (21) e' di 19 cifre e il PayCode
+   sta dalla decima alla diciottesima: fuori da QUESTA forma, ''. Serve
+   solo da ripiego: il PayCode scritto, quando c'e', vince e si controlla
+   contro il codice (`giudizioBarrePayCodeP2P`). */
+function payCodeDaBarreP2P(numero){
+  const n = String(numero || '');
+  if (!/^01\d{14}21\d{19}$/.test(n) || !gtinBuonoP2P(n.slice(2, 16))) return '';
+  return payCodeP2P(n.slice(18 + 9, 18 + 18));
+}
+/* PURA: l'importo scritto, «33,10» (coi centesimi), o ''. Vale «EUR
+   33,10», «€ 33,10», «33,10 €» e «33,10 EUR»; se nel testo c'e'
+   «Importo», vince la prima cifra DOPO quella parola. */
+function importoDaTestoP2P(testo){
+  const t = String(testo || '');
+  const forme = /(?:EUR|€)\s*(\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,4}[.,]\d{2})(?!\d)|(?:^|[^\d.,])(\d{1,3}(?:\.\d{3})+,\d{2}|\d{1,4},\d{2})\s*(?:EUR|€)/gi;
+  const tutti = [];
+  let m;
+  while ((m = forme.exec(t))) tutti.push({i: m.index, v: m[1] || m[2]});
+  if (!tutti.length) return '';
+  const etichetta = t.search(/importo/i);
+  const scelto = (etichetta >= 0 && tutti.find(x => x.i > etichetta)) || tutti[0];
+  const v = scelto.v.replace(/\.(?=\d{3}(?:\D|$))/g, '').replace('.', ',');
+  const c = centesimiP2P(v);
+  return (!c.storto && c.n > 0) ? centesimiTestoP2P(c.n) : '';
+}
+/* i mesi della scadenza di Amazon («giovedì, 10 dicembre 2026, 09:38
+   CET»), per esteso o in tre lettere */
+const BZ_MESI = ['gen', 'feb', 'mar', 'apr', 'mag', 'giu', 'lug', 'ago', 'set', 'ott', 'nov', 'dic'];
+/* PURA: la scadenza scritta, in secondi dall'epoca, o 0. Due forme:
+   «10 dicembre 2026, 09:38 CET» (l'app; il PDF la da' senza l'anno) e
+   «10/12/2026 alle 09:38». Il fuso scritto vale (CET e MET +1, CEST e
+   MEST +2, UTC e GMT 0); senza fuso, l'ora del telefono, come il campo
+   a mano. Senza anno, l'anno che la mette avanti e non indietro. Se il
+   testo ha piu' date, vince la prima dopo «Paga prima», «scade» o
+   «entro il». `adesso` in secondi. */
+function scadenzaDaTestoP2P(testo, adesso){
+  const t = String(testo || '');
+  const ora = Math.floor(Number(adesso) || Date.now() / 1000);
+  const fusi = {CET: 1, MET: 1, CEST: 2, MEST: 2, UTC: 0, GMT: 0};
+  const tutte = [];
+  const parole = /(\d{1,2})\s+(gen|feb|mar|apr|mag|giu|lug|ago|set|ott|nov|dic)[a-zì]*\.?\s*,?\s*(\d{4})?\s*,?\s*(?:alle\s+|ore\s+)?(\d{1,2})[:.](\d{2})(?:\s*(CEST|CET|MEST|MET|UTC|GMT)\b)?/gi;
+  const cifre = /(\d{1,2})\/(\d{1,2})\/(\d{4})\s*,?\s*(?:alle\s+|ore\s+)?(\d{1,2})[:.](\d{2})(?:\s*(CEST|CET|MEST|MET|UTC|GMT)\b)?/gi;
+  let m;
+  while ((m = parole.exec(t)))
+    tutte.push({i: m.index, g: +m[1], me: BZ_MESI.indexOf(m[2].toLowerCase()), a: m[3] ? +m[3] : 0,
+                h: +m[4], mi: +m[5], fuso: m[6] ? m[6].toUpperCase() : ''});
+  while ((m = cifre.exec(t)))
+    tutte.push({i: m.index, g: +m[1], me: +m[2] - 1, a: +m[3], h: +m[4], mi: +m[5],
+                fuso: m[6] ? m[6].toUpperCase() : ''});
+  if (!tutte.length) return 0;
+  tutte.sort((x, y) => x.i - y.i);
+  const etichetta = t.search(/paga\s+prima|scad|entro\s+il/i);
+  const d = (etichetta >= 0 && tutte.find(x => x.i > etichetta)) || tutte[0];
+  if (d.me < 0 || d.me > 11 || d.g < 1 || d.g > 31 || d.h > 23 || d.mi > 59) return 0;
+  const epoca = a => {
+    if (d.fuso) {
+      const u = Date.UTC(a, d.me, d.g, d.h, d.mi, 0, 0);
+      const x = new Date(u);
+      if (x.getUTCMonth() !== d.me || x.getUTCDate() !== d.g) return 0;
+      return Math.floor(u / 1000) - fusi[d.fuso] * 3600;
+    }
+    const x = new Date(a, d.me, d.g, d.h, d.mi, 0, 0);
+    if (x.getMonth() !== d.me || x.getDate() !== d.g || x.getHours() !== d.h) return 0;
+    return Math.floor(x.getTime() / 1000);
+  };
+  if (d.a) return epoca(d.a);
+  const anno = new Date(ora * 1000).getFullYear();
+  const s = epoca(anno);
+  return s && s < ora - 30 * 86400 ? epoca(anno + 1) : s;
+}
+/* PURA: i dati dello screenshot, dal testo dell'OCR e dal numero del
+   codice a barre (uno dei due puo' mancare). Torna {pc, importo, scade,
+   barre, esito: 'tutto'|'parte'|'niente', frase}: `frase` e' la riga
+   rossa di `giudizioBarrePayCodeP2P` quando il codice a barre e' di un
+   ALTRO PayCode (allora il codice non si tiene). */
+function datiScreenshotPayCodeP2P(testo, barre, adesso){
+  const pcTesto = estraiPayCodeP2P(String(testo || '').replace(/[–—]/g, '-'));
+  const pcBarre = payCodeDaBarreP2P(barre);
+  const pc = pcTesto || pcBarre;
+  let codice = '', frase = '';
+  if (pc && barre) {
+    const g = giudizioBarrePayCodeP2P(barre, pc);
+    if (g.stato === 'buono') codice = g.numero;
+    else if (g.stato === 'storto') frase = g.frase;
+  }
+  const importo = importoDaTestoP2P(testo);
+  const scade = scadenzaDaTestoP2P(testo, adesso);
+  const quanti = (pc ? 1 : 0) + (importo ? 1 : 0) + (scade ? 1 : 0);
+  return {pc: pc, importo: importo, scade: scade, barre: codice, frase: frase,
+          esito: quanti === 3 ? 'tutto' : quanti ? 'parte' : 'niente'};
+}
+/* le scritte, approvate da Andrea col piano (7 dic 2026) */
+const BZ_FOTO_TESTI = {
+  tasto: '📷 Carica lo screenshot del PayCode',
+  sotto: 'Lo leggo sul telefono: l\'immagine non parte e non si salva.',
+  legge: 'Leggo lo screenshot…',
+  tutto: '✓ Dati presi dallo screenshot: controllali e tocca Continua.',
+  /* in «Pubblica» il tasto «Continua» non c'e': dopo i tre passi c'e' la
+     commissione (frase proposta ad Andrea il 7 dic sera) */
+  tuttoPubblica: '✓ Dati presi dallo screenshot: controllali nei passi qui sotto.',
+  parte: 'Ho letto solo una parte: completa tu i campi vuoti.',
+  niente: 'Non riesco a leggerlo: usa lo screenshot del PDF di Amazon col codice a barre intero, o scrivi i dati a mano.'
+};
+/* lo stato del tasto, che sopravvive al ridisegno del foglio: dove
+   ('presa' | 'pubblica'), la frase e se sta leggendo */
+let bzFoto = {dove: '', frase: '', legge: false};
+/* la leva viva, dalla busta del P2P: SOLO un true esplicito accende (un
+   server di ieri non la manda, e il tasto non c'e') */
+function screenshotPayCodeP2P(){
+  const c = typeof p2pCoord === 'function' ? p2pCoord() : null;
+  return !!c && c.screenshotPayCode === true;
+}
+/* l'aggancio per la card «Amazon col prezzo Barattozon» (7 dic 2026, il
+   cantiere vicino): il suo passo 2 dice «Carica lo screenshot del PayCode
+   📷» solo se questa dice si', cioe' se il tasto c'e' nel foglio Pubblica */
+function screenshotPayCodeProntoP2P(){
+  return screenshotPayCodeP2P();
+}
+/* PURA: il tasto, la riga sotto e la frase dell'esito. '' a leva spenta */
+function rigaScreenshotPayCodeP2P(dove, acceso, stato){
+  if (!acceso) return '';
+  const s = stato && stato.dove === dove ? stato : {frase: '', legge: false};
+  return '<div class="bz-foto">'
+    + '<button type="button" class="btn ghost bz-foto-tasto" onclick="caricaScreenshotPayCodeP2P(\'' + dove + '\')"'
+    + (s.legge ? ' disabled aria-busy="true"' : '') + '>' + esc(BZ_FOTO_TESTI.tasto) + '</button>'
+    + '<div class="hint">' + esc(BZ_FOTO_TESTI.sotto) + '</div>'
+    + '<div class="hint bz-foto-esito" id="bzFotoEsito_' + dove + '" aria-live="polite">'
+    + esc(s.legge ? BZ_FOTO_TESTI.legge : s.frase) + '</div>'
+    + '</div>';
+}
+/* Tesseract.js, caricato solo al primo screenshot (come pdf-lib) */
+let tesseractPromessa = null;
+function caricaTesseractP2P(){
+  if (window.Tesseract) return Promise.resolve(window.Tesseract);
+  if (!tesseractPromessa) tesseractPromessa = new Promise((ok, no) => {
+    const sc = document.createElement('script');
+    sc.src = `${FOTO_BASE}/vendor/tesseract.js?v=7.0.0`;
+    sc.onload = () => window.Tesseract ? ok(window.Tesseract) : no(new Error('OCR non disponibile'));
+    sc.onerror = () => { tesseractPromessa = null; no(new Error('OCR non disponibile')); };
+    document.head.appendChild(sc);
+  });
+  return tesseractPromessa;
+}
+/* l'OCR del canvas: un lavoratore per screenshot, chiuso subito dopo.
+   Il lavoratore e' un file nostro (niente blob:, la CSP ammette solo
+   'self'); il nucleo e il modello li chiede lui, dalle stesse rotte.
+   Mezzo minuto al massimo: poi si va avanti col solo codice a barre */
+const BZ_OCR_MAX_MS = 30000;
+async function ocrPayCodeP2P(canvas){
+  const T = await caricaTesseractP2P();
+  const w = await T.createWorker('ita', 1, {
+    workerPath: `${FOTO_BASE}/vendor/tesseract-worker.js`,
+    corePath: `${FOTO_BASE}/vendor/tesseract-core-simd-lstm.js`,
+    langPath: `${FOTO_BASE}/vendor/tesseract`,
+    workerBlobURL: false, gzip: true, cachePath: 'barattolo-ocr',
+    logger: () => {}, errorHandler: () => {}
+  });
+  let tempo = null;
+  try {
+    const r = await Promise.race([w.recognize(canvas),
+      new Promise((ok, no) => { tempo = setTimeout(() => no(new Error('OCR troppo lento')), BZ_OCR_MAX_MS); })]);
+    return String((r && r.data && r.data.text) || '');
+  } finally {
+    clearTimeout(tempo);
+    try { await w.terminate(); } catch(e) {}
+  }
+}
+/* lo screenshot sul canvas, col lato lungo al massimo BZ_FOTO_LATO */
+const BZ_FOTO_LATO = 2400;
+async function canvasDaFotoP2P(file){
+  const url = URL.createObjectURL(file);
+  try {
+    const img = await new Promise((ok, no) => {
+      const i = new Image();
+      i.onload = () => ok(i);
+      i.onerror = () => no(new Error('La foto non si legge'));
+      i.src = url;
+    });
+    const w0 = img.naturalWidth || img.width, h0 = img.naturalHeight || img.height;
+    if (!(w0 > 0 && h0 > 0)) throw new Error('La foto non si legge');
+    const s = Math.min(1, BZ_FOTO_LATO / Math.max(w0, h0));
+    const cv = document.createElement('canvas');
+    cv.width = Math.max(1, Math.round(w0 * s)); cv.height = Math.max(1, Math.round(h0 * s));
+    const ctx = cv.getContext('2d', {willReadFrequently: true});
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cv.width, cv.height);
+    ctx.drawImage(img, 0, 0, cv.width, cv.height);
+    return cv;
+  } finally { URL.revokeObjectURL(url); }
+}
+/* PURA: i grigi di un RGBA (0 nero … 255 bianco) */
+function grigiDaRgbaP2P(rgba, w, h){
+  const g = new Uint8Array(w * h);
+  for (let i = 0, j = 0; i < g.length; i++, j += 4)
+    g[i] = (rgba[j] * 299 + rgba[j + 1] * 587 + rgba[j + 2] * 114) / 1000;
+  return g;
+}
+function caricaScreenshotPayCodeP2P(dove){
+  haptic();
+  if (bzFoto.legge) return;
+  const i = document.createElement('input');
+  i.type = 'file';
+  i.accept = 'image/*';
+  i.onchange = () => {
+    const f = i.files && i.files[0];
+    i.value = '';
+    if (f) leggiScreenshotPayCodeP2P(f, dove);
+  };
+  i.click();
+}
+function scriviEsitoFotoP2P(dove){
+  const e = el('bzFotoEsito_' + dove);
+  if (e) e.textContent = bzFoto.legge ? BZ_FOTO_TESTI.legge : bzFoto.frase;
+  const b = e && e.parentNode ? e.parentNode.querySelector('.bz-foto-tasto') : null;
+  if (b) { b.disabled = bzFoto.legge; if (bzFoto.legge) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy'); }
+}
+async function leggiScreenshotPayCodeP2P(file, dove){
+  bzFoto = {dove: dove, frase: '', legge: true};
+  scriviEsitoFotoP2P(dove);
+  let barre = '', testo = '', cv = null;
+  try {
+    cv = await canvasDaFotoP2P(file);
+    const dati = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+    barre = gs1128DaGrigiP2P(grigiDaRgbaP2P(dati, cv.width, cv.height), cv.width, cv.height);
+    try { testo = await ocrPayCodeP2P(cv); } catch(e) { testo = ''; }
+  } catch(e) {
+    barre = ''; testo = '';
+  } finally {
+    /* l'immagine se ne va: il canvas si svuota, il file non si tiene */
+    if (cv) { cv.width = 0; cv.height = 0; }
+  }
+  const d = datiScreenshotPayCodeP2P(testo, barre, Math.floor(Date.now() / 1000));
+  bzFoto = {dove: dove, legge: false,
+            frase: d.frase || BZ_FOTO_TESTI[d.esito === 'tutto' && dove === 'pubblica' ? 'tuttoPubblica' : d.esito]};
+  if (d.esito !== 'niente') {
+    if (dove === 'presa') mettiScreenshotPresaBzP2P(d);
+    else mettiScreenshotPubblicaBzP2P(d);
+  }
+  scriviEsitoFotoP2P(dove);
+  if (d.frase) toast(d.frase, 6000);
+}
+/* nel foglio della presa: i campi letti si scrivono, gli altri restano */
+function mettiScreenshotPresaBzP2P(d){
+  const metti = (id, v) => { const i = el(id); if (i && v) i.value = v; };
+  metti('p2pBzEuro', d.importo);
+  metti('p2pBzOrdine', d.pc);
+  metti('p2pBzScade', d.scade ? dataTabacchinoP2P(d.scade) : '');
+  metti('p2pBzBarre', d.barre);
+  stimaPresaBzP2P();
+}
+/* nel percorso di «Pubblica»: le stesse variabili dei fogli dei passi,
+   poi il disegno di sempre (come il link dell'estensione) */
+function mettiScreenshotPubblicaBzP2P(d){
+  const foglio = el('p2pNuovoSheet');
+  if (!foglio || !foglio.classList.contains('open')) return;
+  if (!(p2pLato === 'vendo' && tabacchinoP2P(p2pNuovoMetodi))) return;
+  if (d.pc) { p2pNuovoTab.ordine = d.pc; p2pNuovoTab.barre = d.barre || ''; }
+  if (d.importo) p2pNuovoEuro = d.importo;
+  if (d.scade) p2pNuovoTab.scade = campoDaScadeP2P(d.scade);
+  renderNuovoOrdineP2P();
+}
+/* ══ fine dello screenshot del PayCode ══ */
 /* ══ BARATTOZON DA UN LINK (16 nov 2026, cantiere estensione-bz,
    richiesta di Andrea) ══════════════════════════════════════════
    L'estensione del browser «Barattolo per Amazon» legge il PayCode

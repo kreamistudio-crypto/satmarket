@@ -3096,7 +3096,10 @@ CINTURE_HTTP = (
 HSTS_UN_ANNO = "max-age=31536000"
 DIRETTIVE_CSP_PROVA = (
     "default-src 'self'",
-    "script-src 'self' 'unsafe-inline' https://telegram.org",
+    # 'wasm-unsafe-eval' (7 dic 2026, screenshot-paycode): l'OCR del
+    # PayCode compila un nucleo wasm. Ammette SOLO WebAssembly, non
+    # `eval` ne' `new Function`: il 'unsafe-eval' resta fuori.
+    "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://telegram.org",
     # telegram.org anche su stili e font (10 ott 2026): sono i fogli e
     # il font Roboto del Login Widget — l'iframe di oauth.telegram.org
     # li carica da li', e il journal li ha visti riferiti sulla home.
@@ -49079,6 +49082,15 @@ def _leve_stato():
                          "mercato come a prezzo fisso",
                   spento="nessun minimo: vale solo il tetto di Amazon "
                          "(999 €)"),
+            # LO SCREENSHOT DEL PAYCODE (7 dic 2026): acceso di serie
+            _leva("Screenshot del PayCode letto sul telefono",
+                  "BZ_SCREENSHOT_ATTIVO", BZ_SCREENSHOT_ATTIVO,
+                  acceso="nella presa di un Barattozon e in «Pubblica» c'è "
+                         "«📷 Carica lo screenshot del PayCode»: il telefono "
+                         "legge codice a barre, importo, scadenza e PayCode, "
+                         "e l'immagine non parte",
+                  spento="niente tasto: PayCode, importo e scadenza si "
+                         "scrivono a mano come prima"),
             _leva("Tetto contanti di persona (€)", "P2P_CONTANTI_MAX_EURO",
                   P2P_CONTANTI_MAX_EURO,
                   acceso="gli ordini col metodo «Contanti» non si "
@@ -78390,6 +78402,21 @@ except (TypeError, ValueError):
     BARATTOZON_MIN_EURO = BARATTOZON_MIN_EURO_DEFAULT
     print("[p2p] BARATTOZON_MIN_EURO non e' un numero intero: vale il "
           f"default di {BARATTOZON_MIN_EURO_DEFAULT} €")
+# LO SCREENSHOT DEL PAYCODE (7 dic 2026, cantiere screenshot-paycode,
+# «Facciamolo» di Andrea): il tasto «📷 Carica lo screenshot del PayCode»
+# nella presa di un Barattozon in compra e in «Pubblica» di Vendi BTC. La
+# lettura e' tutta sul telefono (miniapp.html, «LO SCREENSHOT DEL
+# PAYCODE»): il server la leva la manda in busta (`screenshotPayCode`) e
+# serve i file dell'OCR. ACCESA DI SERIE (regola del 14 nov).
+# Interruttore d'emergenza: `BZ_SCREENSHOT_ATTIVO = False` nel config.
+try:
+    from config import BZ_SCREENSHOT_ATTIVO
+    if not isinstance(BZ_SCREENSHOT_ATTIVO, bool):
+        print("[p2p] BZ_SCREENSHOT_ATTIVO non e' True/False: lo screenshot "
+              "del PayCode resta ACCESO come di serie")
+        BZ_SCREENSHOT_ATTIVO = True
+except ImportError:
+    BZ_SCREENSHOT_ATTIVO = True
 # IL TETTO DEL CONTANTI DI PERSONA (30 set 2026, decisione di Andrea):
 # la gemella di P2P_MAX_EURO per il solo metodo «Contanti», giudicata
 # dal client in pubblicazione E in presa. ⚠️ IL DEFAULT E' 250 ANCHE
@@ -79012,6 +79039,10 @@ def _p2p_leve() -> dict:
             # in presa; 250 di serie, 0 = spento
             "maxEuroContanti": int(P2P_CONTANTI_MAX_EURO),
             "minEuroBz": int(BARATTOZON_MIN_EURO),
+            # lo screenshot del PayCode (7 dic 2026): il tasto c'e' solo
+            # con questa (`globals().get`: i banchi che fanno girare la
+            # busta da sola non conoscono la leva, e di serie e' accesa)
+            "screenshotPayCode": bool(globals().get("BZ_SCREENSHOT_ATTIVO", True)),
             # la cauzione di chi prende nel contanti (1 ott 2026): il
             # client la mostra solo con questa E col 38385 del
             # coordinatore che la annuncia; viaggia sempre, anche falsa
@@ -145648,6 +145679,56 @@ def vendor_pdfjs_worker():
 def vendor_pdflib():
     """pdf-lib 1.17.1, la build UMD (espone `PDFLib`)."""
     return FileResponse("vendor/pdf-lib.min.js", media_type="application/javascript",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
+# TESSERACT.JS, PER LO SCREENSHOT DEL PAYCODE (7 dic 2026, cantiere
+# screenshot-paycode, richiesta di Andrea): chi vende carica lo screenshot
+# del PayCode di Amazon e il TELEFONO ne legge importo, scadenza e PayCode
+# (il codice a barre lo legge un lettore nostro, in miniapp.html).
+# L'immagine non arriva mai qui: queste rotte danno solo il lettore.
+# Stesso patto di pdf.js e pdf-lib: Tesseract.js 7.0.0 e tesseract.js-core
+# 7.0.0 (Apache-2.0, `vendor/tesseract-LICENSE.txt`) e il modello italiano
+# best_int di @tesseract.js-data/ita 1.0.0 (dai tessdata_best, Apache-2.0),
+# file della distribuzione com'erano (l'integrita' npm sta in CANTIERI),
+# una rotta esplicita per file, mai una CDN, mai StaticFiles (regola
+# ferrea 3). Il nucleo e' solo quello SIMD+LSTM: un telefono senza SIMD
+# legge il solo codice a barre. Il lavoratore e' un file nostro, quindi
+# `worker-src 'self'` lo ammette; il nucleo wasm vuole 'wasm-unsafe-eval'
+# negli script della CSP (vedi DIRETTIVE_CSP_PROVA).
+@app.get("/vendor/tesseract.js")
+def vendor_tesseract():
+    """Tesseract.js 7.0.0, la libreria della pagina (espone `Tesseract`)."""
+    return FileResponse("vendor/tesseract.min.js", media_type="application/javascript",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/vendor/tesseract-worker.js")
+def vendor_tesseract_worker():
+    """Tesseract.js 7.0.0, il lavoratore che fa l'OCR fuori dalla pagina."""
+    return FileResponse("vendor/tesseract-worker.min.js", media_type="application/javascript",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/vendor/tesseract-core-simd-lstm.js")
+def vendor_tesseract_nucleo():
+    """tesseract.js-core 7.0.0, il caricatore del nucleo SIMD+LSTM."""
+    return FileResponse("vendor/tesseract-core-simd-lstm.js", media_type="application/javascript",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/vendor/tesseract-core-simd-lstm.wasm")
+def vendor_tesseract_nucleo_wasm():
+    """tesseract.js-core 7.0.0, il nucleo wasm (application/wasm: cosi'
+    il browser lo compila mentre arriva)."""
+    return FileResponse("vendor/tesseract-core-simd-lstm.wasm", media_type="application/wasm",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/vendor/tesseract/ita.traineddata.gz")
+def vendor_tesseract_ita():
+    """Il modello italiano (best_int), compresso: lo apre il lavoratore."""
+    return FileResponse("vendor/tesseract/ita.traineddata.gz", media_type="application/octet-stream",
                         headers={"Cache-Control": "public, max-age=86400"})
 
 

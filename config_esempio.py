@@ -1322,6 +1322,11 @@ P2P_MAX_SATS_PROVA = 10_000
 # come a prezzo fisso. Lo giudica il foglio Pubblica (dalla busta delle
 # leve) e lo ripete la rotta del canale. Non dichiarata = 25; 0 = spento.
 BARATTOZON_MIN_EURO = 25
+# LO SCREENSHOT DEL PAYCODE (7 dic 2026): «📷 Carica lo screenshot del
+# PayCode» nella presa di un Barattozon e in «Pubblica»; il telefono legge
+# codice a barre e testo, l'immagine non parte. Accesa di serie; False la
+# spegne (niente tasto, i dati si scrivono a mano).
+BZ_SCREENSHOT_ATTIVO = True
 # IL TETTO DEL CONTANTI DI PERSONA (30 set 2026, decisione di Andrea):
 # il massimo in euro di un ordine P2P col metodo «Contanti» — quello
 # dell'incontro a mano, NON «Contanti al tabacchino» di Barattozon, che

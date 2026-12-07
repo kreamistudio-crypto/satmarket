@@ -29855,6 +29855,38 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   non torna non si mostra mai) lo disegna girato sul lato lungo, fondo
   bianco nei due temi. Il verbale: CANTIERI, «Il codice a barre del
   PayCode e la scheda del PDF in chat».
+  LO SCREENSHOT DEL PAYCODE (7 dic 2026, cantiere screenshot-paycode,
+  richiesta di Andrea): «📷 Carica lo screenshot del PayCode» in cima al
+  foglio della presa di un Barattozon in compra (`corpoPresaBzP2P`) e nel
+  percorso di «Pubblica» in Vendi BTC (`percorsoTabacchinoP2P`, sotto il
+  cappello), dietro la leva `BZ_SCREENSHOT_ATTIVO` (accesa di serie, in
+  busta come `screenshotPayCode`; spenta, niente tasto). LA LETTURA E'
+  TUTTA SUL TELEFONO e l'immagine non esce: il file si disegna su un
+  canvas (lato lungo al massimo `BZ_FOTO_LATO`), il canvas si svuota dopo,
+  nessuna rotta la riceve. Due lettori, nel blocco fra i marcatori «LO
+  SCREENSHOT DEL PAYCODE» (subito dopo quello del codice a barre):
+  (1) il GS1-128, nostro, sulla stessa tabella `CODE128_SEGNI` —
+  `gs1128DaGrigiP2P` scorre 120 righe dell'immagine (ognuna media di
+  cinque), `corseRigaP2P` mette i bordi delle barre al decimo di pixel,
+  `segniViciniCode128P2P` sceglie il segno piu' vicino fra i 107 (uno
+  schermo disegna le barre a pixel interi, e l'arrotondamento secco
+  sbagliava sullo screenshot vero), e vale solo un codice col controllo
+  modulo 103 che torna, MAI corretto; (2) l'OCR, Tesseract.js 7 con il
+  nucleo SIMD+LSTM e il modello italiano best_int, caricato al primo
+  screenshot (`caricaTesseractP2P`, `ocrPayCodeP2P`: un lavoratore per
+  screenshot, 30 s al massimo, poi chiuso). I dati scritti li leggono
+  tre giudici puri (`importoDaTestoP2P`, `scadenzaDaTestoP2P` coi fusi
+  CET/MET/CEST/MEST/UTC, `estraiPayCodeP2P`) e li mette insieme
+  `datiScreenshotPayCodeP2P`: il PayCode scritto vince, quello del codice
+  (`payCodeDaBarreP2P`, dalla forma dei due esempi veri: seriale di 19
+  cifre, PayCode dalla decima) e' il ripiego; il codice si tiene solo se
+  contiene il PayCode (`giudizioBarrePayCodeP2P`, ora provata su DUE
+  esempi veri), se no la sua frase rossa. I dati riempiono gli stessi
+  campi che si scrivono a mano (presa: i quattro `p2pBz*`; Pubblica:
+  `p2pNuovoTab` e `p2pNuovoEuro`, poi `renderNuovoOrdineP2P`): niente
+  parte da solo. Le rotte dei file dell'OCR: vedi LE ROTTE PUBBLICHE;
+  la CSP ha `'wasm-unsafe-eval'` negli script. Il verbale: CANTIERI,
+  «Lo screenshot del PayCode».
   I LIMITI DI AMAZON (23 set 2026): 999 € per ordine e nessun minimo DI
   AMAZON oltre lo zero (il minimo e' NOSTRO, dal 30 set 2026: il
   paragrafo qui sotto), nessuna commissione — `P2P_PAYCODE_MAX_EURO` col
@@ -32860,6 +32892,11 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    acceso; vedi «LO SWAP, TAPPA 3» e «LO SWAP, L'INSTRADATORE»),
    `/vendor/pdf.mjs` e `/vendor/pdf.worker.mjs` (16 ott 2026: pdf.js
    4.10.38, per disegnare i PDF della chat; vedi «GLI ALLEGATI»),
+   `/vendor/tesseract.js`, `/vendor/tesseract-worker.js`,
+   `/vendor/tesseract-core-simd-lstm.js`, `/vendor/tesseract-core-simd-lstm.wasm`
+   e `/vendor/tesseract/ita.traineddata.gz` (7 dic 2026: Tesseract.js 7,
+   l'OCR dello screenshot del PayCode, chiesti solo al primo screenshot;
+   vedi «LO SCREENSHOT DEL PAYCODE»),
    `/lingua/{codice}.js` (17 nov 2026, inglese-tappa-1: il dizionario
    inglese `lingua/en.js`, lista chiusa `LINGUE_FILE`, cache di un
    giorno, `?v=` l'inizio del suo sha256; 404 a leva `LINGUA_INGLESE`

@@ -15898,6 +15898,245 @@ def barre_paycode_js(mini):
                        "/* ============ fine del codice a barre del PayCode ============ */") + "\n")
 
 
+def prove_screenshot_paycode():
+    """LO SCREENSHOT DEL PAYCODE (7 dic 2026, cantiere screenshot-paycode,
+    richiesta di Andrea, piano approvato col suo «Facciamolo»). Il tasto
+    «📷 Carica lo screenshot del PayCode» nella presa di un Barattozon in
+    compra e in «Pubblica» di Vendi BTC; la lettura e' TUTTA sul telefono.
+    A) Il lettore del codice a barre, in node, su codici disegnati come li
+    disegna uno schermo: moduli da 1,6 a 3,4 pixel, ogni bordo spinto al
+    pixel intero (il difetto vero dello screenshot dell'app di Amazon, dove
+    l'arrotondamento secco sbagliava) o sfumato, con rumore, testo sopra e
+    sotto. Deve rendere il numero giusto o niente, MAI un numero diverso.
+    B) I dati scritti (quel che rende l'OCR): importo, scadenza coi fusi,
+    PayCode, e il giudizio insieme al codice. C) Il tasto, la leva, le
+    rotte dei file dell'OCR, la CSP e il patto «l'immagine non parte».
+    Lo screenshot VERO del 7 dic (Andrea) e' stato letto giusto dal lettore
+    e da Tesseract in Chromium: non sta qui, e' un PayCode vero, e le sue
+    cifre non vanno nel repo. Qui solo il numero del PDF del 16 ott (gia'
+    nel repo) e numeri inventati."""
+    print("\n[lo screenshot del PayCode, letto sul telefono]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    src = open("server.py", encoding="utf-8").read()
+    INIZIO = "/* ══ LO SCREENSHOT DEL PAYCODE"
+    FINE = "/* ══ fine dello screenshot del PayCode ══ */"
+    prova("il blocco dello screenshot c'e', dopo il codice a barre", True,
+          INIZIO in mini and FINE in mini
+          and mini.index("/* ============ fine del codice a barre del PayCode") < mini.index(INIZIO))
+    if INIZIO not in mini or FINE not in mini:
+        return
+    blocco = pezzo_js(mini, INIZIO, FINE)
+
+    # --- C) IL PATTO: l'immagine non parte ------------------------------------
+    prova("nel blocco nessuna rete per l'immagine: niente fetch, api(), XHR, "
+          "sendBeacon, FormData, WebSocket", [],
+          [x for x in ("fetch(", "api(", "XMLHttpRequest", "sendBeacon", "FormData",
+                       "WebSocket", "localStorage", "indexedDB") if x in blocco])
+    prova("...e il canvas si svuota dopo la lettura", True,
+          "if (cv) { cv.width = 0; cv.height = 0; }" in blocco)
+    prova("il tasto nella presa e nel percorso di «Pubblica», dietro la leva", (True, True),
+          ("rigaScreenshotPayCodeP2P('presa', screenshotPayCodeP2P(), bzFoto)" in pezzo_js(
+              mini, "function corpoPresaBzP2P(riga){", "\n}\n"),
+           "rigaScreenshotPayCodeP2P('pubblica', screenshotPayCodeP2P(), bzFoto)" in pezzo_js(
+              mini, "function percorsoTabacchinoP2P(val){", "\n}\n")))
+    # la leva, la busta, il pannello, il libro
+    prova("la leva BZ_SCREENSHOT_ATTIVO: accesa di serie, in busta, nel pannello", (True, True, True),
+          ("except ImportError:\n    BZ_SCREENSHOT_ATTIVO = True" in src,
+           '"screenshotPayCode": bool(globals().get("BZ_SCREENSHOT_ATTIVO", True))' in src,
+           '"BZ_SCREENSHOT_ATTIVO", BZ_SCREENSHOT_ATTIVO,' in src))
+    # le rotte dei file dell'OCR
+    rotte = (("/vendor/tesseract.js", "vendor/tesseract.min.js", "application/javascript"),
+             ("/vendor/tesseract-worker.js", "vendor/tesseract-worker.min.js", "application/javascript"),
+             ("/vendor/tesseract-core-simd-lstm.js", "vendor/tesseract-core-simd-lstm.js", "application/javascript"),
+             ("/vendor/tesseract-core-simd-lstm.wasm", "vendor/tesseract-core-simd-lstm.wasm", "application/wasm"),
+             ("/vendor/tesseract/ita.traineddata.gz", "vendor/tesseract/ita.traineddata.gz", "application/octet-stream"))
+    for rotta, file, tipo in rotte:
+        i = src.find(f'@app.get("{rotta}")')
+        prova(f"{rotta}: rotta esplicita, il suo file, il suo tipo", (True, True, True),
+              (i >= 0, i >= 0 and f'FileResponse("{file}", media_type="{tipo}"' in src[i:i + 400],
+               os.path.isfile(file) and os.path.getsize(file) > 1000))
+    prova("i nomi che chiede la pagina sono quelli delle rotte (il nucleo senza ?v=: "
+          "il lavoratore guarda se finisce in .js)", (True, True, True, True),
+          ("`${FOTO_BASE}/vendor/tesseract.js?v=7.0.0`" in blocco,
+           "workerPath: `${FOTO_BASE}/vendor/tesseract-worker.js`," in blocco,
+           "corePath: `${FOTO_BASE}/vendor/tesseract-core-simd-lstm.js`," in blocco,
+           "langPath: `${FOTO_BASE}/vendor/tesseract`," in blocco))
+    prova("niente blob: (la CSP ammette solo lavoratori di casa) e niente CDN", (True, False),
+          ("workerBlobURL: false" in blocco, "jsdelivr" in blocco or "unpkg" in blocco))
+    prova("la licenza Apache-2.0 accanto ai file", True,
+          "Apache License" in open("vendor/tesseract-LICENSE.txt", encoding="utf-8").read())
+    with open("vendor/tesseract/ita.traineddata.gz", "rb") as fh:
+        prova("il modello e' gzip (il lavoratore lo apre da se')", b"\x1f\x8b", fh.read(2))
+    with open("vendor/tesseract-core-simd-lstm.wasm", "rb") as fh:
+        prova("il nucleo e' un wasm", b"\x00asm", fh.read(4))
+    csp = re.search(r'"script-src [^"]*"', src).group(0)
+    prova("la CSP: 'wasm-unsafe-eval' si', 'unsafe-eval' no", (True, False),
+          ("'wasm-unsafe-eval'" in csp, " 'unsafe-eval'" in csp))
+
+    # --- A) e B) IL BANCO IN NODE ---------------------------------------------
+    prog = (
+        "const esc = s => String(s ?? '').replace(/[&<>\"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]));\n"
+        + barre_paycode_js(mini)
+        + _fn_js(mini, "function estraiPayCodeP2P(testo){")
+        + blocco
+        + r"""
+/* un numero GS1 inventato, con la forma dei due veri: (01) col suo
+   controllo, (21) = 608574000 + PayCode + 0 */
+function gtin(c13){ let s = 0; for (let i = 0; i < 13; i++) s += Number(c13[i]) * (i % 2 ? 1 : 3); return c13 + ((10 - s % 10) % 10); }
+const finto = (pc, g) => '01' + gtin(g || '0086000362220') + '21608574000' + pc + '0';
+/* il caso: un LCG, sempre uguale */
+let seme = 12345;
+const caso = () => (seme = (seme * 1103515245 + 12345) % 2147483648) / 2147483648;
+/* uno schermo che disegna il codice: modulo `m` pixel, partenza `x0`,
+   `modo` 'pixel' (ogni bordo al pixel intero) o 'sfumato' (copertura),
+   rumore, una riga di «testo» sopra e sotto */
+function immagine(numero, m, x0, modo, rumore){
+  const w = moduliGs1128P2P(numero);
+  const tot = w.reduce((a, x) => a + x, 0);
+  const W = Math.ceil(x0 + (tot + 20) * m + 40), H = 90;
+  const g = new Uint8Array(W * H).fill(255);
+  const bordi = []; let x = x0 + 10 * m;
+  w.forEach((l, i) => { if (!(i % 2)) bordi.push([x, x + l * m]); x += l * m; });
+  const riga = new Float32Array(W).fill(255);
+  for (const [a, b] of bordi) {
+    if (modo === 'pixel') { for (let p = Math.round(a); p < Math.round(b); p++) riga[p] = 0; }
+    else for (let p = Math.floor(a); p < Math.ceil(b); p++) {
+      const cop = Math.min(p + 1, b) - Math.max(p, a);
+      riga[p] = Math.max(0, riga[p] - 255 * cop);
+    }
+  }
+  for (let y = 0; y < H; y++) for (let p = 0; p < W; p++) {
+    let v = (y >= 30 && y < 80) ? riga[p] : 255;
+    if (y >= 8 && y < 20 && p % 7 < 3) v = 30;              // il «testo» sopra
+    v += (caso() - 0.5) * 2 * rumore;
+    g[y * W + p] = Math.max(0, Math.min(255, Math.round(v)));
+  }
+  return {g, W, H};
+}
+const VERO = '0100860003622209216085740002128029880';   // il PDF del 16 ott (gia' nel repo)
+const letti = [], sbagliati = [];
+let giri = 0;
+const numeri = [VERO, finto('987654321'), finto('100200300'), finto('555000111', '8001234567890')];
+for (let k = 0; k < 16; k++) {
+  let pc = ''; for (let i = 0; i < 9; i++) pc += Math.floor(caso() * 10);
+  numeri.push(finto(pc));
+}
+for (const n of numeri) for (const m of [1.6, 2, 2.5, 2.97, 3, 3.4]) for (const modo of ['pixel', 'sfumato']) {
+  const im = immagine(n, m, 3 + caso() * 5, modo, 18);
+  const r = gs1128DaGrigiP2P(im.g, im.W, im.H);
+  giri++;
+  if (r === n) letti.push(1); else if (r) sbagliati.push([n, m, modo, r]);
+  else letti.push(0);
+}
+/* MAI UN NUMERO DIVERSO: un segno storto a caso, cento volte */
+const storti = [];
+for (let k = 0; k < 100; k++) {
+  const v = valoriGs1128P2P(numeri[k % numeri.length]);
+  const s = v.slice(0, -1);                              // senza lo stop
+  const i = 1 + Math.floor(caso() * (s.length - 2));
+  s[i] = (s[i] + 1 + Math.floor(caso() * 98)) % 100;     // un segno di dati cambiato
+  /* le larghezze in pixel del codice storto, a modulo 3, e lo stop */
+  const corse = s.concat(106).reduce((a, x) => a.concat(CODE128_SEGNI[x].split('').map(c => Number(c) * 3)), []);
+  const t = testoCode128P2P(valoriCode128DaCorseP2P(corse));
+  if (t.testo && t.testo !== numeri[k % numeri.length]) storti.push(t.testo);
+}
+/* il controllo che non torna: niente */
+const giusto = valoriGs1128P2P(VERO).slice(0, -1);
+const doppio = giusto.slice(); doppio[3] = (doppio[3] + 7) % 100; doppio[9] = (doppio[9] + 13) % 100;
+const corseDoppio = doppio.concat(106).reduce((a, x) => a.concat(CODE128_SEGNI[x].split('').map(c => Number(c) * 3)), []);
+const corseGiuste = giusto.concat(106).reduce((a, x) => a.concat(CODE128_SEGNI[x].split('').map(c => Number(c) * 3)), []);
+/* B) i dati scritti */
+const ADESSO = Date.UTC(2026, 11, 7, 20, 0) / 1000;
+const APP = 'Paga in contanti in un punto vendita\naderente entro 72 ore\n\nPaga prima\n\ngiovedì, 10 dicembre 2026, 09:38 CET\nImporto dovuto\n\nEUR 33,10\n\n987-654-321\n\nAbbiamo inviato questo codice';
+const PDF = 'Ordine del 7 dicembre 2026\nScade domenica, 13 dicembre, 14:32 MET\nTotale 1.047,30 €\nPayCode 987 654 321';
+console.log(JSON.stringify({
+  giri, letti: letti.filter(x => x).length, sbagliati, storti,
+  giusto: testoCode128P2P(valoriCode128DaCorseP2P(corseGiuste)),
+  doppio: valoriCode128DaCorseP2P(corseDoppio),
+  vuota: gs1128DaGrigiP2P(new Uint8Array(400 * 50).fill(255), 400, 50),
+  rumore: gs1128DaGrigiP2P(immagine(VERO, 2, 4, 'pixel', 18).g.map((v, i) => (i * 7919) % 255), immagine(VERO, 2, 4, 'pixel', 18).W, 90),
+  pcBarre: [payCodeDaBarreP2P(VERO), payCodeDaBarreP2P(finto('987654321')), payCodeDaBarreP2P('01008600036222092160857400021280298'),
+            payCodeDaBarreP2P(VERO.replace('2209', '2208'))],
+  importi: [importoDaTestoP2P(APP), importoDaTestoP2P(PDF), importoDaTestoP2P('€ 47,30'), importoDaTestoP2P('47,30 EUR'),
+            importoDaTestoP2P('EUR 33.10'), importoDaTestoP2P('Totale 12,00 €\nImporto dovuto EUR 39,99'),
+            importoDaTestoP2P('ordine 123456789'), importoDaTestoP2P('EUR 33,105')],
+  scadenze: [scadenzaDaTestoP2P(APP, ADESSO), scadenzaDaTestoP2P(PDF, ADESSO),
+             scadenzaDaTestoP2P('Paga prima: 10 dic 2026, 09:38 CEST', ADESSO),
+             scadenzaDaTestoP2P('Scade il 10/12/2026 alle 9.38 UTC', ADESSO),
+             scadenzaDaTestoP2P('2 gennaio, 10:00 CET', ADESSO),
+             scadenzaDaTestoP2P('31 febbraio 2026, 10:00 CET', ADESSO),
+             scadenzaDaTestoP2P('niente date qui', ADESSO)],
+  dati: [datiScreenshotPayCodeP2P(APP, finto('987654321'), ADESSO),
+         datiScreenshotPayCodeP2P(APP, finto('111222333'), ADESSO),
+         datiScreenshotPayCodeP2P('', finto('987654321'), ADESSO),
+         datiScreenshotPayCodeP2P('Importo dovuto EUR 33,10', '', ADESSO),
+         datiScreenshotPayCodeP2P('', '', ADESSO),
+         datiScreenshotPayCodeP2P('PayCode 987—654—321', '', ADESSO).pc],
+  riga: [rigaScreenshotPayCodeP2P('presa', false, null),
+         rigaScreenshotPayCodeP2P('presa', true, {dove: 'presa', frase: 'X<y', legge: false}),
+         rigaScreenshotPayCodeP2P('pubblica', true, {dove: 'pubblica', frase: '', legge: true}),
+         rigaScreenshotPayCodeP2P('pubblica', true, {dove: 'presa', frase: 'altrove', legge: true})],
+  testi: BZ_FOTO_TESTI
+}));
+""")
+    out = _node_banco(prog)
+    if out is None:
+        salta("lo screenshot del PayCode in node", "node non c'e'")
+        return
+    giri = out.get("giri") or 0
+    prova(f"il lettore rilegge TUTTI i codici disegnati da schermo ({giri} giri: "
+          "20 numeri × 6 moduli × pixel/sfumato, col rumore)", (240, 240),
+          (giri, out.get("letti")))
+    prova("...e non rende MAI un numero diverso", [], out.get("sbagliati"))
+    prova("un segno storto a caso, cento volte: il numero giusto (corretto col "
+          "modulo 103) o niente, mai un altro", [], out.get("storti"))
+    prova("le larghezze esatte: il numero, col segno GS1",
+          {"testo": "0100860003622209216085740002128029880", "gs1": True}, out.get("giusto"))
+    prova("due segni storti: il controllo non torna e il lettore dice niente", [], out.get("doppio"))
+    prova("un'immagine bianca o di solo rumore: niente", ["", ""], [out.get("vuota"), out.get("rumore")])
+    prova("il PayCode dal codice: nella forma dei due veri si', fuori no",
+          ["212-802-988", "987-654-321", "", ""], out.get("pcBarre"))
+    prova("l'importo: «EUR 33,10» dell'app, i migliaia, € prima e dopo, il punto, "
+          "«Importo» vince, niente cifre senza valuta, tre decimali no",
+          ["33,10", "1047,30", "47,30", "47,30", "33,10", "39,99", "", ""], out.get("importi"))
+    import calendar as _cal
+    T = lambda a, me, g, h, mi: _cal.timegm((a, me, g, h, mi, 0))
+    prova("la scadenza: CET +1, MET senza anno (l'anno dopo adesso), CEST +2, la forma "
+          "a cifre col punto e UTC, l'anno nuovo, il 31 febbraio no, niente date no",
+          [T(2026, 12, 10, 8, 38), T(2026, 12, 13, 13, 32), T(2026, 12, 10, 7, 38),
+           T(2026, 12, 10, 9, 38), T(2027, 1, 2, 9, 0), 0, 0], out.get("scadenze"))
+    d = out.get("dati") or [{}] * 5 + [""]
+    prova("tutto letto: PayCode, importo, scadenza e il codice che lo contiene",
+          {"pc": "987-654-321", "importo": "33,10", "scade": T(2026, 12, 10, 8, 38),
+           "barre": "0100860003622209216085740009876543210", "frase": "", "esito": "tutto"}, d[0])
+    prova("il codice di UN ALTRO PayCode: la frase rossa di sempre e il codice non si tiene",
+          ("987-654-321", "", "Questo codice a barre è di un altro PayCode: dentro non c'è il 987-654-321", "tutto"),
+          (d[1].get("pc"), d[1].get("barre"), d[1].get("frase"), d[1].get("esito")))
+    prova("senza OCR (telefono senza SIMD): il PayCode dal codice, ed e' «solo una parte»",
+          ("987-654-321", "0100860003622209216085740009876543210", "parte"),
+          (d[2].get("pc"), d[2].get("barre"), d[2].get("esito")))
+    prova("solo l'importo: «parte»; niente: «niente»; i trattini lunghi dell'OCR valgono",
+          ("parte", "niente", "987-654-321"), (d[3].get("esito"), d[4].get("esito"), d[5]))
+    r = out.get("riga") or ["?"] * 4
+    t = out.get("testi") or {}
+    prova("le scritte approvate da Andrea col piano, alla lettera", {
+        "tasto": "📷 Carica lo screenshot del PayCode",
+        "sotto": "Lo leggo sul telefono: l'immagine non parte e non si salva.",
+        "legge": "Leggo lo screenshot…",
+        "tutto": "✓ Dati presi dallo screenshot: controllali e tocca Continua.",
+        "tuttoPubblica": "✓ Dati presi dallo screenshot: controllali nei passi qui sotto.",
+        "parte": "Ho letto solo una parte: completa tu i campi vuoti.",
+        "niente": "Non riesco a leggerlo: usa lo screenshot del PDF di Amazon col codice a barre intero, o scrivi i dati a mano."}, t)
+    prova("leva spenta: niente tasto", "", r[0])
+    prova("acceso: il tasto, la riga sotto, la frase dell'esito scappata", (True, True, True, False),
+          ("caricaScreenshotPayCodeP2P('presa')" in r[1] and "📷 Carica lo screenshot del PayCode" in r[1],
+           "l&#39;immagine non parte e non si salva." in r[1], "X&lt;y" in r[1], " disabled" in r[1]))
+    prova("mentre legge: tasto fermo e «Leggo lo screenshot…»; lo stato di un altro foglio non passa",
+          (True, True, False, True),
+          (' disabled aria-busy="true"' in r[2], "Leggo lo screenshot…" in r[2],
+           "disabled" in r[3], "altrove" not in r[3]))
+
+
 def _fn_js(mini, firma):
     """Una funzione JS intera, dalla firma alla sua graffa."""
     return pezzo_js(mini, firma, "\n}\n") + "\n}\n"
@@ -62658,6 +62897,7 @@ LEVE_NEL_LIBRO = {
     "ARTICOLI_ADULTI_VELO": "Gli articoli per adulti (il velo 18+)",
     "RICHIESTA_PUNTI": "«Chiedi al venditore se spedisce con InPost o Poste»",
     "ESTRAZIONI_IN_HOME": "c'è il riquadro «🎁 In palio»",
+    "BZ_SCREENSHOT_ATTIVO": "«📷 Carica lo screenshot del PayCode»",
     "ESTRAZIONI_ESCLUDI_VINCITORE": "Escludi chi ha vinto la mia estrazione precedente",
     "ESTRAZIONI_PREMIO_SATS": "Il premio in sats che arriva da solo",
     "MANCIA_ATTIVA": "La mancia al venditore",
@@ -93278,11 +93518,12 @@ def prove_p2p_server():
     # (17 nov 2026) VENTI: il contante per posta, spento di serie (Andrea)
     # (18 nov 2026) VENTITRE: il tempo per pagare, la leva e il suo orologio
     # (24 nov 2026) VENTIQUATTRO: l'indirizzo degli incassi mandato da solo
-    prova("le chiavi sono ventiquattro e sono sempre quelle",
+    # (7 dic 2026) VENTICINQUE: lo screenshot del PayCode, acceso di serie
+    prova("le chiavi sono venticinque e sono sempre quelle",
           ["attivo", "avvisiNuovi", "avvisiNuoviMinuti", "cauzione", "cauzioneSulMetodo", "chat", "commissione",
            "conferma", "incassoDaSolo", "indirizziNo", "maxEuro", "maxEuroContanti", "maxSatsProva", "minEuroBz",
            "minutiPagareDiSerie", "minutiPagareLimiti", "mostro", "paracadute", "posta",
-           "relay", "ripubblica", "specchio", "tempoPagare", "tempoPubblica"],
+           "relay", "ripubblica", "screenshotPayCode", "specchio", "tempoPagare", "tempoPubblica"],
           sorted(piena.keys()))
     # IL LISTINO VIAGGIA SEMPRE, come npub e relay: e' pubblico, e il
     # client lo usa solo per dire quando la fee viva e' una promo.
@@ -162841,8 +163082,10 @@ def prove_csp_prova():
     # blocchi inline, e un nonce li spegnerebbe tutti (fase 2)
     prova("...e l'inline dichiarato sta su script e stili, e basta", 2,
           csp.count("'unsafe-inline'"))
-    prova("gli script: casa, inline, e telegram.org per SDK e widget",
-          "'self' 'unsafe-inline' https://telegram.org", direttive["script-src"])
+    # (7 dic 2026, screenshot-paycode) e 'wasm-unsafe-eval' per il nucleo
+    # wasm dell'OCR del PayCode: solo WebAssembly, mai `eval`
+    prova("gli script: casa, inline, wasm e telegram.org per SDK e widget",
+          "'self' 'unsafe-inline' 'wasm-unsafe-eval' https://telegram.org", direttive["script-src"])
     # ACCESA (10 ott 2026, cantiere csp-accesa): la leva nasce accesa
     # nel codice e si spegne dal config; i fogli e il font del Login
     # Widget (l'iframe di oauth.telegram.org li carica da telegram.org,
@@ -162878,9 +163121,27 @@ def prove_csp_prova():
     prova("i file serviti ci sono tutti e quattro piu' i vendor", True,
           {"miniapp.html", "admin.html", "offline.html", "sw.js",
            "vendor/nostr.bundle.js", "vendor/qrcode.js"} <= set(x.replace("\\", "/") for x in serviti))
+    # TESSERACT.JS (7 dic 2026, screenshot-paycode) porta due ripieghi di
+    # Babel e di webpack, che scattano SOLO dove `globalThis` non c'e' (un
+    # browser di prima del 2019): `Function("r","regeneratorRuntime = r")`
+    # e `new Function("return this")`. I file della distribuzione restano
+    # com'erano: si tolgono QUESTI DUE pezzi, alla lettera, e il resto del
+    # file passa dallo stesso censimento. Un eval nuovo in una versione
+    # nuova e' rosso come sempre.
+    ripieghi = {"vendor/tesseract.min.js": ('Function("r","regeneratorRuntime = r")',),
+                "vendor/tesseract-worker.min.js": ('Function("r","regeneratorRuntime = r")',
+                                                   'new Function("return this")')}
+
+    def _senza_ripieghi(f, t):
+        for r in ripieghi.get(f.replace("\\", "/"), ()):
+            t = t.replace(r, "")
+        return t
     prova("nessun eval, new Function o timer con stringa in casa", [],
           [f for f in serviti
-           if forme_eval.search(open(f, encoding="utf-8", errors="replace").read())])
+           if forme_eval.search(_senza_ripieghi(f, open(f, encoding="utf-8", errors="replace").read()))])
+    prova("...e i due ripieghi di Tesseract.js ci sono davvero (se spariscono, "
+          "si toglie l'eccezione)", True,
+          all(r in open(f, encoding="utf-8").read() for f, rr in ripieghi.items() for r in rr))
     prova("...nemmeno negli script che il server scrive (WIDGET_JS)", False,
           bool(forme_eval.search(_SORGENTE[_SORGENTE.index('WIDGET_JS = """'):
                                            _SORGENTE.index("\n\n\ndef _widget_pagina(")])))
@@ -247164,7 +247425,7 @@ CATEGORIE = {
     logo_compra_vendi tempo_di_chi_pubblica tempo_pubblica_app
     disputa_automatica_p2p pausa_in_vista paracadute_p2p paracadute_app
     selettore_di_casa ordine_in_pausa relay_per_mostro
-    notifica_porta_allo_scambio barre_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce intervallo_monete importo_copia
+    notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce intervallo_monete importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
     presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
@@ -249184,6 +249445,7 @@ def main():
               prove_annullata_pagata,
               prove_accordo_una_volta,
               prove_barre_paycode,
+              prove_screenshot_paycode,
               prove_estensione_barattozon,
               prove_barattozon_onchain,
               prove_intervallo_onchain,
