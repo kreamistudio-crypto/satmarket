@@ -230305,7 +230305,7 @@ def prove_salvadanaio():
           and '    LNBITS_SALVADANAIO_ADMIN_KEY = ""\n' in srv
           and "    SALVADANAIO_TETTO_EURO = 300\n" in srv
           and "    SALVADANAIO_ALLARME_USCITE_EURO = 500\n" in srv
-          and "    SALVADANAIO_SCONTO_PERCENTO = 0.1\n" in srv
+          and "    SALVADANAIO_SCONTO_PERCENTO = 0.5\n" in srv
           and "    SALVADANAIO_RITIRI_AL_GIORNO = 5\n" in srv)
     es = open(os.path.join(QUI, "config_esempio.py"), encoding="utf-8").read()
     prova("...e le gemelle stanno in config_esempio, la chiave col segnaposto", True,
@@ -230313,7 +230313,7 @@ def prove_salvadanaio():
               "\nSALVADANAIO_ATTIVO = True\n", "\nSALVADANAIO_SOLO_ADMIN = True\n",
               '\nLNBITS_SALVADANAIO_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY_DEL_SALVADANAIO"\n',
               "\nSALVADANAIO_TETTO_EURO = 300\n", "\nSALVADANAIO_ALLARME_USCITE_EURO = 500\n",
-              "\nSALVADANAIO_SCONTO_PERCENTO = 0.1\n", "\nSALVADANAIO_RITIRI_AL_GIORNO = 5\n")))
+              "\nSALVADANAIO_SCONTO_PERCENTO = 0.5\n", "\nSALVADANAIO_RITIRI_AL_GIORNO = 5\n")))
     cc = pezzo("_chiavi_cassaforte")
     prova("il portafoglio e' un altro: la sua chiave, sulla cassaforte nodo", True,
           'if nome == "salvadanaio":' in cc and "LNBITS_SALVADANAIO_ADMIN_KEY" in cc

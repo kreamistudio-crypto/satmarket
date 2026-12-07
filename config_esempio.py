@@ -1644,7 +1644,7 @@ SALVADANAIO_TETTO_EURO = 300
 SALVADANAIO_ALLARME_USCITE_EURO = 500
 # lo sconto sulla commissione P2P per chi vende dal salvadanaio, in punti
 # percentuali
-SALVADANAIO_SCONTO_PERCENTO = 0.1
+SALVADANAIO_SCONTO_PERCENTO = 0.5
 # quanti ritiri al giorno puo' fare una persona (le commissioni di rete
 # dei ritiri le paga il portafoglio); 0 = nessun limite
 SALVADANAIO_RITIRI_AL_GIORNO = 5

@@ -21587,7 +21587,7 @@ async def giroconto_p2p(req: Request):
 
 #  ============ IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere
 #  salvadanaio; decisioni di Andrea: «il salvadanaio lo sì», tetto 300 €
-#  a persona, lo 0,1% di sconto sulla commissione, prima scelta di
+#  a persona, lo 0,5% di sconto sulla commissione — 0,1% fino al 7 dic —, prima scelta di
 #  $₿aratto) ============
 #  Luca vende sats a chi paga in euro. Con lo scambio P2P di sempre chi
 #  compra aspetta che Luca blocchi la garanzia su Mostro (minuti, a volte
@@ -21652,11 +21652,13 @@ try:
 except ImportError:
     SALVADANAIO_ALLARME_USCITE_EURO = 500
 SALVADANAIO_ALLARME_USCITE_SATS = 500_000
-# lo sconto sulla commissione, in punti percentuali (Andrea: 0,1%)
+# lo sconto sulla commissione, in punti percentuali (Andrea: 0,1% il 4 dic;
+# dal 7 dic 0,5%, l'idea di Alan per chi tiene i sats nel salvadanaio e copre
+# gli acquisti $₿aratto: SOSTITUISCE lo 0,1%, non si somma — card di Andrea)
 try:
     from config import SALVADANAIO_SCONTO_PERCENTO
 except ImportError:
-    SALVADANAIO_SCONTO_PERCENTO = 0.1
+    SALVADANAIO_SCONTO_PERCENTO = 0.5
 # quanti ritiri al giorno a persona (Andrea, 4 dic: «Okay, va bene» a
 # cinque): le commissioni di rete dei ritiri le paga il portafoglio, e
 # senza un limite versare e ritirare in tondo lo consumerebbe. Contano i
