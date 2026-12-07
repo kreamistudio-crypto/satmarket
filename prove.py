@@ -195944,7 +195944,9 @@ def prove_canale_admin():
           # l'acquisto dal salvadanaio che deve decidere una persona
           # (5 dic 2026, sbaratto) la riserva dei giroconti bassa, nella
           # liquidita'
-          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 47,
+          # (7 dic 2026, adulti-18) la promozione pagata su un articolo
+          # diventato 18+ (`_giro_adulti`, da rimborsare): negli errori
+          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 48,
            "liquidita": 6, "moderazione": 32, "riepiloghi": 35}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -196026,7 +196028,8 @@ def prove_canale_admin():
           "che non si legge; dal 4 dic i quattro del salvadanaio di vendita: "
           "l'allarme delle uscite, i conti che non tornano, il ritiro "
           "dall'esito sconosciuto, l'acquisto che decide una persona; dal "
-          "5 dic la riserva dei giroconti $₿aratto bassa)", 143,
+          "5 dic la riserva dei giroconti $₿aratto bassa; dal 7 dic la "
+          "promozione pagata su un articolo diventato 18+)", 144,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
