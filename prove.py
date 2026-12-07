@@ -43767,8 +43767,8 @@ def _monta_velo18(amb, leva=True):
                    "META_RATING_ADULTI = ", "MAGGIORENNI_FORTI = ("):
         i = _SORGENTE.index(blocco)
         exec(_SORGENTE[i:_SORGENTE.index("\n\n", i)], amb)
-    for f in ("parola_per_adulti", "solo_maggiorenni", "adulti_perche",
-              "annuncio_per_adulti"):
+    for f in ("parola_per_adulti", "_fermata_maggiorenni", "solo_maggiorenni",
+              "adulti_perche", "annuncio_per_adulti"):
         exec(pezzo(f), amb)
     return amb
 
@@ -240362,6 +240362,7 @@ INSERT INTO utenti VALUES(1, 500),(2, 300),(3, 0),(4, 50),(5, 900);""")
 const esc = s => String(s), fmt = n => String(n), fmtEur = n => String(n);
 const riquadroMini = () => '<i></i>';
 const astaE = l => !!l.asta, esaurito = l => !!l.esa, inFerie = l => !!l.ferie;
+const perAdulti18 = l => !!l.adulti18;   // il velo 18+ (7 dic 2026)
 const ICONA_PROMO = {porta: '<svg></svg>'};
 let DEMO = false, VETRINA = false, promoAttive = true, myListings = [];
 const box = {hidden: true, firstElementChild: {innerHTML: ''}};
@@ -241792,7 +241793,7 @@ def prove_velo_adulti():
     prova("«Altri articoli del negozio»: le foto dei velati restano fuori", True,
           "const foto = altri.filter(x => !velato18(x))" in mini)
     prova("il francobollo del carrello non mostra la foto di un velato", True,
-          "const t = x && !velato18(x) &&" in pezzo_js(
+          "const t = x && !v18 &&" in pezzo_js(
               mini, "function facciaMini(x, qta){", "\n}\n"))
     prova("l'interruttore di Vendi nasce nascosto (lo accende /api/me)", True,
           'id="sellAdultiRiga" style="margin:0 0 12px;display:none"' in mini)
@@ -241805,6 +241806,38 @@ def prove_velo_adulti():
           "impostaAdultiForm", True,
           me18.count("(adultiVeloLeva && !editandoNostr) ? '' : 'none'") >= 2
           and "if (el('sellAdultiRiga') && !adultiVeloLeva)" not in mini)
+
+    # --- 6) LA SECONDA REVISIONE (7 dic 2026, promozione) -------------
+    # le parole che fermano valgono solo VICINE e dal lato giusto
+    prova("un «colore» lontano o dall'altro lato non ferma: vino e tabacco "
+          "restano solo maggiorenni", [True] * 3,
+          [sm("Vino rosso colore rubino"), sm("Tabacco Virginia scatola color oro"),
+           sm("Whisky torbato, tappo color bronzo")])
+    prova("...vicino si': il colore prima (anche con una parola in mezzo), "
+          "l'alcol tecnico dopo", [False] * 3,
+          [sm("Giacca color rosso vino"), sm("Alcol 99 isopropilico"),
+           sm("Borsa tinta tabacco")])
+    prova("...e se la parola torna anche in una lettura vera, conta quella",
+          True, sm("Vino Barolo in confezione color vino"))
+    # l'incasso, la fattura e lo staff: in collaudo_promozioni (il server
+    # vero); qui le guardie che quel giro non vede in pezzi
+    prova("l'incasso di una promozione guarda il velo", True,
+          "and not per_adulti:" in pezzo("_incassa_promo"))
+    prova("la mensola conta il suo tetto senza gli articoli per adulti", True,
+          "AND COALESCE(a.adulti,0)=0" in pezzo("in_evidenza_pubblici"))
+    # il client: niente «🚀 Promuovi» su un articolo per adulti (dalla
+    # scheda e dal Profilo), e il titolo del francobollo col velo
+    prova("«🚀 Promuovi» sparisce sugli articoli per adulti, scheda e Profilo",
+          (True, True),
+          ("&& !DEMO && !VETRINA && !perAdulti18(l)" in mini,
+           "&& !perAdulti18(l);" in mini))
+    prova("...e «per adulti» non sono i «solo maggiorenni», col «sì» detto o no",
+          True, "function perAdulti18(l){ return !!(l && l.adulti) && "
+          "l.adultiPerche !== 'maggiorenni'; }" in mini)
+    fm = pezzo_js(mini, "function facciaMini(x, qta){", "\n}\n")
+    prova("il francobollo del velato non porta il titolo vero nel title",
+          (True, False), ("title=\"${esc(nomeMini)}\"" in fm,
+                          "title=\"${esc(x.title)}\"" in fm))
 
 
 CATEGORIE = {

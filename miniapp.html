@@ -23818,6 +23818,9 @@ function maggiorenne18(){
   try { return localStorage.getItem(CHIAVE_18) === '1'; } catch(e){ return false; }
 }
 function velato18(l){ return !!(l && l.adulti) && !maggiorenne18(); }
+/* articolo PER ADULTI (non i «solo maggiorenni»), detto il «sì» o no:
+   fuori da home e canali, quindi niente «🚀 Promuovi» (7 dic 2026) */
+function perAdulti18(l){ return !!(l && l.adulti) && l.adultiPerche !== 'maggiorenni'; }
 function segnaMaggiorenne18(alServer){
   try { localStorage.setItem(CHIAVE_18, '1'); } catch(e){}
   if (alServer && !DEMO && typeof myTgId !== 'undefined' && myTgId)
@@ -39181,10 +39184,15 @@ function toggleValuta(oSb){
    ritocco. */
 function facciaMini(x, qta){
   /* (velo 18+, 7 dic 2026) la foto di un articolo velato non si mostra */
-  const t = x && !velato18(x) && ((x.thumbs && x.thumbs[0]) || (x.photos && x.photos[0]) || '');
+  const v18 = x && velato18(x);
+  const t = x && !v18 && ((x.thumbs && x.thumbs[0]) || (x.photos && x.photos[0]) || '');
   /* `data-sbircia` solo dove c'e' una foto da aprire (vedi LA SBIRCIATA):
-     l'emoji resta un francobollo e basta */
-  return `<div class="ctrl-mini"${x ? ` title="${esc(x.title)}"` : ''}${
+     l'emoji resta un francobollo e basta. Il titolo che spunta col
+     mouse, sul velato, e' quello della card velata */
+  const nomeMini = !x ? '' : v18
+    ? (x.adultiPerche === 'maggiorenni' ? 'Solo maggiorenni' : 'Articolo per adulti')
+    : x.title;
+  return `<div class="ctrl-mini"${x ? ` title="${esc(nomeMini)}"` : ''}${
     t ? ` data-sbircia="${Number(x.id)}"` : ''}>${
     t ? `<img src="${esc(t)}" alt="">` : `<span>${x ? x.emoji : '📦'}</span>`}${
     (qta||0) > 1 ? `<b class="ctrl-mini-n">×${fmt(qta)}</b>` : ''}</div>`;
@@ -42534,7 +42542,8 @@ function openDetail(id){
            Le guardie sono quelle di quel blocco (mio, non asta, non
            esaurito) piu' le sue: non in ferie (l'annuncio si vede ma non
            si compra) e solo a cassa aperta, che un bottone verso un muro
-           e' peggio di nessun bottone. */''}${mio && !asta && !esa && promoAttive && !inFerie(l) && !DEMO && !VETRINA
+           e' peggio di nessun bottone. Ne' su un articolo per adulti (velo
+           18+, 7 dic 2026): non va in home ne' nel canale. */''}${mio && !asta && !esa && promoAttive && !inFerie(l) && !DEMO && !VETRINA && !perAdulti18(l)
         ? `<button class="btn promo-porta in-cima" onclick="apriPromuovi(${l.id})">${ICONA_PROMO.porta}Promuovi</button>` : ''}
       ${entraScheda(l)}
       ${dataRiga(l)}
@@ -59930,7 +59939,8 @@ async function frasePromo(aid, altra){
    sempre. Il foglio Promuovi si apre DOPO che eseguiConferma ha rimesso
    il suo bottone (setTimeout): aperto dentro `poi`, il ripristino di
    «Avanti» gli scriverebbe sopra l'etichetta del pagamento. */
-const promuovibile = l => l.stato === 'attivo' && !astaE(l) && !esaurito(l) && !inFerie(l);
+const promuovibile = l => l.stato === 'attivo' && !astaE(l) && !esaurito(l) && !inFerie(l)
+  && !perAdulti18(l);   // il velo 18+: un articolo per adulti non si promuove
 let promoAnnuncioScelto = 0;
 function aggiornaPromuoviProfilo(){
   const box = el('promuoviProfilo');

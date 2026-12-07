@@ -33028,14 +33028,38 @@ _TASK_ADULTI = None   # stesso motivo di _TASK_WEBHOOK qui sopra
 ADULTI_GIRO_SECONDI = 600
 
 
-def _giro_adulti_una_volta() -> int:
+# le promozioni gia' dette allo staff (in memoria: dopo un riavvio
+# l'avviso torna una volta, ed e' meglio di uno perso)
+_ADULTI_PROMO_DETTE: set = set()
+
+
+def _promo_su_adulti(con, adesso: int) -> list:
+    """Gli annunci per adulti con una promozione VIVA («In evidenza» o la
+    scritta di «In cima») non ancora detti allo staff: (id, venditore).
+    Succede quando un annuncio diventa 18+ DOPO aver pagato (lo segna un
+    moderatore, chi vende cambia il testo, arriva una parola nuova): la
+    mensola e la vetrina lo tolgono, e quel posto pagato non si vede
+    piu' — e' un rimborso, e lo decide lo staff. PURA sulla connessione,
+    segna in `_ADULTI_PROMO_DETTE` quelli che torna."""
+    righe = con.execute(
+        "SELECT id, venditore_id FROM annunci WHERE adulti=1 "
+        "AND stato='attivo' AND (COALESCE(evidenza_fino,0)>? "
+        "OR COALESCE(sponsor_fino,0)>?)", (adesso, adesso)).fetchall()
+    nuove = [(r["id"], r["venditore_id"]) for r in righe
+             if r["id"] not in _ADULTI_PROMO_DETTE]
+    _ADULTI_PROMO_DETTE.update(i for i, _ in nuove)
+    return nuove
+
+
+def _giro_adulti_una_volta() -> tuple:
     """Un giro del verdetto salvato del velo 18+, nel SUO thread con la
-    SUA connessione (aperta e chiusa qui: la regola del socket)."""
+    SUA connessione (aperta e chiusa qui: la regola del socket). Torna
+    (riallineati, promozioni pagate su articoli diventati 18+)."""
     con = db()
     try:
         n = ricalcola_adulti(con)
         con.commit()
-        return n
+        return n, _promo_su_adulti(con, int(time.time()))
     finally:
         con.close()
 
@@ -33050,9 +33074,18 @@ async def _giro_adulti():
     dieci minuti di ritardo li vede al piu' la vetrina di tutto."""
     while True:
         try:
-            n = await asyncio.to_thread(_giro_adulti_una_volta)
+            n, promo = await asyncio.to_thread(_giro_adulti_una_volta)
             if n:
                 print(f"🔞 Velo 18+: {n} annunci riallineati", flush=True)
+            for aid, chi in promo:
+                print(f"🔞 Velo 18+: annuncio {aid} con una promozione "
+                      "pagata e ora per adulti", flush=True)
+                await notifica_admin(
+                    f"🔞 <b>Promozione pagata su un articolo diventato 18+.</b> "
+                    f"Annuncio #{aid} di #{chi}: non è più in home né nel "
+                    "canale, quindi il posto pagato non si vede. Da "
+                    "rimborsare, o da sbloccare con «Togli il 18+» se è un "
+                    "errore.", argomento="errori")
         except Exception as ex:
             print(f"⚠️ Velo 18+: giro non riuscito ({ex})", flush=True)
         await asyncio.sleep(ADULTI_GIRO_SECONDI)
@@ -34739,19 +34772,41 @@ MAGGIORENNI_TITOLO = MAGGIORENNI_FORTI + (
 # revisione della promozione): la sigla non conta se la seguono i mesi
 MAGGIORENNI_SIGLA = re.compile(
     r"(?<!\d)18\s*\+(?!\s*(?:mesi|mese|m\b))|\bv\.?\s*m\.?\s*18\b", re.I)
-# LE PAROLE CHE FERMANO (7 dic 2026, revisione della promozione), come
-# `ADULTI_FERMANO`: «color tabacco» e «rosso vino» sono colori, «alcol
-# isopropilico» si pulisce lo schermo, non si beve
+# LE PAROLE CHE FERMANO (7 dic 2026, revisione della promozione): «color
+# tabacco» e «colore vino» sono colori, «alcol isopropilico» si pulisce
+# lo schermo, non si beve. FERMANO SOLO DA VICINO E DAL LATO GIUSTO
+# (seconda revisione): il colore PRIMA della parola, al piu' con una
+# parola in mezzo («color rosso vino»), l'aggettivo tecnico SUBITO DOPO
+# l'alcol, al piu' con una in mezzo («alcol 99 isopropilico»). Un
+# «colore» altrove nel titolo («Vino rosso colore rubino», «Tabacco
+# Virginia, scatola color oro») non ferma niente.
 _FERMA_COLORE = ("color", "colore", "colori", "tinta", "tonalita")
 _FERMA_ALCOL_TECNICO = ("isopropilico", "isopropanolo", "denaturato",
-                        "igienizzante", "disinfettante", "etilico denaturato")
+                        "igienizzante", "disinfettante")
+# parola -> (lato, parole che fermano): «prima» o «dopo»
 MAGGIORENNI_FERMANO = {
-    "tabacco": _FERMA_COLORE, "vino": _FERMA_COLORE, "vini": _FERMA_COLORE,
-    "champagne": _FERMA_COLORE, "cognac": _FERMA_COLORE,
-    "whisky": _FERMA_COLORE, "bourbon": _FERMA_COLORE,
-    "prosecco": _FERMA_COLORE,
-    "alcol": _FERMA_ALCOL_TECNICO, "alcool": _FERMA_ALCOL_TECNICO,
+    **{p: ("prima", _FERMA_COLORE) for p in (
+        "tabacco", "vino", "vini", "champagne", "cognac", "whisky",
+        "bourbon", "prosecco")},
+    "alcol": ("dopo", _FERMA_ALCOL_TECNICO),
+    "alcool": ("dopo", _FERMA_ALCOL_TECNICO),
 }
+
+
+def _fermata_maggiorenni(testo: str, parola: str) -> bool:
+    """La parola sta in `testo` (normalizzato, con gli spazi ai bordi)
+    SOLO in letture innocenti? Vero se OGNI sua comparsa ha vicino, dal
+    lato giusto, una parola che la ferma. PURA."""
+    lato, ferma = MAGGIORENNI_FERMANO.get(parola, ("", ()))
+    if not ferma:
+        return False
+    vicine = "|".join(re.escape(f) for f in ferma)
+    if lato == "prima":
+        innocente = rf" (?:{vicine})(?: \w+)? {re.escape(parola)} "
+    else:
+        innocente = rf" {re.escape(parola)}(?: \w+)? (?:{vicine}) "
+    comparse = len(re.findall(rf"(?= {re.escape(parola)} )", testo))
+    return comparse > 0 and len(re.findall(rf"(?={innocente})", testo)) >= comparse
 
 
 def solo_maggiorenni(r) -> bool:
@@ -34767,9 +34822,8 @@ def solo_maggiorenni(r) -> bool:
     if MAGGIORENNI_SIGLA.search(f"{titolo} {descr}"):
         return True
     def _presa(testo, parole):
-        return any(f" {p} " in testo and not any(
-            f" {f} " in testo for f in MAGGIORENNI_FERMANO.get(p, ()))
-            for p in parole)
+        return any(f" {p} " in testo and not _fermata_maggiorenni(testo, p)
+                   for p in parole)
     if _presa(f" {normalizza(titolo)} ", MAGGIORENNI_TITOLO):
         return True
     return _presa(f" {normalizza(descr)} ", MAGGIORENNI_FORTI)
@@ -72129,7 +72183,7 @@ def in_evidenza_pubblici(con, campi: str, adesso: int | None = None) -> list:
             f"SELECT {campi}, a.frase_mensola FROM annunci a "
             "JOIN utenti u ON u.tg_id = a.venditore_id "
             "WHERE a.stato='attivo' AND a.evidenza_fino>? "
-            "AND COALESCE(u.ferie_fino,0)<=? "
+            "AND COALESCE(u.ferie_fino,0)<=? AND COALESCE(a.adulti,0)=0 "
             "ORDER BY a.evidenza_fino DESC, a.id DESC LIMIT ?",
             (adesso, adesso, tetto))])
     except Exception as e:
@@ -72660,10 +72714,18 @@ async def _incassa_promo(pagamento_id: int) -> dict:
     aid, giorni = _promo_dal_riferimento(p)
     applicata, fino = False, 0
     pagina_da_fare, negozio_nome = False, ""
+    per_adulti = False
     if motivo in ("promo_cima", "promo_evidenza") and aid:
-        a = con.execute("SELECT venditore_id, evidenza_fino FROM annunci "
-                        "WHERE id=?", (aid,)).fetchone()
-        if a and a["venditore_id"] == p["tg_id"]:
+        a = con.execute("SELECT venditore_id, evidenza_fino, titolo, "
+                        "descrizione, adulti_venditore, adulti_moderatore "
+                        "FROM annunci WHERE id=?", (aid,)).fetchone()
+        # IL VELO 18+ (7 dic 2026, seconda revisione): un articolo
+        # diventato per adulti fra la fattura e il pagamento non va in
+        # home ne' nel canale — applicarla sarebbe vendere un posto che
+        # non si vede. Resta pagata e NON applicata: l'avviso qui sotto
+        # dice allo staff di rimborsare
+        per_adulti = bool(a) and annuncio_per_adulti(a)
+        if a and a["venditore_id"] == p["tg_id"] and not per_adulti:
             applicata = True
             if motivo == "promo_evidenza" and giorni > 0:
                 fino = max(adesso, int(a["evidenza_fino"] or 0)) + giorni * 86400
@@ -72713,7 +72775,8 @@ async def _incassa_promo(pagamento_id: int) -> dict:
           + (f", annuncio {aid}" if aid else "")
           + f", {_fmt_sats(p['importo_sats'])} sats da #{p['tg_id']} "
           f"(pagamento #{pagamento_id})"
-          + ("" if applicata else " — NON APPLICATA, da guardare a mano"),
+          + ("" if applicata else " — NON APPLICATA, da guardare a mano")
+          + (" (articolo per adulti)" if per_adulti else ""),
           flush=True)
     if applicata and aid:
         asyncio.create_task(promo_in_cima_canale(aid))
@@ -72722,7 +72785,9 @@ async def _incassa_promo(pagamento_id: int) -> dict:
             await notifica_admin(
                 f"⚠️ <b>Promozione pagata e non applicata.</b> #{p['tg_id']}, "
                 f"{nome}, pagamento #{pagamento_id}: da sistemare a mano "
-                "(rimborso o applicazione).", argomento="errori")
+                + ("(articolo per adulti: non si promuove, va rimborsato)."
+                   if per_adulti else "(rimborso o applicazione)."),
+                argomento="errori")
         else:
             await notifica_admin(
                 f"🚀 <b>Promozione pagata:</b> {nome}, "

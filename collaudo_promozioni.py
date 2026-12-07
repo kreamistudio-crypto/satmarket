@@ -531,6 +531,45 @@ def main():
     prova("...e i giorni si SOMMANO alla scadenza, non ad adesso",
           fino + 7 * 86400, fino2)
 
+    # IL VELO 18+ (7 dic 2026, revisione della promozione): l'annuncio
+    # che diventa per adulti fra la fattura e il pagamento non prende la
+    # mensola (pagata e NON applicata, lo staff rimborsa); da allora non
+    # si compra piu', e una promozione viva su un 18+ si dice allo staff
+    print("\n[In evidenza e il velo 18+]")
+    r, no = compra({"tipo": "evidenza:7", "annuncio_id": di_altro})
+    scrivi("UPDATE annunci SET adulti_moderatore=1 WHERE id=?", (di_altro,))
+    ADMIN.clear()
+    POST.clear()
+    paga(r["payment_hash"])
+    d18 = verifica(r["pagamento_id"])
+    prova("pagata dopo essere diventato 18+: incassata ma NON applicata, "
+          "la data resta quella di prima", (False, fino2),
+          (d18.get("applicata"), uno("SELECT evidenza_fino FROM annunci WHERE id=?",
+                                     (di_altro,))["evidenza_fino"]))
+    prova("...lo staff sa che va rimborsata, e nel canale non esce niente",
+          (True, 0), (any("articolo per adulti" in t for t, _ in ADMIN), len(POST)))
+    r, no = compra({"tipo": "evidenza:7", "annuncio_id": di_altro})
+    prova("un articolo per adulti non conia nemmeno la fattura", 400,
+          no[0] if no else None)
+    con = server.db()
+    server.ricalcola_adulti(con, [di_altro])
+    con.commit()
+    server._ADULTI_PROMO_DETTE.clear()
+    prime = server._promo_su_adulti(con, int(time.time()))
+    seconde = server._promo_su_adulti(con, int(time.time()))
+    con.close()
+    prova("la promozione viva su un articolo diventato 18+ si dice allo "
+          "staff, una volta sola", ([di_altro], []),
+          ([i for i, _ in prime], seconde))
+    prova("...e la mensola della home non la mostra", [],
+          [a["id"] for a in busta().get("in_evidenza", []) if a["id"] == di_altro])
+    scrivi("UPDATE annunci SET adulti_moderatore=-1 WHERE id=?", (di_altro,))
+    con = server.db()
+    server.ricalcola_adulti(con, [di_altro])
+    con.commit()
+    con.close()
+    come(2)
+
     # ---------------------------------------------------------------
     print("\n[il negozio in Da scoprire]")
     scrivi("UPDATE utenti SET banner_stato='attivo', banner_foto="
