@@ -95074,6 +95074,8 @@ def prove_p2p_card_scambio():
                   mini.index("\n", mini.index("const P2P_FINALI = "))],
              mini[mini.index("const P2P_ORIZZONTE_S = "):
                   mini.index("\n", mini.index("const P2P_ORIZZONTE_S = "))],
+             mini[mini.index("const P2P_DOPO_RILASCIO = "):
+                  mini.index("\n", mini.index("const P2P_DOPO_RILASCIO = "))],
              mini[mini.index("const STATI_P2P = {"):
                   mini.index("\n};", mini.index("const STATI_P2P = {")) + 3]]
     pezzi.append(mini[mini.index("const fmt = n =>"):
@@ -95209,6 +95211,19 @@ out.marchioStati = {};
 for (const st of ['attesa_mia_hold', 'attivo', 'concluso', 'annullato',
                   'rifiutato', 'in_disputa'])
   out.marchioStati[st] = rigaScambioP2P(riga({stato: st, metodi: [PM]}));
+/* «PAYCODE PAGATO», NON «EURO INVIATI» (7 dic 2026, Andrea sulla card
+   del suo Barattozon): chi vende col 👉, chi compra col ✋; anche quando
+   il PayCode e' la SCELTA fra due metodi. Un bonifico resta «Euro
+   inviati» */
+out.bzPagato = {
+  vendo: rigaScambioP2P(riga({stato: 'euro_inviati', lato: 'vendo', metodi: [PM]})),
+  compro: rigaScambioP2P(riga({stato: 'euro_inviati', metodi: [PM]})),
+  scelto: rigaScambioP2P(riga({stato: 'euro_inviati', lato: 'vendo', metodi: ['SEPA', PM],
+                               metodoScelto: PM})),
+  sepa: rigaScambioP2P(riga({stato: 'euro_inviati', lato: 'vendo', metodi: ['SEPA']})),
+  attivo: rigaScambioP2P(riga({stato: 'attivo', lato: 'vendo', metodi: [PM]})),
+  /* ...e coi sats liberati il PayCode resta pagato (7 dic 2026) */
+  liberato: rigaScambioP2P(riga({stato: 'rilasciato', lato: 'vendo', metodi: [PM]}))};
 /* LE CARD CHIUSE (22 set 2026): la data nell'angolo e le frasi al
    passato. `ultimaMossa` e' l'ora della mossa che ha chiuso */
 const ORA = Math.floor(Date.now() / 1000);
@@ -95533,6 +95548,25 @@ console.log(JSON.stringify(out));
           {k: ("/assets/barattozon.webp" in v
                and "23.47" not in _senza_title(v))
            for k, v in o["marchioStati"].items()})
+    # «PAYCODE PAGATO», NON «EURO INVIATI» (7 dic 2026, Andrea sulla
+    # card del suo Barattozon: «non dovrebbe dire euro inviati, ma una
+    # roba tipo PayCode pagato, tocca a te»). La casella dello stato e'
+    # quella del P2P: titolo, poi «👉 tocca a te» o «✋ Aspetta»
+    _bzp = o["bzPagato"]
+    prova("Barattozon pagato al tabacchino: la casella dice «PayCode pagato», mai «Euro inviati»",
+          {"vendo": [True, False, True, False], "compro": [True, False, False, True],
+           "scelto": [True, False, True, False]},
+          {k: ["<span>PayCode pagato</span>" in _bzp[k], "Euro inviati" in _bzp[k],
+               "tocca a te" in _bzp[k], "✋ Aspetta" in _bzp[k]]
+           for k in ("vendo", "compro", "scelto")})
+    prova("...un bonifico resta «Euro inviati», e Barattozon prima del pagamento resta com'era",
+          [True, False, True],
+          ["<span>Euro inviati</span>" in _bzp["sepa"], "PayCode pagato" in _bzp["sepa"],
+           "<span>Sats in garanzia</span>" in _bzp["attivo"]])
+    prova("...e coi sats liberati la card dice «Amazon pagato», non «Amazon da pagare»",
+          [True, False, True],
+          ["Amazon pagato" in _bzp["liberato"], "Amazon da pagare" in _bzp["liberato"],
+           "Amazon da pagare" in _bzp["attivo"]])
 
     # ---- E SU UNO SCAMBIO FINITO L'INSEGNA SI SPEGNE (22 set 2026,
     # richiesta di Andrea) ----
@@ -97926,9 +97960,13 @@ def prove_card_tinte_stato():
     # IL COLORE NON E' L'UNICO SEGNO (richiesta di Andrea): la parola
     # dello stato resta nel riquadro, per chi i colori non li distingue
     # (3 dic 2026) sulla card il riquadro passa da `tintaBigliettoScambioP2P`
+    # (7 dic 2026) col PayCode di Barattozon pagato la parola e'
+    # «PayCode pagato» al posto di «Euro inviati»: `titoloStato`, che
+    # negli altri casi e' la parola di sempre
     prova("il colore non e' l'unico segno: la parola dello stato resta", True,
           """'<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tintaStatoP2P(o), !!agire) + '">'"""
-          in riga and "+ '<span>' + esc(st.t) + '</span>'" in riga)
+          in riga and "+ '<span>' + esc(titoloStato) + '</span>'" in riga
+          and "const titoloStato = tab && o.stato === 'euro_inviati' ? 'PayCode pagato' : st.t;" in riga)
 
     # --- 2) IL CSS: sei toni, due percentuali, un @supports ---------
     # ⚠️ `find` E NON `index`, per la stessa ragione del velo: la
@@ -142273,7 +142311,10 @@ console.log(JSON.stringify(out));
         prova("...e la recensione arriva col concluso", ["", "recensisci"], out.get("recensione"))
     rs = fn("function rigaScambioP2P(o){")
     prova("la card dice lo stato col giudice della pagina, e «Hai ricevuto» solo a concluso", True,
-          "const st = statoTestoP2P(o);" in rs and "'<span>' + esc(st.t) + '</span>'" in rs
+          "const st = statoTestoP2P(o);" in rs and "'<span>' + esc(titoloStato) + '</span>'" in rs
+          # (7 dic 2026) la parola e' quella del giudice, tranne il
+          # PayCode pagato di Barattozon, che la pagina dice gia' cosi'
+          and "const titoloStato = tab && o.stato === 'euro_inviati' ? 'PayCode pagato' : st.t;" in rs
           and "const chiuso = o.stato === 'concluso';" in rs)
     prova("il messaggio della garanzia incassata porta chi vende a «rilasciato»", True,
           "if (azione === 'hold-invoice-payment-settled' && o && o.lato === 'vendo') return 'rilasciato';"
@@ -152186,7 +152227,7 @@ def prove_ritocchi_flusso_p2p():
     # --- 4) «✋ ASPETTA» ----------------------------------------------
     card = nudo(fn("function rigaScambioP2P(o){"))
     prova("4) nella card la casella dello stato dice «tocca a te» O «Aspetta», e la riga di chi fa cosa", True,
-          "+ '<span>' + esc(st.t) + '</span>' + (agire || pillolaAttesaP2P(o)) + rigaAttesaP2P(o) + '</div>'" in card)
+          "+ '<span>' + esc(titoloStato) + '</span>' + (agire || pillolaAttesaP2P(o)) + rigaAttesaP2P(o) + '</div>'" in card)
     ren = nudo(fn("function renderOrdineP2P(){"))
     # (6 dic 2026, passi-ovunque: il titolo e' diventato il riquadro del
     # passo, «tocca a te» lo dice il riquadro acceso)

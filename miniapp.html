@@ -124597,6 +124597,14 @@ function rigaScambioP2P(o){
   const chiuso = o.stato === 'concluso';
   const annullato = o.stato === 'annullato';
   const tab = tabacchinoP2P(metodi);
+  /* BARATTOZON: «PAYCODE PAGATO», NON «EURO INVIATI» (7 dic 2026, Andrea
+     sulla card del suo ordine: «non dovrebbe dire euro inviati, ma una
+     roba tipo PayCode pagato, tocca a te»). La pagina dello scambio lo
+     dice gia' (`statoPayCodeP2P`, che lei chiede per prima); la card
+     chiede solo a `statoTestoP2P`, che il PayCode non lo conosce. Qui il
+     titolo corto per i due lati: il gesto lo dicono «👉 tocca a te» e
+     «✋ Aspetta» accanto, come in ogni altro stato */
+  const titoloStato = tab && o.stato === 'euro_inviati' ? 'PayCode pagato' : st.t;
   const dataChiusa = (chiuso || annullato) ? dataBreveP2P(chiusuraP2P(o)) : '';
   /* ⚠️ L'ANNULLATO PORTA LE SUE CIFRE (27 set 2026, richiesta di Andrea
      che rovescia «gli annullati non portano cifre» del 22 set): sotto
@@ -124620,7 +124628,12 @@ function rigaScambioP2P(o){
      (il passato, Barattozon «Amazon da pagare/pagato», l'annullato con le
      sue cifre o «—») vive in `paroleBigliettoScambioP2P` */
   const parole = paroleBigliettoScambioP2P({tab: tab, ricevoSats: ricevoSats, chiuso: chiuso,
-    annullato: annullato, pagato: o.stato === 'euro_inviati', euro: euroB, sats: satsB});
+    annullato: annullato,
+    /* ...e «Amazon pagato» resta anche coi sats liberati e in pagamento
+       verso chi compra (7 dic 2026, la card di Andrea diceva «Amazon da
+       pagare» dopo il rilascio): il PayCode e' pagato da prima */
+    pagato: o.stato === 'euro_inviati' || P2P_DOPO_RILASCIO.indexOf(o.stato) >= 0,
+    euro: euroB, sats: satsB});
   /* ---- L'INSEGNA DI BARATTOZON SI SPEGNE COI FINALI (22 set 2026,
      richiesta di Andrea) ----
      Finito lo scambio il metodo non chiama piu' nessuno: resta un dato,
@@ -124676,7 +124689,7 @@ function rigaScambioP2P(o){
     stato: '<div class="p2p-scambio-stato' + tintaBigliettoScambioP2P(tintaStatoP2P(o), !!agire) + '">'
       /* ...e quando non tocca a me la casella dice «✋ Aspetta» con la
          riga di cosa fa l'altra persona (24 set 2026) */
-      + '<span>' + esc(st.t) + '</span>' + (agire || pillolaAttesaP2P(o)) + rigaAttesaP2P(o) + '</div>',
+      + '<span>' + esc(titoloStato) + '</span>' + (agire || pillolaAttesaP2P(o)) + rigaAttesaP2P(o) + '</div>',
     dopo: (typeof rigaTempoCardP2P === 'function' ? rigaTempoCardP2P(o) : '')
       /* IL MESSAGGIO NON LETTO DELLA CHAT (12 ott 2026) */
       + (typeof chatScSegnoCardP2P === 'function' ? chatScSegnoCardP2P(o) : '')
