@@ -211694,7 +211694,7 @@ def prove_gram_xrp_hype():
           "segue nella presa; la busta lo da' alle due parti e al moderatore; la rotta della rete ha "
           "il freno e la leva",
           [True] * 8,
-          ["p2p_coin_giudica_memo(" in pub and "await _xrp_tag_rete(recapito, d)" in pub,
+          ["p2p_coin_giudica_memo(" in pub and 'await _xrp_tag_rete(recapito, d, user["id"])' in pub,
            "p2p_coin_giudica_memo(" in pre and "memo_rec" in pre and "memo=?" in pre,
            "p2p_coin_giudica_memo(" in rec and "memo=?" in rec,
            "_xrp_tag_rete(" in rec and rec.index("_xrp_tag_rete(") < rec.index("_p2p_onchain_db()"),
@@ -211702,6 +211702,39 @@ def prove_gram_xrp_hype():
            'd["coin_tx"]["memo"] = str(_p2p_onchain_campo(o, "memo", "") or "")' in src,
            '_frena("p2p_xrp_conto", user["id"])' in rotta and 'p2p_metodi_nuovi_spenti(["XRP (XRP Ledger)"])' in rotta,
            '("memo", "TEXT DEFAULT \'\'")' in src])
+    # --- 3b) IL FRENO DELLA DOMANDA ALLA RETE XRP (cura della revisione,
+    # 7 dic 2026 notte): /recapito non ha un freno suo, e ogni indirizzo
+    # nuovo era una domanda a un nodo pubblico. Il secchio si consuma solo
+    # quando si chiede davvero (non con la risposta in cache), e le tre
+    # rotte passano la persona ---
+    import asyncio as _aio_xrp
+
+    def tag_rete(corpo_fn, recapito, d, chi, cache):
+        frenati = []
+        sp = {"time": time, "_xrp_valido": amb["_xrp_valido"], "_xrp_conti_cache": cache,
+              "XRP_CONTO_VALIDO_S": 600, "_frena": lambda nome, c: frenati.append((nome, c))}
+
+        async def chiedi(a):
+            return {"vuole_tag": True, "nuovo": False}
+        sp["xrp_conto_dalla_rete"] = chiedi
+        exec(corpo_fn, sp)
+        return _aio_xrp.run(sp["_xrp_tag_rete"](recapito, d, chi)), frenati
+    corpo_tr = "async " + pezzo("_xrp_tag_rete")
+    fresca = {XRP[3]: (time.time(), {"vuole_tag": True, "nuovo": False})}
+    prova("IL FRENO DELLA RETE XRP: un «No» su un indirizzo da chiedere consuma il secchio della "
+          "persona; con la risposta in cache, con «Sì» o con un'altra moneta no; le tre rotte "
+          "(pubblica, prendi, /recapito) passano chi chiama",
+          [(True, [("p2p_xrp_conto", 7)]), (True, []), (None, []), (None, []), 3],
+          [tag_rete(corpo_tr, XRP[1], {"memo_vuole": "no"}, 7, {}),
+           tag_rete(corpo_tr, XRP[3], {"memo_vuole": "no"}, 7, fresca),
+           tag_rete(corpo_tr, XRP[1], {"memo_vuole": "si"}, 7, {}),
+           tag_rete(corpo_tr, TON[0], {"memo_vuole": "no"}, 7, {}),
+           sum(src.count(f'await _xrp_tag_rete({x}, d, user["id"])') for x in ("recapito", "testo"))])
+    rotto_tr = corpo_tr.replace('        _frena("p2p_xrp_conto", chi)\n', "        pass\n")
+    assert rotto_tr != corpo_tr
+    prova("controprova: senza il freno un «No» su un indirizzo nuovo chiederebbe alla rete senza secchio",
+          (True, []), tag_rete(rotto_tr, XRP[1], {"memo_vuole": "no"}, 7, {}))
+
     # --- 4) il telefono, in node ---
     ini = mini.index("/* ═══ GLI ORDINI IN USDT (1 nov 2026")
     fine = mini.index("/* ---- IL PERCORSO BARATTOZON (23 set 2026")
@@ -211784,6 +211817,7 @@ p2pMemoStato = {};
 out.spunta = [spuntaPagaFattaP2P(G, '123', 'paga:1'), spuntaPagaFattaP2P(G, '-', 'paga:1'),
   spuntaPagaFattaP2P(R('ETH'), '', 'paga:1')];
 statoMemoP2P('paga:1').spunta = true;
+statoMemoP2P('paga:1').perMemo = '123';
 out.spunta.push(spuntaPagaFattaP2P(G, '123', 'paga:1'));
 // i QR
 out.qr = [qrCoinP2P(G, TON[0], '1.500000', '123 456'), qrCoinP2P(G, TON[0], '', '-'),
@@ -211799,6 +211833,26 @@ out.recapito = [rl(tx(G, TON[0], '123 456')), rl(tx(X, XRP[1], '100193343')), rl
 out.guida = [guidaMemoModP2P(['GRAM (TON) 12.5']).includes('Tonviewer «Text Comment»'),
   guidaMemoModP2P('XRP (XRP Ledger)').includes('Bithomp «Destination tag»'), guidaMemoModP2P(['ETH (Ethereum)']),
   guidaMemoModP2P(['HYPE (HyperEVM)'])];
+// LA RISPOSTA VALE PER UN INDIRIZZO SOLO (cura della revisione, 7 dic 2026 notte)
+p2pMemoStato = {};
+statoMemoPerP2P('ocnuovo', 'WALLET').vuole = 'no';
+out.lega = [giudiceMemoP2P(G, statoMemoPerP2P('ocnuovo', 'WALLET')),
+  giudiceMemoP2P(G, statoMemoPerP2P('ocnuovo', 'EXCH'))];
+const s2 = statoMemoPerP2P('oc:9', 'AAA'); s2.vuole = 'si'; s2.testo = '111';
+out.lega.push(valoreMemoP2P(G, statoMemoPerP2P('oc:9', ' AAA ')), giudiceMemoP2P(G, statoMemoPerP2P('oc:9', 'BBB')));
+statoMemoPerP2P('ln:5', EVM).spunta = true;
+out.lega.push(giudiceMemoP2P(H, statoMemoPerP2P('ln:5', '0x' + '2e'.repeat(20))));
+statoMemoPerP2P('oc:12', '').vuole = 'no';
+out.lega.push(giudiceMemoP2P(G, statoMemoPerP2P('oc:12', 'WALLET')));
+precompilaMemoP2P('oc:11', '-', 'SALVATO');
+out.lega.push(giudiceMemoP2P(G, statoMemoPerP2P('oc:11', 'SALVATO')), giudiceMemoP2P(G, statoMemoPerP2P('oc:11', 'ALTRO')));
+precompilaMemoP2P('oc:11', '-', 'SALVATO');
+out.lega.push(statoMemoP2P('oc:11').vuole);
+p2pMemoStato = {};
+spuntaPagaP2P(G, '123', 'paga:2'); statoMemoP2P('paga:2').spunta = true;
+out.lega.push(spuntaPagaFattaP2P(G, '123', 'paga:2'), spuntaPagaFattaP2P(G, '456', 'paga:2'));
+spuntaPagaP2P(G, '456', 'paga:2');
+out.lega.push(statoMemoP2P('paga:2').spunta);
 // la riga del tetto nel foglio Pubblica: nella moneta, coi suoi decimali
 FOGLIO = 'ETH';
 out.tetto = [rigaTettoFeeP2P()];
@@ -211878,12 +211932,13 @@ console.log(JSON.stringify(out));
           "l'ETH niente",
           [True, True, True, False, True, True, True, True, True, ""], out.get("blocco"))
     prova("LA RISPOSTA GIA' DATA torna nel riquadro una volta sola; '-' e' «No»; vuota niente",
-          [{"vuole": "si", "testo": "42", "spunta": False, "rete": None}, "no", ""],
+          [{"vuole": "si", "testo": "42", "spunta": False, "rete": None, "pre": True, "ind": ""}, "no", ""],
           out.get("precompila"))
     prova("CHI PAGA: il memo e il tag in grande coi loro «📋 Copia»; con «No» niente; HYPE l'avviso di "
           "HyperEVM; sotto il QR di XRP la riga del tag; la spunta coi testi approvati",
           [True, True, True, True, "", "", True,
-           '<div class="hint">Il QR porta solo l\'indirizzo: il tag scrivilo a mano</div>', "", "",
+           '<div class="hint">Il QR porta solo l\'indirizzo: il tag scrivilo a mano</div>', "",
+           '<div class="hint">Il QR porta solo l\'indirizzo.</div>',
            "Ho scritto il memo 123456 nel mio invio", "Ho scritto il tag 100193343 nel mio invio",
            "Ho mandato su HyperEVM", "", ""],
           out.get("paga"))
@@ -211908,6 +211963,31 @@ console.log(JSON.stringify(out));
           ['<div class="hint">Al momento si accettano ordini fino a 0,166666 ETH</div>',
            '<div class="hint">Al momento si accettano ordini fino a 500 €</div>'],
           out.get("tetto"))
+    prova("LA RISPOSTA VALE PER UN INDIRIZZO SOLO (cura della revisione): il «No» detto per il "
+          "proprio wallet non resta acceso sull'indirizzo di un exchange; il memo scritto per un "
+          "indirizzo non passa a un altro (gli spazi non contano); la spunta di HyperEVM idem; una "
+          "risposta data prima di scrivere l'indirizzo resta; la risposta salvata vale per "
+          "l'indirizzo salvato e non torna dopo l'azzeramento; la spunta di chi paga vale per il "
+          "memo che ha visto",
+          ["", DICCI_M, "111", DICCI_M, "Conferma che l'indirizzo riceve HYPE su HyperEVM", "", "",
+           DICCI_M, "", True, False, False],
+          out.get("lega"))
+    prova("I FILI DELLA RISPOSTA LEGATA: chi pubblica, chi riscrive l'indirizzo on-chain e chi "
+          "manda il recapito Lightning giudicano lo stato DELL'INDIRIZZO SCRITTO; riaprire "
+          "«Pubblica» toglie la risposta di prima; cambiare l'indirizzo la toglie anche a vista; "
+          "la risposta salvata porta il suo indirizzo",
+          [1] * 8,
+          [mini.count("statoMemoPerP2P('ocnuovo', p2pOcRecapito) : statoMemoP2P('ocnuovo');"),
+           mini.count("statoMemoPerP2P('oc:' + id, v) : statoMemoP2P('oc:' + id);"),
+           mini.count("statoMemoPerP2P('ln:' + o.id, campi.indirizzo) : statoMemoP2P('ln:' + o.id);"),
+           mini.count("  p2pOcRecapito = '';\n  /* ...e la risposta sul memo del foglio di prima")
+           * mini.count("  if (typeof p2pMemoStato !== 'undefined') delete p2pMemoStato.ocnuovo;\n"),
+           mini.count("onchange=\"if(typeof statoMemoPerP2P===\\'function\\')statoMemoPerP2P(\\'ocnuovo\\',p2pOcRecapito);"),
+           mini.count("if(typeof allineaMemoIndirizzoP2P===\\'function\\')allineaMemoIndirizzoP2P(\\'oc:' + o.id + '\\');"),
+           mini.count("precompilaMemoP2P('oc:' + o.id, o.recapito ? o.memo : '', o.recapito)"),
+           mini.count("precompilaMemoP2P('ln:' + o.id, cR.memo || '-', cR.indirizzo)")])
+    prova("IL RIQUADRO DI RISERVA «🪙 Indirizzo per…» (anche nella disputa) porta il memo o il tag",
+          1, mini.count("? riquadroMemoP2P(rCoinR, o.memo) : '') + '</div>'"))
     prova("IL RECAPITO LIGHTNING SCRIVE LA RIGA: `componi` mette «Memo:»/«Tag:» (mai per «No») e il "
           "memo non si ricorda al prossimo scambio; chi riceve passa dal giudice prima dell'invio",
           [1, 1, 1],
@@ -211935,10 +212015,23 @@ console.log(JSON.stringify(out));
     r = rotto("if (v !== 'si' && v !== 'no') return 'Dicci se questo indirizzo vuole un ' + cosa;", "")
     prova("controprova: senza la domanda obbligatoria il telefono lascerebbe partire senza risposta",
           "Scrivi il memo che ti dà l'exchange", (r.get("memo") or [0])[0])
-    r = rotto("return !spuntaPagaTestoP2P(r, memo) || !!statoMemoP2P(posto).spunta;",
+    r = rotto("return !spuntaPagaTestoP2P(r, memo) || (!!st.spunta && st.perMemo === String(memo || ''));",
               "return true;")
     prova("controprova: senza la spunta «Ho inviato» partirebbe senza aver scritto il memo",
           True, (r.get("spunta") or [0])[0])
+    r = rotto("  if (st.ind && st.ind !== a) { st.vuole = ''; st.testo = ''; st.spunta = false; st.rete = null; }", "")
+    prova("controprova: senza l'azzeramento il «No» del proprio wallet passerebbe sull'indirizzo "
+          "dell'exchange", "", (r.get("lega") or [0, 0])[1])
+    r = rotto("  if (st.perMemo !== String(memo || '')) { st.spunta = false; st.perMemo = String(memo || ''); }",
+              "  st.perMemo = String(memo || '');")
+    prova("controprova: senza il legame al memo la spunta data per un memo varrebbe per quello nuovo",
+          True, (r.get("lega") or [0] * 12)[11])
+    r = rotto("  if (st.pre) return;\n  st.pre = true;\n", "")
+    prova("controprova: senza «una volta sola» la risposta salvata tornerebbe dopo l'azzeramento",
+          "no", (r.get("lega") or [0] * 9)[8])
+    r = rotto("    : '<div class=\"hint\">Il QR porta solo l\\'indirizzo.</div>';", "    : '';")
+    prova("controprova: senza la riga l'XRP senza tag non direbbe che il QR porta solo l'indirizzo",
+          "", (r.get("paga") or [0] * 10)[9])
     r = rotto("    const extra = (ng ? ['amount=' + ng] : []).concat(m ? ['text=' + encodeURIComponent(m)] : []);",
               "    const extra = ng ? ['amount=' + ng] : [];")
     prova("controprova: senza il memo nel QR il wallet di chi paga partirebbe senza", "ton://transfer/"

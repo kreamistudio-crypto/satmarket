@@ -89053,7 +89053,7 @@ function sezioneRecapitoOnchainP2P(){
       corpo: '<input type="text" id="p2pOcRecapito" maxlength="120" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done" '
         + 'placeholder="Il tuo indirizzo ' + esc(vcF.segno) + (rF ? ' (' + esc(rF.nome) + ')' : '') + '" '
         + 'aria-label="Dove vuoi ' + esc(soldiValutaP2P(vcF.cod)) + '" value="' + esc(p2pOcRecapito) + '" '
-        + 'oninput="p2pOcRecapito=this.value" onchange="renderNuovoOrdineP2P();if(typeof chiediReteXrpP2P===\'function\')chiediReteXrpP2P(\'ocnuovo\')">',
+        + 'oninput="p2pOcRecapito=this.value" onchange="if(typeof statoMemoPerP2P===\'function\')statoMemoPerP2P(\'ocnuovo\',p2pOcRecapito);renderNuovoOrdineP2P();if(typeof chiediReteXrpP2P===\'function\')chiediReteXrpP2P(\'ocnuovo\')">',
       sotto: (noF ? '<div class="hint"><b>' + esc(noF) + '</b></div>' : '')
         + '<div class="hint">Copialo dal tuo wallet. Lo legge solo chi prende il tuo scambio. Puoi scriverlo anche dopo.</div>'
         /* GRAM, XRP e HYPE (7 dic 2026 sera): la domanda del memo o del
@@ -89156,9 +89156,9 @@ async function pubblicaOnchainDalFoglioP2P(confermato){
        l'indirizzo scritto (7 dic 2026 sera); il server la rigiudica */
     const rM = (campi.metodi || []).map(reteCoinDaMetodoP2P).filter(Boolean)[0];
     if (rM && String(p2pOcRecapito || '').trim() && typeof giudiceMemoP2P === 'function') {
-      const stM = statoMemoP2P('ocnuovo');
+      const stM = typeof statoMemoPerP2P === 'function' ? statoMemoPerP2P('ocnuovo', p2pOcRecapito) : statoMemoP2P('ocnuovo');
       const noM = giudiceMemoP2P(rM, stM, (stM.rete || {}).vuole_tag);
-      if (noM) { toast(noM, 7000); return; }
+      if (noM) { if (typeof ridisegnaMemoP2P === 'function') ridisegnaMemoP2P('ocnuovo'); toast(noM, 7000); return; }
       memoP = corpoMemoP2P(rM, stM);
     }
   }
@@ -89652,16 +89652,20 @@ function schedaOnchainP2P(o){
     : recapito && ['pending', 'preso', 'depositato'].includes(o.stato) && rCoinR
     ? '<div class="p2p-box"><label>Il tuo indirizzo ' + esc(rCoinR.coin) + ' (' + esc(rCoinR.nome) + ')</label>'
       + '<input id="p2pOcRecapitoVivo" maxlength="120" autocapitalize="off" spellcheck="false" value="' + esc(o.recapito || '')
-      + '" placeholder="Copialo dal tuo wallet" onchange="if(typeof chiediReteXrpP2P===\'function\')chiediReteXrpP2P(\'oc:' + o.id + '\')"> '
+      + '" placeholder="Copialo dal tuo wallet" onchange="if(typeof allineaMemoIndirizzoP2P===\'function\')allineaMemoIndirizzoP2P(\'oc:' + o.id + '\');if(typeof chiediReteXrpP2P===\'function\')chiediReteXrpP2P(\'oc:' + o.id + '\')"> '
       /* GRAM, XRP e HYPE (7 dic 2026 sera): la domanda del memo o del tag,
          con la risposta gia' data rimessa dentro */
       + (typeof bloccoMemoP2P === 'function'
-         ? (precompilaMemoP2P('oc:' + o.id, o.recapito ? o.memo : ''), bloccoMemoP2P(rCoinR, 'oc:' + o.id)) : '')
+         ? (precompilaMemoP2P('oc:' + o.id, o.recapito ? o.memo : '', o.recapito), bloccoMemoP2P(rCoinR, 'oc:' + o.id)) : '')
       + bott('ghost', `recapitoOnchainP2P(this, ${o.id})`, 'Salva') + '</div>'
     : rCoinR && ricevo && o.stato === 'depositato' ? riquadroCoinOcP2P(o)
     : rCoinR && o.recapito && (ricevo || deposito)
       ? '<div class="p2p-box">🪙 Indirizzo per ' + esc(soldiValutaP2P(coinP2P(o).cod)) + ' (' + esc(rCoinR.nome)
-        + '): <b class="mono" style="word-break:break-all">' + esc(o.recapito) + '</b></div>'
+        + '): <b class="mono" style="word-break:break-all">' + esc(o.recapito) + '</b>'
+        /* ...col memo o il tag accanto (cura della revisione, 7 dic 2026
+           notte): nella disputa il moderatore e chi riceve lo vedono */
+        + (typeof nomeMemoP2P === 'function' && nomeMemoP2P(rCoinR) && typeof riquadroMemoP2P === 'function'
+           ? riquadroMemoP2P(rCoinR, o.memo) : '') + '</div>'
     /* la busta (4 dic 2026, posta-onchain): l'indirizzo per la busta, a
        chi lo scrive e a chi spedisce, e le regole sopra */
     : postaOc ? (typeof riquadroPostaOcP2P === 'function' ? riquadroPostaOcP2P(o) : '')
@@ -91098,9 +91102,9 @@ async function recapitoOnchainP2P(btn, id){
     if (no) return toast(no, 7000);
     /* ...e col GRAM e l'XRP la risposta sul memo o sul tag (7 dic 2026 sera) */
     if (typeof nomeMemoP2P === 'function' && (nomeMemoP2P(rR) || rR.hyperevm) && v.trim()) {
-      const stR = statoMemoP2P('oc:' + id);
+      const stR = typeof statoMemoPerP2P === 'function' ? statoMemoPerP2P('oc:' + id, v) : statoMemoP2P('oc:' + id);
       const noM = giudiceMemoP2P(rR, stR, (stR.rete || {}).vuole_tag);
-      if (noM) return toast(noM, 7000);
+      if (noM) { if (typeof ridisegnaMemoP2P === 'function') ridisegnaMemoP2P('oc:' + id); return toast(noM, 7000); }
       memoR = corpoMemoP2P(rR, stR);
     }
   }
@@ -115111,10 +115115,41 @@ function statoMemoP2P(posto){
 /* la risposta gia' data rimessa nel riquadro, una volta sola (quando il
    posto e' ancora vuoto): `memo` '' = non detta, '-' = «No, è il mio
    wallet», altrimenti il memo o il tag */
-function precompilaMemoP2P(posto, memo){
+function precompilaMemoP2P(posto, memo, indirizzo){
   const st = statoMemoP2P(posto), m = String(memo || '');
+  if (st.pre) return;
+  st.pre = true;
   if (st.vuole || !m) return;
   if (m === '-') st.vuole = 'no'; else { st.vuole = 'si'; st.testo = m; }
+  /* la risposta salvata vale per l'indirizzo salvato, e solo per quello */
+  st.ind = indirizzoMemoNormP2P(indirizzo);
+}
+/* LA RISPOSTA VALE PER UN INDIRIZZO SOLO (7 dic 2026 notte, cura della
+   revisione di 2280d1e9): un «No, è il mio wallet» detto per il proprio
+   wallet non deve restare acceso quando si scrive l'indirizzo di un
+   exchange, o chi paga manda senza memo e i soldi non arrivano. Lo stato
+   ricorda l'indirizzo a cui e' stata data la risposta (`ind`): se
+   l'indirizzo cambia, la risposta, il memo, la spunta di HyperEVM e quel
+   che ha detto la rete XRP si azzerano, e la domanda torna da fare */
+function indirizzoMemoNormP2P(a){ return String(a || '').replace(/\s+/g, ''); }
+function statoMemoPerP2P(posto, indirizzo){
+  const st = statoMemoP2P(posto), a = indirizzoMemoNormP2P(indirizzo);
+  if (st.ind && st.ind !== a) { st.vuole = ''; st.testo = ''; st.spunta = false; st.rete = null; }
+  if (a) st.ind = a;
+  return st;
+}
+/* l'indirizzo del posto, scritto adesso nella pagina */
+function indirizzoAdessoMemoP2P(posto){
+  const k = String(posto || '');
+  if (/^ln:/.test(k))
+    return typeof document !== 'undefined' && typeof el === 'function' ? ((el('p2pCampoEuro_indirizzo') || {}).value || '') : '';
+  return typeof indirizzoPostoMemoP2P === 'function' ? indirizzoPostoMemoP2P(k) : '';
+}
+/* l'indirizzo e' cambiato: la risposta vecchia si toglie anche a vista */
+function allineaMemoIndirizzoP2P(posto){
+  const st = statoMemoP2P(posto), prima = st.vuole + '|' + st.spunta;
+  statoMemoPerP2P(posto, indirizzoAdessoMemoP2P(posto));
+  if (st.vuole + '|' + st.spunta !== prima) ridisegnaMemoP2P(posto);
 }
 /* PURA: 'memo' (TON), 'tag' (XRP), o '' per le monete che non lo usano */
 function nomeMemoP2P(r){
@@ -115209,7 +115244,7 @@ function ridisegnaMemoP2P(posto){
 }
 function scegliMemoP2P(b){
   if (typeof haptic === 'function') haptic();
-  const posto = b.dataset.p, st = statoMemoP2P(posto);
+  const posto = b.dataset.p, st = statoMemoPerP2P(posto, indirizzoAdessoMemoP2P(posto));
   st.vuole = b.dataset.v === 'si' ? 'si' : 'no';
   ridisegnaMemoP2P(posto);
   if (st.vuole === 'si') {
@@ -115218,9 +115253,9 @@ function scegliMemoP2P(b){
   }
   if (typeof chiediReteXrpP2P === 'function') chiediReteXrpP2P(posto);
 }
-function scriviMemoP2P(inp){ statoMemoP2P(inp.dataset.p).testo = inp.value; }
+function scriviMemoP2P(inp){ statoMemoPerP2P(inp.dataset.p, indirizzoAdessoMemoP2P(inp.dataset.p)).testo = inp.value; }
 function spuntaMemoP2P(inp){
-  statoMemoP2P(inp.dataset.p).spunta = !!inp.checked;
+  statoMemoPerP2P(inp.dataset.p, indirizzoAdessoMemoP2P(inp.dataset.p)).spunta = !!inp.checked;
   if (typeof allineaSpuntaPagaP2P === 'function') allineaSpuntaPagaP2P();
 }
 /* ---- CHI PAGA ---- */
@@ -115237,10 +115272,15 @@ function riquadroMemoP2P(r, memo){
     + '<button type="button" class="p2p-recapito-copia" data-v="' + esc(m) + '" onclick="copiaRecapitoP2P(this)" aria-label="Copia '
     + cosa + '">📋 Copia ' + cosa + '</button></div>';
 }
-/* PURA: la riga sotto il QR, solo con XRP e un tag */
+/* PURA: la riga sotto il QR dell'XRP, che porta solo l'indirizzo: col
+   tag lo dice da scrivere a mano; senza tag dice solo com'e' il QR (cura
+   della revisione, 7 dic 2026 notte: «dentro ci sono indirizzo e cifra»
+   era falso per l'XRP) */
 function notaQrMemoP2P(r, memo){
-  return r && nomeMemoP2P(r) === 'tag' && memo && memo !== '-'
-    ? '<div class="hint">Il QR porta solo l\'indirizzo: il tag scrivilo a mano</div>' : '';
+  if (!r || nomeMemoP2P(r) !== 'tag') return '';
+  return memo && memo !== '-'
+    ? '<div class="hint">Il QR porta solo l\'indirizzo: il tag scrivilo a mano</div>'
+    : '<div class="hint">Il QR porta solo l\'indirizzo.</div>';
 }
 /* PURA: serve la spunta prima di «Ho inviato»? E con che parole */
 function spuntaPagaTestoP2P(r, memo){
@@ -115253,13 +115293,17 @@ function spuntaPagaP2P(r, memo, posto){
   const t = spuntaPagaTestoP2P(r, memo);
   if (!t) return '';
   const st = statoMemoP2P(posto);
+  /* la spunta vale per il memo che si vede adesso: se chi riceve lo cambia,
+     si rifa' (cura della revisione, 7 dic 2026 notte) */
+  if (st.perMemo !== String(memo || '')) { st.spunta = false; st.perMemo = String(memo || ''); }
   if (typeof setTimeout === 'function' && typeof allineaSpuntaPagaP2P === 'function') setTimeout(allineaSpuntaPagaP2P, 0);
   return '<label class="cons-riga p2p-memo-spunta"><input type="checkbox" class="p2p-spunta-paga" data-p="' + esc(posto) + '"'
     + (st.spunta ? ' checked' : '') + ' onchange="spuntaMemoP2P(this)"> <span>' + esc(t) + '</span></label>';
 }
 /* PURA: si puo' dire «Ho inviato»? */
 function spuntaPagaFattaP2P(r, memo, posto){
-  return !spuntaPagaTestoP2P(r, memo) || !!statoMemoP2P(posto).spunta;
+  const st = statoMemoP2P(posto);
+  return !spuntaPagaTestoP2P(r, memo) || (!!st.spunta && st.perMemo === String(memo || ''));
 }
 /* «Ho inviato» acceso solo a spunta fatta: i tasti dei due «Ho inviato»
    in moneta, finche' nella pagina c'e' una spunta da fare */
@@ -120228,6 +120272,9 @@ function apriNuovoOrdineP2P(metodo){
     && p2pNuovoReteChiesta === 'onchain' && !!myP2POnchain;
   p2pNuovoReteChiesta = '';
   p2pOcRecapito = '';
+  /* ...e la risposta sul memo del foglio di prima (cura della revisione,
+     7 dic 2026 notte): un ordine nuovo la richiede da capo */
+  if (typeof p2pMemoStato !== 'undefined') delete p2pMemoStato.ocnuovo;
   p2pOcIntestatario = '';
   renderNuovoOrdineP2P();
   /* la riga della porta del primo ordine (9 ott 2026), solo a chi la
@@ -126908,7 +126955,7 @@ function renderCampiP2P(){
         /* GRAM, XRP e HYPE (7 dic 2026 sera): la domanda del memo o del
            tag, o la spunta di HyperEVM */
         + (typeof bloccoMemoP2P !== 'function' ? '' : miei.euro && miei.euro.testo && nomeMemoP2P(fr.coin)
-           ? (precompilaMemoP2P('ln:' + o.id, ((reteCoinDaRecapitoP2P(righeRecapitoP2P(miei.euro.testo)) || {}).memo) || '-'), '') : '')
+           ? ((cR => precompilaMemoP2P('ln:' + o.id, cR.memo || '-', cR.indirizzo))(reteCoinDaRecapitoP2P(righeRecapitoP2P(miei.euro.testo)) || {}), '') : '')
         + (typeof bloccoMemoP2P === 'function' ? bloccoMemoP2P(fr.coin, 'ln:' + o.id) : '') : '') +
       (fr.appuntamento
         ? '<button class="btn orange" onclick="inviaCampoP2P(\'euro\', this)">📍 ' +
@@ -127070,9 +127117,9 @@ async function inviaCampoP2P(tipo, btn){
       if (no) { toast(no, 7000); el('p2pCampoEuro_indirizzo')?.focus(); return; }
       /* ...e la risposta sul memo o sul tag, obbligatoria (7 dic 2026 sera) */
       if (typeof giudiceMemoP2P === 'function') {
-        const stM = statoMemoP2P('ln:' + o.id);
+        const stM = typeof statoMemoPerP2P === 'function' ? statoMemoPerP2P('ln:' + o.id, campi.indirizzo) : statoMemoP2P('ln:' + o.id);
         const noM = giudiceMemoP2P(fr.coin, stM);
-        if (noM) { toast(noM, 7000); return; }
+        if (noM) { if (typeof ridisegnaMemoP2P === 'function') ridisegnaMemoP2P('ln:' + o.id); toast(noM, 7000); return; }
         if (nomeMemoP2P(fr.coin)) campi._memo = valoreMemoP2P(fr.coin, stM);
       }
     }

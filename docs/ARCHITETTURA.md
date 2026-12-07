@@ -40491,3 +40491,16 @@ GRAM (EX TONCOIN), XRP E HYPE NEL P2P (7 dic 2026 sera, cantiere ton-xrp-hype;
   l'indirizzo (`notaQrMemoP2P`), la spunta `spuntaPagaP2P` prima di «Ho
   inviato» (`spuntaPagaFattaP2P` nei due «Ho inviato»). Il moderatore:
   `guidaMemoModP2P`. Prove: `prove_gram_xrp_hype`.
+
+LA RISPOSTA LEGATA ALL'INDIRIZZO (7 dic 2026 notte, cura della revisione di
+2280d1e9). Lo stato del riquadro (`p2pMemoStato[posto]`) ricorda in `ind`
+l'indirizzo a cui la risposta e' stata data: `statoMemoPerP2P(posto,
+indirizzo)` la azzera (risposta, memo, spunta HyperEVM, rete XRP) se
+l'indirizzo e' cambiato, ed e' quello che giudicano i tre invii (Pubblica,
+indirizzo on-chain dopo la presa, recapito Lightning). Riaprire Pubblica
+cancella `ocnuovo`; `precompilaMemoP2P` lega la risposta salvata
+all'indirizzo salvato e la rimette UNA volta sola (`pre`). La spunta di chi
+paga vale per il memo che ha visto (`perMemo`). Il server non puo' saperlo
+(vede solo l'ultima risposta), per questo il legame sta nel telefono.
+`_xrp_tag_rete` prende la persona e consuma il secchio `p2p_xrp_conto` solo
+quando chiede davvero alla rete (non con la risposta in cache).

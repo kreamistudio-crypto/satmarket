@@ -138106,15 +138106,22 @@ async def xrp_conto_dalla_rete(indirizzo: str) -> dict:
     return {"vuole_tag": None, "nuovo": None}
 
 
-async def _xrp_tag_rete(recapito, d) -> object:
+async def _xrp_tag_rete(recapito, d, chi=None) -> object:
     """Prima di aprire il database: se chi riceve dice «No» su un indirizzo
     XRP, la rete pretende il tag? True/False, o None (non chiesto, o
-    nessuna risposta). Mai una domanda per le altre monete."""
+    nessuna risposta). Mai una domanda per le altre monete.
+    `chi`: la persona, per il freno della domanda alla rete (cura della
+    revisione, 7 dic 2026 notte: /recapito non ha un freno suo, e ogni
+    indirizzo nuovo era una domanda a un nodo pubblico). Una risposta gia'
+    in cache non consuma il secchio."""
     if str((d or {}).get("memo_vuole") or "").strip().lower() != "no":
         return None
     s = str(recapito or "").strip()
     if not _xrp_valido(s):
         return None
+    c = _xrp_conti_cache.get(s)
+    if not (c and time.time() - c[0] < XRP_CONTO_VALIDO_S):
+        _frena("p2p_xrp_conto", chi)
     return (await xrp_conto_dalla_rete(s)).get("vuole_tag")
 
 
@@ -140019,7 +140026,7 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
     if not perche and coin and lato == "sell":
         perche, memo = p2p_coin_giudica_memo(
             p2p_onchain_reti_metodi(metodi), recapito, d.get("memo_vuole"),
-            d.get("memo"), await _xrp_tag_rete(recapito, d))
+            d.get("memo"), await _xrp_tag_rete(recapito, d, user["id"]))
     # BARATTOZON ON-CHAIN (17 nov 2026): il PayCode, giudicato qui
     tab, fascia = None, None
     if not perche and lato == "buy":
@@ -142007,7 +142014,7 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
     recapito = str(d.get("recapito") or "").strip()[:P2P_ONCHAIN_RECAPITO_MAX]
     # (7 dic 2026 sera, ton-xrp-hype) la rete XRP si interroga QUI, prima del
     # database: un «No» su un conto che pretende il tag non passa
-    tag_rete = await _xrp_tag_rete(recapito, d)
+    tag_rete = await _xrp_tag_rete(recapito, d, user["id"])
     try:
         onchain_xpub_barattolo()
     except ValueError as e:
@@ -142805,7 +142812,7 @@ async def p2p_onchain_recapito(oid: int, req: Request, x_tg_init_data: str = Hea
     if len(testo) > P2P_ONCHAIN_RECAPITO_MAX:
         raise HTTPException(400, "Il recapito è troppo lungo")
     # (7 dic 2026 sera, ton-xrp-hype) la rete XRP prima del database
-    tag_rete = await _xrp_tag_rete(testo, d)
+    tag_rete = await _xrp_tag_rete(testo, d, user["id"])
     con = _p2p_onchain_db()
     try:
         o = _p2p_onchain_carica(con, oid)
