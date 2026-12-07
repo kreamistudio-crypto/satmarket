@@ -51351,14 +51351,21 @@ function cassettoPagamento(o, s){
     && !(inPagamento(o) && !o.pagamento.gesto_venditore) ? payoutPanel(o) : '';
   if (!st && !oc && !ln) return '';
   const p = o.pagamento;
-  const tit = p ? (p.passo==='arrivato' ? '✅ Pagamento al venditore' : '💸 In pagamento al venditore')
+  /* (7 dic 2026, revisione della promozione) IL RIMBORSO NON E' UN
+     PAGAMENTO AL VENDITORE: a ordine in rimborso, o col 2-di-3 deciso
+     verso chi ha comprato (reso, disputa vinta), il cassetto si chiama
+     col suo nome e sta aperto di serie */
+  const rimborso = !!o.onchain && (s === 'refund'
+    || !!(o.onchain.proposta && o.onchain.proposta.verso === 'compratore'));
+  const tit = rimborso ? '↩️ Rimborso a chi ha comprato'
+    : p ? (p.passo==='arrivato' ? '✅ Pagamento al venditore' : '💸 In pagamento al venditore')
     : (o.onchain ? '₿ Pagamento al venditore' : '⚡ Pagamento al venditore');
   const pillola = p ? `<span class="pag-stato${p.passo==='arrivato'?' ok':p.gesto_venditore?' gesto':''}">${statoPagamento(p)}</span>` : '';
   /* il «📋 Copia il descrittore» di «Com'è fatto» (un <details> suo) non e'
      un gesto: si guarda fuori da li' */
   const daFare = /<button/.test(oc.replace(/<details[\s\S]*?<\/details>/g, '')) || /pag-evidenza/.test(ln) || !!(p && p.gesto_venditore && o.role==='seller');
   const k = String(parseInt(o.id, 10) || 0);
-  const aperto = k in pagCassAperti ? pagCassAperti[k] : daFare;
+  const aperto = k in pagCassAperti ? pagCassAperti[k] : (daFare || rimborso);
   return `
     <details class="payout pag-cass${daFare ? ' pag-evidenza' : ''}" id="cassettoPagamento"${aperto ? ' open' : ''}
       ontoggle="pagCassAperti['${k}'] = this.open">

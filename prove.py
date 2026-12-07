@@ -8006,6 +8006,12 @@ def prove_in_pagamento():
             {"id": 4, "role": "buyer", "state": "shipped", "ocHtml": "", "lnHtml": ""},
             {"id": 5, "role": "seller", "state": "shipped", "ocHtml": "",
              "lnHtml": '<div class="payout">LN</div>'},
+            # (7 dic 2026, revisione) il rimborso ha il suo nome, aperto
+            {"id": 6, "role": "buyer", "state": "refund", "onchain": {"id": 6},
+             "ocHtml": '<div class="trust-note">OC</div>', "lnHtml": ""},
+            {"id": 7, "role": "seller", "state": "shipped",
+             "onchain": {"id": 7, "proposta": {"verso": "compratore", "barattolo": "reso"}},
+             "ocHtml": '<div class="trust-note">OC</div>', "lnHtml": ""},
         ]
         js3 = ("const esc = s => String(s); const fmt = n => String(n);\n"
                "const pannelloOnchainOrdine = (o, s) => o.ocHtml;\n"
@@ -8024,8 +8030,8 @@ def prove_in_pagamento():
         finally:
             os.unlink(f.name)
         apre = lambda h: h[:h.index("<summary>")]
-        prova("cassetto: gira, sei casi", (6, ""), (len(cs), (out3.stderr or "")[:200]))
-        if len(cs) == 6:
+        prova("cassetto: gira, otto casi", (8, ""), (len(cs), (out3.stderr or "")[:200]))
+        if len(cs) == 8:
             prova("cassetto: on-chain pagato = UN cassetto chiuso (il «Copia» di «Com'è fatto» non lo apre), lo stadio PRIMA del 2-di-3",
                   (2, False, False, True, True),
                   (cs[0].count("<details"), " open" in apre(cs[0]), "pag-evidenza" in apre(cs[0]),
@@ -8041,7 +8047,14 @@ def prove_in_pagamento():
                   (True, False, "⚡ Pagamento al venditore"),
                   (">LN<" in cs[4], " open" in apre(cs[4]),
                    cs[4][cs[4].index('class="pag-cass-tit">') + 21:].split("<")[0]))
-            prova("cassetto: chi l'ha chiuso lo ritrova chiuso", False, " open" in apre(cs[5]))
+            prova("cassetto: chi l'ha chiuso lo ritrova chiuso", False, " open" in apre(cs[7]))
+            tit = lambda h: h[h.index('class="pag-cass-tit">') + 21:].split("<")[0]
+            prova("cassetto: a ordine in rimborso, o col 2-di-3 verso chi ha comprato, si chiama "
+                  "«Rimborso a chi ha comprato» ed e' aperto (revisione 7 dic)",
+                  ("↩️ Rimborso a chi ha comprato", True, "↩️ Rimborso a chi ha comprato", True,
+                   "₿ Pagamento al venditore"),
+                  (tit(cs[5]), " open" in apre(cs[5]), tit(cs[6]), " open" in apre(cs[6]),
+                   tit(cs[1])))
         # (28 ott 2026, grafica-cambio) chi vende ha il cambio al suo
         # indirizzo bitcoin: la riga dice dove arrivano i sats, non
         # «via Lightning ⚡»; senza il cambio, o a chi compra, quella di sempre
