@@ -21723,6 +21723,7 @@ document.getElementById('cartello')?.remove();</script>
     <h3 id="sbarattoArtTit"></h3>
     <div id="sbarattoArtTestata" style="display:flex;align-items:center;gap:10px;margin-bottom:12px"></div>
     <div class="via-euro-metodi" id="sbarattoArtScelte"></div>
+    <div class="sb-art-nota" id="sbarattoArtBollino"></div>
     <div class="sb-art-nota">Vale solo per questo articolo. Per tutto il negozio: Profilo → Sbaratto gratis</div>
     <button class="btn ghost" onclick="navIndietro()">Chiudi</button>
   </div>
@@ -59335,10 +59336,14 @@ function renderSbaratto(){
   el('sbarattoConta').textContent = mySbaratto > 0 ? 'fino al ' + mySbaratto + '%' : '';
   const tasto = (v, nome) => '<button type="button" class="btn ' + (mySbaratto === v ? 'orange' : 'ghost')
     + '" onclick="setSbaratto(' + v + ')">' + nome + '</button>';
+  const nota = sbarattoNotaBollino('i tuoi articoli prendono');
   box.innerHTML = '<div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-bottom:8px">'
     + 'Se chi compra paga in euro con Sbaratto, offro io il costo del cambio fino al</div>'
     + '<div class="via-euro-metodi">' + tasto(0, 'Spento')
-    + mySbarattoScelte.map(v => tasto(v, v + '%')).join('') + '</div>';
+    + mySbarattoScelte.map(v => tasto(v, v + '%')).join('') + '</div>'
+    /* (7 dic 2026 sera) ...e da dove arriva il bollino, come nel foglio
+       dell'articolo */
+    + (nota ? '<div class="sb-art-nota" style="margin:8px 0 0">' + nota + '</div>' : '');
 }
 async function setSbaratto(v){
   haptic();
@@ -93748,6 +93753,20 @@ function sbarattoGratis(l){
    logo, come il tasto della cassa, al posto di «⚡ Sbaratto gratis».
    «gratis» e non «−5%»: lo sconto toglie solo la commissione (a chi vende
    solo il minimo, 6 dic), e chi compra paga il prezzo dell'annuncio. */
+/* LA RIGA DEL BOLLINO (7 dic 2026 sera, Andrea: «Sì»): nel foglio
+   dell'articolo e nel cassetto del Profilo, da quale tetto arriva il
+   bollino «$₿aratto gratis» (il primo che tocca `sbarattoBollinoDa`) e
+   che il tetto non e' quel che si paga («solo il minimo»). Chi sceglie
+   il 5% non resta ad aspettare un bollino che non arriva. Vuota senza la
+   soglia (un server di ieri) o se nessuna scelta ci arriva. */
+function sbarattoNotaBollino(chi){
+  const n = sbarattoBollinoDa;
+  const su = n > 0 ? mySbarattoScelte.filter(v => v >= n) : [];
+  if (!su.length) return '';
+  const v = Math.min.apply(null, su);
+  return 'Col ' + v + '% ' + chi + ' il bollino ' + sbarattoBollino('scheda')
+    + '. Paghi solo quanto serve, non il ' + v + '%.';
+}
 function sbarattoBollino(dove){
   return dove === 'scheda'
     ? '<span class="pill pill-sbaratto">' + viaEuroLogo() + ' gratis</span>'
@@ -93793,6 +93812,13 @@ function renderSbarattoArticolo(){
   const tasto = (v, nome) => '<button type="button" class="btn ' + (p === v ? 'orange' : 'ghost')
     + '" onclick="setSbarattoArticolo(' + v + ')">' + nome + '</button>';
   box.innerHTML = tasto(0, 'Nessuno') + mySbarattoScelte.map(v => tasto(v, v + '%')).join('');
+  /* ...la riga che dice da dove arriva il bollino (7 dic 2026 sera) */
+  const nb = el('sbarattoArtBollino');
+  if (nb) {
+    const nota = sbarattoNotaBollino("l'articolo prende");
+    nb.innerHTML = nota;
+    nb.style.display = nota ? '' : 'none';
+  }
   /* ...e il tasto della scheda dice subito la scelta nuova */
   document.querySelectorAll('.btn-sb-mio').forEach(b => { b.innerHTML = sbarattoTastoTesto(l); });
 }

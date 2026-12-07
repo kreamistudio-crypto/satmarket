@@ -20688,9 +20688,12 @@ try:
 except ImportError:
     SBARATTO_SCONTO_ATTIVO = True
 # i tetti che chi vende puo' scegliere (0 = spento), e quello che porta
-# il tasto «✅ Accetto» della proposta del bot
+# il tasto «✅ Accetto» della proposta del bot: il 10 (7 dic 2026 sera,
+# Andrea: «Sì»), cosi' chi accetta prende anche il bollino «$₿aratto
+# gratis» (SBARATTO_BOLLINO_DA, qui sotto) e paga comunque solo quanto
+# serve («solo il minimo»). Era il 5, che lo sconto lo da' e il bollino no.
 SBARATTO_SCONTO_SCELTE = (3, 5, 10)
-SBARATTO_SCONTO_PROPOSTA = 5
+SBARATTO_SCONTO_PROPOSTA = 10
 # Il margine del cambio oltre premio e mezza commissione: il mezzo punto
 # del telefono (VIA_EURO_MARGINE) e l'euro intero arrotondato. Il server
 # non ammette uno sconto piu' largo di premio + meta' commissione + questo.
@@ -127356,8 +127359,9 @@ async def callback_estrazione(cb: dict, dati: str):
 # proposta approvato da Andrea col piano.
 SBARATTO_PROPOSTA_TESTO = (
     "Novità: chi non ha sats ora può comprare i tuoi oggetti pagando in "
-    "euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Vendi "
-    "di più e ricevi sempre sats.")
+    "euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Paghi "
+    "solo quanto serve, e i tuoi oggetti prendono il bollino «$₿aratto "
+    "gratis». Vendi di più e ricevi sempre sats.")
 SBARATTO_PROPOSTA_PAUSA_S = 0.05     # sotto i 30 messaggi al secondo di Telegram
 
 
