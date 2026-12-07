@@ -63236,6 +63236,7 @@ LEVE_NEL_LIBRO = {
     "RACCOLTA_GARANTITA_ATTIVA": "«🛡️ Sostieni con garanzia»",
     "MERCATINO_CHAT_ORDINI": "La chat dell'ordine",
     "CHAT_SPUNTE": "le due ✓✓ diventano arancioni",
+    "CHAT_RISPOSTE": "Risposte, reazioni ed emoji nella chat",
     "VIA_EURO_SOLO_ADMIN": "«Non hai sats?», pagare un oggetto in euro",
     "VIA_EURO_ONCHAIN": "«Non hai sats?», pagare un oggetto in euro",
     "VIA_EURO_USDT": "$₿aratto in USDT",
@@ -107216,7 +107217,7 @@ def prove_chat_scambio():
               "P2P_CHAT_BUSTA_MAX", "P2P_CHAT_MSG_MAX", "P2P_CHAT_RAFFICA",
               "P2P_CHAT_PRESENTE_S", "P2P_CHAT_AVVISI_MAX")))
     prova("solo un `msg` avvisa: un saluto o un pacco per il moderatore no", True,
-          'if tipo == "msg" and not corpo["doppia"]:' in rotta_invia)
+          'if tipo == "msg" and not corpo["doppia"] and d.get("muta") is not True:' in rotta_invia)
     prova("un pacco `mod` si accetta solo verso una chiave di moderatore vera", True,
           '"SELECT 1 FROM p2p_moderatori WHERE chiave=?", (per,)' in rotta_invia)
     mod = _senza_prosa(pezzo("_chat_p2p_per_moderatore"))
@@ -107470,7 +107471,9 @@ def prove_chat_scambio():
            ("invia", "ordine: id, tipo: 'chiave', busta: c.copia"), ("invia", "ordine: id, tipo: 'chiave', busta: vecchia"),
            # (16 ott 2026, chat-mercatino) la PUBBLICA della chiave d'ordine
            ("invia", "ordine: id, tipo: 'chiave_ordine', busta: k.pub"),
-           ("invia", "ordine: id, tipo: 'mod', per: m, busta: busta"), ("invia", "ordine: id, tipo: 'msg', busta: b.busta"),
+           ("invia", "ordine: id, tipo: 'mod', per: m, busta: busta"),
+           # (7 dic 2026, chat-risposte) ...e un si' o un no: la reazione non suona
+           ("invia", "ordine: id, tipo: 'msg', busta: b.busta, muta: !!(x && x.reazione)"),
            ("invia", "ordine: id, tipo: 'saluto', busta: c.saluto.busta"),
            # (26 nov 2026, chat-spunte) ...e fin dove ho avuto la chat davanti:
            # un numero di busta, per le ✓✓ arancioni di chi mi scrive
@@ -107711,9 +107714,11 @@ def prove_chat_scambio():
           True, o["serverSenzaTesto"])
     prova("...NE' UNA CHIAVE: ne' le due usa-e-getta (segrete e pubbliche) ne' quelle dello scambio",
           True, o["serverSenzaChiavi"])
-    # (26 nov 2026, chat-spunte) il ritiro porta anche `visto`, un numero
-    prova("...e riceve solo POST, con tre forme di corpo e nessun dato nell'indirizzo",
-          (True, ["busta,ordine,tipo", "dopo,ordine,visto", "ordini"]), (o["soloPost"], o["corpi"]))
+    # (26 nov 2026, chat-spunte) il ritiro porta anche `visto`, un numero;
+    # (7 dic 2026, chat-risposte) e il messaggio un «muta», si' o no
+    prova("...e riceve solo POST, con quattro forme di corpo e nessun dato nell'indirizzo",
+          (True, ["busta,muta,ordine,tipo", "busta,ordine,tipo", "dopo,ordine,visto", "ordini"]),
+          (o["soloPost"], o["corpi"]))
     prova("IL PALLINO chiede gli ultimi numeri dei suoi scambi vivi, e basta",
           ['novita:{"ordini":["5a1e0000-c2c2-4a2b-9c3d-000000000001"]}'], o["novitaChiede"])
     prova("...un messaggio dell'altra persona non ancora aperto: acceso sulla card e sul pallino degli scambi",
@@ -208403,6 +208408,9 @@ def prove_barre_paycode():
             "function schedaPdfPayCodeP2P(l, pcScambio){", "function chatScMessaggiHTML(c, altro, o){",
             # (26 nov 2026, chat-spunte) la spunta accanto all'ora dei miei
             "function spuntaChatScP2P(m, sp){",
+            # (7 dic 2026, chat-risposte) le pillole, la citazione, la leva
+            "function chatScReazioniP2P(l, lato){", "function chatScPilloleHTML(r, mid, tocco){",
+            "function chatScRisposteP2P(c, o){",
             "function disegnaBarreP2P(){", "function apriBarreP2P(d){"))
         + "\nlet p2pBarreDati = null;\n"
         + "\nconst TAB = " + _tab.group(0) + ";\n"
@@ -238415,7 +238423,7 @@ def prove_chat_spunte():
     prova("arancioni VIVE: --sats-deep di giorno, il --sats pieno di sera", (True, True),
           (".chatsc-spunte.vista{color:var(--sats-deep)}" in mini,
            'html[data-tema="scuro"] .chatsc-spunte.vista{color:var(--sats)}' in mini))
-    inv = pezzo_js(mini, "async function chatScInviaP2P(id, testo, f){", "\n}\n")
+    inv = pezzo_js(mini, "async function chatScInviaP2P(id, testo, f, x){", "\n}\n")
     prova("il messaggio appena partito prende subito il numero del server: la ✓ senza aspettare", True,
           "nServer ? {n: nServer} : {}" in inv)
 
@@ -238565,6 +238573,309 @@ console.log(JSON.stringify(out));
     prova("chi non ha una pausa non se ne trova una", (0, []),
           (con.execute("SELECT COUNT(*) FROM p2p_pause WHERE tg_id=9").fetchone()[0],
            fuso(con, 9, {"fuso": "Asia/Tokyo", "scarto": 540}, utc(14, 4))["fasce"]))
+
+
+BANCO_RISPOSTE_CHAT = r"""
+/* ---- (7 dic 2026, cantiere chat-risposte) IL POSTINO DI CARTONE DICE LA
+   LEVA col ritiro, e si guarda cosa il telefono gli manda all'invio ---- */
+srv.risposte = true;
+const INVII = [];
+const fetchChat = fetch;
+fetch = async function(url, opz){
+  if (url.endsWith('/invia')) INVII.push(JSON.parse(opz.body));
+  const r = await fetchChat(url, opz);
+  if (!url.endsWith('/leggi')) return r;
+  const d = await r.json();
+  if (srv.risposte !== null) d.risposte = srv.risposte;
+  return {ok: r.ok, status: r.status, json: async () => d};
+};
+
+(async () => {
+const ORD = '5a1e0000-c2c2-4a2b-9c3d-0000000000b7';
+const nuovoMazzo = () => { const sk = NT.generateSecretKey();
+  return {sk: NT.utils.bytesToHex(sk), pub: NT.getPublicKey(sk), indice: 9}; };
+dispositivo('a', 222, nuovoMazzo());      // chi vende
+dispositivo('b', 111, nuovoMazzo());      // chi compra
+srv.parti[ORD] = [222, 111];
+su('a'); const tkA = chiaveScambio(disp.a.mazzo.sk, 3);
+su('b'); const tkB = chiaveScambio(disp.b.mazzo.sk, 5);
+disp.a.ordini[ORD] = {id: ORD, indice: 3, peer: tkB.pub, stato: 'attivo', lato: 'vendo'};
+disp.b.ordini[ORD] = {id: ORD, indice: 5, peer: tkA.pub, stato: 'attivo', lato: 'compro'};
+const giro = async chi => { su(chi); await chatScRitiraP2P(ORD);
+  await new Promise(r => setTimeout(r, 5)); await (p2pChatScInVolo[ORD] || null);
+  return chatScDiP2P(ORD); };
+await giro('a'); await giro('b'); await giro('a');
+const out = {};
+const bolle = h => (h.match(/class="chatmod-msg/g) || []).length;
+
+/* ===== 1) la risposta ===== */
+su('a'); await chatScInviaP2P(ORD, 'Ti ho mandato il recapito');
+let cb = await giro('b');
+const idA = cb.msgs.find(m => !m.mio).id;
+su('b'); await chatScInviaP2P(ORD, 'Perfetto, pago adesso', null, {risposta: idA});
+const invioR = INVII[INVII.length - 1];
+out.invioRisposta = [Object.keys(invioR).sort().join(','), invioR.muta, invioR.busta.indexOf(idA) < 0,
+                     /risposta|reazione/.test(JSON.stringify(invioR))];
+cb = chatScDiP2P(ORD);
+out.mioSubito = cb.msgs.filter(m => m.mio).map(m => [m.testo, m.r === idA]);
+let ca = await giro('a');
+const rB = ca.msgs.find(m => !m.mio);
+out.aRiceve = [rB.testo, rB.r === idA, 're' in rB];
+
+/* ===== 2) la reazione: dentro la busta, muta, e non e' un messaggio nuovo ===== */
+toasts = [];
+su('b'); const daLeggerePrima = chatScDaLeggereP2P(chatScDiP2P(ORD));
+su('a'); p2pChatScUltimoInvio = 0;
+await chatScInviaP2P(ORD, '👍', null, {reazione: rB.id});
+const invioE = INVII[INVII.length - 1];
+out.invioReazione = [invioE.muta, invioE.tipo, invioE.busta.indexOf(rB.id) < 0,
+                     /👍|reazione/.test(JSON.stringify(invioE))];
+cb = await giro('b');
+out.bReazione = [chatScReazioniP2P(cb.msgs)[rB.id], cb.msgs.length, chatScDaLeggereP2P(cb) - daLeggerePrima, toasts.length];
+
+/* ===== 3) LA VISTA di chi compra: una bolla in meno, la citazione e la pillola ===== */
+p2pChatScMenu = '';
+const oB = disp.b.ordini[ORD];
+let h = chatScMessaggiHTML(cb, 'Chi vende', oB);
+out.vista = [bolle(h), h.indexOf('class="chatsc-cit"') > 0 && h.indexOf('Ti ho mandato il recapito</span></span>') > 0,
+             h.indexOf('<div class="chatsc-reaz"><span>👍 1</span></div>') > 0,
+             h.indexOf('onclick="chatScToccoP2P(event, this.dataset.m)"') > 0];
+/* il menu del messaggio toccato: sei reazioni e Rispondi */
+p2pChatScMenu = idA;
+h = chatScMessaggiHTML(cb, 'Chi vende', oB);
+out.menu = [(h.match(/onclick="chatScReagisciP2P\(this\.dataset\.m, this\.dataset\.e\)"/g) || []).length,
+            h.indexOf('>↩️ Rispondi</button>') > 0, h.indexOf('chatsc-scelto') > 0];
+/* LEVA SPENTA: niente tocco e niente menu; quel che e' arrivato si vede */
+srv.risposte = false; cb = await giro('b');
+h = chatScMessaggiHTML(cb, 'Chi vende', oB);
+out.spenta = [h.indexOf('chatScToccoP2P') < 0, h.indexOf('chatsc-menu') < 0, h.indexOf('👍 1') > 0,
+              h.indexOf('class="chatsc-cit"') > 0, chatScPiedeP2P(oB, cb).html.indexOf('chatsc-faccine') > 0,
+              chatScRisposteP2P(cb, oB)];
+/* ...e un server di ieri, che non dice niente, vale spenta */
+srv.risposte = null; cb = await giro('b');
+out.ieri = chatScRisposteP2P(cb, oB);
+srv.risposte = true; cb = await giro('b');
+p2pChatScMenu = '';
+
+/* ===== 4) il piede: la striscia, il 😊, le 32 emoji ===== */
+p2pChatScRisposta[ORD] = idA;
+let piede = chatScPiedeP2P(oB, cb).html;
+out.piede = [piede.indexOf('<div id="p2pChatScRisp"><div class="chatsc-striscia"><div><b>↩️ Rispondi a L&#39;altra persona</b><span>Ti ho mandato il recapito</span>') === 0,
+             piede.indexOf('aria-label="Annulla la risposta">✕</button>') > 0,
+             piede.indexOf('id="p2pChatScFaccine"') > 0 && piede.indexOf('aria-label="Emoji">😊</button>') > 0,
+             (piede.match(/onclick="chatScMettiEmojiP2P\(this\.dataset\.e\)"/g) || []).length];
+const mioB = cb.msgs.find(m => m.mio).id;
+out.striscia = [chatScStrisciaHTML(oB, cb, mioB).indexOf('↩️ Rispondi a te stesso') > 0,
+                chatScStrisciaHTML(oB, cb, 'f'.repeat(64)).indexOf(CHATSC_CIT_ASSENTE) > 0,
+                chatScStrisciaHTML(oB, cb, '')];
+delete p2pChatScRisposta[ORD];
+
+/* ===== 5) il tocco sulla reazione: la stessa emoji la toglie, un'altra la cambia ===== */
+su('a'); p2pOrdineAperto = ORD;
+p2pChatScUltimoInvio = 0; await chatScReagisciP2P(rB.id, '👍');
+out.ritocco = INVII[INVII.length - 1].muta;
+cb = await giro('b');
+out.tolta = chatScReazioniP2P(cb.msgs)[rB.id];
+su('a'); p2pChatScUltimoInvio = 0; await chatScReagisciP2P(rB.id, '❤️');
+su('a'); await chatScReagisciP2P(rB.id, '🔥');       // il freno: non parte
+cb = await giro('b');
+out.cambiata = [chatScReazioniP2P(cb.msgs)[rB.id], toasts.indexOf('Un momento: un messaggio alla volta') >= 0];
+/* ...e chi compra reagisce allo stesso messaggio: due pillole, la sua toccabile */
+su('b'); p2pOrdineAperto = ORD; p2pChatScUltimoInvio = 0; await chatScReagisciP2P(rB.id, '❤');
+cb = chatScDiP2P(ORD);
+h = chatScMessaggiHTML(cb, 'Chi vende', oB);
+out.due = [chatScReazioniP2P(cb.msgs)[rB.id], h.indexOf('class="mia" data-m="' + rB.id + '" data-e="❤️"') > 0,
+           h.indexOf('❤️ 2</button>') > 0];
+p2pOrdineAperto = '';
+
+/* ===== 6) LE BUSTE STORTE: firmate bene, ma con tag che non tornano ===== */
+su('a');
+const cA = chatScDiP2P(ORD), oA = disp.a.ordini[ORD];
+const storta = (testo, tags) => {
+  const ev = NT.finalizeEvent({kind: CHATSC_MSG, created_at: 1790000000,
+    tags: [['o', ORD]].concat(tags), content: testo}, NT.utils.hexToBytes(cA.sk));
+  return NT.nip44.encrypt(JSON.stringify(ev), chatScSegretoP2P(cA.sk, chatScLoroP2P(cA, oA).pub));
+};
+for (const [t, tg] of [['ciao', [['risposta', 'zz']]], ['ok', [['risposta', idA.toUpperCase()]]],
+                       ['💩', [['reazione', idA]]], ['👍👍 compra fuori', [['reazione', idA]]],
+                       ['👍', [['reazione', 'nonunid']]]]) {
+  srv.buste.push({n: ++srv.n, ordine: ORD, giro: srv.giro, da: 222, tipo: 'msg', per: '', busta: storta(t, tg)});
+}
+toasts = [];
+cb = await giro('b');
+const coda = cb.msgs.slice(-5);
+out.storte = coda.map(m => [m.testo, m.r || '', m.re ? (m.re === '-' ? '-' : 'id') : '', m.e === undefined ? 'u' : m.e]);
+h = chatScMessaggiHTML(cb, 'Chi vende', oB);
+out.storteVista = [h.indexOf('>ciao<') > 0 || h.indexOf('ciao') > 0, h.indexOf('💩') < 0,
+                   h.indexOf('compra fuori') < 0, chatScReazioniP2P(cb.msgs)[idA]];
+/* le pure, una per una */
+out.pure = [reazioneBuonaChatScP2P('❤'), reazioneBuonaChatScP2P('⚡️'), reazioneBuonaChatScP2P(''),
+            reazioneBuonaChatScP2P('  '), reazioneBuonaChatScP2P('x'), reazioneBuonaChatScP2P(null),
+            riassuntoChatScP2P('a\n\nb   c'), riassuntoChatScP2P('x'.repeat(120)).length,
+            JSON.stringify(rispostaDaTagChatScP2P(null, 'x')), JSON.stringify(rispostaDaTagChatScP2P([['f', 'a']], 'x'))];
+/* la citazione che qui non c'e' lo dice; il testo citato passa da esc */
+const xss = {id: 'c'.repeat(64), testo: '<img src=x onerror=alert(1)>', mio: false};
+out.cit = [chatScCitazioneHTML('d'.repeat(64), [xss], () => 'Ada', true).indexOf(CHATSC_CIT_ASSENTE) > 0,
+           chatScCitazioneHTML('c'.repeat(64), [xss], () => 'Ada', true).indexOf('<img') < 0,
+           chatScCitazioneHTML('c'.repeat(64), [xss], () => 'Ada', false).indexOf('onclick') < 0];
+console.log(JSON.stringify(out));
+})().catch(e => { console.log(JSON.stringify({esploso: String(e && e.stack || e)})); });
+"""
+
+
+def prove_chat_risposte():
+    """RISPOSTE, REAZIONI ED EMOJI NELLA CHAT (7 dic 2026, cantiere
+    chat-risposte; Andrea: «la possibilità di mandare emoji nelle chat
+    cifrate e di rispondere citando un messaggio», e sulla bozza
+    «Standard + reazioni»).
+
+    Quel che qui si rompe in silenzio: la citazione o la reazione che
+    escono dalla busta (il server le vedrebbe); la reazione che suona
+    come un messaggio («Hai un nuovo messaggio» per un 👍) o che diventa
+    una bolla; un tocco che non toglie la propria; un tag storto che
+    passa (un id finto, un'emoji fuori dalle sei, un testo lungo dentro
+    una «reazione», che non avrebbe le righe rosse dei link); la leva
+    spenta che lascia il menu; il testo citato che non passa da esc."""
+    print("\n[risposte, reazioni ed emoji nella chat cifrata]")
+    import json as _json
+    import shutil as _sh
+    import subprocess as _sp
+    import tempfile as _tf
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    esempio = open("config_esempio.py", encoding="utf-8").read()
+
+    # --- 1) IL SERVER: la leva, la rotta del ritiro, la busta muta --------
+    prova("LA LEVA: accesa di serie, e solo un False scritto la spegne", True,
+          "    CHAT_RISPOSTE = CHAT_RISPOSTE is not False\nexcept ImportError:\n"
+          "    CHAT_RISPOSTE = True\n" in src)
+    prova("...dichiarata ACCESA nel config d'esempio, e nel pannello «Stato delle leve»",
+          (True, True), ("\nCHAT_RISPOSTE = True\n" in esempio,
+                         '_leva("Risposte ed emoji nella chat", "CHAT_RISPOSTE", CHAT_RISPOSTE,'
+                         in pezzo("_leve_stato")))
+    leggi = src[src.index('@app.post("/api/p2p/chat/leggi")'):]
+    leggi = leggi[:leggi.index("\n\n\n")]
+    prova("il ritiro dice la leva al telefono", True,
+          '        corpo["risposte"] = CHAT_RISPOSTE\n' in leggi)
+    invia = src[src.index('@app.post("/api/p2p/chat/invia")'):]
+    invia = invia[:invia.index("\n\n\n")]
+    prova("LA REAZIONE NON SUONA: con `muta` (e solo con un True vero) l'avviso non parte", True,
+          'if tipo == "msg" and not corpo["doppia"] and d.get("muta") is not True:\n'
+          '        t = asyncio.create_task(_chat_p2p_avvisa(' in invia)
+    prova("...e la busta muta si posa come le altre: niente colonne nuove, niente tipi nuovi", (False, False),
+          ("muta" in pezzo("_chat_p2p_posa"), "reazione" in src[src.index("\nP2P_CHAT_TIPI = "):][:200]))
+
+    # --- 2) IL TELEFONO: le sentinelle ------------------------------------
+    busta = pezzo_js(mini, "function chatScBustaP2P(o, c, testo, quando, f, x){", "\n}\n")
+    prova("la risposta e la reazione sono tag DENTRO l'evento firmato, prima della cifratura", True,
+          0 < busta.index("if (x && x.reazione) tags.push(['reazione', x.reazione]);")
+          < busta.index("else if (x && x.risposta) tags.push(['risposta', x.risposta]);")
+          < busta.index("const dentro = NT.finalizeEvent(") < busta.index("NT.nip44.encrypt("))
+    prova("...e il messaggio aperto le rigiudica, dal telefono e dal moderatore", (True, True),
+          ("rispostaDaTagChatScP2P(ev.tags, ev.content));" in
+           pezzo_js(mini, "function chatScApriMsgP2P(o, c, busta, tk){", "\n}\n"),
+           "if (m) Object.assign(m, rispostaDaTagChatScP2P(ev.tags, ev.content));" in
+           pezzo_js(mini, "function chatPartiApriP2P(k, arch, ordine, d){", "\n}\n")))
+    posa = pezzo_js(mini, "function chatScPosaP2P(o, tk, c0, buste, giro){", "\n}\n")
+    prova("una reazione non e' un messaggio nuovo (niente vibrazione, niente toast, niente conto)", (True, True),
+          ("if (!m.mio && !m.re) nuovi++;" in posa,
+           "!m.mio && !m.sis && !m.re && (m.n | 0) > fino" in pezzo_js(mini, "function chatScDaLeggereP2P(c){", "\n}\n")))
+    mod = pezzo_js(mini, "function chatPartiModP2P(d){", "\n}\n")
+    prova("il moderatore vede citazioni e pillole, senza toccarle, e le reazioni non sono bolle", (True, 2, 2),
+          ("chatScCitazioneHTML(m.r, (s && s.msgs) || [], nomeMod, false)" in mod,
+           mod.count("chatScPilloleHTML(reazMod[m.id], m.id, false)"), mod.count(".filter(m => !m.re)")))
+    rid = pezzo_js(mini, "function chatScRidisegnaP2P(id){", "\n}\n")
+    prova("il ridisegno tiene in pari striscia e 😊 SENZA rifare il campo", True,
+          0 < rid.index("if (piede.dataset.modo !== p.modo) {")
+          < rid.index("piede.classList.toggle('con-risposte', chatScRisposteP2P(c, o));")
+          < rid.index("if (risp.innerHTML !== h) risp.innerHTML = h;"))
+    inv = pezzo_js(mini, "async function inviaChatScambioP2P(){", "\n}\n")
+    prova("«Invia» porta la risposta, e dopo la striscia se ne va", True,
+          0 < inv.index("await chatScInviaP2P(id, testo, null, r ? {risposta: r} : null);")
+          < inv.index("delete p2pChatScRisposta[id];"))
+    prova("le reazioni sono le sei della bozza, le emoji le 32", (6, 32),
+          (len(re.findall(r"'[^']+'", re.search(r"const CHATSC_REAZIONI = \[([^\]]+)\]", mini).group(1))),
+           len(re.findall(r"'[^']+'", re.search(r"const CHATSC_EMOJI = \[([^\]]+)\];", mini).group(1)))))
+    prova("i testi approvati da Andrea, alla lettera", [],
+          [t for t in ("const CHATSC_RISPONDI = '↩️ Rispondi';", "const CHATSC_RISPONDI_A = '↩️ Rispondi a ';",
+                       "const CHATSC_RISPONDI_ME = 'te stesso';",
+                       "const CHATSC_CIT_ASSENTE = 'Messaggio non disponibile su questo dispositivo';",
+                       'aria-label="Annulla la risposta">✕</button>', 'aria-label="Emoji">😊</button>')
+           if t not in mini])
+    en = open("lingua/en.js", encoding="utf-8").read()
+    prova("...e hanno l'inglese", [],
+          [p for p in ('"↩️ Rispondi": ', '"Messaggio non disponibile su questo dispositivo": ',
+                       '"Annulla la risposta": ', '"Emoji": ', '"↩️ Rispondi a te stesso": ',
+                       '"↩️ Rispondi a {}": ') if p not in en])
+    prova("il menu si chiude con un tocco fuori; i tasti nella bolla restano loro", (True, True),
+          ("if (t && t.closest && t.closest('.chatsc-menu, .chatmod-msg[data-m]')) return;" in mini,
+           "t.closest('button, a, input, .chatsc-file, .chatsc-pdf, .chatsc-copie')" in
+           pezzo_js(mini, "function chatScToccoP2P(ev, mid){", "\n}\n")))
+    prova("i colori della bozza: la barra e il nome arancioni, la mia pillola arancio tenue", (True, True, True),
+          (".chatsc-cit{display:block;margin:4px 0 6px;padding:4px 8px;border-left:3px solid var(--sats);" in mini,
+           'html[data-tema="scuro"] .chatsc-cit b{color:var(--sats)}' in mini,
+           ".chatsc-reaz>.mia{border-color:var(--sats);background:var(--sats-soft);cursor:pointer}" in mini))
+
+    # --- 3) IL BANCO: due telefoni, la cifratura vera --------------------
+    node = _sh.which("node")
+    if not node:
+        salta("il banco delle risposte", "node non c'e'")
+        return
+    i = mini.index("/* ═══ LA CHAT NELLO SCAMBIO")
+    blocco = mini[i:mini.index("/* ═══ fine: la chat nello scambio ═══ */", i)]
+    pezzi = (re.search(r"const MAZZO_INFO = [^\n]+", mini).group(0) + "\n"
+             + pezzo_js(mini, "function chiaveScambio(", "\n}\n") + "\n}\n"
+             + pezzo_js(mini, "function testoContropartePerMotivoP2P(motivo){", "\n}\n") + "\n}\n"
+             + barre_paycode_js(mini) + garanzia_js(mini) + blocco)
+    testa = BANCO_CHAT_SCAMBIO[:BANCO_CHAT_SCAMBIO.index("__PEZZI__")]
+    with _tf.TemporaryDirectory() as d:
+        fjs = os.path.join(d, "risposte.js")
+        with open(fjs, "w", encoding="utf-8") as fh:
+            fh.write(testa + pezzi + BANCO_RISPOSTE_CHAT)
+        r = _sp.run([node, fjs, "vendor/nostr.bundle.js"], capture_output=True, text=True,
+                    encoding="utf-8", errors="replace", timeout=180)
+    try:
+        out = _json.loads(r.stdout.strip().splitlines()[-1])
+    except Exception:
+        out = {"esploso": (r.stdout + r.stderr)[-1500:]}
+    prova("il banco delle risposte gira", "", out.get("esploso", ""))
+    if out.get("esploso"):
+        return
+    prova("LA RISPOSTA: al server solo ordine, tipo, busta e il «muta» a no — l'id citato non c'e', nemmeno la parola",
+          ["busta,muta,ordine,tipo", False, True, False], out["invioRisposta"])
+    prova("...nel mio cassetto subito con la citazione; chi la riceve sa a cosa risponde",
+          [[["Perfetto, pago adesso", True]], ["Perfetto, pago adesso", True, False]],
+          [out["mioSubito"], out["aRiceve"]])
+    prova("LA REAZIONE: `muta` al server, tipo «msg» come tutti, e dentro la busta l'emoji e l'id",
+          [True, "msg", True, False], out["invioReazione"])
+    prova("...chi la riceve la vede sul messaggio giusto, e NON e' un messaggio da leggere ne' un toast",
+          [{"mia": "", "sua": "👍"}, 3, 0, 0], out["bReazione"])
+    prova("LA VISTA: la reazione non e' una bolla, la citazione dice il testo, la pillola «👍 1», il tocco c'e'",
+          [2, True, True, True], out["vista"])
+    prova("...il messaggio toccato: le sei reazioni e «↩️ Rispondi», e si accende", [6, True, True], out["menu"])
+    prova("LEVA SPENTA: niente tocco, niente menu, niente 😊 — citazione e pillola si vedono lo stesso",
+          [True, True, True, True, True, False], out["spenta"])
+    prova("...e un server che non dice la leva vale spenta", False, out["ieri"])
+    prova("IL PIEDE: la striscia sopra il campo, la ✕ che annulla, il 😊 e le 32 emoji",
+          [True, True, True, 32], out["piede"])
+    prova("...a un mio messaggio «Rispondi a te stesso»; uno che non c'e' lo dice; senza risposta niente",
+          [True, True, ""], out["striscia"])
+    prova("IL TOCCO SULLA STESSA EMOJI LA TOGLIE (muta anche lei)", [True, {"mia": "", "sua": ""}],
+          [out["ritocco"], out["tolta"]])
+    prova("...un'altra la cambia; una terza a raffica la ferma il freno", [{"mia": "", "sua": "❤️"}, True],
+          out["cambiata"])
+    prova("...le due parti sullo stesso messaggio: «❤️ 2», e la mia (scritta senza FE0F) si tocca",
+          [{"mia": "❤️", "sua": "❤️"}, True, True], out["due"])
+    prova("LE BUSTE STORTE: un id finto o maiuscolo non cita; un'emoji fuori dalle sei o un testo dentro "
+          "una «reazione» non vale; una reazione senza id non tocca niente",
+          [["ciao", "", "", "u"], ["ok", "", "", "u"], ["💩", "", "id", None],
+           ["👍👍 compra fuori", "", "id", None], ["👍", "", "-", None]], out["storte"])
+    prova("...e nessuna diventa una bolla o una pillola (il testo «compra fuori» non si vede)",
+          [True, True, True, None], out["storteVista"])
+    prova("le pure: il segno variante non conta; vuota = tolta; il resto null; il riassunto in una riga",
+          ["❤️", "⚡", "", "", None, "", "a b c", 90, "{}", "{}"], out["pure"])
+    prova("la citazione che manca lo dice; il testo citato passa da esc; per il moderatore niente tocco",
+          [True, True, True], out["cit"])
 
 
 def prove_indirizzo_resta_dove_sta():
@@ -248504,7 +248815,7 @@ CATEGORIE = {
     selettore_di_casa ordine_in_pausa relay_per_mostro
     notifica_porta_allo_scambio barre_paycode screenshot_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta premio_fasce intervallo_monete gram_xrp_hype importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
-    presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
+    presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte chat_risposte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
     lista_corta_metodi
     ripubblica_p2p
@@ -250612,6 +250923,7 @@ def main():
               prove_bitpost_gift_card,
               prove_promozioni,
               prove_chat_spunte,
+              prove_chat_risposte,
               prove_avvisi_dicono_ordine,
               prove_prova_tor,
               prove_occasioni_a_fianco,

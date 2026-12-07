@@ -1084,6 +1084,42 @@ async def giro():
         finally:
             SRV.CHAT_SPUNTE = True
 
+    async def s15():
+        # RISPOSTE E REAZIONI (7 dic 2026, cantiere chat-risposte): sulla
+        # rotta vera la leva arriva col ritiro, e la busta `muta` (una
+        # reazione: il server non sa che lo e') non manda l'avviso. Il
+        # messaggio vero dopo avvisa come sempre. Stessa rotta per le
+        # quattro chat del cassetto: basta il mercatino
+        n = nuovo_ordine("locked")
+        o = f"m{n}"
+        await cs.chiama(invia, C, {"ordine": o, "tipo": "saluto", "busta": cs.busta("rr-saluto-c")})
+        await cs.chiama(invia, V, {"ordine": o, "tipo": "saluto", "busta": cs.busta("rr-saluto-v")})
+        a = await cs.chiama(leggi, C, {"ordine": o, "dopo": 0})
+        prova("LA LEVA arriva col ritiro: accesa di serie", True, a.get("risposte"))
+        SRV.CHAT_RISPOSTE = False
+        try:
+            a = await cs.chiama(leggi, C, {"ordine": o, "dopo": 0})
+            prova("...e spenta il ritiro lo dice", False, a.get("risposte"))
+        finally:
+            SRV.CHAT_RISPOSTE = True
+        del DETTI[:]
+        await asyncio.sleep(cs.ASSENTE)
+        m1 = await cs.chiama(invia, C, {"ordine": o, "tipo": "msg", "busta": cs.busta("rr-reazione"),
+                                         "muta": True})
+        await asyncio.sleep(0.5)
+        # gli avvisi di QUESTO ordine (dal suo tasto): quelli ritardati delle
+        # sezioni di prima possono arrivare nel frattempo
+        questo = lambda: [chi for chi, t, b in avvisi_chat() if b and f"/?ordine={n}&chat=1" in b[1]]
+        prova("LA REAZIONE NON SUONA: la busta muta entra col suo numero, e a chi vende non arriva niente",
+              (True, []), (m1.get("n", 0) > 0, questo()))
+        await cs.chiama(invia, C, {"ordine": o, "tipo": "msg", "busta": cs.busta("rr-vero")})
+        await asyncio.sleep(0.5)
+        prova("...il messaggio vero dopo avvisa chi vende, una volta", [V], questo())
+        b = await cs.chiama(leggi, V, {"ordine": o, "dopo": 0})
+        prova("...e chi vende ritira tutte e due come «msg», chiuse com'erano partite",
+              [("msg", cs.busta("rr-reazione")), ("msg", cs.busta("rr-vero"))],
+              [(x["tipo"], x["busta"]) for x in (b.get("buste") or []) if x["tipo"] == "msg"])
+
     await sezione(1, "LA LEVA SPENTA", s1)
     await sezione(2, "L'ACCENSIONE AL PAGAMENTO", s2)
     await sezione(3, "LE CHIAVI D'ORDINE", s3)
@@ -1097,6 +1133,7 @@ async def giro():
     await sezione(12, "IL CASSETTO DEL SERVER RINASCE: NESSUNA CHAT «ALTROVE» PER SBAGLIO", s12)
     await sezione(13, "DRITTI ALLA CHAT, E SI SCRIVE SUBITO: IL SECONDO NON HA MAI APERTO LA PAGINA", s13)
     await sezione(14, "LE SPUNTE: ARRIVATO E VISTO, SULLA ROTTA VERA", s14)
+    await sezione(15, "RISPOSTE E REAZIONI: LA LEVA E LA BUSTA MUTA, SULLA ROTTA VERA", s15)
     for gruppo in (SRV._TASK_EVENTI_P2P, SRV._TASK_CHAT_P2P):
         if gruppo:
             await asyncio.gather(*list(gruppo), return_exceptions=True)

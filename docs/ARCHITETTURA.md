@@ -36054,6 +36054,35 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   e il client non disegna niente. Vale per le tre chat del cassetto:
   scambi P2P, ordini del mercatino, scambi on-chain. Le prove:
   `prove_chat_spunte`, `collaudo_chat_mercatino` (sezione 14).
+  RISPOSTE, REAZIONI ED EMOJI (7 dic 2026, cantiere chat-risposte; perché
+  in CANTIERI, «Risposte, reazioni ed emoji nella chat»). Tutto DENTRO
+  l'evento firmato e cifrato (`CHATSC_MSG`), come il tag `f` dei file:
+  la risposta è un messaggio col tag `['risposta', <id evento citato>]`,
+  la reazione un messaggio col tag `['reazione', <id>]` e per testo una
+  delle sei emoji `CHATSC_REAZIONI` ('' = tolta). `chatScBustaP2P(o, c,
+  testo, quando, f, x)` mette il tag; `rispostaDaTagChatScP2P` lo
+  rigiudica all'apertura (telefono e moderatore): id di 64 esadecimali
+  o niente, emoji fra le sei (U+FE0F non conta) o `e: null` — una
+  reazione storta non diventa mai una bolla. Vale l'ULTIMA reazione di
+  ogni parte su ogni messaggio (`chatScReazioniP2P`). Le reazioni non
+  sono bolle, non contano fra i «nuovi» (niente toast, niente
+  vibrazione) né fra i da leggere; il pallino del server le vede come
+  ogni busta. AL SERVER: la reazione parte con `muta: true` nel corpo di
+  `invia`, e l'avviso Telegram non parte (`avvisato_fino` non si muove:
+  il messaggio vero dopo avvisa come sempre); il server non sa che è
+  una reazione, e una busta muta si posa come le altre. LA LEVA
+  `CHAT_RISPOSTE`, ACCESA di serie, la dice il ritiro (`risposte`):
+  spenta o assente, niente tocco sulla bolla, niente menu e niente 😊
+  (`chatScRisposteP2P`); citazioni e pillole già arrivate si vedono lo
+  stesso. IL TOCCO su una bolla apre sotto di lei il menu (sei reazioni
+  e «↩️ Rispondi»; `p2pChatScMenu`), un tocco fuori lo chiude, i tasti
+  dentro la bolla restano loro. LA STRISCIA (`#p2pChatScRisp`) e la
+  classe `con-risposte` del piede le tiene in pari `chatScRidisegnaP2P`
+  senza rifare il campo; «Invia» porta `p2pChatScRisposta[id]`. Il 😊
+  apre `#p2pChatScEmoji` (32 emoji, `CHATSC_EMOJI`) e scrive al cursore.
+  Il moderatore vede citazioni e pillole senza toccarle. FUORI: la chat
+  di Mostro (Mostro Mobile non capirebbe i tag). Le prove:
+  `prove_chat_risposte` (due telefoni, cifratura vera).
   IL PALLINO DEI NON LETTI (12 ott 2026, sera): `POST
   /api/p2p/chat/novita` `{ordini: [...]}` (al più
   `P2P_CHAT_NOVITA_MAX`) → `{ultimi: {ordine: n}}`, il numero

@@ -1582,3 +1582,9 @@ frase: Le ferie del negozio ora si programmano in anticipo. In «🌴 Negozio in
 dove: Profilo → «Il tuo negozio» → «🌴 Negozio in ferie» (campo «Chiudo il», facoltativo); l'avviso nella scheda degli annunci e in cima alla pagina del negozio.
 leva: FERIE_PROGRAMMATE
 pubblico: sì
+
+## 2026-12-07 · chat-risposte
+frase: Nelle chat di Barattolo adesso puoi rispondere a un messaggio citandolo e lasciare una reazione: tocca il messaggio, scegli 👍 ❤️ 😂 🙏 🔥 ⚡ oppure «↩️ Rispondi». Col tasto 😊 accanto alla graffetta mandi le emoji. Tutto resta cifrato: lo leggete solo voi due.
+dove: la chat di uno scambio P2P, di un ordine del mercatino, di uno scambio on-chain e di «💬 Contatta» (tocco sul messaggio, e il 😊 accanto al 📎).
+leva: CHAT_RISPOSTE (accesa di serie)
+pubblico: no

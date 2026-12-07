@@ -49528,6 +49528,13 @@ def _leve_stato():
                          "visto; nelle chat di scambi, ordini e on-chain",
                   spento="niente spunte, e il server non scrive fin dove "
                          "ognuno ha visto"),
+            # RISPOSTE, REAZIONI ED EMOJI (7 dic 2026): accesa di serie
+            _leva("Risposte ed emoji nella chat", "CHAT_RISPOSTE", CHAT_RISPOSTE,
+                  acceso="un tocco su un messaggio: sei reazioni e «↩️ Rispondi» "
+                         "con la citazione; il 😊 accanto al 📎; tutto dentro "
+                         "la busta cifrata, la reazione senza avviso",
+                  spento="niente menu sul messaggio e niente 😊; citazioni e "
+                         "reazioni gia' arrivate si vedono lo stesso"),
             # GLI AVVISI DEI NUOVI ORDINI (9 ott 2026): la leva globale e la
             # finestra del raggruppamento; la preferenza resta per persona
             _leva("Avvisi dei nuovi ordini P2P", "P2P_AVVISI_NUOVI_ORDINI",
@@ -87332,6 +87339,20 @@ try:
     CHAT_SPUNTE = CHAT_SPUNTE is not False
 except ImportError:
     CHAT_SPUNTE = True
+# RISPOSTE, REAZIONI ED EMOJI NELLA CHAT (7 dic 2026, cantiere
+# chat-risposte; Andrea: «la possibilità di mandare emoji nelle chat
+# cifrate e di rispondere citando un messaggio»). Il server non vede
+# niente di nuovo: citazione e reazione stanno DENTRO la busta. La leva
+# la dice al telefono col ritiro (`risposte`): spenta, niente menu sul
+# messaggio e niente 😊; quel che e' gia' arrivato si vede lo stesso.
+# ACCESA di serie: solo un False scritto la spegne.
+try:
+    from config import CHAT_RISPOSTE
+    if not isinstance(CHAT_RISPOSTE, bool):
+        print("[p2p] CHAT_RISPOSTE non e' True/False: risposte e reazioni restano accese")
+    CHAT_RISPOSTE = CHAT_RISPOSTE is not False
+except ImportError:
+    CHAT_RISPOSTE = True
 P2P_CHAT_BUSTA_MAX = 4096         # 500 caratteri, chiusi e in base64, stanno sotto
 P2P_CHAT_BUSTA_MOD_MAX = 16384    # la busta per un moderatore porta piu' chiavi
 P2P_CHAT_MSG_MAX = 200            # messaggi per scambio E PER CHI SCRIVE (14 nov 2026): ~1,2 MB nel caso peggiore
@@ -88637,6 +88658,8 @@ async def chat_leggi_p2p(req: Request, x_tg_init_data: str = Header(""),
         if CHAT_SPUNTE:
             corpo["spunte"] = _chat_spunte(cc, ordine, st["giro"], user["id"],
                                            st["altro"], d.get("visto"))
+        # RISPOSTE E REAZIONI (7 dic 2026): la leva, per il menu e il 😊
+        corpo["risposte"] = CHAT_RISPOSTE
         # il segno di nascita del cassetto (19 ott 2026): il telefono vede
         # se il file e' rinato anche quando `perso` non lo vede
         corpo["cassetto"] = _chat_nascita(cc)
@@ -88745,7 +88768,12 @@ async def chat_invia_p2p(req: Request, x_tg_init_data: str = Header(""),
             _contatta_dopo_messaggio(con, ordine, int(time.time()))
         finally:
             con.close()
-    if tipo == "msg" and not corpo["doppia"]:
+    # LA REAZIONE NON SUONA (7 dic 2026, cantiere chat-risposte): il
+    # telefono la manda con `muta` — il server non sa che e' una reazione,
+    # sa solo che per questa busta l'avviso non parte. Il prossimo
+    # messaggio vero avvisa come sempre (il conto `avvisato_fino` non
+    # si e' mosso)
+    if tipo == "msg" and not corpo["doppia"] and d.get("muta") is not True:
         t = asyncio.create_task(_chat_p2p_avvisa(ordine, st["giro"], st["altro"],
                                                  corpo["n"]))
         _TASK_CHAT_P2P.add(t)

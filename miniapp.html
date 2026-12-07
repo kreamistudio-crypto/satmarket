@@ -5228,6 +5228,44 @@
       font-size:14px;line-height:1.4;overflow-wrap:anywhere;white-space:pre-wrap}
     .chatmod-msg.mio{background:var(--sats-soft)}
     .chatmod-msg small{display:block;font-size:12px}
+    /* RISPOSTE, REAZIONI ED EMOJI (7 dic 2026, cantiere chat-risposte;
+       bozza approvata da Andrea, chiaro e scuro) */
+    .chatmod-msg[onclick]{cursor:pointer}
+    .chatmod-msg.chatsc-scelto,.chatmod-msg.chatsc-lampo{outline:2px solid var(--sats);outline-offset:-2px}
+    .chatsc-cit{display:block;margin:4px 0 6px;padding:4px 8px;border-left:3px solid var(--sats);
+      border-radius:6px;background:rgba(127,127,127,.12);font-size:13px;white-space:normal}
+    .chatsc-cit[role="button"]{cursor:pointer}
+    .chatsc-cit b{display:block;font-size:12px;color:var(--sats-deep)}
+    html[data-tema="scuro"] .chatsc-cit b{color:var(--sats)}
+    .chatsc-cit span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-soft)}
+    .chatsc-reaz{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px;white-space:normal}
+    .chatsc-reaz>*{display:inline-flex;align-items:center;gap:3px;padding:1px 8px;border-radius:999px;
+      background:var(--card);border:1px solid var(--field-line);color:var(--ink);font:inherit;font-size:13px;line-height:1.5}
+    .chatsc-reaz>.mia{border-color:var(--sats);background:var(--sats-soft);cursor:pointer}
+    .chatsc-menu{margin:-2px 0 8px;padding:6px;border-radius:14px;background:var(--card);
+      border:1px solid var(--field-line);box-shadow:0 8px 24px rgba(0,0,0,.18)}
+    html[data-tema="scuro"] .chatsc-menu{box-shadow:0 8px 24px rgba(0,0,0,.55)}
+    .chatsc-menu-em{display:flex;justify-content:space-between;padding:2px 2px 6px;border-bottom:1px solid var(--field-line)}
+    .chatsc-menu-em button{width:42px;height:42px;padding:0;border:0;border-radius:50%;background:none;font-size:24px;cursor:pointer}
+    .chatsc-menu-em button.mia{background:var(--sats-soft)}
+    .chatsc-menu-voce{display:block;width:100%;padding:10px 8px 6px;border:0;background:none;color:var(--ink);
+      font:inherit;font-size:15px;font-weight:600;text-align:left;cursor:pointer}
+    .chatsc-striscia{display:flex;align-items:center;gap:8px;margin-top:6px;padding:6px 8px;
+      border-left:3px solid var(--sats);border-radius:8px;background:var(--chip-bg)}
+    .chatsc-striscia>div{flex:1;min-width:0;font-size:13px}
+    .chatsc-striscia b{display:block;font-size:12px;color:var(--sats-deep)}
+    html[data-tema="scuro"] .chatsc-striscia b{color:var(--sats)}
+    .chatsc-striscia span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink-soft)}
+    .chatsc-striscia button{flex:none;min-width:36px;min-height:36px;border:0;background:none;color:var(--ink-soft);font-size:18px;cursor:pointer}
+    .chatsc-riga .btn.chatsc-faccine{display:none;min-width:48px;width:48px;padding-left:0;padding-right:0;margin-left:auto;font-size:20px}
+    #p2pChatScPiede.con-risposte .chatsc-riga .btn.chatsc-faccine{display:inline-block}
+    #p2pChatScPiede.con-risposte .chatsc-faccine+.btn.chatsc-allega{margin-left:0}
+    .chatsc-faccine.on{outline:2px solid var(--sats)}
+    #p2pChatScPiede:not(.con-risposte) .chatsc-emoji{display:none}
+    .chatsc-emoji{display:grid;grid-template-columns:repeat(8,1fr);gap:2px;margin-top:8px;padding:8px;
+      border-radius:12px;border:1px solid var(--field-line);background:var(--bg)}
+    .chatsc-emoji[hidden]{display:none}
+    .chatsc-emoji button{height:40px;padding:0;border:0;background:none;font-size:23px;cursor:pointer}
     /* LE SPUNTE (26 nov 2026, Andrea: «Le voglio arancioni»): grigie
        come la riga dell'ora finche' l'altra parte non ha visto, poi
        arancioni. PIU' VIVE (26 nov 2026, Andrea: «fallo un po' più
@@ -17139,7 +17177,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'e3eccee967';
+const LINGUA_VER = '49f58b1045';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -136622,6 +136660,29 @@ const CHATSC_MSG = 28471;
 const CHATSC_MAX_TESTO = 500;
 const CHATSC_MAX_MSG = 200;       // lo stesso tetto del server, per scambio
 const CHATSC_FRENO_MS = 1500;     // fra un invio e il successivo
+/* RISPOSTE, REAZIONI ED EMOJI (7 dic 2026, cantiere chat-risposte;
+   Andrea: «la possibilità di mandare emoji nelle chat cifrate e di
+   rispondere citando un messaggio», e sulla bozza «Standard + reazioni»).
+   Tutto viaggia DENTRO l'evento firmato e cifrato, come il tag `f` dei
+   file: il server vede una busta come le altre. La risposta e' un
+   messaggio col tag `['risposta', id]` (l'id dell'evento citato); la
+   reazione e' un messaggio col tag `['reazione', id]` e una sola emoji
+   per testo, fra le sei qui sotto ('' = tolta). Vale l'ULTIMA reazione
+   di ogni parte su ogni messaggio. Un telefono con l'app di prima vede
+   la reazione come un messaggio con la sola emoji: niente si rompe.
+   Il menu (tocco su un messaggio) e il 😊 ci sono a leva `CHAT_RISPOSTE`
+   accesa, che il server dice col ritiro; quel che arriva si vede sempre. */
+const CHATSC_REAZIONI = ['👍', '❤️', '😂', '🙏', '🔥', '⚡'];
+const CHATSC_EMOJI = ['😀', '😂', '😊', '😍', '😎', '🤔', '😅', '😢',
+                      '😮', '🙄', '😴', '🥳', '👍', '👎', '👏', '🙏',
+                      '🤝', '👋', '💪', '✌️', '❤️', '🧡', '🔥', '⚡',
+                      '🎉', '✅', '❌', '⏳', '📦', '🚚', '📍', '💶'];
+const CHATSC_RISPONDI = '↩️ Rispondi';
+const CHATSC_RISPONDI_A = '↩️ Rispondi a ';
+const CHATSC_RISPONDI_ME = 'te stesso';
+const CHATSC_CIT_ASSENTE = 'Messaggio non disponibile su questo dispositivo';
+let p2pChatScMenu = '';             // l'id del messaggio toccato: il suo menu e' aperto
+const p2pChatScRisposta = {};       // ordine -> id del messaggio a cui si sta rispondendo
 const CHATSC_DOPO = ['rilasciato', 'fattura_nuova', 'pagamento_ritentato'];
 /* `let` e non `const`: il banco lo accorcia */
 let CHATSC_POLSO_MS = 5000;
@@ -137884,11 +137945,15 @@ function chatScMieChiaviP2P(c){
 }
 /* PURA: un messaggio, dentro e fuori — chiuso fra la mia chiave
    usa-e-getta e quella dell'altra parte, firmato dalla mia. */
-function chatScBustaP2P(o, c, testo, quando, f){
+function chatScBustaP2P(o, c, testo, quando, f, x){
   const NT = window.NostrTools;
   /* un file (16 ott 2026): il tag `f` porta id, chiave, tipo e peso, DENTRO la busta */
   const tags = [['o', String(o.id)]];
   if (f) tags.push(['f', f.id, f.k, f.tipo, String(f.peso)]);
+  /* la risposta o la reazione (7 dic 2026, cantiere chat-risposte): anche
+     lei DENTRO, e il server non sa nemmeno che c'e' */
+  if (x && x.reazione) tags.push(['reazione', x.reazione]);
+  else if (x && x.risposta) tags.push(['risposta', x.risposta]);
   const dentro = NT.finalizeEvent({
     kind: CHATSC_MSG, created_at: quando, tags: tags, content: testo
   }, NT.utils.hexToBytes(c.sk));
@@ -137917,7 +137982,8 @@ function chatScApriMsgP2P(o, c, busta, tk){
       if (((ev.tags || []).find(t => t[0] === 'o') || [])[1] !== String(o.id)) return null;
       const f = allegatoDaTagChatScP2P(ev.tags);
       return Object.assign({id: ev.id, t: ev.created_at || 0, mio: ev.pubkey === mia.pub,
-              testo: String(ev.content || '').slice(0, CHATSC_MAX_TESTO)}, f ? {f: f} : {});
+              testo: String(ev.content || '').slice(0, CHATSC_MAX_TESTO)}, f ? {f: f} : {},
+              rispostaDaTagChatScP2P(ev.tags, ev.content));
     }
   return null;
 }
@@ -137995,7 +138061,7 @@ function chatScPosaP2P(o, tk, c0, buste, giro){
     if (gia) { if (!gia.n) gia.n = b.n | 0; continue; }
     m.n = b.n | 0;
     c.msgs.push(m);
-    if (!m.mio) nuovi++;
+    if (!m.mio && !m.re) nuovi++;
   }
   /* i miei appena spediti non hanno ancora il numero del server: in
      coda, nell'ordine in cui sono partiti */
@@ -138235,6 +138301,8 @@ function chatScRitiraP2P(id){
     /* LE SPUNTE: fin dove l'altra parte ha ritirato e ha visto. Senza
        (la leva spenta) non ce ne sono */
     esito.c.spunte = spunteDalServerChatScP2P(d.spunte);
+    /* RISPOSTE E REAZIONI (7 dic 2026): la leva la dice il server */
+    esito.c.risposte = d.risposte === true;
     chatScScriviP2P(id, esito.c);
     if (esito.adottata) scrivi('chiave ritrovata dalla copia sigillata, la chat continua qui');
     rileggi = !!esito.rileggi;
@@ -138277,13 +138345,16 @@ function chatScRitiraP2P(id){
   return p2pChatScInVolo[id];
 }
 /* ---- quel che si scrive ---- */
-async function chatScInviaP2P(id, testo, f){
+async function chatScInviaP2P(id, testo, f, x){
   const o = chatScRigaP2P(id);
   const c = chatScDiP2P(id);
   if (!chatScServeP2P(o) || !chatScProntaP2P(c, o)) throw new Error('La chat non è ancora aperta');
   const quando = Math.floor(Date.now() / 1000);
-  const b = chatScBustaP2P(o, c, testo, quando, f);
-  const esito = await chatScFetch('invia', {ordine: id, tipo: 'msg', busta: b.busta});
+  const b = chatScBustaP2P(o, c, testo, quando, f, x);
+  /* LA REAZIONE NON SUONA (7 dic 2026, cantiere chat-risposte): `muta` dice
+     al server di non mandare l'avviso «Hai un nuovo messaggio». Un si' o
+     un no e basta: il server non sa perche' */
+  const esito = await chatScFetch('invia', {ordine: id, tipo: 'msg', busta: b.busta, muta: !!(x && x.reazione)});
   const agg = chatScDiP2P(id);
   if (!agg) return;
   /* LE SPUNTE (26 nov 2026): il numero che il server ha dato alla busta
@@ -138291,7 +138362,8 @@ async function chatScInviaP2P(id, testo, f){
   const nServer = (esito && Number(esito.n) > 0) ? (esito.n | 0) : 0;
   if (!(agg.msgs || []).some(m => m.id === b.dentro.id))
     agg.msgs = (agg.msgs || []).concat([Object.assign({id: b.dentro.id, t: quando, mio: true, testo: testo},
-                                                      nServer ? {n: nServer} : {}, f ? {f: f} : {})])
+                                                      nServer ? {n: nServer} : {}, f ? {f: f} : {},
+                                                      rispostaDaTagChatScP2P(b.dentro.tags, testo))])
       .slice(-CHATSC_MAX_MSG);
   chatScScriviP2P(id, agg);
 }
@@ -138308,7 +138380,10 @@ async function inviaChatScambioP2P(){
   const btn = chatScEl('p2pChatScInvia');
   if (btn) btn.disabled = true;
   try {
-    await chatScInviaP2P(id, testo);
+    /* la risposta (7 dic 2026, cantiere chat-risposte), se si sta rispondendo */
+    const r = p2pChatScRisposta[id];
+    await chatScInviaP2P(id, testo, null, r ? {risposta: r} : null);
+    delete p2pChatScRisposta[id];
     delete p2pChatScBozza[id];
     if (chatScEl('p2pChatScTesto')) { chatScEl('p2pChatScTesto').value = ''; chatScContaP2P(); }
   } catch(e) {
@@ -138874,8 +138949,187 @@ async function mostraAllegatoChatScP2P(chiaro, tipo){
     box.innerHTML = '<div class="hint">Questo PDF non si apre qui.</div>';
   }
 }
+/* ---- RISPOSTE E REAZIONI (7 dic 2026, cantiere chat-risposte; vedi
+   CHATSC_REAZIONI per il perche') ---- */
+/* PURA: dai tag di dentro, la risposta (`{r}`) o la reazione (`{re, e}`).
+   L'id citato e' quello di un evento: 64 esadecimali, o niente. La
+   reazione vale solo con una delle sei emoji, o vuota (tolta); il
+   segno variante (U+FE0F) non conta, perche' le tastiere lo mettono o
+   no a modo loro. Una reazione storta resta reazione (`e: null`): non
+   diventa una bolla, e non conta. */
+function rispostaDaTagChatScP2P(tags, testo){
+  const l = Array.isArray(tags) ? tags : [];
+  const id = t => (t && /^[0-9a-f]{64}$/.test(String(t[1] || ''))) ? t[1] : '';
+  const re = l.find(x => Array.isArray(x) && x[0] === 'reazione');
+  if (re) return {re: id(re) || '-', e: id(re) ? reazioneBuonaChatScP2P(testo) : null};
+  const r = id(l.find(x => Array.isArray(x) && x[0] === 'risposta'));
+  return r ? {r: r} : {};
+}
+/* PURA: l'emoji di una reazione, scritta come la scrive Barattolo; ''
+   per «tolta», null se non e' una delle sei */
+function reazioneBuonaChatScP2P(testo){
+  const nuda = String(testo == null ? '' : testo).replace(/️/g, '').trim();
+  if (!nuda) return '';
+  const i = CHATSC_REAZIONI.findIndex(e => e.replace(/️/g, '') === nuda);
+  return i < 0 ? null : CHATSC_REAZIONI[i];
+}
+/* PURA: l'ultima reazione di ogni parte su ogni messaggio —
+   `{id: {mia, sua}}`. `lato` dice di chi e' un messaggio ('mia' o
+   'sua'): di serie `m.mio`, per il moderatore chi vende e chi compra. */
+function chatScReazioniP2P(l, lato){
+  const di = lato || (m => m.mio ? 'mia' : 'sua');
+  const out = {};
+  for (const m of (Array.isArray(l) ? l : [])) {
+    if (!m || !m.re || m.e == null || m.re === '-') continue;
+    const r = out[m.re] || (out[m.re] = {mia: '', sua: ''});
+    r[di(m)] = m.e;
+  }
+  return out;
+}
+/* PURA: il testo di un messaggio in una riga, per la citazione */
+function riassuntoChatScP2P(testo){
+  const t = String(testo || '').replace(/\s+/g, ' ').trim();
+  return t.length > 90 ? t.slice(0, 89) + '…' : t;
+}
+/* PURA: la citazione dentro la bolla. `nome(m)` dice di chi e' il
+   messaggio citato; se qui non c'e' (scritto prima di questa chiave,
+   o uscito dai duecento) lo si dice. `tocco`: un tocco porta al
+   messaggio citato */
+function chatScCitazioneHTML(rid, l, nome, tocco){
+  const x = (Array.isArray(l) ? l : []).find(m => m && m.id === rid && !m.re && !m.sis);
+  return '<span class="chatsc-cit"' + (x && tocco ? ' role="button" tabindex="0" data-r="' + esc(rid)
+      + '" onclick="event.stopPropagation();chatScVaiAP2P(this.dataset.r)"' : '') + '>'
+    + (x ? '<b>' + esc(nome(x)) + '</b>' : '')
+    + '<span>' + esc(x ? riassuntoChatScP2P(x.testo) : CHATSC_CIT_ASSENTE) + '</span></span>';
+}
+/* PURA: le pillole sotto la bolla, «👍 1» — la mia in arancio, e un
+   tocco sulla mia la toglie */
+function chatScPilloleHTML(r, mid, tocco){
+  if (!r) return '';
+  const conta = {};
+  for (const e of [r.mia, r.sua]) if (e) conta[e] = (conta[e] | 0) + 1;
+  const quali = Object.keys(conta);
+  if (!quali.length) return '';
+  return '<div class="chatsc-reaz">' + quali.map(e => {
+    const mia = tocco && e === r.mia;
+    return mia
+      ? '<button type="button" class="mia" data-m="' + esc(mid) + '" data-e="' + esc(e)
+        + '" onclick="event.stopPropagation();chatScReagisciP2P(this.dataset.m, this.dataset.e)">' + esc(e) + ' ' + conta[e] + '</button>'
+      : '<span>' + esc(e) + ' ' + conta[e] + '</span>';
+  }).join('') + '</div>';
+}
+/* PURA: il menu sotto il messaggio toccato: le sei reazioni e «Rispondi» */
+function chatScMenuHTML(m, r){
+  return '<div class="chatsc-menu" role="group"><div class="chatsc-menu-em">'
+    + CHATSC_REAZIONI.map(e => '<button type="button"' + (r && r.mia === e ? ' class="mia"' : '')
+      + ' data-m="' + esc(m.id) + '" data-e="' + esc(e) + '" onclick="chatScReagisciP2P(this.dataset.m, this.dataset.e)">'
+      + esc(e) + '</button>').join('')
+    + '</div><button type="button" class="chatsc-menu-voce" data-m="' + esc(m.id)
+    + '" onclick="chatScRispondiP2P(this.dataset.m)">' + esc(CHATSC_RISPONDI) + '</button></div>';
+}
+/* PURA: la striscia sopra il campo, finche' si sta rispondendo */
+function chatScStrisciaHTML(o, c, mid){
+  if (!mid) return '';
+  const x = ((c && c.msgs) || []).find(m => m && m.id === mid && !m.re && !m.sis);
+  const altro = chatScNomeP2P(o, (o && o.mercatino) ? (o.lato === 'compro' ? 'Chi vende' : 'Chi compra') : 'L\'altra persona');
+  return '<div class="chatsc-striscia"><div><b>' + esc(CHATSC_RISPONDI_A + (x && x.mio ? CHATSC_RISPONDI_ME : altro)) + '</b>'
+    + '<span>' + esc(x ? riassuntoChatScP2P(x.testo) : CHATSC_CIT_ASSENTE) + '</span></div>'
+    + '<button type="button" onpointerdown="event.preventDefault()" onclick="chatScNonRispondereP2P()" '
+    + 'aria-label="Annulla la risposta">✕</button></div>';
+}
+/* PURA: si puo' rispondere e reagire? La leva (dal ritiro) e una chat
+   in cui si scrive */
+function chatScRisposteP2P(c, o){
+  return !!(c && c.risposte === true && chatScProntaP2P(c, o));
+}
+/* ---- i gesti (non puri) ---- */
+function chatScToccoP2P(ev, mid){
+  /* un tocco su un tasto dentro la bolla (Copia link, Apri il file) e'
+     suo; un pezzo di testo selezionato pure */
+  const t = ev && ev.target;
+  if (t && t.closest && t.closest('button, a, input, .chatsc-file, .chatsc-pdf, .chatsc-copie')) return;
+  if (typeof window !== 'undefined' && window.getSelection && String(window.getSelection() || '')) return;
+  const id = chatScApertoP2P();
+  if (!id || !chatScRisposteP2P(chatScDiP2P(id), chatScRigaP2P(id))) return;
+  haptic();
+  p2pChatScMenu = p2pChatScMenu === mid ? '' : mid;
+  chatScRidisegnaP2P(id);
+}
+async function chatScReagisciP2P(mid, e){
+  const id = chatScApertoP2P();
+  if (!id) return;
+  const c = chatScDiP2P(id);
+  const r = chatScReazioniP2P((c && c.msgs) || [])[mid];
+  /* la stessa emoji una seconda volta la toglie */
+  const nuova = (r && r.mia === e) ? '' : e;
+  p2pChatScMenu = '';
+  if (reazioneBuonaChatScP2P(nuova) == null) { chatScRidisegnaP2P(id); return; }
+  if (Date.now() - p2pChatScUltimoInvio < CHATSC_FRENO_MS) {
+    toast('Un momento: un messaggio alla volta');
+    chatScRidisegnaP2P(id);
+    return;
+  }
+  p2pChatScUltimoInvio = Date.now();
+  haptic();
+  try { await chatScInviaP2P(id, nuova, null, {reazione: mid}); }
+  catch(err) { toast('Non è partito: ' + String((err && err.message) || err)); }
+  chatScRidisegnaP2P(id);
+}
+function chatScRispondiP2P(mid){
+  const id = chatScApertoP2P();
+  if (!id) return;
+  haptic();
+  p2pChatScRisposta[id] = mid;
+  p2pChatScMenu = '';
+  chatScRidisegnaP2P(id);
+  const campo = chatScEl('p2pChatScTesto');
+  if (campo) campo.focus();
+}
+function chatScNonRispondereP2P(){
+  const id = chatScApertoP2P();
+  if (!id) return;
+  delete p2pChatScRisposta[id];
+  chatScRidisegnaP2P(id);
+}
+/* il tocco sulla citazione: la chat torna al messaggio citato, che si
+   accende un momento */
+function chatScVaiAP2P(mid){
+  const lista = chatScEl('p2pChatScLista');
+  const x = lista && [...lista.querySelectorAll('.chatmod-msg[data-m]')].find(n => n.dataset.m === mid);
+  if (!x) return;
+  if (x.scrollIntoView) x.scrollIntoView({block: 'center', behavior: tourRidotto() ? 'auto' : 'smooth'});
+  x.classList.add('chatsc-lampo');
+  setTimeout(() => x.classList.remove('chatsc-lampo'), 1500);
+}
+/* IL 😊: il pannello delle emoji sotto il campo. Il tocco non si prende
+   il fuoco (come «Invia»): la tastiera resta com'era */
+function chatScFaccineP2P(){
+  const p = chatScEl('p2pChatScEmoji'), b = chatScEl('p2pChatScFaccine');
+  if (!p) return;
+  haptic();
+  p.hidden = !p.hidden;
+  if (b) b.classList.toggle('on', !p.hidden);
+}
+function chatScMettiEmojiP2P(e){
+  const campo = chatScEl('p2pChatScTesto');
+  if (!campo) return;
+  const v = String(campo.value || '');
+  const a = Number.isInteger(campo.selectionStart) ? campo.selectionStart : v.length;
+  const b = Number.isInteger(campo.selectionEnd) ? campo.selectionEnd : v.length;
+  const nuovo = v.slice(0, a) + e + v.slice(b);
+  if (nuovo.length > CHATSC_MAX_TESTO) return;
+  campo.value = nuovo;
+  try { campo.selectionStart = campo.selectionEnd = a + e.length; } catch(x) {}
+  chatScContaP2P();
+}
 function chatScMessaggiHTML(c, altro, o){
-  const l = (c && Array.isArray(c.msgs)) ? c.msgs : [];
+  /* le reazioni non sono bolle (7 dic 2026, cantiere chat-risposte):
+     diventano pillole sotto il messaggio a cui reagiscono */
+  const tutti = (c && Array.isArray(c.msgs)) ? c.msgs : [];
+  const l = tutti.filter(m => m && !m.re);
+  const reaz = chatScReazioniP2P(tutti);
+  const tocco = chatScRisposteP2P(c, o);
+  const nome = x => x.mio ? 'Tu' : altro;
   /* «ancora nessun messaggio» sotto «tre messaggi non si leggono»
      sarebbe una bugia (dal giro dal vivo): la riga dei muti basta. E
      finche' la chat non e' aperta lo dice gia' il piede («si apre
@@ -138889,9 +139143,14 @@ function chatScMessaggiHTML(c, altro, o){
       return '<div class="chatsc-sis">🔑 ' + esc(altro) + ' ha ripreso la chat da un altro dispositivo: i messaggi di prima lì non li vede.</div>';
     const al = m.mio ? {} : chatScAllarmiP2P(m.testo);
     const li = chatScLinkP2P(m.testo);
-    return '<div class="chatmod-msg' + (m.mio ? ' mio' : '') + '">'
+    const scelto = tocco && p2pChatScMenu === m.id;
+    return '<div class="chatmod-msg' + (m.mio ? ' mio' : '') + (scelto ? ' chatsc-scelto' : '') + '"'
+      + (m.id ? ' data-m="' + esc(m.id) + '"' : '')
+      + (tocco && m.id ? ' onclick="chatScToccoP2P(event, this.dataset.m)"' : '') + '>'
       + '<small>' + esc(m.mio ? 'Tu' : altro)
       + (m.t ? ' · ' + esc(oraBreveChatScP2P(m.t)) : '') + spuntaChatScP2P(m, c && c.spunte) + '</small>'
+      /* la citazione, in cima alla bolla (7 dic 2026) */
+      + (m.r ? chatScCitazioneHTML(m.r, l, nome, true) : '')
       /* il messaggio di un file: il riquadro al posto di «📎 Foto» */
       + ((m.f && m.testo === testoAllegatoChatScP2P(m.f.tipo)) ? '' : chatScTestoHTML(m.testo, true))
       + (m.f ? allegatoChatScHTML(m.f, (o && o.id) || '', false) : '')
@@ -138906,7 +139165,9 @@ function chatScMessaggiHTML(c, altro, o){
       + (al.link ? '<div class="chatsc-allarme">⚠️ ' + esc(CHATSC_RIGA_LINK) + '</div>' : '')
       + (al.fuori ? '<div class="chatsc-allarme">⚠️ ' + esc((o && o.contatta) ? CONTATTA_RIGA_FUORI
           : (o && o.mercatino && !o.onchain) ? CHATSC_MERC_RIGA_FUORI : CHATSC_RIGA_FUORI) + '</div>' : '')
-      + '</div>';
+      + chatScPilloleHTML(reaz[m.id], m.id, tocco)
+      + '</div>'
+      + (scelto ? chatScMenuHTML(m, reaz[m.id]) : '');
   }).join('');
 }
 /* ---- LE SPUNTE (26 nov 2026, cantiere chat-spunte; l'idea e' di un
@@ -138976,7 +139237,10 @@ function chatScPiedeP2P(o, c){
       '<div class="hint">Si apre appena ' + esc(chatScNomeP2P(o, o.mercatino ? (o.lato === 'compro' ? 'chi vende' : 'chi compra') : 'l\'altra persona'))
       + (o.contatta ? ' entra in Barattolo.' : o.mercatino && !o.onchain ? ' apre l\'ordine.' : ' apre lo scambio.') + '</div>'};
   return {modo: 'scrivi', html:
-    '<textarea id="p2pChatScTesto" rows="2" maxlength="' + CHATSC_MAX_TESTO + '" '
+    /* la striscia della risposta (7 dic 2026, cantiere chat-risposte): la
+       riscrive il ridisegno, che il campo non lo tocca */
+    '<div id="p2pChatScRisp">' + chatScStrisciaHTML(o, c, p2pChatScRisposta[o.id]) + '</div>'
+    + '<textarea id="p2pChatScTesto" rows="2" maxlength="' + CHATSC_MAX_TESTO + '" '
     + 'placeholder="Scrivi un messaggio…" oninput="chatScContaP2P()">'
     + esc(p2pChatScBozza[o.id] || '') + '</textarea>'
     + '<div class="chatsc-riga"><small id="p2pChatScConto">' + String(p2pChatScBozza[o.id] || '').length
@@ -138988,6 +139252,10 @@ function chatScPiedeP2P(o, c){
     /* «📎» (16 ott 2026): una foto o un PDF, cifrati qui prima di
        partire. Dove il telefono non sa cifrare o ridisegnare, il
        bottone non c'e' e una riga lo dice */
+    /* il 😊 (7 dic 2026): c'e' sempre, si vede a leva accesa (la classe
+       `con-risposte` del piede, che il ridisegno tiene in pari) */
+    + '<button class="btn ghost chatsc-faccine" id="p2pChatScFaccine" onpointerdown="event.preventDefault()" '
+    + 'onclick="chatScFaccineP2P()" aria-label="Emoji">😊</button>'
     + (chatScAllegatiPossibiliP2P()
       ? '<button class="btn ghost chatsc-allega" id="p2pChatScAllega" onpointerdown="event.preventDefault()" '
         + 'onclick="scegliAllegatoChatScP2P()" aria-label="Allega una foto o un PDF">📎</button>'
@@ -138996,6 +139264,9 @@ function chatScPiedeP2P(o, c){
       : '')
     + '<button class="btn orange" id="p2pChatScInvia" onpointerdown="event.preventDefault()" '
     + 'onclick="inviaChatScambioP2P()">Invia</button></div>'
+    + '<div class="chatsc-emoji" id="p2pChatScEmoji" hidden>' + CHATSC_EMOJI.map(e =>
+        '<button type="button" data-e="' + esc(e) + '" onpointerdown="event.preventDefault()" '
+        + 'onclick="chatScMettiEmojiP2P(this.dataset.e)">' + esc(e) + '</button>').join('') + '</div>'
     + (chatScAllegatiPossibiliP2P() ? ''
       : '<div class="hint">Da questo telefono si mandano solo messaggi: per foto e PDF serve un browser più recente.</div>')};
 }
@@ -139043,7 +139314,8 @@ function chatScBloccoHTML(o, c, sa){
     /* il metodo scelto in testa alla chat (13 nov 2026, cantiere rete-scelta) */
     + (!server && typeof rigaChatMetodoP2P === 'function' ? rigaChatMetodoP2P(o) : '')
     + '<div class="chatmod-lista" id="p2pChatScLista">' + chatScListaP2P(o, c) + '</div>'
-    + '<div id="p2pChatScPiede" data-modo="' + piede.modo + '">' + piede.html + '</div>'
+    + '<div id="p2pChatScPiede" data-modo="' + piede.modo + '"'
+    + (chatScRisposteP2P(c, o) ? ' class="con-risposte"' : '') + '>' + piede.html + '</div>'
     + '<div class="hint">🔒 ' + esc(o.contatta ? CONTATTA_PATTO
         : merc ? (o.ferma ? CHATSC_MERC_PATTO_FERMA : CHATSC_MERC_PATTO) : CHATSC_PATTO) + '</div>'
     + '</div>';
@@ -139097,7 +139369,7 @@ function bloccoChatScambioP2P(o){
 function chatScDaLeggereP2P(c){
   if (!c) return 0;
   const fino = c.vistoFino | 0;
-  return (c.msgs || []).filter(m => m && !m.mio && !m.sis && (m.n | 0) > fino).length;
+  return (c.msgs || []).filter(m => m && !m.mio && !m.sis && !m.re && (m.n | 0) > fino).length;
 }
 /* la lista dei messaggi e' nello schermo? Senza una pagina vera (i
    banchi) vale si', com'era prima del richiamo */
@@ -139272,6 +139544,14 @@ function chatScRidisegnaP2P(id){
        avviso, il cursore entra adesso (20 ott 2026) */
     if (p.modo === 'scrivi') chatDaAvvisoFuocoP2P(id);
   }
+  /* RISPOSTE E REAZIONI (7 dic 2026): la striscia e il 😊, senza
+     toccare il campo (chi scrive non perde la tastiera) */
+  piede.classList.toggle('con-risposte', chatScRisposteP2P(c, o));
+  const risp = chatScEl('p2pChatScRisp');
+  if (risp) {
+    const h = chatScStrisciaHTML(o, c, p2pChatScRisposta[id]);
+    if (risp.innerHTML !== h) risp.innerHTML = h;
+  }
   chatScRichiamoAggiornaP2P(id);
 }
 /* IL POLSO DELLA CHAT: finche' lo scambio e' davanti e la pagina e' in
@@ -139305,6 +139585,16 @@ if (typeof document !== 'undefined' && document.addEventListener) {
   /* LA LISTA CHE ENTRA NELLO SCHERMO: scorrendo la pagina dello scambio
      (in cattura: lo scorrimento non risale, e cosi' si sente anche
      quello di un contenitore), raccolto in un colpo ogni 150 ms */
+  /* IL MENU DEL MESSAGGIO (7 dic 2026, cantiere chat-risposte): un tocco
+     fuori dal menu e fuori dalle bolle lo chiude */
+  document.addEventListener('click', e => {
+    if (!p2pChatScMenu) return;
+    const t = e.target;
+    if (t && t.closest && t.closest('.chatsc-menu, .chatmod-msg[data-m]')) return;
+    p2pChatScMenu = '';
+    const aperto = chatScApertoP2P();
+    if (aperto) chatScRidisegnaP2P(aperto);
+  });
   document.addEventListener('scroll', () => {
     if (p2pChatScScorre || !chatScApertoP2P()) return;
     p2pChatScScorre = setTimeout(() => { p2pChatScScorre = 0; chatScGuardataP2P(); }, 150);
@@ -139377,6 +139667,8 @@ function chatPartiApriP2P(k, arch, ordine, d){
              testo: String(ev.content || '').slice(0, CHATSC_MAX_TESTO),
              /* il file, se c'e' (16 ott 2026): il moderatore lo apre dalla sua rotta */
              f: allegatoDaTagChatScP2P(ev.tags)};
+      /* la citazione o la reazione (7 dic 2026, cantiere chat-risposte) */
+      if (m) Object.assign(m, rispostaDaTagChatScP2P(ev.tags, ev.content));
       break;
     }
     if (m) { if (!msgs.some(x => x.id === m.id)) msgs.push(m); } else mute++;
@@ -139421,13 +139713,19 @@ function chatPartiModP2P(d){
      in ordine di tempo, con quelli del nostro server */
   const mostro = (chatScMercP2P(d.ordine) || chatScOcP2P(d.ordine)) ? [] : (p2pModMostroMsgs[d.ordine] || []);
   const nostri = (s && s.stato === 'letta' && s.conChiave) ? (s.msgs || []) : [];
-  if (mostro.length) corpo = '<div class="chatmod-lista">' + nostri.concat(mostro)
+  /* RISPOSTE E REAZIONI (7 dic 2026, cantiere chat-risposte): il
+     moderatore vede la citazione e le pillole, senza toccarle */
+  const reazMod = chatScReazioniP2P((s && s.msgs) || [], m => m.lato === 'vende' ? 'mia' : 'sua');
+  const nomeMod = x => x.lato === 'compra' ? 'Chi compra' : 'Chi vende';
+  const citMod = m => m.r ? chatScCitazioneHTML(m.r, (s && s.msgs) || [], nomeMod, false) : '';
+  if (mostro.length) corpo = '<div class="chatmod-lista">' + nostri.filter(m => !m.re).concat(mostro)
       .sort((a, b) => (a.t || 0) - (b.t || 0)).map(m =>
       '<div class="chatmod-msg' + (m.lato === 'vende' ? ' mio' : '') + '"><small>'
       + (m.lato === 'compra' ? 'Chi compra' : 'Chi vende')
-      + (m.t ? ' · ' + esc(oraBreveChatScP2P(m.t)) : '') + '</small>'
+      + (m.t ? ' · ' + esc(oraBreveChatScP2P(m.t)) : '') + '</small>' + citMod(m)
       + ((m.f && m.testo === testoAllegatoChatScP2P(m.f.tipo)) ? '' : chatScTestoHTML(m.testo))
-      + (m.f ? allegatoChatScHTML(m.f, d.ordine, true) : '') + '</div>').join('') + '</div>';
+      + (m.f ? allegatoChatScHTML(m.f, d.ordine, true) : '')
+      + chatScPilloleHTML(reazMod[m.id], m.id, false) + '</div>').join('') + '</div>';
   else if (!s || s.stato === 'leggo') corpo = '<div class="hint">Leggo…</div>';
   else if (s.stato === 'errore') corpo = '<div class="hint">Non si legge: ' + esc(s.errore) + '</div>';
   else if (!s.buste) corpo = '<div class="hint">Non si sono scritti niente.</div>';
@@ -139436,12 +139734,13 @@ function chatPartiModP2P(d){
       + (chatScMercP2P(d.ordine) ? 'la consegna il telefono di una delle due parti, appena riapre l\'ordine.</div>'
         : chatScOcP2P(d.ordine) ? 'la consegna il telefono di una delle due parti, appena riapre lo scambio.</div>'
         : 'la consegna il telefono di chi ha aperto la disputa, appena riapre lo scambio.</div>');
-  else corpo = '<div class="chatmod-lista">' + s.msgs.map(m =>
+  else corpo = '<div class="chatmod-lista">' + s.msgs.filter(m => !m.re).map(m =>
       '<div class="chatmod-msg' + (m.lato === 'vende' ? ' mio' : '') + '"><small>'
       + (m.lato === 'compra' ? 'Chi compra' : 'Chi vende')
-      + (m.t ? ' · ' + esc(oraBreveChatScP2P(m.t)) : '') + '</small>'
+      + (m.t ? ' · ' + esc(oraBreveChatScP2P(m.t)) : '') + '</small>' + citMod(m)
       + ((m.f && m.testo === testoAllegatoChatScP2P(m.f.tipo)) ? '' : chatScTestoHTML(m.testo))
-      + (m.f ? allegatoChatScHTML(m.f, d.ordine, true) : '') + '</div>').join('')
+      + (m.f ? allegatoChatScHTML(m.f, d.ordine, true) : '')
+      + chatScPilloleHTML(reazMod[m.id], m.id, false) + '</div>').join('')
       + '</div>'
       + (s.mute ? '<div class="hint">' + (s.mute === 1 ? 'Un messaggio non si apre' : s.mute + ' messaggi non si aprono')
         + ' con la chiave che hai: sono stati scritti da un altro dispositivo.</div>' : '');
