@@ -540,6 +540,7 @@ def main():
     scrivi("UPDATE annunci SET adulti_moderatore=1 WHERE id=?", (di_altro,))
     ADMIN.clear()
     POST.clear()
+    AVVISI.clear()
     paga(r["payment_hash"])
     d18 = verifica(r["pagamento_id"])
     prova("pagata dopo essere diventato 18+: incassata ma NON applicata, "
@@ -548,6 +549,10 @@ def main():
                                      (di_altro,))["evidenza_fino"]))
     prova("...lo staff sa che va rimborsata, e nel canale non esce niente",
           (True, 0), (any("articolo per adulti" in t for t, _ in ADMIN), len(POST)))
+    prova("...e chi vende non riceve un «Fatto!»: la scritta del rimborso "
+          "e' quella approvata (vuota finche' non c'e')",
+          (server.ADULTI_PROMO_RIMBORSO, False),
+          (d18.get("avviso"), any("Fatto" in t for _, t in AVVISI)))
     r, no = compra({"tipo": "evidenza:7", "annuncio_id": di_altro})
     prova("un articolo per adulti non conia nemmeno la fattura", 400,
           no[0] if no else None)

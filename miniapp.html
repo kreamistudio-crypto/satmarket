@@ -60011,6 +60011,14 @@ async function verificaPromo(pid){
     pagamentoCorrente = null;
     promoInCorso = null;
     closeSheet();
+    if (d.stato === 'pagato' && d.applicata === false){
+      /* PAGATA E NON APPLICATA (7 dic 2026, il velo 18+): l'annuncio e'
+         diventato per adulti prima dell'incasso, e lo staff rimborsa.
+         Niente «Fatto!» con una data che non c'e': la scritta, se c'e',
+         la scrive il server (la stessa del bot) */
+      if (d.avviso) toast(d.avviso, 8000);
+      return;
+    }
     if (d.stato === 'pagato'){
       /* le stesse parole dell'avviso che il server manda su Telegram */
       if (tipo === 'scoprire') {

@@ -34716,6 +34716,10 @@ ADULTI_MOTIVO_NOSTR = "Articolo per adulti (18+)"
 ADULTI_TITOLO = "🔞 Articolo per adulti"
 ADULTI_NON_SI_PROMUOVE = ("Gli articoli per adulti non si promuovono: "
                           "non vanno in home né nei canali.")
+# a chi ha pagato una promozione su un annuncio diventato 18+ prima
+# dell'incasso (lo staff rimborsa a mano): nell'app e nel bot. VUOTO =
+# nessuna scritta, finche' Andrea non approva il testo (7 dic 2026)
+ADULTI_PROMO_RIMBORSO = ""
 
 
 def parola_per_adulti(titolo: str, descrizione: str = "") -> str:
@@ -34776,10 +34780,12 @@ MAGGIORENNI_SIGLA = re.compile(
 # tabacco» e «colore vino» sono colori, «alcol isopropilico» si pulisce
 # lo schermo, non si beve. FERMANO SOLO DA VICINO E DAL LATO GIUSTO
 # (seconda revisione): il colore PRIMA della parola, al piu' con una
-# parola in mezzo («color rosso vino»), l'aggettivo tecnico SUBITO DOPO
-# l'alcol, al piu' con una in mezzo («alcol 99 isopropilico»). Un
-# «colore» altrove nel titolo («Vino rosso colore rubino», «Tabacco
-# Virginia, scatola color oro») non ferma niente.
+# parola in mezzo («color rosso vino»); per l'alcol la parola tecnica
+# DA UNA PARTE O DALL'ALTRA, al piu' con tre in mezzo (terza revisione:
+# «alcol 99 isopropilico», ma anche «Gel igienizzante mani alcol 70%»
+# e «Spray disinfettante a base di alcol»). Un «colore» altrove nel
+# titolo («Vino rosso colore rubino», «Tabacco Virginia, scatola color
+# oro») non ferma niente.
 _FERMA_COLORE = ("color", "colore", "colori", "tinta", "tonalita")
 _FERMA_ALCOL_TECNICO = ("isopropilico", "isopropanolo", "denaturato",
                         "igienizzante", "disinfettante")
@@ -34788,8 +34794,8 @@ MAGGIORENNI_FERMANO = {
     **{p: ("prima", _FERMA_COLORE) for p in (
         "tabacco", "vino", "vini", "champagne", "cognac", "whisky",
         "bourbon", "prosecco")},
-    "alcol": ("dopo", _FERMA_ALCOL_TECNICO),
-    "alcool": ("dopo", _FERMA_ALCOL_TECNICO),
+    "alcol": ("intorno", _FERMA_ALCOL_TECNICO),
+    "alcool": ("intorno", _FERMA_ALCOL_TECNICO),
 }
 
 
@@ -34803,8 +34809,9 @@ def _fermata_maggiorenni(testo: str, parola: str) -> bool:
     vicine = "|".join(re.escape(f) for f in ferma)
     if lato == "prima":
         innocente = rf" (?:{vicine})(?: \w+)? {re.escape(parola)} "
-    else:
-        innocente = rf" {re.escape(parola)}(?: \w+)? (?:{vicine}) "
+    else:   # «intorno»: prima o dopo, fino a tre parole in mezzo
+        innocente = (rf" (?:{vicine})(?: \w+){{0,3}} {re.escape(parola)} "
+                     rf"| {re.escape(parola)}(?: \w+){{0,3}} (?:{vicine}) ")
     comparse = len(re.findall(rf"(?= {re.escape(parola)} )", testo))
     return comparse > 0 and len(re.findall(rf"(?={innocente})", testo)) >= comparse
 
@@ -72958,9 +72965,14 @@ async def _incassa_promo(pagamento_id: int) -> dict:
             await notifica(p["tg_id"],
                            "⬆️ <b>Fatto!</b> Il tuo annuncio è in vetrina "
                            "per 24 ore.")
+        elif per_adulti and ADULTI_PROMO_RIMBORSO:
+            await notifica(p["tg_id"], html.escape(ADULTI_PROMO_RIMBORSO))
     except Exception as e:
         print(f"⚠️ Avviso della promozione non partito: {e}")
-    return {"stato": "pagato", "applicata": applicata, "fino": fino}
+    # `avviso`: la scritta per chi ha pagato e non ha avuto (velo 18+),
+    # che il client mostra al posto del «Fatto!»
+    return {"stato": "pagato", "applicata": applicata, "fino": fino,
+            "avviso": ADULTI_PROMO_RIMBORSO if per_adulti else ""}
 
 
 async def promo_in_cima_canale(annuncio_id: int):

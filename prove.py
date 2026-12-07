@@ -242001,6 +242001,18 @@ def prove_velo_adulti():
            sm("Borsa tinta tabacco")])
     prova("...e se la parola torna anche in una lettura vera, conta quella",
           True, sm("Vino Barolo in confezione color vino"))
+    # (terza revisione) l'alcol tecnico si ferma anche quando la parola
+    # sta PRIMA, a tre parole al piu'
+    prova("l'alcol dei detersivi non e' solo maggiorenni, prima o dopo",
+          [False] * 2, [sm("Gel igienizzante mani alcol 70%"),
+                        sm("Spray disinfettante a base di alcol")])
+    prova("...lontano no: l'alcol da bere resta velato", [True] * 2,
+          [sm("Alcol puro 95 gradi per liquori fatti in casa, regalo disinfettante"),
+           sm("Alcool per liquori")])
+    prova("una promozione pagata e non applicata non dice «⭐ Fatto!» con "
+          "la data zero: mostra la scritta del server, se c'e'", (True, True),
+          ("if (d.stato === 'pagato' && d.applicata === false){" in mini,
+           "if (d.avviso) toast(d.avviso, 8000);" in mini))
     # l'incasso, la fattura e lo staff: in collaudo_promozioni (il server
     # vero); qui le guardie che quel giro non vede in pezzi
     prova("l'incasso di una promozione guarda il velo", True,
