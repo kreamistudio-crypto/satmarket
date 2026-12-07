@@ -22508,10 +22508,13 @@ function percorsoDaStartapp(p){
      col suo codice invito, che INVITO_URL legge dall'indirizzo; con
      `_v` / `_c` in coda (il tasto sotto un annuncio scritto a mano)
      anche il foglio «pubblica» su quel lato. La scrive solo il server
-     (`link_p2p_invito`), con l'alfabeto del codice (`INVITO_ALFABETO`) */
-  const pinv = /^p2p_inv_([23456789BCDFGHJKMNPQRSTVWXYZ]{6}|(?=[A-Z0-9]*[AEIOU])(?![A-Z0-9]{6}(?:_[vc])?$)[A-Z][A-Z0-9]{3,11})(?:_([vc]))?$/.exec(p);
+     (`link_p2p_invito`), con l'alfabeto del codice (`INVITO_ALFABETO`).
+     `_m` (7 dic 2026, il tasto «🗺️ Mappa dei contanti» del riepilogo in
+     tabella): il libro con la mappa del contanti gia' aperta, `&mappa=1` */
+  const pinv = /^p2p_inv_([23456789BCDFGHJKMNPQRSTVWXYZ]{6}|(?=[A-Z0-9]*[AEIOU])(?![A-Z0-9]{6}(?:_[vcm])?$)[A-Z][A-Z0-9]{3,11})(?:_([vcm]))?$/.exec(p);
   if (pinv) return '/p2p?invito=' + pinv[1]
-    + (pinv[2] ? '&pubblica=' + (pinv[2] === 'v' ? 'vendo' : 'compro') : '');
+    + (pinv[2] === 'm' ? '&mappa=1'
+      : pinv[2] ? '&pubblica=' + (pinv[2] === 'v' ? 'vendo' : 'compro') : '');
   /* ...e `cerco` da solo (30 nov 2026, Andrea): il link pulito della
      pagina, da mandare a chi si vuole invitare (`condividiCerco`). Il
      numero in `/?cerco=1` serviva solo alla forma che `CERCO_URL` legge;
@@ -137985,6 +137988,12 @@ const P2P_PAUSA_URL = !!P2P_URL && /[?&]pausa=1(?:&|$)/.test(location.search);
    scambio e l'ordine nell'indirizzo vincono. */
 const P2P_PUBBLICA_URL = (P2P_URL
   && (location.search.match(/[?&]pubblica=(vendo|compro)(?:&|$)/) || [])[1]) || '';
+/* LA MAPPA NELL'INDIRIZZO (7 dic 2026, cantiere riepilogo-tabella):
+   `/p2p?mappa=1` e' il tasto «🗺️ Mappa dei contanti» del riepilogo nel
+   gruppo dell'influencer (`p2p_inv_<codice>_m`): il libro si apre con la
+   mappa del contanti gia' aperta, come dopo un tocco sul suo tondo. */
+const P2P_MAPPA_URL = !!P2P_URL && /[?&]mappa=1(?:&|$)/.test(location.search);
+if (P2P_MAPPA_URL) p2pMappaAperta = true;
 function apriPubblicaDaLinkP2P(){
   p2pBzDavanti = {stato: '', visto: false};
   const entrato = !(typeof VETRINA !== 'undefined' && VETRINA) && !!myTgId

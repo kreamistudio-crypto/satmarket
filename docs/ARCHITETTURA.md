@@ -8573,6 +8573,17 @@
   virgole, TUTTO MAIUSCOLO → normale, sigle corte intatte, regioni col
   trattino intere, al più 40 segni). I DOPPIONI si fondono: stesso lato,
   zona, fee e fasce che si toccano → un ordine con la fascia intera.
+  LA TABELLA (7 dic 2026, cantiere riepilogo-tabella): il post esce come
+  rich message, `rich_gruppo_influencer` dalle voci grezze
+  (`righe_gruppo_influencer(..., grezze=True)`): due `<table bordered
+  striped compact>` «📍 Zona | € | Fee» (fee corta,
+  `_fee_corta_gruppo_influencer`: «20% compratore», «mercato», «—» a
+  prezzo fisso) e due `<tg-button type="url">`, «🗺️ Mappa dei contanti»
+  (`link_p2p_invito(codice, "mappa")` → `p2p_inv_<codice>_m` →
+  `/p2p?invito=…&mappa=1`, che apre la mappa: `P2P_MAPPA_URL`) e «🫙 Apri
+  lo Scambio P2P». MAI `web_app`: nei gruppi Telegram non lo apre. Il
+  testo a due righe resta il ripiego di `_manda_post_canale` se il rich è
+  rifiutato o `POST_CANALI_RICH` è spenta.
   Una zona con «bitsa», «tabacc» o «ricaric» (`GRUPPO_INFLUENCER_ZONA_NO`,
   6 dic 2026) non entra: è il tabacchino scritto a mano dentro un
   «Contanti».

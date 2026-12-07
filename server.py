@@ -4528,11 +4528,14 @@ def _riga_gruppo_influencer(cifre: list, zona: str, fee: str) -> str:
 
 
 def righe_gruppo_influencer(eventi, zone: dict, onchain=None,
-                            pause: dict = None, adesso: int = 0) -> list:
+                            pause: dict = None, adesso: int = 0,
+                            grezze: bool = False) -> list:
     """PURA: dagli ordini vivi delle fotografie del libro agli ordini del
     riepilogo, solo quelli che passano il filtro di Jj, come coppie
     `(lato, testo)` — il lato serve a `testo_gruppo_influencer` per i due
-    gruppi.
+    gruppi. Con `grezze` (7 dic 2026, la tabella) gli stessi ordini, nello
+    stesso ordine, come dizionari (lato, zona, da, a, fee, premio,
+    mercato): li legge `rich_gruppo_influencer`.
     TUTTI E DUE I LIBRI (6 dic 2026, cantiere jj-tutti-contanti): fino a
     allora leggeva solo i 38383 di Lightning, e gli ordini on-chain in
     contanti — quasi tutti quelli della squadra di Jj, le sue regioni —
@@ -4564,6 +4567,7 @@ def righe_gruppo_influencer(eventi, zone: dict, onchain=None,
         fee = _premio_canale_p2p("", round(float(premio or 0))) if mercato else ""
         lato = "sell" if lato == "sell" else "buy"
         voci.append({"lato": lato, "zona": z, "fee": fee,
+                     "premio": round(float(premio or 0)), "mercato": bool(mercato),
                      "da": cifre[0], "a": cifre[-1], "quando": int(quando or 0)})
 
     for ev in eventi or []:
@@ -4614,8 +4618,69 @@ def righe_gruppo_influencer(eventi, zone: dict, onchain=None,
     fusi.sort(key=lambda v: (0 if v["lato"] == "sell" else 1,
                              0 if v["zona"] else 1, v["zona"].casefold(),
                              -v["quando"]))
+    if grezze:
+        return fusi
     return [(v["lato"], _riga_gruppo_influencer(
                 [v["da"], v["a"]], v["zona"], v["fee"])) for v in fusi]
+
+
+def _fee_corta_gruppo_influencer(premio: int, mercato: bool) -> str:
+    """PURA: la fee nella cella della tabella, corta perche' stia su una
+    riga del telefono (7 dic 2026, scelta di Andrea sulla card): «20%
+    compratore», «10% venditore», «mercato»; a prezzo fisso «—». Chi paga
+    e' lo stesso verso di `_premio_canale_p2p`."""
+    if not mercato:
+        return "—"
+    if not premio:
+        return "mercato"
+    return f"{abs(premio)}% {'compratore' if premio > 0 else 'venditore'}"
+
+
+def rich_gruppo_influencer(voci: list, link: str, link_mappa: str = "") -> str:
+    """PURA: il riepilogo del gruppo come rich message (7 dic 2026, cantiere
+    riepilogo-tabella; Andrea: «formattare questo messaggio come tabella
+    (rich text message) e aggiungere bottone per aprire la mappa»). Le
+    stesse voci del testo (`righe_gruppo_influencer(..., grezze=True)`),
+    in due tabelle «📍 Zona | € | Fee», una per chi vende e una per chi
+    compra, e sotto due tasti. I TASTI SONO LINK (`type="url"`), mai
+    `web_app`: Telegram la Mini App da un tasto la apre solo in chat
+    privata, e questo e' un gruppo. Il link della mappa apre il libro con
+    la mappa del contanti gia' aperta, col codice dell'influencer.
+    Vuoto senza ordini, come il testo. Se Telegram lo rifiuta,
+    `_manda_post_canale` ripiega sul testo: il post esce comunque."""
+    if not voci:
+        return ""
+    corpo = voci[:GRUPPO_INFLUENCER_MAX_RIGHE]
+    altri = len(voci) - len(corpo)
+    eur = lambda v: f"{v:.0f}" if v == int(v) else _fmt_eur(v)
+    h = ("<h3>💵 Bitcoin in contanti su Barattolo</h3>"
+         "<p>Gli ordini aperti adesso:</p>")
+    for lato, titolo in (("sell", "🟢 VENDONO BITCOIN"),
+                         ("buy", "🔵 COMPRANO BITCOIN")):
+        suoi = [v for v in corpo if v["lato"] == lato]
+        if not suoi:
+            continue
+        h += (f"<table bordered striped compact><caption><b>{titolo}</b></caption>"
+              "<tr><th>📍 Zona</th><th>€</th><th>Fee</th></tr>")
+        for v in suoi:
+            cifra = (f"{eur(v['da'])}–{eur(v['a'])}" if v["a"] != v["da"]
+                     else eur(v["da"]))
+            zona = (f"<b>{html.escape(v['zona'])}</b>" if v["zona"]
+                    else "<i>non scritta</i>")
+            h += (f"<tr><td>{zona}</td><td>{cifra}</td>"
+                  f"<td>{_fee_corta_gruppo_influencer(v['premio'], v['mercato'])}</td></tr>")
+        h += "</table>"
+    if altri:
+        h += f"<p>…e altri {altri}</p>"
+    h += "<p>🔒 Sats bloccati in un deposito di garanzia fino allo scambio</p>"
+    tasti = ""
+    if link_mappa:
+        tasti += (f'<tg-button type="url" url="{html.escape(link_mappa, quote=True)}">'
+                  "🗺️ Mappa dei contanti</tg-button>")
+    tasti += (f'<tg-button type="url" url="{html.escape(link, quote=True)}">'
+              "🫙 Apri lo Scambio P2P</tg-button>")
+    h += f"<tg-button-row>{tasti}</tg-button-row><p>#p2p #barattolo</p>"
+    return h
 
 
 def _onchain_per_gruppo_influencer() -> list:
@@ -4695,11 +4760,17 @@ async def _giro_gruppo_influencer(forza: bool = False) -> str:
         ieri = {}
     if ieri.get("giorno") == oggi and not forza:
         return ""
+    voci = righe_gruppo_influencer(_P2P_FOTO.get("eventi"), _P2P_FOTO.get("zone"),
+                                   _onchain_per_gruppo_influencer(),
+                                   _P2P_FOTO.get("pause"), int(time.time()),
+                                   grezze=True)
+    link = link_p2p_invito(g["codice"])
     testo = testo_gruppo_influencer(
-        righe_gruppo_influencer(_P2P_FOTO.get("eventi"), _P2P_FOTO.get("zone"),
-                                _onchain_per_gruppo_influencer(),
-                                _P2P_FOTO.get("pause"), int(time.time())),
-        link_p2p_invito(g["codice"]))
+        [(v["lato"], _riga_gruppo_influencer([v["da"], v["a"]], v["zona"], v["fee"]))
+         for v in voci], link)
+    # LA TABELLA (7 dic 2026): lo stesso riepilogo come rich message, col
+    # tasto della mappa; il testo resta il ripiego se Telegram la rifiuta
+    rich = rich_gruppo_influencer(voci, link, link_p2p_invito(g["codice"], "mappa"))
     scrivi_impostazione("gruppo_influencer_post",
                         json.dumps({"giorno": oggi, "mid": 0}))
     if ieri.get("mid") and ieri.get("chat") == g["chat"]:
@@ -4710,7 +4781,7 @@ async def _giro_gruppo_influencer(forza: bool = False) -> str:
             print(f"⚠️ Gruppo dell'influencer: il post di ieri resta ({e})")
     if not testo:
         return "vuoto"
-    mid = await _manda_post_canale(g["chat"], testo, [], stanza=g["stanza"])
+    mid = await _manda_post_canale(g["chat"], testo, [], rich=rich, stanza=g["stanza"])
     if mid:
         scrivi_impostazione("gruppo_influencer_post", json.dumps(
             {"giorno": oggi, "mid": mid, "chat": g["chat"]}))
@@ -4854,15 +4925,18 @@ def link_p2p_invito(codice: str, lato: str = "") -> str:
     vale solo per chi e' appena arrivato, e chi c'era gia' non cambia.
     `lato` («vendo» | «compro»: il tasto sotto un annuncio scritto a mano)
     apre anche il foglio «pubblica» su quel lato, col contanti: `_v` o
-    `_c` in coda alla parola, `&pubblica=` nell'indirizzo del sito."""
+    `_c` in coda alla parola, `&pubblica=` nell'indirizzo del sito.
+    `lato` «mappa» (7 dic 2026, il tasto del riepilogo in tabella): il
+    libro con la mappa del contanti gia' aperta, `_m` o `&mappa=1`."""
     c = normalizza_codice_invito(codice)
     if not c:
         return ""   # un codice storto non porta da nessuna parte
-    coda = {"vendo": "_v", "compro": "_c"}.get(lato, "")
-    return (f"{TELEGRAM_MINIAPP_LINK}?startapp=p2p_inv_{c}{coda}"
-            if TELEGRAM_MINIAPP_LINK else
-            f"{URL_PUBBLICO}/p2p?invito={c}"
-            + (f"&pubblica={lato}" if coda else ""))
+    coda = {"vendo": "_v", "compro": "_c", "mappa": "_m"}.get(lato, "")
+    if TELEGRAM_MINIAPP_LINK:
+        return f"{TELEGRAM_MINIAPP_LINK}?startapp=p2p_inv_{c}{coda}"
+    return (f"{URL_PUBBLICO}/p2p?invito={c}"
+            + ("&mappa=1" if lato == "mappa" else
+               f"&pubblica={lato}" if coda else ""))
 
 
 # ═══ IL REFERRAL DEGLI INFLUENCER (30 nov 2026, cantiere jj-referral) ═══

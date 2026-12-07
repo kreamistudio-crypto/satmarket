@@ -39006,7 +39006,8 @@ def prove_gruppo_influencer():
                  "link_p2p_invito", "_evento_libro_p2p", "_premio_canale_p2p",
                  "_fmt_eur", "zona_gruppo_influencer", "_cifre_gruppo_influencer",
                  "_riga_gruppo_influencer", "righe_gruppo_influencer",
-                 "testo_gruppo_influencer",
+                 "testo_gruppo_influencer", "_fee_corta_gruppo_influencer",
+                 "rich_gruppo_influencer",
                  "annuncio_contanti_btc", "_e_gruppo_influencer"):
         exec(pezzo(nome), amb)
     i = _SORGENTE.index("# un annuncio, non una chiacchiera: un verbo da mercato")
@@ -39034,6 +39035,8 @@ def prove_gruppo_influencer():
     prova("il link porta il codice nella Mini App, e un codice storto non porta niente",
           ["https://t.me/bot/app?startapp=p2p_inv_BCD234", "", ""],
           [l("bcd-234"), l("ABC"), l("")])
+    prova("...il tasto della mappa (7 dic 2026): `_m` in coda",
+          "https://t.me/bot/app?startapp=p2p_inv_BCD234_m", l("BCD234", "mappa"))
     prova("...col lato (il tasto sotto un annuncio) `_v` o `_c` in coda; un lato storto no",
           ["https://t.me/bot/app?startapp=p2p_inv_BCD234_v",
            "https://t.me/bot/app?startapp=p2p_inv_BCD234_c",
@@ -39044,6 +39047,8 @@ def prove_gruppo_influencer():
           ["https://barattolo.store/p2p?invito=BCD234",
            "https://barattolo.store/p2p?invito=BCD234&pubblica=vendo"],
           [l("BCD234"), l("BCD234", "vendo")])
+    prova("...e la mappa nel sito con `&mappa=1`",
+          "https://barattolo.store/p2p?invito=BCD234&mappa=1", l("BCD234", "mappa"))
     amb["TELEGRAM_MINIAPP_LINK"] = "https://t.me/bot/app"
 
     # --- 3) LA RIGA: tre valori insieme, una storta vale spento
@@ -39195,6 +39200,51 @@ def prove_gruppo_influencer():
           [15, 8, True], [tante.count("📍 riga"), tante[:tante.index("🔵")].count("📍 riga"),
                           "\n\n…e altri 5\n" in tante])
 
+    # --- 4quater) LA TABELLA COL TASTO DELLA MAPPA (7 dic 2026, cantiere
+    # riepilogo-tabella; Andrea sulla card: «Sì, come la bozza»)
+    grezze = amb["righe_gruppo_influencer"](ln, {"t": "Torino", "p": "Bari"}, libro_oc,
+                                            {"p": 2000}, 1000, grezze=True)
+    prova("le voci grezze sono gli stessi ordini, nello stesso ordine, del testo",
+          [l for l, _t in righe], [v["lato"] for v in grezze])
+    fc = amb["_fee_corta_gruppo_influencer"]
+    prova("la fee corta della cella: chi paga, a mercato «mercato», a prezzo fisso «—»",
+          ["20% compratore", "10% venditore", "mercato", "—"],
+          [fc(20, True), fc(-10, True), fc(0, True), fc(12, False)])
+    tab = amb["rich_gruppo_influencer"](grezze, "https://t.me/bot/app?startapp=p2p_inv_BCD234",
+                                        "https://t.me/bot/app?startapp=p2p_inv_BCD234_m")
+    prova("due tabelle, prima chi vende e poi chi compra, con le intestazioni Zona/€/Fee",
+          [2, True, 2], [tab.count("<table bordered striped compact>"),
+                         tab.index("🟢 VENDONO BITCOIN") < tab.index("🔵 COMPRANO BITCOIN"),
+                         tab.count("<tr><th>📍 Zona</th><th>€</th><th>Fee</th></tr>")])
+    prova("...una riga per ordine, la zona in grassetto, fascia corta e fee corta; "
+          "senza zona «non scritta», a prezzo fisso «—»",
+          [True, True, True, True],
+          ["<tr><td><b>Abruzzo</b></td><td>250–500</td><td>12% compratore</td></tr>" in tab,
+           "<tr><td><b>Torino</b></td><td>10–999</td><td>mercato</td></tr>" in tab,
+           "<tr><td><i>non scritta</i></td><td>300</td><td>—</td></tr>" in tab,
+           "<tr><td><b>Como</b></td><td>200–250</td><td>8% compratore</td></tr>" in tab])
+    prova("...i tasti sono LINK (nel gruppo la Mini App da un tasto non si apre): "
+          "prima la mappa, poi il libro, col codice",
+          [True, False, True],
+          ['<tg-button-row><tg-button type="url" url="https://t.me/bot/app?startapp=p2p_inv_BCD234_m">'
+           '🗺️ Mappa dei contanti</tg-button><tg-button type="url" '
+           'url="https://t.me/bot/app?startapp=p2p_inv_BCD234">🫙 Apri lo Scambio P2P</tg-button>'
+           '</tg-button-row>' in tab, "web_app" in tab, tab.endswith("<p>#p2p #barattolo</p>")])
+    strana = amb["rich_gruppo_influencer"](
+        [{"lato": "buy", "zona": "<Roma> & \"Lazio\"", "da": 10.0, "a": 10.0,
+          "premio": 0, "mercato": True}], 'x" onclick="y', "")
+    prova("...la zona e i link passano dall'escape, una cifra sola resta sola, "
+          "senza il link della mappa niente tasto mappa, un lato vuoto non si scrive",
+          [True, True, False, False, True],
+          ["<b>&lt;Roma&gt; &amp; &quot;Lazio&quot;</b>" in strana, "<td>10</td>" in strana,
+           "Mappa" in strana, "VENDONO" in strana, 'url="x&quot; onclick=&quot;y"' in strana])
+    molte = amb["rich_gruppo_influencer"](
+        [{"lato": "sell", "zona": f"Z{n}", "da": 1.0, "a": 2.0, "premio": 0, "mercato": True}
+         for n in range(20)], "x", "m")
+    prova("...quindici righe e «…e altri 5», e niente ordini niente tabella",
+          [15, True, ""], [molte.count("<tr><td>"), "<p>…e altri 5</p>" in molte,
+                           amb["rich_gruppo_influencer"]([], "x", "m")])
+
     # --- 5) IL GIRO: alle 18, una volta al giorno, ieri via, timbro prima
     chiamate = []
 
@@ -39241,8 +39291,11 @@ def prove_gruppo_influencer():
     prova("spento, non fa niente", [], chiamate)
     testi = []
 
+    ricchi = []
+
     async def post_col_testo(dove, testo, foto, rich="", stanza=0):
         testi.append(testo)
+        ricchi.append(rich)
         return 78
     amb.update(_manda_post_canale=post_col_testo,
                _onchain_per_gruppo_influencer=lambda: [
@@ -39253,6 +39306,9 @@ def prove_gruppo_influencer():
           "il post esce lo stesso, con quello on-chain",
           [1, True], [len(testi), bool(testi) and
                       "📍 <b>Abruzzo</b>\n250–500 € · 12% fee al compratore" in testi[0]])
+    prova("...e porta la tabella col tasto della mappa (7 dic 2026), il testo resta il ripiego",
+          [True, True], [bool(ricchi) and "<td><b>Abruzzo</b></td>" in ricchi[0],
+                         bool(ricchi) and "startapp=p2p_inv_BCD234_m" in ricchi[0]])
     chiamate.clear(); testi.clear(); ora["h"] = 20; giro()
     esito = _aio.run(amb["_giro_gruppo_influencer"](forza=True))
     prova("«/canale gruppo ora» (6 dic 2026, Andrea: «manda subito [...] e da "
@@ -39465,12 +39521,17 @@ def prove_gruppo_influencer():
     r = _node_banco(_fn_js(mini, "function percorsoDaStartapp(") + r"""
 console.log(JSON.stringify(['p2p_inv_BCD234', 'p2p_inv_bcd234', 'p2p_inv_ABC234',
   'p2p_inv_BCD2345', 'p2p_inv_', 'p2p_inv_BCD234/..', 'p2p_inv_BCD234_v',
-  'p2p_inv_BCD234_c', 'p2p_inv_BCD234_x', 'p2p_inv_BCD234_'].map(percorsoDaStartapp)));""")
-    prova("p2p_inv_<codice> apre il libro col codice, `_v`/`_c` anche il foglio; "
-          "minuscole, vocali e code storte no",
+  'p2p_inv_BCD234_c', 'p2p_inv_BCD234_x', 'p2p_inv_BCD234_', 'p2p_inv_BCD234_m',
+  'p2p_inv_BITVERO_m', 'p2p_inv_BCD234_mm'].map(percorsoDaStartapp)));""")
+    prova("p2p_inv_<codice> apre il libro col codice, `_v`/`_c` anche il foglio, `_m` "
+          "la mappa (7 dic 2026); minuscole, vocali e code storte no",
           ["/p2p?invito=BCD234", "", "", "", "", "",
            "/p2p?invito=BCD234&pubblica=vendo", "/p2p?invito=BCD234&pubblica=compro",
-           "", ""], r)
+           "", "", "/p2p?invito=BCD234&mappa=1", "/p2p?invito=BITVERO&mappa=1", ""], r)
+    prova("...e `/p2p?mappa=1` apre la mappa del contanti, solo sul libro",
+          [True, True],
+          ["const P2P_MAPPA_URL = !!P2P_URL && /[?&]mappa=1(?:&|$)/.test(location.search);" in mini,
+           "if (P2P_MAPPA_URL) p2pMappaAperta = true;" in mini])
     porta = _fn_js(mini, "function apriP2PDaUrl(")
     prova("il foglio «pubblica» dal link passa prima di Barattozon (che azzera la "
           "bandierina del tour), e la bandierina si alza prima di entrare nel libro",
