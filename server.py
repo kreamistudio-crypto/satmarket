@@ -20705,6 +20705,19 @@ SBARATTO_SCONTO_AGIO_PERCENTO = 1.5
 # telefono (`sbaratto_premio_max` in /api/me), cosi' i due conti restano
 # uguali e il server non dice mai di no dopo che l'ordine e' preso.
 SBARATTO_SCONTO_PREMIO_MAX = 5
+# IL BOLLINO SOLO DOVE E' VERO (7 dic 2026, card di Andrea: «Bollino solo
+# col 10%»): «$₿aratto gratis» promette che chi compra paga il prezzo
+# dell'annuncio, e lo e' solo se il tetto di chi vende copre tutto il
+# cambio, premio dell'ordine + mezza commissione (1,5%) + il mezzo punto
+# del telefono. Il 3% copre un premio fino all'1%, il 5% fino al 3%, il
+# 10% fino a circa il 6% (e del premio il server ne conta al piu'
+# SBARATTO_SCONTO_PREMIO_MAX): bollino, striscia della home e filtro li
+# prendono solo i tetti da qui in su. Il 3% e il 5% restano card normali
+# e lo sconto vale lo stesso in cassa, dove la commissione scende (Andrea:
+# «sennò poi è troppo un casino»). Chi vende al 10% non paga il 10%: paga
+# solo quanto serve («solo il minimo», 6 dic). Il telefono lo riceve in
+# /api/me (`sbaratto_bollino_da`), e `sbarattoGratis` e' il gemello.
+SBARATTO_BOLLINO_DA = 10
 
 
 def _tabelle_sbaratto(con) -> None:
@@ -20723,6 +20736,15 @@ def _tabelle_sbaratto(con) -> None:
         "CREATE TABLE IF NOT EXISTS sbaratto_proposte("
         " tg_id INTEGER PRIMARY KEY, inviata INTEGER DEFAULT 0,"
         " risposta TEXT DEFAULT '')")
+    # (7 dic 2026, cantiere sbaratto-articolo) lo sconto del SINGOLO
+    # articolo: vedi «LO SCONTO PER ARTICOLO» qui sotto. La chiave e' gia'
+    # unica, ma la riga e' anche di chi vende: un «sostituisci» di uno non
+    # tocca mai la riga di un altro
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS sbaratto_annunci("
+        " chiave TEXT NOT NULL, venditore_id INTEGER NOT NULL,"
+        " percento INTEGER NOT NULL, aggiornato INTEGER DEFAULT 0,"
+        " PRIMARY KEY(chiave, venditore_id))")
 
 
 def sbaratto_percento_valido(p) -> int:
@@ -20773,6 +20795,136 @@ def sbaratto_venditori(con) -> dict:
         return {}
     return {str(int(r[0])): sbaratto_percento_valido(r[1]) for r in righe
             if sbaratto_percento_valido(r[1])}
+
+
+# LO SCONTO PER ARTICOLO (7 dic 2026, cantiere sbaratto-articolo; piano
+# approvato da Andrea alle 19:12, «la A»). Il cassetto del Profilo vale
+# per tutto il negozio; dal foglio «$₿aratto: offri la commissione» del
+# proprio annuncio, sotto l'offerta lampo, chi vende sceglie il tetto di
+# QUELL'articolo (Nessuno · 3% · 5% · 10%), e l'articolo VINCE sul
+# negozio — anche «Nessuno», che lascia fuori un articolo dal 5% di tutto
+# il negozio.
+# LA RIGA C'E' SOLO SE DIVERSA DAL NEGOZIO: scegliere sull'articolo lo
+# stesso tetto del negozio cancella la riga, e l'articolo torna a seguire
+# il negozio (anche quando il negozio cambia). Cosi' un «Nessuno» toccato
+# su un negozio senza sconto non tiene fuori l'articolo il giorno che lo
+# sconto del negozio si accende.
+# UNA FAMIGLIA E' UN ARTICOLO SOLO: le varianti (colori, taglie) sono
+# righe diverse, ma per chi vende e per la card sono un annuncio. La
+# chiave e' la famiglia ('f:<famiglia>', gia' unica: porta il
+# collegamento o il capofila), o l'annuncio ('a:<id>') se non ce l'ha.
+# Il resto non cambia: il conto e' quello di sempre
+# (`sbaratto_sconto_massimo`, e «solo il minimo» nel telefono), solo
+# Lightning, il bollino «$₿aratto gratis» solo a chi vede $₿aratto (e solo
+# dal tetto SBARATTO_BOLLINO_DA in su, card di Andrea della sera).
+def sbaratto_chiave(annuncio_id, famiglia="") -> str:
+    """PURA: la chiave dello sconto di un articolo. Gemella, lettera per
+    lettera, di `_SBARATTO_CHIAVE_SQL` e di `sbarattoChiave` nel telefono:
+    niente ritocchi (uno strip qui e non la' farebbe due chiavi)."""
+    famiglia = str(famiglia or "")
+    return f"f:{famiglia}" if famiglia else f"a:{int(annuncio_id)}"
+
+
+# ...e la stessa chiave in SQL, sulla riga `a` di annunci
+_SBARATTO_CHIAVE_SQL = ("(CASE WHEN COALESCE(a.famiglia,'')!='' THEN "
+                        "'f:'||a.famiglia ELSE 'a:'||a.id END)")
+
+
+def _campo_annuncio(a, nome, vuoto=""):
+    """Una colonna dell'annuncio (riga o dict), che un banco stretto puo'
+    non avere."""
+    try:
+        v = a[nome]
+    except (KeyError, IndexError):
+        return vuoto
+    return vuoto if v is None else v
+
+
+def sbaratto_percento_annuncio(con, a) -> int:
+    """Il tetto dello sconto Sbaratto su QUESTO articolo (`a` con id,
+    venditore_id e famiglia): quello scritto sull'articolo, anche 0, se
+    c'e'; sennò quello del negozio. 0 a leva spenta."""
+    if not SBARATTO_SCONTO_ATTIVO:
+        return 0
+    chiave = sbaratto_chiave(a["id"], _campo_annuncio(a, "famiglia"))
+    try:
+        r = con.execute("SELECT percento FROM sbaratto_annunci WHERE chiave=? "
+                        "AND venditore_id=?",
+                        (chiave, int(a["venditore_id"] or 0))).fetchone()
+    except sqlite3.OperationalError:
+        r = None
+    if r is not None:
+        return sbaratto_percento_valido(r[0])
+    return sbaratto_percento(con, a["venditore_id"])
+
+
+def sbaratto_imposta_annuncio(con, a, percento) -> int:
+    """Scrive il tetto dell'articolo (la riga solo se diverso dal negozio)
+    e rende quello che vale adesso. Non committa."""
+    p = sbaratto_percento_valido(percento)
+    _tabelle_sbaratto(con)
+    vid = int(a["venditore_id"])
+    chiave = sbaratto_chiave(a["id"], _campo_annuncio(a, "famiglia"))
+    if p == sbaratto_percento(con, vid):
+        con.execute("DELETE FROM sbaratto_annunci WHERE chiave=? AND "
+                    "venditore_id=?", (chiave, vid))
+    else:
+        con.execute("INSERT OR REPLACE INTO sbaratto_annunci(chiave, "
+                    "venditore_id, percento, aggiornato) VALUES(?,?,?,?)",
+                    (chiave, vid, p, int(time.time())))
+    return p
+
+
+def sbaratto_annunci(con, venditore_id=None) -> dict:
+    """{chiave: percento} degli articoli col tetto loro (anche 0): a chi
+    vede $₿aratto tutti (per il bollino), agli altri solo i propri (per il
+    tasto del foglio). Solo le righe che il server userebbe davvero: quelle
+    di chi ha ANCORA un articolo con quella chiave (un annuncio passato a un
+    altro account, o cancellato, non porta la riga vecchia nel telefono).
+    A leva spenta, niente."""
+    if not SBARATTO_SCONTO_ATTIVO:
+        return {}
+    sql = ("SELECT DISTINCT sa.chiave, sa.percento FROM sbaratto_annunci sa "
+           "JOIN annunci a ON a.venditore_id=sa.venditore_id AND sa.chiave="
+           + _SBARATTO_CHIAVE_SQL)
+    par = ()
+    if venditore_id is not None:
+        sql += " WHERE sa.venditore_id=?"
+        par = (int(venditore_id),)
+    try:
+        righe = con.execute(sql, par).fetchall()
+    except sqlite3.OperationalError:
+        return {}
+    return {str(r[0]): sbaratto_percento_valido(r[1]) for r in righe}
+
+
+def _where_sbaratto(adesso: int, escludi: int = 0):
+    """IL FILTRO «$₿aratto gratis» (7 dic 2026): gli articoli col bollino.
+    Chi vende offre la commissione su quell'articolo o su tutto il negozio
+    (l'articolo vince, anche col suo 0), e l'articolo si compra adesso:
+    niente aste, negozio non in ferie (lo stato 'attivo' la vetrina lo
+    chiede gia'), mai i miei (`escludi`). E' il gemello di `sbarattoGratis`
+    nel telefono. In AND col resto: e' un asse di COME si paga, come la
+    spedizione gratis. A leva spenta non da' niente. Le tabelle le crea
+    l'avvio (`crea_tabelle_sbaratto`). Solo i tetti da SBARATTO_BOLLINO_DA
+    in su: sotto, «gratis» non sarebbe vero (vedi la costante)."""
+    tetti = [int(p) for p in SBARATTO_SCONTO_SCELTE if int(p) >= SBARATTO_BOLLINO_DA]
+    if not SBARATTO_SCONTO_ATTIVO or not tetti:
+        return " AND 0", []
+    chiave = _SBARATTO_CHIAVE_SQL
+    sql = (" AND a.asta_base_sats=0"
+           " AND NOT EXISTS (SELECT 1 FROM utenti uf WHERE "
+           "uf.tg_id=a.venditore_id AND uf.ferie_fino>?)"
+           " AND COALESCE((SELECT sa.percento FROM sbaratto_annunci sa WHERE "
+           "sa.chiave=" + chiave + " AND sa.venditore_id=a.venditore_id),"
+           " (SELECT ss.percento FROM sbaratto_sconti ss WHERE "
+           "ss.tg_id=a.venditore_id), 0) IN ("
+           + ",".join(str(p) for p in tetti) + ")")
+    par = [adesso]
+    if escludi:
+        sql += " AND a.venditore_id!=?"
+        par.append(int(escludi))
+    return sql, par
 
 
 def sbaratto_sconto_massimo(totale: int, quota_venditore: int, percento: int,
@@ -20932,6 +21084,56 @@ async def imposta_sbaratto(req: Request, x_tg_init_data: str = Header(""),
     finally:
         con.close()
     return {"ok": True, "percento": p}
+
+
+@app.post("/api/listings/{annuncio_id}/sbaratto")
+async def imposta_sbaratto_annuncio(annuncio_id: int, req: Request,
+                                    x_tg_init_data: str = Header(""),
+                                    barattolo_sessione: str = Cookie("")):
+    """Il foglio «$₿aratto: offri la commissione» del proprio annuncio (7
+    dic 2026, vedi LO SCONTO PER ARTICOLO): `{percento}` fra le scelte, 0 =
+    «Nessuno». Solo chi vende, su un annuncio attivo e non all'asta.
+    Spegnere si puo' sempre; accendere solo dove c'e' il cassetto del
+    negozio. Rende il tetto che vale adesso e quello del negozio."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    p = sbaratto_percento_valido(d.get("percento"))
+    if d.get("percento") not in (0, None) and not p:
+        raise HTTPException(400, "Percentuale non ammessa")
+    if p and not (SBARATTO_SCONTO_ATTIVO and giroconto_attivo()):
+        raise HTTPException(403, "Sbaratto non disponibile")
+    con = db()
+    try:
+        a = con.execute("SELECT * FROM annunci WHERE id=? AND stato='attivo'",
+                        (annuncio_id,)).fetchone()
+        if not a:
+            raise HTTPException(404, "Annuncio non disponibile")
+        if a["venditore_id"] != user["id"]:
+            raise HTTPException(403, "Solo il venditore può scegliere lo sconto")
+        if (a["asta_base_sats"] or 0) > 0:
+            raise HTTPException(400, "Questo annuncio è all'asta: il prezzo "
+                                     "lo fanno le puntate")
+        p = sbaratto_imposta_annuncio(con, a, p)
+        con.commit()
+        negozio = sbaratto_percento(con, user["id"])
+    finally:
+        con.close()
+    return {"ok": True, "percento": p, "negozio": negozio}
+
+
+@app.on_event("startup")
+async def crea_tabelle_sbaratto():
+    """Le tabelle dello sconto Sbaratto nascono all'avvio (7 dic 2026): il
+    filtro «$₿aratto gratis» della vetrina le legge nella WHERE, e una
+    tabella che manca la' sarebbe un 500 sulla home (il patto del
+    salvadanaio, `avvia_salvadanaio`)."""
+    try:
+        con = db()
+        _tabelle_sbaratto(con)
+        con.commit()
+        con.close()
+    except Exception as e:
+        print(f"⚠️ Sbaratto: tabelle non create all'avvio: {e}", flush=True)
 
 
 def giroconto_cifra_giusta(totale: int, sats: int, eur_btc: float = 0.0) -> bool:
@@ -39351,6 +39553,7 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
                         solo_digitale: int = 0, solo_lampo: int = 0,
                         solo_asta: int = 0, solo_sped_gratis: int = 0,
                         solo_sconto: int = 0, solo_palio: int = 0,
+                        solo_sbaratto: int = 0,
                         condizione: str = "", regione: str = "",
                         sezione: str = "", sottocategoria: str = "",
                         comune: str = "",
@@ -39460,6 +39663,13 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
     if solo_palio and ESTRAZIONI_IN_HOME:
         dove += " AND " + SQL_IN_PALIO
         par.append(_ora)
+    # «$₿aratto gratis» (7 dic 2026, cantiere sbaratto-articolo): il
+    # riquadro nero sotto le occasioni e la spunta dei Filtri. In AND,
+    # come la spedizione gratis; i miei annunci il bollino non ce l'hanno
+    if solo_sbaratto:
+        _sql, _par = _where_sbaratto(_ora, user["id"] if user else 0)
+        dove += _sql
+        par += _par
     # (la ricerca per parole vive piu' in basso, dopo `con = db()`:
     # l'indice full-text vuole una connessione)
     # Filtro prezzo min/max: chi guarda in euro scrive euro, e la
@@ -39660,6 +39870,19 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # la vetrina anonima non passa da /api/me, quindi la porta le
         # arriva qui, col giudice di sempre per chi non e' nessuno (0)
         occ["cerco"] = 1 if richieste_per(0) else 0
+        # ...e «$₿aratto gratis» (7 dic 2026): il riquadro nero c'e' solo
+        # se il suo filtro trova qualcosa, col predicato del filtro (i miei
+        # fuori anche qui: il riquadro non promette una vetrina vuota). Una
+        # tabella che mancasse vale «niente», mai un 500 sulla home.
+        occ["sbaratto"] = 0
+        if SBARATTO_SCONTO_ATTIVO:
+            _w, _wp = _where_sbaratto(_ora, user["id"] if user else 0)
+            try:
+                occ["sbaratto"] = 1 if con.execute(
+                    "SELECT 1 FROM annunci a WHERE a.stato='attivo'"
+                    + _w + " LIMIT 1", _wp).fetchone() else 0
+            except sqlite3.OperationalError:
+                occ["sbaratto"] = 0
         risposta["occasioni"] = occ
         # LO SPAZIO SPONSORIZZATO (ago 2026): le card di chi e' in
         # vetrina, e viaggiano qui accanto alle occasioni per la stessa
@@ -59718,7 +59941,8 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     sconto_sb, pct_sb = 0, 0
     if giroconto:
         if not giroconto_cifra_giusta(totale, sats_giroconto, cambio_noto_ora()):
-            pct_sb = sbaratto_percento(con, a["venditore_id"])
+            # (7 dic 2026) il tetto di QUESTO articolo, o del negozio
+            pct_sb = sbaratto_percento_annuncio(con, a)
             premio_sb = (await _premio_ordine_p2p_fresco(d.get("p2p_ordine"))
                          if pct_sb and not salvadanaio else None)
             # col salvadanaio il premio e' quello del conto, non di un
@@ -67210,11 +67434,17 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["sbaratto_scelte"] = list(SBARATTO_SCONTO_SCELTE)
     profilo["sbaratto_agio"] = SBARATTO_SCONTO_AGIO_PERCENTO
     profilo["sbaratto_premio_max"] = SBARATTO_SCONTO_PREMIO_MAX
+    # (7 dic 2026) ...e il tetto da cui l'articolo prende il bollino
+    profilo["sbaratto_bollino_da"] = SBARATTO_BOLLINO_DA
     con_sb = db()
     try:
         profilo["sbaratto_sconto"] = sbaratto_percento(con_sb, user["id"])
         profilo["sbaratto_venditori"] = (sbaratto_venditori(con_sb)
                                          if profilo["via_euro"] else {})
+        # (7 dic 2026) ...e gli articoli col tetto loro: tutti a chi vede
+        # $₿aratto (il bollino), i propri agli altri (il tasto del foglio)
+        profilo["sbaratto_annunci"] = sbaratto_annunci(
+            con_sb, None if profilo["via_euro"] else user["id"])
     finally:
         con_sb.close()
     # dove ricevo on-chain quando vendo ('' = da nessuna parte, e quindi
