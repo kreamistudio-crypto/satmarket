@@ -96103,6 +96103,18 @@ def _testo_evento_p2p(momento: str, dettaglio: str, ruolo: str, dati: dict,
         return (f"🔒 <b>{altro} ha bloccato i sats in garanzia:</b> indica "
                 "dove ricevere i sats.") + tempo
     if momento == "fattura_data":
+        # COL PAYCODE IL RECAPITO E' GIA' SCRITTO (7 dic 2026, testi di
+        # Andrea, da un Barattozon vero): «indica dove ricevere gli euro»
+        # e' la frase dei bonifici. Il PayCode chi vende l'ha scritto alla
+        # presa o alla pubblicazione, e parte da solo dal suo telefono a
+        # scambio attivo (`recapitoDaAutoInvio`). «Chi compra» e non il
+        # nome, come nella frase della garanzia.
+        if vende and paycode and detto and dettaglio == "active":
+            return ("⚡ <b>Chi compra ha indicato dove ricevere i sats e ha il "
+                    "tuo PayCode:</b> aspetta che lo paghi al tabacchino.")
+        if vende and paycode and dettaglio == "active":
+            return ("⚡ <b>Chi compra ha indicato dove ricevere i sats:</b> il "
+                    "tuo PayCode gli parte da solo quando apri Barattolo.")
         if detto:
             return (f"⚡ <b>{altro} ha indicato dove ricevere i sats:</b> "
                     "aspetta gli euro.")
@@ -96372,6 +96384,12 @@ def _nome_altro_p2p(con, ordine: str, per: int, adesso: int) -> str:
         print(f"⚠️ Avvisi P2P: il nome dell'altra parte su {ordine[:8]} non "
               f"si legge ({type(e).__name__}): la frase parte senza",
               flush=True)
+        return ""
+    # UN NOME DI SOLA PUNTEGGIATURA NON E' UN NOME (7 dic 2026, dal
+    # Barattozon vero: «⚡ . ha indicato dove ricevere i sats»): la stessa
+    # regola di `nomeControparteP2P` nell'app — solo segni ASCII (punti,
+    # trattini, virgolette...) e la frase dice «chi compra»/«chi vende»
+    if re.fullmatch(r"[!-/:-@\[-`{-~\s]*", str(nome)):
         return ""
     return html.escape(str(nome))
 

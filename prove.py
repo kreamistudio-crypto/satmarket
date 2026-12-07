@@ -105167,6 +105167,35 @@ def prove_p2p_eventi():
               "fattura_data", "active", "vende", {"recapito_detto": True}, nome="Bruno")
           and "Se non l'hai ancora fatto" in amb["_testo_evento_p2p"](
               "fattura_data", "active", "vende", {}, nome="Bruno"))
+    # (7 dic 2026, testi di Andrea, da un Barattozon vero) col PayCode la
+    # frase dei bonifici era sbagliata: il PayCode e' gia' scritto e parte
+    # da solo; e un nome di sola punteggiatura vale «chi compra»
+    tpc = lambda d, dati: amb["_testo_evento_p2p"]("fattura_data", d, "vende",
+                                                  dict({"tabacchino": True}, **dati), nome=".")
+    prova("...col PayCode a chi vende: il PayCode parte da solo, o se e' partito "
+          "si aspetta il tabacchino; mai «dove ricevere gli euro» ne' il nome",
+          ["⚡ <b>Chi compra ha indicato dove ricevere i sats:</b> il tuo PayCode "
+           "gli parte da solo quando apri Barattolo.",
+           "⚡ <b>Chi compra ha indicato dove ricevere i sats e ha il tuo PayCode:</b> "
+           "aspetta che lo paghi al tabacchino.", False],
+          [tpc("active", {}), tpc("active", {"recapito_detto": True}),
+           "euro" in tpc("active", {})])
+    prova("...e chi compra col PayCode legge la frase di sempre", True,
+          "Bruno" in amb["_testo_evento_p2p"]("fattura_data", "active", "compra",
+                                              {"tabacchino": True}, nome="Bruno")
+          or amb["_testo_evento_p2p"]("fattura_data", "active", "compra",
+                                      {"tabacchino": True}, nome="Bruno") == amb["_testo_evento_p2p"](
+              "fattura_data", "active", "compra", {}, nome="Bruno"))
+    nomi_vecchi = dict(amb["_NOMI"])
+    def nome_di(n):
+        amb["_NOMI"][4242] = n
+        return amb["_nome_altro_p2p"](con, "ordx", 4242, ORA)
+    prova("il nome dell'altra parte: solo segni ASCII vale vuoto (la frase dice "
+          "«chi compra»); lettere, emoji e un punto dentro restano, scappati",
+          ["", "", "", "", "Mario", ".Mario", "🙂", "&lt;b&gt;"],
+          [nome_di("."), nome_di(" . "), nome_di("..."), nome_di("-_-"), nome_di("Mario"),
+           nome_di(".Mario"), nome_di("🙂"), nome_di("<b>")])
+    amb["_NOMI"].clear(); amb["_NOMI"].update(nomi_vecchi)
     # --- 5c) DALLA TORTURA (19 set 2026): quattro righe che nessuno
     # guardava. Ognuna e' una difesa che stava in piedi da sola.
     # 1. la frase combinata e' SOLO dello scambio attivo: a `invoice-next`
