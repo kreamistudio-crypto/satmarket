@@ -34645,6 +34645,64 @@ def parola_per_adulti(titolo: str, descrizione: str = "") -> str:
     return ""
 
 
+# --- SOLO MAGGIORENNI (7 dic 2026, cantiere vietati-minori, Andrea:
+# «sì, aggiungi quelle parole» — alcolici, tabacco e svapo, CBD,
+# softair). Per legge si vendono ai soli maggiorenni, ma NON sono
+# articoli per adulti: hanno il VELO e basta (card sfocata, «Solo
+# maggiorenni», la stessa conferma dei 18 anni prima della scheda) e
+# restano nella home, nei canali, negli avvisi e nella sitemap come
+# ogni altro annuncio. Per questo NON passano da `adulti_perche` (che
+# decide anche quelle esclusioni e la colonna `adulti`): li aggiunge
+# solo `arricchisci_righe_vetrina`, col perche' 'maggiorenni'.
+# DUE LISTE: nel TITOLO anche le parole comuni («vino», «birra»), nella
+# DESCRIZIONE solo quelle senza lettura innocente — «rosso vino» o
+# «casa non fumatori, niente sigarette» in una descrizione non fanno
+# un annuncio di alcolici o tabacco. FUORI APPOSTA: «hard» (hard disk),
+# «amaro» (cioccolato amaro), «balestra» (la sospensione), «aria
+# compressa» (i compressori), «magnum» (il gelato), il «18» nudo
+# (iPhone 18). La sigla «18+»/«VM18» si prende a parte, sul testo grezzo.
+MAGGIORENNI_FORTI = (
+    "sigaretta elettronica", "sigarette elettroniche", "liquidi svapo",
+    "liquido svapo", "superalcolici", "cbd", "softair", "airsoft",
+    "vietato ai minori", "solo maggiorenni")
+MAGGIORENNI_TITOLO = MAGGIORENNI_FORTI + (
+    # alcolici
+    "alcol", "alcool", "alcolici", "alcolico", "vino", "vini", "birra",
+    "birre", "grappa", "grappe", "whisky", "whiskey", "vodka", "rum",
+    "gin", "liquore", "liquori", "spumante", "prosecco", "champagne",
+    "cognac", "brandy", "tequila", "mezcal", "limoncello", "sambuca",
+    "assenzio", "vermouth", "bourbon", "sidro", "distillato",
+    "distillati",
+    # tabacco e svapo
+    "sigaretta", "sigarette", "sigaro", "sigari", "sigarillo",
+    "tabacco", "trinciato", "svapo", "e cig", "ecig", "iqos", "heets",
+    "narghile", "shisha", "pipa da fumo",
+    # cannabis light (in Italia la vendita e' ai soli maggiorenni)
+    "cannabis", "canapa light", "infiorescenze",
+    # repliche e difesa personale
+    "soft air", "pistola ad aria compressa", "spray al peperoncino")
+MAGGIORENNI_SIGLA = re.compile(r"(?<!\d)18\s*\+|\bv\.?\s*m\.?\s*18\b", re.I)
+
+
+def solo_maggiorenni(r) -> bool:
+    """Il velo leggero: alcolici, tabacco, CBD, softair (vedi sopra).
+    Rispetta la leva del velo e il NO del moderatore (`adulti_moderatore`
+    0), come `adulti_perche`. Fail-open verso il chiaro."""
+    if not ARTICOLI_ADULTI_VELO:
+        return False
+    r = dict(r) if not isinstance(r, dict) else r
+    if r.get("adulti_moderatore") == 0:
+        return False
+    titolo, descr = r.get("titolo") or "", r.get("descrizione") or ""
+    if MAGGIORENNI_SIGLA.search(f"{titolo} {descr}"):
+        return True
+    t = f" {normalizza(titolo)} "
+    if any(f" {p} " in t for p in MAGGIORENNI_TITOLO):
+        return True
+    d = f" {normalizza(descr)} "
+    return any(f" {p} " in d for p in MAGGIORENNI_FORTI)
+
+
 def adulti_perche(r) -> str:
     """Perche' un annuncio e' (o non e') per adulti: 'moderatore',
     'venditore', 'parole' oppure '' (non lo e'). `r` e' una riga
@@ -37748,6 +37806,12 @@ def arricchisci_righe_vetrina(righe):
         # lo ereditano tutte le rotte che diventano card. Il perche'
         # serve alla riga dei moderatori nella scheda.
         r["adulti_perche"] = adulti_perche(r)
+        # SOLO MAGGIORENNI (7 dic 2026, cantiere vietati-minori): alcol,
+        # tabacco, CBD, softair prendono il velo e basta — il perche'
+        # 'maggiorenni' dice al client «Solo maggiorenni» e di lasciarli
+        # nella home; i giudici dei canali e della sitemap non lo vedono
+        if not r["adulti_perche"] and solo_maggiorenni(r):
+            r["adulti_perche"] = "maggiorenni"
         r["adulti"] = bool(r["adulti_perche"])
         # 3-ter) I LINK TOCCABILI della descrizione (set 2026): il
         # verdetto lo da' il server e il client non rifa' nessun
@@ -71439,7 +71503,9 @@ def in_evidenza_pubblici(con, campi: str, adesso: int | None = None) -> list:
     # IL VELO 18+ (7 dic 2026): la mensola sta in home, e la home non
     # mostra gli articoli per adulti (il verdetto lo ha appena scritto
     # arricchisci_righe_vetrina col giudice unico)
-    righe = [r for r in righe if not r.get("adulti")]
+    # (i «solo maggiorenni», 7 dic 2026, restano: velati, non tolti)
+    righe = [r for r in righe if not r.get("adulti")
+             or r.get("adulti_perche") == "maggiorenni"]
     # LA FRASE NON MANCA MAI (3 dic 2026, Andrea): chi e' sulla mensola
     # senza frase (un regalo di `/promossi`, chi c'era prima del 3 dic)
     # esce con una frase di riserva, e l'AI gliene scrive una vera in

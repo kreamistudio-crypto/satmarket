@@ -1486,3 +1486,9 @@ frase: Gli articoli per adulti ora hanno un velo 🔞: nella lista vedi solo pre
 dove: le card del mercatino, la scheda dell'annuncio e il foglio Vendi, sotto la descrizione.
 leva: ARTICOLI_ADULTI_VELO
 pubblico: no
+
+## 2026-12-07 · vietati-minori
+frase: Il velo 🔞 ora copre anche quello che si vende solo ai maggiorenni: alcolici, tabacco e sigarette elettroniche, CBD e softair. Nella lista la card è sfocata con la scritta «Solo maggiorenni»; per vedere foto e dettagli confermi una volta sola di avere almeno 18 anni. Questi annunci restano nella home e nei canali come gli altri.
+dove: le card del mercatino e la scheda dell'annuncio.
+leva: ARTICOLI_ADULTI_VELO
+pubblico: no

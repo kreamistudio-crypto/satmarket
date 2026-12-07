@@ -23849,7 +23849,9 @@ function svelaCard18(){
 /* la home non mostra gli articoli per adulti (si trovano cercandoli o
    aprendo la loro categoria): il server li toglie gia' dalla vetrina di
    tutto, questa e' la rete per quel che la sua colonna non sa ancora */
-function fuoriDallaHome18(arr){ return (arr || []).filter(l => !l.adulti); }
+/* i «solo maggiorenni» (alcol, tabacco, CBD, softair: 7 dic 2026,
+   cantiere vietati-minori) restano nella home, velati */
+function fuoriDallaHome18(arr){ return (arr || []).filter(l => !l.adulti || l.adultiPerche === 'maggiorenni'); }
 
 function mapListing(a){
   let photos = [], thumbs = [], fotoNomi = [];
@@ -32495,7 +32497,7 @@ const cardHTML = l => {
         ${/* LO SCONTO SBARATTO (3 dic 2026): chi vende offre il cambio a
              chi paga in euro; lo vede solo chi vede «Non hai sats?» */
           typeof sbarattoGratis === 'function' && sbarattoGratis(l) ? '<div class="card-sbaratto">⚡ Sbaratto gratis</div>' : ''}
-        <div class="title">${v18 ? 'Articolo per adulti' : esc(famigliaCard(l) && l.famigliaTitolo ? l.famigliaTitolo : l.title)}</div>
+        <div class="title">${v18 ? (l.adultiPerche === 'maggiorenni' ? 'Solo maggiorenni' : 'Articolo per adulti') : esc(famigliaCard(l) && l.famigliaTitolo ? l.famigliaTitolo : l.title)}</div>
         ${/* RISERVATA (3 dic 2026, Andrea): si vede nel filtro «In palio»
              ma si entra solo iscrivendosi col link di chi regala */
           l.inPalio && l.palioRiservata ? `<div class="card-palio-ris">🔒 Riservata agli iscritti di ${esc(l.seller)}</div>` : ''}
@@ -42744,7 +42746,7 @@ function openDetail(id){
       ${/* IL VELO 18+ DEI MODERATORI (7 dic 2026): correggere
             l'automatico nei due versi; la loro parola vince */
         (!DEMO && isAdmin && adultiVeloLeva)
-        ? `<div class="mod18">${l.adulti && l.adultiPerche === 'parole'
+        ? `<div class="mod18">${l.adulti && (l.adultiPerche === 'parole' || l.adultiPerche === 'maggiorenni')
               ? '<b>Riconosciuto in automatico come 18+</b>' : ''}
             <button class="btn ghost" onclick="adultiModerazione(${l.id}, ${l.adulti ? 0 : 1})">${l.adulti ? 'Togli il 18+' : '🔞 Segna 18+'}</button></div>` : ''}
       ${(!DEMO && isAdmin && !mio)

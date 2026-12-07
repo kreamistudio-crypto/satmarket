@@ -43746,10 +43746,11 @@ def _monta_velo18(amb, leva=True):
     amb["ARTICOLI_ADULTI_VELO"] = leva
     for blocco in ("ADULTI_PAROLE = (", "_FERMA_VIBRATORE = (",
                    "ADULTI_FERMANO = {", "ADULTI_MOTIVO_NOSTR = ",
-                   "META_RATING_ADULTI = "):
+                   "META_RATING_ADULTI = ", "MAGGIORENNI_FORTI = ("):
         i = _SORGENTE.index(blocco)
         exec(_SORGENTE[i:_SORGENTE.index("\n\n", i)], amb)
-    for f in ("parola_per_adulti", "adulti_perche", "annuncio_per_adulti"):
+    for f in ("parola_per_adulti", "solo_maggiorenni", "adulti_perche",
+              "annuncio_per_adulti"):
         exec(pezzo(f), amb)
     return amb
 
@@ -241551,7 +241552,7 @@ def prove_velo_adulti():
           (True, True, True),
           ("const v18 = velato18(l);" in ch,
            "${v18?' velata18':''}" in ch,
-           "${v18 ? 'Articolo per adulti' : esc(" in ch))
+           "${v18 ? (l.adultiPerche === 'maggiorenni' ? 'Solo maggiorenni' : 'Articolo per adulti') : esc(" in ch))
     prova("...col bollo e «Tocca per vedere»", True,
           '<div class="velo18"><span class="bollo18">18+</span><small>Tocca per vedere</small></div>' in ch)
     od = pezzo_js(mini, "function openDetail(id){", "\n}\n")
@@ -241590,7 +241591,30 @@ def prove_velo_adulti():
           ("ADULTI_TITOLO if annuncio_per_adulti(r)" in pezzo("_scarica_avvisi_mercatino"),
            "ADULTI_TITOLO if annuncio_per_adulti(a)" in pezzo("_notifica_match")))
     prova("la mensola In evidenza li salta", True,
-          'righe = [r for r in righe if not r.get("adulti")]' in pezzo("in_evidenza_pubblici"))
+          'righe = [r for r in righe if not r.get("adulti")\n'
+          '             or r.get("adulti_perche") == "maggiorenni"]' in pezzo("in_evidenza_pubblici"))
+    # SOLO MAGGIORENNI (7 dic 2026, cantiere vietati-minori): alcol,
+    # tabacco, CBD, softair hanno il velo e basta
+    sm = lambda t, d="", mod=-1: amb["solo_maggiorenni"](
+        {"titolo": t, "descrizione": d, "adulti_moderatore": mod})
+    prova("solo maggiorenni: titoli di alcol/tabacco/CBD/softair e la sigla 18+",
+          [True] * 5, [sm("Grappa di Barolo 70cl"), sm("Sigari cubani"),
+                       sm("Olio CBD 10%"), sm("Fucile softair"),
+                       sm("Gioco di carte 18+")])
+    prova("...le letture innocenti no (iPhone 18, hard disk, «rosso vino» "
+          "in descrizione, ginocchiera)", [False] * 4,
+          [sm("iPhone 18 Pro"), sm("Hard disk 2TB"),
+           sm("Felpa", "colore rosso vino"), sm("Ginocchiera")])
+    prova("...le parole forti valgono anche in descrizione", True,
+          sm("Liquido 10 ml", "per sigaretta elettronica"))
+    prova("...il NO del moderatore vince", False, sm("Grappa", mod=0))
+    prova("...il perche' 'maggiorenni' lo scrive solo arricchisci, non il "
+          "giudice dei canali", (True, False),
+          ('r["adulti_perche"] = "maggiorenni"' in pezzo("arricchisci_righe_vetrina"),
+           "solo_maggiorenni" in pezzo("adulti_perche")))
+    prova("...e il client li lascia nella home, col titolo «Solo maggiorenni»",
+          True, "l.adultiPerche === 'maggiorenni'" in pezzo_js(
+              mini, "function fuoriDallaHome18(arr){", "\n"))
     prova("la foto del riepilogo su X li salta", True,
           "if annuncio_per_adulti(r):\n            continue" in pezzo("_x_riepilogo_di_oggi"))
     prova("Vendi, modifica e modifica firmata riscrivono il verdetto salvato",

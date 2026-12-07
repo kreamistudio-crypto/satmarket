@@ -40014,3 +40014,12 @@ il foglio `estrazioneSheet`).
   accende le pillole di `metodiPresaOcHtmlP2P` con «Su che rete? Scegli
   la rete.», e `pubblicaOnchainDalFoglioP2P` con più reti salta i giudici
   del recapito e non lo manda. Prove: `prove_p2p_reti_onchain`.
+
+SOLO MAGGIORENNI (7 dic 2026, cantiere vietati-minori): il velo 18+
+  leggero. `solo_maggiorenni(r)` (liste `MAGGIORENNI_TITOLO`,
+  `MAGGIORENNI_FORTI`, sigla `MAGGIORENNI_SIGLA`) lo applica solo
+  `arricchisci_righe_vetrina` col perche' `maggiorenni`: card velata e
+  conferma dei 18 anni come gli articoli per adulti, ma niente colonna
+  `adulti`, quindi home, canali, avvisi, sitemap e anteprime non li
+  toccano. Client: `fuoriDallaHome18` li lascia, la card dice «Solo
+  maggiorenni».
