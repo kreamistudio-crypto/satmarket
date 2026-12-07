@@ -108,8 +108,10 @@ def main():
         banco.come(111)
         prova("/api/me dice p2p_coin a chi ha il P2P", True, c.get("/api/me").json().get("p2p_coin"))
         # (7 dic 2026, cantiere p2p-reti-monete) ...e le sette monete nuove,
-        # nella stessa domanda: SOL, BNB, LTC, TRX, DOGE, ZEC e USDC
-        ZERI = {k: 0.0 for k in ("eth", "xmr", "usde", "sol", "bnb", "ltc", "trx", "doge", "zec", "usdc")}
+        # nella stessa domanda: SOL, BNB, LTC, TRX, DOGE, ZEC e USDC; e poi
+        # (7 dic sera) GRAM, XRP e HYPE, con la loro leva accesa di serie
+        ZERI = {k: 0.0 for k in ("eth", "xmr", "usde", "sol", "bnb", "ltc", "trx", "doge", "zec", "usdc",
+                                 "gram", "xrp", "hype")}
         prova("...prima della prima lettura il cambio e' 0, non inventato",
               ZERI, c.get("/api/cambio").json().get("cambio_coin"))
 
@@ -118,15 +120,18 @@ def main():
                                        "ethena-usde": {"eur": 0.8612}, "solana": {"eur": 121.4},
                                        "binancecoin": {"eur": 562.0}, "litecoin": {"eur": 84.7},
                                        "tron": {"eur": 0.2131}, "dogecoin": {"eur": 0.1525},
-                                       "zcash": {"eur": 41.3}, "usd-coin": {"eur": 0.8614}}
+                                       "zcash": {"eur": 41.3}, "usd-coin": {"eur": 0.8614},
+                                       "the-open-network": {"eur": 1.42}, "ripple": {"eur": 1.87},
+                                       "hyperliquid": {"eur": 24.6}}
         PIENI = {"eth": 2834.5, "xmr": 301.2, "usde": 0.8612, "sol": 121.4, "bnb": 562.0,
-                 "ltc": 84.7, "trx": 0.2131, "doge": 0.1525, "zec": 41.3, "usdc": 0.8614}
+                 "ltc": 84.7, "trx": 0.2131, "doge": 0.1525, "zec": 41.3, "usdc": 0.8614,
+                 "gram": 1.42, "xrp": 1.87, "hype": 24.6}
         letto = asyncio.run(S._rileggi_cambio_coin())
-        prova("la lettura chiede ethereum, monero, USDe di Ethena e le sette nuove in euro, e va",
+        prova("la lettura chiede ethereum, monero, USDe di Ethena, le sette nuove e GRAM/XRP/HYPE in euro, e va",
               (True, {"ids": "ethereum,monero,ethena-usde,solana,binancecoin,litecoin,tron,dogecoin,"
-                             "zcash,usd-coin", "vs_currencies": "eur"}),
+                             "zcash,usd-coin,the-open-network,ripple,hyperliquid", "vs_currencies": "eur"}),
               (letto, _CoinGeckoDiCartone.chiamate[-1][1]))
-        prova("/api/cambio adesso porta i dieci cambi", PIENI,
+        prova("/api/cambio adesso porta i tredici cambi", PIENI,
               c.get("/api/cambio").json().get("cambio_coin"))
         n = len(_CoinGeckoDiCartone.chiamate)
         prova("nello stesso minuto non si ribussa", (False, n),
