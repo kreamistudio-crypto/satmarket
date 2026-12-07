@@ -32393,6 +32393,9 @@ def numeri_assistente() -> str:
         f"- Scambi P2P pagati in franchi svizzeri (CHF): {si(p2p_chf_ammesso(0))}.",
         # (16 nov 2026, cantiere p2p-monete) ETH, Monero e USDe come metodi
         f"- Scambi P2P pagati in ETH, Monero (XMR) o USDe: {si(p2p_coin_ammesso(0))}.",
+        # (7 dic 2026, cantiere p2p-reti-monete) le monete nuove, con la loro leva
+        f"- Monete nuove nel P2P (SOL, BNB, LTC, TRX, DOGE, ZEC, USDC, e gli USDT "
+        f"anche su Solana): {si(P2P_MONETE_NUOVE_ATTIVO is True and p2p_coin_ammesso(0))}.",
         # (18 nov 2026, cantiere bitcoin-only) l'interruttore del Filtro
         f"- Pillole «No altcoin» e «No stablecoin» nel Filtro del P2P: "
         f"{si(bool(P2P_BITCOIN_ONLY_ATTIVO))}.",
@@ -48595,7 +48598,7 @@ def _leve_stato():
             _leva("Ordini P2P in USDT", "P2P_USDT_ATTIVO",
                   bool(P2P_USDT_ATTIVO),
                   acceso="nel foglio «Pubblica» c'è anche la valuta USDT "
-                         "(reti Tron ed Ethereum) e il libro mostra "
+                         "(reti Tron, Ethereum e Solana) e il libro mostra "
                          "gli ordini in USDT; vale solo se il nodo ha USDT "
                          "fra le valute accettate",
                   spento="il P2P è solo in euro, come ieri"),
@@ -48605,7 +48608,7 @@ def _leve_stato():
             _leva("USDT negli scambi on-chain", "P2P_ONCHAIN_USDT_ATTIVO",
                   bool(P2P_ONCHAIN_USDT_ATTIVO),
                   acceso="negli scambi on-chain (2-di-3) si può pagare in "
-                         "USDT su Tron o Ethereum invece che in euro; vale "
+                         "USDT su Tron, Ethereum o Solana invece che in euro; vale "
                          "solo per chi ha sia il P2P on-chain sia gli USDT",
                   spento="gli scambi on-chain si pagano solo in euro",
                   allarme=bool(P2P_ONCHAIN_USDT_ATTIVO) and not (
@@ -48664,6 +48667,18 @@ def _leve_stato():
                          "minuto",
                   spento="i tre metodi non compaiono, e il libro nasconde "
                          "gli ordini che li portano"),
+            # LE MONETE NUOVE (7 dic 2026, cantiere p2p-reti-monete):
+            # accesa di serie, l'interruttore d'emergenza delle sole nuove
+            _leva("Monete nuove nel P2P", "P2P_MONETE_NUOVE_ATTIVO",
+                  P2P_MONETE_NUOVE_ATTIVO is True,
+                  acceso="si paga anche in SOL, BNB, LTC, TRX, DOGE, ZEC "
+                         "(indirizzi trasparenti) e USDC (Ethereum, Arbitrum, "
+                         "Base, Solana), e gli USDT anche su Solana; valgono "
+                         "i cancelli di ETH, Monero e USDe e degli USDT",
+                  spento="le monete nuove e la rete Solana degli USDT non si "
+                         "offrono e il libro nasconde gli ordini che le portano; "
+                         "ETH, Monero, USDe e gli USDT su Tron ed Ethereum "
+                         "restano"),
             # «₿ BITCOIN ONLY» (18 nov 2026, cantiere bitcoin-only)
             _leva("No altcoin e No stablecoin nel Filtro P2P", "P2P_BITCOIN_ONLY_ATTIVO",
                   bool(P2P_BITCOIN_ONLY_ATTIVO),
@@ -66309,6 +66324,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e i metodi ETH e XMR (13 nov 2026, cantiere eth-xmr): solo
     # sull'istanza di prova. Vedi «ETH E XMR NEL P2P».
     profilo["p2p_coin"] = p2p_coin_ammesso(user["id"])
+    # ...e le monete nuove (7 dic 2026, cantiere p2p-reti-monete): la loro
+    # leva d'emergenza; sul telefono valgono insieme ai cancelli di sopra
+    profilo["p2p_coin_nuove"] = P2P_MONETE_NUOVE_ATTIVO is True
     # ...e l'interruttore «₿ Bitcoin only» del Filtro (18 nov 2026,
     # cantiere bitcoin-only): la leva lo OFFRE, la scelta sta nel telefono
     profilo["p2p_bitcoin_only"] = bool(P2P_BITCOIN_ONLY_ATTIVO)
@@ -76978,6 +76996,24 @@ if not isinstance(P2P_COIN_ATTIVO, bool):
     print("[p2p] P2P_COIN_ATTIVO non e' True/False: ETH, Monero e USDe "
           "restano spenti", flush=True)
     P2P_COIN_ATTIVO = False
+# LE MONETE NUOVE DEL P2P (7 dic 2026, cantiere p2p-reti-monete, parte 2;
+# l'utente Lollo: «aggiungerei anche SOL, BNB, LTC e le altre crypto più
+# diffuse», Andrea: «se sono tutte verificabili tramite una mempool, ok, va
+# bene, USDC sì» e «USDT solo su Solana»). SOL, BNB, LTC, TRX, DOGE, ZEC
+# (solo gli indirizzi trasparenti) e USDC, piu' la rete Solana degli USDT:
+# funzionano come ETH, Monero e USDe, coi loro cancelli di sempre
+# (`P2P_COIN_ATTIVO` per le monete, quelli degli USDT per gli USDT).
+# Questa e' l'interruttore d'emergenza delle sole NUOVE (una catena che si
+# guasta, un explorer che sparisce): ACCESA di serie (regola del 14 nov
+# 2026). Storta: spenta, e si dice.
+try:
+    from config import P2P_MONETE_NUOVE_ATTIVO
+except ImportError:
+    P2P_MONETE_NUOVE_ATTIVO = True
+if not isinstance(P2P_MONETE_NUOVE_ATTIVO, bool):
+    print("[p2p] P2P_MONETE_NUOVE_ATTIVO non e' True/False: SOL, BNB, LTC, "
+          "TRX, DOGE, ZEC, USDC e gli USDT su Solana restano spenti", flush=True)
+    P2P_MONETE_NUOVE_ATTIVO = False
 # «₿ BITCOIN ONLY» NEL LIBRO P2P (18 nov 2026, cantiere bitcoin-only, dal
 # gruppo Telegram: «per quelli come me ai quali interessa solo bitcoin»).
 # Due pillole nelle Valute del Filtro: «No altcoin» nasconde gli scambi
@@ -77836,6 +77872,12 @@ P2P_COIN_METODI = {
     "ETH (Ethereum)": "ETH", "XMR (Monero)": "XMR",
     "USDe (Ethereum)": "USDe", "USDe (Arbitrum)": "USDe", "USDe (Base)": "USDe",
     "USDe (BNB Chain)": "USDe", "USDe (Solana)": "USDe",
+    # le monete nuove (7 dic 2026, cantiere p2p-reti-monete, parte 2):
+    # gemelle delle voci di P2P_RETI_COIN del telefono
+    "SOL (Solana)": "SOL", "BNB (BNB Chain)": "BNB", "LTC (Litecoin)": "LTC",
+    "TRX (Tron)": "TRX", "DOGE (Dogecoin)": "DOGE", "ZEC (Zcash)": "ZEC",
+    "USDC (Ethereum)": "USDC", "USDC (Arbitrum)": "USDC", "USDC (Base)": "USDC",
+    "USDC (Solana)": "USDC",
 }
 # ...e la FORMA dell'id della transazione su ogni rete (17 nov 2026,
 # cantiere onchain-chat-sollecito): quella del giudice del telefono
@@ -77844,7 +77886,18 @@ P2P_COIN_FORMA = {
     "ETH (Ethereum)": "evm", "XMR (Monero)": "monero",
     "USDe (Ethereum)": "evm", "USDe (Arbitrum)": "evm", "USDe (Base)": "evm",
     "USDe (BNB Chain)": "evm", "USDe (Solana)": "solana",
+    "SOL (Solana)": "solana", "BNB (BNB Chain)": "evm", "LTC (Litecoin)": "litecoin",
+    "TRX (Tron)": "tron", "DOGE (Dogecoin)": "dogecoin", "ZEC (Zcash)": "zcash",
+    "USDC (Ethereum)": "evm", "USDC (Arbitrum)": "evm", "USDC (Base)": "evm",
+    "USDC (Solana)": "solana",
 }
+# ...e quali metodi sono NUOVI (7 dic 2026, cantiere p2p-reti-monete): li
+# spegne da soli `P2P_MONETE_NUOVE_ATTIVO`, anche la rete Solana degli USDT
+P2P_METODI_NUOVI = frozenset({
+    "SOL (Solana)", "BNB (BNB Chain)", "LTC (Litecoin)", "TRX (Tron)",
+    "DOGE (Dogecoin)", "ZEC (Zcash)", "USDC (Ethereum)", "USDC (Arbitrum)",
+    "USDC (Base)", "USDC (Solana)", "USDT (Solana)",
+})
 P2P_COIN_FRASI = (
     (P2P_USDT_FRASI[0][0], P2P_USDT_FRASI[0][1]),
     (P2P_USDT_FRASI[1][0], P2P_USDT_FRASI[1][1]),
@@ -77854,6 +77907,20 @@ P2P_COIN_FRASI = (
     ("controlla il conto", "controlla il tuo wallet"),
     ("💶", "🪙"),
 )
+
+
+def p2p_metodi_nuovi_spenti(metodi) -> bool:
+    """PURA: fra questi metodi (anche con la cifra della moneta in coda)
+    ce n'e' uno NUOVO mentre `P2P_MONETE_NUOVE_ATTIVO` e' spenta? Allora
+    l'ordine non si pubblica, non si prende e non si mostra."""
+    if globals().get("P2P_MONETE_NUOVE_ATTIVO", True) is True:
+        return False
+    for m in metodi if isinstance(metodi, list) else []:
+        t = str(m or "").strip()
+        i = t.rfind(") ")
+        if (t[:i + 1] if i >= 0 else t) in P2P_METODI_NUOVI:
+            return True
+    return False
 
 
 def p2p_coin_frase(testo: str, coin: str) -> str:
@@ -77913,7 +77980,7 @@ def _coin_ordine_libro(metodi):
     if len(monete) != 1 or len({float(q) for _, q in pm}) != 1:
         return None
     moneta, n = monete.pop(), float(pm[0][1])
-    s = f"{n:,.2f}" if moneta == "USDe" else f"{n:,.6f}".rstrip("0").rstrip(".")
+    s = f"{n:,.2f}" if moneta in ("USDe", "USDC") else f"{n:,.6f}".rstrip("0").rstrip(".")
     return (moneta, s.replace(",", "X").replace(".", ",").replace("X", "."),
             [nome for nome, _ in pm])
 
@@ -78020,8 +78087,14 @@ def p2p_coin_ammesso(tg_id) -> bool:
 CAMBIO_COIN_VALIDO_S = 15 * 60
 CAMBIO_COIN_RIPROVA_S = 60
 # USDe di Ethena (13 nov 2026, cantiere usde): un prezzo per tutte le sue
-# reti, la stessa domanda.
-_cambio_coin_cache = {"eth": 0.0, "xmr": 0.0, "usde": 0.0, "quando": 0.0, "tentato": 0.0}
+# reti, la stessa domanda. ...e le monete nuove (7 dic 2026, cantiere
+# p2p-reti-monete): la chiave del telefono (`prezzo` di P2P_RETI_COIN) →
+# l'id di CoinGecko, nella stessa domanda; USDC uno per tutte le sue reti
+P2P_COIN_GECKO = {"eth": "ethereum", "xmr": "monero", "usde": "ethena-usde",
+                  "sol": "solana", "bnb": "binancecoin", "ltc": "litecoin",
+                  "trx": "tron", "doge": "dogecoin", "zec": "zcash",
+                  "usdc": "usd-coin"}
+_cambio_coin_cache = dict({k: 0.0 for k in P2P_COIN_GECKO}, quando=0.0, tentato=0.0)
 
 
 def cambio_coin_noto_ora() -> dict:
@@ -78029,7 +78102,7 @@ def cambio_coin_noto_ora() -> dict:
     so (mai letto, o piu' vecchio di un quarto d'ora). Mai la rete."""
     fresco = (time.time() - _cambio_coin_cache["quando"]) < CAMBIO_COIN_VALIDO_S
     return {k: (_cambio_coin_cache[k] if fresco and _cambio_coin_cache[k] > 0 else 0.0)
-            for k in ("eth", "xmr", "usde")}
+            for k in P2P_COIN_GECKO}
 
 
 async def _rileggi_cambio_coin() -> bool:
@@ -78042,13 +78115,12 @@ async def _rileggi_cambio_coin() -> bool:
     try:
         async with httpx.AsyncClient(timeout=10) as c:
             r = await c.get("https://api.coingecko.com/api/v3/simple/price",
-                            params={"ids": "ethereum,monero,ethena-usde",
+                            params={"ids": ",".join(P2P_COIN_GECKO.values()),
                                     "vs_currencies": "eur"})
             r.raise_for_status()
             j = r.json()
-            letti = {"eth": float((j.get("ethereum") or {}).get("eur") or 0),
-                     "xmr": float((j.get("monero") or {}).get("eur") or 0),
-                     "usde": float((j.get("ethena-usde") or {}).get("eur") or 0)}
+            letti = {k: float((j.get(i) or {}).get("eur") or 0)
+                     for k, i in P2P_COIN_GECKO.items()}
     except Exception:
         return False
     if not any(v > 0 for v in letti.values()):
@@ -88804,14 +88876,15 @@ async def annuncia_ordine_p2p_canale(req: Request,
     # o «USDE» con la `cifra` col punto, letta dallo stesso giudice del
     # libro; storta, il post esce con l'euro di sempre. A leva spenta il
     # post non esce, come i franchi chiusi
-    moneta = {"ETH": "ETH", "XMR": "XMR", "USDE": "USDe"}.get(
+    moneta = {c.upper(): c for c in P2P_COIN_METODI.values()}.get(
         str(d.get("valuta") or "").upper(), "")
     cifra_coin = ""
     if moneta:
         nome = next(n for n, c in P2P_COIN_METODI.items() if c == moneta)
         letto = _coin_ordine_libro([f"{nome} {str(d.get('cifra') or '').strip()[:20]}"])
         cifra_coin = f"{letto[1]} {letto[0]}" if letto else ""
-        chf_chiuso = chf_chiuso or not P2P_COIN_ATTIVO
+        # (7 dic 2026, p2p-reti-monete) una moneta nuova a leva spenta: niente post
+        chf_chiuso = chf_chiuso or not P2P_COIN_ATTIVO or p2p_metodi_nuovi_spenti([nome])
     # NIENTE CODICI NEI CANALI (6 dic 2026, niente-bitsa): un ordine con
     # Bitsa o una ricarica al posto dei contanti non si annuncia, come i
     # franchi chiusi — la zona letta GREZZA, prima del taglio a 40
@@ -93221,7 +93294,7 @@ NOMI_TIPI_AVVISI_NUOVI_P2P = {"vendita": "vendita BTC", "acquisto": "acquisto BT
 # X% meglio» col segno girato — il giudice resta `conv >= soglia`
 SOGLIE_AVVISI_NUOVI_P2P = ("-10", "-5", "-2", "0", "2", "5")   # le sei chip, gemelle di P2P_AVVISI_SOGLIE nel client
 RETI_AVVISI_NUOVI_P2P = ("onchain", "ln")   # '' = tutte; gemelle di P2P_AVVISI_RETI nel client
-VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE")   # [] = tutte; gemelle di P2P_AVVISI_VALUTE nel client
+VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC")   # [] = tutte; gemelle di P2P_AVVISI_VALUTE nel client; una riga sola (la legge prove_avvisi_nuovi_ordini)
 # LE ALTRE VALUTE DEGLI AVVISI, A SCELTA MULTIPLA (24 nov 2026, cantiere
 # avvisi-p2p-valute, Andrea: «poter selezionare in VALUTA oltre a euro anche
 # eventualmente qualche shitcoin»). Fino ad allora una scelta sola fra euro,
@@ -93610,6 +93683,9 @@ def _pref_rete_vista_p2p(riga) -> dict:
                 return p2p_chf_ammesso(tg)
             if v in ("ETH", "XMR", "USDE"):
                 return bool(coin and coin(tg))
+            # le monete nuove (7 dic 2026, p2p-reti-monete): anche la loro leva
+            if v in ("SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC"):
+                return bool(coin and coin(tg)) and P2P_MONETE_NUOVE_ATTIVO is True
             return True
         pref["valute"] = [v for v in pref["valute"] if _vista(v)]
     return pref
@@ -93636,6 +93712,9 @@ def _accoda_onchain_nuovo_p2p(o, cambio: float, adesso: int) -> int:
         metodi = [str(m) for m in json.loads(o["metodi"] or "[]")]
     except (TypeError, ValueError):
         metodi = []
+    # (7 dic 2026, p2p-reti-monete) una moneta nuova a leva spenta: nessuno
+    if p2p_metodi_nuovi_spenti(metodi):
+        return 0
     euro = int(o["euro_cent"] or 0) / 100
     # in USDT (2 nov 2026) la convenienza si misura sul dollaro, la cifra
     # dice USDT, e l'avviso va solo a chi gli USDT on-chain li puo' usare
@@ -93791,6 +93870,10 @@ def _accoda_nuovi_p2p(con, nuovi: list, cambio: float, adesso: int) -> int:
         # la guarda `_ferme_nuovi_p2p` al momento di mandare
         _cv = globals().get("_codici_vietati_p2p")
         if _cv and _cv(o["metodi"]):
+            continue
+        # ...e una moneta nuova a leva spenta (7 dic 2026, p2p-reti-monete)
+        _mn = globals().get("p2p_metodi_nuovi_spenti")
+        if _mn and _mn(o["metodi"]):
             continue
         # ...e un ordine IN MONETA (24 nov 2026, avvisi-p2p-valute): sul
         # filo e' EUR, la moneta la dicono i metodi; arriva solo a chi le
@@ -97208,7 +97291,8 @@ def _testo_disputa_aperta_p2p(d: dict, per: int) -> str:
     if d.get("usdt"):
         righe.append("• 💵 In USDT: l'id della transazione sta nella chat dello "
                      "scambio. Aprilo sull'explorer della rete (Tron: tronscan.org, "
-                     "Ethereum: etherscan.io) e controlla che il token sia l'USDT "
+                     "Ethereum: etherscan.io, Solana: solscan.io) e controlla che il "
+                     "token sia l'USDT "
                      "vero, che arrivi all'indirizzo dato da chi vende, l'importo "
                      "e che sia confermata. La guida intera è nell'app, nella "
                      "card della disputa.")
@@ -134864,6 +134948,10 @@ P2P_ONCHAIN_RETI_USDT = {
                     "contratto": "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"},
     "USDT (Ethereum)": {"rete": "ethereum", "nome": "Ethereum",
                         "contratto": "0xdAC17F958D2ee523a2206206994597C13D831ec7"},
+    # ...e su Solana (7 dic 2026, cantiere p2p-reti-monete, Andrea: «USDT
+    # solo su Solana», non su BNB Chain): il mint del vero USDT di Tether
+    "USDT (Solana)": {"rete": "solana", "nome": "Solana",
+                      "contratto": "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"},
 }
 
 P2P_ONCHAIN_PREFISSO = "bar-onchain-"   # il `d` del 38383: nostro, riconoscibile
@@ -135789,15 +135877,21 @@ def _tron_valido(s: str) -> bool:
 
 
 def p2p_onchain_rete_indirizzo(testo: str) -> str:
-    """PURA: la FAMIGLIA di un indirizzo USDT, 'tron' | 'evm' | ''. Tron e'
-    Base58 col controllo (provato qui); le reti EVM sono 0x e quaranta
-    cifre (il controllo delle maiuscole, EIP-55, lo fa il telefono: qui
-    non c'e' keccak)."""
+    """PURA: la FAMIGLIA di un indirizzo USDT, 'tron' | 'evm' | 'solana' |
+    ''. Tron e' Base58 col controllo (provato qui); le reti EVM sono 0x e
+    quaranta cifre (il controllo delle maiuscole, EIP-55, lo fa il
+    telefono: qui non c'e' keccak); Solana (7 dic 2026) una chiave da 32
+    byte in Base58, che da Tron e bitcoin (25 byte) separa la lunghezza."""
     s = str(testo or "").strip()
     if re.fullmatch(r"T[1-9A-HJ-NP-Za-km-z]{33}", s) and _tron_valido(s):
         return "tron"
     if re.fullmatch(r"0x[0-9a-fA-F]{40}", s):
         return "evm"
+    # dal `globals()`, come le sorelle: i banchi che ritagliano questa
+    # funzione da sola non portano il Base58 dei byte
+    b58 = globals().get("_base58_byte")
+    if b58 and re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", s) and len(b58(s)) == 32:
+        return "solana"
     return ""
 
 
@@ -135817,7 +135911,8 @@ def p2p_onchain_rete_scambio(o) -> dict:
     forma = p2p_onchain_rete_indirizzo(_p2p_onchain_campo(o, "recapito", ""))
     for m in metodi:
         r = P2P_ONCHAIN_RETI_USDT[m]
-        if (forma == "tron") == (r["rete"] == "tron") and forma:
+        # la forma degli indirizzi della rete: Tron, Solana, o le 0x
+        if forma and forma == (r["rete"] if r["rete"] in ("tron", "solana") else "evm"):
             return dict(r, metodo=m)
     return {}
 
@@ -135849,8 +135944,9 @@ def p2p_onchain_giudica_recapito_usdt(recapito, metodi) -> str:
                     f"Serve il tuo indirizzo USDT su {nomi}")
         return (f"Questo non sembra un indirizzo USDT su {nomi}: copialo di "
                 "nuovo dal tuo wallet")
-    if not any((forma == "tron") == (r["rete"] == "tron") for r in reti):
-        dove = "Tron" if forma == "tron" else "Ethereum"
+    if not any(forma == (r["rete"] if r["rete"] in ("tron", "solana") else "evm")
+               for r in reti):
+        dove = {"tron": "Tron", "solana": "Solana"}.get(forma, "Ethereum")
         return (f"⚠️ Questo è un indirizzo {dove}, ma lo scambio è su {nomi}: con "
                 f"la rete sbagliata gli USDT si perdono. Usa il tuo indirizzo su {nomi}")
     return ""
@@ -135865,14 +135961,17 @@ def p2p_onchain_giudica_recapito_usdt(recapito, metodi) -> str:
 # Il server guarda la FAMIGLIA, con le frasi del telefono; i controlli fini
 # col keccak (le maiuscole di EIP-55, la somma di Monero) restano la'.
 P2P_NOME_FORMA_COIN = {"tron": "Tron", "evm": "Ethereum", "monero": "Monero",
-                       "solana": "Solana"}
+                       "solana": "Solana", "litecoin": "Litecoin",
+                       "dogecoin": "Dogecoin", "zcash": "Zcash"}
 
 
 def p2p_onchain_forma_indirizzo_coin(testo: str) -> str:
     """PURA: la famiglia di un indirizzo: 'evm' | 'tron' | 'monero' |
-    'solana' | 'bitcoin' | 'lightning' | ''. Solana prima del bitcoin di
-    una volta: 32 byte in Base58 non sono mai un indirizzo che comincia con
-    1 o 3 (quello ne ha 25)."""
+    'solana' | 'litecoin' | 'dogecoin' | 'zcash' | 'bitcoin' | 'lightning'
+    | ''. Solana prima del bitcoin di una volta: 32 byte in Base58 non sono
+    mai un indirizzo che comincia con 1 o 3 (quello ne ha 25). Le due porte
+    chiuse delle monete nuove hanno la famiglia e un nome in coda, per dirle
+    chiare: 'litecoin-mweb' e 'zcash-schermato'."""
     s = str(testo or "").strip()
     if re.fullmatch(r"0x[0-9a-fA-F]{40}", s):
         return "evm"
@@ -135886,6 +135985,30 @@ def p2p_onchain_forma_indirizzo_coin(testo: str) -> str:
     # bc1/tb1 vero non fa mai 32 byte in Base58, un lnbc/lnurl e' piu' lungo
     if re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", s) and len(_base58_byte(s)) == 32:
         return "solana"
+    # LITECOIN, DOGECOIN E ZCASH (7 dic 2026, cantiere p2p-reti-monete), come
+    # `reteIndirizzoP2P` del telefono: le catene nate da bitcoin. Il
+    # Base58Check di bitcoin col LORO byte della rete davanti (Litecoin 48 e
+    # 50, Dogecoin 30 e 22, Zcash i due byte 0x1CB8 e 0x1CBD) e il Bech32
+    # con «ltc»: PRIMA di bitcoin, che ha lo stesso alfabeto. Col controllo
+    # che non torna l'indirizzo non e' di nessuno ('')
+    if re.fullmatch(r"(?i)ltcmweb1[02-9ac-hj-np-z]{20,}", s):
+        return "litecoin-mweb"
+    if re.fullmatch(r"(?i)ltc1[02-9ac-hj-np-z]{8,87}", s):
+        x = _bech32_dati(s)
+        n, v = (len(x[1]), x[1][0]) if x and x[1] else (0, -1)
+        return "litecoin" if x and x[0] == "ltc" and (
+            (v == 0 and not x[2] and n in (33, 53)) or (v == 1 and x[2] and n == 53)) else ""
+    if re.fullmatch(r"(?i)(zs1|u1|tex1)[02-9ac-hj-np-z]{30,}", s):
+        return "zcash-schermato"
+    if re.fullmatch(r"[LMDA9][1-9A-HJ-NP-Za-km-z]{25,34}|t[13][1-9A-HJ-NP-Za-km-z]{33}", s):
+        b = _base58check_byte(s)
+        if len(b) == 25 and b[0] in (48, 50):
+            return "litecoin"
+        if len(b) == 25 and b[0] in (30, 22):
+            return "dogecoin"
+        if len(b) == 26 and b[0] == 0x1C and b[1] in (0xB8, 0xBD):
+            return "zcash"
+        return ""
     if re.match(r"(?i)(bitcoin:)?(bc1|tb1|bcrt1)", s):
         return "bitcoin"
     if re.match(r"(?i)(lightning:)?(lnbc|lntb|lnurl)", s) or "@" in s:
@@ -135916,23 +136039,42 @@ def p2p_onchain_giudica_recapito_coin(recapito, metodi) -> str:
                 f"sbagliata i fondi si perdono. {serve}")
     if forma == "lightning":
         return f"⚠️ Questa è una richiesta Lightning, non un indirizzo {nome}. {serve}"
-    if forma not in forme:
+    famiglia, _, porta = forma.partition("-")
+    if famiglia not in forme:
         dove = (f"{nome} (che usa gli indirizzi 0x)"
                 if forme == {"evm"} and nome != "Ethereum" else nome)
-        return (f"⚠️ Questo è un indirizzo {P2P_NOME_FORMA_COIN.get(forma, forma)}, "
+        return (f"⚠️ Questo è un indirizzo {P2P_NOME_FORMA_COIN.get(famiglia, famiglia)}, "
                 f"non {dove}: con la rete sbagliata i fondi si perdono. {serve}")
+    # LE DUE PORTE CHIUSE (7 dic 2026, cantiere p2p-reti-monete): un invio a
+    # MWEB o a un indirizzo Zcash schermato non si vede sull'explorer, e in
+    # una disputa la prova non ci sarebbe. Le frasi del telefono
+    if porta == "mweb":
+        return ("⚠️ Qui vanno solo gli indirizzi Litecoin che cominciano con ltc1, L o M "
+                "(non MWEB): copia dal tuo wallet uno di quelli")
+    if porta == "schermato":
+        return ("⚠️ Qui vanno solo gli indirizzi Zcash che cominciano con t1 o t3: copia "
+                "dal tuo wallet uno di quelli")
     return ""
 
 
 def p2p_onchain_giudica_txid_usdt(txid, rete: str) -> str:
     """PURA: l'id della transazione che chi paga scrive a «Ho inviato gli
-    USDT». Tron: 64 cifre esadecimali; Ethereum: 0x e 64. '' va bene."""
+    USDT». Tron: 64 cifre esadecimali; Ethereum: 0x e 64; Solana (7 dic
+    2026) la firma, 64 byte in Base58. '' va bene."""
     s = str(txid or "").strip()
     if not s:
         return ("Incolla l'id della transazione: lo trovi nel tuo wallet, nei "
                 "dettagli dell'invio")
     evm = bool(re.fullmatch(r"0x[0-9a-fA-F]{64}", s))
     tron = bool(re.fullmatch(r"[0-9a-fA-F]{64}", s))
+    if rete == "solana":
+        if evm or tron:
+            return ("⚠️ Questo id ha la forma di Tron o di una rete 0x, ma lo "
+                    "scambio è su Solana: controlla da che rete hai mandato")
+        b58 = globals().get("_base58_byte")
+        if b58 and re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{80,90}", s) and len(b58(s)) == 64:
+            return ""
+        return "Questo non sembra l'id di una transazione Solana: copialo di nuovo dal wallet"
     if rete == "tron" and evm:
         return ("⚠️ Questo id ha la forma di Ethereum, ma lo scambio è su Tron: "
                 "controlla da che rete hai mandato")
@@ -135956,6 +136098,43 @@ def _base58_byte(s: str) -> bytes:
     zeri = len(s) - len(s.lstrip("1"))
     corpo = n.to_bytes((n.bit_length() + 7) // 8, "big") if n else b""
     return b"\x00" * zeri + corpo
+
+
+def _base58check_byte(s: str) -> bytes:
+    """PURA: i byte di un Base58Check (7 dic 2026, cantiere
+    p2p-reti-monete) — il controllo di bitcoin, che Litecoin, Dogecoin e
+    Zcash trasparente hanno ereditato: gli ultimi quattro byte sono i primi
+    quattro del doppio SHA-256 di quelli davanti. Tutti i byte se torna,
+    b'' se no. Il gemello di `base58CheckP2P` del telefono."""
+    b = _base58_byte(s)
+    if len(b) < 5:
+        return b""
+    if hashlib.sha256(hashlib.sha256(b[:-4]).digest()).digest()[:4] != b[-4:]:
+        return b""
+    return b
+
+
+def _bech32_dati(testo: str):
+    """PURA: un indirizzo Bech32 o Bech32m (BIP 173 e 350, gli ltc1… di
+    Litecoin; 7 dic 2026, cantiere p2p-reti-monete) come `(hrp, dati a 5
+    bit senza il controllo, bech32m)`, o None se il controllo non torna.
+    Tutte minuscole o tutte maiuscole, al piu' 90 segni. Il gemello di
+    `bech32P2P` del telefono; il registro e' quello di `hex_to_npub`."""
+    t = str(testo or "")
+    if not t or len(t) > 90 or (t != t.lower() and t != t.upper()):
+        return None
+    t = t.lower()
+    p = t.rfind("1")
+    if p < 1 or len(t) - p - 1 < 6:
+        return None
+    hrp, dati = t[:p], [CHARSET_BECH32.find(c) for c in t[p + 1:]]
+    if -1 in dati:
+        return None
+    polymod = _bech32_polymod([ord(c) >> 5 for c in hrp] + [0]
+                              + [ord(c) & 31 for c in hrp] + dati)
+    if polymod not in (1, 0x2bc830a3):
+        return None
+    return hrp, dati[:-6], polymod != 1
 
 
 def p2p_onchain_giudica_txid_coin(txid, metodo: str) -> tuple:
@@ -135988,6 +136167,10 @@ def p2p_onchain_giudica_txid_coin(txid, metodo: str) -> tuple:
     if forma == "evm" and (evm or nudo):
         return ("", s if evm else "0x" + s)
     if forma == "monero" and nudo:
+        return ("", s)
+    # (7 dic 2026, p2p-reti-monete) Litecoin, Dogecoin, Zcash e Tron: 64
+    # cifre esadecimali senza 0x, come Monero
+    if forma in ("litecoin", "dogecoin", "zcash", "tron") and nudo:
         return ("", s)
     return (f"Questo non sembra l'id di una transazione {nome}: copialo di nuovo "
             "dal wallet", "")
@@ -136751,6 +136934,9 @@ def _p2p_onchain_libro(chi: int) -> dict:
         # ...e quelli in franchi o in moneta a chi li vede (16 nov 2026)
         if (p2p_onchain_chf(o) and not chf_si) or (p2p_onchain_coin(o) and not coin_si):
             continue
+        # ...e le monete nuove a leva spenta (7 dic 2026, p2p-reti-monete)
+        if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):
+            continue
         # ...e quelli coi codici al posto dei contanti (6 dic 2026,
         # niente-bitsa), tranne a chi li ha scritti: li deve poter ritirare
         if int(maker or 0) != int(chi or 0) and _codici_vietati_p2p(
@@ -137414,7 +137600,7 @@ def p2p_onchain_giudica_nuovo(lato, sats, euro_cent, metodi, recapito,
             return "Un metodo di pagamento non si legge"
     if usdt != p2p_onchain_metodi_usdt(metodi) or (
             not usdt and any("usdt" in m.lower() for m in metodi)):
-        return ("Gli USDT si scambiano solo su Tron o Ethereum, e senza i "
+        return ("Gli USDT si scambiano solo su Tron, Ethereum o Solana, e senza i "
                 "metodi dell'euro: scegli la valuta USDT nel foglio")
     # IN MONETA una rete sola fino al 7 dic 2026: era quella dell'indirizzo
     # e del QR di chi paga. Dal cantiere p2p-reti-monete le reti possono
@@ -137610,6 +137796,9 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
     coin = _coin_ordine_libro(metodi) if isinstance(metodi, list) else None
     if coin and not p2p_coin_ammesso(user["id"]):
         raise HTTPException(400, f"Gli scambi in {coin[0]} non sono accesi per te")
+    # ...e le monete nuove (7 dic 2026, p2p-reti-monete) con la loro leva
+    if p2p_metodi_nuovi_spenti(metodi):
+        raise HTTPException(400, "Questa moneta adesso non è accesa")
     # ...e il contante per posta (4 dic 2026, posta-onchain): la sua leva e
     # la porticina dei moderatori, come le valute qui sopra
     if (isinstance(metodi, list) and "Contante per posta" in _metodi_libro(metodi)
@@ -139568,6 +139757,8 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
         if coin_o and not p2p_coin_ammesso(user["id"]):
             raise HTTPException(409, f"Quest'ordine si paga in {coin_o['moneta']}, che "
                                      "per te non sono accesi")
+        if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):
+            raise HTTPException(409, "Questa moneta adesso non è accesa")
         # PIU' RETI (7 dic 2026, cantiere p2p-reti-monete): chi prende sceglie
         # la rete con le pillole, come su Lightning, e senza scelta non si
         # prende: e' la rete dove andranno indirizzo, QR e id della transazione
@@ -143673,6 +143864,43 @@ def asset_p2p_coppia_usde():
 @app.get("/assets/p2p-coppia-chf.webp")
 def asset_p2p_coppia_chf():
     return _asset_webp("p2p-coppia-chf.webp")
+
+
+# le monete nuove (7 dic 2026, cantiere p2p-reti-monete): SOL, BNB, LTC,
+# TRX, DOGE, ZEC e USDC, disegnate in Flow nello stile delle sorelle
+@app.get("/assets/p2p-coppia-sol.webp")
+def asset_p2p_coppia_sol():
+    return _asset_webp("p2p-coppia-sol.webp")
+
+
+@app.get("/assets/p2p-coppia-bnb.webp")
+def asset_p2p_coppia_bnb():
+    return _asset_webp("p2p-coppia-bnb.webp")
+
+
+@app.get("/assets/p2p-coppia-ltc.webp")
+def asset_p2p_coppia_ltc():
+    return _asset_webp("p2p-coppia-ltc.webp")
+
+
+@app.get("/assets/p2p-coppia-trx.webp")
+def asset_p2p_coppia_trx():
+    return _asset_webp("p2p-coppia-trx.webp")
+
+
+@app.get("/assets/p2p-coppia-doge.webp")
+def asset_p2p_coppia_doge():
+    return _asset_webp("p2p-coppia-doge.webp")
+
+
+@app.get("/assets/p2p-coppia-zec.webp")
+def asset_p2p_coppia_zec():
+    return _asset_webp("p2p-coppia-zec.webp")
+
+
+@app.get("/assets/p2p-coppia-usdc.webp")
+def asset_p2p_coppia_usdc():
+    return _asset_webp("p2p-coppia-usdc.webp")
 
 
 @app.get("/assets/scambi-monete.webp")

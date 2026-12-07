@@ -40060,6 +40060,33 @@ il foglio `estrazioneSheet`).
   `pubblica` (chi vende, reti dell'ordine), la presa (chi prende vendendo,
   la rete scelta) e la rotta `recapito` (la rete scelta, sennò tutte),
   accanto al giudice degli USDT.
+- LE MONETE NUOVE DEL P2P (7 dic 2026, cantiere p2p-reti-monete, parte
+  2; il perché in CANTIERI, «Le monete nuove nel P2P»). SOL, BNB, LTC,
+  TRX, DOGE, ZEC e USDC (Ethereum, Arbitrum, Base, Solana), più gli USDT su
+  Solana, sono voci dei cataloghi di sempre: telefono `P2P_RETI_COIN`
+  (campi in più: `nuova`, `ph`, `inizio`, `percorsoTx`/`percorsoIndirizzo`,
+  `token` + `decimaliToken`) e `P2P_VALUTE_COIN`, `P2P_RETI_USDT`; server
+  `P2P_COIN_METODI`, `P2P_COIN_FORMA`, `P2P_ONCHAIN_RETI_USDT`. Il cambio:
+  `P2P_COIN_GECKO` (chiave → id CoinGecko) è l'UNICO elenco, una domanda
+  sola in `_rileggi_cambio_coin`, le stesse chiavi in `cambioCoinP2P`. Le
+  FAMIGLIE nuove degli indirizzi, gemelle fra telefono
+  (`reteIndirizzoP2P` con `base58CheckP2P`/`bech32P2P`) e server
+  (`p2p_onchain_forma_indirizzo_coin` con `_base58check_byte`/`_bech32_dati`):
+  'litecoin', 'dogecoin', 'zcash' dal byte della rete del Base58Check e
+  dal Bech32 «ltc»; le porte chiuse sono 'litecoin-mweb' e
+  'zcash-schermato' sul server (`mweb`/`schermato` sul telefono), fermate
+  da `p2p_onchain_giudica_recapito_coin` e `giudiceIndirizzoCoinP2P`. LA
+  LEVA `P2P_MONETE_NUOVE_ATTIVO` (di serie True): server
+  `P2P_METODI_NUOVI` + `p2p_metodi_nuovi_spenti(metodi)` (libro on-chain,
+  pubblica 400, presa 409, avvisi, canale); telefono `p2p_coin_nuove` di
+  /api/me → `myP2PCoinNuove` → `coinNuoveVisteP2P()`, e una voce `nuova`
+  passa da `reteNuovaSpentaP2P(r)` in `valutaVistaP2P`,
+  `valuteVisibiliP2P`, `metodiCoinValutaP2P`, `metodiUsdtVistiP2P`,
+  `valutaAvvisiVistaP2P`. Le coppie delle card: `P2P_VT_COPPIE` (chiave del
+  logo) → `/assets/p2p-coppia-*.webp`, una rotta per file. La testa di «I
+  miei scambi» è sempre la coppia ₿+€ (`bannerScambiP2P`), in griglia
+  compatta col CSS di `.scambi-testa:not(.vuota)`. Prove:
+  `prove_p2p_monete_nuove`.
 
 SOLO MAGGIORENNI (7 dic 2026, cantiere vietati-minori): il velo 18+
   leggero. `solo_maggiorenni(r)` (liste `MAGGIORENNI_TITOLO`,

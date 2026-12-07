@@ -107,17 +107,26 @@ def main():
         S.PROVA_SOLO_IDS = set()
         banco.come(111)
         prova("/api/me dice p2p_coin a chi ha il P2P", True, c.get("/api/me").json().get("p2p_coin"))
+        # (7 dic 2026, cantiere p2p-reti-monete) ...e le sette monete nuove,
+        # nella stessa domanda: SOL, BNB, LTC, TRX, DOGE, ZEC e USDC
+        ZERI = {k: 0.0 for k in ("eth", "xmr", "usde", "sol", "bnb", "ltc", "trx", "doge", "zec", "usdc")}
         prova("...prima della prima lettura il cambio e' 0, non inventato",
-              {"eth": 0.0, "xmr": 0.0, "usde": 0.0}, c.get("/api/cambio").json().get("cambio_coin"))
+              ZERI, c.get("/api/cambio").json().get("cambio_coin"))
 
         S.httpx = _HttpxFinto
         _CoinGeckoDiCartone.risposta = {"ethereum": {"eur": 2834.5}, "monero": {"eur": 301.2},
-                                       "ethena-usde": {"eur": 0.8612}}
+                                       "ethena-usde": {"eur": 0.8612}, "solana": {"eur": 121.4},
+                                       "binancecoin": {"eur": 562.0}, "litecoin": {"eur": 84.7},
+                                       "tron": {"eur": 0.2131}, "dogecoin": {"eur": 0.1525},
+                                       "zcash": {"eur": 41.3}, "usd-coin": {"eur": 0.8614}}
+        PIENI = {"eth": 2834.5, "xmr": 301.2, "usde": 0.8612, "sol": 121.4, "bnb": 562.0,
+                 "ltc": 84.7, "trx": 0.2131, "doge": 0.1525, "zec": 41.3, "usdc": 0.8614}
         letto = asyncio.run(S._rileggi_cambio_coin())
-        prova("la lettura chiede ethereum, monero e USDe di Ethena in euro, e va",
-              (True, {"ids": "ethereum,monero,ethena-usde", "vs_currencies": "eur"}),
+        prova("la lettura chiede ethereum, monero, USDe di Ethena e le sette nuove in euro, e va",
+              (True, {"ids": "ethereum,monero,ethena-usde,solana,binancecoin,litecoin,tron,dogecoin,"
+                             "zcash,usd-coin", "vs_currencies": "eur"}),
               (letto, _CoinGeckoDiCartone.chiamate[-1][1]))
-        prova("/api/cambio adesso porta i tre cambi", {"eth": 2834.5, "xmr": 301.2, "usde": 0.8612},
+        prova("/api/cambio adesso porta i dieci cambi", PIENI,
               c.get("/api/cambio").json().get("cambio_coin"))
         n = len(_CoinGeckoDiCartone.chiamate)
         prova("nello stesso minuto non si ribussa", (False, n),
@@ -125,15 +134,15 @@ def main():
         S._cambio_coin_cache["tentato"] = 0
         _CoinGeckoDiCartone.risposta = {"ethereum": {"eur": 0}, "monero": {}}
         prova("una risposta vuota non va, e non cancella il cambio di prima",
-              (False, {"eth": 2834.5, "xmr": 301.2, "usde": 0.8612}),
+              (False, PIENI),
               (asyncio.run(S._rileggi_cambio_coin()), c.get("/api/cambio").json().get("cambio_coin")))
         S._cambio_coin_cache["tentato"] = 0
         _CoinGeckoDiCartone.risposta = {"ethereum": {"eur": 2900}}
         asyncio.run(S._rileggi_cambio_coin())
         prova("...una moneta sola aggiorna quella e lascia l'altra",
-              {"eth": 2900.0, "xmr": 301.2, "usde": 0.8612}, c.get("/api/cambio").json().get("cambio_coin"))
+              dict(PIENI, eth=2900.0), c.get("/api/cambio").json().get("cambio_coin"))
         S._cambio_coin_cache["quando"] -= S.CAMBIO_COIN_VALIDO_S + 1
-        prova("...e oltre un quarto d'ora il cambio tace", {"eth": 0.0, "xmr": 0.0, "usde": 0.0},
+        prova("...e oltre un quarto d'ora il cambio tace", ZERI,
               c.get("/api/cambio").json().get("cambio_coin"))
 
         print("\n[leva accesa col P2P spento]")

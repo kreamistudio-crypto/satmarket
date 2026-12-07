@@ -1932,6 +1932,13 @@ P2P_CHF_SOLO_ADMIN = True
 # in sats, Barattolo le monete non le tocca. Nessun gesto sul nodo.
 # ACCESA di serie (regola del 14 nov 2026): False la spegne in emergenza.
 P2P_COIN_ATTIVO = True
+# LE MONETE NUOVE DEL P2P (7 dic 2026, cantiere p2p-reti-monete): SOL, BNB,
+# LTC, TRX, DOGE, ZEC (solo indirizzi trasparenti) e USDC (Ethereum,
+# Arbitrum, Base, Solana), e gli USDT anche su Solana. Funzionano come ETH,
+# Monero e USDe, coi loro cancelli; questa e' l'interruttore d'emergenza
+# delle sole nuove. ACCESA di serie (regola del 14 nov 2026): False le
+# toglie, e il libro nasconde gli ordini che le portano.
+P2P_MONETE_NUOVE_ATTIVO = True
 # «₿ BITCOIN ONLY» NEL FILTRO DEL LIBRO P2P (18 nov 2026, cantiere
 # bitcoin-only): le pillole «No altcoin» (via ETH e XMR) e «No
 # stablecoin» (via USDT e USDe). Per chi guarda nascono SPENTE e il

@@ -3333,6 +3333,24 @@
       #6A5A50 0%,#3E3632 62%,#1F1C1A 100%)}
   .card-p2p .p2p-vt-fondo.p2p-vt-usde{background:radial-gradient(120% 90% at 50% 38%,
       #404040 0%,#1A1A1A 62%,#050505 100%)}
+  /* ...e le monete nuove (7 dic 2026, cantiere p2p-reti-monete, viste da
+     Andrea sulla pagina vera): Solana viola, BNB oro, Litecoin blu, Tron
+     rosso, Dogecoin oro scuro, Zcash grigio scuro (sul giallo la moneta
+     non si staccava), USDC il blu di Circle */
+  .card-p2p .p2p-vt-fondo.p2p-vt-sol{background:radial-gradient(120% 90% at 50% 38%,
+      #8F5BE8 0%,#4B2A8C 62%,#1E1038 100%)}
+  .card-p2p .p2p-vt-fondo.p2p-vt-bnb{background:radial-gradient(120% 90% at 50% 38%,
+      #F8D25E 0%,#E0A61C 62%,#8A6206 100%)}
+  .card-p2p .p2p-vt-fondo.p2p-vt-ltc{background:radial-gradient(120% 90% at 50% 38%,
+      #7B9BD0 0%,#345D9D 62%,#1A3158 100%)}
+  .card-p2p .p2p-vt-fondo.p2p-vt-trx{background:radial-gradient(120% 90% at 50% 38%,
+      #F25A5E 0%,#C8102E 62%,#6E0716 100%)}
+  .card-p2p .p2p-vt-fondo.p2p-vt-doge{background:radial-gradient(120% 90% at 50% 38%,
+      #E3CC72 0%,#B79A38 62%,#6B5918 100%)}
+  .card-p2p .p2p-vt-fondo.p2p-vt-zec{background:radial-gradient(120% 90% at 50% 38%,
+      #4A4A4A 0%,#262626 62%,#0B0B0B 100%)}
+  .card-p2p .p2p-vt-fondo.p2p-vt-usdc{background:radial-gradient(120% 90% at 50% 38%,
+      #5DA0EA 0%,#2775CA 62%,#123F75 100%)}
   .card-p2p-bz .p2p-vt-fondo{background:radial-gradient(120% 90% at 50% 40%,
       #22304A 0%,#131A26 70%)}
   .card-p2p .ph .p2p-vt-marchio{position:absolute;left:12%;top:36%;
@@ -4049,12 +4067,38 @@
   .scambi-testa{margin:4px 0 0;padding:6px 8px;border-radius:22px;
     background:var(--sats-soft);display:flow-root}
   .scambi-cima{text-align:center}
-  /* sotto il velo la riga di strumenti tiene i suoi 13 sopra, e sotto
-     ne lascia 4 piu' i 6 del velo: le pillole restano a dieci dal bordo
-     come dal fondo del blocco di ieri */
-  .scambi-testa:not(.vuota) .p2p-testa-riga{margin-bottom:4px}
   .scambi-testa.vuota{margin:0;padding:0;border-radius:0;background:none}
   .scambi-testa.vuota .scambi-cima{display:none}
+  /* LA TESTA COMPATTA E CENTRATA (7 dic 2026, cantiere p2p-reti-monete,
+     Andrea: «voglio che sia grande come prima […] i filtri recenti e i
+     filtri e il toggle mettili su in modo tale che quel banner occupi
+     meno spazio», e poi «avvicinali e mettili al centro»). Con gli
+     scambi il velo e' una griglia: ₿+€ alti 80 come prima, subito accanto
+     Recenti e il tasto del tema sopra e il Filtro sotto, il gruppo al
+     centro della colonna e il conto sotto tutto. `display: contents`
+     toglie la scatola di `.scambi-cima`: disegno e conto entrano nella
+     griglia da soli. La parte ferma passa da 165 a 115 px (misurato a
+     390, temi chiaro e scuro). I 16 fra disegno e tasti li mette il
+     margine della riga e non la griglia, e solo quando la riga c'e':
+     mentre il libro si legge la riga e' vuota, e con uno spazio fisso il
+     disegno starebbe 8 px fuori centro. La riga non ha piu' margini
+     suoi (i 13 sopra e i 4 sotto della riga di ieri, dentro il velo:
+     la regola dei 4 se n'e' andata con lei). Senza scambi (`.vuota`) non
+     cambia niente: resta la riga di ieri, coi suoi tredici. */
+  .scambi-testa:not(.vuota){display:grid;grid-template-columns:auto auto;
+    justify-content:center;align-items:center}
+  .scambi-testa:not(.vuota) .scambi-cima{display:contents}
+  .scambi-testa:not(.vuota) .scambi-tit{grid-area:1/1}
+  .scambi-testa:not(.vuota) .scambi-img{width:auto}
+  .scambi-testa:not(.vuota) #p2pMieiTesta{grid-area:1/2}
+  .scambi-testa:not(.vuota) #p2pMieiTesta:not(:empty){margin-left:16px}
+  .scambi-testa:not(.vuota) .scambi-conto{grid-area:2/1/3/3;text-align:center;margin-top:6px}
+  .scambi-testa:not(.vuota) #p2pMieiTesta .p2p-testa-riga{display:grid;
+    grid-template-columns:auto auto;justify-content:center;align-items:center;gap:8px;margin:0}
+  .scambi-testa:not(.vuota) .p2p-testa-riga .p2p-ordina{grid-area:1/1;justify-self:end;margin:0}
+  .scambi-testa:not(.vuota) .p2p-testa-riga .tema-btn{grid-area:1/2;justify-self:start;margin:0}
+  .scambi-testa:not(.vuota) .p2p-testa-riga .p2p-filtro:not(.p2p-ordina){grid-area:2/1/3/3;
+    justify-self:center;margin:0}
   /* il titolo e' l'immagine; se l'immagine non arriva torna la parola,
      e allora si veste come il cappello di ieri */
   .scambi-tit{margin:0;font-family:'Baloo 2',sans-serif;font-weight:800;
@@ -17781,7 +17825,7 @@ document.getElementById('cartello')?.remove();</script>
       <div class="p2p-sticky">
         <div class="scambi-testa" id="p2pMieiIntesta">
           <div class="scambi-cima">
-            <h2 class="scambi-tit"><img class="scambi-img" id="p2pMieiBanner" src="/assets/scambi-monete.webp" width="883" height="300" alt="I miei scambi" aria-label="I miei scambi" onerror="this.replaceWith(this.alt)"></h2>
+            <h2 class="scambi-tit"><img class="scambi-img" id="p2pMieiBanner" src="/assets/scambi-intestazione.webp" width="682" height="459" alt="I miei scambi" aria-label="I miei scambi" onerror="this.replaceWith(this.alt)"></h2>
             <div class="scambi-conto" id="p2pMieiConto"></div>
           </div>
           <!-- IL DEPOSITO DELL'ORDINAMENTO, gemello di quello del
@@ -55370,12 +55414,19 @@ const P2P_AVVISI_RETI = [['', 'Tutte'], ['onchain', 'Solo on-chain'], ['ln', 'So
    accende e si spegne da sola come i metodi — «Tutte» e' la lista vuota.
    Per questo i nomi non dicono piu' «Solo». */
 const P2P_AVVISI_VALUTE = [['', 'Tutte'], ['EUR', 'Euro'], ['CHF', 'Franchi'], ['USDT', 'USDT'],
-                           ['ETH', 'Ethereum'], ['XMR', 'Monero'], ['USDE', 'USDe']];
+                           ['ETH', 'Ethereum'], ['XMR', 'Monero'], ['USDE', 'USDe'],
+                           /* le monete nuove (7 dic 2026, p2p-reti-monete) */
+                           ['SOL', 'Solana'], ['BNB', 'BNB'], ['LTC', 'Litecoin'], ['TRX', 'Tron'],
+                           ['DOGE', 'Dogecoin'], ['ZEC', 'Zcash'], ['USDC', 'USDC']];
 /* PURA: chi guarda la vede, questa chip della valuta? */
 function valutaAvvisiVistaP2P(c){
   if (c === 'USDT') return typeof usdtVistoP2P === 'function' && usdtVistoP2P();
   if (c === 'CHF') return typeof chfVistoP2P === 'function' && chfVistoP2P();
   if (c === 'ETH' || c === 'XMR' || c === 'USDE') return typeof coinVistoP2P === 'function' && coinVistoP2P();
+  /* ...e le monete nuove anche con la loro leva (7 dic 2026) */
+  if (['SOL', 'BNB', 'LTC', 'TRX', 'DOGE', 'ZEC', 'USDC'].indexOf(c) >= 0)
+    return typeof coinVistoP2P === 'function' && coinVistoP2P()
+      && typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P();
   return true;
 }
 /* IL METODO DI PAGAMENTO DEGLI AVVISI (18 nov 2026, cantiere vetrina-pulita;
@@ -84276,6 +84327,10 @@ let myP2POnchainUsdt = false;
    /api/me, la leva P2P_COIN_ATTIVO del server (dal 16 nov, cantiere
    p2p-monete; prima solo l'istanza di prova). Vedi «ETH E XMR COME METODI». */
 let myP2PCoin = false;
+/* ...e le monete nuove (7 dic 2026, cantiere p2p-reti-monete): SOL, BNB,
+   LTC, TRX, DOGE, ZEC, USDC e la rete Solana degli USDT, `p2p_coin_nuove`
+   di /api/me (la leva P2P_MONETE_NUOVE_ATTIVO). Vedi `coinNuoveVisteP2P`. */
+let myP2PCoinNuove = false;
 let p2pOnchainLibro = {eventi: [], miei: [], quando: 0, rete: 'signet', minSats: 10000, oreDeposito: 6};
 let p2pOnchainMiei = [];        // /api/p2p/onchain/miei, gli ultimi trenta
 let p2pOnchainAperto = 0;       // lo scambio nella pagina; 0 = l'elenco
@@ -88219,6 +88274,8 @@ function esploraUsdtP2P(r, cosa, valore){
   const v = encodeURIComponent(String(valore || ''));
   if (!r || !v) return '';
   if (r.rete === 'tron') return 'https://tronscan.org/#/' + (cosa === 'tx' ? 'transaction' : 'address') + '/' + v;
+  /* ...e Solana su Solscan (7 dic 2026), come USDe e SOL */
+  if (r.rete === 'solana') return 'https://solscan.io/' + (cosa === 'tx' ? 'tx' : 'account') + '/' + v;
   return 'https://etherscan.io/' + (cosa === 'tx' ? 'tx' : 'address') + '/' + v;
 }
 /* IL TASTO DELL'EXPLORER SOTTO L'ID DEGLI USDT (2 nov 2026, Andrea: «una
@@ -88232,7 +88289,7 @@ function esploraTxUsdtP2P(o, txid){
   const t = String(txid || '').replace(/\s+/g, '');
   const r = t && typeof reteUsdtScambioP2P === 'function' ? reteUsdtScambioP2P(o) : null;
   if (!r || giudiceTxidUsdtP2P(t, r)) return '';
-  const nome = r.rete === 'tron' ? 'Tronscan' : 'Etherscan';
+  const nome = r.rete === 'tron' ? 'Tronscan' : r.rete === 'solana' ? 'Solscan' : 'Etherscan';
   return '<a class="btn ghost" style="display:block;text-align:center;margin-top:6px" href="'
     + esc(esploraUsdtP2P(r, 'tx', t)) + '" target="_blank" rel="noopener">🔎 Controlla su ' + nome + '</a>';
 }
@@ -95842,12 +95899,13 @@ function noStableVivoP2P(f){
 function metodoStableP2P(m){
   if (typeof reteUsdtDaMetodoP2P === 'function' && reteUsdtDaMetodoP2P(m)) return true;
   const r = typeof reteCoinDaMetodoP2P === 'function' ? reteCoinDaMetodoP2P(m) : null;
-  return !!r && String(r.coin).toUpperCase() === 'USDE';
+  /* ...e USDC, il dollaro di Circle (7 dic 2026, p2p-reti-monete) */
+  return !!r && ['USDE', 'USDC'].indexOf(String(r.coin).toUpperCase()) >= 0;
 }
 /* PURA: una VALUTA stablecoin (USDT, USDe) */
 function valutaStableP2P(cod){
   const c = String(cod || '').toUpperCase();
-  return c === 'USDT' || c === 'USDE';
+  return c === 'USDT' || c === 'USDE' || c === 'USDC';
 }
 /* PURA: un ordine che si paga SOLO in stablecoin, con la regola di
    `fuoriPerMoneteP2P` qui sotto */
@@ -95902,16 +95960,20 @@ function nascostoBitcoinOnlyP2P(o){
    (la testa dei «miei scambi» e i tre stati vuoti). L'altezza la fissa il
    CSS (`object-fit: contain`), quindi le due foto stanno nello stesso
    posto. Gli URL per esteso, uno per riga: `_timbra_asset_pagina` li
-   trova solo cosi'. */
+   trova solo cosi'.
+   ⚠️ E DAL 7 DIC 2026 LA COPPIA E' DI TUTTI (cantiere p2p-reti-monete,
+   Andrea: «lasciamo solo Bitcoin ed euro, però voglio che sia grande
+   come prima»): con le sette monete nuove il grappolo diventava una
+   striscia di puntini, e tre disegni diversi sono stati bocciati — il
+   grappolo rifatto, la griglia, la fila. Resta la coppia ₿+€, col
+   «Bitcoin only» acceso o spento, nei quattro posti; la testa e' diventata
+   compatta (il CSS di `.scambi-testa:not(.vuota)`). Il file del grappolo
+   resta servito per le pagine aperte prima dell'aggiornamento. */
 const P2P_BANNER_SCAMBI = {
-  monete: '/assets/scambi-monete.webp',
   btc: '/assets/scambi-intestazione.webp'
 };
 function bannerScambiP2P(){
-  const btc = typeof soloBtcVivoP2P === 'function'
-    && soloBtcVivoP2P(typeof p2pFiltro !== 'undefined' ? p2pFiltro : null);
-  return btc ? {src: P2P_BANNER_SCAMBI.btc, w: 682, h: 459}
-             : {src: P2P_BANNER_SCAMBI.monete, w: 883, h: 300};
+  return {src: P2P_BANNER_SCAMBI.btc, w: 682, h: 459};
 }
 function attrBannerScambiP2P(){
   const b = bannerScambiP2P();
@@ -98455,7 +98517,7 @@ function renderP2P(){
        : vuotoInAttesa ? scheletroLibroP2P()
        : `<div class="empty">${vuoto.logo
            ? '<img class="p2p-simbolo" src="/assets/p2p-logo-grande.webp" alt="" onerror="this.remove()">'
-           : '<img class="scambi-img scambi-libro" ' + (typeof attrBannerScambiP2P === 'function' ? attrBannerScambiP2P() : 'src="/assets/scambi-monete.webp" width="883" height="300"') + ' alt="" onerror="this.remove()">'
+           : '<img class="scambi-img scambi-libro" ' + (typeof attrBannerScambiP2P === 'function' ? attrBannerScambiP2P() : 'src="/assets/scambi-intestazione.webp" width="682" height="459"') + ' alt="" onerror="this.remove()">'
          }<span class="empty-title">${esc(vuoto.titolo)}</span>${esc(vuoto.frase)}${
            /* «Togli il filtro» SOLO SE UN FILTRO C'E': a filtro spento
               azzerava il niente, e il libro restava com'era */
@@ -108850,6 +108912,8 @@ function linkIndirizzoCoinP2P(r, indirizzo){
    mandi solo su quella rete glielo dice il suo riquadro, e un indirizzo
    di un'altra rete lo ferma il giudice con la sua frase. */
 function notaReteUsdtP2P(r){
+  /* Solana non ha un inizio fisso (7 dic 2026): si dice la lunghezza */
+  if (r.forma === 'solana') return '⚠️ Solo rete Solana: l\'indirizzo del tuo wallet Solana (32-44 caratteri).';
   return '⚠️ Solo rete ' + r.nome + ': l\'indirizzo comincia con ' + (r.forma === 'evm' ? '0x' : 'T') + '.';
 }
 /* I DATI DA INCOLLARE (16 ott 2026, copia-recapito). PURA. Una riga ha
@@ -112269,9 +112333,27 @@ const P2P_RETI_USDT = [
   {rete: 'tron', nome: 'Tron', metodo: 'USDT (Tron)', standard: 'TRC-20',
    forma: 'tron', contratto: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t'},
   {rete: 'ethereum', nome: 'Ethereum', metodo: 'USDT (Ethereum)', standard: 'ERC-20',
-   forma: 'evm', catena: 1, contratto: '0xdAC17F958D2ee523a2206206994597C13D831ec7'}
+   forma: 'evm', catena: 1, contratto: '0xdAC17F958D2ee523a2206206994597C13D831ec7'},
+  /* ...E SU SOLANA (7 dic 2026, cantiere p2p-reti-monete, Andrea: «USDT
+     solo su Solana», cioe' non su BNB Chain): il mint del vero USDT di
+     Tether, sei decimali, indirizzi e firme in Base58 come SOL e USDe su
+     Solana. `nuova` = dietro la leva delle monete nuove */
+  {rete: 'solana', nome: 'Solana', metodo: 'USDT (Solana)', standard: 'SPL',
+   forma: 'solana', contratto: 'Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB', nuova: true}
 ];
 const P2P_METODI_USDT = P2P_RETI_USDT.map(r => r.metodo);
+/* LE RETI NUOVE SI VEDONO CON LA LORO LEVA (7 dic 2026, cantiere
+   p2p-reti-monete): una voce `nuova` (una rete, o una valuta di
+   P2P_VALUTE_COIN) e' dietro P2P_MONETE_NUOVE_ATTIVO del server
+   (`coinNuoveVisteP2P`). Spenta, non si offre e un ordine che la porta non
+   si mostra; il catalogo intero resta, per riconoscerla. PURA sul cancello */
+function reteNuovaSpentaP2P(r){
+  return !!(r && r.nuova) && !(typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P());
+}
+/* le reti USDT che si offrono adesso: tutte, meno le nuove a leva spenta */
+function metodiUsdtVistiP2P(){
+  return P2P_RETI_USDT.filter(r => !reteNuovaSpentaP2P(r)).map(r => r.metodo);
+}
 /* la rete di un metodo, o null: si guarda il nome ESATTO, che e' quello
    che scriviamo e che il protocollo chiede */
 function reteUsdtDaMetodoP2P(m){
@@ -112290,7 +112372,9 @@ function valuteVisibiliP2P(oc){
      servono solo per pagare»: il 2-di-3 blocca bitcoin, e basta) */
   return P2P_VALUTE.filter(v => v.cod === 'CHF' ? (typeof chfVistoP2P === 'function' && chfVistoP2P())
     /* ETH, Monero e USDe (16 nov 2026): a chi li vede, anche on-chain */
-    : (typeof valutaCoinP2P === 'function' && valutaCoinP2P(v.cod)) ? (typeof coinVistoP2P === 'function' && coinVistoP2P())
+    : (typeof valutaCoinP2P === 'function' && valutaCoinP2P(v.cod)) ? (typeof coinVistoP2P === 'function' && coinVistoP2P()
+      /* ...e le monete nuove con la loro leva (7 dic 2026) */
+      && !(typeof reteNuovaSpentaP2P === 'function' && reteNuovaSpentaP2P(valutaCoinP2P(v.cod))))
     : v.cod !== 'USDT'
     || (usdtVistoP2P() && (!oc || (typeof myP2POnchainUsdt !== 'undefined' && !!myP2POnchainUsdt))));
 }
@@ -112305,7 +112389,9 @@ function valutaVistaP2P(cod, metodi){
      cantiere eth-xmr) solo a chi quei metodi li vede: altrove non
      avrebbe ne' il controllo dell'indirizzo ne' la cifra */
   if (c === P2P_VALUTA)
-    return typeof metodiConCoinP2P !== 'function' || !metodiConCoinP2P(metodi) || coinVistoP2P();
+    return typeof metodiConCoinP2P !== 'function' || !metodiConCoinP2P(metodi)
+      || (coinVistoP2P() && !(Array.isArray(metodi) && typeof reteNuovaSpentaP2P === 'function'
+        && metodi.some(x => reteNuovaSpentaP2P(reteCoinDaMetodoP2P(x)))));
   /* IN FRANCHI (14 nov 2026, cantiere p2p-chf): a chi li vede, e solo coi
      metodi nostri — un altro client puo' scrivere «Postfinance» o
      «Bonifico SEPA»: da noi non avrebbe il suo form ne' il suo controllo */
@@ -112319,6 +112405,9 @@ function valutaVistaP2P(cod, metodi){
      e solo con le reti di quella moneta */
   if (typeof valutaCoinP2P === 'function' && valutaCoinP2P(c)) {
     if (!coinVistoP2P()) return false;
+    /* ...e una moneta nuova a leva spenta no (7 dic 2026); le sue reti le
+       toglie gia' `metodiCoinValutaP2P` */
+    if (typeof reteNuovaSpentaP2P === 'function' && reteNuovaSpentaP2P(valutaCoinP2P(c))) return false;
     if (metodi === undefined) return true;
     const reti = metodiCoinValutaP2P(c);
     const mc = Array.isArray(metodi) ? metodi : [];
@@ -112327,7 +112416,9 @@ function valutaVistaP2P(cod, metodi){
   if (c !== 'USDT' || !usdtVistoP2P()) return false;
   if (metodi === undefined) return true;
   const m = Array.isArray(metodi) ? metodi : [];
-  return m.length > 0 && m.every(x => !!reteUsdtDaMetodoP2P(x));
+  /* ...e la rete Solana solo con la leva delle monete nuove (7 dic 2026) */
+  return m.length > 0 && m.every(x => { const r = reteUsdtDaMetodoP2P(x);
+    return !!r && !(typeof reteNuovaSpentaP2P === 'function' && reteNuovaSpentaP2P(r)); });
 }
 function valutaOrdineP2P(o){
   const f = String((o && o.fiat) || '').toUpperCase();
@@ -112350,7 +112441,8 @@ function valutaOrdineP2P(o){
   return f || P2P_VALUTA;
 }
 function metodiValutaP2P(cod){
-  if (String(cod || '').toUpperCase() === 'USDT') return P2P_METODI_USDT;
+  if (String(cod || '').toUpperCase() === 'USDT')
+    return typeof metodiUsdtVistiP2P === 'function' ? metodiUsdtVistiP2P() : P2P_METODI_USDT;
   /* ...e senza il contante per posta a leva spenta (17 nov 2026, leva-posta) */
   const senzaPosta = typeof metodiOffertiP2P === 'function'
     ? (l => metodiOffertiP2P(l, typeof postaAttivaP2P === 'function' && postaAttivaP2P()))
@@ -112389,6 +112481,8 @@ const P2P_BADGE_RETI_COIN = {
   bnb: '<svg class="p2p-rete-badge" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#F3BA2F"/><path fill="#FFF" d="M16 6.5l3.2 3.2-3.2 3.2-3.2-3.2zM9.7 12.8l3.2 3.2-3.2 3.2L6.5 16zM22.3 12.8l3.2 3.2-3.2 3.2-3.2-3.2zM16 12.8l3.2 3.2-3.2 3.2-3.2-3.2zM16 19.1l3.2 3.2-3.2 3.2-3.2-3.2z"/></svg>',
   solana: '<svg class="p2p-rete-badge" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#111"/><path fill="#14F195" d="M10.5 9.5h13l-2.5 2.6H8z"/><path fill="#80ECFF" d="M8 14.7h13l2.5 2.6h-13z"/><path fill="#9945FF" d="M10.5 19.9h13L21 22.5H8z"/></svg>'
 };
+/* ...e gli USDT su Solana (7 dic 2026, p2p-reti-monete) portano lo stesso */
+P2P_BADGE_RETI_USDT.solana = P2P_BADGE_RETI_COIN.solana;
 /* PURA: il bollino della rete di una valuta coi suoi metodi — solo a rete
    UNICA (la regola degli USDT: «se l'ordine e' tutte e due le reti basta
    solo il simbolo») e solo dove la valuta ne ha piu' d'una, cioe' USDT e
@@ -112406,7 +112500,8 @@ function badgeReteValutaP2P(cod, metodi){
   const reti = [...new Set(m.map(x => reteCoinDaMetodoP2P(x))
     .filter(r => r && r.coin === vc.coin).map(r => r.chiave))];
   if (reti.length !== 1) return '';
-  const k = reti[0].replace(/^usde-/, '');
+  /* USDC come USDe (7 dic 2026): la chiave della rete dopo il trattino */
+  const k = reti[0].replace(/^(?:usde|usdc)-/, '');
   return k === 'ethereum' ? P2P_BADGE_RETI_USDT.ethereum : (P2P_BADGE_RETI_COIN[k] || '');
 }
 /* la bandierina della valuta col suo bollino, per la tendina di Pubblica */
@@ -112710,6 +112805,47 @@ function tronValidoP2P(s){
   const h = sha256P2P(sha256P2P(b.slice(0, 21)));
   return h[0] === b[21] && h[1] === b[22] && h[2] === b[23] && h[3] === b[24];
 }
+/* BASE58CHECK (7 dic 2026, cantiere p2p-reti-monete): i byte interi e
+   se gli ultimi quattro sono i primi quattro del doppio SHA-256 di quelli
+   davanti — il controllo di bitcoin, che Litecoin, Dogecoin e Zcash
+   trasparente hanno ereditato. {byte, ok}, o null se non e' Base58 */
+function base58CheckP2P(s){
+  const b = base58P2P(s);
+  if (!b || b.length < 5) return null;
+  const n = b.length - 4;
+  const h = sha256P2P(sha256P2P(b.slice(0, n)));
+  return {byte: b, ok: h[0] === b[n] && h[1] === b[n + 1] && h[2] === b[n + 2] && h[3] === b[n + 3]};
+}
+/* BECH32 E BECH32M (BIP 173 e 350, gli indirizzi ltc1… di Litecoin):
+   {hrp, dati (a 5 bit, senza il controllo), m (Bech32m)} se il controllo
+   torna, o null. Tutte minuscole o tutte maiuscole, al piu' 90 segni. */
+const ALFABETO_B32_P2P = 'qpzry9x8gf2tvdw0s3jn54khce6mua7l';
+function bech32P2P(testo){
+  const t = String(testo || '');
+  if (!t || t.length > 90 || (t !== t.toLowerCase() && t !== t.toUpperCase())) return null;
+  const l = t.toLowerCase();
+  const p = l.lastIndexOf('1');
+  if (p < 1 || l.length - p - 1 < 6) return null;
+  const hrp = l.slice(0, p), dati = [];
+  for (const ch of l.slice(p + 1)) {
+    const v = ALFABETO_B32_P2P.indexOf(ch);
+    if (v < 0) return null;
+    dati.push(v);
+  }
+  const G = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3];
+  let c = 1;
+  const passa = x => {
+    const b = c >>> 25;
+    c = ((c & 0x1ffffff) << 5) ^ x;
+    for (let i = 0; i < 5; i++) if ((b >>> i) & 1) c ^= G[i];
+  };
+  for (const ch of hrp) passa(ch.charCodeAt(0) >> 5);
+  passa(0);
+  for (const ch of hrp) passa(ch.charCodeAt(0) & 31);
+  dati.forEach(passa);
+  if (c !== 1 && c !== 0x2bc830a3) return null;
+  return {hrp: hrp, dati: dati.slice(0, -6), m: c !== 1};
+}
 /* EIP-55: tutto minuscolo o tutto maiuscolo e' un indirizzo SENZA
    controllo (vale, ma un refuso non si vede); misto deve tornare col
    Keccak dell'indirizzo in minuscolo, lettera per lettera */
@@ -112755,13 +112891,41 @@ function reteIndirizzoP2P(testo){
   }
   if (/^(?:lightning:)?(?:lnbc|lntb|lntbs|lnbcrt|lnurl)[0-9a-z]+$/i.test(s)
       || /^[a-z0-9._-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(s)) return {forma: 'lightning', valido: true};
+  /* LITECOIN, DOGECOIN E ZCASH (7 dic 2026, cantiere p2p-reti-monete):
+     le catene nate da bitcoin. Gli indirizzi vecchi sono il Base58Check di
+     bitcoin col LORO byte della rete davanti — Litecoin 48 (L…) e 50
+     (M…), Dogecoin 30 (D…) e 22 (A… o 9…), Zcash DUE byte, 0x1CB8 (t1…)
+     e 0x1CBD (t3…) — e i nuovi di Litecoin sono il Bech32 di bitcoin con
+     «ltc» davanti. Si guardano PRIMA di Liquid e di bitcoin, che hanno lo
+     stesso alfabeto: e' il byte della rete che le separa, col controllo.
+     Le due porte chiuse si riconoscono per dirlo chiaro: MWEB di
+     Litecoin (ltcmweb1…) e gli indirizzi Zcash che non cominciano con t1
+     o t3 (gli schermati zs1… e u1…, e i TEX degli exchange, tex1…):
+     `mweb` e `schermato`, fermati da `giudiceIndirizzoCoinP2P`. */
+  if (/^ltcmweb1[02-9ac-hj-np-z]{20,}$/i.test(s)) return {forma: 'litecoin', valido: true, mweb: true};
+  if (/^ltc1[02-9ac-hj-np-z]{8,87}$/i.test(s)) {
+    const x = bech32P2P(s);
+    const n = x ? x.dati.length : 0, v = x ? x.dati[0] : -1;
+    return {forma: 'litecoin', valido: !!x && x.hrp === 'ltc'
+      && ((v === 0 && !x.m && (n === 33 || n === 53)) || (v === 1 && x.m && n === 53))};
+  }
+  if (/^(?:zs1|u1|tex1)[02-9ac-hj-np-z]{30,}$/i.test(s)) return {forma: 'zcash', valido: true, schermato: true};
+  if (/^[LMDA9][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(s) || /^t[13][1-9A-HJ-NP-Za-km-z]{33}$/.test(s)) {
+    const x = base58CheckP2P(s);
+    const b = x ? x.byte : null;
+    if (b && b.length === 25 && (b[0] === 48 || b[0] === 50)) return {forma: 'litecoin', valido: x.ok};
+    if (b && b.length === 25 && (b[0] === 30 || b[0] === 22)) return {forma: 'dogecoin', valido: x.ok};
+    if (b && b.length === 26 && b[0] === 0x1C && (b[1] === 0xB8 || b[1] === 0xBD)) return {forma: 'zcash', valido: x.ok};
+  }
   if (/^(?:lq1|ex1|tlq1|tex1)[0-9a-z]{20,}$/i.test(s) || /^VJL[1-9A-HJ-NP-Za-km-z]{60,}$/.test(s))
     return {forma: 'liquid', valido: true};
   if (/^(?:bitcoin:)?(?:bc1|tb1|bcrt1)[0-9a-z]{8,87}$/i.test(s)
       || /^[13mn2][1-9A-HJ-NP-Za-km-z]{25,34}$/.test(s)) return {forma: 'bitcoin', valido: true};
   return null;
 }
-const P2P_NOME_FORMA_USDT = {tron: 'Tron', evm: 'Ethereum', monero: 'Monero', solana: 'Solana'};
+const P2P_NOME_FORMA_USDT = {tron: 'Tron', evm: 'Ethereum', monero: 'Monero', solana: 'Solana',
+  /* ...e le catene nate da bitcoin (7 dic 2026, cantiere p2p-reti-monete) */
+  litecoin: 'Litecoin', dogecoin: 'Dogecoin', zcash: 'Zcash'};
 /* PURA: il giudice dell'indirizzo USDT di chi riceve, per la rete dello
    scambio (`r` = una voce di P2P_RETI_USDT). '' = va bene; sennò la
    frase da dire, che nomina la rete sbagliata e quella giusta. */
@@ -112798,6 +112962,13 @@ function giudiceTxidUsdtP2P(testo, r){
   const s = String(testo || '').trim();
   if (!s) return 'Incolla l\'id della transazione: lo trovi nel tuo wallet, nei dettagli dell\'invio';
   const evm = /^0x[0-9a-fA-F]{64}$/.test(s), tron = /^[0-9a-fA-F]{64}$/.test(s);
+  /* SOLANA (7 dic 2026, p2p-reti-monete): la firma della transazione, 64
+     byte in Base58 (86-88 caratteri), come per USDe e SOL */
+  if (r.forma === 'solana') {
+    if (evm || tron) return '⚠️ Questo id ha la forma di Tron o di una rete 0x, ma lo scambio è su Solana: controlla da che rete hai mandato';
+    const b = /^[1-9A-HJ-NP-Za-km-z]{80,90}$/.test(s) ? base58P2P(s) : null;
+    return b && b.length === 64 ? '' : 'Questo non sembra l\'id di una transazione su Solana: copialo di nuovo dal wallet';
+  }
   if (r.forma === 'tron' && evm)
     return '⚠️ Questo id ha la forma di Ethereum, ma lo scambio è su Tron: controlla da che rete hai mandato';
   if (r.forma === 'evm' && tron)
@@ -112814,6 +112985,12 @@ function giudiceTxidUsdtP2P(testo, r){
 function qrUsdtP2P(r, indirizzo, importo){
   const a = String(indirizzo || '').trim();
   if (!r || !a) return '';
+  /* su Solana (7 dic 2026) Solana Pay: l'indirizzo, la cifra in USDT
+     interi e il mint del vero USDT, che il wallet controlla da se' */
+  if (r.forma === 'solana') {
+    const q = Math.floor(Number(importo) || 0);
+    return 'solana:' + a + '?' + (q > 0 ? 'amount=' + q + '&' : '') + 'spl-token=' + r.contratto;
+  }
   if (r.forma !== 'evm') return a;
   const n = Math.floor(Number(importo) || 0);
   return 'ethereum:' + r.contratto + '@' + r.catena + '/transfer?address=' + a
@@ -112900,6 +113077,58 @@ const P2P_RETI_COIN = [
    esplora: 'https://bscscan.com', esploraNome: 'BscScan'},
   {coin: 'USDe', chiave: 'usde-solana', logo: 'usde', prezzo: 'usde', nome: 'Solana', metodo: 'USDe (Solana)',
    forma: 'solana', token: 'DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT',
+   esplora: 'https://solscan.io', esploraNome: 'Solscan'},
+  /* LE MONETE NUOVE (7 dic 2026, cantiere p2p-reti-monete; Lollo dal
+     gruppo, Andrea: «se sono tutte verificabili tramite una mempool, ok,
+     va bene, USDC sì»). Funzionano come ETH: una valuta in cima a
+     «Pubblica», l'importo scritto nella moneta, il controllo
+     dell'indirizzo, il QR, l'id della transazione a «Ho inviato» e il
+     link all'explorer. L'explorer di ognuna e' stato aperto il 7 dic
+     2026, pagina della transazione e dell'indirizzo, e su ognuno l'id
+     dice a chi e quanto (nessuna e' privata come Monero): Solscan,
+     BscScan, Litecoin Space (la copia di mempool.space), Tronscan,
+     Blockchair per Dogecoin, Zcash Explorer. Le tre catene nate da
+     bitcoin portano i percorsi del loro explorer (`percorsoTx`,
+     `percorsoIndirizzo`); `inizio` e' la riga sotto il campo
+     dell'indirizzo (`notaReteCoinP2P`), `ph` il suo segnaposto.
+     DUE PORTE CHIUSE, perche' la prova non si vedrebbe: gli indirizzi
+     MWEB di Litecoin e quelli schermati di Zcash (zs…, u1…), fermati
+     dal giudice (`giudiceIndirizzoCoinP2P`). Zcash si scambia solo dagli
+     indirizzi trasparenti t1… e t3….
+     USDC su Ethereum, Arbitrum e Base (sei decimali su tutte e tre, il
+     contratto nativo di Circle, non i ponti) e su Solana (il suo mint),
+     dalla pagina degli indirizzi di Circle, letta il 7 dic 2026.
+     `nuova` = dietro la leva P2P_MONETE_NUOVE_ATTIVO del server
+     (`coinNuoveVisteP2P`): spenta, non si offrono e non si mostrano. */
+  {coin: 'SOL', chiave: 'sol', nome: 'Solana', metodo: 'SOL (Solana)', forma: 'solana', nuova: true,
+   ph: 'Il tuo indirizzo Solana (32-44 caratteri)', inizio: 'l\'indirizzo del tuo wallet Solana (32-44 caratteri)',
+   esplora: 'https://solscan.io', esploraNome: 'Solscan'},
+  {coin: 'BNB', chiave: 'bnb', nome: 'BNB Chain', metodo: 'BNB (BNB Chain)', forma: 'evm', catena: 56, nuova: true,
+   inizio: 'l\'indirizzo comincia con 0x',
+   esplora: 'https://bscscan.com', esploraNome: 'BscScan'},
+  {coin: 'LTC', chiave: 'ltc', nome: 'Litecoin', metodo: 'LTC (Litecoin)', forma: 'litecoin', nuova: true,
+   ph: 'ltc1…, L… o M…', inizio: 'l\'indirizzo comincia con ltc1, L o M',
+   esplora: 'https://litecoinspace.org', esploraNome: 'Litecoin Space', percorsoTx: '/tx/', percorsoIndirizzo: '/address/'},
+  {coin: 'TRX', chiave: 'trx', nome: 'Tron', metodo: 'TRX (Tron)', forma: 'tron', nuova: true,
+   ph: 'T… (34 caratteri)', inizio: 'l\'indirizzo comincia con T',
+   esplora: 'https://tronscan.org', esploraNome: 'Tronscan', percorsoTx: '/#/transaction/', percorsoIndirizzo: '/#/address/'},
+  {coin: 'DOGE', chiave: 'doge', nome: 'Dogecoin', metodo: 'DOGE (Dogecoin)', forma: 'dogecoin', nuova: true,
+   ph: 'D… (34 caratteri)', inizio: 'l\'indirizzo comincia con D, A o 9',
+   esplora: 'https://blockchair.com/dogecoin', esploraNome: 'Blockchair', percorsoTx: '/transaction/', percorsoIndirizzo: '/address/'},
+  {coin: 'ZEC', chiave: 'zec', nome: 'Zcash', metodo: 'ZEC (Zcash)', forma: 'zcash', nuova: true,
+   ph: 't1… o t3… (35 caratteri)', inizio: 'l\'indirizzo trasparente, che comincia con t1 o t3',
+   esplora: 'https://mainnet.zcashexplorer.app', esploraNome: 'Zcash Explorer', percorsoTx: '/transactions/', percorsoIndirizzo: '/address/'},
+  {coin: 'USDC', chiave: 'usdc-ethereum', logo: 'usdc', prezzo: 'usdc', nome: 'Ethereum', metodo: 'USDC (Ethereum)',
+   forma: 'evm', catena: 1, token: '0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', decimaliToken: 6, nuova: true,
+   esplora: 'https://etherscan.io', esploraNome: 'Etherscan'},
+  {coin: 'USDC', chiave: 'usdc-arbitrum', logo: 'usdc', prezzo: 'usdc', nome: 'Arbitrum', metodo: 'USDC (Arbitrum)',
+   forma: 'evm', catena: 42161, token: '0xaf88d065e77c8cC2239327C5EDb3A432268e5831', decimaliToken: 6, nuova: true,
+   esplora: 'https://arbiscan.io', esploraNome: 'Arbiscan'},
+  {coin: 'USDC', chiave: 'usdc-base', logo: 'usdc', prezzo: 'usdc', nome: 'Base', metodo: 'USDC (Base)',
+   forma: 'evm', catena: 8453, token: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', decimaliToken: 6, nuova: true,
+   esplora: 'https://basescan.org', esploraNome: 'Basescan'},
+  {coin: 'USDC', chiave: 'usdc-solana', logo: 'usdc', prezzo: 'usdc', nome: 'Solana', metodo: 'USDC (Solana)',
+   forma: 'solana', token: 'EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v', nuova: true,
    esplora: 'https://solscan.io', esploraNome: 'Solscan'}
 ];
 /* la chiave del disegno e quella del cambio di una voce: USDe ne ha una
@@ -112925,6 +113154,14 @@ function reteCoinDaMetodoP2P(m){
 }
 function coinVistoP2P(){
   return typeof myP2PCoin !== 'undefined' && !!myP2PCoin;
+}
+/* ...e le monete nuove (7 dic 2026, cantiere p2p-reti-monete): la LORO
+   leva, `p2p_coin_nuove` di /api/me (P2P_MONETE_NUOVE_ATTIVO del server,
+   accesa di serie), l'interruttore d'emergenza delle sole nuove. Vale
+   INSIEME ai cancelli di sempre: per le monete `coinVistoP2P`, per la rete
+   Solana degli USDT `usdtVistoP2P` (`reteNuovaSpentaP2P`) */
+function coinNuoveVisteP2P(){
+  return typeof myP2PCoinNuove !== 'undefined' && !!myP2PCoinNuove;
 }
 /* PURA: fra questi metodi c'e' ETH o XMR? */
 function metodiConCoinP2P(metodi){
@@ -113009,6 +113246,13 @@ function giudiceIndirizzoCoinP2P(testo, r){
     return '⚠️ Questo è un indirizzo ' + (P2P_NOME_FORMA_USDT[d.forma] || d.forma) + ', non '
       + (r.forma === 'evm' && r.nome !== 'Ethereum' ? r.nome + ' (che usa gli indirizzi 0x)' : r.nome)
       + ': con la rete sbagliata i fondi si perdono. ' + serve;
+  /* LE DUE PORTE CHIUSE (7 dic 2026, cantiere p2p-reti-monete): un invio
+     a MWEB o a un indirizzo Zcash schermato non si vede sull'explorer, e
+     in una disputa la prova non ci sarebbe */
+  if (d.mweb)
+    return '⚠️ Qui vanno solo gli indirizzi Litecoin che cominciano con ltc1, L o M (non MWEB): copia dal tuo wallet uno di quelli';
+  if (d.schermato)
+    return '⚠️ Qui vanno solo gli indirizzi Zcash che cominciano con t1 o t3: copia dal tuo wallet uno di quelli';
   if (!d.valido)
     return 'In questo indirizzo c\'è un carattere sbagliato (il controllo non torna): copialo di nuovo dal tuo wallet';
   if (d.forma === 'monero' && d.rete !== 'mainnet')
@@ -113061,10 +113305,12 @@ function importoCoinP2P(euro, eurPerUno){
   return s.slice(0, -6) + '.' + s.slice(-6);
 }
 /* il cambio di adesso per una moneta (euro per UNA moneta), o 0 */
-let cambioCoinP2P = {eth: 0, xmr: 0, usde: 0};
+/* ...con le monete nuove (7 dic 2026): le stesse chiavi di
+   `P2P_COIN_GECKO` del server, che le legge da CoinGecko in una domanda */
+let cambioCoinP2P = {eth: 0, xmr: 0, usde: 0, sol: 0, bnb: 0, ltc: 0, trx: 0, doge: 0, zec: 0, usdc: 0};
 function impostaCambioCoinP2P(c){
   if (!c || typeof c !== 'object') return;
-  for (const k of ['eth', 'xmr', 'usde']) {
+  for (const k of ['eth', 'xmr', 'usde', 'sol', 'bnb', 'ltc', 'trx', 'doge', 'zec', 'usdc']) {
     const v = Number(c[k]) || 0;
     cambioCoinP2P[k] = v > 0 ? v : 0;
   }
@@ -113080,15 +113326,30 @@ function qrCoinP2P(r, indirizzo, importo){
   if (!r || !a) return '';
   const q = /^\d+\.\d{6}$/.test(String(importo || '')) ? String(importo) : '';
   if (r.forma === 'evm') {
-    const wei = q ? q.replace('.', '').replace(/^0+(?=\d)/, '') + '000000000000' : '';
-    /* un TOKEN (USDe, 18 decimali su ogni rete EVM, come l'ether):
-       l'EIP-681 del trasferimento, col contratto e la catena davanti —
-       il wallet che lo legge sceglie da se' rete e token giusti */
+    /* la cifra nelle unita' piu' piccole: sei decimali scritti, e gli
+       zeri che mancano ai decimali della moneta — 18 per l'ether, il BNB
+       e USDe, 6 per USDC (`decimaliToken`, 7 dic 2026) */
+    const dec = Number(r.decimaliToken) || 18;
+    const wei = q ? (q.replace('.', '') + '0'.repeat(Math.max(0, dec - 6))).replace(/^0+(?=\d)/, '') : '';
+    /* un TOKEN (USDe, USDC): l'EIP-681 del trasferimento, col contratto e
+       la catena davanti — il wallet che lo legge sceglie da se' rete e
+       token giusti */
     if (r.token) return 'ethereum:' + r.token + '@' + r.catena + '/transfer?address=' + a + (wei ? '&uint256=' + wei : '');
+    /* ...e la moneta della catena (ETH, e il BNB con la catena 56 dentro) */
     return 'ethereum:' + a + '@' + r.catena + (wei ? '?value=' + wei : '');
   }
-  /* Solana Pay: l'indirizzo, la cifra in unita' intere e il mint del token */
-  if (r.forma === 'solana') return 'solana:' + a + '?' + (q ? 'amount=' + q + '&' : '') + 'spl-token=' + r.token;
+  /* Solana Pay: l'indirizzo, la cifra in unita' intere e, per un token,
+     il suo mint (il SOL della catena non ne ha, 7 dic 2026) */
+  if (r.forma === 'solana') {
+    const extra = (q ? ['amount=' + q] : []).concat(r.token ? ['spl-token=' + r.token] : []);
+    return 'solana:' + a + (extra.length ? '?' + extra.join('&') : '');
+  }
+  /* le catene nate da bitcoin, col loro schema e la cifra in monete
+     intere (BIP 21, e ZIP 321 per Zcash); su Tron uno schema comune non
+     c'e': l'indirizzo e basta, come per gli USDT (7 dic 2026) */
+  if (r.forma === 'litecoin' || r.forma === 'dogecoin' || r.forma === 'zcash')
+    return r.forma + ':' + a + (q ? '?amount=' + q : '');
+  if (r.forma === 'tron') return a;
   return 'monero:' + a + (q ? '?tx_amount=' + q : '');
 }
 /* PURA: il link all'explorer. Su Ethereum la transazione e l'indirizzo;
@@ -113097,6 +113358,10 @@ function qrCoinP2P(r, indirizzo, importo){
 function esploraCoinP2P(r, cosa, valore){
   const v = encodeURIComponent(String(valore || '').trim());
   if (!r || !v) return '';
+  /* le monete nuove portano i percorsi del LORO explorer (7 dic 2026,
+     cantiere p2p-reti-monete): Litecoin Space, Tronscan, Blockchair,
+     Zcash Explorer. Tutte e quattro mostrano anche gli indirizzi */
+  if (r.percorsoTx) return r.esplora + (cosa === 'tx' ? r.percorsoTx : r.percorsoIndirizzo) + v;
   if (r.forma === 'evm') return r.esplora + '/' + (cosa === 'tx' ? 'tx' : 'address') + '/' + v;
   if (r.forma === 'solana') return r.esplora + '/' + (cosa === 'tx' ? 'tx' : 'account') + '/' + v;
   return cosa === 'tx' ? r.esplora + '/tx/' + v : '';
@@ -113121,6 +113386,21 @@ const P2P_LOGHI_COIN = {eth: '<svg class="p2p-coin-svg" xmlns="http://www.w3.org
 /* il dollaro di Ethena dentro il suo anello aperto, bianco sul nero (il
    logo di USDe, ridisegnato a mano a 32×32) */
 P2P_LOGHI_COIN.usde = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#1C1C1C"/><g fill="none" stroke="#FFF" stroke-width="1.7" stroke-linecap="round"><path d="M13.34 5.33A11 11 0 0 0 13.34 26.67M18.66 5.33A11 11 0 0 1 18.66 26.67"/><path d="M16 6.6v2.6M16 22.8v2.6M20 11.7c0-1.6-1.8-2.6-4-2.6s-4 1.1-4 2.9c0 4 8 2.3 8 6.3 0 1.8-1.8 2.8-4 2.8s-4-1-4-2.6"/></g></svg>';
+/* I LOGHI DELLE MONETE NUOVE (7 dic 2026, cantiere p2p-reti-monete), nei
+   colori e nelle forme dei loghi ufficiali, 32×32 come gli altri: le tre
+   barre di Solana sul nero, i rombi di BNB sul giallo, la Ł di Litecoin
+   sul blu, il triangolo di Tron sul rosso (lo stesso del bollino degli
+   USDT), la Ð di Dogecoin sull'oro, la Z di Zcash coi due trattini sul
+   giallo e il dollaro di USDC fra le due parentesi sul blu di Circle.
+   Una riga sola per logo, senza apici singoli e senza «;» dentro, come
+   le sorelle */
+P2P_LOGHI_COIN.sol = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#111"/><path fill="#14F195" d="M10.5 9.2h13.7l-2.7 2.8H7.8z"/><path fill="#80ECFF" d="M7.8 14.6h13.7l2.7 2.8H10.5z"/><path fill="#9945FF" d="M10.5 20h13.7l-2.7 2.8H7.8z"/></svg>';
+P2P_LOGHI_COIN.bnb = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#F3BA2F"/><path fill="#FFF" d="M12.116 14.404L16 10.52l3.886 3.886 2.26-2.26L16 6l-6.144 6.144 2.26 2.26zM6 16l2.26-2.26L10.52 16l-2.26 2.26L6 16zm6.116 1.596L16 21.48l3.886-3.886 2.26 2.259L16 26l-6.144-6.144-.003-.003 2.263-2.257zM21.48 16l2.26-2.26L26 16l-2.26 2.26L21.48 16zm-3.188-.002h.002V16L16 18.294l-2.291-2.29-.004-.004.004-.003.401-.402.195-.195L16 13.706l2.293 2.293z"/></svg>';
+P2P_LOGHI_COIN.ltc = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#345D9D"/><path fill="#FFF" d="M10.427 19.214L9 19.768l.688-2.759 1.444-.58L13.213 8h5.129l-1.519 6.196 1.41-.571-.68 2.75-1.427.571-.848 3.483H23L22.127 24H9.252z"/></svg>';
+P2P_LOGHI_COIN.trx = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#EF0027"/><path fill="#FFF" d="M21.932 9.913L7.5 7.257l7.595 19.112 10.583-12.894-3.746-3.562zm-.232 1.17l2.208 2.099-6.038 1.093 3.83-3.192zm-5.142 2.973l-6.364-5.278 10.402 1.914-4.038 3.364zm-.453.934l-1.038 8.58L9.472 9.487l6.633 5.502zm.96.455l6.687-1.21-7.67 9.343.983-8.133z"/></svg>';
+P2P_LOGHI_COIN.doge = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#C2A633"/><path fill="#FFF" d="M13.248 14.61h4.314v2.286h-4.314v4.818h2.721c1.077 0 1.958-.145 2.644-.437.686-.291 1.224-.694 1.615-1.21a4.4 4.4 0 0 0 .796-1.815 11.4 11.4 0 0 0 .21-2.252 11.4 11.4 0 0 0-.21-2.252 4.396 4.396 0 0 0-.796-1.815c-.391-.516-.93-.919-1.615-1.21-.686-.292-1.567-.437-2.644-.437h-2.721v4.325zm-2.766 2.286H9v-2.285h1.482V8h6.549c1.21 0 2.257.21 3.142.627.885.419 1.607.99 2.168 1.715.56.724.977 1.572 1.25 2.543.273.971.409 2.01.409 3.115a11.47 11.47 0 0 1-.41 3.115c-.272.97-.689 1.819-1.25 2.543-.56.725-1.282 1.296-2.167 1.715-.885.418-1.933.627-3.142.627h-6.549v-7.104z"/></svg>';
+P2P_LOGHI_COIN.zec = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#F4B728"/><path fill="#231F20" d="M15 6.5h2v3h4.5v2.4l-6.4 8.2h6.4v2.4H17v3h-2v-3h-4.5v-2.4l6.4-8.2h-6.4V9.5H15z"/></svg>';
+P2P_LOGHI_COIN.usdc = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" aria-hidden="true" focusable="false"><circle cx="16" cy="16" r="16" fill="#2775CA"/><g fill="none" stroke="#FFF" stroke-width="2" stroke-linecap="round"><path d="M13.2 5.4A11 11 0 0 0 13.2 26.6M18.8 5.4A11 11 0 0 1 18.8 26.6"/><path d="M16 6.8v2.4M16 22.8v2.4M19.9 11.8c0-1.6-1.8-2.6-3.9-2.6s-3.9 1.1-3.9 2.9c0 4 7.8 2.3 7.8 6.3 0 1.8-1.8 2.8-3.9 2.8s-3.9-1-3.9-2.6"/></g></svg>';
 
 /* ═══ ETH, MONERO E USDe COME VALUTE (16 nov 2026, cantiere
    p2p-monete-valute) ══════════════════════════════════════════════════
@@ -113152,7 +113432,18 @@ P2P_LOGHI_COIN.usde = '<svg class="p2p-coin-svg" xmlns="http://www.w3.org/2000/s
 const P2P_VALUTE_COIN = [
   {cod: 'ETH', nome: 'Ethereum', segno: 'ETH', coin: 'ETH', logo: 'eth', decimali: 6},
   {cod: 'XMR', nome: 'Monero', segno: 'XMR', coin: 'XMR', logo: 'xmr', decimali: 6},
-  {cod: 'USDE', nome: 'USDe', segno: 'USDe', coin: 'USDe', logo: 'usde', decimali: 2}
+  {cod: 'USDE', nome: 'USDe', segno: 'USDe', coin: 'USDe', logo: 'usde', decimali: 2},
+  /* LE MONETE NUOVE (7 dic 2026, cantiere p2p-reti-monete), dietro la loro
+     leva (`nuova`): sei decimali come ETH; due per TRX e DOGE, che valgono
+     centesimi, e per USDC, il dollaro, come USDe. Ognuna la sua lista: le
+     sue reti di P2P_RETI_COIN (USDC ne ha quattro, le altre una) */
+  {cod: 'SOL', nome: 'Solana', segno: 'SOL', coin: 'SOL', logo: 'sol', decimali: 6, nuova: true},
+  {cod: 'BNB', nome: 'BNB', segno: 'BNB', coin: 'BNB', logo: 'bnb', decimali: 6, nuova: true},
+  {cod: 'LTC', nome: 'Litecoin', segno: 'LTC', coin: 'LTC', logo: 'ltc', decimali: 6, nuova: true},
+  {cod: 'TRX', nome: 'Tron', segno: 'TRX', coin: 'TRX', logo: 'trx', decimali: 2, nuova: true},
+  {cod: 'DOGE', nome: 'Dogecoin', segno: 'DOGE', coin: 'DOGE', logo: 'doge', decimali: 2, nuova: true},
+  {cod: 'ZEC', nome: 'Zcash', segno: 'ZEC', coin: 'ZEC', logo: 'zec', decimali: 6, nuova: true},
+  {cod: 'USDC', nome: 'USDC', segno: 'USDC', coin: 'USDC', logo: 'usdc', decimali: 2, nuova: true}
 ];
 /* nel catalogo di tutte le valute, col logo al posto della bandierina:
    a chi non le vede le toglie `valuteVisibiliP2P` */
@@ -113167,7 +113458,9 @@ function valutaCoinP2P(cod){
 /* i metodi di una valuta-moneta: le sue reti, nell'ordine del catalogo */
 function metodiCoinValutaP2P(cod){
   const v = valutaCoinP2P(cod);
-  return v ? P2P_RETI_COIN.filter(r => r.coin === v.coin).map(r => r.metodo) : [];
+  /* (7 dic 2026, p2p-reti-monete) meno le reti nuove a leva spenta */
+  return v ? P2P_RETI_COIN.filter(r => r.coin === v.coin
+    && !(typeof reteNuovaSpentaP2P === 'function' && reteNuovaSpentaP2P(r))).map(r => r.metodo) : [];
 }
 /* PURA: l'importo come lo scrive il metodo, col PUNTO e senza zeri in
    coda («0.0153», «50»), arrotondato ai decimali della moneta */
@@ -113378,6 +113671,8 @@ function notaReteCoinP2P(r){
   if (r.token) return r.forma === 'solana'
     ? 'Solo ' + r.coin + ' sulla rete Solana: l\'indirizzo del tuo wallet Solana (32-44 caratteri).'
     : 'Solo ' + r.coin + ' sulla rete ' + r.nome + ': l\'indirizzo comincia con 0x.';
+  /* le monete nuove dicono da se' come comincia l'indirizzo (7 dic 2026) */
+  if (r.inizio) return 'Solo ' + r.coin + ' sulla rete ' + r.nome + ': ' + r.inizio + '.';
   return r.forma === 'evm'
     ? 'Solo ETH sulla rete Ethereum: l\'indirizzo comincia con 0x.'
     : 'Solo XMR sulla rete principale di Monero: l\'indirizzo comincia con 4 o con 8.';
@@ -117009,9 +117304,13 @@ function iconaMetodiP2P(metodi){
 /* i metodi del FILTRO del libro: quelli dell'euro, e le reti USDT per
    chi gli ordini in USDT li vede (1 nov 2026, cantiere p2p-usdt) */
 function metodiFiltroP2P(){
-  const base = typeof usdtVistoP2P === 'function' && usdtVistoP2P() ? P2P_METODI.concat(P2P_METODI_USDT) : P2P_METODI;
+  /* (7 dic 2026, p2p-reti-monete) senza le reti nuove a leva spenta */
+  const viste = l => l.filter(m => !(typeof reteNuovaSpentaP2P === 'function'
+    && reteNuovaSpentaP2P((typeof reteUsdtDaMetodoP2P === 'function' && reteUsdtDaMetodoP2P(m))
+      || (typeof reteCoinDaMetodoP2P === 'function' && reteCoinDaMetodoP2P(m)))));
+  const base = typeof usdtVistoP2P === 'function' && usdtVistoP2P() ? P2P_METODI.concat(viste(P2P_METODI_USDT)) : P2P_METODI;
   /* ...e ETH e XMR a chi li vede (13 nov 2026, cantiere eth-xmr) */
-  return typeof coinVistoP2P === 'function' && coinVistoP2P() ? base.concat(P2P_METODI_COIN) : base;
+  return typeof coinVistoP2P === 'function' && coinVistoP2P() ? base.concat(viste(P2P_METODI_COIN)) : base;
 }
 /* i metodi che il foglio OFFRE (set 2026: il tabacchino solo a chi vende
    sats, perche' l'ordine Amazon lo genera lui).
@@ -117035,7 +117334,8 @@ function metodiPubblicabiliP2P(lato, onchain){
      per i due lati, e il tabacchino non c'e'. La valuta e' quella del
      foglio (`valutaFoglioP2P`; a rete on-chain solo con gli USDT on-chain) */
   if (typeof valutaFoglioP2P === 'function' && valutaFoglioP2P() === 'USDT'
-      && typeof P2P_METODI_USDT !== 'undefined') return P2P_METODI_USDT;
+      && typeof P2P_METODI_USDT !== 'undefined')
+    return typeof metodiUsdtVistiP2P === 'function' ? metodiUsdtVistiP2P() : P2P_METODI_USDT;
   /* in franchi i metodi svizzeri (14 nov 2026, cantiere p2p-chf) */
   /* ...senza il contante per posta a leva spenta (17 nov 2026, leva-posta) */
   const senzaPosta = typeof metodiOffertiP2P === 'function'
@@ -118186,7 +118486,9 @@ function valeNuovoOrdineP2P(v){
   /* ...e i franchi (14 nov 2026, cantiere p2p-chf) */
   const inChf = String(v.valuta || '').toUpperCase() === 'CHF';
   const segno = inUsdt ? 'USDT' : inChf ? 'CHF' : '€';
-  const retiUsdt = typeof P2P_METODI_USDT !== 'undefined' ? P2P_METODI_USDT : [];
+  /* (7 dic 2026) le reti che si offrono adesso: Solana con la sua leva */
+  const retiUsdt = typeof metodiUsdtVistiP2P === 'function' ? metodiUsdtVistiP2P()
+    : typeof P2P_METODI_USDT !== 'undefined' ? P2P_METODI_USDT : [];
   /* L'INTERVALLO OBBLIGATORIO (27 nov 2026, Andrea): «Fino a» e' il campo
      che serve, coi suoi «Scrivi l'importo…»; sotto il minimo, da una parte
      o dall'altra, «Troppo pochi» (frase approvata, come per i sats). Il
@@ -122538,7 +122840,8 @@ const P2P_FORME_RECAPITO = [
   ...(typeof P2P_RETI_USDT !== 'undefined' ? P2P_RETI_USDT : []).map(r => ({forma: 'usdt-' + r.rete, usdt: r,
     riconosce: new RegExp('^' + r.metodo.replace(/[()]/g, '\\$&') + '$', 'i'),
     campi: [{k: 'indirizzo', et: 'Il tuo indirizzo USDT su ' + r.nome + ' (' + r.standard + ')',
-             ph: r.forma === 'tron' ? 'T… (34 caratteri)' : '0x… (42 caratteri)', max: 80}],
+             ph: r.forma === 'tron' ? 'T… (34 caratteri)' : r.forma === 'solana' ? 'Il tuo indirizzo Solana (32-44 caratteri)'
+               : '0x… (42 caratteri)', max: 80}],
     componi: c => '⚠️ Manda solo su ' + r.nome + ', mai su un\'altra rete'
       + '\nRete: ' + r.nome + ' (' + r.standard + ')'
       + '\nIndirizzo: ' + c.indirizzo
@@ -122551,8 +122854,9 @@ const P2P_FORME_RECAPITO = [
   ...(typeof P2P_RETI_COIN !== 'undefined' ? P2P_RETI_COIN : []).map(r => ({forma: 'coin-' + r.chiave, coin: r,
     riconosce: new RegExp('^' + r.metodo.replace(/[()]/g, '\\$&') + '$', 'i'),
     campi: [{k: 'indirizzo', et: r.token ? 'Il tuo indirizzo ' + r.coin + ' su ' + r.nome : 'Il tuo indirizzo ' + r.nome + ' (' + r.coin + ')',
-             ph: r.forma === 'evm' ? '0x… (42 caratteri)' : r.forma === 'solana' ? 'Il tuo indirizzo Solana (32-44 caratteri)'
-               : '4… o 8… (95 caratteri)', max: 120}],
+             /* le monete nuove portano il loro segnaposto (`ph`, 7 dic 2026) */
+             ph: r.ph || (r.forma === 'evm' ? '0x… (42 caratteri)' : r.forma === 'solana' ? 'Il tuo indirizzo Solana (32-44 caratteri)'
+               : '4… o 8… (95 caratteri)'), max: 120}],
     componi: c => '⚠️ Manda solo ' + r.coin + ' sulla rete ' + r.nome
       + '\nRete: ' + r.nome + ' (' + r.coin + ')'
       + '\nIndirizzo: ' + c.indirizzo
@@ -124485,7 +124789,7 @@ function nomePassoEuroModP2P(d){
    la guarda coi suoi occhi sull'explorer — il server non chiama nessuna
    API. Il contratto si scrive per intero: un token falso puo' chiamarsi
    «USDT» anche lui, e su un explorer si distingue solo da li'. */
-const P2P_EXPLORER_USDT = {tron: 'tronscan.org', ethereum: 'etherscan.io'};
+const P2P_EXPLORER_USDT = {tron: 'tronscan.org', ethereum: 'etherscan.io', solana: 'solscan.io'};
 function guidaUsdtModP2P(d){
   const metodi = String((d && d.metodi) || '');
   const reti = P2P_RETI_USDT.filter(r => metodi.indexOf(r.metodo) >= 0);
@@ -125762,7 +126066,7 @@ function scambiP2P(){
      set 2026 lo stato vuoto non li nomina piu'). */
   if (!mostrati.length && !filtroAccesoMieiP2P(p2pMieiFiltro, p2pMieiVerso)) return '';
   if (!mostrati.length)
-    return '<div class="empty"><img class="scambi-img scambi-mini" ' + (typeof attrBannerScambiP2P === 'function' ? attrBannerScambiP2P() : 'src="/assets/scambi-monete.webp" width="883" height="300"') + ' alt="" onerror="this.remove()">'
+    return '<div class="empty"><img class="scambi-img scambi-mini" ' + (typeof attrBannerScambiP2P === 'function' ? attrBannerScambiP2P() : 'src="/assets/scambi-intestazione.webp" width="682" height="459"') + ' alt="" onerror="this.remove()">'
       + vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, p2pMieiFiltro, p2pMieiVerso)
       + '<button type="button" class="scopri-link" onclick="azzeraFiltroMieiP2P()">Togli il filtro</button></div>';
   const troppi = mostrati.length - P2P_SCAMBI_MAX;
@@ -126772,7 +127076,7 @@ function bannerNascostoPrimoOrdineP2P(){
    ordine» — lo stesso `vestitoInvioP2P` */
 function rigaPortaP2P(){
   const vestito = typeof vestitoInvioP2P === 'function' ? vestitoInvioP2P(false) : 'primary';
-  return '<div class="empty"><img class="scambi-img scambi-libro" ' + (typeof attrBannerScambiP2P === 'function' ? attrBannerScambiP2P() : 'src="/assets/scambi-monete.webp" width="883" height="300"') + ' alt="" onerror="this.remove()">'
+  return '<div class="empty"><img class="scambi-img scambi-libro" ' + (typeof attrBannerScambiP2P === 'function' ? attrBannerScambiP2P() : 'src="/assets/scambi-intestazione.webp" width="682" height="459"') + ' alt="" onerror="this.remove()">'
     + '<span class="empty-title">Per entrare oggi pubblica il tuo primo ordine.</span>'
     + 'Dalle 10:00 di domani si prende. '
     + '<button type="button" class="btn ' + vestito + '" onclick="apriNuovoOrdineP2P()">Pubblica il tuo primo ordine</button></div>';
@@ -127546,7 +127850,16 @@ const P2P_VT_COPPIE = {
   eth: '/assets/p2p-coppia-eth.webp',
   xmr: '/assets/p2p-coppia-xmr.webp',
   usde: '/assets/p2p-coppia-usde.webp',
-  chf: '/assets/p2p-coppia-chf.webp'
+  chf: '/assets/p2p-coppia-chf.webp',
+  /* le monete nuove (7 dic 2026, cantiere p2p-reti-monete, «vanno
+     benissimo» di Andrea): la chiave e' quella del logo (`logoCoinP2P`) */
+  sol: '/assets/p2p-coppia-sol.webp',
+  bnb: '/assets/p2p-coppia-bnb.webp',
+  ltc: '/assets/p2p-coppia-ltc.webp',
+  trx: '/assets/p2p-coppia-trx.webp',
+  doge: '/assets/p2p-coppia-doge.webp',
+  zec: '/assets/p2p-coppia-zec.webp',
+  usdc: '/assets/p2p-coppia-usdc.webp'
 };
 /* PURA: la chiave della coppia di un ordine, sempre una di quelle sopra */
 function coppiaVetrinaP2P(o){
@@ -137268,6 +137581,7 @@ async function avvia(){
     myP2PPosta = !!me.p2p_posta;
     myP2POnchainUsdt = !!me.p2p_onchain_usdt;
     myP2PCoin = !!me.p2p_coin;
+    myP2PCoinNuove = me.p2p_coin_nuove === true;
     /* ...e le pillole «No altcoin» e «No stablecoin» (18 nov 2026): la leva
        le offre, e quelle ricordate su questo telefono rientrano nel filtro */
     myP2PBitcoinOnly = !!me.p2p_bitcoin_only;

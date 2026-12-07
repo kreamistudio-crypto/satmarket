@@ -289,7 +289,8 @@ def main():
     r = pubblica(999, metodi=["USDT (Polygon)"])
     prova("una rete che non offriamo (Polygon): 400, e' un metodo dell'euro "
           "che dice USDT", (400, True),
-          (r.status_code, "Tron o Ethereum" in r.json()["detail"]))
+          # (7 dic 2026, cantiere p2p-reti-monete) ...e Solana
+          (r.status_code, "Tron, Ethereum o Solana" in r.json()["detail"]))
     r = pubblica(999, recapito=ETH)
     prova("chi vende su Tron e scrive un indirizzo Ethereum: 400, la rete "
           "sbagliata detta per nome", (400, True),
@@ -544,6 +545,66 @@ def main():
     r = gesto(999, oid6, "prendi", metodo="USDe (Arbitrum)", recapito=ETH)
     prova("...con un indirizzo 0x: preso, sulla rete scelta", (200, "USDe (Arbitrum)", ETH),
           (r.status_code, uno(999, oid6).get("metodo_scelto"), uno(999, oid6).get("recapito")))
+
+    # ---- 8) LE MONETE NUOVE (7 dic 2026, cantiere p2p-reti-monete, parte
+    # 2): Litecoin con un indirizzo vero della rete e la porta chiusa di
+    # MWEB, Zcash solo trasparente, gli USDT anche su Solana, e la leva
+    # d'emergenza delle sole nuove (`P2P_MONETE_NUOVE_ATTIVO`): spenta, il
+    # libro le nasconde, pubblicare dice 400 e prendere 409; USDe resta
+    print("\n[le monete nuove: gli indirizzi giusti, le porte chiuse, la leva]")
+    # gli scambi di sopra restano aperti: il tetto per persona si allarga,
+    # come i freni (che esista lo dice il collaudo del P2P on-chain)
+    SRV.P2P_ONCHAIN_APERTI_MAX = 50
+    SRV._cambio_coin_cache.update(ltc=80.0, zec=40.0, sol=120.0, quando=time.time())
+    LTC = "LVg2kJoFNg45Nbpy53h7Fe1wKyeXVRhMH9"
+    MWEB = ("ltcmweb1qq0vs2ujstqp5ctps9lmqk6gh2qkjrtgmsxuw0zq4z4lnyxdyl5ehsqfzqzk3r2"
+            "qe6qlkjm5a5wufd6")
+    ZS = "zs1z7rejlpsa98s2rrrfkwmaxu53e4ue0ulcrw0h4x5g8jl04tak0d3mm47vdtahatqrlkngh9sly"
+    r = pubblica(999, metodi=["LTC (Litecoin) 0.600000"], recapito=LTC, euro_cent=None)
+    prova("chi vende bitcoin per LTC con un indirizzo L… vero della rete pubblica", 200,
+          (r.status_code, r.json().get("detail")) if r.status_code != 200 else 200)
+    oid7 = r.json().get("id")
+    r = pubblica(999, metodi=["LTC (Litecoin) 0.600000"], recapito=MWEB, euro_cent=None)
+    prova("...con un indirizzo MWEB: 400, la porta chiusa detta", (400, True),
+          (r.status_code, "(non MWEB)" in r.json().get("detail", "")))
+    r = pubblica(999, metodi=["LTC (Litecoin) 0.600000"], recapito=ETH, euro_cent=None)
+    prova("...con un indirizzo 0x: 400, la rete per nome", (400, True),
+          (r.status_code, "indirizzo Ethereum, non Litecoin" in r.json().get("detail", "")))
+    r = pubblica(999, metodi=["ZEC (Zcash) 1.000000"], recapito=ZS, euro_cent=None)
+    prova("in Zcash un indirizzo schermato: 400, solo t1 o t3", (400, True),
+          (r.status_code, "cominciano con t1 o t3" in r.json().get("detail", "")))
+    r = pubblica(999, metodi=["USDT (Solana)"], recapito=SOL)
+    prova("gli USDT su Solana con un indirizzo Solana: nasce", 200,
+          (r.status_code, r.json().get("detail")) if r.status_code != 200 else 200)
+    if r.status_code == 200:
+        gesto(999, r.json()["id"], "annulla")
+    r = pubblica(999, metodi=["USDT (Solana)"], recapito=TRON)
+    prova("...con un indirizzo Tron: 400", 400, r.status_code)
+    SRV._p2p_onchain_rifai_foto()
+    prova("il libro mostra l'ordine in LTC", True,
+          oid7 in {e["id"] for e in libro(888)["onchain"]["eventi"]})
+    SRV.P2P_MONETE_NUOVE_ATTIVO = False
+    SRV._p2p_onchain_rifai_foto()
+    prova("LEVA SPENTA: il libro non lo mostra piu'", False,
+          oid7 in {e["id"] for e in libro(888)["onchain"]["eventi"]})
+    r = gesto(888, oid7, "prendi")
+    prova("...prenderlo e' 409, col perche'", (409, "Questa moneta adesso non è accesa"),
+          (r.status_code, r.json().get("detail")))
+    r = pubblica(999, metodi=["SOL (Solana) 0.350000"], recapito=SOL, euro_cent=None)
+    prova("...una moneta nuova non si pubblica: 400, col perche'",
+          (400, "Questa moneta adesso non è accesa"), (r.status_code, r.json().get("detail")))
+    r = pubblica(999, metodi=["USDT (Solana)"], recapito=SOL)
+    prova("...neanche gli USDT su Solana", (400, "Questa moneta adesso non è accesa"),
+          (r.status_code, r.json().get("detail")))
+    r = pubblica(999, metodi=["USDe (Ethereum) 50.00"], recapito=ETH, euro_cent=None)
+    prova("...USDe invece si'", 200, r.status_code)
+    if r.status_code == 200:
+        gesto(999, r.json()["id"], "annulla")
+    SRV.P2P_MONETE_NUOVE_ATTIVO = True
+    SRV._p2p_onchain_rifai_foto()
+    r = gesto(888, oid7, "prendi")
+    prova("riaccesa, l'ordine in LTC si prende", 200,
+          (r.status_code, r.json().get("detail")) if r.status_code != 200 else 200)
 
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")

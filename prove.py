@@ -62570,6 +62570,8 @@ LEVE_NEL_LIBRO = {
     "P2P_USDT_ATTIVO": "USDT",
     "P2P_CHF_ATTIVO": "franchi svizzeri",
     "P2P_COIN_ATTIVO": "Monero",
+    # (7 dic 2026, cantiere p2p-reti-monete) le monete nuove, con la loro leva
+    "P2P_MONETE_NUOVE_ATTIVO": "Monete nuove nel P2P",
     "P2P_BITCOIN_ONLY_ATTIVO": "No altcoin",
     "P2P_ONCHAIN_ATTIVO": "scambi P2P on-chain",
     "P2P_ONCHAIN_USDT_ATTIVO": "USDT",
@@ -96694,8 +96696,12 @@ def prove_intestazione_scambi():
     # il banner delle sei monete, ₿ al centro (Andrea: «nella pagina i
     # miei scambi dobbiamo cambiare il banner in alto»): stesse regole,
     # file nuovo. Le due monete di prima restano solo alla card dell'euro.
-    FILE = "assets/scambi-monete.webp"
-    URL = "/assets/scambi-monete.webp"
+    # ⚠️ E DAL 7 DIC 2026 E' DI NUOVO LA COPPIA ₿+€ (cantiere
+    # p2p-reti-monete, Andrea: «lasciamo solo Bitcoin ed euro, però voglio
+    # che sia grande come prima»): con le monete nuove il grappolo era
+    # diventato confuso, e la testa si e' fatta compatta (sezione 4)
+    FILE = "assets/scambi-intestazione.webp"
+    URL = "/assets/scambi-intestazione.webp"
 
     def nudo(js):
         """via i commenti: il verbale nomina le stesse cose che queste
@@ -96719,7 +96725,7 @@ def prove_intestazione_scambi():
     prova("...e con la trasparenza dichiarata", True, bool(raw[20] & 0x10))
     larg = 1 + int.from_bytes(raw[24:27], "little")
     alt = 1 + int.from_bytes(raw[27:30], "little")
-    prova("...883x300, il disegno a piena risoluzione (col franco dal 14 nov 2026, euro un filo più piccolo)", (883, 300),
+    prova("...682x459, la coppia a piena risoluzione", (682, 459),
           (larg, alt))
     # BORDI NETTI A 3x: a schermo e' alta 80px (erano 120 fino al ritocco
     # della sera), cioe' 240 pixel veri su un telefono a 3x — il file ne
@@ -96739,15 +96745,17 @@ def prove_intestazione_scambi():
         salta("il ritaglio dell'intestazione", "serve Pillow")
     prova("...e non sta in assets/categorie/", False,
           _os.path.exists(_os.path.join("assets", "categorie",
-                                        "scambi-monete.webp")))
+                                        "scambi-intestazione.webp")))
 
     # --- 2) LA ROTTA: esplicita, come le sorelle --------------------
-    rotta = pezzo("_asset_webp")
+    # (7 dic 2026) la coppia ha la sua rotta di settembre, scritta per
+    # esteso: la stessa forma dell'aiutante delle sorelle
+    rotta = pezzo("asset_scambi_intestazione")
     prova("la rotta e' esplicita, mai un mount", True,
-          '@app.get("/assets/scambi-monete.webp")' in _SORGENTE
-          and 'return _asset_webp("scambi-monete.webp")' in _SORGENTE
-          and 'FileResponse(os.path.join("assets", nome)' in rotta
-          and 'media_type="image/webp"' in rotta)
+          '@app.get("/assets/scambi-intestazione.webp")' in _SORGENTE
+          and 'FileResponse("assets/scambi-intestazione.webp",' in rotta
+          and 'media_type="image/webp"' in rotta
+          and "app.mount(" not in _SORGENTE)
     prova("...con la cache delle sorelle: il ?v= la rende innocua", True,
           '"Cache-Control": "public, max-age=86400"' in rotta)
 
@@ -96782,7 +96790,7 @@ def prove_intestazione_scambi():
     prova("...ed e' l'immagine e basta: nessun titolo scritto", True,
           "<h3" not in testa and "I miei scambi</" not in testa)
     # (18 nov 2026, bitcoin-only) con l'id, per rivestirla col «Bitcoin only»
-    IMG = ('<img class="scambi-img" id="p2pMieiBanner" src="%s" width="883" height="300" '
+    IMG = ('<img class="scambi-img" id="p2pMieiBanner" src="%s" width="682" height="459" '
            'alt="I miei scambi" aria-label="I miei scambi" '
            'onerror="this.replaceWith(this.alt)">' % URL)
     # IL TITOLO RESTA UN TITOLO per chi legge con la voce: l'h2 prende
@@ -96834,7 +96842,9 @@ def prove_intestazione_scambi():
     # nuova dell'intestazione entra nel conto e nel controllo insieme
     # ...dodici dal 30 set 2026: se n'e' andata la misura delle monete
     # nello stato vuoto, che non le mostra piu'
-    prova("le regole dell'intestazione sono dodici", 12, len(regole))
+    # ...ventidue dal 7 dic 2026: undici della testa compatta, e via la
+    # regola dei 4 sotto la riga, che la griglia ha reso morta
+    prova("le regole dell'intestazione sono ventidue", 22, len(regole))
     prova("...e nessuna ha effetti che «effetti ridotti» dovrebbe spegnere",
           [], [(sel, d) for sel, c in regole
                for d in ("animation", "transition", "filter", "box-shadow",
@@ -96871,12 +96881,36 @@ def prove_intestazione_scambi():
                 "background:none}" in css
           and ".scambi-testa.vuota .scambi-cima{display:none}" in css
           and not any("[hidden]" in sel for sel, _ in regole))
-    # LE PILLOLE NEL VELO: 8px per lato (la riga ne occupa 299 su 343 a
-    # 375, e anche a 360 resta in fila), e sotto 4 + i 6 del velo
-    prova("le pillole stanno nel velo, a dieci dal suo bordo", True,
-          "padding:6px 8px;" in velo
-          and ".scambi-testa:not(.vuota) .p2p-testa-riga{margin-bottom:4px}"
-          in css)
+    # LE PILLOLE NEL VELO, 8px per lato (la riga ne occupa 299 su 343 a
+    # 375, e anche a 360 resta in fila)
+    # ⚠️ E DAL 7 DIC 2026 ACCANTO AL DISEGNO (cantiere p2p-reti-monete,
+    # Andrea: «i filtri recenti e i filtri e il toggle mettili su», poi
+    # «avvicinali e mettili al centro»): con gli scambi il velo e' una
+    # griglia — ₿+€ alti 80, accanto Recenti e il tema sopra e il Filtro
+    # sotto, il gruppo al centro, il conto sotto tutto. Misurata dal vivo:
+    # 165 → 115 px a 390, centrata al pixel (47 e 47) anche col libro
+    # che si legge (riga vuota: i 16 li mette il margine della riga)
+    prova("le pillole stanno nel velo", True, "padding:6px 8px;" in velo)
+    _griglia = (".scambi-testa:not(.vuota){display:grid;grid-template-columns:auto auto;\n"
+                "    justify-content:center;align-items:center}")
+    prova("LA TESTA COMPATTA: con gli scambi il velo e' una griglia centrata, disegno e conto ci "
+          "entrano da soli, l'immagine resta alta 80 in proporzione",
+          [True] * 5,
+          [_griglia in css,
+           ".scambi-testa:not(.vuota) .scambi-cima{display:contents}" in css,
+           ".scambi-testa:not(.vuota) .scambi-tit{grid-area:1/1}" in css
+           and ".scambi-testa:not(.vuota) #p2pMieiTesta{grid-area:1/2}" in css,
+           ".scambi-testa:not(.vuota) .scambi-conto{grid-area:2/1/3/3;text-align:center;margin-top:6px}" in css,
+           ".scambi-testa:not(.vuota) .scambi-img{width:auto}" in css])
+    prova("...Recenti e il tema sopra, il Filtro sotto, vicini al disegno solo quando la riga c'e'",
+          [True] * 4,
+          [".scambi-testa:not(.vuota) .p2p-testa-riga .p2p-ordina{grid-area:1/1;justify-self:end;margin:0}" in css,
+           ".scambi-testa:not(.vuota) .p2p-testa-riga .tema-btn{grid-area:1/2;justify-self:start;margin:0}" in css,
+           ".scambi-testa:not(.vuota) .p2p-testa-riga .p2p-filtro:not(.p2p-ordina){grid-area:2/1/3/3;\n"
+           "    justify-self:center;margin:0}" in css,
+           ".scambi-testa:not(.vuota) #p2pMieiTesta:not(:empty){margin-left:16px}" in css])
+    prova("...senza scambi la riga di ieri: nessuna regola della griglia vale con `.vuota`", [],
+          [sel for sel, c in regole if "grid" in c and ":not(.vuota)" not in sel])
     prova("nel filtro vuoto le monete sono piccole", True,
           ".empty .scambi-mini{height:56px" in css)
     # EMENDATA (30 set 2026): le monete dello stato vuoto se ne sono
@@ -97024,7 +97058,7 @@ def prove_intestazione_scambi():
           # (18 nov 2026, bitcoin-only) la foto la sceglie `attrBannerScambiP2P`,
           # col ripiego delle monete per i banchi che non ce l'hanno
           True, ('<img class="scambi-img scambi-mini" \' + (typeof attrBannerScambiP2P === \'function\' '
-                 '? attrBannerScambiP2P() : \'src="%s" width="883" height="300"\') + \' alt="" '
+                 '? attrBannerScambiP2P() : \'src="%s" width="682" height="459"\') + \' alt="" '
                  'onerror="this.remove()">' % URL) in _striscia
           and "p2p-logo" not in _striscia)
 
@@ -97046,7 +97080,9 @@ def prove_intestazione_scambi():
     # testa, nel libro vuoto, nel filtro vuoto e alla porta
     # ...e CINQUE dal 18 nov 2026 (cantiere bitcoin-only): la tabella
     # `P2P_BANNER_SCAMBI`, e i tre vuoti la scrivono nel ripiego
-    prova("i posti che la mostrano escono timbrati col suo hash", 5,
+    # ...e SEI dal 7 dic 2026 (cantiere p2p-reti-monete): torna la coppia
+    # ₿+€ — la testa, la card dell'euro, la tabella e i tre ripieghi
+    prova("i posti che la mostrano escono timbrati col suo hash", 6,
           timbrata.count(firma))
     # ⚠️ IL CONTENITORE ERA TROPPO GRANDE (22 set 2026, sera). Questa
     # riga diceva «la pagina non incorpora NESSUNA webp» e voleva dire
@@ -102406,7 +102442,7 @@ def prove_libro_vuoto_monete():
     # sei: il banner di «I miei scambi» con ₿ al centro
     # (18 nov 2026, bitcoin-only) la foto la sceglie `attrBannerScambiP2P`
     MONETE = ('<img class="scambi-img scambi-libro" \' + (typeof attrBannerScambiP2P === \'function\' '
-              '? attrBannerScambiP2P() : \'src="/assets/scambi-monete.webp" width="883" height="300"\') '
+              '? attrBannerScambiP2P() : \'src="/assets/scambi-intestazione.webp" width="682" height="459"\') '
               '+ \' alt="" onerror="this.remove()">')
     # (12 ott 2026, notte, cantiere libro-vuoto) il ramo lo sceglie il
     # giudice dei tre vuoti: `logo` vero dove le offerte ci sono ma non si
@@ -102438,7 +102474,8 @@ def prove_libro_vuoto_monete():
           "object-fit:contain" in pezzo_js(css, "  .scambi-img{", "}"))
     try:
         from PIL import Image as _Im
-        with _Im.open("assets/scambi-monete.webp") as _im:
+        # (7 dic 2026, p2p-reti-monete) di nuovo la coppia ₿+€
+        with _Im.open("assets/scambi-intestazione.webp") as _im:
             _w, _h = _im.size
         _alto = int(_h_lib.group(1)) if _h_lib else 0
         _largo = _alto * _w / _h if _h else 0
@@ -127542,7 +127579,9 @@ def prove_avvisi_nuovi_ordini():
           "catalogo, con le monete, e perde lo sconosciuto",
           [["EUR", "XMR"], ["CHF", "ETH", "USDE"], ["USDT"]],
           [pref({"avvisi_nuovi_p2p": 1, "avvisi_nuovi_valuta": v})["valute"]
-           for v in ("|XMR|EUR|", "|usde|eth|chf|", "|BTC|USDT|DOGE|")])
+           # (7 dic 2026) lo sconosciuto non e' piu' DOGE, che e' diventata una
+           # moneta del P2P: XRP (non approvata da Andrea)
+           for v in ("|XMR|EUR|", "|usde|eth|chf|", "|BTC|USDT|XRP|")])
     amb["P2P_COIN_METODI"] = {"ETH (Ethereum)": "ETH", "XMR (Monero)": "XMR", "USDe (Base)": "USDe"}
     for _n in ("_coin_pm_libro", "_coin_ordine_libro"):
         exec(pezzo(_n), amb)
@@ -127833,6 +127872,10 @@ def prove_avvisi_nuovi_ordini():
                "p2p_onchain_usdt", "_coin_pm_libro", "_coin_ordine_libro", "p2p_onchain_coin",
                "p2p_onchain_chf", "p2p_onchain_valuta"):
         exec(pezzo(_n), amb)
+    # (7 dic 2026, cantiere p2p-reti-monete) la leva delle monete nuove, vera
+    i = src.index("\nP2P_METODI_NUOVI = frozenset({") + 1
+    exec(src[i:src.index("\n})\n", i) + 4], amb)
+    exec(pezzo("p2p_metodi_nuovi_spenti"), amb)
     exec(_senza_prosa(pezzo("_accoda_onchain_nuovo_p2p")), amb)
     accoda(con2, [ev("m1", T, amt="51500")], CAMBIO, T)
     oc_riga = {"stato": "pending", "lato": "sell", "metodi": '["SEPA"]', "euro_cent": 5000,
@@ -127852,6 +127895,18 @@ def prove_avvisi_nuovi_ordini():
            (amb.update(p2p_onchain_leva=lambda: True)
             or amb["_accoda_onchain_nuovo_p2p"](dict(oc_riga, ordine="bar-onchain-ef56", stato="preso"),
                                                 CAMBIO, T))))
+    # (7 dic 2026, cantiere p2p-reti-monete) ...e un ordine in una moneta
+    # nuova a leva delle monete nuove spenta neanche; accesa si' (la
+    # controprova: e' la leva a fermarlo, non il resto del banco)
+    sol = dict(oc_riga, metodi='["SOL (Solana) 0.35"]')
+    amb["P2P_MONETE_NUOVE_ATTIVO"] = False
+    spenta = amb["_accoda_onchain_nuovo_p2p"](dict(sol, ordine="bar-onchain-gh78"), CAMBIO, T)
+    amb["P2P_MONETE_NUOVE_ATTIVO"] = True
+    accesa = amb["_accoda_onchain_nuovo_p2p"](dict(sol, ordine="bar-onchain-ij90"), CAMBIO, T)
+    con2.execute("DELETE FROM p2p_avvisi_nuovi WHERE ordine IN ('bar-onchain-gh78', 'bar-onchain-ij90')")
+    con2.commit()
+    prova("...e un ordine in SOL a leva delle monete nuove spenta neanche (accesa si')",
+          (0, True), (spenta, accesa > 0))
     msg2 = dict((tg, t) for tg, t, _ in scarica(con2, T, {"m1", "bar-onchain-ab12"}))
     # (18 nov 2026, vetrina-pulita) l'on-chain lo dice la riga del suo ordine
     # (stesso giorno, apri-ordine-notifica) e il lato e' il link del suo
@@ -128304,9 +128359,11 @@ console.log(JSON.stringify(out));
           "valute: voluto.valute || []," in m
           and re.findall(r"\['(\w*)', '[^']+'\]", m[m.index("const P2P_AVVISI_VALUTE = ["):
                                                  m.index("];", m.index("const P2P_AVVISI_VALUTE = ["))])
-          # (16 nov 2026) il franco dopo l'euro; (24 nov 2026) le tre monete
-          == ["", "EUR", "CHF", "USDT", "ETH", "XMR", "USDE"]
-          and 'VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE")' in src
+          # (16 nov 2026) il franco dopo l'euro; (24 nov 2026) le tre monete;
+          # (7 dic 2026, cantiere p2p-reti-monete) le sette monete nuove
+          == ["", "EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC"]
+          and ('VALUTE_AVVISI_NUOVI_P2P = ("EUR", "CHF", "USDT", "ETH", "XMR", "USDE", "SOL", "BNB", '
+               '"LTC", "TRX", "DOGE", "ZEC", "USDC")') in src
           and '"avvisi_nuovi_valuta TEXT DEFAULT \'\'",' in src
           and "avvisi_nuovi_rete=?, avvisi_nuovi_valuta=?, " in src)
     prova("...e i due giri la passano al giudice: la valuta dell'ordine Lightning, "
@@ -171633,8 +171690,12 @@ def prove_eth_xmr():
           (True, True, True),
           ('if p2p_coin_acceso():\n        busta["cambio_coin"] = cambio_coin_noto_ora()' in cambio,
            "if p2p_coin_acceso():\n            try:\n                await _rileggi_cambio_coin()" in orologio,
-           '"ids": "ethereum,monero,ethena-usde"' in pezzo("_rileggi_cambio_coin")))
+           # (7 dic 2026, p2p-reti-monete) gli id stanno in una tabella sola
+           'params={"ids": ",".join(P2P_COIN_GECKO.values()),' in pezzo("_rileggi_cambio_coin")
+           and '"eth": "ethereum", "xmr": "monero",' in src))
+    # (7 dic 2026) le monete del cambio le dice `P2P_COIN_GECKO`: qui le tre di allora
     amb = {"time": __import__("time"), "CAMBIO_COIN_VALIDO_S": 900,
+           "P2P_COIN_GECKO": {"eth": "ethereum", "xmr": "monero", "usde": "ethena-usde"},
            "_cambio_coin_cache": {"eth": 2800.0, "xmr": 300.0, "usde": 0.86, "quando": 0.0, "tentato": 0.0}}
     exec(pezzo("cambio_coin_noto_ora"), amb)
     vecchio = amb["cambio_coin_noto_ora"]()
@@ -171894,8 +171955,9 @@ console.log(JSON.stringify(out));
           _rotto("if (typeof reteCoinDaRecapitoP2P === 'function' && reteCoinDaRecapitoP2P(righe)) return null;", "",
                  "!!reteUsdtDaRecapitoP2P(righeRecapitoP2P('⚠️ x\\nRete: Ethereum (ETH)\\nIndirizzo: ' + EVM[0]))"))
     prova("controprova: senza il cancello nel libro un ordine con ETH si vedrebbe a tutti", True,
-          _rotto("return typeof metodiConCoinP2P !== 'function' || !metodiConCoinP2P(metodi) || coinVistoP2P();",
-                 "return true;", "(myP2PCoin = false, valutaVistaP2P('EUR', ['ETH (Ethereum)']))"))
+          # (7 dic 2026, p2p-reti-monete) la riga ha anche il cancello delle monete nuove
+          _rotto("return typeof metodiConCoinP2P !== 'function' || !metodiConCoinP2P(metodi)\n",
+                 "return true\n", "(myP2PCoin = false, valutaVistaP2P('EUR', ['ETH (Ethereum)']))"))
 
 
 def _b58_riferimento(dati):
@@ -171930,9 +171992,13 @@ def prove_usde():
     rl = pezzo("_rileggi_cambio_coin")
     prova("il cambio chiede USDe di Ethena a CoinGecko (id «ethena-usde») e lo tiene accanto a ETH e XMR",
           (True, True, True),
-          ('"ids": "ethereum,monero,ethena-usde"' in rl,
-           '"usde": float((j.get("ethena-usde") or {}).get("eur") or 0)' in rl,
-           'for k in ("eth", "xmr", "usde")}' in pezzo("cambio_coin_noto_ora")))
+          # (7 dic 2026, p2p-reti-monete) dalla tabella `P2P_COIN_GECKO`,
+          # che le chiede tutte in una domanda e le legge tutte
+          ('"usde": "ethena-usde",' in src
+           and 'params={"ids": ",".join(P2P_COIN_GECKO.values()),' in rl,
+           'letti = {k: float((j.get(i) or {}).get("eur") or 0)\n'
+           '                     for k, i in P2P_COIN_GECKO.items()}' in rl,
+           'for k in P2P_COIN_GECKO}' in pezzo("cambio_coin_noto_ora")))
 
     # --- 2) il banco del telefono ---
     ini = mini.index("/* ═══ GLI ORDINI IN USDT (1 nov 2026")
@@ -172130,8 +172196,10 @@ def prove_usdt_due_reti():
     mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
     ini = mini.index("const P2P_RETI_USDT = [")
     reti = mini[ini:mini.index("];", ini)]
-    prova("le reti sono due, Tron ed Ethereum, e Polygon non c'e' piu'",
-          (["tron", "ethereum"], False),
+    # (7 dic 2026, cantiere p2p-reti-monete) ...e Solana, dietro la leva
+    # delle monete nuove (`nuova`): la prova di quella sta in prove_p2p_monete_nuove
+    prova("le reti sono Tron ed Ethereum, e dal 7 dic Solana; Polygon non c'e' piu'",
+          (["tron", "ethereum", "solana"], False),
           (_re.findall(r"rete: '([a-z]+)'", reti), "Polygon" in reti))
     # --- il libro: un ordine in USDT solo con reti nostre ---
     blocco = mini[mini.index("/* ═══ GLI ORDINI IN USDT (1 nov 2026"):]
@@ -172481,14 +172549,16 @@ console.log(JSON.stringify(out));
         prova("il «Come funziona» del foglio dice la moneta scelta nel foglio",
               "Invii gli ETH col metodo scelto", o.get("come"))
         prova("ai moderatori il terzo passo dice la moneta", ["XMR inviati", "Euro inviati"], o.get("mod"))
-        prova("lista corta: le sette voci delle monete stanno sotto «Altri metodi ▾»",
+        prova("lista corta: le voci delle monete stanno sotto «Altri metodi ▾»",
               # (17 nov 2026) ...e il contante per posta fra gli euro nascosti;
-              # (20 nov 2026) SEPA Instant no: si vede subito, sotto SEPA
-              [["SEPA", "SEPA Instant", "Revolut", "Satispay", "Contanti"], 4 + 7], o.get("chiusa"))
-        prova("...aperta ci sono tutte, euro e monete", 9 + 7, o.get("aperta"))
+              # (20 nov 2026) SEPA Instant no: si vede subito, sotto SEPA;
+              # (7 dic 2026) ...e le dieci reti delle monete nuove
+              [["SEPA", "SEPA Instant", "Revolut", "Satispay", "Contanti"], 4 + 17], o.get("chiusa"))
+        prova("...aperta ci sono tutte, euro e monete", 9 + 17, o.get("aperta"))
         prova("...e una moneta gia' scelta resta in vista, al suo posto",
               ["SEPA", "SEPA Instant", "Revolut", "Satispay", "Contanti", "USDe (Solana)"], o.get("scelta"))
-        prova("le voci delle monete sono sette (ETH, XMR, cinque reti di USDe)", [7, 16], o.get("solo"))
+        prova("le voci delle monete sono diciassette (ETH, XMR, cinque reti di USDe e, dal 7 dic, "
+              "SOL, BNB, LTC, TRX, DOGE, ZEC e quattro reti di USDC)", [17, 26], o.get("solo"))
     rn = pezzo_js(mini, "function paroleUsdtHtmlP2P(o, html, dove){", "\n}\n")
     prova("anche l'HTML della pagina e delle card passa dal traduttore con una moneta",
           True, "coinParoleP2P(o)" in rn)
@@ -176337,6 +176407,487 @@ console.log(JSON.stringify(out));
            "scegli una rete sola" not in vale])
 
 
+def _b58check_riferimento(corpo):
+    """Base58Check alla bitcoin, scritto qui a parte: il corpo e i primi
+    quattro byte del suo doppio SHA-256 dietro"""
+    import hashlib as _h
+    return _b58_riferimento(corpo + _h.sha256(_h.sha256(corpo).digest()).digest()[:4])
+
+
+def _segwit_riferimento(hrp, versione, programma, m=None):
+    """un indirizzo segwit (BIP 173 e 350) scritto qui a parte, col suo
+    registro: Bech32 per la versione 0, Bech32m dalla 1 (o quel che dice
+    `m`, per i vettori sbagliati apposta)"""
+    alfa = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+    gen = (0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3)
+
+    def registro(valori):
+        c = 1
+        for v in valori:
+            b = c >> 25
+            c = ((c & 0x1ffffff) << 5) ^ v
+            for i in range(5):
+                if (b >> i) & 1:
+                    c ^= gen[i]
+        return c
+    acc, bits, dati = 0, 0, [versione]
+    for x in programma:
+        acc, bits = (acc << 8) | x, bits + 8
+        while bits >= 5:
+            bits -= 5
+            dati.append((acc >> bits) & 31)
+    if bits:
+        dati.append((acc << (5 - bits)) & 31)
+    k = (0x2bc830a3 if versione else 1) if m is None else (0x2bc830a3 if m else 1)
+    esp = [ord(c) >> 5 for c in hrp] + [0] + [ord(c) & 31 for c in hrp]
+    pm = registro(esp + dati + [0] * 6) ^ k
+    return hrp + "1" + "".join(alfa[d] for d in dati + [(pm >> 5 * (5 - i)) & 31 for i in range(6)])
+
+
+def prove_p2p_monete_nuove():
+    """LE MONETE NUOVE NEL P2P (7 dic 2026, cantiere p2p-reti-monete, parte
+    2; l'utente Lollo dal gruppo, Andrea: «se sono tutte verificabili
+    tramite una mempool, ok, va bene, USDC sì» e «USDT solo su Solana»).
+    SOL, BNB, LTC, TRX, DOGE, ZEC (solo gli indirizzi trasparenti) e USDC,
+    piu' la rete Solana degli USDT, funzionano come ETH: la valuta, il
+    controllo dell'indirizzo, il QR, l'id della transazione e l'explorer.
+    Qui: il catalogo uguale fra telefono e server; la famiglia degli
+    indirizzi sui vettori costruiti qui a parte e su indirizzi veri della
+    rete, IN PARI fra telefono e server, con le due porte chiuse (MWEB di
+    Litecoin, Zcash schermato) e i controlli che non tornano; le frasi
+    dei giudici; gli id; i QR di ogni catena; gli explorer; la leva
+    d'emergenza (accesa di serie, storta = spenta) coi suoi fili; il
+    cambio nella stessa domanda. Ogni giudice ha la sua controprova."""
+    print("\n🪙 Le monete nuove nel P2P")
+    import hashlib as _hl
+    import random as _rnd
+    import types as _types_leva
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    NUOVE = ["SOL (Solana)", "BNB (BNB Chain)", "LTC (Litecoin)", "TRX (Tron)", "DOGE (Dogecoin)",
+             "ZEC (Zcash)", "USDC (Ethereum)", "USDC (Arbitrum)", "USDC (Base)", "USDC (Solana)"]
+
+    # --- 0) i vettori ---------------------------------------------------
+    h20 = bytes.fromhex("751e76e8199196d454941c45d1b3a323f1433bd6")
+    h32 = bytes.fromhex("1863143c14c5166804bd19203356da136c985678cd4d27a1b8c6329604903262")
+    V = {"ltc1": _segwit_riferimento("ltc", 0, h20), "ltc_wsh": _segwit_riferimento("ltc", 0, h32),
+         "ltc_tr": _segwit_riferimento("ltc", 1, h32),
+         "ltc_L": _b58check_riferimento(bytes([48]) + h20), "ltc_M": _b58check_riferimento(bytes([50]) + h20),
+         "doge_D": _b58check_riferimento(bytes([30]) + h20), "doge_A": _b58check_riferimento(bytes([22]) + h20),
+         "zec_t1": _b58check_riferimento(bytes([0x1C, 0xB8]) + h20),
+         "zec_t3": _b58check_riferimento(bytes([0x1C, 0xBD]) + h20),
+         "btc_3": _b58check_riferimento(bytes([5]) + h20)}
+    # INDIRIZZI VERI DELLA RETE, non costruiti qui: il loro controllo torna
+    # da solo, quindi dicono che i byte della rete sono quelli veri (un
+    # errore scritto due volte, nel costruttore e nel giudice, qui si vede)
+    VERI = {"ltc_L": "LVg2kJoFNg45Nbpy53h7Fe1wKyeXVRhMH9", "ltc_M": "MGxNPPB7eBoWPUaprtX9v9CXJZoD2465zN",
+            "doge_D": "DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L", "zec_t3": "t3Vz22vK5z2LcKEdg16Yv4FFneEL1zg9ojd"}
+    prova("il costruttore Bech32 di qui rifa' il vettore di Litecoin che si trova nella documentazione",
+          "ltc1qw508d6qejxtdg4y5r3zarvary0c5xw7kgmn4n9", V["ltc1"])
+
+    def rotto(s, k=-3):
+        """un carattere cambiato: il refuso che solo il controllo vede"""
+        c = s[k]
+        return s[:k] + ("q" if c != "q" else "p") + (s[k + 1:] if k != -1 else "")
+    # le due porte chiuse (solo la forma: il giudice le ferma prima del controllo)
+    MWEB = "ltcmweb1qq0vs2ujstqp5ctps9lmqk6gh2qkjrtgmsxuw0zq4z4lnyxdyl5ehsqfzqzk3r2qe6qlkjm5a5wufd6"
+    ZS = "zs1z7rejlpsa98s2rrrfkwmaxu53e4ue0ulcrw0h4x5g8jl04tak0d3mm47vdtahatqrlkngh9sly"
+    U1 = "u1" + "q" * 104
+    TEX = "tex1" + "s" * 38
+    SBAGLIATI = {"ltc1_rotto": rotto(V["ltc1"]), "ltc_tr_rotto": rotto(V["ltc_tr"]),
+                 "ltc_L_rotto": rotto(VERI["ltc_L"]),
+                 "doge_rotto": rotto(VERI["doge_D"]), "zec_rotto": rotto(VERI["zec_t3"]),
+                 "tr_bech32": _segwit_riferimento("ltc", 1, h32, m=False),
+                 "v0_bech32m": _segwit_riferimento("ltc", 0, h20, m=True),
+                 "misto": "ltc1Qw508d6qejxtdg4y5r3zarvary0c5xw7kgmn4n9"}
+    FAMIGLIE = [("ltc1", "litecoin"), ("ltc_wsh", "litecoin"), ("ltc_tr", "litecoin"), ("ltc_L", "litecoin"),
+                ("ltc_M", "litecoin"), ("doge_D", "dogecoin"), ("doge_A", "dogecoin"), ("zec_t1", "zcash"),
+                ("zec_t3", "zcash"), ("btc_3", "bitcoin")]
+    _rnd.seed(20261207)
+    sol = _b58_riferimento(bytes(_rnd.randrange(1, 256) for _ in range(32)))
+    firma = _b58_riferimento(bytes(_rnd.randrange(1, 256) for _ in range(64)))
+    evm = _eip55_riferimento(bytes(range(1, 21)).hex())
+    tron = _tron_riferimento(bytes(range(1, 21)))
+    tx64 = "ab" * 32
+
+    # --- 1) il server: il catalogo, la famiglia, i giudici --------------
+    amb = {"re": re, "hashlib": _hl}
+    for testa, chiude in (("CHARSET_BECH32 = ", "\n"), ("_BASE58_ALFABETO = ", "\n"),
+                          ("P2P_COIN_METODI = {", "\n}\n"), ("P2P_COIN_FORMA = {", "\n}\n"),
+                          ("P2P_METODI_NUOVI = frozenset({", "\n})\n"), ("P2P_NOME_FORMA_COIN = {", "}\n"),
+                          ("P2P_ONCHAIN_RETI_USDT = {", "\n}\n"), ("P2P_COIN_GECKO = {", "}\n")):
+        i = src.index("\n" + testa) + 1
+        exec(src[i:src.index(chiude, i) + len(chiude)], amb)
+    FUNZIONI = ("_bech32_polymod", "_base58_byte", "_base58check_byte", "_bech32_dati", "_tron_valido",
+                "p2p_onchain_forma_indirizzo_coin", "p2p_onchain_giudica_recapito_coin",
+                "p2p_onchain_giudica_txid_coin", "p2p_onchain_rete_indirizzo",
+                "p2p_onchain_giudica_recapito_usdt", "p2p_onchain_giudica_txid_usdt",
+                "p2p_metodi_nuovi_spenti")
+    base = dict(amb)
+    for f in FUNZIONI:
+        exec(pezzo(f), amb)
+    F, GC, GT = (amb["p2p_onchain_forma_indirizzo_coin"], amb["p2p_onchain_giudica_recapito_coin"],
+                 amb["p2p_onchain_giudica_txid_coin"])
+    prova("IL CATALOGO DEL SERVER: le dieci reti nuove con la loro moneta e la loro forma, e tutte "
+          "(con gli USDT su Solana, non su BNB Chain) fra le NUOVE della leva",
+          [["SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC", "USDC", "USDC", "USDC"],
+           ["solana", "evm", "litecoin", "tron", "dogecoin", "zcash", "evm", "evm", "evm", "solana"],
+           True, ["Solana", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB"], False],
+          [[amb["P2P_COIN_METODI"].get(m) for m in NUOVE], [amb["P2P_COIN_FORMA"].get(m) for m in NUOVE],
+           amb["P2P_METODI_NUOVI"] == frozenset(NUOVE + ["USDT (Solana)"]),
+           [amb["P2P_ONCHAIN_RETI_USDT"]["USDT (Solana)"][k] for k in ("nome", "contratto")],
+           "USDT (BNB Chain)" in amb["P2P_ONCHAIN_RETI_USDT"]])
+    prova("LA FAMIGLIA SUL SERVER: Litecoin (ltc1 v0 e taproot, L, M), Dogecoin (D, A), Zcash "
+          "trasparente (t1, t3) dai byte della rete; un 3… resta bitcoin",
+          [f for _, f in FAMIGLIE], [F(V[k]) for k, _ in FAMIGLIE])
+    prova("...e gli indirizzi veri della rete, e il Bech32 tutto maiuscolo",
+          ["litecoin", "litecoin", "dogecoin", "zcash", "litecoin"],
+          [F(VERI[k]) for k in ("ltc_L", "ltc_M", "doge_D", "zec_t3")] + [F(V["ltc1"].upper())])
+    prova("LE DUE PORTE CHIUSE hanno il loro nome: MWEB, e Zcash schermato (zs1, u1, tex1)",
+          ["litecoin-mweb", "zcash-schermato", "zcash-schermato", "zcash-schermato"],
+          [F(MWEB), F(ZS), F(U1), F(TEX)])
+    prova("COL CONTROLLO CHE NON TORNA non e' di nessuno: un refuso (ltc1 v0 e taproot, L, D, t3), il "
+          "taproot scritto in Bech32, la versione 0 in Bech32m, maiuscole e minuscole mescolate",
+          [""] * 8, [F(SBAGLIATI[k]) for k in ("ltc1_rotto", "ltc_tr_rotto", "ltc_L_rotto", "doge_rotto",
+                                                "zec_rotto", "tr_bech32", "v0_bech32m", "misto")])
+    prova("...e le famiglie di prima restano le loro (0x, Tron, Solana, bitcoin, Lightning)",
+          ["evm", "tron", "solana", "bitcoin", "bitcoin", "lightning"],
+          [F(evm), F(tron), F(sol), F("1BoatSLRHtKNngkdXEeobR76b53LETtpyT"),
+           F("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"), F("lnbc1pvjluez")])
+    MW_FRASE = ("⚠️ Qui vanno solo gli indirizzi Litecoin che cominciano con ltc1, L o M (non MWEB): "
+                "copia dal tuo wallet uno di quelli")
+    ZS_FRASE = ("⚠️ Qui vanno solo gli indirizzi Zcash che cominciano con t1 o t3: copia dal tuo "
+                "wallet uno di quelli")
+    prova("IL GIUDICE DEL SERVER sulle reti nuove: passa l'indirizzo della sua catena",
+          [""] * 9,
+          [GC(V["ltc1"], ["LTC (Litecoin)"]), GC(VERI["ltc_M"], ["LTC (Litecoin)"]),
+           GC(VERI["doge_D"], ["DOGE (Dogecoin)"]), GC(V["doge_A"], ["DOGE (Dogecoin)"]),
+           GC(V["zec_t1"], ["ZEC (Zcash)"]), GC(tron, ["TRX (Tron)"]), GC(evm, ["BNB (BNB Chain)"]),
+           GC(sol, ["SOL (Solana)"]), GC(evm, ["USDC (Base)"])])
+    prova("...e ferma le porte chiuse e le catene sbagliate con la frase del telefono",
+          [MW_FRASE, ZS_FRASE, ZS_FRASE,
+           "⚠️ Questo è un indirizzo Litecoin, non Dogecoin: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Dogecoin (DOGE)",
+           "⚠️ Questo è un indirizzo Litecoin, non Ethereum: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Ethereum (ETH)",
+           "⚠️ Questo è un indirizzo bitcoin, non Litecoin: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Litecoin (LTC)",
+           "⚠️ Questo è un indirizzo Solana, non BNB Chain (che usa gli indirizzi 0x): con la rete "
+           "sbagliata i fondi si perdono. Serve il tuo indirizzo BNB Chain (BNB)",
+           "⚠️ Questo è un indirizzo Tron, non Solana: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Solana (USDC)",
+           "Questo non sembra un indirizzo Zcash: copialo di nuovo dal tuo wallet"],
+          [GC(MWEB, ["LTC (Litecoin)"]), GC(ZS, ["ZEC (Zcash)"]), GC(TEX, ["ZEC (Zcash)"]),
+           GC(VERI["ltc_L"], ["DOGE (Dogecoin)"]), GC(MWEB, ["ETH (Ethereum)"]),
+           GC(V["btc_3"], ["LTC (Litecoin)"]), GC(sol, ["BNB (BNB Chain)"]), GC(tron, ["USDC (Solana)"]),
+           GC(SBAGLIATI["zec_rotto"], ["ZEC (Zcash)"])])
+    prova("L'ID DELLA TRANSAZIONE sulle catene nuove: 64 cifre su Litecoin, Dogecoin, Zcash e Tron; "
+          "la firma su Solana; 0x su BNB (rimesso se manca); la forma sbagliata no",
+          [("", tx64), ("", tx64), ("", tx64), ("", tx64), ("", firma), ("", "0x" + tx64),
+           ("Questo non sembra l'id di una transazione Litecoin: copialo di nuovo dal wallet", "")],
+          [GT(tx64, "LTC (Litecoin)"), GT(tx64, "DOGE (Dogecoin)"), GT(tx64, "ZEC (Zcash)"),
+           GT(tx64, "TRX (Tron)"), GT(firma, "SOL (Solana)"), GT(tx64, "BNB (BNB Chain)"),
+           GT("0x" + tx64, "LTC (Litecoin) 0.6")])
+    RU, GU, GTU = (amb["p2p_onchain_rete_indirizzo"], amb["p2p_onchain_giudica_recapito_usdt"],
+                   amb["p2p_onchain_giudica_txid_usdt"])
+    prova("GLI USDT SU SOLANA: l'indirizzo Solana passa, quello Tron no, il mint del vero USDT non e' "
+          "un indirizzo; l'id e' la firma",
+          ["solana", "", True, True, "", True],
+          [RU(sol), GU(sol, ["USDT (Solana)"]), GU(tron, ["USDT (Solana)"]).startswith(
+              "⚠️ Questo è un indirizzo Tron, ma lo scambio è su Solana"),
+           GU("Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", ["USDT (Solana)"]).startswith(
+              "Questo è l'indirizzo del contratto USDT"),
+           GTU(firma, "solana"), GTU(tx64, "solana").startswith("⚠️ Questo id ha la forma di Tron")])
+    # LA LEVA, PURA: spenta ferma solo le nuove (anche con la cifra in coda)
+    S = amb["p2p_metodi_nuovi_spenti"]
+    acceso = [S(["SOL (Solana) 0.35"]), S(["USDT (Solana)"]), S(["ETH (Ethereum)", "USDC (Base) 50"])]
+    amb["P2P_MONETE_NUOVE_ATTIVO"] = False
+    spento = [S(["SOL (Solana) 0.35"]), S(["USDT (Solana)"]), S(["ETH (Ethereum)", "USDC (Base) 50"]),
+              S(["ETH (Ethereum) 0.02"]), S(["USDT (Tron)", "USDT (Ethereum)"]), S(["SEPA"]), S("SOL (Solana)")]
+    amb["P2P_MONETE_NUOVE_ATTIVO"] = True
+    prova("LA LEVA: accesa non ferma niente; spenta ferma le monete nuove e gli USDT su Solana (anche "
+          "con la cifra in coda, anche in un ordine misto), e mai ETH, gli USDT di prima o la SEPA",
+          [[False] * 3, [True, True, True, False, False, False, False]], [acceso, spento])
+
+    # --- controprove del server ---
+    def server_rotto(f, vecchio, nuovo):
+        """tutte le funzioni di nuovo in uno spazio loro, una rotta: chi la
+        chiama (la famiglia, il giudice) deve vedere quella rotta"""
+        r = dict(base)
+        assert pezzo(f).count(vecchio) == 1, vecchio
+        for g in FUNZIONI:
+            exec(pezzo(g).replace(vecchio, nuovo) if g == f else pezzo(g), r)
+        return r
+    r = server_rotto("_base58check_byte", "!= b[-4:]:", "!= b[-4:] and False:")
+    prova("controprova: senza il controllo del Base58Check un refuso in un indirizzo Litecoin passerebbe",
+          "litecoin", r["p2p_onchain_forma_indirizzo_coin"](SBAGLIATI["ltc_L_rotto"]))
+    # (un refuso nella versione 0 lo ferma anche la regola delle versioni:
+    # il registro storto si legge come Bech32m. Nel taproot no)
+    r = server_rotto("_bech32_dati", "if polymod not in (1, 0x2bc830a3):", "if False:")
+    prova("controprova: senza il registro del Bech32 un refuso in un ltc1 taproot passerebbe",
+          "litecoin", r["p2p_onchain_forma_indirizzo_coin"](SBAGLIATI["ltc_tr_rotto"]))
+    r = server_rotto("p2p_onchain_forma_indirizzo_coin", '        return "litecoin-mweb"\n',
+                     '        return "litecoin"\n')
+    prova("controprova: senza la porta chiusa un indirizzo MWEB passerebbe per Litecoin", "",
+          r["p2p_onchain_giudica_recapito_coin"](MWEB, ["LTC (Litecoin)"]))
+    r = server_rotto("p2p_onchain_forma_indirizzo_coin",
+                     "(v == 0 and not x[2] and n in (33, 53)) or (v == 1 and x[2] and n == 53)",
+                     "x[0] == \"ltc\"")
+    prova("controprova: senza la regola delle versioni un taproot scritto in Bech32 passerebbe",
+          "litecoin", r["p2p_onchain_forma_indirizzo_coin"](SBAGLIATI["tr_bech32"]))
+    r = server_rotto("p2p_onchain_forma_indirizzo_coin", "b[0] in (48, 50)", "b[0] in (48, 50, 30)")
+    prova("controprova: col byte di Dogecoin fra quelli di Litecoin un D… vero finirebbe a Litecoin",
+          "litecoin", r["p2p_onchain_forma_indirizzo_coin"](VERI["doge_D"]))
+    r = server_rotto("p2p_onchain_giudica_recapito_coin", 'if porta == "schermato":', "if False:")
+    prova("controprova: senza la frase dello schermato un zs1 passerebbe", "",
+          r["p2p_onchain_giudica_recapito_coin"](ZS, ["ZEC (Zcash)"]))
+    r = server_rotto("p2p_metodi_nuovi_spenti", "i = t.rfind(\") \")", "i = -1")
+    r["P2P_MONETE_NUOVE_ATTIVO"] = False
+    prova("controprova: senza togliere la cifra in coda «SOL (Solana) 0.35» sfuggirebbe alla leva",
+          False, r["p2p_metodi_nuovi_spenti"](["SOL (Solana) 0.35"]))
+
+    # --- 2) la leva nel config: accesa di serie, storta = spenta ---
+    inizio = src.index("try:\n    from config import P2P_MONETE_NUOVE_ATTIVO\n")
+    righe_leva = []
+    for riga in src[inizio:].split("\n"):
+        if righe_leva and not (riga.startswith(" ") or riga.startswith(("except", "if not isinstance"))):
+            break
+        righe_leva.append(riga)
+    blocco_leva = "\n".join(righe_leva) + "\n"
+    for nome, valore, attesa in (("assente", None, True), ("True", True, True),
+                                 ("False", False, False), ("storta", "si", False)):
+        cfg = _types_leva.ModuleType("config")
+        if valore is not None:
+            cfg.P2P_MONETE_NUOVE_ATTIVO = valore
+        vecchio_cfg = sys.modules.get("config")
+        sys.modules["config"] = cfg
+        try:
+            spazio = {"print": lambda *a, **k: None}
+            exec(blocco_leva, spazio)
+        finally:
+            if vecchio_cfg is None:
+                sys.modules.pop("config", None)
+            else:
+                sys.modules["config"] = vecchio_cfg
+        prova(f"P2P_MONETE_NUOVE_ATTIVO {nome} nel config: {attesa}", attesa,
+              spazio["P2P_MONETE_NUOVE_ATTIVO"])
+    prova("la leva sta nel pannello, nei numeri di Tappo, nel config d'esempio (accesa) e in /api/me",
+          (1, 1, 1, 1),
+          (src.count('_leva("Monete nuove nel P2P", "P2P_MONETE_NUOVE_ATTIVO",'),
+           src.count("anche su Solana): {si(P2P_MONETE_NUOVE_ATTIVO is True and p2p_coin_ammesso(0))}."),
+           len(re.findall(r"(?m)^P2P_MONETE_NUOVE_ATTIVO = True$",
+                          open("config_esempio.py", encoding="utf-8").read())),
+           src.count('profilo["p2p_coin_nuove"] = P2P_MONETE_NUOVE_ATTIVO is True')))
+    prova("I FILI DELLA LEVA SUL SERVER: il libro on-chain le nasconde, pubblicare e prendere le "
+          "rifiutano, gli avvisi e il canale tacciono",
+          [True] * 5,
+          ["if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):\n            continue" in src,
+           'if p2p_metodi_nuovi_spenti(metodi):\n        raise HTTPException(400, "Questa moneta adesso non è accesa")'
+           in src,
+           'if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):\n            raise HTTPException(409, '
+           '"Questa moneta adesso non è accesa")' in src,
+           "if p2p_metodi_nuovi_spenti(metodi):\n        return 0" in pezzo("_accoda_onchain_nuovo_p2p")
+           and '_mn = globals().get("p2p_metodi_nuovi_spenti")' in pezzo("_accoda_nuovi_p2p"),
+           "p2p_metodi_nuovi_spenti([nome])" in src])
+    # IL CAMBIO NELLA STESSA DOMANDA: una tabella, gli id di CoinGecko
+    prova("IL CAMBIO: le sette monete nuove nella stessa domanda a CoinGecko, coi loro id",
+          {"eth": "ethereum", "xmr": "monero", "usde": "ethena-usde", "sol": "solana",
+           "bnb": "binancecoin", "ltc": "litecoin", "trx": "tron", "doge": "dogecoin",
+           "zec": "zcash", "usdc": "usd-coin"}, amb["P2P_COIN_GECKO"])
+    amb2 = {"time": __import__("time"), "CAMBIO_COIN_VALIDO_S": 900, "P2P_COIN_GECKO": amb["P2P_COIN_GECKO"],
+            "_cambio_coin_cache": dict({k: 2.0 for k in amb["P2P_COIN_GECKO"]}, quando=0.0, tentato=0.0)}
+    exec(pezzo("cambio_coin_noto_ora"), amb2)
+    amb2["_cambio_coin_cache"]["quando"] = amb2["time"].time() - 60
+    prova("...e il cambio di adesso le porta tutte al telefono", sorted(amb["P2P_COIN_GECKO"]),
+          sorted(amb2["cambio_coin_noto_ora"]()))
+
+    # --- 3) il telefono: il banco coi pezzi veri ---
+    ini = mini.index("/* ═══ GLI ORDINI IN USDT (1 nov 2026")
+    fine = mini.index("/* ---- IL PERCORSO BARATTOZON (23 set 2026")
+    blocco = mini[ini:fine]
+    i = mini.index("const P2P_VALUTE = [")
+    valute = mini[i:mini.index("];", i) + 2]
+    i = mini.index("const P2P_AVVISI_VALUTE = [")
+    avvisi = mini[i:mini.index("]];", i) + 3]
+    js = ("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.00108;\n"
+          "var myP2PUsdt = true, myP2PCoin = true, myP2PCoinNuove = true, TETTO = 250;\n"
+          "const P2P_VALUTA = 'EUR';\n"
+          "const P2P_METODI = ['SEPA', 'Revolut', 'Contanti', 'Contanti al tabacchino'];\n"
+          "const P2P_TABACCHINO = 'Contanti al tabacchino';\n"
+          "const maxEuroP2P = () => TETTO;\n"
+          "const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\"/g, '&quot;');\n"
+          "const fmtEur = n => Number(n).toFixed(2).replace('.', ',');\n"
+          "const fmt = n => String(n);\n"
+          "const rigaDato = (et, v, op) => '[' + et + '=' + v + ']';\n"
+          "const vesteMetodoP2P = () => null;\n"
+          "const P2P_STELLE_EU = '<svg-eu>', P2P_TETHER_SEGNO = '<svg-t>';\n"
+          "var p2pTxidBozza = {};\n"
+          + valute + "\n" + blocco + "\n" + avvisi + "\n"
+          + _fn_js(mini, "function valutaAvvisiVistaP2P(c){")
+          + _fn_js(mini, "function esploraUsdtP2P(r, cosa, valore){")
+          + _fn_js(mini, "function notaReteUsdtP2P(r){")
+          + "const V = " + json.dumps(V) + ", VERI = " + json.dumps(VERI) + ", SB = " + json.dumps(SBAGLIATI) + ";\n"
+          + "const MWEB = " + json.dumps(MWEB) + ", ZS = " + json.dumps(ZS) + ", U1 = " + json.dumps(U1)
+          + ", TEX = " + json.dumps(TEX) + ";\n"
+          + "const SOL = " + json.dumps(sol) + ", FIRMA = " + json.dumps(firma) + ", EVM = " + json.dumps(evm)
+          + ", TRON = " + json.dumps(tron) + ", TX = " + json.dumps(tx64) + ";\n"
+          + "const NUOVE = " + json.dumps(NUOVE) + ";\n"
+          + r"""
+const out = {};
+const R = m => reteCoinDaMetodoP2P(m);
+const fam = s => { const d = reteIndirizzoP2P(s); return d ? [d.forma, !!d.valido, !!d.mweb, !!d.schermato] : null; };
+out.catalogo = NUOVE.map(m => { const r = R(m); return r ? [r.coin, r.forma, !!r.nuova] : null; });
+out.usdtSol = (P2P_RETI_USDT.find(r => r.rete === 'solana') || {});
+out.usdtSol = [out.usdtSol.metodo, out.usdtSol.contratto, !!out.usdtSol.nuova, out.usdtSol.forma];
+out.valuteNuove = P2P_VALUTE_COIN.filter(v => v.nuova).map(v => [v.cod, v.decimali]);
+out.avvisi = P2P_AVVISI_VALUTE.map(v => v[0]).filter(Boolean);
+out.famiglie = Object.keys(V).map(k => fam(V[k]));
+out.veri = Object.keys(VERI).map(k => fam(VERI[k]));
+out.porte = [fam(MWEB), fam(ZS), fam(U1), fam(TEX)];
+out.sbagliati = Object.keys(SB).map(k => fam(SB[k]));
+const gi = (s, m) => giudiceIndirizzoCoinP2P(s, R(m));
+out.si = [gi(V.ltc1, 'LTC (Litecoin)'), gi(VERI.ltc_M, 'LTC (Litecoin)'), gi(VERI.doge_D, 'DOGE (Dogecoin)'),
+  gi(V.doge_A, 'DOGE (Dogecoin)'), gi(V.zec_t1, 'ZEC (Zcash)'), gi(TRON, 'TRX (Tron)'), gi(EVM, 'BNB (BNB Chain)'),
+  gi(SOL, 'SOL (Solana)'), gi(EVM, 'USDC (Base)')];
+out.no = [gi(MWEB, 'LTC (Litecoin)'), gi(ZS, 'ZEC (Zcash)'), gi(TEX, 'ZEC (Zcash)'),
+  gi(VERI.ltc_L, 'DOGE (Dogecoin)'), gi(MWEB, 'ETH (Ethereum)'), gi(V.btc_3, 'LTC (Litecoin)'),
+  gi(SOL, 'BNB (BNB Chain)'), gi(TRON, 'USDC (Solana)'), gi(SB.zec_rotto, 'ZEC (Zcash)'),
+  gi('0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48', 'USDC (Ethereum)')];
+const gt = (s, m) => giudiceTxidCoinP2P(s, R(m));
+out.txid = [gt(TX, 'LTC (Litecoin)'), gt(TX, 'DOGE (Dogecoin)'), gt(TX, 'ZEC (Zcash)'), gt(TX, 'TRX (Tron)'),
+  gt(FIRMA, 'SOL (Solana)'), gt(TX, 'BNB (BNB Chain)'), gt('0x' + TX, 'LTC (Litecoin)')];
+out.qr = [qrCoinP2P(R('LTC (Litecoin)'), V.ltc1, '0.600000'), qrCoinP2P(R('DOGE (Dogecoin)'), VERI.doge_D, '300.000000'),
+  qrCoinP2P(R('ZEC (Zcash)'), V.zec_t1, ''), qrCoinP2P(R('TRX (Tron)'), TRON, '180.000000'),
+  qrCoinP2P(R('SOL (Solana)'), SOL, '0.350000'), qrCoinP2P(R('USDC (Solana)'), SOL, '50.000000'),
+  qrCoinP2P(R('BNB (BNB Chain)'), EVM, '0.070000'), qrCoinP2P(R('USDC (Base)'), EVM, '50.000000')];
+const ex = (m, c, v) => esploraCoinP2P(R(m), c, v);
+out.esplora = [ex('LTC (Litecoin)', 'tx', TX), ex('LTC (Litecoin)', 'address', V.ltc1), ex('DOGE (Dogecoin)', 'tx', TX),
+  ex('DOGE (Dogecoin)', 'address', VERI.doge_D), ex('ZEC (Zcash)', 'tx', TX), ex('ZEC (Zcash)', 'address', V.zec_t1),
+  ex('TRX (Tron)', 'tx', TX), ex('TRX (Tron)', 'address', TRON), ex('SOL (Solana)', 'tx', FIRMA),
+  ex('BNB (BNB Chain)', 'address', EVM), ex('USDC (Arbitrum)', 'tx', '0x' + TX)];
+const US = P2P_RETI_USDT.find(r => r.rete === 'solana');
+out.usdt = [giudiceIndirizzoUsdtP2P(SOL, US), qrUsdtP2P(US, SOL, 25), esploraUsdtP2P(US, 'tx', FIRMA),
+  giudiceTxidUsdtP2P(FIRMA, US), notaReteUsdtP2P(US)];
+// I CANCELLI: accesi, poi la leva spenta (myP2PCoinNuove = false)
+const vista = () => [valuteVisibiliP2P(false).map(v => v.cod).filter(c => ['SOL', 'USDC', 'ETH'].indexOf(c) >= 0),
+  metodiCoinValutaP2P('USDC').length, metodiUsdtVistiP2P().indexOf('USDT (Solana)') >= 0,
+  valutaVistaP2P('SOL', ['SOL (Solana) 0.35']), valutaVistaP2P('USDT', ['USDT (Tron)', 'USDT (Solana)']),
+  valutaVistaP2P('EUR', ['SEPA', 'LTC (Litecoin)']), valutaAvvisiVistaP2P('DOGE'), valutaVistaP2P('ETH', ['ETH (Ethereum)'])];
+out.acceso = vista();
+myP2PCoinNuove = false;
+out.spento = vista();
+myP2PCoinNuove = true;
+console.log(JSON.stringify(out));
+""")
+    o = _node_banco(js)
+    if o is None:
+        salta("il banco delle monete nuove", "node assente")
+        return
+    if "catalogo" not in o:
+        prova("il banco delle monete nuove gira in node", True, False)
+        return
+    prova("IL CATALOGO DEL TELEFONO e' quello del server, rete per rete (moneta, forma, nuova)",
+          [[amb["P2P_COIN_METODI"][m], amb["P2P_COIN_FORMA"][m], True] for m in NUOVE], o["catalogo"])
+    prova("...gli USDT su Solana col mint del vero USDT, nuovi", ["USDT (Solana)",
+          "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", True, "solana"], o["usdtSol"])
+    prova("...le sette valute nuove coi loro decimali (due per TRX, DOGE e il dollaro)",
+          [["SOL", 6], ["BNB", 6], ["LTC", 6], ["TRX", 2], ["DOGE", 2], ["ZEC", 6], ["USDC", 2]], o["valuteNuove"])
+    _vs = re.search(r"VALUTE_AVVISI_NUOVI_P2P = \(([^)]*)\)", src)
+    prova("...e le chip degli avvisi sono le gemelle di quelle del server",
+          re.findall(r'"([A-Z]+)"', _vs.group(1)) if _vs else ["non trovate"], o["avvisi"])
+    attese = [[f, True, False, False] for _, f in FAMIGLIE]
+    # il telefono chiama «bitcoin» anche il 3… (come il server), e lo dice valido
+    prova("LA FAMIGLIA SUL TELEFONO e' quella del server, coi vettori costruiti qui", attese, o["famiglie"])
+    prova("...e con gli indirizzi veri della rete", [["litecoin", True, False, False], ["litecoin", True, False, False],
+          ["dogecoin", True, False, False], ["zcash", True, False, False]], o["veri"])
+    prova("...le porte chiuse col loro segno (MWEB, schermato)",
+          [["litecoin", True, True, False], ["zcash", True, False, True], ["zcash", True, False, True],
+           ["zcash", True, False, True]], o["porte"])
+    # (il telefono dice «Litecoin, ma non vale» anche alle maiuscole
+    # mescolate, dove il server non lo dice di nessuno: rifiutano tutti e due)
+    prova("...e coi controlli che non tornano: la famiglia si dice, ma non vale",
+          [["litecoin", False, False, False], ["litecoin", False, False, False], ["litecoin", False, False, False],
+           ["dogecoin", False, False, False], ["zcash", False, False, False], ["litecoin", False, False, False],
+           ["litecoin", False, False, False], ["litecoin", False, False, False]],
+          o["sbagliati"])
+    prova("IL GIUDICE DEL TELEFONO lascia passare quel che passa sul server", [""] * 9, o["si"])
+    CARATTERE = "In questo indirizzo c'è un carattere sbagliato (il controllo non torna): copialo di nuovo dal tuo wallet"
+    prova("...e ferma come il server, con le stesse frasi (il refuso con la sua, piu' precisa; il "
+          "contratto di USDC col suo nome)",
+          [MW_FRASE, ZS_FRASE, ZS_FRASE,
+           "⚠️ Questo è un indirizzo Litecoin, non Dogecoin: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Dogecoin (DOGE)",
+           "⚠️ Questo è un indirizzo Litecoin, non Ethereum: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Ethereum (ETH)",
+           "⚠️ Questo è un indirizzo bitcoin, non Litecoin: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Litecoin (LTC)",
+           "⚠️ Questo è un indirizzo Solana, non BNB Chain (che usa gli indirizzi 0x): con la rete "
+           "sbagliata i fondi si perdono. Serve il tuo indirizzo BNB Chain (BNB)",
+           "⚠️ Questo è un indirizzo Tron, non Solana: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Solana (USDC)",
+           CARATTERE,
+           "Questo è l'indirizzo del contratto USDC, non il tuo: copia dal wallet l'indirizzo dove ricevi"],
+          o["no"])
+    prova("L'ID SUL TELEFONO come sul server",
+          ["", "", "", "", "", "", "Questo non sembra l'id di una transazione Litecoin: copialo di nuovo dal wallet"],
+          o["txid"])
+    prova("I QR DI OGNI CATENA: BIP 21 per Litecoin e Dogecoin, ZIP 321 per Zcash, l'indirizzo nudo per "
+          "Tron, Solana Pay (col mint per USDC), EIP-681 con la catena 56 per il BNB (18 decimali) e "
+          "il trasferimento del token per USDC su Base (6 decimali)",
+          ["litecoin:" + V["ltc1"] + "?amount=0.600000", "dogecoin:" + VERI["doge_D"] + "?amount=300.000000",
+           "zcash:" + V["zec_t1"], tron, "solana:" + sol + "?amount=0.350000",
+           "solana:" + sol + "?amount=50.000000&spl-token=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+           "ethereum:" + evm + "@56?value=70000000000000000",
+           "ethereum:0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913@8453/transfer?address=" + evm + "&uint256=50000000"],
+          o["qr"])
+    prova("GLI EXPLORER, ognuno coi suoi percorsi: Litecoin Space, Blockchair, Zcash Explorer, "
+          "Tronscan, Solscan, BscScan, Arbiscan",
+          ["https://litecoinspace.org/tx/" + tx64, "https://litecoinspace.org/address/" + V["ltc1"],
+           "https://blockchair.com/dogecoin/transaction/" + tx64,
+           "https://blockchair.com/dogecoin/address/" + VERI["doge_D"],
+           "https://mainnet.zcashexplorer.app/transactions/" + tx64,
+           "https://mainnet.zcashexplorer.app/address/" + V["zec_t1"],
+           "https://tronscan.org/#/transaction/" + tx64, "https://tronscan.org/#/address/" + tron,
+           "https://solscan.io/tx/" + firma, "https://bscscan.com/address/" + evm,
+           "https://arbiscan.io/tx/0x" + tx64],
+          o["esplora"])
+    prova("GLI USDT SU SOLANA sul telefono: l'indirizzo passa, il QR di Solana Pay col mint, Solscan, "
+          "l'id e' la firma, la nota dice la lunghezza",
+          ["", "solana:" + sol + "?amount=25&spl-token=Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB",
+           "https://solscan.io/tx/" + firma, "",
+           "⚠️ Solo rete Solana: l'indirizzo del tuo wallet Solana (32-44 caratteri)."],
+          o["usdt"])
+    prova("I CANCELLI DEL TELEFONO: con la leva accesa le nuove si vedono e si offrono",
+          [["ETH", "SOL", "USDC"], 4, True, True, True, True, True, True], o["acceso"])
+    prova("...e con la leva spenta spariscono: la valuta, le reti di USDC, la rete Solana degli USDT, "
+          "l'ordine in moneta nuova, l'ordine in USDT con Solana, l'euro che si paga in LTC, la chip "
+          "degli avvisi; ETH resta", [["ETH"], 0, False, False, False, False, False, True], o["spento"])
+
+    # --- controprove del telefono ---
+    def tel_rotto(vecchio, nuovo, chiave):
+        assert js.count(vecchio) == 1, vecchio
+        x = _node_banco(js.replace(vecchio, nuovo)) or {}
+        return x.get(chiave)
+    x = tel_rotto("if (b && b.length === 25 && (b[0] === 48 || b[0] === 50)) return {forma: 'litecoin', valido: x.ok};",
+                  "if (b && b.length === 25 && (b[0] === 48 || b[0] === 50)) return {forma: 'litecoin', valido: true};",
+                  "sbagliati")
+    prova("controprova: senza il Base58Check sul telefono un L… col refuso varrebbe", True, bool(x) and x[2][1])
+    x = tel_rotto("if (c !== 1 && c !== 0x2bc830a3) return null;", "", "sbagliati")
+    prova("controprova: senza il registro del Bech32 sul telefono un ltc1 taproot col refuso varrebbe", True,
+          bool(x) and x[1][1])
+    x = tel_rotto("if (/^ltcmweb1[02-9ac-hj-np-z]{20,}$/i.test(s)) return {forma: 'litecoin', valido: true, mweb: true};",
+                  "", "no")
+    prova("controprova: senza la porta chiusa sul telefono un MWEB non sarebbe fermato con la sua frase", True,
+          bool(x) and x[0] != MW_FRASE)
+    x = tel_rotto("return !!(r && r.nuova) && !(typeof coinNuoveVisteP2P === 'function' && coinNuoveVisteP2P());",
+                  "return false;", "spento")
+    prova("controprova: senza il cancello delle reti nuove, a leva spenta USDC e gli USDT su Solana si "
+          "offrirebbero", [4, True], [x[1], x[2]] if x else None)
+    x = tel_rotto("const dec = Number(r.decimaliToken) || 18;", "const dec = 18;", "qr")
+    prova("controprova: con 18 decimali per tutti il QR di USDC chiederebbe mille miliardi di volte tanto",
+          True, bool(x) and x[7].endswith("&uint256=50000000000000000000"))
+
+
 def prove_ritocchi_sera_p2p():
     """I RITOCCHI DELLA SERA DEL 16 NOV 2026 (cantiere mappa-recenti, dopo la
     promozione, dal telefono di Andrea): lo swap del conto in due parti
@@ -178500,7 +179051,12 @@ const casi = {
   usde: O(['USDe (Ethereum)', 'USDe (Arbitrum)']),
   sepa: O(['SEPA', 'Revolut']), misto: O(['ETH (Ethereum)', 'SEPA']),
   dueMonete: O(['ETH (Ethereum)', 'XMR (Monero)']), vuoto: O([]), senzaMetodi: {id: 'y'},
-  bz: O(['Contanti al tabacchino 23.47']), bzUsdt: O(['Contanti al tabacchino 23.47'], {fiat: 'USDT'})
+  bz: O(['Contanti al tabacchino 23.47']), bzUsdt: O(['Contanti al tabacchino 23.47'], {fiat: 'USDT'}),
+  /* le monete nuove (7 dic 2026, cantiere p2p-reti-monete), anche con la
+     cifra in coda come le scrive il libro, e USDC su due reti */
+  sol: O(['SOL (Solana) 0.35']), bnb: O(['BNB (BNB Chain)']), ltc: O(['LTC (Litecoin) 0.6']),
+  trx: O(['TRX (Tron) 180']), doge: O(['DOGE (Dogecoin) 300']), zec: O(['ZEC (Zcash)']),
+  usdc: O(['USDC (Ethereum) 50', 'USDC (Base) 50']), solUsdc: O(['SOL (Solana)', 'USDC (Solana)'])
 };
 const out = {chiavi: {}, card: {}};
 for (const [k, o] of Object.entries(casi)) {
@@ -178534,11 +179090,17 @@ def prove_card_p2p_monete():
     suo sfondo sfumato; un ordine in USDT dice «USDT» e non «€». In testa
     a «I miei scambi» e negli stati vuoti, le sei monete insieme. Ogni
     file nuovo ha la sua rotta (regola 3). Poi le controprove: il banco
-    rotto apposta deve dire di no."""
+    rotto apposta deve dire di no.
+    ⚠️ E DAL 7 DIC 2026 (cantiere p2p-reti-monete) le monete nuove hanno la
+    loro coppia e il loro fondo — SOL, BNB, LTC, TRX, DOGE, ZEC, USDC,
+    disegnate in Flow («vanno benissimo», Andrea) — mentre in testa a «I
+    miei scambi» e negli stati vuoti e' tornata la coppia ₿+€ (Andrea:
+    «lasciamo solo Bitcoin ed euro»)."""
     print("\n[la card P2P con la sua coppia e il banner di tutte le monete]")
     mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
     css = mini[mini.index("<style>"):mini.index("</style>")]
-    MONETE = ("usdt", "eth", "xmr", "usde", "chf")
+    NUOVE = ("sol", "bnb", "ltc", "trx", "doge", "zec", "usdc")
+    MONETE = ("usdt", "eth", "xmr", "usde", "chf") + NUOVE
 
     # --- 1) QUALE COPPIA: il giudice puro ------------------------------
     o, err = _banco_coppie_p2p(mini)
@@ -178551,7 +179113,8 @@ def prove_card_p2p_monete():
     prova("la coppia: USDT, ETH, XMR, USDe; l'euro per SEPA, metodi misti, due monete, niente metodi",
           {"usdt": "usdt", "usdtSenzaFiat": "usdt", "eth": "eth", "xmr": "xmr", "usde": "usde",
            "sepa": "eur", "misto": "eur", "dueMonete": "eur", "vuoto": "eur", "senzaMetodi": "eur",
-           "bz": "eur", "bzUsdt": "usdt"},
+           "bz": "eur", "bzUsdt": "usdt", "sol": "sol", "bnb": "bnb", "ltc": "ltc", "trx": "trx",
+           "doge": "doge", "zec": "zec", "usdc": "usdc", "solUsdc": "eur"},
           o["chiavi"])
     prova("...e un ordine che non c'e' resta sull'euro, senza esplodere", "eur", o["nulla"])
 
@@ -178571,7 +179134,13 @@ def prove_card_p2p_monete():
               ['src="/assets/p2p-coppia-%s.webp" width="682" height="489"' % k in c[k],
                'class="ph p2p-vt-fondo p2p-vt-%s p2p-vt-finestra"' % k in c[k],
                '50<span class="unit eur">€</span>' in c[k]])
-    for k in ("sepa", "misto", "dueMonete"):
+    for k in NUOVE:
+        prova("%s (moneta nuova): la sua coppia e il suo fondo, e la cifra resta in euro" % k.upper(),
+              [True, True, True],
+              ['src="/assets/p2p-coppia-%s.webp" width="682" height="489"' % k in c[k],
+               'class="ph p2p-vt-fondo p2p-vt-%s p2p-vt-finestra"' % k in c[k],
+               '50<span class="unit eur">€</span>' in c[k]])
+    for k in ("sepa", "misto", "dueMonete", "solUsdc"):
         prova("%s: la card di sempre, lettera per lettera nella foto e nel fondo" % k,
               [True, True, True, True],
               ['src="/assets/scambi-intestazione.webp" width="682" height="459"' in c[k],
@@ -178590,8 +179159,9 @@ def prove_card_p2p_monete():
           "      #FFF3DC 0%,#F9D9A6 62%,#EDB86C 100%);position:relative}" in css)
 
     # --- 4) IL BANNER: in testa e nei tre stati vuoti ----------------------
-    BANNER = 'src="/assets/scambi-monete.webp" width="883" height="300"'
-    prova("il banner delle sei monete in testa a «I miei scambi», col nome nell'alt", True,
+    # (7 dic 2026, p2p-reti-monete) di nuovo la coppia ₿+€, per tutti
+    BANNER = 'src="/assets/scambi-intestazione.webp" width="682" height="459"'
+    prova("la coppia ₿+€ in testa a «I miei scambi», col nome nell'alt", True,
           '<h2 class="scambi-tit"><img class="scambi-img" id="p2pMieiBanner" ' + BANNER
           + ' alt="I miei scambi"' in mini)
     prova("...e negli stati vuoti: il libro, il filtro di «I miei scambi», la porta",
@@ -178600,8 +179170,11 @@ def prove_card_p2p_monete():
                    mini.count('<img class="scambi-img scambi-mini" \' + (typeof attrBannerScambiP2P === \'function\' ? attrBannerScambiP2P() : \'' + BANNER)])
     # ...e dal 18 nov 2026 (bitcoin-only) anche al banner degli scambi col
     # «₿ Bitcoin only» acceso (Andrea: «il banner vecchio»)
-    prova("...la foto delle due monete resta solo alla card dell'euro (e al banner del Bitcoin only)", 2,
+    # ...e dal 7 dic 2026 la testa e i tre ripieghi degli stati vuoti
+    prova("...la foto delle due monete: la card dell'euro, il banner, la testa e i tre ripieghi", 6,
           codice_js_senza_commenti(mini).count("/assets/scambi-intestazione.webp"))
+    prova("...e il grappolo non lo chiede piu' nessuna pagina", 0,
+          codice_js_senza_commenti(mini).count("/assets/scambi-monete.webp"))
 
     # --- 5) I FILE: WebP con trasparenza, puliti, nitidi -----------------
     import struct as _st
@@ -178614,6 +179187,8 @@ def prove_card_p2p_monete():
             i += 8 + n + (n & 1)
         return out
     misure = {"p2p-coppia-%s.webp" % k: (682, 489, 50000) for k in MONETE}
+    # (7 dic 2026) il grappolo resta servito, e quindi provato, per le
+    # pagine aperte prima dell'aggiornamento; si toglie dal 14 dic 2026
     misure["scambi-monete.webp"] = (883, 300, 50000)
     for nome, (w, h, peso) in misure.items():
         p = os.path.join("assets", nome)
@@ -178627,7 +179202,9 @@ def prove_card_p2p_monete():
                (1 + int.from_bytes(raw[24:27], "little"), 1 + int.from_bytes(raw[27:30], "little")),
                len(raw) < peso])
     # nitido a 3x: il banner si vede alto 80px (lo stato vuoto del libro 76)
-    prova("il banner e' nitido a 3x negli 80px della testata", True, 300 >= 3 * 80)
+    with open(os.path.join("assets", "scambi-intestazione.webp"), "rb") as _fh:
+        _alt_coppia = 1 + int.from_bytes(_fh.read(30)[27:30], "little")
+    prova("la coppia della testa e' nitida a 3x negli 80px", True, _alt_coppia >= 3 * 80)
 
     # --- 6) LE ROTTE: una per file, mai un mount -------------------------
     aiuto = pezzo("_asset_webp")
@@ -178642,7 +179219,8 @@ def prove_card_p2p_monete():
     urls = re.findall(r"'(/assets/[^']+)'", pezzo_js(mini, "const P2P_VT_COPPIE = {", "};"))
     prova("ogni URL della tabella delle coppie ha la sua rotta", [],
           [u for u in urls if '@app.get("%s")' % u not in _SORGENTE])
-    prova("...e la tabella le ha tutte e sei, l'euro compreso (il franco dal 14 nov 2026)", 6, len(urls))
+    prova("...e la tabella le ha tutte e tredici, l'euro compreso (il franco dal 14 nov 2026, le "
+          "sette monete nuove dal 7 dic 2026)", 13, len(urls))
     prova("nessun mount ricompare con le rotte nuove", False, "app.mount(" in _SORGENTE)
 
     # --- 7) LE CONTROPROVE: il banco rotto deve dire di no ----------------
@@ -223435,7 +224013,9 @@ def _banco_assistente(**leve):
            # (18 nov 2026, cantiere bitcoin-only) l'interruttore del Filtro
            "P2P_BITCOIN_ONLY_ATTIVO": True,
            # (18 nov 2026, cantiere sottocategorie) la tendina della vetrina
-           "SOTTOCATEGORIE_VETRINA": True}
+           "SOTTOCATEGORIE_VETRINA": True,
+           # (7 dic 2026, cantiere p2p-reti-monete) le monete nuove del P2P
+           "P2P_MONETE_NUOVE_ATTIVO": True}
     CHI_GUARDA = []
     for nome in ("cambio_libero_per", "swap_per", "onchain_ammesso",
                  "swap_auto_per", "p2p_usdt_ammesso", "p2p_onchain_ammesso",
@@ -233998,9 +234578,11 @@ console.log(JSON.stringify(out));
           ["v3v1", "v1v3"], [o["fila"], o["filaOc"]])
     prova("...con «No stablecoin» via solo l'USDT", "v4v2", o["filaStable"])
     prova("...e spente la fila e' quella di ieri", "v4v3", o["filaSpenta"])
-    prova("IL BANNER DEGLI SCAMBI: con «No altcoin» torna la coppia BTC-euro; con «No "
-          "stablecoin» o spente il grappolo",
-          ["/assets/scambi-intestazione.webp", "/assets/scambi-monete.webp", "/assets/scambi-monete.webp"],
+    # (7 dic 2026, cantiere p2p-reti-monete, Andrea: «lasciamo solo
+    # Bitcoin ed euro») il grappolo non c'e' piu': la coppia per tutti
+    prova("IL BANNER DEGLI SCAMBI e' la coppia BTC-euro con «No altcoin», con «No stablecoin» "
+          "e a pillole spente",
+          ["/assets/scambi-intestazione.webp"] * 3,
           [o["bannerBtc"], o["bannerStable"], o["bannerMonete"]])
     prova("la memoria del telefono: nascono spente, una chiave per pillola, «Azzera» le dimentica",
           [{"soloBtc": False, "noStable": False}, {"soloBtc": True, "noStable": False},
@@ -242142,7 +242724,7 @@ CATEGORIE = {
     selettore_di_casa ordine_in_pausa relay_per_mostro
     notifica_porta_allo_scambio barre_paycode estensione_barattozon barattozon_onchain intervallo_onchain resto_intervallo fai_offerta importo_copia
     barattozon_in_compra cambio_p2p cambio_onchain_p2p deposito_ln_p2p
-    presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
+    presa_ln_p2p mappa_contanti p2p_usdt p2p_chf usdt_due_reti usdt_moderatori novita_usdt_p2p novita_coin_p2p novita_45_giorni p2p_monete_valute icone_valute_filtro p2p_onchain_commissione versato_p2p p2p_onchain_valute p2p_reti_onchain p2p_monete_nuove tasti_rete_foglio ritocchi_sera_p2p usdt_foglio_presa rete_scelta_p2p prezzo_btc_libro card_p2p_monete usdt_cifra_copia convenienza_monete onchain_come_lightning premio_conto_onchain mercato_conto_onchain onchain_esiti_recuperati onchain_promemoria onchain_txid_moneta chat_onchain chat_spunte onchain_rimborso_liscio onchain_tempo_bonifico onchain_ritiro onchain_contanti onchain_contanti_scambio onchain_cauzione usdt_totale_euro
     sconto_fisso_decimale
     lista_corta_metodi
     ripubblica_p2p
@@ -243897,6 +244479,7 @@ def main():
     prove_ritocchi_sera_p2p,
     prove_p2p_onchain_valute,
     prove_p2p_reti_onchain,
+    prove_p2p_monete_nuove,
     prove_prezzo_btc_libro,
     prove_usdt_foglio_presa,
     prove_sconto_fisso_decimale,

@@ -1498,3 +1498,15 @@ frase: Gli abbonamenti ai canali Telegram si possono pagare anche con Satispay, 
 dove: la scheda di un annuncio-abbonamento (per ora il negozio AndreAI, «Bitcoin ON»), sotto il riquadro verde di «Acquista».
 leva: SATISPAY_ABBONAMENTO
 pubblico: no
+
+## 2026-12-07 · p2p-monete-nuove
+frase: Nel P2P puoi pagare anche in SOL, BNB, LTC, TRX, DOGE, ZEC e USDC (su Ethereum, Arbitrum, Base o Solana), e gli USDT anche su Solana. Funzionano come ETH: le scegli in cima al foglio «Pubblica», scrivi l'importo nella moneta e l'app controlla l'indirizzo della rete giusta. Ogni moneta ha il suo explorer pubblico, così chi vende vede arrivare il pagamento e in una disputa la prova c'è.
+dove: il foglio «Pubblica» del P2P (in cima, la valuta), il libro e la fila della home con le card nuove.
+leva: P2P_MONETE_NUOVE_ATTIVO
+pubblico: sì
+
+## 2026-12-07 · testa-miei-scambi-compatta
+frase: In cima a «I miei scambi» le monete bitcoin ed euro restano grandi, e accanto ci sono «Recenti», «Filtro» e il tasto del tema: la parte ferma in alto è più bassa e vedi più scambi senza scorrere.
+dove: il P2P → «I miei scambi».
+leva: nessuna
+pubblico: no
