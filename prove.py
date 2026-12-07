@@ -22698,11 +22698,13 @@ def prove_ferie():
 
     # 27-34: gli impegni sul DB gemello in memoria — le sole tabelle
     # che servono, il modo di prove_asta
-    amb2 = {"time": __import__("time"), "ORE_PAGAMENTO_OFFERTA": 24}
+    amb2 = {"time": __import__("time"), "ORE_PAGAMENTO_OFFERTA": 24,
+            "re": __import__("re")}
     i = _SORGENTE.index("MESI_IT = (")
     exec(_SORGENTE[i:_SORGENTE.index("\n\n\n", i)], amb2)
     exec(pezzo("_titolo_ordine"), amb2)
     exec(pezzo("data_ferie"), amb2)
+    exec(pezzo("con_articolo"), amb2)
     exec(pezzo("_impegni_aperti"), amb2)
     con = sqlite3.connect(":memory:")
     con.row_factory = sqlite3.Row
@@ -22876,6 +22878,26 @@ def prove_ferie_programmate():
           ["l'11 dicembre", "all'8 agosto", "al 1 gennaio", "il 18 maggio"],
           [ca("il", "11 dicembre"), ca("al", "8 agosto"), ca("al", "1 gennaio"),
            ca("il", "18 maggio")])
+    # GLI APOSTROFI ANCHE NELLE FRASI VECCHIE (8 dic 2026): nessuna data
+    # delle ferie scritta a mano dopo «il»/«al», ne' nel telefono ne' sul
+    # server — «riapre il 11» e «fino al 8» passano solo da conArticolo
+    # e con_articolo
+    def a_mano(js, py):
+        return (len(_re.findall(r"\b(?:il|al)\s+\$\{ferieData\(", js))
+                + len(_re.findall(r"\b(?:il|al) (?:\"\s*f\")?\{data_ferie\(",
+                                  py)))
+    _mini_ap = open("miniapp.html", encoding="utf-8").read()
+    prova("apostrofi: nessuna data delle ferie dopo «il»/«al» scritta a mano",
+          0, a_mano(_mini_ap, _SORGENTE))
+    prova("...controprova: la frase vecchia rimessa la fa vedere", 3,
+          a_mano("riapre il ${ferieData(l.ferie)}",
+                 'f"fino al "\n f"{data_ferie(x)}" e il {data_ferie(y)}'))
+    prova("...e le frasi vecchie passano dall'articolo giusto", [6, 2, 2, 1],
+          [_mini_ap.count("riapre ${conArticolo('il', ferieData("),
+           _mini_ap.count("fino ${conArticolo('al', ferieData(l.ferie))}"),
+           _SORGENTE.count("si chiude \"\n                    f\"{con_articolo('il', "
+                           "data_ferie(a['asta_scadenza']))}"),
+           _SORGENTE.count("riapre {con_articolo('il', data_ferie(r['ferie_fino']))}")])
     prova("le due porte non sono MAI vere insieme", True,
           all(not (inf(f, t, d) and prog(f, d, t))
               for f in (0, 1500, 3000) for d in (0, 1000, 2000, 2500)

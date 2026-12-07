@@ -27257,7 +27257,7 @@ def guardia_ferie(con, venditore_id: int):
         return
     con.close()
     raise HTTPException(400,
-        f"Il negozio è in ferie: riapre il {data_ferie(r['ferie_fino'])}. "
+        f"Il negozio è in ferie: riapre {con_articolo('il', data_ferie(r['ferie_fino']))}. "
         f"L'annuncio resta qui — mettilo nel barattolo 🫙 e lo ritrovi "
         f"al rientro del venditore.")
 
@@ -27275,7 +27275,7 @@ def guardia_ferie_venditore(con, tg_id: int, cosa: str):
         return
     con.close()
     raise HTTPException(400,
-        f"Il tuo negozio è in ferie fino al {data_ferie(r['ferie_fino'])}: "
+        f"Il tuo negozio è in ferie fino {con_articolo('al', data_ferie(r['ferie_fino']))}: "
         f"{cosa} quando riapri. Puoi rientrare quando vuoi dal Profilo, "
         f"in «🌴 Negozio in ferie».")
 
@@ -27284,7 +27284,10 @@ def con_articolo(prep: str, giorno: str) -> str:
     """L'ARTICOLO DAVANTI AL GIORNO (7 dic 2026): «entro l'11
     dicembre», «fino all'8», mai «il 11». I giorni che vogliono
     l'apostrofo sono due, 8 e 11. Gemello di conArticolo nel telefono;
-    vale per le frasi nuove delle ferie programmate."""
+    vale per TUTTE le frasi con la data delle ferie (dal 8 dic 2026
+    anche le vecchie: «riapre l'11», «fino all'8») e per la chiusura
+    dell'asta che le blocca. Una sentinella di prove.py conta che non
+    ne torni nessuna scritta a mano."""
     if not re.match(r"(8|11)\b", giorno):
         return f"{prep} {giorno}"
     elisa = {"il": "l'", "Il": "L'", "al": "all'", "dal": "dall'"}
@@ -57065,8 +57068,8 @@ def _impegni_aperti(con, tg_id: int) -> list:
             "venditore_id=? AND stato IN ('attivo','revisione') AND "
             "asta_base_sats>0 AND asta_scadenza>? ORDER BY asta_scadenza",
             (tg_id, adesso)):
-        voci.append(f"asta «{a['titolo'][:40]}»: si chiude il "
-                    f"{data_ferie(a['asta_scadenza'])}")
+        voci.append(f"asta «{a['titolo'][:40]}»: si chiude "
+                    f"{con_articolo('il', data_ferie(a['asta_scadenza']))}")
     # 3) Una stretta di mano gia' data: il compratore ha le sue ore
     #    per pagare, e in ferie non potrebbe. Scade da sola.
     #    LEFT JOIN e non JOIN (ago 2026): l'accordo sul CARRELLO ha la
@@ -57126,8 +57129,8 @@ def _impegni_prima_della_partenza(con, tg_id: int, dal: int) -> list:
             "venditore_id=? AND stato IN ('attivo','revisione') AND "
             "asta_base_sats>0 AND asta_scadenza>? ORDER BY asta_scadenza",
             (tg_id, dal)):
-        voci.append(f"asta «{a['titolo'][:40]}»: si chiude il "
-                    f"{data_ferie(a['asta_scadenza'])}")
+        voci.append(f"asta «{a['titolo'][:40]}»: si chiude "
+                    f"{con_articolo('il', data_ferie(a['asta_scadenza']))}")
     for a in con.execute(
             "SELECT titolo FROM annunci WHERE venditore_id=? AND "
             "lampo_percento>0 AND lampo_scadenza>? ORDER BY id",
@@ -72000,7 +72003,7 @@ async def _avvisa_decadute_per_ferie(decadute: list, fino: int):
             await notifica_ordine(o["compratore_id"], o["id"],
                 f"🕊 Il venditore di {cosa} "
                 f"è andato in ferie: {decade}. {resta} "
-                f"in vetrina — riapre il {data_ferie(fino)}, e da "
+                f"in vetrina — riapre {con_articolo('il', data_ferie(fino))}, e da "
                 f"lì potrai riprovare.")
         except Exception as e:
             print(f"⚠️ Avviso decadenza per ferie saltato (#{o['id']}): {e}")
@@ -125166,8 +125169,8 @@ async def avvisa_rientro_ferie():
     for r in righe:
         try:
             await notifica(r["tg_id"],
-                f"🌴 <b>Il tuo negozio riapre il "
-                f"{data_ferie(r['ferie_fino'])}.</b> Da quel momento i tuoi "
+                f"🌴 <b>Il tuo negozio riapre "
+                f"{con_articolo('il', data_ferie(r['ferie_fino']))}.</b> Da quel momento i tuoi "
                 f"annunci tornano comprabili da soli, senza che tu debba "
                 f"fare niente. Se ti serve piu' tempo, sposta la data dal "
                 f"Profilo, in «🌴 Negozio in ferie».")

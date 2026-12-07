@@ -38768,7 +38768,7 @@ function apriAcquisto(l, dopoComunita){
      server rifiuterebbe comunque (guardia_ferie), questa e' la
      cortesia di dirlo prima e con la data in mano. */
   if (inFerie(l)) {
-    toast(`🌴 Il negozio è in ferie: riapre il ${ferieData(l.ferie)}`, 5000);
+    toast(`🌴 Il negozio è in ferie: riapre ${conArticolo('il', ferieData(l.ferie))}`, 5000);
     return;
   }
   /* PRIMA LA COMUNITA' (27 nov 2026, AndreAI): sugli annunci di un
@@ -38850,7 +38850,7 @@ function apriAcquistoSet(){
   const inPausa = [...setScelte.keys()]
     .map(id => listings.find(t=>t.id===id)).find(t => t && inFerie(t));
   if (inPausa) {
-    toast(`🌴 Il negozio è in ferie: riapre il ${ferieData(inPausa.ferie)}`,
+    toast(`🌴 Il negozio è in ferie: riapre ${conArticolo('il', ferieData(inPausa.ferie))}`,
           5000);
     return;
   }
@@ -42932,7 +42932,7 @@ function openDetail(id){
           <div class="detail-price${esa?' esaurito':ferie?' ferie':asta?' asta':gp.motivo==='accordo'?'':lampoAttiva(l)?' lampo':scontoQui(l,1)?' sconto':''}">${prezzoParte(asta ? Object.assign({}, l, {price: astaCifra(l)}) : prezzoMostrato(l)).big}</div>
           <div class="eur-hint">${prezzoParte(asta ? Object.assign({}, l, {price: astaCifra(l)}) : prezzoMostrato(l)).small}</div>
           ${esa?`<div class="esaurito-riga"><b>Esaurito</b> — al momento non c'è nessun pezzo disponibile</div>`:''}
-          ${ferie?`<div class="ferie-riga">🌴 <b>Il negozio è in ferie</b> — torna il ${ferieData(l.ferie)}</div>`:''}
+          ${ferie?`<div class="ferie-riga">🌴 <b>Il negozio è in ferie</b> — torna ${conArticolo('il', ferieData(l.ferie))}</div>`:''}
           ${!mio && !esa && !ferie ? ferieAvvisoHTML(l.ferieAvviso, l.ferie) : ''}
           ${!ferie && asta?`<div class="asta-riga">🔨 <b>${l.astaTop>0?'puntata in testa':"base d'asta"}</b>${l.astaPuntate>0?` · ${l.astaPuntate} offerent${l.astaPuntate===1?'e':'i'}`:''} · ${astaViva(l)?`si chiude tra <b class="asta-count mono" data-fine="${l.astaFine}">${astaResta(l.astaFine)}</b>`:'asta chiusa'}</div>`:''}
           <!-- il countdown della lampo TACE su un esaurito: le colonne
@@ -43026,7 +43026,7 @@ function openDetail(id){
         ? asta ? mioAstaBlocco
         : esa ? bloccoMioEsaurito(l)
         : `<div class="trust-note">🔒 <span>I sats dei tuoi acquirenti restano <b>bloccati nel deposito di garanzia</b> e ti vengono sbloccati solo quando confermano di aver ricevuto l'oggetto.</span></div>
-           ${inFerie(l) ? `<div class="trust-note">🌴 <span><b>Il tuo negozio è in ferie fino al ${ferieData(l.ferie)}:</b> questo annuncio si vede ma non si compra. Rientri quando vuoi dal Profilo.</span></div>` : ''}
+           ${inFerie(l) ? `<div class="trust-note">🌴 <span><b>Il tuo negozio è in ferie fino ${conArticolo('al', ferieData(l.ferie))}:</b> questo annuncio si vede ma non si compra. Rientri quando vuoi dal Profilo.</span></div>` : ''}
            ${!(lampoLeve && lampoLeve.attive) || inFerie(l) ? '' : (lampoAttiva(l)
              ? `<button class="btn ghost" onclick="annullaLampo()">⚡ Offerta lampo attiva (−${l.lampoPct}%) — annullala</button>`
              : `<button class="btn ghost" onclick="apriLampo()">⚡ Lancia un'offerta lampo</button>`)}
@@ -43059,7 +43059,7 @@ function openDetail(id){
         : esa
             ? `<div class="trust-note"><span><b>Per ora è esaurito.</b> L'annuncio resta qui e non va da nessuna parte: se il venditore rimette dei pezzi torna comprabile da solo. Intanto puoi metterlo nel barattolo 🫙 per ritrovarlo al volo.</span></div>`
         : ferie
-            ? `<div class="trust-note">🌴 <span><b>Il negozio è in ferie fino al ${ferieData(l.ferie)}.</b> L'annuncio resta qui e non va da nessuna parte: al rientro del venditore torna comprabile da solo. Intanto puoi metterlo nel barattolo 🫙 per ritrovarlo al volo.</span></div>`
+            ? `<div class="trust-note">🌴 <span><b>Il negozio è in ferie fino ${conArticolo('al', ferieData(l.ferie))}.</b> L'annuncio resta qui e non va da nessuna parte: al rientro del venditore torna comprabile da solo. Intanto puoi metterlo nel barattolo 🫙 per ritrovarlo al volo.</span></div>`
         : asta ? (astaViva(l) ? zonaAsta
             : `<div class="trust-note">🔨 <span><b>Quest'asta si è chiusa.</b> ${l.astaTop>0?'È in aggiudicazione al miglior offerente.':'Il venditore deciderà se rilanciarla o metterla a prezzo fisso.'}</span></div>`)
         /* CINTURA (ago 2026): qualunque altro stato non attivo non
@@ -43874,7 +43874,7 @@ function apriPunta(modo){
   /* CINTURA, come lato server: un'asta viva blocca la partenza per
      le ferie, quindi qui non ci si arriva. Ci sta lo stesso. */
   if (inFerie(l)) {
-    toast(`🌴 Il negozio è in ferie: riapre il ${ferieData(l.ferie)}`, 5000);
+    toast(`🌴 Il negozio è in ferie: riapre ${conArticolo('il', ferieData(l.ferie))}`, 5000);
     return;
   }
   const mia = astaInfo && astaInfo.mia;
@@ -45988,7 +45988,7 @@ function apriOfferta(){
   const l = currentListing; if (!l) return;
   /* In ferie non si tratta: il venditore non e' li' a rispondere */
   if (inFerie(l)) {
-    toast(`🌴 Il negozio è in ferie: riapre il ${ferieData(l.ferie)}`, 5000);
+    toast(`🌴 Il negozio è in ferie: riapre ${conArticolo('il', ferieData(l.ferie))}`, 5000);
     return;
   }
   qtaScelta = Math.max(1, Math.min(qtaScelta, qtaMassimaAnnuncio(l)));
@@ -46344,7 +46344,7 @@ function apriOffertaCarrello(){
      e' di UN venditore, quindi basta guardarne una */
   const pausa = righe.find(r=>inFerie(r.l));
   if (pausa) {
-    toast(`🌴 Il negozio è in ferie: riapre il ${ferieData(pausa.l.ferie)}`, 5000);
+    toast(`🌴 Il negozio è in ferie: riapre ${conArticolo('il', ferieData(pausa.l.ferie))}`, 5000);
     return;
   }
   /* La valuta e la SOMMA DEI LISTINI, le regole del server: nel misto
@@ -59573,7 +59573,7 @@ function renderFerie(){
      programmato le vede sempre, anche se poi la leva si spegne */
   const conDal = programmate || (!chiuso && !!ferieLeve.programmate);
   el('ferieConta').textContent = chiuso
-    ? `chiuso fino al ${ferieData(myFerieFino)}`
+    ? `chiuso fino ${conArticolo('al', ferieData(myFerieFino))}`
     : programmate ? `${conArticolo('dal', ferieDataCorta(myFerieDal))} ${conArticolo('al', ferieDataCorta(myFerieFino))}` : '';
   /* il valore di default del campo: domani, che e' la scelta piu'
      probabile di chi apre il cassetto per chiudere */
@@ -59592,8 +59592,8 @@ function renderFerie(){
   box.innerHTML = `
     <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">
       ${chiuso
-        ? `Il tuo negozio è <b style="color:var(--ink)">chiuso fino al
-           ${ferieData(myFerieFino)}</b>. I tuoi annunci si vedono ancora
+        ? `Il tuo negozio è <b style="color:var(--ink)">chiuso fino
+           ${conArticolo('al', ferieData(myFerieFino))}</b>. I tuoi annunci si vedono ancora
            in vetrina, col prezzo in grigio: nessuno può comprarli,
            fare offerte o puntare. Al rientro tornano comprabili da
            soli — non devi fare niente.`
@@ -59722,7 +59722,7 @@ async function inviaFerie(fino, dal, annulla){
   renderFerie();
   toast(annulla ? 'Ferie annullate: il negozio resta aperto'
     : myFerieDal ? `📅 Ferie programmate: chiudi ${conArticolo('il', ferieData(myFerieDal))}`
-    : myFerieFino ? `🌴 Negozio chiuso: riapre il ${ferieData(myFerieFino)}`
+    : myFerieFino ? `🌴 Negozio chiuso: riapre ${conArticolo('il', ferieData(myFerieFino))}`
     : '☀️ Bentornato: i tuoi annunci sono di nuovo comprabili');
 }
 
