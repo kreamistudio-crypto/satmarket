@@ -180133,6 +180133,14 @@ out.passi = [st({stato: 'pending'}).passi[0].t, st({stato: 'depositato'}).prog, 
   st({stato: 'rilasciato'}).prog, st({stato: 'rimborsato', euro_inviati_il: 5}).fermo,
   st({stato: 'rimborsato', euro_inviati_il: 5}).passi[3].t, st({stato: 'annullato'}).fermo,
   st({stato: 'disputa', euro_inviati_il: 5}).prog];
+/* (7 dic 2026, Andrea alla prova USDT) dopo la mia firma «Ricevuti: libera
+   i sats» non resta cliccabile; prima della firma c'e' */
+for (const [k, f] of [['fmtSoldiP2P', x => String(x)], ['quando', t => String(t)]])
+  if (typeof globalThis[k] === 'undefined') globalThis[k] = f;
+const ev = Object.assign({}, o, {stato: 'euro_inviati', euro_inviati_il: 5, incasso: 'tb1qincasso'});
+out.liberaDopoFirma = [/liberaOnchainP2P\\(this, 7\\)/.test(schedaOnchainP2P(ev)),
+  /liberaOnchainP2P\\(this, 7\\)/.test(schedaOnchainP2P(Object.assign({}, ev, {proposta: {mia: true, verso: 'venditore'}}))),
+  /Hai firmato: si aspetta/.test(schedaOnchainP2P(Object.assign({}, ev, {proposta: {mia: true, verso: 'venditore'}})))];
 console.log(JSON.stringify(out));
 """
     try:
@@ -180174,6 +180182,9 @@ console.log(JSON.stringify(out));
     prova("i quattro passi seguono gli stati (pubblicato, euro, concluso, il fermo del "
           "rimborso e dell'annullo, la disputa dopo gli euro)",
           ["Ordine pubblicato", 2, 3, 4, 3, "Rimborsato", 0, 3], out["passi"])
+    prova("dopo la firma di chi vende «Ricevuti: libera i sats» sparisce (ripremuto "
+          "dava solo «ha già firmato»); prima della firma c'e'",
+          [True, False, True], out["liberaDopoFirma"])
     # --- i fili ---
     chiudi = pezzo_js(mini, "function closeSheet(){", "\n}\n")
     pagina = pezzo_js(mini, "async function renderP2POnchain(){", "\n}\n")
