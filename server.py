@@ -27328,6 +27328,26 @@ def guardia_partenza_ferie(con, tg_id: int, fine: int, cosa: str):
         f"{cosa} deve finire prima.")
 
 
+def tetto_partenza(con, tg_id: int, scadenza: int, adesso: int) -> int:
+    """LA PARTENZA FA DA TETTO ALL'ASTA (8 dic 2026, revisione di
+    27070e6a): le due strade che spostano la fine di un'asta SENZA
+    passare da guardia_partenza_ferie — l'approvazione dopo la revisione
+    (il cronometro riparte da adesso) e la proroga anti-cecchino — non
+    possono portarla oltre il giorno in cui il negozio chiude. Senza,
+    l'asta finisce a negozio chiuso: dopo la partenza nessuno puo' piu'
+    rilanciare (chi e' in testa vince sicuro) e nasce un ordine pagato
+    da spedire a ferie in corso, fino a 90 giorni. Qui non si rifiuta
+    niente (la revisione e il rilancio sono gesti di altri): la fine si
+    accorcia alla partenza, come chiede la guardia a chi la apre.
+    Ferie non programmate (o gia' cominciate): la scadenza com'era."""
+    r = con.execute("SELECT ferie_fino, ferie_dal FROM utenti "
+                    "WHERE tg_id=?", (tg_id,)).fetchone()
+    if not r or not ferie_programmate(r["ferie_fino"], r["ferie_dal"],
+                                      adesso):
+        return scadenza
+    return min(int(scadenza), int(r["ferie_dal"]))
+
+
 def testo_prezzo(valuta: str, prezzo_sats: int, prezzo_eur: float) -> str:
     """Il prezzo come lo leggono i moderatori nelle notifiche."""
     if valuta == "eur":
@@ -44542,8 +44562,11 @@ async def decidi_revisione(annuncio_id: int, esito: str, admin_id: int):
         # una revisione di due giorni si mangerebbe mezza asta da tre.
         adesso = int(time.time())
         durata = a["asta_scadenza"] - a["asta_creato"]
+        # ...ma non oltre la partenza per ferie programmate (8 dic 2026)
+        fine = tetto_partenza(con, a["venditore_id"], adesso + durata,
+                              adesso)
         con.execute("UPDATE annunci SET asta_creato=?, asta_scadenza=? "
-                    "WHERE id=?", (adesso, adesso + durata, annuncio_id))
+                    "WHERE id=?", (adesso, fine, annuncio_id))
     # IL PREMIO NATO DA «VENDI» (3 dic 2026): approvato, la sua
     # estrazione si apre adesso con le scelte di allora; rifiutato, le
     # scelte cadono con lui
@@ -54667,6 +54690,9 @@ async def verifica_rilancio(rilancio_id: int,
     if not era_leader or testa_cambiata:
         scad = nuova_scadenza(a["asta_scadenza"], adesso,
                               ASTA_PROROGA_MINUTI * 60)
+        # la proroga non scavalca la partenza per ferie (8 dic 2026)
+        scad = max(a["asta_scadenza"],
+                   tetto_partenza(con, a["venditore_id"], scad, adesso))
         if scad != a["asta_scadenza"]:
             con.execute("UPDATE annunci SET asta_scadenza=? WHERE id=?",
                         (scad, a["id"]))
@@ -125061,12 +125087,21 @@ async def avvisa_partenza_ferie():
     if FERIE_PREAVVISO_ORE <= 0:
         return
     adesso = int(time.time())
+    # LA FINESTRA COME QUELLA DEL RIENTRO (8 dic 2026, revisione): il
+    # rientro e' a mezzogiorno e la partenza a mezzanotte, quindi con le
+    # stesse ORE il «Domani chiudi» partiva alle 00:0x del giorno prima.
+    # Si conta come se anche la partenza fosse a mezzogiorno: con 24 ore
+    # arriva da mezzogiorno del giorno prima, gemello del «Domani
+    # riapri». Un preavviso piu' corto di mezza giornata resta com'e'.
+    finestra = FERIE_PREAVVISO_ORE * 3600 - PARTENZA_A_MEZZOGIORNO
+    if finestra <= 0:
+        finestra = FERIE_PREAVVISO_ORE * 3600
     con = db()
     righe = [dict(r) for r in con.execute(
         "SELECT tg_id, ferie_fino FROM utenti WHERE ferie_dal>? "
         "AND ferie_dal<=? AND ferie_fino>ferie_dal "
         "AND ferie_partenza_avvisata=0",
-        (adesso, adesso + FERIE_PREAVVISO_ORE * 3600))]
+        (adesso, adesso + finestra))]
     for r in righe:
         r["da_spedire"] = con.execute(
             "SELECT COUNT(*) AS n FROM ordini WHERE venditore_id=? "

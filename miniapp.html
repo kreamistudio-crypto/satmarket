@@ -59583,11 +59583,16 @@ function renderFerie(){
   const val = (chiuso || programmate) ? iso(myFerieFino*1000) : dom;
   const valDal = programmate ? iso(myFerieDal*1000) : '';
   /* il tetto del rientro si conta dalla partenza, come sul server: da
-     oggi per le ferie di subito, dal giorno scelto per le programmate */
+     oggi per le ferie di subito, dal giorno scelto per le programmate.
+     Il rientro e' a mezzogiorno del giorno scelto, e il server vuole
+     quel mezzogiorno entro partenza + maxG giorni: l'ultimo giorno buono
+     e' quello che contiene il tetto meno mezza giornata (8 dic 2026,
+     revisione: prima il calendario offriva un giorno in piu', sempre
+     rifiutato) */
   const maxRientro = () => {
     const d = el('ferieDal')?.value;
     const base = d ? selLeggi(d, true) : Math.floor(ora/1000);
-    return base + maxG*86400 + 86399;
+    return base + maxG*86400 - 43200;
   };
   box.innerHTML = `
     <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">

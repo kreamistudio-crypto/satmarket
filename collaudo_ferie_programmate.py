@@ -280,6 +280,45 @@ def main():
     prova("...una lampo di 6 ore finisce prima: si lancia", 200, c)
     sql("UPDATE annunci SET lampo_percento=0, lampo_scadenza=0 WHERE id=?", aid)
 
+    # ============ 4b) LE STRADE CHE SPOSTANO LA FINE DI UN'ASTA ============
+    # (8 dic 2026, revisione di 27070e6a) l'approvazione dopo la revisione
+    # e la proroga anti-cecchino non passano dalla guardia: la partenza
+    # fa da tetto, o l'asta finisce a negozio chiuso
+    print("\n[4b. l'asta approvata dopo la revisione e la proroga: mai oltre la partenza]")
+    adesso = int(time.time())
+    dal_b = adesso + GIORNO
+    # un'asta da 3 giorni nata 2 giorni e mezzo fa: oggi finisce PRIMA della
+    # partenza, quindi programmare passa...
+    aid4 = annuncio("Orologio da taschino", stato="revisione",
+                    asta_base_sats=1000, asta_creato=adesso - 60 * 3600,
+                    asta_scadenza=adesso + 12 * 3600)
+    c, d = chiedi(VENDE, "/api/me/ferie", {"fino": dal_b + 5 * GIORNO,
+                                           "dal": dal_b})
+    prova("l'asta in revisione che finisce prima della partenza lascia programmare",
+          200, c)
+    # ...ma l'approvazione rimette il cronometro a 3 giorni da adesso
+    ok, _ = giro.run_until_complete(SRV.decidi_revisione(aid4, "pubblica", ADMIN))
+    scad = sql("SELECT asta_scadenza FROM annunci WHERE id=?", aid4)[0]["asta_scadenza"]
+    prova("approvata: il cronometro riparte, ma si ferma alla partenza", (True, dal_b),
+          (ok, scad))
+    prova("...e senza ferie programmate riparte per tutti i 3 giorni (la regola di sempre)",
+          True, SRV.tetto_partenza(SRV.db(), COMPRA, adesso + 72 * 3600, adesso)
+          == adesso + 72 * 3600)
+    con = SRV.db()
+    prova("la proroga anti-cecchino: un rilancio negli ultimi minuti non scavalca la "
+          "partenza", dal_b,
+          SRV.tetto_partenza(con, VENDE, SRV.nuova_scadenza(
+              dal_b - 60, dal_b - 120, SRV.ASTA_PROROGA_MINUTI * 60), adesso))
+    prova("...una proroga che resta prima della partenza passa intera", dal_b - 3600,
+          SRV.tetto_partenza(con, VENDE, dal_b - 3600, adesso))
+    prova("...a ferie gia' cominciate il tetto non c'e' (la porta e' gia' chiusa)",
+          dal_b + 7200, SRV.tetto_partenza(con, VENDE, dal_b + 7200, dal_b + 1))
+    con.close()
+    sql("DELETE FROM annunci WHERE id=?", aid4)
+    chiedi(VENDE, "/api/me/ferie", {"fino": 0})
+    adesso = int(time.time())
+    c, d = chiedi(VENDE, "/api/me/ferie", {"fino": fino, "dal": adesso + 12 * 3600})
+
     # ============ 5) LA PARTENZA E' IN LETTURA ============
     print("\n[5. la partenza: in lettura, senza aspettare l'orologio]")
     p_viva = offerta(aid, "proposta")
@@ -319,6 +358,14 @@ def main():
     print("\n[7. il promemoria del giorno prima]")
     chiedi(VENDE, "/api/me/ferie", {"fino": 0})
     adesso = int(time.time())
+    # LA FINESTRA DA MEZZOGIORNO (8 dic 2026): a 18 ore dalla partenza
+    # (la mezzanotte, per chi parte alle 6 del mattino dopo) tace ancora
+    c, d = chiedi(VENDE, "/api/me/ferie", {"fino": adesso + 8 * GIORNO,
+                                           "dal": adesso + 18 * 3600})
+    DETTO.clear()
+    giro.run_until_complete(SRV.avvisa_partenza_ferie())
+    prova("a 18 ore dalla partenza il «Domani chiudi» non parte ancora "
+          "(arriva da mezzogiorno del giorno prima)", [], DETTO)
     c, d = chiedi(VENDE, "/api/me/ferie", {"fino": adesso + 8 * GIORNO,
                                            "dal": adesso + 6 * 3600})
     ordine_locked(annuncio("Lampada", stato="venduto", quantita=0))

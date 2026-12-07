@@ -22898,6 +22898,28 @@ def prove_ferie_programmate():
            _SORGENTE.count("si chiude \"\n                    f\"{con_articolo('il', "
                            "data_ferie(a['asta_scadenza']))}"),
            _SORGENTE.count("riapre {con_articolo('il', data_ferie(r['ferie_fino']))}")])
+    # LA PARTENZA FA DA TETTO ALL'ASTA (8 dic 2026, revisione di
+    # 27070e6a): le due strade che spostano la fine di un'asta senza la
+    # guardia — l'approvazione dopo la revisione e la proroga
+    # anti-cecchino — passano da tetto_partenza
+    def tetti(src):
+        dec = src[src.index("async def decidi_revisione("):]
+        dec = dec[:dec.index("\nasync def ") if "\nasync def " in dec[1:] else None]
+        i = src.index("scad = nuova_scadenza(a[\"asta_scadenza\"], adesso,")
+        pro = src[i:src.index("if scad != a[\"asta_scadenza\"]:", i)]
+        return ["tetto_partenza(con, a[\"venditore_id\"], adesso + durata," in dec,
+                "tetto_partenza(con, a[\"venditore_id\"], scad, adesso)" in pro]
+    prova("aste: l'approvazione e la proroga hanno la partenza come tetto",
+          [True, True], tetti(_SORGENTE))
+    prova("...controprova: la proroga senza tetto si vede", [True, False],
+          tetti(_SORGENTE.replace(
+              "tetto_partenza(con, a[\"venditore_id\"], scad, adesso)", "scad")))
+    prova("aste: il tetto e' la partenza, e solo a ferie programmate", True,
+          'return min(int(scadenza), int(r["ferie_dal"]))' in pezzo("tetto_partenza")
+          and "ferie_programmate(" in pezzo("tetto_partenza"))
+    prova("il «Domani chiudi» parte da mezzogiorno del giorno prima, come il rientro",
+          True, "finestra = FERIE_PREAVVISO_ORE * 3600 - PARTENZA_A_MEZZOGIORNO"
+          in pezzo("avvisa_partenza_ferie"))
     prova("le due porte non sono MAI vere insieme", True,
           all(not (inf(f, t, d) and prog(f, d, t))
               for f in (0, 1500, 3000) for d in (0, 1000, 2000, 2500)
@@ -199214,7 +199236,7 @@ def prove_selettore_di_casa():
           [True, True, True],
           ["selettoreCasaCampo('ferieData', {valore: val, soloData: true, vuoto: 'Scegli il giorno',\n"
            "          min: selLeggi(dom, true), max: maxRientro})" in ferie
-           and "return base + maxG*86400 + 86399;" in ferie,
+           and "return base + maxG*86400 - 43200;" in ferie,
            "selettoreCasaCampo('servQuando', {valore: '', min: a => a + 60, max: a => a + 366 * 86400})"
            in servizio,
            "selettoreCasaCampo(id, {valore: '', tieni: true, min: a => a,\n"
