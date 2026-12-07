@@ -40322,3 +40322,34 @@ IL PREMIO A FASCE (7 dic 2026, cantiere premio-fasce; il perché in
   sopra), `pezziFasceP2P` ($₿aratto: due righe con lo stesso id, fino alla
   soglia e da `floor(soglia)+1`). Prove: `prove_premio_fasce`. Lightning
   (tappa 2) passa da Mostro: patch 0017.
+
+L'INTERVALLO NELLE MONETE (7 dic 2026, cantiere range-monete; il perché in
+  CANTIERI, «L'intervallo anche nelle monete, on-chain»). I due capi stanno
+  NEL METODO, «ETH (Ethereum) 0.01-0.3» (`_coin_pm_libro`, `pmCoinP2P`: il
+  primo strettamente piu' piccolo, sei decimali, solo cifre ASCII; per chi non
+  sa dell'intervallo la cifra e' il MASSIMO). On-chain i capi anche in
+  colonne, in milionesimi (`fascia_min_micro`, `fascia_max_micro`); la soglia
+  del premio a fasce in `premio_soglia_micro` (il premio di sopra resta
+  `premio_sopra`). Nel libro `euro_cent` e' il controvalore del massimo;
+  alla presa (`moneta_scelta`, stringa col punto, mai un float) i metodi si
+  riscrivono con la cifra (`p2p_coin_metodi_cifra`, tutte le reti; la rete
+  scelta resta in `metodo_scelto`) e `euro_cent` col suo controvalore al
+  cambio della presa: da li' e' lo scambio a cifra unica di sempre. La
+  rinascita rimette i capi interi, il resto (lo, hi − presa) come in euro.
+  Giudici puri: `p2p_onchain_giudica_intervallo_moneta` (solo a mercato e a
+  leva accesa), `p2p_onchain_giudica_scelta_moneta` (dentro i capi, al passo
+  dei decimali di `p2p_coin_decimali`), `p2p_onchain_premio_per_moneta`. In
+  `p2p_onchain_giudica_nuovo` un metodo che comincia col nome di una moneta
+  ma non si legge e' «Un metodo di pagamento non si legge» (prima passava
+  per un metodo dell'euro). Leva `P2P_INTERVALLO_MONETE` (di serie True,
+  nel pannello, `intervalloMonete` nella busta del libro on-chain); spenta,
+  un ordine nuovo nasce sul massimo. Telefono: `vestiCoinOrdineP2P` veste
+  on-chain come l'intervallo in euro on-chain (`euro` il massimo,
+  `euro_min` il minimo) e su Lightning come le righe di Mostro (`euro` il
+  minimo, `euroMax`); `metodoPmCoinIntervalloP2P` scrive il metodo,
+  `daMonetaP2P` il «Da» di serie (10 € o i sats minimi ×1,25, per eccesso a
+  due cifre), `corpoSceltaOcP2P` la cifra mandata, `valeCoinOrdineP2P` i
+  capi coi messaggi dell'euro. Lightning NON ancora: in moneta l'importo e'
+  uno solo (il nodo vede un ordine EUR; la cifra scelta dovrebbe viaggiare
+  come la scelta del metodo, `p2p_metodi_scelti`). Prove:
+  `prove_intervallo_monete`, `collaudo_intervallo_monete`.

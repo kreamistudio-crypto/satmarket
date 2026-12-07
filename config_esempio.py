@@ -1944,6 +1944,15 @@ P2P_ONCHAIN_INTERVALLO = True
 # serie; False: il server ignora la soglia e il foglio non mostra la riga
 # (gli ordini gia' a fasce tengono le loro).
 P2P_PREMIO_FASCE = True
+# L'INTERVALLO ANCHE NELLE MONETE (7 dic 2026, cantiere range-monete, Andrea:
+# «Tutto su tutto»): un ordine a prezzo di mercato in ETH, XMR, USDe, SOL,
+# USDC... puo' avere due capi NELLA MONETA, «da 0,01 a 0,5 ETH» (stanno nel
+# metodo, «ETH (Ethereum) 0.01-0.5»), on-chain e su Lightning; chi prende
+# sceglie la cifra e si fissa alla presa. On-chain anche il premio a fasce
+# con la soglia nella moneta e il resto che torna nel libro. Acceso di
+# serie; False: l'ordine nasce a cifra unica sul massimo e il foglio non
+# mostra il «Da» nelle monete (gli ordini gia' a intervallo restano).
+P2P_INTERVALLO_MONETE = True
 # GLI ORDINI P2P IN FRANCHI SVIZZERI (14 nov 2026, cantiere p2p-chf,
 # Andrea: «abbiamo stretto una collaborazione con Lugano»). Accanto agli
 # ordini in euro e in USDT, ordini Mostro in CHF: la garanzia resta la

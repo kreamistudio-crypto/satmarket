@@ -62726,6 +62726,8 @@ LEVE_NEL_LIBRO = {
     "P2P_ONCHAIN_BARATTOZON": "Barattozon",
     "P2P_ONCHAIN_INTERVALLO": "L'intervallo anche on-chain",
     "P2P_PREMIO_FASCE": "Il premio a fasce (dal 7 dicembre 2026",
+    # (7 dic 2026, cantiere range-monete) l'intervallo nelle monete
+    "P2P_INTERVALLO_MONETE": "L'intervallo nelle monete (dal 7 dicembre 2026",
     "P2P_ONCHAIN_CAUZIONE": "«Cauzione nel contanti on-chain (in Lightning)»",
     "P2P_ONCHAIN_CAUZIONE_SOLO_ADMIN": "«Cauzione on-chain solo ai moderatori»",
     "P2P_ONCHAIN_CAUZIONE_A_SCELTA": "«Cauzione di chi prende»",
@@ -176295,8 +176297,9 @@ def prove_p2p_onchain_valute():
     # (7 dic 2026, p2p-reti-monete) ...e la rete dove si manda: l'unica
     prova("la moneta dai metodi con la cifra; un metodo dell'euro, due monete o un metodo "
           "senza cifra restano fuori",
+          # (7 dic 2026, range-monete) ...e i capi dell'intervallo, qui nessuno
           [{"moneta": "ETH", "cifra": "0,0153", "quanto": 0.0153, "metodi": ["ETH (Ethereum)"],
-            "rete": "ETH (Ethereum)"},
+            "rete": "ETH (Ethereum)", "capi": (), "cifra_min": "0,0153"},
            "USDe", {}, {}, {}],
           [C(eth), C(usde)["moneta"], C({"metodi": '["ETH (Ethereum) 0.0153", "SEPA"]'}),
            C({"metodi": '["ETH (Ethereum)"]'}), C(eur)])
@@ -176363,15 +176366,16 @@ def prove_p2p_onchain_valute():
            # (27 nov 2026, intervallo-onchain) ...e in fondo i due capi dell'intervallo
            '             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n'
            # (7 dic 2026, premio-fasce) ...e in fondo le due colonne del premio a fasce
-           '             fasce[0] if fasce else 0, fasce[1] if fasce else 0))' in pub
+           '             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0))' in pub
            and '("fiat", "TEXT DEFAULT \'\'")' in pezzo("_p2p_onchain_prepara"),
            # (7 dic 2026) nella funzione sola dei cancelli, che la presa chiama
            'if coin_o and not p2p_coin_ammesso(tg_id):' in pezzo("p2p_onchain_cancelli_presa")
            and 'if p2p_onchain_chf(o) and not p2p_chf_ammesso(tg_id):' in pezzo("p2p_onchain_cancelli_presa")
            and 'perche = p2p_onchain_cancelli_presa(o, user["id"])' in pre,
            # (7 dic 2026, premio-fasce) col premio della fascia della cifra
-           "prezzo = p2p_onchain_sats_mercato(cent, p2p_onchain_premio_per(o, cent),\n"
-           "                                              cambio_presa)" in pre,
+           "prezzo = p2p_onchain_sats_mercato(\n"
+           "                cent, p2p_onchain_premio_per_moneta(o, scelta_m) if scelta_m\n"
+           "                else p2p_onchain_premio_per(o, cent), cambio_presa)" in pre,
            "if (p2p_onchain_chf(o) and not chf_si) or (p2p_onchain_coin(o) and not coin_si):"
            in pezzo("_p2p_onchain_libro"),
            "if (chf and not p2p_chf_ammesso(tg)) or (coin and not p2p_coin_ammesso(tg)):"
@@ -176464,7 +176468,9 @@ console.log(JSON.stringify(out));
     prova("I FILI DEL TELEFONO: si pubblica con la cifra nel metodo e il franco in `valuta`; le "
           "righe del libro, dei miei e della scheda si vestono; i metodi on-chain tengono le monete",
           [True] * 4,
-          ["metodi: vcP ? campi.metodi.map(m => metodoPmCoinP2P(m, qP, vcP.cod)) : campi.metodi.slice()," in pub
+          # (7 dic 2026, range-monete) ...o i due capi dell'intervallo
+          ["metodi: vcP ? campi.metodi.map(m => ivP ? metodoPmCoinIntervalloP2P(m, qP, qMaxP, vcP.cod)\n"
+           "                                            : metodoPmCoinP2P(m, qMaxP > 0 ? qMaxP : qP, vcP.cod))" in pub
            and "valuta: String(campi.valuta || 'EUR').toUpperCase() === 'CHF' ? 'CHF' : ''," in pub,
            "busta.eventi.map(vestiOcP2P)" in mini and "((await r.json()).ordini || []).map(vestiOcP2P)" in mini
            and "o = vestiOcP2P(await r.json());" in mini,
@@ -178421,7 +178427,8 @@ console.log(JSON.stringify(out));
     el, ml, co = amb["_euro_libro"], amb["_metodi_libro"], amb["_coin_ordine_libro"]
     prova("il server legge lo stesso ordine: la cifra degli avvisi nella moneta, i metodi senza cifra",
           ["0,0153 ETH", "50,00 USDe", "1.234,5 XMR", "46,00 €", "50,00 €",
-           ["ETH (Ethereum)", "SEPA"], ("USDe", "50,00", ["USDe (Ethereum)", "USDe (Base)"])],
+           # (7 dic 2026, range-monete) ...coi capi (nessuno) e la cifra del minimo
+           ["ETH (Ethereum)", "SEPA"], ("USDe", "50,00", ["USDe (Ethereum)", "USDe (Base)"], (), "50,00")],
           [el(["46"], ["ETH (Ethereum) 0.0153"]), el(["43"], ["USDe (Ethereum) 50", "USDe (Base) 50"]),
            el(["400000"], ["XMR (Monero) 1234.5"]), el(["46"], ["ETH (Ethereum) 0.0153", "SEPA"]),
            el(["50"], ["ETH (Ethereum)"]), ml(["ETH (Ethereum) 0.0153", "SEPA"]),
@@ -178454,7 +178461,8 @@ console.log(JSON.stringify(out));
            "ord.metodi = String(ordine.payment_method || '').split(',').filter(Boolean);\n    vestiCoinOrdineP2P(ord);" in pub,
            "coinOrd ? testoQuantoCoinP2P(ord.euro, coinOrd.cod) : ''" in pub,
            "((p2pNuovoFisso || valCoin) ? '' :" in fog,
-           "if (modo === 'min' && typeof valutaCoinP2P === 'function'" in _fn_js(mini, "function apriEuroTabP2P(modo){")])
+           # (7 dic 2026, range-monete) ...e il massimo dell'intervallo nella moneta
+           "if ((modo === 'min' || modo === 'max') && typeof valutaCoinP2P === 'function'" in _fn_js(mini, "function apriEuroTabP2P(modo){")])
 
     # --- le controprove ---
     def rotto(vecchio, nuovo, dove="blocco"):
@@ -178466,7 +178474,7 @@ console.log(JSON.stringify(out));
             assert f2.count(vecchio) == 1, vecchio
             f2 = f2.replace(vecchio, nuovo)
         return _node_banco(banco(b2, f2)) or {}
-    r = rotto("  if (p.some(x => x.rete.coin !== coin || x.quanto !== q)) return null;", "")
+    r = rotto("  if (p.some(x => x.rete.coin !== coin || x.quanto !== q || x.quantoMin !== lo)) return null;", "")
     prova("controprova: senza «stessa moneta, stessa cifra» USDe 50 e 51 si vestirebbe", "USDE",
           (r.get("vesti") or [0, 0, 0])[2])
     r = rotto("amount: v.fisso ? interoP2P(v.sats).n : satsCoinP2P(q, Number(v.cambioCoin), v.cambio, v.premio),",
@@ -178495,7 +178503,11 @@ console.log(JSON.stringify(out));
     prova("controprova: col tastierino a due decimali «0,0153 ETH» non si scriverebbe", "0,12",
           (r.get("tasti") or [""])[0])
     amb2 = dict(amb)
-    exec(pezzo("_euro_libro").replace("    if coin:\n        return f\"{coin[1]} {coin[0]}\"\n", ""), amb2)
+    _ramo = ("    if coin:\n        # (7 dic 2026, range-monete) l'intervallo, «da 0,01 a 0,5 ETH»\n"
+             "        if len(coin) > 4 and coin[3]:\n            return f\"da {coin[4]} a {coin[1]} {coin[0]}\"\n"
+             "        return f\"{coin[1]} {coin[0]}\"\n")
+    prova("(il ramo della moneta, da togliere, c'e')", True, _ramo in pezzo("_euro_libro"))
+    exec(pezzo("_euro_libro").replace(_ramo, ""), amb2)
     prova("controprova: senza il ramo della moneta l'avviso direbbe «46,00 €»", "46,00 €",
           amb2["_euro_libro"](["46"], ["ETH (Ethereum) 0.0153"]))
 
@@ -208191,7 +208203,7 @@ def prove_barattozon_onchain():
            # (27 nov 2026, intervallo-onchain) ...e in fondo i due capi dell'intervallo
            '             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n'
            # (7 dic 2026, premio-fasce) ...e in fondo le due colonne del premio a fasce
-           '             fasce[0] if fasce else 0, fasce[1] if fasce else 0))' in pub,
+           '             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0))' in pub,
            '("paycode", "TEXT DEFAULT \'\'")' in src])
     prova("il recapito di un Barattozon non si scrive, e un Barattozon in pausa si prende lo stesso",
           [True, True, True],
@@ -208480,9 +208492,11 @@ def prove_intervallo_onchain():
            "            metodi, d.get(\"euro_min_cent\"), euro_cent, tipo == \"mercato\", bool(coin))" in pub,
            "perche = p2p_onchain_giudica_nuovo(\n                lato, d.get(\"sats\"), intervallo[0]," in pub,
            # (7 dic 2026, premio-fasce) dopo i due capi le due colonne delle fasce
-           "\" fascia_min_cent, fascia_max_cent, premio_soglia_cent, premio_sopra)\"" in pub,
+           "\" fascia_min_cent, fascia_max_cent, premio_soglia_cent, premio_sopra,\"\n"
+           # (7 dic 2026, range-monete) ...e le tre colonne in milionesimi
+           "            \" fascia_min_micro, fascia_max_micro, premio_soglia_micro)\"" in pub,
            "intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n"
-           "             fasce[0] if fasce else 0, fasce[1] if fasce else 0))" in pub])
+           "             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0))" in pub])
     pr = src[src.index('@app.post("/api/p2p/onchain/{oid}/prendi")'):src.index("P2P_ONCHAIN_AMMANCO_MAX_SATS = 1000")]
     prova("la presa: la cifra giudicata, i sats su quella, mai oltre la cauzione, e `euro_cent` "
           "riscritto nella stessa scrittura della presa",
@@ -208497,8 +208511,9 @@ def prove_intervallo_onchain():
           "piu' piccola non si riusa",
           [True, True, True, True],
           ['perche, scelta = p2p_onchain_giudica_scelta(o, d.get("euro_cent"))' in ca,
-           "p2p_onchain_cauzione_sats(_p2p_onchain_cauzione_base_sats(o, scelta))" in ca,
-           "int(scelta or 0)))" in ca and "scade, base_cent)" in ca,
+           "p2p_onchain_cauzione_sats(_p2p_onchain_cauzione_base_sats(o, scelta, scelta_m))" in ca,
+           # (7 dic 2026, range-monete) ...e in fondo la cifra nella moneta
+           "int(scelta or 0),\n             int(scelta_m or 0)))" in ca and "scade, base_cent, base_micro)" in ca,
            "if scelta and 0 < base < scelta:" in ca])
     amb2 = {"cambio_noto_ora": lambda v: 50000.0, "_p2p_onchain_metro": lambda o: "eur",
             "p2p_onchain_cent_mercato": lambda o: int(o["euro_cent"]),
@@ -208515,7 +208530,8 @@ def prove_intervallo_onchain():
                             B({"euro_cent": 10000, "premio": 0})])
     prova("la colonna `base_cent` delle cauzioni e le due dell'ordine nascono da sole",
           [True, True, True],
-          ['"meta_mandata_il", "meta_mandata_da", "meta_rimborso_id",\n                "base_cent"):' in src,
+          [# (7 dic 2026, range-monete) e dopo `base_cent` `base_micro`
+           '"meta_mandata_il", "meta_mandata_da", "meta_rimborso_id",\n                "base_cent", "base_micro"):' in src,
            '("fascia_min_cent", "INTEGER DEFAULT 0")' in pezzo("_p2p_onchain_prepara"),
            '("fascia_max_cent", "INTEGER DEFAULT 0")' in pezzo("_p2p_onchain_prepara")])
     prova("il libro e Nostr: `euro_min` e la stima del primo capo finche' e' nel libro, il `fa` "
@@ -208652,8 +208668,12 @@ def prove_intervallo_onchain():
     prova("la cifra al server: con la presa e con la cauzione; senza cifra la presa riapre il "
           "foglio; il foglio «Quanto» la rimanda alla presa",
           [1, 2, 1, 1],
-          [mini.count("sceltaOc ? {euro_cent: Math.round(sceltaOc * 100)} : {}, extra || {}))});"),
-           mini.count("euro_cent: Math.round(scelta"),
+          # (7 dic 2026, range-monete) la cifra come la vuole il server: i
+          # centesimi, o nella moneta col punto (`corpoSceltaOcP2P`)
+          [mini.count("corpoSceltaOcP2P(riga, sceltaOc), extra || {}))});"),
+           mini.count("corpoSceltaOcP2P(rigaC, sceltaC)")
+           + ("{moneta_scelta: testoQuantoCoinP2P(s, vc.cod)} : {euro_cent: Math.round(Number(s) * 100)}"
+              in _fn_js(mini, "function corpoSceltaOcP2P(o, s){")),
            mini.count("if (riga && typeof intervalloOcP2P === 'function' && intervalloOcP2P(riga) && !sceltaOc)\n    return apriOnchainP2P(id);"),
            mini.count("p2pOcScelto = {id: n, euro: g.euro};")])
     prova("Pubblica: il secondo campo resta e si svela on-chain a leva accesa, la spinta "
@@ -210044,7 +210064,8 @@ def prove_premio_fasce():
            "if not isinstance(P2P_PREMIO_FASCE, bool):" in src
            and "    P2P_PREMIO_FASCE = False\nP2P_FASCE_FUORI = " in src,
            '"P2P_PREMIO_FASCE", P2P_PREMIO_FASCE,' in src,
-           '"fasce": P2P_PREMIO_FASCE is True}' in pezzo("_p2p_onchain_libro"),
+           # (7 dic 2026, range-monete) seguita dalla leva dell'intervallo nelle monete
+           '"fasce": P2P_PREMIO_FASCE is True,' in pezzo("_p2p_onchain_libro"),
            "\nP2P_PREMIO_FASCE = True\n" in open("config_esempio.py", encoding="utf-8").read()])
     # --- il server, i pezzi puri ---
     amb = {"P2P_PREMIO_FASCE": True}
@@ -210155,11 +210176,15 @@ def prove_premio_fasce():
           [True] * 5,
           ["    fasce = None\n    if not perche:\n        perche, fasce = p2p_onchain_giudica_fasce(\n"
            "            lato, intervallo, premio, d.get(\"premio_soglia_cent\"), d.get(\"premio_sopra\"))" in pub,
-           "\" fascia_min_cent, fascia_max_cent, premio_soglia_cent, premio_sopra)\"" in pub
-           and "             fasce[0] if fasce else 0, fasce[1] if fasce else 0))" in pub,
-           "prezzo = p2p_onchain_sats_mercato(cent, p2p_onchain_premio_per(o, cent),\n" in pre,
+           "\" fascia_min_cent, fascia_max_cent, premio_soglia_cent, premio_sopra,\"\n"
+           # (7 dic 2026, range-monete) ...e le tre colonne in milionesimi
+           "            \" fascia_min_micro, fascia_max_micro, premio_soglia_micro)\"" in pub
+           and "             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0))" in pub,
+           "cent, p2p_onchain_premio_per_moneta(o, scelta_m) if scelta_m\n"
+           "                else p2p_onchain_premio_per(o, cent), cambio_presa)" in pre,
            'd["premio_soglia"] = fasce[0] / 100\n        d["premio_sopra"] = fasce[1]' in fog,
-           "p2p_onchain_sats_mercato(cent_max, p2p_onchain_premio_per(o, cent_max)," in fog
+           "else p2p_onchain_premio_per(o, cent_max))" in fog
+           and "p2p_onchain_sats_mercato(cent_max, premio_max, _p2p_onchain_cambio(o))" in fog
            and "cent_min, p2p_onchain_premio_per(o, cent_min), _p2p_onchain_cambio(o))" in fog])
     prova("...le due colonne nascono da sole, a zero (zero = premio unico); niente offerte sugli "
           "ordini a fasce; il salvadanaio le porta nelle sue offerte e compra con la fascia della cifra",
@@ -210389,7 +210414,7 @@ def prove_premio_fasce():
               [out.get("riga"), out.get("quanto")])
         ap = out.get("aperta") or ""
         prova("LA RIGA DEL FOGLIO: chiusa e' il bottone approvato; aperta la frase «Sopra [150] € il "
-              "premio è [7] %» con la nota; il premio di sopra si scrive col segno (type=number "
+              "premio è [7] %» senza la nota (tolta il 7 dic sera); il premio di sopra si scrive col segno (type=number "
               "SENZA inputmode, che su iOS toglierebbe il meno), la cifra a sole cifre",
               [True, True, True, True, True],
               ['class="p2p-fasce-apri"' in (out.get("chiusa") or "")
@@ -210397,7 +210422,8 @@ def prove_premio_fasce():
                '<label for="p2pNuovoFasceSoglia">Sopra</label>' in ap
                and '<label for="p2pNuovoFasceSopra">€ il premio è</label>' in ap
                and "<span>%</span></div>" in ap,
-               '<div class="hint">💡 Un ordine solo: sopra quella cifra vale il secondo premio.</div>' in ap,
+               # (7 dic 2026 sera, Andrea) la riga 💡 sotto la frase e' tolta
+               "Un ordine solo" not in ap and '<div class="hint">' not in ap,
                '<input id="p2pNuovoFasceSopra" type="number" step="1" min="-20" max="20" ' in ap
                and "inputmode" not in ap[ap.index('id="p2pNuovoFasceSopra" type='):],
                'id="p2pNuovoFasceSoglia" type="text" inputmode="numeric"' in ap
@@ -210451,11 +210477,328 @@ def prove_premio_fasce():
           [".p2p-dt-pillole > span.p2p-badge-fasce{display:inline-block;white-space:nowrap}" in mini,
            ".p2p-dt-pillole .p2p-badge-fasce b{margin-right:0}" in mini])
     prova("I TESTI DEL TELEFONO sono quelli approvati, una volta sola nelle costanti",
-          [1, 1, 1, 1],
+          [1, 0, 1, 1],
           [mini.count("const P2P_FASCE_APRI = '＋ Premio diverso sopra una cifra';"),
-           mini.count("const P2P_FASCE_NOTA = '💡 Un ordine solo: sopra quella cifra vale il secondo premio.';"),
+           # (7 dic 2026 sera, Andrea) la nota 💡 tolta, come nel salvadanaio
+           mini.count("Un ordine solo: sopra quella cifra vale il secondo premio"),
            mini.count("const P2P_FASCE_FUORI = 'La cifra deve stare fra il minimo e il massimo dell\\'ordine';"),
            mini.count("const P2P_FASCE_VERSO = 'Sopra quella cifra il premio deve convenire di più a chi prende';")])
+
+
+def prove_intervallo_monete():
+    """L'INTERVALLO ANCHE NELLE MONETE (7 dic 2026, cantiere range-monete; un
+    utente, girato da Andrea: «mettere un range entro cui fare l'ordine e non
+    un importo fisso anche per tutte le altre crypto, non solo per usdt»;
+    Andrea: «Tutto su tutto», «Mi raccomando però, fallo bene»). On-chain:
+    i due capi nel metodo, «ETH (Ethereum) 0.01-0.3», chi prende sceglie la
+    cifra e la cifra si fissa alla presa. Il server in Python (i lettori, i
+    milionesimi, il giudice della scelta, il premio a fasce nella moneta, il
+    metodo storto, la leva), il telefono in node (il lettore, la riga
+    vestita on-chain e Lightning, il metodo coi capi, il «Da» di serie, la
+    cifra mandata, la soglia, il giudice del foglio). Con le controprove. Il
+    giro vero sul server (pubblica, scegli, cauzione, prendi, rinascita,
+    resto) e' `collaudo_intervallo_monete`."""
+    print("\n[L'intervallo nelle monete]")
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    # --- la leva ---
+    prova("la leva: accesa di serie, una riga storta la spegne; nel pannello, nella busta del "
+          "libro on-chain, nel config d'esempio; il collaudo nella CI",
+          [True] * 6,
+          ["except ImportError:\n    P2P_INTERVALLO_MONETE = True\n" in src,
+           "if not isinstance(P2P_INTERVALLO_MONETE, bool):" in src
+           and "    P2P_INTERVALLO_MONETE = False\n" in src,
+           '"P2P_INTERVALLO_MONETE", P2P_INTERVALLO_MONETE,' in src,
+           '"intervalloMonete": P2P_INTERVALLO_MONETE is True}' in pezzo("_p2p_onchain_libro"),
+           "\nP2P_INTERVALLO_MONETE = True\n" in open("config_esempio.py", encoding="utf-8").read(),
+           "\ncollaudo_intervallo_monete\n" in open("ci/collaudi.txt", encoding="utf-8").read()
+           and "\ncollaudo_intervallo_monete.py\n" in open("ci/compila.txt", encoding="utf-8").read()])
+    # --- il server, i pezzi puri ---
+    amb = {"json": json, "re": __import__("re"), "html": __import__("html"),
+           "P2P_INTERVALLO_MONETE": True}
+    i = src.index("P2P_COIN_METODI = {")
+    exec(src[i:src.index("\n}\n", i) + 3], amb)
+    amb["_fmt_eur"] = lambda e: f"{e:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    amb["_fmt_sats"] = lambda n: f"{int(n):,}".replace(",", ".")
+    for f in ("_p2p_onchain_campo", "_p2p_onchain_metodi", "_coin_pm_libro", "_coin_ordine_libro",
+              "p2p_onchain_coin", "p2p_coin_micro", "p2p_coin_micro_testo", "p2p_coin_cifra_testo",
+              "p2p_coin_decimali", "p2p_coin_metodi_cifra", "p2p_onchain_giudica_intervallo_moneta",
+              "p2p_onchain_intervallo_moneta", "p2p_onchain_intervallo_moneta_libro",
+              "p2p_onchain_giudica_scelta_moneta", "p2p_coin_cent", "p2p_onchain_fasce_moneta",
+              "p2p_onchain_premio_per_moneta", "p2p_onchain_testo_fasce",
+              "p2p_onchain_testo_fasce_moneta", "p2p_onchain_testo_oltre_cauzione_moneta"):
+        exec(pezzo(f), amb)
+    PM, MI, MT = amb["_coin_pm_libro"], amb["p2p_coin_micro"], amb["p2p_coin_micro_testo"]
+    prova("IL METODO COI DUE CAPI: «ETH (Ethereum) 0.01-0.3» si legge, la cifra per chi non sa "
+          "dell'intervallo e' il MASSIMO; i capi in milionesimi; capi uguali, rovesciati, a zero, "
+          "con sette decimali o con cifre non ASCII no",
+          [("ETH (Ethereum)", "0.3"), ("ETH (Ethereum)", 10000, 300000), ("ETH (Ethereum)", 200000, 200000),
+           None, None, None, None, None, None],
+          [PM("ETH (Ethereum) 0.01-0.3"), PM("ETH (Ethereum) 0.01-0.3", True),
+           PM("ETH (Ethereum) 0.2", True), PM("ETH (Ethereum) 0.3-0.3"), PM("ETH (Ethereum) 0.3-0.01"),
+           PM("ETH (Ethereum) 0-0.3"), PM("ETH (Ethereum) 0.01-0.1234567"), PM("ETH (Ethereum) 0.01-0.²"),
+           PM("ETH (Ethereum) 0.01-")])
+    CO = amb["_coin_ordine_libro"]
+    prova("...un ordine: tutte le reti con gli stessi due capi (la cifra e' il massimo, il minimo "
+          "come si legge); capi diversi fra le reti no; USDC coi centesimi",
+          [("ETH", "0,3", ["ETH (Ethereum)"], (10000, 300000), "0,01"), None,
+           ("USDC", "500,00", ["USDC (Ethereum)", "USDC (Base)"], (20000000, 500000000), "20,00")],
+          [CO(["ETH (Ethereum) 0.01-0.3"]), CO(["USDC (Ethereum) 20-500", "USDC (Base) 20-400"]),
+           CO(["USDC (Ethereum) 20-500", "USDC (Base) 20-500"])])
+    prova("I MILIONESIMI: punto o virgola, numero; storto, a zero, sotto zero, con sette "
+          "decimali, un booleano → 0; e all'indietro senza zeri in coda",
+          [200000, 200000, 15300, 50000000, 0, 0, 0, 0, 0, 0, "0.0153", "50", "0.000001"],
+          [MI("0.2"), MI("0,2"), MI(0.0153), MI(50), MI("abc"), MI("0"), MI("-1"),
+           MI("0.1234567"), MI(True), MI("1."), MT(15300), MT(50000000), MT(1)])
+    CT, DEC = amb["p2p_coin_cifra_testo"], amb["p2p_coin_decimali"]
+    prova("la cifra come si legge e i decimali della moneta (gli stessi del telefono: due per "
+          "USDe, USDC, TRX e DOGE)",
+          ["0,0153", "50,00", "1.250,5", [2, 2, 2, 2, 6, 6, 6]],
+          [CT(15300, "ETH"), CT(50000000, "USDC"), CT(1250500000, "SOL"),
+           [DEC(m) for m in ("USDe", "USDC", "TRX", "DOGE", "ETH", "XMR", "SOL")]])
+    MC = amb["p2p_coin_metodi_cifra"]
+    prova("I METODI RISCRITTI alla presa con la cifra scelta (tutte le reti), nel libro coi due "
+          "capi; un metodo dell'euro resta com'e'",
+          [["USDC (Ethereum) 120.5", "USDC (Base) 120.5"], ["ETH (Ethereum) 0.01-0.3"], ["SEPA"]],
+          [MC(["USDC (Ethereum) 20-500", "USDC (Base) 20-500"], 120500000),
+           MC(["ETH (Ethereum) 0.2"], 10000, 300000), MC(["SEPA"], 5)])
+    GI = amb["p2p_onchain_giudica_intervallo_moneta"]
+    prova("IL GIUDICE DELL'ORDINE NUOVO: i capi solo a mercato e a leva accesa; a cifra unica o a "
+          "prezzo fisso nessuno (l'ordine nasce sul massimo)",
+          [(10000, 300000), None, None, None],
+          [GI(["ETH (Ethereum) 0.01-0.3"], True), GI(["ETH (Ethereum) 0.3"], True),
+           GI(["ETH (Ethereum) 0.01-0.3"], False), GI("ETH (Ethereum) 0.01-0.3", True)])
+    amb_s = dict(amb, P2P_INTERVALLO_MONETE=False)
+    exec(pezzo("p2p_onchain_giudica_intervallo_moneta"), amb_s)
+    prova("...a leva spenta nessun intervallo", None,
+          amb_s["p2p_onchain_giudica_intervallo_moneta"](["ETH (Ethereum) 0.01-0.3"], True))
+    o = {"metodi": '["ETH (Ethereum) 0.01-0.3"]', "fascia_min_micro": 10000, "fascia_max_micro": 300000,
+         "prezzo_tipo": "mercato", "stato": "pending", "premio": 10,
+         "premio_soglia_micro": 100000, "premio_sopra": 7}
+    usdc = {"metodi": '["USDC (Base) 20-500"]', "fascia_min_micro": 20000000,
+            "fascia_max_micro": 500000000, "prezzo_tipo": "mercato", "stato": "pending", "premio": 2}
+    IM, IL = amb["p2p_onchain_intervallo_moneta"], amb["p2p_onchain_intervallo_moneta_libro"]
+    prova("I CAPI DI UN ORDINE dalle colonne: nel libro e dopo la presa; solo a mercato, solo in "
+          "moneta, capi in ordine",
+          [(10000, 300000), (10000, 300000), (), (), (), ()],
+          [IM(o), IL(o), IL(dict(o, stato="preso")), IM(dict(o, prezzo_tipo="fisso")),
+           IM(dict(o, metodi='["SEPA"]')), IM(dict(o, fascia_min_micro=300000))])
+    SC = amb["p2p_onchain_giudica_scelta_moneta"]
+    FRASE = "Scegli una cifra fra 0,01 e 0,3 ETH"
+    prova("LA SCELTA DI CHI PRENDE: dentro i due capi (anche ai capi) e coi decimali della moneta; "
+          "fuori, storta o in USDC con tre decimali la frase dell'euro con la moneta; su un ordine "
+          "a cifra unica niente",
+          [("", 200000), ("", 10000), ("", 300000), (FRASE, 0), (FRASE, 0), (FRASE, 0),
+           ("", 120500000), ("Scegli una cifra fra 20,00 e 500,00 USDC", 0), ("", 0)],
+          [SC(o, "0.2"), SC(o, "0.01"), SC(o, "0,3"), SC(o, "0.31"), SC(o, "0.009"), SC(o, "due"),
+           SC(usdc, "120.5"), SC(usdc, "120.123"),
+           SC(dict(o, fascia_min_micro=0), "0.2")])
+    CC = amb["p2p_coin_cent"]
+    prova("il controvalore in centesimi d'euro (0,2 ETH a 3.000 € = 600 €); senza cambio 0",
+          [60000, 12050, 0, 0], [CC(200000, 3000), CC(120500000, 1.0), CC(200000, 0), CC(200000, "x")])
+    FM, PP = amb["p2p_onchain_fasce_moneta"], amb["p2p_onchain_premio_per_moneta"]
+    prova("IL PREMIO A FASCE NELLA MONETA: soglia 0,1 ETH, 10% fino alla soglia compresa, 7% "
+          "sopra; a prezzo fisso o senza soglia il premio unico",
+          [(100000, 7), 10, 10, 7, (), 10],
+          [FM(o), PP(o, 50000), PP(o, 100000), PP(o, 100001), FM(dict(o, prezzo_tipo="fisso")),
+           PP(dict(o, premio_soglia_micro=0), 300000)])
+    TF = amb["p2p_onchain_testo_fasce_moneta"]
+    prova("...il testo approvato della card con la moneta al posto di €",
+          ["+10% · +7% sopra 0,1 ETH", "−2% · 0% sopra 150,00 USDC"],
+          [TF(10, (100000, 7), "ETH"), TF(-2, (150000000, 0), "USDC")])
+    prova("...e la frase della cauzione nella moneta",
+          "La tua cauzione su quest'ordine copre fino a 0,15 ETH: scegli una cifra fino a 0,15 ETH",
+          amb["p2p_onchain_testo_oltre_cauzione_moneta"](o, 150000))
+    # le controprove del server
+    def rotto_s(nome, a, b, **extra):
+        p = pezzo(nome)
+        assert p.count(a) == 1, (nome, a)
+        amb_r = dict(amb, **extra)
+        exec(p.replace(a, b), amb_r)
+        return amb_r[nome]
+    r = rotto_s("_coin_pm_libro", "(trattino and not lo < hi)", "False")
+    prova("controprova: senza «il primo piu' piccolo» «0.3-0.01» passerebbe", ("ETH (Ethereum)", "0.01"),
+          r("ETH (Ethereum) 0.3-0.01"))
+    r = rotto_s("p2p_onchain_giudica_scelta_moneta", " or n % passo", "")
+    prova("controprova: senza il passo della moneta 120,123 USDC passerebbe", ("", 120123000),
+          r(usdc, "120.123"))
+    r = rotto_s("p2p_onchain_premio_per_moneta", "c > fasce[0]", "c >= fasce[0]")
+    prova("controprova: con «da» al posto di «sopra», a 0,1 ETH esatti varrebbe gia' il 7%", 7,
+          r(o, 100000))
+    r = rotto_s("p2p_onchain_giudica_intervallo_moneta", " or not mercato", "")
+    prova("controprova: senza «solo a mercato» un ordine a prezzo fisso avrebbe i capi",
+          (10000, 300000), r(["ETH (Ethereum) 0.01-0.3"], False))
+    r = rotto_s("p2p_coin_micro", "len(dec) > 6", "len(dec) > 7")
+    prova("controprova: con sette decimali la cifra passerebbe", 123456, r("0.1234567"))
+    # il metodo storto (una moneta con un intervallo che non si legge) non diventa euro
+    j = src.index("\nP2P_ONCHAIN_PREMIO_MAX = ") + 1
+    amb_g = dict(amb, P2P_ONCHAIN_MIN_SATS=10000, P2P_ONCHAIN_METODI_MAX=5, P2P_ONCHAIN_METODO_MAX=40,
+                 P2P_ONCHAIN_RECAPITO_MAX=300)
+    exec(src[j:src.index("\n", j)].split("  #")[0], amb_g)
+    i = src.index("P2P_ONCHAIN_RETI_USDT = {")
+    exec(src[i:src.index("\n}\n", i) + 3], amb_g)
+    amb_g["_fmt_sats"] = lambda n: f"{int(n):,}".replace(",", ".")
+    for f in ("p2p_onchain_metodi_usdt", "p2p_onchain_sats_mercato", "p2p_onchain_giudica_nuovo"):
+        exec(pezzo(f), amb_g)
+    G = lambda metodi: amb_g["p2p_onchain_giudica_nuovo"](
+        "sell", 45900, 4590, metodi, "", 999, 0, "fisso", 0, 0, "EUR")
+    STORTO = "Un metodo di pagamento non si legge"
+    prova("IL METODO STORTO: una moneta coi capi rovesciati, uguali o con sette decimali non "
+          "passa per un metodo dell'euro; i capi giusti e la cifra unica vanno",
+          [STORTO, STORTO, STORTO, "", ""],
+          [G(["ETH (Ethereum) 0.3-0.01"]), G(["ETH (Ethereum) 0.3-0.3"]),
+           G(["ETH (Ethereum) 0.01-0.1234567"]), G(["ETH (Ethereum) 0.01-0.3"]),
+           G(["ETH (Ethereum) 0.3"])])
+    p = pezzo("p2p_onchain_giudica_nuovo")
+    riga_storto = ('    if not coin and any(str(m).strip().startswith(n + " ") for m in metodi for n in _nomi_coin):\n'
+                   '        return "Un metodo di pagamento non si legge"\n')
+    prova("(la riga del metodo storto, da togliere, c'e')", 1, p.count(riga_storto))
+    amb_gr = dict(amb_g)
+    exec(p.replace(riga_storto, ""), amb_gr)
+    prova("controprova: senza la riga «0.3-0.01» passerebbe come un metodo dell'euro", "",
+          amb_gr["p2p_onchain_giudica_nuovo"]("sell", 45900, 4590, ["ETH (Ethereum) 0.3-0.01"], "", 999,
+                                             0, "fisso", 0, 0, "EUR"))
+    # i fili del server: la presa, la cauzione, il foglio, la rinascita, il resto
+    pub = src[src.index('@app.post("/api/p2p/onchain/pubblica")'):src.index('@app.post("/api/p2p/onchain/{oid}/annulla")')]
+    pre = src[src.index('@app.post("/api/p2p/onchain/{oid}/prendi")'):src.index("P2P_ONCHAIN_AMMANCO_MAX_SATS = 1000")]
+    prova("I FILI: la pubblicazione chiede i capi al giudice e li scrive in milionesimi; la presa "
+          "giudica la cifra scelta e col premio della sua fascia nella moneta",
+          [True, True, True],
+          ["p2p_onchain_giudica_intervallo_moneta(" in pub and "intervallo_m[0] if intervallo_m else 0" in pub,
+           "p2p_onchain_giudica_scelta_moneta(" in pre,
+           "p2p_onchain_premio_per_moneta(o, scelta_m) if scelta_m" in pre])
+    # --- il telefono, in node ---
+    ini = mini.index("/* ═══ GLI ORDINI IN USDT (1 nov 2026")
+    fine = mini.index("/* ---- IL PERCORSO BARATTOZON (23 set 2026")
+    blocco = mini[ini:fine]
+    i = mini.index("const P2P_VALUTE = [")
+    valute = mini[i:mini.index("];", i) + 2]
+    fns = "".join(_fn_js(mini, f) for f in (
+        "function satsTabacchinoP2P(importo, cambio, premio){",
+        "function interoP2P(testo){",
+        "function valeCoinOrdineP2P(v, vc){",
+        "function valeNuovoOrdineP2P(v){",
+        "function metodiPubblicabiliP2P(lato, onchain){",
+        "function daMonetaP2P(cod, eurPerUno, eurPerSatOra, minSats){",
+        "function corpoSceltaOcP2P(o, s){",
+        "function sogliaTestoP2P(n, segno){"))
+    fns = "".join(_riga_js(mini, c) for c in ("const P2P_EURO_CIFRE_INTERE = ", "const P2P_EURO_CIFRE_INTERI = ",
+                                              "const P2P_SATS_CIFRE = ")) + fns
+    prova_js = r"""
+impostaCambioCoinP2P({eth: 3000, xmr: 300, usde: 0.86, usdc: 1, sol: 150});
+const out = {};
+const pm = m => { const r = pmCoinP2P(m); return r ? [r.metodo, r.quantoMin, r.quanto] : null; };
+out.pm = [pm('ETH (Ethereum) 0.01-0.3'), pm('ETH (Ethereum) 0.2'), pm('ETH (Ethereum) 0.3-0.01'),
+  pm('ETH (Ethereum) 0.3-0.3'), pm('ETH (Ethereum) 0.01-0.1234567'), pm('ETH (Ethereum) 0.01-')];
+const oc = vestiCoinOrdineP2P({onchain: true, fiat: 'EUR', euro: 900, euroMax: 0, metodi: ['ETH (Ethereum) 0.01-0.3']});
+const ln = vestiCoinOrdineP2P({fiat: 'EUR', euro: 30, euroMax: 900, metodi: ['USDC (Ethereum) 20-500', 'USDC (Base) 20-500']});
+const uno = vestiCoinOrdineP2P({onchain: true, fiat: 'EUR', euro: 600, euroMax: 0, metodi: ['ETH (Ethereum) 0.2']});
+out.vesti = [[oc.fiat, oc.euro, oc.euro_min, !!oc.coinIntervallo, oc.metodi],
+  [ln.fiat, ln.euro, ln.euroMax, !!ln.coinIntervallo, ln.metodi],
+  [uno.fiat, uno.euro, uno.euro_min === undefined, !!uno.coinIntervallo],
+  vestiCoinOrdineP2P({fiat: 'EUR', euro: 30, metodi: ['USDC (Ethereum) 20-500', 'USDC (Base) 20-400']}).fiat];
+out.metodo = [metodoPmCoinIntervalloP2P('ETH (Ethereum)', 0.01, 0.3, 'ETH'),
+  metodoPmCoinIntervalloP2P('ETH (Ethereum)', 0.3, 0.3, 'ETH'),
+  metodoPmCoinIntervalloP2P('USDC (Base)', 20, 500.123, 'USDC'),
+  metodoPmCoinIntervalloP2P('ETH (Ethereum)', 0, 0.3, 'ETH')];
+out.da = [daMonetaP2P('ETH', 3000, 0.0005, 10000), daMonetaP2P('USDC', 1, 0.0005, 10000),
+  daMonetaP2P('ETH', 3000, 0.002, 10000), daMonetaP2P('ETH', 0, 0.0005, 10000), daMonetaP2P('EUR', 1, 0.0005, 10000)];
+out.corpo = [corpoSceltaOcP2P({fiat: 'ETH'}, 0.2), corpoSceltaOcP2P({fiat: 'USDC'}, 120.5),
+  corpoSceltaOcP2P({fiat: 'EUR'}, 25.5), corpoSceltaOcP2P({fiat: 'ETH'}, 0)];
+out.soglia = [sogliaTestoP2P(0.0153, 'ETH'), sogliaTestoP2P(150, 'USDC'), sogliaTestoP2P(150, '€')];
+const g = x => { const r = valeNuovoOrdineP2P(Object.assign({valuta: 'ETH', euro: '0,01', euroMax: '0,3',
+  intervallo: true, metodi: ['ETH (Ethereum)'], premio: 2, fisso: false, sats: '', cambio: 0.001,
+  cambioCoin: 3000, maxEuro: tettoInValutaP2P(999, 'ETH'), maxSats: 0, minSats: 0, oc: true}, x));
+  return r.ok ? 'ok' : r.manca + ' @' + r.campo; };
+out.giudice = [g({}), g({euroMax: '0,005'}), g({euroMax: '0,1234567'}), g({euroMax: ''}),
+  g({euroMax: '0,01'}), g({euroMax: '1'}), g({maxSats: 500000})];
+console.log(JSON.stringify(out));
+"""
+
+    def banco(m_blocco, m_fns):
+        return ("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.0011;\n"
+                "var myP2PUsdt = true, myP2PCoin = true, p2pNuovoOc = true, FOGLIO = 'ETH';\n"
+                "const P2P_VALUTA = 'EUR';\n"
+                "const P2P_MINIMO_INTERVALLO = 10;\n"
+                "const P2P_METODI = ['SEPA', 'Revolut', 'Contanti', 'Contanti al tabacchino'];\n"
+                "const P2P_TABACCHINO = 'Contanti al tabacchino';\n"
+                "const esc = s => String(s);\n"
+                "const fmt = n => String(n);\n"
+                "const fmtEur = e => Number(e).toLocaleString('it-IT', {minimumFractionDigits: 2, maximumFractionDigits: 2});\n"
+                "const valutaFoglioP2P = () => FOGLIO;\n"
+                "const tabacchinoP2P = m => (m || []).some(x => /tabacchino/i.test(x));\n"
+                "const vesteMetodoP2P = () => null;\n"
+                "const P2P_STELLE_EU = '<eu>', P2P_TETHER_SEGNO = '<t>';\n"
+                + valute + "\n" + m_blocco + "\n" + m_fns + prova_js)
+
+    out = _node_banco(banco(blocco, fns))
+    if out is None:
+        salta("il telefono dell'intervallo nelle monete", "node non c'e'")
+        return
+    prova("IL LETTORE DEL TELEFONO: «0.01-0.3» → minimo e massimo; a cifra unica uguali; rovesciati, "
+          "uguali, con sette decimali o a meta' niente (la regola del server)",
+          [["ETH (Ethereum)", 0.01, 0.3], ["ETH (Ethereum)", 0.2, 0.2], None, None, None, None],
+          out.get("pm"))
+    prova("LA RIGA VESTITA: on-chain come l'intervallo in euro on-chain (`euro` il massimo, "
+          "`euro_min` il minimo), su Lightning come le righe di Mostro (`euro` il minimo, `euroMax` "
+          "il massimo); a cifra unica com'era; capi diversi fra le reti restano in euro",
+          [["ETH", 0.3, 0.01, True, ["ETH (Ethereum)"]],
+           ["USDC", 20, 500, True, ["USDC (Ethereum)", "USDC (Base)"]],
+           ["ETH", 0.2, True, False], "EUR"],
+          out.get("vesti"))
+    prova("IL METODO CHE PARTE: coi due capi; capi uguali o uno storto la cifra sola (il massimo); "
+          "USDC ai centesimi",
+          ["ETH (Ethereum) 0.01-0.3", "ETH (Ethereum) 0.3", "USDC (Base) 20-500.12", "ETH (Ethereum) 0.3"],
+          out.get("metodo"))
+    prova("IL «DA» DI SERIE nella moneta: 10 € (o i sats minimi col margine, se valgono di piu') al "
+          "cambio di adesso, per eccesso a due cifre; senza cambio o in euro vuoto",
+          ["0,0034", "10", "0,0084", "", ""], out.get("da"))
+    prova("LA CIFRA SCELTA AL SERVER: in moneta col punto (`moneta_scelta`), mai un float; in euro "
+          "i centesimi; niente cifra niente",
+          [{"moneta_scelta": "0.2"}, {"moneta_scelta": "120.5"}, {"euro_cent": 2550}, {}],
+          out.get("corpo"))
+    prova("LA SOGLIA come si legge: nella moneta coi suoi decimali (0,0153, non 0,015), in euro "
+          "com'era", ["0,0153", "150,00", "150"], out.get("soglia"))
+    prova("IL GIUDICE DEL FOGLIO: un intervallo giusto va; il massimo sotto il minimo, storto o "
+          "vuoto lo dice sul campo «Fino a» con le frasi dell'euro; capi uguali passano (cifra "
+          "unica); il «Fino a» sotto il tetto in euro (999 € = 0,333 ETH) e i suoi sats sotto "
+          "quello del nodo",
+          ["ok", "L'importo massimo deve superare il primo @p2pNuovoEuroMax",
+           "In ETH al massimo sei decimali @p2pNuovoEuroMax", "Scrivi l'importo in ETH @p2pNuovoEuroMax",
+           "ok", "Troppi: il massimo è 0,333 ETH @p2pNuovoEuroMax",
+           "Troppi: il massimo è 500000 sats @p2pNuovoEuroMax"],
+          out.get("giudice"))
+
+    def rotto(a, b, dove="blocco"):
+        m_b, m_f = blocco, fns
+        if dove == "blocco":
+            assert m_b.count(a) == 1, a
+            m_b = m_b.replace(a, b)
+        else:
+            assert m_f.count(a) == 1, a
+            m_f = m_f.replace(a, b)
+        return _node_banco(banco(m_b, m_f)) or {}
+    r = rotto("(r[3] !== undefined && !(lo < q))", "false")
+    prova("controprova: senza «il primo piu' piccolo» il telefono leggerebbe «0.3-0.01»",
+          ["ETH (Ethereum)", 0.3, 0.01], (r.get("pm") or [0, 0, 0])[2])
+    r = rotto("    if (o.onchain) o.euro_min = c.quantoMin;\n    else { o.euro = c.quantoMin; o.euroMax = c.quanto; }",
+              "    o.euro = c.quantoMin; o.euroMax = c.quanto;")
+    prova("controprova: vestita come su Lightning, la riga on-chain perderebbe il massimo in `euro`",
+          0.01, ((r.get("vesti") or [[0, 0]])[0])[1])
+    r = rotto("if (!a || !b || !(Number(a) < Number(b))) return metodoPmCoinP2P(metodo, hi, cod);", "")
+    prova("controprova: senza il ripiego i capi uguali partirebbero «0.3-0.3» (il server lo rifiuta)",
+          "ETH (Ethereum) 0.3-0.3", (r.get("metodo") or [0, 0])[1])
+    r = rotto("Math.ceil(q / passo - 1e-9)", "Math.floor(q / passo)", "fns")
+    prova("controprova: per difetto il «Da» di serie starebbe sotto i 10 € (0,0033 ETH)", "0,0033",
+          (r.get("da") or [""])[0])
+    r = rotto("return vc ? {moneta_scelta: testoQuantoCoinP2P(s, vc.cod)} : {euro_cent: Math.round(Number(s) * 100)};",
+              "return {euro_cent: Math.round(Number(s) * 100)};", "fns")
+    prova("controprova: senza il ramo della moneta 0,2 ETH partirebbero come 20 centesimi",
+          {"euro_cent": 20}, (r.get("corpo") or [{}])[0])
+    r = rotto("  if (iv && x.n < q.n)\n", "  if (false)\n", "fns")
+    prova("controprova: senza il giudice dei capi un massimo sotto il minimo passerebbe", "ok",
+          (r.get("giudice") or [0, 0])[1])
+
 
 
 def prove_estensione_barattozon():
@@ -227757,7 +228100,7 @@ def prove_onchain_contanti():
            # (27 nov 2026, intervallo-onchain) e in fondo i due capi dell'intervallo
            "             intervallo[0] if intervallo else 0, intervallo[1] if intervallo else 0,\n"
            # (7 dic 2026, premio-fasce) e in fondo le due colonne del premio a fasce
-           "             fasce[0] if fasce else 0, fasce[1] if fasce else 0))" in rotta,
+           "             fasce[0] if fasce else 0,\n             fasce[1] if fasce else fasce_m[1] if fasce_m else 0,\n             intervallo_m[0] if intervallo_m else 0, intervallo_m[1] if intervallo_m else 0,\n             fasce_m[0] if fasce_m else 0))" in rotta,
            "tetto_c = p2p_onchain_tetto_usdt(tetto_c, cambio_noto_ora(\"eur\"), cambio)" in rotta))
     prova("la colonna nasce da sola, e la zona esce nel libro e nella scheda dello scambio",
           (True, True, True),
@@ -228473,8 +228816,9 @@ def prove_onchain_cauzione():
            < prendi.index("/prendi`"),
            # (17 nov 2026 sera) con il PayCode di un Barattozon in «Compra BTC» accanto
            # (27 nov 2026, intervallo-onchain) ...e la cifra scelta di un intervallo
+           # (7 dic 2026, range-monete) ...in centesimi o nella moneta
            "body: JSON.stringify(Object.assign(metodo ? {metodo} : {},\n"
-           "                                         sceltaOc ? {euro_cent: Math.round(sceltaOc * 100)} : {}, extra || {}))});" in prendi))
+           "                                         corpoSceltaOcP2P(riga, sceltaOc), extra || {}))});" in prendi))
     prova("il foglio della cauzione: il QR della richiesta, il battito che si ferma a foglio "
           "chiuso, e a cauzione tenuta chiude e prende da solo",
           (True, True, True, True),
@@ -234933,7 +235277,8 @@ def prove_intervallo_obbligatorio():
     prova("niente piu' banner al primo tocco; il foglio dice «Fino a» e "
           "«Da»", True,
           "p2pSpintaIntervallo" not in mini and "spintaIntervalloP2P" not in mini
-          and "'💶 Fino a'" in ae and "'💶 Da'" in ae and "facoltativo" not in ae)
+          and # (7 dic 2026, range-monete) la banconota, o la moneta, davanti
+          "'💶 '" in ae and "'Fino a'" in ae and "'Da'" in ae and "facoltativo" not in ae)
     rn = _fn_js(mini, "function renderNuovoOrdineP2P(){")
     prova("il foglio: «Fino a» a sinistra e «Da» a destra, gia' pieno, coi soliti id", True,
           "riempiDaP2P();" in rn and "intervalloObbligatorioP2P()" in rn
@@ -234946,8 +235291,9 @@ def prove_intervallo_obbligatorio():
     tp = _fn_js(mini, "function cambiaTipoPrezzoP2P(){")
     prova("a prezzo fisso il «Fino a» diventa l'importo unico, e torna «Fino a» "
           "tornando a mercato", True,
-          "if (interoP2P(p2pNuovoEuroMax).n > 0) p2pNuovoEuro = p2pNuovoEuroMax;" in tp
-          and "p2pNuovoEuroMax = String(interoP2P(p2pNuovoEuro).n); p2pNuovoEuro = '';" in tp)
+          # (7 dic 2026, range-monete) la cifra coi decimali di una moneta
+          "if ((typeof cifraFoglioP2P === 'function' ? cifraFoglioP2P(p2pNuovoEuroMax) : interoP2P(p2pNuovoEuroMax).n) > 0)\n      p2pNuovoEuro = p2pNuovoEuroMax;" in tp
+          and "? p2pNuovoEuro : String(interoP2P(p2pNuovoEuro).n);\n      p2pNuovoEuro = '';" in tp)
 
     prog = (
         "const fmt = n => String(n);\n"
@@ -247758,6 +248104,7 @@ def main():
               prove_resto_intervallo,
               prove_fai_offerta,
               prove_premio_fasce,
+              prove_intervallo_monete,
               prove_allegati_chat,
               prove_pdf_allegati,
               prove_stampa_e_salti,
