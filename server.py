@@ -20936,7 +20936,15 @@ def _pagato_in_euro(con, ordine_id) -> bool:
                 "ON p.ordine=v.ordine_p2p AND p.preso_da=o.compratore_id "
                 "AND p.lato='sell' WHERE o.id=? AND COALESCE(o.fattura_scade,0)>0 "
                 "AND EXISTS(SELECT 1 FROM p2p_momenti m WHERE m.ordine=p.ordine "
-                "AND m.momento IN ('rilasciato','concluso') AND m.fonte='mostro')"):
+                "AND m.momento IN ('rilasciato','concluso') AND m.fonte='mostro')",
+                # ...e ON-CHAIN (7 dic 2026, prova F): l'ordine on-chain del
+                # mercatino saldato dallo scambio P2P on-chain legato, che il
+                # server ha preso con l'incasso sul deposito (`via_euro`) e
+                # chiuso rilasciato verso chi compra
+                "SELECT 1 FROM onchain_ordini c JOIN p2p_onchain_ordini p "
+                "ON p.via_euro_ordine=c.id AND p.incasso_tipo='via_euro' "
+                "AND p.ricevente_id=c.compratore_id AND p.stato='rilasciato' "
+                "WHERE c.ordine_id=?"):
         try:
             if con.execute(sql, (int(ordine_id),)).fetchone():
                 return True
@@ -134234,9 +134242,87 @@ def _p2p_onchain_parole(o, testo: str) -> str:
     return p2p_coin_frase(t, c["moneta"])
 
 
+# CHI PAGA IN EURO ANCHE ON-CHAIN (7 dic 2026, Andrea alla prova F: «perché
+# a Top34 sono arrivati questi messaggi?», «l'avevi già corretta nel
+# Lightning»): chi compra un oggetto con $₿aratto e lo scambio dietro le
+# quinte e' on-chain (`incasso_tipo` 'via_euro') non sa cosa sono i sats ne'
+# il 2-di-3. Ogni avviso a lui passa da qui: le frasi gia' approvate del
+# Lightning (`_testo_via_euro`, `_sollecito_via_euro`) dove il momento e' lo
+# stesso, il silenzio dove la pagina dell'ordine basta (la presa, il
+# deposito visto, lo scambio concluso: la ricevuta la manda l'ordine alla
+# conferma, `_pagato_in_euro`), le frasi nuove approvate da Andrea dove il
+# gesto e' solo on-chain (la seconda firma, la verifica). Il momento si
+# riconosce dalla TESTA dell'avviso di sempre: una testa nuova che nessuno
+# ha messo qui resta com'e' (`None`), e la spia di prove lo dice.
+P2P_ONCHAIN_EURO_FIRMA = ("✅ <b>Gli euro sono arrivati.</b> Apri Barattolo per "
+                          "completare il pagamento: ci pensa l'app da sola.")
+P2P_ONCHAIN_EURO_VERIFICA = ("⚖️ <b>Il pagamento è in verifica:</b> un moderatore "
+                             "di Barattolo controlla e decide. Se hai mandato gli "
+                             "euro, scriviglielo dalla pagina dello scambio.")
+P2P_ONCHAIN_EURO_ANNULLO = ("↩️ <b>Chi riceve gli euro chiede di annullare il "
+                            "pagamento.</b> Se non hai mandato gli euro e sei "
+                            "d'accordo, apri lo scambio e tocca «↩️ Rinuncio»; se "
+                            "li hai già mandati, tocca «Ho inviato gli euro».")
+
+
+def _testo_via_euro_oc(o, testo: str):
+    """PURA: l'avviso di uno scambio on-chain detto a chi paga in euro. ''
+    = tace; None = resta quello di sempre (una testa che qui non c'e')."""
+    t = str(testo or "")
+    if t.startswith(P2P_ONCHAIN_SEGNO):
+        t = t[len(P2P_ONCHAIN_SEGNO):].lstrip()
+    cifra = p2p_onchain_cifra(o)
+    minuti = _p2p_onchain_minuti(o)
+    if (t.startswith("<b>Hai preso l'ordine on-chain")
+            or t.startswith("👀 <b>Chi vende ha depositato:</b>")
+            or t.startswith("✅ <b>Scambio on-chain concluso!</b>")):
+        return ""
+    if t.startswith("🔒 <b>Chi vende ha messo i sats nel deposito di garanzia"):
+        detto = "Il recapito è nello scambio" in t
+        return _testo_via_euro("garanzia_pagata", "active", cifra=cifra,
+                               detto=detto, minuti=minuti if detto else 0)
+    if t.startswith("💶 <b>Chi vende ha scritto dove vuole gli euro.</b>"):
+        return _testo_via_euro("recapito", "", cifra=cifra,
+                               minuti=minuti if "Da adesso hai" in t else 0)
+    if "«Ho inviato gli euro»" in t and (t.startswith("💶 Promemoria")
+                                        or t.startswith("💶 Sono passate")
+                                        or t.startswith("⏰ Mancano")):
+        corto = re.match(r"⏰ Mancano ([^:]+): hai già mandato gli euro\?", t)
+        if corto:
+            return (f"⏰ Mancano {corto.group(1)}: hai già mandato gli euro? Tocca "
+                    "subito «Ho inviato gli euro» nell'ordine: " + VIA_EURO_RISCHIO)
+        return _sollecito_via_euro("euro_sollecito")
+    if (t.startswith("🔓 <b>Sats liberati!</b>")
+            or t.startswith("⚖️ <b>Disputa decisa a tuo favore:</b>")):
+        return P2P_ONCHAIN_EURO_FIRMA
+    if t.startswith("⚖️ <b>L'altra parte ha aperto una disputa</b>"):
+        return P2P_ONCHAIN_EURO_VERIFICA
+    if t.startswith("🙏 <b>Chi vende ti chiede di annullare</b>"):
+        return P2P_ONCHAIN_EURO_ANNULLO
+    if (t.startswith("❌ ") or t.startswith("⏰ <b>Il tempo per pagare è finito</b>")
+            or t.startswith("⏰ <b>Chi vende non ha scritto in tempo")
+            or t.startswith("↩️ <b>Scambio on-chain annullato:</b>")
+            or t.startswith("⚖️ <b>Disputa decisa:</b>")):
+        return _testo_via_euro("annullato", "")
+    return None
+
+
 async def _notifica_p2p_onchain(o, chi, testo: str, bottone=None):
     """Ogni avviso di uno scambio on-chain passa di qui: le parole della
-    sua valuta, poi la `notifica` di sempre."""
+    sua valuta, poi la `notifica` di sempre. A chi paga in euro con
+    $₿aratto le parole sue (`_testo_via_euro_oc`), o niente."""
+    try:
+        euro = (str(_p2p_onchain_campo(o, "incasso_tipo", "") or "") == "via_euro"
+                and int(chi or 0) > 0
+                and int(chi) == int(_p2p_onchain_campo(o, "ricevente_id", 0) or 0))
+    except (TypeError, ValueError):
+        euro = False
+    if euro:
+        detto = _testo_via_euro_oc(o, testo)
+        if detto == "":
+            return None
+        if detto is not None:
+            return await notifica(chi, detto, bottone)
     return await notifica(chi, _p2p_onchain_parole(o, testo), bottone)
 
 

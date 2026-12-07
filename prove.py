@@ -227602,6 +227602,21 @@ console.log(JSON.stringify([
            "const righe = mieiRigheP2P().filter(o => !nascostoViaEuroP2P(o));" in mini,
            "nascosto" in _fn_js(mini, "function mieiRigheP2P(){"),
            "nascosto" in _fn_js(mini, "function apertiMieiP2P(righe){")])
+    # (7 dic 2026, prova F) ...anche lo scambio ON-CHAIN di chi paga in euro:
+    # la riga on-chain porta il segno da `via_euro` del server
+    roc = _fn_js(mini, "function righeOnchainMieiP2P(){")
+    out_oc = _node_banco("const myP2POnchain = true, DEMO = false, VETRINA = false;\n"
+                         "let p2pOnchainMiei = [{id: 7, ruolo: 'venditore', parte: 'compro', "
+                         "stato: 'depositato', via_euro: {ordine: 3}}, {id: 8, ruolo: 'venditore', "
+                         "parte: 'compro', stato: 'depositato'}, {id: 9, ruolo: 'compratore', "
+                         "parte: 'vendo', stato: 'depositato'}];\n" + roc + "\n" + nasc + """
+console.log(JSON.stringify(righeOnchainMieiP2P().map(nascostoViaEuroP2P)));
+""")
+    if out_oc is None:
+        salta("$₿aratto on-chain nascosto in I miei scambi", "node non c'e'")
+    else:
+        prova("...e on-chain: nascosto lo scambio di $₿aratto di chi paga in euro, "
+              "non quello normale ne' quello di chi vende", [True, False, False], out_oc)
 
 
 
@@ -228937,6 +228952,88 @@ def prove_sbaratto_avvisi_venditore():
     prova("...e la ricevuta chiede a quel giudice, non a `via_euro_scambi`",
           [True, False], ['globals().get("_pagato_in_euro")' in ric,
                           "via_euro_scambi" in ric])
+    # (7 dic 2026, prova F) ...e ON-CHAIN: l'ordine on-chain del mercatino
+    # saldato dallo scambio P2P on-chain legato, incasso `via_euro`, preso
+    # da chi compra e rilasciato. Gli altri casi no
+    cr.execute("CREATE TABLE onchain_ordini(id INTEGER, ordine_id INTEGER, "
+               "compratore_id INTEGER)")
+    cr.execute("CREATE TABLE p2p_onchain_ordini(id INTEGER, via_euro_ordine INTEGER, "
+               "incasso_tipo TEXT, ricevente_id INTEGER, stato TEXT)")
+    for oc, oid, chi, tipo, ric_id, st in (
+            (1, 20, 5, "via_euro", 5, "rilasciato"),   # si'
+            (2, 21, 5, "via_euro", 5, "euro_inviati"), # non ancora rilasciato
+            (3, 22, 5, "via_euro", 6, "rilasciato"),   # ricevente diverso
+            (4, 23, 5, "indirizzo", 5, "rilasciato")):  # incasso normale
+        cr.execute("INSERT INTO onchain_ordini VALUES(?,?,?)", (oc, oid, chi))
+        cr.execute("INSERT INTO p2p_onchain_ordini VALUES(?,?,?,?,?)",
+                   (100 + oc, oc, tipo, ric_id, st))
+    prova("pagato in euro anche on-chain: solo lo scambio legato, via_euro, di chi "
+          "compra e rilasciato", [True, False, False, False, False],
+          [pie(cr, n) for n in (20, 21, 22, 23, 24)])
+    # LE PAROLE A CHI PAGA IN EURO ON-CHAIN (7 dic 2026, prova F): le frasi
+    # del Lightning, il silenzio, le tre nuove; ogni testa di sempre a chi
+    # riceve deve avere la sua (una testa nuova resterebbe coi sats)
+    amb_oc = {"re": re, "html": __import__("html"), "P2P_ONCHAIN_SEGNO": "🟠",
+              "p2p_onchain_cifra": lambda o: "14,00 €",
+              "_p2p_onchain_minuti": lambda o: 1440,
+              "_durata_detta_p2p": lambda s: f"{int(s) // 3600} ore"}
+    for riga in re.findall(r"^VIA_EURO_RISCHIO = \([^)]*\)$", _SORGENTE, re.M)[:1]:
+        exec(riga, amb_oc)
+    for nome in ("_via_euro_cambia", "_testo_via_euro", "_sollecito_via_euro",
+                 "_testo_via_euro_oc"):
+        exec(_senza_prosa(pezzo(nome)), amb_oc)
+    i0 = _SORGENTE.index("\nP2P_ONCHAIN_EURO_FIRMA = ") + 1
+    exec(_SORGENTE[i0:_SORGENTE.index("\n\n\ndef _testo_via_euro_oc(", i0)], amb_oc)
+    tvo = amb_oc["_testo_via_euro_oc"]
+    teste = {
+        "presa": "🟠 <b>Hai preso l'ordine on-chain di AndreAI!</b> Compri 25.222 sats",
+        "visto": "👀 <b>Chi vende ha depositato:</b> la rete l'ha visto",
+        "dep_senza": "🔒 <b>Chi vende ha messo i sats nel deposito di garanzia 2-di-3 ✓</b> "
+                     "Compri 24.949 sats netti. Chi vende non ha ancora scritto dove",
+        "dep_con": "🔒 <b>Chi vende ha messo i sats nel deposito di garanzia 2-di-3 ✓</b> "
+                   "Apri Barattolo. Il recapito è nello scambio.",
+        "recapito": "💶 <b>Chi vende ha scritto dove vuole gli euro.</b>\n\nLo trovi "
+                    "nello scambio.\n\n⏳ Da adesso hai <b>24 ore</b> per pagare",
+        "promemoria": "🟠 💶 Promemoria: i sats sono nel 2-di-3 da un'ora e aspettano i "
+                      "tuoi euro. Inviali e tocca «Ho inviato gli euro».",
+        "ultimi": "🟠 ⏰ Mancano cinque minuti: hai già mandato gli euro? Tocca subito "
+                  "«Ho inviato gli euro». Senza il bottone",
+        "liberati": "🔓 <b>Sats liberati!</b> Chi vende ha confermato gli euro",
+        "concluso": "✅ <b>Scambio on-chain concluso!</b> Hai comprato 24.949 sats",
+        "disputa": "⚖️ <b>L'altra parte ha aperto una disputa</b> sullo scambio",
+        "vinta": "⚖️ <b>Disputa decisa a tuo favore:</b> Barattolo ha firmato.",
+        "persa": "⚖️ <b>Disputa decisa:</b> il moderatore ha dato ragione",
+        "annullo": "🙏 <b>Chi vende ti chiede di annullare</b> lo scambio",
+        "annullato": "❌ <b>Chi vende ha annullato lo scambio on-chain</b> di 24.949 sats",
+        "scaduto": "⏰ <b>Il tempo per pagare è finito</b> senza «Ho inviato gli euro»",
+        "tempo_dep": "🟠 ❌ <b>Chi vende non ha inviato il deposito in tempo</b>",
+    }
+    detti = {k: tvo({}, v) for k, v in teste.items()}
+    prova("chi paga in euro on-chain: niente avviso alla presa, al deposito visto e "
+          "alla chiusura (la ricevuta la manda l'ordine)", ["", "", ""],
+          [detti["presa"], detti["visto"], detti["concluso"]])
+    prova("...le frasi del Lightning: pagamento pronto, «Manda 14,00 €» col tempo, "
+          "i promemoria, l'annullo", [True, True, True, True, True, True, True],
+          [detti["dep_senza"].startswith("💶 <b>Il pagamento è pronto.</b>"),
+           detti["dep_con"].startswith("💶 <b>Manda 14,00 €:</b>") and "24 ore" in detti["dep_con"],
+           detti["recapito"].startswith("💶 <b>Manda 14,00 €:</b>") and "24 ore" in detti["recapito"],
+           detti["promemoria"].startswith("💶 Promemoria: aspettiamo i tuoi euro."),
+           detti["ultimi"].startswith("⏰ Mancano cinque minuti: hai già mandato gli euro?"),
+           detti["annullato"] == detti["scaduto"] == detti["tempo_dep"] == detti["persa"],
+           detti["annullato"].startswith("❌ <b>Il pagamento in euro è stato annullato:")])
+    prova("...le tre nuove (seconda firma, verifica, annullo chiesto)", [True, True, True],
+          [detti["liberati"] == detti["vinta"] == amb_oc["P2P_ONCHAIN_EURO_FIRMA"],
+           detti["disputa"] == amb_oc["P2P_ONCHAIN_EURO_VERIFICA"],
+           detti["annullo"] == amb_oc["P2P_ONCHAIN_EURO_ANNULLO"]])
+    prova("...e in nessuna frase sats, 2-di-3 o deposito", [],
+          [k for k, v in detti.items() if v and re.search(r"sats|2-di-3|deposito", v)])
+    prova("...una testa che non c'e' resta com'era (None)", None,
+          tvo({}, "📍 <b>Chi vende vuole liberarti i sats</b>"))
+    noc = pezzo("_notifica_p2p_onchain")
+    prova("l'imbuto degli avvisi on-chain: a chi riceve uno scambio via_euro le "
+          "parole sue, '' tace", [True, True, True],
+          ['== "via_euro"' in noc, "detto = _testo_via_euro_oc(o, testo)" in noc,
+           'if detto == "":\n            return None' in noc])
     # LA PAGINA (node, funzioni vere)
     mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
     js = ("const P2P_FINALI = ['concluso', 'annullato', 'rifiutato'];\n"
