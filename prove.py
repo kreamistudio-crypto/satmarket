@@ -129229,7 +129229,7 @@ def prove_avvisi_mercatino():
     for f in ("_accoda_avvisi_mercatino", "_scarica_avvisi_mercatino"):
         exec(_senza_prosa(pezzo(f)), amb)
     accoda, scarica = amb["_accoda_avvisi_mercatino"], amb["_scarica_avvisi_mercatino"]
-    _monta_velo18(amb)   # i titoli 18+ diventano «Articolo per adulti» (7 dic 2026)
+    _monta_velo18(amb)   # il velo 18+ (7 dic 2026): il titolo resta quello vero
     # 111 segue 999; 222 «tutti» solo Elettronica fino a 50.000 sats; 333
     # «tutti» fino a 20 €; 444 spento; 555 segue 999 E ha «tutti»; 999 e
     # 888 vendono (999 con «tutti» acceso); -5 entra con Nostr e segue 999
@@ -245860,19 +245860,26 @@ def prove_velo_adulti():
     sa["db"] = _db_finto(con)
     tit, testa, corpo = sa["_seo_annuncio"](1)
     tutto = tit + testa + corpo
-    prova("l'anteprima di un articolo per adulti non dice il titolo, la "
-          "descrizione ne' la foto", (False, False, False),
+    # (7 dic 2026 sera, Andrea: «Titolo ovunque») il titolo vero si', la
+    # descrizione e la foto no
+    prova("l'anteprima di un articolo per adulti dice il titolo vero, ma "
+          "non la descrizione ne' la foto", (True, False, False),
           ("segretissimo" in tutto, "piccante" in tutto, "a1_1_1" in tutto))
-    prova("...dice «Articolo per adulti» e «Vietato ai minori di 18 anni»",
-          (True, True), ("Articolo per adulti" in testa,
-                         "Vietato ai minori di 18 anni" in testa))
+    prova("...il titolo nel titolo della pagina, nell'og:title e nell'h1, "
+          "e «Vietato ai minori di 18 anni» al posto della descrizione",
+          (True, True, True, True, False),
+          (tit.startswith("Dildo segretissimo XL"),
+           'property="og:title" content="Dildo segretissimo XL"' in testa,
+           "<h1>Dildo segretissimo XL</h1>" in corpo,
+           "Vietato ai minori di 18 anni" in testa,
+           "Articolo per adulti" in tutto))
     prova("...porta il meta «rating» per i motori, e niente dati strutturati",
           (True, False), ('<meta name="rating" content="adult">' in testa,
                           "ld+json" in testa))
     prova("...e l'indirizzo senza slug (lo slug e' il titolo)", True,
           'href="https://barattolo.store/annuncio/1"' in testa)
     prova("...la parola di chi vende basta, anche senza parole nel testo",
-          False, "dichiarata" in "".join(sa["_seo_annuncio"](3)))
+          True, '<meta name="rating" content="adult">' in "".join(sa["_seo_annuncio"](3)))
     _, testa2, _ = sa["_seo_annuncio"](2)
     prova("la lampada ha la sua anteprima di sempre", (True, False),
           ("Lampada da tavolo" in testa2, "rating" in testa2))
@@ -245933,10 +245940,12 @@ def prove_velo_adulti():
           "COALESCE(a.adulti,0)=0" in pezzo("lista_annunci"))
     prova("i canali non li annunciano", True,
           "and not annuncio_per_adulti(a):" in pezzo("_drena_promo"))
-    prova("gli avvisi del bot dicono «🔞 Articolo per adulti» al posto del "
-          "titolo", (True, True),
-          ("ADULTI_TITOLO if annuncio_per_adulti(r)" in pezzo("_scarica_avvisi_mercatino"),
-           "ADULTI_TITOLO if annuncio_per_adulti(a)" in pezzo("_notifica_match")))
+    prova("gli avvisi del bot dicono il titolo vero anche per adulti (7 dic "
+          "sera, «Titolo ovunque»): nessun titolo finto rimasto",
+          (False, False, False),
+          ("ADULTI_TITOLO" in pezzo("_scarica_avvisi_mercatino"),
+           "ADULTI_TITOLO" in pezzo("_notifica_match"),
+           "ADULTI_TITOLO" in pezzo("collega_offerta_richiesta")))
     prova("la mensola In evidenza li salta", True,
           'righe = [r for r in righe if not r.get("adulti")\n'
           '             or r.get("adulti_perche") == "maggiorenni"]' in pezzo("in_evidenza_pubblici"))
@@ -246018,8 +246027,10 @@ def prove_velo_adulti():
     prova("«🚀 Promuovi» rifiuta l'articolo per adulti (parole e venditore), "
           "accetta gli altri", [False, False, True, True],
           [bool(pr(con, i, 7)[0]) for i in (2, 3, 4, 5)])
-    prova("...col perche' scritto", amb["ADULTI_NON_SI_PROMUOVE"],
-          pr(con, 2, 7)[1])
+    prova("...col perche' scritto (mensola e canali: in home ci sono, 7 dic "
+          "sera)", ("Gli articoli per adulti non si promuovono: non vanno "
+                    "sulla mensola né nei canali.", amb["ADULTI_NON_SI_PROMUOVE"]),
+          (amb["ADULTI_NON_SI_PROMUOVE"], pr(con, 2, 7)[1]))
     con.execute("UPDATE annunci SET evidenza_fino=9999 WHERE id IN (3, 5)")
     prova("i posti della mensola non contano un articolo per adulti", (1, 0),
           amb5["posti_evidenza"](con, 1000))

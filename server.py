@@ -35298,10 +35298,10 @@ def promette_recupero_wallet(titolo: str, descrizione: str = "") -> bool:
 # vietato ai minori di 18 gli articoli sessuali sex toys in automatico,
 # si mostra solo dichiarando di essere maggiorenni»). NON e' un divieto:
 # i sex toys si vendono, come in qualunque negozio. E' un VELO: in card
-# la foto sfocata col bollo 18+ e il titolo «Articolo per adulti»
-# (prezzo e zona restano, decisione di Andrea), e foto e dettagli si
-# aprono solo dopo «Ho almeno 18 anni». Fuori dalle vetrine della home,
-# dai canali e dalla sitemap; anteprima del link senza foto ne' titolo;
+# la foto sfocata col bollo 18+, titolo prezzo e zona visibili
+# (decisione di Andrea, titolo dal 7 dic sera), e foto e dettagli si
+# aprono solo dopo «Ho almeno 18 anni». In home si', ma fuori dalla
+# mensola, dai canali e dalla sitemap; anteprima del link senza foto;
 # su Nostr il tag NIP-36 «content-warning».
 #
 # CHI DECIDE, in ordine: il MODERATORE (colonna `adulti_moderatore`,
@@ -35379,11 +35379,12 @@ ADULTI_FERMANO = {
 # pubblico e' bitcoiner e internazionale, ma i nostri eventi parlano
 # italiano (il content e' la descrizione), quindi anche lui.
 ADULTI_MOTIVO_NOSTR = "Articolo per adulti (18+)"
-# ...e il titolo al posto di quello vero dove il velo non c'e': gli
-# avvisi del bot, l'anteprima del link (testo approvato da Andrea)
-ADULTI_TITOLO = "🔞 Articolo per adulti"
+# Il titolo VERO si vede ovunque, anche negli avvisi del bot e
+# nell'anteprima del link (Andrea, 7 dic 2026 sera, scelta «Titolo
+# ovunque + scritta corretta»): il velo copre solo la foto. Da qui la
+# scritta delle promozioni dice mensola e canali, non piu' la home.
 ADULTI_NON_SI_PROMUOVE = ("Gli articoli per adulti non si promuovono: "
-                          "non vanno in home né nei canali.")
+                          "non vanno sulla mensola né nei canali.")
 # a chi ha pagato una promozione su un annuncio diventato 18+ prima
 # dell'incasso (lo staff rimborsa a mano): nell'app e nel bot. Testo
 # scelto da Andrea il 7 dic 2026 (proposta A). VUOTO = nessuna scritta.
@@ -76265,8 +76266,9 @@ async def collega_offerta_richiesta(richiesta_id, annuncio_id: int,
         con.commit()
         con.close()
         if attivo and a:
-            # il velo 18+ (7 dic 2026): l'avviso non porta il titolo vero
-            titolo = ADULTI_TITOLO if annuncio_per_adulti(a) else a["titolo"]
+            # il velo 18+ copre solo la foto: l'avviso porta il titolo
+            # vero anche di un articolo per adulti (7 dic 2026 sera)
+            titolo = a["titolo"]
             await notifica(
                 r["tg_id"],
                 f"📬 C'è un'offerta per la tua richiesta "
@@ -107655,8 +107657,9 @@ async def _notifica_match(tg_id: int, annunci: list, cambio: float):
         return
     if len(annunci) == 1:
         a = annunci[0]
-        # (7 dic 2026) di un articolo per adulti non si dice il titolo
-        titolo = ADULTI_TITOLO if annuncio_per_adulti(a) else a['titolo']
+        # il titolo vero anche per adulti (7 dic 2026 sera): il velo
+        # copre solo la foto, e qui foto non ce ne sono
+        titolo = a['titolo']
         testo = (f"🔎 Un annuncio fa per te!\n"
                  f"<b>{html.escape(titolo)}</b> — "
                  f"{_prezzo_promo(a, cambio)}")
@@ -108023,10 +108026,9 @@ def _scarica_avvisi_mercatino(con, adesso: int) -> list:
             "LEFT JOIN utenti u ON u.tg_id=a.venditore_id "
             "WHERE c.tg_id=? AND c.mandato=0 AND c.motivo=? AND (?=0 OR c.venditore_id=?) "
             "ORDER BY c.accodato, c.annuncio_id", (tg, motivo, chi, chi)).fetchall()
-        # (7 dic 2026) di un articolo per adulti l'avviso non dice il titolo
+        # il titolo vero anche per adulti (7 dic 2026 sera): niente foto qui
         vive = [{"annuncio_id": r["annuncio_id"],
-                 "titolo": (ADULTI_TITOLO if annuncio_per_adulti(r)
-                            else r["titolo_vivo"] or r["titolo"])}
+                 "titolo": r["titolo_vivo"] or r["titolo"]}
                 for r in righe
                 if r["stato"] == "attivo" and not in_ferie(r["ferie_fino"] or 0, adesso)]
         if not vive:
@@ -130432,10 +130434,9 @@ def _ld(dati) -> str:
 
 META_NOINDEX = '<meta name="robots" content="noindex,follow">\n'
 # Il velo 18+ nell'anteprima del link (7 dic 2026): il meta che i motori
-# leggono come «contenuto per adulti» (SafeSearch), e le parole approvate
-# da Andrea al posto del titolo e della descrizione
+# leggono come «contenuto per adulti» (SafeSearch), e la frase approvata
+# da Andrea al posto della descrizione (il titolo vero resta: 7 dic sera)
 META_RATING_ADULTI = '<meta name="rating" content="adult">\n'
-ADULTI_TITOLO_ANTEPRIMA = "Articolo per adulti"
 ADULTI_FRASE_ANTEPRIMA = "🔞 Vietato ai minori di 18 anni"
 
 
@@ -130934,20 +130935,22 @@ def _seo_annuncio(aid):
     if comune:
         testa += f" · {comune}"
     if annuncio_per_adulti(a):
-        # IL VELO 18+ NELL'ANTEPRIMA (7 dic 2026): chi riceve il link in
-        # una chat non vede ne' la foto ne' il titolo — la card dice
-        # «Articolo per adulti», il prezzo e il comune (come la card della
-        # vetrina), l'immagine e' quella di casa. Indirizzo SENZA slug
-        # (lo slug e' il titolo), niente dati strutturati, e il meta
-        # «rating» che i motori leggono come contenuto per adulti.
+        # IL VELO 18+ NELL'ANTEPRIMA (7 dic 2026; titolo vero dalla sera,
+        # scelta di Andrea «Titolo ovunque»): chi riceve il link in una
+        # chat vede il titolo, il prezzo e il comune (come la card della
+        # vetrina) e «Vietato ai minori» al posto della descrizione; la
+        # foto MAI, l'immagine e' quella di casa. Indirizzo senza slug,
+        # niente dati strutturati (la sitemap li lascia fuori comunque),
+        # e il meta «rating» che i motori leggono come contenuto per adulti.
+        corto = _taglia_meta(a["titolo"], 90)
         url = f"{URL_PUBBLICO}/annuncio/{a['id']}"
-        testa_html = (_testa_seo(ADULTI_TITOLO_ANTEPRIMA,
+        testa_html = (_testa_seo(corto,
                                  f"{testa} — {ADULTI_FRASE_ANTEPRIMA}", url)
                       + META_RATING_ADULTI)
-        corpo = [f"<h1>{_testo(ADULTI_TITOLO_ANTEPRIMA)}</h1>",
+        corpo = [f"<h1>{_testo(corto)}</h1>",
                  f"<p>{_testo(testa)}</p>",
                  f"<p>{_testo(ADULTI_FRASE_ANTEPRIMA)}</p>"]
-        return (f"{_testo(ADULTI_TITOLO_ANTEPRIMA)} — Barattolo", testa_html,
+        return (f"{_testo(corto)} — Barattolo", testa_html,
                 "".join(corpo))
     coda = _taglia_meta(a["descrizione"], 150)
     corto = _taglia_meta(a["titolo"], 90)
