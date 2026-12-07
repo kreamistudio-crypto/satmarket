@@ -1522,3 +1522,9 @@ frase: Il salvadanaio di vendita ha anche la parte «₿ On-chain»: chi vende b
 dove: Profilo → Incassi → «🐷 Salvadanaio di vendita» → «₿ On-chain».
 leva: SALVADANAIO_ONCHAIN (per ora solo i moderatori)
 pubblico: no
+
+## 2026-12-07 · completa-profilo-fatte
+frase: In «Completa il profilo» le voci già fatte restano in fondo con la ✅, per esempio «Dove ricevi on-chain: fatto, lo cambi qui»: un tocco apre il cassetto dove cambiarlo. Quando hai fatto tutto, il riquadro sparisce come prima.
+dove: il Profilo → «Completa il profilo».
+leva: nessuna
+pubblico: no
