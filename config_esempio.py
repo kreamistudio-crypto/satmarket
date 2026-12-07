@@ -1648,6 +1648,9 @@ LNBITS_SALVADANAIO_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY_DEL_SALVADANAIO"
 # quanti euro puo' tenere una persona nel salvadanaio (si conta quando
 # versa, col cambio di quel momento); a 0 non si versa piu' niente
 SALVADANAIO_TETTO_EURO = 300
+# ...ma se questo e' piu' di zero vince lui: il tetto a persona in sats
+# (7 dic 2026, Andrea: 300.000 sats su Lightning). 0 = vale quello in euro
+SALVADANAIO_TETTO_SATS = 300_000
 # l'allarme ai moderatori se in un'ora dal salvadanaio esce piu' di questa
 # cifra (ritiri e acquisti insieme); 0 = allarme spento
 SALVADANAIO_ALLARME_USCITE_EURO = 500
@@ -1657,6 +1660,12 @@ SALVADANAIO_SCONTO_PERCENTO = 0.5
 # quanti ritiri al giorno puo' fare una persona (le commissioni di rete
 # dei ritiri le paga il portafoglio); 0 = nessun limite
 SALVADANAIO_RITIRI_AL_GIORNO = 5
+# LA VERSIONE DI ALAN (7 dic 2026): il salvadanaio vende col premio, i
+# metodi e la cifra dell'ordine «Vendi BTC» di chi l'ha versato (senza un
+# ordine nel libro non vende), coi dati di «💶 Dove ricevi gli euro» del
+# Profilo. SPENTA di serie finche' Andrea non sceglie fra le due versioni;
+# True la accende (anche dal pannello «Le leve»).
+SALVADANAIO_DALL_ORDINE = False
 # IL LINK E IL QR DI PAGAMENTO (29 nov 2026): il tasto «🔗 Link e QR di
 # pagamento» sui propri annunci (dove c'e' «Non hai sats?»), le 72 ore
 # ai venditori nuovi sugli ordini pagati col giroconto (con «⛔ Ferma»

@@ -62547,6 +62547,7 @@ LEVE_NEL_LIBRO = {
     "SBARATTO_SCONTO_ATTIVO": "«⚡ Sbaratto gratis»",
     "SALVADANAIO_ATTIVO": "«🐷 Salvadanaio di vendita»",
     "SALVADANAIO_SOLO_ADMIN": "«🐷 Salvadanaio di vendita»",
+    "SALVADANAIO_DALL_ORDINE": "Il salvadanaio nella versione di Alan",
     "AUTO_SBLOCCO_ATTIVO": "Oggi i sats non partono da soli",
     "CODICI_UNO_ALLA_VOLTA": "si aprono uno alla volta",
     # vendere
@@ -62663,7 +62664,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     P2P_ONCHAIN_MAX_EURO P2P_ONCHAIN_RIPRENDI_SCADUTO
     P2P_ONCHAIN_RIPRENDI_SCADUTO_SOLO_ADMIN P2P_PRESE_DA
     P2P_BLOCCO_AUTO_SOLO_ADMIN
-    SALVADANAIO_TETTO_EURO SALVADANAIO_SCONTO_PERCENTO
+    SALVADANAIO_TETTO_EURO SALVADANAIO_TETTO_SATS SALVADANAIO_SCONTO_PERCENTO
     SALVADANAIO_RITIRI_AL_GIORNO
     P2P_FAI_OFFERTA_SOLO_ADMIN P2P_POSTA_SOLO_ADMIN
     P2P_RESTO_INTERVALLO_SOLO_ADMIN P2P_SCONTO_FEDELTA_PERCENTO
@@ -132139,7 +132140,7 @@ def prove_profilo_elegante():
         "grpCompri": ["accPreferiti", "accRicerche", "accPuntiRitiro"],
         # (26 nov 2026) la valuta di «Non hai sats?», sotto la Lightning address
         # (4 dic 2026) ...e il salvadanaio di vendita, subito dopo
-        "grpIncassi": ["accLnAddress", "accViaEuroValuta", "accSalvadanaio", "accComeRicevi", "accOnchainIncasso", "accNwc"],
+        "grpIncassi": ["accLnAddress", "accViaEuroValuta", "accDatiEuro", "accSalvadanaio", "accComeRicevi", "accOnchainIncasso", "accNwc"],
         # (14 nov 2026) le recensioni ricevute, prima del livello
         # (17 nov 2026) ...e la porta della stradina degli obiettivi, poi quella
         # della Caccia a Tappo
@@ -230860,6 +230861,12 @@ def prove_salvadanaio():
             "SALVADANAIO_TETTO_EURO": 300, "SALVADANAIO_ALLARME_USCITE_EURO": 500,
             "SALVADANAIO_ALLARME_USCITE_SATS": 500_000,
             "SALVADANAIO_SCONTO_PERCENTO": 0.1, "SALVADANAIO_RITIRI_AL_GIORNO": 5,
+            # la versione di Alan (7 dic 2026): spenta come di serie, il
+            # suo banco la accende (sezione 12)
+            "SALVADANAIO_DALL_ORDINE": False,
+            # il tetto in sats (7 dic 2026): 0 nel banco, cosi' le prove del
+            # tetto in euro restano; la sezione 13 lo accende
+            "SALVADANAIO_TETTO_SATS": 0,
             # il banco fa tanti acquisti con la stessa persona (COMP): la
             # guardia di un acquisto vivo alla volta ha la sua prova a parte
             "SALVADANAIO_ACQUISTI_VIVI_MAX": 0,
@@ -231494,6 +231501,8 @@ def prove_salvadanaio():
           and "    SALVADANAIO_SOLO_ADMIN = True\n" in srv
           and '    LNBITS_SALVADANAIO_ADMIN_KEY = ""\n' in srv
           and "    SALVADANAIO_TETTO_EURO = 300\n" in srv
+          and "    SALVADANAIO_TETTO_SATS = 300_000\n" in srv
+          and "    SALVADANAIO_DALL_ORDINE = False\n" in srv
           and "    SALVADANAIO_ALLARME_USCITE_EURO = 500\n" in srv
           and "    SALVADANAIO_SCONTO_PERCENTO = 0.5\n" in srv
           and "    SALVADANAIO_RITIRI_AL_GIORNO = 5\n" in srv)
@@ -231502,7 +231511,8 @@ def prove_salvadanaio():
           all(x in es for x in (
               "\nSALVADANAIO_ATTIVO = True\n", "\nSALVADANAIO_SOLO_ADMIN = True\n",
               '\nLNBITS_SALVADANAIO_ADMIN_KEY = "INCOLLA_QUI_LA_ADMIN_KEY_DEL_SALVADANAIO"\n',
-              "\nSALVADANAIO_TETTO_EURO = 300\n", "\nSALVADANAIO_ALLARME_USCITE_EURO = 500\n",
+              "\nSALVADANAIO_TETTO_EURO = 300\n", "\nSALVADANAIO_TETTO_SATS = 300_000\n",
+              "\nSALVADANAIO_DALL_ORDINE = False\n", "\nSALVADANAIO_ALLARME_USCITE_EURO = 500\n",
               "\nSALVADANAIO_SCONTO_PERCENTO = 0.5\n", "\nSALVADANAIO_RITIRI_AL_GIORNO = 5\n")))
     cc = pezzo("_chiavi_cassaforte")
     prova("il portafoglio e' un altro: la sua chiave, sulla cassaforte nodo", True,
@@ -231705,6 +231715,195 @@ console.log(JSON.stringify(r));
         prova("controprova: senza la riga del rango 0 il salvadanaio non passa davanti",
               [[3, 1, 1, 3, 3], "L0"],
               [(out2 or {}).get("rango"), ((out2 or {}).get("entroSoglia") or [None])[0]])
+
+    # --- 12) LA VERSIONE DI ALAN (7 dic 2026, leva SALVADANAIO_DALL_ORDINE) --
+    # il premio, i metodi e la cifra vengono dal proprio ordine «Vendi BTC»
+    # nel libro; i dati per ricevere gli euro da «💶 Dove ricevi gli euro».
+    # Il giro di sopra ha chiuso il suo loop: questo ne apre uno suo (le
+    # chiusure dei banchi leggono `gira` da qui)
+    loop = asyncio.new_event_loop()
+    gira = loop.run_until_complete
+    b = banco()
+    amb = b.amb
+    prova("Alan: la cifra di un ordine del libro diventa minimo e massimo "
+          "(una moneta, o niente, sta fuori)",
+          [(12.0, 12.0), (10.0, 1250.0), (0.0, 0.0), (0.0, 0.0)],
+          [amb["salvadanaio_fascia"](t) for t in
+           ("12,00 €", "da 10,00 a 1.250,00 €", "0,0153 ETH", "")])
+    vivi = [{"ordine": "b", "premio": 3.0, "metodi": ["SEPA Instant", "Satispay"],
+             "euro_min": 10.0, "euro_max": 100.0, "fiat": "EUR"},
+            {"ordine": "a", "premio": 1.0, "metodi": ["Revolut"],
+             "euro_min": 10.0, "euro_max": 100.0, "fiat": "EUR"},
+            {"ordine": "c", "premio": 2.0, "metodi": ["TWINT", "Revolut"],
+             "euro_min": 20.0, "euro_max": 50.0, "fiat": "CHF"}]
+    per = amb["salvadanaio_ordine_per"]
+    pronti = ["SEPA Instant", "TWINT"]
+    prova("Alan: l'ordine che vale e' quello coi metodi che hanno un recapito "
+          "(il premio piu' basso solo fra quelli), in franchi solo TWINT",
+          [("b", ["SEPA Instant"]), None, ("c", ["TWINT"]), ("a", ["Revolut"]), None],
+          [(lambda o: o and (o["ordine"], o["metodi"]))(x) for x in (
+              per(vivi, "EUR", pronti), per(vivi, "EUR", pronti, "Satispay"),
+              per(vivi, "CHF", pronti), per(vivi, "EUR", pronti + ["Revolut"]),
+              per([], "EUR", pronti))])
+    b.con.execute("CREATE TABLE p2p_ordini(ordine TEXT PRIMARY KEY, tg_id INTEGER, "
+                  "maker INTEGER, lato TEXT, stato TEXT, premio REAL, metodi TEXT, "
+                  "euro TEXT, fiat TEXT)")
+    b.imposta()
+    b.versa(200_000)
+    amb["SALVADANAIO_DALL_ORDINE"] = True
+    offerte = lambda: [(o["id"], o["premio"], o["metodi"], o.get("euro_min"), o.get("euro_max"))
+                       for o in amb["salvadanaio_offerte"](b.con, COMP, FEE)]
+    prova("Alan: senza un ordine Vendi BTC nel libro il salvadanaio non offre niente",
+          [], offerte())
+    righe = [("o1", VEND, 1, "sell", "pending", 1.0, '["SEPA Instant", "PayPal"]',
+              "da 50,00 a 150,00 €", "EUR"),
+             ("o2", VEND, 1, "sell", "in-progress", 0.0, '["SEPA Instant"]', "da 1,00 a 999,00 €", "EUR"),
+             ("o3", VEND, 1, "buy", "pending", 0.0, '["SEPA Instant"]', "da 1,00 a 999,00 €", "EUR"),
+             ("o4", VEND, 0, "sell", "pending", 0.0, '["SEPA Instant"]', "da 1,00 a 999,00 €", "EUR"),
+             ("o5", COMP, 1, "sell", "pending", 0.0, '["SEPA Instant"]', "da 1,00 a 999,00 €", "EUR")]
+    b.con.executemany("INSERT INTO p2p_ordini VALUES(?,?,?,?,?,?,?,?,?)", righe)
+    b.con.commit()
+    prova("Alan: col suo ordine in vetrina vende al SUO premio, coi metodi "
+          "dell'ordine che hanno un recapito e con la sua cifra (un ordine preso, "
+          "d'acquisto, non suo o di un altro non conta)",
+          [("sd1", 1.0, ["SEPA Instant"], 50.0, 150.0)], offerte())
+    euro_di = lambda dep, premio=1.0: amb["salvadanaio_euro"](dep, FEE, premio, CAMBIO)
+    def prepara(dep, euro, metodo="SEPA Instant"):
+        try:
+            p = amb["salvadanaio_prepara"](b.con, 1, COMP, dep, euro, metodo, FEE,
+                                           amb["cambio_noto_ora"])
+            return ("ok", p["euro"])
+        except Exception as e:
+            return (getattr(e, "status_code", 0), getattr(e, "detail", str(e)))
+    prova("Alan: il server rifa' il conto col premio dell'ordine, e fuori dalla "
+          "sua cifra (sopra il massimo, o un metodo che l'ordine non ha) l'offerta non c'e'",
+          [("ok", euro_di(100_000)), (409, "Questa offerta non c'è più: riprova"),
+           (409, "Questa offerta non c'è più: riprova"), (409, "Il prezzo è cambiato: riprova")],
+          [prepara(100_000, euro_di(100_000)), prepara(190_000, euro_di(190_000)),
+           prepara(100_000, euro_di(100_000), "TWINT"),
+           prepara(100_000, euro_di(100_000, -5))])
+    b.imposta(premio=10)
+    prova("Alan: il premio del cassetto non conta piu' (10% nel cassetto, vale l'1% dell'ordine)",
+          ("ok", euro_di(100_000)), prepara(100_000, euro_di(100_000)))
+    prova("Alan: lo sconto Sbaratto legge lo stesso premio (quello dell'ordine)",
+          [1.0, None], [amb["salvadanaio_premio"](b.con, 1, "SEPA Instant"),
+                        amb["salvadanaio_premio"](b.con, 1, "TWINT")])
+    st = b.come(VEND, amb["salvadanaio_stato"], "", "")
+    prova("Alan: il cassetto sa che vale l'ordine, e il suo premio",
+          [True, 1.0], [st.get("dall_ordine"), st.get("ordine_premio")])
+    b.con.execute("UPDATE p2p_ordini SET stato='in-progress' WHERE ordine='o1'")
+    b.con.commit()
+    prova("Alan: preso l'ordine (o tolto dal libro), il salvadanaio si ferma",
+          [[], (409, "Questa offerta non c'è più: riprova")],
+          [offerte(), prepara(100_000, euro_di(100_000))])
+    amb["SALVADANAIO_DALL_ORDINE"] = False
+    prova("leva spenta: tutto come prima (premio e metodi del cassetto, qualunque cifra)",
+          [("sd1", 10.0, ["SEPA Instant"], None, None), ("sd1f", 10.0, ["TWINT"], None, None)],
+          offerte())
+    # controprova: il conto del server senza il premio dell'ordine
+    rotto = blocco.replace("        premio = o[\"premio\"]\n    cambio = float(cambi(", "    cambio = float(cambi(", 1)
+    if rotto != blocco:
+        b2 = banco(rotto)
+        b2.con.execute("CREATE TABLE p2p_ordini(ordine TEXT PRIMARY KEY, tg_id INTEGER, "
+                       "maker INTEGER, lato TEXT, stato TEXT, premio REAL, metodi TEXT, "
+                       "euro TEXT, fiat TEXT)")
+        b2.con.execute("INSERT INTO p2p_ordini VALUES(?,?,?,?,?,?,?,?,?)", righe[0])
+        b2.imposta(premio=10)
+        b2.versa(200_000)
+        b2.amb["SALVADANAIO_DALL_ORDINE"] = True
+        try:
+            b2.amb["salvadanaio_prepara"](b2.con, 1, COMP, 100_000, euro_di(100_000),
+                                          "SEPA Instant", FEE, b2.amb["cambio_noto_ora"])
+            esito = "passa"
+        except Exception as e:
+            esito = getattr(e, "status_code", 0)
+    else:
+        esito = "riga non trovata"
+    prova("controprova: senza il premio dell'ordine il server rifa' il conto col "
+          "premio del cassetto (10%) e rifiuta la cifra giusta dell'ordine", 409, esito)
+
+    prova("Alan: il cassetto 💶 sta in «Incassi», prima del 🐷, e nasce nascosto",
+          True, '<div class="acc" id="accDatiEuro" style="display:none">' in mini
+          and mini.index('id="accViaEuroValuta"') < mini.index('id="accDatiEuro"')
+          < mini.index('id="accSalvadanaio"'))
+    pagina = (pezzo_js(mini, "const P2P_FORME_RECAPITO = [", "\n];\n") + "\n];\n"
+              + "".join(_fn_js(mini, f) for f in (
+                  "function formaRecapito(metodo){", "function viaFormaP2P(fr, valore){",
+                  "function campoInViaP2P(c, via){", "function giudiceTwintP2P(tel){",
+                  "function datiEuroRaccogli(fr, valori){",
+                  "function sdRecapitiDalProfilo(metodi, salvati){",
+                  "function viaEuroSdId(id){", "function viaEuroOrdiniSd(offerte, sats){"))
+              + r"""
+const r = {};
+const fr = m => formaRecapito(m);
+r.sepa = datiEuroRaccogli(fr('SEPA Instant'), {nome: ' Luca Bianchi ', iban: 'it60 x054 2811 1010 0000 0123 456'});
+r.vuoto = datiEuroRaccogli(fr('SEPA Instant'), {nome: '', iban: ' '});
+r.mezzo = datiEuroRaccogli(fr('SEPA Instant'), {nome: 'Luca', iban: ''});
+r.ibanStorto = datiEuroRaccogli(fr('SEPA Instant'), {nome: 'Luca', iban: 'IT60'});
+r.twint = [datiEuroRaccogli(fr('TWINT'), {tel: '333 1234567'}).k, datiEuroRaccogli(fr('TWINT'), {tel: '+41 79 123 45 67'}).campi];
+r.revolut = [datiEuroRaccogli(fr('Revolut'), {via: 'tel', tel: '+39 333 1', tag: '@vecchio'}).campi,
+             datiEuroRaccogli(fr('Revolut'), {tag: '@luca'}).campi];
+r.recapiti = sdRecapitiDalProfilo(['SEPA Instant', 'Satispay', 'Revolut', 'TWINT'],
+  {sepa: {campi: {nome: 'Luca Bianchi', iban: 'IT60X0542811101000000123456'}},
+   satispay: {campi: {tel: '333 1234567'}}, revolut: {campi: {}}});
+r.vestiti = viaEuroOrdiniSd([{id: 'sd1', fiat: 'EUR', metodi: ['SEPA Instant'], premio: 1, sats_max: 1e6,
+                              euro_min: 50, euro_max: 150},
+                             {id: 'sd2', fiat: 'EUR', metodi: ['Satispay'], premio: 0, sats_max: 1e6}], 1000)
+  .map(o => [o.id, o.euro, o.euroMax]);
+console.log(JSON.stringify(r));
+""")
+    out = _node_banco(pagina)
+    if out is None:
+        salta("Alan: il cassetto 💶 nella pagina", "node non c'e'")
+    else:
+        prova("Alan, 💶: l'IBAN si scrive come nel P2P (maiuscolo, senza spazi), "
+              "niente causale", {"campi": {"nome": "Luca Bianchi", "iban": "IT60X0542811101000000123456"}},
+              out.get("sepa"))
+        prova("Alan, 💶: tutto vuoto = il ricordo si toglie; a meta' dice cosa manca; "
+              "l'IBAN corto no",
+              [{"vuoto": True}, {"errore": "Compila: IBAN", "k": "iban"},
+               {"errore": "Questo IBAN non sembra completo: controllalo", "k": "iban"}],
+              [out.get("vuoto"), out.get("mezzo"), out.get("ibanStorto")])
+        prova("Alan, 💶: TWINT vuole un cellulare svizzero", ["tel", {"tel": "+41 79 123 45 67"}],
+              out.get("twint"))
+        prova("Alan, 💶: Revolut tiene solo i campi della scelta (di serie il RevTag)",
+              [{"via": "tel", "tel": "+39 333 1"}, {"via": "tag", "tag": "@luca"}],
+              out.get("revolut"))
+        prova("Alan, 🐷: i recapiti del salvadanaio sono i dati del Profilo, "
+              "scritti come li legge chi paga nel P2P",
+              {"SEPA Instant": "Bonifico SEPA Instant\nIntestatario: Luca Bianchi\nIBAN: IT60X0542811101000000123456",
+               "Satispay": "Satispay: 333 1234567"}, out.get("recapiti"))
+        prova("Alan, $₿aratto: l'offerta porta la cifra dell'ordine (senza, qualunque cifra)",
+              [["sd1", 50, 150], ["sd2", 1, 1e9]], out.get("vestiti"))
+    # --- 13) IL TETTO IN SATS (7 dic 2026, Andrea: «300k sats su LN») -----
+    b = banco()
+    amb = b.amb
+    amb["SALVADANAIO_TETTO_SATS"] = 300_000
+    b.cambio[0] = 50_000.0                 # 300 € sarebbero 600.000 sats: vince il tetto in sats
+    b.imposta()
+    no = b.come(VEND, amb["salvadanaio_versa"], {"sats": 300_001}, "", "")
+    prova("tetto in sats: vince su quello in euro, e la frase lo dice in sats",
+          [409, "Il salvadanaio tiene al massimo 300.000 sats: puoi versare ancora 300.000 sats"],
+          list(no))
+    b.cambio[0] = 0
+    r = b.come(VEND, amb["salvadanaio_versa"], {"sats": 300_000}, "", "")
+    prova("tetto in sats: si versa anche senza cambio (il tetto non e' in euro)",
+          True, isinstance(r, dict) and "payment_hash" in r)
+    b.cambio[0] = CAMBIO
+    st = b.come(VEND, amb["salvadanaio_stato"], "", "")
+    prova("tetto in sats: il cassetto lo legge gia' scritto", [300_000, "300.000 sats"],
+          [st.get("tetto_sats"), st.get("tetto_detto")])
+    amb["SALVADANAIO_TETTO_SATS"] = 0
+    prova("tetto in sats a zero: vale quello in euro, come prima", ["300 €", 300_000],
+          [amb["salvadanaio_tetto_detto"](), amb["salvadanaio_tetto"](CAMBIO)])
+    loop.close()
+    rsd = _fn_js(mini, "function renderSalvadanaio(){")
+    prova("Alan, 🐷: con la leva il cassetto non chiede premio e metodi, e il "
+          "Salva manda i dati del Profilo", True,
+          "if (s.dall_ordine) {" in rsd
+          and rsd.index("if (s.dall_ordine) {") < rsd.index("const premi = ")
+          and "sdRecapitiDalProfilo((sdStato.metodi_ammessi || []), recapitiMiei())"
+              in _fn_js(mini, "async function sdSalva(btn){"))
 
 
 def prove_non_hai_sats_onchain():
