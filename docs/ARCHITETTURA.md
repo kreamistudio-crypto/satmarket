@@ -39347,6 +39347,30 @@ mai il kind 0 di nessuno: regola ferrea 2).
   «abbonamento_canale»), la nota `notaAbbonamento` nella scheda al posto
   di quella del codice, `qtaMassimaAnnuncio` = 1.
 
+- L'ABBONAMENTO PAGATO CON SATISPAY (7 dic 2026, cantiere abbonamento-
+  satispay; Cantieri, «L'abbonamento al canale si paga anche con
+  Satispay»). Accanto ad «Acquista» un secondo modo di pagare il mese:
+  euro sul Satispay di chi vende, FUORI da Barattolo. Il link lo dice
+  SOLO `SATISPAY_ABBONAMENTO` nel config ({tg di chi vende: link}),
+  letto da `link_satispay_di`, che vuole anche il canale
+  (`canale_abbonamento_di`: a leva `ABBONAMENTI_CANALE` spenta niente
+  Satispay) e la forma di un link Satispay (`link_satispay_buono`). NON
+  NASCE UN ORDINE: una riga in `abbonamenti_satispay` per ogni «Ho
+  pagato» (`esito` '' → 'arrivati'/'non_arrivati', poi `consegnato_il`;
+  un solo '' per canale e compratore, indice unico parziale), così
+  nessun giro di sats (sblocco, finestre, rimborsi, disputa) la vede.
+  Chi vende conferma dai tasti del bot (`callback_satispay`,
+  `abs:ok|no:<id>`, solo il suo numero); `_satispay_consegna` allunga la
+  scadenza di chi è dentro o crea il link «Barattolo Satispay N»;
+  `abbonamento_richiesta_ingresso`, se il link non è di un ordine, cerca
+  qui (`_satispay_dal_link`) e passa a `_satispay_ingresso`: stesse
+  regole del link dei sats, poi la riga in `abbonati_canale`. Da lì la
+  ronda è una sola. `ronda_satispay` (dentro `ronda_abbonamenti`) rifà i
+  link mai nati e manda UN sollecito dopo `SATISPAY_SOLLECITO_ORE` (48).
+  La cifra la scrive il server nel link (`amount` in centesimi) dal
+  prezzo dell'annuncio (`cent_satispay`). Nella pagina il tasto sta
+  FUORI dal recinto verde, perché il deposito di garanzia qui non c'è.
+
 - I DUE SEGRETI DI BITPOST DAL PANNELLO (21 nov 2026): tabella
   `bitpost_segreti(nome, valore, chi, quando)`, porta
   `POST /api/admin/bitpost/segreti` (solo admin, `_frena("leva_pannello")`),

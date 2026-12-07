@@ -612,6 +612,12 @@ ABBONAMENTI_CANALE = True        # False = interruttore d'emergenza
 CANALI_ABBONAMENTO = {}          # {id Telegram di chi vende: id del canale},
                                  # es. {123456789: -1001234567890}; vuota =
                                  # funzione inerte
+# L'ABBONAMENTO PAGATO CON SATISPAY (7 dic 2026): accanto ad «Acquista»
+# chi sta qui ha anche «Paga con Satispay». Gli euro vanno dritti al suo
+# Satispay (fuori da Barattolo); chi compra tocca «Ho pagato», chi vende
+# conferma dal bot e il link d'invito parte da solo. La cifra la prende
+# dal prezzo dell'annuncio, non dal link. Vuota = funzione inerte.
+SATISPAY_ABBONAMENTO = {}        # {id Telegram di chi vende: "https://web.satispay.com/app/match/link/user/..."}
 ABBONAMENTO_GIORNI = 30          # quanto dura un mese pagato
 ABBONAMENTO_AVVISO_GIORNI = 3    # il promemoria parte N giorni prima
 ABBONAMENTO_TOLLERANZA_GIORNI = 3  # dopo la scadenza, N giorni prima di uscire

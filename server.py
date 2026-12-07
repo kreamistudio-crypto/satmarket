@@ -1521,6 +1521,21 @@ try:
         CANALI_ABBONAMENTO = {}
 except ImportError:
     CANALI_ABBONAMENTO = {}
+# L'ABBONAMENTO PAGATO CON SATISPAY (7 dic 2026, cantiere abbonamento-
+# satispay; Andrea: «possiamo far pagare con Satispay»). La mappa {tg_id
+# di chi vende: il suo link Satispay}, come CANALI_ABBONAMENTO: vuota =
+# funzione inerte, e la scrive solo Andrea sul VPS. Gli euro vanno dritti
+# a chi vende, fuori da Barattolo: chi compra dice «Ho pagato», chi vende
+# conferma dal bot, e da li' ingresso, promemoria e uscita sono quelli
+# dei sats. Il giudice e' `link_satispay_di`.
+try:
+    from config import SATISPAY_ABBONAMENTO
+    if not isinstance(SATISPAY_ABBONAMENTO, dict):
+        print("[abbonamenti] SATISPAY_ABBONAMENTO non e' un dizionario: "
+              "niente Satispay")
+        SATISPAY_ABBONAMENTO = {}
+except ImportError:
+    SATISPAY_ABBONAMENTO = {}
 try:
     from config import ABBONAMENTO_GIORNI
 except ImportError:
@@ -3326,6 +3341,10 @@ FRENI = {
     # senza freno il giro si ripete quanto si vuole. Dieci in un'ora sono
     # ben oltre chi ci ripensa davvero.
     "rilancio_annulla": (10, 3600),  # annullare la fattura di una puntata, per persona
+    # (7 dic 2026) «✅ Ho pagato» con Satispay su un abbonamento: ogni
+    # tocco nuovo e' un messaggio a chi vende. L'indice unico ne tiene
+    # gia' uno solo in attesa; questo frena chi rifa' il giro dopo un «no»
+    "satispay_pagato": (10, 3600),  # dire «Ho pagato» con Satispay, per persona
     "anteprima": (60, 3600),    # l'anteprima della foto sul server, per persona
     "pagamento": (30, 60),      # verifica-pagamento (LNbits a ogni colpo), per persona
     "ln_address": (30, 60),     # il Lightning address (HTTP esterno + LNbits), per persona
@@ -14317,6 +14336,35 @@ def init_db():
                 "espulso_il INTEGER DEFAULT 0, "
                 "guasto_il INTEGER DEFAULT 0, "
                 "PRIMARY KEY (canale, compratore_id))")
+    # IL MESE PAGATO CON SATISPAY (7 dic 2026, cantiere abbonamento-
+    # satispay): gli euro vanno a chi vende fuori da Barattolo, quindi
+    # qui NON nasce un ordine (niente sats nel deposito, niente rimborsi
+    # ne' sblocchi che potrebbero muovere sats mai entrati). Una riga per
+    # «Ho pagato»: `esito` '' = aspetta chi vende, 'arrivati' = confermato
+    # (poi `consegnato_il`: link creato o mese aggiunto), 'non_arrivati'.
+    # Il link fa la strada di quello dei sats (`usato_da` scritto prima di
+    # accettare), e chi entra va in `abbonati_canale` come tutti: stessa
+    # ronda, stessi promemoria, stessa uscita.
+    con.execute("CREATE TABLE IF NOT EXISTS abbonamenti_satispay ("
+                "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                "annuncio_id INTEGER NOT NULL, "
+                "canale INTEGER NOT NULL, "
+                "compratore_id INTEGER NOT NULL, "
+                "venditore_id INTEGER NOT NULL, "
+                "euro_cent INTEGER NOT NULL DEFAULT 0, "
+                "dichiarato_il INTEGER NOT NULL DEFAULT 0, "
+                "sollecito_il INTEGER DEFAULT 0, "
+                "esito TEXT NOT NULL DEFAULT '', "
+                "deciso_il INTEGER DEFAULT 0, "
+                "consegnato_il INTEGER DEFAULT 0, "
+                "link TEXT NOT NULL DEFAULT '', "
+                "usato_da INTEGER DEFAULT 0, "
+                "usato_il INTEGER DEFAULT 0)")
+    # un «Ho pagato» in attesa per volta, per canale e per chi compra: un
+    # secondo tocco non manda un secondo messaggio a chi vende
+    con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_satispay_in_attesa "
+                "ON abbonamenti_satispay(canale, compratore_id) "
+                "WHERE esito = ''")
     con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_rimborso_spese "
                 "ON rimborsi_asta(ordine_id) "
                 "WHERE motivo = 'spese_spedizione'")
@@ -31520,6 +31568,10 @@ async def gestisci_callback(cb: dict):
     if azione == "sd":
         # «Ho ricevuto gli euro» / «Non li vedo» del salvadanaio di vendita
         return await callback_salvadanaio(cb, token)
+    if azione == "abs":
+        # «✅ Arrivati» / «❌ Non arrivati» sotto un abbonamento pagato con
+        # Satispay (solo chi vende)
+        return await callback_satispay(cb, token)
     if azione == "entra":
         # le figure dell'ingresso dal bot (ENTRA DAL BOT)
         return await callback_ingresso_bot(cb, token)
@@ -37794,8 +37846,14 @@ def arricchisci_righe_vetrina(righe):
                 con_a.close()
                 r["abbonamento_nome"] = (nome_canale_noto(v["venditore_id"])
                                          if v else "")
+                # SATISPAY (7 dic 2026): vero se accanto ad «Acquista»
+                # c'e' anche «Paga con Satispay». Il link no: lo da' il
+                # foglio a chi ha fatto l'accesso
+                r["abbonamento_satispay"] = bool(
+                    v and link_satispay_di(v["venditore_id"]))
             except Exception:
                 r["abbonamento_nome"] = ""
+                r["abbonamento_satispay"] = False
             r["abbonamento_giorni"] = ABBONAMENTO_GIORNI
         presi = set((r.pop("venditore_distintivi", "") or "").split(","))
         r["venditore_distintivi"] = [
@@ -47430,6 +47488,14 @@ def _leve_stato():
                   len(CANALI_ABBONAMENTO),
                   spento="nessun canale collegato: la casella non compare "
                          "a nessuno"),
+            # SATISPAY SUGLI ABBONAMENTI (7 dic 2026): inerte senza link
+            _leva("Abbonamenti pagati con Satispay", "SATISPAY_ABBONAMENTO",
+                  len(SATISPAY_ABBONAMENTO),
+                  acceso="chi sta nella mappa ha anche «Paga con "
+                         "Satispay»: gli euro vanno a lui, conferma dal "
+                         "bot e il link parte da solo",
+                  spento="nessun link Satispay: gli abbonamenti si pagano "
+                         "solo in sats"),
             # UN CODICE ALLA VOLTA (16 nov 2026): acceso di serie
             _leva("Più codici: uno alla volta", "CODICI_UNO_ALLA_VOLTA",
                   CODICI_UNO_ALLA_VOLTA,
@@ -63310,6 +63376,12 @@ async def abbonamento_richiesta_ingresso(rq: dict):
             r = con.execute("SELECT * FROM abbonamenti_link WHERE canale=? "
                             "AND ordine_id=?", (canale, oid)).fetchone()
         if not r:
+            # IL LINK DI UN MESE PAGATO CON SATISPAY (7 dic 2026): e'
+            # nostro anche lui, con la sua riga e le stesse regole
+            s = _satispay_dal_link(con, canale, link, inv.get("name"))
+            if s:
+                return await _satispay_ingresso(int(s["id"]), canale, chi)
+        if not r:
             # NON E' UN LINK NOSTRO (20 nov 2026): un link del canale
             # fatto da chi lo amministra — gli iscritti da YouTube, gli
             # inviti a mano — resta suo: niente rifiuto, decide lui
@@ -63523,6 +63595,523 @@ async def ronda_abbonamenti():
                     (adesso, r["canale"], r["compratore_id"]))
         con.commit()
         con.close()
+    # 3) SATISPAY: i link confermati mai nati e i solleciti a chi vende
+    await ronda_satispay(canali, adesso)
+
+
+# L'ABBONAMENTO PAGATO CON SATISPAY (7 dic 2026, cantiere abbonamento-
+# satispay; Andrea: «possiamo far pagare con Satispay», e poi «più che
+# altro per gli accessi automatici, per eliminarli in maniera
+# automatica»). Accanto ad «Acquista» (sats nel deposito di garanzia) chi
+# vende abbonamenti puo' farsi pagare in euro sul SUO Satispay: il link
+# lo scrive Andrea nel config (SATISPAY_ABBONAMENTO), mai chi vende dal
+# form, come il canale. Satispay personale non avvisa nessuno (le API
+# con la notifica sono del conto Business, e Andrea ha scelto il
+# personale): quindi il giro e' a parola e conferma.
+# 1. Chi compra apre il foglio (link con la cifra dell'annuncio), paga
+#    fuori da Barattolo e tocca «✅ Ho pagato»: nasce una riga in
+#    `abbonamenti_satispay` e a chi vende arriva il messaggio del bot con
+#    «✅ Arrivati» / «❌ Non arrivati». Uno solo in attesa per volta.
+# 2. «Arrivati» (solo chi vende, e il CAS su `esito`): chi e' gia' dentro
+#    ha un mese in piu' subito; gli altri ricevono il link personale in
+#    chat. «Non arrivati»: chi compra lo sa, e puo' scrivere con
+#    «💬 Contatta» o rifare il giro.
+# 3. L'ingresso: `abbonamento_richiesta_ingresso` riconosce anche questi
+#    link (per testo o per nome «Barattolo Satispay N»), con le regole di
+#    quelli dei sats: solo l'account Telegram di chi ha pagato, il primo
+#    che lo usa per la sola Nostr, preso prima di accettare, poi revocato.
+#    Chi entra va in `abbonati_canale`: promemoria, tolleranza e uscita
+#    della ronda sono gli stessi, e il promemoria apre l'annuncio, dove ci
+#    sono tutte e due le strade.
+# NIENTE ORDINE, e non per pigrizia: un ordine vuol dire sats nel deposito,
+# e ogni giro che li muove (sblocco all'ingresso, finestre del digitale,
+# rimborsi, disputa) avrebbe voluto la sua guardia per non pagare sats mai
+# entrati. Gli euro non passano da Barattolo, e Barattolo non li tocca:
+# niente commissione e niente disputa (chi vende e' l'unico che vede il
+# suo conto). Se chi vende non conferma, dopo SATISPAY_SOLLECITO_ORE gli
+# arriva UN sollecito; la richiesta non si annulla da sola.
+# I TESTI (7 dic 2026): approvati da Andrea, tutti.
+
+SATISPAY_SOLLECITO_ORE = 48
+MSG_SATISPAY_NO = "Il pagamento con Satispay ora non è disponibile"
+MSG_SATISPAY_CAMBIO = ("Il cambio euro non è disponibile in questo "
+                       "momento: riprova tra qualche minuto")
+_SATISPAY_HOST = ("web.satispay.com", "www.satispay.com")
+
+
+def link_satispay_buono(v) -> str:
+    """PURA: il link se ha la forma di un link di pagamento Satispay
+    (https, un dominio di Satispay, sotto /app/, niente credenziali ne'
+    porte), sennò ''. E' testo del config, ma finisce in un bottone
+    davanti a chi compra: un errore di battitura non deve aprire altro."""
+    if not isinstance(v, str) or not v.strip() or len(v) > 400:
+        return ""
+    from urllib.parse import urlsplit
+    v = v.strip()
+    try:
+        u = urlsplit(v)
+        porta = u.port
+    except ValueError:
+        return ""
+    if (u.scheme != "https" or (u.hostname or "") not in _SATISPAY_HOST
+            or u.username or u.password or porta
+            or not u.path.startswith("/app/")
+            or any(c in v for c in "\"'<> \\")):
+        return ""
+    return v
+
+
+def link_satispay_di(venditore_id) -> str:
+    """Il link Satispay di chi vende, o ''. E' l'UNICO giudice di «questo
+    abbonamento si paga anche con Satispay»: '' se chi vende non vende
+    abbonamenti (`canale_abbonamento_di`, che a leva spenta dice 0 a
+    tutti), se non sta nella mappa, o se la riga non e' un link Satispay."""
+    if not canale_abbonamento_di(venditore_id):
+        return ""
+    try:
+        chi = int(venditore_id or 0)
+        v = (SATISPAY_ABBONAMENTO.get(chi)
+             or SATISPAY_ABBONAMENTO.get(str(chi)))
+    except (TypeError, ValueError, AttributeError):
+        return ""
+    return link_satispay_buono(v)
+
+
+def link_satispay_con_cifra(link: str, cent: int) -> str:
+    """PURA: lo stesso link con la cifra di quest'annuncio (`amount` in
+    centesimi, `currency` EUR): la cifra la dice il prezzo dell'annuncio,
+    non quella scritta nel config, cosi' un prezzo cambiato non chiede la
+    somma di ieri."""
+    from urllib.parse import urlsplit, urlunsplit, urlencode
+    u = urlsplit(link)
+    q = [(k, v) for k, v in parse_qsl(u.query, keep_blank_values=True)
+         if k not in ("amount", "currency")]
+    q += [("amount", str(int(cent))), ("currency", "EUR")]
+    return urlunsplit((u.scheme, u.netloc, u.path, urlencode(q), ""))
+
+
+def euro_satispay(cent) -> str:
+    """PURA: «25 €», «24,50 €»."""
+    e, c = divmod(max(0, int(cent or 0)), 100)
+    return f"{e} €" if not c else f"{e},{c:02d} €"
+
+
+async def cent_satispay(a) -> int:
+    """La cifra in centesimi: il listino se l'annuncio e' in euro, sennò i
+    sats al cambio di adesso; 0 se il cambio non c'e'."""
+    try:
+        eur = float(_campo(a, "prezzo_eur", 0) or 0)
+    except (TypeError, ValueError):
+        eur = 0.0
+    if (_campo(a, "valuta", "sats") or "sats") == "eur" and eur > 0:
+        return int(round(eur * 100))
+    cambio = await cambio_btc_eur()
+    if cambio <= 0:
+        return 0
+    return max(1, int(round(int(_campo(a, "prezzo_sats", 0) or 0)
+                            * cambio / 1_000_000)))
+
+
+def _annuncio_satispay(con, annuncio_id: int):
+    """(annuncio, canale, link) di un abbonamento attivo che si paga con
+    Satispay, o 404 con la frase di sempre."""
+    a = con.execute("SELECT * FROM annunci WHERE id=?",
+                    (int(annuncio_id),)).fetchone()
+    if not a or not e_abbonamento(a) or (a["stato"] or "attivo") != "attivo":
+        raise HTTPException(404, MSG_SATISPAY_NO)
+    canale = canale_abbonamento_di(a["venditore_id"])
+    link = link_satispay_di(a["venditore_id"])
+    if not canale or not link:
+        raise HTTPException(404, MSG_SATISPAY_NO)
+    return a, canale, link
+
+
+def _chi_paga_satispay(con, tg_id) -> str:
+    """«Mario (@mario)» per il messaggio a chi vende, gia' escapato."""
+    r = con.execute("SELECT nome, username FROM utenti WHERE tg_id=?",
+                    (int(tg_id),)).fetchone()
+    nome = ((r["nome"] if r else "") or "").strip()[:60]
+    user = ((r["username"] if r else "") or "").strip().lstrip("@")[:40]
+    if nome and user:
+        return f"{html.escape(nome)} (@{html.escape(user)})"
+    if user:
+        return f"@{html.escape(user)}"
+    return html.escape(nome) or f"utente {int(tg_id)}"
+
+
+def satispay_testo_a_chi_vende(chi: str, euro: str, dove: str,
+                               sollecito_del: str = "") -> str:
+    """PURA: il messaggio a chi vende e il sollecito (testi approvati da
+    Andrea, 7 dic 2026). `chi` e `dove` arrivano gia' escapati."""
+    if sollecito_del:
+        return (f"⏰ {chi} aspetta ancora: dice di averti mandato {euro} "
+                f"su Satispay il {sollecito_del}.")
+    return f"💶 {chi} dice di averti mandato {euro} su Satispay per {dove}."
+
+
+def _tastiera_satispay(rid: int) -> dict:
+    return {"inline_keyboard": [[
+        {"text": "✅ Arrivati", "callback_data": f"abs:ok:{int(rid)}"},
+        {"text": "❌ Non arrivati", "callback_data": f"abs:no:{int(rid)}"}]]}
+
+
+def _nome_link_satispay(rid: int) -> str:
+    # come «Barattolo ordine N»: lo vede chi amministra il canale, e torna
+    # nella richiesta d'ingresso anche quando il link arriva troncato
+    return f"Barattolo Satispay {int(rid)}"
+
+
+def _satispay_dal_nome_link(nome: str) -> int:
+    m = re.fullmatch(r"Barattolo Satispay (\d{1,12})", str(nome or ""))
+    return int(m.group(1)) if m else 0
+
+
+async def _satispay_a_chi_vende(rid: int, sollecito: bool = False):
+    """Il messaggio del bot a chi vende, coi due tasti. Chi vende sta
+    nella mappa del config per numero Telegram: il bot lo raggiunge."""
+    con = db()
+    try:
+        s = con.execute("SELECT * FROM abbonamenti_satispay WHERE id=?",
+                        (int(rid),)).fetchone()
+        if not s or s["esito"]:
+            return
+        chi = _chi_paga_satispay(con, s["compratore_id"])
+        titolo = html.escape(_titolo_abbonamento(con, s["annuncio_id"]))
+    finally:
+        con.close()
+    nome = await nome_canale(s["canale"])
+    testo = satispay_testo_a_chi_vende(
+        chi, euro_satispay(s["euro_cent"]), _nel(nome, f"«{titolo}»"),
+        _giorno_abbonamento(s["dichiarato_il"]) if sollecito else "")
+    await bot_api("sendMessage", {
+        "chat_id": int(s["venditore_id"]), "text": testo,
+        "parse_mode": "HTML", "reply_markup": _tastiera_satispay(rid)})
+
+
+@app.get("/api/abbonamento/{annuncio_id}/satispay")
+async def abbonamento_satispay_foglio(annuncio_id: int,
+                                      x_tg_init_data: str = Header(""),
+                                      barattolo_sessione: str = Cookie("")):
+    """Il foglio «Paga con Satispay»: il link con la cifra giusta, e se
+    chi guarda ha gia' detto «Ho pagato» e aspetta chi vende."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        a, canale, link = _annuncio_satispay(con, annuncio_id)
+        attesa = con.execute(
+            "SELECT 1 FROM abbonamenti_satispay WHERE canale=? AND "
+            "compratore_id=? AND esito=''",
+            (canale, int(user["id"]))).fetchone()
+    finally:
+        con.close()
+    cent = await cent_satispay(a)
+    if not cent:
+        raise HTTPException(503, MSG_SATISPAY_CAMBIO)
+    return {"link": link_satispay_con_cifra(link, cent),
+            "euro": euro_satispay(cent), "in_attesa": bool(attesa)}
+
+
+@app.post("/api/abbonamento/{annuncio_id}/satispay")
+async def abbonamento_satispay_pagato(annuncio_id: int,
+                                      x_tg_init_data: str = Header(""),
+                                      barattolo_sessione: str = Cookie("")):
+    """«✅ Ho pagato»: la parola di chi compra arriva a chi vende, che
+    conferma dal bot. Un secondo tocco mentre si aspetta non manda un
+    secondo messaggio (l'indice unico): risponde lo stesso «in attesa»."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    chi = int(user["id"])
+    _frena("satispay_pagato", chi)
+    con = db()
+    try:
+        a, canale, _link = _annuncio_satispay(con, annuncio_id)
+    finally:
+        con.close()
+    if int(a["venditore_id"]) == chi:
+        raise HTTPException(400, "Non puoi comprare i tuoi stessi annunci")
+    cent = await cent_satispay(a)
+    if not cent:
+        raise HTTPException(503, MSG_SATISPAY_CAMBIO)
+    con = db()
+    rid = 0
+    try:
+        try:
+            rid = con.execute(
+                "INSERT INTO abbonamenti_satispay(annuncio_id, canale, "
+                "compratore_id, venditore_id, euro_cent, dichiarato_il) "
+                "VALUES(?,?,?,?,?,?)",
+                (int(a["id"]), canale, chi, int(a["venditore_id"]), cent,
+                 int(time.time()))).lastrowid
+            con.commit()
+        except sqlite3.IntegrityError:
+            rid = 0       # gia' in attesa: chi vende ha gia' il messaggio
+    finally:
+        con.close()
+    if rid:
+        print(f"💶 Abbonamento: «Ho pagato» con Satispay "
+              f"(richiesta #{rid}, annuncio {int(a['id'])})")
+        await _satispay_a_chi_vende(rid)
+    return {"ok": True, "in_attesa": True}
+
+
+async def _satispay_consegna(rid: int) -> str:
+    """Il pagamento e' confermato: il mese in piu' a chi e' gia' dentro, o
+    il link a chi deve entrare. Dice 'rinnovato:<scadenza>', 'link', o ''
+    se non e' partito niente (Telegram muto, leva spenta, gia' fatto): la
+    ronda riprova le righe confermate e non consegnate."""
+    con = db()
+    try:
+        s = con.execute("SELECT * FROM abbonamenti_satispay WHERE id=?",
+                        (int(rid),)).fetchone()
+        if not s or s["esito"] != "arrivati" or s["consegnato_il"]:
+            return ""
+        canale = int(s["canale"])
+        # la mappa di ADESSO: un canale tolto dal config (o la leva
+        # spenta) non riceve inviti
+        if canale_abbonamento_di(s["venditore_id"]) != canale:
+            return ""
+        ab = con.execute("SELECT * FROM abbonati_canale WHERE canale=? "
+                         "AND compratore_id=?",
+                         (canale, s["compratore_id"])).fetchone()
+        dentro = bool(ab and not ab["espulso_il"]
+                      and await _ancora_nel_canale(canale, ab["membro_tg"]))
+        adesso = int(time.time())
+        nome = await nome_canale(canale)
+        if dentro:
+            # IL RINNOVO: il mese si aggiunge una volta sola (il CAS su
+            # `consegnato_il`), poi lo stesso avviso del rinnovo in sats
+            if con.execute("UPDATE abbonamenti_satispay SET consegnato_il=? "
+                           "WHERE id=? AND consegnato_il=0",
+                           (adesso, s["id"])).rowcount != 1:
+                return ""
+            scade = nuova_scadenza_abbonamento(ab["scade"], 0, adesso)
+            con.execute("UPDATE abbonati_canale SET scade=?, annuncio_id=?, "
+                        "avviso_prima_il=0, avviso_scaduto_il=0 "
+                        "WHERE canale=? AND compratore_id=?",
+                        (scade, s["annuncio_id"], canale,
+                         s["compratore_id"]))
+            con.commit()
+            print(f"🔑 Satispay #{s['id']}: abbonamento rinnovato "
+                  f"(scade {_giorno_abbonamento(scade)})")
+            await notifica(s["compratore_id"],
+                           f"🔑 <b>Abbonamento"
+                           f"{' a ' + _nel(nome) if nome else ''} "
+                           f"rinnovato</b> fino al "
+                           f"{_giorno_abbonamento(scade)}.")
+            return f"rinnovato:{scade}"
+        r = await _bot_canale("createChatInviteLink", {
+            "chat_id": canale, "name": _nome_link_satispay(s["id"]),
+            "creates_join_request": True})
+        res = (r or {}).get("result")
+        link = (res.get("invite_link") if isinstance(res, dict) else "") or ""
+        if not (r and r.get("ok") and link):
+            print(f"⚠️ Satispay #{s['id']}: link d'invito non creato "
+                  f"({(r or {}).get('description', 'nessuna risposta')})")
+            return ""
+        preso = con.execute("UPDATE abbonamenti_satispay SET link=?, "
+                            "consegnato_il=? WHERE id=? AND consegnato_il=0",
+                            (link, adesso, s["id"])).rowcount == 1
+        con.commit()
+    finally:
+        con.close()
+    if not preso:
+        # un altro giro l'ha consegnato nel frattempo: questo link non e'
+        # di nessuno, e non deve restare aperto
+        await _bot_canale("revokeChatInviteLink",
+                          {"chat_id": canale, "invite_link": link})
+        return ""
+    print(f"🔑 Satispay #{s['id']}: link d'invito al canale creato")
+    await notifica(s["compratore_id"],
+                   "🔑 <b>Pagamento Satispay arrivato!</b> "
+                   + html.escape(testo_link_abbonamento(link, nome)))
+    return "link"
+
+
+async def callback_satispay(cb: dict, dati: str):
+    """`abs:ok|no:<id>`, i due tasti sotto il messaggio a chi vende. Conta
+    SOLO il tocco di chi vende quell'abbonamento: e' il suo Satispay."""
+    chi = int((cb.get("from") or {}).get("id") or 0)
+    azione, _, sid = (dati or "").partition(":")
+    if azione not in ("ok", "no") or not sid.isdigit() or not chi:
+        return
+    rid = int(sid)
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+
+    async def scrivi(testo):
+        if chat:
+            await bot_api("editMessageText", {
+                "chat_id": chat, "message_id": msg.get("message_id"),
+                "text": testo, "parse_mode": "HTML"})
+
+    con = db()
+    try:
+        s = con.execute("SELECT * FROM abbonamenti_satispay WHERE id=?",
+                        (rid,)).fetchone()
+        if not s or int(s["venditore_id"]) != chi:
+            return
+        deciso = con.execute(
+            "UPDATE abbonamenti_satispay SET esito=?, deciso_il=? "
+            "WHERE id=? AND esito=''",
+            ("arrivati" if azione == "ok" else "non_arrivati",
+             int(time.time()), rid)).rowcount == 1
+        con.commit()
+        venditore = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
+                                (chi,)).fetchone()
+    finally:
+        con.close()
+    if not deciso:
+        return await scrivi("Già deciso.")
+    if azione == "no":
+        print(f"💶 Satispay #{rid}: chi vende non trova il pagamento")
+        await scrivi("👌 Ok: gli abbiamo scritto che non lo trovi.")
+        nome_v = ((venditore["nome"] if venditore else "") or "").strip()
+        await notifica(s["compratore_id"],
+                       f"{html.escape(nome_v[:60]) or 'Chi vende'} non ha "
+                       f"trovato il tuo pagamento Satispay. Scrivigli "
+                       f"dall'annuncio con «💬 Contatta».",
+                       ("Apri l'annuncio",
+                        f"{URL_PUBBLICO}/annuncio/{int(s['annuncio_id'])}"))
+        return
+    print(f"💶 Satispay #{rid}: pagamento confermato da chi vende")
+    esito = await _satispay_consegna(rid)
+    if esito == "link":
+        await scrivi("✅ Fatto: il link è partito.")
+    elif esito.startswith("rinnovato:"):
+        await scrivi(f"✅ Fatto: abbonamento rinnovato fino al "
+                     f"{_giorno_abbonamento(int(esito.split(':')[1]))}.")
+    else:
+        await scrivi("⚠️ Confermato, ma Telegram non ha creato il link: "
+                     "riprovo da solo.")
+        await _avvisa_guasto_abbonamento("creare il link d'invito")
+
+
+def _satispay_dal_link(con, canale: int, link: str, nome_link):
+    """La riga Satispay di questo link d'invito (per testo, o per nome se
+    il link arriva troncato), o None: allora il link non e' nostro."""
+    s = None
+    if link:
+        s = con.execute("SELECT * FROM abbonamenti_satispay WHERE canale=? "
+                        "AND link=?", (canale, link)).fetchone()
+    if not s:
+        sid = _satispay_dal_nome_link(nome_link)
+        if sid:
+            s = con.execute("SELECT * FROM abbonamenti_satispay WHERE id=? "
+                            "AND canale=?", (sid, canale)).fetchone()
+    return s
+
+
+async def _satispay_ingresso(sid: int, canale: int, chi: int):
+    """Chi bussa con un link Satispay nostro: le stesse regole del link dei
+    sats (confermato e consegnato; solo l'account Telegram di chi ha
+    pagato; preso prima di accettare), ma all'ingresso niente sats da
+    sbloccare. I MESI PAGATI E NON USATI: se chi compra ha piu' link
+    confermati mai usati (ha pagato due volte prima di entrare), entrando
+    con uno li usa tutti, e i mesi si sommano."""
+    con = db()
+    try:
+        s = con.execute("SELECT * FROM abbonamenti_satispay WHERE id=?",
+                        (int(sid),)).fetchone()
+        buono = bool(s and s["esito"] == "arrivati" and s["consegnato_il"]
+                     and s["link"] and int(s["canale"]) == canale)
+        if buono and 0 < int(s["compratore_id"]) < 2 ** 52 \
+                and chi != int(s["compratore_id"]):
+            buono = False
+        adesso = int(time.time())
+        preso = buono and con.execute(
+            "UPDATE abbonamenti_satispay SET usato_da=?, usato_il=? "
+            "WHERE id=? AND usato_da=0", (chi, adesso, s["id"])).rowcount == 1
+        con.commit()
+        if not preso:
+            await _bot_canale("declineChatJoinRequest",
+                              {"chat_id": canale, "user_id": chi})
+            print(f"🚪 Richiesta d'ingresso nel canale rifiutata (link "
+                  f"Satispay {'gia usato' if buono else 'non valido o non suo'})")
+            return
+        ok = await _bot_canale("approveChatJoinRequest",
+                               {"chat_id": canale, "user_id": chi})
+        if not (ok and ok.get("ok")):
+            con.execute("UPDATE abbonamenti_satispay SET usato_da=0, "
+                        "usato_il=0 WHERE id=?", (s["id"],))
+            con.commit()
+            await _avvisa_guasto_abbonamento("far entrare un abbonato")
+            return
+        altri = con.execute(
+            "SELECT id, link FROM abbonamenti_satispay WHERE canale=? AND "
+            "compratore_id=? AND esito='arrivati' AND consegnato_il>0 AND "
+            "usato_da=0 AND link<>'' AND id<>?",
+            (canale, s["compratore_id"], s["id"])).fetchall()
+        mesi = 1
+        for a in altri:
+            mesi += con.execute(
+                "UPDATE abbonamenti_satispay SET usato_da=?, usato_il=? "
+                "WHERE id=? AND usato_da=0", (chi, adesso, a["id"])).rowcount
+        ab = con.execute("SELECT * FROM abbonati_canale WHERE canale=? "
+                         "AND compratore_id=?",
+                         (canale, s["compratore_id"])).fetchone()
+        scade = nuova_scadenza_abbonamento(
+            ab["scade"] if ab else 0, ab["espulso_il"] if ab else 1, adesso,
+            mesi)
+        con.execute(
+            "INSERT INTO abbonati_canale(canale, compratore_id, membro_tg, "
+            "annuncio_id, ultimo_ordine, scade) VALUES(?,?,?,?,0,?) "
+            "ON CONFLICT(canale, compratore_id) DO UPDATE SET "
+            "membro_tg=excluded.membro_tg, annuncio_id=excluded.annuncio_id, "
+            "scade=excluded.scade, avviso_prima_il=0, avviso_scaduto_il=0, "
+            "espulso_il=0, guasto_il=0",
+            (canale, s["compratore_id"], chi, s["annuncio_id"], scade))
+        con.commit()
+    finally:
+        con.close()
+    for l in [s["link"]] + [a["link"] for a in altri]:
+        await _bot_canale("revokeChatInviteLink",
+                          {"chat_id": canale, "invite_link": l})
+    print(f"✅ Satispay #{s['id']}: entrato nel canale, abbonamento fino "
+          f"al {_giorno_abbonamento(scade)}")
+    nome = await nome_canale(canale)
+    await notifica(s["compratore_id"],
+                   f"✅ <b>Sei dentro"
+                   f"{' ' + _nel(nome) if nome else ''}!</b> Abbonamento "
+                   f"attivo fino al "
+                   f"{_giorno_abbonamento(scade)}. Ti avvisiamo "
+                   f"{ABBONAMENTO_AVVISO_GIORNI} giorni prima della scadenza.")
+    await notifica(s["venditore_id"],
+                   f"🔑 <b>Un nuovo abbonato è entrato "
+                   f"{'in ' + _nel(nome) if nome else 'nel canale'}:</b> "
+                   f"ha pagato con Satispay.")
+
+
+async def ronda_satispay(canali: set, adesso: int):
+    """Nel giro della ronda degli abbonamenti: i link confermati che
+    Telegram non ha creato si riprovano, e chi vende riceve UN sollecito
+    dopo SATISPAY_SOLLECITO_ORE da un «Ho pagato» senza risposta. Solo
+    sui canali della mappa di adesso."""
+    con = db()
+    try:
+        da_rifare = con.execute(
+            "SELECT id, canale FROM abbonamenti_satispay WHERE "
+            "esito='arrivati' AND consegnato_il=0").fetchall()
+        da_sollecitare = con.execute(
+            "SELECT id, canale FROM abbonamenti_satispay WHERE esito='' "
+            "AND sollecito_il=0 AND dichiarato_il<=?",
+            (adesso - SATISPAY_SOLLECITO_ORE * 3600,)).fetchall()
+    finally:
+        con.close()
+    for s in da_rifare:
+        if int(s["canale"]) in canali:
+            await _satispay_consegna(s["id"])
+    for s in da_sollecitare:
+        if int(s["canale"]) not in canali:
+            continue
+        con = db()
+        try:
+            mio = con.execute("UPDATE abbonamenti_satispay SET sollecito_il=? "
+                              "WHERE id=? AND sollecito_il=0 AND esito=''",
+                              (adesso, s["id"])).rowcount == 1
+            con.commit()
+        finally:
+            con.close()
+        if mio:
+            await _satispay_a_chi_vende(s["id"], sollecito=True)
 
 
 # LA SCORTA DI CODICI (24 nov 2026, cantiere scorta-codici; Andrea:

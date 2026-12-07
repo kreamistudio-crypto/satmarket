@@ -37991,6 +37991,11 @@ def _censimento(acceso, dopo=None):
     # canale} di cui il pannello dice la sola LUNGHEZZA — e a leve spente
     # e' vuoto, cioe' «nessun canale collegato»
     amb["CANALI_ABBONAMENTO"] = {1: -1001, 2: -1002} if acceso else {}
+    # SATISPAY SUGLI ABBONAMENTI (7 dic 2026): la stessa forma, e il
+    # pannello ne dice la sola lunghezza (il link non esce)
+    amb["SATISPAY_ABBONAMENTO"] = (
+        {1: "https://web.satispay.com/app/match/link/user/S6Y-PROVA"}
+        if acceso else {})
     # IL SEGRETO DEL PROFILO E' UN DIZIONARIO, non una stringa: il
     # config finto darebbe la stringa di _SEGRETI_FINTI e il
     # server la scarterebbe come leva storta — cioe' il ramo
@@ -44418,7 +44423,9 @@ def prove_onion():
     # l'entrata dalla scheda per chi non e' su Telegram)
     # (3 dic 2026, cantiere cerco-chiedi-info: il quattordicesimo,
     # «💬 Contatta» sugli annunci e in Cerco, con la sua chiave)
-    prova("...e i chiamanti sono i quattordici di sempre", 14, len(_ch))
+    # (7 dic 2026, cantiere abbonamento-satispay: il quindicesimo,
+    # «Paga con Satispay» sull'abbonamento al canale, chiave 'compra')
+    prova("...e i chiamanti sono i quindici di sempre", 15, len(_ch))
     # ⚠️ E LA CHIAVE DEV'ESSERE UNA DI QUELLE DICHIARATE, o un refuso
     # («carrelli» per «carrello») passa il censimento e su onion quel
     # gesto cade sul generico — perdendo IN SILENZIO il testo scritto
@@ -62525,6 +62532,7 @@ LEVE_NEL_LIBRO = {
     "SUGGERIMENTI_DI_SERIE": "I suggerimenti sui tuoi annunci",
     "SCORTA_CODICI": "I codici pronti",
     "CANALI_ABBONAMENTO": "Gli abbonamenti ai canali Telegram",
+    "SATISPAY_ABBONAMENTO": "«Paga con Satispay»",
     "ABBONAMENTO_GIORNI": "Abbonamento di 30 giorni",
     "ABBONAMENTO_AVVISO_GIORNI": "Barattolo avvisa 3 giorni prima della scadenza",
     "ABBONAMENTO_TOLLERANZA_GIORNI": "dopo altri 3 giorni senza rinnovo",
@@ -163464,6 +163472,9 @@ def prove_freni():
            # (14 nov 2026, terzo giro dell'audit) gli annulli delle
            # fatture di puntata: 10 all'ora per persona
            "rilancio_annulla": (10, 3600),
+           # (7 dic 2026, abbonamento-satispay) «Ho pagato» con Satispay:
+           # 10 all'ora per persona, ognuno e' un messaggio a chi vende
+           "satispay_pagato": (10, 3600),
            # l'on-chain della tappa 2 (20 ott 2026, numeri di Andrea):
            # la xpub dedicata 5 all'ora, un indirizzo di prova 20 all'ora
            "onchain_xpub": (5, 3600), "onchain_indirizzo": (20, 3600),

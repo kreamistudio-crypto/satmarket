@@ -34,7 +34,14 @@ Le domande a cui risponde:
      lo rifa';
   9. la disputa prima di entrare: il link non apre;
  10. chi compra con la sola Nostr: entra il primo che usa il link;
- 11. il campanello chiede le richieste d'ingresso solo con un canale.
+ 11. il campanello chiede le richieste d'ingresso solo con un canale;
+ 12. SATISPAY (7 dic 2026): il giudice del link, la cifra dall'annuncio,
+     «Ho pagato» che arriva a chi vende una volta sola, i tasti che
+     contano solo per chi vende, il «no», il link all'«arrivati» e
+     l'ingresso SENZA sats che partono, il rinnovo di chi e' dentro, il
+     guasto che la ronda rifa', i mesi pagati due volte prima di entrare,
+     il sollecito dopo 48 ore una volta sola, la sola Nostr, la mappa
+     vuota.
 
 NON TOCCA NIENTE DI VERO: il modulo `config` viene sostituito PRIMA
 dell'import di server (lo fa `avvio()` del banco). Nessuna rete,
@@ -168,7 +175,8 @@ def db_uno(sql, *args):
 def semina():
     con = SRV.db()
     for t in ("ordine_righe", "ordini", "annunci", "payout_passi",
-              "payout_tentati", "abbonamenti_link", "abbonati_canale"):
+              "payout_tentati", "abbonamenti_link", "abbonati_canale",
+              "abbonamenti_satispay"):
         try:
             con.execute(f"DELETE FROM {t}")
         except Exception:
@@ -508,6 +516,257 @@ def scena_campanello():
     prova("...nemmeno col nome di un ordine che non c'e'", [], BOT)
 
 
+# ---------------------------------------------------------------
+# 12. SATISPAY (7 dic 2026, cantiere abbonamento-satispay)
+LINK_SP = "https://web.satispay.com/app/match/link/user/S6Y-CON--PROVA?amount=2500&currency=EUR"
+
+
+def satispay_pagato(aid, chi=111):
+    banco.come(chi)
+    return banco.chiama(SRV.abbonamento_satispay_pagato, aid)
+
+
+def satispay_foglio(aid, chi=111):
+    banco.come(chi)
+    return banco.chiama(SRV.abbonamento_satispay_foglio, aid)
+
+
+def ultima_satispay(chi=111):
+    return db_uno("SELECT * FROM abbonamenti_satispay WHERE compratore_id=? "
+                  "ORDER BY id DESC LIMIT 1", chi)
+
+
+def tocca(rid, azione, chi=222):
+    """Il tocco su un tasto sotto il messaggio a chi vende."""
+    BOT.clear()
+    asyncio.run(SRV.gestisci_update({"callback_query": {
+        "id": "q1", "from": {"id": chi}, "data": f"abs:{azione}:{rid}",
+        "message": {"chat": {"id": chi}, "message_id": 7}}}))
+    return " || ".join(d.get("text", "") for m, d in BOT
+                       if m == "editMessageText")
+
+
+def bussa_satispay(rid, chi, col_nome=False):
+    r = db_uno("SELECT link FROM abbonamenti_satispay WHERE id=?", rid)
+    upd = {"chat_join_request": {
+        "chat": {"id": CANALE, "type": "channel"},
+        "from": {"id": chi, "is_bot": False, "first_name": "X"},
+        "invite_link": {"invite_link": "" if col_nome else (r[0] if r else ""),
+                        "name": f"Barattolo Satispay {rid}"}}}
+    BOT.clear()
+    asyncio.run(SRV.gestisci_update(upd))
+    return [m for m, _d in BOT if m != "getChat"]
+
+
+def a_chi_vende():
+    return [d for m, d in BOT if m == "sendMessage"
+            and d.get("chat_id") == 222]
+
+
+def scena_satispay(aid):
+    print("\n── 12. SATISPAY ──")
+    f = SRV.link_satispay_di
+    SRV.SATISPAY_ABBONAMENTO = {}
+    prova("senza la riga nel config niente Satispay", "", f(222))
+    SRV.SATISPAY_ABBONAMENTO = {"222": LINK_SP, 111: LINK_SP}
+    prova("chi vende abbonamenti ha il suo link (chiave anche come testo); "
+          "chi non ha un canale no", (LINK_SP, ""), (f(222), f(111)))
+    SRV.ABBONAMENTI_CANALE = False
+    prova("a leva degli abbonamenti spenta, niente Satispay", "", f(222))
+    SRV.ABBONAMENTI_CANALE = True
+    buono = SRV.link_satispay_buono
+    prova("solo link di Satispay, in https, senza credenziali ne' porte",
+          ("", "", "", "", "", LINK_SP),
+          (buono("http://web.satispay.com/app/x"),
+           buono("https://web.satispay.com.truffa.it/app/x"),
+           buono("https://u:p@web.satispay.com/app/x"),
+           buono("https://web.satispay.com:8443/app/x"),
+           buono('https://web.satispay.com/app/x"><script>'), buono(LINK_SP)))
+    con_cifra = SRV.link_satispay_con_cifra(LINK_SP, 4000)
+    prova("la cifra la dice l'annuncio: amount riscritto, una volta",
+          (True, 1, True),
+          ("amount=4000" in con_cifra, con_cifra.count("amount="),
+           con_cifra.startswith("https://web.satispay.com/app/match/link/"
+                                "user/S6Y-CON--PROVA?")))
+    prova("gli euro come li legge una persona", ("25 €", "24,50 €"),
+          (SRV.euro_satispay(2500), SRV.euro_satispay(2450)))
+    SRV.SATISPAY_ABBONAMENTO = {222: LINK_SP}
+    righe = SRV.arricchisci_righe_vetrina([{"id": aid, "abbonamento": 1}])
+    prova("la vetrina dice che c'e' anche Satispay, e il link non esce",
+          (True, False), (righe[0].get("abbonamento_satispay"),
+                          any("satispay.com" in str(v)
+                              for v in righe[0].values())))
+
+    pulisci_giro()
+    d = satispay_foglio(aid)
+    prova("il foglio: annuncio in sats, la cifra al cambio di adesso",
+          (True, "40 €", False), ("amount=4000" in d["link"], d["euro"],
+                                  d["in_attesa"]))
+    db_esegui("UPDATE annunci SET valuta='eur', prezzo_eur=25 WHERE id=?", aid)
+    d = satispay_foglio(aid)
+    prova("annuncio in euro: la cifra del listino", (True, "25 €"),
+          ("amount=2500" in d["link"], d["euro"]))
+
+    alza("chi vende non paga il suo abbonamento",
+         lambda: satispay_pagato(aid, chi=222), 400, "stessi annunci")
+    pulisci_giro()
+    satispay_pagato(aid)
+    s = ultima_satispay()
+    msg = a_chi_vende()
+    prova("«Ho pagato»: una richiesta in attesa, e chi vende ha il messaggio "
+          "coi due tasti",
+          ("", 2500, 1, True, [f"abs:ok:{s['id']}", f"abs:no:{s['id']}"]),
+          (s["esito"], s["euro_cent"], len(msg),
+           "💶 Compra dice di averti mandato 25 € su Satispay per "
+           "«Bitcoin On»." == msg[0]["text"],
+           [b["callback_data"]
+            for b in msg[0]["reply_markup"]["inline_keyboard"][0]]))
+    BOT.clear()
+    satispay_pagato(aid)
+    prova("un secondo tocco non manda un secondo messaggio",
+          (0, 1, True), (len(a_chi_vende()), db_uno(
+              "SELECT COUNT(*) FROM abbonamenti_satispay")[0],
+              satispay_foglio(aid)["in_attesa"]))
+    prova("il tocco di un altro non conta", ("", ""),
+          (tocca(s["id"], "ok", chi=555), ultima_satispay()["esito"]))
+
+    pulisci_giro()
+    detto = tocca(s["id"], "no")
+    prova("«Non arrivati»: chi compra lo sa, col tasto per l'annuncio",
+          ("non_arrivati", "👌 Ok: gli abbiamo scritto che non lo trovi.",
+           True, [(111, "Apri l'annuncio",
+                   f"{SRV.URL_PUBBLICO}/annuncio/{aid}")]),
+          (ultima_satispay()["esito"], detto,
+           "Vende non ha trovato il tuo pagamento Satispay. Scrivigli "
+           "dall'annuncio con «💬 Contatta»." in detti_a(111), TASTI))
+    prova("...e un secondo tocco dice che e' gia' deciso", "Già deciso.",
+          tocca(s["id"], "ok"))
+
+    # chi era uscito (la ronda l'ha tolto): l'«arrivati» manda il link
+    TG["stato_membro"][111] = "left"
+    pulisci_giro()
+    satispay_pagato(aid)
+    s = ultima_satispay()
+    pulisci_giro()
+    detto = tocca(s["id"], "ok")
+    s = ultima_satispay()
+    crea = [d for m, d in BOT if m == "createChatInviteLink"]
+    prova("«Arrivati»: il link nasce col suo nome e la richiesta d'ingresso",
+          ("✅ Fatto: il link è partito.", 1, f"Barattolo Satispay {s['id']}",
+           True, True),
+          (detto, len(crea), crea[0]["name"], crea[0]["creates_join_request"],
+           s["consegnato_il"] > 0))
+    prova("...e arriva a chi compra, col nome del canale", (True, True),
+          ("Pagamento Satispay arrivato!" in detti_a(111),
+           s["link"] in detti_a(111) and "«Bitcoin On»" in detti_a(111)))
+    prova("un estraneo col link Satispay viene rifiutato, e non lo consuma",
+          (["declineChatJoinRequest"], 0),
+          (bussa_satispay(s["id"], 555), ultima_satispay()["usato_da"]))
+    pulisci_giro()
+    prima = int(time.time())
+    metodi = bussa_satispay(s["id"], 111, col_nome=True)
+    a = abbonato()
+    trenta = SRV.ABBONAMENTO_GIORNI * 86400
+    prova("chi ha pagato entra (anche col link troncato), il link si revoca",
+          ["approveChatJoinRequest", "revokeChatInviteLink"], metodi)
+    prova("...e' di nuovo abbonato, fino a fra 30 giorni", (0, 111, True),
+          (a["espulso_il"], a["membro_tg"],
+           prima + trenta <= a["scade"] <= prima + trenta + 5))
+    prova("...e NESSUN sats si muove: gli euro sono gia' di chi vende",
+          [], uscite())
+    prova("chi compra e chi vende lo leggono", (True, True),
+          ("Sei dentro «Bitcoin On»" in detti_a(111),
+           "entrato in «Bitcoin On»:</b> ha pagato con Satispay."
+           in detti_a(222)))
+    prova("il link usato non apre piu' niente", ["declineChatJoinRequest"],
+          bussa_satispay(s["id"], 111))
+
+    TG["stato_membro"][111] = "member"
+    prima = abbonato()["scade"]
+    satispay_pagato(aid)
+    s = ultima_satispay()
+    pulisci_giro()
+    detto = tocca(s["id"], "ok")
+    scade = prima + trenta
+    prova("chi e' dentro: niente link, un mese in piu', e lo sanno tutti e due",
+          ([], scade, True,
+           f"✅ Fatto: abbonamento rinnovato fino al "
+           f"{SRV._giorno_abbonamento(scade)}."),
+          ([m for m, _d in BOT if m == "createChatInviteLink"],
+           abbonato()["scade"],
+           "Abbonamento a «Bitcoin On» rinnovato" in detti_a(111), detto))
+
+    TG["stato_membro"][111] = "left"
+    TG["rifiuta"].add("createChatInviteLink")
+    satispay_pagato(aid)
+    s1 = ultima_satispay()
+    pulisci_giro()
+    detto = tocca(s1["id"], "ok")
+    prova("Telegram dice di no: chi vende lo sa, i moderatori pure, niente "
+          "consegnato",
+          ("⚠️ Confermato, ma Telegram non ha creato il link: riprovo da solo.",
+           1, 0),
+          (detto, len(banco.AVVISI), ultima_satispay()["consegnato_il"]))
+    TG["rifiuta"].discard("createChatInviteLink")
+    ronda()
+    s1 = ultima_satispay()
+    prova("la ronda rifa' il link, e chi compra lo riceve",
+          (True, True), (s1["consegnato_il"] > 0 and bool(s1["link"]),
+                         "Pagamento Satispay arrivato!" in detti_a(111)))
+
+    # pagato due volte prima di entrare: entrando con uno, i mesi sono due
+    satispay_pagato(aid)
+    s2 = ultima_satispay()
+    tocca(s2["id"], "ok")
+    prima = abbonato()["scade"]
+    pulisci_giro()
+    metodi = bussa_satispay(ultima_satispay()["id"], 111)
+    prova("due mesi pagati e mai usati: entrando si sommano, e i due link "
+          "si revocano",
+          (["approveChatJoinRequest", "revokeChatInviteLink",
+            "revokeChatInviteLink"], prima + 2 * trenta, 2),
+          (metodi, abbonato()["scade"], db_uno(
+              "SELECT COUNT(*) FROM abbonamenti_satispay WHERE id IN (?,?) "
+              "AND usato_da=111", s1["id"], s2["id"])[0]))
+    prova("...e il primo link, ormai usato, non apre piu'",
+          ["declineChatJoinRequest"], bussa_satispay(s1["id"], 111))
+
+    satispay_pagato(aid)
+    s = ultima_satispay()
+    db_esegui("UPDATE abbonamenti_satispay SET dichiarato_il=? WHERE id=?",
+              int(time.time()) - 49 * 3600, s["id"])
+    ronda()
+    msg = a_chi_vende()
+    giorno = SRV._giorno_abbonamento(int(time.time()) - 49 * 3600)
+    prova("dopo 48 ore senza risposta: UN sollecito a chi vende, coi tasti",
+          (1, f"⏰ Compra aspetta ancora: dice di averti mandato 25 € su "
+              f"Satispay il {giorno}.", f"abs:ok:{s['id']}"),
+          (len(msg), msg[0]["text"] if msg else "",
+           msg[0]["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+           if msg else ""))
+    ronda()
+    prova("...una volta sola", [], a_chi_vende())
+    tocca(s["id"], "no")
+
+    pulisci_giro()
+    satispay_pagato(aid, chi=-5)
+    s = ultima_satispay(-5)
+    tocca(s["id"], "ok")
+    prova("con la sola Nostr entra il primo che usa il link",
+          ["approveChatJoinRequest", "revokeChatInviteLink"],
+          bussa_satispay(s["id"], 888))
+
+    SRV.SATISPAY_ABBONAMENTO = {}
+    alza("tolta la riga dal config, il foglio non si apre",
+         lambda: satispay_foglio(aid), 404, "Satispay")
+    alza("...e «Ho pagato» non passa",
+         lambda: satispay_pagato(aid), 404, "Satispay")
+    righe = SRV.arricchisci_righe_vetrina([{"id": aid, "abbonamento": 1}])
+    prova("...e la vetrina non mostra il tasto", False,
+          righe[0].get("abbonamento_satispay"))
+    SRV.SATISPAY_ABBONAMENTO = {222: LINK_SP}
+
+
 AID = [0]
 
 
@@ -526,6 +785,7 @@ def main():
     scena_disputa(oid)
     scena_nostr(aid)
     scena_campanello()
+    scena_satispay(aid)
     print(f"\n{banco.PASSATE} passate, {banco.FALLITE} fallite")
     raise SystemExit(1 if banco.FALLITE else 0)
 

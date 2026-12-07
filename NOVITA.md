@@ -1492,3 +1492,9 @@ frase: Il velo 🔞 ora copre anche quello che si vende solo ai maggiorenni: alc
 dove: le card del mercatino e la scheda dell'annuncio.
 leva: ARTICOLI_ADULTI_VELO
 pubblico: no
+
+## 2026-12-07 · abbonamento-satispay
+frase: Gli abbonamenti ai canali Telegram si possono pagare anche con Satispay, dove il negozio lo accetta: sotto «Acquista» c'è «Paga 25 € con Satispay». Paghi, tocchi «✅ Ho pagato», e quando chi vende conferma il tuo link personale arriva in chat. Promemoria e rinnovo restano quelli di sempre.
+dove: la scheda di un annuncio-abbonamento (per ora il negozio AndreAI, «Bitcoin ON»), sotto il riquadro verde di «Acquista».
+leva: SATISPAY_ABBONAMENTO
+pubblico: no

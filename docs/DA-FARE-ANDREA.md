@@ -1479,3 +1479,41 @@ Andata bene, si apre a tutti con UNA riga nel config del VPS e il
 riavvio: `SALVADANAIO_SOLO_ADMIN = False` (quando lo dici tu). Si spegne
 con `SALVADANAIO_ATTIVO = False`: chi ha sats dentro li ritira lo stesso.
 Fatta, questa voce si cancella.
+
+## 41. Satispay sull'abbonamento a «Bitcoin On»: la riga del config (7 dic 2026, cantiere abbonamento-satispay; Andrea: «possiamo far pagare con Satispay»)
+
+**Perché.** Il codice arriva con la promozione, ma il tasto «Paga 25 € con
+Satispay» compare solo quando nel config del VPS c'è il link Satispay di
+Andrea (`SATISPAY_ABBONAMENTO`). Il link NON sta nel codice: lo ha
+mandato Andrea nel thread del cantiere. Si può mettere anche PRIMA della
+promozione: una riga che il codice di oggi non conosce non fa niente, e
+il riavvio del deploy la legge da solo. Il perché intero: CANTIERI,
+«L'abbonamento al canale si paga anche con Satispay».
+
+**1) Sola lettura, sul VPS (root).** Che la riga non ci sia già:
+```
+grep -n "^SATISPAY_ABBONAMENTO" /srv/barattolo/config.py
+```
+Niente righe = bene.
+
+**2) La riga, sul VPS (root).** La copia di riserva:
+```
+cp -p /srv/barattolo/config.py /srv/barattolo/config.py.prima-satispay
+```
+Il link, incollato quando lo chiede (è il link di pagamento di Satispay,
+non un segreto: si vede in chiaro):
+```
+read -p "Link Satispay: " L && printf '\nSATISPAY_ABBONAMENTO = {1879103467: "%s"}\n' "$L" | sudo tee -a /srv/barattolo/config.py >/dev/null && unset L && echo ok
+```
+Se è già passata la promozione, il riavvio e la salute:
+```
+systemctl restart barattolo && sleep 5 && curl -s -o /dev/null -w 'salute %{http_code}\n' http://127.0.0.1:8080/api/salute
+```
+Deve dire `salute 200`. Nel pannello «⚙️ Stato delle leve», gruppo «💾
+Consegna digitale», la riga «Abbonamenti pagati con Satispay» dice 1.
+
+**3) La prova, piccola** (Andrea vende, un altro account compra): annuncio
+3356 → «Paga 25 € con Satispay» → «Apri Satispay» (si apre con 25 € già
+scritti) → si paga → «✅ Ho pagato». Ad Andrea arriva il messaggio del
+bot coi due tasti: «✅ Arrivati» → a chi compra arriva il link, entra.
+Poi si cancella questa voce.
