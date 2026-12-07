@@ -14156,6 +14156,20 @@
   /* la via sta FUORI dalla pillola: «fallito: serve una fattura nuova»
      a 375px la riempie da sola, e una pillola che va a capo si rompe */
   .pag-via{font-size:12px;color:var(--muted);font-weight:700;white-space:nowrap;margin-left:4px}
+  /* il cassetto «Pagamento al venditore» (7 dic 2026): chiuso di serie */
+  .pag-cass > summary{list-style:none;display:flex;align-items:center;gap:8px;cursor:pointer}
+  .pag-cass > summary::-webkit-details-marker{display:none}
+  .pag-cass-tit{font-weight:800;font-size:14.5px;color:var(--ink);min-width:0}
+  .pag-cass > summary .pag-stato{margin:0 0 0 auto;white-space:nowrap}
+  .pag-cass-fr{color:var(--muted);font-size:18px;line-height:1;transition:transform .2s}
+  .pag-cass[open] > summary .pag-cass-fr{transform:rotate(90deg)}
+  @media (prefers-reduced-motion:reduce){ .pag-cass-fr{transition:none} }
+  .pag-cass[open] > summary{margin-bottom:8px}
+  .pag-cass .pag-stadio > .pag-stato{display:none}
+  .pag-cass .pag-stadio > .pag-via{display:block;margin:0 0 6px;margin-left:0}
+  .pag-cass .payout{background:none;border:0;box-shadow:none;padding:0;margin:14px 0 0}
+  .pag-cass .pag-stadio + .trust-note, .pag-cass .pag-stadio + .payout{margin-top:14px}
+  .pag-cass > .trust-note:first-of-type{margin-top:0}
   .pag-linea{margin:10px 0 0;padding:8px 0 0;border-top:1px dashed var(--line-soft);
     list-style:none;font-size:12px;color:var(--muted);font-weight:600;line-height:1.55}
   .pag-linea li{display:flex;gap:8px}
@@ -47986,7 +48000,7 @@ function openOrder(id){
             </div>`).join('')}
         </div>
       </div>`}
-      ${pannelloPagamento(o)}
+      ${cassettoPagamento(o, s)}
       ${s==='dispute' && !inPagamento(o) ? `<div class="trust-note" style="background:var(--warn-bg);color:var(--danger)">⚠️ <span>Disputa aperta. Un moderatore guarda l'ordine e il tracciamento e vi scrive su Telegram o Nostr; i sats restano nel deposito di garanzia fino alla decisione.</span></div>`:''}
       ${/* IL BANNER E' DEL PUNTO, E DI NIENT'ALTRO (ago 2026): diceva
             anche «Spedito con X — tracciamento Y», che e' parola per
@@ -48068,14 +48082,9 @@ function openOrder(id){
           <button class="btn primary" style="margin-top:12px" onclick="resoRicevuto(this)">✓ Ho ricevuto il reso — rimborsa l'acquirente</button>
         </div>`:''}
       ${o.role==='buyer' && s==='return_shipped' ? `<div class="trust-note">↩️ <span>Reso in viaggio. Quando il venditore lo riceve e conferma, il rimborso parte automaticamente.</span></div>`:''}
-      ${/* a payout in corso il pannello dell'incasso TACE (set 2026):
-            direbbe «appena l'acquirente conferma…» a conferma gia' data.
-            Torna — in evidenza — solo se serve un gesto di chi vende. */''}
-      ${/* on-chain il pannello del Lightning address non c'entra: chi
-            vende riceve dove ha scelto in Profilo → «Incassi on-chain»,
-            e il riquadro ₿ qui sopra lo dice */''}
-      ${o.role==='seller' && !o.onchain && ['locked','shipped','delivered','confirmed'].includes(s)
-          && !(inPagamento(o) && !o.pagamento.gesto_venditore) ? payoutPanel(o) : ''}
+      ${/* il pannello dell'incasso (Lightning address, fattura, swap) e il
+            riquadro ₿ dell'on-chain stanno DENTRO il cassetto «Pagamento al
+            venditore» qui sopra (7 dic 2026): `cassettoPagamento` */''}
       ${o.role==='buyer' && s==='locked' && o.asta && !o.consegnaScelta ? `
         <div class="payout">
           <h4>🏆 Hai vinto: come vuoi riceverlo?</h4>
@@ -48236,7 +48245,6 @@ function openOrder(id){
             davanti a chi aveva gia' confermato. Il server li rifiuta
             comunque (409): qui semplicemente non si offrono. */''}
       ${notaPremioFedelta(o)}
-      ${pannelloOnchainOrdine(o, s)}
       <!--riq:conferma-->${o.role==='buyer' && !inPagamento(o) && !(o.onchain && o.onchain.proposta && o.onchain.proposta.mia) && (['delivered'].includes(s) && !codiciInCorso(o) || (s==='shipped' && o.consegnaScelta!=='digitale') || (s==='locked' && (o.consegnaScelta==='ritiro' || (o.consegnaScelta==='servizio' && o.appuntamentoIl && o.appuntamentoIl < Date.now()/1000)))) ? `<button class="btn orange" onclick="confirmReceived(this)">✅ ${confermaDetta}</button>`:''}<!--/riq:conferma-->
       ${/* A 'confirmed' ci si arriva in TRE modi, e la riga ne
             raccontava uno solo: «Hai confermato… per te e' tutto
@@ -51196,13 +51204,55 @@ function pannelloPagamento(o){
   const via = p.via==='onchain' ? 'on-chain ₿'
     : conCambio ? 'lo swap, al tuo indirizzo bitcoin' : 'Lightning ⚡';
   return `
-    <div class="payout" id="pannelloPagamento">
-      <h4>${fatto ? '✅ Pagamento al venditore' : '💸 In pagamento al venditore'}</h4>
+    <div class="pag-stadio" id="pannelloPagamento" data-tit="${fatto ? '✅ Pagamento al venditore' : '💸 In pagamento al venditore'}">
       <span class="pag-stato${fatto?' ok':p.gesto_venditore?' gesto':''}">${statoPagamento(p)}</span><span class="pag-via">via ${via}</span>
       <div class="hint">${frasePagamento(o)}</div>
       ${lineaPagamento(p)}
     </div>`;
 }
+/* TUTTO IL PAGAMENTO AL VENDITORE IN UN CASSETTO (7 dic 2026, Andrea:
+   «mettimelo a forma di cassetto, non tenerlo aperto perché rovina
+   l'ordine della pagina» e «tutte le informazioni che riguardano il
+   pagamento al venditore devono stare dentro un unico cassetto in
+   ordine, non sparsi così»). Dentro, in fila: lo stadio del pagamento
+   (`pannelloPagamento`: via, frase, linea del tempo), il riquadro ₿ del
+   2-di-3 coi suoi gesti e «Com'è fatto» (`pannelloOnchainOrdine`), il
+   pannello dell'incasso Lightning di chi vende (`payoutPanel`). Fuori il
+   titolo e, quando c'e' lo stadio, la sua pillola.
+   CHIUSO DI SERIE, APERTO SE C'E' DA FARE: un tasto del 2-di-3 (seconda
+   firma, firma il rimborso, scegli dove ricevere, lo swap) o la fattura
+   che serve a chi vende (`pag-evidenza`) non si nascondono dietro un
+   tocco. Chi lo apre o lo chiude decide lui, ai ridisegni dello stesso
+   ordine (`pagCassAperti`) */
+function cassettoPagamento(o, s){
+  const st = pannelloPagamento(o);
+  const oc = o.onchain ? pannelloOnchainOrdine(o, s) : '';
+  /* a payout in corso il pannello dell'incasso TACE (set 2026): direbbe
+     «appena l'acquirente conferma…» a conferma gia' data. Torna, in
+     evidenza, solo se serve un gesto di chi vende. On-chain il Lightning
+     address non c'entra: chi vende riceve dove ha scelto in Profilo →
+     «Incassi on-chain», e il riquadro ₿ lo dice */
+  const ln = o.role==='seller' && !o.onchain && ['locked','shipped','delivered','confirmed'].includes(s)
+    && !(inPagamento(o) && !o.pagamento.gesto_venditore) ? payoutPanel(o) : '';
+  if (!st && !oc && !ln) return '';
+  const p = o.pagamento;
+  const tit = p ? (p.passo==='arrivato' ? '✅ Pagamento al venditore' : '💸 In pagamento al venditore')
+    : (o.onchain ? '₿ Pagamento al venditore' : '⚡ Pagamento al venditore');
+  const pillola = p ? `<span class="pag-stato${p.passo==='arrivato'?' ok':p.gesto_venditore?' gesto':''}">${statoPagamento(p)}</span>` : '';
+  /* il «📋 Copia il descrittore» di «Com'è fatto» (un <details> suo) non e'
+     un gesto: si guarda fuori da li' */
+  const daFare = /<button/.test(oc.replace(/<details[\s\S]*?<\/details>/g, '')) || /pag-evidenza/.test(ln) || !!(p && p.gesto_venditore && o.role==='seller');
+  const k = String(parseInt(o.id, 10) || 0);
+  const aperto = k in pagCassAperti ? pagCassAperti[k] : daFare;
+  return `
+    <details class="payout pag-cass${daFare ? ' pag-evidenza' : ''}" id="cassettoPagamento"${aperto ? ' open' : ''}
+      ontoggle="pagCassAperti['${k}'] = this.open">
+      <summary><span class="pag-cass-tit">${tit}</span>${pillola}<span class="pag-cass-fr" aria-hidden="true">›</span></summary>
+      ${st}${oc}${ln}
+    </details>`;
+}
+/* quali cassetti «Pagamento al venditore» sono aperti, per ordine */
+const pagCassAperti = {};
 
 function payoutPanel(o){
   // articolo + spedizione, dal giudice unico (vedi nettoVenditore)

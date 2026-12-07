@@ -7386,6 +7386,22 @@ def prove_in_pagamento():
              o_(stato="released"), (p_("deciso", "conferma"),
                                     p_("arrivato")), "arrivato")):
         prova("giudice: " + nome, atteso, passo_di(o, ps))
+    # (7 dic 2026, prova F di $₿aratto) l'ordine ON-CHAIN si paga on-chain:
+    # a chi vendeva il pannello diceva «via Lightning ⚡» sotto «Pagato
+    # on-chain, in un 2-di-3». Anche coi passi di ieri, scritti Lightning
+    s = giudice(o_(stato="released", cassaforte="onchain"),
+                (p_("deciso", "conferma"), p_("arrivato")), (), adesso)
+    prova("giudice: l'ordine on-chain dice «via onchain», anche coi passi di ieri",
+          ("arrivato", "onchain", {"onchain"}),
+          (s["passo"], s["via"], {x["via"] for x in s["linea"]}))
+    s = giudice(o_(stato="released"),
+                (p_("deciso", "conferma"), p_("arrivato")), (), adesso)
+    prova("...e quello di sempre resta Lightning",
+          ("lightning", {"lightning"}),
+          (s["via"], {x["via"] for x in s["linea"]}))
+    prova("...e l'uscita on-chain di `_sblocca_sats` scrive il passo on-chain",
+          True, "PASSO_ARRIVATO,\n                         via=VIA_ONCHAIN if oc "
+                "else VIA_LIGHTNING)" in pezzo("_sblocca_sats"))
     s = giudice(o_(stato="confirmed"), (), (), adesso)
     prova("senza metodo il gesto e' di chi vende, e il motivo e' «metodo»",
           (True, "metodo", False),
@@ -7882,13 +7898,19 @@ def prove_in_pagamento():
                             "s==='shipped' ?")):
         prova(f"a conferma data {nome} non si offre piu'", True,
               spia in ordine)
-    prova("il pannello sta nella pagina dell'ordine, per tutti e tre", True,
-          "${pannelloPagamento(o)}" in ordine)
+    # (7 dic 2026) i pezzi del pagamento al venditore stanno in UN cassetto
+    cass = pezzo_js(mini, "function cassettoPagamento(o, s){", "\n}\n")
+    prova("il pannello sta nella pagina dell'ordine, per tutti e tre, dentro il cassetto",
+          [True, True], ["${cassettoPagamento(o, s)}" in ordine,
+                         "const st = pannelloPagamento(o);" in cass])
     prova("...e il campo della fattura va in evidenza solo se serve", True,
           "o.pagamento.gesto_venditore ? ' pag-evidenza' : ''" in mini)
     prova("...e tace quando chi vende non deve fare niente", True,
           "!(inPagamento(o) && !o.pagamento.gesto_venditore) ? "
-          "payoutPanel(o)" in ordine)
+          "payoutPanel(o)" in cass)
+    prova("...e i tre pezzi non tornano sparsi nella pagina", [False, False, False],
+          ["${pannelloPagamento(o)}" in ordine, "? payoutPanel(o) : ''}" in ordine,
+           "${pannelloOnchainOrdine(o, s)}" in ordine])
     prova("la lista dice «In pagamento»", True, "'💸 In pagamento'" in mini)
     cr = mini[mini.index("async function confirmReceived"):]
     cr = cr[:cr.index("\nasync function")]
@@ -7956,6 +7978,69 @@ def prove_in_pagamento():
             os.unlink(f.name)
         prova("le parole del client girano davvero: 21 casi, nessun errore",
               (21, ""), (len(righe), (out.stderr or "")[:200]))
+        # (7 dic 2026) lo stadio dentro il cassetto: la pillola sta fuori
+        # (nel sommario), dentro la via, la frase e la linea del tempo
+        prova("lo stadio del pagamento e' il DENTRO del cassetto, in tutti i 21 casi",
+              21, sum(1 for r in righe
+                      if r[5].strip().startswith('<div class="pag-stadio"')
+                      and "<details" not in r[5]))
+        # IL CASSETTO UNICO (7 dic 2026, Andrea: «tutte le informazioni che
+        # riguardano il pagamento al venditore devono stare dentro un unico
+        # cassetto in ordine»): stadio, riquadro ₿ e incasso Lightning in
+        # fila; chiuso di serie, aperto se c'e' un gesto; la scelta di chi
+        # lo tocca vince ai ridisegni
+        arr = dict(casi[-1]["pagamento"], passo="arrivato", via="onchain")
+        cc = [
+            {"id": 1, "role": "seller", "state": "released", "onchain": {"id": 1},
+             "pagamento": arr, "ocHtml": '<div class="trust-note">OC</div><details>'
+             '<summary>Com\'e fatto</summary><button class="btn ghost">Copia</button></details>',
+             "lnHtml": ""},
+            {"id": 2, "role": "buyer", "state": "shipped", "onchain": {"id": 2},
+             "ocHtml": '<div class="trust-note">OC</div><button class="btn orange">firma</button>',
+             "lnHtml": ""},
+            {"id": 3, "role": "seller", "state": "confirmed",
+             "pagamento": dict(casi[-1]["pagamento"], passo="serve_fattura",
+                               gesto_venditore=True),
+             "ocHtml": "", "lnHtml": '<div class="payout pag-evidenza">LN</div>'},
+            {"id": 4, "role": "buyer", "state": "shipped", "ocHtml": "", "lnHtml": ""},
+            {"id": 5, "role": "seller", "state": "shipped", "ocHtml": "",
+             "lnHtml": '<div class="payout">LN</div>'},
+        ]
+        js3 = ("const esc = s => String(s); const fmt = n => String(n);\n"
+               "const pannelloOnchainOrdine = (o, s) => o.ocHtml;\n"
+               "const payoutPanel = o => o.lnHtml;\n"
+               + mini[i:j] + "\nconst cc = " + json.dumps(cc) + ";\n"
+               "const out = cc.map(o => cassettoPagamento(o, o.state));\n"
+               "pagCassAperti['2'] = false; out.push(cassettoPagamento(cc[1], 'shipped'));\n"
+               "console.log(JSON.stringify(out));\n")
+        with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False,
+                                         encoding="utf-8") as f:
+            f.write(js3)
+        try:
+            out3 = subprocess.run([node, f.name], capture_output=True,
+                                  encoding="utf-8", timeout=60)
+            cs = json.loads(out3.stdout or "[]")
+        finally:
+            os.unlink(f.name)
+        apre = lambda h: h[:h.index("<summary>")]
+        prova("cassetto: gira, sei casi", (6, ""), (len(cs), (out3.stderr or "")[:200]))
+        if len(cs) == 6:
+            prova("cassetto: on-chain pagato = UN cassetto chiuso (il «Copia» di «Com'è fatto» non lo apre), lo stadio PRIMA del 2-di-3",
+                  (2, False, False, True, True),
+                  (cs[0].count("<details"), " open" in apre(cs[0]), "pag-evidenza" in apre(cs[0]),
+                   cs[0].index("</summary>") < cs[0].index('class="pag-stadio"')
+                   < cs[0].index("OC"), "arrivato" in cs[0][:cs[0].index("</summary>")]))
+            prova("cassetto: col tasto della seconda firma si apre da solo, in evidenza",
+                  (True, True), (" open" in apre(cs[1]), "pag-evidenza" in apre(cs[1])))
+            prova("cassetto: la fattura che serve a chi vende lo apre",
+                  (True, True), (" open" in apre(cs[2]),
+                                 cs[2].index("pag-stadio") < cs[2].index(">LN<")))
+            prova("cassetto: senza niente da dire non c'e'", "", cs[3].strip())
+            prova("cassetto: l'incasso Lightning di prima della conferma sta dentro, chiuso",
+                  (True, False, "⚡ Pagamento al venditore"),
+                  (">LN<" in cs[4], " open" in apre(cs[4]),
+                   cs[4][cs[4].index('class="pag-cass-tit">') + 21:].split("<")[0]))
+            prova("cassetto: chi l'ha chiuso lo ritrova chiuso", False, " open" in apre(cs[5]))
         # (28 ott 2026, grafica-cambio) chi vende ha il cambio al suo
         # indirizzo bitcoin: la riga dice dove arrivano i sats, non
         # «via Lightning ⚡»; senza il cambio, o a chi compra, quella di sempre
@@ -170031,7 +170116,7 @@ def prove_onchain_nell_ordine():
           "on-chain, e c'e' il riquadro ⛓️", [True, True, True],
           ["s==='refund' && !o.onchain ? refundPanel(o)" in mini,
            "o.role==='seller' && !o.onchain && ['locked','shipped','delivered','confirmed']" in mini,
-           "${pannelloOnchainOrdine(o, s)}" in mini])
+           "const oc = o.onchain ? pannelloOnchainOrdine(o, s) : '';" in mini])
     prova("...e dopo l'annullo del venditore on-chain si firma il rimborso",
           True, "if (oc && oc.onchain) return onchainLiberaDallOrdine(null, oc);"
           in pezzo_js(mini, "async function inviaAnnullaVendita(id, corpo){", "\n}\n"))
@@ -218788,7 +218873,7 @@ def prove_swap_pagamento():
                PASSO_GUASTO="guasto_nostro", PASSO_FALLITO="fallito",
                PASSO_SERVE="serve_fattura", PASSO_ARRIVATO="arrivato",
                PASSO_RIPARTE="riparte", IN_PAGAMENTO_LUNGO_S=1800,
-               VIA_LIGHTNING="lightning",
+               VIA_LIGHTNING="lightning", VIA_ONCHAIN="onchain",
                MOTIVO_ALTRA_CASSAFORTE="altra_cassaforte", MOTIVI_NOSTRI=())
     exec(pezzo("stadio_pagamento"), amb)
     stp = amb["stadio_pagamento"]
