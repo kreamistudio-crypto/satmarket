@@ -101492,6 +101492,27 @@ DOM = null;
         (ORD, B, A, '["Contanti al tabacchino 23.47"]'))
     prova("i dati della frase portano il timbro Barattozon, letto dal libro", True,
           amb["_dati_frase_p2p"](con, ORD)["tabacchino"])
+    # (7 dic 2026, revisione della promozione) le due condizioni del
+    # PayCode che parte da solo: solo PayCode fra i metodi (letto col suo
+    # importo dentro), e chi compra dei nostri — detto da mostrod in
+    # `p2p_scambi`; un ordine misto e un client esterno (0) dicono no
+    _df = amb["_dati_frase_p2p"]
+    _prima = _df(con, ORD)
+    con.execute("INSERT OR REPLACE INTO p2p_scambi(ordine, compratore, venditore) "
+                "VALUES(?,?,?)", (ORD, A, B))
+    _nostro = _df(con, ORD)
+    con.execute("UPDATE p2p_scambi SET compratore=0 WHERE ordine=?", (ORD,))
+    _esterno = _df(con, ORD)
+    con.execute("UPDATE p2p_ordini SET metodi=? WHERE ordine=?",
+                ('["SEPA", "Contanti al tabacchino 23.47"]', ORD))
+    _misto = _df(con, ORD)
+    con.execute("UPDATE p2p_ordini SET metodi=? WHERE ordine=?",
+                ('["Contanti al tabacchino 23.47"]', ORD))
+    con.execute("DELETE FROM p2p_scambi WHERE ordine=?", (ORD,))
+    prova("...solo PayCode e chi compra dei nostri: letti dal libro e dallo scambio",
+          [(True, False), (True, True), (True, False), (False, False)],
+          [(d["solo_tabacchino"], d["compratore_barattolo"]) for d in (_prima, _nostro, _esterno, _misto)])
+    prova("...e l'ordine misto resta Barattozon per le altre frasi", True, _misto["tabacchino"])
     testo = amb["_testo_evento_p2p"]
     dati = {"sats": 31209, "euro": "23,47 €", "metodi": "Contanti al tabacchino",
             "tabacchino": True, "netto": 30800, "totale": 31500}
@@ -105209,7 +105230,8 @@ def prove_p2p_eventi():
     # frase dei bonifici era sbagliata: il PayCode e' gia' scritto e parte
     # da solo; e un nome di sola punteggiatura vale «chi compra»
     tpc = lambda d, dati: amb["_testo_evento_p2p"]("fattura_data", d, "vende",
-                                                  dict({"tabacchino": True}, **dati), nome=".")
+                                                  dict({"tabacchino": True, "solo_tabacchino": True,
+                                                        "compratore_barattolo": True}, **dati), nome=".")
     prova("...col PayCode a chi vende: il PayCode parte da solo, o se e' partito "
           "si aspetta il tabacchino; mai «dove ricevere gli euro» ne' il nome",
           ["⚡ <b>Chi compra ha indicato dove ricevere i sats:</b> il tuo PayCode "
@@ -105218,6 +105240,26 @@ def prove_p2p_eventi():
            "aspetta che lo paghi al tabacchino.", False],
           [tpc("active", {}), tpc("active", {"recapito_detto": True}),
            "euro" in tpc("active", {})])
+    # (7 dic 2026, revisione della promozione) «parte da solo» SOLO su un
+    # ordine di solo PayCode e verso chi compra da Barattolo: su «SEPA,
+    # Contanti al tabacchino» chi vende puo' aver scelto SEPA (la frase di
+    # tutti), e a un client esterno il PayCode si manda a mano
+    prova("...ordine misto SEPA+PayCode: la frase di tutti, mai «parte da solo»",
+          ["⚡ <b>Bruno ha indicato dove ricevere i sats.</b> Se non l'hai ancora "
+           "fatto, indica dove ricevere gli euro.",
+           "⚡ <b>Bruno ha indicato dove ricevere i sats:</b> aspetta gli euro."],
+          [amb["_testo_evento_p2p"]("fattura_data", "active", "vende",
+                                    {"tabacchino": True, "compratore_barattolo": True}, nome="Bruno"),
+           amb["_testo_evento_p2p"]("fattura_data", "active", "vende",
+                                    {"tabacchino": True, "compratore_barattolo": True,
+                                     "recapito_detto": True}, nome="Bruno")])
+    prova("...chi compra da un client esterno: il PayCode si manda a mano",
+          ["⚡ <b>Bruno ha indicato dove ricevere i sats:</b> tocca a te mandargli il PayCode.",
+           "⚡ <b>Chi compra ha indicato dove ricevere i sats e ha il tuo PayCode:</b> "
+           "aspetta che lo paghi al tabacchino."],
+          [amb["_testo_evento_p2p"]("fattura_data", "active", "vende",
+                                    {"tabacchino": True, "solo_tabacchino": True}, nome="Bruno"),
+           tpc("active", {"compratore_barattolo": False, "recapito_detto": True})])
     prova("...e chi compra col PayCode legge la frase di sempre", True,
           "Bruno" in amb["_testo_evento_p2p"]("fattura_data", "active", "compra",
                                               {"tabacchino": True}, nome="Bruno")
@@ -105230,9 +105272,11 @@ def prove_p2p_eventi():
         return amb["_nome_altro_p2p"](con, "ordx", 4242, ORA)
     prova("il nome dell'altra parte: solo segni ASCII vale vuoto (la frase dice "
           "«chi compra»); lettere, emoji e un punto dentro restano, scappati",
-          ["", "", "", "", "Mario", ".Mario", "🙂", "&lt;b&gt;"],
+          ["", "", "", "", "Mario", ".Mario", "🙂", "&lt;b&gt;", "", "Mario", ""],
           [nome_di("."), nome_di(" . "), nome_di("..."), nome_di("-_-"), nome_di("Mario"),
-           nome_di(".Mario"), nome_di("🙂"), nome_di("<b>")])
+           nome_di(".Mario"), nome_di("🙂"), nome_di("<b>"),
+           # (revisione) la PRIMA parola, come `nomeControparteP2P`
+           nome_di(". Mario"), nome_di("Mario Rossi"), nome_di("")])
     amb["_NOMI"].clear(); amb["_NOMI"].update(nomi_vecchi)
     # --- 5c) DALLA TORTURA (19 set 2026): quattro righe che nessuno
     # guardava. Ognuna e' una difesa che stava in piedi da sola.
@@ -108220,7 +108264,7 @@ def prove_paycode_ripresa():
     con.close()
     testo = amb["_testo_evento_p2p"]
     dati = {"sats": 53000, "euro": "39,99 €", "metodi": "Contanti al tabacchino",
-            "tabacchino": True}
+            "tabacchino": True, "solo_tabacchino": True, "compratore_barattolo": True}
     prova("Telegram, a chi vende col PayCode a garanzia bloccata: «manda il PayCode»",
           "🔒 <b>Garanzia bloccata ✓:</b> ora manda il PayCode a chi compra: tocca "
           "«🧾 Manda il PayCode a chi compra» nella pagina dello scambio.",
@@ -108234,6 +108278,18 @@ def prove_paycode_ripresa():
           testo("garanzia_pagata", "invoice-next", "vende", dati, nome="Anna")
           .endswith("appena chi compra indica dove ricevere i sats, il tuo PayCode "
                     "gli parte da solo quando apri Barattolo."))
+    # (revisione della promozione) verso un client esterno il PayCode non
+    # parte da solo: torna la frase approvata di prima; su un ordine
+    # misto (SEPA+PayCode) la frase degli euro
+    prova("...chi compra da un client esterno: «tocca a te mandargli il PayCode»; "
+          "ordine misto: la frase degli euro",
+          ["🔒 <b>Garanzia bloccata ✓:</b> appena Anna indica dove ricevere i sats, "
+           "tocca a te mandargli il PayCode.", True],
+          [testo("garanzia_pagata", "invoice-next", "vende",
+                 dict(dati, compratore_barattolo=False), nome="Anna"),
+           testo("garanzia_pagata", "invoice-next", "vende",
+                 dict(dati, solo_tabacchino=False), nome="Anna")
+           .endswith("tocca a te indicare dove ricevere gli euro.")])
     prova("...e senza il timbro le frasi sono quelle degli euro, come ieri",
           ["🔒 <b>Garanzia bloccata ✓:</b> ora indica dove ricevere gli euro.", True],
           [testo("garanzia_pagata", "active", "vende", dict(dati, tabacchino=False)),
@@ -113615,7 +113671,7 @@ def prove_p2p_recapito_passo():
                                     "_registra_evento_p2p", "_parti_mostro_p2p", "_riconcilia_parti_p2p"):
         exec(_senza_prosa(pezzo(f)), amb)
     giud, reg, libro = amb["_avviso_recapito_p2p"], amb["_registra_ordini_p2p"], amb["_avvisi_libro_p2p"]
-    for chi, nome in ((111, "Anna Verdi"), (222, "Bruno <b>Neri</b>"), (333, "Carla"), (444, "Dario")):
+    for chi, nome in ((111, "Anna Verdi"), (222, "<b>Bruno</b> Neri"), (333, "Carla"), (444, "Dario")):
         con.execute("INSERT INTO utenti(tg_id, nome) VALUES(?,?)", (chi, nome))
     T = 1789740000
 
@@ -113654,9 +113710,12 @@ def prove_p2p_recapito_passo():
           giud(con, "ordine-mai-visto", 222, T + 10))
     a_chi, testo = giud(con, O, 222, T + 10)
     prova("chi VENDE (qui chi ha preso) lo chiede: l'avviso va a chi compra", 111, a_chi)
+    # (7 dic 2026, revisione) il nome e' la PRIMA parola, come nella
+    # pagina (`nomeControparteP2P`): il cognome non c'e', il markup si'
     prova("...la frase e' quella chiesta: chi, la cifra, «tocca a te»", True,
-          "Bruno &lt;b&gt;Neri&lt;/b&gt; ti ha indicato dove inviare 10,00 €: tocca a te." in testo)
-    prova("...il nome di uno sconosciuto passa da escape", False, "<b>Neri</b>" in testo)
+          "&lt;b&gt;Bruno&lt;/b&gt; ti ha indicato dove inviare 10,00 €: tocca a te." in testo)
+    prova("...il nome di uno sconosciuto passa da escape, e solo la prima parola",
+          [False, False], ["<b>Bruno</b>" in testo, "Neri" in testo])
     prova("...NON afferma che la garanzia e' bloccata: dice di guardare la pagina, "
           "che lo sa dal coordinatore", True,
           "Invia solo se la pagina dello scambio dice «Sats in garanzia»" in testo
@@ -113669,7 +113728,7 @@ def prove_p2p_recapito_passo():
     TETTO = amb["P2P_RECAPITO_MAX"]
     a_chi, testo = giud(con, O, 222, T + 11)
     prova("IL CAMBIO UN SECONDO DOPO avvisa: e' un AGGIORNAMENTO, con le parole di Andrea",
-          [111, "📮 <b>Bruno &lt;b&gt;Neri&lt;/b&gt; ha aggiornato il recapito.</b> "
+          [111, "📮 <b>&lt;b&gt;Bruno&lt;/b&gt; ha aggiornato il recapito.</b> "
                 "Controlla il nuovo prima di inviare gli euro."], [a_chi, testo])
     prova("...e ogni cambio dopo, anche a raffica, fino al tetto anti-abuso, che e' dieci",
           [10, [111] * 8], [TETTO, [giud(con, O, 222, T + 11 + k)[0] for k in range(1, TETTO - 1)]])
@@ -243248,7 +243307,8 @@ console.log(JSON.stringify({
   bzPassi: (p2pControparti = {}, [tit(bz(false)), tit(bz(true)), tit(bz(false, {stato: 'attivo'})),
             tit(bz(false, {stato: 'attivo', campiMiei: {euro: {testo: 'x'}}})),
             tit(bz(false, {stato: 'euro_inviati'})), tit(bz(false, {stato: 'concluso'}))]),
-  bzRiquadro: [statoTestoP2P(bz(false)), statoTestoP2P(bz(true)).d],
+  bzRiquadro: [statoTestoP2P(bz(false)), statoTestoP2P(bz(true)).d,
+               statoTestoP2P(bz(false, {metodi: ['SEPA Instant', 'Contanti al tabacchino'], tabacchino: null})).d],
   bzLibro: (p2pControparti = {}, [tit(bz(true, {stato: 'pubblicato'})), tit(bz(true, {stato: 'pubblico'})),
             tit(bz(true, {stato: 'attesa_mia_cauzione'}))])
 }));
@@ -243292,7 +243352,9 @@ console.log(JSON.stringify({
           "ordine di vendita resta «ti chiederemo di bloccare»",
           [{"t": "Sats in garanzia ✓", "d": "Appena chi compra indica dove ricevere i sats, il tuo "
             "PayCode gli parte da solo quando apri Barattolo. Non devi fare niente."},
-           "Appena lo fa ti chiederemo di bloccare i sats."], r.get("bzRiquadro"))
+           "Appena lo fa ti chiederemo di bloccare i sats.",
+           # (revisione) ordine misto senza PayCode sulla riga: niente «parte da solo»
+           "I tuoi sats sono in garanzia ✓: non devi fare niente."], r.get("bzRiquadro"))
     LIBRO = [[P1, "Aspetti chi ti compra i sats / Il tuo ordine è nel libro",
               PAGA + " / Gli arriva appena dice dove ricevere i sats", P4], 1]
     prova("...e col MIO ordine di vendita ancora nel libro (il PayCode e' sulla riga gia' "

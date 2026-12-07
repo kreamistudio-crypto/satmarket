@@ -96051,6 +96051,14 @@ def _testo_evento_p2p(momento: str, dettaglio: str, ruolo: str, dati: dict,
     # «pagato», il rilascio, lo scaduto del libro — e resta quella di
     # tutti dove il gesto e' lo stesso per tutti i metodi
     paycode = bool(dati.get("tabacchino"))
+    # IL PAYCODE CHE «PARTE DA SOLO» (7 dic 2026, revisione della
+    # promozione): solo su un ordine di SOLO PayCode — su «SEPA, Contanti
+    # al tabacchino» chi vende puo' aver scelto SEPA — e verso chi compra
+    # da Barattolo: a un client esterno il recapito automatico non parte
+    # (`_giudice_parte_p2p`, «Il PayCode non parte verso chi non
+    # riconosciamo»), e chi vende lo manda a mano
+    solo_paycode = paycode and bool(dati.get("solo_tabacchino"))
+    paycode_da_solo = solo_paycode and bool(dati.get("compratore_barattolo"))
     # LA CAUZIONE E' DI CHI LEGGE? (1 ott 2026) `cauzione_di` e' il lato
     # che l'ha bloccata prendendo l'ordine, o vuoto: le due frasi qui
     # sotto esistono solo per lui, tornato dal wallet senza sapere
@@ -96133,10 +96141,15 @@ def _testo_evento_p2p(momento: str, dettaglio: str, ruolo: str, dati: dict,
         # (`recapitoDaAutoInvio`); «tocca a te mandargli il PayCode»
         # chiedeva un gesto gia' fatto. «chi compra» e non il nome: un
         # nome di sola punteggiatura diceva «appena . indica».
-        if paycode:
+        if paycode_da_solo:
             return ("🔒 <b>Garanzia bloccata ✓:</b> appena chi compra indica "
                     "dove ricevere i sats, il tuo PayCode gli parte da solo "
                     "quando apri Barattolo.")
+        # ...verso un client esterno il PayCode si manda a mano: la frase
+        # di prima del 7 dic
+        if solo_paycode:
+            return (f"🔒 <b>Garanzia bloccata ✓:</b> appena {l_altro} indica "
+                    "dove ricevere i sats, tocca a te mandargli il PayCode.")
         return (f"🔒 <b>Garanzia bloccata ✓:</b> appena {l_altro} indica dove "
                 "ricevere i sats, tocca a te indicare dove ricevere gli euro.")
     if momento == "garanzia_pagata":
@@ -96171,12 +96184,18 @@ def _testo_evento_p2p(momento: str, dettaglio: str, ruolo: str, dati: dict,
         # presa o alla pubblicazione, e parte da solo dal suo telefono a
         # scambio attivo (`recapitoDaAutoInvio`). «Chi compra» e non il
         # nome, come nella frase della garanzia.
-        if vende and paycode and detto and dettaglio == "active":
+        if vende and solo_paycode and detto and dettaglio == "active":
             return ("⚡ <b>Chi compra ha indicato dove ricevere i sats e ha il "
                     "tuo PayCode:</b> aspetta che lo paghi al tabacchino.")
-        if vende and paycode and dettaglio == "active":
+        if vende and paycode_da_solo and dettaglio == "active":
             return ("⚡ <b>Chi compra ha indicato dove ricevere i sats:</b> il "
                     "tuo PayCode gli parte da solo quando apri Barattolo.")
+        # ...e verso un client esterno il PayCode non parte da solo: si
+        # manda a mano (la pagina lo dice, `avvisoRecapitoFermoP2P`), con
+        # le parole della garanzia di prima del 7 dic — mai «gli euro»
+        if vende and solo_paycode and not detto and dettaglio == "active":
+            return (f"⚡ <b>{altro} ha indicato dove ricevere i sats:</b> "
+                    "tocca a te mandargli il PayCode.")
         if detto:
             return (f"⚡ <b>{altro} ha indicato dove ricevere i sats:</b> "
                     "aspetta gli euro.")
@@ -96449,11 +96468,14 @@ def _nome_altro_p2p(con, ordine: str, per: int, adesso: int) -> str:
         return ""
     # UN NOME DI SOLA PUNTEGGIATURA NON E' UN NOME (7 dic 2026, dal
     # Barattozon vero: «⚡ . ha indicato dove ricevere i sats»): la stessa
-    # regola di `nomeControparteP2P` nell'app — solo segni ASCII (punti,
-    # trattini, virgolette...) e la frase dice «chi compra»/«chi vende»
-    if re.fullmatch(r"[!-/:-@\[-`{-~\s]*", str(nome)):
+    # regola di `nomeControparteP2P` nell'app, ALLINEATA (revisione della
+    # promozione): la PRIMA parola, come la pagina; se e' di soli segni
+    # ASCII (punti, trattini, virgolette...) la frase dice «chi compra»/
+    # «chi vende» — «. Mario» qui e la' vale «chi compra»
+    primo = str(nome).strip().split(" ")[0]
+    if not primo or re.fullmatch(r"[!-/:-@\[-`{-~]+", primo):
         return ""
-    return html.escape(str(nome))
+    return html.escape(primo)
 
 
 def _recapito_contanti_p2p(con, ordine: str, giro: int):
@@ -96494,6 +96516,9 @@ def _dati_frase_p2p(con, ordine: str) -> dict:
     dati = {"sats": 0, "euro": "", "metodi": "", "netto": 0, "totale": 0,
             "maker": 0, "preso_da": 0, "recapito_detto": False,
             "tabacchino": False, "contanti": False,
+            # (7 dic 2026) SOLO PayCode fra i metodi, e chi compra e' dei
+            # nostri: le due condizioni del PayCode che parte da solo
+            "solo_tabacchino": False, "compratore_barattolo": False,
             "contanti_detto": None, "contanti_possibile": False,
             # la cauzione (1 ott 2026): il lato dell'ordine e i metodi
             # GREZZI servono a dire di chi e'; `cauzione_di` e le due
@@ -96520,12 +96545,16 @@ def _dati_frase_p2p(con, ordine: str) -> dict:
                     # Barattozon: le frasi col PayCode (23 set 2026)
                     tabacchino=_tabacchino_libro(
                         [m for m in metodi if isinstance(m, str)]),
+                    solo_tabacchino=_metodi_libro(
+                        [m for m in metodi if isinstance(m, str)]) == ["Contanti al tabacchino"],
                     # il contanti di persona, SOLO lui (1 ott 2026): le
                     # parole di «Ho consegnato i contanti»
                     contanti=_metodi_libro(
                         [m for m in metodi if isinstance(m, str)]) == ["Contanti"])
-    s = con.execute("SELECT sats, sats_compratore, sats_venditore, giro "
+    s = con.execute("SELECT sats, sats_compratore, sats_venditore, giro, compratore "
                     "FROM p2p_scambi WHERE ordine=?", (ordine,)).fetchone()
+    # chi compra ha un account nostro, detto da mostrod (0 = un altro client)
+    dati["compratore_barattolo"] = bool(s and int(s["compratore"] or 0))
     if s and int(s["sats"] or 0) > 0:
         dati.update(sats=int(s["sats"]), netto=int(s["sats_compratore"] or 0),
                     totale=int(s["sats_venditore"] or 0))

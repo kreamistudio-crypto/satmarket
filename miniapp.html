@@ -104989,8 +104989,11 @@ function statoTestoP2P(o){
   if (typeof garanziaPrimaDelRecapitoP2P === 'function' && garanziaPrimaDelRecapitoP2P(o))
     /* ...e col PayCode di Barattozon il riquadro dice dove va il codice
        (7 dic 2026, testi di Andrea): parte da solo, dal telefono di chi
-       vende (`recapitoDaAutoInvio`), a scambio attivo */
-    return (typeof tabacchinoP2P === 'function' && tabacchinoP2P(o.metodi))
+       vende (`recapitoDaAutoInvio`), a scambio attivo. SOLO se il
+       PayCode e' davvero sulla riga (revisione della promozione): su un
+       ordine «SEPA, Contanti al tabacchino» chi vende puo' aver scelto
+       SEPA, e allora non c'e' niente che parta da solo */
+    return (o.tabacchino && o.tabacchino.testo)
       ? {t: 'Sats in garanzia ✓', d: 'Appena chi compra indica dove ricevere i sats, il tuo PayCode gli parte da solo quando apri Barattolo. Non devi fare niente.'}
       : {t: s.t, d: 'I tuoi sats sono in garanzia ✓: non devi fare niente.'};
   if (aspettaRecapitoP2P(o))
