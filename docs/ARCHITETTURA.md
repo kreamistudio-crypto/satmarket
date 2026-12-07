@@ -40169,6 +40169,14 @@ il foglio `estrazioneSheet`).
   (`viaEuroSoRigaDi`) per la pagina A; il cassetto «₿ On-chain» in
   `renderSalvadanaio` (`sdOcHTML`); il riquadro della chiave nel pannello
   (`boxChiaveSdOc`). Il perché: CANTIERI, «Il salvadanaio on-chain».
+  Dalla revisione della promozione (7 dic 2026 sera): niente indirizzi
+  su mainnet finché la chiave non è nel backup fuori sede
+  (`salvadanaio_oc_versamenti_aperti`, un backup finito almeno un'ora
+  dopo la nascita); un impegno con l'uscita già firmata conta nel dovuto
+  solo commissione e avanzo di rete; si vende al più il tetto
+  (`salvadanaio_oc_vendibili`), l'eccedenza si ritira e basta; la
+  soglia del salvadanaio in `viaEuroScelta`/`viaEuroSoMeglio` è sua
+  (`VIA_EURO_SOGLIA_SD`, 5%, minimo 2 €).
 - GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato):
   leva `AVVISI_PRIVATI_ATTIVO` (accesa). Un account entrato con Nostr
   (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza

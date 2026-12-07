@@ -22660,40 +22660,44 @@ async def salvadanaio_versa(req: Request, x_tg_init_data: str = Header(""),
     if tetto <= 0:
         raise HTTPException(503, "Il cambio non è disponibile: riprova fra poco")
     uid = int(user["id"])
-    con = db()
-    try:
-        _tabelle_salvadanaio(con)
-        mio = (salvadanaio_saldo(con, uid) + salvadanaio_bloccati(con, uid)
-               + _salvadanaio_in_arrivo(con, uid))
-    finally:
-        con.close()
-    if mio + sats > tetto:
-        resta = max(0, tetto - mio)
-        raise HTTPException(409, f"Il salvadanaio tiene al massimo "
-                                 f"{salvadanaio_tetto_detto()}: puoi versare ancora "
-                                 f"{_fmt_sats(resta)} sats")
-    inv = await crea_invoice_escrow(sats, "Barattolo salvadanaio",
-                                    expiry=SALVADANAIO_VERSA_SECONDI,
-                                    cassaforte=CASSAFORTE_SALVADANAIO)
-    adesso = int(time.time())
-    con = db()
-    try:
-        # il tetto si rilegge QUI, nel tratto senza await che scrive la
-        # riga: due richieste insieme non lo passano tutt'e due. La
-        # fattura rifiutata non la vede nessuno, e muore da sola.
-        if (salvadanaio_saldo(con, uid) + salvadanaio_bloccati(con, uid)
-                + _salvadanaio_in_arrivo(con, uid) + sats > tetto):
-            raise HTTPException(409, "Hai già un versamento in corso: "
-                                     "pagalo, o aspetta che scada")
-        con.execute("INSERT INTO salvadanaio_versamenti(tg_id, payment_hash, bolt11, "
-                    "sats, stato, creato, scade) VALUES(?,?,?,?,'attesa',?,?)",
-                    (uid, inv["payment_hash"], inv["payment_request"], sats,
-                     adesso, adesso + SALVADANAIO_VERSA_SECONDI))
-        con.commit()
-    finally:
-        con.close()
-    return {"payment_request": inv["payment_request"],
-            "payment_hash": inv["payment_hash"], "sats": sats}
+    # UNA MANO PER PERSONA (7 dic 2026, revisione della promozione): due
+    # «Versa» insieme non si incrociano mai, nemmeno fra la prima lettura
+    # del tetto e la riga scritta
+    async with _salvadanaio_mani[("versa", uid)]:
+        con = db()
+        try:
+            _tabelle_salvadanaio(con)
+            mio = (salvadanaio_saldo(con, uid) + salvadanaio_bloccati(con, uid)
+                   + _salvadanaio_in_arrivo(con, uid))
+        finally:
+            con.close()
+        if mio + sats > tetto:
+            resta = max(0, tetto - mio)
+            raise HTTPException(409, f"Il salvadanaio tiene al massimo "
+                                     f"{salvadanaio_tetto_detto()}: puoi versare ancora "
+                                     f"{_fmt_sats(resta)} sats")
+        inv = await crea_invoice_escrow(sats, "Barattolo salvadanaio",
+                                        expiry=SALVADANAIO_VERSA_SECONDI,
+                                        cassaforte=CASSAFORTE_SALVADANAIO)
+        adesso = int(time.time())
+        con = db()
+        try:
+            # il tetto si rilegge QUI, nel tratto senza await che scrive la
+            # riga: due richieste insieme non lo passano tutt'e due. La
+            # fattura rifiutata non la vede nessuno, e muore da sola.
+            if (salvadanaio_saldo(con, uid) + salvadanaio_bloccati(con, uid)
+                    + _salvadanaio_in_arrivo(con, uid) + sats > tetto):
+                raise HTTPException(409, "Hai già un versamento in corso: "
+                                         "pagalo, o aspetta che scada")
+            con.execute("INSERT INTO salvadanaio_versamenti(tg_id, payment_hash, bolt11, "
+                        "sats, stato, creato, scade) VALUES(?,?,?,?,'attesa',?,?)",
+                        (uid, inv["payment_hash"], inv["payment_request"], sats,
+                         adesso, adesso + SALVADANAIO_VERSA_SECONDI))
+            con.commit()
+        finally:
+            con.close()
+        return {"payment_request": inv["payment_request"],
+                "payment_hash": inv["payment_hash"], "sats": sats}
 
 
 def _accredita_versamento(payment_hash: str) -> bool:
@@ -23155,11 +23159,15 @@ def salvadanaio_libera_ordine(con, ordine_id: int) -> bool:
     return bool(imp and _salvadanaio_libera(con, imp, solo_attesa=True))
 
 
-def salvadanaio_premio(con, conto_id, metodo: str = ""):
+def salvadanaio_premio(con, conto_id, metodo: str = "", deposito: int = 0,
+                       fee=0, cambio: float = 0):
     """Il premio (in %) di un conto acceso, per lo sconto Sbaratto di
     `compra`; None = il conto non c'e' (sola lettura, fail-closed). Con
     la versione di Alan e' il premio del suo ordine nel libro per quel
-    `metodo` (None se non c'e')."""
+    `metodo` (None se non c'e'). Col premio a fasce del cassetto (7 dic
+    2026, revisione della promozione) quello della fascia di `deposito`,
+    la stessa regola di `salvadanaio_premio_di`: senza deposito, fee o
+    cambio quello di base."""
     try:
         c = (_conto_salvadanaio(con, conto_id=conto_id)
              if isinstance(conto_id, int) and not isinstance(conto_id, bool) else None)
@@ -23171,6 +23179,8 @@ def salvadanaio_premio(con, conto_id, metodo: str = ""):
         o = salvadanaio_ordine_per(salvadanaio_ordini_vivi(con, c["tg_id"]),
                                    salvadanaio_fiat(metodo), c["pronti"], metodo)
         return float(o["premio"]) if o else None
+    if deposito > 0 and fee and cambio:
+        return float(salvadanaio_premio_di(c, int(deposito), fee, float(cambio)))
     return float(c["premio"] or 0)
 
 
@@ -59955,8 +59965,10 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
             # col salvadanaio il premio e' quello del conto, non di un
             # ordine del libro
             if pct_sb and salvadanaio:
-                premio_sb = salvadanaio_premio(con, sd_conto,
-                                               str(d.get("metodo_euro") or ""))
+                metodo_sb = str(d.get("metodo_euro") or "")
+                premio_sb = salvadanaio_premio(
+                    con, sd_conto, metodo_sb, sats_giroconto, _fee_p2p_ora(),
+                    cambio_noto_ora(salvadanaio_fiat(metodo_sb).lower()) or 0)
             sb_max = (0 if premio_sb is None else sbaratto_sconto_massimo(
                 totale, totale - prot, pct_sb, premio_sb, _fee_p2p_ora()))
             sconto_sb = sconto_sbaratto_del_deposito(totale, sats_giroconto, sb_max)
@@ -152839,6 +152851,12 @@ SALVADANAIO_OC_TRASMISSIONI_MAX = 10
 SALVADANAIO_OC_RITRASMETTI_S = 1800
 # gli indirizzi di versamento si guardano per un mese (l'ultimo sempre)
 SALVADANAIO_OC_GUARDA_S = 30 * 86400
+# LA CHIAVE NEL BACKUP PRIMA DEI VERSAMENTI (7 dic 2026, revisione della
+# promozione): finche' un archivio fuori sede non l'ha portata via, un disco
+# perso sarebbero bitcoin persi. Il backup copia `chiavi/` all'inizio e
+# scrive `.ultimo-successo` alla fine: conta solo un backup finito almeno
+# un'ora dopo la nascita (uno partito prima e finito dopo non la contiene)
+SALVADANAIO_OC_BACKUP_MARGINE_S = 3600
 _salvadanaio_oc_mano = asyncio.Lock()       # una firma alla volta: le monete sono di tutti
 _salvadanaio_oc_mani = defaultdict(asyncio.Lock)
 _salvadanaio_oc_freno = {"fermo": False, "avvisato": 0, "uscite": 0, "tetto": set()}
@@ -152892,7 +152910,7 @@ def salvadanaio_oc_attivo() -> bool:
 def salvadanaio_oc_per(tg_id) -> bool:
     """Chi vede la parte on-chain del cassetto 🐷 (i moderatori soli
     finche' SALVADANAIO_SOLO_ADMIN lo dice, come quella Lightning)."""
-    if not salvadanaio_oc_attivo():
+    if not salvadanaio_oc_attivo() or not salvadanaio_oc_versamenti_aperti():
         return False
     return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id)
 
@@ -152942,7 +152960,17 @@ def salvadanaio_oc_stato_chiave() -> dict:
     return {"dove": "vps", "xpub": d["xpub"], "impronta": d.get("impronta", ""),
             "rete": d.get("rete", ""), "strada": d.get("strada", ""),
             "creata_il": nata, "file": _salvadanaio_oc_file(),
-            "backup_ultimo": ultimo, "nel_backup": ultimo >= nata > 0}
+            "backup_ultimo": ultimo,
+            "nel_backup": nata > 0 and ultimo >= nata + SALVADANAIO_OC_BACKUP_MARGINE_S}
+
+
+def salvadanaio_oc_versamenti_aperti() -> bool:
+    """Si possono dare indirizzi per versare? Su mainnet solo con la chiave
+    gia' nel backup fuori sede; sulle reti di prova (il collaudo non ha il
+    backup) sempre."""
+    if _onchain_rete_di_prova(ONCHAIN_RETE):
+        return True
+    return bool(salvadanaio_oc_stato_chiave().get("nel_backup"))
 
 
 def _salvadanaio_oc_xpub() -> str:
@@ -153073,10 +153101,18 @@ def salvadanaio_oc_in_arrivo(con, tg_id) -> int:
 
 
 def _salvadanaio_oc_tutti(con) -> int:
-    """Quanto devono tutti i salvadanai on-chain insieme: saldi + bloccati."""
+    """Quanto devono tutti i salvadanai on-chain insieme: saldi + bloccati.
+    Un acquisto con l'uscita gia' FIRMATA (7 dic 2026, revisione della
+    promozione) ha le monete gia' segnate spese, fuori dalla cassa: conta
+    solo quel che resta nel portafoglio, la commissione e l'avanzo della
+    riserva di rete (la rete in piu' e' `perso` dell'uscita). Prima contava
+    tutto fino a «pagato», e un'uscita ferma in rete faceva un falso «i
+    conti non tornano» che fermava i ritiri di tutti."""
     s = con.execute("SELECT COALESCE(SUM(sats),0) FROM salvadanaio_oc_movimenti").fetchone()[0]
-    b = con.execute("SELECT COALESCE(SUM(sats+commissione+rete),0) FROM "
-                    "salvadanaio_oc_impegni WHERE stato IN (?,?,?,?)",
+    b = con.execute("SELECT COALESCE(SUM(CASE WHEN i.uscita_id=0 OR u.id IS NULL "
+                    "THEN i.sats+i.commissione+i.rete ELSE i.commissione+MAX(0, "
+                    "i.rete-u.rete) END),0) FROM salvadanaio_oc_impegni i LEFT JOIN "
+                    "salvadanaio_oc_uscite u ON u.id=i.uscita_id WHERE i.stato IN (?,?,?,?)",
                     SALVADANAIO_VIVI).fetchone()[0]
     return int(s or 0) + int(b or 0)
 
@@ -153088,6 +153124,18 @@ def _salvadanaio_oc_cassa(con) -> int:
                     "uscita_id=0 AND (stato='buona' OR (stato='vista' AND nostra=1))"
                     ).fetchone()
     return int(r[0] or 0)
+
+
+def salvadanaio_oc_vendibili(con, tg_id) -> int:
+    """I sats che $₿aratto puo' vendere (7 dic 2026, revisione della
+    promozione): il saldo, ma mai oltre il tetto coi bloccati. Un
+    versamento non si puo' rifiutare, e il tetto si guardava solo quando si
+    chiede l'indirizzo: l'eccedenza resta sua e si ritira, ma non si vende."""
+    saldo = salvadanaio_oc_saldo(con, tg_id)
+    t = int(SALVADANAIO_ONCHAIN_TETTO_SATS or 0)
+    if t <= 0:
+        return saldo
+    return max(0, min(saldo, t - salvadanaio_oc_bloccati(con, tg_id)))
 
 
 def salvadanaio_oc_posto(con, tg_id) -> int:
@@ -153351,7 +153399,8 @@ async def _salvadanaio_oc_guarda_tetto(tg_id: int) -> None:
         await notifica_admin(
             f"🐷 <b>Salvadanaio on-chain oltre il tetto</b>: tg {int(tg_id)} ha "
             f"{_fmt_sats(dentro)} sats, il tetto è {_fmt_sats(t)}. I sats sono "
-            "suoi e restano: se serve, chiedetegli di ritirare l'eccedenza.",
+            "suoi e restano; l'eccedenza non va in vendita, si può solo "
+            "ritirare: se serve, chiedetegli di farlo.",
             argomento="moderazione")
 
 
@@ -153425,7 +153474,9 @@ async def _salvadanaio_oc_trasmetti(uscita_id: int) -> str:
         await onchain_mempool_invia(u["hex"])
     except ValueError as e:
         testo = str(e).lower()
-        if not any(x in testo for x in ("already", "known", "in block chain")):
+        # «already» copre «txn-already-known» e «already in block chain»;
+        # «known» da solo prendeva anche «unknown» (un rifiuto vero)
+        if not any(x in testo for x in ("already", "txn-already-known", "in block chain")):
             con = db()
             try:
                 con.execute("UPDATE salvadanaio_oc_uscite SET tentativi=tentativi+1, "
@@ -153547,7 +153598,7 @@ def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
         c = _conto_salvadanaio(con, conto_id=r["id"])
         if not c:
             continue
-        smax = salvadanaio_sats_max(salvadanaio_oc_saldo(con, c["tg_id"]) - rete, fee)
+        smax = salvadanaio_sats_max(salvadanaio_oc_vendibili(con, c["tg_id"]) - rete, fee)
         if smax < SALVADANAIO_OC_MIN_SATS:
             continue
         vivi = salvadanaio_oc_ordini_vivi(con, c["tg_id"]) if SALVADANAIO_DALL_ORDINE else None
@@ -153567,7 +153618,7 @@ def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
                 continue
             offerta = {"id": f"so{c['id']}{coda}", "conto": int(c["id"]),
                        "fiat": fiat, "metodi": o["metodi"], "premio": o["premio"],
-                       "sats_max": smax,
+                       "sats_max": smax, "sats_min": SALVADANAIO_OC_MIN_SATS,
                        "creato": int(c.get("aggiornato") or 0),
                        "minuti": SALVADANAIO_INVIO_S // 60}
             if "euro_max" in o:
@@ -153615,6 +153666,10 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
         c = None
     if not c or not c["acceso"] or int(c["tg_id"]) == int(compratore):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    # (7 dic 2026, revisione della promozione) sotto il minimo la rete
+    # costerebbe troppo: l'offerta non lo prende (`sats_min`), il server neanche
+    if int(deposito) < SALVADANAIO_OC_MIN_SATS:
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
     if salvadanaio_oc_troppi_vivi(con, compratore):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     fiat = salvadanaio_fiat(metodo)
@@ -153645,7 +153700,7 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
     if not buona:
         raise HTTPException(409, "Il prezzo è cambiato: riprova")
     commissione = salvadanaio_commissione(deposito, fee)
-    if salvadanaio_oc_saldo(con, c["tg_id"]) < deposito + commissione + int(rete):
+    if salvadanaio_oc_vendibili(con, c["tg_id"]) < deposito + commissione + int(rete):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     recapito = c["recapiti"].get(metodo, "").strip() or o["recapito"]
     return {"conto": c, "venditore": int(c["tg_id"]), "sats": int(deposito),
@@ -153658,7 +153713,7 @@ def salvadanaio_oc_blocca(con, p: dict, oc_ordine: int, compratore: int) -> bool
     i sats si bloccano (riga negativa) nello stesso colpo in cui nasce
     l'impegno. Falso = non basta piu'. Non committa."""
     tot = int(p["sats"]) + int(p["commissione"]) + int(p["rete"])
-    if salvadanaio_oc_saldo(con, p["venditore"]) < tot:
+    if salvadanaio_oc_vendibili(con, p["venditore"]) < tot:
         return False
     if salvadanaio_oc_troppi_vivi(con, compratore):
         return False
@@ -153922,6 +153977,7 @@ def salvadanaio_oc_stato(con, uid: int, per_me: bool) -> dict:
         "SELECT id, sats, rete, txid, stato, creato FROM salvadanaio_oc_uscite "
         "WHERE tipo='ritiro' AND tg_id=? ORDER BY id DESC LIMIT 3", (int(uid),))]
     return {"saldo": saldo, "bloccati": bloccati, "in_arrivo": arrivo,
+            "vendibili": salvadanaio_oc_vendibili(con, uid),
             "tetto": int(SALVADANAIO_ONCHAIN_TETTO_SATS or 0),
             "posto": salvadanaio_oc_posto(con, uid) if per_me else 0,
             "min": SALVADANAIO_OC_MIN_SATS, "attese": attese, "ritiri": ritiri,

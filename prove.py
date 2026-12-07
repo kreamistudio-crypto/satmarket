@@ -112582,6 +112582,12 @@ toggleFiltri();
 cambioVivo = false; delete NODI.rigaCambioFiltri;
 toggleFiltri(); NODI.filtroMinInp.value = '1000'; NODI.filtroMaxInp.value = '';
 setValuta('eur'); out.senza_cambio = stato();
+// 4) (7 dic 2026, revisione della promozione) «In palio» e $₿aratto stanno
+//    da soli anche dal foglio: «Offerte» spegne $₿aratto, $₿aratto spegne «In palio»
+filtroSbaratto = true; NODI.filtroLampoInp.checked = true; applicaFiltri();
+out.soli = [filtroSbaratto];
+NODI.filtroLampoInp.checked = false; filtroSbaratto = true; filtroPalio = true; applicaFiltri();
+out.soli.push(filtroSbaratto, filtroPalio);
 console.log(JSON.stringify(out));
 """
     f = _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8")
@@ -112596,6 +112602,9 @@ console.log(JSON.stringify(out));
         prova("il banco dei filtri risponde", "sì",
               "no: " + (r.stderr or r.stdout)[:300])
         return
+    prova("«Offerte» dal foglio spegne lo sconto $₿aratto, e $₿aratto spegne «In "
+          "palio» (insieme davano la griglia vuota; 7 dic 2026, revisione della "
+          "promozione)", [False, True, False], o.get("soli"))
     prova("a pannello aperto 50000 sats diventano 50,00 €, il vuoto resta "
           "vuoto", {"min": "50,00", "max": "", "ph": "Prezzo min (€)",
                     "riga": "Convertito al cambio di adesso"}, o["aperto_eur"])
@@ -168921,6 +168930,12 @@ def prove_scambi_schede():
     mini = open("miniapp.html", encoding="utf-8").read()
 
     # --- 1) LE SENTINELLE --------------------------------------------
+    i_t = mini.index("async function tornaAdessoP2P(id){")
+    torna = mini[i_t:mini.index("\n}\n", i_t)]
+    prova("dopo un gesto la scheda la sceglie la card accesa, non quella toccata "
+          "prima (7 dic 2026, revisione della promozione)", True,
+          "if (typeof p2pMieiScheda !== 'undefined') p2pMieiScheda = '';\n  go('p2pmiei');"
+          in torna and torna.index("p2pCardInEvidenza = {id: id") < torna.index("p2pMieiScheda = ''"))
     i_v = mini.index('<div class="view" id="view-p2pmiei"')
     vista = mini[i_v:mini.index('id="p2pScambioSparito"', i_v)]
     prova("le schede stanno nel blocco attaccato, sotto l'intestazione", True,
@@ -218666,7 +218681,10 @@ def prove_in_palio():
           "(dal riquadro e dal pannello)", [True, True, True],
           ["if (!acceso && id === 'palio') {\n    filtroLampo = false; filtroSconto = false;" in mini,
            "} else if (!acceso) filtroPalio = false;" in mini,
-           "if (filtroLampo || filtroSconto) filtroPalio = false;" in mini])
+           # (7 dic 2026, revisione della promozione) dal foglio spengono
+           # anche $₿aratto, e $₿aratto spegne «In palio»
+           "if (filtroLampo || filtroSconto) { filtroPalio = false; filtroSbaratto = false; }\n"
+           "  if (filtroSbaratto) filtroPalio = false;" in mini])
     prova("si azzera con gli altri e accende il tasto Filtri", [True, True],
           ["filtroSpedGratis = false; filtroSconto = false; filtroPalio = false;" in mini,
            "filtroPalio" in mini[mini.index("const filtriVivi = () =>"):][:400]])
@@ -232820,6 +232838,26 @@ def prove_salvadanaio():
     b.pagate.add(r2["payment_hash"])
     b.giro()
     prova("...e un versamento pagato a telefono chiuso lo accredita il giro", 300_000, b.saldo())
+    # DUE «VERSA» INSIEME (7 dic 2026, revisione della promozione): una mano
+    # per persona, il secondo aspetta il primo e legge il tetto gia' preso
+    b.chi[0] = 444
+    vera_fattura = amb["crea_invoice_escrow"]
+
+    async def fattura_lenta(*a, **k):
+        await asyncio.sleep(0)          # LNbits risponde dopo: l'altro entra
+        return await vera_fattura(*a, **k)
+    amb["crea_invoice_escrow"] = fattura_lenta
+
+    async def due():
+        return await asyncio.gather(amb["salvadanaio_versa"]({"sats": 200_000}, "", ""),
+                                    amb["salvadanaio_versa"]({"sats": 200_000}, "", ""),
+                                    return_exceptions=True)
+    ee = gira(due())
+    prova("due «Versa» insieme: uno solo passa, l'altro sa quanto puo' ancora versare",
+          [1, True], [sum(1 for e in ee if isinstance(e, dict)),
+                      any(getattr(e, "detail", "").endswith("puoi versare ancora 100.000 sats")
+                          for e in ee)])
+    amb["crea_invoice_escrow"] = vera_fattura
 
     # --- 4) LE OFFERTE DENTRO $₿ARATTO -----------------------------------
     b = banco()
@@ -233375,7 +233413,8 @@ const t = (k, ln, oc) => sdEroeHTML(Object.assign({saldo: 120000, solo_ritiro: f
   commissione_normale: 1.5, commissione_tua: 0}, k || {}), ln === undefined ? true : ln,
   oc === undefined ? {saldo: 300000} : oc).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 const r = {zero: t(), sconto: t({commissione_tua: 0.5}), ritiro: t({solo_ritiro: true}),
-  ignota: t({commissione_normale: null}), soloOc: t({}, false), senzaOc: t({}, true, null)};
+  ignota: t({commissione_normale: null}), soloOc: t({}, false), senzaOc: t({}, true, null),
+  oltre: t({}, false, {saldo: 1200000, vendibili: 1000000})};
 cambioVivo = false; r.senzaCambio = t();
 r.art = [1.5, 3, 0.5, 8, 11, 1, 2.25].map(sdPctArt);
 console.log(JSON.stringify(r));
@@ -233399,8 +233438,29 @@ console.log(JSON.stringify(r));
                in out.get("sconto", ""), out.get("ritiro"), out.get("ignota"),
                out.get("soloOc", "").split(" circa")[0], out.get("senzaOc", "").split(" circa")[0],
                "circa" not in out.get("senzaCambio", "x circa")])
+        prova("...on-chain conta i sats che si vendono davvero: oltre il tetto "
+              "l'eccedenza si ritira e basta (7 dic 2026, revisione della promozione)",
+              "Pronti per chi paga in euro 1000000 sats",
+              out.get("oltre", "").split(" circa")[0])
         prova("...e il percento ha l'articolo giusto", ["l'1,5%", "il 3%", "lo 0,5%", "l'8%",
               "l'11%", "l'1%", "il 2,25%"], out.get("art"))
+    js = ("let sdStato = null;\n" + _fn_js(mini, "function sdBozzaDaStato(){") + r"""
+const r = [];
+sdStato = {premio: 15, premio_min: -5, premio_max: 10, premio_soglia: 150, premio_sopra: 12};
+r.push((b => [b.premio, b.sopra])(sdBozzaDaStato()));
+sdStato = {premio: -8, premio_min: -5, premio_max: 10};
+r.push((b => [b.premio, b.sopra])(sdBozzaDaStato()));
+sdStato = {premio: 7, premio_min: -5, premio_max: 10};
+r.push((b => [b.premio, b.sopra])(sdBozzaDaStato()));
+console.log(JSON.stringify(r));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("la bozza del cassetto col premio di prima", "node non c'e'")
+    else:
+        prova("un premio salvato quando il tetto era il 15% parte dal tetto di adesso "
+              "(se no ogni Salva darebbe errore; 7 dic 2026, revisione della promozione)",
+              [[10, "10"], [-5, ""], [7, ""]], out)
     # LA PORTA IN CIMA AL PROFILO (7 dic 2026 sera, Andrea: «questo tasto
     # devono schiacciarlo tutti»): c'e' dove c'e' il cassetto, e lo apre
     js = ("const fmt = n => String(n);\n" + _fn_js(mini, "function sdPortaRiga(s){") + r"""
@@ -233932,6 +233992,13 @@ console.log(JSON.stringify(r));
           [[r.get("premio_soglia"), r.get("premio_sopra")],
            [st.get("premio_soglia"), st.get("premio_sopra")],
            [off[0].get("premio"), off[0].get("premio_soglia"), off[0].get("premio_sopra")]])
+    P, cid = amb["salvadanaio_premio"], off[0].get("conto")
+    prova("lo sconto Sbaratto col salvadanaio a fasce conta il premio della fascia "
+          "(7 dic 2026, revisione della promozione); senza deposito, fee o cambio "
+          "quello di base", [10.0, 5.0, 10.0],
+          [P(b.con, cid, "SEPA Instant", 100_000, FEE, CAMBIO),
+           P(b.con, cid, "SEPA Instant", 140_000, FEE, CAMBIO),
+           P(b.con, cid, "SEPA Instant")])
     prova("...un secondo premio non piu' basso non si salva", 400,
           b.come(VEND, amb["salvadanaio_imposta"], {
               "premio": 5, "premio_soglia": 150, "premio_sopra": 7, "metodi": [],
@@ -234408,6 +234475,28 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
     prova("solo ai moderatori finche' SALVADANAIO_SOLO_ADMIN", [False, True],
           [amb["salvadanaio_oc_per"](VEND), amb["salvadanaio_oc_per"](ADMIN)])
     amb["SALVADANAIO_SOLO_ADMIN"] = False
+    # LA CHIAVE NEL BACKUP PRIMA DEI VERSAMENTI (7 dic 2026, revisione della
+    # promozione): su mainnet (qui finta: la rete «non di prova») niente
+    # indirizzi finche' un backup finito almeno un'ora dopo la nascita
+    # non l'ha portata via
+    vera_prova = amb["_onchain_rete_di_prova"]
+    amb["_onchain_rete_di_prova"] = lambda r: False
+    segno = os.path.join(os.path.dirname(amb["DB"]), "backup", "fuori", ".ultimo-successo")
+    os.makedirs(os.path.dirname(segno), exist_ok=True)
+    nata = int(d["creata_il"])
+    esiti = [amb["salvadanaio_oc_per"](VEND),
+             b.come(VEND, amb["salvadanaio_oc_indirizzo"], "", "")]
+    for quando in (nata + 60, nata + amb["SALVADANAIO_OC_BACKUP_MARGINE_S"]):
+        open(segno, "w").write(str(quando))
+        esiti.append([amb["salvadanaio_oc_per"](VEND),
+                      amb["salvadanaio_oc_stato_chiave"]()["nel_backup"]])
+    prova("su mainnet niente indirizzi prima del backup (un backup finito un minuto "
+          "dopo la nascita non basta: poteva essere partito prima); dopo, si'",
+          [False, (404, "Non trovato"), [False, False], [True, True]], esiti)
+    os.remove(segno)
+    amb["_onchain_rete_di_prova"] = vera_prova
+    prova("...sulle reti di prova (il collaudo non ha il backup fuori sede) si' sempre",
+          True, amb["salvadanaio_oc_per"](VEND))
 
     # --- 2) IL VERSAMENTO: una conferma, una volta ---------------------
     r = b.come(VEND, amb["salvadanaio_oc_indirizzo"], "", "")
@@ -234451,6 +234540,11 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
     prova("un versamento oltre il tetto si accredita (i sats sono suoi) e i moderatori "
           "lo sanno una volta", [220_000, 1],
           [b.saldo(), sum(1 for t, _ in b.admin if "oltre il tetto" in t)])
+    prova("...ma l'eccedenza non va in vendita: si ritira e basta (7 dic 2026, "
+          "revisione della promozione: il tetto si guardava solo all'indirizzo)",
+          [205_000, 205_000],
+          [amb["salvadanaio_oc_vendibili"](b.con, VEND),
+           amb["salvadanaio_oc_stato"](b.con, VEND, True)["vendibili"]])
     amb["SALVADANAIO_ONCHAIN_TETTO_SATS"] = 1_000_000
 
     # --- 3) L'OFFERTA: solo con l'ordine «Vendi BTC» on-chain nel libro --
@@ -234715,6 +234809,47 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
            b2.come(VEND, b2.amb["salvadanaio_oc_ritira"],
                    {"indirizzo": fuori_di_qui("x"), "sats": 20_000}, "", "")[0],
            any("i conti non tornano" in t for t, _ in b2.admin)])
+    # UN PAGAMENTO FIRMATO E NON ANCORA IN RETE (7 dic 2026, revisione della
+    # promozione): le monete sono gia' spese, l'acquisto non e' ancora
+    # «pagato»; prima il dovuto lo contava intero e i conti «non tornavano»
+    b2 = banco()
+    b2.chiave()
+    b2.pieno(300_000)
+    cid2 = b2.conto()
+    b2.libro(premio=1.0)
+    b2.ordine_oc(31, 100_000)
+    imp31 = b2.compra(31, cid2)["impegno"]
+    b2.amb["_salvadanaio_oc_conferma"](imp31, VEND)
+    b2.muta[0] = True
+    gira(b2.amb["_salvadanaio_oc_paga"](imp31))
+    firmata = b2.con.execute("SELECT stato FROM salvadanaio_oc_uscite").fetchone()
+    gira(b2.amb["_salvadanaio_oc_quadratura"]())
+    prova("pagamento firmato e la rete muta: i conti tornano lo stesso, i ritiri "
+          "vanno, nessun allarme", ["firmata", "confermato", True, False, False],
+          [firmata and firmata[0], b2.imp(imp31)["stato"], b2.cassa_meno_dovuto() >= 0,
+           b2.amb["_salvadanaio_oc_freno"]["fermo"],
+           any("i conti non tornano" in t for t, _ in b2.admin)])
+    b2.muta[0] = False
+    b2.giro()
+    gira(b2.amb["_salvadanaio_oc_paga"](imp31))
+    gira(b2.amb["_salvadanaio_oc_quadratura"]())
+    prova("...trasmesso, pagato: i conti tornano ancora (avanza la commissione)",
+          ["pagato", b2.amb["salvadanaio_commissione"](100_000, FEE), False],
+          [b2.imp(imp31)["stato"], b2.cassa_meno_dovuto(),
+           b2.amb["_salvadanaio_oc_freno"]["fermo"]])
+    b2.amb["SALVADANAIO_DALL_ORDINE"] = False
+    b2.ordine_oc(32, 5_000)
+    prova("sotto il minimo (10.000 sats) il salvadanaio non paga un ordine: la rete "
+          "costerebbe troppo (7 dic 2026, revisione della promozione)",
+          (409, "Questa offerta non c'è più: riprova"), b2.compra(32, cid2, premio=0.0))
+    b2.amb["SALVADANAIO_DALL_ORDINE"] = True
+    b2.rifiuti.append("bad-txns-unknown-input")
+    r = b2.come(VEND, b2.amb["salvadanaio_oc_ritira"],
+                {"indirizzo": fuori_di_qui("sconosciuto"), "sats": 20_000}, "", "")
+    prova("un rifiuto della rete con «unknown» dentro e' un rifiuto, non un «gia' "
+          "conosciuta»: l'uscita resta firmata e si conta il tentativo",
+          ["firmata", 1], [r.get("stato"), b2.con.execute(
+              "SELECT tentativi FROM salvadanaio_oc_uscite WHERE tipo='ritiro'").fetchone()[0]])
     b3 = banco()
     b3.chiave()
     b3.pieno(900_000)
@@ -234828,6 +234963,8 @@ const fuori = {
     {id: 'sd6', sats_max: 900000, euro_min: 10, euro_max: 500},
     {id: 'so7', sats_max: 100000, metodi: ['Satispay'], premio: 2, fiat: 'EUR'},
     {id: 'so8', sats_max: 100000, euro_min: 20, euro_max: 20}], 50000).map(o => [o.id, o.euro, o.euroMax, o.salvadanaio]),
+  minimo: [viaEuroOrdiniSo([{id: 'so9', sats_max: 100000, sats_min: 10000, metodi: ['Satispay']}], 5000).length,
+           viaEuroOrdiniSo([{id: 'so9', sats_max: 100000, sats_min: 10000, metodi: ['Satispay']}], 10000).length],
   meglio: [viaEuroSoMeglio({euro: 105}, {euro: 100}).euro, viaEuroSoMeglio({euro: 106}, {euro: 100}).euro,
            viaEuroSoMeglio({euro: 22}, {euro: 20}).euro, viaEuroSoMeglio({euro: 23}, {euro: 20}).euro,
            viaEuroSoMeglio(null, {euro: 100}).euro, viaEuroSoMeglio({euro: 9}, null).euro],
@@ -234848,6 +234985,8 @@ console.log(JSON.stringify(fuori));
           "dal cassetto (senza cifra) qualunque cifra, a cifra fissa una sola",
           [["so4", 10, 500, True], ["so7", 1, 1e9, True], ["so8", 20, 0, True]],
           out.get("ordini"))
+    prova("pagina: sotto il minimo del server (`sats_min`) il salvadanaio non si "
+          "propone (7 dic 2026, revisione della promozione)", [0, 1], out.get("minimo"))
     prova("pagina: il salvadanaio vince entro la SUA soglia (5%, minimo 2 €: card di "
           "Andrea 7 dic 2026 sera), non oltre",
           [105, 100, 22, 20, 100, 9], out.get("meglio"))

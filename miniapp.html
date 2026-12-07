@@ -25110,8 +25110,11 @@ function applicaFiltri(){
   filtroAsta = !!el('filtroAstaInp').checked;
   filtroSpedGratis = !!el('filtroSpedGratisInp').checked;
   filtroSconto = !!el('filtroScontoInp').checked;
-  /* «In palio» sta da solo anche qui (vedi toccaScoperta) */
-  if (filtroLampo || filtroSconto) filtroPalio = false;
+  /* «In palio» e lo sconto $₿aratto stanno da soli anche qui (vedi
+     toccaScoperta; 7 dic 2026, revisione della promozione: «Offerte» o
+     «Sconti» dal foglio lasciavano acceso $₿aratto, e la griglia vuota) */
+  if (filtroLampo || filtroSconto) { filtroPalio = false; filtroSbaratto = false; }
+  if (filtroSbaratto) filtroPalio = false;
   filtroCond = el('filtroCondSel').value;
   filtroReg = el('filtroRegSel').value;
   el('filtriBtn').classList.toggle('attivo', filtriVivi());
@@ -95254,11 +95257,16 @@ async function caricaSalvadanaio(){
 function sdBozzaDaStato(){
   const s = sdStato || {};
   const soglia = Number(s.premio_soglia) || 0;
-  return {premio: Number(s.premio) || 0, metodi: (s.metodi || []).slice(),
+  /* un premio salvato quando il tetto era piu' alto (15%, prima del 7 dic
+     2026) parte dal tetto di adesso: se no ogni Salva darebbe errore */
+  const lo = typeof s.premio_min === 'number' ? s.premio_min : -5;
+  const hi = typeof s.premio_max === 'number' ? s.premio_max : 10;
+  const tra = v => Math.min(hi, Math.max(lo, Number(v) || 0));
+  return {premio: tra(s.premio), metodi: (s.metodi || []).slice(),
           recapiti: Object.assign({}, s.recapiti || {}), acceso: !!s.acceso,
           /* la seconda fascia: `fasce` dice se la riga e' aperta */
           fasce: soglia > 0, soglia: soglia > 0 ? String(soglia) : '',
-          sopra: soglia > 0 ? String(Number(s.premio_sopra) || 0).replace('.', ',') : ''};
+          sopra: soglia > 0 ? String(tra(s.premio_sopra)).replace('.', ',') : ''};
 }
 function renderSalvadanaio(){
   const box = el('salvadanaioBlocco'), sez = el('accSalvadanaio');
@@ -95371,7 +95379,10 @@ function sdPctArt(x){
    chiaro»): la meta' di chi vende di uno scambio P2P barrata, e quel che
    paga dal salvadanaio. I due numeri li da' il server */
 function sdEroeHTML(s, lnSi, oc){
-  const liberi = (lnSi ? Number(s.saldo) || 0 : 0) + (oc ? Number(oc.saldo) || 0 : 0);
+  /* on-chain i sats che si vendono davvero: mai oltre il tetto (un
+     versamento grosso resta suo, ma l'eccedenza si ritira e basta) */
+  const ocVende = oc ? (typeof oc.vendibili === 'number' ? oc.vendibili : Number(oc.saldo) || 0) : 0;
+  const liberi = (lnSi ? Number(s.saldo) || 0 : 0) + ocVende;
   const normale = s.commissione_normale, tua = s.commissione_tua;
   const sconto = !s.solo_ritiro && typeof normale === 'number' && typeof tua === 'number' && tua < normale;
   return '<div class="sd-eroe"><span class="sd-stella" style="left:9%;top:16px"></span>'
@@ -95951,6 +95962,8 @@ function viaEuroOrdiniSo(offerte, sats){
   const fuori = [];
   for (const x of (Array.isArray(offerte) ? offerte : [])) {
     if (!x || !viaEuroSoId(x.id) || !(Number(x.sats_max) >= sats)) continue;
+    /* sotto il minimo del server (7 dic 2026): la rete costerebbe troppo */
+    if (Number(x.sats_min) > 0 && sats < Number(x.sats_min)) continue;
     const emin = Number(x.euro_min) || 0, emax = Number(x.euro_max) || 0;
     const riga = {id: String(x.id), lato: 'sell', fiat: x.fiat || 'EUR', stato: 'pending',
                 euro: emax > 0 ? emin : 1,
@@ -131919,6 +131932,10 @@ async function tornaAdessoP2P(id){
   if (typeof p2pCampiOrdine !== 'undefined') p2pCampiOrdine = '';
   p2pCardInEvidenza = {id: id, da: Date.now()};
   diarioP2P('gesto ' + String(id).slice(0, 8) + ': fatto, torno a «I miei scambi» (' + o.stato + ')');
+  /* la scheda la sceglie la card appena accesa, non quella toccata prima
+     (7 dic 2026, revisione della promozione: da «Le tue offerte» uno
+     scambio appena preso finiva nella scheda nascosta) */
+  if (typeof p2pMieiScheda !== 'undefined') p2pMieiScheda = '';
   go('p2pmiei');
   portaAVistaCardP2P(id);
   return true;

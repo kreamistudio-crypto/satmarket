@@ -1537,8 +1537,10 @@ Niente config da toccare: la chiave nasce dal pannello. Sono bitcoin veri
 il riquadro «🐷 Chiave del salvadanaio on-chain» → «🐷 Crea la chiave del
 salvadanaio on-chain» → «Crea la chiave». Il riquadro deve dire l'impronta
 e la rete «mainnet». Fino al prossimo backup fuori sede (alle 04:30, o al
-prossimo deploy) dice «⚠️ senza backup»: prima di versare cifre grosse,
-aspetta che dica «✅ È nel backup fuori sede».
+prossimo deploy, almeno un'ora dopo la nascita) dice «⚠️ senza backup»,
+e la parte on-chain del cassetto NON si vede: niente indirizzi per versare
+finché la chiave non è nel backup (7 dic 2026, revisione della
+promozione). Quando dice «✅ È nel backup fuori sede», compare da sola.
 
 **2) Sola lettura, sul VPS (root)**, che il file ci sia e sia chiuso:
 ```
@@ -1551,13 +1553,13 @@ deve dire `-rw-------`. Il file NON si apre e non si copia in chat.
 compra, iPhone vende l'oggetto). NIENTE ordine nel libro P2P (7 dic 2026
 sera): premio e metodi stanno nel cassetto, e la liquidità la vede solo
 $₿aratto.
-1. Andrea: Profilo → Incassi → «🐷 Salvadanaio di vendita»: «Il premio
-   che chiedi sul cambio» 0%, «Come ricevi gli euro» Bonifico istantaneo
-   coi tuoi dati, «Vendi dal salvadanaio: Acceso», «Salva» (vale anche
-   per la parte on-chain).
-2. Andrea: nello stesso cassetto → «₿ On-chain» → «Versa»: manda 30.000
-   sats all'indirizzo dal tuo wallet. Dopo una conferma: «Liberi: 30.000
-   sats» e il bot «🐷 Sono arrivati…».
+1. Andrea: Profilo → il tasto nero in cima (o Wallet e incassi →
+   «$₿aratto Salvadanaio di vendita»): «1 Il premio che vuoi» 0%,
+   «2 Come ricevi gli euro» Bonifico istantaneo coi tuoi dati,
+   «In vendita» acceso, «Salva» (vale anche per la parte on-chain).
+2. Andrea: nello stesso cassetto, tasca «On-chain» → «＋ Versa»: manda
+   30.000 sats all'indirizzo dal tuo wallet. Dopo una conferma la tasca
+   dice 30.000 «sats liberi» e il bot «🐷 Sono arrivati…».
 3. iPhone: un oggetto da ~15 € pagabile on-chain.
 4. Top34: l'oggetto → «$₿aratto» → «Continua»: la pagina in euro coi
    dati di Andrea. Nel cassetto di Andrea: «Bloccati per acquisti in
