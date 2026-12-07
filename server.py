@@ -93689,9 +93689,14 @@ def _pref_rete_vista_p2p(riga) -> dict:
                 return p2p_chf_ammesso(tg)
             if v in ("ETH", "XMR", "USDE"):
                 return bool(coin and coin(tg))
-            # le monete nuove (7 dic 2026, p2p-reti-monete): anche la loro leva
+            # le monete nuove (7 dic 2026, p2p-reti-monete): come le altre
+            # monete, e la loro leva NON le toglie (revisione della
+            # promozione): la leva e' un interruttore d'emergenza, non una
+            # perdita. Chi aveva scelto «solo Solana» a leva spenta resta
+            # zitto (le code non mettono gli ordini delle monete nuove) e
+            # non sente «tutte»; a leva riaccesa torna a sentire le sue
             if v in ("SOL", "BNB", "LTC", "TRX", "DOGE", "ZEC", "USDC"):
-                return bool(coin and coin(tg)) and P2P_MONETE_NUOVE_ATTIVO is True
+                return bool(coin and coin(tg))
             return True
         pref["valute"] = [v for v in pref["valute"] if _vista(v)]
     return pref
@@ -139147,6 +139152,11 @@ async def p2p_onchain_cauzione_chiedi(oid: int, req: Request,
             raise HTTPException(409, "È il tuo ordine: non puoi prenderlo")
         if o["stato"] != "pending" or int(o["scade"]) <= adesso:
             raise HTTPException(409, "Quest'ordine non è più nel libro")
+        # (7 dic 2026, revisione della promozione) la leva delle monete
+        # nuove vale anche qui, come alla presa: a leva spenta niente
+        # cauzione bloccata per uno scambio che poi non si può prendere
+        if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):
+            raise HTTPException(409, "Questa moneta adesso non è accesa")
         scelto = p2p_onchain_metodo_presa(o, d.get("metodo"))
         # (4 dic 2026 notte, revisione della promozione) la leva della posta
         # e la sua porticina valgono anche qui, non solo alla pubblicazione

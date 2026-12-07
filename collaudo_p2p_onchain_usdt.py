@@ -550,7 +550,8 @@ def main():
     # 2): Litecoin con un indirizzo vero della rete e la porta chiusa di
     # MWEB, Zcash solo trasparente, gli USDT anche su Solana, e la leva
     # d'emergenza delle sole nuove (`P2P_MONETE_NUOVE_ATTIVO`): spenta, il
-    # libro le nasconde, pubblicare dice 400 e prendere 409; USDe resta
+    # libro le nasconde, pubblicare dice 400, prendere e la cauzione 409;
+    # USDe resta
     print("\n[le monete nuove: gli indirizzi giusti, le porte chiuse, la leva]")
     # gli scambi di sopra restano aperti: il tetto per persona si allarga,
     # come i freni (che esista lo dice il collaudo del P2P on-chain)
@@ -590,6 +591,11 @@ def main():
     r = gesto(888, oid7, "prendi")
     prova("...prenderlo e' 409, col perche'", (409, "Questa moneta adesso non è accesa"),
           (r.status_code, r.json().get("detail")))
+    # (7 dic 2026, revisione della promozione) ...e la cauzione neanche: a
+    # leva spenta nessuna hold bloccata per uno scambio che poi non si prende
+    r = gesto(888, oid7, "cauzione")
+    prova("...e chiedere la cauzione pure: 409, col perche'",
+          (409, "Questa moneta adesso non è accesa"), (r.status_code, r.json().get("detail")))
     r = pubblica(999, metodi=["SOL (Solana) 0.350000"], recapito=SOL, euro_cent=None)
     prova("...una moneta nuova non si pubblica: 400, col perche'",
           (400, "Questa moneta adesso non è accesa"), (r.status_code, r.json().get("detail")))
@@ -608,6 +614,12 @@ def main():
           (r.status_code, r.json().get("detail")))
     SRV.P2P_MONETE_NUOVE_ATTIVO = True
     SRV._p2p_onchain_rifai_foto()
+    # la controprova: riaccesa la cauzione risponde come sempre (quest'ordine
+    # non la vuole), quindi il 409 di prima era la leva
+    r = gesto(888, oid7, "cauzione")
+    prova("riaccesa, la cauzione risponde come sempre (quest'ordine non la vuole)",
+          (409, "Per quest'ordine non serve nessuna cauzione"),
+          (r.status_code, r.json().get("detail")))
     r = gesto(888, oid7, "prendi")
     prova("riaccesa, l'ordine in LTC si prende", 200,
           (r.status_code, r.json().get("detail")) if r.status_code != 200 else 200)

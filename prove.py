@@ -127976,6 +127976,45 @@ def prove_avvisi_nuovi_ordini():
               "SELECT ordine FROM p2p_avvisi_nuovi WHERE tg_id=?", (tg,))) for tg in (801, 802, 803)},
            tuple(con4.execute("SELECT euro, metodi FROM p2p_avvisi_nuovi WHERE ordine LIKE 'x2%'")
                  .fetchone() or ())))
+    # LE MONETE NUOVE A LEVA SPENTA (7 dic 2026, revisione della promozione
+    # del cantiere p2p-reti-monete): la leva e' un interruttore d'emergenza,
+    # non toglie la scelta. 821 vuole solo Solana, 822 euro e Solana, 823
+    # tutto. A leva spenta 821 resta ZITTO — prima la sua lista restava
+    # vuota, cioe' «tutte», e gli arrivava ogni ordine in euro — e l'ordine
+    # in SOL non arriva a nessuno; a leva riaccesa 821 torna a sentire Solana
+    con7 = sqlite3.connect(":memory:")
+    con7.row_factory = sqlite3.Row
+    con7.executescript(schema.replace("avvisi_nuovi_soglia TEXT DEFAULT '');",
+                                      "avvisi_nuovi_soglia TEXT DEFAULT '', "
+                                      "avvisi_nuovi_rete TEXT DEFAULT '', "
+                                      "avvisi_nuovi_valuta TEXT DEFAULT '', "
+                                      "avvisi_nuovi_metodi TEXT DEFAULT '');"))
+    for _tg, _v in ((821, "|SOL|"), (822, "|EUR|SOL|"), (823, "")):
+        con7.execute("INSERT INTO utenti VALUES(?,1,1,'','','',?,'')", (_tg, _v))
+    con7.commit()
+    _nuove_prima = (amb.get("p2p_coin_ammesso"), amb.get("P2P_COIN_METODI"),
+                    amb.get("P2P_MONETE_NUOVE_ATTIVO"))
+
+    def coda7():
+        return {tg: sorted(r[0] for r in con7.execute(
+            "SELECT ordine FROM p2p_avvisi_nuovi WHERE tg_id=?", (tg,))) for tg in (821, 822, 823)}
+    amb.update(p2p_coin_ammesso=lambda tg: True, P2P_COIN_METODI={"SOL (Solana)": "SOL"},
+               P2P_MONETE_NUOVE_ATTIVO=False)
+    accoda(con7, [ev("n1", T, amt="51500"), ev("n2", T, pm=("SOL (Solana) 0.35",), amt="51500")],
+           CAMBIO, T)
+    coda_spenta = coda7()
+    amb["P2P_MONETE_NUOVE_ATTIVO"] = True
+    accoda(con7, [ev("n3", T, amt="51500"), ev("n4", T, pm=("SOL (Solana) 0.35",), amt="51500")],
+           CAMBIO, T)
+    coda_accesa = coda7()
+    amb.update(p2p_coin_ammesso=_nuove_prima[0], P2P_COIN_METODI=_nuove_prima[1],
+               P2P_MONETE_NUOVE_ATTIVO=_nuove_prima[2])
+    prova("LE MONETE NUOVE A LEVA SPENTA: chi vuole solo Solana resta zitto (non sente «tutte»), "
+          "chi vuole anche l'euro sente l'euro, chi vuole tutto pure, e l'ordine in SOL non "
+          "arriva a nessuno; a leva riaccesa chi vuole Solana la risente (la controprova: e' la leva)",
+          ({821: [], 822: ["n1"], 823: ["n1"]},
+           {821: ["n4"], 822: ["n1", "n3", "n4"], 823: ["n1", "n3", "n4"]}),
+          (coda_spenta, coda_accesa))
     # GLI USDT COI METODI ALTRUI (24 nov 2026, cantiere avvisi-usdt-metodi):
     # la 🔔 di Andrea per un ordine in USDT scritto da un altro client Mostro
     # («USDT/USDC (Solana - …)»), che l'app nasconde e al tocco «non c'e'
@@ -176728,14 +176767,20 @@ def prove_p2p_monete_nuove():
            len(re.findall(r"(?m)^P2P_MONETE_NUOVE_ATTIVO = True$",
                           open("config_esempio.py", encoding="utf-8").read())),
            src.count('profilo["p2p_coin_nuove"] = P2P_MONETE_NUOVE_ATTIVO is True')))
+    _no409 = ('if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):\n            raise HTTPException(409, '
+              '"Questa moneta adesso non è accesa")')
+    _cauz = pezzo("p2p_onchain_cauzione_chiedi")
     prova("I FILI DELLA LEVA SUL SERVER: il libro on-chain le nasconde, pubblicare e prendere le "
-          "rifiutano, gli avvisi e il canale tacciono",
-          [True] * 5,
+          "rifiutano, la cauzione pure (prima che nasca la hold su LND), gli avvisi e il canale "
+          "tacciono",
+          [True] * 6,
           ["if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):\n            continue" in src,
            'if p2p_metodi_nuovi_spenti(metodi):\n        raise HTTPException(400, "Questa moneta adesso non è accesa")'
            in src,
-           'if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):\n            raise HTTPException(409, '
-           '"Questa moneta adesso non è accesa")' in src,
+           _no409 in pezzo("p2p_onchain_prendi"),
+           # (7 dic 2026, revisione della promozione) la cauzione chiesta a
+           # leva spenta si bloccava, e poi la presa diceva 409
+           _no409 in _cauz and _cauz.index(_no409) < _cauz.index('_lnd_cauzione("POST"'),
            "if p2p_metodi_nuovi_spenti(metodi):\n        return 0" in pezzo("_accoda_onchain_nuovo_p2p")
            and '_mn = globals().get("p2p_metodi_nuovi_spenti")' in pezzo("_accoda_nuovi_p2p"),
            "p2p_metodi_nuovi_spenti([nome])" in src])
