@@ -1558,3 +1558,9 @@ frase: Negli scambi P2P on-chain anche gli ordini in moneta possono avere un min
 dove: il foglio «Pubblica» del P2P on-chain scelta una moneta («Fino a» e «Da»), la card dell'ordine e «Quanto vuoi scambiare?» di chi prende.
 leva: P2P_INTERVALLO_MONETE
 pubblico: sì
+
+## 2026-12-07 · sbaratto-usdt
+frase: Con $₿aratto ora paghi anche in USDT, su Tron, Ethereum o Solana: in cassa, sotto il tasto nero, scegli € Euro o USDT (con «Solo euro» vedi solo gli euro). Chi vende dal salvadanaio di vendita può ricevere USDT, e in home la linguetta dice «Non hai sats? Paga in euro o USDT».
+dove: la cassa di un oggetto (sotto il tasto «$₿aratto»), la pagina dell'ordine («Manda N USDT su …»), il cassetto «Salvadanaio di vendita» («Come ricevi euro o USDT») e la home.
+leva: VIA_EURO_USDT
+pubblico: no

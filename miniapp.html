@@ -12531,6 +12531,21 @@
   .btn-sbaratto .sb-pre{font-size:15px;font-weight:800;line-height:1;margin-right:7px;white-space:nowrap}
   .btn-sbaratto .sb-pre + .logo-sb{font-size:21px}
   .sb-nota{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;margin-top:6px}
+  /* «Solo euro» (7 dic 2026, cantiere sbaratto-usdt): acceso di serie, spento compaiono gli USDT */
+  .sb-valute{margin:12px 0 0;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+  .sb-ico{width:22px;height:22px;flex:none;vertical-align:middle}
+  .sb-scelta .sb-ico{width:17px;height:17px;margin:-3px 2px 0 0}
+  .conto-cur .sb-ico{width:16px;height:16px;margin-top:-2px}
+  .sb-solo{display:flex;align-items:center;gap:10px;width:100%;font:inherit;font-size:14px;font-weight:800;color:var(--ink);
+    background:none;border:0;padding:0;cursor:pointer;text-align:left}
+  .sb-solo .sd-sw{width:46px;height:28px}
+  .sb-solo .sd-sw::after{width:22px;height:22px}
+  .sb-solo.on .sd-sw{background:#1B8B54}
+  .sb-solo.on .sd-sw::after{left:21px}
+  .sb-moneta{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 0}
+  .sb-moneta button{display:flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-size:14px;font-weight:800;
+    color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:9px 6px;cursor:pointer}
+  .sb-moneta button.on{border-color:var(--sats);background:rgba(247,147,26,.10)}
   /* L'ETICHETTA DEL RISPARMIO (4 dic 2026, foto approvata da Andrea): esce
      dall'angolo del tab euro, verde, e pulsa */
   .sb-scelta{position:relative}
@@ -38575,11 +38590,12 @@ function contoRighe(c){
    oggi; '' senza cambio. */
 function viaEuroTotaleSotto(tot, offerta, esatti){
   if (!(tot > 0) || !offerta) return '';
-  const chf = offerta.fiat === 'CHF';
-  const e = (!chf && esatti && Number(esatti) > 0) ? Number(esatti)
-    : tot * viaEuroPerSat(chf ? 'CHF' : 'EUR');
+  /* (7 dic 2026, cantiere sbaratto-usdt) ...o USDT */
+  const f = viaEuroFiat(offerta);
+  const e = (f === 'EUR' && esatti && Number(esatti) > 0) ? Number(esatti)
+    : tot * viaEuroPerSat(f);
   if (!(e > 0)) return '';
-  return '≈ ' + fmtEur(e) + (chf ? ' CHF' : ' €');
+  return '≈ ' + fmtEur(e) + ' ' + viaEuroSegno(offerta);
 }
 /* «Chiedi info» → la pagina del venditore, coi ponti di contatto che
    vivono gia' la'. Il codice negozio arriva dagli annunci del pacco.
@@ -39476,10 +39492,13 @@ function barreCorri(box, barraDa){
 function toggleValuta(oSb){
   if (oSb && typeof viaEuroInEuro === 'function') {
     const eur = viaEuroInEuro();
-    const segno = String(oSb.fiat || '').toUpperCase() === 'CHF' ? 'CHF' : '€';
-    return `<span class="cur-seg inriga conto-cur" title="Come paghi: in ${segno === 'CHF' ? 'franchi' : 'euro'} con $₿aratto o in sats">
+    const f = String(oSb.fiat || '').toUpperCase();
+    const segno = f === 'CHF' ? 'CHF' : '€';
+    /* in USDT il logo vero di Tether (7 dic 2026, cantiere sbaratto-usdt) */
+    const tasto = f === 'USDT' && typeof VIA_EURO_ICO_USDT === 'string' ? VIA_EURO_ICO_USDT : segno;
+    return `<span class="cur-seg inriga conto-cur" title="Come paghi: in ${f === 'USDT' ? 'USDT' : segno === 'CHF' ? 'franchi' : 'euro'} con $₿aratto o in sats">
     <button type="button" data-paga="sats" class="${eur ? '' : 'active'}" aria-pressed="${!eur}" onclick="viaEuroScegli(false)">₿</button>
-    <button type="button" data-paga="eur" class="${eur ? 'active' : ''}" aria-pressed="${eur}" onclick="viaEuroScegli(true)">${segno}</button>
+    <button type="button" data-paga="eur" class="${eur ? 'active' : ''}" aria-pressed="${eur}" onclick="viaEuroScegli(true)">${tasto}</button>
   </span>`;
   }
   return `<span class="cur-seg inriga conto-cur" title="Mostra i prezzi in euro o in sats">
@@ -48929,11 +48948,11 @@ function sbarattoConSconto(l){
 }
 const sbarattoRiquadro = () => `
     <div class="scoprire-card occ-sbaratto${filtroSbaratto ? ' attiva' : ''}" role="button" tabindex="0"
-         data-sbaratto="1" aria-label="$₿aratto: non hai sats? Paga in euro" aria-pressed="${filtroSbaratto ? 'true' : 'false'}"
+         data-sbaratto="1" aria-label="$₿aratto: non hai sats? ${viaEuroPagaIn()}" aria-pressed="${filtroSbaratto ? 'true' : 'false'}"
          onclick="toccaSbarattoRiquadro()"
          onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toccaSbarattoRiquadro();}">
       <span class="sb-occ-tasto"><span class="stella" aria-hidden="true"></span><span class="sb-occ-riga">${viaEuroLogo()}</span></span>
-      <span class="sb-occ-coda">Non hai sats? ${viaEuroValuta() === 'CHF' ? 'Paga in franchi' : 'Paga in euro'}<button type="button" class="sb-occ-info" aria-label="Come funziona"
+      <span class="sb-occ-coda">Non hai sats? ${viaEuroPagaIn()}<button type="button" class="sb-occ-info" aria-label="Come funziona"
               onclick="event.stopPropagation();apriSbarattoSpiega()">i</button></span>
     </div>`;
 function toccaSbarattoRiquadro(){
@@ -93555,6 +93574,7 @@ let sbarattoAnnunci = {};
 let myViaEuroMax = 0;       // il tetto in euro, da /api/me (100)
 let myViaEuroTettoSats = 0; // il tetto in sats del giroconto, da /api/me (0 = non detto)
 let myViaEuroOc = false;    // anche gli ordini P2P on-chain (27 nov 2026), da /api/me
+let myViaEuroUsdt = false;  // anche in USDT (7 dic 2026, sbaratto-usdt), da /api/me
 let viaEuroSats = 0;        // il totale dell'ordine dell'ultima porta accesa
 let viaEuroLibroTentato = 0;
 /* i metodi di chi compra senza sats: i VELOCI in euro (25 nov 2026,
@@ -93611,21 +93631,52 @@ function sceltaViaEuroValuta(v){
   try { if (v) localStorage.setItem('viaEuroValuta', v); else localStorage.removeItem('viaEuroValuta'); } catch(e) {}
   renderViaEuroValutaProfilo();
 }
-/* quanti euro (o franchi) vale un sat, per la valuta di «Non hai sats?» */
+/* quanti euro (o franchi, o USDT) vale un sat, per la valuta di «Non hai sats?» */
 function viaEuroPerSat(valuta){
   if (valuta === 'CHF') return (typeof chfPerSat === 'number' && chfPerSat > 0) ? chfPerSat : 0;
+  /* (7 dic 2026, cantiere sbaratto-usdt) 1 USDT = 1 $, come il nodo */
+  if (valuta === 'USDT') return (typeof usdPerSat === 'number' && usdPerSat > 0) ? usdPerSat : 0;
   return (cambioVivo && eurPerSat > 0) ? eurPerSat : 0;
 }
+/* $₿ARATTO ANCHE IN USDT (7 dic 2026, cantiere sbaratto-usdt; Andrea: «si
+   può far pagare sbaratto anche con USDT? nel peer to peer ci sono molti
+   ordini USDT», poi la card «Sì, Lightning e on-chain» coi testi della
+   bozza e «anche la pagina del salvadanaio di vendita»). Gli USDT sono la
+   TERZA valuta di chi paga, accanto a euro e franchi: chi vende sats per
+   USDT nel P2P (Lightning e on-chain) o dal salvadanaio riceve gli USDT, e
+   i sats vanno dritti al deposito dell'ordine, come con gli euro. Chi paga
+   sceglie in cassa con le pillole «€ Euro · ₮ USDT» (solo se ci sono
+   tutte e due le offerte); le regole della scelta sono le stesse, contate
+   in USDT. I metodi sono le reti USDT che si offrono adesso (Solana con la
+   sua leva). Solo a chi il server lo dice (`myViaEuroUsdt`: la leva
+   VIA_EURO_USDT e gli USDT nel P2P). */
+function viaEuroMetodiDi(valuta){
+  if (valuta === 'CHF') return VIA_EURO_METODI_CHF;
+  if (valuta === 'USDT') return typeof metodiUsdtVistiP2P === 'function' ? metodiUsdtVistiP2P() : [];
+  return VIA_EURO_METODI;
+}
+/* PURA: la valuta di una riga di $₿aratto (scambio, offerta, riga finta) */
+function viaEuroFiat(o){
+  const f = String((o && o.fiat) || '').toUpperCase();
+  return f === 'CHF' || f === 'USDT' ? f : 'EUR';
+}
 /* le parole di un testo (mai HTML: «via-euro» nelle classi) nella valuta
-   dello scambio: in franchi, quelle gia' approvate del P2P in CHF */
+   dello scambio: in franchi, quelle gia' approvate del P2P in CHF; in
+   USDT, quelle del P2P in USDT (7 dic 2026) */
 function viaEuroDi(o, testo){
-  return (o && String(o.fiat || '').toUpperCase() === 'CHF' && typeof paroleUsdtP2P === 'function')
+  return (o && viaEuroFiat(o) !== 'EUR' && typeof paroleUsdtP2P === 'function')
     ? paroleUsdtP2P(o, testo) : testo;
 }
-/* PURA: il segno della cifra nella valuta dello scambio, «€» o «CHF»
-   (revisione del 4 dic: la pagina A scriveva «€» anche ai franchi) */
+/* PURA: il segno della cifra nella valuta dello scambio, «€», «CHF» o
+   «USDT» (revisione del 4 dic: la pagina A scriveva «€» anche ai franchi) */
 function viaEuroSegno(o){
-  return o && String(o.fiat || '').toUpperCase() === 'CHF' ? 'CHF' : '€';
+  const f = viaEuroFiat(o);
+  return f === 'EUR' ? '€' : f;
+}
+/* PURA: la rete USDT di un metodo, per i testi di chi paga («Tron»), o '' */
+function viaEuroReteUsdt(metodo){
+  const r = typeof reteUsdtDaMetodoP2P === 'function' ? reteUsdtDaMetodoP2P(metodo) : null;
+  return r ? r.nome : '';
 }
 /* i metodi che chi compra ha detto di NON avere («Non ho Revolut»): solo
    in memoria, finche' l'app resta aperta */
@@ -93923,8 +93974,81 @@ function viaEuroMieiVivi(tutti){
   }
   return out;
 }
-/* l'offerta di adesso per un ordine da `sats`, col libro che c'e' */
+/* LA SCELTA FRA EURO E USDT (7 dic 2026, cantiere sbaratto-usdt): '' =
+   chi paga non ha toccato le pillole (vale la sua valuta, euro o franchi,
+   e gli USDT solo se nella sua valuta non c'e' niente), 'USDT' o 'fiat'
+   dopo il tocco. Resta finche' l'app e' aperta, come l'interruttore. */
+let viaEuroMoneta = '';
+/* le due offerte di adesso, nella valuta di chi paga e in USDT (null
+   dove non c'e'), per le pillole e per la scelta */
+function viaEuroOfferte(sats){
+  const fiat = viaEuroOffertaIn(sats, viaEuroValuta());
+  const usdt = myViaEuroUsdt ? viaEuroOffertaIn(sats, 'USDT') : null;
+  return {fiat, usdt};
+}
+/* l'offerta di adesso per un ordine da `sats`, col libro che c'e': quella
+   della moneta scelta, o l'altra se in quella non c'e' niente */
 function viaEuroOfferta(sats){
+  if (!viaEuroPerMe() || !(sats > 0)) return null;
+  const x = viaEuroOfferte(sats);
+  /* L'INTERRUTTORE «SOLO EURO» (7 dic 2026, Andrea: «disattivandolo
+     compaiono anche le crypto se disponibili»): finche' e' acceso, solo
+     la sua valuta */
+  if (viaEuroSoloFiat) return x.fiat;
+  return viaEuroMoneta === 'USDT' ? (x.usdt || x.fiat) : (x.fiat || x.usdt);
+}
+/* l'interruttore «Solo euro»: SPENTO DI SERIE (7 dic 2026 sera, Andrea:
+   «di serie è acceso paghi in euro, ma … solo euro è disattivato e si
+   vede euro e USDT comunque»): si vedono subito € e USDT, con l'euro
+   scelto. Chi lo accende vede solo la sua valuta, anche nella linguetta
+   della home («chi ha selezionato solo euro si deve vedere in home anche
+   solo euro»): la scelta resta su questo telefono */
+const VIA_EURO_SOLO_FIAT = 'barattolo_sbaratto_solo_fiat';
+let viaEuroSoloFiat = (() => {
+  try { return localStorage.getItem(VIA_EURO_SOLO_FIAT) === '1'; } catch(e) { return false; }
+})();
+/* I SEGNI DELLE DUE VALUTE (7 dic 2026, Andrea: «euro metti il simbolo
+   dell'euro e USDT il simbolo originale di USDT»): la moneta col € e il
+   logo vero di Tether, la T bianca nel cerchio verde (lo stesso del P2P) */
+const VIA_EURO_ICO_EUR = '<svg class="sb-ico" viewBox="0 0 32 32" aria-hidden="true">'
+  + '<circle cx="16" cy="16" r="16" fill="#2B55C9"/><text x="16" y="22.5" text-anchor="middle" '
+  + 'font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#FFCC00">€</text></svg>';
+const VIA_EURO_ICO_USDT = '<svg class="sb-ico" viewBox="0 0 32 32" aria-hidden="true">'
+  + '<circle cx="16" cy="16" r="16" fill="#26A17B"/><path fill="#FFF" transform="translate(16 16) scale(.78) translate(-16 -16)" d="M17.922 17.383v-.002c-.11.008-.677.042-1.942.042-1.01 0-1.721-.03-1.971-.042v.003c-3.888-.171-6.79-.848-6.79-1.658 0-.809 2.902-1.486 6.79-1.66v2.644c.254.018.982.061 1.988.061 1.207 0 1.812-.05 1.925-.06v-2.643c3.88.173 6.775.85 6.775 1.658 0 .81-2.895 1.485-6.775 1.657m0-3.59v-2.366h5.414V7.819H8.595v3.608h5.414v2.365c-4.4.202-7.709 1.074-7.709 2.118 0 1.044 3.309 1.915 7.709 2.118v7.582h3.913v-7.584c4.393-.202 7.694-1.073 7.694-2.116 0-1.043-3.301-1.914-7.694-2.117"/></svg>';
+function viaEuroSoloFiatCambia(on){
+  haptic();
+  viaEuroSoloFiat = !!on;
+  try { localStorage.setItem(VIA_EURO_SOLO_FIAT, on ? '1' : '0'); } catch(e) {}
+  /* a ogni tocco si riparte dalla propria valuta */
+  viaEuroMoneta = '';
+  if (acqDati && typeof renderAcquisto === 'function') renderAcquisto();
+}
+/* LA LINGUETTA DELLA HOME (7 dic 2026 sera, Andrea: «anche nella home si
+   deve vedere … paga in euro o in USDT»): «Paga in euro o USDT» a chi puo'
+   pagare in USDT e non ha acceso «Solo euro», sennò «Paga in euro» (o in
+   franchi a chi paga in franchi) */
+function viaEuroPagaIn(){
+  const chf = typeof viaEuroValuta === 'function' && viaEuroValuta() === 'CHF';
+  const usdt = typeof myViaEuroUsdt !== 'undefined' && myViaEuroUsdt && !viaEuroSoloFiat;
+  return (chf ? 'Paga in franchi' : 'Paga in euro') + (usdt ? ' o USDT' : '');
+}
+/* PURA sul testo: «Solo euro», o «Solo franchi» a chi paga in franchi */
+function viaEuroSoloFiatNome(){
+  return (typeof viaEuroValuta === 'function' && viaEuroValuta() === 'CHF') ? 'Solo franchi' : 'Solo euro';
+}
+/* la riga dell'interruttore, sotto la nota: c'e' solo se in USDT c'e'
+   un'offerta (sennò non cambierebbe niente) */
+function viaEuroSoloFiatRiga(sats){
+  const x = viaEuroOfferte(sats);
+  if (!x.usdt) return '';
+  /* il riquadro ordinato (Andrea: «mettili in maniera più ordinata»): in
+     alto l'interruttore, sotto, a interruttore spento, le due valute */
+  return '<div class="sb-valute"><button type="button" class="sb-solo' + (viaEuroSoloFiat ? ' on' : '')
+    + '" role="switch" aria-checked="' + viaEuroSoloFiat + '" onclick="viaEuroSoloFiatCambia(' + !viaEuroSoloFiat + ')">'
+    + VIA_EURO_ICO_EUR + '<span>' + esc(viaEuroSoloFiatNome()) + '</span><span class="sd-sw"></span></button>'
+    + viaEuroPillole(sats) + '</div>';
+}
+function viaEuroOffertaIn(sats, valuta){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
   /* I SALVADANAI DI VENDITA (4 dic 2026) entrano nella stessa scelta,
      vestiti da ordini del libro: bastano loro, anche se il libro tace */
@@ -93932,8 +94056,8 @@ function viaEuroOfferta(sats){
   /* ...e quelli on-chain (7 dic 2026), per un oggetto pagato on-chain */
   const so = typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) ? sdOcOfferte.length : 0;
   if (!p2pLibro && !sd.length && !so) return null;
-  const valuta = viaEuroValuta();
   const perSat = viaEuroPerSat(valuta);
+  if (!(perSat > 0)) return null;
   let fee = commissioneVivaP2P();
   /* senza la commissione letta dal coordinatore, quella con cui il server
      fa il conto dei salvadanai */
@@ -93945,7 +94069,7 @@ function viaEuroOfferta(sats){
      un ordine Lightning salda il deposito subito, l'on-chain aspetta una
      conferma; se nel libro c'e' solo l'on-chain, va quello */
   const o = (lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats, perSat, fee, viaEuroMieiVivi(ordiniP2P()), viaEuroNonHo,
-                          valuta, valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI,
+                          valuta, viaEuroMetodiDi(valuta),
                           typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
                           viaEuroSconto(), viaEuroPriorita) : null)
     || ((p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);
@@ -93954,6 +94078,13 @@ function viaEuroOfferta(sats){
   /* ...e dal 27 nov 2026 il tetto in euro e' tolto di serie (Andrea: «leviamo
      il tetto massimo dei 100 euro»): 0 = nessun tetto, una riga lo rimette */
   if (valuta === 'EUR' && myViaEuroMax > 0 && o.euro > myViaEuroMax) return null;
+  /* ...e in USDT lo stesso tetto, tradotto al cambio di adesso (7 dic
+     2026, cantiere sbaratto-usdt: «il tetto di 500 € tradotto in USDT»);
+     senza i due cambi un'offerta in USDT non si sa misurare, e non c'e' */
+  if (valuta === 'USDT' && myViaEuroMax > 0) {
+    const eur = viaEuroPerSat('EUR');
+    if (!(eur > 0) || o.euro * eur / perSat > myViaEuroMax + 1e-9) return null;
+  }
   return o;
 }
 /* il libro, se manca o e' vecchio, si legge in sottofondo e poi si
@@ -94049,9 +94180,9 @@ function viaEuroContoEuro(tot, sped, gratis, esatti){
   if (typeof viaEuroTasto === 'function' && !viaEuroTasto(tot, 'cassa')) return '';
   const o = viaEuroOfferta(tot);
   if (!o) return '';
-  const per = viaEuroPerSat(o.fiat || 'EUR');
+  const per = viaEuroPerSat(viaEuroFiat(o));
   if (!(per > 0)) return '';
-  const unit = o.fiat === 'CHF' ? 'CHF' : '€';
+  const unit = viaEuroSegno(o);
   const c = x => fmtEur(Math.max(0, x)) + '<span class="unit eur">' + unit + '</span>';
   const r = (t, v, cls) => '<div class="ctrl-riga' + (cls ? ' ' + cls : '') + '"><span>' + t
     + '</span><span class="mono">' + v + '</span></div>';
@@ -94076,17 +94207,28 @@ function viaEuroLogo(){
 }
 function viaEuroAccanto(paga, sats){
   const t = sats > 0 ? viaEuroTasto(sats, 'cassa') : '';
-  if (!t) { viaEuroLibro(viaEuroDopoLibro); return paga; }
+  if (!t) {
+    viaEuroLibro(viaEuroDopoLibro);
+    /* «Solo euro» acceso e in euro niente, ma in USDT si': l'interruttore
+       c'e' lo stesso, con la riga che dice di spegnerlo (7 dic 2026) */
+    const u = sats > 0 && viaEuroSoloFiat ? viaEuroOfferte(sats).usdt : null;
+    return u ? viaEuroSoloCryptoHTML(paga, sats) : paga;
+  }
   const o = viaEuroOfferta(sats);
   if (!o) return paga;
   const chf = o.fiat === 'CHF';
-  const segno = chf ? 'CHF' : '€';
+  const usdt = o.fiat === 'USDT';
+  const segno = viaEuroSegno(o);
   const euro = typeof viaEuroInEuro === 'function' ? viaEuroInEuro() : !!viaEuroScelgoEuro;
   const nomi = (o.metodi || []).map(m => esc(VIA_EURO_NOMI[m] || m));
+  /* (7 dic 2026, cantiere sbaratto-usdt) in USDT la nota dice le reti:
+     «USDT su Tron o Ethereum» */
+  const nota = usdt && typeof elencoRetiUsdtP2P === 'function'
+    ? 'USDT su ' + esc(elencoRetiUsdtP2P(o.metodi)) : nomi.join(' o ');
   /* L'ETICHETTA DEL RISPARMIO (4 dic 2026, Andrea: «un'etichetta
      lampeggiante che esce fuori»): sul tab euro quando si e' in sats e
      $₿aratto costa almeno un euro in meno del prezzo in sats */
-  const per = typeof viaEuroPerSat === 'function' ? viaEuroPerSat(o.fiat || 'EUR') : 0;
+  const per = typeof viaEuroPerSat === 'function' ? viaEuroPerSat(viaEuroFiat(o)) : 0;
   const risp = (!euro && per > 0 && typeof viaEuroRisparmio === 'function')
     ? viaEuroRisparmio(sats * per, o) : 0;
   const etichetta = risp > 0
@@ -94095,13 +94237,50 @@ function viaEuroAccanto(paga, sats){
     + '<button type="button" role="tab" aria-selected="' + !euro + '" class="' + (euro ? '' : 'on')
     + '" onclick="viaEuroScegli(false)">⚡ Paghi in sats</button>'
     + '<button type="button" role="tab" aria-selected="' + euro + '" class="' + (euro ? 'on' : '')
-    + '" onclick="viaEuroScegli(true)">' + (chf ? 'Paghi in franchi' : '€ Paghi in euro') + etichetta + '</button></div>'
+    + '" onclick="viaEuroScegli(true)">' + (usdt ? VIA_EURO_ICO_USDT + ' Paghi in USDT' : chf ? 'Paghi in franchi' : '€ Paghi in euro') + etichetta + '</button></div>'
     + (euro
       ? '<button type="button" class="btn-sbaratto" onclick="apriViaEuro(\'cassa\')" aria-label="Sbaratto, paghi '
         + o.euro + ' ' + segno + '"><span class="stella" aria-hidden="true"></span>' + viaEuroLogo()
         + '<span class="cifra-sb">' + o.euro + ' ' + segno + '</span></button>'
-        + '<div class="sb-nota">' + nomi.join(' o ') + ' · chi vende riceve sats</div>'
+        + '<div class="sb-nota">' + nota + ' · chi vende riceve sats</div>'
+        + viaEuroSoloFiatRiga(sats)
       : paga);
+}
+/* la cassa quando in euro non c'e' niente e in USDT si', a «Solo euro»
+   acceso: l'interruttore di sempre e, in euro, la riga che lo dice */
+const VIA_EURO_SOLO_CRYPTO = 'Adesso nessuno vende in {valuta}: togli «{solo}» per pagare in USDT.';
+function viaEuroSoloCryptoHTML(paga, sats){
+  const euro = typeof viaEuroInEuro === 'function' ? viaEuroInEuro() : !!viaEuroScelgoEuro;
+  const chf = typeof viaEuroValuta === 'function' && viaEuroValuta() === 'CHF';
+  return '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
+    + '<button type="button" role="tab" aria-selected="' + !euro + '" class="' + (euro ? '' : 'on')
+    + '" onclick="viaEuroScegli(false)">⚡ Paghi in sats</button>'
+    + '<button type="button" role="tab" aria-selected="' + euro + '" class="' + (euro ? 'on' : '')
+    + '" onclick="viaEuroScegli(true)">' + (chf ? 'Paghi in franchi' : '€ Paghi in euro') + '</button></div>'
+    + (euro
+      ? '<div class="sb-nota">' + esc(VIA_EURO_SOLO_CRYPTO.replace('{valuta}', chf ? 'franchi' : 'euro')
+          .replace('{solo}', viaEuroSoloFiatNome())) + '</div>' + viaEuroSoloFiatRiga(sats)
+      : paga);
+}
+/* LE PILLOLE «€ Euro · ₮ USDT» (7 dic 2026, cantiere sbaratto-usdt, testi
+   della bozza approvata da Andrea): sotto la nota, solo quando ci sono
+   TUTTE E DUE le offerte; con una sola, la cassa e' quella di prima (il
+   tab dice gia' in che cosa si paga). In franchi la prima e' «Franchi». */
+function viaEuroPillole(sats){
+  if (viaEuroSoloFiat) return '';
+  const x = viaEuroOfferte(sats);
+  if (!x.fiat || !x.usdt) return '';
+  const inUsdt = viaEuroMoneta === 'USDT';
+  const pill = (on, v, nome) => '<button type="button" role="tab" aria-selected="' + on + '" class="'
+    + (on ? 'on' : '') + '" onclick="viaEuroScegliMoneta(\'' + v + '\')">' + nome + '</button>';
+  return '<div class="sb-moneta" role="tablist" aria-label="Paghi in">'
+    + pill(!inUsdt, 'fiat', x.fiat.fiat === 'CHF' ? 'Franchi' : VIA_EURO_ICO_EUR + 'Euro')
+    + pill(inUsdt, 'USDT', VIA_EURO_ICO_USDT + 'USDT') + '</div>';
+}
+function viaEuroScegliMoneta(v){
+  haptic();
+  viaEuroMoneta = v === 'USDT' ? 'USDT' : 'fiat';
+  if (acqDati && typeof renderAcquisto === 'function') renderAcquisto();
 }
 /* la cassa e' aperta e ha un «Paga» acceso o il tasto «$₿aratto»: col
    libro nuovo (o col match sparito) si ridisegna. In euro «Paga» non c'e'. */
@@ -94163,9 +94342,9 @@ function renderViaEuro(){
   if (o.id !== viaEuroScelto.id || o.euro !== viaEuroScelto.euro)
     viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0]};
   if (o.metodi.indexOf(viaEuroScelto.metodo) < 0) viaEuroScelto.metodo = o.metodi[0];
-  const prezzo = viaEuroSats * viaEuroPerSat(o.fiat || 'EUR');
+  const prezzo = viaEuroSats * viaEuroPerSat(viaEuroFiat(o));
   const cambio = Math.max(0, o.euro - prezzo);
-  const segno = o.fiat === 'CHF' ? 'CHF' : '€';
+  const segno = viaEuroSegno(o);
   const metodi = o.metodi.length > 1
     ? '<div class="via-euro-metodi">' + o.metodi.map(m =>
         '<button type="button" class="btn ' + (m === viaEuroScelto.metodo ? 'orange' : 'ghost')
@@ -94175,7 +94354,7 @@ function renderViaEuro(){
   /* LO SCONTO SBARATTO (3 dic 2026, scritte approvate da Andrea col
      piano): il cambio lo offre chi vende, tutto o fino al suo tetto */
   const chiVende = esc((currentListing && currentListing.seller) || '');
-  const regalo = o.scontoSats > 0 ? o.scontoSats * viaEuroPerSat(o.fiat || 'EUR') : 0;
+  const regalo = o.scontoSats > 0 ? o.scontoSats * viaEuroPerSat(viaEuroFiat(o)) : 0;
   const sotto = !(o.scontoSats > 0)
     ? 'prezzo ' + centesimiTestoP2P(prezzo) + ' ' + segno + ' + '
       + centesimiTestoP2P(cambio) + ' ' + segno + ' di cambio'
@@ -94192,7 +94371,7 @@ function renderViaEuro(){
        sats) e' stato scartato: vedi Cantieri, «Il link e il QR di
        pagamento in euro» */
     + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
-    + (o.fiat === 'CHF' ? 'franchi' : 'euro') + '.</div>'
+    + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : 'euro') + '.</div>'
     + metodi
     + viaEuroRigaTempo(o)
     + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>';
@@ -94601,9 +94780,13 @@ function renderViaEuroPasso(){
 function viaEuroPasso1(o, nome){
   const a = /^[aeiou]/i.test(String(nome || '')) ? 'ad ' : 'a ';
   /* (4 dic 2026, Andrea: chi paga in euro non vede chi vende i sats) */
+  /* (7 dic 2026) in USDT la rete nel titolo */
+  if (viaEuroFiat(o) === 'USDT') return '1. ' + viaEuroUsdtTitolo(o);
   return viaEuroDi(o, '1. Manda ' + String(o.euro) + ' € con i dati qui sotto');
 }
 function viaEuroPassi(o, gesto){
+  if (viaEuroFiat(o) === 'USDT')
+    return (typeof rigaTempoPagareP2P === 'function' ? rigaTempoPagareP2P(o) : '') + viaEuroUsdtPaga(o);
   return recapitoCompratoreP2P(o)
     + (typeof rigaTempoPagareP2P === 'function' ? rigaTempoPagareP2P(o) : '')
     + '<div class="via-euro-sotto">' + esc(viaEuroDi(o, '2. Poi torna qui e tocca «Ho inviato gli euro»: se non lo tocchi in tempo, l\'acquisto salta e rischi di perdere gli euro che hai mandato.')) + '</div>'
@@ -94761,7 +94944,10 @@ function viaEuroPaginaOrdine(o, p){
     progress > 0 ? {t: 'Pagamento pronto', d: ''}
              : {t: 'Ti prepariamo il pagamento', d: 'Di solito pochi minuti'},
     passo === 'fine' ? {t: 'Hai mandato ' + esc(euro) + ' ' + viaEuroSegno(p), d: ''} :
-    {t: 'Mandi ' + esc(euro) + ' ' + viaEuroSegno(p) + (metodo ? ' con ' + esc(metodo.toLowerCase()) : ''),
+    {t: 'Mandi ' + esc(euro) + ' ' + viaEuroSegno(p) + (viaEuroFiat(p) === 'USDT'
+       /* (7 dic 2026) in USDT la rete: «Mandi 61 USDT su Tron» */
+       ? (viaEuroUsdtRete(p) ? ' su ' + esc(viaEuroUsdtRete(p).nome) : '')
+       : metodo ? ' con ' + esc(metodo.toLowerCase()) : ''),
      d: passo === 'attesa' ? 'Ti diamo noi i dati'
       : passo === 'controllo' ? 'Fatto: stiamo controllando il pagamento'
       : fino ? 'Hai tempo fino ' + (/^oggi alle /.test(fino) ? fino.replace(/^oggi /, '') : 'a ' + fino)
@@ -94793,6 +94979,12 @@ function viaEuroPassoOrdine(p){
     return {orma, html: '<div class="pe-card vivo"><h3>Stiamo preparando il pagamento</h3>'
       + '<p>Fra poco ti diciamo dove mandare i ' + euro + ' ' + viaEuroSegno(p) + '. Puoi chiudere l\'app: ti avvisiamo noi.</p></div>'
       + '<div class="pe-info">⏱<span>Di solito ci vogliono pochi minuti, al massimo 3 ore. Se non si parte, l\'ordine si annulla e non hai pagato niente.</span></div>'};
+  /* IN USDT (7 dic 2026, cantiere sbaratto-usdt): la rete nel titolo, il
+     riquadro dell'indirizzo col QR, i due avvisi, l'id della transazione
+     e il gesto della sua strada (`viaEuroUsdtPaga`) */
+  if (passo === 'paga' && viaEuroFiat(p) === 'USDT')
+    return {orma, html: '<div class="pe-card vivo"><h3>' + esc(viaEuroUsdtTitolo(p)) + '</h3>'
+      + viaEuroUsdtPaga(p) + '</div>'};
   if (passo === 'paga')
     return {orma, html: '<div class="pe-card vivo"><h3>' + esc(viaEuroDi(p, 'Manda ' + cifraEuroDetta(p.euro) + ' € a questi dati')) + '</h3>'
       + viaEuroDatiOrdine(p)
@@ -94814,6 +95006,85 @@ function viaEuroPassoOrdine(p){
     return {orma, html: '<div class="pe-card vivo"><h3>Stiamo controllando il pagamento</h3>'
       + '<p>Puoi chiudere l\'app, ti avvisiamo noi.</p></div>'};
   return {orma, html: '<button class="btn ghost" onclick="verificaDaOrdine(this)">🔄 Ho pagato — verifica</button>'};
+}
+/* ---- IL PASSO «MANDA» IN USDT (7 dic 2026, cantiere sbaratto-usdt) ----
+   Testi della bozza approvata da Andrea: il titolo «Manda {cifra} USDT su
+   {rete}», «⚠️ Solo rete {rete}: su un'altra rete gli USDT si perdono.» e
+   «Deve arrivare la cifra intera: la commissione della rete o dell'exchange
+   è a parte.». Il resto e' quello che chi compra sats in USDT gia' vede
+   nel P2P: il riquadro dell'indirizzo col QR e «Da mandare», il campo
+   dell'id della transazione e «Ho inviato gli USDT». Le quattro strade:
+   lo scambio Lightning (`p.id`), lo scambio on-chain (`p.oc`), il
+   salvadanaio Lightning (`p.salvadanaio`, riga 'sdo…') e quello on-chain
+   (`p.so`). */
+const VIA_EURO_USDT_RETE = 'Solo rete {rete}: su un\'altra rete gli USDT si perdono.';
+const VIA_EURO_USDT_INTERA = 'Deve arrivare la cifra intera: la commissione della rete o dell\'exchange è a parte.';
+/* PURA: la rete USDT dello scambio (la riga del recapito, la scelta, o
+   l'unica dei metodi), o null */
+function viaEuroUsdtRete(p){
+  if (!p) return null;
+  if (typeof reteUsdtScambioP2P === 'function') {
+    const r = reteUsdtScambioP2P(p);
+    if (r) return r;
+  }
+  return reteUsdtDaMetodoP2P(p.metodoScelto || '') || null;
+}
+/* PURA: «Manda 61,00 USDT su Tron» */
+function viaEuroUsdtTitolo(p){
+  const r = viaEuroUsdtRete(p);
+  return 'Manda ' + cifraEuroDetta(p.euro) + ' USDT' + (r ? ' su ' + r.nome : '');
+}
+/* PURA: i due avvisi, sotto il riquadro dell'indirizzo */
+function viaEuroUsdtAvvisi(p){
+  const r = viaEuroUsdtRete(p);
+  return (r ? '<div class="pe-info">⚠️<span>' + esc(VIA_EURO_USDT_RETE.replace('{rete}', r.nome)) + '</span></div>' : '')
+    + '<div class="pe-info">💵<span>' + esc(VIA_EURO_USDT_INTERA) + '</span></div>';
+}
+/* lo scambio on-chain vero dietro una riga vestita (`p.oc`), o null */
+function viaEuroOcRigaVera(p){
+  return p && p.oc && typeof p2pOnchainMiei !== 'undefined' && Array.isArray(p2pOnchainMiei)
+    ? p2pOnchainMiei.find(x => Number(x.id) === Number(p.oc)) || null : null;
+}
+function viaEuroUsdtPaga(p){
+  const oc = viaEuroOcRigaVera(p);
+  let riquadro, campo, gesto;
+  if (p.oc) {
+    riquadro = oc && typeof riquadroUsdtOcP2P === 'function' ? riquadroUsdtOcP2P(oc) : '';
+    campo = oc && typeof campoTxidOcP2P === 'function' ? campoTxidOcP2P(oc) : '';
+    gesto = 'usdtInviatiOcP2P(this, ' + Number(p.oc) + ')';
+    /* il QR del riquadro on-chain si disegna dal suo `data-qr` */
+    if (typeof setTimeout === 'function') setTimeout(() => {
+      const q = typeof el === 'function' ? el('p2pOcUsdtQr') : null;
+      if (q && q.dataset && q.dataset.qr && typeof disegnaQr === 'function') disegnaQr(q, q.dataset.qr, 'Byte');
+    }, 0);
+  } else {
+    const testo = ((p.campiLoro || {}).euro || {}).testo || '';
+    riquadro = p.salvadanaio || p.so
+      ? (testo && typeof riquadroRecapitoP2P === 'function' ? riquadroRecapitoP2P(testo, '', p) : '')
+      : recapitoCompratoreP2P(p);
+    campo = typeof campoTxidUsdtP2P === 'function' ? campoTxidUsdtP2P(p) : '';
+    gesto = p.so ? 'viaEuroHoPagatoSo(' + Number(p.so) + ')'
+      : p.salvadanaio ? 'viaEuroHoPagatoSd(\'' + esc(p.id) + '\')'
+      : 'viaEuroSeguo=\'' + esc(p.id) + '\';viaEuroHoPagato()';
+  }
+  return riquadro + viaEuroUsdtAvvisi(p)
+    + '<p>' + esc(viaEuroDi(p, 'Poi torna qui e tocca il tasto: se non lo tocchi, l\'acquisto salta.')) + '</p>'
+    + campo
+    + '<button type="button" class="btn primary" onclick="' + gesto + '">Ho inviato gli USDT</button>'
+    + (p.stato === 'annullo_proposto'
+       ? '<button type="button" class="btn ghost" onclick="viaEuroAnnulla(\'' + esc(p.id) + '\')">Annulla il pagamento</button>' : '');
+}
+/* l'id della transazione di un salvadanaio pagato in USDT, dal campo del
+   riquadro (`campoTxidUsdtP2P`), giudicato sulla rete: '' se la riga non
+   e' in USDT (niente id), null se manca o e' storto (il toast lo dice) */
+function viaEuroUsdtTxid(p){
+  if (!p || viaEuroFiat(p) !== 'USDT') return '';
+  const r = viaEuroUsdtRete(p);
+  const inp = typeof el === 'function' ? el('p2pTxidUsdt') : null;
+  const txid = String((inp && inp.value) || '').replace(/\s+/g, '');
+  const no = r ? giudiceTxidUsdtP2P(txid, r) : 'Manca la rete';
+  if (no) { toast(no, 7000); if (inp && inp.focus) inp.focus(); return null; }
+  return txid;
 }
 /* PURA: 12 -> «12,00», 7.5 -> «7,50» (la cifra del riquadro dei dati) */
 function cifraEuroDetta(x){
@@ -94951,10 +95222,13 @@ const SD_PREMIO_SPIEGA = 'È il tuo guadagno: chi paga in euro ti dà questa per
 // ...e il rovescio (Andrea, stessa sera: «più è basso il premio, più è
 // probabile che l'ordine venga preso», con frasi cortissime)
 const SD_PREMIO_VELOCE = 'Più è basso, prima vendi.';
+/* il titolo dei metodi quando ci sono anche gli USDT (7 dic 2026, cantiere
+   sbaratto-usdt; testo nuovo da approvare) */
+const SD_METODI_TITOLO_USDT = 'Come ricevi euro o USDT';
 const SD_PREMI = [0, 1, 2, 3, 5, 7, 10];
 /* PURA: il conto di un'offerta del salvadanaio ('sd12' -> 12, 'sd12f' -> 12), 0 se altro */
 function viaEuroSdId(id){
-  const m = /^sd(\d+)f?s?$/.exec(String(id || ''));
+  const m = /^sd(\d+)[fu]?s?$/.exec(String(id || ''));
   return m ? Number(m[1]) : 0;
 }
 /* PURA: l'ordine del mercatino di una riga finta ('sdo45' -> 45), 0 se altro */
@@ -95082,16 +95356,20 @@ function viaEuroHoPagatoSd(id){
   const n = viaEuroSdOrdine(id);
   const p = viaEuroSdRiga(n);
   if (!p || p.stato !== 'attivo') return;
+  /* in USDT l'id della transazione prima, col giudice della rete (7 dic 2026) */
+  const tx = viaEuroUsdtTxid(p);
+  if (tx === null) return;
   const chf = String(p.fiat).toUpperCase() === 'CHF';
   chiediConferma({
-    titolo: chf ? 'Hai inviato i franchi?' : 'Hai inviato gli euro?',
-    corpo: 'Dillo solo dopo aver davvero mandato ' + cifraEuroDetta(p.euro) + (chf ? ' CHF' : ' €')
+    titolo: tx ? 'Hai inviato gli USDT?' : chf ? 'Hai inviato i franchi?' : 'Hai inviato gli euro?',
+    corpo: 'Dillo solo dopo aver davvero mandato ' + cifraEuroDetta(p.euro) + ' ' + viaEuroSegno(p)
       + '. Da qui non potrai più annullare.',
     etichetta: 'Sì, li ho inviati',
     poi: async () => {
       try {
         const r = await fetch(`${API_BASE}/salvadanaio/inviato/${n}`, {method: 'POST',
-          headers: {'X-Tg-Init-Data': authHdr()}});
+          headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+          body: JSON.stringify(tx ? {txid: tx} : {})});
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.detail || 'errore');
         await loadOrders().catch(() => {});
@@ -95254,6 +95532,14 @@ async function caricaSalvadanaio(){
   } catch(e) { sdStato = null; }
   renderSalvadanaio();
 }
+/* PURA: l'indirizzo dentro un recapito USDT del salvadanaio (la riga
+   «Indirizzo:» del testo composto, o il testo intero) — il gemello di
+   `salvadanaio_indirizzo_usdt` del server (7 dic 2026, sbaratto-usdt) */
+function sdIndirizzoUsdt(testo){
+  const t = String(testo || '').trim();
+  const riga = t.split('\n').find(r => /^\s*indirizzo:/i.test(r));
+  return riga ? riga.split(':').slice(1).join(':').trim() : t;
+}
 function sdBozzaDaStato(){
   const s = sdStato || {};
   const soglia = Number(s.premio_soglia) || 0;
@@ -95262,8 +95548,13 @@ function sdBozzaDaStato(){
   const lo = typeof s.premio_min === 'number' ? s.premio_min : -5;
   const hi = typeof s.premio_max === 'number' ? s.premio_max : 10;
   const tra = v => Math.min(hi, Math.max(lo, Number(v) || 0));
+  /* in USDT il server tiene il testo del riquadro di chi paga: nel
+     cassetto si vede e si scrive solo l'indirizzo (`sdIndirizzoUsdt`) */
+  const recapiti = {};
+  for (const [m, t] of Object.entries(s.recapiti || {}))
+    recapiti[m] = reteUsdtDaMetodoP2P(m) ? sdIndirizzoUsdt(t) : t;
   return {premio: tra(s.premio), metodi: (s.metodi || []).slice(),
-          recapiti: Object.assign({}, s.recapiti || {}), acceso: !!s.acceso,
+          recapiti: recapiti, acceso: !!s.acceso,
           /* la seconda fascia: `fasce` dice se la riga e' aperta */
           /* (una fascia che dentro il tetto non conviene piu' si chiude,
              come fa il server) */
@@ -95330,14 +95621,21 @@ function renderSalvadanaio(){
     + '<div class="sd-chips">' + tasti.map(v => '<button type="button" class="sd-chip' + (b.premio === v ? ' on' : '')
       + '" onclick="sdPremio(' + v + ')">' + String(v).replace('.', ',') + '%</button>').join('') + '</div>'
     + fasce + '</div>';
-  const metodi = '<div class="sd-sez"><h3><span class="n">2</span>Come ricevi gli euro</h3>'
+  /* GLI USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «anche la
+     pagina del salvadanaio di vendita»): un metodo per rete, come nel P2P,
+     col campo dell'indirizzo e il segnaposto della sua rete */
+  const conUsdt = (s.metodi_ammessi || []).some(m => reteUsdtDaMetodoP2P(m));
+  const metodi = '<div class="sd-sez"><h3><span class="n">2</span>' + (conUsdt ? SD_METODI_TITOLO_USDT : 'Come ricevi gli euro') + '</h3>'
     + (s.metodi_ammessi || []).map(m => {
         const on = b.metodi.indexOf(m) >= 0;
+        const usdt = reteUsdtDaMetodoP2P(m);
+        const ph = usdt ? (formaRecapito(m).campi[0] || {}).ph || ''
+          : m === 'SEPA Instant' ? 'Intestatario e IBAN' : 'Numero di telefono o nome utente';
         return '<label class="sd-metodo' + (on ? ' on' : '') + '"><input type="checkbox" '
           + (on ? 'checked ' : '') + 'onchange="sdMetodo(\'' + esc(m) + '\', this.checked)"><span class="ck"></span>'
           + esc(VIA_EURO_NOMI[m] || m) + '</label>'
           + (on ? '<div class="field"><textarea rows="2" maxlength="300" autocomplete="off" spellcheck="false" oninput="sdRecapito(\''
-              + esc(m) + '\', this.value)" placeholder="' + (m === 'SEPA Instant' ? 'Intestatario e IBAN' : 'Numero di telefono o nome utente')
+              + esc(m) + '\', this.value)" placeholder="' + esc(ph)
               + '">' + esc(b.recapiti[m] || '') + '</textarea></div>' : '');
       }).join('') + '</div>';
   box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class="sd-regole">' + premi + metodi + interr + '</div>');
@@ -95411,16 +95709,27 @@ function sdTascaCima(moneta, nome, liberi, pieni, tetto, tettoDetto){
       : (tettoDetto ? '<div class="sd-tetto" style="margin-top:8px"><span>Puoi tenerne fino a ' + esc(tettoDetto) + '</span></div>' : ''));
 }
 /* ---------- LA TASCA «⚡ LIGHTNING» DEL CASSETTO ---------- */
-function sdLnHTML(s){
-  const attese = (s.attese || []).filter(a => a.stato === 'inviato').map(a => {
-    const chf = String(a.fiat).toUpperCase() === 'CHF';
-    const soldi = esc(String(a.euro)) + (chf ? ' CHF' : ' €');
-    return '<div class="trust-note" style="display:block">💶 <b>Ti arrivano ' + soldi + '</b> con '
-      + esc(VIA_EURO_NOMI[a.metodo] || a.metodo) + '. Quando li vedi sul conto, tocca il tasto.'
+/* «Ti arrivano…» di un acquisto in attesa, per le due tasche (`oc`).
+   In USDT (7 dic 2026, cantiere sbaratto-usdt) la rete, il wallet al posto
+   del conto e l'id della transazione che ha scritto chi paga, da cercare
+   sull'explorer. PURA */
+function sdAttesaHTML(a, oc){
+  const fiat = String(a.fiat || '').toUpperCase();
+  const usdt = fiat === 'USDT', chf = fiat === 'CHF';
+  const soldi = esc(String(a.euro)) + (usdt ? ' USDT' : chf ? ' CHF' : ' €');
+  const rete = usdt ? reteUsdtDaMetodoP2P(a.metodo) : null;
+  const txid = usdt ? String(a.txid_usdt || '') : '';
+  const coda = oc ? ', this, true)' : ', this)';
+  return '<div class="trust-note" style="display:block">' + (usdt ? '💵' : '💶') + ' <b>Ti arrivano ' + soldi + '</b> '
+      + (usdt ? (rete ? 'su ' + esc(rete.nome) : '') + '. Quando li vedi nel tuo wallet, tocca il tasto.'
+              : 'con ' + esc(VIA_EURO_NOMI[a.metodo] || a.metodo) + '. Quando li vedi sul conto, tocca il tasto.')
+      + (txid ? '<div class="sd-testo" style="word-break:break-all;margin:6px 0 0">Id della transazione: ' + esc(txid) + '</div>' : '')
       + '<div class="via-euro-metodi" style="margin:8px 0 0">'
-      + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + ', this)">Ho ricevuto ' + (chf ? 'i franchi' : 'gli euro') + '</button>'
-      + '<button type="button" class="btn ghost" onclick="sdNonArrivati(' + Number(a.id) + ', this)">Non li vedo</button></div></div>';
-  }).join('');
+      + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + coda + '">Ho ricevuto ' + (usdt ? 'gli USDT' : chf ? 'i franchi' : 'gli euro') + '</button>'
+      + '<button type="button" class="btn ghost" onclick="sdNonArrivati(' + Number(a.id) + coda + '">Non li vedo</button></div></div>';
+}
+function sdLnHTML(s){
+  const attese = (s.attese || []).filter(a => a.stato === 'inviato').map(a => sdAttesaHTML(a, false)).join('');
   const bloccati = Number(s.bloccati) || 0;
   const cima = sdTascaCima(P2P_LN_MONETA, 'Lightning', Number(s.saldo) || 0, (Number(s.saldo) || 0) + bloccati,
                            Number(s.tetto_sats) || 0, s.tetto_detto || '');
@@ -95705,7 +96014,7 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee){
   const polvere = Math.max(0, Math.ceil(ONCHAIN_POLVERE / 2) - Math.floor(chiesti * fee / 2));
   if (chiesti < minimo) return null;
   const o = righe.length ? viaEuroScelta(righe, chiesti + polvere, perSat, fee, null, viaEuroNonHo,
-                          valuta, valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI,
+                          valuta, viaEuroMetodiDi(valuta),
                           x => Number(x && x.minuti) || 0) : null;
   /* IL SALVADANAIO ON-CHAIN (7 dic 2026): i bitcoin sono gia' versati, e
      vince lui se costa al piu' la soglia di sempre in piu' (3%, minimo un
@@ -95713,7 +96022,7 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee){
      (`chiesti`, senza la polvere del P2P: qui non c'e' la sua commissione) */
   const sd = conSo ? viaEuroOrdiniSo(sdOcOfferte, chiesti) : [];
   const s0 = sd.length ? viaEuroScelta(sd, chiesti, perSat, fee, null, viaEuroNonHo,
-                          valuta, valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI,
+                          valuta, viaEuroMetodiDi(valuta),
                           x => Number(x && x.minuti) || 0) : null;
   const meglio = viaEuroSoMeglio(s0, o);
   if (meglio) { meglio.onchain = true; meglio.chiesti = chiesti; }
@@ -95949,7 +96258,7 @@ let sdOcPasso = '';         // '' | 'versa' | 'ritira'
 let sdOcIndirizzo = null;   // {indirizzo, posto, min}
 /* PURA: il conto di un'offerta on-chain ('so12' -> 12, 'so12f' -> 12), 0 se altro */
 function viaEuroSoId(id){
-  const m = /^so(\d+)f?s?$/.exec(String(id || ''));
+  const m = /^so(\d+)[fu]?s?$/.exec(String(id || ''));
   return m ? Number(m[1]) : 0;
 }
 /* PURA: l'acquisto della riga finta ('soi7' -> 7), 0 se altro */
@@ -96088,16 +96397,21 @@ function viaEuroHoPagatoSo(n){
   const a = (Array.isArray(sdOcAcquisti) ? sdOcAcquisti : []).find(x => Number(x.id) === Number(n));
   const p = viaEuroSoRigaDi(a);
   if (!p || p.stato !== 'depositato') return;
+  /* in USDT l'id della transazione prima (7 dic 2026): la riga vestita da
+     Lightning, che porta il recapito con la rete */
+  const tx = viaEuroUsdtTxid(viaEuroOcComeLn(p));
+  if (tx === null) return;
   const chf = String(p.fiat).toUpperCase() === 'CHF';
   chiediConferma({
-    titolo: chf ? 'Hai inviato i franchi?' : 'Hai inviato gli euro?',
-    corpo: 'Dillo solo dopo aver davvero mandato ' + cifraEuroDetta(p.euro) + (chf ? ' CHF' : ' €')
+    titolo: tx ? 'Hai inviato gli USDT?' : chf ? 'Hai inviato i franchi?' : 'Hai inviato gli euro?',
+    corpo: 'Dillo solo dopo aver davvero mandato ' + cifraEuroDetta(p.euro) + ' ' + viaEuroSegno(p)
       + '. Da qui non potrai più annullare.',
     etichetta: 'Sì, li ho inviati',
     poi: async () => {
       try {
         const r = await fetch(`${API_BASE}/salvadanaio/onchain/inviato/${Number(n)}`, {method: 'POST',
-          headers: {'X-Tg-Init-Data': authHdr()}});
+          headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+          body: JSON.stringify(tx ? {txid: tx} : {})});
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.detail || 'errore');
         await caricaSdOcAcquisti();
@@ -96111,15 +96425,7 @@ function viaEuroHoPagatoSo(n){
 function sdOcHTML(s){
   const oc = s && s.oc;
   if (!oc) return '';
-  const attese = (oc.attese || []).filter(a => a.stato === 'inviato').map(a => {
-    const chf = String(a.fiat).toUpperCase() === 'CHF';
-    const soldi = esc(String(a.euro)) + (chf ? ' CHF' : ' €');
-    return '<div class="trust-note" style="display:block">💶 <b>Ti arrivano ' + soldi + '</b> con '
-      + esc(VIA_EURO_NOMI[a.metodo] || a.metodo) + '. Quando li vedi sul conto, tocca il tasto.'
-      + '<div class="via-euro-metodi" style="margin:8px 0 0">'
-      + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + ', this, true)">Ho ricevuto ' + (chf ? 'i franchi' : 'gli euro') + '</button>'
-      + '<button type="button" class="btn ghost" onclick="sdNonArrivati(' + Number(a.id) + ', this, true)">Non li vedo</button></div></div>';
-  }).join('');
+  const attese = (oc.attese || []).filter(a => a.stato === 'inviato').map(a => sdAttesaHTML(a, true)).join('');
   const bloccati = Number(oc.bloccati) || 0, arrivo = Number(oc.in_arrivo) || 0;
   const cima = sdTascaCima(P2P_OC_MONETA, 'On-chain', Number(oc.saldo) || 0,
                            (Number(oc.saldo) || 0) + bloccati + arrivo, Number(oc.tetto) || 0, '');
@@ -139361,6 +139667,7 @@ async function avvia(){
     myViaEuroMax = Math.max(0, Math.floor(Number(me.via_euro_max_euro) || 0));
     myViaEuroTettoSats = Math.max(0, Math.floor(Number(me.via_euro_tetto_sats) || 0));
     myViaEuroOc = !!me.via_euro_onchain;
+    myViaEuroUsdt = !!me.via_euro_usdt;
     /* ...e lo sconto Sbaratto (3 dic 2026) */
     mySbaratto = Math.max(0, Math.floor(Number(me.sbaratto_sconto) || 0));
     mySbarattoCassetto = !!me.sbaratto_cassetto;

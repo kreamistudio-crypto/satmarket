@@ -40178,6 +40178,30 @@ il foglio `estrazioneSheet`).
   (`salvadanaio_oc_vendibili`), l'eccedenza si ritira e basta; la
   soglia del salvadanaio in `viaEuroScelta`/`viaEuroSoMeglio` è sua
   (`VIA_EURO_SOGLIA_SD`, 5%, minimo 2 €).
+- $₿ARATTO IN USDT (7 dic 2026, cantiere sbaratto-usdt): la terza valuta
+  di «Non hai sats?», Lightning e on-chain. Leva `VIA_EURO_USDT` (accesa),
+  giudice unico `via_euro_usdt_ammesso(tg)` = leva + `via_euro_ammesso` +
+  `p2p_usdt_ammesso`, al telefono come `via_euro_usdt` (`myViaEuroUsdt`).
+  `SBARATTO_VALUTE` = EUR, CHF, USDT; il cambio degli USDT e' la chiave
+  'usd' (1 USDT = 1 $). Il telefono: `viaEuroOffertaIn(sats, valuta)` per
+  una valuta, `viaEuroOfferte` le due di adesso, `viaEuroOfferta` sceglie
+  con l'interruttore `viaEuroSoloFiat` (SPENTO di serie, salvato in
+  `barattolo_sbaratto_solo_fiat`) e la pillola `viaEuroMoneta`;
+  `viaEuroSoloFiatRiga` + `viaEuroPillole` in cassa (solo se in USDT c'e'
+  un'offerta), `viaEuroPagaIn` per la linguetta della home. Il passo
+  «Manda N USDT su <rete>» usa il recapito composto come nel P2P
+  (`P2P_RETI_USDT`, contratto, avviso della rete), con l'id della
+  transazione prima di «Ho inviato gli USDT». IL SALVADANAIO IN USDT: i
+  metodi `SALVADANAIO_METODI_USDT` (Solana solo con le monete nuove),
+  `salvadanaio_metodi_ammessi(tg)`, l'indirizzo giudicato da
+  `p2p_onchain_giudica_recapito_usdt` e ricomposto
+  (`salvadanaio_recapito_usdt`), la riga 'u' in `SALVADANAIO_RIGHE_FIAT`
+  ('sd<conto>u', 'so<conto>u'), la colonna `txid_usdt` sulle due tabelle
+  degli acquisti (obbligatoria in `salvadanaio_inviato` /
+  `salvadanaio_oc_inviato` per un acquisto USDT, `salvadanaio_txid_valido`),
+  i testi con `salvadanaio_soldi` / `salvadanaio_parola`. La versione di
+  Alan (`SALVADANAIO_DALL_ORDINE`) resta in euro e franchi. Il perché:
+  CANTIERI, «$₿aratto in USDT».
 - GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato):
   leva `AVVISI_PRIVATI_ATTIVO` (accesa). Un account entrato con Nostr
   (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza

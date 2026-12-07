@@ -1627,6 +1627,12 @@ VIA_EURO_MAX_EURO = 100
 # scambio paga dritto il deposito on-chain dell'ordine. Passa comunque da
 # VIA_EURO_SOLO_ADMIN; False = solo Lightning.
 VIA_EURO_ONCHAIN = True
+# $₿ARATTO IN USDT (7 dic 2026): chi paga con «Non hai sats?» puo' pagare
+# anche in USDT (Tron, Ethereum, Solana) a chi vende sats per USDT nel P2P,
+# Lightning e on-chain, e chi vende dal salvadanaio puo' ricevere USDT.
+# Passa da VIA_EURO_SOLO_ADMIN e dalle leve USDT del P2P; False = solo
+# euro e franchi.
+VIA_EURO_USDT = True
 # LO SCONTO SBARATTO (3 dic 2026): chi vende puo' offrire lui il costo del
 # cambio a chi paga in euro con «Non hai sats?» (il cassetto «⚡ Sbaratto
 # gratis» del profilo, e /sbaratto_proposta dal bot). False spegne tutto:

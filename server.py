@@ -15611,6 +15611,17 @@ async def leggi_json(req: Request) -> dict:
     return d
 
 
+async def _corpo_facoltativo(req: Request) -> dict:
+    """Il corpo JSON di una rotta che di serie non ne ha (un client di ieri
+    manda niente): vuoto, rotto o non un oggetto vale {} (7 dic 2026,
+    sbaratto-usdt: «Ho inviato gli USDT» porta l'id della transazione)."""
+    try:
+        d = await req.json()
+    except Exception:
+        return {}
+    return d if isinstance(d, dict) else {}
+
+
 # ------------------- API: LOGIN WEB DAL BROWSER ---------------------
 
 @app.post("/api/login/telegram")
@@ -20968,7 +20979,7 @@ def sconto_sbaratto_del_deposito(totale: int, sats: int, sb_max: int) -> int:
 # a piacere chi compra potrebbe gonfiare lo sconto e prendere poi un altro
 # ordine allo 0%. Che lo scambio saldato sia PROPRIO questo lo controlla
 # il giroconto (`_sbaratto_scambio_giusto`).
-SBARATTO_VALUTE = ("EUR", "CHF")
+SBARATTO_VALUTE = ("EUR", "CHF", "USDT")   # USDT: 7 dic 2026, sbaratto-usdt
 SBARATTO_ATTESA_FOTO_S = 8     # quanto si aspetta un ordine appena nato
 
 
@@ -22116,11 +22127,21 @@ except ImportError:
 # (solo i banchi delle prove che fanno piu' acquisti con la stessa persona)
 SALVADANAIO_ACQUISTI_VIVI_MAX = 1
 CASSAFORTE_SALVADANAIO = "salvadanaio"
-SALVADANAIO_METODI = ("SEPA Instant", "Satispay", "Revolut", "TWINT")
+# GLI USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «anche la pagina
+# del salvadanaio di vendita»): chi vende dal salvadanaio puo' ricevere
+# USDT, un metodo per rete come nel P2P; il recapito e' l'indirizzo,
+# giudicato sulla rete (`p2p_onchain_giudica_recapito_usdt`) e scritto
+# nel testo che chi paga legge nel P2P (`salvadanaio_recapito_usdt`)
+SALVADANAIO_METODI_USDT = ("USDT (Tron)", "USDT (Ethereum)", "USDT (Solana)")
+SALVADANAIO_METODI = ("SEPA Instant", "Satispay", "Revolut", "TWINT") + SALVADANAIO_METODI_USDT
 # TWINT e' in franchi, gli altri in euro: la valuta la dice il metodo
 SALVADANAIO_METODI_CHF = ("TWINT",)
 SALVADANAIO_NOMI = {"SEPA Instant": "bonifico istantaneo", "Satispay": "Satispay",
-                    "Revolut": "Revolut", "TWINT": "TWINT"}
+                    "Revolut": "Revolut", "TWINT": "TWINT",
+                    "USDT (Tron)": "USDT su Tron", "USDT (Ethereum)": "USDT su Ethereum",
+                    "USDT (Solana)": "USDT su Solana"}
+# lo standard del token per rete, come nel riquadro del P2P (`P2P_RETI_USDT`)
+SALVADANAIO_USDT_STANDARD = {"tron": "TRC-20", "ethereum": "ERC-20", "solana": "SPL"}
 # il premio al piu' 10% (7 dic 2026 sera, Andrea: «per incentivare piu'
 # e' basso e piu' la gente usa $₿aratto»; prima 15)
 SALVADANAIO_PREMIO_MIN, SALVADANAIO_PREMIO_MAX = -5.0, 10.0
@@ -22173,6 +22194,38 @@ def salvadanaio_per(tg_id) -> bool:
     if not salvadanaio_attivo():
         return False
     return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id)
+
+
+def _colonna_txid_usdt(con, tabella: str) -> None:
+    """(7 dic 2026, sbaratto-usdt) l'id della transazione che chi paga in
+    USDT scrive a «Ho inviato gli USDT»: chi vende lo cerca sull'explorer,
+    e in una disputa i moderatori lo guardano."""
+    gia = {r[1] for r in con.execute(f"PRAGMA table_info({tabella})")}
+    if "txid_usdt" not in gia:
+        con.execute(f"ALTER TABLE {tabella} ADD COLUMN txid_usdt TEXT DEFAULT ''")
+
+
+def salvadanaio_soldi(cifra, fiat: str) -> str:
+    """PURA: la cifra come si legge nei messaggi: «12 €», «12 CHF», «12 USDT»."""
+    segno = {"CHF": "CHF", "USDT": "USDT"}.get(str(fiat or "").upper(), "€")
+    return f"{int(cifra)} {segno}"
+
+
+def salvadanaio_parola(fiat: str) -> str:
+    """PURA: «gli euro», «i franchi», «gli USDT»."""
+    return {"CHF": "i franchi", "USDT": "gli USDT"}.get(str(fiat or "").upper(), "gli euro")
+
+
+def salvadanaio_txid_valido(imp, corpo) -> tuple:
+    """PURA: ('', txid) dal corpo di «Ho inviato» se l'impegno e' in USDT
+    (l'id serve, giudicato sulla rete del metodo), ('', '') se non lo e';
+    (la frase, '') se l'id manca o e' storto."""
+    if str(imp["fiat"] or "").upper() != "USDT":
+        return "", ""
+    rete = (P2P_ONCHAIN_RETI_USDT.get(str(imp["metodo"] or "")) or {}).get("rete", "")
+    txid = str((corpo or {}).get("txid") or "").strip() if isinstance(corpo, dict) else ""
+    perche = p2p_onchain_giudica_txid_usdt(txid, rete)
+    return (perche, "") if perche else ("", txid)
 
 
 def _tabelle_salvadanaio(con) -> None:
@@ -22239,6 +22292,7 @@ def _tabelle_salvadanaio(con) -> None:
         " promemoria INTEGER DEFAULT 0, confermato_il INTEGER DEFAULT 0,"
         " chiuso_il INTEGER DEFAULT 0, deciso_da INTEGER DEFAULT 0,"
         + payout)
+    _colonna_txid_usdt(con, "salvadanaio_impegni")
     con.execute(
         "CREATE TABLE IF NOT EXISTS salvadanaio_ritiri("
         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -22376,6 +22430,45 @@ def salvadanaio_sats_max(saldo: int, fee) -> int:
     return max(0, n)
 
 
+def salvadanaio_metodi_ammessi(tg_id=None) -> list:
+    """I metodi del salvadanaio che valgono ADESSO: gli USDT solo con le
+    leve degli USDT (`VIA_EURO_USDT`, `P2P_USDT_ATTIVO`) e la rete Solana
+    solo con quella delle monete nuove; con `tg_id`, gli USDT solo a chi
+    li vede nel P2P (la porticina dei moderatori)."""
+    fuori = []
+    for m in SALVADANAIO_METODI:
+        if m in SALVADANAIO_METODI_USDT:
+            if not (VIA_EURO_USDT and P2P_USDT_ATTIVO):
+                continue
+            if m in P2P_METODI_NUOVI and not P2P_MONETE_NUOVE_ATTIVO:
+                continue
+            if tg_id is not None and not p2p_usdt_ammesso(tg_id):
+                continue
+        fuori.append(m)
+    return fuori
+
+
+def salvadanaio_indirizzo_usdt(testo) -> str:
+    """PURA: l'indirizzo dentro un recapito USDT: la riga «Indirizzo:» del
+    testo composto, o il testo intero se e' solo l'indirizzo."""
+    t = str(testo or "").strip()
+    for riga in t.splitlines():
+        if riga.strip().lower().startswith("indirizzo:"):
+            return riga.split(":", 1)[1].strip()
+    return t
+
+
+def salvadanaio_recapito_usdt(metodo: str, indirizzo: str) -> str:
+    """PURA: il recapito USDT come lo legge chi paga, lo STESSO testo del
+    P2P (`P2P_FORME_RECAPITO` nel telefono): la rete prima dell'indirizzo,
+    e il contratto vero del token."""
+    r = P2P_ONCHAIN_RETI_USDT[metodo]
+    return (f"⚠️ Manda solo su {r['nome']}, mai su un'altra rete\n"
+            f"Rete: {r['nome']} ({SALVADANAIO_USDT_STANDARD[r['rete']]})\n"
+            f"Indirizzo: {indirizzo}\n"
+            f"Contratto USDT: {r['contratto']}")
+
+
 def _conto_salvadanaio(con, tg_id=None, conto_id=None):
     if conto_id is not None:
         r = con.execute("SELECT * FROM salvadanaio_conti WHERE id=?",
@@ -22386,9 +22479,11 @@ def _conto_salvadanaio(con, tg_id=None, conto_id=None):
     if not r:
         return None
     d = dict(r)
+    # (7 dic 2026, sbaratto-usdt) gli USDT a leva spenta tacciono
+    ammessi = salvadanaio_metodi_ammessi()
     try:
         d["metodi"] = [m for m in json.loads(d.get("metodi") or "[]")
-                       if m in SALVADANAIO_METODI]
+                       if m in ammessi]
     except (TypeError, ValueError):
         d["metodi"] = []
     try:
@@ -22437,6 +22532,14 @@ def salvadanaio_impostazioni_valide(d: dict) -> tuple:
         t = str(rec_in.get(m) or "").strip()
         if len(t) > SALVADANAIO_RECAPITO_MAX:
             raise ValueError("Dati troppo lunghi")
+        if t and m in SALVADANAIO_METODI_USDT:
+            # (7 dic 2026, sbaratto-usdt) l'indirizzo, giudicato sulla sua
+            # rete: con la rete sbagliata gli USDT si perdono
+            ind = salvadanaio_indirizzo_usdt(t)
+            perche = p2p_onchain_giudica_recapito_usdt(ind, [m])
+            if perche:
+                raise ValueError(perche)
+            t = salvadanaio_recapito_usdt(m, ind)
         if t:
             recapiti[m] = t
     acceso = bool(d.get("acceso"))
@@ -22584,7 +22687,7 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
             return {"attivo": False}
         c = _conto_salvadanaio(con, uid) or {}
         attese = [dict(r) for r in con.execute(
-            "SELECT id, ordine_id, euro, fiat, metodo, stato, inviato_il "
+            "SELECT id, ordine_id, euro, fiat, metodo, stato, inviato_il, txid_usdt "
             "FROM salvadanaio_impegni WHERE venditore_tg=? AND stato IN "
             "('attesa','inviato','disputa') ORDER BY id DESC LIMIT 20", (uid,))]
         versamenti = [dict(r) for r in con.execute(
@@ -22620,7 +22723,7 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
             "recapiti": c.get("recapiti") or {}, "acceso": bool(c.get("acceso")),
             "premio_soglia": salvadanaio_fasce_premio(c)[0],
             "premio_sopra": salvadanaio_fasce_premio(c)[1],
-            "metodi_ammessi": list(SALVADANAIO_METODI),
+            "metodi_ammessi": salvadanaio_metodi_ammessi(uid),
             "premio_min": SALVADANAIO_PREMIO_MIN, "premio_max": SALVADANAIO_PREMIO_MAX,
             "attese": attese, "versamenti": versamenti,
             "ritiri_fermi": bool(_salvadanaio_freno["fermo"]),
@@ -22643,6 +22746,9 @@ async def salvadanaio_imposta(req: Request, x_tg_init_data: str = Header(""),
         soglia_cent, sopra = salvadanaio_fascia_valida(d, premio)
     except ValueError as e:
         raise HTTPException(400, str(e))
+    # (7 dic 2026, sbaratto-usdt) gli USDT solo a chi li vede, con le leve
+    if any(m not in salvadanaio_metodi_ammessi(user["id"]) for m in metodi):
+        raise HTTPException(400, "Metodo non ammesso")
     adesso = int(time.time())
     con = db()
     try:
@@ -22959,7 +23065,7 @@ def salvadanaio_ordine_per(ordini, fiat: str, pronti, metodo: str = "") -> dict:
             continue
         nomi = {str(m).strip().lower() for m in o.get("metodi") or []}
         metodi = [m for m in pronti or [] if m.lower() in nomi
-                  and (m in SALVADANAIO_METODI_CHF) == (fiat == "CHF")]
+                  and salvadanaio_fiat(m) == fiat]
         if not metodi or (metodo and metodo not in metodi):
             continue
         buoni.append(dict(o, metodi=metodi))
@@ -22986,10 +23092,10 @@ def salvadanaio_offerte(con, tg_id, fee) -> list:
         # LA VERSIONE DI ALAN (leva SALVADANAIO_DALL_ORDINE): premio,
         # metodi e cifra dal suo ordine «Vendi BTC» nel libro
         vivi = salvadanaio_ordini_vivi(con, c["tg_id"]) if SALVADANAIO_DALL_ORDINE else None
-        # una riga per valuta: TWINT e' in franchi, il resto in euro
-        for fiat, coda in (("EUR", ""), ("CHF", "f")):
-            metodi = [m for m in c["pronti"]
-                      if (m in SALVADANAIO_METODI_CHF) == (fiat == "CHF")]
+        # una riga per valuta: TWINT e' in franchi, gli USDT in USDT
+        # (7 dic 2026, 'u'), il resto in euro
+        for fiat, coda in SALVADANAIO_RIGHE_FIAT:
+            metodi = [m for m in c["pronti"] if salvadanaio_fiat(m) == fiat]
             premio, fascia = float(c["premio"] or 0), {}
             # la seconda fascia del cassetto: il telefono spezza l'offerta
             # in due righe (`viaEuroOrdiniSd`)
@@ -23037,9 +23143,21 @@ async def salvadanaio_offerte_rotta(x_tg_init_data: str = Header(""),
         con.close()
 
 
+# le righe delle offerte, una per valuta, con la coda dell'id
+SALVADANAIO_RIGHE_FIAT = (("EUR", ""), ("CHF", "f"), ("USDT", "u"))
+
+
 def salvadanaio_fiat(metodo: str) -> str:
-    """PURA: la valuta di un metodo (TWINT in franchi, il resto in euro)."""
+    """PURA: la valuta di un metodo (TWINT in franchi, gli USDT in USDT,
+    il resto in euro)."""
+    if metodo in SALVADANAIO_METODI_USDT:
+        return "USDT"
     return "CHF" if metodo in SALVADANAIO_METODI_CHF else "EUR"
+
+
+def salvadanaio_cambio_di(fiat: str) -> str:
+    """PURA: la chiave del cambio di una valuta: gli USDT al dollaro."""
+    return {"USDT": "usd", "CHF": "chf"}.get(str(fiat or "").upper(), "eur")
 
 
 def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
@@ -23048,7 +23166,7 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     il conto c'e', e' acceso, non e' il proprio, il metodo e' pronto, la
     cifra in euro del telefono sta nella misura del server, il saldo
     copre deposito + commissione. `cambi(valuta)` da' il cambio di adesso
-    ('eur' o 'chf'). Alza HTTPException col motivo."""
+    ('eur', 'chf' o 'usd' per gli USDT). Alza HTTPException col motivo."""
     # NIENTE DDL ne' DML qui: siamo nel `compra`, prima del suo tratto
     # atomico (le tabelle nascono all'avvio, `avvia_salvadanaio`)
     try:
@@ -23069,6 +23187,8 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     if metodo not in c["pronti"]:
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     fiat = salvadanaio_fiat(metodo)
+    if fiat == "USDT" and not via_euro_usdt_ammesso(compratore):
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
     premio = c["premio"]
     # LA VERSIONE DI ALAN: il premio e la cifra sono quelli del suo ordine
     # «Vendi BTC» ancora nel libro; senza, l'offerta non c'e' piu'
@@ -23079,7 +23199,7 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
                 or not (o["euro_min"] - 1e-9 <= euro <= o["euro_max"] + 1e-9)):
             raise HTTPException(409, "Questa offerta non c'è più: riprova")
         premio = o["premio"]
-    cambio = float(cambi(fiat.lower()) or 0)
+    cambio = float(cambi(salvadanaio_cambio_di(fiat)) or 0)
     if fee <= 0 or cambio <= 0:
         raise HTTPException(503, "Il cambio non è disponibile: riprova fra poco")
     # dal cassetto il premio puo' avere due fasce; nella versione di Alan
@@ -23242,18 +23362,26 @@ def salvadanaio_di_ordini(con, righe, tg_id) -> None:
                      if imp["stato"] == "attesa" else 0}
 
 
-def salvadanaio_testo_arrivo(euro: int, metodo: str, fiat: str = "EUR") -> str:
+def salvadanaio_testo_arrivo(euro: int, metodo: str, fiat: str = "EUR",
+                             txid: str = "") -> str:
     """PURA: il messaggio a chi vende i sats (testo approvato da Andrea,
-    4 dic 2026)."""
-    soldi = f"{int(euro)} CHF" if fiat == "CHF" else f"{int(euro)} €"
-    parola = "i franchi" if fiat == "CHF" else "gli euro"
+    4 dic 2026). In USDT (7 dic 2026, sbaratto-usdt) la rete, il wallet al
+    posto del conto e l'id della transazione da cercare sull'explorer."""
+    soldi = salvadanaio_soldi(euro, fiat)
+    parola = salvadanaio_parola(fiat)
+    if str(fiat or "").upper() == "USDT":
+        rete = (P2P_ONCHAIN_RETI_USDT.get(metodo) or {}).get("nome", "")
+        return (f"💵 Ti arrivano {soldi}{' su ' + rete if rete else ''} da chi "
+                f"compra con $₿aratto. Quando li vedi nel tuo wallet, tocca "
+                f"«Ho ricevuto {parola}»."
+                + (f"\nId della transazione: {txid}" if txid else ""))
     return (f"💶 Ti arrivano {soldi} con {SALVADANAIO_NOMI.get(metodo, metodo)} "
             f"da chi compra con $₿aratto. Quando li vedi sul conto, tocca "
             f"«Ho ricevuto {parola}».")
 
 
 def _tastiera_salvadanaio(imp_id: int, fiat: str = "EUR") -> dict:
-    parola = "i franchi" if fiat == "CHF" else "gli euro"
+    parola = salvadanaio_parola(fiat)
     return {"inline_keyboard": [[
         {"text": f"Ho ricevuto {parola}", "callback_data": f"sd:ok:{int(imp_id)}"},
         {"text": "Non li vedo", "callback_data": f"sd:no:{int(imp_id)}"}]]}
@@ -23267,25 +23395,33 @@ async def _avvisa_arrivo_salvadanaio(imp_id: int) -> None:
         return
     await bot_api("sendMessage", {
         "chat_id": int(imp["venditore_tg"]),
-        "text": salvadanaio_testo_arrivo(imp["euro"], imp["metodo"], imp["fiat"]),
+        "text": salvadanaio_testo_arrivo(imp["euro"], imp["metodo"], imp["fiat"],
+                                         _campo_riga(imp, "txid_usdt", "")),
         "reply_markup": _tastiera_salvadanaio(imp_id, imp["fiat"])})
 
 
 @app.post("/api/salvadanaio/inviato/{ordine_id}")
-async def salvadanaio_inviato(ordine_id: int, x_tg_init_data: str = Header(""),
+async def salvadanaio_inviato(ordine_id: int, req: Request, x_tg_init_data: str = Header(""),
                               barattolo_sessione: str = Cookie("")):
     """«Ho inviato gli euro» di chi compra: l'impegno passa a 'inviato' e
-    chi vende i sats riceve il messaggio coi due tasti."""
+    chi vende i sats riceve il messaggio coi due tasti. In USDT (7 dic
+    2026, sbaratto-usdt) col corpo `{txid}`: l'id della transazione."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    corpo = await _corpo_facoltativo(req)
     con = db()
     try:
+        _colonna_txid_usdt(con, "salvadanaio_impegni")
         imp = salvadanaio_dell_ordine(con, ordine_id)
         if not imp or int(imp["compratore_tg"]) != int(user["id"]):
             raise HTTPException(404, "Non trovato")
         if imp["stato"] != "attesa":
             return {"ok": True, "stato": imp["stato"]}
-        cur = con.execute("UPDATE salvadanaio_impegni SET stato='inviato', inviato_il=? "
-                          "WHERE id=? AND stato='attesa'", (int(time.time()), imp["id"]))
+        perche, txid = salvadanaio_txid_valido(imp, corpo)
+        if perche:
+            raise HTTPException(400, perche)
+        cur = con.execute("UPDATE salvadanaio_impegni SET stato='inviato', inviato_il=?, "
+                          "txid_usdt=? WHERE id=? AND stato='attesa'",
+                          (int(time.time()), txid, imp["id"]))
         con.commit()
     finally:
         con.close()
@@ -23405,11 +23541,13 @@ async def _salvadanaio_ai_moderatori(imp_id: int, perche: str) -> None:
     con.close()
     if not imp:
         return
-    soldi = f"{imp['euro']} {'CHF' if imp['fiat'] == 'CHF' else '€'}"
+    soldi = salvadanaio_soldi(imp["euro"], imp["fiat"])
+    txid = _campo_riga(imp, "txid_usdt", "")
     await notifica_admin(
         f"🐷 <b>Salvadanaio, ordine #{imp['ordine_id']}</b>: {perche}\n"
         f"{soldi} con {html.escape(SALVADANAIO_NOMI.get(imp['metodo'], imp['metodo']))} "
         f"da tg {imp['compratore_tg']} a tg {imp['venditore_tg']}. "
+        + (f"Id della transazione: <code>{html.escape(txid)}</code>. " if txid else "") +
         f"I sats ({_fmt_sats(imp['sats'])} + {_fmt_sats(imp['commissione'])} di "
         f"commissione) restano bloccati finché non decidete.",
         argomento="moderazione", urgente=True,
@@ -60183,11 +60321,14 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         # IL SALVADANAIO: il bot lo dice anche a chi paga, con le parole
         # gia' approvate del recapito arrivato e l'ora che ha: se chiude
         # l'app, i dati li ritrova dall'avviso
-        await notifica_ordine(user["id"], ordine_id, _testo_via_euro(
+        testo_sd = _testo_via_euro(
             "recapito", "",
-            cifra=(f"{sd_prep['euro']} CHF" if sd_prep["fiat"] == "CHF"
-                   else f"{sd_prep['euro']} €"),
-            minuti=SALVADANAIO_INVIO_S // 60), _bottone_via_euro(ordine_id))
+            cifra=salvadanaio_soldi(sd_prep["euro"], sd_prep["fiat"]),
+            minuti=SALVADANAIO_INVIO_S // 60)
+        # (7 dic 2026, sbaratto-usdt) in USDT con le parole degli USDT
+        if sd_prep["fiat"] == "USDT":
+            testo_sd = p2p_usdt_frase(testo_sd)
+        await notifica_ordine(user["id"], ordine_id, testo_sd, _bottone_via_euro(ordine_id))
     # prezzo_sats resta il TOTALE (i client di ieri leggono quello);
     # le quote scomposte sono in piu', per il conto in chiaro.
     return await _avviso_importo_grosso({"ordine_id": ordine_id, "invoice": inv["payment_request"],
@@ -67462,6 +67603,8 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e gli ordini P2P on-chain per «Non hai sats?» (27 nov 2026,
     # cantiere via-euro-onchain): i bitcoin vanno al deposito on-chain
     profilo["via_euro_onchain"] = via_euro_onchain_ammesso(user["id"])
+    # ...e in USDT (7 dic 2026, cantiere sbaratto-usdt)
+    profilo["via_euro_usdt"] = via_euro_usdt_ammesso(user["id"])
     # ...e il tasto «🔗 Link e QR di pagamento» sui propri annunci (29 nov
     # 2026, cantiere link-pagamento): dove c'e' lo Sbaratto, e con la leva
     profilo["link_pagamento"] = bool(LINK_PAGAMENTO and profilo["via_euro"])
@@ -92192,6 +92335,11 @@ def _scarica_attese_p2p(con, adesso: int, bottoni: dict = None) -> tuple:
                 _chf_fr = globals().get("p2p_chf_frase")
                 if _chf_ve and _chf_fr and _chf_ve(con, r["ordine"]):
                     testo = _chf_fr(testo)
+                # ...e in USDT con quelle degli USDT (7 dic 2026, sbaratto-usdt)
+                _usdt_ve = globals().get("p2p_usdt_ordine")
+                _usdt_fr = globals().get("p2p_usdt_frase")
+                if _usdt_ve and _usdt_fr and _usdt_ve(con, r["ordine"]):
+                    testo = _usdt_fr(testo)
             # ...e di QUALE acquisto (5 dic 2026, notifiche-titolo): il
             # titolo in testa, a chi paga in euro, su ogni attesa
             _tve = globals().get("_testa_via_euro")
@@ -137392,6 +137540,9 @@ async def _notifica_p2p_onchain(o, chi, testo: str, bottone=None):
         if detto == "":
             return None
         if detto is not None:
+            # (7 dic 2026, sbaratto-usdt) chi paga in USDT sente «gli USDT»
+            if p2p_onchain_usdt(o):
+                detto = p2p_usdt_frase(detto)
             return await notifica(chi, detto, bottone)
     return await notifica(chi, _p2p_onchain_parole(o, testo), bottone)
 
@@ -141337,6 +141488,26 @@ except ImportError:
     VIA_EURO_ONCHAIN = True
 
 
+# $₿ARATTO IN USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «si può far
+# pagare sbaratto anche con USDT? nel peer to peer ci sono molti ordini
+# USDT»): chi compra un oggetto puo' pagare in USDT a chi vende bitcoin per
+# USDT («Compra BTC» nel libro), su Lightning e on-chain, e chi ha il
+# salvadanaio di vendita puo' ricevere USDT (i metodi «USDT (rete)» del
+# cassetto). Passa dalle leve di «Non hai sats?» e da quelle degli USDT nel
+# P2P (`p2p_usdt_ammesso`); False = $₿aratto solo in euro e franchi.
+try:
+    from config import VIA_EURO_USDT
+    VIA_EURO_USDT = bool(VIA_EURO_USDT)
+except ImportError:
+    VIA_EURO_USDT = True
+
+
+def via_euro_usdt_ammesso(tg_id) -> bool:
+    """$₿aratto in USDT per QUESTA persona: la leva, la porta di «Non hai
+    sats?» e quella degli USDT nel P2P."""
+    return bool(VIA_EURO_USDT and via_euro_ammesso(tg_id) and p2p_usdt_ammesso(tg_id))
+
+
 def via_euro_onchain_ammesso(tg_id) -> bool:
     """«Non hai sats?» puo' usare gli ordini P2P on-chain per QUESTA
     persona? La porta di sempre, la leva, e le due vie on-chain
@@ -141399,7 +141570,10 @@ def _via_euro_oc_giudica(con, ve, o, tg_id: int, arrivano: int,
         return "Ordine del mercatino non valido", 0, ""
     if not via_euro_onchain_ammesso(tg_id):
         return "«Non hai sats?» on-chain non è disponibile", 0, ""
-    if (o["lato"] != "sell" or p2p_onchain_usdt(o) or p2p_onchain_coin(o)
+    # (7 dic 2026, cantiere sbaratto-usdt) anche in USDT: chi paga manda
+    # gli USDT a chi vende bitcoin, e la garanzia resta il 2-di-3 di sempre
+    if (o["lato"] != "sell" or p2p_onchain_coin(o)
+            or (p2p_onchain_usdt(o) and not via_euro_usdt_ammesso(tg_id))
             or p2p_onchain_tab_compra(o) or str(_p2p_onchain_campo(o, "paycode", "") or "")):
         return "Quest'ordine non va bene per «Non hai sats?»", 0, ""
     r = con.execute("SELECT o.*, i.indirizzo AS dove FROM onchain_ordini o"
@@ -141649,7 +141823,10 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
         if d.get("via_euro"):
             perche, ve_id, ve_dove = _via_euro_oc_giudica(
                 con, d.get("via_euro"), o, user["id"], prezzo - q_ric,
-                cambio_presa or cambio_noto_ora(), adesso)
+                # in USDT il cambio della presa e' in dollari: l'avanzo
+                # si misura in euro, col cambio dell'euro (sbaratto-usdt)
+                cambio_noto_ora() if usdt else (cambio_presa or cambio_noto_ora()),
+                adesso)
             if perche:
                 raise HTTPException(409, perche)
             incasso, i_tipo, i_val, i_firma, i_ind = ve_dove, "via_euro", ve_dove, "", 0
@@ -153089,6 +153266,7 @@ def _tabelle_salvadanaio_oc(con) -> None:
         " promemoria INTEGER DEFAULT 0, confermato_il INTEGER DEFAULT 0,"
         " chiuso_il INTEGER DEFAULT 0, deciso_da INTEGER DEFAULT 0,"
         " uscita_id INTEGER DEFAULT 0)")
+    _colonna_txid_usdt(con, "salvadanaio_oc_impegni")
     con.execute(
         "CREATE TABLE IF NOT EXISTS salvadanaio_oc_uscite("
         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -153607,7 +153785,7 @@ def salvadanaio_oc_ordine_per(ordini, fiat: str, pronti, metodo: str = "") -> di
             continue
         nomi = {str(m).strip().lower() for m in o.get("metodi") or []}
         metodi = [m for m in SALVADANAIO_METODI if m.lower() in nomi
-                  and (m in SALVADANAIO_METODI_CHF) == (fiat == "CHF")
+                  and salvadanaio_fiat(m) == fiat
                   and (m in (pronti or []) or o.get("recapito"))]
         if not metodi or (metodo and metodo not in metodi):
             continue
@@ -153636,12 +153814,12 @@ def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
         if smax < SALVADANAIO_OC_MIN_SATS:
             continue
         vivi = salvadanaio_oc_ordini_vivi(con, c["tg_id"]) if SALVADANAIO_DALL_ORDINE else None
-        for fiat, coda in (("EUR", ""), ("CHF", "f")):
+        # (7 dic 2026, sbaratto-usdt) anche in USDT, 'so<conto>u'
+        for fiat, coda in SALVADANAIO_RIGHE_FIAT:
             if vivi is None:
                 # dal cassetto: i metodi pronti di questa valuta, il premio
                 # del conto, qualunque cifra fino al saldo
-                metodi = [m for m in c["pronti"]
-                          if (m in SALVADANAIO_METODI_CHF) == (fiat == "CHF")]
+                metodi = [m for m in c["pronti"] if salvadanaio_fiat(m) == fiat]
                 o = {"metodi": metodi, "premio": float(c["premio"] or 0)} if metodi else None
                 soglia, sopra = salvadanaio_fasce_premio(c)
                 if o and soglia > 0:
@@ -153707,6 +153885,8 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
     if salvadanaio_oc_troppi_vivi(con, compratore):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     fiat = salvadanaio_fiat(metodo)
+    if fiat == "USDT" and not via_euro_usdt_ammesso(compratore):
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
     if SALVADANAIO_DALL_ORDINE:
         # la versione di Alan: premio, metodo e cifra dal suo ordine nel libro
         o = salvadanaio_oc_ordine_per(salvadanaio_oc_ordini_vivi(con, c["tg_id"]),
@@ -153719,7 +153899,7 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
         if metodo not in c["pronti"] or isinstance(euro, bool) or not isinstance(euro, int):
             raise HTTPException(409, "Questa offerta non c'è più: riprova")
         o = {"premio": float(c["premio"] or 0), "recapito": ""}
-    cambio = float(cambi(fiat.lower()) or 0)
+    cambio = float(cambi(salvadanaio_cambio_di(fiat)) or 0)
     if fee <= 0 or cambio <= 0:
         raise HTTPException(503, "Il cambio non è disponibile: riprova fra poco")
     if SALVADANAIO_DALL_ORDINE:
@@ -153793,7 +153973,7 @@ def salvadanaio_oc_libera_ordine(con, oc_ordine: int) -> bool:
 
 
 def _tastiera_salvadanaio_oc(imp_id: int, fiat: str = "EUR") -> dict:
-    parola = "i franchi" if fiat == "CHF" else "gli euro"
+    parola = salvadanaio_parola(fiat)
     return {"inline_keyboard": [[
         {"text": f"Ho ricevuto {parola}", "callback_data": f"sdo:ok:{int(imp_id)}"},
         {"text": "Non li vedo", "callback_data": f"sdo:no:{int(imp_id)}"}]]}
@@ -153808,7 +153988,8 @@ async def _avvisa_arrivo_salvadanaio_oc(imp_id: int) -> None:
         return
     await bot_api("sendMessage", {
         "chat_id": int(imp["venditore_tg"]),
-        "text": salvadanaio_testo_arrivo(imp["euro"], imp["metodo"], imp["fiat"]),
+        "text": salvadanaio_testo_arrivo(imp["euro"], imp["metodo"], imp["fiat"],
+                                         _campo_riga(imp, "txid_usdt", "")),
         "reply_markup": _tastiera_salvadanaio_oc(imp_id, imp["fiat"])})
 
 
@@ -153838,11 +154019,13 @@ async def _salvadanaio_oc_ai_moderatori(imp_id: int, perche: str) -> None:
     con.close()
     if not imp:
         return
-    soldi = f"{imp['euro']} {'CHF' if imp['fiat'] == 'CHF' else '€'}"
+    soldi = salvadanaio_soldi(imp["euro"], imp["fiat"])
+    txid = _campo_riga(imp, "txid_usdt", "")
     await notifica_admin(
         f"🐷 <b>Salvadanaio on-chain, ordine on-chain #{imp['oc_ordine']}</b>: {perche}\n"
         f"{soldi} con {html.escape(SALVADANAIO_NOMI.get(imp['metodo'], imp['metodo']))} "
         f"da tg {imp['compratore_tg']} a tg {imp['venditore_tg']}. "
+        + (f"Id della transazione: <code>{html.escape(txid)}</code>. " if txid else "") +
         f"I sats ({_fmt_sats(imp['sats'])} + {_fmt_sats(imp['commissione'])} di "
         f"commissione + {_fmt_sats(imp['rete'])} per la rete) restano bloccati "
         "finché non decidete.",
@@ -154004,7 +154187,7 @@ def salvadanaio_oc_stato(con, uid: int, per_me: bool) -> dict:
     if not per_me and not (saldo or bloccati or arrivo):
         return None
     attese = [dict(r) for r in con.execute(
-        "SELECT id, oc_ordine, euro, fiat, metodo, stato, inviato_il FROM "
+        "SELECT id, oc_ordine, euro, fiat, metodo, stato, inviato_il, txid_usdt FROM "
         "salvadanaio_oc_impegni WHERE venditore_tg=? AND stato IN "
         "('attesa','inviato','disputa') ORDER BY id DESC LIMIT 20", (int(uid),))]
     ritiri = [dict(r) for r in con.execute(
@@ -154192,10 +154375,11 @@ async def salvadanaio_oc_compra(req: Request, x_tg_init_data: str = Header(""),
 
 
 @app.post("/api/salvadanaio/onchain/inviato/{imp_id}")
-async def salvadanaio_oc_inviato(imp_id: int, x_tg_init_data: str = Header(""),
+async def salvadanaio_oc_inviato(imp_id: int, req: Request, x_tg_init_data: str = Header(""),
                                  barattolo_sessione: str = Cookie("")):
-    """«Ho inviato gli euro» di chi compra."""
+    """«Ho inviato gli euro» di chi compra (in USDT col corpo `{txid}`)."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    corpo = await _corpo_facoltativo(req)
     con = db()
     try:
         _tabelle_salvadanaio_oc(con)
@@ -154205,8 +154389,12 @@ async def salvadanaio_oc_inviato(imp_id: int, x_tg_init_data: str = Header(""),
             raise HTTPException(404, "Non trovato")
         if imp["stato"] != "attesa":
             return {"ok": True, "stato": imp["stato"]}
-        cur = con.execute("UPDATE salvadanaio_oc_impegni SET stato='inviato', inviato_il=? "
-                          "WHERE id=? AND stato='attesa'", (int(time.time()), imp["id"]))
+        perche, txid = salvadanaio_txid_valido(imp, corpo)
+        if perche:
+            raise HTTPException(400, perche)
+        cur = con.execute("UPDATE salvadanaio_oc_impegni SET stato='inviato', inviato_il=?, "
+                          "txid_usdt=? WHERE id=? AND stato='attesa'",
+                          (int(time.time()), txid, imp["id"]))
         con.commit()
     finally:
         con.close()

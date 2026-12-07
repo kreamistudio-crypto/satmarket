@@ -32474,6 +32474,9 @@ def prove_pagina_acquisto():
     prog_e = ("const fmtEur = e => e.toFixed(2).replace('.', ',');\n"
               "let eurPerSat = 0.0004, chfPerSat = 0.00037, cambioVivo = true;\n"
               + _fn_js(mini3, "function viaEuroPerSat(valuta){") + "\n"
+              # (7 dic 2026, sbaratto-usdt) la valuta e il segno dell'offerta
+              + _fn_js(mini3, "function viaEuroFiat(o){") + "\n"
+              + _fn_js(mini3, "function viaEuroSegno(o){") + "\n"
               + _fn_js(mini3, "function viaEuroTotaleSotto(tot, offerta, esatti){") + r'''
 const r = [viaEuroTotaleSotto(30000, {fiat: 'EUR'}, 12),
            viaEuroTotaleSotto(30000, {fiat: 'EUR'}, 0),
@@ -62664,6 +62667,7 @@ LEVE_NEL_LIBRO = {
     "CHAT_SPUNTE": "le due ✓✓ diventano arancioni",
     "VIA_EURO_SOLO_ADMIN": "«Non hai sats?», pagare un oggetto in euro",
     "VIA_EURO_ONCHAIN": "«Non hai sats?», pagare un oggetto in euro",
+    "VIA_EURO_USDT": "$₿aratto in USDT",
     "SBARATTO_SCONTO_ATTIVO": "«$₿aratto: offri la commissione», lo sconto del cambio",
     "SALVADANAIO_ATTIVO": "«🐷 Salvadanaio di vendita»",
     "SALVADANAIO_SOLO_ADMIN": "«🐷 Salvadanaio di vendita»",
@@ -229389,6 +229393,11 @@ def prove_non_hai_sats():
         "const viaEuroOfferta = () => match ? offerta : null;\n"
         "let libro = 0; const viaEuroLibro = () => { libro++; }; const viaEuroDopoLibro = null;\n"
         "let viaEuroScelgoEuro = false;\n"
+        # (7 dic 2026, sbaratto-usdt) la valuta e il segno; le pillole qui tacciono
+        "const viaEuroPillole = () => '', viaEuroSoloFiatRiga = () => '';\n"
+        "let viaEuroSoloFiat = false;\n"
+        + _fn_js(mini, "function viaEuroFiat(o){") + "\n"
+        + _fn_js(mini, "function viaEuroSegno(o){") + "\n"
         + _fn_js(mini, "function viaEuroLogo(){") + "\n" + acc + "\n"
         "const P = '<button id=\"acqCompra\">Paga</button>';\n"
         "const sats = viaEuroAccanto(P, 11500);\n"
@@ -229616,6 +229625,7 @@ console.log(JSON.stringify(r));
                        mini.index("];", mini.index("const P2P_CHF_PAROLE = [")) + 2] + "\n"
                 + _fn_js(mini, "function viaEuroValutaScelta(){")
                 + _fn_js(mini, "function viaEuroValuta(){")
+                + _fn_js(mini, "function viaEuroFiat(o){")
                 + _fn_js(mini, "function viaEuroDi(o, testo){")
                 + "function chfP2P(o){ return String(o.fiat).toUpperCase() === 'CHF'; }\n"
                 + "function usdtP2P(){ return false; }\n"
@@ -229660,11 +229670,14 @@ console.log(JSON.stringify(r));
                "tempo, l'acquisto salta e rischi di perdere i franchi che hai mandato.",
                "Ho inviato gli euro"],
               [rc["manda"], rc["tasto"], rc["passo2"], rc["euro"]])
-    off = _fn_js(mini, "function viaEuroOfferta(sats){")
+    # (7 dic 2026, sbaratto-usdt) il corpo e' in `viaEuroOffertaIn`, coi
+    # metodi della valuta da `viaEuroMetodiDi`
+    off = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
     prova("...l'offerta: in franchi i soli TWINT e Revolut, il tetto in euro "
           "solo per gli euro, e sopra il tetto del giroconto niente Lightning "
           "(resta l'on-chain, 27 nov 2026)", True,
-          "valuta === 'CHF' ? VIA_EURO_METODI_CHF : VIA_EURO_METODI" in off
+          "if (valuta === 'CHF') return VIA_EURO_METODI_CHF;" in _fn_js(mini, "function viaEuroMetodiDi(valuta){")
+          and "valuta, viaEuroMetodiDi(valuta)," in off
           and "if (valuta === 'EUR' && myViaEuroMax > 0 && o.euro > myViaEuroMax) return null;" in off
           and "const lnOk = !(myViaEuroTettoSats > 0 && sats > myViaEuroTettoSats);" in off
           and "(lnOk ? viaEuroScelta(" in off
@@ -229674,8 +229687,9 @@ console.log(JSON.stringify(r));
     rv = _fn_js(mini, "function renderViaEuro(){")
     prova("...il foglio del prezzo col segno della valuta e il cambio della "
           "sua moneta", True,
-          "const segno = o.fiat === 'CHF' ? 'CHF' : '€';" in rv
-          and "viaEuroSats * viaEuroPerSat(o.fiat || 'EUR')" in rv
+          # (7 dic 2026, sbaratto-usdt) anche «USDT», dai due giudici della valuta
+          "const segno = viaEuroSegno(o);" in rv
+          and "viaEuroSats * viaEuroPerSat(viaEuroFiat(o))" in rv
           and "' €</div>'" not in rv)
     prova("...nel profilo la scelta, solo a chi ha la porta e il P2P in "
           "franchi, chiamata da renderProfilo", True,
@@ -229904,7 +229918,7 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
           _js.loads(out3.stdout) if out3.returncode == 0 else out3.stderr[-300:])
     prova("...ed e' quel libro che leggono l'offerta e la ricerca a cifra fissa",
           # (4 dic 2026) ...piu' le offerte dei salvadanai di vendita, in coda
-          True, "viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd)," in _fn_js(mini, "function viaEuroOfferta(sats){")
+          True, "viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd)," in _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
           and "viaEuroFissi(viaEuroOrdiniPrendibili()," in _fn_js(mini, "function viaEuroFissiOra(sats){")
           and "p2pLibro.ordini, sats" not in mini)
 
@@ -230372,7 +230386,7 @@ def prove_link_pagamento():
     prova("il foglio dello Sbaratto dice che il rimborso e' in sats (la riga "
           "approvata da Andrea, 29 nov 22:25), prima dei metodi", True,
           "Se c\\'è un rimborso, ti arriva tutto in sats, non in '" in ve
-          and "(o.fiat === 'CHF' ? 'franchi' : 'euro') + '.</div>'" in ve
+          and "(o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : 'euro') + '.</div>'" in ve
           and ve.index("ti arriva tutto in sats") < ve.index("+ metodi"))
     prova("il foglio si chiude con gli altri", True,
           "el('linkPagSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){"))
@@ -230883,7 +230897,8 @@ console.log(JSON.stringify({casi, provaE, minimi}));
           and "' te li offre ' + chiVende" in rv and "' di cambio, '" in rv)
     prova("lo sconto passa solo da Lightning: l'on-chain dello Sbaratto non lo "
           "riceve", True,
-          "viaEuroSconto(), viaEuroPriorita) : null)" in _fn_js(mini, "function viaEuroOfferta(sats){")
+          # (7 dic 2026, sbaratto-usdt) il corpo e' in `viaEuroOffertaIn`
+          "viaEuroSconto(), viaEuroPriorita) : null)" in _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
           and "viaEuroSconto" not in _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){"))
     sp = _fn_js(mini, "function sbarattoPct(l){")
     prova("lo sconto solo a chi vede «Non hai sats?», mai sui miei annunci; il "
@@ -230932,6 +230947,7 @@ console.log(JSON.stringify({casi, provaE, minimi}));
              + "function viaEuroDi(o, t){ return t; }\n"
              + "function viaEuroDatiOrdine(p){ return '[dati]'; }\n"
              + _fn_js(mini, "function cifraEuroDetta(x){") + "\n"
+             + _fn_js(mini, "function viaEuroFiat(o){") + "\n"
              + _fn_js(mini, "function viaEuroSegno(o){") + "\n"
              + _fn_js(mini, "function viaEuroPaginaOrdine(o, p){") + "\n"
              + _fn_js(mini, "function viaEuroPassoOrdine(p){") + "\n"
@@ -230992,7 +231008,7 @@ console.log(JSON.stringify({casi, provaE, minimi}));
               + "".join(_fn_js(mini, f) + "\n" for f in (
                   "function recapitoEuroArrivatoP2P(o){", "function viaEuroPasso(o){",
                   "function viaEuroScambioDellOrdine(id){", "function viaEuroCadutoDellOrdine(id){",
-                  "function viaEuroFermoComeVivo(id){", "function viaEuroSegno(o){",
+                  "function viaEuroFermoComeVivo(id){", "function viaEuroFiat(o){", "function viaEuroSegno(o){",
                   "function cifraEuroDetta(x){", "function viaEuroPaginaOrdine(o, p){",
                   "function viaEuroPassoOrdine(p){"))
               + r"""
@@ -231094,7 +231110,7 @@ console.log(JSON.stringify({
                   "function quandoDettoEuro(ts, adesso){", "function viaEuroDatiOrdine(p){",
                   "function viaEuroPaginaPagata(o, p, base){", "function consegnaEuroDetta(o){",
                   "function viaEuroChiConsegna(o){", "function paginaEuroHTML(o, p, vista, riquadro, pagato, id, orma){",
-                  "function viaEuroSegno(o){"))
+                  "function viaEuroFiat(o){", "function viaEuroSegno(o){"))
               + r"""
 const righe = h => (h.match(/<r>[^<]*<\/r>/g) || []).map(x => x.slice(3, -4));
 const dati = t => righe(viaEuroDatiOrdine({euro: 12, metodi: ['SEPA Instant'], campiLoro: {euro: {testo: t}}}));
@@ -231491,7 +231507,7 @@ def prove_sbaratto_articolo():
 
     # --- il telefono ---------------------------------------------------
     banco_js = ("""
-let myTgId = 222, euroOk = true, valuta = 'EUR', DEMO = false, VETRINA = false;
+let myTgId = 222, euroOk = true, valuta = 'EUR', DEMO = false, VETRINA = false, myViaEuroUsdt = false;
 function viaEuroPerMe(){ return euroOk; }
 function viaEuroValuta(){ return valuta; }
 let sbarattoVenditori = {}, sbarattoAnnunci = {};
@@ -231516,6 +231532,10 @@ function navIndietro(){ aperti.push('indietro'); }
 function toccaScoperta(id){ filtri.push(id); filtroSbaratto = !filtroSbaratto; }
 async function fetch(url, opt){ chiamate.push([url, JSON.parse(opt.body)]); return await risposte.shift(); }
 """ + _fn_js(mini, "function viaEuroLogo(){")
+        # (7 dic 2026 sera, sbaratto-usdt) la linguetta «Paga in euro o USDT»
+        + _riga_js(mini, "const VIA_EURO_SOLO_FIAT = ")
+        + pezzo_js(mini, "let viaEuroSoloFiat = (", "})();\n") + "})();\n"
+        + _fn_js(mini, "function viaEuroPagaIn(){")
         + _fn_js(mini, "function sbarattoChiave(l){")
         + _fn_js(mini, "function sbarattoTettoDi(l, negozio){")
         + _fn_js(mini, "function sbarattoPct(l){")
@@ -231570,6 +231590,9 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
   occasioniServer = {sbaratto: 1};
   out.riq = sbarattoRiquadro(); valuta = 'CHF'; out.riqChf = sbarattoRiquadro(); valuta = 'EUR';
   filtroSbaratto = true; out.riqAcceso = sbarattoRiquadro(); filtroSbaratto = false;
+  myViaEuroUsdt = true; out.riqUsdt = [sbarattoRiquadro()]; valuta = 'CHF';
+  out.riqUsdt.push(sbarattoRiquadro()); valuta = 'EUR'; viaEuroSoloFiat = true;
+  out.riqUsdt.push(sbarattoRiquadro()); viaEuroSoloFiat = false; myViaEuroUsdt = false;
   /* I TRE PASSI: al primo tocco il foglio, il suo tasto accende il filtro;
      dal secondo filtra subito; acceso si spegne; senza articoli scontati
      solo i passi */
@@ -231661,6 +231684,15 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
                "event.stopPropagation();apriSbarattoSpiega()" in r.get("riq", ""),
                "occ-sbaratto attiva" in r.get("riqAcceso", ""),
                "occ-sbaratto attiva" in r.get("riq", "")])
+        prova("...chi puo' pagare in USDT legge «Paga in euro o USDT» (Andrea, 7 "
+              "dic sera), anche in franchi; chi ha acceso «Solo euro» in cassa "
+              "legge solo «Paga in euro»; l'etichetta per chi non vede dice lo stesso",
+              ["$₿aratto Non hai sats? Paga in euro o USDT i",
+               "$₿aratto Non hai sats? Paga in franchi o USDT i",
+               "$₿aratto Non hai sats? Paga in euro i", True],
+              [_testo(x) for x in (r.get("riqUsdt") or ["", "", ""])]
+              + ['aria-label="$₿aratto: non hai sats? Paga in euro o USDT"'
+                 in (r.get("riqUsdt") or [""])[0]])
         giri = r.get("giri") or [[]] * 7
         garanzia = "🔒 Sei protetto dal deposito di garanzia di Barattolo."
         passi_eur = ("1 Scegli un articolo e tocca Acquista . 2 In cassa tocca $₿aratto: "
@@ -232489,6 +232521,33 @@ console.log(JSON.stringify(r));
           "battitoBloccoAuto(false)" in _fn_js(mini, "function scollegaWallet(){"))
 
 
+def _usdt_nel_banco_salvadanaio(amb, usdt=True):
+    """$₿ARATTO IN USDT NEI BANCHI DEL SALVADANAIO (7 dic 2026, cantiere
+    sbaratto-usdt): i giudici VERI degli indirizzi e degli id USDT, il
+    traduttore del bot, e le leve (accese, o spente con `usdt` falso).
+    Il corpo di «Ho inviato» del banco e' il dizionario stesso."""
+    src = _SORGENTE
+    i = src.index("P2P_ONCHAIN_RETI_USDT = {")
+    exec(src[i:src.index("\n}\n", i) + 3], amb)
+    amb.setdefault("hashlib", __import__("hashlib"))
+    amb["_BASE58_ALFABETO"] = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
+    for nome in ("_tron_valido", "p2p_onchain_rete_indirizzo",
+                 "p2p_onchain_giudica_recapito_usdt", "p2p_onchain_giudica_txid_usdt",
+                 "p2p_usdt_frase", "_campo_riga"):
+        exec(pezzo(nome), amb)
+    j = src.index("P2P_USDT_FRASI = (")
+    exec(src[j:src.index("\n\n\n", j)], amb)
+
+    async def _corpo_facoltativo(req):
+        return req if isinstance(req, dict) else {}
+    amb.update({"VIA_EURO_USDT": usdt, "P2P_USDT_ATTIVO": True,
+                "P2P_METODI_NUOVI": frozenset({"USDT (Solana)"}),
+                "P2P_MONETE_NUOVE_ATTIVO": True,
+                "p2p_usdt_ammesso": lambda t: True,
+                "via_euro_usdt_ammesso": lambda t: usdt,
+                "_corpo_facoltativo": _corpo_facoltativo})
+
+
 def prove_salvadanaio():
     """IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio; piano
     approvato da Andrea). Chi vende sats li versa prima in un portafoglio
@@ -232686,6 +232745,7 @@ def prove_salvadanaio():
             "print": lambda *a, **k: None,
         }
         avvisi_ordine_nudi(amb)
+        _usdt_nel_banco_salvadanaio(amb)
         for nome in ("_fmt_sats", "_timbra_pagamento", "_quando_ritentare"):
             exec(pezzo(nome), amb)
         exec(sorgente, amb)
@@ -233361,7 +233421,10 @@ def prove_salvadanaio():
     prova("compra: a chi paga il bot dice subito di mandare gli euro, con le "
           "parole gia' approvate e l'ora che ha", True,
           '_testo_via_euro(\n            "recapito", "",' in cp
-          and "minuti=SALVADANAIO_INVIO_S // 60), _bottone_via_euro(ordine_id))" in cp)
+          and "minuti=SALVADANAIO_INVIO_S // 60)\n" in cp
+          # (7 dic 2026, sbaratto-usdt) ...e in USDT con le parole degli USDT
+          and "testo_sd = p2p_usdt_frase(testo_sd)" in cp
+          and "await notifica_ordine(user[\"id\"], ordine_id, testo_sd, _bottone_via_euro(ordine_id))" in cp)
     ao = pezzo("annulla_ordine")
     prova("l'annullo di chi compra: fermo dopo «Ho inviato gli euro», e prima "
           "libera i sats nello stesso commit", True,
@@ -233486,7 +233549,7 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
           "onclick=\"haptic();apriCassettoProfilo('accSalvadanaio')\"></button>" in mini
           and mini.index('id="profiloTestata"') < mini.index('id="sdPorta"') < mini.index('id="grpChecklist"')
           and "  renderPortaSalvadanaio(si);\n" in _fn_js(mini, "function renderSalvadanaio(){"))
-    off = _fn_js(mini, "function viaEuroOfferta(sats){")
+    off = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")   # (7 dic 2026, sbaratto-usdt)
     prova("le offerte dei salvadanai entrano nella STESSA scelta del libro, e "
           "bastano anche a libro muto", True,
           "const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];" in off
@@ -234120,6 +234183,290 @@ console.log(JSON.stringify(r));
            and mini.count("const SD_PREMIO_VELOCE = 'Più è basso, prima vendi.';") == 1,
            "Sopra quella cifra vale il secondo premio." in rs])
 
+    # --- GLI USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «anche la
+    # pagina del salvadanaio di vendita»): chi vende riceve USDT su una
+    # rete, l'indirizzo giudicato sulla rete, la riga 'u', il cambio in
+    # dollari, l'id della transazione a «Ho inviato» e nel messaggio
+    loop = asyncio.new_event_loop()
+    gira = loop.run_until_complete
+    tron = _tron_riferimento(bytes(range(1, 21)))
+    eth = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed"
+    txt = "ab" * 32
+    usd = {"eur": CAMBIO, "usd": CAMBIO * 1.1}
+
+    def banco_usdt(sorgente=blocco):
+        x = banco(sorgente)
+        x.amb["cambio_noto_ora"] = lambda v="eur": usd[v]
+        x.versa(200_000)
+        return x
+
+    def imposta_usdt(x, rec):
+        return x.come(VEND, x.amb["salvadanaio_imposta"], {
+            "premio": 2, "metodi": ["SEPA Instant", "USDT (Tron)"], "acceso": True,
+            "recapiti": {"SEPA Instant": "Luca Bianchi\nIT60X0542811101000000123456",
+                         "USDT (Tron)": rec}}, "", "")
+    u = banco_usdt()
+    a = u.amb
+    r = imposta_usdt(u, tron)
+    rec = (r.get("recapiti") or {}).get("USDT (Tron)", "") if isinstance(r, dict) else ""
+    prova("USDT: il cassetto li offre, l'indirizzo Tron si salva nel testo che chi "
+          "paga legge nel P2P (la rete prima, il contratto vero)",
+          [True, True, True, True],
+          ["USDT (Tron)" in u.come(VEND, a["salvadanaio_stato"], "", "")["metodi_ammessi"],
+           rec.startswith("⚠️ Manda solo su Tron, mai su un'altra rete\nRete: Tron (TRC-20)\n"),
+           "\nIndirizzo: " + tron + "\n" in rec,
+           rec.endswith("Contratto USDT: TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")])
+    prova("...il testo salvato si risalva uguale (il cassetto rimanda quel che legge)",
+          rec, (imposta_usdt(u, rec).get("recapiti") or {}).get("USDT (Tron)"))
+    prova("...la rete sbagliata, un indirizzo bitcoin o il contratto non si salvano",
+          [400, 400, 400],
+          [imposta_usdt(u, eth)[0], imposta_usdt(u, "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq")[0],
+           imposta_usdt(u, "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")[0]])
+    imposta_usdt(u, tron)
+    off = u.come(COMP, a["salvadanaio_offerte_rotta"], "", "")["offerte"]
+    prova("...le offerte: una riga in euro e una in USDT ('sd<conto>u'), ognuna "
+          "coi suoi metodi", [["sd1", "EUR", ["SEPA Instant"]], ["sd1u", "USDT", ["USDT (Tron)"]]],
+          [[o["id"], o["fiat"], o["metodi"]] for o in off])
+    E = a["salvadanaio_euro"]
+    giusti, in_euro = E(100_000, FEE, 2, usd["usd"]), E(100_000, FEE, 2, usd["eur"])
+    prova("...la cifra in USDT si misura al cambio del DOLLARO: quella in euro "
+          "non passa", [409, True],
+          [u.ordine(1, 100_000, euro=in_euro, metodo="USDT (Tron)")[0],
+           isinstance(u.ordine(2, 100_000, euro=giusti, metodo="USDT (Tron)"), int)])
+    imp = u.imp(1)
+    prova("...l'acquisto in USDT porta la valuta e il recapito con la rete",
+          ["USDT", True], [imp["fiat"], imp["recapito"] == rec])
+    no_vuoto = u.come(COMP, a["salvadanaio_inviato"], 2, {}, "", "")
+    no_rete = u.come(COMP, a["salvadanaio_inviato"], 2, {"txid": "0x" + txt}, "", "")
+    u.bot.clear()
+    si = u.come(COMP, a["salvadanaio_inviato"], 2, {"txid": txt}, "", "")
+    msg = u.bot[-1][1] if u.bot else {}
+    prova("«Ho inviato gli USDT»: senza id o con l'id di un'altra rete no; con "
+          "l'id buono l'acquisto passa a 'inviato' e l'id resta scritto",
+          [400, 400, "inviato", txt],
+          [no_vuoto[0], no_rete[0], si.get("stato"), u.imp(1)["txid_usdt"]])
+    prova("...e chi vende legge USDT, la rete, il wallet e l'id; il tasto dice "
+          "«Ho ricevuto gli USDT»",
+          ["💵 Ti arrivano " + str(giusti) + " USDT su Tron da chi compra con $₿aratto. "
+           "Quando li vedi nel tuo wallet, tocca «Ho ricevuto gli USDT».\n"
+           "Id della transazione: " + txt, "Ho ricevuto gli USDT"],
+          [msg.get("text"), msg.get("reply_markup", {}).get("inline_keyboard", [[{}]])[0][0].get("text")])
+    prova("...in euro «Ho inviato» resta senza corpo, come ieri", "inviato",
+          (lambda x: (imposta_usdt(x, tron),
+                      x.ordine(5, 100_000, euro=E(100_000, FEE, 2, usd["eur"])),
+                      x.come(COMP, x.amb["salvadanaio_inviato"], 5, "", "", ""))[-1].get("stato"))(banco_usdt()))
+    # la leva e chi compra
+    v = banco_usdt()
+    imposta_usdt(v, tron)
+    v.amb["VIA_EURO_USDT"] = False
+    prova("LEVA VIA_EURO_USDT spenta: gli USDT spariscono dal cassetto e dalle "
+          "offerte, e non si salvano", [False, ["sd1"], 400],
+          ["USDT (Tron)" in v.come(VEND, v.amb["salvadanaio_stato"], "", "")["metodi_ammessi"],
+           [o["id"] for o in v.come(COMP, v.amb["salvadanaio_offerte_rotta"], "", "")["offerte"]],
+           imposta_usdt(v, tron)[0]])
+    w = banco_usdt()
+    imposta_usdt(w, tron)
+    w.amb["via_euro_usdt_ammesso"] = lambda t: False
+    prova("...e chi compra senza $₿aratto in USDT non compra in USDT", 409,
+          w.ordine(1, 100_000, euro=giusti, metodo="USDT (Tron)")[0])
+    w.amb["P2P_MONETE_NUOVE_ATTIVO"] = False
+    prova("...la rete Solana solo con la leva delle monete nuove", [False, True],
+          ["USDT (Solana)" in w.amb["salvadanaio_metodi_ammessi"](),
+           "USDT (Ethereum)" in w.amb["salvadanaio_metodi_ammessi"]()])
+    # CONTROPROVE: senza il giudice dell'indirizzo o dell'id, le prove sopra
+    # diventano rosse
+    rotto_ind = blocco.replace("            perche = p2p_onchain_giudica_recapito_usdt(ind, [m])\n"
+                               "            if perche:\n                raise ValueError(perche)\n", "")
+    rotto_tx = blocco.replace("    perche = p2p_onchain_giudica_txid_usdt(txid, rete)\n",
+                              "    perche = ''\n")
+    rotto_cambio = blocco.replace('return {"USDT": "usd", "CHF": "chf"}', 'return {"CHF": "chf"}')
+    prova("CONTROPROVE: i tre pezzi rotti apposta cambiano davvero il sorgente",
+          [True, True, True], [rotto_ind != blocco, rotto_tx != blocco, rotto_cambio != blocco])
+    x1 = banco_usdt(rotto_ind)
+    x2 = banco_usdt(rotto_tx)
+    imposta_usdt(x2, tron)
+    x2.ordine(2, 100_000, euro=giusti, metodo="USDT (Tron)")
+    x3 = banco_usdt(rotto_cambio)
+    imposta_usdt(x3, tron)
+    prova("...senza giudice l'indirizzo Ethereum su Tron passerebbe, un id "
+          "vuoto pure, e la cifra si misurerebbe in euro",
+          [True, "inviato", True],
+          [isinstance(imposta_usdt(x1, eth), dict),
+           x2.come(COMP, x2.amb["salvadanaio_inviato"], 2, {}, "", "").get("stato"),
+           isinstance(x3.ordine(1, 100_000, euro=in_euro, metodo="USDT (Tron)"), int)])
+    loop.close()
+
+
+def prove_sbaratto_usdt():
+    """$₿ARATTO IN USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «si può
+    far pagare sbaratto anche con USDT?», card «Sì, Lightning e on-chain»,
+    «anche la pagina del salvadanaio di vendita», poi «metterei un flag
+    "solo fiat" di default»). Il salvadanaio in USDT ha le sue prove in
+    `prove_salvadanaio` e `prove_salvadanaio_onchain`; qui la cassa in node
+    (l'interruttore «Solo euro», le offerte, il passo «Manda»), i gemelli
+    telefono/server e gli agganci del server."""
+    print("\n[$₿aratto in USDT]")
+    import json as _js
+    mini = open("miniapp.html", encoding="utf-8").read()
+    srv = _SORGENTE
+    # --- la leva e gli agganci ---------------------------------------------
+    prova("la leva VIA_EURO_USDT nasce accesa, sotto «Non hai sats?» e gli USDT del "
+          "P2P, e /api/me la porta al telefono", [True, True, True, True],
+          ["except ImportError:\n    VIA_EURO_USDT = True\n" in srv,
+           "return bool(VIA_EURO_USDT and via_euro_ammesso(tg_id) and p2p_usdt_ammesso(tg_id))"
+           in pezzo("via_euro_usdt_ammesso"),
+           'profilo["via_euro_usdt"] = via_euro_usdt_ammesso(user["id"])' in srv,
+           "myViaEuroUsdt = !!me.via_euro_usdt;" in mini])
+    prova("lo sconto Sbaratto vale anche su un ordine in USDT", True,
+          'SBARATTO_VALUTE = ("EUR", "CHF", "USDT")' in srv)
+    gi = pezzo("_via_euro_oc_giudica")
+    pr = srv[srv.index('@app.post("/api/p2p/onchain/{oid}/prendi")'):srv.index("P2P_ONCHAIN_AMMANCO_MAX_SATS = 1000")]
+    prova("on-chain: un Vendi BTC in USDT va, solo a chi ha $₿aratto in USDT, e "
+          "l'avanzo si misura col cambio dell'euro", [True, True],
+          ["(p2p_onchain_usdt(o) and not via_euro_usdt_ammesso(tg_id))" in gi,
+           "cambio_noto_ora() if usdt else (cambio_presa or cambio_noto_ora())," in pr])
+    prova("gli avvisi a chi paga in USDT dicono «gli USDT»: on-chain e il "
+          "promemoria di Lightning", [True, True],
+          ["if p2p_onchain_usdt(o):\n                detto = p2p_usdt_frase(detto)"
+           in pezzo("_notifica_p2p_onchain"),
+           "if _usdt_ve and _usdt_fr and _usdt_ve(con, r[\"ordine\"]):\n                    testo = _usdt_fr(testo)"
+           in pezzo("_scarica_attese_p2p")])
+    # --- i gemelli: l'indirizzo dentro il recapito -------------------------
+    amb = {}
+    exec(pezzo("salvadanaio_indirizzo_usdt"), amb)
+    casi = ["T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb",
+            "⚠️ Manda solo su Tron, mai su un'altra rete\nRete: Tron (TRC-20)\n"
+            "Indirizzo: T9yD14Nj9j7xAB4dbGeiX9h8unkKHxuWwb\nContratto USDT: TR7", "", "  0xabc  "]
+    banco = (_fn_js(mini, "function sdIndirizzoUsdt(testo){")
+             + "console.log(JSON.stringify(" + _js.dumps(casi) + ".map(sdIndirizzoUsdt)));\n")
+    r = _node_banco(banco)
+    if r is None:
+        salta("i gemelli dell'indirizzo USDT", "node non c'e'")
+    else:
+        prova("l'indirizzo dentro il recapito: telefono e server leggono uguale",
+              [amb["salvadanaio_indirizzo_usdt"](c) for c in casi], r)
+    # --- la cassa, in node -------------------------------------------------
+    cassa = (
+        "const esc = s => String(s);\n"
+        "const VIA_EURO_NOMI = {'SEPA Instant': 'Bonifico istantaneo'};\n"
+        "let viaEuroScelgoEuro = true, viaEuroMoneta = '', viaEuroSats = 0, acqDati = null;\n"
+        "let FI = {euro: 61, fiat: 'EUR', metodi: ['SEPA Instant']}, US = {euro: 66, fiat: 'USDT', metodi: ['USDT (Tron)']};\n"
+        "const viaEuroOfferte = () => ({fiat: FI, usdt: US});\n"
+        "const viaEuroPerMe = () => true, viaEuroValuta = () => 'EUR', viaEuroPerSat = () => 0;\n"
+        "let libri = 0; const viaEuroLibro = () => { libri++; }, viaEuroDopoLibro = null;\n"
+        "const elencoRetiUsdtP2P = m => 'Tron';\nfunction haptic(){}\n"
+        "const memoria = {}, localStorage = {getItem: k => (k in memoria ? memoria[k] : null), "
+        "setItem: (k, v) => { memoria[k] = String(v); }};\n"
+        + _riga_js(mini, "const VIA_EURO_SOLO_FIAT = ")
+        + pezzo_js(mini, "let viaEuroSoloFiat = (", "})();\n") + "})();\n"
+        + (lambda i: mini[i:mini.index("</svg>';", mini.index("const VIA_EURO_ICO_USDT", i)) + 8])(
+            mini.index("const VIA_EURO_ICO_EUR")) + "\n"
+        + _riga_js(mini, "const VIA_EURO_SOLO_CRYPTO = ")
+        + "".join(_fn_js(mini, f) + "\n" for f in (
+            "function viaEuroFiat(o){", "function viaEuroSegno(o){", "function viaEuroLogo(){",
+            "function viaEuroTasto(sats, dove){", "function viaEuroOfferta(sats){",
+            "function viaEuroSoloFiatCambia(on){",
+            "function viaEuroSoloFiatNome(){", "function viaEuroSoloFiatRiga(sats){",
+            "function viaEuroPillole(sats){", "function viaEuroScegliMoneta(v){",
+            "function viaEuroSoloCryptoHTML(paga, sats){", "function viaEuroAccanto(paga, sats){"))
+        + r"""
+const P = '<button id="acqCompra">Paga</button>';
+const r = {};
+r.serie = [viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000)];
+viaEuroScegliMoneta('USDT');
+r.usdt = [viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000)];
+viaEuroSoloFiatCambia(true);
+r.acceso = [viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000), viaEuroMoneta];
+viaEuroScegliMoneta('USDT');
+viaEuroSoloFiatCambia(false);
+r.rispento = [viaEuroOfferta(50000).fiat, viaEuroMoneta, memoria[VIA_EURO_SOLO_FIAT]];
+viaEuroSoloFiatCambia(true);
+r.salvato = memoria[VIA_EURO_SOLO_FIAT];
+FI = null;
+r.soloCrypto = [viaEuroOfferta(50000), viaEuroAccanto(P, 50000)];
+US = null;
+r.niente = viaEuroAccanto(P, 50000);
+FI = {euro: 61, fiat: 'EUR', metodi: ['SEPA Instant']};
+r.senzaUsdt = viaEuroAccanto(P, 50000);
+console.log(JSON.stringify(r));
+""")
+    r = _node_banco(cassa)
+    if r is None:
+        salta("la cassa «Solo euro»", "node non c'e'")
+    else:
+        se, ac, us = r["serie"][1], r["acceso"][1], r["usdt"][1]
+        prova("«SOLO EURO» SPENTO DI SERIE (Andrea, 7 dic sera): si vedono "
+              "l'interruttore spento e i due tasti, € Euro e il logo vero di "
+              "Tether, con l'euro scelto", ["EUR", True, True, True, True],
+              [r["serie"][0], 'class="sb-solo" role="switch" aria-checked="false"' in se,
+               "<span>Solo euro</span>" in se,
+               '<button type="button" role="tab" aria-selected="true" class="on" '
+               'onclick="viaEuroScegliMoneta(\'fiat\')"><svg class="sb-ico"' in se,
+               'fill="#26A17B"' in se and "USDT</button></div>" in se])
+        prova("...scelto USDT: offerta, cifra e tab in USDT col logo, la nota con la rete",
+              ["USDT", True, True, True],
+              [r["usdt"][0], '<span class="cifra-sb">66 USDT</span>' in us,
+               'fill="#26A17B"' in us.split("</div>")[0] and "Paghi in USDT" in us,
+               "USDT su Tron · chi vende riceve sats" in us])
+        prova("...acceso: solo euro, i due tasti spariscono, la scelta di prima "
+              "si dimentica", ["EUR", True, False, ""],
+              [r["acceso"][0], 'class="sb-solo on" role="switch" aria-checked="true"' in ac,
+               "sb-moneta" in ac, r["acceso"][2]])
+        prova("...rispento si riparte dall'euro; la scelta resta sul telefono "
+              "(per la linguetta della home)", [["EUR", "", "0"], "1"],
+              [r["rispento"], r.get("salvato")])
+        prova("...in euro niente e in USDT si': nessuna offerta (resta solo euro), "
+              "ma la riga che dice di spegnerlo e l'interruttore", [None, True, True, False],
+              [r["soloCrypto"][0],
+               "Adesso nessuno vende in euro: togli «Solo euro» per pagare in USDT." in r["soloCrypto"][1],
+               "sb-solo on" in r["soloCrypto"][1], "acqCompra" in r["soloCrypto"][1]])
+        prova("...senza nessuna offerta la cassa di ieri; senza USDT niente "
+              "interruttore", [True, False, True],
+              [r["niente"] == '<button id="acqCompra">Paga</button>', "sb-solo" in r["senzaUsdt"],
+               "cifra-sb" in r["senzaUsdt"]])
+        # CONTROPROVA: senza la riga «solo euro» nella scelta, la cassa
+        # pagherebbe in USDT anche a interruttore acceso
+        rotta = cassa.replace("  if (viaEuroSoloFiat) return x.fiat;\n", "")
+        r2 = _node_banco(rotta) if rotta != cassa else None
+        prova("controprova: senza la riga dell'interruttore, «in euro niente» "
+              "pagherebbe in USDT", "USDT", (r2 or {}).get("soloCrypto", [{}])[0].get("fiat")
+              if r2 and r2.get("soloCrypto", [None])[0] else None)
+    # --- il passo «Manda» e le righe ---------------------------------------
+    passo = (
+        "const esc = s => String(s);\n"
+        + _riga_js(mini, "const VIA_EURO_USDT_RETE = ")
+        + _riga_js(mini, "const VIA_EURO_USDT_INTERA = ")
+        + mini[mini.index("const P2P_RETI_USDT = ["):mini.index("];", mini.index("const P2P_RETI_USDT = [")) + 2] + "\n"
+        + "".join(_fn_js(mini, f) + "\n" for f in (
+            "function reteUsdtDaMetodoP2P(m){", "function cifraEuroDetta(x){",
+            "function viaEuroUsdtRete(p){", "function viaEuroUsdtTitolo(p){",
+            "function viaEuroUsdtAvvisi(p){", "function viaEuroSdId(id){", "function viaEuroSoId(id){",
+            "function sdAttesaHTML(a, oc){"))
+        + r"""
+const p = {euro: 61, fiat: 'USDT', metodoScelto: 'USDT (Tron)'};
+console.log(JSON.stringify({t: viaEuroUsdtTitolo(p), a: viaEuroUsdtAvvisi(p),
+  id: [viaEuroSdId('sd12u'), viaEuroSdId('sd12us'), viaEuroSoId('so3u'), viaEuroSdId('sd12x')],
+  att: sdAttesaHTML({id: 4, euro: 66, fiat: 'USDT', metodo: 'USDT (Ethereum)', txid_usdt: '0xab'}, true),
+  eur: sdAttesaHTML({id: 5, euro: 12, fiat: 'EUR', metodo: 'SEPA Instant'}, false)}));
+""")
+    r = _node_banco("const VIA_EURO_NOMI = {'SEPA Instant': 'Bonifico istantaneo'};\n" + passo)
+    if r is None:
+        salta("il passo «Manda» in USDT", "node non c'e'")
+    else:
+        prova("il passo «Manda» coi testi approvati: «Manda 61,00 USDT su Tron», la rete "
+              "sola e la cifra intera", [True, True, True],
+              [r["t"] == "Manda 61,00 USDT su Tron",
+               "⚠️<span>Solo rete Tron: su un'altra rete gli USDT si perdono.</span>" in r["a"],
+               "Deve arrivare la cifra intera: la commissione della rete o dell'exchange è a parte." in r["a"]])
+        prova("le righe del salvadanaio in USDT ('sd12u', 'so3u') si leggono come le altre",
+              [12, 12, 3, 0], r["id"])
+        prova("chi vende vede «Ti arrivano 66 USDT su Ethereum», il wallet, l'id e "
+              "«Ho ricevuto gli USDT»; in euro resta com'era", [True, True, True, True],
+              ["💵 <b>Ti arrivano 66 USDT</b> su Ethereum. Quando li vedi nel tuo wallet" in r["att"],
+               "Id della transazione: 0xab" in r["att"],
+               "sdRicevuto(4, this, true)\">Ho ricevuto gli USDT</button>" in r["att"],
+               "💶 <b>Ti arrivano 12 €</b> con Bonifico istantaneo. Quando li vedi sul conto" in r["eur"]])
+
 
 def prove_salvadanaio_onchain():
     """IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain;
@@ -234341,6 +234688,7 @@ def prove_salvadanaio_onchain():
             "print": lambda *a, **k: None,
         }
         avvisi_ordine_nudi(amb)
+        _usdt_nel_banco_salvadanaio(amb)
         for nome in ("_fmt_sats", "_timbra_pagamento", "_quando_ritentare",
                      "_onchain_rete", "_onchain_rete_di_prova", "_onchain_prefisso",
                      "_onchain_serve_embit", "_via_euro_oc_esito",
@@ -234692,6 +235040,49 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
         x, cx = dal_cassetto(rotto)
         prova("controprova: se l'offerta chiede l'ordine nel libro, dal cassetto non "
               "si vende piu'", [], x.amb["salvadanaio_oc_offerte"](x.con, COMP, FEE, 2.0))
+
+    # --- 3c) IN USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «anche la
+    # pagina del salvadanaio di vendita»): dal cassetto un metodo USDT fa la
+    # riga 'so<conto>u', la cifra si misura al cambio del dollaro, e «Ho
+    # inviato gli USDT» vuole l'id della transazione sulla sua rete
+    tron = _tron_riferimento(bytes(range(1, 21)))
+    rec_u = ("⚠️ Manda solo su Tron, mai su un'altra rete\nRete: Tron (TRC-20)\n"
+             f"Indirizzo: {tron}\nContratto USDT: TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t")
+    b4 = banco()
+    a4 = b4.amb
+    a4["SALVADANAIO_DALL_ORDINE"] = False
+    a4["cambio_noto_ora"] = lambda v="eur": CAMBIO * (1.1 if v == "usd" else 1)
+    b4.chiave()
+    b4.pieno(220_000)
+    c4 = b4.conto(premio=2.0, recapiti={
+        "SEPA Instant": "Luca Bianchi\nIT60X0542811101000000123456", "USDT (Tron)": rec_u})
+    off4 = a4["salvadanaio_oc_offerte"](b4.con, COMP, FEE, 2.0)
+    prova("USDT on-chain: dal cassetto una riga in euro e una in USDT coi suoi metodi",
+          [[f"so{c4}", "EUR", ["SEPA Instant"]], [f"so{c4}u", "USDT", ["USDT (Tron)"]]],
+          [[o["id"], o["fiat"], o["metodi"]] for o in off4])
+    b4.ordine_oc(21, 100_000)
+    b4.ordine_oc(22, 100_000)
+    E4 = a4["salvadanaio_euro"]
+    no4 = b4.compra(21, c4, euro=E4(100_000, FEE, 2.0, CAMBIO), metodo="USDT (Tron)")
+    r4 = b4.compra(22, c4, euro=E4(100_000, FEE, 2.0, CAMBIO * 1.1), metodo="USDT (Tron)")
+    prova("...la cifra in USDT al cambio del dollaro: quella al cambio dell'euro no",
+          [409, True], [no4[0], r4.get("ok")])
+    i4 = r4.get("impegno")
+    senza = b4.come(COMP, a4["salvadanaio_oc_inviato"], i4, {}, "", "")
+    b4.bot.clear()
+    con_id = b4.come(COMP, a4["salvadanaio_oc_inviato"], i4, {"txid": "cd" * 32}, "", "")
+    m4 = b4.bot[-1][1] if b4.bot else {}
+    prova("...«Ho inviato gli USDT» senza id no, con l'id si'; chi vende legge USDT, "
+          "la rete e l'id, e il tasto dice «Ho ricevuto gli USDT»",
+          [400, "inviato", "cd" * 32, True, "Ho ricevuto gli USDT"],
+          [senza[0], con_id.get("stato"), b4.imp(i4)["txid_usdt"],
+           "USDT su Tron da chi compra con $₿aratto" in m4.get("text", "")
+           and ("Id della transazione: " + "cd" * 32) in m4.get("text", ""),
+           m4.get("reply_markup", {}).get("inline_keyboard", [[{}]])[0][0].get("text")])
+    a4["via_euro_usdt_ammesso"] = lambda t: False
+    b4.ordine_oc(23, 100_000)
+    prova("...e chi compra senza $₿aratto in USDT non compra in USDT",
+          409, b4.compra(23, c4, euro=E4(100_000, FEE, 2.0, CAMBIO * 1.1), metodo="USDT (Tron)")[0])
 
     # --- 4) L'ACQUISTO E IL PASSAGGIO AL DEPOSITO ----------------------
     dove = b.ordine_oc(7, 100_000)
@@ -235105,6 +235496,8 @@ def prove_non_hai_sats_onchain():
     con.execute("DELETE FROM p2p_onchain_ordini")
 
     amb.update({"via_euro_onchain_ammesso": lambda tg: tg != 666,
+                # (7 dic 2026, sbaratto-usdt) gli USDT: tutti meno il 555
+                "via_euro_usdt_ammesso": lambda tg: tg != 555,
                 "p2p_onchain_usdt": lambda o: o.get("usdt", False),
                 "p2p_onchain_coin": lambda o: o.get("coin"),
                 "p2p_onchain_tab_compra": lambda o: False,
@@ -235116,7 +235509,8 @@ def prove_non_hai_sats_onchain():
           [("", 7, "bc1qdeposito"), ("", 7, "bc1qdeposito")],
           [G(con, 7, O, 111, 100000, 60000.0, 1000), G(con, "7", O, 111, 103000, 60000.0, 1000)])
     prova("i no: id storto, leva spenta, un ordine di chi COMPRA bitcoin, in "
-          "USDT o in moneta, l'ordine di un altro, troppo pochi o troppi sats",
+          "USDT a chi non ha $₿aratto in USDT, in moneta, l'ordine di un altro, "
+          "troppo pochi o troppi sats",
           ["Ordine del mercatino non valido", "«Non hai sats?» on-chain non è disponibile",
            "Quest'ordine non va bene per «Non hai sats?»",
            "Quest'ordine non va bene per «Non hai sats?»",
@@ -235126,11 +235520,15 @@ def prove_non_hai_sats_onchain():
           [G(con, "x", O, 111, 100000, 60000.0, 1000)[0],
            G(con, 7, O, 666, 100000, 60000.0, 1000)[0],
            G(con, 7, {"lato": "buy"}, 111, 100000, 60000.0, 1000)[0],
-           G(con, 7, {"lato": "sell", "usdt": True}, 111, 100000, 60000.0, 1000)[0],
+           G(con, 7, {"lato": "sell", "usdt": True}, 555, 100000, 60000.0, 1000)[0],
            G(con, 7, {"lato": "sell", "coin": {"moneta": "XMR"}}, 111, 100000, 60000.0, 1000)[0],
            G(con, 7, O, 222, 100000, 60000.0, 1000)[0],
            G(con, 7, O, 111, 99999, 60000.0, 1000)[0],
            G(con, 7, O, 111, 103001, 60000.0, 1000)[0]])
+    # (7 dic 2026, sbaratto-usdt) ...e in USDT si', a chi ha $₿aratto in USDT
+    prova("$₿aratto in USDT: un Vendi BTC per USDT va bene a chi ha gli USDT",
+          ("", 7, "bc1qdeposito"),
+          G(con, 7, {"lato": "sell", "usdt": True}, 111, 100000, 60000.0, 1000))
     con.execute("UPDATE onchain_ordini SET visti_sats=5")
     no_visti = G(con, 7, O, 111, 100000, 60000.0, 1000)[0]
     con.execute("UPDATE onchain_ordini SET visti_sats=0, scade=500")
@@ -235195,6 +235593,8 @@ def prove_non_hai_sats_onchain():
             + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
             + _fn_js(mini, "function viaEuroOcId(id){")
             + _fn_js(mini, "function viaEuroOrdiniOc(){")
+            # (7 dic 2026, sbaratto-usdt) i metodi della valuta
+            + _fn_js(mini, "function viaEuroMetodiDi(valuta){")
             + _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){")
             + _fn_js(mini, "function viaEuroPassoOc(o){")
             # il salvadanaio on-chain (7 dic 2026): vuoto qui, le sue
@@ -235264,7 +235664,7 @@ console.log(JSON.stringify(r));
           ["attesa", "attesa", "attesa", "paga", "controllo", "fine", "fine", "pagina", "pagina"],
           r["passi"])
 
-    off = _fn_js(mini, "function viaEuroOfferta(sats){")
+    off = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")   # (7 dic 2026, sbaratto-usdt)
     prova("Lightning prima, l'on-chain solo se Lightning non c'e'", True,
           # (4 dic 2026) ...e solo col libro letto: coi soli salvadanai l'on-chain non si cerca
           # (7 dic 2026) ...o coi soli salvadanai on-chain
@@ -235302,7 +235702,7 @@ console.log(JSON.stringify(r));
                    "function viaEuroLogo(){", "function recapitoEuroArrivatoP2P(o){",
                    "function viaEuroPasso(o){", "function viaEuroPassoOc(o){",
                    "function cifraEuroDetta(x){", "function quandoDettoEuro(ts, adesso){",
-                   "function viaEuroSegno(o){",
+                   "function viaEuroFiat(o){", "function viaEuroSegno(o){",
                    "function viaEuroPaginaOrdine(o, p){", "function viaEuroPassoOrdine(p){",
                    "function viaEuroOcComeLn(r){", "function viaEuroOcDiOrdine(ocId){",
                    "function viaEuroPagatoOc(o){", "function viaEuroOcComeOrdine(oc){",
@@ -240909,8 +241309,9 @@ console.log(JSON.stringify(out));
           [mini.count("const tempoPagare = typeof sezioneTempoPagareNuovoP2P === 'function' "
                       "? sezioneTempoPagareNuovoP2P() : '';"),
            mini.count("(typeof rigaTempoPagareDettP2P === 'function' ? rigaTempoPagareDettP2P(o, tuo) : '')"),
-           # due: la pagina dello scambio e il foglio «Manda N € a Luca» di «Non hai sats?»
-           mini.count("(typeof rigaTempoPagareP2P === 'function' ? rigaTempoPagareP2P(o) : '')") - 1,
+           # tre: la pagina dello scambio, il foglio «Manda N € a Luca» di «Non hai
+           # sats?» e (7 dic 2026, sbaratto-usdt) lo stesso foglio in USDT
+           mini.count("(typeof rigaTempoPagareP2P === 'function' ? rigaTempoPagareP2P(o) : '')") - 2,
            mini.count("if (typeof battitoTempoPagareP2P === 'function') battitoTempoPagareP2P();")])
     prova("...e le tre risposte del server che portano i tempi li prendono", 3,
           mini.count("prendiMinutiPagareP2P(d && d.minuti_pagare)"))
@@ -245119,7 +245520,9 @@ def prove_avvisi_dicono_ordine():
           [True] * 7,
           ["notifica_ordine(int(imp[\"compratore_tg\"]), int(imp[\"ordine_id\"])," in codice(pezzo("_salvadanaio_paga")),
            "notifica_ordine(int(imp[\"compratore_tg\"]), int(imp[\"ordine_id\"])," in codice(pezzo("_salvadanaio_annulla")),
-           "notifica_ordine(user[\"id\"], ordine_id, _testo_via_euro(" in src,
+           # (7 dic 2026, sbaratto-usdt) il testo passa prima dal traduttore USDT
+           "notifica_ordine(user[\"id\"], ordine_id, testo_sd," in src
+           and "testo_sd = _testo_via_euro(" in src,
            "_testa_annuncio(" in codice(pezzo("_dopo_avanza_via_euro"))
            and "_testa_annuncio(" in codice(pezzo("rispondi_via_euro")),
            "notifica_ordine(a_chi, n_ve, testo, _bottone_via_euro(n_ve))" in codice(pezzo("recapito_p2p")),
@@ -246381,7 +246784,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -248183,6 +248586,7 @@ def main():
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_salvadanaio_onchain,
+    prove_sbaratto_usdt,
     prove_link_pagamento,
     prove_non_hai_sats_onchain,
     prove_chiedi_al_venditore,
