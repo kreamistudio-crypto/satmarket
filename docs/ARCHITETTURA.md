@@ -39396,7 +39396,22 @@ mai il kind 0 di nessuno: regola ferrea 2).
   dentro a mano) non riceve un link che non potrebbe usare: alla
   conferma, e nel foglio per i link gia' consegnati, i mesi contano
   subito (`_mesi_a_chi_e_gia_dentro`, solo per chi compra con
-  Telegram) e da li' e' un abbonato di Barattolo come gli altri.
+  Telegram) e da li' e' un abbonato di Barattolo come gli altri. Lo
+  stesso in sats (quarta revisione): `_abbonamento_dopo_incasso` chiude
+  l'ordine come un rinnovo (consegnato, sats a chi vende) e scrive la
+  riga con `ultimo_ordine`. IL PAGAMENTO DURANTE L'USCITA (quarta
+  revisione): chi paga con l'uscita in corso ed e' ancora nel canale la
+  annulla (`_annulla_uscita`, CAS sulla prenotazione letta, nella
+  transazione del mese) e il mese si somma alla scadenza di prima; non
+  se la sua uscita e' IN VOLO (`_USCITE_IN_VOLO`: un segno in memoria
+  che `_togli_abbonato` mette prima di rileggere la prenotazione e
+  toglie a uscita finita, o tiene finche' resta bandito per un unban
+  non riuscito), perche' il ban arriverebbe lo stesso: allora riceve il
+  link, come dalla seconda revisione. Chi esce con un mese gia' pagato
+  in mano (`_mese_pagato_in_mano`: un link sats o Satispay mai usato,
+  un ordine pagato senza link, un Satispay confermato senza link, un
+  «Ho pagato» in attesa) esce senza il messaggio di scadenza, ne' a lui
+  ne' a chi vende.
 
 - I DUE SEGRETI DI BITPOST DAL PANNELLO (21 nov 2026): tabella
   `bitpost_segreti(nome, valore, chi, quando)`, porta
