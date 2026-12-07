@@ -229129,6 +229129,7 @@ console.log(JSON.stringify([7, 8, 9, 10, 0, 11].map(n => (viaEuroScambioDellOrdi
             + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
             + _riga_js(mini, "const VIA_EURO_SOGLIA_PCT = ")
             + _riga_js(mini, "const VIA_EURO_SOGLIA_MIN = ")
+            + _riga_js(mini, "const VIA_EURO_SOGLIA_SD = ")
             + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
             + r"""
 const O = (id, extra) => Object.assign({id, lato: 'sell', fiat: 'EUR', stato: 'pending',
@@ -230388,6 +230389,7 @@ def prove_sconto_sbaratto():
             + _riga_js(mini, "const VIA_EURO_MINUTI_SERIE = ")
             + _riga_js(mini, "const VIA_EURO_SOGLIA_PCT = ")
             + _riga_js(mini, "const VIA_EURO_SOGLIA_MIN = ")
+            + _riga_js(mini, "const VIA_EURO_SOGLIA_SD = ")
             + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
             + r"""
 const O = (id, premium) => ({id, lato: 'sell', fiat: 'EUR', stato: 'pending', euro: 10,
@@ -233037,7 +233039,7 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
         "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){"))
     testa = ("".join(_riga_js(mini, x) for x in (
         "const VIA_EURO_MARGINE = ", "const VIA_EURO_MINUTI_SERIE = ",
-        "const VIA_EURO_SOGLIA_PCT = ", "const VIA_EURO_SOGLIA_MIN = ",
+        "const VIA_EURO_SOGLIA_PCT = ", "const VIA_EURO_SOGLIA_MIN = ", "const VIA_EURO_SOGLIA_SD = ",
         "const VIA_EURO_METODI = ", "const VIA_EURO_METODI_CHF = "))
         + "const P2P_FINALI = ['concluso', 'annullato', 'rifiutato'];\n"
         # il rango 1 vale solo entro il tetto del blocco automatico (4 dic
@@ -233067,7 +233069,8 @@ const sc = (ordini, premio, valuta) => {
   return s ? [s.id, s.euro, s.metodi] : null;
 };
 r.entroSoglia = sc(libro, 2);
-r.fuoriSoglia = sc(libro, 5);
+r.entroSd = sc(libro, 4);
+r.fuoriSoglia = sc(libro, 7);
 r.soloSalvadanaio = sc([], 2);
 r.franchi = sc(libro, 2, 'CHF');
 r.euro = [];
@@ -233109,9 +233112,11 @@ console.log(JSON.stringify(r));
         prova("le offerte si vestono da ordini del libro solo se il saldo copre "
               "l'acquisto (e un id storto non entra)",
               [["sd1", "sell", True, 2], ["sd1f", "sell", True, 2]], out.get("vestiti"))
-        prova("la scelta: entro la soglia del prezzo (3%, almeno 1 €) vince il "
+        prova("la scelta: entro la soglia del prezzo vince il "
               "salvadanaio anche se costa un po' di piu'",
               ["sd1", 104, ["SEPA Instant"]], out.get("entroSoglia"))
+        prova("...anche a +4%: la forbice del salvadanaio e' il 5%, almeno 2 € (card di "
+              "Andrea 7 dic 2026 sera; gli altri restano al 3%)", "sd1", (out.get("entroSd") or [None])[0])
         prova("...fuori soglia vince il prezzo, sempre", "L0", (out.get("fuoriSoglia") or [None])[0])
         prova("...a libro vuoto basta il salvadanaio, e in franchi esce la riga TWINT",
               ["sd1", "sd1f"], [(out.get("soloSalvadanaio") or [None])[0],
@@ -233550,7 +233555,7 @@ console.log(JSON.stringify(r));
     # premio del server per ogni cifra
     testa = ("".join(_riga_js(mini, x) for x in (
         "const VIA_EURO_MARGINE = ", "const VIA_EURO_MINUTI_SERIE = ",
-        "const VIA_EURO_SOGLIA_PCT = ", "const VIA_EURO_SOGLIA_MIN = ",
+        "const VIA_EURO_SOGLIA_PCT = ", "const VIA_EURO_SOGLIA_MIN = ", "const VIA_EURO_SOGLIA_SD = ",
         "const VIA_EURO_METODI = ", "const VIA_EURO_METODI_CHF = "))
         + "let p2pFacce = {};\nlet myBloccoAutoMax = 100;\n")
     pz = "\n".join(_fn_js(mini, f) for f in (
@@ -234392,7 +234397,7 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
     pezzi = "".join(pezzo_js(mini, f, "\n}\n") + "\n}\n" for f in (
         "function viaEuroSoId(", "function viaEuroSoImp(", "function sdRigheFasce(", "function viaEuroOrdiniSo(",
         "function viaEuroSoMeglio(", "function viaEuroSoRigaDi("))
-    js = ("const VIA_EURO_SOGLIA_PCT = 3, VIA_EURO_SOGLIA_MIN = 1;\n" + pezzi + """
+    js = ("const VIA_EURO_SOGLIA_PCT = 3, VIA_EURO_SOGLIA_MIN = 1, VIA_EURO_SOGLIA_SD = [5, 2];\n" + pezzi + """
 const fuori = {
   id: [viaEuroSoId('so12'), viaEuroSoId('so12f'), viaEuroSoId('sd12'), viaEuroSoId('soi3')],
   imp: [viaEuroSoImp('soi7'), viaEuroSoImp('so7')],
@@ -234402,7 +234407,8 @@ const fuori = {
     {id: 'sd6', sats_max: 900000, euro_min: 10, euro_max: 500},
     {id: 'so7', sats_max: 100000, metodi: ['Satispay'], premio: 2, fiat: 'EUR'},
     {id: 'so8', sats_max: 100000, euro_min: 20, euro_max: 20}], 50000).map(o => [o.id, o.euro, o.euroMax, o.salvadanaio]),
-  meglio: [viaEuroSoMeglio({euro: 103}, {euro: 100}).euro, viaEuroSoMeglio({euro: 104}, {euro: 100}).euro,
+  meglio: [viaEuroSoMeglio({euro: 105}, {euro: 100}).euro, viaEuroSoMeglio({euro: 106}, {euro: 100}).euro,
+           viaEuroSoMeglio({euro: 22}, {euro: 20}).euro, viaEuroSoMeglio({euro: 23}, {euro: 20}).euro,
            viaEuroSoMeglio(null, {euro: 100}).euro, viaEuroSoMeglio({euro: 9}, null).euro],
   righe: ['attesa', 'inviato', 'disputa', 'confermato', 'pagato', 'liberato'].map(s =>
       viaEuroSoRigaDi({id: 3, stato: s, euro: 12, oc_ordine: 7, metodo: 'Satispay'}).stato),
@@ -234421,8 +234427,9 @@ console.log(JSON.stringify(fuori));
           "dal cassetto (senza cifra) qualunque cifra, a cifra fissa una sola",
           [["so4", 10, 500, True], ["so7", 1, 1e9, True], ["so8", 20, 0, True]],
           out.get("ordini"))
-    prova("pagina: il salvadanaio vince entro la soglia (3%, minimo 1 €), non oltre",
-          [103, 100, 100, 9], out.get("meglio"))
+    prova("pagina: il salvadanaio vince entro la SUA soglia (5%, minimo 2 €: card di "
+          "Andrea 7 dic 2026 sera), non oltre",
+          [105, 100, 22, 20, 100, 9], out.get("meglio"))
     prova("pagina: gli stati dell'acquisto come quelli di uno scambio",
           ["depositato", "euro_inviati", "euro_inviati", "euro_inviati", "rilasciato",
            "annullato"], out.get("righe"))
@@ -234570,6 +234577,7 @@ def prove_non_hai_sats_onchain():
             + _riga_js(mini, "const ONCHAIN_POLVERE = ")
             + _riga_js(mini, "const VIA_EURO_SOGLIA_PCT = ")
             + _riga_js(mini, "const VIA_EURO_SOGLIA_MIN = ")
+            + _riga_js(mini, "const VIA_EURO_SOGLIA_SD = ")
             + _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
             + _fn_js(mini, "function viaEuroOcId(id){")
             + _fn_js(mini, "function viaEuroOrdiniOc(){")

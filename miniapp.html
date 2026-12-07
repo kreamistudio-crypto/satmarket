@@ -93601,6 +93601,10 @@ const VIA_EURO_MINUTI_SERIE = 1440;
    ordini a intervallo sono euro interi) */
 const VIA_EURO_SOGLIA_PCT = 3;
 const VIA_EURO_SOGLIA_MIN = 1;
+/* ...e per il salvadanaio di vendita (rango 0) la forbice e' piu' larga
+   (7 dic 2026 sera, card di Andrea «5%, minimo 2 €»): i sats ci sono gia',
+   chi paga non aspetta nessuno; gli altri restano al 3% */
+const VIA_EURO_SOGLIA_SD = [5, 2];
 function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){
   const no = Array.isArray(nonHo) ? nonHo : [];
   /* (26 nov 2026) anche in franchi: la valuta dell'ordine e i suoi metodi */
@@ -93679,10 +93683,11 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
      nuovo. Fuori soglia vince il prezzo, sempre. */
   const minimo = Math.min.apply(null, tutti.map(c => c.scelta.euro));
   const soglia = Math.max(minimo * VIA_EURO_SOGLIA_PCT / 100, VIA_EURO_SOGLIA_MIN);
+  const sogliaSd = Math.max(minimo * VIA_EURO_SOGLIA_SD[0] / 100, VIA_EURO_SOGLIA_SD[1]);
   let meglio = null;
   for (const c of tutti) {
     const x = c.scelta;
-    if (x.euro > minimo + soglia + 1e-9) continue;
+    if (x.euro > minimo + (c.rango === 0 ? sogliaSd : soglia) + 1e-9) continue;
     const m = meglio && meglio.scelta;
     if (!meglio || c.rango < meglio.rango
         || (c.rango === meglio.rango && (x.tempo > m.tempo
@@ -95915,12 +95920,12 @@ function viaEuroOrdiniSo(offerte, sats){
   return fuori;
 }
 /* PURA: fra la scelta del salvadanaio on-chain e quella del P2P on-chain,
-   la prima vince se costa al piu' la soglia in piu' (le regole di
-   `viaEuroScelta`: 3%, minimo un euro) */
+   la prima vince se costa al piu' la soglia del salvadanaio in piu' (le
+   regole di `viaEuroScelta`: 5%, minimo due euro, dal 7 dic 2026 sera) */
 function viaEuroSoMeglio(so, p2p){
   if (!so) return p2p || null;
   if (!p2p) return so;
-  const soglia = Math.max(p2p.euro * VIA_EURO_SOGLIA_PCT / 100, VIA_EURO_SOGLIA_MIN);
+  const soglia = Math.max(p2p.euro * VIA_EURO_SOGLIA_SD[0] / 100, VIA_EURO_SOGLIA_SD[1]);
   return so.euro <= p2p.euro + soglia + 1e-9 ? so : p2p;
 }
 async function caricaSdOcAcquisti(){
