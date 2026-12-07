@@ -87006,6 +87006,10 @@ function righeOnchainMieiP2P(){
     id: 'oc-' + o.id, oc: o, stato: 'oc-' + o.stato,
     /* `parte` e' gia' nel verso della lista: 'compro' = ricevo bitcoin */
     lato: o.parte === 'compro' ? 'compro' : 'vendo',
+    /* (7 dic 2026, prova F) lo scambio on-chain di $₿aratto di chi paga in
+       euro (`via_euro`, lo manda il server solo a lui) esce da «I miei
+       scambi» come quello Lightning: il segno di `nascostoViaEuroP2P` */
+    viaEuro: !!o.via_euro,
     euro: Number(o.euro) || 0,
     quando: Number(o.chiuso_il || o.euro_inviati_il || o.depositato_il || o.preso_il || o.creato) || 0}));
 }
