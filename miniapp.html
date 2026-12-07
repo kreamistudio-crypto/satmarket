@@ -93765,7 +93765,7 @@ function sbarattoNotaBollino(chi){
   if (!su.length) return '';
   const v = Math.min.apply(null, su);
   return 'Col ' + v + '% ' + chi + ' il bollino ' + sbarattoBollino('scheda')
-    + '. Paghi solo quanto serve, non il ' + v + '%.';
+    + '<br>Paghi solo quanto serve, non il ' + v + '%.';
 }
 function sbarattoBollino(dove){
   return dove === 'scheda'

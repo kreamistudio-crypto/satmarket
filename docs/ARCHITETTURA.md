@@ -39895,8 +39895,9 @@ il foglio `estrazioneSheet`).
 - LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto): leva
   `SBARATTO_SCONTO_ATTIVO` (accesa). Chi vende sceglie un tetto
   (`SBARATTO_SCONTO_SCELTE` 3/5/10, tabella `sbaratto_sconti`, `POST
-  /api/me/sbaratto`, o «✅ Accetto» sotto `/sbaratto_proposta`, tabella
-  `sbaratto_proposte`). Col giroconto, `compra` ammette un deposito sotto
+  /api/me/sbaratto`, o «✅ Accetto» sotto `/sbaratto_proposta`, che dal
+  7 dic sera accende `SBARATTO_SCONTO_PROPOSTA` = 10 per arrivare al
+  bollino, tabella `sbaratto_proposte`). Col giroconto, `compra` ammette un deposito sotto
   il totale di al più `sbaratto_sconto_massimo` (il minore fra il tetto e
   premio dell'ordine di Luca dal libro fotografato + metà commissione +
   `SBARATTO_SCONTO_AGIO_PERCENTO`, mai oltre totale meno protezione) e
@@ -39928,7 +39929,8 @@ il foglio `estrazioneSheet`).
   SOLO COL 10% (card di Andrea, stessa sera): bollino, striscia e filtro
   solo dai tetti `SBARATTO_BOLLINO_DA` (10) in su, dove «gratis» e' vero;
   `/api/me` la manda (`sbaratto_bollino_da`) e `sbarattoGratis` la
-  guarda; 3% e 5% scontano solo in cassa. Il telefono:
+  guarda; 3% e 5% scontano solo in cassa. La riga che lo dice a chi
+  vende, nel foglio e nel cassetto: `sbarattoNotaBollino`. Il telefono:
   `sbarattoTettoDi` dentro `sbarattoPct`, il bollino nero
   `sbarattoBollino`, il tasto `sbarattoTastoMio` e il foglio
   `#sbarattoArtSheet`, la striscia `sbarattoRiquadro` in fondo a

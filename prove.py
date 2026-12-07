@@ -230312,10 +230312,19 @@ def prove_sconto_sbaratto():
           "tetto, e chi lo offre solo a chi vede «Non hai sats?»", True,
           'profilo["sbaratto_cassetto"] = bool(SBARATTO_SCONTO_ATTIVO and giroconto_attivo())' in me
           and "if profilo[\"via_euro\"] else {})" in me)
-    prova("la leva accesa di serie, e le scelte 3/5/10 col 5 della proposta",
+    prova("la leva accesa di serie, e le scelte 3/5/10 col 10 della proposta "
+          "(7 dic sera: chi accetta prende anche il bollino)",
           True, "    SBARATTO_SCONTO_ATTIVO = True\n" in srv
           and "SBARATTO_SCONTO_SCELTE = (3, 5, 10)" in srv
-          and "SBARATTO_SCONTO_PROPOSTA = 5" in srv)
+          and "SBARATTO_SCONTO_PROPOSTA = 10" in srv)
+    _ns = {}
+    exec(re.search(r"\n(SBARATTO_SCONTO_SCELTE = .*?)\n", srv).group(1)
+         + "\n" + re.search(r"\n(SBARATTO_SCONTO_PROPOSTA = .*?)\n", srv).group(1)
+         + "\n" + re.search(r"\n(SBARATTO_BOLLINO_DA = .*?)\n", srv).group(1), _ns)
+    prova("...la proposta e' una delle scelte e arriva al bollino: il suo testo "
+          "lo promette", True,
+          _ns["SBARATTO_SCONTO_PROPOSTA"] in _ns["SBARATTO_SCONTO_SCELTE"]
+          and _ns["SBARATTO_SCONTO_PROPOSTA"] >= _ns["SBARATTO_BOLLINO_DA"])
     prova("il bot: /sbaratto_proposta (solo admin, nel gruppo e in privato) e i "
           "tasti «✅ Accetto» / «No grazie»", True,
           '"/sbaratto_proposta": comando_sbaratto_proposta}' in srv
@@ -230325,8 +230334,9 @@ def prove_sconto_sbaratto():
           and '"callback_data": "sb:si"' in srv and '"callback_data": "sb:no"' in srv)
     prova("...il testo della proposta e' quello approvato", True,
           "Novità: chi non ha sats ora può comprare i tuoi oggetti pagando in "
-          "\"\n    \"euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Vendi "
-          "\"\n    \"di più e ricevi sempre sats." in srv)
+          "\"\n    \"euro. Vuoi offrirgli tu il costo del cambio, fino al {pct}%? Paghi "
+          "\"\n    \"solo quanto serve, e i tuoi oggetti prendono il bollino «$₿aratto "
+          "\"\n    \"gratis». Vendi di più e ricevi sempre sats." in srv)
 
     # --- il bot, coi tasti: accetto e no grazie ---------------------
     cb_db = _sq.connect(":memory:", check_same_thread=False)
@@ -230344,7 +230354,7 @@ def prove_sconto_sbaratto():
         mandati.append((metodo, dati))
         return {"ok": True}
     acb = dict(amb, db=lambda: _ConCb(), bot_api=bot_api,
-               giroconto_attivo=lambda: True, SBARATTO_SCONTO_PROPOSTA=5)
+               giroconto_attivo=lambda: True, SBARATTO_SCONTO_PROPOSTA=10)
     exec("async " + pezzo("callback_sbaratto"), acb)
 
     def tocco(chi, dati):
@@ -230353,8 +230363,8 @@ def prove_sconto_sbaratto():
     tocco(222, "si")
     tocco(333, "no")
     tocco(444, "boh")
-    prova("«✅ Accetto» accende il 5% per chi tocca; «No grazie» non accende "
-          "niente; un tasto storto non fa nulla", [5, 0, 0],
+    prova("«✅ Accetto» accende il 10% per chi tocca; «No grazie» non accende "
+          "niente; un tasto storto non fa nulla", [10, 0, 0],
           [amb["sbaratto_percento"](cb_db, 222), amb["sbaratto_percento"](cb_db, 333),
            amb["sbaratto_percento"](cb_db, 444)])
     prova("...le risposte restano scritte, e i tasti spariscono dal messaggio",
@@ -231110,6 +231120,7 @@ async function fetch(url, opt){ chiamate.push([url, JSON.parse(opt.body)]); retu
         + _fn_js(mini, "function sbarattoPct(l){")
         + _fn_js(mini, "function sbarattoGratis(l){")
         + _fn_js(mini, "function sbarattoBollino(dove){")
+        + _fn_js(mini, "function sbarattoNotaBollino(chi){")
         + _fn_js(mini, "function sbarattoTastoTesto(l){")
         + _fn_js(mini, "function sbarattoTastoMio(l){")
         + _riga_js(mini, "let sbarattoArtGiro = ")
@@ -231137,6 +231148,12 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
   /* un server di ieri non manda la soglia: il bollino come prima */
   sbarattoBollinoDa = 0; out.gratis.push(sbarattoGratis(L(1, 333))); sbarattoBollinoDa = 10;
   out.bollino = [sbarattoBollino('card'), sbarattoBollino('scheda')];
+  /* la riga del bollino nel foglio e nel cassetto (7 dic sera) */
+  out.nota = [sbarattoNotaBollino("l'articolo prende")];
+  sbarattoBollinoDa = 0; out.nota.push(sbarattoNotaBollino("l'articolo prende")); sbarattoBollinoDa = 10;
+  mySbarattoScelte = [3, 5]; out.nota.push(sbarattoNotaBollino("l'articolo prende"));
+  mySbarattoScelte = [3, 5, 12, 15]; out.nota.push(sbarattoNotaBollino('i tuoi articoli prendono'));
+  mySbarattoScelte = [3, 5, 10];
   sbarattoAnnunci = {}; mySbaratto = 0;
   out.tasti = [sbarattoTastoTesto(L(5, 222))];
   mySbaratto = 5; out.tasti.push(sbarattoTastoTesto(L(5, 222)));
@@ -231209,6 +231226,18 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
               [_testo(x) for x in r.get("bollino", ["", ""])]
               + [r.get("bollino", ["", ""])[0].startswith("<div class=\"card-sbaratto\">"),
                  r.get("bollino", ["", ""])[1].startswith("<span class=\"pill pill-sbaratto\">")])
+        prova("la riga del bollino (testo approvato): da quale tetto arriva e che "
+              "non e' quel che si paga; niente senza soglia o senza una scelta che "
+              "ci arrivi; il primo tetto sopra la soglia",
+              ["Col 10% l'articolo prende il bollino $₿aratto gratis Paghi solo "
+               "quanto serve, non il 10%.", "", "",
+               "Col 12% i tuoi articoli prendono il bollino $₿aratto gratis Paghi "
+               "solo quanto serve, non il 12%."],
+              [_testo(x) for x in r.get("nota", [])])
+        r5 = _node_banco(banco_js.replace("mySbarattoScelte.filter(v => v >= n)",
+                                          "mySbarattoScelte.filter(v => v > 0)"))
+        prova("controprova: senza la soglia la riga prometterebbe il bollino col 3%",
+              True, "Col 3%" in ((r5 or {}).get("nota") or [""])[0])
         prova("...il tasto sul mio annuncio: «$₿aratto: offri la commissione», "
               "e acceso «$₿aratto −5% attivo · cambia» (anche dal negozio); il "
               "«Nessuno» dell'articolo vince sul negozio",
@@ -231316,6 +231345,9 @@ console.log(JSON.stringify(out));
           True,
           "id=\"sbarattoArtSheet\"" in mini
           and "Vale solo per questo articolo. Per tutto il negozio: Profilo → Sbaratto gratis" in mini
+          and "<div class=\"sb-art-nota\" id=\"sbarattoArtBollino\"></div>" in mini
+          and "sbarattoNotaBollino(\"l'articolo prende\")" in _fn_js(mini, "function renderSbarattoArticolo(){")
+          and "sbarattoNotaBollino('i tuoi articoli prendono')" in _fn_js(mini, "function renderSbaratto(){")
           and "tasto(0, 'Nessuno') + mySbarattoScelte.map(" in _fn_js(mini, "function renderSbarattoArticolo(){")
           and "el('sbarattoArtSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){")
           and "sbarattoAnnunci = (me.sbaratto_annunci && typeof me.sbaratto_annunci === 'object'" in mini)
