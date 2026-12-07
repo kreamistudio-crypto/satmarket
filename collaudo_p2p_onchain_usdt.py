@@ -508,6 +508,43 @@ def main():
         prova("l'ordine in Monero nasce (indirizzo di prova valido)", 200,
               (r.status_code, r.json().get("detail")))
 
+    # ---- 7) IN MONETA A PIU' RETI, l'indirizzo sulla rete scelta (7 dic
+    # 2026, revisione della promozione: «USDe a più reti non controlla che
+    # l'indirizzo sia della rete scelta, USDT sì»; prima lo giudicava solo
+    # il telefono) ------------------------------------------------------------
+    print("\n[in moneta a più reti: l'indirizzo sulla rete scelta]")
+    SOL = "7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV"
+    r = pubblica(999, metodi=["USDe (Solana) 50.00"], recapito=ETH, euro_cent=None)
+    prova("chi vende per USDe su Solana e scrive un indirizzo 0x: 400, la rete "
+          "per nome", (400, True), (r.status_code, "non Solana" in r.json().get("detail", "")))
+    r = pubblica(999, metodi=["USDe (Ethereum) 50.00", "USDe (Solana) 50.00"],
+                 recapito="", euro_cent=None)
+    prova("...con due reti nasce, senza indirizzo", 200, r.status_code)
+    oid5 = r.json()["id"]
+    r = gesto(888, oid5, "prendi", metodo="USDe (Solana)")
+    prova("chi prende sceglie Solana", (200, "USDe (Solana)"),
+          (r.status_code, uno(999, oid5).get("metodo_scelto")))
+    r = gesto(999, oid5, "recapito", recapito=ETH)
+    prova("chi vende scrive un indirizzo 0x sulla rete Solana scelta: 400, la "
+          "rete per nome", (400, True),
+          (r.status_code, "indirizzo Ethereum, non Solana" in r.json().get("detail", "")))
+    r = gesto(999, oid5, "recapito", recapito=SOL)
+    prova("...con un indirizzo Solana: salvato", (200, SOL),
+          (r.status_code, uno(999, oid5).get("recapito")))
+    come(888)
+    r = c.post("/api/p2p/onchain/pubblica", json={
+        "lato": "buy", "sats": 100000,
+        "metodi": ["USDe (Arbitrum) 50.00", "USDe (Solana) 50.00"]})
+    prova("chi compra bitcoin pagando USDe su Arbitrum o Solana pubblica", 200,
+          (r.status_code, r.json().get("detail")) if r.status_code != 200 else 200)
+    oid6 = r.json().get("id")
+    r = gesto(999, oid6, "prendi", metodo="USDe (Arbitrum)", recapito=SOL)
+    prova("chi prende vendendo sceglie Arbitrum e scrive un indirizzo Solana: 400",
+          (400, True), (r.status_code, "non Arbitrum" in r.json().get("detail", "")))
+    r = gesto(999, oid6, "prendi", metodo="USDe (Arbitrum)", recapito=ETH)
+    prova("...con un indirizzo 0x: preso, sulla rete scelta", (200, "USDe (Arbitrum)", ETH),
+          (r.status_code, uno(999, oid6).get("metodo_scelto"), uno(999, oid6).get("recapito")))
+
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
     print("=" * 58)

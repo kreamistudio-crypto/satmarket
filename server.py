@@ -134956,6 +134956,70 @@ def p2p_onchain_giudica_recapito_usdt(recapito, metodi) -> str:
     return ""
 
 
+# L'INDIRIZZO IN MONETA, ANCHE QUI (7 dic 2026, revisione della promozione
+# delle piu' reti: «USDe a più reti non controlla che l'indirizzo sia della
+# rete scelta, USDT sì»). Fino a oggi l'indirizzo di chi riceve ETH, XMR o
+# USDe lo giudicava solo il telefono (`giudiceIndirizzoCoinP2P`): con una
+# rete sola bastava, con piu' reti la rete la sceglie chi prende e un
+# indirizzo Solana su una rete 0x (o il contrario) farebbe perdere i fondi.
+# Il server guarda la FAMIGLIA, con le frasi del telefono; i controlli fini
+# col keccak (le maiuscole di EIP-55, la somma di Monero) restano la'.
+P2P_NOME_FORMA_COIN = {"tron": "Tron", "evm": "Ethereum", "monero": "Monero",
+                       "solana": "Solana"}
+
+
+def p2p_onchain_forma_indirizzo_coin(testo: str) -> str:
+    """PURA: la famiglia di un indirizzo: 'evm' | 'tron' | 'monero' |
+    'solana' | 'bitcoin' | 'lightning' | ''. Solana prima del bitcoin di
+    una volta: 32 byte in Base58 non sono mai un indirizzo che comincia con
+    1 o 3 (quello ne ha 25)."""
+    s = str(testo or "").strip()
+    if re.fullmatch(r"0x[0-9a-fA-F]{40}", s):
+        return "evm"
+    if re.fullmatch(r"T[1-9A-HJ-NP-Za-km-z]{33}", s) and _tron_valido(s):
+        return "tron"
+    if re.fullmatch(r"[48][1-9A-HJ-NP-Za-km-z]{94}|4[1-9A-HJ-NP-Za-km-z]{105}", s):
+        return "monero"
+    if re.match(r"(?i)(bitcoin:)?(bc1|tb1|bcrt1)", s):
+        return "bitcoin"
+    if re.match(r"(?i)(lightning:)?(lnbc|lntb|lnurl)", s) or "@" in s:
+        return "lightning"
+    if re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", s) and len(_base58_byte(s)) == 32:
+        return "solana"
+    if re.fullmatch(r"[13mn2][1-9A-HJ-NP-Za-km-z]{25,34}", s):
+        return "bitcoin"
+    return ""
+
+
+def p2p_onchain_giudica_recapito_coin(recapito, metodi) -> str:
+    """PURA: l'indirizzo dove chi vende bitcoin vuole la moneta, sulle reti
+    `metodi` (con piu' reti quella scelta alla presa). '' va bene, anche
+    vuoto (si scrive dopo); sennò la frase, quella del telefono."""
+    s = str(recapito or "").strip()
+    reti = [m for m in (metodi or []) if m in P2P_COIN_FORMA]
+    if not s or not reti:
+        return ""
+    forme = {P2P_COIN_FORMA[m] for m in reti}
+    m0 = reti[0]
+    nome = m0[m0.find("(") + 1:m0.rfind(")")] if "(" in m0 else m0
+    coin = P2P_COIN_METODI.get(m0, "")
+    serve = f"Serve il tuo indirizzo {nome} ({coin})"
+    forma = p2p_onchain_forma_indirizzo_coin(s)
+    if not forma:
+        return f"Questo non sembra un indirizzo {nome}: copialo di nuovo dal tuo wallet"
+    if forma == "bitcoin":
+        return (f"⚠️ Questo è un indirizzo bitcoin, non {nome}: con la rete "
+                f"sbagliata i fondi si perdono. {serve}")
+    if forma == "lightning":
+        return f"⚠️ Questa è una richiesta Lightning, non un indirizzo {nome}. {serve}"
+    if forma not in forme:
+        dove = (f"{nome} (che usa gli indirizzi 0x)"
+                if forme == {"evm"} and nome != "Ethereum" else nome)
+        return (f"⚠️ Questo è un indirizzo {P2P_NOME_FORMA_COIN.get(forma, forma)}, "
+                f"non {dove}: con la rete sbagliata i fondi si perdono. {serve}")
+    return ""
+
+
 def p2p_onchain_giudica_txid_usdt(txid, rete: str) -> str:
     """PURA: l'id della transazione che chi paga scrive a «Ho inviato gli
     USDT». Tron: 64 cifre esadecimali; Ethereum: 0x e 64. '' va bene."""
@@ -136671,6 +136735,11 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
     if not perche and usdt and lato == "sell":
         # chi vende bitcoin scrive dove vuole gli USDT: la rete giusta
         perche = p2p_onchain_giudica_recapito_usdt(recapito, metodi)
+    elif not perche and coin and lato == "sell":
+        # ...e in moneta quello della sua rete (7 dic 2026, revisione: prima
+        # lo giudicava solo il telefono)
+        perche = p2p_onchain_giudica_recapito_coin(
+            recapito, p2p_onchain_reti_metodi(metodi))
     # BARATTOZON ON-CHAIN (17 nov 2026): il PayCode, giudicato qui
     tab, fascia = None, None
     if not perche and lato == "buy":
@@ -138609,6 +138678,12 @@ async def p2p_onchain_prendi(oid: int, req: Request, x_tg_init_data: str = Heade
                 recapito, [rete_presa] if rete_presa else _p2p_onchain_metodi(o))
             if perche:
                 raise HTTPException(400, perche)
+        elif coin_o and o["lato"] == "buy" and recapito:
+            # ...e in moneta, sulla rete scelta (7 dic 2026, revisione)
+            perche = p2p_onchain_giudica_recapito_coin(
+                recapito, [rete_presa] if rete_presa else p2p_onchain_reti(o))
+            if perche:
+                raise HTTPException(400, perche)
         if _p2p_onchain_vivi_di(con, user["id"]) >= P2P_ONCHAIN_APERTI_MAX:
             raise HTTPException(409, f"Hai già {P2P_ONCHAIN_APERTI_MAX} scambi "
                                      "on-chain aperti: chiudine uno prima")
@@ -139336,6 +139411,13 @@ async def p2p_onchain_recapito(oid: int, req: Request, x_tg_init_data: str = Hea
             # reti quella scelta alla presa (negli scambi di ieri, tutte)
             perche = p2p_onchain_giudica_recapito_usdt(
                 testo, [rete_s] if rete_s else _p2p_onchain_metodi(o))
+            if perche:
+                raise HTTPException(400, perche)
+        elif p2p_onchain_coin(o):
+            # ...e in moneta, sulla rete scelta alla presa (7 dic 2026,
+            # revisione della promozione: prima lo giudicava solo il telefono)
+            perche = p2p_onchain_giudica_recapito_coin(
+                testo, [rete_s] if rete_s else p2p_onchain_reti(o))
             if perche:
                 raise HTTPException(400, perche)
         # (14 nov 2026, audit) DOPO IL DEPOSITO il recapito vecchio non si

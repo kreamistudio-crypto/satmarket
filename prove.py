@@ -175881,9 +175881,60 @@ def prove_p2p_reti_onchain():
     exec(pezzo("_p2p_onchain_quanto").replace("([scelta] if scelta else nudi)", "nudi"), rotto)
     prova("controprova: senza la scelta, l'avviso direbbe ancora tutte le reti",
           True, rotto["_p2p_onchain_quanto"](arb).endswith("via USDe (Ethereum), USDe (Arbitrum)"))
+    # L'INDIRIZZO IN MONETA ANCHE SUL SERVER (7 dic 2026, revisione della
+    # promozione: «USDe a più reti non controlla che l'indirizzo sia della
+    # rete scelta, USDT sì»). La famiglia, con le frasi del telefono
+    i = src.index("P2P_COIN_FORMA = {")
+    exec(src[i:src.index("\n}\n", i) + 3], amb)
+    i = src.index("P2P_NOME_FORMA_COIN = {")
+    exec(src[i:src.index("}\n", i) + 2], amb)
+    for f in ("_base58_byte", "p2p_onchain_forma_indirizzo_coin", "p2p_onchain_giudica_recapito_coin"):
+        exec(pezzo(f), amb)
+    sol = "7EcDhSYGxXyscszYEp35KHN8vvw3svAuLKTzXwCFLtV"   # Base58, 32 byte
+    xmr = ("4AdUndXHHZ6cfufTMvppY6JwXNouMBzSkbLYfpAV5Usx3skxNgYeYTRj5UzqtReoS44qo9mtmXCqY45DJ852K5Jv2684Rge")
+    F, GC = amb["p2p_onchain_forma_indirizzo_coin"], amb["p2p_onchain_giudica_recapito_coin"]
+    prova("LA FAMIGLIA DI UN INDIRIZZO: 0x, Tron, Monero, Solana (32 byte, anche se comincia con 1), "
+          "bitcoin e Lightning si dicono per nome; un testo qualsiasi no",
+          ["evm", "tron", "monero", "solana", "solana", "bitcoin", "bitcoin", "lightning", ""],
+          [F(eth), F(tron), F(xmr), F(sol), F("1" * 32), F("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"),
+           F("1BoatSLRHtKNngkdXEeobR76b53LETtpyT"), F("lnbc1pvjluez"), F("IT60X0542811101000000123456")])
+    prova("IL GIUDICE IN MONETA: sulla rete scelta passa l'indirizzo della sua famiglia; Solana su una "
+          "rete 0x, 0x su Solana, bitcoin e Monero sulle reti di USDe si fermano con la frase del "
+          "telefono; vuoto va bene (si scrive dopo)",
+          ["", "", "", "",
+           "⚠️ Questo è un indirizzo Solana, non Arbitrum (che usa gli indirizzi 0x): con la rete "
+           "sbagliata i fondi si perdono. Serve il tuo indirizzo Arbitrum (USDe)",
+           "⚠️ Questo è un indirizzo Ethereum, non Solana: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Solana (USDe)",
+           "⚠️ Questo è un indirizzo bitcoin, non Ethereum: con la rete sbagliata i fondi si perdono. "
+           "Serve il tuo indirizzo Ethereum (ETH)",
+           "⚠️ Questo è un indirizzo Monero, non Base (che usa gli indirizzi 0x): con la rete sbagliata "
+           "i fondi si perdono. Serve il tuo indirizzo Base (USDe)",
+           "Questo non sembra un indirizzo Monero: copialo di nuovo dal tuo wallet"],
+          [GC(eth, ["USDe (Arbitrum)"]), GC(sol, ["USDe (Solana)"]), GC(xmr, ["XMR (Monero)"]),
+           GC("", ["USDe (Solana)"]), GC(sol, ["USDe (Arbitrum)"]), GC(eth, ["USDe (Solana)"]),
+           GC("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq", ["ETH (Ethereum)"]),
+           GC(xmr, ["USDe (Base)"]), GC("ciao", ["XMR (Monero)"])])
+    rotto = dict(amb)
+    exec(pezzo("p2p_onchain_giudica_recapito_coin").replace(
+        "forme = {P2P_COIN_FORMA[m] for m in reti}", "forme = set(P2P_COIN_FORMA.values())"), rotto)
+    prova("controprova: un giudice che non guarda la rete scelta lascerebbe un indirizzo 0x a chi ha "
+          "scelto Solana", "", rotto["p2p_onchain_giudica_recapito_coin"](eth, ["USDe (Solana)"]))
     # --- 2) il server: i fili delle rotte ---
     pub, pre = pezzo("p2p_onchain_pubblica_rotta"), pezzo("p2p_onchain_prendi")
     inv, rec = pezzo("p2p_onchain_euro_inviati"), pezzo("p2p_onchain_recapito")
+    prova("I FILI DELL'INDIRIZZO IN MONETA: alla pubblica sulle reti dell'ordine, alla presa e alla "
+          "rotta del recapito sulla rete scelta (sennò tutte), come in USDT",
+          [True] * 3,
+          ["perche = p2p_onchain_giudica_recapito_coin(\n            recapito, p2p_onchain_reti_metodi(metodi))"
+           in pub,
+           "elif coin_o and o[\"lato\"] == \"buy\" and recapito:" in pre
+           and "p2p_onchain_giudica_recapito_coin(\n                recapito, [rete_presa] if rete_presa "
+           "else p2p_onchain_reti(o))" in pre
+           and pre.index("p2p_onchain_giudica_recapito_coin(") < pre.index("onchain_nuovo_indirizzo(con"),
+           "elif p2p_onchain_coin(o):" in rec
+           and "p2p_onchain_giudica_recapito_coin(\n                testo, [rete_s] if rete_s else "
+           "p2p_onchain_reti(o))" in rec])
     prova("I FILI: pubblicando con piu' reti il recapito non resta; prendendo senza rete il 400 PRIMA "
           "che nasca l'indirizzo 2-di-3, e la rete in `metodo_scelto`; il recapito del libro di un'altra "
           "rete si toglie; «Ho inviato» e il suo avviso sulla rete scelta; nel libro con piu' reti "

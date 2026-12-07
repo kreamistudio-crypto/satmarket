@@ -40014,6 +40014,15 @@ il foglio `estrazioneSheet`).
   accende le pillole di `metodiPresaOcHtmlP2P` con «Su che rete? Scegli
   la rete.», e `pubblicaOnchainDalFoglioP2P` con più reti salta i giudici
   del recapito e non lo manda. Prove: `prove_p2p_reti_onchain`.
+  L'INDIRIZZO IN MONETA SUL SERVER (7 dic 2026, revisione della
+  promozione): `p2p_onchain_giudica_recapito_coin(recapito, metodi)`
+  guarda la FAMIGLIA (`p2p_onchain_forma_indirizzo_coin`: evm, tron,
+  monero, solana, bitcoin, lightning) contro `P2P_COIN_FORMA` delle reti
+  date, con le frasi di `giudiceIndirizzoCoinP2P`; i controlli col keccak
+  (EIP-55, la somma di Monero) restano del telefono. Lo chiamano la
+  `pubblica` (chi vende, reti dell'ordine), la presa (chi prende vendendo,
+  la rete scelta) e la rotta `recapito` (la rete scelta, sennò tutte),
+  accanto al giudice degli USDT.
 
 SOLO MAGGIORENNI (7 dic 2026, cantiere vietati-minori): il velo 18+
   leggero. `solo_maggiorenni(r)` (liste `MAGGIORENNI_TITOLO`,
