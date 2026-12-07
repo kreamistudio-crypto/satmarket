@@ -63615,11 +63615,99 @@ def _titolo_abbonamento(con, annuncio_id) -> str:
     return ((r["titolo"] if r else "") or "abbonamento")[:60]
 
 
+async def _togli_abbonato(r, marca: int, nome: str, dove: str,
+                          rinnova) -> None:
+    """L'USCITA A PASSI CHE SI RIPRENDONO (7 dic 2026, terza revisione
+    della promozione). Chi esce e' gia' PRENOTATO: `espulso_il = marca`,
+    un numero NEGATIVO (meno l'ora della prenotazione) che vuol dire
+    «uscita in corso». Per il resto del codice una riga in uscita conta
+    come tolta: `_allunga_abbonato` non la allunga, il foglio non dice
+    «abbonato fino al», `scadenze_abbonamenti` la salta, e chi paga
+    intanto riceve il link per rientrare. Qui il ban, l'unban, e solo
+    DOPO l'ora vera in `espulso_il` e i messaggi. Se il server si ferma
+    a meta' (un riavvio, un deploy) la riga resta «in corso» e la ronda
+    la riprende al giro dopo, da capo: ban e unban si ripetono senza
+    danni, e chi era rimasto bandito torna libero di rientrare. Ban che
+    non riesce: la prenotazione torna indietro (il giro dopo rifa' i
+    conti). Unban che non riesce: resta «in corso», e si riprova."""
+    canale, cid = r["canale"], r["compratore_id"]
+    con = db()
+    try:
+        ora = con.execute("SELECT espulso_il FROM abbonati_canale WHERE "
+                          "canale=? AND compratore_id=?",
+                          (canale, cid)).fetchone()
+    finally:
+        con.close()
+    if not ora or int(ora["espulso_il"] or 0) != marca:
+        return          # rientrato col link nel frattempo
+    tolto = await _bot_canale("banChatMember", {
+        "chat_id": canale, "user_id": int(r["membro_tg"])})
+    if tolto and tolto.get("ok"):
+        # fuori, ma non bandito: se ripaga, il link nuovo lo fa entrare
+        tolto = await _bot_canale("unbanChatMember", {
+            "chat_id": canale, "user_id": int(r["membro_tg"]),
+            "only_if_banned": True})
+        if not (tolto and tolto.get("ok")):
+            # fuori e ancora bandito: resta «in corso», il giro dopo
+            # rifa' ban e unban. Un avviso ai moderatori per abbonato
+            con = db()
+            con.execute("UPDATE abbonati_canale SET guasto_il=CASE WHEN "
+                        "guasto_il>0 THEN guasto_il ELSE ? END WHERE "
+                        "canale=? AND compratore_id=? AND espulso_il=?",
+                        (int(time.time()), canale, cid, marca))
+            con.commit()
+            con.close()
+            if not r["guasto_il"]:
+                await _avvisa_guasto_abbonamento("togliere un abbonato")
+            return
+    else:
+        # non e' uscito: la prenotazione torna indietro, e un avviso ai
+        # moderatori per abbonato, non uno a giro
+        con = db()
+        con.execute("UPDATE abbonati_canale SET espulso_il=0, "
+                    "guasto_il=CASE WHEN guasto_il>0 THEN guasto_il "
+                    "ELSE ? END WHERE canale=? AND compratore_id=? "
+                    "AND espulso_il=?",
+                    (int(time.time()), canale, cid, marca))
+        con.commit()
+        con.close()
+        if not r["guasto_il"]:
+            await _avvisa_guasto_abbonamento("togliere un abbonato")
+        return
+    con = db()
+    try:
+        fatto = con.execute(
+            "UPDATE abbonati_canale SET espulso_il=? WHERE canale=? AND "
+            "compratore_id=? AND espulso_il=?",
+            (int(time.time()), canale, cid, marca)).rowcount == 1
+        con.commit()
+    finally:
+        con.close()
+    if not fatto:
+        return          # un altro giro l'ha gia' chiusa (e avvisato)
+    print(f"🚪 Abbonato tolto dal canale (compratore {cid}, scaduto il "
+          f"{_giorno_abbonamento(r['scade'])})")
+    await notifica(cid,
+                   f"🚪 Abbonamento non rinnovato: sei uscito "
+                   f"{'da ' + dove if nome else 'dal canale di ' + dove}. "
+                   f"Quando vuoi, ricompri "
+                   f"l'annuncio e rientri.", rinnova)
+    con_v = db()
+    riga_v = con_v.execute(
+        "SELECT venditore_id FROM annunci WHERE id=?",
+        (int(r["annuncio_id"] or 0),)).fetchone()
+    con_v.close()
+    if riga_v:
+        await notifica(riga_v["venditore_id"],
+                       f"🚪 Un abbonato non ha rinnovato ed è "
+                       f"uscito {'da ' + _nel(nome) if nome else 'dal canale'}.")
+
+
 async def ronda_abbonamenti():
     """Il giro dell'orologio: i link mai nati (un guasto al pagamento),
-    i promemoria e chi esce. Fuori dai canali della mappa non tocca
-    niente: un canale tolto dal config smette di avere un bot che
-    toglie qualcuno."""
+    le uscite rimaste a meta' (`_togli_abbonato`), i promemoria e chi
+    esce. Fuori dai canali della mappa non tocca niente: un canale tolto
+    dal config smette di avere un bot che toglie qualcuno."""
     canali = {canale_abbonamento_di(v) for v in CANALI_ABBONAMENTO} - {0}
     if not canali:
         return
@@ -63637,12 +63725,30 @@ async def ronda_abbonamenti():
             "(SELECT ordine_id FROM abbonamenti_link)").fetchall()
         righe = con.execute("SELECT * FROM abbonati_canale "
                             "WHERE espulso_il=0").fetchall()
+        # 2) LE USCITE RIMASTE A META' (7 dic 2026, terza revisione):
+        # una prenotazione «in corso» a inizio giro e' di un giro che non
+        # ha finito (riavvio, deploy, unban non riuscito): si riprende
+        sospese = con.execute("SELECT * FROM abbonati_canale "
+                              "WHERE espulso_il<0").fetchall()
     finally:
         con.close()
     for o in mancanti:
         if int(o["abbonamento_canale"]) in canali:
             await _abbonamento_dopo_incasso(o["id"],
                                             int(o["abbonamento_canale"]))
+    for r in sospese:
+        if r["canale"] not in canali:
+            continue
+        nome = await nome_canale(r["canale"])
+        con = db()
+        try:
+            titolo = html.escape(_titolo_abbonamento(con, r["annuncio_id"]))
+        finally:
+            con.close()
+        await _togli_abbonato(
+            r, int(r["espulso_il"]), nome, _nel(nome, f"«{titolo}»"),
+            (BOTTONE_RINNOVA,
+             f"{URL_PUBBLICO}/annuncio/{int(r['annuncio_id'] or 0)}"))
     for r, gesto in scadenze_abbonamenti(righe, adesso):
         if r["canale"] not in canali:
             continue
@@ -63667,11 +63773,14 @@ async def ronda_abbonamenti():
                 # appena letta nella UPDATE: da qui `_allunga_abbonato`
                 # non lo allunga piu' (vuole espulso_il=0), e chi paga
                 # durante il ban riceve il link per rientrare, invece di
-                # un mese che il ban butterebbe via
+                # un mese che il ban butterebbe via. La prenotazione e'
+                # «in corso» (negativa) finche' l'uscita non e' finita:
+                # se il server si ferma, il giro dopo la riprende
+                # (`_togli_abbonato`)
                 ancora = con.execute(
                     "UPDATE abbonati_canale SET espulso_il=? WHERE canale=? "
                     "AND compratore_id=? AND espulso_il=0 AND scade=?",
-                    (adesso, r["canale"], r["compratore_id"],
+                    (-adesso, r["canale"], r["compratore_id"],
                      fresca["scade"])).rowcount == 1
                 con.commit()
             # il nome del canale, o il titolo dell'annuncio se Telegram
@@ -63701,47 +63810,8 @@ async def ronda_abbonamenti():
                            rinnova)
             colonna = "avviso_scaduto_il"
         else:
-            tolto = await _bot_canale("banChatMember", {
-                "chat_id": r["canale"], "user_id": int(r["membro_tg"])})
-            if not (tolto and tolto.get("ok")):
-                # non e' uscito: la prenotazione torna indietro, e un
-                # avviso ai moderatori per abbonato, non uno a giro
-                con = db()
-                con.execute("UPDATE abbonati_canale SET espulso_il=0, "
-                            "guasto_il=CASE WHEN guasto_il>0 THEN guasto_il "
-                            "ELSE ? END WHERE canale=? AND compratore_id=? "
-                            "AND espulso_il=?",
-                            (adesso, r["canale"], r["compratore_id"],
-                             adesso))
-                con.commit()
-                con.close()
-                if not r["guasto_il"]:
-                    await _avvisa_guasto_abbonamento("togliere un abbonato")
-                continue
-            # fuori, ma non bandito: se ripaga, il link nuovo lo fa entrare
-            await _bot_canale("unbanChatMember", {
-                "chat_id": r["canale"], "user_id": int(r["membro_tg"]),
-                "only_if_banned": True})
-            colonna = "espulso_il"
-            print(f"🚪 Abbonato tolto dal canale (compratore "
-                  f"{r['compratore_id']}, scaduto il "
-                  f"{_giorno_abbonamento(r['scade'])})")
-            await notifica(r["compratore_id"],
-                           f"🚪 Abbonamento non rinnovato: sei uscito "
-                           f"{'da ' + dove if nome else 'dal canale di ' + dove}. "
-                           f"Quando vuoi, ricompri "
-                           f"l'annuncio e rientri.", rinnova)
-            con_v = db()
-            riga_v = con_v.execute(
-                "SELECT venditore_id FROM annunci WHERE id=?",
-                (int(r["annuncio_id"] or 0),)).fetchone()
-            con_v.close()
-            if riga_v:
-                await notifica(riga_v["venditore_id"],
-                               f"🚪 Un abbonato non ha rinnovato ed è "
-                               f"uscito {'da ' + _nel(nome) if nome else 'dal canale'}.")
-        if colonna == "espulso_il":
-            continue        # scritto prima del ban, dalla prenotazione
+            await _togli_abbonato(r, -adesso, nome, dove, rinnova)
+            continue
         # il promemoria si segna solo se la scadenza e' ancora quella:
         # un rinnovo arrivato mentre il messaggio partiva ha azzerato i
         # promemoria del mese nuovo, e restano azzerati
@@ -63989,12 +64059,15 @@ async def abbonamento_satispay_foglio(annuncio_id: int,
     - `in_attesa`: ha detto «Ho pagato» e chi vende non ha risposto;
     - `fino_al`: e' gia' abbonato, sopra le istruzioni del mese dopo.
     Nei primi tre il foglio non ripropone «Ho pagato»: sarebbe la strada
-    per pagare due volte lo stesso mese. IL LINK CHE NON SERVE (seconda
-    revisione, 7 dic 2026): chi e' gia' nel canale non lo puo' usare
+    per pagare due volte lo stesso mese. IL LINK CHE NON SERVE (seconda e
+    terza revisione, 7 dic 2026): chi e' gia' nel canale non lo puo' usare
     (Telegram non fa chiedere di entrare a chi c'e' gia': per esempio chi
-    e' entrato da YouTube, e una riga in `abbonati_canale` non ce l'ha),
-    quindi per lui il link non tiene fermo il foglio; e per nessuno dopo
-    un mese dalla consegna. Il link resta buono: entrando si usa."""
+    e' entrato da YouTube, senza una riga in `abbonati_canale`). Per lui
+    i mesi fermi nei link contano qui, adesso
+    (`_mesi_a_chi_e_gia_dentro`): il foglio dice fino a quando e'
+    abbonato, e «Ho pagato» e' quello del mese dopo. Un link consegnato
+    da piu' di un mese non tiene fermo il foglio di nessuno, e resta
+    buono: entrando si usa."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     chi = int(user["id"])
     adesso = int(time.time())
@@ -64014,17 +64087,41 @@ async def abbonamento_satispay_foglio(annuncio_id: int,
             "usato_da=0 AND link<>'' ORDER BY id DESC LIMIT 1",
             (canale, chi,
              adesso - ABBONAMENTO_GIORNI * 86400)).fetchone()
+        liberi = con.execute(
+            "SELECT COUNT(*) AS n FROM abbonamenti_satispay WHERE canale=? "
+            "AND compratore_id=? AND esito='arrivati' AND consegnato_il>0 "
+            "AND usato_da=0 AND link<>''", (canale, chi)).fetchone()["n"]
         ab = con.execute("SELECT scade, espulso_il FROM abbonati_canale "
                          "WHERE canale=? AND compratore_id=?",
                          (canale, chi)).fetchone()
     finally:
         con.close()
+    if liberi and 0 < chi < 2 ** 52 and await _ancora_nel_canale(canale,
+                                                                 chi):
+        # e' gia' dentro coi mesi fermi nei link: contano adesso. In
+        # uscita no (la ronda lo sta togliendo): il link resta, gli
+        # servira' fra poco
+        usati = []
+        con = db()
+        try:
+            scade, usati = _mesi_a_chi_e_gia_dentro(
+                con, canale, chi, int(a["id"]), adesso)
+            if scade:
+                con.commit()
+                invito = None
+            else:
+                con.rollback()
+            ab = con.execute("SELECT scade, espulso_il FROM abbonati_canale "
+                             "WHERE canale=? AND compratore_id=?",
+                             (canale, chi)).fetchone()
+        finally:
+            con.close()
+        for l in usati:
+            await _bot_canale("revokeChatInviteLink",
+                              {"chat_id": canale, "invite_link": l})
     fino_al = (_giorno_abbonamento(ab["scade"])
                if ab and not ab["espulso_il"]
                and int(ab["scade"] or 0) > adesso else "")
-    if invito and 0 < chi < 2 ** 52 and await _ancora_nel_canale(canale,
-                                                                 chi):
-        invito = None       # e' gia' dentro: il link non gli serve
     testo_invito = (testo_link_abbonamento(invito["link"],
                                            await nome_canale(canale))
                     if invito else "")
@@ -64102,6 +64199,55 @@ def _satispay_gia_consegnato(con, rid: int) -> str:
     return f"rinnovato:{int(ab['scade'] or 0)}" if ab else ""
 
 
+def _mesi_a_chi_e_gia_dentro(con, canale: int, compratore_id: int,
+                             annuncio_id: int, adesso: int,
+                             mesi: int = 0):
+    """CHI HA PAGATO CON SATISPAY ED E' GIA' NEL CANALE (7 dic 2026, terza
+    revisione della promozione): entrato da un link di chi amministra
+    (gli iscritti da YouTube) o rimesso dentro a mano dopo l'uscita. Un
+    link d'invito non lo puo' usare (Telegram non fa chiedere di entrare
+    a chi c'e' gia'), quindi i suoi mesi contano SUBITO, come se fosse
+    entrato adesso: `mesi` (il pagamento appena confermato) piu' uno per
+    ogni link confermato e mai usato, presi qui come all'ingresso
+    (`_satispay_ingresso`). Da qui e' un abbonato di Barattolo come gli
+    altri: promemoria, tolleranza e uscita della ronda. Solo per chi
+    compra con Telegram: il suo numero e' il suo account (`membro_tg`).
+    Dice (scadenza, link da revocare), oppure (0, []) se non c'e' niente
+    da contare o se la riga e' in uscita (`espulso_il` negativo, vedi
+    `_togli_abbonato`: la ronda lo sta togliendo, e il link gli serve
+    per rientrare). Senza attese: chi chiama committa, o torna indietro
+    sullo (0, []), e poi revoca i link."""
+    liberi = con.execute(
+        "SELECT id, link FROM abbonamenti_satispay WHERE canale=? AND "
+        "compratore_id=? AND esito='arrivati' AND consegnato_il>0 AND "
+        "usato_da=0 AND link<>'' ORDER BY id",
+        (canale, compratore_id)).fetchall()
+    usati = [l["link"] for l in liberi if con.execute(
+        "UPDATE abbonamenti_satispay SET usato_da=?, usato_il=? "
+        "WHERE id=? AND usato_da=0",
+        (compratore_id, adesso, l["id"])).rowcount == 1]
+    mesi = int(mesi or 0) + len(usati)
+    # la riga si legge DOPO le scritture qui sopra (o quella di chi
+    # chiama): da li' al commit nessun altro scrive
+    ab = con.execute("SELECT scade, espulso_il FROM abbonati_canale "
+                     "WHERE canale=? AND compratore_id=?",
+                     (canale, compratore_id)).fetchone()
+    if not mesi or (ab and int(ab["espulso_il"] or 0) < 0):
+        return 0, []
+    scade = nuova_scadenza_abbonamento(
+        ab["scade"] if ab else 0, ab["espulso_il"] if ab else 1, adesso,
+        mesi)
+    con.execute(
+        "INSERT INTO abbonati_canale(canale, compratore_id, membro_tg, "
+        "annuncio_id, ultimo_ordine, scade) VALUES(?,?,?,?,0,?) "
+        "ON CONFLICT(canale, compratore_id) DO UPDATE SET "
+        "membro_tg=excluded.membro_tg, annuncio_id=excluded.annuncio_id, "
+        "scade=excluded.scade, avviso_prima_il=0, avviso_scaduto_il=0, "
+        "espulso_il=0, guasto_il=0",
+        (canale, compratore_id, compratore_id, annuncio_id, scade))
+    return scade, usati
+
+
 async def _satispay_consegna(rid: int) -> str:
     """Il pagamento e' confermato: il mese in piu' a chi e' gia' dentro, o
     il link a chi deve entrare. Dice 'rinnovato:<scadenza>' o 'link' —
@@ -64128,9 +64274,18 @@ async def _satispay_consegna(rid: int) -> str:
                          (canale, s["compratore_id"])).fetchone()
         dentro = bool(ab and not ab["espulso_il"]
                       and await _ancora_nel_canale(canale, ab["membro_tg"]))
+        # GIA' NEL CANALE SENZA UN ABBONAMENTO VIVO (terza revisione, 7
+        # dic 2026): il link non lo potrebbe usare, il mese conta adesso
+        # (`_mesi_a_chi_e_gia_dentro`). Una riga in uscita no: la ronda
+        # lo sta togliendo, e il link gli serve per rientrare
+        gia_dentro = bool(
+            not dentro and (not ab or int(ab["espulso_il"] or 0) > 0)
+            and 0 < int(s["compratore_id"]) < 2 ** 52
+            and await _ancora_nel_canale(canale, int(s["compratore_id"])))
         nome = await nome_canale(canale)
         adesso = int(time.time())
-        if dentro:
+        usati = []
+        if dentro or gia_dentro:
             # IL RINNOVO: il mese si aggiunge una volta sola (il CAS su
             # `consegnato_il`) e la scadenza si legge e si scrive insieme,
             # DOPO le attese (`_allunga_abbonato`); poi lo stesso avviso
@@ -64140,10 +64295,18 @@ async def _satispay_consegna(rid: int) -> str:
                            (adesso, s["id"])).rowcount != 1:
                 con.rollback()
                 return _satispay_gia_consegnato(con, s["id"])
-            scade = _allunga_abbonato(con, canale, s["compratore_id"],
-                                      s["annuncio_id"], adesso)
+            if dentro:
+                scade = _allunga_abbonato(con, canale, s["compratore_id"],
+                                          s["annuncio_id"], adesso)
+            else:
+                scade, usati = _mesi_a_chi_e_gia_dentro(
+                    con, canale, int(s["compratore_id"]),
+                    int(s["annuncio_id"]), adesso, mesi=1)
             if scade:
                 con.commit()
+                for l in usati:
+                    await _bot_canale("revokeChatInviteLink",
+                                      {"chat_id": canale, "invite_link": l})
                 print(f"🔑 Satispay #{s['id']}: abbonamento rinnovato "
                       f"(scade {_giorno_abbonamento(scade)})")
                 await notifica(s["compratore_id"],
@@ -64152,8 +64315,8 @@ async def _satispay_consegna(rid: int) -> str:
                                f"rinnovato</b> fino al "
                                f"{_giorno_abbonamento(scade)}.")
                 return f"rinnovato:{scade}"
-            # tolto dalla ronda mentre Telegram rispondeva: il CAS torna
-            # indietro, e gli serve il link (sotto)
+            # tolto dalla ronda mentre Telegram rispondeva (o in uscita):
+            # il CAS torna indietro, e gli serve il link (sotto)
             con.rollback()
         r = await _bot_canale("createChatInviteLink", {
             "chat_id": canale, "name": _nome_link_satispay(s["id"]),

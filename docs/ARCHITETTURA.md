@@ -39383,6 +39383,17 @@ mai il kind 0 di nessuno: regola ferrea 2).
   rilegge la riga di ogni abbonato prima del suo gesto e chi esce lo
   PRENOTA (`espulso_il`, CAS sulla scadenza riletta) prima del ban: da
   li' `_allunga_abbonato` non lo allunga, e chi paga riceve il link.
+  L'USCITA IN CORSO (terza revisione, 7 dic 2026): la prenotazione e'
+  NEGATIVA (`espulso_il = -ora`) finche' ban e unban non sono riusciti,
+  e solo dopo diventa l'ora dell'uscita (`_togli_abbonato`). Per il
+  resto del codice una riga in corso conta come tolta (tutti guardano
+  `espulso_il` come vero/falso); a inizio giro la ronda riprende le
+  righe in corso (un riavvio, un deploy, un unban non riuscito). CHI E'
+  GIA' NEL CANALE e paga con Satispay (entrato da YouTube, rimesso
+  dentro a mano) non riceve un link che non potrebbe usare: alla
+  conferma, e nel foglio per i link gia' consegnati, i mesi contano
+  subito (`_mesi_a_chi_e_gia_dentro`, solo per chi compra con
+  Telegram) e da li' e' un abbonato di Barattolo come gli altri.
 
 - I DUE SEGRETI DI BITPOST DAL PANNELLO (21 nov 2026): tabella
   `bitpost_segreti(nome, valore, chi, quando)`, porta
