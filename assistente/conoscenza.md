@@ -3911,7 +3911,7 @@ pubblico: no
 <!-- pezzo novita-242 | novita -->
 ## Novità · 2026-12-07 · vietati-minori
 
-frase: Il velo 🔞 ora copre anche quello che si vende solo ai maggiorenni: alcolici, tabacco e sigarette elettroniche, CBD e softair. Nella lista la card è sfocata con la scritta «Solo maggiorenni»; per vedere foto e dettagli confermi una volta sola di avere almeno 18 anni. Questi annunci restano nella home e nei canali come gli altri.
+frase: Il velo 🔞 ora copre anche quello che si vende solo ai maggiorenni: alcolici, tabacco e sigarette elettroniche, CBD e softair. Nella lista la card mostra titolo, prezzo e zona, con la foto sfocata e il bollo 18+; per vedere foto e dettagli confermi una volta sola di avere almeno 18 anni. Questi annunci restano nella home e nei canali come gli altri.
 dove: le card del mercatino e la scheda dell'annuncio.
 leva: ARTICOLI_ADULTI_VELO
 pubblico: no

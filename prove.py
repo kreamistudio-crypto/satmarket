@@ -146600,7 +146600,7 @@ def prove_effetti_ridotti():
           "(1.2px, fermo), la pagina dietro il tour del P2P, lo sfondo "
           "di «Da scoprire» nei due temi, l'alone del banner del prezzo "
           "e la foto velata 18+",
-          [".card.velata18 .ph img",
+          ["html .card.velata18 .ph img",
            ".sc-sfondo i", 'html:not([data-tema="scuro"]) .sc-sfondo i',
            ".p2p-valore-linea path.p2p-valore-alone",
            ".ico-nostr .lux",
@@ -246553,6 +246553,26 @@ def prove_velo_adulti():
            '<div class="title">${esc(famigliaCard(l) && l.famigliaTitolo ? '
            'l.famigliaTitolo : l.title)}</div>' in ch,
            "'Articolo per adulti'" in ch))
+    # (revisione della promozione, 7 dic sera) di notte la foto tornava
+    # NITIDA: il brightness del tema scuro pesava piu' della sfocatura.
+    # Non si cerca la regola: si chiede alla cascata chi vince sulla
+    # foto di una card velata, nei due temi e con gli effetti ridotti
+    i0 = mini.find("<style>")
+    reg18, _ = _regole_css(mini[i0 + 7:mini.find("</style>", i0)])
+
+    def foto18(tema, *classi_html):
+        html = {"tag": "html", "attr": {"lang": "it"}, "classi": set(classi_html)}
+        if tema:
+            html["attr"]["data-tema"] = tema
+        catena = [html, {"tag": "body", "attr": {}, "classi": set()}]
+        for t, c in (("div", ("card", "velata18")), ("div", ("ph-wrap",)),
+                     ("div", ("ph",)), ("img", ())):
+            catena.append({"tag": t, "attr": {}, "classi": set(c)})
+        return _vince_css(reg18, catena, ("filter",)).get("filter", ("",))[0]
+    prova("la foto velata e' sfocata col tema chiaro E col tema scuro; con "
+          "gli effetti ridotti niente filtro (la foto si nasconde)",
+          ["blur(18px) saturate(.7)", "blur(18px) saturate(.7)", "none"],
+          [foto18(""), foto18("scuro"), foto18("scuro", "fx-ridotti")])
     prova("...col bollo e «Tocca per vedere»", True,
           '<div class="velo18"><span class="bollo18">18+</span><small>Tocca per vedere</small></div>' in ch)
     od = pezzo_js(mini, "function openDetail(id){", "\n}\n")

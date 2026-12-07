@@ -1116,8 +1116,13 @@
   /* IL VELO 18+ (7 dic 2026, bozza approvata da Andrea): la foto
      sfocata e il bollo rosso col «Tocca per vedere». Il velo copre la
      sola foto (il wrapper e' alto quanto lei): il cartellino del prezzo
-     viene dopo nel DOM e resta sopra, perche' il prezzo si vede. */
-  .card.velata18 .ph img{filter:blur(18px) saturate(.7);transform:scale(1.25)}
+     viene dopo nel DOM e resta sopra, perche' il prezzo si vede.
+     L'«html» davanti NON e' un vezzo (revisione della promozione, 7 dic
+     sera): `html[data-tema="scuro"] .card .ph img{filter:brightness(.92)}`
+     pesa (0,3,2) e col solo `.card.velata18 .ph img` (0,3,1) di notte la
+     foto tornava NITIDA. Con l'html pesano uguale e vince questa, che
+     viene dopo. */
+  html .card.velata18 .ph img{filter:blur(18px) saturate(.7);transform:scale(1.25)}
   .velo18{position:absolute;inset:0;display:flex;flex-direction:column;
     align-items:center;justify-content:center;gap:4px;
     background:rgba(20,16,30,.35);color:#fff;pointer-events:none}
