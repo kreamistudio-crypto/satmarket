@@ -108446,8 +108446,10 @@ def prove_paycode_testi():
 const T = 'Contanti al tabacchino 39.99';
 const riga = (lato, metodo) => attesaAltraParteP2P({lato, stato: 'attivo', metodi: [metodo]});
 const porta = (lato, metodo) => campiOrdineP2P({lato, metodi: [metodo]}).replace(/<[^>]+>/g, '');
+const pagato = (metodo) => attesaAltraParteP2P({lato: 'compro', stato: 'euro_inviati', metodi: [metodo]});
 console.log(JSON.stringify({
   righe: [riga('vendo', T), riga('vendo', 'Bonifico SEPA'), riga('vendo', 'Contanti'), riga('compro', T)],
+  pagati: [pagato(T), pagato('Bonifico SEPA'), pagato('Contanti')],
   porte: [porta('vendo', T), porta('vendo', 'Bonifico SEPA'), porta('compro', T)]
 }));
 """)
@@ -108460,6 +108462,13 @@ console.log(JSON.stringify({
                {"chi": "chi compra", "cosa": "deve inviarti gli euro"},
                {"chi": "chi compra", "cosa": "deve consegnarti i contanti"},
                {"chi": "chi vende", "cosa": "deve mandarti il PayCode"}], out["righe"])
+        # (7 dic 2026, testo di Andrea, «Si tutto ok») a PayCode pagato chi
+        # compra legge che chi vende guarda su Amazon, non «gli euro»
+        prova("...e a PayCode pagato chi compra legge «deve controllare su Amazon»; "
+              "bonifico e contanti come ieri",
+              [{"chi": "chi vende", "cosa": "deve controllare su Amazon e liberare i sats"},
+               {"chi": "chi vende", "cosa": "deve controllare gli euro e liberare i sats"},
+               {"chi": "chi vende", "cosa": "deve contare i contanti e liberare i sats"}], out["pagati"])
         prova("la porta del foglio: «🧾 Il PayCode» solo a chi vende un Barattozon",
               ["🧾 Il PayCode", "🤝 I vostri recapiti", "🤝 I vostri recapiti"], out["porte"])
     prova("il riquadro dello stato a PayCode partito: il tabacchino, Amazon, il rilascio",

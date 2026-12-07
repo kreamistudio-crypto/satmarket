@@ -16913,7 +16913,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '8db45c5ee5';
+const LINGUA_VER = '804a8b9187';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -104977,6 +104977,11 @@ function attesaAltraParteP2P(o){
   /* col contanti di persona gli euro si consegnano (1 ott 2026); il
      giudice vive nel blocco del contanti, da qui il typeof */
   const contanti = typeof pagaInContantiP2P === 'function' && pagaInContantiP2P(o);
+  /* il PayCode di QUESTO scambio (7 dic 2026): il giudice della pagina
+     (`tabScambioP2P`: metodo scelto, PayCode sulla riga), e dove non
+     c'e' (i banchi di ieri) l'elenco dei metodi, come prima */
+  const tab = typeof tabScambioP2P === 'function' ? tabScambioP2P(o)
+    : (typeof tabacchinoP2P === 'function' && tabacchinoP2P(o.metodi));
   if (s === 'attesa_hold_venditore') cosa = 'sta bloccando i sats in garanzia';
   else if (s === 'attesa_fattura_compratore') cosa = 'sta indicando dove ricevere i sats';
   /* LA RIGA SENZA CHIAVI A SATS IN GARANZIA (11 ott 2026): il recapito
@@ -104987,15 +104992,19 @@ function attesaAltraParteP2P(o){
      codice (11 ott 2026, dal caso vero) */
   else if (s === 'attivo') cosa = compro
     ? (contanti ? 'deve indicarti dove e quando vedervi'
-       : (typeof tabacchinoP2P === 'function' && tabacchinoP2P(o.metodi)) ? 'deve mandarti il PayCode'
+       : tab ? 'deve mandarti il PayCode'
        : 'deve indicarti dove inviare gli euro')
     : contanti ? 'deve consegnarti i contanti'
     /* ...e a chi vende col PayCode partito (15 ott 2026, paycode-testi):
        gli euro non arrivano, si pagano al tabacchino */
-    : (typeof tabacchinoP2P === 'function' && tabacchinoP2P(o.metodi)) ? 'deve pagare il tuo PayCode al tabacchino'
+    : tab ? 'deve pagare il tuo PayCode al tabacchino'
     : 'deve inviarti gli euro';
+  /* ...e a chi compra col PayCode pagato (7 dic 2026, testo di Andrea):
+     chi vende non controlla euro, guarda l'ordine su Amazon */
   else if (s === 'euro_inviati') cosa = contanti
-    ? 'deve contare i contanti e liberare i sats' : 'deve controllare gli euro e liberare i sats';
+    ? 'deve contare i contanti e liberare i sats'
+    : tab ? 'deve controllare su Amazon e liberare i sats'
+    : 'deve controllare gli euro e liberare i sats';
   else if (s === 'fattura_nuova') cosa = 'deve dare una fattura nuova';
   else if (s === 'annullo_chiesto') cosa = 'deve accettare di annullare';
   else if (s === 'rilasciato' || s === 'pagamento_ritentato')

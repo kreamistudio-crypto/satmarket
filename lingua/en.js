@@ -7371,6 +7371,7 @@
   "deve inviarti gli euro": "must send you the euros",
   "deve contare i contanti e liberare i sats": "must count the cash and release the sats",
   "deve controllare gli euro e liberare i sats": "must check the euros and release the sats",
+  "deve controllare su Amazon e liberare i sats": "must check on Amazon and release the sats",
   "deve dare una fattura nuova": "must give a new invoice",
   "deve accettare di annullare": "must agree to cancel",
   "I sats sono in pagamento verso": "The sats are being paid to",
