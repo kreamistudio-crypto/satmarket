@@ -8499,6 +8499,7 @@
      altrove invece di aprire qui (le porte che erano bottoni a tutta
      larghezza). Non ruota mai: non ha niente da aprire. */
   .voce-porta .acc-h .fr{font-size:20px;font-weight:700;line-height:1;transform:none}
+  .voce-porta.fatta .acc-h{opacity:.72;font-weight:600}
   /* il pannello dei moderatori non e' fatto di voci: e' un pannello, e
      dentro la carta prende l'aria dei corpi dei cassetti */
   #grpAdmin .grp-b{padding:0 14px 14px}
@@ -16913,7 +16914,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '804a8b9187';
+const LINGUA_VER = 'f4a30bc1e8';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -52096,9 +52097,12 @@ function renderChecklist(){
   if (!box) return;
   if (DEMO || VETRINA) { box.innerHTML = ''; return; }
   const voci = [
-    {ok: !!myLnAddress, em:'⚡', txt:'Lightning address: quando vendi, incassi da solo', acc:'accLnAddress'},
-    {ok: !!(myNpub && myNpubVerified), em:'🟣', txt:'Npub verificata: il badge sui tuoi annunci', acc:'accIdentita'},
-    {ok: !!walletNwc(), em:'⚡', txt:'Wallet collegato su questo dispositivo (Compra subito)', acc:'accNwc'},
+    {ok: !!myLnAddress, em:'⚡', txt:'Lightning address: quando vendi, incassi da solo', acc:'accLnAddress',
+     fatto:'Lightning address: fatto, lo cambi qui'},
+    {ok: !!(myNpub && myNpubVerified), em:'🟣', txt:'Npub verificata: il badge sui tuoi annunci', acc:'accIdentita',
+     fatto:'Npub verificata: fatto, la vedi qui'},
+    {ok: !!walletNwc(), em:'⚡', txt:'Wallet collegato su questo dispositivo (Compra subito)', acc:'accNwc',
+     fatto:'Wallet collegato: fatto, lo cambi qui'},
   ];
   if (myTgId != null && myTgId < 0)
     voci.push({ok:false, em:'✈️', txt:'Telegram collegato: gli avvisi in chat', acc:'accIdentita'});
@@ -52107,7 +52111,8 @@ function renderChecklist(){
      cui dovrebbe essergli suggerito durante la fase di completezza del
      profilo»): solo per chi l'on-chain lo vede */
   if (myOnchain)
-    voci.push({ok: !!myOnchainIncasso, em:P2P_OC_MONETA, txt:'Dove ricevi on-chain: senza, i sats delle vendite on-chain aspettano nel 2-di-3', acc:'accOnchainIncasso'});
+    voci.push({ok: !!myOnchainIncasso, em:P2P_OC_MONETA, txt:'Dove ricevi on-chain: senza, i sats delle vendite on-chain aspettano nel 2-di-3', acc:'accOnchainIncasso',
+               fatto:'Dove ricevi on-chain: fatto, lo cambi qui'});
   const fatte = voci.filter(v=>v.ok).length;
   if (fatte === voci.length) { box.innerHTML = ''; return; }
   /* Alla PRIMA visita in assoluto del Profilo (per dispositivo) con
@@ -52125,9 +52130,15 @@ function renderChecklist(){
   }
   const conta = el('checklistConta');
   if (conta) conta.textContent = `${fatte} di ${voci.length} fatti`;
-  box.innerHTML = voci.filter(v=>!v.ok).map(v=>`
-    <div class="acc voce-porta">
-      <button type="button" class="acc-h" onclick="apriCassettoProfilo('${v.acc}')"><span class="em">${v.em}</span>${v.txt}<span class="fr">›</span></button>
+  /* LE VOCI FATTE RESTANO, IN FONDO E SPUNTATE (7 dic 2026, Andrea:
+     «perché non me lo fai allora?»). Un utente cercava l'indirizzo
+     on-chain qui, «dove mi ricordo di averlo messo», e non lo trovava:
+     la voce fatta spariva e la porta verso «₿ On-chain» con lei. Adesso
+     la voce fatta resta sotto le altre, con la ✅ e la stessa porta.
+     A profilo completo il cassetto sparisce come prima (il premio). */
+  box.innerHTML = voci.filter(v=>!v.ok).concat(voci.filter(v=>v.ok)).map(v=>`
+    <div class="acc voce-porta${v.ok ? ' fatta' : ''}">
+      <button type="button" class="acc-h" onclick="apriCassettoProfilo('${v.acc}')"><span class="em">${v.ok ? '✅' : v.em}</span>${v.ok ? v.fatto : v.txt}<span class="fr">›</span></button>
     </div>`).join('');
 }
 

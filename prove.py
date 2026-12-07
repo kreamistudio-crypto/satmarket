@@ -132404,9 +132404,16 @@ def prove_profilo_elegante():
           'class="grp-b" id="profiloChecklist"' in vista
           and dentro(vista.index('id="profiloChecklist"'), "grpChecklist"))
     prova("...con le voci-porta verso il cassetto giusto", True,
-          'class="acc voce-porta"' in rc and "apriCassettoProfilo('${v.acc}')" in rc)
+          'class="acc voce-porta' in rc and "apriCassettoProfilo('${v.acc}')" in rc)
     prova("...il conto nel sottotitolo", True,
           "`${fatte} di ${voci.length} fatti`" in rc)
+    # (7 dic 2026) le voci fatte restano, in fondo, spuntate e con la porta:
+    # un utente cercava qui l'indirizzo on-chain e non lo trovava piu'
+    prova("...e le voci FATTE restano in fondo, spuntate, con la stessa porta", True,
+          ".concat(voci.filter(v=>v.ok))" in rc and "v.ok ? v.fatto : v.txt" in rc
+          and "v.ok ? '✅' : v.em" in rc and "voce-porta${v.ok ? ' fatta' : ''}" in rc
+          and rc.count("acc:'acc") == rc.count("fatto:'") + 1   # Telegram: mai fatta
+          and "fatto:'Dove ricevi on-chain: fatto, lo cambi qui'" in rc)
     prova("...e alla prima visita si apre da sola", True,
           "g?.classList.add('open')" in rc and "timbraVisto('checklistvista')" in rc)
     prova("...nascendo spento finche' non ha voci", True,
@@ -170235,7 +170242,7 @@ def prove_banco_chiavi_onchain():
            '<div class="acc-b"><div id="walletBarattolo"></div><div id="onchainIncassoProfilo"></div>'
            '<div id="walletParole"></div></div>' in mini,
            "onchainModuloIncasso('ocProf')" in mini,
-           "acc:'accOnchainIncasso'});" in pezzo_js(mini, "function renderChecklist(){", "\n}\n")])
+           "acc:'accOnchainIncasso'," in pezzo_js(mini, "function renderChecklist(){", "\n}\n")])
     prova("(9 nov sera) «📥 Come ricevi»: le due righe, fra «Lightning address» e «On-chain», "
           "accesa dallo swap automatico o dal cambio in Lightning, mai in DEMO",
           [True, True, True, True],
