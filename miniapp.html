@@ -66050,7 +66050,15 @@ function scortaPossibile(l){
    abbonamento-satispay; testi approvati da Andrea). Gli euro vanno al
    Satispay di chi vende, fuori da Barattolo: qui si apre il suo link con
    la cifra dell'annuncio e si dice «✅ Ho pagato»; il link d'invito arriva
-   in chat quando chi vende conferma dal bot. */
+   in chat quando chi vende conferma dal bot.
+   A CHE PUNTO SEI (revisione della promozione, 7 dic 2026; testi
+   approvati da Andrea): il foglio dice prima il link nato e mai usato
+   (le parole del messaggio in chat: se il messaggio si perde, il link e'
+   qui), poi «confermato, il link arriva», poi «in attesa»; in questi tre
+   casi niente «Ho pagato», che sarebbe la strada per pagare due volte.
+   Chi e' gia' abbonato legge «Sei abbonato fino al…» sopra le istruzioni
+   del mese dopo. «Ho pagato» rimanda la cifra vista (`cent`): sui sats
+   il cambio si muove, e chi vende deve leggere quella mandata. */
 function euroSatispay(e){
   const c = Math.round((Number(e) || 0) * 100);
   return c % 100 ? fmtEur(c / 100) + ' €' : (c / 100) + ' €';
@@ -66084,7 +66092,12 @@ async function apriSatispay(id){
     else {
       satispayDati.link = typeof d.link === 'string' ? d.link : '';
       satispayDati.euro = typeof d.euro === 'string' ? d.euro : '';
-      satispayDati.stato = d.in_attesa === true ? 'attesa' : 'pronto';
+      satispayDati.cent = Number.isInteger(d.cent) ? d.cent : 0;
+      satispayDati.invito = typeof d.invito === 'string' ? d.invito : '';
+      satispayDati.finoAl = typeof d.fino_al === 'string' ? d.fino_al : '';
+      satispayDati.stato = satispayDati.invito ? 'invito'
+        : d.confermato === true ? 'confermato'
+        : d.in_attesa === true ? 'attesa' : 'pronto';
       if (satispayDati.euro) el('satispayTitolo').textContent = `Paga ${satispayDati.euro} con Satispay`;
     }
   } catch(e) { if (satispayDati) { satispayDati.stato = 'errore'; satispayDati.errore = 'Rete assente: riprova'; } }
@@ -66100,13 +66113,24 @@ function disegnaSatispay(){
     box.innerHTML = `<div class="hint" style="color:var(--danger)">${esc(d.errore || '')}</div>`;
     return;
   }
+  if (d.stato === 'invito') {
+    /* il testo e' quello del messaggio in chat, scritto dal server: si
+       tocca solo la forma di un invito Telegram (linkCanaleToccabile) */
+    box.innerHTML = `<div class="trust-note">🔑 <span><b>Pagamento Satispay arrivato!</b> ${linkCanaleToccabile(esc(d.invito)).replace(/\n/g, '<br>')}</span></div>`;
+    return;
+  }
+  if (d.stato === 'confermato') {
+    box.innerHTML = '<div class="trust-note">🔑 <span><b>Pagamento Satispay arrivato!</b> Il link per entrare ti arriva in chat appena è pronto.</span></div>';
+    return;
+  }
   if (d.stato === 'attesa') {
     box.innerHTML = `<div class="trust-note">⏳ <span>In attesa di ${chi}: il link ti arriva in chat appena conferma.</span></div>`;
     return;
   }
   /* «ad AndreAI», «a Mario»: la d eufonica solo davanti a vocale */
   const a = /^[aeiouàèéìòù]/i.test(d.venditore || '') ? 'ad' : 'a';
-  box.innerHTML = `<div class="hint" style="margin-bottom:12px">Manda ${esc(d.euro)} su Satispay ${a} ${chi} e poi tocca ✅ Ho pagato. Il tuo link personale arriva appena ${chi} vede il pagamento.</div>`
+  box.innerHTML = (d.finoAl ? `<div class="trust-note" style="margin-bottom:12px">🔑 <span>Sei abbonato fino al ${esc(d.finoAl)}.</span></div>` : '')
+    + `<div class="hint" style="margin-bottom:12px">Manda ${esc(d.euro)} su Satispay ${a} ${chi} e poi tocca ✅ Ho pagato. Il tuo link personale arriva appena ${chi} vede il pagamento.</div>`
     + '<button class="btn ghost" onclick="apriLinkSatispay()">Apri Satispay</button>'
     + '<button class="btn orange" style="margin-top:10px" onclick="satispayHoPagato(this)">✅ Ho pagato</button>';
 }
@@ -66127,7 +66151,8 @@ async function satispayHoPagato(btn){
   if (btn) btn.disabled = true;
   try {
     const r = await fetch(`${API_BASE}/abbonamento/${d.id}/satispay`, {method: 'POST',
-      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()}, body: '{}'});
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify(d.cent > 0 ? {cent: d.cent} : {})});
     const j = await r.json().catch(() => ({}));
     if (!r.ok) { toast(j.detail || 'Non è riuscito: riprova'); if (btn) btn.disabled = false; return; }
     if (satispayDati === d) { d.stato = 'attesa'; disegnaSatispay(); }

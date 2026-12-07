@@ -63204,6 +63204,37 @@ def nuova_scadenza_abbonamento(scade: int, espulso_il: int,
     return int(base) + max(1, int(mesi or 1)) * ABBONAMENTO_GIORNI * 86400
 
 
+def _allunga_abbonato(con, canale: int, compratore_id: int,
+                      annuncio_id: int, adesso: int,
+                      ordine_id: int = 0) -> int:
+    """Il mese in piu' a chi e' DENTRO (il rinnovo, in sats o con
+    Satispay). La scadenza si legge e si scrive QUI, insieme, senza
+    attese in mezzo, e la UPDATE vuole ancora la scadenza letta: due
+    rinnovi insieme (due conferme Satispay, o una conferma e un rinnovo
+    in sats) si sommano invece di sovrascriversi (revisione della
+    promozione, 7 dic 2026: la scadenza letta PRIMA delle attese
+    Telegram faceva perdere un mese). Dice la scadenza nuova, o 0 se chi
+    compra non c'e' o e' stato tolto nel frattempo: allora niente
+    rinnovo, gli serve il link. Chi chiama committa."""
+    for _giro in range(3):
+        ab = con.execute("SELECT scade, espulso_il FROM abbonati_canale "
+                         "WHERE canale=? AND compratore_id=?",
+                         (canale, compratore_id)).fetchone()
+        if not ab or ab["espulso_il"]:
+            return 0
+        scade = nuova_scadenza_abbonamento(ab["scade"], 0, adesso)
+        if con.execute(
+                "UPDATE abbonati_canale SET scade=?, annuncio_id=?, "
+                "ultimo_ordine=CASE WHEN ?>0 THEN ? ELSE ultimo_ordine END, "
+                "avviso_prima_il=0, avviso_scaduto_il=0 WHERE canale=? "
+                "AND compratore_id=? AND scade=? AND espulso_il=0",
+                (scade, annuncio_id, int(ordine_id or 0),
+                 int(ordine_id or 0), canale, compratore_id,
+                 ab["scade"])).rowcount == 1:
+            return scade
+    return 0
+
+
 # I NOMI DEI CANALI (20 nov 2026, Andrea: «devono essere personalizzati
 # sti messaggi»): il titolo vero, chiesto a Telegram e tenuto in memoria,
 # cosi' se Andrea rinomina il canale i messaggi seguono da soli. Finche'
@@ -63345,35 +63376,42 @@ async def _abbonamento_dopo_incasso(ordine_id: int, canale: int):
         adesso = int(time.time())
         if dentro:
             # IL RINNOVO: l'accesso continua, quindi l'ordine si chiude
-            # adesso — consegnato e rivelato nello stesso istante
-            scade = nuova_scadenza_abbonamento(ab["scade"], 0, adesso)
-            con.execute("UPDATE abbonati_canale SET scade=?, ultimo_ordine=?, "
-                        "annuncio_id=?, avviso_prima_il=0, "
-                        "avviso_scaduto_il=0 WHERE canale=? "
-                        "AND compratore_id=?",
-                        (scade, ordine_id, o["annuncio_id"], canale,
-                         o["compratore_id"]))
+            # adesso — consegnato e rivelato nello stesso istante. Il
+            # nome si chiede PRIMA di scrivere: dalla scadenza al commit
+            # niente attese (7 dic 2026, `_allunga_abbonato`)
             nome = await nome_canale(canale)
+            scade = _allunga_abbonato(con, canale, o["compratore_id"],
+                                      o["annuncio_id"], adesso, ordine_id)
             testo = (f"Abbonamento{' a «' + nome + '»' if nome else ''} "
                      f"rinnovato fino al {_giorno_abbonamento(scade)}.")
-            con.execute("UPDATE ordini SET stato='delivered', "
-                        "corriere='Consegna digitale', tracking='', "
-                        "spedito_il=?, consegnato=?, contenuto_digitale=?, "
-                        "aggiornato=? WHERE id=? AND stato='locked'",
-                        (adesso, adesso, _cifra_contenuto(testo), adesso,
-                         ordine_id))
-            con.commit()
-            print(f"🔑 Ordine #{ordine_id}: abbonamento rinnovato "
-                  f"(scade {_giorno_abbonamento(scade)})")
-            await notifica_ordine(o["compratore_id"], ordine_id,
-                           f"🔑 <b>Abbonamento"
-                           f"{' a ' + _nel(nome) if nome else ''} "
-                           f"rinnovato</b> fino al "
-                           f"{_giorno_abbonamento(scade)}.")
-            con.close()
-            con = None
-            await _sblocca_sats(ordine_id)
-            return
+            if scade and con.execute(
+                    "UPDATE ordini SET stato='delivered', "
+                    "corriere='Consegna digitale', tracking='', "
+                    "spedito_il=?, consegnato=?, contenuto_digitale=?, "
+                    "aggiornato=? WHERE id=? AND stato='locked'",
+                    (adesso, adesso, _cifra_contenuto(testo), adesso,
+                     ordine_id)).rowcount != 1:
+                # l'ordine non e' piu' 'locked' (chiuso da un altro giro,
+                # o conteso): il mese non si aggiunge
+                con.rollback()
+                return
+            if scade:
+                con.commit()
+                print(f"🔑 Ordine #{ordine_id}: abbonamento rinnovato "
+                      f"(scade {_giorno_abbonamento(scade)})")
+                await notifica_ordine(o["compratore_id"], ordine_id,
+                               f"🔑 <b>Abbonamento"
+                               f"{' a ' + _nel(nome) if nome else ''} "
+                               f"rinnovato</b> fino al "
+                               f"{_giorno_abbonamento(scade)}.")
+                con.close()
+                con = None
+                await _sblocca_sats(ordine_id)
+                return
+            # tolto dalla ronda mentre Telegram rispondeva: niente
+            # rinnovo, gli serve il link (sotto). La transazione aperta
+            # dalla UPDATE andata a vuoto si chiude prima delle attese
+            con.rollback()
         link = await _crea_link_abbonamento(con, o, canale)
         con.commit()
         if not link:
@@ -63794,13 +63832,22 @@ def _chi_paga_satispay(con, tg_id) -> str:
 
 
 def satispay_testo_a_chi_vende(chi: str, euro: str, dove: str,
-                               sollecito_del: str = "") -> str:
+                               sollecito_del: str = "",
+                               ultimo_del: str = "") -> str:
     """PURA: il messaggio a chi vende e il sollecito (testi approvati da
-    Andrea, 7 dic 2026). `chi` e `dove` arrivano gia' escapati."""
+    Andrea, 7 dic 2026). `chi` e `dove` arrivano gia' escapati.
+    `ultimo_del`: il giorno dell'ultimo pagamento di questa persona che
+    chi vende ha gia' confermato. Senza, la seconda richiesta sarebbe
+    identica alla prima, e chi vende potrebbe confermare due volte lo
+    stesso pagamento (revisione della promozione, 7 dic 2026; testo
+    approvato da Andrea)."""
+    nota = (f"\n\nL'ultimo pagamento che hai confermato è del {ultimo_del}: "
+            f"controlla che questo sia nuovo." if ultimo_del else "")
     if sollecito_del:
         return (f"⏰ {chi} aspetta ancora: dice di averti mandato {euro} "
-                f"su Satispay il {sollecito_del}.")
-    return f"💶 {chi} dice di averti mandato {euro} su Satispay per {dove}."
+                f"su Satispay il {sollecito_del}." + nota)
+    return (f"💶 {chi} dice di averti mandato {euro} su Satispay per "
+            f"{dove}." + nota)
 
 
 def _tastiera_satispay(rid: int) -> dict:
@@ -63831,50 +63878,106 @@ async def _satispay_a_chi_vende(rid: int, sollecito: bool = False):
             return
         chi = _chi_paga_satispay(con, s["compratore_id"])
         titolo = html.escape(_titolo_abbonamento(con, s["annuncio_id"]))
+        ultimo = con.execute(
+            "SELECT MAX(deciso_il) FROM abbonamenti_satispay WHERE canale=? "
+            "AND compratore_id=? AND esito='arrivati' AND id<>?",
+            (s["canale"], s["compratore_id"], s["id"])).fetchone()[0]
     finally:
         con.close()
     nome = await nome_canale(s["canale"])
     testo = satispay_testo_a_chi_vende(
         chi, euro_satispay(s["euro_cent"]), _nel(nome, f"«{titolo}»"),
-        _giorno_abbonamento(s["dichiarato_il"]) if sollecito else "")
+        _giorno_abbonamento(s["dichiarato_il"]) if sollecito else "",
+        _giorno_abbonamento(ultimo) if ultimo else "")
     await bot_api("sendMessage", {
         "chat_id": int(s["venditore_id"]), "text": testo,
         "parse_mode": "HTML", "reply_markup": _tastiera_satispay(rid)})
+
+
+def cent_satispay_detto(cent: int, detto) -> int:
+    """PURA: la cifra da scrivere nella richiesta. Quella che il foglio ha
+    mostrato a chi paga (`detto`, che il client rimanda con «Ho pagato»)
+    se e' un intero vicino alla cifra di adesso — entro il 2%, almeno 2
+    centesimi: sugli annunci in sats il cambio si muove fra il foglio e il
+    tocco, e chi vende deve leggere la cifra che chi paga ha visto e
+    mandato. Lontana o storta (un prezzo cambiato, un client di ieri)
+    vale quella di adesso (revisione della promozione, 7 dic 2026)."""
+    cent = max(0, int(cent or 0))
+    if (not cent or isinstance(detto, bool) or not isinstance(detto, int)
+            or detto <= 0):
+        return cent
+    return detto if abs(detto - cent) <= max(2, cent // 50) else cent
 
 
 @app.get("/api/abbonamento/{annuncio_id}/satispay")
 async def abbonamento_satispay_foglio(annuncio_id: int,
                                       x_tg_init_data: str = Header(""),
                                       barattolo_sessione: str = Cookie("")):
-    """Il foglio «Paga con Satispay»: il link con la cifra giusta, e se
-    chi guarda ha gia' detto «Ho pagato» e aspetta chi vende."""
+    """Il foglio «Paga con Satispay»: il link con la cifra giusta (e la
+    cifra in centesimi, `cent`, che «Ho pagato» rimanda indietro), e a
+    che punto e' chi guarda (revisione della promozione, 7 dic 2026;
+    testi approvati da Andrea). Il client guarda in quest'ordine:
+    - `invito`: il link e' nato e non e' stato usato — le stesse parole
+      del messaggio in chat, cosi' se il messaggio si perde il link si
+      ritrova qui;
+    - `confermato`: chi vende ha confermato, il link non e' ancora nato
+      (Telegram muto, o il canale spento: lo rifa' la ronda);
+    - `in_attesa`: ha detto «Ho pagato» e chi vende non ha risposto;
+    - `fino_al`: e' gia' abbonato, sopra le istruzioni del mese dopo.
+    Nei primi tre il foglio non ripropone «Ho pagato»: sarebbe la strada
+    per pagare due volte lo stesso mese."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    chi = int(user["id"])
     con = db()
     try:
         a, canale, link = _annuncio_satispay(con, annuncio_id)
         attesa = con.execute(
             "SELECT 1 FROM abbonamenti_satispay WHERE canale=? AND "
-            "compratore_id=? AND esito=''",
-            (canale, int(user["id"]))).fetchone()
+            "compratore_id=? AND esito=''", (canale, chi)).fetchone()
+        confermato = con.execute(
+            "SELECT 1 FROM abbonamenti_satispay WHERE canale=? AND "
+            "compratore_id=? AND esito='arrivati' AND consegnato_il=0",
+            (canale, chi)).fetchone()
+        invito = con.execute(
+            "SELECT link FROM abbonamenti_satispay WHERE canale=? AND "
+            "compratore_id=? AND esito='arrivati' AND consegnato_il>0 AND "
+            "usato_da=0 AND link<>'' ORDER BY id DESC LIMIT 1",
+            (canale, chi)).fetchone()
+        ab = con.execute("SELECT scade, espulso_il FROM abbonati_canale "
+                         "WHERE canale=? AND compratore_id=?",
+                         (canale, chi)).fetchone()
     finally:
         con.close()
+    fino_al = (_giorno_abbonamento(ab["scade"])
+               if ab and not ab["espulso_il"]
+               and int(ab["scade"] or 0) > int(time.time()) else "")
+    testo_invito = (testo_link_abbonamento(invito["link"],
+                                           await nome_canale(canale))
+                    if invito else "")
     cent = await cent_satispay(a)
-    if not cent:
+    # senza cambio non si puo' dire quanto pagare; a che punto e' chi
+    # guarda (e il suo link) si dice lo stesso
+    if not cent and not (attesa or confermato or invito):
         raise HTTPException(503, MSG_SATISPAY_CAMBIO)
-    return {"link": link_satispay_con_cifra(link, cent),
-            "euro": euro_satispay(cent), "in_attesa": bool(attesa)}
+    return {"link": link_satispay_con_cifra(link, cent) if cent else "",
+            "euro": euro_satispay(cent) if cent else "", "cent": cent,
+            "in_attesa": bool(attesa), "confermato": bool(confermato),
+            "invito": testo_invito, "fino_al": fino_al}
 
 
 @app.post("/api/abbonamento/{annuncio_id}/satispay")
-async def abbonamento_satispay_pagato(annuncio_id: int,
+async def abbonamento_satispay_pagato(annuncio_id: int, req: Request,
                                       x_tg_init_data: str = Header(""),
                                       barattolo_sessione: str = Cookie("")):
     """«✅ Ho pagato»: la parola di chi compra arriva a chi vende, che
     conferma dal bot. Un secondo tocco mentre si aspetta non manda un
-    secondo messaggio (l'indice unico): risponde lo stesso «in attesa»."""
+    secondo messaggio (l'indice unico): risponde lo stesso «in attesa».
+    Nel corpo `cent`, la cifra che il foglio ha mostrato
+    (`cent_satispay_detto`)."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     chi = int(user["id"])
     _frena("satispay_pagato", chi)
+    d = await leggi_json(req)
     con = db()
     try:
         a, canale, _link = _annuncio_satispay(con, annuncio_id)
@@ -63882,7 +63985,7 @@ async def abbonamento_satispay_pagato(annuncio_id: int,
         con.close()
     if int(a["venditore_id"]) == chi:
         raise HTTPException(400, "Non puoi comprare i tuoi stessi annunci")
-    cent = await cent_satispay(a)
+    cent = cent_satispay_detto(await cent_satispay(a), d.get("cent"))
     if not cent:
         raise HTTPException(503, MSG_SATISPAY_CAMBIO)
     con = db()
@@ -63907,51 +64010,77 @@ async def abbonamento_satispay_pagato(annuncio_id: int,
     return {"ok": True, "in_attesa": True}
 
 
+def _satispay_gia_consegnato(con, rid: int) -> str:
+    """Che cosa ha gia' fatto la consegna di questa riga, detto come lo
+    dice `_satispay_consegna`: 'link', 'rinnovato:<scadenza>', o '' se
+    non e' fatta. Per chi arriva secondo (il tocco e la ronda insieme):
+    a chi vende si dice com'e' andata, non «Telegram non ha creato il
+    link» (revisione della promozione, 7 dic 2026)."""
+    s = con.execute("SELECT * FROM abbonamenti_satispay WHERE id=?",
+                    (int(rid),)).fetchone()
+    if not s or not s["consegnato_il"]:
+        return ""
+    if s["link"]:
+        return "link"
+    ab = con.execute("SELECT scade FROM abbonati_canale WHERE canale=? "
+                     "AND compratore_id=?",
+                     (s["canale"], s["compratore_id"])).fetchone()
+    return f"rinnovato:{int(ab['scade'] or 0)}" if ab else ""
+
+
 async def _satispay_consegna(rid: int) -> str:
     """Il pagamento e' confermato: il mese in piu' a chi e' gia' dentro, o
-    il link a chi deve entrare. Dice 'rinnovato:<scadenza>', 'link', o ''
-    se non e' partito niente (Telegram muto, leva spenta, gia' fatto): la
-    ronda riprova le righe confermate e non consegnate."""
+    il link a chi deve entrare. Dice 'rinnovato:<scadenza>' o 'link' —
+    anche quando l'ha fatto un altro giro nel frattempo —, 'spento' se il
+    canale non e' nella mappa di adesso (o la leva e' spenta: la ronda
+    gira solo sui canali della mappa, e consegna quando il canale torna),
+    e '' se Telegram non ha creato il link (la ronda riprova)."""
+    gia = ""
     con = db()
     try:
         s = con.execute("SELECT * FROM abbonamenti_satispay WHERE id=?",
                         (int(rid),)).fetchone()
-        if not s or s["esito"] != "arrivati" or s["consegnato_il"]:
+        if not s or s["esito"] != "arrivati":
             return ""
+        if s["consegnato_il"]:
+            return _satispay_gia_consegnato(con, s["id"])
         canale = int(s["canale"])
         # la mappa di ADESSO: un canale tolto dal config (o la leva
         # spenta) non riceve inviti
         if canale_abbonamento_di(s["venditore_id"]) != canale:
-            return ""
+            return "spento"
         ab = con.execute("SELECT * FROM abbonati_canale WHERE canale=? "
                          "AND compratore_id=?",
                          (canale, s["compratore_id"])).fetchone()
         dentro = bool(ab and not ab["espulso_il"]
                       and await _ancora_nel_canale(canale, ab["membro_tg"]))
-        adesso = int(time.time())
         nome = await nome_canale(canale)
+        adesso = int(time.time())
         if dentro:
             # IL RINNOVO: il mese si aggiunge una volta sola (il CAS su
-            # `consegnato_il`), poi lo stesso avviso del rinnovo in sats
+            # `consegnato_il`) e la scadenza si legge e si scrive insieme,
+            # DOPO le attese (`_allunga_abbonato`); poi lo stesso avviso
+            # del rinnovo in sats
             if con.execute("UPDATE abbonamenti_satispay SET consegnato_il=? "
                            "WHERE id=? AND consegnato_il=0",
                            (adesso, s["id"])).rowcount != 1:
-                return ""
-            scade = nuova_scadenza_abbonamento(ab["scade"], 0, adesso)
-            con.execute("UPDATE abbonati_canale SET scade=?, annuncio_id=?, "
-                        "avviso_prima_il=0, avviso_scaduto_il=0 "
-                        "WHERE canale=? AND compratore_id=?",
-                        (scade, s["annuncio_id"], canale,
-                         s["compratore_id"]))
-            con.commit()
-            print(f"🔑 Satispay #{s['id']}: abbonamento rinnovato "
-                  f"(scade {_giorno_abbonamento(scade)})")
-            await notifica(s["compratore_id"],
-                           f"🔑 <b>Abbonamento"
-                           f"{' a ' + _nel(nome) if nome else ''} "
-                           f"rinnovato</b> fino al "
-                           f"{_giorno_abbonamento(scade)}.")
-            return f"rinnovato:{scade}"
+                con.rollback()
+                return _satispay_gia_consegnato(con, s["id"])
+            scade = _allunga_abbonato(con, canale, s["compratore_id"],
+                                      s["annuncio_id"], adesso)
+            if scade:
+                con.commit()
+                print(f"🔑 Satispay #{s['id']}: abbonamento rinnovato "
+                      f"(scade {_giorno_abbonamento(scade)})")
+                await notifica(s["compratore_id"],
+                               f"🔑 <b>Abbonamento"
+                               f"{' a ' + _nel(nome) if nome else ''} "
+                               f"rinnovato</b> fino al "
+                               f"{_giorno_abbonamento(scade)}.")
+                return f"rinnovato:{scade}"
+            # tolto dalla ronda mentre Telegram rispondeva: il CAS torna
+            # indietro, e gli serve il link (sotto)
+            con.rollback()
         r = await _bot_canale("createChatInviteLink", {
             "chat_id": canale, "name": _nome_link_satispay(s["id"]),
             "creates_join_request": True})
@@ -63965,6 +64094,8 @@ async def _satispay_consegna(rid: int) -> str:
                             "consegnato_il=? WHERE id=? AND consegnato_il=0",
                             (link, adesso, s["id"])).rowcount == 1
         con.commit()
+        if not preso:
+            gia = _satispay_gia_consegnato(con, s["id"])
     finally:
         con.close()
     if not preso:
@@ -63972,7 +64103,7 @@ async def _satispay_consegna(rid: int) -> str:
         # di nessuno, e non deve restare aperto
         await _bot_canale("revokeChatInviteLink",
                           {"chat_id": canale, "invite_link": link})
-        return ""
+        return gia
     print(f"🔑 Satispay #{s['id']}: link d'invito al canale creato")
     await notifica(s["compratore_id"],
                    "🔑 <b>Pagamento Satispay arrivato!</b> "
@@ -64033,6 +64164,12 @@ async def callback_satispay(cb: dict, dati: str):
     elif esito.startswith("rinnovato:"):
         await scrivi(f"✅ Fatto: abbonamento rinnovato fino al "
                      f"{_giorno_abbonamento(int(esito.split(':')[1]))}.")
+    elif esito == "spento":
+        # niente avviso ai moderatori: non e' un guasto di Telegram, e
+        # la ronda consegna da sola quando il canale torna nella mappa
+        # (testo approvato da Andrea, 7 dic 2026)
+        await scrivi("⚠️ Confermato, ma l'abbonamento al canale adesso è "
+                     "spento: il link parte quando lo riaccendi.")
     else:
         await scrivi("⚠️ Confermato, ma Telegram non ha creato il link: "
                      "riprovo da solo.")

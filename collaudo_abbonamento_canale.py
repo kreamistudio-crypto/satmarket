@@ -69,7 +69,8 @@ _coniate = [0]
 
 # IL TELEGRAM DI CARTONE: ogni chiamata del bot, e le risposte decise qui
 BOT = []                       # (metodo, dati)
-TG = {"stato_membro": {}, "rifiuta": set(), "titolo": "Bitcoin On"}
+TG = {"stato_membro": {}, "rifiuta": set(), "titolo": "Bitcoin On",
+      "cede": {}}
 _link_n = [0]
 TASTI = []                     # (a chi, etichetta, indirizzo) dei tasti
 
@@ -101,6 +102,12 @@ def alza(nome, fn, codice, dentro=""):
 
 async def bot_finto(metodo, dati):
     BOT.append((metodo, dict(dati)))
+    # LE ATTESE VERE (7 dic 2026, revisione della promozione): Telegram
+    # risponde in rete, e mentre aspetta gira altro. Il cartone risponde
+    # subito; con `cede` un metodo lascia girare gli altri prima di
+    # rispondere, e due giri insieme si incrociano davvero
+    for _ in range(TG["cede"].get(metodo, 0)):
+        await asyncio.sleep(0)
     if metodo in TG["rifiuta"]:
         return {"ok": False, "description": "Bad Request: not enough rights"}
     if metodo == "createChatInviteLink":
@@ -521,9 +528,12 @@ def scena_campanello():
 LINK_SP = "https://web.satispay.com/app/match/link/user/S6Y-CON--PROVA?amount=2500&currency=EUR"
 
 
-def satispay_pagato(aid, chi=111):
+def satispay_pagato(aid, chi=111, corpo=None):
+    """«✅ Ho pagato»; `corpo` e' quello che manda il client (dal 7 dic
+    2026 la cifra vista, `cent`; il client di ieri manda {})."""
     banco.come(chi)
-    return banco.chiama(SRV.abbonamento_satispay_pagato, aid)
+    return banco.chiama(SRV.abbonamento_satispay_pagato, aid, None,
+                        corpo={} if corpo is None else corpo)
 
 
 def satispay_foglio(aid, chi=111):
@@ -738,9 +748,16 @@ def scena_satispay(aid):
     ronda()
     msg = a_chi_vende()
     giorno = SRV._giorno_abbonamento(int(time.time()) - 49 * 3600)
+    # chi vende ha gia' confermato altri pagamenti di Compra: il
+    # sollecito lo ricorda (13. le cure della revisione)
+    ultimo = SRV._giorno_abbonamento(db_uno(
+        "SELECT MAX(deciso_il) FROM abbonamenti_satispay WHERE "
+        "compratore_id=111 AND esito='arrivati'")[0])
     prova("dopo 48 ore senza risposta: UN sollecito a chi vende, coi tasti",
           (1, f"⏰ Compra aspetta ancora: dice di averti mandato 25 € su "
-              f"Satispay il {giorno}.", f"abs:ok:{s['id']}"),
+              f"Satispay il {giorno}.\n\nL'ultimo pagamento che hai "
+              f"confermato è del {ultimo}: controlla che questo sia nuovo.",
+           f"abs:ok:{s['id']}"),
           (len(msg), msg[0]["text"] if msg else "",
            msg[0]["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
            if msg else ""))
@@ -767,6 +784,243 @@ def scena_satispay(aid):
     SRV.SATISPAY_ABBONAMENTO = {222: LINK_SP}
 
 
+# ---------------------------------------------------------------
+# 13. SATISPAY, LE CURE DELLA REVISIONE (7 dic 2026: la revisione della
+# promozione; le scritte nuove approvate da Andrea)
+async def insieme(*giri):
+    return await asyncio.gather(*giri)
+
+
+def confermata(aid, chi=111):
+    """Una richiesta che chi vende ha gia' confermato, non consegnata
+    (come dopo un Telegram muto): la consegna la fa chi la chiama."""
+    adesso = int(time.time())
+    con = SRV.db()
+    rid = con.execute(
+        "INSERT INTO abbonamenti_satispay(annuncio_id, canale, "
+        "compratore_id, venditore_id, euro_cent, dichiarato_il, esito, "
+        "deciso_il) VALUES(?,?,?,222,4000,?,'arrivati',?)",
+        (aid, CANALE, chi, adesso, adesso)).lastrowid
+    con.commit()
+    con.close()
+    return rid
+
+
+def dentro(si=True):
+    """111 dentro (abbonato fino a fra dieci giorni), o tolto dalla ronda."""
+    adesso = int(time.time())
+    TG["stato_membro"][111] = "member" if si else "left"
+    db_esegui("UPDATE abbonati_canale SET espulso_il=?, scade=? "
+              "WHERE canale=? AND compratore_id=111",
+              0 if si else adesso, adesso + 10 * 86400, CANALE)
+
+
+def scena_satispay_cure(aid):
+    print("\n── 13. SATISPAY, LE CURE DELLA REVISIONE ──")
+    trenta = SRV.ABBONAMENTO_GIORNI * 86400
+    giorno = SRV._giorno_abbonamento
+    db_esegui("UPDATE annunci SET valuta='sats', prezzo_eur=0 WHERE id=?", aid)
+    db_esegui("DELETE FROM abbonamenti_satispay")
+    SRV._SECCHI.clear()
+
+    # 1) LA SCADENZA SI LEGGE DOPO LE ATTESE DI TELEGRAM: due giri che
+    # si incrociano (`cede`) sommano i loro mesi
+    dentro()
+    prima = abbonato()["scade"]
+    r1, r2 = confermata(aid), confermata(aid)
+    pulisci_giro()
+    TG["cede"] = {"getChatMember": 3}
+    esiti = asyncio.run(insieme(SRV._satispay_consegna(r1),
+                                SRV._satispay_consegna(r2)))
+    TG["cede"] = {}
+    prova("due conferme insieme di chi e' dentro: i due mesi si sommano",
+          (prima + 2 * trenta,
+           [f"rinnovato:{prima + trenta}", f"rinnovato:{prima + 2 * trenta}"]),
+          (abbonato()["scade"], sorted(esiti)))
+    # nei due ordini: scrive per primo chi ha cominciato prima, e la
+    # lettura vecchia da curare e' quella dell'ALTRO
+    for sats_prima in (True, False):
+        prima = abbonato()["scade"]
+        r3 = confermata(aid)
+        banco.come(111)
+        oid = banco.chiama(SRV.compra, None, corpo={
+            "annuncio_id": aid, "quantita": 1,
+            "consegna": "digitale"})["ordine_id"]
+        pulisci_giro()
+        TG["cede"] = {"getChatMember": 3}
+        giri = [SRV._incassa_ordine(oid), SRV._satispay_consegna(r3)]
+        esiti = asyncio.run(insieme(*(giri if sats_prima else giri[::-1])))
+        TG["cede"] = {}
+        prova("una conferma Satispay insieme a un rinnovo in sats ("
+              + ("i sats cominciano prima" if sats_prima else
+                 "Satispay comincia prima")
+              + "): due mesi, e l'ordine in sats si chiude",
+              (prima + 2 * trenta, "released", True),
+              (abbonato()["scade"], stato(oid),
+               str(esiti[1 if sats_prima else 0]).startswith("rinnovato:")))
+    prima = abbonato()["scade"]
+    rid = confermata(aid)
+    pulisci_giro()
+    TG["cede"] = {"getChatMember": 3}
+    esiti = asyncio.run(insieme(SRV._satispay_consegna(rid),
+                                SRV._satispay_consegna(rid)))
+    TG["cede"] = {}
+    prova("la STESSA conferma consegnata due volte insieme: un mese solo, "
+          "e tutti e due i giri dicono il rinnovo (niente «riprovo»)",
+          ([f"rinnovato:{prima + trenta}"] * 2, prima + trenta),
+          (esiti, abbonato()["scade"]))
+    con = SRV.db()
+    db_esegui("UPDATE abbonati_canale SET espulso_il=1 WHERE canale=? "
+              "AND compratore_id=111", CANALE)
+    prova("chi e' stato tolto nel frattempo non si allunga: gli serve il "
+          "link", 0, SRV._allunga_abbonato(con, CANALE, 111, aid,
+                                           int(time.time())))
+    con.rollback()
+    con.close()
+
+    # 2) IL TOCCO E LA RONDA INSIEME, sul link: uno solo resta, e chi
+    # arriva secondo dice com'e' andata
+    dentro(False)
+    rid = confermata(aid)
+    pulisci_giro()
+    TG["cede"] = {"createChatInviteLink": 2}
+    esiti = asyncio.run(insieme(SRV._satispay_consegna(rid),
+                                SRV._satispay_consegna(rid)))
+    TG["cede"] = {}
+    prova("lo stesso «arrivati» consegnato due volte insieme: due link "
+          "nati, uno revocato, un messaggio solo, e tutti e due dicono «link»",
+          (["link", "link"], 2, 1, 1),
+          (esiti, len([m for m, _d in BOT if m == "createChatInviteLink"]),
+           len([m for m, _d in BOT if m == "revokeChatInviteLink"]),
+           detti_a(111).count("Pagamento Satispay arrivato!")))
+
+    # 3) CHI VENDE SA DELL'ULTIMO PAGAMENTO CHE HA CONFERMATO
+    db_esegui("DELETE FROM abbonamenti_satispay")
+    dentro()
+    pulisci_giro()
+    satispay_pagato(aid, corpo={"cent": 4000})
+    s = ultima_satispay()
+    prova("la prima richiesta: il messaggio di sempre, senza nota",
+          "💶 Compra dice di averti mandato 40 € su Satispay per "
+          "«Bitcoin On».", (a_chi_vende() or [{}])[0].get("text"))
+    tocca(s["id"], "ok")
+    deciso = ultima_satispay()["deciso_il"]
+    nota = (f"\n\nL'ultimo pagamento che hai confermato è del "
+            f"{giorno(deciso)}: controlla che questo sia nuovo.")
+    pulisci_giro()
+    satispay_pagato(aid, corpo={"cent": 4000})
+    s = ultima_satispay()
+    prova("la seconda: chi vende legge il giorno dell'ultimo pagamento "
+          "che ha confermato", "💶 Compra dice di averti mandato 40 € su "
+          "Satispay per «Bitcoin On»." + nota,
+          (a_chi_vende() or [{}])[0].get("text"))
+    db_esegui("UPDATE abbonamenti_satispay SET dichiarato_il=? WHERE id=?",
+              int(time.time()) - 49 * 3600, s["id"])
+    ronda()
+    prova("...e anche nel sollecito", True,
+          str((a_chi_vende() or [{}])[0].get("text")).endswith(nota))
+    tocca(s["id"], "no")
+
+    # 4) LA CIFRA VISTA NEL FOGLIO arriva a chi vende
+    db_esegui("DELETE FROM abbonamenti_satispay")
+    SRV._SECCHI.clear()
+    d = satispay_foglio(aid)
+    prova("il foglio dice anche la cifra in centesimi", (4000, "40 €"),
+          (d.get("cent"), d["euro"]))
+    pulisci_giro()
+    satispay_pagato(aid, corpo={"cent": 3990})
+    prova("«Ho pagato» col cambio mosso di poco: vale la cifra vista, ed "
+          "e' quella che legge chi vende", (3990, True),
+          (ultima_satispay()["euro_cent"],
+           "39,90 €" in (a_chi_vende() or [{}])[0].get("text", "")))
+    tocca(ultima_satispay()["id"], "no")
+    cifre = []
+    for corpo in ({"cent": 3000}, {"cent": "3990"}, {"cent": True}, {}):
+        satispay_pagato(aid, corpo=corpo)
+        cifre.append(ultima_satispay()["euro_cent"])
+        tocca(ultima_satispay()["id"], "no")
+    prova("lontana, scritta come testo, un booleano o assente (il client "
+          "di ieri): vale la cifra di adesso", [4000] * 4, cifre)
+    f = SRV.cent_satispay_detto
+    prova("il margine: il 2%, almeno 2 centesimi; senza cambio niente",
+          (3920, 4000, 3, 0), (f(4000, 3920), f(4000, 3919), f(1, 3),
+                               f(0, 3990)))
+
+    # 5) A CHE PUNTO SEI, NEL FOGLIO: «Ho pagato» non torna finche' il
+    # pagamento confermato non e' diventato un ingresso
+    db_esegui("DELETE FROM abbonamenti_satispay")
+    SRV._SECCHI.clear()
+    dentro()
+    d = satispay_foglio(aid)
+    prova("chi e' abbonato legge fino a quando, sopra le istruzioni del "
+          "mese dopo", (giorno(abbonato()["scade"]), False, False, "", True),
+          (d.get("fino_al"), d["in_attesa"], d.get("confermato"),
+           d.get("invito"), "amount=4000" in d["link"]))
+    satispay_pagato(aid, corpo={"cent": 4000})
+    d = satispay_foglio(aid)
+    prova("detto «Ho pagato»: in attesa", (True, False, ""),
+          (d["in_attesa"], d.get("confermato"), d.get("invito")))
+    tocca(ultima_satispay()["id"], "no")
+    dentro(False)
+    TG["rifiuta"].add("createChatInviteLink")
+    satispay_pagato(aid, corpo={"cent": 4000})
+    tocca(ultima_satispay()["id"], "ok")
+    d = satispay_foglio(aid)
+    prova("confermato, ma il link non e' ancora nato: il foglio lo dice "
+          "(e non chiede di pagare di nuovo)", (True, False, "", ""),
+          (d.get("confermato"), d["in_attesa"], d.get("invito"),
+           d.get("fino_al")))
+    TG["rifiuta"].discard("createChatInviteLink")
+    ronda()
+    d = satispay_foglio(aid)
+    s = ultima_satispay()
+    prova("il link nato e mai usato si ritrova nel foglio, con le parole "
+          "del messaggio in chat", (False, True, True),
+          (d.get("confermato"), bool(s["link"]) and s["link"] in
+           str(d.get("invito")),
+           "Pagamento Satispay arrivato!</b> " + str(d.get("invito"))
+           in detti_a(111)))
+    SRV._SECCHI.clear()
+    prova("...solo nel foglio di chi ha pagato", "",
+          satispay_foglio(aid, chi=555).get("invito"))
+    bussa_satispay(s["id"], 111)
+    d = satispay_foglio(aid)
+    prova("entrato: il link sparisce dal foglio, che dice fino a quando",
+          ("", giorno(abbonato()["scade"])), (d.get("invito"),
+                                              d.get("fino_al")))
+
+    # 6) IL CANALE SPENTO: niente «riprovo da solo» a vuoto, e la ronda
+    # consegna quando il canale torna
+    SRV._SECCHI.clear()
+    dentro(False)
+    for nome, spegni, riaccendi in (
+            ("leva spenta", lambda: setattr(SRV, "ABBONAMENTI_CANALE", False),
+             lambda: setattr(SRV, "ABBONAMENTI_CANALE", True)),
+            ("canale tolto dal config",
+             lambda: setattr(SRV, "CANALI_ABBONAMENTO", {}),
+             lambda: setattr(SRV, "CANALI_ABBONAMENTO", {222: CANALE}))):
+        satispay_pagato(aid, corpo={"cent": 4000})
+        s = ultima_satispay()
+        spegni()
+        pulisci_giro()
+        detto = tocca(s["id"], "ok")
+        prova(f"{nome}: chi vende legge che il link parte alla "
+              f"riaccensione, e i moderatori non sono disturbati",
+              ("⚠️ Confermato, ma l'abbonamento al canale adesso è spento: "
+               "il link parte quando lo riaccendi.", 0, 0, []),
+              (detto, len(banco.AVVISI), ultima_satispay()["consegnato_il"],
+               [m for m, _d in BOT if m == "createChatInviteLink"]))
+        ronda()
+        prova("...la ronda non lo consegna finche' e' spento", 0,
+              ultima_satispay()["consegnato_il"])
+        riaccendi()
+        ronda()
+        s = ultima_satispay()
+        prova("...riacceso, la ronda lo consegna e chi compra lo riceve",
+              (True, True), (s["consegnato_il"] > 0 and bool(s["link"]),
+                             "Pagamento Satispay arrivato!" in detti_a(111)))
+
+
 AID = [0]
 
 
@@ -786,6 +1040,7 @@ def main():
     scena_nostr(aid)
     scena_campanello()
     scena_satispay(aid)
+    scena_satispay_cure(aid)
     print(f"\n{banco.PASSATE} passate, {banco.FALLITE} fallite")
     raise SystemExit(1 if banco.FALLITE else 0)
 

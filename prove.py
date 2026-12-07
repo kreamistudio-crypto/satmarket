@@ -149171,6 +149171,115 @@ console.log(JSON.stringify({
     prova("...e vuole il vero booleano", "scendi", out["storto"])
 
 
+def prove_foglio_satispay():
+    """IL FOGLIO «PAGA CON SATISPAY» DICE A CHE PUNTO SEI (7 dic 2026,
+    revisione della promozione; testi approvati da Andrea). Dopo
+    «Arrivati» il foglio riproponeva «Manda 25 € … ✅ Ho pagato»: la
+    strada per pagare due volte lo stesso mese. Ora, nell'ordine: il
+    link nato e mai usato (le parole del messaggio in chat, il link si
+    tocca), «confermato, il link arriva», «in attesa» — e in questi tre
+    niente «Ho pagato»; chi e' abbonato legge fino a quando sopra le
+    istruzioni del mese dopo. «Ho pagato» rimanda la cifra vista. Il
+    banco in node gira i pezzi veri, fetch compresa."""
+    print("\n[il foglio Satispay dice a che punto sei]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    js = (pezzo_js(mini, "const esc = s =>", "\n") + "\n"
+          + pezzo_js(mini, "  c => ({'&'", "\n") + "\n"
+          + pezzo_js(mini, "const RE_INVITO_CANALE = ", "\n") + "\n"
+          + pezzo_js(mini, "function linkCanaleToccabile(testoEsc){",
+                     "\n}\n") + "\n}\n"
+          + pezzo_js(mini, "function euroSatispay(e){", "\n}\n") + "\n}\n"
+          + pezzo_js(mini, "function etichettaSatispay(l){", "\n}\n")
+          + "\n}\n"
+          + pezzo_js(mini, "let satispayDati = null;", "\n") + "\n"
+          + pezzo_js(mini, "async function apriSatispay(id){", "\n}\n")
+          + "\n}\n"
+          + pezzo_js(mini, "function disegnaSatispay(){", "\n}\n") + "\n}\n"
+          + pezzo_js(mini, "async function satispayHoPagato(btn){", "\n}\n")
+          + "\n}\n" + r"""
+const haptic = () => {};
+const DEMO = false, VETRINA = false, myTgId = 111, tg = null;
+const listings = [{id: 7, seller: 'AndreAI', valuta: 'eur', priceEur: 25}];
+let currentListing = null;
+const toast = () => {}, invitoTelegram = () => {};
+const API_BASE = '/api', authHdr = () => 'firma', fmtEur = n => String(n);
+const box = {innerHTML: ''}, titolo = {textContent: ''};
+const classi = {add(){}, remove(){}};
+const el = id => id === 'satispayCorpo' ? box
+  : id === 'satispayTitolo' ? titolo : {classList: classi};
+let RISPOSTA = {};
+const CHIAMATE = [];
+globalThis.fetch = async (url, opt) => {
+  CHIAMATE.push({url, opt: opt || {}});
+  return {ok: true, json: async () => RISPOSTA};
+};
+const BASE = {link: 'https://web.satispay.com/app/match/link/user/S6Y-X?amount=2500&currency=EUR',
+  euro: '25 €', cent: 2500, in_attesa: false, confermato: false,
+  invito: '', fino_al: ''};
+async function foglio(d){
+  RISPOSTA = Object.assign({}, BASE, d);
+  await apriSatispay(7);
+  return {stato: satispayDati.stato, html: box.innerHTML};
+}
+const L = 'https://t.me/+AbCdEfGh123';
+const INVITO = `Il tuo link per entrare in «Bitcoin On»: ${L}\n\nToccalo e chiedi di entrare: vieni accettato in automatico. Vale una volta sola, solo per te.`;
+(async () => {
+  const out = {};
+  out.pronto = await foglio({});
+  out.abbonato = await foglio({fino_al: '6 gennaio'});
+  out.attesa = await foglio({in_attesa: true});
+  out.confermato = await foglio({confermato: true, in_attesa: true});
+  out.invito = await foglio({invito: INVITO, confermato: true, in_attesa: true});
+  await foglio({cent: 3990});
+  CHIAMATE.length = 0;
+  await satispayHoPagato(null);
+  out.corpo = CHIAMATE.length ? CHIAMATE[0].opt.body : '';
+  out.dopo = satispayDati.stato;
+  await foglio({cent: '3990'});
+  CHIAMATE.length = 0;
+  await satispayHoPagato(null);
+  out.corpoStorto = CHIAMATE.length ? CHIAMATE[0].opt.body : '';
+  console.log(JSON.stringify(out));
+})();
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("il banco del foglio Satispay", "serve node, o il banco e' "
+              "esploso (vedi sopra)")
+        return
+    tasto = "satispayHoPagato(this)"
+    prova("senza niente in sospeso: le istruzioni e «Ho pagato»",
+          ("pronto", True, False),
+          (out["pronto"]["stato"], tasto in out["pronto"]["html"],
+           "Sei abbonato" in out["pronto"]["html"]))
+    h = out["abbonato"]["html"]
+    prova("chi e' abbonato legge fino a quando, SOPRA le istruzioni del "
+          "mese dopo", (True, True, True),
+          ("🔑 <span>Sei abbonato fino al 6 gennaio.</span>" in h,
+           tasto in h, 0 <= h.find("Sei abbonato") < h.find("Manda 25 €")))
+    prova("in attesa di chi vende: niente «Ho pagato»", ("attesa", False, True),
+          (out["attesa"]["stato"], tasto in out["attesa"]["html"],
+           "In attesa di AndreAI" in out["attesa"]["html"]))
+    prova("confermato (vince sull'attesa): «arrivato», il link arriva, "
+          "niente «Ho pagato»", ("confermato", False, True),
+          (out["confermato"]["stato"], tasto in out["confermato"]["html"],
+           "<b>Pagamento Satispay arrivato!</b> Il link per entrare ti "
+           "arriva in chat appena è pronto." in out["confermato"]["html"]))
+    L = "https://t.me/+AbCdEfGh123"
+    h = out["invito"]["html"]
+    prova("il link nato e mai usato (vince su tutto): le parole del "
+          "messaggio, il link si tocca, niente «Ho pagato»",
+          ("invito", False, True, True),
+          (out["invito"]["stato"], tasto in h,
+           "<b>Pagamento Satispay arrivato!</b> Il tuo link per entrare in "
+           f"«Bitcoin On»: <a href=\"{L}\"" in h,
+           "<br><br>Toccalo e chiedi di entrare" in h))
+    prova("«Ho pagato» rimanda la cifra vista, e il foglio passa in attesa",
+          ('{"cent":3990}', "attesa"), (out["corpo"], out["dopo"]))
+    prova("...una cifra storta non parte: il server usa quella di adesso",
+          "{}", out["corpoStorto"])
+
+
 def prove_salti_home():
     """I SALTI DELLA HOME (25 nov 2026, cantiere salti-home, Andrea dal
     telefono in produzione: «quando passo dal p2p alla home del mercatino
@@ -243525,6 +243634,7 @@ def main():
               prove_consigliati,
               prove_salti_home,
               prove_link_invito_canale,
+              prove_foglio_satispay,
               prove_guardia_is_bot,
               prove_altri_scorrimento, prove_widget, prove_ricerca,
               prove_condivisione_venditore, prove_condividi_col_link,

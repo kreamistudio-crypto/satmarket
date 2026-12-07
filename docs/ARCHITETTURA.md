@@ -39370,6 +39370,16 @@ mai il kind 0 di nessuno: regola ferrea 2).
   La cifra la scrive il server nel link (`amount` in centesimi) dal
   prezzo dell'annuncio (`cent_satispay`). Nella pagina il tasto sta
   FUORI dal recinto verde, perché il deposito di garanzia qui non c'è.
+  LE CURE DELLA REVISIONE (7 dic 2026, Cantieri, «Satispay
+  sull'abbonamento: le cure della revisione»): il mese in più a chi è
+  DENTRO lo scrive solo `_allunga_abbonato` (rinnovo in sats e
+  Satispay), che legge e scrive la scadenza senza attese in mezzo, col
+  CAS sulla scadenza letta; `_satispay_consegna` dice anche 'spento'
+  (canale fuori dalla mappa di adesso) e, a chi arriva secondo, com'è
+  andata (`_satispay_gia_consegnato`). Il foglio legge dal GET a che
+  punto è chi guarda (`invito` > `confermato` > `in_attesa`, poi
+  `fino_al`) e «Ho pagato» rimanda la cifra vista (`cent`, giudicata da
+  `cent_satispay_detto`).
 
 - I DUE SEGRETI DI BITPOST DAL PANNELLO (21 nov 2026): tabella
   `bitpost_segreti(nome, valore, chi, quando)`, porta
