@@ -110,6 +110,11 @@ async def bot_finto(metodo, dati):
         await asyncio.sleep(0)
     if metodo in TG["rifiuta"]:
         return {"ok": False, "description": "Bad Request: not enough rights"}
+    # i capi del canale Telegram non li banna (revisione finale, 7 dic)
+    if metodo == "banChatMember" and TG["stato_membro"].get(
+            dati.get("user_id")) in ("administrator", "creator"):
+        return {"ok": False, "description":
+                "Bad Request: user is an administrator of the chat"}
     if TG.get("vero_ban") and metodo == "banChatMember":
         TG["stato_membro"][dati.get("user_id")] = "kicked"
     if TG.get("vero_ban") and metodo == "unbanChatMember" and \
@@ -123,8 +128,13 @@ async def bot_finto(metodo, dati):
     if metodo == "getChat":
         return {"ok": True, "result": {"title": TG["titolo"]}}
     if metodo == "getChatMember":
-        return {"ok": True, "result": {
-            "status": TG["stato_membro"].get(dati.get("user_id"), "left")}}
+        st = TG["stato_membro"].get(dati.get("user_id"), "left")
+        # LA RESTRIZIONE (revisione finale, 7 dic 2026): Telegram la
+        # tiene anche a chi e' uscito, e lo dice `is_member`
+        if st.startswith("restricted"):
+            return {"ok": True, "result": {
+                "status": "restricted", "is_member": st == "restricted"}}
+        return {"ok": True, "result": {"status": st}}
     return {"ok": True, "result": True}
 
 
@@ -453,8 +463,10 @@ def scena_ronda():
               adesso - 4 * 86400)
     TG["rifiuta"].add("banChatMember")
     metodi = ronda()
+    # (dopo un ban rifiutato si chiede chi e': un capo del canale non si
+    # toglie e non si riprova, 19.)
     prova("il bot senza permessi: un avviso ai moderatori, nessuno fuori",
-          (["banChatMember"], 1, 0),
+          (["banChatMember", "getChatMember"], 1, 0),
           (metodi, len(banco.AVVISI), abbonato()["espulso_il"]))
     ronda()
     prova("...e l'avviso non si ripete a ogni giro", 0, len(banco.AVVISI))
@@ -1519,7 +1531,7 @@ def scena_paga_durante_uscita(aid):
     db_esegui("DELETE FROM abbonamenti_satispay")
     SRV._SECCHI.clear()
     TG["vero_ban"] = True
-    for chi in range(801, 806):
+    for chi in range(801, 807):
         db_esegui("INSERT OR REPLACE INTO utenti(tg_id,nome,negozio,"
                   "registrato,ln_address) VALUES(?,'Esce',?,1,?)", chi,
                   f"neg{chi}", A_COMPRA)
@@ -1600,20 +1612,34 @@ def scena_paga_durante_uscita(aid):
           (bussa(oid, 803)[0], abbonato(803)["espulso_il"],
            adesso + trenta - 5 <= abbonato(803)["scade"] <= adesso + trenta + 5))
 
-    # 4) un «Ho pagato» che aspetta chi vende: esce (il mese non e'
-    # confermato), ma senza «ricompri»; quando chi vende conferma, il link
+    # 4) un «Ho pagato» che aspetta chi vende non e' un mese pagato
+    # (revisione finale): l'uscita dice «ricompri» come sempre; se chi
+    # vende conferma dopo, il link arriva lo stesso
     riga_abbonato(804, vecchia)
     TG["stato_membro"][804] = "member"
     satispay_pagato(aid, chi=804, corpo={"cent": 2500})
     ronda()
-    prova("esce con un «Ho pagato» che aspetta chi vende: fuori, senza "
-          "«ricompri»", ("left", True, False, False),
+    prova("esce con un «Ho pagato» che aspetta chi vende: il messaggio di "
+          "scadenza parte, a lui e a chi vende", ("left", True, True, True),
           (TG["stato_membro"][804], abbonato(804)["espulso_il"] > 0)
           + zitti(804))
     pulisci_giro()
     tocca(ultima_satispay(804)["id"], "ok")
     prova("...e quando chi vende conferma, il link per rientrare", True,
           bool(ultima_satispay(804)["link"]))
+    # ...e con «Non arrivati» dopo l'uscita chi compra sa gia' di essere
+    # fuori, e legge che il pagamento non c'e'
+    riga_abbonato(806, vecchia)
+    TG["stato_membro"][806] = "member"
+    satispay_pagato(aid, chi=806, corpo={"cent": 2500})
+    ronda()
+    uscito = "sei uscito" in detti_a(806)
+    pulisci_giro()
+    tocca(ultima_satispay(806)["id"], "no")
+    prova("...e se dopo l'uscita chi vende dice «Non arrivati»: chi compra "
+          "ha letto di essere fuori, e ora che il pagamento non c'e'",
+          (True, True), (uscito, "non ha trovato il tuo pagamento"
+                         in detti_a(806)))
 
     # 5) pagato in sats ma il link non e' ancora nato: niente «ricompri»
     riga_abbonato(805, vecchia)
@@ -1629,6 +1655,91 @@ def scena_paga_durante_uscita(aid):
     ronda()
     prova("...e al giro dopo il link nasce", ("shipped", True),
           (stato(oid), "pagato!" in detti_a(805)))
+    TG["vero_ban"] = False
+
+
+# ---------------------------------------------------------------
+# 19. LA REVISIONE FINALE DELLA PROMOZIONE (7 dic 2026): la restrizione
+# di chi e' uscito, e i capi del canale che Telegram non toglie
+def scena_revisione_finale(aid):
+    print("\n── 19. LA REVISIONE FINALE ──")
+    trenta = SRV.ABBONAMENTO_GIORNI * 86400
+    vecchia = int(time.time()) - 4 * 86400
+    SRV._SECCHI.clear()
+    TG["vero_ban"] = True
+    for chi in range(811, 816):
+        db_esegui("DELETE FROM abbonati_canale WHERE compratore_id=?", chi)
+        db_esegui("INSERT OR REPLACE INTO utenti(tg_id,nome,negozio,"
+                  "registrato,ln_address) VALUES(?,'Capo',?,1,?)", chi,
+                  f"neg{chi}", A_COMPRA)
+
+    def link_creati():
+        return [m for m, d in BOT if m == "createChatInviteLink"]
+
+    def tolti(chi):
+        return [m for m, d in BOT if m.endswith("ChatMember")
+                and m != "getChatMember" and d.get("user_id") == chi]
+
+    def zitti(chi):
+        return ("sei uscito" in detti_a(chi),
+                any(c == 222 and "uscito" in t for c, t in banco.DETTO))
+
+    # 1) la restrizione resta anche a chi e' uscito: lui riceve il link
+    TG["stato_membro"][811] = "restricted-fuori"
+    oid = compra(aid, chi=811)
+    prova("con una restrizione ma fuori dal canale: compra in sats e "
+          "riceve il link, non e' «gia' dentro»", ("shipped", 1, None),
+          (stato(oid), len(link_creati()), abbonato(811)))
+    TG["stato_membro"][812] = "restricted"
+    adesso = int(time.time())
+    oid = compra(aid, chi=812)
+    a = abbonato(812)
+    prova("...con una restrizione e ancora dentro: il mese conta subito",
+          ("released", [], 0, True),
+          (stato(oid), link_creati(), a["espulso_il"] if a else -1,
+           bool(a) and adesso + trenta - 5 <= a["scade"] <= adesso + trenta + 5))
+
+    # 2) un amministratore scaduto: Telegram non lo toglie, e la ronda
+    # non ci riprova a ogni giro
+    riga_abbonato(813, vecchia)
+    TG["stato_membro"][813] = "administrator"
+    ronda()
+    prova("un amministratore scaduto: l'abbonamento si chiude senza ban, "
+          "senza avvisi ai moderatori e senza messaggi",
+          ("administrator", True, 0, False, False),
+          (TG["stato_membro"][813], abbonato(813)["espulso_il"] > 0,
+           len(banco.AVVISI)) + zitti(813))
+    prova("...e al giro dopo la ronda non ci riprova", [],
+          (ronda(), tolti(813))[1])
+    riga_abbonato(814, vecchia)
+    TG["stato_membro"][814] = "creator"
+    ronda()
+    prova("...lo stesso per chi ha creato il canale",
+          ("creator", True, 0, False),
+          (TG["stato_membro"][814], abbonato(814)["espulso_il"] > 0,
+           len(banco.AVVISI), "sei uscito" in detti_a(814)))
+    adesso = int(time.time())
+    oid = compra(aid, chi=813)
+    a = abbonato(813)
+    prova("...e se l'amministratore ripaga, il mese conta come a tutti",
+          ("released", 0, True),
+          (stato(oid), a["espulso_il"],
+           adesso + trenta - 5 <= a["scade"] <= adesso + trenta + 5))
+
+    # 3) promosso amministratore dopo l'abbonamento: il giorno della
+    # scadenza niente «poi esci dal canale», e il promemoria si segna
+    adesso = int(time.time())
+    riga_abbonato(815, adesso - 3600)
+    TG["stato_membro"][815] = "administrator"
+    ronda()
+    prova("un amministratore promosso dopo l'abbonamento: il giorno della "
+          "scadenza niente «poi esci dal canale», e il promemoria si segna",
+          (False, True), ("esci dal canale" in detti_a(815),
+                          abbonato(815)["avviso_scaduto_il"] > 0))
+    ronda()
+    prova("...e al giro dopo Telegram non si richiede", [],
+          [d for m, d in BOT if m == "getChatMember"
+           and d.get("user_id") == 815])
     TG["vero_ban"] = False
 
 
@@ -1657,6 +1768,7 @@ def main():
     scena_gia_dentro_paga(aid)
     scena_gia_dentro_sats(aid)
     scena_paga_durante_uscita(aid)
+    scena_revisione_finale(aid)
     print(f"\n{banco.PASSATE} passate, {banco.FALLITE} fallite")
     raise SystemExit(1 if banco.FALLITE else 0)
 

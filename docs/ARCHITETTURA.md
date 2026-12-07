@@ -39409,9 +39409,17 @@ mai il kind 0 di nessuno: regola ferrea 2).
   non riuscito), perche' il ban arriverebbe lo stesso: allora riceve il
   link, come dalla seconda revisione. Chi esce con un mese gia' pagato
   in mano (`_mese_pagato_in_mano`: un link sats o Satispay mai usato,
-  un ordine pagato senza link, un Satispay confermato senza link, un
-  «Ho pagato» in attesa) esce senza il messaggio di scadenza, ne' a lui
-  ne' a chi vende.
+  un ordine pagato senza link, un Satispay confermato senza link; un
+  «Ho pagato» in attesa no, dalla revisione finale: non scade mai)
+  esce senza il messaggio di scadenza, ne' a lui ne' a chi vende. LA
+  REVISIONE FINALE (7 dic 2026): `_ancora_nel_canale` conta
+  'restricted' solo con `is_member` (Telegram tiene la restrizione a chi
+  e' uscito), e cosi' il riquadro delle notizie (`/api/me/canale-
+  notizie`); un ban rifiutato a un amministratore o al creatore del
+  canale (`_capo_del_canale`, chiesto solo dopo il rifiuto) chiude
+  l'abbonamento senza ban, avvisi ne' messaggi, invece di riprovare a
+  ogni giro; e il promemoria «poi esci dal canale» ai capi non va (si
+  segna come fatto, senza chiedere di nuovo a ogni giro).
 
 - I DUE SEGRETI DI BITPOST DAL PANNELLO (21 nov 2026): tabella
   `bitpost_segreti(nome, valore, chi, quando)`, porta
