@@ -62668,7 +62668,7 @@ LEVE_INTERNE = frozenset("""
     SOLLECITO_FIRME_GIORNI SOLLECITO_FIRME_MAX TAPPO_LINK
     TELEGRAM_MINIAPP_LINK TRASLOCO_NOSTR VIA_EURO_MAX_EURO
     RISERVA_SOGLIA_AVVISO_SATS RISERVA_VERSATI_ANDREA_SATS
-    NODO_ONCHAIN_A_MANO_SATS
+    NODO_ONCHAIN_A_MANO_SATS SALVADANAIO_VERSATI_ANDREA_SATS
 """.split())
 
 
@@ -130066,6 +130066,18 @@ def prove_di_chi_sono():
           (d["totale"], d["guadagno"], d["andrea"], d["saldo_barattolo"]))
     prova("...le tre parti fanno il totale", d["totale"],
           d["venditori"] + d["guadagno"] + d["andrea"])
+    # (7 dic 2026) la scorta del salvadanaio e' di Andrea (una riga accanto
+    # alla riserva), i salvadanai degli UTENTI no: escono dalla sua parte
+    d = c(2_397_176, 148_468, 642_631, 1_032_262, 576_742, 642_631, 550_000,
+          50_000, 30_000)
+    prova("la scorta del salvadanaio è di Andrea, i salvadanai degli utenti no",
+          (906_640, 306_640, 50_000, 30_000),
+          (d["andrea"], d["saldo_barattolo"], d["scorta"], d["salvadanai"]))
+    prova("...e le quattro parti fanno il totale", d["totale"],
+          d["venditori"] + d["guadagno"] + d["salvadanai"] + d["andrea"])
+    prova("...la rotta li passa: la scorta dalla leva, i salvadanai dal registro",
+          True, "SALVADANAIO_VERSATI_ANDREA_SATS, salvadanai)" in pezzo("di_chi_sono_admin")
+          and "salvadanai = _salvadanaio_tutti(con)" in pezzo("di_chi_sono_admin"))
     for buco in range(3):
         fonti = [2_397_176, 148_468, 642_631]
         fonti[buco] = None
@@ -130094,8 +130106,11 @@ def prove_di_chi_sono():
     sorgente = _SORGENTE
     esempio = open("config_esempio.py", encoding="utf-8").read()
     prova("le due leve: di serie nel codice, nel config d'esempio, fra le "
-          "interne di Tappo", [True] * 6,
-          ["    RISERVA_VERSATI_ANDREA_SATS = 550_000\n" in sorgente,
+          "interne di Tappo", [True] * 9,
+          ["    SALVADANAIO_VERSATI_ANDREA_SATS = 50_000\n" in sorgente,
+           "\nSALVADANAIO_VERSATI_ANDREA_SATS = 50_000" in esempio,
+           "SALVADANAIO_VERSATI_ANDREA_SATS" in LEVE_INTERNE,
+           "    RISERVA_VERSATI_ANDREA_SATS = 550_000\n" in sorgente,
            "    NODO_ONCHAIN_A_MANO_SATS = 148_468\n" in sorgente,
            "\nRISERVA_VERSATI_ANDREA_SATS = 550_000" in esempio,
            "\nNODO_ONCHAIN_A_MANO_SATS = 148_468" in esempio,

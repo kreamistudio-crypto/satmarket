@@ -1387,6 +1387,8 @@ function sezioneDiChiSono(){
       `${fmt(X.venditori_ordini)} ${piu(X.venditori_ordini, 'ordine', 'ordini')} da pagare o rimborsare`],
     ['🔁 Guadagno P2P di Barattolo', X.guadagno, '--f-p2p',
       `commissioni da sempre: Lightning ${fmt(X.guadagno_ln)} · on-chain ${fmt(X.guadagno_oc)}`],
+    ...(X.salvadanai > 0 ? [['🐷 Salvadanai degli utenti', X.salvadanai, '--f-merc',
+      'i sats che chi vende ha versato nel suo salvadanaio, liberi e bloccati']] : []),
     ['🧑 Di Andrea', X.andrea, '--f-zap', 'tutto il resto']];
   const larga = s => X.totale > 0 && s > 0 ? Math.min(100, s / X.totale * 100) : 0;
   const ora = new Date(X.generato * 1000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
@@ -1406,6 +1408,7 @@ function sezioneDiChiSono(){
     <div style="font-weight:800;margin-top:12px">Da dove arrivano quelli di Andrea</div>
     <div class="fonti">
       <div class="fonte"><span></span><b>$₿aratto, la riserva che hai versato tu</b><span style="text-align:right">${sats(X.riserva)}</span></div>
+      ${X.scorta > 0 ? `<div class="fonte"><span></span><b>🐷 Salvadanaio, la scorta che hai versato tu</b><span style="text-align:right">${sats(X.scorta)}</span></div>` : ''}
       <div class="fonte"><span></span><b>Saldo di Barattolo</b><span style="text-align:right">${sats(X.saldo_barattolo)}</span>
         <div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">i sats di Barattolo nel nodo, zap compresi, tolto il guadagno P2P</div></div>
     </div>

@@ -1610,6 +1610,9 @@ RISERVA_SOGLIA_AVVISO_SATS = 100_000
 # finche' il macaroon di lettura del ponte non lo lascia leggere.
 RISERVA_VERSATI_ANDREA_SATS = 550_000
 NODO_ONCHAIN_A_MANO_SATS = 148_468
+# ...e la scorta che Andrea ha messo DI TASCA SUA nel portafoglio LNbits
+# «Salvadanaio venditori» (7 dic 2026: 50.000 sats; si alza a ogni ricarica)
+SALVADANAIO_VERSATI_ANDREA_SATS = 50_000
 # «Non hai sats?» alla cassa: solo i moderatori finche' e' True; il tetto
 # in euro dell'ordine pagato cosi'.
 VIA_EURO_SOLO_ADMIN = True

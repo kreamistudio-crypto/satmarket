@@ -46176,6 +46176,18 @@ try:
     from config import NODO_ONCHAIN_A_MANO_SATS
 except ImportError:
     NODO_ONCHAIN_A_MANO_SATS = 148_468
+# LA SCORTA DEL SALVADANAIO (7 dic 2026, Andrea: «aggiungilo nel pannello
+# che ho aggiunto 50.000 nel wallet salvadanaio venditori»): i sats che
+# Andrea ha messo DI TASCA SUA nel portafoglio LNbits «Salvadanaio
+# venditori», la scorta per le commissioni di rete dei ritiri. Stanno nel
+# nodo, sono suoi: una riga accanto alla riserva, da alzare a ogni ricarica.
+# I sats che gli UTENTI versano nei loro salvadanai invece NON sono di
+# Andrea: si contano a parte (`_salvadanaio_tutti`, saldi + bloccati),
+# come i venditori del mercatino.
+try:
+    from config import SALVADANAIO_VERSATI_ANDREA_SATS
+except ImportError:
+    SALVADANAIO_VERSATI_ANDREA_SATS = 50_000
 DI_CHI_SONO_QUOTE_TTL_S = 600      # mempool si richiede al piu' ogni 10 minuti
 DI_CHI_SONO_LND_TTL_S = 300        # come la cache del cruscotto
 _di_chi_sono_cache = {"quote": None, "quote_quando": 0.0,
@@ -46183,7 +46195,8 @@ _di_chi_sono_cache = {"quote": None, "quote_quando": 0.0,
 
 
 def conti_di_chi_sono(canali, onchain_nodo, quote, venditori,
-                      guadagno_ln, guadagno_oc, versati) -> dict:
+                      guadagno_ln, guadagno_oc, versati, scorta=0,
+                      salvadanai=0) -> dict:
     """PURA: il conto del riquadro «🫙 Di chi sono i sats». Una fonte che
     non si e' potuta leggere (None) fa il totale None, e con lui la parte
     di Andrea: un numero che manca non si sostituisce con zero, e una
@@ -46192,11 +46205,16 @@ def conti_di_chi_sono(canali, onchain_nodo, quote, venditori,
     guadagno = int(guadagno_ln) + int(guadagno_oc)
     totale = (None if None in (canali, onchain_nodo, quote)
               else int(canali) + int(onchain_nodo) + int(quote))
-    andrea = None if totale is None else totale - int(venditori) - guadagno
+    # (7 dic 2026) i salvadanai degli UTENTI sono loro, come i venditori;
+    # la scorta del portafoglio salvadanaio e' di Andrea, accanto alla riserva
+    andrea = (None if totale is None
+              else totale - int(venditori) - guadagno - int(salvadanai))
     return {"totale": totale, "venditori": int(venditori),
             "guadagno": guadagno, "andrea": andrea,
-            "riserva": int(versati),
-            "saldo_barattolo": None if andrea is None else andrea - int(versati)}
+            "salvadanai": int(salvadanai),
+            "riserva": int(versati), "scorta": int(scorta),
+            "saldo_barattolo": (None if andrea is None
+                                else andrea - int(versati) - int(scorta))}
 
 
 def _venditori_da_pagare(con) -> dict:
@@ -46321,6 +46339,10 @@ async def di_chi_sono_admin(x_tg_init_data: str = Header(""),
         ln, oc = _commissioni_p2p_da_sempre(con, adesso, onchain)
         indirizzi = _indirizzi_quote_barattolo(con)
         nostri, rimborsi = hash_nostri(con), hash_rimborsi(con)
+        try:
+            salvadanai = _salvadanaio_tutti(con)
+        except sqlite3.OperationalError:
+            salvadanai = 0      # le tabelle nascono col primo gesto
     finally:
         con.close()
     lnd = await dati_lnd_cruscotto(nostri, rimborsi)
@@ -46332,7 +46354,8 @@ async def di_chi_sono_admin(x_tg_init_data: str = Header(""),
     nodo = venditori.get("nodo") or {"ordini": 0, "sats": 0}
     fuori = venditori.get("onchain") or {"ordini": 0, "sats": 0}
     dati = conti_di_chi_sono(canali_sats, onchain_nodo["sats"], quote["sats"],
-                             nodo["sats"], ln, oc, RISERVA_VERSATI_ANDREA_SATS)
+                             nodo["sats"], ln, oc, RISERVA_VERSATI_ANDREA_SATS,
+                             SALVADANAIO_VERSATI_ANDREA_SATS, salvadanai)
     try:
         eur = await cambio_btc_eur()
     except Exception:
