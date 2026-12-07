@@ -137364,7 +137364,11 @@ async function avvia(){
        vale anche qui, e la leva viva per l'interruttore di Vendi */
     if (Number(me.maggiorenne_il) > 0) segnaMaggiorenne18(false);
     adultiVeloLeva = me.articoli_adulti_velo === true;
-    if (el('sellAdultiRiga') && !adultiVeloLeva) el('sellAdultiRiga').style.display = 'none';
+    /* (7 dic 2026, revisione) l'interruttore nasce nascosto: qui si
+       ACCENDE con la leva viva, non solo si spegne, sennò un annuncio
+       nuovo ad app appena aperta resta senza la casella 🔞 */
+    if (el('sellAdultiRiga'))
+      el('sellAdultiRiga').style.display = (adultiVeloLeva && !editandoNostr) ? '' : 'none';
     myNip05 = (me.nip05 && typeof me.nip05 === 'object') ? me.nip05 : null;
     myAffari = (me.vendite_ok || 0) + (me.acquisti_ok || 0);
     myTitoli = me.titoli || []; myTitolo = me.titolo || '';

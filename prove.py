@@ -175898,6 +175898,14 @@ def prove_p2p_reti_onchain():
           ["evm", "tron", "monero", "solana", "solana", "bitcoin", "bitcoin", "lightning", ""],
           [F(eth), F(tron), F(xmr), F(sol), F("1" * 32), F("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"),
            F("1BoatSLRHtKNngkdXEeobR76b53LETtpyT"), F("lnbc1pvjluez"), F("IT60X0542811101000000123456")])
+    # (7 dic 2026, revisione della promozione) una chiave Solana su ~17.600
+    # comincia con «BC1»/«tb1»: il giudice guardava prima i prefissi e la
+    # dava per bitcoin, il telefono no
+    SOL_BC1 = "BC1zZ4PpVLjDigya9rj7hakp1EEX594V7b1TBjKgqGkQ"
+    prova("...e una chiave Solana che comincia con «BC1» resta Solana (come il telefono): passa "
+          "su USDe (Solana); un bc1 vero resta bitcoin",
+          ["solana", "", "bitcoin"],
+          [F(SOL_BC1), GC(SOL_BC1, ["USDe (Solana)"]), F("bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq")])
     prova("IL GIUDICE IN MONETA: sulla rete scelta passa l'indirizzo della sua famiglia; Solana su una "
           "rete 0x, 0x su Solana, bitcoin e Monero sulle reti di USDe si fermano con la frase del "
           "telefono; vuoto va bene (si scrive dopo)",
@@ -241777,6 +241785,15 @@ def prove_velo_adulti():
               mini, "function facciaMini(x, qta){", "\n}\n"))
     prova("l'interruttore di Vendi nasce nascosto (lo accende /api/me)", True,
           'id="sellAdultiRiga" style="margin:0 0 12px;display:none"' in mini)
+    # (7 dic 2026, revisione della promozione) /api/me lo deve ACCENDERE con
+    # la leva viva: prima sapeva solo spegnerlo, e un annuncio nuovo ad app
+    # appena aperta restava senza la casella
+    import re as _re18
+    me18 = _re18.findall(r"el\('sellAdultiRiga'\)\.style\.display\s*=\s*([^;]+);", mini)
+    prova("...e /api/me lo accende con la leva viva (non solo lo spegne), come "
+          "impostaAdultiForm", True,
+          me18.count("(adultiVeloLeva && !editandoNostr) ? '' : 'none'") >= 2
+          and "if (el('sellAdultiRiga') && !adultiVeloLeva)" not in mini)
 
 
 CATEGORIE = {

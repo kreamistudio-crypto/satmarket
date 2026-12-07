@@ -134980,12 +134980,16 @@ def p2p_onchain_forma_indirizzo_coin(testo: str) -> str:
         return "tron"
     if re.fullmatch(r"[48][1-9A-HJ-NP-Za-km-z]{94}|4[1-9A-HJ-NP-Za-km-z]{105}", s):
         return "monero"
+    # (7 dic 2026, revisione) Solana PRIMA dei prefissi bc1/tb1 e
+    # Lightning, come il telefono (`reteIndirizzoP2P`): circa una chiave
+    # Solana su 17.600 comincia con «BC1»/«tb1»… e passava per bitcoin. Un
+    # bc1/tb1 vero non fa mai 32 byte in Base58, un lnbc/lnurl e' piu' lungo
+    if re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", s) and len(_base58_byte(s)) == 32:
+        return "solana"
     if re.match(r"(?i)(bitcoin:)?(bc1|tb1|bcrt1)", s):
         return "bitcoin"
     if re.match(r"(?i)(lightning:)?(lnbc|lntb|lnurl)", s) or "@" in s:
         return "lightning"
-    if re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", s) and len(_base58_byte(s)) == 32:
-        return "solana"
     if re.fullmatch(r"[13mn2][1-9A-HJ-NP-Za-km-z]{25,34}", s):
         return "bitcoin"
     return ""
