@@ -178570,6 +178570,13 @@ console.log(JSON.stringify(out));
           (True, True, False), ("!p2pOcDepositoVisti.has(o.id)" in pagina,
                                 "renderDepositoOnchainP2P();" in pagina, "p2pOcQr" in mini))
     prova("il foglio non chiede niente al server (lo rilegge la pagina)", False, "fetch(" in foglio)
+    # (7 dic 2026, prova F) a deposito visto il foglio non si riapre da solo
+    # (l'app riaperta dall'avviso ha il Set vuoto) e, se aperto, si chiude
+    prova("a deposito visto in rete il foglio non si apre da solo, e se e' aperto "
+          "si chiude", (True, True, True),
+          ("const vistoDep = depositoVistoOnchainP2P(o);" in pagina,
+           "} else if (!vistoDep && !p2pOcDepositoVisti.has(o.id)) {" in pagina,
+           "if (vistoDep) chiudiFoglioP2P('p2pOcDepositoSheet');" in pagina))
     # TUTTO NELLO STESSO POSTO (30 ott 2026, 14:07, Andrea: «non deve
     # portarti in pagine separate»; scelta «Tutto insieme, scelta al +»):
     # il «Novità» apre il foglio, e ogni strada verso uno scambio passa
