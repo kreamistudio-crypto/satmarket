@@ -20007,7 +20007,7 @@ def stadio_pagamento(o, passi=(), tentati=(), adesso: int = 0,
     'fattura'), `nostro` se il guasto e' di casa, `lungo` oltre
     `IN_PAGAMENTO_LUNGO_S` (solo quando la palla e' NOSTRA: chi vende
     che non ci da' un metodo non e' «ci stiamo lavorando»), `prossimo`
-    = quando si riprova, `via` = lightning (domani onchain), e `linea`
+    = quando si riprova, `via` = lightning, o onchain per la cassaforte on-chain, e `linea`
     = la linea del tempo, coi passi uguali di fila gia' compressi.
     `vola_fino` (26 ott 2026, swap tappa 4): se il pagamento in volo e'
     la fattura di uno swap, fin quando il suo volo e' normale (la
@@ -20064,6 +20064,14 @@ def stadio_pagamento(o, passi=(), tentati=(), adesso: int = 0,
                     _quando_ritentare(_campo(o, "payout_tentativi", 0),
                                       _campo(o, "payout_ultimo", 0)))
     via = (passi[-1].get("via") if passi else "") or VIA_LIGHTNING
+    # L'ORDINE ON-CHAIN si paga on-chain (7 dic 2026, prova F di $₿aratto:
+    # chi vendeva leggeva «via Lightning ⚡» sotto «Pagato on-chain, in un
+    # 2-di-3»): la transazione a due firme e' l'unica uscita della sua
+    # cassaforte, e i passi di ieri, scritti col Lightning di serie, non
+    # possono dire il contrario. Lo dice la cassaforte dell'ordine
+    onchain = (_campo(o, "cassaforte") or "") == VIA_ONCHAIN
+    if onchain:
+        via = VIA_ONCHAIN
     # la linea: i passi scritti, piu' «partito» per ogni hash tentato —
     # quell'ora la sa `payout_tentati`, scritta dalla mano PRIMA della
     # chiamata che paga, ed e' piu' vera di qualunque timbro a cose fatte
@@ -20072,7 +20080,8 @@ def stadio_pagamento(o, passi=(), tentati=(), adesso: int = 0,
               "quando": int(p["quando"] or 0),
               "ultimo": int(p["ultimo"] or 0),
               "volte": int(p["volte"] or 1),
-              "via": p.get("via") or VIA_LIGHTNING} for p in passi]
+              "via": (VIA_ONCHAIN if onchain
+                      else p.get("via") or VIA_LIGHTNING)} for p in passi]
     linea += [{"passo": PASSO_PARTITO, "motivo": "", "quando": int(q or 0),
                "ultimo": int(q or 0), "volte": 1, "via": via}
               for _, q, _ in (tentati or ()) if q]
@@ -109370,7 +109379,9 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
                         "sbloccato_auto_il=MAX(sbloccato_auto_il, ?), "
                         "aggiornato=? WHERE id=?",
                         (cambio, auto_il, int(time.time()), ordine_id))
-            _segna_passo(con, "ordini", ordine_id, PASSO_ARRIVATO)
+            # l'uscita on-chain si scrive on-chain (7 dic 2026, prova F)
+            _segna_passo(con, "ordini", ordine_id, PASSO_ARRIVATO,
+                         via=VIA_ONCHAIN if oc else VIA_LIGHTNING)
             con.execute("UPDATE utenti SET vendite_ok=vendite_ok+1 WHERE tg_id=?",
                         (o["venditore_id"],))
             con.execute("UPDATE utenti SET acquisti_ok=acquisti_ok+1 WHERE tg_id=?",
