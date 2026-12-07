@@ -4064,6 +4064,18 @@
      selettori —, e guardandolo Andrea ha detto che li' stava meglio
      senza. Il libro tiene il logo grande e i tab; il velo resta qui, e
      il selettore e' tornato uno. */
+  /* LE DUE SCHEDE SOTTO IL VELO (7 dic 2026): «In corso | Le tue
+     offerte» con le pastiglie di «📦 Ordini | 💬 Messaggi», quella scelta
+     piena del colore del bottone principale. Stanno nel blocco attaccato,
+     quindi restano in cima mentre le card scorrono. */
+  .scambi-schede:empty{display:none}
+  .scambi-schede .contatta-coppia{padding:10px 0 2px}
+  .scambi-schede .contatta-riga[aria-selected="true"]{background:var(--b-pri-bg);
+    border-color:var(--b-pri-line);color:var(--b-pri-fg);box-shadow:var(--b-pri-sh)}
+  .scambi-schede .contatta-riga[aria-selected="true"] .contatta-conto{background:#fff;color:var(--danger)}
+  .scambi-schede .contatta-riga{justify-content:center}
+  .scambi-schede .contatta-conto.calmo{background:var(--line);color:var(--ink-soft)}
+  .scambi-schede .contatta-riga[aria-selected="true"] .contatta-conto.calmo{background:rgba(255,255,255,.85);color:var(--ink)}
   .scambi-testa{margin:4px 0 0;padding:6px 8px;border-radius:22px;
     background:var(--sats-soft);display:flow-root}
   .scambi-cima{text-align:center}
@@ -4116,6 +4128,14 @@
     line-height:1.3;color:var(--ink-soft)}
   .scambi-conto:empty{display:none}
   .scambi-conto b{color:var(--sats-text);font-weight:800}
+  /* ...E DAL 7 DIC 2026 NON SI VEDE PIU' (Andrea, sulle foto delle due
+     schede: «si potrebbe levare anche la scritta sopra […] non serve più
+     quella»): «In corso» e «Le tue offerte» portano i loro numerini, e
+     quello di «In corso» e' rosso quando qualcosa tocca a te — la stessa
+     cosa che la riga diceva a parole. La riga resta scritta da
+     `intestaScambiP2P` (il giudice e le sue prove non cambiano), ma qui
+     non si mostra. */
+  #view-p2pmiei .scambi-conto{display:none}
   /* SENZA SCAMBI il velo al posto della carta dell'`.empty`, con la
      frase e il bottone per il libro — e niente monete (30 set 2026,
      ritocco di Andrea: il logo grande in mezzo alla pagina se n'e'
@@ -17846,6 +17866,11 @@ document.getElementById('cartello')?.remove();</script>
           </select>
           <div id="p2pMieiTesta"></div>
         </div>
+        <!-- LE DUE SCHEDE (7 dic 2026, idea di un utente girata da
+             Andrea): «In corso» e «Le tue offerte», le stesse pastiglie
+             di «📦 Ordini | 💬 Messaggi», ferme nel blocco attaccato. Le
+             scrive renderP2P (`schedeMieiP2P`); senza scambi restano vuote. -->
+        <div id="p2pMieiSchede" class="scambi-schede"></div>
       </div>
       <!-- LO SCAMBIO DELL'AVVISO CHE QUI NON C'E' (13 ott 2026, cantiere
            notifica-porta-allo-scambio): chi tocca «⚡ Apri lo scambio»
@@ -27260,6 +27285,13 @@ function go(view){
     const firma = LISTE_RITORNO[via]?.();
     if (firma) listePos[via] = {y: Math.round(window.scrollY), firma};
     else delete listePos[via];
+  }
+  /* LE DUE SCHEDE DI «I MIEI SCAMBI» (7 dic 2026): chi entra da fuori
+     riparte dalla scelta automatica; chi torna da uno scambio ritrova
+     la scheda dove l'aveva lasciata (vedi `schedaMieiP2P`) */
+  if (view === 'p2pmiei' && typeof p2pMieiScheda !== 'undefined') {
+    const via = (document.querySelector('.view.active')?.id || '').replace('view-', '');
+    if (via !== 'p2pmiei' && via !== 'p2pordine' && via !== 'p2ponchain') p2pMieiScheda = '';
   }
   /* il bottone di «Pubblica annuncio» si misura PRIMA che la vista se ne
      vada: e' da li' che il ritorno lo riporta nel + (lasciaMorfoVendi) */
@@ -99112,10 +99144,13 @@ function renderP2P(){
     + icoOrdinaP2P() + '<span class="cs-val">'
     + esc(etichettaOrdineMieiP2P(ordMiei)) + '</span></button>'
     + '<button type="button" class="p2p-filtro'
-    + (filtroAccesoMieiP2P(p2pMieiFiltro, p2pMieiVerso) ? ' acceso' : '')
+    + (filtroAccesoMieiP2P(gruppiSchedaMieiP2P(p2pMieiFiltro, schedaMieiOraP2P(mieiTutti)), p2pMieiVerso) ? ' acceso' : '')
     + '" onclick="apriFiltroMieiP2P()">'
     + '<span class="p2p-filtro-sx">' + icoFiltroP2P() + '<b>Filtro</b></span>'
-    + '<s></s><em>' + mieiVisti + ' scambi' + (mieiVisti === 1 ? 'o' : '')
+    /* in «Le tue offerte» si contano offerte, come nel libro (7 dic 2026) */
+    + '<s></s><em>' + mieiVisti + (schedaMieiOraP2P(mieiTutti) === 'offerte'
+        ? ' offert' + (mieiVisti === 1 ? 'a' : 'e')
+        : ' scambi' + (mieiVisti === 1 ? 'o' : ''))
     + '</em></button>'
     + '<button type="button" class="tema-btn" onclick="alternaTema()">'
     + '<span class="tema-ico" aria-hidden="true">'
@@ -99151,6 +99186,13 @@ function renderP2P(){
      conto deve contare le righe che scambiP2P ha appena adottato o
      pulito, cioe' le stesse card che si vedono */
   intestaScambiP2P(mieiRigheP2P());
+  /* ...e le due schede «In corso | Le tue offerte» (7 dic 2026), anche
+     loro dopo il corpo: contano le stesse righe */
+  const schedeBox = el('p2pMieiSchede');
+  if (schedeBox) {
+    const tutte = mieiRigheP2P();
+    schedeBox.innerHTML = schedeMieiHtmlP2P(tutte, schedaMieiOraP2P(tutte));
+  }
   /* LA PORTA DEL PRIMO ORDINE (9 ott 2026), DOPO scambiP2P: le righe
      che l'adozione ha appena portato dal server contano, e il libro
      gia' disegnato si copre con la riga. IL FOGLIO NON SI APRE PIU' DA
@@ -99494,7 +99536,14 @@ function renderFiltroMieiP2P(){
      vuoto si vede prima di toccarlo, e nessuno sceglie una pillola
      che non lascerebbe passare niente. Le stesse pillole del foglio
      del libro — `tema-pill` — che qui non nasce nessun vestito. */
-  const righe = mieiRigheP2P().filter(o => !nascostoViaEuroP2P(o));
+  /* ...solo quelli della scheda scelta (7 dic 2026): in «Le tue offerte»
+     restano i soli versi, i gruppi sono di «In corso» */
+  /* (col typeof: i banchi che estraggono il foglio da solo non hanno le
+     schede, e senza scheda il foglio e' quello di prima) */
+  const tutte = mieiRigheP2P();
+  const scheda = typeof schedaMieiOraP2P === 'function' ? schedaMieiOraP2P(tutte) : '';
+  const righe = tutte.filter(o => !nascostoViaEuroP2P(o) && (!scheda || schedaDiScambioP2P(o) === scheda));
+  const gruppi = scheda === 'offerte' ? [] : P2P_GRUPPI.filter(g => !scheda || g.k !== 'libro');
   const vb = p2pMieiVersoBozza || 'tutti';
   /* E I DUE CONTI SI GUARDANO L'UN L'ALTRO (6 ott 2026): il numero
      accanto a un gruppo conta solo il verso scelto, e quello accanto a
@@ -99503,7 +99552,7 @@ function renderFiltroMieiP2P(){
      prima di applicarla */
   const quanti = k => righe.filter(o => gruppoScambioP2P(o) === k
                                         && passaVersoMieiP2P(o, vb)).length;
-  const quantiVerso = k => righe.filter(o => passaStatoMieiP2P(o, b)
+  const quantiVerso = k => righe.filter(o => passaStatoMieiP2P(o, scheda ? gruppiSchedaMieiP2P(b, scheda) : b)
                                              && passaVersoMieiP2P(o, k)).length;
   /* IL FUOCO RESTA SULLA PILLOLA TOCCATA: il foglio si riscrive a ogni
      tocco, e senza questo il lettore vocale perderebbe il punto e non
@@ -99525,14 +99574,15 @@ function renderFiltroMieiP2P(){
       '" data-v="' + esc(x.k) + '" onclick="scegliVersoMieiP2P(this.dataset.v)">' +
       esc(x.n) + ' <b>' + quantiVerso(x.k) + '</b></button>').join('') +
     '</div>' +
+    (gruppi.length ?
     '<div class="section-label">A che punto sono</div>' +
-    '<div class="p2p-metodi">' + P2P_GRUPPI.map(g =>
+    '<div class="p2p-metodi">' + gruppi.map(g =>
       '<button type="button" class="tema-pill' + (b.indexOf(g.k) >= 0 ? ' active' : '') +
       '" data-v="' + esc(g.k) + '" onclick="scegliGruppoMieiP2P(this.dataset.v)">' +
       esc(g.n) + ' <b>' + quanti(g.k) + '</b></button>').join('') +
     '</div>' +
     '<div class="hint">Senza nessuna scelta si vedono tutti tranne gli annullati, che stanno qui. ' +
-      '«Tocca a te» sono quelli che aspettano un tuo gesto.</div>' +
+      '«Tocca a te» sono quelli che aspettano un tuo gesto.</div>' : '') +
     '<div class="foglio-piede">' +
       '<button type="button" class="btn ghost" onclick="azzeraFiltroMieiP2P()">Cancella</button>' +
       '<button type="button" class="btn orange" onclick="applicaFiltroMieiP2P()">Applica</button>' +
@@ -125008,6 +125058,90 @@ function passaStatoMieiP2P(o, f){
   if (!f || !f.length) return gruppoScambioP2P(o) !== 'morti';
   return f.indexOf(gruppoScambioP2P(o)) >= 0;
 }
+/* ---- LE DUE SCHEDE: «IN CORSO» E «LE TUE OFFERTE» (7 dic 2026) ----
+   L'idea e' di un utente, girata da Andrea: «nella sezione i miei
+   scambi differenziare gli scambi in corso dalle offerte […] se non hai
+   nessuno scambio in corso si apre automaticamente su le tue offerte».
+   «Le tue offerte» sono i miei ordini fermi nel libro, che aspettano
+   qualcuno (il gruppo «Nel libro», Lightning e on-chain); «In corso» e'
+   tutto il resto: gli scambi presi, i conclusi in fondo, gli annullati
+   dal Filtro come sempre. Il giudice resta UNO, `gruppoScambioP2P`.
+   LA SCHEDA SI SCEGLIE DA SOLA finche' non la tocchi (`p2pMieiScheda`
+   vuota): «In corso» se c'e' almeno uno scambio in corso, se no «Le tue
+   offerte» se ce n'e' almeno una, se no «In corso». Una card appena
+   accesa (un gesto, un avviso) porta alla sua scheda. Toccata una
+   scheda, resta quella finche' non si esce dal P2P (vedi `go`). */
+let p2pMieiScheda = '';
+function schedaDiScambioP2P(o){
+  return gruppoScambioP2P(o) === 'libro' ? 'offerte' : 'corso';
+}
+/* PURA: la scheda da mostrare. `righe` sono quelle gia' senza $₿aratto
+   di chi paga in euro; `scelta` quella toccata ('' = automatica);
+   `accesa` l'id della card in evidenza, se ce n'e' una. */
+function schedaMieiP2P(righe, scelta, accesa){
+  if (scelta === 'corso' || scelta === 'offerte') return scelta;
+  const r = righe || [];
+  if (accesa) {
+    const o = r.find(x => x && x.id === accesa);
+    if (o) return schedaDiScambioP2P(o);
+  }
+  if (r.some(o => { const g = gruppoScambioP2P(o); return g === 'fare' || g === 'corso'; })) return 'corso';
+  if (r.some(o => schedaDiScambioP2P(o) === 'offerte')) return 'offerte';
+  return 'corso';
+}
+/* la scheda di adesso, letta dallo stato vivo */
+function schedaMieiOraP2P(righe){
+  const r = (righe || mieiRigheP2P()).filter(o => !nascostoViaEuroP2P(o));
+  const acc = typeof p2pCardInEvidenza !== 'undefined' && p2pCardInEvidenza && p2pCardInEvidenza.id
+    && typeof evidenzaCardP2P === 'function' && evidenzaCardP2P(p2pCardInEvidenza.id)
+    ? p2pCardInEvidenza.id : '';
+  return schedaMieiP2P(r, p2pMieiScheda, acc);
+}
+/* PURA: i due numerini. «In corso» conta gli scambi aperti (tocca a te
+   e in attesa, quelli dell'intestazione); «Le tue offerte» le offerte
+   nel libro. Rosso il primo solo se qualcosa tocca a te. */
+function contiSchedeMieiP2P(righe){
+  const r = (righe || []).filter(o => !nascostoViaEuroP2P(o));
+  return {
+    corso: r.filter(o => { const g = gruppoScambioP2P(o); return g === 'fare' || g === 'corso'; }).length,
+    offerte: r.filter(o => schedaDiScambioP2P(o) === 'offerte').length,
+    fare: quantiToccaAMeP2P(r)
+  };
+}
+/* PURA: le due pastiglie. Senza nessuno scambio non si scrive niente:
+   lo stato vuoto della pagina resta quello di sempre. */
+function schedeMieiHtmlP2P(righe, scheda){
+  const r = (righe || []).filter(o => !nascostoViaEuroP2P(o));
+  if (!r.length) return '';
+  const c = contiSchedeMieiP2P(r);
+  const tasto = (k, nome, n, rosso) => '<button type="button" class="contatta-riga" role="tab"'
+    + ' aria-selected="' + (scheda === k) + '" onclick="vaiSchedaMieiP2P(\'' + k + '\')">'
+    + '<span>' + nome + '</span>'
+    + '<span class="contatta-conto' + (rosso ? '' : ' calmo') + '">' + (n > 99 ? '99+' : n) + '</span></button>';
+  return '<div class="contatta-coppia" role="tablist">'
+    + tasto('corso', 'In corso', c.corso, c.fare > 0)
+    + tasto('offerte', 'Le tue offerte', c.offerte, false)
+    + '</div>';
+}
+/* PURA: i gruppi del Filtro che valgono nella scheda. In «Le tue
+   offerte» nessuno (restano i versi); in «In corso» quelli scelti, meno
+   «Nel libro», che adesso e' la scheda accanto. */
+function gruppiSchedaMieiP2P(f, scheda){
+  return scheda === 'offerte' ? [] : (f || []).filter(k => k !== 'libro');
+}
+function vaiSchedaMieiP2P(k){
+  if (k !== 'corso' && k !== 'offerte') return;
+  haptic();
+  const era = schedaMieiOraP2P();
+  p2pMieiScheda = k;
+  /* toccare la scheda gia' scelta riporta in cima, come in Ordini */
+  if (era === k) {
+    window.scrollTo({top: 0, behavior: tourRidotto() ? 'auto' : 'smooth'});
+    return;
+  }
+  window.scrollTo(0, 0);
+  renderP2P();
+}
 /* PURO: lo scambio sta dalla parte scelta? «Tutti» (o niente) passa
    tutto; un verso che non e' nel catalogo non filtra, invece di
    svuotare la pagina in silenzio. */
@@ -126657,6 +126791,10 @@ function scambiP2P(){
      e un titolo che ripete il nome della pagina che la nav dice gia'
      e' la seconda copia della stessa verita'. */
   const mostrati = mieiMostratiP2P(righe);
+  /* il Filtro come vale nella scheda scelta (7 dic 2026; col typeof per
+     i banchi senza schede, come sopra) */
+  const scheda = typeof schedaMieiOraP2P === 'function' ? schedaMieiOraP2P(righe) : '';
+  const fScheda = scheda ? gruppiSchedaMieiP2P(p2pMieiFiltro, scheda) : p2pMieiFiltro;
   /* LE MONETE IN PICCOLO, e non piu' il logo P2P (22 set 2026, ritocco
      di Andrea): in questa pagina il simbolo e' quello dell'intestazione,
      che qui sopra c'e' — gli scambi ci sono, e' il filtro a nasconderli.
@@ -126666,10 +126804,19 @@ function scambiP2P(){
      un «nessuno passa il filtro» su un filtro che non c'e' sarebbe una
      bugia — per vederli c'e' la pillola «Annullati» del filtro (dal 30
      set 2026 lo stato vuoto non li nomina piu'). */
-  if (!mostrati.length && !filtroAccesoMieiP2P(p2pMieiFiltro, p2pMieiVerso)) return '';
+  /* LA SCHEDA «LE TUE OFFERTE» VUOTA (7 dic 2026) ha la frase sua e la
+     strada del +: chi non ha offerte nel libro ne pubblica una. «In
+     corso» vuota resta lo stato vuoto di sempre (la stringa vuota). */
+  if (!mostrati.length && !filtroAccesoMieiP2P(fScheda, p2pMieiVerso)
+      && scheda === 'offerte')
+    return '<div class="empty scambi-vuoto">'
+      + '<span class="empty-title">Nessuna offerta nel libro</span>'
+      + '<button type="button" class="btn orange" onclick="toccaPiu()">Pubblica un\'offerta</button>'
+      + '</div>';
+  if (!mostrati.length && !filtroAccesoMieiP2P(fScheda, p2pMieiVerso)) return '';
   if (!mostrati.length)
     return '<div class="empty"><img class="scambi-img scambi-mini" ' + (typeof attrBannerScambiP2P === 'function' ? attrBannerScambiP2P() : 'src="/assets/scambi-intestazione.webp" width="682" height="459"') + ' alt="" onerror="this.remove()">'
-      + vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, p2pMieiFiltro, p2pMieiVerso)
+      + vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, fScheda, p2pMieiVerso)
       + '<button type="button" class="scopri-link" onclick="azzeraFiltroMieiP2P()">Togli il filtro</button></div>';
   const troppi = mostrati.length - P2P_SCAMBI_MAX;
   /* in USDT con le sue parole (2 nov 2026, usdt-moderatori) */
@@ -126704,8 +126851,14 @@ function vuotoFiltroMieiP2P(quanti, f, v){
    modo piu' facile di scrivere un numero che non corrisponde a quel
    che si vede, ed e' la bugia piu' difficile da notare. */
 function mieiMostratiP2P(righe){
+  /* ...e solo quelli della scheda scelta (7 dic 2026). Col typeof: i
+     banchi che estraggono questa funzione da sola non hanno le schede,
+     e senza scheda la lista e' quella di prima */
+  const scheda = typeof schedaMieiOraP2P === 'function' ? schedaMieiOraP2P(righe) : '';
+  const f = scheda ? gruppiSchedaMieiP2P(p2pMieiFiltro, scheda) : p2pMieiFiltro;
   return ordinaMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)
-                                         && passaStatoMieiP2P(o, p2pMieiFiltro)
+                                         && (!scheda || schedaDiScambioP2P(o) === scheda)
+                                         && passaStatoMieiP2P(o, f)
                                          && passaVersoMieiP2P(o, p2pMieiVerso)),
                        ordineMieiP2P());
 }

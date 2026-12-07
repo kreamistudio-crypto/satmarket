@@ -1528,3 +1528,9 @@ frase: In «Completa il profilo» le voci già fatte restano in fondo con la ✅
 dove: il Profilo → «Completa il profilo».
 leva: nessuna
 pubblico: no
+
+## 2026-12-07 · scambi-schede
+frase: In «I miei scambi» ci sono due schede in alto, «In corso» e «Le tue offerte»: da una parte gli scambi con qualcuno dall'altra parte, dall'altra i tuoi ordini che aspettano nel libro. La pagina si apre da sola su quella che ti serve: «In corso» se hai almeno uno scambio in corso, altrimenti «Le tue offerte». Un'idea di un utente.
+dove: il P2P → «I miei scambi».
+leva: nessuna
+pubblico: sì

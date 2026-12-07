@@ -96192,7 +96192,8 @@ def prove_p2p_vista_miei():
     # «questo comando sta facendo qualcosa»
     prova("...e i due accesi guardano il valore vivo", True,
           "(ordMiei === P2P_ORDINE_MIEI_CASA ? '' : ' acceso')" in rp
-          and "filtroAccesoMieiP2P(p2pMieiFiltro, p2pMieiVerso) ? ' acceso' : ''" in rp)
+          # (7 dic 2026) col Filtro come vale nella scheda scelta
+          and "filtroAccesoMieiP2P(gruppiSchedaMieiP2P(p2pMieiFiltro, schedaMieiOraP2P(mieiTutti)), p2pMieiVerso) ? ' acceso' : ''" in rp)
     # il titolo se n'e' andato: la nav dice gia' il nome della pagina
     prova("il titolo «I tuoi scambi» non c'e' piu'", False,
           'section-label">I tuoi scambi' in mini)
@@ -96921,7 +96922,9 @@ def prove_intestazione_scambi():
     # nello stato vuoto, che non le mostra piu'
     # ...ventidue dal 7 dic 2026: undici della testa compatta, e via la
     # regola dei 4 sotto la riga, che la griglia ha reso morta
-    prova("le regole dell'intestazione sono ventidue", 22, len(regole))
+    # ...ventitre' lo stesso giorno (cantiere scambi-schede): la riga del
+    # conto non si mostra piu' (`#view-p2pmiei .scambi-conto{display:none}`)
+    prova("le regole dell'intestazione sono ventitre'", 23, len(regole))
     prova("...e nessuna ha effetti che «effetti ridotti» dovrebbe spegnere",
           [], [(sel, d) for sel, c in regole
                for d in ("animation", "transition", "filter", "box-shadow",
@@ -168815,6 +168818,158 @@ console.log(JSON.stringify(out));
           ["", "", "", "Valutazione 4,5 su 5"], r.get("storta"))
 
 
+def prove_scambi_schede():
+    """«IN CORSO» E «LE TUE OFFERTE» IN «I MIEI SCAMBI» (7 dic 2026, idea
+    di un utente girata da Andrea, bozza approvata sulle foto). Due schede
+    ferme in cima, le pastiglie di «📦 Ordini | 💬 Messaggi»: «Le tue
+    offerte» sono i miei ordini fermi nel libro (il gruppo «Nel libro»),
+    «In corso» tutto il resto. La pagina si apre da sola su «In corso» se
+    c'e' uno scambio in corso, se no su «Le tue offerte» se ce n'e' una;
+    una card in evidenza porta alla sua scheda; tornando da uno scambio la
+    scheda resta. «Nel libro» esce dal Filtro, e la riga «N scambi aperti
+    · M tocca a te» non si mostra piu' (Andrea: «non serve più»)."""
+    print("\n🗂️ Le schede «In corso» e «Le tue offerte»")
+    import json as _json, os as _os, subprocess as _sp, shutil as _sh
+    import tempfile as _tf
+    mini = open("miniapp.html", encoding="utf-8").read()
+
+    # --- 1) LE SENTINELLE --------------------------------------------
+    i_v = mini.index('<div class="view" id="view-p2pmiei"')
+    vista = mini[i_v:mini.index('id="p2pScambioSparito"', i_v)]
+    prova("le schede stanno nel blocco attaccato, sotto l'intestazione", True,
+          '<div id="p2pMieiSchede" class="scambi-schede"></div>' in vista
+          and vista.find('id="p2pMieiIntesta"') < vista.find('id="p2pMieiSchede"')
+          and vista.find('class="p2p-sticky"') < vista.find('id="p2pMieiSchede"'))
+    prova("...vestite come le schede di Ordini, la scelta piena", True,
+          ".scambi-schede .contatta-riga[aria-selected=\"true\"]{background:var(--b-pri-bg);" in mini
+          and ".scambi-schede:empty{display:none}" in mini)
+    prova("la riga del conto non si mostra piu'", True,
+          "#view-p2pmiei .scambi-conto{display:none}" in mini)
+    mm = pezzo_js(mini, "function mieiMostratiP2P(righe){", "\n}\n")
+    prova("card e pillola contano dalla stessa lista, scheda compresa", True,
+          "(!scheda || schedaDiScambioP2P(o) === scheda)" in mm
+          and "passaStatoMieiP2P(o, f)" in mm
+          and "gruppiSchedaMieiP2P(p2pMieiFiltro, scheda)" in mm)
+    rp = pezzo_js(mini, "function renderP2P(){", "\n}\n")
+    prova("renderP2P scrive le schede dopo il corpo", True,
+          "schedeMieiHtmlP2P(tutte, schedaMieiOraP2P(tutte))" in rp
+          and rp.find("mieiBox.innerHTML = scambiP2P()") < rp.find("schedeMieiHtmlP2P("))
+    prova("la pillola dice «offerte» nella seconda scheda", True,
+          "' offert' + (mieiVisti === 1 ? 'a' : 'e')" in rp)
+    sp = pezzo_js(mini, "function scambiP2P(){", "\n}\n")
+    prova("«Le tue offerte» vuota: la frase e il tasto del +", True,
+          "Nessuna offerta nel libro" in sp
+          and "onclick=\"toccaPiu()\">Pubblica un\\'offerta</button>" in sp)
+    fm = pezzo_js(mini, "function renderFiltroMieiP2P(){", "\n}\n")
+    prova("nel Filtro «Nel libro» esce, e nelle offerte restano i versi", True,
+          "P2P_GRUPPI.filter(g => !scheda || g.k !== 'libro')" in fm
+          and "scheda === 'offerte' ? []" in fm
+          and "(!scheda || schedaDiScambioP2P(o) === scheda)" in fm)
+    gv = pezzo_js(mini, "function go(view){", "\n}\n")
+    prova("entrando da fuori la scheda torna automatica, da uno scambio resta", True,
+          "if (view === 'p2pmiei' && typeof p2pMieiScheda !== 'undefined') {" in gv
+          and "if (via !== 'p2pmiei' && via !== 'p2pordine' && via !== 'p2ponchain') p2pMieiScheda = '';" in gv
+          and gv.index("typeof p2pMieiScheda") < gv.index("classList.remove('active')"))
+    prova("la scheda scelta non si ricorda sul telefono", True,
+          "let p2pMieiScheda = '';" in mini
+          and not re.search(r"localStorage[^\n]*p2pMieiScheda", mini))
+
+    # --- 2) IL BANCO: i giudici veri ---------------------------------
+    node = _sh.which("node")
+    if not node:
+        salta("il banco delle schede", "node non c'e'")
+        return
+    i_fin = mini.index("const P2P_FINALI = ")
+    pezzi_js = [mini[i_fin:mini.index("\n", i_fin)]]
+    pezzi_js += [pezzo_js(mini, f, "\n}\n") + "\n}" for f in (
+        "function recapitoEuroArrivatoP2P(o){",
+        "function azioniDisponibili(o){",
+        "function cauzioneVivaP2P(o, adesso){",
+        "function gruppoScambioP2P(o){",
+        "function gruppoOnchainP2P(o){",
+        "function quantiToccaAMeP2P(righe){",
+        "function nascostoViaEuroP2P(o){",
+        "function passaStatoMieiP2P(o, f){",
+        "function schedaDiScambioP2P(o){",
+        "function schedaMieiP2P(righe, scelta, accesa){",
+        "function contiSchedeMieiP2P(righe){",
+        "function schedeMieiHtmlP2P(righe, scheda){",
+        "function gruppiSchedaMieiP2P(f, scheda){")]
+    banco = "\n".join(pezzi_js) + r"""
+let p2pOrdineAperto = '', p2pHoldOrdine = '', p2pIncassoOrdine = '';
+/* il giudice del «tocca a te» on-chain non serve qui: le due righe
+   on-chain del banco sono una nel libro e una conclusa */
+const toccaAMeOnchainP2P = () => false;
+const R = {
+  mia: {id: 'a', lato: 'vendo', stato: 'attesa_mia_hold'},
+  altro: {id: 'c', lato: 'compro', stato: 'attesa_hold_venditore'},
+  libro: {id: 'f', lato: 'vendo', stato: 'pubblicato'},
+  libro2: {id: 'f2', lato: 'compro', stato: 'pubblico'},
+  fatto: {id: 'g', lato: 'compro', stato: 'concluso'},
+  morto: {id: 'h', lato: 'vendo', stato: 'annullato'},
+  ocLibro: {id: 'oc1', oc: {stato: 'pending'}},
+  ocFatto: {id: 'oc2', oc: {stato: 'rilasciato'}},
+  euro: {id: 'e', lato: 'compro', stato: 'pubblicato', viaEuro: true}
+};
+const CASI = {
+  schede: () => Object.keys(R).map(k => schedaDiScambioP2P(R[k])),
+  inCorsoVince: () => schedaMieiP2P([R.libro, R.altro], '', ''),
+  soloOfferte: () => schedaMieiP2P([R.libro, R.fatto, R.morto], '', ''),
+  niente: () => schedaMieiP2P([R.fatto, R.morto], '', ''),
+  vuoto: () => schedaMieiP2P([], '', ''),
+  sceltaVince: () => [schedaMieiP2P([R.altro], 'offerte', ''), schedaMieiP2P([R.libro], 'corso', '')],
+  sceltaStrana: () => schedaMieiP2P([R.libro], 'boh', ''),
+  accesa: () => [schedaMieiP2P([R.altro, R.libro], '', 'f'), schedaMieiP2P([R.altro, R.libro], '', 'zz')],
+  conti: () => contiSchedeMieiP2P([R.mia, R.altro, R.libro, R.libro2, R.fatto, R.morto, R.euro]),
+  htmlVuoto: () => schedeMieiHtmlP2P([R.euro], 'corso'),
+  html: () => schedeMieiHtmlP2P([R.mia, R.libro], 'offerte'),
+  htmlCalmo: () => schedeMieiHtmlP2P([R.altro, R.libro], 'corso'),
+  gruppi: () => [gruppiSchedaMieiP2P(['fatti', 'libro'], 'corso'),
+                 gruppiSchedaMieiP2P(['fatti'], 'offerte'), gruppiSchedaMieiP2P(null, 'corso')]
+};
+const out = {};
+for (const k of Object.keys(CASI)) {
+  try { out[k] = CASI[k](); }
+  catch(e) { out[k] = 'ESPLOSO: ' + (e && e.message || e); }
+}
+console.log(JSON.stringify(out));
+"""
+    cart = _tf.mkdtemp()
+    p = _os.path.join(cart, "banco.js")
+    open(p, "w", encoding="utf-8").write(banco)
+    r = _sp.run([node, p], capture_output=True, text=True, encoding="utf-8")
+    prova("il banco node delle schede gira", "", (r.stderr or "")[-600:])
+    if r.returncode:
+        return
+    o = _json.loads(r.stdout)
+    prova("la scheda di ogni riga: nel libro → offerte, il resto → in corso",
+          ["corso", "corso", "offerte", "offerte", "corso", "corso",
+           "offerte", "corso", "offerte"], o["schede"])
+    prova("con uno scambio in corso si apre su «In corso»", "corso", o["inCorsoVince"])
+    prova("senza scambi in corso, con un'offerta, su «Le tue offerte»",
+          "offerte", o["soloOfferte"])
+    prova("senza in corso e senza offerte resta «In corso»", "corso", o["niente"])
+    prova("...anche senza nessuna riga", "corso", o["vuoto"])
+    prova("la scheda toccata vince sulla scelta automatica",
+          ["offerte", "corso"], o["sceltaVince"])
+    prova("una scelta che non esiste torna automatica", "offerte", o["sceltaStrana"])
+    prova("la card in evidenza porta alla sua scheda; un id sconosciuto no",
+          ["offerte", "corso"], o["accesa"])
+    prova("i numerini: aperti, offerte e tocca a te ($₿aratto di chi paga fuori)",
+          {"corso": 2, "offerte": 2, "fare": 1}, o["conti"])
+    prova("senza righe visibili le schede non si scrivono", "", o["htmlVuoto"])
+    h = o["html"]
+    prova("le due pastiglie, la scelta segnata, il rosso se tocca a te", True,
+          'aria-selected="false" onclick="vaiSchedaMieiP2P(\'corso\')"><span>In corso</span>'
+          '<span class="contatta-conto">1</span>' in h
+          and 'aria-selected="true" onclick="vaiSchedaMieiP2P(\'offerte\')"><span>Le tue offerte</span>'
+          '<span class="contatta-conto calmo">1</span>' in h
+          and 'role="tablist"' in h)
+    prova("...e il numerino calmo quando non tocca a te", True,
+          '<span>In corso</span><span class="contatta-conto calmo">1</span>' in o["htmlCalmo"])
+    prova("i gruppi del Filtro nella scheda", [["fatti"], [], []], o["gruppi"])
+
+
 def prove_scambi_verso():
     """«TUTTI · COMPRO · VENDO» NEL FILTRO DI «I MIEI SCAMBI» (6 ott 2026,
     richiesta di Andrea). Nel foglio del filtro, sopra i gruppi, la scelta
@@ -168840,15 +168995,16 @@ def prove_scambi_verso():
           and not re.search(r"localStorage[^\n]*p2pMieiVerso", mini))
     mm = pezzo_js(mini, "function mieiMostratiP2P(righe){", "\n}\n")
     prova("card e pillola contano dalla stessa lista, verso compreso", True,
-          "passaStatoMieiP2P(o, p2pMieiFiltro)" in mm
+          # (7 dic 2026) i gruppi come valgono nella scheda scelta
+          "passaStatoMieiP2P(o, f)" in mm
           and "passaVersoMieiP2P(o, p2pMieiVerso)" in mm)
     rp = pezzo_js(mini, "function renderP2P(){", "\n}\n")
     prova("la pillola «Filtro» si accende anche col solo verso", True,
-          "filtroAccesoMieiP2P(p2pMieiFiltro, p2pMieiVerso) ? ' acceso' : ''" in rp)
+          "filtroAccesoMieiP2P(gruppiSchedaMieiP2P(p2pMieiFiltro, schedaMieiOraP2P(mieiTutti)), p2pMieiVerso) ? ' acceso' : ''" in rp)
     sp = pezzo_js(mini, "function scambiP2P(){", "\n}\n")
     prova("lo stato vuoto sa del verso, e la riga la scrive il giudice", True,
-          "!filtroAccesoMieiP2P(p2pMieiFiltro, p2pMieiVerso)) return '';" in sp
-          and "vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, p2pMieiFiltro, p2pMieiVerso)" in sp
+          "!filtroAccesoMieiP2P(fScheda, p2pMieiVerso)) return '';" in sp
+          and "vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, fScheda, p2pMieiVerso)" in sp
           and "azzeraFiltroMieiP2P()" in sp)
     it = pezzo_js(mini, "function intestaScambiP2P(righe){", "\n}\n")
     prova("la riga in cima dice anche il verso", True,
@@ -228997,7 +229153,10 @@ console.log(JSON.stringify([
            "if (righe) righe = righe.filter(o => !nascostoViaEuroP2P(o));"
            in _fn_js(mini, "function intestaScambiP2P(righe){"),
            "!nascostoViaEuroP2P(o)" in _fn_js(mini, "function fraseFiltroScambiP2P(righe, f, v){"),
-           "const righe = mieiRigheP2P().filter(o => !nascostoViaEuroP2P(o));" in mini,
+           # (7 dic 2026, cantiere scambi-schede) il foglio del filtro conta
+           # le righe della scheda scelta: il segno resta nello stesso filtro
+           "const righe = tutte.filter(o => !nascostoViaEuroP2P(o) && (!scheda || schedaDiScambioP2P(o) === scheda));"
+           in _fn_js(mini, "function renderFiltroMieiP2P(){"),
            "nascosto" in _fn_js(mini, "function mieiRigheP2P(){"),
            "nascosto" in _fn_js(mini, "function apertiMieiP2P(righe){")])
     # (7 dic 2026, prova F) ...anche lo scambio ON-CHAIN di chi paga in euro:
@@ -244020,7 +244179,7 @@ CATEGORIE = {
     p2p_nuvola p2p_conto_dispositivo chiavi_dalle_parole recensione_p2p ritocchi_scambio
     pagina_scambio_ridisegno chat_non_si_rifa foglio_tastiera_iphone chiavi_p2p_firmate
     rotte_p2p_riverificate vestito_bottoni p2p_schermi_larghi
-    scambi_verso passi_libro_p2p tolti_ovunque spia_passi_barattozon
+    scambi_verso scambi_schede passi_libro_p2p tolti_ovunque spia_passi_barattozon
     stellina_card_p2p recapito_corto causale_sepa falso_annullo iban_in_una_riga testi_p2p_confondono
     garanzia_lunga promemoria_gesto solleciti_p2p cambio_libro_p2p
     cambio_ovunque tasso_in_chiaro avvisi_nuovi_ordini
@@ -245983,6 +246142,7 @@ def main():
               prove_carrello_salvato,
               prove_bollino_staff,
               prove_scambi_verso,
+              prove_scambi_schede,
               prove_passi_libro_p2p,
               prove_tolti_ovunque,
               prove_anello_ovunque,
