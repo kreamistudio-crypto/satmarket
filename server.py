@@ -43729,6 +43729,14 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         solo_punto = 1 if (_solo_punto(a)
                            and consegna in ("spedizione", "entrambe")
                            and not no_casa) else 0
+    # SENZA UNA RETE DI PUNTI LA SPUNTA NON SI CONSERVA (8 dic 2026,
+    # revisione della promozione): il form la mostra solo a chi consegna
+    # a una rete di punti, quindi chi ha tolto InPost dal Profilo non la
+    # vede e non la puo' togliere — e conservata qui butterebbe in
+    # silenzio le zone estere che sta scrivendo. Alla Modifica si spegne:
+    # quel che vede nel form (l'estero) e' quel che ottiene.
+    if solo_punto and not _reti_punto_venditore(con, user["id"]):
+        solo_punto = 0
     if solo_punto:
         zone = tieni_solo_casa(zone)
         punto_sats, punto_eur, punto_dich = 0, 0.0, 0

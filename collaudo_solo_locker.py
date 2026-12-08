@@ -335,6 +335,19 @@ def collaudo_modifica(aid):
                                                ("punto", False)], vie(aid))
     codice, _ = modifica(aid, {"solo_punto": 1})
     prova("riaccesa", (200, 1), (codice, riga(aid)["solo_punto"]))
+    # (8 dic 2026, revisione della promozione) tolto InPost dal Profilo
+    # la spunta nel form non si vede e la chiave non parte: la Modifica
+    # non deve buttare in silenzio l'estero che il venditore scrive
+    corrieri([])
+    codice, _ = modifica(aid, {"spedizione_zone": ESTERO})
+    r = riga(aid)
+    prova("senza una rete di punti la Modifica spegne la spunta e l'estero "
+          "scritto entra", (200, 0, ["asia", "dom", "eu"]),
+          (codice, r["solo_punto"], sorted(json.loads(r["spedizione_zone"]))))
+    corrieri(["InPost"])
+    codice, _ = modifica(aid, {"solo_punto": 1})
+    prova("...rimessa la rete, si riaccende", (200, 1),
+          (codice, riga(aid)["solo_punto"]))
     codice, _ = modifica(aid, {"consegna": "ritiro"})
     prova("passato al solo ritiro, la spunta conservata non resta accesa",
           (200, 0), (codice, riga(aid)["solo_punto"]))
