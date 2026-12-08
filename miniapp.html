@@ -981,13 +981,15 @@
      scambi» la card e' `.scambi-testa` (vedi la sua regola) e da qui
      prende titolo, riga, bottoni di vetro e barra. Di giorno la card e'
      crema e arancio, coi testi scuri. */
-  .scena{position:relative;margin:26px var(--pad) 0;padding:16px 16px 14px;min-height:0;
+  /* (8 dic 2026, sera) un filo piu' piccole, card e disegni (Andrea: «diminuisci
+     leggermente le dimensioni dei nuovi banner […] anche l'immagine») */
+  .scena{position:relative;margin:26px var(--pad) 0;padding:13px 14px 11px;min-height:0;
     border-radius:26px;border:1px solid rgba(255,175,70,.22);
     background:radial-gradient(220px 220px at 88% 0,rgba(255,170,60,.5),transparent 65%),
       linear-gradient(120deg,#2A1D0F 0%,#4A2D0E 55%,#8A4A0E 100%)}
-  .scena-img{position:absolute;right:4px;top:-22px;height:118px;width:auto;z-index:2}
+  .scena-img{position:absolute;right:4px;top:-12px;height:104px;width:auto;z-index:2}
   .scena-tit{display:block;margin:0;max-width:52%;font-family:'Baloo 2',sans-serif;font-weight:800;
-    font-size:30px;line-height:1;letter-spacing:-.3px;color:#FFF3E0;text-shadow:0 2px 12px rgba(0,0,0,.45)}
+    font-size:27px;line-height:1;letter-spacing:-.3px;color:#FFF3E0;text-shadow:0 2px 12px rgba(0,0,0,.45)}
   .scena-tit em{display:block;font-style:normal;color:#FFA53A}
   .scena-sotto{margin:4px 0 12px;max-width:60%;font-family:'Baloo 2',sans-serif;font-weight:700;
     font-size:13.5px;color:#F2C892}
@@ -4455,7 +4457,7 @@
      gemelle di Ordini sono `.scena-*`, piu' giu'. La card NON resta piu'
      appesa: scorrendo sale, e in cima resta la sola barra delle schede
      (`.scena-barra`). Senza scambi (`.vuota`) resta la riga di ieri. */
-  .scambi-testa:not(.vuota){position:relative;margin:26px 0 0;padding:16px 16px 14px;
+  .scambi-testa:not(.vuota){position:relative;margin:26px 0 0;padding:13px 14px 11px;
     min-height:0;border-radius:26px;border:1px solid rgba(255,175,70,.22);
     background:radial-gradient(220px 220px at 88% 0,rgba(255,170,60,.5),transparent 65%),
       linear-gradient(120deg,#2A1D0F 0%,#4A2D0E 55%,#8A4A0E 100%)}
@@ -4472,8 +4474,8 @@
   .scambi-testa:not(.vuota) #p2pMieiTesta:empty{display:none}
   /* (8 dic 2026, sera) un filo piu' giu': da -20 a -8 (Andrea dalla prova in
      produzione: le monete uscivano dall'inquadratura del telefono) */
-  .scambi-testa:not(.vuota) .scambi-img{position:absolute;right:2px;top:-8px;
-    height:104px;width:auto;z-index:2}
+  .scambi-testa:not(.vuota) .scambi-img{position:absolute;right:2px;top:-6px;
+    height:92px;width:auto;z-index:2}
   .scambi-testa:not(.vuota) .scena-tit{max-width:52%}
   .scambi-testa.vuota .scena-tit,.scambi-testa.vuota .scena-sotto{display:none}
   /* il titolo e' l'immagine; se l'immagine non arriva torna la parola,
@@ -14588,10 +14590,10 @@
   /* la testa e' la vetrina (8 dic 2026): una parola sola, arancio, e la
      riga sotto che va a capo accanto alle monete */
   .swap-scena{margin-bottom:16px;padding-bottom:16px}
-  .swap-scena .scena-tit{font-size:34px;color:#FFA53A}
+  .swap-scena .scena-tit{font-size:30px;color:#FFA53A}
   /* (8 dic 2026, sera) piu' giu', da -24 a -6: in produzione uscivano dallo
      schermo in alto (Andrea: «troppo spostate verso l'alto») */
-  .swap-scena .scena-img{height:100px;top:-6px;right:2px}
+  .swap-scena .scena-img{height:88px;top:-4px;right:2px}
   .swap-scena .scena-sotto{max-width:58%;line-height:1.3}
   html:not([data-tema="scuro"]) .swap-scena .scena-tit{color:#D96A00}
   .swap-vuoto{margin:0 var(--pad) 12px;font-size:14.5px;font-weight:700;color:var(--muted)}

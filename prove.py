@@ -97924,8 +97924,8 @@ def prove_intestazione_scambi():
     # destra che escono dal bordo di sopra
     prova("LA VETRINA: con gli scambi il velo e' la card calda, le monete escono dal bordo",
           [True] * 4,
-          [".scambi-testa:not(.vuota){position:relative;margin:26px 0 0;padding:16px 16px 14px;" in css,
-           ".scambi-testa:not(.vuota) .scambi-img{position:absolute;right:2px;top:-8px;" in css,
+          [".scambi-testa:not(.vuota){position:relative;margin:26px 0 0;padding:13px 14px 11px;" in css,
+           ".scambi-testa:not(.vuota) .scambi-img{position:absolute;right:2px;top:-6px;" in css,
            ".scambi-testa:not(.vuota) .scena-tit{max-width:52%}" in css,
            '<div class="scena-sotto" id="p2pMieiSotto"></div>' in mini])
     # ...e dal pomeriggio senza strumenti: Filtro, Recenti e tema via
