@@ -1996,6 +1996,12 @@
      margini sono quelli del corpo del gruppo (12px ai lati) */
   #promuoviProfilo{padding:0 12px 12px}
   .btn.promo-porta.promo-profilo{width:100%;margin:0}
+  /* SOLO A CASSETTO APERTO (8 dic 2026, Andrea: «fallo vedere solo
+     quando si apre il cassetto annunci, non sempre visibile così»):
+     rovescia il «si vede anche a gruppo chiuso» del 26 nov. Il tasto
+     resta dov'era, sotto il titolo; lo spegne il gruppo chiuso, e
+     `hidden` resta della leva delle promozioni. */
+  #grpCatalogo:not(.open) #promuoviProfilo{display:none}
   /* IL DISEGNO SI MUOVE, LA CARD NO (decisione di Andrea, che
      ROVESCIA il dondolio alla mascotte vissuto un'ora: il bottone
      resta FERMO — e con lui bersaglio, anello e :active — quindi il
@@ -20164,9 +20170,10 @@ document.getElementById('cartello')?.remove();</script>
              che serve per promuovere appunto gli annunci», poi «tipo
              agganciato al tasto annunci»): lo stesso razzo della scheda
              dell'annuncio, DENTRO il riquadro di «Annunci», subito sotto
-             il titolo — si vede anche a gruppo chiuso. Solo a cassa aperta
-             (aggiornaPromuoviProfilo); il disegno e la parola li mette il
-             JS, dalla stessa ICONA_PROMO. -->
+             il titolo. Dall'8 dic 2026 si vede SOLO a gruppo aperto (Andrea:
+             «non sempre visibile così»; la regola CSS accanto a
+             #promuoviProfilo). Solo a cassa aperta (aggiornaPromuoviProfilo);
+             il disegno e la parola li mette il JS, dalla stessa ICONA_PROMO. -->
         <div id="promuoviProfilo" hidden><button type="button" class="btn promo-porta promo-profilo"
              onclick="promuoviDalProfilo()"></button></div>
         <div class="grp-b">

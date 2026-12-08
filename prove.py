@@ -247930,6 +247930,10 @@ INSERT INTO utenti VALUES(1, 500),(2, 300),(3, 0),(4, 50),(5, 900);""")
           (_cat < mini.index("Annunci<span", _cat) < _pp < mini.index('<div class="grp-b">', _cat) < _neg,
            'onclick="promuoviDalProfilo()"' in mini[_pp:_neg],
            "promoAttive = j.promozioni_attive === true;\n  aggiornaPromuoviProfilo();" in mini))
+    # (8 dic 2026, Andrea: «fallo vedere solo quando si apre il cassetto
+    # annunci») a gruppo chiuso il tasto non si vede
+    prova("...e si vede SOLO col cassetto «Annunci» aperto", True,
+          "#grpCatalogo:not(.open) #promuoviProfilo{display:none}" in mini)
     _pd = pezzo_js(mini, "const promuovibile = l =>", "\n/* LA FATTURA DI UNA PROMOZIONE")
     r = _node_banco("""
 const esc = s => String(s), fmt = n => String(n), fmtEur = n => String(n);
