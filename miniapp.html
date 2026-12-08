@@ -25290,6 +25290,9 @@ function mapOrder(o){
     /* il premio fedelta' del negozio (17 nov 2026): {soglia, premio},
        solo alle due parti e solo dove c'e' */
     premioFedelta:o.premio_fedelta||null,
+    /* (8 dic 2026) piu' premi nello stesso pacco: la lista intera; dal
+       server di ieri arriva solo il primo, e la lista e' lui */
+    premiFedelta:(o.premi_fedelta_ordine||(o.premio_fedelta?[o.premio_fedelta]:[])),
     /* la busta di consegna (ago 2026): nome e codice NON viaggiano
        mai in /api/orders — qui arrivano solo il quando (bustaIl =
        PRIMO deposito, 0 = mai) e le correzioni; il testo lo serve
@@ -35470,9 +35473,7 @@ function renderNegozio(v, annunci, feedback=[], esauriti=[]){
     /* IL PREMIO DA RISCUOTERE, sopra a tutto: e' la notizia per chi guarda */
     const risc = daRisc.length
       ? `<div class="trust-note nota-promessa" style="margin-top:12px">🎁
-          <span><b>Hai un premio da riscuotere:</b> nel pacco del tuo prossimo ordine qui trovi ${regalo(daRisc[0])}${
-          daRisc.length === 2 ? ' (e poi un altro, al seguente)'
-          : daRisc.length > 2 ? ` (e poi altri ${daRisc.length - 1}, uno per ordine)` : ''}.</span></div>` : '';
+          <span><b>Hai un premio da riscuotere:</b> nel pacco del tuo prossimo ordine qui trovi ${elencoPremi(daRisc, regalo)}.</span></div>` : '';
     return risc + (premi.length ? `<div class="trust-note nota-promessa" style="margin-top:12px">🎀
       <span>Premi fedeltà, nel pacco dopo: ${gradini}.${mio}</span></div>` : '');
   };
@@ -67666,18 +67667,27 @@ function notaChiusoDalTimer(o, s){
    nel momento in cui decide di comprare. La lista arriva da /api/me,
    per codice del negozio (il tg_id del venditore in vetrina non c'e'). */
 function notaPremioScheda(l){
-  const p = premioDaRiscuotereDi(l && l.negozio);
-  if (!p) return '';
-  return `<div class="trust-note nota-promessa">🎁 <span><b>Hai un premio da riscuotere</b> in questo negozio: nel pacco del tuo prossimo ordine trovi anche <b>${esc(p.premio)}</b>.</span></div>`;
+  const premi = premiDaRiscuotereDi(l && l.negozio);
+  if (!premi.length) return '';
+  return `<div class="trust-note nota-promessa">🎁 <span><b>Hai un premio da riscuotere</b> in questo negozio: nel pacco del tuo prossimo ordine trovi anche ${elencoPremi(premi)}.</span></div>`;
 }
-/* Il premio che il PROSSIMO ordine in quel negozio si porta dietro (o
-   null): il primo della lista, perche' i premi vanno uno per ordine e
-   nell'ordine delle soglie (aggancia_premi_fedelta). Un posto solo per
-   la scheda, il carrello e la cassa: tre filtri divergono al primo
-   ritocco. Per CODICE del negozio, la ragione della scheda qui sopra. */
-function premioDaRiscuotereDi(negozio){
-  if (!negozio) return null;
-  return (mieiPremiDaRiscuotere || []).find(p => p && p.premio && p.negozio === negozio) || null;
+/* I premi che il PROSSIMO ordine in quel negozio si porta dietro (lista,
+   vuota se nessuno): TUTTI, dall'8 dic 2026, perche' vanno tutti nello
+   stesso pacco (aggancia_premi_fedelta; prima uno per ordine, e il
+   carrello ne mostrava uno solo). Un posto solo per la scheda, il
+   carrello e la cassa: tre filtri divergono al primo ritocco. Per
+   CODICE del negozio, la ragione della scheda qui sopra. */
+function premiDaRiscuotereDi(negozio){
+  if (!negozio) return [];
+  return (mieiPremiDaRiscuotere || []).filter(p => p && p.premio && p.negozio === negozio);
+}
+/* «<b>A</b>», «<b>A</b> e <b>B</b>», «<b>A</b>, <b>B</b> e <b>C</b>»: i
+   regali in fila, la gemella di elenco_premi del server. Con `fa` ogni
+   nome passa da li' (il link del regalo nella pagina del negozio). */
+function elencoPremi(premi, fa){
+  const nomi = premi.map(fa || (p => `<b>${esc(p.premio)}</b>`));
+  return nomi.length < 2 ? (nomi[0] || '')
+    : nomi.slice(0, -1).join(', ') + ' e ' + nomi[nomi.length - 1];
 }
 /* IL PREMIO IN OMAGGIO NEL CARRELLO (4 dic 2026; Andrea: «se faccio un
    pacco coi suoi articoli quell'articolo non c'e' dentro il
@@ -67689,17 +67699,21 @@ function premioDaRiscuotereDi(negozio){
    viaggia nel corpo dell'ordine. «· 0 sats» e' il testo approvato da
    Andrea, e dice proprio questo: c'e', e non costa. */
 function rigaPremioOmaggio(negozio){
-  const p = premioDaRiscuotereDi(negozio);
-  if (!p) return '';
-  return `<div class="trust-note nota-promessa premio-omaggio">🎀 <span>Premio in omaggio: <b>${esc(p.premio)}</b> · 0 sats</span></div>`;
+  /* una riga per premio (8 dic 2026): vanno tutti nello stesso pacco */
+  return premiDaRiscuotereDi(negozio).map(p =>
+    `<div class="trust-note nota-promessa premio-omaggio">🎀 <span>Premio in omaggio: <b>${esc(p.premio)}</b> · 0 sats</span></div>`).join('');
 }
 function notaPremioFedelta(o){
-  const p = o && o.premioFedelta;
-  if (!p || !p.premio) return '';
-  const quanto = sogliaPremio(p.soglia, p.valuta === 'sats' ? 'sats' : 'eur');
+  /* (8 dic 2026) piu' premi nello stesso pacco: tutti in fila, e la
+     soglia detta e' la piu' alta (il server li manda per soglia) */
+  const premi = ((o && o.premiFedelta) || (o && o.premioFedelta ? [o.premioFedelta] : []))
+    .filter(p => p && p.premio);
+  if (!premi.length) return '';
+  const alta = premi[premi.length - 1];
+  const quanto = sogliaPremio(alta.soglia, alta.valuta === 'sats' ? 'sats' : 'eur');
   return o.role === 'seller'
-    ? `<div class="trust-note nota-promessa">🎀 <span><b>Premio fedeltà:</b> questo cliente ha superato ${quanto} di acquisti da te. Nel pacco metti <b>${esc(p.premio)}</b>.</span></div>`
-    : `<div class="trust-note nota-promessa">🎀 <span><b>Premio fedeltà:</b> hai superato ${quanto} di acquisti in questo negozio. Nel pacco trovi <b>${esc(p.premio)}</b>.</span></div>`;
+    ? `<div class="trust-note nota-promessa">🎀 <span><b>Premio fedeltà:</b> questo cliente ha superato ${quanto} di acquisti da te. Nel pacco metti ${elencoPremi(premi)}.</span></div>`
+    : `<div class="trust-note nota-promessa">🎀 <span><b>Premio fedeltà:</b> hai superato ${quanto} di acquisti in questo negozio. Nel pacco trovi ${elencoPremi(premi)}.</span></div>`;
 }
 function notaFermo(o){
   if (o.role!=='buyer' || o.state!=='locked') return '';

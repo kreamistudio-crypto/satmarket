@@ -38910,8 +38910,18 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   regalo fotografato) — da `premia_fedelta_negozio`, chiamata in
   `_sblocca_sats` dopo i distintivi, con l'avviso a tutti e due — e si
   AGGANCIA (`ordine_id`) al primo ordine della coppia pagato e non
-  spedito (`PREMI_STATI_AGGANCIO` = locked), uno per ordine; un ordine
-  morto (`PREMI_STATI_MORTI`) lo stacca. L'aggancio è PIGRO, in
+  spedito (`PREMI_STATI_AGGANCIO` = locked) — dall'8 dic 2026 TUTTI i
+  premi liberi insieme sullo stesso ordine (prima uno per ordine), e
+  `premi_fedelta_ordine` (lista) sulle righe di `/api/orders` accanto a
+  `premio_fedelta` (il primo, per i client in cache); un ordine
+  morto (`PREMI_STATI_MORTI`) lo stacca. IL RIALLINEO (8 dic 2026):
+  `riallinea_premi_fedelta` cancella i premi maturati e NON ancora su un
+  ordine che non combaciano più con la lista del negozio
+  (`_premio_combacia`: soglia, valuta, regalo) e rimatura dalla lista di
+  adesso; gira in `aggancia_premi_fedelta`, in `premia_fedelta_negozio`,
+  al salvataggio (`matura_clienti_del_negozio`, anche a lista vuota, e
+  senza riavvisare chi aveva già libera quella soglia) e prima di
+  leggere `premi_da_riscuotere`, su una connessione sua col suo commit. L'aggancio è PIGRO, in
   `premi_di_ordini` dentro `/api/orders` (scrittura idempotente su una
   GET, come i distintivi in /api/me), perché i pagamenti entrano da
   molte porte; lì matura anche in silenzio chi aveva già speso prima

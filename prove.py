@@ -222132,8 +222132,9 @@ def prove_premi_fedelta():
                  "soglie_del_negozio", "speso_nel_negozio",
                  "matura_premi_fedelta", "aggancia_premi_fedelta",
                  "_premio_da_riga", "premi_di_ordini", "premi_da_riscuotere",
-                 "premio_dell_ordine", "premio_al_pagamento",
-                 "matura_clienti_del_negozio"):
+                 "premi_dell_ordine", "premio_al_pagamento",
+                 "matura_clienti_del_negozio", "_premio_combacia",
+                 "riallinea_premi_fedelta", "premi_liberi"):
         exec(pezzo(nome), amb)
     leggi = amb["premi_fedelta_leggi"]
 
@@ -222205,6 +222206,13 @@ def prove_premi_fedelta():
             "stato, cambio_eur, prova) VALUES(?,?,?,?,?,?)",
             (c, v, sats, stato, cambio, prova_)).lastrowid
 
+    class _ConA:                 # la connessione del riallineo, la stessa
+        def __getattr__(self, n):
+            return getattr(con, n)
+
+        def close(self):
+            pass
+    amb["db"] = lambda: _ConA()
     speso = amb["speso_nel_negozio"]
     matura = amb["matura_premi_fedelta"]
     aggancia = amb["aggancia_premi_fedelta"]
@@ -222225,11 +222233,23 @@ def prove_premi_fedelta():
     con.execute("UPDATE utenti SET premi_fedelta=? WHERE tg_id=222",
                 (json.dumps([{"soglia": 100, "premio": "un'altra cosa"}]),))
     matura(con, 111, 222)
-    prova("il premio maturato resta fotografato anche se il negozio "
-          "cambia regalo", "la borsa", con.execute(
+    prova("la maturazione da sola non riscrive il premio", "la borsa",
+          con.execute(
               "SELECT premio FROM premi_fedelta_maturati").fetchone()[0])
+    # (8 dic 2026) il riallineo: un premio LIBERO segue la lista di adesso
+    riallinea = amb["riallinea_premi_fedelta"]
+    prova("cambiato il regalo, il premio libero lo segue (soglia tolta "
+          "detta)", ({100}, ["un'altra cosa"]),
+          (lambda t: (t[0], [n["premio"] for n in t[1]]))(
+              riallinea(con, 111, 222)))
     con.execute("UPDATE utenti SET premi_fedelta=? WHERE tg_id=222",
                 (json.dumps(premi),))
+    riallinea(con, 111, 222)
+    prova("...e torna la borsa quando torna la lista", ["la borsa"],
+          [r[0] for r in con.execute("SELECT premio FROM "
+                                     "premi_fedelta_maturati")])
+    prova("riallineare due volte non cambia niente", (set(), []),
+          riallinea(con, 111, 222))
 
     # --- l'aggancio ---
     def premio_di(oid):
@@ -222251,7 +222271,7 @@ def prove_premi_fedelta():
           amb["premi_da_riscuotere"](con, 111))
     nuovo = ordine("locked", 30)
     aggancia(con, 111, 222)
-    prova("un premio per ordine: il secondo resta senza", None,
+    prova("senza premi liberi un ordine nuovo resta senza", None,
           premio_di(nuovo))
     spedito = ordine("shipped", 30)
     aggancia(con, 111, 222)
@@ -222270,6 +222290,66 @@ def prove_premi_fedelta():
     aggancia(con, 111, 222)
     prova("passata la seconda soglia, la tazza sul prossimo ordine",
           "la tazza", premio_di(terzo))
+    # (8 dic 2026) il riallineo NON tocca un premio gia' in un pacco
+    con.execute("UPDATE utenti SET premi_fedelta=? WHERE tg_id=222",
+                (json.dumps([{"soglia": 300, "premio": "il vaso"}]),))
+    riallinea(con, 111, 222)
+    prova("lista cambiata: i premi gia' su un ordine restano", 
+          ["la borsa", "la tazza"],
+          [r[0] for r in con.execute("SELECT premio FROM premi_fedelta_"
+                                     "maturati ORDER BY soglia_eur")])
+    con.execute("UPDATE utenti SET premi_fedelta=? WHERE tg_id=222",
+                (json.dumps(premi),))
+
+    # --- (8 dic 2026) il caso di Luca: tre liste, un cliente a 85.000 ---
+    con.execute("INSERT INTO utenti(tg_id, nome, premi_fedelta, "
+                "premi_fedelta_valuta, negozio) VALUES(555,'Luca',?, "
+                "'sats','neg555')", (json.dumps(
+                    [{"soglia": 50_000, "premio": "l'aglio",
+                      "annuncio_id": 2}]),))
+    con.execute("INSERT INTO ordini(compratore_id, venditore_id, "
+                "prezzo_sats, stato) VALUES(111,555,85000,'released')")
+    riallinea(con, 111, 555)
+    con.execute("UPDATE utenti SET premi_fedelta=? WHERE tg_id=555",
+                (json.dumps([{"soglia": 80_000, "premio": "le chips",
+                              "annuncio_id": 1}]),))
+    prova("seconda lista: l'aglio della prima se ne va, matura le chips",
+          ["le chips"], [n["premio"] for n in riallinea(con, 111, 555)[1]])
+    con.execute("UPDATE utenti SET premi_fedelta=? WHERE tg_id=555",
+                (json.dumps([{"soglia": 50_000, "premio": "le chips",
+                              "annuncio_id": 1},
+                             {"soglia": 100_000, "premio": "l'aglio",
+                              "annuncio_id": 2}]),))
+    prova("terza lista: il carrello (da riscuotere) la segue subito, "
+          "senza aspettare un ordine", [(50_000, "le chips")],
+          [(x["soglia"], x["premio"]) for x in
+           amb["premi_da_riscuotere"](con, 111, 555)])
+    prova("terza lista (50.000 chips, 100.000 aglio): a 85.000 solo le "
+          "chips", [(50_000, "le chips")],
+          [(r[0], r[1]) for r in con.execute(
+              "SELECT soglia_eur, premio FROM premi_fedelta_maturati "
+              "WHERE venditore_id=555")])
+    con.execute("INSERT INTO ordini(compratore_id, venditore_id, "
+                "prezzo_sats, stato) VALUES(111,555,20000,'released')")
+    pacco = ordine("locked", 1, v=555)
+    aggancia(con, 111, 555)
+    secondo = ordine("locked", 1, v=555)
+    aggancia(con, 111, 555)
+    prova("passati i 100.000: chips e aglio TUTTI E DUE nel primo pacco",
+          (["le chips", "l'aglio"], []),
+          ([r[0] for r in con.execute(
+              "SELECT premio FROM premi_fedelta_maturati WHERE ordine_id=? "
+              "ORDER BY soglia_eur", (pacco,))],
+           [r[0] for r in con.execute(
+               "SELECT premio FROM premi_fedelta_maturati WHERE ordine_id=?",
+               (secondo,))]))
+    righe = [{"id": pacco, "compratore_id": 111, "venditore_id": 555,
+              "stato": "locked"}]
+    amb["premi_di_ordini"](con, righe, 555)
+    prova("la lista ordini li porta tutti, e il primo per i client vecchi",
+          (["le chips", "l'aglio"], "le chips"),
+          ([x["premio"] for x in righe[0].get("premi_fedelta_ordine", [])],
+           (righe[0].get("premio_fedelta") or {}).get("premio")))
 
     # --- la lista ordini: solo alle due parti ---
     righe = [{"id": terzo, "compratore_id": 111, "venditore_id": 222,
@@ -222330,7 +222410,7 @@ def prove_premi_fedelta():
             pass
     amb.update(db=lambda: _Con(), notifica=notifica, html=html,
                _fmt_sats=lambda n: f"{n:,}".replace(",", "."))
-    for nome in ("soglia_premio_testo", "riga_premio_pagato"):
+    for nome in ("soglia_premio_testo", "elenco_premi", "riga_premio_pagato"):
         exec(pezzo(nome), amb)
     exec("async " + pezzo("_avvisa_premi_maturati"), amb)
     exec("async " + pezzo("premia_fedelta_negozio"), amb)
@@ -222364,9 +222444,10 @@ def prove_premi_fedelta():
     _aio.run(amb["premia_fedelta_negozio"](111, 222))
     prova("due soglie insieme: UN messaggio per parte", [111, 222],
           [t for t, _ in detti])
-    prova("...con la cifra in sats e i due premi in fila", True,
-          all("2.500.000 sats" in t and "la borsa" in t
-              and "poi <b>la candela</b>" in t for _, t in detti))
+    prova("...con la cifra in sats e i due premi nello stesso pacco", True,
+          all("2.500.000 sats" in t
+              and "<b>la borsa</b> e <b>la candela</b>." in t
+              and "uno per ordine" not in t for _, t in detti))
     prova("il premio-articolo si fotografa con l'annuncio", (9, "sats"),
           tuple(con2.execute("SELECT annuncio_id, valuta FROM "
                              "premi_fedelta_maturati WHERE soglia_eur="
@@ -222382,41 +222463,55 @@ def prove_premi_fedelta():
                  "prezzo_sats, stato) VALUES(222,222,9000000,'released')")
     fatti = amb["matura_clienti_del_negozio"](con2, 222)
     prova("al salvataggio: solo chi ha concluso abbastanza, mai se stesso",
-          [(333, ["la borsa"], True)],
-          [(c, [n["premio"] for n in nuovi], av) for c, nuovi, av in fatti])
+          [(333, ["la borsa"], True, ["la borsa"])],
+          [(c, [n["premio"] for n in nuovi], av, [x["premio"] for x in tutti])
+           for c, nuovi, av, tutti in fatti])
     con2.execute("UPDATE utenti SET premi_fedelta=? WHERE tg_id=222",
                  (json.dumps([{"soglia": 1_000_000, "premio": "il segnalibro"},
                               {"soglia": 1_500_000, "premio": "la borsa"}]),))
     fatti = amb["matura_clienti_del_negozio"](con2, 222)
     prova("il freno delle 24 ore: matura, ma nessun secondo messaggio",
           sorted([(111, False), (333, False)]),
-          sorted((c, av) for c, _, av in fatti))
-
-    # --- il premio al momento del pagamento: il piu' VECCHIO per primo
-    # (con due valute in fila le soglie non si confrontano, l'eta' si') ---
+          sorted((c, av) for c, _, av, _t in fatti))
+    prova("...e la candela (2.500.000) non e' piu' in lista: tolta a 111",
+          ["il segnalibro", "la borsa"],
+          [x["premio"] for x in amb["premi_liberi"](con2, 111, 222)])
+    con2.execute("UPDATE utenti SET premi_fedelta=? WHERE tg_id=222",
+                 (json.dumps([{"soglia": 1_000_000, "premio": "il quaderno"},
+                              {"soglia": 1_500_000, "premio": "la borsa"}]),))
     con2.execute("UPDATE premi_fedelta_maturati SET maturato_il="
-                 "maturato_il-100 WHERE compratore_id=333 AND "
-                 "premio='la borsa'")
+                 "maturato_il-100000")         # fuori dal freno
+    prova("cambiato solo il regalo di una soglia libera: nessun avviso nuovo",
+          [], amb["matura_clienti_del_negozio"](con2, 222))
+    prova("...ma il premio libero e' gia' quello nuovo",
+          ["il quaderno", "la borsa"],
+          [x["premio"] for x in amb["premi_liberi"](con2, 333, 222)])
+
+    # --- il premio al momento del pagamento: TUTTI i liberi, in fila per
+    # soglia, nello stesso pacco (8 dic 2026) ---
     pagato = con2.execute(
         "INSERT INTO ordini(compratore_id, venditore_id, prezzo_sats, stato) "
         "VALUES(333,222,1000,'locked')").lastrowid
     p = amb["premio_al_pagamento"](con2, {"id": pagato, "compratore_id": 333,
                                           "venditore_id": 222})
-    prova("pagato l'ordine, il premio si aggancia SUBITO", "la borsa",
-          (p or {}).get("premio"))
-    prova("a chi vende: cosa mettere nel pacco, scappato", True,
-          "Nel pacco metti <b>la borsa</b>" in amb["riga_premio_pagato"](
-              p, "venditore") and "1.500.000 sats" in amb[
+    prova("pagato l'ordine, i premi si agganciano SUBITO, tutti",
+          ["il quaderno", "la borsa"], [x.get("premio") for x in p])
+    prova("a chi vende: cosa mettere nel pacco, scappato, la soglia alta",
+          True, "Nel pacco metti <b>il quaderno</b> e <b>la borsa</b>." in amb[
+              "riga_premio_pagato"](p, "venditore") and "1.500.000 sats" in amb[
               "riga_premio_pagato"](p, "venditore"))
     prova("a chi compra: cosa trova", True,
-          "trovi anche <b>la borsa</b>" in amb["riga_premio_pagato"](
-              p, "compratore"))
+          "trovi anche <b>il quaderno</b> e <b>la borsa</b>." in amb[
+              "riga_premio_pagato"](p, "compratore"))
+    prova("un premio solo: senza «e»", True,
+          "trovi anche <b>la borsa</b>." in amb["riga_premio_pagato"](
+              p[1:], "compratore"))
     prova("il regalo con l'HTML dentro esce scappato", True,
           "&lt;b&gt;" in amb["riga_premio_pagato"](
               {"soglia": 10, "premio": "<b>", "valuta": "eur"}, "compratore"))
     prova("senza premio nessuna riga", "", amb["riga_premio_pagato"](
         None, "venditore"))
-    prova("a se stessi niente", None, amb["premio_al_pagamento"](
+    prova("a se stessi niente", [], amb["premio_al_pagamento"](
         con2, {"id": 1, "compratore_id": 222, "venditore_id": 222}))
 
     # --- le sentinelle sul server ---
@@ -222489,7 +222584,8 @@ def prove_premi_fedelta():
     scheda = pezzo_js(mini, "function notaPremioScheda(l){", "\n}\n") + "\n}\n"
     # il premio in omaggio nel carrello e nella cassa (4 dic 2026): il
     # giudice unico della lista e la riga «· 0 sats»
-    di_negozio = pezzo_js(mini, "function premioDaRiscuotereDi(negozio){", "\n}\n") + "\n}\n"
+    di_negozio = (pezzo_js(mini, "function premiDaRiscuotereDi(negozio){", "\n}\n") + "\n}\n"
+                  + pezzo_js(mini, "function elencoPremi(premi, fa){", "\n}\n") + "\n}\n")
     omaggio = pezzo_js(mini, "function rigaPremioOmaggio(negozio){", "\n}\n") + "\n}\n"
     # il prezzo nella tendina del regalo (4 dic 2026): nella valuta
     # delle soglie, l'altra col «≈» e solo col cambio vero
@@ -222519,7 +222615,11 @@ def prove_premi_fedelta():
           "omaggioAltrove: rigaPremioOmaggio('neg999'),"
           "omaggioSenza: rigaPremioOmaggio(undefined),"
           "prezziVivi, prezziMuti,"
-          "niente: notaPremioFedelta({role:'buyer', premioFedelta:null})}));\n")
+          "niente: notaPremioFedelta({role:'buyer', premioFedelta:null}),"
+          "dueVende: notaPremioFedelta({role:'seller', premiFedelta:[p, {soglia:200, premio:'la tazza'}]}),"
+          "dueScheda: (mieiPremiDaRiscuotere.push({negozio:'neg222', premio:'le chips'}), notaPremioScheda({negozio:'neg222'})),"
+          "dueOmaggio: rigaPremioOmaggio('neg222'),"
+          "treElenco: elencoPremi([{premio:'a'},{premio:'b'},{premio:'c'}])}));\n")
     r = _node_banco(js)
     if r is None:
         salta("la riga del premio in node", "node non c'e'")
@@ -222542,6 +222642,20 @@ def prove_premi_fedelta():
           in r.get("omaggio", ""))
     prova("...un altro negozio, o il negozio che non si sa: niente",
           ["", ""], [r.get("omaggioAltrove"), r.get("omaggioSenza")])
+    # (8 dic 2026) piu' premi nello stesso pacco
+    prova("due premi sull'ordine: in fila, la soglia piu' alta", True,
+          "Nel pacco metti <b>la &lt;borsa></b> e <b>la tazza</b>." in r.get("dueVende", "")
+          and "200 €" in r.get("dueVende", ""))
+    prova("due premi da riscuotere: la scheda li dice tutti e due", True,
+          "trovi anche <b>la &lt;tazza></b> e <b>le chips</b>." in r.get("dueScheda", ""))
+    prova("...e il carrello ha una riga «Premio in omaggio» per ognuno", 2,
+          r.get("dueOmaggio", "").count("Premio in omaggio:"))
+    prova("tre regali: «a, b e c»", "<b>a</b>, <b>b</b> e <b>c</b>",
+          r.get("treElenco"))
+    prova("la pagina del negozio: tutti in fila, niente «uno per ordine»", True,
+          "trovi ${elencoPremi(daRisc, regalo)}." in mini
+          and "e poi un altro, al seguente" not in mini
+          and "premiFedelta:(o.premi_fedelta_ordine||" in mini)
     prova("la riga sta nel carrello e nella cassa, fuori dal totale", True,
           'id="paccoPremio"' in mini
           and "pr.innerHTML = rigaPremioOmaggio(" in mini

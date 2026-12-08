@@ -1642,3 +1642,9 @@ frase: Il Profilo è più ordinato. Sotto la tua scheda c'è il Podio di Baratto
 dove: scheda Profilo: il Podio sotto la tua scheda, il riquadro dei sette giorni, il gruppo nero «$₿aratto» e il gruppo «Quando vendi».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-08 · premi-fedelta-tutti
+frase: Premi fedeltà: se in un negozio hai più premi da riscuotere, adesso arrivano tutti nello stesso pacco, e nel carrello vedi una riga «🎀 Premio in omaggio» per ognuno. E se il negozio cambia le soglie o i regali, i premi che non hai ancora ricevuto seguono la lista nuova.
+dove: il carrello di quel negozio e «Controlla il carrello»; la scheda degli articoli e la pagina del negozio; Profilo → 🎀 Premi fedeltà.
+leva: PREMI_FEDELTA_ATTIVI
+pubblico: sì
