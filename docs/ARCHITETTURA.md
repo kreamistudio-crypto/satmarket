@@ -14390,6 +14390,13 @@
   640px, finestra 400×800): senza la classe il bordo alto passava da
   −534 a 112 in 200ms, con la classe sta a 112 da subito. Verbale:
   CANTIERI, «Il foglio che volava chiudendo la tastiera».
+  IL GEMELLO, CHIUDERE A TASTIERA SU (8 dic 2026, revisione della
+  promozione): tolto `.open` mentre c'è `con-tastiera`, il foglio esce
+  dalla regola della posizione e correva da −100% a 100% ancorato a
+  `bottom:0`, cioè attraversava lo schermo dall'alto. Nella stessa media
+  query `html.con-tastiera .sheet:not(.open):not(.pieno){transition:none}`
+  spegne solo la corsa: il foglio sparisce sul posto, e la posizione
+  dei chiusi resta quella di sempre (una sentinella lo guarda).
   IL TOTALE IN SUPERFICIE (ago 2026, decisione di Andrea che EMENDA
   «LA CIFRA RESTA L'UNITARIO» qui sopra — e la emenda per METÀ, che è
   la riga da leggere due volte): **la superficie parla il totale, la

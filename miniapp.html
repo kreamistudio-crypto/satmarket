@@ -15558,6 +15558,18 @@
         calc(100dvh / var(--fs-zoom,1) - var(--tastiera,0px))));
       bottom:auto;
       transform:translateY(-100%)}
+    /* ⚠️ E IL FOGLIO CHIUSO A TASTIERA SU SPARISCE, NON VOLA (8 dic
+       2026, dalla revisione della promozione; misurato in Chromium col
+       CSS vero). Chiudendo dal velo, dalla ✕ o da «Annulla» mentre la
+       tastiera e' ancora su, `closeSheet` toglie `.open` e il foglio
+       esce dalla regola qui sopra: ancora di colpo a `bottom:0` e
+       transform da -100% a 100%, con la scivolata riaccesa — partiva
+       un'altezza intera sopra il suo posto e attraversava lo schermo
+       in discesa. Solo la CORSA si spegne: la posizione dei chiusi
+       resta quella di sempre (`bottom:0`, `translateY(100%)`), e la
+       visibilita' va via subito invece che a fine scivolata. Il gemello
+       della tastiera che scende: `html.tastiera-scende`. */
+    html.con-tastiera .sheet:not(.open):not(.pieno){transition:none}
   }
   /* SOTTO UN FOGLIO APERTO LA PAGINA NON SCORRE (18 set 2026): la
      classe la mette fermaPaginaSotto guardando il velo, che si accende

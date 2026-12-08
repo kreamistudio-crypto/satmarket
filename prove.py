@@ -142120,6 +142120,7 @@ def prove_foglio_tastiera_iphone():
     # sta il foglio lo decideva ancora `bottom:0` + `--tastiera`, due
     # fonti. Ora il fondo del foglio e' il fondo della finestra visibile.
     _k = nudo.find("html.con-tastiera .sheet.open:not(.pieno){\n      top:")
+    _CHIUSO_SPARISCE = "html.con-tastiera .sheet:not(.open):not(.pieno){transition:none}"
     _pos = nudo[_k:nudo.index("}", _k)] if _k >= 0 else ""
     prova("a tastiera su il foglio dal basso si appende al FONDO della "
           "finestra visibile", True,
@@ -142136,8 +142137,21 @@ def prove_foglio_tastiera_iphone():
     _prima = nudo[:_k] if _k >= 0 else ""
     prova("...solo l'APERTO, solo i non pieni, solo sotto i 768px", True,
           _k >= 0 and _prima.rstrip().endswith("@media (max-width:767px),(orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5){")
-          and "html.con-tastiera .sheet:not(" not in nudo
+          and "html.con-tastiera .sheet:not(" not in nudo.replace(_CHIUSO_SPARISCE, "")
           and "html.con-tastiera .sheet{" not in nudo)
+    # IL FOGLIO CHIUSO A TASTIERA SU SPARISCE, NON VOLA (8 dic 2026,
+    # revisione della promozione). Tolto `.open` con la tastiera su, il
+    # foglio usciva dalla regola della posizione: ancora a `bottom:0` e
+    # transform da -100% a 100% con la scivolata accesa — in Chromium,
+    # col CSS vero, il bordo alto correva da sopra lo schermo fino in
+    # fondo. L'unica regola dei chiusi a tastiera su e' quella che spegne
+    # la CORSA, nella stessa media query: la posizione non la tocca.
+    _mq = nudo[_k:]
+    _mq = _mq[:_mq.find("\n  }") + 4] if _k >= 0 else ""
+    prova("chiuso a tastiera su, il foglio dal basso sparisce senza "
+          "attraversare lo schermo (solo la corsa, solo sotto i 768px)",
+          [True, False], [_CHIUSO_SPARISCE in _mq,
+                          "top:" in _CHIUSO_SPARISCE or "transform:" in _CHIUSO_SPARISCE])
     # VALE PER TUTTI I FOGLI DAL BASSO, non per un elenco: la regola e'
     # sulla classe. Qui si guarda che i quattro nominati nel giro dal
     # vivo SIANO fogli dal basso qualunque — `.sheet` e non `.pieno` —
