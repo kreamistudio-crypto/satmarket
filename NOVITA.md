@@ -1327,7 +1327,7 @@ pubblico: sì
 
 ## 2026-12-04 · salvadanaio
 frase: Chi vende sats ha un cassetto nuovo nel Profilo, «🐷 Salvadanaio di vendita»: versa dei sats, sceglie il premio e dove riceve gli euro, e chi paga un oggetto in euro con $₿aratto li prende subito, senza aspettarlo. Quando gli euro arrivano tocca «Ho ricevuto gli euro» dal bot; ha lo 0,1% di sconto sulla commissione e ritira quando vuole.
-dove: Profilo → Incassi → «🐷 Salvadanaio di vendita»; per chi compra, la cassa di un annuncio → «€ Paghi in euro».
+dove: Profilo → Wallet e incassi → il cassetto «Salvadanaio» (il «Salvadanaio $₿aratto»; fino al 7 dicembre «🐷 Salvadanaio di vendita»); per chi compra, la cassa di un annuncio → «€ Paghi in euro».
 leva: SALVADANAIO_ATTIVO (per ora solo i moderatori)
 pubblico: no
 
@@ -1561,7 +1561,7 @@ pubblico: sì
 
 ## 2026-12-07 · sbaratto-usdt
 frase: Con $₿aratto ora paghi anche in USDT, su Tron, Ethereum o Solana: in cassa, nella linguetta sopra il tasto nero, scegli € Euro o USDT. Chi vende dal salvadanaio di vendita può ricevere USDT, e in home la linguetta dice «Non hai sats? Paga in euro o USDT».
-dove: la cassa di un oggetto (sotto il tasto «$₿aratto»), la pagina dell'ordine («Manda N USDT su …»), il cassetto «Salvadanaio di vendita» («Come ricevi euro o USDT») e la home.
+dove: la cassa di un oggetto (sotto il tasto «$₿aratto»), la pagina dell'ordine («Manda N USDT su …»), il cassetto «Salvadanaio» del Profilo, il «Salvadanaio $₿aratto» («Come ricevi euro o USDT») e la home.
 leva: VIA_EURO_USDT
 pubblico: no
 
