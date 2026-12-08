@@ -22039,7 +22039,10 @@ def prove_barattolo_in_striscia():
     # (8 dic 2026, Andrea: «il podio di barattolo mettilo sotto la card,
     # perche' rispecchia i punti di me stesso») non piu' sotto la Streak
     prova("...subito sotto la card, prima della serie dei giorni", True,
-          bool(re.search(r"barraXpMiaHTML\([^)]*\)\}\s*</div>\s*\$\{/\*[^*]*\*/\s*"
+          bool(re.search(r"barraXpMiaHTML\([^)]*\)\}\s*"
+                         # (8 dic 2026 sera) i tondi in fondo, sotto la barra
+                         r"(?:\$\{/\*[^*]*\*/\s*tc\.alto\}\$\{tc\.basso\}\s*)?"
+                         r"</div>\s*\$\{/\*[^*]*\*/\s*"
                          r"mercatoClassificaPortaHTML\(\)\}\s*\$\{/\*[^*]*\*/\s*serieClassificaPortaHTML\(mySerie\)\}",
                          mini)))
     prova("...e si chiama come ha scelto Andrea", True,
