@@ -4470,7 +4470,9 @@
   .scambi-testa:not(.vuota) .scena-sotto{grid-area:2/1;margin:4px 0 0;max-width:none;white-space:nowrap}
   .scambi-testa:not(.vuota) #p2pMieiTesta{grid-area:2/2}
   .scambi-testa:not(.vuota) #p2pMieiTesta:empty{display:none}
-  .scambi-testa:not(.vuota) .scambi-img{position:absolute;right:2px;top:-20px;
+  /* (8 dic 2026, sera) un filo piu' giu': da -20 a -8 (Andrea dalla prova in
+     produzione: le monete uscivano dall'inquadratura del telefono) */
+  .scambi-testa:not(.vuota) .scambi-img{position:absolute;right:2px;top:-8px;
     height:104px;width:auto;z-index:2}
   .scambi-testa:not(.vuota) .scena-tit{max-width:52%}
   .scambi-testa.vuota .scena-tit,.scambi-testa.vuota .scena-sotto{display:none}
@@ -14587,7 +14589,9 @@
      riga sotto che va a capo accanto alle monete */
   .swap-scena{margin-bottom:16px;padding-bottom:16px}
   .swap-scena .scena-tit{font-size:34px;color:#FFA53A}
-  .swap-scena .scena-img{height:100px;top:-24px;right:2px}
+  /* (8 dic 2026, sera) piu' giu', da -24 a -6: in produzione uscivano dallo
+     schermo in alto (Andrea: «troppo spostate verso l'alto») */
+  .swap-scena .scena-img{height:100px;top:-6px;right:2px}
   .swap-scena .scena-sotto{max-width:58%;line-height:1.3}
   html:not([data-tema="scuro"]) .swap-scena .scena-tit{color:#D96A00}
   .swap-vuoto{margin:0 var(--pad) 12px;font-size:14.5px;font-weight:700;color:var(--muted)}
