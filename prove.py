@@ -252006,7 +252006,23 @@ chiudiTendaAmazon(true); corri();
 // l'offerta sparisce: sparisce tutto
 offerte = []; portaAmazonBarra(); corri();
 const sparita = foto();
-console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa, rientrata, scrive, sparita, dalBollino,
+// LO SCOPPIO RIPARTE CON UNO SCONTO PIU' ALTO (8 dic 2026 sera, scelta di
+// Andrea): lo stesso −17% non riscoppia, un −24% si', il ritorno al −17% e
+// poi al −24% no; il vecchio «1» della sessione vale −1%
+const scoppia = () => { const s = timer.some(t => t[1] === 900); corri(); return s; };
+const riparte = [];
+offerte = [{id: 'a', premio: 19, risparmio: 0.1778, min: 25, max: 200}];
+portaAmazonBarra(); riparte.push([scoppia(), P.hidden, mem.AMAZON_TESTA_VISTA]);
+offerte = [{id: 'b', premio: 25, risparmio: 0.2388, min: 25, max: 200}];
+portaAmazonBarra(); riparte.push([scoppia(), mem.AMAZON_TESTA_VISTA]); spegniAmazonBarra(true);
+offerte = [{id: 'a', premio: 19, risparmio: 0.1778, min: 25, max: 200}];
+portaAmazonBarra(); riparte.push([scoppia(), mem.AMAZON_TESTA_VISTA]);
+offerte = [{id: 'b', premio: 25, risparmio: 0.2388, min: 25, max: 200}];
+portaAmazonBarra(); riparte.push([scoppia(), mem.AMAZON_TESTA_VISTA]);
+mem.AMAZON_TESTA_VISTA = '1'; offerte = []; portaAmazonBarra(); corri();
+offerte = [{id: 'a', premio: 19, risparmio: 0.1778, min: 25, max: 200}];
+portaAmazonBarra(); riparte.push([scoppia(), mem.AMAZON_TESTA_VISTA]);
+console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa, rientrata, scrive, sparita, dalBollino, riparte,
   sbircia: [sbircia, sbirciaDopo, sbirciaTocco],
   ms: BZ_AMAZON_BARRA_MS, tenda: /class="amz-tasto"/.test(T.innerHTML) || T.innerHTML === ''}));
 """
@@ -252057,6 +252073,10 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
            pv.index("vaiP2P();") < pv.index("setLatoP2P('compro', true);") < pv.index("apriBarattozonP2P();")])
     prova("mai sopra chi sta scrivendo nella barra", [False, True, False, False, False], r3.get("scrive"))
     prova("l'offerta sparisce: sparisce tutto, bollino compreso", [True, True, True, False, False], r3.get("sparita"))
+    prova("LO SCOPPIO RIPARTE CON UNO SCONTO PIU' ALTO (scelta di Andrea, 8 dic sera): lo "
+          "stesso −17% resta il bollino, un −23% riscoppia una volta, tornare al −17% e poi "
+          "al −23% no; chi aveva il vecchio «1» lo rivede una volta",
+          [[False, False, "17"], [True, "23"], [False, "23"], [False, "23"], [True, "17"]], r3.get("riparte"))
     prova("il tasto della card e' rettangolare coi bordi tondi, come i tasti di Barattolo (Andrea)",
           True, ".occ-amazon .amz-tasto{display:block;margin-top:12px;padding:12px 14px;border-radius:var(--b-r,14px);" in mini)
     prova("lo scoppio e l'onda solo a chi non ha chiesto meno movimento", True,
