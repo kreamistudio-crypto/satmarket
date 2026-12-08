@@ -6946,7 +6946,11 @@
   nella valuta del listino (gli altri «valuta»), prezzo in percentuale
   da −90 a +200 (sats interi a metà in su, euro al centesimo, mai sotto
   il minimo: `_mm_percento_su`), quantità assoluta, il costo standard
-  di spedizione del negozio (i giudici `_sped_std_*` di sopra), la
+  di spedizione del negozio (i giudici `_sped_std_*` di sopra),
+  «🌍 Togli l'estero» (8 dic 2026: la mappa delle zone ridotta alla
+  sola `dom`, le tariffe nelle colonne intatte; fuori chi non spedisce
+  e chi ha la spunta `non_spedisce_casa`, giudice `_mm_estero_escluso`,
+  e «uguale» chi l'estero non l'ha già), la
   categoria (sottovoce rifatta, condizione tolta verso una categoria
   che non la chiede, «condizione» nel verso opposto), pausa (lo zero
   della ricarica: stato `venduto`, quantità 0), riattiva (i pezzi di

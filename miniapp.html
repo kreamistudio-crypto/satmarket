@@ -69296,8 +69296,9 @@ function aggiornaBottoneMM(){
 const AZIONI_MM = [
   ['prezzo', '💶 Prezzo'], ['percento', '％ Prezzo in %'],
   ['quantita', '🔢 Quantità'], ['spedizione', '🚚 Spedizione'],
-  ['categoria', '🏷️ Categoria'], ['pausa', '⏸ Metti in pausa'],
-  ['riattiva', '▶ Riattiva'], ['elimina', '🗑 Elimina']];
+  ['estero', '🌍 Togli l\'estero'], ['categoria', '🏷️ Categoria'],
+  ['pausa', '⏸ Metti in pausa'], ['riattiva', '▶ Riattiva'],
+  ['elimina', '🗑 Elimina']];
 
 /* LE PAROLE DEI MOTIVI, singolare e plurale, scritte per stare dopo
    «N non modificati:» — la frase chiesta da Andrea («3 non modificati:
@@ -69382,6 +69383,7 @@ function descriviAzioneMM(azione, par){
     }
     case 'quantita': return `${fmt(Number(par.quantita) || 0)} pezz${Number(par.quantita) === 1 ? 'o' : 'i'} ciascuno`;
     case 'spedizione': return 'il costo di spedizione standard';
+    case 'estero': return 'spedizione all\'estero tolta';
     case 'categoria': return `categoria «${par.categoria || ''}»`;
     case 'pausa': return 'messi in pausa';
     case 'riattiva': return 'di nuovo in vetrina';
@@ -69404,6 +69406,8 @@ function righeCambioMM(v, azione){
     return [`${EMOJI_CAT[v.prima] || '📦'} ${v.prima} → ${EMOJI_CAT[v.dopo] || '📦'} ${v.dopo}`
       + (v.condizione_via ? ' (la condizione si toglie)' : '')];
   if (azione === 'spedizione') return righeCambioSpedStd(v);
+  if (azione === 'estero')
+    return [`🌍 Spedisce all'estero → solo nel tuo paese`];
   return ['si elimina'];
 }
 /* LA FOTO NEL FOGLIO (19 ott 2026, cantiere modifica-massiva-foto): la
@@ -69583,6 +69587,8 @@ function htmlCosaMM(err){
     h += mySpedStd
       ? nota(`Porta sugli annunci il tuo costo standard: <b>a casa ${esc(cifraStdSalvato(mySpedStd))}</b>. Lo cambi in «📦 Come spedisci».`)
       : `<div class="sped-std-errore">Scrivi prima il costo di spedizione standard in «📦 Come spedisci».</div>`;
+  } else if (a === 'estero'){
+    h += nota('Spediranno solo nel tuo paese, allo stesso prezzo di adesso. Se un giorno vuoi rimettere l\'estero su un annuncio: Modifica, «🌍 Spedizione internazionale».');
   } else if (a === 'categoria'){
     h += `<div class="field mm-campo"><label for="mmCategoria">La categoria nuova</label>
       <select id="mmCategoria" onchange="mm.campi.categoria=this.value"><option value="">Scegli…</option>${
@@ -69647,7 +69653,8 @@ function htmlAnteprimaMM(err){
   /* il verbo e' il gesto quando il gesto e' uno stato: «Stai
      eliminando 6 annunci», non «Stai cambiando 6 annunci: eliminati» */
   const verboTesta = {elimina: 'Stai eliminando', pausa: 'Stai mettendo in pausa',
-                      riattiva: 'Stai rimettendo in vetrina'}[d.azione];
+                      riattiva: 'Stai rimettendo in vetrina',
+                      estero: 'Stai togliendo l\'estero da'}[d.azione];
   let h = `<div class="sped-std-testa">${!n ? 'Nessun annuncio da cambiare.'
     : verboTesta ? `${verboTesta} <b>${nAnnunciMM(n)}</b>.`
     : `Stai cambiando <b>${nAnnunciMM(n)}</b>: ${esc(descriviAzioneMM(d.azione, d.parametri))}.`}</div>`;

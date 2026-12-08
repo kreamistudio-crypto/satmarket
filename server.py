@@ -70480,8 +70480,8 @@ MM_TETTO = 100
 MM_ANNULLA_S = 24 * 3600          # la finestra dell'«↩︎ Annulla»
 MM_PERCENTO_MIN, MM_PERCENTO_MAX = -90, 200
 MM_ELENCO_MAX = 1000              # le righe da cui si sceglie
-MM_AZIONI = ("prezzo", "percento", "quantita", "spedizione", "categoria",
-             "pausa", "riattiva", "elimina")
+MM_AZIONI = ("prezzo", "percento", "quantita", "spedizione", "estero",
+             "categoria", "pausa", "riattiva", "elimina")
 # LE PAROLE DEI MOTIVI stanno nel client (MOTIVI_MM); qui i CODICI, e
 # una prova li tiene in pari. Dalla spedizione in blocco arrivano
 # anche i suoi (ritiro, digitale, servizio, senza_consegna, no_casa,
@@ -70496,7 +70496,8 @@ MM_MOTIVI = ("sparito", "nostr", "negozio", "asta", "revisione", "esaurito",
 _MM_FAMIGLIA = {"prezzo": "prezzo", "percento": "prezzo",
                 "quantita": "quantita", "pausa": "quantita",
                 "riattiva": "quantita", "categoria": "categoria",
-                "spedizione": "spedizione", "elimina": "elimina"}
+                "spedizione": "spedizione", "estero": "estero",
+                "elimina": "elimina"}
 _MM_ISTANTANEA = {
     "prezzo": ("stato", "valuta", "prezzo_sats", "prezzo_eur",
                "lampo_percento", "lampo_scadenza"),
@@ -70504,6 +70505,8 @@ _MM_ISTANTANEA = {
     "categoria": ("stato", "categoria", "sottocategoria", "condizione",
                   "consegna"),
     "spedizione": _SPED_STD_ISTANTANEA + ("spedizione_zone",),
+    "estero": ("stato", "consegna", "non_spedisce_casa", "solo_punto",
+               "spedizione_zone"),
     "elimina": ("stato",),
 }
 # Le SOLE colonne che questo gesto scrive: i nomi entrano nell'UPDATE
@@ -70708,6 +70711,25 @@ def _mm_escluso(a, azione: str, vivi: int, saldi: int, offerte: int,
             return "cambio"
     if fam == "spedizione":
         return _sped_std_escluso(a, vivi, cambio)
+    if fam == "estero":
+        return _mm_estero_escluso(a)
+    return ""
+
+
+def _mm_estero_escluso(a) -> str:
+    """«🌍 Togli l'estero» (8 dic 2026, dalla domanda di un venditore
+    dopo l'avviso dell'estero migrato: «posso toglierla a tutti insieme
+    o devo aprirli uno a uno?»). Le regole comuni le ha gia' dette
+    `_mm_escluso`; qui le due del gesto: chi non spedisce non ha un
+    estero da togliere, e chi spedisce SOLO all'estero (la spunta «non
+    spedisco nel mio paese») resterebbe senza nessuna strada — un
+    annuncio che non si puo' comprare, fatto da un tocco in blocco."""
+    consegna = a["consegna"] or ""
+    if consegna not in ("spedizione", "entrambe"):
+        return {"ritiro": "ritiro", "digitale": "digitale",
+                "servizio": "servizio"}.get(consegna, "senza_consegna")
+    if _non_spedisce_casa(a):
+        return "no_casa"
     return ""
 
 
@@ -70772,6 +70794,18 @@ async def _mm_nuovi(a, azione: str, par: dict, cambio: float, std,
             a, nuovi["spedizione_sats"], nuovi["spedizione_eur"])
         extra["convertito"] = convertito
         return nuovi, "", extra
+    if azione == "estero":
+        # la mappa con la sola casa, com'era: il costo per il tuo paese
+        # non si tocca (sta anche nelle colonne, che qui non si
+        # scrivono). Senza `dom` nella mappa la casa e' gia' quella delle
+        # colonne (`_zona_offerta`), e la mappa vuota la dice uguale.
+        zone = _zone_annuncio(a)
+        estere = [z for z in zone if z != "dom"]
+        if not estere:
+            return None, "uguale", extra
+        casa = {"dom": zone["dom"]} if "dom" in zone else {}
+        extra["zone"] = len(estere)
+        return {"spedizione_zone": zone_json(casa)}, "", extra
     # dal negozio collegato Elimina ESCLUDE (21 nov 2026): la panchina,
     # come il gesto singolo (`_escludi_dal_negozio`)
     return {"stato": "escluso" if dal_negozio_collegato(a) else "rimosso"}, \
@@ -70798,6 +70832,8 @@ def _mm_vista(a, azione: str, nuovi: dict, extra: dict) -> dict:
         voce["prima"] = _sped_std_tre(a)
         voce["dopo"] = _sped_std_tre({**dict(a), **nuovi})
         voce["convertito"] = extra.get("convertito", False)
+    elif fam == "estero":
+        voce["prima"], voce["dopo"] = extra.get("zone", 0), 0
     return voce
 
 
@@ -71210,7 +71246,7 @@ async def mm_applica(req: Request, x_tg_init_data: str = Header(""),
 _MM_INVERSA = {"prezzo": "percento", "percento": "percento",
                "quantita": "quantita", "pausa": "riattiva",
                "riattiva": "pausa", "categoria": "categoria",
-               "spedizione": "spedizione"}
+               "spedizione": "spedizione", "estero": "estero"}
 
 
 @app.post("/api/me/modifica-massiva/annulla")

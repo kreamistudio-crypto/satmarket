@@ -214250,6 +214250,7 @@ def prove_modifica_massiva():
                          ("NOMI_ORIGINE = {", "}\n"),
                          ("CATEGORIE = (", ")\n\n"),
                          ("CATEGORIE_SENZA_CONDIZIONE = frozenset(", ")\n"),
+                         ("ZONE_SPEDIZIONE = (", ")\n"),
                          ("MM_TETTO = ", "\n\n\n")):
         i = src.index(inizio)
         exec(src[i:src.index(fine, i) + len(fine)], amb)
@@ -214260,7 +214261,9 @@ def prove_modifica_massiva():
                  "_mm_percento_su", "_mm_escluso", "_mm_gesto",
                  "_mm_toccato_dopo", "_mm_annullabile",
                  # (21 nov 2026) Elimina su un negozio collegato esclude
-                 "dal_negozio_collegato"):
+                 "dal_negozio_collegato",
+                 # (8 dic 2026) «🌍 Togli l'estero»
+                 "_mm_estero_escluso", "_zone_annuncio", "zone_json"):
         exec(pezzo(nome), amb)
     exec("async " + pezzo("_mm_nuovi"), amb)
     amb["sottocategoria_valida"] = lambda c, s: ""
@@ -214445,6 +214448,49 @@ def prove_modifica_massiva():
     prova("l'eliminazione e' lo stato rimosso", {"stato": "rimosso"},
           nuovi(riga(), "elimina")[0])
 
+    # «🌍 Togli l'estero» (8 dic 2026): la mappa resta con la sola casa
+    estere = [z for z in amb["ZONE_SPEDIZIONE"] if z != "dom"]
+    migrata = json.dumps({z: {"sats": 3000, "eur": 0.0}
+                          for z in amb["ZONE_SPEDIZIONE"]})
+    n_e, m_e, x_e = nuovi(riga(spedizione_zone=migrata), "estero")
+    prova("togli l'estero: resta la casa com'era, e l'anteprima conta "
+          "i continenti tolti",
+          ({"dom": {"sats": 3000, "eur": 0.0}}, "", len(estere)),
+          (json.loads(n_e["spedizione_zone"]), m_e, x_e.get("zone")))
+    prova("...scrive SOLO la mappa delle zone",
+          ["spedizione_zone"], sorted(n_e))
+    prova("...la casa in euro resta in euro",
+          {"dom": {"sats": 0, "eur": 6.5}},
+          json.loads(nuovi(riga(valuta="eur", spedizione_zone=json.dumps(
+              {"dom": {"sats": 0, "eur": 6.5}, "eu": {"sats": 0, "eur": 15.0}})),
+              "estero")[0]["spedizione_zone"]))
+    prova("...senza estero e' «uguale» (sola casa, mappa vuota, "
+          "mappa storta)", ["uguale"] * 3,
+          [nuovi(riga(spedizione_zone=z), "estero")[1] for z in (
+              json.dumps({"dom": {"sats": 3000, "eur": 0.0}}), "", "{rotto")])
+    senza_casa = nuovi(riga(spedizione_zone=json.dumps(
+        {"eu": {"sats": 9000, "eur": 0.0}})), "estero")
+    prova("...una mappa senza casa ma con l'Europa torna vuota "
+          "(la casa e' quella delle colonne)", ("", ""),
+          (senza_casa[0]["spedizione_zone"], senza_casa[1]))
+    prova("...chi non spedisce resta fuori col suo motivo",
+          ["ritiro", "digitale", "servizio", "senza_consegna"],
+          [motivo(riga(consegna=c), "estero")
+           for c in ("ritiro", "digitale", "servizio", "")])
+    prova("...chi spedisce SOLO all'estero resta fuori: senza resterebbe "
+          "invendibile", "no_casa",
+          motivo(riga(non_spedisce_casa=1), "estero"))
+    prova("...l'ordine vivo e l'esaurito lo fermano come la spedizione",
+          ("ordine", "esaurito"),
+          (motivo(riga(), "estero", vivi=1),
+           motivo(riga(stato="venduto", quantita=0), "estero")))
+    prova("...e il «ritiro o spedizione» si', la spedizione gratis pure",
+          ("", ""), (motivo(riga(consegna="entrambe"), "estero"),
+                     motivo(riga(spedizione_sats=0), "estero")))
+    prova("...l'annulla lo rigiudica col suo stesso gesto", "estero",
+          re.search(r'"estero": "(\w+)"', src[src.index("_MM_INVERSA = {"):
+                                             ]).group(1))
+
     g = amb["_mm_gesto"]
     prova("i gesti verso il mondo",
           ["ritira", "sold", "active", "aggiorna", "", "aggiorna"],
@@ -214606,11 +214652,13 @@ def prove_modifica_massiva():
     prova("un motivo sconosciuto non esplode", "per un altro motivo",
           o.get("ignoto"))
     prova("cosa fa il gesto, in parole",
-          ["prezzo −10 %", "prezzo a 19,90 €", "1 pezzo ciascuno"], o.get("desc"))
+          ["prezzo −10 %", "prezzo a 19,90 €", "1 pezzo ciascuno",
+           "spedizione all'estero tolta"], o.get("desc"))
     prova("prima → dopo, nella valuta del listino e nelle scorte",
           [["30 000 sats → 27 000 sats"], ["20,00 € → 18,00 €"],
            ["3 pezzi → in pausa"],
-           ["📦 Altro → 🔌 Elettronica (la condizione si toglie)"]],
+           ["📦 Altro → 🔌 Elettronica (la condizione si toglie)"],
+           ["🌍 Spedisce all'estero → solo nel tuo paese"]],
           o.get("righe"))
 
 
@@ -214634,11 +214682,13 @@ console.log(JSON.stringify({
   ignoto: etichettaMotivoMM('boh', '', 2),
   desc: [descriviAzioneMM('percento', {percento:-10}),
          descriviAzioneMM('prezzo', {valuta:'eur', prezzo:19.9}),
-         descriviAzioneMM('quantita', {quantita:1})],
+         descriviAzioneMM('quantita', {quantita:1}),
+         descriviAzioneMM('estero', {})],
   righe: [righeCambioMM({valuta:'sats', prima:[30000,0], dopo:[27000,0]}, 'percento'),
           righeCambioMM({valuta:'eur', prima:[20000,20], dopo:[18000,18]}, 'prezzo'),
           righeCambioMM({prima:[3,'attivo'], dopo:[0,'venduto']}, 'pausa'),
-          righeCambioMM({prima:'Altro', dopo:'Elettronica', condizione_via:true}, 'categoria')],
+          righeCambioMM({prima:'Altro', dopo:'Elettronica', condizione_via:true}, 'categoria'),
+          righeCambioMM({prima:7, dopo:0}, 'estero')],
 }));
 """
 

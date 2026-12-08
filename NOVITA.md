@@ -1630,3 +1630,9 @@ frase: Vendi i tuoi sats dal Salvadanaio $₿aratto? Adesso vedi quanto ti ha re
 dove: il cassetto «Salvadanaio» del Profilo, sotto «Pronti per chi paga in euro».
 leva: SALVADANAIO_ATTIVO (per ora solo moderatori, SALVADANAIO_SOLO_ADMIN)
 pubblico: no
+
+## 2026-12-08 · togli-estero
+frase: Hai tanti annunci e non vuoi spedire all'estero? In «✏️ Modifica più annunci» c'è «🌍 Togli l'estero»: scegli gli annunci, anche tutti insieme, e smettono di spedire all'estero. Il prezzo per l'Italia resta quello di prima, e per 24 ore puoi annullare.
+dove: Profilo → «I tuoi annunci» → «✏️ Modifica più annunci».
+leva: MODIFICA_MASSIVA_ATTIVA
+pubblico: sì

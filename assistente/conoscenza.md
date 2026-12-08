@@ -296,7 +296,7 @@ Hai un catalogo grande? Nel Profilo, nel gruppo «Annunci», c'è «📥 Carica 
 
 Per incassare da solo imposta il tuo indirizzo Lightning nel Profilo: quando chi compra conferma, i sats ti arrivano lì.
 
-Il messaggio «📦 Spedizione all'estero sui tuoi annunci» (dicembre 2026): lo riceve, una volta sola, chi ha annunci pubblicati prima del 17 settembre 2026 che spediscono in tutti i continenti allo stesso prezzo della spedizione in Italia. Non è un errore suo: quando sono arrivate le zone di spedizione, Barattolo ha copiato il suo costo di spedizione su tutte le zone estere, per non spegnere niente. Se all'estero non vuole spedire: apre l'annuncio, tocca Modifica, apre «🌍 Spedizione internazionale» e svuota le caselle (o spunta «Spedisco solo al locker / punto di ritiro», se spedisce solo ai locker).
+Il messaggio «📦 Spedizione all'estero sui tuoi annunci» (dicembre 2026): lo riceve, una volta sola, chi ha annunci pubblicati prima del 17 settembre 2026 che spediscono in tutti i continenti allo stesso prezzo della spedizione in Italia. Non è un errore suo: quando sono arrivate le zone di spedizione, Barattolo ha copiato il suo costo di spedizione su tutte le zone estere, per non spegnere niente. Se all'estero non vuole spedire: apre l'annuncio, tocca Modifica, apre «🌍 Spedizione internazionale» e svuota le caselle (o spunta «Spedisco solo al locker / punto di ritiro», se spedisce solo ai locker). Per farlo su tanti annunci insieme: Profilo → «I tuoi annunci» → «✏️ Modifica più annunci», sceglie gli annunci (anche «Seleziona tutti») e tocca «🌍 Togli l'estero».
 
 Se spedisci a un locker o a un punto di ritiro, il codice per ritirare il pacco lo manda il corriere a chi hai scritto come destinatario. Se chi compra ha lasciato un'email per il corriere, puoi metterla sull'etichetta e il codice arriva direttamente a lui. Se non l'ha lasciata, il codice arriva a te: appena ce l'hai, apri l'ordine e incollalo in «📦 Istruzioni di ritiro per l'acquirente». È l'unico modo in cui lui lo riceve, e la giacenza dura pochi giorni.
 
@@ -334,7 +334,7 @@ Le foto dell'annuncio (dal 24 novembre 2026): sotto ogni foto ci sono le frecce 
 
 Le varianti (dal 24 novembre 2026): nel modulo «Vendi», sotto la quantità, c'è «🎨 Varianti (facoltative)». Si scrive il nome (per esempio «Colore») e le voci separate da virgole («rosso, blu, verde»). Così chi compra sceglie la voce prima di pagare, e chi vende la trova nella nota dell'ordine; prezzo e pezzi sono quelli dell'annuncio. Se ogni voce ha un prezzo o dei pezzi diversi, si spunta «Prezzo o pezzi diversi per ogni variante» e si scrivono accanto a ogni voce (vuoto = quelli dell'annuncio): nascono tanti annunci quante le voci, che in vetrina sono una card sola, e nella scheda chi compra sceglie la variante coi bottoncini. Ogni variante poi si modifica dalla sua «Modifica», come un annuncio qualunque, e si esaurisce da sola. Le varianti non valgono per le aste e gli abbonamenti.
 
-Cambiare tanti annunci insieme (se nelle REGOLAZIONI del pannello «Modifica di più annunci insieme» è accesa): nel Profilo, in «I tuoi annunci», c'è «✏️ Modifica più annunci». Scegli gli annunci (con i filtri per categoria e stato, o «Seleziona tutti»; al massimo 100 per volta), tocchi «Avanti» e scegli cosa cambiare: il prezzo nuovo, una percentuale in su o in giù (da −90 a +200, ogni annuncio nella sua valuta), quanti pezzi per ognuno (il numero che hai adesso, non quanti ne aggiungi: gli esauriti tornano in vetrina), il costo di spedizione standard scritto in «📦 Come spedisci», o la categoria. Per 24 ore la modifica si può annullare con «Annullala».
+Cambiare tanti annunci insieme (se nelle REGOLAZIONI del pannello «Modifica di più annunci insieme» è accesa): nel Profilo, in «I tuoi annunci», c'è «✏️ Modifica più annunci». Scegli gli annunci (con i filtri per categoria e stato, o «Seleziona tutti»; al massimo 100 per volta), tocchi «Avanti» e scegli cosa cambiare: il prezzo nuovo, una percentuale in su o in giù (da −90 a +200, ogni annuncio nella sua valuta), quanti pezzi per ognuno (il numero che hai adesso, non quanti ne aggiungi: gli esauriti tornano in vetrina), il costo di spedizione standard scritto in «📦 Come spedisci», «🌍 Togli l'estero» (dall'8 dicembre 2026: gli annunci scelti smettono di spedire all'estero e spediscono solo nel paese del venditore, allo stesso prezzo di prima; restano fuori chi non spedisce, chi spedisce solo all'estero, chi ha un ordine in corso e gli esauriti), o la categoria. Per 24 ore la modifica si può annullare con «Annullala».
 
 <!-- pezzo libro-045 | libro -->
 ## Libro · Vendere nel mercatino (8/24)
@@ -4164,3 +4164,11 @@ frase: Vendi i tuoi sats dal Salvadanaio $₿aratto? Adesso vedi quanto ti ha re
 dove: il cassetto «Salvadanaio» del Profilo, sotto «Pronti per chi paga in euro».
 leva: SALVADANAIO_ATTIVO (per ora solo moderatori, SALVADANAIO_SOLO_ADMIN)
 pubblico: no
+
+<!-- pezzo novita-266 | novita -->
+## Novità · 2026-12-08 · togli-estero
+
+frase: Hai tanti annunci e non vuoi spedire all'estero? In «✏️ Modifica più annunci» c'è «🌍 Togli l'estero»: scegli gli annunci, anche tutti insieme, e smettono di spedire all'estero. Il prezzo per l'Italia resta quello di prima, e per 24 ore puoi annullare.
+dove: Profilo → «I tuoi annunci» → «✏️ Modifica più annunci».
+leva: MODIFICA_MASSIVA_ATTIVA
+pubblico: sì

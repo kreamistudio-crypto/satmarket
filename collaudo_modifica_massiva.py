@@ -527,6 +527,57 @@ def main():
            json.loads(riga(ids["a"])["spedizione_zone"])["dom"]["sats"]))
 
     # ---------------------------------------------------------------
+    print("\n[«🌍 Togli l'estero»: la mappa resta con la sola casa]")
+    # la «a» e la «b» con l'estero della migrazione di settembre (tutti i
+    # continenti al prezzo di casa); la «euro» con la sola casa
+    mondo = json.dumps({z: {"sats": 3000, "eur": 0.0}
+                        for z in SRV.ZONE_SPEDIZIONE})
+    con = db()
+    con.execute("UPDATE annunci SET spedizione_zone=? WHERE id IN (?,?)",
+                (mondo, ids["a"], ids["b"]))
+    con.commit()
+    con.close()
+    prima_a = riga(ids["a"])
+    scelti = [ids["a"], ids["b"], ids["euro"], ids["ritiro"], ids["ordine"]]
+    foto0 = fotografia()
+    r = c.post("/api/me/modifica-massiva/anteprima", json={
+        "ids": scelti, "azione": "estero"})
+    d = r.json()
+    prova("l'anteprima: cambiano a e b, coi sette continenti contati",
+          (200, {ids["a"]: 7, ids["b"]: 7}),
+          (r.status_code, {v["id"]: v["prima"] for v in d.get("cambiano", [])}))
+    prova("...fuori la sola casa («uguale»), il ritiro e l'ordine vivo",
+          {ids["euro"]: "uguale", ids["ritiro"]: "ritiro",
+           ids["ordine"]: "ordine"}, motivi(d))
+    prova("...e l'anteprima non scrive niente", True, fotografia() == foto0)
+    r = c.post("/api/me/modifica-massiva/applica", json={
+        "ids": scelti, "azione": "estero"})
+    d = r.json()
+    dopo_a = riga(ids["a"])
+    prova("applicata: 2 annunci, la mappa con la sola casa",
+          (200, 2, {"dom": {"sats": 3000, "eur": 0.0}}),
+          (r.status_code, d.get("aggiornati"),
+           json.loads(dopo_a["spedizione_zone"])))
+    prova("...la tariffa di casa nelle colonne non si muove",
+          (prima_a["spedizione_sats"], prima_a["spedizione_eur"]),
+          (dopo_a["spedizione_sats"], dopo_a["spedizione_eur"]))
+    prova("...la porta dell'estero e' chiusa, quella di casa aperta",
+          (False, True), (SRV._zona_offerta(dopo_a, "eu"),
+                          SRV._zona_offerta(dopo_a, "dom")))
+    prova("...nessuna moderazione", [], MODERATI)
+    r = c.post("/api/me/modifica-massiva/annulla",
+               json={"registro": d.get("registro")})
+    prova("l'annulla rimette l'estero com'era", (200, 2, mondo, mondo),
+          (r.status_code, r.json().get("ripristinati"),
+           riga(ids["a"])["spedizione_zone"], riga(ids["b"])["spedizione_zone"]))
+    con = db()
+    con.execute("UPDATE annunci SET spedizione_zone=? WHERE id IN (?,?)",
+                (json.dumps({"dom": {"sats": 3000, "eur": 0.0}}),
+                 ids["a"], ids["b"]))
+    con.commit()
+    con.close()
+
+    # ---------------------------------------------------------------
     print("\n[la corsa: chi compra a meta' lascia l'annuncio com'era]")
     vero_giro = SRV._mm_giro
 
