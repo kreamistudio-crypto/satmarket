@@ -299,18 +299,22 @@ def main():
     # ...ma l'approvazione rimette il cronometro a 3 giorni da adesso
     ok, _ = giro.run_until_complete(SRV.decidi_revisione(aid4, "pubblica", ADMIN))
     scad = sql("SELECT asta_scadenza FROM annunci WHERE id=?", aid4)[0]["asta_scadenza"]
-    prova("approvata: il cronometro riparte, ma si ferma alla partenza", (True, dal_b),
-          (ok, scad))
+    prova("approvata: il cronometro riparte, ma si ferma a mezzogiorno del giorno "
+          "prima della partenza", (True, dal_b - 12 * 3600), (ok, scad))
     prova("...e senza ferie programmate riparte per tutti i 3 giorni (la regola di sempre)",
           True, SRV.tetto_partenza(SRV.db(), COMPRA, adesso + 72 * 3600, adesso)
           == adesso + 72 * 3600)
     con = SRV.db()
     prova("la proroga anti-cecchino: un rilancio negli ultimi minuti non scavalca la "
-          "partenza", dal_b,
+          "mezza giornata prima della partenza", dal_b - 12 * 3600,
           SRV.tetto_partenza(con, VENDE, SRV.nuova_scadenza(
-              dal_b - 60, dal_b - 120, SRV.ASTA_PROROGA_MINUTI * 60), adesso))
-    prova("...una proroga che resta prima della partenza passa intera", dal_b - 3600,
-          SRV.tetto_partenza(con, VENDE, dal_b - 3600, adesso))
+              dal_b - 12 * 3600 - 60, dal_b - 12 * 3600 - 120,
+              SRV.ASTA_PROROGA_MINUTI * 60), adesso))
+    prova("...una proroga che resta prima del tetto passa intera", dal_b - 13 * 3600,
+          SRV.tetto_partenza(con, VENDE, dal_b - 13 * 3600, adesso))
+    prova("...nelle ultime 12 ore prima della partenza il tetto e' la partenza "
+          "(niente asta nata scaduta)", dal_b,
+          SRV.tetto_partenza(con, VENDE, dal_b + 3600, dal_b - 6 * 3600))
     prova("...a ferie gia' cominciate il tetto non c'e' (la porta e' gia' chiusa)",
           dal_b + 7200, SRV.tetto_partenza(con, VENDE, dal_b + 7200, dal_b + 1))
     con.close()
@@ -366,6 +370,17 @@ def main():
     giro.run_until_complete(SRV.avvisa_partenza_ferie())
     prova("a 18 ore dalla partenza il «Domani chiudi» non parte ancora "
           "(arriva da mezzogiorno del giorno prima)", [], DETTO)
+    # ...e con un preavviso fra 13 e 23 ore la finestra non crolla: con 18
+    # ore, a 10 ore dalla partenza il messaggio parte gia'
+    ore_prima = SRV.FERIE_PREAVVISO_ORE
+    SRV.FERIE_PREAVVISO_ORE = 18
+    c, d = chiedi(VENDE, "/api/me/ferie", {"fino": adesso + 8 * GIORNO,
+                                           "dal": adesso + 10 * 3600})
+    DETTO.clear()
+    giro.run_until_complete(SRV.avvisa_partenza_ferie())
+    SRV.FERIE_PREAVVISO_ORE = ore_prima
+    prova("preavviso di 18 ore: a 10 ore dalla partenza il «Domani chiudi» parte",
+          1, len([t for chi, t in DETTO if chi == VENDE]))
     c, d = chiedi(VENDE, "/api/me/ferie", {"fino": adesso + 8 * GIORNO,
                                            "dal": adesso + 6 * 3600})
     ordine_locked(annuncio("Lampada", stato="venduto", quantita=0))

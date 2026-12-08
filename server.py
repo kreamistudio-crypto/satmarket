@@ -27339,13 +27339,24 @@ def tetto_partenza(con, tg_id: int, scadenza: int, adesso: int) -> int:
     da spedire a ferie in corso, fino a 90 giorni. Qui non si rifiuta
     niente (la revisione e il rilancio sono gesti di altri): la fine si
     accorcia alla partenza, come chiede la guardia a chi la apre.
+    MEZZA GIORNATA PRIMA (8 dic 2026, seconda revisione): troncata
+    proprio a `ferie_dal`, l'asta finiva nell'istante in cui il negozio
+    chiude — l'ordine pagato nasceva a porta appena chiusa, e senza
+    gli ultimi minuti del rilancio. Il tetto e' quindi la partenza meno
+    PARTENZA_A_MEZZOGIORNO: l'asta si chiude a mezzogiorno del giorno
+    prima, e chi vende ha mezza giornata per vedere chi ha vinto. Se
+    quel mezzogiorno e' gia' passato (approvata nelle ultime 12 ore),
+    il tetto torna la partenza stessa: meglio di un'asta nata scaduta.
     Ferie non programmate (o gia' cominciate): la scadenza com'era."""
     r = con.execute("SELECT ferie_fino, ferie_dal FROM utenti "
                     "WHERE tg_id=?", (tg_id,)).fetchone()
     if not r or not ferie_programmate(r["ferie_fino"], r["ferie_dal"],
                                       adesso):
         return scadenza
-    return min(int(scadenza), int(r["ferie_dal"]))
+    limite = int(r["ferie_dal"]) - PARTENZA_A_MEZZOGIORNO
+    if limite <= adesso:
+        limite = int(r["ferie_dal"])
+    return min(int(scadenza), limite)
 
 
 def testo_prezzo(valuta: str, prezzo_sats: int, prezzo_eur: float) -> str:
@@ -125130,10 +125141,14 @@ async def avvisa_partenza_ferie():
     # stesse ORE il «Domani chiudi» partiva alle 00:0x del giorno prima.
     # Si conta come se anche la partenza fosse a mezzogiorno: con 24 ore
     # arriva da mezzogiorno del giorno prima, gemello del «Domani
-    # riapri». Un preavviso piu' corto di mezza giornata resta com'e'.
-    finestra = FERIE_PREAVVISO_ORE * 3600 - PARTENZA_A_MEZZOGIORNO
-    if finestra <= 0:
-        finestra = FERIE_PREAVVISO_ORE * 3600
+    # riapri». ROBUSTA (8 dic 2026, seconda revisione): fra 13 e 23 ore
+    # la sottrazione lasciava una finestra di un'ora o due — il «Domani»
+    # arrivava a ridosso della mezzanotte. Ora non scende mai sotto la
+    # mezza giornata (da mezzogiorno del giorno prima), e un preavviso
+    # piu' corto di 12 ore resta il suo. Cresce sempre con le ORE.
+    ore = FERIE_PREAVVISO_ORE * 3600
+    finestra = max(ore - PARTENZA_A_MEZZOGIORNO,
+                   min(ore, PARTENZA_A_MEZZOGIORNO))
     con = db()
     righe = [dict(r) for r in con.execute(
         "SELECT tg_id, ferie_fino FROM utenti WHERE ferie_dal>? "

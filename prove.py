@@ -22915,11 +22915,25 @@ def prove_ferie_programmate():
           tetti(_SORGENTE.replace(
               "tetto_partenza(con, a[\"venditore_id\"], scad, adesso)", "scad")))
     prova("aste: il tetto e' la partenza, e solo a ferie programmate", True,
-          'return min(int(scadenza), int(r["ferie_dal"]))' in pezzo("tetto_partenza")
+          'limite = int(r["ferie_dal"]) - PARTENZA_A_MEZZOGIORNO' in pezzo("tetto_partenza")
+          and "return min(int(scadenza), limite)" in pezzo("tetto_partenza")
           and "ferie_programmate(" in pezzo("tetto_partenza"))
     prova("il «Domani chiudi» parte da mezzogiorno del giorno prima, come il rientro",
-          True, "finestra = FERIE_PREAVVISO_ORE * 3600 - PARTENZA_A_MEZZOGIORNO"
+          True, "finestra = max(ore - PARTENZA_A_MEZZOGIORNO,"
           in pezzo("avvisa_partenza_ferie"))
+    # ...e la finestra non crolla con nessun preavviso (8 dic 2026): mai
+    # sotto le 12 ore da 12 in su, e non cala mai quando le ORE crescono
+    def finestra(ore_cfg):
+        ore, mezzo = ore_cfg * 3600, 12 * 3600
+        return max(ore - mezzo, min(ore, mezzo))
+    serie = [finestra(h) for h in range(1, 49)]
+    prova("...la finestra del «Domani chiudi» per 1-48 ore: cresce sempre, mai "
+          "sotto mezza giornata da 12 ore in su, 12 ore con 24",
+          [True, True, 12 * 3600],
+          [all(a <= b for a, b in zip(serie, serie[1:])),
+           all(f >= 12 * 3600 for f in serie[11:]), finestra(24)])
+    prova("...controprova: la sottrazione nuda crolla fra 13 e 23 ore", False,
+          all(max(h * 3600 - 12 * 3600, 0) >= 12 * 3600 for h in range(12, 49)))
     prova("le due porte non sono MAI vere insieme", True,
           all(not (inf(f, t, d) and prog(f, d, t))
               for f in (0, 1500, 3000) for d in (0, 1000, 2000, 2500)
@@ -23031,7 +23045,8 @@ console.log(JSON.stringify({
               [out.get("programmato"), out.get("partito"), out.get("diPrima")])
         prova("l'avviso con le parole approvate, «ordina entro» il giorno prima",
               True, out.get("avviso", "").startswith(
-                  '<div class="ferie-avviso">🌴 <span><b>Dal ')
+                  # «Dal 20» o «Dall'11»: dipende dal giorno in cui gira
+                  '<div class="ferie-avviso">🌴 <span><b>Dal')
               and (" il negozio è in ferie:</b> se ti serve, ordina entro "
                    + out.get("vigilia", "?") + ".</span></div>") in out.get("avviso", ""))
         prova("l'articolo davanti al giorno: «l'11», «Dall'8», mai «il 11»",
