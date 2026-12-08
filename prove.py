@@ -250377,7 +250377,7 @@ const senza = foto();
 offerte = [{id: 'a', premio: 19, risparmio: 0.1778, min: 25, max: 200}];
 portaAmazonBarra();
 const prima = foto();
-const testo = nodi.amzBarraTesto.textContent;
+const testo = nodi.amzBarraTesto.innerHTML;
 corri();                                    // i 900 ms: scoppia
 const accesa = [foto(), sb.classList.has('amz-scoppia'), B.classList.has('scoppia'),
                 (nodi.amzScoppio.innerHTML.match(/<i /g) || []).length];
@@ -250417,8 +250417,10 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
     prova("senza offerte la barra resta quella di sempre", [True, True, True, False, False], r3.get("senza"))
     prova("con un'offerta: la tenda pronta, barra ancora spenta e NIENTE bollino prima dello scoppio",
           [False, True, True, False, False], r3.get("prima"))
-    prova("...la scritta dice lo sconto dell'offerta migliore",
-          "Amazon −17% coi tuoi sats", r3.get("testo"))
+    prova("...la scritta dice prima lo sconto dell'offerta migliore, grande, poi «su Amazon "
+          "coi tuoi sats» con Amazon in arancione (Andrea, 8 dic)",
+          '<b class="amz-pct">−17%</b><span class="amz-righe">su <em>Amazon</em><br>coi tuoi sats</span>',
+          r3.get("testo"))
     prova("...poi il barattolo scoppia: barra blu, 14 schegge", 
           [[False, False, True, True, False], True, True, 14], r3.get("accesa"))
     prova("il tocco fa scendere la tenda, la barra resta blu", [False, False, True, True, True], r3.get("tocco"))
@@ -250431,7 +250433,8 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
           "sotto la barra (Andrea: «non mi piace l'effetto sbircia, la freccia e' abbastanza»)",
           [[False, True], False, [False, True]], r3.get("sbircia"))
     prova("...e la scritta e' solo lo sconto, senza altro testo (Andrea)", True,
-          "t.textContent = 'Amazon −' + n + '% coi tuoi sats';" in mini and "Tocca e guarda come" not in mini)
+          "t.innerHTML = '<b class=\"amz-pct\">−' + n + '%</b>'" in mini and "Tocca e guarda come" not in mini
+          and ".amz-barra .amz-righe em{font-style:normal;color:#FFA43A}" in mini)
     # LO SAPEVI? (8 dic 2026, Andrea): il tasto apre «Compra BTC» col Barattozon
     pv = _fn_js(mini, "function pubblicaComeOffertaBzAmazon(){")
     prova("«Lo sapevi?» nel foglio, e apre Compra BTC col foglio Barattozon dopo il popstate",

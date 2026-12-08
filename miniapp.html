@@ -2208,9 +2208,14 @@
   .amz-barra .amz-onda{position:absolute;inset:0;border-radius:999px;border:1.5px solid #FF8A00;
     background:radial-gradient(130% 160% at 10% 0%,#3A5288 0%,#1D2A4A 55%,#121826 100%);
     clip-path:circle(160% at 23px 50%)}
-  .amz-barra .amz-logo{position:absolute;left:14px;top:50%;height:19px;width:auto;transform:translateY(-50%)}
-  .amz-barra .amz-testo{position:absolute;left:100px;right:48px;top:50%;transform:translateY(-50%);
-    color:#fff;font:900 15.5px/1.15 'Nunito',sans-serif;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .amz-barra .amz-logo{position:absolute;left:16px;top:calc(50% + 3px);height:19px;width:auto;transform:translateY(-50%)}
+  .amz-barra .amz-testo{position:absolute;left:88px;right:48px;top:50%;transform:translateY(-50%);
+    display:flex;align-items:center;gap:8px;padding-left:11px;border-left:1px solid rgba(255,255,255,.22);
+    color:#fff;white-space:nowrap;overflow:hidden}
+  .amz-barra .amz-pct{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:27px;line-height:1;
+    letter-spacing:-.5px;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.35)}
+  .amz-barra .amz-righe{font:800 12.5px/1.12 'Nunito',sans-serif;color:#E6ECFA}
+  .amz-barra .amz-righe em{font-style:normal;color:#FFA43A}
   .amz-barra .amz-giu{position:absolute;right:6px;top:50%;width:35px;height:35px;margin-top:-17.5px;
     border-radius:50%;background:#FF8A00;color:#fff;display:flex;align-items:center;justify-content:center}
   .amz-barra .amz-giu svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2.6;
@@ -49486,7 +49491,10 @@ function portaAmazonBarra(){
     box.innerHTML = tendaAmazonHtml(n);
     if (aperta) box.classList.add('aperta');
     const t = el('amzBarraTesto');
-    if (t) t.textContent = 'Amazon −' + n + '% coi tuoi sats';
+    /* PRIMA LO SCONTO, GRANDE (8 dic 2026, Andrea: «−17% su Amazon
+       (arancione) coi tuoi sats», «−17% scenografico»): n e' un numero */
+    if (t) t.innerHTML = '<b class="amz-pct">−' + n + '%</b>'
+      + '<span class="amz-righe">su <em>Amazon</em><br>coi tuoi sats</span>';
     const b = el('amzBarra');
     if (b) b.setAttribute('aria-label', 'Amazon col ' + n + '% in meno con Barattozon: tocca e guarda come');
     if (boll) boll.setAttribute('aria-label', 'Amazon col ' + n + '% in meno con Barattozon');
