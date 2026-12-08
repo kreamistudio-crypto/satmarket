@@ -1654,3 +1654,9 @@ frase: Paghi volentieri in USDT? Nel Profilo, in «$₿aratto» → «Paga in eu
 dove: Profilo → $₿aratto → «💶 Paga in euro» e «🐷 Salvadanaio».
 leva: VIA_EURO_USDT
 pubblico: no
+
+## 2026-12-08 · pagina-sbaratto
+frase: $₿aratto ha la sua pagina. Tocca il tasto nero $₿aratto nella home o in cima al Profilo: dentro trovi il Salvadanaio $₿aratto, i tre passi per pagare in euro e «Offri la commissione», tutto in un posto solo.
+dove: home → tasto nero $₿aratto; Profilo → tasto nero «$₿aratto» in cima.
+leva: nessuna
+pubblico: sì

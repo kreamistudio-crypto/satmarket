@@ -133204,8 +133204,10 @@ def prove_profilo_elegante():
     # e subito dopo «Wallet e incassi» (Andrea: «vicino a quando vendi
     # [...] per ordine di logica»)
     ordine = re.findall(r'<div class="grp(?: [^"]*)?" id="([^"]+)"', vista)
+    # (8 dic 2026 sera) il gruppo nero e' diventato la PORTA della pagina
+    # $₿aratto (`sbPortaProfilo`), nello stesso punto
     prova("i cassetti principali, nell'ordine deciso",
-          ["grpSbaratto", "grpChecklist", "grpCatalogo", "grpIncassi",
+          ["sbPortaProfilo", "grpChecklist", "grpCatalogo", "grpIncassi",
            "grpNegozio", "grpCompri", "grpLivello", "grpImpostazioni",
            "grpSupporto", "grpAdmin"], ordine)
     prova("...e nessuno nasce aperto", 0, len(re.findall(
@@ -133227,9 +133229,9 @@ def prove_profilo_elegante():
         # (17 nov 2026, «otto cassetti che si spiegano da soli») i pacchi
         # al tuo punto passano al negozio, che si divide in due: «Il tuo
         # negozio» e «Spedizioni e sconti»
-        # (8 dic 2026) i tre cassetti di $₿aratto nel loro gruppo nero:
-        # la valuta di chi paga in euro, poi le due voci di chi vende
-        "grpSbaratto": ["accViaEuroValuta", "accSbaratto", "accSalvadanaio"],
+        # (8 dic 2026) i tre cassetti di $₿aratto nel loro gruppo nero;
+        # (8 dic 2026 sera) il gruppo e' salito nella pagina $₿aratto, e i
+        # tre cassetti con lui: si contano qui sotto, su quella vista
         # (8 dic 2026) «Quando vendi»: gli annunci e, dietro, le voci di
         # «Spedizioni e sconti»
         "grpCatalogo": ["accAnnunci", "accImport", "accDoppioni",
@@ -133269,6 +133271,17 @@ def prove_profilo_elegante():
     tutte = re.findall(r'<div class="acc[^"]*" id="([^"]+)"', vista)
     prova("...e non ci sono voci fuori censimento", sorted(sum(CASSETTI.values(), [])),
           sorted(tutte))
+    # (8 dic 2026 sera) LA PAGINA $₿ARATTO: i tre cassetti del gruppo nero
+    # stanno la', una volta sola, e il Profilo ne tiene la porta
+    _p0 = mini.index('<div class="view" id="view-sbaratto">')
+    _pag = mini[_p0:mini.index('<!-- ============ VISTA:', _p0 + 10)]
+    prova("i tre cassetti $₿aratto stanno, una volta sola, nella sua pagina",
+          [1, 1, 1, 0, 0, 0],
+          [_pag.count('id="%s"' % x) for x in ("accViaEuroValuta", "accSbaratto", "accSalvadanaio")]
+          + [vista.count('id="%s"' % x) for x in ("accViaEuroValuta", "accSbaratto", "accSalvadanaio")])
+    prova("...e nel Profilo la porta nera apre la pagina", True,
+          '<div class="grp grp-sb sb-porta" id="sbPortaProfilo"' in vista
+          and 'class="grp-h" onclick="vaiSbaratto()"' in vista)
 
     # --- 3) OGNI FUNZIONE DI PRIMA E' RAGGIUNGIBILE, col suo gesto di
     # sempre: la porta che era un bottone chiama la STESSA funzione ---
@@ -133335,7 +133348,8 @@ def prove_profilo_elegante():
     prova("ogni cassetto principale ha la sua intestazione", len(ordine), len(teste))
     iconati = []
     for t in teste:
-        testo = re.sub(r'<span class="fr">▾</span>', "", t)
+        # (8 dic 2026 sera) la porta della pagina $₿aratto ha la freccia ›
+        testo = re.sub(r'<span class="fr">[▾›]</span>', "", t)
         # (8 dic 2026) il logo di $₿aratto non e' un'icona: e' il nome
         testo = re.sub(r'<span class="logo-sb">\$<span class="b">B</span>aratto</span>', "", testo)
         testo = re.sub(r"<[^>]+>", "", testo)
@@ -133449,8 +133463,9 @@ def prove_profilo_elegante():
     # --- 7) I LINK DIRETTI: ogni apriCassettoProfilo('X') del client
     # porta a una voce che esiste, dentro un cassetto ---
     mete = sorted(set(re.findall(r"apriCassettoProfilo\('([A-Za-z]+)'\)", mini)))
+    # (8 dic 2026 sera) ...o nella pagina $₿aratto, dove la porta lo apre
     rotti = [x for x in mete
-             if not re.search(r'<div class="acc[^"]*" id="%s"' % x, vista)]
+             if not re.search(r'<div class="acc[^"]*" id="%s"' % x, vista + _pag)]
     prova("ogni link diretto a un cassetto porta a una voce che esiste", [], rotti)
     prova("...e il vecchio `walletBlocco` non lo chiama piu' nessuno", 0,
           mini.count("'walletBlocco'") + mini.count("el('walletBlocco')"))
@@ -234416,13 +234431,10 @@ async function fetch(url, opt){ chiamate.push([url, JSON.parse(opt.body)]); retu
         + _fn_js(mini, "function sbarattoTastoMio(l){")
         + _riga_js(mini, "let sbarattoArtGiro = ")
         + _fn_js(mini, "async function setSbarattoArticolo(v){")
-        + _riga_js(mini, "const SB_SPIEGA_VISTA = ")
         + _fn_js(mini, "function sbarattoRiquadroVivo(){")
-        + _fn_js(mini, "function sbarattoFiltrabile(){")
         + pezzo_js(mini, "const sbarattoRiquadro = () => `", "`;\n") + "`;\n"
-        + _fn_js(mini, "function toccaSbarattoRiquadro(){")
-        + _fn_js(mini, "function apriSbarattoSpiega(){")
-        + _fn_js(mini, "function okSbarattoSpiega(){")
+        # (8 dic 2026 sera) i tre passi stanno nella pagina $₿aratto
+        + _fn_js(mini, "function sbarattoPassiHTML(){")
         + """
 const L = (id, sellerId, extra) => Object.assign({id: id, sellerId: sellerId, famiglia: ''}, extra || {});
 const ok = (o) => Promise.resolve({ok: true, json: async () => o});
@@ -234455,38 +234467,20 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
   filtroSbaratto = true; out.vivo.push(sbarattoRiquadroVivo());
   euroOk = false; out.vivo.push(sbarattoRiquadroVivo()); euroOk = true; filtroSbaratto = false;
   DEMO = true; occasioniServer = {sbaratto: 1}; out.vivo.push(sbarattoRiquadroVivo()); DEMO = false;
-  out.filtrabile = [sbarattoFiltrabile()];
-  occasioniServer = {sbaratto: 0}; out.filtrabile.push(sbarattoFiltrabile());
+  occasioniServer = {sbaratto: 0};
   out.riqVuoto = sbarattoRiquadro();
-  filtroSbaratto = true; out.filtrabile.push(sbarattoFiltrabile()); filtroSbaratto = false;
   occasioniServer = {sbaratto: 1};
   out.riq = sbarattoRiquadro(); valuta = 'CHF'; out.riqChf = sbarattoRiquadro(); valuta = 'EUR';
   filtroSbaratto = true; out.riqAcceso = sbarattoRiquadro(); filtroSbaratto = false;
   myViaEuroUsdt = true; out.riqUsdt = [sbarattoRiquadro()]; valuta = 'CHF';
   out.riqUsdt.push(sbarattoRiquadro()); valuta = 'EUR'; myViaEuroUsdt = false;
   out.riqUsdt.push(sbarattoRiquadro());
-  /* I TRE PASSI: al primo tocco il foglio, il suo tasto accende il filtro;
-     dal secondo filtra subito; acceso si spegne; senza articoli scontati
-     solo i passi */
-  const giri = [];
-  toccaSbarattoRiquadro();
-  giri.push([filtri.length, aperti.slice(), el('sbarattoSpiegaOk').textContent, el('sbarattoSpiegaPassi').innerHTML]);
-  okSbarattoSpiega(); giri.push([filtri.slice(), filtroSbaratto, aperti.pop()]);
-  toccaSbarattoRiquadro(); giri.push([filtri.length, filtroSbaratto]);
-  aperti.length = 0;
-  toccaSbarattoRiquadro(); giri.push([filtri.length, filtroSbaratto, aperti.length]);
-  filtroSbaratto = false; occasioniServer = {sbaratto: 0};
-  toccaSbarattoRiquadro(); giri.push([filtri.length, el('sbarattoSpiegaOk').textContent]);
-  okSbarattoSpiega(); giri.push([filtri.length, filtroSbaratto]);
-  valuta = 'CHF'; apriSbarattoSpiega();
-  giri.push([el('sbarattoSpiegaTit').innerHTML, el('sbarattoSpiegaPassi').innerHTML]); valuta = 'EUR';
-  /* (7 dic 2026, sbaratto-usdt) chi puo' pagare in USDT: i due tasti;
-     chi non puo' pagare in USDT solo quello degli euro */
-  myViaEuroUsdt = true; apriSbarattoSpiega();
-  out.passiUsdt = [el('sbarattoSpiegaPassi').innerHTML];
-  myViaEuroUsdt = false; apriSbarattoSpiega();
-  out.passiUsdt.push(el('sbarattoSpiegaPassi').innerHTML);
-  out.giri = giri;
+  /* I TRE PASSI (8 dic 2026 sera: nella pagina $₿aratto, non piu' in un
+     foglio): in euro, in franchi, e coi due tasti a chi paga in USDT */
+  out.passi = [sbarattoPassiHTML()];
+  valuta = 'CHF'; out.passi.push(sbarattoPassiHTML()); valuta = 'EUR';
+  myViaEuroUsdt = true; out.passiUsdt = [sbarattoPassiHTML()];
+  myViaEuroUsdt = false; out.passiUsdt.push(sbarattoPassiHTML());
   /* il foglio: la scelta ottimista, poi il patto della riga del server */
   mySbaratto = 5; sbarattoAnnunci = {}; currentListing = L(5, 222);
   const giro = [];
@@ -234546,54 +234540,45 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
         prova("...e il tasto c'e' solo col cassetto, fuori da aste e demo",
               [True, False, False, False], r.get("mio"))
         prova("il riquadro: a chi vede $₿aratto, anche se nessuno offre lo "
-              "sconto (allora spiega e basta); in demo no",
+              "sconto; in demo no",
               [True, True, True, False, False], r.get("vivo"))
-        prova("...filtra solo se il server trova qualcosa, o se e' gia' acceso",
-              [True, False, True], r.get("filtrabile"))
         riq, riq_chf = _testo(r.get("riq", "")), _testo(r.get("riqChf", ""))
+        # (8 dic 2026 sera, Andrea: «il tasto non deve più fungere da
+        # filtro ma porta a quella pagina») una porta: niente «i», niente
+        # anello acceso, nemmeno a filtro acceso
         prova("...le sue scritte: il logo grande e sotto «Non hai sats? Paga in "
               "euro» (Andrea: «un tasto unico con scritto sbaratto… e sotto…»), "
-              "in franchi per chi paga in franchi; la «i» dei passi; acceso con "
-              "l'anello",
-              ["$₿aratto Non hai sats? Paga in euro i",
-               "$₿aratto Non hai sats? Paga in franchi i",
-               "$₿aratto Non hai sats? Paga in euro i", True, True, False],
+              "in franchi per chi paga in franchi; il tocco apre la pagina "
+              "$₿aratto e non accende niente",
+              ["$₿aratto Non hai sats? Paga in euro",
+               "$₿aratto Non hai sats? Paga in franchi",
+               "$₿aratto Non hai sats? Paga in euro", True, False, False, False],
               [riq, riq_chf, _testo(r.get("riqVuoto", "")),
-               "event.stopPropagation();apriSbarattoSpiega()" in r.get("riq", ""),
+               'onclick="vaiSbaratto()"' in r.get("riq", ""),
                "occ-sbaratto attiva" in r.get("riqAcceso", ""),
-               "occ-sbaratto attiva" in r.get("riq", "")])
+               "aria-pressed" in r.get("riq", ""),
+               "sb-occ-info" in r.get("riq", "")])
         prova("...chi puo' pagare in USDT legge «Paga in euro o USDT» (Andrea, 7 "
               "dic sera), anche in franchi; chi non puo' pagare in USDT "
               "legge solo «Paga in euro»; l'etichetta per chi non vede dice lo stesso",
-              ["$₿aratto Non hai sats? Paga in euro o USDT i",
-               "$₿aratto Non hai sats? Paga in franchi o USDT i",
-               "$₿aratto Non hai sats? Paga in euro i", True],
+              ["$₿aratto Non hai sats? Paga in euro o USDT",
+               "$₿aratto Non hai sats? Paga in franchi o USDT",
+               "$₿aratto Non hai sats? Paga in euro", True],
               [_testo(x) for x in (r.get("riqUsdt") or ["", "", ""])]
               + ['aria-label="$₿aratto: non hai sats? Paga in euro o USDT"'
                  in (r.get("riqUsdt") or [""])[0]])
-        giri = r.get("giri") or [[]] * 7
         garanzia = "🔒 Sei protetto dal deposito di garanzia di Barattolo."
         passi_eur = ("1 Scegli un articolo e tocca Acquista . 2 In cassa tocca $₿aratto: "
                      "ti diciamo quanto e a chi pagare. 3 Paga e tocca Ho inviato gli "
                      "euro . " + garanzia)
-        prova("i tre passi: al PRIMO tocco il foglio (non il filtro), coi passi "
-              "approvati, il deposito di garanzia, mai «sats», e il tasto «Vedi "
-              "gli sconti»",
-              [0, ["sheetBg:open", "sbarattoSpiegaSheet:open"], "Vedi gli sconti", passi_eur],
-              [giri[0][0], giri[0][1], giri[0][2], _testo(giri[0][3]) if len(giri[0]) > 3 else ""])
-        prova("...il tasto chiude il foglio e accende il filtro; dal secondo "
-              "tocco filtra subito; acceso, il tocco lo spegne senza passi",
-              [[["sbaratto"], True, "indietro"], [2, False], [3, True, 0]],
-              [giri[1], giri[2], giri[3]])
-        prova("...senza articoli scontati il tocco apre solo i passi, con «Ho "
-              "capito», che non accende niente",
-              [[3, "Ho capito"], [3, False]], [giri[4], giri[5]])
-        prova("...in franchi: titolo e «Ho inviato i franchi»",
-              ["$₿aratto: paghi in franchi",
+        pa = r.get("passi") or ["", ""]
+        prova("i tre passi della pagina $₿aratto: quelli approvati, il deposito "
+              "di garanzia, mai «sats»; in franchi «Ho inviato i franchi»",
+              [passi_eur,
                "1 Scegli un articolo e tocca Acquista . 2 In cassa tocca $₿aratto: "
                "ti diciamo quanto e a chi pagare. 3 Paga e tocca "
                "Ho inviato i franchi . " + garanzia],
-              [_testo(giri[6][0]) if giri[6] else "", _testo(giri[6][1]) if giri[6] else ""])
+              [_testo(x) for x in pa])
         pu = r.get("passiUsdt") or ["", ""]
         prova("...chi puo' pagare in USDT legge i due tasti veri (coordinatore, 7 "
               "dic sera); chi non puo' pagare in USDT solo quello degli euro",
@@ -234617,10 +234602,10 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
             "if (sbarattoAnnunci && sbarattoAnnunci[k])"))
         prova("controprova: se lo 0 dell'articolo valesse «niente», il «Nessuno» "
               "prenderebbe il 5% del negozio", 5, (r2 or {}).get("pct", [0, 0])[1])
-        r4 = _node_banco(banco_js.replace("filtroSbaratto || (vista && sbarattoFiltrabile())",
-                                          "filtroSbaratto || sbarattoFiltrabile()"))
-        prova("controprova: senza il ricordo dei passi il primo tocco filtra "
-              "subito e i passi non si vedono", 1, (((r4 or {}).get("giri") or [[0]])[0] or [0])[0])
+        r4 = _node_banco(banco_js.replace("(chf ? 'i franchi' : 'gli euro')", "'gli euro'"))
+        prova("controprova: senza la valuta di chi guarda, in franchi i passi "
+              "direbbero «gli euro»", True,
+              "Ho inviato gli euro" in ((r4 or {}).get("passi") or ["", ""])[1])
         r3 = _node_banco(banco_js.replace(
             "    if (giro !== sbarattoArtGiro) return;\n    /* la riga", "    /* la riga"))
         prova("controprova: senza il giro la risposta lenta scavalca l'ultimo tocco",
@@ -234675,16 +234660,19 @@ console.log(JSON.stringify(out));
           "nella scheda, ne' le sue classi", True,
           all(x not in mini for x in ("sbarattoGratis", "sbarattoBollino",
                                        "card-sbaratto", "pill-sbaratto")))
-    prova("il foglio dei passi: chiuso con gli altri fogli, tasto suo",
-          True, "id=\"sbarattoSpiegaSheet\"" in mini
-          and "id=\"sbarattoSpiegaOk\" onclick=\"okSbarattoSpiega()\"" in mini
-          and "el('sbarattoSpiegaSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){"))
+    # (8 dic 2026 sera) il foglio dei passi e' caduto: i passi stanno
+    # nella pagina $₿aratto, in «Quando compri», scritti a ogni ingresso
+    prova("il foglio dei passi non c'e' piu': i passi stanno nella pagina "
+          "$₿aratto, e la pagina si rinfresca a ogni ingresso",
+          True, "sbarattoSpiega" not in mini and "okSbarattoSpiega" not in mini
+          and 'id="sbPaginaPassi"' in mini[mini.index('<div class="view" id="view-sbaratto">'):]
+          and "if (view==='sbaratto') renderPaginaSbaratto();" in _fn_js(mini, "function go(view){"))
     ro = _fn_js(mini, "function renderOccasioni(){")
     prova("il riquadro sta SOTTO tutti (il nastro di luce fra Sconti, Cerco e "
           "In palio resta intero) e cambia la firma", True,
           "const sb = !vistaBarattolo && sbarattoRiquadroVivo();" in ro
           and ro.index("(palio ? inPalioRiquadro() : '')") < ro.index("(sb ? sbarattoRiquadro() : '')")
-          and "'|sbaratto' + viaEuroValuta() + (sbarattoFiltrabile() ? '+' : '')" in ro)
+          and "(sb ? '|sbaratto' + viaEuroValuta() : '')" in ro)
     od = _fn_js(mini, "function openDetail(id){")
     prova("la scheda: il tasto sul mio annuncio sotto l'offerta lampo", True,
           od.index("apriLampo()") < od.index("sbarattoTastoMio(l)"))
@@ -234696,6 +234684,174 @@ console.log(JSON.stringify(out));
           and "tasto(0, 'Nessuno') + mySbarattoScelte.map(" in _fn_js(mini, "function renderSbarattoArticolo(){")
           and "el('sbarattoArtSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){")
           and "sbarattoAnnunci = (me.sbaratto_annunci && typeof me.sbaratto_annunci === 'object'" in mini)
+
+
+def prove_pagina_sbaratto():
+    """LA PAGINA $₿ARATTO (8 dic 2026 sera, Andrea: «quando uno clicca su
+    sbaratto si apra proprio una pagina dedicata esattamente con lo stile
+    di adesso ma una pagina vera e propria, stessa cosa quando clicchi il
+    pulsante sbaratto nella home del mercatino. Il tasto non deve più
+    fungere da filtro», poi, sulla foto del cassetto del 7 dic: «deve
+    essere esattamente come me l'avevi costruita [...] la scritta sopra in
+    alto [...] al centro sbaratto»). Si fa GIRARE il pezzo del telefono:
+    le due porte vanno alla vista, il link diretto a un cassetto della
+    pagina apre la pagina e non il Profilo, la porta del Profilo c'e' solo
+    se la pagina ha qualcosa. Poi le cuciture: la vista interna con
+    l'indietro, la testa col logo al centro, il disegno servito dalla sua
+    whitelist."""
+    import os as _os
+    print("\n[la pagina $₿aratto]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    srv = _SORGENTE
+    banco = (r"""
+let andato = [], scorsi = [];
+const nodi = {};
+function nodo(id, dentroPagina){
+  return nodi[id] = {id: id, style: {display: ''}, cls: new Set(), dentro: dentroPagina,
+    classList: {add(c){ nodi[id].cls.add(c); }, contains(c){ return nodi[id].cls.has(c); }},
+    closest(sel){ return sel === '#view-sbaratto' && dentroPagina ? {} : (sel === '.grp' ? null : null); },
+    scrollIntoView(){ scorsi.push(id); }};
+}
+function el(id){ return nodi[id] || null; }
+function closeSheet(){}
+function go(v){ andato.push(v); }
+function tourRidotto(){ return true; }
+function chiudiAltriGruppi(){}
+const setTimeout = f => f();
+const pagina = {querySelectorAll(){ return [nodi.accViaEuroValuta, nodi.accSbaratto, nodi.accSalvadanaio, nodi.sbPaginaPassi]; }};
+nodo('accViaEuroValuta', true); nodo('accSbaratto', true); nodo('accSalvadanaio', true);
+nodo('sbPaginaPassi', true); nodo('sbPortaProfilo', false); nodo('accLnAddress', false);
+nodi['view-sbaratto'] = pagina;
+""" + _fn_js(mini, "function vaiSbaratto(){")
+        + _fn_js(mini, "function apriCassettoProfilo(idAcc){")
+        + _fn_js(mini, "function aggiornaPortaSbaratto(){") + r"""
+const out = {};
+vaiSbaratto(); out.porta = andato.slice();
+andato = [];
+apriCassettoProfilo('accSalvadanaio');
+out.cassetto = [andato.slice(), nodi.accSalvadanaio.cls.has('open'), scorsi.slice()];
+andato = []; scorsi = [];
+apriCassettoProfilo('accLnAddress'); out.altro = andato.slice();
+/* la porta: c'e' se la pagina ha qualcosa, sparisce se e' vuota */
+['accViaEuroValuta', 'accSbaratto', 'accSalvadanaio', 'sbPaginaPassi'].forEach(i => nodi[i].style.display = 'none');
+aggiornaPortaSbaratto(); out.vuota = nodi.sbPortaProfilo.style.display;
+nodi.sbPaginaPassi.style.display = '';
+aggiornaPortaSbaratto(); out.soloPassi = nodi.sbPortaProfilo.style.display;
+console.log(JSON.stringify(out));
+""")
+    r = _node_banco(banco)
+    if r is None:
+        salta("le porte della pagina $₿aratto", "node non c'e'")
+    else:
+        prova("il tasto della home e la porta del Profilo aprono la vista "
+              "«sbaratto»", ["sbaratto"], r.get("porta"))
+        prova("...il link diretto al salvadanaio (la riga 💡 del P2P) apre la "
+              "pagina, non il Profilo, col cassetto aperto e in vista",
+              [["sbaratto"], True, ["accSalvadanaio"]], r.get("cassetto"))
+        prova("...e un cassetto del Profilo apre ancora il Profilo",
+              ["profilo"], r.get("altro"))
+        prova("la porta del Profilo sparisce se la pagina non ha niente, e "
+              "torna appena c'e' anche solo l'aiuto a chi paga in euro",
+              ["none", ""], [r.get("vuota"), r.get("soloPassi")])
+        r2 = _node_banco(banco.replace("  if (c && c.closest('#view-sbaratto')) {",
+                                       "  if (false) {"))
+        prova("controprova: senza il ramo della pagina il link porterebbe al "
+              "Profilo, dove il salvadanaio non c'e' piu'", ["profilo"],
+              ((r2 or {}).get("cassetto") or [[]])[0])
+    # --- la «i»: «Come funziona $₿aratto» -------------------------------
+    # (Andrea: «metti una i [...] spiegato in maniera dettagliata e
+    # semplicissima come funziona Sbaratto e che vantaggio uno ha ad
+    # usarlo»): una parte per chi compra, chi mette i sats, chi vende un
+    # articolo, ognuna col suo vantaggio e SOLO se chi legge la puo' usare
+    i_ = mini.index("const SB_INFO_INTRO = ")
+    banco_i = (r"""
+const nodi = {accSalvadanaio: {style: {display: ''}}, accSbaratto: {style: {display: ''}}};
+function el(id){ return nodi[id] || null; }
+let VALUTA = 'EUR', VIVO = true;
+function viaEuroValuta(){ return VALUTA; }
+function sbarattoRiquadroVivo(){ return VIVO; }
+""" + _fn_js(mini, "function viaEuroLogo(){")
+        + mini[i_:mini.index("\n", i_) + 1]
+        + _fn_js(mini, "function sbInfoParte(tit, passi, vantaggio){")
+        + _fn_js(mini, "function sbarattoInfoHTML(){") + r"""
+const parti = h => (h.match(/<h4>[^<]*<\/h4>/g) || []).map(x => x.replace(/<\/?h4>/g, ''));
+const out = {};
+out.tutto = parti(sbarattoInfoHTML());
+out.html = sbarattoInfoHTML();
+nodi.accSalvadanaio.style.display = 'none';
+out.senzaSd = parti(sbarattoInfoHTML());
+VIVO = false; nodi.accSbaratto.style.display = 'none';
+out.niente = parti(sbarattoInfoHTML());
+VIVO = true; nodi.accSalvadanaio.style.display = ''; VALUTA = 'CHF';
+out.chf = sbarattoInfoHTML();
+console.log(JSON.stringify(out));
+""")
+    r = _node_banco(banco_i)
+    if r is None:
+        salta("la «i» della pagina $₿aratto", "node non c'e'")
+    else:
+        prova("la «i» spiega tre cose: chi compra, chi mette i sats, chi vende",
+              ["Se compri", "Se metti i sats nel salvadanaio", "Se vendi un articolo"],
+              r.get("tutto"))
+        prova("...ognuna col suo vantaggio, e il conto vero della commissione "
+              "risparmiata", (3, True, True),
+              (r.get("html", "").count('<div class="sb-info-vantaggio"><b>Il vantaggio:</b>'),
+               "senza commissione (nel P2P pagheresti l'1,5%)" in r.get("html", ""),
+               "deposito di garanzia" in r.get("html", "")))
+        prova("...una parte sola a chi la puo' usare: senza salvadanaio niente "
+              "salvadanaio, senza niente resta l'inizio", (["Se compri", "Se vendi un articolo"], []),
+              (r.get("senzaSd"), r.get("niente")))
+        prova("...e in franchi parla di franchi", (True, False),
+              ("<b>Ho inviato i franchi</b>" in r.get("chf", ""),
+               "Paga in euro" in r.get("chf", "")))
+        r2 = _node_banco(banco_i.replace("  if (vede('accSalvadanaio')) h +=", "  if (true) h +="))
+        prova("controprova: senza la guardia la parte del salvadanaio la "
+              "leggerebbe anche chi non ce l'ha", True,
+              "Se metti i sats nel salvadanaio" in ((r2 or {}).get("senzaSd") or []))
+    prova("la «i» sta accanto al logo e apre il suo foglio, che si chiude "
+          "con gli altri", (True, True, True),
+          ('<button type="button" class="sb-info" onclick="apriSbarattoInfo()" aria-label="Come funziona $₿aratto">i</button></h2>' in mini,
+           '<div class="sheet" id="sbarattoInfoSheet">' in mini,
+           "  el('sbarattoInfoSheet').classList.remove('open');\n" in _fn_js(mini, "function closeSheet(){")))
+    # --- le cuciture ----------------------------------------------------
+    p0 = mini.index('<div class="view" id="view-sbaratto">')
+    pag = mini[p0:mini.index('<!-- ============ VISTA:', p0 + 10)]
+    prova("la vista: interna col tondo ✕ che torna indietro (niente «← "
+          "Torna»), in testa la vetrina delle sorelle col logo, la riga "
+          "della porta e il salvadanaio di Flow che esce dal bordo", True,
+          '<button type="button" class="sb-pag-chiudi" onclick="navIndietro()" aria-label="Chiudi">✕</button>' in pag
+          and "← Torna" not in pag
+          and '<div class="scena sb-scena">' in pag
+          and '<img class="scena-img" src="/assets/sbaratto-intestazione.webp"' in pag
+          and '<h2 class="scena-tit"><span class="logo-sb">$<span class="b">B</span>aratto</span><button type="button" class="sb-info"' in pag
+          and '<p class="scena-sotto" id="sbScenaFrase">Metti i sats e guadagni a ogni vendita</p>' in pag
+          and "Salvadanaio di vendita" not in pag
+          and pag.index('class="scena sb-scena"') < pag.index('id="grpSbaratto"'))
+    prova("...il salvadanaio fluttua come il pacco e le monete (la stessa "
+          "regola, ferma con gli effetti ridotti)", True,
+          ".scena-img{animation:scena-fluttua" in mini.replace(
+              ".scena-img,.scambi-testa:not(.vuota) .scambi-img{animation:scena-fluttua",
+              ".scena-img{animation:scena-fluttua"))
+    prova("la parte sotto del salvadanaio (premio e metodi) e' bianca anche "
+          "col tema scuro", True,
+          "#accSalvadanaio .sd-regole{--card:#FFFFFF;--ink:#23282C;" in mini)
+    prova("...fuori dalle radici (l'indietro torna da dove si e' venuti) e "
+          "la nav la fa ricadere su Esplora", True,
+          "'sbaratto'" not in mini[mini.index("const RADICI = new Set(["):][:900]
+          and "  else if (view === 'sbaratto') view = 'esplora';\n" in _fn_js(mini, "function voceNav(view){"))
+    _rs = open("assets/sbaratto-intestazione.webp", "rb").read()
+    prova("il disegno e' un WebP con trasparenza sotto i 50 KB, servito da "
+          "una rotta esplicita (mai un mount) e fuori da «Da scoprire»",
+          (True, True, False),
+          (_rs[:4] == b"RIFF" and _rs[8:12] == b"WEBP" and bool(_rs[20] & 0x10)
+           and len(_rs) < 50000,
+           '@app.get("/assets/sbaratto-intestazione.webp")' in srv
+           and 'FileResponse("assets/sbaratto-intestazione.webp",' in srv,
+           "salvadanaio-sbaratto" in srv))
+    prova("la porta del Profilo non si confonde coi gruppi: la sua regola e' "
+          "la pagina", True,
+          "    if (g.classList.contains('sb-porta')) return;\n" in _fn_js(mini, "function aggiornaGruppiProfilo(){")
+          and "  if (typeof aggiornaPortaSbaratto === 'function') aggiornaPortaSbaratto();\n" in _fn_js(mini, "function aggiornaGruppiProfilo(){"))
 
 
 def prove_sbaratto_avvisi_venditore():
@@ -236392,12 +236548,18 @@ def prove_salvadanaio():
     # cassetto sale nel gruppo nero di $₿aratto in cima al Profilo, dopo
     # «Offri la commissione»; il logo sta sul gruppo, la riga ha l'icona e
     # la frase che spiega (al posto della porta, anche lo stato)
-    prova("il cassetto sta nel gruppo $₿aratto, sotto «Offri la commissione», e "
-          "nasce nascosto", True,
-          '<div class="acc" id="accSalvadanaio" style="display:none">' in mini
-          and mini.index('id="grpSbaratto"') < mini.index('<div class="grp-sez">Quando vendi</div>')
-          < mini.index('id="accSbaratto"') < mini.index('id="accSalvadanaio"')
-          < mini.index('id="grpChecklist"')
+    # (8 dic 2026 sera, Andrea: «deve essere esattamente come me l'avevi
+    # costruita») il gruppo e' salito nella pagina $₿aratto, e li' il
+    # salvadanaio e' il pezzo grande: in cima, gia' aperto, senza la riga
+    _pag = mini[mini.index('<div class="view" id="view-sbaratto">'):]
+    _pag = _pag[:_pag.index('<!-- ============ VISTA:')]
+    prova("il cassetto sta in cima alla pagina $₿aratto, aperto, prima di "
+          "«Quando compri» e «Offri la commissione», e nasce nascosto", True,
+          '<div class="acc open sb-pag-sd" id="accSalvadanaio" style="display:none">' in _pag
+          and _pag.index('id="grpSbaratto"') < _pag.index('id="accSalvadanaio"')
+          < _pag.index('<div class="grp-sez">Quando compri</div>')
+          < _pag.index('<div class="grp-sez">Quando vendi</div>') < _pag.index('id="accSbaratto"')
+          and ".acc.sb-pag-sd>.acc-h{display:none}" in mini
           and ('<span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">'
                'Metti qui i sats: chi paga in euro li prende subito.</small></span>') in mini
           # (8 dic 2026, Andrea) il nome e' «Salvadanaio $₿aratto»: il
@@ -236482,10 +236644,10 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
     # (8 dic 2026) la porta nera e' caduta: il gruppo $₿aratto E' la porta,
     # nello stesso punto, e lo stato scende nella riga del salvadanaio
     _rp = _fn_js(mini, "function renderPortaSalvadanaio(si){")
-    prova("...il suo posto e' il gruppo $₿aratto in cima al Profilo, e lo stato "
+    prova("...la porta della pagina e' in cima al Profilo, e lo stato "
           "(in vendita, da ritirare) sta nella riga del salvadanaio", True,
           'id="sdPorta"' not in mini and ".sd-porta" not in mini
-          and mini.index('id="profiloTestata"') < mini.index('id="grpSbaratto"') < mini.index('id="grpChecklist"')
+          and mini.index('id="profiloTestata"') < mini.index('id="sbPortaProfilo"') < mini.index('id="grpChecklist"')
           and "  renderPortaSalvadanaio(si);\n" in _fn_js(mini, "function renderSalvadanaio(){")
           and "r.innerHTML = /^(In vendita|Hai )/.test(st) ? st : SD_RIGA_PROFILO;" in _rp
           and "const SD_RIGA_PROFILO = 'Metti qui i sats: chi paga in euro li prende subito.';" in mini)
@@ -250701,7 +250863,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -252974,6 +253136,7 @@ def main():
     prove_non_hai_sats,
     prove_sconto_sbaratto,
     prove_sbaratto_articolo,
+    prove_pagina_sbaratto,
     prove_sbaratto_avvisi_venditore,
     prove_blocco_automatico,
     prove_pagina_a_passi_ovunque,
