@@ -12397,6 +12397,18 @@
   .seller.cine.con-tondi.t2 .who::before{width:68px}
   .seller.cine.con-tondi.t3 .who::before{width:112px}
   .seller.cine.con-tondi.t4 .who::before{width:156px}
+  /* ...E LA FRECCIA DELLA CARD PICCOLA RESTA FUORI DAI TONDI (8 dic 2026,
+     revisione della promozione): nell'altra parte di un ordine la porta
+     del negozio (`.seller-porta`, con la sua «›» in fondo) arrivava fin
+     sotto l'angolo dei tondi, e un tocco sulla freccia apriva la chat.
+     La porta si ferma prima dell'area di tocco dei tondi (12 dal bordo +
+     i cerchi + 6 di sporgenza, con 4 di respiro), e il nome non ha piu'
+     bisogno del tassello: la porta intera gli sta gia' a sinistra. */
+  .seller.cine.mini.con-tondi > .seller-porta{padding-right:40px}
+  .seller.cine.mini.con-tondi.t2 > .seller-porta{padding-right:84px}
+  .seller.cine.mini.con-tondi.t3 > .seller-porta{padding-right:128px}
+  .seller.cine.mini.con-tondi.t4 > .seller-porta{padding-right:172px}
+  .seller.cine.mini.con-tondi > .seller-porta .who::before{content:none}
   .p2p-chi-riga.cine{position:relative;overflow:hidden;padding:12px 14px;margin-top:6px;border-radius:20px;
     border:1px solid rgba(255,200,120,.12);background:linear-gradient(180deg,#33241A 0%,#1A191C 100%)}
   .p2p-chi-riga.cine::before{content:'';position:absolute;left:-10%;top:-30px;width:60%;height:150px;

@@ -68767,6 +68767,23 @@ process.stdout.write(JSON.stringify(out));
           [True, True],
           [bool(tc and ic) and int(tc.group(1)) + 2 * int(ic.group(1)) >= 44,
            bool(gc and ic) and int(gc.group(1)) - 2 * int(ic.group(1)) >= 0])
+    # ...e nella card PICCOLA la porta del negozio (con la sua «›») si
+    # ferma prima dell'area di tocco dei tondi (revisione della promozione,
+    # 8 dic 2026: un tocco sulla freccia apriva la chat). Misure LETTE
+    # dalle regole: margine della card, posto dei tondi, cerchi, gap,
+    # sporgenza e il padding della porta per uno, due, tre, quattro tondi
+    pm = re.search(r"\.seller\.cine\.mini\{padding:\d+px (\d+)px", cssn)
+    rc = re.search(r"\.seller\.cine\.con-tondi > \.tondi\{[^}]*right:(\d+)px", cssn)
+    fuori = []
+    for n_t in (1, 2, 3, 4):
+        sel = r"\.seller\.cine\.mini\.con-tondi" + (r"\.t%d" % n_t if n_t > 1 else "")
+        pr = re.search(sel + r" > \.seller-porta\{padding-right:(\d+)px", cssn)
+        area = (int(rc.group(1)) + n_t * int(tc.group(1)) + (n_t - 1) * int(gc.group(1))
+                + int(ic.group(1))) if (rc and tc and gc and ic) else 999
+        fuori.append(bool(pm and pr) and int(pm.group(1)) + int(pr.group(1)) >= area)
+    prova("tondi nella card piccola: la porta del negozio e la sua freccia "
+          "restano fuori dall'area dei tondi (1, 2, 3, 4 tondi)",
+          [True, True, True, True], fuori)
 
     # --- 5) I CONTRASTI, dai token dei due temi ------------------------
     def lum(h):
