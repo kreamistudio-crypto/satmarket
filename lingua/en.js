@@ -3435,7 +3435,6 @@
   "🗑 Rimuovi": "🗑 Remove",
   "Indirizzo rimosso: gli incassi tornano a mano": "Address removed: payouts go back to manual",
   "Npub verificata": "Npub verified",
-  "Npub da verificare: solo tu vedi questo badge, verificala dalla sezione 🆔 Nostr e identità": "Npub to verify: only you see this badge, verify it from the 🆔 Nostr and identity section",
   "{} vendite · {} acquisti conclusi": "{} sales · {} completed purchases",
   "Tu": "You",
   "Esci da questo account": "Sign out of this account",

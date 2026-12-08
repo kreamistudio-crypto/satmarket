@@ -45645,13 +45645,17 @@ def prove_onion():
     # quello di Apple su iOS), quindi tarare il token su uno vuol dire
     # sbagliare sugli altri due. Col disegno il viola torna uno per
     # COSTRUZIONE, e si chiude il taglio di Gecko anche qui.
+    # (8 dic 2026 sera, card-ordine) i badge del venditore scendono nella
+    # riga delle icone, e quelli della PROPRIA card del Profilo non ci
+    # sono piu' (Andrea: «non ha senso»): da quattro a due
     _badge = ("? badgeNostr('Venditore verificato su Nostr') : '';",
-              "l.sellerNpubOk?badgeNostr('Venditore verificato su "
-              "Nostr')",
-              "? badgeNostr('Npub verificata')",
-              ": badgeNostr('Npub da verificare:")
-    prova("i quattro badge accanto al nome chiamano il giudice",
-          (True, True, True, True), tuple(p in mini for p in _badge))
+              "l.sellerNpubOk ? badgeNostr('Venditore verificato su "
+              "Nostr')")
+    prova("i due badge del venditore chiamano il giudice",
+          (True, True), tuple(p in mini for p in _badge))
+    prova("...e nella propria card del Profilo il pallino non c'e' piu'",
+          (False, False), ("badgeNostr('Npub verificata')" in mini,
+                           "badgeNostr('Npub da verificare:" in mini))
     # E CON LORO L'IMPORTATO (ago 2026, col censimento): il suo
     # \U0001F7E3 era dichiarato FUORI — «dice un'altra cosa, arriva da
     # Nostr e non venditore verificato» — e resta vero, ma quella era
@@ -45666,7 +45670,7 @@ def prove_onion():
                "${a.importato ? badgeNostr('Importato da Nostr') : ''}")
     prova("...e i due dell'importato pure", (True, True),
           tuple(p in mini for p in _badge2))
-    prova("...e le chiamate al giudice del badge sono SEI", 6,
+    prova("...e le chiamate al giudice del badge sono QUATTRO (sei fino all'8 dic 2026)", 4,
           mini.count("badgeNostr("))
     # ⚠️ e nessuno dei quattro scrive piu' il glifo a mano: e' la riga
     # che il prossimo cantiere rompe per primo, aggiungendo il quinto
@@ -68367,9 +68371,13 @@ def prove_feedback_tre_e_tondi():
           bool(re.search(
               # (8 dic 2026, card-profilo-xp) la card si veste `cine`, e la
               # riga della reputazione c'e' solo se ha qualcosa da dire
-              r'<div class="seller cine\$\{tondiClasse\(tondi\)\}"[^>]*>'
-              r'[\s\S]*?\$\{rep \? `<div class="rep">\$\{rep\}</div>` : \'\'\}\s*</div>\s*'
-              r'\$\{tondi\}\s*</div>`;', rn)))
+              # (8 dic 2026 sera) i tondi in due posti: `tondiCinema`
+              # divide la fila (il link in alto, gli altri in fondo)
+              r'<div class="seller cine\$\{tc\.classe\}"[^>]*>'
+              r'[\s\S]*?\$\{rep \? `<div class="rep">\$\{rep\}</div>` : \'\'\}\s*'
+              r'\$\{[^}]*?cineIcone\(badge, fiducia\)\}\s*</div>\s*'
+              r'\$\{tc\.alto\}\$\{tc\.basso\}\s*</div>`;', rn))
+          and "const tc = tondiCinema(tondi);" in rn)
     # LA CAMPANELLA «SEGUI» (9 ott 2026, sera) apre la fila: e' un tondo
     # anche lei, e i ponti restano quelli di `tondiVenditore`
     prova("tondi: la campanella «Segui» apre la fila, davanti ai ponti", True,
@@ -68386,11 +68394,12 @@ def prove_feedback_tre_e_tondi():
     prova("tondi: nel Profilo il solo link, nella fila in fondo alla card",
           True, "const tondi = tondiVenditore('', '', '', "
           "(myUsername||myNegozio) ? 'mio' : '');" in rp and bool(re.search(
-              r'<div class="seller cine\$\{tondiClasse\(tondi\)\}"[^>]*>'
+              r'<div class="seller cine\$\{tc\.classe\}"[^>]*>'
               # (8 dic 2026, card-profilo-xp) la riga della serie e' uscita
-              # dalla card; dopo i tondi, in fondo, la barra degli XP
+              # dalla card; dopo i tondi, in fondo, la barra degli XP; la
+              # sera il link in alto a destra (`tondiCinema`)
               r'[\s\S]*?\$\{rep \? `<div class="rep">\$\{rep\}</div>` : \'\'\}\s*</div>\s*'
-              r'\$\{tondi\}\s*'
+              r'\$\{(?:/\*[^*]*\*/)?\s*tc\.alto\}\$\{tc\.basso\}\s*'
               r'\$\{barraXpMiaHTML\(myLivello, myXp, myAffari, myScalaLivelli\)\}\s*</div>', rp)))
     prova("tondi: ...e il bottone grande del link non c'e' piu'", False,
           "condividiMioNegozio()" in rp)
@@ -68406,8 +68415,8 @@ def prove_feedback_tre_e_tondi():
     # coi tondi spostati DENTRO la porta — l'ha detto la tortura.
     prova("tondi: nel P2P la porta a parte e la fila accanto", True,
           "'<div class=\"seller-porta\"' + porta + '>'" in pc
-          and ": '')\n    + '</div>'\n    + tondi\n    + '</div>'\n" in pc
-          and "'<div class=\"seller cine mini' + (typeof tondiClasse === 'function'\n      ? tondiClasse(tondi) : (tondi ? ' con-tondi' : '')) + '\">'" in pc)
+          and ": '')\n    + '</div>'\n    + tc.alto + tc.basso\n    + '</div>'\n" in pc
+          and "'<div class=\"seller cine mini' + tc.classe + '\">'" in pc)
 
     # IL CENSIMENTO (Andrea: «censisci tutti i posti»). Dal secondo giro
     # il ponte grande viveva in UN posto solo, dentro un ordine del
@@ -68763,32 +68772,25 @@ process.stdout.write(JSON.stringify(out));
           bool(g and ins and bordo) and int(g.group(1))
           - 2 * (float(ins.group(1)) - int(bordo.group(1))) >= 0)
     # (8 dic 2026, card-profilo-xp) NELLA CARD CINEMA i tondi sono piu'
-    # piccoli e stanno in alto a destra: l'area resta 44 e i vicini non si
+    # piccoli: l'area resta 44 e i vicini della riga in fondo non si
     # toccano, con le misure lette dalle regole sue
     tc = re.search(r"\.seller\.cine \.tondo\{width:(\d+)px", cssn)
     ic = re.search(r"\.seller\.cine \.tondo::after\{inset:-(\d+)px", cssn)
-    gc = re.search(r"\.seller\.cine\.con-tondi > \.tondi\{[^}]*gap:(\d+)px", cssn)
+    gc = re.search(r"\.seller\.cine\.con-tondi > \.tondi-basso\{[^}]*gap:(\d+)px", cssn)
     prova("tondi nella card cinema: area di tocco 44 e vicini che non si toccano",
           [True, True],
           [bool(tc and ic) and int(tc.group(1)) + 2 * int(ic.group(1)) >= 44,
            bool(gc and ic) and int(gc.group(1)) - 2 * int(ic.group(1)) >= 0])
-    # ...e nella card PICCOLA la porta del negozio (con la sua «›») si
-    # ferma prima dell'area di tocco dei tondi (revisione della promozione,
-    # 8 dic 2026: un tocco sulla freccia apriva la chat). Misure LETTE
-    # dalle regole: margine della card, posto dei tondi, cerchi, gap,
-    # sporgenza e il padding della porta per uno, due, tre, quattro tondi
-    pm = re.search(r"\.seller\.cine\.mini\{padding:\d+px (\d+)px", cssn)
-    rc = re.search(r"\.seller\.cine\.con-tondi > \.tondi\{[^}]*right:(\d+)px", cssn)
-    fuori = []
-    for n_t in (1, 2, 3, 4):
-        sel = r"\.seller\.cine\.mini\.con-tondi" + (r"\.t%d" % n_t if n_t > 1 else "")
-        pr = re.search(sel + r" > \.seller-porta\{padding-right:(\d+)px", cssn)
-        area = (int(rc.group(1)) + n_t * int(tc.group(1)) + (n_t - 1) * int(gc.group(1))
-                + int(ic.group(1))) if (rc and tc and gc and ic) else 999
-        fuori.append(bool(pm and pr) and int(pm.group(1)) + int(pr.group(1)) >= area)
-    prova("tondi nella card piccola: la porta del negozio e la sua freccia "
-          "restano fuori dall'area dei tondi (1, 2, 3, 4 tondi)",
-          [True, True, True, True], fuori)
+    # ...e TUTTI IN FONDO (8 dic 2026 sera, Andrea: «rimettimi tutti i
+    # toggle come erano messi prima, in basso»): nessun tondo nell'angolo,
+    # quindi nessuno sopra la freccia «›» della card piccola (revisione
+    # della promozione: un tocco sulla freccia apriva la chat)
+    tcn = pezzo_js(mini, "function tondiCinema(t){", "\n}\n")
+    prova("tondi nella card cinema: tutti nella riga in fondo, nessuno nell'angolo",
+          [True, False, False],
+          ["alto: ''," in tcn and "tondi tondi-basso" in tcn,
+           bool(re.search(r"\.tondi[^{]*\{[^}]*position:absolute", cssn)),
+           ".seller-porta{padding-right" in cssn])
 
     # --- 5) I CONTRASTI, dai token dei due temi ------------------------
     def lum(h):
@@ -79554,7 +79556,7 @@ def prove_parti_si_vedono():
     # la pillola «Lv. N» accanto al nome (card cinema, 8 dic 2026)
     pezzi.append(pezzo_js(mini, "const lvPillola = (", ": '';") + ": '';")
     # ...e la classe che conta i tondi (in alto a destra, 8 dic 2026)
-    pezzi.append(pezzo_js(mini, "const tondiClasse = t => {", "\n};") + "\n};")
+    pezzi.append(pezzo_js(mini, "function tondiCinema(t){", "\n}\n") + "\n}\n")
     # i loghi e il catalogo della fabbrica dei tondi (una riga, o tre
     # sommate: in nessuna c'e' un «;» prima della fine)
     for riga in ("const P2P_STELLA_D = ", "const titoloRiga = ",
@@ -79613,7 +79615,7 @@ out.porta = piena.indexOf("apriNegozioP2P(event, this.dataset.negozio)") >= 0;
 /* I DUE PONTI SONO TONDI dal secondo giro (24 set 2026): due tondi nella
    card coi tondi, e nessun bottone grande */
 out.dueBottoni = (piena.match(/class="tondo /g) || []).length === 2
-  && piena.indexOf('btn ponte') < 0 && piena.indexOf('<div class="seller cine mini con-tondi t2">') === 0;
+  && piena.indexOf('btn ponte') < 0 && piena.indexOf('<div class="seller cine mini con-tondi">') === 0;
 /* ...con le azioni di prima, e senza il link: qui non c'e' un negozio
    da condividere */
 out.azioni = piena.indexOf(`onclick="apriChat('ada_tg')"`) >= 0
@@ -79623,7 +79625,8 @@ out.azioni = piena.indexOf(`onclick="apriChat('ada_tg')"`) >= 0
    role="button", e quel che contiene e' «di presentazione» — muto al
    lettore di schermo */
 { const iP = piena.indexOf('<div class="seller-porta" role="button"');
-  const iT = piena.indexOf('<div class="tondi">');
+  /* (8 dic 2026 sera) la fila in fondo e' `tondi-basso` (tondiCinema) */
+  const iT = piena.indexOf('<div class="tondi tondi-basso">');
   /* ⚠️ LA PORTA DEV'ESSERE CHIUSA prima della fila: nel pezzo che va
      dalla porta ai tondi i <div> aperti e chiusi si pareggiano. Senza,
      i tondi spostati DENTRO la porta passavano (l'ha detto la tortura) */
@@ -139493,14 +139496,27 @@ def prove_livello_accanto_al_titolo():
     prova("la classifica passa il numero alla riga del titolo; il negozio "
           "lo scrive nella pillola accanto al nome", [1, True, True],
           [mini.count("titoloRiga(v.titolo, v.livello_numero)"),
-           "titoloRiga(v.titolo || v.livello || '', 0)" in mini,
+           # (8 dic 2026 sera) il titolo senza l'icona davanti
+           "titoloRiga(senzaIcona(v.titolo || v.livello), 0)" in mini,
            "${esc(v.nome||'—')}${lvPillola(v.livello_numero)}" in mini])
+    # (8 dic 2026 sera) IL TITOLO SENZA L'ICONA nelle card cinema: il
+    # banco del giudice, e i quattro posti che lo usano
+    _si = _node_banco(pezzo_js(mini, "const senzaIcona = t =>", ";\n") + ";\n"
+          "console.log(JSON.stringify(['🏺 Veterano', '🛡️ Specchiato', 'Mercante pratico', "
+          "'', null, '42 anni', '🌱 Pioniere'].map(senzaIcona)));")
+    if _si is None:
+        salta("il titolo senza l'icona", "node non c'e'")
+    else:
+        prova("il titolo senza l'icona: via l'emoji davanti, il resto intatto",
+              ["Veterano", "Specchiato", "Mercante pratico", "", "", "42 anni", "Pioniere"], _si)
+    prova("...e lo usano il Profilo, il negozio, la scheda annuncio e la card piccola", 4,
+          mini.count("titoloRiga(senzaIcona(") + mini.count("(typeof senzaIcona === 'function' ? senzaIcona : String)("))
     prova("...la card dell'altra parte (P2P e ordine) pure, nella pillola", [0, True],
           [mini.count("titoloRiga(c.titolo, c.livello_numero)"),
            "esc(nome) + (typeof lvPillola === 'function' ? lvPillola(c.livello_numero) : '')" in mini])
     prova("...e la testata del proprio Profilo scrive il titolo (o il nome del "
           "livello) e il numero nella barra", [1, 1],
-          [mini.count("titoloRiga(nomeTitolo(myTitolo) || (myLivello && myLivello.nome) || '', 0)"),
+          [mini.count("titoloRiga(senzaIcona(nomeTitolo(myTitolo) || (myLivello && myLivello.nome)), 0)"),
            mini.count("${barraXpMiaHTML(myLivello, myXp, myAffari, myScalaLivelli)}")])
     rl = pezzo_js(mini, "function renderLivello(){", "\n}\n")
     prova("il cassetto scrive «· Lv. N» accanto al grado", True,
@@ -168152,11 +168168,12 @@ def prove_bollino_staff():
     prova("la scheda: il si' dal server nel listing...", True,
           "sellerStaff:!!a.venditore_staff," in mini)
     # (8 dic 2026, card-profilo-xp) fra il nome e il bollino la pillola «Lv. N»
-    prova("...e accanto al nome di chi vende, prima del 🟣", True,
-          "<b>${esc(l.seller)}${lvPillola(l.sellerLivello)}</b>${\n          l.sellerStaff ? bollinoStaff() : ''}${"
+    # (8 dic 2026 sera) il 🟣 e' sceso nella riga delle icone, sotto le stelle
+    prova("...e accanto al nome di chi vende, dopo la pillola «Lv.»", True,
+          "<b>${esc(l.seller)}${lvPillola(l.sellerLivello)}</b>${\n          l.sellerStaff ? bollinoStaff() : ''}\n"
           in mini.replace("\r\n", "\n"))
     prova("il negozio, accanto al nome", True,
-          "${esc(v.nome||'—')}${lvPillola(v.livello_numero)}${v.staff ? bollinoStaff() : ''}${badge}" in mini)
+          "${esc(v.nome||'—')}${lvPillola(v.livello_numero)}${v.staff ? bollinoStaff() : ''}</b>" in mini)
     prova("le recensioni, accanto a chi le ha scritte", True,
           "${nome}${f.da_staff ? bollinoStaff() : ''} ${faccia}" in mini)
     card = pezzo_js(mini, "function cardParte(c, chi, opz){", "\n}\n")
@@ -242803,7 +242820,8 @@ def prove_serie_giorni():
               # (8 dic 2026, profilo-cassetti, Andrea) subito sotto la card
               # il Podio di Barattolo; poi la riga della serie e la
               # settimana, che E' la porta della Classifica Streak
-              r'\$\{tondi\}\s*\$\{barraXpMiaHTML\([^)]*\)\}\s*</div>\s*'
+              # (8 dic 2026 sera) i tondi divisi da `tondiCinema`, tutti in fondo
+              r'\$\{(?:/\*[^*]*\*/)?\s*tc\.alto\}\$\{tc\.basso\}\s*\$\{barraXpMiaHTML\([^)]*\)\}\s*</div>\s*'
               # e poco dopo anche la riga della serie entra nel riquadro
               r'\$\{/\*[^*]*\*/\s*mercatoClassificaPortaHTML\(\)\}\s*'
               r'\$\{/\*[^*]*\*/\s*serieClassificaPortaHTML\(mySerie\)\}\s*'
