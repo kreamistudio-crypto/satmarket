@@ -236896,6 +236896,18 @@ console.log(JSON.stringify(r));
           [["pagato", "pagato"], 2, 2080 + 1040, 100 + 500, 0],
           [[b.imp(n1)["stato"], b.imp(n2)["stato"]], g["vendite"], g["premio_sats"],
            g["risparmio_sats"], amb["salvadanaio_guadagno_di"](b.con, COMP)["vendite"]])
+    # le vendite di PRIMA del riquadro (revisione 8 dic: «+0 sats con 12
+    # vendite»): le colonne nascono vuote e quelle righe non contano
+    vc = _sq.connect(":memory:")
+    for t in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
+        vc.execute(f"CREATE TABLE {t}(venditore_tg INTEGER, stato TEXT)")
+        vc.execute(f"INSERT INTO {t} VALUES(?, 'pagato')", (VEND,))
+        amb["_colonne_guadagno"](vc, t)
+    vc.execute("INSERT INTO salvadanaio_impegni VALUES(?, 'pagato', 300, 40)", (VEND,))
+    prova("...le vendite nate prima del riquadro (colonne vuote) non entrano "
+          "ne' nel numero ne' nelle somme: una vecchia + una nuova = 1 vendita",
+          {"vendite": 1, "premio_sats": 300, "risparmio_sats": 40},
+          amb["salvadanaio_guadagno_di"](vc, VEND))
     prova("...e la rotta del cassetto lo manda al telefono", True,
           '"guadagno": guadagno}' in pezzo("salvadanaio_stato")
           and "guadagno = salvadanaio_guadagno_di(con, uid)" in pezzo("salvadanaio_stato"))

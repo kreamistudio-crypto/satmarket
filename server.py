@@ -22284,11 +22284,13 @@ def _colonna_txid_usdt(con, tabella: str) -> None:
 # come il salvadanaio (card di Andrea «Sats grandi, euro piccoli sotto»).
 def _colonne_guadagno(con, tabella: str) -> None:
     """Le due colonne del guadagno di chi vende su un registro degli
-    impegni (Lightning o on-chain). Una riga vecchia vale zero."""
+    impegni (Lightning o on-chain). Una riga vecchia resta VUOTA (NULL,
+    niente DEFAULT): le sue cifre non si sanno piu', e il riquadro non la
+    conta fra le vendite (revisione 8 dic: «+0 sats con 12 vendite»)."""
     gia = {r[1] for r in con.execute(f"PRAGMA table_info({tabella})")}
     for col in ("guad_premio_sats", "guad_risparmio_sats"):
         if col not in gia:
-            con.execute(f"ALTER TABLE {tabella} ADD COLUMN {col} INTEGER DEFAULT 0")
+            con.execute(f"ALTER TABLE {tabella} ADD COLUMN {col} INTEGER")
 
 
 def salvadanaio_guadagno_vendita(sats: int, commissione: int, euro, fee,
@@ -22318,12 +22320,14 @@ def salvadanaio_guadagno_vendita(sats: int, commissione: int, euro, fee,
 def salvadanaio_guadagno_di(con, tg_id) -> dict:
     """Il riquadro «Quanto hai guadagnato»: quante vendite concluse dal
     salvadanaio (Lightning e on-chain) e le somme delle loro due cifre.
+    Contano solo le vendite con le cifre scritte: quelle nate prima del
+    riquadro (colonne vuote) non entrano ne' nel numero ne' nelle somme.
     Senza tabelle (o colonne): zeri."""
     tot = {"vendite": 0, "premio_sats": 0, "risparmio_sats": 0}
     for tabella in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
         try:
             r = con.execute(
-                "SELECT COUNT(*), COALESCE(SUM(guad_premio_sats),0), "
+                "SELECT COUNT(guad_premio_sats), COALESCE(SUM(guad_premio_sats),0), "
                 f"COALESCE(SUM(guad_risparmio_sats),0) FROM {tabella} "
                 "WHERE venditore_tg=? AND stato='pagato'", (int(tg_id),)).fetchone()
         except sqlite3.OperationalError:
