@@ -63294,6 +63294,7 @@ LEVE_NEL_LIBRO = {
     "FERIE_PROGRAMMATE": "Le ferie programmate",
     "BANNER_NEGOZIO_ATTIVO": "cassetto del banner",
     "PROMOZIONI_ATTIVE": "Le promozioni a pagamento",
+    "MENSOLA_PIU_AMATI": "I più amati sulla mensola",
     "PROMO_SCOPRIRE_IN_ARRIVO": "«Negozio nella home: in arrivo»",
     "CASSA_ATTIVA": "La cassa in negozio",
     "NEGOZI_SU_NOSTR": "escono anche su Nostr",
@@ -248732,6 +248733,69 @@ def _esce(f):
 # vetrina), infrastruttura (deploy, CI, backup, collaudo, sicurezza,
 # account e identita' Nostr, relay, leve, app Android), swap (swap e
 # cambio libero), onchain (il 2-di-3 e RGB).
+def prove_mensola_amati():
+    """I PIU' AMATI NEI POSTI LIBERI DELLA MENSOLA (8 dic 2026, cantiere
+    mensola-amati; Andrea: «ha senso mettere sulla mensola i prodotti che
+    attualmente hanno più like», poi «la A» fra tre esempi del
+    barattolino). Il giro vero sul server — chi entra, chi resta fuori,
+    l'ordine, i posti, la leva — e' `collaudo_mensola_amati.py`; qui i
+    pezzi che devono restare dove sono: la leva gemella, il venditore
+    che non esce, i pagati davanti e fuori dal turno degli amati nel
+    client, il barattolino della card fuori dall'<a>, e niente amati
+    tolti dalla griglia."""
+    print("\n[i piu' amati sulla mensola]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    cfg = open("config_esempio.py", encoding="utf-8").read()
+    prova("leva gemella server/config, accesa di serie", (True, True),
+          ("MENSOLA_PIU_AMATI = True" in _SORGENTE,
+           "MENSOLA_PIU_AMATI = True" in cfg))
+    prova("...e sta nel pannello delle leve", True,
+          '_leva("Mensola: riempi coi più amati", "MENSOLA_PIU_AMATI",'
+          in _SORGENTE)
+    ie = pezzo("in_evidenza_pubblici")
+    prova("la fila chiede gli amati solo a leva accesa, coi posti LIBERI "
+          "dopo i pagati", (True, True),
+          ("if MENSOLA_PIU_AMATI:" in ie,
+           "max(0, int(PROMO_EVIDENZA_POSTI or 0)) - len(righe)" in ie))
+    prova("...e l'id del venditore non esce dalla busta", True,
+          'r.pop("_venditore_mensola", None)' in ie)
+    pa = pezzo("piu_amati_mensola")
+    prova("gli amati: soglia, esauriti, ferie, 18+ in SQL e capofila",
+          [True] * 5,
+          ["HAVING COUNT(*)>=?" in pa, "a.stato='attivo'" in pa,
+           "COALESCE(u.ferie_dal,0)>?" in pa,
+           "AND COALESCE(a.adulti,0)=0" in pa, "SQL_CAPOFILA" in pa])
+    prova("...il piu' amato per primo", True,
+          "ORDER BY pc.n DESC, pc.ultimo DESC, a.id DESC" in pa)
+    prova("...fuori anche i «solo maggiorenni», uno per venditore",
+          (True, True),
+          ('if r.get("adulti") or r.get("id") in gia or v in visti:' in pa,
+           "visti.add(v)" in pa))
+    prova("i prezzi e i posti della Mensola non contano gli amati", (False, False),
+          ("piu_amato" in pezzo("posti_evidenza"),
+           "piu_amato" in pezzo("_presi_promo")))
+    # il client
+    prova("mapListing legge il segno del server, solo il vero booleano", True,
+          "piuAmato:a.piu_amato === true," in mini)
+    re_ = pezzo_js(mini, "function renderEvidenza(){", "\n}\n")
+    prova("i pagati davanti a turno, gli amati dietro e fuori dal turno",
+          True, "const voci = aTurno(pagati).concat(amati);" in re_)
+    prova("...un pagato non e' mai anche un amato", True,
+          "l.piuAmato && !inEvidenza(l)" in re_)
+    prova("gli amati restano in griglia: la griglia salta solo i pagati",
+          True, "return vetrinaNuda() && inEvidenza(l) && "
+          "inEvidenzaServer.some(e => e.id === l.id)" in mini)
+    cm = pezzo_js(mini, "function cardMensolaHTML(l){", "\n}\n")
+    prova("la card della mensola ha il barattolino della griglia, piu' "
+          "piccolo, fuori dall'<a> e non sulla velata", (True, True),
+          ("const jar = v18 ? '' : bottoneJar(l, 'card-jar mc-jar', 13, "
+           "'event.stopPropagation();');" in cm,
+           "</a>${jar}" in cm))
+    prova("...e il CSS lo rimpicciolisce (28 invece di 34)", True,
+          ".mensola-card .card-jar.mc-jar{top:6px;right:6px;width:28px;"
+          "height:28px}" in mini)
+
+
 def prove_velo_adulti():
     """IL VELO 18+ (7 dic 2026, Andrea: «mettere vietato ai minori di 18
     gli articoli sessuali sex toys in automatico, si mostra solo
@@ -249266,6 +249330,7 @@ CATEGORIE = {
     filtro_avorio obiezione_punto ordini_fermi numero_ordine
     promesse_badge promesse_raggiungibili percentuale_della_promessa
     verde_e_filtri prezzo_accordo scoprire scoprire_quadra strisce_web sponsor occasioni_a_fianco velo_adulti
+    mensola_amati
     numeri_negozio racconto_girato racconti_bozza storia_dal_link
     consigliati salti_home link_invito_canale foglio_satispay guardia_is_bot altri_scorrimento widget ricerca
     condivisione_venditore condividi_col_link link_dentro_telegram
@@ -251705,6 +251770,7 @@ def main():
               prove_prova_tor,
               prove_occasioni_a_fianco,
               prove_velo_adulti,
+              prove_mensola_amati,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(

@@ -239,6 +239,7 @@ collaudo_sessioni_attive.py
 collaudo_abbonamento_canale.py
 collaudo_recensioni_nascoste.py
 collaudo_promozioni.py
+collaudo_mensola_amati.py
 collaudo_profilo_mio.py
 collaudo_nascondi_annuncio.py
 collaudo_foto_varianti.py

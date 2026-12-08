@@ -2008,6 +2008,22 @@ try:
     from config import PROMO_EVIDENZA_POSTI
 except ImportError:
     PROMO_EVIDENZA_POSTI = 8
+# I PIU' AMATI NEI POSTI LIBERI (8 dic 2026, cantiere mensola-amati;
+# Andrea: «dato che adesso le promozioni non le abbiamo ancora
+# sponsorizzate [...] ha senso mettere sulla mensola i prodotti che
+# attualmente hanno più like», poi «Sì, okay, perfetto»): finche' la
+# Mensola non si riempie di pagati, i posti vuoti li prendono gli
+# annunci con piu' 🫙. I pagati stanno SEMPRE davanti e non perdono mai
+# il posto (i prezzi e i posti contano solo loro: `posti_evidenza`,
+# `_presi_promo`), uno per venditore, mai 18+. Spenta = la mensola di
+# ieri, coi soli pagati. Le regole sono in `piu_amati_mensola`.
+try:
+    from config import MENSOLA_PIU_AMATI
+except ImportError:
+    MENSOLA_PIU_AMATI = True
+# da quanti 🫙 si entra: la soglia PUBBLICA del conteggio (`contaSavers`
+# nel client, due): con uno solo sulla card il numero non si vedrebbe
+MENSOLA_AMATI_MIN = 2
 # «🏪 Il negozio nella home» (fino al 25 nov 2026 «Da scoprire», che
 # come sezione non c'e' piu'): la scala e per quanti giorni. Dopo la
 # scadenza la card esce dalla home ma il negozio RESTA fra i
@@ -48679,6 +48695,9 @@ def _leve_stato():
                   spento="la Mensola non si vende"),
             _leva("Promozione Mensola: posti", "PROMO_EVIDENZA_POSTI",
                   int(PROMO_EVIDENZA_POSTI or 0)),
+            _leva("Mensola: riempi coi più amati", "MENSOLA_PIU_AMATI",
+                  bool(MENSOLA_PIU_AMATI),
+                  spento="sulla mensola solo gli annunci pagati"),
             _leva("Negozio nella home: prezzi (gia' dentro: sats)",
                   "PROMO_SCOPRIRE_SCALINI",
                   _elenco(f"{n}+ {s}" for n, s in
@@ -74335,7 +74354,8 @@ def in_evidenza_pubblici(con, campi: str, adesso: int | None = None) -> list:
     tetto = max(1, int(PROMO_EVIDENZA_POSTI or 0)) * 2
     try:
         righe = arricchisci_righe_vetrina([dict(r) for r in con.execute(
-            f"SELECT {campi}, a.frase_mensola FROM annunci a "
+            f"SELECT {campi}, a.frase_mensola, "
+            "a.venditore_id AS _venditore_mensola FROM annunci a "
             "JOIN utenti u ON u.tg_id = a.venditore_id "
             "WHERE a.stato='attivo' AND a.evidenza_fino>? "
             "AND (COALESCE(u.ferie_fino,0)<=? OR COALESCE(u.ferie_dal,0)>?) "
@@ -74351,6 +74371,18 @@ def in_evidenza_pubblici(con, campi: str, adesso: int | None = None) -> list:
     # (i «solo maggiorenni», 7 dic 2026, restano: velati, non tolti)
     righe = [r for r in righe if not r.get("adulti")
              or r.get("adulti_perche") == "maggiorenni"]
+    # I PIU' AMATI NEI POSTI LIBERI (8 dic 2026): dopo i pagati, mai al
+    # loro posto (vedi MENSOLA_PIU_AMATI)
+    if MENSOLA_PIU_AMATI:
+        righe += piu_amati_mensola(
+            con, campi, adesso,
+            max(0, int(PROMO_EVIDENZA_POSTI or 0)) - len(righe),
+            {r.get("_venditore_mensola") for r in righe},
+            {r.get("id") for r in righe})
+    # il venditore serviva solo a «uno per venditore»: il suo id non e'
+    # pubblico, e non esce
+    for r in righe:
+        r.pop("_venditore_mensola", None)
     # LA FRASE NON MANCA MAI (3 dic 2026, Andrea): chi e' sulla mensola
     # senza frase (un regalo di `/promossi`, chi c'era prima del 3 dic)
     # esce con una frase di riserva, e l'AI gliene scrive una vera in
@@ -74363,6 +74395,55 @@ def in_evidenza_pubblici(con, campi: str, adesso: int | None = None) -> list:
     if senza:
         _semina_frasi_mensola(senza)
     return righe
+
+
+def piu_amati_mensola(con, campi: str, adesso: int, liberi: int,
+                      venditori: set, gia: set) -> list:
+    """I PIU' AMATI per i posti LIBERI della mensola (8 dic 2026, vedi
+    MENSOLA_PIU_AMATI): gli annunci attivi con almeno MENSOLA_AMATI_MIN
+    persone che li hanno nel barattolo, il piu' amato per primo (a pari
+    🫙 quello messo da parte piu' di recente). Le regole approvate da
+    Andrea: UNO PER VENDITORE, e nessuno di chi e' gia' sulla mensola a
+    pagamento (`venditori`); fuori i 18+ — anche i «solo maggiorenni»,
+    che fra i pagati restano velati: qui nessuno ha scelto di metterli
+    in home —, gli esauriti (lo stato non e' piu' 'attivo') e i negozi
+    in ferie, come la fila dei pagati. Una famiglia di varianti conta
+    col suo capofila, come in vetrina. Ogni riga porta `piu_amato`, che
+    al client dice di metterla DOPO i pagati e fuori dal loro turno.
+    Fail-closed: un errore = nessun amato, la mensola dei soli pagati."""
+    if liberi <= 0:
+        return []
+    try:
+        righe = arricchisci_righe_vetrina([dict(r) for r in con.execute(
+            f"SELECT {campi}, a.frase_mensola, "
+            "a.venditore_id AS _venditore_mensola FROM annunci a "
+            "JOIN utenti u ON u.tg_id = a.venditore_id "
+            "JOIN (SELECT annuncio_id, COUNT(*) AS n, "
+            "MAX(COALESCE(creato,0)) AS ultimo FROM preferiti "
+            "GROUP BY annuncio_id HAVING COUNT(*)>=?) pc "
+            "ON pc.annuncio_id = a.id "
+            "WHERE a.stato='attivo' AND COALESCE(a.evidenza_fino,0)<=? "
+            "AND (COALESCE(u.ferie_fino,0)<=? OR COALESCE(u.ferie_dal,0)>?) "
+            "AND COALESCE(a.adulti,0)=0 AND " + SQL_CAPOFILA + " "
+            "ORDER BY pc.n DESC, pc.ultimo DESC, a.id DESC LIMIT ?",
+            (MENSOLA_AMATI_MIN, adesso, adesso, adesso, liberi * 10))])
+    except Exception as e:
+        print(f"⚠️ [promozioni] i piu' amati della mensola non si leggono: {e}")
+        return []
+    fuori = []
+    visti = set(venditori)
+    for r in righe:
+        v = r.get("_venditore_mensola")
+        # il velo lo ha appena scritto arricchisci_righe_vetrina col
+        # giudice unico: qui fuori tutti e due i casi
+        if r.get("adulti") or r.get("id") in gia or v in visti:
+            continue
+        visti.add(v)
+        r["piu_amato"] = True
+        fuori.append(r)
+        if len(fuori) >= liberi:
+            break
+    return fuori
 
 
 # LA FRASE DELLA MENSOLA (3 dic 2026, Andrea: «al posto di quel titolo

@@ -737,6 +737,9 @@ PROMO_EVIDENZA_SCALINI = ((0, 7_000), (1, 9_000), (2, 12_000),
                           (6, 31_000), (7, 40_000))
 PROMO_EVIDENZA_DURATE = {7: 1, 15: 1.7}
 PROMO_EVIDENZA_POSTI = 8
+# I posti liberi della Mensola si riempiono con gli annunci che hanno piu'
+# 🫙 (almeno 2, uno per venditore, mai 18+): i pagati restano davanti.
+MENSOLA_PIU_AMATI = True     # accesa di serie
 # «🏪 Il negozio nella home» (era «Da scoprire»): poi resta per sempre
 # fra i Consigliati. I presi: i negozi PAGATI che ci sono gia'. I posti:
 # tutti i negozi dentro, regali compresi (0 = senza limite).
