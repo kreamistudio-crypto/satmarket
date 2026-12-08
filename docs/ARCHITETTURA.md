@@ -33016,6 +33016,9 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    delle pagine del server solo quelle pubblicate col logo — vedi «I
    CONSIGLIATI: LA CARD E LA PAGINA»), `/assets/mascotte.jpeg`,
    `/assets/barattolo.jpeg`, `/assets/barattolo-hero.png`,
+   `/assets/natale-berretto.webp` (il berretto di Babbo Natale sulla ₿
+   della home, 8 dic 2026: lo mostra il client solo con `natale: true`
+   nella busta, vedi CANTIERI, «La home di Natale»),
    `/assets/p2p-logo-compra.webp`, `/assets/p2p-logo-vendi.webp`
    (i due gemelli del libro, set 2026; dal 22 set sera sono WebP da
    360px — il 3x dei 120 a cui il logo arriva fra i tab — dai sorgenti

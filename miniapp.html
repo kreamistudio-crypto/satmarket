@@ -691,6 +691,33 @@
      schermo (e' l'inchiostro a contare, non la scatola della ₿). In em la parte che scala col carattere,
      in px quella che non scala. */
   header .brand .lockup{font-size:clamp(26px,8.7vw,34px);margin-left:calc(23px - .265em)}
+  /* LA HOME DI NATALE (8 dic 2026, cantiere natale, scelte di Andrea
+     sulle bozze in /mnt/project-files/natale): il berretto C di Flow
+     (visto di fronte, bordo soffice) CALZATO sulla ₿ — «come l'avevi
+     messo tu nel CSS sembrava più incorporato»: per questo e' visto di
+     fronte, copre l'attacco dei due trattini in alto, e l'ombra corta
+     lo appoggia sulla lettera — e la neve A FIOCCHI che scende in
+     testata. Il berretto e' in em, come il marchio: scala col clamp
+     della ₿. La classe `natale` su <html> la mette il JS solo se la
+     busta di prima pagina dice `natale: true` (le date le decide il
+     server); senza classe berretto e neve non si vedono.
+     LA NEVE STA DIETRO A TUTTO: z-index -1 dentro la testata, che col
+     suo z-index 20 e' un contesto di sovrapposizione — cosi' i fiocchi
+     si dipingono sopra il fondo della testata ma sotto marchio, barra
+     Cerca e pillole, senza toccare il posizionamento di nessun figlio
+     (la barra delle pillole e' appesa in absolute). */
+  #view-esplora header .bmark .berretto{position:absolute;width:.86em;height:auto;
+    left:-.10em;top:-.34em;transform:rotate(-14deg);transform-origin:40% 80%;
+    pointer-events:none;filter:drop-shadow(0 1.5px 1px rgba(0,0,0,.28))}
+  #view-esplora header .neve{position:absolute;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
+  .neve i{position:absolute;top:-16px;opacity:.95;
+    background:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%27-12%20-12%2024%2024%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%23FFFFFF%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%3E%3Cg%20transform%3D%27rotate%280%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3Cg%20transform%3D%27rotate%2860%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3Cg%20transform%3D%27rotate%28120%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3Cg%20transform%3D%27rotate%28180%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3Cg%20transform%3D%27rotate%28240%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3Cg%20transform%3D%27rotate%28300%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") center/contain no-repeat;animation:nevica linear infinite}
+  html:not([data-tema="scuro"]) .neve i{background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%27-12%20-12%2024%2024%27%3E%3Cg%20fill%3D%27none%27%20stroke%3D%27%238FB5DB%27%20stroke-width%3D%271.6%27%20stroke-linecap%3D%27round%27%3E%3Cg%20transform%3D%27rotate%280%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3Cg%20transform%3D%27rotate%2860%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3Cg%20transform%3D%27rotate%28120%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3Cg%20transform%3D%27rotate%28180%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3Cg%20transform%3D%27rotate%28240%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3Cg%20transform%3D%27rotate%28300%29%27%3E%3Cpath%20d%3D%27M0%200V-10M0%20-6.2L-2.6%20-8.6M0%20-6.2L2.6%20-8.6M0%20-2.8L-2%20-4.6M0%20-2.8L2%20-4.6%27/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")}
+  @keyframes nevica{from{transform:translate3d(0,-16px,0) rotate(0)}to{transform:translate3d(14px,160px,0) rotate(180deg)}}
+  html:not(.natale) .neve,html:not(.natale) .bmark .berretto{display:none}
+  /* ferma, la neve starebbe appesa sopra il bordo: coi movimenti
+     ridotti non c'e' (il berretto resta, che non si muove) */
+  @media (prefers-reduced-motion:reduce){.neve{display:none}}
   /* L'AIRBAG della riga (ago 2026): la testata non ritaglia da nessuna
      parte e in tutto il foglio non esiste un overflow-x:hidden globale,
      quindi quando lo spazio finisce a scorrere e' la PAGINA — successo
@@ -16123,6 +16150,9 @@
         starebbero uno sopra l'altro; resta il ₿ */
   html.fx-ridotti .sc-fx-telefono .sc-tel-eur{display:none}
   html.fx-ridotti .sc-ss-invito i,html.fx-ridotti .sc-ss-pag.su .sc-ss-voce{animation:none;opacity:1}
+  /* 6) la neve di Natale (8 dic 2026): ferma starebbe appesa sopra la
+        testata, quindi non c'e'; il berretto resta */
+  html.fx-ridotti .neve{display:none}
 
   /* ---------- L'ARRIVO SECCO (23 set 2026) ----------
      Quando Chrome ha gia' fatto vedere la pagina d'arrivo con la sua
@@ -25697,6 +25727,9 @@ async function loadListings(anonimo){
   if (j.p2p && typeof j.p2p === 'object') p2pLevaPubblica = j.p2p;
   /* ...e le card P2P in vetrina (26 set 2026): le decide il server */
   if (j.p2p_vetrina !== undefined) p2pInVetrina = j.p2p_vetrina === true;
+  /* ...e la home di Natale (8 dic 2026): berretto e neve nelle date
+     della leva, che decide il server; chiave assente = home di sempre */
+  if (j.natale !== undefined) applicaNatale(j.natale === true);
   /* ...e la card «P2P in arrivo» di «Da scoprire» (30 set 2026) */
   if (j.p2p_arrivo !== undefined)
     p2pArrivo = j.p2p_arrivo && typeof j.p2p_arrivo === 'object'
@@ -37190,6 +37223,45 @@ function alternaTema(){
   document.querySelectorAll('.tema-btn').forEach(b=>{
     b.classList.remove('gira'); void b.offsetWidth; b.classList.add('gira');
   });
+}
+/* LA HOME DI NATALE (8 dic 2026, cantiere natale): il berretto sulla ₿
+   del marchio e i fiocchi in testata. Si costruiscono UNA volta, alla
+   prima busta che dice `natale: true`; poi li accende e li spegne la
+   sola classe su <html> (vedi «LA HOME DI NATALE» nel foglio). Il
+   berretto e' un'immagine che, se non arriva, se ne va da sola (il
+   patto della mascotte): resta la ₿ di sempre. I fiocchi hanno
+   posizione, lato e ritardo FISSI — x in %, ritardo in s, lato in
+   px — cosi' due aperture si somigliano e nessun numero a caso fa
+   cadere una nevicata fitta su un telefono e niente sull'altro. */
+const NATALE_FIOCCHI = [[6,0,11],[18,2.5,13],[29,1,9],[41,4,12],[53,.5,14],
+  [62,3,10],[71,1.8,13],[80,5,9],[88,2.2,12],[95,.8,10],[12,6,12],[47,7,9],
+  [76,7.5,13],[35,8.5,10],[24,4.6,9],[58,6.4,12],[85,3.6,10],[3,5.4,9]];
+function applicaNatale(acceso){
+  document.documentElement.classList.toggle('natale', !!acceso);
+  if (!acceso) return;
+  const testa = document.querySelector('#view-esplora header');
+  if (!testa) return;
+  const b = testa.querySelector('.lockup .bmark');
+  if (b && !b.querySelector('.berretto')) {
+    const i = document.createElement('img');
+    i.className = 'berretto'; i.alt = ''; i.decoding = 'async';
+    i.onerror = () => i.remove();
+    i.src = '/assets/natale-berretto.webp';
+    b.append(i);
+  }
+  if (!testa.querySelector('.neve')) {
+    const n = document.createElement('div');
+    n.className = 'neve'; n.setAttribute('aria-hidden', 'true');
+    NATALE_FIOCCHI.forEach(([x, ritardo, lato], k) => {
+      const f = document.createElement('i');
+      f.style.left = x + '%';
+      f.style.width = f.style.height = lato + 'px';
+      f.style.animationDuration = (7 + (k % 4) * 1.6) + 's';
+      f.style.animationDelay = (-ritardo) + 's';
+      n.append(f);
+    });
+    testa.prepend(n);
+  }
 }
 function setTema(v){
   if (v !== temaScelto) haptic();

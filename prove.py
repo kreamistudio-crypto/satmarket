@@ -38905,6 +38905,9 @@ def _censimento(acceso, dopo=None):
               # il pagamento in sospeso del mercatino (3 dic 2026): la
               # riga del pannello CHIAMA `mercatino_hold_attivo()`
               "mercatino_hold_attivo",
+              # la home di Natale (8 dic 2026): la riga del pannello
+              # CHIAMA `_natale_oggi()`, che legge `_natale_md()`
+              "_natale_md", "_natale_oggi",
               "_leve_stato"):
         exec(pezzo(f), amb)
     # ...e lo stato dell'ultimo giro, che `__missing__` farebbe 7
@@ -63257,6 +63260,7 @@ LEVE_NEL_LIBRO = {
     "ARTICOLI_ADULTI_VELO": "Gli articoli per adulti (il velo 18+)",
     "RICHIESTA_PUNTI": "«Chiedi al venditore se spedisce con InPost o Poste»",
     "ESTRAZIONI_IN_HOME": "c'è il riquadro «🎁 In palio»",
+    "NATALE_ATTIVO": "La home di Natale",
     "BZ_SCREENSHOT_ATTIVO": "«📷 Carica lo screenshot del PayCode»",
     "ESTRAZIONI_ESCLUDI_VINCITORE": "Escludi chi ha vinto la mia estrazione precedente",
     "ESTRAZIONI_PREMIO_SATS": "Il premio in sats che arriva da solo",
@@ -63355,6 +63359,7 @@ LEVE_NEL_LIBRO = {
 # tarature e funzioni spente che il libro non racconta: il valore arriva a
 # Tappo dal pannello (devono stare nel censimento, fuori dai gruppi dello staff)
 LEVE_DAL_PANNELLO = frozenset("""
+    NATALE_DAL NATALE_AL
     ASTA_ABILITATA ASTA_DURATE_GIORNI ASTA_INCREMENTO_PERCENTO
     ASTA_MAX_ATTIVE_VENDITORE ASTA_PROROGA_MINUTI ASTA_PROXY_ATTIVO
     AVVISI_BARATTOLO_ORE AVVISO_CORRIERI_PUNTI BANNER_PREZZO_PIENO_SATS
@@ -147587,9 +147592,11 @@ def prove_effetti_ridotti():
     # tasto nero «$₿aratto», ferma e piu' tenue)
     # (7 dic 2026, cantiere sbaratto-articolo: il quinto e' la stessa
     # stellina sulla striscia «$₿aratto gratis» della home)
-    prova("i ripieghi fermi dei blocchi reduced-motion sono cinque",
-          [".btn-sbaratto .stella", ".btn.orange.in-evidenza", ".occ-sbaratto .stella",
-           ".p2p-manca", ".p2p-scegli"], sorted(ripieghi))
+    # (8 dic 2026, cantiere natale: il sesto e' la neve di Natale in
+    # testata, che a effetti ridotti non cade: sparisce)
+    prova("i ripieghi fermi dei blocchi reduced-motion sono sei",
+          [".btn-sbaratto .stella", ".btn.orange.in-evidenza", ".neve",
+           ".occ-sbaratto .stella", ".p2p-manca", ".p2p-scegli"], sorted(ripieghi))
     prova("...e la classe li gemella tutti, con le stesse dichiarazioni",
           [], [s for s, d in ripieghi.items()
                if "html.fx-ridotti %s{%s}" % (s, d) not in blocco])
@@ -248706,6 +248713,99 @@ console.log(JSON.stringify([stili['--p2p-k'], osservati]));
           mini.count("#view-swap > *{max-width:560px"))
 
 
+def prove_natale():
+    """LA HOME DI NATALE (8 dic 2026, cantiere natale, Andrea: «mi prepari
+    la versione di Natale di Barattolo? [...] un berretto di Babbo Natale
+    sopra la B», poi la neve «a forma di neve»). Si fa GIRARE il giudice
+    delle date (`_natale_oggi`): dentro e fuori, gli estremi, il
+    capodanno scavalcato, l'ora italiana a mezzanotte, la leva spenta e
+    la data storta. Poi le cuciture: la busta di prima pagina, la rotta
+    del berretto col suo file, il client che costruisce una volta sola,
+    la neve dietro a tutto e spenta coi movimenti ridotti."""
+    import calendar as _cal
+    import os as _os
+    import re as _re
+    import time as _t
+    print("\n[la home di Natale: berretto sulla ₿ e neve, nelle date]")
+    srv = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+    amb = {"re": _re, "time": _t, "NATALE_ATTIVO": True,
+           "NATALE_DAL": "12-08", "NATALE_AL": "01-07"}
+    exec(pezzo("_natale_md"), amb)
+    exec(pezzo("_natale_oggi"), amb)
+    oggi = amb["_natale_oggi"]
+
+    def utc(a, m, g, h=12, mi=0):
+        return _cal.timegm((a, m, g, h, mi, 0))
+    # --- 1) IL GIUDICE DELLE DATE -------------------------------------
+    prova("dentro: 8 dic, Natale, capodanno, 7 gen (estremi compresi)",
+          [True] * 4, [oggi(utc(2026, 12, 8)), oggi(utc(2026, 12, 25)),
+                       oggi(utc(2027, 1, 1)), oggi(utc(2027, 1, 7))])
+    prova("fuori: 7 dic, 8 gen, agosto",
+          [False] * 3, [oggi(utc(2026, 12, 7)), oggi(utc(2027, 1, 8)),
+                        oggi(utc(2027, 8, 15))])
+    prova("l'ora e' di Roma: alle 23:30 UTC del 7 dic in Italia e' gia' l'8",
+          True, oggi(utc(2026, 12, 7, 23, 30)))
+    prova("...e alle 23:30 UTC del 7 gen e' gia' l'8 gennaio: spenta",
+          False, oggi(utc(2027, 1, 7, 23, 30)))
+    prova("ogni anno da sola: Natale 2027 e' dentro", True,
+          oggi(utc(2027, 12, 25)))
+    amb["NATALE_ATTIVO"] = False
+    prova("la leva spenta spegne anche a Natale", False,
+          oggi(utc(2026, 12, 25)))
+    amb["NATALE_ATTIVO"] = "si"
+    prova("...e conta solo True (una stringa non accende)", False,
+          oggi(utc(2026, 12, 25)))
+    amb["NATALE_ATTIVO"] = True
+    amb["NATALE_DAL"] = "dicembre"
+    prova("una data storta spegne (il verso sicuro e' la home di sempre)",
+          False, oggi(utc(2026, 12, 25)))
+    amb["NATALE_DAL"], amb["NATALE_AL"] = "13-01", "01-07"
+    prova("...anche un mese che non esiste", False, oggi(utc(2027, 1, 2)))
+    amb["NATALE_DAL"], amb["NATALE_AL"] = "03-01", "03-10"
+    prova("una finestra che non scavalca l'anno: 5 marzo si', 20 no",
+          [True, False], [oggi(utc(2027, 3, 5)), oggi(utc(2027, 3, 20))])
+    # --- 2) LE CUCITURE DEL SERVER ------------------------------------
+    prova("le leve nascono accese con le date dentro, nel codice e "
+          "nell'esempio", [True] * 6,
+          ["    NATALE_ATTIVO = True\n" in srv,
+           '    NATALE_DAL = "12-08"\n' in srv,
+           '    NATALE_AL = "01-07"\n' in srv,
+           "\nNATALE_ATTIVO = True\n" in open("config_esempio.py", encoding="utf-8").read(),
+           '\nNATALE_DAL = "12-08"\n' in open("config_esempio.py", encoding="utf-8").read(),
+           '\nNATALE_AL = "01-07"\n' in open("config_esempio.py", encoding="utf-8").read()])
+    i = srv.index('risposta = {"annunci": righe, "cursore": prossimo}')
+    prima = srv[i:srv.index("    con.close()\n    return risposta", i)]
+    prova("la busta di PRIMA pagina dice se e' Natale (anonimi compresi)",
+          True, '        risposta["natale"] = _natale_oggi()\n' in prima)
+    prova("la leva sta nel pannello col suo gruppo", [True] * 3,
+          ['"NATALE_ATTIVO",' in srv[srv.index('{"gruppo": "🎄 Natale in home"'):][:900],
+           '"NATALE_DAL",' in srv[srv.index('{"gruppo": "🎄 Natale in home"'):][:1400],
+           '"NATALE_AL",' in srv[srv.index('{"gruppo": "🎄 Natale in home"'):][:1600]])
+    prova("il berretto ha la sua rotta esplicita (regola ferrea 3) e il "
+          "file c'e'", [1, True],
+          [srv.count('@app.get("/assets/natale-berretto.webp")'),
+           _os.path.isfile(_os.path.join("assets", "natale-berretto.webp"))])
+    # --- 3) IL CLIENT -------------------------------------------------
+    prova("il client legge la chiave della busta, e solo se c'e'", True,
+          "  if (j.natale !== undefined) applicaNatale(j.natale === true);\n" in mini)
+    f = mini[mini.index("function applicaNatale(acceso){"):]
+    f = f[:f.index("\n}\n")]
+    prova("berretto e neve si costruiscono una volta sola", [True, True],
+          ["!b.querySelector('.berretto')" in f,
+           "!testa.querySelector('.neve')" in f])
+    prova("il berretto che non arriva se ne va (resta la ₿ di sempre)", True,
+          "i.onerror = () => i.remove();" in f)
+    prova("senza la classe `natale` berretto e neve non si vedono", True,
+          "html:not(.natale) .neve,html:not(.natale) .bmark .berretto{display:none}" in mini)
+    prova("la neve sta DIETRO a marchio e barra (z-index -1 nella testata)",
+          True, "#view-esplora header .neve{position:absolute;inset:0;z-index:-1;" in mini)
+    prova("coi movimenti ridotti, e con gli effetti ridotti, la neve non c'e'",
+          [True, True],
+          ["@media (prefers-reduced-motion:reduce){.neve{display:none}}" in mini,
+           "html.fx-ridotti .neve{display:none}" in mini])
+
+
 def prove_categorie_delle_prove():
     """LE CATEGORIE DELLE PROVE (5 nov 2026, cantiere «prove per
     categoria»). La mappa `CATEGORIE` regge solo se ogni sezione di
@@ -249472,7 +249572,7 @@ CATEGORIE = {
     sollecito_a_comando sat_non_e_barattolo ai_segnala piani_condivisi
     filtro_avorio obiezione_punto ordini_fermi numero_ordine
     promesse_badge promesse_raggiungibili percentuale_della_promessa
-    verde_e_filtri prezzo_accordo scoprire scoprire_quadra strisce_web sponsor occasioni_a_fianco velo_adulti
+    verde_e_filtri prezzo_accordo scoprire scoprire_quadra strisce_web sponsor occasioni_a_fianco velo_adulti natale
     mensola_amati
     numeri_negozio racconto_girato racconti_bozza storia_dal_link
     consigliati salti_home link_invito_canale foglio_satispay guardia_is_bot altri_scorrimento widget ricerca
@@ -251914,6 +252014,7 @@ def main():
               prove_occasioni_a_fianco,
               prove_velo_adulti,
               prove_mensola_amati,
+              prove_natale,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(

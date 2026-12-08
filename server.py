@@ -40530,6 +40530,11 @@ async def lista_annunci(cat: str = "", q: str = "", limit: int = 0,
         # ...e la card «P2P in arrivo» di «Da scoprire» (30 set 2026):
         # uguale per tutti, e None quando non c'e'
         risposta["p2p_arrivo"] = _p2p_arrivo()
+        # ...e la HOME DI NATALE (8 dic 2026): il berretto sulla ₿ e la
+        # neve in testata, nelle date della leva. Lo decide il server
+        # (un giudice solo, `_natale_oggi`), e una chiave assente — un
+        # server di ieri — vuol dire home di sempre.
+        risposta["natale"] = _natale_oggi()
     con.close()
     return risposta
 
@@ -50286,6 +50291,21 @@ def _leve_stato():
                          "all'halving; non dà XP né sats",
                   spento="la voce non c'è e le rotte del tabellone "
                          "rispondono 404; le caselle di prova restano"),
+        ]},
+        {"gruppo": "🎄 Natale in home", "voci": [
+            # LA HOME DI NATALE (8 dic 2026): accesa di serie, con le
+            # date dentro — fuori dalle date si spegne da sola
+            _leva("Berretto e neve in home", "NATALE_ATTIVO",
+                  bool(NATALE_ATTIVO),
+                  acceso="nelle date qui sotto la ₿ del marchio in home "
+                         "ha il berretto di Babbo Natale e in testata "
+                         "scende la neve; fuori dalle date la home è "
+                         "quella di sempre"
+                         + (" (oggi è dentro)" if _natale_oggi()
+                            else " (oggi è fuori)"),
+                  spento="la home è quella di sempre anche dentro le date"),
+            _leva("Dal giorno (MM-GG)", "NATALE_DAL", str(NATALE_DAL)),
+            _leva("Al giorno compreso (MM-GG)", "NATALE_AL", str(NATALE_AL)),
         ]},
         {"gruppo": "🌍 Lingua", "voci": [
             # L'INGLESE (17 nov 2026, cantiere inglese-tappa-1): accesa
@@ -126043,6 +126063,61 @@ try:
     from config import ESTRAZIONI_IN_HOME
 except ImportError:
     ESTRAZIONI_IN_HOME = True
+# LA HOME DI NATALE (8 dic 2026, cantiere natale, Andrea: «mi prepari
+# la versione di Natale di Barattolo? [...] un berretto di Babbo Natale
+# sopra la B»; poi «anche con un po' di neve che cade»). Un berretto
+# disegnato con Flow (assets/natale-berretto.webp) calzato sulla ₿ del
+# marchio in testata, e fiocchi che scendono SOLO in testata, dietro
+# marchio e barra Cerca. ACCESA DI SERIE COME OGNI LEVA NUOVA, e con LE
+# DATE DENTRO: dall'8 dicembre al 7 gennaio si vede, fuori si spegne da
+# sola, senza riavvii e senza toccare il config — l'orologio si legge a
+# ogni prima pagina della vetrina. `NATALE_ATTIVO = False` nel config la
+# spegne anche dentro le date. Le date sono «MM-GG» e si ripetono ogni
+# anno; una data storta spegne (il verso sicuro e' la home di sempre).
+try:
+    from config import NATALE_ATTIVO
+except ImportError:
+    NATALE_ATTIVO = True
+try:
+    from config import NATALE_DAL
+except ImportError:
+    NATALE_DAL = "12-08"
+try:
+    from config import NATALE_AL
+except ImportError:
+    NATALE_AL = "01-07"
+
+
+def _natale_md(testo):
+    """«MM-GG» → (mese, giorno), None se storta."""
+    m = re.fullmatch(r"(\d{2})-(\d{2})", str(testo or "").strip())
+    if not m:
+        return None
+    mese, giorno = int(m.group(1)), int(m.group(2))
+    if not (1 <= mese <= 12 and 1 <= giorno <= 31):
+        return None
+    return (mese, giorno)
+
+
+def _natale_oggi(adesso=None) -> bool:
+    """Oggi la home e' quella di Natale? Leva accesa E data italiana
+    dentro la finestra, estremi compresi. La finestra puo' scavalcare
+    il capodanno (12-08 → 01-07). L'ORA E' DI ROMA SENZA tzdata: UTC+1
+    fisso, perche' tutta la stagione delle feste sta nell'ora solare —
+    dall'ultima domenica di ottobre all'ultima di marzo; chi spostasse
+    le date in estate sbaglierebbe al piu' di un'ora a mezzanotte."""
+    from datetime import datetime, timedelta, timezone
+    if NATALE_ATTIVO is not True:
+        return False
+    dal, al = _natale_md(NATALE_DAL), _natale_md(NATALE_AL)
+    if not dal or not al:
+        return False
+    t = (datetime.fromtimestamp(time.time() if adesso is None else adesso,
+                                timezone.utc) + timedelta(hours=1))
+    oggi = (t.month, t.day)
+    if dal <= al:
+        return dal <= oggi <= al
+    return oggi >= dal or oggi <= al
 # le fatture si smettono di chiedere UN'ORA prima della chiusura (3 dic
 # 2026, Andrea: «va bene un'ora prima»; era un quarto d'ora): un
 # pagamento deve fare in tempo a essere visto (il giro di chiusura guarda
@@ -146979,6 +147054,15 @@ def asset_mascotte():
 @app.get("/assets/barattolo.jpeg")
 def asset_barattolo():
     return FileResponse("assets/barattolo.jpeg", media_type="image/jpeg",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/assets/natale-berretto.webp")
+def asset_natale_berretto():
+    """Il berretto di Babbo Natale sulla ₿ della home (8 dic 2026,
+    cantiere natale): disegnato con Flow su fondo verde e scontornato,
+    180 px di larghezza per i ~30 px a schermo dei telefoni a 3x."""
+    return FileResponse("assets/natale-berretto.webp", media_type="image/webp",
                         headers={"Cache-Control": "public, max-age=86400"})
 
 

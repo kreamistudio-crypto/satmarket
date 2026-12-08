@@ -1129,6 +1129,14 @@ ESTRAZIONE_PREMIO_MAX_SATS = 500_000
 # a link). Accesa di serie; False toglie il riquadro e il filtro (le
 # estrazioni restano sotto gli annunci, col loro «Partecipo»).
 ESTRAZIONI_IN_HOME = True
+# LA HOME DI NATALE (8 dic 2026): il berretto di Babbo Natale sulla ₿ del
+# marchio in home e la neve a fiocchi in testata. Accesa di serie, con le
+# date dentro: si vede da NATALE_DAL a NATALE_AL compreso («MM-GG», ogni
+# anno, ora italiana) e fuori si spegne da sola, senza riavvii. False la
+# spegne anche dentro le date; una data storta la spegne.
+NATALE_ATTIVO = True
+NATALE_DAL = "12-08"
+NATALE_AL = "01-07"
 # «Escludi chi ha vinto la mia estrazione precedente» (3 dic 2026): la
 # spunta nel foglio dell'estrazione, SPENTA di serie per chi regala. La
 # leva e' accesa di serie; False toglie la spunta e la regola non vale piu'.

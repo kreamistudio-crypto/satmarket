@@ -1612,3 +1612,9 @@ frase: «I miei scambi» e «Ordini» hanno una veste nuova, uguale. In cima una
 dove: P2P → «I miei scambi»; «Ordini» nella barra in basso (le schede al posto di «Solo attivi» e delle pillole); «Swap».
 leva: nessuna
 pubblico: sì
+
+## 2026-12-08 · natale
+frase: È arrivato il Natale anche su Barattolo 🎄 La ₿ del logo in home ha il berretto di Babbo Natale e in cima alla home scende la neve. Resta fino al 7 gennaio, poi la home torna quella di sempre.
+dove: la home, in alto (il marchio «₿arattolo» e la testata con la barra «Cerca»).
+leva: NATALE_ATTIVO (accesa di serie, con le date NATALE_DAL e NATALE_AL)
+pubblico: sì
