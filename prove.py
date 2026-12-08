@@ -250645,7 +250645,7 @@ console.log(JSON.stringify({
           [True, "", 1, False, False, 1, False, False], r2.get("cerca"))
     # LA BARRA BARATTOZON, GIRATA (7 dic 2026 notte, Andrea sull'esempio A:
     # lo scoppio del barattolo, l'onda blu, la scritta, l'invito; il banner
-    # scende sopra le card; dopo 10 s torna la barra di sempre col bollino)
+    # scende sopra le card; dopo 15 s (erano 10) torna la barra di sempre col bollino)
     banco3 = "\n".join([
         _riga_js(mini, "const BZ_AMAZON_BARRA_MS = "),
         _riga_js(mini, "const AMAZON_SCHEGGE = "),
@@ -250745,7 +250745,7 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
           "starebbe fuori dallo schermo; Andrea, 8 dic)", True,
           "if (typeof window !== 'undefined' && window.scrollY > 60) { spegniAmazonBarra(true); apriBzAmazon(); return; }" in tb
           and tb.index("window.scrollY > 60") < tb.index("box.classList.add('aperta');"))
-    prova("...e senza tocco dopo 10 s l'onda rientra", [[False, True, False, False, False], 10000],
+    prova("...e senza tocco dopo 15 s l'onda rientra", [[False, True, False, False, False], 15000],
           [r3.get("rientrata"), r3.get("ms")])
     prova("finita l'entrata resta l'invito della freccetta, e il banner NON sbircia da "
           "sotto la barra (Andrea: «non mi piace l'effetto sbircia, la freccia e' abbastanza»)",
