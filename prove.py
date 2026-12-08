@@ -232504,6 +232504,12 @@ console.log(JSON.stringify(r));
           and "const si = viaEuroPerMe() && typeof chfVistoP2P === 'function' && chfVistoP2P();"
               in _fn_js(mini, "function renderViaEuroValutaProfilo(){")
           and "renderViaEuroValutaProfilo();" in _fn_js(mini, "function renderProfilo(){"))
+    # (8 dic 2026 sera, Andrea: «metti il sottotitolo euro o franchi»)
+    # la scelta e' la valuta dei PREZZI; l'USDT e' un modo di pagare
+    prova("...e sotto il nome dice che sceglie la valuta dei prezzi, e che "
+          "si paga anche in USDT", True,
+          '<span id="accViaEuroDopo">Paga in euro</span><small>Euro o franchi per i prezzi; '
+          'paghi anche in USDT</small>' in mini)
     prova("...e il promemoria degli euro, in franchi, passa dal traduttore "
           "DOPO la frase di «Non hai sats?»", True,
           "resto_s) or testo\n                # ...in franchi con le parole dei franchi" in srv
