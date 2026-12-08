@@ -232553,9 +232553,9 @@ console.log(JSON.stringify(r));
           and "viaEuroSats * viaEuroPerSat(viaEuroFiat(o))" in rv
           and "' €</div>'" not in rv)
     prova("...nel profilo la scelta, solo a chi ha la porta e il P2P in "
-          "franchi, chiamata da renderProfilo", True,
+          "franchi (o gli USDT, 8 dic 2026), chiamata da renderProfilo", True,
           'id="accViaEuroValuta" style="display:none"' in mini
-          and "const si = viaEuroPerMe() && typeof chfVistoP2P === 'function' && chfVistoP2P();"
+          and "const si = viaEuroPerMe() && (chf || usdtSi);"
               in _fn_js(mini, "function renderViaEuroValutaProfilo(){")
           and "renderViaEuroValutaProfilo();" in _fn_js(mini, "function renderProfilo(){"))
     # (8 dic 2026 sera, Andrea: «metti il sottotitolo euro o franchi»)
@@ -236794,6 +236794,156 @@ console.log(JSON.stringify(r));
                "Satispay": "Satispay: 333 1234567"}, out.get("recapiti"))
         prova("Alan, $₿aratto: l'offerta porta la cifra dell'ordine (senza, qualunque cifra)",
               [["sd1", 50, 150], ["sd2", 1, 1e9]], out.get("vestiti"))
+    # --- 12 bis) LE CASELLE DEL SALVADANAIO (8 dic 2026, Andrea con le foto) ---
+    # «Sopra [__] €» leggibile a 360 px; i campi del modulo del P2P al posto
+    # del riquadro libero, precompilati; il giudice della rete USDT mentre si
+    # scrive; «USDT» come scelta di serie nel Profilo
+    css_f = pezzo_css = mini[mini.index("  .sd-fascia{"):mini.index("  .sd-nota{")]
+    rsd2 = _fn_js(mini, "function renderSalvadanaio(){")
+    prova("Sopra … €: la riga si piega in due mezze frasi che non si spezzano, "
+          "la casella degli euro larga per sei cifre, la ✕ fuori dal giro", True,
+          "flex-wrap:wrap" in css_f and "white-space:nowrap" in css_f.split(".sd-fascia .sd-fa{")[1].split("}")[0]
+          and "input.sd-soglia{width:84px}" in css_f
+          and "position:absolute" in css_f.split(".sd-fascia .sd-via{")[1].split("}")[0]
+          and '<span class="sd-fa">Sopra <input class="sd-soglia" inputmode="numeric"' in rsd2
+          and """> €</span><span class="sd-fa">il premio è <input inputmode="decimal\"""" in rsd2
+          and """> %</span>'""" in rsd2)
+    prova("caselle: niente piu' riquadro libero, i campi del modulo per ogni "
+          "metodo acceso, e il Salva manda i recapiti giudicati dalle caselle", True,
+          "<textarea" not in rsd2 and "? 'Intestatario e IBAN' :" not in rsd2
+          and "+ (on ? sdCampiHTML(m, i) : '');" in rsd2
+          and "function sdRecapito(" not in mini
+          and "sdRecapitiDaCampi(sdBozza.metodi, sdBozza.campi)" in _fn_js(mini, "async function sdSalva(btn){")
+          and "recapiti: rc.recapiti}, fascia);" in _fn_js(mini, "async function sdSalva(btn){")
+          and "for (const [m, t] of Object.entries(recapiti)) campi[m] = sdCampiDaTesto(m, t);"
+              in _fn_js(mini, "function sdBozzaDaStato(){"))
+    ini_u = mini.index("/* ═══ GLI ORDINI IN USDT (1 nov 2026")
+    fine_u = mini.index("\n}\n", mini.index("function qrUsdtP2P(")) + 3
+    iv = mini.index("const P2P_VALUTE = [")
+    caselle = ("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.00108;\n"
+               "var myP2PUsdt = true, TETTO = 250;\n"
+               "const P2P_VALUTA = 'EUR';\nconst P2P_METODI = ['SEPA', 'Revolut'];\n"
+               "const maxEuroP2P = () => TETTO;\n"
+               + mini[iv:mini.index("];", iv) + 2] + "\n" + mini[ini_u:fine_u] + "\n"
+               + pezzo_js(mini, "const P2P_FORME_RECAPITO = [", "\n];\n") + "\n];\n"
+               + "".join(_fn_js(mini, f) for f in (
+                   "function formaRecapito(metodo){", "function viaFormaP2P(fr, valore){",
+                   "function campoInViaP2P(c, via){", "function giudiceTwintP2P(tel){",
+                   "function datiEuroRaccogli(fr, valori){", "function sdIndirizzoUsdt(testo){",
+                   "function sdCampiModulo(fr, via){", "function sdCampiDaTesto(m, testo){",
+                   "function sdCampiDi(m){", "function sdRecapitiDaCampi(metodi, campi){",
+                   "function statoIndirizzoUsdtP2P(testo, r){"))
+               + r"""
+const r = {};
+const SEPA = 'Bonifico SEPA Instant\nIntestatario: Luca Bianchi\nIBAN: IT60X0542811101000000123456';
+r.rilette = [sdCampiDaTesto('SEPA Instant', SEPA), sdCampiDaTesto('Satispay', 'Satispay: 333 1234567'),
+  sdCampiDaTesto('Revolut', 'Revolut: @luca'), sdCampiDaTesto('Revolut', 'Revolut\nTelefono: +39 333 1'),
+  sdCampiDaTesto('Revolut', 'Revolut\nIntestatario: Luca B\nIBAN: LT1232500000'),
+  sdCampiDaTesto('TWINT', 'TWINT\nTelefono: +41 79 123 45 67'),
+  sdCampiDaTesto('SEPA Instant', 'Luca IT60X054'), sdCampiDaTesto('Satispay', ''),
+  sdCampiDaTesto('USDT (Tron)', '⚠️ Manda solo su Tron, mai su un\'altra rete\nRete: Tron (TRC-20)\nIndirizzo: T123\nContratto USDT: TR7')];
+/* andata e ritorno: quel che il modulo compone torna nei suoi campi */
+r.giro = sdRecapitiDaCampi(['SEPA Instant', 'Revolut'],
+  {'SEPA Instant': sdCampiDaTesto('SEPA Instant', SEPA),
+   'Revolut': sdCampiDaTesto('Revolut', 'Revolut\nTelefono: +39 333 1')}).recapiti;
+r.giro = [r.giro['SEPA Instant'] === SEPA, r.giro['Revolut']];
+r.vuoti = sdRecapitiDaCampi(['SEPA Instant', 'Satispay', 'USDT (Tron)'],
+  {'SEPA Instant': {nome: '', iban: ''}, 'USDT (Tron)': {indirizzo: ' '}});
+r.mezzo = sdRecapitiDaCampi(['Satispay', 'SEPA Instant'],
+  {'Satispay': {tel: '333'}, 'SEPA Instant': {nome: 'Luca', iban: ''}});
+r.ibanStorto = sdRecapitiDaCampi(['SEPA Instant'], {'SEPA Instant': {nome: 'Luca', iban: 'it60'}});
+/* gli USDT: l'indirizzo della rete sbagliata si ferma, con la frase del P2P */
+r.tronSuEth = sdRecapitiDaCampi(['USDT (Ethereum)'], {'USDT (Ethereum)': {indirizzo: TRON}});
+r.ethSuTron = sdRecapitiDaCampi(['USDT (Tron)'], {'USDT (Tron)': {indirizzo: EVM}});
+r.giusti = sdRecapitiDaCampi(['USDT (Tron)', 'USDT (Ethereum)'],
+  {'USDT (Tron)': {indirizzo: ' ' + TRON + ' '}, 'USDT (Ethereum)': {indirizzo: EVM}});
+r.vivo = [statoIndirizzoUsdtP2P('', P2P_RETI_USDT[1]).frase, statoIndirizzoUsdtP2P(TRON, P2P_RETI_USDT[1]).frase.slice(0, 40)];
+/* il ricordo del telefono riempie le caselle la prima volta, senza la causale */
+let sdBozza = {campi: {}};
+const recapitiMiei = () => ({sepa: {campi: {nome: 'Mario Rossi', iban: 'IT60X', causale: 'x'}}});
+r.dalRicordo = [Object.assign({}, sdCampiDi('SEPA Instant')), Object.assign({}, sdCampiDi('Satispay'))];
+sdBozza = {campi: {'SEPA Instant': {nome: 'Gia scritto'}}};
+r.nonSovrascrive = sdCampiDi('SEPA Instant');
+console.log(JSON.stringify(r));
+""")
+    venti_c = bytes(range(1, 21))
+    caselle = ("const TRON = " + json.dumps(_tron_riferimento(venti_c)) + ";\n"
+               + "const EVM = " + json.dumps(_eip55_riferimento(venti_c.hex())) + ";\n" + caselle)
+    out = _node_banco(caselle)
+    if out is None:
+        salta("le caselle del salvadanaio", "node non c'e'")
+    else:
+        prova("caselle: il testo salvato torna nei campi del suo modulo (bonifico, "
+              "Satispay, Revolut nei tre modi, TWINT, USDT); quello scritto a mano "
+              "prima resta intero nel primo campo",
+              [{"nome": "Luca Bianchi", "iban": "IT60X0542811101000000123456"},
+               {"tel": "333 1234567"}, {"via": "tag", "tag": "@luca"},
+               {"via": "tel", "tel": "+39 333 1"},
+               {"via": "iban", "nome": "Luca B", "iban": "LT1232500000"},
+               {"tel": "+41 79 123 45 67"}, {"nome": "Luca IT60X054"}, {}, {"indirizzo": "T123"}],
+              out.get("rilette"))
+        prova("caselle: andata e ritorno, il Salva rimanda lo stesso testo che "
+              "chi paga legge nel P2P", [True, "Revolut\nTelefono: +39 333 1"], out.get("giro"))
+        prova("caselle: un metodo coi campi vuoti non manda niente; a meta' dice "
+              "cosa manca; l'IBAN corto no",
+              [{"recapiti": {}}, {"errore": "Compila: IBAN", "m": "SEPA Instant", "k": "iban"},
+               {"errore": "Questo IBAN non sembra completo: controllalo", "m": "SEPA Instant", "k": "iban"}],
+              [out.get("vuoti"), out.get("mezzo"), out.get("ibanStorto")])
+        prova("rete USDT: un indirizzo Tron nella casella Ethereum (e il contrario) "
+              "si ferma con la frase del P2P",
+              ["⚠️ Questo è un indirizzo Tron, ma hai scelto Ethereum",
+               "⚠️ Questo è un indirizzo Ethereum, ma hai scelto Tron", "USDT (Ethereum)", "USDT (Tron)"],
+              [(out.get("tronSuEth") or {}).get("errore", "")[:53],
+               (out.get("ethSuTron") or {}).get("errore", "")[:53],
+               (out.get("tronSuEth") or {}).get("m"), (out.get("ethSuTron") or {}).get("m")])
+        prova("rete USDT: gli indirizzi giusti partono puliti (il server li "
+              "ricompone col contratto)", True,
+              out.get("giusti", {}).get("recapiti", {}).get("USDT (Tron)") == _tron_riferimento(venti_c)
+              and out.get("giusti", {}).get("recapiti", {}).get("USDT (Ethereum)") == _eip55_riferimento(venti_c.hex()))
+        prova("rete USDT mentre scrivi: campo vuoto zitto, rete sbagliata detta "
+              "subito", ["", "⚠️ Questo è un indirizzo Tron, ma hai sc"], out.get("vivo"))
+        prova("caselle: la prima volta dal ricordo del telefono (senza causale), "
+              "mai sopra quel che c'e' gia'",
+              [[{"nome": "Mario Rossi", "iban": "IT60X"}, {}], {"nome": "Gia scritto"}],
+              [out.get("dalRicordo"), out.get("nonSovrascrive")])
+        rvu = _fn_js(mini, "function sdCampo(inp){")
+        prova("rete USDT: il giudizio si scrive a ogni lettera senza ridisegnare "
+              "(la tastiera resta aperta)", True,
+              "statoIndirizzoUsdtP2P(inp.value, fr.usdt).frase" in rvu
+              and "renderSalvadanaio" not in rvu
+              and ".sd-regole .sd-giudizio{color:var(--rosso-p2p-testo)" in mini)
+    # «USDT» di serie (8 dic 2026, Andrea: «dai la possibilità di impostare
+    # usdt come default»): la moneta della cassa, la stessa della linguetta
+    sce = _fn_js(mini, "function sceltaViaEuroValuta(v){")
+    valuta_js = ("const VIA_EURO_MONETA = 'barattolo_sbaratto_moneta';\nlet viaEuroMoneta = '';\n"
+                 "const mem = {viaEuroValuta: 'CHF'};\n"
+                 "const localStorage = {setItem: (k, v) => { mem[k] = v; }, removeItem: k => { delete mem[k]; }};\n"
+                 "const haptic = () => {};\nlet disegni = 0;\nconst renderViaEuroValutaProfilo = () => { disegni++; };\n"
+                 + sce + r"""
+const r = [];
+sceltaViaEuroValuta('USDT'); r.push([viaEuroMoneta, Object.assign({}, mem)]);
+sceltaViaEuroValuta('EUR'); r.push([viaEuroMoneta, Object.assign({}, mem)]);
+sceltaViaEuroValuta('USDT'); sceltaViaEuroValuta(''); r.push([viaEuroMoneta, Object.assign({}, mem), disegni]);
+console.log(JSON.stringify(r));
+""")
+    out = _node_banco(valuta_js)
+    if out is None:
+        salta("USDT di serie nel Profilo", "node non c'e'")
+    else:
+        prova("USDT di serie: tocca solo la moneta della cassa (la valuta dei "
+              "prezzi resta); Euro, Franchi e Automatica la riportano su euro o franchi",
+              [["USDT", {"viaEuroValuta": "CHF", "barattolo_sbaratto_moneta": "USDT"}],
+               ["fiat", {"viaEuroValuta": "EUR", "barattolo_sbaratto_moneta": "fiat"}],
+               ["fiat", {"barattolo_sbaratto_moneta": "fiat"}, 4]], out)
+    rvp = _fn_js(mini, "function renderViaEuroValutaProfilo(){")
+    prova("USDT di serie: il tasto solo a chi gli USDT li usa, «Paga in USDT» e "
+          "la riga approvata; coi quattro tasti due per riga", True,
+          "(usdtSi ? tasto('USDT', 'USDT') : '')" in rvp
+          and "const inUsdt = usdtSi && viaEuroMoneta === 'USDT';" in rvp
+          and "inUsdt ? 'Paga in USDT'" in rvp
+          and "const SD_VALUTA_USDT_SPIEGA = 'USDT: in cassa paghi in USDT; se nessuno li vende, in euro.';" in mini
+          and "(chf && usdtSi ? ' quattro' : '')" in rvp
+          and ".via-euro-metodi.quattro{display:grid;grid-template-columns:1fr 1fr" in mini)
     # --- 13) IL TETTO IN SATS (7 dic 2026, Andrea: «300k sats su LN») -----
     b = banco()
     amb = b.amb
