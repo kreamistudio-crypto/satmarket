@@ -170136,13 +170136,23 @@ def prove_p2p_testata_vetrina():
     minimo, meno, massimo = (int(x) for x in m.groups())
     prova("...da 68 a 104px", (68, 104), (minimo, massimo))
     prova("...a 360 e' pieno", 104, max(minimo, min(massimo, 360 - meno)))
+    # LA TESTATA SALE IN CIMA (8 dic 2026, sera, Andrea: «il foglio parte
+    # troppo in basso»): 4px di padding, la pila rientra SOPRA dell'11%
+    # (la trasparenza del disegno) e i tasti si tengono sotto lo stesso 11%,
+    # cosi' restano centrati sul barattolo visibile. Sotto la pila NIENTE
+    # margine negativo: l'ombra uscirebbe dallo sticky e verrebbe tagliata.
     prova("la riga centra i tasti sul barattolo, e il respiro sopra e' PADDING (lo sticky taglia al filo)",
-          True, "align-items:center" in lati and "padding-top:14px" in lati
+          True, "align-items:center" in lati and "padding-top:4px" in lati
           and "margin-top" not in lati)
     tasto = pezzo_js(blocco, "  #view-p2p .p2p-lati .p2p-lato{", "}")
     prova("il tasto a 18px su una riga, 2+2 di respiro", True,
           "font-size:18px" in tasto and "white-space:nowrap" in tasto
           and "padding:14px 2px" in tasto)
+    pila = pezzo_js(blocco, "  #view-p2p .p2p-lati .p2p-logo-pila{", "}")
+    prova("la testata sale: la pila rientra sopra della sua trasparenza, e i tasti "
+          "si tengono sotto lo stesso tanto (centrati sul barattolo visibile)", True,
+          "margin:calc(var(--logo-p2p) * -.11) 0 0;" in pila
+          and "margin-bottom:calc(var(--logo-p2p) * .11)" in tasto)
     # LA GEOMETRIA: colonna 100vw-32 (fino a 640), barattolo con -2px per
     # lato, due spazi da 6px, ogni tasto 2+2 di respiro. «Compra BTC» a
     # 19px misura 102,2px (vedi prove_logo_p2p_nitido): a 18px ~96,8. Sotto i
@@ -170155,9 +170165,9 @@ def prove_p2p_testata_vetrina():
     prova("«Compra BTC» sta su una riga su tutti i telefoni veri", [], rotti)
     prova("...e sotto i 330px la scritta scende a 17px anche qui", True,
           "@media (max-width:329px){#view-p2p .p2p-lati .p2p-lato{font-size:17px}}" in blocco)
-    prova("il barattolo ha l'ombra calda e niente margine negativo", True,
+    prova("il barattolo ha l'ombra calda, e sotto niente margine negativo (l'ombra resta nello sticky)", True,
           "drop-shadow(0 0 20px rgba(255,150,40,.32))" in blocco
-          and "#view-p2p .p2p-lati .p2p-logo-pila{margin:0;" in blocco)
+          and "#view-p2p .p2p-lati .p2p-logo-pila{margin:calc(var(--logo-p2p) * -.11) 0 0;" in blocco)
     prova("il tasto spento e' di vetro neutro, di sera e di giorno", True,
           'html[data-tema="scuro"] #view-p2p .p2p-lati .p2p-lato:not(.attiva){background:rgba(20,14,8,.45);' in blocco
           and 'html:not([data-tema="scuro"]) #view-p2p .p2p-lati .p2p-lato:not(.attiva){background:rgba(255,255,255,.62);' in blocco)
