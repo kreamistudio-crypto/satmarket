@@ -72731,6 +72731,20 @@ const conta = () => (el('p2pVetrinaFila').innerHTML.match(/class="card card-p2p/
   await giro();
   out.primoVuoto = el('p2pVetrinaSez').style.display;
   FOTO = fotoPiena; HINT = {};
+  /* LA BARRA AMAZON VUOLE LA FOTOGRAFIA ANCHE A FILA SPENTA (8 dic 2026
+     sera, amazon-fila-spenta: nel Chrome di Andrea la fila era spenta e
+     la barra non aveva offerte): la domanda parte, la fila resta spenta */
+  HINT = {p2p_home_su: 1000, p2p_home_via: 2000};
+  TIMERS.length = 0; p2pVetrinaTimer = null; p2pVetrinaFoto = null; p2pVetrinaFirma = null; FETCH.length = 0;
+  globalThis.amazonBzVivo = () => true;
+  renderVetrinaP2P(); await giro();
+  out.amazonSpenta = [FETCH.length > 0, !!(p2pVetrinaFoto && p2pVetrinaFoto.quando), conta(),
+                      el('p2pVetrinaSez').classList.contains('spenta'), TIMERS.length];
+  globalThis.amazonBzVivo = () => false;
+  TIMERS.length = 0; p2pVetrinaTimer = null; FETCH.length = 0;
+  renderVetrinaP2P(); await giro();
+  out.amazonSpentaNo = [FETCH.length, TIMERS.length];
+  delete globalThis.amazonBzVivo; HINT = {};
   out.relay = LOG.filter(x => x.startsWith('RELAY')).concat(ALLOG.filter(x => x.startsWith('RELAY')));
   out.frecce = [FRECCE.length, [...new Set(FRECCE)]];
   process.stdout.write(JSON.stringify(out));
@@ -72751,6 +72765,15 @@ const conta = () => (el('p2pVetrinaFila').innerHTML.match(/class="card card-p2p/
 
     def c(k):
         return o[k]
+    prova("A FILA SPENTA LA FOTOGRAFIA PARTE LO STESSO SE C'E' LA BARRA AMAZON (8 dic 2026 sera, "
+          "amazon-fila-spenta): la domanda e la fotografia ci sono, la fila resta spenta e senza "
+          "card, il giro si riarma; senza barra niente domanda come prima",
+          [[True, True, 0, True, 1], [0, 0]], [o.get("amazonSpenta"), o.get("amazonSpentaNo")])
+    prova("...e la fotografia si richiede quando la Mini App torna davanti: `activated` di "
+          "Telegram e `pageshow` (Andrea dall'iPhone: «ho dovuto riaggiornare la pagina»)",
+          [True, True],
+          ["if (typeof tg !== 'undefined' && tg?.initData) tg.onEvent?.('activated', () => armaFotoVetrinaP2P(true));" in mini,
+           "window.addEventListener('pageshow', () => {\n  if (document.visibilityState !== 'hidden') armaFotoVetrinaP2P(true);" in mini])
     # LA ZONA DI SCAMBIO DEL CONTANTI SULLA CARD DI ESPLORA (10 ott 2026,
     # cantiere contanti-zona, i ritocchi): lo stesso «📍» del libro, su una
     # riga sua sotto i metodi; nell'etichetta del bottone per intero.
