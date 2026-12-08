@@ -49367,8 +49367,8 @@ function bzMiniP2P(lato){
   bzMiniLato = lato;
   el('bzMiniTit').textContent = m.tit;
   el('bzMiniPassi').innerHTML = m.passi.map((t, i) =>
-    '<div class="sb-passo"><span class="sb-passo-n">' + (i + 1) + '</span><span>' + t + '</span></div>').join('')
-    + '<div class="sb-passo-garanzia">🔒 Sei protetto dal deposito di garanzia di Barattolo.</div>';
+    '<div class="sb-passo"><span class="sb-passo-n">' + (i + 1) + '</span><span>' + t + '</span></div>').join('');
+  /* niente 🔒 sotto i passi (Andrea, 8 dic: «toglilo perché è palese») */
   el('bzMiniOk').textContent = m.tasto;
   el('sheetBg').classList.add('open');
   el('bzMiniSheet').classList.add('open');

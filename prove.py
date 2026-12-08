@@ -250504,7 +250504,8 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
           [True, True, True, True],
           ["vendo: {tit: 'Compra su Amazon coi sats'" in blocco,
            "compro: {tit: 'Compra sats in contanti con Amazon'" in blocco,
-           "el('bzMiniSheet').classList.add('open');" in _fn_js(mini, "function bzMiniP2P(lato){"),
+           "el('bzMiniSheet').classList.add('open');" in _fn_js(mini, "function bzMiniP2P(lato){")
+           and "Sei protetto" not in _fn_js(mini, "function bzMiniP2P(lato){"),
            "window.addEventListener('popstate', via);" in ok
            and ok.index("setLatoP2P(lato, true); apriBarattozonP2P();") > ok.index("const via")])
     prova("il foglio dei passi c'e' e «indietro» lo chiude", True,
