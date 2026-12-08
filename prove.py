@@ -222433,6 +222433,28 @@ def prove_premi_fedelta():
           (["B"], ["A"]), ([p["premio"] for p in amb["premio_al_pagamento"](
               con, {"id": x, "compratore_id": 111, "venditore_id": 777})],
               [p["premio"] for p in amb["premi_dell_ordine"](con, w)]))
+    # (revisione 2) solo W pagato, la lista ordini si apre PRIMA che X
+    # sia pagato: B resta libero e va su X al pagamento
+    con.execute("INSERT INTO utenti(tg_id, nome, premi_fedelta, "
+                "premi_fedelta_valuta) VALUES(778,'Bottega2',?,'sats')",
+                (json.dumps([{"soglia": 10_000, "premio": "A"},
+                             {"soglia": 20_000, "premio": "B"}]),))
+    con.execute("INSERT INTO ordini(compratore_id, venditore_id, "
+                "prezzo_sats, stato) VALUES(111,778,15000,'released')")
+    w2 = ordine("locked", 1, v=778)
+    amb["premio_al_pagamento"](con, {"id": w2, "compratore_id": 111,
+                                     "venditore_id": 778})
+    con.execute("INSERT INTO ordini(compratore_id, venditore_id, "
+                "prezzo_sats, stato) VALUES(111,778,10000,'released')")
+    aggancia(con, 111, 778)            # la lista ordini, prima di X
+    prova("lettura pigra con solo W (gia' col suo premio): B resta libero",
+          (["A"], ["B"]), ([p["premio"] for p in amb["premi_dell_ordine"](
+              con, w2)], [p["premio"] for p in amb["premi_liberi"](
+                  con, 111, 778)]))
+    x2 = ordine("locked", 1, v=778)
+    prova("...e al pagamento di X lo dice il suo «Hai venduto»", ["B"],
+          [p["premio"] for p in amb["premio_al_pagamento"](
+              con, {"id": x2, "compratore_id": 111, "venditore_id": 778})])
     # l'aggancio pigro: un ordine senza premi prima di uno che li ha
     con.execute("UPDATE premi_fedelta_maturati SET ordine_id=NULL WHERE "
                 "venditore_id=777 AND premio='B'")

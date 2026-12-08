@@ -72141,7 +72141,9 @@ def aggancia_premi_fedelta(con, compratore_id: int, venditore_id: int,
     per dire il regalo — attaccarlo a uno pagato prima, gia' annunciato,
     lo farebbe sparire dai messaggi. Senza (l'aggancio pigro), il piu'
     vecchio ordine pagato che non ha ancora premi; se ce l'hanno tutti,
-    il piu' recente."""
+    NESSUNO: i liberi aspettano il prossimo pagamento, che li dira' nel
+    suo «Hai venduto» (un ripiego sul piu' recente, gia' annunciato, li
+    faceva sparire se la lista ordini si apriva prima del pagamento)."""
     con.execute(
         "UPDATE premi_fedelta_maturati SET ordine_id=NULL "
         "WHERE compratore_id=? AND venditore_id=? AND ordine_id IN "
@@ -72169,9 +72171,6 @@ def aggancia_premi_fedelta(con, compratore_id: int, venditore_id: int,
             f"SELECT o.id FROM ordini o WHERE {stati} AND NOT EXISTS "
             "(SELECT 1 FROM premi_fedelta_maturati p WHERE "
             "p.ordine_id=o.id) ORDER BY o.id LIMIT 1", arg).fetchone()
-    if not ordine:
-        ordine = con.execute(f"SELECT o.id FROM ordini o WHERE {stati} "
-                             "ORDER BY o.id DESC LIMIT 1", arg).fetchone()
     if not ordine:
         return
     for premio in liberi:
