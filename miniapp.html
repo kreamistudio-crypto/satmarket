@@ -50148,6 +50148,32 @@ function offerteAmazonBzP2P(ordini, premioDi, feeMia, soglia){
   }).filter(x => x.risparmio !== null && x.risparmio >= soglia && x.min > 0)
     .sort((a, b) => b.risparmio - a.risparmio);
 }
+/* PURA: E LE OFFERTE ON-CHAIN (8 dic 2026, cantiere amazon-onchain;
+   Andrea in produzione: «nel peer-to-peer in Vendi BTC c'e' una card di
+   Barattozon che offre l'8%... perche' nella home non c'e' l'animazione
+   della barra?»). Quella card era un Barattozon in compra ON-CHAIN, e la
+   barra leggeva solo il libro di Lightning: l'8% c'era nel P2P e la home
+   non lo vedeva. Ora entrano anche loro, con le regole della card del
+   libro on-chain: Barattozon in compra (`bzOcInCompraP2P`), da prendere,
+   non scaduto, non mio, non in pausa, in euro. Il premio e' quello A
+   MERCATO dell'ordine, il primo: con le fasce il secondo conviene di piu'
+   a chi prende, quindi il primo e' il caso peggiore e il risparmio non si
+   gonfia mai; a sats fissi niente (mai un numero inventato). La fascia
+   si ferma al tetto on-chain (`tetto`, 0 = nessuno). La commissione e'
+   la stessa di Lightning (CANTIERI, «La commissione del P2P on-chain,
+   uguale a Lightning»); la rete del deposito no, e il conto la tace come
+   la tace la card. L'id e' quello della fila, «oc-N», che `apriCardP2P`
+   apre gia' col foglio on-chain. */
+function offerteAmazonOcBzP2P(eventi, miei, feeMia, soglia, adesso, tetto){
+  const fuori = new Set((miei || []).map(String));
+  const righe = (eventi || []).filter(o => o && bzOcInCompraP2P(o) && o.stato === 'pending'
+      && !(Number(o.scade) > 0 && Number(o.scade) <= adesso) && !fuori.has(String(o.ordine))
+      && !pausaOnchainP2P(o, adesso) && String(o.fiat || 'EUR').toUpperCase() === 'EUR')
+    .map(o => ({id: 'oc-' + Number(o.id), lato: 'buy', metodi: o.metodi, euro: Number(o.euro_min),
+                euroMax: tetto > 0 ? Math.min(Number(o.euro), tetto) : Number(o.euro),
+                premium: o.mercato === true && o.premio !== null && o.premio !== undefined ? Number(o.premio) : null}));
+  return offerteAmazonBzP2P(righe, r => r.premium, feeMia, soglia).filter(x => x.max >= x.min);
+}
 /* PURA: la piu' conveniente in cui il prezzo ci sta (l'intero per
    eccesso, come nella presa), o null */
 function offertaPerPrezzoBzP2P(offerte, prezzo){
@@ -50164,7 +50190,15 @@ function offerteViveBzAmazon(){
   const l = typeof p2pLibro !== 'undefined' ? p2pLibro : null;
   const libro = (l && !l.copia && (!f || (l.quando || 0) >= (f.quando || 0))) ? l : ((f && f.quando) ? f : l);
   const bz = ((libro && libro.ordini) || []).filter(bzInCompraP2P);
-  return offerteAmazonBzP2P(ordiniVetrinaP2P({ordini: bz}, 0, mioInVetrinaP2P), premioCardP2P, fee, BZ_AMAZON_SOGLIA);
+  const ln = offerteAmazonBzP2P(ordiniVetrinaP2P({ordini: bz}, 0, mioInVetrinaP2P), premioCardP2P, fee, BZ_AMAZON_SOGLIA);
+  /* ...e quelle on-chain (8 dic 2026, amazon-onchain), dalla stessa
+     fotografia (`accogliLibroOnchainP2P`), solo a chi le puo' prendere */
+  const lo = typeof p2pOnchainLibro !== 'undefined' ? p2pOnchainLibro : null;
+  const oc = (typeof myP2POnchain !== 'undefined' && myP2POnchain === true && lo && lo.barattozon !== false)
+    ? offerteAmazonOcBzP2P(lo.eventi, lo.miei, fee, BZ_AMAZON_SOGLIA, Math.floor(Date.now() / 1000),
+                           Math.floor(Number(lo.maxEuro)) || 0)
+    : [];
+  return ln.concat(oc).sort((a, b) => b.risparmio - a.risparmio);
 }
 function scontoBarraBzAmazon(){
   return bzAmazonOfferte.length ? Math.floor(bzAmazonOfferte[0].risparmio * 100) : 0;
@@ -50428,7 +50462,10 @@ function aggiornaBzAmazon(){
   const cambio = (cambioVivo && eurPerSat > 0) ? eurPerSat : 0;
   const fee = feeMiaBzAmazon();
   const conto = premio === null ? null : contoAmazonBzP2P(st.prezzo, premio, cambio, fee);
-  const tetto = Math.min(typeof maxEuroP2P === 'function' && maxEuroP2P() > 0 ? maxEuroP2P() : PAYCODE_EURO_MAX_BZ, PAYCODE_EURO_MAX_BZ);
+  /* un'offerta on-chain ha gia' il suo tetto nella fascia (8 dic 2026,
+     amazon-onchain): quello di Lightning non la riguarda */
+  const tetto = off && /^oc-/.test(String(off.id)) ? PAYCODE_EURO_MAX_BZ
+    : Math.min(typeof maxEuroP2P === 'function' && maxEuroP2P() > 0 ? maxEuroP2P() : PAYCODE_EURO_MAX_BZ, PAYCODE_EURO_MAX_BZ);
   const fa = fasciaOfferteBzP2P(bzAmazonOfferte);
   const fuori = st.prezzo > 0 && !st.storto && !off && fa;
   const attesa = fuori ? 'Con le offerte di adesso il prezzo deve stare fra ' + fa.min + ' e ' + fa.max + ' €.'

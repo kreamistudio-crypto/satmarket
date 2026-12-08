@@ -251376,6 +251376,9 @@ console.log(JSON.stringify({
         _fn_js(mini, "function offerteAmazonBzP2P(ordini, premioDi, feeMia, soglia){"),
         _fn_js(mini, "function offertaPerPrezzoBzP2P(offerte, prezzo){"),
         _fn_js(mini, "function fasciaOfferteBzP2P(offerte){"),
+        _fn_js(mini, "function bzOcInCompraP2P(o){"),
+        _fn_js(mini, "function pausaOnchainP2P(o, adesso){"),
+        _fn_js(mini, "function offerteAmazonOcBzP2P(eventi, miei, feeMia, soglia, adesso, tetto){"),
         _fn_js(mini, "function cercaAmazonBz(testo){"),
         _riga_js(mini, "const BZ_AMAZON_CORTI = "),
         _riga_js(mini, "const BZ_AMAZON_SOGLIA = "),
@@ -251394,6 +251397,19 @@ const ordini = [
   {id: 'g', lato: 'buy', metodi: T, euro: 25, euroMax: 200, premium: 6},
   {id: 'h', lato: 'buy', metodi: T, euro: 30, euroMax: 90, premium: 6.5}];
 const off = offerteAmazonBzP2P(ordini, o => o.premium, 0.015, BZ_AMAZON_SOGLIA);
+// il libro on-chain come lo manda il server (8 dic 2026, amazon-onchain):
+// la 204 e' la card vera dell'8% che la home non vedeva
+const ADESSO = 1796746301;
+const oc0 = {stato: 'pending', lato: 'buy', metodi: T, sats: 0, euro: 500, euro_min: 25, fiat: 'EUR',
+             mercato: true, premio: 8, scade: ADESSO + 3600};
+const ocR = (id, x) => Object.assign({}, oc0, {id, ordine: 'bar-onchain-' + id}, x || {});
+const oc = [ocR(204), ocR(203, {premio: 5, euro: 999, euro_min: 50}), ocR(210, {premio: 10}),
+  ocR(211, {premio: 12, scade: ADESSO - 1}), ocR(212, {premio: 12, pausa_fino: ADESSO + 60}),
+  ocR(213, {premio: 12, lato: 'sell'}), ocR(214, {premio: 12, metodi: ['SEPA Instant']}),
+  ocR(215, {premio: 12, euro_min: 0}), ocR(216, {premio: 12, mercato: false, sats: 900000}),
+  ocR(217, {premio: 12, fiat: 'CHF'}), ocR(218, {premio: 12, stato: 'in-progress'}),
+  ocR(219, {premio: 6}), ocR(220, {premio: null}), ocR(221, {premio: 9, pausa_fino: ADESSO - 60})];
+const ocOff = offerteAmazonOcBzP2P(oc, ['bar-onchain-210'], 0.015, BZ_AMAZON_SOGLIA, ADESSO, 0);
 const strette = [{id: 'x', risparmio: .17, min: 25, max: 50}, {id: 'y', risparmio: .06, min: 50, max: 100}];
 const nodi = {q: {value: '', blur(){}}};
 const el = id => nodi[id];
@@ -251415,6 +251431,10 @@ console.log(JSON.stringify({
   prezzo: [100, 60, 200.4, 210, 24, 24.5].map(n => (offertaPerPrezzoBzP2P(off, n) || {}).id || null),
   strette: [40, 80, 120].map(n => (offertaPerPrezzoBzP2P(strette, n) || {}).id || null),
   fascia: [fasciaOfferteBzP2P(strette), fasciaOfferteBzP2P([])],
+  oc: [ocOff.map(x => [x.id, x.min, x.max, Math.round(x.risparmio * 10000)]),
+       offerteAmazonOcBzP2P(oc, [], 0.015, BZ_AMAZON_SOGLIA, ADESSO, 300).map(x => [x.id, x.max]),
+       offerteAmazonOcBzP2P(oc, [], 0.015, BZ_AMAZON_SOGLIA, ADESSO, 20).length,
+       offerteAmazonOcBzP2P(null, null, 0.015, BZ_AMAZON_SOGLIA, ADESSO, 0).length],
   cerca}));
 """
     r2 = _node_banco(banco2) or {}
@@ -251429,6 +251449,27 @@ console.log(JSON.stringify({
           ["a", "a", None, None, None, "a"], r2.get("prezzo"))
     prova("...e se la piu' conveniente e' stretta si passa alla seguente", ["x", "y", None], r2.get("strette"))
     prova("la fascia di tutte le offerte, e nessuna", [{"min": 25, "max": 100}, None], r2.get("fascia"))
+    prova("LE OFFERTE ON-CHAIN (8 dic 2026, amazon-onchain: la card dell'8% in Vendi BTC era "
+          "on-chain e la home non la vedeva): entra il Barattozon in compra on-chain a mercato, "
+          "dal piu' conveniente, con l'id della fila «oc-N»; fuori il mio, lo scaduto, quello in "
+          "pausa (la pausa finita no), chi vende, SEPA, senza fascia, a sats fissi, in franchi, "
+          "gia' preso, il 6% (4,6% netto) e il premio ignoto; senza «miei» il mio torna; il tetto "
+          "on-chain taglia la fascia, "
+          "e una fascia tutta sopra il tetto non c'e'",
+          [[["oc-221", 25, 500, 764], ["oc-204", 25, 500, 662]],
+           [["oc-210", 300], ["oc-221", 300], ["oc-204", 300]], 0, 0],
+          r2.get("oc"))
+    vive = _fn_js(mini, "function offerteViveBzAmazon(){")
+    prova("...e la barra le legge dalla stessa fotografia del libro on-chain, solo a chi puo' "
+          "prendere on-chain e a Barattozon on-chain acceso, mescolate a quelle di Lightning "
+          "dalla piu' conveniente; il foglio le apre col foglio on-chain (`apriCardP2P` «oc-N») "
+          "e il tetto di Lightning non le riguarda",
+          [True, True, True, True, True],
+          ["myP2POnchain === true && lo && lo.barattozon !== false" in vive,
+           "offerteAmazonOcBzP2P(lo.eventi, lo.miei, fee, BZ_AMAZON_SOGLIA" in vive,
+           "return ln.concat(oc).sort((a, b) => b.risparmio - a.risparmio);" in vive,
+           "if (/^oc-\\d+$/.test(String(id))) { apriOnchainP2P(" in _fn_js(mini, "function apriCardP2P(id){"),
+           "off && /^oc-/.test(String(off.id)) ? PAYCODE_EURO_MAX_BZ" in _fn_js(mini, "function aggiornaBzAmazon(){")])
     prova("UN LINK AMAZON.IT NELLA BARRA DI RICERCA apre il conto dell'offerta; una parola "
           "e un altro Amazon si cercano; a leva spenta e senza offerte si cerca",
           [True, "", 1, False, False, 1, False, False], r2.get("cerca"))
