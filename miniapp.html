@@ -1001,7 +1001,7 @@
   }
   /* i bottoni sulla card sono di vetro scuro (senza sfocatura: sotto non
      scorre niente, e il fondo basta) */
-  .scena .p2p-filtro{
+  .scena .p2p-filtro,.scambi-testa:not(.vuota) .p2p-filtro{
     margin:0;background:rgba(20,14,8,.45);border-color:rgba(255,220,170,.22);color:#FFF3E0}
   .scena .p2p-filtro .p2p-ico,.scena .p2p-filtro em{color:#E9D2B0}
   .scena .p2p-filtro s{background:rgba(255,220,170,.25)}
@@ -1012,7 +1012,8 @@
   html:not([data-tema="scuro"]) .scena-tit{color:var(--ink);text-shadow:none}
   html:not([data-tema="scuro"]) .scena-tit em{color:#D96A00}
   html:not([data-tema="scuro"]) .scena-sotto{color:#8A4A0E}
-  html:not([data-tema="scuro"]) .scena .p2p-filtro{background:rgba(255,255,255,.62);
+  html:not([data-tema="scuro"]) .scena .p2p-filtro,
+  html:not([data-tema="scuro"]) .scambi-testa:not(.vuota) .p2p-filtro{background:rgba(255,255,255,.62);
     border-color:rgba(217,106,0,.2);color:var(--ink)}
   html:not([data-tema="scuro"]) .scena .p2p-filtro .p2p-ico,
   html:not([data-tema="scuro"]) .scena .p2p-filtro em{color:var(--ink-soft)}
@@ -2201,6 +2202,16 @@
   .scena .scena-msg .contatta-conto{margin:0}
   html .scena .scena-msg[aria-pressed="true"]{background:var(--b-pri-bg);border-color:var(--b-pri-line);
     color:var(--b-pri-fg);box-shadow:var(--b-pri-sh)}
+  /* ...e il gemello in «I miei scambi» (8 dic 2026): accanto a «N in corso»,
+     nella seconda colonna della vetrina; la lista delle chat al posto delle card */
+  .scambi-testa:not(.vuota) #p2pMieiTesta{justify-self:start;align-self:center;margin:4px 0 0}
+  #p2pMieiTesta .scena-msg{margin:0;gap:8px;grid-template-columns:auto auto;font-size:14px}
+  #p2pMieiTesta .scena-msg .contatta-conto{margin:0}
+  html #p2pMieiTesta .scena-msg[aria-pressed="true"]{background:var(--b-pri-bg);border-color:var(--b-pri-line);
+    color:var(--b-pri-fg);box-shadow:var(--b-pri-sh)}
+  html #p2pMieiTesta .scena-msg[aria-pressed="true"] .contatta-conto{background:#fff;color:var(--danger)}
+  .chat-miei-lista{margin:0 var(--pad);padding-bottom:12px}
+  .chat-miei-vuota{padding:14px 0}
   /* «I tuoi annunci» in Ordini: le card del Profilo, due per riga */
   .ord-annunci{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 var(--pad)}
   .ord-annunci>:not(.mio-carta){grid-column:1/-1}
@@ -27986,7 +27997,11 @@ function go(view){
      la scheda dove l'aveva lasciata (vedi `schedaMieiP2P`) */
   if (view === 'p2pmiei' && typeof p2pMieiScheda !== 'undefined') {
     const via = (document.querySelector('.view.active')?.id || '').replace('view-', '');
-    if (via !== 'p2pmiei' && via !== 'p2pordine' && via !== 'p2ponchain') p2pMieiScheda = '';
+    if (via !== 'p2pmiei' && via !== 'p2pordine' && via !== 'p2ponchain') {
+      p2pMieiScheda = '';
+      /* ...e le chat di «💬 Messaggi» tornano card (8 dic 2026) */
+      if (typeof p2pMieiMsg !== 'undefined') p2pMieiMsg = false;
+    }
   }
   /* il bottone di «Pubblica annuncio» si misura PRIMA che la vista se ne
      vada: e' da li' che il ritorno lo riporta nel + (lasciaMorfoVendi) */
@@ -101516,6 +101531,7 @@ function renderP2P(){
      prima) e il tema si cambia dal libro e dal Profilo. La vetrina resta
      col titolo e «N in corso», come quella di Ordini. */
   if (mieiTesta) mieiTesta.innerHTML = '';
+  /* ...e da li' a poco quel posto lo prende «💬 Messaggi» (sotto) */
   /* ...e i miei nella loro pagina: scambiP2P e' la striscia di sempre
      (adozione compresa).
      LO STATO VUOTO E' L'INTESTAZIONE IN GRANDE (22 set 2026, richiesta
@@ -101552,12 +101568,25 @@ function renderP2P(){
      conto deve contare le righe che scambiP2P ha appena adottato o
      pulito, cioe' le stesse card che si vedono */
   intestaScambiP2P(mieiRigheP2P());
+  /* «💬 MESSAGGI» (8 dic 2026, cerca «MESSAGGI» IN «I MIEI SCAMBI»): la
+     pillola nella vetrina quando c'e' almeno uno scambio, e con la
+     pillola premuta le chat AL POSTO delle card — scritte dopo che
+     scambiP2P ha fatto il suo giro (adozione e pulizia restano sue) */
+  const chatMiei = typeof chatMieiP2P === 'function' && tuttiMiei.length ? chatMieiP2P(tuttiMiei) : null;
+  if (!chatMiei && typeof p2pMieiMsg !== 'undefined') p2pMieiMsg = false;
+  const inChat = !!chatMiei && p2pMieiMsg;
+  if (mieiTesta) mieiTesta.innerHTML = chatMiei ? pillolaChatMieiP2P(chatMiei, inChat) : '';
+  if (inChat && mieiBox) {
+    mieiBox.innerHTML = '<div class="chat-miei-lista">' + listaChatMieiP2P(chatMiei) + '</div>';
+    voltiChatMieiP2P(chatMiei);
+  }
   /* ...e le due schede «In corso | Le tue offerte» (7 dic 2026), anche
-     loro dopo il corpo: contano le stesse righe */
+     loro dopo il corpo: contano le stesse righe. Con le chat davanti
+     nessuna e' scelta, come in Ordini */
   const schedeBox = el('p2pMieiSchede');
   if (schedeBox) {
     const tutte = mieiRigheP2P();
-    schedeBox.innerHTML = schedeMieiHtmlP2P(tutte, schedaMieiOraP2P(tutte));
+    schedeBox.innerHTML = schedeMieiHtmlP2P(tutte, inChat ? '' : schedaMieiOraP2P(tutte));
   }
   /* ...e «N in corso» sotto il titolo della vetrina (8 dic 2026) */
   const sottoMiei = el('p2pMieiSotto');
@@ -128948,13 +128977,129 @@ function vaiSchedaMieiP2P(k){
   haptic();
   const era = schedaMieiOraP2P();
   p2pMieiScheda = k;
+  /* dalle chat si torna alle card toccando una scheda (8 dic 2026, come
+     in Ordini): anche quella che era gia' scelta */
+  const daMsg = typeof p2pMieiMsg !== 'undefined' && p2pMieiMsg;
+  if (daMsg) p2pMieiMsg = false;
   /* toccare la scheda gia' scelta riporta in cima, come in Ordini */
-  if (era === k) {
+  if (era === k && !daMsg) {
     window.scrollTo({top: 0, behavior: tourRidotto() ? 'auto' : 'smooth'});
     return;
   }
   window.scrollTo(0, 0);
   renderP2P();
+}
+/* ---- «💬 MESSAGGI» IN «I MIEI SCAMBI» (8 dic 2026, Andrea: «ha senso
+   anche la pillola messaggi nella sezione I miei scambi») ----
+   Il gemello di «💬 Messaggi» di Ordini: la pillola sta nella vetrina
+   accanto a «N in corso» (in `#p2pMieiTesta`, che dall'8 dic era vuota),
+   col numerino delle chat con un messaggio da leggere; toccata si fa
+   arancione e sotto, al posto delle card, c'e' la lista delle chat degli
+   scambi IN CORSO — la foto e il nome dell'altra persona, sotto «Compri
+   X sats» o «Vendi X sats» (parole di Andrea), il bordo rosso e il
+   pallino se c'e' da leggere. Una riga apre lo scambio sulla chat. Per
+   tornare alle card si tocca una scheda della barra.
+   IL CENTRO UNICO NON C'E', ed e' voluto (consiglio accettato da Andrea
+   lo stesso giorno): il P2P e il mercatino sono due strumenti, coi loro
+   numerini e le loro chat; un centro unico si puo' mettere SOPRA le due
+   liste il giorno che servisse, senza cambiarle.
+   I GIUDICI SONO QUELLI DI SEMPRE: la chat c'e' dove la disegna la
+   pagina dello scambio (`chatScCeP2P` + `chatScTradeP2P` nel Lightning,
+   le condizioni di `chatOcBloccoHTML` nell'on-chain), il «da leggere» e'
+   quello del pallino sulla card (`chatScNonLettoP2P`), la faccia quella
+   della card dell'altra parte (`p2pControparti`, `o.controparte`). Si
+   ricorda finche' non si esce dal P2P (vedi `go`). */
+let p2pMieiMsg = false;
+/* PURA (sullo stato vivo): le chat degli scambi in corso, una per scambio */
+function chatMieiP2P(righe){
+  const out = [];
+  (righe || []).forEach(o => {
+    if (!o || nascostoViaEuroP2P(o)) return;
+    const g = gruppoScambioP2P(o);
+    if (g !== 'fare' && g !== 'corso') return;
+    if (o.oc) {
+      const oc = o.oc;
+      if (oc.chat !== 'aperta' || !chatScOcP2P(oc.ordine) || !chatScAccesaP2P()
+          || (p2pChatScSapere[oc.ordine] || {}).chiusa) return;
+      const r = chatScRigaP2P(oc.ordine);
+      if (!r) return;
+      out.push({o: o, nuovo: !!chatScNonLettoP2P(r), chi: oc.controparte || null,
+                sats: satsCardOnchainP2P(oc)});
+      return;
+    }
+    if (!chatScCeP2P(o) || !chatScTradeP2P(o)) return;
+    out.push({o: o, nuovo: !!chatScNonLettoP2P(o), chi: p2pControparti[o.id] || null,
+              sats: satsScambioP2P(o)});
+  });
+  return out;
+}
+/* PURA: il nome da dire, il primo nome dell'altra persona o chi e' */
+function nomeChatMieiP2P(v){
+  const n = v && v.chi && v.chi.nome ? String(v.chi.nome).split(' ')[0] : '';
+  if (n) return n;
+  return v && v.o && v.o.lato === 'compro' ? 'Chi vende' : 'Chi compra';
+}
+/* PURA: una riga della lista, la `.contatta-voce` di Ordini */
+function voceChatMieiP2P(v){
+  const nome = nomeChatMieiP2P(v);
+  const volto = typeof voltoHTML === 'function'
+    ? voltoHTML(v.chi ? {nome: v.chi.nome, avatar: v.chi.avatar, negozio: v.chi.negozio} : {nome: nome},
+                'avatar', {tag: 'div'}) : '';
+  const sats = String(v.sats || '');
+  const cosa = (v.o.lato === 'compro' ? 'Compri ' : 'Vendi ') + (/sats/.test(sats) ? sats : 'sats');
+  return '<button type="button" class="contatta-voce' + (v.nuovo ? ' nuova' : '') + '" data-id="'
+    + esc(String(v.o.id)) + '" onclick="apriChatMieiP2P(this.dataset.id)">' + volto
+    + '<span class="contatta-voce-testo"><b>' + esc(nome) + '</b><small>' + esc(cosa) + '</small></span>'
+    + (v.nuovo ? '<span class="chatsc-pallino" aria-label="Messaggio nuovo"></span>' : '')
+    + '<span class="fr" aria-hidden="true">›</span></button>';
+}
+/* PURA: la lista intera, o la frase di quando non c'e' nessuna chat */
+function listaChatMieiP2P(voci){
+  if (!voci || !voci.length)
+    return '<div class="hint chat-miei-vuota">Nessuna chat, per ora. La chat si apre quando qualcuno '
+      + 'prende il tuo ordine, o tu prendi il suo.</div>';
+  return voci.map(voceChatMieiP2P).join('');
+}
+/* PURA: la pillola della vetrina, col numerino delle chat da leggere */
+function pillolaChatMieiP2P(voci, premuta){
+  const n = (voci || []).filter(v => v.nuovo).length;
+  return '<button type="button" class="p2p-filtro scena-msg" aria-pressed="' + !!premuta
+    + '" onclick="vaiChatMieiP2P()"><span>💬 Messaggi</span>'
+    + (n ? '<span class="contatta-conto">' + (n > 99 ? '99+' : n) + '</span>' : '') + '</button>';
+}
+function vaiChatMieiP2P(){
+  haptic();
+  if (p2pMieiMsg) {
+    window.scrollTo({top: 0, behavior: tourRidotto() ? 'auto' : 'smooth'});
+    return;
+  }
+  p2pMieiMsg = true;
+  window.scrollTo(0, 0);
+  renderP2P();
+}
+/* una riga: lo scambio si apre, e la pagina va alla chat (la sua scheda
+   «💬 Chat», o giu' fino al riquadro dove le schede non ci sono). La
+   chat nasce col disegno della pagina: si aspetta che ci sia. */
+function apriChatMieiP2P(id){
+  const o = mieiRigheP2P().find(x => x && String(x.id) === String(id));
+  if (!o) return;
+  haptic();
+  if (o.oc) apriDettaglioOnchainP2P(Number(o.oc.id));
+  else apriOrdineP2P(o.id);
+  let giri = 0;
+  const vai = () => {
+    if (typeof chatScEl === 'function' && chatScEl('p2pChatSc')) { vaiAllaChatP2P(); return; }
+    if (++giri < 12) setTimeout(vai, 150);
+  };
+  setTimeout(vai, 120);
+}
+/* i volti che mancano si chiedono al server, come fa la pagina dello
+   scambio; arrivati, la lista si ridisegna */
+function voltiChatMieiP2P(voci){
+  const ids = (voci || []).filter(v => !v.chi && !v.o.oc).map(v => v.o.id);
+  if (!ids.length || typeof chiediContropartiP2P !== 'function') return;
+  const p = chiediContropartiP2P(ids);
+  if (p && p.then) p.then(nuove => { if (nuove && p2pMieiMsg && vistaAttivaP2P() === 'view-p2pmiei') renderP2P(); });
 }
 /* PURO: lo scambio sta dalla parte scelta? «Tutti» (o niente) passa
    tutto; un verso che non e' nel catalogo non filtra, invece di

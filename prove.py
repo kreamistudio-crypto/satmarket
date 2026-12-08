@@ -97826,7 +97826,8 @@ def prove_intestazione_scambi():
     # ...VENTICINQUE lo stesso giorno, nel pomeriggio (Andrea: «devi levare
     # anche il toggle recenti e il toggle per cambiare da tema»): via le
     # quattro regole della riga di strumenti e i bottoni di vetro della card
-    prova("le regole dell'intestazione sono venticinque", 25, len(regole))
+    # (8 dic 2026, pomeriggio) ventotto: il posto e il vetro di «💬 Messaggi»
+    prova("le regole dell'intestazione sono ventotto", 28, len(regole))
     # ⚠️ E DALL'8 DIC LA VETRINA HA DUE EFFETTI, e li spegne la regola di
     # casa degli effetti ridotti (`html.fx-ridotti *`: animation e
     # backdrop-filter a none): le monete galleggiano (e solo senza
@@ -97894,10 +97895,12 @@ def prove_intestazione_scambi():
            '<div class="scena-sotto" id="p2pMieiSotto"></div>' in mini])
     # ...e dal pomeriggio senza strumenti: Filtro, Recenti e tema via
     # (Andrea), la card e' titolo, «N in corso» e monete
-    prova("...e nella vetrina niente piu' Recenti, tema e Filtro", [False] * 3,
+    # (sera stessa) il vetro di `.p2p-filtro` torna, ma e' quello di «💬
+    # Messaggi» (`pillolaChatMieiP2P`, cerca «MESSAGGI» IN «I MIEI SCAMBI»)
+    prova("...e nella vetrina niente piu' Recenti, tema e Filtro", [False, False, True],
           [".scambi-testa:not(.vuota) .p2p-testa-riga" in css,
            ".scambi-testa:not(.vuota) .tema-btn" in css,
-           ".scambi-testa:not(.vuota) .p2p-filtro" in css])
+           "onclick=\"vaiChatMieiP2P()\"" in mini and "apriFiltroMieiP2P()" not in mini.split("function renderP2P(){")[1].split("\n}\n")[0]])
     prova("...senza scambi la riga di ieri: nessuna regola della griglia vale con `.vuota`", [],
           [sel for sel, c in regole if "grid" in c and ":not(.vuota)" not in sel])
     prova("nel filtro vuoto le monete sono piccole", True,
@@ -169898,6 +169901,147 @@ console.log(JSON.stringify(out));
           ["", "", "", "Valutazione 4,5 su 5"], r.get("storta"))
 
 
+def prove_chat_miei_p2p():
+    """«💬 MESSAGGI» IN «I MIEI SCAMBI» (8 dic 2026, Andrea: «ha senso anche
+    la pillola messaggi nella sezione I miei scambi», bozza approvata sulle
+    foto). La pillola nella vetrina accanto a «N in corso», col numerino
+    delle chat da leggere; premuta, al posto delle card la lista delle chat
+    degli scambi IN CORSO: foto e nome dell'altra persona, sotto «Compri X
+    sats» o «Vendi X sats», bordo rosso e pallino se c'e' da leggere. Una
+    riga apre lo scambio sulla chat; una scheda della barra riporta alle
+    card. Niente centro unico col mercatino (consiglio accettato)."""
+    print("\n💬 Messaggi in «I miei scambi»")
+    import json as _json, os as _os, subprocess as _sp, shutil as _sh
+    import tempfile as _tf
+    mini = open("miniapp.html", encoding="utf-8").read()
+    rp = pezzo_js(mini, "function renderP2P(){", "\n}\n")
+    prova("renderP2P mette la pillola nella vetrina e, premuta, le chat al posto delle card", True,
+          "if (mieiTesta) mieiTesta.innerHTML = chatMiei ? pillolaChatMieiP2P(chatMiei, inChat) : '';" in rp
+          and "mieiBox.innerHTML = '<div class=\"chat-miei-lista\">' + listaChatMieiP2P(chatMiei)" in rp
+          # dopo scambiP2P (adozione e pulizia restano sue) e dopo la pausa
+          and rp.find("mieiBox.innerHTML = scambiP2P()") < rp.find("listaChatMieiP2P(")
+          and rp.find("rigaPausaVistaP2P('miei'") < rp.find("listaChatMieiP2P("))
+    prova("...senza scambi la pillola non c'e' e le chat si chiudono", True,
+          "if (!chatMiei && typeof p2pMieiMsg !== 'undefined') p2pMieiMsg = false;" in rp)
+    vs = pezzo_js(mini, "function vaiSchedaMieiP2P(k){", "\n}\n")
+    prova("una scheda della barra riporta alle card, anche quella gia' scelta", True,
+          "if (daMsg) p2pMieiMsg = false;" in vs and "if (era === k && !daMsg) {" in vs)
+    gv = pezzo_js(mini, "function go(view){", "\n}\n")
+    prova("uscendo dal P2P le chat tornano card", True,
+          "if (typeof p2pMieiMsg !== 'undefined') p2pMieiMsg = false;" in gv)
+    ap = pezzo_js(mini, "function apriChatMieiP2P(id){", "\n}\n")
+    prova("una riga apre lo scambio (Lightning o on-chain) e va alla chat", True,
+          "apriDettaglioOnchainP2P(Number(o.oc.id))" in ap and "apriOrdineP2P(o.id)" in ap
+          and "vaiAllaChatP2P()" in ap and "if (++giri < 12)" in ap)
+    prova("la pillola veste come quella di Ordini, piena quando e' premuta", True,
+          "html #p2pMieiTesta .scena-msg[aria-pressed=\"true\"]{background:var(--b-pri-bg);" in mini
+          and ".scena .p2p-filtro,.scambi-testa:not(.vuota) .p2p-filtro{" in mini)
+    prova("la scelta delle chat non si ricorda sul telefono", True,
+          "let p2pMieiMsg = false;" in mini
+          and not re.search(r"localStorage[^\n]*p2pMieiMsg", mini))
+    node = _sh.which("node")
+    if not node:
+        salta("il banco dei Messaggi", "node non c'e'")
+        return
+    pezzi = [pezzo_js(mini, f, "\n}\n") + "\n}" for f in (
+        "function chatMieiP2P(righe){",
+        "function nomeChatMieiP2P(v){",
+        "function voceChatMieiP2P(v){",
+        "function listaChatMieiP2P(voci){",
+        "function pillolaChatMieiP2P(voci, premuta){")]
+    banco = "\n".join(pezzi) + r"""
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const voltoHTML = (q, cls) => '<div class="' + cls + '">' + esc((q.nome || '?')[0]) + (q.avatar ? '[' + esc(q.avatar) + ']' : '') + '</div>';
+const nascostoViaEuroP2P = o => !!(o && o.viaEuro && o.lato === 'compro');
+const GRUPPO = {preso: 'corso', fare: 'fare', libro: 'libro', fatto: 'fatti', morto: 'morti'};
+const gruppoScambioP2P = o => o.oc ? GRUPPO[o.oc.g] : GRUPPO[o.stato];
+let CHAT = {}, NUOVI = {}, SAPERE = {}, SPENTA = false;
+const chatScCeP2P = o => !!CHAT[o.id];
+const chatScTradeP2P = o => CHAT[o.id] ? {sk: 'k'} : null;
+const chatScNonLettoP2P = o => !!NUOVI[o.id];
+const chatScOcP2P = id => /^bar-onchain-/.test(String(id));
+const chatScAccesaP2P = () => !SPENTA;
+const chatScRigaP2P = id => ({id: id});
+let p2pChatScSapere = SAPERE;
+const p2pControparti = {a: {nome: 'Luca Rossi', avatar: '/foto/a.jpg'}};
+const satsScambioP2P = o => o.sats ? o.sats + ' sats' : '';
+const satsCardOnchainP2P = oc => oc.sats + ' sats';
+const R = {
+  a: {id: 'a', stato: 'preso', lato: 'compro', sats: '58 000'},
+  b: {id: 'b', stato: 'fare', lato: 'vendo', sats: '115 000'},
+  c: {id: 'c', stato: 'preso', lato: 'compro', sats: ''},
+  libro: {id: 'l', stato: 'libro', lato: 'vendo', sats: '1'},
+  fatto: {id: 'f', stato: 'fatto', lato: 'vendo', sats: '1'},
+  euro: {id: 'e', stato: 'preso', lato: 'compro', viaEuro: true, sats: '1'},
+  senza: {id: 's', stato: 'preso', lato: 'vendo', sats: '1'},
+  oc: {id: 'oc-7', oc: {id: 7, g: 'preso', chat: 'aperta', ordine: 'bar-onchain-7', sats: '90 000', controparte: {nome: 'Sara'}}, lato: 'vendo'},
+  ocChiusa: {id: 'oc-8', oc: {id: 8, g: 'preso', chat: 'aperta', ordine: 'bar-onchain-8', sats: '1'}, lato: 'vendo'},
+  ocNo: {id: 'oc-9', oc: {id: 9, g: 'preso', chat: 'ferma', ordine: 'bar-onchain-9', sats: '1'}, lato: 'vendo'}
+};
+CHAT = {a: 1, b: 1, c: 1, l: 1, f: 1, e: 1};
+NUOVI = {a: 1, 'bar-onchain-7': 1, l: 1};
+SAPERE['bar-onchain-8'] = {chiusa: true};
+const tutte = Object.keys(R).map(k => R[k]);
+const CASI = {
+  quali: () => chatMieiP2P(tutte).map(v => v.o.id),
+  nuovi: () => chatMieiP2P(tutte).filter(v => v.nuovo).map(v => v.o.id),
+  nomi: () => chatMieiP2P(tutte).map(nomeChatMieiP2P),
+  voce: () => voceChatMieiP2P(chatMieiP2P([R.a])[0]),
+  voceCalma: () => voceChatMieiP2P(chatMieiP2P([R.b])[0]),
+  voceSenzaSats: () => voceChatMieiP2P(chatMieiP2P([R.c])[0]),
+  vuota: () => listaChatMieiP2P([]),
+  pillola: () => pillolaChatMieiP2P(chatMieiP2P(tutte), false),
+  pillolaPremuta: () => pillolaChatMieiP2P([], true),
+  spenta: () => { SPENTA = true; const x = chatMieiP2P(tutte).map(v => v.o.id); SPENTA = false; return x; }
+};
+const out = {};
+for (const k of Object.keys(CASI)) {
+  try { out[k] = CASI[k](); }
+  catch(e) { out[k] = 'ESPLOSO: ' + (e && e.message || e); }
+}
+console.log(JSON.stringify(out));
+"""
+    cart = _tf.mkdtemp()
+    p = _os.path.join(cart, "banco.js")
+    open(p, "w", encoding="utf-8").write(banco)
+    r = _sp.run([node, p], capture_output=True, text=True, encoding="utf-8")
+    prova("il banco node dei Messaggi gira", "", (r.stderr or "")[-600:])
+    if r.returncode:
+        return
+    o = _json.loads(r.stdout)
+    prova("le chat: solo gli scambi in corso con la chat, Lightning e on-chain "
+          "(niente libro, conclusi, $₿aratto in euro, chat chiusa o ferma)",
+          ["a", "b", "c", "oc-7"], o["quali"])
+    prova("«da leggere» e' il giudice del pallino della card", ["a", "oc-7"], o["nuovi"])
+    prova("il nome: il primo dell'altra persona, se no chi e'",
+          ["Luca", "Chi compra", "Chi vende", "Sara"], o["nomi"])
+    v = o["voce"]
+    prova("una riga: foto, nome, «Compri X sats», bordo rosso e pallino se nuova", True,
+          v.startswith('<button type="button" class="contatta-voce nuova" data-id="a" '
+                       'onclick="apriChatMieiP2P(this.dataset.id)">')
+          and '<div class="avatar">L[/foto/a.jpg]</div>' in v
+          and "<b>Luca</b><small>Compri 58 000 sats</small>" in v
+          and 'class="chatsc-pallino"' in v and v.endswith('<span class="fr" aria-hidden="true">›</span></button>'))
+    vc = o["voceCalma"]
+    prova("...senza messaggi nuovi niente bordo e niente pallino, e chi vende dice «Vendi»", True,
+          'class="contatta-voce" ' in vc and "chatsc-pallino" not in vc
+          and "<small>Vendi 115 000 sats</small>" in vc)
+    prova("...coi sats non ancora noti resta «Compri sats»", True,
+          "<small>Compri sats</small>" in o["voceSenzaSats"])
+    prova("la lista vuota dice quando nasce una chat (testo approvato)",
+          '<div class="hint chat-miei-vuota">Nessuna chat, per ora. La chat si apre quando qualcuno '
+          'prende il tuo ordine, o tu prendi il suo.</div>', o["vuota"])
+    prova("la pillola: il numerino conta le chat da leggere",
+          '<button type="button" class="p2p-filtro scena-msg" aria-pressed="false" '
+          'onclick="vaiChatMieiP2P()"><span>💬 Messaggi</span><span class="contatta-conto">2</span></button>',
+          o["pillola"])
+    prova("...premuta e senza niente da leggere, piena e senza numerino",
+          '<button type="button" class="p2p-filtro scena-msg" aria-pressed="true" '
+          'onclick="vaiChatMieiP2P()"><span>💬 Messaggi</span></button>', o["pillolaPremuta"])
+    prova("a leva della chat spenta l'on-chain esce (il Lightning lo dice gia' chatScCeP2P)",
+          ["a", "b", "c"], o["spenta"])
+
+
 def prove_scambi_schede():
     """«IN CORSO» E «LE TUE OFFERTE» IN «I MIEI SCAMBI» (7 dic 2026, idea
     di un utente girata da Andrea, bozza approvata sulle foto). Due schede
@@ -169942,7 +170086,7 @@ def prove_scambi_schede():
           and "gruppiSchedaMieiP2P(" not in mm)
     rp = pezzo_js(mini, "function renderP2P(){", "\n}\n")
     prova("renderP2P scrive le schede dopo il corpo", True,
-          "schedeMieiHtmlP2P(tutte, schedaMieiOraP2P(tutte))" in rp
+          "schedeMieiHtmlP2P(tutte, inChat ? '' : schedaMieiOraP2P(tutte))" in rp
           and rp.find("mieiBox.innerHTML = scambiP2P()") < rp.find("schedeMieiHtmlP2P("))
     # (7 dic 2026 sera, cantiere pausa-ordinata) la riga della pausa e' delle
     # offerte: sta in «Le tue offerte», o dove le schede non ci sono
@@ -169967,7 +170111,7 @@ def prove_scambi_schede():
     gv = pezzo_js(mini, "function go(view){", "\n}\n")
     prova("entrando da fuori la scheda torna automatica, da uno scambio resta", True,
           "if (view === 'p2pmiei' && typeof p2pMieiScheda !== 'undefined') {" in gv
-          and "if (via !== 'p2pmiei' && via !== 'p2pordine' && via !== 'p2ponchain') p2pMieiScheda = '';" in gv
+          and "if (via !== 'p2pmiei' && via !== 'p2pordine' && via !== 'p2ponchain') {\n      p2pMieiScheda = '';" in gv
           and gv.index("typeof p2pMieiScheda") < gv.index("classList.remove('active')"))
     prova("la scheda scelta non si ricorda sul telefono", True,
           "let p2pMieiScheda = '';" in mini
@@ -251864,6 +252008,7 @@ def main():
               prove_bollino_staff,
               prove_scambi_verso,
               prove_scambi_schede,
+              prove_chat_miei_p2p,
               prove_passi_libro_p2p,
               prove_tolti_ovunque,
               prove_anello_ovunque,

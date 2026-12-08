@@ -1608,7 +1608,7 @@ leva: MENSOLA_PIU_AMATI (accesa di serie)
 pubblico: sì
 
 ## 2026-12-08 · conclusi-e-ordini
-frase: «I miei scambi» e «Ordini» hanno una veste nuova, uguale. In cima una vetrina col titolo e quanti sono in corso, sotto una barra sempre in vista: nel P2P «In corso», «I tuoi ordini» e «Conclusi», negli Ordini «In corso», «I tuoi annunci» e «Conclusi», con «💬 Messaggi» nella vetrina. Anche lo Swap ha la sua vetrina. Negli Ordini trovi pure i tuoi scambi Barattozon.
+frase: «I miei scambi» e «Ordini» hanno una veste nuova, uguale. In cima una vetrina col titolo e quanti sono in corso, sotto una barra sempre in vista: nel P2P «In corso», «I tuoi ordini» e «Conclusi», negli Ordini «In corso», «I tuoi annunci» e «Conclusi». In tutte e due «💬 Messaggi» nella vetrina apre le chat. Anche lo Swap ha la sua vetrina. Negli Ordini trovi pure i tuoi scambi Barattozon.
 dove: P2P → «I miei scambi»; «Ordini» nella barra in basso (le schede al posto di «Solo attivi» e delle pillole); «Swap».
 leva: nessuna
 pubblico: sì
