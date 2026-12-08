@@ -58554,8 +58554,10 @@ def prove_numeri_negozio():
     # ---- 8. il client: il cassetto, il posto, la catena --------------
     _gi = mini.index('<div class="grp" id="grpNegozio">')
     _ac = mini.find('<div class="acc" id="accNumeriNegozio" style="display:none">')
-    _sp = mini.index('id="accSpedizioniere"')
-    prova("il cassetto sta in «Negozio e spedizioni», per primo, spento",
+    # (8 dic 2026) «Il tuo negozio» viene dopo «Quando vendi»: il confine
+    # del gruppo e' «Quando compri», che lo segue
+    _sp = mini.index('<div class="grp" id="grpCompri">')
+    prova("il cassetto sta in «Il tuo negozio», per primo, spento",
           True, _gi < _ac < _sp)
     prova("...col titolo chiesto", True,
           '<span class="em">📊</span><span id="numeriNegozioTitolo">'
@@ -125375,7 +125377,9 @@ def prove_profilo_sezioni():
     # «Livello e inviti» e «Avvisi e aspetto», e «Incassi e pagamenti»
     # sale da cassetto a sezione. DIECI dal 16 nov 2026: «Supporto»
     # (Tappo e l'assistenza, Andrea: «un menu a parte»).
-    prova("le sezioni sono dieci", 10, vista.count('<div class="grp"'))
+    # DIECI anche dall'8 dic 2026: «Spedizioni e sconti» entra in
+    # «Quando vendi», e nasce il gruppo nero di $₿aratto (classe in piu').
+    prova("le sezioni sono dieci", 10, len(re.findall(r'<div class="grp[ "]', vista)))
     # LE SEZIONI NASCONO CHIUSE (decisione di Andrea): il Profilo si
     # apre sulla mappa intera, non su un cassetto gia' spalancato.
     prova("nessuna sezione nasce aperta", 0, vista.count('class="grp open"'))
@@ -133162,9 +133166,11 @@ def prove_profilo_elegante():
         return a < pos < b
 
     # --- 1) L'ORDINE DEI CASSETTI, deciso con Andrea ---
-    ordine = re.findall(r'<div class="grp" id="([^"]+)"', vista)
+    # (8 dic 2026, «un cassetto solo») in cima il gruppo nero di
+    # $₿aratto, poi «Quando vendi» (ex «Annunci» + «Spedizioni e sconti»)
+    ordine = re.findall(r'<div class="grp(?: [^"]*)?" id="([^"]+)"', vista)
     prova("i cassetti principali, nell'ordine deciso",
-          ["grpChecklist", "grpCatalogo", "grpNegozio", "grpSpedizioni",
+          ["grpSbaratto", "grpChecklist", "grpCatalogo", "grpNegozio",
            "grpCompri", "grpIncassi", "grpLivello", "grpImpostazioni",
            "grpSupporto", "grpAdmin"], ordine)
     prova("...e nessuno nasce aperto", 0, len(re.findall(
@@ -133177,19 +133183,24 @@ def prove_profilo_elegante():
         # (17 nov 2026, «otto cassetti che si spiegano da soli») i pacchi
         # al tuo punto passano al negozio, che si divide in due: «Il tuo
         # negozio» e «Spedizioni e sconti»
-        "grpCatalogo": ["accAnnunci", "accImport", "accDoppioni"],
+        # (8 dic 2026) i tre cassetti di $₿aratto nel loro gruppo nero:
+        # la valuta di chi paga in euro, poi le due voci di chi vende
+        "grpSbaratto": ["accViaEuroValuta", "accSbaratto", "accSalvadanaio"],
+        # (8 dic 2026) «Quando vendi»: gli annunci e, dietro, le voci di
+        # «Spedizioni e sconti»
+        "grpCatalogo": ["accAnnunci", "accImport", "accDoppioni",
+                        "accSpedizioniere", "accSpedGratis",
+                        "accScontoPacco", "accCodici", "accPremiFedelta"],
         "grpNegozio": ["accNumeriNegozio", "vocMioNegozio", "accBanner",
                        "accSlugNegozio", "accFerie", "vocCassa",
                        # (17 nov 2026) le raccolte fondi, subito dopo la cassa
                        "vocRaccolte", "vocWidgetNegozio",
                        "accPunto"],
-        # (3 dic 2026) lo sconto Sbaratto, dopo la spedizione gratis
-        "grpSpedizioni": ["accSpedizioniere", "accSpedGratis", "accSbaratto",
-                          "accScontoPacco", "accCodici", "accPremiFedelta"],
         "grpCompri": ["accPreferiti", "accRicerche", "accPuntiRitiro"],
         # (26 nov 2026) la valuta di «Non hai sats?», sotto la Lightning address
         # (4 dic 2026) ...e il salvadanaio di vendita, subito dopo
-        "grpIncassi": ["accLnAddress", "accViaEuroValuta", "accDatiEuro", "accSalvadanaio", "accComeRicevi", "accOnchainIncasso", "accNwc"],
+        # (8 dic 2026) i due neri di $₿aratto salgono nel loro gruppo
+        "grpIncassi": ["accLnAddress", "accDatiEuro", "accComeRicevi", "accOnchainIncasso", "accNwc"],
         # (14 nov 2026) le recensioni ricevute, prima del livello
         # (17 nov 2026) ...e la porta della stradina degli obiettivi, poi quella
         # della Caccia a Tappo
@@ -133281,6 +133292,8 @@ def prove_profilo_elegante():
     iconati = []
     for t in teste:
         testo = re.sub(r'<span class="fr">▾</span>', "", t)
+        # (8 dic 2026) il logo di $₿aratto non e' un'icona: e' il nome
+        testo = re.sub(r'<span class="logo-sb">\$<span class="b">B</span>aratto</span>', "", testo)
         testo = re.sub(r"<[^>]+>", "", testo)
         if any(ord(ch) >= 0x2000 for ch in testo):
             iconati.append(testo.strip())
@@ -133361,8 +133374,9 @@ def prove_profilo_elegante():
     # --- 6b) I TITOLI DICONO COSA C'E' DENTRO (17 nov 2026, Andrea: «il
     # tuo catalogo che cosa vuol dire?»): i nomi scelti sulle foto, e
     # quelli di prima spariti dalle intestazioni ---
-    TITOLI = {"grpCatalogo": "Annunci", "grpNegozio": "Il tuo negozio",
-              "grpSpedizioni": "Spedizioni e sconti", "grpCompri": "Quando compri",
+    # (8 dic 2026) «Annunci» + «Spedizioni e sconti» = «Quando vendi»
+    TITOLI = {"grpCatalogo": "Quando vendi", "grpNegozio": "Il tuo negozio",
+              "grpCompri": "Quando compri",
               "grpIncassi": "Wallet e incassi", "grpLivello": "Livello e recensioni",
               "grpImpostazioni": "Impostazioni", "grpSupporto": "Aiuto"}
     letti = {}
@@ -133372,7 +133386,8 @@ def prove_profilo_elegante():
     prova("ogni cassetto porta il titolo deciso con Andrea", TITOLI, letti)
     prova("...e i titoli di prima non ci sono piu'", [], [t for t in (
         "Il tuo catalogo", "Negozio e spedizioni", "Incassi e pagamenti",
-        "Livello e inviti", "Avvisi e aspetto", "Privacy", "Supporto")
+        "Livello e inviti", "Avvisi e aspetto", "Privacy", "Supporto",
+        "Annunci", "Spedizioni e sconti")
         if any(re.sub(r"<[^>]+>|▾", "", x).strip() == t for x in teste)])
     prova("le voci rinominate parlano chiaro", True, all(x in vista for x in (
         '<span id="importTitolo">Carica tanti annunci insieme</span>',
@@ -233399,7 +233414,11 @@ console.log(JSON.stringify({casi, provaE, minimi}));
           "gratis»): il nome col logo, la frase approvata e Spento · 3% · "
           "5% · 10%, salvato con POST /api/me/sbaratto", True,
           'id="accSbaratto"' in mini
-          and "<span><span class=\"logo-sb\">$<span class=\"b\">B</span>aratto</span>: offri la commissione</span>" in mini
+          # (8 dic 2026, «un cassetto solo») il logo e' passato al gruppo
+          # nero di $₿aratto: qui la riga con l'icona e la frase approvata
+          and ('<span class="em">🏷</span><span class="tit2"><span>Offri la commissione '
+               '<span class="conta" id="sbarattoConta"></span></span><small>Chi paga in euro '
+               'risparmia, tu vendi prima.</small></span>') in mini
           and "Sbaratto gratis <span class=\"conta\"" not in mini
           and "Se chi compra paga in euro con Sbaratto, offro io il costo del cambio fino al" in rs
           and "tasto(0, 'Spento')" in rs and "mySbarattoScelte.map(" in rs
@@ -235966,14 +235985,18 @@ def prove_salvadanaio():
 
 
     # --- 11) LA PAGINA -------------------------------------------------------
-    prova("il cassetto 🐷 sta in «Incassi», sotto «Paga senza sats», e nasce nascosto",
-          True, '<div class="acc" id="accSalvadanaio" style="display:none">' in mini
-          and mini.index('id="grpIncassi"') < mini.index('id="accViaEuroValuta"')
-          < mini.index('id="accSalvadanaio"') < mini.index('id="accComeRicevi"')
-          # (7 dic 2026 sera, bozza A approvata) il logo $₿aratto al posto
-          # del maiale, che ad Andrea non piaceva
-          and '<span class="sb-pill"><span class="logo-sb">$<span class="b">B</span>aratto</span></span>'
-              '<span class="sb-dopo">Salvadanaio</span>' in mini
+    # (8 dic 2026, «un cassetto solo», bozza A scelta da Andrea) il
+    # cassetto sale nel gruppo nero di $₿aratto in cima al Profilo, dopo
+    # «Offri la commissione»; il logo sta sul gruppo, la riga ha l'icona e
+    # la frase che spiega (al posto della porta, anche lo stato)
+    prova("il cassetto sta nel gruppo $₿aratto, sotto «Offri la commissione», e "
+          "nasce nascosto", True,
+          '<div class="acc" id="accSalvadanaio" style="display:none">' in mini
+          and mini.index('id="grpSbaratto"') < mini.index('<div class="grp-sez">Quando vendi</div>')
+          < mini.index('id="accSbaratto"') < mini.index('id="accSalvadanaio"')
+          < mini.index('id="grpChecklist"')
+          and ('<span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">'
+               'Metti qui i sats: chi paga in euro li prende subito.</small></span>') in mini
           # (8 dic 2026, Andrea) il nome e' «Salvadanaio $₿aratto»: il
           # logo sta gia' accanto, «di vendita» non c'e' piu'
           and "Salvadanaio di vendita</span>" not in mini
@@ -236053,12 +236076,16 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
                "In vendita: 12 sats",
                "<b>0% commissione</b>, il guadagno lo decidi tu",
                "Hai 5 sats da ritirare", ""], out)
-    prova("...sta in cima al Profilo, nasce nascosta, la accende il cassetto e apre "
-          "il cassetto", True,
-          '<button type="button" id="sdPorta" class="sd-porta" style="display:none" '
-          "onclick=\"haptic();apriCassettoProfilo('accSalvadanaio')\"></button>" in mini
-          and mini.index('id="profiloTestata"') < mini.index('id="sdPorta"') < mini.index('id="grpChecklist"')
-          and "  renderPortaSalvadanaio(si);\n" in _fn_js(mini, "function renderSalvadanaio(){"))
+    # (8 dic 2026) la porta nera e' caduta: il gruppo $₿aratto E' la porta,
+    # nello stesso punto, e lo stato scende nella riga del salvadanaio
+    _rp = _fn_js(mini, "function renderPortaSalvadanaio(si){")
+    prova("...il suo posto e' il gruppo $₿aratto in cima al Profilo, e lo stato "
+          "(in vendita, da ritirare) sta nella riga del salvadanaio", True,
+          'id="sdPorta"' not in mini and ".sd-porta" not in mini
+          and mini.index('id="profiloTestata"') < mini.index('id="grpSbaratto"') < mini.index('id="grpChecklist"')
+          and "  renderPortaSalvadanaio(si);\n" in _fn_js(mini, "function renderSalvadanaio(){")
+          and "r.innerHTML = /^(In vendita|Hai )/.test(st) ? st : SD_RIGA_PROFILO;" in _rp
+          and "const SD_RIGA_PROFILO = 'Metti qui i sats: chi paga in euro li prende subito.';" in mini)
     off = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")   # (7 dic 2026, sbaratto-usdt)
     prova("le offerte dei salvadanai entrano nella STESSA scelta del libro, e "
           "bastano anche a libro muto", True,
@@ -236307,10 +236334,13 @@ console.log(JSON.stringify(r));
     prova("controprova: senza il premio dell'ordine il server rifa' il conto col "
           "premio del cassetto (10%) e rifiuta la cifra giusta dell'ordine", 409, esito)
 
-    prova("Alan: il cassetto 💶 sta in «Incassi», prima del 🐷, e nasce nascosto",
+    # (8 dic 2026) i neri di $₿aratto sono saliti nel loro gruppo: il 💶
+    # resta in «Wallet e incassi», con la riga che dice a cosa serve
+    prova("Alan: il cassetto 💶 sta in «Incassi», e nasce nascosto",
           True, '<div class="acc" id="accDatiEuro" style="display:none">' in mini
-          and mini.index('id="accViaEuroValuta"') < mini.index('id="accDatiEuro"')
-          < mini.index('id="accSalvadanaio"'))
+          and mini.index('id="grpIncassi"') < mini.index('id="accDatiEuro"')
+          < mini.index('id="accComeRicevi"')
+          and "<small>IBAN, Revolut, Satispay: dove ti pagano quando vendi sats.</small>" in mini)
     pagina = (pezzo_js(mini, "const P2P_FORME_RECAPITO = [", "\n];\n") + "\n];\n"
               + "".join(_fn_js(mini, f) for f in (
                   "function formaRecapito(metodo){", "function viaFormaP2P(fr, valore){",
@@ -248311,7 +248341,8 @@ INSERT INTO utenti VALUES(1, 500),(2, 300),(3, 0),(4, 50),(5, 900);""")
     _pp = mini.find('<div id="promuoviProfilo" hidden>')
     prova("il tasto sta DENTRO «Annunci», sotto il titolo e prima del corpo, "
           "spento di serie, e si accende con la leva delle promozioni", (True, True, True),
-          (_cat < mini.index("Annunci<span", _cat) < _pp < mini.index('<div class="grp-b">', _cat) < _neg,
+          # (8 dic 2026) il gruppo si chiama «Quando vendi»
+          (_cat < mini.index("Quando vendi<span", _cat) < _pp < mini.index('<div class="grp-b">', _cat) < _neg,
            'onclick="promuoviDalProfilo()"' in mini[_pp:_neg],
            "promoAttive = j.promozioni_attive === true;\n  aggiornaPromuoviProfilo();" in mini))
     # (8 dic 2026, Andrea: «fallo vedere solo quando si apre il cassetto
@@ -250830,11 +250861,12 @@ def prove_richiesta_punti():
           "rami dell'avvio, dopo l'assistenza", 2,
           mini.count("    apriAssistenzaDaUrl();\n    apriCorrieriDaUrl();\n"))
     porta = pezzo_js(mini, "function apriCorrieriDaUrl(){", "\n}\n")
-    prova("...e apre il Profilo sulla sezione «Spedizioni e sconti» e sul "
+    # (8 dic 2026) «Spedizioni e sconti» e' entrata in «Quando vendi»
+    prova("...e apre il Profilo sulla sezione «Quando vendi» e sul "
           "cassetto «Come spedisci»", True,
           "go('profilo')" in porta and "el('accSpedizioniere')" in porta
-          and "toggleGrp('grpSpedizioni')" in porta
-          and porta.index("toggleGrp('grpSpedizioni')") < porta.index("classList.add('open')"))
+          and "toggleGrp('grpCatalogo')" in porta
+          and porta.index("toggleGrp('grpCatalogo')") < porta.index("classList.add('open')"))
 
     # --- la cassa: la riga spenta e il tasto -------------------------
     prova("la riga spenta: il nome di sempre della via, il fatto, il tasto "

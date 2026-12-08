@@ -13078,28 +13078,33 @@
   @keyframes sb-pulsa{0%,100%{transform:rotate(4deg) scale(1);box-shadow:0 0 0 2px var(--bg),0 0 8px rgba(34,197,94,.45)}
     50%{transform:rotate(4deg) scale(1.1);box-shadow:0 0 0 2px var(--bg),0 0 20px rgba(34,197,94,.95)}}
   @media (prefers-reduced-motion: reduce){.sb-risparmio{animation:none}}
-  /* il cassetto del Profilo col logo (4 dic 2026, voce 6 della prova) */
-  /* (Andrea, 4 dic 21:46: «tutto il cassetto nero con il logo dentro»):
-     il cassetto intero ha il vestito del tasto $₿aratto, coi due temi */
-  #accViaEuroValuta{background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
+  /* IL GRUPPO $₿ARATTO (8 dic 2026, «un cassetto solo»): il vestito nero
+     col bordo arancio che avevano i cassetti di prima (4 dic, Andrea:
+     «tutto il cassetto nero con il logo dentro»; coi due temi) passa al
+     GRUPPO, in cima al Profilo; dentro, le voci sono righe come le altre
+     ma di vetro scuro, e le due sezioni hanno l'etichetta arancio. Il
+     corpo di «Paga in euro» e di «Offri la commissione» resta un foglio
+     del tema (sono form chiari di giorno), quello del salvadanaio resta
+     nero com'e' disegnato. */
+  .grp.grp-sb{background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
     box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 14px rgba(247,147,26,.28)}
-  #accViaEuroValuta>.acc-h{color:#fff}
-  #accViaEuroValuta>.acc-h .fr{color:rgba(255,255,255,.7);margin-left:10px}
-  #accViaEuroValuta .acc-b{color:var(--ink);background:var(--card)}
-  .acc-h .sb-pill{display:inline-flex;align-items:center}
-  /* (Andrea, 21:54) il logo piu' grosso, «Paga in euro» a destra vicino alla freccina */
-  .acc-h .sb-pill .logo-sb{font-size:27px}
-  .acc-h .sb-dopo{margin-left:auto;color:#fff}
+  .grp-sb>.grp-h{color:#fff}
+  .grp-sb>.grp-h .logo-sb{font-size:25px}
+  .grp-sb>.grp-h .sb-dopo{margin-left:auto;color:rgba(255,255,255,.85);font-size:14px;font-weight:700;white-space:nowrap}
+  .grp-sb>.grp-h .fr{margin-left:10px;color:rgba(255,255,255,.7)}
+  .grp-sez{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#F7931A;margin:6px 4px -2px}
+  .grp-sb .grp-b > .acc{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.14)}
+  .grp-sb .grp-b > .acc > .acc-h{color:#fff}
+  .grp-sb .grp-b > .acc > .acc-h small{color:rgba(255,255,255,.68)}
+  .grp-sb .grp-b > .acc > .acc-h .fr,.grp-sb .grp-b > .acc > .acc-h .conta{color:rgba(255,255,255,.7)}
+  #accViaEuroValuta .acc-b,#accSbaratto .acc-b{color:var(--ink);background:var(--card);border-radius:0 0 11px 11px}
   /* IL SALVADANAIO DI VENDITA, SCENOGRAFICO (7 dic 2026 sera, Andrea:
      «falla molto più bella, più scenografica»; bozza A con le regole
      come la B, foto approvata): lo stesso vestito nero del cassetto
      $₿aratto, il riquadro grande coi sats pronti e lo sconto detto in
      chiaro, le due tasche ⚡ Lightning e ₿ On-chain con le monete del P2P,
-     e le regole in un foglio bianco a passi numerati */
-  #accSalvadanaio{background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
-    box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 14px rgba(247,147,26,.28)}
-  #accSalvadanaio>.acc-h{color:#fff}
-  #accSalvadanaio>.acc-h .fr{color:rgba(255,255,255,.7);margin-left:10px}
+     e le regole in un foglio bianco a passi numerati. (8 dic 2026) Il
+     vestito nero e' passato al gruppo $₿aratto: qui resta il corpo. */
   #accSalvadanaio>.acc-h .conta{display:none}
   #accSalvadanaio .acc-b{color:#fff;padding:2px 12px 14px}
   .sd-eroe{position:relative;text-align:center;padding:18px 10px 16px;border-radius:18px;overflow:hidden;
@@ -13143,8 +13148,6 @@
   .sd-tasca.oc{background:linear-gradient(135deg,#33210F 0%,#1D1A15 70%)}
   .sd-cima{display:flex;align-items:center;gap:10px}
   .sd-tasca .cambio-moneta.ln{box-shadow:inset 0 0 0 2px #FFC83D}
-  #accSalvadanaio>.acc-h .sb-pill .logo-sb{font-size:23px}
-  #accSalvadanaio>.acc-h .sb-dopo{font-size:14px;white-space:nowrap}
   .sd-nome{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:19px;line-height:1}
   .sd-quanti{margin-left:auto;text-align:right}
   .sd-quanti b{display:block;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:22px;line-height:1}
@@ -13199,20 +13202,6 @@
   .sd-interr.on .sd-sw{background:#1B8B54}
   .sd-interr.on .sd-sw::after{left:25px}
   .sd-regole .btn.orange{width:100%;margin:0;min-height:48px;font-size:16px}
-  .sd-porta{position:relative;overflow:hidden;display:flex;align-items:center;gap:12px;width:100%;margin:12px 0 0;
-    padding:14px 14px 14px 16px;border-radius:16px;cursor:pointer;text-align:left;font:inherit;color:#fff;
-    background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
-    box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 18px rgba(247,147,26,.35)}
-  .sd-porta:active{transform:translateY(1px)}
-  .sd-porta .stella{position:absolute;right:46px;top:9px;width:11px;height:11px;background:#fff;opacity:.9;
-    clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:sb-brilla 2.8s ease-in-out infinite}
-  @media (prefers-reduced-motion: reduce){.sd-porta .stella{animation:none}}
-  .sd-porta .logo-sb{font-size:24px;flex:none}
-  .sd-porta .tx{min-width:0;flex:1}
-  .sd-porta .t{display:block;font-weight:800;font-size:15px;line-height:1.2}
-  .sd-porta .s{display:block;font-size:12.5px;font-weight:700;line-height:1.3;color:rgba(255,255,255,.72);margin-top:2px}
-  .sd-porta .s b{color:#4ADE80}
-  .sd-porta .fr{font-size:22px;font-weight:800;color:#F7931A;flex:none}
   .via-euro-cifra{font-size:40px;font-weight:900;text-align:center;margin:8px 0 2px;color:var(--ink)}
   .via-euro-sotto{font-size:13px;font-weight:600;color:var(--muted);text-align:center;margin:0 0 14px}
   .via-euro-metodi{display:flex;gap:10px;margin:0 0 14px}
@@ -20273,12 +20262,60 @@ document.getElementById('cartello')?.remove();</script>
            «I tuoi account», la scrive renderPastigliaAccount() -->
       <div id="contoPastiglia" style="display:flex;justify-content:center"></div>
       <div id="profiloTestata"></div>
-      <!-- LA PORTA DEL SALVADANAIO (7 dic 2026 sera, Andrea: «nel profilo
-           metti un tasto visibile che riporta a questa impostazione,
-           perché questo tasto devono schiacciarlo tutti»): il riquadro
-           nero $₿aratto in cima, solo a chi il salvadanaio lo vede; apre
-           il cassetto in «Wallet e incassi» (`renderPortaSalvadanaio`) -->
-      <button type="button" id="sdPorta" class="sd-porta" style="display:none" onclick="haptic();apriCassettoProfilo('accSalvadanaio')"></button>
+      <!-- ============ $₿ARATTO, UN CASSETTO SOLO (8 dic 2026) ============
+           Andrea, sulla foto di «Wallet e incassi»: «questi due tasti
+           sbaratto sono nello stesso menu... sono due tasti simili,
+           identici». Erano TRE cassetti neri in due gruppi diversi — la
+           valuta di chi paga in euro, il salvadanaio di chi vende sats
+           (in «Wallet e incassi») e «offri la commissione» di chi vende
+           articoli (in «Spedizioni e sconti») — e due erano gemelli nel
+           vestito. Adesso c'e' UN gruppo nero col logo, in cima al
+           Profilo subito sotto la testata («Sbaratto deve stare in cima a
+           tutto, prima degli annunci, sotto alla card»), e dentro due
+           sezioni: «Quando compri» e «Quando vendi». Le voci sono righe
+           come le altre, con l'icona e una riga che dice a cosa servono
+           (bozza A, testi approvati l'8 dic). La porta nera che stava qui
+           (`sdPorta`, 7 dic) e' caduta: il gruppo E' la porta, nello
+           stesso punto; il suo stato («In vendita: N sats», «Hai N sats da
+           ritirare») e' sceso nella riga del salvadanaio
+           (`renderPortaSalvadanaio`). Una sezione senza voci visibili si
+           spegne da sola (`aggiornaGruppiProfilo`): a chi non paga in
+           franchi resta il solo «Quando vendi». Gli id dei cassetti sono
+           quelli di sempre. -->
+      <div class="grp grp-sb" id="grpSbaratto">
+        <button type="button" class="grp-h" onclick="toggleGrp('grpSbaratto')"
+                aria-expanded="false"><span class="logo-sb">$<span class="b">B</span>aratto</span><span class="sb-dopo">Paga e vendi in euro</span><span class="fr">▾</span></button>
+        <div class="grp-b">
+      <div class="grp-sez">Quando compri</div>
+      <!-- 💱 PAGA SENZA SATS (26 nov 2026, i franchi): la valuta di «Non hai
+           sats?», automatica dal fuso del telefono o scelta a mano. Solo a
+           chi la porta la vede e il P2P in franchi pure
+           (`renderViaEuroValutaProfilo`) -->
+      <div class="acc" id="accViaEuroValuta" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accViaEuroValuta')"><span class="em">💶</span><span class="tit2"><span id="accViaEuroDopo">Paga in euro</span><small>Euro o franchi: la valuta la scegli tu.</small></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="viaEuroValutaBlocco"></div></div>
+      </div>
+      <div class="grp-sez">Quando vendi</div>
+      <!-- LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto): chi
+           vende offre lui il costo del cambio a chi paga in euro con
+           «Non hai sats?», fino al tetto scelto. Il consenso si da' qui,
+           una volta sola: all'acquisto non si aspetta nessuno. C'e' dove
+           la porta del giroconto esiste (`sbaratto_cassetto`). -->
+      <div class="acc" id="accSbaratto" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accSbaratto')"><span class="em">🏷</span><span class="tit2"><span>Offri la commissione <span class="conta" id="sbarattoConta"></span></span><small>Chi paga in euro risparmia, tu vendi prima.</small></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="sbarattoBlocco"></div></div>
+      </div>
+      <!-- 🐷 IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio):
+           chi vende sats li versa qui prima, e chi paga in euro con
+           $₿aratto li prende subito. Saldo, versa, ritira, il premio e
+           dove ricevere gli euro. C'e' dove la leva lo accende, o finche'
+           dentro restano dei sats da ritirare (`/api/salvadanaio`). -->
+      <div class="acc" id="accSalvadanaio" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">Metti qui i sats: chi paga in euro li prende subito.</small></span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
+      </div>
+        </div>
+      </div>
       <!-- (Gli account aperti NON stanno qui: vivono nel foglio che si
            apre col SECONDO tocco sul tappo — vedi toccaTappo(). Un
            elenco in pagina e uno nel foglio sarebbero due posti per la
@@ -20342,9 +20379,15 @@ document.getElementById('cartello')?.remove();</script>
            prima/dopo (17 nov, 14:53). Le voci si spostano INTERE, coi loro
            commenti e gli id di sempre: cambia solo in che cassetto stanno.
            ============ -->
+      <!-- «QUANDO VENDI» (8 dic 2026, Andrea: «c'e' la sezione quando
+           compri, ma non c'e' la sezione quando vendi»): «Annunci» e
+           «Spedizioni e sconti» diventano un gruppo solo, il gemello di
+           «Quando compri». L'id resta `grpCatalogo` (lo legge il
+           «Promuovi» agganciato al titolo); le voci di «Spedizioni e
+           sconti» seguono gli annunci, intere e coi loro commenti. -->
       <div class="grp" id="grpCatalogo">
         <button type="button" class="grp-h" onclick="toggleGrp('grpCatalogo')"
-                aria-expanded="false">Annunci<span class="fr">▾</span></button>
+                aria-expanded="false">Quando vendi<span class="fr">▾</span></button>
         <!-- «PROMUOVI» DAL PROFILO (26 nov 2026, Andrea: «inglobare il tasto
              sotto il tasto annunci nella sezione profilo, così si capisce
              che serve per promuovere appunto gli annunci», poi «tipo
@@ -20432,6 +20475,66 @@ document.getElementById('cartello')?.remove();</script>
       <div class="acc" id="accDoppioni" style="display:none">
         <button class="acc-h" onclick="toggleAcc('accDoppioni')"><span class="em">🔁</span>Doppioni su Nostr <span class="conta" id="doppioniConta"></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="doppioniBlocco"></div></div>
+      </div>
+
+      <!-- I corrieri del negozio (ago 2026, al PLURALE dal cantiere
+           «chi spedisce dichiara»): con quali reti di punti di ritiro
+           spedisci. La via punto si offre COMUNQUE (secondo giro) —
+           dichiararli serve a far scegliere a chi compra un punto
+           della rete giusta, invece di accordarsi in chat. Le voci
+           arrivano da /api/me (mai hardcodate); in DEMO il cassetto
+           sparisce, il patto del wallet. -->
+      <div class="acc" id="accSpedizioniere">
+        <button class="acc-h" onclick="toggleAcc('accSpedizioniere')"><span class="em">📦</span>Come spedisci <span class="conta" id="spedizioniereConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="spedizioniereBlocco"></div></div>
+      </div>
+
+      <!-- La spedizione gratis sopra soglia (ago 2026): la seconda
+           promessa di negozio, sorella dello sconto qui sopra e
+           indipendente da lui — le due guardano lo stesso numero
+           senza vedersi — e dall'ago 2026 con lo stesso perimetro:
+           il mono sconta. Le soglie proposte arrivano da /api/me.
+           In DEMO il cassetto sparisce, il patto del wallet. -->
+      <div class="acc" id="accSpedGratis">
+        <button class="acc-h" onclick="toggleAcc('accSpedGratis')"><span class="em">🚚</span>Spedizione gratis <span class="conta" id="spedGratisConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="spedGratisBlocco"></div></div>
+      </div>
+
+
+      <!-- Lo sconto sugli articoli (ago 2026): UNA regola per tutto il
+           negozio — a pezzi conta QUANTI, a valore conta QUANTO, ed e'
+           il criterio a dire dove vale — che cade sui soli
+           ARTICOLI e mai sulla spedizione. Le soglie e le percentuali
+           possibili arrivano da /api/me, mai hardcodate qui (il patto
+           della lampo). Sta accanto allo spedizioniere perche' sono
+           due politiche di negozio sempre accese; le ferie, che sono
+           l'interruzione, chiudono il gruppo.
+           In DEMO il cassetto sparisce, il patto del wallet. -->
+      <div class="acc" id="accScontoPacco">
+        <button class="acc-h" onclick="toggleAcc('accScontoPacco')"><span class="em">🎁</span>Sconto sugli articoli <span class="conta" id="scontoPaccoConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="scontoPaccoBlocco"></div></div>
+      </div>
+
+      <!-- I CODICI SCONTO (ago 2026): il venditore ne crea uno e lo
+           da' a chi vuole. E' una LISTA con un tetto, non una regola
+           sola — quindi il modello e' «Avvisi di ricerca» e non i due
+           cassetti delle promesse qui sopra. Sta FRA la spedizione
+           gratis e le ferie: le tre promesse commerciali restano
+           adiacenti, e le ferie — che sono l'interruzione — continuano
+           a chiudere il gruppo. -->
+      <div class="acc" id="accCodici">
+        <button class="acc-h" onclick="toggleAcc('accCodici')"><span class="em">🎟</span>Codici sconto <span class="conta" id="codiciConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="codiciBlocco"></div></div>
+      </div>
+
+      <!-- I PREMI FEDELTA' DEL NEGOZIO (17 nov 2026): «da 100 € spesi da
+           me, nel pacco dopo trovi la borsa». Fino a quattro gradini,
+           in euro; Barattolo conta e ricorda, il regalo lo mette chi
+           vende. Sta con le altre promesse commerciali, prima delle
+           ferie. In DEMO il cassetto sparisce, il patto del wallet. -->
+      <div class="acc" id="accPremiFedelta">
+        <button class="acc-h" onclick="toggleAcc('accPremiFedelta')"><span class="em">🎀</span>Premi fedeltà <span class="conta" id="premiFedeltaConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="premiFedeltaBlocco"></div></div>
       </div>
         </div>
       </div>
@@ -20521,81 +20624,6 @@ document.getElementById('cartello')?.remove();</script>
         </div>
       </div>
 
-      <div class="grp" id="grpSpedizioni">
-        <button type="button" class="grp-h" onclick="toggleGrp('grpSpedizioni')"
-                aria-expanded="false">Spedizioni e sconti<span class="fr">▾</span></button>
-        <div class="grp-b">
-
-      <!-- I corrieri del negozio (ago 2026, al PLURALE dal cantiere
-           «chi spedisce dichiara»): con quali reti di punti di ritiro
-           spedisci. La via punto si offre COMUNQUE (secondo giro) —
-           dichiararli serve a far scegliere a chi compra un punto
-           della rete giusta, invece di accordarsi in chat. Le voci
-           arrivano da /api/me (mai hardcodate); in DEMO il cassetto
-           sparisce, il patto del wallet. -->
-      <div class="acc" id="accSpedizioniere">
-        <button class="acc-h" onclick="toggleAcc('accSpedizioniere')"><span class="em">📦</span>Come spedisci <span class="conta" id="spedizioniereConta"></span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="spedizioniereBlocco"></div></div>
-      </div>
-
-      <!-- La spedizione gratis sopra soglia (ago 2026): la seconda
-           promessa di negozio, sorella dello sconto qui sopra e
-           indipendente da lui — le due guardano lo stesso numero
-           senza vedersi — e dall'ago 2026 con lo stesso perimetro:
-           il mono sconta. Le soglie proposte arrivano da /api/me.
-           In DEMO il cassetto sparisce, il patto del wallet. -->
-      <div class="acc" id="accSpedGratis">
-        <button class="acc-h" onclick="toggleAcc('accSpedGratis')"><span class="em">🚚</span>Spedizione gratis <span class="conta" id="spedGratisConta"></span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="spedGratisBlocco"></div></div>
-      </div>
-
-      <!-- LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto): chi
-           vende offre lui il costo del cambio a chi paga in euro con
-           «Non hai sats?», fino al tetto scelto. Il consenso si da' qui,
-           una volta sola: all'acquisto non si aspetta nessuno. C'e' dove
-           la porta del giroconto esiste (`sbaratto_cassetto`). -->
-      <div class="acc" id="accSbaratto" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accSbaratto')"><span><span class="logo-sb">$<span class="b">B</span>aratto</span>: offri la commissione</span> <span class="conta" id="sbarattoConta"></span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="sbarattoBlocco"></div></div>
-      </div>
-
-      <!-- Lo sconto sugli articoli (ago 2026): UNA regola per tutto il
-           negozio — a pezzi conta QUANTI, a valore conta QUANTO, ed e'
-           il criterio a dire dove vale — che cade sui soli
-           ARTICOLI e mai sulla spedizione. Le soglie e le percentuali
-           possibili arrivano da /api/me, mai hardcodate qui (il patto
-           della lampo). Sta accanto allo spedizioniere perche' sono
-           due politiche di negozio sempre accese; le ferie, che sono
-           l'interruzione, chiudono il gruppo.
-           In DEMO il cassetto sparisce, il patto del wallet. -->
-      <div class="acc" id="accScontoPacco">
-        <button class="acc-h" onclick="toggleAcc('accScontoPacco')"><span class="em">🎁</span>Sconto sugli articoli <span class="conta" id="scontoPaccoConta"></span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="scontoPaccoBlocco"></div></div>
-      </div>
-
-      <!-- I CODICI SCONTO (ago 2026): il venditore ne crea uno e lo
-           da' a chi vuole. E' una LISTA con un tetto, non una regola
-           sola — quindi il modello e' «Avvisi di ricerca» e non i due
-           cassetti delle promesse qui sopra. Sta FRA la spedizione
-           gratis e le ferie: le tre promesse commerciali restano
-           adiacenti, e le ferie — che sono l'interruzione — continuano
-           a chiudere il gruppo. -->
-      <div class="acc" id="accCodici">
-        <button class="acc-h" onclick="toggleAcc('accCodici')"><span class="em">🎟</span>Codici sconto <span class="conta" id="codiciConta"></span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="codiciBlocco"></div></div>
-      </div>
-
-      <!-- I PREMI FEDELTA' DEL NEGOZIO (17 nov 2026): «da 100 € spesi da
-           me, nel pacco dopo trovi la borsa». Fino a quattro gradini,
-           in euro; Barattolo conta e ricorda, il regalo lo mette chi
-           vende. Sta con le altre promesse commerciali, prima delle
-           ferie. In DEMO il cassetto sparisce, il patto del wallet. -->
-      <div class="acc" id="accPremiFedelta">
-        <button class="acc-h" onclick="toggleAcc('accPremiFedelta')"><span class="em">🎀</span>Premi fedeltà <span class="conta" id="premiFedeltaConta"></span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="premiFedeltaBlocco"></div></div>
-      </div>
-        </div>
-      </div>
 
       <div class="grp" id="grpCompri">
         <button type="button" class="grp-h" onclick="toggleGrp('grpCompri')"
@@ -20648,35 +20676,20 @@ document.getElementById('cartello')?.remove();</script>
         <button class="acc-h" onclick="toggleAcc('accLnAddress')"><span class="em">⚡</span>Lightning address<span class="fr">▾</span></button>
         <div class="acc-b"><div id="lnAddrBlocco"></div></div>
       </div>
-      <!-- 💱 PAGA SENZA SATS (26 nov 2026, i franchi): la valuta di «Non hai
-           sats?», automatica dal fuso del telefono o scelta a mano. Solo a
-           chi la porta la vede e il P2P in franchi pure
-           (`renderViaEuroValutaProfilo`) -->
-      <div class="acc" id="accViaEuroValuta" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accViaEuroValuta')"><span class="sb-pill"><span class="logo-sb">$<span class="b">B</span>aratto</span></span><span class="sb-dopo" id="accViaEuroDopo">Paga in euro</span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="viaEuroValutaBlocco"></div></div>
-      </div>
 
       <!-- 💶 DOVE RICEVI GLI EURO (7 dic 2026, idea di Alan): i dati per
            ricevere gli euro (bonifico, Revolut, Satispay, TWINT) scritti
            UNA volta. Sono gli stessi del ricordo del P2P (`recapitiMiei`,
            solo su questo telefono): lo scambio li trova gia' scritti, e il
            salvadanaio (versione di Alan) li manda a chi paga
-           (`renderDatiEuro`). -->
+           (`renderDatiEuro`). La riga sotto il titolo (8 dic 2026, Andrea:
+           «non si capisce dove ricevi gli euro, che cosa hai inteso?»)
+           dice a cosa servono. -->
       <div class="acc" id="accDatiEuro" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accDatiEuro')"><span class="em">💶</span>Dove ricevi gli euro <span class="conta" id="datiEuroConta"></span><span class="fr">▾</span></button>
+        <button class="acc-h" onclick="toggleAcc('accDatiEuro')"><span class="em">💶</span><span class="tit2"><span>Dove ricevi gli euro <span class="conta" id="datiEuroConta"></span></span><small>IBAN, Revolut, Satispay: dove ti pagano quando vendi sats.</small></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="datiEuroBlocco"></div></div>
       </div>
 
-      <!-- 🐷 IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio):
-           chi vende sats li versa qui prima, e chi paga in euro con
-           $₿aratto li prende subito. Saldo, versa, ritira, il premio e
-           dove ricevere gli euro. C'e' dove la leva lo accende, o finche'
-           dentro restano dei sats da ritirare (`/api/salvadanaio`). -->
-      <div class="acc" id="accSalvadanaio" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="sb-pill"><span class="logo-sb">$<span class="b">B</span>aratto</span></span><span class="sb-dopo">Salvadanaio</span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
-      </div>
 
       <!-- 📥 COME RICEVI (9 nov 2026 sera, Andrea: «perché mi hai messo
            tutto nella sezione onchain?», scelta sulla carta «Voce nuova
@@ -53860,6 +53873,16 @@ function aggiornaGruppiProfilo(){
       .some(a => a.style.display !== 'none');
     g.style.display = vivo ? '' : 'none';
   });
+  /* (8 dic 2026, il gruppo $₿aratto) la stessa regola per le SEZIONI
+     dentro un gruppo: l'etichetta vive finche' almeno una voce fra lei e
+     la prossima etichetta e' visibile — a chi non paga in franchi
+     «Quando compri» non resta sola, in cima a niente */
+  document.querySelectorAll('#view-profilo .grp-sez').forEach(t => {
+    let vivo = false;
+    for (let n = t.nextElementSibling; n && !n.classList.contains('grp-sez'); n = n.nextElementSibling)
+      if (n.classList.contains('acc') && n.style.display !== 'none') { vivo = true; break; }
+    t.style.display = vivo ? '' : 'none';
+  });
 }
 
 /* ---- la testata della scheda Profilo: chi sei, come vai, il link
@@ -81355,11 +81378,12 @@ function apriCorrieriDaUrl(){
   go('profilo');
   const acc = el('accSpedizioniere');
   if (!acc) return;
-  /* il cassetto vive dentro la sezione «Spedizioni e sconti», che
-     da chiusa lo nasconde: si apre prima lei (col gesto di sempre,
-     che chiude le altre), poi il cassetto */
-  const grp = el('grpSpedizioni');
-  if (grp && !grp.classList.contains('open')) toggleGrp('grpSpedizioni');
+  /* il cassetto vive dentro la sezione «Quando vendi» (fino all'8 dic
+     2026 «Spedizioni e sconti»), che da chiusa lo nasconde: si apre
+     prima lei (col gesto di sempre, che chiude le altre), poi il
+     cassetto */
+  const grp = el('grpCatalogo');
+  if (grp && !grp.classList.contains('open')) toggleGrp('grpCatalogo');
   acc.classList.add('open');
   setTimeout(() => acc.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'start'}), 150);
 }
@@ -97426,16 +97450,17 @@ function renderSalvadanaio(){
   sdOcQr();
 }
 /* LA PORTA IN CIMA AL PROFILO (7 dic 2026 sera, Andrea: «questo tasto
-   devono schiacciarlo tutti»): c'e' dove c'e' il cassetto, e la riga
-   sotto dice a che punto sei (`sdPortaRiga`) */
+   devono schiacciarlo tutti»). Dall'8 dic 2026 la porta e' il gruppo
+   $₿aratto stesso, in cima al Profilo: qui si scrive solo la riga sotto
+   «Salvadanaio». Se c'e' qualcosa da dire («In vendita: N sats», «Hai N
+   sats da ritirare», da `sdPortaRiga`) lo dice; se no resta la frase che
+   spiega a cosa serve (testo approvato da Andrea, bozza A). */
+const SD_RIGA_PROFILO = 'Metti qui i sats: chi paga in euro li prende subito.';
 function renderPortaSalvadanaio(si){
-  const p = el('sdPorta');
-  if (!p) return;
-  if (!si) { p.style.display = 'none'; p.innerHTML = ''; return; }
-  p.style.display = '';
-  p.innerHTML = '<span class="stella" aria-hidden="true"></span><span class="logo-sb">$<span class="b">B</span>aratto</span>'
-    + '<span class="tx"><span class="t">Salvadanaio</span><span class="s">' + sdPortaRiga(sdStato) + '</span></span>'
-    + '<span class="fr" aria-hidden="true">›</span>';
+  const r = el('sdRigaStato');
+  if (!r) return;
+  const st = si ? sdPortaRiga(sdStato) : '';
+  r.innerHTML = /^(In vendita|Hai )/.test(st) ? st : SD_RIGA_PROFILO;
 }
 /* PURA: la riga sotto il nome della porta, in HTML: chi deve ancora
    ritirare, chi vende gia', e chi non ha cominciato (lo zero in verde

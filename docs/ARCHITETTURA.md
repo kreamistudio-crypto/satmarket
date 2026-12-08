@@ -27002,6 +27002,24 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   (`grpSpedizioni`). La pagina «I tuoi dati» nomina «Wallet e incassi» e
   «Quando compri» → «I tuoi punti di ritiro». Il censimento sta in
   `prove_profilo_elegante`, coi titoli decisi.
+  $₿ARATTO IN CIMA E «QUANDO VENDI» (8 dic 2026, cantiere
+  profilo-cassetti; Andrea: «due tasti sbaratto simili, identici» e «c'e'
+  quando compri ma non quando vendi»). Sotto la testata, PRIMA di
+  «Completa il profilo», il gruppo nero `grpSbaratto` (classe `grp
+  grp-sb`: il vestito nero col bordo arancio passa dal cassetto al
+  gruppo), con due etichette `.grp-sez` «Quando compri»
+  (`accViaEuroValuta`, «💶 Paga in euro»/«Paga in franchi») e «Quando
+  vendi» (`accSbaratto` «🏷 Offri la commissione», `accSalvadanaio`
+  «🐷 Salvadanaio»): righe con icona e riga sotto. `aggiornaGruppiProfilo`
+  spegne anche un'etichetta senza voci visibili. La porta nera `sdPorta`
+  e' caduta: lo stato («In vendita», «Hai … da ritirare») lo scrive
+  `renderPortaSalvadanaio` nella riga del salvadanaio (`#sdRigaStato`).
+  «Annunci» e «Spedizioni e sconti» sono un gruppo solo, «Quando vendi»,
+  con l'id `grpCatalogo` (lo legge il «Promuovi»); `grpSpedizioni` non
+  c'e' piu' e `apriCorrieriDaUrl` apre `grpCatalogo`. «Wallet e incassi»
+  tiene Lightning address, «💶 Dove ricevi gli euro» (con la riga che
+  dice a cosa serve), Come ricevi, On-chain, NWC. Vedi CANTIERI, «Un
+  $₿aratto solo nel Profilo».
   PWA installabile (lug 2026, Fase 1 del percorso PWA→APK→Zapstore;
   percorso ormai completo: Fase 2 = icona adattiva, Fase 3 =
   «Distribuzione dell'APK», più sotto): `manifest.json` (id/
