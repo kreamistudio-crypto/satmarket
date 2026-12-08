@@ -1618,3 +1618,9 @@ frase: È arrivato il Natale anche su Barattolo 🎄 La ₿ del logo in home ha 
 dove: la home, in alto (il marchio «₿arattolo» e la testata con la barra «Cerca»).
 leva: NATALE_ATTIVO (accesa di serie, con le date NATALE_DAL e NATALE_AL)
 pubblico: sì
+
+## 2026-12-08 · card-profilo-xp
+frase: La card col tuo nome nel Profilo è nuova: scura, con un fascio di luce, e più corta («★ 4,9 (28) · 34 scambi conclusi»). Sotto c'è la barra dei tuoi XP: toccala e vedi cosa hai adesso e cosa sblocchi al prossimo livello. La barra la vedi solo tu: gli altri vedono «Lv. 3» accanto al tuo nome, nel negozio, negli annunci e nel P2P.
+dove: Profilo, in cima; il negozio di ogni utente; la scheda di un annuncio; il P2P (chi ha pubblicato e l'altra parte).
+leva: nessuna
+pubblico: sì

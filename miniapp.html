@@ -9527,7 +9527,8 @@
      fiamma sola. LA FIAMMA E' DISEGNATA e non e' l'emoji: 🔥 cambia
      faccia da un telefono all'altro (e dentro Telegram ancora), qui
      e' la stessa ovunque e prende l'arancio di casa nei due temi.
-     - `.serie-riga`: la riga nella carta del Profilo, sotto le stelle.
+     - `.serie-riga`: la riga del Profilo, sotto la card (fino all'8 dic
+       2026 stava dentro, sotto le stelle).
        Il numero nell'arancio dei testi (--sats-text, quello tarato
        per il 4,5:1), il record in grigio come la riga sopra.
      - `.serie-sett`: gli ultimi sette giorni, oggi per ultimo. Accesi
@@ -9542,6 +9543,8 @@
   .serie-f .f-cuore{fill:#FFD9A0}
   .serie-riga{font-size:12.5px;font-weight:700;color:var(--ink);
     margin-top:3px}
+  /* fuori dalla card del Profilo (card cinema, 8 dic 2026) */
+  #profiloTestata > .serie-riga{margin:14px 4px 0}
   .serie-n{color:var(--sats-text)}
   .serie-rec{color:var(--muted);font-weight:600}
   .serie-sett{display:flex;justify-content:space-between;gap:6px;
@@ -12330,6 +12333,52 @@
     box-shadow:0 0 10px #FFD27A,0 0 20px rgba(255,170,60,.9)}
   .cine-xp .q{font-family:var(--mono);font-size:11.5px;white-space:nowrap}
   .cine-xp .fr{font-size:12px}
+  /* LA VERSIONE COMPATTA (8 dic 2026, Andrea: «tutte le card di ogni
+     utente, sia nel mercatino che nel peer-to-peer»): la stessa scena in
+     piccolo per il riquadro del venditore nella scheda dell'annuncio, per
+     l'altra parte di un ordine o di uno scambio (`.seller.cine.mini`) e
+     per la riga di «Chi ha pubblicato quest'ordine» (`.p2p-chi-riga.cine`).
+     Senza barra: chi guarda da fuori vede la pillola «Lv. N». */
+  .seller.cine.mini{padding:12px 14px;border-radius:20px;gap:12px;row-gap:10px}
+  .seller.cine.mini::before{height:150px;top:-30px}
+  .seller.cine.mini .avatar,.p2p-chi-riga.cine .p2p-rep-volto{width:48px;height:48px;font-size:19px;
+    border:2px solid #FFA53A;box-shadow:0 0 0 3px rgba(255,165,58,.16),0 0 18px rgba(255,150,40,.45)}
+  .seller.cine.mini .who > b{font-size:18px}
+  .seller.cine.mini .titolo-riga{font-size:13px;margin-top:1px}
+  .seller.cine.mini .rep{font-size:12.5px}
+  .seller.cine.mini .seller-porta > span:last-child{color:#E9D2B0 !important}
+  .seller.cine.mini .sfilza .medaglia{width:19px;height:19px;font-size:10.5px}
+  .seller.cine.mini .lv-pill,.p2p-chi-riga.cine .lv-pill{font-size:11px;padding:1px 7px;vertical-align:3px;margin-left:6px}
+  /* I TONDI IN ALTO A DESTRA (8 dic 2026, Andrea sulle foto: «quel toggle
+     di Telegram [...] fa allargare la card inutilmente [...] mettimelo
+     leggermente più piccolo e mettimelo in alto a destra»). Nelle card
+     cinema la fila dei tondi non va piu' a capo in fondo (la riga in piu'
+     allungava la card): sta nell'angolo, da 32px invece di 40, e un
+     tassello che galleggia in cima a `.who` tiene il nome lontano da
+     loro (largo quanto dice `tondiClasse`, con `.t2`/`.t3`/`.t4`); le righe sotto si prendono tutta la larghezza. L'area di tocco
+     resta 44 (il ::after sporge 6px per lato) e fra due vicini, col gap
+     di 12, le aree non si toccano. */
+  .seller.cine.con-tondi > .tondi{position:absolute;top:12px;right:12px;gap:12px;z-index:2}
+  .seller.cine .tondo{width:32px;height:32px}
+  .seller.cine .tondo::after{inset:-6px}
+  .seller.cine .tondo.tg img{width:32px;height:32px}
+  .seller.cine .tondo.nostr img{width:19px;height:19px}
+  .seller.cine .tondo.link svg,.seller.cine .tondo.segui svg{width:17px;height:17px}
+  .seller.cine.con-tondi .who::before{content:'';float:right;width:24px;height:26px}
+  .seller.cine.con-tondi.t2 .who::before{width:68px}
+  .seller.cine.con-tondi.t3 .who::before{width:112px}
+  .seller.cine.con-tondi.t4 .who::before{width:156px}
+  .p2p-chi-riga.cine{position:relative;overflow:hidden;padding:12px 14px;margin-top:6px;border-radius:20px;
+    border:1px solid rgba(255,200,120,.12);background:linear-gradient(180deg,#33241A 0%,#1A191C 100%)}
+  .p2p-chi-riga.cine::before{content:'';position:absolute;left:-10%;top:-30px;width:60%;height:150px;
+    pointer-events:none;transform:skewX(-8deg);
+    background:radial-gradient(ellipse 50% 100% at 50% 0,rgba(255,255,255,.16),transparent 70%)}
+  .p2p-chi-riga.cine > *{position:relative;z-index:1}
+  .p2p-chi-riga.cine .p2p-chi-nome{font-family:'Baloo 2',var(--font-tit),sans-serif;font-size:18px;
+    color:#FFF3E0;text-shadow:0 2px 12px rgba(0,0,0,.45);overflow:visible}
+  .p2p-chi-riga.cine .p2p-chi-voti,.p2p-chi-riga.cine .p2p-chi-fatti{color:#F2C892}
+  .p2p-chi-riga.cine .p2p-chi-voti b{color:#FFF3E0}
+  .p2p-chi-riga.cine .p2p-chi-freccia{color:#E9D2B0}
   .cine-tend{margin-top:10px;padding-top:4px;border-top:1px solid rgba(255,220,170,.14)}
   .cine-tend .cine-vt{display:block;margin:10px 0 4px;font-family:'Baloo 2',var(--font-tit),sans-serif;
     font-weight:800;font-size:14px;color:#FFF3E0}
@@ -24927,6 +24976,8 @@ function mapListing(a){
     distintivi:a.venditore_distintivi||[],
     /* il titolo arriva GIA' col suo nome dal server: qui e' testo */
     sellerTitolo:a.venditore_titolo||'',
+    /* il numero del livello (8 dic 2026): la pillola «Lv. N» accanto al nome */
+    sellerLivello:Number(a.venditore_livello)||0,
     /* LA FAMIGLIA (set 2026, il negozio AGORA): '' = nessuna, e allora
        tutto com'era. La card mostra il titolo della famiglia e quante
        varianti ci sono; la scheda le opzioni di QUESTA variante e i
@@ -26480,6 +26531,14 @@ const titoloRiga = (nome, liv, n = Math.max(0, Math.floor(Number(liv)) || 0)) =>
      ricevute» del Profilo, cosi' il conto anti-furbi resta a chi lo
      cerca. Le stelle si scrivono con la virgola, come ogni cifra di
      casa; Number() e' la cintura, come per v.rating. */
+/* QUANTI TONDI (8 dic 2026, card cinema): i tondi stanno in alto a destra e
+   il tassello accanto al nome si allarga con loro; la classe la scrive il
+   JS perche' `:has()` qui non si usa (le webview vecchie di Telegram).
+   Un tondo solo: `con-tondi` e basta, come prima. */
+const tondiClasse = t => {
+  const n = (String(t || '').match(/class="tondo /g) || []).length;
+  return n ? ' con-tondi' + (n > 1 ? ' t' + Math.min(n, 4) : '') : '';
+};
 const lvPillola = (liv, n = Math.max(0, Math.floor(Number(liv)) || 0)) =>
   n ? `<span class="lv-pill">Lv.&nbsp;${n}</span>` : '';
 function scambiConclusiTesto(n){
@@ -35340,7 +35399,7 @@ function renderNegozio(v, annunci, feedback=[], esauriti=[]){
   el('negozioHeader').innerHTML = `
     ${testataSu ? '' : bannerNegozio(v)}
     ${raccontoNegozio(v)}
-    <div class="seller cine${tondi ? ' con-tondi' : ''}" style="margin-top:14px">
+    <div class="seller cine${tondiClasse(tondi)}" style="margin-top:14px">
       ${voltoHTML({nome: v.nome, avatar: v.avatar, negozio: v.negozio,
                    ignoto: true}, 'avatar', {tag: 'div'})}
       <div class="who"><b>${esc(v.nome||'—')}${lvPillola(v.livello_numero)}${v.staff ? bollinoStaff() : ''}${badge}${fiducia}</b>
@@ -43705,10 +43764,10 @@ function openDetail(id){
       <div class="desc">${descrizioneHTML(l)}</div>
       ${etichettaScheda(l)}
       ${infoSpedizioneScheda(l)}
-      <div class="seller" onclick="apriNegozioDaAnnuncio()" style="cursor:pointer" title="Apri il negozio di questo venditore">
+      <div class="seller cine mini" onclick="apriNegozioDaAnnuncio()" style="cursor:pointer" title="Apri il negozio di questo venditore">
         ${voltoHTML({nome: l.seller, avatar: l.avatar, negozio: l.negozio,
                      ignoto: true}, 'avatar', {tag: 'div'})}
-        <div class="who"><b>${esc(l.seller)}</b>${
+        <div class="who"><b>${esc(l.seller)}${lvPillola(l.sellerLivello)}</b>${
           l.sellerStaff ? bollinoStaff() : ''}${
           /* il 🟣 in fila coi badge, come nella testata del negozio:
              solo l'icona — la verifica si racconta di la' */
@@ -43718,7 +43777,10 @@ function openDetail(id){
              qui dentro: il bersaglio resta uno solo. */
           sfilzaDistintivi(l.distintivi, 4)}
           ${titoloRiga(l.sellerTitolo)}
-          <div class="rep"><span class="stars">${'★'.repeat(Math.round(l.rating))}</span> ${l.rating} · ${l.sales} vendite concluse</div>
+          ${/* la card «proiettore» compatta (8 dic 2026): una stella sola */
+            (r => r ? `<div class="rep">${r}</div>` : '')([
+            Number(l.rating) > 0 ? `<span class="stars">★</span> ${Number(l.rating).toLocaleString('it-IT', {maximumFractionDigits: 1})}` : '',
+            `${fmt(Number(l.sales) || 0)} vendite concluse`].filter(Boolean).join(' · '))}
         </div>
         <span style="color:var(--muted);font-size:20px;font-weight:700">›</span>
       </div>
@@ -53729,7 +53791,7 @@ function renderProfilo(){
      bottone grande che c'era («🔗 Il tuo negozio — condividi il link»). */
   const tondi = tondiVenditore('', '', '', (myUsername||myNegozio) ? 'mio' : '');
   box.innerHTML = `
-    <div class="seller cine${tondi ? ' con-tondi' : ''}" style="margin-top:14px">
+    <div class="seller cine${tondiClasse(tondi)}" style="margin-top:14px">
       ${voltoHTML({nome: myNome || myUsername, avatar: myAvatar}, 'avatar',
                   {tag: 'div', chiave: 'io'})}
       <div class="who"><b>${esc(nome)}${badge}</b>
@@ -53741,6 +53803,8 @@ function renderProfilo(){
       ${tondi}
       ${barraXpMiaHTML(myLivello, myXp, myAffari, myScalaLivelli)}
     </div>
+    ${/* la serie dei giorni, fuori dalla card (8 dic 2026): sopra la settimana */
+      serieRigaHTML(mySerie)}
     ${serieSettimanaHTML(mySerie)}
     ${serieClassificaPortaHTML(mySerie)}
     ${mercatoClassificaPortaHTML()}
@@ -109646,10 +109710,10 @@ function repRiquadroP2P(f, id){
     + (apre ? ' role="button" tabindex="0" aria-expanded="false" data-negozio="' + esc(cod)
       + '" onclick="recensioniChiP2P(event, this)">' : '>')
     + '<div class="p2p-sez-tit"><span>Chi ha pubblicato quest\'ordine</span></div>'
-    + '<div class="p2p-chi-riga">'
+    + '<div class="p2p-chi-riga cine">'
     + '<span class="volto-cornice">' + volto + bollinoVolto(id ? 'p2p:' + id : '') + '</span>'
     + '<div class="p2p-chi-testo">'
-    + (f.nome ? '<b class="p2p-chi-nome">' + esc(f.nome) + '</b>' : '')
+    + (f.nome ? '<b class="p2p-chi-nome">' + esc(f.nome) + (typeof lvPillola === 'function' ? lvPillola(f.livello_numero) : '') + '</b>' : '')
     + '<div class="p2p-chi-voti">' + (voti
         ? stellaP2P(f.media) + ' <b>' + media + '</b> · ' + voti + ' '
           + (voti === 1 ? 'recensione' : 'recensioni')
@@ -118107,13 +118171,17 @@ function paroleCompletatiP2P(n){
    P2P» (12 nov 2026, vedi `stellineP2P`) */
 function scambiCortiP2P(n){
   n = Math.floor(Number(n) || 0);
-  return n >= 1 ? '✅ ' + n + ' ' + (n === 1 ? 'scambio P2P' : 'scambi P2P') : '';
+  /* (8 dic 2026, card «proiettore», Andrea: «levami quello [segno] verde
+     lì, ti avevo detto di non metterlo da nessuna parte») senza la spunta */
+  return n >= 1 ? n + ' ' + (n === 1 ? 'scambio P2P' : 'scambi P2P') : '';
 }
 function completatiP2P(n, inRiga){
   n = Math.floor(Number(n) || 0);
   if (!(n >= 1)) return '';
-  if (inRiga) return '✅ ' + n + ' ' + paroleCompletatiP2P(n);
-  return '<div class="hint p2p-completati">✅ <b>' + n + '</b> '
+  /* (8 dic 2026) senza la spunta verde, in riga e nel riquadro: Andrea
+     non la vuole da nessuna parte */
+  if (inRiga) return n + ' ' + paroleCompletatiP2P(n);
+  return '<div class="hint p2p-completati"><b>' + n + '</b> '
     + paroleCompletatiP2P(n) + '</div>';
 }
 /* «⚖️ N DISPUTE PERSE» (10 ott 2026, malus-p2p): il gemello del marchio
@@ -134317,12 +134385,13 @@ function cardParte(c, chi, opz){
       + c.media.toLocaleString('it-IT',
           {minimumFractionDigits: 1, maximumFractionDigits: 1})
       + ' · ' + icoPersonaP2P() + ' ' + c.voti);
-  if (c.livello) rep.push(esc(c.livello));
-  /* I GIORNI SE CI SONO: la chiave manca quando il server non sa da
-     quando quella persona e' qui, e «0 giorni» direbbe «iscritta
-     oggi» — il contrario esatto del vero. Non si scrive niente. */
-  if (c.giorni !== undefined)
-    rep.push(c.giorni + (c.giorni === 1 ? ' giorno' : ' giorni') + ' qui');
+  /* (8 dic 2026, card «proiettore») il nome del livello non sta piu'
+     nella riga: fa da titolo a chi non ne porta uno, e il numero e' la
+     pillola accanto al nome */
+  /* «N GIORNI QUI» NON C'E' PIU' (8 dic 2026, Andrea sulle foto della card
+     «proiettore»: «il numero dei giorni [...] non so se ha senso farlo
+     vedere, perché tanto ci sono già le recensioni»). Il server manda
+     ancora `giorni`: qui non si scrive. */
   /* IL MARCHIO «⚠️ N NON COMPLETATI» (10 ott 2026, reputazione-p2p): il
      server lo manda solo da due in su, e qui si scrive in coda alla riga */
   /* gli scambi completati (10 ott 2026, feedback-p2p), prima dei marchi */
@@ -134348,12 +134417,13 @@ function cardParte(c, chi, opz){
   /* i CANALI PER SCRIVERSI li giudica la stessa fabbrica, senza il
      link: il tondo del negozio non e' un modo di parlarsi */
   const canali = !!tondiVenditore(c.telegram, c.npub, chi, '');
-  return '<div class="seller' + (tondi ? ' con-tondi' : '') + '">'
+  return '<div class="seller cine mini' + (typeof tondiClasse === 'function'
+      ? tondiClasse(tondi) : (tondi ? ' con-tondi' : '')) + '">'
     + '<div class="seller-porta"' + porta + '>'
     + voltoHTML(op.volto || Object.assign({ignoto: true}, c), 'avatar', {tag: 'div'})
-    + '<div class="who"><b>' + esc(nome) + '</b>'
+    + '<div class="who"><b>' + esc(nome) + (typeof lvPillola === 'function' ? lvPillola(c.livello_numero) : '') + '</b>'
     + (c.staff ? bollinoStaff() : '')
-    + titoloRiga(c.titolo, c.livello_numero)
+    + titoloRiga(c.titolo || c.livello || '', 0)
     + (rep.length ? '<div class="rep">' + rep.join(' · ') + '</div>' : '')
     + '</div>'
     + (porta ? '<span style="color:var(--muted);font-size:20px;font-weight:700">›</span>' : '')

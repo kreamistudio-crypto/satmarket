@@ -68355,7 +68355,7 @@ def prove_feedback_tre_e_tondi():
           bool(re.search(
               # (8 dic 2026, card-profilo-xp) la card si veste `cine`, e la
               # riga della reputazione c'e' solo se ha qualcosa da dire
-              r'<div class="seller cine\$\{tondi \? \' con-tondi\' : \'\'\}"[^>]*>'
+              r'<div class="seller cine\$\{tondiClasse\(tondi\)\}"[^>]*>'
               r'[\s\S]*?\$\{rep \? `<div class="rep">\$\{rep\}</div>` : \'\'\}\s*</div>\s*'
               r'\$\{tondi\}\s*</div>`;', rn)))
     # LA CAMPANELLA «SEGUI» (9 ott 2026, sera) apre la fila: e' un tondo
@@ -68374,7 +68374,7 @@ def prove_feedback_tre_e_tondi():
     prova("tondi: nel Profilo il solo link, nella fila in fondo alla card",
           True, "const tondi = tondiVenditore('', '', '', "
           "(myUsername||myNegozio) ? 'mio' : '');" in rp and bool(re.search(
-              r'<div class="seller cine\$\{tondi \? \' con-tondi\' : \'\'\}"[^>]*>'
+              r'<div class="seller cine\$\{tondiClasse\(tondi\)\}"[^>]*>'
               # (8 dic 2026, card-profilo-xp) la riga della serie e' uscita
               # dalla card; dopo i tondi, in fondo, la barra degli XP
               r'[\s\S]*?\$\{rep \? `<div class="rep">\$\{rep\}</div>` : \'\'\}\s*</div>\s*'
@@ -68395,7 +68395,7 @@ def prove_feedback_tre_e_tondi():
     prova("tondi: nel P2P la porta a parte e la fila accanto", True,
           "'<div class=\"seller-porta\"' + porta + '>'" in pc
           and ": '')\n    + '</div>'\n    + tondi\n    + '</div>'\n" in pc
-          and "'<div class=\"seller' + (tondi ? ' con-tondi' : '') + '\">'" in pc)
+          and "'<div class=\"seller cine mini' + (typeof tondiClasse === 'function'\n      ? tondiClasse(tondi) : (tondi ? ' con-tondi' : '')) + '\">'" in pc)
 
     # IL CENSIMENTO (Andrea: «censisci tutti i posti»). Dal secondo giro
     # il ponte grande viveva in UN posto solo, dentro un ordine del
@@ -68729,7 +68729,8 @@ process.stdout.write(JSON.stringify(out));
     # pseudo-elementi, quindi si legge la regola) sporge dal riquadro
     # interno del cerchio; con 40px e nessun bordo, 2px per lato fanno 44
     cssn = re.sub(r"/\*[\s\S]*?\*/", "", css)
-    m = re.search(r"\.tondo::after\{([^}]*)\}", cssn)
+    # la regola DI BASE, a inizio riga: la card cinema ha le sue (qui sotto)
+    m = re.search(r"(?m)^\s*\.tondo::after\{([^}]*)\}", cssn)
     ins = re.search(r"inset:-(\d+(?:\.\d+)?)px", m.group(1)) if m else None
     prova("tondi: il ::after e' posizionato e allarga il bersaglio", True,
           bool(m) and "position:absolute" in m.group(1)
@@ -68737,7 +68738,7 @@ process.stdout.write(JSON.stringify(out));
     # le misure si LEGGONO dalla regola del tondo, mai ricopiate qui: il
     # ::after parte dal bordo INTERNO (il riquadro di padding), quindi
     # l'area e' il lato meno i due bordi piu' le due sporgenze
-    t = re.search(r"\.tondo\{([^}]*)\}", cssn)
+    t = re.search(r"(?m)^\s*\.tondo\{([^}]*)\}", cssn)
     lato = re.search(r"width:(\d+)px", t.group(1)) if t else None
     bordo = re.search(r"border:(\d+)(?:px)?[;}]?", t.group(1)) if t else None
     area = (int(lato.group(1)) - 2 * int(bordo.group(1))
@@ -68745,10 +68746,20 @@ process.stdout.write(JSON.stringify(out));
     prova("tondi: l'area di tocco fa almeno 44px", True, area >= 44)
     # ...e due aree vicine non si toccano: ognuna sporge dal cerchio di
     # (sporgenza − bordo) per parte, e fra due cerchi c'e' il gap
-    g = re.search(r"\.tondi\{[^}]*gap:(\d+)px", cssn)
+    g = re.search(r"(?m)^\s*\.tondi\{[^}]*gap:(\d+)px", cssn)
     prova("tondi: ...e due vicine non si sovrappongono", True,
           bool(g and ins and bordo) and int(g.group(1))
           - 2 * (float(ins.group(1)) - int(bordo.group(1))) >= 0)
+    # (8 dic 2026, card-profilo-xp) NELLA CARD CINEMA i tondi sono piu'
+    # piccoli e stanno in alto a destra: l'area resta 44 e i vicini non si
+    # toccano, con le misure lette dalle regole sue
+    tc = re.search(r"\.seller\.cine \.tondo\{width:(\d+)px", cssn)
+    ic = re.search(r"\.seller\.cine \.tondo::after\{inset:-(\d+)px", cssn)
+    gc = re.search(r"\.seller\.cine\.con-tondi > \.tondi\{[^}]*gap:(\d+)px", cssn)
+    prova("tondi nella card cinema: area di tocco 44 e vicini che non si toccano",
+          [True, True],
+          [bool(tc and ic) and int(tc.group(1)) + 2 * int(ic.group(1)) >= 44,
+           bool(gc and ic) and int(gc.group(1)) - 2 * int(ic.group(1)) >= 0])
 
     # --- 5) I CONTRASTI, dai token dei due temi ------------------------
     def lum(h):
@@ -69111,7 +69122,7 @@ out.etichette = c1.indexOf('aria-label="Scrivi a Dario su Telegram"') >= 0
 /* la porta resta ferma: il negozio lo apre il tondo, un tocco una cosa */
 out.portaFerma = c1.indexOf('role="button"') < 0
   && c1.indexOf('apriNegozioP2P') < 0 && c1.indexOf('›') < 0;
-out.inBassoADestra = c1.indexOf('<div class="seller con-tondi">') === 0
+out.inBassoADestra = c1.indexOf('<div class="seller cine mini con-tondi">') === 0
   && c1.indexOf('<div class="tondi">') > c1.indexOf('<div class="who">')
   && c1.indexOf('btn') < 0 && c1.indexOf('trust-note') < 0;
 /* 2) CHI VENDE: la card di chi compra, coi canali che ha (Telegram solo) */
@@ -69139,7 +69150,7 @@ out.senzaCanali = tondi(c5).join(',') === 'link'
   && c5.indexOf('trust-note') > c5.indexOf('</div></div>');
 const c6 = cardParteOrdine(ord({usernameVenditore: '', nostrVenditore: '',
   voltoVenditore: null}), 'venditore');
-out.nulla = c6.indexOf('<div class="seller">') === 0 && tondi(c6).length === 0
+out.nulla = c6.indexOf('<div class="seller cine mini">') === 0 && tondi(c6).length === 0
   && c6.indexOf('non ha contatti pubblici') >= 0;
 /* 5b) LA FATTURA ANNULLATA E PAGATA (15 ott 2026): la riga resta, la
    disputa no — su quell'ordine una disputa non si apre */
@@ -71500,9 +71511,12 @@ def prove_ritocchi_prova_alan():
         c.executescript(tabella + """
             CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT, rating REAL,
               n_feedback INTEGER, negozio TEXT, username TEXT, registrato INTEGER,
-              avatar_scelta TEXT, avatar TEXT);
-            INSERT INTO utenti VALUES(111, 'Alan', 4.9, 7, 'alan', 'alan_tg', 0, '', 'av_alan.jpg');
-            INSERT INTO utenti VALUES(222, 'Bea', 0, 0, '', '', 0, 'nessuna', 'av_bea.jpg');
+              avatar_scelta TEXT, avatar TEXT,
+              xp INTEGER DEFAULT 0, vendite_ok INTEGER DEFAULT 0, acquisti_ok INTEGER DEFAULT 0);
+            INSERT INTO utenti(tg_id, nome, rating, n_feedback, negozio, username, registrato, avatar_scelta, avatar)
+              VALUES(111, 'Alan', 4.9, 7, 'alan', 'alan_tg', 0, '', 'av_alan.jpg');
+            INSERT INTO utenti(tg_id, nome, rating, n_feedback, negozio, username, registrato, avatar_scelta, avatar)
+              VALUES(222, 'Bea', 0, 0, '', '', 0, 'nessuna', 'av_bea.jpg');
         """)
         c.commit()
         c.close()
@@ -71518,6 +71532,9 @@ def prove_ritocchi_prova_alan():
                "print": lambda *a, **k: STAMPE.append(" ".join(map(str, a)))}
         # il bollino 🛡️ Staff (6 ott 2026) ha la sua prova (prove_bollino_staff): qui nessuno e' dello staff
         amb["e_staff"] = lambda tg_id: False
+        # il numero del livello nel volto (8 dic 2026, card-profilo-xp) ha la
+        # sua prova in prove_volti_libro: qui tutti al primo
+        amb["livello_utente"] = lambda xp, affari: {"numero": 1}
         # il marchio «⚠️ N non completati» (10 ott 2026, reputazione-p2p) ha la
         # sua prova (prove_reputazione_p2p): qui nessuno ce l'ha
         amb["_marchi_mancati_p2p"] = lambda con, ids, adesso: {}
@@ -71562,7 +71579,7 @@ def prove_ritocchi_prova_alan():
         prova("APPENA PUBBLICATO, dal canale: il volto c'e' subito e l'ordine e' suo "
               "(i `miei` della rotta escono da `autori`)",
               [{"nome": "Alan", "avatar": "av_alan.jpg", "media": 4.9, "voti": 7,
-                "negozio": "alan"}, {"alan0001-buy": 111}],
+                "negozio": "alan", "livello_numero": 1}, {"alan0001-buy": 111}],
               [F["facce"].get("alan0001-buy"), F["autori"]])
         k = _db()
         r = k.execute("SELECT tg_id, maker FROM p2p_ordini WHERE ordine='alan0001-buy'").fetchone()
@@ -78952,8 +78969,8 @@ console.log(JSON.stringify(out));
     prova("...e una recensione sola si dice al singolare", True,
           "· 1 recensione<" in o["repUnVoto"])
     # i fatti con le parole corte della card del libro, i marchi in riga
-    prova("...i fatti corti in una riga: «✅ 15 scambi P2P · ⚡ Risponde in fretta»", True,
-          "✅ 15 scambi P2P · <span class=\"p2p-veloce\">⚡ Risponde in fretta</span>" in o["repFatti"]
+    prova("...i fatti corti in una riga: «15 scambi P2P · ⚡ Risponde in fretta» (senza spunta dall'8 dic 2026)", True,
+          "15 scambi P2P · <span class=\"p2p-veloce\">⚡ Risponde in fretta</span>" in o["repFatti"]
           and "scambi P2P completati" not in o["repFatti"] and "quando gli prendono" not in o["repFatti"])
     prova("...e i marchi restano, in riga", True,
           "⚠️ 3 non completati" in o["repFatti"] and "⚖️ 1 disputa persa" in o["repFatti"])
@@ -79482,6 +79499,10 @@ def prove_parti_si_vedono():
                   "function frazioneStellaP2P(media){",
                   "function stellaP2P(media){"):
         pezzi.append(pezzo_js(mini, firma, "\n}\n") + "\n}\n")
+    # la pillola «Lv. N» accanto al nome (card cinema, 8 dic 2026)
+    pezzi.append(pezzo_js(mini, "const lvPillola = (", ": '';") + ": '';")
+    # ...e la classe che conta i tondi (in alto a destra, 8 dic 2026)
+    pezzi.append(pezzo_js(mini, "const tondiClasse = t => {", "\n};") + "\n};")
     # i loghi e il catalogo della fabbrica dei tondi (una riga, o tre
     # sommate: in nessuna c'e' un «;» prima della fine)
     for riga in ("const P2P_STELLA_D = ", "const titoloRiga = ",
@@ -79526,19 +79547,21 @@ out.haChiesto = chiamate === 1;
 /* 3) IL PROFILO PIENO, coi due canali */
 p2pControparti = {}; p2pControparteQuando = {};
 risposta = {'ord-1': {nome: 'Ada Rossi', avatar: 'av_a.jpg', media: 4.8,
-  voti: 12, negozio: 'ab12cd34', giorni: 41, livello: 'Mercante pratico',
+  voti: 12, negozio: 'ab12cd34', giorni: 41, livello: 'Mercante pratico', livello_numero: 3,
   titolo: '\ud83c\udf31 Pioniere', telegram: 'ada_tg', npub: 'npub1abc'}};
 await chiediContropartiP2P(['ord-1']);
 const piena = profiloControparteP2P(ord({}));
-out.nome = piena.indexOf('<b>Ada Rossi</b>') >= 0;
-out.stelline = piena.indexOf('4,8') >= 0 && piena.indexOf('41 giorni qui') >= 0;
-out.livello = piena.indexOf('Mercante pratico') >= 0;
+out.nome = piena.indexOf('<b>Ada Rossi<span') >= 0;
+/* (8 dic 2026) i giorni non si scrivono piu' (Andrea: ci sono gia' le recensioni) */
+out.stelline = piena.indexOf('4,8') >= 0 && piena.indexOf('giorni qui') < 0;
+/* il livello e' la pillola «Lv. 3» accanto al nome (card cinema, 8 dic 2026) */
+out.livello = piena.indexOf('<b>Ada Rossi<span class="lv-pill">Lv.&nbsp;3</span></b>') >= 0;
 out.titolo = piena.indexOf('Pioniere') >= 0;
 out.porta = piena.indexOf("apriNegozioP2P(event, this.dataset.negozio)") >= 0;
 /* I DUE PONTI SONO TONDI dal secondo giro (24 set 2026): due tondi nella
    card coi tondi, e nessun bottone grande */
 out.dueBottoni = (piena.match(/class="tondo /g) || []).length === 2
-  && piena.indexOf('btn ponte') < 0 && piena.indexOf('<div class="seller con-tondi">') === 0;
+  && piena.indexOf('btn ponte') < 0 && piena.indexOf('<div class="seller cine mini con-tondi t2">') === 0;
 /* ...con le azioni di prima, e senza il link: qui non c'e' un negozio
    da condividere */
 out.azioni = piena.indexOf(`onclick="apriChat('ada_tg')"`) >= 0
@@ -79566,7 +79589,7 @@ out.unSoloBottone = (uno.match(/class="tondo /g) || []).length === 1
 p2pControparti['ord-1'] = {nome: 'Cleo', telegram: '', npub: ''};
 const zero = profiloControparteP2P(ord({}));
 out.zeroBottoni = zero.indexOf('class="tondo') < 0
-  && zero.indexOf('<div class="seller">') === 0
+  && zero.indexOf('<div class="seller cine mini">') === 0
   && zero.indexOf('Non ha lasciato nessun canale') >= 0
   && zero.indexOf('<b>Cleo</b>') >= 0;
 /* 6) SENZA VOTI NIENTE MEDIA INVENTATA, e senza giorni niente riga */
@@ -79602,7 +79625,7 @@ process.stdout.write(JSON.stringify(out));
             ("conMotivo", "...e col motivo del server la frase e' la sua (un'altra app)"),
             ("haChiesto", "...e intanto si chiede, una volta"),
             ("nome", "il profilo porta il nome"),
-            ("stelline", "...le stelline e i giorni"),
+            ("stelline", "...le stelline, e i giorni non ci sono piu'"),
             ("livello", "...il livello"),
             ("titolo", "...e il titolo, che e' il badge di coorte"),
             ("porta", "il tocco apre il negozio"),
@@ -82642,7 +82665,13 @@ def prove_volti_libro():
         # nato prima che il server timbrasse l'iscrizione: i giorni
         # non si sanno, e la chiave non esce proprio.
         "INSERT INTO utenti VALUES(222,'Bruno','av_b.jpg',0,0,"
-        " 'nessuna','bruno_tg','', 0);")
+        " 'nessuna','bruno_tg','', 0);"
+        # (8 dic 2026, card-profilo-xp) le colonne del livello: Ada e'
+        # al terzo gradino (420 XP, 6 affari), Bruno al primo
+        "ALTER TABLE utenti ADD COLUMN xp INTEGER DEFAULT 0;"
+        "ALTER TABLE utenti ADD COLUMN vendite_ok INTEGER DEFAULT 0;"
+        "ALTER TABLE utenti ADD COLUMN acquisti_ok INTEGER DEFAULT 0;"
+        "UPDATE utenti SET xp=420, vendite_ok=4, acquisti_ok=2 WHERE tg_id=111;")
     amb = {"FORMA_ORDINE_P2P": re.compile(r"^[0-9a-zA-Z-]{8,64}$"),
            "MAX_ORDINI_P2P": 200, "MAX_ORDINI_MAI_VISTI_P2P": 50, "P2P_ORDINI_MAI_VISTI_S": 86400,
            # (A1) il giudice delle parti chiede a `p2p_scambi`, che qui non
@@ -82657,6 +82686,9 @@ def prove_volti_libro():
     amb["_completati_p2p"] = lambda con, ids: {}   # (10 ott 2026, feedback-p2p)
     amb["_veloci_p2p"] = lambda con, ids, adesso: set()   # (12 ott 2026, il badge)
     amb["_p2p_nascosti_fra"] = lambda con, ids: set()   # (23 nov 2026, le P2P spente)
+    # il numero del livello (8 dic 2026), dal giudice vero coi LIVELLI veri
+    amb["LIVELLI"] = _livelli_dal_sorgente()
+    exec(pezzo("livello_utente"), amb)
     for f in ("_ordini_puliti_p2p", "_registra_ordini_p2p", "_parti_mostro_p2p", "_riconcilia_parti_p2p",
               "_facce_ordini_p2p"):
         exec(pezzo(f), amb)
@@ -82678,9 +82710,10 @@ def prove_volti_libro():
     reg(con, 222, ["ordine-ccc"], 2)
     f = facce_di(con, ["ordine-aaa", "ordine-ccc", "ordine-mai-visto"],
                  1000000)
-    prova("il volto esce con nome, faccia, stelline, negozio e giorni",
+    prova("il volto esce con nome, faccia, stelline, negozio, livello e giorni "
+          "(il NUMERO del livello, mai gli XP)",
           {"nome": "Ada", "avatar": "av_a.jpg", "media": 4.8, "voti": 12,
-           "negozio": "ab12cd34", "giorni": 41},
+           "negozio": "ab12cd34", "livello_numero": 3, "giorni": 41},
           f.get("ordine-aaa"))
     # ⚠️ I GIORNI CHE NON SI SANNO NON ESCONO (set 2026, col riquadro
     # della reputazione nel dettaglio): con `registrato` a zero un
@@ -82690,7 +82723,7 @@ def prove_volti_libro():
     prova("...e chi non ha voti non porta una media inventata "
           "(e la foto negata resta negata, e i giorni ignoti non escono)",
           {"nome": "Bruno", "avatar": "", "media": 0, "voti": 0,
-           "negozio": "bruno_tg"},
+           "negozio": "bruno_tg", "livello_numero": 1},
           f.get("ordine-ccc"))
     prova("...e un ordine che non conosciamo non c'e' proprio", False,
           "ordine-mai-visto" in f)
@@ -139386,8 +139419,9 @@ def prove_livello_accanto_al_titolo():
           [mini.count("titoloRiga(v.titolo, v.livello_numero)"),
            "titoloRiga(v.titolo || v.livello || '', 0)" in mini,
            "${esc(v.nome||'—')}${lvPillola(v.livello_numero)}" in mini])
-    prova("...la card dell'altra parte (P2P e ordine) pure", 1,
-          mini.count("titoloRiga(c.titolo, c.livello_numero)"))
+    prova("...la card dell'altra parte (P2P e ordine) pure, nella pillola", [0, True],
+          [mini.count("titoloRiga(c.titolo, c.livello_numero)"),
+           "esc(nome) + (typeof lvPillola === 'function' ? lvPillola(c.livello_numero) : '')" in mini])
     prova("...e la testata del proprio Profilo scrive il titolo (o il nome del "
           "livello) e il numero nella barra", [1, 1],
           [mini.count("titoloRiga(nomeTitolo(myTitolo) || (myLivello && myLivello.nome) || '', 0)"),
@@ -167988,11 +168022,12 @@ def prove_bollino_staff():
     # --- 4) IL CLIENT: chi lo disegna, e dove ----------------------------
     prova("la scheda: il si' dal server nel listing...", True,
           "sellerStaff:!!a.venditore_staff," in mini)
+    # (8 dic 2026, card-profilo-xp) fra il nome e il bollino la pillola «Lv. N»
     prova("...e accanto al nome di chi vende, prima del 🟣", True,
-          "<b>${esc(l.seller)}</b>${\n          l.sellerStaff ? bollinoStaff() : ''}${"
+          "<b>${esc(l.seller)}${lvPillola(l.sellerLivello)}</b>${\n          l.sellerStaff ? bollinoStaff() : ''}${"
           in mini.replace("\r\n", "\n"))
     prova("il negozio, accanto al nome", True,
-          "${esc(v.nome||'—')}${v.staff ? bollinoStaff() : ''}${badge}" in mini)
+          "${esc(v.nome||'—')}${lvPillola(v.livello_numero)}${v.staff ? bollinoStaff() : ''}${badge}" in mini)
     prova("le recensioni, accanto a chi le ha scritte", True,
           "${nome}${f.da_staff ? bollinoStaff() : ''} ${faccia}" in mini)
     card = pezzo_js(mini, "function cardParte(c, chi, opz){", "\n}\n")
@@ -192161,11 +192196,12 @@ console.log(JSON.stringify(c));
         salta("il client del feedback P2P", "node non c'e'")
     else:
         prova("client: i completati in riga — niente a zero, singolare a uno, plurale dopo",
-              ["", "✅ 1 scambio P2P completato", "✅ 2 scambi P2P completati",
-               "✅ 12 scambi P2P completati", "", ""], c["riga"])
+              # (8 dic 2026) senza la spunta verde: Andrea non la vuole da nessuna parte
+              ["", "1 scambio P2P completato", "2 scambi P2P completati",
+               "12 scambi P2P completati", "", ""], c["riga"])
         prova("...e nel riquadro la forma intera", [True, True, ""],
-              ["✅ <b>1</b> scambio P2P completato" in c["box"][0],
-               "✅ <b>12</b> scambi P2P completati" in c["box"][1], c["box"][2]])
+              ['<div class="hint p2p-completati"><b>1</b> scambio P2P completato' in c["box"][0],
+               '<div class="hint p2p-completati"><b>12</b> scambi P2P completati' in c["box"][1], c["box"][2]])
         # (12 nov 2026, cantiere card-coppia, Andrea: «levami la parola
         # completato dopo p2p», e sulla carta «✅ 22 scambi P2P» invece di
         # «22x P2P»): sulla card del libro la forma CORTA; nel riquadro,
@@ -192175,7 +192211,7 @@ console.log(JSON.stringify(c));
               ["[stella 4.9] 4,9", "[stella 4.9] 4,9 · 12 scambi",
                "3 scambi", "", "", "1 scambio"], c["stelline"])
         prova("client: la forma corta della card — niente a zero, «scambio» a uno, «scambi» dopo, "
-              "mai «completati»", ["", "✅ 1 scambio P2P", "✅ 2 scambi P2P", "✅ 22 scambi P2P", "", ""],
+              "mai «completati»", ["", "1 scambio P2P", "2 scambi P2P", "22 scambi P2P", "", ""],
               c["corti"])
         prova("client: a scambio aperto, senza scambio, o con un si' che non e' un true "
               "vero, niente — mai per lo stato da solo", [""] * 6, c["aperto"])
@@ -195894,12 +195930,13 @@ console.log(JSON.stringify(c));
         prova("...il «no» a UNO, coi numeri di chi chiede e senza",
               ["Quest'ordine è solo per chi ha almeno 1 scambio P2P completato (tu ne hai 0).",
                "Quest'ordine è solo per chi ha almeno 1 scambio P2P completato."], c["uno"][3:5])
-        prova("...la reputazione con la spunta: le stesse parole in riga e nel riquadro",
-              ["✅ 1 scambio P2P completato",
-               '<div class="hint p2p-completati">✅ <b>1</b> scambio P2P completato</div>',
-               "✅ 5 scambi P2P completati"], c["uno"][5:])
+        # (8 dic 2026) senza la spunta verde, in riga e nel riquadro
+        prova("...la reputazione: le stesse parole in riga e nel riquadro",
+              ["1 scambio P2P completato",
+               '<div class="hint p2p-completati"><b>1</b> scambio P2P completato</div>',
+               "5 scambi P2P completati"], c["uno"][5:])
         prova("...e nel profilo di scambio a zero resta il plurale", True,
-              "✅ <b>0</b> scambi P2P completati" in c["zero"])
+              "<b>0</b> scambi P2P completati" in c["zero"])
         # le parole stanno in UN posto: chi le riscrive a mano altrove le fa divergere
         prova("...le parole sono scritte una volta sola nella pagina, e le forme vecchie non ci sono piu'",
               [1, 1, 0, 0, 0, 0, 0, 0],
@@ -201092,7 +201129,7 @@ process.stdout.write(JSON.stringify(out));
                   ["ascolto", "", "", "ascolto", "", 2, 0], out["ripAltri"])
             prova("nel demo non parte niente", ["", 0], out["ripDemo"])
             prova("la riga degli scambi: da uno in su, come nel negozio",
-                  ["", "✅ 1 scambio P2P completato", "✅ 12 scambi P2P completati"], out["riga"])
+                  ["", "1 scambio P2P completato", "12 scambi P2P completati"], out["riga"])
 
     # --- 4) LA SCHEDA PROFILO ------------------------------------------
     rp = fn("function renderProfilo(){")
@@ -234694,16 +234731,21 @@ def prove_blocco_automatico():
     cf = _sqf.connect(":memory:"); cf.row_factory = _sqf.Row
     cf.executescript("""CREATE TABLE p2p_ordini(ordine TEXT, tg_id INTEGER, euro TEXT);
       CREATE TABLE utenti(tg_id INTEGER, nome TEXT, rating REAL, n_feedback INTEGER, negozio TEXT,
-        username TEXT, registrato INTEGER, avatar_scelta TEXT, avatar TEXT);
+        username TEXT, registrato INTEGER, avatar_scelta TEXT, avatar TEXT,
+        xp INTEGER DEFAULT 0, vendite_ok INTEGER DEFAULT 0, acquisti_ok INTEGER DEFAULT 0);
       INSERT INTO p2p_ordini VALUES ('o1', 1, '40,00 €'), ('o2', 2, '40,00 €'),
         ('o3', 1, '150,00 €'), ('o4', 1, 'da 20,00 a 250,00 €'), ('o5', 1, 'da 20,00 a 90,00 €'),
         ('o6', 1, '0,0153 ETH'), ('o7', 1, '100,00 €');
-      INSERT INTO utenti VALUES (1, 'Sam', 0, 0, '', '', 0, '', ''), (2, 'Zitto', 0, 0, '', '', 0, '', '');""")
+      INSERT INTO utenti(tg_id, nome, rating, n_feedback, negozio, username, registrato, avatar_scelta, avatar)
+        VALUES (1, 'Sam', 0, 0, '', '', 0, '', ''), (2, 'Zitto', 0, 0, '', '', 0, '', '');""")
     ambf = {"_ordini_puliti_p2p": lambda o: list(o), "_marchi_mancati_p2p": lambda *a: {},
             "_marchi_dispute_p2p": lambda *a: {}, "_completati_p2p": lambda *a: {},
             "_veloci_p2p": lambda *a: set(), "_p2p_nascosti_fra": lambda con, t: {2},
             "_blocco_auto_pronti_p2p": lambda con, t, adesso: {1, 2}, "e_staff": lambda t: False,
-            "P2P_BLOCCO_AUTO_MAX_EURO": 100, "re": re}
+            "P2P_BLOCCO_AUTO_MAX_EURO": 100, "re": re,
+            # il numero del livello nel volto (8 dic 2026, card-profilo-xp) ha
+            # la sua prova in prove_volti_libro: qui basta che ci sia
+            "livello_utente": lambda xp, affari: {"numero": 1}}
     exec(pezzo("_euro_massimo_libro_p2p"), ambf)
     exec(pezzo("_facce_ordini_p2p"), ambf)
     EM = ambf["_euro_massimo_libro_p2p"]
@@ -242052,7 +242094,11 @@ def prove_serie_giorni():
               # sta la casella verde della guida al wallet, e poi basta;
               # (17 nov sera, serie-classifica) fra le due la porta della
               # classifica dei giorni di fila
-              r'\$\{tondi\}\s*\$\{barraXpMiaHTML\([^)]*\)\}\s*</div>\s*\$\{serieSettimanaHTML\(mySerie\)\}\s*'
+              # (8 dic 2026, card-profilo-xp) la riga della serie esce
+              # dalla card e sta sopra la settimana
+              r'\$\{tondi\}\s*\$\{barraXpMiaHTML\([^)]*\)\}\s*</div>\s*'
+              r'\$\{/\*[^*]*\*/\s*serieRigaHTML\(mySerie\)\}\s*'
+              r'\$\{serieSettimanaHTML\(mySerie\)\}\s*'
               r'\$\{serieClassificaPortaHTML\(mySerie\)\}\s*'
               # (23 nov 2026, scoprire-quadrati) e subito sotto il Podio
               # di Barattolo, la classifica del mercatino scesa dalla testa
@@ -242060,11 +242106,13 @@ def prove_serie_giorni():
               r'\$\{guidaWalletBoxHTML\(\)\}`;', rp)))
     prova("la busta arriva da /api/me, e l'orecchio del ritorno si accende li'",
           True, "    serieArrivata(me.serie, 1600);\n    serieAscolta();\n" in mini)
-    # (8 dic 2026, card-profilo-xp) nemmeno nella card del Profilo: la
-    # settimana subito sotto dice gia' i giorni di fila
+    # (8 dic 2026, card-profilo-xp) nel Profilo esce dalla card e sta
+    # sopra la settimana: un posto solo, ed e' il Profilo
     prova("in pubblico non c'e': il negozio e il riquadro del venditore non "
-          "la disegnano (e dall'8 dic nemmeno la card del Profilo)", 0,
+          "la disegnano (nel Profilo sta sotto la card)", 0,
           mini.count("${serieRigaHTML("))
+    prova("...e la riga la disegna un posto solo, fuori dalla card", 1,
+          mini.count("serieRigaHTML(mySerie)}\n    ${serieSettimanaHTML(mySerie)}"))
     prova("il guscio del saluto c'e', fuori dal tocco", [True, True],
           ['<div class="serie-festa" id="serieFesta" role="status" aria-live="polite"></div>' in mini,
            bool(re.search(r"\.serie-festa\{[^}]*pointer-events:none", mini))])

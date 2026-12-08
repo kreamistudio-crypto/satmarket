@@ -38945,6 +38945,11 @@ CAMPI_VETRINA = (
     # (lista di nomi rete) e le butta — i corrieri scelti non escono
     "u.spedizionieri AS venditore_spedizionieri, "
     "u.spedizioniere AS venditore_spedizioniere, "
+    # IL LIVELLO DEL VENDITORE (8 dic 2026, card-profilo-xp: la pillola
+    # «Lv. 3» accanto al nome anche nella scheda dell'annuncio). Gli XP
+    # e gli acquisti sono GREZZI: arricchisci_righe_vetrina ne ricava il
+    # solo numero (`venditore_livello`) e li butta, come i corrieri
+    "u.xp AS venditore_xp_grezzo, u.acquisti_ok AS venditore_acquisti_grezzo, "
     "u.rating, u.vendite_ok")
 
 
@@ -38991,6 +38996,15 @@ def arricchisci_righe_vetrina(righe):
     # mai una vetrina rotta. Il gate si legge UNA volta per pagina.
     _barattolo_viva = None
     for r in righe:
+        # il livello, dal giudice di sempre, e gli XP non escono mai
+        if "venditore_xp_grezzo" in r:
+            _xp = r.pop("venditore_xp_grezzo", 0) or 0
+            _acq = r.pop("venditore_acquisti_grezzo", 0) or 0
+            try:
+                r["venditore_livello"] = livello_utente(
+                    int(_xp), int(r.get("vendite_ok") or 0) + int(_acq))["numero"]
+            except Exception:
+                r["venditore_livello"] = 0
         if "venditore_spedizionieri" in r:
             sp1 = r.pop("venditore_spedizionieri", "") or ""
             sp2 = r.pop("venditore_spedizioniere", "") or ""
@@ -41135,6 +41149,11 @@ CAMPI_MIEI = (
     # butta arricchisci_righe_vetrina, come in CAMPI_VETRINA
     "u.spedizionieri AS venditore_spedizionieri, "
     "u.spedizioniere AS venditore_spedizioniere, "
+    # IL LIVELLO DEL VENDITORE (8 dic 2026, card-profilo-xp: la pillola
+    # «Lv. 3» accanto al nome anche nella scheda dell'annuncio). Gli XP
+    # e gli acquisti sono GREZZI: arricchisci_righe_vetrina ne ricava il
+    # solo numero (`venditore_livello`) e li butta, come i corrieri
+    "u.xp AS venditore_xp_grezzo, u.acquisti_ok AS venditore_acquisti_grezzo, "
     "u.rating, u.vendite_ok")
 
 
@@ -84651,6 +84670,9 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
         f"SELECT p.ordine, p.tg_id AS autore, u.nome, u.rating, u.n_feedback, "
         f"u.negozio, "
         f"u.username, u.registrato, "
+        # (8 dic 2026, card-profilo-xp) per il solo NUMERO del livello
+        # («Lv. 3» accanto al nome): gli XP non escono
+        f"u.xp, u.vendite_ok, u.acquisti_ok, "
         f"(CASE WHEN u.avatar_scelta='nessuna' THEN '' "
         f"ELSE u.avatar END) AS avatar "
         f"FROM p2p_ordini p JOIN utenti u ON u.tg_id = p.tg_id "
@@ -84701,6 +84723,10 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
             "media": round(float(r["rating"] or 0), 1) if voti else 0,
             "voti": voti,
             "negozio": r["negozio"] or r["username"] or "",
+            # il numero del livello (8 dic 2026), dal giudice di sempre
+            "livello_numero": livello_utente(
+                int(r["xp"] or 0),
+                int(r["vendite_ok"] or 0) + int(r["acquisti_ok"] or 0))["numero"],
         }
         # il bollino 🛡️ Staff (6 ott 2026): il si', mai il tg_id — che la
         # query legge con un altro nome, `autore`, perche' la sentinella
