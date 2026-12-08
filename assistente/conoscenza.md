@@ -485,7 +485,7 @@ Come si legge una card di «I miei scambi» (dal 3 dicembre 2026): anche lei è 
 
 Il prezzo: gli ordini si scrivono in euro e i sats si contano al cambio del momento, per questo finché l'ordine è nel libro la cifra in sats ha il segno ≈. La cifra esatta si fissa quando l'ordine viene preso. Alcuni ordini hanno un intervallo («da 20 a 100 €»): lì scegli tu quanto, e la card dice solo la cifra in euro con «Ricevi sats» o «Invii sats», senza il numero dei sats (lo dice il dettaglio quando scegli la cifra). Nel foglio «Quanto vuoi scambiare?» il campo è vuoto (dal 17 novembre 2026; prima c'era già scritto il minimo e andava cancellato): si scrive la cifra, oppure si tocca «Minimo» o «Massimo» per metterla con un tocco, e poi «Continua».
 
-I tasti «Compra BTC» e «Vendi BTC» in cima al libro P2P sono due pillole (dal 16 novembre 2026, di giorno e di sera): quella accesa, verde per «Compra BTC» e corallo per «Vendi BTC», dice quale lato del libro stai guardando.
+I tasti «Compra BTC» e «Vendi BTC» in cima al libro P2P sono due pillole (dal 16 novembre 2026, di giorno e di sera): quella accesa, verde per «Compra BTC» e corallo per «Vendi BTC», dice quale lato del libro stai guardando. Dall'8 dicembre 2026 il barattolo in mezzo ai due tasti è più grande, con un'ombra calda, e il tasto spento è di vetro chiaro invece che grigio, come le vetrine di «I miei scambi», Swap e Ordini; toccare il barattolo passa all'altro lato, come prima.
 
 <!-- pezzo libro-068 | libro -->
 ## Libro · Lo scambio P2P: comprare e vendere bitcoin per euro (6/47)

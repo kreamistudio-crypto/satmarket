@@ -4585,6 +4585,37 @@
      alla scritta (91px) e resta su una riga, come sopra quella misura.
      (La prima stesura diceva 352px, col logo che aveva il minimo a 76.) */
   @media (max-width:329px){.p2p-lati .p2p-lato{font-size:17px}}
+  /* ---- LA TESTATA DEL LIBRO SI ALLINEA ALLE VETRINE (8 dic 2026, Andrea:
+     «quella sezione li' non e' allineata con tutto il resto», versione G
+     approvata sulle foto: «va bene anche questo») ----
+     La riga resta QUELLA DI SEMPRE — «Compra BTC», il barattolo in mezzo,
+     «Vendi BTC» — e cambia solo il tono, per stare accanto alle vetrine
+     di I miei scambi, Swap e Ordini: il barattolo piu' grande (fino a
+     104px) con un'ombra calda sotto, i tasti centrati sulla sua meta', il
+     tasto spento di VETRO neutro invece del grigio pieno. L'acceso resta
+     verde menta o corallo, come prima.
+     ⚠️ SCARTATI e da non riproporre: il titolo «Libro ordini», la card
+     attorno, il logo in un angolo o sopra i tasti, la luce diffusa
+     (A-F, «pasticcioso»). Il barattolo sta SEMPRE fra i due tasti.
+     ⚠️ IL BLOCCO STICKY TAGLIA AL SUO FILO (`clip-path` di .p2p-sticky):
+     il respiro sopra il barattolo e' PADDING della riga, non margine —
+     un margine del primo figlio uscirebbe dal blocco e l'ombra in cima
+     verrebbe tagliata.
+     LA MISURA SEGUE LO SCHERMO come prima, con la costante nuova: il tasto
+     ha 2+2 di respiro e la scritta a 18px misura ~97px, quindi il
+     barattolo puo' crescere finche' a ogni tasto restano ~103px. A 360 e'
+     104 pieno; a 320 scende a 68 e la scritta sta ancora su una riga. */
+  #view-p2p .p2p-lati{align-items:center;gap:6px;padding-top:14px;margin-bottom:2px;
+    --logo-p2p:clamp(68px, calc(100vw - 256px), 104px)}
+  #view-p2p .p2p-volta{margin:0 -2px}
+  #view-p2p .p2p-lati .p2p-logo-pila{margin:0;
+    filter:drop-shadow(0 10px 16px rgba(0,0,0,.5)) drop-shadow(0 0 20px rgba(255,150,40,.32))}
+  #view-p2p .p2p-lati .p2p-lato{font-size:18px;white-space:nowrap;padding:14px 2px}
+  html[data-tema="scuro"] #view-p2p .p2p-lati .p2p-lato:not(.attiva){background:rgba(20,14,8,.45);
+    color:#E9D2B0;box-shadow:inset 0 0 0 1px rgba(255,220,170,.18)}
+  html:not([data-tema="scuro"]) #view-p2p .p2p-lati .p2p-lato:not(.attiva){background:rgba(255,255,255,.62);
+    color:var(--ink-soft)}
+  @media (max-width:329px){#view-p2p .p2p-lati .p2p-lato{font-size:17px}}
   /* ---- LA PILLOLA DEL FILTRO (set 2026, richiesta di Andrea) ----
      Ha preso il posto della riga «N offerte di chi vende sats»: quella
      diceva un numero e basta, questa dice lo stesso numero E che si

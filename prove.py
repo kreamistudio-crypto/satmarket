@@ -170009,6 +170009,63 @@ console.log(JSON.stringify(out));
           ["", "", "", "Valutazione 4,5 su 5"], r.get("storta"))
 
 
+def prove_p2p_testata_vetrina():
+    """LA TESTATA DEL LIBRO SI ALLINEA ALLE VETRINE (8 dic 2026, Andrea:
+    «quella sezione li' non e' allineata con tutto il resto», versione G
+    approvata sulle foto). La riga resta «Compra BTC | barattolo | Vendi
+    BTC»: barattolo fino a 104px con l'ombra calda, tasti centrati, il
+    tasto spento di vetro neutro. Niente titolo, niente card, niente logo
+    fuori dal mezzo (A-F scartati)."""
+    print("\n🫙 Testata del libro P2P allineata alle vetrine")
+    import re as _re
+    mini = open("miniapp.html", encoding="utf-8").read()
+    i = mini.index("LA TESTATA DEL LIBRO SI ALLINEA ALLE VETRINE")
+    blocco = mini[i:mini.index("</style>", i)]
+    blocco = blocco[:blocco.index("/* ---- LA PILLOLA DEL FILTRO")]
+    lati = pezzo_js(blocco, "  #view-p2p .p2p-lati{", "}")
+    m = _re.search(r"--logo-p2p:clamp\((\d+)px, calc\(100vw - (\d+)px\), (\d+)px\)", lati)
+    prova("il barattolo ha una misura sola, sulla riga dei tasti", True, bool(m))
+    if not m:
+        return
+    minimo, meno, massimo = (int(x) for x in m.groups())
+    prova("...da 68 a 104px", (68, 104), (minimo, massimo))
+    prova("...a 360 e' pieno", 104, max(minimo, min(massimo, 360 - meno)))
+    prova("la riga centra i tasti sul barattolo, e il respiro sopra e' PADDING (lo sticky taglia al filo)",
+          True, "align-items:center" in lati and "padding-top:14px" in lati
+          and "margin-top" not in lati)
+    tasto = pezzo_js(blocco, "  #view-p2p .p2p-lati .p2p-lato{", "}")
+    prova("il tasto a 18px su una riga, 2+2 di respiro", True,
+          "font-size:18px" in tasto and "white-space:nowrap" in tasto
+          and "padding:14px 2px" in tasto)
+    # LA GEOMETRIA: colonna 100vw-32 (fino a 640), barattolo con -2px per
+    # lato, due spazi da 6px, ogni tasto 2+2 di respiro. «Compra BTC» a
+    # 19px misura 102,2px (vedi prove_logo_p2p_nitido): a 18px ~96,8. Sotto i
+    # 330px vale la regola dei 17px.
+    def spazio(vw):
+        logo = max(minimo, min(massimo, vw - meno))
+        return (min(vw, 640) - 32 - (logo - 4) - 12) / 2 - 4
+    rotti = [(vw, round(spazio(vw), 1)) for vw in (320, 340, 352, 360, 375, 390, 393, 412, 414, 430)
+             if spazio(vw) < (102.2 * (17 if vw < 330 else 18) / 19)]
+    prova("«Compra BTC» sta su una riga su tutti i telefoni veri", [], rotti)
+    prova("...e sotto i 330px la scritta scende a 17px anche qui", True,
+          "@media (max-width:329px){#view-p2p .p2p-lati .p2p-lato{font-size:17px}}" in blocco)
+    prova("il barattolo ha l'ombra calda e niente margine negativo", True,
+          "drop-shadow(0 0 20px rgba(255,150,40,.32))" in blocco
+          and "#view-p2p .p2p-lati .p2p-logo-pila{margin:0;" in blocco)
+    prova("il tasto spento e' di vetro neutro, di sera e di giorno", True,
+          'html[data-tema="scuro"] #view-p2p .p2p-lati .p2p-lato:not(.attiva){background:rgba(20,14,8,.45);' in blocco
+          and 'html:not([data-tema="scuro"]) #view-p2p .p2p-lati .p2p-lato:not(.attiva){background:rgba(255,255,255,.62);' in blocco)
+    # LE STRADE SCARTATE non tornano: niente titolo, il barattolo fra i tasti
+    lati_html = mini[mini.index('<div class="p2p-lati" role="tablist">'):]
+    lati_html = lati_html[:lati_html.index('id="p2pLatoVendo"')]
+    prova("il barattolo resta fra i due tasti, e nessun titolo «Libro ordini» nella testata", True,
+          lati_html.index('id="p2pLatoCompro"') < lati_html.index('id="p2pVolta"')
+          and "Libro ordini" not in lati_html)
+    prova("...e lo sticky tiene il suo taglio: il fondo da bordo a bordo non copre le card", True,
+          "clip-path:none" not in blocco
+          and "clip-path:inset(0 -100vmax)" in pezzo_js(mini, "  .p2p-sticky{", "}"))
+
+
 def prove_chat_miei_p2p():
     """«💬 MESSAGGI» IN «I MIEI SCAMBI» (8 dic 2026, Andrea: «ha senso anche
     la pillola messaggi nella sezione I miei scambi», bozza approvata sulle
@@ -252289,6 +252346,7 @@ def main():
               prove_scambi_verso,
               prove_scambi_schede,
               prove_chat_miei_p2p,
+              prove_p2p_testata_vetrina,
               prove_passi_libro_p2p,
               prove_tolti_ovunque,
               prove_anello_ovunque,
