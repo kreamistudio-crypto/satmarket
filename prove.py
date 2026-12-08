@@ -250961,6 +250961,8 @@ console.log(JSON.stringify({
         _fn_js(mini, "function tendaAmazonHtml(n){"),
         _fn_js(mini, "function portaAmazonBarra(){"),
         _fn_js(mini, "function accendiAmazonBarra(){"),
+        _riga_js(mini, "const BZ_AMAZON_TENDA_DOPO_MS = "),
+        _fn_js(mini, "function toccaBollinoAmazon(){"),
         _fn_js(mini, "function spegniAmazonBarra(subito){"),
         _fn_js(mini, "function toccaAmazonBarra(){"),
         _fn_js(mini, "function chiudiTendaAmazon(subito){"),
@@ -251019,10 +251021,16 @@ nodi.q.value = '';
 accendiAmazonBarra(); uno(1950); toccaAmazonBarra();
 const sbirciaTocco = [T.classList.has('sbircia'), T.classList.has('aperta')];
 chiudiTendaAmazon(true); corri();
+// il tocco sul barattolo: la barra e poi, da sola, la tenda (Andrea, 8 dic)
+toccaBollinoAmazon();
+const dalBollinoPrima = foto();
+uno(BZ_AMAZON_TENDA_DOPO_MS);
+const dalBollino = [dalBollinoPrima, foto()];
+chiudiTendaAmazon(true); corri();
 // l'offerta sparisce: sparisce tutto
 offerte = []; portaAmazonBarra(); corri();
 const sparita = foto();
-console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa, rientrata, scrive, sparita,
+console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa, rientrata, scrive, sparita, dalBollino,
   sbircia: [sbircia, sbirciaDopo, sbirciaTocco],
   ms: BZ_AMAZON_BARRA_MS, tenda: /class="amz-tasto"/.test(T.innerHTML) || T.innerHTML === ''}));
 """
@@ -251043,8 +251051,11 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
     prova("il bollino la riaccende", [False, False, True, True, False], r3.get("riaccesa"))
     prova("...e il tocco vale su tutto il barattolo, non solo sul pallino (Andrea, 8 dic: "
           "«cliccare dentro il pallino piccolo e' impossibile»)", [True, True],
-          ['id="amzBollino" hidden onclick="accendiAmazonBarra()"><span>%</span></button>' in mini,
+          ['id="amzBollino" hidden onclick="toccaBollinoAmazon()"><span>%</span></button>' in mini,
            ".amz-bollino{position:absolute;left:0;top:0;z-index:2;width:50px;height:47px;" in mini])
+    prova("toccando il barattolo la barra si riaccende e, finita l'entrata, scende da sola "
+          "anche la tenda (Andrea, 8 dic: «se uno clicca e' gia' interessato»)",
+          [[False, False, True, True, False], [False, False, True, True, True]], r3.get("dalBollino"))
     prova("nel banner della freccetta «Amazon» e' arancione come nella barra (Andrea, 8 dic)", [True, True],
           ["Hai visto qualcosa su <em>Amazon</em>?<br>Pagalo coi tuoi sats" in mini,
            ".occ-amazon .amz-tit em{font-style:normal;color:#FFA43A}" in mini])

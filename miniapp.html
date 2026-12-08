@@ -17634,7 +17634,7 @@ document.getElementById('cartello')?.remove();</script>
           <!-- il tocco vale su TUTTO il barattolo, non solo sul bollino
                (8 dic 2026, Andrea: «cliccare dentro il pallino piccolo
                della percentuale e' impossibile») -->
-          <button type="button" class="amz-bollino" id="amzBollino" hidden onclick="accendiAmazonBarra()"><span>%</span></button>
+          <button type="button" class="amz-bollino" id="amzBollino" hidden onclick="toccaBollinoAmazon()"><span>%</span></button>
           <div class="cur-seg" id="curSeg" title="Mostra i prezzi in euro o in sats">
             <button type="button" id="curEur" data-cur="eur" onclick="setValuta('eur')">€</button>
             <button type="button" id="curSats" data-cur="sats" onclick="setValuta('sats')">₿</button>
@@ -49949,6 +49949,20 @@ function accendiAmazonBarra(){
     barra.classList.remove('scoppia'); barra.classList.add('invita');
   }, 1950);
   bzAmazonBarraTimer = setTimeout(() => spegniAmazonBarra(), BZ_AMAZON_BARRA_MS);
+}
+/* IL TOCCO SUL BARATTOLO (8 dic 2026, Andrea: «se uno clicca vuol dire
+   che e' gia' interessato»): la barra si riaccende e, finita l'entrata,
+   scende da sola anche la tenda (o, a meta' pagina, il foglio del conto:
+   `toccaAmazonBarra`). La freccetta dell'apertura resta com'e' */
+const BZ_AMAZON_TENDA_DOPO_MS = 1500;
+function toccaBollinoAmazon(){
+  accendiAmazonBarra();
+  setTimeout(() => {
+    const box = el('amazonTesta'), b = el('amzBarra');
+    if (!box || box.hidden || !b || b.hidden || b.classList.contains('rientra')
+        || box.classList.contains('aperta')) return;
+    toccaAmazonBarra();
+  }, BZ_AMAZON_TENDA_DOPO_MS);
 }
 /* l'onda rientra nel barattolo, che torna col bollino */
 function spegniAmazonBarra(subito){
