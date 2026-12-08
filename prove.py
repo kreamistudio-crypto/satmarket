@@ -235815,6 +235815,15 @@ def prove_salvadanaio():
            [o["sats_max"] for o in off["offerte"]], str(VEND) in json.dumps(off)])
     prova("...il proprio salvadanaio non si offre a se stessi", [],
           b.come(VEND, amb["salvadanaio_offerte_rotta"], "", "")["offerte"])
+    # (8 dic 2026, revisione della promozione) chi non passa piu' dalla
+    # porta del cassetto non vende: un ex moderatore con dei sats dentro,
+    # a SALVADANAIO_SOLO_ADMIN accesa
+    amb["SALVADANAIO_SOLO_ADMIN"] = True
+    prova("...a SALVADANAIO_SOLO_ADMIN chi non e' moderatore non vende, e il "
+          "moderatore si'", [[], True, False],
+          [amb["salvadanaio_offerte"](b.con, COMP, FEE),
+           amb["salvadanaio_chi_vende"](ADMIN), amb["salvadanaio_chi_vende"](VEND)])
+    amb["SALVADANAIO_SOLO_ADMIN"] = False
     # (8 dic 2026) l'interruttore «In vendita» non c'e' piu': chi l'aveva
     # spento torna a vendere all'avvio (card di Andrea «Sì, tutti accesi»)
     b.con.execute("UPDATE salvadanaio_conti SET acceso=0")
@@ -238101,6 +238110,12 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
           [], amb["salvadanaio_oc_offerte"](b.con, COMP, FEE, 2.0))
     b.libro(premio=1.0)
     b.libro(premio=3.0)
+    # (8 dic 2026, revisione della promozione) la porta del cassetto vale
+    # anche per vendere: a SALVADANAIO_SOLO_ADMIN chi non e' moderatore no
+    amb["SALVADANAIO_SOLO_ADMIN"] = True
+    prova("a SALVADANAIO_SOLO_ADMIN il salvadanaio on-chain di chi non e' "
+          "moderatore non vende", [], amb["salvadanaio_oc_offerte"](b.con, COMP, FEE, 2.0))
+    amb["SALVADANAIO_SOLO_ADMIN"] = False
     off = amb["salvadanaio_oc_offerte"](b.con, COMP, FEE, 2.0)
     rete = amb["salvadanaio_oc_rete_riserva"](2.0)
     prova("con l'ordine: un'offerta 'so<conto>', premio piu' basso dei suoi, solo i "
