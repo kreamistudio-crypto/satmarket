@@ -87381,6 +87381,12 @@ P2P_CHAT_SALUTI_MAX = 20          # chiavi presentate, per parte
 P2P_CHAT_CHIAVI_MAX = 20          # copie sigillate della propria chiave, per parte
 P2P_CHAT_MOD_MAX = 40             # buste per i moderatori, per parte
 P2P_CHAT_RAFFICA = 20             # messaggi al minuto, per chi scrive
+# LE REAZIONI (8 dic 2026, cure di chat-risposte): buste silenziose, fuori
+# dai 200 messaggi — in una disputa chi ha messo tanti 👍 deve poter
+# ancora scrivere — ma con un tetto loro, o un client ritoccato
+# riempirebbe il disco di «reazioni». Due per messaggio dell'altra parte
+# bastano anche a chi cambia idea; la raffica resta una sola
+P2P_CHAT_REAZIONI_MAX = 400       # buste silenziose per scambio E PER CHI REAGISCE
 P2P_CHAT_RITIRO_MAX = 300         # buste per risposta
 # chi ha ritirato da meno di cosi' sta guardando, e l'avviso aspetta un
 # secondo sguardo. 12 e non piu' 20 (20 ott 2026, cantiere
@@ -88045,7 +88051,8 @@ def db_chat():
                 tipo TEXT NOT NULL,
                 per TEXT NOT NULL DEFAULT '',
                 busta TEXT NOT NULL,
-                quando INTEGER NOT NULL
+                quando INTEGER NOT NULL,
+                muta INTEGER NOT NULL DEFAULT 0
             );
             CREATE INDEX IF NOT EXISTS idx_buste_ordine ON buste(ordine, giro, n);
             CREATE TABLE IF NOT EXISTS allegati(
@@ -88120,6 +88127,15 @@ def db_chat():
         # aggiunge, una volta (sqlite dice «duplicate column» le altre)
         try:
             con.execute("ALTER TABLE letture ADD COLUMN visto_fino INTEGER NOT NULL DEFAULT 0")
+        except sqlite3.OperationalError:
+            pass
+        # LA BUSTA SILENZIOSA (8 dic 2026, cure della revisione di
+        # chat-risposte): 1 = una reazione. Il server non sa cosa c'e'
+        # dentro, sa solo che non suona, non accende il pallino e non
+        # conta nei 200 messaggi. Il cassetto di ieri la colonna non ce
+        # l'ha: si aggiunge, una volta, come `visto_fino`
+        try:
+            con.execute("ALTER TABLE buste ADD COLUMN muta INTEGER NOT NULL DEFAULT 0")
         except sqlite3.OperationalError:
             pass
         con.commit()
@@ -88207,7 +88223,7 @@ def _chat_p2p_ritira(cc, ordine: str, giro: int, io: int, dopo: int,
     if perso:
         dopo = 0
     righe = cc.execute(
-        "SELECT n, da, tipo, busta, quando FROM buste WHERE ordine=? AND giro=? "
+        "SELECT n, da, tipo, busta, quando, muta FROM buste WHERE ordine=? AND giro=? "
         "AND (tipo IN ('saluto','msg') OR (tipo='chiave' AND da=?)) "
         "AND n>? ORDER BY n LIMIT ?",
         (ordine, giro, int(io), int(dopo), P2P_CHAT_RITIRO_MAX)).fetchall()
@@ -88218,9 +88234,12 @@ def _chat_p2p_ritira(cc, ordine: str, giro: int, io: int, dopo: int,
         "letto_fino=MAX(letto_fino, excluded.letto_fino), visto_il=excluded.visto_il",
         (ordine, giro, int(io), fino, adesso))
     cc.commit()
-    return {"buste": [{"n": int(r["n"]), "tipo": r["tipo"],
-                       "mia": int(r["da"]) == int(io), "busta": r["busta"],
-                       "quando": int(r["quando"])} for r in righe],
+    # `muta` solo quando c'e' (8 dic 2026): una reazione, che il telefono
+    # non conta per il pallino. Le altre buste restano com'erano
+    return {"buste": [dict({"n": int(r["n"]), "tipo": r["tipo"],
+                            "mia": int(r["da"]) == int(io), "busta": r["busta"],
+                            "quando": int(r["quando"])},
+                           **({"muta": True} if r["muta"] else {})) for r in righe],
             "fino": fino, "perso": perso}
 
 
@@ -88253,13 +88272,17 @@ def _chat_spunte(cc, ordine: str, giro: int, io: int, altro: int,
 
 
 def _chat_p2p_posa(cc, ordine: str, giro: int, io: int, tipo: str,
-                   busta: str, per: str, adesso: int) -> tuple:
+                   busta: str, per: str, adesso: int, muta: bool = False) -> tuple:
     """UNA BUSTA ENTRA NEL CASSETTO. Pura sulla connessione del
     cassetto. Torna `(200, {n, quando, doppia})` o `(codice, perche')`.
     I TETTI SONO QUI E NON SOLO NEL TELEFONO: un client ritoccato non
     deve poter riempire il disco. La stessa busta rimandata (un invio
     che il telefono non ha visto arrivare) torna il numero di prima e
-    non suona due volte."""
+    non suona due volte.
+    LA BUSTA SILENZIOSA (`muta`, 8 dic 2026): solo un `msg` puo' esserlo,
+    ed e' una reazione. Non conta nei messaggi (`P2P_CHAT_MSG_MAX`): ha
+    il tetto suo (`P2P_CHAT_REAZIONI_MAX`), e la raffica in comune."""
+    muta = bool(muta) and tipo == "msg"
     gia = cc.execute("SELECT n, quando FROM buste WHERE ordine=? AND giro=? AND da=? "
                      "AND busta=?", (ordine, giro, int(io), busta)).fetchone()
     if gia:
@@ -88271,7 +88294,12 @@ def _chat_p2p_posa(cc, ordine: str, giro: int, io: int, tipo: str,
         # (14 nov 2026, audit) il tetto e' di CHI SCRIVE, come per saluti
         # e chiavi: contato sui due insieme, una parte poteva riempirlo
         # da sola e zittire l'altra per il resto dell'ordine
-        if conta("tipo='msg' AND da=?", int(io)) >= P2P_CHAT_MSG_MAX:
+        # le reazioni contano a parte (8 dic 2026): in una disputa i 👍 di
+        # prima non devono togliere la parola
+        if muta:
+            if conta("tipo='msg' AND da=? AND muta=1", int(io)) >= P2P_CHAT_REAZIONI_MAX:
+                return (409, f"{_chat_questo(ordine).capitalize()} ha raggiunto il limite di reazioni")
+        elif conta("tipo='msg' AND da=? AND muta=0", int(io)) >= P2P_CHAT_MSG_MAX:
             return (409, f"{_chat_questo(ordine).capitalize()} ha raggiunto il limite di messaggi")
         if conta("tipo='msg' AND da=? AND quando>?", int(io), adesso - 60) \
                 >= P2P_CHAT_RAFFICA:
@@ -88284,9 +88312,9 @@ def _chat_p2p_posa(cc, ordine: str, giro: int, io: int, tipo: str,
             return (409, f"La chat di {_chat_questo(ordine)} e' stata riaperta troppe volte")
     elif conta("tipo='mod' AND da=?", int(io)) >= P2P_CHAT_MOD_MAX:
         return (409, "La chiave ai moderatori e' gia' stata data troppe volte")
-    n = cc.execute("INSERT INTO buste(ordine, giro, da, tipo, per, busta, quando) "
-                   "VALUES(?,?,?,?,?,?,?)",
-                   (ordine, giro, int(io), tipo, per, busta, adesso)).lastrowid
+    n = cc.execute("INSERT INTO buste(ordine, giro, da, tipo, per, busta, quando, muta) "
+                   "VALUES(?,?,?,?,?,?,?,?)",
+                   (ordine, giro, int(io), tipo, per, busta, adesso, 1 if muta else 0)).lastrowid
     cc.commit()
     return (200, {"n": int(n), "quando": adesso, "doppia": False})
 
@@ -88776,7 +88804,8 @@ async def chat_invia_p2p(req: Request, x_tg_init_data: str = Header(""),
     cc = db_chat()
     try:
         codice, corpo = _chat_p2p_posa(cc, ordine, st["giro"], user["id"], tipo,
-                                       busta, per, int(time.time()))
+                                       busta, per, int(time.time()),
+                                       muta=d.get("muta") is True)
     finally:
         cc.close()
     if codice != 200:
@@ -88790,10 +88819,11 @@ async def chat_invia_p2p(req: Request, x_tg_init_data: str = Header(""),
         finally:
             con.close()
     # LA REAZIONE NON SUONA (7 dic 2026, cantiere chat-risposte): il
-    # telefono la manda con `muta` — il server non sa che e' una reazione,
-    # sa solo che per questa busta l'avviso non parte. Il prossimo
-    # messaggio vero avvisa come sempre (il conto `avvisato_fino` non
-    # si e' mosso)
+    # telefono la manda con `muta` — il server non legge l'emoji ne' a
+    # quale messaggio va, sa solo che questa busta e' SILENZIOSA: l'avviso
+    # non parte, il pallino non si accende, i 200 messaggi non si toccano
+    # (8 dic 2026, colonna `muta`). Il prossimo messaggio vero avvisa come
+    # sempre (il conto `avvisato_fino` non si e' mosso)
     if tipo == "msg" and not corpo["doppia"] and d.get("muta") is not True:
         t = asyncio.create_task(_chat_p2p_avvisa(ordine, st["giro"], st["altro"],
                                                  corpo["n"]))
@@ -89142,8 +89172,9 @@ def _chat_p2p_novita(con, cc, io: int, ordini, accesa: bool = True) -> dict:
         st = _chat_p2p_stato(con, o, io)
         if st["aperta"]:
             if accesa:
+                # una reazione (`muta`, 8 dic 2026) non e' un messaggio nuovo
                 r = cc.execute("SELECT MAX(n) FROM buste WHERE ordine=? AND giro=? "
-                               "AND tipo='msg' AND da<>?",
+                               "AND tipo='msg' AND muta=0 AND da<>?",
                                (o, st["giro"], int(io))).fetchone()
                 ultimi[o] = int((r and r[0]) or 0)
         elif st["perche"] == "finito" or not st["noto"]:

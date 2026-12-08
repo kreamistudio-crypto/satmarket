@@ -36066,11 +36066,17 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   reazione storta non diventa mai una bolla. Vale l'ULTIMA reazione di
   ogni parte su ogni messaggio (`chatScReazioniP2P`). Le reazioni non
   sono bolle, non contano fra i «nuovi» (niente toast, niente
-  vibrazione) né fra i da leggere; il pallino del server le vede come
-  ogni busta. AL SERVER: la reazione parte con `muta: true` nel corpo di
-  `invia`, e l'avviso Telegram non parte (`avvisato_fino` non si muove:
-  il messaggio vero dopo avvisa come sempre); il server non sa che è
-  una reazione, e una busta muta si posa come le altre. LA LEVA
+  vibrazione) né fra i da leggere. AL SERVER: la reazione parte con
+  `muta: true` nel corpo di `invia`, e il server la posa come BUSTA
+  SILENZIOSA (colonna `muta` di `buste`, 8 dic 2026): non legge l'emoji
+  né a quale messaggio va, ma SA che quella busta non suona. Quindi:
+  l'avviso Telegram non parte (`avvisato_fino` non si muove: il
+  messaggio vero dopo avvisa come sempre); il pallino (`_chat_p2p_novita`
+  con `muta=0`, e il ritiro che dice `muta: true` al telefono) non si
+  accende; il tetto dei 200 messaggi (`P2P_CHAT_MSG_MAX`) non la conta,
+  ha il suo (`P2P_CHAT_REAZIONI_MAX`, 400 per parte), e la raffica al
+  minuto resta in comune. Quel che il server sa in più è chi reagisce e
+  quando, non cosa. LA LEVA
   `CHAT_RISPOSTE`, ACCESA di serie, la dice il ritiro (`risposte`):
   spenta o assente, niente tocco sulla bolla, niente menu e niente 😊
   (`chatScRisposteP2P`); citazioni e pillole già arrivate si vedono lo

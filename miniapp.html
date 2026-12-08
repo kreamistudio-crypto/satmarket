@@ -139053,9 +139053,10 @@ function chatScRitiraP2P(id){
     if (esito.adottata) scrivi('chiave ritrovata dalla copia sigillata, la chat continua qui');
     rileggi = !!esito.rileggi;
     /* l'ultimo messaggio dell'altra persona, per il pallino: lo dicono
-       le buste appena ritirate, prima ancora della domanda leggera */
+       le buste appena ritirate, prima ancora della domanda leggera. Una
+       reazione (`muta`, 8 dic 2026) non e' un messaggio: niente pallino */
     for (const b of (d.buste || []))
-      if (b && b.tipo === 'msg' && !b.mia && (b.n | 0) > (p2pChatScUltimi[id] | 0)) p2pChatScUltimi[id] = b.n | 0;
+      if (b && b.tipo === 'msg' && !b.mia && !b.muta && (b.n | 0) > (p2pChatScUltimi[id] | 0)) p2pChatScUltimi[id] = b.n | 0;
     try { await chatScPresentaP2P(id, false); } catch(e) {}
     /* LA CHAT E' DAVANTI AGLI OCCHI: quel che e' arrivato e' visto, e il
        pallino si spegne. Dietro un'altra pagina, ad app nascosta, o col

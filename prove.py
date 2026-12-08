@@ -106631,8 +106631,9 @@ async function fetch(url, opz){
       /* FINITA: lo scambio non e' piu' in corso per una sua parte, o il postino non lo conosce */
       if (!srv.parti[o] || (srv.parti[o].indexOf(io) >= 0 && !srv.vivo)) { finite.push(o); continue; }
       if (srv.parti[o].indexOf(io) < 0) continue;
-      ultimi[o] = Math.max(0, ...srv.buste.filter(b => b.ordine === o && b.tipo === 'msg' && b.da !== io)
-        .map(b => b.n));
+      /* (8 dic 2026) una busta silenziosa — una reazione — non e' un messaggio */
+      ultimi[o] = Math.max(0, ...srv.buste.filter(b => b.ordine === o && b.tipo === 'msg' && b.da !== io
+                                                 && !b.muta).map(b => b.n));
     }
     return rispondi(200, {ok: true, spenta: srv.spenta, ultimi: srv.spenta ? {} : ultimi, finite: finite});
   }
@@ -106654,14 +106655,16 @@ async function fetch(url, opz){
       buste: srv.buste.filter(b => b.ordine === corpo.ordine && b.giro === srv.giro
                                    && b.tipo !== 'mod' && (b.tipo !== 'chiave' || b.da === io)
                                    && b.n > (perso ? 0 : corpo.dopo))
-        .map(b => ({n: b.n, tipo: b.tipo, mia: b.da === io, busta: b.busta, quando: 0}))});
+        .map(b => Object.assign({n: b.n, tipo: b.tipo, mia: b.da === io, busta: b.busta, quando: 0},
+                                b.muta ? {muta: true} : {}))});
   }
   if (url.endsWith('/moderatori')) return rispondi(200, {ok: true, aperta: true, chiavi: srv.moderatori});
   if (url.endsWith('/invia')) {
     const gia = srv.buste.find(b => b.ordine === corpo.ordine && b.da === io && b.busta === corpo.busta);
     if (gia) return rispondi(200, {ok: true, n: gia.n});
     srv.buste.push({n: ++srv.n, ordine: corpo.ordine, giro: srv.giro, da: io, tipo: corpo.tipo,
-                    per: corpo.per || '', busta: corpo.busta});
+                    per: corpo.per || '', busta: corpo.busta,
+                    muta: corpo.tipo === 'msg' && corpo.muta === true});
     return rispondi(200, {ok: true, n: srv.n});
   }
   return rispondi(404, {});
@@ -238645,6 +238648,7 @@ out.aRiceve = [rB.testo, rB.r === idA, 're' in rB];
 /* ===== 2) la reazione: dentro la busta, muta, e non e' un messaggio nuovo ===== */
 toasts = [];
 su('b'); const daLeggerePrima = chatScDaLeggereP2P(chatScDiP2P(ORD));
+const ultimiPrima = p2pChatScUltimi[ORD] | 0;
 su('a'); p2pChatScUltimoInvio = 0;
 await chatScInviaP2P(ORD, '👍', null, {reazione: rB.id});
 const invioE = INVII[INVII.length - 1];
@@ -238652,6 +238656,10 @@ out.invioReazione = [invioE.muta, invioE.tipo, invioE.busta.indexOf(rB.id) < 0,
                      /👍|reazione/.test(JSON.stringify(invioE))];
 cb = await giro('b');
 out.bReazione = [chatScReazioniP2P(cb.msgs)[rB.id], cb.msgs.length, chatScDaLeggereP2P(cb) - daLeggerePrima, toasts.length];
+/* (8 dic 2026, cure della revisione) IL PALLINO: il ritiro non lo
+   sposta per una reazione (la domanda leggera la prova il giudice vero) */
+out.pallino = [ultimiPrima > 0, p2pChatScUltimi[ORD] | 0, ultimiPrima,
+               srv.buste[srv.buste.length - 1].muta === true];
 
 /* ===== 3) LA VISTA di chi compra: una bolla in meno, la citazione e la pillola ===== */
 p2pChatScMenu = '';
@@ -238782,8 +238790,63 @@ def prove_chat_risposte():
     prova("LA REAZIONE NON SUONA: con `muta` (e solo con un True vero) l'avviso non parte", True,
           'if tipo == "msg" and not corpo["doppia"] and d.get("muta") is not True:\n'
           '        t = asyncio.create_task(_chat_p2p_avvisa(' in invia)
-    prova("...e la busta muta si posa come le altre: niente colonne nuove, niente tipi nuovi", (False, False),
-          ("muta" in pezzo("_chat_p2p_posa"), "reazione" in src[src.index("\nP2P_CHAT_TIPI = "):][:200]))
+    prova("...e la busta muta e' SILENZIOSA per il server (8 dic 2026): la rotta la passa al cassetto, "
+          "e un tipo nuovo non c'e'", (True, False),
+          ('busta, per, int(time.time()),\n                                       muta=d.get("muta") is True)'
+           in invia, "reazione" in src[src.index("\nP2P_CHAT_TIPI = "):][:200]))
+
+    # --- 1b) IL CASSETTO VERO (8 dic 2026, cure della revisione): la
+    # reazione non accende il pallino e non mangia i 200 messaggi ------
+    import sqlite3 as _sq
+    amb = {"sqlite3": _sq, "re": re}
+    for riga in re.findall(r"\n((?:P2P_CHAT_[A-Z_]+|FORMA_CHAT_[A-Z]+) = [^\n]+)", src):
+        exec(riga.split("  #")[0], amb)
+    for f in ("_chat_questo", "_chat_p2p_posa", "_chat_p2p_ritira", "_chat_p2p_novita"):
+        exec(_senza_prosa(pezzo(f)), amb)
+    amb["_chat_p2p_stato"] = lambda con, o, io: {"aperta": True, "giro": 0, "perche": "", "noto": True}
+    schema = pezzo("db_chat")
+    prova("la colonna `muta` nasce col cassetto, e il cassetto di ieri la riceve con un ALTER", (True, True),
+          ("                quando INTEGER NOT NULL,\n                muta INTEGER NOT NULL DEFAULT 0\n" in schema,
+           'con.execute("ALTER TABLE buste ADD COLUMN muta INTEGER NOT NULL DEFAULT 0")' in schema))
+    corpo_sch = schema[schema.index('con.executescript("""') + len('con.executescript("""'):]
+    cc = _sq.connect(":memory:")
+    cc.row_factory = _sq.Row
+    cc.executescript(corpo_sch[:corpo_sch.index('""")')])
+    # il cassetto di IERI: la tabella senza la colonna, poi l'ALTER vero
+    vecchio = _sq.connect(":memory:")
+    vecchio.execute("CREATE TABLE buste(n INTEGER PRIMARY KEY AUTOINCREMENT, ordine TEXT NOT NULL, "
+                    "giro INTEGER NOT NULL, da INTEGER NOT NULL, tipo TEXT NOT NULL, per TEXT NOT NULL "
+                    "DEFAULT '', busta TEXT NOT NULL, quando INTEGER NOT NULL)")
+    vecchio.execute("INSERT INTO buste(ordine, giro, da, tipo, busta, quando) VALUES('m1',0,1,'msg','x',1)")
+    vecchio.execute("ALTER TABLE buste ADD COLUMN muta INTEGER NOT NULL DEFAULT 0")
+    prova("...e le buste di ieri valgono messaggi veri (muta 0)", [0],
+          [r[0] for r in vecchio.execute("SELECT muta FROM buste")])
+    posa, ritira, novita = amb["_chat_p2p_posa"], amb["_chat_p2p_ritira"], amb["_chat_p2p_novita"]
+    amb.update({"P2P_CHAT_MSG_MAX": 3, "P2P_CHAT_REAZIONI_MAX": 2, "P2P_CHAT_RAFFICA": 100})
+    A, B, O = 111, 222, "m77"
+    vero = posa(cc, O, 0, A, "msg", "v" * 40, "", 100)
+    reaz = posa(cc, O, 0, B, "msg", "r" * 40, "", 101, muta=True)
+    prova("IL PALLINO: la reazione di B non e' l'ultimo messaggio per A; il messaggio vero di A si' per B",
+          ({O: 0}, {O: vero[1]["n"]}),
+          (novita(None, cc, A, [O])["ultimi"], novita(None, cc, B, [O])["ultimi"]))
+    rit = ritira(cc, O, 0, A, 0, 200)["buste"]
+    prova("...e il ritiro dice `muta` SOLO sulla reazione (le altre buste restano com'erano)",
+          [(vero[1]["n"], False, "muta" in rit[0]), (reaz[1]["n"], True, True)],
+          [(b["n"], b.get("muta", False), "muta" in b) for b in rit])
+    # B: due reazioni (il suo tetto), poi i tre messaggi veri passano lo stesso
+    posa(cc, O, 0, B, "msg", "s" * 40, "", 102, muta=True)
+    oltre_r = posa(cc, O, 0, B, "msg", "t" * 40, "", 103, muta=True)
+    veri_b = [posa(cc, O, 0, B, "msg", ("%02d" % k) * 20, "", 104 + k)[0] for k in range(4)]
+    prova("I 200 MESSAGGI: le reazioni non li toccano — oltre il tetto suo la reazione e' un 409, "
+          "e i messaggi veri passano fino al loro tetto",
+          ((409, "Questo ordine ha raggiunto il limite di reazioni"), [200, 200, 200, 409]),
+          (oltre_r, veri_b))
+    # `muta` vale solo per un messaggio: un saluto «muto» resta un saluto
+    posa(cc, O, 0, A, "saluto", "q" * 40, "", 120, muta=True)
+    prova("...un saluto (o una chiave) non diventa mai silenzioso", [0],
+          [r[0] for r in cc.execute("SELECT muta FROM buste WHERE tipo='saluto'")])
+    prova("il telefono: una reazione ritirata non accende il pallino", True,
+          "if (b && b.tipo === 'msg' && !b.mia && !b.muta && (b.n | 0) > (p2pChatScUltimi[id] | 0))" in mini)
 
     # --- 2) IL TELEFONO: le sentinelle ------------------------------------
     busta = pezzo_js(mini, "function chatScBustaP2P(o, c, testo, quando, f, x){", "\n}\n")
@@ -238870,6 +238933,8 @@ def prove_chat_risposte():
           [True, "msg", True, False], out["invioReazione"])
     prova("...chi la riceve la vede sul messaggio giusto, e NON e' un messaggio da leggere ne' un toast",
           [{"mia": "", "sua": "👍"}, 3, 0, 0], out["bReazione"])
+    prova("...e il pallino di chi la riceve resta dov'era (la busta e' silenziosa nel cassetto)",
+          [True, out["pallino"][2], out["pallino"][2], True], out["pallino"])
     prova("LA VISTA: la reazione non e' una bolla, la citazione dice il testo, la pillola «👍 1», il tocco c'e'",
           [2, True, True, True], out["vista"])
     prova("...il messaggio toccato: le sei reazioni e «↩️ Rispondi», e si accende", [6, True, True], out["menu"])

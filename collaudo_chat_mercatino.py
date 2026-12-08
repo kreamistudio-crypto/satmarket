@@ -1087,7 +1087,8 @@ async def giro():
     async def s15():
         # RISPOSTE E REAZIONI (7 dic 2026, cantiere chat-risposte): sulla
         # rotta vera la leva arriva col ritiro, e la busta `muta` (una
-        # reazione: il server non sa che lo e') non manda l'avviso. Il
+        # reazione: il server non legge l'emoji, sa solo che e'
+        # silenziosa) non manda l'avviso. Il
         # messaggio vero dopo avvisa come sempre. Stessa rotta per le
         # quattro chat del cassetto: basta il mercatino
         n = nuovo_ordine("locked")
@@ -1112,13 +1113,23 @@ async def giro():
         questo = lambda: [chi for chi, t, b in avvisi_chat() if b and f"/?ordine={n}&chat=1" in b[1]]
         prova("LA REAZIONE NON SUONA: la busta muta entra col suo numero, e a chi vende non arriva niente",
               (True, []), (m1.get("n", 0) > 0, questo()))
-        await cs.chiama(invia, C, {"ordine": o, "tipo": "msg", "busta": cs.busta("rr-vero")})
+        # (8 dic 2026, cure della revisione) NIENTE PALLINO: per chi vende
+        # l'ultimo messaggio di chi compra e' ancora zero, e il ritiro
+        # dice `muta` sulla sola reazione
+        r = await cs.chiama(SRV.chat_novita_p2p, V, {"ordini": [o]})
+        prova("...e il pallino di chi vende resta spento", 0, (r.get("ultimi") or {}).get(o))
+        m2 = await cs.chiama(invia, C, {"ordine": o, "tipo": "msg", "busta": cs.busta("rr-vero")})
         await asyncio.sleep(0.5)
         prova("...il messaggio vero dopo avvisa chi vende, una volta", [V], questo())
         b = await cs.chiama(leggi, V, {"ordine": o, "dopo": 0})
-        prova("...e chi vende ritira tutte e due come «msg», chiuse com'erano partite",
-              [("msg", cs.busta("rr-reazione")), ("msg", cs.busta("rr-vero"))],
-              [(x["tipo"], x["busta"]) for x in (b.get("buste") or []) if x["tipo"] == "msg"])
+        prova("...e chi vende ritira tutte e due come «msg», chiuse com'erano partite, "
+              "e la sola reazione col segno `muta`",
+              [("msg", cs.busta("rr-reazione"), True), ("msg", cs.busta("rr-vero"), False)],
+              [(x["tipo"], x["busta"], x.get("muta", False)) for x in (b.get("buste") or [])
+               if x["tipo"] == "msg"])
+        r = await cs.chiama(SRV.chat_novita_p2p, V, {"ordini": [o]})
+        prova("...e adesso il pallino si accende sul messaggio vero, non sulla reazione",
+              (True, m2.get("n")), (m2.get("n", 0) > m1.get("n", 0), (r.get("ultimi") or {}).get(o)))
 
     await sezione(1, "LA LEVA SPENTA", s1)
     await sezione(2, "L'ACCENSIONE AL PAGAMENTO", s2)
