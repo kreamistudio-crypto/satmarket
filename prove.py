@@ -28343,15 +28343,22 @@ def prove_sped_gratis():
     # questa riga sorveglia. Tutti e quattro passano dal lettore unico,
     # quindi «chi normalizza sta in un posto solo» resta vero; un QUINTO
     # fa diventare rossa questa riga, e va guardato allo stesso modo.
+    # E DALL'8 DIC 2026 SONO CINQUE (cantiere solo-locker): l'avviso
+    # dell'estero copiato a settembre (`annuncio_estero_migrato`) la
+    # legge per riconoscere la firma della migrazione — sette zone
+    # tutte uguali — e non fa conti da pagare: decide solo a chi
+    # scrivere. Passa dal lettore unico come gli altri; un SESTO e'
+    # rosso.
     prova("la mappa delle zone la leggono i DUE giudici del conto, le DUE "
-          "del costo standard e nessun altro",
-          4, _SORGENTE.count("_zone_annuncio(a)")
+          "del costo standard, l'avviso dell'estero e nessun altro",
+          5, _SORGENTE.count("_zone_annuncio(a)")
              - _SORGENTE.count("def _zone_annuncio(a)"))
-    prova("...e sono proprio loro", [True, True, True, True],
+    prova("...e sono proprio loro", [True, True, True, True, True],
           ["_zone_annuncio(a)" in pezzo("_zona_offerta"),
            "_zone_annuncio(a)" in pezzo("_tariffa_dichiarata"),
            "_zone_annuncio(a)" in pezzo("_sped_std_mappa"),
-           "_zone_annuncio(a)" in pezzo("_sped_std_estero_diverso")])
+           "_zone_annuncio(a)" in pezzo("_sped_std_estero_diverso"),
+           "_zone_annuncio(a)" in pezzo("annuncio_estero_migrato")])
 
     # IL CLIENT: il giudice unico che alla prima promessa c'era e alla
     # seconda no (buco trovato col cantiere dell'euro). Sono QUATTRO le
@@ -39015,7 +39022,8 @@ def prove_canale_bot():
               "_npub_venditore", "nome_paese", "etichetta_zona",
               "_fmt_sats", "_fmt_eur", "_prezzo_promo", "_slug_categoria",
               "_hashtag_promo", "_firma_venditore", "_tariffa_dichiarata",
-              "_zone_annuncio", "_non_spedisce_casa", "reti_venditore",
+              "_zone_annuncio", "_non_spedisce_casa", "_solo_punto",
+              "_solo_punto_vivo", "reti_venditore",
               "reti_punto", "_lunghezza_visibile", "_quanti_ne_stanno",
               "_tendina_canale", "_cifra_sped_promo", "_reti_punto_promo",
               "_righe_consegna_promo", "_vetrina_venditore",
@@ -63424,6 +63432,7 @@ LEVE_DAL_PANNELLO = frozenset("""
 # Tappo; LINK_PAGAMENTO e' spenta di serie (30 nov 2026): il giorno che si
 # accende per gli utenti, va spiegata nel libro e spostata in LEVE_NEL_LIBRO
 LEVE_INTERNE = frozenset("""
+    AVVISO_ESTERO_MIGRATO
     BANNER_LINK_VIETATI BANNER_TEST_LINK BANNER_TEST_TESTO BLOSSOM_SERVER
     P2P_BLOCCO_AUTO_MAX_EURO SALVADANAIO_ALLARME_USCITE_EURO
     DB_BUSY_TIMEOUT DM_NIP04_RISERVA FONDATORI GIROCONTO_TETTO_SATS
@@ -64104,6 +64113,183 @@ def prove_cassa_strada_chiusa():
                       oa.get("casaZero", {}).get("spedizione_sats")])
 
 
+def prove_solo_locker():
+    """«SPEDISCO SOLO AL LOCKER / PUNTO DI RITIRO» E L'AVVISO
+    DELL'ESTERO COPIATO (8 dic 2026, cantiere solo-locker).
+
+    Un venditore credeva di aver detto «solo InPost» e si e' ritrovato
+    la spedizione a un indirizzo aperta, e l'estero allo stesso prezzo.
+    Non era un guasto (la casa e' sempre aperta dal 18 set, l'estero l'ha
+    copiato la migrazione A del 17 set) ma la frase il form non la
+    sapeva dire. Qui i giudici puri e le cuciture; la cosa vera — rotte,
+    preventivo, cassa, Modifica, avviso — la fa girare
+    `collaudo_solo_locker.py`."""
+    print("\n[solo al locker, e l'avviso dell'estero copiato]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    srv = _SORGENTE
+
+    # ---- 1) la spunta dal payload: nasce solo da un gesto ------------
+    sp = reale("solo_punto_da_payload")
+    prova("chiave assente: 0 (i client di ieri)", 0, sp({}, "spedizione"))
+    for v in (0, "", None, "0", "no", False):
+        prova(f"valore {v!r}: 0", 0, sp({"solo_punto": v}, "spedizione"))
+    for v in (1, True, "1", "on"):
+        prova(f"valore {v!r}: 1", 1, sp({"solo_punto": v}, "entrambe"))
+    prova("senza spedizione non vuol dire niente", 0,
+          sp({"solo_punto": 1}, "ritiro"))
+    prova("con «non spedisco in Italia» vince la spunta piu' vecchia", 0,
+          sp({"solo_punto": 1}, "spedizione", 1))
+    tieni = reale("tieni_solo_casa")
+    prova("le zone di un annuncio solo al locker: la sola casa",
+          {"dom": (2000, 0.0)},
+          tieni({"dom": (2000, 0.0), "eu": (9000, 0.0), "asia": (1, 0.0)}))
+    prova("...e senza casa nessuna zona", {}, tieni({"eu": (9000, 0.0)}))
+
+    # ---- 2) le porte: l'estero chiuso, e la casa solo con un locker --
+    amb = {"json": json, "ZONE_SPEDIZIONE": CATALOGHI_ZONE["ZONE_SPEDIZIONE"]}
+    for n in ("_zone_annuncio", "_non_spedisce_casa", "_solo_punto",
+              "_solo_punto_vivo", "_zona_offerta"):
+        exec(pezzo(n), amb)
+    zone = json.dumps({"dom": {"sats": 2000}, "eu": {"sats": 9000}})
+    base = {"consegna": "spedizione", "spedizione_zone": zone,
+            "non_spedisce_casa": 0}
+    solo = dict(base, solo_punto=1)
+    prova("senza spunta: casa ed Europa aperte", (True, True),
+          (amb["_zona_offerta"](base, "dom"), amb["_zona_offerta"](base, "eu")))
+    prova("con la spunta l'Europa e' chiusa anche se la mappa la porta",
+          (True, False),
+          (amb["_zona_offerta"](solo, "dom"), amb["_zona_offerta"](solo, "eu")))
+    prova("una riga senza la colonna (un elenco di ieri) resta aperta",
+          (False, True), (amb["_solo_punto"](base),
+                          amb["_zona_offerta"](base, "eu")))
+    prova("vivo solo con una rete di punti: senza, la casa riapre",
+          (True, False, False),
+          (amb["_solo_punto_vivo"](solo, ["InPost"]),
+           amb["_solo_punto_vivo"](solo, []),
+           amb["_solo_punto_vivo"](base, ["InPost"])))
+    # controprova: senza la riga dell'estero chiuso la prova diventa rossa
+    rotto = pezzo("_zona_offerta").replace('        if a["solo_punto"]:\n'
+                                           '            return False\n',
+                                           '        pass\n')
+    amb2 = dict(amb)
+    exec(rotto, amb2)
+    prova("controprova: tolta la cintura, l'Europa si riapre", True,
+          amb2["_zona_offerta"](solo, "eu"))
+
+    # ---- 3) le cuciture del server -----------------------------------
+    prova("la colonna nasce con la sua migrazione, a 0", True,
+          '"solo_punto INTEGER DEFAULT 0")' in srv)
+    prova("la vetrina la porta al client", True, '"a.solo_punto, "' in srv)
+    prova("la cassa la dice no due volte: il mono e il carrello", 2,
+          srv.count("raise HTTPException(400, MSG_SOLO_PUNTI)"))
+    prova("il preventivo, in Italia, lascia la sola via punto", True,
+          'if a_casa and punto and any(_solo_punto(a) for a, _ in righe):\n'
+          '            vie = ("punto",)' in srv)
+    prova("pubblica e modifica buttano l'estero e la tariffa punto", 2,
+          srv.count("        zone = tieni_solo_casa(zone)\n"
+                    "        punto_sats, punto_eur, punto_dich = 0, 0.0, 0"))
+    prova("la Modifica conserva a chiave assente", True,
+          'if "solo_punto" in d:\n        solo_punto = solo_punto_da_payload('
+          in srv)
+    prova("il canale tace la riga «a un indirizzo»", True,
+          "solo = _solo_punto_vivo(a, reti)" in srv)
+    motivi_srv = re.search(r"SPED_STD_MOTIVI = \(([^)]*)\)", srv).group(1)
+    prova("il costo standard lascia stare chi spedisce solo al locker",
+          (True, True, True),
+          ('"solo_punto"' in motivi_srv,
+           "  solo_punto: ['che spedisce solo al locker'," in mini,
+           "  solo_punto: ['spedisce solo al locker'," in mini))
+
+    # ---- 4) il client --------------------------------------------------
+    prova("la riga di casa dice la strada", True,
+          '<span id="sellSpedViaNome">📦 A un indirizzo</span> · '
+          '<span id="sellSpedDomNome">Italia</span>' in mini)
+    prova("la spunta vive DENTRO il campo del punto (solo chi ha un locker)",
+          True, mini.index('id="sellSpedPuntoField"')
+          < mini.index('id="sellSoloPunto"')
+          < mini.index('<details class="sped-intl" id="sellIntl">'))
+    prova("la chiave parte solo se la spunta si vede", True,
+          "if (sp.vis && !inAsta) out.solo_punto = sp.on ? 1 : 0;" in mini)
+    prova("accesa, l'estero e la tariffa punto non partono", (True, True),
+          ("const v = (inAsta || sp.on) ? ''" in mini,
+           "const vp = sp.on ? ''" in mini))
+    prova("la Modifica ritrova la spunta", True,
+          "el('sellSoloPunto').checked = _spedisce && !!l.soloPunto;" in mini)
+    js = (pezzo_js(mini, "function zonaOfferta(l, z){", "\n}\n") + "\n}\n"
+          + pezzo_js(mini, "const soloPuntoVivo = l =>", "\n"))
+    r = _node_banco(js + """
+const sp = {consegna:'spedizione', zoneSped:{eu:{sats:9000}}, noSpedCasa:false};
+const so = Object.assign({}, sp, {soloPunto:true, retiPunto:['InPost']});
+const sz = Object.assign({}, so, {retiPunto:[]});
+console.log(JSON.stringify([zonaOfferta(sp,'eu'), zonaOfferta(so,'eu'),
+  zonaOfferta(so,'dom'), soloPuntoVivo(so), soloPuntoVivo(sz),
+  soloPuntoVivo(sp)]));""")
+    if r is None:
+        salta("il client: le due porte in node", "node non c'e'")
+    else:
+        prova("il client: Europa aperta, poi chiusa dalla spunta; vivo solo "
+              "con una rete", [True, False, True, True, False, False], r)
+
+    # ---- 5) l'avviso dell'estero copiato --------------------------------
+    amb = {"json": json, "html": __import__("html"),
+           "ZONE_SPEDIZIONE": CATALOGHI_ZONE["ZONE_SPEDIZIONE"],
+           "nome_paese": CATALOGHI_ZONE["nome_paese"],
+           "ZONE_MIGRATE_PRIMA_DI": 1789603200}
+    for n in ("_zone_annuncio", "_non_spedisce_casa", "_solo_punto",
+              "origine_annuncio", "annuncio_estero_migrato",
+              "testo_avviso_estero"):
+        exec(pezzo(n), amb)
+    tutte = {z: {"sats": 3000} for z in CATALOGHI_ZONE["ZONE_SPEDIZIONE"]}
+
+    def ann(**k):
+        a = {"stato": "attivo", "consegna": "spedizione", "creato": 1,
+             "contatto_nostr": "", "fonte": "", "non_spedisce_casa": 0,
+             "solo_punto": 0, "spedizione_zone": json.dumps(tutte)}
+        a.update(k)
+        return a
+    em = amb["annuncio_estero_migrato"]
+    senza = {z: v for z, v in tutte.items() if z != "oceania"}
+    casi = [("migrato", ann(), True),
+            ("casa riscritta dal costo standard", ann(spedizione_zone=json.dumps(
+                dict(tutte, dom={"sats": 5000}))), True),
+            ("un continente svuotato", ann(spedizione_zone=json.dumps(senza)),
+             False),
+            ("cifre sue", ann(spedizione_zone=json.dumps(
+                dict(tutte, eu={"sats": 1}))), False),
+            ("nato il 17 set", ann(creato=1789603200), False),
+            ("venduto", ann(stato="venduto"), False),
+            ("da Nostr", ann(contatto_nostr="npub1x"), False),
+            ("da un negozio collegato", ann(fonte="woo"), False),
+            ("non spedisce in Italia", ann(non_spedisce_casa=1), False),
+            ("solo al locker", ann(solo_punto=1), False),
+            ("solo ritiro", ann(consegna="ritiro"), False),
+            ("JSON storto", ann(spedizione_zone="{storto"), False)]
+    prova("chi riceve l'avviso: la firma della migrazione, e nient'altro",
+          [(n, e) for n, _, e in casi], [(n, em(a)) for n, a, _ in casi])
+    t1 = amb["testo_avviso_estero"](["Lampada <b>"])
+    t7 = amb["testo_avviso_estero"]([f"T{i}" for i in range(7)], "ES")
+    prova("il testo: singolare, titolo scappato, la strada per svuotarlo",
+          (True, True, True, True),
+          ("Hai 1 annuncio pubblicato prima del 17 settembre che spedisce"
+           in t1, "Lampada &lt;b&gt;" in t1,
+           "«🌍 Spedizione internazionale»" in t1,
+           "«Spedisco solo al locker / punto di ritiro»" in t1))
+    prova("...plurale, cinque titoli e «e altri», il paese di casa",
+          (True, True, False, True, True),
+          ("Hai 7 annunci" in t7, "• T4" in t7, "• T5" in t7,
+           "… e altri 2" in t7, "dell'Italia" not in t7))
+    prova("la leva nasce ACCESA e il config d'esempio la scrive", (True, True),
+          ("    AVVISO_ESTERO_MIGRATO = True\n" in srv,
+           "\nAVVISO_ESTERO_MIGRATO = True\n"
+           in open("config_esempio.py", encoding="utf-8").read()))
+    prova("...mai sul collaudo, e il timbro prima di mandare", (True, True),
+          ("if not AVVISO_ESTERO_MIGRATO or MODALITA_COLLAUDO or "
+           "PROVA_SOLO_IDS:" in srv,
+           srv.index("(TIMBRO_AVVISO_ESTERO, str(int(time.time()))))")
+           < srv.index("await notifica(\n                    tg_id, "
+                       "testo_avviso_estero(")))
+
+
 def prove_casa_vuota_gratis():
     """CASA VUOTA VUOL DIRE GRATIS (18 set 2026, decisione di Andrea che
     ROVESCIA il 17).
@@ -64297,6 +64483,9 @@ def prove_casa_vuota_gratis():
         " anche_digitale: 0, servizio_dove: '', durata_min: 0});\n"
         "let NODI = {};\n"
         "const el = id => NODI[id] || null;\n"
+        # la spunta «solo al locker» (8 dic 2026), quella VERA: senza il
+        # campo del punto in pagina non si vede, e tutto resta com'era
+        + _pz("function soloPuntoForm(){")
         + _pz("function aggiornaSpedHint(){")
         + _pz("function consegnaPayload(){") +
         "const out = {};\n"
@@ -148536,6 +148725,7 @@ def prove_spedizione_standard():
         exec(src[i:src.index(fine, i) + len(fine)], amb)
     for nome in ("non_spedisce_casa_da_payload", "zone_json",
                  "origine_annuncio", "nome_origine", "_non_spedisce_casa",
+                 "_solo_punto",
                  "_zone_annuncio", "spedizione_standard_leggi",
                  "spedizione_standard_da_payload",
                  "spedizione_standard_json", "_sped_std_escluso",
@@ -213670,6 +213860,7 @@ def prove_modifica_massiva():
         i = src.index(inizio)
         exec(src[i:src.index(fine, i) + len(fine)], amb)
     for nome in ("origine_annuncio", "nome_origine", "_non_spedisce_casa",
+                 "_solo_punto",
                  "_sped_std_escluso", "senza_condizione", "_mm_ids",
                  "_mm_intero", "_mm_euro", "_mm_percento", "_mm_parametri",
                  "_mm_percento_su", "_mm_escluso", "_mm_gesto",
@@ -220555,6 +220746,7 @@ def prove_canali_rich():
               "_npub_breve", "_npub_venditore", "nome_paese", "etichetta_zona",
               "_fmt_sats", "_fmt_eur", "_prezzo_promo", "_slug_categoria", "_hashtag_promo",
               "_firma_venditore", "_tariffa_dichiarata", "_zone_annuncio", "_non_spedisce_casa",
+              "_solo_punto", "_solo_punto_vivo",
               "reti_venditore", "reti_punto", "_lunghezza_visibile", "_quanti_ne_stanno",
               "_corpo_tendina_rich", "_tendina_canale", "_rich_da_testo", "_rich_con_foto",
               "_cifra_sped_promo", "_reti_punto_promo", "_righe_consegna_promo",
@@ -220901,6 +221093,7 @@ def prove_cerco_canali():
               "_npub_breve", "_npub_venditore", "nome_paese", "etichetta_zona",
               "_fmt_sats", "_fmt_eur", "_prezzo_promo", "_slug_categoria", "_hashtag_promo",
               "_firma_venditore", "_tariffa_dichiarata", "_zone_annuncio", "_non_spedisce_casa",
+              "_solo_punto", "_solo_punto_vivo",
               "reti_venditore", "reti_punto", "_lunghezza_visibile", "_quanti_ne_stanno",
               "_tendina_canale", "_cifra_sped_promo", "_reti_punto_promo",
               "_righe_consegna_promo", "_vetrina_venditore", "link_telegram", "_caption_canale",
@@ -249076,7 +249269,7 @@ CATEGORIE = {
     numeri_negozio racconto_girato racconti_bozza storia_dal_link
     consigliati salti_home link_invito_canale foglio_satispay guardia_is_bot altri_scorrimento widget ricerca
     condivisione_venditore condividi_col_link link_dentro_telegram
-    zona_comune_in_modifica cassa_strada_chiusa casa_vuota_gratis
+    zona_comune_in_modifica cassa_strada_chiusa casa_vuota_gratis solo_locker
     spedizione_standard cambio_converte paga_ora apri_nel_wallet
     prova_wallet catalogo_esterno modulo_negozio canale_comunita
     podio_sfondo introduzioni_leggibili filtri_prezzo_convertono
@@ -251073,6 +251266,7 @@ def main():
               prove_zona_comune_in_modifica,
               prove_cassa_strada_chiusa,
               prove_casa_vuota_gratis,
+              prove_solo_locker,
               prove_spedizione_standard,
               prove_cambio_converte,
               prove_paga_ora, prove_apri_wallet_p2p, prove_foglio_pagato_p2p, prove_apri_nel_wallet,

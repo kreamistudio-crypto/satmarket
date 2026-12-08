@@ -21110,6 +21110,43 @@
   di casa lo scrive il solo `aggiornaSpedHint`. Vedi Cantieri, «Casa
   vuota vuol dire gratis».
 
+  SOLO AL LOCKER (8 dic 2026, caso dal campo: un venditore credeva di
+  aver spedito «solo InPost», e la sua scheda diceva anche indirizzo
+  ed estero allo stesso prezzo). Colonna `annunci.solo_punto`
+  (INTEGER, default 0): la spunta «Spedisco solo al locker / punto di
+  ritiro» nel cassetto della via punto del form. Giudici:
+  `solo_punto_da_payload(d, consegna, no_casa)` (solo con la
+  spedizione, mai insieme a `non_spedisce_casa`, che vince),
+  `tieni_solo_casa(zone)` (al salvataggio i continenti cadono e la
+  tariffa del locker e' quella di casa: `spedizione_punto_dichiarata`
+  a 0), `_solo_punto(a)` (tollerante sulla colonna che manca) e
+  `_solo_punto_vivo(a, reti)`: LA SPUNTA VALE SOLO SE IL VENDITORE HA
+  UNA RETE DI PUNTI. Toglie InPost dalle sue reti e la casa si
+  riapre da sola, senza che nessuno ritocchi l'annuncio: un annuncio
+  invendibile per una rete tolta sarebbe peggio di uno che spedisce
+  anche a casa. Le porte: `_strade_preventivo` lascia la sola via
+  «punto», `_compra_set` e la compra mono rispondono 400
+  `MSG_SOLO_PUNTI` alla via casa (con `_reti_punto_venditore`), e
+  `_zona_offerta` chiude i continenti come cintura (anche
+  `zonaOfferta` nel client). Le schede (`righeInfoSpedizione`,
+  `_righe_consegna_promo` del canale) non nominano l'indirizzo.
+  All'asta la spunta non si offre (nasce `{"dom": 0}`). Il costo
+  standard e la modifica massiva saltano questi annunci col motivo
+  `solo_punto`. La strada del 4 dic «Preferisco riceverlo a un
+  indirizzo» (ordine gia' fatto, chiede chi compra e accetta chi
+  vende) resta com'e': e' un accordo fra i due, non una porta.
+  L'AVVISO DELL'ESTERO COPIATO: la migrazione A del 17 set 2026 aveva
+  copiato la tariffa di casa sui sette continenti; il 8 dic erano 138
+  annunci attivi. `annuncio_estero_migrato(a)` riconosce la firma
+  (creato prima del 17 set, sette zone estere tutte presenti e tutte
+  allo stesso valore, niente import, niente spunte), e un giro di
+  avvio una volta sola (`avviso_estero_migrato`, timbro
+  `avviso:estero_migrato` in `impostazioni`, scritto PRIMA di
+  mandare) scrive a ogni venditore un messaggio con i suoi titoli e
+  il tasto sull'annuncio. Leva `AVVISO_ESTERO_MIGRATO`, accesa di
+  serie (testo chiesto da Andrea), mai in collaudo ne' con
+  `PROVA_SOLO_IDS`. Vedi Cantieri, «Solo al locker».
+
   IL SUPPLEMENTO PER PEZZO (ago 2026, caso dal campo: il riso da 4 kg
   venduto a sacchi con la spedizione di UNO solo dichiarata — chi ne
   comprava dieci pagava la spedizione di uno, e ci rimetteva il

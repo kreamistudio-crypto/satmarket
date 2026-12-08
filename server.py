@@ -13368,6 +13368,22 @@ def init_db():
                     "non_spedisce_casa INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
+    # `solo_punto` (8 dic 2026, cantiere solo-locker): LA SPUNTA
+    # «Spedisco solo al locker / punto di ritiro». Un venditore credeva
+    # di aver detto «solo InPost» e si e' ritrovato la spedizione a un
+    # indirizzo aperta: quella frase il form non l'aveva mai saputa
+    # dire, perche' la casa e' SEMPRE aperta (18 set) e il punto era
+    # solo una strada IN PIU'. Questa colonna chiude la strada «a un
+    # indirizzo» — in Italia e all'estero — e lascia la sola via punto.
+    # Nasce a 0 su tutti, NESSUN TRAVASO: chi non l'ha spuntata resta
+    # com'era. Vale solo se il venditore ha davvero una rete di punti
+    # (`_solo_punto_vivo`): senza, l'annuncio non si comprerebbe da
+    # nessuna parte, e la casa resta aperta.
+    try:
+        con.execute("ALTER TABLE annunci ADD COLUMN "
+                    "solo_punto INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     # Migrazione categorie (lug 2026): il set nuovo rinomina tre voci
     # vecchie, le altre restano com'erano. COLLATE NOCASE raddrizza
     # anche le maiuscole storte dei vecchi import ('casa' minuscola,
@@ -26478,6 +26494,37 @@ def non_spedisce_casa_da_payload(d: dict, consegna: str) -> int:
     return 1 if v in (1, True, "1", "true", "on") else 0
 
 
+def solo_punto_da_payload(d: dict, consegna: str, no_casa: int = 0) -> int:
+    """LA SPUNTA «Spedisco solo al locker / punto di ritiro» (8 dic
+    2026, cantiere solo-locker): 1 solo se chi vende l'ha DETTO, su una
+    consegna che spedisce.
+
+    Gemella di `non_spedisce_casa_da_payload`, e col suo stesso patto:
+    ASSENTE = 0, il vuoto non chiude mai niente. Le due spunte non
+    stanno insieme — «non spedisco in Italia» vuole un continente
+    pieno, «solo al locker» li chiude tutti — e se arrivassero tutte e
+    due vince la piu' vecchia, perche' e' quella che il form di ieri sa
+    ritrovare. Pura e senza await: la chiamano pubblica e modifica, e
+    nella modifica la chiave ASSENTE vuol dire «conserva» (il client
+    di ieri in cache non la conosce), cosa che decide il chiamante."""
+    if consegna not in ("spedizione", "entrambe") or no_casa:
+        return 0
+    v = d.get("solo_punto")
+    return 1 if v in (1, True, "1", "true", "on") else 0
+
+
+def tieni_solo_casa(zone: dict) -> dict:
+    """Le zone di un annuncio «solo al locker»: resta la sola casa.
+
+    I locker che conosciamo sono italiani (`_tariffa_dichiarata`, «IL
+    PUNTO VIENE PRIMA»), quindi chi spedisce solo ai punti all'estero
+    non spedisce: una tariffa per l'Asia rimasta scritta nella mappa
+    sarebbe una porta aperta su una strada che non esiste. La copia
+    di casa invece RESTA — e' il prezzo del locker, letto da card,
+    NIP-99 e canale come il costo di spedizione di sempre."""
+    return {z: v for z, v in zone.items() if z == "dom"}
+
+
 def guardia_almeno_una_zona(consegna: str, zone: dict, no_casa: int = 0):
     """Chi NON spedisce a casa deve dire ALMENO una zona estera.
 
@@ -26660,13 +26707,15 @@ def spedizione_standard_json(std) -> str:
 # aperto su un articolo a spedizione gratis deve sentirsi dire «gratis»,
 # che e' la ragione per cui anche a ordine chiuso restera' com'e'.
 SPED_STD_MOTIVI = ("nostr", "negozio", "asta", "ritiro", "digitale",
-                   "servizio", "senza_consegna", "no_casa", "gratis",
+                   "servizio", "senza_consegna", "no_casa", "solo_punto",
+                   "gratis",
                    "revisione", "ordine", "cambio", "uguale", "cambiato")
 
 # I campi da cui dipende un piano: se uno cambia fra l'anteprima di
 # questa richiesta e la sua transazione, l'articolo resta com'era
 # («cambiato») invece di prendersi dei numeri pensati per un altro.
 _SPED_STD_ISTANTANEA = ("stato", "valuta", "consegna", "non_spedisce_casa",
+                        "solo_punto",
                         "spedizione_sats", "spedizione_eur",
                         "spedizione_punto_sats", "spedizione_punto_eur",
                         "spedizione_punto_dichiarata",
@@ -26703,6 +26752,12 @@ def _sped_std_escluso(a, vivi: int, cambio: float) -> str:
                 "servizio": "servizio"}.get(consegna, "senza_consegna")
     if _non_spedisce_casa(a):
         return "no_casa"
+    # (8 dic 2026) «solo al locker»: li' il costo di casa E' il costo del
+    # locker, e lo standard di negozio e' il prezzo verso un indirizzo —
+    # ricoprirlo vorrebbe dire cambiare un numero che chi vende ha
+    # scritto pensando a un'altra strada
+    if _solo_punto(a):
+        return "solo_punto"
     if not (a["spedizione_sats"] or a["spedizione_eur"]):
         return "gratis"
     if a["stato"] != "attivo":
@@ -38316,6 +38371,24 @@ def corriere_compatibile(rete: str, corriere: str) -> bool:
 # resta invece del solo no.
 MSG_NIENTE_PUNTI = ("Questo venditore non spedisce ai punti di ritiro: "
                     "scegli la spedizione a un indirizzo")
+# il rovescio (8 dic 2026, cantiere solo-locker): chi vende ha spuntato
+# «Spedisco solo al locker / punto di ritiro», e la cassa la strada a
+# un indirizzo nemmeno la offre — questo e' il no per la pagina rimasta
+# aperta da prima e per il body scritto a mano
+MSG_SOLO_PUNTI = ("Questo venditore spedisce solo a un locker o a un "
+                  "punto di ritiro: sceglilo qui sopra.")
+
+
+def _reti_punto_venditore(con, venditore_id) -> list:
+    """Le reti di punti a cui QUESTO venditore consegna: la lettura
+    della cassa, in un posto solo per il no di «solo al locker». Una
+    SELECT e nient'altro: si chiama prima della invoice, il patto del
+    ricontrollo senza await."""
+    sp = con.execute("SELECT spedizionieri, spedizioniere FROM utenti "
+                     "WHERE tg_id=?", (venditore_id,)).fetchone()
+    return reti_punto(reti_venditore(
+        sp["spedizionieri"], sp["spedizioniere"],
+        rete_barattolo_viva())) if sp else []
 
 
 def frase_corriere_sbagliato(rete: str, corriere: str) -> str:
@@ -38746,6 +38819,9 @@ CAMPI_VETRINA = (
     # card e alla scheda, che «Spedizione gratuita» lo dicono solo se
     # la strada di casa e' viva, e al form che la deve ritrovare
     "a.non_spedisce_casa, "
+    # «solo al locker» (8 dic 2026): la scheda toglie la riga «a un
+    # indirizzo» e il form di Modifica ritrova la spunta
+    "a.solo_punto, "
     "a.anche_digitale, a.condizione, a.regione, "
     # IL DOVE E IL QUANTO DELLA PRESTAZIONE, ago 2026. Erano scritti in
     # colonna dal form e non uscivano da nessuna parte: tornavano solo
@@ -40471,6 +40547,13 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
                                      nuovo=True)
     no_casa = non_spedisce_casa_da_payload(d, consegna)
     guardia_almeno_una_zona(consegna, zone, no_casa)
+    # «SOLO AL LOCKER» (8 dic 2026, cantiere solo-locker): l'estero e la
+    # tariffa punto a parte non hanno un posto dove valere — il costo
+    # di casa E' il costo del locker, e cosi' lo leggono card e NIP-99
+    solo_punto = solo_punto_da_payload(d, consegna, no_casa)
+    if solo_punto:
+        zone = tieni_solo_casa(zone)
+        punto_sats, punto_eur, punto_dich = 0, 0.0, 0
     guardia_venditore_digitale(user["id"], consegna, anche_dig)
     condizione = guardia_zona_condizione(d, consegna)
     quantita = quantita_da_payload(d)
@@ -40507,6 +40590,9 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
         # vincitore non passa dal foglio di acquisto, e una tariffa
         # estera scritta li' sarebbe una promessa che nessun conto legge.
         no_casa = 0
+        # l'asta passa dal vincitore e non dalla cassa: niente locker
+        # obbligato, la consegna si sceglie dopo (8 dic 2026)
+        solo_punto = 0
         if consegna in ("spedizione", "entrambe"):
             zone = {"dom": (0, 0.0)}
     # L'ABBONAMENTO A UN CANALE (20 nov 2026): la casella, col suo 400
@@ -40721,6 +40807,11 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     if domande:
         con.execute("UPDATE annunci SET domande=? WHERE id=?",
                     (domande, annuncio_id))
+    # «solo al locker» (8 dic 2026): stesso UPDATE a parte, stessa
+    # transazione — solo quando c'e', il default della colonna e' 0
+    if solo_punto:
+        con.execute("UPDATE annunci SET solo_punto=1 WHERE id=?",
+                    (annuncio_id,))
     # come vuole ricevere per questo oggetto (9 nov 2026): stesso UPDATE
     # a parte, stessa transazione
     if incasso_da_payload(d):
@@ -43605,6 +43696,21 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
                                          "spedizione_extra_eur"))):
         extra_sats = a["spedizione_extra_sats"]
         extra_eur = a["spedizione_extra_eur"]
+    # «SOLO AL LOCKER» (8 dic 2026), il patto del punto qui sopra: il
+    # client di ieri in cache la chiave non la manda, e un ritocco al
+    # titolo non deve riaprire la strada a un indirizzo. Si conserva
+    # solo dove puo' ancora valere (una consegna che spedisce, senza la
+    # spunta «non spedisco in Italia»); poi la stessa cintura di
+    # pubblica, PRIMA dell'UPDATE che scrive zone e tariffa punto.
+    if "solo_punto" in d:
+        solo_punto = solo_punto_da_payload(d, consegna, no_casa)
+    else:
+        solo_punto = 1 if (_solo_punto(a)
+                           and consegna in ("spedizione", "entrambe")
+                           and not no_casa) else 0
+    if solo_punto:
+        zone = tieni_solo_casa(zone)
+        punto_sats, punto_eur, punto_dich = 0, 0.0, 0
     in_corso = _ordini_vivi_annuncio(
         con, annuncio_id, ("released", "refunded", "annullato"), esclusi=True)
     con.close()
@@ -43820,6 +43926,9 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     if domande is not None:
         con.execute("UPDATE annunci SET domande=? WHERE id=?",
                     (domande, annuncio_id))
+    # (8 dic 2026) «solo al locker»: deciso qui sopra, si scrive sempre
+    con.execute("UPDATE annunci SET solo_punto=? WHERE id=?",
+                (solo_punto, annuncio_id))
     # (9 nov 2026) l'incasso dell'annuncio si tocca solo se il payload lo
     # dice: un client di prima non lo cancella
     if "incasso" in d:
@@ -50239,6 +50348,15 @@ def _leve_stato():
                          "dichiarato; partito una volta non riparte",
                   spento="nessun messaggio: chi non dichiara lo scopre "
                          "dal foglio quando pubblica"),
+            # L'ESTERO MIGRATO (8 dic 2026, cantiere solo-locker)
+            _leva("Avviso dell'estero copiato a settembre",
+                  "AVVISO_ESTERO_MIGRATO", AVVISO_ESTERO_MIGRATO,
+                  acceso="un messaggio, una volta sola, ai venditori con "
+                         "annunci di prima del 17 set che hanno ancora "
+                         "l'estero copiato dalla migrazione; partito una "
+                         "volta non riparte",
+                  spento="nessun messaggio: lo scopre chi guarda la "
+                         "tendina «Info di spedizione»"),
             _leva("«Chiedi al venditore» InPost o Poste",
                   "RICHIESTA_PUNTI", bool(RICHIESTA_PUNTI),
                   acceso="alla cassa di chi ai punti non consegna la riga "
@@ -52989,6 +53107,182 @@ def _non_spedisce_casa(a) -> bool:
         return False
 
 
+# L'AVVISO DELL'ESTERO MIGRATO (8 dic 2026, cantiere solo-locker). La
+# migrazione A delle zone (17 set 2026, decisione di Andrea: vedi
+# `init_db`, «LE ZONE DI SPEDIZIONE») ha copiato il costo di casa su
+# tutti e sette i continenti degli annunci che spedivano. Il prezzo si
+# dichiarava invece di nasconderlo, ma i venditori non l'hanno mai
+# saputo: dal 26 nov la tendina «🚚 Info di spedizione» lo mostra, e il
+# primo che se n'e' accorto ha creduto a un errore nostro. Qui glielo
+# si dice, UNA VOLTA, a chi ha ancora l'estero come la migrazione l'ha
+# lasciato (138 annunci attivi l'8 dic). Il timbro sta in
+# `impostazioni`, come le migrazioni una-tantum: si scrive PRIMA di
+# mandare — un riavvio a meta' perde qualche avviso, non ne raddoppia
+# nessuno.
+# ACCESA di serie (la regola delle leve nuove, 14 nov 2026): solo un
+# False scritto nel config la spegne. Non parte MAI sul collaudo ne' in
+# MODALITA_COLLAUDO: li' gli utenti sono di prova, e il timbro di una
+# copia non deve valere per la produzione.
+try:
+    from config import AVVISO_ESTERO_MIGRATO
+    AVVISO_ESTERO_MIGRATO = AVVISO_ESTERO_MIGRATO is not False
+except ImportError:
+    AVVISO_ESTERO_MIGRATO = True
+TIMBRO_AVVISO_ESTERO = "avviso:estero_migrato"
+# l'inizio del 17 set 2026 (UTC): il giorno del deploy delle zone. Gli
+# annunci nati dopo l'estero l'hanno scritto da se' — o col Duplica di
+# uno vecchio, ed e' il residuo che si accetta: lo hanno visto nel form
+ZONE_MIGRATE_PRIMA_DI = 1789603200
+
+
+def annuncio_estero_migrato(a) -> bool:
+    """Questo annuncio ha ANCORA l'estero come l'ha lasciato la
+    migrazione A? Pura, la fa girare un banco.
+
+    LA FIRMA DELLA MIGRAZIONE: tutte e sette le zone estere presenti e
+    TUTTE ALLA STESSA CIFRA. Non «uguali alla casa»: il costo standard
+    del negozio (24 set 2026) ha riscritto la casa lasciando l'estero
+    com'era, e quegli annunci sono migrati lo stesso. Chi ha svuotato
+    anche un solo continente ci ha messo le mani, e non ha niente da
+    sentirsi dire. Fuori anche chi non e' nato qui (Nostr e i negozi
+    collegati: li' comanda la fonte), chi non spedisce in Italia e chi
+    spedisce solo al locker."""
+    try:
+        if a["stato"] != "attivo":
+            return False
+        if a["consegna"] not in ("spedizione", "entrambe"):
+            return False
+        if int(a["creato"] or 0) >= ZONE_MIGRATE_PRIMA_DI:
+            return False
+        if origine_annuncio(a):
+            return False
+    except (KeyError, IndexError, TypeError, ValueError):
+        return False
+    if _non_spedisce_casa(a) or _solo_punto(a):
+        return False
+    zone = _zone_annuncio(a)
+    fuori = [zone.get(z) for z in ZONE_SPEDIZIONE if z != "dom"]
+    return all(v is not None for v in fuori) and len(set(fuori)) == 1
+
+
+def testo_avviso_estero(titoli: list, domestico: str = "") -> str:
+    """Il messaggio a UN venditore, coi titoli dei suoi annunci (al piu'
+    cinque, poi «e altri N»). HTML di Telegram: i titoli passano da
+    html.escape. Le parole sono passate da Andrea (8 dic 2026)."""
+    n = len(titoli)
+    casa = nome_paese(domestico or "IT") or "casa"
+    casa = "dell'Italia" if casa == "Italia" else f"di casa ({casa})"
+    righe = ["📦 <b>Spedizione all'estero sui tuoi annunci</b>", ""]
+    if n == 1:
+        righe.append("Hai 1 annuncio pubblicato prima del 17 settembre che "
+                     "spedisce anche all'estero, allo stesso prezzo "
+                     f"{casa}: a settembre, quando sono arrivate le zone "
+                     "di spedizione, abbiamo copiato il tuo costo su tutti "
+                     "i continenti.")
+    else:
+        righe.append(f"Hai {n} annunci pubblicati prima del 17 settembre "
+                     "che spediscono anche all'estero, allo stesso prezzo "
+                     f"{casa}: a settembre, quando sono arrivate le zone "
+                     "di spedizione, abbiamo copiato il tuo costo su tutti "
+                     "i continenti.")
+    righe.append("")
+    righe += [f"• {html.escape(str(t or '')[:60])}" for t in titoli[:5]]
+    if n > 5:
+        righe.append(f"… e altri {n - 5}")
+    righe += ["",
+              "Se all'estero non vuoi spedire: apri l'annuncio, tocca "
+              "Modifica, apri «🌍 Spedizione internazionale» e svuota le "
+              "caselle.",
+              "",
+              "Novità: adesso puoi anche scegliere «Spedisco solo al "
+              "locker / punto di ritiro»."]
+    return "\n".join(righe)
+
+
+def destinatari_avviso_estero(con) -> dict:
+    """{venditore: [(id, titolo, paese_domestico), ...]} degli annunci
+    con l'estero migrato, i piu' vecchi prima. Una SELECT e il giudice
+    puro sopra: niente scrive."""
+    fuori = {}
+    for a in con.execute(
+            "SELECT * FROM annunci WHERE stato='attivo' "
+            "AND consegna IN ('spedizione','entrambe') AND creato < ? "
+            "ORDER BY creato, id", (ZONE_MIGRATE_PRIMA_DI,)).fetchall():
+        if annuncio_estero_migrato(a):
+            fuori.setdefault(a["venditore_id"], []).append(
+                (a["id"], a["titolo"], a["paese_domestico"] or ""))
+    return fuori
+
+
+@app.on_event("startup")
+async def avviso_estero_migrato():
+    """UNA VOLTA SOLA, in sottofondo e un minuto dopo l'avvio (il
+    deploy guarda la salute nei primi secondi, e un giro di Telegram li'
+    in mezzo non serve a nessuno). Un messaggio per venditore, mezzo
+    secondo l'uno dall'altro, da `notifica` (Telegram, DM Nostr o
+    l'avviso in app, come preferisce ognuno). Mai un errore all'avvio."""
+    if not AVVISO_ESTERO_MIGRATO or MODALITA_COLLAUDO or PROVA_SOLO_IDS:
+        return
+
+    async def _giro():
+        await asyncio.sleep(60)
+        try:
+            con = db()
+            if con.execute("SELECT 1 FROM impostazioni WHERE chiave=?",
+                           (TIMBRO_AVVISO_ESTERO,)).fetchone():
+                con.close()
+                return
+            chi = destinatari_avviso_estero(con)
+            con.execute("INSERT OR IGNORE INTO impostazioni(chiave, valore) "
+                        "VALUES(?,?)",
+                        (TIMBRO_AVVISO_ESTERO, str(int(time.time()))))
+            con.commit()
+            con.close()
+        except Exception as e:
+            print(f"⚠️ Avviso dell'estero migrato saltato: {e}", flush=True)
+            return
+        mandati = 0
+        for tg_id, righe in chi.items():
+            try:
+                await notifica(
+                    tg_id, testo_avviso_estero([r[1] for r in righe],
+                                               righe[0][2]),
+                    bottone=("Apri l'annuncio",
+                             link_telegram("annuncio", righe[0][0])))
+                mandati += 1
+            except Exception:
+                pass
+            await asyncio.sleep(0.5)
+        print(f"📦 Avviso dell'estero migrato: {mandati} venditori, "
+              f"{sum(len(r) for r in chi.values())} annunci", flush=True)
+
+    asyncio.create_task(_giro())
+
+
+def _solo_punto(a) -> bool:
+    """La spunta «solo al locker» letta da una riga (8 dic 2026).
+    Tollerante come `_non_spedisce_casa`: una riga presa con un elenco
+    di colonne di prima, o il dizionario di un banco, vale la risposta
+    di serie — la strada a un indirizzo e' aperta."""
+    try:
+        return bool(a["solo_punto"])
+    except (KeyError, IndexError):
+        return False
+
+
+def _solo_punto_vivo(a, reti) -> bool:
+    """LA STRADA «A UN INDIRIZZO» E' CHIUSA DAL VENDITORE? (8 dic 2026)
+
+    Due cose insieme: la spunta, e una rete di punti fra i suoi corrieri
+    (`reti`, quella che `reti_punto` da' alla cassa). La seconda e' la
+    cintura del giorno in cui il venditore toglie InPost dal Profilo:
+    con la spunta accesa e nessun locker l'annuncio non si potrebbe
+    comprare da nessuna parte, e una vendita che sparisce in silenzio
+    e' peggio di un indirizzo che riapre — lo si legge nella scheda, e
+    la spunta si ritrova li' dov'era."""
+    return bool(reti) and _solo_punto(a)
+
+
 def _zona_offerta(a, zona: str) -> bool:
     """Questo annuncio spedisce in quella zona? (set 2026)
 
@@ -53031,6 +53325,16 @@ def _zona_offerta(a, zona: str) -> bool:
         return False
     if zona == "dom":
         return not _non_spedisce_casa(a)
+    # «SOLO AL LOCKER» CHIUDE L'ESTERO (8 dic 2026): i punti sono
+    # italiani. La mappa di quell'annuncio l'estero non ce l'ha gia'
+    # (`tieni_solo_casa`): questa e' la cintura per la riga scritta
+    # altrove. In linea e non con `_solo_punto`, perche' i banchi che
+    # fanno girare questa funzione le danno solo i suoi giudici.
+    try:
+        if a["solo_punto"]:
+            return False
+    except (KeyError, IndexError):
+        pass
     return zona in _zone_annuncio(a)
 
 
@@ -57622,6 +57926,13 @@ async def _compra_set(user: dict, d: dict) -> dict:
     if via not in ("casa", "punto"):
         con.close()
         raise HTTPException(400, "Strada di spedizione sconosciuta")
+    # «SOLO AL LOCKER» (8 dic 2026): basta un annuncio del carrello che
+    # lo dica, come nel preventivo — in Italia l'indirizzo non si paga
+    if (via == "casa" and scelta == "spedizione" and zona == "dom"
+            and any(_solo_punto(a) for a in tutti.values())
+            and _reti_punto_venditore(con, venditore_id)):
+        con.close()
+        raise HTTPException(400, MSG_SOLO_PUNTI)
     punto = _testo_punto(d.get("punto_ritiro"))
     if via == "punto":
         if scelta != "spedizione":
@@ -58365,6 +58676,16 @@ def _strade_preventivo(righe: list, articolo: int, cambio: float,
         # in quel paese non esiste.
         a_casa = all(_zona_ordine(a, paese) == "dom" for a, _ in righe)
         vie = ("casa", "punto") if (a_casa and punto) else ("casa",)
+        # «SOLO AL LOCKER» (8 dic 2026, cantiere solo-locker): basta un
+        # annuncio del pacco che lo dica, e in Italia la strada a un
+        # indirizzo non c'e' — non spenta col motivo, proprio assente,
+        # come la via punto per chi non ha locker: chi vende l'ha
+        # tolta, non e' una destinazione da cambiare. Fuori dall'Italia
+        # resta la casa SPENTA (`zona_non_offerta`, la porta chiusa di
+        # `_zona_offerta`), col menu del paese per tornare indietro.
+        # `punto` qui e' gia' «ha una rete di punti» (`_solo_punto_vivo`).
+        if a_casa and punto and any(_solo_punto(a) for a, _ in righe):
+            vie = ("punto",)
         # LA PORTA CHIUSA, e in una riga sola: basta un annuncio del
         # carrello che in quella zona non spedisca.
         zona_ok = all(_zona_offerta(a, _zona_ordine(a, paese))
@@ -59625,6 +59946,14 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     if via not in ("casa", "punto"):
         con.close()
         raise HTTPException(400, "Strada di spedizione sconosciuta")
+    # «SOLO AL LOCKER» (8 dic 2026, cantiere solo-locker): il preventivo
+    # la via casa in Italia non la offre; questo e' il gate che fa fede
+    # (`_solo_punto_vivo`: senza una rete di punti la casa resta aperta)
+    if (via == "casa" and scelta == "spedizione" and zona == "dom"
+            and _solo_punto_vivo(a, _reti_punto_venditore(
+                con, a["venditore_id"]))):
+        con.close()
+        raise HTTPException(400, MSG_SOLO_PUNTI)
     punto = _testo_punto(d.get("punto_ritiro"))
     if via == "punto":
         if scelta != "spedizione":
@@ -70025,8 +70354,8 @@ MM_AZIONI = ("prezzo", "percento", "quantita", "spedizione", "categoria",
 MM_MOTIVI = ("sparito", "nostr", "negozio", "asta", "revisione", "esaurito",
              "servizio", "ordine", "riservati", "offerta", "lampo",
              "valuta", "cambio", "tetto", "condizione", "ritiro",
-             "digitale", "senza_consegna", "no_casa", "gratis", "uguale",
-             "cambiato")
+             "digitale", "senza_consegna", "no_casa", "solo_punto", "gratis",
+             "uguale", "cambiato")
 # Le famiglie: quali colonne tocca un'azione, quindi quali regole valgono
 # e quale fotografia si confronta fra l'anteprima e la scrittura.
 _MM_FAMIGLIA = {"prezzo": "prezzo", "percento": "prezzo",
@@ -106325,11 +106654,16 @@ def _righe_consegna_promo(a: dict, come_rich: bool = False) -> str:
         dom = a.get("paese_domestico") or ""
         voci = []
         casa_aperta = not _non_spedisce_casa(a)
-        if casa_aperta:
+        reti = _reti_punto_promo(a) if casa_aperta else []
+        # «solo al locker» (8 dic 2026): la riga «a un indirizzo» non
+        # si scrive proprio, ne' per l'Italia ne' per l'estero — il
+        # giudice e' lo stesso della cassa (`_solo_punto_vivo`)
+        solo = _solo_punto_vivo(a, reti)
+        if casa_aperta and not solo:
             s, e = _tariffa_dichiarata(a, "casa")
             voci.append(f"• {html.escape(etichetta_zona('dom', dom))}: "
                         f"{prezzo(s, e)}")
-        zone = _zone_annuncio(
+        zone = {} if solo else _zone_annuncio(
             {"spedizione_zone": a.get("spedizione_zone") or ""})
         for z in ZONE_SPEDIZIONE:
             if z != "dom" and z in zone:
@@ -106342,7 +106676,6 @@ def _righe_consegna_promo(a: dict, come_rich: bool = False) -> str:
                                       a.get("spedizione_extra_eur"), "")
             if extra and not asta:
                 righe.append(f"+ {extra} per ogni pezzo in più")
-        reti = _reti_punto_promo(a) if casa_aperta else []
         if reti:
             via = "punto" if a.get("spedizione_punto_dichiarata") else "casa"
             s, e = _tariffa_dichiarata(a, via)
@@ -106350,6 +106683,11 @@ def _righe_consegna_promo(a: dict, come_rich: bool = False) -> str:
             righe.append(f"• {html.escape(etichetta_zona('dom', dom))}: "
                          f"{prezzo(s, e)}")
             righe.append("Reti: " + html.escape(", ".join(reti)))
+            # «solo al locker»: il supplemento per pezzo vive qui
+            extra = _cifra_sped_promo(a.get("spedizione_extra_sats"),
+                                      a.get("spedizione_extra_eur"), "")
+            if solo and extra and not asta:
+                righe.append(f"+ {extra} per ogni pezzo in più")
     if ritira:
         righe.append("🤝 Ritiro a mano")
         righe.append(f"• {html.escape(a['zona']) if a.get('zona') else 'In zona'}"

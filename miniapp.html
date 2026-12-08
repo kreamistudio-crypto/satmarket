@@ -19668,7 +19668,12 @@ document.getElementById('cartello')?.remove();</script>
       <div class="field" id="sellSpedField" style="display:none"><label>Costo di spedizione</label>
         <div class="sped-zona"><span class="sped-zona-nome">Paese di casa</span>
           <select id="sellPaeseDom" class="sped-paese" onchange="aggiornaSpedHint()"></select></div>
-        <div class="sped-zona"><span class="sped-zona-nome" id="sellSpedDomNome">Italia</span>
+        <!-- LA STRADA NEL NOME DELLA RIGA (8 dic 2026, cantiere
+             solo-locker): diceva solo «Italia», e un venditore l'ha
+             letta come il costo del locker — era quello verso un
+             indirizzo. Con la spunta «solo al locker» la stessa riga
+             diventa il costo del locker (`aggiornaSpedHint`). -->
+        <div class="sped-zona"><span class="sped-zona-nome"><span id="sellSpedViaNome">📦 A un indirizzo</span> · <span id="sellSpedDomNome">Italia</span></span>
           <div class="sats-input"><input id="sellSped" type="number" inputmode="numeric" placeholder="0 = gratis" oninput="aggiornaSpedHint()"><button type="button" class="suffix" id="sellSpedCur" onclick="toggleSpedCur()" title="Scegli come scrivere il costo">sats ⇄</button></div></div>
         <!-- Il SECONDO costo (ago 2026, pagina d'acquisto): la tariffa
              verso un punto di ritiro. Facoltativo, stessa valuta del
@@ -19680,9 +19685,17 @@ document.getElementById('cartello')?.remove();</script>
              suo DOPO la spiegazione delle zone estere, e chi lo cercava
              lo trovava staccato dal costo a cui si confronta. -->
         <div class="sped-punto" id="sellSpedPuntoField" style="display:none">
+          <div id="sellSpedPuntoRiga">
           <div class="sped-zona"><span class="sped-zona-nome">Locker / punto</span>
             <div class="sats-input"><input id="sellSpedPunto" type="number" inputmode="numeric" placeholder="come a casa"><span class="suffix" id="sellSpedPuntoCur" style="pointer-events:none">sats</span></div></div>
           <div class="sped-punto-nota">Facoltativo, spesso costa meno. Vuoto&nbsp;= come a casa; 0&nbsp;= gratis al punto.</div></div>
+          <!-- «SOLO AL LOCKER» (8 dic 2026, cantiere solo-locker): la
+               frase che il form non sapeva dire. Vive DENTRO il campo
+               del punto, quindi la vede solo chi a una rete di punti
+               consegna davvero (`offroPunti`). Accesa, chiude la strada
+               a un indirizzo e l'estero: la riga del costo qui sopra
+               diventa il costo del locker. -->
+          <label class="cons-riga" id="sellSoloPuntoRiga" style="margin-top:8px"><input type="checkbox" id="sellSoloPunto" onchange="aggiornaSpedHint()"> <span>Spedisco solo al locker / punto di ritiro</span></label></div>
         <details class="sped-intl" id="sellIntl">
           <summary>🌍 Spedizione internazionale <span class="sped-intl-conto" id="sellIntlConto"></span></summary>
           <div id="sellZoneCampi"></div>
@@ -24197,6 +24210,7 @@ function svuotaZoneIntl(){
   if (el('sellPaeseDom')) el('sellPaeseDom').value = DOM_DEFAULT;
   if (el('sellIntl')) el('sellIntl').open = false;
   if (el('sellNoCasa')) el('sellNoCasa').checked = false;
+  if (el('sellSoloPunto')) el('sellSoloPunto').checked = false;
 }
 
 /* Le taglie del pacco (lug 2026): gemello client di TAGLIE_PACCO del
@@ -24486,6 +24500,9 @@ function mapListing(a){
     /* la spunta «non spedisco nel mio paese» (18 set 2026): l'unica
        cosa che chiude la strada di casa — vedi zonaOfferta */
     noSpedCasa:!!a.non_spedisce_casa,
+    /* «Spedisco solo al locker / punto di ritiro» (8 dic 2026): toglie
+       la strada a un indirizzo — vedi soloPuntoVivo */
+    soloPunto:!!a.solo_punto,
     /* le reti di locker/punti a cui il venditore consegna davvero (26 nov
        2026): le giudica il SERVER (`reti_punto`, il giudice della cassa)
        e qui si mostrano soltanto. Assente = server di ieri = nessuna
@@ -36343,8 +36360,16 @@ scriviDurate();
 function zonaOfferta(l, z){
   if (l.consegna !== 'spedizione' && l.consegna !== 'entrambe') return false;
   if (z === 'dom') return !l.noSpedCasa;
+  /* «solo al locker» (8 dic 2026) chiude l'estero: i punti sono
+     italiani — la cintura gemella di quella del server */
+  if (l.soloPunto) return false;
   return z in (l.zoneSped || {});
 }
+/* «SOLO AL LOCKER» VIVO (8 dic 2026, cantiere solo-locker): gemello di
+   `_solo_punto_vivo`. La spunta chiude la strada «a un indirizzo» solo
+   se chi vende ha davvero una rete di punti: senza, l'annuncio non si
+   comprerebbe da nessuna parte, e la casa resta aperta. */
+const soloPuntoVivo = l => !!l.soloPunto && !!(l.retiPunto && l.retiPunto.length);
 /* La tariffa di una zona, nella sua valuta nativa: gemella di
    `_tariffa_dichiarata` sul solo ramo della zona (la via punto la
    sceglie il server, che e' l'unico a sapere se e' dichiarata). Il
@@ -36760,7 +36785,10 @@ function righeInfoSpedizione(l){
     /* la strada a un indirizzo: la casa (salvo la spunta) e le zone
        estere dichiarate, nell'ordine dei continenti di casa */
     const voci = [];
-    if (zonaOfferta(l, 'dom'))
+    /* «solo al locker» (8 dic 2026): niente riga a un indirizzo, ne'
+       in Italia ne' fuori — resta quella del locker qui sotto */
+    const solo = soloPuntoVivo(l);
+    if (zonaOfferta(l, 'dom') && !solo)
       voci.push([esc(nomePaese(paeseDom) || paeseDom), prezzo(tariffaZona(l, 'dom'))]);
     for (const z of ZONE_INTL)
       if (zonaOfferta(l, z))
@@ -36773,9 +36801,12 @@ function righeInfoSpedizione(l){
     if (zonaOfferta(l, 'dom') && l.retiPunto && l.retiPunto.length) {
       const tarPunto = l.spedPuntoDich
         ? {sats: l.spedPunto, eur: l.spedPuntoEur} : tariffaZona(l, 'dom');
+      /* con «solo al locker» il supplemento per pezzo vale qui: la
+         riga a un indirizzo, dove viveva, non c'e' */
       out.push(riga(nomeVia('punto'),
         [[esc(nomePaese(paeseDom) || paeseDom), prezzo(tarPunto)]],
-        'Reti: ' + esc(l.retiPunto.join(', '))));
+        'Reti: ' + esc(l.retiPunto.join(', '))
+        + (solo && extra ? '<br>' + extra : '')));
     }
   }
   if (l.consegna === 'ritiro' || l.consegna === 'entrambe')
@@ -57473,6 +57504,7 @@ const MOTIVI_SPED_STD = {
   servizio: ['servizio', 'servizi'],
   senza_consegna: ['senza una consegna indicata', 'senza una consegna indicata'],
   no_casa: ['che non spedisce nel tuo paese', 'che non spediscono nel tuo paese'],
+  solo_punto: ['che spedisce solo al locker', 'che spediscono solo al locker'],
   asta: ["all'asta, con la spedizione compresa", "all'asta, con la spedizione compresa"],
   cambio: ["in euro, col cambio che adesso non c'è", "in euro, col cambio che adesso non c'è"],
   cambiato: ['cambiato proprio mentre aggiornavo', 'cambiati proprio mentre aggiornavo'],
@@ -68639,6 +68671,7 @@ const MOTIVI_MM = {
   digitale: ['è digitale', 'sono digitali'],
   senza_consegna: ['non ha una consegna indicata', 'non hanno una consegna indicata'],
   no_casa: ['non spedisce nel tuo paese', 'non spediscono nel tuo paese'],
+  solo_punto: ['spedisce solo al locker', 'spediscono solo al locker'],
   gratis: ['ha la spedizione gratis', 'hanno la spedizione gratis'],
   uguale: ['è già così', 'sono già così'],
   cambiato: ['è cambiato proprio mentre salvavo', 'sono cambiati proprio mentre salvavo'],
@@ -72770,6 +72803,16 @@ function aggiornaSpedCampo(){
   });
   aggiornaSpedHint();
 }
+/* LA SPUNTA «SOLO AL LOCKER» DEL FORM (8 dic 2026, cantiere solo-locker):
+   conta solo se SI VEDE — dentro il campo del punto, che c'e' solo per
+   chi consegna a una rete di punti, mai sull'asta. Nascosta non parte
+   proprio (`consegnaPayload`), e in Modifica il server la conserva:
+   e' il patto della tariffa punto, «nascosto, viaggia com'era». */
+function soloPuntoForm(){
+  const f = el('sellSpedPuntoField'), b = el('sellSoloPunto');
+  const vis = !!(f && b && f.style.display !== 'none' && !astaAccesa());
+  return {vis, on: vis && b.checked};
+}
 /* L'hint dice la SEMANTICA del toggle, con la stima live quando il
    costo e' ancorato: il numero vero si fissa all'acquisto. */
 function aggiornaSpedHint(){
@@ -72780,10 +72823,21 @@ function aggiornaSpedHint(){
   const dom = el('sellPaeseDom')?.value || DOM_DEFAULT;
   if (el('sellSpedDomNome'))
     el('sellSpedDomNome').textContent = nomePaese(dom) || 'Casa';
+  /* «SOLO AL LOCKER» (8 dic 2026): la riga di casa diventa il costo del
+     locker, e spariscono la riga del punto e l'estero — i locker che
+     conosciamo sono italiani. Le caselle estere NON si svuotano: si
+     spegne la spunta e ritornano com'erano (al server non partono). */
+  const solo = soloPuntoForm().on;
+  if (el('sellSpedViaNome'))
+    el('sellSpedViaNome').textContent = solo ? '📮 Locker / punto'
+                                             : '📦 A un indirizzo';
+  if (el('sellSpedPuntoRiga'))
+    el('sellSpedPuntoRiga').style.display = solo ? 'none' : '';
+  if (el('sellIntl')) el('sellIntl').style.display = solo ? 'none' : '';
   /* IL CONTO NEL TITOLO DEL CASSETTO: un cassetto chiuso che nasconde
      tre promesse e' peggio di sette campi in vista, quindi il titolo
      dice quante zone sono accese senza doverlo aprire. */
-  const accese = ZONE_INTL.filter(
+  const accese = solo ? 0 : ZONE_INTL.filter(
     z => String(el('sellZona_' + z)?.value ?? '').trim() !== '').length;
   if (el('sellIntlConto'))
     el('sellIntlConto').textContent = accese
@@ -72819,6 +72873,9 @@ function aggiornaSpedHint(){
   if (casaChiusa)
     h.textContent = `In ${nomePaese(dom) || 'casa'} non spedisci: `
       + 'si compra solo dalle zone estere che hai compilato.';
+  if (solo)
+    h.textContent = 'Chi compra potrà scegliere solo un locker o un punto '
+      + 'di ritiro in Italia.' + (h.textContent ? ' ' + h.textContent : '');
   aggiornaSupplHint();
 }
 /* Il conto ad alta voce del supplemento, sotto il suo campo: e' la
@@ -74097,7 +74154,13 @@ function consegnaPayload(){
        casa parte SEMPRE, e a toglierla e' solo la spunta esplicita —
        che vale solo con un continente pieno, come nel form (la riga
        nascosta si spegne da se', questa e' la cintura). */
-    const noCasa = !inAsta && !!el('sellNoCasa')?.checked
+    /* «SOLO AL LOCKER» (8 dic 2026): la chiave parte solo se la spunta
+       SI VEDE — nascosta, in Modifica il server conserva quella di
+       prima. Accesa, l'estero e la tariffa punto a parte non partono:
+       la casella di casa E' il costo del locker. */
+    const sp = soloPuntoForm();
+    if (sp.vis && !inAsta) out.solo_punto = sp.on ? 1 : 0;
+    const noCasa = !inAsta && !sp.on && !!el('sellNoCasa')?.checked
       && ZONE_INTL.some(z =>
            String(el('sellZona_' + z)?.value ?? '').trim() !== '');
     out.non_spedisco_casa = noCasa ? 1 : 0;
@@ -74113,7 +74176,7 @@ function consegnaPayload(){
        che e' il contrario. */
     const zone = {};
     ZONE_INTL.forEach(z => {
-      const v = inAsta ? ''
+      const v = (inAsta || sp.on) ? ''
         : String(el('sellZona_' + z)?.value ?? '').trim();
       if (v === '') return;
       zone[z] = inEur ? {eur: eurCampo('sellZona_' + z)}
@@ -74126,7 +74189,8 @@ function consegnaPayload(){
        viaggia sempre: cosi' in modifica svuotare il campo toglie la
        dichiarazione, mentre il client vecchio in cache, che non
        manda nessuna chiave, la CONSERVA (decide il server). */
-    const vp = String(el('sellSpedPunto')?.value ?? '').trim();
+    const vp = sp.on ? ''
+      : String(el('sellSpedPunto')?.value ?? '').trim();
     out.spedizione_punto_dichiarata = vp !== '' ? 1 : 0;
     if (vp !== ''){
       if (sellValuta==='eur' || spedValuta==='eur')
@@ -74216,6 +74280,9 @@ function riempiFormDa(l){
      vista, casella di casa spenta) */
   if (el('sellNoCasa'))
     el('sellNoCasa').checked = _spedisce && !!l.noSpedCasa;
+  /* «solo al locker» (8 dic 2026), stesso momento e stessa ragione */
+  if (el('sellSoloPunto'))
+    el('sellSoloPunto').checked = _spedisce && !!l.soloPunto;
   ZONE_INTL.forEach(z => {
     const campo = el('sellZona_' + z);
     if (!campo) return;

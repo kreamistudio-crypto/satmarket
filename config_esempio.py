@@ -982,6 +982,18 @@ INVITO_CORRIERI_MAX = 3         # quante volte al massimo. 0 = niente
 # riparte (timbro nel database), e rispegnerla non serve.
 AVVISO_CORRIERI_PUNTI = False
 
+# --- L'avviso dell'estero copiato a settembre (8 dic 2026) -----------
+# La migrazione delle zone (17 set 2026) ha copiato il costo di casa su
+# tutti i continenti degli annunci che spedivano. Questa leva manda UN
+# messaggio, una volta sola, ai venditori che hanno ancora annunci
+# attivi con l'estero cosi' com'era stato copiato: come svuotarlo, e la
+# spunta nuova «Spedisco solo al locker / punto di ritiro».
+# ACCESA DI SERIE, a differenza di AVVISO_CORRIERI_PUNTI: questo avviso
+# l'ha chiesto Andrea l'8 dic 2026, testo compreso. Parte un minuto dopo il primo
+# avvio; mai sul collaudo. Partita una volta non riparte (timbro nel
+# database). False = non parte.
+AVVISO_ESTERO_MIGRATO = True
+
 # «Chiedi al venditore se spedisce con InPost o Poste» (17 nov 2026):
 # alla cassa di un venditore che ai punti non consegna la riga del
 # locker resta in vista, spenta, con un tasto che manda un avviso al

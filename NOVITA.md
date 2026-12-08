@@ -1594,3 +1594,9 @@ frase: Vuoi qualcosa su Amazon e hai dei sats? Quando nel P2P c'è chi paga il P
 dove: la barra di ricerca della home (solo con un'offerta conveniente), il foglio «Quanto ti costa con Barattozon» coi tre passi, e le card di Barattozon in cima al P2P (una per lato).
 leva: BZ_AMAZON_ATTIVO
 pubblico: sì
+
+## 2026-12-08 · solo-locker
+frase: Spedisci solo con InPost o a un punto di ritiro? Adesso lo puoi dire: nel foglio «Vendi», sotto la riga del locker, spunta «Spedisco solo al locker / punto di ritiro». Chi compra potrà scegliere solo un locker o un punto di ritiro in Italia, senza indirizzo e senza estero. E la riga del prezzo ora dice chiaro «📦 A un indirizzo · Italia».
+dove: il foglio «Vendi» e «Modifica» (spedizione, sotto la riga «Locker / punto»), la tendina «🚚 Info di spedizione» della scheda, la cassa e i post nei canali.
+leva: nessuna
+pubblico: sì
