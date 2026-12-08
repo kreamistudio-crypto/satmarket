@@ -58450,10 +58450,11 @@ def prove_numeri_negozio():
           "myAcquistiVisibili = me.acquisti_nel_profilo === true;" in mini
           and "let myAcquistiVisibili = false;" in mini)
     _testata = pezzo_js(mini, "function renderProfilo(){", "\n}\n")
-    prova("...e la testata, spenta, scrive le sole vendite", True,
-          "(myAcquistiVisibili\n       ? `${myVenditeOk} vendite · "
-          "${myAcquistiOk} acquisti conclusi`\n       : `${myVenditeOk} "
-          "vendite concluse`)" in _testata)
+    # (8 dic 2026, card-profilo-xp) un numero solo, «N scambi conclusi»:
+    # gli acquisti ci entrano SOLO a leva accesa
+    prova("...e la testata, spenta, conta le sole vendite (e gli scambi P2P)", True,
+          "(Number(myVenditeOk) || 0) + (Number(myScambiP2P) || 0)\n"
+          "      + (myAcquistiVisibili ? (Number(myAcquistiOk) || 0) : 0)" in _testata)
     prova("...con la frase gia' nel dizionario inglese", True,
           '"{} vendite concluse":' in open(
               os.path.join("lingua", "en.js"), encoding="utf-8").read())
@@ -68345,15 +68346,17 @@ def prove_feedback_tre_e_tondi():
     # --- 2) IL CLIENT, le sentinelle sul markup ------------------------
     rn = pezzo_js(senza, "function renderNegozio(v, annunci", "\n}\n")
     prova("feedback: il negozio li disegna col giudice unico", True,
-          "el('negozioFeedback').innerHTML = "
-          "feedbackNegozioHTML(feedback, v.n_feedback);" in rn)
+          "el('negozioFeedback').innerHTML = feedbackNegozioHTML(feedback, v.n_feedback, false,\n"
+          "    {persone: v.n_recensori});" in rn)
     # I TONDI SONO LA FILA IN FONDO ALLA CARD (secondo giro): figli del
     # riquadro, DOPO `.who` — non dentro il testo, che deve tenersi la
     # sua larghezza — e il riquadro si veste `con-tondi` solo se ci sono
     prova("tondi: nel negozio sono la fila in fondo alla card", True,
           bool(re.search(
-              r'<div class="seller\$\{tondi \? \' con-tondi\' : \'\'\}"[^>]*>'
-              r'[\s\S]*?<div class="rep">\$\{rep\}</div>\s*</div>\s*'
+              # (8 dic 2026, card-profilo-xp) la card si veste `cine`, e la
+              # riga della reputazione c'e' solo se ha qualcosa da dire
+              r'<div class="seller cine\$\{tondi \? \' con-tondi\' : \'\'\}"[^>]*>'
+              r'[\s\S]*?\$\{rep \? `<div class="rep">\$\{rep\}</div>` : \'\'\}\s*</div>\s*'
               r'\$\{tondi\}\s*</div>`;', rn)))
     # LA CAMPANELLA «SEGUI» (9 ott 2026, sera) apre la fila: e' un tondo
     # anche lei, e i ponti restano quelli di `tondiVenditore`
@@ -68371,13 +68374,12 @@ def prove_feedback_tre_e_tondi():
     prova("tondi: nel Profilo il solo link, nella fila in fondo alla card",
           True, "const tondi = tondiVenditore('', '', '', "
           "(myUsername||myNegozio) ? 'mio' : '');" in rp and bool(re.search(
-              r'<div class="seller\$\{tondi \? \' con-tondi\' : \'\'\}"[^>]*>'
-              # (17 nov 2026, serie-giorni) fra le stelle e la chiusura
-              # del riquadro del nome puo' starci la riga della serie:
-              # i tondi restano DOPO, in fondo alla card
-              r'[\s\S]*?<div class="rep">\$\{rep\}</div>\s*'
-              r'(?:\$\{serieRigaHTML\(mySerie\)\}\s*)?</div>\s*'
-              r'\$\{tondi\}\s*</div>', rp)))
+              r'<div class="seller cine\$\{tondi \? \' con-tondi\' : \'\'\}"[^>]*>'
+              # (8 dic 2026, card-profilo-xp) la riga della serie e' uscita
+              # dalla card; dopo i tondi, in fondo, la barra degli XP
+              r'[\s\S]*?\$\{rep \? `<div class="rep">\$\{rep\}</div>` : \'\'\}\s*</div>\s*'
+              r'\$\{tondi\}\s*'
+              r'\$\{barraXpMiaHTML\(myLivello, myXp, myAffari, myScalaLivelli\)\}\s*</div>', rp)))
     prova("tondi: ...e il bottone grande del link non c'e' piu'", False,
           "condividiMioNegozio()" in rp)
     # LA CARD DELLA CONTROPARTE P2P: la porta del negozio e' un pezzo suo
@@ -139376,12 +139378,20 @@ def prove_livello_accanto_al_titolo():
     mini = open("miniapp.html", encoding="utf-8").read()
 
     # --- le sentinelle: il numero arriva dove la riga si disegna -----
-    prova("negozio e classifica passano il numero alla riga del titolo", 2,
-          mini.count("titoloRiga(v.titolo, v.livello_numero)"))
+    # (8 dic 2026, card-profilo-xp) nella card «proiettore» il numero
+    # esce dalla riga del titolo: nel negozio sta nella pillola «Lv. N»
+    # accanto al nome, nel Profilo nella barra degli XP
+    prova("la classifica passa il numero alla riga del titolo; il negozio "
+          "lo scrive nella pillola accanto al nome", [1, True, True],
+          [mini.count("titoloRiga(v.titolo, v.livello_numero)"),
+           "titoloRiga(v.titolo || v.livello || '', 0)" in mini,
+           "${esc(v.nome||'—')}${lvPillola(v.livello_numero)}" in mini])
     prova("...la card dell'altra parte (P2P e ordine) pure", 1,
           mini.count("titoloRiga(c.titolo, c.livello_numero)"))
-    prova("...e la testata del proprio Profilo", 1,
-          mini.count("titoloRiga(nomeTitolo(myTitolo), myLivello && myLivello.numero)"))
+    prova("...e la testata del proprio Profilo scrive il titolo (o il nome del "
+          "livello) e il numero nella barra", [1, 1],
+          [mini.count("titoloRiga(nomeTitolo(myTitolo) || (myLivello && myLivello.nome) || '', 0)"),
+           mini.count("${barraXpMiaHTML(myLivello, myXp, myAffari, myScalaLivelli)}")])
     rl = pezzo_js(mini, "function renderLivello(){", "\n}\n")
     prova("il cassetto scrive «· Lv. N» accanto al grado", True,
           "${esc(myLivello.nome)}${numLiv ? ` · Lv.&nbsp;${numLiv}` : ''}" in rl)
@@ -139598,6 +139608,64 @@ console.log(JSON.stringify(out));
           '<div class="hint">La fee P2P è del 2% per parte, '
           'e tu hai uno sconto dello 0,5%, quindi paghi l\'1,5% di fee</div>', o["feeNuova"])
 
+
+
+    # ---- LA CARD «PROIETTORE» (8 dic 2026, cantiere card-profilo-xp) ----
+    # Andrea: «troppe cose, è diventata una card gigante»; il livello come
+    # barra di XP con la tendina dei vantaggi, SOLO nel proprio Profilo;
+    # a chi guarda da fuori la pillola «Lv. N». Si FANNO GIRARE.
+    _pp = pezzo_js(mini, "const lvPillola = ", "\n/* LA BARRA DEGLI XP DEL TUO PROFILO")
+    _bx = pezzo_js(mini, "function barraXpMiaHTML(", "\nfunction cineTendina(")
+    _vl = pezzo_js(mini, "function vantaggiLivello(g){", "\n}\n") + "\n}\n"
+    r = _node_banco("""
+const fmt = n => String(n), esc = s => String(s);
+const scontoFedeltaTestoP2P = p => p > 0 ? 'sconto dello ' + p + '%' : '';
+""" + _pp + "\n" + _vl + "\n" + _bx + """
+const S = [{numero:1,nome:'Nuovo arrivato',xp:0,affari:0},
+  {numero:2,nome:'Bottega avviata',xp:50,affari:1,banner_sconto:10},
+  {numero:3,nome:'Mercante pratico',xp:200,affari:5,banner_sconto:20,nip05:true},
+  {numero:4,nome:'Mercante esperto',xp:800,affari:15,banner_sconto:20,nip05:true,link_negozio:true}];
+const L3 = {numero:3, xp_prossimo:800};
+const h = barraXpMiaHTML(L3, 420, 10, S);
+const ult = barraXpMiaHTML({numero:4, xp_prossimo:0}, 5000, 50, S);
+console.log(JSON.stringify({
+  pill: [lvPillola(3), lvPillola(0), lvPillola('x'), lvPillola(2.7)],
+  sc: [scambiConclusiTesto(0), scambiConclusiTesto(1), scambiConclusiTesto(34)],
+  rep: [repCinema(4.9, 28, 34), repCinema(0, 0, 4), repCinema(5, 0, 0), repCinema(0, 0, 0)],
+  larg: (h.match(/width:(\\d+)%/) || [])[1],
+  conto: h.includes('420 / 800 XP'),
+  ora: (h.match(/cine-v si/g) || []).length,
+  nuovi: (h.match(/cine-v no/g) || []).length,
+  manca: h.includes('ancora 380 XP e 5 affari'),
+  apribile: h.includes('onclick="cineTendina(this)"') && h.includes('<div class="cine-tend" hidden>'),
+  ultimo: [ult.includes('Sei al livello più alto'), (ult.match(/width:(\\d+)%/) || [])[1], ult.includes('5000 XP<')],
+  senzaScala: [barraXpMiaHTML(L3, 420, 10, []).includes('cineTendina'), barraXpMiaHTML(null, 1, 1, S)]}));""")
+    if r is None:
+        salta("la card «proiettore», girata in node", "node non c'e'")
+    else:
+        prova("la pillola «Lv. N» c'e' solo con un numero vero (e intero)",
+              ['<span class="lv-pill">Lv.&nbsp;3</span>', '', '',
+               '<span class="lv-pill">Lv.&nbsp;2</span>'], r["pill"])
+        prova("vendite e scambi P2P in un numero solo, zero = niente",
+              ['', '1 scambio concluso', '34 scambi conclusi'], r["sc"])
+        prova("la riga corta: stella, voto con la virgola, recensioni, scambi; "
+              "senza voto solo gli scambi; senza niente, niente",
+              ['<span class="stars">★</span> 4,9 (28) · 34 scambi conclusi',
+               '4 scambi conclusi', '<span class="stars">★</span> 5', ''], r["rep"])
+        prova("la barra misura il tratto DENTRO il gradino (420 fra 200 e 800 = 37%) "
+              "e dice gli XP", ["37", True], [r["larg"], r["conto"]])
+        prova("la tendina: i vantaggi di adesso, del gradino dopo SOLO quelli nuovi, "
+              "e quanto manca", [2, 1, True, True],
+              [r["ora"], r["nuovi"], r["manca"], r["apribile"]])
+        prova("all'ultimo gradino la barra e' piena e la tendina lo dice",
+              [True, "100", True], r["ultimo"])
+        prova("senza scala (server di ieri) la barra non si apre; senza livello non c'e'",
+              [False, ""], r["senzaScala"])
+    # la barra e' solo del proprio Profilo: il negozio (chi guarda da
+    # fuori) non la chiama, e gli XP non escono dal server
+    prova("la barra degli XP la disegna solo il Profilo", [1, False],
+          [mini.count("${barraXpMiaHTML("),
+           "barraXpMiaHTML" in pezzo_js(mini, "function renderNegozio(v, annunci", "\n}\n")])
 
 def _livelli_dal_sorgente():
     """LIVELLI di server.py, letti dal sorgente (senza importarlo)."""
@@ -192027,8 +192095,10 @@ def prove_feedback_p2p():
     # frase intera non la scrive piu' (0)
     # (3 dic 2026, card-p2p-semplici) la riga delle stelline del biglietto
     # scrive il numero da se', senza spunta: la forma corta resta al riquadro
-    prova("il numero dei completati sta nei quattro posti: riga delle stelline, riquadro, "
-          "card dell'altra parte, negozio", [1, True, 0, 1, 2],
+    # (8 dic 2026, card-profilo-xp) nella card «proiettore» del negozio il
+    # numero si somma alle vendite («34 scambi conclusi», `repCinema`)
+    prova("il numero dei completati sta nei posti: riga delle stelline, riquadro, "
+          "card dell'altra parte; il negozio lo somma alle vendite", [1, True, 0, 1, 0],
           [m.count("scambiCortiP2P(f.completati)"),
            "n + (n === 1 ? ' scambio' : ' scambi')" in _fn_js(m, "function stellineP2P(f){"),
            m.count("completatiP2P(f.completati)"),
@@ -192159,8 +192229,10 @@ def prove_recensioni_ricevute():
     prova("...si accende per chi ha il codice del negozio, mai in DEMO o "
           "in vetrina", True,
           "el('accRecensioni').style.display =\n    myNegozio&&!DEMO&&!VETRINA ? '' : 'none';" in rp)
-    prova("...e il conto e' quello delle stelle (n_feedback), vuoto a zero",
-          True, "(Number(myNFeedback) || 0) > 0 ? `(${Number(myNFeedback)})` : ''" in rp)
+    # (8 dic 2026) con le persone diverse, scese dalla card
+    prova("...e il conto e' quello delle stelle (n_feedback) con le persone, vuoto a zero",
+          True, "(Number(myNFeedback) || 0) > 0 ? contaFeedback(Number(myNFeedback), "
+          "Number(myNRecensori) || 0).trim() : ''" in rp)
     prova("le stelle della testata portano al cassetto", True,
           'onclick="apriRecensioniRicevute()"' in rp
           and ".rep-recensioni{cursor:pointer;" in mini)
@@ -195845,9 +195917,10 @@ console.log(JSON.stringify(c));
               [2, True, True, True],
               [_fn_js(m, "function completatiP2P(n, inRiga){").count("paroleCompletatiP2P(n)"),
                "paroleCompletatiP2P(c)" in _fn_js(m, "function rigaMiaReputazioneP2P(){"),
-               # nel Profilo su una riga loro, senza puntino (scelta B di Andrea a 375 px)
-               "? '<br>' + completatiP2P(myScambiP2P, true) : '');" in m,
-               "? ' · ' + completatiP2P(v.scambi_completati, true) : '')" in m])
+               # (8 dic 2026, card-profilo-xp) nel Profilo e nel negozio
+               # sommati alle vendite, «N scambi conclusi» (`repCinema`)
+               "(Number(myVenditeOk) || 0) + (Number(myScambiP2P) || 0)" in m,
+               "(Number(v.vendite_ok) || 0) + (Number(v.scambi_completati) || 0))" in m])
         prova("...«I tuoi dati» cita le due frasi con le parole nuove", [True, True, 0],
               ["«solo chi ha almeno 1, 3 o 5 scambi P2P completati»" in m,
                "(«✅ 12 scambi P2P completati», accanto alle stelline)" in m,
@@ -201023,9 +201096,10 @@ process.stdout.write(JSON.stringify(out));
 
     # --- 4) LA SCHEDA PROFILO ------------------------------------------
     rp = fn("function renderProfilo(){")
-    prova("la scheda Profilo scrive gli scambi P2P accanto a vendite e acquisti",
-          True, "? '<br>' + completatiP2P(myScambiP2P, true) : '');" in rp
-          and rp.find("acquisti conclusi") < rp.find("completatiP2P(myScambiP2P, true)"))
+    # (8 dic 2026, card-profilo-xp) sommati alle vendite, «N scambi conclusi»
+    prova("la scheda Profilo conta gli scambi P2P insieme alle vendite",
+          True, "(Number(myVenditeOk) || 0) + (Number(myScambiP2P) || 0)" in rp
+          and "repCinema(myRating, myNFeedback," in rp)
     prova("...col numero che arriva da /api/me", True,
           "myScambiP2P = Number(me.scambi_completati) || 0;" in mini)
     me = pezzo("mio_profilo")
@@ -241971,12 +242045,14 @@ def prove_serie_giorni():
     rp = pezzo_js(mini, "function renderProfilo(){", "\n}\n")
     prova("la testata del Profilo: la riga dentro la carta, sotto le stelle, "
           "e la settimana subito sotto la carta", True, bool(re.search(
-              r'<div class="rep">\$\{rep\}</div>\s*\$\{serieRigaHTML\(mySerie\)\}\s*</div>\s*'
+              # (8 dic 2026, card-profilo-xp) la riga della serie esce
+              # dalla card «proiettore»: la settimana sotto la dice gia'
+              r'\$\{rep \? `<div class="rep">\$\{rep\}</div>` : \'\'\}\s*</div>\s*'
               # (17 nov 2026, primo-wallet, quinto giro) sotto la settimana
               # sta la casella verde della guida al wallet, e poi basta;
               # (17 nov sera, serie-classifica) fra le due la porta della
               # classifica dei giorni di fila
-              r'\$\{tondi\}\s*</div>\s*\$\{serieSettimanaHTML\(mySerie\)\}\s*'
+              r'\$\{tondi\}\s*\$\{barraXpMiaHTML\([^)]*\)\}\s*</div>\s*\$\{serieSettimanaHTML\(mySerie\)\}\s*'
               r'\$\{serieClassificaPortaHTML\(mySerie\)\}\s*'
               # (23 nov 2026, scoprire-quadrati) e subito sotto il Podio
               # di Barattolo, la classifica del mercatino scesa dalla testa
@@ -241984,8 +242060,11 @@ def prove_serie_giorni():
               r'\$\{guidaWalletBoxHTML\(\)\}`;', rp)))
     prova("la busta arriva da /api/me, e l'orecchio del ritorno si accende li'",
           True, "    serieArrivata(me.serie, 1600);\n    serieAscolta();\n" in mini)
+    # (8 dic 2026, card-profilo-xp) nemmeno nella card del Profilo: la
+    # settimana subito sotto dice gia' i giorni di fila
     prova("in pubblico non c'e': il negozio e il riquadro del venditore non "
-          "la disegnano", 1, mini.count("${serieRigaHTML("))
+          "la disegnano (e dall'8 dic nemmeno la card del Profilo)", 0,
+          mini.count("${serieRigaHTML("))
     prova("il guscio del saluto c'e', fuori dal tocco", [True, True],
           ['<div class="serie-festa" id="serieFesta" role="status" aria-live="polite"></div>' in mini,
            bool(re.search(r"\.serie-festa\{[^}]*pointer-events:none", mini))])

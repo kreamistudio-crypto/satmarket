@@ -12268,6 +12268,74 @@
      lezione della striscia delle categorie). L'aria attorno c'e'
      gia': il .seller ha 14px di margine sopra e sotto. */
   .seller.attivo{outline:2.5px solid var(--sats);outline-offset:2px}
+  /* LA CARD «PROIETTORE» DI CHI SEI (8 dic 2026, scelta di Andrea fra
+     tre bozze cinematografiche: «mi piace il cinema 2 proiettore»). Il
+     marrone scuro dei riquadri della home, un cono di luce che scende
+     dall'alto a sinistra sulla foto, il nome grande in Baloo. UGUALE DI
+     GIORNO E DI SERA, come il banner del prezzo (N3): e' una scena, non
+     una carta. La veste e' tutta qui; il `.seller` sotto resta quello di
+     sempre, e le card che non portano `.cine` non cambiano di un pixel.
+     Nel Profilo, in fondo, la barra degli XP con la tendina dei vantaggi
+     (`barraXpMiaHTML`); nel negozio, per chi guarda da fuori, solo la
+     pillola «Lv. N» accanto al nome (Andrea: «la barra è troppo, per chi
+     la guarda da fuori»). */
+  .seller.cine{position:relative;overflow:hidden;flex-wrap:wrap;row-gap:12px;gap:14px;
+    padding:16px;border-radius:26px;border:1px solid rgba(255,200,120,.12);
+    background:linear-gradient(180deg,#33241A 0%,#1A191C 100%);color:#FFF3E0}
+  .seller.cine::before{content:'';position:absolute;left:-10%;top:-40px;width:60%;height:230px;
+    pointer-events:none;transform:skewX(-8deg);
+    background:radial-gradient(ellipse 50% 100% at 50% 0,rgba(255,255,255,.16),transparent 70%)}
+  .seller.cine::after{content:'';position:absolute;left:0;right:0;bottom:0;height:60px;
+    pointer-events:none;background:radial-gradient(60% 100% at 50% 100%,rgba(255,170,60,.14),transparent 70%)}
+  .seller.cine > *{position:relative;z-index:1}
+  .seller.cine > .avatar{width:64px;height:64px;font-size:24px;
+    border:2.5px solid #FFA53A;box-shadow:0 0 0 4px rgba(255,165,58,.18),0 0 26px rgba(255,150,40,.55)}
+  .seller.cine .who > b{font-family:'Baloo 2',var(--font-tit),sans-serif;font-weight:800;
+    font-size:24px;line-height:1.05;color:#FFF3E0;text-shadow:0 2px 12px rgba(0,0,0,.45)}
+  .seller.cine .titolo-riga{font-family:'Baloo 2',var(--font-tit),sans-serif;font-weight:800;
+    font-size:14.5px;color:#FFA53A;margin-top:3px}
+  .seller.cine .rep{font-family:'Baloo 2',var(--font-tit),sans-serif;font-weight:700;
+    font-size:13.5px;color:#F2C892;margin-top:1px}
+  .seller.cine .rep .stars{color:#FFA53A;letter-spacing:0}
+  /* i distintivi nella card: medaglie d'oro tonde con l'emoji AL CENTRO
+     (Andrea, sulla bozza: «i loghi dentro i badge non sono centrati»):
+     la scatola e' una griglia che centra, e l'emoji ha riga 1 */
+  .seller.cine .sfilza{gap:4px;vertical-align:3px}
+  .seller.cine .sfilza .medaglia{width:22px;height:22px;border-radius:50%;
+    display:inline-grid;place-items:center;font-size:12px;line-height:1;text-align:center;
+    background:radial-gradient(circle at 35% 30%,#FFE28A,#E8A317 70%,#B87A0A);
+    box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  .seller.cine .sfilza .medaglia.piu{color:#3A2408}
+  /* «Lv. 3» accanto al nome, prima dei distintivi (8 dic 2026): quel che
+     di te vede chi guarda da fuori */
+  .lv-pill{display:inline-block;vertical-align:4px;margin-left:8px;padding:2px 8px;
+    border-radius:99px;font-family:'Baloo 2',var(--font-tit),sans-serif;font-weight:800;
+    font-size:12px;line-height:1.3;text-shadow:none;color:#2A1A06;
+    background:linear-gradient(180deg,#FFC24A,#F7931A);box-shadow:0 0 10px rgba(255,170,60,.45)}
+  /* LA BARRA DEGLI XP, SOLO NEL TUO PROFILO: un nastro di luce d'oro col
+     pallino in punta; il tocco apre la tendina dei vantaggi */
+  .cine-xp-box{flex:1 0 100%;min-width:0}
+  .cine-xp{display:flex;align-items:center;gap:10px;width:100%;box-sizing:border-box;
+    padding:9px 12px;border-radius:14px;background:rgba(20,14,8,.45);
+    border:1px solid rgba(255,220,170,.22);color:#E9D2B0;font:inherit;text-align:left}
+  button.cine-xp{cursor:pointer}
+  .cine-xp .n{font-family:'Baloo 2',var(--font-tit),sans-serif;font-weight:800;font-size:15px;
+    color:#FFA53A;white-space:nowrap}
+  .cine-xp .bar{flex:1;height:7px;border-radius:99px;background:rgba(255,220,170,.16);position:relative}
+  .cine-xp .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:99px;
+    background:linear-gradient(90deg,#B8730A,#FFC24A 85%,#FFF1C2);
+    box-shadow:0 0 10px rgba(255,190,70,.8),0 0 22px rgba(255,150,40,.5)}
+  .cine-xp .bar i::after{content:'';position:absolute;right:-3px;top:50%;width:11px;height:11px;
+    margin-top:-5.5px;border-radius:50%;background:#FFF6DA;
+    box-shadow:0 0 10px #FFD27A,0 0 20px rgba(255,170,60,.9)}
+  .cine-xp .q{font-family:var(--mono);font-size:11.5px;white-space:nowrap}
+  .cine-xp .fr{font-size:12px}
+  .cine-tend{margin-top:10px;padding-top:4px;border-top:1px solid rgba(255,220,170,.14)}
+  .cine-tend .cine-vt{display:block;margin:10px 0 4px;font-family:'Baloo 2',var(--font-tit),sans-serif;
+    font-weight:800;font-size:14px;color:#FFF3E0}
+  .cine-tend .cine-vt small{font-family:inherit;font-weight:700;font-size:12px;color:#E9D2B0}
+  .cine-tend .cine-v{display:flex;gap:8px;font-size:13px;font-weight:600;padding:3px 0;color:#FFF3E0}
+  .cine-tend .cine-v.no{color:#BFA88A}
   /* IL TONDINO DEGLI ALTRI ACCOUNT (26 nov 2026, dal campo: Luca col
      negozio e due account): sulla foto di un account che NON e' quello
      in uso, il numero delle cose che lo aspettano — lo stesso
@@ -26398,6 +26466,90 @@ function contaFeedback(n, persone){
 const titoloRiga = (nome, liv, n = Math.max(0, Math.floor(Number(liv)) || 0)) =>
   (nome || n) ? `<div class="titolo-riga">${nome ? esc(nome) : ''}${
     nome && n ? ' · ' : ''}${n ? `Lv.&nbsp;${n}` : ''}</div>` : '';
+/* LA CARD «PROIETTORE» (8 dic 2026, cantiere card-profilo-xp; Andrea:
+   «ci sono troppe cose, è diventata una card gigante»). Tre pezzi PURI
+   che la card del Profilo e quella del negozio si dividono:
+   - `lvPillola`: «Lv. 3» accanto al nome, prima dei distintivi. E' quel
+     che del livello vede chi guarda da fuori («la barra è troppo»).
+   - `scambiConclusiTesto`: le vendite del mercatino e gli scambi P2P
+     completati in UN numero («34 scambi conclusi»), al posto delle due
+     frasi che mandavano la riga su tre. Zero = niente.
+   - `repCinema`: «★ 4,9 (28) · 34 scambi conclusi». Le persone diverse
+     («28 da 14 persone») scendono dove si leggono le recensioni: il
+     titolo «Gli ultimi feedback» del negozio e il cassetto «Recensioni
+     ricevute» del Profilo, cosi' il conto anti-furbi resta a chi lo
+     cerca. Le stelle si scrivono con la virgola, come ogni cifra di
+     casa; Number() e' la cintura, come per v.rating. */
+const lvPillola = (liv, n = Math.max(0, Math.floor(Number(liv)) || 0)) =>
+  n ? `<span class="lv-pill">Lv.&nbsp;${n}</span>` : '';
+function scambiConclusiTesto(n){
+  n = Math.max(0, Math.floor(Number(n)) || 0);
+  return n ? `${fmt(n)} ${n === 1 ? 'scambio concluso' : 'scambi conclusi'}` : '';
+}
+function repCinema(rating, nFeedback, scambi){
+  const r = Number(rating) || 0, n = Math.max(0, Math.floor(Number(nFeedback)) || 0);
+  const voto = r > 0
+    ? `<span class="stars">★</span> ${r.toLocaleString('it-IT', {maximumFractionDigits: 1})}${n ? ` (${fmt(n)})` : ''}`
+    : '';
+  const sc = scambiConclusiTesto(scambi);
+  return [voto, sc].filter(Boolean).join(' · ');
+}
+/* LA BARRA DEGLI XP DEL TUO PROFILO, con la tendina dei vantaggi
+   (8 dic 2026, Andrea: «con una tendina, quando uno ci clicca dentro,
+   vede i vantaggi attuali e i vantaggi successivi»). La vede SOLO chi
+   e' padrone del profilo: gli XP in chiaro non escono mai (la pagina
+   della privacy lo promette). La barra misura il tratto DENTRO il
+   gradino, come l'anello del carosello: da 200 a 800 si parte da vuota.
+   I vantaggi sono quelli di `vantaggiLivello`, dalla scala del server
+   (`livelli_scala`, leve vive): una leva spenta non diventa una
+   promessa. Del gradino dopo si dicono le COSE NUOVE; se non ce n'e'
+   nessuna (cambia solo la cifra), tutte. Senza scala (server di ieri)
+   la barra c'e' ma non si apre. Pura: liv/xp/affari/scala → HTML. */
+function barraXpMiaHTML(liv, xp, affari, scala){
+  const n = Math.max(0, Math.floor(Number(liv && liv.numero)) || 0);
+  if (!n) return '';
+  xp = Math.max(0, Math.floor(Number(xp)) || 0);
+  affari = Math.max(0, Math.floor(Number(affari)) || 0);
+  const sc = Array.isArray(scala) ? scala : [];
+  const gradino = k => sc.find(g => Math.floor(Number(g && g.numero)) === k) || null;
+  const qui = gradino(n), pross = gradino(n + 1);
+  const a = Math.max(0, Math.floor(Number(liv.xp_prossimo)) || 0);   // 0 = ultimo gradino
+  const da = qui ? Math.max(0, Number(qui.xp) || 0) : 0;
+  const q = a ? Math.max(0, Math.min(100, Math.round((xp - da) / Math.max(1, a - da) * 100))) : 100;
+  const conto = a ? `${fmt(xp)} / ${fmt(a)} XP` : `${fmt(xp)} XP`;
+  const cap = t => t[0].toUpperCase() + t.slice(1);
+  const riga = (t, si) => `<div class="cine-v ${si ? 'si' : 'no'}"><span>${si ? '✅' : '🔒'}</span><span>${cap(t)}</span></div>`;
+  let tend = '';
+  if (qui) {
+    const ora = vantaggiLivello(qui);
+    tend += `<b class="cine-vt">Cosa hai adesso <small>· Lv.&nbsp;${n} ${esc(qui.nome)}</small></b>`
+      + (ora.length ? ora : ['il punto di partenza']).map(t => riga(t, true)).join('');
+    if (pross) {
+      const tutti = vantaggiLivello(pross), nuovi = tutti.filter(t => !ora.includes(t));
+      const dx = Math.max(0, (Number(pross.xp) || 0) - xp);
+      const dA = Math.max(0, (Number(pross.affari) || 0) - affari);
+      const pezzi = [];
+      if (dx) pezzi.push(`${fmt(dx)} XP`);
+      if (dA) pezzi.push(`${fmt(dA)} ${dA === 1 ? 'affare' : 'affari'}`);
+      tend += `<b class="cine-vt">Al Lv.&nbsp;${n + 1} ${esc(pross.nome)}${
+        pezzi.length ? ` <small>· ancora ${pezzi.join(' e ')}</small>` : ''}</b>`
+        + (nuovi.length ? nuovi : tutti).map(t => riga(t, false)).join('');
+    } else tend += '<b class="cine-vt">Sei al livello più alto</b>';
+  }
+  const dentro = `<span class="n">Lv.&nbsp;${n}</span><span class="bar"><i style="width:${q}%"></i></span><span class="q">${conto}</span>`;
+  return tend
+    ? `<div class="cine-xp-box"><button type="button" class="cine-xp" aria-expanded="false" onclick="cineTendina(this)">${dentro}<span class="fr" aria-hidden="true">▾</span></button><div class="cine-tend" hidden>${tend}</div></div>`
+    : `<div class="cine-xp-box"><div class="cine-xp">${dentro}</div></div>`;
+}
+function cineTendina(b){
+  const t = b && b.nextElementSibling;
+  if (!t) return;
+  haptic();
+  t.hidden = !t.hidden;
+  b.setAttribute('aria-expanded', t.hidden ? 'false' : 'true');
+  const fr = b.querySelector('.fr');
+  if (fr) fr.textContent = t.hidden ? '▾' : '▴';
+}
 /* Sul PROPRIO profilo il titolo si conosce per id (viene da
    /api/me.titolo, che e' quello che si scrive scegliendolo): il nome
    si pesca dal catalogo gia' in pagina, senza un secondo giro. */
@@ -35081,19 +35233,18 @@ function renderNegozio(v, annunci, feedback=[], esauriti=[]){
   const marchio = typeof marchioMancatiP2P === 'function' ? marchioMancatiP2P(v.non_completati, true) : '';
   /* ...e «⚖️ N dispute perse» (10 ott 2026, malus-p2p): `dispute_perse` */
   const perseNeg = typeof marchioDisputeP2P === 'function' ? marchioDisputeP2P(v.dispute_perse, true) : '';
-  const rep = (v.rating>0
-    ? `<span class="stars">${'★'.repeat(Math.round(v.rating))}</span> ${v.rating}${contaFeedback(v.n_feedback, v.n_recensori)} · ` : '')
-    + `${v.vendite_ok||0} vendite concluse`
-    /* gli scambi P2P completati (10 ott 2026, feedback-p2p), accanto alle
-       vendite del mercatino. Il nome della piazza lo porta gia' la frase
-       (13 ott 2026, scambi-chiari): qui non si aggiunge piu' «P2P» in coda */
-    + ((typeof completatiP2P === 'function' && completatiP2P(v.scambi_completati, true))
-       ? ' · ' + completatiP2P(v.scambi_completati, true) : '')
+  /* LA RIGA CORTA DELLA CARD «PROIETTORE» (8 dic 2026, card-profilo-xp):
+     «★ 4,9 (28) · 34 scambi conclusi» (`repCinema`): le vendite del
+     mercatino e gli scambi P2P completati (10 ott 2026, feedback-p2p)
+     in un numero solo. Chi nasconde le recensioni P2P ha
+     `scambi_completati` a zero dal server, e qui conta solo le vendite.
+     «da N persone» scende sul titolo «Gli ultimi feedback». I MARCHI
+     restano tutti, in coda: proteggono chi ci scambia. */
+  const rep = [repCinema(v.rating, v.n_feedback,
+      (Number(v.vendite_ok) || 0) + (Number(v.scambi_completati) || 0)),
     /* «⚡ Risponde in fretta» (12 ott 2026): `risponde_in_fretta` */
-    + ((typeof badgeVeloceP2P === 'function' && badgeVeloceP2P(v.risponde_in_fretta, true))
-       ? ' · ' + badgeVeloceP2P(v.risponde_in_fretta, true) : '')
-    + (marchio ? ' · ' + marchio : '')
-    + (perseNeg ? ' · ' + perseNeg : '');
+    (typeof badgeVeloceP2P === 'function' && badgeVeloceP2P(v.risponde_in_fretta, true)) || '',
+    marchio, perseNeg].filter(Boolean).join(' · ');
   /* Il PONTE verso il venditore, come nel dettaglio annuncio:
      Telegram se c'e' lo username pubblico, Nostr SOLO con la npub
      verificata (possesso dimostrato — e' anche cio' che accende il
@@ -35189,12 +35340,14 @@ function renderNegozio(v, annunci, feedback=[], esauriti=[]){
   el('negozioHeader').innerHTML = `
     ${testataSu ? '' : bannerNegozio(v)}
     ${raccontoNegozio(v)}
-    <div class="seller${tondi ? ' con-tondi' : ''}" style="margin-top:14px">
+    <div class="seller cine${tondi ? ' con-tondi' : ''}" style="margin-top:14px">
       ${voltoHTML({nome: v.nome, avatar: v.avatar, negozio: v.negozio,
                    ignoto: true}, 'avatar', {tag: 'div'})}
-      <div class="who"><b>${esc(v.nome||'—')}${v.staff ? bollinoStaff() : ''}${badge}${fiducia}</b>
-        ${titoloRiga(v.titolo, v.livello_numero)}
-        <div class="rep">${rep}</div>
+      <div class="who"><b>${esc(v.nome||'—')}${lvPillola(v.livello_numero)}${v.staff ? bollinoStaff() : ''}${badge}${fiducia}</b>
+        ${/* il titolo, o il nome del livello se non ne porta uno; il
+             numero sta nella pillola accanto al nome (8 dic 2026) */
+          titoloRiga(v.titolo || v.livello || '', 0)}
+        ${rep ? `<div class="rep">${rep}</div>` : ''}
       </div>
       ${tondi}
     </div>`;
@@ -35212,7 +35365,9 @@ function renderNegozio(v, annunci, feedback=[], esauriti=[]){
      prima resterebbe a schermo su un negozio che non ne ha. */
   el('negozioPromesse').innerHTML =
     `${spedGratisNegozioRiga(v)}${scontoNegozioRiga(v)}${premiNegozioRiga(v)}`;
-  el('negozioFeedback').innerHTML = feedbackNegozioHTML(feedback, v.n_feedback);
+  /* (8 dic 2026) le persone diverse, scese dalla card, sul titolo */
+  el('negozioFeedback').innerHTML = feedbackNegozioHTML(feedback, v.n_feedback, false,
+    {persone: v.n_recensori});
   el('negozioGrid').innerHTML = annunci.length
     ? annunci.map(cardHTML).join('')
     : `<div class="empty" style="grid-column:1/-1">
@@ -35307,7 +35462,8 @@ function feedbackNegozioHTML(feedback, nFeedback, mio, opz){
     ? `Mostra tutti (${feedback.length}) ▾`
     : `Mostra gli ultimi ${feedback.length} ▾`;
   return `
-    ${mio ? '' : '<div class="section-label" style="margin-top:16px">Gli ultimi feedback</div>'}
+    ${mio ? '' : `<div class="section-label" style="margin-top:16px">Gli ultimi feedback${
+      o.persone ? contaFeedback(Number(nFeedback) || 0, Number(o.persone) || 0) : ''}</div>`}
     ${feedback.slice(0, FEEDBACK_VISIBILI).map(riga).join('')}
     ${altri.length ? `<div id="${idAltri}" hidden>${altri.map(riga).join('')}</div>
     <button type="button" class="fb-tutti" aria-expanded="false"
@@ -53553,24 +53709,19 @@ function renderProfilo(){
      (stessa regola della vista negozio) */
   /* (14 nov 2026, recensioni-ricevute) le stelle sono una porta: il
      tocco apre «Recensioni ricevute», dove c'e' il cassetto */
-  const rep = (myRating>0
-    ? `<span class="rep-recensioni" role="button" tabindex="0" onclick="apriRecensioniRicevute()"><span class="stars">${'★'.repeat(Math.round(myRating))}</span> ${myRating}${contaFeedback(myNFeedback, myNRecensori)}</span> · ` : '')
-    /* GLI ACQUISTI NELLA TESTATA solo con la leva ACQUISTI_NEL_PROFILO
-       (17 nov 2026 sera, privacy; Andrea, sullo scatto del Profilo: gli
-       acquisti non si devono vedere). Spenta, di serie, la riga dice le
-       sole vendite; il numero arriva lo stesso, perche' serve al livello. */
-    + (myAcquistiVisibili
-       ? `${myVenditeOk} vendite · ${myAcquistiOk} acquisti conclusi`
-       : `${myVenditeOk} vendite concluse`)
-    /* GLI SCAMBI P2P ANCHE QUI (12 ott 2026, voto-dopo-concluso, dal
-       campo: «nel mio profilo non compare lo scambio»): la stessa
-       frase del negozio, da uno in su */
-    + ((typeof completatiP2P === 'function' && completatiP2P(myScambiP2P, true))
-       /* SU UNA RIGA LORO, SENZA IL PUNTINO DAVANTI (13 ott 2026, scambi-chiari,
-          scelta di Andrea sullo scatto a 375 px): con le parole intere la riga
-          andava su tre, con quella di mezzo corta e un «·» appeso in fondo.
-          L'a capo e' voluto, quindi gli spazi che non vanno a capo non servono piu' */
-       ? '<br>' + completatiP2P(myScambiP2P, true) : '');
+  /* LA RIGA CORTA DELLA CARD «PROIETTORE» (8 dic 2026, card-profilo-xp;
+     Andrea: «troppe cose, è diventata una card gigante»): «★ 4,9 (28) ·
+     34 scambi conclusi», una riga sola (`repCinema`). Il numero mette
+     insieme le vendite e gli scambi P2P completati; GLI ACQUISTI NO,
+     nemmeno qui (17 nov 2026 sera, privacy: la leva
+     ACQUISTI_NEL_PROFILO li mostrava a parte, e spenta non li dice).
+     «da N persone» scende sul cassetto «Recensioni ricevute». */
+  const repTesto = repCinema(myRating, myNFeedback,
+    (Number(myVenditeOk) || 0) + (Number(myScambiP2P) || 0)
+      + (myAcquistiVisibili ? (Number(myAcquistiOk) || 0) : 0));
+  const rep = myRating > 0
+    ? repTesto.replace(/^([^·]*)/, m => `<span class="rep-recensioni" role="button" tabindex="0" onclick="apriRecensioniRicevute()">${m.trim()}</span> `)
+    : repTesto;
   const nome = myNome || 'Tu';
   /* Il link del proprio negozio e' un TONDO dentro il riquadro (24 set
      2026), come nel negozio: qui e' l'unico dei tre che vale — a se
@@ -53578,15 +53729,17 @@ function renderProfilo(){
      bottone grande che c'era («🔗 Il tuo negozio — condividi il link»). */
   const tondi = tondiVenditore('', '', '', (myUsername||myNegozio) ? 'mio' : '');
   box.innerHTML = `
-    <div class="seller${tondi ? ' con-tondi' : ''}" style="margin-top:14px">
+    <div class="seller cine${tondi ? ' con-tondi' : ''}" style="margin-top:14px">
       ${voltoHTML({nome: myNome || myUsername, avatar: myAvatar}, 'avatar',
                   {tag: 'div', chiave: 'io'})}
       <div class="who"><b>${esc(nome)}${badge}</b>
-        ${titoloRiga(nomeTitolo(myTitolo), myLivello && myLivello.numero)}
-        <div class="rep">${rep}</div>
-        ${serieRigaHTML(mySerie)}
+        ${/* il titolo scelto, o il nome del livello se non ne porti uno:
+             il numero del livello lo dice la barra qui sotto */
+          titoloRiga(nomeTitolo(myTitolo) || (myLivello && myLivello.nome) || '', 0)}
+        ${rep ? `<div class="rep">${rep}</div>` : ''}
       </div>
       ${tondi}
+      ${barraXpMiaHTML(myLivello, myXp, myAffari, myScalaLivelli)}
     </div>
     ${serieSettimanaHTML(mySerie)}
     ${serieClassificaPortaHTML(mySerie)}
@@ -53616,8 +53769,10 @@ function renderProfilo(){
      codice del negozio, cioe' a ogni utente vero (lo prende entrando) */
   if (el('accRecensioni')) el('accRecensioni').style.display =
     myNegozio&&!DEMO&&!VETRINA ? '' : 'none';
+  /* «(28 da 14 persone)» (8 dic 2026): le persone diverse scese dalla
+     card stanno qui, accanto al titolo del cassetto */
   if (el('recensioniConta')) el('recensioniConta').textContent =
-    (Number(myNFeedback) || 0) > 0 ? `(${Number(myNFeedback)})` : '';
+    (Number(myNFeedback) || 0) > 0 ? contaFeedback(Number(myNFeedback), Number(myNRecensori) || 0).trim() : '';
   /* (20 nov 2026, cantiere cassa-solo-negozio; Andrea: «La parte della
      cassa nell'applicazione di barattolo ufficiale non deve esserci»)
      la porta resta solo nell'app Barattolo Negozio (`negozioSola`) */
