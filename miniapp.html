@@ -50354,12 +50354,20 @@ function portaAmazonBarra(){
   }
   box.hidden = false;
   const accesa = !!el('amzBarra') && !el('amzBarra').hidden;
-  let vista = false;
-  try { vista = sessionStorage.getItem('AMAZON_TESTA_VISTA') === '1'; } catch(e) {}
+  /* LO SCOPPIO RIPARTE CON UNO SCONTO PIU' ALTO (8 dic 2026 sera, scelta
+     di Andrea: con la barra vista una volta per sessione, il suo telefono
+     restava col solo bollino anche quando era arrivata un'offerta al 12%,
+     perche' dentro Telegram la sessione regge anche ai deploy): la
+     sessione ricorda lo SCONTO piu' alto gia' scoppiato, e un'offerta
+     migliore riscoppia una volta. Lo stesso sconto, o uno piu' basso, no:
+     resta il bollino. Il vecchio «1» vale come «−1%»: chi aveva gia' visto
+     la barra la rivede una volta. */
+  let visto = 0;
+  try { visto = Number(sessionStorage.getItem('AMAZON_TESTA_VISTA')) || 0; } catch(e) {}
   /* il bollino c'e' quando la barra e' spenta, ma non prima dello scoppio */
-  if (boll) boll.hidden = accesa || !vista;
-  if (vista) return;
-  try { sessionStorage.setItem('AMAZON_TESTA_VISTA', '1'); } catch(e) {}
+  if (boll) boll.hidden = accesa || !(visto > 0);
+  if (visto >= Number(n)) return;
+  try { sessionStorage.setItem('AMAZON_TESTA_VISTA', n); } catch(e) {}
   setTimeout(accendiAmazonBarra, 900);
 }
 /* il barattolo scoppia e la barra si fa blu. Mai sopra chi sta scrivendo */
