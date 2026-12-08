@@ -250467,7 +250467,7 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
           '<div class="bz-amz-passi" id="bzAmzPassi"></div>' in mini
           and "el('bzAmzPassi').innerHTML = passiBzAmazon(" in blocco
           and "Sei protetto" not in _fn_js(mini, "function aggiornaBzAmazon(){")
-          and "gli liberi i sats.'];" in _fn_js(mini, "function passiBzAmazon(foto){"))
+          and "poi Amazon ti spedisce il pacco.'];" in _fn_js(mini, "function passiBzAmazon(foto){"))
     prova("«Lo sapevi?» dice che si possono comprare sats tramite Amazon (Andrea)", True,
           "💡 Lo sapevi? Puoi anche comprare sats tramite Amazon:" in mini)
     prova("...e nel foglio niente nota lunga ne' riquadro «Nel P2P c'è chi paga» (Andrea: scontato)",
