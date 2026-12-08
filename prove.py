@@ -235848,6 +235848,14 @@ def prove_salvadanaio():
            b.ordine(103, compratore=VEND)[0], b.ordine(104, deposito=199_000)[0],
            (b.cambio.__setitem__(0, 0), b.ordine(105, euro=104)[0],
             b.cambio.__setitem__(0, CAMBIO))[1]])
+    # (8 dic 2026, revisione della promozione) l'id del conto arriva dal
+    # telefono: a SALVADANAIO_SOLO_ADMIN chi non e' moderatore non vende
+    # neanche con un elenco vecchio
+    amb["SALVADANAIO_SOLO_ADMIN"] = True
+    prova("a SALVADANAIO_SOLO_ADMIN l'acquisto da chi non e' moderatore e' un no, "
+          "anche con l'id del conto in mano", (409, "Questa offerta non c'è più: riprova"),
+          b.ordine(106))
+    amb["SALVADANAIO_SOLO_ADMIN"] = False
     prova("...e nessuno di quei no ha mosso un sat", [200_000, 0], [b.saldo(), b.bloccati()])
     imp = b.ordine(7)
     prova("l'ordine nasce e i sats si bloccano nello stesso colpo: deposito + "
@@ -238243,6 +238251,13 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
 
     # --- 4) L'ACQUISTO E IL PASSAGGIO AL DEPOSITO ----------------------
     dove = b.ordine_oc(7, 100_000)
+    # (8 dic 2026, revisione della promozione) la porta del cassetto anche
+    # all'acquisto: l'id del conto arriva dal telefono
+    amb["SALVADANAIO_SOLO_ADMIN"] = True
+    prova("a SALVADANAIO_SOLO_ADMIN l'acquisto on-chain da chi non e' moderatore "
+          "e' un no, anche con l'id del conto in mano",
+          (409, "Questa offerta non c'è più: riprova"), b.compra(7, cid))
+    amb["SALVADANAIO_SOLO_ADMIN"] = False
     prova("gli euro a meta' prezzo: no", (409, "Il prezzo è cambiato: riprova"),
           b.compra(7, cid, euro=50))
     r = b.compra(7, cid)

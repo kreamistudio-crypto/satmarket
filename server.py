@@ -23347,7 +23347,11 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
              if isinstance(conto_id, int) and not isinstance(conto_id, bool) else None)
     except sqlite3.OperationalError:
         c = None
-    if not c or not c["acceso"] or int(c["tg_id"]) == int(compratore):
+    # (8 dic 2026, revisione della promozione) la porta del cassetto anche
+    # qui: l'id del conto arriva dal telefono, e un elenco vecchio o una
+    # richiesta a mano comprerebbero ancora da un ex moderatore
+    if (not c or not c["acceso"] or not salvadanaio_chi_vende(c["tg_id"])
+            or int(c["tg_id"]) == int(compratore)):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     # UN ACQUISTO VIVO ALLA VOLTA PER CHI COMPRA (4 dic 2026, audit della
     # sera, punto 1): senza, chi non paga apre acquisti su annunci diversi,
@@ -155702,7 +155706,11 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
              if isinstance(conto_id, int) and not isinstance(conto_id, bool) else None)
     except sqlite3.OperationalError:
         c = None
-    if not c or not c["acceso"] or int(c["tg_id"]) == int(compratore):
+    # (8 dic 2026, revisione della promozione) la porta del cassetto anche
+    # qui: l'id del conto arriva dal telefono, e un elenco vecchio o una
+    # richiesta a mano comprerebbero ancora da un ex moderatore
+    if (not c or not c["acceso"] or not salvadanaio_chi_vende(c["tg_id"])
+            or int(c["tg_id"]) == int(compratore)):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     # (7 dic 2026, revisione della promozione) sotto il minimo la rete
     # costerebbe troppo: l'offerta non lo prende (`sats_min`), il server neanche
