@@ -249969,7 +249969,7 @@ CATEGORIE = {
     p2p_card_scambio p2p_vista_miei pallino_scambi intestazione_scambi dettaglio_cassetti
     banner_fee_p2p logo_p2p_nitido tessera_testata card_tinte_stato
     p2p_campanello p2p_eventi p2p_riserva_libro p2p_avvisi_in_ordine
-    avviso_chi_annulla recapito_aggiornato chat_scambio chat_miei_p2p
+    avviso_chi_annulla recapito_aggiornato chat_scambio chat_miei_p2p p2p_testata_vetrina
     paycode_riconosciuto paycode_ripresa paycode_testi p2p_avvisi_libro
     p2p_orologio p2p_tutti_i_relay p2p_ascolto p2p_esito_notifiche
     p2p_silenzi p2p_avvisi_precisi p2p_recapito_passo p2p_motore
