@@ -14311,6 +14311,8 @@
   html[data-tema="scuro"] .ord-card>.badge.released{color:#5BD08A}
   /* la card Barattozon in Ordini (8 dic 2026) ha i margini delle sorelle */
   #ordersList>.ord-bz{margin:0 var(--pad) 12px}
+  /* «📦 Il pacco te lo spedisce Amazon» sotto «Scambio concluso» (8 dic 2026) */
+  #ordersList .bz-pacco{margin-top:6px;font-size:13.5px;color:rgba(255,255,255,.78)}
   .ord-card>.badge.released::before{content:"✓ ";font-weight:900}
   .ord-card>.badge.dispute{border:2px solid #E5534B;
     background:linear-gradient(90deg,#D9443A,#A92E26);color:#FFFFFF}
@@ -48330,7 +48332,7 @@ function contaOrdiniVista(fase, ruolo){
   const n3 = (!ruolo || ruolo === 'seller' || ruolo === 'cassa')
     ? ordiniCassa.filter(v => (v.stato === 'in_arrivo') === corso).length : 0;
   const n4 = (typeof barattozonOrdiniP2P === 'function' ? barattozonOrdiniP2P() : [])
-    .filter(x => x.chiuso !== corso && (!ruolo || (ruolo === 'buyer' && x.mio))).length;
+    .filter(x => x.chiuso !== corso && (!ruolo || ruolo === 'buyer')).length;
   /* senza il Filtro le estrazioni stanno nella lista di tutti (8 dic 2026) */
   const n5 = !ruolo ? estrMie.filter(x => vivaE(x) === corso).length : 0;
   return n1 + n2 + n3 + n4 + n5;
@@ -48728,11 +48730,11 @@ function renderOrders(){
      ordine barattozon ha senso metterlo anche nella sezione ordini del
      mercatino»): solo Barattozon, perche' e' un acquisto vero (un ordine
      Amazon); gli altri scambi P2P sono cambi e stanno solo nel P2P. La
-     card e' la stessa di «I miei scambi» e il tocco apre lo scambio. Chi
-     fa pagare il suo ordine lo trova anche in «Acquisti». */
+     card e' la stessa di «I miei scambi» e il tocco apre lo scambio. Solo
+     quelli in cui mando i sats (il pacco arriva a me): sono acquisti. */
   const bzTutti = (typeof barattozonOrdiniP2P === 'function' && barattozonOrdiniP2P()) || [];
   const bzVista = bzTutti.filter(x => (ordiniSoloAttivi ? !x.chiuso : fase !== 'conclusi' || x.chiuso)
-    && (!ordiniRuolo || (ordiniRuolo === 'buyer' && x.mio)));
+    && (!ordiniRuolo || ordiniRuolo === 'buyer'));
   const bzHtml = bzVista.map(x => '<div class="ord-bz">' + x.html + '</div>').join('');
   /* LE MIE ESTRAZIONI NELLA LISTA DI TUTTI (8 dic 2026): senza il Filtro
      non avevano piu' una porta. In «In corso» le vive, in «Conclusi» le
@@ -131236,17 +131238,36 @@ function nascostoViaEuroP2P(o){
 }
 /* GLI SCAMBI BARATTOZON PER «ORDINI» DEL MERCATINO (8 dic 2026): quelli
    presi (non nel libro, non annullati), con la card di «I miei scambi».
-   `mio` = e' il mio ordine Amazon (chi lo fa pagare), `chiuso` = concluso. */
+   SOLO DAL LATO DI CHI MANDA I SATS (8 dic 2026, Andrea: «dovrebbero
+   essere presenti solo quelle card per cui io ho inviato i sats»): e'
+   lui che riceve il pacco Amazon a casa, quindi e' il suo «ordine». Chi
+   paga il PayCode al tabacchino sta comprando sats: per lui e' un cambio
+   e resta solo in «I miei scambi». `lato` e' il MIO verso (`vendo` =
+   mando i sats), da chi pubblica e da chi prende, in «Compra BTC» e in
+   «Vendi BTC», Lightning e on-chain (`parte`). `chiuso` = concluso. */
 function barattozonOrdiniP2P(){
   if (typeof ordiniP2P !== 'function' || typeof tabacchinoP2P !== 'function') return [];
   let righe = [];
   try { righe = mieiRigheP2P(); } catch(e) { return []; }
-  return righe.filter(o => !nascostoViaEuroP2P(o) && tabacchinoP2P(o.oc ? (o.oc.metodi || []) : (o.metodi || [])))
+  return righe.filter(o => o.lato === 'vendo' && !nascostoViaEuroP2P(o)
+                           && tabacchinoP2P(o.oc ? (o.oc.metodi || []) : (o.metodi || [])))
     .map(o => ({o, g: gruppoScambioP2P(o)}))
     .filter(x => x.g === 'fare' || x.g === 'corso' || x.g === 'fatti')
-    .map(x => ({chiuso: x.g === 'fatti', mio: x.o.lato === 'vendo',
-                html: typeof paroleUsdtHtmlP2P === 'function'
-                  ? paroleUsdtHtmlP2P(x.o, rigaScambioP2P(x.o), '') : rigaScambioP2P(x.o)}));
+    .map(x => ({chiuso: x.g === 'fatti',
+                html: paccoAmazonP2P(x.g === 'fatti', typeof paroleUsdtHtmlP2P === 'function'
+                  ? paroleUsdtHtmlP2P(x.o, rigaScambioP2P(x.o), '') : rigaScambioP2P(x.o))}));
+}
+/* «IL PACCO TE LO SPEDISCE AMAZON» (8 dic 2026, Andrea: «al posto di
+   scambio concluso [...] il pacco te lo spedisce Amazon»): solo in
+   «Ordini» e solo a scambio concluso, sotto «Scambio concluso», che
+   resta. Da li' in poi il pacco e' di Amazon, non di chi ha pagato al
+   tabacchino. La riga va in fondo alla parte di sopra del biglietto
+   (prima di `p2p-bigl-giu`), uguale sulle card Lightning e on-chain. */
+const BZ_PACCO_AMAZON = '📦 Il pacco te lo spedisce Amazon';
+function paccoAmazonP2P(chiuso, html){
+  const giu = '</div><div class="p2p-bigl-giu">';
+  if (!chiuso || String(html).indexOf(giu) < 0) return html;
+  return String(html).replace(giu, '<div class="bz-pacco">' + BZ_PACCO_AMAZON + '</div>' + giu);
 }
 /* PURA: dei propri scambi, quelli ancora APERTI — lo stesso giudice
    con cui «I miei scambi» decide cosa riascoltare e di cosa chiedere

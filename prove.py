@@ -170447,6 +170447,38 @@ console.log(JSON.stringify(out));
           "function barattozonOrdiniP2P(){" in mini
           and "x.g === 'fare' || x.g === 'corso' || x.g === 'fatti'" in mini
           and "el('ordersList').innerHTML = daPagareOc + bzHtml + estrHtml + righe.map(" in ro)
+    # SOLO DAL LATO DI CHI MANDA I SATS (8 dic 2026, Andrea: «dovrebbero
+    # essere presenti solo quelle card per cui io ho inviato i sats», il
+    # pacco Amazon arriva a lui): chi paga il PayCode al tabacchino compra
+    # sats e resta solo in «I miei scambi». Il banco gira la funzione vera
+    # su quattro scambi Barattozon (Lightning e on-chain, dai due versi),
+    # uno SEPA e uno annullato: passano solo i due in cui «vendo».
+    _bz = pezzo_js(mini, "function barattozonOrdiniP2P(){", "\n}\n")
+    _nv = pezzo_js(mini, "function nascostoViaEuroP2P(o){", "\n}\n")
+    _pa = pezzo_js(mini, "const BZ_PACCO_AMAZON = ", "\n}\n")
+    _out = _node_banco(_nv + "\n}\n" + _bz + "\n}\n" + _pa + "\n}\n" + """
+function ordiniP2P(){ return {}; }
+function tabacchinoP2P(m){ return (m || []).indexOf('Contanti al tabacchino') >= 0; }
+function gruppoScambioP2P(o){ return o.g; }
+function rigaScambioP2P(o){ return '<div class="p2p-bigl-su">' + o.id + '</div><div class="p2p-bigl-giu"></div>'; }
+const T = ['Contanti al tabacchino'];
+function mieiRigheP2P(){ return [
+  {id: 'ln-vendo', lato: 'vendo', metodi: T, g: 'corso'},
+  {id: 'ln-compro', lato: 'compro', metodi: T, g: 'corso'},
+  {id: 'oc-vendo', lato: 'vendo', oc: {metodi: T}, g: 'fatti'},
+  {id: 'oc-compro', lato: 'compro', oc: {metodi: T}, g: 'fare'},
+  {id: 'sepa', lato: 'vendo', metodi: ['SEPA'], g: 'corso'},
+  {id: 'morto', lato: 'vendo', metodi: T, g: 'morti'}]; }
+console.log(JSON.stringify(barattozonOrdiniP2P().map(x => [x.html.replace(/<[^>]*>/g, '|').replace(/\|+/g, '|'), x.chiuso])));
+""")
+    if _out is None:
+        salta("il banco dei Barattozon in Ordini", "node non c'e'")
+    else:
+        prova("...solo quelli in cui mando i sats (il pacco arriva a me), "
+              "Lightning e on-chain, e «📦 Il pacco te lo spedisce Amazon» solo sul concluso",
+              [["|ln-vendo|", False], ["|oc-vendo|📦 Il pacco te lo spedisce Amazon|", True]], _out)
+    prova("...la riga del pacco ha il suo stile in «Ordini»", True,
+          "#ordersList .bz-pacco{margin-top:6px;" in mini)
     # LA VETRINA ANCHE NELLO SWAP (8 dic 2026, Andrea: «strutturami anche la
     # pagina swap con questo stile [...] metti un disegno sopra»; delle due
     # coppie di monete di Flow «mi piace la seconda»)
