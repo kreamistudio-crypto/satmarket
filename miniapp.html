@@ -133456,7 +133456,9 @@ function renderVetrinaP2P(){
   const via = qui && filaP2PNascosta();
   renderLevaFilaP2P();
   const vede = qui && !via;
-  if (vede) armaFotoVetrinaP2P();
+  /* a fila spenta la fotografia la vuole ancora la barra Amazon
+     (`fotoServeVetrinaP2P`, 8 dic 2026 sera): il giro decide da se' */
+  if (qui) armaFotoVetrinaP2P();
   /* I CANCELLI DELLE VALUTE A OGNI DISEGNO (16 nov 2026, cantiere
      mappa-recenti, Andrea: «i nuovi annunci tipo USDE, Ethereum, XMR non
      si vedono nelle card nella home»): la fotografia filtrava le valute
@@ -133608,10 +133610,22 @@ function vetrinaDavantiP2P(){
    vale per chi resta a guardare, non per chi arriva. Il server intanto
    rifa' la fotografia appena mostrod gli dice che il libro e' cambiato
    (LA FOTOGRAFIA SUBITO, in server.py). */
+/* LA FOTOGRAFIA SERVE ANCHE ALLA BARRA AMAZON (8 dic 2026 sera, cantiere
+   amazon-fila-spenta; Andrea: «anche nel browser del PC non vedo nessuna
+   animazione, nessun bollino blu»). Letto nel suo Chrome: la fila «Scambi
+   P2P» della home era spenta dall'interruttore accanto al titolo, e da
+   spenta la pagina non chiedeva piu' la fotografia del libro — l'unica
+   fonte della barra Barattozon (`offerteViveBzAmazon`) fuori dal P2P.
+   Ora la si chiede anche a fila spenta, se la barra c'e'
+   (`amazonBzVivo`): la fila resta spenta e non disegna card, la domanda
+   e' quella leggera di sempre, ogni 15 s, solo con Esplora davanti. */
+function fotoServeVetrinaP2P(){
+  return !filaP2PNascosta() || (typeof amazonBzVivo === 'function' && amazonBzVivo());
+}
 function armaFotoVetrinaP2P(subito){
   if (p2pVetrinaInVolo) return;
   if (!p2pInVetrina || DEMO || !vetrinaDavantiP2P() || !vetrinaNudaP2P()
-      || filaP2PNascosta()) return;
+      || !fotoServeVetrinaP2P()) return;
   if (subito && p2pVetrinaTimer) { clearTimeout(p2pVetrinaTimer); p2pVetrinaTimer = null; }
   if (p2pVetrinaTimer) return;
   if (subito) p2pVetrinaFresca = true;
@@ -133622,7 +133636,7 @@ function armaFotoVetrinaP2P(subito){
 function giroFotoVetrinaP2P(){
   p2pVetrinaTimer = null;
   if (!p2pInVetrina || DEMO || !vetrinaDavantiP2P() || !vetrinaNudaP2P()
-      || filaP2PNascosta()) return;
+      || !fotoServeVetrinaP2P()) return;
   p2pVetrinaInVolo = true;
   p2pVetrinaChiesta = Date.now();
   chiediFotoVetrinaP2P().catch(() => false).then(() => {
@@ -133636,6 +133650,14 @@ function giroFotoVetrinaP2P(){
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') armaFotoVetrinaP2P(true);
 });
+/* ...e quando la Mini App torna davanti (8 dic 2026 sera, amazon-fila-spenta;
+   Andrea dall'iPhone: «ho dovuto riaggiornare la pagina» per vedere la barra
+   Amazon): Telegram la riattiva con `activated`, e la pagina che torna dalla
+   cache del browser con `pageshow`, a volte senza un visibilitychange */
+if (typeof window !== 'undefined') window.addEventListener('pageshow', () => {
+  if (document.visibilityState !== 'hidden') armaFotoVetrinaP2P(true);
+});
+if (typeof tg !== 'undefined' && tg?.initData) tg.onEvent?.('activated', () => armaFotoVetrinaP2P(true));
 /* IL TOCCO: il dettaglio dell'ordine, lo stesso foglio del libro
    (prendiOrdineP2P: le sue guardie, il proprio ordine, la presa). Chi
    il P2P non ce l'ha ancora aperto — un moderatore fuori dalla fase di
