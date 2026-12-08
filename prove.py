@@ -154108,9 +154108,14 @@ def prove_volto_unico():
         "messaggi di Contatta": (
             "voltoHTML({nome: v.altro.nome, avatar: v.altro.avatar, negozio: v.altro.negozio}",
             "function contattaListaHTML(filtro = contattaFiltro){"),
+        # (8 dic 2026) le righe di «💬 Messaggi» in I miei scambi: il volto
+        # dell'altra parte dello scambio P2P (p2pControparti)
+        "messaggi degli scambi P2P": (
+            "voltoHTML(v.chi ? {nome: v.chi.nome, avatar: v.chi.avatar, negozio: v.chi.negozio}",
+            "function voceChatMieiP2P(v){"),
     }
-    prova("il volto si disegna da quattordici posti, ognuno col suo nome nel censimento",
-          [14, [1] * 14], [fuori.count("voltoHTML("),
+    prova("il volto si disegna da quindici posti, ognuno col suo nome nel censimento",
+          [15, [1] * 15], [fuori.count("voltoHTML("),
                            [fuori.count(v[0]) for v in POSTI.values()]])
     prova("...e ogni chiamata sta nella funzione del suo posto", [],
           [k for k, (pref, fn) in POSTI.items()
@@ -249635,7 +249640,7 @@ CATEGORIE = {
     p2p_card_scambio p2p_vista_miei pallino_scambi intestazione_scambi dettaglio_cassetti
     banner_fee_p2p logo_p2p_nitido tessera_testata card_tinte_stato
     p2p_campanello p2p_eventi p2p_riserva_libro p2p_avvisi_in_ordine
-    avviso_chi_annulla recapito_aggiornato chat_scambio
+    avviso_chi_annulla recapito_aggiornato chat_scambio chat_miei_p2p
     paycode_riconosciuto paycode_ripresa paycode_testi p2p_avvisi_libro
     p2p_orologio p2p_tutti_i_relay p2p_ascolto p2p_esito_notifiche
     p2p_silenzi p2p_avvisi_precisi p2p_recapito_passo p2p_motore
