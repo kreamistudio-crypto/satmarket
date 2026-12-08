@@ -251486,6 +251486,7 @@ console.log(JSON.stringify({
         _fn_js(mini, "function pausaOnchainP2P(o, adesso){"),
         _fn_js(mini, "function offerteAmazonOcBzP2P(eventi, miei, feeMia, soglia, adesso, tetto){"),
         _fn_js(mini, "function tettaOfferteBzP2P(offerte, tetto){"),
+        _fn_js(mini, "function tettoLnBzAmazon(){"),
         _fn_js(mini, "function cercaAmazonBz(testo){"),
         _riga_js(mini, "const BZ_AMAZON_CORTI = "),
         _riga_js(mini, "const BZ_AMAZON_SOGLIA = "),
@@ -251547,6 +251548,10 @@ console.log(JSON.stringify({
     return [lnT.map(x => [x.id, x.min, x.max]), (offertaPerPrezzoBzP2P(tutte, 400) || {}).id || null,
             (offertaPerPrezzoBzP2P(tutte, 60) || {}).id || null, tettaOfferteBzP2P(off, 0).length,
             tettaOfferteBzP2P(null, 80).length, off[0].max]; })(),
+  tettoLn: (() => { const r = []; let c = {maxEuro: 300};
+    globalThis.p2pCoord = () => c; globalThis.p2pNuovoOc = true; r.push(tettoLnBzAmazon());
+    c = {maxEuro: 0}; r.push(tettoLnBzAmazon()); c = null; r.push(tettoLnBzAmazon());
+    c = {maxEuro: 'x'}; r.push(tettoLnBzAmazon()); return r; })(),
   cerca}));
 """
     r2 = _node_banco(banco2) or {}
@@ -251577,6 +251582,9 @@ console.log(JSON.stringify({
           "si potrebbe prendere; a 60 € la Lightning piu' conveniente; tetto 0 = nessuno; "
           "l'offerta di partenza non si tocca",
           [[["a", 25, 80], ["e", 50, 80], ["h", 30, 80]], "oc-221", "a", 3, 0, 200], r2.get("tetto"))
+    prova("...e il tetto e' quello di LIGHTNING e basta, anche col foglio «Pubblica on-chain» "
+          "rimasto acceso (revisione): 300, spento 0, senza coordinatore 0, storto 0",
+          [300, 0, 0, 0], r2.get("tettoLn"))
     vive = _fn_js(mini, "function offerteViveBzAmazon(){")
     prova("...e la barra le legge dalla stessa fotografia del libro on-chain, solo a chi puo' "
           "prendere on-chain e a Barattozon on-chain acceso, mescolate a quelle di Lightning "
@@ -251584,7 +251592,8 @@ console.log(JSON.stringify({
           "e il tetto di Lightning non le riguarda",
           [True, True, True, True, True],
           ["myP2POnchain === true && lo && lo.barattozon !== false" in vive
-           and "const ln = tettaOfferteBzP2P(" in vive and "maxEuroP2P() : 0);" in vive,
+           and "const ln = tettaOfferteBzP2P(" in vive and "    tettoLnBzAmazon());" in vive
+           and "maxEuroP2P" not in vive and "maxEuroP2P" not in _fn_js(mini, "function aggiornaBzAmazon(){"),
            "offerteAmazonOcBzP2P(lo.eventi, lo.miei, fee, BZ_AMAZON_SOGLIA" in vive,
            "return ln.concat(oc).sort((a, b) => b.risparmio - a.risparmio);" in vive,
            "if (/^oc-\\d+$/.test(String(id))) { apriOnchainP2P(" in _fn_js(mini, "function apriCardP2P(id){"),

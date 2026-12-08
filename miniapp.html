@@ -50200,6 +50200,14 @@ function offerteAmazonBzP2P(ordini, premioDi, feeMia, soglia){
    scelta cadeva sulla Lightning piu' conveniente e il tasto restava
    spento anche con un'on-chain fino a 500. `tetto` 0 = nessuno; una
    fascia tutta sopra il tetto non c'e' piu'. */
+/* il tetto del P2P LIGHTNING e basta (revisione della promozione, 8 dic
+   2026): `maxEuroP2P` da' quello on-chain finche' `p2pNuovoOc` resta
+   acceso dopo «Pubblica on-chain», e a un'offerta Lightning non vale */
+function tettoLnBzAmazon(){
+  const c = typeof p2pCoord === 'function' ? p2pCoord() : null;
+  const n = c ? Math.floor(Number(c.maxEuro)) : 0;
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
 function tettaOfferteBzP2P(offerte, tetto){
   if (!(tetto > 0)) return offerte || [];
   return (offerte || []).map(x => Object.assign({}, x, {max: Math.min(x.max, tetto)}))
@@ -50249,7 +50257,7 @@ function offerteViveBzAmazon(){
   const bz = ((libro && libro.ordini) || []).filter(bzInCompraP2P);
   const ln = tettaOfferteBzP2P(
     offerteAmazonBzP2P(ordiniVetrinaP2P({ordini: bz}, 0, mioInVetrinaP2P), premioCardP2P, fee, BZ_AMAZON_SOGLIA),
-    typeof maxEuroP2P === 'function' ? maxEuroP2P() : 0);
+    tettoLnBzAmazon());
   /* ...e quelle on-chain (8 dic 2026, amazon-onchain), dalla stessa
      fotografia (`accogliLibroOnchainP2P`), solo a chi le puo' prendere */
   const lo = typeof p2pOnchainLibro !== 'undefined' ? p2pOnchainLibro : null;
@@ -50524,7 +50532,7 @@ function aggiornaBzAmazon(){
   /* un'offerta on-chain ha gia' il suo tetto nella fascia (8 dic 2026,
      amazon-onchain): quello di Lightning non la riguarda */
   const tetto = off && /^oc-/.test(String(off.id)) ? PAYCODE_EURO_MAX_BZ
-    : Math.min(typeof maxEuroP2P === 'function' && maxEuroP2P() > 0 ? maxEuroP2P() : PAYCODE_EURO_MAX_BZ, PAYCODE_EURO_MAX_BZ);
+    : Math.min(tettoLnBzAmazon() || PAYCODE_EURO_MAX_BZ, PAYCODE_EURO_MAX_BZ);
   const fa = fasciaOfferteBzP2P(bzAmazonOfferte);
   const fuori = st.prezzo > 0 && !st.storto && !off && fa;
   const attesa = fuori ? 'Con le offerte di adesso il prezzo deve stare fra ' + fa.min + ' e ' + fa.max + ' €.'
