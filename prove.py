@@ -211596,7 +211596,10 @@ def prove_premio_fasce():
            in pezzo("_offribile_onchain_p2p"),
            'voce["premio_soglia"] = fasce[0] / 100' in pezzo("salvadanaio_oc_ordini_vivi")
            and 'offerta["premio_soglia"] = o["premio_soglia"]' in pezzo("salvadanaio_oc_offerte"),
-           "giusti = salvadanaio_euro(deposito, fee, salvadanaio_oc_premio_per(o, euro), cambio)"
+           # (8 dic 2026, risparmio-sbaratto) il premio della fascia ha un nome:
+           # serve anche al «Quanto hai guadagnato»
+           "premio_usato = salvadanaio_oc_premio_per(o, euro)\n"
+           "        giusti = salvadanaio_euro(deposito, fee, premio_usato, cambio)"
            in pezzo("salvadanaio_oc_prepara")])
     # --- la rinascita, sul database ---
     amb3 = {"json": json, "sqlite3": sqlite3, "time": time, "secrets": __import__("secrets"),
@@ -236231,7 +236234,8 @@ console.log(JSON.stringify(r));
               in _fn_js(mini, "async function sdSalva(btn){"))
     prova("cassetto senza Lightning (il solo on-chain): premio, metodi e Salva ci "
           "sono, le parti Lightning no", True,
-          "const tasche = sdEroeHTML(s, lnSi, oc) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);" in rsd
+          # (8 dic 2026) fra il riquadro in alto e le tasche «Quanto hai guadagnato»
+          "const tasche = sdEroeHTML(s, lnSi, oc) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);" in rsd
           and "box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class=\"sd-regole\">' "
               "+ premi + metodi + interr + '</div>');" in rsd
           and "sdStato.ln === false" not in _fn_js(mini, "async function sdSalva(btn){"))
@@ -236638,6 +236642,96 @@ console.log(JSON.stringify(r));
           [isinstance(imposta_usdt(x1, eth), dict),
            x2.come(COMP, x2.amb["salvadanaio_inviato"], 2, {}, "", "").get("stato"),
            isinstance(x3.ordine(1, 100_000, euro=in_euro, metodo="USDT (Tron)"), int)])
+
+    # --- QUANTO HAI GUADAGNATO (8 dic 2026, Andrea: «quanto ha guadagnato
+    # con i premi che ha impostato, e quanto ha risparmiato») ---------------
+    b = banco()
+    amb = b.amb
+    gv = amb["salvadanaio_guadagno_vendita"]
+    prova("il guadagno di una vendita: euro × premio in sats col cambio della "
+          "valuta, e la commissione che chi vende non ha pagato (le due meta' "
+          "meno quella trattenuta); premio sotto zero, cambio ignoto e cifre "
+          "storte non sono un guadagno",
+          [(2080, 100), (2080, 1000), (0, 1000), (0, 1000), (0, 0), (0, 0), (2080, 0)],
+          [gv(100_000, 1900, 104, FEE, 2, CAMBIO), gv(100_000, 1000, 104, FEE, 2, CAMBIO),
+           gv(100_000, 1000, 95, FEE, -5, CAMBIO), gv(100_000, 1000, 104, FEE, 2, 0),
+           gv(0, 0, 104, FEE, 2, CAMBIO), gv("x", 0, 104, FEE, 2, CAMBIO),
+           gv(100_000, 5000, 104, FEE, 2, CAMBIO)])
+    prova("...senza tabelle il riquadro dice zero, non si rompe",
+          {"vendite": 0, "premio_sats": 0, "risparmio_sats": 0},
+          amb["salvadanaio_guadagno_di"](_sq.connect(":memory:"), VEND))
+    b.imposta()
+    b.versa(300_000)
+    n1 = b.ordine(40)
+    g0 = amb["salvadanaio_guadagno_di"](b.con, VEND)
+    prova("l'acquisto scrive le sue due cifre ALLA NASCITA (col cambio e la "
+          "commissione di quell'attimo), ma finche' non e' concluso non conta",
+          [2080, 100, 0], [b.imp(n1)["guad_premio_sats"], b.imp(n1)["guad_risparmio_sats"],
+                           g0["vendite"]])
+    b.come(COMP, amb["salvadanaio_inviato"], 40, "", "")
+    b.tocco(VEND, f"ok:{n1}")
+    amb["SALVADANAIO_VENDE_GRATIS"] = True
+    n2 = b.ordine(41, deposito=50_000)
+    b.come(COMP, amb["salvadanaio_inviato"], 41, "", "")
+    b.tocco(VEND, f"ok:{n2}")
+    n3 = b.ordine(42, deposito=20_000)
+    b.con.execute("UPDATE salvadanaio_impegni SET stato='liberato' WHERE id=?", (n3,))
+    b.con.commit()
+    g = amb["salvadanaio_guadagno_di"](b.con, VEND)
+    prova("conclusi due acquisti (il secondo a commissione azzerata: risparmio = "
+          "la meta' intera di chi vende), uno caduto non conta; chi compra non "
+          "guadagna niente",
+          [["pagato", "pagato"], 2, 2080 + 1040, 100 + 500, 0],
+          [[b.imp(n1)["stato"], b.imp(n2)["stato"]], g["vendite"], g["premio_sats"],
+           g["risparmio_sats"], amb["salvadanaio_guadagno_di"](b.con, COMP)["vendite"]])
+    prova("...e la rotta del cassetto lo manda al telefono", True,
+          '"guadagno": guadagno}' in pezzo("salvadanaio_stato")
+          and "guadagno = salvadanaio_guadagno_di(con, uid)" in pezzo("salvadanaio_stato"))
+    prova("i due prepara danno il premio CON CUI la cifra si accetta (lo stesso "
+          "giudice di prima) e i due blocchi lo scrivono", [True] * 6,
+          ["premio_usato = salvadanaio_premio_accettato(misura, deposito, euro, fee, cambio)"
+           in pezzo("salvadanaio_prepara"),
+           "premio_usato = salvadanaio_oc_premio_per(o, euro)" in pezzo("salvadanaio_oc_prepara"),
+           "buona = premio_usato is not None" in pezzo("salvadanaio_oc_prepara"),
+           '"guadagno": salvadanaio_guadagno_vendita(' in pezzo("salvadanaio_oc_prepara"),
+           'tuple(p.get("guadagno") or (0, 0))' in pezzo("salvadanaio_blocca"),
+           'tuple(p.get("guadagno") or (0, 0))' in pezzo("salvadanaio_oc_blocca")])
+    js = ("const fmt = n => String(n);\nlet cambioVivo = true;\nconst eur = s => (s / 1000).toFixed(0);\n"
+          "const esc = x => String(x);\n" + _fn_js(mini, "function sdPct(x){")
+          + _fn_js(mini, "function sdPctArt(x){")
+          + _fn_js(mini, "function sdGuadagnoHTML(s){")
+          + "const SD_GUADAGNO_VUOTO = " + mini.split("const SD_GUADAGNO_VUOTO = ", 1)[1].split("\n", 1)[0]
+          + r"""
+const t = (g, k) => sdGuadagnoHTML(Object.assign({solo_ritiro: false, commissione_normale: 1.5,
+  guadagno: g}, k || {})).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+const r = {pieno: t({vendite: 7, premio_sats: 13780, risparmio_sats: 3450}),
+  una: t({vendite: 1, premio_sats: 0, risparmio_sats: 1500}),
+  vuoto: t({vendite: 0, premio_sats: 0, risparmio_sats: 0}),
+  ritiro: t({vendite: 7, premio_sats: 1, risparmio_sats: 1}, {solo_ritiro: true}),
+  niente: t(null)};
+cambioVivo = false; r.senzaCambio = t({vendite: 2, premio_sats: 2000, risparmio_sats: 1000});
+console.log(JSON.stringify(r));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("il riquadro «Quanto hai guadagnato»", "node non c'e'")
+    else:
+        prova("il riquadro «Quanto hai guadagnato»: in sats, gli euro di oggi "
+              "piccoli sotto, le due righe coi testi approvati (8 dic 2026)",
+              "Quanto hai guadagnato con 7 vendite +17230 sats circa 17 € di oggi "
+              "Coi premi che hai scelto 13780 sats Commissione risparmiata 3450 sats",
+              out.get("pieno"))
+        prova("...senza «Nel P2P avresti pagato»: lo dice gia' il riquadro in alto "
+              "(Andrea, 8 dic 2026)", False, "avresti pagato" in out.get("pieno", "avresti pagato"))
+        prova("...una vendita al singolare; prima della prima vendita la frase "
+              "approvata; a chi puo' solo ritirare (o senza dati) niente; senza "
+              "cambio niente euro",
+              [True, "Quanto hai guadagnato Qui vedrai quanto guadagni coi premi e "
+               "quanto risparmi di commissione, vendita dopo vendita.", "", "", False],
+              ["con 1 vendita +1500 sats" in out.get("una", ""), out.get("vuoto"),
+               out.get("ritiro"), out.get("niente"), "circa" in out.get("senzaCambio", "circa")])
+    prova("...e sta sotto i sats pronti, sopra le tasche", True,
+          "const tasche = sdEroeHTML(s, lnSi, oc) + sdGuadagnoHTML(s) + (lnSi" in mini)
     loop.close()
 
 

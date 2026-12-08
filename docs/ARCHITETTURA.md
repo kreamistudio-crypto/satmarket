@@ -40185,7 +40185,12 @@ il foglio `estrazioneSheet`).
   `rif` UNIQUE: `v:` versamento, `b:` blocco, `s:` sblocco, `r:` ritiro,
   `rr:` ritiro reso), `salvadanaio_versamenti` (le fatture), `salvadanaio_impegni`
   (un acquisto: attesa → inviato → confermato → pagato, oppure disputa o
-  liberato; colonne `payout_*`), `salvadanaio_ritiri` (in_corso, uscito,
+  liberato; colonne `payout_*`; dall'8 dic 2026 anche `guad_premio_sats` e
+  `guad_risparmio_sats`, scritte ALLA NASCITA da `salvadanaio_guadagno_vendita`
+  col premio accettato e la commissione di quell'attimo, sommate sugli
+  impegni 'pagato' delle due tabelle da `salvadanaio_guadagno_di` per il
+  riquadro «Quanto hai guadagnato», `guadagno` di `GET /api/salvadanaio`;
+  le stesse colonne su `salvadanaio_oc_impegni`), `salvadanaio_ritiri` (in_corso, uscito,
   fallito, incerto; colonne `payout_*`). LE ROTTE (sessione, no-store):
   `GET /api/salvadanaio` (saldo, bloccati, impostazioni, acquisti da
   confermare), `POST /api/salvadanaio/impostazioni`, `POST

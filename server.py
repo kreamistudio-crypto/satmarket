@@ -22275,6 +22275,65 @@ def _colonna_txid_usdt(con, tabella: str) -> None:
         con.execute(f"ALTER TABLE {tabella} ADD COLUMN txid_usdt TEXT DEFAULT ''")
 
 
+# QUANTO HAI GUADAGNATO (8 dic 2026, Andrea: «bisogna anche far vedere
+# quanto uno ha risparmiato col tempo [...] 1 quanto ha guadagnato con i
+# premi che ha impostato, e 2 quanto ha risparmiato»). Le due cifre di
+# ogni acquisto dal salvadanaio si scrivono ALLA NASCITA dell'impegno, col
+# cambio e la commissione di quell'attimo (dopo non si saprebbero piu'), e
+# il cassetto somma quelle degli acquisti conclusi ('pagato'). In sats,
+# come il salvadanaio (card di Andrea «Sats grandi, euro piccoli sotto»).
+def _colonne_guadagno(con, tabella: str) -> None:
+    """Le due colonne del guadagno di chi vende su un registro degli
+    impegni (Lightning o on-chain). Una riga vecchia vale zero."""
+    gia = {r[1] for r in con.execute(f"PRAGMA table_info({tabella})")}
+    for col in ("guad_premio_sats", "guad_risparmio_sats"):
+        if col not in gia:
+            con.execute(f"ALTER TABLE {tabella} ADD COLUMN {col} INTEGER DEFAULT 0")
+
+
+def salvadanaio_guadagno_vendita(sats: int, commissione: int, euro, fee,
+                                 premio, cambio: float) -> tuple:
+    """PURA: (premio_sats, risparmio_sats) di un acquisto dal salvadanaio.
+    IL PREMIO: chi compra manda `euro` = prezzo / (1 − premio), quindi la
+    parte del premio e' euro × premio, detta in sats col cambio della
+    valuta dell'acquisto (`cambio`, valuta per BTC). Un premio sotto zero
+    non e' un guadagno: conta zero. IL RISPARMIO: nel P2P chi vende paga
+    la sua meta' della commissione; qui le due meta' sono `sats × fee`, e
+    quel che Barattolo trattiene davvero e' `commissione` — la differenza
+    e' quel che chi vende non ha pagato (con SALVADANAIO_VENDE_GRATIS la
+    sua meta' intera). Cifre ignote o storte: (0, 0)."""
+    try:
+        s, k, e = int(sats), int(commissione), float(euro)
+        f, p, c = float(fee), float(premio or 0), float(cambio)
+    except (TypeError, ValueError):
+        return (0, 0)
+    if s <= 0 or not (0 <= f < 2):
+        return (0, 0)
+    premio_sats = (int(round(e * p / 100 * 100_000_000 / c))
+                   if c > 0 and e > 0 and p > 0 else 0)
+    risparmio = max(0, int(round(s * f)) - max(0, k))
+    return (max(0, premio_sats), risparmio)
+
+
+def salvadanaio_guadagno_di(con, tg_id) -> dict:
+    """Il riquadro «Quanto hai guadagnato»: quante vendite concluse dal
+    salvadanaio (Lightning e on-chain) e le somme delle loro due cifre.
+    Senza tabelle (o colonne): zeri."""
+    tot = {"vendite": 0, "premio_sats": 0, "risparmio_sats": 0}
+    for tabella in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
+        try:
+            r = con.execute(
+                "SELECT COUNT(*), COALESCE(SUM(guad_premio_sats),0), "
+                f"COALESCE(SUM(guad_risparmio_sats),0) FROM {tabella} "
+                "WHERE venditore_tg=? AND stato='pagato'", (int(tg_id),)).fetchone()
+        except sqlite3.OperationalError:
+            continue
+        tot["vendite"] += int(r[0] or 0)
+        tot["premio_sats"] += max(0, int(r[1] or 0))
+        tot["risparmio_sats"] += max(0, int(r[2] or 0))
+    return tot
+
+
 def salvadanaio_soldi(cifra, fiat: str) -> str:
     """PURA: la cifra come si legge nei messaggi: «12 €», «12 CHF», «12 USDT»."""
     segno = {"CHF": "CHF", "USDT": "USDT"}.get(str(fiat or "").upper(), "€")
@@ -22363,6 +22422,7 @@ def _tabelle_salvadanaio(con) -> None:
         " chiuso_il INTEGER DEFAULT 0, deciso_da INTEGER DEFAULT 0,"
         + payout)
     _colonna_txid_usdt(con, "salvadanaio_impegni")
+    _colonne_guadagno(con, "salvadanaio_impegni")
     con.execute(
         "CREATE TABLE IF NOT EXISTS salvadanaio_ritiri("
         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -22769,6 +22829,8 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
         # la versione di Alan: il premio piu' basso fra i suoi ordini
         # «Vendi BTC» nel libro (None = nessun ordine), per la riga del cassetto
         vivi = salvadanaio_ordini_vivi(con, uid) if SALVADANAIO_DALL_ORDINE else []
+        # «Quanto hai guadagnato» (8 dic 2026): le vendite concluse
+        guadagno = salvadanaio_guadagno_di(con, uid)
     finally:
         con.close()
     ordine_premio = min((o["premio"] for o in vivi), default=None)
@@ -22799,7 +22861,8 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
             "ritiri_fermi": bool(_salvadanaio_freno["fermo"]),
             "dall_ordine": bool(SALVADANAIO_DALL_ORDINE),
             "ordine_premio": ordine_premio,
-            "ln": ln, "ln_solo_ritiro": not per_me, "oc": oc}
+            "ln": ln, "ln_solo_ritiro": not per_me, "oc": oc,
+            "guadagno": guadagno}
 
 
 @app.post("/api/salvadanaio/impostazioni")
@@ -23297,14 +23360,19 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     # e' quello dell'ordine (un premio solo)
     misura = ({"premio": premio} if SALVADANAIO_DALL_ORDINE
               else salvadanaio_soglia_in(c, fiat, cambio, cambi("eur")) if fiat == "USDT" else c)
-    if not salvadanaio_euro_giusti(misura, deposito, euro, fee, cambio):
+    # (8 dic 2026) il premio CON CUI la cifra si accetta: e' lo stesso
+    # giudice di `salvadanaio_euro_giusti`, e serve al «Quanto hai guadagnato»
+    premio_usato = salvadanaio_premio_accettato(misura, deposito, euro, fee, cambio)
+    if premio_usato is None:
         raise HTTPException(409, "Il prezzo è cambiato: riprova")
     commissione = salvadanaio_commissione(deposito, fee)
     if salvadanaio_saldo(con, c["tg_id"]) < deposito + commissione:
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     return {"conto": c, "venditore": int(c["tg_id"]), "sats": int(deposito),
             "commissione": commissione, "euro": int(euro), "metodo": metodo,
-            "recapito": c["recapiti"][metodo], "fiat": fiat}
+            "recapito": c["recapiti"][metodo], "fiat": fiat,
+            "guadagno": salvadanaio_guadagno_vendita(deposito, commissione, euro,
+                                                     fee, premio_usato, cambio)}
 
 
 def salvadanaio_vivi_di_compratore(con, compratore) -> int:
@@ -23340,11 +23408,12 @@ def salvadanaio_blocca(con, p: dict, ordine_id: int, compratore: int) -> bool:
         return False
     con.execute(
         "INSERT INTO salvadanaio_impegni(ordine_id, venditore_tg, compratore_tg, "
-        "sats, commissione, euro, fiat, metodo, recapito, stato, creato) "
-        "VALUES(?,?,?,?,?,?,?,?,?,'attesa',?)",
+        "sats, commissione, euro, fiat, metodo, recapito, stato, creato, "
+        "guad_premio_sats, guad_risparmio_sats) "
+        "VALUES(?,?,?,?,?,?,?,?,?,'attesa',?,?,?)",
         (int(ordine_id), p["venditore"], int(compratore), int(p["sats"]),
          int(p["commissione"]), int(p["euro"]), p["fiat"], p["metodo"],
-         p["recapito"], int(time.time())))
+         p["recapito"], int(time.time())) + tuple(p.get("guadagno") or (0, 0)))
     return _salvadanaio_movimento(con, p["venditore"], -tot, "blocco",
                                   f"b:{int(ordine_id)}")
 
@@ -154773,6 +154842,7 @@ def _tabelle_salvadanaio_oc(con) -> None:
         " chiuso_il INTEGER DEFAULT 0, deciso_da INTEGER DEFAULT 0,"
         " uscita_id INTEGER DEFAULT 0)")
     _colonna_txid_usdt(con, "salvadanaio_oc_impegni")
+    _colonne_guadagno(con, "salvadanaio_oc_impegni")
     con.execute(
         "CREATE TABLE IF NOT EXISTS salvadanaio_oc_uscite("
         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -155412,15 +155482,18 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
     if SALVADANAIO_DALL_ORDINE:
         # la versione di Alan: col premio a fasce del suo ordine quello
         # della fascia della cifra mandata (7 dic 2026, P2P a fasce)
-        giusti = salvadanaio_euro(deposito, fee, salvadanaio_oc_premio_per(o, euro), cambio)
+        premio_usato = salvadanaio_oc_premio_per(o, euro)
+        giusti = salvadanaio_euro(deposito, fee, premio_usato, cambio)
         buona = (giusti > 0 and giusti * (1 - SALVADANAIO_TOLLERANZA) <= euro
                  <= giusti * 1.10 + 1)
     else:
         # dal cassetto il premio puo' avere due fasce (`salvadanaio_premio_di`),
-        # in USDT con la soglia in USDT
-        buona = salvadanaio_euro_giusti(
+        # in USDT con la soglia in USDT; il premio CON CUI si accetta serve
+        # anche al «Quanto hai guadagnato» (8 dic 2026)
+        premio_usato = salvadanaio_premio_accettato(
             salvadanaio_soglia_in(c, fiat, cambio, cambi("eur")) if fiat == "USDT" else c,
             deposito, euro, fee, cambio)
+        buona = premio_usato is not None
     if not buona:
         raise HTTPException(409, "Il prezzo è cambiato: riprova")
     commissione = salvadanaio_commissione(deposito, fee)
@@ -155429,7 +155502,9 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
     recapito = c["recapiti"].get(metodo, "").strip() or o["recapito"]
     return {"conto": c, "venditore": int(c["tg_id"]), "sats": int(deposito),
             "commissione": commissione, "rete": int(rete), "euro": int(euro),
-            "metodo": metodo, "recapito": recapito, "fiat": fiat}
+            "metodo": metodo, "recapito": recapito, "fiat": fiat,
+            "guadagno": salvadanaio_guadagno_vendita(deposito, commissione, euro,
+                                                     fee, premio_usato, cambio)}
 
 
 def salvadanaio_oc_blocca(con, p: dict, oc_ordine: int, compratore: int) -> bool:
@@ -155444,11 +155519,13 @@ def salvadanaio_oc_blocca(con, p: dict, oc_ordine: int, compratore: int) -> bool
     try:
         con.execute(
             "INSERT INTO salvadanaio_oc_impegni(oc_ordine, venditore_tg, compratore_tg, "
-            "sats, commissione, rete, euro, fiat, metodo, recapito, stato, creato) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,'attesa',?)",
+            "sats, commissione, rete, euro, fiat, metodo, recapito, stato, creato, "
+            "guad_premio_sats, guad_risparmio_sats) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,'attesa',?,?,?)",
             (int(oc_ordine), p["venditore"], int(compratore), int(p["sats"]),
              int(p["commissione"]), int(p["rete"]), int(p["euro"]), p["fiat"],
-             p["metodo"], p["recapito"], int(time.time())))
+             p["metodo"], p["recapito"], int(time.time()))
+            + tuple(p.get("guadagno") or (0, 0)))
     except sqlite3.IntegrityError:
         return False
     return _salvadanaio_oc_movimento(con, p["venditore"], -tot, "blocco",

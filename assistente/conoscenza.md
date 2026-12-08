@@ -170,6 +170,8 @@ $₿aratto in USDT (dal 7 dicembre 2026, sera; se nei NUMERI DI OGGI $₿aratto 
 <!-- pezzo libro-025 | libro -->
 ## Libro · Comprare nel mercatino (12/21)
 
+«Quanto hai guadagnato» nel Salvadanaio $₿aratto (dall'8 dicembre 2026; c'è dove c'è il salvadanaio, quindi per ora solo per i moderatori): nel cassetto «Salvadanaio», sotto «Pronti per chi paga in euro» c'è il riquadro «Quanto hai guadagnato»: quanti sats ti hanno reso le vendite concluse dal salvadanaio, Lightning e on-chain insieme («con N vendite»), con sotto «circa … € di oggi», diviso in due righe: «Coi premi che hai scelto» (la parte che chi paga ti ha dato sopra il prezzo di mercato, col cambio del giorno di ogni vendita) e «Commissione risparmiata» (quello che in uno scambio P2P avresti pagato di commissione, oggi l'1,5%). Prima della prima vendita dice «Qui vedrai quanto guadagni coi premi e quanto risparmi di commissione, vendita dopo vendita.». Contano solo le vendite concluse (chi vende ha toccato «Ho ricevuto gli euro» e i sats sono passati all'acquisto); un acquisto annullato non conta.
+
 Il salvadanaio nella versione di Alan (dal 7 dicembre 2026; vale solo se nelle REGOLAZIONI del pannello «Salvadanaio di vendita: premio dall'ordine Vendi BTC (versione di Alan)» è accesa, ed è spenta di serie: finché è spenta vale il salvadanaio descritto sopra). Il salvadanaio non ha più un premio e dei metodi suoi: nel foglio in fondo al cassetto «Salvadanaio» c'è solo la riga «Vende al premio del tuo ordine Vendi BTC: …%.» (se hai un ordine «Vendi BTC» nel libro P2P) oppure «Pubblica un ordine Vendi BTC: il salvadanaio vende al suo premio.» (se non ce l'hai). Il premio, i metodi di pagamento e la cifra (da… a…) sono quelli del tuo ordine «Vendi BTC» ancora nel libro: chi paga in euro con $₿aratto e sceglie il tuo ordine prende i sats dal salvadanaio, subito, senza che tu debba bloccare niente. Se l'ordine viene preso da qualcuno nel P2P o lo togli, il salvadanaio si ferma finché non ne pubblichi un altro. I dati per ricevere gli euro arrivano da «💶 Dove ricevi gli euro» del Profilo: se mancano, al «Salva» compare «Scrivi dove ricevi gli euro nel Profilo, in «💶 Dove ricevi gli euro».». Chi prende il tuo ordine dal P2P normale (non con $₿aratto) aspetta che tu blocchi i sats come sempre, a mano o col blocco automatico: il salvadanaio non paga la garanzia degli scambi P2P. La commissione resta quella del salvadanaio descritto sopra.
 
 <!-- pezzo libro-026 | libro -->
@@ -4154,3 +4156,11 @@ frase: La card col tuo nome nel Profilo è nuova: scura, con un fascio di luce, 
 dove: Profilo, in cima; il negozio di ogni utente; la scheda di un annuncio; il P2P (chi ha pubblicato e l'altra parte).
 leva: nessuna
 pubblico: sì
+
+<!-- pezzo novita-265 | novita -->
+## Novità · 2026-12-08 · risparmio-sbaratto
+
+frase: Vendi i tuoi sats dal Salvadanaio $₿aratto? Adesso vedi quanto ti ha reso: nel cassetto c'è «Quanto hai guadagnato», in sats con gli euro di oggi sotto, diviso fra quello che hai preso coi premi che hai scelto e la commissione che non hai pagato rispetto al P2P.
+dove: il cassetto «Salvadanaio» del Profilo, sotto «Pronti per chi paga in euro».
+leva: SALVADANAIO_ATTIVO (per ora solo moderatori, SALVADANAIO_SOLO_ADMIN)
+pubblico: no

@@ -13080,6 +13080,24 @@
   .sd-zero{background:#16A34A;color:#fff;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15px;
     padding:6px 12px 5px;border-radius:999px;box-shadow:0 0 16px rgba(34,197,94,.55)}
   .sd-sconto{font-size:12.5px;font-weight:700;line-height:1.4;color:rgba(255,255,255,.7);margin:6px auto 0;max-width:300px}
+  /* QUANTO HAI GUADAGNATO (8 dic 2026, Andrea: «far vedere quanto uno ha
+     risparmiato col tempo»): il totale delle vendite $₿aratto concluse,
+     diviso fra il premio scelto e la commissione che non ha pagato */
+  .sd-guad{border-radius:18px;padding:14px;margin:12px 0 0;background:linear-gradient(135deg,#14261A 0%,#1D1A15 70%)}
+  .sd-guad-cima{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .sd-guad-t{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:19px;line-height:1}
+  .sd-guad-v{font-size:12px;font-weight:700;color:rgba(255,255,255,.6)}
+  .sd-guad-n{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:36px;line-height:1.05;margin:8px 0 0;color:#4ADE80}
+  .sd-guad-n small{font-size:18px;margin-left:4px}
+  .sd-guad-barra{display:flex;gap:3px;height:8px;margin:10px 0 12px}
+  .sd-guad-barra i{display:block;height:100%;border-radius:999px;min-width:8px}
+  .sd-guad-barra .p,.sd-guad-riga .pt.p{background:linear-gradient(90deg,#FFD23F,#F7931A)}
+  .sd-guad-barra .c,.sd-guad-riga .pt.c{background:#22C55E}
+  .sd-guad-riga{display:flex;align-items:center;gap:10px}
+  .sd-guad-riga + .sd-guad-riga{margin-top:10px}
+  .sd-guad-riga .pt{width:10px;height:10px;border-radius:50%;flex:none}
+  .sd-guad-riga .tx{flex:1;min-width:0;font-size:14px;font-weight:800;line-height:1.25}
+  .sd-guad-riga b{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:18px;white-space:nowrap}
   .sd-tasca{border-radius:18px;padding:14px;margin:12px 0 0;background:linear-gradient(135deg,#2E2614 0%,#1D1A15 70%)}
   .sd-tasca.oc{background:linear-gradient(135deg,#33210F 0%,#1D1A15 70%)}
   .sd-cima{display:flex;align-items:center;gap:10px}
@@ -97247,7 +97265,7 @@ function renderSalvadanaio(){
   /* LA PAGINA SCENOGRAFICA (7 dic 2026 sera, bozza A con le regole come
      la B, approvata da Andrea): in alto i sats pronti e lo sconto in
      chiaro, poi le due tasche, poi le regole a passi numerati */
-  const tasche = sdEroeHTML(s, lnSi, oc) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);
+  const tasche = sdEroeHTML(s, lnSi, oc) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);
   const interr = '<button type="button" class="sd-interr' + (b.acceso ? ' on' : '') + '" onclick="sdAcceso('
       + (b.acceso ? 'false' : 'true') + ')" aria-pressed="' + (b.acceso ? 'true' : 'false') + '">'
       + '<span><span class="t">In vendita</span><span class="s">Chi paga in euro prende i tuoi sats subito</span></span>'
@@ -97362,6 +97380,37 @@ function sdEroeHTML(s, lnSi, oc){
         + ' e il premio lo decidi tu.</div>' : '')
     + '</div>';
 }
+/* ---------- QUANTO HAI GUADAGNATO ---------- */
+/* PURA: il riquadro sotto i sats pronti (8 dic 2026, Andrea): quanto ha
+   reso il salvadanaio con le vendite $₿aratto concluse, diviso fra il
+   premio che chi vende ha scelto e la commissione che non ha pagato. In
+   sats come il salvadanaio, gli euro di oggi piccoli sotto (come i sats
+   pronti). Prima della prima vendita dice che cosa vedra' */
+function sdGuadagnoHTML(s){
+  const g = (s && s.guadagno) || null;
+  if (!g || s.solo_ritiro) return '';
+  const vendite = Number(g.vendite) || 0;
+  const premio = Math.max(0, Math.round(Number(g.premio_sats) || 0));
+  const comm = Math.max(0, Math.round(Number(g.risparmio_sats) || 0));
+  const cima = '<div class="sd-guad-cima"><span class="sd-guad-t">Quanto hai guadagnato</span>'
+    + (vendite > 0 ? '<span class="sd-guad-v">con ' + vendite + (vendite === 1 ? ' vendita' : ' vendite') + '</span>' : '') + '</div>';
+  if (vendite <= 0)
+    return '<div class="sd-guad">' + cima + '<div class="sd-testo">' + SD_GUADAGNO_VUOTO + '</div></div>';
+  const tot = premio + comm;
+  const pp = tot > 0 ? Math.round(premio / tot * 100) : 50;
+  return '<div class="sd-guad">' + cima
+    + '<div class="sd-guad-n">+' + fmt(tot) + '<small>sats</small></div>'
+    + (cambioVivo && tot > 0 ? '<div class="sd-e" style="margin:2px 0 0">circa ' + eur(tot) + ' € di oggi</div>' : '')
+    + '<div class="sd-guad-barra">' + (premio > 0 ? '<i class="p" style="flex:' + pp + '"></i>' : '')
+      + (comm > 0 ? '<i class="c" style="flex:' + (100 - pp) + '"></i>' : '') + '</div>'
+    + '<div class="sd-guad-riga"><span class="pt p"></span><span class="tx">Coi premi che hai scelto</span><b>'
+      + fmt(premio) + ' sats</b></div>'
+    /* (8 dic 2026, Andrea) niente «Nel P2P avresti pagato l'1,5%» qui
+       sotto: lo dice gia' il riquadro in alto */
+    + '<div class="sd-guad-riga"><span class="pt c"></span><span class="tx">Commissione risparmiata</span><b>'
+      + fmt(comm) + ' sats</b></div></div>';
+}
+const SD_GUADAGNO_VUOTO = 'Qui vedrai quanto guadagni coi premi e quanto risparmi di commissione, vendita dopo vendita.';
 /* PURA: la cima di una tasca: la moneta del P2P (mai ⛓️), il nome, i sats
    liberi, e la barra del tetto */
 function sdTascaCima(moneta, nome, liberi, pieni, tetto, tettoDetto){

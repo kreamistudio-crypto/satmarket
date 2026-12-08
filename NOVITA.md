@@ -1624,3 +1624,9 @@ frase: La card col tuo nome nel Profilo è nuova: scura, con un fascio di luce, 
 dove: Profilo, in cima; il negozio di ogni utente; la scheda di un annuncio; il P2P (chi ha pubblicato e l'altra parte).
 leva: nessuna
 pubblico: sì
+
+## 2026-12-08 · risparmio-sbaratto
+frase: Vendi i tuoi sats dal Salvadanaio $₿aratto? Adesso vedi quanto ti ha reso: nel cassetto c'è «Quanto hai guadagnato», in sats con gli euro di oggi sotto, diviso fra quello che hai preso coi premi che hai scelto e la commissione che non hai pagato rispetto al P2P.
+dove: il cassetto «Salvadanaio» del Profilo, sotto «Pronti per chi paga in euro».
+leva: SALVADANAIO_ATTIVO (per ora solo moderatori, SALVADANAIO_SOLO_ADMIN)
+pubblico: no
