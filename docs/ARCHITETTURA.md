@@ -38924,7 +38924,9 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   spedito (`PREMI_STATI_AGGANCIO` = locked) — dall'8 dic 2026 TUTTI i
   premi liberi insieme sullo stesso ordine (prima uno per ordine), e
   `premi_fedelta_ordine` (lista) sulle righe di `/api/orders` accanto a
-  `premio_fedelta` (il primo, per i client in cache); un ordine
+  `premio_fedelta` (il primo, per i client in cache) — al pagamento
+  sull'ordine appena pagato (`premio_al_pagamento` passa `ordine_id`),
+  nell'aggancio pigro sul più vecchio senza premi; un ordine
   morto (`PREMI_STATI_MORTI`) lo stacca. IL RIALLINEO (8 dic 2026):
   `riallinea_premi_fedelta` cancella i premi maturati e NON ancora su un
   ordine che non combaciano più con la lista del negozio

@@ -222399,6 +222399,64 @@ def prove_premi_fedelta():
     prova("...passati i 100.000 ne arriva UNO, quello dei 100.000",
           ["l'aglio"], [n["premio"] for n in matura(con, 666, 555)])
     prova("...e una volta sola", [], matura(con, 666, 555))
+    # --- (revisione della promozione, 8 dic 2026) ---
+    # W pagato col premio A gia' detto in «Hai venduto»; poi matura B e
+    # si paga X: B va su X, il cui «Hai venduto» lo dira'; W resta con A
+    con.execute("INSERT INTO utenti(tg_id, nome, premi_fedelta, "
+                "premi_fedelta_valuta) VALUES(777,'Bottega',?,'sats')",
+                (json.dumps([{"soglia": 10_000, "premio": "A"},
+                             {"soglia": 20_000, "premio": "B"}]),))
+    con.execute("INSERT INTO ordini(compratore_id, venditore_id, "
+                "prezzo_sats, stato) VALUES(111,777,15000,'released')")
+    w = ordine("locked", 1, v=777)
+    prova("W pagato: A va su W", ["A"], [x["premio"] for x in amb[
+        "premio_al_pagamento"](con, {"id": w, "compratore_id": 111,
+                                     "venditore_id": 777})])
+    con.execute("INSERT INTO ordini(compratore_id, venditore_id, "
+                "prezzo_sats, stato) VALUES(111,777,10000,'released')")
+    x = ordine("locked", 1, v=777)
+    prova("poi matura B e si paga X: B va su X, non su W gia' annunciato",
+          (["B"], ["A"]), ([p["premio"] for p in amb["premio_al_pagamento"](
+              con, {"id": x, "compratore_id": 111, "venditore_id": 777})],
+              [p["premio"] for p in amb["premi_dell_ordine"](con, w)]))
+    # l'aggancio pigro: un ordine senza premi prima di uno che li ha
+    con.execute("UPDATE premi_fedelta_maturati SET ordine_id=NULL WHERE "
+                "venditore_id=777 AND premio='B'")
+    aggancia(con, 111, 777)
+    prova("aggancio pigro: B sull'ordine che non ha premi (X), non su W",
+          ["B"], [p["premio"] for p in amb["premi_dell_ordine"](con, x)])
+    # lista illeggibile: i premi liberi restano; vuota: se ne vanno
+    con.execute("UPDATE premi_fedelta_maturati SET ordine_id=NULL WHERE "
+                "venditore_id=777")
+    con.execute("UPDATE utenti SET premi_fedelta='{rotto' WHERE tg_id=777")
+    prova("colonna illeggibile: niente si cancella", ((set(), []), 2), (
+        riallinea(con, 111, 777), con.execute(
+            "SELECT COUNT(*) FROM premi_fedelta_maturati WHERE "
+            "venditore_id=777").fetchone()[0]))
+    # regalo cambiato: la data del premio resta quella di prima
+    con.execute("UPDATE premi_fedelta_maturati SET maturato_il=1000 WHERE "
+                "venditore_id=777 AND soglia_eur=10000")
+    con.execute("UPDATE utenti SET premi_fedelta=? WHERE tg_id=777",
+                (json.dumps([{"soglia": 10_000, "premio": "A2"},
+                             {"soglia": 20_000, "premio": "B"}]),))
+    riallinea(con, 111, 777)
+    prova("regalo cambiato: premio nuovo, data di prima",
+          ("A2", 1000), tuple(con.execute(
+              "SELECT premio, maturato_il FROM premi_fedelta_maturati "
+              "WHERE venditore_id=777 AND soglia_eur=10000").fetchone()))
+    scritture = []
+    con.set_trace_callback(lambda q: scritture.append(q) if q.lstrip()[
+        :6].upper() in ("INSERT", "DELETE", "UPDATE") else None)
+    amb["premi_da_riscuotere"](con, 111)
+    amb["premi_da_riscuotere"](con, 111)
+    con.set_trace_callback(None)
+    prova("leggere i premi da riscuotere a lista ferma non scrive niente "
+          "(niente lucchetto a ogni /api/me)", [], scritture)
+    con.execute("UPDATE utenti SET premi_fedelta='' WHERE tg_id=777")
+    riallinea(con, 111, 777)
+    prova("lista svuotata dal negozio: i premi liberi se ne vanno", 0,
+          con.execute("SELECT COUNT(*) FROM premi_fedelta_maturati WHERE "
+                      "venditore_id=777").fetchone()[0])
     righe = [{"id": pacco, "compratore_id": 111, "venditore_id": 555,
               "stato": "locked"}]
     amb["premi_di_ordini"](con, righe, 555)

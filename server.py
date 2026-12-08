@@ -72079,20 +72079,40 @@ def riallinea_premi_fedelta(con, compratore_id: int, venditore_id: int,
     avvisi del salvataggio, che non rimandano il messaggio a chi aveva
     gia' un premio libero su quella soglia (solo cambiato il regalo)."""
     if soglie is None:
+        # LISTA ILLEGGIBILE NON E' LISTA VUOTA (revisione della
+        # promozione, 8 dic 2026): una colonna sporca da cui il giudice
+        # non tira fuori niente lascia i premi come sono. Il negozio che
+        # spegne i premi salva la colonna VUOTA, e li' si tolgono.
+        r = con.execute("SELECT premi_fedelta FROM utenti WHERE tg_id=?",
+                        (venditore_id,)).fetchone()
         soglie, valuta = soglie_del_negozio(con, venditore_id)
+        if not soglie and r and str(r["premi_fedelta"] or "").strip():
+            return set(), []
     valuta = valuta_premi(valuta)
-    tolte = set()
+    tolte = {}
     for r in con.execute(
-            "SELECT id, soglia_eur, premio, valuta, annuncio_id FROM "
-            "premi_fedelta_maturati WHERE compratore_id=? AND "
-            "venditore_id=? AND ordine_id IS NULL",
+            "SELECT id, soglia_eur, premio, valuta, annuncio_id, "
+            "maturato_il FROM premi_fedelta_maturati WHERE compratore_id=? "
+            "AND venditore_id=? AND ordine_id IS NULL",
             (compratore_id, venditore_id)).fetchall():
         if not _premio_combacia(r, soglie, valuta):
             con.execute("DELETE FROM premi_fedelta_maturati WHERE id=? "
                         "AND ordine_id IS NULL", (r["id"],))
-            tolte.add(int(r["soglia_eur"]))
-    return tolte, matura_premi_fedelta(con, compratore_id, venditore_id,
-                                       soglie, valuta)
+            tolte[int(r["soglia_eur"])] = int(r["maturato_il"] or 0)
+    nuovi = matura_premi_fedelta(con, compratore_id, venditore_id,
+                                 soglie, valuta)
+    # (revisione, 8 dic 2026) la stessa soglia rimaturata col regalo
+    # nuovo tiene la DATA di prima: il premio e' lo stesso, e una data
+    # nuova accenderebbe il freno delle 24 ore degli avvisi al
+    # salvataggio (matura_clienti_del_negozio) per un premio vecchio
+    for n in nuovi:
+        k = int(n["soglia"])
+        if k in tolte and tolte[k]:
+            con.execute("UPDATE premi_fedelta_maturati SET maturato_il=? "
+                        "WHERE compratore_id=? AND venditore_id=? AND "
+                        "soglia_eur=? AND ordine_id IS NULL",
+                        (tolte[k], compratore_id, venditore_id, k))
+    return set(tolte), nuovi
 
 
 def premi_liberi(con, compratore_id: int, venditore_id: int) -> list:
@@ -72105,16 +72125,23 @@ def premi_liberi(con, compratore_id: int, venditore_id: int) -> list:
         (compratore_id, venditore_id))]
 
 
-def aggancia_premi_fedelta(con, compratore_id: int,
-                           venditore_id: int) -> None:
+def aggancia_premi_fedelta(con, compratore_id: int, venditore_id: int,
+                           ordine_id: int = None) -> None:
     """Stacca i premi dagli ordini morti e attacca TUTTI quelli liberi
-    al piu' vecchio ordine pagato e non ancora spedito dei due (8 dic
-    2026: prima era un premio per ordine, e chi passava due soglie
-    leggeva nel carrello solo il primo; Andrea: «è corretto che
-    qualcuno abbia più di 1 premio», tutti nello stesso pacco). Prima
-    riallinea alla lista di adesso e matura in silenzio: chi aveva gia'
-    speso abbastanza quando il negozio ha scritto le soglie trova il
-    premio al primo ordine nuovo, senza aspettarne un altro."""
+    a un ordine pagato e non ancora spedito dei due (8 dic 2026: prima
+    era un premio per ordine, e chi passava due soglie leggeva nel
+    carrello solo il primo; Andrea: «è corretto che qualcuno abbia più
+    di 1 premio», tutti nello stesso pacco). Prima riallinea alla lista
+    di adesso e matura in silenzio: chi aveva gia' speso abbastanza
+    quando il negozio ha scritto le soglie trova il premio al primo
+    ordine nuovo, senza aspettarne un altro.
+    QUALE ORDINE (revisione della promozione, 8 dic 2026): con
+    `ordine_id` (il pagamento, premio_al_pagamento) QUELLO, se e' della
+    coppia e pagato-non-spedito: e' l'ordine il cui «Hai venduto» sta
+    per dire il regalo — attaccarlo a uno pagato prima, gia' annunciato,
+    lo farebbe sparire dai messaggi. Senza (l'aggancio pigro), il piu'
+    vecchio ordine pagato che non ha ancora premi; se ce l'hanno tutti,
+    il piu' recente."""
     con.execute(
         "UPDATE premi_fedelta_maturati SET ordine_id=NULL "
         "WHERE compratore_id=? AND venditore_id=? AND ordine_id IN "
@@ -72130,12 +72157,21 @@ def aggancia_premi_fedelta(con, compratore_id: int,
         "soglia_eur, id", (compratore_id, venditore_id)).fetchall()
     if not liberi:
         return
-    ordine = con.execute(
-        "SELECT o.id FROM ordini o WHERE o.compratore_id=? AND "
-        "o.venditore_id=? AND o.stato IN "
-        f"({','.join('?' * len(PREMI_STATI_AGGANCIO))}) "
-        "ORDER BY o.id LIMIT 1", (compratore_id, venditore_id)
-        + PREMI_STATI_AGGANCIO).fetchone()
+    stati = (f"o.compratore_id=? AND o.venditore_id=? AND o.stato IN "
+             f"({','.join('?' * len(PREMI_STATI_AGGANCIO))})")
+    arg = (compratore_id, venditore_id) + PREMI_STATI_AGGANCIO
+    ordine = None
+    if ordine_id is not None:
+        ordine = con.execute(f"SELECT o.id FROM ordini o WHERE o.id=? AND "
+                             f"{stati}", (int(ordine_id),) + arg).fetchone()
+    if not ordine:
+        ordine = con.execute(
+            f"SELECT o.id FROM ordini o WHERE {stati} AND NOT EXISTS "
+            "(SELECT 1 FROM premi_fedelta_maturati p WHERE "
+            "p.ordine_id=o.id) ORDER BY o.id LIMIT 1", arg).fetchone()
+    if not ordine:
+        ordine = con.execute(f"SELECT o.id FROM ordini o WHERE {stati} "
+                             "ORDER BY o.id DESC LIMIT 1", arg).fetchone()
     if not ordine:
         return
     for premio in liberi:
@@ -72276,7 +72312,7 @@ def premio_al_pagamento(con, o):
         c, v = int(o["compratore_id"]), int(o["venditore_id"])
         if c == v:
             return []
-        aggancia_premi_fedelta(con, c, v)
+        aggancia_premi_fedelta(con, c, v, int(o["id"]))
         con.commit()
         return premi_dell_ordine(con, int(o["id"]))
     except Exception as e:
