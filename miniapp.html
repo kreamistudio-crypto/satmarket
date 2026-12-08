@@ -14449,6 +14449,13 @@
      riquadro beige intorno all'elenco se ne va: le card stanno sul foglio
      del cassetto come in home. Perche' e come: `rigaMioAnnuncio`. */
   #accAnnunci{background:none;border:0}
+  /* (8 dic 2026 sera, Andrea dal telefono: «i tuoi annunci non sono in
+     un cassetto, sembrano in un testo libero») la TESTA torna una voce
+     come le sorelle di «Quando vendi» (stesso crema, stesso filo, stesso
+     raggio di `.grp-b > .acc`); aperto, le card restano sul foglio senza
+     riquadro intorno, come ha scelto la «D» */
+  #accAnnunci>.acc-h{background:var(--chip-bg);border:1px solid var(--field-line);border-radius:12px}
+  #accAnnunci.open>.acc-h{margin-bottom:4px}
   #accAnnunci>.acc-b{padding:0 2px 6px}
   #myListings{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-top:6px}
   #myListings>:not(.mio-carta){grid-column:1/-1}
