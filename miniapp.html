@@ -12429,6 +12429,9 @@
   .seller.cine.con-tondi > .tondi-basso{flex:1 0 calc(100% - 78px);justify-content:flex-start;gap:12px;
     margin-left:78px;padding-top:10px;border-top:1px solid rgba(255,220,170,.10)}
   .seller.cine.mini.con-tondi > .tondi-basso{flex-basis:calc(100% - 60px);margin-left:60px;padding-top:9px}
+  /* nel tuo Profilo i tondi stanno sotto la barra degli XP, che e' larga
+     tutta la card: la riga parte dal bordo come lei */
+  .seller.cine.con-tondi > .cine-xp-box + .tondi-basso{flex-basis:100%;margin-left:0;margin-top:10px}
   .seller.cine .tondo{width:32px;height:32px}
   .seller.cine .tondo::after{inset:-6px}
   .seller.cine .tondo.tg img{width:32px;height:32px}
@@ -54024,8 +54027,9 @@ function renderProfilo(){
           titoloRiga(senzaIcona(nomeTitolo(myTitolo) || (myLivello && myLivello.nome)), 0)}
         ${rep ? `<div class="rep">${rep}</div>` : ''}
       </div>
-      ${/* i contatti in fondo, sotto il filo (8 dic 2026 sera) */ tc.alto}${tc.basso}
       ${barraXpMiaHTML(myLivello, myXp, myAffari, myScalaLivelli)}
+      ${/* i contatti in fondo, sotto il filo e sotto la barra degli XP
+           (8 dic 2026 sera, revisione) */ tc.alto}${tc.basso}
     </div>
     ${/* (8 dic 2026, Andrea: «il podio di barattolo mettilo sotto la
          card, perche' rispecchia i punti di me stesso») */

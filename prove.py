@@ -68399,8 +68399,9 @@ def prove_feedback_tre_e_tondi():
               # dalla card; dopo i tondi, in fondo, la barra degli XP; la
               # sera il link in alto a destra (`tondiCinema`)
               r'[\s\S]*?\$\{rep \? `<div class="rep">\$\{rep\}</div>` : \'\'\}\s*</div>\s*'
-              r'\$\{(?:/\*[^*]*\*/)?\s*tc\.alto\}\$\{tc\.basso\}\s*'
-              r'\$\{barraXpMiaHTML\(myLivello, myXp, myAffari, myScalaLivelli\)\}\s*</div>', rp)))
+              # (8 dic sera, revisione) i tondi in fondo, SOTTO la barra
+              r'\$\{barraXpMiaHTML\(myLivello, myXp, myAffari, myScalaLivelli\)\}\s*'
+              r'\$\{(?:/\*[^*]*\*/)?\s*tc\.alto\}\$\{tc\.basso\}\s*</div>', rp)))
     prova("tondi: ...e il bottone grande del link non c'e' piu'", False,
           "condividiMioNegozio()" in rp)
     # LA CARD DELLA CONTROPARTE P2P: la porta del negozio e' un pezzo suo
@@ -242821,7 +242822,7 @@ def prove_serie_giorni():
               # il Podio di Barattolo; poi la riga della serie e la
               # settimana, che E' la porta della Classifica Streak
               # (8 dic 2026 sera) i tondi divisi da `tondiCinema`, tutti in fondo
-              r'\$\{(?:/\*[^*]*\*/)?\s*tc\.alto\}\$\{tc\.basso\}\s*\$\{barraXpMiaHTML\([^)]*\)\}\s*</div>\s*'
+              r'\$\{barraXpMiaHTML\([^)]*\)\}\s*\$\{(?:/\*[^*]*\*/)?\s*tc\.alto\}\$\{tc\.basso\}\s*</div>\s*'
               # e poco dopo anche la riga della serie entra nel riquadro
               r'\$\{/\*[^*]*\*/\s*mercatoClassificaPortaHTML\(\)\}\s*'
               r'\$\{/\*[^*]*\*/\s*serieClassificaPortaHTML\(mySerie\)\}\s*'
