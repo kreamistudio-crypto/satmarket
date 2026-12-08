@@ -235062,7 +235062,7 @@ def prove_salvadanaio():
               '                                  or salvadanaio_oc_per(user["id"]))' in srv
           and 'profilo["salvadanaio_offerte"] = bool((salvadanaio_attivo() or salvadanaio_oc_attivo())\n'
               '                                          and profilo["via_euro"])' in srv
-          and "sats nel salvadanaio di" in pezzo("_impegni_cancellazione"))
+          and "sats nel Salvadanaio " in pezzo("_impegni_cancellazione"))
     prova("il deposito scontato da Sbaratto pagato dal salvadanaio e' un deposito "
           "in regola", True, "salvadanaio_impegni" in pezzo("_sbaratto_senza_scambio"))
     prova("l'orologio gira anche a leva spenta, se c'e' la chiave: un acquisto "
@@ -235085,7 +235085,10 @@ def prove_salvadanaio():
           # (7 dic 2026 sera, bozza A approvata) il logo $₿aratto al posto
           # del maiale, che ad Andrea non piaceva
           and '<span class="sb-pill"><span class="logo-sb">$<span class="b">B</span>aratto</span></span>'
-              '<span class="sb-dopo">Salvadanaio di vendita</span>' in mini
+              '<span class="sb-dopo">Salvadanaio</span>' in mini
+          # (8 dic 2026, Andrea) il nome e' «Salvadanaio $₿aratto»: il
+          # logo sta gia' accanto, «di vendita» non c'e' piu'
+          and "Salvadanaio di vendita</span>" not in mini
           and "🐷</span>Salvadanaio di vendita" not in mini)
     js = ("const fmt = n => String(n);\nlet cambioVivo = true;\nconst eur = s => (s / 1000).toFixed(0);\n"
           "const esc = x => String(x);\n" + _fn_js(mini, "function sdPct(x){")
@@ -235592,8 +235595,8 @@ console.log(JSON.stringify(r));
         salta("la riga 💡 del salvadanaio nel P2P", "node non c'e'")
     else:
         prova("la riga 💡: la frase approvata, «Apri il salvadanaio» e «Non ora»",
-              "salvadanaio_p2p|Vendi più in fretta: versa i sats nel salvadanaio di vendita Barattolo. "
-              "Chi paga in euro con $₿aratto li prende subito, e tu non paghi commissioni."
+              "salvadanaio_p2p|Vendi più in fretta: versa i sats nel Salvadanaio $₿aratto. "
+              "Chi paga in euro li prende subito, e tu non paghi commissioni."
               "|Apri il salvadanaio|apriSalvadanaioDaP2P()|Non ora", out.get("si"))
         prova("...mai in «Compra BTC», col PayCode, nelle monete, a chi puo' solo "
               "ritirare, a commissione zero spenta, a salvadanaio spento, a chi vende "
@@ -236666,7 +236669,7 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
           [200_000, 0, 1],
           [b.saldo(), amb["salvadanaio_oc_in_arrivo"](b.con, VEND),
            sum(1 for tg, t in b.avvisi if tg == VEND and
-               t == "🐷 Sono arrivati 200.000 sats on-chain nel tuo salvadanaio di vendita.")])
+               t == "🐷 Sono arrivati 200.000 sats on-chain nel tuo Salvadanaio $₿aratto.")])
     finto = b.versa(nuovo, 50_000)
     b.giro()
     del b.monete[(finto, 0)]

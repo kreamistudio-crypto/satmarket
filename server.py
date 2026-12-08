@@ -154533,7 +154533,7 @@ async def _salvadanaio_oc_scansiona(adesso: int = None) -> None:
 def salvadanaio_oc_testo_arrivato(sats: int) -> str:
     """PURA: a chi ha versato, alla conferma."""
     return (f"🐷 Sono arrivati {_fmt_sats(sats)} sats on-chain nel tuo "
-            "salvadanaio di vendita.")
+            "Salvadanaio $₿aratto.")
 
 
 async def _salvadanaio_oc_guarda_tetto(tg_id: int) -> None:
@@ -155902,8 +155902,8 @@ def _impegni_cancellazione(con, tg_id: int) -> list:
     except sqlite3.OperationalError:
         in_euro_oc = 0
     if dentro > 0:
-        voci.append(f"hai {_fmt_sats(dentro)} sats nel salvadanaio di "
-                    f"vendita: ritirali prima")
+        voci.append(f"hai {_fmt_sats(dentro)} sats nel Salvadanaio "
+                    f"$₿aratto: ritirali prima")
     if ritiri:
         voci.append("un ritiro dal salvadanaio è ancora in viaggio: "
                     "aspetta che arrivi")

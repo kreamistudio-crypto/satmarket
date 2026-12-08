@@ -1519,7 +1519,7 @@ pubblico: sì
 
 ## 2026-12-07 · salvadanaio-onchain
 frase: Il salvadanaio di vendita ha anche la parte «₿ On-chain»: chi vende bitcoin on-chain li versa prima, e quando qualcuno paga in euro con $₿aratto un oggetto on-chain partono da lì, dritti al deposito dell'ordine, appena tocca «Ho ricevuto gli euro». Premio e metodi sono quelli del cassetto; fino a 1.000.000 di sats a persona; si ritirano quando si vuole.
-dove: Profilo → Wallet e incassi → «$₿aratto Salvadanaio di vendita» → «On-chain».
+dove: Profilo → Wallet e incassi → «$₿aratto Salvadanaio» → «On-chain».
 leva: SALVADANAIO_ONCHAIN (per ora solo i moderatori)
 pubblico: no
 
@@ -1543,7 +1543,7 @@ pubblico: sì
 
 ## 2026-12-07 · salvadanaio-senza-commissione
 frase: Chi vende dal salvadanaio di vendita non paga commissione, e i suoi sats li usa solo $₿aratto. Il cassetto è nuovo, nero col logo $₿aratto: i sats pronti, l'1,5% barrato, le tasche Lightning e On-chain, e il premio che vuoi fino al 10%, anche a fasce («Sopra 150 € il premio è 5 %»). Nel foglio di «Vendi BTC» una riga 💡 lo ricorda.
-dove: Profilo → Wallet e incassi → «$₿aratto Salvadanaio di vendita»; nel P2P, in cima al foglio per pubblicare un ordine «Vendi BTC».
+dove: Profilo → Wallet e incassi → «$₿aratto Salvadanaio»; nel P2P, in cima al foglio per pubblicare un ordine «Vendi BTC».
 leva: SALVADANAIO_VENDE_GRATIS accesa di serie (il salvadanaio è per ora solo dei moderatori)
 pubblico: no
 

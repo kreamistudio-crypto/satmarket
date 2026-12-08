@@ -20273,7 +20273,7 @@ document.getElementById('cartello')?.remove();</script>
            dove ricevere gli euro. C'e' dove la leva lo accende, o finche'
            dentro restano dei sats da ritirare (`/api/salvadanaio`). -->
       <div class="acc" id="accSalvadanaio" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="sb-pill"><span class="logo-sb">$<span class="b">B</span>aratto</span></span><span class="sb-dopo">Salvadanaio di vendita</span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
+        <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="sb-pill"><span class="logo-sb">$<span class="b">B</span>aratto</span></span><span class="sb-dopo">Salvadanaio</span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
       </div>
 
@@ -96548,7 +96548,7 @@ function renderPortaSalvadanaio(si){
   if (!si) { p.style.display = 'none'; p.innerHTML = ''; return; }
   p.style.display = '';
   p.innerHTML = '<span class="stella" aria-hidden="true"></span><span class="logo-sb">$<span class="b">B</span>aratto</span>'
-    + '<span class="tx"><span class="t">Salvadanaio di vendita</span><span class="s">' + sdPortaRiga(sdStato) + '</span></span>'
+    + '<span class="tx"><span class="t">Salvadanaio</span><span class="s">' + sdPortaRiga(sdStato) + '</span></span>'
     + '<span class="fr" aria-hidden="true">›</span>';
 }
 /* PURA: la riga sotto il nome della porta, in HTML: chi deve ancora
@@ -96671,8 +96671,8 @@ function consiglioSalvadanaioP2P(compro, tabMetodo, moneta){
       || !s.vende_gratis || !hintAttivi() || hintDismesso('salvadanaio_p2p')) return '';
   const dentro = (s.ln !== false ? Number(s.saldo) || 0 : 0) + (s.oc ? Number(s.oc.saldo) || 0 : 0);
   if (s.acceso && dentro > 0) return '';
-  return hintHTML('salvadanaio_p2p', 'Vendi più in fretta: versa i sats nel salvadanaio di vendita Barattolo. '
-    + 'Chi paga in euro con $₿aratto li prende subito, e tu non paghi commissioni.',
+  return hintHTML('salvadanaio_p2p', 'Vendi più in fretta: versa i sats nel Salvadanaio $₿aratto. '
+    + 'Chi paga in euro li prende subito, e tu non paghi commissioni.',
     'Apri il salvadanaio', 'apriSalvadanaioDaP2P()', 'Non ora');
 }
 function apriSalvadanaioDaP2P(){
