@@ -4599,12 +4599,29 @@
      ha 2+2 di respiro e la scritta a 18px misura ~97px, quindi il
      barattolo puo' crescere finche' a ogni tasto restano ~103px. A 360 e'
      104 pieno; a 320 scende a 68 e la scritta sta ancora su una riga. */
-  #view-p2p .p2p-lati{align-items:center;gap:6px;padding-top:14px;margin-bottom:2px;
+  /* LA TESTATA SALE IN CIMA (8 dic 2026, sera, Andrea dalla Mini App:
+     «il foglio parte troppo in basso, spostiamo tutto su per sfruttare
+     lo spazio»). Misurato a 360: sotto la barra di Telegram «Compra BTC»
+     cominciava a 44px — 14 di padding piu' il barattolo da 104 che porta
+     nel disegno 44/360 di trasparenza sopra e 45 sotto (~13px per lato),
+     coi tasti centrati sulla scatola intera. Ora il padding e' 4 e la pila
+     rientra SOPRA di un 11% (margine negativo), e i tasti si tengono sotto
+     lo stesso 11% di margine: restano centrati sul barattolo VISIBILE, non
+     sulla sua scatola. «Compra BTC» sale a ~22px e tutto il libro ~21px
+     piu' su. SOTTO NO: un margine negativo anche li' (provato) porta
+     l'ombra scura del barattolo fuori dal blocco sticky, che taglia al suo
+     filo — di giorno si vede una riga dritta. Sopra il taglio cade sul
+     bordo alto della pagina, sotto la barra di Telegram: guardato, l'alone
+     caldo finisce li' senza scalino. Le altre viste (home,
+     I miei scambi, Swap, Ordini, Profilo) cominciano gia' fra 1 e 22px:
+     non toccate. */
+  #view-p2p .p2p-lati{align-items:center;gap:6px;padding-top:4px;margin-bottom:2px;
     --logo-p2p:clamp(68px, calc(100vw - 256px), 104px)}
   #view-p2p .p2p-volta{margin:0 -2px}
-  #view-p2p .p2p-lati .p2p-logo-pila{margin:0;
+  #view-p2p .p2p-lati .p2p-logo-pila{margin:calc(var(--logo-p2p) * -.11) 0 0;
     filter:drop-shadow(0 10px 16px rgba(0,0,0,.5)) drop-shadow(0 0 20px rgba(255,150,40,.32))}
-  #view-p2p .p2p-lati .p2p-lato{font-size:18px;white-space:nowrap;padding:14px 2px}
+  #view-p2p .p2p-lati .p2p-lato{font-size:18px;white-space:nowrap;padding:14px 2px;
+    margin-bottom:calc(var(--logo-p2p) * .11)}
   html[data-tema="scuro"] #view-p2p .p2p-lati .p2p-lato:not(.attiva){background:rgba(20,14,8,.45);
     color:#E9D2B0;box-shadow:inset 0 0 0 1px rgba(255,220,170,.18)}
   html:not([data-tema="scuro"]) #view-p2p .p2p-lati .p2p-lato:not(.attiva){background:rgba(255,255,255,.62);
