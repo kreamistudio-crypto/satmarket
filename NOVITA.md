@@ -1602,8 +1602,8 @@ leva: nessuna
 pubblico: sì
 
 ## 2026-12-08 · mensola-amati
-frase: Nei posti liberi della mensola in home ci sono gli annunci che piacciono di più: quelli che più persone hanno messo nel barattolo 🫙. Chi promuove il suo annuncio sta sempre davanti. E su ogni card della mensola c'è il barattolino col numero, come nel mercatino: toccalo e lo metti nel tuo.
-dove: la mensola della home (sotto «Da scoprire»), dopo gli annunci promossi; il barattolino in alto a destra sulla foto di ogni card.
+frase: Nei posti liberi della mensola in home ci sono gli annunci che piacciono di più: quelli che più persone hanno messo nel barattolo 🫙. Chi promuove il suo annuncio sta sempre davanti.
+dove: la mensola della home (sotto «Da scoprire»), dopo gli annunci promossi.
 leva: MENSOLA_PIU_AMATI (accesa di serie)
 pubblico: sì
 

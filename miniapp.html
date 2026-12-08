@@ -1746,8 +1746,8 @@
      come un biglietto, sotto la foto la categoria piccola (col comune
      solo se si consegna soltanto a mano) e la frase bianca (il prezzo
      col fulmine c'e' stato fino al pomeriggio: vedi sotto). Niente cartellino storto:
-     la card intera porta all'annuncio vero. Il barattolino col numero
-     invece c'e' dall'8 dic 2026 (vedi «IL BARATTOLINO DELLA MENSOLA»). */
+     la card intera porta all'annuncio vero. Niente barattolino: c'e'
+     stato per poche ore l'8 dic 2026 e se n'e' andato (vedi la card). */
   #evidenzaSez .card.mensola-card{background:#17120C;color:#fff}
   .mensola-card .mc-ph{position:relative;aspect-ratio:1/1;overflow:hidden;
     display:flex;align-items:center;justify-content:center;font-size:44px;background:#2A2118}
@@ -1768,12 +1768,6 @@
   .mensola-card .mc-oc{font-size:9px;font-weight:800;line-height:1.1;letter-spacing:.1em;
     text-transform:uppercase;color:#B9A58A;white-space:nowrap;overflow:hidden;
     text-overflow:ellipsis;margin-bottom:5px;max-width:100%}
-  /* IL BARATTOLINO DELLA MENSOLA (8 dic 2026): quello della griglia
-     (.card-jar), un po' piu' piccolo — 28 invece di 34, il numero a 11 —
-     perche' la card e' piu' stretta e la foto e' il suo biglietto */
-  .mensola-card .card-jar.mc-jar{top:6px;right:6px;width:28px;height:28px}
-  .mensola-card .card-jar.mc-jar.con-conta{width:auto;padding:0 7px 0 5px;gap:2px}
-  .mensola-card .mc-jar .jar-conta{font-size:11px}
   .mensola-card .mc-fr{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15px;
     line-height:1.12;color:#fff;text-wrap:balance;overflow-wrap:break-word;max-width:100%}
   /* IL FOGLIO DEL MERCATINO (25 nov 2026, cantiere fascia-p2p). Dalle
@@ -31901,15 +31895,13 @@ function cardMensolaHTML(l){
      i 18 anni non vede ne' la foto ne' la frase: al posto della foto il
      bollo, al posto della frase le parole della card velata */
   const v18 = velato18(l);
-  /* IL BARATTOLINO COL NUMERO (8 dic 2026, Andrea fra tre esempi: «la
-     A», «leggermente più piccolo, per non essere troppo invasivo»): lo
-     stesso bottone della griglia (bottoneJar, con le sue soglie: il
-     numero da due 🫙, il proprio da uno), in alto a destra sulla foto e
-     un po' piu' piccolo (.mc-jar). Su TUTTE le card della mensola, come
-     in griglia, pagate comprese; non sulla card velata, dove la foto
-     non si vede. Fuori dall'<a>, come in cardHTML: un <button> dentro
-     un <a> e' HTML non valido. */
-  const jar = v18 ? '' : bottoneJar(l, 'card-jar mc-jar', 13, 'event.stopPropagation();');
+  /* NIENTE BARATTOLINO (8 dic 2026 pomeriggio, Andrea: «levami di nuovo
+     i barattolini con il numero a fianco nelle card della mensola,
+     perché danno solo fastidio [...] uno se vuole se lo mette nel
+     barattolo dopo che legge la descrizione dell'annuncio»): c'e' stato
+     poche ore (scelta A del mattino), su tutte le card della mensola. Il
+     barattolo si mette dalla scheda; i piu' amati li sceglie lo stesso
+     il conteggio, che resta. */
   return `
     <div class="card mensola-card${v18 ? ' velata18' : ''}" data-vid="${l.id}">
       <a class="card-link"${linkAnnuncio(l)} onclick="apriCard(event,${l.id})">
@@ -31921,7 +31913,7 @@ function cardMensolaHTML(l){
         <div class="mc-oc">${sopra}</div>
         <div class="mc-fr">${esc(l.fraseMensola || l.title)}</div>
       </div>
-      </a>${jar}
+      </a>
     </div>`;
 }
 function renderEvidenza(){

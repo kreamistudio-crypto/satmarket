@@ -249465,8 +249465,8 @@ def prove_mensola_amati():
     l'ordine, i posti, la leva — e' `collaudo_mensola_amati.py`; qui i
     pezzi che devono restare dove sono: la leva gemella, il venditore
     che non esce, i pagati davanti e fuori dal turno degli amati nel
-    client, il barattolino della card fuori dall'<a>, e niente amati
-    tolti dalla griglia."""
+    client, niente barattolino sulla card (tolto il pomeriggio stesso), e
+    niente amati tolti dalla griglia."""
     print("\n[i piu' amati sulla mensola]")
     mini = open("miniapp.html", encoding="utf-8").read()
     cfg = open("config_esempio.py", encoding="utf-8").read()
@@ -249510,14 +249510,11 @@ def prove_mensola_amati():
           True, "return vetrinaNuda() && inEvidenza(l) && "
           "inEvidenzaServer.some(e => e.id === l.id)" in mini)
     cm = pezzo_js(mini, "function cardMensolaHTML(l){", "\n}\n")
-    prova("la card della mensola ha il barattolino della griglia, piu' "
-          "piccolo, fuori dall'<a> e non sulla velata", (True, True),
-          ("const jar = v18 ? '' : bottoneJar(l, 'card-jar mc-jar', 13, "
-           "'event.stopPropagation();');" in cm,
-           "</a>${jar}" in cm))
-    prova("...e il CSS lo rimpicciolisce (28 invece di 34)", True,
-          ".mensola-card .card-jar.mc-jar{top:6px;right:6px;width:28px;"
-          "height:28px}" in mini)
+    # (8 dic 2026 pomeriggio, Andrea: «levali e basta») il barattolino
+    # sulla card della mensola c'e' stato poche ore: non deve tornare
+    prova("la card della mensola NON ha il barattolino (si mette dalla "
+          "scheda), e il suo CSS se n'e' andato", (False, False, False),
+          ("bottoneJar(" in cm, "card-jar" in cm, "mc-jar" in mini))
 
 
 def prove_velo_adulti():
