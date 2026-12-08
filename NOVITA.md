@@ -1590,7 +1590,7 @@ leva: CHAT_RISPOSTE (accesa di serie)
 pubblico: no
 
 ## 2026-12-07 · amazon-link
-frase: Vuoi qualcosa su Amazon e hai dei sats? Quando nel P2P c'è chi paga il PayCode al tabacchino con un buon premio, la barra di ricerca diventa blu Barattozon e ti dice lo sconto. Tocca, incolla il link, scrivi il prezzo e vedi quanto spendi in sats. Poi su Amazon scegli «Paga in contanti» e vendi i tuoi sats a chi paga il PayCode.
-dove: la barra di ricerca della home (solo con un'offerta conveniente), il P2P su «Vendi BTC», il foglio «Quanto ti costa con Barattozon» e «Ora mancano tre passi».
+frase: Vuoi qualcosa su Amazon e hai dei sats? Quando nel P2P c'è chi paga il PayCode al tabacchino con un buon premio, la barra di ricerca diventa blu Barattozon e ti dice lo sconto. Tocca, scrivi il prezzo e vedi quanto spendi in sats. Poi su Amazon scegli «Paga in contanti» e vendi i tuoi sats a chi paga il PayCode.
+dove: la barra di ricerca della home (solo con un'offerta conveniente), il foglio «Quanto ti costa con Barattozon» coi tre passi, e le card di Barattozon in cima al P2P (una per lato).
 leva: BZ_AMAZON_ATTIVO
 pubblico: sì

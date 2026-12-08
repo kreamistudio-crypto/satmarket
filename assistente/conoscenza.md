@@ -600,7 +600,7 @@ Lo screenshot del PayCode (dal 7 dicembre 2026, dopo la promozione): chi vende n
 <!-- pezzo libro-086 | libro -->
 ## Libro · Lo scambio P2P: comprare e vendere bitcoin per euro (25/46)
 
-Amazon col prezzo Barattozon (dal 7 dicembre 2026, dopo la promozione; se nelle REGOLAZIONI del pannello «Card «Amazon col prezzo Barattozon» in home» è accesa): lo vede chi è entrato. In home compare SOLO quando nel P2P, su «Vendi BTC», c'è un ordine Barattozon conveniente: qualcuno che compra sats e paga al tabacchino il PayCode di chi vende, con un premio che, tolta la commissione, fa risparmiare almeno il 5% (un premio da circa il 6,4% in su). Allora, la prima volta che si apre l'app, il barattolo della barra di ricerca scoppia e la barra diventa blu Barattozon con «Amazon −N% coi tuoi sats» (N è il risparmio dell'offerta migliore) e una freccetta arancione che invita a toccare. Toccandola scende un banner sopra le card: «Hai visto qualcosa su Amazon? Pagalo coi tuoi sats», col tasto «Incolla il link Amazon»; la ✕ lo chiude e la barra torna normale, e si chiude anche scorrendo. Senza tocco la barra torna normale dopo 10 secondi; sul barattolo resta un bollino blu «%» che la riaccende. Senza offerte convenienti non compare niente. In cima al P2P, su «Vendi BTC», c'è invece sempre la card blu «Hai visto qualcosa su Amazon? Pagalo coi tuoi sats», per pubblicare un ordine proprio. Scorciatoia: un link Amazon incollato nella barra di ricerca della home apre direttamente il foglio col link già dentro. Il tocco apre il foglio «Quanto ti costa con Barattozon»: si incolla il link del prodotto (va bene anche il testo intero del «Condividi» dell'app di Amazon, e i link corti amzn.eu); sotto compare «✓ Prodotto di amazon.it». Poi si scrive il prezzo che si vede su Amazon, il totale con la spedizione. Arrivando dalla barra della home il premio è quello dell'offerta del P2P e il prezzo deve stare nella fascia di PayCode che quell'offerta accetta; il tasto è «Incolla il PayCode» (sotto: «Il PayCode te lo dà Amazon se scegli «Paga in contanti».»): prima si ordina su Amazon scegliendo «Paga in contanti», poi il tasto apre direttamente quell'offerta col foglio «🧾 Il tuo PayCode Amazon», dove si scrivono (o si leggono dallo screenshot) importo, PayCode e scadenza. Sotto c'è «💡 Lo sapevi? Puoi comprare sats così anche tu…» col tasto «Pubblica il tuo ordine →», che apre il P2P su «Compra BTC» col foglio di Barattozon (chi compra sats e paga al tabacchino il PayCode di chi vende); arrivando dalla card di «Vendi BTC» (sempre per pubblicare un ordine proprio, anche se nel P2P c'è un'offerta) si sceglie «Il tuo premio»: 3, 5 o 8% (di serie 5%). Il premio è lo sconto che chi vende chiede a chi paga il PayCode al tabacchino: più alto è il premio, meno sats riceve chi paga. Il foglio dice quanto si spende in sats e quanto fa in euro, per esempio «≈ 96,43 €» per un prodotto da 100 € col 5%, e «Risparmi ≈ 3,57 €»; la commissione del P2P è già dentro. Se il premio è piccolo e l'arrotondamento all'euro pesa, può dire «Costa ≈ … € in più». Il risparmio c'è solo se qualcuno accetta di pagare il PayCode con quel premio: più basso è il premio, più è probabile che qualcuno lo prenda in tempo. Barattolo non legge la pagina di Amazon e non vede il link: il prezzo lo scrive chi compra, e i sats si fissano alla presa come in ogni ordine Barattozon. Funziona solo con amazon.it (il pagamento in contanti col PayCode c'è lì): con un altro Amazon il foglio dice di aprire il prodotto su amazon.it. Sotto 25 € dice il minimo del PayCode, sopra il tetto del P2P dice fin dove si arriva. «Apri su Amazon ↗» apre il prodotto fuori dall'app (mai dentro Barattolo, e Barattolo non aggiunge link di affiliazione suoi), e il foglio passa a «Ora mancano tre passi»: su Amazon si sceglie «Paga in contanti», si tiene a portata di mano il PayCode (la mail di Amazon e «I tuoi ordini»), e si pubblica l'ordine Barattozon. Dalla card di «Vendi BTC» «Ho il PayCode, continua» apre il foglio «Pubblica» di Barattozon (Lightning) con l'importo e il premio già scritti: si incolla il PayCode, si controlla l'importo esatto del PayCode (può essere diverso dal prezzo scritto) e la scadenza, e si pubblica. «Riapri su Amazon ↗» riapre il prodotto.
+Amazon col prezzo Barattozon (dal 7 dicembre 2026, dopo la promozione; se nelle REGOLAZIONI del pannello «Card «Amazon col prezzo Barattozon» in home» è accesa): lo vede chi è entrato. In home compare SOLO quando nel P2P, su «Vendi BTC», c'è un ordine Barattozon conveniente: qualcuno che compra sats e paga al tabacchino il PayCode di chi vende, con un premio che, tolta la commissione, fa risparmiare almeno il 5% (un premio da circa il 6,4% in su). Allora, la prima volta che si apre l'app, il barattolo della barra di ricerca scoppia e la barra diventa blu Barattozon con «Amazon −N% coi tuoi sats» (N è il risparmio dell'offerta migliore) e una freccetta arancione che invita a toccare. Toccandola scende un banner sopra le card: «Hai visto qualcosa su Amazon? Pagalo coi tuoi sats», col tasto «Calcola quanto spendi»; la ✕ lo chiude e la barra torna normale, e si chiude anche scorrendo. Senza tocco la barra torna normale dopo 10 secondi; sul barattolo resta un bollino blu «%» che la riaccende. Senza offerte convenienti non compare niente. Il tasto apre il foglio «Quanto ti costa con Barattozon»: si scrive solo il prezzo che si vede su Amazon, il totale con la spedizione (Barattolo non legge le pagine di Amazon, le regole di Amazon lo vietano, quindi non serve il link). Il premio è quello dell'offerta, e il prezzo deve stare nella fascia di PayCode che l'offerta accetta. Il foglio dice quanto si spende in sats e quanto fa in euro, per esempio «≈ 82,22 €» per un prodotto da 100 € con un'offerta al 19%, e «Risparmi ≈ 17,78 €»; la commissione del P2P è già dentro. Se l'arrotondamento all'euro pesa, può dire «Costa ≈ … € in più». Sotto ci sono tre passi: su Amazon si ordina scegliendo «Paga in contanti» e si riceve un PayCode; si tocca «Incolla il PayCode» e si carica lo screenshot 📷 o si scrivono i dati; chi ha l'offerta paga il PayCode al tabacchino, e quando su Amazon l'ordine risulta pagato gli si liberano i sats. «Incolla il PayCode» apre direttamente quell'offerta col foglio «🧾 Il tuo PayCode Amazon». Sotto c'è «💡 Lo sapevi? Puoi anche comprare sats tramite Amazon…» col tasto «Pubblica il tuo ordine →», che apre il P2P su «Compra BTC» col foglio di Barattozon. Scorciatoia: un link di amazon.it incollato nella barra di ricerca della home apre lo stesso foglio, solo se c'è un'offerta. In cima al P2P c'è sempre una card blu di Barattozon, una per lato: su «Vendi BTC» «Compra su Amazon coi tuoi sats», su «Compra BTC» «Compra sats in contanti con Amazon». Il tocco apre tre passi (in Vendi: su Amazon scegli «Paga in contanti» e ricevi un PayCode; pubblica il PayCode col tuo premio; chi lo paga al tabacchino riceve i tuoi sats e Amazon spedisce il pacco. In Compra: pubblica quanti euro vuoi spendere e il tuo premio; chi vende sats ti manda il suo PayCode Amazon; pagalo in contanti al tabacchino e ricevi i sats), col tasto «Pubblica il PayCode» o «Pubblica l'ordine» che apre il foglio di Barattozon su quel lato. Il premio di chi vende col PayCode è lo sconto che chiede a chi paga: più basso è, più è probabile che qualcuno lo prenda in tempo.
 
 <!-- pezzo libro-087 | libro -->
 ## Libro · Lo scambio P2P: comprare e vendere bitcoin per euro (26/46)
@@ -1586,7 +1586,7 @@ Tutorial
 Esci
 
 <!-- pezzo schermata-038 | schermata -->
-## Schermata «On-chain e finestre della Mini App» · On-chain (1/6)
+## Schermata «On-chain e finestre della Mini App» · On-chain (1/5)
 
 ## On-chain
 ✕
@@ -1702,7 +1702,7 @@ Ho capito
 Come funziona il deposito
 
 <!-- pezzo schermata-039 | schermata -->
-## Schermata «On-chain e finestre della Mini App» · 📖 Come si spedisce? (2/6)
+## Schermata «On-chain e finestre della Mini App» · 📖 Come si spedisce? (2/5)
 
 ## 📖 Come si spedisce?
 Imballa bene. Una scatola robusta, i vuoti riempiti
@@ -1790,7 +1790,7 @@ Incassa
 💡 Chi compra inquadra il QR con qualsiasi wallet: non serve un account. I sats vanno dritti al tuo wallet, senza deposito di garanzia e senza commissioni: è un pagamento di persona, come al banco.
 
 <!-- pezzo schermata-040 | schermata -->
-## Schermata «On-chain e finestre della Mini App» · Incassa sats (3/6)
+## Schermata «On-chain e finestre della Mini App» · Incassa sats (3/5)
 
 ## Incassa sats
 chi paga inquadra il QR col suo wallet, o tocca il testo per copiarlo
@@ -1822,17 +1822,13 @@ Vale solo per questo articolo. Per tutto il negozio: Profilo → $₿aratto: off
 Chiudi
 ## 
 Ho capito
+##
 ## Quanto ti costa con Barattozon
-Link del prodotto
 Prezzo su Amazon
 Scrivi il totale con la spedizione, come lo vedi su Amazon.
-Il tuo premio
-Apri su Amazon ↗
-Il PayCode te lo dà Amazon se scegli «Paga in contanti».
-💡 Lo sapevi? Puoi comprare sats così anche tu: pubblica nel P2P un ordine Barattozon, scegli quanti sats e il premio, e la prossima volta qui ci sarà la tua offerta.
+Incolla il PayCode
+💡 Lo sapevi? Puoi anche comprare sats tramite Amazon: pubblica nel P2P un ordine Barattozon, scegli quanti sats e il premio.
 Pubblica il tuo ordine →
-## Ora mancano tre passi
-Riapri su Amazon ↗
 ## 🔑 Codici pronti
 Incolla qui i codici o i link, uno per riga. Quando qualcuno paga, Barattolo gliene consegna uno da solo. I pezzi dell'annuncio diventano i codici pronti.
 🔑 Aggiungi i codici
@@ -1873,14 +1869,14 @@ Avanti →
 Annulla
 ## 🎟 Il tuo biglietto
 ✕
-
-<!-- pezzo schermata-041 | schermata -->
-## Schermata «On-chain e finestre della Mini App» · sats a chi regala (4/6)
-
 ## sats a chi regala
 inquadra il QR col wallet, o tocca la fattura per copiarla
  ⚡ Apri nel wallet
 Appena il pagamento arriva ricevi il tuo numero, qui e in chat. I sats vanno dritti a chi regala: Barattolo non li tocca.
+
+<!-- pezzo schermata-041 | schermata -->
+## Schermata «On-chain e finestre della Mini App» · 🔄 Rifornisci l'annuncio (4/5)
+
 ## 🔄 Rifornisci l'annuncio
  Quanti pezzi hai ora
  pezzi
@@ -1931,10 +1927,6 @@ Inquadralo col telefono: entra l'account aperto nel Telegram del telefono.
 Chiudi
 ## 🧪 Collaudo privato
 Un attimo…
-
-<!-- pezzo schermata-042 | schermata -->
-## Schermata «On-chain e finestre della Mini App» · Entra con Nostr (5/6)
-
 ## Entra con Nostr
  Dimostri di possedere la tua chiave firmando una sfida.
  La chiave privata non viene mai inviata a nessuno.
@@ -1962,6 +1954,10 @@ Scrivilo prima di entrare, in qualunque modo entri: si collega da solo.
  Non hai ancora un profilo Nostr?
 Creane uno
 Annulla
+
+<!-- pezzo schermata-042 | schermata -->
+## Schermata «On-chain e finestre della Mini App» · 🌱 Crea il tuo profilo Nostr (5/5)
+
 ## 🌱 Crea il tuo profilo Nostr
  Su Nostr non c'è un account con email e password: c'è una
  chiave. La parte pubblica è il tuo nome (la npub), quella
@@ -1992,10 +1988,6 @@ Annulla
  del mondo Nostr, e la chiave che creano è tua e funziona con
  qualsiasi app, non solo qui.
 Ho capito, torno all'accesso
-
-<!-- pezzo schermata-043 | schermata -->
-## Schermata «On-chain e finestre della Mini App» · 👛 Il tuo primo wallet (6/6)
-
 ## 👛 Il tuo primo wallet
 I sats restano nel tuo wallet, non su Barattolo: li teniamo solo il tempo di un affare.
  Scarica Wallet of Satoshi
@@ -4092,7 +4084,7 @@ pubblico: no
 <!-- pezzo novita-259 | novita -->
 ## Novità · 2026-12-07 · amazon-link
 
-frase: Vuoi qualcosa su Amazon e hai dei sats? Quando nel P2P c'è chi paga il PayCode al tabacchino con un buon premio, la barra di ricerca diventa blu Barattozon e ti dice lo sconto. Tocca, incolla il link, scrivi il prezzo e vedi quanto spendi in sats. Poi su Amazon scegli «Paga in contanti» e vendi i tuoi sats a chi paga il PayCode.
-dove: la barra di ricerca della home (solo con un'offerta conveniente), il P2P su «Vendi BTC», il foglio «Quanto ti costa con Barattozon» e «Ora mancano tre passi».
+frase: Vuoi qualcosa su Amazon e hai dei sats? Quando nel P2P c'è chi paga il PayCode al tabacchino con un buon premio, la barra di ricerca diventa blu Barattozon e ti dice lo sconto. Tocca, scrivi il prezzo e vedi quanto spendi in sats. Poi su Amazon scegli «Paga in contanti» e vendi i tuoi sats a chi paga il PayCode.
+dove: la barra di ricerca della home (solo con un'offerta conveniente), il foglio «Quanto ti costa con Barattozon» coi tre passi, e le card di Barattozon in cima al P2P (una per lato).
 leva: BZ_AMAZON_ATTIVO
 pubblico: sì
