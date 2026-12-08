@@ -250377,6 +250377,20 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
           and "window.addEventListener('popstate', vai);\n  navIndietro();\n  setTimeout(vai, 600);" in vo
           and vo.index("apriCardP2P(id);") < vo.index("confermaDettaglioP2P();")
           and "p2pDettOrdine === id) confermaDettaglioP2P();" in vo)
+    # IL VERSO DEL PREMIO (8 dic 2026, revisione): il premio e' lo sconto che
+    # chi vende chiede (×(1−premio) sui sats di chi paga): piu' basso, piu'
+    # facile trovare chi paga — come dice il foglio Pubblica
+    prova("il premio al verso giusto: «Il tuo premio», lo sconto che chiedi, e «premio piu' "
+          "basso = piu' probabile»; mai piu' «piu' alto, prima trovi qualcuno»", [True, True, True, False, False],
+          ['<div class="bz-amz-eti">Il tuo premio</div>' in mini,
+           "Il premio è lo sconto che chiedi a chi paga il tuo PayCode al tabacchino." in blocco,
+           "Premio più basso = più conveniente per chi paga = più probabile che qualcuno lo prenda in tempo." in blocco,
+           "prima trovi qualcuno" in mini, "Premio per chi paga al tabacchino" in mini])
+    prova("la card di «Vendi BTC» apre sempre il conto del proprio ordine (3/5/8), la barra e "
+          "la ricerca l'offerta", [2, True, True],
+          [mini.count("apriBzAmazon(true)"),
+           "bzAmazonOfferte = !proprio && typeof offerteViveBzAmazon === 'function'" in blocco,
+           "apriBzAmazon();\n  return true;" in _fn_js(mini, "function cercaAmazonBz(testo){")])
     prova("...e dall'offerta niente nota lunga ne' riquadro «Nel P2P c'è chi paga» (Andrea: scontato)",
           [False, True], ["Nel P2P c\\'è chi paga" in mini or "bzAmzOfferta" in mini,
                           "(bzAmazonDaOfferta ? '' : '<div class=\"bz-amz-nota\">" in blocco])

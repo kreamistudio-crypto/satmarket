@@ -22003,7 +22003,7 @@ document.getElementById('cartello')?.remove();</script>
         onbeforeinput="soloCentesimiP2P(event)" oninput="aggiornaBzAmazon()"></div>
       <div class="bz-amz-aiuto">Scrivi il totale con la spedizione, come lo vedi su Amazon.</div>
       <div id="bzAmzPremiBox">
-        <div class="bz-amz-eti">Premio per chi paga al tabacchino</div>
+        <div class="bz-amz-eti">Il tuo premio</div>
         <div class="bz-amz-premi" id="bzAmzPremi"></div>
       </div>
       <div id="bzAmzRisultato" aria-live="polite"></div>
@@ -49340,8 +49340,8 @@ function amazonBzVivo(){
 const AMAZON_RIQUADRO = `
     <div class="scoprire-card occ-amazon" role="button" tabindex="0"
          aria-label="Hai visto qualcosa su Amazon? Pagalo coi tuoi sats con Barattozon"
-         onclick="apriBzAmazon()"
-         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriBzAmazon();}">
+         onclick="apriBzAmazon(true)"
+         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriBzAmazon(true);}">
       <img class="amz-marchio" src="/assets/barattozon.webp" alt="" decoding="async" onerror="this.remove()">
       <span class="amz-tit">Hai visto qualcosa su Amazon?<br>Pagalo coi tuoi sats</span>
       <span class="amz-sotto">Incolla il link e scopri quanto spendi con Barattozon.</span>
@@ -49621,10 +49621,13 @@ function fasciaOfferteBzP2P(offerte){
   if (!offerte || !offerte.length) return null;
   return {min: Math.min(...offerte.map(x => x.min)), max: Math.max(...offerte.map(x => x.max))};
 }
-function apriBzAmazon(){
+/* `proprio` (la card di «Vendi BTC»): il conto del PROPRIO ordine da
+   pubblicare, col premio 3/5/8, anche se nel libro c'e' un'offerta; la
+   barra della home e il link incollato nella ricerca vanno all'offerta */
+function apriBzAmazon(proprio){
   haptic();
   if (typeof chiudiTendaAmazon === 'function') chiudiTendaAmazon(true);
-  bzAmazonOfferte = typeof offerteViveBzAmazon === 'function' ? offerteViveBzAmazon() : [];
+  bzAmazonOfferte = !proprio && typeof offerteViveBzAmazon === 'function' ? offerteViveBzAmazon() : [];
   bzAmazonDaOfferta = bzAmazonOfferte.length > 0;
   el('bzAmzConto').hidden = false;
   el('bzAmzPassi').hidden = true;
@@ -49692,10 +49695,14 @@ function aggiornaBzAmazon(){
              : 'Risparmi ≈ ' + centesimiTestoP2P(conto.risparmio) + ' €') + '</div></div>'
       /* dall'offerta niente nota (Andrea, 8 dic: «troppo lunga»): che
          qualcuno paghi il PayCode lo dice gia' la barra che l'ha portato qui */
-      + (bzAmazonDaOfferta ? '' : '<div class="bz-amz-nota">Il premio va a chi paga il tuo ordine in contanti al tabacchino. '
+      /* IL VERSO DEL PREMIO (8 dic 2026, revisione): e' lo sconto che chi
+         vende chiede a chi paga al tabacchino (`satsTabacchinoP2P`, ×(1−premio)):
+         piu' alto, MENO sats a chi paga, piu' difficile trovarlo. La frase
+         in grassetto e' quella del foglio Pubblica */
+      + (bzAmazonDaOfferta ? '' : '<div class="bz-amz-nota">Il premio è lo sconto che chiedi a chi paga il tuo PayCode al tabacchino. '
       + (conto.conFee ? 'È già tolta la commissione dell\'' + percentoBzAmazon(fee) + '. '
                       : 'A questo si aggiunge la commissione del P2P. ')
-      + 'Più alto è il premio, prima trovi qualcuno.</div>');
+      + 'Premio più basso = più conveniente per chi paga = più probabile che qualcuno lo prenda in tempo.</div>');
   }
   /* DALL'OFFERTA IL TASTO PORTA ALL'OFFERTA (Andrea, 8 dic: «li' dovrebbe
      esserci il tasto che porta dritto a quell'ordine e chiede il PayCode»):
