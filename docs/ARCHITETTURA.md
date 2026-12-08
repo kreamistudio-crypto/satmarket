@@ -38921,7 +38921,10 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   adesso; gira in `aggancia_premi_fedelta`, in `premia_fedelta_negozio`,
   al salvataggio (`matura_clienti_del_negozio`, anche a lista vuota, e
   senza riavvisare chi aveva già libera quella soglia) e prima di
-  leggere `premi_da_riscuotere`, su una connessione sua col suo commit. L'aggancio è PIGRO, in
+  leggere `premi_da_riscuotere`, su una connessione sua col suo commit.
+  Un premio già su un ordine con una soglia non più in lista copre la
+  prima soglia passata senza premio (`matura_premi_fedelta`): N soglie
+  passate = N premi in tutto, liste vecchie comprese. L'aggancio è PIGRO, in
   `premi_di_ordini` dentro `/api/orders` (scrittura idempotente su una
   GET, come i distintivi in /api/me), perché i pagamenti entrano da
   molte porte; lì matura anche in silenzio chi aveva già speso prima

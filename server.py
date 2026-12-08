@@ -72008,10 +72008,33 @@ def matura_premi_fedelta(con, compratore_id: int, venditore_id: int,
         return []
     speso = speso_nel_negozio(con, compratore_id, venditore_id, valuta)
     adesso = int(time.time())
+    # IL PREMIO GIA' RICEVUTO SU UNA SOGLIA SPARITA CONTA (8 dic 2026;
+    # Andrea: «sì, hai ragione», alla domanda «un cliente che ha gia'
+    # ricevuto il premio degli 80.000, ora che la prima soglia e' 50.000,
+    # deve ricevere anche quello? No, un premio l'ha gia' avuto»). Ogni
+    # premio gia' su un ordine la cui soglia non e' piu' in lista copre
+    # la PRIMA soglia passata che non ha ancora un premio suo: chi ha
+    # passato due soglie ne ha due, contando anche quelli presi con le
+    # liste vecchie. Quelli su una soglia ancora in lista la coprono
+    # gia' da se' (la UNIQUE).
+    in_lista = {int(s["soglia"]) for s in soglie}
+    gia = {}
+    for r in con.execute(
+            "SELECT soglia_eur, valuta, ordine_id FROM premi_fedelta_maturati "
+            "WHERE compratore_id=? AND venditore_id=?",
+            (compratore_id, venditore_id)):
+        gia[int(r["soglia_eur"])] = r
+    coperti = sum(1 for k, r in gia.items()
+                  if r["ordine_id"] is not None and k not in in_lista)
     nuovi = []
     for s in soglie:
         if speso < s["soglia"]:
             break
+        if int(s["soglia"]) in gia:
+            continue
+        if coperti > 0:
+            coperti -= 1
+            continue
         cur = con.execute(
             "INSERT OR IGNORE INTO premi_fedelta_maturati(compratore_id, "
             "venditore_id, soglia_eur, premio, maturato_il, valuta, "

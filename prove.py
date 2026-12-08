@@ -222343,6 +222343,23 @@ def prove_premi_fedelta():
            [r[0] for r in con.execute(
                "SELECT premio FROM premi_fedelta_maturati WHERE ordine_id=?",
                (secondo,))]))
+    # (8 dic 2026, sera) il premio gia' RICEVUTO su una soglia sparita
+    # conta: 666 ha avuto quello degli 80.000, la lista nuova parte da
+    # 50.000 -> niente di nuovo a 85.000; passati i 100.000, uno solo
+    con.execute("INSERT INTO ordini(compratore_id, venditore_id, "
+                "prezzo_sats, stato) VALUES(666,555,85000,'released')")
+    vecchio = ordine("released", 1, c=666, v=555)
+    con.execute("INSERT INTO premi_fedelta_maturati(compratore_id, "
+                "venditore_id, soglia_eur, premio, maturato_il, ordine_id, "
+                "valuta) VALUES(666,555,80000,'le chips',1,?,'sats')",
+                (vecchio,))
+    prova("premio gia' ricevuto a 80.000, lista da 50.000: niente di nuovo",
+          [], [n["premio"] for n in matura(con, 666, 555)])
+    con.execute("INSERT INTO ordini(compratore_id, venditore_id, "
+                "prezzo_sats, stato) VALUES(666,555,20000,'released')")
+    prova("...passati i 100.000 ne arriva UNO, quello dei 100.000",
+          ["l'aglio"], [n["premio"] for n in matura(con, 666, 555)])
+    prova("...e una volta sola", [], matura(con, 666, 555))
     righe = [{"id": pacco, "compratore_id": 111, "venditore_id": 555,
               "stato": "locked"}]
     amb["premi_di_ordini"](con, righe, 555)

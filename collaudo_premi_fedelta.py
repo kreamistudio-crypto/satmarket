@@ -278,13 +278,20 @@ def main():
         "AND stato='released'", (COMPRA,)).fetchone()[0]
     con.close()
     AVVISI.clear()
+    # (8 dic 2026) con una soglia piu' bassa in testa: la borsa gia'
+    # RICEVUTA con la lista in euro copre la prima soglia passata (il
+    # segnalibro), e matura solo la candela — decisione di Andrea
     d = salva(VENDE, {"valuta": "sats", "premi": [
+        {"soglia": 10_000, "premio": "il segnalibro"},
         {"soglia": 200_000, "premio": "scritto dal client", "annuncio_id": 1}]})
     prova("salvati in sats, col titolo dell'annuncio scritto dal server", (
-        [{"soglia": 200_000, "premio": "La candela", "annuncio_id": 1}],
+        [{"soglia": 10_000, "premio": "il segnalibro"},
+         {"soglia": 200_000, "premio": "La candela", "annuncio_id": 1}],
         "sats"), (d["premi"], d["valuta"]))
     prova("chi ha GIA' speso ~220.000 sats matura subito", 1,
           d["clienti_premiati"])
+    prova("...solo la candela: il segnalibro lo copre la borsa ricevuta",
+          False, bool(AVVISI) and "il segnalibro" in AVVISI[0][1])
     prova("...e l'avviso arriva a lui solo (il negozio lo legge a schermo)",
           [COMPRA], [a[0] for a in AVVISI])
     prova("...«hai un premio da riscuotere», in sats, col regalo", True,
@@ -293,6 +300,7 @@ def main():
     AVVISI.clear()
     prova("risalvare uguale non riavvisa nessuno", (0, []), (
         salva(VENDE, {"valuta": "sats", "premi": [
+            {"soglia": 10_000, "premio": "il segnalibro"},
             {"soglia": 200_000, "premio": "", "annuncio_id": 1}]})
         ["clienti_premiati"], AVVISI))
     me = asyncio.run(SRV.mio_profilo(x_tg_init_data=testata(VENDE),
@@ -321,8 +329,8 @@ def main():
     con.execute("UPDATE annunci SET stato='venduto' WHERE id=1")
     con.commit()
     prova("l'articolo uscito di vetrina: il premio resta, senza link",
-          ("La candela", False), (vetrina()["premi_fedelta"][0]["premio"],
-                                  "annuncio_id" in vetrina()["premi_fedelta"][0]))
+          ("La candela", False), (vetrina()["premi_fedelta"][1]["premio"],
+                                  "annuncio_id" in vetrina()["premi_fedelta"][1]))
     con.execute("UPDATE annunci SET stato='attivo' WHERE id=1")
     con.commit()
     con.close()
