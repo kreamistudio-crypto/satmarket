@@ -135147,6 +135147,119 @@ def prove_nostr_da_telefono():
     cm = pezzo_js(mini, "async function firmaCodaAMano(cosa){", "\n}\n")
     prova("...e il gesto a mano dice il vero a chi cancella", True,
           "abbiamo chiesto ai relay di cancellarli" in cm)
+
+    # --- LA PAUSA DOPO UN «NO» ALLA CANCELLAZIONE (8 dic 2026, cantiere
+    #     kind5-pausa, dal campo: Luca col bunker Clave si vedeva chiedere
+    #     «Kind 5 — Deletion» a OGNI accesso). Un rifiuto la ferma 7
+    #     giorni nel giro automatico; il gesto a mano la chiede lo stesso;
+    #     una firma riuscita toglie la pausa; prima della firma, l'avviso.
+    import subprocess
+    import tempfile
+    js = r"""
+const window = {};
+let DEMO = false, VETRINA = false, myNpubAccesso = 'npub1x', myNpubVerified = true;
+let myTgId = -77;
+const API_BASE = '/api';
+function authHdr(){ return ''; }
+const avvisi = [];
+function toast(t){ avvisi.push(String(t)); }
+async function caricaNostrTools(){}
+async function pubAccount(){ return 'bb'; }
+function renderIdentita(){}
+async function pubblicaEventoSuRelay(){ return 1; }
+const mem = {};
+const localStorage = {getItem: k => (k in mem ? mem[k] : null),
+  setItem: (k, v) => { mem[k] = String(v); }, removeItem: k => { delete mem[k]; }};
+window.NostrTools = {getEventHash: (ev) => 'id-' + ev.n};
+/* il bunker finto: chiede (niente `ricorda`), e dice si' o no */
+let dice = 'no';
+const chieste = [];
+const bunker = {pubkey: async () => 'bb', firma: async (ev) => {
+  chieste.push(ev.n);
+  if (dice === 'no' && ev.n === 'k5') throw new Error('denied');
+  return {...ev, id: 'id-' + ev.n, sig: 'ss'}; }};
+let aperture = 0;
+async function firmatarioAutomatico(){ aperture++; return {f: bunker, chiudi: false}; }
+let coda = ['k5', 'p1'];
+async function fetch(url, opt){
+  if (opt && opt.method === 'POST') {
+    const b = JSON.parse(opt.body);
+    coda = coda.filter(n => 'b' + n !== b.biglietto);
+    return {ok: true, json: async () => ({ok: true})};
+  }
+  const firme = coda.map(n => n === 'k5'
+    ? {biglietto: 'bk5', annuncio_id: 9, azione: 'ritira', quanti: 3, evento: {n}}
+    : {biglietto: 'b' + n, annuncio_id: 1, azione: 'pubblica', evento: {n}});
+  return {ok: true, json: async () => ({firme, totale: coda.filter(n => n !== 'k5').length,
+    ritiri: coda.includes('k5') ? 3 : 0, relays: [], collaudo: true})};
+}
+""" + pezzo_js(mini, "const RITIRI_PAUSA_MS =", "\n\n") + "\n" \
+       + pezzo_js(mini, "let firmeInAttesa = -1;", "\n}\n") + "\n}\n" + r"""
+(async () => {
+  const fuori = {};
+  /* 1) il giro automatico: il bunker dice no alla cancellazione */
+  await svuotaFirmeNostr();
+  fuori.primo = {chieste: chieste.slice(), pausa: ritiriInPausa(),
+                 avviso: avvisi.slice()};
+  /* 2) all'apertura dopo: la cancellazione non si chiede, la
+     pubblicazione si', e il Profilo sa che ne restano 3 */
+  chieste.length = 0;
+  await svuotaFirmeNostr();
+  fuori.secondo = {chieste: chieste.slice(), ritiri: ritiriInAttesa, coda: coda.slice()};
+  /* 3) solo la cancellazione in coda e in pausa: il bunker nemmeno si apre */
+  chieste.length = 0; const ap = aperture;
+  await svuotaFirmeNostr();
+  fuori.terzo = {chieste: chieste.length, aperture: aperture - ap};
+  /* 4) dopo 8 giorni la pausa e' finita */
+  mem[chiaveRitiriPausa()] = String(Date.now() - 8 * 24 * 3600 * 1000);
+  fuori.scaduta = ritiriInPausa();
+  /* 5) ...e la pausa e' di QUESTO account */
+  mem[chiaveRitiriPausa()] = String(Date.now());
+  myTgId = -78; fuori.altroConto = ritiriInPausa(); myTgId = -77;
+  /* 6) il gesto a mano (firmatario in mano) la chiede anche in pausa,
+     e un si' toglie la pausa */
+  chieste.length = 0; dice = 'si';
+  const resto = await svuotaFirmeNostr(bunker);
+  fuori.mano = {chieste: chieste.slice(), resto, pausa: ritiriInPausa()};
+  fuori.frasi = [avvisoFirmaRitiri(1), avvisoFirmaRitiri(3)];
+  console.log(JSON.stringify(fuori));
+})();
+"""
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False,
+                                     encoding="utf-8") as f:
+        f.write(js)
+        p = f.name
+    try:
+        r = subprocess.run(["node", p], capture_output=True, text=True,
+                           encoding="utf-8", timeout=60)
+    except (FileNotFoundError, OSError, subprocess.TimeoutExpired):
+        os.unlink(p)
+        print("  (node assente: il banco della pausa salta)")
+        return
+    os.unlink(p)
+    if r.returncode != 0:
+        prova("il banco della pausa gira", "", r.stderr[-300:])
+        return
+    e = json.loads(r.stdout.strip().splitlines()[-1])
+    prova("un «no» alla cancellazione la mette in pausa, e prima della "
+          "firma l'avviso dice cos'e'", (["k5"], True, True),
+          (e["primo"]["chieste"], e["primo"]["pausa"],
+           any("togliere da Nostr 3 annunci che hai eliminato" in t
+               for t in e["primo"]["avviso"])))
+    prova("...all'apertura dopo non si richiede, la pubblicazione si', e "
+          "il Profilo conta ancora la cancellazione", (["p1"], 3, ["k5"]),
+          (e["secondo"]["chieste"], e["secondo"]["ritiri"], e["secondo"]["coda"]))
+    prova("...con la sola cancellazione in coda il bunker non si apre", (0, 0),
+          (e["terzo"]["chieste"], e["terzo"]["aperture"]))
+    prova("...la pausa finisce dopo 7 giorni ed e' di un account solo",
+          (False, False), (e["scaduta"], e["altroConto"]))
+    prova("...il tasto del Profilo la chiede lo stesso, e il si' toglie "
+          "la pausa", (["k5"], 0, False),
+          (e["mano"]["chieste"], e["mano"]["resto"], e["mano"]["pausa"]))
+    prova("...la frase approvata, al singolare e al plurale",
+          ["🟣 Ti chiedo una firma per togliere da Nostr 1 annuncio che hai eliminato",
+           "🟣 Ti chiedo una firma per togliere da Nostr 3 annunci che hai eliminato"],
+          e["frasi"])
     # 2) il doppione ritirato col «si'» non rinasce dopo un «no»
     prova("le cancellazioni del «no» hanno il loro elenco, senza tg_id "
           "(il padrone e' quello dell'annuncio)", (True, False),

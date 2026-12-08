@@ -75809,6 +75809,35 @@ async function firmatarioAutomatico(){
   return null;
 }
 
+/* LA PAUSA DOPO UN «NO» ALLA CANCELLAZIONE (8 dic 2026, cantiere
+   kind5-pausa, dal campo: Luca col bunker Clave). La cancellazione
+   (kind 5) degli annunci gia' tolti si chiedeva da sola a OGNI
+   apertura: chi diceva «Deny» o «Not now» se la ritrovava all'accesso
+   dopo, senza sapere cos'era. Ora un rifiuto la ferma per 7 giorni,
+   PER ACCOUNT e solo nel giro AUTOMATICO: il tasto «✍️ Togli … dal tuo
+   profilo Nostr» del Profilo la chiede quando lo vuole lui, e una
+   firma riuscita toglie la pausa. Le pubblicazioni non si fermano. */
+const RITIRI_PAUSA_MS = 7 * 24 * 3600 * 1000;
+function chiaveRitiriPausa(){ return 'barattolo_ritiri_pausa_' + String(myTgId || ''); }
+function ritiriInPausa(){
+  try {
+    const t = Number(localStorage.getItem(chiaveRitiriPausa())) || 0;
+    return t > 0 && Date.now() - t < RITIRI_PAUSA_MS;
+  } catch(e){ return false; }
+}
+function ritiriPausaScrivi(ferma){
+  try {
+    if (ferma) localStorage.setItem(chiaveRitiriPausa(), String(Date.now()));
+    else localStorage.removeItem(chiaveRitiriPausa());
+  } catch(e){}
+}
+/* PURA: l'avviso prima della firma che toglie (testo approvato da
+   Andrea, 8 dic 2026): il bunker mostra solo «Kind 5 — Deletion» */
+function avvisoFirmaRitiri(n){
+  n = Math.max(1, n | 0);
+  return `🟣 Ti chiedo una firma per togliere da Nostr ${n === 1 ? '1 annuncio' : n + ' annunci'} che hai eliminato`;
+}
+
 /* Quante firme aspettano ancora, dall'ultimo giro: la riga «Firma i
    tuoi annunci» del Profilo legge questo. -1 = non ancora chiesto. */
 let firmeInAttesa = -1;
@@ -75845,6 +75874,12 @@ async function svuotaFirmeNostr(fPronto, alLogin){
       canc = d.ritiri ?? 0;
       resto = pubbl + canc;
       if (!d.firme || !d.firme.length) { resto = pubbl = canc = 0; break; }
+      /* in pausa dopo un «no» (vedi ritiriInPausa): il giro automatico
+         salta la cancellazione, e se resta solo lei non apre nemmeno
+         il firmatario. I conti restano veri: il Profilo mostra il tasto */
+      const daFirmare = (!fPronto && ritiriInPausa())
+        ? d.firme.filter(v => v.azione !== 'ritira') : d.firme;
+      if (!daFirmare.length) break;
       if (!auto) {
         auto = fPronto ? {f: fPronto, chiudi: false} : await firmatarioAutomatico();
         if (!auto) {
@@ -75878,13 +75913,18 @@ async function svuotaFirmeNostr(fPronto, alLogin){
       }
       const NT = window.NostrTools;
       let fatte = 0, rifiutata = false;
-      for (const voce of d.firme){
+      for (const voce of daFirmare){
         /* Stessa cintura della modifica firmata: l'id si ricontrolla in
            pagina, cosi' un firmatario che altera l'evento si ferma qui */
         let firmato;
+        /* il bunker e l'estensione CHIEDONO (la nsec in pagina firma
+           in silenzio, e lei ha `ricorda`): prima si dice cos'e' */
+        if (voce.azione === 'ritira' && typeof auto.f.ricorda !== 'function')
+          toast(avvisoFirmaRitiri(voce.quanti), 7000);
         try { firmato = await auto.f.firma(voce.evento); }
         catch(e){
           console.log(`🟪 [coda] firma rifiutata su #${voce.annuncio_id}`);
+          if (voce.azione === 'ritira') ritiriPausaScrivi(true);
           rifiutata = true;
           break;      // ha detto no: non si insiste sulle altre
         }
@@ -75909,7 +75949,10 @@ async function svuotaFirmeNostr(fPronto, alLogin){
                                    pubkey: pub, sig: firmato.sig})});
           if (r.ok) {
             fatte++;
-            if (voce.azione === 'ritira') canc = Math.max(0, canc - (voce.quanti || 1));
+            if (voce.azione === 'ritira') {
+              canc = Math.max(0, canc - (voce.quanti || 1));
+              ritiriPausaScrivi(false);
+            }
             else pubbl = Math.max(0, pubbl - 1);
             resto = pubbl + canc;
           }
