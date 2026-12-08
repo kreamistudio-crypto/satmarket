@@ -13205,11 +13205,20 @@
     padding:0 12px;border:0;border-radius:12px;background:var(--chip-bg);color:var(--ink);cursor:pointer}
   .sd-chip.on{background:var(--sats);color:#fff;box-shadow:0 6px 14px -6px rgba(247,147,26,.8)}
   .sd-piu{font:inherit;font-weight:800;font-size:14px;color:var(--sats-text);background:none;border:0;padding:2px 0 10px;cursor:pointer}
-  .sd-fascia{background:var(--sats-soft);border-radius:14px;padding:10px;font-weight:800;font-size:14px;
-    display:flex;align-items:center;gap:5px;margin:0 0 6px;white-space:nowrap}
+  /* LA RIGA SI PIEGA IN DUE (8 dic 2026, Andrea con la foto: a 360 px
+     «150» si leggeva «15(»): due mezze frasi che non si spezzano mai,
+     «Sopra [__] €» e «il premio è [_] %», e la casella degli euro larga
+     per sei cifre (la soglia arriva a 100.000). Se ci stanno, una riga
+     sola; se no la seconda va sotto. La ✕ sta fissa a destra, fuori dal
+     giro, cosi' non resta sola su una terza riga */
+  .sd-fascia{background:var(--sats-soft);border-radius:14px;padding:10px 40px 10px 12px;font-weight:800;font-size:14px;
+    display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin:0 0 6px;position:relative}
+  .sd-fascia .sd-fa{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
   .sd-fascia input{width:48px;min-width:0;border:0;border-radius:10px;padding:6px 4px;text-align:center;font:inherit;
     font-family:'Baloo 2',sans-serif;font-size:17px;background:var(--card);color:var(--ink)}
-  .sd-fascia .sd-via{margin-left:auto;font:inherit;border:0;background:none;color:var(--muted);font-size:16px;cursor:pointer}
+  .sd-fascia input.sd-soglia{width:84px}
+  .sd-fascia .sd-via{position:absolute;right:8px;top:50%;transform:translateY(-50%);padding:6px;
+    font:inherit;border:0;background:none;color:var(--muted);font-size:16px;cursor:pointer}
   .sd-nota{font-size:12.5px;font-weight:600;color:var(--ink-soft);line-height:1.45;margin:0 0 10px}
   .sd-metodo{position:relative;display:flex;align-items:center;gap:10px;background:var(--chip-bg);border-radius:12px;
     padding:11px 12px;margin:0 0 8px;font-weight:800;font-size:14.5px;cursor:pointer}
@@ -13220,6 +13229,7 @@
   .sd-metodo.on .ck{background:var(--trust);box-shadow:none}
   .sd-metodo.on .ck::after{content:"✓";color:#fff;font-size:13px;font-weight:900}
   .sd-regole .field{margin:-2px 0 10px 32px}
+  .sd-regole .sd-giudizio{color:var(--rosso-p2p-testo);margin-top:6px}
   .sd-regole .btn.orange{width:100%;margin:14px 0 0;min-height:48px;font-size:16px}
   .via-euro-cifra{font-size:40px;font-weight:900;text-align:center;margin:8px 0 2px;color:var(--ink)}
   .via-euro-sotto{font-size:13px;font-weight:600;color:var(--muted);text-align:center;margin:0 0 14px}
@@ -13249,6 +13259,9 @@
   .via-euro-metodi::-webkit-scrollbar{display:none}
   .via-euro-metodi > .btn{flex:1 0 auto;width:auto;min-width:0;min-height:0;
     white-space:nowrap;padding:11px 12px;font-size:13.5px}
+  /* coi quattro tasti della valuta nel Profilo (8 dic 2026, + «USDT») a
+     360 px non ci stanno su una riga: due per riga, larghi uguali */
+  .via-euro-metodi.quattro{display:grid;grid-template-columns:1fr 1fr;overflow:visible}
   .via-euro-attesa{display:flex;align-items:center;justify-content:center;gap:10px;
     font-size:15px;font-weight:700;color:var(--ink);padding:24px 0}
   /* la casella del Profilo, sotto i sette giorni: verde fiducia, non
@@ -95567,33 +95580,51 @@ function viaEuroValuta(){
 }
 /* LA SCELTA NEL PROFILO: Automatica / Euro / Franchi, solo su questo
    telefono (scritte da approvare con Andrea) */
+/* ...E «USDT» (8 dic 2026, Andrea: «dai la possibilità di impostare usdt
+   come default»): un quarto tasto, solo a chi gli USDT li puo' usare
+   (`myViaEuroUsdt`). Non e' una valuta dei prezzi (quelli restano in euro
+   o franchi): e' la MONETA della cassa, la stessa della linguetta
+   (`viaEuroMoneta`, salvata su questo telefono). Gli altri tre tasti la
+   rimettono su euro o franchi */
 function renderViaEuroValutaProfilo(){
   const acc = el('accViaEuroValuta'), box = el('viaEuroValutaBlocco');
   if (!acc || !box) return;
-  const si = viaEuroPerMe() && typeof chfVistoP2P === 'function' && chfVistoP2P();
+  const chf = typeof chfVistoP2P === 'function' && chfVistoP2P();
+  const usdtSi = typeof myViaEuroUsdt !== 'undefined' && !!myViaEuroUsdt;
+  const si = viaEuroPerMe() && (chf || usdtSi);
   acc.style.display = si ? '' : 'none';
   if (typeof aggiornaGruppiProfilo === 'function') aggiornaGruppiProfilo();
   if (!si) return;
   /* accanto al logo la valuta di adesso (4 dic 2026, Andrea): «Paga in
      euro», o «Paga in franchi» per chi e' in Svizzera */
   const dopo = el('accViaEuroDopo');
-  if (dopo) dopo.textContent = viaEuroValuta() === 'CHF' ? 'Paga in franchi' : 'Paga in euro';
+  const inUsdt = usdtSi && viaEuroMoneta === 'USDT';
+  if (dopo) dopo.textContent = inUsdt ? 'Paga in USDT' : viaEuroValuta() === 'CHF' ? 'Paga in franchi' : 'Paga in euro';
   /* (8 dic 2026 sera, Andrea: «metti il sottotitolo euro o franchi») la
      seconda parte solo a chi l'USDT lo puo' usare davvero (revisione:
      fissa, la leggeva anche chi non ha `myViaEuroUsdt`) */
   const sotto = el('accViaEuroSotto');
   if (sotto) sotto.textContent = 'Euro o franchi per i prezzi'
     + ((typeof myViaEuroUsdt !== 'undefined' && myViaEuroUsdt) ? '; paghi anche in USDT' : '');
-  const scelta = viaEuroValutaScelta();
+  const scelta = inUsdt ? 'USDT' : viaEuroValutaScelta();
   const tasto = (v, nome) => '<button type="button" class="btn ' + (scelta === v ? 'orange' : 'ghost')
     + '" onclick="sceltaViaEuroValuta(\'' + v + '\')">' + nome + '</button>';
-  box.innerHTML = '<div class="via-euro-metodi">' + tasto('', 'Automatica') + tasto('EUR', 'Euro')
-    + tasto('CHF', 'Franchi') + '</div>'
-    + '<div class="hint">Automatica: franchi se il telefono è in Svizzera, altrimenti euro.</div>';
+  box.innerHTML = '<div class="via-euro-metodi' + (chf && usdtSi ? ' quattro' : '') + '">' + tasto('', 'Automatica') + tasto('EUR', 'Euro')
+    + (chf ? tasto('CHF', 'Franchi') : '') + (usdtSi ? tasto('USDT', 'USDT') : '') + '</div>'
+    + '<div class="hint">' + (inUsdt ? SD_VALUTA_USDT_SPIEGA
+      : 'Automatica: ' + (chf ? 'franchi se il telefono è in Svizzera, altrimenti euro.' : 'euro.')) + '</div>';
 }
+const SD_VALUTA_USDT_SPIEGA = 'USDT: in cassa paghi in USDT; se nessuno li vende, in euro.';
 function sceltaViaEuroValuta(v){
   haptic();
-  try { if (v) localStorage.setItem('viaEuroValuta', v); else localStorage.removeItem('viaEuroValuta'); } catch(e) {}
+  /* USDT tocca solo la moneta della cassa; gli altri la riportano su euro
+     o franchi e scrivono la valuta come prima */
+  if (v === 'USDT') viaEuroMoneta = 'USDT';
+  else {
+    viaEuroMoneta = 'fiat';
+    try { if (v) localStorage.setItem('viaEuroValuta', v); else localStorage.removeItem('viaEuroValuta'); } catch(e) {}
+  }
+  try { localStorage.setItem(VIA_EURO_MONETA, viaEuroMoneta); } catch(e) {}
   renderViaEuroValutaProfilo();
 }
 /* quanti euro (o franchi, o USDT) vale un sat, per la valuta di «Non hai sats?» */
@@ -97473,8 +97504,12 @@ function sdBozzaDaStato(){
   const recapiti = {};
   for (const [m, t] of Object.entries(s.recapiti || {}))
     recapiti[m] = reteUsdtDaMetodoP2P(m) ? sdIndirizzoUsdt(t) : t;
+  /* LE CASELLE PER METODO (8 dic 2026): il testo salvato riletto nei
+     campi del suo modulo (`sdCampiDaTesto`) */
+  const campi = {};
+  for (const [m, t] of Object.entries(recapiti)) campi[m] = sdCampiDaTesto(m, t);
   return {premio: tra(s.premio), metodi: (s.metodi || []).slice(),
-          recapiti: recapiti,
+          recapiti: recapiti, campi: campi,
           /* la seconda fascia: `fasce` dice se la riga e' aperta */
           /* (una fascia che dentro il tetto non conviene piu' si chiude,
              come fa il server) */
@@ -97532,9 +97567,9 @@ function renderSalvadanaio(){
      fasce, una soglia sola e un secondo premio */
   const fasce = !b.fasce
     ? '<button type="button" class="sd-piu" onclick="sdFasce(true)">＋ Premio diverso sopra una cifra</button>'
-    : '<div class="sd-fascia">Sopra <input inputmode="numeric" autocomplete="off" placeholder="150" value="' + esc(b.soglia)
-      + '" oninput="sdFascia(\'soglia\', this.value)"> € il premio è <input inputmode="decimal" autocomplete="off" placeholder="5" value="'
-      + esc(b.sopra) + '" oninput="sdFascia(\'sopra\', this.value)"> %'
+    : '<div class="sd-fascia"><span class="sd-fa">Sopra <input class="sd-soglia" inputmode="numeric" autocomplete="off" placeholder="150" value="' + esc(b.soglia)
+      + '" oninput="sdFascia(\'soglia\', this.value)"> €</span><span class="sd-fa">il premio è <input inputmode="decimal" autocomplete="off" placeholder="5" value="'
+      + esc(b.sopra) + '" oninput="sdFascia(\'sopra\', this.value)"> %</span>'
       + '<button type="button" class="sd-via" onclick="sdFasce(false)" aria-label="Togli">✕</button></div>';
   const premi = '<div class="sd-sez"><h3><span class="n">1</span>Il premio che vuoi</h3>'
     + '<div class="sd-nota">' + SD_PREMIO_SPIEGA + '<br><b>' + SD_PREMIO_VELOCE + '</b></div>'
@@ -97545,18 +97580,20 @@ function renderSalvadanaio(){
      pagina del salvadanaio di vendita»): un metodo per rete, come nel P2P,
      col campo dell'indirizzo e il segnaposto della sua rete */
   const conUsdt = (s.metodi_ammessi || []).some(m => reteUsdtDaMetodoP2P(m));
+  /* LE CASELLE PER METODO (8 dic 2026, Andrea: «non è meglio impostarlo
+     con delle caselle apposite da fare precompilare?»): al posto del
+     riquadro libero i campi del modulo del P2P (`formaRecapito`: per il
+     bonifico Intestatario e IBAN, per Revolut i tre modi...), gia'
+     riempiti con quel che il telefono ricorda («💶 Dove ricevi gli euro»
+     e gli scambi P2P, `sdCampiDi`). Gli USDT col giudice della rete a ogni
+     lettera (`sdGiudicaUsdt`) */
   const metodi = '<div class="sd-sez"><h3><span class="n">2</span>' + (conUsdt ? SD_METODI_TITOLO_USDT : 'Come ricevi gli euro') + '</h3>'
-    + (s.metodi_ammessi || []).map(m => {
+    + (s.metodi_ammessi || []).map((m, i) => {
         const on = b.metodi.indexOf(m) >= 0;
-        const usdt = reteUsdtDaMetodoP2P(m);
-        const ph = usdt ? (formaRecapito(m).campi[0] || {}).ph || ''
-          : m === 'SEPA Instant' ? 'Intestatario e IBAN' : 'Numero di telefono o nome utente';
         return '<label class="sd-metodo' + (on ? ' on' : '') + '"><input type="checkbox" '
           + (on ? 'checked ' : '') + 'onchange="sdMetodo(\'' + esc(m) + '\', this.checked)"><span class="ck"></span>'
           + esc(VIA_EURO_NOMI[m] || m) + '</label>'
-          + (on ? '<div class="field"><textarea rows="2" maxlength="300" autocomplete="off" spellcheck="false" oninput="sdRecapito(\''
-              + esc(m) + '\', this.value)" placeholder="' + esc(ph)
-              + '">' + esc(b.recapiti[m] || '') + '</textarea></div>' : '');
+          + (on ? sdCampiHTML(m, i) : '');
       }).join('') + '</div>';
   box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class="sd-regole">' + premi + metodi + salva + '</div>');
   sdQrVersa();
@@ -97770,8 +97807,125 @@ function sdMetodo(m, on){
   if (!on && i >= 0) sdBozza.metodi.splice(i, 1);
   renderSalvadanaio();
 }
-/* il testo si tiene nella bozza senza ridisegnare: il cursore resta dov'e' */
-function sdRecapito(m, testo){ if (sdBozza) sdBozza.recapiti[m] = String(testo || ''); }
+/* ---- LE CASELLE PER METODO (8 dic 2026) ----
+   I campi di un metodo sono quelli del modulo del P2P (`formaRecapito`),
+   meno quelli di uno scambio solo (la causale, `nonRicordato`). Sul filo
+   va sempre il TESTO composto dal modulo (`fr.componi`), lo stesso che
+   chi paga legge nel P2P; per gli USDT il solo indirizzo, che il server
+   ricompone (`salvadanaio_recapito_usdt`). */
+function sdCampiModulo(fr, via){
+  return fr.campi.filter(c => !c.nonRicordato && c.tipo !== 'hidden' && c.tipo !== 'datetime-local'
+    && (c.tipo === 'scelta' || campoInViaP2P(c, via)));
+}
+/* PURA: il testo salvato riletto nei campi del suo modulo. Si compone il
+   modulo con un segnaposto per campo e si confronta: quel che il modulo
+   ha scritto torna nei suoi campi. Un testo scritto a mano prima delle
+   caselle non torna: resta intero nel primo campo, dove si vede (e il
+   giudice del Salva dice cosa manca), mai buttato in silenzio */
+function sdCampiDaTesto(m, testo){
+  const t = String(testo || '').trim();
+  if (!t) return {};
+  const fr = formaRecapito(m);
+  if (fr.usdt) return {indirizzo: sdIndirizzoUsdt(t)};
+  const sc = fr.campi.find(c => c.tipo === 'scelta');
+  for (const via of (sc ? sc.opzioni.map(o => o.v) : [''])) {
+    const ks = sdCampiModulo(fr, via).filter(c => c.tipo !== 'scelta').map(c => c.k);
+    const segni = {};
+    ks.forEach((k, i) => { segni[k] = '\u0001' + i + '\u0001'; });
+    if (sc) segni[sc.k] = via;
+    const modello = String(fr.componi(segni, m) || '');
+    const esp = new RegExp('^' + modello.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      .replace(/\u0001(\d+)\u0001/g, '([^\\n]*)') + '$');
+    const x = esp.exec(t);
+    if (!x) continue;
+    const fuori = sc ? {[sc.k]: via} : {};
+    const ordine = (modello.match(/\u0001\d+\u0001/g) || []).map(z => ks[Number(z.slice(1, -1))]);
+    ordine.forEach((k, i) => { fuori[k] = x[i + 1].trim(); });
+    return fuori;
+  }
+  const primo = fr.campi.find(c => c.tipo !== 'scelta' && !c.nonRicordato && !c.via) || fr.campi.find(c => c.tipo !== 'scelta');
+  return primo ? {[primo.k]: t} : {};
+}
+/* i campi di un metodo nella bozza: la prima volta dal ricordo del
+   telefono («💶 Dove ricevi gli euro», lo stesso del P2P) */
+function sdCampiDi(m){
+  if (!sdBozza.campi) sdBozza.campi = {};
+  if (!sdBozza.campi[m]) {
+    const sv = (typeof recapitiMiei === 'function' ? recapitiMiei() : {})[formaRecapito(m).forma];
+    sdBozza.campi[m] = Object.assign({}, (sv && sv.campi) || {});
+    delete sdBozza.campi[m].causale;
+  }
+  return sdBozza.campi[m];
+}
+function sdCampiHTML(m, i){
+  const fr = formaRecapito(m);
+  const val = sdCampiDi(m);
+  const via = viaFormaP2P(fr, val.via);
+  return '<div class="sd-campi">' + sdCampiModulo(fr, via).map(c => {
+    if (c.tipo === 'scelta')
+      return '<div class="field"><label>' + esc(c.et) + '</label><div class="p2p-metodi">'
+        + c.opzioni.map(op => '<button type="button" class="tema-pill' + (op.v === via ? ' active' : '')
+          + '" data-m="' + esc(m) + '" data-v="' + esc(op.v) + '" onclick="sdSceltaVia(this)">' + esc(op.nome) + '</button>').join('')
+        + '</div></div>';
+    const id = 'sdCampo_' + i + '_' + c.k;
+    return '<div class="field"><label for="' + id + '">' + esc(c.et) + '</label>'
+      + '<input type="text" id="' + id + '" maxlength="' + (c.max || 120) + '" autocomplete="off" autocapitalize="off" spellcheck="false"'
+      + ' data-m="' + esc(m) + '" data-k="' + esc(c.k) + '" data-i="' + i + '" oninput="sdCampo(this)" placeholder="'
+      + esc(c.ph || '') + '" value="' + esc(val[c.k] || '') + '">'
+      + (fr.usdt ? '<div class="hint sd-giudizio" id="sdGiudizio_' + i + '"' + sdGiudizioAttr(val[c.k], fr.usdt) + '</div>' : '')
+      + '</div>';
+  }).join('') + '</div>';
+}
+/* la frase del giudice USDT sotto il campo: solo se c'e' scritto
+   qualcosa (il campo vuoto non e' un errore, e' da riempire) */
+function sdGiudizioAttr(v, r){
+  const f = statoIndirizzoUsdtP2P(v, r).frase;
+  return (f ? '' : ' hidden') + '>' + esc(f || '');
+}
+/* si tiene nella bozza senza ridisegnare: il cursore e la tastiera
+   restano dove sono */
+function sdCampo(inp){
+  if (!sdBozza || !inp) return;
+  const m = inp.dataset.m;
+  sdCampiDi(m)[inp.dataset.k] = String(inp.value || '');
+  const fr = formaRecapito(m);
+  if (fr.usdt) {
+    const g = el('sdGiudizio_' + inp.dataset.i);
+    const f = statoIndirizzoUsdtP2P(inp.value, fr.usdt).frase;
+    if (g) { g.textContent = f; g.hidden = !f; }
+  }
+}
+function sdSceltaVia(b){
+  if (!sdBozza || !b) return;
+  haptic();
+  sdCampiDi(b.dataset.m).via = b.dataset.v;
+  renderSalvadanaio();
+}
+/* PURA: dai campi della bozza ai recapiti del Salva. {recapiti} o
+   {errore, m, k}. Un metodo coi campi vuoti non manda niente (come il
+   riquadro vuoto di prima); scritto a meta' o storto, la frase del
+   giudice di sempre: `datiEuroRaccogli` per gli euro, quello della rete
+   per gli USDT */
+function sdRecapitiDaCampi(metodi, campi){
+  const recapiti = {};
+  for (const m of (metodi || [])) {
+    const fr = formaRecapito(m);
+    const val = (campi || {})[m] || {};
+    if (fr.usdt) {
+      const ind = String(val.indirizzo || '').replace(/\s+/g, '');
+      if (!ind) continue;
+      const no = giudiceIndirizzoUsdtP2P(ind, fr.usdt);
+      if (no) return {errore: no, m: m, k: 'indirizzo'};
+      recapiti[m] = ind;
+      continue;
+    }
+    const r = datiEuroRaccogli(fr, val);
+    if (r.vuoto) continue;
+    if (r.errore) return {errore: r.errore, m: m, k: r.k};
+    recapiti[m] = String(fr.componi(r.campi, m) || '').slice(0, 300);
+  }
+  return {recapiti: recapiti};
+}
 function sdDiErrore(testo){
   const dove = el('sdErrore');
   if (dove) dove.innerHTML = '<div class="trust-note" style="margin:0 0 10px">⚠️ <span>' + esc(testo) + '</span></div>';
@@ -97791,8 +97945,17 @@ async function sdSalva(btn){
   /* la versione di Alan: metodi e recapiti dal Profilo, il premio non conta */
   const fascia = sdFasciaCorpo(sdBozza);
   if (!fascia) { sdDiErrore('Scrivi la cifra e il secondo premio'); return; }
+  /* i recapiti dalle caselle (8 dic 2026), giudicati qui prima del server */
+  const rc = (sdStato && sdStato.dall_ordine) ? {recapiti: {}} : sdRecapitiDaCampi(sdBozza.metodi, sdBozza.campi);
+  if (rc.errore) {
+    sdDiErrore(rc.errore);
+    const i = ((sdStato && sdStato.metodi_ammessi) || []).indexOf(rc.m);
+    const inp = el('sdCampo_' + i + '_' + rc.k);
+    if (inp) try { inp.focus(); } catch(e) {}
+    return;
+  }
   let corpo = Object.assign({premio: sdBozza.premio, metodi: sdBozza.metodi,
-               recapiti: sdBozza.recapiti}, fascia);
+               recapiti: rc.recapiti}, fascia);
   if (sdStato && sdStato.dall_ordine) {
     const rec = sdRecapitiDalProfilo((sdStato.metodi_ammessi || []), recapitiMiei());
     if (!Object.keys(rec).length) {

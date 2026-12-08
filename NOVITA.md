@@ -1648,3 +1648,9 @@ frase: Premi fedeltà: se in un negozio hai più premi da riscuotere, adesso arr
 dove: il carrello di quel negozio e «Controlla il carrello»; la scheda degli articoli e la pagina del negozio; Profilo → 🎀 Premi fedeltà.
 leva: PREMI_FEDELTA_ATTIVI
 pubblico: sì
+
+## 2026-12-08 · salvadanaio-caselle
+frase: Paghi volentieri in USDT? Nel Profilo, in «$₿aratto» → «Paga in euro», ora c'è anche il tasto «USDT»: in cassa parti già in USDT. E nel Salvadanaio $₿aratto i dati per ricevere hanno le loro caselle (intestatario, IBAN, telefono…), già riempite con quelli che hai salvato, e se incolli un indirizzo USDT della rete sbagliata te lo dice subito.
+dove: Profilo → $₿aratto → «💶 Paga in euro» e «🐷 Salvadanaio».
+leva: VIA_EURO_USDT
+pubblico: no
