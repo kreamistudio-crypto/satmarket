@@ -2176,6 +2176,21 @@
   /* ...e la stessa card in cima al libro P2P, su «Vendi BTC» (il lato
      dei Barattozon di chi vende sats) */
   #p2pAmazonPorta{margin:0 0 12px}
+  .bz-mini{position:relative;display:flex;align-items:center;gap:14px;box-sizing:border-box;
+    padding:16px 16px 16px 18px;border-radius:18px;color:#fff;cursor:pointer;overflow:hidden;
+    background:radial-gradient(120% 140% at 0% 0%,#4A66A8 0%,#24365F 42%,#121826 100%);
+    box-shadow:0 10px 18px rgba(10,15,30,.35),inset 0 1px 0 rgba(255,255,255,.12)}
+  .bz-mini::before{content:'';position:absolute;right:-30px;top:-40px;width:150px;height:150px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,154,31,.28) 0%,rgba(255,154,31,0) 70%);pointer-events:none}
+  .bz-mini:active{transform:translateY(1px)}
+  .bz-mini-testi{flex:1;min-width:0;position:relative}
+  .bz-mini-marchio{display:block;height:25px;width:auto;object-fit:contain}
+  .bz-mini b{display:block;margin:7px 0 0;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:19px;
+    line-height:1.1;letter-spacing:-.01em;text-shadow:0 2px 10px rgba(0,0,0,.35)}
+  .bz-mini b em{font-style:normal;color:#FFA43A}
+  .bz-mini-vai{position:relative;flex:0 0 40px;height:40px;border-radius:50%;background:var(--orange,#FF8A00);
+    display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(255,138,0,.45)}
+  .bz-mini-vai svg{width:20px;height:20px}
   /* LA BARRA DI RICERCA DIVENTA BARATTOZON, SOLO CON UN'OFFERTA CONVENIENTE
      (7 dic 2026 notte, Andrea sull'esempio A: «deve esserci un'esplosione
      del barattolo sulla sinistra che fa colorare la barra blu Barattozon e
@@ -2354,19 +2369,11 @@
     gap:4px;color:#FAF4E4;font-size:13px;font-weight:800}
   .sc-riserva .sc-emoji{font-size:30px;line-height:1}
   .scoprire-card img + .sc-riserva{display:none}
-  /* AMAZON COL PREZZO BARATTOZON, il foglio: il conto e i passi (fuori
-     dalla striscia: la riga «visto» riserva la sua altezza) */
+  /* AMAZON COL PREZZO BARATTOZON, il foglio: il prezzo e il conto */
   .bz-amz-eti{font-size:12px;font-weight:800;color:var(--muted);text-transform:uppercase;
     letter-spacing:.04em;margin:12px 0 6px}
   .bz-amz-campo{width:100%;box-sizing:border-box}
-  .bz-amz-visto{min-height:18px;margin-top:6px;font-size:13px;font-weight:800;color:var(--muted)}
-  .bz-amz-visto.ok{color:#1F7A45}
-  html[data-tema="scuro"] .bz-amz-visto.ok{color:#5FD08F}
   .bz-amz-aiuto{font-size:12.5px;color:var(--ink-soft);margin-top:5px}
-  .bz-amz-premi{display:flex;gap:8px}
-  .bz-amz-premi button{flex:1;padding:9px 0;border-radius:12px;border:1.5px solid var(--line,rgba(0,0,0,.12));
-    background:var(--card);color:var(--ink);font:900 15px 'Nunito',sans-serif;cursor:pointer}
-  .bz-amz-premi button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   .bz-amz-conto{margin-top:14px;border-radius:20px;padding:15px 16px;color:#fff;
     background:radial-gradient(130% 110% at 10% 0%,#3A5288 0%,#1D2A4A 45%,#121826 100%)}
   .bz-amz-conto .riga{display:flex;justify-content:space-between;font-size:14px;color:#C9D6F2;font-weight:700}
@@ -2377,21 +2384,13 @@
     font-weight:900;font-size:13px;background:#2E9E5B;color:#fff}
   .bz-amz-conto .risp.no{background:rgba(255,255,255,.16)}
   .bz-amz-nota{font-size:12.5px;color:var(--ink-soft);margin:10px 0 14px}
+  .bz-amz-passi{margin:14px 0}
   .bz-amz-sapevi{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--card);
     border:1px dashed var(--line,rgba(0,0,0,.12));font-size:13.5px;line-height:1.45;color:var(--ink-soft)}
   .bz-amz-sapevi button{display:block;margin-top:8px;padding:0;border:0;background:none;
     font:inherit;font-weight:800;color:var(--sats-text);cursor:pointer}
   .bz-amz-attesa{margin-top:14px;padding:14px;border-radius:16px;background:var(--card);
     color:var(--muted);font-size:14px;font-weight:700}
-  .bz-amz-passo{display:flex;gap:12px;margin:0 0 10px;padding:12px 14px;border-radius:16px;
-    background:var(--card);border:1px solid var(--line,rgba(0,0,0,.08))}
-  .bz-amz-passo .n{flex:0 0 28px;height:28px;border-radius:50%;background:var(--orange,#FF8A00);color:#fff;
-    font-weight:900;display:flex;align-items:center;justify-content:center}
-  .bz-amz-passo b{display:block;font-size:15px}
-  .bz-amz-passo span.d{font-size:13px;color:var(--muted)}
-  .bz-amz-riass{margin:2px 0 14px;padding:10px 14px;border-radius:16px;background:var(--card);
-    border:1px solid var(--line,rgba(0,0,0,.08));font-size:14px}
-  .bz-amz-riass div{display:flex;justify-content:space-between;padding:3px 0}
   /* GLI EFFETTI DELLA CARD GRANDE (27 nov 2026, AndreAI, scelti dopo sei
      prove in video): solo sulla card di una pagina che li dichiara (il
      server manda `effetti`). Tre strati sopra il disegno, tutti CSS:
@@ -21980,6 +21979,14 @@ document.getElementById('cartello')?.remove();</script>
     <button class="btn orange" id="sbarattoSpiegaOk" onclick="okSbarattoSpiega()">Ho capito</button>
   </div>
 
+  <!-- (8 dic 2026) i tre passi delle due card piccole di Barattozon nel P2P -->
+  <div class="sheet" id="bzMiniSheet">
+    <div class="grab"></div>
+    <h3 id="bzMiniTit"></h3>
+    <div id="bzMiniPassi" style="margin-bottom:14px"></div>
+    <button class="btn orange" id="bzMiniOk" onclick="okBzMiniP2P()"></button>
+  </div>
+
   <!-- ============ SHEET «AMAZON COL PREZZO BARATTOZON» ============
        (7 dic 2026, cantiere amazon-link; bozza approvata da Andrea) due
        pagine nello stesso foglio: il CONTO (link, prezzo, premio) e i
@@ -21992,34 +21999,20 @@ document.getElementById('cartello')?.remove();</script>
     <div class="grab"></div>
     <div id="bzAmzConto">
       <h3>Quanto ti costa con Barattozon</h3>
-      <div class="bz-amz-eti">Link del prodotto</div>
-      <div class="field" style="margin:0"><input id="bzAmzLink" class="bz-amz-campo" type="url" inputmode="url"
-        autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="2000"
-        placeholder="Incolla qui il link di Amazon" oninput="aggiornaBzAmazon()"></div>
-      <div class="bz-amz-visto" id="bzAmzVisto" aria-live="polite"></div>
       <div class="bz-amz-eti">Prezzo su Amazon</div>
       <div class="field" style="margin:0"><input id="bzAmzPrezzo" class="bz-amz-campo" type="text" inputmode="decimal"
         autocomplete="off" maxlength="9" placeholder="Es. 100,00 €"
         onbeforeinput="soloCentesimiP2P(event)" oninput="aggiornaBzAmazon()"></div>
       <div class="bz-amz-aiuto">Scrivi il totale con la spedizione, come lo vedi su Amazon.</div>
-      <div id="bzAmzPremiBox">
-        <div class="bz-amz-eti">Il tuo premio</div>
-        <div class="bz-amz-premi" id="bzAmzPremi"></div>
-      </div>
       <div id="bzAmzRisultato" aria-live="polite"></div>
-      <button class="btn orange" id="bzAmzApri" onclick="apriAmazonBz()">Apri su Amazon ↗</button>
-      <div class="bz-amz-nota" id="bzAmzCome" hidden>Il PayCode te lo dà Amazon se scegli «Paga in contanti».</div>
+      <!-- I TRE PASSI IN STILE $₿ARATTO (8 dic 2026, Andrea: «inserire solo
+           il prezzo, poi vengono mostrati i passaggi che guidano l'utente») -->
+      <div class="bz-amz-passi" id="bzAmzPassi"></div>
+      <button class="btn orange" id="bzAmzApri" onclick="vaiOffertaBzAmazon(statoBzAmazon())">Incolla il PayCode</button>
       <!-- LO SAPEVI? (8 dic 2026, idea di Andrea): a chi arriva da
-           un'offerta, col link dentro, l'invito a farne una sua -->
-      <div class="bz-amz-sapevi" id="bzAmzSapevi" hidden>💡 Lo sapevi? Puoi comprare sats così anche tu: pubblica nel P2P un ordine Barattozon, scegli quanti sats e il premio, e la prossima volta qui ci sarà la tua offerta.
+           un'offerta, l'invito a farne una sua -->
+      <div class="bz-amz-sapevi" id="bzAmzSapevi">💡 Lo sapevi? Puoi anche comprare sats tramite Amazon: pubblica nel P2P un ordine Barattozon, scegli quanti sats e il premio.
         <button type="button" onclick="pubblicaComeOffertaBzAmazon()">Pubblica il tuo ordine →</button></div>
-    </div>
-    <div id="bzAmzPassi" hidden>
-      <h3>Ora mancano tre passi</h3>
-      <div id="bzAmzPassiElenco"></div>
-      <div class="bz-amz-riass" id="bzAmzRiass"></div>
-      <button class="btn orange" id="bzAmzContinua" onclick="continuaBzAmazon()"></button>
-      <button class="btn ghost" style="margin-top:8px" onclick="riapriAmazonBz()">Riapri su Amazon ↗</button>
     </div>
   </div>
 
@@ -45731,6 +45724,7 @@ function closeSheet(){
   el('sbarattoArtSheet').classList.remove('open');
   el('sbarattoSpiegaSheet').classList.remove('open');
   el('bzAmazonSheet').classList.remove('open');
+  el('bzMiniSheet').classList.remove('open');
   el('rifornisciSheet').classList.remove('open');
   el('estrazioneSheet').classList.remove('open');
   el('estrPagaSheet').classList.remove('open');
@@ -49327,34 +49321,76 @@ const inPalioRiquadro = () => `
    (`satsTabacchinoP2P`) e la MIA meta' della commissione (`feeMiaP2P`),
    che chi vende blocca in piu'. Il premio positivo e' il verso in cui
    risparmi (chi paga al tabacchino riceve meno sats del cambio). */
-const BZ_AMAZON_PREMI = [3, 5, 8];
-const BZ_AMAZON_PREMIO_DI_SERIE = 5;
 const BZ_AMAZON_CORTI = ['amzn.eu', 'amzn.to', 'a.co'];
-let bzAmazonPremio = BZ_AMAZON_PREMIO_DI_SERIE;
 /* la porta c'e' a leva accesa, nel P2P acceso, a chi e' entrato */
 function amazonBzVivo(){
   return typeof myBzAmazon !== 'undefined' && myBzAmazon === true
     && !DEMO && !VETRINA && !!myTgId
     && typeof p2pAcceso === 'function' && p2pAcceso();
 }
-const AMAZON_RIQUADRO = `
-    <div class="scoprire-card occ-amazon" role="button" tabindex="0"
-         aria-label="Hai visto qualcosa su Amazon? Pagalo coi tuoi sats con Barattozon"
-         onclick="apriBzAmazon(true)"
-         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriBzAmazon(true);}">
-      <img class="amz-marchio" src="/assets/barattozon.webp" alt="" decoding="async" onerror="this.remove()">
-      <span class="amz-tit">Hai visto qualcosa su Amazon?<br>Pagalo coi tuoi sats</span>
-      <span class="amz-sotto">Incolla il link e scopri quanto spendi con Barattozon.</span>
-      <span class="amz-tasto" aria-hidden="true">Incolla il link Amazon</span>
+/* una card sola per lato (Andrea, 8 dic: «in compra btc si deve vedere solo
+   un banner e in vendi solo l'altro, dello stesso colore blu») */
+const AMAZON_RIQUADRO = lato => `
+    <div class="bz-mini" role="button" tabindex="0" onclick="bzMiniP2P('${lato}')"
+         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();bzMiniP2P('${lato}');}">
+      <span class="bz-mini-testi">
+        <img class="bz-mini-marchio" src="/assets/barattozon.webp" alt="Barattozon" decoding="async" onerror="this.remove()">
+        <b>${BZ_MINI[lato].titCard}</b>
+      </span>
+      <span class="bz-mini-vai" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"
+        stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></span>
     </div>`;
+/* LE DUE CARD PICCOLE (8 dic 2026, Andrea: «due piccole card che dicono
+   una cosa sensata, simili alle card da scoprire»; «quando ci clicchi esce
+   una piccola spiegazione in stile $₿aratto e poi se ci clicchi ancora ti
+   porta alla pubblicazione di un ordine»): il tocco apre i tre passi del
+   suo lato, il tasto del foglio apre il foglio di Barattozon su quel lato */
+const BZ_MINI = {
+  vendo: {tit: 'Compra su Amazon coi sats', titCard: 'Compra su <em>Amazon</em><br>coi tuoi sats', tasto: 'Pubblica il PayCode', passi: [
+    'Su Amazon scegli <b>Paga in contanti</b>: ricevi un PayCode.',
+    'Pubblica qui il PayCode col tuo premio.',
+    'Chi lo paga al tabacchino riceve i tuoi sats, e Amazon ti spedisce il pacco.']},
+  compro: {tit: 'Compra sats in contanti con Amazon', titCard: 'Compra sats in contanti<br>con <em>Amazon</em>', tasto: 'Pubblica l\'ordine', passi: [
+    'Pubblica quanti euro vuoi spendere e il tuo premio.',
+    'Chi vende sats ti manda il suo PayCode Amazon.',
+    'Pagalo in contanti al tabacchino e ricevi i sats.']}};
+let bzMiniLato = 'vendo';
+function bzMiniP2P(lato){
+  haptic();
+  const m = BZ_MINI[lato];
+  if (!m) return;
+  bzMiniLato = lato;
+  el('bzMiniTit').textContent = m.tit;
+  el('bzMiniPassi').innerHTML = m.passi.map((t, i) =>
+    '<div class="sb-passo"><span class="sb-passo-n">' + (i + 1) + '</span><span>' + t + '</span></div>').join('')
+    + '<div class="sb-passo-garanzia">🔒 Sei protetto dal deposito di garanzia di Barattolo.</div>';
+  el('bzMiniOk').textContent = m.tasto;
+  el('sheetBg').classList.add('open');
+  el('bzMiniSheet').classList.add('open');
+}
+/* il tasto: chiuso il foglio (dopo il popstate), il foglio di Barattozon */
+function okBzMiniP2P(){
+  const lato = bzMiniLato;
+  let fatto = false;
+  const via = () => {
+    if (fatto) return;
+    fatto = true;
+    window.removeEventListener('popstate', via);
+    setTimeout(() => { setLatoP2P(lato, true); apriBarattozonP2P(); }, 0);
+  };
+  window.addEventListener('popstate', via);
+  navIndietro();
+  setTimeout(via, 600);
+}
 /* ...e la stessa card in cima al libro P2P, sul lato «Vendi BTC», dove
    stanno i Barattozon di chi vende sats (la bozza: «In home (e nel libro
    P2P)»). Scritta una volta, poi si accende e si spegne */
 function portaAmazonLibroP2P(){
   const box = typeof el === 'function' ? el('p2pAmazonPorta') : null;
   if (!box) return;
-  const vivo = amazonBzVivo() && typeof p2pLato !== 'undefined' && p2pLato === 'vendo';
-  if (vivo && !box.firstElementChild) box.innerHTML = AMAZON_RIQUADRO;
+  const lato = typeof p2pLato !== 'undefined' && p2pLato === 'compro' ? 'compro' : 'vendo';
+  const vivo = amazonBzVivo();
+  if (vivo && box.dataset.lato !== lato) { box.innerHTML = AMAZON_RIQUADRO(lato); box.dataset.lato = lato; }
   box.hidden = !vivo;
 }
 /* ...e LA BARRA DI RICERCA DELLA HOME DIVENTA BARATTOZON, SOLO CON
@@ -49427,8 +49463,8 @@ function tendaAmazonHtml(n){
     + ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();apriBzAmazon();}">'
     + '<img class="amz-marchio" src="/assets/barattozon.webp" alt="" decoding="async" onerror="this.remove()">'
     + '<span class="amz-tit">Hai visto qualcosa su Amazon?<br>Pagalo coi tuoi sats</span>'
-    + '<span class="amz-sotto">Adesso nel P2P risparmi circa il ' + n + '%: incolla il link e guarda il conto.</span>'
-    + '<span class="amz-tasto" aria-hidden="true">Incolla il link Amazon</span></div>'
+    + '<span class="amz-sotto">Adesso nel P2P risparmi circa il ' + n + '%: scrivi il prezzo e guarda il conto.</span>'
+    + '<span class="amz-tasto" aria-hidden="true">Calcola quanto spendi</span></div>'
     + '<button type="button" class="amz-chiudi" onclick="chiudiTendaAmazon()" aria-label="Chiudi e torna alla ricerca">✕</button>'
     + '</div>';
 }
@@ -49542,10 +49578,10 @@ window.addEventListener('scroll', () => {
 function cercaAmazonBz(testo){
   if (!amazonBzVivo()) return false;
   const l = linkAmazonBzP2P(testo);
-  if (l.stato !== 'ok' && l.stato !== 'estero') return false;
+  if (l.stato !== 'ok') return false;
+  if (!(typeof offerteViveBzAmazon === 'function' && offerteViveBzAmazon().length)) return false;
   el('q').value = '';
   el('q').blur();
-  el('bzAmzLink').value = String(testo).trim();
   apriBzAmazon();
   return true;
 }
@@ -49608,12 +49644,9 @@ function percentoBzAmazon(x){
 }
 /* DALLA BARRA DELLA HOME, COL LIBRO (7 dic 2026 notte): se nel libro c'e'
    un Barattozon in compra conveniente, il conto si fa col SUO premio e
-   «Ho il PayCode» apre la sua offerta (si vende a lui: «Vendi» e il
-   PayCode nel foglio della presa). Senza offerte resta la strada di
-   prima: il premio 3/5/8 e il proprio ordine da pubblicare. */
-let bzAmazonDaOfferta = false;
+   «Incolla il PayCode» apre la sua offerta col foglio del PayCode */
 function offertaContoBzAmazon(prezzo){
-  if (!bzAmazonDaOfferta || !bzAmazonOfferte.length) return null;
+  if (!bzAmazonOfferte.length) return null;
   return prezzo > 0 ? offertaPerPrezzoBzP2P(bzAmazonOfferte, prezzo) : bzAmazonOfferte[0];
 }
 /* PURA: la fascia di tutte le offerte, {min, max} */
@@ -49621,37 +49654,25 @@ function fasciaOfferteBzP2P(offerte){
   if (!offerte || !offerte.length) return null;
   return {min: Math.min(...offerte.map(x => x.min)), max: Math.max(...offerte.map(x => x.max))};
 }
-/* `proprio` (la card di «Vendi BTC»): il conto del PROPRIO ordine da
-   pubblicare, col premio 3/5/8, anche se nel libro c'e' un'offerta; la
-   barra della home e il link incollato nella ricerca vanno all'offerta */
-function apriBzAmazon(proprio){
+/* il foglio si apre SOLO con un'offerta (la barra della home e il link
+   incollato nella ricerca): senza, la barra si spegne e non si apre niente.
+   Dall'8 dic 2026 niente link e niente proprio ordine (Andrea: «il link non
+   ha senso farlo incollare, piuttosto fare inserire il prezzo»; il proprio
+   ordine passa dalle card di Barattozon in cima al P2P) */
+function apriBzAmazon(){
   haptic();
   if (typeof chiudiTendaAmazon === 'function') chiudiTendaAmazon(true);
-  bzAmazonOfferte = !proprio && typeof offerteViveBzAmazon === 'function' ? offerteViveBzAmazon() : [];
-  bzAmazonDaOfferta = bzAmazonOfferte.length > 0;
-  el('bzAmzConto').hidden = false;
-  el('bzAmzPassi').hidden = true;
+  bzAmazonOfferte = typeof offerteViveBzAmazon === 'function' ? offerteViveBzAmazon() : [];
+  if (!bzAmazonOfferte.length) { if (typeof portaAmazonBarra === 'function') portaAmazonBarra(); return; }
   el('sheetBg').classList.add('open');
   el('bzAmazonSheet').classList.add('open');
   aggiornaBzAmazon();
-}
-function scegliPremioBzAmazon(n){
-  haptic();
-  bzAmazonPremio = n;
-  aggiornaBzAmazon();
+  setTimeout(() => { const c = el('bzAmzPrezzo'); if (c) c.focus({preventScroll: true}); }, 260);
 }
 /* lo stato del foglio letto dai campi: la verita' e' quel che c'e' scritto */
 function statoBzAmazon(){
-  const link = linkAmazonBzP2P(el('bzAmzLink').value);
   const c = centesimiP2P(senzaEuroP2P(el('bzAmzPrezzo').value));
-  return {link, prezzo: c.storto ? 0 : c.n, storto: c.storto, vuoto: c.vuoto};
-}
-/* PURA: la frase sotto il link */
-function vistoLinkBzAmazon(link){
-  if (link.stato === 'ok') return link.dominio === 'amazon.it' ? '✓ Prodotto di amazon.it' : '✓ Link di Amazon';
-  if (link.stato === 'estero') return 'Barattozon funziona con amazon.it: apri il prodotto lì e incolla quel link.';
-  if (link.stato === 'storto') return 'Questo non sembra il link di un prodotto Amazon.';
-  return '';
+  return {prezzo: c.storto ? 0 : c.n, storto: c.storto, vuoto: c.vuoto};
 }
 /* PURA: quel che va nel riquadro del conto, o la frase che lo aspetta */
 function attesaBzAmazon(st, conto, minimo, tetto){
@@ -49665,58 +49686,49 @@ function attesaBzAmazon(st, conto, minimo, tetto){
 }
 function aggiornaBzAmazon(){
   const st = statoBzAmazon();
-  const visto = el('bzAmzVisto');
-  visto.textContent = vistoLinkBzAmazon(st.link);
-  visto.classList.toggle('ok', st.link.stato === 'ok');
   const off = offertaContoBzAmazon(st.prezzo);
-  el('bzAmzPremiBox').hidden = bzAmazonDaOfferta;
-  el('bzAmzSapevi').hidden = !(bzAmazonDaOfferta && st.link.stato === 'ok');
-  const premio = bzAmazonDaOfferta ? (off ? Math.round(off.premio) : null) : bzAmazonPremio;
-  el('bzAmzPremi').innerHTML = BZ_AMAZON_PREMI.map(n =>
-    `<button type="button" aria-pressed="${n === bzAmazonPremio ? 'true' : 'false'}" onclick="scegliPremioBzAmazon(${n})">${n}%</button>`).join('');
+  const premio = off ? Math.round(off.premio) : null;
   const cambio = (cambioVivo && eurPerSat > 0) ? eurPerSat : 0;
   const fee = feeMiaBzAmazon();
   const conto = premio === null ? null : contoAmazonBzP2P(st.prezzo, premio, cambio, fee);
   const tetto = Math.min(typeof maxEuroP2P === 'function' && maxEuroP2P() > 0 ? maxEuroP2P() : PAYCODE_EURO_MAX_BZ, PAYCODE_EURO_MAX_BZ);
-  const fuori = bzAmazonDaOfferta && st.prezzo > 0 && !st.storto && !off;
-  const attesa = fuori ? 'Con le offerte di adesso il prezzo deve stare fra '
-      + fasciaOfferteBzP2P(bzAmazonOfferte).min + ' e ' + fasciaOfferteBzP2P(bzAmazonOfferte).max + ' €.'
+  const fa = fasciaOfferteBzP2P(bzAmazonOfferte);
+  const fuori = st.prezzo > 0 && !st.storto && !off && fa;
+  const attesa = fuori ? 'Con le offerte di adesso il prezzo deve stare fra ' + fa.min + ' e ' + fa.max + ' €.'
     : attesaBzAmazon(st, conto, minEuroBzP2P(), tetto);
   const box = el('bzAmzRisultato');
   if (attesa) box.innerHTML = '<div class="bz-amz-attesa">' + esc(attesa) + '</div>';
   else {
     const piu = conto.risparmio < 0;
+    /* niente nota sotto (Andrea, 8 dic: «troppo lunga»): che qualcuno
+       paghi il PayCode lo dice gia' la barra che l'ha portato qui */
     box.innerHTML = '<div class="bz-amz-conto">'
       + '<div class="riga"><span>Su Amazon</span><s>' + centesimiTestoP2P(st.prezzo) + ' €</s></div>'
       + '<div class="grande">≈ ' + centesimiTestoP2P(conto.euro) + ' €</div>'
       + '<div class="sats">≈ ' + fmt(conto.sats) + ' sats al cambio di adesso</div>'
       + '<div class="risp' + (piu ? ' no' : '') + '">'
       + (piu ? 'Costa ≈ ' + centesimiTestoP2P(-conto.risparmio) + ' € in più'
-             : 'Risparmi ≈ ' + centesimiTestoP2P(conto.risparmio) + ' €') + '</div></div>'
-      /* dall'offerta niente nota (Andrea, 8 dic: «troppo lunga»): che
-         qualcuno paghi il PayCode lo dice gia' la barra che l'ha portato qui */
-      /* IL VERSO DEL PREMIO (8 dic 2026, revisione): e' lo sconto che chi
-         vende chiede a chi paga al tabacchino (`satsTabacchinoP2P`, ×(1−premio)):
-         piu' alto, MENO sats a chi paga, piu' difficile trovarlo. La frase
-         in grassetto e' quella del foglio Pubblica */
-      + (bzAmazonDaOfferta ? '' : '<div class="bz-amz-nota">Il premio è lo sconto che chiedi a chi paga il tuo PayCode al tabacchino. '
-      + (conto.conFee ? 'È già tolta la commissione dell\'' + percentoBzAmazon(fee) + '. '
-                      : 'A questo si aggiunge la commissione del P2P. ')
-      + 'Premio più basso = più conveniente per chi paga = più probabile che qualcuno lo prenda in tempo.</div>');
+             : 'Risparmi ≈ ' + centesimiTestoP2P(conto.risparmio) + ' €') + '</div></div>';
   }
-  /* DALL'OFFERTA IL TASTO PORTA ALL'OFFERTA (Andrea, 8 dic: «li' dovrebbe
-     esserci il tasto che porta dritto a quell'ordine e chiede il PayCode»):
-     chi ha incollato il link e' gia' su Amazon, «Apri su Amazon» no */
-  const tasto = el('bzAmzApri');
-  tasto.textContent = bzAmazonDaOfferta ? 'Incolla il PayCode' : 'Apri su Amazon ↗';
-  tasto.disabled = !(st.link.stato === 'ok' && !attesa);
-  el('bzAmzCome').hidden = !bzAmazonDaOfferta;
+  el('bzAmzPassi').innerHTML = passiBzAmazon(typeof screenshotPayCodeProntoP2P === 'function' && !!screenshotPayCodeProntoP2P())
+    .map((t, i) => '<div class="sb-passo"><span class="sb-passo-n">' + (i + 1) + '</span><span>' + t + '</span></div>').join('');
+  /* IL TASTO PORTA ALL'OFFERTA (Andrea, 8 dic: «li' dovrebbe esserci il
+     tasto che porta dritto a quell'ordine e chiede il PayCode») */
+  el('bzAmzApri').disabled = !!attesa;
+}
+/* PURA: i tre passi del foglio; il secondo dice dello screenshot solo
+   quando il foglio del PayCode lo sa leggere */
+function passiBzAmazon(foto){
+  return [
+    'Su Amazon ordina e scegli <b>Paga in contanti</b>: ricevi un PayCode.',
+    'Tocca <b>Incolla il PayCode</b> e ' + (foto ? 'carica lo screenshot 📷 o scrivi i dati.' : 'scrivi i dati della mail di Amazon.'),
+    'Chi ha l\'offerta paga il PayCode al tabacchino: quando su Amazon l\'ordine risulta pagato, gli liberi i sats.'];
 }
 /* il PayCode di Amazon vale al piu' 999 € (il tetto del server,
    `PAYCODE_EURO_MAX`): sopra non c'e' Barattozon nemmeno a tetto spento */
 const PAYCODE_EURO_MAX_BZ = 999;
 /* «Pubblica il tuo ordine»: chiuso il foglio (dopo il popstate, come
-   `continuaBzAmazon`), il P2P in «Compra BTC» col foglio di Barattozon:
+   `vaiOffertaBzAmazon`), il P2P in «Compra BTC» col foglio di Barattozon:
    chi compra sats e paga al tabacchino il PayCode di chi vende */
 function pubblicaComeOffertaBzAmazon(){
   let fatto = false;
@@ -49733,13 +49745,6 @@ function pubblicaComeOffertaBzAmazon(){
   window.addEventListener('popstate', via);
   navIndietro();
   setTimeout(via, 600);
-}
-function apriAmazonBz(){
-  const st = statoBzAmazon();
-  if (st.link.stato !== 'ok') return;
-  if (bzAmazonDaOfferta) { vaiOffertaBzAmazon(st); return; }
-  apriLinkEsterno(st.link.url);
-  mostraPassiBzAmazon(st);
 }
 /* dall'offerta: chiuso il foglio (dopo il popstate), la SUA card e
    subito il suo bottone, cioe' il foglio «🧾 Il tuo PayCode Amazon» della
@@ -49763,74 +49768,6 @@ function vaiOffertaBzAmazon(st){
   navIndietro();
   setTimeout(vai, 600);
 }
-function riapriAmazonBz(){
-  const st = statoBzAmazon();
-  if (st.link.stato === 'ok') apriLinkEsterno(st.link.url);
-}
-/* il passo 2 dice «carica lo screenshot» SOLO quando il foglio di
-   Barattozon lo sa fare (il cantiere «screenshot del PayCode»: si
-   accende quando definisce `screenshotPayCodeProntoP2P`); fino ad allora
-   dice dove si trova il PayCode da scrivere */
-function screenshotBzAmazon(){
-  return typeof screenshotPayCodeProntoP2P === 'function' && !!screenshotPayCodeProntoP2P();
-}
-function mostraPassiBzAmazon(st){
-  const foto = screenshotBzAmazon();
-  const passi = [
-    ['Su Amazon scegli «Paga in contanti»', 'Amazon ti dà un PayCode di nove cifre, valido 72 ore.'],
-    foto ? ['Carica lo screenshot del PayCode 📷', 'Barattolo legge importo, codice e scadenza.']
-         : ['Tieni a portata di mano il PayCode', 'Lo trovi nella mail di Amazon e in «I tuoi ordini».'],
-    ['Pubblica il tuo ordine Barattozon', 'Chi paga il PayCode al tabacchino riceve i tuoi sats, e Amazon ti spedisce il pacco.']
-  ];
-  const premio = bzAmazonPremio;
-  el('bzAmzPassiElenco').innerHTML = passi.map((p, i) =>
-    '<div class="bz-amz-passo"><span class="n">' + (i + 1) + '</span><div><b>' + esc(p[0]) + '</b><span class="d">'
-    + esc(p[1]) + '</span></div></div>').join('');
-  const cambio = (cambioVivo && eurPerSat > 0) ? eurPerSat : 0;
-  const conto = contoAmazonBzP2P(st.prezzo, premio, cambio, feeMiaBzAmazon());
-  el('bzAmzRiass').innerHTML = '<div><span>Importo</span><b>' + centesimiTestoP2P(st.prezzo) + ' €</b></div>'
-    + '<div><span>Premio</span><b>' + premioTestoTabP2P(premio) + '</b></div>'
-    + (conto ? '<div><span>Spendi</span><b>≈ ' + fmt(conto.sats) + ' sats</b></div>' : '');
-  el('bzAmzContinua').textContent = foto ? '📷 Ho il PayCode, continua' : 'Ho il PayCode, continua';
-  el('bzAmzConto').hidden = true;
-  el('bzAmzPassi').hidden = false;
-}
-/* «Ho il PayCode»: il foglio «Pubblica» di Barattozon, Lightning, con
-   importo e premio gia' scritti. Passano dalla STESSA dogana del link
-   dell'estensione (`datiBzDaFrammentoP2P`) e dalla stessa strada
-   (`apriBarattozonDaLinkP2P`): chi non e' entrato trova i campi in
-   sessionStorage come col link. L'importo e' il prezzo scritto qui: il
-   PayCode puo' dire una cifra diversa, e il passo 2 del foglio la fa
-   ricontrollare. */
-function continuaBzAmazon(){
-  const st = statoBzAmazon();
-  const q = new URLSearchParams();
-  if (st.prezzo > 0) q.set('importo', centesimiTestoP2P(st.prezzo));
-  q.set('premio', String(bzAmazonPremio));
-  const d = datiBzDaFrammentoP2P('barattozon?' + q.toString());
-  if (!d) { navIndietro(); return; }
-  P2P_BZ_LINK = d;
-  try { sessionStorage.setItem(P2P_BZ_SESSIONE, JSON.stringify({t: Math.floor(Date.now() / 1000), d})); } catch(e) {}
-  /* PRIMA SI CHIUDE IL FOGLIO, POI SI VA: `navIndietro` e' un
-     history.back(), che arriva DOPO (popstate); un `vaiP2P` subito
-     veniva disfatto da quel passo indietro e si restava in home. Si
-     aspetta il popstate (o, senza cronologia, un attimo) */
-  let fatto = false;
-  const via = () => {
-    if (fatto) return;
-    fatto = true;
-    window.removeEventListener('popstate', via);
-    setTimeout(() => {
-      p2pBzDavanti = {stato: 'volo', visto: false};
-      vaiP2P();
-      apriBarattozonDaLinkP2P();
-    }, 0);
-  };
-  window.addEventListener('popstate', via);
-  navIndietro();
-  setTimeout(via, 600);
-}
-
 PICKER.cercoCat = {titolo: 'Categoria',
   voci: () => [...el('sellCat').options].map(o => ({val: o.value,
     resa: `${icoCategoria(o.value)}<span><b>${esc(o.value)}</b></span>`})),

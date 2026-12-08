@@ -250158,11 +250158,10 @@ console.log(JSON.stringify({
 
 
 def prove_amazon_barattozon():
-    """AMAZON COL PREZZO BARATTOZON (7 dic 2026, cantiere amazon-link; bozza
-    approvata da Andrea). In home la card blu: si incolla il link di un
-    prodotto Amazon, si scrive il prezzo, e il telefono fa il conto di
-    Barattozon al premio scelto; poi Amazon fuori dall'app e il foglio
-    «Pubblica» gia' compilato. Le regole di Amazon che tengono la forma:
+    """AMAZON COL PREZZO BARATTOZON (7 dic 2026, cantiere amazon-link; dall'8
+    dic solo il prezzo). In home la barra blu solo con un'offerta: si scrive
+    il prezzo, il telefono fa il conto col premio dell'offerta, i tre passi,
+    e «Incolla il PayCode» apre l'offerta; nel P2P una card per lato. Le regole di Amazon che tengono la forma:
     niente lettura della pagina, niente pagine Amazon dentro l'app, niente
     link di affiliazione (il link si riapre ripulito)."""
     print("\n[Amazon col prezzo Barattozon: il link, il conto, la porta]")
@@ -250176,7 +250175,7 @@ def prove_amazon_barattozon():
         _fn_js(mini, "function contoAmazonBzP2P(prezzo, premio, cambio, feeMia){"),
         _fn_js(mini, "function giudiceMinimoPayCodeP2P(euro, minimo){"),
         _fn_js(mini, "function attesaBzAmazon(st, conto, minimo, tetto){"),
-        _fn_js(mini, "function vistoLinkBzAmazon(link){"),
+        _fn_js(mini, "function passiBzAmazon(foto){"),
         _fn_js(mini, "function percentoBzAmazon(x){"),
     ]) + r"""
 const L = t => { const x = linkAmazonBzP2P(t); return [x.stato, x.dominio || '', x.url || '']; };
@@ -250205,9 +250204,7 @@ console.log(JSON.stringify({
            attesaBzAmazon({prezzo: 100}, null, 25, 500),
            attesaBzAmazon({prezzo: 100}, {}, 25, 500),
            attesaBzAmazon({prezzo: 20}, {}, 0, 0)],
-  visto: [vistoLinkBzAmazon({stato: 'ok', dominio: 'amazon.it'}), vistoLinkBzAmazon({stato: 'ok', dominio: 'amzn.eu'}),
-          vistoLinkBzAmazon({stato: 'estero', dominio: 'amazon.de'}), vistoLinkBzAmazon({stato: 'storto'}),
-          vistoLinkBzAmazon({stato: 'vuoto'})],
+  passi: [passiBzAmazon(true).length, passiBzAmazon(true)[1], passiBzAmazon(false)[1]],
   pct: [percentoBzAmazon(0.015), percentoBzAmazon(0.01), percentoBzAmazon(0.0075)]
 }));
 """
@@ -250243,10 +250240,10 @@ console.log(JSON.stringify({
            "Un PayCode Barattozon vale almeno 25 €: sotto non si pubblica.",
            "Per ora con Barattozon si arriva a 500 €.",
            "Aspetta un attimo: sto leggendo il cambio.", "", ""], r.get("attesa"))
-    prova("...la riga sotto il link: amazon.it, un corto, un altro Amazon, storto, vuoto",
-          ["✓ Prodotto di amazon.it", "✓ Link di Amazon",
-           "Barattozon funziona con amazon.it: apri il prodotto lì e incolla quel link.",
-           "Questo non sembra il link di un prodotto Amazon.", ""], r.get("visto"))
+    prova("I TRE PASSI in stile $₿aratto (Andrea, 8 dic: «solo il prezzo, poi i passaggi che "
+          "guidano»): il secondo dice dello screenshot solo quando il foglio lo sa leggere",
+          [3, "Tocca <b>Incolla il PayCode</b> e carica lo screenshot 📷 o scrivi i dati.",
+           "Tocca <b>Incolla il PayCode</b> e scrivi i dati della mail di Amazon."], r.get("passi"))
     prova("...e la commissione si legge «1,5%», «1%», «0,8%»", ["1,5%", "1%", "0,8%"], r.get("pct"))
 
     # LA PORTA E IL FOGLIO
@@ -250300,15 +250297,18 @@ const ordini = [
   {id: 'h', lato: 'buy', metodi: T, euro: 30, euroMax: 90, premium: 6.5}];
 const off = offerteAmazonBzP2P(ordini, o => o.premium, 0.015, BZ_AMAZON_SOGLIA);
 const strette = [{id: 'x', risparmio: .17, min: 25, max: 50}, {id: 'y', risparmio: .06, min: 50, max: 100}];
-const nodi = {q: {value: '', blur(){}}, bzAmzLink: {value: ''}};
+const nodi = {q: {value: '', blur(){}}};
 const el = id => nodi[id];
-let vivo = true, aperto = 0;
+let vivo = true, aperto = 0, vive = [{id: 'a'}];
 const amazonBzVivo = () => vivo;
+const offerteViveBzAmazon = () => vive;
 const apriBzAmazon = () => { aperto++; };
 nodi.q.value = 'x';
-const cerca = [cercaAmazonBz('guarda https://www.amazon.it/dp/B0D7XK2Q9L?tag=a'), nodi.q.value, nodi.bzAmzLink.value, aperto,
+const cerca = [cercaAmazonBz('guarda https://www.amazon.it/dp/B0D7XK2Q9L?tag=a'), nodi.q.value, aperto,
                cercaAmazonBz('frullatore'), cercaAmazonBz('https://amazon.de/dp/B0D7XK2Q9L'), aperto];
 vivo = false;
+cerca.push(cercaAmazonBz('https://www.amazon.it/dp/B0D7XK2Q9L'));
+vivo = true; vive = [];
 cerca.push(cercaAmazonBz('https://www.amazon.it/dp/B0D7XK2Q9L'));
 console.log(JSON.stringify({
   risp: [Math.round(risparmioOffertaBzP2P(19, 0.015) * 10000), Math.round(risparmioOffertaBzP2P(19, null) * 10000),
@@ -250331,10 +250331,9 @@ console.log(JSON.stringify({
           ["a", "a", None, None, None, "a"], r2.get("prezzo"))
     prova("...e se la piu' conveniente e' stretta si passa alla seguente", ["x", "y", None], r2.get("strette"))
     prova("la fascia di tutte le offerte, e nessuna", [{"min": 25, "max": 100}, None], r2.get("fascia"))
-    prova("UN LINK AMAZON NELLA BARRA DI RICERCA apre il conto col link dentro (anche "
-          "estero: lo dice il foglio); una parola si cerca; a leva spenta si cerca",
-          [True, "", "guarda https://www.amazon.it/dp/B0D7XK2Q9L?tag=a", 1, False, True, 2, False],
-          r2.get("cerca"))
+    prova("UN LINK AMAZON.IT NELLA BARRA DI RICERCA apre il conto dell'offerta; una parola "
+          "e un altro Amazon si cercano; a leva spenta e senza offerte si cerca",
+          [True, "", 1, False, False, 1, False, False], r2.get("cerca"))
     # LA BARRA BARATTOZON, GIRATA (7 dic 2026 notte, Andrea sull'esempio A:
     # lo scoppio del barattolo, l'onda blu, la scritta, l'invito; il banner
     # scende sopra le card; dopo 10 s torna la barra di sempre col bollino)
@@ -250430,12 +250429,11 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
           [[False, True], False, [False, True]], r3.get("sbircia"))
     prova("...e la scritta e' solo lo sconto, senza altro testo (Andrea)", True,
           "t.textContent = 'Amazon −' + n + '% coi tuoi sats';" in mini and "Tocca e guarda come" not in mini)
-    # LO SAPEVI? (8 dic 2026, Andrea): solo a chi arriva da un'offerta e ha
-    # incollato un link buono; il tasto apre «Compra BTC» col Barattozon
+    # LO SAPEVI? (8 dic 2026, Andrea): il tasto apre «Compra BTC» col Barattozon
     pv = _fn_js(mini, "function pubblicaComeOffertaBzAmazon(){")
-    prova("«Lo sapevi?» solo dall'offerta e col link buono, e apre Compra BTC col "
-          "foglio Barattozon dopo il popstate", [True, True, True],
-          ["el('bzAmzSapevi').hidden = !(bzAmazonDaOfferta && st.link.stato === 'ok');" in mini,
+    prova("«Lo sapevi?» nel foglio, e apre Compra BTC col foglio Barattozon dopo il popstate",
+          [True, True, True],
+          ['<div class="bz-amz-sapevi" id="bzAmzSapevi">' in mini,
            "window.addEventListener('popstate', via);" in pv and pv.index("navIndietro();") > pv.index("addEventListener"),
            pv.index("vaiP2P();") < pv.index("setLatoP2P('compro', true);") < pv.index("apriBarattozonP2P();")])
     prova("mai sopra chi sta scrivendo nella barra", [False, True, False, False, False], r3.get("scrive"))
@@ -250444,36 +250442,37 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
           True, ".occ-amazon .amz-tasto{display:block;margin-top:12px;padding:12px 14px;border-radius:var(--b-r,14px);" in mini)
     prova("lo scoppio e l'onda solo a chi non ha chiesto meno movimento", True,
           bool(re.search(r"@media \(prefers-reduced-motion: no-preference\)\{\s*\.searchbar\.amz-scoppia \.q-jar", mini)))
-    # DALLA BARRA, COL LIBRO: il conto col premio dell'offerta, e il tasto
-    # «Incolla il PayCode» (Andrea, 8 dic) porta dritto all'offerta: la sua
-    # card e subito il foglio del PayCode della presa, dopo il popstate
+    # IL FOGLIO SOLO COL PREZZO (8 dic 2026, Andrea: «il link non ha senso farlo
+    # incollare, piuttosto fare inserire il prezzo»): niente link, niente premi
+    # da scegliere, niente proprio ordine; il conto col premio dell'offerta, i
+    # tre passi, e «Incolla il PayCode» dritto all'offerta dopo il popstate
     vo = _fn_js(mini, "function vaiOffertaBzAmazon(st){")
-    prova("dall'offerta: niente premi da scegliere, il premio e' quello dell'offerta, e "
-          "«Incolla il PayCode» apre la sua card e il foglio del PayCode dopo il popstate", True,
-          "el('bzAmzPremiBox').hidden = bzAmazonDaOfferta;" in blocco
-          and "const premio = bzAmazonDaOfferta ? (off ? Math.round(off.premio) : null) : bzAmazonPremio;" in blocco
-          and "tasto.textContent = bzAmazonDaOfferta ? 'Incolla il PayCode' : 'Apri su Amazon ↗';" in blocco
-          and "if (bzAmazonDaOfferta) { vaiOffertaBzAmazon(st); return; }\n  apriLinkEsterno(st.link.url);" in blocco
+    ap = _fn_js(mini, "function apriBzAmazon(){")
+    prova("il foglio ha solo il prezzo: via il link, i premi 3/5/8, i passi del proprio "
+          "ordine, «Apri su Amazon»", [False, False, False, False, False, False],
+          ['id="bzAmzLink"' in mini, 'id="bzAmzPremi"' in mini, "continuaBzAmazon" in mini,
+           "Apri su Amazon" in mini, "BZ_AMAZON_PREMI" in mini, "apriLinkEsterno(st.link.url)" in mini])
+    prova("...il premio e' quello dell'offerta, e «Incolla il PayCode» apre la sua card e "
+          "subito il foglio del PayCode, dopo il popstate", True,
+          "const premio = off ? Math.round(off.premio) : null;" in blocco
+          and 'onclick="vaiOffertaBzAmazon(statoBzAmazon())">Incolla il PayCode</button>' in mini
           and "window.addEventListener('popstate', vai);\n  navIndietro();\n  setTimeout(vai, 600);" in vo
           and vo.index("apriCardP2P(id);") < vo.index("confermaDettaglioP2P();")
           and "p2pDettOrdine === id) confermaDettaglioP2P();" in vo)
-    # IL VERSO DEL PREMIO (8 dic 2026, revisione): il premio e' lo sconto che
-    # chi vende chiede (×(1−premio) sui sats di chi paga): piu' basso, piu'
-    # facile trovare chi paga — come dice il foglio Pubblica
-    prova("il premio al verso giusto: «Il tuo premio», lo sconto che chiedi, e «premio piu' "
-          "basso = piu' probabile»; mai piu' «piu' alto, prima trovi qualcuno»", [True, True, True, False, False],
-          ['<div class="bz-amz-eti">Il tuo premio</div>' in mini,
-           "Il premio è lo sconto che chiedi a chi paga il tuo PayCode al tabacchino." in blocco,
-           "Premio più basso = più conveniente per chi paga = più probabile che qualcuno lo prenda in tempo." in blocco,
-           "prima trovi qualcuno" in mini, "Premio per chi paga al tabacchino" in mini])
-    prova("la card di «Vendi BTC» apre sempre il conto del proprio ordine (3/5/8), la barra e "
-          "la ricerca l'offerta", [2, True, True],
-          [mini.count("apriBzAmazon(true)"),
-           "bzAmazonOfferte = !proprio && typeof offerteViveBzAmazon === 'function'" in blocco,
-           "apriBzAmazon();\n  return true;" in _fn_js(mini, "function cercaAmazonBz(testo){")])
-    prova("...e dall'offerta niente nota lunga ne' riquadro «Nel P2P c'è chi paga» (Andrea: scontato)",
-          [False, True], ["Nel P2P c\\'è chi paga" in mini or "bzAmzOfferta" in mini,
-                          "(bzAmazonDaOfferta ? '' : '<div class=\"bz-amz-nota\">" in blocco])
+    prova("...senza offerte il foglio non si apre (la barra si spegne), e il banner dice "
+          "«Calcola quanto spendi»", [True, True],
+          ["if (!bzAmazonOfferte.length) { if (typeof portaAmazonBarra === 'function') portaAmazonBarra(); return; }" in ap,
+           '<span class="amz-tasto" aria-hidden="true">Calcola quanto spendi</span>' in mini])
+    prova("i passi stanno nel foglio, senza il 🔒 della garanzia (Andrea, 8 dic: «no»)", True,
+          '<div class="bz-amz-passi" id="bzAmzPassi"></div>' in mini
+          and "el('bzAmzPassi').innerHTML = passiBzAmazon(" in blocco
+          and "Sei protetto" not in _fn_js(mini, "function aggiornaBzAmazon(){")
+          and "gli liberi i sats.'];" in _fn_js(mini, "function passiBzAmazon(foto){"))
+    prova("«Lo sapevi?» dice che si possono comprare sats tramite Amazon (Andrea)", True,
+          "💡 Lo sapevi? Puoi anche comprare sats tramite Amazon:" in mini)
+    prova("...e nel foglio niente nota lunga ne' riquadro «Nel P2P c'è chi paga» (Andrea: scontato)",
+          [False, False], ["Nel P2P c\\'è chi paga" in mini or "bzAmzOfferta" in mini,
+                           "prima trovi qualcuno" in mini])
     prova("...e le offerte vengono dalla fotografia della fila (o dal libro vero piu' fresco), "
           "con le regole della fila e senza commissione letta niente", True,
           "ordiniVetrinaP2P({ordini: bz}, 0, mioInVetrinaP2P)" in blocco
@@ -250482,26 +250481,34 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
           "if (typeof cercaAmazonBz === 'function' && cercaAmazonBz(q)) return;"
           in _fn_js(mini, "async function doSearch(){")
           and "onpaste=\"setTimeout(() => { if (typeof cercaAmazonBz === 'function') cercaAmazonBz(this.value); }, 0)\"" in mini)
-    prova("...e nel libro P2P su «Vendi BTC», sopra il corpo che renderP2P riscrive",
-          True, '<div id="p2pAmazonPorta" hidden></div>\n      <div id="p2pCorpo"></div>' in mini
+    # LE CARD DI BARATTOZON IN CIMA AL P2P (8 dic 2026, Andrea: «in compra btc
+    # si deve vedere solo un banner e in vendi solo l'altro, dello stesso colore
+    # blu»; «quando ci clicchi esce una piccola spiegazione in stile $₿aratto e
+    # poi se ci clicchi ancora ti porta alla pubblicazione di un ordine»)
+    pl = _fn_js(mini, "function portaAmazonLibroP2P(){")
+    ok = _fn_js(mini, "function okBzMiniP2P(){")
+    prova("...nel libro P2P una card per lato, sopra il corpo che renderP2P riscrive, "
+          "riscritta quando cambia il lato", True,
+          '<div id="p2pAmazonPorta" hidden></div>\n      <div id="p2pCorpo"></div>' in mini
           and "if (typeof portaAmazonLibroP2P === 'function') portaAmazonLibroP2P();" in mini
-          and "amazonBzVivo() && typeof p2pLato !== 'undefined' && p2pLato === 'vendo'" in blocco)
-    prova("il foglio c'e', «indietro» lo chiude, e Amazon si apre FUORI (`apriLinkEsterno`)",
-          True, '<div class="sheet" id="bzAmazonSheet">' in mini
-          and "  el('bzAmazonSheet').classList.remove('open');\n" in mini
-          and "apriLinkEsterno(st.link.url);" in blocco)
+          and "p2pLato === 'compro' ? 'compro' : 'vendo'" in pl
+          and "box.dataset.lato !== lato" in pl)
+    prova("...in Vendi «Compra su Amazon coi sats», in Compra «Compra sats in contanti con "
+          "Amazon»; il tocco apre i tre passi, il tasto il foglio Barattozon del lato dopo il popstate",
+          [True, True, True, True],
+          ["vendo: {tit: 'Compra su Amazon coi sats'" in blocco,
+           "compro: {tit: 'Compra sats in contanti con Amazon'" in blocco,
+           "el('bzMiniSheet').classList.add('open');" in _fn_js(mini, "function bzMiniP2P(lato){"),
+           "window.addEventListener('popstate', via);" in ok
+           and ok.index("setLatoP2P(lato, true); apriBarattozonP2P();") > ok.index("const via")])
+    prova("il foglio dei passi c'e' e «indietro» lo chiude", True,
+          '<div class="sheet" id="bzMiniSheet">' in mini
+          and "  el('bzMiniSheet').classList.remove('open');\n" in mini
+          and '<div class="sheet" id="bzAmazonSheet">' in mini
+          and "  el('bzAmazonSheet').classList.remove('open');\n" in mini)
     prova("NIENTE LETTURA DI AMAZON: il blocco non chiede niente alla rete, e il server non "
           "nomina pagine di amazon.it", [False, False],
           ["fetch(" in blocco or "XMLHttpRequest" in blocco, "amazon.it/dp" in src])
-    prova("«Ho il PayCode» passa dalla dogana del link e dalla strada dell'estensione, "
-          "DOPO il popstate di `navIndietro` (il difetto della prima prova: si restava in home)",
-          True, "datiBzDaFrammentoP2P('barattozon?' + q.toString())" in blocco
-          and "window.addEventListener('popstate', via);" in blocco
-          and 0 <= blocco.find("window.addEventListener('popstate', via);\n  navIndietro();\n  setTimeout(via, 600);")
-          and "apriBarattozonDaLinkP2P();" in blocco)
-    prova("il passo 2 dice «screenshot» solo quando il foglio lo sa fare", True,
-          "typeof screenshotPayCodeProntoP2P === 'function'" in blocco
-          and "foto ? '📷 Ho il PayCode, continua' : 'Ho il PayCode, continua'" in blocco)
 
     # LA LEVA
     cfg = open("config_esempio.py", encoding="utf-8").read()
