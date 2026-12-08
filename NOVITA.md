@@ -1638,7 +1638,7 @@ leva: MODIFICA_MASSIVA_ATTIVA
 pubblico: sì
 
 ## 2026-12-08 · profilo-cassetti
-frase: Il Profilo è più ordinato. In cima, sotto la tua scheda, c'è un solo tasto nero $₿aratto: dentro trovi «Quando compri» (in che valuta paghi) e «Quando vendi» («Offri la commissione» e il Salvadanaio). E «Annunci» con «Spedizioni e sconti» ora sono un gruppo solo, «Quando vendi», gemello di «Quando compri».
-dove: scheda Profilo, il gruppo nero «$₿aratto» sotto la tua scheda e il gruppo «Quando vendi».
+frase: Il Profilo è più ordinato. Sotto la tua scheda c'è il Podio di Barattolo, e la Classifica Streak si apre toccando i sette giorni. Poi un solo tasto nero $₿aratto: dentro «Quando compri» (in che valuta paghi) e «Quando vendi» («Offri la commissione» e il Salvadanaio). «Annunci» e «Spedizioni e sconti» ora sono un gruppo solo, «Quando vendi».
+dove: scheda Profilo: il Podio sotto la tua scheda, il riquadro dei sette giorni, il gruppo nero «$₿aratto» e il gruppo «Quando vendi».
 leva: nessuna
 pubblico: sì

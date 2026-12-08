@@ -9591,6 +9591,18 @@
     box-shadow:0 0 0 3px var(--sats-soft)}
   .serie-g.oggi .f-fuori{fill:#fff}
   .serie-g.oggi .f-cuore{fill:#FFE7C2}
+  /* (8 dic 2026) nel Profilo la settimana E' la porta della Classifica
+     Streak: la scatola passa al guscio, e in fondo la riga che lo dice */
+  .serie-sett-porta{margin-top:10px;background:var(--card);border:1px solid var(--line);
+    border-radius:var(--radius);cursor:pointer;-webkit-tap-highlight-color:transparent}
+  .serie-sett-porta:active{transform:translateY(1px)}
+  .serie-sett-porta:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+  .serie-sett-porta .serie-sett{margin:0;border:0;background:none}
+  .serie-sett-porta .serie-riga{margin:0;padding:12px 14px 0}
+  .serie-sett-cl{display:flex;align-items:center;gap:6px;border-top:1px solid var(--line);
+    padding:9px 14px 10px;font-size:13px;font-weight:800;color:var(--sats-text)}
+  .serie-sett-cl .serie-f{width:16px;height:16px;margin:0;flex:0 0 auto}
+  .serie-sett-cl .cl-fr{margin-left:auto;font-size:17px}
   /* LA CLASSIFICA DELLA SERIE (17 nov 2026, sera): la porta sotto la
      settimana — un bottone largo quanto lei, col suo stesso vestito —
      e le righe del foglio: posizione, volto, nome, e i giorni a destra
@@ -20539,6 +20551,111 @@ document.getElementById('cartello')?.remove();</script>
         </div>
       </div>
 
+      <!-- WALLET E INCASSI SUBITO DOPO «QUANDO VENDI» (8 dic 2026, Andrea:
+           «il tasto wallet e incassi deve stare vicino a quando vendi
+           [...] per ordine di logica»): dove arrivano i soldi di chi vende. -->
+      <div class="grp" id="grpIncassi">
+        <button type="button" class="grp-h" onclick="toggleGrp('grpIncassi')"
+                aria-expanded="false">Wallet e incassi<span class="fr">▾</span></button>
+        <div class="grp-b">
+      <!-- ⚡ INCASSI E PAGAMENTI (set 2026): era UN cassetto con dentro
+           tre cose — il Lightning address, il wallet NWC e l'export —
+           e adesso e' un cassetto principale con tre voci. In DEMO
+           spariscono tutte e tre (renderLnAddress, il patto del
+           wallet) e il gruppo si spegne da solo. Il wallet si chiama
+           «Wallet NWC» (decisione di Andrea): «Wallet Lightning» diceva
+           la rete e non il modo, e il Lightning address QUI SOPRA e'
+           Lightning anche lui. -->
+      <div class="acc" id="accLnAddress">
+        <button class="acc-h" onclick="toggleAcc('accLnAddress')"><span class="em">⚡</span>Lightning address<span class="fr">▾</span></button>
+        <div class="acc-b"><div id="lnAddrBlocco"></div></div>
+      </div>
+
+      <!-- 💶 DOVE RICEVI GLI EURO (7 dic 2026, idea di Alan): i dati per
+           ricevere gli euro (bonifico, Revolut, Satispay, TWINT) scritti
+           UNA volta. Sono gli stessi del ricordo del P2P (`recapitiMiei`,
+           solo su questo telefono): lo scambio li trova gia' scritti, e il
+           salvadanaio (versione di Alan) li manda a chi paga
+           (`renderDatiEuro`). La riga sotto il titolo (8 dic 2026, Andrea:
+           «non si capisce dove ricevi gli euro, che cosa hai inteso?»)
+           dice a cosa servono. -->
+      <div class="acc" id="accDatiEuro" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accDatiEuro')"><span class="em">💶</span><span class="tit2"><span>Dove ricevi gli euro <span class="conta" id="datiEuroConta"></span></span><small>IBAN, Revolut, Satispay: dove ti pagano quando vendi sats.</small></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="datiEuroBlocco"></div></div>
+      </div>
+
+
+      <!-- 📥 COME RICEVI (9 nov 2026 sera, Andrea: «perché mi hai messo
+           tutto nella sezione onchain?», scelta sulla carta «Voce nuova
+           Come ricevi»). Le due righe «Quando ti pagano in Lightning /
+           on-chain, ricevi in» riguardano anche chi usa solo Lightning:
+           dentro «On-chain» non le cercava nessuno. In «On-chain» restano
+           dove ricevi, la chiave e le 12 parole. Si accende con lo swap
+           automatico o col cambio in Lightning (`renderComeRicevi`). -->
+      <div class="acc" id="accComeRicevi" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accComeRicevi')"><span class="em">📥</span>Come ricevi<span class="fr">▾</span></button>
+        <div class="acc-b"><div id="swapAutoBlocco"></div><div id="onchainModoProfilo"></div></div>
+      </div>
+
+      <!-- 🔑 IL WALLET DI BARATTOLO (29 ott 2026, cantiere parole-uniche,
+           Alan: «dove vedo la parte LN deve esserci una sezione che
+           mostri il wallet di Barattolo per la composizione del multisig
+           e dove poter ricevere i fondi on-chain»). Il cassetto degli
+           incassi on-chain qui sotto si allarga: la chiave (la parte che
+           entra nei 2-di-3), dove ricevi on-chain, le 12 parole a
+           richiesta col backup, e i cambi da ritrovare. Le parole NON si
+           mostrano piu' dentro il cambio: stanno qui. L'id resta
+           `accOnchainIncasso`, perche' lo aprono «Completa il profilo» e
+           gli ordini. Si accende col cancello dell'on-chain (`myOnchain`)
+           O con quello del cambio (`swapAcceso`): le parole servono a
+           tutti e due.
+           ₿ GLI INCASSI ON-CHAIN NEL PROFILO (27 ott 2026, Andrea: «il
+           venditore deve poter configurare nel profilo dove ricevere i
+           fondi, un indirizzo o una xpub»). Era una porta verso la
+           pagina On-chain; dal secondo giro della stessa sera e' un
+           CASSETTO col campo dentro (Andrea: «nello stesso posto deve
+           poter incollare un indirizzo, con controllo che indichi se va
+           bene e se non è già stato usato, o xpub»): la voce di
+           «Completa il profilo» apre questo. La scelta resta una sola,
+           firmata dal seme, la stessa della scheda Impostazioni. Si
+           accende col CANCELLO (`myOnchain`), come il resto dell'on-chain.
+           ₿ LA VOCE UNICA «On-chain» (9 nov 2026, cantiere nome-onchain,
+           Andrea: «chi vuole ricevere onchain cosa deve compilare? è
+           confusionario»). Il nome «Il wallet di Barattolo» non diceva
+           niente, e l'on-chain stava in due posti: la scelta «Quando vendi
+           in Lightning, ricevi» era dentro «Lightning address». Ora tutto
+           qui, nell'ordine in cui serve: in cima gli avvisi del wallet
+           (backup, due wallet), poi DOVE RICEVI (l'unica cosa da compilare),
+           poi le due scelte di come ricevi, in fondo la chiave e le 12
+           parole. La moneta è quella del Cambio (P2P_OC_MONETA), mai ⛓️. -->
+      <div class="acc" id="accOnchainIncasso" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accOnchainIncasso')"><span class="em"><span class="cambio-moneta btc p2p-oc-moneta" aria-hidden="true"><svg class="cambio-svg" viewBox="0 0 24 24"><g transform="rotate(13 12 12)"><path d="M8.3 6h4.4a2.9 2.9 0 0 1 .1 5.8H8.3"/><path d="M8.3 11.8h5.1a3.1 3.1 0 0 1 0 6.2H8.3"/><path d="M8.3 6v12"/><path d="M10.5 6V3.7"/><path d="M13.2 6V3.9"/><path d="M10.5 20.3V18"/><path d="M13.2 20.1V18"/></g></svg></span></span>On-chain<span class="fr">▾</span></button>
+        <div class="acc-b"><div id="walletBarattolo"></div><div id="onchainIncassoProfilo"></div><div id="walletParole"></div></div>
+      </div>
+
+      <div class="acc" id="accNwc">
+        <button class="acc-h" onclick="toggleAcc('accNwc')"><span class="em">👛</span>Wallet NWC (facoltativo)<span class="fr">▾</span></button>
+        <div class="acc-b">
+          <div id="nwcBlocco">
+            <div class="field" style="margin-top:16px" id="nwcCampo"><label>La stringa di connessione (NWC)</label>
+              <input id="nwcInput" type="password" placeholder="nostr+walletconnect://… (da Alby Hub, Coinos, Primal…)" autocomplete="off" spellcheck="false"></div>
+            <button class="btn ghost" style="margin-top:0" id="nwcBottone" onclick="collegaWallet()">⚡ Collega il wallet (NWC)</button>
+            <div style="margin-top:8px;font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">
+              Col wallet collegato paghi in un tocco («⚡ Compra
+              subito»), e nel P2P la fattura per ricevere i sats la fa
+              il wallet da solo. La stringa resta <b>solo nel tuo
+              browser</b>: Barattolo non la vede mai. Nella app del
+              wallet imposta un <b>limite di spesa</b> per questa
+              connessione — e se ti serve solo per il P2P, creala col
+              <b>solo permesso di ricevere</b> (make_invoice): così chi
+              la rubasse non potrebbe spendere niente.</div>
+            <div id="nwcStato"></div>
+          </div>
+        </div>
+      </div>
+        </div>
+      </div>
+
       <div class="grp" id="grpNegozio">
         <button type="button" class="grp-h" onclick="toggleGrp('grpNegozio')"
                 aria-expanded="false">Il tuo negozio<span class="fr">▾</span></button>
@@ -20656,108 +20773,6 @@ document.getElementById('cartello')?.remove();</script>
       <div class="acc" id="accPuntiRitiro">
         <button class="acc-h" onclick="toggleAcc('accPuntiRitiro')"><span class="em">📍</span>I tuoi punti di ritiro <span class="conta" id="puntiRitiroConta"></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="puntiRitiroBlocco"></div></div>
-      </div>
-        </div>
-      </div>
-
-      <div class="grp" id="grpIncassi">
-        <button type="button" class="grp-h" onclick="toggleGrp('grpIncassi')"
-                aria-expanded="false">Wallet e incassi<span class="fr">▾</span></button>
-        <div class="grp-b">
-      <!-- ⚡ INCASSI E PAGAMENTI (set 2026): era UN cassetto con dentro
-           tre cose — il Lightning address, il wallet NWC e l'export —
-           e adesso e' un cassetto principale con tre voci. In DEMO
-           spariscono tutte e tre (renderLnAddress, il patto del
-           wallet) e il gruppo si spegne da solo. Il wallet si chiama
-           «Wallet NWC» (decisione di Andrea): «Wallet Lightning» diceva
-           la rete e non il modo, e il Lightning address QUI SOPRA e'
-           Lightning anche lui. -->
-      <div class="acc" id="accLnAddress">
-        <button class="acc-h" onclick="toggleAcc('accLnAddress')"><span class="em">⚡</span>Lightning address<span class="fr">▾</span></button>
-        <div class="acc-b"><div id="lnAddrBlocco"></div></div>
-      </div>
-
-      <!-- 💶 DOVE RICEVI GLI EURO (7 dic 2026, idea di Alan): i dati per
-           ricevere gli euro (bonifico, Revolut, Satispay, TWINT) scritti
-           UNA volta. Sono gli stessi del ricordo del P2P (`recapitiMiei`,
-           solo su questo telefono): lo scambio li trova gia' scritti, e il
-           salvadanaio (versione di Alan) li manda a chi paga
-           (`renderDatiEuro`). La riga sotto il titolo (8 dic 2026, Andrea:
-           «non si capisce dove ricevi gli euro, che cosa hai inteso?»)
-           dice a cosa servono. -->
-      <div class="acc" id="accDatiEuro" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accDatiEuro')"><span class="em">💶</span><span class="tit2"><span>Dove ricevi gli euro <span class="conta" id="datiEuroConta"></span></span><small>IBAN, Revolut, Satispay: dove ti pagano quando vendi sats.</small></span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="datiEuroBlocco"></div></div>
-      </div>
-
-
-      <!-- 📥 COME RICEVI (9 nov 2026 sera, Andrea: «perché mi hai messo
-           tutto nella sezione onchain?», scelta sulla carta «Voce nuova
-           Come ricevi»). Le due righe «Quando ti pagano in Lightning /
-           on-chain, ricevi in» riguardano anche chi usa solo Lightning:
-           dentro «On-chain» non le cercava nessuno. In «On-chain» restano
-           dove ricevi, la chiave e le 12 parole. Si accende con lo swap
-           automatico o col cambio in Lightning (`renderComeRicevi`). -->
-      <div class="acc" id="accComeRicevi" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accComeRicevi')"><span class="em">📥</span>Come ricevi<span class="fr">▾</span></button>
-        <div class="acc-b"><div id="swapAutoBlocco"></div><div id="onchainModoProfilo"></div></div>
-      </div>
-
-      <!-- 🔑 IL WALLET DI BARATTOLO (29 ott 2026, cantiere parole-uniche,
-           Alan: «dove vedo la parte LN deve esserci una sezione che
-           mostri il wallet di Barattolo per la composizione del multisig
-           e dove poter ricevere i fondi on-chain»). Il cassetto degli
-           incassi on-chain qui sotto si allarga: la chiave (la parte che
-           entra nei 2-di-3), dove ricevi on-chain, le 12 parole a
-           richiesta col backup, e i cambi da ritrovare. Le parole NON si
-           mostrano piu' dentro il cambio: stanno qui. L'id resta
-           `accOnchainIncasso`, perche' lo aprono «Completa il profilo» e
-           gli ordini. Si accende col cancello dell'on-chain (`myOnchain`)
-           O con quello del cambio (`swapAcceso`): le parole servono a
-           tutti e due.
-           ₿ GLI INCASSI ON-CHAIN NEL PROFILO (27 ott 2026, Andrea: «il
-           venditore deve poter configurare nel profilo dove ricevere i
-           fondi, un indirizzo o una xpub»). Era una porta verso la
-           pagina On-chain; dal secondo giro della stessa sera e' un
-           CASSETTO col campo dentro (Andrea: «nello stesso posto deve
-           poter incollare un indirizzo, con controllo che indichi se va
-           bene e se non è già stato usato, o xpub»): la voce di
-           «Completa il profilo» apre questo. La scelta resta una sola,
-           firmata dal seme, la stessa della scheda Impostazioni. Si
-           accende col CANCELLO (`myOnchain`), come il resto dell'on-chain.
-           ₿ LA VOCE UNICA «On-chain» (9 nov 2026, cantiere nome-onchain,
-           Andrea: «chi vuole ricevere onchain cosa deve compilare? è
-           confusionario»). Il nome «Il wallet di Barattolo» non diceva
-           niente, e l'on-chain stava in due posti: la scelta «Quando vendi
-           in Lightning, ricevi» era dentro «Lightning address». Ora tutto
-           qui, nell'ordine in cui serve: in cima gli avvisi del wallet
-           (backup, due wallet), poi DOVE RICEVI (l'unica cosa da compilare),
-           poi le due scelte di come ricevi, in fondo la chiave e le 12
-           parole. La moneta è quella del Cambio (P2P_OC_MONETA), mai ⛓️. -->
-      <div class="acc" id="accOnchainIncasso" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accOnchainIncasso')"><span class="em"><span class="cambio-moneta btc p2p-oc-moneta" aria-hidden="true"><svg class="cambio-svg" viewBox="0 0 24 24"><g transform="rotate(13 12 12)"><path d="M8.3 6h4.4a2.9 2.9 0 0 1 .1 5.8H8.3"/><path d="M8.3 11.8h5.1a3.1 3.1 0 0 1 0 6.2H8.3"/><path d="M8.3 6v12"/><path d="M10.5 6V3.7"/><path d="M13.2 6V3.9"/><path d="M10.5 20.3V18"/><path d="M13.2 20.1V18"/></g></svg></span></span>On-chain<span class="fr">▾</span></button>
-        <div class="acc-b"><div id="walletBarattolo"></div><div id="onchainIncassoProfilo"></div><div id="walletParole"></div></div>
-      </div>
-
-      <div class="acc" id="accNwc">
-        <button class="acc-h" onclick="toggleAcc('accNwc')"><span class="em">👛</span>Wallet NWC (facoltativo)<span class="fr">▾</span></button>
-        <div class="acc-b">
-          <div id="nwcBlocco">
-            <div class="field" style="margin-top:16px" id="nwcCampo"><label>La stringa di connessione (NWC)</label>
-              <input id="nwcInput" type="password" placeholder="nostr+walletconnect://… (da Alby Hub, Coinos, Primal…)" autocomplete="off" spellcheck="false"></div>
-            <button class="btn ghost" style="margin-top:0" id="nwcBottone" onclick="collegaWallet()">⚡ Collega il wallet (NWC)</button>
-            <div style="margin-top:8px;font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">
-              Col wallet collegato paghi in un tocco («⚡ Compra
-              subito»), e nel P2P la fattura per ricevere i sats la fa
-              il wallet da solo. La stringa resta <b>solo nel tuo
-              browser</b>: Barattolo non la vede mai. Nella app del
-              wallet imposta un <b>limite di spesa</b> per questa
-              connessione — e se ti serve solo per il P2P, creala col
-              <b>solo permesso di ricevere</b> (make_invoice): così chi
-              la rubasse non potrebbe spendere niente.</div>
-            <div id="nwcStato"></div>
-          </div>
-        </div>
       </div>
         </div>
       </div>
@@ -26748,9 +26763,20 @@ function serieSettimanaHTML(s){
    /api/serie/classifica`, che vuole l'identita'). Qui si disegna e
    basta: posizioni, pari merito e chi non compare li ha gia' decisi
    lui. I pezzi che disegnano sono PURI, come quelli della serie. */
+/* (8 dic 2026, Andrea: «la classifica streak non farla vedere con un
+   tasto, ma mettila dentro dove c'e' il banner dei giorni») il bottone
+   d'oro e' caduto: la porta e' la SETTIMANA stessa, tutta toccabile, con
+   in fondo una riga sottile «Classifica Streak ›» che dice dove porta.
+   Stesso nome e stessa fiamma del foglio. Poco dopo (Andrea: «metti i
+   12 giorni di fila con il record dentro il banner dello streak, li'
+   buttato fuori non mi piace») dentro sale anche la riga della serie,
+   in cima: un riquadro solo, riga + settimana + porta. */
 function serieClassificaPortaHTML(s){
   if (!serieBusta(s)) return '';
-  return `<button type="button" class="serie-cl-porta" onclick="apriSerieClassifica()">${SERIE_FIAMMA}<span style="flex:1;min-width:0">Classifica Streak</span><span class="cl-fr" aria-hidden="true">›</span></button>`;
+  return `<div class="serie-sett-porta" role="button" tabindex="0" onclick="apriSerieClassifica()" `
+    + `onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();apriSerieClassifica()}">`
+    + `${serieRigaHTML(s)}${serieSettimanaHTML(s)}<div class="serie-sett-cl">${SERIE_FIAMMA}<span>Classifica Streak</span>`
+    + `<span class="cl-fr" aria-hidden="true">›</span></div></div>`;
 }
 /* LA CLASSIFICA DEL MERCATINO NEL PROFILO (23 nov 2026, Andrea: «quel
    toggle della classifica lo metti nel profilo, sotto al tasto
@@ -53938,11 +53964,12 @@ function renderProfilo(){
       ${tondi}
       ${barraXpMiaHTML(myLivello, myXp, myAffari, myScalaLivelli)}
     </div>
-    ${/* la serie dei giorni, fuori dalla card (8 dic 2026): sopra la settimana */
-      serieRigaHTML(mySerie)}
-    ${serieSettimanaHTML(mySerie)}
-    ${serieClassificaPortaHTML(mySerie)}
-    ${mercatoClassificaPortaHTML()}
+    ${/* (8 dic 2026, Andrea: «il podio di barattolo mettilo sotto la
+         card, perche' rispecchia i punti di me stesso») */
+      mercatoClassificaPortaHTML()}
+    ${/* la serie dei giorni: «N giorni di fila · record», la settimana e
+         la Classifica Streak, tutto in un riquadro solo (8 dic 2026) */
+      serieClassificaPortaHTML(mySerie)}
     ${guidaWalletBoxHTML()}`;
   /* LA FOTO DELLA TESTATA APRE «I TUOI ACCOUNT» (16 ott 2026, dal campo:
      «il doppio tocco sulla foto non fa niente»): sul telefono il tappo

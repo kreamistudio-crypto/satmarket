@@ -27018,8 +27018,14 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   con l'id `grpCatalogo` (lo legge il «Promuovi»); `grpSpedizioni` non
   c'e' piu' e `apriCorrieriDaUrl` apre `grpCatalogo`. «Wallet e incassi»
   tiene Lightning address, «💶 Dove ricevi gli euro» (con la riga che
-  dice a cosa serve), Come ricevi, On-chain, NWC. Vedi CANTIERI, «Un
-  $₿aratto solo nel Profilo».
+  dice a cosa serve), Come ricevi, On-chain, NWC. Nella testata, sotto
+  la card, viene prima «Il Podio di Barattolo» (`mercatoClassificaPortaHTML`),
+  poi il riquadro della serie, che E' la porta della Classifica
+  Streak: `serieClassificaPortaHTML` avvolge `serieRigaHTML` e
+  `serieSettimanaHTML` in `.serie-sett-porta` (role button) con la riga
+  «Classifica Streak ›» in fondo; «Wallet e incassi» sta subito dopo
+  «Quando vendi»; il bottone d'oro a parte non c'e'
+  piu'. Vedi CANTIERI, «Un $₿aratto solo nel Profilo».
   PWA installabile (lug 2026, Fase 1 del percorso PWA→APK→Zapstore;
   percorso ormai completo: Fase 2 = icona adattiva, Fase 3 =
   «Distribuzione dell'APK», più sotto): `manifest.json` (id/

@@ -54,14 +54,14 @@ Nome e foto: di serie vengono dal tuo profilo Telegram o Nostr. La foto la scegl
 <!-- pezzo libro-005 | libro -->
 ## Libro · Entrare e il profilo (3/9)
 
-Il Profilo sul computer (il sito aperto nel browser, col mouse), dal 6 dicembre 2026: sta su due colonne al centro dello schermo. A sinistra la tua scheda (nome, livello, recensioni), i giorni di fila, «Classifica Streak» e il Podio, che restano fermi mentre scorri; a destra i cassetti uno sotto l'altro, come sul telefono, con «Tutorial» ed «Esci» in fondo. Aprendo un cassetto si allunga solo lui. Prima i cassetti stavano in una griglia a quattro colonne di altezze diverse. Sul telefono, nella Mini App e sui tablet non cambia niente.
+Il Profilo sul computer (il sito aperto nel browser, col mouse), dal 6 dicembre 2026: sta su due colonne al centro dello schermo. A sinistra la tua scheda (nome, livello, recensioni), il Podio, i giorni di fila con la «Classifica Streak», che restano fermi mentre scorri; a destra i cassetti uno sotto l'altro, come sul telefono, con «Tutorial» ed «Esci» in fondo. Aprendo un cassetto si allunga solo lui. Prima i cassetti stavano in una griglia a quattro colonne di altezze diverse. Sul telefono, nella Mini App e sui tablet non cambia niente.
 
-Nel Profilo si impostano le cose che servono a vendere e a scambiare: soprattutto l'indirizzo Lightning per incassare (voce «Lightning address»), il wallet collegato con NWC (facoltativo) e gli avvisi. Chi usa anche i bitcoin on-chain trova altre due voci: «📥 Come ricevi» e «₿ On-chain» (vedi «Bitcoin on-chain»). In cima al Profilo, «Completa il profilo» elenca le voci che mancano; dal 7 dicembre 2026 le voci già fatte restano in fondo, con la ✅ («Dove ricevi on-chain: fatto, lo cambi qui»): un tocco apre il cassetto giusto, dove si cambia l'indirizzo. L'indirizzo on-chain si cambia in «Wallet e incassi» → «₿ On-chain», sotto «Dove ricevi i bitcoin». Quando tutto è fatto, «Completa il profilo» sparisce. Come è ordinato il Profilo (dall'8 dicembre 2026): sotto la propria scheda c'è il gruppo nero «$₿aratto» (col logo e la scritta «Paga e vendi in euro»), con dentro due parti: «Quando compri» («💶 Paga in euro», la valuta di chi paga in euro: si vede solo a chi può pagare anche in franchi) e «Quando vendi» («🏷 Offri la commissione» e «🐷 Salvadanaio»). Poi i gruppi «Quando vendi» (gli annunci, «Carica tanti annunci insieme», come spedisci, spedizione gratis, sconti, codici sconto e premi fedeltà: prima erano due gruppi, «Annunci» e «Spedizioni e sconti»), «Il tuo negozio», «Quando compri», «Wallet e incassi» (Lightning address, «💶 Dove ricevi gli euro», «📥 Come ricevi», «₿ On-chain», «Wallet NWC»), «Livello e recensioni», «Impostazioni» e «Aiuto».
+Nel Profilo si impostano le cose che servono a vendere e a scambiare: soprattutto l'indirizzo Lightning per incassare (voce «Lightning address»), il wallet collegato con NWC (facoltativo) e gli avvisi. Chi usa anche i bitcoin on-chain trova altre due voci: «📥 Come ricevi» e «₿ On-chain» (vedi «Bitcoin on-chain»). In cima al Profilo, «Completa il profilo» elenca le voci che mancano; dal 7 dicembre 2026 le voci già fatte restano in fondo, con la ✅ («Dove ricevi on-chain: fatto, lo cambi qui»): un tocco apre il cassetto giusto, dove si cambia l'indirizzo. L'indirizzo on-chain si cambia in «Wallet e incassi» → «₿ On-chain», sotto «Dove ricevi i bitcoin». Quando tutto è fatto, «Completa il profilo» sparisce. Come è ordinato il Profilo (dall'8 dicembre 2026): sotto la propria scheda ci sono «Il Podio di Barattolo» e il riquadro dei giorni di fila, poi il gruppo nero «$₿aratto» (col logo e la scritta «Paga e vendi in euro»), con dentro due parti: «Quando compri» («💶 Paga in euro», la valuta di chi paga in euro: si vede solo a chi può pagare anche in franchi) e «Quando vendi» («🏷 Offri la commissione» e «🐷 Salvadanaio»). Poi i gruppi «Quando vendi» (gli annunci, «Carica tanti annunci insieme», come spedisci, spedizione gratis, sconti, codici sconto e premi fedeltà: prima erano due gruppi, «Annunci» e «Spedizioni e sconti»), «Wallet e incassi» (dove arrivano i soldi quando vendi: Lightning address, «💶 Dove ricevi gli euro», «📥 Come ricevi», «₿ On-chain», «Wallet NWC»), «Il tuo negozio», «Quando compri», «Livello e recensioni», «Impostazioni» e «Aiuto».
 
 <!-- pezzo libro-006 | libro -->
 ## Libro · Entrare e il profilo (4/9)
 
-La serie dei giorni (se nelle REGOLAZIONI del pannello «Serie dei giorni» è accesa): nel Profilo, subito sotto la card col tuo nome (fino all'8 dicembre 2026 stava dentro la card, sotto le stelle), c'è una fiamma con scritto quanti giorni di fila hai aperto Barattolo e il tuo record, per esempio «5 giorni di fila · record 12»; subito sotto ci sono gli ultimi sette giorni, accesi quelli della serie. Conta aprire Barattolo da dentro il tuo account, almeno una volta al giorno, da Telegram, dal sito o dall'app: contano i giorni, non quante volte. Il giorno è quello italiano, da mezzanotte a mezzanotte. Se salti un giorno la serie riparte da 1 e il record resta. È solo un contatore: non dà XP, livelli, sconti né premi, e sul tuo negozio e sul profilo che vedono gli altri non compare. Sotto i sette giorni c'è il bottone «Classifica Streak» con la fiamma (fino al 17 nov sera si chiamava «Classifica dei giorni di fila»): mostra chi ha la fila più lunga ancora accesa (nome, foto e giorni), la vede solo chi è entrato in Barattolo, ci si entra dal secondo giorno di fila e a pari giorni la posizione è la stessa (per questo all'inizio, quando tutti hanno gli stessi giorni, sono tutti 1°; le posizioni si separano quando le serie diventano diverse); accanto a ognuno c'è sempre il numero della posizione, e la medaglia 🥇🥈🥉 solo ai primi tre posti se quel posto è diviso al più da tre persone; escono le prime 50 righe, e chi sta più giù vede la sua posizione a parte. Chi non vuole comparire accende «🏆 Non mostrarmi in classifica» nel Profilo (dove c'è il livello): esce da questa classifica e da quella del mercatino, e la sua serie continua a vederla lui. Al primo accesso del giorno, dal secondo giorno di fila, compare per un attimo un saluto con il numero. La prima volta del giorno che apri il Profilo, il cerchio di oggi si accende piano come una brace e il numero dei giorni sale da ieri a oggi (per esempio da 4 a 5): succede una volta al giorno, ed è solo un'animazione. Il bot non manda promemoria per non farla scadere.
+La serie dei giorni (se nelle REGOLAZIONI del pannello «Serie dei giorni» è accesa): nel Profilo, subito sotto la card col tuo nome (fino all'8 dicembre 2026 stava dentro la card, sotto le stelle), c'è un riquadro con in cima una fiamma e scritto quanti giorni di fila hai aperto Barattolo e il tuo record, per esempio «5 giorni di fila · record 12»; subito sotto, nello stesso riquadro, gli ultimi sette giorni, accesi quelli della serie. Dall'8 dicembre 2026, sopra la serie e subito sotto la card, c'è «Il Podio di Barattolo» (la classifica del mercatino, prima stava più in basso). Conta aprire Barattolo da dentro il tuo account, almeno una volta al giorno, da Telegram, dal sito o dall'app: contano i giorni, non quante volte. Il giorno è quello italiano, da mezzanotte a mezzanotte. Se salti un giorno la serie riparte da 1 e il record resta. È solo un contatore: non dà XP, livelli, sconti né premi, e sul tuo negozio e sul profilo che vedono gli altri non compare. Il riquadro dei sette giorni è anche la porta della «Classifica Streak»: in fondo ha una riga con la fiamma, «Classifica Streak ›», e toccando il riquadro si apre (fino all'8 dicembre 2026 era un bottone dorato a parte sotto i sette giorni; fino al 17 nov sera si chiamava «Classifica dei giorni di fila»). La classifica mostra chi ha la fila più lunga ancora accesa (nome, foto e giorni), la vede solo chi è entrato in Barattolo, ci si entra dal secondo giorno di fila e a pari giorni la posizione è la stessa (per questo all'inizio, quando tutti hanno gli stessi giorni, sono tutti 1°; le posizioni si separano quando le serie diventano diverse); accanto a ognuno c'è sempre il numero della posizione, e la medaglia 🥇🥈🥉 solo ai primi tre posti se quel posto è diviso al più da tre persone; escono le prime 50 righe, e chi sta più giù vede la sua posizione a parte. Chi non vuole comparire accende «🏆 Non mostrarmi in classifica» nel Profilo (dove c'è il livello): esce da questa classifica e da quella del mercatino, e la sua serie continua a vederla lui. Al primo accesso del giorno, dal secondo giorno di fila, compare per un attimo un saluto con il numero. La prima volta del giorno che apri il Profilo, il cerchio di oggi si accende piano come una brace e il numero dei giorni sale da ieri a oggi (per esempio da 4 a 5): succede una volta al giorno, ed è solo un'animazione. Il bot non manda promemoria per non farla scadere.
 
 <!-- pezzo libro-007 | libro -->
 ## Libro · Entrare e il profilo (5/9)
@@ -1556,20 +1556,6 @@ ZIP delle foto (se nel file hai scritto i nomi)
 🎁Sconto sugli articoli ▾
 🎟Codici sconto ▾
 🎀Premi fedeltà ▾
-Il tuo negozio▾
-📊I numeri del negozio ▾
-👁Guarda il tuo negozio›
-🖼Banner del negozio ▾
-🔗Link del negozio ▾
-🌴Negozio in ferie ▾
-🏪Cassa in negozio›
-🎯Raccolte fondi›
-</>Mettilo sul tuo sito›
-🏪Pacchi al tuo punto ▾
-Quando compri▾
-🫙Nel tuo barattolo ▾
-🔎Avvisi di ricerca ▾
-📍I tuoi punti di ritiro ▾
 Wallet e incassi▾
 ⚡Lightning address▾
 💶Dove ricevi gli euro IBAN, Revolut, Satispay: dove ti pagano quando vendi sats.▾
@@ -1586,6 +1572,20 @@ La stringa di connessione (NWC)
  connessione — e se ti serve solo per il P2P, creala col
  solo permesso di ricevere (make_invoice): così chi
  la rubasse non potrebbe spendere niente.
+Il tuo negozio▾
+📊I numeri del negozio ▾
+👁Guarda il tuo negozio›
+🖼Banner del negozio ▾
+🔗Link del negozio ▾
+🌴Negozio in ferie ▾
+🏪Cassa in negozio›
+🎯Raccolte fondi›
+</>Mettilo sul tuo sito›
+🏪Pacchi al tuo punto ▾
+Quando compri▾
+🫙Nel tuo barattolo ▾
+🔎Avvisi di ricerca ▾
+📍I tuoi punti di ritiro ▾
 Livello e recensioni▾
 ⭐Recensioni ricevute ▾
 🎖Livello e titolo ▾
@@ -4182,7 +4182,7 @@ pubblico: sì
 <!-- pezzo novita-267 | novita -->
 ## Novità · 2026-12-08 · profilo-cassetti
 
-frase: Il Profilo è più ordinato. In cima, sotto la tua scheda, c'è un solo tasto nero $₿aratto: dentro trovi «Quando compri» (in che valuta paghi) e «Quando vendi» («Offri la commissione» e il Salvadanaio). E «Annunci» con «Spedizioni e sconti» ora sono un gruppo solo, «Quando vendi», gemello di «Quando compri».
-dove: scheda Profilo, il gruppo nero «$₿aratto» sotto la tua scheda e il gruppo «Quando vendi».
+frase: Il Profilo è più ordinato. Sotto la tua scheda c'è il Podio di Barattolo, e la Classifica Streak si apre toccando i sette giorni. Poi un solo tasto nero $₿aratto: dentro «Quando compri» (in che valuta paghi) e «Quando vendi» («Offri la commissione» e il Salvadanaio). «Annunci» e «Spedizioni e sconti» ora sono un gruppo solo, «Quando vendi».
+dove: scheda Profilo: il Podio sotto la tua scheda, il riquadro dei sette giorni, il gruppo nero «$₿aratto» e il gruppo «Quando vendi».
 leva: nessuna
 pubblico: sì

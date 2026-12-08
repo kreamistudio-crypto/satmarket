@@ -22036,9 +22036,12 @@ def prove_barattolo_in_striscia():
           "leva e mai in DEMO o in vetrina", (True, True),
           ("if (!myClassifica || DEMO || VETRINA) return '';" in _mp,
            'onclick="apriClassifica()"' in _mp))
-    prova("...subito sotto la Classifica Streak", True,
-          "${serieClassificaPortaHTML(mySerie)}\n    ${mercatoClassificaPortaHTML()}"
-          in mini)
+    # (8 dic 2026, Andrea: «il podio di barattolo mettilo sotto la card,
+    # perche' rispecchia i punti di me stesso») non piu' sotto la Streak
+    prova("...subito sotto la card, prima della serie dei giorni", True,
+          bool(re.search(r"barraXpMiaHTML\([^)]*\)\}\s*</div>\s*\$\{/\*[^*]*\*/\s*"
+                         r"mercatoClassificaPortaHTML\(\)\}\s*\$\{/\*[^*]*\*/\s*serieClassificaPortaHTML\(mySerie\)\}",
+                         mini)))
     prova("...e si chiama come ha scelto Andrea", True,
           ">Il Podio di Barattolo</span>" in _mp)
     # LA FASCIA «FASE DI TEST» NON C'E' PIU' (23 nov 2026, Andrea), e al
@@ -133168,10 +133171,12 @@ def prove_profilo_elegante():
     # --- 1) L'ORDINE DEI CASSETTI, deciso con Andrea ---
     # (8 dic 2026, «un cassetto solo») in cima il gruppo nero di
     # $₿aratto, poi «Quando vendi» (ex «Annunci» + «Spedizioni e sconti»)
+    # e subito dopo «Wallet e incassi» (Andrea: «vicino a quando vendi
+    # [...] per ordine di logica»)
     ordine = re.findall(r'<div class="grp(?: [^"]*)?" id="([^"]+)"', vista)
     prova("i cassetti principali, nell'ordine deciso",
-          ["grpSbaratto", "grpChecklist", "grpCatalogo", "grpNegozio",
-           "grpCompri", "grpIncassi", "grpLivello", "grpImpostazioni",
+          ["grpSbaratto", "grpChecklist", "grpCatalogo", "grpIncassi",
+           "grpNegozio", "grpCompri", "grpLivello", "grpImpostazioni",
            "grpSupporto", "grpAdmin"], ordine)
     prova("...e nessuno nasce aperto", 0, len(re.findall(
         r'<div class="grp[^"]*\bopen\b', vista)))
@@ -239040,7 +239045,9 @@ def prove_guida_wallet():
           "giorni della serie, e' verde (--trust-soft, non l'arancio della "
           "serie), apre la guida «incassa» e compare solo senza indirizzo",
           (True, True, True, True, True),
-          (mini.index("${serieSettimanaHTML(mySerie)}") < mini.index("${guidaWalletBoxHTML()}"),
+          # (8 dic 2026, profilo-cassetti) i sette giorni stanno dentro
+          # il riquadro della serie, che e' la porta della Classifica Streak
+          (mini.index("serieClassificaPortaHTML(mySerie)}") < mini.index("${guidaWalletBoxHTML()}"),
            "background:var(--trust-soft)" in _bc and "--sats" not in _bc,
            "apriGuidaWallet('incassa')" in _bx,
            "if (myLnAddress) return '';" in _bx,
@@ -242383,23 +242390,27 @@ def prove_serie_giorni():
               # classifica dei giorni di fila
               # (8 dic 2026, card-profilo-xp) la riga della serie esce
               # dalla card e sta sopra la settimana
+              # (8 dic 2026, profilo-cassetti, Andrea) subito sotto la card
+              # il Podio di Barattolo; poi la riga della serie e la
+              # settimana, che E' la porta della Classifica Streak
               r'\$\{tondi\}\s*\$\{barraXpMiaHTML\([^)]*\)\}\s*</div>\s*'
-              r'\$\{/\*[^*]*\*/\s*serieRigaHTML\(mySerie\)\}\s*'
-              r'\$\{serieSettimanaHTML\(mySerie\)\}\s*'
-              r'\$\{serieClassificaPortaHTML\(mySerie\)\}\s*'
-              # (23 nov 2026, scoprire-quadrati) e subito sotto il Podio
-              # di Barattolo, la classifica del mercatino scesa dalla testa
-              r'\$\{mercatoClassificaPortaHTML\(\)\}\s*'
+              # e poco dopo anche la riga della serie entra nel riquadro
+              r'\$\{/\*[^*]*\*/\s*mercatoClassificaPortaHTML\(\)\}\s*'
+              r'\$\{/\*[^*]*\*/\s*serieClassificaPortaHTML\(mySerie\)\}\s*'
               r'\$\{guidaWalletBoxHTML\(\)\}`;', rp)))
     prova("la busta arriva da /api/me, e l'orecchio del ritorno si accende li'",
           True, "    serieArrivata(me.serie, 1600);\n    serieAscolta();\n" in mini)
     # (8 dic 2026, card-profilo-xp) nel Profilo esce dalla card e sta
     # sopra la settimana: un posto solo, ed e' il Profilo
+    # (8 dic 2026, profilo-cassetti; Andrea: «metti i 12 giorni di fila
+    # con il record dentro il banner dello streak») la riga sta in cima
+    # al riquadro della settimana, che e' la porta della Classifica Streak
     prova("in pubblico non c'e': il negozio e il riquadro del venditore non "
-          "la disegnano (nel Profilo sta sotto la card)", 0,
-          mini.count("${serieRigaHTML("))
-    prova("...e la riga la disegna un posto solo, fuori dalla card", 1,
-          mini.count("serieRigaHTML(mySerie)}\n    ${serieSettimanaHTML(mySerie)}"))
+          "la disegnano; la disegnano solo il riquadro della serie nel "
+          "Profilo, in cima, e la stradina (pagina tua)", [2, True],
+          [len(re.findall(r"(?<!function )serieRigaHTML\(", mini)),
+           "+ `${serieRigaHTML(s)}${serieSettimanaHTML(s)}"
+           in pezzo_js(mini, "function serieClassificaPortaHTML(s){", "\n}\n")])
     prova("il guscio del saluto c'e', fuori dal tocco", [True, True],
           ['<div class="serie-festa" id="serieFesta" role="status" aria-live="polite"></div>' in mini,
            bool(re.search(r"\.serie-festa\{[^}]*pointer-events:none", mini))])
@@ -242818,12 +242829,19 @@ def prove_serie_classifica():
 
     # ---- il client ----
     mini = open("miniapp.html", encoding="utf-8").read()
-    prova("la porta sta nel Profilo, sotto la settimana", True,
-          "    ${serieSettimanaHTML(mySerie)}\n    ${serieClassificaPortaHTML(mySerie)}\n" in mini)
+    # (8 dic 2026, Andrea: «non farla vedere con un tasto, mettila dentro
+    # dove c'e' il banner dei giorni») la porta E' la settimana
+    _porta = pezzo_js(mini, "function serieClassificaPortaHTML(s){", "\n}\n")
+    prova("la porta sta nel Profilo, ed e' la settimana stessa: un posto solo "
+          "disegna la settimana, ed e' la porta", [True, 1, 1, True],
+          ["serieClassificaPortaHTML(mySerie)}" in mini,
+           mini.count("${serieSettimanaHTML("),
+           len(re.findall(r"(?<!function )serieSettimanaHTML\(\w+\)", mini)),
+           '<div class="serie-sett-porta" role="button" tabindex="0" onclick="apriSerieClassifica()" ' in _porta])
     prova("il nome e' «Classifica Streak» (17 nov notte, scelta di Andrea), con "
           "la fiamma DISEGNATA sul bottone e nel titolo del foglio: nessuna coppa",
           [True, True, True, False],
-          ['${SERIE_FIAMMA}<span style="flex:1;min-width:0">Classifica Streak</span>' in mini,
+          ['<div class="serie-sett-cl">${SERIE_FIAMMA}<span>Classifica Streak</span>' in mini,
            '<h3><span id="serieClassificaFiamma"></span>Classifica Streak</h3>' in mini,
            "fiamma.innerHTML = SERIE_FIAMMA;" in mini,
            "🏆" in mini[mini.index('id="serieClassificaSheet"'):mini.index("La pastiglia del gesto «tira")]
@@ -242878,13 +242896,16 @@ def prove_serie_classifica():
     banco = (pezzo_js(mini, "const esc = s =>", "));") + "));\n"
              "const SERIE_FIAMMA = '<svg></svg>';\n"
              "const serieBusta = s => (s && s.giorni >= 1) ? s : null;\n"
+             "const serieSettimanaHTML = s => '<div class=\"serie-sett\">7</div>';\n"
+             "const serieRigaHTML = s => '<div class=\"serie-riga\">12</div>';\n"
              "const volti = []; function voltoHTML(p, cls, o){ volti.push([p.nome, p.avatar, cls]); return '<i class=\"' + cls + '\"></i>'; }\n"
              + pezzi + """
 const testo = h => h.replace(/<svg><\\/svg>/g, '🔥').replace(/<[^>]+>/g, ' ').replace(/\\s+/g, ' ').trim();
 const V = (posizione, nome, giorni, io) => ({posizione, nome, avatar: '', giorni, io: !!io});
 const out = {};
 out.porta = [serieClassificaPortaHTML(null), /onclick="apriSerieClassifica\\(\\)"/.test(serieClassificaPortaHTML({giorni: 1})),
-             testo(serieClassificaPortaHTML({giorni: 3}))];
+             testo(serieClassificaPortaHTML({giorni: 3})),
+             /^<div class="serie-sett-porta"[^>]*><div class="serie-riga">12<\\/div><div class="serie-sett">/.test(serieClassificaPortaHTML({giorni: 3}))];
 out.righe = [testo(serieClassificaRigaHTML(V(1, 'Ada', 9))), testo(serieClassificaRigaHTML(V(3, 'Bruno', 5))),
              testo(serieClassificaRigaHTML(V(4, 'Carla', 5, true))), testo(serieClassificaRigaHTML(V(21, '', 2)))];
 out.io = [/serie-cl-riga io/.test(serieClassificaRigaHTML(V(4, 'Carla', 5, true))), /serie-cl-riga io/.test(serieClassificaRigaHTML(V(4, 'Carla', 5)))];
@@ -242910,7 +242931,7 @@ console.log(JSON.stringify(out));
         salta("il banco del foglio della classifica", "node assente")
         return
     prova("la porta: niente senza serie, c'e' dal primo giorno, e dice cos'e'",
-          ["", True, "🔥 Classifica Streak ›"], o.get("porta"))
+          ["", True, "12 7 🔥 Classifica Streak ›", True], o.get("porta"))
     prova("le righe: il numero SEMPRE, la medaglia accanto ai primi tre posti; "
           "il nome, «tu» sulla propria, i giorni con la fiamma",
           ["🥇 1° Ada 🔥9", "🥉 3° Bruno 🔥5", "4° Carla tu 🔥5", "21° — 🔥2"], o.get("righe"))
