@@ -12361,12 +12361,20 @@
   /* i distintivi nella card: medaglie d'oro tonde con l'emoji AL CENTRO
      (Andrea, sulla bozza: «i loghi dentro i badge non sono centrati»):
      la scatola e' una griglia che centra, e l'emoji ha riga 1 */
-  .seller.cine .sfilza{gap:4px;vertical-align:3px}
-  .seller.cine .sfilza .medaglia{width:22px;height:22px;border-radius:50%;
-    display:inline-grid;place-items:center;font-size:12px;line-height:1;text-align:center;
-    background:radial-gradient(circle at 35% 30%,#FFE28A,#E8A317 70%,#B87A0A);
-    box-shadow:0 1px 4px rgba(0,0,0,.4)}
-  .seller.cine .sfilza .medaglia.piu{color:#3A2408}
+  /* ...E DAL 8 DIC SERA SENZA SFONDO (Andrea, in produzione: «i toggle
+     così con lo sfondo giallo non mi piacciono [...] le icone senza gli
+     sfondi, piccoli così»), poi «con un leggero sfondo dietro, però non
+     come era prima»: un tondino appena acceso, col filo, nella riga
+     delle icone (`.cine-icone`) sotto le stelle */
+  .seller.cine .sfilza{gap:6px;vertical-align:0}
+  .seller.cine .sfilza .medaglia{width:24px;height:24px;border-radius:50%;
+    display:inline-grid;place-items:center;font-size:13px;line-height:1;text-align:center;
+    background:rgba(255,200,120,.10);box-shadow:inset 0 0 0 1px rgba(255,200,120,.16);padding:0}
+  .seller.cine .sfilza .medaglia.piu{color:#E9D2B0;font-size:12px;font-weight:800}
+  /* LA RIGA DELLE ICONE: il pallino Nostr e i distintivi, sotto le stelle */
+  .seller.cine .cine-icone{display:flex;align-items:center;gap:6px;margin-top:5px;line-height:1}
+  .seller.cine .cine-icone .ico-nostr{width:15px;height:15px;display:block}
+  .seller.cine .cine-icone .sfilza{margin-left:0}
   /* «Lv. 3» accanto al nome, prima dei distintivi (8 dic 2026): quel che
      di te vede chi guarda da fuori */
   .lv-pill{display:inline-block;vertical-align:4px;margin-left:8px;padding:2px 8px;
@@ -12405,39 +12413,27 @@
   .seller.cine.mini .titolo-riga{font-size:13px;margin-top:1px}
   .seller.cine.mini .rep{font-size:12.5px}
   .seller.cine.mini .seller-porta > span:last-child{color:#E9D2B0 !important}
-  .seller.cine.mini .sfilza .medaglia{width:19px;height:19px;font-size:10.5px}
+  .seller.cine.mini .sfilza .medaglia{width:21px;height:21px;font-size:11.5px}
   .seller.cine.mini .lv-pill,.p2p-chi-riga.cine .lv-pill{font-size:11px;padding:1px 7px;vertical-align:3px;margin-left:6px}
-  /* I TONDI IN ALTO A DESTRA (8 dic 2026, Andrea sulle foto: «quel toggle
-     di Telegram [...] fa allargare la card inutilmente [...] mettimelo
-     leggermente più piccolo e mettimelo in alto a destra»). Nelle card
-     cinema la fila dei tondi non va piu' a capo in fondo (la riga in piu'
-     allungava la card): sta nell'angolo, da 32px invece di 40, e un
-     tassello che galleggia in cima a `.who` tiene il nome lontano da
-     loro (largo quanto dice `tondiClasse`, con `.t2`/`.t3`/`.t4`); le righe sotto si prendono tutta la larghezza. L'area di tocco
-     resta 44 (il ::after sporge 6px per lato) e fra due vicini, col gap
-     di 12, le aree non si toccano. */
-  .seller.cine.con-tondi > .tondi{position:absolute;top:12px;right:12px;gap:12px;z-index:2}
+  /* I CONTATTI IN FONDO, IN UNA RIGA LORO (8 dic 2026 sera, Andrea in
+     produzione: «i toggle [...] si confondono insieme a tutto quanto. È
+     troppo disordinato [...] ritorniamo a metterli in basso»). Una regola
+     per tutte le card cinema, grande e piccola: in alto nome e Lv., poi
+     titolo, stelle e la riga delle icone, e i tondi (campanella,
+     Telegram, Nostr, link) in fondo, allineati alla colonna del testo,
+     sopra un filo sottile. Restano piccoli (32 invece di 40, chiesto il
+     pomeriggio: «leggermente più piccolo»); l'area di tocco resta 44 (il
+     ::after sporge 6px per lato) e col gap di 12 due vicini non si
+     toccano. Fino a stasera stavano nell'angolo in alto: con tre tondi il
+     nome restava stretto e la freccia «›» finiva sotto di loro. */
+  .seller.cine.con-tondi > .tondi-basso{flex:1 0 calc(100% - 78px);justify-content:flex-start;gap:12px;
+    margin-left:78px;padding-top:10px;border-top:1px solid rgba(255,220,170,.10)}
+  .seller.cine.mini.con-tondi > .tondi-basso{flex-basis:calc(100% - 60px);margin-left:60px;padding-top:9px}
   .seller.cine .tondo{width:32px;height:32px}
   .seller.cine .tondo::after{inset:-6px}
   .seller.cine .tondo.tg img{width:32px;height:32px}
   .seller.cine .tondo.nostr img{width:19px;height:19px}
   .seller.cine .tondo.link svg,.seller.cine .tondo.segui svg{width:17px;height:17px}
-  .seller.cine.con-tondi .who::before{content:'';float:right;width:24px;height:26px}
-  .seller.cine.con-tondi.t2 .who::before{width:68px}
-  .seller.cine.con-tondi.t3 .who::before{width:112px}
-  .seller.cine.con-tondi.t4 .who::before{width:156px}
-  /* ...E LA FRECCIA DELLA CARD PICCOLA RESTA FUORI DAI TONDI (8 dic 2026,
-     revisione della promozione): nell'altra parte di un ordine la porta
-     del negozio (`.seller-porta`, con la sua «›» in fondo) arrivava fin
-     sotto l'angolo dei tondi, e un tocco sulla freccia apriva la chat.
-     La porta si ferma prima dell'area di tocco dei tondi (12 dal bordo +
-     i cerchi + 6 di sporgenza, con 4 di respiro), e il nome non ha piu'
-     bisogno del tassello: la porta intera gli sta gia' a sinistra. */
-  .seller.cine.mini.con-tondi > .seller-porta{padding-right:40px}
-  .seller.cine.mini.con-tondi.t2 > .seller-porta{padding-right:84px}
-  .seller.cine.mini.con-tondi.t3 > .seller-porta{padding-right:128px}
-  .seller.cine.mini.con-tondi.t4 > .seller-porta{padding-right:172px}
-  .seller.cine.mini.con-tondi > .seller-porta .who::before{content:none}
   .p2p-chi-riga.cine{position:relative;overflow:hidden;padding:12px 14px;margin-top:6px;border-radius:20px;
     border:1px solid rgba(255,200,120,.12);background:linear-gradient(180deg,#33241A 0%,#1A191C 100%)}
   .p2p-chi-riga.cine::before{content:'';position:absolute;left:-10%;top:-30px;width:60%;height:150px;
@@ -17729,7 +17725,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '49f58b1045';
+const LINGUA_VER = '77442cffcd';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -26658,13 +26654,31 @@ const titoloRiga = (nome, liv, n = Math.max(0, Math.floor(Number(liv)) || 0)) =>
      ricevute» del Profilo, cosi' il conto anti-furbi resta a chi lo
      cerca. Le stelle si scrivono con la virgola, come ogni cifra di
      casa; Number() e' la cintura, come per v.rating. */
-/* QUANTI TONDI (8 dic 2026, card cinema): i tondi stanno in alto a destra e
-   il tassello accanto al nome si allarga con loro; la classe la scrive il
-   JS perche' `:has()` qui non si usa (le webview vecchie di Telegram).
-   Un tondo solo: `con-tondi` e basta, come prima. */
-const tondiClasse = t => {
-  const n = (String(t || '').match(/class="tondo /g) || []).length;
-  return n ? ' con-tondi' + (n > 1 ? ' t' + Math.min(n, 4) : '') : '';
+/* I TONDI DELLA CARD CINEMA TUTTI IN FONDO (8 dic 2026 sera, Andrea, dopo
+   aver provato il link e la campanella in alto e un contatto solo
+   nell'angolo: «rimettimi tutti i toggle come erano messi prima, in basso,
+   separati da una leggera linea sottile»). Campanella, Telegram, Nostr e
+   link in una riga loro in fondo alla card. `tondiCinema` resta il posto
+   unico che decide dove vanno: oggi tutto in `basso`. */
+function tondiCinema(t){
+  const b = String(t || '').match(/<button type="button" class="tondo [\s\S]*?<\/button>/g) || [];
+  return {
+    alto: '',
+    basso: b.length ? '<div class="tondi tondi-basso">' + b.join('') + '</div>' : '',
+    classe: b.length ? ' con-tondi' : '',
+  };
+}
+/* LA RIGA DELLE ICONE della card cinema (8 dic 2026 sera, Andrea: il
+   pallino Nostr accanto al «Lv.» «dovrebbe stare sotto»): pallino Nostr e
+   distintivi in una riga loro, sotto le stelle; vuota, non si disegna */
+/* IL TITOLO SENZA L'ICONA nelle card cinema (8 dic 2026 sera, Andrea: «le
+   icone a fianco veterano, oppure mercante pratico, oppure a fianco
+   fulmine, non le mettere perché si confondono poi con i badge»): via
+   quel che sta davanti alla prima lettera o cifra */
+const senzaIcona = t => String(t || '').replace(/^[^\p{L}\p{N}]+/u, '');
+const cineIcone = (...pezzi) => {
+  const dentro = pezzi.filter(Boolean).join('');
+  return dentro ? `<div class="cine-icone">${dentro}</div>` : '';
 };
 const lvPillola = (liv, n = Math.max(0, Math.floor(Number(liv)) || 0)) =>
   n ? `<span class="lv-pill">Lv.&nbsp;${n}</span>` : '';
@@ -35530,19 +35544,22 @@ function renderNegozio(v, annunci, feedback=[], esauriti=[]){
   /* sotto la testata del volo il banner non si disegna: la card ne ha
      preso il posto (26 nov 2026 sera, vedi voloNegozio) */
   const testataSu = !!negozioTestataDi.src && negozioTestataDi.chi === v.negozio;
+  const tc = tondiCinema(tondi);
   el('negozioHeader').innerHTML = `
     ${testataSu ? '' : bannerNegozio(v)}
     ${raccontoNegozio(v)}
-    <div class="seller cine${tondiClasse(tondi)}" style="margin-top:14px">
+    <div class="seller cine${tc.classe}" style="margin-top:14px">
       ${voltoHTML({nome: v.nome, avatar: v.avatar, negozio: v.negozio,
                    ignoto: true}, 'avatar', {tag: 'div'})}
-      <div class="who"><b>${esc(v.nome||'—')}${lvPillola(v.livello_numero)}${v.staff ? bollinoStaff() : ''}${badge}${fiducia}</b>
+      <div class="who"><b>${esc(v.nome||'—')}${lvPillola(v.livello_numero)}${v.staff ? bollinoStaff() : ''}</b>
         ${/* il titolo, o il nome del livello se non ne porta uno; il
              numero sta nella pillola accanto al nome (8 dic 2026) */
-          titoloRiga(v.titolo || v.livello || '', 0)}
+          titoloRiga(senzaIcona(v.titolo || v.livello), 0)}
         ${rep ? `<div class="rep">${rep}</div>` : ''}
+        ${/* il 🟣 e i distintivi sotto le stelle (8 dic 2026 sera) */
+          cineIcone(badge, fiducia)}
       </div>
-      ${tondi}
+      ${tc.alto}${tc.basso}
     </div>`;
   /* LE FERIE PROGRAMMATE (7 dic 2026): l'avviso «ordina entro» sotto la
      card di chi vende, solo nei giorni prima della chiusura */
@@ -43902,19 +43919,18 @@ function openDetail(id){
         ${voltoHTML({nome: l.seller, avatar: l.avatar, negozio: l.negozio,
                      ignoto: true}, 'avatar', {tag: 'div'})}
         <div class="who"><b>${esc(l.seller)}${lvPillola(l.sellerLivello)}</b>${
-          l.sellerStaff ? bollinoStaff() : ''}${
-          /* il 🟣 in fila coi badge, come nella testata del negozio:
-             solo l'icona — la verifica si racconta di la' */
-          l.sellerNpubOk?badgeNostr('Venditore verificato su Nostr'):''}${
-          /* la sfilza compatta (prime 4 + «+N»): il resto si scopre
-             nel negozio, dove porta gia' tutta la card. Niente tocco
-             qui dentro: il bersaglio resta uno solo. */
-          sfilzaDistintivi(l.distintivi, 4)}
-          ${titoloRiga(l.sellerTitolo)}
+          l.sellerStaff ? bollinoStaff() : ''}
+          ${titoloRiga(senzaIcona(l.sellerTitolo))}
           ${/* la card «proiettore» compatta (8 dic 2026): una stella sola */
             (r => r ? `<div class="rep">${r}</div>` : '')([
             Number(l.rating) > 0 ? `<span class="stars">★</span> ${Number(l.rating).toLocaleString('it-IT', {maximumFractionDigits: 1})}` : '',
             `${fmt(Number(l.sales) || 0)} vendite concluse`].filter(Boolean).join(' · '))}
+          ${/* il 🟣 e la sfilza compatta (prime 4 + «+N») nella riga delle
+               icone, sotto le stelle (8 dic 2026 sera): solo le icone — la
+               verifica e il resto si scoprono nel negozio. Niente tocco
+               qui dentro: il bersaglio resta uno solo. */
+            cineIcone(l.sellerNpubOk ? badgeNostr('Venditore verificato su Nostr') : '',
+                      sfilzaDistintivi(l.distintivi, 4))}
         </div>
         <span style="color:var(--muted);font-size:20px;font-weight:700">›</span>
       </div>
@@ -53970,14 +53986,8 @@ function renderProfilo(){
   /* L'import in blocco parla col server vero: in demo non esiste
      (il patto del blocco wallet) */
   if (el('accImport')) el('accImport').style.display = DEMO ? 'none' : '';
-  /* Al proprietario il 🟣 si mostra sempre: pieno se verificata,
-     spento (e con l'invito) se ancora da verificare — in pubblico
-     quello spento non esiste proprio */
-  const badge = myNpub
-    ? (myNpubVerified
-        ? badgeNostr('Npub verificata')
-        : badgeNostr('Npub da verificare: solo tu vedi questo badge, verificala dalla sezione 🆔 Nostr e identità', true))
-    : '';
+  /* (fino all'8 dic 2026 qui c'era il 🟣 del proprietario, pieno o
+     spento: tolto dalla propria card, vedi sotto) */
   /* Stelle solo con un rating vero: "0 ★" farebbe solo danno
      (stessa regola della vista negozio) */
   /* (14 nov 2026, recensioni-ricevute) le stelle sono una porta: il
@@ -54001,17 +54011,20 @@ function renderProfilo(){
      stessi non si scrive. Stessa condizione e stessa funzione del
      bottone grande che c'era («🔗 Il tuo negozio — condividi il link»). */
   const tondi = tondiVenditore('', '', '', (myUsername||myNegozio) ? 'mio' : '');
+  const tc = tondiCinema(tondi);
   box.innerHTML = `
-    <div class="seller cine${tondiClasse(tondi)}" style="margin-top:14px">
+    <div class="seller cine${tc.classe}" style="margin-top:14px">
       ${voltoHTML({nome: myNome || myUsername, avatar: myAvatar}, 'avatar',
                   {tag: 'div', chiave: 'io'})}
-      <div class="who"><b>${esc(nome)}${badge}</b>
+      <div class="who"><b>${/* niente pallino Nostr nella PROPRIA card (8 dic
+             2026 sera, Andrea: «non ha senso»): la verifica sta in «🆔
+             Nostr e identità» e in «Completa il profilo» */ esc(nome)}</b>
         ${/* il titolo scelto, o il nome del livello se non ne porti uno:
              il numero del livello lo dice la barra qui sotto */
-          titoloRiga(nomeTitolo(myTitolo) || (myLivello && myLivello.nome) || '', 0)}
+          titoloRiga(senzaIcona(nomeTitolo(myTitolo) || (myLivello && myLivello.nome)), 0)}
         ${rep ? `<div class="rep">${rep}</div>` : ''}
       </div>
-      ${tondi}
+      ${/* i contatti in fondo, sotto il filo (8 dic 2026 sera) */ tc.alto}${tc.basso}
       ${barraXpMiaHTML(myLivello, myXp, myAffari, myScalaLivelli)}
     </div>
     ${/* (8 dic 2026, Andrea: «il podio di barattolo mettilo sotto la
@@ -134746,18 +134759,20 @@ function cardParte(c, chi, opz){
   /* i CANALI PER SCRIVERSI li giudica la stessa fabbrica, senza il
      link: il tondo del negozio non e' un modo di parlarsi */
   const canali = !!tondiVenditore(c.telegram, c.npub, chi, '');
-  return '<div class="seller cine mini' + (typeof tondiClasse === 'function'
-      ? tondiClasse(tondi) : (tondi ? ' con-tondi' : '')) + '">'
+  /* i tondi in due posti, come nella card grande (8 dic 2026 sera) */
+  const tc = typeof tondiCinema === 'function' ? tondiCinema(tondi)
+    : {alto: '', basso: tondi, classe: tondi ? ' con-tondi' : ''};
+  return '<div class="seller cine mini' + tc.classe + '">'
     + '<div class="seller-porta"' + porta + '>'
     + voltoHTML(op.volto || Object.assign({ignoto: true}, c), 'avatar', {tag: 'div'})
     + '<div class="who"><b>' + esc(nome) + (typeof lvPillola === 'function' ? lvPillola(c.livello_numero) : '') + '</b>'
     + (c.staff ? bollinoStaff() : '')
-    + titoloRiga(c.titolo || c.livello || '', 0)
+    + titoloRiga((typeof senzaIcona === 'function' ? senzaIcona : String)(c.titolo || c.livello || ''), 0)
     + (rep.length ? '<div class="rep">' + rep.join(' · ') + '</div>' : '')
     + '</div>'
     + (porta ? '<span style="color:var(--muted);font-size:20px;font-weight:700">›</span>' : '')
     + '</div>'
-    + tondi
+    + tc.alto + tc.basso
     + '</div>'
     + (canali ? '' : (op.nota || ''));
 }
