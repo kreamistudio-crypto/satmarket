@@ -196302,11 +196302,19 @@ def prove_logo_compra_vendi():
     # piu' (un segno, un'ombra, un :hover, un :active) esce qui.
     mie = [(sel.strip(), corpo) for lista, corpo, _g in regole
            for sel in _dividi_css(lista) if "p2p-volta" in sel]
-    prova("le regole del bottone sono queste sei e basta: lui, il fuoco "
-          "da tastiera, le frasi fuori vista e il loro interruttore",
+    # DALLA VERSIONE G (8 dic 2026, Andrea: la testata come le vetrine)
+    # una settima: `#view-p2p .p2p-volta{margin:0 -2px}`, il barattolo
+    # piu' grande che si avvicina ai tasti. Solo un margine: niente segno,
+    # fondo o ombra sul bottone (l'ombra calda sta sulla pila, sotto).
+    prova("le regole del bottone sono queste sette e basta: lui, il fuoco "
+          "da tastiera, le frasi fuori vista, il loro interruttore e il "
+          "margine della versione G",
           [".p2p-volta", ".p2p-volta:focus-visible", ".p2p-volta .solo-voce",
            ".p2p-volta .su-vendi", "body.p2p-vendo .p2p-volta .su-compra",
-           "body.p2p-vendo .p2p-volta .su-vendi"], [s for s, _c in mie])
+           "body.p2p-vendo .p2p-volta .su-vendi", "#view-p2p .p2p-volta"],
+          [s for s, _c in mie])
+    prova("...e quella della versione G e' un margine e nient'altro",
+          "margin:0 -2px", dict(mie).get("#view-p2p .p2p-volta", "").strip())
     nudo = {}
     for d in (dict(mie).get(".p2p-volta") or "").split(";"):
         k, due, v = d.partition(":")
@@ -196350,9 +196358,12 @@ def prove_logo_compra_vendi():
     quelle_del_logo = sorted(set(
         sel.strip() for lista, _c, _g in regole for sel in _dividi_css(lista)
         if "p2p-logo" in sel and "p2p-logo-grande" not in sel))
+    # + la pila della versione G (8 dic 2026: barattolo piu' grande con
+    # l'ombra calda sotto, `#view-p2p .p2p-lati .p2p-logo-pila`)
     prova("...e nessun'altra regola veste il logo: l'elenco e' quello di "
-          "prima",
-          [".p2p-lati .p2p-logo-pila", ".p2p-logo", ".p2p-logo-pila",
+          "prima, piu' la pila della versione G",
+          ["#view-p2p .p2p-lati .p2p-logo-pila",
+           ".p2p-lati .p2p-logo-pila", ".p2p-logo", ".p2p-logo-pila",
            ".p2p-logo-pila.scossa", ".p2p-logo.vendi",
            "body.p2p-vendo .p2p-logo.vendi"], quelle_del_logo)
     prova("...col margine negativo sulla pila, dov'era: la riga non "
