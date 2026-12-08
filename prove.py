@@ -64056,6 +64056,10 @@ def prove_cassa_strada_chiusa():
         "const el = id => (id in CAMPI) ? {value: CAMPI[id]} : null;\n"
         "const eurCampo = id => parseFloat(CAMPI[id]) || 0;\n"
         "const astaAccesa = () => ASTA;\n"
+        # la spunta «solo al locker» (8 dic 2026): su questo form di
+        # cartone il campo del locker non c'e', quindi la spunta non si
+        # vede e il payload resta quello di prima.
+        "const soloPuntoForm = () => ({vis: false, on: false});\n"
         "const consegnaForm = () => ({consegna: 'spedizione',"
         " anche_digitale: 0, servizio_dove: '', durata_min: 0});\n"
         + _cp +
