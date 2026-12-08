@@ -28353,16 +28353,23 @@ def prove_sped_gratis():
     # tutte uguali — e non fa conti da pagare: decide solo a chi
     # scrivere. Passa dal lettore unico come gli altri; un SESTO e'
     # rosso.
+    # E SEI DALLA SERA DELL'8 DIC 2026 (cantiere togli-estero): «Togli
+    # l'estero» in Modifica piu' annunci (`_mm_nuovi`, azione "estero")
+    # la legge per riscriverla con la sola casa — come `_sped_std_mappa`,
+    # nessun conto da pagare: il costo di casa resta nelle colonne. Passa
+    # dal lettore unico; un SETTIMO e' rosso.
     prova("la mappa delle zone la leggono i DUE giudici del conto, le DUE "
-          "del costo standard, l'avviso dell'estero e nessun altro",
-          5, _SORGENTE.count("_zone_annuncio(a)")
+          "del costo standard, l'avviso dell'estero, «Togli l'estero» e "
+          "nessun altro",
+          6, _SORGENTE.count("_zone_annuncio(a)")
              - _SORGENTE.count("def _zone_annuncio(a)"))
-    prova("...e sono proprio loro", [True, True, True, True, True],
+    prova("...e sono proprio loro", [True, True, True, True, True, True],
           ["_zone_annuncio(a)" in pezzo("_zona_offerta"),
            "_zone_annuncio(a)" in pezzo("_tariffa_dichiarata"),
            "_zone_annuncio(a)" in pezzo("_sped_std_mappa"),
            "_zone_annuncio(a)" in pezzo("_sped_std_estero_diverso"),
-           "_zone_annuncio(a)" in pezzo("annuncio_estero_migrato")])
+           "_zone_annuncio(a)" in pezzo("annuncio_estero_migrato"),
+           "_zone_annuncio(a)" in pezzo("_mm_nuovi")])
 
     # IL CLIENT: il giudice unico che alla prima promessa c'era e alla
     # seconda no (buco trovato col cantiere dell'euro). Sono QUATTRO le
