@@ -152410,7 +152410,7 @@ def prove_paga_ora():
             vero.execute("UPDATE ordini SET stato='locked' WHERE id=?", (oid,))
             return {"stato": "locked"}
 
-        amb = {"db": Con, "time": time, "print": lambda *a, **k: None,
+        amb = {"db": Con, "time": time, "re": re, "print": lambda *a, **k: None,
                "Header": lambda d="": d, "Cookie": lambda d="": d,
                "HTTPException": Rifiuto,
                "verifica_utente": lambda *a: {"id": 111},
@@ -152423,7 +152423,7 @@ def prove_paga_ora():
         for nome in ("_BECH32_ALFABETO", "_BECH32_GEN", "INVOICE_EXPIRY"):
             exec(re.search(rf"^{nome} = .*$", _SORGENTE, re.M).group(0), amb)
         for nome in ("leggi_bolt11", "scadenza_fattura_ordine", "_campo",
-                     "_righe_ordine", "in_ferie", "guardia_ferie",
+                     "_righe_ordine", "in_ferie", "con_articolo", "guardia_ferie",
                      "_eur_interi", "_conto_fattura_ordine"):
             exec(pezzo(nome), amb)
         amb["_regola_sped_gratis"] = lambda s, e, v: (
