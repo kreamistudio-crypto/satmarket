@@ -250540,6 +250540,15 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
     prova("la ✕ chiude la tenda e la barra torna quella di sempre, col bollino",
           [False, True, False, False, False], r3.get("chiusa"))
     prova("il bollino la riaccende", [False, False, True, True, False], r3.get("riaccesa"))
+    prova("...e il tocco vale su tutto il barattolo, non solo sul pallino (Andrea, 8 dic: "
+          "«cliccare dentro il pallino piccolo e' impossibile»)", [True, True],
+          ['id="amzBollino" hidden onclick="accendiAmazonBarra()"><span>%</span></button>' in mini,
+           ".amz-bollino{position:absolute;left:0;top:0;z-index:2;width:50px;height:47px;" in mini])
+    tb = _fn_js(mini, "function toccaAmazonBarra(){")
+    prova("a meta' pagina il tocco sulla barra apre dritto il foglio del conto (la tenda "
+          "starebbe fuori dallo schermo; Andrea, 8 dic)", True,
+          "if (typeof window !== 'undefined' && window.scrollY > 60) { spegniAmazonBarra(true); apriBzAmazon(); return; }" in tb
+          and tb.index("window.scrollY > 60") < tb.index("box.classList.add('aperta');"))
     prova("...e senza tocco dopo 10 s l'onda rientra", [[False, True, False, False, False], 10000],
           [r3.get("rientrata"), r3.get("ms")])
     prova("finita l'entrata resta l'invito della freccetta, e il banner NON sbircia da "

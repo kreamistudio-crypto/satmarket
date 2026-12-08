@@ -2231,9 +2231,14 @@
   .amz-barra.su .amz-giu svg{transform:rotate(180deg)}
   .amz-barra .amz-giu svg{transition:transform .3s}
   /* il bollino del barattolo: la barra si riaccende da qui */
-  .amz-bollino{position:absolute;left:29px;top:27px;z-index:2;width:19px;height:19px;padding:0;
+  /* il tasto copre tutto il barattolo (50×47, dal bordo della barra): il
+     pallino «%» e' solo il disegno dentro (8 dic 2026, Andrea) */
+  .amz-bollino{position:absolute;left:0;top:0;z-index:2;width:50px;height:47px;padding:0;margin:0;
+    border:0;border-radius:999px 0 0 999px;background:transparent;cursor:pointer;
+    -webkit-tap-highlight-color:transparent}
+  .amz-bollino span{position:absolute;left:29px;top:27px;width:19px;height:19px;box-sizing:border-box;
     border-radius:50%;border:2px solid var(--card);background:#2B3F6B;color:#fff;
-    font:900 10px/15px 'Nunito',sans-serif;cursor:pointer}
+    font:900 10px/15px 'Nunito',sans-serif;text-align:center}
   .amz-bollino[hidden]{display:none}
   .searchbar.amz-on .q-jar,.searchbar.amz-on .amz-bollino{opacity:0}
   @media (prefers-reduced-motion: no-preference){
@@ -17455,7 +17460,10 @@ document.getElementById('cartello')?.remove();</script>
             <span class="amz-giu" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></span>
           </div>
           <span class="amz-scoppio" id="amzScoppio" aria-hidden="true"></span>
-          <button type="button" class="amz-bollino" id="amzBollino" hidden onclick="accendiAmazonBarra()">%</button>
+          <!-- il tocco vale su TUTTO il barattolo, non solo sul bollino
+               (8 dic 2026, Andrea: «cliccare dentro il pallino piccolo
+               della percentuale e' impossibile») -->
+          <button type="button" class="amz-bollino" id="amzBollino" hidden onclick="accendiAmazonBarra()"><span>%</span></button>
           <div class="cur-seg" id="curSeg" title="Mostra i prezzi in euro o in sats">
             <button type="button" id="curEur" data-cur="eur" onclick="setValuta('eur')">€</button>
             <button type="button" id="curSats" data-cur="sats" onclick="setValuta('sats')">₿</button>
@@ -49566,6 +49574,12 @@ function toccaAmazonBarra(){
   const b = el('amzBarra');
   if (b) b.classList.remove('invita');
   if (box.classList.contains('aperta')) { chiudiTendaAmazon(); return; }
+  /* A META' PAGINA (8 dic 2026, Andrea: «se mi trovo a meta' pagina non
+     mi si apre quel banner»): la tenda sta in cima alla home e la si
+     aprirebbe fuori dallo schermo (e lo scorrimento la chiude), quindi
+     da giu' si apre dritto il foglio del conto, che e' quel che fa il
+     suo tasto; la barra torna quella di sempre */
+  if (typeof window !== 'undefined' && window.scrollY > 60) { spegniAmazonBarra(true); apriBzAmazon(); return; }
   box.classList.add('aperta');
   if (b) b.classList.add('su');
 }
