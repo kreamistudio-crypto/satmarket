@@ -133180,6 +133180,15 @@ def prove_profilo_elegante():
            "grpSupporto", "grpAdmin"], ordine)
     prova("...e nessuno nasce aperto", 0, len(re.findall(
         r'<div class="grp[^"]*\bopen\b', vista)))
+    # (8 dic 2026 sera, Andrea: «i tuoi annunci [...] sembrano in un testo
+    # libero, va messo a forma di cassetto») la testa di «I tuoi annunci»
+    # ha la veste delle sorelle; il corpo aperto resta senza riquadro (D)
+    _css_ann = re.sub(r"/\*[\s\S]*?\*/", "", mini[mini.index("<style"):mini.index("</style>")])
+    prova("«I tuoi annunci»: la testa e' una voce come le altre, le card "
+          "aperte restano sul foglio", [True, True],
+          ["#accAnnunci>.acc-h{background:var(--chip-bg);border:1px solid "
+           "var(--field-line);border-radius:12px}" in _css_ann,
+           "#accAnnunci{background:none;border:0}" in _css_ann])
 
     # --- 2) OGNI VOCE NEL SUO CASSETTO, una volta sola: i cassetti di
     # prima (gli id non cambiano, tranne `walletBlocco` diviso in tre)
