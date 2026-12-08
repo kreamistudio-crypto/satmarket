@@ -22676,10 +22676,14 @@ def salvadanaio_impostazioni_valide(d: dict) -> tuple:
             t = salvadanaio_recapito_usdt(m, ind)
         if t:
             recapiti[m] = t
-    acceso = bool(d.get("acceso"))
-    if acceso and not recapiti:
+    # NIENTE INTERRUTTORE «In vendita» (8 dic 2026, Andrea: «se uno li
+    # mette lì vuol dire che dà la disponibilità a prenderli
+    # immediatamente»): il conto vende appena ha un posto dove ricevere gli
+    # euro; per smettere si ritirano i sats. La chiave `acceso` che manda un
+    # client vecchio non conta piu'
+    if not recapiti:
         raise ValueError("Scegli almeno un metodo e scrivi dove ricevi gli euro")
-    return premio, metodi, recapiti, acceso
+    return premio, metodi, recapiti, True
 
 
 SALVADANAIO_SOGLIA_MAX_EURO = 100_000
@@ -22872,7 +22876,7 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
 @app.post("/api/salvadanaio/impostazioni")
 async def salvadanaio_imposta(req: Request, x_tg_init_data: str = Header(""),
                               barattolo_sessione: str = Cookie("")):
-    """Premio, metodi, dove ricevere gli euro, acceso/spento. Lo stesso
+    """Premio, metodi e dove ricevere gli euro (si vende da subito). Lo stesso
     conto per il salvadanaio Lightning e per quello on-chain (7 dic 2026)."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not (salvadanaio_per(user["id"]) or salvadanaio_oc_per(user["id"])):
@@ -24121,6 +24125,16 @@ async def orologio_salvadanaio():
         giri += 1
 
 
+def _salvadanaio_tutti_in_vendita(con) -> int:
+    """(8 dic 2026, interruttore «In vendita» tolto; card di Andrea «Sì,
+    tutti accesi») chi l'aveva spento con un posto dove ricevere gli euro
+    torna a vendere. Solo all'avvio (le letture di `_tabelle_salvadanaio`
+    restano senza DML); dopo il primo giro non trova piu' nessuno, perche'
+    il Salva accende sempre (`salvadanaio_impostazioni_valide`)."""
+    return con.execute("UPDATE salvadanaio_conti SET acceso=1 WHERE acceso=0 "
+                       "AND recapiti NOT IN ('', '{}')").rowcount
+
+
 @app.on_event("startup")
 async def avvia_salvadanaio():
     global _TASK_SALVADANAIO
@@ -24128,6 +24142,7 @@ async def avvia_salvadanaio():
     try:
         con = db()
         _tabelle_salvadanaio(con)
+        _salvadanaio_tutti_in_vendita(con)
         con.commit()
         con.close()
     except Exception as e:

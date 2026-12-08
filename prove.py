@@ -235616,9 +235616,9 @@ def prove_salvadanaio():
             return r
         b.versa = versa
 
-        def imposta(tg=VEND, premio=2, metodi=("SEPA Instant", "TWINT"), acceso=True):
+        def imposta(tg=VEND, premio=2, metodi=("SEPA Instant", "TWINT")):
             return come(tg, amb["salvadanaio_imposta"], {
-                "premio": premio, "metodi": list(metodi), "acceso": acceso,
+                "premio": premio, "metodi": list(metodi),
                 "recapiti": {"SEPA Instant": "Luca Bianchi\nIT60X0542811101000000123456",
                              "TWINT": "+41 79 000 00 00", "Satispay": "", "Revolut": "@luca"}},
                 "", "")
@@ -235686,13 +235686,23 @@ def prove_salvadanaio():
             return ""
         except ValueError as e:
             return str(e)
-    prova("le impostazioni: premio fuori misura, metodo inventato, acceso senza "
-          "un posto dove ricevere gli euro sono un no",
-          [True, True, True, False],
+    prova("le impostazioni: premio fuori misura, metodo inventato, nessun posto "
+          "dove ricevere gli euro (anche senza la vecchia chiave `acceso`) sono un no",
+          [True, True, True, True, False],
           [bool(storte({"premio": 16})), bool(storte({"metodi": ["PayPal"]})),
            bool(storte({"metodi": ["Satispay"], "recapiti": {"Satispay": " "}, "acceso": True})),
+           bool(storte({"premio": 2, "metodi": ["Satispay"], "recapiti": {}})),
            bool(storte({"premio": 2, "metodi": ["Satispay"],
-                        "recapiti": {"Satispay": "333 1234567"}, "acceso": True}))])
+                        "recapiti": {"Satispay": "333 1234567"}}))])
+    # NIENTE INTERRUTTORE «In vendita» (8 dic 2026, Andrea: «se uno li mette
+    # lì vuol dire che dà la disponibilità a prenderli immediatamente»)
+    prova("...e chi ha un posto dove ricevere gli euro vende sempre: la chiave "
+          "`acceso` di un client vecchio non lo spegne", [True, True],
+          [amb["salvadanaio_impostazioni_valide"]({
+              "metodi": ["Satispay"], "recapiti": {"Satispay": "333 1234567"}})[3],
+           amb["salvadanaio_impostazioni_valide"]({
+              "metodi": ["Satispay"], "recapiti": {"Satispay": "333 1234567"},
+              "acceso": False})[3]])
 
     # --- 2) LA LEVA E LA CHIAVE -------------------------------------------
     def porta(**k):
@@ -235779,9 +235789,19 @@ def prove_salvadanaio():
            [o["sats_max"] for o in off["offerte"]], str(VEND) in json.dumps(off)])
     prova("...il proprio salvadanaio non si offre a se stessi", [],
           b.come(VEND, amb["salvadanaio_offerte_rotta"], "", "")["offerte"])
-    b.imposta(acceso=False)
-    prova("...e chi e' spento non compare", [],
+    # (8 dic 2026) l'interruttore «In vendita» non c'e' piu': chi l'aveva
+    # spento torna a vendere all'avvio (card di Andrea «Sì, tutti accesi»)
+    b.con.execute("UPDATE salvadanaio_conti SET acceso=0")
+    prova("...chi e' spento (da prima dell'8 dic) non compare", [],
           b.come(COMP, amb["salvadanaio_offerte_rotta"], "", "")["offerte"])
+    prova("...all'avvio torna in vendita chi ha un posto dove ricevere gli "
+          "euro, e al secondo giro non trova piu' nessuno", [1, 0, ["sd1", "sd1f"]],
+          [amb["_salvadanaio_tutti_in_vendita"](b.con),
+           amb["_salvadanaio_tutti_in_vendita"](b.con),
+           [o["id"] for o in b.come(COMP, amb["salvadanaio_offerte_rotta"], "", "")["offerte"]]])
+    b.con.execute("UPDATE salvadanaio_conti SET acceso=0, recapiti='{}'")
+    prova("...e chi non ha mai scritto dove ricevere gli euro resta fermo", 0,
+          amb["_salvadanaio_tutti_in_vendita"](b.con))
     b.imposta()
 
     # --- 5) L'ACQUISTO: PREPARA E BLOCCA ----------------------------------
@@ -236744,12 +236764,20 @@ console.log(JSON.stringify(r));
               in _fn_js(mini, "async function sdSalva(btn){")
           and "sdRecapitiDalProfilo((sdStato.metodi_ammessi || []), recapitiMiei())"
               in _fn_js(mini, "async function sdSalva(btn){"))
+    # NIENTE INTERRUTTORE «In vendita» (8 dic 2026, foto di Andrea): ne'
+    # nel cassetto, ne' nella versione di Alan; il Salva non manda `acceso`
+    prova("il cassetto non ha piu' l'interruttore «In vendita», e il Salva non "
+          "manda `acceso`", [False, False, False, False, True],
+          ["sd-interr" in mini, "sdAcceso" in mini,
+           "acceso" in _fn_js(mini, "async function sdSalva(btn){"),
+           "Chi paga in euro prende i tuoi sats subito" in mini,
+           "premi + metodi + salva + '</div>'" in rsd])
     prova("cassetto senza Lightning (il solo on-chain): premio, metodi e Salva ci "
           "sono, le parti Lightning no", True,
           # (8 dic 2026) fra il riquadro in alto e le tasche «Quanto hai guadagnato»
           "const tasche = sdEroeHTML(s, lnSi, oc) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);" in rsd
           and "box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class=\"sd-regole\">' "
-              "+ premi + metodi + interr + '</div>');" in rsd
+              "+ premi + metodi + salva + '</div>');" in rsd
           and "sdStato.ln === false" not in _fn_js(mini, "async function sdSalva(btn){"))
 
     # --- 14) CHI VENDE NON PAGA COMMISSIONE (7 dic 2026 sera, card di
@@ -236944,8 +236972,8 @@ console.log(JSON.stringify(r));
     b.con.execute("UPDATE salvadanaio_conti SET premio=10, premio_sopra=5 WHERE id=?", (cid,))
     prova("...un secondo premio non piu' basso non si salva", 400,
           b.come(VEND, amb["salvadanaio_imposta"], {
-              "premio": 5, "premio_soglia": 150, "premio_sopra": 7, "metodi": [],
-              "acceso": False, "recapiti": {}}, "", "")[0])
+              "premio": 5, "premio_soglia": 150, "premio_sopra": 7, "metodi": ["Satispay"],
+              "recapiti": {"Satispay": "333 1234567"}}, "", "")[0])
     piccolo, grande = E(100_000, FEE, 10, CAMBIO), E(140_000, FEE, 5, CAMBIO)
     prova("l'acquisto: sotto la soglia al premio di base, sopra al secondo; al "
           "secondo premio sotto la soglia no (il prezzo e' cambiato)",

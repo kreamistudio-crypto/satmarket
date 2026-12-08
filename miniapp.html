@@ -13221,16 +13221,7 @@
   .sd-metodo.on .ck{background:var(--trust);box-shadow:none}
   .sd-metodo.on .ck::after{content:"✓";color:#fff;font-size:13px;font-weight:900}
   .sd-regole .field{margin:-2px 0 10px 32px}
-  .sd-interr{display:flex;align-items:center;gap:12px;width:100%;text-align:left;font:inherit;border:0;cursor:pointer;
-    border-radius:16px;padding:14px;margin:14px 0 12px;background:#1C1916;color:#fff}
-  .sd-interr .t{display:block;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:17px;line-height:1.1}
-  .sd-interr .s{display:block;font-size:12.5px;font-weight:600;opacity:.7}
-  .sd-sw{margin-left:auto;width:54px;height:32px;border-radius:999px;background:#5C5546;position:relative;flex:none;transition:background .15s}
-  .sd-sw::after{content:"";position:absolute;left:3px;top:3px;width:26px;height:26px;border-radius:50%;background:#fff;
-    box-shadow:0 2px 4px rgba(0,0,0,.25);transition:left .15s}
-  .sd-interr.on .sd-sw{background:#1B8B54}
-  .sd-interr.on .sd-sw::after{left:25px}
-  .sd-regole .btn.orange{width:100%;margin:0;min-height:48px;font-size:16px}
+  .sd-regole .btn.orange{width:100%;margin:14px 0 0;min-height:48px;font-size:16px}
   .via-euro-cifra{font-size:40px;font-weight:900;text-align:center;margin:8px 0 2px;color:var(--ink)}
   .via-euro-sotto{font-size:13px;font-weight:600;color:var(--muted);text-align:center;margin:0 0 14px}
   .via-euro-metodi{display:flex;gap:10px;margin:0 0 14px}
@@ -97460,7 +97451,7 @@ function sdBozzaDaStato(){
   for (const [m, t] of Object.entries(s.recapiti || {}))
     recapiti[m] = reteUsdtDaMetodoP2P(m) ? sdIndirizzoUsdt(t) : t;
   return {premio: tra(s.premio), metodi: (s.metodi || []).slice(),
-          recapiti: recapiti, acceso: !!s.acceso,
+          recapiti: recapiti,
           /* la seconda fascia: `fasce` dice se la riga e' aperta */
           /* (una fascia che dentro il tetto non conviene piu' si chiude,
              come fa il server) */
@@ -97490,11 +97481,11 @@ function renderSalvadanaio(){
      la B, approvata da Andrea): in alto i sats pronti e lo sconto in
      chiaro, poi le due tasche, poi le regole a passi numerati */
   const tasche = sdEroeHTML(s, lnSi, oc) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);
-  const interr = '<button type="button" class="sd-interr' + (b.acceso ? ' on' : '') + '" onclick="sdAcceso('
-      + (b.acceso ? 'false' : 'true') + ')" aria-pressed="' + (b.acceso ? 'true' : 'false') + '">'
-      + '<span><span class="t">In vendita</span><span class="s">Chi paga in euro prende i tuoi sats subito</span></span>'
-      + '<span class="sd-sw"></span></button>'
-    + '<div id="sdErrore"></div>'
+  /* NIENTE INTERRUTTORE «In vendita» (8 dic 2026, Andrea: «se uno li
+     mette lì vuol dire che dà la disponibilità a prenderli
+     immediatamente»): chi ha un metodo coi dati vende, per smettere ritira
+     i sats. Lo decide il server (`salvadanaio_impostazioni_valide`) */
+  const salva = '<div id="sdErrore"></div>'
     + '<button type="button" class="btn orange" onclick="sdSalva(this)">Salva</button>';
   /* LA VERSIONE DI ALAN (leva SALVADANAIO_DALL_ORDINE, 7 dic 2026): niente
      premio e niente metodi qui. Il premio e' quello del proprio ordine
@@ -97506,7 +97497,7 @@ function renderSalvadanaio(){
       ? 'Pubblica un ordine Vendi BTC: il salvadanaio vende al suo premio.'
       : 'Vende al premio del tuo ordine Vendi BTC: ' + String(Number(op)).replace('.', ',') + '%.';
     box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class="sd-regole">'
-      + (lnSi ? '<div class="sd-nota">' + esc(riga) + '</div>' : '') + interr + '</div>');
+      + (lnSi ? '<div class="sd-nota">' + esc(riga) + '</div>' : '') + salva + '</div>');
     sdQrVersa();
     sdOcQr();
     return;
@@ -97544,7 +97535,7 @@ function renderSalvadanaio(){
               + esc(m) + '\', this.value)" placeholder="' + esc(ph)
               + '">' + esc(b.recapiti[m] || '') + '</textarea></div>' : '');
       }).join('') + '</div>';
-  box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class="sd-regole">' + premi + metodi + interr + '</div>');
+  box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class="sd-regole">' + premi + metodi + salva + '</div>');
   sdQrVersa();
   sdOcQr();
 }
@@ -97749,7 +97740,6 @@ function sdFasciaCorpo(b){
   if (!(soglia > 0) || !isFinite(sopra) || !String(b.sopra || '').trim()) return null;
   return {premio_soglia: soglia, premio_sopra: sopra};
 }
-function sdAcceso(v){ haptic(); if (sdBozza) sdBozza.acceso = !!v; renderSalvadanaio(); }
 function sdMetodo(m, on){
   if (!sdBozza) return;
   const i = sdBozza.metodi.indexOf(m);
@@ -97779,14 +97769,14 @@ async function sdSalva(btn){
   const fascia = sdFasciaCorpo(sdBozza);
   if (!fascia) { sdDiErrore('Scrivi la cifra e il secondo premio'); return; }
   let corpo = Object.assign({premio: sdBozza.premio, metodi: sdBozza.metodi,
-               recapiti: sdBozza.recapiti, acceso: sdBozza.acceso}, fascia);
+               recapiti: sdBozza.recapiti}, fascia);
   if (sdStato && sdStato.dall_ordine) {
     const rec = sdRecapitiDalProfilo((sdStato.metodi_ammessi || []), recapitiMiei());
-    if (sdBozza.acceso && !Object.keys(rec).length) {
+    if (!Object.keys(rec).length) {
       sdDiErrore('Scrivi dove ricevi gli euro nel Profilo, in «💶 Dove ricevi gli euro».');
       return;
     }
-    corpo = {premio: 0, metodi: Object.keys(rec), recapiti: rec, acceso: sdBozza.acceso};
+    corpo = {premio: 0, metodi: Object.keys(rec), recapiti: rec};
   }
   const rip = bottoneInAttesa(btn, 'Salvo…');
   try {
