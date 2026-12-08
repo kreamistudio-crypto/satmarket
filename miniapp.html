@@ -2292,6 +2292,8 @@
     display:block;object-fit:contain}
   .occ-amazon .amz-tit{display:block;margin:9px 0 3px;font-family:'Baloo 2',sans-serif;font-weight:800;
     font-size:20px;line-height:1.15}
+  /* «Amazon» arancione come nella barra (8 dic 2026, Andrea) */
+  .occ-amazon .amz-tit em{font-style:normal;color:#FFA43A}
   .occ-amazon .amz-sotto{display:block;font-size:13.5px;line-height:1.35;color:#C9D6F2}
   .occ-amazon .amz-tasto{display:block;margin-top:12px;padding:12px 14px;border-radius:var(--b-r,14px);
     background:var(--orange,#FF8A00);color:#fff;text-align:center;font-weight:900;font-size:15px}
@@ -49506,7 +49508,7 @@ function tendaAmazonHtml(n){
     + '<div class="scoprire-card occ-amazon" role="button" tabindex="0" onclick="apriBzAmazon()"'
     + ' onkeydown="if(event.key===\'Enter\'||event.key===\' \'){event.preventDefault();apriBzAmazon();}">'
     + '<img class="amz-marchio" src="/assets/barattozon.webp" alt="" decoding="async" onerror="this.remove()">'
-    + '<span class="amz-tit">Hai visto qualcosa su Amazon?<br>Pagalo coi tuoi sats</span>'
+    + '<span class="amz-tit">Hai visto qualcosa su <em>Amazon</em>?<br>Pagalo coi tuoi sats</span>'
     + '<span class="amz-sotto">Adesso nel P2P risparmi circa il ' + n + '%: scrivi il prezzo e guarda il conto.</span>'
     + '<span class="amz-tasto" aria-hidden="true">Calcola quanto spendi</span></div>'
     + '<button type="button" class="amz-chiudi" onclick="chiudiTendaAmazon()" aria-label="Chiudi e torna alla ricerca">✕</button>'

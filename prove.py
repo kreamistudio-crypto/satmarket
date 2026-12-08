@@ -250737,6 +250737,9 @@ console.log(JSON.stringify({senza, prima, testo, accesa, tocco, chiusa, riaccesa
           "«cliccare dentro il pallino piccolo e' impossibile»)", [True, True],
           ['id="amzBollino" hidden onclick="accendiAmazonBarra()"><span>%</span></button>' in mini,
            ".amz-bollino{position:absolute;left:0;top:0;z-index:2;width:50px;height:47px;" in mini])
+    prova("nel banner della freccetta «Amazon» e' arancione come nella barra (Andrea, 8 dic)", [True, True],
+          ["Hai visto qualcosa su <em>Amazon</em>?<br>Pagalo coi tuoi sats" in mini,
+           ".occ-amazon .amz-tit em{font-style:normal;color:#FFA43A}" in mini])
     tb = _fn_js(mini, "function toccaAmazonBarra(){")
     prova("a meta' pagina il tocco sulla barra apre dritto il foglio del conto (la tenda "
           "starebbe fuori dallo schermo; Andrea, 8 dic)", True,
