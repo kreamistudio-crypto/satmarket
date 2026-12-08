@@ -170500,7 +170500,14 @@ console.log(JSON.stringify(out));
     _bz = pezzo_js(mini, "function barattozonOrdiniP2P(){", "\n}\n")
     _nv = pezzo_js(mini, "function nascostoViaEuroP2P(o){", "\n}\n")
     _pa = pezzo_js(mini, "const BZ_PACCO_AMAZON = ", "\n}\n")
-    _out = _node_banco(_nv + "\n}\n" + _bz + "\n}\n" + _pa + "\n}\n" + """
+    # ...e IL METODO SCELTO DAVVERO (8 dic 2026, revisione della promozione):
+    # un ordine misto «SEPA, Contanti al tabacchino» chiuso con SEPA e' un
+    # cambio, non un Barattozon — i giudici veri della pagina dello scambio
+    _ts = pezzo_js(mini, "function tabScambioP2P(o){", "\n}\n")
+    _ms = pezzo_js(mini, "function metodoSceltoP2P(o){", "\n}\n")
+    _bd = pezzo_js(mini, "function bzDiScambioP2P(o){", "\n}\n")
+    _out = _node_banco(_nv + "\n}\n" + _bz + "\n}\n" + _pa + "\n}\n" + _ts + "\n}\n"
+                       + _ms + "\n}\n" + _bd + "\n}\n" + """
 function ordiniP2P(){ return {}; }
 function tabacchinoP2P(m){ return (m || []).indexOf('Contanti al tabacchino') >= 0; }
 function gruppoScambioP2P(o){ return o.g; }
@@ -170512,15 +170519,22 @@ function mieiRigheP2P(){ return [
   {id: 'oc-vendo', lato: 'vendo', oc: {metodi: T}, g: 'fatti'},
   {id: 'oc-compro', lato: 'compro', oc: {metodi: T}, g: 'fare'},
   {id: 'sepa', lato: 'vendo', metodi: ['SEPA'], g: 'corso'},
-  {id: 'morto', lato: 'vendo', metodi: T, g: 'morti'}]; }
+  {id: 'morto', lato: 'vendo', metodi: T, g: 'morti'},
+  {id: 'ln-misto-sepa', lato: 'vendo', metodi: ['SEPA', T[0]], metodoScelto: 'SEPA', g: 'fatti'},
+  {id: 'ln-misto-tab', lato: 'vendo', metodi: ['SEPA', T[0]], metodoScelto: T[0], g: 'corso'},
+  {id: 'ln-misto-muto', lato: 'vendo', metodi: ['SEPA', T[0]], g: 'corso'},
+  {id: 'oc-misto-sepa', lato: 'vendo', oc: {metodi: ['SEPA', T[0]], metodo_scelto: 'SEPA', tabacchino: {scade: 1}}, g: 'fatti'},
+  {id: 'oc-misto-tab', lato: 'vendo', oc: {metodi: ['SEPA', T[0]], tabacchino: {scade: 1}}, g: 'fatti'}]; }
 console.log(JSON.stringify(barattozonOrdiniP2P().map(x => [x.html.replace(/<[^>]*>/g, '|').replace(/\|+/g, '|'), x.chiuso])));
 """)
     if _out is None:
         salta("il banco dei Barattozon in Ordini", "node non c'e'")
     else:
         prova("...solo quelli in cui mando i sats (il pacco arriva a me), "
-              "Lightning e on-chain, e «📦 Il pacco te lo spedisce Amazon» solo sul concluso",
-              [["|ln-vendo|", False], ["|oc-vendo|📦 Il pacco te lo spedisce Amazon|", True]], _out)
+              "Lightning e on-chain, e «📦 Il pacco te lo spedisce Amazon» solo sul concluso; "
+              "sugli ordini misti conta il metodo scelto (SEPA = fuori)",
+              [["|ln-vendo|", False], ["|oc-vendo|📦 Il pacco te lo spedisce Amazon|", True],
+               ["|ln-misto-tab|", False], ["|oc-misto-tab|📦 Il pacco te lo spedisce Amazon|", True]], _out)
     prova("...la riga del pacco ha il suo stile in «Ordini»", True,
           "#ordersList .bz-pacco{margin-top:6px;" in mini)
     # LA VETRINA ANCHE NELLO SWAP (8 dic 2026, Andrea: «strutturami anche la

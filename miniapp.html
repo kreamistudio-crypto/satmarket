@@ -131321,13 +131321,31 @@ function barattozonOrdiniP2P(){
   if (typeof ordiniP2P !== 'function' || typeof tabacchinoP2P !== 'function') return [];
   let righe = [];
   try { righe = mieiRigheP2P(); } catch(e) { return []; }
-  return righe.filter(o => o.lato === 'vendo' && !nascostoViaEuroP2P(o)
-                           && tabacchinoP2P(o.oc ? (o.oc.metodi || []) : (o.metodi || [])))
+  return righe.filter(o => o.lato === 'vendo' && !nascostoViaEuroP2P(o) && bzDiScambioP2P(o))
     .map(o => ({o, g: gruppoScambioP2P(o)}))
     .filter(x => x.g === 'fare' || x.g === 'corso' || x.g === 'fatti')
     .map(x => ({chiuso: x.g === 'fatti',
                 html: paccoAmazonP2P(x.g === 'fatti', typeof paroleUsdtHtmlP2P === 'function'
                   ? paroleUsdtHtmlP2P(x.o, rigaScambioP2P(x.o), '') : rigaScambioP2P(x.o))}));
+}
+/* PURA: QUESTO SCAMBIO E' DAVVERO UN BARATTOZON? (8 dic 2026, revisione
+   della promozione) Su un ordine misto «SEPA, Contanti al tabacchino»
+   chiuso con SEPA l'elenco dei metodi dice si', e in «Ordini» compariva
+   un cambio con «Il pacco te lo spedisce Amazon». Conta il metodo SCELTO:
+   sul Lightning il giudice della pagina (`tabScambioP2P`); sull'on-chain
+   lo stesso ordine di domande coi nomi del server — `metodo_scelto` (se e'
+   dell'elenco), poi il PayCode che il server manda solo sugli scambi del
+   tabacchino (`tabacchino`), e senza nessuno dei due un elenco fatto SOLO
+   di PayCode. */
+function bzDiScambioP2P(o){
+  if (!o) return false;
+  if (!o.oc) return typeof tabScambioP2P === 'function' ? tabScambioP2P(o) : tabacchinoP2P(o.metodi || []);
+  const m = o.oc.metodi || [];
+  if (!tabacchinoP2P(m)) return false;
+  const scelto = String(o.oc.metodo_scelto || '');
+  if (scelto && m.indexOf(scelto) >= 0) return tabacchinoP2P([scelto]);
+  if (o.oc.tabacchino) return true;
+  return m.every(x => tabacchinoP2P([x]));
 }
 /* «IL PACCO TE LO SPEDISCE AMAZON» (8 dic 2026, Andrea: «al posto di
    scambio concluso [...] il pacco te lo spedisce Amazon»): solo in
