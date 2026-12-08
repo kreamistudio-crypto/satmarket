@@ -96734,7 +96734,7 @@ function consiglioSalvadanaioP2P(compro, tabMetodo, moneta){
       || !s.vende_gratis || !hintAttivi() || hintDismesso('salvadanaio_p2p')) return '';
   const dentro = (s.ln !== false ? Number(s.saldo) || 0 : 0) + (s.oc ? Number(s.oc.saldo) || 0 : 0);
   if (s.acceso && dentro > 0) return '';
-  return hintHTML('salvadanaio_p2p', 'Vendi più in fretta: versa i sats nel salvadanaio di vendita. '
+  return hintHTML('salvadanaio_p2p', 'Vendi più in fretta: versa i sats nel salvadanaio di vendita Barattolo. '
     + 'Chi paga in euro con $₿aratto li prende subito, e tu non paghi commissioni.',
     'Apri il salvadanaio', 'apriSalvadanaioDaP2P()', 'Non ora');
 }
