@@ -235592,7 +235592,7 @@ console.log(JSON.stringify(r));
         salta("la riga 💡 del salvadanaio nel P2P", "node non c'e'")
     else:
         prova("la riga 💡: la frase approvata, «Apri il salvadanaio» e «Non ora»",
-              "salvadanaio_p2p|Vendi più in fretta: versa i sats nel salvadanaio di vendita. "
+              "salvadanaio_p2p|Vendi più in fretta: versa i sats nel salvadanaio di vendita Barattolo. "
               "Chi paga in euro con $₿aratto li prende subito, e tu non paghi commissioni."
               "|Apri il salvadanaio|apriSalvadanaioDaP2P()|Non ora", out.get("si"))
         prova("...mai in «Compra BTC», col PayCode, nelle monete, a chi puo' solo "
