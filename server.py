@@ -147614,6 +147614,20 @@ def asset_swap_intestazione():
                         headers={"Cache-Control": "public, max-age=86400"})
 
 
+@app.get("/assets/sbaratto-intestazione.webp")
+def asset_sbaratto_intestazione():
+    """L'INTESTAZIONE DELLA PAGINA $₿ARATTO (8 dic 2026 sera, Andrea: «il
+    disegno del salvadanaio deve essere a fianco al logo sbaratto, un po'
+    come [...] i miei ordini, i miei scambi, lo swap»): il salvadanaio
+    arancio col ₿ e la moneta che entra, nello stile adesivo del pacco di
+    «Ordini», fatto con Google Flow (Nano Banana) sul verde e scontornato.
+    WebP con trasparenza. Gemella di `asset_swap_intestazione`: rotta
+    esplicita, mai un mount (regola 3)."""
+    return FileResponse("assets/sbaratto-intestazione.webp",
+                        media_type="image/webp",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
 # LE COPPIE DELLE CARD P2P E IL BANNER CON TUTTE LE MONETE (13 nov 2026,
 # cantiere card-p2p-monete). Una rotta per file, come le sorelle qui
 # sopra: mai un mount, e nessun nome che arrivi dal client (regola 3).

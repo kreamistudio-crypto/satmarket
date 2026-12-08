@@ -1252,8 +1252,6 @@
   .btn-sb-mio .logo-sb{color:var(--ink);font-size:18px}
   #sbarattoArtTit .logo-sb{color:var(--ink);font-size:23px}
   #accSbaratto>.acc-h .logo-sb{color:var(--ink);font-size:19px}
-  #sbarattoSpiegaTit .logo-sb{color:var(--ink);font-size:23px}
-  #sbarattoSpiegaPassi .logo-sb{color:var(--ink);font-size:17px}
   .sb-passo{display:flex;gap:10px;align-items:flex-start;font-size:14.5px;line-height:1.4;margin:0 0 10px}
   .sb-passo-n{flex:0 0 26px;height:26px;border-radius:50%;background:var(--sats);color:#fff;
     display:flex;align-items:center;justify-content:center;font-weight:800;font-size:13.5px}
@@ -2283,29 +2281,24 @@
      sotto un'appendice che esce fuori dal tasto, neutra»): il tasto nero
      col vestito di quello della cassa (bordo e alone arancio, la
      stellina) e SOLO il logo; sotto la linguetta chiara «Non hai sats?
-     Paga in euro» con la «i» dei passi. Il riquadro e' trasparente: alto
+     Paga in euro» (la «i» dei passi e' caduta l'8 dic sera: il tocco
+     apre la pagina $₿aratto, che li dice). Il riquadro e' trasparente: alto
      84 (56 il tasto, 28 la linguetta) a ogni larghezza. Il logo e' testo */
   #occasioniBanner .scoprire-card.occ-sbaratto{grid-column:1/-1;aspect-ratio:auto;height:84px;
     box-sizing:border-box;display:flex;flex-direction:column;align-items:center;
     background:transparent;box-shadow:none;border-radius:0;overflow:visible}
-  #occasioniBanner .scoprire-card.occ-sbaratto.attiva{outline:none}
   .occ-sbaratto .sb-occ-tasto{position:relative;width:100%;height:56px;flex:0 0 56px;box-sizing:border-box;
     display:flex;align-items:center;justify-content:center;border-radius:14px;
     background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
     box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 14px rgba(247,147,26,.3)}
-  .occ-sbaratto.attiva .sb-occ-tasto{outline:2.5px solid var(--sats);outline-offset:2px}
   .occ-sbaratto .sb-occ-riga{display:flex;align-items:baseline;color:#fff;
     font-family:'Baloo 2',sans-serif;font-weight:800;line-height:1}
   .occ-sbaratto .logo-sb{font-size:29px}
   /* la linguetta: esce da sotto il tasto, piu' stretta, chiara */
   .occ-sbaratto .sb-occ-coda{display:flex;align-items:center;gap:8px;height:28px;box-sizing:border-box;
-    margin-top:-1px;padding:0 10px 1px 14px;border:1.5px solid rgba(247,147,26,.55);border-top:none;
+    margin-top:-1px;padding:0 14px 1px;border:1.5px solid rgba(247,147,26,.55);border-top:none;
     border-radius:0 0 12px 12px;background:rgba(247,147,26,.08);
     font-size:12.5px;font-weight:700;line-height:1;color:var(--ink)}
-  /* la «i» che riapre i tre passi, in coda alla linguetta */
-  .occ-sbaratto .sb-occ-info{flex:0 0 18px;width:18px;height:18px;padding:0;
-    border-radius:50%;border:1.5px solid var(--muted);background:transparent;color:var(--ink);
-    font:italic 800 11px/1 Georgia,serif;display:flex;align-items:center;justify-content:center;cursor:pointer}
   /* AMAZON COL PREZZO BARATTOZON (7 dic 2026, cantiere amazon-link; bozza
      approvata da Andrea): la card blu di Barattozon, larga, SOTTO TUTTI
      (anche sotto $₿aratto). Il vestito e' quello delle card Barattozon del
@@ -13126,6 +13119,54 @@
   .grp-sb .grp-b > .acc > .acc-h small{color:rgba(255,255,255,.68)}
   .grp-sb .grp-b > .acc > .acc-h .fr,.grp-sb .grp-b > .acc > .acc-h .conta{color:rgba(255,255,255,.7)}
   #accViaEuroValuta .acc-b,#accSbaratto .acc-b{color:var(--ink);background:var(--card);border-radius:0 0 11px 11px}
+  /* LA PAGINA $₿ARATTO (8 dic 2026 sera, Andrea: «una pagina vera e
+     propria, esattamente con lo stile di adesso»): il gruppo nero di
+     prima, aperto e fermo; la testa e' il titolo della pagina, non si
+     tocca. Nel Profilo resta la sua porta, con la freccia di chi porta
+     altrove (›) e non di chi apre (▾). */
+  .grp-sb.sb-pagina{margin-top:14px}
+  .grp-sb.sb-pagina>.grp-b{padding-top:12px}
+  /* la testa (8 dic 2026 sera, seconda foto): la vetrina delle sorelle
+     col logo al posto del titolo, e il tondo ✕ che torna indietro */
+  .sb-pag-chiudi{display:flex;align-items:center;justify-content:center;width:38px;height:38px;
+    margin:10px var(--pad) 0;padding:0;border-radius:50%;border:1px solid var(--line);
+    background:var(--card);color:var(--ink);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+  .sb-scena{margin-top:14px}
+  .sb-scena .scena-tit .logo-sb{font-size:38px}
+  .sb-scena .scena-img{height:146px;top:-40px;right:2px}
+  .sb-scena .scena-tit{display:flex;align-items:center;gap:8px;max-width:none}
+  .sb-info{flex:none;width:24px;height:24px;border-radius:50%;padding:0;border:1.5px solid currentColor;
+    background:none;color:#F2C892;font:inherit;font-family:Georgia,serif;font-style:italic;font-weight:700;
+    font-size:14px;line-height:1;cursor:pointer;opacity:.9}
+  html:not([data-tema="scuro"]) .sb-info{color:#8A4A0E}
+  #sbarattoInfoSheet h3 .logo-sb{color:var(--ink);font-size:inherit}
+  .sb-info-intro{font-size:14.5px;line-height:1.45;margin:0 0 14px}
+  .sb-info-intro .logo-sb{color:var(--ink);font-size:15px}
+  .sb-info-parte{background:var(--chip-bg);border-radius:14px;padding:12px 12px 2px;margin:0 0 10px}
+  .sb-info-parte h4{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:16px;margin:0 0 8px}
+  .sb-info-parte .logo-sb{color:var(--ink);font-size:15px}
+  .sb-info-vantaggio{font-size:13.5px;line-height:1.4;color:var(--ink-soft);margin:2px 0 10px}
+  html:not([data-tema="scuro"]) .sb-scena .scena-tit .logo-sb{color:var(--ink)}
+  /* LA PARTE SOTTO SEMPRE BIANCA (Andrea: «sia la versione scura che la
+     versione chiara [...] la parte sotto è sempre bianca, come lo stile
+     che mi avevi fatto»): il premio e i metodi del salvadanaio prendono
+     i colori del giorno anche col tema scuro */
+  #accSalvadanaio .sd-regole{--card:#FFFFFF;--ink:#23282C;--ink-soft:#5B5648;--muted:#8A8271;--line:#E8DFC8;
+    --line-soft:#EEE7D6;--chip-bg:#F3ECDA;--field-line:#E0D7C0;--sats-soft:rgb(253,235,211);--sats-text:#B45309;
+    --trust:#1B8B54;--trust-soft:#E7F5EC;--trust-text:#157347;--danger:#C2410C;--off-bg:#EFE9DA;
+    --b-sec-bg:#FFFFFF;--b-sec-fg:#23282C;--b-sec-line:rgba(35,40,44,.16);--b-sec-bg-on:#F4EEE2;
+    --b-off-bg:#EFE9DA;--b-off-fg:#7D7564;color-scheme:light}
+  .grp-sb.sb-porta>.grp-h .fr{font-size:22px;line-height:1}
+  /* il salvadanaio nella pagina: niente riga da toccare, il corpo sempre
+     aperto e senza il vetro delle voci (il suo vestito ce l'ha gia') */
+  .grp-sb .grp-b > .acc.sb-pag-sd{background:none;border:0;border-radius:0}
+  .acc.sb-pag-sd>.acc-h{display:none}
+  #accSalvadanaio.sb-pag-sd .acc-b{display:block;padding:0 0 6px}
+  /* i tre passi di chi paga in euro, sul vetro scuro delle voci */
+  .sb-pag-passi{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.14);
+    border-radius:12px;padding:14px 14px 12px;color:#fff}
+  .sb-pag-passi .logo-sb{color:#fff;font-size:17px}
+  .sb-pag-passi .sb-passo-garanzia{color:rgba(255,255,255,.8);background:rgba(247,147,26,.14)}
   /* IL SALVADANAIO DI VENDITA, SCENOGRAFICO (7 dic 2026 sera, Andrea:
      «falla molto più bella, più scenografica»; bozza A con le regole
      come la B, foto approvata): lo stesso vestito nero del cassetto
@@ -19829,6 +19870,78 @@ document.getElementById('cartello')?.remove();</script>
     </div>
   </div>
 
+  <!-- ============ VISTA: $₿ARATTO (8 dic 2026 sera) ============
+       Andrea: «quando uno clicca su sbaratto si apra proprio una pagina
+       dedicata esattamente con lo stile di adesso ma una pagina vera e
+       propria, stessa cosa quando clicchi il pulsante sbaratto nella home
+       del mercatino. Il tasto non deve più fungere da filtro». Vista
+       INTERNA come «Cerco»: ci si arriva dalla porta nera del Profilo
+       (`sbPortaProfilo`) e dal tasto nero della home, l'indietro torna
+       da dove si e' venuti. Dentro c'e' il gruppo nero che stava nel
+       Profilo, aperto e fermo, coi cassetti di sempre e gli stessi id,
+       e in «Quando compri» i tre passi che erano nel foglio della «i». -->
+  <div class="view" id="view-sbaratto">
+    <!-- LA VETRINA (8 dic 2026 sera, Andrea: «il disegno del salvadanaio
+         deve essere a fianco al logo sbaratto, un po' come [...] i miei
+         ordini, i miei scambi, lo swap, deve avere quello stile lì»): la
+         card calda delle sorelle (`.scena`), col logo $₿aratto al posto
+         del titolo, sotto la frase del perche' mettere i sats (Andrea:
+         «una frase semplicissima [...] che faccia capire l'incentivo che
+         uno ha a fornire liquidità») e il salvadanaio di Flow che esce dal
+         bordo e galleggia. Niente «←
+         Torna» (Andrea: «piuttosto una X»): il tondo ✕ in alto torna
+         indietro. -->
+    <button type="button" class="sb-pag-chiudi" onclick="navIndietro()" aria-label="Chiudi">✕</button>
+    <div class="scena sb-scena">
+      <img class="scena-img" src="/assets/sbaratto-intestazione.webp" alt="" width="381" height="440"
+           decoding="async" onerror="this.remove()">
+      <h2 class="scena-tit"><span class="logo-sb">$<span class="b">B</span>aratto</span><button type="button" class="sb-info" onclick="apriSbarattoInfo()" aria-label="Come funziona $₿aratto">i</button></h2>
+      <p class="scena-sotto" id="sbScenaFrase">Metti i sats e guadagni a ogni vendita</p>
+    </div>
+    <div class="sicu">
+      <div class="grp grp-sb open sb-pagina" id="grpSbaratto">
+        <div class="grp-b">
+      <!-- 🐷 IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio):
+           chi vende sats li versa qui prima, e chi paga in euro con
+           $₿aratto li prende subito. Saldo, versa, ritira, il premio e
+           dove ricevere gli euro. C'e' dove la leva lo accende, o finche'
+           dentro restano dei sats da ritirare (`/api/salvadanaio`).
+           (8 dic 2026 sera) Nella pagina $₿aratto e' il pezzo grande, in
+           cima e gia' aperto, com'era il cassetto del 7 dic nella foto di
+           Andrea («deve essere esattamente come me l'avevi costruita»): la
+           sua riga 🐷 non si vede, il corpo si'. -->
+      <div class="acc open sb-pag-sd" id="accSalvadanaio" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">Metti qui i sats: chi paga in euro li prende subito.</small></span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
+      </div>
+      <div class="grp-sez">Quando compri</div>
+      <!-- i tre passi di chi paga in euro (erano il foglio della «i» in
+           home): li scrive `renderPaginaSbaratto`, solo a chi puo' pagare
+           in euro (`viaEuroPerMe`) -->
+      <div class="sb-pag-passi" id="sbPaginaPassi" style="display:none"></div>
+      <!-- 💱 PAGA SENZA SATS (26 nov 2026, i franchi): la valuta di «Non hai
+           sats?», automatica dal fuso del telefono o scelta a mano. Solo a
+           chi la porta la vede e il P2P in franchi pure
+           (`renderViaEuroValutaProfilo`) -->
+      <div class="acc" id="accViaEuroValuta" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accViaEuroValuta')"><span class="em">💶</span><span class="tit2"><span id="accViaEuroDopo">Paga in euro</span><small id="accViaEuroSotto">Euro o franchi per i prezzi</small></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="viaEuroValutaBlocco"></div></div>
+      </div>
+      <div class="grp-sez">Quando vendi</div>
+      <!-- LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto): chi
+           vende offre lui il costo del cambio a chi paga in euro con
+           «Non hai sats?», fino al tetto scelto. Il consenso si da' qui,
+           una volta sola: all'acquisto non si aspetta nessuno. C'e' dove
+           la porta del giroconto esiste (`sbaratto_cassetto`). -->
+      <div class="acc" id="accSbaratto" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accSbaratto')"><span class="em">🏷</span><span class="tit2"><span>Offri la commissione <span class="conta" id="sbarattoConta"></span></span><small>Chi paga in euro risparmia, tu vendi prima.</small></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="sbarattoBlocco"></div></div>
+      </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ============ VISTA: I CONSIGLIATI ============ -->
   <!-- I negozi che ci piacciono (set 2026). Vista INTERNA come la
        classifica: fuori da RADICI, quindi navRiflette la spinge e il
@@ -20339,39 +20452,15 @@ document.getElementById('cartello')?.remove();</script>
            spegne da sola (`aggiornaGruppiProfilo`): a chi non paga in
            franchi resta il solo «Quando vendi». Gli id dei cassetti sono
            quelli di sempre. -->
-      <div class="grp grp-sb" id="grpSbaratto">
-        <button type="button" class="grp-h" onclick="toggleGrp('grpSbaratto')"
-                aria-expanded="false"><span class="logo-sb">$<span class="b">B</span>aratto</span><span class="sb-dopo">Paga e vendi in euro</span><span class="fr">▾</span></button>
-        <div class="grp-b">
-      <div class="grp-sez">Quando compri</div>
-      <!-- 💱 PAGA SENZA SATS (26 nov 2026, i franchi): la valuta di «Non hai
-           sats?», automatica dal fuso del telefono o scelta a mano. Solo a
-           chi la porta la vede e il P2P in franchi pure
-           (`renderViaEuroValutaProfilo`) -->
-      <div class="acc" id="accViaEuroValuta" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accViaEuroValuta')"><span class="em">💶</span><span class="tit2"><span id="accViaEuroDopo">Paga in euro</span><small id="accViaEuroSotto">Euro o franchi per i prezzi</small></span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="viaEuroValutaBlocco"></div></div>
-      </div>
-      <div class="grp-sez">Quando vendi</div>
-      <!-- LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto): chi
-           vende offre lui il costo del cambio a chi paga in euro con
-           «Non hai sats?», fino al tetto scelto. Il consenso si da' qui,
-           una volta sola: all'acquisto non si aspetta nessuno. C'e' dove
-           la porta del giroconto esiste (`sbaratto_cassetto`). -->
-      <div class="acc" id="accSbaratto" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accSbaratto')"><span class="em">🏷</span><span class="tit2"><span>Offri la commissione <span class="conta" id="sbarattoConta"></span></span><small>Chi paga in euro risparmia, tu vendi prima.</small></span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="sbarattoBlocco"></div></div>
-      </div>
-      <!-- 🐷 IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio):
-           chi vende sats li versa qui prima, e chi paga in euro con
-           $₿aratto li prende subito. Saldo, versa, ritira, il premio e
-           dove ricevere gli euro. C'e' dove la leva lo accende, o finche'
-           dentro restano dei sats da ritirare (`/api/salvadanaio`). -->
-      <div class="acc" id="accSalvadanaio" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">Metti qui i sats: chi paga in euro li prende subito.</small></span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
-        <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
-      </div>
-        </div>
+      <!-- LA PORTA DELLA PAGINA $₿ARATTO (8 dic 2026 sera, Andrea: «quando
+           uno clicca su sbaratto si apra proprio una pagina dedicata
+           esattamente con lo stile di adesso»): il gruppo nero resta nello
+           stesso punto e con lo stesso vestito, ma non si apre piu' qui:
+           porta alla pagina (`vaiSbaratto`), dove stanno i suoi cassetti.
+           C'e' finche' la pagina ha qualcosa da mostrare
+           (`aggiornaPortaSbaratto`). -->
+      <div class="grp grp-sb sb-porta" id="sbPortaProfilo" style="display:none">
+        <button type="button" class="grp-h" onclick="vaiSbaratto()"><span class="logo-sb">$<span class="b">B</span>aratto</span><span class="sb-dopo">Paga e vendi in euro</span><span class="fr">›</span></button>
       </div>
       <!-- (Gli account aperti NON stanno qui: vivono nel foglio che si
            apre col SECONDO tocco sul tappo — vedi toccaTappo(). Un
@@ -22443,14 +22532,16 @@ document.getElementById('cartello')?.remove();</script>
     <button class="btn ghost" onclick="navIndietro()">Chiudi</button>
   </div>
 
-  <!-- ============ SHEET «NON HAI SATS? USA $₿ARATTO» ============
-       (7 dic 2026 sera) i tre passi della striscia nera in home; testi
-       scritti da apriSbarattoSpiega() -->
-  <div class="sheet" id="sbarattoSpiegaSheet">
+  <!-- «COME FUNZIONA $₿ARATTO» (8 dic 2026 sera, Andrea: «metti una i da
+       qualche parte, dove quando uno ci clicca viene spiegato in maniera
+       dettagliata e semplicissima come funziona Sbaratto e che vantaggio
+       uno ha ad usarlo»): la «i» accanto al logo della pagina. Le parti
+       le scrive `apriSbarattoInfo`, solo quelle che chi legge puo' usare. -->
+  <div class="sheet" id="sbarattoInfoSheet">
     <div class="grab"></div>
-    <h3 id="sbarattoSpiegaTit"></h3>
-    <div id="sbarattoSpiegaPassi" style="margin-bottom:14px"></div>
-    <button class="btn orange" id="sbarattoSpiegaOk" onclick="okSbarattoSpiega()">Ho capito</button>
+    <h3>Come funziona <span class="logo-sb">$<span class="b">B</span>aratto</span></h3>
+    <div id="sbarattoInfoCorpo" style="margin-bottom:14px"></div>
+    <button class="btn orange" onclick="closeSheet()">Ho capito</button>
   </div>
 
   <!-- (8 dic 2026) i tre passi delle due card piccole di Barattozon nel P2P -->
@@ -27170,6 +27261,8 @@ function voceNav(view){
   else if (view === 'raccolte') view = 'esplora';
   // ...e «Cerco», dal suo riquadro in home (25 nov 2026)
   else if (view === 'cerco') view = 'esplora';
+  // ...e la pagina $₿aratto, dal tasto nero della home (8 dic 2026)
+  else if (view === 'sbaratto') view = 'esplora';
   /* il «coming soon» delle aste e' la voce Aste a tutti gli effetti:
      ci si e' arrivati da li' e la nav deve dirlo */
   else if (view === 'astepresto') view = cellaSwap() ? 'esplora' : 'aste';
@@ -28543,6 +28636,9 @@ function go(view){
      arriva dalla card, dall'indirizzo, dal gesto indietro e dalla
      cronologia, e l'elenco lo dice la busta dell'ultimo giro */
   if (view==='consigliati') renderConsigliati();
+  /* la pagina $₿aratto (8 dic 2026 sera): la valuta e i passi si
+     rileggono a ogni ingresso, anche dal gesto indietro */
+  if (view==='sbaratto') renderPaginaSbaratto();
   if (view==='vendi') {
     aggiornaContattoHint();
     /* e le due righe delle politiche, per la stessa ragione: fra un
@@ -31730,7 +31826,7 @@ function renderOccasioni(){
   const firma = vive.map(v => v.id + (v.accesa() ? '!' : '')).join('|')
     + (cerco ? '|cerco' : '') + (aste ? '|aste' : '')
     + (palio ? '|palio' + (filtroPalio ? '!' : '') : '')
-    + (sb ? '|sbaratto' + viaEuroValuta() + (sbarattoFiltrabile() ? '+' : '') + (filtroSbaratto ? '!' : '') : '');
+    + (sb ? '|sbaratto' + viaEuroValuta() : '');
   if (firma === occasioniFirma) return;
   occasioniFirma = firma;
   box.innerHTML = vive.map(v => `
@@ -37992,8 +38088,15 @@ function hintHTML(id, testo, ctaLabel, ctaJs, dopoLabel){
 /* La destinazione dei CTA: il Profilo col cassetto giusto gia' aperto */
 function apriCassettoProfilo(idAcc){
   closeSheet();               // se un foglio era aperto, si chiude
-  go('profilo');
   const c = el(idAcc);
+  /* (8 dic 2026 sera) i cassetti $₿aratto vivono nella loro pagina */
+  if (c && c.closest('#view-sbaratto')) {
+    go('sbaratto');
+    if (!c.classList.contains('open')) c.classList.add('open');
+    setTimeout(()=>c.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block:'start'}), 80);
+    return;
+  }
+  go('profilo');
   /* IL CASSETTO VIVE DENTRO UNA SEZIONE RICHIUDIBILE, e da sola non
      basta aprirlo: resterebbe INVISIBILE e lo scrollIntoView qui sotto
      atterrerebbe nel vuoto — un difetto che non alza niente e non si
@@ -46415,9 +46518,9 @@ function closeSheet(){
   el('puntaSheet').classList.remove('open');
   el('lampoSheet').classList.remove('open');
   el('sbarattoArtSheet').classList.remove('open');
-  el('sbarattoSpiegaSheet').classList.remove('open');
   el('bzAmazonSheet').classList.remove('open');
   el('bzMiniSheet').classList.remove('open');
+  el('sbarattoInfoSheet').classList.remove('open');
   el('rifornisciSheet').classList.remove('open');
   el('estrazioneSheet').classList.remove('open');
   el('estrPagaSheet').classList.remove('open');
@@ -50043,24 +50146,23 @@ const ASTE_RIQUADRO = `
 /* ══ «NON HAI SATS? USA $₿ARATTO» (7 dic 2026 sera, cantiere
    sbaratto-articolo; card e idea di Andrea). Era «$₿aratto gratis» col
    bollino: tolto, perche' «gratis» dipende dal libro P2P (CANTIERI, «VIA
-   IL BOLLINO»). Ora la striscia fa due cose: AL PRIMO TOCCO spiega in tre
-   passi come si compra pagando in euro, e il tasto del foglio accende il
-   filtro degli articoli dove chi vende offre lo sconto (3, 5 o 10%, il
-   predicato del server `_where_sbaratto`); DAL SECONDO filtra subito, e la
-   «i» nell'angolo riapre i passi. Se nessuno offre lo sconto
-   (`occasioni.sbaratto` = 0) il tocco apre solo i passi. Acceso resta in
-   vista e si spegne dallo stesso riquadro, come «In palio».
-   Il riquadro nero col logo, il vestito del tasto della cassa, LARGO E
-   SOTTO TUTTI: fra «Sconti» e «Cerco», e fra «Cerco» e «In palio», corre
-   il nastro di luce del disegno, e una striscia in mezzo lo taglierebbe.
-   La frase grande e' quella del foglio QR («Non hai sats? Usa $₿aratto»,
-   4 dic). In franchi per chi paga in franchi (mai «euro» a Lugano). */
-const SB_SPIEGA_VISTA = 'barattolo_sbaratto_spiega_vista';
+   IL BOLLINO»). Il riquadro nero col logo, il vestito del tasto della
+   cassa, LARGO E SOTTO TUTTI: fra «Sconti» e «Cerco», e fra «Cerco» e «In
+   palio», corre il nastro di luce del disegno, e una striscia in mezzo lo
+   taglierebbe. La frase grande e' quella del foglio QR («Non hai sats? Usa
+   $₿aratto», 4 dic). In franchi per chi paga in franchi (mai «euro» a
+   Lugano).
+   UNA PORTA, NON PIU' UN FILTRO (8 dic 2026 sera, Andrea: «il tasto non
+   deve più fungere da filtro ma porta a quella pagina, per il filtro poi
+   ne facciamo uno ad hoc»): fino a qui il primo tocco apriva il foglio
+   dei tre passi e i seguenti accendevano il filtro degli articoli con lo
+   sconto; adesso ogni tocco apre la pagina $₿aratto (`vaiSbaratto`), dove
+   i tre passi stanno in «Quando compri». La «i» della linguetta e' caduta
+   col foglio: riapriva quegli stessi passi. Il filtro (`filtroSbaratto`,
+   `solo_sbaratto` al server) resta dov'e', senza un tasto che lo accenda,
+   per il filtro «ad hoc» che verra'. */
 function sbarattoRiquadroVivo(){
   return viaEuroPerMe() && !DEMO && !VETRINA;
-}
-function sbarattoFiltrabile(){
-  return filtroSbaratto || !!(occasioniServer && occasioniServer.sbaratto);
 }
 /* chi vende offre lo sconto su questo articolo, e si compra adesso: il
    gemello di `_where_sbaratto` (per la griglia della demo) */
@@ -50068,32 +50170,28 @@ function sbarattoConSconto(l){
   return sbarattoPct(l) > 0 && !esaurito(l) && !inFerie(l) && !astaE(l);
 }
 const sbarattoRiquadro = () => `
-    <div class="scoprire-card occ-sbaratto${filtroSbaratto ? ' attiva' : ''}" role="button" tabindex="0"
-         data-sbaratto="1" aria-label="$₿aratto: non hai sats? ${viaEuroPagaIn()}" aria-pressed="${filtroSbaratto ? 'true' : 'false'}"
-         onclick="toccaSbarattoRiquadro()"
-         onkeydown="if(event.target===this&&(event.key==='Enter'||event.key===' ')){event.preventDefault();toccaSbarattoRiquadro();}">
+    <div class="scoprire-card occ-sbaratto" role="button" tabindex="0"
+         data-sbaratto="1" aria-label="$₿aratto: non hai sats? ${viaEuroPagaIn()}"
+         onclick="vaiSbaratto()"
+         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();vaiSbaratto();}">
       <span class="sb-occ-tasto"><span class="stella" aria-hidden="true"></span><span class="sb-occ-riga">${viaEuroLogo()}</span></span>
-      <span class="sb-occ-coda">Non hai sats? ${viaEuroPagaIn()}<button type="button" class="sb-occ-info" aria-label="Come funziona"
-              onclick="event.stopPropagation();apriSbarattoSpiega()">i</button></span>
+      <span class="sb-occ-coda">Non hai sats? ${viaEuroPagaIn()}</span>
     </div>`;
-function toccaSbarattoRiquadro(){
-  let vista = false;
-  try { vista = localStorage.getItem(SB_SPIEGA_VISTA) === '1'; } catch(e) {}
-  /* spegnere si spegne sempre dal riquadro; accendere solo se c'e' qualcosa
-     e i passi sono gia' stati visti una volta */
-  if (filtroSbaratto || (vista && sbarattoFiltrabile())) { toccaScoperta('sbaratto'); return; }
-  apriSbarattoSpiega();
+/* ══ LA PAGINA $₿ARATTO (8 dic 2026 sera, `view-sbaratto`) ══
+   Ci si arriva dal tasto nero della home e dalla porta nera del Profilo.
+   Il disegno lo da' il markup (il gruppo nero che stava nel Profilo,
+   aperto, coi suoi cassetti); qui si scrivono i tre passi e si rilegge la
+   valuta, che dal Profilo puo' essere cambiata. */
+function vaiSbaratto(){
+  go('sbaratto');
 }
-/* ...e il suo foglio: tre passi e il tasto. La valuta e i metodi sono
-   quelli di chi guarda (mai «euro» a Lugano) */
-function apriSbarattoSpiega(){
-  haptic();
-  try { localStorage.setItem(SB_SPIEGA_VISTA, '1'); } catch(e) {}
+/* PURA (sul DOM no): i tre passi di chi paga in euro. La valuta e i
+   metodi sono quelli di chi guarda (mai «euro» a Lugano); a chi paga in
+   euro mai «sats» (prova del 4 dic, voci 12 e 13); il deposito di
+   garanzia detto sempre (Andrea, 7 dic sera) */
+function sbarattoPassiHTML(){
   const chf = viaEuroValuta() === 'CHF';
-  el('sbarattoSpiegaTit').innerHTML = viaEuroLogo() + (chf ? ': paghi in franchi' : ': paghi in euro');
-  /* a chi paga in euro mai «sats» (prova del 4 dic, voci 12 e 13); il
-     deposito di garanzia detto sempre (Andrea, 7 dic sera) */
-  el('sbarattoSpiegaPassi').innerHTML = [
+  return [
     'Scegli un articolo e tocca <b>Acquista</b>.',
     'In cassa tocca ' + viaEuroLogo() + ': ti diciamo quanto e a chi pagare.',
     /* (7 dic 2026, sbaratto-usdt) a chi puo' pagare anche in USDT il
@@ -50102,16 +50200,54 @@ function apriSbarattoSpiega(){
       + (viaEuroPagaIn().indexOf(' o USDT') > 0 ? ' o <b>Ho inviato gli USDT</b>' : '') + '.'
   ].map((t, i) => '<div class="sb-passo"><span class="sb-passo-n">' + (i + 1) + '</span><span>' + t + '</span></div>').join('')
     + '<div class="sb-passo-garanzia">🔒 Sei protetto dal deposito di garanzia di Barattolo.</div>';
-  const vedi = !filtroSbaratto && sbarattoFiltrabile();
-  el('sbarattoSpiegaOk').textContent = vedi ? 'Vedi gli sconti' : 'Ho capito';
-  el('sbarattoSpiegaOk').dataset.vedi = vedi ? '1' : '';
-  el('sheetBg').classList.add('open');
-  el('sbarattoSpiegaSheet').classList.add('open');
 }
-function okSbarattoSpiega(){
-  const vedi = el('sbarattoSpiegaOk').dataset.vedi === '1';
-  navIndietro();
-  if (vedi && !filtroSbaratto) toccaScoperta('sbaratto');
+/* i passi ci sono a chi puo' pagare in euro, come il tasto della home */
+function aggiornaPassiSbaratto(){
+  const box = el('sbPaginaPassi');
+  if (!box) return;
+  const si = sbarattoRiquadroVivo();
+  box.style.display = si ? '' : 'none';
+  box.innerHTML = si ? sbarattoPassiHTML() : '';
+}
+/* «COME FUNZIONA» (8 dic 2026 sera): tre parti, chi compra, chi mette i
+   sats nel salvadanaio, chi vende un articolo; ognuna coi suoi passi e il
+   suo vantaggio, e solo se chi legge quella cosa la vede nella pagina */
+const SB_INFO_INTRO = 'Con $₿aratto si compra nel mercatino anche senza sats: chi compra paga in euro, e Barattolo pensa al resto.';
+function sbInfoParte(tit, passi, vantaggio){
+  return '<div class="sb-info-parte"><h4>' + tit + '</h4>'
+    + passi.map((t, i) => '<div class="sb-passo"><span class="sb-passo-n">' + (i + 1) + '</span><span>' + t + '</span></div>').join('')
+    + '<div class="sb-info-vantaggio">' + vantaggio + '</div></div>';
+}
+function sbarattoInfoHTML(){
+  const vede = id => { const n = el(id); return !!n && n.style.display !== 'none'; };
+  const chf = viaEuroValuta() === 'CHF';
+  const soldi = chf ? 'franchi' : 'euro';
+  let h = '<p class="sb-info-intro">' + SB_INFO_INTRO.replace('$₿aratto', viaEuroLogo()) + '</p>';
+  if (sbarattoRiquadroVivo()) h += sbInfoParte('Se compri', [
+    'Scegli un articolo e tocca <b>Acquista</b>.',
+    'In cassa tocca ' + viaEuroLogo() + ': ti diciamo quanto pagare e a chi.',
+    'Paga in ' + soldi + ' come fai sempre (bonifico istantaneo, Satispay, Revolut…) e tocca <b>Ho inviato ' + (chf ? 'i franchi' : 'gli euro') + '</b>.',
+    'Chi riceve i tuoi ' + soldi + ' manda i sats al deposito di garanzia, e chi vende spedisce come sempre.'],
+    '<b>Il vantaggio:</b> non ti servono sats né un exchange, e sei protetto dal deposito di garanzia di Barattolo.');
+  if (vede('accSalvadanaio')) h += sbInfoParte('Se metti i sats nel salvadanaio', [
+    'Versa i sats nel salvadanaio, in Lightning o on-chain.',
+    'Scegli il tuo premio: quanto in più del prezzo di mercato vuoi guadagnare.',
+    'Quando qualcuno paga in ' + soldi + ', i tuoi sats vanno a chi vende l\'articolo e gli ' + soldi + ' arrivano a te, premio compreso.'],
+    '<b>Il vantaggio:</b> guadagni il premio a ogni vendita, senza commissione (nel P2P pagheresti l\'1,5%) e senza stare al telefono. Per smettere ritiri i sats quando vuoi.');
+  if (vede('accSbaratto')) h += sbInfoParte('Se vendi un articolo', [
+    'In «Offri la commissione» scegli quanto sconto offri a chi paga in ' + soldi + '.'],
+    '<b>Il vantaggio:</b> chi paga in ' + soldi + ' risparmia, e tu vendi prima.');
+  return h;
+}
+function apriSbarattoInfo(){
+  haptic();
+  el('sbarattoInfoCorpo').innerHTML = sbarattoInfoHTML();
+  el('sheetBg').classList.add('open');
+  el('sbarattoInfoSheet').classList.add('open');
+}
+function renderPaginaSbaratto(){
+  renderViaEuroValutaProfilo();   // chiama aggiornaGruppiProfilo, che scrive i passi
+  aggiornaGruppiProfilo();
 }
 const inPalioRiquadro = () => `
     <div class="scoprire-card occ-palio${filtroPalio ? ' attiva' : ''}" role="button" tabindex="0"
@@ -53976,7 +54112,10 @@ function toggleGrp(id){
    tutt'e due le catene (renderProfilo e renderIdentita), e se una gira
    prima dell'altra la seconda corregge. ---- */
 function aggiornaGruppiProfilo(){
+  /* (8 dic 2026 sera) la porta nera della pagina $₿aratto non ha voci:
+     la sua regola e' la pagina (`aggiornaPortaSbaratto`), qui sotto */
   document.querySelectorAll('#view-profilo .grp').forEach(g => {
+    if (g.classList.contains('sb-porta')) return;
     const vivo = [...g.querySelectorAll('.acc')]
       .some(a => a.style.display !== 'none');
     g.style.display = vivo ? '' : 'none';
@@ -53985,12 +54124,26 @@ function aggiornaGruppiProfilo(){
      dentro un gruppo: l'etichetta vive finche' almeno una voce fra lei e
      la prossima etichetta e' visibile — a chi non paga in franchi
      «Quando compri» non resta sola, in cima a niente */
-  document.querySelectorAll('#view-profilo .grp-sez').forEach(t => {
+  /* (8 dic 2026 sera) le sezioni stanno nella pagina $₿aratto, e lassu'
+     anche i tre passi contano come una voce */
+  if (typeof aggiornaPassiSbaratto === 'function') aggiornaPassiSbaratto();
+  document.querySelectorAll('#view-profilo .grp-sez, #view-sbaratto .grp-sez').forEach(t => {
     let vivo = false;
     for (let n = t.nextElementSibling; n && !n.classList.contains('grp-sez'); n = n.nextElementSibling)
-      if (n.classList.contains('acc') && n.style.display !== 'none') { vivo = true; break; }
+      if ((n.classList.contains('acc') || n.classList.contains('sb-pag-passi'))
+          && n.style.display !== 'none') { vivo = true; break; }
     t.style.display = vivo ? '' : 'none';
   });
+  if (typeof aggiornaPortaSbaratto === 'function') aggiornaPortaSbaratto();
+}
+/* LA PORTA DEL PROFILO (8 dic 2026 sera): c'e' finche' la pagina
+   $₿aratto ha qualcosa da mostrare */
+function aggiornaPortaSbaratto(){
+  const pag = el('view-sbaratto');
+  if (!pag) return;
+  const vivo = [...pag.querySelectorAll('.acc, .sb-pag-passi')].some(a => a.style.display !== 'none');
+  const porta = el('sbPortaProfilo');
+  if (porta) porta.style.display = vivo ? '' : 'none';
 }
 
 /* ---- la testata della scheda Profilo: chi sei, come vai, il link
