@@ -50140,6 +50140,18 @@ function offerteAmazonBzP2P(ordini, premioDi, feeMia, soglia){
   }).filter(x => x.risparmio !== null && x.risparmio >= soglia && x.min > 0)
     .sort((a, b) => b.risparmio - a.risparmio);
 }
+/* PURA: LA FASCIA FERMATA AL TETTO (8 dic 2026, revisione della
+   promozione su amazon-onchain): un'offerta Lightning si prende al piu'
+   fino al tetto del P2P Lightning (`maxEuroP2P`), quindi la sua fascia si
+   ferma li' PRIMA della scelta. Sennò, tetto 300 € e prezzo 400 €, la
+   scelta cadeva sulla Lightning piu' conveniente e il tasto restava
+   spento anche con un'on-chain fino a 500. `tetto` 0 = nessuno; una
+   fascia tutta sopra il tetto non c'e' piu'. */
+function tettaOfferteBzP2P(offerte, tetto){
+  if (!(tetto > 0)) return offerte || [];
+  return (offerte || []).map(x => Object.assign({}, x, {max: Math.min(x.max, tetto)}))
+    .filter(x => x.max >= x.min);
+}
 /* PURA: E LE OFFERTE ON-CHAIN (8 dic 2026, cantiere amazon-onchain;
    Andrea in produzione: «nel peer-to-peer in Vendi BTC c'e' una card di
    Barattozon che offre l'8%... perche' nella home non c'e' l'animazione
@@ -50182,7 +50194,9 @@ function offerteViveBzAmazon(){
   const l = typeof p2pLibro !== 'undefined' ? p2pLibro : null;
   const libro = (l && !l.copia && (!f || (l.quando || 0) >= (f.quando || 0))) ? l : ((f && f.quando) ? f : l);
   const bz = ((libro && libro.ordini) || []).filter(bzInCompraP2P);
-  const ln = offerteAmazonBzP2P(ordiniVetrinaP2P({ordini: bz}, 0, mioInVetrinaP2P), premioCardP2P, fee, BZ_AMAZON_SOGLIA);
+  const ln = tettaOfferteBzP2P(
+    offerteAmazonBzP2P(ordiniVetrinaP2P({ordini: bz}, 0, mioInVetrinaP2P), premioCardP2P, fee, BZ_AMAZON_SOGLIA),
+    typeof maxEuroP2P === 'function' ? maxEuroP2P() : 0);
   /* ...e quelle on-chain (8 dic 2026, amazon-onchain), dalla stessa
      fotografia (`accogliLibroOnchainP2P`), solo a chi le puo' prendere */
   const lo = typeof p2pOnchainLibro !== 'undefined' ? p2pOnchainLibro : null;

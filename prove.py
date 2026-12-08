@@ -251376,6 +251376,7 @@ console.log(JSON.stringify({
         _fn_js(mini, "function bzOcInCompraP2P(o){"),
         _fn_js(mini, "function pausaOnchainP2P(o, adesso){"),
         _fn_js(mini, "function offerteAmazonOcBzP2P(eventi, miei, feeMia, soglia, adesso, tetto){"),
+        _fn_js(mini, "function tettaOfferteBzP2P(offerte, tetto){"),
         _fn_js(mini, "function cercaAmazonBz(testo){"),
         _riga_js(mini, "const BZ_AMAZON_CORTI = "),
         _riga_js(mini, "const BZ_AMAZON_SOGLIA = "),
@@ -251432,6 +251433,11 @@ console.log(JSON.stringify({
        offerteAmazonOcBzP2P(oc, [], 0.015, BZ_AMAZON_SOGLIA, ADESSO, 300).map(x => [x.id, x.max]),
        offerteAmazonOcBzP2P(oc, [], 0.015, BZ_AMAZON_SOGLIA, ADESSO, 20).length,
        offerteAmazonOcBzP2P(null, null, 0.015, BZ_AMAZON_SOGLIA, ADESSO, 0).length],
+  tetto: (() => { const lnT = tettaOfferteBzP2P(off, 80);
+    const tutte = lnT.concat(ocOff).sort((a, b) => b.risparmio - a.risparmio);
+    return [lnT.map(x => [x.id, x.min, x.max]), (offertaPerPrezzoBzP2P(tutte, 400) || {}).id || null,
+            (offertaPerPrezzoBzP2P(tutte, 60) || {}).id || null, tettaOfferteBzP2P(off, 0).length,
+            tettaOfferteBzP2P(null, 80).length, off[0].max]; })(),
   cerca}));
 """
     r2 = _node_banco(banco2) or {}
@@ -251456,13 +251462,20 @@ console.log(JSON.stringify({
           [[["oc-221", 25, 500, 764], ["oc-204", 25, 500, 662]],
            [["oc-210", 300], ["oc-221", 300], ["oc-204", 300]], 0, 0],
           r2.get("oc"))
+    prova("IL TETTO DI LIGHTNING PRIMA DELLA SCELTA (revisione della promozione dell'8 dic): "
+          "la fascia di un'offerta Lightning si ferma al tetto (80: «a» e «e» fino a 80, «h» "
+          "fino a 80 da 30), cosi' a 400 € si sceglie l'on-chain e non la Lightning che non "
+          "si potrebbe prendere; a 60 € la Lightning piu' conveniente; tetto 0 = nessuno; "
+          "l'offerta di partenza non si tocca",
+          [[["a", 25, 80], ["e", 50, 80], ["h", 30, 80]], "oc-221", "a", 3, 0, 200], r2.get("tetto"))
     vive = _fn_js(mini, "function offerteViveBzAmazon(){")
     prova("...e la barra le legge dalla stessa fotografia del libro on-chain, solo a chi puo' "
           "prendere on-chain e a Barattozon on-chain acceso, mescolate a quelle di Lightning "
           "dalla piu' conveniente; il foglio le apre col foglio on-chain (`apriCardP2P` «oc-N») "
           "e il tetto di Lightning non le riguarda",
           [True, True, True, True, True],
-          ["myP2POnchain === true && lo && lo.barattozon !== false" in vive,
+          ["myP2POnchain === true && lo && lo.barattozon !== false" in vive
+           and "const ln = tettaOfferteBzP2P(" in vive and "maxEuroP2P() : 0);" in vive,
            "offerteAmazonOcBzP2P(lo.eventi, lo.miei, fee, BZ_AMAZON_SOGLIA" in vive,
            "return ln.concat(oc).sort((a, b) => b.risparmio - a.risparmio);" in vive,
            "if (/^oc-\\d+$/.test(String(id))) { apriOnchainP2P(" in _fn_js(mini, "function apriCardP2P(id){"),
