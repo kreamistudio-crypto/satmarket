@@ -22266,6 +22266,15 @@ def salvadanaio_per(tg_id) -> bool:
     return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id)
 
 
+def salvadanaio_chi_vende(tg_id) -> bool:
+    """(8 dic 2026, revisione della promozione) chi puo' VENDERE dal
+    salvadanaio, Lightning e on-chain: la stessa porta del cassetto
+    (moderatori soli finche' SALVADANAIO_SOLO_ADMIN lo dice). Senza, un ex
+    moderatore con dei sats dentro tornerebbe a vendere senza piu' vedere
+    il cassetto, e potrebbe smettere solo chiedendo un ritiro."""
+    return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id)
+
+
 def _colonna_txid_usdt(con, tabella: str) -> None:
     """(7 dic 2026, sbaratto-usdt) l'id della transazione che chi paga in
     USDT scrive a «Ho inviato gli USDT»: chi vende lo cerca sull'explorer,
@@ -23224,6 +23233,8 @@ def salvadanaio_offerte(con, tg_id, fee) -> list:
     fuori = []
     for r in con.execute("SELECT id, tg_id FROM salvadanaio_conti WHERE acceso=1 "
                          "AND tg_id<>?", (int(tg_id or 0),)).fetchall():
+        if not salvadanaio_chi_vende(r["tg_id"]):
+            continue
         c = _conto_salvadanaio(con, conto_id=r["id"])
         if not c or not c["pronti"]:
             continue
@@ -155619,6 +155630,8 @@ def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
     fuori = []
     for r in con.execute("SELECT id, tg_id FROM salvadanaio_conti WHERE acceso=1 "
                          "AND tg_id<>?", (int(tg_id or 0),)).fetchall():
+        if not salvadanaio_chi_vende(r["tg_id"]):
+            continue
         c = _conto_salvadanaio(con, conto_id=r["id"])
         if not c:
             continue
