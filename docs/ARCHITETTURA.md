@@ -33074,6 +33074,13 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    monete a grappolo, ₿ al centro: l'intestazione di «I miei scambi» e
    i suoi stati vuoti dal 13 nov 2026, 846x300, 46 KB; vedi CANTIERI,
    «La card P2P della home con la sua coppia»),
+   `/assets/ordini-intestazione.webp` (il pacco in testa a «Ordini» del
+   mercatino, 8 dic 2026: fatto con Google Flow e scontornato, nello stile
+   delle due monete; 546x459, ~34 KB, WebP con trasparenza; vedi CANTIERI,
+   «Conclusi, I tuoi ordini e Ordini come il P2P»),
+   `/assets/swap-intestazione.webp` (le due monete ₿ e ⚡ in testa allo
+   Swap, 8 dic 2026, stessa vetrina e stessa ricetta del pacco; 550x360,
+   ~41 KB, WebP con trasparenza),
    `/assets/italia-punti.svg` (la sagoma dell'Italia della mappa del
    contanti, 31 ott 2026: un puntino per casella di griglia con almeno
    un comune, 29 KB, fatta da `genera_mappa_italia.py` su

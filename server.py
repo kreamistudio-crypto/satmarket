@@ -147149,6 +147149,33 @@ def asset_scambi_intestazione():
                         headers={"Cache-Control": "public, max-age=86400"})
 
 
+@app.get("/assets/ordini-intestazione.webp")
+def asset_ordini_intestazione():
+    """L'INTESTAZIONE DI «ORDINI» DEL MERCATINO (8 dic 2026, Andrea: «un
+    disegno di un pacco in stile barattolo, magari farlo con Flow»): il
+    pacco col nastro arancio a fulmini e il bollino ₿, nello stile delle
+    due monete di «I miei scambi» (adesivo col bordo crema), fatto con
+    Google Flow (Nano Banana) e scontornato sul bianco. 546x459, WebP con
+    trasparenza. Gemella di `asset_scambi_intestazione`: rotta esplicita,
+    mai un mount (regola 3); il timbro ?v= lo mette _timbra_asset_pagina."""
+    return FileResponse("assets/ordini-intestazione.webp",
+                        media_type="image/webp",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
+@app.get("/assets/swap-intestazione.webp")
+def asset_swap_intestazione():
+    """L'INTESTAZIONE DELLO SWAP (8 dic 2026, Andrea: «strutturami anche la
+    pagina swap con questo stile [...] metti un disegno sopra anche li'»):
+    due monete affiancate, ₿ dorata davanti e ⚡ arancio dietro, nello stile
+    adesivo del pacco di «Ordini», fatte con Google Flow (Nano Banana) e
+    scontornate sul bianco. 550x360, WebP con trasparenza. Gemella di
+    `asset_ordini_intestazione`: rotta esplicita, mai un mount (regola 3)."""
+    return FileResponse("assets/swap-intestazione.webp",
+                        media_type="image/webp",
+                        headers={"Cache-Control": "public, max-age=86400"})
+
+
 # LE COPPIE DELLE CARD P2P E IL BANNER CON TUTTE LE MONETE (13 nov 2026,
 # cantiere card-p2p-monete). Una rotta per file, come le sorelle qui
 # sopra: mai un mount, e nessun nome che arrivi dal client (regola 3).

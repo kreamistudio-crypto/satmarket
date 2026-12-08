@@ -946,6 +946,66 @@
      compatte, ma dentro il flusso accanto a un campo (form avvisi)
      invece che assoluta dentro la searchbar */
   .cur-seg.inriga{position:static;transform:none;flex:0 0 auto}
+  /* LA VETRINA DI ORDINI E DI «I MIEI SCAMBI» (8 dic 2026, scelta B di
+     Andrea: «fai quella parte li' scenografica, deve essere bella»). La
+     card calda: a sinistra il titolo a due righe e sotto «N in corso» e
+     gli strumenti, a destra il disegno grande che esce dal bordo di
+     sopra e galleggia piano. Ordini la usa intera (`.scena`); in «I miei
+     scambi» la card e' `.scambi-testa` (vedi la sua regola) e da qui
+     prende titolo, riga, bottoni di vetro e barra. Di giorno la card e'
+     crema e arancio, coi testi scuri. */
+  .scena{position:relative;margin:26px var(--pad) 0;padding:16px 16px 14px;min-height:0;
+    border-radius:26px;border:1px solid rgba(255,175,70,.22);
+    background:radial-gradient(220px 220px at 88% 0,rgba(255,170,60,.5),transparent 65%),
+      linear-gradient(120deg,#2A1D0F 0%,#4A2D0E 55%,#8A4A0E 100%)}
+  .scena-img{position:absolute;right:4px;top:-22px;height:118px;width:auto;z-index:2}
+  .scena-tit{display:block;margin:0;max-width:52%;font-family:'Baloo 2',sans-serif;font-weight:800;
+    font-size:30px;line-height:1;letter-spacing:-.3px;color:#FFF3E0;text-shadow:0 2px 12px rgba(0,0,0,.45)}
+  .scena-tit em{display:block;font-style:normal;color:#FFA53A}
+  .scena-sotto{margin:4px 0 12px;max-width:60%;font-family:'Baloo 2',sans-serif;font-weight:700;
+    font-size:13.5px;color:#F2C892}
+  .scena-sotto:empty{margin:0}
+  .scena .scena-sotto{margin-bottom:0}
+  @keyframes scena-fluttua{0%,100%{transform:translateY(0) rotate(8deg)}50%{transform:translateY(-5px) rotate(8deg)}}
+  .scena-img,.scambi-testa:not(.vuota) .scambi-img{transform:rotate(8deg);
+    filter:drop-shadow(0 14px 22px rgba(0,0,0,.55)) drop-shadow(0 0 26px rgba(255,150,40,.35))}
+  @media (prefers-reduced-motion: no-preference){
+    .scena-img,.scambi-testa:not(.vuota) .scambi-img{animation:scena-fluttua 4.5s ease-in-out infinite}
+  }
+  /* i bottoni sulla card sono di vetro scuro (senza sfocatura: sotto non
+     scorre niente, e il fondo basta) */
+  .scena .p2p-filtro{
+    margin:0;background:rgba(20,14,8,.45);border-color:rgba(255,220,170,.22);color:#FFF3E0}
+  .scena .p2p-filtro .p2p-ico,.scena .p2p-filtro em{color:#E9D2B0}
+  .scena .p2p-filtro s{background:rgba(255,220,170,.25)}
+  html:not([data-tema="scuro"]) .scena,html:not([data-tema="scuro"]) .scambi-testa:not(.vuota){
+    border-color:rgba(217,106,0,.22);
+    background:radial-gradient(220px 220px at 88% 0,rgba(255,170,60,.55),transparent 65%),
+      linear-gradient(120deg,#FFF4E3 0%,#FFE2B8 55%,#FFC27A 100%)}
+  html:not([data-tema="scuro"]) .scena-tit{color:var(--ink);text-shadow:none}
+  html:not([data-tema="scuro"]) .scena-tit em{color:#D96A00}
+  html:not([data-tema="scuro"]) .scena-sotto{color:#8A4A0E}
+  html:not([data-tema="scuro"]) .scena .p2p-filtro{background:rgba(255,255,255,.62);
+    border-color:rgba(217,106,0,.2);color:var(--ink)}
+  html:not([data-tema="scuro"]) .scena .p2p-filtro .p2p-ico,
+  html:not([data-tema="scuro"]) .scena .p2p-filtro em{color:var(--ink-soft)}
+  html:not([data-tema="scuro"]) .scena .p2p-filtro s{background:rgba(138,74,14,.25)}
+  /* LA BARRA DELLE SCHEDE sotto la card: i tre tasti in una barra sola
+     di vetro, quello scelto pieno del colore del bottone principale. E'
+     lei che resta appesa in cima mentre si scorre, col fondo da bordo a
+     bordo (il trucco di `.p2p-sticky`). */
+  .scena-barra{position:sticky;top:0;z-index:4;margin:0;padding:10px 0 8px;background:var(--bg);
+    box-shadow:0 0 0 100vmax var(--bg);clip-path:inset(0 -100vmax)}
+  .scena-barra:empty{display:none}
+  html .scena-barra .contatta-coppia{display:flex;flex-wrap:nowrap;gap:4px;padding:4px;border-radius:18px;
+    background:rgba(15,10,5,.55);border:1px solid rgba(255,220,170,.14)}
+  html:not([data-tema="scuro"]) .scena-barra .contatta-coppia{background:var(--card);border-color:var(--line)}
+  html .scena-barra .contatta-coppia .contatta-riga{flex:1 1 auto;min-width:max-content;min-height:42px;padding:0 8px;gap:6px;border:0;border-radius:14px;
+    background:none;box-shadow:none;justify-content:center;white-space:nowrap;
+    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:14px}
+  html .scena-barra .contatta-coppia .contatta-riga>span:first-child{overflow:visible}
+  html .scena-barra .contatta-coppia .contatta-riga[aria-selected="true"]{background:var(--b-pri-bg);
+    color:var(--b-pri-fg);box-shadow:var(--b-pri-sh)}
   /* Nascoste finche' le card sono in vista: in cima il reparto si
      sceglie da quelle, e due elenchi della stessa cosa uno sotto
      l'altro erano il difetto che il cantiere e' nato per togliere.
@@ -2043,6 +2103,22 @@
   .contatta-conto{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;
     padding:0 6px;border-radius:999px;background:var(--danger);color:#fff;font-size:12px;font-weight:800;
     line-height:1;margin-left:6px}
+  /* IL NUMERO AL CENTRO DEL TONDO (8 dic 2026, Andrea: «il numerino [...]
+     non è centrato al rotondo»): il Baloo 2 di casa ha le cifre alte
+     sulla riga, e dentro un tondo da 20 restavano su di un pixel e mezzo.
+     Il numerino parla col carattere di sistema, cifre di pari larghezza. */
+  .contatta-conto{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;
+    font-variant-numeric:tabular-nums}
+  /* ...e dove il browser lo sa fare (Chrome 133, Safari 18.2) la riga si
+     taglia all'altezza delle cifre: il tondo centra l'inchiostro, non lo
+     spazio vuoto sopra e sotto, con qualunque carattere abbia il telefono */
+  @supports (text-box:trim-both cap alphabetic) and (height:1cap){
+    .contatta-conto{display:inline-block;text-align:center;vertical-align:middle;
+      text-box:trim-both cap alphabetic;padding-top:calc((20px - 1cap) / 2)}
+  }
+  @supports (text-box:trim-both cap alphabetic) and (height:1cap){ @media (max-width:360px){
+    html .contatta-coppia .contatta-conto{padding-top:calc((18px - 1cap) / 2)}
+  }}
   .contatta-riga,.contatta-voce,.contatta-cosa{display:flex;align-items:center;gap:12px;width:100%;
     padding:12px 14px;border:1px solid var(--field-line);border-radius:14px;background:var(--card);
     color:var(--ink);font:inherit;font-size:15px;font-weight:700;text-align:left;cursor:pointer}
@@ -2085,7 +2161,22 @@
   .ordini-schede .contatta-riga[aria-selected="true"] .contatta-conto{background:#fff;color:var(--danger)}
   .messaggi-lista{margin:0 var(--pad);padding-bottom:12px}
   #view-affari:not([data-scheda="messaggi"]) > #messaggiLista,
-  #view-affari[data-scheda="messaggi"] > :not(#contattaRiga):not(#messaggiLista){display:none !important}
+  #view-affari[data-scheda="messaggi"] > :not(#ordiniScena):not(#contattaRiga):not(#messaggiLista){display:none !important}
+  /* con «💬 Messaggi» la vetrina resta, senza la riga e il Filtro degli ordini */
+  #contattaRiga.scena-barra{margin:0 var(--pad)}
+  /* «💬 Messaggi» nella vetrina (8 dic 2026), pieno quando si guardano le chat */
+  #ordiniMsgBox:empty{display:none}
+  /* ...a fianco di «N in corso», sulla stessa riga (Andrea: «così risulta
+     tutto un po' più basso») */
+  .scena-riga{display:flex;align-items:center;gap:12px;margin-top:8px}
+  .scena-riga .scena-sotto{margin:0;max-width:none;white-space:nowrap}
+  .scena .scena-msg{margin:0;gap:8px;grid-template-columns:auto auto;font-size:14px}
+  .scena .scena-msg .contatta-conto{margin:0}
+  html .scena .scena-msg[aria-pressed="true"]{background:var(--b-pri-bg);border-color:var(--b-pri-line);
+    color:var(--b-pri-fg);box-shadow:var(--b-pri-sh)}
+  /* «I tuoi annunci» in Ordini: le card del Profilo, due per riga */
+  .ord-annunci{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:0 var(--pad)}
+  .ord-annunci>:not(.mio-carta){grid-column:1/-1}
   .contatta-voce{margin-top:10px;font-weight:600}
   .contatta-voce.nuova{border-color:var(--danger)}
   .contatta-voce .avatar{flex:none;width:40px;height:40px}
@@ -4221,6 +4312,9 @@
      quello, e da attaccato sopra il velo resta una striscia di fondo
      pieno invece di una fessura da cui si vedono passare le card. */
   #view-p2pmiei .p2p-sticky{display:flow-root}
+  /* dall'8 dic 2026 la vetrina non resta appesa: scorre via, e in cima
+     resta la sola barra delle schede (`.scena-barra`) */
+  #view-p2pmiei .p2p-sticky{position:relative;z-index:auto}
   /* IL CAPPELLO DI «I MIEI SCAMBI» (set 2026, richiesta di Andrea) non
      ha piu' un vestito suo, ed e' la terza stesura di questo titolo:
      prima 19px come i due tab della sorella, poi la sola MISURA del
@@ -4286,7 +4380,7 @@
   .scambi-schede .contatta-riga[aria-selected="true"] .contatta-conto{background:#fff;color:var(--danger)}
   .scambi-schede .contatta-riga{justify-content:center}
   .scambi-schede .contatta-conto.calmo{background:var(--line);color:var(--ink-soft)}
-  .scambi-schede .contatta-riga[aria-selected="true"] .contatta-conto.calmo{background:rgba(255,255,255,.85);color:var(--ink)}
+  .scambi-schede .contatta-riga[aria-selected="true"] .contatta-conto.calmo{background:rgba(255,255,255,.85);color:var(--b-pri-fg)}
   .scambi-testa{margin:4px 0 0;padding:6px 8px;border-radius:22px;
     background:var(--sats-soft);display:flow-root}
   .scambi-cima{text-align:center}
@@ -4308,20 +4402,34 @@
      suoi (i 13 sopra e i 4 sotto della riga di ieri, dentro il velo:
      la regola dei 4 se n'e' andata con lei). Senza scambi (`.vuota`) non
      cambia niente: resta la riga di ieri, coi suoi tredici. */
-  .scambi-testa:not(.vuota){display:grid;grid-template-columns:auto auto;
-    justify-content:center;align-items:center}
-  .scambi-testa:not(.vuota) .scambi-cima{display:contents}
-  .scambi-testa:not(.vuota) .scambi-tit{grid-area:1/1}
-  .scambi-testa:not(.vuota) .scambi-img{width:auto}
-  .scambi-testa:not(.vuota) #p2pMieiTesta{grid-area:1/2}
-  .scambi-testa:not(.vuota) #p2pMieiTesta:not(:empty){margin-left:16px}
-  .scambi-testa:not(.vuota) .scambi-conto{grid-area:2/1/3/3;text-align:center;margin-top:6px}
-  .scambi-testa:not(.vuota) #p2pMieiTesta .p2p-testa-riga{display:grid;
-    grid-template-columns:auto auto;justify-content:center;align-items:center;gap:8px;margin:0}
-  .scambi-testa:not(.vuota) .p2p-testa-riga .p2p-ordina{grid-area:1/1;justify-self:end;margin:0}
-  .scambi-testa:not(.vuota) .p2p-testa-riga .tema-btn{grid-area:1/2;justify-self:start;margin:0}
-  .scambi-testa:not(.vuota) .p2p-testa-riga .p2p-filtro:not(.p2p-ordina){grid-area:2/1/3/3;
-    justify-self:center;margin:0}
+  /* ...E DALL'8 DIC 2026 E' UNA VETRINA (Andrea: «fai quella parte li'
+     scenografica, deve essere bella. Anche nel peer-to-peer [...] quel
+     menu li'», scelta B fra tre esempi). Il velo diventa una card calda
+     col titolo a due righe a sinistra («I miei / scambi»), sotto la riga
+     «N in corso» e gli strumenti in fila, e le monete grandi a destra
+     che escono dal bordo di sopra (per questo il margine di 30). Le
+     gemelle di Ordini sono `.scena-*`, piu' giu'. La card NON resta piu'
+     appesa: scorrendo sale, e in cima resta la sola barra delle schede
+     (`.scena-barra`). Senza scambi (`.vuota`) resta la riga di ieri. */
+  .scambi-testa:not(.vuota){position:relative;margin:26px 0 0;padding:16px 16px 14px;
+    min-height:0;border-radius:26px;border:1px solid rgba(255,175,70,.22);
+    background:radial-gradient(220px 220px at 88% 0,rgba(255,170,60,.5),transparent 65%),
+      linear-gradient(120deg,#2A1D0F 0%,#4A2D0E 55%,#8A4A0E 100%)}
+  /* ...e senza il Filtro (8 dic 2026, Andrea: «si diminuisce anche la
+     grandezza del riquadro») «N in corso», Recenti e il tema stanno in una
+     riga sola sotto il titolo: la griglia mette il titolo sopra e la riga
+     sotto, `display: contents` toglie la scatola di `.scambi-cima` */
+  .scambi-testa:not(.vuota){display:grid;grid-template-columns:auto 1fr;
+    align-items:center;column-gap:12px}
+  .scambi-testa:not(.vuota) .scambi-cima{display:contents;text-align:left}
+  .scambi-testa:not(.vuota) .scambi-tit{grid-area:1/1/2/3}
+  .scambi-testa:not(.vuota) .scena-sotto{grid-area:2/1;margin:4px 0 0;max-width:none;white-space:nowrap}
+  .scambi-testa:not(.vuota) #p2pMieiTesta{grid-area:2/2}
+  .scambi-testa:not(.vuota) #p2pMieiTesta:empty{display:none}
+  .scambi-testa:not(.vuota) .scambi-img{position:absolute;right:2px;top:-20px;
+    height:104px;width:auto;z-index:2}
+  .scambi-testa:not(.vuota) .scena-tit{max-width:52%}
+  .scambi-testa.vuota .scena-tit,.scambi-testa.vuota .scena-sotto{display:none}
   /* il titolo e' l'immagine; se l'immagine non arriva torna la parola,
      e allora si veste come il cappello di ieri */
   .scambi-tit{margin:0;font-family:'Baloo 2',sans-serif;font-weight:800;
@@ -13988,8 +14096,14 @@
     align-self:end;margin-top:8px;padding:8px 12px;border-radius:10px;
     font-size:13px;font-weight:700;white-space:normal;text-align:left;
     border:1.5px solid var(--line);background:transparent;color:var(--ink-soft)}
-  .ord-card>.badge.released{border:2px solid #34B36B;
-    background:linear-gradient(90deg,#2E9E5E,#1F7A45);color:#FFFFFF}
+  /* (8 dic 2026, Andrea: «concluso in verde sembra che devo compiere
+     un'azione») il concluso e' un TIMBRO: spunta e parola verdi, niente
+     scatola. Il pieno resta a chi deve fare qualcosa e alla disputa. */
+  .ord-card>.badge.released{border:0;background:none;padding:8px 0 0;color:#1F7A45}
+  html[data-tema="scuro"] .ord-card>.badge.released{color:#5BD08A}
+  /* la card Barattozon in Ordini (8 dic 2026) ha i margini delle sorelle */
+  #ordersList>.ord-bz{margin:0 var(--pad) 12px}
+  .ord-card>.badge.released::before{content:"✓ ";font-weight:900}
   .ord-card>.badge.dispute{border:2px solid #E5534B;
     background:linear-gradient(90deg,#D9443A,#A92E26);color:#FFFFFF}
   .ord-card>.badge.dapagare{border:2px solid #F7931A;box-shadow:0 0 0 3px rgba(247,147,26,.18);
@@ -14290,10 +14404,15 @@
      mezzo; il costo in una riga; il campo con le due icone dentro il
      bordo; le tesserine; la riga chiusa delle parole. Le icone sono SVG
      a tratto (currentColor): stanno giuste col tema scuro da sole. */
-  .cambio-testa{padding:20px 16px 12px}
-  .cambio-titolo{margin:0;font:800 28px/1.1 'Baloo 2','Nunito',sans-serif;color:var(--ink)}
-  .cambio-testa p{margin:4px 0 0;font-size:14.5px;font-weight:600;color:var(--muted)}
-  .cambio-testa .swap-vuoto{margin-top:10px;font-weight:700}
+  /* la testa e' la vetrina (8 dic 2026): una parola sola, arancio, e la
+     riga sotto che va a capo accanto alle monete */
+  .swap-scena{margin-bottom:16px;padding-bottom:16px}
+  .swap-scena .scena-tit{font-size:34px;color:#FFA53A}
+  .swap-scena .scena-img{height:100px;top:-24px;right:2px}
+  .swap-scena .scena-sotto{max-width:58%;line-height:1.3}
+  html:not([data-tema="scuro"]) .swap-scena .scena-tit{color:#D96A00}
+  .swap-vuoto{margin:0 var(--pad) 12px;font-size:14.5px;font-weight:700;color:var(--muted)}
+  .swap-vuoto:empty{display:none}
   .cambio-svg{width:20px;height:20px;flex:0 0 auto;fill:none;stroke:currentColor;
     stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;vertical-align:-4px}
   .cambio-svg .pieno{fill:currentColor}
@@ -15609,7 +15728,7 @@
        riquadro del cambio e lista stanno in una colonna di 560 al centro,
        come sul telefono; testi e ordine invariati. */
     #view-swap > *{max-width:560px;margin-left:auto;margin-right:auto;box-sizing:border-box}
-    #view-swap .cambio-testa{padding-top:36px}
+    #view-swap .swap-scena{margin-top:46px}
     nav button.active{background:var(--sats-soft)}
     /* il vestito A (ott 2026): le tinte piene dei ruoli e non i loro
        gradienti, perche' qui il colore SFUMA (la transizione qui sotto)
@@ -15684,6 +15803,8 @@
     header{top:60px}
     /* le schede di Ordini (6 dic 2026) si appendono sotto la topbar */
     .ordini-schede{top:60px}
+    /* ...e la barra sotto la vetrina (8 dic 2026), anche in «I miei scambi» */
+    .scena-barra{top:60px}
     header .brand{display:none}   /* il logo ora sta nella topbar */
     /* LA RICERCA AL CENTRO (6 ott 2026, ritocco di Andrea): larga 640
        dentro una colonna da 960 o 1160 stava appoggiata a sinistra,
@@ -16327,6 +16448,17 @@
      (Andrea, 3 dic: «anche nell'ordine Barattozon quella fascia deve
      essere arancione»): l'unico arancio dentro la carta blu */
   .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.p2p-sb-tocca{background:linear-gradient(90deg,#E8850F,#C9690A);color:#FFFFFF}
+  /* IL CONCLUSO NON E' UN TASTO (8 dic 2026, Andrea dalla prova: «scambio
+     concluso in verde sembra che devo compiere un'azione»): la fascia
+     verde piena del 3 dic diventa un TIMBRO, la spunta e la parola in
+     verde senza scatola. Il pieno resta solo a chi deve fare qualcosa
+     (l'arancio) e alla disputa (il rosso). */
+  body .p2p-sb .p2p-scambio-stato.badge.released,body .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.released{
+    border:0;background:none;box-shadow:none;padding:2px 0 0;color:#1F7A45}
+  html[data-tema="scuro"] body .p2p-sb .p2p-scambio-stato.badge.released,
+  body .p2p-sb.p2p-bigl-bz .p2p-scambio-stato.badge.released{color:#5BD08A}
+  body .p2p-sb .p2p-scambio-stato.badge.released>span:first-child::before{content:"✓ ";font-weight:900}
+  body .p2p-sb .p2p-scambio-stato.badge.released .p2p-aspetta-riga{color:var(--ink-soft)}
   /* ==================== IL TELEFONO DI TRAVERSO (4 dic 2026) ====================
      Cantiere orizzontale, richiesta di Andrea: «sia la mini app che la
      web app devono essere ottimizzate anche se giri il telefono». Girato,
@@ -16472,7 +16604,7 @@
   }
   /* le parti appiccicate in cima stavano a 0: sotto i tasti */
   @media (orientation:landscape) and (max-height:500px) and (pointer:coarse) and (min-aspect-ratio:8/5){
-    html.tg-pieno .p2p-sticky,html.tg-pieno .p2p-schede,html.tg-pieno .ordini-schede,
+    html.tg-pieno .p2p-sticky,html.tg-pieno .p2p-schede,html.tg-pieno .ordini-schede,html.tg-pieno .scena-barra,
     html.tg-pieno .pacco-appiccicato,html.tg-pieno .altri-azione{top:var(--tg-sopra)}
     /* la foto dell'annuncio, appiccicata a 12 px: a schermo intero la
        sua cima finiva sotto i tasti di Telegram (revisione 4 dic) */
@@ -17961,11 +18093,18 @@ document.getElementById('cartello')?.remove();</script>
          riga, a sinistra come le altre pagine; via l'emoji grande e il
          paragrafo. La frase del «per ora nessun cambio» resta solo dove
          il cambio libero non c'e' (la nasconde renderSwapTelefono). -->
-    <div class="cambio-testa">
-      <h2 class="cambio-titolo" id="swapTitolo"></h2>
-      <p id="swapTesto"></p>
-      <p id="swapVuoto" class="swap-vuoto"></p>
+    <!-- LA VETRINA DELLO SWAP (8 dic 2026, Andrea: «strutturami anche la
+         pagina swap con questo stile [...] metti un disegno sopra anche
+         li'»): la card calda di Ordini e di «I miei scambi», col titolo e
+         la riga di sempre, e le due monete ₿ e ⚡ di Flow che escono dal
+         bordo (scelta la seconda delle due). La frase del «per ora
+         nessun cambio» resta sotto la card. -->
+    <div class="scena swap-scena" id="swapScena">
+      <img class="scena-img" src="/assets/swap-intestazione.webp" width="550" height="360" alt="" onerror="this.remove()">
+      <h2 class="scena-tit" id="swapTitolo"></h2>
+      <p class="scena-sotto" id="swapTesto"></p>
     </div>
+    <p id="swapVuoto" class="swap-vuoto"></p>
     <!-- (28 ott 2026) il riquadro del cambio libero ha il suo posto fisso:
          lo scrive renderSwapCambio, e il ridisegno della lista qui sotto
          non lo tocca (il campo della cifra non si perde mentre si scrive) -->
@@ -18274,7 +18413,8 @@ document.getElementById('cartello')?.remove();</script>
       <div class="p2p-sticky">
         <div class="scambi-testa" id="p2pMieiIntesta">
           <div class="scambi-cima">
-            <h2 class="scambi-tit"><img class="scambi-img" id="p2pMieiBanner" src="/assets/scambi-intestazione.webp" width="682" height="459" alt="I miei scambi" aria-label="I miei scambi" onerror="this.replaceWith(this.alt)"></h2>
+            <h2 class="scambi-tit"><img class="scambi-img" id="p2pMieiBanner" src="/assets/scambi-intestazione.webp" width="682" height="459" alt="" onerror="this.remove()"><span class="scena-tit">I miei <em>scambi</em></span></h2>
+            <div class="scena-sotto" id="p2pMieiSotto"></div>
             <div class="scambi-conto" id="p2pMieiConto"></div>
           </div>
           <!-- IL DEPOSITO DELL'ORDINAMENTO, gemello di quello del
@@ -18298,8 +18438,11 @@ document.getElementById('cartello')?.remove();</script>
              Andrea): «In corso» e «Le tue offerte», le stesse pastiglie
              di «📦 Ordini | 💬 Messaggi», ferme nel blocco attaccato. Le
              scrive renderP2P (`schedeMieiP2P`); senza scambi restano vuote. -->
-        <div id="p2pMieiSchede" class="scambi-schede"></div>
       </div>
+      <!-- ...e dall'8 dic 2026 le schede stanno FUORI dal blocco: la
+           vetrina scorre via e resta appesa in cima solo la barra
+           (`.scena-barra`, Andrea: «deve essere scenografica»). -->
+      <div id="p2pMieiSchede" class="scambi-schede scena-barra"></div>
       <!-- LO SCAMBIO DELL'AVVISO CHE QUI NON C'E' (13 ott 2026, cantiere
            notifica-porta-allo-scambio): chi tocca «⚡ Apri lo scambio»
            sotto un avviso del bot e quello scambio fra i suoi non c'e'
@@ -19817,7 +19960,25 @@ document.getElementById('cartello')?.remove();</script>
          mentre si scorre, quella scelta e' piena, e «💬 Messaggi» mostra
          le conversazioni QUI sotto (#messaggiLista) invece di aprire una
          pagina a parte senza ritorno. Vedi `ordiniSchedaVai`. -->
-    <div id="contattaRiga" class="ordini-schede"><div class="contatta-coppia" role="tablist"><button type="button" class="contatta-riga" role="tab" aria-selected="true" onclick="ordiniSchedaVai('ordini')"><span>📦 Ordini</span></button></div></div>
+    <!-- LA VETRINA IN CIMA (8 dic 2026, Andrea: «quel banner li' deve
+         stare comunque in cima, come nel peer-to-peer [...] fai quella
+         parte li' scenografica», scelta B): il pacco di Flow che esce dal
+         bordo, «I miei ordini» e «N in corso». Il Filtro c'e' stato un'ora
+         e se n'e' andato (Andrea: «non lo uso quasi mai»): la lista e'
+         tutta, estrazioni e vendite della cassa comprese. Via il toggle € / ₿
+         (Andrea: «ha poco senso qui»): le cifre seguono la scelta di
+         sempre, e la pagina dell'ordine tiene il suo. Li scrive
+         `renderTestaOrdini`. -->
+    <div class="scena" id="ordiniScena">
+      <img class="scena-img" src="/assets/ordini-intestazione.webp" width="546" height="459" alt="" onerror="this.remove()">
+      <h2 class="scena-tit">I miei <em>ordini</em></h2>
+      <div class="scena-riga"><div class="scena-sotto" id="ordiniSotto"></div><div id="ordiniMsgBox"></div></div>
+    </div>
+    <!-- ...e sotto LA BARRA SOLA: i quattro tasti di prima («📦 Ordini |
+         💬 Messaggi» e «In corso | Conclusi») diventano tre, «In corso |
+         Conclusi | 💬 Messaggi», appesi in cima mentre si scorre. La
+         scrive `barraOrdini`. -->
+    <div id="contattaRiga" class="ordini-schede scambi-schede scena-barra"></div>
     <div id="messaggiLista" class="messaggi-lista"></div>
     <!-- «🙋 Offerte per quello che cerchi» (4 dic 2026, cantiere prova-tor):
          la riga c'e' solo se le proprie richieste di Cerco hanno offerte
@@ -19845,29 +20006,6 @@ document.getElementById('cartello')?.remove();</script>
          localStorage) e il markup e' STATICO: la tirata di
          aggiornamento riscrive solo #ordersList, quindi spunta e
          pillole sopravvivono da sole. -->
-    <div id="ordiniControlli" style="margin:12px var(--pad) 0">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px">
-        <label class="filtro-check"><input type="checkbox" id="ordiniAttiviCheck" onchange="setOrdiniAttivi(this.checked)"> Solo attivi</label>
-        <!-- Il toggle €/₿ degli ordini (ago 2026): stessa preferenza
-             di tutti i suoi fratelli, si accendono insieme via
-             data-cur. Qui pero' l'euro NON e' quello di oggi — ogni
-             ordine porta il cambio del giorno in cui e' nato, vedi
-             cifraOrdine. -->
-        <div class="cur-seg inriga" title="Mostra le cifre in euro o in sats">
-          <button type="button" data-cur="eur" onclick="setValuta('eur')">€</button>
-          <button type="button" data-cur="sats" onclick="setValuta('sats')">₿</button>
-        </div>
-      </div>
-      <div class="consegna-scelta" id="ordiniRuoloPills" style="margin:10px 0 0">
-        <button class="consegna-pill attiva" data-ruolo="" onclick="setOrdiniRuolo('')">Tutti</button>
-        <button class="consegna-pill" data-ruolo="buyer" onclick="setOrdiniRuolo('buyer')">Acquisti</button>
-        <button class="consegna-pill" data-ruolo="seller" onclick="setOrdiniRuolo('seller')">Vendite</button>
-        <!-- la cassa in negozio (15 nov 2026): compare solo a chi ha venduto alla cassa -->
-        <button class="consegna-pill" data-ruolo="cassa" id="ordiniPillCassa" style="display:none" onclick="setOrdiniRuolo('cassa')">🏪 Cassa</button>
-        <!-- le estrazioni a cui partecipo (30 nov 2026): compare solo a chi ha un biglietto -->
-        <button class="consegna-pill" data-ruolo="estrazioni" id="ordiniPillEstr" style="display:none" onclick="setOrdiniRuolo('estrazioni')">Estrazioni</button>
-      </div>
-    </div>
     <div id="ordersList" style="margin-top:12px"></div>
   </div>
 
@@ -25840,9 +25978,11 @@ async function caricaCassaOrdini(){
     ordiniCassa = Array.isArray(d.vendite) ? d.vendite : [];
   } catch(e) { ordiniCassa = []; }
 }
-function ordiniCassaFiltrate(){
+function ordiniCassaFiltrate(fase){
   if (ordiniRuolo && ordiniRuolo !== 'seller' && ordiniRuolo !== 'cassa') return [];
-  return ordiniCassa.filter(v => !ordiniSoloAttivi || v.stato === 'in_arrivo');
+  /* in «Conclusi» (8 dic 2026) quelle gia' arrivate */
+  return ordiniCassa.filter(v => ordiniSoloAttivi ? v.stato === 'in_arrivo'
+    : fase !== 'conclusi' || v.stato !== 'in_arrivo');
 }
 /* PURA: le righe degli ordini e le vendite della cassa, fuse per data in
    una lista sola (le due arrivano gia' dalla piu' recente); una vendita
@@ -27983,11 +28123,12 @@ function go(view){
     if (!navApplicando) ordiniScheda = 'ordini';
     contattaSegna();
     if (!DEMO) {
-      loadOrders().then(renderOrders).catch(()=>renderOrders());
+      /* ...con i propri annunci, per la scheda «I tuoi annunci» (8 dic 2026) */
+      Promise.all([loadOrders(), loadMyListings().catch(() => {})]).then(renderOrders).catch(()=>renderOrders());
       loadOfferte().then(() => { renderOfferte(); rinfrescaAccordi(); })
     .catch(()=>{});
       loadPuntate().then(renderPuntate).catch(()=>{});
-    } else { renderOrders(); renderOfferte(); renderPuntate(); }
+    } else { loadMyListings().catch(() => {}).then(renderOrders); renderOfferte(); renderPuntate(); }
   }
   /* Il ritorno lo dice `navApplicando`, come per la vetrina — ma qui
      la posizione non si puo' rimettere adesso: la lista arriva dopo
@@ -47806,6 +47947,102 @@ let ordiniMostraNascosti = false; // il velo dei nascosti, per sessione
 const CONCLUSI = ['released','refunded','annullato'];
 const NASCONDIBILI = ['released','refunded'];
 function setOrdiniAttivi(v){ ordiniSoloAttivi = !!v; renderOrders(); }
+/* «IN CORSO | CONCLUSI» (8 dic 2026): la scelta vive in `ordiniFase`
+   ('' = la sceglie da sola: «In corso» se c'e' qualcosa in corso, se no
+   «Conclusi» se c'e' qualcosa di chiuso). `ordiniSoloAttivi` resta il
+   nome che leggono le liste: vale «In corso». */
+let ordiniFase = '';
+function setOrdiniFase(f){
+  if (f !== 'corso' && f !== 'conclusi' && f !== 'annunci') return;
+  haptic();
+  ordiniFase = f;
+  renderOrders();
+}
+/* PURA sullo stato: quante card mostrerebbe la lista con quella parte e
+   quel filtro. Lo stesso conto di `renderOrders` (gli annullati mai, i
+   nascosti solo se mostrati), per i numerini e per la scelta da sola. */
+function contaOrdiniVista(fase, ruolo){
+  const corso = fase === 'corso';
+  const vivaE = x => x.stato === 'aperta' || x.stato === 'attesa_blocco';
+  if (ruolo === 'estrazioni') return estrMie.filter(x => vivaE(x) === corso).length;
+  const n1 = orders.filter(o => o.state !== 'annullato' && (!ruolo || o.role === ruolo)
+    && CONCLUSI.includes(o.state) !== corso && (!o.nascosto || ordiniMostraNascosti)).length;
+  const n2 = corso && (!ruolo || ruolo === 'buyer') ? ordiniOnchainDaPagare.length : 0;
+  const n3 = (!ruolo || ruolo === 'seller' || ruolo === 'cassa')
+    ? ordiniCassa.filter(v => (v.stato === 'in_arrivo') === corso).length : 0;
+  const n4 = (typeof barattozonOrdiniP2P === 'function' ? barattozonOrdiniP2P() : [])
+    .filter(x => x.chiuso !== corso && (!ruolo || (ruolo === 'buyer' && x.mio))).length;
+  /* senza il Filtro le estrazioni stanno nella lista di tutti (8 dic 2026) */
+  const n5 = !ruolo ? estrMie.filter(x => vivaE(x) === corso).length : 0;
+  return n1 + n2 + n3 + n4 + n5;
+}
+function faseOrdiniOra(){
+  if (ordiniFase) return ordiniFase;
+  if (contaOrdiniVista('corso', '')) return 'corso';
+  /* poi i propri annunci, come nel P2P «I tuoi ordini» viene dopo «In corso» */
+  if (typeof myListings !== 'undefined' && myListings.length) return 'annunci';
+  return contaOrdiniVista('conclusi', '') ? 'conclusi' : 'corso';
+}
+/* la riga nella vetrina, e la barra sotto (il Filtro c'e' stato un'ora,
+   l'8 dic 2026, e se n'e' andato: Andrea «non lo uso quasi mai») */
+function renderTestaOrdini(fase){
+  /* «N in corso» sotto il titolo (la vetrina B approvata l'8 dic 2026) */
+  const sotto = el('ordiniSotto');
+  const nCorso = contaOrdiniVista('corso', '');
+  if (sotto) sotto.textContent = nCorso ? nCorso + ' in corso' : '';
+  barraOrdini(fase);
+}
+/* LA BARRA SOLA (8 dic 2026, Andrea: «ristrutturami quei 4 tasti»): «In
+   corso | Conclusi | 💬 Messaggi» in #contattaRiga. Messaggi c'e' solo
+   dove «💬 Contatta» esiste (`contattaSegna` decide e passa il conto
+   delle non lette; -1 = niente Messaggi). La scheda scelta e' Messaggi
+   se si guardano le chat, se no la parte degli ordini. */
+let ordiniBarraMsg = -1;
+function barraOrdini(fase, msg){
+  if (msg !== undefined) ordiniBarraMsg = msg;
+  const sch = el('contattaRiga');
+  if (!sch) return;
+  if (ordiniBarraMsg < 0) ordiniScheda = 'ordini';
+  const inMsg = ordiniScheda === 'messaggi';
+  const nCorso = contaOrdiniVista('corso', '');
+  /* rosso se qualcosa tocca a te, col giudice del «👉 tocca a te» della
+     card (`passiCardOrdine`), come il numerino di «I miei scambi» */
+  const tocca = o => {
+    if (o.role === 'buyer' && o.state === 'creato') return true;
+    try { const rq = riquadroOrdineSemplice(o, o.state, {b: '', d: ''}); return !!(rq && rq.cls === 'vivo'); }
+    catch(e) { return false; }
+  };
+  const daPagare = ordiniOnchainDaPagare.length
+    || orders.some(o => o.state !== 'annullato' && !CONCLUSI.includes(o.state) && o.role !== 'admin' && tocca(o));
+  const tasto = (k, nome, conto, clic) => '<button type="button" class="contatta-riga" role="tab" aria-selected="'
+    + (!inMsg && fase === k) + '" onclick="' + clic + '"><span>' + nome + '</span>' + conto + '</button>';
+  const n = ordiniBarraMsg;
+  /* «I TUOI ANNUNCI» (8 dic 2026, Andrea: «così riescono a accedere
+     direttamente da lì se vogliono modificare un annuncio»): il gemello di
+     «I tuoi ordini» del P2P, quel che hai in vendita e aspetta qualcuno.
+     Numerino calmo, come quello. */
+  const nAnn = typeof myListings !== 'undefined' ? myListings.length : 0;
+  sch.innerHTML = '<div class="contatta-coppia" role="tablist">'
+    + tasto('corso', 'In corso', nCorso ? '<span class="contatta-conto' + (daPagare ? '' : ' calmo') + '">'
+      + (nCorso > 99 ? '99+' : nCorso) + '</span>' : '', "vaiFaseOrdini('corso')")
+    + tasto('annunci', 'I tuoi annunci', nAnn ? '<span class="contatta-conto calmo">' + (nAnn > 99 ? '99+' : nAnn) + '</span>' : '',
+        "vaiFaseOrdini('annunci')")
+    + tasto('conclusi', 'Conclusi', '', "vaiFaseOrdini('conclusi')")
+    + '</div>';
+  /* ...e «💬 Messaggi» nella vetrina (Andrea: «i messaggi mettemeli [...]
+     dentro il banner in alto», quattro in fila erano troppi): un tasto di
+     vetro col numerino, pieno arancione quando si guardano le chat */
+  const box = el('ordiniMsgBox');
+  if (box) box.innerHTML = n >= 0 ? '<button type="button" class="p2p-filtro scena-msg" aria-pressed="' + inMsg
+    + '" onclick="ordiniSchedaVai(\'messaggi\')"><span>💬 Messaggi</span>'
+    + (n ? '<span class="contatta-conto">' + (n > 99 ? '99+' : n) + '</span>' : '') + '</button>' : '';
+  if (typeof ordiniSchedaMostra === 'function') ordiniSchedaMostra();
+}
+/* dalle chat si torna agli ordini toccando una scheda della barra */
+function vaiFaseOrdini(f){
+  if (ordiniScheda === 'messaggi') { ordiniScheda = 'ordini'; window.scrollTo(0, 0); }
+  setOrdiniFase(f);
+}
 function setOrdiniRuolo(r){
   haptic();
   ordiniRuolo = r;
@@ -48076,15 +48313,32 @@ function renderOrders(){
      post-pagamento e il ripristino d'identita' (orders.find senza
      guardie). Le righe 'admin' (le dispute da moderare) passano solo
      con «Tutti»: non sono ne' acquisti ne' vendite del moderatore. */
+  /* la parte scelta (8 dic 2026): «In corso» o «Conclusi» */
+  /* (col typeof: i banchi che estraggono la lista da sola non hanno le
+     schede, e senza scheda vale il «Solo attivi» di prima) */
+  const fase = typeof faseOrdiniOra === 'function' ? faseOrdiniOra() : '';
+  if (fase) {
+    ordiniSoloAttivi = fase === 'corso';
+    renderTestaOrdini(fase);
+  }
+  /* «I TUOI ANNUNCI» (8 dic 2026): le card di «I tuoi annunci» del
+     Profilo, le stesse (`rigaMioAnnuncio`, con ✏️ Modifica e il cestino) */
+  if (fase === 'annunci') {
+    el('ordersList').innerHTML = (typeof myListings !== 'undefined' && myListings.length)
+      ? '<div class="ord-annunci">' + myListings.map(rigaMioAnnuncio).join('') + '</div>'
+      : '<div class="empty scambi-vuoto"><span class="empty-title">Nessun annuncio in vendita</span>'
+        + '<button type="button" class="btn orange" onclick="go(\'vendi\')">Pubblica un annuncio</button></div>';
+    return;
+  }
   const filtri = o =>
     (!ordiniRuolo || o.role === ordiniRuolo) &&
-    (!ordiniSoloAttivi || !CONCLUSI.includes(o.state));
+    (fase === 'conclusi' ? CONCLUSI.includes(o.state) : (!ordiniSoloAttivi || !CONCLUSI.includes(o.state)));
   /* LE MIE ESTRAZIONI (30 nov 2026): la pillola a chi ha un biglietto,
      e accesa la lista e' tutta loro («solo attivi» tiene le vive) */
-  if (el('ordiniPillEstr')) el('ordiniPillEstr').style.display = estrMie.length ? '' : 'none';
   if (ordiniRuolo === 'estrazioni') {
     const tenute = ordiniSoloAttivi
-      ? estrMie.filter(x => x.stato === 'aperta' || x.stato === 'attesa_blocco') : estrMie;
+      ? estrMie.filter(x => x.stato === 'aperta' || x.stato === 'attesa_blocco')
+      : fase === 'conclusi' ? estrMie.filter(x => x.stato !== 'aperta' && x.stato !== 'attesa_blocco') : estrMie;
     el('ordersList').innerHTML = estrMie.length && !tenute.length
       ? `<div class="empty"><div class="big">🔍</div>Niente qui con questi filtri.</div>`
       : (tenute.length ? tenute.map(cardEstrazioneMia).join('') : renderEstrazioniMie());
@@ -48109,13 +48363,29 @@ function renderOrders(){
     (!o.nascosto || ordiniMostraNascosti));
   /* gli on-chain da pagare: in cima, come ogni «Da pagare» appena nato,
      e solo dove si vedono gli acquisti */
-  const daPagareOc = (!ordiniRuolo || ordiniRuolo === 'buyer')
+  const daPagareOc = (!ordiniRuolo || ordiniRuolo === 'buyer') && ordiniSoloAttivi
     ? ordiniOnchainDaPagare.map(cardOnchainDaPagare).join('') : '';
+  /* GLI ORDINI BARATTOZON ANCHE QUI (8 dic 2026, Andrea: «siccome è un
+     ordine barattozon ha senso metterlo anche nella sezione ordini del
+     mercatino»): solo Barattozon, perche' e' un acquisto vero (un ordine
+     Amazon); gli altri scambi P2P sono cambi e stanno solo nel P2P. La
+     card e' la stessa di «I miei scambi» e il tocco apre lo scambio. Chi
+     fa pagare il suo ordine lo trova anche in «Acquisti». */
+  const bzTutti = (typeof barattozonOrdiniP2P === 'function' && barattozonOrdiniP2P()) || [];
+  const bzVista = bzTutti.filter(x => (ordiniSoloAttivi ? !x.chiuso : fase !== 'conclusi' || x.chiuso)
+    && (!ordiniRuolo || (ordiniRuolo === 'buyer' && x.mio)));
+  const bzHtml = bzVista.map(x => '<div class="ord-bz">' + x.html + '</div>').join('');
+  /* LE MIE ESTRAZIONI NELLA LISTA DI TUTTI (8 dic 2026): senza il Filtro
+     non avevano piu' una porta. In «In corso» le vive, in «Conclusi» le
+     chiuse, sotto gli ordini da pagare e i Barattozon. */
+  const estrTutte = !ordiniRuolo && fase && typeof estrMie !== 'undefined' ? estrMie : [];
+  const estrHtml = typeof cardEstrazioneMia === 'function' ? estrTutte
+    .filter(x => (x.stato === 'aperta' || x.stato === 'attesa_blocco') === (fase !== 'conclusi'))
+    .map(cardEstrazioneMia).join('') : '';
   /* LE VENDITE DELLA CASSA (15 nov 2026): sono vendite, quindi stanno
      in «Tutti», in «Vendite» e nel loro filtro; «solo attivi» tiene
      quelle ancora in arrivo. La pillola compare a chi ne ha. */
-  const cassaVista = ordiniCassaFiltrate();
-  if (el('ordiniPillCassa')) el('ordiniPillCassa').style.display = ordiniCassa.length ? '' : 'none';
+  const cassaVista = ordiniCassaFiltrate(fase);
   /* il conteggio dice i nascosti che i filtri correnti coprirebbero:
      con «solo attivi» acceso i nascosti (tutti conclusi) non ci sono
      e la riga non compare */
@@ -48127,19 +48397,22 @@ function renderOrders(){
            : `${nNascosti} ordin${nNascosti===1?'e nascosto':'i nascosti'} — mostrali`}</button>
        </div>`
     : '';
-  if (!vivi.length && !ordiniOnchainDaPagare.length && !ordiniCassa.length) {
+  if (!vivi.length && !ordiniOnchainDaPagare.length && !ordiniCassa.length && !bzTutti.length && !estrTutte.length) {
     el('ordersList').innerHTML = `<div class="empty"><div class="big">🤝</div>Ancora nessun ordine.<br>Quando compri o vendi, <b>lo seguirai da qui</b>.</div>`;
     return;
   }
-  if (!vista.length && !daPagareOc && !cassaVista.length) {
+  if (!vista.length && !daPagareOc && !cassaVista.length && !bzHtml && !estrHtml) {
     /* c'e' qualcosa ma i filtri non lasciano passare niente: un
        messaggio SUO, distinto dall'«ancora nessun ordine» */
     el('ordersList').innerHTML =
-      `<div class="empty"><div class="big">🔍</div>Niente qui con questi filtri.</div>` + rigaNascosti;
+      /* ...e senza il Filtro (8 dic 2026) la parte vuota dice il suo nome */
+      (fase === 'conclusi' ? `<div class="empty">Nessun ordine concluso.</div>`
+       : fase === 'corso' ? `<div class="empty">Nessun ordine in corso.</div>`
+       : `<div class="empty"><div class="big">🔍</div>Niente qui con questi filtri.</div>`) + rigaNascosti;
     return;
   }
   const righe = cassaVista.length ? unisciCassaOrdini(vista, cassaVista) : vista;
-  el('ordersList').innerHTML = daPagareOc + righe.map(o=>{
+  el('ordersList').innerHTML = daPagareOc + bzHtml + estrHtml + righe.map(o=>{
     if (o.cassa) return cardCassaOrdine(o.cassa);
     const puoNascondere = !DEMO && o.role!=='admin' && NASCONDIBILI.includes(o.state);
     const x = !puoNascondere ? ''
@@ -51649,15 +51922,16 @@ function cassaNuovoConto(){
   if (appNegozio && cassaNelNegozio) cassaTornaAllaVetrina();
 }
 /* «Le vendite della cassa» stanno in «Ordini» (15 nov 2026, Andrea), col
-   loro filtro: il foglio si chiude e la lista si apre gia' filtrata */
+   loro filtro: il foglio si chiude e la lista si apre gia' filtrata.
+   ...e dall'8 dic 2026, senza il Filtro, la lista si apre intera: le
+   vendite della cassa ci stanno insieme alle altre, e una lista filtrata
+   senza un tasto per tornare indietro sarebbe una trappola */
 function apriOrdiniCassa(){
   haptic();
   /* in Barattolo Negozio le vendite hanno la loro scheda */
   if (appNegozio) { schedaNegozio('vendite'); return; }
   closeSheet();
-  ordiniRuolo = 'cassa';
-  document.querySelectorAll('#ordiniRuoloPills .consegna-pill').forEach(b =>
-    b.classList.toggle('attiva', (b.dataset.ruolo||'') === 'cassa'));
+  ordiniRuolo = '';
   go('affari');
 }
 
@@ -69154,6 +69428,10 @@ function renderMyListings(){
   box.innerHTML = myListings.length ? myListings.map(rigaMioAnnuncio).join('')
     : `<div style="color:var(--muted);font-weight:600;font-size:13.5px;padding:4px 0 10px">Nessun annuncio attivo: pubblica il primo dalla scheda Vendi ＋ ⚡</div>`;
   aggiornaBottoneMM();
+  /* ...e la copia in «Ordini» → «I tuoi annunci» (8 dic 2026), se si vede:
+     una modifica o un cestino da li' rifanno anche quella */
+  if (typeof vistaAttivaP2P === 'function' && vistaAttivaP2P() === 'view-affari'
+      && typeof renderOrders === 'function') renderOrders();
 }
 
 /* ---------------- 🫙 preferiti: «nel tuo barattolo» ----------------
@@ -101145,28 +101423,13 @@ function renderP2P(){
      contasse tutti gli scambi mentre a schermo se ne vedono tre
      sarebbe la bugia piu' facile da scrivere e la piu' difficile da
      notare. Lo da' `mieiMostratiP2P`, la stessa che disegna le card. */
-  const mieiTutti = mieiRigheP2P();
-  const mieiVisti = mieiMostratiP2P(mieiTutti).length;
-  const ordMiei = ordineMieiP2P();
-  if (mieiTesta) mieiTesta.innerHTML = '<div class="p2p-testa-riga">'
-    + '<button type="button" id="p2pMieiOrdinaSelBtn" class="p2p-filtro p2p-ordina'
-    + (ordMiei === P2P_ORDINE_MIEI_CASA ? '' : ' acceso')
-    + '" aria-haspopup="dialog" title="Ordina i tuoi scambi"'
-    + ' onclick="apriPicker(\'p2pMieiOrdinaSel\')">'
-    + icoOrdinaP2P() + '<span class="cs-val">'
-    + esc(etichettaOrdineMieiP2P(ordMiei)) + '</span></button>'
-    + '<button type="button" class="p2p-filtro'
-    + (filtroAccesoMieiP2P(gruppiSchedaMieiP2P(p2pMieiFiltro, schedaMieiOraP2P(mieiTutti)), p2pMieiVerso) ? ' acceso' : '')
-    + '" onclick="apriFiltroMieiP2P()">'
-    + '<span class="p2p-filtro-sx">' + icoFiltroP2P() + '<b>Filtro</b></span>'
-    /* in «Le tue offerte» si contano offerte, come nel libro (7 dic 2026) */
-    + '<s></s><em>' + mieiVisti + (schedaMieiOraP2P(mieiTutti) === 'offerte'
-        ? ' offert' + (mieiVisti === 1 ? 'a' : 'e')
-        : ' scambi' + (mieiVisti === 1 ? 'o' : ''))
-    + '</em></button>'
-    + '<button type="button" class="tema-btn" onclick="alternaTema()">'
-    + '<span class="tema-ico" aria-hidden="true">'
-    + (temaEffettivo() === 'scuro' ? '☀️' : '🌙') + '</span></button></div>';
+  /* ...E DALL'8 DIC 2026 LA RIGA NON C'E' PIU' (Andrea: «devi levare anche
+     il toggle recenti e il toggle per cambiare da tema scuro a tema chiaro
+     nei miei scambi», dopo il Filtro: «non lo uso quasi mai»). Le schede
+     dividono gia' gli scambi, l'ordine e' quello di casa (i piu' recenti
+     prima) e il tema si cambia dal libro e dal Profilo. La vetrina resta
+     col titolo e «N in corso», come quella di Ordini. */
+  if (mieiTesta) mieiTesta.innerHTML = '';
   /* ...e i miei nella loro pagina: scambiP2P e' la striscia di sempre
      (adozione compresa).
      LO STATO VUOTO E' L'INTESTAZIONE IN GRANDE (22 set 2026, richiesta
@@ -101209,6 +101472,12 @@ function renderP2P(){
   if (schedeBox) {
     const tutte = mieiRigheP2P();
     schedeBox.innerHTML = schedeMieiHtmlP2P(tutte, schedaMieiOraP2P(tutte));
+  }
+  /* ...e «N in corso» sotto il titolo della vetrina (8 dic 2026) */
+  const sottoMiei = el('p2pMieiSotto');
+  if (sottoMiei) {
+    const nc = contiSchedeMieiP2P(mieiRigheP2P()).corso;
+    sottoMiei.textContent = nc ? nc + ' in corso' : '';
   }
   /* LA PORTA DEL PRIMO ORDINE (9 ott 2026), DOPO scambiP2P: le righe
      che l'adozione ha appena portato dal server contano, e il libro
@@ -101560,7 +101829,9 @@ function renderFiltroMieiP2P(){
   const tutte = mieiRigheP2P();
   const scheda = typeof schedaMieiOraP2P === 'function' ? schedaMieiOraP2P(tutte) : '';
   const righe = tutte.filter(o => !nascostoViaEuroP2P(o) && (!scheda || schedaDiScambioP2P(o) === scheda));
-  const gruppi = scheda === 'offerte' ? [] : P2P_GRUPPI.filter(g => !scheda || g.k !== 'libro');
+  const gruppi = scheda && typeof P2P_GRUPPI_SCHEDA !== 'undefined' && P2P_GRUPPI_SCHEDA[scheda]
+    ? P2P_GRUPPI.filter(g => P2P_GRUPPI_SCHEDA[scheda].indexOf(g.k) >= 0)
+    : scheda === 'offerte' ? [] : P2P_GRUPPI.filter(g => !scheda || g.k !== 'libro');
   const vb = p2pMieiVersoBozza || 'tutti';
   /* E I DUE CONTI SI GUARDANO L'UN L'ALTRO (6 ott 2026): il numero
      accanto a un gruppo conta solo il verso scelto, e quello accanto a
@@ -101598,8 +101869,12 @@ function renderFiltroMieiP2P(){
       '" data-v="' + esc(g.k) + '" onclick="scegliGruppoMieiP2P(this.dataset.v)">' +
       esc(g.n) + ' <b>' + quanti(g.k) + '</b></button>').join('') +
     '</div>' +
-    '<div class="hint">Senza nessuna scelta si vedono tutti tranne gli annullati, che stanno qui. ' +
-      '«Tocca a te» sono quelli che aspettano un tuo gesto.</div>' : '') +
+    /* la frase della scheda (8 dic 2026): in «In corso» il solo «Tocca
+       a te», in «Conclusi» dove stanno gli annullati */
+    (scheda === 'corso' ? '<div class="hint">«Tocca a te» sono quelli che aspettano un tuo gesto.</div>'
+     : scheda === 'conclusi' ? '<div class="hint">Senza nessuna scelta si vedono i conclusi. Gli annullati stanno qui.</div>'
+     : '<div class="hint">Senza nessuna scelta si vedono tutti tranne gli annullati, che stanno qui. ' +
+      '«Tocca a te» sono quelli che aspettano un tuo gesto.</div>') : '') +
     '<div class="foglio-piede">' +
       '<button type="button" class="btn ghost" onclick="azzeraFiltroMieiP2P()">Cancella</button>' +
       '<button type="button" class="btn orange" onclick="applicaFiltroMieiP2P()">Applica</button>' +
@@ -128506,14 +128781,21 @@ function passaStatoMieiP2P(o, f){
    accesa (un gesto, un avviso) porta alla sua scheda. Toccata una
    scheda, resta quella finche' non si esce dal P2P (vedi `go`). */
 let p2pMieiScheda = '';
+/* LA TERZA SCHEDA, «CONCLUSI» (8 dic 2026, Andrea dalla prova in
+   produzione: «perché nei miei scambi in corso ci sono anche quelli
+   conclusi?» e poi «fai una terza scheda»): i conclusi e gli annullati
+   escono da «In corso» e stanno li'. Gli annullati, come sempre, solo
+   dal Filtro. */
+const P2P_SCHEDE_MIEI = ['corso', 'offerte', 'conclusi'];
 function schedaDiScambioP2P(o){
-  return gruppoScambioP2P(o) === 'libro' ? 'offerte' : 'corso';
+  const g = gruppoScambioP2P(o);
+  return g === 'libro' ? 'offerte' : (g === 'fatti' || g === 'morti') ? 'conclusi' : 'corso';
 }
 /* PURA: la scheda da mostrare. `righe` sono quelle gia' senza $₿aratto
    di chi paga in euro; `scelta` quella toccata ('' = automatica);
    `accesa` l'id della card in evidenza, se ce n'e' una. */
 function schedaMieiP2P(righe, scelta, accesa){
-  if (scelta === 'corso' || scelta === 'offerte') return scelta;
+  if (P2P_SCHEDE_MIEI.indexOf(scelta) >= 0) return scelta;
   const r = righe || [];
   if (accesa) {
     const o = r.find(x => x && x.id === accesa);
@@ -128521,6 +128803,8 @@ function schedaMieiP2P(righe, scelta, accesa){
   }
   if (r.some(o => { const g = gruppoScambioP2P(o); return g === 'fare' || g === 'corso'; })) return 'corso';
   if (r.some(o => schedaDiScambioP2P(o) === 'offerte')) return 'offerte';
+  /* niente in corso e niente nel libro: i conclusi, se ce n'e' */
+  if (r.some(o => gruppoScambioP2P(o) === 'fatti')) return 'conclusi';
   return 'corso';
 }
 /* la scheda di adesso, letta dallo stato vivo */
@@ -128554,17 +128838,27 @@ function schedeMieiHtmlP2P(righe, scheda){
     + '<span class="contatta-conto' + (rosso ? '' : ' calmo') + '">' + (n > 99 ? '99+' : n) + '</span></button>';
   return '<div class="contatta-coppia" role="tablist">'
     + tasto('corso', 'In corso', c.corso, c.fare > 0)
-    + tasto('offerte', 'Le tue offerte', c.offerte, false)
+    /* «I tuoi ordini» e non piu' «Le tue offerte» (8 dic 2026, Andrea: il
+       libro e' il «Libro ordini», e «offerta» e' gia' il «Fai un'offerta») */
+    + tasto('offerte', 'I tuoi ordini', c.offerte, false)
+    /* «Conclusi» senza numerino: e' lo storico, e un conto che cresce
+       e basta non dice niente da fare */
+    + '<button type="button" class="contatta-riga" role="tab" aria-selected="' + (scheda === 'conclusi')
+    + '" onclick="vaiSchedaMieiP2P(\'conclusi\')"><span>Conclusi</span></button>'
     + '</div>';
 }
 /* PURA: i gruppi del Filtro che valgono nella scheda. In «Le tue
    offerte» nessuno (restano i versi); in «In corso» quelli scelti, meno
    «Nel libro», che adesso e' la scheda accanto. */
+/* (8 dic 2026) con la terza scheda: «In corso» tiene «Tocca a te» e «In
+   corso», «Conclusi» tiene «Conclusi» e «Annullati» */
+const P2P_GRUPPI_SCHEDA = {corso: ['fare', 'corso'], offerte: [], conclusi: ['fatti', 'morti']};
 function gruppiSchedaMieiP2P(f, scheda){
-  return scheda === 'offerte' ? [] : (f || []).filter(k => k !== 'libro');
+  const ok = P2P_GRUPPI_SCHEDA[scheda];
+  return ok ? (f || []).filter(k => ok.indexOf(k) >= 0) : (f || []).filter(k => k !== 'libro');
 }
 function vaiSchedaMieiP2P(k){
-  if (k !== 'corso' && k !== 'offerte') return;
+  if (P2P_SCHEDE_MIEI.indexOf(k) < 0) return;
   haptic();
   const era = schedaMieiOraP2P();
   p2pMieiScheda = k;
@@ -130241,7 +130535,10 @@ function scambiP2P(){
   /* il Filtro come vale nella scheda scelta (7 dic 2026; col typeof per
      i banchi senza schede, come sopra) */
   const scheda = typeof schedaMieiOraP2P === 'function' ? schedaMieiOraP2P(righe) : '';
-  const fScheda = scheda ? gruppiSchedaMieiP2P(p2pMieiFiltro, scheda) : p2pMieiFiltro;
+  /* ...e dall'8 dic 2026 coi tasti delle schede il Filtro non c'e' piu':
+     niente filtro acceso, mai (uno rimesso dalla entry non vale) */
+  const fScheda = scheda ? [] : p2pMieiFiltro;
+  const vScheda = scheda ? 'tutti' : p2pMieiVerso;
   /* LE MONETE IN PICCOLO, e non piu' il logo P2P (22 set 2026, ritocco
      di Andrea): in questa pagina il simbolo e' quello dell'intestazione,
      che qui sopra c'e' — gli scambi ci sono, e' il filtro a nasconderli.
@@ -130254,16 +130551,20 @@ function scambiP2P(){
   /* LA SCHEDA «LE TUE OFFERTE» VUOTA (7 dic 2026) ha la frase sua e la
      strada del +: chi non ha offerte nel libro ne pubblica una. «In
      corso» vuota resta lo stato vuoto di sempre (la stringa vuota). */
-  if (!mostrati.length && !filtroAccesoMieiP2P(fScheda, p2pMieiVerso)
+  if (!mostrati.length && !filtroAccesoMieiP2P(fScheda, vScheda)
       && scheda === 'offerte')
     return '<div class="empty scambi-vuoto">'
-      + '<span class="empty-title">Nessuna offerta nel libro</span>'
-      + '<button type="button" class="btn orange" onclick="toccaPiu()">Pubblica un\'offerta</button>'
+      + '<span class="empty-title">Nessun ordine nel libro</span>'
+      + '<button type="button" class="btn orange" onclick="toccaPiu()">Pubblica un ordine</button>'
       + '</div>';
-  if (!mostrati.length && !filtroAccesoMieiP2P(fScheda, p2pMieiVerso)) return '';
+  if (!mostrati.length && !filtroAccesoMieiP2P(fScheda, vScheda)
+      && scheda === 'conclusi')
+    return '<div class="empty scambi-vuoto">'
+      + '<span class="empty-title">Nessuno scambio concluso</span></div>';
+  if (!mostrati.length && !filtroAccesoMieiP2P(fScheda, vScheda)) return '';
   if (!mostrati.length)
     return '<div class="empty"><img class="scambi-img scambi-mini" ' + (typeof attrBannerScambiP2P === 'function' ? attrBannerScambiP2P() : 'src="/assets/scambi-intestazione.webp" width="682" height="459"') + ' alt="" onerror="this.remove()">'
-      + vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, fScheda, p2pMieiVerso)
+      + vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, fScheda, vScheda)
       + '<button type="button" class="scopri-link" onclick="azzeraFiltroMieiP2P()">Togli il filtro</button></div>';
   const troppi = mostrati.length - P2P_SCAMBI_MAX;
   /* in USDT con le sue parole (2 nov 2026, usdt-moderatori) */
@@ -130302,12 +130603,15 @@ function mieiMostratiP2P(righe){
      banchi che estraggono questa funzione da sola non hanno le schede,
      e senza scheda la lista e' quella di prima */
   const scheda = typeof schedaMieiOraP2P === 'function' ? schedaMieiOraP2P(righe) : '';
-  const f = scheda ? gruppiSchedaMieiP2P(p2pMieiFiltro, scheda) : p2pMieiFiltro;
+  /* ...e dall'8 dic 2026 SENZA Filtro (Andrea: «non lo uso quasi mai»):
+     la scheda mostra tutto il suo, in «Conclusi» anche gli annullati */
   return ordinaMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)
-                                         && (!scheda || schedaDiScambioP2P(o) === scheda)
-                                         && passaStatoMieiP2P(o, f)
-                                         && passaVersoMieiP2P(o, p2pMieiVerso)),
-                       ordineMieiP2P());
+                                         && (scheda ? schedaDiScambioP2P(o) === scheda
+                                             : passaStatoMieiP2P(o, p2pMieiFiltro)
+                                               && passaVersoMieiP2P(o, p2pMieiVerso))),
+                       /* coi tasti delle schede la pillola dell'ordine non c'e' piu'
+                          (8 dic 2026): vale quello di casa */
+                       scheda && typeof P2P_ORDINE_MIEI_CASA !== 'undefined' ? P2P_ORDINE_MIEI_CASA : ordineMieiP2P());
 }
 /* le righe dei propri scambi, nude: le stesse che la striscia
    disegna, per chi deve solo contarle.
@@ -130332,6 +130636,20 @@ function mieiRigheP2P(){
    e' il suo scambio. */
 function nascostoViaEuroP2P(o){
   return !!(o && o.viaEuro && o.lato === 'compro');
+}
+/* GLI SCAMBI BARATTOZON PER «ORDINI» DEL MERCATINO (8 dic 2026): quelli
+   presi (non nel libro, non annullati), con la card di «I miei scambi».
+   `mio` = e' il mio ordine Amazon (chi lo fa pagare), `chiuso` = concluso. */
+function barattozonOrdiniP2P(){
+  if (typeof ordiniP2P !== 'function' || typeof tabacchinoP2P !== 'function') return [];
+  let righe = [];
+  try { righe = mieiRigheP2P(); } catch(e) { return []; }
+  return righe.filter(o => !nascostoViaEuroP2P(o) && tabacchinoP2P(o.oc ? (o.oc.metodi || []) : (o.metodi || [])))
+    .map(o => ({o, g: gruppoScambioP2P(o)}))
+    .filter(x => x.g === 'fare' || x.g === 'corso' || x.g === 'fatti')
+    .map(x => ({chiuso: x.g === 'fatti', mio: x.o.lato === 'vendo',
+                html: typeof paroleUsdtHtmlP2P === 'function'
+                  ? paroleUsdtHtmlP2P(x.o, rigaScambioP2P(x.o), '') : rigaScambioP2P(x.o)}));
 }
 /* PURA: dei propri scambi, quelli ancora APERTI — lo stesso giudice
    con cui «I miei scambi» decide cosa riascoltare e di cosa chiedere
@@ -138150,16 +138468,11 @@ function contattaSegna(){
     /* ...e sono SCHEDE (6 dic 2026, Andrea): quella scelta e' piena
        (aria-selected), e «💬 Messaggi» cambia la parte sotto invece di
        aprire un'altra pagina (`ordiniSchedaVai`) */
-    if (!conMessaggi) ordiniScheda = 'ordini';
-    const sel = s => ' role="tab" aria-selected="' + (ordiniScheda === s) + '"';
-    riga.innerHTML = '<div class="contatta-coppia" role="tablist">'
-      + '<button type="button" class="contatta-riga"' + sel('ordini') + ' onclick="ordiniSchedaVai(\'ordini\')">'
-      + '<span>📦 Ordini</span></button>'
-      + (conMessaggi ? '<button type="button" class="contatta-riga"' + sel('messaggi') + ' onclick="ordiniSchedaVai(\'messaggi\')">'
-        + '<span>💬 Messaggi</span>' + (n ? '<span class="contatta-conto">' + (n > 99 ? '99+' : n) + '</span>' : '')
-        + '</button>' : '')
-      + '</div>';
-    ordiniSchedaMostra();
+    /* ...e dall'8 dic 2026 UNA BARRA SOLA con «In corso | Conclusi»
+       (`barraOrdini`): qui si decide solo se Messaggi c'e' e il suo conto */
+    if (typeof barraOrdini === 'function')
+      barraOrdini(typeof faseOrdiniOra === 'function' ? faseOrdiniOra() : 'corso', conMessaggi ? n : -1);
+    else ordiniSchedaMostra();
   }
   if (vistaAttivaP2P() === 'view-contatta' && !contattaAperta) renderContatta();
 }

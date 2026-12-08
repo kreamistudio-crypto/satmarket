@@ -15445,9 +15445,13 @@ def prove_card_ordini():
     prova("lo stato sta nella seconda riga, in basso, largo come il testo", True,
           "grid-row:2;" in stato and "justify-self:stretch;" in stato
           and "align-self:end;" in stato)
-    prova("...coi pieni del P2P: concluso verde, disputa rosso, «Da pagare» arancio",
+    # (8 dic 2026, Andrea: «concluso in verde sembra che devo compiere
+    # un'azione») il concluso e' un timbro: spunta e parola verdi, niente pieno
+    prova("...coi pieni del P2P: disputa rosso, «Da pagare» arancio; il concluso un timbro verde",
           [True, True, True],
-          ["linear-gradient(90deg,#2E9E5E,#1F7A45)" in regola(".ord-card>.badge.released"),
+          ["background:none" in regola(".ord-card>.badge.released")
+           and "color:#1F7A45" in regola(".ord-card>.badge.released")
+           and 'content:"✓ "' in regola(".ord-card>.badge.released::before"),
            "linear-gradient(90deg,#D9443A,#A92E26)" in regola(".ord-card>.badge.dispute"),
            "linear-gradient(90deg,#E8850F,#C9690A)" in regola(".ord-card>.badge.dapagare")])
     # ...e ABBRACCIA TESTO E ✕: il suo bordo destro e' quello della
@@ -33043,7 +33047,9 @@ def prove_pagina_acquisto():
     #    UNDICI dal 5 dic 2026: nella stessa fabbrica la variante «come
     #    paghi» della cassa con $₿aratto, coi `data-paga` e NON coi
     #    data-cur: aggiornaCurToggle non deve toccarla (vedi toggleValuta).
-    prova("...e le superfici del toggle sono undici (una e' «come paghi»)", [11, 1],
+    #    DIECI dall'8 dic 2026: via quello della lista Ordini (Andrea: «il
+    #    toggle euro o bitcoin lo leverei [...] ha poco senso qui»).
+    prova("...e le superfici del toggle sono dieci (una e' «come paghi»)", [10, 1],
           [mini3.count('class="cur-seg'), mini3.count('data-paga="eur"')])
     prova("...tutte pescate per data-cur, mai per id", True,
           "'.cur-seg button[data-cur]'" in mini3)
@@ -96931,9 +96937,11 @@ def prove_p2p_vista_miei():
     _nav = mini[mini.index('id="nav-p2pmiei"'):]
     _nav = _nav[:_nav.index("</button>")]
     _nome = _nav[_nav.rindex(">") + 1:]
+    # ...e dall'8 dic 2026 (la vetrina) il nome si LEGGE di nuovo, scritto
+    # accanto alle monete, che diventano decorazione (alt vuoto)
     prova("...e si chiama come la voce che ci porta", True,
           _nome == "I miei scambi"
-          and ('alt="%s" aria-label="%s"' % (_nome, _nome)) in fetta)
+          and ('<span class="scena-tit">%s</span>' % _nome.replace(" scambi", " <em>scambi</em>")) in fetta)
     # ⚠️ ED E' GRANDE ESATTAMENTE COME IL CAPPELLO DI UN FOGLIO
     # (richiesta di Andrea): e' lo stesso oggetto — il titolo che
     # presiede una pagina — quindi si veste come «Stai comprando
@@ -97055,10 +97063,12 @@ def prove_p2p_vista_miei():
 
     # --- 2) LA RIGA DI STRUMENTI, e sono le classi del libro --------
     rp = pezzo_js(mini, "function renderP2P(){", "\n}\n")
-    prova("la testata dei miei ha i tre pezzi del libro", True,
-          all(s in rp for s in ('id="p2pMieiOrdinaSelBtn"',
-                                "class=\"p2p-testa-riga\"",
-                                "apriFiltroMieiP2P()", "alternaTema()")))
+    # ⚠️ EMENDATA L'8 DIC 2026 (Andrea: «devi levare anche il toggle
+    # recenti e il toggle per cambiare da tema», e il Filtro «non lo uso
+    # quasi mai»): la testata dei miei e' vuota, il libro tiene la sua
+    prova("la testata dei miei e' vuota: niente Recenti, Filtro e tema (8 dic 2026)", True,
+          "if (mieiTesta) mieiTesta.innerHTML = '';" in rp
+          and 'id="p2pMieiOrdinaSelBtn"' not in rp and "apriFiltroMieiP2P()" not in rp)
     # LE CLASSI SONO LE STESSE: cosi' l'arancio dell'attivo, il margine
     # che centra la pillola di mezzo e le misure a 320 arrivano di la',
     # gia' tarati. Due righe che si assomigliano a meta' sarebbero due
@@ -97069,14 +97079,12 @@ def prove_p2p_vista_miei():
     # ⚠️ IL CONTEGGIO E' QUELLO FILTRATO, e viene dalla STESSA funzione
     # che disegna le card: un numero contato a parte sarebbe la bugia
     # piu' facile da scrivere e la piu' difficile da notare.
-    prova("il conteggio della pillola esce da chi disegna le card", True,
+    prova("...e nessuna pillola da contare", False,
           "mieiMostratiP2P(mieiTutti).length" in rp)
     # e i due accesi seguono il FATTO, non il gesto: l'arancio dice
     # «questo comando sta facendo qualcosa»
-    prova("...e i due accesi guardano il valore vivo", True,
-          "(ordMiei === P2P_ORDINE_MIEI_CASA ? '' : ' acceso')" in rp
-          # (7 dic 2026) col Filtro come vale nella scheda scelta
-          and "filtroAccesoMieiP2P(gruppiSchedaMieiP2P(p2pMieiFiltro, schedaMieiOraP2P(mieiTutti)), p2pMieiVerso) ? ' acceso' : ''" in rp)
+    prova("...ne' accesi da guardare", False,
+          "filtroAccesoMieiP2P(" in rp or "ordMiei === P2P_ORDINE_MIEI_CASA" in rp)
     # il titolo se n'e' andato: la nav dice gia' il nome della pagina
     prova("il titolo «I tuoi scambi» non c'e' piu'", False,
           'section-label">I tuoi scambi' in mini)
@@ -97748,23 +97756,24 @@ def prove_intestazione_scambi():
           < testa.find('id="p2pMieiConto"') < testa.find('id="p2pMieiTesta"'))
     prova("...mentre le card restano fuori, a scorrere", False,
           'id="p2pMieiCorpo"' in blocco)
-    prova("...ed e' l'immagine e basta: nessun titolo scritto", True,
-          "<h3" not in testa and "I miei scambi</" not in testa)
+    prova("...e il titolo scritto e' uno solo, quello della vetrina (8 dic 2026)", (True, 1),
+          ("<h3" not in testa, testa.count('class="scena-tit"')))
     # (18 nov 2026, bitcoin-only) con l'id, per rivestirla col «Bitcoin only»
     IMG = ('<img class="scambi-img" id="p2pMieiBanner" src="%s" width="682" height="459" '
-           'alt="I miei scambi" aria-label="I miei scambi" '
-           'onerror="this.replaceWith(this.alt)">' % URL)
+           'alt="" onerror="this.remove()">' % URL)
     # IL TITOLO RESTA UN TITOLO per chi legge con la voce: l'h2 prende
     # il nome dall'alt. E se il file non arriva torna la PAROLA — lo
     # stesso alt, quindi un nome solo
-    prova("...dentro un h2, con alt e aria-label, e la parola se non arriva",
-          True, ('<h2 class="scambi-tit">' + IMG + '</h2>') in testa)
+    # ...e dall'8 dic 2026 il nome e' scritto nell'h2 accanto alle monete
+    # (la vetrina): l'immagine e' decorazione, e se non arriva se ne va
+    prova("...dentro un h2, col nome scritto accanto, e via se non arriva",
+          True, ('<h2 class="scambi-tit">' + IMG + '<span class="scena-tit">I miei <em>scambi</em></span></h2>') in testa)
     _nav = mini[mini.index('id="nav-p2pmiei"'):]
     _nav = _nav[:_nav.index("</button>")]
     nome = _nav[_nav.rindex(">") + 1:]
     prova("...e il nome e' quello della voce che ci porta, letto dal tasto",
           True, nome == "I miei scambi"
-          and ('alt="%s" aria-label="%s"' % (nome, nome)) in testa)
+          and ('<span class="scena-tit">' + nome.replace(" scambi", " <em>scambi</em>") + '</span>') in testa)
     prova("...con le misure del file, cosi' il posto e' tenuto da subito",
           True, ('width="%d" height="%d"' % (larg, alt)) in testa)
     prova("...e senza il logo P2P", False, "p2p-logo" in testa)
@@ -97807,11 +97816,25 @@ def prove_intestazione_scambi():
     # regola dei 4 sotto la riga, che la griglia ha reso morta
     # ...ventitre' lo stesso giorno (cantiere scambi-schede): la riga del
     # conto non si mostra piu' (`#view-p2pmiei .scambi-conto{display:none}`)
-    prova("le regole dell'intestazione sono ventitre'", 23, len(regole))
-    prova("...e nessuna ha effetti che «effetti ridotti» dovrebbe spegnere",
+    # ...TRENTA dall'8 dic 2026 (la vetrina, scelta B di Andrea): la card
+    # calda col disegno che esce dal bordo, i bottoni di vetro
+    # ...VENTICINQUE lo stesso giorno, nel pomeriggio (Andrea: «devi levare
+    # anche il toggle recenti e il toggle per cambiare da tema»): via le
+    # quattro regole della riga di strumenti e i bottoni di vetro della card
+    prova("le regole dell'intestazione sono venticinque", 25, len(regole))
+    # ⚠️ E DALL'8 DIC LA VETRINA HA DUE EFFETTI, e li spegne la regola di
+    # casa degli effetti ridotti (`html.fx-ridotti *`: animation e
+    # backdrop-filter a none): le monete galleggiano (e solo senza
+    # reduced-motion) e i bottoni sono di vetro, su un fondo gia' scuro
+    # suo, quindi senza sfocatura si leggono uguale. L'ombra del disegno
+    # e' ferma. Niente transizioni, ombre di scatola, trasparenze.
+    prova("...e nessuna ha effetti che «effetti ridotti» non spegne da sola",
           [], [(sel, d) for sel, c in regole
-               for d in ("animation", "transition", "filter", "box-shadow",
-                         "opacity") if d in c])
+               for d in ("transition", "box-shadow", "opacity", "!important") if d in c])
+    prova("...l'animazione e la sfocatura le spegne `html.fx-ridotti *`", True,
+          "html.fx-ridotti *,html.fx-ridotti *::before,html.fx-ridotti *::after{\n"
+          "    animation:none!important;transition:none!important;\n"
+          "    backdrop-filter:none!important;" in css)
     prova("...ne' un ritocco suo sotto la classe", 0,
           len(re.findall(r"html\.fx-ridotti[^{]*scambi-", css)))
     conto = pezzo_js(css, "  .scambi-conto{", "}")
@@ -97854,24 +97877,22 @@ def prove_intestazione_scambi():
     # 165 → 115 px a 390, centrata al pixel (47 e 47) anche col libro
     # che si legge (riga vuota: i 16 li mette il margine della riga)
     prova("le pillole stanno nel velo", True, "padding:6px 8px;" in velo)
-    _griglia = (".scambi-testa:not(.vuota){display:grid;grid-template-columns:auto auto;\n"
-                "    justify-content:center;align-items:center}")
-    prova("LA TESTA COMPATTA: con gli scambi il velo e' una griglia centrata, disegno e conto ci "
-          "entrano da soli, l'immagine resta alta 80 in proporzione",
-          [True] * 5,
-          [_griglia in css,
-           ".scambi-testa:not(.vuota) .scambi-cima{display:contents}" in css,
-           ".scambi-testa:not(.vuota) .scambi-tit{grid-area:1/1}" in css
-           and ".scambi-testa:not(.vuota) #p2pMieiTesta{grid-area:1/2}" in css,
-           ".scambi-testa:not(.vuota) .scambi-conto{grid-area:2/1/3/3;text-align:center;margin-top:6px}" in css,
-           ".scambi-testa:not(.vuota) .scambi-img{width:auto}" in css])
-    prova("...Recenti e il tema sopra, il Filtro sotto, vicini al disegno solo quando la riga c'e'",
+    # ⚠️ E DALL'8 DIC 2026 E' UNA VETRINA (Andrea: «fai quella parte li'
+    # scenografica», scelta B): titolo a due righe a sinistra, «N in corso»,
+    # gli strumenti in fila (Recenti, tema, Filtro), le monete grandi a
+    # destra che escono dal bordo di sopra
+    prova("LA VETRINA: con gli scambi il velo e' la card calda, le monete escono dal bordo",
           [True] * 4,
-          [".scambi-testa:not(.vuota) .p2p-testa-riga .p2p-ordina{grid-area:1/1;justify-self:end;margin:0}" in css,
-           ".scambi-testa:not(.vuota) .p2p-testa-riga .tema-btn{grid-area:1/2;justify-self:start;margin:0}" in css,
-           ".scambi-testa:not(.vuota) .p2p-testa-riga .p2p-filtro:not(.p2p-ordina){grid-area:2/1/3/3;\n"
-           "    justify-self:center;margin:0}" in css,
-           ".scambi-testa:not(.vuota) #p2pMieiTesta:not(:empty){margin-left:16px}" in css])
+          [".scambi-testa:not(.vuota){position:relative;margin:26px 0 0;padding:16px 16px 14px;" in css,
+           ".scambi-testa:not(.vuota) .scambi-img{position:absolute;right:2px;top:-20px;" in css,
+           ".scambi-testa:not(.vuota) .scena-tit{max-width:52%}" in css,
+           '<div class="scena-sotto" id="p2pMieiSotto"></div>' in mini])
+    # ...e dal pomeriggio senza strumenti: Filtro, Recenti e tema via
+    # (Andrea), la card e' titolo, «N in corso» e monete
+    prova("...e nella vetrina niente piu' Recenti, tema e Filtro", [False] * 3,
+          [".scambi-testa:not(.vuota) .p2p-testa-riga" in css,
+           ".scambi-testa:not(.vuota) .tema-btn" in css,
+           ".scambi-testa:not(.vuota) .p2p-filtro" in css])
     prova("...senza scambi la riga di ieri: nessuna regola della griglia vale con `.vuota`", [],
           [sel for sel, c in regole if "grid" in c and ":not(.vuota)" not in sel])
     prova("nel filtro vuoto le monete sono piccole", True,
@@ -163696,10 +163717,12 @@ def prove_pc_tema_e_ricerca():
     # quella della topbar RESTA: e' lei a fare il lavoro da qui in su
     prova("...mentre quella della topbar resta accesa", True,
           "\n    nav .tema-btn{display:inline-flex;" in d768)
-    # sul telefono la levetta c'e' ancora, nelle due righe: il markup non
-    # si tocca, e la regola di base non la spegne
-    prova("a mobile le due righe (libro e «I miei scambi») la disegnano ancora",
-          2, mini.count("+ '<button type=\"button\" class=\"tema-btn\" onclick=\"alternaTema()\">'"))
+    # sul telefono la levetta c'e' ancora nella riga del libro: il markup
+    # non si tocca, e la regola di base non la spegne. (8 dic 2026: quella
+    # di «I miei scambi» se n'e' andata, Andrea: «devi levare anche [...] il
+    # toggle per cambiare da tema scuro a tema chiaro nei miei scambi»)
+    prova("a mobile la riga del libro la disegna ancora (quella di «I miei scambi» non c'e' piu')",
+          1, mini.count("+ '<button type=\"button\" class=\"tema-btn\" onclick=\"alternaTema()\">'"))
     prova("...e la regola di base la lascia com'era", True,
           "  .p2p-testa-riga .tema-btn{margin:0;flex:none}" in css
           and not re.search(r"\.p2p-testa-riga \.tema-btn\{[^}]*display:none",
@@ -169892,8 +169915,10 @@ def prove_scambi_schede():
           in torna and torna.index("p2pCardInEvidenza = {id: id") < torna.index("p2pMieiScheda = ''"))
     i_v = mini.index('<div class="view" id="view-p2pmiei"')
     vista = mini[i_v:mini.index('id="p2pScambioSparito"', i_v)]
-    prova("le schede stanno nel blocco attaccato, sotto l'intestazione", True,
-          '<div id="p2pMieiSchede" class="scambi-schede"></div>' in vista
+    # ...e dall'8 dic 2026 FUORI dal blocco (la vetrina): la card scorre
+    # via, e resta appesa la sola barra (`.scena-barra`)
+    prova("le schede stanno sotto l'intestazione, appese da sole", True,
+          '<div id="p2pMieiSchede" class="scambi-schede scena-barra"></div>' in vista
           and vista.find('id="p2pMieiIntesta"') < vista.find('id="p2pMieiSchede"')
           and vista.find('class="p2p-sticky"') < vista.find('id="p2pMieiSchede"'))
     prova("...vestite come le schede di Ordini, la scelta piena", True,
@@ -169902,10 +169927,12 @@ def prove_scambi_schede():
     prova("la riga del conto non si mostra piu'", True,
           "#view-p2pmiei .scambi-conto{display:none}" in mini)
     mm = pezzo_js(mini, "function mieiMostratiP2P(righe){", "\n}\n")
-    prova("card e pillola contano dalla stessa lista, scheda compresa", True,
-          "(!scheda || schedaDiScambioP2P(o) === scheda)" in mm
-          and "passaStatoMieiP2P(o, f)" in mm
-          and "gruppiSchedaMieiP2P(p2pMieiFiltro, scheda)" in mm)
+    # ...e dall'8 dic 2026 senza Filtro (Andrea: «non lo uso quasi mai»):
+    # con le schede conta la scheda sola, senza schede il filtro di ieri
+    prova("le card contano dalla lista della scheda, senza Filtro", True,
+          "scheda ? schedaDiScambioP2P(o) === scheda" in mm
+          and ": passaStatoMieiP2P(o, p2pMieiFiltro)" in mm
+          and "gruppiSchedaMieiP2P(" not in mm)
     rp = pezzo_js(mini, "function renderP2P(){", "\n}\n")
     prova("renderP2P scrive le schede dopo il corpo", True,
           "schedeMieiHtmlP2P(tutte, schedaMieiOraP2P(tutte))" in rp
@@ -169916,12 +169943,15 @@ def prove_scambi_schede():
           "schedaMieiOraP2P(tuttiMiei) === 'offerte';" in rp
           and "const pausaQui = !tuttiMiei.length" in rp
           and "if (mieiBox && pausaQui && typeof rigaPausaVistaP2P === 'function')" in rp)
-    prova("la pillola dice «offerte» nella seconda scheda", True,
-          "' offert' + (mieiVisti === 1 ? 'a' : 'e')" in rp)
+    # (8 dic 2026, pomeriggio) la pillola del Filtro se n'e' andata con lui:
+    # la testa scrive solo «N in corso», e nessun tasto
+    prova("la pillola del Filtro non c'e' piu': la testa e' vuota, sotto il titolo «N in corso»", True,
+          "if (mieiTesta) mieiTesta.innerHTML = '';" in rp
+          and "' in corso'" in rp and "mieiVisti" not in rp)
     sp = pezzo_js(mini, "function scambiP2P(){", "\n}\n")
-    prova("«Le tue offerte» vuota: la frase e il tasto del +", True,
-          "Nessuna offerta nel libro" in sp
-          and "onclick=\"toccaPiu()\">Pubblica un\\'offerta</button>" in sp)
+    prova("«I tuoi ordini» vuota: la frase e il tasto del +", True,
+          "Nessun ordine nel libro" in sp
+          and "onclick=\"toccaPiu()\">Pubblica un ordine</button>" in sp)
     fm = pezzo_js(mini, "function renderFiltroMieiP2P(){", "\n}\n")
     prova("nel Filtro «Nel libro» esce, e nelle offerte restano i versi", True,
           "P2P_GRUPPI.filter(g => !scheda || g.k !== 'libro')" in fm
@@ -169943,6 +169973,10 @@ def prove_scambi_schede():
         return
     i_fin = mini.index("const P2P_FINALI = ")
     pezzi_js = [mini[i_fin:mini.index("\n", i_fin)]]
+    # (8 dic 2026) la terza scheda e i gruppi del Filtro per scheda
+    for _c in ("const P2P_SCHEDE_MIEI = ", "const P2P_GRUPPI_SCHEDA = "):
+        _i = mini.index(_c)
+        pezzi_js.append(mini[_i:mini.index("\n", _i)])
     pezzi_js += [pezzo_js(mini, f, "\n}\n") + "\n}" for f in (
         "function recapitoEuroArrivatoP2P(o){",
         "function azioniDisponibili(o){",
@@ -169978,16 +170012,19 @@ const CASI = {
   inCorsoVince: () => schedaMieiP2P([R.libro, R.altro], '', ''),
   soloOfferte: () => schedaMieiP2P([R.libro, R.fatto, R.morto], '', ''),
   niente: () => schedaMieiP2P([R.fatto, R.morto], '', ''),
+  soloMorti: () => schedaMieiP2P([R.morto], '', ''),
   vuoto: () => schedaMieiP2P([], '', ''),
-  sceltaVince: () => [schedaMieiP2P([R.altro], 'offerte', ''), schedaMieiP2P([R.libro], 'corso', '')],
+  sceltaVince: () => [schedaMieiP2P([R.altro], 'offerte', ''), schedaMieiP2P([R.libro], 'corso', ''),
+                      schedaMieiP2P([R.altro], 'conclusi', '')],
   sceltaStrana: () => schedaMieiP2P([R.libro], 'boh', ''),
   accesa: () => [schedaMieiP2P([R.altro, R.libro], '', 'f'), schedaMieiP2P([R.altro, R.libro], '', 'zz')],
   conti: () => contiSchedeMieiP2P([R.mia, R.altro, R.libro, R.libro2, R.fatto, R.morto, R.euro]),
   htmlVuoto: () => schedeMieiHtmlP2P([R.euro], 'corso'),
   html: () => schedeMieiHtmlP2P([R.mia, R.libro], 'offerte'),
   htmlCalmo: () => schedeMieiHtmlP2P([R.altro, R.libro], 'corso'),
-  gruppi: () => [gruppiSchedaMieiP2P(['fatti', 'libro'], 'corso'),
-                 gruppiSchedaMieiP2P(['fatti'], 'offerte'), gruppiSchedaMieiP2P(null, 'corso')]
+  gruppi: () => [gruppiSchedaMieiP2P(['fare', 'fatti', 'libro'], 'corso'),
+                 gruppiSchedaMieiP2P(['fatti'], 'offerte'), gruppiSchedaMieiP2P(null, 'corso'),
+                 gruppiSchedaMieiP2P(['fatti', 'morti', 'corso'], 'conclusi')]
 };
 const out = {};
 for (const k of Object.keys(CASI)) {
@@ -170004,16 +170041,21 @@ console.log(JSON.stringify(out));
     if r.returncode:
         return
     o = _json.loads(r.stdout)
-    prova("la scheda di ogni riga: nel libro → offerte, il resto → in corso",
-          ["corso", "corso", "offerte", "offerte", "corso", "corso",
-           "offerte", "corso", "offerte"], o["schede"])
+    # (8 dic 2026, Andrea: «fai una terza scheda») conclusi e annullati
+    # escono da «In corso»
+    prova("la scheda di ogni riga: nel libro → offerte, conclusi e annullati → "
+          "conclusi, il resto → in corso",
+          ["corso", "corso", "offerte", "offerte", "conclusi", "conclusi",
+           "offerte", "conclusi", "offerte"], o["schede"])
     prova("con uno scambio in corso si apre su «In corso»", "corso", o["inCorsoVince"])
     prova("senza scambi in corso, con un'offerta, su «Le tue offerte»",
           "offerte", o["soloOfferte"])
-    prova("senza in corso e senza offerte resta «In corso»", "corso", o["niente"])
+    prova("senza in corso e senza offerte, coi conclusi, su «Conclusi»", "conclusi", o["niente"])
+    prova("...coi soli annullati (che il Filtro tiene nascosti) resta «In corso»",
+          "corso", o["soloMorti"])
     prova("...anche senza nessuna riga", "corso", o["vuoto"])
     prova("la scheda toccata vince sulla scelta automatica",
-          ["offerte", "corso"], o["sceltaVince"])
+          ["offerte", "corso", "conclusi"], o["sceltaVince"])
     prova("una scelta che non esiste torna automatica", "offerte", o["sceltaStrana"])
     prova("la card in evidenza porta alla sua scheda; un id sconosciuto no",
           ["offerte", "corso"], o["accesa"])
@@ -170024,12 +170066,90 @@ console.log(JSON.stringify(out));
     prova("le due pastiglie, la scelta segnata, il rosso se tocca a te", True,
           'aria-selected="false" onclick="vaiSchedaMieiP2P(\'corso\')"><span>In corso</span>'
           '<span class="contatta-conto">1</span>' in h
-          and 'aria-selected="true" onclick="vaiSchedaMieiP2P(\'offerte\')"><span>Le tue offerte</span>'
+          and 'aria-selected="true" onclick="vaiSchedaMieiP2P(\'offerte\')"><span>I tuoi ordini</span>'
           '<span class="contatta-conto calmo">1</span>' in h
-          and 'role="tablist"' in h)
+          and 'role="tablist"' in h
+          and 'aria-selected="false" onclick="vaiSchedaMieiP2P(\'conclusi\')"><span>Conclusi</span></button>' in h)
     prova("...e il numerino calmo quando non tocca a te", True,
           '<span>In corso</span><span class="contatta-conto calmo">1</span>' in o["htmlCalmo"])
-    prova("i gruppi del Filtro nella scheda", [["fatti"], [], []], o["gruppi"])
+    prova("i gruppi del Filtro nella scheda", [["fare"], [], [], ["fatti", "morti"]], o["gruppi"])
+
+    # --- 3) GLI SEGUITI DELL'8 DIC 2026 (Andrea dalla prova) ----------
+    prova("il numerino calmo sulla scheda scelta si legge anche di sera", True,
+          '.scambi-schede .contatta-riga[aria-selected="true"] .contatta-conto.calmo'
+          '{background:rgba(255,255,255,.85);color:var(--b-pri-fg)}' in mini)
+    prova("il numerino sta al centro del tondo: cifre col carattere di sistema (8 dic 2026)", True,
+          ".contatta-conto{font-family:system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;\n"
+          "    font-variant-numeric:tabular-nums}" in mini)
+    prova("il Filtro dice i gruppi della scheda e la frase sua", True,
+          "Senza nessuna scelta si vedono i conclusi. Gli annullati stanno qui." in fm
+          and "P2P_GRUPPI_SCHEDA[scheda].indexOf(g.k) >= 0" in fm)
+    prova("«Conclusi» vuota ha la sua frase", True,
+          "Nessuno scambio concluso" in sp)
+    prova("il concluso e' un timbro e non un tasto (P2P e Ordini)", True,
+          "border:0;background:none;box-shadow:none;padding:2px 0 0;color:#1F7A45}" in mini
+          and 'body .p2p-sb .p2p-scambio-stato.badge.released>span:first-child::before{content:"✓ ";' in mini
+          and '.ord-card>.badge.released{border:0;background:none;padding:8px 0 0;color:#1F7A45}' in mini)
+    ro = pezzo_js(mini, "function renderOrders(){", "\n}\n")
+    prova("Ordini: il menu del P2P (schede, senza Filtro dall'8 dic pomeriggio)", True,
+          '<div id="ordiniFiltroBox"></div>' not in mini and "function apriFiltroOrdini(" not in mini
+          and '<div id="contattaRiga" class="ordini-schede scambi-schede scena-barra"></div>' in mini
+          and 'id="ordiniAttiviCheck"' not in mini
+          and "renderTestaOrdini(fase);" in ro
+          and "tasto('conclusi', 'Conclusi', '', \"vaiFaseOrdini('conclusi')\")" in mini)
+    # la testa di Ordini col pacco di Flow, gemella di quella delle monete
+    _raw = open("assets/ordini-intestazione.webp", "rb").read()
+    prova("Ordini: il pacco e' un WebP con trasparenza, sotto i 50 KB, alto 459", True,
+          _raw[:4] == b"RIFF" and _raw[8:12] == b"WEBP" and bool(_raw[20] & 0x10)
+          and len(_raw) < 50000 and 1 + int.from_bytes(_raw[27:30], "little") == 459)
+    _srv = open("server.py", encoding="utf-8").read()
+    prova("...servito da una rotta esplicita, mai un mount", True,
+          '@app.get("/assets/ordini-intestazione.webp")' in _srv
+          and 'FileResponse("assets/ordini-intestazione.webp",' in _srv)
+    # LA VETRINA (8 dic 2026, scelta B di Andrea: «fammele tutte e 2
+    # scenografiche»): la card in cima, il disegno che esce dal bordo, la
+    # barra sola appesa sotto; via € / ₿ da Ordini
+    _vaff = mini[mini.index('<div class="view" id="view-affari">'):mini.index('<div id="ordersList"')]
+    prova("...in cima a Ordini, nella vetrina, col titolo e «💬 Messaggi» a fianco di «N in corso»",
+          (True, True, True, True, False, True),
+          ('<img class="scena-img" src="/assets/ordini-intestazione.webp"' in _vaff,
+           '<h2 class="scena-tit">I miei <em>ordini</em></h2>' in _vaff,
+           _vaff.index('id="ordiniScena"') < _vaff.index('id="contattaRiga"') < _vaff.index('id="messaggiLista"'),
+           ".scena{position:relative;margin:26px var(--pad) 0;" in mini,
+           'data-cur="eur"' in _vaff,
+           '<div class="scena-riga"><div class="scena-sotto" id="ordiniSotto"></div><div id="ordiniMsgBox"></div></div>' in _vaff))
+    prova("la vetrina anche in «I miei scambi», e in tutte e due la barra appesa e la card che scorre",
+          (True, True, True, True, True),
+          ('<span class="scena-tit">I miei <em>scambi</em></span>' in mini,
+           '<div id="p2pMieiSchede" class="scambi-schede scena-barra"></div>' in mini,
+           ".scena-barra{position:sticky;top:0;z-index:4;" in mini,
+           "#view-p2pmiei .p2p-sticky{position:relative;z-index:auto}" in mini,
+           "html.tg-pieno .scena-barra," in mini and "    .scena-barra{top:60px}\n" in mini))
+    prova("...il disegno galleggia solo senza gli effetti ridotti", True,
+          "@media (prefers-reduced-motion: no-preference){\n    .scena-img,.scambi-testa:not(.vuota) .scambi-img{animation:scena-fluttua" in mini)
+    prova("Ordini: i Barattozon presi, con la card del P2P", True,
+          "function barattozonOrdiniP2P(){" in mini
+          and "x.g === 'fare' || x.g === 'corso' || x.g === 'fatti'" in mini
+          and "el('ordersList').innerHTML = daPagareOc + bzHtml + estrHtml + righe.map(" in ro)
+    # LA VETRINA ANCHE NELLO SWAP (8 dic 2026, Andrea: «strutturami anche la
+    # pagina swap con questo stile [...] metti un disegno sopra»; delle due
+    # coppie di monete di Flow «mi piace la seconda»)
+    _rs = open("assets/swap-intestazione.webp", "rb").read()
+    prova("Swap: le due monete sono un WebP con trasparenza, sotto i 50 KB, alto 360", True,
+          _rs[:4] == b"RIFF" and _rs[8:12] == b"WEBP" and bool(_rs[20] & 0x10)
+          and len(_rs) < 50000 and 1 + int.from_bytes(_rs[27:30], "little") == 360)
+    prova("...servite da una rotta esplicita, mai un mount", True,
+          '@app.get("/assets/swap-intestazione.webp")' in _srv
+          and 'FileResponse("assets/swap-intestazione.webp",' in _srv)
+    _vsw = mini[mini.index('<div class="view" id="view-swap">'):mini.index('<div id="swapCambio"')]
+    prova("...in cima allo Swap la vetrina col titolo e la riga di sempre, la frase del vuoto sotto",
+          (True, True, True, True, False),
+          ('<div class="scena swap-scena" id="swapScena">' in _vsw
+           and '<img class="scena-img" src="/assets/swap-intestazione.webp"' in _vsw,
+           '<h2 class="scena-tit" id="swapTitolo"></h2>' in _vsw,
+           '<p class="scena-sotto" id="swapTesto"></p>' in _vsw,
+           _vsw.index('id="swapScena"') < _vsw.index('id="swapVuoto"'),
+           "cambio-testa" in mini))
 
 
 def prove_scambi_verso():
@@ -170056,17 +170176,16 @@ def prove_scambi_verso():
           "let p2pMieiVerso = 'tutti';" in mini
           and not re.search(r"localStorage[^\n]*p2pMieiVerso", mini))
     mm = pezzo_js(mini, "function mieiMostratiP2P(righe){", "\n}\n")
-    prova("card e pillola contano dalla stessa lista, verso compreso", True,
-          # (7 dic 2026) i gruppi come valgono nella scheda scelta
-          "passaStatoMieiP2P(o, f)" in mm
-          and "passaVersoMieiP2P(o, p2pMieiVerso)" in mm)
-    rp = pezzo_js(mini, "function renderP2P(){", "\n}\n")
-    prova("la pillola «Filtro» si accende anche col solo verso", True,
-          "filtroAccesoMieiP2P(gruppiSchedaMieiP2P(p2pMieiFiltro, schedaMieiOraP2P(mieiTutti)), p2pMieiVerso) ? ' acceso' : ''" in rp)
+    # (8 dic 2026, il Filtro tolto da «I miei scambi») il verso vale solo
+    # dove le schede non ci sono: con le schede conta la scheda sola
+    prova("senza schede le card passano dal verso, con le schede dalla scheda sola", True,
+          "passaStatoMieiP2P(o, p2pMieiFiltro)" in mm
+          and "passaVersoMieiP2P(o, p2pMieiVerso)" in mm
+          and "scheda ? schedaDiScambioP2P(o) === scheda" in mm)
     sp = pezzo_js(mini, "function scambiP2P(){", "\n}\n")
     prova("lo stato vuoto sa del verso, e la riga la scrive il giudice", True,
-          "!filtroAccesoMieiP2P(fScheda, p2pMieiVerso)) return '';" in sp
-          and "vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, fScheda, p2pMieiVerso)" in sp
+          "!filtroAccesoMieiP2P(fScheda, vScheda)) return '';" in sp
+          and "vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, fScheda, vScheda)" in sp
           and "azzeraFiltroMieiP2P()" in sp)
     it = pezzo_js(mini, "function intestaScambiP2P(righe){", "\n}\n")
     prova("la riga in cima dice anche il verso", True,
@@ -180742,9 +180861,9 @@ def prove_card_p2p_monete():
     # --- 4) IL BANNER: in testa e nei tre stati vuoti ----------------------
     # (7 dic 2026, p2p-reti-monete) di nuovo la coppia ₿+€, per tutti
     BANNER = 'src="/assets/scambi-intestazione.webp" width="682" height="459"'
-    prova("la coppia ₿+€ in testa a «I miei scambi», col nome nell'alt", True,
+    prova("la coppia ₿+€ in testa a «I miei scambi», col nome scritto accanto (la vetrina, 8 dic 2026)", True,
           '<h2 class="scambi-tit"><img class="scambi-img" id="p2pMieiBanner" ' + BANNER
-          + ' alt="I miei scambi"' in mini)
+          + ' alt="" onerror="this.remove()"><span class="scena-tit">I miei <em>scambi</em></span>' in mini)
     prova("...e negli stati vuoti: il libro, il filtro di «I miei scambi», la porta",
           # (18 nov 2026, bitcoin-only) col ripiego di `attrBannerScambiP2P`
           [2, 1], [mini.count('<img class="scambi-img scambi-libro" \' + (typeof attrBannerScambiP2P === \'function\' ? attrBannerScambiP2P() : \'' + BANNER),
@@ -219511,14 +219630,24 @@ console.log(JSON.stringify(R));""")
     # sinistra sullo stesso livello ordini»): due riquadri nello stesso
     # stile, «📦 Ordini» prima
     _cs = _fn_js(mini, "function contattaSegna(){")
-    prova("in cima a Ordini la coppia: «📦 Ordini» a sinistra, «💬 Messaggi» a destra, stesso stile",
-          (True, True, 2, True, False),
-          ("'<div class=\"contatta-coppia\" role=\"tablist\">'" in _cs,
-           -1 < _cs.find("<span>📦 Ordini</span>") < _cs.find("<span>💬 Messaggi</span>"),
-           _cs.count('class="contatta-riga"'),
+    # ...e dall'8 dic 2026 UNA BARRA SOLA «In corso | Conclusi | 💬 Messaggi»
+    # (Andrea: «ristrutturami quei 4 tasti»): la scrive `barraOrdini`,
+    # contattaSegna dice solo se Messaggi c'e' e il suo conto
+    _bo = _fn_js(mini, "function barraOrdini(fase, msg){")
+    # ...e dal pomeriggio «In corso | I tuoi annunci | Conclusi», con
+    # «💬 Messaggi» salito nella vetrina, a fianco di «N in corso» (Andrea:
+    # «i messaggi mettemeli [...] dentro il banner in alto»)
+    prova("in cima a Ordini la barra sola: «In corso», «I tuoi annunci», «Conclusi», stesso stile; "
+          "«💬 Messaggi» nella vetrina",
+          (True, True, 3, True, False, True, True),
+          ("'<div class=\"contatta-coppia\" role=\"tablist\">'" in _bo,
+           -1 < _bo.find("'In corso'") < _bo.find("'I tuoi annunci'") < _bo.find("'Conclusi'"),
+           _bo.count("tasto('"),
            ".contatta-coppia{display:flex;flex-wrap:wrap;gap:10px}" in mini,
-           '<span class="fr">' in _cs))
-    _va = mini[mini.index('<div class="view" id="view-affari">'):mini.index('<div id="ordiniControlli"')]
+           '<span class="fr">' in _bo,
+           "barraOrdini(typeof faseOrdiniOra === 'function' ? faseOrdiniOra() : 'corso', conMessaggi ? n : -1);" in _cs,
+           "const box = el('ordiniMsgBox');" in _bo and "<span>💬 Messaggi</span>" in _bo))
+    _va = mini[mini.index('<div class="view" id="view-affari">'):mini.index('<div id="ordersList"')]
     prova("...l'etichetta «I tuoi ordini» non c'e' piu' (Andrea), e lo scorrere fino alla lista neppure",
           (True, False, False),
           ('<div id="ordiniTesta"' in _va, "I tuoi ordini</div>" in _va,
@@ -219531,10 +219660,10 @@ console.log(JSON.stringify(R));""")
     prova("la coppia c'e' sempre ed e' fatta di SCHEDE: nella pagina da subito «📦 Ordini» scelta, "
           "e il posto della lista delle chat",
           (True, True, True, False, True, True),
-          ('class="ordini-schede"' in _riga,
-           'role="tab" aria-selected="true" onclick="ordiniSchedaVai(\'ordini\')"' in _riga,
+          ('class="ordini-schede scambi-schede scena-barra"' in _riga,
+           "aria-selected=\"'\n    + (!inMsg && fase === k)" in _bo and "aria-pressed=\"' + inMsg" in _bo,
            '<div id="messaggiLista" class="messaggi-lista"></div>' in _riga,
-           "display:none" in _riga[:_riga.index("</div></div>")], "'none'" not in _segna,
+           "display:none" in _riga[:_riga.index("</div>")], "'none'" not in _segna,
            "riga.style.display = '';" in _segna))
     prova("...appese in cima scorrendo, col fondo da bordo a bordo; sotto la topbar del computer "
           "e sotto i tasti di Telegram a schermo intero",
@@ -219548,7 +219677,7 @@ console.log(JSON.stringify(R));""")
           (True, True),
           ('.ordini-schede .contatta-riga[aria-selected="true"]{background:var(--b-pri-bg);' in mini,
            '#view-affari:not([data-scheda="messaggi"]) > #messaggiLista,\n'
-           '  #view-affari[data-scheda="messaggi"] > :not(#contattaRiga):not(#messaggiLista){display:none !important}'
+           '  #view-affari[data-scheda="messaggi"] > :not(#ordiniScena):not(#contattaRiga):not(#messaggiLista){display:none !important}'
            in mini))
     _vai = _fn_js(mini, "function ordiniSchedaVai(s){")
     _go = pezzo_js(mini, "function go(view){", "\n}\n")
@@ -219576,39 +219705,45 @@ console.log(JSON.stringify(R));""")
         "globalThis.document = {}; let contattaSpenta = false, DEMO = false, VETRINA = false;\n"
         "let ordiniScheda = 'messaggi';\n"
         "const conti = {contattaRiga: {style: {}, innerHTML: ''}, 'view-affari': {dataset: {}},\n"
-        "  messaggiLista: {innerHTML: ''}}; const el = id => conti[id] || null;\n"
+        "  messaggiLista: {innerHTML: ''}, ordiniMsgBox: {innerHTML: ''}}; const el = id => conti[id] || null;\n"
         "const contattaNonLette = () => 150; const vistaAttivaP2P = () => '';\n"
         "let contattaFiltro = {tipo: 'annuncio', cosa: 5};\n"
         "const contattaListaHTML = (f = contattaFiltro) => 'LISTA:' + JSON.stringify(f);\n"
+        "let ordiniBarraMsg = -1; const orders = [], ordiniOnchainDaPagare = [], CONCLUSI = ['released'];\n"
+        "const contaOrdiniVista = () => 0; const faseOrdiniOra = () => 'corso';\n"
+        "const riquadroOrdineSemplice = () => null;\n"
+        + _fn_js(mini, "function barraOrdini(fase, msg){")
         + _fn_js(mini, "function contattaSegna(){")
         + _fn_js(mini, "function ordiniSchedaMostra(){")
         + "const R = [];\n"
           "for (const [s, d, v] of [[false, false, false], [true, false, false], [false, true, false], [false, false, true]]) {\n"
           "  ordiniScheda = 'messaggi'; conti['view-affari'].dataset = {}; conti.messaggiLista.innerHTML = '';\n"
           "  contattaSpenta = s; DEMO = d; VETRINA = v; contattaSegna();\n"
-          "  R.push([conti.contattaRiga.innerHTML, conti['view-affari'].dataset.scheda || '', conti.messaggiLista.innerHTML]); }\n"
-          "ordiniScheda = 'ordini'; contattaSegna(); R.push([conti.contattaRiga.innerHTML, conti['view-affari'].dataset.scheda || '', '']);\n"
+          "  R.push([conti.contattaRiga.innerHTML + conti.ordiniMsgBox.innerHTML, conti['view-affari'].dataset.scheda || '', conti.messaggiLista.innerHTML]); }\n"
+          "ordiniScheda = 'ordini'; contattaSegna(); R.push([conti.contattaRiga.innerHTML + conti.ordiniMsgBox.innerHTML, conti['view-affari'].dataset.scheda || '', '']);\n"
           "R.push(JSON.stringify(contattaFiltro));\n"
           "console.log(JSON.stringify(R));")
     if rs is None:
         salta("«💬 Messaggi» solo dove c'e' Contatta", "node assente")
     else:
-        _sch = lambda h, n: ('<span>' + n + '</span>') in h and h.split('<span>' + n + '</span>')[0].rsplit('<button', 1)[-1].count('aria-selected="true"') == 1
-        prova("«💬 Messaggi» (col 99+) solo dove c'e' Contatta: a leva spenta, in demo e in vetrina il solo «📦 Ordini»",
+        # la scheda scelta e' aria-selected; «💬 Messaggi», tasto della
+        # vetrina, e' aria-pressed
+        _sch = lambda h, n: ('<span>' + n + '</span>') in h and (lambda b: b.count('aria-selected="true"') + b.count('aria-pressed="true"'))(h.split('<span>' + n + '</span>')[0].rsplit('<button', 1)[-1]) == 1
+        prova("«💬 Messaggi» (col 99+) solo dove c'e' Contatta: a leva spenta, in demo e in vetrina solo la barra degli ordini",
               [(True, True, True), (True, False, False), (True, False, False), (True, False, False)],
-              [("<span>📦 Ordini</span>" in h, "<span>💬 Messaggi</span>" in h,
+              [("<span>In corso</span>" in h, "<span>💬 Messaggi</span>" in h,
                 '<span class="contatta-conto">99+</span>' in h) for h, _, _ in rs[:4]])
         prova("...con «💬 Messaggi» scelta: la scheda piena e' lei, la pagina lo dice e la lista "
               "si riempie con TUTTE le chat (filtro null)",
               (True, False, "messaggi", "LISTA:null"),
-              (_sch(rs[0][0], "💬 Messaggi"), _sch(rs[0][0], "📦 Ordini"), rs[0][1], rs[0][2]))
-        prova("...dove Messaggi non c'e' la scheda torna su «📦 Ordini» (piena) e la parte sotto e' la lista",
+              (_sch(rs[0][0], "💬 Messaggi"), _sch(rs[0][0], "In corso"), rs[0][1], rs[0][2]))
+        prova("...dove Messaggi non c'e' la scheda torna sugli ordini («In corso» piena) e la parte sotto e' la lista",
               [(True, "", "")] * 3,
-              [(_sch(h, "📦 Ordini"), sc, ml) for h, sc, ml in rs[1:4]])
-        prova("...con «📦 Ordini» scelta la pagina non porta la scheda, e il filtro della pagina "
+              [(_sch(h, "In corso"), sc, ml) for h, sc, ml in rs[1:4]])
+        prova("...con gli ordini scelti la pagina non porta la scheda, e il filtro della pagina "
               "«Messaggi da N persone» resta suo",
               (True, "", '{"tipo":"annuncio","cosa":5}'),
-              (_sch(rs[4][0], "📦 Ordini"), rs[4][1], rs[5]))
+              (_sch(rs[4][0], "In corso"), rs[4][1], rs[5]))
     prova("...e col carattere grande (--fs-zoom) i due tasti vanno a capo invece di troncare «Messaggi»",
           (True, False),
           (".contatta-coppia .contatta-riga{flex:1 1 0;min-width:max-content}" in mini,
@@ -220477,10 +220612,14 @@ def prove_in_palio():
           [True, True],
           ['@app.get("/api/estrazioni/mie")' in srv,
            "WHERE p.tg_id=? " in srv[srv.index("def estrazioni_mie("):][:3000]])
-    prova("la pillola «Estrazioni» nasce nascosta e si accende coi biglietti",
-          [True, True],
-          ['id="ordiniPillEstr" style="display:none"' in mini,
-           "el('ordiniPillEstr').style.display = estrMie.length ? '' : 'none';" in mini])
+    # (8 dic 2026) le pillole sono diventate il foglio del Filtro, come in
+    # «I miei scambi»: «Estrazioni» ci sta solo per chi ha un biglietto
+    # ...e dal pomeriggio il Filtro di Ordini se n'e' andato (Andrea): le
+    # estrazioni stanno nella lista, coi loro biglietti
+    prova("il Filtro di Ordini non c'e' piu': le estrazioni stanno nella lista",
+          [False, True],
+          ["function vociFiltroOrdini(){" in mini,
+           "daPagareOc + bzHtml + estrHtml + righe.map(" in mini])
     prova("...accesa la lista e' tutta delle estrazioni, e la card apre la scheda",
           [True, True],
           ["if (ordiniRuolo === 'estrazioni') {" in mini,
