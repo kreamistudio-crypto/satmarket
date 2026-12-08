@@ -15506,6 +15506,12 @@
      fotogramma per fotogramma. Non si rallenta niente: si toglie
      l'inseguimento, e l'assestamento resta immediato. */
   html.con-tastiera .sheet.open{transition:none}
+  /* ...e nemmeno nell'istante in cui la tastiera SCENDE (8 dic 2026):
+     tolto `con-tastiera` l'ancora torna in fondo e il transform da
+     -100% a 0, e con la scivolata accesa il foglio partirebbe da
+     un'altezza intera piu' su — un salto in alto con la home sotto.
+     La classe la mette tastieraSegue per due fotogrammi. */
+  html.tastiera-scende .sheet.open{transition:none}
   /* IL TETTO DEI FOGLI DAL BASSO, A TASTIERA SU, VIENE DALLA FINESTRA
      VISIBILE (18 set 2026, il gemello della cura del foglio pieno — la
      spiegazione intera sta la', «A TASTIERA SU IL FOGLIO E' LA FINESTRA
@@ -143826,7 +143832,27 @@ function tastieraSegue(){
     }
     /* la classe spegne la transizione dei fogli mentre la tastiera si
        muove: senza, il foglio insegue invece di seguire (vedi CSS) */
-    document.documentElement.classList.toggle('con-tastiera', su);
+    const radice = document.documentElement;
+    /* ⚠️ LA TASTIERA CHE SCENDE NON FA VOLARE IL FOGLIO (8 dic 2026,
+       video di Andrea su Android, foglio «Quanto ti costa con
+       Barattozon»): chiusa la tastiera con la ⌄, il foglio saltava in
+       su di tutta la sua altezza, sotto spuntava la home, e in due
+       decimi tornava giu'. A tastiera su il foglio sta appeso alla
+       finestra visibile con `translateY(-100%)`; a tastiera giu' torna
+       a `bottom:0` con `translateY(0)`. Togliere `con-tastiera` cambia
+       le due cose INSIEME e nello stesso colpo riaccende la scivolata
+       di 220ms: il transform corre da -100% a 0 mentre l'ancora e' gia'
+       in fondo, cioe' il foglio parte da un'altezza intera piu' su.
+       Qui la corsa resta spenta per il cambio d'ancora e si riaccende
+       due fotogrammi dopo, a foglio gia' fermo al suo posto (vedi CSS,
+       `html.tastiera-scende`). */
+    if (!su && radice.classList.contains('con-tastiera')) {
+      radice.classList.add('tastiera-scende');
+      const dopo = window.requestAnimationFrame
+        ? f => window.requestAnimationFrame(f) : f => setTimeout(f, 16);
+      dopo(() => dopo(() => radice.classList.remove('tastiera-scende')));
+    }
+    radice.classList.toggle('con-tastiera', su);
     return su;
   };
   /* ...e il campo in cui si scrive resta in vista. Al `resize` (la

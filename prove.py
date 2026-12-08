@@ -142190,6 +142190,7 @@ def prove_foglio_tastiera_iphone():
           style: {setProperty: (k, v) => { VAR[k] = v; },
                   removeProperty: k => { delete VAR[k]; }},
           classList: {toggle: (c, si) => { si ? CLASSI.add(c) : CLASSI.delete(c); return si; },
+                      add: c => { CLASSI.add(c); }, remove: c => { CLASSI.delete(c); },
                       contains: c => CLASSI.has(c)}
         };
         const getComputedStyle = () => ({getPropertyValue: () => ZOOM});
@@ -142255,6 +142256,29 @@ def prove_foglio_tastiera_iphone():
           barra(){ return tastiera(812, 760, 0); },
           // la tastiera scende: le variabili si TOLGONO
           scende(){ tastiera(812, 476, 150); return tastiera(812, 812, 0); },
+          // LA TASTIERA CHE SCENDE NON FA VOLARE IL FOGLIO (8 dic 2026):
+          // [corsa spenta salendo, spenta scendendo, con-tastiera dopo,
+          //  fotogrammi chiesti prima di riaccenderla, accesa alla fine,
+          //  una barra che respira a tastiera gia' giu' la rispegne?]
+          scendeCorsaSpenta(){
+            const CODA = [];
+            window.requestAnimationFrame = f => CODA.push(f);
+            // i casi di prima scendono senza fotogrammi (il setTimeout
+            // del ripiego non gira dentro il banco): si parte puliti
+            CLASSI.delete('tastiera-scende');
+            try {
+              tastiera(812, 476, 0);
+              const salendo = CLASSI.has('tastiera-scende');
+              tastiera(812, 812, 0);
+              const scendendo = CLASSI.has('tastiera-scende');
+              const dopo = CLASSI.has('con-tastiera');
+              let giri = 0;
+              while (CODA.length && giri < 10) { giri++; CODA.shift()(); }
+              const fine = CLASSI.has('tastiera-scende');
+              tastiera(812, 760, 0);
+              return [salendo, scendendo, dopo, giri, fine, CLASSI.has('tastiera-scende')];
+            } finally { delete window.requestAnimationFrame; }
+          },
           // la scala dei caratteri: la misura si spende dentro html zoomato
           zoom(){ ZOOM = '1.25'; const r = tastiera(812, 500, 100); ZOOM = ''; return r; },
           // lo `scroll` del viewport aggiorna la geometria...
@@ -142379,6 +142403,17 @@ def prove_foglio_tastiera_iphone():
           ["0px", None, None, False], _v.get("barra"))
     prova("la tastiera scende: le variabili si TOLGONO, non restano a zero",
           ["0px", None, None, False], _v.get("scende"))
+    # LA TASTIERA CHE SCENDE NON FA VOLARE IL FOGLIO (8 dic 2026, video di
+    # Andrea su Android): tolto `con-tastiera` l'ancora torna in fondo e il
+    # transform da -100% a 0; con la scivolata riaccesa nello stesso colpo
+    # il foglio partiva da un'altezza intera piu' su, con la home sotto.
+    # La corsa resta spenta due fotogrammi, poi si riaccende da sola.
+    prova("la tastiera che scende tiene spenta la corsa dei fogli per due "
+          "fotogrammi, poi la riaccende", [False, True, False, 2, False, False],
+          _v.get("scendeCorsaSpenta"))
+    prova("...e la regola del CSS c'e', accanto a quella della tastiera su", True,
+          "html.con-tastiera .sheet.open{transition:none}\n" in mini
+          and "html.tastiera-scende .sheet.open{transition:none}" in mini)
     prova("con la scala a 1,25 le tre misure si dividono",
           ["169.6px", "80px", "400px", True], _v.get("zoom"))
     prova("lo scroll del viewport aggiorna la geometria",
@@ -147837,6 +147872,10 @@ def prove_effetti_ridotti():
     #     ricalcolo per fotogramma di QUALE card sta al centro mentre la
     #     fila scorre (anche col dito) — sposta una classe, non anima
     #     niente; la corsa e' del CSS, e la regola universale la spegne
+    #   tastieraSegue (8 dic 2026, tastiera-scende): due fotogrammi di
+    #     ATTESA prima di ridare la corsa ai fogli quando la tastiera
+    #     scende (senza, il foglio volava in su) — come navArrivoSecco,
+    #     non anima niente, le SPEGNE
     #   (ondeEvidenza, le due onde di «In evidenza», c'e' stata dal 24
     #     nov 2026 a mezzogiorno alla sera: Andrea ha voluto la luce ferma)
     chi = collections.Counter()
@@ -147848,7 +147887,7 @@ def prove_effetti_ridotti():
            "avviaTour": 2, "mostraTappa": 2, "barreCorri": 2, "lbApplica": 1,
            "passo": 2, "mondoAccendi": 1, "mondoGiro": 1, "apriMissione": 1,
            "arenaAccendi": 1, "arenaGiro": 1, "latoApri": 1, "latoGiro": 2,
-           "zoomQuiMappaP2P": 1, "armaScorriScoprire": 1},
+           "zoomQuiMappaP2P": 1, "armaScorriScoprire": 1, "tastieraSegue": 2},
           dict(chi))
 
     # --- 5) PRIMA DEL PRIMO PAINT, E DOPO /me -----------------------

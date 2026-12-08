@@ -14379,6 +14379,17 @@
   i due filtri P2P e `nostrSheet` sono fogli dal basso qualunque, e una
   prova lo guarda. Il verbale: CANTIERI, «I fogli dal basso e la
   tastiera dell'iPhone».
+  ⚠️ E QUANDO LA TASTIERA SCENDE LA CORSA RESTA SPENTA DUE FOTOGRAMMI
+  (8 dic 2026, `html.tastiera-scende`, la mette `tastieraSegue` al
+  passaggio da su a giù). Togliere `con-tastiera` cambia INSIEME
+  l'ancora (da `top` della finestra visibile a `bottom:0`) e il
+  transform (da `-100%` a `0`), e nello stesso colpo riaccende la
+  scivolata di 220ms: il transform correva da `-100%` con l'ancora già
+  in fondo, cioè il foglio partiva da un'altezza intera più su e sotto
+  spuntava la pagina. Misurato in Chromium col CSS vero (foglio da
+  640px, finestra 400×800): senza la classe il bordo alto passava da
+  −534 a 112 in 200ms, con la classe sta a 112 da subito. Verbale:
+  CANTIERI, «Il foglio che volava chiudendo la tastiera».
   IL TOTALE IN SUPERFICIE (ago 2026, decisione di Andrea che EMENDA
   «LA CIFRA RESTA L'UNITARIO» qui sopra — e la emenda per METÀ, che è
   la riga da leggere due volte): **la superficie parla il totale, la
