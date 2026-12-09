@@ -235128,10 +235128,10 @@ console.log(JSON.stringify(out));
     # pronti per chi paga in euro [...] forse un titolo?», «frasi corte»,
     # «non mi cambiare il design»): sopra il salvadanaio un titolo, una
     # frase e tre pillole, nello stile delle sezioni; lo spiegone nella «i»
-    prova("sopra il salvadanaio il titolo, la frase corta e le tre "
-          "pillole, subito prima del cassetto", True,
+    prova("sopra il salvadanaio il titolo, la frase corta e i tre "
+          "riquadri dei vantaggi, subito prima del cassetto", True,
           '<div class="grp-sez sb-sez-sd">Il tuo salvadanaio<small>Metti i sats: chi paga in euro li compra da te, e tu guadagni il premio.</small>' in pag
-          and '<span class="sb-perche"><span>0% commissione</span><span>Il premio lo decidi tu</span><span>Ritiri quando vuoi</span></span></div>' in pag
+          and '<span class="sb-perche"><span><b>0%</b>commissione</span><span><b>🎯</b>Il premio lo decidi tu</span><span><b>🔓</b>Ritiri quando vuoi</span></span></div>' in pag
           and pag.index('class="grp-sez sb-sez-sd"') < pag.index('id="accSalvadanaio"')
           and pag.index('id="accSalvadanaio"') - pag.index('class="grp-sez sb-sez-sd"') < 900)
     prova("...fuori dalle radici (l'indietro torna da dove si e' venuti) e "

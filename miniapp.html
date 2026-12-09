@@ -13148,10 +13148,17 @@
   .grp-sez.sb-sez-sd{margin:2px 4px 6px}
   /* (9 dic 2026, Andrea: «far capire [...] perché la gente dovrebbe
      fornirci liquidità [...] con frasi corte. Poi uno se schiaccia la i,
-     gli viene fuori tutto lo spiegone») i tre vantaggi in pillole */
-  .sb-perche{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-  .sb-perche span{font-size:12px;font-weight:800;letter-spacing:0;text-transform:none;color:#FFD9A8;
-    background:rgba(247,147,26,.16);border:1px solid rgba(247,147,26,.4);border-radius:999px;padding:4px 10px}
+     gli viene fuori tutto lo spiegone») i tre vantaggi in UNA fila di tre
+     riquadri di vetro scuro col bordo arancio, cifra o icona grande sopra
+     (Andrea: le pillole «rotonde [...] una sotto l'altra [...] occupano
+     troppo spazio», la riga con le spunte «poco scenografica [...] non
+     spicca»; scelta A sulla card, il pieno arancio sembrava un tasto) */
+  .sb-perche{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}
+  .sb-perche span{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;text-align:center;
+    font-size:12px;font-weight:800;line-height:1.2;letter-spacing:0;text-transform:none;color:#FFE2BD;
+    padding:10px 6px 9px;border-radius:14px;background:linear-gradient(160deg,rgba(247,147,26,.30),rgba(247,147,26,.08));
+    border:1px solid rgba(247,147,26,.55);box-shadow:0 0 14px rgba(247,147,26,.18) inset}
+  .sb-perche b{font-family:'Baloo 2',sans-serif;font-size:26px;line-height:1;color:#F7931A;font-weight:800}
   .grp-sez.sb-sez-sd small{display:block;margin-top:4px;font-size:13px;font-weight:600;letter-spacing:0;
     text-transform:none;color:rgba(255,255,255,.78);line-height:1.35}
   /* IL SALVADANAIO PER PRIMO NELLA «i», SCENOGRAFICO (9 dic 2026, Andrea:
@@ -19949,7 +19956,7 @@ document.getElementById('cartello')?.remove();</script>
            «Quando compri» e «Quando vendi», con sotto la frase del perche';
            sparisce col salvadanaio (la regola delle sezioni) -->
       <div class="grp-sez sb-sez-sd">Il tuo salvadanaio<small>Metti i sats: chi paga in euro li compra da te, e tu guadagni il premio.</small>
-        <span class="sb-perche"><span>0% commissione</span><span>Il premio lo decidi tu</span><span>Ritiri quando vuoi</span></span></div>
+        <span class="sb-perche"><span><b>0%</b>commissione</span><span><b>🎯</b>Il premio lo decidi tu</span><span><b>🔓</b>Ritiri quando vuoi</span></span></div>
       <div class="acc open sb-pag-sd" id="accSalvadanaio" style="display:none">
         <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">Metti qui i sats: chi paga in euro li prende subito.</small></span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
