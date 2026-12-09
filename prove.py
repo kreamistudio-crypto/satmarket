@@ -235260,6 +235260,74 @@ console.log(JSON.stringify(out));
           "linguetta, o l'altra se li' non c'e' niente", True,
           "if (viaEuroMoneta === 'USDT') return usdt !== null ? usdt : fiat;\n  return fiat !== null ? fiat : usdt;"
           in _fn_js(mini, "function sbarattoCostoHome(){"))
+    # LA PILLOLA CHE NON ARRIVAVA (9 dic 2026 sera, Andrea in produzione:
+    # «manca la percentuale»): il tasto si disegnava col libro di allora
+    # (spesso la fotografia, senza la commissione) e non si ridisegnava
+    # piu'. Un banco node: senza commissione si legge il libro vero, al
+    # piu' una volta al minuto; con la commissione no; il libro che arriva
+    # ridisegna il tasto e la pillola compare
+    banco_h = ("""
+let vistaBarattolo = false, p2pLibro = null, p2pInfo = null, p2pLettura = null, viaEuroLibroTentato = 0;
+let viaEuroMoneta = '', myViaEuroUsdt = false, sbarattoHomeFirma = '', letture = 0, libroNuovo = null;
+const elementi = {};
+function el(id){ return elementi[id] || (elementi[id] = {id: id, innerHTML: '', style: {display: 'none'},
+  classList: {toggle(){}}, setAttribute(){}}); }
+function sbarattoRiquadroVivo(){ return true; }
+function viaEuroPerMe(){ return true; }
+function viaEuroValuta(){ return 'EUR'; }
+function viaEuroPagaIn(){ return 'Paga in euro'; }
+function viaEuroLogo(){ return 'LOGO'; }
+function viaEuroLibro(){}
+function viaEuroOrdiniPrendibili(){ return p2pLibro ? p2pLibro.ordini : []; }
+function viaEuroMieiVivi(){ return {}; }
+function ordiniP2P(){ return {}; }
+function viaEuroMetodiDi(){ return VIA_EURO_METODI; }
+let viaEuroNonHo = [], sdOfferte = [], sdFee = 0;
+function viaEuroOrdiniSd(){ return []; }
+function commissioneVivaP2P(){ return p2pInfo ? p2pInfo.fee : null; }
+function caricaLibroP2P(){ letture++; p2pLibro = libroNuovo; p2pInfo = {fee: 0.03};
+  if (typeof sbarattoHomeRinfresca === 'function') sbarattoHomeRinfresca(); return Promise.resolve(); }
+""" + _riga_js(mini, "const VIA_EURO_MARGINE = ")
+        + _riga_js(mini, "const VIA_EURO_METODI = ")
+        + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){")
+        + _fn_js(mini, "function sbarattoCostoMin(valuta){")
+        + _fn_js(mini, "function sbarattoCostoHome(){")
+        + _fn_js(mini, "function sbarattoCostoChip(c){")
+        + _fn_js(mini, "function sbarattoHomeHTML(c){")
+        + _fn_js(mini, "function renderSbarattoHome(){")
+        + _fn_js(mini, "function sbarattoHomeRinfresca(){")
+        + """
+const O = {id: 'a', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 1.2};
+const out = {};
+/* la fotografia: ordini si', commissione no */
+p2pLibro = {ordini: [O]}; libroNuovo = {ordini: [O]};
+renderSbarattoHome();
+out.prima = [letture, el('sbHome').innerHTML.indexOf('sbh-chip') >= 0];
+/* un secondo disegno nello stesso minuto non rilegge */
+p2pInfo = null; renderSbarattoHome(); out.minuto = letture;
+/* con la commissione gia' nota non si rilegge */
+p2pInfo = {fee: 0.03}; viaEuroLibroTentato = 0; sbarattoHomeFirma = ''; renderSbarattoHome();
+out.conFee = [letture, el('sbHome').innerHTML.indexOf('Oggi') >= 0];
+console.log(JSON.stringify(out));
+""")
+    rh_ = _node_banco(banco_h)
+    if rh_ is None:
+        salta("la pillola della home col libro che arriva dopo", "node non c'e'")
+    else:
+        prova("la pillola della home: senza la commissione (la fotografia) il "
+              "tasto legge il libro vero e si ridisegna con la pillola; non "
+              "due volte nello stesso minuto; con la commissione nota non rilegge",
+              {"prima": [1, True], "minuto": 1, "conFee": [1, True]}, rh_)
+        rh2 = _node_banco(banco_h.replace(
+            "  if (typeof sbarattoHomeRinfresca === 'function') sbarattoHomeRinfresca(); return Promise.resolve(); }",
+            "  return Promise.resolve(); }"))
+        prova("controprova: se il libro che arriva non ridisegnasse il tasto, la "
+              "pillola non comparirebbe", False, ((rh2 or {}).get("prima") or [0, True])[1])
+    prova("...e ridisegnano il tasto il libro vero, la fotografia e le offerte "
+          "dei salvadanai", 3, sum(
+              "if (typeof sbarattoHomeRinfresca === 'function') sbarattoHomeRinfresca();" in _fn_js(mini, f)
+              for f in ("function caricaLibroP2P(forza){", "function libroDaCopiaP2P(eventi, quando, fonte){",
+                        "function caricaSdOfferte(poi){")))
     od = _fn_js(mini, "function openDetail(id){")
     prova("la scheda: il tasto sul mio annuncio sotto l'offerta lampo", True,
           od.index("apriLampo()") < od.index("sbarattoTastoMio(l)"))
