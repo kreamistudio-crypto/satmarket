@@ -18,6 +18,10 @@ database usa-e-getta:
     cioe' il suo canale), col testo SCAPPATO e il tasto alla conversazione;
     un secondo messaggio entro dieci minuti non riavvisa; la risposta di un
     admin azzera la pausa; i link dei tasti si traducono per Telegram.
+  · RISPOSTE E REAZIONI (9 dic 2026): si cita solo un messaggio della
+    stessa conversazione (un id storto o di un altro non cita niente e
+    non ferma il messaggio); una reazione per parte, fra le sei, che non
+    avvisa nessuno e non sposta l'elenco; tutto sotto la leva CHAT_RISPOSTE.
   · GLI SCREENSHOT (17 nov 2026): fino a tre per messaggio, anche senza
     testo; il tipo dai byte, i metadati via, cifrati sul disco; li legge
     solo chi li ha mandati e gli admin (agli altri un 404 uguale per
@@ -204,11 +208,113 @@ def main():
 
     gli_screenshot(c, S, avvisi, aspetta_sottofondo)
     il_nativo_nostr(c, S, avvisi, aspetta_sottofondo)
+    risposte_e_reazioni(c, S, avvisi, aspetta_sottofondo)
 
     print("\n" + "=" * 58)
     print(f"  {banco.PASSATE} passate, {banco.FALLITE} fallite")
     print("=" * 58)
     return 1 if banco.FALLITE else 0
+
+
+def risposte_e_reazioni(c, S, avvisi, aspetta_sottofondo):
+    """RISPOSTE E REAZIONI (9 dic 2026, cantiere assistenza-reazioni; Andrea:
+    «dai la possibilità anche nella chat dell'assistenza clienti di
+    mandare reazioni e di rispondere ad un messaggio»)."""
+    print("\n[risposte e reazioni nell'assistenza]")
+    S._SECCHI.clear()
+    S.CHAT_RISPOSTE = True
+    d = c.get("/api/assistenza", headers=COMPRA).json()
+    prova("l'apertura dice la leva, all'utente e allo staff", (True, True),
+          (d.get("risposte"), c.get("/api/admin/assistenza/111", headers=ADMIN).json().get("risposte")))
+    # l'ultimo dello staff e' uno screenshot senza testo (gli_screenshot):
+    # la citazione lo dice «📎 Screenshot»
+    dello_staff = [m for m in d["messaggi"] if m["staff"]][-1]
+    suo = c.get("/api/assistenza", headers=VENDE).json()["messaggi"][-1]
+    r = c.post("/api/assistenza", json={"testo": "Quale ordine?", "risposta": dello_staff["id"]},
+               headers=COMPRA)
+    ultimo = r.json()["messaggi"][-1]
+    prova("l'utente risponde citando lo staff: la citazione c'e', senza il nome dell'admin",
+          (200, dello_staff["id"], True, dello_staff["testo"][:S.ASSISTENZA_CITAZIONE_MAX]
+           or ("📎 Screenshot" if dello_staff["immagini"] else ""), None),
+          (r.status_code, ultimo["r"]["id"], ultimo["r"]["staff"], ultimo["r"]["testo"],
+           ultimo["r"].get("chi")))
+    adm = c.get("/api/admin/assistenza/111", headers=ADMIN).json()["messaggi"][-1]
+    prova("...e allo staff dice anche chi di loro l'aveva scritto", "Admin", adm["r"].get("chi"))
+    storti = []
+    for x in (suo["id"], "abc", True, -1, 0, 2 ** 70, None, [dello_staff["id"]]):
+        r = c.post("/api/assistenza", json={"testo": "storto", "risposta": x}, headers=COMPRA)
+        storti.append((r.status_code, "r" in r.json()["messaggi"][-1]))
+    prova("un id di UN'ALTRA conversazione, o storto, non cita niente e non ferma il messaggio",
+          [(200, False)] * 8, storti)
+    r = c.post("/api/admin/assistenza/111", json={"testo": "Il 12", "risposta": str(ultimo["id"])},
+               headers=ADMIN)
+    prova("lo staff risponde citando l'utente (l'id anche come testo)",
+          (200, ultimo["id"], False, "Quale ordine?"),
+          (r.status_code, r.json()["messaggi"][-1]["r"]["id"], r.json()["messaggi"][-1]["r"]["staff"],
+           r.json()["messaggi"][-1]["r"]["testo"]))
+    prova("...e chi cita uno staff dall'altra parte non lo vede (rotta dello staff, conversazione d'altri)",
+          False, "r" in c.post("/api/admin/assistenza/222", json={"testo": "x", "risposta": ultimo["id"]},
+                               headers=ADMIN).json()["messaggi"][-1])
+
+    # LE REAZIONI: silenziose
+    c.get("/api/assistenza", headers=COMPRA)          # letto tutto: pallino a zero
+    el_prima = [(x["utente"], x["da_rispondere"])
+                for x in c.get("/api/admin/assistenza", headers=ADMIN).json()["conversazioni"]]
+    quanti = len(avvisi)
+    staff_id = c.get("/api/assistenza", headers=COMPRA).json()["messaggi"][-1]["id"]
+    r = c.post("/api/assistenza/reazione", json={"messaggio": staff_id, "emoji": "👍"}, headers=COMPRA)
+    prova("l'utente reagisce con 👍 al messaggio dello staff",
+          (200, {"utente": "👍"}),
+          (r.status_code, [m for m in r.json()["messaggi"] if m["id"] == staff_id][0].get("reazioni")))
+    r = c.post(f"/api/admin/assistenza/111/reazione", json={"messaggio": str(ultimo["id"]),
+               "emoji": "\u2764"}, headers=ADMIN)
+    prova("lo staff reagisce con ❤ (senza il segno variante): si salva come la scrive Barattolo",
+          (200, {"staff": "❤️"}),
+          (r.status_code, [m for m in r.json()["messaggi"] if m["id"] == ultimo["id"]][0].get("reazioni")))
+    c.post(f"/api/admin/assistenza/111/reazione", json={"messaggio": staff_id, "emoji": "🔥"}, headers=ADMIN)
+    m = [x for x in c.get("/api/assistenza", headers=COMPRA).json()["messaggi"] if x["id"] == staff_id][0]
+    prova("una reazione per parte, sullo stesso messaggio", {"utente": "👍", "staff": "🔥"}, m.get("reazioni"))
+    aspetta_sottofondo()
+    prova("SILENZIOSE: nessun avviso, a nessuno", quanti, len(avvisi))
+    prova("...il pallino dell'utente resta spento", 0,
+          c.get("/api/me", headers=COMPRA).json().get("assistenza_nuove"))
+    prova("...e l'elenco degli admin non si muove («da rispondere» com'era)", el_prima,
+          [(x["utente"], x["da_rispondere"])
+           for x in c.get("/api/admin/assistenza", headers=ADMIN).json()["conversazioni"]])
+    r = c.post("/api/assistenza/reazione", json={"messaggio": staff_id, "emoji": ""}, headers=COMPRA)
+    prova("la stessa tolta ('' ): resta solo quella dello staff", {"staff": "🔥"},
+          [x for x in r.json()["messaggi"] if x["id"] == staff_id][0].get("reazioni"))
+    prova("un'emoji fuori dalle sei, un testo, un numero: 400", [400, 400, 400],
+          [c.post("/api/assistenza/reazione", json={"messaggio": staff_id, "emoji": e},
+                  headers=COMPRA).status_code for e in ("💩", "👍 ciao", 7)])
+    prova("un messaggio di UN'ALTRA conversazione, o che non c'e': 404", [404, 404, 404],
+          [c.post("/api/assistenza/reazione", json={"messaggio": x, "emoji": "👍"},
+                  headers=COMPRA).status_code for x in (suo["id"], 99999999, "x")])
+    prova("...e dalla rotta dello staff, sulla conversazione sbagliata: 404", 404,
+          c.post("/api/admin/assistenza/222/reazione", json={"messaggio": staff_id, "emoji": "👍"},
+                 headers=ADMIN).status_code)
+    prova("un non-admin non reagisce come staff (403)", 403,
+          c.post("/api/admin/assistenza/111/reazione", json={"messaggio": staff_id, "emoji": "👍"},
+                 headers=COMPRA).status_code)
+
+    print("\n[a leva CHAT_RISPOSTE spenta]")
+    S.CHAT_RISPOSTE = False
+    prova("l'apertura dice false", False, c.get("/api/assistenza", headers=COMPRA).json().get("risposte"))
+    prova("la reazione e' un 404", 404,
+          c.post("/api/assistenza/reazione", json={"messaggio": staff_id, "emoji": "👍"},
+                 headers=COMPRA).status_code)
+    r = c.post("/api/assistenza", json={"testo": "senza leva", "risposta": staff_id}, headers=COMPRA)
+    prova("...e il messaggio con la citazione parte come uno normale", (200, False),
+          (r.status_code, "r" in r.json()["messaggi"][-1]))
+    prova("...ma le reazioni gia' messe si vedono", {"staff": "🔥"},
+          [x for x in r.json()["messaggi"] if x["id"] == staff_id][0].get("reazioni"))
+    S.CHAT_RISPOSTE = True
+    S.ASSISTENZA_ATTIVA = False
+    prova("a ASSISTENZA_ATTIVA spenta la reazione non esiste (404)", 404,
+          c.post("/api/assistenza/reazione", json={"messaggio": staff_id, "emoji": "👍"},
+                 headers=COMPRA).status_code)
+    S.ASSISTENZA_ATTIVA = True
+    S._SECCHI.clear()
 
 
 # Il numero di Zzap, il caso vero del 23 nov 2026: un nativo Nostr ha l'id

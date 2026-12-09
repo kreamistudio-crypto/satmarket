@@ -81725,6 +81725,18 @@ function cacciaBiglietto(d){
 let assistenzaMsgs = null, assistenzaMax = 2000;
 let assistenzaAdmLista = null, assistenzaAdmAperta = null;
 let assistenzaInvio = false;
+/* RISPOSTE E REAZIONI (9 dic 2026, cantiere assistenza-reazioni; Andrea:
+   «dai la possibilità anche nella chat dell'assistenza clienti di
+   mandare reazioni e di rispondere ad un messaggio»). Lo stesso menu,
+   le stesse sei reazioni e la stessa citazione della chat cifrata
+   (CHATSC_REAZIONI, chatScMenuHTML, chatScPilloleHTML e i loro
+   vestiti), con la stessa leva CHAT_RISPOSTE, che il server dice
+   all'apertura (`risposte`). Qui non c'e' busta: l'assistenza non e'
+   cifrata, citazione e reazione le tiene il server sulla riga. Due
+   lati, `mio` (l'utente) e `adm` (lo staff), come le caselle. */
+const assistenzaRisposte = {mio: false, adm: false};   // la leva, per lato
+const assistenzaRisposta = {mio: '', adm: ''};         // a quale messaggio si risponde
+let assistenzaMenu = {lato: '', id: ''};               // il messaggio toccato
 /* GLI SCREENSHOT ALL'ASSISTENZA (17 nov 2026, richiesta di Andrea): chi
    scrive allo staff allega fino a ASSISTENZA_IMG_MAX immagini per
    messaggio. Si preparano qui (lato lungo 1600, come la chat dello
@@ -81798,27 +81810,173 @@ function quandoAssistenza(ts){
 }
 /* PURA: i messaggi di una conversazione, scappati. `perAdmin`: chi
    guarda e' lo staff (la sua voce e' a destra, e si legge chi di loro
-   ha risposto); sennò e' l'utente, e lo staff e' «Staff» col bollino. */
-function messaggiAssistenzaHTML(lista, perAdmin, nomeUtente){
+   ha risposto); sennò e' l'utente, e lo staff e' «Staff» col bollino.
+   `tocco` (9 dic 2026): il menu sul messaggio si apre — la leva accesa */
+function messaggiAssistenzaHTML(lista, perAdmin, nomeUtente, tocco){
   const l = Array.isArray(lista) ? lista : [];
   if (!l.length) return '<div class="hint">' + (perAdmin
     ? 'Ancora nessun messaggio.'
     : 'Scrivici qui sotto: rispondiamo appena possiamo, e ti avvisiamo quando c\'è una risposta.') + '</div>';
+  const lato = perAdmin ? 'adm' : 'mio';
   return l.map(m => {
     const mio = perAdmin ? m.staff : !m.staff;
     const chi = m.staff
       ? (perAdmin ? esc(m.chi || 'Staff') + ' ' + bollinoStaff() : bollinoStaff())
       : (perAdmin ? esc(nomeUtente || 'Utente') : 'Tu');
     const imgs = Array.isArray(m.immagini) ? m.immagini : [];
-    return '<div class="chatmod-msg' + (mio ? ' mio' : '') + '"><small>' + chi
+    const mid = String(m.id == null ? '' : m.id);
+    const scelto = tocco && mid && assistenzaMenu.lato === lato && assistenzaMenu.id === mid;
+    const r = reazioniAssistenza(m, perAdmin);
+    return '<div class="chatmod-msg' + (mio ? ' mio' : '') + (scelto ? ' chatsc-scelto' : '') + '"'
+      + (mid ? ' data-am="' + esc(mid) + '"' : '')
+      + (tocco && mid ? ' onclick="toccoAssistenza(event, \'' + lato + '\', this.dataset.am)"' : '')
+      + '><small>' + chi
       + (m.quando ? ' · ' + esc(quandoAssistenza(m.quando)) : '') + '</small>'
+      /* la citazione, in cima alla bolla, come nella chat cifrata */
+      + (m.r ? citazioneAssistenzaHTML(m.r, perAdmin, nomeUtente, lato) : '')
       + esc(m.testo)
       + (imgs.length ? '<div class="fb-foto assist-foto">' + imgs.map((n, j) =>
           '<img alt="Screenshot ' + (j + 1) + '" data-assist-img="' + esc(n) + '" '
           + 'onclick="apriScreenshotAssistenza(this)">').join('') + '</div>' : '')
-      + '</div>';
+      + chatScPilloleHTML(r, mid, tocco, perAdmin ? 'reagisciAssistenzaAdm' : 'reagisciAssistenzaMio')
+      + '</div>'
+      + (scelto ? chatScMenuHTML({id: mid}, r, perAdmin
+          ? ['reagisciAssistenzaAdm', 'rispondiAssistenzaAdm'] : ['reagisciAssistenzaMio', 'rispondiAssistenzaMio']) : '');
   }).join('');
 }
+/* PURA: le reazioni di un messaggio come le vuole la chat cifrata,
+   `{mia, sua}`: la mia e' quella del mio lato (lo staff per gli admin) */
+function reazioniAssistenza(m, perAdmin){
+  const x = (m && m.reazioni) || {};
+  const staff = reazioneBuonaChatScP2P(x.staff) || '', utente = reazioneBuonaChatScP2P(x.utente) || '';
+  return perAdmin ? {mia: staff, sua: utente} : {mia: utente, sua: staff};
+}
+/* PURA: di chi e' un messaggio citato (o da citare), per chi guarda */
+function nomeCitatoAssistenza(c, perAdmin, nomeUtente, perStriscia){
+  if (c.staff) return perAdmin ? (c.chi || 'Staff') : 'Staff';
+  if (perAdmin) return nomeUtente || 'Utente';
+  return perStriscia ? CHATSC_RISPONDI_ME : 'Tu';
+}
+/* PURA: la citazione dentro la bolla. Il citato in breve lo manda il
+   server (`{id, staff, testo, chi}`); senza `testo` non c'e' piu' */
+function citazioneAssistenzaHTML(c, perAdmin, nomeUtente, lato){
+  const x = c || {};
+  const ce = x.testo != null;
+  const id = String(x.id || '');
+  return '<span class="chatsc-cit"' + (ce && /^[0-9]+$/.test(id) ? ' role="button" tabindex="0" data-r="' + esc(id)
+      + '" onclick="event.stopPropagation();vaiAMessaggioAssistenza(\'' + lato + '\', this.dataset.r)"' : '') + '>'
+    + (ce ? '<b>' + esc(nomeCitatoAssistenza(x, perAdmin, nomeUtente)) + '</b>' : '')
+    + '<span>' + esc(ce ? riassuntoChatScP2P(x.testo) : CHATSC_CIT_ASSENTE) + '</span></span>';
+}
+/* PURA: la striscia sopra il campo, finche' si sta rispondendo */
+function strisciaAssistenzaHTML(lista, mid, perAdmin, nomeUtente, lato){
+  if (!mid) return '';
+  const x = (Array.isArray(lista) ? lista : []).find(m => m && String(m.id) === String(mid));
+  const testo = x ? (x.testo || ((x.immagini || []).length ? '📎 Screenshot' : '')) : '';
+  return '<div class="chatsc-striscia"><div><b>' + esc(CHATSC_RISPONDI_A
+      + (x ? nomeCitatoAssistenza(x, perAdmin, nomeUtente, true) : 'Staff')) + '</b>'
+    + '<span>' + esc(x ? riassuntoChatScP2P(testo) : CHATSC_CIT_ASSENTE) + '</span></div>'
+    + '<button type="button" onpointerdown="event.preventDefault()" onclick="nonRispondereAssistenza(\'' + lato + '\')" '
+    + 'aria-label="Annulla la risposta">✕</button></div>';
+}
+/* ---- i gesti (non puri) ---- */
+/* la lista e i dati di un lato, per ridisegnare senza toccare il campo */
+function datiAssistenza(lato){
+  if (lato === 'adm') {
+    const a = assistenzaAdmAperta, d = a && a.dati;
+    return {lista: 'assistenzaAdmLista', risp: 'assistenzaAdmRisp', campo: 'assistenzaAdmTesto',
+            msgs: (d && d.messaggi) || [], perAdmin: true, nome: d ? d.nome : ''};
+  }
+  return {lista: 'assistenzaLista', risp: 'assistenzaRisp', campo: 'assistenzaTesto',
+          msgs: assistenzaMsgs || [], perAdmin: false, nome: ''};
+}
+function ridisegnaRisposteAssistenza(lato){
+  const x = datiAssistenza(lato);
+  const box = el(x.lista);
+  if (box) {
+    const su = window.scrollY;
+    box.innerHTML = messaggiAssistenzaHTML(x.msgs, x.perAdmin, x.nome, assistenzaRisposte[lato]);
+    caricaScreenshotAssistenza(x.lista);
+    if (window.scrollY !== su) window.scrollTo(0, su);
+  }
+  const r = el(x.risp);
+  if (r) {
+    const h = assistenzaRisposte[lato]
+      ? strisciaAssistenzaHTML(x.msgs, assistenzaRisposta[lato], x.perAdmin, x.nome, lato) : '';
+    if (r.innerHTML !== h) r.innerHTML = h;
+  }
+}
+function toccoAssistenza(ev, lato, mid){
+  /* un tocco su uno screenshot o su un tasto e' suo; un pezzo di testo
+     selezionato pure */
+  const t = ev && ev.target;
+  if (t && t.closest && t.closest('button, a, input, img, .chatsc-cit')) return;
+  if (window.getSelection && String(window.getSelection() || '')) return;
+  if (!assistenzaRisposte[lato]) return;
+  haptic();
+  const gia = assistenzaMenu.lato === lato && assistenzaMenu.id === mid;
+  assistenzaMenu = gia ? {lato: '', id: ''} : {lato: lato, id: String(mid)};
+  ridisegnaRisposteAssistenza(lato);
+}
+async function reagisciAssistenza(lato, mid, e){
+  const x = datiAssistenza(lato);
+  const m = x.msgs.find(y => y && String(y.id) === String(mid));
+  /* la stessa emoji una seconda volta la toglie */
+  const nuova = reazioniAssistenza(m, x.perAdmin).mia === e ? '' : e;
+  assistenzaMenu = {lato: '', id: ''};
+  const a = assistenzaAdmAperta;
+  if (!m || reazioneBuonaChatScP2P(nuova) == null || (lato === 'adm' && !a)) { ridisegnaRisposteAssistenza(lato); return; }
+  haptic();
+  try {
+    const r = await fetch(lato === 'adm' ? `${API_BASE}/admin/assistenza/${idAssistenza(a.utente)}/reazione`
+                                         : `${API_BASE}/assistenza/reazione`,
+      {method:'POST', headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
+       body: JSON.stringify({messaggio: String(mid), emoji: nuova})});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) toast(d.detail || 'Non è partito, riprova', 6000);
+    else if (Array.isArray(d.messaggi)) {
+      if (lato === 'adm') { if (assistenzaAdmAperta === a && a.dati) a.dati.messaggi = d.messaggi; }
+      else assistenzaMsgs = d.messaggi;
+    }
+  } catch(err) { toast('Rete assente: riprova'); }
+  ridisegnaRisposteAssistenza(lato);
+}
+function reagisciAssistenzaMio(mid, e){ return reagisciAssistenza('mio', mid, e); }
+function reagisciAssistenzaAdm(mid, e){ return reagisciAssistenza('adm', mid, e); }
+function rispondiAssistenzaA(lato, mid){
+  haptic();
+  assistenzaRisposta[lato] = String(mid);
+  assistenzaMenu = {lato: '', id: ''};
+  ridisegnaRisposteAssistenza(lato);
+  const campo = el(datiAssistenza(lato).campo);
+  if (campo) campo.focus();
+}
+function rispondiAssistenzaMio(mid){ rispondiAssistenzaA('mio', mid); }
+function rispondiAssistenzaAdm(mid){ rispondiAssistenzaA('adm', mid); }
+function nonRispondereAssistenza(lato){
+  assistenzaRisposta[lato] = '';
+  ridisegnaRisposteAssistenza(lato);
+}
+/* il tocco sulla citazione: la lista torna al messaggio citato, che si
+   accende un momento (se e' fra quelli mostrati) */
+function vaiAMessaggioAssistenza(lato, mid){
+  const lista = el(datiAssistenza(lato).lista);
+  const x = lista && [...lista.querySelectorAll('.chatmod-msg[data-am]')].find(n => n.dataset.am === String(mid));
+  if (!x) return;
+  if (x.scrollIntoView) x.scrollIntoView({block: 'center', behavior: tourRidotto() ? 'auto' : 'smooth'});
+  x.classList.add('chatsc-lampo');
+  setTimeout(() => x.classList.remove('chatsc-lampo'), 1500);
+}
+/* un tocco fuori dal menu e fuori dalle bolle lo chiude */
+if (typeof document !== 'undefined' && document.addEventListener)
+  document.addEventListener('click', e => {
+    if (!assistenzaMenu.lato) return;
+    const t = e.target;
+    if (t && t.closest && t.closest('.chatsc-menu, .chatmod-msg[data-am]')) return;
+    const lato = assistenzaMenu.lato;
+    assistenzaMenu = {lato: '', id: ''};
+    ridisegnaRisposteAssistenza(lato);
+  });
 /* le miniature di una lista appena disegnata: ognuna si scarica UNA
    volta (con chi sei), poi resta l'objectURL */
 async function caricaScreenshotAssistenza(id){
@@ -81954,7 +82112,12 @@ if (typeof document !== 'undefined' && document.addEventListener)
 /* `chi`: 'mio' o 'adm', la casella e il suo mucchio di screenshot */
 function casellaAssistenzaHTML(id, invia, segnaposto, chi){
   const c = ASSISTENZA_CASELLA[chi];
-  return '<div class="assist-casella"><textarea id="' + id + '" rows="3" maxlength="' + Number(assistenzaMax) + '" '
+  /* la striscia della risposta (9 dic 2026): la riscrive
+     `ridisegnaRisposteAssistenza`, che il campo non lo tocca */
+  const x = datiAssistenza(chi);
+  return '<div class="assist-casella"><div id="' + x.risp + '">'
+    + (assistenzaRisposte[chi] ? strisciaAssistenzaHTML(x.msgs, assistenzaRisposta[chi], x.perAdmin, x.nome, chi) : '')
+    + '</div><textarea id="' + id + '" rows="3" maxlength="' + Number(assistenzaMax) + '" '
     + 'placeholder="' + esc(segnaposto) + '"></textarea>'
     + (c
       ? '<input type="file" id="' + c.file + '" accept="image/*" multiple hidden onchange="screenshotAssistenzaScelti(this,\'' + chi + '\')">'
@@ -81976,7 +82139,7 @@ async function renderAssistenza(){
       + 'Se serve, allega uno screenshot. '
       + 'Non chiederemo mai la tua frase segreta, una chiave o un pagamento.</div>'
       + '<div class="chatmod-lista assist-lista" id="assistenzaLista">'
-      + (assistenzaMsgs ? messaggiAssistenzaHTML(assistenzaMsgs, false)
+      + (assistenzaMsgs ? messaggiAssistenzaHTML(assistenzaMsgs, false, '', assistenzaRisposte.mio)
                         : '<div class="hint">Carico la conversazione…</div>') + '</div>'
       + casellaAssistenzaHTML('assistenzaTesto', 'inviaAssistenza()', 'Scrivi allo staff…', 'mio');
     scorriInFondoAssistenza('assistenzaLista');
@@ -81990,6 +82153,7 @@ async function renderAssistenza(){
     if (!r.ok) { toast(d.detail || 'Non riesco ad aprire l\'assistenza, riprova', 6000); return; }
     assistenzaMsgs = d.messaggi || [];
     assistenzaMax = Number(d.max) || assistenzaMax;
+    assistenzaRisposte.mio = d.risposte === true;
     assistenzaNuove = 0; vestiAssistenza();
     const bozza = el('assistenzaTesto') ? el('assistenzaTesto').value : '';
     disegna();
@@ -82006,17 +82170,21 @@ async function inviaAssistenza(){
   assistenzaInvio = true;
   const btn = el('assistenzaTestoBtn');
   if (btn && immagini.length) btn.disabled = true;
+  /* la citazione (9 dic 2026): parte solo a leva accesa */
+  const risposta = assistenzaRisposte.mio ? assistenzaRisposta.mio : '';
   try {
+    const corpo = immagini.length ? {testo, immagini} : {testo};
+    if (risposta) corpo.risposta = risposta;
     const r = await fetch(`${API_BASE}/assistenza`,
       {method:'POST', headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
-       body: JSON.stringify(immagini.length ? {testo, immagini} : {testo})});
+       body: JSON.stringify(corpo)});
     const d = await r.json().catch(()=>({}));
     if (!r.ok) { toast(d.detail || 'Messaggio non mandato, riprova', 6000); return; }
     assistenzaMsgs = d.messaggi || [];
+    if (assistenzaRisposta.mio === risposta) assistenzaRisposta.mio = '';
     if (el('assistenzaLista')) {
-      el('assistenzaLista').innerHTML = messaggiAssistenzaHTML(assistenzaMsgs, false);
+      ridisegnaRisposteAssistenza('mio');
       scorriInFondoAssistenza('assistenzaLista');
-      caricaScreenshotAssistenza('assistenzaLista');
     }
     if (t) t.value = '';
     assistenzaAllegati.mio = [];
@@ -82031,6 +82199,9 @@ async function inviaAssistenza(){
 function indietroAssistenzaAdmin(){
   /* gli screenshot scelti erano per QUELLA conversazione */
   assistenzaAllegati.adm = [];
+  /* ...e la risposta citata e il menu pure (9 dic 2026) */
+  assistenzaRisposta.adm = '';
+  if (assistenzaMenu.lato === 'adm') assistenzaMenu = {lato: '', id: ''};
   if (assistenzaAdmAperta) { assistenzaAdmAperta = null; renderAssistenzaAdmin(); return; }
   navIndietro();
 }
@@ -82074,6 +82245,8 @@ function idAssistenza(x){
 function apriConversazioneAdmin(utente){
   haptic();
   assistenzaAllegati.adm = [];
+  assistenzaRisposta.adm = '';
+  if (assistenzaMenu.lato === 'adm') assistenzaMenu = {lato: '', id: ''};
   assistenzaAdmAperta = {utente: idAssistenza(utente), dati: null};
   renderConversazioneAdmin();
   window.scrollTo(0, 0);
@@ -82091,7 +82264,7 @@ async function renderConversazioneAdmin(){
         + ' · n. ' + esc(d.utente) + '</div>'
       : '')
       + '<div class="chatmod-lista assist-lista" id="assistenzaAdmLista">'
-      + (d ? messaggiAssistenzaHTML(d.messaggi, true, d.nome)
+      + (d ? messaggiAssistenzaHTML(d.messaggi, true, d.nome, assistenzaRisposte.adm)
            : '<div class="hint">Carico la conversazione…</div>') + '</div>'
       + casellaAssistenzaHTML('assistenzaAdmTesto', 'rispondiAssistenzaAdmin()',
                               'Rispondi come staff…', 'adm')
@@ -82108,6 +82281,7 @@ async function renderConversazioneAdmin(){
     if (assistenzaAdmAperta !== a) return;
     a.dati = d;
     assistenzaMax = Number(d.max) || assistenzaMax;
+    assistenzaRisposte.adm = d.risposte === true;
     const bozza = el('assistenzaAdmTesto') ? el('assistenzaAdmTesto').value : '';
     disegna();
     if (bozza && el('assistenzaAdmTesto')) el('assistenzaAdmTesto').value = bozza;
@@ -82122,13 +82296,18 @@ async function rispondiAssistenzaAdmin(){
   if (!a || (!testo && !immagini.length) || assistenzaInvio) return;
   haptic();
   assistenzaInvio = true;
+  /* la citazione (9 dic 2026): parte solo a leva accesa */
+  const risposta = assistenzaRisposte.adm ? assistenzaRisposta.adm : '';
   try {
+    const corpo = immagini.length ? {testo, immagini} : {testo};
+    if (risposta) corpo.risposta = risposta;
     const r = await fetch(`${API_BASE}/admin/assistenza/${idAssistenza(a.utente)}`,
       {method:'POST', headers:{'X-Tg-Init-Data':authHdr(),'Content-Type':'application/json'},
-       body: JSON.stringify(immagini.length ? {testo, immagini} : {testo})});
+       body: JSON.stringify(corpo)});
     const d = await r.json().catch(()=>({}));
     if (!r.ok) { toast(d.detail || 'Risposta non mandata, riprova', 6000); return; }
     if (a.dati) a.dati.messaggi = d.messaggi || a.dati.messaggi;
+    if (assistenzaAdmAperta === a && assistenzaRisposta.adm === risposta) assistenzaRisposta.adm = '';
     if (t) t.value = '';
     assistenzaAllegati.adm = [];
     if (assistenzaAdmAperta === a) renderConversazioneAdmin();
@@ -141511,8 +141690,9 @@ function chatScCitazioneHTML(rid, l, nome, tocco){
     + '<span>' + esc(x ? riassuntoChatScP2P(x.testo) : CHATSC_CIT_ASSENTE) + '</span></span>';
 }
 /* PURA: le pillole sotto la bolla, «👍 1» — la mia in arancio, e un
-   tocco sulla mia la toglie */
-function chatScPilloleHTML(r, mid, tocco){
+   tocco sulla mia la toglie. `fa`: chi riceve il tocco (di serie la
+   chat cifrata; l'assistenza ha il suo, 9 dic 2026) */
+function chatScPilloleHTML(r, mid, tocco, fa){
   if (!r) return '';
   const conta = {};
   for (const e of [r.mia, r.sua]) if (e) conta[e] = (conta[e] | 0) + 1;
@@ -141522,18 +141702,21 @@ function chatScPilloleHTML(r, mid, tocco){
     const mia = tocco && e === r.mia;
     return mia
       ? '<button type="button" class="mia" data-m="' + esc(mid) + '" data-e="' + esc(e)
-        + '" onclick="event.stopPropagation();chatScReagisciP2P(this.dataset.m, this.dataset.e)">' + esc(e) + ' ' + conta[e] + '</button>'
+        + '" onclick="event.stopPropagation();' + (fa || 'chatScReagisciP2P') + '(this.dataset.m, this.dataset.e)">' + esc(e) + ' ' + conta[e] + '</button>'
       : '<span>' + esc(e) + ' ' + conta[e] + '</span>';
   }).join('') + '</div>';
 }
-/* PURA: il menu sotto il messaggio toccato: le sei reazioni e «Rispondi» */
-function chatScMenuHTML(m, r){
+/* PURA: il menu sotto il messaggio toccato: le sei reazioni e «Rispondi».
+   `fa`: [chi reagisce, chi risponde] (di serie la chat cifrata;
+   l'assistenza ha i suoi, 9 dic 2026) */
+function chatScMenuHTML(m, r, fa){
+  const f = fa || ['chatScReagisciP2P', 'chatScRispondiP2P'];
   return '<div class="chatsc-menu" role="group"><div class="chatsc-menu-em">'
     + CHATSC_REAZIONI.map(e => '<button type="button"' + (r && r.mia === e ? ' class="mia"' : '')
-      + ' data-m="' + esc(m.id) + '" data-e="' + esc(e) + '" onclick="chatScReagisciP2P(this.dataset.m, this.dataset.e)">'
+      + ' data-m="' + esc(m.id) + '" data-e="' + esc(e) + '" onclick="' + f[0] + '(this.dataset.m, this.dataset.e)">'
       + esc(e) + '</button>').join('')
     + '</div><button type="button" class="chatsc-menu-voce" data-m="' + esc(m.id)
-    + '" onclick="chatScRispondiP2P(this.dataset.m)">' + esc(CHATSC_RISPONDI) + '</button></div>';
+    + '" onclick="' + f[1] + '(this.dataset.m)">' + esc(CHATSC_RISPONDI) + '</button></div>';
 }
 /* PURA: la striscia sopra il campo, finche' si sta rispondendo */
 function chatScStrisciaHTML(o, c, mid){

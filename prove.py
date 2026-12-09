@@ -165339,6 +165339,7 @@ def prove_freni():
            # l'assistenza in app (3 nov 2026): 20 messaggi all'ora per
            # chi scrive, 120 risposte all'ora per un admin
            "assistenza": (20, 3600), "assistenza_staff": (120, 3600),
+           "assistenza_reazione": (120, 3600),
            # la mancia al venditore (14 nov 2026): 20 fatture all'ora per
            # persona (ognuna e' una GET al wallet di chi vende), e il
            # battito di LUD-21 (uno ogni 5 s) 240 all'ora
@@ -209465,7 +209466,7 @@ def prove_barre_paycode():
             # (26 nov 2026, chat-spunte) la spunta accanto all'ora dei miei
             "function spuntaChatScP2P(m, sp){",
             # (7 dic 2026, chat-risposte) le pillole, la citazione, la leva
-            "function chatScReazioniP2P(l, lato){", "function chatScPilloleHTML(r, mid, tocco){",
+            "function chatScReazioniP2P(l, lato){", "function chatScPilloleHTML(r, mid, tocco, fa){",
             "function chatScRisposteP2P(c, o){",
             "function disegnaBarreP2P(){", "function apriBarreP2P(d){"))
         + "\nlet p2pBarreDati = null;\n"
@@ -228419,6 +228420,9 @@ def prove_assistenza_id_nostr():
 const API_BASE = '/api';
 let assistenzaAdmAperta = null, assistenzaAdmLista = [], assistenzaMax = 0;
 const assistenzaAllegati = {mio: [], adm: []};
+// (9 dic 2026, assistenza-reazioni) la risposta citata e il menu, per lato
+const assistenzaRisposta = {mio: '', adm: ''}, assistenzaRisposte = {mio: false, adm: false};
+let assistenzaMenu = {lato: '', id: ''};
 const box = {innerHTML: ''}, chiamate = [], toasts = [];
 function el(id){ return id === 'assistenzaAdmCorpo' ? box : null; }
 function haptic(){} function esc(s){ return String(s); }
@@ -228488,6 +228492,148 @@ async function fetch(url){
           out.get("a_startapp"))
     prova("venti cifre, esponenti e apici non passano (resta vuoto)",
           ["", "", ""], out.get("storto"))
+
+
+def prove_assistenza_risposte():
+    """RISPOSTE E REAZIONI NELL'ASSISTENZA (9 dic 2026, cantiere
+    assistenza-reazioni; Andrea: «dai la possibilità anche nella chat
+    dell'assistenza clienti di mandare reazioni e di rispondere ad un
+    messaggio»). Lo stesso menu, le stesse sei reazioni, la stessa
+    citazione della chat cifrata, con la stessa leva CHAT_RISPOSTE.
+
+    Quel che qui si rompe in silenzio: le sei del server che si
+    staccano da quelle del telefono (una reazione buona diventa un 400);
+    le colonne che non arrivano ai database di ieri; il menu che resta a
+    leva spenta; un tocco che finisce alla chat cifrata invece che
+    all'assistenza; il testo citato o il nome che non passano da esc.
+    Il server vero lo gira collaudo_assistenza."""
+    print("\n[risposte e reazioni nell'assistenza]")
+    src = _SORGENTE
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    srv = re.search(r'\nASSISTENZA_REAZIONI = \(([^)]*)\)', src)
+    tel = re.search(r"const CHATSC_REAZIONI = \[([^\]]+)\]", mini)
+    prova("le sei del server sono quelle del telefono, nello stesso ordine", True,
+          bool(srv and tel) and re.findall(r'"([^"]+)"', srv.group(1)) == re.findall(r"'([^']+)'", tel.group(1)))
+    prova("le colonne nascono col CREATE e arrivano ai database di ieri con un ALTER", (True, True, True),
+          ("        risposta_a INTEGER NOT NULL DEFAULT 0,\n        reazione_admin TEXT NOT NULL DEFAULT '',\n"
+           "        reazione_utente TEXT NOT NULL DEFAULT ''\n    );" in src,
+           '    for colonna in ("risposta_a INTEGER NOT NULL DEFAULT 0",\n'
+           '                    "reazione_admin TEXT NOT NULL DEFAULT \'\'",\n' in src,
+           'con.execute(f"ALTER TABLE assistenza ADD COLUMN {colonna}")' in src))
+    prova("le due aperture dicono la leva al telefono", 2, src.count('"risposte": CHAT_RISPOSTE}'))
+    prova("il freno delle reazioni c'e', e lo usano le due rotte", (True, 2),
+          ('"assistenza_reazione": (120, 3600),' in src, src.count('_frena("assistenza_reazione", ')))
+    prova("le reazioni non avvisano: nessuna `notifica` nel loro giudice", False,
+          "notifica(" in pezzo("_reagisci_assistenza"))
+    prog = ("""
+let assistenzaMsgs = null, assistenzaAdmAperta = null;
+const DOM = {};
+function el(id){ return DOM[id] || null; }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+function bollinoStaff(){ return '[S]'; } function quandoAssistenza(){ return ''; }
+function haptic(){} function caricaScreenshotAssistenza(){} function tourRidotto(){ return true; }
+const window = {scrollY: 0, scrollTo(){}, getSelection(){ return ''; }};
+"""
+        + "".join(_riga_js(mini, "const " + n + " = ") for n in (
+            "CHATSC_REAZIONI", "CHATSC_RISPONDI", "CHATSC_RISPONDI_A", "CHATSC_RISPONDI_ME",
+            "CHATSC_CIT_ASSENTE", "assistenzaRisposte", "assistenzaRisposta"))
+        + _riga_js(mini, "let assistenzaMenu = ")
+        + "\n".join(_fn_js(mini, f) for f in (
+            "function reazioneBuonaChatScP2P(testo){", "function riassuntoChatScP2P(testo){",
+            "function chatScPilloleHTML(r, mid, tocco, fa){", "function chatScMenuHTML(m, r, fa){",
+            "function messaggiAssistenzaHTML(lista, perAdmin, nomeUtente, tocco){",
+            "function reazioniAssistenza(m, perAdmin){",
+            "function nomeCitatoAssistenza(c, perAdmin, nomeUtente, perStriscia){",
+            "function citazioneAssistenzaHTML(c, perAdmin, nomeUtente, lato){",
+            "function strisciaAssistenzaHTML(lista, mid, perAdmin, nomeUtente, lato){",
+            "function datiAssistenza(lato){", "function ridisegnaRisposteAssistenza(lato){",
+            "function toccoAssistenza(ev, lato, mid){"))
+        + r"""
+const L = [
+  {id: 5, staff: true, chi: 'Andrea', testo: 'Ci mandi la fattura?', immagini: [], reazioni: {utente: '👍', staff: '🔥'}},
+  {id: 6, staff: false, testo: '<b>ecco</b>', immagini: [], r: {id: 5, staff: true, chi: 'Andrea', testo: 'Ci mandi la fattura?'}},
+  {id: 7, staff: false, testo: 'x', immagini: [], r: {id: 3}},
+  {id: 8, staff: true, testo: '', immagini: ['as1.png'], r: {id: 6, staff: false, testo: '<img src=x>'}}];
+const out = {};
+const u = messaggiAssistenzaHTML(L, false, '', true);
+const a = messaggiAssistenzaHTML(L, true, '<i>Mic</i>', true);
+const spenta = messaggiAssistenzaHTML(L, false, '', false);
+out.toccoU = (u.match(/toccoAssistenza\(event, 'mio', this\.dataset\.am\)/g) || []).length;
+out.toccoA = (a.match(/toccoAssistenza\(event, 'adm', this\.dataset\.am\)/g) || []).length;
+out.spenta = [spenta.indexOf('onclick="toccoAssistenza') < 0, spenta.indexOf('chatsc-reaz') > 0,
+              spenta.indexOf('reagisciAssistenza') < 0];
+out.pilloleU = /<button type="button" class="mia" data-m="5" data-e="👍" onclick="event.stopPropagation\(\);reagisciAssistenzaMio\(/.test(u);
+out.pilloleA = /<button type="button" class="mia" data-m="5" data-e="🔥" onclick="event.stopPropagation\(\);reagisciAssistenzaAdm\(/.test(a);
+out.chatCifrata = [u.indexOf('chatScReagisciP2P') < 0, a.indexOf('chatScRispondiP2P') < 0];
+out.citU = u.indexOf('<span class="chatsc-cit" role="button" tabindex="0" data-r="5" onclick="event.stopPropagation();vaiAMessaggioAssistenza(\'mio\', this.dataset.r)"><b>Staff</b><span>Ci mandi la fattura?</span></span>') > 0;
+out.citA = a.indexOf('<b>Andrea</b>') > 0 && a.indexOf('<b>&lt;i&gt;Mic&lt;/i&gt;</b><span>&lt;img src=x&gt;</span>') > 0;
+out.assente = u.indexOf('<span class="chatsc-cit"><span>' + CHATSC_CIT_ASSENTE + '</span></span>') > 0;
+out.esc = u.indexOf('<b>ecco') < 0 && a.indexOf('<img src=x>') < 0;
+assistenzaMenu = {lato: 'mio', id: '5'};
+const conMenu = messaggiAssistenzaHTML(L, false, '', true);
+out.menu = [(conMenu.match(/class="chatsc-menu"/g) || []).length,
+            conMenu.indexOf('onclick="reagisciAssistenzaMio(this.dataset.m, this.dataset.e)"') > 0,
+            conMenu.indexOf('onclick="rispondiAssistenzaMio(this.dataset.m)">↩️ Rispondi</button>') > 0,
+            conMenu.indexOf(' class="mia" data-m="5" data-e="👍"') > 0,
+            messaggiAssistenzaHTML(L, true, 'M', true).indexOf('chatsc-menu') < 0];
+out.striscia = [strisciaAssistenzaHTML(L, '5', false, '', 'mio').indexOf('↩️ Rispondi a Staff') > 0,
+                strisciaAssistenzaHTML(L, '6', false, '', 'mio').indexOf('↩️ Rispondi a te stesso') > 0,
+                strisciaAssistenzaHTML(L, '6', true, 'Michele', 'adm').indexOf('↩️ Rispondi a Michele') > 0,
+                strisciaAssistenzaHTML(L, '5', true, 'Michele', 'adm').indexOf('↩️ Rispondi a Andrea') > 0,
+                strisciaAssistenzaHTML(L, '8', false, '', 'mio').indexOf('📎 Screenshot') > 0,
+                strisciaAssistenzaHTML(L, '', false, '', 'mio')];
+out.reaz = [reazioniAssistenza(L[0], false), reazioniAssistenza(L[0], true),
+            reazioniAssistenza({reazioni: {utente: '💩'}}, false)];
+// il tocco: apre, richiude, e uno screenshot o un tasto restano loro
+assistenzaMenu = {lato: '', id: ''};
+assistenzaRisposte.mio = true;
+const dentro = sel => ({target: {closest: q => q.split(',').map(x => x.trim()).includes(sel) ? {} : null}});
+toccoAssistenza(dentro('div'), 'mio', '5'); out.apre = Object.assign({}, assistenzaMenu);
+toccoAssistenza(dentro('div'), 'mio', '5'); out.chiude = Object.assign({}, assistenzaMenu);
+toccoAssistenza(dentro('img'), 'mio', '5'); out.img = Object.assign({}, assistenzaMenu);
+toccoAssistenza(dentro('button'), 'mio', '5'); out.tasto = Object.assign({}, assistenzaMenu);
+assistenzaRisposte.adm = false;
+toccoAssistenza(dentro('div'), 'adm', '5'); out.leva = Object.assign({}, assistenzaMenu);
+console.log(JSON.stringify(out));
+""")
+    try:
+        out = _node_banco(prog)
+    except ValueError as e:
+        out = {"ancora": str(e)}
+    if out is None:
+        salta("il banco delle risposte nell'assistenza", "node non installato")
+        return
+    prova("a leva accesa ogni bolla si tocca, col SUO lato", (4, 4), (out.get("toccoU"), out.get("toccoA")))
+    prova("a leva spenta niente tocco, ma le reazioni gia' messe si vedono (senza tasti)",
+          [True, True, True], out.get("spenta"))
+    prova("la mia pillola in arancio, e il suo tocco va all'assistenza del mio lato", (True, True),
+          (out.get("pilloleU"), out.get("pilloleA")))
+    prova("...mai alla chat cifrata", [True, True], out.get("chatCifrata"))
+    prova("la citazione: per l'utente lo staff e' «Staff», un tocco riporta al citato", True, out.get("citU"))
+    prova("...per lo staff il nome dell'admin e dell'utente, scappati", True, out.get("citA"))
+    prova("...il citato che non c'e' piu' lo dice", True, out.get("assente"))
+    prova("il testo resta testo", True, out.get("esc"))
+    prova("il menu: uno, sotto il messaggio toccato, le sei e «Rispondi» dell'assistenza, la mia accesa; "
+          "e il menu di un lato non compare nell'altro", [1, True, True, True, True], out.get("menu"))
+    prova("la striscia: «a Staff», «a te stesso», il nome dell'utente o dell'admin, lo screenshot",
+          [True, True, True, True, True, ""], out.get("striscia"))
+    prova("le reazioni dal mio lato: la mia e la sua; una fuori dalle sei non conta",
+          [{"mia": "👍", "sua": "🔥"}, {"mia": "🔥", "sua": "👍"}, {"mia": "", "sua": ""}], out.get("reaz"))
+    prova("il tocco apre il menu e un secondo tocco lo chiude", ({"lato": "mio", "id": "5"}, {"lato": "", "id": ""}),
+          (out.get("apre"), out.get("chiude")))
+    prova("...uno screenshot o un tasto nella bolla restano loro; a leva spenta niente menu",
+          ({"lato": "", "id": ""}, {"lato": "", "id": ""}, {"lato": "", "id": ""}),
+          (out.get("img"), out.get("tasto"), out.get("leva")))
+    inv = pezzo_js(mini, "async function inviaAssistenza(){", "\n}\n")
+    rsp = pezzo_js(mini, "async function rispondiAssistenzaAdmin(){", "\n}\n")
+    prova("«Invia» porta la citazione (solo a leva accesa), dai due lati", (True, True, True, True),
+          ("const risposta = assistenzaRisposte.mio ? assistenzaRisposta.mio : '';" in inv,
+           "if (risposta) corpo.risposta = risposta;" in inv,
+           "const risposta = assistenzaRisposte.adm ? assistenzaRisposta.adm : '';" in rsp,
+           "if (risposta) corpo.risposta = risposta;" in rsp))
+    prova("cambiare conversazione toglie la risposta citata dello staff", (True, True),
+          ("assistenzaRisposta.adm = '';" in pezzo_js(mini, "function apriConversazioneAdmin(utente){", "\n}\n"),
+           "assistenzaRisposta.adm = '';" in pezzo_js(mini, "function indietroAssistenzaAdmin(){", "\n}\n")))
 
 
 def prove_incasso_onchain_visto():
@@ -251563,7 +251709,7 @@ CATEGORIE = {
     bundle_bitcoin journal_senza_buffer istanza_prova
     collaudo_segue_develop avvisi_nostr_arrivano notifiche_telefono filtro_10050
     semina_collaudo relay_risolti certificati_relay config_esempio
-    assistente_bot assistenza_id_nostr sentinella_server_fermo lingua_inglese
+    assistente_bot assistenza_id_nostr assistenza_risposte sentinella_server_fermo lingua_inglese
     """.split(),
     "swap": """
     swap_cella swap_preventivo swap_telefono swap_fornitori
@@ -253991,6 +254137,7 @@ def main():
               prove_semina_collaudo, prove_leva_mercato_lavoro,
               prove_assistente_bot,
               prove_assistenza_id_nostr,
+              prove_assistenza_risposte,
               prove_incasso_onchain_visto,
               prove_foto_varianti,
               prove_foto_in_fila_e_incolla,
