@@ -235403,7 +235403,7 @@ console.log(JSON.stringify(out));
           and '<div class="scena sb-scena">' in pag
           and '<img class="scena-img" src="/assets/sbaratto-intestazione.webp"' in pag
           and '<h2 class="scena-tit"><span class="logo-sb">$<span class="b">B</span>aratto</span><button type="button" class="sb-info"' in pag
-          and '<p class="scena-sotto" id="sbScenaFrase">Metti i sats e guadagni</p>' in pag
+          and '<p class="scena-sotto" id="sbScenaFrase">Metti i sats e guadagni a ogni vendita</p>' in pag
           and "Salvadanaio di vendita" not in pag
           and pag.index('class="scena sb-scena"') < pag.index('id="grpSbaratto"'))
     prova("...il salvadanaio fluttua come il pacco e le monete (la stessa "
