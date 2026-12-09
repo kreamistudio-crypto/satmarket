@@ -26443,9 +26443,16 @@ function cardOnchainDaPagare(o){
      che uno scambio vivo lo paga (`via_euro_p2p`), e il QR non torna */
   if (ve || (o && o.via_euro_p2p)) return cardEuroOnchain(o, ve, ve ? vePasso : '');
   const visto = pagamentoVistoOnchain(o);
+  /* LA FOTO DELL'ANNUNCIO ANCHE QUI (9 dic 2026, Andrea: «perché negli
+     ordini on-chain in corso non si vede la foto dell'annuncio?»). La card
+     del 27 ott aveva la moneta ₿ fissa al posto della foto; il server
+     manda `foto0` dal 4 dic (`_onchain_ordine_vetrina`), ma la leggeva
+     solo la card in euro. Stessa fabbrica degli altri ordini; senza foto
+     (annuncio tolto) resta la moneta di prima */
+  const foto = fotoOrdine({foto0: o.foto0 || '', listing: {emoji: P2P_OC_MONETA}});
   return `<div class="order" onclick="payRiapriOnchain(${Number(o.id)})">
       <div class="ord-card">
-        <span class="order-ic ord-foto">${P2P_OC_MONETA}</span>
+        ${foto}
         <div class="order-main">
           <b class="ord-titolo">${esc(o.titolo)}</b>
           <div class="ord-verbo">${visto ? '⏳ Visto in rete, aspetto la conferma' : '₿ Compri on-chain'} · ${fmt(o.importo_sats)} sats</div>

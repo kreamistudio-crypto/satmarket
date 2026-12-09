@@ -240213,6 +240213,8 @@ console.log(JSON.stringify({
     fuori.nonLetto = cardOnchainDaPagare(ord(33, {via_euro_p2p: true}));
     fuori.fallito = cardOnchainDaPagare(ord(34, {via_euro_p2p: false}));
     fuori.normale = cardOnchainDaPagare(ord(35));
+    /* (9 dic 2026) la card da pagare con la foto dell'annuncio */
+    fuori.conFoto = cardOnchainDaPagare(ord(36, {foto0: 'b2.jpg'}));
     p2pOnchainMiei = salva;
     return fuori;
   })()
@@ -240267,6 +240269,14 @@ console.log(JSON.stringify({
               [False, False, False, False, True, True],
               ["payRiapriOnchain" in q[k] for k in ("rilasciato", "disputa", "annullo", "nonLetto",
                                                      "fallito", "normale")])
+        # (9 dic 2026, Andrea: «perché negli ordini on-chain in corso non si
+        # vede la foto dell'annuncio?») la card «₿ Compri on-chain · Da
+        # pagare» aveva la moneta fissa: ora la foto, come gli altri ordini
+        prova("la card on-chain da pagare mostra la foto dell'annuncio "
+              "(`foto0` del server); senza foto resta la moneta ₿",
+              [True, True, False],
+              ["<i>[foto:b2.jpg:₿]</i>" in q["conFoto"], "<i>[foto::₿]</i>" in q["normale"],
+               '<span class="order-ic ord-foto">₿</span>' in q["conFoto"]])
         prova("...e la card dice cosa succede: «In arrivo» allo sbloccato, la "
               "disputa e l'annullo aprono lo scambio, il non letto dice dove "
               "trovarlo", [True, True, True, True],
@@ -241970,6 +241980,8 @@ def prove_foglio_oc_visto():
              + """
 const esc = x => String(x), fmt = n => String(n), P2P_OC_MONETA = '₿';
 const STATES = {creato: {label: 'Da pagare'}};
+/* (9 dic 2026) la card on-chain passa dalla fabbrica della foto */
+function fotoOrdine(o){ return '<i>[foto:' + o.foto0 + ']</i>'; }
 const fatti = [];
 let payOc = null;
 async function payOcPagato(o){ fatti.push('pagato'); }
