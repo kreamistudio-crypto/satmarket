@@ -24476,6 +24476,7 @@ let myTgId = null, isAdmin = false;
    SERVER in /api/me, e non si deduce da `isAdmin` — a leva spenta e'
    falso anche per i moderatori. */
 let myOnchain = false;
+let myCarrelloOnchain = false;  // il carrello di un negozio anche on-chain (9 dic 2026, carrello-onchain), da /api/me
 let myBitpost = false;      // le gift card di Bitpost (20 nov 2026)
 /* (20 nov 2026) chi vede la casella «🔑 Abbonamento al mio canale» */
 let myAbboCanale = false;
@@ -43740,8 +43741,8 @@ function aggiornaBarraPacco(){
   paccoFilo(tot);
 }
 /* IL FILO DI LUCE NEL CARRELLO (9 dic 2026): con le regole del carrello
-   (solo Lightning, libro o salvadanai, niente sconto), a chi paga in euro
-   o in USDT.
+   (libro o salvadanai, on-chain con la sua leva, niente sconto), a chi
+   paga in euro o in USDT.
    Senza il libro lo si legge e si ridisegna. */
 function paccoFilo(tot){
   const box = el('paccoFilo');
@@ -44238,14 +44239,6 @@ async function startBuySet(){
   pagamentoCorrente = null;
   currentOrderId = null;     /* il patto di startBuy: l'Annulla non deve
                                 mai colpire un ordine di un giro prima */
-  /* in modalita' accordo le offerte per riga si azzerano e l'id
-     dell'accordo viaggia in testata: il patto di caricaPreventivo —
-     i due body devono dire la stessa cosa, o pagina e invoice
-     divergono */
-  const accId = acqDati?.accordoId || 0;
-  const righe = [...setScelte].map(([id, qta]) => ({annuncio_id:id,
-    quantita:qta, offerta_id: accId ? 0
-      : (offertaAccettataPer(id, true)?.id || 0)}));
   /* le cifre del foglio dal PREVENTIVO della pagina d'acquisto
      (stessi numeri per costruzione), con la stima client di ripiego */
   const p = acqDati?.preventivo;
@@ -44273,6 +44266,29 @@ async function startBuySet(){
   el('sheetBg').classList.add('open');
   el('paySheet').classList.add('open');
   aggiornaPayHint();
+  /* LA PORTA ⛓️ ANCHE NEL CARRELLO (9 dic 2026, cantiere carrello-onchain):
+     la stessa scelta Lightning / On-chain del foglio di un oggetto, col
+     venditore del carrello */
+  payMetodoPrepara({id: 0, sellerId: setVenditoreCassa()}, null, c.tot);
+  await payCreaFatturaSet();
+}
+/* il venditore del carrello aperto in cassa (quello della pagina del
+   carrello; di ripiego quello dell'oggetto da cui si e' entrati) */
+function setVenditoreCassa(){
+  return (paccoDati && paccoDati.sellerId) || (currentListing && currentListing.sellerId) || 0;
+}
+/* La fattura del carrello, e il suo controllo ogni 4 secondi. Staccata da
+   startBuySet (9 dic 2026, carrello-onchain) perche' la chiama anche il
+   ritorno da ₿ a ⚡ nel foglio (`payPassaA`), come `payCreaFattura`. */
+async function payCreaFatturaSet(){
+  /* in modalita' accordo le offerte per riga si azzerano e l'id
+     dell'accordo viaggia in testata: il patto di caricaPreventivo —
+     i due body devono dire la stessa cosa, o pagina e invoice
+     divergono */
+  const accId = acqDati?.accordoId || 0;
+  const righe = [...setScelte].map(([id, qta]) => ({annuncio_id:id,
+    quantita:qta, offerta_id: accId ? 0
+      : (offertaAccettataPer(id, true)?.id || 0)}));
   el('payInvoice').textContent = 'creazione invoice…';
   mostraQr('');
   /* sotto accordo il codice sconto non parte: il server lo rifiuta
@@ -86589,7 +86605,14 @@ function payMetodoSpegni(){
    pattuita o scontata si paga anche on-chain. `offAcc` resta nella firma
    per chi la chiama. */
 function portaOnchainPossibile(l, offAcc){
-  return !!(myOnchain && !DEMO && !VETRINA && acqDati && acqDati.tipo === 'mono' && l);
+  if (!(myOnchain && !DEMO && !VETRINA && acqDati && l)) return false;
+  if (acqDati.tipo === 'mono') return true;
+  /* IL CARRELLO DI UN NEGOZIO (9 dic 2026, cantiere carrello-onchain, piano
+     approvato da Andrea): con la leva, e mai con un accordo, sul carrello
+     o su un pezzo — quello resta Lightning (il server dice lo stesso no) */
+  return acqDati.tipo === 'set' && typeof myCarrelloOnchain !== 'undefined' && myCarrelloOnchain
+    && !acqDati.accordoId
+    && ![...setScelte.keys()].some(id => !!offertaAccettataPer(id, true));
 }
 
 /* `pronto`: la risposta di /onchain/pronto gia' letta dalla scelta della
@@ -86758,7 +86781,7 @@ async function payPassaA(m){
          non resta mai senza niente da pagare */
       if (!payOc) {
         acqMetodo = 'ln'; renderPayMetodo();
-        await payCreaFattura(currentListing, payOffAcc);
+        await payRifaiFattura();
       }
     } else {
       if (payOc && payOc.o.stato === 'attesa') {
@@ -86782,11 +86805,18 @@ async function payPassaA(m){
         el('payEurNota').style.display = payNotaLn.mostra;
         el('payEurNota').textContent = payNotaLn.testo;
       }
-      await payCreaFattura(currentListing, payOffAcc);
+      await payRifaiFattura();
     }
   } finally {
     payMetodoOccupato = false; renderPayMetodo();
   }
+}
+
+/* la fattura Lightning della cassa aperta: del carrello (9 dic 2026,
+   cantiere carrello-onchain) o di un oggetto */
+function payRifaiFattura(){
+  return acqDati && acqDati.tipo === 'set' ? payCreaFatturaSet()
+    : payCreaFattura(currentListing, payOffAcc);
 }
 
 /* L'ordine on-chain della cassa: la chiave c'e' gia' o nasce adesso (coi
@@ -86810,9 +86840,15 @@ async function onchainOrdineDallaCassa(){
       body: JSON.stringify({xpub: miaXpub})});
     if (!q.ok) throw new Error((await q.json().catch(() => ({}))).detail || 'chiave non accettata');
   }
+  /* IL CARRELLO DI UN NEGOZIO (9 dic 2026, cantiere carrello-onchain): le
+     righe come la fattura del carrello, senza accordi (la porta non si
+     apre con un accordo, e il server dice lo stesso no) */
   const r = await fetch(`${API_BASE}/orders`, {method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
-    body: JSON.stringify({annuncio_id: d.annuncioId, quantita: d.qta || qtaScelta,
+    body: JSON.stringify(d.tipo === 'set'
+      ? {righe: [...setScelte].map(([id, qta]) => ({annuncio_id: id, quantita: qta, offerta_id: 0})),
+         metodo: 'onchain', ...corpoConsegna(), ...corpoCodiceSconto()}
+      : {annuncio_id: d.annuncioId, quantita: d.qta || qtaScelta,
                           /* l'accordo viaggia anche on-chain (9 dic
                              2026): a dire se vale e' il server */
                           offerta_id: (offertaAccettataPer(d.annuncioId, true) || {}).id || 0,
@@ -96602,9 +96638,10 @@ let viaEuroLibroTentato = 0;
 /* IL CARRELLO DI UN NEGOZIO (9 dic 2026, cantiere carrello-commissione):
    acceso mentre la cassa e' quella del carrello. Il carrello paga con un
    ordine Lightning del libro o (9 dic 2026, sera) con un Salvadanaio
-   $₿aratto, in euro o in USDT: niente on-chain, niente sconto di chi
-   vende (lo sconto e' di un articolo, il carrello ne ha tanti) — il
-   server fa lo stesso conto. */
+   $₿aratto, in euro o in USDT; dal 9 dic 2026 (cantiere carrello-onchain)
+   anche on-chain, con la leva CARRELLO_ONCHAIN e senza accordi. Niente
+   sconto di chi vende (lo sconto e' di un articolo, il carrello ne ha
+   tanti) — il server fa lo stesso conto. */
 let viaEuroCarrello = false;
 function viaEuroNelCarrello(){
   return viaEuroCarrello || !!(acqDati && acqDati.tipo === 'set'
@@ -97279,7 +97316,9 @@ function viaEuroOffertaIn(sats, valuta){
      senza venditori in euro, e il carrello non pagava mai */
   const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];
   /* ...e quelli on-chain (7 dic 2026), per un oggetto pagato on-chain */
-  const so = !carrello && typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) ? sdOcOfferte.length : 0;
+  /* (9 dic 2026, carrello-onchain) nel carrello solo con la sua leva */
+  const ocOk = !carrello || (typeof myCarrelloOnchain !== 'undefined' && myCarrelloOnchain);
+  const so = ocOk && typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) ? sdOcOfferte.length : 0;
   if (!p2pLibro && !sd.length && !so) return null;
   const perSat = viaEuroPerSat(valuta);
   if (!(perSat > 0)) return null;
@@ -97297,7 +97336,7 @@ function viaEuroOffertaIn(sats, valuta){
                           valuta, viaEuroMetodiDi(valuta),
                           typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
                           carrello ? null : viaEuroSconto(), viaEuroPriorita) : null)
-    || (!carrello && (p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);
+    || (ocOk && (p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);
   if (!o) return null;
   /* il tetto in euro vale per gli euro; in franchi non c'e' (Andrea) */
   /* ...e dal 27 nov 2026 il tetto in euro e' tolto di serie (Andrea: «leviamo
@@ -99561,13 +99600,28 @@ function pezziFasceP2P(riga, fasce){
 function viaEuroOffertaOc(sats, valuta, perSat, fee){
   if (!myViaEuroOc || DEMO || VETRINA || typeof portaOnchainPossibile !== 'function') return null;
   const l = currentListing;
-  const offAcc = l && typeof offertaAccettataPer === 'function' ? offertaAccettataPer(l.id, true) : null;
-  if (!l || !portaOnchainPossibile(l, offAcc)) return null;
+  /* IL CARRELLO (9 dic 2026, cantiere carrello-onchain): chi vende e' quello
+     del carrello; nella sua pagina (il filo) non c'e' una cassa da
+     guardare, bastano l'on-chain e la leva */
+  const pagina = typeof viaEuroCarrello !== 'undefined' && viaEuroCarrello && typeof el === 'function'
+    && !!(el('view-pacco') && el('view-pacco').classList.contains('active'));
+  const nelSet = pagina || !!(typeof acqDati !== 'undefined' && acqDati && acqDati.tipo === 'set');
+  const venditore = nelSet ? (typeof setVenditoreCassa === 'function' ? setVenditoreCassa() : 0)
+                           : (l && l.sellerId);
+  if (!venditore) return null;
+  if (pagina) {
+    if (!(myOnchain && myCarrelloOnchain)) return null;
+  } else if (nelSet) {
+    if (!portaOnchainPossibile({id: 0, sellerId: venditore}, null)) return null;
+  } else {
+    const offAcc = l && typeof offertaAccettataPer === 'function' ? offertaAccettataPer(l.id, true) : null;
+    if (!l || !portaOnchainPossibile(l, offAcc)) return null;
+  }
   const righe = viaEuroOrdiniOc();
   const conSo = typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) && sdOcOfferte.length > 0;
   if (!righe.length && !conSo) return null;
-  const pr = viaEuroOcPronto[l.sellerId];
-  if (!pr || Date.now() - pr.quando > 10 * 60000) { viaEuroOcChiediPronto(l, sats); return null; }
+  const pr = viaEuroOcPronto[venditore];
+  if (!pr || Date.now() - pr.quando > 10 * 60000) { viaEuroOcChiediPronto({sellerId: venditore}, sats); return null; }
   if (!pr.pronto) return null;
   const chiesti = sats + (Number(pr.quota_sats) || 0) + (Number(pr.margine_sats) || 0);
   const minimo = Number(p2pOnchainLibro.minSats) || 10000;
@@ -144944,6 +144998,7 @@ async function avvia(){
     myViaEuroOc = !!me.via_euro_onchain;
     myViaEuroUsdt = !!me.via_euro_usdt;
     mySbarattoConsiglio = !!me.sbaratto_consiglio;
+    myCarrelloOnchain = !!me.carrello_onchain;
     /* ...e lo sconto Sbaratto (3 dic 2026) */
     mySbaratto = Math.max(0, Math.floor(Number(me.sbaratto_sconto) || 0));
     mySbarattoCassetto = !!me.sbaratto_cassetto;

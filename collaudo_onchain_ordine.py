@@ -955,6 +955,102 @@ def main():
     SRV.cambio_noto_ora = cambio_vero
     SRV.ONCHAIN_CONSIGLIATO_SOPRA_EURO, SRV.ONCHAIN_MAX_EURO = 500, 250
 
+    # ---- 6b) il carrello di un negozio on-chain (9 dic 2026) ----------------
+    # (cantiere carrello-onchain, piano approvato da Andrea): UN 2-di-3 per
+    # tutte le righe, i pezzi prenotati riga per riga, e al pagamento
+    # l'ordine del carrello di sempre (testata + righe), lo stock scalato
+    print("\n[il carrello di un negozio pagato on-chain]")
+    con = SRV.db()
+    carr = []
+    for n, (prezzo, pezzi) in enumerate(((30000, 2), (20000, 3))):
+        carr.append(con.execute(
+            "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+            "categoria,zona,stato,creato,consegna,quantita,valuta,condizione)"
+            " VALUES(888,?,'nel carrello',?,'Altro','Pavia (PV)','attivo',1,"
+            "'ritiro',?,'sats','nuovo')", (f"Pezzo {'AB'[n]}", prezzo, pezzi)).lastrowid)
+    con.commit()
+    con.close()
+
+    def compra_set(tg, righe, **piu):
+        come(tg)
+        return c.post("/api/orders", json={
+            "righe": [{"annuncio_id": a, "quantita": q, "offerta_id": 0}
+                      for a, q in righe], "consegna": "ritiro", **piu})
+
+    SRV.CARRELLO_ONCHAIN = False
+    r = compra_set(999, [(carr[0], 2), (carr[1], 1)], metodo="onchain")
+    prova("a leva spenta il carrello on-chain dice di no, come ieri",
+          (400, "On-chain per ora si compra un oggetto alla volta"),
+          (r.status_code, r.json().get("detail")))
+    SRV.CARRELLO_ONCHAIN = True
+    lordo_ln = compra_set(777, [(carr[0], 2), (carr[1], 1)]).json()
+    con = SRV.db()
+    con.execute("DELETE FROM ordine_righe WHERE ordine_id=?", (lordo_ln["ordine_id"],))
+    con.execute("DELETE FROM ordini WHERE id=?", (lordo_ln["ordine_id"],))
+    con.commit()
+    con.close()
+    r = compra_set(999, [(carr[0], 2), (carr[1], 1)], metodo="onchain")
+    os_ = r.json().get("onchain") or {}
+    prova("il carrello on-chain nasce: 200, in attesa, niente fattura, la cifra "
+          "del carrello Lightning, il titolo del primo pezzo «+1»",
+          (200, "attesa", False, lordo_ln["prezzo_sats"], "Pezzo A +1"),
+          (r.status_code, os_.get("stato"), "invoice" in r.json(),
+           os_.get("prezzo_sats"), os_.get("titolo")))
+    r = compra(777, carr[0])
+    r2 = compra_set(777, [(carr[0], 1), (carr[1], 1)])
+    prova("i pezzi sono prenotati riga per riga: il pezzo A (2 su 2) non si "
+          "compra ne' da solo ne' in un altro carrello", (409, 409),
+          (r.status_code, r2.status_code))
+    con = SRV.db()
+    prenotati = (SRV._riservati(con, carr[0]), SRV._riservati(con, carr[1]))
+    con.close()
+    prova("...e la prenotazione conta i pezzi giusti (2 e 1)", (2, 1), prenotati)
+    paga(os_)
+    d = controlla(999, os_["id"]).json()
+    con = SRV.db()
+    nato = con.execute("SELECT o.* FROM ordini o JOIN onchain_ordini c "
+                       "ON c.ordine_id=o.id WHERE c.id=?", (os_["id"],)).fetchone()
+    righe_nate = [tuple(x) for x in con.execute(
+        "SELECT annuncio_id, quantita, unitario_sats, titolo FROM ordine_righe "
+        "WHERE ordine_id=? ORDER BY annuncio_id", (nato["id"],))]
+    stock = [tuple(x) for x in con.execute(
+        "SELECT quantita, stato FROM annunci WHERE id IN (?,?) ORDER BY id",
+        tuple(carr))]
+    prenotati = (SRV._riservati(con, carr[0]), SRV._riservati(con, carr[1]))
+    con.close()
+    prova("pagato: nasce l'ordine del carrello di sempre (testata 0, 3 pezzi, "
+          "on-chain, in garanzia) con le sue due righe",
+          ("pagato", 0, 3, "onchain", "locked",
+           [(carr[0], 2, 30000, "Pezzo A"), (carr[1], 1, 20000, "Pezzo B")]),
+          (d["stato"], nato["annuncio_id"], nato["quantita"], nato["cassaforte"],
+           nato["stato"], righe_nate))
+    prova("...lo stock scala riga per riga (A esaurito, B 2), e le "
+          "prenotazioni si sciolgono", ([(0, "venduto"), (2, "attivo")], (0, 0)),
+          (stock, prenotati))
+    # con un'offerta accettata su un pezzo il carrello resta Lightning
+    adesso = int(time.time())
+    con = SRV.db()
+    off3 = con.execute(
+        "INSERT INTO offerte(annuncio_id,compratore_id,venditore_id,valuta,"
+        "importo_sats,stato,scadenza,quantita,creato,aggiornato) "
+        "VALUES(?,999,888,'sats',15000,'accettata',?,1,?,?)",
+        (carr[1], adesso + 3600, adesso, adesso)).lastrowid
+    terzo = con.execute(
+        "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+        "categoria,zona,stato,creato,consegna,quantita,valuta,condizione)"
+        " VALUES(888,'Pezzo C','nel carrello',10000,'Altro','Pavia (PV)',"
+        "'attivo',1,'ritiro',1,'sats','nuovo')").lastrowid
+    con.commit()
+    con.close()
+    come(999)
+    r = c.post("/api/orders", json={"righe": [
+        {"annuncio_id": carr[1], "quantita": 1, "offerta_id": off3},
+        {"annuncio_id": terzo, "quantita": 1, "offerta_id": 0}],
+        "consegna": "ritiro", "metodo": "onchain"})
+    prova("...con un accordo su un pezzo il carrello on-chain dice di no",
+          (400, "Il pagamento on-chain non è disponibile"),
+          (r.status_code, r.json().get("detail")))
+
     # ---- 7) la leva ---------------------------------------------------------
     SRV.ONCHAIN_ATTIVO = False
     come(999)

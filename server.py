@@ -49907,6 +49907,13 @@ def _leve_stato():
                          "$₿aratto si usa anche sul carrello di un negozio",
                   spento="la cassa di prima: niente bollino né filo, e il "
                          "carrello si paga solo in sats"),
+            # (9 dic 2026, cantiere carrello-onchain)
+            _leva("Carrello di un negozio pagato on-chain",
+                  "CARRELLO_ONCHAIN", CARRELLO_ONCHAIN,
+                  acceso="nella cassa del carrello c'è anche l'on-chain: un "
+                         "deposito 2-di-3 per tutti gli articoli, coi sats "
+                         "propri o con $₿aratto on-chain",
+                  spento="il carrello si paga solo in Lightning"),
             # IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio)
             _leva("«🐷 Salvadanaio di vendita» per chi vende sats",
                   "SALVADANAIO_ATTIVO", SALVADANAIO_ATTIVO,
@@ -58005,7 +58012,32 @@ def _riservati(con, annuncio_id: int) -> int:
         if "no such table" not in str(e):
             raise
         oc = 0
-    return mono + nei_set + oc
+    # ...e il carrello on-chain (9 dic 2026, cantiere carrello-onchain): le
+    # righe dell'indirizzo in attesa, per tutta la sua finestra. La colonna
+    # nasce col primo gesto on-chain dopo il deploy: dove non c'e', niente
+    oc_set = 0
+    try:
+        for r in con.execute(
+                "SELECT set_righe FROM onchain_ordini WHERE stato='attesa' "
+                "AND scade>? AND COALESCE(set_righe,'')<>''",
+                (int(time.time()),)):
+            oc_set += sum(int(x.get("quantita") or 0)
+                          for x in _onchain_righe_set(r["set_righe"])
+                          if int(x.get("annuncio_id") or 0) == int(annuncio_id))
+    except Exception as e:
+        if "no such table" not in str(e) and "no such column" not in str(e):
+            raise
+    return mono + nei_set + oc + oc_set
+
+
+def _onchain_righe_set(testo) -> list:
+    """Le righe di un carrello on-chain (la colonna `set_righe`), o [] per
+    un oggetto solo o un JSON rotto (9 dic 2026, cantiere carrello-onchain)."""
+    try:
+        v = json.loads(testo or "[]")
+    except (TypeError, ValueError):
+        return []
+    return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else []
 
 
 
@@ -58846,6 +58878,39 @@ async def _compra_set(user: dict, d: dict) -> dict:
     if _troppi_ordini_aperti(con, user["id"]):
         con.close()
         raise HTTPException(429, MSG_ORDINI_APERTI)
+    # IL CARRELLO ON-CHAIN (9 dic 2026, cantiere carrello-onchain): al
+    # posto della fattura nasce UN indirizzo 2-di-3 per tutte le righe, e
+    # l'ordine del carrello nasce al pagamento (`_onchain_nasce_ordine`),
+    # come nel mono. Le righe e i conti sono quelli qui sopra; il codice
+    # sconto e lo sconto del negozio valgono. Gli accordi no (piano
+    # approvato da Andrea): un carrello con un'offerta accettata resta
+    # Lightning, e la porta ⛓️ non gli si apre. (compra() ha gia' guardato
+    # la leva e l'on-chain di chi compra.)
+    if d.get("metodo") == "onchain":
+        con.close()
+        if offerte or accordo_carrello or not CARRELLO_ONCHAIN:
+            raise HTTPException(400, "Il pagamento on-chain non è disponibile")
+        prima = tutti[righe[0]["annuncio_id"]]
+        return await _onchain_compra(user, prima, 0, totale, {
+            "consegna": scelta, "punto_ritiro": punto,
+            "via_punto": via_punto, "rete_punto": rete, "tipo_punto": tipo,
+            "punto_barattolo": pid,
+            "zona": zona if scelta == "spedizione" else "",
+            "paese": paese if scelta == "spedizione" else "",
+            "nota": nota, "indirizzo": ind,
+            "articolo_sats": conto["netto"], "spedizione_sats": sped,
+            "protezione_sats": prot,
+            "domestico": _domestico(prima) if scelta == "spedizione" else "",
+            "email_corriere": mail, "indirizzo_atteso": ind_atteso,
+            "indirizzo_confermato_il": (int(time.time())
+                                        if _indirizzo_confermato(d, ind)
+                                        else 0),
+            "cambio_ordine": cambio_misura or cambio_noto_ora(),
+            "sconto_sats": sconto, "sconto_percento": pct if sconto else 0,
+            "sped_gratis_sats": sped_gratis_sats,
+            "codice_sconto": cod_nome,
+            "codice_sconto_id": cod_id if chi_sc else 0,
+            "offerta_id": 0}, righe=righe)
     cf = cassaforte_nuova()
     # $₿ARATTO NEL CARRELLO (9 dic 2026, cantiere carrello-commissione):
     # le stesse cinture del mono — cassaforte nodo, tetto in sats, la
@@ -60324,7 +60389,10 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     onchain = d.get("metodo") == "onchain"
     if onchain:
         _onchain_compra_ammesso(user["id"])
-        if not d.get("annuncio_id"):
+        # ...e dal 9 dic 2026 (cantiere carrello-onchain) anche il carrello
+        # di un negozio, con la leva: un 2-di-3 per tutte le righe
+        if not d.get("annuncio_id") and not (
+                CARRELLO_ONCHAIN and isinstance(d.get("righe"), list)):
             raise HTTPException(400, "On-chain per ora si compra un "
                                      "oggetto alla volta")
     # IL GIROCONTO (23 nov 2026): il deposito che pagheranno i sats di un
@@ -69712,6 +69780,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e la commissione in vista col consiglio del carrello (9 dic 2026,
     # cantiere carrello-commissione): dove c'e' $₿aratto, e con la leva
     profilo["sbaratto_consiglio"] = bool(SBARATTO_CONSIGLIO and profilo["via_euro"])
+    # ...e il carrello di un negozio pagato on-chain (9 dic 2026, cantiere
+    # carrello-onchain): dove c'e' l'on-chain, e con la leva
+    profilo["carrello_onchain"] = bool(CARRELLO_ONCHAIN and profilo["onchain"])
     # ...e il tasto «🔗 Link e QR di pagamento» sui propri annunci (29 nov
     # 2026, cantiere link-pagamento): dove c'e' lo Sbaratto, e con la leva
     profilo["link_pagamento"] = bool(LINK_PAGAMENTO and profilo["via_euro"])
@@ -136633,7 +136704,14 @@ def _onchain_prepara_ordini(con):
                       # ha VINTO (conta nel tetto dei suoi usi da subito,
                       # come la fattura viva). 0 = nessuno
                       ("offerta_id", "INTEGER DEFAULT 0"),
-                      ("codice_sconto_id", "INTEGER DEFAULT 0")):
+                      ("codice_sconto_id", "INTEGER DEFAULT 0"),
+                      # 9 dic 2026, cantiere carrello-onchain: le righe di
+                      # un CARRELLO (JSON [{annuncio_id, quantita,
+                      # unitario_sats, titolo}]), '' = un oggetto solo. Col
+                      # carrello `annuncio_id` e' la prima riga (la foto, il
+                      # modo d'incasso) e `quantita` e' 0: i pezzi li
+                      # prenota `_riservati` riga per riga
+                      ("set_righe", "TEXT DEFAULT ''")):
         if col not in gia:
             con.execute(f"ALTER TABLE onchain_ordini ADD COLUMN {col} {tipo}")
 
@@ -136670,6 +136748,13 @@ def _onchain_nasce_ordine(con, o) -> int:
     d = json.loads(o["dettagli"] or "{}")
     adesso = int(time.time())
     ind = d.get("indirizzo") or ""
+    # IL CARRELLO (9 dic 2026, cantiere carrello-onchain): la testata del
+    # set di sempre (annuncio 0, i pezzi di tutte le righe) e le sue righe,
+    # come le scrive `_compra_set`; da qui `_incassa_ordine` fa il resto
+    try:
+        righe_set = _onchain_righe_set(o["set_righe"])
+    except (IndexError, KeyError):
+        righe_set = []
     con.execute(
         "INSERT INTO ordini(cassaforte,annuncio_id,compratore_id,venditore_id,"
         "prezzo_sats,stato,payment_hash,invoice,creato,aggiornato,"
@@ -136679,7 +136764,7 @@ def _onchain_nasce_ordine(con, o) -> int:
         "indirizzo_il,indirizzo_atteso,spedizione_sats,protezione_sats,"
         "quantita) "
         "VALUES(?,?,?,?,?,'creato','','',?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-        (CASSAFORTE_ONCHAIN, o["annuncio_id"], o["compratore_id"],
+        (CASSAFORTE_ONCHAIN, 0 if righe_set else o["annuncio_id"], o["compratore_id"],
          o["venditore_id"], o["prezzo_sats"], o["creato"], adesso,
          int(d.get("cambio_ordine") or 0) or cambio_noto_ora(),
          d.get("consegna") or "", d.get("punto_ritiro") or "",
@@ -136690,8 +136775,15 @@ def _onchain_nasce_ordine(con, o) -> int:
          o["creato"] if d.get("email_corriere") else 0,
          ind, o["creato"] if ind else 0, int(d.get("indirizzo_atteso") or 0),
          int(d.get("spedizione_sats") or 0), int(d.get("protezione_sats") or 0),
-         o["quantita"] or 1))
+         sum(int(x.get("quantita") or 0) for x in righe_set) if righe_set
+         else (o["quantita"] or 1)))
     oid = con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    for x in righe_set:
+        con.execute(
+            "INSERT INTO ordine_righe(ordine_id,annuncio_id,quantita,"
+            "unitario_sats,titolo) VALUES(?,?,?,?,?)",
+            (oid, int(x.get("annuncio_id") or 0), int(x.get("quantita") or 0),
+             int(x.get("unitario_sats") or 0), str(x.get("titolo") or "")))
     # LO SCONTO E L'ACCORDO (9 dic 2026, cantiere offerta-onchain): le
     # colonne che la cassa del Lightning scrive nell'INSERT, qui con un
     # UPDATE a parte (lo stesso patto della conferma qui sotto). `prezzo_sats`
@@ -136814,10 +136906,13 @@ def _onchain_compra_ammesso(tg_id):
 
 
 async def _onchain_compra(user, a, richiesti: int, prezzo: int,
-                          dettagli: dict) -> dict:
+                          dettagli: dict, righe=None) -> dict:
     """La coda della cassa on-chain: tutti i conti e i no di `compra`
     sono gia' passati, `prezzo` e' il totale che col Lightning sarebbe
-    stato la fattura. Qui nascono l'indirizzo e l'ordine."""
+    stato la fattura. Qui nascono l'indirizzo e l'ordine.
+    IL CARRELLO (9 dic 2026, cantiere carrello-onchain): con `righe` (quelle
+    di `_compra_set`) `a` e' la prima riga, `richiesti` 0, e lo stock si
+    riguarda riga per riga; l'ordine di sempre nascera' col carrello."""
     venditore = a["venditore_id"]
     if not onchain_ammesso(venditore):
         raise HTTPException(400, "Questo venditore non riceve on-chain")
@@ -136853,6 +136948,20 @@ async def _onchain_compra(user, a, richiesti: int, prezzo: int,
                 or richiesti > r["quantita"] - _riservati(con, a["id"])):
             raise HTTPException(409, "Qualcun altro ti ha preceduto su "
                                      "questo annuncio: riprova tra poco")
+        # ...e il carrello, riga per riga, con le parole del suo ricontrollo
+        # (`_compra_set`): il 409 nomina il pezzo da togliere
+        for x in (righe or []):
+            fresco = con.execute("SELECT stato, quantita FROM annunci "
+                                 "WHERE id=?", (x["annuncio_id"],)).fetchone()
+            if (not fresco or fresco["stato"] != "attivo"
+                    or x["quantita"] > fresco["quantita"]
+                    - _riservati(con, x["annuncio_id"])):
+                raise HTTPException(409, f"«{str(x['titolo'])[:40]}» ti è "
+                                         f"stato soffiato mentre componevi il "
+                                         f"set: toglilo e riprova")
+        titolo = r["titolo"] or ""
+        if righe:
+            titolo = f"{titolo} +{len(righe) - 1}"
         # L'ACCORDO E' UNO (9 dic 2026, cantiere offerta-onchain): si
         # riguarda qui, dopo l'await, nel blocco che scrive. L'offerta e'
         # ancora accettata, nessuna fattura viva la tiene, nessun altro
@@ -136924,10 +137033,10 @@ async def _onchain_compra(user, a, richiesti: int, prezzo: int,
             " scade, creato, aggiornato, incasso_tipo, incasso_valore,"
             " incasso_firma, incasso_indice, quota_sats, quota_indirizzo,"
             " rimborso_tipo, rimborso_valore, rimborso_firma, rimborso_indice,"
-            " payjoin_gettone, grosso, offerta_id, codice_sconto_id)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " payjoin_gettone, grosso, offerta_id, codice_sconto_id, set_righe)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (ind_id, a["id"], user["id"], venditore, richiesti,
-             r["titolo"] or "", prezzo, margine, prezzo + quota + margine,
+             titolo, prezzo, margine, prezzo + quota + margine,
              incasso, rimborso,
              json.dumps(dettagli, ensure_ascii=False),
              adesso + ONCHAIN_ORE_ATTESA * 3600, adesso, adesso,
@@ -136936,7 +137045,12 @@ async def _onchain_compra(user, a, richiesti: int, prezzo: int,
              # la porta del PayJoin (16 nov 2026): nasce sempre, anche a
              # leva spenta, cosi' riaccenderla vale per gli ordini aperti
              secrets.token_urlsafe(18), grosso,
-             off_id, int(dettagli.get("codice_sconto_id") or 0)))
+             off_id, int(dettagli.get("codice_sconto_id") or 0),
+             json.dumps([{"annuncio_id": int(x["annuncio_id"]),
+                          "quantita": int(x["quantita"]),
+                          "unitario_sats": int(x["unitario_sats"]),
+                          "titolo": str(x["titolo"] or "")} for x in righe],
+                        ensure_ascii=False) if righe else ""))
         con.execute("UPDATE onchain_indirizzi SET ordine_id=? WHERE id=?",
                     (cur.lastrowid, ind_id))
         con.commit()
@@ -144947,6 +145061,17 @@ try:
     SBARATTO_CONSIGLIO = bool(SBARATTO_CONSIGLIO)
 except ImportError:
     SBARATTO_CONSIGLIO = True
+# IL CARRELLO DI UN NEGOZIO PAGATO ON-CHAIN (9 dic 2026, cantiere
+# carrello-onchain; Andrea: «pagare on-chain anche un carrello dello stesso
+# negozio [...] dobbiamo farlo»): UN deposito 2-di-3 per tutte le righe,
+# coi sats propri o con $₿aratto on-chain; pagato, nasce l'ordine del
+# carrello di sempre (testata + righe). False = il carrello torna solo
+# Lightning (gli indirizzi gia' nati restano validi fino alla scadenza).
+try:
+    from config import CARRELLO_ONCHAIN
+    CARRELLO_ONCHAIN = bool(CARRELLO_ONCHAIN)
+except ImportError:
+    CARRELLO_ONCHAIN = True
 
 
 def via_euro_usdt_ammesso(tg_id) -> bool:

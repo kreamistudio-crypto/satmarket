@@ -13754,7 +13754,9 @@ def prove_email_corriere():
            mini.count("avvisaEmailNonSalvata(d);")))
     # (la fattura di startBuy nasce in payCreaFattura dal 27 ott 2026:
     # la chiama anche il ritorno da ⛓️ a ⚡ nel foglio)
-    for f in ("async function payCreaFattura(", "async function startBuySet(",
+    # (9 dic 2026, carrello-onchain) la fattura del carrello nasce in
+    # payCreaFatturaSet: la chiama anche il ritorno da ⛓️ a ⚡
+    for f in ("async function payCreaFattura(", "async function payCreaFatturaSet(",
               "async function confermaCompraSubito("):
         prova(f"client: ...e {f[15:-1]} lo chiama", True,
               "avvisaEmailNonSalvata(d)" in pezzo_js(mini, f, "\n}\n"))
@@ -14091,11 +14093,14 @@ def prove_nota_compratore():
     # esercita, perche' in locale un wallet non c'e'
     # ...QUATTRO dal 23 ott 2026: la cassa on-chain (dal 27 ott
     # onchainOrdineDallaCassa, chiamata dal foglio del pagamento)
-    prova("client: i chiamanti di corpoConsegna sono quattro", 4,
+    # ...CINQUE dal 9 dic 2026 (carrello-onchain): onchainOrdineDallaCassa
+    # ha il corpo del carrello accanto a quello dell'oggetto
+    prova("client: i chiamanti di corpoConsegna sono cinque", 5,
           mini.count("...corpoConsegna()"))
     prova("client: ...e nessuno dei tre la aggiunge per conto suo", [],
           [n for n, f in (("startBuy", "async function startBuy(rete, pronto){"),
                           ("startBuySet", "async function startBuySet(){"),
+                          ("payCreaFatturaSet", "async function payCreaFatturaSet(){"),
                           ("compraSubito",
                            "async function confermaCompraSubito(btn){"),
                           ("onchainOrdineDallaCassa",
@@ -26038,10 +26043,11 @@ def prove_zone_spedizione():
     # sorveglia — se un giorno uno dei quattro si mettesse a scrivere
     # la zona su un ritiro, la ricevuta e la contabilita' direbbero
     # una destinazione che nessuno ha scelto.
-    # (cinque dal 23 ott 2026: la fotografia della cassa on-chain)
-    prova("...e mai fuori dalla spedizione", 5,
+    # (cinque dal 23 ott 2026: la fotografia della cassa on-chain; sei dal
+    # 9 dic 2026: quella del carrello on-chain, cantiere carrello-onchain)
+    prova("...e mai fuori dalla spedizione", 6,
           src.count('zona if scelta == "spedizione" else ""'))
-    prova("...e il paese la segue, sempre e solo con lei", 5,
+    prova("...e il paese la segue, sempre e solo con lei", 6,
           src.count('paese if scelta == "spedizione" else ""'))
     # LA CORREZIONE DELL'INDIRIZZO legge il paese DALL'ORDINE
     prova("correggere l'indirizzo non sposta la destinazione", True,
@@ -54427,7 +54433,9 @@ def prove_prezzo_accordo():
     # di $₿aratto dal carrello, che manda le righe come startBuySet.
     # Il dodicesimo (9 dic 2026, sera) e' «Continua» sul salvadanaio dal
     # carrello (`viaEuroContinuaSd`), con le stesse righe.
-    prova("...e lo scavalcano i dodici che parlano col server", 12,
+    # Il tredicesimo (9 dic 2026, cantiere carrello-onchain) e' la porta ⛓️
+    # del carrello (`portaOnchainPossibile`), che con un accordo non si apre.
+    prova("...e lo scavalcano i tredici che parlano col server", 13,
           len([1 for r in mini.split("\n")
                if "offertaAccettataPer(" in r and ", true)" in r]))
 
@@ -63345,6 +63353,8 @@ LEVE_NEL_LIBRO = {
     "VIA_EURO_USDT": "$₿aratto in USDT",
     # il bollino della commissione e il consiglio del carrello (9 dic 2026)
     "SBARATTO_CONSIGLIO": "La commissione di $₿aratto sul tasto e il consiglio del carrello",
+    # il carrello di un negozio pagato on-chain (9 dic 2026)
+    "CARRELLO_ONCHAIN": "Il carrello di un negozio pagato on-chain",
     "SBARATTO_SCONTO_ATTIVO": "«$₿aratto: offri la commissione», lo sconto del cambio",
     "SALVADANAIO_ATTIVO": "«🐷 Salvadanaio di vendita»",
     "SALVADANAIO_SOLO_ADMIN": "«🐷 Salvadanaio di vendita»",
@@ -125039,8 +125049,9 @@ def prove_piu_account_ovunque():
     # sei dal 17 ott 2026: anche la presa P2P (`_annota_prese_p2p`); otto
     # dal 9 dic 2026: i due acquisti dal salvadanaio, Lightning e on-chain
     # (cantiere incentivi-salvadanaio: il riacquisto a 0% non vale fra
-    # account collegati, e «collegati» e' quel che sta qui)
-    prova("le annotazioni stanno negli otto gesti", 8,
+    # account collegati, e «collegati» e' quel che sta qui); nove dalla sera
+    # del 9 dic 2026: l'acquisto dal salvadanaio col carrello di un negozio
+    prova("le annotazioni stanno nei nove gesti", 9,
           codice(_SORGENTE).count("annota_insieme(") - 1)
     # SOLO ANNOTARE, MAI BLOCCARE (decisione di Andrea, 17 ott 2026): la
     # presa P2P si annota DOPO la registrazione, e il libro non dice piu'
@@ -240357,8 +240368,9 @@ console.log(JSON.stringify(r));
     prova("Lightning prima, l'on-chain solo se Lightning non c'e'", True,
           # (4 dic 2026) ...e solo col libro letto: coi soli salvadanai l'on-chain non si cerca
           # (7 dic 2026) ...o coi soli salvadanai on-chain
-          # (9 dic 2026) ...e mai nel carrello di un negozio
-          "|| (!carrello && (p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);" in off)
+          # (9 dic 2026) ...e nel carrello di un negozio solo con la sua
+          # leva (carrello-onchain)
+          "|| (ocOk && (p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);" in off)
     cont = _fn_js(mini, "async function viaEuroContinuaOc(s){")
     prova("la presa legata: prima l'ordine on-chain dell'oggetto, poi la presa "
           "con `via_euro`; se non va, l'ordine si annulla; dal QR si chiude "
@@ -252297,11 +252309,14 @@ console.log(JSON.stringify(out));
 
     # --- le cuciture nella app ---------------------------------------------
     oi = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
-    prova("nel carrello niente on-chain, niente sconto di chi vende, e solo "
-          "con la leva; i salvadanai si' (9 dic 2026, sera)", True,
-          "const sd = !carrello && " not in oi and "const so = !carrello && " in oi
+    prova("nel carrello niente sconto di chi vende, e solo con la leva; i "
+          "salvadanai si' (9 dic 2026, sera), l'on-chain con la sua leva "
+          "(carrello-onchain)", True,
+          "const sd = !carrello && " not in oi
+          and "const ocOk = !carrello || (typeof myCarrelloOnchain !== 'undefined' && myCarrelloOnchain);" in oi
+          and "const so = ocOk && " in oi
           and "carrello ? null : viaEuroSconto()" in oi
-          and "|| (!carrello && (p2pLibro || so) ? viaEuroOffertaOc(" in oi
+          and "|| (ocOk && (p2pLibro || so) ? viaEuroOffertaOc(" in oi
           and "if (carrello && !mySbarattoConsiglio) return null;" in oi)
     acc = _fn_js(mini, "function viaEuroAccanto(paga, sats){")
     prova("il bollino sta sul tasto nero, il filo sotto la nota", True,
@@ -252377,6 +252392,49 @@ console.log(JSON.stringify(out));
           "const set = !!(acqDati && acqDati.tipo === 'set') && viaEuroNelCarrello();" in cont_sd
           and "sats_giroconto: viaEuroSats - (set ? 0 : sconto)," in cont_sd
           and "{righe: [...setScelte].map(([id, qta]) => ({annuncio_id: id, quantita: qta," in cont_sd)
+    # IL CARRELLO DI UN NEGOZIO ON-CHAIN (9 dic 2026, cantiere
+    # carrello-onchain): il giro vero sta in collaudo_onchain_ordine (6b);
+    # qui le cuciture della app e del server
+    porta = _fn_js(mini, "function portaOnchainPossibile(l, offAcc){")
+    prova("la porta ⛓️ anche nel carrello: con la leva, mai con un accordo "
+          "(sul carrello o su un pezzo)", True,
+          "if (acqDati.tipo === 'mono') return true;" in porta
+          and "return acqDati.tipo === 'set' && typeof myCarrelloOnchain !== 'undefined' && myCarrelloOnchain\n    && !acqDati.accordoId" in porta
+          and "![...setScelte.keys()].some(id => !!offertaAccettataPer(id, true))" in porta
+          and "myCarrelloOnchain = !!me.carrello_onchain;" in mini
+          and 'profilo["carrello_onchain"] = bool(CARRELLO_ONCHAIN and profilo["onchain"])'
+              in pezzo("mio_profilo"))
+    sbs = _fn_js(mini, "async function startBuySet(){")
+    prova("...il foglio del carrello ha la scelta Lightning / On-chain col "
+          "venditore del carrello, e il ritorno a ⚡ rifa' la fattura del "
+          "carrello", True,
+          "payMetodoPrepara({id: 0, sellerId: setVenditoreCassa()}, null, c.tot);" in sbs
+          and "await payCreaFatturaSet();" in sbs
+          and "return acqDati && acqDati.tipo === 'set' ? payCreaFatturaSet()" in mini
+          and _fn_js(mini, "async function payPassaA(m){").count("await payRifaiFattura();") == 2)
+    oco = _fn_js(mini, "async function onchainOrdineDallaCassa(){")
+    prova("...l'ordine on-chain del carrello manda le righe senza accordi", True,
+          "{righe: [...setScelte].map(([id, qta]) => ({annuncio_id: id, quantita: qta, offerta_id: 0})),"
+          in oco and "metodo: 'onchain', ...corpoConsegna(), ...corpoCodiceSconto()}" in oco)
+    ofc = _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){")
+    prova("...$₿aratto on-chain nel carrello guarda il venditore del carrello "
+          "(anche dalla sua pagina, per il filo)", True,
+          "const venditore = nelSet ? (typeof setVenditoreCassa === 'function' ? setVenditoreCassa() : 0)" in ofc
+          and "if (!(myOnchain && myCarrelloOnchain)) return null;" in ofc
+          and "viaEuroOcPronto[venditore]" in ofc and "l.sellerId]" not in ofc)
+    prova("il server: il set on-chain passa dalla leva, e in _compra_set "
+          "nasce l'indirizzo PRIMA della fattura, senza accordi", True,
+          "CARRELLO_ONCHAIN and isinstance(d.get(\"righe\"), list)):" in pezzo("compra")
+          and cset.index('if d.get("metodo") == "onchain":')
+          < cset.index("cf = cassaforte_nuova()")
+          and "if offerte or accordo_carrello or not CARRELLO_ONCHAIN:" in cset
+          and '"offerta_id": 0}, righe=righe)' in cset)
+    nasce = pezzo("_onchain_nasce_ordine")
+    prova("...e al pagamento la testata del carrello (annuncio 0) con le sue "
+          "righe, nella stessa transazione", True,
+          "0 if righe_set else o[\"annuncio_id\"]" in nasce
+          and nasce.index("for x in righe_set:")
+          < nasce.index('con.execute("UPDATE onchain_ordini SET ordine_id=? WHERE id=?",'))
     # i pezzi di un carrello in attesa dello scambio restano prenotati
     amb = {"time": time}
     exec(pezzo("_riservati"), amb)

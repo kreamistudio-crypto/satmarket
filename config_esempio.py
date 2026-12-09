@@ -1678,6 +1678,11 @@ VIA_EURO_USDT = True
 # $₿aratto anche sul carrello di un negozio (solo Lightning). False spegne
 # tutto e il carrello torna solo in sats.
 SBARATTO_CONSIGLIO = True
+# IL CARRELLO DI UN NEGOZIO PAGATO ON-CHAIN (9 dic 2026): un deposito
+# 2-di-3 per tutti gli articoli del carrello, coi sats propri o con
+# $₿aratto on-chain; pagato, nasce l'ordine del carrello di sempre. Mai
+# con un accordo (resta Lightning). False = carrello solo Lightning.
+CARRELLO_ONCHAIN = True
 # LO SCONTO SBARATTO (3 dic 2026): chi vende puo' offrire lui il costo del
 # cambio a chi paga in euro con «Non hai sats?» (il cassetto «⚡ Sbaratto
 # gratis» del profilo, e /sbaratto_proposta dal bot). False spegne tutto:

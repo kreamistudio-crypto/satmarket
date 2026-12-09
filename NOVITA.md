@@ -1720,3 +1720,9 @@ frase: Sul tasto $₿aratto vedi sempre la commissione di adesso: se il bollino 
 dove: cassa di un articolo o del carrello → «Paghi in euro» → tasto $₿aratto; pagina del carrello.
 leva: SBARATTO_CONSIGLIO (accesa di serie)
 pubblico: no
+
+## 2026-12-09 · carrello-onchain
+frase: Il carrello di un negozio ora si paga anche on-chain: un solo pagamento per tutti gli articoli, protetto dal deposito di garanzia 2-di-3. Puoi pagarlo coi tuoi sats o in euro con $₿aratto.
+dove: carrello di un negozio → cassa → «🔒 Compra in sicurezza» → tasto «On-chain» in cima al foglio del pagamento.
+leva: CARRELLO_ONCHAIN (accesa di serie)
+pubblico: no
