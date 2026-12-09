@@ -1714,3 +1714,9 @@ frase: In home il tasto $₿aratto sale fra la mensola e «Esplora per categorie
 dove: home del mercatino, fra la mensola e «Esplora per categorie»; il tocco apre la pagina $₿aratto su «Quando compri».
 leva: nessuna
 pubblico: no
+
+## 2026-12-09 · carrello-commissione
+frase: Sul tasto $₿aratto vedi sempre la commissione di adesso: se il bollino è verde, paghi meno che in sats. Se con altri articoli dello stesso negozio la commissione scende, sotto il tasto compare il filo di luce: porta il pallino in fondo e ti diciamo quanto aggiungere. E con $₿aratto ora paghi anche tutto il carrello di un negozio, in un colpo solo.
+dove: cassa di un articolo o del carrello → «Paghi in euro» → tasto $₿aratto; pagina del carrello.
+leva: SBARATTO_CONSIGLIO (accesa di serie)
+pubblico: no

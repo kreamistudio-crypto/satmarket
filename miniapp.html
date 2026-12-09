@@ -13112,6 +13112,42 @@
   .btn-sbaratto .sb-pre{font-size:15px;font-weight:800;line-height:1;margin-right:7px;white-space:nowrap}
   .btn-sbaratto .sb-pre + .logo-sb{font-size:21px}
   .sb-nota{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;margin-top:6px}
+  /* IL BOLLINO DELLA COMMISSIONE e IL FILO DI LUCE (9 dic 2026, cantiere
+     carrello-commissione, bozze approvate da Andrea): il bollino sta sul
+     bordo del tasto nero, a destra; verde e acceso quando la commissione
+     e' negativa. Il filo: il pallino scivola un poco verso il 5% (circa
+     un terzo della prima bozza, Andrea: «leggermente meno») e torna. */
+  .sb-tasto{position:relative;width:100%}
+  .sb-bollino{position:absolute;top:-10px;right:10px;z-index:2;font:inherit;font-family:'Baloo 2',sans-serif;
+    font-weight:800;font-size:13px;line-height:1;padding:4px 8px 3px;border-radius:999px;cursor:pointer;
+    color:#F1E8D5;background:#3A332C;border:1.5px solid #F7931A}
+  .sb-bollino.neg{color:#fff;background:#16A34A;border-color:#3BE07F;
+    box-shadow:0 0 10px rgba(34,197,94,.75);animation:sb-boll-verde 2.4s ease-in-out infinite}
+  @keyframes sb-boll-verde{0%,100%{box-shadow:0 0 6px rgba(34,197,94,.55)}50%{box-shadow:0 0 14px rgba(34,197,94,1)}}
+  .sb-comm-corpo{margin-bottom:14px}
+  .sb-comm-corpo p{font-size:14px;line-height:1.4;font-weight:600;margin:0 0 9px}
+  .sb-comm-verde{color:#16A34A}
+  html[data-tema="scuro"] .sb-comm-verde,.sb-comm-g{color:#22C55E}
+  .sb-filo{display:flex;align-items:center;gap:8px;margin:12px 4px 2px;width:calc(100% - 8px);box-sizing:border-box}
+  .sb-filo-ora,.sb-filo-poi{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:14px;line-height:1;white-space:nowrap}
+  .sb-filo-ora{color:#F7931A}
+  .sb-filo-poi{font:inherit;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:14px;line-height:1;
+    background:none;border:0;padding:6px 0;cursor:pointer;color:#22C55E;text-shadow:0 0 8px rgba(34,197,94,.55);
+    animation:sb-filo-luce 3.2s ease-in-out infinite}
+  .sb-filo-poi em{font-style:normal;font-family:Nunito,sans-serif;font-weight:700;font-size:11.5px;color:var(--muted);text-shadow:none}
+  .sb-filo-pista{flex:1;min-width:0;padding:12px 0;cursor:grab;touch-action:none}
+  .sb-filo-linea{position:relative;height:2px;border-radius:2px;background:var(--line)}
+  .sb-filo-riemp{position:absolute;left:0;top:0;height:100%;width:var(--sb-filo-p);border-radius:2px;
+    background:linear-gradient(90deg,#F7931A,#22C55E);box-shadow:0 0 6px #F7931A}
+  .sb-filo-punta{position:absolute;top:50%;left:var(--sb-filo-p);width:10px;height:10px;margin:-5px 0 0 -5px;
+    border-radius:50%;background:#fff;box-shadow:0 0 10px #FBBF24,0 0 3px #fff;animation:sb-filo-va 3.2s ease-in-out infinite}
+  .sb-filo-scia{position:absolute;right:5px;top:3px;height:4px;width:30px;border-radius:4px;
+    background:linear-gradient(90deg,transparent,rgba(251,191,36,.95));opacity:0;animation:sb-filo-scia 3.2s ease-in-out infinite}
+  @keyframes sb-filo-va{0%,62%,100%{transform:translateX(0)}22%{transform:translateX(24px)}45%{transform:translateX(0)}}
+  @keyframes sb-filo-scia{0%,22%,100%{opacity:0}11%{opacity:.95}}
+  @keyframes sb-filo-luce{0%,12%,32%,100%{text-shadow:0 0 8px rgba(34,197,94,.55)}22%{text-shadow:0 0 16px rgba(34,197,94,1)}}
+  .sb-filo.tira .sb-filo-punta,.sb-filo.tira .sb-filo-scia{animation:none}
+  @media (prefers-reduced-motion: reduce){.sb-filo-punta,.sb-filo-scia,.sb-filo-poi,.sb-bollino.neg{animation:none}}
   /* la linguetta € Euro / ₮ USDT sopra il tasto $₿aratto (8 dic 2026, bozza B) */
   .sb-con-ling{display:flex;flex-direction:column;align-items:center}
   .sb-ling{display:flex;gap:4px;padding:4px 6px 3px;margin-bottom:-1px;border:1.5px solid rgba(247,147,26,.55);
@@ -19376,6 +19412,10 @@ document.getElementById('cartello')?.remove();</script>
       <span id="paccoSpedGratis"></span>
       <span id="paccoSconto"></span>
     </div>
+    <!-- IL FILO DI LUCE DI $₿ARATTO (9 dic 2026, cantiere
+         carrello-commissione): la commissione di adesso e quella da una
+         spesa piu' grande; lo riempie paccoFilo() -->
+    <div id="paccoFilo"></div>
     </div><!-- /.pacco-appiccicato -->
     <!-- IL CARRELLO RITROVATO (6 ott 2026): cosa e' cambiato mentre
          aspettava — l'annuncio che non c'e' piu', i pezzi scesi, il
@@ -22713,6 +22753,24 @@ document.getElementById('cartello')?.remove();</script>
     <h3>Come funziona <span class="logo-sb">$<span class="b">B</span>aratto</span></h3>
     <div id="sbarattoInfoCorpo" style="margin-bottom:14px"></div>
     <button class="btn orange" onclick="closeSheet()">Ho capito</button>
+  </div>
+
+  <!-- LA COMMISSIONE DI $₿ARATTO e IL CONSIGLIO DEL CARRELLO (9 dic 2026,
+       cantiere carrello-commissione; testi approvati da Andrea): il tocco
+       sul bollino del tasto nero e quello sul 5% del filo di luce. I corpi
+       li scrivono apriSbarattoCommissione e apriSbarattoConsiglio. -->
+  <div class="sheet" id="sbCommSheet">
+    <div class="grab"></div>
+    <h3>La commissione di <span class="logo-sb">$<span class="b">B</span>aratto</span></h3>
+    <div id="sbCommCorpo" class="sb-comm-corpo"></div>
+    <button class="btn orange" onclick="closeSheet()">Ho capito</button>
+  </div>
+  <div class="sheet" id="sbConsiglioSheet">
+    <div class="grab"></div>
+    <h3 id="sbConsiglioTit"></h3>
+    <div id="sbConsiglioCorpo" class="sb-comm-corpo"></div>
+    <button class="btn orange" onclick="sbarattoRiempi()">🛒 Riempi il carrello</button>
+    <button class="btn ghost" style="margin-top:8px" onclick="closeSheet()">Più tardi</button>
   </div>
 
   <!-- (8 dic 2026) i tre passi delle due card piccole di Barattozon nel P2P -->
@@ -39501,6 +39559,7 @@ function aggiornaBarraCompra(view){
 const ALTRI_PAGINA = 10;   // il tetto della tendina (26 nov 2026): prima era la pagina dello scroll infinito
 let altriPag = {id:null, chi:null, cursore:null, caricando:false};
 let altriGiro = 0;
+let carrelloAltriDi = 0;    // l'annuncio la cui scheda ha «Altri articoli» col carrello (9 dic 2026)
 
 async function sezioneAltriOggetti(l){
   /* il giro si alza PRIMA della guardia `mio`: se una pagina in volo
@@ -39662,6 +39721,8 @@ async function sezioneAltriOggetti(l){
       ${haAltri ? `<button class="btn ghost altri-tutto" onclick="apriNegozioDaAnnuncio()">Vedi tutto il negozio ›</button>` : ''}` : ''}
     </section>`);
   const posto = el('escrowCarrello');
+  /* il filo di luce della cassa consiglia il carrello solo qui (9 dic 2026) */
+  carrelloAltriDi = promoOk && altri.length && !VETRINA && !DEMO ? l.id : 0;
   if (posto && promoOk)
     posto.innerHTML = '<button type="button" class="btn ghost escrow-carrello" onclick="apriPacco()">🛒 Aggiungi al carrello</button>';
   armaViste();
@@ -42022,7 +42083,10 @@ function renderAcquisto(){
   const circa = (p.stima || (stradaSel && stradaSel.stima)) ? '≈ ' : '';
   /* la cassa che propone $₿aratto: il toggle del conto e' come paghi, e
      in sats il conto si legge in sats (5 dic 2026, vedi toggleValuta) */
-  const sbLegato = (!st.chiuso && viaOk && d.tipo==='mono' && tot > 0
+  /* $₿aratto anche nel carrello di un negozio (9 dic 2026, cantiere
+     carrello-commissione): con la leva del consiglio */
+  const sbOk = d.tipo==='mono' || (d.tipo==='set' && mySbarattoConsiglio);
+  const sbLegato = (!st.chiuso && viaOk && sbOk && tot > 0
                     && typeof viaEuroTasto==='function' && viaEuroTasto(tot, 'cassa'))
                    ? viaEuroOfferta(tot) : null;
   /* la rete on-chain (9 dic 2026): solo sul singolo, dove la porta ⛓️ si
@@ -42110,7 +42174,7 @@ function renderAcquisto(){
   const barraDa = barreCattura(box);
   box.innerHTML = `${articoli}${rigaPremioOmaggio(primo && primo.negozio)}${accQta}${cassettoScelteAcquisto(d)}${fila}${tornaCarrello}${vie}${note}${cassettoDomandeAcquisto(d)}${cassettoNota}${cassettoCodice}
     <div class="section-label conto-tit">Il conto${toggleValuta(sbLegato)}</div>
-    <div class="ctrl-conto">${(viaOk && d.tipo==='mono' && !st.chiuso
+    <div class="ctrl-conto">${(viaOk && sbOk && !st.chiuso
       && typeof viaEuroContoEuro==='function'
       && viaEuroContoEuro(tot, sped, viaOk && !sped && (d.via==='casa' || d.via==='punto'),
                           stradaSel && {tot: stradaSel.totale_eur||0, sped: stradaSel.spedizione_eur||0})) || conto}</div>
@@ -42118,7 +42182,7 @@ function renderAcquisto(){
       ${/* A CONTO CHIUSO «PAGA» E' SPENTO, e come nello scheletro
             NON porta l'id acqCompra: quello e' il bottone che paga. */
         viaOk ? viaEuroAccanto(`<button class="btn orange" id="acqCompra" onclick="ctaAcquisto()">Paga</button>`,
-                               d.tipo==='mono' ? tot : 0)
+                               sbOk ? tot : 0)
               : `<button class="btn orange" disabled>Paga</button>`}
       ${secondari}
     </div>`;
@@ -43667,6 +43731,22 @@ function aggiornaBarraPacco(){
      scattata mentre l'altra no. */
   aggiornaInvitoSconto(tot);
   aggiornaInvitoSpedGratis(tot);
+  paccoFilo(tot);
+}
+/* IL FILO DI LUCE NEL CARRELLO (9 dic 2026): con le regole del carrello
+   (solo Lightning, niente salvadanai, niente sconto), a chi paga in euro.
+   Senza il libro lo si legge e si ridisegna. */
+function paccoFilo(tot){
+  const box = el('paccoFilo');
+  if (!box) return;
+  box.innerHTML = '';
+  if (!mySbarattoConsiglio || !(tot > 0) || typeof viaEuroInEuro !== 'function' || !viaEuroInEuro()) return;
+  const prima = viaEuroCarrello;
+  viaEuroCarrello = true;
+  let o = null;
+  try { o = viaEuroOfferta(tot); } finally { viaEuroCarrello = prima; }
+  if (!o) { viaEuroLibro(() => { if (el('view-pacco')?.classList.contains('active')) aggiornaBarraPacco(); }); return; }
+  box.innerHTML = sbarattoFilo(tot, o, 'pacco');
 }
 /* ---- LA REGOLA DELLO SCONTO, GIUDICE UNICO DEL CLIENT (ago 2026) ----
    Il criterio arriva dal server insieme alle due soglie, che si
@@ -46874,6 +46954,8 @@ function closeSheet(){
   el('nostrGuidaSheet').classList.remove('open');
   el('walletGuidaSheet').classList.remove('open');
   el('viaEuroSheet').classList.remove('open');
+  el('sbCommSheet').classList.remove('open');        /* la commissione $₿aratto (9 dic 2026) */
+  el('sbConsiglioSheet').classList.remove('open');   /* il consiglio del carrello (9 dic 2026) */
   el('linkPagSheet').classList.remove('open');
   el('collegaSheet').classList.remove('open');
   el('nwcConfermaSheet').classList.remove('open');
@@ -96491,8 +96573,19 @@ let myViaEuroMax = 0;       // il tetto in euro, da /api/me (100)
 let myViaEuroTettoSats = 0; // il tetto in sats del giroconto, da /api/me (0 = non detto)
 let myViaEuroOc = false;    // anche gli ordini P2P on-chain (27 nov 2026), da /api/me
 let myViaEuroUsdt = false;  // anche in USDT (7 dic 2026, sbaratto-usdt), da /api/me
+let mySbarattoConsiglio = false;  // bollino, filo e carrello (9 dic 2026, carrello-commissione), da /api/me
 let viaEuroSats = 0;        // il totale dell'ordine dell'ultima porta accesa
 let viaEuroLibroTentato = 0;
+/* IL CARRELLO DI UN NEGOZIO (9 dic 2026, cantiere carrello-commissione):
+   acceso mentre la cassa e' quella del carrello. Il carrello paga SOLO
+   con un ordine Lightning del libro: niente salvadanai, niente on-chain,
+   niente sconto di chi vende (lo sconto e' di un articolo, il carrello ne
+   ha tanti) — il server fa lo stesso conto. */
+let viaEuroCarrello = false;
+function viaEuroNelCarrello(){
+  return viaEuroCarrello || !!(acqDati && acqDati.tipo === 'set'
+    && el('view-acquisto') && el('view-acquisto').classList.contains('active'));
+}
 /* i metodi di chi compra senza sats: i VELOCI in euro (25 nov 2026,
    Andrea: «Tutti i veloci»; erano solo SEPA Instant e Satispay). I lenti
    no: il deposito dell'oggetto dura 4 ore e un bonifico di giorni lo
@@ -96779,6 +96872,199 @@ function viaEuroPriorita(o){
       && euroBloccoAutoP2P(o) <= tetto) return 1;
   return f && f.veloce === true ? 2 : 3;
 }
+/* ═══ LA COMMISSIONE DI $₿ARATTO IN VISTA E IL CONSIGLIO DEL CARRELLO ═══
+   (9 dic 2026, cantiere carrello-commissione; Andrea: «mettere sempre
+   visibile la commissione di sbaratto attuale», «quando il premio e'
+   negativo mostrarlo ancora piu' visibilmente», e «sbaratto deve capire
+   da solo quanto consigliare di aggiungere nel carrello per ottenere una
+   commissione piu' favorevole»). Tutto approvato in foto e video il 9
+   dic sera, dopo molti giri (niente pillole, niente frasi lunghe, niente
+   manina):
+   - IL BOLLINO sul tasto nero: la commissione di adesso, «14%»; verde se
+     e' negativa («−1%»: si paga meno che in sats). Il tocco apre il
+     foglio che la spiega.
+   - IL FILO DI LUCE sotto il tasto: «14%» a sinistra, una linea sottile
+     col pallino che scivola un poco verso destra e torna (Andrea:
+     «leggermente meno» del primo video), «5% · 103 €» a destra. Si
+     porta il pallino fino al 5%, o si tocca il 5%, e si apre il foglio
+     «Riempi il carrello».
+   LA COMMISSIONE e' quanto si paga IN PIU' del prezzo in sats: la cifra
+   dell'offerta (premio, meta' commissione P2P, margine, arrotondamento,
+   sconto di chi vende, rete on-chain: tutto) sul valore dei sats al
+   cambio di adesso, nella valuta dell'offerta. Il gemello della home e'
+   `sbarattoCostoMin` (il thread del tasto in home): quello dice «da
+   quanto» senza una cifra, questo il costo vero di QUESTA cifra.
+   IL CONSIGLIO prova cifre piu' grandi, fino al doppio di adesso, col
+   libro che c'e' e SOLO dove il carrello paga (Lightning, niente
+   salvadanai, niente sconto: `viaEuroCarrello`), e propone la cifra
+   piu' piccola con la commissione piu' bassa — solo se scende di almeno
+   tre punti. PURE sul libro letto (nessuna richiesta parte da qui). */
+const SBARATTO_CONSIGLIO_PUNTI = 3;   // la commissione scende almeno di tanto
+const SBARATTO_CONSIGLIO_FINO = 2;    // si prova al piu' il doppio della spesa
+const SBARATTO_CONSIGLIO_PASSI = 40;  // i gradini della prova (2,5% l'uno)
+/* {pct, euro} di un'offerta `o` per una spesa di `sats`, o null */
+function sbarattoPctDi(o, sats){
+  if (!o || !(sats > 0) || !(Number(o.euro) > 0)) return null;
+  const per = viaEuroPerSat(viaEuroFiat(o));
+  if (!(per > 0)) return null;
+  return {pct: (Number(o.euro) / (sats * per) - 1) * 100, euro: Number(o.euro)};
+}
+/* la commissione per una spesa di `sats` in `valuta`, col libro di adesso */
+function sbarattoCostoPct(sats, valuta){
+  if (!(sats > 0)) return null;
+  return sbarattoPctDi(viaEuroOffertaIn(sats, valuta), sats);
+}
+/* «14%», «4,5%», «−0,8%», «0%»: interi da 10 in su, un decimale sotto */
+function sbarattoPctTesto(p){
+  const a = Math.abs(Number(p) || 0);
+  const r = a >= 10 ? Math.round(a) : Math.round(a * 10) / 10;
+  if (!(r > 0)) return '0%';
+  return (p < 0 ? '−' : '') + String(r).replace('.', ',') + '%';
+}
+/* negativa vuol dire davvero meno (non uno zero arrotondato) */
+function sbarattoPctNeg(p){
+  return sbarattoPctTesto(p).charAt(0) === '−';
+}
+/* IL CONSIGLIO: {ora, poi, sats, cifra, manca, segno} o null. `ora` e'
+   la commissione di adesso (quella del tasto), `poi` quella da `cifra`
+   in su (la spesa, nella valuta dell'offerta), `manca` quanto aggiungere */
+function sbarattoConsiglio(sats, o){
+  if (!mySbarattoConsiglio || !(sats > 0) || !o) return null;
+  const valuta = viaEuroFiat(o);
+  const per = viaEuroPerSat(valuta);
+  const ora = sbarattoPctDi(o, sats);
+  if (!ora || !(per > 0)) return null;
+  const prima = viaEuroCarrello;
+  viaEuroCarrello = true;
+  try {
+    const gradino = k => Math.ceil(sats * (1 + (SBARATTO_CONSIGLIO_FINO - 1) * k / SBARATTO_CONSIGLIO_PASSI));
+    let meglio = null;
+    for (let k = 1; k <= SBARATTO_CONSIGLIO_PASSI; k++) {
+      const s = gradino(k);
+      const c = sbarattoCostoPct(s, valuta);
+      if (!c || c.pct > ora.pct - SBARATTO_CONSIGLIO_PUNTI) continue;
+      /* il piu' basso; a meno di mezzo punto vince la spesa piu' piccola */
+      if (!meglio || c.pct < meglio.pct - 0.5) meglio = {pct: c.pct, s: s, k: k};
+    }
+    if (!meglio) return null;
+    /* la spesa piu' piccola che ci arriva, fra il gradino prima e questo */
+    let giu = meglio.k > 1 ? gradino(meglio.k - 1) : sats, su = meglio.s;
+    const basta = c => c && c.pct <= meglio.pct + 0.5;
+    while (su - giu > Math.max(1, Math.floor(sats / 2000))) {
+      const mezzo = Math.floor((giu + su) / 2);
+      if (basta(sbarattoCostoPct(mezzo, valuta))) su = mezzo; else giu = mezzo;
+    }
+    const poi = sbarattoCostoPct(su, valuta) || meglio;
+    return {ora: ora.pct, poi: poi.pct, sats: su,
+            cifra: Math.ceil(su * per - 1e-9),
+            manca: Math.max(1, Math.ceil((su - sats) * per - 1e-9)),
+            segno: viaEuroSegno(o)};
+  } finally { viaEuroCarrello = prima; }
+}
+/* L'ultimo bollino e l'ultimo filo disegnati: li leggono i due fogli */
+let sbarattoCommVista = null;     // {pct}
+let sbarattoConsiglioVisto = null; // il consiglio del filo, + {dove}
+/* IL BOLLINO, sopra il tasto nero (a destra, come la bozza approvata) */
+function sbarattoCommBollino(o, sats){
+  if (!mySbarattoConsiglio) return '';
+  const c = sbarattoPctDi(o, sats);
+  if (!c) return '';
+  sbarattoCommVista = {pct: c.pct};
+  const t = sbarattoPctTesto(c.pct);
+  return '<button type="button" class="sb-bollino' + (sbarattoPctNeg(c.pct) ? ' neg' : '')
+    + '" onclick="apriSbarattoCommissione()" aria-label="Commissione $₿aratto ' + t + ': cosa vuol dire">'
+    + t + '</button>';
+}
+/* IL FOGLIO DEL BOLLINO (testi approvati da Andrea il 9 dic 2026) */
+function apriSbarattoCommissione(){
+  haptic();
+  const v = sbarattoCommVista;
+  if (!v) return;
+  const neg = sbarattoPctNeg(v.pct);
+  const t = sbarattoPctTesto(Math.abs(v.pct));
+  el('sbCommCorpo').innerHTML =
+      '<p><b>' + (neg ? sbarattoPctTesto(v.pct) : t) + '</b> è quanto paghi '
+      + (neg ? 'in meno' : 'in più') + ' del prezzo in sats.</p>'
+    + '<p>La prende chi ti vende i sats, più una piccola quota di Barattolo.</p>'
+    + '<p>Cambia ogni momento con le offerte del P2P. Con importi più alti trovi spesso offerte migliori.</p>'
+    + '<p class="sb-comm-verde">Se il bollino è verde, paghi meno che in sats.</p>';
+  el('sheetBg').classList.add('open');
+  el('sbCommSheet').classList.add('open');
+}
+/* IL FILO DI LUCE. `dove`: 'cassa' (un articolo: il carrello si apre
+   con questo dentro), 'set' (la cassa del carrello: si torna al
+   carrello), 'pacco' (la pagina del carrello: si resta) */
+function sbarattoFilo(sats, o, dove){
+  const c = sbarattoConsiglio(sats, o);
+  if (!c) return '';
+  sbarattoConsiglioVisto = Object.assign({dove: dove}, c);
+  const fatto = Math.max(6, Math.min(90, Math.round(100 * sats / c.sats)));
+  return '<div class="sb-filo" style="--sb-filo-p:' + fatto + '%">'
+    + '<span class="sb-filo-ora">' + sbarattoPctTesto(c.ora) + '</span>'
+    + '<div class="sb-filo-pista" onpointerdown="sbFiloGiu(event)" aria-hidden="true">'
+    +   '<div class="sb-filo-linea"><i class="sb-filo-riemp"></i>'
+    +   '<span class="sb-filo-punta"><span class="sb-filo-scia"></span></span></div></div>'
+    + '<button type="button" class="sb-filo-poi" onclick="apriSbarattoConsiglio()">'
+    +   sbarattoPctTesto(c.poi) + ' <em>· ' + c.cifra + ' ' + esc(c.segno) + '</em></button>'
+    + '</div>';
+}
+/* LO SCORRIMENTO: il pallino segue il dito; arrivato in fondo apre il
+   foglio, lasciata prima torna al suo posto. Il tocco sul 5% fa lo stesso. */
+function sbFiloGiu(ev){
+  const pista = ev.currentTarget;
+  const filo = pista && pista.closest('.sb-filo');
+  if (!filo || !sbarattoConsiglioVisto) return;
+  const r = pista.getBoundingClientRect();
+  if (!(r.width > 0)) return;
+  filo.classList.add('tira');
+  let aperto = false;
+  const sposta = e => {
+    const p = Math.max(0, Math.min(100, (e.clientX - r.left) / r.width * 100));
+    filo.style.setProperty('--sb-filo-p', p + '%');
+    if (p >= 92 && !aperto) { aperto = true; fine(); apriSbarattoConsiglio(); }
+  };
+  const fine = () => {
+    window.removeEventListener('pointermove', sposta);
+    window.removeEventListener('pointerup', fine);
+    window.removeEventListener('pointercancel', fine);
+    filo.classList.remove('tira');
+    filo.style.removeProperty('--sb-filo-p');
+  };
+  window.addEventListener('pointermove', sposta);
+  window.addEventListener('pointerup', fine);
+  window.addEventListener('pointercancel', fine);
+  sposta(ev);
+}
+/* IL FOGLIO DEL FILO (testi approvati da Andrea il 9 dic 2026) */
+function apriSbarattoConsiglio(){
+  haptic();
+  const c = sbarattoConsiglioVisto;
+  if (!c) return;
+  const l = currentListing;
+  const chi = c.dove === 'cassa'
+    ? (l && l.seller && l.seller !== '—' ? l.seller : '')
+    : nomeVenditoreCarrello();
+  const poi = sbarattoPctTesto(c.poi);
+  el('sbConsiglioTit').innerHTML = 'Paghi il <span class="sb-comm-g">' + poi + '</span> invece del '
+    + sbarattoPctTesto(c.ora);
+  el('sbConsiglioCorpo').innerHTML =
+      '<p>Le offerte più convenienti partono da <b>' + c.cifra + '&nbsp;' + esc(c.segno) + '</b>.</p>'
+    + '<p>Aggiungi altri <b>' + c.manca + '&nbsp;' + esc(c.segno) + '</b> di articoli dal negozio'
+    + (chi && chi !== 'un altro venditore' ? ' di ' + esc(chi) : '')
+    + ' e la commissione scende al ' + poi + '.</p>';
+  el('sheetBg').classList.add('open');
+  el('sbConsiglioSheet').classList.add('open');
+}
+/* «🛒 Riempi il carrello»: dalla cassa di un articolo il carrello si apre
+   con lui dentro; dalla cassa del carrello si torna al carrello; nel
+   carrello si resta, coi pezzi del negozio sotto */
+function sbarattoRiempi(){
+  const c = sbarattoConsiglioVisto;
+  closeSheet();
+  if (!c) return;
+  if (c.dove === 'cassa') { apriPacco(); return; }
+  if (c.dove === 'set') { navIndietro(); return; }
+}
 /* LO SCONTO PER ARTICOLO (7 dic 2026, cantiere sbaratto-articolo; piano
    approvato da Andrea, «la A»): chi vende sceglie il tetto anche per un
    articolo solo, dal foglio del suo annuncio, e l'articolo VINCE sul
@@ -96960,11 +97246,14 @@ function viaEuroPagaIn(){
 }
 function viaEuroOffertaIn(sats, valuta){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
+  const carrello = typeof viaEuroNelCarrello === 'function' && viaEuroNelCarrello();
+  /* il carrello col $₿aratto: la leva del consiglio (9 dic 2026) */
+  if (carrello && !mySbarattoConsiglio) return null;
   /* I SALVADANAI DI VENDITA (4 dic 2026) entrano nella stessa scelta,
      vestiti da ordini del libro: bastano loro, anche se il libro tace */
-  const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];
+  const sd = !carrello && typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];
   /* ...e quelli on-chain (7 dic 2026), per un oggetto pagato on-chain */
-  const so = typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) ? sdOcOfferte.length : 0;
+  const so = !carrello && typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) ? sdOcOfferte.length : 0;
   if (!p2pLibro && !sd.length && !so) return null;
   const perSat = viaEuroPerSat(valuta);
   if (!(perSat > 0)) return null;
@@ -96981,8 +97270,8 @@ function viaEuroOffertaIn(sats, valuta){
   const o = (lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats, perSat, fee, viaEuroMieiVivi(ordiniP2P()), viaEuroNonHo,
                           valuta, viaEuroMetodiDi(valuta),
                           typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
-                          viaEuroSconto(), viaEuroPriorita) : null)
-    || ((p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);
+                          carrello ? null : viaEuroSconto(), viaEuroPriorita) : null)
+    || (!carrello && (p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);
   if (!o) return null;
   /* il tetto in euro vale per gli euro; in franchi non c'e' (Andrea) */
   /* ...e dal 27 nov 2026 il tetto in euro e' tolto di serie (Andrea: «leviamo
@@ -97168,12 +97457,26 @@ function viaEuroAccanto(paga, sats){
     + '" onclick="viaEuroScegli(true)">' + (usdt ? VIA_EURO_ICO_USDT + ' Paghi in USDT' : chf ? 'Paghi in franchi' : '€ Paghi in euro') + etichetta + '</button></div>'
     + (euro && linguetta ? '<div class="sb-con-ling">' + linguetta : '')
     + (euro
-      ? '<button type="button" class="btn-sbaratto" onclick="apriViaEuro(\'cassa\')" aria-label="Sbaratto, paghi '
+      /* IL BOLLINO DELLA COMMISSIONE (9 dic 2026, cantiere
+         carrello-commissione): sopra il tasto, a destra */
+      ? '<div class="sb-tasto">' + (typeof sbarattoCommBollino === 'function' ? sbarattoCommBollino(o, sats) : '')
+        + '<button type="button" class="btn-sbaratto" onclick="apriViaEuro(\'cassa\')" aria-label="Sbaratto, paghi '
         + o.euro + ' ' + segno + '"><span class="stella" aria-hidden="true"></span>' + viaEuroLogo()
-        + '<span class="cifra-sb">' + o.euro + ' ' + segno + '</span></button>'
+        + '<span class="cifra-sb">' + o.euro + ' ' + segno + '</span></button></div>'
         + (linguetta ? '</div>' : '')
         + '<div class="sb-nota">' + nota + ' · chi vende riceve sats</div>'
+        + (typeof viaEuroFiloCassa === 'function' ? viaEuroFiloCassa(sats, o) : '')
       : paga);
+}
+/* IL FILO DI LUCE NELLA CASSA (9 dic 2026): nella cassa del carrello
+   sempre; nella cassa di un articolo solo se il negozio ha altri pezzi
+   e questo puo' entrare nel carrello (sennò il consiglio non ha strada) */
+function viaEuroFiloCassa(sats, o){
+  if (!mySbarattoConsiglio || !acqDati || !(sats > 0)) return '';
+  if (acqDati.tipo === 'set') return acqDati.accordoId ? '' : sbarattoFilo(sats, o, 'set');
+  const l = currentListing;
+  if (!l || carrelloAltriDi !== l.id || motivoEsclusione(l)) return '';
+  return sbarattoFilo(sats, o, 'cassa');
 }
 /* una moneta della linguetta: si paga in quella valuta, e la scelta
    resta sul telefono */
@@ -97330,10 +97633,20 @@ async function viaEuroContinua(){
   if (viaEuroSoId(s.id)) return viaEuroContinuaSo(s);
   /* un salvadanaio di vendita: niente presa, l'ordine nasce subito (4 dic 2026) */
   if (viaEuroSdId(s.id)) return viaEuroContinuaSd(s);
-  const offAcc = offertaAccettataPer(l.id, true);
+  /* IL CARRELLO DI UN NEGOZIO (9 dic 2026, cantiere carrello-commissione):
+     il corpo e' quello di startBuySet, righe e accordo compresi */
+  const set = !!(acqDati && acqDati.tipo === 'set') && viaEuroNelCarrello();
+  const offAcc = set ? null : offertaAccettataPer(l.id, true);
+  const accId = set ? (acqDati.accordoId || 0) : 0;
   viaEuroInCorso[s.id] = {
     totale: viaEuroSats,
-    corpo: Object.assign({annuncio_id: l.id,
+    corpo: set
+      ? Object.assign({righe: [...setScelte].map(([id, qta]) => ({annuncio_id: id,
+                         quantita: qta, offerta_id: accId ? 0
+                           : (offertaAccettataPer(id, true)?.id || 0)}))},
+                      corpoConsegna(),
+                      accId ? {offerta_carrello_id: accId} : corpoCodiceSconto())
+      : Object.assign({annuncio_id: l.id,
                           quantita: (acqDati && acqDati.qta) || qtaScelta,
                           offerta_id: offAcc ? offAcc.id : 0},
                          corpoConsegna(), corpoCodiceSconto())
@@ -97342,7 +97655,7 @@ async function viaEuroContinua(){
   await eseguiPresaP2P(s.id, s.euro, s.metodo, {dietro: true});
   const o = ordiniP2P()[s.id];
   if (o && !o.viaEuro) {
-    o.viaEuro = {annuncio: l.id, totale: viaEuroSats};
+    o.viaEuro = {annuncio: set ? 0 : l.id, totale: viaEuroSats};
     scriviOrdineP2P(o);
   }
   /* ...e il foglio segue lo scambio, un passo alla volta: PRIMA del
@@ -144591,6 +144904,7 @@ async function avvia(){
     myViaEuroTettoSats = Math.max(0, Math.floor(Number(me.via_euro_tetto_sats) || 0));
     myViaEuroOc = !!me.via_euro_onchain;
     myViaEuroUsdt = !!me.via_euro_usdt;
+    mySbarattoConsiglio = !!me.sbaratto_consiglio;
     /* ...e lo sconto Sbaratto (3 dic 2026) */
     mySbaratto = Math.max(0, Math.floor(Number(me.sbaratto_sconto) || 0));
     mySbarattoCassetto = !!me.sbaratto_cassetto;

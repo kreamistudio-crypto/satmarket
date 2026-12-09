@@ -49892,6 +49892,15 @@ def _leve_stato():
                   acceso="l'interruttore lo vede solo un moderatore: per gli "
                          "altri è come spento",
                   spento="l'interruttore lo vede chiunque (se la leva è accesa)"),
+            # LA COMMISSIONE IN VISTA (9 dic 2026, cantiere carrello-commissione)
+            _leva("$₿aratto: commissione sul tasto, consiglio del carrello e carrello",
+                  "SBARATTO_CONSIGLIO", SBARATTO_CONSIGLIO,
+                  acceso="sul tasto $₿aratto c'è il bollino con la commissione "
+                         "(verde se negativa); sotto, il filo «14% → 5% · 103 €» "
+                         "dice da che cifra si paga meno e apre il carrello; "
+                         "$₿aratto si usa anche sul carrello di un negozio",
+                  spento="la cassa di prima: niente bollino né filo, e il "
+                         "carrello si paga solo in sats"),
             # IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio)
             _leva("«🐷 Salvadanaio di vendita» per chi vende sats",
                   "SALVADANAIO_ATTIVO", SALVADANAIO_ATTIVO,
@@ -57964,17 +57973,20 @@ def _riservati(con, annuncio_id: int) -> int:
     cosi' la prima resta sull'indice caldo idx_ordini_annuncio."""
     soglia = int(time.time()) - 1800
     # ...o la fattura lunga del giroconto ancora viva (vedi
-    # GIROCONTO_FATTURA_SECONDI): solo i mono, il giroconto non fa set
+    # GIROCONTO_FATTURA_SECONDI)
     mono = con.execute(
         "SELECT COALESCE(SUM(quantita),0) AS n FROM ordini "
         "WHERE annuncio_id=? AND stato='creato' AND "
         "(creato>=? OR COALESCE(fattura_scade,0)>=?)",
         (annuncio_id, soglia, soglia + 900)).fetchone()["n"]
+    # ...e dal 9 dic 2026 anche i set: il carrello pagato con $₿aratto
+    # ha la fattura lunga, e i pezzi restano suoi finche' e' viva
     nei_set = con.execute(
         "SELECT COALESCE(SUM(r.quantita),0) AS n FROM ordine_righe r "
         "JOIN ordini o ON o.id=r.ordine_id "
-        "WHERE r.annuncio_id=? AND o.stato='creato' AND o.creato>=?",
-        (annuncio_id, soglia)).fetchone()["n"]
+        "WHERE r.annuncio_id=? AND o.stato='creato' AND "
+        "(o.creato>=? OR COALESCE(o.fattura_scade,0)>=?)",
+        (annuncio_id, soglia, soglia + 900)).fetchone()["n"]
     # ...e l'on-chain (23 ott 2026): un indirizzo in attesa prenota come
     # una fattura viva, per tutta la sua finestra. La tabella nasce col
     # primo gesto on-chain: dove non c'e', non c'e' niente da contare.
@@ -58829,10 +58841,30 @@ async def _compra_set(user: dict, d: dict) -> dict:
         con.close()
         raise HTTPException(429, MSG_ORDINI_APERTI)
     cf = cassaforte_nuova()
+    # $₿ARATTO NEL CARRELLO (9 dic 2026, cantiere carrello-commissione):
+    # le stesse cinture del mono — cassaforte nodo, tetto in sats, la
+    # cifra di Mostro che copre il totale (l'avanzo entra e va a chi
+    # vende) — e la fattura lunga quanto serve a Mostro, senza hold.
+    # Niente sconto di chi vende: la cifra o copre, o e' fuori misura.
+    # (compra() ha gia' lasciato passare solo un giroconto a righe con la
+    # leva accesa e la porta aperta per chi compra.)
+    giroconto = d.get("metodo") == "giroconto"
+    if giroconto:
+        sats_g = d.get("sats_giroconto")
+        if (isinstance(sats_g, bool) or not isinstance(sats_g, int)
+                or sats_g <= 0 or cf != CASSAFORTE_NODO
+                or 0 < GIROCONTO_TETTO_SATS < sats_g):
+            con.close()
+            raise HTTPException(400, "Giroconto non disponibile")
+        if not giroconto_cifra_giusta(totale, sats_g, cambio_noto_ora()):
+            con.close()
+            raise HTTPException(409, "Giroconto: cifra fuori misura")
+        totale = sats_g
     inv = await crea_invoice_escrow(
         totale, f"Barattolo escrow set: {primo[:25]} +{len(righe) - 1} "
                 f"({len(righe)} oggetti)", cassaforte=cf,
-        **globals().get("_mhold_kw", lambda c: {})(cf))
+        **({"expiry": GIROCONTO_FATTURA_SECONDI} if giroconto
+           else globals().get("_mhold_kw", lambda c: {})(cf)))
     # Il ricontrollo che fa fede, per OGNI riga (il patto del mono:
     # da qui all'INSERT nessun await, e nessun DML prima — l'offerta
     # scaduta qui sopra committa e solleva subito). Fallita una riga,
@@ -58925,6 +58957,12 @@ async def _compra_set(user: dict, d: dict) -> dict:
     if _indirizzo_confermato(d, ind):
         con.execute("UPDATE ordini SET indirizzo_confermato_il=? "
                     "WHERE id=?", (int(time.time()), ordine_id))
+    # LA FATTURA LUNGA del giroconto e lo scambio che la salda, come nel
+    # mono: stessa transazione, niente await
+    if giroconto:
+        con.execute("UPDATE ordini SET fattura_scade=? WHERE id=?",
+                    (adesso + GIROCONTO_FATTURA_SECONDI, ordine_id))
+        _lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)
     for r in righe:
         con.execute(
             "INSERT INTO ordine_righe(ordine_id,annuncio_id,quantita,"
@@ -60258,7 +60296,16 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # app (il metodo lo chiede solo la sua schermata, a porta aperta): e'
     # la cintura per il body scritto a mano.
     giroconto = d.get("metodo") == "giroconto"
-    if giroconto and (not giroconto_attivo() or not d.get("annuncio_id")):
+    # ...e dal 9 dic 2026 (cantiere carrello-commissione) anche il
+    # CARRELLO di un negozio: una fattura per tutte le righe, saldata da
+    # UN ordine Lightning del libro. Niente salvadanaio (si salda un
+    # oggetto alla volta) e niente sconto di chi vende (e' di un articolo).
+    giroconto_set = (giroconto and not d.get("annuncio_id")
+                     and isinstance(d.get("righe"), list))
+    if giroconto and (not giroconto_attivo() or not (
+            d.get("annuncio_id")
+            or (giroconto_set and globals().get("SBARATTO_CONSIGLIO", False)
+                and via_euro_ammesso(user["id"])))):
         raise HTTPException(400, "Giroconto non disponibile")
     # ...e la cifra che Mostro ha chiesto (vedi giroconto_cifra_giusta)
     sats_giroconto = d.get("sats_giroconto") if giroconto else 0
@@ -60272,7 +60319,8 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # vede subito dove mandare gli euro. Vedi «IL SALVADANAIO DI VENDITA».
     sd_conto = d.get("salvadanaio") if giroconto else None
     salvadanaio = sd_conto is not None
-    if salvadanaio and not (salvadanaio_attivo() and via_euro_ammesso(user["id"])):
+    if salvadanaio and (giroconto_set or not (salvadanaio_attivo()
+                                              and via_euro_ammesso(user["id"]))):
         raise HTTPException(400, "Giroconto non disponibile")
     # Il SET (lug 2026): col body a righe si passa dal ramo dedicato;
     # con annuncio_id tutto e' l'acquisto di sempre, byte per byte.
@@ -69444,6 +69492,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["via_euro_onchain"] = via_euro_onchain_ammesso(user["id"])
     # ...e in USDT (7 dic 2026, cantiere sbaratto-usdt)
     profilo["via_euro_usdt"] = via_euro_usdt_ammesso(user["id"])
+    # ...e la commissione in vista col consiglio del carrello (9 dic 2026,
+    # cantiere carrello-commissione): dove c'e' $₿aratto, e con la leva
+    profilo["sbaratto_consiglio"] = bool(SBARATTO_CONSIGLIO and profilo["via_euro"])
     # ...e il tasto «🔗 Link e QR di pagamento» sui propri annunci (29 nov
     # 2026, cantiere link-pagamento): dove c'e' lo Sbaratto, e con la leva
     profilo["link_pagamento"] = bool(LINK_PAGAMENTO and profilo["via_euro"])
@@ -144663,6 +144714,22 @@ try:
     VIA_EURO_USDT = bool(VIA_EURO_USDT)
 except ImportError:
     VIA_EURO_USDT = True
+
+
+# LA COMMISSIONE DI $₿ARATTO IN VISTA E IL CONSIGLIO DEL CARRELLO (9 dic
+# 2026, cantiere carrello-commissione; Andrea: «mettere sempre visibile la
+# commissione di sbaratto attuale» e «sbaratto deve capire da solo quanto
+# consigliare di aggiungere nel carrello per ottenere una commissione piu'
+# favorevole»): il bollino con la percentuale sul tasto $₿aratto (verde se
+# e' negativa), il foglio che la spiega, il filo di luce «14% → 5% · 103 €»
+# col suo foglio «Riempi il carrello», e $₿aratto anche sul carrello di un
+# negozio. Tutto il conto e' nel telefono, sul libro P2P che legge gia';
+# False = la cassa di prima (e il carrello senza $₿aratto).
+try:
+    from config import SBARATTO_CONSIGLIO
+    SBARATTO_CONSIGLIO = bool(SBARATTO_CONSIGLIO)
+except ImportError:
+    SBARATTO_CONSIGLIO = True
 
 
 def via_euro_usdt_ammesso(tg_id) -> bool:

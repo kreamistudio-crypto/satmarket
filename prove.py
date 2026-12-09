@@ -54423,7 +54423,9 @@ def prove_prezzo_accordo():
     # conto, che guarda se la porta ⛓️ si aprirebbe (`portaOnchainPossibile`).
     # Il decimo (9 dic 2026, cantiere offerta-onchain) e' l'ordine on-chain
     # della cassa (`onchainOrdineDallaCassa`), che ora porta l'offerta.
-    prova("...e lo scavalcano i dieci che parlano col server", 10,
+    # L'undicesimo (9 dic 2026, cantiere carrello-commissione) e' «Continua»
+    # di $₿aratto dal carrello, che manda le righe come startBuySet.
+    prova("...e lo scavalcano gli undici che parlano col server", 11,
           len([1 for r in mini.split("\n")
                if "offertaAccettataPer(" in r and ", true)" in r]))
 
@@ -63339,6 +63341,8 @@ LEVE_NEL_LIBRO = {
     "VIA_EURO_SOLO_ADMIN": "«Non hai sats?», pagare un oggetto in euro",
     "VIA_EURO_ONCHAIN": "«Non hai sats?», pagare un oggetto in euro",
     "VIA_EURO_USDT": "$₿aratto in USDT",
+    # il bollino della commissione e il consiglio del carrello (9 dic 2026)
+    "SBARATTO_CONSIGLIO": "La commissione di $₿aratto sul tasto e il consiglio del carrello",
     "SBARATTO_SCONTO_ATTIVO": "«$₿aratto: offri la commissione», lo sconto del cambio",
     "SALVADANAIO_ATTIVO": "«🐷 Salvadanaio di vendita»",
     "SALVADANAIO_SOLO_ADMIN": "«🐷 Salvadanaio di vendita»",
@@ -232666,9 +232670,17 @@ def prove_giroconto_interno():
           + _SORGENTE.count("\"(creato>=? OR COALESCE(fattura_scade,0)>=?) \""))
 
     cmp = pezzo("compra")
-    prova("la cassa: metodo «giroconto» solo a porta aperta e per un oggetto",
+    # (9 dic 2026, cantiere carrello-commissione) ...o per un carrello a
+    # righe, con la leva del consiglio e la porta di $₿aratto aperta a chi
+    # compra; mai col salvadanaio
+    prova("la cassa: metodo «giroconto» solo a porta aperta, per un oggetto "
+          "o per un carrello (leva e porta di chi compra), mai salvadanaio+carrello",
           True, 'giroconto = d.get("metodo") == "giroconto"' in cmp
-          and 'if giroconto and (not giroconto_attivo() or not d.get("annuncio_id")):' in cmp)
+          and 'if giroconto and (not giroconto_attivo() or not (\n'
+              '            d.get("annuncio_id")\n'
+              '            or (giroconto_set and globals().get("SBARATTO_CONSIGLIO", False)\n'
+              '                and via_euro_ammesso(user["id"])))):' in cmp
+          and 'if salvadanaio and (giroconto_set or not' in cmp)
     prova("...solo sulla cassaforte nodo e sotto il tetto (se c'e'), PRIMA "
           "della fattura", True,
           cmp.index("cf != CASSAFORTE_NODO\n                      or 0 < GIROCONTO_TETTO_SATS < sats_giroconto")
@@ -232800,10 +232812,13 @@ def prove_non_hai_sats():
     prova("...quello del QR sta subito sotto il codice, prima della fattura "
           "scritta", True,
           i_qr < mini.index('id="payViaEuro"') < mini.index('id="payInvoice"'))
+    # (9 dic 2026, cantiere carrello-commissione) ...e nel carrello di un
+    # negozio, con la leva del consiglio
     prova("...quello della cassa accanto a «Paga», col bottone di sempre "
-          "identico, solo sull'oggetto singolo", True,
+          "identico, sull'oggetto singolo e sul carrello con la leva", True,
           "viaEuroAccanto(`<button class=\"btn orange\" id=\"acqCompra\" onclick=\"ctaAcquisto()\">Paga</button>`,\n"
-          "                               d.tipo==='mono' ? tot : 0)" in mini)
+          "                               sbOk ? tot : 0)" in mini
+          and "const sbOk = d.tipo==='mono' || (d.tipo==='set' && mySbarattoConsiglio);" in mini)
     prova("il foglio si chiude con gli altri, e il tasto del QR si spegne a "
           "foglio chiuso e sull'on-chain", True,
           "el('viaEuroSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){")
@@ -232819,7 +232834,7 @@ def prove_non_hai_sats():
           True, "viaEuroInCorso[nuovo.id]) {\n    setTimeout(() => viaEuroDeposito(nuovo.id), 0);" in mini)
     prova("...l'indirizzo resta in memoria, mai nel telefono", True,
           "viaEuroInCorso[s.id] = {" in mini
-          and "o.viaEuro = {annuncio: l.id, totale: viaEuroSats};" in mini)
+          and "o.viaEuro = {annuncio: set ? 0 : l.id, totale: viaEuroSats};" in mini)
 
     # --- la pagina dell'ordine del mercatino (25 nov 2026) -------------------
     pdp = _fn_js(mini, "function pannelloDaPagare(o){")
@@ -232974,7 +232989,7 @@ console.log(JSON.stringify(r));
           rv.index("+ viaEuroRigaTempo(o)") < rv.index("onclick=\"viaEuroContinua()\"")
           and "rigaTempoPagareScambioP2P({stato: 'attivo', lato: 'compro', pagaEntro: 0," in rt
           and "if (!min || typeof rigaTempoPagareScambioP2P !== 'function') return '';" in rt
-          and "minutiPagareOrdineP2P : null,\n                          viaEuroSconto(), viaEuroPriorita) : null)" in mini
+          and "minutiPagareOrdineP2P : null,\n                          carrello ? null : viaEuroSconto(), viaEuroPriorita) : null)" in mini
           and "'Avrai <b>' + minutiPagareDetteP2P(min) + '</b> per inviare gli euro: il tempo parte quando chi vende ti dice dove mandarli.'" in mini)
 
     # --- i franchi: la valuta dal fuso, la scelta a mano, le parole ---------
@@ -233430,7 +233445,9 @@ console.log(JSON.stringify([a, viaEuroOrdiniPrendibili()]));
     # e per il bottone, sugli eventi e sul recapito
     prova("i fili: il deposito porta lo scambio, il server lo lega (anche alla "
           "fattura ripresentata), le frasi e il bottone lo leggono", True,
-          srv.count('_lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)') == 1
+          # (9 dic 2026) due: il mono e il carrello pagato con $₿aratto
+          srv.count('_lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)') == 2
+          and '_lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)' in pezzo("_compra_set")
           and 'if giroconto and _lega_via_euro(con, d.get("p2p_ordine"),' in srv
           and 'via_euro = _testo_via_euro(' in pezzo("_avvisi_evento_p2p")
           and "bottoni[tg] = _bottone_via_euro(n_ve)" in pezzo("_manda_evento_p2p")
@@ -237221,7 +237238,9 @@ console.log(JSON.stringify(r));
           and "return _Cassaforte(nome, LNBITS_NODO_URL, chiave, chiave)" in cc)
     prova("compra: il salvadanaio passa solo dalla porta di «Non hai sats?», a leva accesa",
           True, 'sd_conto = d.get("salvadanaio") if giroconto else None' in cp
-          and "salvadanaio_attivo() and via_euro_ammesso(user[\"id\"])" in cp)
+          # (9 dic 2026) ...e mai col carrello a righe
+          and "if salvadanaio and (giroconto_set or not (salvadanaio_attivo()\n"
+              "                                              and via_euro_ammesso(user[\"id\"]))):" in cp)
     prova("compra: le letture PRIMA della fattura, il blocco DOPO l'INSERT, nello "
           "stesso tratto senza await, e se il saldo non basta piu' l'ordine non nasce",
           True,
@@ -237398,7 +237417,8 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
     off = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")   # (7 dic 2026, sbaratto-usdt)
     prova("le offerte dei salvadanai entrano nella STESSA scelta del libro, e "
           "bastano anche a libro muto", True,
-          "const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];" in off
+          # (9 dic 2026) ...fuori dal carrello di un negozio
+          "const sd = !carrello && typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];" in off
           # (7 dic 2026) ...o i soli salvadanai on-chain
           and "if (!p2pLibro && !sd.length && !so) return null;" in off
           and "viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats," in off
@@ -240264,7 +240284,8 @@ console.log(JSON.stringify(r));
     prova("Lightning prima, l'on-chain solo se Lightning non c'e'", True,
           # (4 dic 2026) ...e solo col libro letto: coi soli salvadanai l'on-chain non si cerca
           # (7 dic 2026) ...o coi soli salvadanai on-chain
-          "|| ((p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);" in off)
+          # (9 dic 2026) ...e mai nel carrello di un negozio
+          "|| (!carrello && (p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);" in off)
     cont = _fn_js(mini, "async function viaEuroContinuaOc(s){")
     prova("la presa legata: prima l'ordine on-chain dell'oggetto, poi la presa "
           "con `via_euro`; se non va, l'ordine si annulla; dal QR si chiude "
@@ -251866,6 +251887,230 @@ def _esce(f):
 # vetrina), infrastruttura (deploy, CI, backup, collaudo, sicurezza,
 # account e identita' Nostr, relay, leve, app Android), swap (swap e
 # cambio libero), onchain (il 2-di-3 e RGB).
+
+def prove_sbaratto_consiglio():
+    """IL BOLLINO DELLA COMMISSIONE E IL CONSIGLIO DEL CARRELLO (9 dic 2026,
+    cantiere carrello-commissione; bozze e testi approvati da Andrea). Si
+    fanno GIRARE in node le pure vere: il testo del bollino («14%»,
+    «4,5%», «−0,8%»), il consiglio (la spesa piu' piccola con la
+    commissione piu' bassa, solo se scende di almeno 3 punti, contata con
+    le regole del carrello), il bollino e il filo, i due fogli coi testi
+    approvati e «Riempi il carrello». Poi il server: la leva di serie
+    accesa, /api/me, $₿aratto nel carrello di un negozio (la cifra di
+    Mostro controllata prima della fattura, la fattura lunga, il legame
+    con lo scambio, niente salvadanaio) e i pezzi prenotati finche' la
+    fattura lunga del carrello e' viva."""
+    import json, sqlite3 as _sq
+    print("\n[$₿aratto: il bollino della commissione e il consiglio del carrello]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    blocco = pezzo_js(mini, "const SBARATTO_CONSIGLIO_PUNTI = ",
+                      "/* LO SCONTO PER ARTICOLO (7 dic 2026")
+    js = r"""
+const ELS = {};
+function el(id){ if (!ELS[id]) ELS[id] = {innerHTML: '', classList: {add(c){ this.c = c; }}}; return ELS[id]; }
+function haptic(){}
+function esc(s){ return String(s); }
+let mySbarattoConsiglio = true, viaEuroCarrello = false, currentListing = {seller: 'Luca'};
+let gesti = [];
+function closeSheet(){ gesti.push('chiudi'); }
+function apriPacco(){ gesti.push('pacco'); }
+function navIndietro(){ gesti.push('indietro'); }
+function nomeVenditoreCarrello(){ return 'Anna'; }
+const PER = 0.001;   // 1.000 sats = 1 €
+function viaEuroPerSat(){ return PER; }
+function viaEuroFiat(o){ return o.fiat; }
+function viaEuroSegno(o){ return '€'; }
+// IL LIBRO FINTO: sotto i 103 € il 14%, da 103 a 300 € il 5%, oltre niente.
+// Fuori dal carrello (la cassa di un articolo) c'e' anche un salvadanaio
+// all'1% fino a 60 €: il consiglio NON deve contarlo (il carrello non lo usa)
+let modello = b => b < 103 ? 14 : b <= 300 ? 5 : null;
+function viaEuroOffertaIn(sats, valuta){
+  const base = sats * PER;
+  let pct = modello(base);
+  if (!viaEuroCarrello && base <= 60) pct = 1;
+  if (pct === null) return null;
+  return {euro: Math.ceil(base * (1 + pct / 100) - 1e-9), fiat: valuta || 'EUR'};
+}
+__BLOCCO__
+const out = {};
+out.testi = [14.2, 4.46, -0.83, 0.02, -0.04, 10, 9.96].map(sbarattoPctTesto);
+out.neg = [-0.83, -0.04, 0.5].map(sbarattoPctNeg);
+// A) 57 € nel carrello al 14%: si consiglia il 5% da 103 €, mancano 46 €
+viaEuroCarrello = true;
+const o57 = viaEuroOffertaIn(57000, 'EUR');
+viaEuroCarrello = false;
+const c = sbarattoConsiglio(57000, o57);
+out.A = c && [Math.round(c.ora), Math.round(c.poi), c.cifra, c.manca, c.segno, viaEuroCarrello];
+// B) dalla cassa di un articolo da 50 € col salvadanaio all'1%: niente
+//    consiglio (il 5% del carrello non e' meno), e il consiglio non usa il
+//    salvadanaio
+out.B = sbarattoConsiglio(50000, viaEuroOffertaIn(50000, 'EUR'));
+// C) gia' al 5%: niente da consigliare
+viaEuroCarrello = true;
+out.C = sbarattoConsiglio(120000, viaEuroOffertaIn(120000, 'EUR'));
+viaEuroCarrello = false;
+// D) solo due punti in meno: niente filo
+modello = b => b < 103 ? 14 : b <= 300 ? 12 : null;
+viaEuroCarrello = true;
+out.D = sbarattoConsiglio(57000, viaEuroOffertaIn(57000, 'EUR'));
+viaEuroCarrello = false;
+modello = b => b < 103 ? 14 : b <= 300 ? 5 : null;
+// E) la leva spenta: niente consiglio, niente bollino
+mySbarattoConsiglio = false;
+out.E = [sbarattoConsiglio(57000, o57), sbarattoCommBollino(o57, 57000), sbarattoFilo(57000, o57, 'cassa')];
+mySbarattoConsiglio = true;
+// F) il bollino: arancio, verde col meno; il tocco apre il foglio
+const b1 = sbarattoCommBollino(o57, 57000);
+const b2 = sbarattoCommBollino({euro: 99, fiat: 'EUR'}, 100000);
+out.F = [b1.indexOf('class="sb-bollino"') >= 0, b1.indexOf('>14%</button>') > 0,
+         b2.indexOf('class="sb-bollino neg"') >= 0, b2.indexOf('>−1%</button>') > 0,
+         b1.indexOf('onclick="apriSbarattoCommissione()"') > 0];
+sbarattoCommBollino(o57, 57000);   // l'ultimo disegnato e' quello che il foglio spiega
+apriSbarattoCommissione();
+out.Fcorpo = ELS.sbCommCorpo.innerHTML;
+out.Fapre = [ELS.sheetBg.classList.c, ELS.sbCommSheet.classList.c];
+sbarattoCommBollino({euro: 99, fiat: 'EUR'}, 100000);
+apriSbarattoCommissione();
+out.Fneg = ELS.sbCommCorpo.innerHTML.indexOf('<b>−1%</b> è quanto paghi in meno del prezzo in sats.') === 3;
+// G) il filo: 14% a sinistra, 5% e la cifra a destra, lo scorrimento e il tocco
+const f = sbarattoFilo(57000, o57, 'cassa');
+out.G = [f.indexOf('<span class="sb-filo-ora">14%</span>') > 0,
+         f.indexOf('>5,8% <em>· 103 €</em></button>') > 0,
+         f.indexOf('onpointerdown="sbFiloGiu(event)"') > 0,
+         f.indexOf('onclick="apriSbarattoConsiglio()"') > 0,
+         /--sb-filo-p:55%/.test(f)];
+apriSbarattoConsiglio();
+out.Gtit = ELS.sbConsiglioTit.innerHTML;
+out.Gcorpo = ELS.sbConsiglioCorpo.innerHTML;
+sbarattoRiempi();
+sbarattoFilo(57000, o57, 'set'); apriSbarattoConsiglio();
+out.Gset = ELS.sbConsiglioCorpo.innerHTML.indexOf('dal negozio di Anna e') > 0;
+sbarattoRiempi();
+sbarattoFilo(57000, o57, 'pacco'); sbarattoRiempi();
+out.Ggesti = gesti.slice();
+console.log(JSON.stringify(out));
+""".replace("__BLOCCO__", blocco)
+    r = _node_banco(js)
+    if r is None:
+        salta("il banco del bollino e del consiglio", "node non c'e'")
+    else:
+        prova("il bollino dice interi da 10 in su, un decimale sotto, il meno "
+              "vero, e lo zero senza segno",
+              ["14%", "4,5%", "−0,8%", "0%", "0%", "10%", "10%"], r.get("testi"))
+        prova("...ed e' verde solo con un meno vero (non uno zero arrotondato)",
+              [True, False, False], r.get("neg"))
+        # la cifra in euro e' un intero all'insu' (Mostro), quindi a 103 €
+        # il 5% del libro costa il 5,8%: il filo dice il numero vero
+        prova("il consiglio: da 57 € al 14% il 5,8% da 103 €, mancano 46 € (e "
+              "la leva del carrello torna com'era)", [14, 6, 103, 46, "€", False], r.get("A"))
+        prova("...non conta il salvadanaio della cassa di un articolo (il "
+              "carrello non lo usa): all'1% niente filo", None, r.get("B"))
+        prova("...gia' al prezzo piu' basso niente filo, e nemmeno se scende "
+              "solo di due punti", [None, None], [r.get("C"), r.get("D")])
+        prova("...con la leva spenta niente consiglio, bollino o filo",
+              [None, "", ""], r.get("E"))
+        prova("il bollino: arancio col 14%, verde col −1%, e il tocco apre il "
+              "suo foglio", [True] * 5, r.get("F"))
+        prova("...il foglio coi testi approvati", True,
+              r.get("Fcorpo") == "<p><b>14%</b> è quanto paghi in più del prezzo in sats.</p>"
+              "<p>La prende chi ti vende i sats, più una piccola quota di Barattolo.</p>"
+              "<p>Cambia ogni momento con le offerte del P2P. Con importi più alti trovi spesso offerte migliori.</p>"
+              "<p class=\"sb-comm-verde\">Se il bollino è verde, paghi meno che in sats.</p>"
+              and r.get("Fapre") == ["open", "open"] and r.get("Fneg"))
+        prova("il filo: 14% a sinistra, «5,8% · 103 €» a destra, il pallino "
+              "a meta' strada, lo scorrimento e il tocco", [True] * 5, r.get("G"))
+        prova("...il foglio coi testi approvati, il negozio di chi vende",
+              ["Paghi il <span class=\"sb-comm-g\">5,8%</span> invece del 14%",
+               "<p>Le offerte più convenienti partono da <b>103&nbsp;€</b>.</p>"
+               "<p>Aggiungi altri <b>46&nbsp;€</b> di articoli dal negozio di Luca"
+               " e la commissione scende al 5,8%.</p>", True],
+              [r.get("Gtit"), r.get("Gcorpo"), r.get("Gset")])
+        prova("...«Riempi il carrello»: dalla cassa di un articolo apre il "
+              "carrello, da quella del carrello ci torna, nel carrello si resta",
+              ["chiudi", "pacco", "chiudi", "indietro", "chiudi"], r.get("Ggesti"))
+
+    # --- le cuciture nella app ---------------------------------------------
+    oi = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
+    prova("nel carrello niente salvadanai, niente on-chain, niente sconto di "
+          "chi vende, e solo con la leva", True,
+          "const sd = !carrello && " in oi and "const so = !carrello && " in oi
+          and "carrello ? null : viaEuroSconto()" in oi
+          and "|| (!carrello && (p2pLibro || so) ? viaEuroOffertaOc(" in oi
+          and "if (carrello && !mySbarattoConsiglio) return null;" in oi)
+    acc = _fn_js(mini, "function viaEuroAccanto(paga, sats){")
+    prova("il bollino sta sul tasto nero, il filo sotto la nota", True,
+          "'<div class=\"sb-tasto\">' + (typeof sbarattoCommBollino === 'function'" in acc
+          and acc.index("'<div class=\"sb-nota\">'") < acc.index("viaEuroFiloCassa(sats, o)"))
+    fc = _fn_js(mini, "function viaEuroFiloCassa(sats, o){")
+    prova("...nella cassa di un articolo solo se il negozio ha altri pezzi e "
+          "questo puo' entrare nel carrello; mai su un accordo", True,
+          "carrelloAltriDi !== l.id || motivoEsclusione(l)" in fc
+          and "acqDati.accordoId ? '' : sbarattoFilo(sats, o, 'set')" in fc
+          and "carrelloAltriDi = promoOk && altri.length && !VETRINA && !DEMO ? l.id : 0;" in mini)
+    cont = _fn_js(mini, "async function viaEuroContinua(){")
+    prova("«Continua» dal carrello manda le righe, la consegna e il codice (o "
+          "l'accordo), come startBuySet", True,
+          "Object.assign({righe: [...setScelte].map(([id, qta]) => ({annuncio_id: id," in cont
+          and "accId ? {offerta_carrello_id: accId} : corpoCodiceSconto())" in cont)
+    cs = _fn_js(mini, "function closeSheet(){")
+    prova("i due fogli si chiudono con gli altri, coi loro tasti", True,
+          "el('sbCommSheet').classList.remove('open');" in cs
+          and "el('sbConsiglioSheet').classList.remove('open');" in cs
+          and '<button class="btn orange" onclick="sbarattoRiempi()">🛒 Riempi il carrello</button>' in mini
+          and 'onclick="closeSheet()">Più tardi</button>' in mini)
+    prova("il filo anche nella pagina del carrello, a ogni conto", True,
+          'id="paccoFilo"' in mini
+          and "paccoFilo(tot);" in _fn_js(mini, "function aggiornaBarraPacco(){"))
+    prova("il pallino fa una corsa corta (Andrea: «leggermente meno»), e "
+          "ferma per chi riduce il movimento", True,
+          "22%{transform:translateX(24px)}" in mini
+          and ".sb-filo-punta,.sb-filo-scia,.sb-filo-poi,.sb-bollino.neg{animation:none}" in mini)
+
+    # --- il server ---------------------------------------------------------
+    prova("la leva accesa di serie, in /api/me solo a chi vede $₿aratto, e "
+          "nel pannello", True,
+          "except ImportError:\n    SBARATTO_CONSIGLIO = True" in _SORGENTE
+          and 'profilo["sbaratto_consiglio"] = bool(SBARATTO_CONSIGLIO and profilo["via_euro"])'
+              in pezzo("mio_profilo")
+          and '"SBARATTO_CONSIGLIO", SBARATTO_CONSIGLIO,' in _SORGENTE)
+    cset = pezzo("_compra_set")
+    prova("il carrello col giroconto: cassaforte nodo e tetto, la cifra di "
+          "Mostro controllata PRIMA della fattura, fattura lunga senza hold",
+          True,
+          cset.index("or sats_g <= 0 or cf != CASSAFORTE_NODO")
+          < cset.index("if not giroconto_cifra_giusta(totale, sats_g, cambio_noto_ora()):")
+          < cset.index("totale = sats_g")
+          < cset.index("inv = await crea_invoice_escrow(")
+          and '**({"expiry": GIROCONTO_FATTURA_SECONDI} if giroconto' in cset)
+    prova("...l'ordine si scrive la scadenza e lo scambio che lo salda, nella "
+          "stessa transazione", True,
+          cset.index("INSERT INTO ordini(cassaforte,annuncio_id,compratore_id,venditore_id,\"")
+          < cset.index("(adesso + GIROCONTO_FATTURA_SECONDI, ordine_id))")
+          < cset.rindex("con.commit()")
+          and cset.index("ordine_id = con.execute(\"SELECT last_insert_rowid() AS i\")")
+          < cset.index('_lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)')
+          < cset.rindex("con.commit()"))
+    # i pezzi di un carrello in attesa dello scambio restano prenotati
+    amb = {"time": time}
+    exec(pezzo("_riservati"), amb)
+    con = _sq.connect(":memory:")
+    con.row_factory = _sq.Row
+    con.executescript(
+        "CREATE TABLE ordini(id INTEGER PRIMARY KEY, annuncio_id INT, "
+        "quantita INT, stato TEXT, creato INT, fattura_scade INT DEFAULT 0);"
+        "CREATE TABLE ordine_righe(ordine_id INT, annuncio_id INT, quantita INT);")
+    adesso = int(time.time())
+    con.execute("INSERT INTO ordini VALUES(1,0,3,'creato',?,?)",
+                (adesso - 7200, adesso + 3600))
+    con.execute("INSERT INTO ordini VALUES(2,0,1,'creato',?,0)", (adesso - 7200,))
+    con.execute("INSERT INTO ordine_righe VALUES(1,7,2)")
+    con.execute("INSERT INTO ordine_righe VALUES(2,7,5)")
+    prova("i pezzi del carrello restano prenotati finche' la sua fattura "
+          "lunga e' viva (il carrello vecchio di sempre no)", 2,
+          amb["_riservati"](con, 7))
+    con.close()
+
+
 def prove_nav_salvadanaio():
     """IL SALVADANAIO NELLA BARRA (9 dic 2026, cantiere nav-salvadanaio,
     Andrea: «nella nav, al posto dello swap, dobbiamo mettere l'icona del
@@ -252624,7 +252869,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain incentivi_salvadanaio sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain incentivi_salvadanaio sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -255209,6 +255454,7 @@ def main():
               prove_mensola_amati,
               prove_natale,
               prove_nav_salvadanaio,
+              prove_sbaratto_consiglio,
               prove_foto_doppia,
               prove_nome_doppio,
               prove_categorie_delle_prove)

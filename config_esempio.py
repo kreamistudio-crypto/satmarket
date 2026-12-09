@@ -1672,6 +1672,12 @@ VIA_EURO_ONCHAIN = True
 # Passa da VIA_EURO_SOLO_ADMIN e dalle leve USDT del P2P; False = solo
 # euro e franchi.
 VIA_EURO_USDT = True
+# LA COMMISSIONE SUL TASTO E IL CONSIGLIO DEL CARRELLO (9 dic 2026): il
+# bollino con la commissione di $₿aratto sul tasto nero, il filo di luce
+# che consiglia quanto aggiungere dallo stesso negozio per pagarne meno, e
+# $₿aratto anche sul carrello di un negozio (solo Lightning). False spegne
+# tutto e il carrello torna solo in sats.
+SBARATTO_CONSIGLIO = True
 # LO SCONTO SBARATTO (3 dic 2026): chi vende puo' offrire lui il costo del
 # cambio a chi paga in euro con «Non hai sats?» (il cassetto «⚡ Sbaratto
 # gratis» del profilo, e /sbaratto_proposta dal bot). False spegne tutto:
