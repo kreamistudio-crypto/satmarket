@@ -33096,6 +33096,40 @@ console.log(JSON.stringify(r));
               "sennò al cambio di oggi; in franchi al cambio; niente senza "
               "$₿aratto, senza totale o senza cambio",
               ["≈ 12,00 €", "≈ 12,00 €", "≈ 11,10 CHF", "", "", ""], re_)
+    # MAI IN USDT IL CONTROVALORE DI CHI PAGA IN SATS (9 dic 2026, Andrea:
+    # «nel paga in sats il controvalore dovrebbe essere sempre in euro»):
+    # con la sola offerta in USDT la riga resta in euro, o in franchi a chi
+    # paga in franchi; e sotto il conto in USDT, quanto fa in euro
+    prog_u = ("const fmtEur = e => e.toFixed(2).replace('.', ',');\n"
+              "let eurPerSat = 0.0004, chfPerSat = 0.00037, usdPerSat = 0.00043, cambioVivo = true;\n"
+              "let valutaFinta = 'EUR';\nfunction viaEuroValuta(){ return valutaFinta; }\n"
+              + _fn_js(mini3, "function viaEuroPerSat(valuta){") + "\n"
+              + _fn_js(mini3, "function viaEuroFiat(o){") + "\n"
+              + _fn_js(mini3, "function viaEuroSegno(o){") + "\n"
+              + _fn_js(mini3, "function viaEuroTotaleSotto(tot, offerta, esatti){") + "\n"
+              + _fn_js(mini3, "function viaEuroUsdtSotto(usdt){") + r'''
+const r = [viaEuroTotaleSotto(30000, {fiat: 'USDT'}, 12),
+           viaEuroTotaleSotto(30000, {fiat: 'USDT'}, 0),
+           viaEuroUsdtSotto(50), viaEuroUsdtSotto(0)];
+valutaFinta = 'CHF';
+r.push(viaEuroTotaleSotto(30000, {fiat: 'USDT'}, 12), viaEuroUsdtSotto(50));
+valutaFinta = 'EUR'; cambioVivo = false;
+r.push(viaEuroUsdtSotto(50));
+console.log(JSON.stringify(r));
+''')
+    ru_ = _node_banco(prog_u)
+    if ru_ is None:
+        salta("il controvalore mai in USDT", "node non installato")
+    else:
+        prova("con la sola offerta in USDT la riga sotto il Totale in sats "
+              "resta in euro (o franchi), mai in USDT; sotto il conto in "
+              "USDT quanto fa in euro (o franchi); niente senza cambio",
+              ["≈ 12,00 €", "≈ 12,00 €", "≈ 46,51 €", "",
+               "≈ 11,10 CHF", "≈ 43,02 CHF", ""], ru_)
+    prova("...e la riga in euro sta dentro la scatola del Totale del conto "
+          "in USDT di $₿aratto", True,
+          "(unit === 'USDT' && typeof viaEuroUsdtSotto === 'function' && viaEuroUsdtSotto(o.euro))"
+          in _fn_js(mini3, "function viaEuroContoEuro(tot, sped, gratis, esatti){"))
     prova("...e la riga c'e' solo su ₿ con $₿aratto proposto, dentro la scatola "
           "del Totale", [True, True],
           ["euroSotto: (sbLegato && !viaEuroInEuro())" in mini3,
