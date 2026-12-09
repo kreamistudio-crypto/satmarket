@@ -1702,3 +1702,9 @@ frase: Nella barra in basso arriva il maialino $₿aratto: un tocco e sei nella 
 dove: barra in basso del mercatino (quarta voce) e del P2P (quinta voce); libro P2P → tondo «i» in alto a destra.
 leva: nessuna
 pubblico: no
+
+## 2026-12-09 · offerta-onchain
+frase: Hai fatto un'offerta e il venditore l'ha accettata? Ora la puoi pagare anche on-chain, alla cifra che avete concordato. Lo stesso vale per i codici sconto: il tasto «On-chain» in cima al foglio del pagamento c'è anche lì.
+dove: un annuncio con l'offerta accettata → «🔒 Compra in sicurezza» → tasto «On-chain» in cima al foglio del pagamento.
+leva: nessuna
+pubblico: no

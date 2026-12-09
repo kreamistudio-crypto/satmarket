@@ -54421,7 +54421,9 @@ def prove_prezzo_accordo():
     # (`viaEuroContinuaSd`), che compra col giroconto.
     # Il nono (9 dic 2026) e' la riga «Rete · se paghi on-chain» del
     # conto, che guarda se la porta ⛓️ si aprirebbe (`portaOnchainPossibile`).
-    prova("...e lo scavalcano i nove che parlano col server", 9,
+    # Il decimo (9 dic 2026, cantiere offerta-onchain) e' l'ordine on-chain
+    # della cassa (`onchainOrdineDallaCassa`), che ora porta l'offerta.
+    prova("...e lo scavalcano i dieci che parlano col server", 10,
           len([1 for r in mini.split("\n")
                if "offertaAccettataPer(" in r and ", true)" in r]))
 
@@ -173239,7 +173241,7 @@ console.log(JSON.stringify(out));
           (compra.index("grosso = 1 if onchain_consigliato(prezzo, cambio) else 0")
            < compra.index("con = _onchain_db_ordini()"),
            '"grosso": grosso}) != "onchain":' in compra,
-           "secrets.token_urlsafe(18), grosso))" in compra))
+           "secrets.token_urlsafe(18), grosso," in compra))
     prova("la colonna nasce con le altre, 0 per gli ordini di prima", True,
           '("grosso", "INTEGER DEFAULT 0")' in pezzo("_onchain_prepara_ordini"))
     amb = {}
@@ -173346,11 +173348,12 @@ def prove_onchain_solo_sopra_soglia():
     compra = pezzo("compra")
     prova("la cassa del Lightning: niente fattura sopra la soglia se l'on-chain "
           "c'e' (giudice, porta, tetto), dopo il ramo on-chain e prima della "
-          "fattura; offerta e codice sconto restano fuori",
+          "fattura; dal 9 dic 2026 anche con l'offerta accettata e il codice "
+          "sconto (cantiere offerta-onchain)",
           (True, True, True, True),
           ('raise HTTPException(409, f"Sopra {onchain_solo_soglia()} € si "' in compra,
            compra.index("return await _onchain_compra(user, a, richiesti, totale")
-           < compra.index("if not off and not cod_id and onchain_ammesso(user[\"id\"]):")
+           < compra.index("    if onchain_ammesso(user[\"id\"]):\n        cambio_ora = cambio_noto_ora()")
            < compra.index("cf = cassaforte_nuova()"),
            "and not _onchain_porta_chiusa(user[\"id\"], a[\"venditore_id\"])[0]" in compra,
            "and not onchain_sopra_il_tetto(totale, cambio_ora)" in compra))
@@ -177404,8 +177407,10 @@ console.log(JSON.stringify(out));
     if out is None:
         prova("il banco della scelta della rete al «Paga» gira", "", (locals().get("r") and r.stderr or "")[-600:])
     else:
+        # (9 dic 2026, cantiere offerta-onchain; il caso di Michele) accordo e
+        # codice sconto non chiudono piu' la porta: si pagano anche on-chain
         prova("la porta ⛓️ si apre solo a chi vede l'on-chain, su un oggetto solo, "
-              "senza accordo ne' codice sconto", [True, False, False, False, False], out["porta"])
+              "anche con l'accordo o il codice sconto", [True, True, False, True, False], out["porta"])
         prova("con la leva, in cima al foglio l'interruttore del P2P: On-chain prima, "
               "sbiadito se non si paga on-chain, acceso Lightning; nessuna domanda in piu' "
               "al server quando la risposta arriva dalla scelta",
@@ -177431,6 +177436,17 @@ console.log(JSON.stringify(out));
            "if (rete === 'onchain' && payMetodoAcceso && pronto && pronto.pronto) {\n"
            "    await payPassaA('onchain');\n    return;\n  }" in sb
            and sb.index("await payPassaA('onchain');") < sb.index("await payCreaFattura(l, offAcc);")))
+    # (9 dic 2026, cantiere offerta-onchain; il caso di Michele) l'accordo
+    # viaggia anche nell'ordine on-chain della cassa (anche per «Non hai
+    # sats?» on-chain e il salvadanaio, che passano di li'), e la riga
+    # «Accordo …» del foglio, scritta in textContent, non mostra lo span
+    oc = pezzo_js(mini, "async function onchainOrdineDallaCassa(){", "\n}\n")
+    prova("l'ordine on-chain della cassa porta l'offerta accettata (a giudicare e' "
+          "il server), e la riga «Accordo» del foglio esce senza i tag dell'unita'",
+          (True, False, True),
+          ("offerta_id: (offertaAccettataPer(d.annuncioId, true) || {}).id || 0," in oc,
+           "offerta_id: 0," in oc,
+           "'Accordo ' + cifraAccordo(offAcc).replace(/<[^>]*>/g, '')" in sb))
     prova("il foglio «Come vuoi pagare?» c'e', e la chiusura di tutti i fogli lo chiude",
           (True, True),
           ('<h3 id="paySceltaTit">Come vuoi pagare?</h3>' in mini,
@@ -206999,7 +207015,16 @@ def prove_accordo_una_volta():
         prova(f"{nome}: l'ordine ricorda le sue offerte nella stessa "
               f"transazione del legame (nessun commit in mezzo)", True,
               "con.commit()" not in c[i:j] and "await " not in c[i:j])
-    prova("...e le scritture di quella colonna sono solo quelle due", 2,
+    # ...e dal 9 dic 2026 (cantiere offerta-onchain) la terza: l'ordine
+    # on-chain che nasce al pagamento, nella transazione del suo 'pagato',
+    # insieme al legame vivo dell'offerta
+    nasce = pezzo("_onchain_nasce_ordine")
+    i = nasce.index("UPDATE ordini SET da_offerte=? WHERE id=?")
+    prova("_onchain_nasce_ordine: l'ordine ricorda la sua offerta e ne prende "
+          "il legame, senza commit ne' await in mezzo", (True, True),
+          ("UPDATE offerte SET ordine_id=?, aggiornato=?" in nasce[i:],
+           "con.commit()" not in nasce and "await " not in nasce))
+    prova("...e le scritture di quella colonna sono solo quelle tre", 3,
           _SORGENTE.count("UPDATE ordini SET da_offerte=?"))
     prova("la colonna nasce nella migrazione di sempre", True,
           '"da_offerte TEXT DEFAULT \'\'"' in _SORGENTE)
@@ -232589,10 +232614,10 @@ def prove_giroconto_interno():
     # sempre e' stantio (non prenota, non conta come uso); con la fattura
     # lunga ancora viva prenota lo stock e il suo uso del codice resta.
     ora = int(time.time())
-    amb2 = {"time": time}
+    amb2 = {"time": time, "sqlite3": _sq}
     exec("USI_CODICE_DOVE = " + re.search(
         r"USI_CODICE_DOVE = (\(.*?\))\n", _SORGENTE, re.S).group(1), amb2)
-    for nome in ("_riservati", "_usi_codice", "pulisci_ordini_fantasma"):
+    for nome in ("_riservati", "_usi_codice_onchain", "_usi_codice", "pulisci_ordini_fantasma"):
         exec(pezzo(nome), amb2)
 
     def mondo(scade, stato="creato", aggiornato=0):

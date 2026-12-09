@@ -45630,7 +45630,10 @@ async function startBuy(rete, pronto){
     scontoOrigine: (p && p.sconto_origine)||''});
   el('payEurNota').style.display = inEur ? 'block' : 'none';
   if (inEur) el('payEurNota').textContent =
-    `${offAcc ? 'Accordo ' + cifraAccordo(offAcc) : 'Listino ' + fmtEur(l.priceEur) + ' €'} — convertito ora in sats: la invoice vale ${TEMPI.invoice} minuti`;
+    /* (9 dic 2026, caso Michele) `textContent`: la cifra dell'accordo
+       porta lo span dell'unita' (`cifraOff`), che qui si leggeva come
+       codice. Il testo piano, senza i tag */
+    `${offAcc ? 'Accordo ' + cifraAccordo(offAcc).replace(/<[^>]*>/g, '') : 'Listino ' + fmtEur(l.priceEur) + ' €'} — convertito ora in sats: la invoice vale ${TEMPI.invoice} minuti`;
   el('sheetBg').classList.add('open');
   el('paySheet').classList.add('open');
   aggiornaPayHint();
@@ -86278,9 +86281,9 @@ const ONCHAIN_POLVERE = 546;
    rete prima di chiudere. Due pagamenti vivi sullo stesso oggetto
    sarebbero due prenotazioni dello stock, e un doppio pagamento a un
    tocco di distanza.
-   La porta ₿ c'e' solo per chi l'on-chain lo vede, su un oggetto solo,
-   al prezzo di listino (accordi e codici restano col Lightning, come
-   dice il server); se chi vende non riceve on-chain si vede SPENTA, e
+   La porta ₿ c'e' solo per chi l'on-chain lo vede, su un oggetto solo
+   (dal 9 dic 2026 anche con l'offerta accettata o il codice sconto, alla
+   cifra pattuita o scontata, come dice il server); se chi vende non riceve on-chain si vede SPENTA, e
    il tocco dice perche'. L'indirizzo si mostra solo se questo telefono
    l'ha rifatto uguale dalle tre chiavi (`onchainVerificaRiga`): il
    telefono non si fida del server. */
@@ -86307,7 +86310,7 @@ function payGuidaWalletVista(si){
    fattura Lightning sopra la soglia lo dice, anche quella del carrello.
    A giudicare e' il server (`importo_grosso`, da `onchain_consigliato`),
    qui solo le parole: dove le porte ci sono si indica On-chain qui
-   sopra, dove no (carrello, offerta, codice sconto) quando l'on-chain c'e'. */
+   sopra, dove no (il carrello) quando l'on-chain c'e'. */
 function payAvvisoGrosso(d){
   const n = el('payGrossoNota');
   if (!n) return;
@@ -86316,7 +86319,7 @@ function payAvvisoGrosso(d){
   n.innerHTML = '⚠️ Sopra ' + soglia + ' € il Lightning spesso non passa: '
     + 'canali e wallet hanno tetti più bassi. '
     + (payMetodoAcceso ? 'Se il wallet dà errore, scegli <b>On-chain</b> qui sopra.'
-       : myOnchain ? 'L\'on-chain si può usare comprando un oggetto solo, senza offerta né codice sconto.'
+       : myOnchain ? 'L\'on-chain si può usare comprando un oggetto solo.'
        : '');
   n.style.display = 'block';
 }
@@ -86351,9 +86354,12 @@ function payMetodoSpegni(){
 
 /* dove la porta ⛓️ si apre: chi vede l'on-chain, un oggetto solo, al
    prezzo di listino (la regola del server, vedi sopra) */
+/* (9 dic 2026, cantiere offerta-onchain; il caso di Michele) l'offerta
+   accettata e il codice sconto non chiudono piu' la porta: la cifra
+   pattuita o scontata si paga anche on-chain. `offAcc` resta nella firma
+   per chi la chiama. */
 function portaOnchainPossibile(l, offAcc){
-  return !!(myOnchain && !DEMO && !VETRINA && acqDati && acqDati.tipo === 'mono'
-            && !offAcc && !corpoCodiceSconto().codice_sconto && l);
+  return !!(myOnchain && !DEMO && !VETRINA && acqDati && acqDati.tipo === 'mono' && l);
 }
 
 /* `pronto`: la risposta di /onchain/pronto gia' letta dalla scelta della
@@ -86577,7 +86583,10 @@ async function onchainOrdineDallaCassa(){
   const r = await fetch(`${API_BASE}/orders`, {method: 'POST',
     headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
     body: JSON.stringify({annuncio_id: d.annuncioId, quantita: d.qta || qtaScelta,
-                          offerta_id: 0, metodo: 'onchain',
+                          /* l'accordo viaggia anche on-chain (9 dic
+                             2026): a dire se vale e' il server */
+                          offerta_id: (offertaAccettataPer(d.annuncioId, true) || {}).id || 0,
+                          metodo: 'onchain',
                           ...corpoConsegna(), ...corpoCodiceSconto()})});
   const x = await r.json().catch(() => ({}));
   if (!r.ok || !x.onchain) throw new Error(x.detail || 'ordine non creato');

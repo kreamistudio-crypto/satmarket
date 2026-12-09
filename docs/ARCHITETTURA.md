@@ -37534,8 +37534,9 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   Chi lo chiede: `/onchain/pronto` (`solo_onchain` e
   `solo_onchain_sopra_euro`, SOLO a porta aperta), la cassa Lightning di
   `compra` (409 «Sopra N € si paga solo on-chain.» prima di coniare la
-  fattura, solo per un oggetto senza offerta né codice sconto, a porta
-  aperta e sotto il tetto; il set e la ripresa non passano di lì),
+  fattura, per un oggetto solo, dal 9 dic 2026 anche con l'offerta
+  accettata o il codice sconto, a porta aperta e sotto il tetto; il set
+  e la ripresa non passano di lì),
   `_segna_incasso_venditori` (la pillola dice «on-chain» sopra soglia se
   chi vende l'on-chain ce l'ha, anche a swap automatico spento) e
   `/api/me` (`onchain_solo_sopra_euro`, per il foglio di chi pubblica).
@@ -40811,3 +40812,18 @@ Nel telefono: `priceChf` (e `priceEur` a 0 per i franchi), `inChf`,
 CHF (fuso orario svizzero o «Franchi» nel Profilo); il bottoncino fa
 sats → € → CHF. Il resto dell'app resta sats/euro anche in Svizzera: scelta
 di Andrea, solo gli annunci pubblicati in franchi parlano franchi.
+
+## L'OFFERTA ACCETTATA E IL CODICE SCONTO ON-CHAIN (9 dic 2026)
+Perché in CANTIERI, «L'offerta accettata e il codice sconto si pagano
+anche on-chain». L'ordine on-chain del mercatino porta in
+`onchain_ordini` l'offerta (`offerta_id`) e il codice che ha vinto
+(`codice_sconto_id`) finché l'ordine di sempre non nasce; `totale` è
+già la cifra pattuita o scontata, e la ricevuta dello sconto viaggia nei
+`dettagli`. I giudici: `_offerta_onchain_viva` (l'accordo è UNO: lo
+chiedono le due casse, `_onchain_compra` dopo l'await, e
+`scadenze_offerte`, che non chiude un'offerta che un indirizzo sta
+aspettando) e `_usi_codice_onchain` (gli usi in attesa, sommati da
+`_usi_codice` e dalla lista `/api/me/codici-sconto`). Alla nascita
+`_onchain_nasce_ordine` scrive sconto, percentuale, spedizione
+regalata, codice, `da_offerte` e il legame vivo `offerte.ordine_id`;
+la conclusione resta di `_incassa_ordine`. Il carrello resta Lightning.

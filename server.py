@@ -58031,7 +58031,8 @@ def _usi_codice(con, codice_id: int) -> int:
     return con.execute(
         f"SELECT COUNT(*) AS n FROM ordini "
         f"WHERE codice_sconto_id=? AND {USI_CODICE_DOVE}",
-        (codice_id, soglia, soglia + 900)).fetchone()["n"]
+        (codice_id, soglia, soglia + 900)).fetchone()["n"] \
+        + _usi_codice_onchain(con, [codice_id]).get(codice_id, 0)
 
 
 def _codice_sconto(con, venditore_id: int, codice: str,
@@ -60874,6 +60875,13 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                                          "per questa offerta: pagala, "
                                          "oppure annulla quell'ordine e "
                                          "riprova")
+        # ...E L'INDIRIZZO ON-CHAIN (9 dic 2026, cantiere offerta-onchain):
+        # l'accordo e' UNO, anche quando la prima strada scelta e' on-chain.
+        # Vale per le due casse: un secondo indirizzo o una fattura sulla
+        # stessa offerta darebbero due ordini alla cifra pattuita.
+        if _offerta_onchain_viva(con, off["id"]):
+            con.close()
+            raise HTTPException(400, MSG_OFFERTA_ONCHAIN_IN_CORSO)
         # LA QUANTITA' DELL'ACCORDO COMANDA (ago 2026): il numero del
         # client si IGNORA — puo' venire da una cache di ieri, e i pezzi
         # concordati sono un fatto del database. Quantita' ESATTA e non
@@ -61132,10 +61140,17 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         raise HTTPException(429, MSG_ORDINI_APERTI)
     if onchain:
         con.close()
-        if off or cod_id:
-            raise HTTPException(400, "On-chain per ora si paga il prezzo "
-                                     "di listino: accordi e codici sconto "
-                                     "restano col Lightning")
+        # L'OFFERTA ACCETTATA E IL CODICE SCONTO ANCHE ON-CHAIN (9 dic
+        # 2026, cantiere offerta-onchain; il caso di Michele: «vorrei
+        # pagare l'ordine per cui ho fatto l'offerta e che è stata
+        # accettata in btc on chain, ma mi dice che posso pagare
+        # unicamente con lightning»; Andrea: «cura tutto»). Dal 23 ott
+        # qui c'era un no: l'ordine on-chain nasce in `ordini` solo al
+        # pagamento (la strada A), e il legame offerta-ordine non aveva
+        # dove stare. Ora sta in `onchain_ordini` (`offerta_id`,
+        # `codice_sconto_id`): `totale` e' gia' la cifra pattuita o
+        # scontata, e alla nascita dell'ordine le colonne di sempre si
+        # scrivono come nella cassa del Lightning (`_onchain_nasce_ordine`).
         return await _onchain_compra(user, a, richiesti, totale, {
             "consegna": scelta, "punto_ritiro": punto,
             "via_punto": via_punto, "rete_punto": rete, "tipo_punto": tipo,
@@ -61155,15 +61170,23 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
             "indirizzo_confermato_il": (int(time.time())
                                         if _indirizzo_confermato(d, ind)
                                         else 0),
-            "cambio_ordine": cambio_misura or cambio_noto_ora()})
+            "cambio_ordine": cambio_misura or cambio_noto_ora(),
+            # lo sconto come la riga del Lightning: il NOME del codice
+            # anche se ha perso, l'ID solo se ha vinto (lo conta il tetto)
+            "sconto_sats": sconto, "sconto_percento": pct if sconto else 0,
+            "sped_gratis_sats": sped_gratis_sats,
+            "codice_sconto": cod_nome,
+            "codice_sconto_id": cod_id if chi_sc else 0,
+            "offerta_id": off["id"] if off else 0})
     # SOPRA LA SOGLIA, SOLO ON-CHAIN (22 nov 2026, cantiere
     # onchain-prodotti-costosi): niente fattura Lightning se questo oggetto
     # si puo' pagare on-chain — una fattura da milioni di sats non passa
     # ne' da chi compra ne' verso chi vende. Solo dove l'on-chain c'e'
     # davvero (chi compra lo vede, la porta di chi vende e' aperta, il
-    # tetto lo lascia): sennò il Lightning resta, con l'avviso. Offerta e
-    # codice sconto restano col Lightning, come dice il no qui sopra.
-    if not off and not cod_id and onchain_ammesso(user["id"]):
+    # tetto lo lascia): sennò il Lightning resta, con l'avviso. Dal 9 dic
+    # 2026 anche con l'offerta accettata e il codice sconto, che on-chain
+    # ora si pagano (cantiere offerta-onchain): la cifra e' quella pattuita.
+    if onchain_ammesso(user["id"]):
         cambio_ora = cambio_noto_ora()
         if (onchain_solo(totale, cambio_ora)
                 and not _onchain_porta_chiusa(user["id"], a["venditore_id"])[0]
@@ -78926,6 +78949,10 @@ async def lista_codici_sconto(x_tg_init_data: str = Header(""),
                 [r["id"] for r in righe] + [int(time.time()) - 1800,
                                             int(time.time()) - 900]):
             usi[u["cid"]] = u["n"]
+        # ...piu' gli on-chain ancora da pagare (9 dic 2026): lo stesso
+        # numero di `_usi_codice`, che li conta anche lui
+        for cid, n in _usi_codice_onchain(con, [r["id"] for r in righe]).items():
+            usi[cid] = usi.get(cid, 0) + n
     con.close()
     adesso = int(time.time())
     return {"codici": [_codice_pubblico(r, usi.get(r["id"], 0), adesso)
@@ -80021,8 +80048,9 @@ except (TypeError, ValueError):
 # può ricevere lightning»): sopra ONCHAIN_CONSIGLIATO_SOPRA_EURO (la
 # stessa soglia, un numero solo) l'oggetto si paga solo on-chain, dove
 # l'on-chain per quella coppia si puo' davvero (sennò il Lightning resta,
-# con l'avviso), e chi vende riceve on-chain. Carrello, offerta accettata
-# e codice sconto restano col Lightning: li' l'on-chain non c'e'.
+# con l'avviso), e chi vende riceve on-chain. Il carrello resta col
+# Lightning: li' l'on-chain non c'e' (offerta accettata e codice sconto si
+# pagano on-chain dal 9 dic 2026, cantiere offerta-onchain).
 # ACCESA DI SERIE (regola del 14 nov); `False` nel config = il consiglio
 # di ieri, Lightning compreso.
 try:
@@ -127037,6 +127065,14 @@ async def scadenze_offerte():
     if not righe and not carrelli:
         con.close()
         return
+    # I BITCOIN PER STRADA (9 dic 2026, cantiere offerta-onchain): un'offerta
+    # accettata che un indirizzo on-chain sta aspettando non scade col suo
+    # orologio ma con quello dell'indirizzo — l'indirizzo vive 24 ore, e
+    # dire «tempo finito» a chi ha appena pagato sarebbe falso. Scaduto o
+    # annullato l'indirizzo, il giro dopo la prende come sempre.
+    righe = [r for r in righe
+             if r["stato_annuncio"] != "attivo" or r["stato"] != "accettata"
+             or not _offerta_onchain_viva(con, r["id"])]
     for r in righe:
         nuovo = "decaduta" if r["stato_annuncio"] != "attivo" else "scaduta"
         con.execute("UPDATE offerte SET stato=?, aggiornato=? WHERE id=?",
@@ -136321,7 +136357,15 @@ def _onchain_prepara_ordini(con):
                       # QUI e non rifatto col cambio di domani: chi vende
                       # riceve on-chain anche se aveva scelto Lightning
                       # (`onchain_modo_ordine`). 0 = un ordine di prima
-                      ("grosso", "INTEGER DEFAULT 0")):
+                      ("grosso", "INTEGER DEFAULT 0"),
+                      # 9 dic 2026, cantiere offerta-onchain: l'offerta
+                      # accettata da cui nasce l'ordine (l'accordo e' UNO:
+                      # tiene il posto di `offerte.ordine_id` finche'
+                      # l'ordine di sempre non c'e') e il codice sconto che
+                      # ha VINTO (conta nel tetto dei suoi usi da subito,
+                      # come la fattura viva). 0 = nessuno
+                      ("offerta_id", "INTEGER DEFAULT 0"),
+                      ("codice_sconto_id", "INTEGER DEFAULT 0")):
         if col not in gia:
             con.execute(f"ALTER TABLE onchain_ordini ADD COLUMN {col} {tipo}")
 
@@ -136380,6 +136424,34 @@ def _onchain_nasce_ordine(con, o) -> int:
          int(d.get("spedizione_sats") or 0), int(d.get("protezione_sats") or 0),
          o["quantita"] or 1))
     oid = con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    # LO SCONTO E L'ACCORDO (9 dic 2026, cantiere offerta-onchain): le
+    # colonne che la cassa del Lightning scrive nell'INSERT, qui con un
+    # UPDATE a parte (lo stesso patto della conferma qui sotto). `prezzo_sats`
+    # e' gia' la cifra scontata o pattuita: qui si scrive solo la ricevuta.
+    if int(d.get("sconto_sats") or 0) > 0 or d.get("codice_sconto"):
+        con.execute(
+            "UPDATE ordini SET sconto_sats=?, sconto_percento=?, "
+            "sped_gratis_sats=?, codice_sconto=?, codice_sconto_id=? "
+            "WHERE id=?",
+            (int(d.get("sconto_sats") or 0), int(d.get("sconto_percento") or 0),
+             int(d.get("sped_gratis_sats") or 0), d.get("codice_sconto") or "",
+             int(d.get("codice_sconto_id") or 0), oid))
+    elif int(d.get("sped_gratis_sats") or 0) > 0:
+        con.execute("UPDATE ordini SET sped_gratis_sats=? WHERE id=?",
+                    (int(d["sped_gratis_sats"]), oid))
+    off_id = int(d.get("offerta_id") or 0)
+    if off_id:
+        # ...e l'ordine ricorda da quale accordo e' nato (come il Lightning,
+        # 14 nov 2026, audit-offerte); il legame vivo passa a lui se
+        # l'offerta e' ancora accettata e nessun altro ordine la tiene.
+        # La conclude `_incassa_ordine`, subito dopo, come sempre.
+        con.execute("UPDATE ordini SET da_offerte=? WHERE id=?",
+                    (str(off_id), oid))
+        con.execute(
+            "UPDATE offerte SET ordine_id=?, aggiornato=? WHERE id=? AND "
+            "stato='accettata' AND (ordine_id=0 OR ordine_id NOT IN "
+            "(SELECT id FROM ordini WHERE stato<>'annullato'))",
+            (oid, adesso, off_id))
     if d.get("indirizzo_confermato_il"):
         con.execute("UPDATE ordini SET indirizzo_confermato_il=? WHERE id=?",
                     (int(d["indirizzo_confermato_il"]), oid))
@@ -136415,6 +136487,46 @@ def _onchain_uscita_fatta(con, o, verso: str):
     oc = _onchain_di_ordine(con, o["id"])
     fatto = "rilasciato" if verso == "venditore" else "rimborsato"
     return oc if oc and oc["stato"] == fatto else False
+
+
+MSG_OFFERTA_ONCHAIN_IN_CORSO = ("C'è già un pagamento on-chain in corso "
+                                "per questa offerta: completalo, oppure "
+                                "annullalo dalla pagina On-chain e riprova")
+
+
+def _offerta_onchain_viva(con, offerta_id: int) -> int:
+    """L'ordine on-chain ancora da pagare che tiene questa offerta
+    accettata, o 0 (9 dic 2026, cantiere offerta-onchain). Lo chiedono le
+    due casse, perche' l'accordo e' UNO, e il giro delle scadenze, che non
+    deve dire «tempo finito» mentre i bitcoin sono per strada. La tabella
+    (o la colonna) nasce col primo gesto on-chain: dove non c'e', 0."""
+    if not offerta_id:
+        return 0
+    try:
+        r = con.execute("SELECT id FROM onchain_ordini WHERE offerta_id=? "
+                        "AND stato='attesa' AND scade>? LIMIT 1",
+                        (int(offerta_id), int(time.time()))).fetchone()
+    except sqlite3.OperationalError:
+        return 0
+    return int(r["id"]) if r else 0
+
+
+def _usi_codice_onchain(con, codici) -> dict:
+    """Gli usi dei codici sconto negli ordini on-chain ancora da pagare
+    ({id: n}), per tutta la finestra dell'indirizzo: prenotano come una
+    fattura viva (9 dic 2026, cantiere offerta-onchain). Pagati, contano
+    gia' in `ordini` e qui non piu' (stato 'attesa')."""
+    ids = [int(c) for c in codici if c]
+    if not ids:
+        return {}
+    segni = ",".join("?" * len(ids))
+    try:
+        return {r["cid"]: r["n"] for r in con.execute(
+            f"SELECT codice_sconto_id AS cid, COUNT(*) AS n FROM onchain_ordini "
+            f"WHERE codice_sconto_id IN ({segni}) AND stato='attesa' AND scade>? "
+            f"GROUP BY codice_sconto_id", ids + [int(time.time())])}
+    except sqlite3.OperationalError:
+        return {}
 
 
 def _onchain_db_ordini():
@@ -136473,6 +136585,24 @@ async def _onchain_compra(user, a, richiesti: int, prezzo: int,
                 or richiesti > r["quantita"] - _riservati(con, a["id"])):
             raise HTTPException(409, "Qualcun altro ti ha preceduto su "
                                      "questo annuncio: riprova tra poco")
+        # L'ACCORDO E' UNO (9 dic 2026, cantiere offerta-onchain): si
+        # riguarda qui, dopo l'await, nel blocco che scrive. L'offerta e'
+        # ancora accettata, nessuna fattura viva la tiene, nessun altro
+        # indirizzo la sta aspettando.
+        off_id = int(dettagli.get("offerta_id") or 0)
+        if off_id:
+            f = con.execute("SELECT stato, ordine_id FROM offerte WHERE id=?",
+                            (off_id,)).fetchone()
+            if not f or f["stato"] != "accettata":
+                raise HTTPException(404, "Offerta non trovata o non più valida")
+            if f["ordine_id"] and con.execute(
+                    "SELECT 1 FROM ordini WHERE id=? AND stato='creato'",
+                    (f["ordine_id"],)).fetchone():
+                raise HTTPException(400, "C'è già una invoice in corso per "
+                                         "questa offerta: pagala, oppure "
+                                         "annulla quell'ordine e riprova")
+            if _offerta_onchain_viva(con, off_id):
+                raise HTTPException(400, MSG_OFFERTA_ONCHAIN_IN_CORSO)
         try:
             ind_id = onchain_nuovo_indirizzo(con, user["id"], venditore,
                                              adesso)
@@ -136526,8 +136656,8 @@ async def _onchain_compra(user, a, richiesti: int, prezzo: int,
             " scade, creato, aggiornato, incasso_tipo, incasso_valore,"
             " incasso_firma, incasso_indice, quota_sats, quota_indirizzo,"
             " rimborso_tipo, rimborso_valore, rimborso_firma, rimborso_indice,"
-            " payjoin_gettone, grosso)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            " payjoin_gettone, grosso, offerta_id, codice_sconto_id)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (ind_id, a["id"], user["id"], venditore, richiesti,
              r["titolo"] or "", prezzo, margine, prezzo + quota + margine,
              incasso, rimborso,
@@ -136537,7 +136667,8 @@ async def _onchain_compra(user, a, richiesti: int, prezzo: int,
              r_tipo, r_valore, r_firma, r_indice,
              # la porta del PayJoin (16 nov 2026): nasce sempre, anche a
              # leva spenta, cosi' riaccenderla vale per gli ordini aperti
-             secrets.token_urlsafe(18), grosso))
+             secrets.token_urlsafe(18), grosso,
+             off_id, int(dettagli.get("codice_sconto_id") or 0)))
         con.execute("UPDATE onchain_indirizzi SET ordine_id=? WHERE id=?",
                     (cur.lastrowid, ind_id))
         con.commit()

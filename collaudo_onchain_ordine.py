@@ -828,6 +828,133 @@ def main():
           c.get("/api/onchain/pronto/888?sats=300000").json()["consigliato"])
     SRV.ONCHAIN_CONSIGLIATO_SOPRA_EURO = 500
 
+    # ---- 6b) l'offerta accettata e il codice sconto, on-chain ---------------
+    # (9 dic 2026, cantiere offerta-onchain; il caso di Michele: «vorrei
+    # pagare l'ordine per cui ho fatto l'offerta e che è stata accettata in
+    # btc on chain, ma mi dice che posso pagare unicamente con lightning»)
+    print("\n[l'offerta accettata e il codice sconto si pagano anche on-chain]")
+    adesso = int(time.time())
+    con = SRV.db()
+    nuovi = []
+    for n in range(2):
+        cur = con.execute(
+            "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+            "categoria,zona,stato,creato,consegna,quantita,valuta,condizione)"
+            " VALUES(888,?,'dieci pezzi',50000,'Altro','Pavia (PV)','attivo',1,"
+            "'ritiro',3,'sats','nuovo')", (f"Cosa trattata {n}",))
+        nuovi.append(cur.lastrowid)
+    off_id = con.execute(
+        "INSERT INTO offerte(annuncio_id,compratore_id,venditore_id,valuta,"
+        "importo_sats,stato,scadenza,quantita,creato,aggiornato) "
+        "VALUES(?,999,888,'sats',40000,'accettata',?,1,?,?)",
+        (nuovi[0], adesso + 24 * 3600, adesso, adesso)).lastrowid
+    cod_id = con.execute(
+        "INSERT INTO codici_sconto(venditore_id,codice,percento,tipo,usi_max,"
+        "attivo,creato) VALUES(888,'ONCHAIN10',10,'percento',1,1,?)",
+        (adesso,)).lastrowid
+    con.commit()
+    con.close()
+    r = compra(999, nuovi[0], metodo="onchain", offerta_id=off_id)
+    oo = r.json().get("onchain") or {}
+    prova("con l'offerta accettata nasce l'ordine on-chain, alla cifra pattuita "
+          "(40.000 e non i 50.000 del listino)", (200, "attesa", 40000),
+          (r.status_code, oo.get("stato"), oo.get("prezzo_sats")))
+    prova("...e l'ordine on-chain ricorda l'offerta", off_id,
+          SRV.db().execute("SELECT offerta_id FROM onchain_ordini WHERE id=?",
+                           (oo.get("id"),)).fetchone()[0])
+    r = compra(999, nuovi[0], offerta_id=off_id)
+    prova("l'accordo e' UNO: con l'indirizzo in attesa, una fattura sulla "
+          "stessa offerta dice di no (c'e' ancora stock)",
+          (400, SRV.MSG_OFFERTA_ONCHAIN_IN_CORSO),
+          (r.status_code, r.json().get("detail")))
+    r = compra(999, nuovi[0], metodo="onchain", offerta_id=off_id)
+    prova("...e anche un secondo indirizzo", (400, SRV.MSG_OFFERTA_ONCHAIN_IN_CORSO),
+          (r.status_code, r.json().get("detail")))
+    # il giro delle scadenze: l'orologio dell'offerta e' passato, ma i
+    # bitcoin sono per strada — l'offerta resta accettata
+    con = SRV.db()
+    con.execute("UPDATE offerte SET scadenza=? WHERE id=?", (adesso - 60, off_id))
+    con.commit()
+    con.close()
+    banco.DETTO.clear()
+    banco.asyncio.run(SRV.scadenze_offerte())
+    prova("il giro delle scadenze non chiude l'offerta che un indirizzo sta "
+          "aspettando, e non dice «tempo finito» a nessuno", ("accettata", []),
+          (SRV.db().execute("SELECT stato FROM offerte WHERE id=?",
+                            (off_id,)).fetchone()[0],
+           [t for _, t in banco.DETTO if "finito" in t]))
+    banco.DETTO.clear()
+    paga(oo)
+    d = controlla(999, oo["id"]).json()
+    con = SRV.db()
+    nato = con.execute("SELECT o.* FROM ordini o JOIN onchain_ordini c "
+                       "ON c.ordine_id=o.id WHERE c.id=?", (oo["id"],)).fetchone()
+    off = con.execute("SELECT stato, ordine_id FROM offerte WHERE id=?",
+                      (off_id,)).fetchone()
+    con.close()
+    prova("pagato: nasce l'ordine di sempre alla cifra pattuita, che ricorda "
+          "l'accordo, e l'offerta e' conclusa e legata a lui",
+          ("pagato", "locked", 40000, str(off_id), "conclusa", nato["id"]),
+          (d["stato"], nato["stato"], nato["prezzo_sats"], nato["da_offerte"],
+           off["stato"], off["ordine_id"]))
+    r = compra(999, nuovi[0], offerta_id=off_id)
+    prova("...e l'offerta conclusa non compra una seconda volta", 404, r.status_code)
+    # IL CODICE SCONTO
+    r = compra(999, nuovi[1], metodo="onchain", codice_sconto="onchain10")
+    oc = r.json().get("onchain") or {}
+    con = SRV.db()
+    usi_attesa = SRV._usi_codice(con, cod_id)
+    con.close()
+    prova("col codice sconto nasce l'ordine on-chain scontato (−10%), e l'uso "
+          "conta gia' nel tetto mentre l'indirizzo aspetta",
+          (200, 45000, cod_id, 1),
+          (r.status_code, oc.get("prezzo_sats"),
+           SRV.db().execute("SELECT codice_sconto_id FROM onchain_ordini WHERE id=?",
+                            (oc.get("id"),)).fetchone()[0], usi_attesa))
+    come(888)
+    lista = {x["codice"]: x for x in c.get("/api/me/codici-sconto").json()["codici"]}
+    prova("...e la lista di chi vende dice lo stesso numero", 1,
+          (lista.get("ONCHAIN10") or {}).get("usi"))
+    paga(oc)
+    controlla(999, oc["id"])
+    con = SRV.db()
+    nato = con.execute("SELECT o.* FROM ordini o JOIN onchain_ordini c "
+                       "ON c.ordine_id=o.id WHERE c.id=?", (oc["id"],)).fetchone()
+    usi_dopo = SRV._usi_codice(con, cod_id)
+    con.close()
+    prova("pagato: l'ordine di sempre porta la ricevuta dello sconto, come il "
+          "Lightning, e l'uso resta uno (niente doppio conto)",
+          (45000, 5000, 10, "ONCHAIN10", cod_id, 1),
+          (nato["prezzo_sats"], nato["sconto_sats"], nato["sconto_percento"],
+           nato["codice_sconto"], nato["codice_sconto_id"], usi_dopo))
+
+    # ...e sopra la soglia l'offerta si paga SOLO on-chain, come il listino
+    # (la regola del 22 nov 2026; prima l'offerta restava fuori)
+    SRV.cambio_noto_ora = lambda valuta="eur": 100_000.0
+    SRV.ONCHAIN_CONSIGLIATO_SOPRA_EURO, SRV.ONCHAIN_MAX_EURO = 200, 0
+    con = SRV.db()
+    caro2 = con.execute(
+        "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+        "categoria,zona,stato,creato,consegna,quantita,valuta,condizione)"
+        " VALUES(888,'Cosa cara trattata','x',400000,'Altro','Pavia (PV)',"
+        "'attivo',1,'ritiro',3,'sats','nuovo')").lastrowid
+    off2 = con.execute(
+        "INSERT INTO offerte(annuncio_id,compratore_id,venditore_id,valuta,"
+        "importo_sats,stato,scadenza,quantita,creato,aggiornato) "
+        "VALUES(?,999,888,'sats',300000,'accettata',?,1,?,?)",
+        (caro2, adesso + 24 * 3600, adesso, adesso)).lastrowid
+    con.commit()
+    con.close()
+    r = compra(999, caro2, offerta_id=off2)
+    prova("un'offerta accettata sopra la soglia: niente fattura Lightning, la "
+          "frase di sempre", (409, "Sopra 200 € si paga solo on-chain."),
+          (r.status_code, r.json().get("detail")))
+    r = compra(999, caro2, metodo="onchain", offerta_id=off2)
+    prova("...e on-chain si paga, alla cifra pattuita", (200, 300000),
+          (r.status_code, (r.json().get("onchain") or {}).get("prezzo_sats")))
+    SRV.cambio_noto_ora = cambio_vero
+    SRV.ONCHAIN_CONSIGLIATO_SOPRA_EURO, SRV.ONCHAIN_MAX_EURO = 500, 250
+
     # ---- 7) la leva ---------------------------------------------------------
     SRV.ONCHAIN_ATTIVO = False
     come(999)
