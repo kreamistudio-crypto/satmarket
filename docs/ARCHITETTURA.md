@@ -39955,6 +39955,19 @@ mai il kind 0 di nessuno: regola ferrea 2).
   Ogni ordine nascosto si dice ai moderatori UNA volta
   (`_nascosti_foto_doppia_sync`, tabella `foto_doppia_nascosti`). Leve:
   `FOTO_DOPPIA_ATTIVO` (accesa di serie), `FOTO_DOPPIA_PREMIO_MAX` (3).
+- IL NOME DOPPIO (9 dic 2026, cantiere nome-doppio): il gemello per il
+  NOME, solo verso chi e' protetto (`_ids_nome_protetto`: lo staff e i
+  Consigliati, senza chi ha solo tante vendite). Lo scheletro e'
+  `scheletro_nome` (`nome_mio_compatto` con la «l» fusa nella «i»), e
+  vale l'uguaglianza esatta. `_giro_nomi_doppi_sync` gira tutti gli utenti
+  nell'orologio (dentro `giro_foto_doppie`): segna `nome_doppio_di` (il
+  protetto iscritto prima; iscrizione 0 = dei primi), lo toglie a chi ha
+  cambiato nome; `nome_doppio_ok` e' lo scheletro che il moderatore ha
+  detto buono (tasti `nd:ok|no`, `decidi_nome_doppio`, avviso da
+  `notifica_admin`). Il tetto e' lo stesso: `limitati_di` (foto o nome)
+  lo usano la presa, gli avvisi 🔔, la presa e la pubblicazione on-chain,
+  gli ordini nascosti e /api/me (`foto_doppia`); la foto non si nasconde.
+  Il volto porta `nome_doppio`. Leva `NOME_DOPPIO_ATTIVO` (accesa).
 - «CERCO», LE RICHIESTE DI CHI CERCA (25 nov 2026, cantiere richieste):
   chi non trova una cosa la scrive (`testo` 4-140, categoria, budget
   facoltativo in UNA valuta: `budget_sats` oppure `budget_eur`, col

@@ -88139,6 +88139,8 @@ function ordineVoltoOnchainP2P(o){
   if (rep.veloce === true) faccia.veloce = true;
   /* ...e il bollino di chi copia una foto (9 dic 2026, foto-doppia) */
   if (rep.foto_doppia === true) faccia.foto_doppia = true;
+  /* ...e quello del nome (9 dic 2026, nome-doppio) */
+  if (rep.nome_doppio === true) faccia.nome_doppio = true;
   return {id: 'oc-' + Number(o.id), scade: Number(o.scade) || 0,
           creato: Number(o.creato) || 0, faccia};
 }
@@ -118850,13 +118852,26 @@ const FOTO_DOPPIA_BOLLINO = '⚠️ Foto uguale a un altro account';
 const FOTO_DOPPIA_RIGA = 'Questo account usa la stessa foto di un account iscritto prima. '
   + 'Potrebbe fingersi un\'altra persona: resta nella chat dello scambio, non aprire '
   + 'link e libera i sats solo quando vedi gli euro sul tuo conto.';
+/* IL NOME DOPPIO (9 dic 2026, cantiere nome-doppio): il gemello, per chi
+   ha lo stesso nome di uno dello staff o di un negozio Consigliato
+   iscritto prima (`nome_doppio`). Stesso tetto, stesse regole; la foto
+   resta. Testi da approvare da Andrea. */
+const NOME_DOPPIO_BOLLINO = '⚠️ Nome uguale a un account conosciuto';
+const NOME_DOPPIO_RIGA = 'Questo account usa lo stesso nome di un account conosciuto di '
+  + 'Barattolo, ma non è lui. Resta nella chat dello scambio, non aprire link e libera '
+  + 'i sats solo quando vedi gli euro sul tuo conto.';
 function marchioFotoDoppiaP2P(f){
-  return f && f.foto_doppia === true
-    ? '<span class="p2p-mancati">' + FOTO_DOPPIA_BOLLINO + '</span>' : '';
+  if (!f) return '';
+  return [f.foto_doppia === true ? '<span class="p2p-mancati">' + FOTO_DOPPIA_BOLLINO + '</span>' : '',
+          f.nome_doppio === true ? '<span class="p2p-mancati">' + NOME_DOPPIO_BOLLINO + '</span>' : '']
+    .filter(Boolean).join(' · ');
 }
 function rigaFotoDoppiaP2P(f){
-  return f && f.foto_doppia === true
-    ? '<div class="p2p-foto-doppia"><b>⚠️</b> ' + FOTO_DOPPIA_RIGA + '</div>' : '';
+  if (!f) return '';
+  return (f.foto_doppia === true
+      ? '<div class="p2p-foto-doppia"><b>⚠️</b> ' + FOTO_DOPPIA_RIGA + '</div>' : '')
+    + (f.nome_doppio === true
+      ? '<div class="p2p-foto-doppia"><b>⚠️</b> ' + NOME_DOPPIO_RIGA + '</div>' : '');
 }
 /* ...e il suo ordine col premio oltre il tetto non si vede (mai il
    proprio): il server lo toglie gia' dagli avvisi e dal libro on-chain,
@@ -118864,7 +118879,7 @@ function rigaFotoDoppiaP2P(f){
 function nascostoPerFotoDoppiaP2P(o){
   if (!o || !o.id) return false;
   const f = o.faccia || (typeof p2pFacce === 'object' && p2pFacce ? p2pFacce[o.id] : null);
-  if (!f || f.foto_doppia !== true) return false;
+  if (!f || (f.foto_doppia !== true && f.nome_doppio !== true)) return false;
   if (typeof ordineTuoP2P === 'function' && ordineTuoP2P(o.id, o)) return false;
   const p = typeof premioCardP2P === 'function' ? premioCardP2P(o) : (o.premium || 0);
   return p !== null && Math.abs(p) > (typeof myFotoDoppiaMax === 'number' ? myFotoDoppiaMax : 3);

@@ -1672,3 +1672,9 @@ frase: Più sicuri nel P2P: chi usa la stessa foto di un account iscritto prima 
 dove: P2P → libro ordini, e «Chi ha pubblicato quest'ordine» nel foglio di un ordine.
 leva: FOTO_DOPPIA_ATTIVO
 pubblico: sì
+
+## 2026-12-09 · nome-doppio
+frase: Più sicuri nel P2P, anche coi nomi: chi si mette il nome di uno dello staff o di un negozio Consigliato ora ha il bollino «⚠️ Nome uguale a un account conosciuto», e i suoi ordini P2P non possono avere un premio oltre il 3%. Se prendi un suo ordine, resta nella chat dello scambio e libera i sats solo quando vedi gli euro sul conto.
+dove: P2P → libro ordini, e «Chi ha pubblicato quest'ordine» nel foglio di un ordine.
+leva: NOME_DOPPIO_ATTIVO
+pubblico: sì
