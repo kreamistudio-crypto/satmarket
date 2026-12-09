@@ -1660,3 +1660,9 @@ frase: $₿aratto ha la sua pagina. Tocca il tasto nero $₿aratto nella home o 
 dove: home → tasto nero $₿aratto; Profilo → tasto nero «$₿aratto» in cima.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-09 · conto-rete-onchain
+frase: Compri un oggetto da chi preferisce ricevere on-chain? Adesso il conto ti dice già quanto costa la rete Bitcoin se paghi on-chain, prima di toccare Paga. In Lightning quella riga non la paghi.
+dove: la cassa di un annuncio con «Preferisce ricevere on-chain», sotto «Spedizione».
+leva: nessuna
+pubblico: no

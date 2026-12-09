@@ -39659,6 +39659,19 @@ function contoRighe(c){
         ? `<span class="via-gratis">gratuita</span>`
         : cifraCtrl(c.sped, c.circa, c.spedEur))
     + (c.prot>0 ? r('Protezione acquisti', cifraCtrl(c.prot, c.circa)) : '')
+    /* LA RETE ON-CHAIN NEL CONTO (9 dic 2026, Andrea: «sì» alla riga, dopo
+       un venditore che vedeva due uscite piccole nella transazione): il
+       conto diceva un totale e il foglio on-chain ne chiedeva un altro,
+       col margine per la rete. La riga c'e' solo dove la porta ⛓️ si
+       apre, chi vende preferisce ricevere on-chain (la pillola della
+       scheda) e /onchain/pronto ha risposto si'; il Totale resta quello di
+       Lightning, perche' qui il modo di pagare non e' ancora scelto.
+       La quota fissa di Barattolo (0 dal 9 dic) ha la sua riga solo
+       sopra lo zero: regola ferrea 10, visibile prima di pagare. */
+    + (c.reteOc>0 ? r('Rete <span class="ctrl-nota">se paghi on-chain</span>',
+                      cifraCtrl(c.reteOc, '≈ ')) : '')
+    + (c.quotaOc>0 ? r('Quota Barattolo <span class="ctrl-nota">se paghi on-chain</span>',
+                       cifraCtrl(c.quotaOc, '')) : '')
     /* LA RIGA CHE CONTA STA IN UNA SCATOLA, come le due del conto del
        P2P (set 2026, ritocco di Andrea): in un elenco di voci tutte
        uguali il solo grassetto si perde, e questa e' l'unica riga che
@@ -39670,6 +39683,32 @@ function contoRighe(c){
        confrontare a colpo d'occhio con la cifra del tasto nero */
     + (c.euroSotto ? r('', '<span class="ctrl-nota">' + c.euroSotto + '</span>', 'euro-sotto') : '')
     + '</div>';
+}
+/* LA RETE ON-CHAIN DEL CONTO (9 dic 2026): /onchain/pronto di questo
+   venditore, al piu' una volta al minuto per cifra simile; alla risposta
+   si ridisegna la cassa. null finche' non risponde, o se la porta e'
+   chiusa: allora la riga non c'e' (e il conto e' quello di ieri). */
+let contoReteOc = {};   // venditore -> {dati, sats, tentato, inVolo}
+function contoReteOcDi(l, sats){
+  const v = l && l.sellerId;
+  if (!v || DEMO || VETRINA) return null;
+  const x = contoReteOc[v];
+  const vecchia = !x || Date.now() - (x.tentato || 0) > 60000
+                  || Math.abs((x.sats || 0) - sats) > Math.max(1000, sats * 0.05);
+  if (vecchia && !(x && x.inVolo)) {
+    contoReteOc[v] = Object.assign({}, x || {}, {inVolo: true, tentato: Date.now(), sats});
+    fetch(`${API_BASE}/onchain/pronto/${v}?sats=${Math.max(0, Math.floor(Number(sats) || 0))}`,
+          {headers: {'X-Tg-Init-Data': authHdr()}})
+      .then(r => r.ok ? r.json() : null)
+      .catch(() => null)
+      .then(dati => {
+        contoReteOc[v] = {dati, sats, tentato: Date.now(), inVolo: false};
+        if (acqDati && acqDati.tipo === 'mono' && dati && dati.pronto) renderAcquisto();
+      });
+  }
+  const dati = x && x.dati;
+  if (!dati || !dati.pronto || !(Number(dati.margine_sats) > 0)) return null;
+  return {margine: Number(dati.margine_sats) || 0, quota: Number(dati.quota_sats) || 0};
 }
 /* PURA: «≈ 12,00 €» (o CHF) del totale in sats, per la riga sotto il
    Totale quando la cassa di $₿aratto e' su ₿. Gli euro ESATTI del server
@@ -41640,6 +41679,13 @@ function renderAcquisto(){
   const sbLegato = (!st.chiuso && viaOk && d.tipo==='mono' && tot > 0
                     && typeof viaEuroTasto==='function' && viaEuroTasto(tot, 'cassa'))
                    ? viaEuroOfferta(tot) : null;
+  /* la rete on-chain (9 dic 2026): solo sul singolo, dove la porta ⛓️ si
+     apre, e solo se chi vende PREFERISCE RICEVERE ON-CHAIN (Andrea, 08:59:
+     «poi uno può sempre switchare in Lightning») — la pillola della scheda */
+  const reteOc = (!st.chiuso && viaOk && d.tipo==='mono' && tot > 0 && primo
+                  && primo.incasso === 'onchain'
+                  && portaOnchainPossibile(primo, offertaAccettataPer(primo.id, true)))
+                 ? contoReteOcDi(primo, tot) : null;
   const conto = st.chiuso ? contoChiuso(st.chiuso)
               : conVistaSats(!!sbLegato && !viaEuroInEuro(), () => contoRighe({/* «Prezzo» e' il LORDO, lo sconto la riga
                                sotto: il ripiego copre il server di
@@ -41676,7 +41722,10 @@ function renderAcquisto(){
                                   : ((p.protezione_sats||0) ? 0 : p.articolo_eur||0),
                             /* su ₿ con $₿aratto proposto: «≈ 12,00 €» sotto il Totale */
                             euroSotto: (sbLegato && !viaEuroInEuro())
-                              ? viaEuroTotaleSotto(tot, sbLegato, viaOk ? (stradaSel.totale_eur||0) : 0) : ''}));
+                              ? viaEuroTotaleSotto(tot, sbLegato, viaOk ? (stradaSel.totale_eur||0) : 0) : '',
+                            /* la rete se paghi on-chain (9 dic 2026) */
+                            reteOc: reteOc ? reteOc.margine : 0,
+                            quotaOc: reteOc ? reteOc.quota : 0}));
   /* IL BOTTONE CHE RIPORTA AL CARRELLO (ago 2026, decisione di
      Andrea): «Il badge dice la cosa, il bottone da' la strada» — sta
      SOTTO la fila delle promesse, ed e' la risposta all'invito che

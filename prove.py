@@ -54415,7 +54415,9 @@ def prove_prezzo_accordo():
     # l'oggetto si paga on-chain (`viaEuroOffertaOc`).
     # L'ottavo (4 dic 2026) e' «Non hai sats?» dal salvadanaio di vendita
     # (`viaEuroContinuaSd`), che compra col giroconto.
-    prova("...e lo scavalcano gli otto che parlano col server", 8,
+    # Il nono (9 dic 2026) e' la riga «Rete · se paghi on-chain» del
+    # conto, che guarda se la porta ⛓️ si aprirebbe (`portaOnchainPossibile`).
+    prova("...e lo scavalcano i nove che parlano col server", 9,
           len([1 for r in mini.split("\n")
                if "offertaAccettataPer(" in r and ", true)" in r]))
 
@@ -234720,6 +234722,91 @@ console.log(JSON.stringify(out));
           and "sbarattoAnnunci = (me.sbaratto_annunci && typeof me.sbaratto_annunci === 'object'" in mini)
 
 
+def prove_conto_rete_onchain():
+    """LA RETE ON-CHAIN NEL CONTO DELLA CASSA (9 dic 2026, Andrea: «sì» alla
+    riga, poi «solamente quando il venditore preferisce ricevere on chain»).
+    Il conto diceva un Totale e il foglio on-chain chiedeva di piu' (il
+    margine per la rete): ora la riga «Rete · se paghi on-chain» lo dice
+    prima, col Totale che resta quello di Lightning. Si fanno GIRARE
+    `contoReteOcDi` (la risposta di /onchain/pronto, la porta chiusa, il
+    margine a zero) e `contoRighe` (la riga c'e' solo sopra lo zero, la
+    quota solo sopra lo zero, il Totale non cambia); poi la cucitura in
+    `renderAcquisto`: solo sul singolo, solo con la porta ⛓️, solo se chi
+    vende preferisce ricevere on-chain."""
+    import json as _js, shutil as _sh, subprocess as _sp, tempfile as _tf
+    print("\n[la rete on-chain nel conto]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    _ra = pezzo_js(mini, "function renderAcquisto(){", "\n}\n")
+    _cod = re.sub(r"/\*[\s\S]*?\*/", "", _ra)
+    prova("la riga nasce solo se chi vende preferisce ricevere on-chain",
+          True, "primo.incasso === 'onchain'" in _cod
+          and "portaOnchainPossibile(primo" in _cod
+          and "d.tipo==='mono'" in _cod.split("const reteOc")[1][:200])
+    prova("...e il conto la riceve (margine e quota)", True,
+          "reteOc: reteOc ? reteOc.margine : 0" in _cod
+          and "quotaOc: reteOc ? reteOc.quota : 0" in _cod)
+    if not _sh.which("node"):
+        salta("la rete on-chain nel conto, in node", "node non installato")
+        return
+    _pz = lambda f: pezzo_js(mini, f, "\n}\n") + "\n}\n"
+    prog = (r"""
+let DEMO = false, VETRINA = false, API_BASE = '/api', valutaVista = 'sats';
+let acqDati = {tipo: 'mono'}, ridisegni = 0, chiesti = [];
+const authHdr = () => '';
+function renderAcquisto(){ ridisegni++; }
+const fmt = n => String(n), fmtEur = n => String(n);
+let eurPerSat = 0;
+let risposta = null;
+function fetch(u){ chiesti.push(u); return Promise.resolve({ok: true, json: () => Promise.resolve(risposta)}); }
+""" + "let contoReteOc = {};\n" + _pz("function contoReteOcDi(l, sats){")
+        + _pz("function cifraCtrl(sats, circa, eurNativo, meno){")
+        + _pz("function contoRighe(c){") + r"""
+(async () => {
+  const out = {};
+  const l = {sellerId: 7};
+  risposta = {pronto: true, margine_sats: 540, quota_sats: 0};
+  out.prima = contoReteOcDi(l, 97000);
+  await new Promise(r => setTimeout(r, 10));
+  out.dopo = contoReteOcDi(l, 97000);
+  out.chiesti = chiesti.length;
+  out.ridisegni = ridisegni;
+  contoReteOc = {};
+  risposta = {pronto: false, motivo: 'chiusa', margine_sats: 540};
+  contoReteOcDi(l, 97000); await new Promise(r => setTimeout(r, 10));
+  out.chiusa = contoReteOcDi(l, 97000);
+  const base = {art: 79288, sped: 18020, prot: 0, tot: 97308, circa: '≈ ', commissione: 0, commissionePct: 0};
+  out.senza = contoRighe(base);
+  out.con = contoRighe(Object.assign({}, base, {reteOc: 540}));
+  out.quota = contoRighe(Object.assign({}, base, {reteOc: 540, quotaOc: 1000}));
+  console.log(JSON.stringify(out));
+})();
+""")
+    with _tf.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+        f.write(prog)
+        pth = f.name
+    try:
+        r = _sp.run(["node", pth], capture_output=True, text=True, encoding="utf-8", timeout=60)
+    finally:
+        os.unlink(pth)
+    if r.returncode != 0:
+        prova("il banco della rete on-chain gira in node", "", r.stderr[-300:])
+        return
+    o = _js.loads(r.stdout)
+    prova("prima della risposta niente riga (null)", None, o["prima"])
+    prova("alla risposta il margine vero e la cassa si ridisegna",
+          ({"margine": 540, "quota": 0}, 1), (o["dopo"], o["ridisegni"]))
+    prova("...e non si richiede a ogni disegno", 1, o["chiesti"])
+    prova("porta on-chain chiusa: niente riga", None, o["chiusa"])
+    prova("senza margine il conto e' quello di ieri", False, "se paghi on-chain" in o["senza"])
+    prova("col margine la riga «Rete · se paghi on-chain ≈ 540»", True,
+          'Rete <span class="ctrl-nota">se paghi on-chain</span>' in o["con"]
+          and "≈ 540" in o["con"])
+    prova("...e il Totale resta quello di Lightning", True,
+          "97308" in o["con"].split("Totale da pagare")[1])
+    prova("la quota di Barattolo solo sopra lo zero", (False, True),
+          ("Quota Barattolo" in o["con"], "Quota Barattolo" in o["quota"]))
+
+
 def prove_pagina_sbaratto():
     """LA PAGINA $₿ARATTO (8 dic 2026 sera, Andrea: «quando uno clicca su
     sbaratto si apra proprio una pagina dedicata esattamente con lo stile
@@ -251007,7 +251094,7 @@ CATEGORIE = {
     cancello_onchain banco_chiavi_onchain indirizzo_ordine_onchain incasso_onchain_visto
     ordine_onchain ripristino_visibile chiave_che_nasce_da_sola cassetta_telegram
     checksum_descrittore leva_rgb annuncio_identita mutinynet_prep
-    deposito_p2p_onchain grafica_p2p_onchain incasso_esterno_onchain
+    deposito_p2p_onchain grafica_p2p_onchain incasso_esterno_onchain conto_rete_onchain
     onchain_disputa onchain_nell_ordine onchain_pagina onchain_tetto onchain_consigliato onchain_solo_sopra_soglia payjoin
     p2p_onchain p2p_onchain_usdt p2p_onchain_tetto recapito_onchain_pulito volto_porta_card rete_onchain_dal_pannello
     scelta_rete_mercatino cifra_btc foglio_oc_visto seconda_firma_parla
@@ -253171,6 +253258,7 @@ def main():
     prove_sconto_sbaratto,
     prove_sbaratto_articolo,
     prove_pagina_sbaratto,
+    prove_conto_rete_onchain,
     prove_sbaratto_avvisi_venditore,
     prove_blocco_automatico,
     prove_pagina_a_passi_ovunque,
