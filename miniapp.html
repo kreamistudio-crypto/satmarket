@@ -51167,19 +51167,14 @@ function accendiAmazonBarra(){
   }, 1950);
   bzAmazonBarraTimer = setTimeout(() => spegniAmazonBarra(), BZ_AMAZON_BARRA_MS);
 }
-/* IL TOCCO SUL BARATTOLO (8 dic 2026, Andrea: «se uno clicca vuol dire
-   che e' gia' interessato»): la barra si riaccende e, finita l'entrata,
-   scende da sola anche la tenda (o, a meta' pagina, il foglio del conto:
-   `toccaAmazonBarra`). La freccetta dell'apertura resta com'e' */
-const BZ_AMAZON_TENDA_DOPO_MS = 1500;
+/* IL TOCCO SUL BARATTOLO fa SOLO l'animazione (9 dic 2026, Andrea: il
+   foglio che si apriva da solo dopo 1,5 s copriva lo sconto appena
+   comparso; scelta B). La barra blu resta accesa coi suoi 15 s e la
+   freccetta che invita: la tenda, o a meta' pagina il foglio del conto,
+   si apre solo toccando la barra (`toccaAmazonBarra`), in qualsiasi punto.
+   Prima (8 dic) dopo 1,5 s si apriva da sola: tolto. */
 function toccaBollinoAmazon(){
   accendiAmazonBarra();
-  setTimeout(() => {
-    const box = el('amazonTesta'), b = el('amzBarra');
-    if (!box || box.hidden || !b || b.hidden || b.classList.contains('rientra')
-        || box.classList.contains('aperta')) return;
-    toccaAmazonBarra();
-  }, BZ_AMAZON_TENDA_DOPO_MS);
 }
 /* l'onda rientra nel barattolo, che torna col bollino */
 function spegniAmazonBarra(subito){
