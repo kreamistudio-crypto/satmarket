@@ -4704,6 +4704,13 @@
   .p2p-campanella{color:var(--muted)}
   .p2p-campanella svg{display:block}
   .p2p-campanella.accesa{color:var(--sats);border-color:var(--sats)}
+  /* IL TONDO ⓘ DI «INFO P2P» (9 dic 2026, cantiere nav-salvadanaio):
+     quando lo Swap prende la quinta cella della barra del P2P, «Info P2P»
+     resta a un tocco dal libro in questo cerchietto, lo stesso della
+     campana e del tema. La ⓘ e' quella della cella, a tratto grigio. */
+  .p2p-info-tondo{color:var(--muted)}
+  .p2p-info-tondo svg{display:block;fill:none;stroke:currentColor;stroke-width:1.7;
+    stroke-linecap:round;stroke-linejoin:round}
   /* ...e il corpo delle preferenze, UNO per i due posti (il foglio dal
      basso e il cassetto Avvisi del Profilo): la testa col solo
      interruttore, poi tipi e soglia, e in fondo una riga sola.
@@ -13135,6 +13142,26 @@
     margin:10px var(--pad) 0;padding:0;border-radius:50%;border:1px solid var(--line);
     background:var(--card);color:var(--ink);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
   .sb-scena{margin-top:14px}
+  /* I SERVIZI (9 dic 2026): il mosaico, card calde come le `.scena`,
+     due per riga; la prima alta a sinistra quando sono tre o piu' */
+  .servizi-testa{display:flex;align-items:center;justify-content:space-between;margin:10px var(--pad) 0}
+  .servizi-testa h2{margin:0;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:28px;color:var(--ink)}
+  .servizi-testa .sb-pag-chiudi{margin:0}
+  .servizi-mosaico{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px var(--pad) 0}
+  .servizio-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;
+    min-height:172px;padding:14px;border-radius:24px;border:1px solid rgba(255,175,70,.22);text-align:left;
+    font:inherit;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.18);
+    background:radial-gradient(200px 200px at 88% 0,rgba(255,170,60,.5),transparent 65%),
+      linear-gradient(120deg,#2A1D0F 0%,#4A2D0E 55%,#8A4A0E 100%)}
+  .servizio-card.alta{grid-row:span 2;min-height:356px}
+  .servizio-img{position:absolute;right:-8px;top:-6px;width:66%;max-height:104px;height:auto;object-fit:contain;object-position:right top;
+    filter:drop-shadow(0 10px 18px rgba(0,0,0,.5)) drop-shadow(0 0 20px rgba(255,150,40,.3))}
+  .servizio-card.alta .servizio-img{width:92%;max-height:none;right:-10px;top:40px}
+  .servizio-tit{position:relative;z-index:2;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:22px;
+    line-height:1;color:#FFF3E0;text-shadow:0 2px 12px rgba(0,0,0,.45)}
+  .servizio-tit .logo-sb{font-size:24px}
+  .servizio-frase{position:relative;z-index:2;margin-top:4px;font-family:'Baloo 2',sans-serif;font-weight:700;
+    font-size:12.5px;line-height:1.2;color:#F2C892}
   .sb-scena .scena-tit .logo-sb{font-size:38px}
   /* (9 dic 2026, Andrea dalla produzione: «il maialino fosse leggermente
      più piccolo»; 146 px era «troppo grande», 122 «troppo piccolo»: «una
@@ -16203,6 +16230,9 @@
        stessa riga. Il Filtro resta a meta' fra «Ordina» e il bordo:
        e' il margine auto di sempre, senza piu' la levetta a destra. */
     .p2p-testa-riga .tema-btn{display:none}
+    /* ...ma non la «i» di Info P2P (9 dic 2026): quando la sua cella e'
+       dello Swap e' l'unica porta di «Info P2P», anche dal computer */
+    .p2p-testa-riga .p2p-info-tondo{display:inline-flex}
     .toast{bottom:40px}           /* niente più bottom bar da scavalcare */
 
     /* griglia a 3 colonne: vale per home, vetrina e negozio */
@@ -19955,6 +19985,14 @@ document.getElementById('cartello')?.remove();</script>
        da dove si e' venuti. Dentro c'e' il gruppo nero che stava nel
        Profilo, aperto e fermo, coi cassetti di sempre e gli stessi id,
        e in «Quando compri» i tre passi che erano nel foglio della «i». -->
+  <!-- I SERVIZI (9 dic 2026): il mosaico delle card, dal secondo
+       servizio (vedi `SERVIZI`); col servizio solo la cella apre dritta
+       la pagina $₿aratto -->
+  <div class="view" id="view-servizi">
+    <div class="servizi-testa"><h2>Servizi</h2>
+      <button type="button" class="sb-pag-chiudi" onclick="navIndietro()" aria-label="Chiudi">✕</button></div>
+    <div class="servizi-mosaico" id="serviziMosaico"></div>
+  </div>
   <div class="view" id="view-sbaratto">
     <!-- LA VETRINA (8 dic 2026 sera, Andrea: «il disegno del salvadanaio
          deve essere a fianco al logo sbaratto, un po' come [...] i miei
@@ -21528,7 +21566,7 @@ document.getElementById('cartello')?.remove();</script>
          suo regolamento, che fin qui stava sparso nei fogli. -->
     <div class="nav-cella nav-lato">
     <button id="nav-affari" onclick="go('affari')"><span class="ic"><svg class="nav-ico" viewBox="2 2 20 20" aria-hidden="true"><path class="velo" d="M12 3.4l8.5 4.3v8.7L12 20.6l-8.5-4.2V7.7z"/><path d="M3.5 7.7L12 11.9l8.5-4.2"/><path d="M12 11.9v8.7"/></svg></span><span class="nav-conto" id="msgConto"></span>Ordini<span class="off-dot" id="offDot"></span></button>
-    <button id="nav-p2pinfo" class="strato-p2p" onclick="go('p2pinfo')"><span class="ic"><svg class="nav-ico" viewBox="2 2 20 20" aria-hidden="true"><path class="velo" d="M12 3.6c4.7-.1 8.5 3.6 8.5 8.3 0 4.7-3.8 8.5-8.5 8.5-4.7 0-8.4-3.8-8.4-8.4 0-4.6 3.7-8.3 8.4-8.4z"/><path d="M12 3.6c4.7-.1 8.5 3.6 8.5 8.3 0 4.7-3.8 8.5-8.5 8.5-4.7 0-8.4-3.8-8.4-8.4 0-4.6 3.7-8.3 8.4-8.4z"/><path d="M12 7.9v.6"/><path d="M12 11.2v5.4"/></svg></span>Info P2P</button>
+    <button id="nav-p2pinfo" class="strato-p2p" onclick="toccaCellaInfoP2P()"><span class="ic"><svg class="nav-ico" viewBox="2 2 20 20" aria-hidden="true"><path class="velo" d="M12 3.6c4.7-.1 8.5 3.6 8.5 8.3 0 4.7-3.8 8.5-8.5 8.5-4.7 0-8.4-3.8-8.4-8.4 0-4.6 3.7-8.3 8.4-8.4z"/><path d="M12 3.6c4.7-.1 8.5 3.6 8.5 8.3 0 4.7-3.8 8.5-8.5 8.5-4.7 0-8.4-3.8-8.4-8.4 0-4.6 3.7-8.3 8.4-8.4z"/><path d="M12 7.9v.6"/><path d="M12 11.2v5.4"/></svg></span>Info P2P</button>
     </div>
     <button class="tema-btn" onclick="alternaTema()"><span class="tema-ico" aria-hidden="true">🌙</span></button>
     <button class="notizie-testa" onclick="apriNotizie()" title="Le notizie di Barattolo" aria-label="Le notizie di Barattolo"><svg viewBox="2 2 20 20" width="20" height="20" aria-hidden="true" style="fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round"><path d="M4 10.2v3.6h3l7.5 4.2V6L7 10.2z" fill="currentColor" fill-opacity=".12" stroke="none"/><path d="M4 10.2v3.6h3l7.5 4.2V6L7 10.2z"/><path d="M7 13.8l1.2 4.2h2.1l-.9-3.1"/><path d="M17.5 9.5a3.4 3.4 0 0 1 0 5"/><path d="M19.6 7.6a6.2 6.2 0 0 1 0 8.8"/></svg></button>
@@ -27368,21 +27406,27 @@ function voceNav(view){
   else if (view === 'raccolte') view = 'esplora';
   // ...e «Cerco», dal suo riquadro in home (25 nov 2026)
   else if (view === 'cerco') view = 'esplora';
-  // ...e la pagina $₿aratto, dal tasto nero della home (8 dic 2026)
-  else if (view === 'sbaratto') view = 'esplora';
+  // ...e la pagina $₿aratto, dal tasto nero della home (8 dic 2026); dal
+  // 9 dic 2026 ha la sua cella, la quarta, a chi la vede (vestiCellaAste)
+  else if (view === 'sbaratto' || view === 'servizi') view = cellaSbaratto() ? 'aste' : 'esplora';
   /* il «coming soon» delle aste e' la voce Aste a tutti gli effetti:
      ci si e' arrivati da li' e la nav deve dirlo */
-  else if (view === 'astepresto') view = cellaSwap() ? 'esplora' : 'aste';
+  else if (view === 'astepresto') view = (cellaSbaratto() || cellaSwap()) ? 'esplora' : 'aste';
   /* LA PAGINA «SWAP» (16 ott 2026) accende la quarta cella, che a leva
      accesa e' vestita da Swap — l'id resta nav-aste, la cella e' la
      stessa (vestiCellaAste) */
-  else if (view === 'swap') view = 'aste';
+  /* ...e dal 9 dic 2026, se la quarta cella e' del salvadanaio, lo Swap
+     sta nel P2P e accende la quinta, quella che era di «Info P2P» */
+  else if (view === 'swap') view = swapNelP2P() ? 'p2pinfo' : 'aste';
   /* ...e il gemello del P2P accende la sua: stessa ragione */
   else if (view === 'p2ppresto') view = 'p2p';
   /* nella nav trasformata (set 2026) il libro accende «Libro ordini»
      e uno scambio aperto accende «I miei scambi»: uno scambio e' MIO,
      e la voce accesa dice la strada da cui ci si e' scesi */
   else if (view === 'p2p') view = 'p2plibro';
+  /* ...e «Info P2P», quando la sua cella l'ha presa lo Swap (9 dic 2026):
+     ci si arriva dal tondo ⓘ della testa del libro, e si accende il libro */
+  else if (view === 'p2pinfo' && swapNelP2P()) view = 'p2plibro';
   else if (view === 'p2pordine') view = 'p2pmiei';
   /* ...e la pagina dei moderatori pure (28 set 2026) */
   else if (view === 'p2pmod') view = 'p2pmiei';
@@ -27397,7 +27441,7 @@ function voceNav(view){
      filtrata c'e' la pillola accesa, appiccicata in cima. */
   /* ...ma a leva dello swap accesa la quarta cella dice «Swap»: le aste
      ci si arrivano dalla porta in Esplora, e la voce giusta e' Esplora */
-  return (view === 'esplora' && ramoVetrina === 'aste' && !cellaSwap())
+  return (view === 'esplora' && ramoVetrina === 'aste' && !cellaSwap() && !cellaSbaratto())
     ? ramoVetrina : view;
 }
 
@@ -27490,29 +27534,106 @@ function caricaSwapTelefono(){
    e l'id resta nav-aste; «Swap» e «Aste» hanno le stesse quattro
    lettere, e la larghezza non si muove. Il vestito di sempre si
    ricorda dal markup al primo giro, cosi' una leva rispenta torna
-   indietro senza una seconda copia del martelletto da tenere uguale. */
+   indietro senza una seconda copia del martelletto da tenere uguale.
+   IL SALVADANAIO PRENDE LA CELLA (9 dic 2026, cantiere nav-salvadanaio,
+   Andrea: «al posto dello swap dobbiamo mettere l'icona del salvadanaio,
+   perché lì ci sarà la pagina dedicata a sbaratto [...] Lo swap va al
+   posto di info peer-to-peer»): a chi la pagina $₿aratto la vede
+   (`sbarattoRiquadroVivo`, lo stesso giudice del tasto nero della home)
+   la cella si veste da salvadanaio e apre la pagina; lo Swap trasloca
+   nella quinta cella del P2P, al posto di «Info P2P», che resta a un
+   tocco dal libro (il tondo ⓘ della testa, `tondoInfoP2P`). Chi la
+   pagina non la vede (la vetrina, la leva spenta) ha la barra di prima:
+   lo Swap qui, «Info P2P» la'. Lo Swap sta cosi' sempre in UN posto. */
 let cellaAsteMarkup = null;
+let cellaInfoP2PMarkup = null;
 const CELLA_SWAP = '<span class="ic"><svg class="nav-ico" viewBox="2 2 20 20" aria-hidden="true">'
   + '<path d="M18.6 9.4A7 7 0 0 0 6.3 7.6"/><path d="M5.4 14.6a7 7 0 0 0 12.3 1.8"/>'
   + '<path d="M6.3 3.8v3.8h3.8"/><path d="M17.7 20.2v-3.8h-3.8"/></svg></span>'
   + '<span class="eti-ricevi">Swap</span>';
+/* il SALVADANAIO a tratto (9 dic 2026): la sagoma intera di profilo —
+   zampe, orecchio, muso, codina — con la fessura sulla schiena, nella
+   grammatica delle sorelle (griglia da 24 ritagliata a "2 2 20 20",
+   tratto currentColor, velo al 12%). Scelto da Andrea fra le prove del
+   9 dic (CANTIERI, «IL SALVADANAIO NELLA BARRA») */
+const SALVADANAIO_SAGOMA = 'M10.5 17h3v2.3c0 .4.3.7.7.7h1.6c.4 0 .7-.3.7-.7v-3.1c1-.6 1.7-1.3 2.1-2.2h1c.5 0 .9-.4.9-.9v-2.2c0-.5-.4-.9-.9-.9h-1c-.4-1.3-1.2-2.4-2.3-3.2V4.2c-1.4.1-2.5.8-3.2 1.9H11c-3.4 0-6.1 2.6-6.1 5.8v.6c0 1.6.8 3.1 2 4.1v2.7c0 .4.3.7.7.7h1.6c.4 0 .7-.3.7-.7z';
+const CELLA_SALVADANAIO_IC = '<span class="ic"><svg class="nav-ico" viewBox="2 2 20 20" aria-hidden="true">'
+  + '<path class="velo" d="' + SALVADANAIO_SAGOMA + '"/><path d="' + SALVADANAIO_SAGOMA + '"/>'
+  + '<path d="M15.6 10.2v.1"/><path d="M4.9 11.6c-1.3 0-2.2-.8-2.2-1.9"/><path d="M9 8.9h2.5"/></svg></span>';
+const CELLA_SBARATTO = CELLA_SALVADANAIO_IC + '$₿aratto';
+/* ...e dal secondo servizio (I SERVIZI, qui sotto) la stessa icona si
+   chiama «Servizi» */
+const CELLA_SERVIZI = CELLA_SALVADANAIO_IC + 'Servizi';
+/* PURE sul DOM (no): chi vede la pagina $₿aratto ha la cella, e lo Swap
+   va nel P2P solo se la cella e' sua. Il typeof: il giudice vive piu'
+   giu', con la pagina, e i banchi che prendono solo la cella non ce
+   l'hanno — li' la barra e' quella di prima */
+function cellaSbaratto(){
+  return typeof sbarattoRiquadroVivo === 'function' && sbarattoRiquadroVivo();
+}
+function swapNelP2P(){
+  return cellaSbaratto() && cellaSwap();
+}
 function vestiCellaAste(){
   const b = el('nav-aste');
   if (!b) return;
   if (cellaAsteMarkup === null) cellaAsteMarkup = b.innerHTML;
-  const vestito = cellaSwap() ? 'swap' : 'aste';
+  const vestito = cellaSbaratto() ? (serviziVivi().length > 1 ? 'servizi' : 'sbaratto')
+    : cellaSwap() ? 'swap' : 'aste';
   if (b.dataset.vestito !== vestito) {
-    b.innerHTML = vestito === 'swap' ? CELLA_SWAP : cellaAsteMarkup;
+    b.innerHTML = vestito === 'servizi' ? CELLA_SERVIZI : vestito === 'sbaratto' ? CELLA_SBARATTO
+      : vestito === 'swap' ? CELLA_SWAP : cellaAsteMarkup;
     b.dataset.vestito = vestito;
   }
+  vestiCellaInfoP2P();
   /* ...e se la leva risulta spenta mentre si e' sulla pagina «Swap»
      (una ricarica, una entry della cronologia), si esce su Esplora:
      la pagina vive solo a leva accesa */
-  if (vestito === 'aste' && el('view-swap')?.classList.contains('active'))
+  if (!cellaSwap() && el('view-swap')?.classList.contains('active'))
     go('esplora');
 }
+/* LA QUINTA CELLA DEL P2P (9 dic 2026): «Info P2P» di sempre, o lo Swap
+   quando la quarta del mercatino e' del salvadanaio. Con lo Swap li', la
+   sua pagina e' una pagina del P2P — barra trasformata, e figlia del
+   libro come «Info P2P» (l'indietro torna al libro): le due liste si
+   aggiornano qui, l'unico posto che sa dove sta lo Swap */
+function vestiCellaInfoP2P(){
+  const b = el('nav-p2pinfo');
+  const qui = swapNelP2P();
+  if (typeof VISTE_NAV_P2P !== 'undefined') {
+    if (qui) { VISTE_NAV_P2P.add('swap'); FIGLIE_P2P.add('swap'); }
+    else { VISTE_NAV_P2P.delete('swap'); FIGLIE_P2P.delete('swap'); }
+  }
+  if (!b) return;
+  if (cellaInfoP2PMarkup === null) cellaInfoP2PMarkup = b.innerHTML;
+  const vestito = qui ? 'swap' : 'info';
+  if (b.dataset.vestito !== vestito) {
+    b.innerHTML = qui ? CELLA_SWAP : cellaInfoP2PMarkup;
+    b.dataset.vestito = vestito;
+    /* le copie colorate della voce accesa (LE TINTE DELLE VOCI): il
+       vestito nuovo le rifà dal suo markup, quello di sempre le ha gia' */
+    if (typeof tintaVoceP2P === 'function') tintaVoceP2P(b, ['arancio']);
+  }
+}
+function toccaCellaInfoP2P(){
+  if (swapNelP2P()) { toccaSwap(); return; }
+  go('p2pinfo');
+}
 function toccaCellaAste(){
-  if (swapAcceso()) { vaiSwap(); return; }
+  if (cellaSbaratto()) {
+    haptic();
+    if (serviziVivi().length > 1) go('servizi');
+    else vaiSbaratto();
+    return;
+  }
+  if (toccaSwap()) return;
+  vaiAste();
+}
+/* IL TOCCO DELLO SWAP, da qualunque cella lo porti (la quarta del
+   mercatino o, dal 9 dic 2026, la quinta del P2P): vero se la cella era
+   dello Swap e il tocco e' suo */
+function toccaSwap(){
+  if (swapAcceso()) { vaiSwap(); return true; }
   /* la cella dice «Swap» ma l'account non c'e' (la vetrina): si entra,
      e dopo il login si arriva alla pagina (apriSwapDopoEntra) */
   if (cellaSwap()) {
@@ -27521,9 +27642,51 @@ function toccaCellaAste(){
       invitoTelegram('Lo swap si fa col tuo account: apri Barattolo dentro '
         + 'Telegram, o entra con Nostr.', 'swap');
     }
-    return;
+    return true;
   }
-  vaiAste();
+  return false;
+}
+/* I SERVIZI (9 dic 2026, Andrea: «quando inseriamo altri servizi [...]
+   dobbiamo strutturarla bene, prepararla», poi, sulla bozza a schede:
+   «io metterei semplicemente le card, magari tipo a mosaico, e dal
+   titolo si intende tutto»): la cella e' la casa dei servizi di
+   Barattolo (salvadanaio, domani Swap, Bitvault...). Oggi ce n'e' UNO,
+   il salvadanaio $₿aratto: la cella si chiama «$₿aratto» e apre dritta
+   la sua pagina, com'e'. Dal SECONDO servizio vivo la cella si chiama
+   «Servizi» e apre la pagina `servizi`: un mosaico di card calde (lo
+   stile delle `.scena`), ognuna col titolo, una frase e il disegno, e
+   il tocco apre la pagina del servizio, che resta com'e'. Il primo
+   servizio e' la card alta a sinistra, gli altri accanto e sotto, due
+   per riga (con due soli, due card uguali). Un servizio nuovo = una
+   riga qui (titolo e frase con l'ok di Andrea) e la sua vista nella
+   voce «aste» di `voceNav`. Bozze: /mnt/project-files/nav-salvadanaio/
+   mosaico-*.png */
+const SERVIZI = [
+  { k: 'salvadanaio', vista: 'sbaratto', vivo: () => cellaSbaratto(),
+    titolo: '<span class="logo-sb">$<span class="b">B</span>aratto</span>',
+    frase: 'Metti i sats e guadagni',
+    img: '/assets/sbaratto-intestazione.webp' },
+];
+function serviziVivi(){
+  return SERVIZI.filter(s => s.vivo());
+}
+/* PURA (sul DOM no): il mosaico delle card dei servizi vivi */
+function mosaicoServiziHTML(){
+  const vivi = serviziVivi();
+  return vivi.map((s, i) => '<button type="button" class="servizio-card'
+    + (i === 0 && vivi.length > 2 ? ' alta' : '') + '" onclick="vaiServizio(\'' + s.k + '\')">'
+    + (s.img ? '<img class="servizio-img" src="' + s.img + '" alt="" onerror="this.remove()">' : '')
+    + '<span class="servizio-tit">' + s.titolo + '</span>'
+    + '<span class="servizio-frase">' + s.frase + '</span></button>').join('');
+}
+function renderServizi(){
+  const box = el('serviziMosaico');
+  if (box) box.innerHTML = mosaicoServiziHTML();
+}
+function vaiServizio(k){
+  const s = SERVIZI.find(x => x.k === k);
+  if (!s) return;
+  go(s.vista);
 }
 function vaiSwap(){
   haptic();
@@ -28746,6 +28909,8 @@ function go(view){
   /* la pagina $₿aratto (8 dic 2026 sera): la valuta e i passi si
      rileggono a ogni ingresso, anche dal gesto indietro */
   if (view==='sbaratto') renderPaginaSbaratto();
+  /* ...e il mosaico dei servizi, coi servizi vivi di adesso */
+  if (view==='servizi') renderServizi();
   if (view==='vendi') {
     aggiornaContattoHint();
     /* e le due righe delle politiche, per la stessa ragione: fra un
@@ -58001,6 +58166,17 @@ function iconaCampanellaP2P(piena){
     + (piena ? 'fill="currentColor"'
              : 'fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"')
     + '/></svg>';
+}
+/* il tondo ⓘ della testa del libro (9 dic 2026): c'e' solo quando la
+   quinta cella della barra e' dello Swap (`swapNelP2P`), cosi' «Info P2P»
+   ha sempre una porta, e mai due */
+function tondoInfoP2P(){
+  if (typeof swapNelP2P !== 'function' || !swapNelP2P()) return '';
+  return '<button type="button" class="tema-btn p2p-info-tondo" onclick="go(\'p2pinfo\')"'
+    + ' title="Info P2P" aria-label="Info P2P: come funziona lo scambio">'
+    + '<svg viewBox="2 2 20 20" width="19" height="19" aria-hidden="true">'
+    + '<path d="M12 3.6c4.7-.1 8.5 3.6 8.5 8.3 0 4.7-3.8 8.5-8.5 8.5-4.7 0-8.4-3.8-8.4-8.4 0-4.6 3.7-8.3 8.4-8.4z"/>'
+    + '<path d="M12 7.9v.6"/><path d="M12 11.2v5.4"/></svg></button>';
 }
 function campanellaP2P(){
   if (!avvisiNuoviP2PInCasa()) return '';
@@ -102811,7 +102987,13 @@ function renderP2P(){
   /* LO STATO VUOTO DICE QUALE DEI DUE VUOTI E': «non c'e' niente» e
      «il tuo filtro non lascia passare niente» sono due cose diverse, e
      la seconda ha una strada d'uscita da offrire. */
-  /* ⚠️ LA LEVETTA DEL TEMA ACCANTO ALLA PILLOLA (set 2026, richiesta
+  /* ⚠️ LA LEVETTA DEL TEMA NON C'E' PIU' (9 dic 2026, cantiere
+     nav-salvadanaio, Andrea: «mettilo al posto del toggle tema chiaro,
+     tema scuro. Il toggle lo lasciamo solamente nella home di barattolo
+     [...] la I va tutta a destra»): l'ultimo cerchietto a destra e' la
+     «i» di Info P2P (`tondoInfoP2P`), quando la sua cella l'ha presa lo
+     Swap. Il tema si cambia dalla home e dal Profilo. Com'era: */
+  /* LA LEVETTA DEL TEMA ACCANTO ALLA PILLOLA (set 2026, richiesta
      di Andrea): e' la STESSA di casa — `.tema-btn` + `alternaTema()`,
      che scrive la preferenza e gira l'icona — e non una seconda
      levetta con una memoria sua. Qui serve perche' il libro e' la
@@ -102867,9 +103049,7 @@ function renderP2P(){
     + '<span class="p2p-testa-cerchi">'
     + tondoTesta
     + campanellaP2P()
-    + '<button type="button" class="tema-btn" onclick="alternaTema()">'
-    + '<span class="tema-ico" aria-hidden="true">'
-    + (temaEffettivo() === 'scuro' ? '☀️' : '🌙') + '</span></button></span></div>';
+    + tondoInfoP2P() + '</span></div>';
   /* LA PORTA PER RIVEDERE IL TOUR sta IN FONDO al libro (set 2026,
      scelta di Andrea fra il filtro e il fondo): e' una voce da
      leggere, non un comando da usare — in testa avrebbe rubato una
@@ -145050,20 +145230,22 @@ const TINTE_VOCI_P2P = {'nav-esplora': ['mercato', 'acceso'],
   'nav-p2plibro': ['verde', 'rossa'], 'nav-p2pmiei': ['arancio'],
   'nav-p2pinfo': ['arancio']};
 function tinteVociP2P(){
-  for (const [id, tinte] of Object.entries(TINTE_VOCI_P2P)) {
-    const b = el(id);
-    if (!b || b.querySelector('.tinta')) continue;
-    const base = document.createElement('span');
-    base.className = 'tinta tinta-base';
-    [...b.childNodes].filter(n => !(n.classList && n.classList.contains('off-dot')))
-      .forEach(n => base.appendChild(n));
-    b.prepend(base);
-    for (const t of tinte) {
-      const copia = base.cloneNode(true);
-      copia.className = 'tinta tinta-' + t;
-      copia.setAttribute('aria-hidden', 'true');
-      b.appendChild(copia);
-    }
+  for (const [id, tinte] of Object.entries(TINTE_VOCI_P2P)) tintaVoceP2P(el(id), tinte);
+}
+/* ...una voce sola: anche quella che cambia vestito dopo l'avvio (la
+   quinta cella, «Info P2P» o lo Swap: vestiCellaInfoP2P, 9 dic 2026) */
+function tintaVoceP2P(b, tinte){
+  if (!b || b.querySelector('.tinta')) return;
+  const base = document.createElement('span');
+  base.className = 'tinta tinta-base';
+  [...b.childNodes].filter(n => !(n.classList && n.classList.contains('off-dot')))
+    .forEach(n => base.appendChild(n));
+  b.prepend(base);
+  for (const t of tinte) {
+    const copia = base.cloneNode(true);
+    copia.className = 'tinta tinta-' + t;
+    copia.setAttribute('aria-hidden', 'true');
+    b.appendChild(copia);
   }
 }
 tastieraSegue();

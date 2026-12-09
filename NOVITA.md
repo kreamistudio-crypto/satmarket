@@ -1696,3 +1696,9 @@ frase: Chi vende dal Salvadanaio $₿aratto ora ricompra nel P2P senza commissio
 dove: pagina $₿aratto → salvadanaio; P2P → I miei scambi → dettaglio di uno scambio in cui compri.
 leva: SALVADANAIO_RIACQUISTO e SALVADANAIO_AVVISO_DOMANDA accese di serie (il salvadanaio è per ora solo dei moderatori)
 pubblico: no
+
+## 2026-12-09 · nav-salvadanaio
+frase: Nella barra in basso arriva il maialino $₿aratto: un tocco e sei nella pagina $₿aratto. Lo Swap si sposta nella barra del P2P, e la guida «Info P2P» la trovi nella «i» in alto a destra nel libro ordini.
+dove: barra in basso del mercatino (quarta voce) e del P2P (quinta voce); libro P2P → tondo «i» in alto a destra.
+leva: nessuna
+pubblico: no

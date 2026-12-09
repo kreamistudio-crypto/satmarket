@@ -75081,15 +75081,14 @@ def prove_p2p_libro():
     # Andrea): `.tema-btn` + `alternaTema()`, che scrive la preferenza
     # e gira l'icona — mai una seconda levetta con una memoria sua,
     # che sarebbe due verita' sullo stesso tema.
-    prova("...e accanto c'e' la levetta del tema, quella di casa", True,
-          'class="tema-btn" onclick="alternaTema()"' in _rp
+    # EMENDATA (9 dic 2026, cantiere nav-salvadanaio, Andrea: «il toggle
+    # tema chiaro, tema scuro lo lasciamo solamente nella home [...] la I
+    # va tutta a destra»): la levetta se n'e' andata dal libro, e al suo
+    # posto, ultimo a destra, c'e' il tondo «i» di Info P2P
+    prova("...e la levetta del tema non c'e' piu': ultimo a destra il tondo «i»", True,
+          'class="tema-btn" onclick="alternaTema()"' not in _rp
+          and "+ tondoInfoP2P() + '</span></div>';" in _rp
           and "function alternaTema(){" in mini)
-    # ...e l'ICONA si calcola al render: `applicaTema` ritocca i
-    # `.tema-btn` che TROVA all'avvio, e questa nasce dopo — cablando
-    # la luna, su un telefono gia' scuro si vedrebbe la luna che
-    # promette il buio quando il buio c'e' gia'
-    prova("...e la sua icona guarda il tema di adesso", True,
-          "temaEffettivo() === 'scuro' ? '☀️' : '🌙'" in _rp)
     # ⚠️ I DUE CAPI LI FA UN `margin-right:auto` SULLA PRIMA, non tre
     # colonne dichiarate: il vuoto sta in MEZZO, che a 320 e' l'unico
     # posto dove non fa danni. E dei `grid-column` di ieri non resta
@@ -79939,7 +79938,9 @@ def prove_nav_p2p():
     # leggono e non si toccano; la regola della pelle del + — chi arriva
     # sopra e subito, chi va via sotto e dopo la corsa — e il pallino
     # sopra tutte
-    _tv = pezzo_js(mini, "function tinteVociP2P(){", "\n}\n")
+    # (9 dic 2026, nav-salvadanaio) il lavoro su una voce sta in
+    # tintaVoceP2P, che la quinta cella richiama quando cambia vestito
+    _tv = pezzo_js(mini, "function tinteVociP2P(){", "\ntastieraSegue();")
     prova("...con le tinte: copie del markup vero, mute al lettore e al dito",
           [True, True, True, True],
           ["base.cloneNode(true);" in _tv
@@ -80240,8 +80241,12 @@ def prove_nav_p2p():
           "'p2pinfo'" in mini[i_r:mini.index("]);", i_r)])
     prova("...e go() la riempie a ogni ingresso", True,
           "if (view==='p2pinfo') renderP2PInfo();" in _go)
+    # (9 dic 2026, nav-salvadanaio) il tasto passa da un giudice: «Info
+    # P2P», o lo Swap quando la quarta cella del mercatino e' del salvadanaio
     prova("...e il tasto della barra la chiama", True,
-          "onclick=\"go('p2pinfo')\"" in mini)
+          "onclick=\"toccaCellaInfoP2P()\"" in mini
+          and "  if (swapNelP2P()) { toccaSwap(); return; }\n  go('p2pinfo');\n"
+          in _fn_js(mini, "function toccaCellaInfoP2P(){"))
     # ⚠️ NESSUN NUMERO NELLA PROSA: le tre cifre che la pagina dice —
     # la commissione, le due finestre, la fascia del premio — devono
     # arrivare dal render. La sentinella cerca una percentuale o una
@@ -97225,8 +97230,10 @@ def prove_p2p_vista_miei():
     # che centra la pillola di mezzo e le misure a 320 arrivano di la',
     # gia' tarati. Due righe che si assomigliano a meta' sarebbero due
     # comandi diversi per chi legge.
+    # (9 dic 2026, nav-salvadanaio) la levetta del tema e' uscita anche
+    # dal libro: della riga restano pillole e cerchietti
     prova("...e veste le classi del libro, non un vestito suo", True,
-          "p2p-filtro p2p-ordina" in rp and 'class="tema-btn"' in rp
+          "p2p-filtro p2p-ordina" in rp and "p2p-testa-cerchi" in rp
           and "p2p-miei-filtro" not in mini)
     # ⚠️ IL CONTEGGIO E' QUELLO FILTRATO, e viene dalla STESSA funzione
     # che disegna le card: un numero contato a parte sarebbe la bugia
@@ -129335,11 +129342,12 @@ def prove_avvisi_nuovi_ordini():
     # 360, 375 e 390, anche con «128 offerte»).
     # (14 nov 2026, banner-mappa-contanti) davanti alla campana, nello
     # stesso gruppo, ora c'e' anche il tondo della mappa del contanti
-    prova("la testata del libro porta la campana accanto alla levetta, nello stesso gruppo", True,
+    # (9 dic 2026, nav-salvadanaio) la levetta del tema se n'e' andata: in
+    # fondo al gruppo, al suo posto, il tondo «i» di Info P2P
+    prova("la testata del libro porta mappa, campana e «i» nello stesso gruppo", True,
           "+ pillOrdina + pillola\n    + '<span class=\"p2p-testa-cerchi\">'\n" in m
           and "    + tondoTesta\n    + campanellaP2P()\n"
-          "    + '<button type=\"button\" class=\"tema-btn\" onclick=\"alternaTema()\">'" in m
-          and "'</span></button></span></div>';" in m)
+          "    + tondoInfoP2P() + '</span></div>';" in m)
     prova("...il gruppo e' un flex che non si spezza", True,
           "  .p2p-testa-cerchi{display:flex;align-items:center;gap:8px;flex:none}" in m)
     _stretta = m[m.index("  @media (max-width:399px){\n    .p2p-testa-riga{gap:5px}"):]
@@ -164071,8 +164079,12 @@ def prove_pc_tema_e_ricerca():
     # non si tocca, e la regola di base non la spegne. (8 dic 2026: quella
     # di «I miei scambi» se n'e' andata, Andrea: «devi levare anche [...] il
     # toggle per cambiare da tema scuro a tema chiaro nei miei scambi»)
-    prova("a mobile la riga del libro la disegna ancora (quella di «I miei scambi» non c'e' piu')",
-          1, mini.count("+ '<button type=\"button\" class=\"tema-btn\" onclick=\"alternaTema()\">'"))
+    # (9 dic 2026, nav-salvadanaio, Andrea: «il toggle [...] lo lasciamo
+    # solamente nella home») e nemmeno quella del libro
+    prova("la riga del libro non la disegna piu' (e «I miei scambi» nemmeno)",
+          0, mini.count("+ '<button type=\"button\" class=\"tema-btn\" onclick=\"alternaTema()\">'"))
+    prova("...e da desktop la «i» di Info P2P resta accesa", True,
+          "\n    .p2p-testa-riga .p2p-info-tondo{display:inline-flex}" in d768)
     prova("...e la regola di base la lascia com'era", True,
           "  .p2p-testa-riga .tema-btn{margin:0;flex:none}" in css
           and not re.search(r"\.p2p-testa-riga \.tema-btn\{[^}]*display:none",
@@ -227569,7 +227581,9 @@ def prove_grafica_swap():
     js = open(os.path.join("swap", "instradatore.js"), encoding="utf-8").read().replace("\r\n", "\n")
     testi = pezzo_js(mini, "const SWAP_TESTI = {", "function linguaSwap(){")
     t3 = pezzo_js(js, "const SWAP_TESTI_T3 = {", "function t3(){")
-    cella = pezzo_js(mini, "const CELLA_SWAP = ", "function vestiCellaAste(){")
+    # (9 dic 2026, nav-salvadanaio) dopo il vestito dello Swap viene quello
+    # del salvadanaio: il pezzo finisce dove comincia lui
+    cella = pezzo_js(mini, "const CELLA_SWAP = ", "/* il SALVADANAIO a tratto")
 
     # --- le parole che si leggono: ogni stringa dei due vocabolari, con le
     # funzioni chiamate su un nome di prova, in tutte e due le lingue
@@ -235387,10 +235401,13 @@ console.log(JSON.stringify(out));
           and '<span class="sb-perche"><span><b>⚡</b>Vendi in automatico</span><span><b>🎯</b>Il premio lo decidi tu</span><span><b>🔓</b>Ritiri quando vuoi</span></span></div>' in pag
           and pag.index('class="grp-sez sb-sez-sd"') < pag.index('id="accSalvadanaio"')
           and pag.index('id="accSalvadanaio"') - pag.index('class="grp-sez sb-sez-sd"') < 900)
+    # (9 dic 2026, nav-salvadanaio) a chi la vede accende la sua cella
     prova("...fuori dalle radici (l'indietro torna da dove si e' venuti) e "
-          "la nav la fa ricadere su Esplora", True,
+          "la nav accende la sua cella, o ricade su Esplora", True,
           "'sbaratto'" not in mini[mini.index("const RADICI = new Set(["):][:900]
-          and "  else if (view === 'sbaratto') view = 'esplora';\n" in _fn_js(mini, "function voceNav(view){"))
+          and "'servizi'" not in mini[mini.index("const RADICI = new Set(["):][:900]
+          and "  else if (view === 'sbaratto' || view === 'servizi') view = cellaSbaratto() ? 'aste' : 'esplora';\n"
+          in _fn_js(mini, "function voceNav(view){"))
     _rs = open("assets/sbaratto-intestazione.webp", "rb").read()
     prova("il disegno e' un WebP con trasparenza sotto i 50 KB, servito da "
           "una rotta esplicita (mai un mount) e fuori da «Da scoprire»",
@@ -251740,6 +251757,205 @@ def _esce(f):
 # vetrina), infrastruttura (deploy, CI, backup, collaudo, sicurezza,
 # account e identita' Nostr, relay, leve, app Android), swap (swap e
 # cambio libero), onchain (il 2-di-3 e RGB).
+def prove_nav_salvadanaio():
+    """IL SALVADANAIO NELLA BARRA (9 dic 2026, cantiere nav-salvadanaio,
+    Andrea: «nella nav, al posto dello swap, dobbiamo mettere l'icona del
+    salvadanaio, perché lì ci sarà la pagina dedicata a sbaratto [...] Lo
+    swap, invece, va al posto di info peer-to-peer»). Si fanno GIRARE in
+    node la quarta cella del mercatino e la quinta del P2P coi loro
+    giudici veri: a chi vede la pagina $₿aratto la quarta e' il
+    salvadanaio e lo Swap va nel P2P (pagina del P2P, figlia del libro);
+    a chi non la vede la barra di prima; «Info P2P» ha sempre UNA porta
+    (la cella, o il tondo ⓘ della testa del libro); lo Swap sta sempre in
+    UN posto. Poi le cuciture: il markup, la testa del libro, il CSS."""
+    import json
+    print("\n[il salvadanaio nella barra, lo Swap nel P2P]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    blocco = pezzo_js(mini, "/* LO SWAP DEGLI INCASSI, la prima tappa",
+                      "function vaiAste(){")
+    voce = _fn_js(mini, "function voceNav(view){")
+    tondo = _fn_js(mini, "function tondoInfoP2P(){")
+    cella4 = pezzo_js(mini, '<button id="nav-aste"', "</button>")
+    cella4 = cella4[cella4.index(">") + 1:]
+    cella5 = pezzo_js(mini, '<button id="nav-p2pinfo"', "</button>")
+    cella5 = cella5[cella5.index(">") + 1:]
+    js = r"""
+const ELS = {};
+function el(id){ return ELS[id] || null; }
+ELS['nav-aste'] = {innerHTML: %s, dataset: {}};
+ELS['nav-p2pinfo'] = {innerHTML: %s, dataset: {}};
+let swapAttiva = false;
+ELS['view-swap'] = {classList: {contains: () => swapAttiva}};
+const VISTE_NAV_P2P = new Set(['p2p','p2pmiei','p2pordine','p2pinfo']);
+const FIGLIE_P2P = new Set(['p2pmiei', 'p2pinfo']);
+let viste = [], aste = 0, sb = 0, tinte = [], ramoVetrina = 'esplora';
+let VETRINA = false, vedePagina = false;
+function sbarattoRiquadroVivo(){ return vedePagina; }
+function invitoTelegram(){}
+const localStorage = {getItem: () => null, setItem(){}, removeItem(){}};
+function go(v){ viste.push(v); }
+function haptic(){}
+function navRiflette(){}
+function vaiAste(){ aste++; }
+function vaiSbaratto(){ sb++; }
+function tintaVoceP2P(b, t){ tinte.push(t.join()); }
+let tg = undefined;
+%s
+%s
+%s
+const out = {};
+const c4 = ELS['nav-aste'], c5 = ELS['nav-p2pinfo'];
+const info5 = c5.innerHTML;
+const stato = () => [c4.dataset.vestito, c5.dataset.vestito,
+  VISTE_NAV_P2P.has('swap'), FIGLIE_P2P.has('swap')];
+const voci = () => ['sbaratto','swap','p2pinfo','astepresto'].map(voceNav);
+// A) vede la pagina, Swap acceso: salvadanaio qui, Swap nel P2P
+vedePagina = true; swapLeve = {attivo: true};
+vestiCellaAste();
+out.A = stato(); out.Avoci = voci();
+out.Acella = [c4.innerHTML === CELLA_SBARATTO, c4.innerHTML.endsWith('</svg></span>$₿aratto'),
+              c5.innerHTML === CELLA_SWAP, tinte.slice()];
+toccaCellaAste(); toccaCellaInfoP2P();
+out.Atocchi = [sb, aste, viste.slice()];
+out.Atondo = tondoInfoP2P().indexOf("onclick=\"go('p2pinfo')\"") > 0;
+out.Aservizi = [serviziVivi().length, (mosaicoServiziHTML().match(/servizio-card/g) || []).length];
+// B) vede la pagina, Swap spento: salvadanaio qui, Info P2P la'
+viste = []; sb = 0; tinte = [];
+swapLeve = {attivo: false};
+vestiCellaAste();
+out.B = stato(); out.Bvoci = voci();
+out.Binfo = [c5.innerHTML === info5, tinte.slice()];
+toccaCellaInfoP2P(); toccaCellaAste();
+out.Btocchi = [sb, aste, viste.slice()];
+out.Btondo = tondoInfoP2P();
+// C) non vede la pagina, Swap acceso: la barra di prima
+viste = []; sb = 0;
+vedePagina = false; swapLeve = {attivo: true};
+vestiCellaAste();
+out.C = stato(); out.Cvoci = voci();
+out.Ccella = [c4.innerHTML === CELLA_SWAP, c5.innerHTML === info5];
+toccaCellaAste(); toccaCellaInfoP2P();
+out.Ctocchi = [sb, aste, viste.slice()];
+out.Ctondo = tondoInfoP2P();
+// D) il ramo delle aste non accende la cella del salvadanaio
+vedePagina = true; swapLeve = {attivo: false}; ramoVetrina = 'aste';
+vestiCellaAste();
+out.D = voceNav('esplora');
+ramoVetrina = 'esplora';
+// E) lo Swap si spegne mentre si e' sulla sua pagina nel P2P: si esce
+vedePagina = true; swapLeve = {attivo: true}; vestiCellaAste();
+viste = []; swapAttiva = true; swapLeve = {attivo: false};
+vestiCellaAste();
+out.E = [viste.slice(), stato()];
+// F) arriva un secondo servizio: la cella si chiama «Servizi» e apre il
+// mosaico (due card uguali); col terzo la prima card e' alta; ogni card
+// apre la sua pagina; via loro, tutto come prima
+viste = []; sb = 0; swapAttiva = false; swapLeve = {attivo: true};
+SERVIZI.push({k: 'prova', vista: 'provavista', vivo: () => true, titolo: 'Prova', frase: 'f', img: ''});
+vestiCellaAste();
+toccaCellaAste();
+const m2 = mosaicoServiziHTML();
+out.F = [c4.dataset.vestito, c4.innerHTML === CELLA_SERVIZI, c4.innerHTML.endsWith('</svg></span>Servizi'),
+  viste.slice(), sb, voceNav('servizi'), (m2.match(/class="servizio-card"/g) || []).length,
+  m2.indexOf('onclick="vaiServizio(\'salvadanaio\')"') > 0 && m2.indexOf('onclick="vaiServizio(\'prova\')"') > 0,
+  m2.indexOf('src="/assets/sbaratto-intestazione.webp"') > 0];
+SERVIZI.push({k: 'terzo', vista: 'terzavista', vivo: () => true, titolo: 'Terzo', frase: 'f'});
+const m3 = mosaicoServiziHTML();
+out.F3 = [(m3.match(/servizio-card alta/g) || []).length, m3.indexOf('servizio-card alta') < m3.indexOf("vaiServizio('salvadanaio')"),
+  m3.indexOf("vaiServizio('salvadanaio')") < m3.indexOf("vaiServizio('prova')")];
+viste = [];
+vaiServizio('prova'); vaiServizio('salvadanaio'); vaiServizio('nessuno');
+out.Ftocchi = viste.slice();
+SERVIZI.pop(); SERVIZI.pop();
+viste = []; sb = 0;
+vestiCellaAste(); toccaCellaAste();
+out.Fvia = [c4.dataset.vestito, viste.slice(), sb];
+// G) il secondo servizio c'e' ma non e' vivo: non conta
+SERVIZI.push({k: 'spento', vista: 'x', vivo: () => false, titolo: 'S', frase: 'f'});
+vestiCellaAste();
+out.G = [c4.dataset.vestito, serviziVivi().length];
+SERVIZI.pop();
+console.log(JSON.stringify(out));
+""" % (json.dumps(cella4), json.dumps(cella5), blocco, voce, tondo)
+    r = _node_banco(js)
+    if r is None:
+        salta("il banco della barra col salvadanaio", "node non c'e'")
+        return
+    prova("chi vede la pagina $₿aratto: la quarta cella e' il salvadanaio, "
+          "la quinta del P2P lo Swap, e lo Swap e' una pagina del P2P figlia del libro",
+          ["sbaratto", "swap", True, True], r.get("A"))
+    prova("...la nav: il salvadanaio accende la sua cella, lo Swap la quinta, "
+          "«Info P2P» il libro, le aste Esplora",
+          ["aste", "p2pinfo", "p2plibro", "esplora"], r.get("Avoci"))
+    prova("...i vestiti sono quelli scritti una volta (salvadanaio «$₿aratto», "
+          "Swap), e la quinta rifa' le sue tinte arancio",
+          [True, True, True, ["arancio"]], r.get("Acella"))
+    prova("...il tocco della quarta apre la pagina $₿aratto, quello della quinta lo Swap",
+          [1, 0, ["swap"]], r.get("Atocchi"))
+    prova("...e «Info P2P» resta nel tondo ⓘ della testa del libro", True,
+          r.get("Atondo"))
+    prova("Swap spento: il salvadanaio resta, la quinta torna «Info P2P» al "
+          "carattere, lo Swap esce dalle pagine del P2P",
+          ["sbaratto", "info", False, False], r.get("B"))
+    prova("...e la nav: «Info P2P» accende la sua cella",
+          ["aste", "aste", "p2pinfo", "esplora"], r.get("Bvoci"))
+    prova("...il markup di sempre, con le sue tinte rifatte se mancano",
+          [True, ["arancio"]], r.get("Binfo"))
+    prova("...la quinta apre «Info P2P», la quarta la pagina $₿aratto, e il tondo non c'e'",
+          ([1, 0, ["p2pinfo"]], ""), (r.get("Btocchi"), r.get("Btondo")))
+    prova("chi non vede la pagina (la vetrina, la leva): la barra di prima, "
+          "Swap nella quarta e «Info P2P» nella quinta",
+          ["swap", "info", False, False], r.get("C"))
+    prova("...la nav di prima: lo Swap accende la quarta, la pagina $₿aratto Esplora",
+          ["esplora", "aste", "p2pinfo", "esplora"], r.get("Cvoci"))
+    prova("...i vestiti e i tocchi di prima, e niente tondo",
+          ([True, True], [0, 0, ["swap", "p2pinfo"]], ""),
+          (r.get("Ccella"), r.get("Ctocchi"), r.get("Ctondo")))
+    prova("il ramo delle aste non accende la cella del salvadanaio", "esplora",
+          r.get("D"))
+    prova("lo Swap che si spegne mentre lo si guarda dal P2P: si esce su Esplora",
+          [["esplora"], ["sbaratto", "info", False, False]], r.get("E"))
+    # I SERVIZI: la pagina della cella e' la casa dei servizi
+    prova("I SERVIZI: oggi uno solo (il salvadanaio), una card sola", [1, 1],
+          r.get("Aservizi"))
+    prova("...dal secondo servizio vivo la cella si chiama «Servizi», apre il "
+          "mosaico (acceso sulla quarta), due card uguali col disegno",
+          ["servizi", True, True, ["servizi"], 0, "aste", 2, True, True], r.get("F"))
+    prova("...dal terzo la prima card (il salvadanaio) e' l'alta a sinistra",
+          [1, True, True], r.get("F3"))
+    prova("...ogni card apre la sua pagina (un nome sconosciuto niente)",
+          ["provavista", "sbaratto"], r.get("Ftocchi"))
+    prova("...e tolti gli altri, la cella torna «$₿aratto» e apre dritta la pagina",
+          ["sbaratto", [], 1], r.get("Fvia"))
+    prova("...un servizio scritto ma spento non conta", ["sbaratto", 1], r.get("G"))
+    # --- le cuciture -------------------------------------------------
+    barra = mini[mini.index("<nav>"):mini.index("</nav>")]
+    prova("la quinta cella passa dal suo giudice", True,
+          '<button id="nav-p2pinfo" class="strato-p2p" onclick="toccaCellaInfoP2P()">' in barra)
+    prova("il tondo ⓘ sta fra i cerchietti della testa del libro, ultimo a "
+          "destra al posto della levetta del tema", True,
+          "    + campanellaP2P()\n    + tondoInfoP2P() + '</span></div>';" in mini)
+    prova("...ed e' vestito come la campana, a tratto grigio", (True, True),
+          (".p2p-info-tondo{color:var(--muted)}" in mini,
+           "class=\"tema-btn p2p-info-tondo\"" in tondo))
+    # il disegno del salvadanaio nella griglia delle sorelle: inchiostro
+    # dentro [2,22] (le coordinate assolute della sagoma)
+    sag = pezzo_js(mini, "const SALVADANAIO_SAGOMA = '", "';")
+    prova("la sagoma del salvadanaio e' una sola, usata due volte (velo e tratto)",
+          2, mini.count("' + SALVADANAIO_SAGOMA + '"))
+    prova("...e la cella dice «$₿aratto», il nome della pagina", True,
+          "const CELLA_SBARATTO = CELLA_SALVADANAIO_IC + '$₿aratto';\n" in mini)
+    serv = mini[mini.index('<div class="view" id="view-servizi">'):]
+    serv = serv[:serv.index('<div class="view" id="view-sbaratto">')]
+    prova("la pagina dei servizi: titolo «Servizi», il ✕ e il mosaico", (True, True, True),
+          ("<h2>Servizi</h2>" in serv, 'onclick="navIndietro()"' in serv,
+           'id="serviziMosaico"' in serv))
+    prova("...si ridisegna a ogni ingresso, e accende la quarta cella", (True, True),
+          ("  if (view==='servizi') renderServizi();" in mini,
+           "view === 'sbaratto' || view === 'servizi'" in voce))
+    del sag
+
+
 def prove_mensola_amati():
     """I PIU' AMATI NEI POSTI LIBERI DELLA MENSOLA (8 dic 2026, cantiere
     mensola-amati; Andrea: «ha senso mettere sulla mensola i prodotti che
@@ -252294,7 +252510,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain incentivi_salvadanaio sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain incentivi_salvadanaio sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -254878,6 +255094,7 @@ def main():
               prove_velo_adulti,
               prove_mensola_amati,
               prove_natale,
+              prove_nav_salvadanaio,
               prove_foto_doppia,
               prove_nome_doppio,
               prove_categorie_delle_prove)
