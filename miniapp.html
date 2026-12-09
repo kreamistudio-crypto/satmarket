@@ -10623,6 +10623,23 @@
      i margin-top degli span, che spaziano anche dalla testata — un
      gap del contenitore si sommerebbe, e un margine sul contenitore
      resterebbe in piedi pure a carrello vuoto. */
+  /* I NEGOZI DEL CARRELLO (10 dic 2026, carrello con piu' negozi, la
+     bozza approvata): una pillola per negozio col numero dei suoi
+     pezzi, quella accesa e' il negozio della griglia. Una fila sola che
+     scorre di lato: con tre nomi lunghi a 360px non si va a capo. */
+  .pacco-negozi{display:flex;gap:8px;padding:10px var(--pad) 0;overflow-x:auto;
+    scrollbar-width:none}
+  .pacco-negozi::-webkit-scrollbar{display:none}
+  .pacco-negozio{flex:0 0 auto;display:inline-flex;align-items:center;gap:7px;
+    padding:8px 13px;border-radius:999px;border:1.5px solid var(--line);
+    background:var(--card);color:var(--ink);font:inherit;font-weight:800;
+    font-size:14px;white-space:nowrap;cursor:pointer}
+  .pacco-negozio.on{background:var(--sats);border-color:var(--sats);color:#fff}
+  .pacco-negozio i{font-style:normal;font-size:12px;font-weight:900;min-width:20px;
+    height:20px;padding:0 5px;border-radius:999px;display:inline-flex;
+    align-items:center;justify-content:center;background:var(--sats-soft);
+    color:var(--ink)}
+  .pacco-negozio.on i{background:rgba(0,0,0,.22);color:#fff}
   #paccoPromesse{display:flex;gap:0;padding:0 var(--pad)}
   #paccoPromesse > span{margin-top:10px}
   #paccoSconto:empty,#paccoSpedGratis:empty{display:none}
@@ -10834,6 +10851,16 @@
   /* la testata: il conteggio a sinistra non si stringe mai, i
      francobolli scorrono di lato (overscroll contenuto: la lezione
      della galleria a foto singola, detta dove appartiene) */
+  /* un riquadro per negozio nella cassa del carrello con piu' negozi
+     (10 dic 2026): nome e totale, le foto, la sua spedizione */
+  .ctrl-negozio{background:var(--card);border:1px solid var(--line);border-radius:16px;
+    padding:12px;margin:0 0 10px}
+  .ctrl-negozio-tit{display:flex;justify-content:space-between;align-items:center;gap:10px;
+    font-weight:800;font-size:15px}
+  .ctrl-negozio-tit span{font-family:'Baloo 2',sans-serif;font-size:17px;min-width:0;
+    overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ctrl-negozio .ctrl-strip{margin:9px 0}
+  .ctrl-negozio .pills{margin:0}
   .ctrl-articoli{display:flex;align-items:center;gap:12px;margin:4px 0 6px}
   .ctrl-articoli>b{flex:0 0 auto;font-size:15px}
   .ctrl-strip{display:flex;gap:8px;overflow-x:auto;min-width:0;
@@ -13118,6 +13145,10 @@
   .btn-sbaratto .sb-pre{font-size:15px;font-weight:800;line-height:1;margin-right:7px;white-space:nowrap}
   .btn-sbaratto .sb-pre + .logo-sb{font-size:21px}
   .sb-nota{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;margin-top:6px}
+  /* la cassa del carrello con piu' negozi (10 dic 2026): sopra il tasto
+     «si paga solo con $₿aratto», sotto «un ordine per negozio» */
+  .sb-solo-negozi{font-size:13px;font-weight:800;color:var(--ink);text-align:center;margin:0 0 12px}
+  .sb-dopo-negozi{font-size:12px;font-weight:700;color:var(--muted);text-align:center;margin-top:8px}
   /* IL BOLLINO DELLA COMMISSIONE e IL FILO DI LUCE (9 dic 2026, cantiere
      carrello-commissione, bozze approvate da Andrea): il bollino sta sul
      bordo del tasto nero, a destra; verde e acceso quando la commissione
@@ -19414,6 +19445,10 @@ document.getElementById('cartello')?.remove();</script>
          della 🎁 (12 ago 2026, decisione di Andrea): lo stesso ordine
          della pagina Paga, di «Altri oggetti» e della testata del
          negozio — l'occhio impara UNA fila. -->
+    <!-- I NEGOZI DEL CARRELLO (10 dic 2026, carrello con piu' negozi):
+         una pillola per negozio col numero dei suoi pezzi; la riempie
+         renderPacco, e con un negozio solo resta spenta -->
+    <div id="paccoNegozi" class="pacco-negozi" style="display:none"></div>
     <div id="paccoPromesse" class="fila-promesse">
       <span id="paccoSpedGratis"></span>
       <span id="paccoSconto"></span>
@@ -25504,6 +25539,9 @@ function mapOrder(o){
     /* pagato in euro da un salvadanaio di vendita (4 dic 2026): cifra,
        metodo, dove mandare gli euro e a che punto, solo a chi compra */
     salvadanaio: o.salvadanaio || null,
+    /* il carrello con piu' negozi (10 dic 2026): l'id del primo ordine
+       dello stesso pagamento, 0 per un ordine da solo */
+    carrelloGruppo: Math.floor(Number(o.carrello_gruppo) || 0),
     /* LA CHAT DELL'ORDINE (16 ott 2026, cantiere chat-mercatino): la dice
        il server — 'aperta', 'chiusa', 'moderazione' o '' (vedi
        `_chat_mercatino_vista`) */
@@ -39807,8 +39845,45 @@ let consegnaSetScelta = 'spedizione';
    entrano MAI — a limitarle e' lo stock del singolo annuncio — quindi
    un pacco legittimo puo' essere 8 righe da dieci pezzi l'una. Chi
    controlla il tetto guarda `setScelte.size`, mai `pezziSet()`, che
-   e' la somma dei pezzi e serve solo ai testi. */
-const MAX_PACCO = 8;
+   e' la somma dei pezzi e serve solo ai testi.
+   10 DIC 2026 (Andrea: «leva il limite degli articoli»): il numero lo
+   dice il server (`max_righe_set` di /api/me, oggi 100, un tetto solo
+   tecnico) e vale per il carrello intero, anche con piu' negozi. */
+let MAX_PACCO = 100;
+/* IL CARRELLO CON PIU' NEGOZI (10 dic 2026, cantiere carrello-piu-negozi;
+   Andrea, 9 dic: «sì, ma solo con $₿aratto»): a chi ha $₿aratto
+   (`myCarrelloPiuNegozi`, da /api/me) il carrello prende articoli di piu'
+   negozi, fino a `myCarrelloMaxNegozi`. Il modello in memoria resta uno:
+   `setScelte` tiene TUTTI i pezzi, `paccoDati.sellerId` dice il negozio
+   che la pagina del carrello sta mostrando (le pillole in alto lo
+   cambiano). Alla cassa il server fa un ordine per negozio, pagato con
+   un $₿aratto solo. Senza $₿aratto resta «vuoi sostituirlo?». */
+let myCarrelloPiuNegozi = false;
+let myCarrelloMaxNegozi = 3;
+let paccoNegozio = new Map();    // annuncioId -> sellerId, anche fuori catalogo
+function negozioDi(id){
+  if (paccoNegozio.has(id)) return paccoNegozio.get(id);
+  const x = listings.find(t => t.id === id);
+  return x ? x.sellerId : null;
+}
+/* i negozi del carrello, nell'ordine in cui ci sono entrati */
+function negoziCarrello(c){
+  c = c || carrelloVero();
+  const fuori = [];
+  for (const id of c.scelte.keys()){
+    const v = negozioDi(id);
+    if (v != null && !fuori.includes(v)) fuori.push(v);
+  }
+  return fuori;
+}
+function carrelloPiuNegozi(c){
+  return negoziCarrello(c).length > 1;
+}
+/* il nome di un negozio, da un suo annuncio qualsiasi */
+function nomeNegozio(v){
+  const x = listings.find(t => t.sellerId === v && t.seller && t.seller !== '—');
+  return x ? x.seller : 'un negozio';
+}
 /* La pagina del pacco (ago 2026): a chi appartiene il pacco in
    composizione. Sopravvive alla navigazione (si torna e lo si ritrova)
    ed e' per un venditore solo: aprirlo da un altro venditore lo
@@ -39834,7 +39909,10 @@ const componibileNatura = x => (!astaE(x) && stradeFisiche(x).length) ? 1 : 0;
 /* L'intersezione delle strade dei pezzi GIA' scelti: e' lei a dire
    quali pillole esistono e quali candidati sono incompatibili */
 function stradeSet(){
-  let strade = ['spedizione', 'ritiro'];
+  /* con piu' negozi si spedisce e basta (10 dic 2026): ogni negozio
+     manda il suo pacco allo stesso indirizzo */
+  let strade = (typeof carrelloPiuNegozi === 'function' && carrelloPiuNegozi())
+    ? ['spedizione'] : ['spedizione', 'ritiro'];
   for (const id of setScelte.keys()){
     const x = listings.find(t=>t.id===id);
     if (x) strade = strade.filter(v => stradeFisiche(x).includes(v));
@@ -39856,8 +39934,35 @@ function motivoEsclusione(x){
 function pezziSet(){
   let n = 0; for (const q of setScelte.values()) n += q; return n;
 }
+/* i pezzi del negozio che il carrello sta mostrando (piu' negozi, 10 dic
+   2026); con un negozio solo sono tutti */
+function pezziNegozio(){
+  if (!(typeof carrelloPiuNegozi === 'function' && carrelloPiuNegozi()) || !paccoDati)
+    return pezziSet();
+  let n = 0;
+  for (const [id, q] of setScelte) if (negozioDi(id) === paccoDati.sellerId) n += q;
+  return n;
+}
+/* la pillola di un negozio nel carrello: la griglia mostra il suo */
+function mostraNegozioPacco(v){
+  if (!paccoDati || paccoDati.sellerId === v) return;
+  haptic();
+  paccoDati = {sellerId: v,
+               origineId: [...setScelte.keys()].find(id => negozioDi(id) === v) || 0};
+  salvaCarrello();
+  renderPacco();
+  /* il negozio intero, come all'apertura del carrello */
+  const l = listings.find(t => t.id === paccoDati.origineId);
+  if (l) rileggiVenditore(l).then(() => {
+    if (el('view-pacco').classList.contains('active')) renderPacco();
+  });
+}
 function totaleSet(){
-  let art = 0, sped = 0, extra = 0, suppVinc = 0;
+  /* con piu' negozi (10 dic 2026) ogni negozio ha il suo pacco: la
+     spedizione si conta negozio per negozio e si somma, come sul server */
+  const piu = typeof carrelloPiuNegozi === 'function' && carrelloPiuNegozi();
+  const pacchi = new Map();     // negozio -> {sped, extra, suppVinc}
+  let art = 0;
   for (const [id, qta] of setScelte){
     const x = listings.find(t=>t.id===id);
     if (!x) continue;
@@ -39866,12 +39971,16 @@ function totaleSet(){
       /* il gemello client di _sped_pacco: la tariffa piu' cara fa da
          base, e ogni altro pezzo aggiunge il suo supplemento (a
          parita' di base si assorbe il piu' grande, come sul server) */
+      const k = piu ? negozioDi(id) : 0;
+      if (!pacchi.has(k)) pacchi.set(k, {sped: 0, extra: 0, suppVinc: 0});
+      const p = pacchi.get(k);
       const b = satsSpedizione(x), s = satsSupplemento(x);
-      extra += s * qta;
-      if (b > sped || (b === sped && s > suppVinc)) { sped = b; suppVinc = s; }
+      p.extra += s * qta;
+      if (b > p.sped || (b === p.sped && s > p.suppVinc)) { p.sped = b; p.suppVinc = s; }
     }
   }
-  sped += extra - suppVinc;
+  let sped = 0;
+  for (const p of pacchi.values()) sped += p.sped + p.extra - p.suppVinc;
   const prot = Math.floor(art * protPercento / 100);
   return {art, sped, prot, tot: art + sped + prot};
 }
@@ -40394,6 +40503,9 @@ function apriAcquistoSet(){
              nota:'', notaAperta: notaApertaDefault([...setScelte.keys()]
                .map(id => (listings.find(t => t.id === id) || {}).cat)),
              codice:'', codiceAperto:false,
+             /* il carrello con piu' negozi (10 dic 2026): si paga solo
+                con $₿aratto, niente offerte ne' codici */
+             negozi: typeof carrelloPiuNegozi === 'function' && carrelloPiuNegozi(),
              errore:''};
   go('acquisto');
   renderAcquisto();
@@ -40626,7 +40738,7 @@ async function caricaPreventivo(){
        impossibile solo per le offerte VIVE — una scaduta in cache lo
        riaprirebbe. L'id dell'accordo viaggia in testata. */
     ? {righe: [...setScelte].map(([id, qta]) => ({annuncio_id:id,
-        quantita:qta, offerta_id: d0.accordoId ? 0
+        quantita:qta, offerta_id: (d0.accordoId || d0.negozi) ? 0
           : (offertaAccettataPer(id, true)?.id || 0)})),
        ...(d0.accordoId ? {offerta_carrello_id: d0.accordoId} : {})}
     : {annuncio_id: d0.annuncioId, quantita: d0.qta,
@@ -41257,6 +41369,9 @@ function renderAcquisto(){
     : (listings.find(x=>x.id===d.annuncioId)
        || myListings.find(x=>x.id===d.annuncioId));
   el('acqSub').textContent = primo ? diChi(primo.seller) : '';   // «by Anna» in inglese (tappa 2)
+  /* con piu' negozi (10 dic 2026) non e' «di» uno: la riga del carrello */
+  if (d.tipo === 'set' && d.negozi)
+    el('acqSub').textContent = `da ${negoziCarrello().length} negozi · si paga con $₿aratto`;
   /* IL TITOLO DICE QUALE DEI DUE ACQUISTI E' (ago 2026): sul carrello
      resta «Controlla il carrello», che e' quel che il bottone della
      barra promette — e la pagina fa davvero tutte e due le cose. */
@@ -41295,7 +41410,29 @@ function renderAcquisto(){
   }
   /* --- gli articoli --- */
   let articoli;
-  if (d.tipo==='set') {
+  /* IL CARRELLO CON PIU' NEGOZI (10 dic 2026, la bozza approvata): un
+     riquadro per negozio — il nome, il suo totale, le sue foto e la sua
+     spedizione — perche' ogni negozio fa il suo ordine e il suo pacco */
+  const negoziCassa = (d.tipo==='set' && p.carrello_negozi && Array.isArray(p.negozi))
+    ? p.negozi : null;
+  if (negoziCassa) {
+    const circaN = p.stima ? '≈ ' : '';
+    articoli = `<div class="section-label">${fmt(p.quantita)} articol${p.quantita===1?'o':'i'} da ${negoziCassa.length} negozi</div>`
+      + negoziCassa.map(n => {
+          const facce = (n.ids || []).map(id => {
+            const x = listings.find(t => t.id === id);
+            return x ? facciaMini(x, setScelte.get(id) || 1) : '';
+          }).join('');
+          const sped = n.spedizione_sats > 0
+            ? `<span class="pill">🚚 Spedizione <b>${cifraCtrl(n.spedizione_sats, circaN, 0)}</b></span>`
+            : `<span class="pill pill-trust">✅ Spedizione <b>gratis</b></span>`;
+          return `<div class="ctrl-negozio">
+            <div class="ctrl-negozio-tit"><span>🏪 ${esc(nomeNegozio(n.venditore_id))}</span><b class="mono">${cifraCtrl(n.totale_sats, circaN, 0)}</b></div>
+            <div class="ctrl-strip">${facce}</div>
+            <div class="pills">${sped}</div>
+          </div>`;
+        }).join('');
+  } else if (d.tipo==='set') {
     articoli = `<div class="ctrl-articoli"><b>${fmt(p.quantita)} articol${p.quantita===1?'o':'i'}</b>
       <div class="ctrl-strip">${strisciaSet()}</div></div>`;
   } else {
@@ -41863,7 +42000,10 @@ function renderAcquisto(){
       const nota = s.via==='punto'
         ? `<span class="via-sped">Consigliato</span>`
         : s.via==='casa'
-          ? `<span class="via-sped">${SOTTO_INDIRIZZO}</span>` : '';
+          /* con piu' negozi la riga dice i pacchi (10 dic 2026) */
+          ? `<span class="via-sped">${negoziCassa
+              ? 'Ogni negozio spedisce il suo pacco allo stesso indirizzo.'
+              : SOTTO_INDIRIZZO}</span>` : '';
       const cifra = (s.via==='casa' || s.via==='punto') && !cifreMute
         ? (s.spedizione_sats>0
             ? `<span class="via-tot">${cifraCtrl(s.spedizione_sats, s.stima?'≈ ':'', s.spedizione_eur)}</span>`
@@ -42062,7 +42202,9 @@ function renderAcquisto(){
   const sgGratisOra = stradaViva(stradaSel)
                    && (stradaSel.spedizione_sats||0) === 0;
   let pillaSg = '';
-  if (spedisceQui && d.via !== 'ritiro' && d.via !== 'digitale'){
+  /* con piu' negozi la spedizione gratis la dice ogni riquadro del suo
+     negozio (10 dic 2026): qui niente doppione */
+  if (spedisceQui && d.via !== 'ritiro' && d.via !== 'digitale' && !d.negozi){
     if (sgGratisOra)
       pillaSg = `<span class="pill pill-trust" data-barra="sg">✅ Spedizione <b>gratis</b></span>`;
     else if (sgSoglia > 0 && p.promesse_sospese && sgVal === 'eur')
@@ -42166,7 +42308,7 @@ function renderAcquisto(){
   const nwc = (viaOk && d.tipo==='mono' && !DEMO && !VETRINA && walletNwcPaga())
     ? `<button class="btn orange compra" onclick="compraSubito()">⚡ Compra subito<span class="cifra">${circa}${fmt(tot)} sats</span></button>
        <div class="escrow-note" style="margin:0">In un tocco, col wallet collegato</div>` : '';
-  const secondari = d.tipo==='set'
+  const secondari = (d.tipo==='set' && !negoziCassa)
     ? `<div class="ctrl-secondari">
          <button type="button" class="btn ghost" onclick="ctrlChiediInfo()">Chiedi info</button>
          ${/* niente offerta SU un accordo: la trattativa e' gia'
@@ -42190,7 +42332,8 @@ function renderAcquisto(){
             NON porta l'id acqCompra: quello e' il bottone che paga. */
         viaOk ? viaEuroAccanto(`<button class="btn orange" id="acqCompra" onclick="ctaAcquisto()">Paga</button>`,
                                sbOk ? tot : 0)
-              : `<button class="btn orange" disabled>Paga</button>`}
+              : (negoziCassa ? viaEuroSoloNegozi()
+                 : `<button class="btn orange" disabled>Paga</button>`)}
       ${secondari}
     </div>`;
   /* ...e il via: partenze e bersagli li mette barreCorri, il ferro
@@ -43165,6 +43308,18 @@ async function apriPacco(senzaQuesto){
      aspetta: la domanda qui sotto deve sapere se ce n'e' uno */
   if (carrelloInArrivo) await carrelloInArrivo;
   rimettiCarrelloPrimaAccordo();     /* dopo un accordo, il carrello vero */
+  /* IL CARRELLO CON PIU' NEGOZI (10 dic 2026): chi ha $₿aratto non
+     sostituisce niente — il negozio nuovo si AGGIUNGE, fino al tetto, e
+     la pagina mostra quello. Oltre il tetto lo si dice e si resta qui. */
+  if (paccoDati && setScelte.size && paccoDati.sellerId !== l.sellerId
+      && typeof myCarrelloPiuNegozi !== 'undefined' && myCarrelloPiuNegozi) {
+    const neg = negoziCarrello();
+    if (!neg.includes(l.sellerId) && neg.length >= myCarrelloMaxNegozi) {
+      toast(`Al massimo ${myCarrelloMaxNegozi} negozi in un carrello`);
+      return;
+    }
+    paccoDati = {sellerId: l.sellerId, origineId: l.id};
+  }
   if (!paccoDati || paccoDati.sellerId !== l.sellerId) {
     /* venditore nuovo = carrello nuovo; lo stesso venditore ritrova
        il suo carrello com'era, con l'annuncio di provenienza in piu'.
@@ -43198,8 +43353,10 @@ async function apriPacco(senzaQuesto){
      Il confronto stretto: un onclick che passasse l'evento non deve
      contare come un sì. */
   if (senzaQuesto !== true && !setScelte.has(l.id) && !motivoEsclusione(l)
-      && setScelte.size < MAX_PACCO)
+      && setScelte.size < MAX_PACCO) {
     setScelte.set(l.id, qtaScelta);
+    if (typeof paccoNegozio !== 'undefined') paccoNegozio.set(l.id, l.sellerId);
+  }
   /* aprirlo e' gia' un tocco: il venditore nuovo, il pezzo di
      partenza appena entrato, o l'ultimo tocco che si sposta */
   salvaCarrello();
@@ -43310,6 +43467,7 @@ const carrelloPenna = {inVolo: false, ancora: false};
 /* Svuota la MEMORIA (il server lo sa dalla prossima salvaCarrello) */
 function azzeraCarrello(){
   setScelte = new Map();
+  paccoNegozio = new Map();
   consegnaSetScelta = 'spedizione';
   paccoDati = null;
   carrelloNote = [];
@@ -43351,7 +43509,9 @@ function salvaCarrello(){
     ? [...c.scelte].map(([id, q]) => ({annuncio_id: id, quantita: q})) : [];
   fetch(`${API_BASE}/me/carrello`, {method: 'POST', keepalive: true,
     headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
-    body: JSON.stringify({tg_id: myTgId, righe})})
+    /* il negozio che si sta guardando (carrello con piu' negozi) */
+    body: JSON.stringify({tg_id: myTgId, righe,
+                          ...(c.dati ? {venditore_id: c.dati.sellerId} : {})})})
     .catch(() => {})
     .finally(() => {
       carrelloPenna.inVolo = false;
@@ -43401,6 +43561,7 @@ function caricaCarrelloSalvato(){
         note.push(`${nome} ora costa ${prezzoNotaCarrello(l.valuta, l.valuta === 'eur' ? l.priceEur : l.valuta === 'chf' ? l.priceChf : l.price)} `
           + `(prima ${prezzoNotaCarrello(x.prezzo_prima.valuta, x.prezzo_prima.prezzo)})`);
       scelte.set(l.id, q);
+      paccoNegozio.set(l.id, l.sellerId);
     }
     if (!scelte.size) {
       /* niente da riprendere: lo si dice una volta, e la riga sul
@@ -43412,7 +43573,10 @@ function caricaCarrelloSalvato(){
       return;
     }
     setScelte = scelte;
-    paccoDati = {sellerId: c.venditore_id, origineId: scelte.keys().next().value};
+    /* (piu' negozi) la provenienza e' un pezzo del negozio che si guardava */
+    paccoDati = {sellerId: c.venditore_id,
+                 origineId: [...scelte.keys()].find(id => paccoNegozio.get(id) === c.venditore_id)
+                   || scelte.keys().next().value};
     carrelloNote = note;
   } catch(e) {} })();
   carrelloInArrivo = giro;
@@ -43529,7 +43693,10 @@ function carrelloDopoPagamento(oid, venditoreCassa){
   const o = orders.find(x => x.id === oid);
   const chi = (o && o.sellerId) || venditoreCassa || 0;
   if (carrelloPrimaAccordo) rimettiCarrelloPrimaAccordo();
-  if (chi && paccoDati && paccoDati.sellerId === chi) {
+  /* ...e il carrello con piu' negozi si svuota intero quando si paga lui
+     (10 dic 2026): un ordine del suo pagamento porta `carrelloGruppo` */
+  if ((chi && paccoDati && paccoDati.sellerId === chi)
+      || (o && o.carrelloGruppo && paccoDati)) {
     azzeraCarrello();
     salvaCarrello();
   }
@@ -43671,7 +43838,28 @@ function renderPacco(){
      non il modello: «articoli dello stesso venditore» — e' il
      carrello di QUEL negozio, non del mercatino intero. La spedizione
      unica la racconta gia' il riepilogo, dove c'e' la sua riga. */
-  el('paccoSub').textContent = 'articoli dello stesso venditore';
+  /* IL CARRELLO CON PIU' NEGOZI (10 dic 2026, testi della bozza
+     approvata da Andrea): il sottotitolo dice come si paga, e sopra la
+     griglia una pillola per negozio col numero dei suoi pezzi — quella
+     accesa e' il negozio che la griglia mostra, le altre lo cambiano */
+  const negozi = (typeof negoziCarrello === 'function') ? negoziCarrello() : [];
+  const mostra = negozi.slice();
+  if (paccoDati && mostra.length && !mostra.includes(paccoDati.sellerId))
+    mostra.push(paccoDati.sellerId);
+  el('paccoSub').textContent = negozi.length > 1
+    ? `da ${negozi.length} negozi · si paga con $₿aratto`
+    : 'articoli dello stesso venditore';
+  const pn = el('paccoNegozi');
+  if (pn) {
+    pn.innerHTML = mostra.length > 1 ? mostra.map(v => {
+      let n = 0;
+      for (const [id, q] of setScelte) if (negozioDi(id) === v) n += q;
+      const on = !!paccoDati && v === paccoDati.sellerId;
+      return `<button type="button" class="pacco-negozio${on ? ' on' : ''}" aria-pressed="${on}"
+        onclick="mostraNegozioPacco(${Number(v)})">🏪 ${esc(nomeNegozio(v))}${n ? `<i>${fmt(n)}</i>` : ''}</button>`;
+    }).join('') : '';
+    pn.style.display = pn.innerHTML ? '' : 'none';
+  }
   /* il negozio lo dice un suo annuncio qualsiasi: il carrello e' di
      un venditore solo */
   const pr = el('paccoPremio');
@@ -43699,14 +43887,19 @@ function renderPacco(){
    ogni tocco dello stepper resta scartato (il debounce litiga con
    chi sale in fretta). */
 function aggiornaBarraPacco(){
-  let tot = 0, pezzi = 0, circa = '';
+  let tot = 0, pezzi = 0, circa = '', totNeg = 0;
+  /* con piu' negozi (10 dic 2026) le promesse sono del negozio che si
+     guarda: misurano i SUOI pezzi; il totale della barra e' di tutti */
+  const piu = typeof carrelloPiuNegozi === 'function' && carrelloPiuNegozi();
   for (const [id, qta] of setScelte){
     const x = listings.find(t=>t.id===id);
     if (!x) continue;
     tot += artStima(x) * qta; pezzi += qta;
+    if (paccoDati && x.sellerId === paccoDati.sellerId) totNeg += artStima(x) * qta;
     if (x.valuta==='eur') circa = '≈ ';
   }
-  const st = statoScontoPacco(tot);
+  const misura = piu ? totNeg : tot;
+  const st = piu ? null : statoScontoPacco(tot);
   const netto = (st && st.scattato)
     ? Math.floor(tot * (100 - st.pct) / 100) : 0;
   const resa = n => valutaVista==='eur'
@@ -43726,8 +43919,10 @@ function aggiornaBarraPacco(){
   t.classList.toggle('lungo', t.textContent.length > 12);
   /* niente «nel carrello» dopo il numero: la barra vive sotto il
      titolo «Il carrello», e a 375px la coda si troncava coi puntini */
+  const nNeg = (typeof negoziCarrello === 'function') ? negoziCarrello().length : 1;
   el('paccoConta').textContent = pezzi
-    ? `${pezzi} pezz${pezzi===1?'o':'i'}` : 'il carrello è vuoto';
+    ? `${pezzi} pezz${pezzi===1?'o':'i'}` + (nNeg > 1 ? ` · ${nNeg} negozi` : '')
+    : 'il carrello è vuoto';
   /* i due inviti parlano dello stesso conteggio, e a criterio valore
      dello stesso TOTALE in sats: glielo passiamo invece di farglielo
      rifare, cosi' i numeri della pagina non possono divergere. A
@@ -43736,8 +43931,8 @@ function aggiornaBarraPacco(){
      dichiarata). Le due promesse guardano lo STESSO lordo ma con
      soglie e unita' proprie: sono indipendenti, e una puo' essere
      scattata mentre l'altra no. */
-  aggiornaInvitoSconto(tot);
-  aggiornaInvitoSpedGratis(tot);
+  aggiornaInvitoSconto(misura);
+  aggiornaInvitoSpedGratis(misura);
   paccoFilo(tot);
 }
 /* IL FILO DI LUCE NEL CARRELLO (9 dic 2026): con le regole del carrello
@@ -43748,7 +43943,9 @@ function paccoFilo(tot){
   const box = el('paccoFilo');
   if (!box) return;
   box.innerHTML = '';
-  if (!mySbarattoConsiglio || !(tot > 0) || typeof viaEuroInEuro !== 'function' || !viaEuroInEuro()) return;
+  /* (con piu' negozi si paga solo con $₿aratto: il filo c'e' sempre) */
+  if (!mySbarattoConsiglio || !(tot > 0) || typeof viaEuroInEuro !== 'function'
+      || !(viaEuroInEuro() || (typeof carrelloPiuNegozi === 'function' && carrelloPiuNegozi()))) return;
   const prima = viaEuroCarrello;
   viaEuroCarrello = true;
   let o = null;
@@ -43997,9 +44194,11 @@ function statoScontoPacco(tot){
   const rs = scontoNegozio();
   /* a carrello vuoto la promessa non ha ancora un destinatario: la
      riga nasce col primo pezzo, quando c'e' qualcosa da far crescere */
-  if (!rs.length || !pezziSet()) return null;
+  /* con piu' negozi (10 dic 2026) contano i pezzi del negozio che si guarda */
+  const pz = (typeof pezziNegozio === 'function') ? pezziNegozio() : pezziSet();
+  if (!rs.length || !pz) return null;
   return gambaInvito(rs, r => {
-    if (r.criterio !== 'valore') return pezziSet();
+    if (r.criterio !== 'valore') return pz;
     if (r.valuta === 'sats') return tot || 0;
     return cambioVivo ? Math.floor((tot || 0) * eurPerSat) : null;
   });
@@ -44104,6 +44303,7 @@ function aggiungiAlPacco(id){
   const acc = offertaAccettataPer(id);
   setScelte.set(id, (acc && acc.quantita > 0)
     ? Math.min(acc.quantita, x.quantita||1) : 1);
+  if (typeof paccoNegozio !== 'undefined') paccoNegozio.set(id, x.sellerId);
   salvaCarrello();
   haptic();
   /* si ridisegna TUTTA la griglia, non la sola cella: l'intersezione
@@ -44233,6 +44433,8 @@ async function rinfrescaSet(){
 async function startBuySet(){
   haptic();
   if (VETRINA || DEMO) { closeSheet(); return; }
+  /* con piu' negozi niente sats (10 dic 2026): la cintura, il tasto non c'e' */
+  if (acqDati && acqDati.negozi) { toast('Con più negozi si paga solo con $₿aratto'); return; }
   if (setScelte.size < 2)
     { toast('Con un oggetto solo c\'è l\'acquisto di sempre: aprilo dalla sua scheda'); return; }
   rilancioCorrente = null;
@@ -86611,7 +86813,7 @@ function portaOnchainPossibile(l, offAcc){
      approvato da Andrea): con la leva, e mai con un accordo, sul carrello
      o su un pezzo — quello resta Lightning (il server dice lo stesso no) */
   return acqDati.tipo === 'set' && typeof myCarrelloOnchain !== 'undefined' && myCarrelloOnchain
-    && !acqDati.accordoId
+    && !acqDati.accordoId && !acqDati.negozi
     && ![...setScelte.keys()].some(id => !!offertaAccettataPer(id, true));
 }
 
@@ -97317,7 +97519,10 @@ function viaEuroOffertaIn(sats, valuta){
   const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];
   /* ...e quelli on-chain (7 dic 2026), per un oggetto pagato on-chain */
   /* (9 dic 2026, carrello-onchain) nel carrello solo con la sua leva */
-  const ocOk = !carrello || (typeof myCarrelloOnchain !== 'undefined' && myCarrelloOnchain);
+  /* (10 dic 2026) il carrello con piu' negozi mai on-chain: il 2-di-3 ha
+     un venditore solo */
+  const ocOk = !carrello || (typeof myCarrelloOnchain !== 'undefined' && myCarrelloOnchain
+    && !(typeof carrelloNegoziOra === 'function' && carrelloNegoziOra()));
   const so = ocOk && typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) ? sdOcOfferte.length : 0;
   if (!p2pLibro && !sd.length && !so) return null;
   const perSat = viaEuroPerSat(valuta);
@@ -97416,6 +97621,8 @@ function viaEuroEuroDiSerie(){
 }
 /* PURA: in euro questa cassa e' ora? La scelta toccata vince */
 function viaEuroInEuro(){
+  /* il carrello con piu' negozi si paga solo con $₿aratto (10 dic 2026) */
+  if (viaEuroSoloSbaratto()) return true;
   if (viaEuroScelgoEuro === true || viaEuroScelgoEuro === false) return viaEuroScelgoEuro;
   return typeof viaEuroEuroDiSerie === 'function' ? viaEuroEuroDiSerie() : false;
 }
@@ -97474,14 +97681,33 @@ function viaEuroContoEuro(tot, sped, gratis, esatti){
 function viaEuroLogo(){
   return '<span class="logo-sb">$<span class="b">B</span>aratto</span>';
 }
+/* LA CASSA DEL CARRELLO CON PIU' NEGOZI (10 dic 2026, cantiere
+   carrello-piu-negozi): si paga solo con $₿aratto — niente «Paghi in
+   sats», niente «Paga». Sopra il tasto la riga che lo dice, sotto quella
+   che dice cosa succede dopo (i testi della bozza approvata da Andrea). */
+function viaEuroSoloSbaratto(){
+  return !!(typeof acqDati !== 'undefined' && acqDati && acqDati.tipo === 'set'
+    && acqDati.negozi && acqDati.preventivo && acqDati.preventivo.carrello_negozi);
+}
+/* il conto $₿aratto di adesso e' di un carrello con piu' negozi? (la cassa,
+   o la pagina del carrello che disegna il filo) */
+function carrelloNegoziOra(){
+  if (typeof acqDati !== 'undefined' && acqDati && acqDati.tipo === 'set' && acqDati.negozi
+      && el('view-acquisto') && el('view-acquisto').classList.contains('active')) return true;
+  return !!(viaEuroCarrello && typeof carrelloPiuNegozi === 'function' && carrelloPiuNegozi());
+}
+function viaEuroSoloNegozi(){
+  return '<div class="sb-solo-negozi">Con più negozi si paga solo con $₿aratto</div>';
+}
 function viaEuroAccanto(paga, sats){
+  const soloSb = typeof viaEuroSoloSbaratto === 'function' && viaEuroSoloSbaratto();
   const t = sats > 0 ? viaEuroTasto(sats, 'cassa') : '';
   if (!t) {
     viaEuroLibro(viaEuroDopoLibro);
-    return paga;
+    return soloSb ? viaEuroSoloNegozi() : paga;
   }
   const o = viaEuroOfferta(sats);
-  if (!o) return paga;
+  if (!o) return soloSb ? viaEuroSoloNegozi() : paga;
   const chf = o.fiat === 'CHF';
   const usdt = o.fiat === 'USDT';
   const segno = viaEuroSegno(o);
@@ -97515,11 +97741,12 @@ function viaEuroAccanto(paga, sats){
       + moneta(!usdt, 'fiat', x.fiat.fiat === 'CHF' ? '' : VIA_EURO_ICO_EUR, x.fiat.fiat === 'CHF' ? 'Franchi' : 'Euro')
       + moneta(usdt, 'USDT', VIA_EURO_ICO_USDT, 'USDT') + '</div>'
     : '';
-  return '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
+  return (soloSb ? viaEuroSoloNegozi()
+    : '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
     + '<button type="button" role="tab" aria-selected="' + !euro + '" class="' + (euro ? '' : 'on')
     + '" onclick="viaEuroScegli(false)">⚡ Paghi in sats</button>'
     + '<button type="button" role="tab" aria-selected="' + euro + '" class="' + (euro ? 'on' : '')
-    + '" onclick="viaEuroScegli(true)">' + (usdt ? VIA_EURO_ICO_USDT + ' Paghi in USDT' : chf ? 'Paghi in franchi' : '€ Paghi in euro') + etichetta + '</button></div>'
+    + '" onclick="viaEuroScegli(true)">' + (usdt ? VIA_EURO_ICO_USDT + ' Paghi in USDT' : chf ? 'Paghi in franchi' : '€ Paghi in euro') + etichetta + '</button></div>')
     + (euro && linguetta ? '<div class="sb-con-ling">' + linguetta : '')
     + (euro
       /* IL BOLLINO DELLA COMMISSIONE (9 dic 2026, cantiere
@@ -97531,6 +97758,7 @@ function viaEuroAccanto(paga, sats){
         + (linguetta ? '</div>' : '')
         + '<div class="sb-nota">' + nota + ' · chi vende riceve sats</div>'
         + (typeof viaEuroFiloCassa === 'function' ? viaEuroFiloCassa(sats, o) : '')
+        + (soloSb ? '<div class="sb-dopo-negozi">Dopo il pagamento trovi un ordine per negozio in Ordini.</div>' : '')
       : paga);
 }
 /* IL FILO DI LUCE NELLA CASSA (9 dic 2026): nella cassa del carrello
@@ -97707,7 +97935,7 @@ async function viaEuroContinua(){
     totale: viaEuroSats,
     corpo: set
       ? Object.assign({righe: [...setScelte].map(([id, qta]) => ({annuncio_id: id,
-                         quantita: qta, offerta_id: accId ? 0
+                         quantita: qta, offerta_id: (accId || acqDati.negozi) ? 0
                            : (offertaAccettataPer(id, true)?.id || 0)}))},
                       corpoConsegna(),
                       accId ? {offerta_carrello_id: accId} : corpoCodiceSconto())
@@ -98647,7 +98875,7 @@ async function viaEuroContinuaSd(s){
   const accId = set ? (acqDati.accordoId || 0) : 0;
   const corpo = Object.assign(set
       ? {righe: [...setScelte].map(([id, qta]) => ({annuncio_id: id, quantita: qta,
-           offerta_id: accId ? 0 : (offertaAccettataPer(id, true)?.id || 0)}))}
+           offerta_id: (accId || acqDati.negozi) ? 0 : (offertaAccettataPer(id, true)?.id || 0)}))}
       : {annuncio_id: l.id,
                                quantita: (acqDati && acqDati.qta) || qtaScelta,
                                offerta_id: offAcc ? offAcc.id : 0},
@@ -99610,7 +99838,8 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee){
                            : (l && l.sellerId);
   if (!venditore) return null;
   if (pagina) {
-    if (!(myOnchain && myCarrelloOnchain)) return null;
+    /* piu' negozi: niente on-chain (10 dic 2026, il 2-di-3 ha un venditore) */
+    if (!(myOnchain && myCarrelloOnchain) || carrelloNegoziOra()) return null;
   } else if (nelSet) {
     if (!portaOnchainPossibile({id: 0, sellerId: venditore}, null)) return null;
   } else {
@@ -144999,6 +145228,10 @@ async function avvia(){
     myViaEuroUsdt = !!me.via_euro_usdt;
     mySbarattoConsiglio = !!me.sbaratto_consiglio;
     myCarrelloOnchain = !!me.carrello_onchain;
+    /* il carrello con piu' negozi (10 dic 2026) */
+    myCarrelloPiuNegozi = !!me.carrello_piu_negozi;
+    myCarrelloMaxNegozi = Math.max(2, Math.floor(Number(me.carrello_max_negozi) || 3));
+    if (Number(me.max_righe_set) > 0) MAX_PACCO = Math.floor(Number(me.max_righe_set));
     /* ...e lo sconto Sbaratto (3 dic 2026) */
     mySbaratto = Math.max(0, Math.floor(Number(me.sbaratto_sconto) || 0));
     mySbarattoCassetto = !!me.sbaratto_cassetto;

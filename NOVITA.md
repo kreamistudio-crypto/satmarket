@@ -1726,3 +1726,9 @@ frase: Il carrello di un negozio ora si paga anche on-chain: un solo pagamento p
 dove: carrello di un negozio → cassa → «🔒 Compra in sicurezza» → tasto «On-chain» in cima al foglio del pagamento.
 leva: CARRELLO_ONCHAIN (accesa di serie)
 pubblico: no
+
+## 2026-12-10 · carrello-piu-negozi
+frase: Con $₿aratto il carrello ora prende articoli fino a 3 negozi diversi: paghi una volta sola, in euro o in USDT, e in «Ordini» trovi un ordine per negozio, ognuno col suo deposito di garanzia. Ogni negozio spedisce il suo pacco allo stesso indirizzo.
+dove: scheda di un articolo → «🛒 Aggiungi al carrello» anche da un altro negozio; pagina del carrello, pillole dei negozi; cassa → tasto $₿aratto.
+leva: CARRELLO_PIU_NEGOZI (accesa di serie)
+pubblico: no

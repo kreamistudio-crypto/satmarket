@@ -251,3 +251,4 @@ collaudo_estrazioni.py
 collaudo_hold_mercatino.py
 collaudo_ferie_programmate.py
 collaudo_solo_locker.py
+collaudo_carrello_piu_negozi.py

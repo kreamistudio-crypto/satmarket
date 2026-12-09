@@ -40842,3 +40842,20 @@ aspettando) e `_usi_codice_onchain` (gli usi in attesa, sommati da
 `_onchain_nasce_ordine` scrive sconto, percentuale, spedizione
 regalata, codice, `da_offerte` e il legame vivo `offerte.ordine_id`;
 la conclusione resta di `_incassa_ordine`. Il carrello resta Lightning.
+
+## IL CARRELLO CON PIU' NEGOZI (10 dic 2026)
+Perché in CANTIERI, «Il carrello con più negozi, pagato con $₿aratto».
+Solo $₿aratto su Lightning (libro P2P o salvadanaio), solo spedizione a un
+indirizzo, al più `CARRELLO_MAX_NEGOZI` negozi; chi non è ammesso
+(`carrello_piu_negozi_ammesso`) ha il carrello di un negozio. Il body è
+quello del set (`righe`): `_negozi_delle_righe` lo divide per negozio e,
+con più di uno, `compra` passa a `_compra_negozi` e `preventivo_ordine` a
+`_preventivo_negozi`. UNA fattura (la cifra di Mostro), N ordini nati da
+`_compra_set(user, d, gruppo)`, uno per negozio, con la stessa
+`payment_hash` e `ordini.carrello_gruppo` = id del capofila (il primo).
+`prezzo_sats` di ognuno è la sua quota (`quote_negozi`, pura): la somma
+è la fattura. Il giroconto vede il capofila col totale
+(`_ordine_della_fattura`); `_incassa_ordine` incassa anche i fratelli,
+`annulla_ordine` li annulla; il salvadanaio e il legame con lo scambio
+(`_lega_via_euro`) stanno sul capofila. Da lì ogni ordine vive da solo:
+deposito, spedizione, sblocco, rimborso (la sua quota, in sats), disputa.

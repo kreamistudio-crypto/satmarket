@@ -557,10 +557,13 @@ except ImportError:
 # Il set «Riempi il barattolo» (lug 2026): quanti annunci DIVERSI
 # dello stesso venditore possono entrare in un ordine solo. Un numero
 # da mercatino: un pacco vero, non un camion.
+# 10 dic 2026 (Andrea: «leva il limite degli articoli»): da 8 a 100, cioe'
+# solo un tetto tecnico (il body e il conto restano piccoli); vale per il
+# carrello intero anche con piu' negozi.
 try:
     from config import MAX_RIGHE_SET
 except ImportError:
-    MAX_RIGHE_SET = 8
+    MAX_RIGHE_SET = 100
 
 # LO SCONTO CARRELLO (ago 2026): il venditore premia chi compra piu'
 # cose in un ordine solo — UNA regola per tutto il suo negozio, «da N
@@ -14874,6 +14877,14 @@ def init_db():
                     "INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
+    # IL CARRELLO CON PIU' NEGOZI (10 dic 2026): l'id del primo ordine
+    # del carrello (il capofila, che porta il proprio id) su ogni ordine
+    # nato da quel pagamento; 0 = un ordine da solo.
+    try:
+        con.execute("ALTER TABLE ordini ADD COLUMN carrello_gruppo "
+                    "INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     # Riallineamento quantita (lug 2026, idempotente a ogni avvio):
     # l'invariante venduto <=> quantita=0 vale anche sul pregresso
     # (i venduti di ieri sono nati col DEFAULT 1) e ripara gli
@@ -21519,6 +21530,15 @@ def _pagato_in_euro(con, ordine_id) -> bool:
     con lo scambio legato preso da chi compra e rilasciato (mostrod). Il legame `via_euro_scambi` no: lo porta il
     client, e un ordine legato puo' averlo pagato il wallet. Un database
     senza le tabelle vale «no»: la ricevuta di sempre."""
+    # il carrello con piu' negozi (10 dic 2026): il registro parla del
+    # capofila, che e' anche quel che conta per i suoi fratelli
+    try:
+        g = con.execute("SELECT carrello_gruppo FROM ordini WHERE id=?",
+                        (ordine_id,)).fetchone()
+        if g and int(g[0] or 0):
+            ordine_id = int(g[0])
+    except sqlite3.OperationalError:
+        pass
     for sql in ("SELECT 1 FROM giroconti WHERE ordine_id=?",
                 "SELECT 1 FROM salvadanaio_impegni WHERE ordine_id=? "
                 "AND stato IN ('confermato','pagato')",
@@ -22059,6 +22079,27 @@ async def _paga_dalla_riserva(o, riga_id: int) -> bool:
     return esito == PAGATO
 
 
+def _ordine_della_fattura(con, payment_hash: str):
+    """L'ordine che quella fattura paga, come lo vede il giroconto. Col
+    CARRELLO CON PIU' NEGOZI (10 dic 2026) una fattura paga piu' ordini:
+    si risponde col CAPOFILA (il primo nato) e un prezzo che e' la somma
+    dei fratelli — la cifra della fattura. Se un fratello non aspetta piu'
+    il pagamento, lo stato e' il suo: il verdetto dice no."""
+    o = con.execute("SELECT * FROM ordini WHERE payment_hash=? "
+                    "ORDER BY id LIMIT 1", (payment_hash,)).fetchone()
+    if not o or not _campo(o, "carrello_gruppo", 0):
+        return o
+    fratelli = con.execute(
+        "SELECT stato, prezzo_sats FROM ordini WHERE carrello_gruppo=? "
+        "AND payment_hash=?", (int(o["carrello_gruppo"]), payment_hash)).fetchall()
+    vista = dict(o)
+    vista["prezzo_sats"] = sum(int(f["prezzo_sats"] or 0) for f in fratelli)
+    fermo = next((f["stato"] for f in fratelli if f["stato"] != "creato"), "")
+    if fermo:
+        vista["stato"] = fermo
+    return vista
+
+
 @app.post("/api/p2p/giroconto")
 async def giroconto_p2p(req: Request):
     """Mostro (patch 0016) chiede se saldiamo noi il deposito che chi
@@ -22075,8 +22116,7 @@ async def giroconto_p2p(req: Request):
     con = db()
     try:
         _tabella_giroconti(con)
-        o = con.execute("SELECT * FROM ordini WHERE payment_hash=?",
-                        (domanda["fattura"],)).fetchone()
+        o = _ordine_della_fattura(con, domanda["fattura"])
         riga = con.execute("SELECT * FROM giroconti WHERE fattura=?",
                            (domanda["fattura"],)).fetchone()
     finally:
@@ -42366,11 +42406,23 @@ async def salva_carrello(req: Request, x_tg_init_data: str = Header(""),
             con.commit()
             return {"ok": True, "salvato": False}
         venditori = {a["venditore_id"] for a in trovati.values()}
-        if len(venditori) > 1:
+        # IL CARRELLO CON PIU' NEGOZI (10 dic 2026): a chi lo puo' pagare
+        # (con $₿aratto) fino a CARRELLO_MAX_NEGOZI negozi; la colonna
+        # tiene il negozio che si stava guardando (`venditore_id` del
+        # corpo, se e' uno dei suoi), o quello della prima riga
+        if len(venditori) > 1 and not (
+                len(venditori) <= CARRELLO_MAX_NEGOZI
+                and carrello_piu_negozi_ammesso(user["id"])):
             raise HTTPException(400, "Il carrello è di un venditore alla volta")
-        venditore_id = venditori.pop()
-        if venditore_id == user["id"]:
+        if user["id"] in venditori:
             raise HTTPException(400, "Non puoi comprare i tuoi stessi annunci")
+        guardato = d.get("venditore_id")
+        if (not isinstance(guardato, bool) and isinstance(guardato, int)
+                and guardato in venditori):
+            venditore_id = guardato
+        else:
+            venditore_id = next(trovati[aid]["venditore_id"]
+                                for aid in richieste if aid in trovati)
         righe = []
         for aid, qta in richieste.items():
             if aid in trovati:
@@ -49520,6 +49572,8 @@ def _leve_stato():
                   MAX_QUANTITA_ANNUNCIO),
             _leva("Annunci diversi in un carrello", "MAX_RIGHE_SET",
                   MAX_RIGHE_SET),
+            _leva("Negozi al massimo in un carrello", "CARRELLO_MAX_NEGOZI",
+                  CARRELLO_MAX_NEGOZI),
         ]},
         {"gruppo": "👥 Più account", "voci": [
             _leva("Più account ovunque", "PIU_ACCOUNT_OVUNQUE",
@@ -49914,6 +49968,13 @@ def _leve_stato():
                          "deposito 2-di-3 per tutti gli articoli, coi sats "
                          "propri o con $₿aratto on-chain",
                   spento="il carrello si paga solo in Lightning"),
+            # IL CARRELLO CON PIU' NEGOZI (10 dic 2026)
+            _leva("Carrello con più negozi, pagato con $₿aratto",
+                  "CARRELLO_PIU_NEGOZI", CARRELLO_PIU_NEGOZI,
+                  acceso="chi ha $₿aratto mette nel carrello articoli di "
+                         f"più negozi (al massimo {CARRELLO_MAX_NEGOZI}) e "
+                         "li paga una volta sola: nasce un ordine per negozio",
+                  spento="il carrello è di un negozio alla volta"),
             # IL SALVADANAIO DI VENDITA (4 dic 2026, cantiere salvadanaio)
             _leva("«🐷 Salvadanaio di vendita» per chi vende sats",
                   "SALVADANAIO_ATTIVO", SALVADANAIO_ATTIVO,
@@ -58208,7 +58269,7 @@ def _accordo_carrello(con, user_id: int, off_id: int, scrivi: bool):
     return off, figlie
 
 
-async def _compra_set(user: dict, d: dict) -> dict:
+async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
     """Il ramo SET di compra() (lug 2026, «Riempi il barattolo»):
     piu' annunci DIVERSI dello stesso venditore in UN ordine solo —
     una invoice escrow, UNA spedizione (il MAX dei costi dichiarati:
@@ -58230,8 +58291,10 @@ async def _compra_set(user: dict, d: dict) -> dict:
     # dipende anche dal paese di casa del venditore.
     paese = _paese_da_payload(d)
     # --- Le righe richieste: 2..MAX, annunci distinti, quantita sane
+    # (nel CARRELLO CON PIU' NEGOZI, `gruppo`, un negozio puo' avere una
+    # riga sola: e' un pezzo del carrello, non un acquisto a se')
     grezze = d.get("righe") or []
-    if not isinstance(grezze, list) or len(grezze) < 2:
+    if not isinstance(grezze, list) or len(grezze) < (1 if gruppo else 2):
         raise HTTPException(400, "Un set ha almeno due oggetti diversi: "
                                  "per uno solo c'è l'acquisto di sempre")
     if len(grezze) > MAX_RIGHE_SET:
@@ -58874,8 +58937,10 @@ async def _compra_set(user: dict, d: dict) -> dict:
     prot, totale = conto["protezione"], conto["totale"]
 
     primo = righe[0]["titolo"]
-    # il tetto agli ordini aperti (cura 4), anche sul set
-    if _troppi_ordini_aperti(con, user["id"]):
+    # il tetto agli ordini aperti (cura 4), anche sul set — e il carrello
+    # con piu' negozi conta come UN ordine: lo guarda il primo negozio
+    if (not (gruppo and gruppo.get("capofila"))
+            and _troppi_ordini_aperti(con, user["id"])):
         con.close()
         raise HTTPException(429, MSG_ORDINI_APERTI)
     # IL CARRELLO ON-CHAIN (9 dic 2026, cantiere carrello-onchain): al
@@ -58911,7 +58976,7 @@ async def _compra_set(user: dict, d: dict) -> dict:
             "codice_sconto": cod_nome,
             "codice_sconto_id": cod_id if chi_sc else 0,
             "offerta_id": 0}, righe=righe)
-    cf = cassaforte_nuova()
+    cf = gruppo["cf"] if gruppo else cassaforte_nuova()
     # $₿ARATTO NEL CARRELLO (9 dic 2026, cantiere carrello-commissione):
     # le stesse cinture del mono — cassaforte nodo, tetto in sats, la
     # cifra di Mostro che copre il totale (l'avanzo entra e va a chi
@@ -58920,7 +58985,18 @@ async def _compra_set(user: dict, d: dict) -> dict:
     # (compra() ha gia' lasciato passare solo un giroconto a righe con la
     # leva accesa e la porta aperta per chi compra.)
     giroconto = d.get("metodo") == "giroconto"
-    if giroconto:
+    if gruppo:
+        # IL CARRELLO CON PIU' NEGOZI (10 dic 2026): la cifra di Mostro e
+        # la fattura sono del carrello intero, le ha gia' giudicate
+        # _compra_negozi. Qui il conto di QUESTO negozio dev'essere quello
+        # che ha sommato lui, o almeno coperto dalla sua quota (il cambio
+        # puo' essersi mosso di un soffio fra i due conti); la sua parte e'
+        # la quota, col suo avanzo.
+        if totale > gruppo["quota"]:
+            con.close()
+            raise HTTPException(409, MSG_NEGOZI_CONTO_CAMBIATO)
+        totale = gruppo["quota"]
+    elif giroconto:
         sats_g = d.get("sats_giroconto")
         if (isinstance(sats_g, bool) or not isinstance(sats_g, int)
                 or sats_g <= 0 or cf != CASSAFORTE_NODO
@@ -58934,7 +59010,7 @@ async def _compra_set(user: dict, d: dict) -> dict:
     # IL SALVADANAIO $₿ARATTO anche sul carrello (9 dic 2026, sera): le
     # letture qui, prima della fattura; il blocco dei sats dopo l'INSERT,
     # nel tratto senza await (le stesse funzioni del mono)
-    sd_conto = d.get("salvadanaio") if giroconto else None
+    sd_conto = d.get("salvadanaio") if giroconto and not gruppo else None
     sd_prep = None
     if sd_conto is not None:
         try:
@@ -58946,11 +59022,15 @@ async def _compra_set(user: dict, d: dict) -> dict:
             raise
     vita_giroconto = (SALVADANAIO_FATTURA_SECONDI if sd_prep
                       else GIROCONTO_FATTURA_SECONDI)
-    inv = await crea_invoice_escrow(
-        totale, f"Barattolo escrow set: {primo[:25]} +{len(righe) - 1} "
-                f"({len(righe)} oggetti)", cassaforte=cf,
-        **({"expiry": vita_giroconto} if giroconto
-           else globals().get("_mhold_kw", lambda c: {})(cf)))
+    if gruppo:
+        # la fattura del carrello intero, una per tutti i negozi
+        inv, vita_giroconto = gruppo["inv"], gruppo["vita"]
+    else:
+        inv = await crea_invoice_escrow(
+            totale, f"Barattolo escrow set: {primo[:25]} +{len(righe) - 1} "
+                    f"({len(righe)} oggetti)", cassaforte=cf,
+            **({"expiry": vita_giroconto} if giroconto
+               else globals().get("_mhold_kw", lambda c: {})(cf)))
     # Il ricontrollo che fa fede, per OGNI riga (il patto del mono:
     # da qui all'INSERT nessun await, e nessun DML prima — l'offerta
     # scaduta qui sopra committa e solleva subito). Fallita una riga,
@@ -59055,6 +59135,11 @@ async def _compra_set(user: dict, d: dict) -> dict:
             con.close()
             raise HTTPException(409, "Questa offerta non c'è più: riprova")
         _lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)
+    if gruppo:
+        # il legame coi fratelli: il primo negozio e' il capofila (il suo
+        # id), gli altri lo nominano. Stessa transazione, niente await.
+        con.execute("UPDATE ordini SET carrello_gruppo=? WHERE id=?",
+                    (int(gruppo.get("capofila") or ordine_id), ordine_id))
     for r in righe:
         con.execute(
             "INSERT INTO ordine_righe(ordine_id,annuncio_id,quantita,"
@@ -59342,6 +59427,347 @@ def _strade_preventivo(righe: list, articolo: int, cambio: float,
     return fuori
 
 
+# ══ IL CARRELLO CON PIU' NEGOZI (10 dic 2026, cantiere carrello-piu-negozi) ══
+# Andrea, 9 dic: il carrello con piu' negozi SI', ma SOLO con $₿aratto — un
+# pagamento solo in euro o USDT, e il server lo divide in UN ORDINE PER
+# NEGOZIO; on-chain no (il 2-di-3 ha un venditore solo). 10 dic: «lascia il
+# limite di 3 negozi, ma leva il limite degli articoli».
+# COM'E' FATTO, e perche' cosi' poco codice nuovo: ogni negozio e' un SET
+# di sempre (_compra_set, con `gruppo`), cioe' le sue guardie, il suo
+# conto, la sua spedizione, i suoi sconti di negozio, il suo deposito, la
+# sua chat, il suo «Hai venduto». In comune hanno UNA fattura (il nodo la
+# conosce una volta, Mostro la paga una volta) e la colonna
+# `carrello_gruppo`, l'id del primo ordine (il CAPOFILA): il giroconto e il
+# salvadanaio parlano col capofila col totale di tutti, l'incasso di uno
+# porta con se' i fratelli, l'annullo di uno annulla i fratelli ancora da
+# pagare (la fattura e' una: non si paga a pezzi). Ognuno ha come prezzo la
+# SUA quota: il suo totale piu' la sua parte dell'avanzo di Mostro, in
+# proporzione (quote_negozi). Dopo il pagamento ogni ordine vive da solo:
+# il rimborso di un negozio e' la sua parte, in sats.
+# Le strade scartate: un ordine «busta» sopra gli ordini (la strada tolta il
+# 24 set 2026 perche' troppo complessa: le colonne pagamento_id e
+# mai_incassato restano inerti); un pagamento P2P per negozio (tre scambi,
+# tre commissioni, tre attese per chi paga in euro).
+MSG_NEGOZI_SOLO_SBARATTO = "Con più negozi si paga solo con $₿aratto"
+MSG_NEGOZI_CONTO_CAMBIATO = "Il conto è cambiato mentre pagavi: riprova"
+
+
+def carrello_piu_negozi_ammesso(tg_id) -> bool:
+    """Il carrello con piu' negozi per QUESTA persona: la leva, quella del
+    carrello pagato con $₿aratto e la porta di «Non hai sats?»."""
+    return bool(CARRELLO_PIU_NEGOZI and SBARATTO_CONSIGLIO
+                and via_euro_ammesso(tg_id))
+
+
+def quote_negozi(totali: list, sats: int) -> list:
+    """PURA: come si divide la cifra pagata (`sats`, quella di Mostro) fra
+    i negozi coi loro `totali`. Ognuno ha il suo totale piu' la sua parte
+    dell'avanzo in proporzione, arrotondata in giu'; i sats che restano
+    dall'arrotondamento vanno al totale piu' grande (a parita', al primo).
+    La somma delle quote e' sempre `sats`, e nessuna quota sta sotto il suo
+    totale. Con `sats` sotto la somma dei totali: ValueError (lo ha gia'
+    escluso giroconto_cifra_giusta)."""
+    tot = sum(int(t) for t in totali)
+    if not totali or tot <= 0 or any(int(t) <= 0 for t in totali) or sats < tot:
+        raise ValueError("quote impossibili")
+    avanzo = int(sats) - tot
+    quote = [int(t) + avanzo * int(t) // tot for t in totali]
+    resto = int(sats) - sum(quote)
+    piu_grande = max(range(len(totali)), key=lambda i: (int(totali[i]), -i))
+    quote[piu_grande] += resto
+    return quote
+
+
+def _negozi_delle_righe(d: dict) -> dict:
+    """Le righe del body divise per negozio, {venditore_id: [righe]}
+    nell'ordine in cui arrivano. Un dict vuoto se il body non e' un
+    carrello a righe o se le righe sono di UN negozio solo (allora vale il
+    set di sempre, byte per byte). Gli id che non esistono restano col
+    primo negozio: il 404 col nome lo dice il set di quel negozio."""
+    grezze = d.get("righe")
+    if d.get("annuncio_id") or not isinstance(grezze, list) or len(grezze) < 2:
+        return {}
+    ids = []
+    for r in grezze:
+        try:
+            ids.append(int(r.get("annuncio_id") or 0))
+        except (TypeError, ValueError, AttributeError):
+            return {}
+    ids_buoni = [i for i in ids if i > 0]
+    if not ids_buoni:
+        return {}
+    con = db()
+    try:
+        seg = ",".join("?" * len(ids_buoni))
+        di = {r["id"]: r["venditore_id"] for r in con.execute(
+            f"SELECT id, venditore_id FROM annunci WHERE id IN ({seg})",
+            tuple(ids_buoni)).fetchall()}
+    finally:
+        con.close()
+    gruppi: dict = {}
+    for r, i in zip(grezze, ids):
+        vid = di.get(i)
+        if vid is None:
+            vid = next(iter(gruppi), 0)
+        gruppi.setdefault(vid, []).append(r)
+    return gruppi if len(gruppi) > 1 else {}
+
+
+def _negozi_porta(user: dict, d: dict, gruppi: dict) -> None:
+    """Le cinture del carrello con piu' negozi, prima di contare: la
+    persona e' ammessa, i negozi sono al massimo CARRELLO_MAX_NEGOZI, le
+    righe non superano MAX_RIGHE_SET, e niente di quel che un negozio solo
+    sa fare e il carrello intero no (offerte, accordo, codice sconto,
+    ritiro, punto di ritiro). Il telefono non li manda: e' la cintura per
+    il body scritto a mano."""
+    if not carrello_piu_negozi_ammesso(user["id"]):
+        raise HTTPException(400, MSG_NEGOZI_SOLO_SBARATTO)
+    if len(gruppi) > max(2, int(CARRELLO_MAX_NEGOZI or 0)):
+        raise HTTPException(400, f"Al massimo {max(2, int(CARRELLO_MAX_NEGOZI or 0))} "
+                                 f"negozi in un carrello")
+    if sum(len(r) for r in gruppi.values()) > MAX_RIGHE_SET:
+        raise HTTPException(400, f"Un set può avere al massimo "
+                                 f"{MAX_RIGHE_SET} oggetti diversi")
+    if user["id"] in gruppi:
+        raise HTTPException(400, "Non puoi comprare i tuoi stessi annunci")
+    if (d.get("offerta_carrello_id") or _codice_normalizza(d.get("codice_sconto"))
+            or any(isinstance(r, dict) and r.get("offerta_id")
+                   for rr in gruppi.values() for r in rr)):
+        raise HTTPException(400, MSG_NEGOZI_SOLO_SBARATTO)
+    if (d.get("consegna") not in (None, "", "spedizione")
+            or str(d.get("spedizione_via") or "casa").strip().lower() != "casa"):
+        raise HTTPException(400, "Il set non prevede questa modalità "
+                                 "di consegna")
+
+
+def _d_negozio(d: dict, righe: list) -> dict:
+    """Il body di UN negozio: le sue righe, la spedizione a un indirizzo,
+    e senza quel che e' del carrello intero (lo scambio P2P, il
+    salvadanaio, la cifra di Mostro)."""
+    x = {k: v for k, v in d.items()
+         if k not in ("righe", "p2p_ordine", "salvadanaio", "sats_giroconto",
+                      "offerta_carrello_id", "codice_sconto")}
+    x.update({"righe": righe, "consegna": "spedizione",
+              "spedizione_via": "casa"})
+    return x
+
+
+def _strada_casa(p: dict, conto: bool = False) -> dict:
+    """La strada «a un indirizzo» del preventivo di un negozio. Manca (il
+    negozio non spedisce, o solo al locker): 400 col nome del pezzo. Con
+    `conto` (l'acquisto) deve anche avere il suo totale: spenta per la
+    zona o per il cambio, i motivi di sempre."""
+    casa = next((s for s in p.get("strade") or [] if s.get("via") == "casa"),
+                None)
+    titolo = ((p.get("righe") or [{}])[0].get("titolo") or "")[:40]
+    if casa is None:
+        raise HTTPException(400, f"«{titolo}» non si spedisce a un "
+                                 f"indirizzo: toglilo dal carrello")
+    if conto and casa.get("zona_non_offerta"):
+        raise HTTPException(400,
+            f"«{titolo}» non si spedisce in "
+            f"{frase_zona(p.get('zona') or 'dom', p.get('paese') or '', p.get('domestico') or DOMESTICO_DEFAULT)}: "
+            f"toglilo dal carrello, oppure scegli un'altra destinazione")
+    if conto and not casa.get("totale_sats"):
+        raise HTTPException(503, "Il cambio euro non è disponibile in "
+                                 "questo momento: riprova tra qualche "
+                                 "minuto")
+    return casa
+
+
+async def _preventivo_negozi(user: dict, d: dict, gruppi: dict) -> dict:
+    """Il preventivo del carrello con piu' negozi: il preventivo di ogni
+    negozio (il set di sempre, anche con una riga sola) e la loro somma,
+    nella forma che la cassa del set sa gia' disegnare, con UNA strada
+    (a un indirizzo) e i blocchi dei negozi in `negozi`."""
+    _negozi_porta(user, d, gruppi)
+    parti = []
+    for vid, righe in gruppi.items():
+        p = await _preventivo_set(user, _d_negozio(d, righe), uno_ok=True)
+        parti.append((vid, righe, p, _strada_casa(p)))
+    tutte = [c for _v, _r, _p, c in parti]
+    if any(c.get("zona_non_offerta") for c in tutte):
+        casa = {"via": "casa", "zona_non_offerta": True}
+    elif any(c.get("cambio_assente") for c in tutte):
+        casa = {"via": "casa", "cambio_assente": True}
+    else:
+        casa = {"via": "casa",
+                "spedizione_sats": sum(c["spedizione_sats"] for c in tutte),
+                "spedizione_eur": (round(sum(c["spedizione_eur"] for c in tutte), 2)
+                                   if all(c["spedizione_eur"] > 0 or not c["spedizione_sats"]
+                                          for c in tutte) else 0.0),
+                "totale_sats": sum(c["totale_sats"] for c in tutte),
+                "totale_eur": (round(sum(c["totale_eur"] for c in tutte), 2)
+                               if all(c["totale_eur"] > 0 for c in tutte) else 0.0),
+                "stima": any(c.get("stima") for c in tutte),
+                "supplemento_sats": sum(c.get("supplemento_sats", 0) for c in tutte),
+                "pezzi": sum(c.get("pezzi", 0) for c in tutte),
+                "sped_gratis_sats": sum(c.get("sped_gratis_sats", 0) for c in tutte)}
+    ps = [p for _v, _r, p, _c in parti]
+
+    def somma(k):
+        return sum(p.get(k) or 0 for p in ps)
+
+    def somma_eur(k):
+        return (round(sum(p.get(k) or 0 for p in ps), 2)
+                if all((p.get(k) or 0) > 0 for p in ps) else 0.0)
+    primo = ps[0]
+    scelte = {}
+    for p in ps:
+        scelte.update(p.get("scelte") or {})
+    return {"set": True, "carrello_negozi": True,
+            "quantita": somma("quantita"), "scelte": scelte,
+            "articolo_sats": somma("articolo_sats"),
+            "articolo_lordo_sats": somma("articolo_lordo_sats"),
+            "accordo_sats": 0, "pattuito_sats": 0, "accordo_eur": 0.0,
+            "sconto_sats": somma("sconto_sats"),
+            "articolo_eur": somma_eur("articolo_eur"),
+            "articolo_lordo_eur": somma_eur("articolo_lordo_eur"),
+            "sconto_eur": round(sum(p.get("sconto_eur") or 0 for p in ps), 2),
+            "sconto_percento": 0, "codice_sconto": None, "sconto_origine": "",
+            "codici_esistono": False, "sconto_promessa_percento": 0,
+            "sconto_criterio": "", "sconto_valuta": "", "sconto_soglia": 0,
+            "sconto_valore": 0, "sconto_valore_eur": 0, "mancano_pezzi": 0,
+            "mancano_sats": 0, "mancano_eur": 0,
+            "protezione_sats": somma("protezione_sats"),
+            "commissione_sats": somma("commissione_sats"),
+            "commissione_percento": primo.get("commissione_percento"),
+            "fee_dinamica": primo.get("fee_dinamica"),
+            "stima": any(p.get("stima") for p in ps),
+            "spedizioniere": "", "reti": [], "punti_salvati": [],
+            "punto_chiedibile": False, "punto_chiesto": False,
+            "punti_barattolo": [],
+            "sped_gratis_soglia": 0, "sped_gratis_eur": 0,
+            "sped_gratis_valuta": "", "mancano_sped_sats": 0,
+            "mancano_sped_eur": 0,
+            "promesse_sospese": any(p.get("promesse_sospese") for p in ps),
+            "strade": [casa],
+            "paese": primo.get("paese"), "zona": primo.get("zona"),
+            "domestico": primo.get("domestico"),
+            "zone_offerte": [z for z in (primo.get("zone_offerte") or [])
+                             if all(z in (p.get("zone_offerte") or []) for p in ps)],
+            "righe": [r for p in ps for r in (p.get("righe") or [])],
+            # i blocchi della cassa, uno per negozio: il suo conto intero
+            "negozi": [{"venditore_id": vid,
+                        "ids": [int(r.get("annuncio_id") or 0) for r in righe],
+                        "quantita": p.get("quantita") or 0,
+                        "articolo_sats": p.get("articolo_sats") or 0,
+                        "sconto_sats": p.get("sconto_sats") or 0,
+                        "sconto_percento": p.get("sconto_percento") or 0,
+                        "spedizione_sats": c.get("spedizione_sats") or 0,
+                        "sped_gratis_sats": c.get("sped_gratis_sats") or 0,
+                        "totale_sats": c.get("totale_sats") or 0}
+                       for vid, righe, p, c in parti]}
+
+
+async def _compra_negozi(user: dict, d: dict, gruppi: dict) -> dict:
+    """L'acquisto del carrello con piu' negozi: UNA fattura per la cifra di
+    Mostro, un ordine (un set) per negozio, legati dal capofila. Si paga
+    solo con $₿aratto su Lightning: lo scambio del libro o il Salvadanaio.
+    Il primo giro conta (il preventivo di ogni negozio, che non scrive
+    niente), poi nasce la fattura, poi gli ordini uno per uno. Un negozio
+    che cade a meta' annulla quelli gia' nati: la fattura nessuno l'ha vista,
+    e muore da sola."""
+    _negozi_porta(user, d, gruppi)
+    if d.get("metodo") != "giroconto":
+        raise HTTPException(400, MSG_NEGOZI_SOLO_SBARATTO)
+    sats_g = d.get("sats_giroconto")
+    if (isinstance(sats_g, bool) or not isinstance(sats_g, int) or sats_g <= 0
+            or cassaforte_nuova() != CASSAFORTE_NODO
+            or 0 < GIROCONTO_TETTO_SATS < sats_g):
+        raise HTTPException(400, "Giroconto non disponibile")
+    parti = []
+    for vid, righe in gruppi.items():
+        p = await _preventivo_set(user, _d_negozio(d, righe), uno_ok=True)
+        casa = _strada_casa(p, conto=True)
+        parti.append((vid, righe, int(casa["totale_sats"]), p))
+    totali = [t for _v, _r, t, _p in parti]
+    if not giroconto_cifra_giusta(sum(totali), sats_g, cambio_noto_ora()):
+        raise HTTPException(409, "Giroconto: cifra fuori misura")
+    quote = quote_negozi(totali, sats_g)
+    # il Salvadanaio $₿aratto: le letture prima della fattura, sul totale;
+    # il blocco dei sats sul capofila, alla fine (salvadanaio_blocca rilegge
+    # il saldo: se nel frattempo non basta piu', il carrello non nasce)
+    sd_conto = d.get("salvadanaio")
+    sd_prep = None
+    if sd_conto is not None:
+        con = db()
+        try:
+            sd_prep = salvadanaio_prepara(
+                con, sd_conto, user["id"], sats_g, d.get("euro"),
+                str(d.get("metodo_euro") or ""), _fee_p2p_ora(), cambio_noto_ora)
+        finally:
+            con.close()
+    vita = SALVADANAIO_FATTURA_SECONDI if sd_prep else GIROCONTO_FATTURA_SECONDI
+    n_righe = sum(len(r) for _v, r, _t, _p in parti)
+    primo = ((parti[0][3].get("righe") or [{}])[0].get("titolo") or "")
+    # il memo comincia come quello dei set: e' cosi' che orfani.py lo
+    # riconosce come nostro
+    inv = await crea_invoice_escrow(
+        sats_g, f"Barattolo escrow set: {primo[:25]} +{n_righe - 1} "
+                f"({n_righe} oggetti)", cassaforte=CASSAFORTE_NODO, expiry=vita)
+    capofila = 0
+    nati = []
+
+    def _annulla_nati():
+        if not capofila:
+            return
+        c2 = db()
+        try:
+            c2.execute("UPDATE ordini SET stato='annullato', aggiornato=? "
+                       "WHERE carrello_gruppo=? AND stato='creato'",
+                       (int(time.time()), capofila))
+            c2.commit()
+        finally:
+            c2.close()
+    try:
+        for (vid, righe, _t, _p), quota in zip(parti, quote):
+            gruppo = {"inv": inv, "vita": vita, "cf": CASSAFORTE_NODO,
+                      "quota": quota, "capofila": capofila}
+            r = await _compra_set(user, {**_d_negozio(d, righe),
+                                         "metodo": "giroconto"}, gruppo)
+            nati.append(r)
+            if not capofila:
+                capofila = int(r["ordine_id"])
+    except BaseException:
+        _annulla_nati()
+        raise
+    # lo scambio che salda e il salvadanaio si legano al capofila, col
+    # totale di tutti; stessa transazione, niente await
+    con = db()
+    try:
+        _lega_via_euro(con, d.get("p2p_ordine"), user["id"], capofila)
+        if sd_prep and not salvadanaio_blocca(con, sd_prep, capofila, user["id"]):
+            con.rollback()
+            con.close()
+            con = None
+            _annulla_nati()
+            raise HTTPException(409, "Questa offerta non c'è più: riprova")
+        con.commit()
+    finally:
+        if con is not None:
+            con.close()
+    if sd_prep:
+        annota_insieme(user["id"], sd_prep["venditore"], "acquisto dal salvadanaio",
+                       f"ordine #{capofila}")
+        testo_sd = _testo_via_euro(
+            "recapito", "",
+            cifra=salvadanaio_soldi(sd_prep["euro"], sd_prep["fiat"]),
+            minuti=SALVADANAIO_INVIO_S // 60)
+        if sd_prep["fiat"] == "USDT":
+            testo_sd = p2p_usdt_frase(testo_sd)
+        await notifica_ordine(user["id"], capofila, testo_sd,
+                              _bottone_via_euro(capofila))
+    fuori = dict(nati[0])
+    fuori.update({"ordine_id": capofila, "prezzo_sats": sats_g,
+                  "carrello_negozi": True,
+                  "ordini": [int(r["ordine_id"]) for r in nati],
+                  "articolo_sats": sum(r.get("articolo_sats") or 0 for r in nati),
+                  "articolo_lordo_sats": sum(r.get("articolo_lordo_sats") or 0
+                                             for r in nati)})
+    return fuori
+
+
 @app.post("/api/orders/preventivo")
 async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
                             barattolo_sessione: str = Cookie("")):
@@ -59356,6 +59782,10 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     d = await leggi_json(req)
     if not d.get("annuncio_id") and isinstance(d.get("righe"), list):
+        # il carrello con piu' negozi (10 dic 2026): la somma dei negozi
+        gruppi = _negozi_delle_righe(d)
+        if gruppi:
+            return await _preventivo_negozi(user, d, gruppi)
         return await _preventivo_set(user, d)
     # La destinazione, dal giudice unico: assente = il domestico (il
     # mondo di ieri), presente e ignota = 400. Sta PRIMA di aprire il
@@ -59841,7 +60271,7 @@ async def preventivo_ordine(req: Request, x_tg_init_data: str = Header(""),
                              if _zona_offerta(a, z)]}
 
 
-async def _preventivo_set(user: dict, d: dict) -> dict:
+async def _preventivo_set(user: dict, d: dict, uno_ok: bool = False) -> dict:
     """Il ramo SET del preventivo: le guardie di _compra_set in sola
     lettura, il conto dalle stesse pure. Le strade del set restano
     quelle FISICHE (intersezione), col punto in piu' se lo
@@ -59853,7 +60283,8 @@ async def _preventivo_set(user: dict, d: dict) -> dict:
     # dipende anche dal paese di casa del venditore.
     paese = _paese_da_payload(d)
     grezze = d.get("righe") or []
-    if not isinstance(grezze, list) or len(grezze) < 2:
+    # (`uno_ok`: un negozio del carrello con piu' negozi, 10 dic 2026)
+    if not isinstance(grezze, list) or len(grezze) < (1 if uno_ok else 2):
         raise HTTPException(400, "Un set ha almeno due oggetti diversi: "
                                  "per uno solo c'è l'acquisto di sempre")
     if len(grezze) > MAX_RIGHE_SET:
@@ -60433,6 +60864,12 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # Il SET (lug 2026): col body a righe si passa dal ramo dedicato;
     # con annuncio_id tutto e' l'acquisto di sempre, byte per byte.
     if not d.get("annuncio_id") and isinstance(d.get("righe"), list):
+        # IL CARRELLO CON PIU' NEGOZI (10 dic 2026): righe di negozi
+        # diversi = un ordine per negozio, pagato con $₿aratto
+        gruppi = _negozi_delle_righe(d)
+        if gruppi:
+            return await _avviso_importo_grosso(
+                await _compra_negozi(user, d, gruppi))
         return await _avviso_importo_grosso(await _compra_set(user, d))
     # La destinazione, dal giudice unico: assente = il domestico (il
     # mondo di ieri), presente e ignota = 400. Sta PRIMA di aprire il
@@ -61894,6 +62331,12 @@ async def nuova_fattura_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
         return {"ordine_id": ordine_id, "invoice": o["invoice"],
                 "scade_il": scade, "prezzo_sats": o["prezzo_sats"],
                 "nuova": False, "conto": conto}
+    # il carrello con piu' negozi (10 dic 2026) ha una fattura per tutti
+    # i negozi e la paga $₿aratto: non si rinnova un pezzo alla volta
+    if _campo(o, "carrello_gruppo", 0):
+        raise HTTPException(400, "Questo ordine non aspetta più un "
+                                 "pagamento: se l'oggetto ti interessa "
+                                 "ancora, ricompralo dall'annuncio")
     if _campo(o, "fattura_rinnovata_il", 0):
         raise HTTPException(400, "La fattura di quest'ordine è già stata "
                                  "rigenerata una volta: se l'oggetto ti "
@@ -62448,6 +62891,11 @@ async def _incassa_ordine(ordine_id: int) -> dict:
     # stock: sono lo stesso fatto.
     con.execute("DELETE FROM carrello_salvato WHERE tg_id=? "
                 "AND venditore_id=?", (o["compratore_id"], o["venditore_id"]))
+    # ...e il carrello con piu' negozi (10 dic 2026) si svuota intero: e'
+    # stato pagato tutto in una volta
+    if _campo(o, "carrello_gruppo", 0):
+        con.execute("DELETE FROM carrello_salvato WHERE tg_id=?",
+                    (o["compratore_id"],))
     con.commit()
     # IL PREMIO FEDELTA' DI QUEST'ORDINE (18 nov 2026), agganciato
     # adesso e non alla prossima lettura degli ordini: va detto in
@@ -62469,7 +62917,9 @@ async def _incassa_ordine(ordine_id: int) -> dict:
                   f"segna l'ordine come spedito nella Mini App: "
                   f"nell'ordine trovi «Come si spedisce?», passo per "
                   f"passo." if entro else "")
-    if e_set:
+    # (un negozio del carrello con piu' negozi puo' avere una riga sola:
+    # allora la frase e' quella del pezzo singolo, 10 dic 2026)
+    if e_set and len(righe) > 1:
         msg = (f"🔒 <b>Hai venduto un set di {len(righe)} oggetti"
                + (f" ({pezzi} pezzi)" if pezzi > len(righe) else "")
                + "!</b> I sats dell'acquirente sono bloccati nel "
@@ -62651,6 +63101,19 @@ async def _incassa_ordine(ordine_id: int) -> dict:
         # LA SCORTA DI CODICI (24 nov 2026): il codice pronto, dopo tutto
         # il resto e fail-open; senza scorta non succede niente
         await _scorta_dopo_incasso(ordine_id)
+    # IL CARRELLO CON PIU' NEGOZI (10 dic 2026): la fattura e' una, quindi
+    # i sats sono entrati anche per i fratelli ancora da incassare. Ognuno
+    # passa dal suo incasso (il CAS su 'creato' regge le chiamate doppie:
+    # il poll di un fratello, l'orologio).
+    if _campo(o, "carrello_gruppo", 0):
+        con = db()
+        fratelli = [r["id"] for r in con.execute(
+            "SELECT id FROM ordini WHERE carrello_gruppo=? AND id!=? AND "
+            "stato='creato' AND payment_hash=? ORDER BY id",
+            (int(o["carrello_gruppo"]), ordine_id, o["payment_hash"])).fetchall()]
+        con.close()
+        for f in fratelli:
+            await _incassa_ordine(f)
     return {"stato": "locked"}
 
 
@@ -69783,6 +70246,12 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e il carrello di un negozio pagato on-chain (9 dic 2026, cantiere
     # carrello-onchain): dove c'e' l'on-chain, e con la leva
     profilo["carrello_onchain"] = bool(CARRELLO_ONCHAIN and profilo["onchain"])
+    # il carrello con piu' negozi (10 dic 2026): chi puo' riempirlo, fino a
+    # quanti negozi, e il tetto delle righe (lo specchio di MAX_PACCO)
+    profilo["carrello_piu_negozi"] = bool(CARRELLO_PIU_NEGOZI
+                                          and profilo["sbaratto_consiglio"])
+    profilo["carrello_max_negozi"] = CARRELLO_MAX_NEGOZI
+    profilo["max_righe_set"] = MAX_RIGHE_SET
     # ...e il tasto «🔗 Link e QR di pagamento» sui propri annunci (29 nov
     # 2026, cantiere link-pagamento): dove c'e' lo Sbaratto, e con la leva
     profilo["link_pagamento"] = bool(LINK_PAGAMENTO and profilo["via_euro"])
@@ -119037,17 +119506,29 @@ async def annulla_ordine(ordine_id: int, x_tg_init_data: str = Header(""),
     # IL SALVADANAIO (4 dic 2026): dopo «Ho inviato gli euro» l'ordine non
     # si annulla piu' da qui (gli euro sono per strada: lo chiude chi vende
     # i sats, o un moderatore). Nello stesso tratto senza await dell'annullo.
-    if salvadanaio_ferma_annullo(con, ordine_id):
+    # (il carrello con piu' negozi, 10 dic 2026: salvadanaio e scambio
+    # stanno sul capofila, e i fratelli si annullano insieme)
+    gruppo = int(_campo(o, "carrello_gruppo", 0) or 0)
+    if salvadanaio_ferma_annullo(con, gruppo or ordine_id):
         con.close()
         raise HTTPException(409, SALVADANAIO_NON_SI_ANNULLA)
     # ...e lo stesso sotto uno scambio di $₿aratto ancora vivo (revisione
     # del 4 dic: prima lo frenava solo il telefono)
-    if via_euro_ferma_annullo(con, ordine_id, user["id"]):
+    if via_euro_ferma_annullo(con, gruppo or ordine_id, user["id"]):
         con.close()
         raise HTTPException(409, VIA_EURO_NON_SI_ANNULLA)
     cur = con.execute("UPDATE ordini SET stato='annullato', aggiornato=? "
                       "WHERE id=? AND stato='creato'",
                       (int(time.time()), ordine_id))
+    if cur.rowcount and gruppo:
+        # LA FATTURA E' UNA: non si paga a pezzi, quindi il carrello cade
+        # intero — i fratelli ancora da pagare, e i sats del salvadanaio
+        # bloccati sul capofila
+        con.execute("UPDATE ordini SET stato='annullato', aggiornato=? "
+                    "WHERE carrello_gruppo=? AND stato='creato' AND "
+                    "payment_hash=?", (int(time.time()), gruppo,
+                                       o["payment_hash"]))
+        salvadanaio_libera_ordine(con, gruppo)
     if cur.rowcount == 0:
         # la corsa l'ha vinta il saldo: durante il controllo qui sopra
         # verifica_pagamento ha portato l'ordine a 'locked'
@@ -145072,6 +145553,24 @@ try:
     CARRELLO_ONCHAIN = bool(CARRELLO_ONCHAIN)
 except ImportError:
     CARRELLO_ONCHAIN = True
+
+
+# IL CARRELLO CON PIU' NEGOZI (10 dic 2026, cantiere carrello-piu-negozi;
+# vedi «IL CARRELLO CON PIU' NEGOZI» vicino a _compra_negozi): articoli di
+# piu' negozi nello stesso carrello, pagati UNA volta con $₿aratto, un
+# ordine per negozio. False = il carrello di un negozio alla volta («vuoi
+# sostituirlo?»). CARRELLO_MAX_NEGOZI: quanti negozi al massimo (Andrea,
+# 10 dic: 3).
+try:
+    from config import CARRELLO_PIU_NEGOZI
+    CARRELLO_PIU_NEGOZI = bool(CARRELLO_PIU_NEGOZI)
+except ImportError:
+    CARRELLO_PIU_NEGOZI = True
+try:
+    from config import CARRELLO_MAX_NEGOZI
+    CARRELLO_MAX_NEGOZI = max(2, int(CARRELLO_MAX_NEGOZI))
+except (ImportError, TypeError, ValueError):
+    CARRELLO_MAX_NEGOZI = 3
 
 
 def via_euro_usdt_ammesso(tg_id) -> bool:

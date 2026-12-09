@@ -458,9 +458,10 @@ MAX_QUANTITA_ANNUNCIO = 999999  # pezzi massimi per annuncio (quantita'
                              # in magazzino lo sa il venditore, non noi.
                              # E' un guardrail contro il numero incollato
                              # per sbaglio, non un giudizio sul negozio
-MAX_RIGHE_SET = 8            # annunci DIVERSI massimi in un set
-                             # («Riempi il barattolo»): un pacco vero,
-                             # non un camion
+MAX_RIGHE_SET = 100          # annunci DIVERSI massimi in un carrello
+                             # (10 dic 2026: da 8 a 100, solo un tetto
+                             # tecnico — Andrea: «leva il limite degli
+                             # articoli»)
 DB_BUSY_TIMEOUT = 15         # secondi che una connessione aspetta sul
                              # lucchetto di sqlite prima di dire
                              # «database is locked» (1 ott 2026). Copre
@@ -1683,6 +1684,12 @@ SBARATTO_CONSIGLIO = True
 # $₿aratto on-chain; pagato, nasce l'ordine del carrello di sempre. Mai
 # con un accordo (resta Lightning). False = carrello solo Lightning.
 CARRELLO_ONCHAIN = True
+# IL CARRELLO CON PIU' NEGOZI (10 dic 2026): chi ha $₿aratto mette nel
+# carrello articoli di piu' negozi (al massimo CARRELLO_MAX_NEGOZI) e li
+# paga una volta sola, in euro o USDT; nasce un ordine per negozio, ognuno
+# con la sua spedizione allo stesso indirizzo. False = un negozio alla volta.
+CARRELLO_PIU_NEGOZI = True
+CARRELLO_MAX_NEGOZI = 3
 # LO SCONTO SBARATTO (3 dic 2026): chi vende puo' offrire lui il costo del
 # cambio a chi paga in euro con «Non hai sats?» (il cassetto «⚡ Sbaratto
 # gratis» del profilo, e /sbaratto_proposta dal bot). False spegne tutto:

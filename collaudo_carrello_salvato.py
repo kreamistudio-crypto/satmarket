@@ -242,8 +242,10 @@ def main():
           salva(COMPRA, [(A["lampada"], 1), (A["libro"], 1)]).status_code)
     prova("un annuncio proprio → 400", 400,
           salva(COMPRA, [(A["mio"], 1)]).status_code)
-    prova("nove righe (oltre MAX_RIGHE_SET) → 400", 400,
-          salva(COMPRA, [(900000 + i, 1) for i in range(9)]).status_code)
+    # (10 dic 2026) MAX_RIGHE_SET e' 100: un tetto solo tecnico
+    prova("una riga oltre MAX_RIGHE_SET → 400", 400,
+          salva(COMPRA, [(900000 + i, 1)
+                         for i in range(SRV.MAX_RIGHE_SET + 1)]).status_code)
     prova("la stessa riga due volte → 400", 400,
           salva(COMPRA, [(A["tazza"], 1), (A["tazza"], 2)]).status_code)
     prova("righe che non sono una lista → 400", 400, c.post(

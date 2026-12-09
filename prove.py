@@ -4580,7 +4580,10 @@ def prove_doppio_wallet():
     # DIECI dal 4 dic 2026: il premio in sats di un'estrazione
     # (`fattura_premio_estrazione`), la cassaforte del denaro nuovo,
     # scritta nella sua riga di `estrazioni_premi`.
-    prova("...e le strade che coniano sono dieci", 10, len(chiamate))
+    # UNDICI dal 10 dic 2026 (cantiere carrello-piu-negozi): la fattura
+    # UNA del carrello con piu' negozi (`_compra_negozi`), sulla cassaforte
+    # del denaro nuovo; i set dei negozi la ricevono nel `gruppo`.
+    prova("...e le strade che coniano sono undici", 11, len(chiamate))
 
     # 3) chi legge passa la colonna della riga, mai un letterale
     prova("nessun invoice_pagata a un argomento solo", [],
@@ -21103,6 +21106,8 @@ def prove_notifica_fail_open():
               "_dm_nostr_con_ripiego": _niente,
               "MODALITA_COLLAUDO": False, "ADMIN_IDS": [999, 998],
               "AVVISI_ORDINI_ADMIN": True,
+              # (10 dic 2026) l'incasso guarda il carrello con piu' negozi
+              "_campo": reale("_campo"),
               "_righe_ordine": reale("_righe_ordine"),
               "_titolo_ordine": reale("_titolo_ordine"),
               "_fmt_sats": reale("_fmt_sats"),
@@ -27549,7 +27554,10 @@ def prove_valuta_soglia():
     # zero, cosi' l'altra continua a invitare.
     _gsp = pezzo_js(mini, "function statoScontoPacco(tot){", "\n}")
     prova("il confronto del carrello converte SOLO in euro", True,
-          "if (r.criterio !== 'valore') return pezziSet();" in _gsp)
+          # (10 dic 2026) i pezzi del negozio che si guarda, col carrello
+          # con piu' negozi (`pezziNegozio`; con uno solo sono tutti)
+          "if (r.criterio !== 'valore') return pz;" in _gsp
+          and "const pz = (typeof pezziNegozio === 'function') ? pezziNegozio() : pezziSet();" in _gsp)
     prova("...e a soglia in sats non chiede il cambio", True,
           "if (r.valuta === 'sats') return tot || 0;" in _gsp)
     # la cintura di ieri resta intatta: senza cambio vivo, in EURO, la
@@ -29668,10 +29676,13 @@ console.log(JSON.stringify(fuori));
     # della via a indirizzo (la mutazione che la toglieva dalla cassa
     # lasciando la costante passava tutte le prove: trovata dalla
     # tortura)
+    # (10 dic 2026) col carrello con piu' negozi la riga dice i pacchi; con
+    # un negozio solo resta questa
     prova("...e la cassa la DISEGNA, sotto il nome di quella via", True,
-          "        : s.via==='casa'\n"
-          "          ? `<span class=\"via-sped\">${SOTTO_INDIRIZZO}</span>`"
-          " : '';" in mini)
+          "        : s.via==='casa'\n" in mini
+          and "          ? `<span class=\"via-sped\">${negoziCassa\n"
+              "              ? 'Ogni negozio spedisce il suo pacco allo stesso indirizzo.'\n"
+              "              : SOTTO_INDIRIZZO}</span>` : '';" in mini)
     prova("la frase della casella e' quella chiesta, parola per parola",
           FRASE, out.get("frase"))
     _impegno = "le spese di spedizione restano a mio carico"
@@ -31772,8 +31783,9 @@ def prove_punti_salvati():
     # il tetto e' salito con la modalita' accordo (ago 2026, ~45,5k)
     # e col menu dei paesi della cassa (set 2026, ~55,4k): resta una
     # cintura contro una fetta che ingoia il file, non una misura fine
+    # (~63,5k col carrello con piu' negozi, 10 dic 2026)
     prova("(e la fetta del render e' quella giusta)", True,
-          0 < len(fetta("function renderAcquisto(){")) < 62000
+          0 < len(fetta("function renderAcquisto(){")) < 70000
           and "cassettoPunto" in fetta("function renderAcquisto(){"))
     prova("precompilaPunto ha UN chiamante solo", 1,
           mini.count("precompilaPunto(")
@@ -32172,7 +32184,11 @@ def prove_pagina_acquisto():
     # DIECI dal 4 dic 2026 (cantiere premio-sats): `fattura_premio_estrazione`,
     # il premio in sats versato da chi regala. Scrive la sua riga in
     # `estrazioni_premi`, senza await fra il conio e l'INSERT (qui sotto).
-    prova("chi conia una fattura in entrata e' dieci", 10,
+    # UNDICI dal 10 dic 2026 (cantiere carrello-piu-negozi): `_compra_negozi`,
+    # la fattura UNA del carrello con piu' negozi. La riga la scrivono i set
+    # dei negozi (un ordine per negozio, la stessa payment_hash); finche'
+    # non c'e' il capofila il giroconto non trova niente da pagare.
+    prova("chi conia una fattura in entrata e' undici", 11,
           codice(src).count("await crea_invoice_escrow("))
     i = src.index("crea_invoice_escrow(",
                  src.index("def fattura_premio_estrazione("))
@@ -33178,7 +33194,8 @@ console.log(JSON.stringify(r));
     #    che compare anche sul singolo.
     _rac = pezzo_js(mini3, "function renderAcquisto(){", "\n}")
     prova("i secondari sono del solo carrello", True,
-          "const secondari = d.tipo==='set'" in _rac)
+          # (10 dic 2026) e non del carrello con piu' negozi
+          "const secondari = (d.tipo==='set' && !negoziCassa)" in _rac)
     #    CAMBIO DI LATO (ago 2026, l'offerta sul carrello): il bottone
     #    non porta piu' al coming soon — apre il foglio VERO — e sotto
     #    accordo non nasce affatto (la trattativa e' gia' chiusa, e il
@@ -35129,7 +35146,10 @@ def prove_forma_sconto_pacco():
     # sconto_raggiungibile: chiave assente (server di ieri, DEMO) = si
     # mostra, com'era. E' l'oracolo parziale ACCETTATO da Andrea:
     # rivela che un negozio ha codici vivi, mai quali.
-    prova("codici_esistono esce dai DUE preventivi, e solo da li'", 2,
+    # TRE dal 10 dic 2026: il preventivo del carrello con piu' negozi
+    # (`_preventivo_negozi`), che dice sempre False (li' i codici non
+    # valgono: nessun oracolo)
+    prova("codici_esistono esce dai TRE preventivi, e solo da li'", 3,
           src.count('"codici_esistono":'))
     prova("...dal giudice unico, chiamato nei due rami", (1, 2),
           (src.count("def _codici_vivi("),
@@ -35206,7 +35226,9 @@ def prove_forma_sconto_pacco():
         prova(f"{chi}: il totale non si riscrive li' in mezzo", 0,
               corpo[i:j].count("totale ="))
         prova(f"{chi}: la invoice si conia sul TOTALE", True,
-              "crea_invoice_escrow(\n        totale," in corpo)
+              ("crea_invoice_escrow(\n        totale," in corpo
+               # (10 dic 2026) nel set, il ramo senza `gruppo`
+               or "crea_invoice_escrow(\n            totale," in corpo))
 
     # 6) Il tetto di rodaggio giudica il LORDO, PRIMA dello sconto: e'
     # un vincolo del listino, non del checkout — altrimenti si
@@ -44036,6 +44058,8 @@ def prove_ricevuta_compratore():
                "_righe_ordine": reale("_righe_ordine"),
                "_titolo_ordine": reale("_titolo_ordine"),
                "_coda_ricevuta": coda, "_fmt_sats": reale("_fmt_sats"),
+               # (10 dic 2026) l'incasso guarda il carrello con piu' negozi
+               "_campo": reale("_campo"),
                # (14 nov 2026, audit-offerte) nessun ordine di questo
                # banco nasce da un'offerta
                "_offerte_dell_ordine": lambda o: [],
@@ -53177,8 +53201,10 @@ def prove_promesse_badge():
     # dichiarata in sats
     _bp = pezzo_js(mini, "function aggiornaBarraPacco(){")
     prova("la barra chiama tutti e due gli inviti", True,
-          "aggiornaInvitoSconto(tot);" in _bp
-          and "aggiornaInvitoSpedGratis(tot);" in _bp)
+          # (10 dic 2026) con la misura del negozio che si guarda (col
+          # carrello con piu' negozi la soglia e' di quel negozio)
+          "aggiornaInvitoSconto(misura);" in _bp
+          and "aggiornaInvitoSpedGratis(misura);" in _bp)
 
     # ---- 6. IL VERDE, E DOVE VIVE (ago 2026, decisione di Andrea che
     # ROVESCIA A META' la riga di prima — «il verde vive solo nel
@@ -53450,8 +53476,11 @@ def prove_promesse_raggiungibili():
     # (la fetta parte dal FILTRO delle gambe raggiungibili, che dall'ago
     # 2026 e' il posto dove il giudice del denaro viene interrogato —
     # una volta per gamba, al massimo acquistabile)
+    # (10 dic 2026) la fine si cerca DOPO l'inizio: il preventivo del
+    # carrello con piu' negozi, piu' su nel file, ha la sua chiave
     _rag = src[src.index("_sc_ragg = [r for r in regole_sc"):
-               src.index('"promesse_sospese":')]
+               src.index('"promesse_sospese":',
+                         src.index("_sc_ragg = [r for r in regole_sc"))]
     prova("...chiamando i giudici del denaro, non un terzo", (True, True),
           ("_sconto_pacco(_art_max, _eur_max," in _rag,
            "_sped_gratis(_art_max, _eur_max, sog_gratis, val_sg)" in _rag))
@@ -53615,7 +53644,9 @@ def prove_promesse_raggiungibili():
     # e il censimento vede DAVVERO i due verdi: a zero pillole trovate
     # la riga qui sopra sarebbe una promozione invece di una cecita'
     # (la lezione del censimento dei titoli scappati)
-    prova("...e i verdi censiti sono i due che ci sono", 2,
+    # TRE dal 10 dic 2026: il verde della spedizione nel riquadro di ogni
+    # negozio del carrello con piu' negozi (anche lui sul fatto, mai un else)
+    prova("...e i verdi censiti sono i tre che ci sono", 3,
           _rac.count("pill pill-trust"))
 
     # ---- 2c. E ADESSO LA PROVA CHE RISPONDE, non che rilegge: il
@@ -63355,6 +63386,8 @@ LEVE_NEL_LIBRO = {
     "SBARATTO_CONSIGLIO": "La commissione di $₿aratto sul tasto e il consiglio del carrello",
     # il carrello di un negozio pagato on-chain (9 dic 2026)
     "CARRELLO_ONCHAIN": "Il carrello di un negozio pagato on-chain",
+    # il carrello con piu' negozi pagato con $₿aratto (10 dic 2026)
+    "CARRELLO_PIU_NEGOZI": "Il carrello con più negozi",
     "SBARATTO_SCONTO_ATTIVO": "«$₿aratto: offri la commissione», lo sconto del cambio",
     "SALVADANAIO_ATTIVO": "«🐷 Salvadanaio di vendita»",
     "SALVADANAIO_SOLO_ADMIN": "«🐷 Salvadanaio di vendita»",
@@ -63443,6 +63476,7 @@ LEVE_NEL_LIBRO = {
 # tarature e funzioni spente che il libro non racconta: il valore arriva a
 # Tappo dal pannello (devono stare nel censimento, fuori dai gruppi dello staff)
 LEVE_DAL_PANNELLO = frozenset("""
+    CARRELLO_MAX_NEGOZI
     NATALE_DAL NATALE_AL
     ASTA_ABILITATA ASTA_DURATE_GIORNI ASTA_INCREMENTO_PERCENTO
     ASTA_MAX_ATTIVE_VENDITORE ASTA_PROROGA_MINUTI ASTA_PROXY_ATTIVO
@@ -63990,8 +64024,11 @@ def prove_cassa_strada_chiusa():
           False, "p.articolo_sats + (p.protezione_sats||0)" in ra)
     prova("il verde «Spedizione gratis» chiede una strada viva", True,
           "const sgGratisOra = stradaViva(stradaSel)" in ra)
+    # (10 dic 2026) col carrello con piu' negozi, al posto del «Paga» la riga
+    # «Con più negozi si paga solo con $₿aratto»
     prova("a conto chiuso «Paga» e' spento, senza l'id che paga", True,
-          ': `<button class="btn orange" disabled>Paga</button>`}' in ra)
+          ": (negoziCassa ? viaEuroSoloNegozi()\n"
+          "                 : `<button class=\"btn orange\" disabled>Paga</button>`)}" in ra)
     prova("...e il ⚡ del wallet non compare", True,
           "const nwc = (viaOk && d.tipo==='mono'" in ra)
     prova("il menu del paese resta raggiungibile a via casa chiusa",
@@ -125050,8 +125087,10 @@ def prove_piu_account_ovunque():
     # dal 9 dic 2026: i due acquisti dal salvadanaio, Lightning e on-chain
     # (cantiere incentivi-salvadanaio: il riacquisto a 0% non vale fra
     # account collegati, e «collegati» e' quel che sta qui); nove dalla sera
-    # del 9 dic 2026: l'acquisto dal salvadanaio col carrello di un negozio
-    prova("le annotazioni stanno nei nove gesti", 9,
+    # del 9 dic 2026: l'acquisto dal salvadanaio col carrello di un negozio;
+    # dieci dal 10 dic 2026: lo stesso col carrello con piu' negozi
+    # (`_compra_negozi`, una volta per il totale: i set del gruppo no)
+    prova("le annotazioni stanno nei dieci gesti", 10,
           codice(_SORGENTE).count("annota_insieme(") - 1)
     # SOLO ANNOTARE, MAI BLOCCARE (decisione di Andrea, 17 ott 2026): la
     # presa P2P si annota DOPO la registrazione, e il libro non dice piu'
@@ -168027,8 +168066,10 @@ const out = {};
           [[["Hai già un carrello da Anna: vuoi sostituirlo?",
              "Sì, sostituiscilo"]], 2, 0, 0], out.get("domanda"))
     prova("...sul sì il carrello nuovo prende il posto del vecchio, e si salva",
+          # (10 dic 2026) la penna manda anche il negozio che si guarda
           [[[9, 1]], 444, {"tg_id": 111, "righe": [{"annuncio_id": 9,
-                                                    "quantita": 1}]}, "pacco"],
+                                                    "quantita": 1}],
+                           "venditore_id": 444}, "pacco"],
           out.get("sostituito"))
     prova("pagare in un altro negozio non tocca il carrello (decisione 2)",
           [[[9, 1]], 0], out.get("altroNegozio"))
@@ -168039,7 +168080,8 @@ const out = {};
           1, out.get("inVolo"))
     prova("...e al ritorno ne parte UNA sola con l'ultimo stato, keepalive "
           "(sopravvive alla pagina che si chiude)",
-          [2, {"tg_id": 111, "righe": [{"annuncio_id": 2, "quantita": 3}]},
+          [2, {"tg_id": 111, "righe": [{"annuncio_id": 2, "quantita": 3}],
+               "venditore_id": 222},
            True], out.get("dopoVolo"))
     prova("l'accordo vero: in memoria la composizione pattuita, la cassa "
           "nella sua modalita'", [[[9, 1], [10, 1]], 444, 5, "acquisto"],
@@ -168067,13 +168109,15 @@ const out = {};
     prova("la potatura vera: il pezzo sparito esce, i pezzi scendono allo "
           "stock, e il carrello potato si salva",
           [[[2, 1]], 1, {"tg_id": 111, "righe": [{"annuncio_id": 2,
-                                                  "quantita": 1}]}],
+                                                  "quantita": 1}],
+                         "venditore_id": 222}],
           out.get("potatura"))
     prova("il tocco sulla card: la pagina del carrello, sull'annuncio di "
           "provenienza, e aprirlo e' un tocco che si salva",
           ["riprendiCarrello()",
            ["pacco", 2, 1, {"tg_id": 111, "righe": [{"annuncio_id": 2,
-                                                     "quantita": 1}]}]],
+                                                     "quantita": 1}],
+                            "venditore_id": 222}]],
           [out.get("gesto"), out.get("riprendi")])
     prova("con la cassa di un accordo aperta la card e' del carrello VERO "
           "(1 pezzo, al singolare)...",
@@ -173148,7 +173192,8 @@ def prove_onchain_consigliato():
     compra = pezzo("compra")
     prova("la cassa del mercatino passa dal giudice su tutte e tre le uscite "
           "con la fattura (set, ripresa, nuova) e nessuna gli scappa",
-          (3, 0, True),
+          # QUATTRO dal 10 dic 2026: il carrello con piu' negozi
+          (4, 0, True),
           (compra.count("return await _avviso_importo_grosso("),
            compra.count('return {"ordine_id"'),
            "return await _avviso_importo_grosso(await _compra_set(user, d))" in compra))
@@ -232565,8 +232610,11 @@ def prove_giroconto_interno():
     # (3 dic 2026) lo sconto Sbaratto: un banco senza le sue tabelle vale
     # «senza sconto», e la rotta resta quella di sempre
     amb["sqlite3"] = _sq
+    # (10 dic 2026) l'ordine della fattura lo dice `_ordine_della_fattura`
+    # (il carrello con piu' negozi), che legge `_campo`
     for nome in ("_ordine_via_euro", "_sbaratto_scambio_giusto",
-                 "_verdetto_sbaratto_giroconto"):
+                 "_verdetto_sbaratto_giroconto", "_campo",
+                 "_ordine_della_fattura"):
         exec(pezzo(nome), amb)
     exec("async " + pezzo("giroconto_p2p"), amb)
 
@@ -234486,7 +234534,8 @@ console.log(JSON.stringify({
     ann = _SORGENTE[_SORGENTE.index('@app.post("/api/orders/{ordine_id}/annulla")'):]
     ann = ann[:ann.index("\n\n\n")]
     prova("...e la rotta dell'annullo lo chiede prima del passaggio ad «annullato»",
-          True, 0 < ann.index("if via_euro_ferma_annullo(con, ordine_id, user[\"id\"]):")
+          # (10 dic 2026) sul capofila, col carrello con piu' negozi
+          True, 0 < ann.index("if via_euro_ferma_annullo(con, gruppo or ordine_id, user[\"id\"]):")
           < ann.index("UPDATE ordini SET stato='annullato'"))
     oo3 = _fn_js(mini, "function openOrder(id){")
     prova("...e la pagina dell'ordine, il pannello, l'orologio e il tasto Annulla "
@@ -237348,7 +237397,8 @@ console.log(JSON.stringify(r));
     ao = pezzo("annulla_ordine")
     prova("l'annullo di chi compra: fermo dopo «Ho inviato gli euro», e prima "
           "libera i sats nello stesso commit", True,
-          "if salvadanaio_ferma_annullo(con, ordine_id):" in ao
+          # (10 dic 2026) sul capofila, col carrello con piu' negozi
+          "if salvadanaio_ferma_annullo(con, gruppo or ordine_id):" in ao
           and "SALVADANAIO_NON_SI_ANNULLA" in ao
           and "salvadanaio_libera_ordine(con, ordine_id)" in ao
           and ao.index("salvadanaio_libera_ordine(con, ordine_id)") < ao.rindex("con.commit()"))
@@ -252151,6 +252201,162 @@ def _esce(f):
 # account e identita' Nostr, relay, leve, app Android), swap (swap e
 # cambio libero), onchain (il 2-di-3 e RGB).
 
+def prove_carrello_piu_negozi():
+    """IL CARRELLO CON PIU' NEGOZI, PAGATO CON $₿ARATTO (10 dic 2026,
+    cantiere carrello-piu-negozi; bozza e piano approvati da Andrea: «Ok,
+    lascia il limite di 3 negozi, ma leva il limite degli articoli»). Il
+    giro vero (preventivo, una fattura e un ordine per negozio, incasso e
+    annullo in cascata, negozio che cade a meta') sta in
+    collaudo_carrello_piu_negozi. Qui: la divisione della cifra (pura),
+    le pure della app fatte GIRARE in node (i negozi del carrello, le
+    strade, i pezzi del negozio mostrato, la spedizione contata per
+    negozio), i testi approvati al loro posto e le cuciture del server."""
+    import json
+    print("\n[il carrello con più negozi, pagato con $₿aratto]")
+    quote = reale("quote_negozi")
+    prova("le quote: ognuno il suo totale piu' la sua parte dell'avanzo, "
+          "il resto dell'arrotondamento al totale piu' grande", True,
+          quote([10_000, 20_000], 30_000) == [10_000, 20_000]
+          and quote([10_000, 20_000], 30_301) == [10_100, 20_201]
+          and quote([7, 7, 7], 22) == [8, 7, 7]
+          and sum(quote([33_333, 12_345, 999], 50_001)) == 50_001)
+    try:
+        quote([10_000, 20_000], 29_999)
+        sotto = False
+    except ValueError:
+        sotto = True
+    prova("...e sotto la somma dei totali niente quote", True, sotto)
+
+    mini = open("miniapp.html", encoding="utf-8").read()
+    blocco = mini[mini.index("let myCarrelloPiuNegozi = false;"):
+                  mini.index("/* il «circa» del set: basta un listino EUR")]
+    js = r"""
+function haptic(){}
+function salvaCarrello(){}
+function renderPacco(){}
+function astaE(x){ return !!x.asta; }
+function artStima(x){ return x.prezzo; }
+function satsSpedizione(x){ return x.sped || 0; }
+function satsSupplemento(x){ return x.extra || 0; }
+let protPercento = 0, consegnaSetScelta = 'spedizione', carrelloPrimaAccordo = null;
+let setScelte = new Map();
+function carrelloVero(){ return carrelloPrimaAccordo || {scelte: setScelte, dati: paccoDati}; }
+const listings = [
+  {id: 1, sellerId: 10, seller: 'Anna', prezzo: 1000, sped: 500, extra: 100, consegna: 'entrambe'},
+  {id: 2, sellerId: 10, seller: 'Anna', prezzo: 2000, sped: 400, extra: 50, consegna: 'entrambe'},
+  {id: 3, sellerId: 20, seller: 'Bruno', prezzo: 3000, sped: 700, extra: 0, consegna: 'entrambe'},
+];
+__BLOCCO__
+const out = {};
+setScelte = new Map([[1, 1], [2, 2]]);
+paccoDati = {sellerId: 10, origineId: 1};
+out.uno = [negoziCarrello(), carrelloPiuNegozi(), stradeSet(), pezziNegozio(), totaleSet().sped];
+setScelte.set(3, 1);
+// un pezzo fuori dal catalogo caricato resta del suo negozio
+paccoNegozio.set(99, 30);
+setScelte.set(99, 1);
+out.tre = [negoziCarrello(), carrelloPiuNegozi(), stradeSet(), pezziNegozio(), nomeNegozio(20), nomeNegozio(30)];
+setScelte.delete(99);
+out.sped = totaleSet().sped;   // Anna: 500 + 2*50 = 600 ; Bruno: 700
+console.log(JSON.stringify(out));
+""".replace("__BLOCCO__", blocco)
+    r = _node_banco(js)
+    if r is None:
+        salta("il banco del carrello con più negozi", "node non c'e'")
+    else:
+        prova("un negozio solo: il carrello di sempre (strade, pezzi, una "
+              "spedizione)", [[10], False, ["spedizione", "ritiro"], 3, 600],
+              r.get("uno"))
+        prova("piu' negozi: l'ordine d'entrata, solo spedizione, i pezzi del "
+              "negozio mostrato, il nome dal catalogo, e un pezzo fuori "
+              "catalogo che resta del suo negozio",
+              [[10, 20, 30], True, ["spedizione"], 3, "Bruno", "un negozio"],
+              r.get("tre"))
+        prova("...la spedizione si conta negozio per negozio e si somma, come "
+              "sul server", 1300, r.get("sped"))
+
+    # --- i testi approvati, al loro posto ---------------------------------
+    rp = _fn_js(mini, "function renderPacco(){")
+    prova("la pagina del carrello: «da N negozi · si paga con $₿aratto» e le "
+          "pillole dei negozi col numero", True,
+          "? `da ${negozi.length} negozi · si paga con $₿aratto`" in rp
+          and "el('paccoNegozi')" in rp
+          and 'id="paccoNegozi" class="pacco-negozi"' in mini)
+    prova("...la barra conta «N pezzi · N negozi»", True,
+          "(nNeg > 1 ? ` · ${nNeg} negozi` : '')" in _fn_js(mini, "function aggiornaBarraPacco(){"))
+    ra = _fn_js(mini, "function renderAcquisto(){")
+    prova("la cassa: «N articoli da N negozi» e «Ogni negozio spedisce il suo "
+          "pacco allo stesso indirizzo.»", True,
+          "da ${negoziCassa.length} negozi</div>`" in ra
+          and "'Ogni negozio spedisce il suo pacco allo stesso indirizzo.'" in mini
+          # visti nelle foto vere: il sottotitolo non e' «di» un negozio, e
+          # la spedizione gratis la dice ogni riquadro (niente doppione)
+          and "el('acqSub').textContent = `da ${negoziCarrello().length} negozi · si paga con $₿aratto`;" in ra
+          and "d.via !== 'digitale' && !d.negozi){" in ra)
+    acc = _fn_js(mini, "function viaEuroAccanto(paga, sats){")
+    prova("...niente sats: «Con più negozi si paga solo con $₿aratto», il "
+          "tasto nero e «Dopo il pagamento trovi un ordine per negozio in "
+          "Ordini.»", True,
+          "return soloSb ? viaEuroSoloNegozi() : paga;" in acc
+          and "Dopo il pagamento trovi un ordine per negozio in Ordini." in acc
+          and '<div class="sb-solo-negozi">Con più negozi si paga solo con $₿aratto</div>' in mini)
+    prova("...la cintura sul tasto dei sats e niente on-chain (la porta, e il "
+          "$₿aratto on-chain della pagina del carrello)", True,
+          "if (acqDati && acqDati.negozi) { toast('Con più negozi si paga solo con $₿aratto'); return; }"
+              in _fn_js(mini, "async function startBuySet(){")
+          and "&& !acqDati.accordoId && !acqDati.negozi" in _fn_js(mini, "function portaOnchainPossibile(l, offAcc){")
+          and "|| carrelloNegoziOra()) return null;" in _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){"))
+    ap = _fn_js(mini, "async function apriPacco(senzaQuesto){")
+    prova("un negozio nuovo si aggiunge (niente «vuoi sostituirlo?» a chi ha "
+          "$₿aratto), fino al tetto", True,
+          "toast(`Al massimo ${myCarrelloMaxNegozi} negozi in un carrello`);" in ap
+          and ap.index("myCarrelloPiuNegozi") < ap.index("vuoi sostituirlo?")
+          and "myCarrelloPiuNegozi = !!me.carrello_piu_negozi;" in mini
+          and "if (Number(me.max_righe_set) > 0) MAX_PACCO = Math.floor(Number(me.max_righe_set));" in mini)
+
+    # --- il server ---------------------------------------------------------
+    prova("le leve: accesa di serie, 3 negozi, righe fino a 100, nel "
+          "pannello e in /api/me", True,
+          "except ImportError:\n    CARRELLO_PIU_NEGOZI = True" in _SORGENTE
+          and "except (ImportError, TypeError, ValueError):\n    CARRELLO_MAX_NEGOZI = 3" in _SORGENTE
+          and "except ImportError:\n    MAX_RIGHE_SET = 100" in _SORGENTE
+          and '"CARRELLO_PIU_NEGOZI", CARRELLO_PIU_NEGOZI,' in _SORGENTE
+          and '"Negozi al massimo in un carrello", "CARRELLO_MAX_NEGOZI",' in _SORGENTE
+          and 'profilo["max_righe_set"]' in pezzo("mio_profilo"))
+    amm = pezzo("carrello_piu_negozi_ammesso")
+    prova("...solo a chi ha $₿aratto", True,
+          "CARRELLO_PIU_NEGOZI" in amm and "via_euro_ammesso(" in amm)
+    porta = pezzo("_negozi_porta")
+    prova("la porta: tetto dei negozi, niente annunci propri, niente offerte, "
+          "codici o accordi, solo spedizione a un indirizzo", True,
+          "CARRELLO_MAX_NEGOZI" in porta and "MSG_NEGOZI_SOLO_SBARATTO" in porta
+          and "offerta_carrello_id" in porta and "codice_sconto" in porta)
+    cn = pezzo("_compra_negozi")
+    prova("l'acquisto: la cifra di Mostro controllata PRIMA della fattura, "
+          "UNA fattura, poi un set per negozio col gruppo, e il legame con "
+          "lo scambio sul capofila", True,
+          cn.index("giroconto_cifra_giusta(") < cn.index("quote_negozi(")
+          < cn.index("crea_invoice_escrow(") < cn.index("_compra_set(")
+          < cn.index("_lega_via_euro(")
+          and cn.count("crea_invoice_escrow(") == 1)
+    prova("...un negozio che cade a meta' annulla quelli gia' nati", True,
+          "carrello_gruppo=? AND stato='creato'" in cn)
+    cset = pezzo("_compra_set")
+    prova("il set del gruppo usa la fattura e la cassaforte del carrello, mai "
+          "sopra la sua quota", True,
+          'cf = gruppo["cf"] if gruppo else cassaforte_nuova()' in cset
+          and 'if totale > gruppo["quota"]:' in cset
+          and "UPDATE ordini SET carrello_gruppo=? WHERE id=?" in cset)
+    prova("l'incasso e l'annullo passano ai fratelli, il giroconto vede il "
+          "capofila col totale", True,
+          "carrello_gruppo" in pezzo("_incassa_ordine")
+          and "carrello_gruppo" in pezzo("annulla_ordine")
+          and "carrello_gruppo" in pezzo("_ordine_della_fattura")
+          and 'con.execute("ALTER TABLE ordini ADD COLUMN carrello_gruppo "' in _SORGENTE)
+    prova("il carrello salvato tiene piu' negozi solo a chi e' ammesso", True,
+          "carrello_piu_negozi_ammesso(" in _SORGENTE[_SORGENTE.index('@app.post("/api/me/carrello")'):][:6000])
+
+
 def prove_sbaratto_consiglio():
     """IL BOLLINO DELLA COMMISSIONE E IL CONSIGLIO DEL CARRELLO (9 dic 2026,
     cantiere carrello-commissione; bozze e testi approvati da Andrea). Si
@@ -252313,7 +252519,7 @@ console.log(JSON.stringify(out));
           "salvadanai si' (9 dic 2026, sera), l'on-chain con la sua leva "
           "(carrello-onchain)", True,
           "const sd = !carrello && " not in oi
-          and "const ocOk = !carrello || (typeof myCarrelloOnchain !== 'undefined' && myCarrelloOnchain);" in oi
+          and "const ocOk = !carrello || (typeof myCarrelloOnchain !== 'undefined' && myCarrelloOnchain" in oi
           and "const so = ocOk && " in oi
           and "carrello ? null : viaEuroSconto()" in oi
           and "|| (ocOk && (p2pLibro || so) ? viaEuroOffertaOc(" in oi
@@ -252378,7 +252584,7 @@ console.log(JSON.stringify(out));
     prova("il carrello anche dal Salvadanaio: le letture PRIMA della fattura, "
           "il blocco dei sats DOPO l'INSERT e prima del commit (se non basta "
           "piu' l'ordine non nasce), poi il bot a chi paga", True,
-          cset.index('sd_conto = d.get("salvadanaio") if giroconto else None')
+          cset.index('sd_conto = d.get("salvadanaio") if giroconto and not gruppo else None')
           < cset.index("sd_prep = salvadanaio_prepara(")
           < cset.index("inv = await crea_invoice_escrow(")
           < cset.index("INSERT INTO ordini(cassaforte,annuncio_id,compratore_id,venditore_id,\"")
@@ -252420,13 +252626,13 @@ console.log(JSON.stringify(out));
     prova("...$₿aratto on-chain nel carrello guarda il venditore del carrello "
           "(anche dalla sua pagina, per il filo)", True,
           "const venditore = nelSet ? (typeof setVenditoreCassa === 'function' ? setVenditoreCassa() : 0)" in ofc
-          and "if (!(myOnchain && myCarrelloOnchain)) return null;" in ofc
+          and "if (!(myOnchain && myCarrelloOnchain) || carrelloNegoziOra()) return null;" in ofc
           and "viaEuroOcPronto[venditore]" in ofc and "l.sellerId]" not in ofc)
     prova("il server: il set on-chain passa dalla leva, e in _compra_set "
           "nasce l'indirizzo PRIMA della fattura, senza accordi", True,
           "CARRELLO_ONCHAIN and isinstance(d.get(\"righe\"), list)):" in pezzo("compra")
           and cset.index('if d.get("metodo") == "onchain":')
-          < cset.index("cf = cassaforte_nuova()")
+          < cset.index('cf = gruppo["cf"] if gruppo else cassaforte_nuova()')
           and "if offerte or accordo_carrello or not CARRELLO_ONCHAIN:" in cset
           and '"offerta_id": 0}, righe=righe)' in cset)
     nasce = pezzo("_onchain_nasce_ordine")
@@ -253214,7 +253420,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain incentivi_salvadanaio sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain incentivi_salvadanaio sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -255807,6 +256013,7 @@ def main():
               prove_natale,
               prove_nav_salvadanaio,
               prove_sbaratto_consiglio,
+              prove_carrello_piu_negozi,
               prove_foto_doppia,
               prove_nome_doppio,
               prove_categorie_delle_prove)

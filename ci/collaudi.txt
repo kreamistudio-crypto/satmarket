@@ -236,3 +236,4 @@ collaudo_estrazioni
 collaudo_hold_mercatino
 collaudo_ferie_programmate
 collaudo_solo_locker
+collaudo_carrello_piu_negozi
