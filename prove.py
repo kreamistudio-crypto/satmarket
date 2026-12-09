@@ -234897,7 +234897,9 @@ console.log(JSON.stringify(out));
     # (Andrea: «metti una i [...] spiegato in maniera dettagliata e
     # semplicissima come funziona Sbaratto e che vantaggio uno ha ad
     # usarlo»): una parte per chi compra, chi mette i sats, chi vende un
-    # articolo, ognuna col suo vantaggio e SOLO se chi legge la puo' usare
+    # articolo, ognuna col suo vantaggio e SOLO se chi legge la puo' usare.
+    # 9 dic: «come prima cosa [...] come funziona il salvadanaio [...] in
+    # maniera scenografica»: il salvadanaio viene PRIMA, nella sua card
     i_ = mini.index("const SB_INFO_INTRO = ")
     banco_i = (r"""
 const nodi = {accSalvadanaio: {style: {display: ''}}, accSbaratto: {style: {display: ''}}};
@@ -234908,8 +234910,9 @@ function sbarattoRiquadroVivo(){ return VIVO; }
 """ + _fn_js(mini, "function viaEuroLogo(){")
         + mini[i_:mini.index("\n", i_) + 1]
         + _fn_js(mini, "function sbInfoParte(tit, passi, vantaggio){")
+        + _fn_js(mini, "function sbInfoSalvadanaio(soldi){")
         + _fn_js(mini, "function sbarattoInfoHTML(){") + r"""
-const parti = h => (h.match(/<h4>[^<]*<\/h4>/g) || []).map(x => x.replace(/<\/?h4>/g, ''));
+const parti = h => (h.match(/<h4>.*?<\/h4>/g) || []).map(x => x.replace(/<br>/g, ' ').replace(/<[^>]*>/g, ''));
 const out = {};
 out.tutto = parti(sbarattoInfoHTML());
 out.html = sbarattoInfoHTML();
@@ -234925,9 +234928,14 @@ console.log(JSON.stringify(out));
     if r is None:
         salta("la «i» della pagina $₿aratto", "node non c'e'")
     else:
-        prova("la «i» spiega tre cose: chi compra, chi mette i sats, chi vende",
-              ["Se compri", "Se metti i sats nel salvadanaio", "Se vendi un articolo"],
-              r.get("tutto"))
+        prova("la «i» spiega tre cose: PRIMA il salvadanaio (la sua card col "
+              "disegno), poi chi compra e chi vende",
+              (["Fai lavorare i tuoi sats", "Se compri", "Se vendi un articolo"], True),
+              (r.get("tutto"), '<div class="sb-info-sd"><img src="/assets/sbaratto-intestazione.webp"' in r.get("html", "")))
+        prova("...col conto d'esempio: premio al 3%, ricevi 103 €, in franchi "
+              "103 CHF", (True, True),
+              ("Ricevi <b>103 €</b>, e non paghi commissione." in r.get("html", ""),
+               "Ricevi <b>103 CHF</b>" in r.get("chf", "")))
         prova("...ognuna col suo vantaggio, e il conto vero della commissione "
               "risparmiata", (3, True, True),
               (r.get("html", "").count('<div class="sb-info-vantaggio"><b>Il vantaggio:</b>'),
@@ -234942,7 +234950,7 @@ console.log(JSON.stringify(out));
         r2 = _node_banco(banco_i.replace("  if (vede('accSalvadanaio')) h +=", "  if (true) h +="))
         prova("controprova: senza la guardia la parte del salvadanaio la "
               "leggerebbe anche chi non ce l'ha", True,
-              "Se metti i sats nel salvadanaio" in ((r2 or {}).get("senzaSd") or []))
+              "Fai lavorare i tuoi sats" in ((r2 or {}).get("senzaSd") or []))
     prova("la «i» sta accanto al logo e apre il suo foglio, che si chiude "
           "con gli altri", (True, True, True),
           ('<button type="button" class="sb-info" onclick="apriSbarattoInfo()" aria-label="Come funziona $₿aratto">i</button></h2>' in mini,
@@ -234970,6 +234978,16 @@ console.log(JSON.stringify(out));
     prova("la parte sotto del salvadanaio (premio e metodi) e' bianca anche "
           "col tema scuro", True,
           "#accSalvadanaio .sd-regole{--card:#FFFFFF;--ink:#23282C;" in mini)
+    # 9 dic (Andrea: «per chi entra la prima volta non e' ben chiaro [...]
+    # pronti per chi paga in euro [...] forse un titolo?», «frasi corte»,
+    # «non mi cambiare il design»): sopra il salvadanaio un titolo, una
+    # frase e tre pillole, nello stile delle sezioni; lo spiegone nella «i»
+    prova("sopra il salvadanaio il titolo, la frase corta e le tre "
+          "pillole, subito prima del cassetto", True,
+          '<div class="grp-sez sb-sez-sd">Il tuo salvadanaio<small>Metti i sats: chi paga in euro li compra da te, e tu guadagni il premio.</small>' in pag
+          and '<span class="sb-perche"><span>0% commissione</span><span>Il premio lo decidi tu</span><span>Ritiri quando vuoi</span></span></div>' in pag
+          and pag.index('class="grp-sez sb-sez-sd"') < pag.index('id="accSalvadanaio"')
+          and pag.index('id="accSalvadanaio"') - pag.index('class="grp-sez sb-sez-sd"') < 900)
     prova("...fuori dalle radici (l'indietro torna da dove si e' venuti) e "
           "la nav la fa ricadere su Esplora", True,
           "'sbaratto'" not in mini[mini.index("const RADICI = new Set(["):][:900]
