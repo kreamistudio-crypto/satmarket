@@ -39675,14 +39675,30 @@ function contoRighe(c){
    Totale quando la cassa di $₿aratto e' su ₿. Gli euro ESATTI del server
    se ci sono (il prezzo dell'annuncio al centesimo), sennò al cambio di
    oggi; '' senza cambio. */
+/* MAI IN USDT (9 dic 2026, Andrea: «nel paga in sats il controvalore
+   dovrebbe essere sempre in euro, non in USDT»): quando nella sua valuta
+   non c'e' un'offerta e la cassa ripiega su quella in USDT, il conto in
+   sats si legge lo stesso in euro, o in franchi a chi paga in franchi
+   (`viaEuroValuta`, la scelta «Automatica / Euro / Franchi» del Profilo).
+   Gli USDT restano del tasto e del conto di chi paga in USDT. */
 function viaEuroTotaleSotto(tot, offerta, esatti){
   if (!(tot > 0) || !offerta) return '';
-  /* (7 dic 2026, cantiere sbaratto-usdt) ...o USDT */
-  const f = viaEuroFiat(offerta);
+  let f = viaEuroFiat(offerta);
+  if (f === 'USDT') f = typeof viaEuroValuta === 'function' ? viaEuroValuta() : 'EUR';
   const e = (f === 'EUR' && esatti && Number(esatti) > 0) ? Number(esatti)
     : tot * viaEuroPerSat(f);
   if (!(e > 0)) return '';
-  return '≈ ' + fmtEur(e) + ' ' + viaEuroSegno(offerta);
+  return '≈ ' + fmtEur(e) + ' ' + (f === 'EUR' ? '€' : f);
+}
+/* PURA: «≈ 45,10 €» (o CHF) di una cifra in USDT, per la riga sotto il
+   Totale del conto di chi paga in USDT (9 dic 2026, card di Andrea «Sì,
+   ma controvalore in euro»): USDT → sats → euro, coi due cambi di
+   adesso; '' senza uno dei due */
+function viaEuroUsdtSotto(usdt){
+  const f = typeof viaEuroValuta === 'function' ? viaEuroValuta() : 'EUR';
+  const u = viaEuroPerSat('USDT'), p = viaEuroPerSat(f);
+  if (!(Number(usdt) > 0) || !(u > 0) || !(p > 0)) return '';
+  return '≈ ' + fmtEur(Number(usdt) / u * p) + ' ' + (f === 'EUR' ? '€' : f);
 }
 /* «Chiedi info» → la pagina del venditore, coi ponti di contatto che
    vivono gia' la'. Il codice negozio arriva dagli annunci del pacco.
@@ -96317,7 +96333,12 @@ function viaEuroContoEuro(tot, sped, gratis, esatti){
        : cambio <= -0.005 ? r('Sconto $₿aratto', '<span class="via-gratis">−' + c(-cambio) + '</span>')
        : r('Commissione $₿aratto', '<span class="via-gratis">gratis</span>'))
     + r('Spedizione', gratis ? '<span class="via-gratis">gratuita</span>' : c(spedE))
-    + '<div class="ctrl-chiusa">' + r('Totale da pagare', c(o.euro), 'tot') + '</div>';
+    + '<div class="ctrl-chiusa">' + r('Totale da pagare', c(o.euro), 'tot')
+    /* in USDT, quanto fa in euro (o franchi): la stessa riga del conto in
+       sats (9 dic 2026, vedi viaEuroUsdtSotto) */
+    + ((unit === 'USDT' && typeof viaEuroUsdtSotto === 'function' && viaEuroUsdtSotto(o.euro))
+      ? r('', '<span class="ctrl-nota">' + viaEuroUsdtSotto(o.euro) + '</span>', 'euro-sotto') : '')
+    + '</div>';
 }
 function viaEuroLogo(){
   return '<span class="logo-sb">$<span class="b">B</span>aratto</span>';
