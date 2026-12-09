@@ -6693,6 +6693,19 @@ DISTINTIVI = [
          descrizione="3 spedizioni partite entro un giorno dal pagamento",
          criterio=lambda d: d["lampo"] >= 3,
          traguardo=lambda d: {"fatti": min(3, d["lampo"]), "serve": 3}),
+    # IL FORNITORE DI LIQUIDITA' (9 dic 2026, cantiere incentivi-salvadanaio,
+    # idea di Andrea con Alan): chi mette i sats nel Salvadanaio $₿aratto e
+    # vende a chi paga in euro. Contano le vendite PAGATE, mai fra account
+    # collegati (`salvadanaio_vendite_contate`). Il traguardo solo a chi il
+    # salvadanaio lo puo' usare: per gli altri la strada e' chiusa.
+    dict(id="fornitore", emoji="💧", nome="Fornitore di liquidità",
+         fiducia=False,
+         # tre vendite: il numero sta scritto qui, nel catalogo, perche' i
+         # banchi che montano DISTINTIVI dal sorgente lo trovino
+         descrizione="3 vendite dal Salvadanaio $₿aratto",
+         criterio=lambda d: d.get("sd_vendite", 0) >= 3,
+         traguardo=lambda d: {"fatti": min(3, d.get("sd_vendite", 0)),
+                              "serve": 3} if d.get("sd_puo") else None),
     # ⚠️ `fiducia=False`, ed e' una decisione e non una svista: quel
     # flag manda il distintivo in TESTA alla sfilza, cioe' dice a chi
     # guarda «di questo ci si fida». Ospitare un punto e' un RUOLO che
@@ -6792,7 +6805,14 @@ def _dati_distintivi(con, tg_id: int) -> dict | None:
         punto_barattolo=_e_punto_barattolo(u["negozio"]),
         # un indirizzo Lightning impostato (17 nov 2026): il fatto nudo,
         # vero o falso — l'indirizzo stesso qui non serve
-        ln_address=bool((u["ln_address"] or "").strip()))
+        ln_address=bool((u["ln_address"] or "").strip()),
+        # le vendite dal salvadanaio (9 dic 2026, il Fornitore di
+        # liquidita'), e se il salvadanaio lo puo' usare. Dal `globals()`:
+        # `init_db` gira all'import, prima che il blocco del salvadanaio
+        # esista (il ponte pigro di `_e_punto_barattolo`)
+        sd_vendite=(globals().get("salvadanaio_vendite_contate") or (lambda c, t: 0))(con, tg_id),
+        sd_puo=bool(globals().get("SALVADANAIO_ATTIVO")
+                    and (globals().get("salvadanaio_chi_vende") or (lambda t: False))(tg_id)))
 
 
 def controlla_distintivi(con, tg_id: int) -> list[str]:
@@ -22276,8 +22296,11 @@ SALVADANAIO_NOMI = {"SEPA Instant": "bonifico istantaneo", "Satispay": "Satispay
 # lo standard del token per rete, come nel riquadro del P2P (`P2P_RETI_USDT`)
 SALVADANAIO_USDT_STANDARD = {"tron": "TRC-20", "ethereum": "ERC-20", "solana": "SPL"}
 # il premio al piu' 10% (7 dic 2026 sera, Andrea: «per incentivare piu'
-# e' basso e piu' la gente usa $₿aratto»; prima 15)
-SALVADANAIO_PREMIO_MIN, SALVADANAIO_PREMIO_MAX = -5.0, 10.0
+# e' basso e piu' la gente usa $₿aratto»; prima 15). Sotto zero e' uno
+# sconto a chi paga in euro, fino al -20% (9 dic 2026, Andrea: «il premio
+# negativo deve andare anche fino al meno 20%»; prima -5). E in su fino al
+# 15% (stessa sera, Andrea: «metti a un massimo del 15%»; dal 7 dic era 10)
+SALVADANAIO_PREMIO_MIN, SALVADANAIO_PREMIO_MAX = -20.0, 15.0
 SALVADANAIO_RECAPITO_MAX = 300
 SALVADANAIO_VERSA_MIN_SATS = 1000
 SALVADANAIO_VERSA_SECONDI = 3600          # vita della fattura del versamento
@@ -22911,8 +22934,21 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
         vivi = salvadanaio_ordini_vivi(con, uid) if SALVADANAIO_DALL_ORDINE else []
         # «Quanto hai guadagnato» (8 dic 2026): le vendite concluse
         guadagno = salvadanaio_guadagno_di(con, uid)
+        # GLI INCENTIVI (9 dic 2026): il riacquisto a 0%, il guadagno del
+        # mese e l'avviso della domanda. Dal `globals()`: i banchi che
+        # montano il solo blocco del salvadanaio non li portano
+        _riac = globals().get("salvadanaio_riacquisto_stato")
+        _avv = globals().get("salvadanaio_avvisi_di")
+        riacquisto = _riac(con, uid) if _riac else {"attivo": False}
+        avvisi_domanda = _avv(con, uid) if _avv else True
+        # LO SCONTO DEL PIONIERE (Andrea, 9 dic 19:05: «se e' pioniere
+        # fagli vedere l'1 barrato»): lo stesso giudice del P2P
+        _sc = globals().get("_sconto_p2p")
+        sconto_fedelta = _sc(con, uid) if _sc else {"attivo": False}
     finally:
         con.close()
+    # i rimborsi del riacquisto sono guadagno anche loro (Andrea, 9 dic)
+    guadagno = dict(guadagno, riacquisto_sats=int(riacquisto.get("rimborsi_sats") or 0))
     ordine_premio = min((o["premio"] for o in vivi), default=None)
     cambio = cambio_noto_ora()
     # LO SCONTO DETTO IN CHIARO (7 dic 2026 sera, Andrea: «al posto
@@ -22920,6 +22956,10 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
     # e quel che paga chi vende dal salvadanaio; None = commissione ignota
     fee = _fee_p2p_ora()
     normale = round(fee * 100 / 2, 2) if fee > 0 else None
+    if normale is not None and sconto_fedelta.get("attivo"):
+        # pionieri e livello alto pagano gia' meno nel P2P: si barra
+        # quello che pagherebbero loro, non il prezzo pieno
+        normale = round(max(0.0, normale - float(sconto_fedelta.get("punti") or 0)), 2)
     tua = (round(max(0.0, salvadanaio_quota(fee) - fee / 2) * 100, 2)
            if fee > 0 else None)
     return {"attivo": True, "solo_ritiro": not (per_me or oc_per_me),
@@ -22942,7 +22982,9 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
             "dall_ordine": bool(SALVADANAIO_DALL_ORDINE),
             "ordine_premio": ordine_premio,
             "ln": ln, "ln_solo_ritiro": not per_me, "oc": oc,
-            "guadagno": guadagno}
+            "guadagno": guadagno, "riacquisto": riacquisto,
+            "avvisi_domanda": bool(avvisi_domanda),
+            "avviso_domanda_c_e": bool(globals().get("SALVADANAIO_AVVISO_DOMANDA"))}
 
 
 @app.post("/api/salvadanaio/impostazioni")
@@ -24047,6 +24089,14 @@ async def _salvadanaio_allarme_uscite(adesso=None) -> bool:
         f"subito i ritiri e gli acquisti del salvadanaio.",
         argomento="errori", urgente=True)
     return True
+
+
+async def salvadanaio_saldo_portafoglio():
+    """Il saldo del portafoglio LNbits del salvadanaio, None se non si
+    legge. Lo chiede il giro del riacquisto a 0% (9 dic 2026, cantiere
+    incentivi-salvadanaio), che sta dopo il blocco di swap@ e non deve
+    nominare le chiavi delle cassaforti (`prove_indirizzo_swap`)."""
+    return await _saldo_cassaforte(_chiavi_cassaforte(CASSAFORTE_SALVADANAIO))
 
 
 async def _salvadanaio_quadratura() -> None:
@@ -27801,6 +27851,11 @@ def _startapp_da_link(url) -> str:
     # vorrebbe un locker» che porta dritti a «📦 Come spedisci»
     if u == URL_PUBBLICO + "/?corrieri=1":
         return "corrieri"
+    # LA PAGINA $₿ARATTO (9 dic 2026, cantiere incentivi-salvadanaio):
+    # `/?sbaratto=1` → `sbaratto`, il tasto «🐷 Versa ora» dell'avviso «i
+    # salvadanai sono vuoti», dritti al salvadanaio
+    if u == URL_PUBBLICO + "/?sbaratto=1":
+        return "sbaratto"
     # «💬 CONTATTA» (3 dic 2026): `/?contatta=<numero>` → `contatta_<numero>`,
     # il tasto dell'avviso di un messaggio nuovo, dritti alla conversazione
     testa = URL_PUBBLICO + "/?contatta="
@@ -32894,6 +32949,9 @@ async def gestisci_callback(cb: dict):
     if azione == "sdo":
         # ...e del salvadanaio on-chain (7 dic 2026)
         return await callback_salvadanaio_oc(cb, token)
+    if azione == "sdq":
+        # «🔕 Non avvisarmi più» sotto «i salvadanai sono vuoti» (9 dic 2026)
+        return await callback_domanda_salvadanaio(cb, token)
     if azione == "abs":
         # «✅ Arrivati» / «❌ Non arrivati» sotto un abbonamento pagato con
         # Satispay (solo chi vende)
@@ -49872,6 +49930,23 @@ def _leve_stato():
             _leva("Salvadanaio di vendita: ritiri al giorno a persona",
                   "SALVADANAIO_RITIRI_AL_GIORNO", SALVADANAIO_RITIRI_AL_GIORNO,
                   spento="nessun limite ai ritiri"),
+            # GLI INCENTIVI DEL SALVADANAIO (9 dic 2026, incentivi-salvadanaio)
+            _leva("Salvadanaio $₿aratto: riacquisto a 0% nel P2P",
+                  "SALVADANAIO_RIACQUISTO", SALVADANAIO_RIACQUISTO,
+                  acceso="chi ha venduto dal salvadanaio, quando ricompra BTC "
+                         "nel P2P si ritrova nel salvadanaio la sua metà della "
+                         "commissione, fino a quanti sats ha venduto",
+                  spento="niente rimborsi; i crediti restano scritti e "
+                         "ripartono se si riaccende"),
+            _leva("Salvadanaio $₿aratto: giorni del credito di riacquisto",
+                  "SALVADANAIO_RIACQUISTO_GIORNI", SALVADANAIO_RIACQUISTO_GIORNI,
+                  spento="vale quello di serie, 180"),
+            _leva("Salvadanaio $₿aratto: avviso «i salvadanai sono vuoti»",
+                  "SALVADANAIO_AVVISO_DOMANDA", SALVADANAIO_AVVISO_DOMANDA,
+                  acceso="quando chi paga in euro non trova sats nei "
+                         "salvadanai, chi ne ha uno vuoto lo sa dal bot (al "
+                         "più una volta al giorno)",
+                  spento="nessun avviso"),
             # IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain)
             _leva("Salvadanaio di vendita on-chain",
                   "SALVADANAIO_ONCHAIN", SALVADANAIO_ONCHAIN,
@@ -61308,6 +61383,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                     (str(off["id"]), ordine_id))
     con.commit()
     con.close()
+    if sd_prep:
+        # due account aperti insieme (9 dic 2026, incentivi-salvadanaio):
+        # la vendita fra loro non da' credito di riacquisto ne' XP
+        annota_insieme(user["id"], sd_prep["venditore"], "acquisto dal salvadanaio",
+                       f"ordine #{ordine_id}")
     if sd_prep:
         # IL SALVADANAIO: il bot lo dice anche a chi paga, con le parole
         # gia' approvate del recapito arrivato e l'ora che ha: se chiude
@@ -157476,6 +157556,9 @@ async def salvadanaio_oc_compra(req: Request, x_tg_init_data: str = Header(""),
         con.commit()
     finally:
         con.close()
+    # due account aperti insieme (9 dic 2026): niente credito ne' XP fra loro
+    annota_insieme(uid, p["venditore"], "acquisto dal salvadanaio on-chain",
+                   f"ordine on-chain #{oc_id}")
     return {"ok": True, "impegno": int(imp["id"])}
 
 
@@ -157793,6 +157876,630 @@ async def salvadanaio_oc_chiave_crea(x_tg_init_data: str = Header(""),
         "VPS ed entra nel prossimo backup fuori sede: fino ad allora non c'è una copia.")
     return salvadanaio_oc_stato_chiave()
 # ============ FINE DEL SALVADANAIO ON-CHAIN ============
+
+
+# ============ GLI INCENTIVI DEL SALVADANAIO (9 dic 2026, cantiere
+# incentivi-salvadanaio; idea di Andrea, Alan d'accordo) ============
+# Quattro spinte per chi mette sats nel Salvadanaio $₿aratto:
+#   1. IL RIACQUISTO A 0%: chi ha venduto dal salvadanaio, quando ricompra
+#      BTC nel P2P di Barattolo non paga la sua meta' della commissione,
+#      fino a quanti sats ha venduto. Il credito di ogni vendita vale
+#      SALVADANAIO_RIACQUISTO_GIORNI (Andrea: «30 giorni sono troppo pochi,
+#      io direi 6 mesi»). Lo scambio Lightning passa da Mostro, che si
+#      prende la commissione da solo: qui la si RENDE a scambio concluso,
+#      con una riga del registro del salvadanaio (card di Andrea del 9 dic,
+#      «Rimborso nel salvadanaio»: i sats tornano li', pronti per la
+#      prossima vendita, e Mostro non si tocca). Lo stesso per l'on-chain.
+#   2. IL GUADAGNO: i rimborsi del riacquisto entrano in «Quanto hai
+#      guadagnato» (Andrea: «deve specificare anche il guadagno [...] con
+#      il riacquisto»), che diventa un cassetto col credito dentro. La
+#      striscia «Questo mese hai guadagnato» in cima alla pagina e il
+#      banner «Novità» sono stati tolti il giorno stesso (Andrea: «non ha
+#      senso metterlo 2 volte»).
+#   3. L'AVVISO QUANDO C'E' DOMANDA: chi paga in euro non trova sats nei
+#      salvadanai, e chi ne ha uno vuoto lo sa dal bot (una volta al
+#      giorno al piu', col tasto per zittirlo).
+#   4. IL DISTINTIVO «Fornitore di liquidita'» (nel catalogo, DISTINTIVI)
+#      e gli XP di una vendita del mercatino a ogni vendita dal
+#      salvadanaio.
+# Il PODIO SETTIMANALE dei salvadanai e' stato tolto (Andrea, 9 dic:
+# «salviamolo per il futuro»): sta in CANTIERI, «Gli incentivi del
+# salvadanaio».
+# CHI PAGA IL RIMBORSO: la commissione che Barattolo ha gia' tenuto nel
+# portafoglio del salvadanaio (chi paga in euro paga la sua meta', e resta
+# li'). Il rimborso si scrive SOLO se il portafoglio ha piu' di quel che
+# devono tutti i salvadanai di almeno quella cifra: la quadratura
+# (`_salvadanaio_quadratura`) non deve mai trovarsi un buco fatto da noi.
+# Se non basta, il rimborso aspetta (nell'ordine in cui sono nati) e i
+# moderatori lo sanno.
+# NIENTE FRA ACCOUNT COLLEGATI: una vendita dal salvadanaio a un account
+# aperto insieme a chi vende non da' credito (ne' XP), e un riacquisto
+# da un account collegato non si rimborsa. «Collegati» e' quel che sa gia'
+# `account_insieme` (PIU' ACCOUNT OVUNQUE): niente IP, niente impronte.
+try:
+    from config import SALVADANAIO_RIACQUISTO
+    SALVADANAIO_RIACQUISTO = bool(SALVADANAIO_RIACQUISTO)
+except ImportError:
+    SALVADANAIO_RIACQUISTO = True       # leva nuova, accesa di serie (regola del 14 nov)
+# quanti giorni vale il credito di una vendita (Andrea, 9 dic 2026: 6 mesi)
+try:
+    from config import SALVADANAIO_RIACQUISTO_GIORNI
+    SALVADANAIO_RIACQUISTO_GIORNI = int(SALVADANAIO_RIACQUISTO_GIORNI)
+    if SALVADANAIO_RIACQUISTO_GIORNI < 1:
+        raise ValueError("un credito che scade subito non e' un credito")
+except ImportError:
+    SALVADANAIO_RIACQUISTO_GIORNI = 180
+except (TypeError, ValueError):
+    SALVADANAIO_RIACQUISTO_GIORNI = 180
+    print("[salvadanaio] SALVADANAIO_RIACQUISTO_GIORNI non e' un numero di "
+          "giorni: vale quello di serie, 180")
+# l'avviso «i salvadanai sono vuoti» a chi ne ha uno
+try:
+    from config import SALVADANAIO_AVVISO_DOMANDA
+    SALVADANAIO_AVVISO_DOMANDA = bool(SALVADANAIO_AVVISO_DOMANDA)
+except ImportError:
+    SALVADANAIO_AVVISO_DOMANDA = True
+# al piu' un avviso al giorno a persona, e un giro di avvisi ogni mezz'ora
+SALVADANAIO_DOMANDA_OGNI_S = 86400
+SALVADANAIO_DOMANDA_GIRO_S = 1800
+SALVADANAIO_DOMANDA_MIN_SATS = 1000
+# il giro dei rimborsi e degli XP: ogni cinque minuti
+SALVADANAIO_RIACQUISTO_GIRO_S = 300
+
+TESTO_DOMANDA_SALVADANAIO = (
+    "🐷 C'è chi vuole pagare in euro con $₿aratto, ma i salvadanai sono "
+    "vuoti. Versa ora i sats: vendi subito, col premio che scegli tu e "
+    "senza commissione.")
+TASTO_DOMANDA_MUTO = ("🔕 Non avvisarmi più", "cb:sdq:muto")
+TESTO_DOMANDA_ZITTITA = (
+    "🔕 Fatto: non ti avviso più quando i salvadanai sono vuoti. Puoi "
+    "riaccendere l'avviso nel salvadanaio, nella pagina $₿aratto.")
+_riacquisto_freno = {"avvisato": 0, "domanda": 0}
+_TASK_RIACQUISTO = None
+
+
+def riacquisto_attivo() -> bool:
+    return bool(SALVADANAIO_RIACQUISTO) and _salvadanaio_chiave()
+
+
+def testo_riacquisto_reso(sats: int, resto: int, scade: int) -> str:
+    """PURA: il messaggio del bot dopo un rimborso (testo approvato da
+    Andrea, 9 dic 2026). `resto` il credito che rimane, `scade` quando
+    scade il primo pezzo (0 = niente)."""
+    t = (f"🔄 <b>Riacquisto a 0%</b>: ti abbiamo reso {_fmt_sats(sats)} sats "
+         "di commissione nel salvadanaio.")
+    if resto > 0 and scade > 0:
+        t += (f" Puoi ricomprare a 0% altri {_fmt_sats(resto)} sats fino "
+              f"{con_articolo('al', data_ferie(scade))}.")
+    return t
+
+
+def riacquisto_credito(vendite, consumi, adesso: int, giorni: int) -> dict:
+    """PURA: il credito di riacquisto di una persona ad `adesso`.
+    `vendite` = [(quando, sats)] le vendite pagate dal salvadanaio,
+    `consumi` = [(quando, sats)] i sats gia' coperti dai riacquisti.
+    Ogni vendita apre un credito che vale `giorni`; ogni consumo prende
+    dai crediti piu' VECCHI ancora vivi nel SUO momento (un credito nato
+    dopo il riacquisto non lo copre). Torna {"residuo": sats, "pezzi":
+    [(scade, sats)]} dei crediti vivi ad `adesso`, il primo che scade per
+    primo."""
+    durata = int(giorni) * 86400
+    pezzi = [[int(q), max(0, int(s))] for q, s in sorted(vendite or ())]
+    for q, s in sorted(consumi or ()):
+        resta = max(0, int(s))
+        for p in pezzi:
+            if resta <= 0:
+                break
+            if p[0] <= int(q) < p[0] + durata and p[1] > 0:
+                preso = min(p[1], resta)
+                p[1] -= preso
+                resta -= preso
+    vivi = [(p[0] + durata, p[1]) for p in pezzi
+            if p[1] > 0 and p[0] <= int(adesso) < p[0] + durata]
+    return {"residuo": sum(s for _, s in vivi), "pezzi": vivi}
+
+
+def riacquisto_rimborso(sats: int, commissione: int, coperti: int) -> int:
+    """PURA: quanto rendere di una commissione di `commissione` sats su
+    uno scambio da `sats`, se il credito ne copre `coperti`: la stessa
+    proporzione, arrotondata per difetto (mai un sat in piu' di quel che
+    ha pagato)."""
+    try:
+        s, c, k = int(sats), int(commissione), int(coperti)
+    except (TypeError, ValueError):
+        return 0
+    if s <= 0 or c <= 0 or k <= 0:
+        return 0
+    return max(0, min(c, c * min(k, s) // s))
+
+
+def _tabelle_riacquisto(con) -> None:
+    """Il registro dei riacquisti: una riga per scambio P2P di chi compra
+    BTC dopo aver venduto dal salvadanaio, anche quando non c'e' niente da
+    rendere (coperti 0: si sa che e' stato guardato). `rif` e' lo scambio
+    («ln:<ordine>:<giro>», «oc:<id>»): uno scambio si guarda una volta."""
+    con.execute(
+        "CREATE TABLE IF NOT EXISTS salvadanaio_riacquisti("
+        " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+        " rif TEXT UNIQUE NOT NULL,"
+        " tg_id INTEGER NOT NULL,"
+        " ordine TEXT DEFAULT '',"          # l'ordine P2P (l'id del libro)
+        " quando INTEGER NOT NULL,"         # quando lo scambio si e' chiuso
+        " sats INTEGER NOT NULL,"           # i sats dello scambio
+        " commissione INTEGER NOT NULL,"    # la meta' pagata da chi compra
+        " coperti INTEGER NOT NULL,"        # i sats coperti dal credito
+        " rimborso INTEGER NOT NULL,"       # i sats resi nel salvadanaio
+        " motivo TEXT DEFAULT '',"          # '' | collegati | niente_credito | senza_commissione
+        " creato INTEGER)")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_sd_riac_tg ON "
+                "salvadanaio_riacquisti(tg_id, quando)")
+    # l'avviso della domanda, per persona: acceso di serie, e quando e'
+    # partito l'ultimo
+    gia = {r[1] for r in con.execute("PRAGMA table_info(salvadanaio_conti)")}
+    for col, tipo in (("avvisi_domanda", "INTEGER DEFAULT 1"),
+                      ("domanda_ultimo", "INTEGER DEFAULT 0")):
+        if gia and col not in gia:
+            con.execute(f"ALTER TABLE salvadanaio_conti ADD COLUMN {col} {tipo}")
+
+
+def riacquisto_collegati(con, a, b) -> bool:
+    """Due account della stessa persona? Lo stesso account, o due che il
+    server ha visto aperti INSIEME (`account_insieme`). 0 = una parte che
+    non e' dei nostri: non e' collegata a nessuno."""
+    try:
+        a, b = int(a or 0), int(b or 0)
+    except (TypeError, ValueError):
+        return False
+    if not a or not b:
+        return False
+    if a == b:
+        return True
+    try:
+        r = con.execute("SELECT 1 FROM account_insieme WHERE (chi=? AND altro=?) "
+                        "OR (chi=? AND altro=?) LIMIT 1", (a, b, b, a)).fetchone()
+    except sqlite3.OperationalError:
+        return False
+    return bool(r)
+
+
+def riacquisto_vendite(con, tg_id, da: int = 0) -> list:
+    """Le vendite dal salvadanaio che danno credito: PAGATE, Lightning e
+    on-chain, e mai a un account collegato. [(quando, sats, rif)]."""
+    fuori = []
+    for tab, segno in (("salvadanaio_impegni", "ln"), ("salvadanaio_oc_impegni", "oc")):
+        try:
+            righe = con.execute(
+                f"SELECT id, sats, compratore_tg, chiuso_il FROM {tab} WHERE "
+                "venditore_tg=? AND stato='pagato' AND chiuso_il>=?",
+                (int(tg_id), int(da))).fetchall()
+        except sqlite3.OperationalError:
+            continue
+        for r in righe:
+            if riacquisto_collegati(con, tg_id, r["compratore_tg"]):
+                continue
+            fuori.append((int(r["chiuso_il"] or 0), int(r["sats"] or 0),
+                          f"{segno}:{int(r['id'])}"))
+    return sorted(fuori)
+
+
+def riacquisto_consumi(con, tg_id) -> list:
+    """I sats gia' coperti dai riacquisti di una persona: [(quando, sats)]."""
+    try:
+        return [(int(r[0]), int(r[1])) for r in con.execute(
+            "SELECT quando, coperti FROM salvadanaio_riacquisti WHERE tg_id=? "
+            "AND coperti>0", (int(tg_id),))]
+    except sqlite3.OperationalError:
+        return []
+
+
+def riacquisto_credito_di(con, tg_id, adesso=None) -> dict:
+    """Il credito di adesso di una persona (vedi `riacquisto_credito`)."""
+    adesso = int(adesso or time.time())
+    durata = int(SALVADANAIO_RIACQUISTO_GIORNI) * 86400
+    vendite = [(q, s) for q, s, _ in riacquisto_vendite(con, tg_id, adesso - 2 * durata)]
+    return riacquisto_credito(vendite, riacquisto_consumi(con, tg_id), adesso,
+                              SALVADANAIO_RIACQUISTO_GIORNI)
+
+
+def _riacquisti_ln(con, tg_id, da: int) -> list:
+    """Gli scambi Lightning CONCLUSI in cui `tg_id` ha comprato BTC, dal
+    `da` in poi: le cifre dal registro (`p2p_conti`) o dalla cronaca
+    (`p2p_scambi`), come `commissioni_invitati`. La commissione di chi
+    compra e' `sats - sats_compratore`."""
+    try:
+        righe = con.execute(
+            "SELECT e.ordine, e.giro, e.quando, COALESCE(c.sats, s.sats) AS sats, "
+            "COALESCE(c.sats_compratore, s.sats_compratore) AS sc, "
+            "s.venditore AS altro FROM p2p_esiti e "
+            "LEFT JOIN p2p_conti c ON c.ordine=e.ordine AND c.giro=e.giro "
+            "AND c.esito='completato' "
+            "LEFT JOIN p2p_scambi s ON s.ordine=e.ordine AND COALESCE(s.giro,0)=e.giro "
+            "WHERE e.tg_id=? AND e.esito='completato' AND e.ruolo='compra' "
+            "AND e.quando>=?", (int(tg_id), int(da))).fetchall()
+    except sqlite3.OperationalError:
+        return []
+    fuori = []
+    for r in righe:
+        sats, sc = int(r["sats"] or 0), int(r["sc"] or 0)
+        if sats <= 0 or sc <= 0:
+            continue                      # le cifre non ci sono (ancora)
+        fuori.append({"rif": f"ln:{r['ordine']}:{int(r['giro'] or 0)}",
+                      "ordine": str(r["ordine"]), "quando": int(r["quando"] or 0),
+                      "sats": sats, "commissione": max(0, sats - sc),
+                      "altro": int(r["altro"] or 0)})
+    return fuori
+
+
+def _riacquisti_oc(ordini, tg_id, da: int) -> list:
+    """PURA sulle righe: gli scambi on-chain RILASCIATI in cui `tg_id` ha
+    ricevuto i bitcoin (chi riceve e' chi compra), dal `da` in poi. La sua
+    commissione e' `quota_ricevente_sats`."""
+    fuori = []
+    for o in ordini or ():
+        o = dict(o)
+        if (o.get("stato") or "") != "rilasciato" or int(o.get("ricevente_id") or 0) != int(tg_id):
+            continue
+        quando = int(o.get("chiuso_il") or o.get("aggiornato") or 0)
+        sats = int(o.get("prezzo_sats") or 0)
+        if quando < int(da) or sats <= 0:
+            continue
+        quota = int(o.get("quota_sats") or 0)
+        q_ric = max(0, min(quota, int(o.get("quota_ricevente_sats") or 0)))
+        fuori.append({"rif": f"oc:{int(o.get('id') or 0)}", "ordine": f"oc-{int(o.get('id') or 0)}",
+                      "quando": quando, "sats": sats, "commissione": q_ric,
+                      "altro": int(o.get("depositante_id") or 0)})
+    return fuori
+
+
+def riacquisto_da_guardare(con, adesso: int, ordini_oc=()) -> list:
+    """Gli scambi P2P da guardare, di tutti quelli che hanno un credito
+    vivo o lo hanno avuto: i riacquisti nati dopo la loro prima vendita e
+    non ancora nel registro, in ordine di tempo (il FIFO lo vuole)."""
+    durata = int(SALVADANAIO_RIACQUISTO_GIORNI) * 86400
+    chi = set()
+    for tab in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
+        try:
+            chi |= {int(r[0]) for r in con.execute(
+                f"SELECT DISTINCT venditore_tg FROM {tab} WHERE stato='pagato' "
+                "AND chiuso_il>=?", (int(adesso) - durata,))}
+        except sqlite3.OperationalError:
+            continue
+    try:
+        visti = {r[0] for r in con.execute("SELECT rif FROM salvadanaio_riacquisti")}
+    except sqlite3.OperationalError:
+        visti = set()
+    fuori = []
+    for tg in chi:
+        vendite = riacquisto_vendite(con, tg, int(adesso) - durata)
+        if not vendite:
+            continue
+        da = vendite[0][0]
+        for x in _riacquisti_ln(con, tg, da) + _riacquisti_oc(ordini_oc, tg, da):
+            if x["rif"] not in visti:
+                fuori.append(dict(x, tg_id=tg))
+    return sorted(fuori, key=lambda x: (x["quando"], x["rif"]))
+
+
+def riacquisto_giudica(con, x: dict) -> dict:
+    """Quanto coprire e quanto rendere di un riacquisto, col credito che
+    c'era nel SUO momento. Torna {coperti, rimborso, motivo}."""
+    if riacquisto_collegati(con, x["tg_id"], x["altro"]):
+        return {"coperti": 0, "rimborso": 0, "motivo": "collegati"}
+    if int(x["commissione"]) <= 0:
+        return {"coperti": 0, "rimborso": 0, "motivo": "senza_commissione"}
+    cred = riacquisto_credito_di(con, x["tg_id"], x["quando"])["residuo"]
+    coperti = min(int(x["sats"]), int(cred))
+    rimborso = riacquisto_rimborso(x["sats"], x["commissione"], coperti)
+    if rimborso <= 0:
+        return {"coperti": 0, "rimborso": 0, "motivo": "niente_credito"}
+    return {"coperti": coperti, "rimborso": rimborso, "motivo": ""}
+
+
+def riacquisto_scrivi(con, x: dict, g: dict, adesso: int) -> bool:
+    """La riga del registro e, se c'e' un rimborso, quella del salvadanaio
+    (`riac:<rif>`), nella stessa transazione. Falso se lo scambio era gia'
+    scritto. Non committa."""
+    try:
+        con.execute(
+            "INSERT INTO salvadanaio_riacquisti(rif, tg_id, ordine, quando, sats, "
+            "commissione, coperti, rimborso, motivo, creato) VALUES(?,?,?,?,?,?,?,?,?,?)",
+            (x["rif"], int(x["tg_id"]), x.get("ordine") or "", int(x["quando"]),
+             int(x["sats"]), int(x["commissione"]), int(g["coperti"]),
+             int(g["rimborso"]), g["motivo"], int(adesso)))
+    except sqlite3.IntegrityError:
+        return False
+    if int(g["rimborso"]) > 0:
+        return _salvadanaio_movimento(con, x["tg_id"], int(g["rimborso"]),
+                                      "riacquisto", f"riac:{x['rif']}")
+    return True
+
+
+async def giro_riacquisto(adesso=None) -> int:
+    """Il giro dei rimborsi: guarda gli scambi nuovi, scrive le righe e
+    rende la commissione finche' il margine del portafoglio la copre. Un
+    rimborso che non ci sta FERMA la coda (l'ordine di tempo conta per il
+    credito) e i moderatori lo sanno, al piu' ogni sei ore. Torna quanti
+    rimborsi ha scritto."""
+    adesso = int(adesso or time.time())
+    if not riacquisto_attivo():
+        return 0
+    saldo = await salvadanaio_saldo_portafoglio()
+    if saldo is None:
+        return 0
+    ordini_oc = _leggi_onchain_conti_p2p() if "_leggi_onchain_conti_p2p" in globals() else []
+    resi = []
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        _tabelle_riacquisto(con)
+        margine = int(saldo) - _salvadanaio_tutti(con)
+        for x in riacquisto_da_guardare(con, adesso, ordini_oc):
+            g = riacquisto_giudica(con, x)
+            if g["rimborso"] > margine:
+                if adesso - _riacquisto_freno["avvisato"] > 6 * 3600:
+                    _riacquisto_freno["avvisato"] = adesso
+                    resi.append(("admin", g["rimborso"], margine))
+                break
+            if riacquisto_scrivi(con, x, g, adesso):
+                con.commit()
+                if g["rimborso"] > 0:
+                    margine -= g["rimborso"]
+                    resi.append((x["tg_id"], g["rimborso"], 0))
+    finally:
+        con.close()
+    scritti = 0
+    for chi, sats, margine in resi:
+        if chi == "admin":
+            await notifica_admin(
+                f"🐷 <b>Riacquisto a 0%: un rimborso aspetta.</b> Servono "
+                f"{_fmt_sats(sats)} sats, ma il portafoglio del salvadanaio ne ha "
+                f"solo {_fmt_sats(max(0, margine))} oltre a quel che devono i "
+                "salvadanai. Si riprova da solo quando il margine c'è.",
+                argomento="liquidita")
+            continue
+        scritti += 1
+        con = db()
+        try:
+            cred = riacquisto_credito_di(con, chi, adesso)
+        finally:
+            con.close()
+        scade = cred["pezzi"][0][0] if cred["pezzi"] else 0
+        await notifica(int(chi), testo_riacquisto_reso(sats, cred["residuo"], scade))
+    return scritti
+
+
+async def giro_xp_salvadanaio(adesso=None) -> int:
+    """GLI XP E IL DISTINTIVO DI CHI VENDE DAL SALVADANAIO: ogni vendita
+    pagata vale come una vendita del mercatino (`xp_ordine`, ruolo
+    venditore), una volta sola (la UNIQUE del registro degli XP), mai a una
+    vendita fra account collegati. Guarda le vendite dell'ultima settimana:
+    un giro saltato si recupera al successivo."""
+    adesso = int(adesso or time.time())
+    con = db()
+    nuovi = set()
+    try:
+        cambio = cambio_noto_ora()
+        for tab, segno in (("salvadanaio_impegni", "ln"), ("salvadanaio_oc_impegni", "oc")):
+            try:
+                righe = con.execute(
+                    f"SELECT id, venditore_tg, compratore_tg, sats FROM {tab} "
+                    "WHERE stato='pagato' AND chiuso_il>=?", (adesso - 7 * 86400,)).fetchall()
+            except sqlite3.OperationalError:
+                continue
+            for r in righe:
+                if riacquisto_collegati(con, r["venditore_tg"], r["compratore_tg"]):
+                    continue
+                if assegna_xp(con, int(r["venditore_tg"]), "ordine",
+                              xp_ordine(int(r["sats"]), cambio, "venditore"),
+                              f"salvadanaio:{segno}:{int(r['id'])}"):
+                    nuovi.add(int(r["venditore_tg"]))
+        con.commit()
+    finally:
+        con.close()
+    for chi in nuovi:
+        await premia_distintivi(chi)
+    return len(nuovi)
+
+
+def salvadanaio_vendite_contate(con, tg_id) -> int:
+    """Le vendite che contano per il distintivo: pagate, Lightning e
+    on-chain, mai a un account collegato. Senza tabelle: 0."""
+    return len(riacquisto_vendite(con, tg_id, 0))
+
+
+def salvadanaio_riacquisto_stato(con, tg_id, adesso=None) -> dict:
+    """La parte del riacquisto di /api/salvadanaio: il credito di adesso,
+    quando scade il primo pezzo e se scade tutto insieme, i rimborsi di
+    sempre e gli ultimi per scambio (il dettaglio dello scambio li dice)."""
+    adesso = int(adesso or time.time())
+    if not SALVADANAIO_RIACQUISTO:
+        return {"attivo": False}
+    cred = riacquisto_credito_di(con, tg_id, adesso)
+    pezzi = cred["pezzi"]
+    try:
+        tot = con.execute("SELECT COALESCE(SUM(rimborso),0) FROM salvadanaio_riacquisti "
+                          "WHERE tg_id=?", (int(tg_id),)).fetchone()[0]
+        ultimi = {str(r[0]): int(r[1]) for r in con.execute(
+            "SELECT ordine, rimborso FROM salvadanaio_riacquisti WHERE tg_id=? AND "
+            "rimborso>0 ORDER BY quando DESC LIMIT 50", (int(tg_id),)) if r[0]}
+    except sqlite3.OperationalError:
+        tot, ultimi = 0, {}
+    return {"attivo": True, "credito": int(cred["residuo"]),
+            "scade": int(pezzi[0][0]) if pezzi else 0,
+            "scade_tutto": bool(pezzi) and len({p[0] // 86400 for p in pezzi}) == 1,
+            "rimborsi_sats": max(0, int(tot or 0)), "rimborsi": ultimi,
+            "giorni": int(SALVADANAIO_RIACQUISTO_GIORNI)}
+
+
+# ---- L'AVVISO DELLA DOMANDA ----
+def domanda_destinatari(con, chi_chiede, sats: int, adesso: int) -> list:
+    """Chi avvisare: chi ha un salvadanaio con un posto dove ricevere gli
+    euro, puo' vendere, ha l'avviso acceso, non e' stato avvisato
+    nell'ultimo giorno, non e' chi paga (ne' un suo account collegato) e
+    di sats liberi ne ha meno di quanti ne servono."""
+    try:
+        righe = con.execute(
+            "SELECT tg_id, COALESCE(domanda_ultimo,0) AS ultimo FROM salvadanaio_conti "
+            "WHERE recapiti NOT IN ('', '{}') AND COALESCE(avvisi_domanda,1)=1").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    fuori = []
+    for r in righe:
+        tg = int(r["tg_id"])
+        if adesso - int(r["ultimo"]) < SALVADANAIO_DOMANDA_OGNI_S:
+            continue
+        if not salvadanaio_chi_vende(tg) or riacquisto_collegati(con, tg, chi_chiede):
+            continue
+        if salvadanaio_saldo(con, tg) >= int(sats):
+            continue
+        fuori.append(tg)
+    return fuori
+
+
+def domanda_vera(offerte, sats: int) -> bool:
+    """PURA: nessun salvadanaio puo' coprire `sats` (le offerte del server,
+    `salvadanaio_offerte`, col loro `sats_max`)?"""
+    return not any(int((o or {}).get("sats_max") or 0) >= int(sats) for o in offerte or ())
+
+
+@app.post("/api/salvadanaio/domanda")
+async def salvadanaio_domanda(req: Request, x_tg_init_data: str = Header(""),
+                              barattolo_sessione: str = Cookie("")):
+    """La cassa $₿aratto di chi paga in euro non ha trovato un salvadanaio
+    con abbastanza sats (`apriViaEuro`): chi ha un salvadanaio vuoto lo
+    sa dal bot. Il server non si fida della cifra: rifa' le offerte di chi
+    chiede e avvisa solo se davvero nessuno la copre. Un giro ogni mezz'ora
+    al piu', una volta al giorno a persona."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    try:
+        sats = int((d or {}).get("sats") or 0)
+    except (TypeError, ValueError):
+        sats = 0
+    if not (SALVADANAIO_AVVISO_DOMANDA and salvadanaio_attivo()
+            and via_euro_ammesso(user["id"])):
+        return {"ok": True, "avvisati": 0}
+    if not (SALVADANAIO_DOMANDA_MIN_SATS <= sats <= 50_000_000):
+        return {"ok": True, "avvisati": 0}
+    adesso = int(time.time())
+    if adesso - _riacquisto_freno["domanda"] < SALVADANAIO_DOMANDA_GIRO_S:
+        return {"ok": True, "avvisati": 0}
+    fee = _fee_p2p_ora()
+    if fee <= 0:
+        return {"ok": True, "avvisati": 0}
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        _tabelle_riacquisto(con)
+        if not domanda_vera(salvadanaio_offerte(con, user["id"], fee), sats):
+            return {"ok": True, "avvisati": 0}
+        chi = domanda_destinatari(con, user["id"], sats, adesso)
+        if chi:
+            con.execute(
+                f"UPDATE salvadanaio_conti SET domanda_ultimo=? WHERE tg_id IN "
+                f"({','.join('?' * len(chi))})", (adesso, *chi))
+            con.commit()
+    finally:
+        con.close()
+    if not chi:
+        return {"ok": True, "avvisati": 0}
+    _riacquisto_freno["domanda"] = adesso
+    versa = ("🐷 Versa ora", _link_dentro_telegram(URL_PUBBLICO + "/?sbaratto=1"))
+    for tg in chi:
+        await notifica(tg, TESTO_DOMANDA_SALVADANAIO, [versa, TASTO_DOMANDA_MUTO])
+    return {"ok": True, "avvisati": len(chi)}
+
+
+@app.post("/api/salvadanaio/avvisi")
+async def salvadanaio_avvisi(req: Request, x_tg_init_data: str = Header(""),
+                             barattolo_sessione: str = Cookie("")):
+    """L'interruttore «Avvisami quando servono sats» del salvadanaio."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req)
+    acceso = 1 if (d or {}).get("acceso") else 0
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        _tabelle_riacquisto(con)
+        cur = con.execute("UPDATE salvadanaio_conti SET avvisi_domanda=? WHERE tg_id=?",
+                          (acceso, int(user["id"])))
+        con.commit()
+    finally:
+        con.close()
+    if not cur.rowcount:
+        raise HTTPException(404, "Non trovato")
+    return {"ok": True, "acceso": bool(acceso)}
+
+
+def salvadanaio_avvisi_di(con, tg_id) -> bool:
+    """L'avviso della domanda e' acceso per questa persona? Di serie si'."""
+    try:
+        r = con.execute("SELECT COALESCE(avvisi_domanda,1) FROM salvadanaio_conti "
+                        "WHERE tg_id=?", (int(tg_id),)).fetchone()
+    except sqlite3.OperationalError:
+        return True
+    return True if not r else bool(int(r[0]))
+
+
+async def callback_domanda_salvadanaio(cb: dict, dati: str):
+    """«🔕 Non avvisarmi più» sotto l'avviso della domanda: `sdq:muto`.
+    Spegne l'avviso di CHI TOCCA, toglie il tasto e lo dice. Si
+    riaccende dal salvadanaio."""
+    chi = (cb.get("from") or {}).get("id") or 0
+    if dati != "muto" or not chi:
+        return
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        _tabelle_riacquisto(con)
+        con.execute("UPDATE salvadanaio_conti SET avvisi_domanda=0 WHERE tg_id=?", (int(chi),))
+        con.commit()
+    finally:
+        con.close()
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+    if not chat:
+        return
+    tasti = [riga for riga in ((msg.get("reply_markup") or {})
+                               .get("inline_keyboard") or [])
+             if not any(str(b.get("callback_data", "")).startswith("sdq:")
+                        for b in riga)]
+    await bot_api("editMessageReplyMarkup", {
+        "chat_id": chat, "message_id": msg.get("message_id"),
+        "reply_markup": {"inline_keyboard": tasti}})
+    await bot_api("sendMessage", {"chat_id": chat, "text": TESTO_DOMANDA_ZITTITA})
+
+
+async def orologio_riacquisto():
+    """Ogni cinque minuti i rimborsi e gli XP. Senza la chiave del
+    salvadanaio non c'e' niente da guardare."""
+    while True:
+        await asyncio.sleep(SALVADANAIO_RIACQUISTO_GIRO_S)
+        if not _salvadanaio_chiave():
+            continue
+        try:
+            await giro_riacquisto()
+        except Exception as e:
+            print(f"⚠️ Riacquisto a 0%: giro saltato: {e}", flush=True)
+        try:
+            await giro_xp_salvadanaio()
+        except Exception as e:
+            print(f"⚠️ Salvadanaio: XP saltati: {e}", flush=True)
+
+
+@app.on_event("startup")
+async def avvia_riacquisto():
+    global _TASK_RIACQUISTO
+    try:
+        con = db()
+        _tabelle_salvadanaio(con)
+        _tabelle_riacquisto(con)
+        con.commit()
+        con.close()
+    except Exception as e:
+        print(f"⚠️ Riacquisto: tabelle non create all'avvio: {e}", flush=True)
+    _TASK_RIACQUISTO = asyncio.create_task(orologio_riacquisto())
+# ============ FINE DEGLI INCENTIVI DEL SALVADANAIO ============
 
 
 # ============ LA CANCELLAZIONE DELL'ACCOUNT (1 nov 2026) ============

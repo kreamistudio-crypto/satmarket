@@ -13138,8 +13138,8 @@
   .sb-scena .scena-tit .logo-sb{font-size:38px}
   /* (9 dic 2026, Andrea dalla produzione: «il maialino fosse leggermente
      più piccolo»; 146 px era «troppo grande», 122 «troppo piccolo»: «una
-     via di mezzo», 134) */
-  .sb-scena .scena-img{height:134px;top:-33px;right:3px}
+     via di mezzo», 134; la sera, «ancora leggermente più grosso», 140) */
+  .sb-scena .scena-img{height:140px;top:-37px;right:2px}
   .sb-scena .scena-tit{display:flex;align-items:center;gap:8px;max-width:none}
   .sb-info{flex:none;width:24px;height:24px;border-radius:50%;padding:0;border:1.5px solid currentColor;
     background:none;color:#F2C892;font:inherit;font-family:Georgia,serif;font-style:italic;font-weight:700;
@@ -13235,12 +13235,18 @@
   .sd-freccia{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:20px;color:rgba(255,255,255,.75)}
   .sd-zero{background:#16A34A;color:#fff;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15px;
     padding:6px 12px 5px;border-radius:999px;box-shadow:0 0 16px rgba(34,197,94,.55)}
-  .sd-sconto{font-size:12.5px;font-weight:700;line-height:1.4;color:rgba(255,255,255,.7);margin:6px auto 0;max-width:300px}
   /* QUANTO HAI GUADAGNATO (8 dic 2026, Andrea: «far vedere quanto uno ha
      risparmiato col tempo»): il totale delle vendite $₿aratto concluse,
      diviso fra il premio scelto e la commissione che non ha pagato */
   .sd-guad{border-radius:18px;padding:14px;margin:12px 0 0;background:linear-gradient(135deg,#14261A 0%,#1D1A15 70%)}
   .sd-guad-cima{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  /* a cassetto (9 dic 2026): la testa e' un tasto, il corpo si apre */
+  .sd-guad-testa{display:block;width:100%;padding:0;margin:0;border:0;background:none;color:inherit;
+    font:inherit;text-align:left;cursor:pointer}
+  .sd-guad-frec{float:right;margin-top:10px;font-size:18px;color:rgba(255,255,255,.6);transition:transform .2s}
+  .sd-guad-acc.open .sd-guad-frec{transform:rotate(180deg)}
+  .sd-guad-acc .sd-guad-corpo{display:none;padding-top:2px}
+  .sd-guad-acc.open .sd-guad-corpo{display:block}
   .sd-guad-t{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:19px;line-height:1}
   .sd-guad-v{font-size:12px;font-weight:700;color:rgba(255,255,255,.6)}
   .sd-guad-n{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:36px;line-height:1.05;margin:8px 0 0;color:#4ADE80}
@@ -13254,6 +13260,23 @@
   .sd-guad-riga .pt{width:10px;height:10px;border-radius:50%;flex:none}
   .sd-guad-riga .tx{flex:1;min-width:0;font-size:14px;font-weight:800;line-height:1.25}
   .sd-guad-riga b{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:18px;white-space:nowrap}
+  /* GLI INCENTIVI DEL SALVADANAIO (9 dic 2026): la terza fetta, il
+     riacquisto a 0% nel P2P, azzurra; la riga del credito; l'avviso */
+  .sd-guad-barra .r,.sd-guad-riga .pt.r{background:#38BDF8}
+  .sd-col{display:flex;flex-direction:column;align-items:center;gap:4px}
+  .sd-col i{font-style:normal;font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.55)}
+  .sd-commis{align-items:flex-end}
+  .sd-freccia{padding-bottom:4px}
+  .sd-cred2{position:relative;margin:14px 4px 0;padding:10px 12px 11px;border-radius:14px;background:rgba(56,189,248,.12);border:1px dashed rgba(125,211,252,.45)}
+  .sd-cred2 .k{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#7DD3FC}
+  .sd-cred2 .n{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:18px;line-height:1.15;color:#fff;margin-top:2px}
+  .sd-cred2 .n small{font-size:12px;color:#7DD3FC;margin-left:3px}
+  .sd-cred2 .d{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.55);margin-top:1px}
+  .sd-avvisi{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:14px;font-weight:700;cursor:pointer}
+  .sd-avvisi input{width:20px;height:20px;accent-color:#F7931A;flex:none}
+  .riac-nota{margin:10px 0 0;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:700;line-height:1.4;
+    color:#0C4A6E;background:#E0F2FE}
+  html[data-tema="scuro"] .riac-nota{color:#E0F2FE;background:rgba(56,189,248,.16)}
   .sd-tasca{border-radius:18px;padding:14px;margin:12px 0 0;background:linear-gradient(135deg,#2E2614 0%,#1D1A15 70%)}
   .sd-tasca.oc{background:linear-gradient(135deg,#33210F 0%,#1D1A15 70%)}
   .sd-cima{display:flex;align-items:center;gap:10px}
@@ -13282,10 +13305,21 @@
   .sd-sez h3 .n{width:24px;height:24px;border-radius:50%;background:#1C1916;color:#F7931A;font-size:13px;
     display:flex;align-items:center;justify-content:center;flex:none}
   .sd-sez + .sd-sez{margin-top:12px}
-  .sd-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 10px}
-  .sd-chip{font:inherit;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:15px;min-width:52px;height:40px;
-    padding:0 12px;border:0;border-radius:12px;background:var(--chip-bg);color:var(--ink);cursor:pointer}
-  .sd-chip.on{background:var(--sats);color:#fff;box-shadow:0 6px 14px -6px rgba(247,147,26,.8)}
+  /* la barra del premio (9 dic 2026): quella del P2P, sul foglio bianco */
+  .sd-premio{margin:4px 0 0;--premio-spento:#E3D9C2}
+  .sd-premio-cifra{display:block;min-width:56px;padding:7px 10px;border-radius:999px;background:var(--chip-bg);
+    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:16px;line-height:1.1;color:var(--ink);text-align:center}
+  .sd-premio-cifra.affare{color:var(--trust)}
+  .sd-premio-cifra.avviso{color:var(--rosso-p2p-testo)}
+  .sd-premio input[type=range]::-webkit-slider-runnable-track{
+    background-image:repeating-linear-gradient(to right, rgba(255,255,255,.92) 0 2px, transparent 2px var(--passo,2.5%)),
+      linear-gradient(to right, var(--premio-spento) 0 var(--da,50%), var(--tinta,var(--muted)) var(--da,50%) var(--a,50%),
+        var(--premio-spento) var(--a,50%) 100%)}
+  .sd-premio input[type=range]::-moz-range-track{
+    background-image:repeating-linear-gradient(to right, rgba(255,255,255,.92) 0 2px, transparent 2px var(--passo,2.5%)),
+      linear-gradient(to right, var(--premio-spento) 0 var(--da,50%), var(--tinta,var(--muted)) var(--da,50%) var(--a,50%),
+        var(--premio-spento) var(--a,50%) 100%)}
+  .sd-premio-capi{display:flex;justify-content:space-between;margin:8px 0 10px 68px;font-size:11.5px;font-weight:800}
   .sd-piu{font:inherit;font-weight:800;font-size:14px;color:var(--sats-text);background:none;border:0;padding:2px 0 10px;cursor:pointer}
   /* LA RIGA SI PIEGA IN DUE (8 dic 2026, Andrea con la foto: a 360 px
      «150» si leggeva «15(»): due mezze frasi che non si spezzano mai,
@@ -19937,7 +19971,7 @@ document.getElementById('cartello')?.remove();</script>
       <img class="scena-img" src="/assets/sbaratto-intestazione.webp" alt="" width="400" height="440"
            decoding="async" onerror="this.remove()">
       <h2 class="scena-tit"><span class="logo-sb">$<span class="b">B</span>aratto</span><button type="button" class="sb-info" onclick="apriSbarattoInfo()" aria-label="Come funziona $₿aratto">i</button></h2>
-      <p class="scena-sotto" id="sbScenaFrase">Metti i sats e guadagni a ogni vendita</p>
+      <p class="scena-sotto" id="sbScenaFrase">Metti i sats e guadagni</p>
     </div>
     <div class="sicu">
       <div class="grp grp-sb open sb-pagina" id="grpSbaratto">
@@ -19956,8 +19990,8 @@ document.getElementById('cartello')?.remove();</script>
            chi paga in euro [...] forse ha senso mettere un titolo»): come
            «Quando compri» e «Quando vendi», con sotto la frase del perche';
            sparisce col salvadanaio (la regola delle sezioni) -->
-      <div class="grp-sez sb-sez-sd">Il tuo salvadanaio<small>Metti i sats: chi paga in euro li compra da te, e tu guadagni il premio.</small>
-        <span class="sb-perche"><span><b>0%</b>commissione</span><span><b>🎯</b>Il premio lo decidi tu</span><span><b>🔓</b>Ritiri quando vuoi</span></span></div>
+      <div class="grp-sez sb-sez-sd">Il tuo salvadanaio<small id="sbSdFrase">Chi paga in euro sul mercatino compra i tuoi sats.</small>
+        <span class="sb-perche"><span><b>⚡</b>Vendi in automatico</span><span><b>🎯</b>Il premio lo decidi tu</span><span><b>🔓</b>Ritiri quando vuoi</span></span></div>
       <div class="acc open sb-pag-sd" id="accSalvadanaio" style="display:none">
         <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">Metti qui i sats: chi paga in euro li prende subito.</small></span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
@@ -23451,6 +23485,11 @@ function percorsoDaStartapp(p){
      «📦 Come spedisci». Si rilegge in `/?corrieri=1`, che
      `apriCorrieriDaUrl` sa aprire */
   if (p === 'corrieri') return '/?corrieri=1';
+  /* il salvadanaio nella pagina $₿aratto (9 dic 2026, cantiere
+     incentivi-salvadanaio): il tasto «🐷 Versa ora» dell'avviso «i
+     salvadanai sono vuoti». Si rilegge in `/?sbaratto=1`, che
+     `apriSbarattoDaUrl` sa aprire */
+  if (p === 'sbaratto') return '/?sbaratto=1';
   /* «💬 CONTATTA» (3 dic 2026): il tasto dell'avviso di un messaggio
      nuovo, `contatta_<numero>`. Si rilegge in `/?contatta=<numero>`, che
      `apriContattaDaUrl` sa aprire */
@@ -23858,6 +23897,8 @@ function startappDaLink(link, base){
   if (as) return as[1] === 'mia' ? 'assistenza' : 'assistenza_' + as[1];
   /* i corrieri nel Profilo (17 nov 2026): il gemello di `_startapp_da_link` */
   if (u === base + '/?corrieri=1') return 'corrieri';
+  /* il salvadanaio $₿aratto (9 dic 2026): il gemello di `_startapp_da_link` */
+  if (u === base + '/?sbaratto=1') return 'sbaratto';
   /* «💬 Contatta» (3 dic 2026): il gemello di `_startapp_da_link` */
   const ct = /^\/\?contatta=([1-9][0-9]{0,11})$/.exec(u.indexOf(base) === 0 ? u.slice(base.length) : '');
   if (ct) return 'contatta_' + ct[1];
@@ -50373,8 +50414,12 @@ function sbInfoSalvadanaio(soldi){
     + '<h4>Fai lavorare<br>i tuoi <em>sats</em></h4>'
     + '<p class="sb-info-sotto">Mettili nel salvadanaio: chi paga in ' + soldi + ' li compra da te, e tu guadagni a ogni vendita.</p>'
     + [['🐷', 'Versa i sats nel salvadanaio, in Lightning o on-chain.'],
-       ['🎯', 'Scegli il tuo premio: quanto in più del prezzo di mercato vuoi guadagnare.'],
+       ['🎯', 'Scegli il tuo premio: quanto in più del prezzo di mercato vuoi guadagnare, o uno sconto per vendere prima.'],
        ['💶', 'Quando qualcuno paga in ' + soldi + ', i tuoi sats vanno a chi vende l\'articolo e gli ' + soldi + ' arrivano a te, premio compreso.']]
+      /* IL RIACQUISTO A 0% (9 dic 2026, incentivi-salvadanaio): il quarto
+         passo, dove il riacquisto c'e' */
+      .concat(typeof sdStato !== 'undefined' && sdStato && sdStato.riacquisto && sdStato.riacquisto.attivo
+        ? [['🔄', 'Quando ricompri BTC nel P2P, la tua commissione ti torna nel salvadanaio, fino a quanto hai venduto.']] : [])
       .map(([ico, t]) => '<div class="sb-passo"><span class="sb-passo-n">' + ico + '</span><span>' + t + '</span></div>').join('')
     + '<div class="sb-info-esempio">Esempio: vendi sats per 100' + simbolo + ' col premio al 3%. Ricevi <b>103' + simbolo + '</b>, e non paghi commissione.</div>'
     + '<div class="sb-info-vantaggio"><b>Il vantaggio:</b> guadagni il premio a ogni vendita, senza commissione (nel P2P pagheresti l\'1,5%) e senza stare al telefono. Per smettere ritiri i sats quando vuoi.</div>'
@@ -54523,6 +54568,9 @@ function fraseTraguardo(id, t){
     testo = `Ancora ${manca} ${manca === 1 ? 'affare' : 'affari'}, senza dispute perse`;
   } else if (id === 'fulmine') {
     testo = `Ancora ${manca} ${manca === 1 ? 'spedizione' : 'spedizioni'} entro un giorno dal pagamento`;
+  } else if (id === 'fornitore') {
+    /* 💧 (9 dic 2026, cantiere incentivi-salvadanaio) */
+    testo = `Ancora ${manca} ${manca === 1 ? 'vendita' : 'vendite'} dal Salvadanaio $₿aratto`;
   } else {
     testo = `${fatti} su ${serve}`;
   }
@@ -81873,6 +81921,18 @@ function apriCorrieriDaUrl(){
   acc.classList.add('open');
   setTimeout(() => acc.scrollIntoView({behavior: tourRidotto() ? 'auto' : 'smooth', block: 'start'}), 150);
 }
+/* IL SALVADANAIO DAL TASTO DELL'AVVISO (9 dic 2026, cantiere
+   incentivi-salvadanaio): `/?sbaratto=1` apre la pagina $₿aratto col
+   cassetto del salvadanaio, come `apriCorrieriDaUrl`. Una volta sola. */
+const SBARATTO_URL = /^\/(miniapp\.html)?$/.test(location.pathname)
+  && /[?&]sbaratto=1(?:&|$)/.test(location.search);
+let sbarattoUrlAperto = false;
+function apriSbarattoDaUrl(){
+  if (!SBARATTO_URL || sbarattoUrlAperto) return;
+  sbarattoUrlAperto = true;
+  if (DEMO || VETRINA) return;
+  apriCassettoProfilo('accSalvadanaio');
+}
 function vestiAssistenza(){
   const v = el('vocAssistenza');
   if (v) v.style.display = assistenzaAttiva && !DEMO ? '' : 'none';
@@ -92159,6 +92219,10 @@ function schedaOnchainP2P(o){
       ? contoAttesaP2P(Object.assign({}, o, {euro: Number(o.euro_min), euroMax: Number(o.euro)}),
                        FRASE_INTERVALLO_DOPO_PRESA)
       : '<div class="p2p-ord lato-' + (vendo ? 'vendo' : 'compro') + '">' + contoOnchainP2P(o) + '</div>')
+    /* il riacquisto a 0% (9 dic 2026) a chi riceve i bitcoin: la sua meta'
+       della commissione, se il credito del salvadanaio la copre */
+    + (!mod && (ricevo || (!o.ruolo && !vendo)) && typeof riacquistoNotaP2P === 'function' && typeof commissioneOnchainP2P === 'function'
+      ? riacquistoNotaP2P(o.sats, (commissioneOnchainP2P(o, false) || {}).sats, 'oc-' + o.id) : '')
     /* il cassetto «Il tuo deposito», solo a chi ha messo i sats (4 dic
        2026, cantiere versato-p2p): vedi `versatoOnchainP2P` */
     + (typeof versatoOnchainP2P === 'function' ? versatoOnchainP2P(o) : '')
@@ -96820,9 +96884,23 @@ async function apriViaEuro(dove){
   if (dove === 'qr') closeSheet();
   viaEuroDove = dove === 'qr' ? 'qr' : 'cassa';
   viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0]};
+  /* LA DOMANDA SENZA SALVADANAIO (9 dic 2026, cantiere
+     incentivi-salvadanaio): la cassa ha scelto un ordine del libro, non
+     un salvadanaio. Il server rifa' il conto e, se davvero nessun
+     salvadanaio copre la cifra, avvisa chi ne ha uno vuoto */
+  if (!o.salvadanaio) sdDomanda(viaEuroSats);
   renderViaEuro();
   el('sheetBg').classList.add('open');
   el('viaEuroSheet').classList.add('open');
+}
+let sdDomandaUltima = 0;
+function sdDomanda(sats){
+  if (DEMO || VETRINA || !(Number(sats) > 0)) return;
+  if (Date.now() - sdDomandaUltima < 10 * 60 * 1000) return;
+  sdDomandaUltima = Date.now();
+  fetch(`${API_BASE}/salvadanaio/domanda`, {method: 'POST',
+    headers: {'X-Tg-Init-Data': authHdr(), 'Content-Type': 'application/json'},
+    body: JSON.stringify({sats: Math.round(Number(sats))})}).catch(() => {});
 }
 function renderViaEuro(){
   const box = el('viaEuroCorpo');
@@ -97716,11 +97794,57 @@ let sdBattito = null;
 const SD_PREMIO_SPIEGA = 'È il tuo guadagno: chi paga in euro ti dà questa percentuale in più del prezzo di mercato.';
 // ...e il rovescio (Andrea, stessa sera: «più è basso il premio, più è
 // probabile che l'ordine venga preso», con frasi cortissime)
-const SD_PREMIO_VELOCE = 'Più è basso, prima vendi.';
+const SD_PREMIO_VELOCE = 'Più è basso, prima vendi. Sotto lo 0% fai uno sconto.';
 /* il titolo dei metodi quando ci sono anche gli USDT (7 dic 2026, cantiere
    sbaratto-usdt; testo nuovo da approvare) */
 const SD_METODI_TITOLO_USDT = 'Come ricevi euro o USDT';
-const SD_PREMI = [0, 1, 2, 3, 5, 7, 10];
+/* LA BARRA DEL PREMIO (9 dic 2026, Andrea: «il premio può essere anche
+   negativo [...] fino al meno 20%», «non mi mettere -3, -2, -1, mettimi
+   come funziona nel peer to peer, cioè la barra che scorri», «il premio
+   massimo [...] è del 10%», poi «metti a un massimo del 15%»): al posto
+   dei tasti la barra del P2P, da SALVADANAIO_PREMIO_MIN (-20) a
+   SALVADANAIO_PREMIO_MAX (15), a passi di
+   uno. Verde sopra zero (guadagni), rosso sotto (fai uno sconto), come la
+   barra del P2P vista da chi vende */
+function sdPremioScala(s){
+  const lo = typeof (s || {}).premio_min === 'number' ? s.premio_min : -20;
+  const hi = typeof (s || {}).premio_max === 'number' ? s.premio_max : 15;
+  return {lo: lo, hi: hi};
+}
+/* PURA: le tre variabili della barra (dove parte e finisce la fascia
+   colorata, la tinta), come `stilePremioP2P`, su una scala storta: lo
+   zero non sta in mezzo */
+function sdPremioStile(p, sc){
+  const tra = v => Math.max(sc.lo, Math.min(sc.hi, Number(v) || 0));
+  const fr = v => (tra(v) - sc.lo) / (sc.hi - sc.lo);
+  const z = fr(0), d = fr(p), n = tra(p);
+  const tinta = n > 0 ? 'var(--trust)' : n < 0 ? 'var(--rosso-p2p)' : 'var(--muted)';
+  /* una tacca per punto: la distanza fra le tacche segue la scala */
+  return '--da:' + bordoPremioP2P(Math.min(z, d)) + ';--a:' + bordoPremioP2P(Math.max(z, d)) + ';--tinta:' + tinta
+    + ';--passo:' + (Math.round(10000 / (sc.hi - sc.lo)) / 100) + '%';
+}
+function sdPremioBarraHTML(b, s){
+  const sc = sdPremioScala(s);
+  const p = Math.max(sc.lo, Math.min(sc.hi, Number(b.premio) || 0));
+  const giud = p > 0 ? ' affare' : p < 0 ? ' avviso' : '';
+  return '<div class="p2p-premio sd-premio"><div class="p2p-premio-val"><span class="sd-premio-cifra' + giud
+    + '" id="sdPremioVal">' + premioTestoP2P(p) + '</span></div>'
+    + '<input type="range" id="sdPremioCursore" min="' + sc.lo + '" max="' + sc.hi + '" step="1" value="' + p
+    + '" style="' + sdPremioStile(p, sc) + '" oninput="sdPremioScorri(this.value, this)" aria-label="Premio in percento"></div>'
+    + '<div class="sd-premio-capi"><span style="color:var(--rosso-p2p)">−' + Math.abs(sc.lo) + '%</span>'
+    + '<span style="color:var(--trust)">+' + sc.hi + '%</span></div>';
+}
+/* LA BARRA NON RIDISEGNA IL CASSETTO mentre si trascina (la lezione di
+   `chiudiPremioManoP2P`: rifare il cursore lo toglie da sotto il dito):
+   si riscrivono solo la pillola e i colori */
+function sdPremioScorri(v, inp){
+  const sc = sdPremioScala(sdStato);
+  const p = Math.max(sc.lo, Math.min(sc.hi, Math.round(Number(v) || 0)));
+  if (sdBozza) sdBozza.premio = p;
+  const c = el('sdPremioVal');
+  if (c) { c.textContent = premioTestoP2P(p); c.className = 'sd-premio-cifra' + (p > 0 ? ' affare' : p < 0 ? ' avviso' : ''); }
+  if (inp) inp.setAttribute('style', sdPremioStile(p, sc));
+}
 /* PURA: il conto di un'offerta del salvadanaio ('sd12' -> 12, 'sd12f' -> 12), 0 se altro */
 function viaEuroSdId(id){
   const m = /^sd(\d+)[fu]?s?$/.exec(String(id || ''));
@@ -98040,7 +98164,7 @@ function sdBozzaDaStato(){
   const soglia = Number(s.premio_soglia) || 0;
   /* un premio salvato quando il tetto era piu' alto (15%, prima del 7 dic
      2026) parte dal tetto di adesso: se no ogni Salva darebbe errore */
-  const lo = typeof s.premio_min === 'number' ? s.premio_min : -5;
+  const lo = typeof s.premio_min === 'number' ? s.premio_min : -20;
   const hi = typeof s.premio_max === 'number' ? s.premio_max : 10;
   const tra = v => Math.min(hi, Math.max(lo, Number(v) || 0));
   /* in USDT il server tiene il testo del riquadro di chi paga: nel
@@ -98069,6 +98193,9 @@ function renderSalvadanaio(){
   sez.style.display = si ? '' : 'none';
   if (typeof aggiornaGruppiProfilo === 'function') aggiornaGruppiProfilo();
   renderPortaSalvadanaio(si);
+  /* LA FRASE SOTTO «Il tuo salvadanaio» dice anche il riacquisto a 0%,
+     dove c'e' (9 dic 2026, Andrea: «completa quella scritta lì, falne una
+     sola»): niente banner «Novità» a parte */
   if (!si) { box.innerHTML = ''; return; }
   if (!sdBozza) sdBozza = sdBozzaDaStato();
   /* (7 dic 2026) la parte on-chain conta anche lei; senza Lightning (`ln`
@@ -98082,12 +98209,14 @@ function renderSalvadanaio(){
   /* LA PAGINA SCENOGRAFICA (7 dic 2026 sera, bozza A con le regole come
      la B, approvata da Andrea): in alto i sats pronti e lo sconto in
      chiaro, poi le due tasche, poi le regole a passi numerati */
+  /* «Quanto hai guadagnato» subito sotto i sats pronti (Andrea, 9 dic
+     19:21, sulla card: «lo metti sopra», dopo averlo visto anche in basso) */
   const tasche = sdEroeHTML(s, lnSi, oc) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);
   /* NIENTE INTERRUTTORE «In vendita» (8 dic 2026, Andrea: «se uno li
      mette lì vuol dire che dà la disponibilità a prenderli
      immediatamente»): chi ha un metodo coi dati vende, per smettere ritira
      i sats. Lo decide il server (`salvadanaio_impostazioni_valide`) */
-  const salva = '<div id="sdErrore"></div>'
+  const salva = '<div id="sdErrore"></div>' + sdAvvisiHTML(s)
     + '<button type="button" class="btn orange" onclick="sdSalva(this)">Salva</button>';
   /* LA VERSIONE DI ALAN (leva SALVADANAIO_DALL_ORDINE, 7 dic 2026): niente
      premio e niente metodi qui. Il premio e' quello del proprio ordine
@@ -98104,9 +98233,6 @@ function renderSalvadanaio(){
     sdOcQr();
     return;
   }
-  /* i tasti del premio: quelli di serie, e quello salvato se e' un altro
-     (il server ne accetta fino a SALVADANAIO_PREMIO_MAX) */
-  const tasti = SD_PREMI.indexOf(b.premio) >= 0 ? SD_PREMI.slice() : SD_PREMI.concat([b.premio]).sort((x, y) => x - y);
   /* IL PREMIO A FASCE (7 dic 2026 sera): le frasi approvate del P2P a
      fasce, una soglia sola e un secondo premio */
   const fasce = !b.fasce
@@ -98117,8 +98243,7 @@ function renderSalvadanaio(){
       + '<button type="button" class="sd-via" onclick="sdFasce(false)" aria-label="Togli">✕</button></div>';
   const premi = '<div class="sd-sez"><h3><span class="n">1</span>Il premio che vuoi</h3>'
     + '<div class="sd-nota">' + SD_PREMIO_SPIEGA + '<br><b>' + SD_PREMIO_VELOCE + '</b></div>'
-    + '<div class="sd-chips">' + tasti.map(v => '<button type="button" class="sd-chip' + (b.premio === v ? ' on' : '')
-      + '" onclick="sdPremio(' + v + ')">' + String(v).replace('.', ',') + '%</button>').join('') + '</div>'
+    + sdPremioBarraHTML(b, s)
     + fasce + '</div>';
   /* GLI USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «anche la
      pagina del salvadanaio di vendita»): un metodo per rete, come nel P2P,
@@ -98187,21 +98312,29 @@ function sdEroeHTML(s, lnSi, oc){
   const ocVende = oc ? (typeof oc.vendibili === 'number' ? oc.vendibili : Number(oc.saldo) || 0) : 0;
   const liberi = (lnSi ? Number(s.saldo) || 0 : 0) + ocVende;
   const normale = s.commissione_normale, tua = s.commissione_tua;
+  /* (9 dic 2026, Andrea: «mi piaceva più prima con l'1,5 barrato e la
+     freccia 0 commissione»): il barrato resta. `normale` e' quel che
+     pagherebbe LUI nel P2P: il pioniere vede l'1% barrato, gli altri
+     l'1,5% (il server lo sa con lo stesso giudice del P2P) */
   const sconto = !s.solo_ritiro && typeof normale === 'number' && typeof tua === 'number' && tua < normale;
   return '<div class="sd-eroe"><span class="sd-stella" style="left:9%;top:16px"></span>'
     + '<span class="sd-stella" style="right:12%;top:40px;width:8px;height:8px;opacity:.55"></span>'
-    + '<div class="sd-k">Pronti per chi paga in euro</div>'
+    + '<div class="sd-k">I tuoi sats in vendita</div>'
     + '<div class="sd-n">' + fmt(liberi) + '<small>sats</small></div>'
     + (cambioVivo && liberi > 0 ? '<div class="sd-e">circa ' + eur(liberi) + ' €</div>' : '')
-    + (sconto ? '<div class="sd-commis"><span class="sd-vecchia">' + sdPct(normale) + '</span>'
-        + '<span class="sd-freccia">→</span><span class="sd-zero">' + sdPct(tua) + ' commissione</span></div>'
-        + '<div class="sd-sconto">Nel P2P pagheresti ' + sdPctArt(normale) + ': da qui '
-        + (tua > 0 ? 'paghi solo ' + sdPctArt(tua) : 'vendi senza commissione')
-        + ' e il premio lo decidi tu.</div>' : '')
+    /* SCENOGRAFICA (Andrea, 9 dic 19:31: la frase e il credito insieme
+       «troppo confusionario [...] più scenografica o più semplice»): il
+       confronto lo dicono le due etichette sopra le pillole, senza frase */
+    + (sconto ? '<div class="sd-commis"><span class="sd-col"><i>Nel P2P</i><span class="sd-vecchia">' + sdPct(normale) + '</span></span>'
+        + '<span class="sd-freccia">→</span><span class="sd-col"><i>Qui</i><span class="sd-zero">' + sdPct(tua) + ' commissione</span></span></div>' : '')
+    /* il credito del riacquisto sta qui, nel riquadro in alto (Andrea, 9
+       dic: «lo metterei nel banner in alto, dove dice "Pronti per chi
+       paga"») */
+    + sdCreditoHTML(s)
     + '</div>';
 }
 /* ---------- QUANTO HAI GUADAGNATO ---------- */
-/* PURA: il riquadro sotto i sats pronti (8 dic 2026, Andrea): quanto ha
+/* PURA: il riquadro sotto le due tasche (8 dic 2026, Andrea): quanto ha
    reso il salvadanaio con le vendite $₿aratto concluse, diviso fra il
    premio che chi vende ha scelto e la commissione che non ha pagato. In
    sats come il salvadanaio, gli euro di oggi piccoli sotto (come i sats
@@ -98212,23 +98345,102 @@ function sdGuadagnoHTML(s){
   const vendite = Number(g.vendite) || 0;
   const premio = Math.max(0, Math.round(Number(g.premio_sats) || 0));
   const comm = Math.max(0, Math.round(Number(g.risparmio_sats) || 0));
+  /* (9 dic 2026, incentivi-salvadanaio) la terza fetta: quel che il
+     riacquisto a 0% nel P2P ha reso, dove il riacquisto c'e' */
+  const riacSi = !!(s.riacquisto && s.riacquisto.attivo);
+  const riac = riacSi ? Math.max(0, Math.round(Number(g.riacquisto_sats) || 0)) : 0;
   const cima = '<div class="sd-guad-cima"><span class="sd-guad-t">Quanto hai guadagnato</span>'
     + (vendite > 0 ? '<span class="sd-guad-v">con ' + vendite + (vendite === 1 ? ' vendita' : ' vendite') + '</span>' : '') + '</div>';
   if (vendite <= 0)
     return '<div class="sd-guad">' + cima + '<div class="sd-testo">' + SD_GUADAGNO_VUOTO + '</div></div>';
-  const tot = premio + comm;
-  const pp = tot > 0 ? Math.round(premio / tot * 100) : 50;
-  return '<div class="sd-guad">' + cima
-    + '<div class="sd-guad-n">+' + fmt(tot) + '<small>sats</small></div>'
+  const tot = premio + comm + riac;
+  const fetta = v => tot > 0 ? Math.max(1, Math.round(v / tot * 100)) : 1;
+  /* A CASSETTO (9 dic 2026, Andrea: «subito si vede la cifra di quanto ha
+     guadagnato, però poi si deve aprire a cassetto [...] e si mostrano
+     tutti i dettagli»): chiuso, il titolo e la cifra; aperto, la barra e
+     le righe. Il credito del riacquisto sta nel riquadro in alto.
+     Resta come lo si lascia fra un ridisegno e l'altro (`sdGuadAperto`) */
+  return '<div class="sd-guad sd-guad-acc' + (sdGuadAperto ? ' open' : '') + '">'
+    + '<button type="button" class="sd-guad-testa" onclick="sdGuadTocca(this)" aria-expanded="'
+      + (sdGuadAperto ? 'true' : 'false') + '">' + cima
+    + '<div class="sd-guad-n">+' + fmt(tot) + '<small>sats</small><span class="sd-guad-frec" aria-hidden="true">▾</span></div>'
     + (cambioVivo && tot > 0 ? '<div class="sd-e" style="margin:2px 0 0">circa ' + eur(tot) + ' € di oggi</div>' : '')
-    + '<div class="sd-guad-barra">' + (premio > 0 ? '<i class="p" style="flex:' + pp + '"></i>' : '')
-      + (comm > 0 ? '<i class="c" style="flex:' + (100 - pp) + '"></i>' : '') + '</div>'
+    + '</button><div class="sd-guad-corpo">'
+    + '<div class="sd-guad-barra">' + (premio > 0 ? '<i class="p" style="flex:' + fetta(premio) + '"></i>' : '')
+      + (comm > 0 ? '<i class="c" style="flex:' + fetta(comm) + '"></i>' : '')
+      + (riac > 0 ? '<i class="r" style="flex:' + fetta(riac) + '"></i>' : '') + '</div>'
     + '<div class="sd-guad-riga"><span class="pt p"></span><span class="tx">Coi premi che hai scelto</span><b>'
       + fmt(premio) + ' sats</b></div>'
     /* (8 dic 2026, Andrea) niente «Nel P2P avresti pagato l'1,5%» qui
        sotto: lo dice gia' il riquadro in alto */
     + '<div class="sd-guad-riga"><span class="pt c"></span><span class="tx">Commissione risparmiata</span><b>'
-      + fmt(comm) + ' sats</b></div></div>';
+      + fmt(comm) + ' sats</b></div>'
+    + (riacSi ? '<div class="sd-guad-riga"><span class="pt r"></span><span class="tx">Riacquisto a 0% nel P2P</span><b>'
+      + fmt(riac) + ' sats</b></div>' : '') + '</div></div>';
+}
+let sdGuadAperto = false;
+function sdGuadTocca(btn){
+  haptic();
+  sdGuadAperto = !sdGuadAperto;
+  const box = btn && btn.closest('.sd-guad');
+  if (box) box.classList.toggle('open', sdGuadAperto);
+  if (btn) btn.setAttribute('aria-expanded', sdGuadAperto ? 'true' : 'false');
+}
+/* ---------- GLI INCENTIVI DEL SALVADANAIO (9 dic 2026) ----------
+   Cantiere incentivi-salvadanaio, idea di Andrea con Alan. Testi
+   approvati da Andrea col piano (9 dic). */
+/* PURA: «9 giugno», da secondi */
+function sdGiornoMese(ts){
+  const n = Number(ts) || 0;
+  return n > 0 ? new Date(n * 1000).toLocaleDateString('it-IT', {day: 'numeric', month: 'long'}) : '';
+}
+/* PURA: la riga del credito di riacquisto, nel riquadro dei sats pronti.
+   Se il credito viene da vendite di giorni diversi, scade a pezzi: si
+   dice quando scadono i primi */
+function sdCreditoHTML(s){
+  const r = s && s.riacquisto;
+  if (!r || !r.attivo || s.solo_ritiro) return '';
+  const c = Math.max(0, Math.round(Number(r.credito) || 0));
+  if (!(c > 0)) return '';
+  const g = sdGiornoMese(r.scade);
+  /* un biglietto: l'etichetta, la cifra grande, la data piccola (Andrea,
+     9 dic: niente icona, «più scenografica») */
+  return '<div class="sd-cred2"><div class="k">Da ricomprare a 0% nel P2P</div><div class="n">' + fmt(c) + '<small>sats</small></div>'
+    + (g ? '<div class="d">' + (r.scade_tutto ? 'Fino ' + conArticolo('al', g) : 'I primi scadono ' + conArticolo('il', g)) + '</div>' : '') + '</div>';
+}
+/* PURA: l'interruttore dell'avviso «i salvadanai sono vuoti» */
+function sdAvvisiHTML(s){
+  if (!s || !s.avviso_domanda_c_e || s.solo_ritiro) return '';
+  return '<label class="sd-avvisi"><input type="checkbox"' + (s.avvisi_domanda !== false ? ' checked' : '')
+    + ' onchange="sdAvvisi(this.checked)">🔔 Avvisami quando c\'è chi vuole pagare in euro e i salvadanai sono vuoti</label>';
+}
+async function sdAvvisi(acceso){
+  haptic();
+  try {
+    const r = await fetch(`${API_BASE}/salvadanaio/avvisi`, {method: 'POST',
+      headers: {'X-Tg-Init-Data': authHdr(), 'Content-Type': 'application/json'},
+      body: JSON.stringify({acceso: !!acceso})});
+    if (!r.ok) throw new Error('no');
+    if (sdStato) sdStato.avvisi_domanda = !!acceso;
+    toast(acceso ? '🔔 Avviso acceso' : '🔕 Avviso spento');
+  } catch(e) {
+    toast('Non sono riuscito a salvare: riprova');
+    renderSalvadanaio();
+  }
+}
+/* PURA: la nota del riacquisto sotto il conto di uno scambio in cui
+   compro BTC: a scambio concluso quanto e' tornato davvero (dal server,
+   per ordine), prima quanto tornera' col credito di adesso. `sats` lo
+   scambio, `commissione` la mia meta' in sats */
+function riacquistoNotaP2P(sats, commissione, ordine){
+  const r = typeof sdStato !== 'undefined' && sdStato ? sdStato.riacquisto : null;
+  if (!r || !r.attivo) return '';
+  const reso = ordine && r.rimborsi ? Number(r.rimborsi[String(ordine)]) || 0 : 0;
+  if (reso > 0) return '<div class="riac-nota">🐷 ' + fmt(reso) + ' sats di questa commissione sono tornati nel tuo salvadanaio.</div>';
+  const cred = Number(r.credito) || 0, s = Number(sats) || 0, c = Math.round(Number(commissione) || 0);
+  if (!(cred > 0 && s > 0 && c > 0)) return '';
+  const n = Math.floor(c * Math.min(cred, s) / s);
+  return n > 0 ? '<div class="riac-nota">🐷 ' + fmt(n) + ' sats di questa commissione ti tornano nel salvadanaio a scambio concluso.</div>' : '';
 }
 const SD_GUADAGNO_VUOTO = 'Qui vedrai quanto guadagni coi premi e quanto risparmi di commissione, vendita dopo vendita.';
 /* PURA: la cima di una tasca: la moneta del P2P (mai ⛓️), il nome, i sats
@@ -98331,7 +98543,6 @@ function sdApri(passo){
   else if (sdVersamento) sdArmaBattito();
   renderSalvadanaio();
 }
-function sdPremio(v){ haptic(); if (sdBozza) sdBozza.premio = v; renderSalvadanaio(); }
 function sdFasce(on){ haptic(); if (sdBozza) sdBozza.fasce = !!on; renderSalvadanaio(); }
 function sdFascia(campo, testo){ if (sdBozza) sdBozza[campo] = String(testo || ''); }
 /* PURA: la seconda fascia come la vuole il server, {premio_soglia,
@@ -114380,6 +114591,10 @@ function renderOrdineP2P(){
     /* il conto veste il lato della RIGA, non del tab del libro (24
        set 2026): vedi il CSS di `.p2p-ord.lato-vendo` */
     '<div class="p2p-ord lato-' + (o.lato === 'vendo' ? 'vendo' : 'compro') + '">' + conto + '</div>' +
+    /* IL RIACQUISTO A 0% (9 dic 2026, incentivi-salvadanaio): chi compra BTC
+       e ha un credito del salvadanaio legge quanta commissione gli torna */
+    (o.lato === 'compro' && typeof riacquistoNotaP2P === 'function'
+      ? riacquistoNotaP2P(o.sats, Number(o.sats) * (commissioneVivaP2P() || 0) / 2, o.id) : '') +
     '<!--scheda:passi-->' +
     /* LA CAUZIONE, sotto il conto (1 ott 2026): la riga di chi l'ha
        messa e, dall'altro lato, la meta' che gli spetta se e' bruciata */
@@ -143747,6 +143962,7 @@ function spegniLinkDaUrl(){
   appNegozioUrlAperto = corrieriUrlAperto = raccoltaUrlAperta = true;
   cercoUrlAperto = true;   /* «Cerco» (25 nov 2026): il tasto «Offri» del bot */
   contattaUrlAperto = true;   /* «💬 Contatta» (3 dic 2026): il tasto dell'avviso */
+  sbarattoUrlAperto = true;   /* il salvadanaio (9 dic 2026): «🐷 Versa ora» del bot */
   /* ...e la porta del P2P non si aprira': il velo d'apertura non la
      aspetta (vedi IL LINK DEL P2P SENZA IL LAMPO DELLA HOME) */
   arrivoP2PFatto();
@@ -143825,6 +144041,7 @@ async function avviaVetrina(){
     apriOrdineDaUrl();
     apriAssistenzaDaUrl();
     apriCorrieriDaUrl();
+    apriSbarattoDaUrl();
     apriContattaDaUrl();
     apriCercoDaUrl();
     apriRaccoltaDaUrl();
@@ -144484,6 +144701,7 @@ async function avvia(){
     apriOrdineDaUrl();
     apriAssistenzaDaUrl();
     apriCorrieriDaUrl();
+    apriSbarattoDaUrl();
     apriContattaDaUrl();
     apriCercoDaUrl();
     apriRaccoltaDaUrl();

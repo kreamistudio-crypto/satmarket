@@ -1720,6 +1720,15 @@ SALVADANAIO_VENDE_GRATIS = True
 # quanti ritiri al giorno puo' fare una persona (le commissioni di rete
 # dei ritiri le paga il portafoglio); 0 = nessun limite
 SALVADANAIO_RITIRI_AL_GIORNO = 5
+# GLI INCENTIVI DEL SALVADANAIO (9 dic 2026, Andrea e Alan): il RIACQUISTO
+# A 0% — chi ha venduto dal salvadanaio, quando ricompra BTC nel P2P si
+# ritrova nel salvadanaio la sua meta' della commissione, fino a quanti
+# sats ha venduto; il credito di ogni vendita vale i giorni qui sotto
+# (Andrea: 6 mesi) — e l'AVVISO a chi ha un salvadanaio vuoto quando chi
+# paga in euro non trova sats (al piu' uno al giorno a persona)
+SALVADANAIO_RIACQUISTO = True
+SALVADANAIO_RIACQUISTO_GIORNI = 180
+SALVADANAIO_AVVISO_DOMANDA = True
 # LA VERSIONE DI ALAN (7 dic 2026): il salvadanaio vende col premio, i
 # metodi e la cifra dell'ordine «Vendi BTC» di chi l'ha versato (senza un
 # ordine nel libro non vende), coi dati di «💶 Dove ricevi gli euro» del

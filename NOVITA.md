@@ -1690,3 +1690,9 @@ frase: Barattolo parla anche svizzero: puoi mettere il prezzo dei tuoi annunci i
 dove: Vendi → il tasto della valuta accanto al prezzo («CHF ⇄»).
 leva: MERCATINO_CHF_ATTIVO (accesa di serie)
 pubblico: no
+
+## 2026-12-09 · incentivi-salvadanaio
+frase: Chi vende dal Salvadanaio $₿aratto ora ricompra nel P2P senza commissione, fino a quanto ha venduto: a scambio concluso la commissione torna nel salvadanaio. Il bot avvisa quando c'è chi vuole pagare in euro e i salvadanai sono vuoti; dopo 3 vendite arriva il distintivo 💧 Fornitore di liquidità. Il premio del salvadanaio si sceglie con una barra, da −20% (uno sconto per vendere prima) a +15%.
+dove: pagina $₿aratto → salvadanaio; P2P → I miei scambi → dettaglio di uno scambio in cui compri.
+leva: SALVADANAIO_RIACQUISTO e SALVADANAIO_AVVISO_DOMANDA accese di serie (il salvadanaio è per ora solo dei moderatori)
+pubblico: no
