@@ -13145,6 +13145,34 @@
     font-size:14px;line-height:1;cursor:pointer;opacity:.9}
   html:not([data-tema="scuro"]) .sb-info{color:#8A4A0E}
   #sbarattoInfoSheet h3 .logo-sb{color:var(--ink);font-size:inherit}
+  .grp-sez.sb-sez-sd{margin:2px 4px 6px}
+  /* (9 dic 2026, Andrea: «far capire [...] perché la gente dovrebbe
+     fornirci liquidità [...] con frasi corte. Poi uno se schiaccia la i,
+     gli viene fuori tutto lo spiegone») i tre vantaggi in pillole */
+  .sb-perche{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .sb-perche span{font-size:12px;font-weight:800;letter-spacing:0;text-transform:none;color:#FFD9A8;
+    background:rgba(247,147,26,.16);border:1px solid rgba(247,147,26,.4);border-radius:999px;padding:4px 10px}
+  .grp-sez.sb-sez-sd small{display:block;margin-top:4px;font-size:13px;font-weight:600;letter-spacing:0;
+    text-transform:none;color:rgba(255,255,255,.78);line-height:1.35}
+  /* IL SALVADANAIO PER PRIMO NELLA «i», SCENOGRAFICO (9 dic 2026, Andrea:
+     «dobbiamo incentivare a fornire liquidità [...] come prima cosa, come
+     funziona il salvadanaio [...] in maniera scenografica»): la card nera
+     del salvadanaio col disegno, il titolo grande, i tre passi e l'esempio
+     coi numeri */
+  .sb-info-sd{position:relative;overflow:hidden;border-radius:18px;padding:16px 14px 14px;margin:0 0 12px;color:#fff;
+    background:radial-gradient(240px 200px at 92% 0,rgba(247,147,26,.45),transparent 70%),linear-gradient(160deg,#2A1D0F 0%,#15110D 100%);
+    border:1px solid rgba(247,147,26,.35)}
+  .sb-info-sd img{position:absolute;right:-6px;top:-4px;width:104px;height:auto;transform:rotate(8deg);
+    filter:drop-shadow(0 10px 16px rgba(0,0,0,.5))}
+  .sb-info-sd h4{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:22px;line-height:1.1;margin:0 0 4px;max-width:68%}
+  .sb-info-sd h4 em{font-style:normal;color:#FFA53A}
+  .sb-info-sd .sb-info-sotto{font-size:13.5px;color:rgba(255,255,255,.75);margin:0 0 14px;max-width:68%;line-height:1.35}
+  .sb-info-sd .sb-passo{color:#fff}
+  .sb-info-sd .sb-passo-n{font-size:16px;background:rgba(247,147,26,.18);border:1px solid rgba(247,147,26,.5)}
+  .sb-info-esempio{background:rgba(255,255,255,.07);border:1px dashed rgba(247,147,26,.55);border-radius:14px;
+    padding:10px 12px;margin:4px 0 10px;font-size:13.5px;line-height:1.4}
+  .sb-info-esempio b{font-family:'Baloo 2',sans-serif;font-size:18px;color:#3CD68C}
+  .sb-info-sd .sb-info-vantaggio{color:rgba(255,255,255,.85);margin:0}
   .sb-info-intro{font-size:14.5px;line-height:1.45;margin:0 0 14px}
   .sb-info-intro .logo-sb{color:var(--ink);font-size:15px}
   .sb-info-parte{background:var(--chip-bg);border-radius:14px;padding:12px 12px 2px;margin:0 0 10px}
@@ -19915,6 +19943,13 @@ document.getElementById('cartello')?.remove();</script>
            cima e gia' aperto, com'era il cassetto del 7 dic nella foto di
            Andrea («deve essere esattamente come me l'avevi costruita»): la
            sua riga 🐷 non si vede, il corpo si'. -->
+      <!-- IL TITOLO DEL SALVADANAIO (9 dic 2026, Andrea: «per chi entra la
+           prima volta non è ben chiaro che cosa vuol dire [...] pronti per
+           chi paga in euro [...] forse ha senso mettere un titolo»): come
+           «Quando compri» e «Quando vendi», con sotto la frase del perche';
+           sparisce col salvadanaio (la regola delle sezioni) -->
+      <div class="grp-sez sb-sez-sd">Il tuo salvadanaio<small>Metti i sats: chi paga in euro li compra da te, e tu guadagni il premio.</small>
+        <span class="sb-perche"><span>0% commissione</span><span>Il premio lo decidi tu</span><span>Ritiri quando vuoi</span></span></div>
       <div class="acc open sb-pag-sd" id="accSalvadanaio" style="display:none">
         <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">Metti qui i sats: chi paga in euro li prende subito.</small></span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
@@ -50292,22 +50327,34 @@ function sbInfoParte(tit, passi, vantaggio){
     + passi.map((t, i) => '<div class="sb-passo"><span class="sb-passo-n">' + (i + 1) + '</span><span>' + t + '</span></div>').join('')
     + '<div class="sb-info-vantaggio">' + vantaggio + '</div></div>';
 }
+/* il salvadanaio, per primo e scenografico: disegno, titolo, i tre passi
+   con le icone, un esempio coi numeri (premio 3%, il primo che non e' zero
+   fra i piu' scelti) e il vantaggio */
+function sbInfoSalvadanaio(soldi){
+  const simbolo = soldi === 'franchi' ? ' CHF' : ' €';
+  return '<div class="sb-info-sd"><img src="/assets/sbaratto-intestazione.webp" alt="" width="104" height="114" onerror="this.remove()">'
+    + '<h4>Fai lavorare<br>i tuoi <em>sats</em></h4>'
+    + '<p class="sb-info-sotto">Mettili nel salvadanaio: chi paga in ' + soldi + ' li compra da te, e tu guadagni a ogni vendita.</p>'
+    + [['🐷', 'Versa i sats nel salvadanaio, in Lightning o on-chain.'],
+       ['🎯', 'Scegli il tuo premio: quanto in più del prezzo di mercato vuoi guadagnare.'],
+       ['💶', 'Quando qualcuno paga in ' + soldi + ', i tuoi sats vanno a chi vende l\'articolo e gli ' + soldi + ' arrivano a te, premio compreso.']]
+      .map(([ico, t]) => '<div class="sb-passo"><span class="sb-passo-n">' + ico + '</span><span>' + t + '</span></div>').join('')
+    + '<div class="sb-info-esempio">Esempio: vendi sats per 100' + simbolo + ' col premio al 3%. Ricevi <b>103' + simbolo + '</b>, e non paghi commissione.</div>'
+    + '<div class="sb-info-vantaggio"><b>Il vantaggio:</b> guadagni il premio a ogni vendita, senza commissione (nel P2P pagheresti l\'1,5%) e senza stare al telefono. Per smettere ritiri i sats quando vuoi.</div>'
+    + '</div>';
+}
 function sbarattoInfoHTML(){
   const vede = id => { const n = el(id); return !!n && n.style.display !== 'none'; };
   const chf = viaEuroValuta() === 'CHF';
   const soldi = chf ? 'franchi' : 'euro';
   let h = '<p class="sb-info-intro">' + SB_INFO_INTRO.replace('$₿aratto', viaEuroLogo()) + '</p>';
+  if (vede('accSalvadanaio')) h += sbInfoSalvadanaio(soldi);
   if (sbarattoRiquadroVivo()) h += sbInfoParte('Se compri', [
     'Scegli un articolo e tocca <b>Acquista</b>.',
     'In cassa tocca ' + viaEuroLogo() + ': ti diciamo quanto pagare e a chi.',
     'Paga in ' + soldi + ' come fai sempre (bonifico istantaneo, Satispay, Revolut…) e tocca <b>Ho inviato ' + (chf ? 'i franchi' : 'gli euro') + '</b>.',
     'Chi riceve i tuoi ' + soldi + ' manda i sats al deposito di garanzia, e chi vende spedisce come sempre.'],
     '<b>Il vantaggio:</b> non ti servono sats né un exchange, e sei protetto dal deposito di garanzia di Barattolo.');
-  if (vede('accSalvadanaio')) h += sbInfoParte('Se metti i sats nel salvadanaio', [
-    'Versa i sats nel salvadanaio, in Lightning o on-chain.',
-    'Scegli il tuo premio: quanto in più del prezzo di mercato vuoi guadagnare.',
-    'Quando qualcuno paga in ' + soldi + ', i tuoi sats vanno a chi vende l\'articolo e gli ' + soldi + ' arrivano a te, premio compreso.'],
-    '<b>Il vantaggio:</b> guadagni il premio a ogni vendita, senza commissione (nel P2P pagheresti l\'1,5%) e senza stare al telefono. Per smettere ritiri i sats quando vuoi.');
   if (vede('accSbaratto')) h += sbInfoParte('Se vendi un articolo', [
     'In «Offri la commissione» scegli quanto sconto offri a chi paga in ' + soldi + '.'],
     '<b>Il vantaggio:</b> chi paga in ' + soldi + ' risparmia, e tu vendi prima.');
