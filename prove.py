@@ -251851,14 +251851,17 @@ out.E = [viste.slice(), stato()];
 // mosaico (due card uguali); col terzo la prima card e' alta; ogni card
 // apre la sua pagina; via loro, tutto come prima
 viste = []; sb = 0; swapAttiva = false; swapLeve = {attivo: true};
-SERVIZI.push({k: 'prova', vista: 'provavista', vivo: () => true, titolo: 'Prova', frase: 'f', img: ''});
+SERVIZI.push({k: 'prova', vista: 'provavista', vivo: () => true, titolo: 'Prova', frase: 'f', img: '', tono: 'blu'});
 vestiCellaAste();
 toccaCellaAste();
 const m2 = mosaicoServiziHTML();
 out.F = [c4.dataset.vestito, c4.innerHTML === CELLA_SERVIZI, c4.innerHTML.endsWith('</svg></span>Servizi'),
-  viste.slice(), sb, voceNav('servizi'), (m2.match(/class="servizio-card"/g) || []).length,
+  viste.slice(), sb, voceNav('servizi'), (m2.match(/class="servizio-card tono-/g) || []).length,
   m2.indexOf('onclick="vaiServizio(\'salvadanaio\')"') > 0 && m2.indexOf('onclick="vaiServizio(\'prova\')"') > 0,
   m2.indexOf('src="/assets/sbaratto-intestazione.webp"') > 0];
+// ...ognuna col suo tono e il suo bollino (chi non ne ha non ne mostra)
+out.Ftoni = [m2.indexOf('class="servizio-card tono-caldo" onclick="vaiServizio(\'salvadanaio\')"><span class="servizio-chip">Guadagna</span>') > 0,
+  m2.indexOf('class="servizio-card tono-blu" onclick="vaiServizio(\'prova\')"><span class="servizio-tit">') > 0];
 SERVIZI.push({k: 'terzo', vista: 'terzavista', vivo: () => true, titolo: 'Terzo', frase: 'f'});
 const m3 = mosaicoServiziHTML();
 out.F3 = [(m3.match(/servizio-card alta/g) || []).length, m3.indexOf('servizio-card alta') < m3.indexOf("vaiServizio('salvadanaio')"),
@@ -251921,6 +251924,8 @@ console.log(JSON.stringify(out));
     prova("...dal secondo servizio vivo la cella si chiama «Servizi», apre il "
           "mosaico (acceso sulla quarta), due card uguali col disegno",
           ["servizi", True, True, ["servizi"], 0, "aste", 2, True, True], r.get("F"))
+    prova("...ogni card col suo tono (caldo il salvadanaio) e il suo bollino («Guadagna»)",
+          [True, True], r.get("Ftoni"))
     prova("...dal terzo la prima card (il salvadanaio) e' l'alta a sinistra",
           [1, True, True], r.get("F3"))
     prova("...ogni card apre la sua pagina (un nome sconosciuto niente)",

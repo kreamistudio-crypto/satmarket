@@ -13142,26 +13142,48 @@
     margin:10px var(--pad) 0;padding:0;border-radius:50%;border:1px solid var(--line);
     background:var(--card);color:var(--ink);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
   .sb-scena{margin-top:14px}
-  /* I SERVIZI (9 dic 2026): il mosaico, card calde come le `.scena`,
-     due per riga; la prima alta a sinistra quando sono tre o piu' */
+  /* I SERVIZI (9 dic 2026): il mosaico, due per riga; la prima alta a
+     sinistra quando sono tre o piu'. Ogni card ha il suo carattere ma
+     SOBRIO (Andrea: «ognuna deve essere diversa», poi «i colori sono
+     troppo forti»): la base scura delle `.scena` e solo una sfumatura
+     del suo tono (`tono-caldo`, `tono-blu`, `tono-verde`), il bollino
+     grigio in alto; il disegno piccolo, mai tagliato dal bordo («il
+     salvadanaio è troppo grosso ed è troppo a destra») */
   .servizi-testa{display:flex;align-items:center;justify-content:space-between;margin:10px var(--pad) 0}
   .servizi-testa h2{margin:0;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:28px;color:var(--ink)}
   .servizi-testa .sb-pag-chiudi{margin:0}
   .servizi-mosaico{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px var(--pad) 0}
   .servizio-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;
-    min-height:172px;padding:14px;border-radius:24px;border:1px solid rgba(255,175,70,.22);text-align:left;
-    font:inherit;cursor:pointer;box-shadow:0 10px 24px rgba(0,0,0,.18);
-    background:radial-gradient(200px 200px at 88% 0,rgba(255,170,60,.5),transparent 65%),
-      linear-gradient(120deg,#2A1D0F 0%,#4A2D0E 55%,#8A4A0E 100%)}
+    min-height:172px;padding:14px;border-radius:24px;border:1px solid rgba(255,255,255,.08);text-align:left;
+    font:inherit;cursor:pointer;box-shadow:0 12px 26px rgba(0,0,0,.22);
+    background:radial-gradient(200px 200px at 88% 0,rgba(255,170,60,.38),transparent 65%),
+      linear-gradient(150deg,#2A1D0F 0%,#3E260D 60%,#5E340B 100%)}
   .servizio-card.alta{grid-row:span 2;min-height:356px}
-  .servizio-img{position:absolute;right:-8px;top:-6px;width:66%;max-height:104px;height:auto;object-fit:contain;object-position:right top;
-    filter:drop-shadow(0 10px 18px rgba(0,0,0,.5)) drop-shadow(0 0 20px rgba(255,150,40,.3))}
-  .servizio-card.alta .servizio-img{width:92%;max-height:none;right:-10px;top:40px}
-  .servizio-tit{position:relative;z-index:2;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:22px;
+  .servizio-chip{position:absolute;top:12px;left:12px;z-index:3;padding:3px 9px;border-radius:99px;
+    font-size:10.5px;font-weight:800;letter-spacing:.4px;text-transform:uppercase;
+    background:rgba(255,255,255,.10);color:#E9DCC8}
+  .servizio-img{position:absolute;z-index:1;right:12px;top:32px;width:56%;height:auto;max-height:84px;
+    object-fit:contain;object-position:right top;
+    filter:drop-shadow(0 10px 16px rgba(0,0,0,.5))}
+  .servizio-card.alta .servizio-img{width:72%;max-height:none;right:auto;left:14%;top:70px}
+  .servizio-tit{position:relative;z-index:2;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:23px;
     line-height:1;color:#FFF3E0;text-shadow:0 2px 12px rgba(0,0,0,.45)}
-  .servizio-tit .logo-sb{font-size:24px}
+  .servizio-tit .logo-sb{font-size:26px}
   .servizio-frase{position:relative;z-index:2;margin-top:4px;font-family:'Baloo 2',sans-serif;font-weight:700;
     font-size:12.5px;line-height:1.2;color:#F2C892}
+  .servizio-card.tono-caldo{border-color:rgba(255,175,70,.22)}
+  .servizio-card.tono-caldo .servizio-chip{color:#FFC27A}
+  .servizio-card.tono-caldo .servizio-img{filter:drop-shadow(0 12px 18px rgba(0,0,0,.5)) drop-shadow(0 0 18px rgba(255,150,40,.25))}
+  .servizio-card.tono-blu{border-color:rgba(140,170,230,.18);
+    background:radial-gradient(180px 180px at 88% 0,rgba(110,150,230,.28),transparent 65%),
+      linear-gradient(150deg,#161B2C 0%,#1C2340 60%,#26305A 100%)}
+  .servizio-card.tono-blu .servizio-frase{color:#AFBEE6}
+  .servizio-card.tono-blu .servizio-chip{color:#C8D4F4}
+  .servizio-card.tono-verde{border-color:rgba(120,210,170,.16);
+    background:radial-gradient(170px 170px at 85% 10%,rgba(80,190,140,.22),transparent 65%),
+      linear-gradient(150deg,#141C19 0%,#18261F 60%,#1E3328 100%)}
+  .servizio-card.tono-verde .servizio-frase{color:#A6D3BE}
+  .servizio-card.tono-verde .servizio-chip{color:#B9E6D1}
   .sb-scena .scena-tit .logo-sb{font-size:38px}
   /* (9 dic 2026, Andrea dalla produzione: «il maialino fosse leggermente
      più piccolo»; 146 px era «troppo grande», 122 «troppo piccolo»: «una
@@ -27657,14 +27679,16 @@ function toccaSwap(){
    stile delle `.scena`), ognuna col titolo, una frase e il disegno, e
    il tocco apre la pagina del servizio, che resta com'e'. Il primo
    servizio e' la card alta a sinistra, gli altri accanto e sotto, due
-   per riga (con due soli, due card uguali). Un servizio nuovo = una
-   riga qui (titolo e frase con l'ok di Andrea) e la sua vista nella
-   voce «aste» di `voceNav`. Bozze: /mnt/project-files/nav-salvadanaio/
-   mosaico-*.png */
+   per riga (con due soli, due card uguali). Ogni card ha il suo tono
+   (caldo, blu, verde: una sfumatura sulla base scura) e un bollino.
+   Un servizio nuovo = una riga qui (titolo, frase e bollino con l'ok di
+   Andrea) e la sua vista nella voce «aste» di `voceNav`. Bozza approvata
+   (21:17, «una roba del genere va bene»): /mnt/project-files/
+   nav-salvadanaio/card-sobrie*.png */
 const SERVIZI = [
   { k: 'salvadanaio', vista: 'sbaratto', vivo: () => cellaSbaratto(),
     titolo: '<span class="logo-sb">$<span class="b">B</span>aratto</span>',
-    frase: 'Metti i sats e guadagni',
+    frase: 'Metti i sats e guadagni', chip: 'Guadagna', tono: 'caldo',
     img: '/assets/sbaratto-intestazione.webp' },
 ];
 function serviziVivi(){
@@ -27674,7 +27698,9 @@ function serviziVivi(){
 function mosaicoServiziHTML(){
   const vivi = serviziVivi();
   return vivi.map((s, i) => '<button type="button" class="servizio-card'
-    + (i === 0 && vivi.length > 2 ? ' alta' : '') + '" onclick="vaiServizio(\'' + s.k + '\')">'
+    + (i === 0 && vivi.length > 2 ? ' alta' : '') + ' tono-' + (s.tono || 'caldo')
+    + '" onclick="vaiServizio(\'' + s.k + '\')">'
+    + (s.chip ? '<span class="servizio-chip">' + s.chip + '</span>' : '')
     + (s.img ? '<img class="servizio-img" src="' + s.img + '" alt="" onerror="this.remove()">' : '')
     + '<span class="servizio-tit">' + s.titolo + '</span>'
     + '<span class="servizio-frase">' + s.frase + '</span></button>').join('');
