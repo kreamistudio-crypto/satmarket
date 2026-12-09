@@ -36987,6 +36987,36 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   admin la aprono; nel client due mucchi di scelte
   (`assistenzaAllegati.mio` e `.adm`, `ASSISTENZA_CASELLA`), e quello
   dello staff si svuota cambiando conversazione.
+  RISPOSTE E REAZIONI (9 dic 2026, cantiere assistenza-reazioni; perché
+  in CANTIERI, «Risposte e reazioni nell'assistenza»): le stesse della
+  chat cifrata, ma qui senza busta — l'assistenza non è cifrata, e il
+  server tiene tutto in tre colonne di `assistenza`: `risposta_a` (l'id
+  del citato, della STESSA conversazione; 0 = nessuno), `reazione_admin`
+  e `reazione_utente` (una per parte, fra le sei di
+  `ASSISTENZA_REAZIONI`, uguali a `CHATSC_REAZIONI` per prova; '' =
+  nessuna). Stando sulla riga, fusione e cancellazione dell'account le
+  portano senza saperlo; i database di ieri le ricevono con un ALTER.
+  I due `POST` accettano `risposta` (`_risposta_assistenza`: un id storto
+  o d'un'altra conversazione, o la leva spenta, danno 0 e il messaggio
+  parte normale). Le reazioni: `POST /api/assistenza/reazione` e `POST
+  /api/admin/assistenza/{utente}/reazione` (`{messaggio, emoji}`, ''
+  toglie), giudice `_reagisci_assistenza`: 404 a leva spenta o su un
+  messaggio di un'altra conversazione, 400 fuori dalle sei, freno
+  `assistenza_reazione` 120/ora. SILENZIOSE: niente `notifica`, niente
+  pallino, l'elenco degli admin non si muove (lo fa l'ultima RIGA).
+  `_righe_assistenza` dà `r` (`{id, staff, testo, chi}`, il citato in
+  breve letto con un JOIN: regge anche oltre le trecento righe) e
+  `reazioni` (`{staff, utente}`, solo quelle messe); le due aperture
+  dicono la leva `CHAT_RISPOSTE` (`risposte`). Client: lo stesso menu e
+  le stesse pillole (`chatScMenuHTML`, `chatScPilloleHTML` col loro
+  parametro `fa`, il nome del gesto), la citazione
+  `citazioneAssistenzaHTML`, la striscia `strisciaAssistenzaHTML` nel
+  `div` `assistenzaRisp` / `assistenzaAdmRisp` della casella; il
+  ridisegno `ridisegnaRisposteAssistenza` rifà la lista e la striscia,
+  mai il campo. Stato per lato (`mio`, `adm`): `assistenzaRisposte` (la
+  leva), `assistenzaRisposta`, `assistenzaMenu`. Prove:
+  `prove_assistenza_risposte`, e la sezione «risposte e reazioni» di
+  `collaudo_assistenza`.
 - LO SWAP, L'INSTRADATORE (20 ott 2026, cantiere swap-instradatore;
   perché in CANTIERI, «Lo swap, l'instradatore»). La tappa 3 qui sopra è
   divisa: `swap/boltz.js` (il TIPO «boltz»: il motore della tappa 3 —

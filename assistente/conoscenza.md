@@ -958,7 +958,7 @@ Il mercatino gira su un server solo: se si fermasse, Barattolo si fermerebbe. Ma
 <!-- pezzo libro-129 | libro | sempre -->
 ## Libro · Parlare con una persona (1/4)
 
-Se nei NUMERI DI OGGI l'assistenza in app risulta disponibile, c'è anche una chat con lo staff dentro Barattolo: Profilo → Aiuto → «💬 Assistenza». Ognuno ha la sua conversazione; lo staff risponde col bollino 🛡️ e ti arriva un avviso quando c'è una risposta. Al messaggio si possono allegare fino a tre screenshot (il bottone «📎 Allega screenshot» sotto la casella, oppure sul computer Ctrl+V di uno screenshot copiato, senza salvarlo prima): li vedono solo lo staff e chi li ha mandati. Anche lo staff può rispondere con uno screenshot, che trovi nella stessa conversazione.
+Se nei NUMERI DI OGGI l'assistenza in app risulta disponibile, c'è anche una chat con lo staff dentro Barattolo: Profilo → Aiuto → «💬 Assistenza». Ognuno ha la sua conversazione; lo staff risponde col bollino 🛡️ e ti arriva un avviso quando c'è una risposta. Al messaggio si possono allegare fino a tre screenshot (il bottone «📎 Allega screenshot» sotto la casella, oppure sul computer Ctrl+V di uno screenshot copiato, senza salvarlo prima): li vedono solo lo staff e chi li ha mandati. Anche lo staff può rispondere con uno screenshot, che trovi nella stessa conversazione. Dal 9 dicembre 2026 (se nelle REGOLAZIONI «Risposte ed emoji nella chat» è accesa) anche qui si risponde a un messaggio e si lascia una reazione, come nelle chat degli scambi: tocca il messaggio e scegli 👍 ❤️ 😂 🙏 🔥 ⚡ oppure «↩️ Rispondi»; sopra il campo compare la striscia «↩️ Rispondi a Staff» (la ✕ annulla), e nel messaggio mandato la citazione sta in cima, toccandola si torna al messaggio citato. Una reazione per parte (la tua è arancione, ritoccando la stessa la togli) e non manda avvisi a nessuno. Qui non c'è il tasto 😊 delle emoji: si usano quelle della tastiera.
 
 Se l'assistente non basta, sotto ogni sua risposta c'è il bottone «🙋 Parla con una persona»: ti dà la chat privata di Barattolo (t.me/barattolostore?direct), dove risponde una persona dello staff. Se quel link ti apre il canale invece della chat: le chat private dei canali ci sono solo nelle versioni recenti di Telegram, quindi aggiorna l'app e riprova dal telefono; oppure apri il canale @barattolostore e cerca in fondo alla pagina il tasto per mandare un messaggio. Se ancora non va, scrivilo a Tappo (@TappoBarattoloBot): passa lui il messaggio allo staff. Per un problema con un ordine o uno scambio preciso, scrivi lì il numero dell'ordine e cosa è successo. Per una lite su un ordine coi sats in garanzia, la strada giusta resta la disputa, dalla pagina dell'ordine o dello scambio.
 
@@ -4265,3 +4265,11 @@ frase: Più sicuri nel P2P, anche coi nomi: chi si mette il nome di uno dello st
 dove: P2P → libro ordini, e «Chi ha pubblicato quest'ordine» nel foglio di un ordine.
 leva: NOME_DOPPIO_ATTIVO
 pubblico: sì
+
+<!-- pezzo novita-274 | novita -->
+## Novità · 2026-12-09 · assistenza-reazioni
+
+frase: Anche nell'Assistenza adesso puoi rispondere a un messaggio citandolo e lasciare una reazione: tocca il messaggio e scegli 👍 ❤️ 😂 🙏 🔥 ⚡ oppure «↩️ Rispondi».
+dove: Profilo → Aiuto → «💬 Assistenza» (tocco sul messaggio); per lo staff Amministrazione → «💬 Assistenza clienti».
+leva: CHAT_RISPOSTE (accesa di serie)
+pubblico: no

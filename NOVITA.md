@@ -1678,3 +1678,9 @@ frase: Più sicuri nel P2P, anche coi nomi: chi si mette il nome di uno dello st
 dove: P2P → libro ordini, e «Chi ha pubblicato quest'ordine» nel foglio di un ordine.
 leva: NOME_DOPPIO_ATTIVO
 pubblico: sì
+
+## 2026-12-09 · assistenza-reazioni
+frase: Anche nell'Assistenza adesso puoi rispondere a un messaggio citandolo e lasciare una reazione: tocca il messaggio e scegli 👍 ❤️ 😂 🙏 🔥 ⚡ oppure «↩️ Rispondi».
+dove: Profilo → Aiuto → «💬 Assistenza» (tocco sul messaggio); per lo staff Amministrazione → «💬 Assistenza clienti».
+leva: CHAT_RISPOSTE (accesa di serie)
+pubblico: no

@@ -3451,6 +3451,9 @@ FRENI = {
     "tappo_guarda": (60, 3600),       # «Tappo è qui?», per persona
     "tappo_oggetto": (40, 3600),      # indizi, oggetti presi e indossati, per persona
     "assistenza_staff": (120, 3600),  # risposte di un admin, per admin
+    # (9 dic 2026) le reazioni ai messaggi dell'assistenza: silenziose,
+    # ma ognuna e' una scrittura — chi tocca e ritocca non ci arriva
+    "assistenza_reazione": (120, 3600),  # reazioni, per persona
     # la mancia al venditore (14 nov 2026): ogni fattura e' una GET al
     # wallet di chi vende; il battito del foglio chiede a LUD-21 ogni 5 s
     "mancia": (20, 3600),             # fatture di mancia chieste, per persona
@@ -9945,7 +9948,16 @@ def init_db():
         -- ASSISTENZA_IMG_DIR (buste/assistenza) separati da virgola,
         -- '' = nessuno. Vedi
         -- «GLI SCREENSHOT ALL'ASSISTENZA».
-        immagini TEXT NOT NULL DEFAULT ''
+        immagini TEXT NOT NULL DEFAULT '',
+        -- RISPOSTE E REAZIONI (9 dic 2026, cantiere assistenza-reazioni):
+        -- `risposta_a` e' l'id del messaggio citato, della STESSA
+        -- conversazione (0 = nessuno); le reazioni sono una per parte,
+        -- lo staff tutto insieme (`reazione_admin`) e l'utente, fra le sei della chat
+        -- ('' = nessuna). Stanno sulla riga: unione e cancellazione
+        -- dell'account se le portano dietro senza saperlo.
+        risposta_a INTEGER NOT NULL DEFAULT 0,
+        reazione_admin TEXT NOT NULL DEFAULT '',
+        reazione_utente TEXT NOT NULL DEFAULT ''
     );
     CREATE INDEX IF NOT EXISTS idx_assistenza_utente ON assistenza(utente, id);
     CREATE TABLE IF NOT EXISTS assistenza_letture(
@@ -14637,6 +14649,15 @@ def init_db():
                     "immagini TEXT NOT NULL DEFAULT ''")
     except sqlite3.OperationalError:
         pass
+    # RISPOSTE E REAZIONI ALL'ASSISTENZA (9 dic 2026): le colonne per i
+    # database nati prima, una per volta (chi ne ha gia' una, ha le altre)
+    for colonna in ("risposta_a INTEGER NOT NULL DEFAULT 0",
+                    "reazione_admin TEXT NOT NULL DEFAULT ''",
+                    "reazione_utente TEXT NOT NULL DEFAULT ''"):
+        try:
+            con.execute(f"ALTER TABLE assistenza ADD COLUMN {colonna}")
+        except sqlite3.OperationalError:
+            pass
     for tabella in ("ordini", "rimborsi_asta", "pagamenti"):
         for colonna in ("payout_tentativi INTEGER DEFAULT 0",
                         "payout_ultimo INTEGER DEFAULT 0",
@@ -70216,6 +70237,14 @@ async def avvisi_app_letti(req: Request, x_tg_init_data: str = Header(""),
 ASSISTENZA_TESTO_MAX = 2000      # caratteri per messaggio
 ASSISTENZA_RIGHE_MAX = 300       # messaggi mostrati per conversazione
 ASSISTENZA_ELENCO_MAX = 300      # conversazioni nell'elenco degli admin
+# RISPOSTE E REAZIONI (9 dic 2026, cantiere assistenza-reazioni; Andrea:
+# «dai la possibilità anche nella chat dell'assistenza clienti di
+# mandare reazioni e di rispondere ad un messaggio»). Le stesse della
+# chat cifrata (CHATSC_REAZIONI nel telefono: una prova le tiene
+# uguali), con la stessa leva CHAT_RISPOSTE. Qui pero' non c'e' busta:
+# l'assistenza non e' cifrata, e citazione e reazione stanno in colonne.
+ASSISTENZA_REAZIONI = ("👍", "❤️", "😂", "🙏", "🔥", "⚡")
+ASSISTENZA_CITAZIONE_MAX = 140   # quanto del messaggio citato viaggia
 _CONTROLLO_ASSISTENZA = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 # IL PASSO 2 (5 nov 2026): l'avviso agli admin. A OGNUNO con `notifica`,
 # cioe' sul canale che ha scelto nel SUO profilo (Telegram, DM Nostr, o
@@ -70489,11 +70518,20 @@ def _assistenza_nuove(con, utente: int) -> int:
 
 def _righe_assistenza(con, utente: int, per_admin: bool) -> list:
     """I messaggi di una conversazione, dal piu' vecchio. Per l'utente
-    chi risponde e' «lo staff»; per gli admin anche il nome di chi."""
+    chi risponde e' «lo staff»; per gli admin anche il nome di chi.
+    RISPOSTE E REAZIONI (9 dic 2026, cantiere assistenza-reazioni): un
+    messaggio che ne cita un altro porta `r` — l'id, e il citato in
+    breve (di chi e', l'inizio del testo) letto QUI, cosi' la citazione
+    regge anche quando il citato e' uscito dai trecento; le reazioni
+    arrivano in `reazioni`, `{staff, utente}`, solo quelle messe."""
     righe = con.execute(
         "SELECT a.id, a.autore, a.admin, a.testo, a.quando, a.immagini, "
-        "u.nome "
+        "a.risposta_a, a.reazione_admin, a.reazione_utente, u.nome, "
+        "c.id AS c_id, c.admin AS c_admin, c.testo AS c_testo, "
+        "c.immagini AS c_immagini, cu.nome AS c_nome "
         "FROM assistenza a LEFT JOIN utenti u ON u.tg_id = a.autore "
+        "LEFT JOIN assistenza c ON c.id = a.risposta_a AND c.utente = a.utente "
+        "LEFT JOIN utenti cu ON cu.tg_id = c.autore "
         "WHERE a.utente=? ORDER BY a.id DESC LIMIT ?",
         (int(utente), ASSISTENZA_RIGHE_MAX)).fetchall()
     fuori = []
@@ -70503,8 +70541,87 @@ def _righe_assistenza(con, utente: int, per_admin: bool) -> list:
              "immagini": _nomi_immagini(r["immagini"])}
         if per_admin and r["admin"]:
             m["chi"] = r["nome"] or "Admin"
+        if r["risposta_a"]:
+            cit = {"id": int(r["risposta_a"])}
+            if r["c_id"]:
+                cit["staff"] = bool(r["c_admin"])
+                cit["testo"] = ((r["c_testo"] or "")[:ASSISTENZA_CITAZIONE_MAX]
+                                or ("📎 Screenshot" if _nomi_immagini(r["c_immagini"])
+                                    else ""))
+                if per_admin and r["c_admin"]:
+                    cit["chi"] = r["c_nome"] or "Admin"
+            m["r"] = cit
+        # la colonna dello staff si chiama `reazione_admin`, come `admin`:
+        # nessuna colonna col nome `staff` (la sentinella del bollino)
+        reaz = {k: r[c] for k, c in (("staff", "reazione_admin"),
+                                     ("utente", "reazione_utente")) if r[c]}
+        if reaz:
+            m["reazioni"] = reaz
         fuori.append(m)
     return fuori
+
+
+def _risposta_assistenza(con, utente: int, grezzo) -> int:
+    """L'id del messaggio citato, SOLO se sta nella stessa conversazione
+    e la leva CHAT_RISPOSTE e' accesa; sennò 0 e il messaggio parte come
+    uno normale (un id storto non ferma chi scrive, e non cita niente
+    di un altro)."""
+    if not CHAT_RISPOSTE or isinstance(grezzo, bool):
+        return 0
+    try:
+        mid = int(str(grezzo).strip())
+    except (TypeError, ValueError):
+        return 0
+    if mid <= 0 or mid > 2 ** 62:
+        return 0
+    r = con.execute("SELECT id FROM assistenza WHERE id=? AND utente=?",
+                    (mid, int(utente))).fetchone()
+    return int(r["id"]) if r else 0
+
+
+def _reazione_assistenza(grezza) -> str:
+    """PURA: una delle sei reazioni, scritta come la scrive Barattolo;
+    '' = tolta. Il segno variante (U+FE0F) non conta, come nel
+    telefono. Qualunque altra cosa: 400."""
+    if grezza is not None and not isinstance(grezza, str):
+        raise HTTPException(400, "Reazione non valida")
+    nuda = str(grezza or "").replace("\ufe0f", "").strip()
+    if not nuda:
+        return ""
+    for e in ASSISTENZA_REAZIONI:
+        if e.replace("\ufe0f", "") == nuda:
+            return e
+    raise HTTPException(400, "Reazione non valida")
+
+
+def _reagisci_assistenza(utente: int, staff: bool, d: dict) -> dict:
+    """La reazione di una parte (lo staff, tutto insieme, o l'utente) su
+    un messaggio della conversazione di `utente`. SILENZIOSA: niente
+    avviso, niente pallino, e la conversazione non cambia posto
+    nell'elenco degli admin («da rispondere» resta com'era)."""
+    if not CHAT_RISPOSTE:
+        raise HTTPException(404, "Not Found")
+    emoji = _reazione_assistenza(d.get("emoji"))
+    grezzo = d.get("messaggio")
+    try:
+        mid = 0 if isinstance(grezzo, bool) else int(str(grezzo).strip())
+    except (TypeError, ValueError):
+        mid = 0
+    if mid <= 0 or mid > 2 ** 62:
+        raise HTTPException(404, "Messaggio non trovato")
+    colonna = "reazione_admin" if staff else "reazione_utente"
+    con = db()
+    try:
+        cur = con.execute(f"UPDATE assistenza SET {colonna}=? "
+                          "WHERE id=? AND utente=?",
+                          (emoji, mid, int(utente)))
+        if cur.rowcount != 1:
+            raise HTTPException(404, "Messaggio non trovato")
+        con.commit()
+        righe = _righe_assistenza(con, utente, staff)
+    finally:
+        con.close()
+    return {"ok": True, "messaggi": righe}
 
 
 @app.get("/api/assistenza")
@@ -70525,7 +70642,9 @@ def assistenza_mia(x_tg_init_data: str = Header(""),
             con.commit()
     finally:
         con.close()
-    return {"messaggi": righe, "max": ASSISTENZA_TESTO_MAX}
+    # `risposte`: la leva CHAT_RISPOSTE (9 dic 2026), il menu sul messaggio
+    return {"messaggi": righe, "max": ASSISTENZA_TESTO_MAX,
+            "risposte": CHAT_RISPOSTE}
 
 
 @app.post("/api/assistenza")
@@ -70543,9 +70662,12 @@ async def assistenza_scrivi(req: Request, x_tg_init_data: str = Header(""),
     con = db()
     try:
         adesso = int(time.time())
+        # la citazione (9 dic 2026): solo un messaggio della SUA conversazione
+        risposta = _risposta_assistenza(con, user["id"], d.get("risposta"))
         con.execute("INSERT INTO assistenza(utente, autore, admin, testo, "
-                    "quando, immagini) VALUES(?,?,0,?,?,?)",
-                    (user["id"], user["id"], testo, adesso, ",".join(nomi)))
+                    "quando, immagini, risposta_a) VALUES(?,?,0,?,?,?,?)",
+                    (user["id"], user["id"], testo, adesso, ",".join(nomi),
+                     risposta))
         avvisa = _assistenza_da_avvisare(con, user["id"], adesso)
         con.commit()
         righe = _righe_assistenza(con, user["id"], False)
@@ -70564,6 +70686,17 @@ async def assistenza_scrivi(req: Request, x_tg_init_data: str = Header(""),
         asyncio.create_task(_avvisa_admin_assistenza(
             user["id"], nome, testo, avvisa=avvisa, immagini=nomi))
     return {"ok": True, "messaggi": righe}
+
+
+@app.post("/api/assistenza/reazione")
+async def assistenza_reazione(req: Request, x_tg_init_data: str = Header(""),
+                              barattolo_sessione: str = Cookie("")):
+    """La MIA reazione a un messaggio della MIA conversazione (9 dic
+    2026): `{messaggio, emoji}`, '' la toglie. Silenziosa."""
+    _assistenza_accesa()
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _frena("assistenza_reazione", user["id"])
+    return _reagisci_assistenza(user["id"], False, await leggi_json(req))
 
 
 @app.get("/api/assistenza/immagine/{nome}")
@@ -70667,7 +70800,8 @@ def assistenza_conversazione_admin(utente: int,
         con.close()
     return {"utente": str(u["tg_id"]), "nome": u["nome"] or "",
             "username": u["username"] or "", "negozio": u["negozio"] or "",
-            "messaggi": righe, "max": ASSISTENZA_TESTO_MAX}
+            "messaggi": righe, "max": ASSISTENZA_TESTO_MAX,
+            "risposte": CHAT_RISPOSTE}
 
 
 @app.post("/api/admin/assistenza/{utente}")
@@ -70691,10 +70825,12 @@ async def assistenza_rispondi_admin(utente: int, req: Request,
     try:
         _utente_assistenza(con, utente)
         nomi = _scrivi_immagini_assistenza(pronte)
+        # la citazione (9 dic 2026): solo un messaggio di QUESTA conversazione
+        risposta = _risposta_assistenza(con, utente, d.get("risposta"))
         con.execute("INSERT INTO assistenza(utente, autore, admin, testo, "
-                    "quando, immagini) VALUES(?,?,1,?,?,?)",
+                    "quando, immagini, risposta_a) VALUES(?,?,1,?,?,?,?)",
                     (int(utente), admin["id"], testo, int(time.time()),
-                     ",".join(nomi)))
+                     ",".join(nomi), risposta))
         # lo staff ha risposto: il prossimo messaggio riavvisa subito
         con.execute("DELETE FROM assistenza_avvisi WHERE utente=?",
                     (int(utente),))
@@ -70712,6 +70848,18 @@ async def assistenza_rispondi_admin(utente: int, req: Request,
                    "Trovi la risposta in Profilo → 💬 Assistenza.",
                    ("💬 Apri l'assistenza", f"{URL_PUBBLICO}/?assistenza=mia"))
     return {"ok": True, "messaggi": righe}
+
+
+@app.post("/api/admin/assistenza/{utente}/reazione")
+async def assistenza_reazione_admin(utente: int, req: Request,
+                                    x_tg_init_data: str = Header(""),
+                                    barattolo_sessione: str = Cookie("")):
+    """SOLO ADMIN: la reazione dello STAFF (una sola, per tutti gli
+    admin: l'ultima vince) a un messaggio della conversazione di
+    `utente` (9 dic 2026). Silenziosa: l'utente la vede quando apre."""
+    admin = _solo_admin_assistenza(x_tg_init_data, barattolo_sessione)
+    _frena("assistenza_reazione", admin["id"])
+    return _reagisci_assistenza(utente, True, await leggi_json(req))
 
 
 @app.post("/api/me/relay-dm/avvisato")
