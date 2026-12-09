@@ -2073,6 +2073,14 @@ NIP05_UTENTI_LIVELLO = "avviato"
 PROFILO_MIO_ATTIVO = True
 # ...un cambio approvato ogni tanti giorni (0 = nessun limite)
 PROFILO_MIO_GIORNI = 30
+# LA FOTO DOPPIA (9 dic 2026): chi usa la stessa foto di un account iscritto
+# prima (impronta dHash, anche a specchio) ha la foto nascosta, il bollino
+# «⚠️ Foto uguale a un altro account» e i suoi ordini P2P col premio fino al
+# tetto qui sotto (quelli oltre si nascondono dal libro). I moderatori
+# ricevono l'avviso e lo possono togliere. Accesa di serie.
+FOTO_DOPPIA_ATTIVO = True
+# ...il premio P2P massimo, in punti, per chi ha il bollino
+FOTO_DOPPIA_PREMIO_MAX = 3
 
 # --- I relay Nostr ----------------------------------------------------
 # Dove Barattolo scrive e legge su Nostr. Erano cinque elenchi scritti

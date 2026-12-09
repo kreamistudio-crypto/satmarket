@@ -1666,3 +1666,9 @@ frase: Compri un oggetto da chi preferisce ricevere on-chain? Adesso il conto ti
 dove: la cassa di un annuncio con «Preferisce ricevere on-chain», sotto «Spedizione».
 leva: nessuna
 pubblico: no
+
+## 2026-12-09 · foto-doppia
+frase: Più sicuri nel P2P: chi usa la stessa foto di un account iscritto prima ora ha la foto nascosta e il bollino «⚠️ Foto uguale a un altro account», e i suoi ordini P2P non possono avere un premio oltre il 3%. Se prendi un suo ordine, resta nella chat dello scambio, non aprire link e libera i sats solo quando vedi gli euro sul tuo conto.
+dove: P2P → libro ordini, e «Chi ha pubblicato quest'ordine» nel foglio di un ordine.
+leva: FOTO_DOPPIA_ATTIVO
+pubblico: sì

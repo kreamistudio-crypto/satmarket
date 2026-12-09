@@ -39924,6 +39924,37 @@ mai il kind 0 di nessuno: regola ferrea 2).
   non ce n'è uno, senza imporre la scelta; la cancellazione porta via i
   due file. Le foto hanno la forma `av_<negozio>_<millisecondi>.jpg`.
   Leve: `PROFILO_MIO_ATTIVO` (accesa di serie), `PROFILO_MIO_GIORNI` (30).
+- LA FOTO DOPPIA (9 dic 2026, cantiere foto-doppia; il caso «Gio»
+  segnalato da Jj). Chi usa la stessa foto di un account arrivato PRIMA
+  prende il bollino. L'impronta e' il dHash (9x8 grigi, 64 bit, hex 16) in
+  `utenti.foto_impronta`, quella a specchio in `foto_impronta_specchio`,
+  il file a cui si riferisce in `foto_impronta_di` (diverso da `avatar` =
+  da rifare), da quando c'e' in `foto_impronta_dal` (la migrazione lo
+  scrive = `registrato`). Il giro e' `_giro_foto_doppie_sync` nell'orologio
+  (ogni 10 min, `giro_foto_doppie`): rifa' le impronte cambiate, toglie il
+  bollino a chi non copia piu' nessuno, lo mette a chi ha una foto uguale
+  (`foto_uguali`: <= `FOTO_DOPPIA_DISTANZA` bit, mai le tinte unite) a
+  quella di uno con `_chiave_anzianita` minore — mai allo staff, mai a chi
+  ha la foto spenta da se'. Il bollino: `foto_doppia_di` (il tg_id del
+  piu' vecchio), `avatar_scelta='nessuna'` (le SELECT pubbliche non si
+  toccano) e la scelta di prima in `foto_doppia_scelta`; `foto_doppia_ok`
+  e' l'impronta che il moderatore ha detto buona. Moderatori: avviso nel
+  topic «moderazione» coi tasti `fd:ok|no|altro:{tg_id}`
+  (`decidi_foto_doppia`). Il tetto `FOTO_DOPPIA_PREMIO_MAX` (3): giudice
+  `premio_oltre_foto_doppia` (la convenienza della card,
+  `_convenienza_nuovo_p2p`) e `oltre_foto_doppia_oc` per l'on-chain. Dove
+  morde: il volto (`foto_doppia` in `_facce_ordini_p2p`, `_volti_persone`,
+  il `_rep` on-chain), la presa (`_posso_prendere_p2p`, motivo
+  `foto_doppia`; `p2p_onchain_cancelli_presa`), gli avvisi 🔔
+  (`_accoda_nuovi_p2p`), il libro on-chain (`_p2p_onchain_libro`), la
+  pubblicazione on-chain (400 `MSG_FOTO_DOPPIA_PUBBLICA`), il selettore
+  della foto (409), `_applica_mio` (la «Mia» resta nascosta). Il libro
+  Lightning viene dai relay: lo filtra il client (`nascostoPerFotoDoppiaP2P`
+  in libro, home e Paga in euro) e le tre partenze di `new-order` passano
+  da `fotoDoppiaFermaP2P` (/api/me: `foto_doppia`, `foto_doppia_premio_max`).
+  Ogni ordine nascosto si dice ai moderatori UNA volta
+  (`_nascosti_foto_doppia_sync`, tabella `foto_doppia_nascosti`). Leve:
+  `FOTO_DOPPIA_ATTIVO` (accesa di serie), `FOTO_DOPPIA_PREMIO_MAX` (3).
 - «CERCO», LE RICHIESTE DI CHI CERCA (25 nov 2026, cantiere richieste):
   chi non trova una cosa la scrive (`testo` 4-140, categoria, budget
   facoltativo in UNA valuta: `budget_sats` oppure `budget_eur`, col
