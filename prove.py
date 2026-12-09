@@ -54425,7 +54425,9 @@ def prove_prezzo_accordo():
     # della cassa (`onchainOrdineDallaCassa`), che ora porta l'offerta.
     # L'undicesimo (9 dic 2026, cantiere carrello-commissione) e' «Continua»
     # di $₿aratto dal carrello, che manda le righe come startBuySet.
-    prova("...e lo scavalcano gli undici che parlano col server", 11,
+    # Il dodicesimo (9 dic 2026, sera) e' «Continua» sul salvadanaio dal
+    # carrello (`viaEuroContinuaSd`), con le stesse righe.
+    prova("...e lo scavalcano i dodici che parlano col server", 12,
           len([1 for r in mini.split("\n")
                if "offertaAccettataPer(" in r and ", true)" in r]))
 
@@ -232672,15 +232674,15 @@ def prove_giroconto_interno():
     cmp = pezzo("compra")
     # (9 dic 2026, cantiere carrello-commissione) ...o per un carrello a
     # righe, con la leva del consiglio e la porta di $₿aratto aperta a chi
-    # compra; mai col salvadanaio
+    # compra; dalla sera del 9 dic anche col salvadanaio (scelta di Andrea)
     prova("la cassa: metodo «giroconto» solo a porta aperta, per un oggetto "
-          "o per un carrello (leva e porta di chi compra), mai salvadanaio+carrello",
+          "o per un carrello (leva e porta di chi compra), salvadanaio compreso",
           True, 'giroconto = d.get("metodo") == "giroconto"' in cmp
           and 'if giroconto and (not giroconto_attivo() or not (\n'
               '            d.get("annuncio_id")\n'
               '            or (giroconto_set and globals().get("SBARATTO_CONSIGLIO", False)\n'
               '                and via_euro_ammesso(user["id"])))):' in cmp
-          and 'if salvadanaio and (giroconto_set or not' in cmp)
+          and 'if salvadanaio and not (salvadanaio_attivo() and via_euro_ammesso(user["id"])):' in cmp)
     prova("...solo sulla cassaforte nodo e sotto il tetto (se c'e'), PRIMA "
           "della fattura", True,
           cmp.index("cf != CASSAFORTE_NODO\n                      or 0 < GIROCONTO_TETTO_SATS < sats_giroconto")
@@ -237306,9 +237308,8 @@ console.log(JSON.stringify(r));
           and "return _Cassaforte(nome, LNBITS_NODO_URL, chiave, chiave)" in cc)
     prova("compra: il salvadanaio passa solo dalla porta di «Non hai sats?», a leva accesa",
           True, 'sd_conto = d.get("salvadanaio") if giroconto else None' in cp
-          # (9 dic 2026) ...e mai col carrello a righe
-          and "if salvadanaio and (giroconto_set or not (salvadanaio_attivo()\n"
-              "                                              and via_euro_ammesso(user[\"id\"]))):" in cp)
+          # (9 dic 2026, sera) ...anche col carrello a righe (Andrea)
+          and "if salvadanaio and not (salvadanaio_attivo() and via_euro_ammesso(user[\"id\"])):" in cp)
     prova("compra: le letture PRIMA della fattura, il blocco DOPO l'INSERT, nello "
           "stesso tratto senza await, e se il saldo non basta piu' l'ordine non nasce",
           True,
@@ -237485,8 +237486,8 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
     off = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")   # (7 dic 2026, sbaratto-usdt)
     prova("le offerte dei salvadanai entrano nella STESSA scelta del libro, e "
           "bastano anche a libro muto", True,
-          # (9 dic 2026) ...fuori dal carrello di un negozio
-          "const sd = !carrello && typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];" in off
+          # (9 dic 2026, sera) ...anche nel carrello di un negozio
+          "const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];" in off
           # (7 dic 2026) ...o i soli salvadanai on-chain
           and "if (!p2pLibro && !sd.length && !so) return null;" in off
           and "viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats," in off
@@ -237497,7 +237498,8 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
           "e apre la pagina dell'ordine", True,
           "if (viaEuroSdId(s.id)) return viaEuroContinuaSd(s);"
           in _fn_js(mini, "async function viaEuroContinua(){")
-          and "{metodo: 'giroconto', sats_giroconto: viaEuroSats - sconto," in cont
+          # (9 dic 2026, sera) nel carrello senza lo sconto di chi vende
+          and "{metodo: 'giroconto', sats_giroconto: viaEuroSats - (set ? 0 : sconto)," in cont
           and "salvadanaio: viaEuroSdId(s.id), euro: s.euro, metodo_euro: s.metodo});" in cont
           and "eseguiPresaP2P" not in cont and "openOrder(d.ordine_id)" in cont)
     prova("«Ho inviato gli euro» di un ordine del salvadanaio va al server, e "
@@ -251989,10 +251991,14 @@ function viaEuroPerSat(){ return PER; }
 function viaEuroFiat(o){ return o.fiat; }
 function viaEuroSegno(o){ return '€'; }
 // IL LIBRO FINTO: sotto i 103 € il 14%, da 103 a 300 € il 5%, oltre niente.
-// Fuori dal carrello (la cassa di un articolo) c'e' anche un salvadanaio
-// all'1% fino a 60 €: il consiglio NON deve contarlo (il carrello non lo usa)
+// Fuori dal carrello (la cassa di un articolo) c'e' anche lo sconto di chi
+// vende, all'1% fino a 60 €: il consiglio NON deve contarlo (il carrello non
+// lo usa). Le valute chieste si segnano: il consiglio cerca in quella
+// dell'offerta (euro o USDT)
 let modello = b => b < 103 ? 14 : b <= 300 ? 5 : null;
+let valuteChieste = [];
 function viaEuroOffertaIn(sats, valuta){
+  if (viaEuroCarrello && valuteChieste.indexOf(valuta) < 0) valuteChieste.push(valuta);
   const base = sats * PER;
   let pct = modello(base);
   if (!viaEuroCarrello && base <= 60) pct = 1;
@@ -252009,9 +252015,9 @@ const o57 = viaEuroOffertaIn(57000, 'EUR');
 viaEuroCarrello = false;
 const c = sbarattoConsiglio(57000, o57);
 out.A = c && [Math.round(c.ora), Math.round(c.poi), c.cifra, c.manca, c.segno, viaEuroCarrello];
-// B) dalla cassa di un articolo da 50 € col salvadanaio all'1%: niente
-//    consiglio (il 5% del carrello non e' meno), e il consiglio non usa il
-//    salvadanaio
+// B) dalla cassa di un articolo da 50 € con lo sconto all'1%: niente
+//    consiglio (il 5% del carrello non e' meno), e il consiglio non usa lo
+//    sconto
 out.B = sbarattoConsiglio(50000, viaEuroOffertaIn(50000, 'EUR'));
 // C) gia' al 5%: niente da consigliare
 viaEuroCarrello = true;
@@ -252023,6 +252029,14 @@ viaEuroCarrello = true;
 out.D = sbarattoConsiglio(57000, viaEuroOffertaIn(57000, 'EUR'));
 viaEuroCarrello = false;
 modello = b => b < 103 ? 14 : b <= 300 ? 5 : null;
+// H) pagando in USDT il consiglio cerca negli USDT, e la cifra e' in USDT
+valuteChieste = [];
+viaEuroCarrello = true;
+const u57 = viaEuroOffertaIn(57000, 'USDT');
+viaEuroCarrello = false;
+valuteChieste = [];
+const cu = sbarattoConsiglio(57000, u57);
+out.H = cu && [Math.round(cu.ora), Math.round(cu.poi), cu.cifra, cu.manca, valuteChieste.join(',')];
 // E) la leva spenta: niente consiglio, niente bollino
 mySbarattoConsiglio = false;
 out.E = [sbarattoConsiglio(57000, o57), sbarattoCommBollino(o57, 57000), sbarattoFilo(57000, o57, 'cassa')];
@@ -252071,8 +252085,11 @@ console.log(JSON.stringify(out));
         # il 5% del libro costa il 5,8%: il filo dice il numero vero
         prova("il consiglio: da 57 € al 14% il 5,8% da 103 €, mancano 46 € (e "
               "la leva del carrello torna com'era)", [14, 6, 103, 46, "€", False], r.get("A"))
-        prova("...non conta il salvadanaio della cassa di un articolo (il "
+        prova("...non conta lo sconto della cassa di un articolo (il "
               "carrello non lo usa): all'1% niente filo", None, r.get("B"))
+        prova("...pagando in USDT cerca solo negli USDT (9 dic 2026, sera, "
+              "Andrea: «anche per chi vende sats per USDT»)",
+              [14, 6, 103, 46, "USDT"], r.get("H"))
         prova("...gia' al prezzo piu' basso niente filo, e nemmeno se scende "
               "solo di due punti", [None, None], [r.get("C"), r.get("D")])
         prova("...con la leva spenta niente consiglio, bollino o filo",
@@ -252099,9 +252116,9 @@ console.log(JSON.stringify(out));
 
     # --- le cuciture nella app ---------------------------------------------
     oi = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
-    prova("nel carrello niente salvadanai, niente on-chain, niente sconto di "
-          "chi vende, e solo con la leva", True,
-          "const sd = !carrello && " in oi and "const so = !carrello && " in oi
+    prova("nel carrello niente on-chain, niente sconto di chi vende, e solo "
+          "con la leva; i salvadanai si' (9 dic 2026, sera)", True,
+          "const sd = !carrello && " not in oi and "const so = !carrello && " in oi
           and "carrello ? null : viaEuroSconto()" in oi
           and "|| (!carrello && (p2pLibro || so) ? viaEuroOffertaOc(" in oi
           and "if (carrello && !mySbarattoConsiglio) return null;" in oi)
@@ -252149,15 +252166,36 @@ console.log(JSON.stringify(out));
           < cset.index("if not giroconto_cifra_giusta(totale, sats_g, cambio_noto_ora()):")
           < cset.index("totale = sats_g")
           < cset.index("inv = await crea_invoice_escrow(")
-          and '**({"expiry": GIROCONTO_FATTURA_SECONDI} if giroconto' in cset)
+          and '**({"expiry": vita_giroconto} if giroconto' in cset
+          and "vita_giroconto = (SALVADANAIO_FATTURA_SECONDI if sd_prep\n"
+              "                      else GIROCONTO_FATTURA_SECONDI)" in cset)
     prova("...l'ordine si scrive la scadenza e lo scambio che lo salda, nella "
           "stessa transazione", True,
           cset.index("INSERT INTO ordini(cassaforte,annuncio_id,compratore_id,venditore_id,\"")
-          < cset.index("(adesso + GIROCONTO_FATTURA_SECONDI, ordine_id))")
+          < cset.index("(adesso + vita_giroconto, ordine_id))")
           < cset.rindex("con.commit()")
           and cset.index("ordine_id = con.execute(\"SELECT last_insert_rowid() AS i\")")
           < cset.index('_lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)')
           < cset.rindex("con.commit()"))
+    # IL SALVADANAIO SUL CARRELLO (9 dic 2026, sera, card di Andrea «Sì,
+    # anche dal salvadanaio»): le stesse funzioni e lo stesso patto del mono
+    prova("il carrello anche dal Salvadanaio: le letture PRIMA della fattura, "
+          "il blocco dei sats DOPO l'INSERT e prima del commit (se non basta "
+          "piu' l'ordine non nasce), poi il bot a chi paga", True,
+          cset.index('sd_conto = d.get("salvadanaio") if giroconto else None')
+          < cset.index("sd_prep = salvadanaio_prepara(")
+          < cset.index("inv = await crea_invoice_escrow(")
+          < cset.index("INSERT INTO ordini(cassaforte,annuncio_id,compratore_id,venditore_id,\"")
+          < cset.index('if sd_prep and not salvadanaio_blocca(con, sd_prep, ordine_id, user["id"]):')
+          < cset.rindex("con.commit()")
+          < cset.index("await notifica_ordine(user[\"id\"], ordine_id, testo_sd, _bottone_via_euro(ordine_id))")
+          and 'testo_sd = p2p_usdt_frase(testo_sd)' in cset)
+    cont_sd = _fn_js(mini, "async function viaEuroContinuaSd(s){")
+    prova("...e dalla app «Continua» sul salvadanaio manda le righe del "
+          "carrello, senza lo sconto di chi vende", True,
+          "const set = !!(acqDati && acqDati.tipo === 'set') && viaEuroNelCarrello();" in cont_sd
+          and "sats_giroconto: viaEuroSats - (set ? 0 : sconto)," in cont_sd
+          and "{righe: [...setScelte].map(([id, qta]) => ({annuncio_id: id, quantita: qta," in cont_sd)
     # i pezzi di un carrello in attesa dello scambio restano prenotati
     amb = {"time": time}
     exec(pezzo("_riservati"), amb)

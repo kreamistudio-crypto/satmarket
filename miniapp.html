@@ -43740,7 +43740,8 @@ function aggiornaBarraPacco(){
   paccoFilo(tot);
 }
 /* IL FILO DI LUCE NEL CARRELLO (9 dic 2026): con le regole del carrello
-   (solo Lightning, niente salvadanai, niente sconto), a chi paga in euro.
+   (solo Lightning, libro o salvadanai, niente sconto), a chi paga in euro
+   o in USDT.
    Senza il libro lo si legge e si ridisegna. */
 function paccoFilo(tot){
   const box = el('paccoFilo');
@@ -96599,10 +96600,11 @@ let mySbarattoConsiglio = false;  // bollino, filo e carrello (9 dic 2026, carre
 let viaEuroSats = 0;        // il totale dell'ordine dell'ultima porta accesa
 let viaEuroLibroTentato = 0;
 /* IL CARRELLO DI UN NEGOZIO (9 dic 2026, cantiere carrello-commissione):
-   acceso mentre la cassa e' quella del carrello. Il carrello paga SOLO
-   con un ordine Lightning del libro: niente salvadanai, niente on-chain,
-   niente sconto di chi vende (lo sconto e' di un articolo, il carrello ne
-   ha tanti) — il server fa lo stesso conto. */
+   acceso mentre la cassa e' quella del carrello. Il carrello paga con un
+   ordine Lightning del libro o (9 dic 2026, sera) con un Salvadanaio
+   $₿aratto, in euro o in USDT: niente on-chain, niente sconto di chi
+   vende (lo sconto e' di un articolo, il carrello ne ha tanti) — il
+   server fa lo stesso conto. */
 let viaEuroCarrello = false;
 function viaEuroNelCarrello(){
   return viaEuroCarrello || !!(acqDati && acqDati.tipo === 'set'
@@ -97273,7 +97275,9 @@ function viaEuroOffertaIn(sats, valuta){
   if (carrello && !mySbarattoConsiglio) return null;
   /* I SALVADANAI DI VENDITA (4 dic 2026) entrano nella stessa scelta,
      vestiti da ordini del libro: bastano loro, anche se il libro tace */
-  const sd = !carrello && typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];
+  /* (9 dic 2026, sera) anche nel carrello di un negozio: il libro era
+     senza venditori in euro, e il carrello non pagava mai */
+  const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, sats) : [];
   /* ...e quelli on-chain (7 dic 2026), per un oggetto pagato on-chain */
   const so = !carrello && typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) ? sdOcOfferte.length : 0;
   if (!p2pLibro && !sd.length && !so) return null;
@@ -98597,12 +98601,20 @@ async function viaEuroContinuaSd(s){
      scelta mostrata (`viaEuroScelto` porta solo id, cifra e metodo) */
   const off = viaEuroOfferta(viaEuroSats);
   const sconto = off && off.id === s.id ? Math.max(0, Number(off.scontoSats) || 0) : 0;
-  const offAcc = offertaAccettataPer(l.id, true);
-  const corpo = Object.assign({annuncio_id: l.id,
+  /* IL CARRELLO DI UN NEGOZIO (9 dic 2026, sera): le righe come
+     startBuySet, accordo o codice compresi (lo sconto non c'e') */
+  const set = !!(acqDati && acqDati.tipo === 'set') && viaEuroNelCarrello();
+  const offAcc = set ? null : offertaAccettataPer(l.id, true);
+  const accId = set ? (acqDati.accordoId || 0) : 0;
+  const corpo = Object.assign(set
+      ? {righe: [...setScelte].map(([id, qta]) => ({annuncio_id: id, quantita: qta,
+           offerta_id: accId ? 0 : (offertaAccettataPer(id, true)?.id || 0)}))}
+      : {annuncio_id: l.id,
                                quantita: (acqDati && acqDati.qta) || qtaScelta,
                                offerta_id: offAcc ? offAcc.id : 0},
-                              corpoConsegna(), corpoCodiceSconto(),
-                              {metodo: 'giroconto', sats_giroconto: viaEuroSats - sconto,
+                              corpoConsegna(),
+                              accId ? {offerta_carrello_id: accId} : corpoCodiceSconto(),
+                              {metodo: 'giroconto', sats_giroconto: viaEuroSats - (set ? 0 : sconto),
                                salvadanaio: viaEuroSdId(s.id), euro: s.euro, metodo_euro: s.metodo});
   chiudiFoglioP2P('viaEuroSheet');
   /* dal foglio del QR: la fattura da 15 minuti la sostituisce il server */

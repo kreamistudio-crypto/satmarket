@@ -58860,10 +58860,25 @@ async def _compra_set(user: dict, d: dict) -> dict:
             con.close()
             raise HTTPException(409, "Giroconto: cifra fuori misura")
         totale = sats_g
+    # IL SALVADANAIO $₿ARATTO anche sul carrello (9 dic 2026, sera): le
+    # letture qui, prima della fattura; il blocco dei sats dopo l'INSERT,
+    # nel tratto senza await (le stesse funzioni del mono)
+    sd_conto = d.get("salvadanaio") if giroconto else None
+    sd_prep = None
+    if sd_conto is not None:
+        try:
+            sd_prep = salvadanaio_prepara(
+                con, sd_conto, user["id"], totale, d.get("euro"),
+                str(d.get("metodo_euro") or ""), _fee_p2p_ora(), cambio_noto_ora)
+        except HTTPException:
+            con.close()
+            raise
+    vita_giroconto = (SALVADANAIO_FATTURA_SECONDI if sd_prep
+                      else GIROCONTO_FATTURA_SECONDI)
     inv = await crea_invoice_escrow(
         totale, f"Barattolo escrow set: {primo[:25]} +{len(righe) - 1} "
                 f"({len(righe)} oggetti)", cassaforte=cf,
-        **({"expiry": GIROCONTO_FATTURA_SECONDI} if giroconto
+        **({"expiry": vita_giroconto} if giroconto
            else globals().get("_mhold_kw", lambda c: {})(cf)))
     # Il ricontrollo che fa fede, per OGNI riga (il patto del mono:
     # da qui all'INSERT nessun await, e nessun DML prima — l'offerta
@@ -58961,7 +58976,13 @@ async def _compra_set(user: dict, d: dict) -> dict:
     # mono: stessa transazione, niente await
     if giroconto:
         con.execute("UPDATE ordini SET fattura_scade=? WHERE id=?",
-                    (adesso + GIROCONTO_FATTURA_SECONDI, ordine_id))
+                    (adesso + vita_giroconto, ordine_id))
+        # il salvadanaio blocca i sats nello stesso colpo (come nel mono):
+        # se il saldo non basta piu' l'ordine non nasce
+        if sd_prep and not salvadanaio_blocca(con, sd_prep, ordine_id, user["id"]):
+            con.rollback()
+            con.close()
+            raise HTTPException(409, "Questa offerta non c'è più: riprova")
         _lega_via_euro(con, d.get("p2p_ordine"), user["id"], ordine_id)
     for r in righe:
         con.execute(
@@ -58989,6 +59010,18 @@ async def _compra_set(user: dict, d: dict) -> dict:
                     (",".join(str(i) for i in nate_da), ordine_id))
     con.commit()
     con.close()
+    if sd_prep:
+        # come nel mono: due account insieme si annotano, e il bot dice
+        # subito a chi paga dove mandare gli euro
+        annota_insieme(user["id"], sd_prep["venditore"], "acquisto dal salvadanaio",
+                       f"ordine #{ordine_id}")
+        testo_sd = _testo_via_euro(
+            "recapito", "",
+            cifra=salvadanaio_soldi(sd_prep["euro"], sd_prep["fiat"]),
+            minuti=SALVADANAIO_INVIO_S // 60)
+        if sd_prep["fiat"] == "USDT":
+            testo_sd = p2p_usdt_frase(testo_sd)
+        await notifica_ordine(user["id"], ordine_id, testo_sd, _bottone_via_euro(ordine_id))
     # La taglia stimata del pacco unico: informativa, solo con la
     # spedizione (il ritiro non fa pacchi)
     stima = (stima_taglia_set([(tutti[aid]["taglia_pacco"], qta)
@@ -60298,8 +60331,10 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     giroconto = d.get("metodo") == "giroconto"
     # ...e dal 9 dic 2026 (cantiere carrello-commissione) anche il
     # CARRELLO di un negozio: una fattura per tutte le righe, saldata da
-    # UN ordine Lightning del libro. Niente salvadanaio (si salda un
-    # oggetto alla volta) e niente sconto di chi vende (e' di un articolo).
+    # UN ordine Lightning del libro o da UN Salvadanaio $₿aratto (dalla
+    # sera del 9 dic 2026: il libro era senza venditori in euro, e senza
+    # il salvadanaio il carrello non pagava mai), niente on-chain e niente
+    # sconto di chi vende (e' di un articolo).
     giroconto_set = (giroconto and not d.get("annuncio_id")
                      and isinstance(d.get("righe"), list))
     if giroconto and (not giroconto_attivo() or not (
@@ -60319,8 +60354,7 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # vede subito dove mandare gli euro. Vedi «IL SALVADANAIO DI VENDITA».
     sd_conto = d.get("salvadanaio") if giroconto else None
     salvadanaio = sd_conto is not None
-    if salvadanaio and (giroconto_set or not (salvadanaio_attivo()
-                                              and via_euro_ammesso(user["id"]))):
+    if salvadanaio and not (salvadanaio_attivo() and via_euro_ammesso(user["id"])):
         raise HTTPException(400, "Giroconto non disponibile")
     # Il SET (lug 2026): col body a righe si passa dal ramo dedicato;
     # con annuncio_id tutto e' l'acquisto di sempre, byte per byte.
