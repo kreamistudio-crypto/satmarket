@@ -12685,11 +12685,44 @@ def init_db():
                     # Una dichiarazione, non una verifica. Esce da
                     # /api/me col SELECT *: chi entra da un telefono nuovo
                     # non se lo sente richiedere.
-                    "maggiorenne_il INTEGER DEFAULT 0"):
+                    "maggiorenne_il INTEGER DEFAULT 0",
+                    # LA FOTO DOPPIA (9 dic 2026, cantiere foto-doppia):
+                    # l'impronta della foto (dHash a 64 bit, in esadecimale,
+                    # e quella della foto a specchio), il file da cui e'
+                    # stata presa (cambia → si rifa'), da quando quella foto
+                    # e' qui, e il segno: `foto_doppia_di` = il tg_id
+                    # dell'account PIU' VECCHIO con la stessa foto (0 =
+                    # nessun bollino), la scelta della foto di prima (torna
+                    # quando il bollino se ne va), l'impronta che un
+                    # moderatore ha detto buona, e quando e' scattato.
+                    # Il giudice e' `_giro_foto_doppie_sync`.
+                    "foto_impronta TEXT DEFAULT ''",
+                    "foto_impronta_specchio TEXT DEFAULT ''",
+                    "foto_impronta_di TEXT DEFAULT ''",
+                    "foto_doppia_di INTEGER DEFAULT 0",
+                    "foto_doppia_scelta TEXT DEFAULT ''",
+                    "foto_doppia_ok TEXT DEFAULT ''",
+                    "foto_doppia_il INTEGER DEFAULT 0"):
         try:
             con.execute(f"ALTER TABLE utenti ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
             pass
+    # ...e DA QUANDO quella foto e' qui (9 dic 2026, foto-doppia), a parte
+    # perche' la sua nascita fa una cosa in piu': per le foto che ci sono
+    # GIA' nessuno sa quando sono arrivate, e allora vale la data
+    # d'iscrizione (1 per chi non ce l'ha: i piu' vecchi di tutti). Dopo
+    # questa riga ogni foto nuova si timbra con l'ora in cui il giro la
+    # vede. Senza il timbro di partenza, al primo giro tutte le foto di
+    # oggi sarebbero «arrivate adesso», e il piu' vecchio lo deciderebbe
+    # il caso.
+    try:
+        con.execute("ALTER TABLE utenti ADD COLUMN "
+                    "foto_impronta_dal INTEGER DEFAULT 0")
+        con.execute("UPDATE utenti SET foto_impronta_dal = CASE WHEN "
+                    "COALESCE(registrato,0)>0 THEN registrato ELSE 1 END "
+                    "WHERE COALESCE(avatar,'')!=''")
+    except sqlite3.OperationalError:
+        pass
     # I COSTI DA DIRE DI UN NEGOZIO COLLEGATO (set 2026): 1 = nato senza
     # costi di spedizione, e il giro non lo legge finche' non arrivano
     # (vedi `salva_connettore`). Le righe di ieri nascono a 0: i negozi
@@ -32708,6 +32741,9 @@ async def gestisci_callback(cb: dict):
     if azione == "pm":
         # la tastiera ✅/❌ del nome e della foto scelti (solo moderatori)
         return await callback_profilo_mio(cb, token)
+    if azione == "fd":
+        # i tre tasti della foto doppia (9 dic 2026, solo moderatori)
+        return await callback_foto_doppia(cb, token)
     if azione == "lp":
         # il link di pagamento: «⛔ Ferma» sulle 72 ore (moderatori)
         return await callback_link_pagamento(cb, token)
@@ -50374,6 +50410,18 @@ def _leve_stato():
                          "gia' un nome approvato lo tiene"),
             _leva("...un cambio ogni (giorni)", "PROFILO_MIO_GIORNI",
                   PROFILO_MIO_GIORNI),
+            # LA FOTO DOPPIA (9 dic 2026, cantiere foto-doppia): accesa di
+            # serie, nessun segreto
+            _leva("Bollino a chi copia la foto di un altro",
+                  "FOTO_DOPPIA_ATTIVO", bool(FOTO_DOPPIA_ATTIVO),
+                  acceso="chi usa la stessa foto di un account iscritto "
+                         "prima ha la foto nascosta, il bollino «⚠️ Foto "
+                         "uguale a un altro account» e il premio P2P fino "
+                         "al tetto; i moderatori ricevono l'avviso",
+                  spento="nessun bollino e nessun tetto; i segni restano "
+                         "salvati e tornano a leva riaccesa"),
+            _leva("...premio P2P massimo col bollino (%)",
+                  "FOTO_DOPPIA_PREMIO_MAX", FOTO_DOPPIA_PREMIO_MAX),
         ]},
         {"gruppo": "🔥 Serie dei giorni", "voci": [
             # LA SERIE DEI GIORNI (17 nov 2026, cantiere serie-giorni):
@@ -67803,6 +67851,494 @@ def _riprova_avatar_presto(tg_id: int):
     con.close()
 
 
+# ------------- LA FOTO DOPPIA (9 dic 2026, cantiere foto-doppia) -------------
+# IL CASO VERO: Jj ci segnala «Gio», Lv. 1, con la foto profilo di un suo
+# membro fidato (Ff_Nakamoto, anche lui su Barattolo) e un ordine P2P al
+# 10% piu' conveniente — l'esca di chi vuole farsi prendere l'ordine e
+# poi portare l'altro fuori da Barattolo. Andrea: niente ban (rifarsi un
+# account non costa niente, il caso Lollo), niente freni per i nuovi
+# (anche Ff_Nakamoto e' nuovo QUI, e mette premi alti), ma un bollino
+# SOLO a chi usa la foto di un account piu' vecchio, la sua foto
+# nascosta e il premio entro FOTO_DOPPIA_PREMIO_MAX.
+# COME SI RICONOSCE LA FOTO: non il file (ogni giro del social lo
+# riscarica con un nome nuovo) ma la sua IMPRONTA — il dHash: il
+# francobollo ridotto a 9x8 grigi, e per ogni riga «il puntino e' piu'
+# chiaro del vicino a destra?», 64 si' e no. Due foto con l'impronta
+# uguale o quasi (al piu' FOTO_DOPPIA_DISTANZA bit diversi) sono la
+# stessa immagine anche rimpicciolita, compressa, schiarita o tagliata
+# di poco; quella a specchio si confronta a parte. Non regge un taglio
+# grosso, una rotazione o un disegno sopra: li' resta la segnalazione.
+# CHI E' IL COPIONE: chi l'ha messa per SECONDO su Barattolo
+# (`foto_impronta_dal`; a parita' la data d'iscrizione, poi il tg_id).
+# Per le foto che c'erano prima di oggi vale la data d'iscrizione (la
+# migrazione lo scrive): e' una stima, e per questo il moderatore ha
+# «↩️ Togli il bollino» e «🔄 È l'altro il copione».
+# COSA SUCCEDE AL COPIONE: `avatar_scelta` passa a 'nessuna' — e' la
+# stessa scelta che un utente fa da solo, quindi tutte le SELECT del
+# pubblico (il CASE di sempre) lo mostrano con l'iniziale senza toccarne
+# una — e la sua scelta di prima resta in `foto_doppia_scelta`, per
+# tornare quando il bollino se ne va. Finche' c'e' il bollino il
+# selettore «La tua foto» non la cambia (`scegli_avatar`).
+# LO STAFF NON PRENDE IL BOLLINO (Andrea ha due account con la stessa
+# faccia), ma chi copia la foto dello staff si'.
+FOTO_DOPPIA_DISTANZA = 6      # bit diversi su 64: oltre, sono foto diverse
+FOTO_DOPPIA_PIATTA = 6        # un'impronta con meno di 6 si' (o di 6 no) e' una tinta unita
+FOTO_DOPPIA_GIRO_MAX = 3000   # foto da rifare in un giro (il primo le fa tutte)
+try:
+    from config import FOTO_DOPPIA_ATTIVO
+except ImportError:
+    FOTO_DOPPIA_ATTIVO = True
+FOTO_DOPPIA_ATTIVO = bool(FOTO_DOPPIA_ATTIVO)
+try:
+    from config import FOTO_DOPPIA_PREMIO_MAX
+except ImportError:
+    FOTO_DOPPIA_PREMIO_MAX = 3
+try:
+    FOTO_DOPPIA_PREMIO_MAX = max(0.0, float(FOTO_DOPPIA_PREMIO_MAX))
+except (TypeError, ValueError):
+    FOTO_DOPPIA_PREMIO_MAX = 3.0
+MSG_FOTO_DOPPIA_NON_SI_PRENDE = ("Premio oltre il " + f"{FOTO_DOPPIA_PREMIO_MAX:g}".replace(".", ",")
+                                 + "%: non si può prendere.")
+MSG_FOTO_DOPPIA_PUBBLICA = ("Il premio può essere al massimo del "
+                            + f"{FOTO_DOPPIA_PREMIO_MAX:g}".replace(".", ",") + "%.")
+MSG_FOTO_DOPPIA_SCELTA = ("La tua foto è uguale a quella di un altro account "
+                          "iscritto prima: per ora resta nascosta.")
+
+
+def impronta_foto(img) -> tuple:
+    """PURA sull'immagine (Pillow): (impronta, impronta della foto a
+    specchio), 16 cifre esadecimali ciascuna."""
+    def _dh(im):
+        g = im.convert("L").resize((9, 8), ImmaginePillow.Resampling.LANCZOS)
+        px = list(g.getdata())
+        n = 0
+        for y in range(8):
+            for x in range(8):
+                n = (n << 1) | (1 if px[y * 9 + x] > px[y * 9 + x + 1] else 0)
+        return f"{n:016x}"
+    return _dh(img), _dh(ImageOps.mirror(img))
+
+
+def _impronta_piatta(h: str) -> bool:
+    """PURA: una tinta unita o quasi (il dHash e' tutto zeri o tutto
+    uni) non dice niente: due loghi neri non sono la stessa persona."""
+    try:
+        bit = bin(int(h, 16)).count("1")
+    except (TypeError, ValueError):
+        return True
+    return bit <= FOTO_DOPPIA_PIATTA or bit >= 64 - FOTO_DOPPIA_PIATTA
+
+
+def distanza_impronte(a: str, b: str) -> int:
+    """PURA: quanti dei 64 bit cambiano fra due impronte (64 se una e'
+    storta: lontanissime)."""
+    try:
+        return bin(int(a, 16) ^ int(b, 16)).count("1")
+    except (TypeError, ValueError):
+        return 64
+
+
+def foto_uguali(a: str, a_specchio: str, b: str) -> bool:
+    """PURA: la foto `a` (con la sua versione a specchio) e la foto `b`
+    sono la stessa immagine? Mai con un'impronta vuota o piatta."""
+    if not a or not b or _impronta_piatta(a) or _impronta_piatta(b):
+        return False
+    return min(distanza_impronte(a, b),
+               distanza_impronte(a_specchio or "", b)) <= FOTO_DOPPIA_DISTANZA
+
+
+def _impronta_file(nome: str) -> tuple:
+    """(impronta, specchio) del francobollo in foto/, o ('', '') se non
+    c'e' o non si legge. Si chiama da un thread."""
+    if not nome or not ImmaginePillow or not NOME_FOTO.match(nome):
+        return "", ""
+    try:
+        with ImmaginePillow.open(os.path.join(FOTO_DIR, nome)) as img:
+            img.load()
+            return impronta_foto(img)
+    except Exception:
+        return "", ""
+
+
+def _chiave_anzianita(r) -> tuple:
+    """Chi e' arrivato PRIMA con questa foto: da quando c'e' la foto,
+    poi l'iscrizione, e per ultimo spareggio il tg_id (in valore
+    assoluto: i nativi Nostr l'hanno negativo)."""
+    return (int(r["foto_impronta_dal"] or 0) or 1,
+            int(r["registrato"] or 0) or 1, abs(int(r["tg_id"])))
+
+
+def _togli_bollino_foto(con, tg_id: int, ok: str = "") -> int:
+    """Via il bollino, e torna la scelta della foto di prima (se nel
+    frattempo e' ancora 'nessuna', cioe' quella che le abbiamo messo
+    noi). `ok` = l'impronta che il moderatore ha detto buona: con quella
+    il bollino non torna. Dentro la transazione di chi chiama."""
+    return con.execute(
+        "UPDATE utenti SET foto_doppia_di=0, foto_doppia_il=0, "
+        "avatar_scelta=CASE WHEN avatar_scelta='nessuna' "
+        "  THEN foto_doppia_scelta ELSE avatar_scelta END, "
+        "avatar=CASE WHEN foto_doppia_scelta='mia' AND avatar_scelta='nessuna' "
+        "  AND COALESCE(mio_foto,'')!='' THEN mio_foto ELSE avatar END, "
+        "foto_doppia_scelta='', "
+        "foto_doppia_ok=CASE WHEN ?!='' THEN ? ELSE foto_doppia_ok END "
+        "WHERE tg_id=? AND foto_doppia_di!=0", (ok, ok, tg_id)).rowcount
+
+
+def _metti_bollino_foto(con, tg_id: int, vecchio: int, adesso: int) -> int:
+    """Il bollino a `tg_id`, che usa la foto di `vecchio`: la foto si
+    nasconde con la scelta 'nessuna' e la scelta di prima si tiene da
+    parte. Dentro la transazione di chi chiama."""
+    return con.execute(
+        "UPDATE utenti SET foto_doppia_di=?, foto_doppia_il=?, "
+        "foto_doppia_scelta=avatar_scelta, avatar_scelta='nessuna' "
+        "WHERE tg_id=? AND foto_doppia_di=0", (vecchio, adesso, tg_id)).rowcount
+
+
+def _giro_foto_doppie_sync(adesso: int = 0) -> list:
+    """UN GIRO: rifa' l'impronta delle foto cambiate dall'ultimo giro (il
+    primo le fa tutte), e mette o toglie i bollini. Ritorna le coppie
+    (copione, piu' vecchio) appena segnate, per gli avvisi. Legge file:
+    si chiama da un thread (`giro_foto_doppie`)."""
+    if not FOTO_DOPPIA_ATTIVO or not ImmaginePillow:
+        return []
+    adesso = adesso or int(time.time())
+    con = db()
+    try:
+        cambiati = con.execute(
+            "SELECT tg_id, avatar, foto_impronta, foto_impronta_specchio, "
+            "foto_impronta_di, foto_impronta_dal FROM utenti "
+            "WHERE COALESCE(avatar,'') != COALESCE(foto_impronta_di,'') "
+            "LIMIT ?", (FOTO_DOPPIA_GIRO_MAX,)).fetchall()
+        rifatti = set()
+        for r in cambiati:
+            h, hs = _impronta_file(r["avatar"] or "")
+            vecchia = r["foto_impronta"] or ""
+            dal = int(r["foto_impronta_dal"] or 0)
+            if not h:
+                dal = 0
+            elif not (r["foto_impronta_di"] or "") and dal > 0:
+                pass        # il timbro della migrazione: la data d'iscrizione
+            elif vecchia and distanza_impronte(h, vecchia) <= FOTO_DOPPIA_DISTANZA:
+                pass        # la stessa foto riscaricata dal social: stesso «dal»
+            else:
+                dal = adesso
+            con.execute(
+                "UPDATE utenti SET foto_impronta=?, foto_impronta_specchio=?, "
+                "foto_impronta_di=?, foto_impronta_dal=? WHERE tg_id=?",
+                (h, hs, r["avatar"] or "", dal, r["tg_id"]))
+            # (una foto mai guardata, o riaccesa dal selettore, si
+            # riguarda anche se l'impronta e' la stessa)
+            if h != vecchia or not (r["foto_impronta_di"] or ""):
+                rifatti.add(int(r["tg_id"]))
+        nuovi = []
+        if rifatti:
+            tutti = con.execute(
+                "SELECT tg_id, registrato, foto_impronta, "
+                "foto_impronta_specchio, foto_impronta_dal, foto_doppia_di, "
+                "foto_doppia_ok, avatar_scelta FROM utenti "
+                "WHERE foto_impronta!=''").fetchall()
+            per_id = {int(r["tg_id"]): r for r in tutti}
+            # chi ha un bollino e ha cambiato foto (o non ce l'ha piu'):
+            # se non copia piu' nessuno piu' vecchio, il bollino se ne va
+            for tg in sorted(rifatti):
+                r = per_id.get(tg)
+                segnato = con.execute(
+                    "SELECT foto_doppia_di FROM utenti WHERE tg_id=?",
+                    (tg,)).fetchone()
+                if not segnato or not int(segnato[0] or 0):
+                    continue
+                if r is None or not any(
+                        int(o["tg_id"]) != tg
+                        and _chiave_anzianita(o) < _chiave_anzianita(r)
+                        and foto_uguali(r["foto_impronta"],
+                                        r["foto_impronta_specchio"],
+                                        o["foto_impronta"])
+                        for o in tutti):
+                    _togli_bollino_foto(con, tg)
+            # chi ha una foto nuova uguale a quella di uno arrivato prima
+            for tg in sorted(rifatti):
+                r = per_id.get(tg)
+                if r is None or int(r["foto_doppia_di"] or 0) or e_staff(tg):
+                    continue
+                # chi la foto l'ha spenta da solo non la mostra a nessuno:
+                # niente da fingere (se la riaccende, il giro lo riguarda)
+                if (r["avatar_scelta"] or "") == "nessuna":
+                    continue
+                ok = r["foto_doppia_ok"] or ""
+                if ok and distanza_impronte(r["foto_impronta"], ok) <= FOTO_DOPPIA_DISTANZA:
+                    continue
+                prima = [o for o in tutti
+                         if int(o["tg_id"]) != tg
+                         and _chiave_anzianita(o) < _chiave_anzianita(r)
+                         and foto_uguali(r["foto_impronta"],
+                                         r["foto_impronta_specchio"],
+                                         o["foto_impronta"])]
+                if not prima:
+                    continue
+                vecchio = int(min(prima, key=_chiave_anzianita)["tg_id"])
+                if _metti_bollino_foto(con, tg, vecchio, adesso):
+                    nuovi.append((tg, vecchio))
+        con.commit()
+        return nuovi
+    finally:
+        con.close()
+
+
+def _foto_doppia_uno(tg_id) -> bool:
+    """Questa persona ha il bollino della foto doppia? (Con la sua
+    connessione: per chi non ne ha una in mano.)"""
+    con = db()
+    try:
+        return bool(foto_doppia_di(con, [tg_id]))
+    finally:
+        con.close()
+
+
+def foto_doppia_di(con, ids) -> set:
+    """I tg_id, fra questi, che hanno il bollino della foto doppia."""
+    ids = [int(i) for i in ids if i]
+    if not ids or not FOTO_DOPPIA_ATTIVO:
+        return set()
+    segni = ",".join("?" * len(ids))
+    try:
+        return {int(r[0]) for r in con.execute(
+            f"SELECT tg_id FROM utenti WHERE tg_id IN ({segni}) "
+            f"AND foto_doppia_di!=0", ids)}
+    except sqlite3.OperationalError:
+        return set()        # una tabella di ieri, senza la colonna
+
+
+def premio_oltre_foto_doppia(lato: str, premio, sats, euro: float,
+                             cambio: float) -> bool:
+    """PURA: un ordine di chi ha il bollino va oltre il premio ammesso?
+    La convenienza e' quella della card (`_convenienza_nuovo_p2p`: il
+    premio a mercato, quello implicito dei sats fissi contro il cambio);
+    quando non si sa (None) non si giudica."""
+    conv = _convenienza_nuovo_p2p(lato, premio, sats, euro, cambio)
+    return conv is not None and abs(conv) > FOTO_DOPPIA_PREMIO_MAX
+
+
+async def avvisa_foto_doppia(copione: int, vecchio: int):
+    """L'avviso ai moderatori coi tre tasti (`fd:ok|no|altro:{tg_id}`),
+    con la foto del copione, e quello al copione dal bot."""
+    con = db()
+    c = con.execute("SELECT tg_id, nome, negozio, avatar FROM utenti "
+                    "WHERE tg_id=?", (copione,)).fetchone()
+    v = con.execute("SELECT tg_id, nome, negozio FROM utenti WHERE tg_id=?",
+                    (vecchio,)).fetchone()
+    con.close()
+    if not c or not v:
+        return
+    nome_c = html.escape(c["nome"] or "—")
+    nome_v = html.escape(v["nome"] or "—")
+    testo = (f"🕵️ <b>Foto doppia:</b> {nome_c} usa la stessa foto di "
+             f"{nome_v}, che è iscritto da prima. Gli ho messo il bollino.\n"
+             f"{nome_c}: {URL_PUBBLICO}/negozio/{c['negozio']}\n"
+             f"{nome_v}: {URL_PUBBLICO}/negozio/{v['negozio']}")
+    tastiera = {"inline_keyboard": [
+        [{"text": "✅ Va bene così", "callback_data": f"fd:ok:{copione}"},
+         {"text": "↩️ Togli il bollino", "callback_data": f"fd:no:{copione}"}],
+        [{"text": "🔄 È l'altro il copione", "callback_data": f"fd:altro:{copione}"}],
+    ]}
+    foto = (f"{URL_PUBBLICO}/foto/{c['avatar']}"
+            if c["avatar"] and NOME_FOTO.match(c["avatar"]) else "")
+    try:
+        await notifica(copione, msg_foto_doppia_utente())
+    except Exception as e:
+        print(f"⚠️ Foto doppia: avviso a {copione} saltato ({e})", flush=True)
+    # nel gruppo con la foto (chi guarda deve vederla: nel negozio del
+    # copione ormai c'e' l'iniziale); senza il gruppo la porta di tutti,
+    # coi tasti e il link alla foto nel testo
+    if await _al_gruppo_admin(testo, "moderazione", tastiera=tastiera,
+                              foto=foto):
+        return
+    await notifica_admin(testo + (f"\nFoto: {foto}" if foto else ""),
+                         argomento="moderazione", tastiera=tastiera)
+
+
+def _per_cento(x: float) -> str:
+    """PURA: 3.0 → «3%», 2.5 → «2,5%»."""
+    return (f"{x:g}").replace(".", ",") + "%"
+
+
+def msg_foto_doppia_utente() -> str:
+    """Il messaggio al copione (testo approvato da Andrea, 9 dic 2026),
+    col tetto del premio di adesso."""
+    tetto = _per_cento(FOTO_DOPPIA_PREMIO_MAX)
+    return ("⚠️ La tua foto su Barattolo è uguale a quella di un altro "
+            "account iscritto prima, quindi l'abbiamo nascosta. I tuoi "
+            f"ordini P2P con un premio oltre il {tetto} non si vedono "
+            f"più: ritirali e ripubblicali con un premio fino al "
+            f"{tetto}. Se pensi che sia un errore, scrivi a Tappo.")
+
+
+async def giro_foto_doppie():
+    """Il battito dell'orologio (ogni dieci minuti): il giro in un
+    thread, poi gli avvisi. Fail-open: un giro che va male e' una riga
+    nel journal, e il prossimo riprova."""
+    nuovi = await asyncio.to_thread(_giro_foto_doppie_sync)
+    for copione, vecchio in nuovi:
+        print(f"🕵️ Foto doppia: {copione} usa la foto di {vecchio}",
+              flush=True)
+        registra_moderazione("foto", "doppia", f"foto di {vecchio}", "", 0,
+                             copione, 0)
+        try:
+            await avvisa_foto_doppia(copione, vecchio)
+        except Exception as e:
+            print(f"⚠️ Foto doppia: avviso saltato ({e})", flush=True)
+    # Poi gli ordini che il bollino nasconde, uno per uno ai moderatori
+    for testo in await asyncio.to_thread(_nascosti_foto_doppia_sync):
+        try:
+            await notifica_admin(testo, argomento="moderazione")
+        except Exception as e:
+            print(f"⚠️ Foto doppia: avviso ordine saltato ({e})", flush=True)
+
+
+def _nascosti_foto_doppia_sync(adesso: int = 0) -> list:
+    """GLI ORDINI NASCOSTI, DETTI AI MODERATORI (9 dic 2026, richiesta di
+    Andrea: «ogni annuncio P2P che nascondi ci avvisi in Moderazione, cosi'
+    capiamo cosa succede»). Gli ordini ancora sul libro — Lightning e
+    on-chain — di chi ha il bollino, col premio oltre il tetto e non
+    ancora detti: ognuno una volta sola (`foto_doppia_nascosti`). Torna
+    i righi da mandare, gia' scritti."""
+    if not FOTO_DOPPIA_ATTIVO:
+        return []
+    adesso = int(adesso or time.time())
+    con = db()
+    try:
+        con.execute("CREATE TABLE IF NOT EXISTS foto_doppia_nascosti("
+                    "ordine TEXT PRIMARY KEY, tg_id INTEGER, quando INTEGER)")
+        detti = {r[0] for r in con.execute(
+            "SELECT ordine FROM foto_doppia_nascosti")}
+        tetto = _per_cento(FOTO_DOPPIA_PREMIO_MAX)
+        righe = []
+        # IL LIGHTNING: il libro dei relay, come lo vede p2p_ordini (gli
+        # ultimi due giorni: un ordine Mostro non resta sul libro di piu')
+        ln = con.execute(
+            "SELECT o.ordine, o.tg_id, o.lato, o.premio, o.sats, o.euro, "
+            "u.nome, u.negozio FROM p2p_ordini o JOIN utenti u "
+            "ON u.tg_id = o.tg_id WHERE o.maker=1 AND o.stato='pending' "
+            "AND u.foto_doppia_di!=0 AND MAX(COALESCE(o.visto,0), "
+            "COALESCE(o.creato,0)) > ?", (adesso - 2 * 86400,)).fetchall()
+        cambio = cambio_noto_ora("eur")
+        for r in ln:
+            if r["ordine"] in detti:
+                continue
+            euro = _euro_massimo_libro_p2p(r["euro"])
+            conv = _convenienza_nuovo_p2p(r["lato"] or "", r["premio"],
+                                          r["sats"], euro, cambio)
+            if conv is None or abs(conv) <= FOTO_DOPPIA_PREMIO_MAX:
+                continue
+            righe.append((r["ordine"], int(r["tg_id"]), r["nome"],
+                          r["negozio"], r["lato"], r["euro"] or "",
+                          abs(conv), ""))
+        # L'ON-CHAIN: le righe da prendere, col giudice della card
+        oc = con.execute(
+            "SELECT o.*, u.nome AS _nome, u.negozio AS _negozio "
+            "FROM p2p_onchain_ordini o JOIN utenti u ON u.tg_id = o.maker_id "
+            "WHERE o.stato='pending' AND o.scade>? AND u.foto_doppia_di!=0",
+            (adesso,)).fetchall() if con.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND "
+            "name='p2p_onchain_ordini'").fetchone() else []
+        for r in oc:
+            o = dict(r)
+            if o["ordine"] in detti or not oltre_foto_doppia_oc(o):
+                continue
+            if _p2p_onchain_mercato(o):
+                quanto = max(abs(float(o.get("premio") or 0)),
+                             abs(float(o.get("premio_sopra") or 0)))
+            else:
+                quanto = abs(_convenienza_nuovo_p2p(
+                    o["lato"], 0, o["prezzo_sats"], o["euro_cent"] / 100,
+                    _p2p_onchain_cambio(o)) or 0)
+            cifra = _fmt_eur(o["euro_cent"] / 100) + " €"
+            righe.append((o["ordine"], int(o["maker_id"]), o["_nome"],
+                          o["_negozio"], o["lato"], cifra, quanto,
+                          " on-chain"))
+        testi = []
+        for ordine, tg, nome, negozio, lato, cifra, quanto, via in righe:
+            con.execute("INSERT OR IGNORE INTO foto_doppia_nascosti"
+                        "(ordine, tg_id, quando) VALUES(?,?,?)",
+                        (ordine, tg, adesso))
+            verso = "compra sats" if lato == "buy" else "vende sats"
+            testi.append(
+                f"🙈 <b>Ordine P2P{via} nascosto:</b> "
+                f"{html.escape(nome or '—')} (foto doppia) · {verso} · "
+                f"{html.escape(cifra)} · premio del {_per_cento(round(quanto, 1))} "
+                f"(oltre il {tetto}). Resta nascosto finché non lo "
+                f"ripubblica con un premio fino al {tetto}.\n"
+                f"{URL_PUBBLICO}/negozio/{negozio}")
+        con.commit()
+        return testi
+    finally:
+        con.close()
+
+
+def decidi_foto_doppia(tg_id: int, esito: str, admin_id: int) -> tuple:
+    """La decisione del moderatore: 'ok' (il bollino resta), 'no' (via,
+    e quella foto non lo riprende) o 'altro' (via a lui, e il bollino va
+    al piu' vecchio: era lui il copione). Ritorna (la riga che sostituisce
+    l'avviso, il tg_id a cui dire del bollino nuovo o 0)."""
+    nuovo = 0
+    con = db()
+    try:
+        r = con.execute("SELECT tg_id, nome, foto_doppia_di, foto_impronta "
+                        "FROM utenti WHERE tg_id=?", (tg_id,)).fetchone()
+        if not r or not int(r["foto_doppia_di"] or 0):
+            return "Il bollino non c'è più: ci ha già pensato qualcuno.", 0
+        nome = html.escape(r["nome"] or "—")
+        vecchio = int(r["foto_doppia_di"])
+        if esito == "ok":
+            detto = f"✅ {nome}: il bollino resta."
+        elif esito == "no":
+            _togli_bollino_foto(con, tg_id, r["foto_impronta"] or "")
+            detto = f"↩️ {nome}: bollino tolto, la foto torna."
+        else:
+            _togli_bollino_foto(con, tg_id, r["foto_impronta"] or "")
+            v = con.execute("SELECT nome, foto_impronta FROM utenti "
+                            "WHERE tg_id=?", (vecchio,)).fetchone()
+            adesso = int(time.time())
+            if _metti_bollino_foto(con, vecchio, tg_id, adesso):
+                nuovo = vecchio
+            # ...e da adesso il primo con quella foto e' `tg_id`: la foto
+            # dell'altro si timbra «arrivata ora», o al prossimo cambio il
+            # giro rimetterebbe le cose come prima
+            con.execute("UPDATE utenti SET foto_impronta_dal=? WHERE tg_id=?",
+                        (adesso, vecchio))
+            detto = (f"🔄 Bollino spostato: ora ce l'ha "
+                     f"{html.escape((v['nome'] if v else '') or '—')}, "
+                     f"e {nome} riavrà la sua foto.")
+        con.commit()
+    finally:
+        con.close()
+    registra_moderazione("foto", esito, f"tg {tg_id}", "", 0, tg_id, admin_id)
+    return detto, nuovo
+
+
+async def callback_foto_doppia(cb: dict, dati: str):
+    """Il tocco sui tre tasti dell'avviso. Solo i moderatori; il tg_id
+    puo' essere negativo (i nativi Nostr)."""
+    if not e_admin((cb.get("from") or {}).get("id") or 0):
+        return
+    esito, _, sid = dati.partition(":")
+    if esito not in ("ok", "no", "altro") or not sid.lstrip("-").isdigit():
+        return
+    testo, nuovo = decidi_foto_doppia(int(sid), esito, cb["from"]["id"])
+    if nuovo:
+        try:
+            await notifica(nuovo, msg_foto_doppia_utente())
+        except Exception as e:
+            print(f"⚠️ Foto doppia: avviso a {nuovo} saltato ({e})", flush=True)
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+    if chat:
+        metodo = "editMessageCaption" if msg.get("photo") else "editMessageText"
+        campo = "caption" if msg.get("photo") else "text"
+        await bot_api(metodo, {"chat_id": chat,
+                               "message_id": msg.get("message_id"),
+                               campo: testo, "parse_mode": "HTML"})
+
+
 async def _foto_profilo_telegram(tg_id: int) -> bytes | None:
     """La foto profilo che il bot vede (se l'utente la nasconde ai
     non-contatti, il bot non vede nulla: e' il suo modo di dire no).
@@ -68289,8 +68825,15 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # la zona dell'ultimo annuncio, per il form di Vendi (16 nov 2026):
     # letta qui perche' e' qui che il database e' ancora aperto
     _zona_vendi = _zona_ultima_vendi(con, user["id"])
+    # (9 dic 2026, foto-doppia) il bollino, col database ancora aperto
+    _fd = globals().get("foto_doppia_di")
+    _foto_doppia = bool(u and _fd and _fd(con, [user["id"]]))
     con.close()
     profilo = dict(u) if u else {}
+    # ...e le colonne della foto doppia non escono: `foto_doppia_di` e' il
+    # tg_id dell'ALTRO account, le impronte non servono a nessuno
+    for _k in [k for k in profilo if k.startswith(("foto_doppia_", "foto_impronta"))]:
+        profilo.pop(_k, None)
     profilo["zona_ultima_vendi"] = _zona_vendi
     profilo["scambi_completati"] = _scambi_p2p
     # IL RICONOSCIMENTO LO DICE IL GIUDICE (12 ott 2026, chi-e-l-altro):
@@ -68308,6 +68851,10 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     if u:
         profilo["avatar"] = avatar_da_mostrare(
             u["avatar"], u["avatar_scelta"])
+    # LA FOTO DOPPIA (9 dic 2026): il telefono tiene il premio entro il
+    # tetto e dice perche' il selettore della foto e' chiuso
+    profilo["foto_doppia"] = _foto_doppia
+    profilo["foto_doppia_premio_max"] = globals().get("FOTO_DOPPIA_PREMIO_MAX", 3)
     profilo["admin"] = e_admin(user["id"])
     # L'ABBONAMENTO A UN CANALE (20 nov 2026): chi vede la casella in
     # Vendi — solo chi ha il canale nella mappa del config
@@ -73816,6 +74363,12 @@ def _applica_mio(con, tg_id: int, u) -> str:
     con.execute("UPDATE utenti SET nome=?, avatar=?, avatar_scelta='mia', "
                 "mio_nome_prima=? WHERE tg_id=?",
                 (u["mio_nome"], u["mio_foto"] or "", prima, tg_id))
+    # LA FOTO DOPPIA (9 dic 2026): col bollino la foto nuova resta nascosta
+    # finche' il giro non dice che non copia piu' nessuno (allora torna 'mia')
+    _fd = globals().get("foto_doppia_di")
+    if _fd and _fd(con, [tg_id]):
+        con.execute("UPDATE utenti SET foto_doppia_scelta='mia', "
+                    "avatar_scelta='nessuna' WHERE tg_id=?", (tg_id,))
     vecchio = u["avatar"] or ""
     if vecchio in ("", u["mio_foto"] or "", u["mio_foto_att"] or ""):
         return ""
@@ -76440,6 +76993,13 @@ async def scegli_avatar(req: Request,
     if not u:
         con.close()
         raise HTTPException(404, "Profilo non trovato")
+    # LA FOTO DOPPIA (9 dic 2026): col bollino la foto resta nascosta, e
+    # il selettore non la riaccende — la toglie solo il moderatore, o una
+    # foto nuova che non copia nessuno
+    _fd = globals().get("foto_doppia_di")
+    if _fd and _fd(con, [user["id"]]):
+        con.close()
+        raise HTTPException(409, MSG_FOTO_DOPPIA_SCELTA)
     if scelta == "telegram" and user["id"] < 0:
         con.close()
         raise HTTPException(400,
@@ -76468,6 +77028,14 @@ async def scegli_avatar(req: Request,
             _lascia_mio(con, user["id"], u, scelta, fresco)
         con.execute("UPDATE utenti SET avatar_scelta=? WHERE tg_id=?",
                     (scelta, user["id"]))
+    # LA FOTO DOPPIA (9 dic 2026): chi riaccende la foto si fa riguardare
+    # dal giro (stessa immagine: il «dal» resta quello di prima)
+    if scelta != "nessuna" and _fd:
+        try:
+            con.execute("UPDATE utenti SET foto_impronta_di='' WHERE tg_id=?",
+                        (user["id"],))
+        except sqlite3.OperationalError:
+            pass        # una tabella di ieri, senza la colonna
     con.commit()
     con.close()
     if file_via:
@@ -84522,6 +85090,33 @@ def _paga_entro_p2p(momenti, minuti: int, giro=None) -> int:
     return dal + minuti * 60 if minuti and dal else 0
 
 
+def _oltre_foto_doppia_p2p(con, ordini, io=0) -> set:
+    """Gli ordini, fra questi, pubblicati da chi ha il bollino della foto
+    doppia con un premio oltre il tetto (9 dic 2026, foto-doppia). Mai i
+    propri: chi ha pubblicato li deve poter aprire e ritirare. Il premio
+    e' quello del libro; a sats fissi quello implicito al cambio di
+    adesso, e senza cambio non si giudica."""
+    if not FOTO_DOPPIA_ATTIVO or not ordini:
+        return set()
+    segni = ",".join("?" * len(ordini))
+    try:
+        righe = con.execute(
+            f"SELECT o.ordine, o.tg_id, o.lato, o.premio, o.sats, o.euro "
+            f"FROM p2p_ordini o JOIN utenti u ON u.tg_id = o.tg_id "
+            f"WHERE o.ordine IN ({segni}) AND o.maker=1 AND u.foto_doppia_di!=0",
+            list(ordini)).fetchall()
+    except sqlite3.OperationalError:
+        return set()        # una tabella di ieri, senza la colonna
+    if not righe:
+        return set()
+    cambio = cambio_noto_ora("eur")
+    return {r["ordine"] for r in righe
+            if int(r["tg_id"] or 0) != int(io or 0)
+            and premio_oltre_foto_doppia(
+                r["lato"] or "", r["premio"], r["sats"],
+                _euro_massimo_libro_p2p(r["euro"]), cambio)}
+
+
 def _posso_prendere_p2p(con, io, ordini, adesso: int) -> dict:
     """LA DOMANDA DEL TELEFONO PRIMA DELLA PRESA: per ogni ordine chiesto
     `{ok, motivo, soglia}`, piu' i numeri di chi chiede — i completati,
@@ -84584,8 +85179,19 @@ def _posso_prendere_p2p(con, io, ordini, adesso: int) -> dict:
                     pass
     except Exception:
         offribili = set()
+    # LA FOTO DOPPIA (9 dic 2026, foto-doppia): l'ordine di chi ha il
+    # bollino con un premio oltre FOTO_DOPPIA_PREMIO_MAX non si prende. Un
+    # conto che non riesce non chiude la porta a nessuno
+    try:
+        oltre = _oltre_foto_doppia_p2p(con, pulite, io) if pulite else set()
+    except Exception:
+        oltre = set()
     fuori = {}
     for o in pulite:
+        if o in oltre:
+            fuori[o] = {"ok": False, "motivo": "foto_doppia",
+                        "soglia": filtri.get(o, 0)}
+            continue
         if o in para and o not in miei_para:
             fuori[o] = {"ok": False, "motivo": "paracadute", "soglia": filtri.get(o, 0)}
             continue
@@ -85034,6 +85640,10 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
             entro = {r2["ordine"] for r2 in con.execute(
                 f"SELECT ordine, euro FROM p2p_ordini WHERE ordine IN ({segni})",
                 pulite) if 0 < _em(r2["euro"]) <= tetto}
+    # ...e chi ha il bollino della foto doppia (9 dic 2026): da `globals()`
+    # come il blocco automatico, per i banchi che ritagliano la funzione
+    _fd = globals().get("foto_doppia_di")
+    doppie = _fd(con, [r["autore"] for r in righe]) if _fd else set()
     fuori = {}
     for r in righe:
         voti = int(r["n_feedback"] or 0)
@@ -85054,6 +85664,10 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
         # quando e' vera: il volto di tutti gli altri resta com'era.
         if e_staff(r["autore"]):
             volto["staff"] = True
+        # ...e il bollino della foto doppia (9 dic 2026, foto-doppia): la
+        # chiave c'e' SOLO quando e' vera, come lo staff
+        if int(r["autore"] or 0) in doppie:
+            volto["foto_doppia"] = True
         iscritto = int(r["registrato"] or 0)
         if iscritto:
             volto["giorni"] = max(0, (adesso - iscritto) // 86400)
@@ -85197,6 +85811,9 @@ def _volti_persone(con, ids, adesso) -> dict:
     fatti = {t: n for t, n in fatti.items() if t not in zitti}
     veloci = veloci - zitti
     volti = {}
+    # (9 dic 2026, foto-doppia) chi ha il bollino, come nel volto del libro
+    _fd = globals().get("foto_doppia_di")
+    doppie = _fd(con, ids) if _fd else set()
     for u in con.execute(
             f"SELECT tg_id, nome, username, npub, npub_verificata, "
             f"npub_accesso, rating, n_feedback, negozio, registrato, "
@@ -85225,6 +85842,9 @@ def _volti_persone(con, ids, adesso) -> dict:
         # chiave c'e' SOLO quando e' vera, come nel volto del libro
         if e_staff(u["tg_id"]):
             chi["staff"] = True
+        # ...e il bollino della foto doppia (9 dic 2026, foto-doppia)
+        if int(u["tg_id"]) in doppie:
+            chi["foto_doppia"] = True
         # LA CHIAVE MANCA QUANDO NON SI SA: gli account nati prima che
         # il server timbrasse l'iscrizione hanno `registrato` a zero, e
         # «0 giorni» direbbe «iscritto oggi» — il contrario esatto del
@@ -96487,6 +97107,14 @@ def _accoda_nuovi_p2p(con, nuovi: list, cambio: float, adesso: int) -> int:
         autore = con.execute("SELECT tg_id FROM p2p_ordini WHERE ordine=?",
                              (o["id"],)).fetchone()
         autore = int(autore["tg_id"] or 0) if autore else 0
+        # ...e mai l'ordine di chi ha il bollino della foto doppia col
+        # premio oltre il tetto (9 dic 2026, foto-doppia): da Barattolo non
+        # si prende, e la 🔔 non deve fargli pubblicita'
+        _fd = globals().get("foto_doppia_di")
+        if (autore and _fd and autore in _fd(con, [autore])
+                and premio_oltre_foto_doppia(o["lato"], o["premio"], o["sats"],
+                                             euro, cambio)):
+            continue
         euro_txt = _euro_libro(o["euro"], o["metodi"])
         if fiat == "USDT" and euro_txt.endswith(" €"):
             euro_txt = euro_txt[:-2] + " USDT"
@@ -129614,6 +130242,12 @@ async def orologio():
         except Exception as e:
             print(f"⚠️ Rinfresco dei profili Nostr saltato: {e}")
         try:
+            # la foto doppia (9 dic 2026): dopo il rinfresco dei profili,
+            # che e' quello che porta le foto nuove
+            await giro_foto_doppie()
+        except Exception as e:
+            print(f"⚠️ Giro della foto doppia saltato: {e}")
+        try:
             pulisci_import()
         except Exception as e:
             print(f"⚠️ Pulizia import in blocco saltata: {e}")
@@ -140270,6 +140904,24 @@ def _p2p_onchain_foglio(o, pubblico: bool = False) -> dict:
     return d
 
 
+def oltre_foto_doppia_oc(o) -> bool:
+    """PURA sulla riga: un ordine on-chain va oltre il premio ammesso a
+    chi ha il bollino della foto doppia (9 dic 2026, foto-doppia)? A
+    mercato il premio (e quello «sopra» delle fasce), a prezzo fisso
+    quello implicito dei sats contro il cambio della sua valuta."""
+    lato = str(_p2p_onchain_campo(o, "lato", "") or "")
+    if _p2p_onchain_mercato(o):
+        premi = [_p2p_onchain_campo(o, "premio", 0) or 0]
+        if float(_p2p_onchain_campo(o, "premio_soglia_cent", 0) or 0) > 0 \
+                or float(_p2p_onchain_campo(o, "premio_soglia_micro", 0) or 0) > 0:
+            premi.append(_p2p_onchain_campo(o, "premio_sopra", 0) or 0)
+        return any(premio_oltre_foto_doppia(lato, p, 0, 0, 0) for p in premi)
+    return premio_oltre_foto_doppia(
+        lato, 0, int(_p2p_onchain_campo(o, "prezzo_sats", 0) or 0),
+        int(_p2p_onchain_campo(o, "euro_cent", 0) or 0) / 100,
+        _p2p_onchain_cambio(o))
+
+
 def _p2p_onchain_rifai_foto() -> None:
     """Gli ordini DA PRENDERE adesso, con chi li ha pubblicati (resta in
     memoria, non esce mai intero: la rotta ne da' a ciascuno i suoi)."""
@@ -140343,10 +140995,15 @@ def _p2p_onchain_rifai_foto() -> None:
                     if m in veloci:
                         v["veloce"] = True
                     rep[m] = v
+                # ...e il bollino della foto doppia (9 dic 2026)
+                for m in foto_doppia_di(con, makers):
+                    if m in rep:
+                        rep[m]["foto_doppia"] = True
             except Exception:
                 rep = {}
             for o, maker, _ in foto:
                 o["_rep"] = rep.get(maker) or {}
+                o["_foto_doppia"] = bool((o["_rep"] or {}).get("foto_doppia"))
         finally:
             con.close()
     except Exception as e:
@@ -140381,6 +141038,11 @@ def _p2p_onchain_libro(chi: int) -> dict:
         # niente-bitsa), tranne a chi li ha scritti: li deve poter ritirare
         if int(maker or 0) != int(chi or 0) and _codici_vietati_p2p(
                 _metodi_lista_p2p(o.get("metodi")), _p2p_onchain_zona(o)):
+            continue
+        # ...e quelli di chi ha il bollino della foto doppia col premio oltre
+        # il tetto (9 dic 2026, foto-doppia), tranne a lui
+        if (int(maker or 0) != int(chi or 0) and o.get("_foto_doppia")
+                and oltre_foto_doppia_oc(o)):
             continue
         riga = _p2p_onchain_riga_pubblica(o, nome if chi else "")
         # la porta del volto, con la sessione come il nome (12 nov 2026)
@@ -140967,6 +141629,14 @@ def p2p_onchain_cancelli_presa(o, tg_id: int) -> str:
         return f"Quest'ordine si paga in {coin_o['moneta']}, che per te non sono accesi"
     if p2p_metodi_nuovi_spenti(_p2p_onchain_metodi(o)):
         return "Questa moneta adesso non è accesa"
+    # ...e chi ha il bollino della foto doppia col premio oltre il tetto
+    # (9 dic 2026, foto-doppia): il libro non lo mostra, e qui non passa
+    try:
+        segnato = bool(_foto_doppia_uno(o["maker_id"]))
+    except Exception:
+        segnato = False
+    if segnato and oltre_foto_doppia_oc(o):
+        return MSG_FOTO_DOPPIA_NON_SI_PRENDE
     return ""
 
 
@@ -141412,6 +142082,21 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
     # a mercato i sats nascono alla presa: nel libro 0, il `amt` di NIP-69
     sats = 0 if tipo == "mercato" else int(d["sats"])
     premio = int(premio) if tipo == "mercato" else 0
+    # LA FOTO DOPPIA (9 dic 2026, foto-doppia): chi ha il bollino pubblica
+    # con un premio fino al tetto; lo stesso giudice del libro, su una riga
+    # finta con le colonne che legge
+    _fdu = globals().get("_foto_doppia_uno")
+    if _fdu and _fdu(user["id"]):
+        prova = {"lato": lato, "prezzo_tipo": tipo, "premio": premio,
+                 "prezzo_sats": sats, "euro_cent": euro_cent,
+                 "metodi": json.dumps(metodi if isinstance(metodi, list) else []),
+                 "fiat": "CHF" if chf else ""}
+        f = fasce or fasce_m
+        if f:
+            prova["premio_soglia_cent"] = 1
+            prova["premio_sopra"] = f[1]
+        if oltre_foto_doppia_oc(prova):
+            raise HTTPException(400, MSG_FOTO_DOPPIA_PUBBLICA)
     filtro = _soglia_filtro_p2p(d.get("filtro"))
     # IL PARACADUTE parte dal cambio di ADESSO, scritto dal server come nel
     # Lightning: il telefono manda le sole soglie, una per verso (17 nov

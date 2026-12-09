@@ -63290,6 +63290,7 @@ LEVE_NEL_LIBRO = {
     "NOSTRCONNECT_APRI_APP": "«📱 Entra con nostrconnect»",
     "PIU_ACCOUNT_OVUNQUE": "«Più account ovunque»",
     "PROFILO_MIO_ATTIVO": "«Nome e foto scelti su Barattolo»",
+    "FOTO_DOPPIA_ATTIVO": "«⚠️ Foto uguale a un altro account»",
     "SERIE_GIORNI_ATTIVA": "La serie dei giorni",
     "WEB_PUSH_ATTIVO": "Le notifiche sul telefono",
     "AVVISI_PRIVATI_ATTIVO": "Avvisi anche su Telegram (in privato)",
@@ -63467,6 +63468,7 @@ LEVE_DAL_PANNELLO = frozenset("""
     P2P_FAI_OFFERTA_SOLO_ADMIN P2P_POSTA_SOLO_ADMIN
     P2P_RESTO_INTERVALLO_SOLO_ADMIN P2P_SCONTO_FEDELTA_PERCENTO
     P2P_USDT_SOLO_ADMIN POST_AUTOMATICI POST_CANALI_RICH POST_MAX_ORA
+    FOTO_DOPPIA_PREMIO_MAX
     PROFILO_MIO_GIORNI PROMEMORIA_BUSTA_GIORNI PROMEMORIA_CONFERMA_GIORNI
     PROMEMORIA_CONFERMA_MAX PROMEMORIA_DIGITALE_ORE
     PROMEMORIA_OBIEZIONE_GIORNI PROMEMORIA_RITIRO_GIORNI
@@ -95032,9 +95034,13 @@ def prove_p2p_server():
     # ...E IN UNDICI (6 dic 2026, cantiere niente-bitsa): l'ordine coi codici
     # al posto dei contanti esce dal libro degli ALTRI e resta a chi l'ha
     # scritto (`nascostoPerCodiciP2P`), come il paracadute.
+    # ...E IN DODICI (9 dic 2026, cantiere foto-doppia): l'ordine di chi copia
+    # una foto, col premio oltre il tetto, esce dal libro degli ALTRI e resta
+    # a chi l'ha scritto (`nascostoPerFotoDoppiaP2P`), come i codici.
     prova("...e il giudice unico lo chiamano la card, la porta, la cintura, il "
           "dettaglio, la fila della home, il «Condividi», la pausa, la pausa tolta, "
-          "il salva della pausa, il paracadute e i codici al posto dei contanti", 11,
+          "il salva della pausa, il paracadute, i codici al posto dei contanti e la "
+          "foto doppia", 12,
           solo_codice(mini).count("ordineTuoP2P(") - 1)
     # --- 15c) LA CINTURA PRIMA DI FIRMARE (14 set 2026) ------------
     # Lo strato sotto all'avviso: OTTO posti derivano la trade key dal
@@ -198973,18 +198979,22 @@ def prove_canale_admin():
           # tornano; nella liquidita' la nascita della sua chiave; nella
           # moderazione il versamento oltre il tetto e l'acquisto che
           # decide una persona
+          # (9 dic 2026, foto-doppia) due nella moderazione: l'ordine P2P
+          # nascosto a chi copia una foto, e il bollino senza il gruppo
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 51,
-           "liquidita": 7, "moderazione": 34, "riepiloghi": 35}, per_stanza)
+           "liquidita": 7, "moderazione": 36, "riepiloghi": 35}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
     porta = sorted(d for d, _ in chiamate("_al_gruppo_admin"))
     # (23 nov 2026, profilo-mio) la terza tastiera: nome e foto scelti
-    prova("la porta del gruppo ha sette ingressi e non uno di piu': "
-          "notifica_admin, le tre tastiere, ponte, liquidita' e il P2P dei "
+    # (9 dic 2026, foto-doppia) la quarta: il bollino della foto doppia, con
+    # la foto (senza il gruppo ripiega su notifica_admin, mai su ADMIN_IDS)
+    prova("la porta del gruppo ha otto ingressi e non uno di piu': "
+          "notifica_admin, le quattro tastiere, ponte, liquidita' e il P2P dei "
           "moderatori",
           sorted(["notifica_admin", "avvisa_revisione", "avvisa_banner",
-                  "avvisa_profilo_mio",
+                  "avvisa_profilo_mio", "avvisa_foto_doppia",
                   "_avvisa_ponte", "_avvisa_liquidita", "_recapita_p2p"]),
           porta)
     cicli_p2p = sorted(f.name for f in funzioni for n in _ast.walk(f)
@@ -199009,7 +199019,7 @@ def prove_canale_admin():
           sorted(d for d, _ in chiamate("_recapita_p2p")))
     totale = (len(stanze_scritte) + len(cicli_p2p)
               + sum(1 for d in porta if d in ("avvisa_revisione", "avvisa_banner",
-                                              "avvisa_profilo_mio",
+                                              "avvisa_profilo_mio", "avvisa_foto_doppia",
                                               "_avvisa_ponte", "_avvisa_liquidita")))
     prova("IL NUMERO: 79 punti da cui nasceva un avviso da admin prima, "
           "131 adesso (in piu' ci sono la ronda dei relay di Mostro, le "
@@ -199058,7 +199068,9 @@ def prove_canale_admin():
           "5 dic la riserva dei giroconti $₿aratto bassa; dal 7 dic la "
           "promozione pagata su un articolo diventato 18+; e i sei del "
           "salvadanaio on-chain: l'uscita ferma, l'allarme, i conti, la "
-          "chiave nata, il tetto passato, l'acquisto ai moderatori)", 150,
+          "chiave nata, il tetto passato, l'acquisto ai moderatori; dal 9 "
+          "dic la foto doppia: il bollino col suo ripiego e l'ordine P2P "
+          "nascosto)", 153,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -243055,6 +243067,293 @@ def prove_avvisi_barattolo():
               {"spuntate": 2, "righe": 4, "aperti": ["sheetBg", "jarAvvisiSheet"], "id": 7}, o)
 
 
+def prove_foto_doppia():
+    """LA FOTO DOPPIA (9 dic 2026, cantiere foto-doppia; il caso «Gio»
+    segnalato da Jj). Chi usa la stessa foto di un account iscritto prima
+    prende il bollino, la foto nascosta e il premio P2P fino al tetto; i
+    suoi ordini oltre il tetto spariscono dal libro e i moderatori lo
+    sanno, uno per uno. Il banco gira l'impronta su immagini vere
+    (Pillow), il giro su un database di cartone con le foto in una
+    cartella, la decisione del moderatore, gli avvisi degli ordini
+    nascosti e il giudice del client in node. Ogni giudice ha la sua
+    controprova."""
+    print("\n[la foto doppia: impronta, giro, bollino, ordini nascosti]")
+    import sqlite3, tempfile, random, io, html as _html, time as _time
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+    try:
+        from PIL import Image, ImageOps
+    except Exception as e:
+        salta("la foto doppia (impronta su immagini vere)", f"Pillow non c'e' ({e})")
+        return
+
+    def base_amb():
+        amb = {"ImmaginePillow": Image, "ImageOps": ImageOps, "os": os,
+               "re": re, "time": _time, "html": _html, "json": json,
+               "FOTO_DOPPIA_DISTANZA": 6, "FOTO_DOPPIA_PIATTA": 6,
+               "FOTO_DOPPIA_GIRO_MAX": 3000, "FOTO_DOPPIA_ATTIVO": True,
+               "FOTO_DOPPIA_PREMIO_MAX": 3.0,
+               "NOME_FOTO": re.compile(r"^av_[0-9a-f]+_\d+\.jpg$"),
+               "URL_PUBBLICO": "https://barattolo.store",
+               "e_staff": lambda tg: tg == 30, "registra_moderazione": lambda *a: None}
+        for nome in ("impronta_foto", "_impronta_piatta", "distanza_impronte",
+                     "foto_uguali", "_impronta_file", "_chiave_anzianita",
+                     "_togli_bollino_foto", "_metti_bollino_foto",
+                     "_giro_foto_doppie_sync", "foto_doppia_di",
+                     "premio_oltre_foto_doppia", "_per_cento",
+                     "msg_foto_doppia_utente", "_convenienza_nuovo_p2p",
+                     "_euro_massimo_libro_p2p", "_nascosti_foto_doppia_sync",
+                     "decidi_foto_doppia", "oltre_foto_doppia_oc",
+                     "_p2p_onchain_campo", "_p2p_onchain_mercato", "_fmt_eur"):
+            exec(pezzo(nome), amb)
+        return amb
+    amb = base_amb()
+
+    # ---- 1) l'impronta, su immagini vere ----
+    rnd = random.Random(7)
+    def foto_a_caso(seme):
+        r = random.Random(seme)
+        im = Image.new("RGB", (64, 64))
+        im.putdata([(r.randrange(256), r.randrange(256), r.randrange(256))
+                    for _ in range(64 * 64)])
+        return im.resize((256, 256), Image.Resampling.BILINEAR)
+    def jpeg(im, q=60, lato=None):
+        if lato:
+            im = im.resize((lato, lato), Image.Resampling.BICUBIC)
+        b = io.BytesIO()
+        im.save(b, "JPEG", quality=q)
+        b.seek(0)
+        return Image.open(b)
+    orig = foto_a_caso(1)
+    h, hs = amb["impronta_foto"](orig)
+    h2, _ = amb["impronta_foto"](jpeg(orig, 40, 128))
+    prova("l'impronta e' di 16 cifre esadecimali, e quella a specchio e' un'altra",
+          (16, True), (len(h), h != hs))
+    prova("la stessa foto rimpicciolita e ricompressa resta la stessa (<= 6 bit)",
+          True, amb["distanza_impronte"](h, h2) <= 6)
+    hm, _ = amb["impronta_foto"](ImageOps.mirror(orig))
+    prova("la foto a specchio si riconosce con l'impronta a specchio", True,
+          amb["foto_uguali"](hm, amb["impronta_foto"](ImageOps.mirror(orig))[1], h))
+    prova("...e senza l'impronta a specchio no (la regola serve)", False,
+          amb["foto_uguali"](hm, "", h))
+    hd, _ = amb["impronta_foto"](foto_a_caso(2))
+    prova("una foto diversa e' lontana", False, amb["foto_uguali"](hd, "", h))
+    piatta, _ = amb["impronta_foto"](Image.new("RGB", (100, 100), (20, 20, 20)))
+    prova("una tinta unita non e' mai uguale a niente (due loghi neri)", False,
+          amb["foto_uguali"](piatta, piatta, piatta))
+    prova("...e un'impronta storta non esplode: lontanissima", 64,
+          amb["distanza_impronte"]("zz", h))
+
+    # ---- 2) il tetto del premio ----
+    oltre = amb["premio_oltre_foto_doppia"]
+    prova("a mercato: +10% oltre, +3% no, -4% oltre (vale il valore assoluto)",
+          [True, False, True], [oltre("buy", 10, 0, 300, 0), oltre("buy", 3, 0, 300, 0),
+                                oltre("sell", -4, 0, 300, 0)])
+    # 300 euro a 100.000 euro/BTC = 300.000 sats pieni
+    prova("a sats fissi: 270.000 per 300 € (10% implicito) oltre, 297.000 no",
+          [True, False], [oltre("buy", 0, 270000, 300.0, 100000.0),
+                          oltre("buy", 0, 297000, 300.0, 100000.0)])
+    prova("...e senza cambio non si giudica (mai un numero inventato)", False,
+          oltre("buy", 0, 270000, 300.0, 0))
+    prova("il messaggio al copione dice «non si vedono più» e il tetto",
+          True, "non si vedono più: ritirali e ripubblicali con un premio fino al 3%"
+          in amb["msg_foto_doppia_utente"]())
+
+    # ---- 3) il giro, su un database di cartone ----
+    cartella = tempfile.mkdtemp()
+    dbf = os.path.join(cartella, "t.db")
+    def db():
+        c = sqlite3.connect(dbf)
+        c.row_factory = sqlite3.Row
+        return c
+    amb["db"] = db
+    amb["FOTO_DIR"] = cartella
+    c = db()
+    c.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT, "
+              "negozio TEXT, registrato INTEGER, avatar TEXT DEFAULT '', "
+              "avatar_scelta TEXT DEFAULT '', mio_foto TEXT DEFAULT '', "
+              "foto_impronta TEXT DEFAULT '', foto_impronta_specchio TEXT DEFAULT '', "
+              "foto_impronta_di TEXT DEFAULT '', foto_doppia_di INTEGER DEFAULT 0, "
+              "foto_doppia_scelta TEXT DEFAULT '', foto_doppia_ok TEXT DEFAULT '', "
+              "foto_doppia_il INTEGER DEFAULT 0, foto_impronta_dal INTEGER DEFAULT 0)")
+    def salva(nome, im):
+        im.convert("RGB").save(os.path.join(cartella, nome), "JPEG", quality=70)
+    salva("av_a1_1.jpg", orig)                              # 10: l'originale
+    salva("av_b2_1.jpg", ImageOps.mirror(jpeg(orig, 50, 160)))  # 20: copia a specchio
+    salva("av_c3_1.jpg", orig)                              # 30: lo staff
+    salva("av_d4_1.jpg", foto_a_caso(3))                    # 40: un'altra faccia
+    salva("av_e5_1.jpg", orig)                              # 50: copia, foto spenta
+    for tg, reg, av, sc in ((10, 100, "av_a1_1.jpg", "telegram"),
+                            (20, 200, "av_b2_1.jpg", "telegram"),
+                            (30, 300, "av_c3_1.jpg", "telegram"),
+                            (40, 400, "av_d4_1.jpg", "nostr"),
+                            (50, 500, "av_e5_1.jpg", "nessuna")):
+        # la migrazione: il «dal» delle foto di prima e' l'iscrizione
+        c.execute("INSERT INTO utenti(tg_id, nome, negozio, registrato, avatar, "
+                  "avatar_scelta, foto_impronta_dal) VALUES(?,?,?,?,?,?,?)",
+                  (tg, f"U{tg}", f"n{tg}", reg, av, sc, reg))
+    c.commit(); c.close()
+    giro = amb["_giro_foto_doppie_sync"]
+    nuovi = giro(1000)
+    riga = lambda tg: db().execute("SELECT * FROM utenti WHERE tg_id=?", (tg,)).fetchone()
+    prova("il primo giro segna SOLO il copione arrivato dopo (non lo staff, "
+          "non chi ha la foto spenta, non l'altra faccia)", [(20, 10)], nuovi)
+    r20 = riga(20)
+    prova("...la sua foto si spegne e la scelta di prima resta da parte",
+          ("nessuna", "telegram", 10), (r20["avatar_scelta"], r20["foto_doppia_scelta"],
+                                        r20["foto_doppia_di"]))
+    prova("l'originale non ha niente", (0, "telegram"),
+          (riga(10)["foto_doppia_di"], riga(10)["avatar_scelta"]))
+    prova("un secondo giro non rifa' niente e non riavvisa", [], giro(1100))
+    # controprova: l'anzianita' al contrario segnerebbe l'originale
+    amb2 = base_amb()
+    amb2.update(db=db, FOTO_DIR=cartella)
+    exec(pezzo("_chiave_anzianita").replace(
+        "int(r[\"foto_impronta_dal\"] or 0) or 1", "-(int(r[\"foto_impronta_dal\"] or 0) or 1)"), amb2)
+    c = db(); c.execute("UPDATE utenti SET foto_doppia_di=0, avatar_scelta='telegram', "
+                        "foto_impronta_di=''"); c.commit(); c.close()
+    prova("CONTROPROVA: con l'anzianita' rovesciata il bollino va all'originale",
+          True, 10 in [c for c, _ in amb2["_giro_foto_doppie_sync"](1200)])
+    c = db(); c.execute("UPDATE utenti SET foto_doppia_di=0, foto_doppia_scelta='', "
+                        "avatar_scelta=CASE tg_id WHEN 50 THEN 'nessuna' WHEN 40 THEN 'nostr' "
+                        "ELSE 'telegram' END, foto_impronta_di=''"); c.commit(); c.close()
+    prova("...e col giudice vero torna sul copione", [(20, 10)], giro(1300))
+    # il copione cambia foto: il bollino se ne va e la foto torna
+    salva("av_b2_2.jpg", foto_a_caso(9))
+    c = db(); c.execute("UPDATE utenti SET avatar='av_b2_2.jpg' WHERE tg_id=20"); c.commit(); c.close()
+    giro(1400)
+    prova("chi cambia foto con una sua perde il bollino e riavrà la sua scelta",
+          (0, "telegram"), (riga(20)["foto_doppia_di"], riga(20)["avatar_scelta"]))
+    # ...e la rimette: bollino di nuovo
+    c = db(); c.execute("UPDATE utenti SET avatar='av_b2_1.jpg' WHERE tg_id=20"); c.commit(); c.close()
+    prova("chi rimette la foto copiata riprende il bollino", [(20, 10)], giro(1500))
+    # chi riaccende la foto spenta si fa riguardare
+    c = db(); c.execute("UPDATE utenti SET avatar_scelta='telegram', foto_impronta_di='' "
+                        "WHERE tg_id=50"); c.commit(); c.close()
+    prova("chi riaccende una foto copiata (stessa impronta) viene riguardato",
+          [(50, 10)], giro(1600))
+
+    # ---- 4) la decisione del moderatore ----
+    dec = amb["decidi_foto_doppia"]
+    testo, _ = dec(50, "no", 999)
+    prova("«Togli il bollino»: via, foto di nuovo accesa", (0, "telegram"),
+          (riga(50)["foto_doppia_di"], riga(50)["avatar_scelta"]))
+    c = db(); c.execute("UPDATE utenti SET foto_impronta_di='' WHERE tg_id=50"); c.commit(); c.close()
+    prova("...e quella foto non lo riprende al giro dopo", [], giro(1700))
+    testo, nuovo = dec(20, "altro", 999)
+    prova("«È l'altro il copione»: il bollino passa all'originale", (0, 10, 20),
+          (riga(20)["foto_doppia_di"], nuovo, riga(10)["foto_doppia_di"]))
+    prova("...e due tocchi sulla stessa decisione non fanno danni", 0,
+          dec(20, "ok", 999)[1])
+
+    # ---- 5) gli ordini nascosti, detti ai moderatori ----
+    c = db()
+    c.execute("CREATE TABLE p2p_ordini(ordine TEXT PRIMARY KEY, tg_id INTEGER, "
+              "creato INTEGER, stato TEXT, lato TEXT, maker INTEGER, visto INTEGER, "
+              "premio REAL, sats INTEGER, euro TEXT)")
+    adesso = int(_time.time())
+    for o, tg, prem in (("o-alto", 10, 10), ("o-basso", 10, 2), ("o-altri", 40, 10)):
+        c.execute("INSERT INTO p2p_ordini VALUES(?,?,?,?,?,?,?,?,?,?)",
+                  (o, tg, adesso, "pending", "buy", 1, adesso, prem, 0, "300,00 €"))
+    c.execute("CREATE TABLE p2p_onchain_ordini(ordine TEXT, maker_id INTEGER, "
+              "lato TEXT, stato TEXT, scade INTEGER, prezzo_tipo TEXT, premio REAL, "
+              "premio_sopra REAL DEFAULT 0, premio_soglia_cent INTEGER DEFAULT 0, "
+              "prezzo_sats INTEGER, euro_cent INTEGER, metodi TEXT DEFAULT '[]')")
+    c.execute("INSERT INTO p2p_onchain_ordini(ordine, maker_id, lato, stato, scade, "
+              "prezzo_tipo, premio, prezzo_sats, euro_cent) VALUES"
+              "('oc-1', 10, 'sell', 'pending', ?, 'mercato', 8, 0, 50000)", (adesso + 999,))
+    c.commit(); c.close()
+    amb.update(cambio_noto_ora=lambda v="eur": 100000.0,
+               _p2p_onchain_cambio=lambda o: 100000.0)
+    testi = amb["_nascosti_foto_doppia_sync"](adesso)
+    prova("ai moderatori un avviso per ogni ordine nascosto: il Lightning al 10% "
+          "e l'on-chain all'8%, non quello al 2% ne' quello di chi non ha il bollino",
+          [True, True, 2], [any("Ordine P2P nascosto" in t and "premio del 10%" in t for t in testi),
+                            any("on-chain nascosto" in t
+                                and "premio del 8%" in t for t in testi), len(testi)])
+    prova("...con nome, verso, cifra e il negozio", True,
+          any("U10 (foto doppia) · compra sats · 300,00 €" in t
+              and "https://barattolo.store/negozio/n10" in t for t in testi))
+    prova("...una volta sola", [], amb["_nascosti_foto_doppia_sync"](adesso + 60))
+    rotto = pezzo("_nascosti_foto_doppia_sync").replace(
+        "if r[\"ordine\"] in detti:", "if False:", 1)
+    amb3 = dict(amb); exec(rotto, amb3)
+    prova("CONTROPROVA: senza il ricordo l'avviso del Lightning si ripete", 1,
+          len(amb3["_nascosti_foto_doppia_sync"](adesso + 120)))
+
+    # ---- 6) i fili nel server ----
+    def corpo(nome):
+        return pezzo(nome)
+    prova("l'orologio fa il giro ogni dieci minuti", True,
+          "await giro_foto_doppie()" in src[src.index("async def orologio("):][:60000])
+    prova("il giro dice ai moderatori gli ordini nascosti, in Moderazione", True,
+          "_nascosti_foto_doppia_sync" in src[src.index("async def giro_foto_doppie("):][:2500]
+          and 'await notifica_admin(testo, argomento="moderazione")' in src)
+    prova("i tre tasti dell'avviso passano dal callback «fd»", True,
+          'if azione == "fd":' in src and "return await callback_foto_doppia(cb, token)" in src)
+    prova("la presa oltre il tetto si ferma col motivo «foto_doppia»", True,
+          '"motivo": "foto_doppia"' in corpo("_posso_prendere_p2p"))
+    prova("gli avvisi 🔔 dei nuovi ordini saltano quelli oltre il tetto", True,
+          "premio_oltre_foto_doppia(" in src[src.index("def _accoda_nuovi_p2p("):][:12000])
+    prova("il libro on-chain non li mostra (tranne a chi li ha pubblicati)", True,
+          'o.get("_foto_doppia")\n                and oltre_foto_doppia_oc(o)):\n            continue' in src)
+    prova("la pubblicazione on-chain oltre il tetto e' un 400 con la frase", True,
+          "raise HTTPException(400, MSG_FOTO_DOPPIA_PUBBLICA)" in src)
+    prova("/api/me dice il bollino e il tetto", True,
+          'profilo["foto_doppia"]' in src and 'profilo["foto_doppia_premio_max"]' in src)
+    prova("col bollino il selettore della foto non la riaccende (409)", True,
+          "raise HTTPException(409, MSG_FOTO_DOPPIA_SCELTA)" in corpo("scegli_avatar"))
+    prova("/api/me non manda le colonne della foto doppia (c'e' il tg_id dell'altro)",
+          True, 'k.startswith(("foto_doppia_", "foto_impronta"))' in corpo("mio_profilo"))
+    prova("...e la foto «Mia» approvata resta nascosta finche' c'e' il bollino", True,
+          "foto_doppia_scelta='mia'" in corpo("_applica_mio"))
+    prova("la leva sta nel pannello", True,
+          '"FOTO_DOPPIA_ATTIVO", bool(FOTO_DOPPIA_ATTIVO)' in src)
+
+    # ---- 7) il client ----
+    prova("i testi approvati da Andrea, alla lettera", True,
+          "const FOTO_DOPPIA_BOLLINO = '⚠️ Foto uguale a un altro account';" in mini
+          and "Questo account usa la stessa foto di un account iscritto prima. " in mini
+          and "Potrebbe fingersi un\\'altra persona: resta nella chat dello scambio, non aprire " in mini
+          and "link e libera i sats solo quando vedi gli euro sul tuo conto." in mini)
+    prova("il libro, la home e Paga in euro li nascondono", 3,
+          mini.count("nascostoPerFotoDoppiaP2P === 'function' && nascostoPerFotoDoppiaP2P(o)"))
+    prova("le tre partenze di un ordine nuovo passano dal tetto", 3,
+          mini.count("typeof fotoDoppiaFermaP2P === 'function'"))
+    prova("il bollino nel riquadro, sulla card del libro e nella card dell'altra parte",
+          True, "marchioFotoDoppiaP2P(f) : ''," in mini and "rigaFotoDoppiaP2P(f) : ''" in mini
+          and "const fd = typeof marchioFotoDoppiaP2P === 'function' ? marchioFotoDoppiaP2P(f) : '';" in mini
+          and "marchioFotoDoppiaP2P(c) : ''" in mini)
+    js = ("let myFotoDoppia = false, myFotoDoppiaMax = 3;\n"
+          "const p2pFacce = {a: {foto_doppia: true}, b: {}, m: {foto_doppia: true}};\n"
+          "function ordineTuoP2P(id){ return id === 'm'; }\n"
+          "function premioCardP2P(o){ return o.sats > 0 ? null : (o.premium || 0); }\n")
+    for firma in ("function nascostoPerFotoDoppiaP2P(o){",
+                  "function fotoDoppiaFermaP2P(o){"):
+        js += pezzo_js(mini, firma, "\n}\n") + "\n}\n"
+    js += ("const n = o => nascostoPerFotoDoppiaP2P(o);\n"
+           "const r = [n({id:'a', premium: 10}), n({id:'a', premium: 3}), n({id:'a', premium: -5}),\n"
+           "  n({id:'b', premium: 10}), n({id:'m', premium: 10}), n({id:'a', sats: 5, premium: 0}),\n"
+           "  n({id:'x', premium: 1, faccia: {foto_doppia: true}}), n({id:'x', premium: 9, faccia: {foto_doppia: true}})];\n"
+           "const p0 = fotoDoppiaFermaP2P({premium: 9});\n"
+           "myFotoDoppia = true;\n"
+           "const p = [p0, fotoDoppiaFermaP2P({premium: 9}), fotoDoppiaFermaP2P({premium: 3})];\n"
+           "console.log(JSON.stringify({r, p}));\n")
+    out = _node_banco(js)
+    if out is None:
+        salta("il giudice del client in node", "node non c'e'")
+    else:
+        prova("il client nasconde solo chi ha il bollino oltre il tetto (mai il proprio, "
+              "mai a sats fissi senza cambio; anche la card on-chain)",
+              [True, False, True, False, False, False, False, True], out.get("r"))
+        prova("...e chi ha il bollino non pubblica oltre il 3%",
+              ["", "Il premio può essere al massimo del 3%.", ""], out.get("p"))
+        rotto = js.replace("Math.abs(p) > (typeof", "p > (typeof", 1)
+        out2 = _node_banco(rotto) or {}
+        prova("CONTROPROVA: senza il valore assoluto il -5% passerebbe", False,
+              (out2.get("r") or [None] * 3)[2])
+
+
 def prove_serie_giorni():
     """LA SERIE DEI GIORNI 🔥 (17 nov 2026, cantiere serie-giorni): i
     giorni di fila in cui si apre Barattolo, nel Profilo e solo per chi
@@ -250920,7 +251219,7 @@ def prove_velo_adulti():
 
 CATEGORIE = {
     "p2p": """
-    niente_bitsa gruppo_influencer influencer_referral influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
+    foto_doppia niente_bitsa gruppo_influencer influencer_referral influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
     controllo_fattura_p2p incasso_da_solo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
@@ -253565,6 +253864,7 @@ def main():
               prove_velo_adulti,
               prove_mensola_amati,
               prove_natale,
+              prove_foto_doppia,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(
