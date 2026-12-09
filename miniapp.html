@@ -2291,36 +2291,37 @@
      Bocciati: il cartellone col maialino, gli sfondi con effetti (raggi,
      monete, nastri), le strisce piene, la pillola arancio, il tasto piu'
      piccolo (54). */
-  #sbHome{position:relative;overflow:hidden;margin:-12px 0 0;padding:9px var(--pad) 36px;cursor:pointer;
+  #sbHome{position:relative;overflow:hidden;margin:-12px 0 0;padding:10px var(--pad) 38px;cursor:pointer;
     display:flex;flex-direction:column;align-items:center;isolation:isolate;-webkit-tap-highlight-color:transparent}
   #evidenzaSez[style*="none"] + #sbHome{margin-top:0}
   #sbHome:not([style*="none"]) + #foglioMerc{margin-top:-26px;position:relative;z-index:1}
   /* PIU' PICCOLO IN TUTTO (9 dic 2026 sera, Andrea dal telefono in
      produzione: «fammelo più piccolo il tasto è troppo grosso. Non devi
-     renderlo più stretto ma proprio più piccolo in generale»): da 66 a 44
-     d'altezza e largo il 72%, e in proporzione il logo (33→22), la
-     pillola (34→25), la linguetta (30→22) e la fascia (14/42→9/36) */
-  #sbHome .sbh-tasto{position:relative;z-index:2;width:72%;height:44px;box-sizing:border-box;display:flex;align-items:center;
-    justify-content:space-between;padding:0 7px 0 14px;border-radius:12px;background:linear-gradient(180deg,#3A332C,#1C1916);
+     renderlo più stretto ma proprio più piccolo in generale»; fra le
+     bozze A, B e C ha scelto la B): da 66 a 50 d'altezza e largo l'80%,
+     e in proporzione il logo (33→25), la pillola (34→28), la linguetta
+     (30→24) e la fascia (14/42→10/38) */
+  #sbHome .sbh-tasto{position:relative;z-index:2;width:80%;height:50px;box-sizing:border-box;display:flex;align-items:center;
+    justify-content:space-between;padding:0 9px 0 16px;border-radius:13px;background:linear-gradient(180deg,#3A332C,#1C1916);
     border:2px solid #F7931A;box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 16px rgba(247,147,26,.35),0 10px 22px rgba(0,0,0,.45)}
   #sbHome:active .sbh-tasto{transform:translateY(1px)}
   /* da PC non corre per tutto lo schermo: al piu' 560, al centro */
   #sbHome .sbh-tasto{max-width:560px}
-  #sbHome .logo-sb{font-size:22px}
-  #sbHome .stella{position:absolute;left:5%;top:5px;width:8px;height:8px;background:#fff;opacity:.9;
+  #sbHome .logo-sb{font-size:25px}
+  #sbHome .stella{position:absolute;left:5%;top:6px;width:9px;height:9px;background:#fff;opacity:.9;
     clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:sb-brilla 2.8s ease-in-out infinite}
   /* la pillola: le due scritte centrate sulla stessa riga (Andrea: «oggi
      e sconto sono scentrati») */
-  #sbHome .sbh-chip{display:inline-flex;align-items:center;gap:4px;height:25px;padding:0 9px;box-sizing:border-box;border-radius:999px;
+  #sbHome .sbh-chip{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px;box-sizing:border-box;border-radius:999px;
     background:rgba(255,255,255,.08);border:1px solid rgba(247,147,26,.5);color:#fff;line-height:1}
-  #sbHome .sbh-chip small{font:800 10px/1 'Nunito',sans-serif;opacity:.85;letter-spacing:.02em}
-  #sbHome .sbh-chip b{font:800 13.5px/1 'Nunito',sans-serif;letter-spacing:-.2px}
+  #sbHome .sbh-chip small{font:800 10.5px/1 'Nunito',sans-serif;opacity:.85;letter-spacing:.02em}
+  #sbHome .sbh-chip b{font:800 15px/1 'Nunito',sans-serif;letter-spacing:-.2px}
   #sbHome .sbh-chip.sc{background:linear-gradient(160deg,#1FBF6E,#0E8A4C);border-color:#5BF0A2;
     box-shadow:0 0 0 3px rgba(60,214,140,.22),0 0 16px rgba(60,214,140,.55)}
   #sbHome.sc .sbh-tasto{border-color:#3CD68C;box-shadow:0 0 0 1px rgba(60,214,140,.3),0 0 20px rgba(60,214,140,.45),0 10px 22px rgba(0,0,0,.45)}
-  #sbHome .sbh-coda{position:relative;z-index:2;display:flex;align-items:center;height:22px;box-sizing:border-box;margin-top:-1px;padding:0 11px 1px;
-    border:1.5px solid rgba(247,147,26,.55);border-top:none;border-radius:0 0 9px 9px;background:rgba(28,22,16,.82);
-    font-size:10.5px;font-weight:700;line-height:1;color:#FFE9CC}
+  #sbHome .sbh-coda{position:relative;z-index:2;display:flex;align-items:center;height:24px;box-sizing:border-box;margin-top:-1px;padding:0 12px 1px;
+    border:1.5px solid rgba(247,147,26,.55);border-top:none;border-radius:0 0 10px 10px;background:rgba(28,22,16,.82);
+    font-size:11.5px;font-weight:700;line-height:1;color:#FFE9CC}
   #sbHome.sc .sbh-coda{border-color:rgba(60,214,140,.6)}
   #sbHome .sbh-fondo{position:absolute;inset:0;z-index:0;pointer-events:none;
     background:linear-gradient(180deg,rgba(255,190,90,.75) 0%,rgba(247,147,26,.45) 40%,rgba(247,147,26,.16) 100%)}
