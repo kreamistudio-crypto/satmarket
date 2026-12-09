@@ -39999,6 +39999,18 @@ mai il kind 0 di nessuno: regola ferrea 2).
   lo usano la presa, gli avvisi 🔔, la presa e la pubblicazione on-chain,
   gli ordini nascosti e /api/me (`foto_doppia`); la foto non si nasconde.
   Il volto porta `nome_doppio`. Leva `NOME_DOPPIO_ATTIVO` (accesa).
+- SOLO I FATTI, MAI LE STIME (9 dic 2026 notte, cantiere
+  falsi-allarmi-doppi): foto e nome danno il bollino solo se ARRIVATI dopo
+  `DOPPI_PROTEZIONE_DAL` (`_arrivata_dopo` su `foto_impronta_dal`, e su
+  `nome_scheletro_dal`: 1 = c'era gia', l'iscrizione per chi e' nato dopo,
+  l'ora del giro a un cambio di nome; lo scheletro visto sta in
+  `nome_scheletro`). Mai fra due account della stessa persona
+  (`_stessa_persona`: `npub_accesso` o `npub` VERIFICATA in comune, o
+  `riacquisto_collegati`), e l'originale non ha mai un bollino. La pulizia
+  una volta sola (`_pulizia_stime_sync`, segno in `doppi_pulizie`) parte
+  da `giro_foto_doppie` prima del giro: toglie i bollini a stima, manda
+  `MSG_DOPPI_SCUSE`, mette quelli di `FOTO_DOPPIA_A_MANO` (negozio del
+  copione, negozio dell'originale) e fa il riepilogo in «moderazione».
 - «CERCO», LE RICHIESTE DI CHI CERCA (25 nov 2026, cantiere richieste):
   chi non trova una cosa la scrive (`testo` 4-140, categoria, budget
   facoltativo in UNA valuta: `budget_sats` oppure `budget_eur`, col

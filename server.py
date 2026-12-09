@@ -12743,7 +12743,13 @@ def init_db():
                     # `_giro_nomi_doppi_sync`.
                     "nome_doppio_di INTEGER DEFAULT 0",
                     "nome_doppio_il INTEGER DEFAULT 0",
-                    "nome_doppio_ok TEXT DEFAULT ''"):
+                    "nome_doppio_ok TEXT DEFAULT ''",
+                    # ...e DA QUANDO c'e' quel nome (9 dic 2026 sera,
+                    # cantiere falsi-allarmi-doppi): lo scheletro visto
+                    # dall'ultimo giro e l'ora in cui e' arrivato (1 = c'era
+                    # gia' prima della protezione: nessuno sa da quando)
+                    "nome_scheletro TEXT DEFAULT ''",
+                    "nome_scheletro_dal INTEGER DEFAULT 0"):
         try:
             con.execute(f"ALTER TABLE utenti ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -68231,6 +68237,23 @@ def _riprova_avatar_presto(tg_id: int):
 FOTO_DOPPIA_DISTANZA = 6      # bit diversi su 64: oltre, sono foto diverse
 FOTO_DOPPIA_PIATTA = 6        # un'impronta con meno di 6 si' (o di 6 no) e' una tinta unita
 FOTO_DOPPIA_GIRO_MAX = 3000   # foto da rifare in un giro (il primo le fa tutte)
+# LE STIME NON BASTANO (9 dic 2026 sera, cantiere falsi-allarmi-doppi).
+# La prima notte in produzione i bollini sono stati 7, tutti a STIMA:
+# foto e nomi che c'erano gia', e «chi e' arrivato prima» detto dalla
+# data d'iscrizione. Sbagliati: Ff_Nakamoto (l'originale del caso Gio)
+# col bollino e l'ordine nascosto, i secondi account dello staff, la
+# stessa persona su Telegram e su Nostr. Andrea: «Cura tutto tu», e in
+# Moderazione non si preme niente. Da qui il bollino lo da' SOLO un
+# fatto visto: la foto (o il nome) ARRIVATA dopo l'accensione della
+# protezione, quando l'ordine d'arrivo lo sappiamo davvero. Quel che
+# c'era gia' non prende niente in automatico.
+DOPPI_PROTEZIONE_DAL = 1796850000   # 9 dic 2026, 21:00 UTC: un'ora prima del deploy
+# Le segnalazioni decise a mano, che la regola nuova non puo' vedere:
+# (negozio del copione, negozio dell'originale). Gio, segnalato da Jj il
+# 9 dic con la foto di Ff_Nakamoto (caso «Gio»).
+FOTO_DOPPIA_A_MANO = (("666eb011", "6e43074b"),)
+MSG_DOPPI_SCUSE = ("Era un errore nostro: la tua foto e i tuoi ordini sono "
+                   "di nuovo visibili. Scusaci.")   # testo approvato da Andrea, 9 dic
 try:
     from config import FOTO_DOPPIA_ATTIVO
 except ImportError:
@@ -68313,6 +68336,39 @@ def _chiave_anzianita(r) -> tuple:
     assoluto: i nativi Nostr l'hanno negativo)."""
     return (int(r["foto_impronta_dal"] or 0) or 1,
             int(r["registrato"] or 0) or 1, abs(int(r["tg_id"])))
+
+
+def _arrivata_dopo(dal) -> bool:
+    """PURA: la foto (o il nome) e' arrivata DOPO l'accensione della
+    protezione? Solo allora l'ordine d'arrivo e' un fatto e non una stima."""
+    try:
+        return int(dal or 0) >= DOPPI_PROTEZIONE_DAL
+    except (TypeError, ValueError):
+        return False
+
+
+def _stessa_persona(con, a, b) -> bool:
+    """Due account della stessa persona: la stessa chiave Nostr PROVATA
+    (quella d'accesso, o il badge verificato: mai quello solo dichiarato,
+    che chiunque puo' copiare), o visti aperti insieme
+    (`riacquisto_collegati`, cioe' `account_insieme`)."""
+    try:
+        righe = con.execute(
+            "SELECT tg_id, npub, npub_verificata, npub_accesso FROM utenti "
+            "WHERE tg_id IN (?,?)", (int(a), int(b))).fetchall()
+    except sqlite3.OperationalError:
+        righe = []
+    if len(righe) == 2:
+        chiavi = []
+        for r in righe:
+            k = {r["npub_accesso"] or ""}
+            if int(r["npub_verificata"] or 0):
+                k.add(r["npub"] or "")
+            chiavi.append(k - {""})
+        if chiavi[0] & chiavi[1]:
+            return True
+    collegati = globals().get("riacquisto_collegati")
+    return bool(collegati and collegati(con, a, b))
 
 
 def _togli_bollino_foto(con, tg_id: int, ok: str = "") -> int:
@@ -68407,6 +68463,11 @@ def _giro_foto_doppie_sync(adesso: int = 0) -> list:
                 r = per_id.get(tg)
                 if r is None or int(r["foto_doppia_di"] or 0) or e_staff(tg):
                     continue
+                # una foto che c'era gia' prima della protezione: chi e'
+                # arrivato prima lo direbbe solo una stima (falsi allarmi
+                # del 9 dic sera), e una stima non da' bollini
+                if not _arrivata_dopo(r["foto_impronta_dal"]):
+                    continue
                 # chi la foto l'ha spenta da solo non la mostra a nessuno:
                 # niente da fingere (se la riaccende, il giro lo riguarda)
                 if (r["avatar_scelta"] or "") == "nessuna":
@@ -68414,13 +68475,18 @@ def _giro_foto_doppie_sync(adesso: int = 0) -> list:
                 ok = r["foto_doppia_ok"] or ""
                 if ok and distanza_impronte(r["foto_impronta"], ok) <= FOTO_DOPPIA_DISTANZA:
                     continue
+                # l'originale non e' mai uno che ha gia' un bollino; e se
+                # fra chi l'aveva prima c'e' un altro account della stessa
+                # persona, la foto e' sua: niente bollino
                 prima = [o for o in tutti
                          if int(o["tg_id"]) != tg
+                         and not int(o["foto_doppia_di"] or 0)
                          and _chiave_anzianita(o) < _chiave_anzianita(r)
                          and foto_uguali(r["foto_impronta"],
                                          r["foto_impronta_specchio"],
                                          o["foto_impronta"])]
-                if not prima:
+                if not prima or any(_stessa_persona(con, tg, int(o["tg_id"]))
+                                    for o in prima):
                     continue
                 vecchio = int(min(prima, key=_chiave_anzianita)["tg_id"])
                 if _metti_bollino_foto(con, tg, vecchio, adesso):
@@ -68519,10 +68585,109 @@ def msg_foto_doppia_utente() -> str:
             f"{tetto}. Se pensi che sia un errore, scrivi a Tappo.")
 
 
+def _pulizia_stime_sync(adesso: int = 0) -> tuple:
+    """LA PULIZIA DEI BOLLINI A STIMA (9 dic 2026 sera, cantiere
+    falsi-allarmi-doppi), UNA VOLTA SOLA (`doppi_pulizie`): via i bollini
+    della foto messi a una foto che c'era gia' prima della protezione, e
+    quelli del nome a chi il nome l'aveva gia'; poi le segnalazioni
+    decise a mano (`FOTO_DOPPIA_A_MANO`). Tutto in una transazione: o
+    tutto o niente, e il segno della pulizia fatta nasce con lei.
+    Ritorna ([(tg_id, nome, 'foto'|'nome'|'foto e nome')], [(copione,
+    originale, nome, nome dell'originale)]) per i messaggi."""
+    adesso = adesso or int(time.time())
+    con = db()
+    try:
+        con.execute("CREATE TABLE IF NOT EXISTS doppi_pulizie("
+                    "nome TEXT PRIMARY KEY, quando INTEGER)")
+        if con.execute("SELECT 1 FROM doppi_pulizie WHERE nome='stime-9dic'"
+                       ).fetchone():
+            return [], []
+        tolti = {}
+        for r in con.execute(
+                "SELECT tg_id, nome FROM utenti WHERE foto_doppia_di!=0 AND "
+                "COALESCE(foto_impronta_dal,0) < ?",
+                (DOPPI_PROTEZIONE_DAL,)).fetchall():
+            if _togli_bollino_foto(con, int(r["tg_id"])):
+                tolti[int(r["tg_id"])] = [r["nome"], "foto"]
+        for r in con.execute(
+                "SELECT tg_id, nome FROM utenti WHERE nome_doppio_di!=0 AND "
+                "COALESCE(registrato,0) < ? AND COALESCE(nome_scheletro_dal,0) < ?",
+                (DOPPI_PROTEZIONE_DAL, DOPPI_PROTEZIONE_DAL)).fetchall():
+            con.execute("UPDATE utenti SET nome_doppio_di=0, nome_doppio_il=0 "
+                        "WHERE tg_id=?", (r["tg_id"],))
+            if int(r["tg_id"]) in tolti:
+                tolti[int(r["tg_id"])][1] = "foto e nome"
+            else:
+                tolti[int(r["tg_id"])] = [r["nome"], "nome"]
+        a_mano = []
+        for cod_c, cod_v in FOTO_DOPPIA_A_MANO:
+            c = con.execute("SELECT tg_id, nome, foto_doppia_di FROM utenti "
+                            "WHERE negozio=?", (cod_c,)).fetchone()
+            v = con.execute("SELECT tg_id, nome FROM utenti WHERE negozio=?",
+                            (cod_v,)).fetchone()
+            if not c or not v or int(c["foto_doppia_di"] or 0):
+                continue
+            if _metti_bollino_foto(con, int(c["tg_id"]), int(v["tg_id"]), adesso):
+                # da adesso l'originale e' l'altro: la foto del copione si
+                # timbra «arrivata ora», come fa «🔄 È l'altro il copione»,
+                # o al prossimo giro la stima di prima tornerebbe a valere
+                con.execute("UPDATE utenti SET foto_impronta_dal=? WHERE tg_id=?",
+                            (adesso, c["tg_id"]))
+                tolti.pop(int(c["tg_id"]), None)
+                a_mano.append((int(c["tg_id"]), int(v["tg_id"]), c["nome"], v["nome"]))
+        con.execute("INSERT INTO doppi_pulizie(nome, quando) VALUES('stime-9dic', ?)",
+                    (adesso,))
+        con.commit()
+        return [(tg, nome, tipo) for tg, (nome, tipo) in tolti.items()], a_mano
+    except sqlite3.OperationalError as e:
+        print(f"⚠️ Pulizia dei bollini a stima saltata ({e})", flush=True)
+        return [], []
+    finally:
+        con.close()
+
+
+async def pulizia_stime_doppi():
+    """La pulizia una volta sola, poi le scuse dal bot a chi aveva un
+    bollino a stima (testo approvato da Andrea) e il riepilogo ai
+    moderatori: ogni bollino tolto e ogni bollino messo si dice."""
+    tolti, a_mano = await asyncio.to_thread(_pulizia_stime_sync)
+    for tg, _nome, tipo in tolti:
+        registra_moderazione("foto" if tipo != "nome" else "nome", "stima-tolta",
+                             "pulizia 9 dic", "", 0, tg, 0)
+        try:
+            await notifica(tg, MSG_DOPPI_SCUSE)
+        except Exception as e:
+            print(f"⚠️ Scuse a {tg} saltate ({e})", flush=True)
+    for copione, vecchio, _nome, _nv in a_mano:
+        registra_moderazione("foto", "doppia", f"foto di {vecchio} (a mano)",
+                             "", 0, copione, 0)
+        try:
+            await notifica(copione, msg_foto_doppia_utente())
+        except Exception as e:
+            print(f"⚠️ Foto doppia: avviso a {copione} saltato ({e})", flush=True)
+    if not tolti and not a_mano:
+        return
+    righe = [f"🧹 <b>Bollini a stima tolti:</b> {len(tolti)}. Erano foto e "
+             "nomi che c'erano già prima della protezione, e chi era arrivato "
+             "prima lo diceva solo la data d'iscrizione. Foto e ordini sono di "
+             "nuovo visibili, e il bot ha chiesto scusa. Da adesso il bollino "
+             "scatta solo per foto e nomi messi dopo il 9 dic."]
+    righe += [f"• {html.escape(n or '—')} ({tipo})" for _t, n, tipo in tolti]
+    righe += [f"🕵️ Bollino messo a mano: {html.escape(n or '—')} usa la foto "
+              f"di {html.escape(nv or '—')} (segnalazione decisa a mano)."
+              for _c, _v, n, nv in a_mano]
+    await notifica_admin("\n".join(righe), argomento="moderazione")
+
+
 async def giro_foto_doppie():
     """Il battito dell'orologio (ogni dieci minuti): il giro in un
     thread, poi gli avvisi. Fail-open: un giro che va male e' una riga
     nel journal, e il prossimo riprova."""
+    # prima, una volta sola, la pulizia dei bollini a stima (9 dic sera)
+    try:
+        await pulizia_stime_doppi()
+    except Exception as e:
+        print(f"⚠️ Pulizia dei bollini a stima saltata ({e})", flush=True)
     nuovi = await asyncio.to_thread(_giro_foto_doppie_sync)
     for copione, vecchio in nuovi:
         print(f"🕵️ Foto doppia: {copione} usa la foto di {vecchio}",
@@ -68810,15 +68975,33 @@ def _giro_nomi_doppi_sync(adesso: int = 0) -> list:
         nuovi = []
         for r in con.execute(
                 "SELECT tg_id, nome, registrato, nome_doppio_di, "
-                "nome_doppio_ok FROM utenti").fetchall():
+                "nome_doppio_ok, nome_scheletro, nome_scheletro_dal "
+                "FROM utenti").fetchall():
             tg = int(r["tg_id"])
-            if tg in protetti:
-                continue
             s = scheletro_nome(r["nome"])
             reg = int(r["registrato"] or 0)
-            # i protetti arrivati PRIMA (iscrizione sconosciuta = dei primi)
+            # DA QUANDO c'e' questo nome (falsi-allarmi-doppi, 9 dic sera):
+            # mai visto = c'era gia' (1), o l'iscrizione per chi e' nato
+            # dopo la protezione; cambiato dall'ultimo giro = adesso
+            dal = int(r["nome_scheletro_dal"] or 0)
+            if not dal:
+                dal = reg if _arrivata_dopo(reg) else 1
+                con.execute("UPDATE utenti SET nome_scheletro=?, "
+                            "nome_scheletro_dal=? WHERE tg_id=?", (s, dal, tg))
+            elif s != (r["nome_scheletro"] or ""):
+                dal = adesso
+                con.execute("UPDATE utenti SET nome_scheletro=?, "
+                            "nome_scheletro_dal=? WHERE tg_id=?", (s, dal, tg))
+            if tg in protetti:
+                continue
+            # i protetti arrivati PRIMA (iscrizione sconosciuta = dei primi),
+            # mai un altro account della stessa persona; e solo per un nome
+            # ARRIVATO dopo la protezione: per quelli che c'erano gia' chi
+            # e' venuto prima sarebbe una stima
             prima = [p for p in nomi.get(s, ())
-                     if reg > 0 and (p[0] == 0 or p[0] < reg)]
+                     if reg > 0 and (p[0] == 0 or p[0] < reg)
+                     and _arrivata_dopo(dal)
+                     and not _stessa_persona(con, tg, p[1])]
             segnato = int(r["nome_doppio_di"] or 0)
             if not prima or (r["nome_doppio_ok"] or "") == s:
                 if segnato:

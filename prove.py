@@ -199269,8 +199269,10 @@ def prove_canale_admin():
           # (9 dic 2026, nome-doppio) e uno: il bollino del nome
           # (9 dic 2026, incentivi-salvadanaio) uno nella liquidita': il
           # rimborso del riacquisto a 0% che aspetta il margine
+          # (9 dic 2026 notte, falsi-allarmi-doppi) uno nella moderazione:
+          # il riepilogo della pulizia dei bollini a stima
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 51,
-           "liquidita": 8, "moderazione": 37, "riepiloghi": 35}, per_stanza)
+           "liquidita": 8, "moderazione": 38, "riepiloghi": 35}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -199359,7 +199361,8 @@ def prove_canale_admin():
           "chiave nata, il tetto passato, l'acquisto ai moderatori; dal 9 "
           "dic la foto doppia: il bollino col suo ripiego e l'ordine P2P "
           "nascosto; e il bollino del nome doppio; e il rimborso del "
-          "riacquisto a 0% che aspetta il margine del salvadanaio)", 155,
+          "riacquisto a 0% che aspetta il margine del salvadanaio; e il "
+          "riepilogo della pulizia dei bollini a stima)", 156,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -244156,9 +244159,12 @@ def prove_foto_doppia():
                "FOTO_DOPPIA_PREMIO_MAX": 3.0,
                "NOME_FOTO": re.compile(r"^av_[0-9a-f]+_\d+\.jpg$"),
                "URL_PUBBLICO": "https://barattolo.store",
-               "e_staff": lambda tg: tg == 30, "registra_moderazione": lambda *a: None}
+               "e_staff": lambda tg: tg == 30, "registra_moderazione": lambda *a: None,
+               "sqlite3": sqlite3, "DOPPI_PROTEZIONE_DAL": 1,
+               "FOTO_DOPPIA_A_MANO": ()}
         for nome in ("impronta_foto", "_impronta_piatta", "distanza_impronte",
                      "foto_uguali", "_impronta_file", "_chiave_anzianita",
+                     "_arrivata_dopo", "_stessa_persona", "_pulizia_stime_sync",
                      "_togli_bollino_foto", "_metti_bollino_foto",
                      "_giro_foto_doppie_sync", "foto_doppia_di",
                      "premio_oltre_foto_doppia", "_per_cento",
@@ -244342,6 +244348,123 @@ def prove_foto_doppia():
     prova("CONTROPROVA: senza il ricordo l'avviso del Lightning si ripete", 1,
           len(amb3["_nascosti_foto_doppia_sync"](adesso + 120)))
 
+    # ---- 5b) le stime non danno bollini (9 dic sera, falsi-allarmi-doppi) ----
+    # La prima notte: 7 bollini, tutti a stima (foto che c'erano gia',
+    # «chi e' arrivato prima» detto dall'iscrizione), e l'originale del
+    # caso Gio col bollino. Da qui il bollino lo da' solo una foto ARRIVATA
+    # dopo la protezione, mai fra due account della stessa persona, e mai
+    # con l'«originale» che ha gia' un bollino.
+    cart2 = tempfile.mkdtemp()
+    dbf2 = os.path.join(cart2, "t.db")
+    def db2():
+        c = sqlite3.connect(dbf2)
+        c.row_factory = sqlite3.Row
+        return c
+    c = db2()
+    c.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT, "
+              "negozio TEXT, registrato INTEGER, avatar TEXT DEFAULT '', "
+              "avatar_scelta TEXT DEFAULT '', mio_foto TEXT DEFAULT '', "
+              "foto_impronta TEXT DEFAULT '', foto_impronta_specchio TEXT DEFAULT '', "
+              "foto_impronta_di TEXT DEFAULT '', foto_doppia_di INTEGER DEFAULT 0, "
+              "foto_doppia_scelta TEXT DEFAULT '', foto_doppia_ok TEXT DEFAULT '', "
+              "foto_doppia_il INTEGER DEFAULT 0, foto_impronta_dal INTEGER DEFAULT 0, "
+              "npub TEXT DEFAULT '', npub_verificata INTEGER DEFAULT 0, "
+              "npub_accesso TEXT DEFAULT '', nome_doppio_di INTEGER DEFAULT 0, "
+              "nome_doppio_il INTEGER DEFAULT 0, nome_scheletro_dal INTEGER DEFAULT 0)")
+    orig.convert("RGB").save(os.path.join(cart2, "av_f1_1.jpg"), "JPEG", quality=70)
+    foto_a_caso(5).convert("RGB").save(os.path.join(cart2, "av_f5_1.jpg"), "JPEG", quality=70)
+    def amb_banco2(rotti=()):
+        a = base_amb()
+        a.update(db=db2, FOTO_DIR=cart2, DOPPI_PROTEZIONE_DAL=5000,
+                 riacquisto_collegati=lambda con, x, y: {int(x), int(y)} == {60, 63})
+        for nome, vecchio, nuovo in rotti:
+            exec(pezzo(nome).replace(vecchio, nuovo, 1), a)
+        return a
+    amb4 = amb_banco2()
+    h5, hs5 = amb4["_impronta_file"]("av_f5_1.jpg")
+    for tg, reg, dal, npub, ver, acc in (
+            (60, 100, 100, "npub1sessanta", 1, ""),   # l'originale, foto di prima
+            (61, 200, 200, "", 0, ""),                # copia di prima: solo una stima
+            (62, 6000, 0, "", 0, ""),                 # copia arrivata dopo: bollino
+            (63, 6100, 0, "", 0, ""),                 # aperto insieme al 60: la stessa persona
+            (64, 6200, 0, "", 0, "npub1sessanta"),    # la stessa chiave d'accesso del 60
+            (65, 6300, 0, "npub1sessanta", 0, "")):   # la chiave solo DICHIARATA: non vale
+        c.execute("INSERT INTO utenti(tg_id, nome, negozio, registrato, avatar, "
+                  "avatar_scelta, foto_impronta_dal, npub, npub_verificata, "
+                  "npub_accesso) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                  (tg, f"U{tg}", f"n{tg}", reg, "av_f1_1.jpg", "telegram", dal,
+                   npub, ver, acc))
+    # 66 ha gia' un bollino (messo a mano), 67 arriva dopo con la sua foto
+    c.execute("INSERT INTO utenti(tg_id, nome, negozio, registrato, avatar, "
+              "avatar_scelta, foto_impronta, foto_impronta_specchio, foto_impronta_di, "
+              "foto_impronta_dal, foto_doppia_di) VALUES(66,'U66','n66',50,"
+              "'av_f5_1.jpg','telegram',?,?,'av_f5_1.jpg',6000,999)", (h5, hs5))
+    c.execute("INSERT INTO utenti(tg_id, nome, negozio, registrato, avatar, "
+              "avatar_scelta) VALUES(67,'U67','n67',6400,'av_f5_1.jpg','telegram')")
+    c.commit(); c.close()
+    nuovi = sorted(amb4["_giro_foto_doppie_sync"](7000))
+    prova("una copia arrivata DOPO la protezione prende il bollino; quella che "
+          "c'era gia' no (stima), ne' due account della stessa persona (insieme, "
+          "stessa chiave d'accesso), ne' chi copia uno che ha gia' il bollino; "
+          "la chiave solo dichiarata non salva", [(62, 60), (65, 60)], nuovi)
+    def rifai_banco2():
+        c = db2()
+        c.execute("UPDATE utenti SET foto_doppia_di=0, foto_doppia_scelta='', "
+                  "avatar_scelta='telegram', foto_impronta_di='', foto_impronta='', "
+                  "foto_impronta_dal=CASE WHEN tg_id IN (60,61) THEN registrato "
+                  "ELSE 0 END WHERE tg_id!=66")
+        c.commit(); c.close()
+    rifai_banco2()
+    amb5 = amb_banco2([("_arrivata_dopo", ">= DOPPI_PROTEZIONE_DAL", ">= 0")])
+    prova("CONTROPROVA: se anche la stima valesse, la copia di prima avrebbe il bollino",
+          True, (61, 60) in amb5["_giro_foto_doppie_sync"](7100))
+    rifai_banco2()
+    amb5 = amb_banco2([("_giro_foto_doppie_sync",
+                        'and not int(o["foto_doppia_di"] or 0)\n', "\n")])
+    prova("CONTROPROVA: se uno col bollino facesse da originale, 67 lo prenderebbe",
+          True, (67, 66) in amb5["_giro_foto_doppie_sync"](7200))
+    rifai_banco2()
+    amb5 = amb_banco2([("_stessa_persona", "if chiavi[0] & chiavi[1]:", "if False:")])
+    prova("CONTROPROVA: senza la chiave d'accesso, il secondo account della stessa "
+          "persona prenderebbe il bollino", True,
+          (64, 60) in amb5["_giro_foto_doppie_sync"](7300))
+    rifai_banco2()
+    prova("...e col giudice vero torna come prima", [(62, 60), (65, 60)],
+          sorted(amb4["_giro_foto_doppie_sync"](7400)))
+    # LA PULIZIA, una volta sola: via i bollini a stima, il bollino a mano
+    c = db2()
+    c.execute("UPDATE utenti SET foto_doppia_di=60, avatar_scelta='nessuna', "
+              "foto_doppia_scelta='telegram' WHERE tg_id=61")
+    c.execute("INSERT INTO utenti(tg_id, nome, negozio, registrato, nome_doppio_di) "
+              "VALUES(68,'Alan','n68',300,2)")
+    c.execute("INSERT INTO utenti(tg_id, nome, negozio, registrato, avatar_scelta) "
+              "VALUES(69,'Gio','ngio',150,'telegram'),(70,'Naka','nnaka',400,'telegram')")
+    c.commit(); c.close()
+    amb4["FOTO_DOPPIA_A_MANO"] = (("ngio", "nnaka"),)
+    tolti, a_mano = amb4["_pulizia_stime_sync"](8000)
+    r = lambda tg: db2().execute("SELECT * FROM utenti WHERE tg_id=?", (tg,)).fetchone()
+    prova("la pulizia toglie i bollini a stima (foto e nome), non quelli veri",
+          ([(61, "U61", "foto"), (68, "Alan", "nome")], 0, 0, 60, 60),
+          (sorted(tolti), r(61)["foto_doppia_di"], r(68)["nome_doppio_di"],
+           r(62)["foto_doppia_di"], r(65)["foto_doppia_di"]))
+    prova("...la foto torna com'era", "telegram", r(61)["avatar_scelta"])
+    prova("...e la segnalazione decisa a mano mette il bollino, con la foto "
+          "timbrata «arrivata adesso»", ([(69, 70, "Gio", "Naka")], 70, "nessuna", 8000),
+          (a_mano, r(69)["foto_doppia_di"], r(69)["avatar_scelta"],
+           r(69)["foto_impronta_dal"]))
+    c = db2(); c.execute("UPDATE utenti SET foto_doppia_di=60 WHERE tg_id=61"); c.commit(); c.close()
+    prova("la pulizia si fa una volta sola (un bollino di dopo non lo tocca)",
+          (([], []), 60), (amb4["_pulizia_stime_sync"](9000), r(61)["foto_doppia_di"]))
+    prova("il messaggio di scuse e' quello approvato da Andrea", True,
+          'MSG_DOPPI_SCUSE = ("Era un errore nostro: la tua foto e i tuoi ordini sono "\n'
+          '                   "di nuovo visibili. Scusaci.")' in src)
+    prova("la pulizia parte dal giro, prima di tutto, e dice ai moderatori "
+          "ogni bollino tolto e messo", [True, True, True],
+          ["await pulizia_stime_doppi()" in src[src.index("async def giro_foto_doppie("):][:600],
+           "await notifica(tg, MSG_DOPPI_SCUSE)" in pezzo("pulizia_stime_doppi"),
+           'await notifica_admin("\\n".join(righe), argomento="moderazione")'
+           in pezzo("pulizia_stime_doppi")])
+
     # ---- 6) i fili nel server ----
     def corpo(nome):
         return pezzo(nome)
@@ -244436,9 +244559,11 @@ def prove_nome_doppio():
                "URL_PUBBLICO": "https://barattolo.store",
                "_ids_staff": lambda: {1, 2},
                "consigliati_pubblici": lambda con: [{"negozio": "jjcode"}],
-               "registra_moderazione": lambda *a: None}
+               "registra_moderazione": lambda *a: None,
+               "DOPPI_PROTEZIONE_DAL": 1}
         exec(m_leet, amb)
         for nome in ("_nome_mio_parole", "nome_mio_compatto", "scheletro_nome",
+                     "_arrivata_dopo", "_stessa_persona",
                      "nome_doppio_di", "foto_doppia_di", "limitati_di",
                      "_ids_nome_protetto", "_giro_nomi_doppi_sync",
                      "decidi_nome_doppio", "msg_nome_doppio_utente", "_per_cento",
@@ -244469,7 +244594,10 @@ def prove_nome_doppio():
     c.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT, "
               "negozio TEXT, registrato INTEGER, promo_consigliato INTEGER DEFAULT 0, "
               "foto_doppia_di INTEGER DEFAULT 0, nome_doppio_di INTEGER DEFAULT 0, "
-              "nome_doppio_il INTEGER DEFAULT 0, nome_doppio_ok TEXT DEFAULT '')")
+              "nome_doppio_il INTEGER DEFAULT 0, nome_doppio_ok TEXT DEFAULT '', "
+              "nome_scheletro TEXT DEFAULT '', nome_scheletro_dal INTEGER DEFAULT 0, "
+              "npub TEXT DEFAULT '', npub_verificata INTEGER DEFAULT 0, "
+              "npub_accesso TEXT DEFAULT '')")
     for tg, nome, neg, reg in ((1, "AndreAI", "n1", 100), (2, "Alan", "n2", 100),
                                (3, "Jj", "jjcode", 200), (10, "A1an 🔥", "n10", 500),
                                (11, "Marco", "n11", 600), (12, "JJ", "n12", 150),
@@ -244503,6 +244631,59 @@ def prove_nome_doppio():
     prova("il messaggio a lui dice il tetto e che cambiando nome passa", True,
           "premio fino al 3%. Se cambi nome l'avviso se ne va da solo."
           in amb["msg_nome_doppio_utente"]())
+
+    # ---- 2b) solo i nomi ARRIVATI dopo la protezione (9 dic sera) ----
+    # La prima notte i secondi account dello staff, col loro nome da
+    # mesi, avevano il bollino: chi e' venuto prima lo diceva una stima.
+    cart2 = tempfile.mkdtemp()
+    dbf2 = os.path.join(cart2, "t.db")
+    def db2():
+        c = sqlite3.connect(dbf2)
+        c.row_factory = sqlite3.Row
+        return c
+    c = db2()
+    c.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT, "
+              "negozio TEXT, registrato INTEGER, promo_consigliato INTEGER DEFAULT 0, "
+              "foto_doppia_di INTEGER DEFAULT 0, nome_doppio_di INTEGER DEFAULT 0, "
+              "nome_doppio_il INTEGER DEFAULT 0, nome_doppio_ok TEXT DEFAULT '', "
+              "nome_scheletro TEXT DEFAULT '', nome_scheletro_dal INTEGER DEFAULT 0, "
+              "npub TEXT DEFAULT '', npub_verificata INTEGER DEFAULT 0, "
+              "npub_accesso TEXT DEFAULT '')")
+    for tg, nome, neg, reg, bol, acc in (
+            (1, "AndreAI", "n1", 100, 0, ""), (2, "Alan", "n2", 100, 0, "npub1alan"),
+            (3, "Jj", "jjcode", 200, 0, ""),
+            (10, "A1an", "n10", 500, 2, ""),      # il nome c'era gia', bollino a stima
+            (11, "Marco", "n11", 600, 0, ""),     # cambiera' nome in «Alan»
+            (13, "jj.", "n13", 700, 0, ""),       # nato dopo la protezione
+            (16, "Alan", "n16", 900, 0, "npub1alan")):   # la stessa chiave di Alan
+        c.execute("INSERT INTO utenti(tg_id, nome, negozio, registrato, "
+                  "nome_doppio_di, npub_accesso) VALUES(?,?,?,?,?,?)",
+                  (tg, nome, neg, reg, bol, acc))
+    c.commit(); c.close()
+    amb5 = base_amb(); amb5.update(db=db2, DOPPI_PROTEZIONE_DAL=650)
+    giro2 = amb5["_giro_nomi_doppi_sync"]
+    r2 = lambda tg: db2().execute("SELECT * FROM utenti WHERE tg_id=?", (tg,)).fetchone()
+    prova("il bollino solo a chi ha il nome dopo la protezione (non al nome che "
+          "c'era gia', non a un altro account della stessa persona)",
+          [(13, 3)], sorted(giro2(1000)))
+    prova("...e il bollino a stima di chi il nome l'aveva gia' se ne va da solo",
+          0, r2(10)["nome_doppio_di"])
+    c = db2(); c.execute("UPDATE utenti SET nome='Alan' WHERE tg_id=11"); c.commit(); c.close()
+    prova("chi CAMBIA nome dopo la protezione e prende quello di Alan: bollino",
+          [(11, 2)], giro2(1100))
+    c = db2(); c.execute("UPDATE utenti SET nome='Marco' WHERE tg_id=11")
+    c.execute("UPDATE utenti SET nome_doppio_di=0, nome_scheletro='', "
+              "nome_scheletro_dal=0"); c.commit(); c.close()
+    amb6 = base_amb(); amb6.update(db=db2, DOPPI_PROTEZIONE_DAL=650)
+    exec(pezzo("_arrivata_dopo").replace(">= DOPPI_PROTEZIONE_DAL", ">= 0"), amb6)
+    prova("CONTROPROVA: se la stima valesse, A1an (nome di prima) avrebbe il bollino",
+          True, (10, 2) in amb6["_giro_nomi_doppi_sync"](1200))
+    c = db2(); c.execute("UPDATE utenti SET nome_doppio_di=0, "
+                         "nome_scheletro='', nome_scheletro_dal=0"); c.commit(); c.close()
+    amb6 = base_amb(); amb6.update(db=db2, DOPPI_PROTEZIONE_DAL=650)
+    exec(pezzo("_stessa_persona").replace("if chiavi[0] & chiavi[1]:", "if False:"), amb6)
+    prova("CONTROPROVA: senza la stessa chiave, il secondo account di Alan avrebbe "
+          "il bollino", True, (16, 2) in amb6["_giro_nomi_doppi_sync"](1300))
 
     # ---- 3) gli ordini nascosti, con la parola giusta ----
     c = db()
