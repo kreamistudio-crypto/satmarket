@@ -56499,9 +56499,9 @@ def prove_scoprire_quadra():
                              "attiva" in _t))
     prova("...c'e' sempre (tranne col barattolo aperto), prima di «In palio»",
           (True, True), ("const aste = !vistaBarattolo;" in mini,
-                         # (7 dic 2026) ...e dopo tutti la striscia $₿aratto
-                         "+ (aste ? ASTE_RIQUADRO : '') + (palio ? inPalioRiquadro() : '')\n"
-                         "    + (sb ? sbarattoRiquadro() : '');" in mini))
+                         # (7 dic 2026) ...e dopo tutti la striscia $₿aratto,
+                         # salita fra la mensola ed «Esplora» il 9 dic
+                         "+ (aste ? ASTE_RIQUADRO : '') + (palio ? inPalioRiquadro() : '');\n}" in mini))
     prova("...nella colonna di SINISTRA, misura delle sorelle", True,
           bool(re.search(r"\.scoprire-card\.occ-aste\{grid-column:1;\s*"
                          r"aspect-ratio:160/68", mini)))
@@ -56642,9 +56642,9 @@ let filtroPalio = false;
 const ASTE_RIQUADRO = '';
 /* ...e la striscia «$₿aratto gratis» (7 dic 2026, cantiere
    sbaratto-articolo): ha il suo banco in prove_sbaratto_articolo; qui
-   spenta, col suo filtro */
+   spenta, col suo filtro (dal 9 dic il tasto fra la mensola ed «Esplora») */
 function sbarattoRiquadroVivo(){ return false; }
-function sbarattoRiquadro(){ return ''; }
+function renderSbarattoHome(){}
 let filtroSbaratto = false;
 /* LA CARD «P2P IN ARRIVO» (30 set 2026): lo stato che manda la busta.
    Si parte da quello di questi giorni, e il banco lo muove. */
@@ -147935,12 +147935,13 @@ def prove_effetti_ridotti():
     # (4 dic 2026, cantiere tasto-sbaratto: il quarto e' la stellina del
     # tasto nero «$₿aratto», ferma e piu' tenue)
     # (7 dic 2026, cantiere sbaratto-articolo: il quinto e' la stessa
-    # stellina sulla striscia «$₿aratto gratis» della home)
+    # stellina sulla striscia «$₿aratto gratis» della home; dal 9 dic sul
+    # tasto fra la mensola ed «Esplora», `#sbHome`)
     # (8 dic 2026, cantiere natale: il sesto e' la neve di Natale in
     # testata, che a effetti ridotti non cade: sparisce)
     prova("i ripieghi fermi dei blocchi reduced-motion sono sei",
-          [".btn-sbaratto .stella", ".btn.orange.in-evidenza", ".neve",
-           ".occ-sbaratto .stella", ".p2p-manca", ".p2p-scegli"], sorted(ripieghi))
+          ["#sbHome .stella", ".btn-sbaratto .stella", ".btn.orange.in-evidenza",
+           ".neve", ".p2p-manca", ".p2p-scegli"], sorted(ripieghi))
     prova("...e la classe li gemella tutti, con le stesse dichiarazioni",
           [], [s for s, d in ripieghi.items()
                if "html.fx-ridotti %s{%s}" % (s, d) not in blocco])
@@ -234918,7 +234919,13 @@ async function fetch(url, opt){ chiamate.push([url, JSON.parse(opt.body)]); retu
         + _riga_js(mini, "let sbarattoArtGiro = ")
         + _fn_js(mini, "async function setSbarattoArticolo(v){")
         + _fn_js(mini, "function sbarattoRiquadroVivo(){")
-        + pezzo_js(mini, "const sbarattoRiquadro = () => `", "`;\n") + "`;\n"
+        # (9 dic 2026, tasto-sbaratto-home) il tasto fra la mensola ed
+        # «Esplora», col costo di adesso
+        + _riga_js(mini, "const VIA_EURO_MARGINE = ")
+        + _riga_js(mini, "const VIA_EURO_METODI = ")
+        + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){")
+        + _fn_js(mini, "function sbarattoCostoChip(c){")
+        + _fn_js(mini, "function sbarattoHomeHTML(c){")
         # (8 dic 2026 sera) i tre passi stanno nella pagina $₿aratto
         + _fn_js(mini, "function sbarattoPassiHTML(){")
         + """
@@ -234954,13 +234961,33 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
   euroOk = false; out.vivo.push(sbarattoRiquadroVivo()); euroOk = true; filtroSbaratto = false;
   DEMO = true; occasioniServer = {sbaratto: 1}; out.vivo.push(sbarattoRiquadroVivo()); DEMO = false;
   occasioniServer = {sbaratto: 0};
-  out.riqVuoto = sbarattoRiquadro();
+  out.riqVuoto = sbarattoHomeHTML(null);
   occasioniServer = {sbaratto: 1};
-  out.riq = sbarattoRiquadro(); valuta = 'CHF'; out.riqChf = sbarattoRiquadro(); valuta = 'EUR';
-  filtroSbaratto = true; out.riqAcceso = sbarattoRiquadro(); filtroSbaratto = false;
-  myViaEuroUsdt = true; out.riqUsdt = [sbarattoRiquadro()]; valuta = 'CHF';
-  out.riqUsdt.push(sbarattoRiquadro()); valuta = 'EUR'; myViaEuroUsdt = false;
-  out.riqUsdt.push(sbarattoRiquadro());
+  out.riq = sbarattoHomeHTML(null); valuta = 'CHF'; out.riqChf = sbarattoHomeHTML(null); valuta = 'EUR';
+  filtroSbaratto = true; out.riqAcceso = sbarattoHomeHTML(null); filtroSbaratto = false;
+  myViaEuroUsdt = true; out.riqUsdt = [sbarattoHomeHTML(null)]; valuta = 'CHF';
+  out.riqUsdt.push(sbarattoHomeHTML(null)); valuta = 'EUR'; myViaEuroUsdt = false;
+  out.riqUsdt.push(sbarattoHomeHTML(null));
+  /* IL COSTO DI ADESSO (9 dic 2026, tasto-sbaratto-home): il piu'
+     economico fra gli ordini che la cassa prenderebbe */
+  const O = (id, premium, extra) => Object.assign({id: id, lato: 'sell', fiat: 'EUR', stato: 'pending',
+    metodi: ['SEPA Instant'], premium: premium}, extra || {});
+  out.costo = [
+    sbarattoCostoDi([O('a', 1.2), O('b', 4)], 0.03, {}, [], 'EUR', ['SEPA Instant']),
+    sbarattoCostoDi([O('a', -3.5), O('b', 1.2)], 0.03, {}, [], 'EUR', ['SEPA Instant']),
+    /* fuori: chi compra, l'altra valuta, chi non e' in attesa, a prezzo
+       fisso, una moneta, il mio, nessun metodo che ho, un metodo che ho
+       detto di non avere */
+    sbarattoCostoDi([O('c', -9, {lato: 'buy'}), O('d', -9, {fiat: 'CHF'}), O('e', -9, {stato: 'in-progress'}),
+                     O('f', -9, {sats: 5000}), O('g', -9, {coin: 'USDT'}), O('h', -9),
+                     O('i', -9, {metodi: ['Bizum']}), O('j', -9, {metodi: ['Revolut']}), O('k', 2)],
+                    0.03, {h: {}}, ['Revolut'], 'EUR', ['SEPA Instant', 'Revolut']),
+    sbarattoCostoDi([O('c', 2, {lato: 'buy'})], 0.03, {}, [], 'EUR', ['SEPA Instant']),
+    sbarattoCostoDi([O('a', 1)], null, {}, [], 'EUR', ['SEPA Instant']),
+    sbarattoCostoDi([O('z', 1, {fiat: 'CHF', metodi: ['TWINT']})], 0.03, {}, [], 'CHF', ['TWINT'])];
+  out.chip = [sbarattoCostoChip(3.27), sbarattoCostoChip(-1.42), sbarattoCostoChip(-0.04),
+              sbarattoCostoChip(-0.06), sbarattoCostoChip(0), sbarattoCostoChip(null), sbarattoCostoChip(NaN)];
+  out.riqCosto = [sbarattoHomeHTML(3.27), sbarattoHomeHTML(-1.42)];
   /* I TRE PASSI (8 dic 2026 sera: nella pagina $₿aratto, non piu' in un
      foglio): in euro, in franchi, e coi due tasti a chi paga in USDT */
   out.passi = [sbarattoPassiHTML()];
@@ -235031,28 +235058,53 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
         riq, riq_chf = _testo(r.get("riq", "")), _testo(r.get("riqChf", ""))
         # (8 dic 2026 sera, Andrea: «il tasto non deve più fungere da
         # filtro ma porta a quella pagina») una porta: niente «i», niente
-        # anello acceso, nemmeno a filtro acceso
+        # anello acceso, nemmeno a filtro acceso. (9 dic 2026) il tasto e'
+        # salito fra la mensola ed «Esplora»: il tocco sta sul guscio
+        # (#sbHome, `vaiSbarattoCompri`), qui il dentro
         prova("...le sue scritte: il logo grande e sotto «Non hai sats? Paga in "
               "euro» (Andrea: «un tasto unico con scritto sbaratto… e sotto…»), "
-              "in franchi per chi paga in franchi; il tocco apre la pagina "
-              "$₿aratto e non accende niente",
+              "in franchi per chi paga in franchi; senza costo niente pillola; "
+              "non accende niente",
               ["$₿aratto Non hai sats? Paga in euro",
                "$₿aratto Non hai sats? Paga in franchi",
-               "$₿aratto Non hai sats? Paga in euro", True, False, False, False],
+               "$₿aratto Non hai sats? Paga in euro", False, False, False, False],
               [riq, riq_chf, _testo(r.get("riqVuoto", "")),
-               'onclick="vaiSbaratto()"' in r.get("riq", ""),
-               "occ-sbaratto attiva" in r.get("riqAcceso", ""),
+               " attiva" in r.get("riqAcceso", ""),
                "aria-pressed" in r.get("riq", ""),
-               "sb-occ-info" in r.get("riq", "")])
+               "sb-occ-info" in r.get("riq", ""),
+               "sbh-chip" in r.get("riq", "")])
         prova("...chi puo' pagare in USDT legge «Paga in euro o USDT» (Andrea, 7 "
               "dic sera), anche in franchi; chi non puo' pagare in USDT "
-              "legge solo «Paga in euro»; l'etichetta per chi non vede dice lo stesso",
+              "legge solo «Paga in euro»",
               ["$₿aratto Non hai sats? Paga in euro o USDT",
                "$₿aratto Non hai sats? Paga in franchi o USDT",
-               "$₿aratto Non hai sats? Paga in euro", True],
-              [_testo(x) for x in (r.get("riqUsdt") or ["", "", ""])]
-              + ['aria-label="$₿aratto: non hai sats? Paga in euro o USDT"'
-                 in (r.get("riqUsdt") or [""])[0]])
+               "$₿aratto Non hai sats? Paga in euro"],
+              [_testo(x) for x in (r.get("riqUsdt") or ["", "", ""])])
+        # IL COSTO DI ADESSO (9 dic 2026, tasto-sbaratto-home): la ricetta
+        # della cassa senza arrotondamenti, (1 + margine) / ((1 − premio)
+        # × (1 − meta' commissione)) − 1, sul piu' economico
+        def _costo(premio, fee=0.03):
+            return round(((1 + 0.005) / ((1 - premio / 100) * (1 - fee / 2)) - 1) * 100, 9)
+        cs = r.get("costo") or []
+        prova("il costo di $₿aratto: il piu' economico fra gli ordini che la "
+              "cassa prenderebbe (premio negativo = sconto); fuori chi compra, "
+              "l'altra valuta, chi non e' in attesa, il prezzo fisso, le monete, "
+              "i miei, i metodi che non ho; niente ordini o niente commissione "
+              "= niente costo; in franchi coi metodi dei franchi",
+              [_costo(1.2), _costo(-3.5), _costo(2), None, None, _costo(1)],
+              [None if x is None else round(x, 9) for x in cs])
+        prova("...la pillola: «Oggi +3,3%» neutra, «Sconto 1,4%» verde, a un "
+              "decimale; un decimale sotto zero e' gia' sconto; senza costo "
+              "niente",
+              ["Oggi +3,3%", "Sconto 1,4%", "Oggi +0,0%", "Sconto 0,1%",
+               "Oggi +0,0%", "", "", False, True, True],
+              [_testo(x) for x in (r.get("chip") or [""] * 7)]
+              + [" sc" in (r.get("chip") or [""])[0], " sc" in (r.get("chip") or ["", ""])[1],
+                 " sc" in (r.get("chip") or ["", "", "", ""])[3]])
+        prova("...e nel tasto, accanto al logo, sopra la linguetta",
+              ["$₿aratto Oggi +3,3% Non hai sats? Paga in euro",
+               "$₿aratto Sconto 1,4% Non hai sats? Paga in euro"],
+              [_testo(x) for x in (r.get("riqCosto") or ["", ""])])
         garanzia = "🔒 Sei protetto dal deposito di garanzia di Barattolo."
         passi_eur = ("1 Scegli un articolo e tocca Acquista . 2 In cassa tocca $₿aratto: "
                      "ti diciamo quanto e a chi pagare. 3 Paga e tocca Ho inviato gli "
@@ -235092,6 +235144,16 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
         prova("controprova: senza la valuta di chi guarda, in franchi i passi "
               "direbbero «gli euro»", True,
               "Ho inviato gli euro" in ((r4 or {}).get("passi") or ["", ""])[1])
+        r5 = _node_banco(banco_js.replace("    if (o.stato && o.stato !== 'pending') continue;\n"
+                                          "    if (o.sats > 0 || o.coin) continue;\n    if (miei && miei[o.id]) continue;",
+                                          "    if (o.sats > 0 || o.coin) continue;"))
+        prova("controprova: senza il filtro degli scambi in corso e dei miei, il "
+              "costo prenderebbe lo sconto del 9% di un ordine che non si puo' prendere",
+              True, ((r5 or {}).get("costo") or [0, 0, 0])[2] < 0)
+        r6 = _node_banco(banco_js.replace("  return r < 0 ? '<span class=\"sbh-chip sc\">",
+                                          "  return r > 0 ? '<span class=\"sbh-chip sc\">"))
+        prova("controprova: col segno rovesciato la pillola direbbe «Sconto» a chi "
+              "paga di piu'", "Sconto 3,3%", _testo(((r6 or {}).get("chip") or [""])[0]))
         r3 = _node_banco(banco_js.replace(
             "    if (giro !== sbarattoArtGiro) return;\n    /* la riga", "    /* la riga"))
         prova("controprova: senza il giro la risposta lenta scavalca l'ultimo tocco",
@@ -235154,11 +235216,33 @@ console.log(JSON.stringify(out));
           and 'id="sbPaginaPassi"' in mini[mini.index('<div class="view" id="view-sbaratto">'):]
           and "if (view==='sbaratto') renderPaginaSbaratto();" in _fn_js(mini, "function go(view){"))
     ro = _fn_js(mini, "function renderOccasioni(){")
-    prova("il riquadro sta SOTTO tutti (il nastro di luce fra Sconti, Cerco e "
-          "In palio resta intero) e cambia la firma", True,
-          "const sb = !vistaBarattolo && sbarattoRiquadroVivo();" in ro
-          and ro.index("(palio ? inPalioRiquadro() : '')") < ro.index("(sb ? sbarattoRiquadro() : '')")
-          and "(sb ? '|sbaratto' + viaEuroValuta() : '')" in ro)
+    rh = _fn_js(mini, "function renderSbarattoHome(){")
+    # (9 dic 2026, tasto-sbaratto-home; Andrea: «tra la mensola e la parte
+    # esplora per categorie») il riquadro sotto «Cerco» non c'e' piu': uno solo
+    _home = mini[mini.index('<div id="evidenzaSez"'):mini.index('<div id="foglioMerc">')]
+    prova("il tasto sta FRA la mensola ed «Esplora», uno solo (sotto «Cerco» "
+          "non c'e' piu'), ridisegnato con le porte della home; spento in "
+          "Lavoro e col barattolo aperto; il tocco apre la pagina su «Quando compri»",
+          True,
+          '<div id="sbHome" style="display:none" role="button" tabindex="0"' in _home
+          and not re.search(r"sbarattoRiquadro(?!Vivo)", mini) and "occ-sbaratto" not in mini
+          and "renderSbarattoHome();" in ro and "sbaratto" not in ro.split("renderSbarattoHome();")[1]
+          and "const si = !vistaBarattolo && sbarattoRiquadroVivo();" in rh
+          and "box.style.display = si ? '' : 'none';" in rh
+          and "viaEuroLibro(renderSbarattoHome);" in rh
+          and ",#sbHome){display:none!important}" in mini
+          and 'onclick="vaiSbarattoCompri()"' in _home
+          and "vaiSbaratto();\n  const t = el('sbSezCompri');" in _fn_js(mini, "function vaiSbarattoCompri(){")
+          and '<div class="grp-sez" id="sbSezCompri">Quando compri</div>' in mini)
+    prova("...con lo sconto si fa verde anche la luce della mensola, il foglio "
+          "di «Esplora» no (Andrea: «deve rimanere come era prima»)", True,
+          "mensola.classList.toggle('sb-sconto', sc);" in rh
+          and "#evidenzaSez.sb-sconto .ev-strip{" in mini
+          and "sb-sconto" not in mini[mini.index("#foglioMerc{margin-top:10px"):mini.index("#foglioMerc{margin-top:10px") + 400])
+    prova("...il costo della home nella moneta della cassa: la scelta della "
+          "linguetta, o l'altra se li' non c'e' niente", True,
+          "if (viaEuroMoneta === 'USDT') return usdt !== null ? usdt : fiat;\n  return fiat !== null ? fiat : usdt;"
+          in _fn_js(mini, "function sbarattoCostoHome(){"))
     od = _fn_js(mini, "function openDetail(id){")
     prova("la scheda: il tasto sul mio annuncio sotto l'offerta lampo", True,
           od.index("apriLampo()") < od.index("sbarattoTastoMio(l)"))
@@ -237206,7 +237290,7 @@ console.log(JSON.stringify(r));
           "«Quando compri» e «Offri la commissione», e nasce nascosto", True,
           '<div class="acc open sb-pag-sd" id="accSalvadanaio" style="display:none">' in _pag
           and _pag.index('id="grpSbaratto"') < _pag.index('id="accSalvadanaio"')
-          < _pag.index('<div class="grp-sez">Quando compri</div>')
+          < _pag.index('<div class="grp-sez" id="sbSezCompri">Quando compri</div>')
           < _pag.index('<div class="grp-sez">Quando vendi</div>') < _pag.index('id="accSbaratto"')
           and ".acc.sb-pag-sd>.acc-h{display:none}" in mini
           and ('<span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">'

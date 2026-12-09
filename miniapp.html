@@ -891,7 +891,7 @@
      non su una classe della vista, che e' quel che guarda l'occhio
      della cronologia (navRiflette). `!important` perche' quelle
      sezioni si accendono a mano con lo style in linea. */
-  #app[data-sez="lavoro"] :is(#catSez,#scoprireSez,#occasioniBanner,#chips,#p2pVetrinaSez){display:none!important}
+  #app[data-sez="lavoro"] :is(#catSez,#scoprireSez,#occasioniBanner,#chips,#p2pVetrinaSez,#sbHome){display:none!important}
   #app:not([data-sez="lavoro"]) #lavSez{display:none}
   /* le card del lavoro non hanno un'illustrazione loro: l'emoji fa da
      figura, un filo piu' grande di quella di ripiego delle categorie */
@@ -2274,31 +2274,56 @@
      sola nella sua colonna */
   #occasioniBanner .scoprire-card.occ-aste{grid-column:1;
     aspect-ratio:160/68;background:var(--cat-fondo)}
-  /* IL TASTO $₿ARATTO DELLA HOME (7 dic 2026, cantiere sbaratto-articolo;
-     era la striscia «$₿aratto gratis», tolta la sera stessa da Andrea):
-     largo quanto «Cerco», SOTTO tutti (il nastro di luce resta intero).
-     Due pezzi (Andrea: «dentro il tasto nero solo la scritta sbaratto… e
-     sotto un'appendice che esce fuori dal tasto, neutra»): il tasto nero
-     col vestito di quello della cassa (bordo e alone arancio, la
-     stellina) e SOLO il logo; sotto la linguetta chiara «Non hai sats?
-     Paga in euro» (la «i» dei passi e' caduta l'8 dic sera: il tocco
-     apre la pagina $₿aratto, che li dice). Il riquadro e' trasparente: alto
-     84 (56 il tasto, 28 la linguetta) a ogni larghezza. Il logo e' testo */
-  #occasioniBanner .scoprire-card.occ-sbaratto{grid-column:1/-1;aspect-ratio:auto;height:84px;
-    box-sizing:border-box;display:flex;flex-direction:column;align-items:center;
-    background:transparent;box-shadow:none;border-radius:0;overflow:visible}
-  .occ-sbaratto .sb-occ-tasto{position:relative;width:100%;height:56px;flex:0 0 56px;box-sizing:border-box;
-    display:flex;align-items:center;justify-content:center;border-radius:14px;
-    background:linear-gradient(180deg,#3A332C,#1C1916);border:2px solid #F7931A;
-    box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 14px rgba(247,147,26,.3)}
-  .occ-sbaratto .sb-occ-riga{display:flex;align-items:baseline;color:#fff;
-    font-family:'Baloo 2',sans-serif;font-weight:800;line-height:1}
-  .occ-sbaratto .logo-sb{font-size:29px}
-  /* la linguetta: esce da sotto il tasto, piu' stretta, chiara */
-  .occ-sbaratto .sb-occ-coda{display:flex;align-items:center;gap:8px;height:28px;box-sizing:border-box;
-    margin-top:-1px;padding:0 14px 1px;border:1.5px solid rgba(247,147,26,.55);border-top:none;
-    border-radius:0 0 12px 12px;background:rgba(247,147,26,.08);
-    font-size:12.5px;font-weight:700;line-height:1;color:var(--ink)}
+  /* IL TASTO $₿ARATTO FRA LA MENSOLA E «ESPLORA» (9 dic 2026, cantiere
+     tasto-sbaratto-home; bozze di Andrea, «sì, esatto, così va bene").
+     Era il tasto nero sotto «Cerco» (7 dic, sbaratto-articolo): e' salito
+     qui, uno solo (niente doppioni). Il tasto nero di prima, piu' alto
+     (66), col logo a sinistra e a destra la pillola di quanto costa
+     $₿aratto adesso («Oggi +3,2%», neutra) o dello sconto («Sconto 1,5%»,
+     verde); sotto la linguetta scura «Non hai sats? Paga in euro». La
+     fascia e' la «sfumatura 3»: parte dalla luce della mensola (−12 la fa
+     cominciare sulla sua riga) e scende DIETRO gli angoli tondi del
+     foglio di «Esplora» (42 sotto, il foglio sale di 26 e gli sta sopra),
+     cosi' il colore accompagna il tondo invece di finire in un
+     rettangolo. Con lo sconto diventano verdi la fascia, il tasto e la
+     luce della mensola (`sb-sconto` su #evidenzaSez); il foglio di
+     «Esplora» resta com'e' (Andrea: «deve rimanere come era prima»).
+     Bocciati: il cartellone col maialino, gli sfondi con effetti (raggi,
+     monete, nastri), le strisce piene, la pillola arancio, il tasto piu'
+     piccolo (54). */
+  #sbHome{position:relative;overflow:hidden;margin:-12px 0 0;padding:14px var(--pad) 42px;cursor:pointer;
+    display:flex;flex-direction:column;align-items:center;isolation:isolate;-webkit-tap-highlight-color:transparent}
+  #evidenzaSez[style*="none"] + #sbHome{margin-top:0}
+  #sbHome:not([style*="none"]) + #foglioMerc{margin-top:-26px;position:relative;z-index:1}
+  #sbHome .sbh-tasto{position:relative;z-index:2;width:100%;height:66px;box-sizing:border-box;display:flex;align-items:center;
+    justify-content:space-between;padding:0 12px 0 22px;border-radius:16px;background:linear-gradient(180deg,#3A332C,#1C1916);
+    border:2px solid #F7931A;box-shadow:0 0 0 1px rgba(247,147,26,.25),0 0 16px rgba(247,147,26,.35),0 10px 22px rgba(0,0,0,.45)}
+  #sbHome:active .sbh-tasto{transform:translateY(1px)}
+  /* da PC non corre per tutto lo schermo: al piu' 560, al centro */
+  #sbHome .sbh-tasto{max-width:560px}
+  #sbHome .logo-sb{font-size:33px}
+  #sbHome .stella{position:absolute;left:5%;top:9px;width:12px;height:12px;background:#fff;opacity:.9;
+    clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);animation:sb-brilla 2.8s ease-in-out infinite}
+  /* la pillola: le due scritte centrate sulla stessa riga (Andrea: «oggi
+     e sconto sono scentrati») */
+  #sbHome .sbh-chip{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;box-sizing:border-box;border-radius:999px;
+    background:rgba(255,255,255,.08);border:1px solid rgba(247,147,26,.5);color:#fff;line-height:1}
+  #sbHome .sbh-chip small{font:800 12px/1 'Nunito',sans-serif;opacity:.85;letter-spacing:.02em}
+  #sbHome .sbh-chip b{font:800 19px/1 'Nunito',sans-serif;letter-spacing:-.2px}
+  #sbHome .sbh-chip.sc{background:linear-gradient(160deg,#1FBF6E,#0E8A4C);border-color:#5BF0A2;
+    box-shadow:0 0 0 3px rgba(60,214,140,.22),0 0 16px rgba(60,214,140,.55)}
+  #sbHome.sc .sbh-tasto{border-color:#3CD68C;box-shadow:0 0 0 1px rgba(60,214,140,.3),0 0 20px rgba(60,214,140,.45),0 10px 22px rgba(0,0,0,.45)}
+  #sbHome .sbh-coda{position:relative;z-index:2;display:flex;align-items:center;height:30px;box-sizing:border-box;margin-top:-1px;padding:0 16px 1px;
+    border:1.5px solid rgba(247,147,26,.55);border-top:none;border-radius:0 0 12px 12px;background:rgba(28,22,16,.82);
+    font-size:13px;font-weight:700;line-height:1;color:#FFE9CC}
+  #sbHome.sc .sbh-coda{border-color:rgba(60,214,140,.6)}
+  #sbHome .sbh-fondo{position:absolute;inset:0;z-index:0;pointer-events:none;
+    background:linear-gradient(180deg,rgba(255,190,90,.75) 0%,rgba(247,147,26,.45) 40%,rgba(247,147,26,.16) 100%)}
+  #sbHome.sc .sbh-fondo{background:linear-gradient(180deg,rgba(110,240,170,.70) 0%,rgba(60,214,140,.42) 40%,rgba(60,214,140,.14) 100%)}
+  /* ...e la luce della mensola, la versione verde di quella di sempre */
+  #evidenzaSez.sb-sconto .ev-strip{
+    background:linear-gradient(90deg,rgba(60,214,140,0),rgba(60,214,140,.95) 15%,#7CF5B4 50%,rgba(60,214,140,.95) 85%,rgba(60,214,140,0)) 0 calc(100% - 12px)/100% 3px no-repeat,
+      linear-gradient(0deg,rgba(60,214,140,.34),rgba(60,214,140,0)) 0 calc(100% - 15px)/100% 90px no-repeat}
   /* AMAZON COL PREZZO BARATTOZON (7 dic 2026, cantiere amazon-link; bozza
      approvata da Andrea): la card blu di Barattozon, larga, SOTTO TUTTI
      (anche sotto $₿aratto). Il vestito e' quello delle card Barattozon del
@@ -13076,13 +13101,14 @@
   .logo-sb .b::before{top:-.005em}
   .logo-sb .b::after{bottom:.03em}
   .btn-sbaratto .cifra-sb{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:21px;line-height:1;margin-left:11px;white-space:nowrap}
-  .btn-sbaratto .stella,.occ-sbaratto .stella{position:absolute;left:7%;top:9px;width:12px;height:12px;background:#fff;opacity:.9;
+  .btn-sbaratto .stella{position:absolute;left:7%;top:9px;width:12px;height:12px;background:#fff;opacity:.9;
     clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
     animation:sb-brilla 2.8s ease-in-out infinite}
   @keyframes sb-brilla{0%,100%{opacity:.15;transform:scale(.6)}50%{opacity:.95;transform:scale(1)}}
   @media (prefers-reduced-motion: reduce){.btn-sbaratto .stella{animation:none;opacity:.6}}
-  /* ...e quella della striscia «$₿aratto gratis» in home (7 dic 2026) */
-  @media (prefers-reduced-motion: reduce){.occ-sbaratto .stella{animation:none;opacity:.6}}
+  /* ...e quella del tasto $₿aratto in home (7 dic 2026; dal 9 dic fra la
+     mensola ed «Esplora») */
+  @media (prefers-reduced-motion: reduce){#sbHome .stella{animation:none;opacity:.6}}
   .btn-sbaratto .sb-pre{font-size:15px;font-weight:800;line-height:1;margin-right:7px;white-space:nowrap}
   .btn-sbaratto .sb-pre + .logo-sb{font-size:21px}
   .sb-nota{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;margin-top:6px}
@@ -16553,7 +16579,7 @@
   /* la stellina del tasto «$₿aratto» (4 dic 2026): ferma e piu' tenue,
      come nel suo blocco reduced-motion */
   html.fx-ridotti .btn-sbaratto .stella{opacity:.6}
-  html.fx-ridotti .occ-sbaratto .stella{opacity:.6}
+  html.fx-ridotti #sbHome .stella{opacity:.6}
   /* 4) la linea del bordo della card grande (27 nov 2026): ferma
         resterebbe accesa in fondo alla card, quindi non c'e' */
   html.fx-ridotti .sc-fx-linea{display:none}
@@ -17286,12 +17312,8 @@
       html.fuori-telegram #app:not([data-sez="lavoro"]) #occasioniBanner:not([style*="none"]) + #mercMappaBox:empty + #grid::before{
         content:'';grid-column:1/span 2;height:0;
         padding-top:calc(68.72% + 16px + 7.51px - .425 * var(--gap-griglia))}
-      /* il tasto $₿aratto (7 dic 2026): dentro il pannello, e il
-         segnaposto si allunga di lui: 8 di spazio, 84 d'altezza, 12 sotto */
-      html.fuori-telegram #app:not([data-sez="lavoro"]) #occasioniBanner:not([style*="none"]):not(:has(+ #mercMappaBox:not(:empty))) > .occ-sbaratto{grid-column:1/span 2;margin:0 12px 12px}
-      /* ...e la card Amazon di Barattozon sotto di lui (7 dic 2026, cantiere amazon-link) */
-      html.fuori-telegram #app:not([data-sez="lavoro"]) #occasioniBanner:not([style*="none"]):has(> .occ-sbaratto) + #mercMappaBox:empty + #grid::before{
-        padding-top:calc(68.72% + 16px + 7.51px - .425 * var(--gap-griglia) + 104px)}
+      /* (il tasto $₿aratto che stava qui, col segnaposto allungato di
+         104, e' salito fra la mensola ed «Esplora» il 9 dic 2026) */
     }
   }
   @media (min-width:2100px) and (hover:hover) and (pointer:fine){
@@ -18170,6 +18192,13 @@ document.getElementById('cartello')?.remove();</script>
           onclick="scorriFila('evidenzaFila',1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
       </div>
     </div>
+    <!-- IL TASTO $₿ARATTO (9 dic 2026, cantiere tasto-sbaratto-home): fra
+         la mensola e «Esplora per categorie», col costo di adesso. Nasce
+         spento: lo accende `renderSbarattoHome` a chi puo' pagare in euro.
+         Il tocco apre la pagina $₿aratto su «Quando compri». -->
+    <div id="sbHome" style="display:none" role="button" tabindex="0"
+         onclick="vaiSbarattoCompri()"
+         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();vaiSbarattoCompri();}"></div>
     <!-- IL FOGLIO DEL MERCATINO (25 nov 2026, cantiere fascia-p2p;
          Andrea: «sembra non si capisce che va a filtrare tutta la parte
          sotto, sembra una fascia a sé stante», e fra tre prove «il foglio
@@ -20056,7 +20085,7 @@ document.getElementById('cartello')?.remove();</script>
         <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">Metti qui i sats: chi paga in euro li prende subito.</small></span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
       </div>
-      <div class="grp-sez">Quando compri</div>
+      <div class="grp-sez" id="sbSezCompri">Quando compri</div>
       <!-- i tre passi di chi paga in euro (erano il foglio della «i» in
            home): li scrive `renderPaginaSbaratto`, solo a chi puo' pagare
            in euro (`viaEuroPerMe`) -->
@@ -32117,14 +32146,13 @@ function renderOccasioni(){
   /* «Aste» (30 nov 2026): la porta delle aste a sinistra di «In palio»,
      sempre (era la tessera delle categorie), tranne col barattolo aperto */
   const aste = !vistaBarattolo;
-  /* «Non hai sats? Usa $₿aratto» (7 dic 2026): l'ultimo, largo, sotto
-     tutti */
-  const sb = !vistaBarattolo && sbarattoRiquadroVivo();
-  box.style.display = (vive.length || cerco || palio || aste || sb) ? '' : 'none';
+  /* «Non hai sats? Usa $₿aratto» (7 dic 2026) era l'ultimo, largo, sotto
+     tutti: dal 9 dic sta fra la mensola ed «Esplora» (`renderSbarattoHome`) */
+  if (typeof renderSbarattoHome === 'function') renderSbarattoHome();
+  box.style.display = (vive.length || cerco || palio || aste) ? '' : 'none';
   const firma = vive.map(v => v.id + (v.accesa() ? '!' : '')).join('|')
     + (cerco ? '|cerco' : '') + (aste ? '|aste' : '')
-    + (palio ? '|palio' + (filtroPalio ? '!' : '') : '')
-    + (sb ? '|sbaratto' + viaEuroValuta() : '');
+    + (palio ? '|palio' + (filtroPalio ? '!' : '') : '');
   if (firma === occasioniFirma) return;
   occasioniFirma = firma;
   box.innerHTML = vive.map(v => `
@@ -32138,8 +32166,7 @@ function renderOccasioni(){
       ><span class="sc-riserva" aria-hidden="true"><span class="sc-emoji">${esc(v.emoji)}</span>${esc(v.testo)}</span
       ><span class="sc-titolo" aria-hidden="true">${esc(v.testo)}</span>
     </div>`).join('') + (cerco ? CERCO_RIQUADRO : '')
-    + (aste ? ASTE_RIQUADRO : '') + (palio ? inPalioRiquadro() : '')
-    + (sb ? sbarattoRiquadro() : '');
+    + (aste ? ASTE_RIQUADRO : '') + (palio ? inPalioRiquadro() : '');
 }
 
 /* I QUADRATI DEI NEGOZI SOTTO LA CARD GRANDE (23 nov 2026, Andrea:
@@ -50557,14 +50584,112 @@ function sbarattoRiquadroVivo(){
 function sbarattoConSconto(l){
   return sbarattoPct(l) > 0 && !esaurito(l) && !inFerie(l) && !astaE(l);
 }
-const sbarattoRiquadro = () => `
-    <div class="scoprire-card occ-sbaratto" role="button" tabindex="0"
-         data-sbaratto="1" aria-label="$₿aratto: non hai sats? ${viaEuroPagaIn()}"
-         onclick="vaiSbaratto()"
-         onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();vaiSbaratto();}">
-      <span class="sb-occ-tasto"><span class="stella" aria-hidden="true"></span><span class="sb-occ-riga">${viaEuroLogo()}</span></span>
-      <span class="sb-occ-coda">Non hai sats? ${viaEuroPagaIn()}</span>
-    </div>`;
+/* ══ IL TASTO FRA LA MENSOLA E «ESPLORA» (9 dic 2026, cantiere
+   tasto-sbaratto-home; bozze approvate da Andrea: «sì, esatto, così va
+   bene»). Andrea: «il tasto sbaratto dobbiamo metterlo in maniera
+   scenografica tra la mensola e la parte esplora per categorie», e «ci
+   deve essere sempre visibile la scontistica che attualmente offre
+   sbaratto, oppure quanto costa in più». Il riquadro sotto «Cerco» e'
+   salito qui (uno solo). Nella pillola quanto costa ADESSO pagare con
+   $₿aratto rispetto ai sats, col primo ordine piu' economico che la cassa
+   prenderebbe: «Oggi +3,2%»; quando chi vende i sats fa uno sconto
+   (premio sotto lo zero) «Sconto 1,5%» e tutto diventa verde. Senza un
+   ordine buono (libro non ancora letto, nessuno che vende) niente
+   pillola: il tasto resta, col logo solo. Il tocco apre la pagina
+   $₿aratto gia' su «Quando compri». */
+/* PURA: il costo in piu' (in percento, negativo = sconto) del piu'
+   economico fra gli ordini che `viaEuroScelta` accetterebbe, a qualunque
+   cifra; null = nessuno. Gli stessi filtri della scelta (chi vende sats,
+   nella valuta, in attesa, a prezzo di mercato, non un mio scambio, con
+   un metodo veloce che ho) e la stessa ricetta della cifra, senza gli
+   arrotondamenti: euro = sats × cambio × (1 + margine) / ((1 − premio) ×
+   (1 − meta' commissione)). Concordato col cantiere del carrello (9 dic
+   2026), che ci fa sopra `sbarattoCostoPct(sats, valuta)`. */
+function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){
+  /* (il numero, non un null: `null >= 0` in JS e' vero) */
+  if (typeof fee !== 'number' || !(fee >= 0) || fee >= 2 || !Array.isArray(ordini)) return null;
+  const fiat = valuta || 'EUR';
+  const ok = Array.isArray(metodiOk) ? metodiOk : VIA_EURO_METODI;
+  const no = Array.isArray(nonHo) ? nonHo : [];
+  let min = null;
+  for (const o of ordini) {
+    if (!o || o.lato !== 'sell' || o.fiat !== fiat) continue;
+    if (o.stato && o.stato !== 'pending') continue;
+    if (o.sats > 0 || o.coin) continue;
+    if (miei && miei[o.id]) continue;
+    if (!(o.metodi || []).some(m => ok.indexOf(m) >= 0 && no.indexOf(m) < 0)) continue;
+    const quota = 1 - (Number(o.premium) || 0) / 100;
+    if (!(quota > 0)) continue;
+    const c = ((1 + VIA_EURO_MARGINE) / (quota * (1 - fee / 2)) - 1) * 100;
+    if (min === null || c < min) min = c;
+  }
+  return min;
+}
+/* ...col libro e i salvadanai di adesso (quelli di `viaEuroOffertaIn`) */
+function sbarattoCostoMin(valuta){
+  if (!viaEuroPerMe()) return null;
+  const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, 1) : [];
+  if (!p2pLibro && !sd.length) return null;
+  let fee = commissioneVivaP2P();
+  if (fee === null && sd.length && sdFee > 0) fee = sdFee;
+  if (fee === null) return null;
+  return sbarattoCostoDi(viaEuroOrdiniPrendibili().concat(sd), fee, viaEuroMieiVivi(ordiniP2P()),
+                         viaEuroNonHo, valuta, viaEuroMetodiDi(valuta));
+}
+/* il costo della home: nella moneta che la cassa userebbe (la scelta
+   della linguetta, o l'altra se in quella non c'e' niente) */
+function sbarattoCostoHome(){
+  const fiat = sbarattoCostoMin(viaEuroValuta());
+  const usdt = (typeof myViaEuroUsdt !== 'undefined' && myViaEuroUsdt) ? sbarattoCostoMin('USDT') : null;
+  if (viaEuroMoneta === 'USDT') return usdt !== null ? usdt : fiat;
+  return fiat !== null ? fiat : usdt;
+}
+/* PURA: la pillola, a un decimale; '' senza costo. Un decimale sotto
+   lo zero e' gia' «Sconto»; lo zero tondo resta «Oggi +0,0%» */
+function sbarattoCostoChip(c){
+  if (c === null || c === undefined || !isFinite(c)) return '';
+  const r = Math.round(c * 10) / 10;
+  const t = Math.abs(r).toFixed(1).replace('.', ',');
+  return r < 0 ? '<span class="sbh-chip sc"><small>Sconto</small><b>' + t + '%</b></span>'
+               : '<span class="sbh-chip"><small>Oggi</small><b>+' + t + '%</b></span>';
+}
+/* PURA (sul DOM no): il dentro del tasto */
+function sbarattoHomeHTML(c){
+  return '<div class="sbh-fondo"></div><span class="sbh-tasto"><span class="stella" aria-hidden="true"></span>'
+    + viaEuroLogo() + sbarattoCostoChip(c) + '</span><span class="sbh-coda">Non hai sats? ' + viaEuroPagaIn() + '</span>';
+}
+let sbarattoHomeFirma = '';
+function renderSbarattoHome(){
+  const box = el('sbHome');
+  if (!box) return;
+  const si = !vistaBarattolo && sbarattoRiquadroVivo();
+  const mensola = el('evidenzaSez');
+  const c = si ? sbarattoCostoHome() : null;
+  const sc = si && sbarattoCostoChip(c).indexOf('sbh-chip sc') > 0;
+  if (mensola) mensola.classList.toggle('sb-sconto', sc);
+  box.style.display = si ? '' : 'none';
+  if (!si) { sbarattoHomeFirma = ''; return; }
+  /* il libro e le offerte dei salvadanai in sottofondo (al piu' uno al
+     minuto), e a lettura fatta il tasto si ridisegna */
+  viaEuroLibro(renderSbarattoHome);
+  const html = sbarattoHomeHTML(c);
+  if (html === sbarattoHomeFirma) return;
+  sbarattoHomeFirma = html;
+  box.classList.toggle('sc', sc);
+  box.innerHTML = html;
+  /* per chi legge ad alta voce: le stesse parole, la pillola compresa */
+  box.setAttribute('aria-label', '$₿aratto: non hai sats? ' + viaEuroPagaIn()
+    + (c === null ? '' : '. ' + sbarattoCostoChip(c).replace('</small>', ' ').replace(/<[^>]+>/g, '')));
+}
+/* il tocco: la pagina, gia' su «Quando compri» (Andrea: «al tocco viene
+   mostrato solo quando compri. È giusto»). La barra in basso la apre
+   dall'inizio. */
+function vaiSbarattoCompri(){
+  haptic();
+  vaiSbaratto();
+  const t = el('sbSezCompri');
+  if (t && t.offsetParent !== null) { t.scrollIntoView({block: 'start'}); window.scrollBy(0, -16); }
+}
 /* ══ LA PAGINA $₿ARATTO (8 dic 2026 sera, `view-sbaratto`) ══
    Ci si arriva dal tasto nero della home e dalla porta nera del Profilo.
    Il disegno lo da' il markup (il gruppo nero che stava nel Profilo,

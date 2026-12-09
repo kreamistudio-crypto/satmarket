@@ -40250,7 +40250,10 @@ il foglio `estrazioneSheet`).
   negozio `#accSbaratto` si chiama «$₿aratto: offri la commissione»; la
   tasto nero col solo logo e la linguetta «Non hai sats? Paga in euro»
   (`sbarattoRiquadro`: `.sb-occ-tasto` + `.sb-occ-coda`, in fondo a
-  `#occasioniBanner`): al primo tocco i tre passi (`apriSbarattoSpiega`,
+  `#occasioniBanner`; dal 9 dic 2026 TOLTO: il tasto sta in `#sbHome`
+  fra la mensola ed «Esplora», col costo di adesso — CANTIERI, «Il tasto
+  $₿aratto fra la mensola ed «Esplora»», e `renderSbarattoHome`,
+  `sbarattoCostoDi`/`sbarattoCostoMin`, `vaiSbarattoCompri`): al primo tocco i tre passi (`apriSbarattoSpiega`,
   `#sbarattoSpiegaSheet`, ricordo in localStorage `SB_SPIEGA_VISTA`), il
   cui tasto accende `filtroSbaratto`; dal secondo filtra subito
   (`toccaSbarattoRiquadro`); la «i» riapre i passi. Niente spunta nei

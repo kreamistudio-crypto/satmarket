@@ -1708,3 +1708,9 @@ frase: Hai fatto un'offerta e il venditore l'ha accettata? Ora la puoi pagare an
 dove: un annuncio con l'offerta accettata → «🔒 Compra in sicurezza» → tasto «On-chain» in cima al foglio del pagamento.
 leva: nessuna
 pubblico: sì
+
+## 2026-12-09 · tasto-sbaratto-home
+frase: In home il tasto $₿aratto sale fra la mensola e «Esplora per categorie», e ti dice subito quanto costa oggi pagare in euro invece che in sats («Oggi +3,2%»). Quando chi vende i sats fa uno sconto diventa verde e lo dice: «Sconto 1,5%», paghi meno che in sats.
+dove: home del mercatino, fra la mensola e «Esplora per categorie»; il tocco apre la pagina $₿aratto su «Quando compri».
+leva: nessuna
+pubblico: no
