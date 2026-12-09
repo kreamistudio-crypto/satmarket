@@ -46119,7 +46119,11 @@ def prove_anteprime():
     # che andava all'AI, e se n'e' andata con la ricerca AI.
     # Se questo numero cambia: o e' nato un campo di protocollo nuovo,
     # o qualcuno ha ricominciato a scrivere un euro a mano.
-    prova("...e gli otto superstiti sono tutti censiti", 8,
+    # UNDICI dal 9 dic 2026 (cantiere prezzi-chf): i tre gemelli in
+    # FRANCHI degli stessi campi di protocollo — il tag price NIP-99
+    # ["price","45.00","CHF"], la sua riga di prosa e il prezzo dei dati
+    # strutturati in _prezzo_ld. Stessa famiglia, stesso punto decimale.
+    prova("...e gli undici superstiti sono tutti censiti", 11,
           _SORGENTE.count(":.2f}"))
 
     # LA SENTINELLA DEI SATS, gemella. Le stringhe spezzate su piu'
@@ -63285,6 +63289,8 @@ def prove_conoscenza_tappo():
 # spiegare, la si mette fra le tarature o le interne. Una leva tolta dal
 # codice si toglie anche da qui.
 LEVE_NEL_LIBRO = {
+    # i prezzi in franchi nel mercatino (9 dic 2026, cantiere prezzi-chf)
+    "MERCATINO_CHF_ATTIVO": "I prezzi in franchi svizzeri",
     # entrare, profilo, avvisi
     "LOGIN_DAL_BOT": "Entrare sul sito passando dal bot",
     "NOSTRCONNECT_APRI_APP": "«📱 Entra con nostrconnect»",
@@ -176202,6 +176208,226 @@ console.log(JSON.stringify(out));
            pezzo_js(mini, "function chatScMessaggiHTML(c, altro, o){", "\n}\n")))
 
 
+def prove_prezzi_chf():
+    """I PREZZI IN FRANCHI NEL MERCATINO (9 dic 2026, cantiere prezzi-chf,
+    Andrea: «Barattolo deve accettare i prezzi anche in franchi», per il
+    negozio Plan B Expo di Lugano). La terza valuta del listino: la cifra
+    in franchi sta nella colonna `prezzo_eur` (letta dal codice di ieri
+    SOLO dietro `valuta == "eur"`), i sats li riscrive il cambio a ogni
+    lettura, e i posti che devono dire «franchi» (card, carrello salvato,
+    avvisi del barattolo, post, NIP-99, dati strutturati) lo dicono. Le
+    controprove: rompere il ramo dei franchi fa diventare rossa la riga."""
+    print("\n🇨🇭 I prezzi in franchi nel mercatino")
+    import asyncio as _aio
+    import sqlite3 as _sq
+    import tempfile as _tf
+    import html as _html
+    src = _SORGENTE
+    esempio = open("config_esempio.py", encoding="utf-8").read()
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+
+    # --- 1) la leva: accesa di serie, nel pannello, a /api/me ---
+    prova("la leva nasce accesa (codice e config d'esempio), sta nel "
+          "pannello e arriva al telefono",
+          (True, True, True, 1),
+          ("    MERCATINO_CHF_ATTIVO = True" in src.split("def _rinfresca_sats_chf(")[0],
+           "\nMERCATINO_CHF_ATTIVO = True" in esempio,
+           '_leva("Prezzi in franchi svizzeri", "MERCATINO_CHF_ATTIVO",' in src,
+           src.count('profilo["mercatino_chf"] = bool(MERCATINO_CHF_ATTIVO)')))
+
+    # --- 2) il giudice del prezzo ---
+    class _No(Exception):
+        def __init__(self, codice, detail=""):
+            self.status_code, self.detail = codice, detail
+    cambi = {"eur": 90_000.0, "chf": 80_000.0}
+
+    async def _cambio_eur():
+        return cambi["eur"]
+    amb = {"HTTPException": _No, "MERCATINO_CHF_ATTIVO": True,
+           "TETTO_SATS_ANNUNCIO": 0, "cambio_btc_eur": _cambio_eur,
+           "cambio_noto_ora": lambda v="eur": cambi.get(v, 0.0),
+           "_fmt_sats": lambda n: str(n)}
+    exec("async " + pezzo("prezzo_da_payload"), amb)
+    pdp = amb["prezzo_da_payload"]
+
+    def giudica(d):
+        try:
+            return _aio.run(pdp(d))
+        except _No as e:
+            return e.status_code
+    prova("45 franchi: valuta chf, i sats al cambio del franco, la cifra nel "
+          "terzo posto", ("chf", round(45 / 80_000 * 1e8), 45.0),
+          giudica({"titolo": "Maglietta", "valuta": "chf", "prezzo_chf": 45}))
+    prova("...la virgola e' un punto, e i centesimi restano",
+          ("chf", round(45.5 / 80_000 * 1e8), 45.5),
+          giudica({"titolo": "M", "valuta": "chf", "prezzo_chf": "45,50"}))
+    prova("senza cifra, senza titolo o storta: 400",
+          [400, 400, 400],
+          [giudica({"titolo": "M", "valuta": "chf"}),
+           giudica({"valuta": "chf", "prezzo_chf": 10}),
+           giudica({"titolo": "M", "valuta": "chf", "prezzo_chf": "dieci"})])
+    cambi["chf"] = 0.0
+    prova("senza il cambio del franco: 503 onesto", 503,
+          giudica({"titolo": "M", "valuta": "chf", "prezzo_chf": 10}))
+    cambi["chf"] = 80_000.0
+    amb["MERCATINO_CHF_ATTIVO"] = False
+    prova("leva spenta: il franco si rifiuta, euro e sats restano",
+          [400, "eur", "sats"],
+          [giudica({"titolo": "M", "valuta": "chf", "prezzo_chf": 10}),
+           giudica({"titolo": "M", "valuta": "eur", "prezzo_eur": 10})[0],
+           giudica({"titolo": "M", "prezzo_sats": 1000})[0]])
+    amb["MERCATINO_CHF_ATTIVO"] = True
+    prova("euro e sats come ieri", [("eur", round(10 / 90_000 * 1e8), 10.0),
+                                    ("sats", 1000, 0.0), 400],
+          [giudica({"titolo": "M", "valuta": "eur", "prezzo_eur": 10}),
+           giudica({"titolo": "M", "prezzo_sats": 1000}),
+           giudica({"titolo": "M", "valuta": "usd", "prezzo_eur": 10})])
+
+    # --- 3) i sats freschi a ogni lettura del cambio ---
+    cartella = _tf.mkdtemp()
+    percorso = os.path.join(cartella, "chf.db")
+    con = _sq.connect(percorso)
+    con.execute("CREATE TABLE annunci(id INTEGER PRIMARY KEY, valuta TEXT, "
+                "prezzo_sats INTEGER, prezzo_eur REAL, aggiornato INTEGER)")
+    con.executemany("INSERT INTO annunci VALUES(?,?,?,?,?)",
+                    [(1, "chf", 1, 45.0, 7), (2, "eur", 2, 45.0, 7),
+                     (3, "sats", 3, 0.0, 7), (4, "chf", 4, 0.0, 7)])
+    con.commit()
+    con.close()
+
+    def _db():
+        c = _sq.connect(percorso)
+        c.row_factory = _sq.Row
+        return c
+    amb2 = {"db": _db}
+    exec(pezzo("_rinfresca_sats_chf"), amb2)
+    n = amb2["_rinfresca_sats_chf"](80_000.0)
+    righe = {r["id"]: (r["prezzo_sats"], r["aggiornato"])
+             for r in _db().execute("SELECT * FROM annunci")}
+    prova("una scrittura riscrive SOLO i franchi con la cifra, e la data no",
+          (1, {1: (round(45 / 80_000 * 1e8), 7), 2: (2, 7), 3: (3, 7), 4: (4, 7)}),
+          (n, righe))
+    prova("...e a cambio zero non tocca niente", 0,
+          amb2["_rinfresca_sats_chf"](0))
+    rileggi = pezzo("_rileggi_cambio")
+    prova("il giro del cambio la chiama dopo la lettura buona", True,
+          'if valori.get("chf", 0) > 0:\n        _rinfresca_sats_chf(valori["chf"])'
+          in rileggi)
+
+    # --- 4) dove i franchi si confrontano in franchi ---
+    amb3 = {"html": _html, "time": time}
+    for nome in ("_fmt_sats", "_fmt_eur", "ultimo_pezzo", "in_ferie",
+                 "foto_barattolo", "testo_avviso_barattolo",
+                 "_prezzo_carrello", "_righe_carrello", "_prezzo_promo",
+                 "_prezzo_ld", "testo_prezzo"):
+        exec(pezzo(nome), amb3)
+    amb3["json"] = json
+    amb3["MAX_RIGHE_SET"] = 50
+    riga = {"valuta": "chf", "prezzo_eur": 45.0, "prezzo_sats": 56_250,
+            "asta_base_sats": 0, "quantita": 3, "quantita_max": 3,
+            "stato": "attivo", "ferie_fino": 0, "ferie_dal": 0}
+    fb = amb3["foto_barattolo"](riga, 1000)
+    riga2 = dict(riga, prezzo_sats=50_000)
+    prova("il barattolo fotografa i franchi: il cambio che si muove non e' "
+          "un prezzo sceso", ({"v": "chf", "p": 45.0}, True),
+          ({"v": fb["v"], "p": fb["p"]},
+           amb3["foto_barattolo"](riga2, 1000)["p"] == fb["p"]))
+    avviso = amb3["testo_avviso_barattolo"](
+        "Maglietta", "https://x", {"v": "chf", "p": 50.0},
+        {"v": "chf", "p": 45.0, "c": True}, ["prezzo"])
+    prova("...e il «prezzo sceso» dice franchi", True,
+          "<s>50,00 CHF</s> → <b>45,00 CHF</b>" in avviso)
+    prova("il carrello salvato confronta i franchi, e la riga salvata li "
+          "ricorda", (("chf", 45.0), "chf"),
+          (amb3["_prezzo_carrello"](riga),
+           amb3["_righe_carrello"](json.dumps([{"id": 1, "q": 1, "v": "chf",
+                                                "p": 45.0}]))[0]["v"]))
+    prova("il post, i dati strutturati e il testo dei moderatori dicono CHF",
+          ("45,00 CHF (≈ 56.250 sats)", ("45.00", "CHF"),
+           "45,00 CHF (≈ 56.250 sats)"),
+          (amb3["_prezzo_promo"](riga, 90_000.0), amb3["_prezzo_ld"](riga),
+           amb3["testo_prezzo"]("chf", 56_250, 45.0)))
+    prova("...e il NIP-99 esce col suo codice", True,
+          'prezzo_tag = ["price", f"{a[\'prezzo_eur\']:.2f}", "CHF"]'
+          in pezzo("evento_annuncio"))
+    prova("varianti e import CSV passano la cifra in franchi al giudice",
+          (True, True),
+          ('{"eur": "prezzo_eur", "chf": "prezzo_chf"}.get(' in pezzo("varianti_da_payload"),
+           'payload["prezzo_chf"] = prezzo_testo.replace(",", ".")' in src))
+    mm = pezzo("_mm_escluso")
+    prova("«Modifica più annunci» lascia fuori i franchi dal prezzo", True,
+          'if listino == "chf" or (valuta_par and valuta_par != listino):'
+          in mm)
+
+    # --- 5) il telefono: la card, le conversioni, il form ---
+    js = "\n".join([
+        "const fmt = n => n.toLocaleString('it-IT').replace(/\\./g,'\\u202F');",
+        "let valutaVista = 'sats', eurPerSat = 0.0009, cambioVivo = true, chfPerSat = 0.0008;",
+        "function eur(sats){ return (sats * eurPerSat).toFixed(0); }",
+        pezzo_js(mini, "const fmtEur = e =>", "\nfunction setValuta("),
+        pezzo_js(mini, "function satsAnnuncio(l){", "\n}\n") + "\n}",
+        pezzo_js(mini, "function prezzoParte(l){", "\n}\n") + "\n}",
+        pezzo_js(mini, "function scontaSats(v, pct){", "\n}\n") + "\n}",
+        pezzo_js(mini, "function scontaEur(v, pct){", "\n}\n") + "\n}",
+        "function lampoAttiva(l){ return (l.lampoPct||0) > 0; }",
+        pezzo_js(mini, "function conLampo(l){", "\n}\n") + "\n}",
+        pezzo_js(mini, "function costoStdIn(v, da, a){", "\n}\n") + "\n}",
+        "let DEMO = false, myMercatinoChf = true, sellValuta = 'sats', fuso = 'CHF', giro = [];",
+        "function viaEuroValuta(){ return fuso; }",
+        "function astaAccesa(){ return false; } function haptic(){} function toast(){}",
+        "function cambiaValutaListino(a){ giro.push(a); sellValuta = a; }",
+        pezzo_js(mini, "function chfVendiAcceso(){", "\n}\n") + "\n}",
+        pezzo_js(mini, "function valutaVendiDiSerie(){", "\n}\n") + "\n}",
+        pezzo_js(mini, "function toggleSellCur(){", "\n}\n") + "\n}",
+        """
+const l = {valuta:'chf', priceChf:45, priceEur:0, price:56250, lampoPct:0};
+const out = {};
+out.sats = prezzoParte(l);
+valutaVista = 'eur'; out.eur = prezzoParte(l); valutaVista = 'sats';
+out.lampo = conLampo(Object.assign({}, l, {lampoPct: 10})).priceChf;
+out.chfSats = costoStdIn(45, 'chf', 'sats');
+out.satsChf = costoStdIn(56250, 'sats', 'chf');
+out.eurSats = costoStdIn(10, 'eur', 'sats');
+out.satsEur = costoStdIn(11111, 'sats', 'eur');
+chfPerSat = 0; out.senza = costoStdIn(45, 'chf', 'sats'); chfPerSat = 0.0008;
+out.serie = [valutaVendiDiSerie()];
+fuso = 'EUR'; out.serie.push(valutaVendiDiSerie()); fuso = 'CHF';
+myMercatinoChf = false; out.serie.push(valutaVendiDiSerie());
+toggleSellCur(); toggleSellCur(); out.spento = giro.slice(); giro = [];
+myMercatinoChf = true; sellValuta = 'sats';
+toggleSellCur(); toggleSellCur(); toggleSellCur(); out.giro = giro;
+console.log(JSON.stringify(out));
+"""])
+    out = _node_banco(js)
+    if out is None:
+        salta("il telefono: card, conversioni e form dei franchi", "node manca")
+        return
+    prova("la card: grande «45,00 CHF» senza ≈, sotto i sats col ≈", True,
+          "45,00<span class=\"unit\">CHF</span>" == (out.get("sats") or {}).get("big")
+          and (out.get("sats") or {}).get("small", "").startswith("≈ 56"))
+    prova("...con la vista in euro, sotto gli euro", True,
+          (out.get("eur") or {}).get("small", "").endswith(" €")
+          and "CHF" in (out.get("eur") or {}).get("big", ""))
+    prova("la lampo sconta anche il cartellino in franchi", 40.5,
+          out.get("lampo"))
+    prova("le conversioni del form: il franco al suo cambio, euro e sats "
+          "come ieri, senza cambio niente",
+          [56250, 45.0, round(10 / 0.0009), round(11111 * 0.0009 * 100) / 100, None],
+          [out.get("chfSats"), out.get("satsChf"), out.get("eurSats"),
+           out.get("satsEur"), out.get("senza")])
+    prova("il form parte in franchi solo per chi e' in Svizzera, e a leva "
+          "accesa", ["chf", "sats", "sats"], out.get("serie"))
+    prova("il giro del bottoncino: sats → € → CHF → sats; a leva spenta "
+          "sats ⇄ €", (["eur", "chf", "sats"], ["eur", "sats"]),
+          (out.get("giro"), out.get("spento")))
+    prova("la card del telefono tiene l'euro SOLO per l'euro, e i franchi "
+          "a parte", (True, True),
+          ("priceEur: a.valuta === 'chf' ? 0 : (a.prezzo_eur||0)," in mini,
+           "priceChf: a.valuta === 'chf' ? (a.prezzo_eur||0) : 0," in mini))
+    prova("pubblica, modifica e modifica firmata mandano prezzo_chf", 3,
+          mini.count("sellValuta==='chf' ? {valuta:'chf', prezzo_chf:p}"))
+
+
 def prove_p2p_chf():
     """GLI ORDINI P2P IN FRANCHI SVIZZERI (14 nov 2026, cantiere p2p-chf,
     Andrea: «abbiamo stretto una collaborazione con Lugano»). Il CHF e' la
@@ -249864,6 +250090,10 @@ INSERT INTO utenti VALUES(1, 500),(2, 300),(3, 0),(4, 50),(5, 900);""")
     prova("...e si vede SOLO col cassetto «Annunci» aperto", True,
           "#grpCatalogo:not(.open) #promuoviProfilo{display:none}" in mini)
     _pd = pezzo_js(mini, "const promuovibile = l =>", "\n/* LA FATTURA DI UNA PROMOZIONE")
+    # la cifra della riga passa dal cartellino del listino (9 dic 2026,
+    # cantiere prezzi-chf): i tre pezzi veri, non una copia
+    _pd = (mini[mini.index("const inChf = l =>"):mini.index("function setValuta(v){")]
+           + _pd)
     r = _node_banco("""
 const esc = s => String(s), fmt = n => String(n), fmtEur = n => String(n);
 const riquadroMini = () => '<i></i>';
@@ -251612,7 +251842,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -253832,6 +254062,7 @@ def main():
     prove_p2p_onchain,
     prove_p2p_usdt,
     prove_p2p_chf,
+    prove_prezzi_chf,
     prove_usdt_due_reti,
     prove_p2p_onchain_usdt,
     prove_p2p_onchain_tetto,

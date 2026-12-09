@@ -25117,6 +25117,10 @@ async def _rileggi_cambio() -> bool:
     # ...e l'ora di adesso nell'andamento della card del libro P2P (13 nov
     # 2026, cantiere prezzo-btc-p2p): la stessa lettura, nessuna domanda in piu'
     _segna_andamento(valori["eur"], valori.get("usd", 0.0), adesso)
+    # ...e i sats degli annunci in franchi (9 dic 2026, cantiere
+    # prezzi-chf): la stessa lettura, una scrittura sola
+    if valori.get("chf", 0) > 0:
+        _rinfresca_sats_chf(valori["chf"])
     return True
 
 
@@ -26254,6 +26258,65 @@ async def avvia_guardiano_ponte():
     _TASK_PONTE = asyncio.create_task(_guardiano_ponte_avviato())
 
 
+# I PREZZI IN FRANCHI NEL MERCATINO (9 dic 2026, cantiere prezzi-chf,
+# Andrea: «Barattolo deve accettare i prezzi anche in franchi» — il
+# negozio Plan B Expo di Lugano, primo punto di ritiro, ha il listino in
+# CHF). La terza valuta del listino, e la forma e' scelta per non
+# toccare i cento posti che sanno solo «euro o sats»:
+#   - la cifra in franchi sta nella colonna `prezzo_eur`, che da oggi e'
+#     «la cifra del listino nella sua moneta» (l'euro per 'eur', il
+#     franco per 'chf'). Ogni lettore di ieri la guarda SOLO dietro
+#     `valuta == "eur"`: per lui un annuncio 'chf' e' un annuncio in
+#     sats, e carrello, offerte, sconti, lampo, premi, spedizione e
+#     $₿aratto lo trattano cosi', senza una riga nuova;
+#   - i sats li tiene freschi il cambio: a ogni lettura buona di
+#     CoinGecko `_rinfresca_sats_chf` riscrive `prezzo_sats` di tutti gli
+#     annunci in franchi (vedi `_rileggi_cambio`). All'acquisto la cifra
+#     in sats si fotografa come sempre;
+#   - chi paga in franchi passa da $₿aratto (il P2P in CHF esiste dal 14
+#     nov); se nel libro non c'e' un'offerta in franchi, paga in sats.
+# Il franco del listino NON e' il franco della vista: chi guarda vede
+# «45 CHF» e sotto i sats (o gli euro), il resto dell'app resta com'e'
+# (scelta di Andrea, card del 9 dic: «solo i prodotti di Lugano»).
+# Leva nuova accesa di serie, interruttore d'emergenza: spenta, il
+# franco non si offre piu' nel form e il server rifiuta una pubblicazione
+# nuova in CHF; gli annunci gia' in franchi restano e si comprano.
+try:
+    from config import MERCATINO_CHF_ATTIVO
+except ImportError:
+    MERCATINO_CHF_ATTIVO = True
+if not isinstance(MERCATINO_CHF_ATTIVO, bool):
+    print("[mercatino] MERCATINO_CHF_ATTIVO non e' True/False: i prezzi "
+          "in franchi restano accesi", flush=True)
+    MERCATINO_CHF_ATTIVO = True
+
+
+def _rinfresca_sats_chf(cambio_chf: float) -> int:
+    """I sats degli annunci in franchi al cambio appena letto: UNA
+    scrittura per tutti, e nient'altro della riga si tocca (ne' la data,
+    ne' l'impronta Nostr: il NIP-99 parla franchi e non cambia). Ritorna
+    quante righe ha riscritto; un database occupato non ferma il giro
+    del cambio, che riprova fra un minuto."""
+    if not cambio_chf or cambio_chf <= 0:
+        return 0
+    try:
+        con = db()
+        try:
+            n = con.execute(
+                "UPDATE annunci SET prezzo_sats=MAX(1, CAST(ROUND("
+                "prezzo_eur / ? * 100000000) AS INTEGER)) "
+                "WHERE valuta='chf' AND prezzo_eur>0", (cambio_chf,)
+            ).rowcount
+            con.commit()
+        finally:
+            con.close()
+        return n
+    except Exception as e:
+        print(f"⚠️ Sats degli annunci in franchi non rinfrescati: {e}",
+              flush=True)
+        return 0
+
+
 async def prezzo_da_payload(d: dict) -> tuple[str, int, float]:
     """Legge il prezzo dal form di pubblicazione/modifica e restituisce
     (valuta, prezzo_sats, prezzo_eur), gia' validati e col tetto di
@@ -26266,10 +26329,41 @@ async def prezzo_da_payload(d: dict) -> tuple[str, int, float]:
       alla ricerca AI e come ripiego quando il browser non ha il
       cambio. Senza cambio (CoinGecko mai risposto dal boot) non si
       puo' ne' fissare l'equivalente ne' applicare il tetto: 503
-      onesto, con l'alternativa di pubblicare in sats."""
+      onesto, con l'alternativa di pubblicare in sats.
+    - 'chf' (9 dic 2026, cantiere prezzi-chf): la cifra in franchi
+      arriva in `prezzo_chf` e torna nel TERZO posto della tupla, che
+      si scrive nella colonna `prezzo_eur` (vedi «I PREZZI IN FRANCHI
+      NEL MERCATINO»); i sats al cambio del franco di adesso. Leva
+      spenta: 400, come una valuta che non esiste."""
     valuta = d.get("valuta", "sats")
-    if valuta not in ("sats", "eur"):
+    if valuta == "chf" and not MERCATINO_CHF_ATTIVO:
+        raise HTTPException(400, "I prezzi in franchi sono spenti in "
+                                 "questo momento: pubblica in sats o in "
+                                 "euro")
+    if valuta not in ("sats", "eur", "chf"):
         raise HTTPException(400, "Valuta non riconosciuta")
+    if valuta == "chf":
+        try:
+            prezzo_chf = round(float(str(d.get("prezzo_chf", 0))
+                                     .replace(",", ".")), 2)
+        except (TypeError, ValueError):
+            prezzo_chf = 0.0
+        if not d.get("titolo") or not prezzo_chf > 0:
+            raise HTTPException(400, "Titolo e prezzo obbligatori")
+        # il giro di rete lo fa l'euro (la stessa GET porta il franco)
+        await cambio_btc_eur()
+        cambio = cambio_noto_ora("chf")
+        if cambio <= 0:
+            raise HTTPException(503, "Il cambio del franco non è "
+                                     "disponibile in questo momento: "
+                                     "riprova tra qualche minuto, oppure "
+                                     "pubblica il prezzo in sats")
+        prezzo_sats = max(1, round(prezzo_chf / cambio * 100_000_000))
+        if TETTO_SATS_ANNUNCIO and prezzo_sats > TETTO_SATS_ANNUNCIO:
+            raise HTTPException(400, f"Nel rodaggio il prezzo massimo è "
+                                     f"{_fmt_sats(TETTO_SATS_ANNUNCIO)} sats "
+                                     f"per annuncio")
+        return valuta, prezzo_sats, prezzo_chf
     if valuta == "eur":
         try:
             prezzo_eur = round(float(d.get("prezzo_eur", 0)), 2)
@@ -27600,6 +27694,8 @@ def testo_prezzo(valuta: str, prezzo_sats: int, prezzo_eur: float) -> str:
     """Il prezzo come lo leggono i moderatori nelle notifiche."""
     if valuta == "eur":
         return f"{_fmt_eur(prezzo_eur)} EUR (≈ {_fmt_sats(prezzo_sats)} sats)"
+    if valuta == "chf":     # la cifra del listino sta in prezzo_eur
+        return f"{_fmt_eur(prezzo_eur)} CHF (≈ {_fmt_sats(prezzo_sats)} sats)"
     return f"{_fmt_sats(prezzo_sats)} sats"
 
 
@@ -35265,7 +35361,8 @@ async def varianti_da_payload(d: dict, valuta: str, prezzo_sats: int,
                                      f"caratteri")
         ps, pe = prezzo_sats, prezzo_eur
         if x.get("prezzo") not in (None, ""):
-            chiave = "prezzo_eur" if valuta == "eur" else "prezzo_sats"
+            chiave = {"eur": "prezzo_eur", "chf": "prezzo_chf"}.get(
+                valuta, "prezzo_sats")
             _, ps, pe = await prezzo_da_payload(
                 {"titolo": d.get("titolo"), "valuta": valuta,
                  chiave: x["prezzo"]})
@@ -41621,14 +41718,19 @@ def foto_barattolo(a, adesso: int) -> dict:
     «scendono» perche' sale il bitcoin), 0 sulle aste — il loro prezzo
     lo fanno le puntate, non il venditore. `u` e' il bollino «ultimo»
     (ultimo_pezzo, il giudice della vetrina), `c` se oggi si compra:
-    attivo e negozio non in ferie."""
-    eur = a["valuta"] == "eur" and (a["prezzo_eur"] or 0) > 0
+    attivo e negozio non in ferie.
+    I FRANCHI COME L'EURO (9 dic 2026, cantiere prezzi-chf): `v` e'
+    'chf' e `p` la cifra in franchi — i sats di un annuncio in franchi
+    si muovono col cambio a ogni minuto, e un «📉 il prezzo e' sceso»
+    che nessuno ha toccato sarebbe una bugia."""
+    fiat = (a["valuta"] if a["valuta"] in ("eur", "chf") else "") \
+        if (a["prezzo_eur"] or 0) > 0 else ""
     if (a["asta_base_sats"] or 0) > 0:
         prezzo = 0
     else:
-        prezzo = round(float(a["prezzo_eur"]), 2) if eur \
+        prezzo = round(float(a["prezzo_eur"]), 2) if fiat \
             else int(a["prezzo_sats"] or 0)
-    return {"v": "eur" if eur else "sats", "p": prezzo,
+    return {"v": fiat or "sats", "p": prezzo,
             "u": bool(ultimo_pezzo(a["quantita"] or 0,
                                    a["quantita_max"] or 0)),
             "c": a["stato"] == "attivo"
@@ -41671,6 +41773,8 @@ def testo_avviso_barattolo(titolo: str, link: str, vecchia: dict,
     Il titolo porta il link (il tocco sulla notifica del telefono apre
     l'annuncio: push_carico prende il primo link del testo)."""
     def cifra(f):
+        if f.get("v") == "chf":     # i franchi (9 dic 2026)
+            return f"{_fmt_eur(f['p'])} CHF"
         return (f"{_fmt_eur(f['p'])} €" if f.get("v") == "eur"
                 else f"{_fmt_sats(int(f['p']))} sats")
     righe = ["🫙 <b>Novità su un articolo del tuo barattolo</b>",
@@ -42058,8 +42162,10 @@ def _prezzo_carrello(a) -> tuple:
     vende: (valuta, prezzo). In euro si confrontano gli euro, non i sats
     — il cambio si muove ogni minuto, e un «il prezzo e' cambiato» a
     ogni rientro su un annuncio mai toccato sarebbe una bugia."""
-    if (a["valuta"] or "sats") == "eur":
-        return ("eur", round(float(a["prezzo_eur"] or 0), 2))
+    if (a["valuta"] or "sats") in ("eur", "chf"):
+        # ...e i franchi come l'euro (9 dic 2026, cantiere prezzi-chf):
+        # la cifra del listino sta in prezzo_eur, i sats seguono il cambio
+        return (a["valuta"], round(float(a["prezzo_eur"] or 0), 2))
     return ("sats", int(a["prezzo_sats"] or 0))
 
 
@@ -42069,7 +42175,8 @@ def _righe_carrello(testo) -> list:
     try:
         righe = json.loads(testo or "[]")
         return [{"id": int(r["id"]), "q": max(1, int(r["q"])),
-                 "v": "eur" if r.get("v") == "eur" else "sats",
+                 "v": r.get("v") if r.get("v") in ("eur", "chf")
+                      else "sats",
                  "p": r.get("p") or 0}
                 for r in righe if isinstance(r, dict)][:MAX_RIGHE_SET]
     except (TypeError, ValueError, KeyError):
@@ -49230,6 +49337,17 @@ def _leve_stato():
                   spento="la categoria filtra subito, come prima; nel "
                          "form niente sottocategoria (la assegna comunque "
                          "il giudice dal titolo, senza mostrarla)"),
+            # I PREZZI IN FRANCHI (9 dic 2026, cantiere prezzi-chf):
+            # accesa di serie, la leva e' l'interruttore d'emergenza
+            _leva("Prezzi in franchi svizzeri", "MERCATINO_CHF_ATTIVO",
+                  bool(MERCATINO_CHF_ATTIVO),
+                  acceso="nel form Vendi il tasto della valuta passa anche "
+                         "dai franchi (CHF), e chi è in Svizzera lo trova già "
+                         "lì; la card dice «45 CHF» e sotto i sats, chi "
+                         "compra paga in sats (o in franchi con $₿aratto)",
+                  spento="il franco non si offre più nel form e un annuncio "
+                         "nuovo in CHF si rifiuta; quelli già in franchi "
+                         "restano e si comprano"),
             # LA MAPPA DEL RITIRO A MANO (14 nov 2026): spenta di serie
             _leva("Mappa del ritiro a mano", "MERCATINO_MAPPA_RITIRO",
                   MERCATINO_MAPPA_RITIRO,
@@ -69182,6 +69300,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e gli ordini P2P in franchi svizzeri (14 nov 2026, cantiere
     # p2p-chf): lo stesso cancello, con le sue due leve
     profilo["p2p_chf"] = p2p_chf_ammesso(user["id"])
+    # ...e i prezzi in franchi nel mercatino (9 dic 2026, cantiere
+    # prezzi-chf): il franco nel bottoncino del form Vendi
+    profilo["mercatino_chf"] = bool(MERCATINO_CHF_ATTIVO)
     # ...e il contante per posta (4 dic 2026, posta-onchain): la leva e la
     # porticina dei moderatori. Senza, la voce non si offre a questa persona
     profilo["p2p_posta"] = p2p_posta_per(user["id"])
@@ -71690,8 +71811,12 @@ def _mm_escluso(a, azione: str, vivi: int, saldi: int, offerte: int,
             return "offerta"
         if (a["lampo_percento"] or 0) > 0 and (a["lampo_scadenza"] or 0) > adesso:
             return "lampo"
-        listino = "eur" if a["valuta"] == "eur" else "sats"
-        if valuta_par and valuta_par != listino:
+        listino = a["valuta"] if a["valuta"] in ("eur", "chf") else "sats"
+        # I FRANCHI (9 dic 2026, cantiere prezzi-chf): il ritocco in
+        # blocco parla euro o sats, e scritto su un annuncio in franchi
+        # ne butterebbe la cifra — fuori, come un listino nell'altra
+        # valuta; il suo prezzo si cambia dal form dell'annuncio
+        if listino == "chf" or (valuta_par and valuta_par != listino):
             return "valuta"
         if listino == "eur" and not cambio > 0:
             return "cambio"
@@ -104407,6 +104532,13 @@ def evento_annuncio(a: dict, status: str) -> dict:
     if a.get("valuta") == "eur" and a.get("prezzo_eur"):
         prezzo_tag = ["price", f"{a['prezzo_eur']:.2f}", "EUR"]
         prezzo_txt = f"{a['prezzo_eur']:.2f} EUR"
+    elif a.get("valuta") == "chf" and a.get("prezzo_eur"):
+        # i franchi (9 dic 2026, cantiere prezzi-chf): la cifra del
+        # listino sta in prezzo_eur, e in piazza esce col suo codice —
+        # e' anche cio' che tiene ferma l'impronta mentre i sats seguono
+        # il cambio a ogni minuto
+        prezzo_tag = ["price", f"{a['prezzo_eur']:.2f}", "CHF"]
+        prezzo_txt = f"{a['prezzo_eur']:.2f} CHF"
     else:
         prezzo_tag = ["price", str(a["prezzo_sats"]), "sats"]
         prezzo_txt = f"{a['prezzo_sats']} sats"
@@ -107848,6 +107980,11 @@ def _prezzo_promo(a: dict, cambio: float) -> str:
     col ≈. Se il cambio non c'e' (CoinGecko muto) il ≈ si omette."""
     if a.get("valuta") == "eur" and a.get("prezzo_eur"):
         return (f"{_fmt_eur(a['prezzo_eur'])} € "
+                f"(≈ {_fmt_sats(a['prezzo_sats'])} sats)")
+    if a.get("valuta") == "chf" and a.get("prezzo_eur"):
+        # i franchi (9 dic 2026, cantiere prezzi-chf): la cifra del
+        # listino sta in prezzo_eur, i sats sono quelli di adesso
+        return (f"{_fmt_eur(a['prezzo_eur'])} CHF "
                 f"(≈ {_fmt_sats(a['prezzo_sats'])} sats)")
     prezzo = f"{_fmt_sats(a['prezzo_sats'])} sats"
     if cambio > 0:
@@ -119521,6 +119658,8 @@ async def import_prepara(req: Request, x_tg_init_data: str = Header(""),
         payload = {"titolo": titolo, "valuta": valuta}
         if valuta == "eur":
             payload["prezzo_eur"] = prezzo_testo.replace(",", ".")
+        elif valuta == "chf":       # i franchi (9 dic 2026, prezzi-chf)
+            payload["prezzo_chf"] = prezzo_testo.replace(",", ".")
         else:
             payload["prezzo_sats"] = prezzo_testo
         try:
@@ -133452,6 +133591,10 @@ def _prezzo_ld(a: dict):
     listini in euro restano pienamente idonei."""
     if a.get("valuta") == "eur" and a.get("prezzo_eur"):
         return f"{a['prezzo_eur']:.2f}", "EUR"
+    # ...e i franchi (9 dic 2026, cantiere prezzi-chf): un listino nato
+    # in franchi e' un prezzo vero, CHF e' nella lista ISO
+    if a.get("valuta") == "chf" and a.get("prezzo_eur"):
+        return f"{a['prezzo_eur']:.2f}", "CHF"
     sats = int(a.get("prezzo_sats") or 0)
     return f"{sats // 100_000_000}.{sats % 100_000_000:08d}", "BTC"
 
@@ -133560,7 +133703,10 @@ def _listino_condiviso(a: dict, cambio: float, adesso: int) -> dict:
     fuori = dict(a)
     fuori["prezzo_sats"] = a["prezzo_sats"] - _sconto_percento(
         int(a.get("prezzo_sats") or 0), pct)
-    if in_eur:
+    # ...e la cifra in franchi con lo stesso taglio (9 dic 2026, cantiere
+    # prezzi-chf): l'anteprima la scrive davanti, e non deve dire il
+    # listino pieno accanto ai sats scontati
+    if in_eur or (a.get("valuta") == "chf" and (a.get("prezzo_eur") or 0) > 0):
         fuori["prezzo_eur"] = round(
             a["prezzo_eur"] - _sconto_pacco_eur(a["prezzo_eur"], pct), 2)
     return fuori

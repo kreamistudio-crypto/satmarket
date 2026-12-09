@@ -1684,3 +1684,9 @@ frase: Anche nell'Assistenza adesso puoi rispondere a un messaggio citandolo e l
 dove: Profilo → Aiuto → «💬 Assistenza» (tocco sul messaggio); per lo staff Amministrazione → «💬 Assistenza clienti».
 leva: CHAT_RISPOSTE (accesa di serie)
 pubblico: no
+
+## 2026-12-09 · prezzi-chf
+frase: Barattolo parla anche svizzero: puoi mettere il prezzo dei tuoi annunci in franchi. Nel modulo Vendi il tasto della valuta passa anche da CHF, e chi è in Svizzera lo trova già pronto. Chi compra vede «45,00 CHF» e paga in sats al cambio del momento, o in franchi con $₿aratto.
+dove: Vendi → il tasto della valuta accanto al prezzo («CHF ⇄»).
+leva: MERCATINO_CHF_ATTIVO (accesa di serie)
+pubblico: no

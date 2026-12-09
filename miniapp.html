@@ -25053,7 +25053,14 @@ function mapListing(a){
        si ricalcola mai da a.titolo, sarebbe un gemello da tenere
        allineato per sempre (vedi linkAnnuncio) */
     slug:a.slug||'',
-    price:a.prezzo_sats, valuta:a.valuta||'sats', priceEur:a.prezzo_eur||0,
+    price:a.prezzo_sats, valuta:a.valuta||'sats',
+    /* I FRANCHI DEL LISTINO (9 dic 2026, cantiere prezzi-chf): la cifra
+       in franchi viaggia nella stessa colonna dell'euro, e qui si separa —
+       priceEur resta SOLO l'euro, cosi' ogni conto di ieri vede un annuncio
+       in franchi come un annuncio in sats (i sats li tiene freschi il
+       server, a ogni lettura del cambio) */
+    priceEur: a.valuta === 'chf' ? 0 : (a.prezzo_eur||0),
+    priceChf: a.valuta === 'chf' ? (a.prezzo_eur||0) : 0,
     cat:a.categoria, zone:a.zona||'—',
     /* la sottocategoria (18 nov 2026): c'e' solo dove la riga la porta
        (I tuoi annunci, la scheda); assente resta undefined, che per il
@@ -36508,6 +36515,19 @@ try { const v = localStorage.getItem(VALUTA_CHIAVE);
       if (v==='sats' || v==='eur') valutaVista = v; } catch(e){}
 const fmtEur = e => e.toLocaleString('it-IT',
   {minimumFractionDigits:2, maximumFractionDigits:2});
+/* I FRANCHI DEL LISTINO (9 dic 2026, cantiere prezzi-chf): un annuncio
+   pubblicato in CHF. Per i conti e' un annuncio in sats (l.price, fresco
+   dal server); i franchi sono il suo cartellino, scritto davanti */
+const inChf = l => !!l && l.valuta === 'chf' && l.priceChf > 0;
+/* il cartellino in franchi, nella forma dei prezzi dell'app: 45,00 CHF */
+const cifraChf = n => fmtEur(Number(n) || 0) + ' CHF';
+/* La cifra corta di un annuncio nella valuta del suo listino (le righe
+   degli elenchi: barattolo, revisione, promozioni). Prende la card
+   (`l.price`, `priceEur`, `priceChf`) */
+function cifraListino(l){
+  if (inChf(l)) return cifraChf(l.priceChf);
+  return (l.valuta==='eur' && l.priceEur>0) ? fmtEur(l.priceEur)+' €' : fmt(l.price)+' sats';
+}
 function setValuta(v){
   if (v !== valutaVista) haptic();
   valutaVista = v;
@@ -36586,6 +36606,11 @@ function prezzoParte(l){
      lo spazio, stando fuori dallo span, verrebbe barrato e lascerebbe
      un trattino appeso davanti alla cifra */
   const circa = '<span class="circa">≈</span>';
+  /* IN FRANCHI (9 dic 2026, cantiere prezzi-chf): grande il cartellino
+     del negozio, sotto la cifra nella vista di chi guarda, col ≈ */
+  if (inChf(l)) return {
+    big: fmtEur(l.priceChf) + '<span class="unit">CHF</span>',
+    small: valutaVista==='eur' ? '≈ ' + eurTesto + ' €' : '≈ ' + fmt(sats) + ' sats' };
   if (valutaVista==='eur') return {
     big: (inEur?'':circa) + eurTesto + '<span class="unit eur">€</span>',
     small: (inEur?circa:'') + fmt(sats) + ' sats' };
@@ -36631,6 +36656,8 @@ function conLampo(l){
   const s = Object.assign({}, l);
   s.price = scontaSats(l.price, l.lampoPct);
   if (l.priceEur > 0) s.priceEur = scontaEur(l.priceEur, l.lampoPct);
+  /* ...e il cartellino in franchi, con l'arrotondamento dell'euro */
+  if (l.priceChf > 0) s.priceChf = scontaEur(l.priceChf, l.lampoPct);
   return s;
 }
 /* IL PREZZO COLLO SCONTO CARRELLO GIA' DENTRO (ago 2026, decisione di
@@ -36676,6 +36703,7 @@ function conSconto(l){
   const s = Object.assign({}, l);
   s.price = scontaSats(l.price, rs[0].pct);
   if (l.priceEur > 0) s.priceEur = scontaEur(l.priceEur, rs[0].pct);
+  if (l.priceChf > 0) s.priceChf = scontaEur(l.priceChf, rs[0].pct);
   return s;
 }
 /* ---------- L'ACCORDO: LA TERZA VISTA DEL PREZZO ----------
@@ -42995,6 +43023,7 @@ function salvaCarrello(){
 }
 /* Un prezzo nella valuta in cui il venditore l'ha scritto */
 function prezzoNotaCarrello(valuta, n){
+  if (valuta === 'chf') return `${fmtEur(Number(n) || 0)} CHF`;   // 9 dic 2026
   return valuta === 'eur' ? `${fmtEur(Number(n) || 0)} €` : `${fmt(Number(n) || 0)} sats`;
 }
 /* LA LETTURA DELL'APERTURA, dopo la prima pagina della vetrina (il
@@ -43032,7 +43061,7 @@ function caricaCarrelloSalvato(){
       if (q < voluti)
         note.push(`${nome}: ${restano === 1 ? 'ne resta solo 1' : `ne restano solo ${fmt(restano)}`}, la quantità è scesa a ${fmt(q)}`);
       if (x.prezzo_prima)
-        note.push(`${nome} ora costa ${prezzoNotaCarrello(l.valuta, l.valuta === 'eur' ? l.priceEur : l.price)} `
+        note.push(`${nome} ora costa ${prezzoNotaCarrello(l.valuta, l.valuta === 'eur' ? l.priceEur : l.valuta === 'chf' ? l.priceChf : l.price)} `
           + `(prima ${prezzoNotaCarrello(x.prezzo_prima.valuta, x.prezzo_prima.prezzo)})`);
       scelte.set(l.id, q);
     }
@@ -56047,7 +56076,7 @@ function renderDoppioni(){
         : `<span style="font-size:20px">📦</span>`}<span style="overflow:hidden;text-overflow:ellipsis">${esc(a.titolo)}</span></b>
       <span class="badge" style="background:var(--chip-bg);color:var(--ink);white-space:nowrap">${tag}</span>
     </div>
-    <div class="sub"><span class="mono" style="color:var(--sats-deep)">${a.valuta==='eur'&&a.prezzo_eur>0 ? fmtEur(a.prezzo_eur)+' €' : fmt(a.prezzo_sats)+' sats'}</span></div>`;
+    <div class="sub"><span class="mono" style="color:var(--sats-deep)">${a.valuta==='chf'&&a.prezzo_eur>0 ? cifraChf(a.prezzo_eur) : a.valuta==='eur'&&a.prezzo_eur>0 ? fmtEur(a.prezzo_eur)+' €' : fmt(a.prezzo_sats)+' sats'}</span></div>`;
   box.innerHTML = `
     <div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-bottom:4px">
       Questi annunci sembrano lo <b>stesso oggetto</b>, pubblicato due
@@ -62445,7 +62474,7 @@ function promuoviDalProfilo(){
       <input type="radio" name="promoAnnuncio" value="${l.id}"${i ? '' : ' checked'}
              onchange="promoAnnuncioScelto = +this.value">
       ${riquadroMini(l.thumbs && l.thumbs[0], l.emoji, 44, '')}
-      <span class="promo-testo"><b>${esc(l.title)}</b><small class="mono">${l.valuta==='eur'&&l.priceEur>0 ? fmtEur(l.priceEur)+' €' : fmt(l.price)+' sats'}</small></span>
+      <span class="promo-testo"><b>${esc(l.title)}</b><small class="mono">${cifraListino(l)}</small></span>
     </label></div>`).join('')}</div>`,
     corpo: 'Scegli quale annuncio promuovere.',
     etichetta: 'Avanti',
@@ -69942,7 +69971,8 @@ function fotoMM(a, classe){
 }
 /* La riga corta dell'elenco da cui si sceglie: prezzo, scorte, stato. */
 function sottoRigaMM(a){
-  const pezzi = [a.valuta === 'eur' ? `${fmtEur(a.prezzo_eur)} €` : `${fmt(a.prezzo_sats)} sats`];
+  const pezzi = [a.valuta === 'chf' ? cifraChf(a.prezzo_eur)
+    : a.valuta === 'eur' ? `${fmtEur(a.prezzo_eur)} €` : `${fmt(a.prezzo_sats)} sats`];
   if (a.stato === 'venduto') pezzi.push('esaurito');
   else if (a.stato === 'revisione') pezzi.push('in revisione');
   else if (!a.asta) pezzi.push(scorteMM(a.quantita || 1, 'attivo'));
@@ -70917,7 +70947,7 @@ function renderPreferiti(){
           <span class="badge" onclick="togglePreferito(${l.id})" style="cursor:pointer;background:var(--chip-bg);color:var(--ink)" title="Togli dal barattolo">🫙 Togli</span>
         </span>
       </div>
-      <div class="sub"><span class="mono" style="color:var(--sats-deep)">${l.valuta==='eur'&&l.priceEur>0 ? fmtEur(l.priceEur)+' €' : fmt(l.price)+' sats'}</span>${luogoPunto(l)}</div>
+      <div class="sub"><span class="mono" style="color:var(--sats-deep)">${cifraListino(l)}</span>${luogoPunto(l)}</div>
     </div>`;
   }).join('') + btnShare;
 }
@@ -72012,7 +72042,7 @@ const rigaRevisione = a => { const l = mapListing(a); return `
           <span class="badge" onclick="decidiRevisione(${l.id},'rifiuta')" style="cursor:pointer;background:var(--warn-bg);color:var(--danger)">❌ Rifiuta</span>
         </span>
       </div>
-      <div class="sub"><span class="mono" style="color:var(--sats-deep)">${l.valuta==='eur'&&l.priceEur>0 ? fmtEur(l.priceEur)+' €' : fmt(l.price)+' sats'}</span> · ${esc(l.seller)}</div>
+      <div class="sub"><span class="mono" style="color:var(--sats-deep)">${cifraListino(l)}</span> · ${esc(l.seller)}</div>
       <div class="sub">🤖 ${esc(a.motivo||'caso ambiguo')}</div>
       ${l.desc && l.desc!=='—' ? `<div class="sub" style="font-weight:600">${esc(l.desc.slice(0,200))}${l.desc.length>200?'…':''}</div>` : ''}
     </div>`; };
@@ -73860,9 +73890,23 @@ let consegnaFirmata = false;
    oppure EUR — il prezzo in euro resta fisso e chi compra paga sempre
    in sats, convertiti dal server al cambio del momento. */
 let sellValuta = 'sats';
+/* I FRANCHI (9 dic 2026, cantiere prezzi-chf): la terza valuta del
+   listino. Il giro del bottoncino e' sats → € → CHF → sats, e il franco
+   c'e' solo con la leva accesa (`myMercatinoChf`, da /api/me). Chi Barattolo
+   riconosce in Svizzera (il fuso del telefono o «Franchi» nel Profilo:
+   lo stesso giudice di $₿aratto, `viaEuroValuta`) trova il form gia' in
+   franchi — Andrea: «deve essere semplice per chi abita in Svizzera» */
+let myMercatinoChf = false;
+function chfVendiAcceso(){ return !!myMercatinoChf && !DEMO; }
+function valutaVendiDiSerie(){
+  return (chfVendiAcceso() && typeof viaEuroValuta === 'function'
+          && viaEuroValuta() === 'CHF') ? 'chf' : 'sats';
+}
 function toggleSellCur(){
   if (astaAccesa()) { toast("Un'asta parla sats: base e rilanci vivono lì"); return; }
-  haptic(); cambiaValutaListino(sellValuta==='sats' ? 'eur' : 'sats');
+  const dopo = sellValuta==='sats' ? 'eur'
+    : (sellValuta==='eur' && chfVendiAcceso()) ? 'chf' : 'sats';
+  haptic(); cambiaValutaListino(dopo);
 }
 /* Le caselle dei costi di spedizione che seguono il toggle: casa, le
    zone estere, il punto di ritiro e il pezzo in piu' — le stesse di cui
@@ -73912,6 +73956,12 @@ function impostaSellValuta(v){
     inp.inputMode = 'decimal'; inp.placeholder = '25,00';
     if (hint) hint.textContent = 'Listino fisso in euro: chi compra paga '
       + 'sempre in sats, al cambio del momento dell’acquisto.';
+  } else if (v==='chf'){
+    /* (9 dic 2026) il testo approvato da Andrea */
+    btn.textContent = 'CHF ⇄'; inp.step = '0.01';
+    inp.inputMode = 'decimal'; inp.placeholder = '25,00';
+    if (hint) hint.textContent = 'Listino fisso in franchi: chi compra paga '
+      + 'sempre in sats, al cambio del momento dell’acquisto.';
   } else {
     btn.textContent = 'sats ⇄'; inp.step = '1';
     inp.inputMode = 'numeric'; inp.placeholder = '80 000';
@@ -73941,7 +73991,7 @@ function impostaSellValuta(v){
    scelta: e' tutto ancorato per natura. */
 let spedValuta = 'sats';
 function toggleSpedCur(){
-  if (sellValuta !== 'sats') return;
+  if (sellValuta === 'eur') return;
   haptic();
   /* il toggle e' UNO per TUTTI i costi — casa, le zone, il punto e il
      supplemento — e girarlo li CONVERTE tutti al cambio di adesso (24 set
@@ -73963,8 +74013,10 @@ function aggiornaSpedCampo(){
   const inEur = spedValuta==='eur';
   /* col listino sats il suffisso e' un toggle vero, col listino
      in euro e' solo un'etichetta */
-  btn.textContent = sellValuta==='sats' ? (inEur ? '€ ⇄' : 'sats ⇄') : '€';
-  btn.style.pointerEvents = sellValuta==='sats' ? '' : 'none';
+  /* (9 dic 2026) col listino in franchi i costi parlano sats o euro
+     ancorato, come col listino sats: il server li legge cosi' */
+  btn.textContent = sellValuta!=='eur' ? (inEur ? '€ ⇄' : 'sats ⇄') : '€';
+  btn.style.pointerEvents = sellValuta!=='eur' ? '' : 'none';
   inp.step = inEur ? '0.01' : '1';
   inp.inputMode = inEur ? 'decimal' : 'numeric';
   /* (il segnaposto lo scrive aggiornaSpedHint, qui sotto: dipende
@@ -74021,12 +74073,12 @@ function aggiornaSpedHint(){
   if (el('sellIntlConto'))
     el('sellIntlConto').textContent = accese
       ? (accese === 1 ? '· 1 zona' : `· ${accese} zone`) : '';
-  if (sellValuta==='sats' && spedValuta==='eur'){
+  if (sellValuta!=='eur' && spedValuta==='eur'){
     const e = eurCampo('sellSped');
     h.textContent = ((e>0 && cambioVivo)
       ? `${fmtEur(e)} € ≈ ${fmt(Math.round(e/eurPerSat))} sats oggi — ` : '')
       + 'ancorato all\'euro: diventa sats al cambio del momento dell\'acquisto';
-  } else if (sellValuta==='sats' && el('sellConsSped')?.checked){
+  } else if (sellValuta!=='eur' && el('sellConsSped')?.checked){
     h.textContent = 'Costo fisso in sats, qualunque cosa faccia il cambio';
   } else h.textContent = '';
   /* LA SPUNTA «NON SPEDISCO IN <CASA>» (18 set 2026, sera — rovescia
@@ -74132,12 +74184,19 @@ let spedStdPosato = null;
    una sola, per la precompilazione e per le caselle che si convertono. */
 function costoStdIn(v, da, a){
   if (da === a) return v;
-  if (!cambioVivo || !(eurPerSat > 0)) return null;
-  if (a === 'eur'){
-    const e = Math.round(v * eurPerSat * 100) / 100;
+  /* (9 dic 2026, cantiere prezzi-chf) anche il franco, al suo cambio:
+     si passa dai sats, e fra euro e sats i conti restano quelli di ieri */
+  const per = x => x === 'sats' ? 1
+    : x === 'chf' ? ((typeof chfPerSat === 'number' && chfPerSat > 0) ? chfPerSat : 0)
+    : ((cambioVivo && eurPerSat > 0) ? eurPerSat : 0);
+  const pDa = per(da), pA = per(a);
+  if (!(pDa > 0) || !(pA > 0)) return null;
+  const sats = v / pDa;
+  if (a !== 'sats'){
+    const e = Math.round(sats * pA * 100) / 100;
     return (v > 0 && e < 0.01) ? 0.01 : e;   // scritto non diventa gratis
   }
-  const s = Math.round(v / eurPerSat);
+  const s = Math.round(sats);
   return (v > 0 && s < 1) ? 1 : s;           // ...e nemmeno zero sats
 }
 function precompilaSpedStd(forza){
@@ -74253,7 +74312,7 @@ function convertiCifraCampo(testo, da, a, ancora, virgola){
   if (orig.valuta !== a){
     const v = costoStdIn(n, orig.valuta, a);
     if (v === null) return {testo: t, ancora: null, esito: 'senza_cambio'};
-    nuovo = a === 'eur' ? v.toFixed(2) : String(v);
+    nuovo = a !== 'sats' ? v.toFixed(2) : String(v);
     if (virgola) nuovo = nuovo.replace('.', ',');
   }
   return {testo: nuovo, esito: 'convertito',
@@ -74285,7 +74344,7 @@ function convertiCampiValuta(ids, da, a, virgola){
    che non c'e' piu'. */
 const RIGA_CAMBIO_MS = 2600;
 function testoRigaCambio(esiti, a){
-  const u = a === 'eur' ? '€' : 'sats';
+  const u = a === 'eur' ? '€' : a === 'chf' ? 'CHF' : 'sats';
   if (esiti.includes('senza_cambio'))
     return {testo: `Cambio non disponibile: i numeri sono rimasti com'erano, `
       + `ora in ${u}. Ricontrollali.`, resta: true};
@@ -74484,11 +74543,19 @@ function incassoProfiloRiassunto(){
    resta solo On-chain e il salvataggio manda 'onchain'. Il giudice che
    fa fede e' il server (`onchain_solo`): qui solo le parole. */
 let myOnchainSoloEuro = 0;
+/* (9 dic 2026, cantiere prezzi-chf) il numero della casella del prezzo
+   in sats, quando il listino e' in sats o in franchi: i franchi al cambio
+   del franco, 0 se non c'e' (cioe' «non lo so», e le righe tacciono) */
+function satsPrezzoScritto(p){
+  if (sellValuta !== 'chf') return p;
+  return (p > 0 && typeof chfPerSat === 'number' && chfPerSat > 0)
+    ? Math.round(p / chfPerSat) : 0;
+}
 function incassoSoloOnchain(){
   if (!(myOnchainSoloEuro > 0) || DEMO) return false;
   const p = Number(el('sellPrice') && el('sellPrice').value) || 0;
   const euro = sellValuta === 'eur' ? p
-    : (typeof eurPerSat === 'number' && eurPerSat > 0 ? p * eurPerSat : 0);
+    : (typeof eurPerSat === 'number' && eurPerSat > 0 ? satsPrezzoScritto(p) * eurPerSat : 0);
   return euro > myOnchainSoloEuro;
 }
 function renderIncassoForm(){
@@ -74509,7 +74576,7 @@ function renderIncassoForm(){
   el('sellIncassoScelta').innerHTML = `<div class="scelta-incasso scelta-auto scelta-tre" role="radiogroup" aria-label="Come vuoi ricevere per questo oggetto">`
     + tasto('', '<span>👤</span><span>Come nel profilo</span>') + tasto('ln', P2P_LN_MONETA + 'Lightning') + tasto('onchain', P2P_OC_MONETA + '<span class="nw">On-chain</span>') + `</div>`;
   const p = Number(el('sellPrice') && el('sellPrice').value) || 0;
-  const sats = sellValuta === 'eur' && typeof eurPerSat === 'number' && eurPerSat > 0 ? Math.round(p / eurPerSat) : p;
+  const sats = sellValuta === 'eur' && typeof eurPerSat === 'number' && eurPerSat > 0 ? Math.round(p / eurPerSat) : satsPrezzoScritto(p);
   const minimo = Number((swapAutoAcceso() && swapAuto().minimo) || (myOnchainLn && myOnchainLn.minimo) || 0);
   const sotto = minimo && sats > 0 && sats < minimo
     ? ` <b>Sotto i ${fmt(minimo)} sats lo swap non si fa</b>: ricevi come ti pagano.` : '';
@@ -74880,7 +74947,7 @@ function aggiornaAstaForm(){
   if (on){
     /* l'asta parla sats: il listino in euro ci torna CONVERTENDO, come
        col bottoncino — 25 € non diventano una base da 25 sats */
-    if (sellValuta === 'eur') cambiaValutaListino('sats');
+    if (sellValuta !== 'sats') cambiaValutaListino('sats');
     renderAstaDurate();
   }
   aggiornaConsegnaForm();   /* quantita' e costo seguono il toggle */
@@ -75006,6 +75073,7 @@ function prezzoFormSats(){
     const e = prezzoEurForm();
     return (e > 0 && cambioVivo) ? Math.round(e / eurPerSat) : 0;
   }
+  if (sellValuta === 'chf') return satsPrezzoScritto(prezzoEurForm());
   return parseInt(el('sellPrice').value, 10) || 0;
 }
 /* La cifra del listino nella valuta in cui la si sta scrivendo.
@@ -75014,7 +75082,8 @@ function prezzoFormSats(){
    ovunque nell'app — l'unita' non prende mai il colore del numero. */
 function cifraForm(v, unita){
   const n = sellValuta === 'eur' ? fmtEur(v) : fmt(v);
-  return unita ? cifraConUnita(n, sellValuta) : n;
+  /* col listino in franchi la riga dello sconto conta in sats */
+  return unita ? cifraConUnita(n, sellValuta === 'eur' ? 'eur' : 'sats') : n;
 }
 /* La riga dello sconto nei suoi DUE stati: la REGOLA quando il
    prezzo non la tocca, il suo EFFETTO quando questo prezzo la fa
@@ -75404,8 +75473,8 @@ const qtaForm = () => Math.max(1, parseInt(el('sellQta').value, 10) || 1);
    renderFotoPreview le leggono. */
 function riempiFormDa(l){
   el('sellTitle').value = l.title;
-  impostaSellValuta(l.valuta==='eur' && l.priceEur>0 ? 'eur' : 'sats');
-  el('sellPrice').value = sellValuta==='eur' ? l.priceEur : l.price;
+  impostaSellValuta(l.valuta==='eur' && l.priceEur>0 ? 'eur' : inChf(l) ? 'chf' : 'sats');
+  el('sellPrice').value = sellValuta==='eur' ? l.priceEur : sellValuta==='chf' ? l.priceChf : l.price;
   el('sellCat').value = l.cat;
   impostaSottoForm(l.sotto);
   /* il COMUNE e' un testo, e qui entra solo un testo: un oggetto
@@ -75615,7 +75684,7 @@ function annullaModifica(){
   domandeSell = []; renderDomandeForm();
   incassoSell = ''; renderIncassoForm();
   etichettaSell = etichettaVuota(); etichettaEnergiaAuto = ''; renderEtichettaForm();
-  impostaSellValuta('sats');
+  impostaSellValuta(valutaVendiDiSerie());
   didascaliaDi.clear(); fotoNomeDi.clear(); impostaVariantiForm(null);
   sellFoto = []; renderFotoPreview(); aggiornaFormVendi();
   precompilaSpedStd(true);   // il form rinasce: col costo standard, se c'e'
@@ -76681,7 +76750,7 @@ async function publish(){
      di no e' questa riga, accendendo il riquadro. */
   if (fotoMancante()) { mostraObbligoFoto(); return; }
   const t = el('sellTitle').value.trim();
-  const p = sellValuta==='eur' ? prezzoEurForm() : (parseInt(el('sellPrice').value)||0);
+  const p = sellValuta!=='sats' ? prezzoEurForm() : (parseInt(el('sellPrice').value)||0);
   if (!t || !p) { toast('Titolo e prezzo sono obbligatori'); return; }
   /* «il blocco consegna e' in pagina»: da qui in giu' e' la domanda
      che governa le validazioni, e sulla strada firmata la risposta la
@@ -76769,7 +76838,8 @@ async function publish(){
   const ripristina = bottoneInAttesa(el('sellSubmit'), 'Pubblico l\'annuncio…');
   try {
   /* il prezzo nel payload parla la valuta scelta dal venditore */
-  const prezzo = sellValuta==='eur' ? {valuta:'eur', prezzo_eur:p} : {prezzo_sats:p};
+  const prezzo = sellValuta==='eur' ? {valuta:'eur', prezzo_eur:p}
+    : sellValuta==='chf' ? {valuta:'chf', prezzo_chf:p} : {prezzo_sats:p};
   let nuovoId, inRevisione = false, attesaOre = 24, avvisoFotoTesto = '';
   /* il premio: le scelte dell'estrazione viaggiano con l'annuncio, e la
      risposta dice se si e' aperta ('aperta'), se aspetta il moderatore
@@ -76887,7 +76957,7 @@ async function publish(){
   domandeSell = []; renderDomandeForm();
   incassoSell = ''; renderIncassoForm();
   etichettaSell = etichettaVuota(); etichettaEnergiaAuto = ''; renderEtichettaForm();
-  impostaSellValuta('sats');
+  impostaSellValuta(valutaVendiDiSerie());
   /* il duplicato si spegne qui: senza, rientrando in Vendi si
      ritroverebbe il banner «stai duplicando» sopra un form vuoto —
      e la prossima pubblicazione erediterebbe delle foto che nessuno
@@ -76970,7 +77040,8 @@ async function salvaModifica(t, p){
       }
     }
   } else {
-    const prezzo = sellValuta==='eur' ? {valuta:'eur', prezzo_eur:p} : {prezzo_sats:p};
+    const prezzo = sellValuta==='eur' ? {valuta:'eur', prezzo_eur:p}
+      : sellValuta==='chf' ? {valuta:'chf', prezzo_chf:p} : {prezzo_sats:p};
     const body = {titolo:t, ...prezzo, ...cns, categoria:el('sellCat').value,
       ...sottoPayload(),
       condizione:el('sellCond').value, quantita:qtaForm(),
@@ -77544,7 +77615,8 @@ function consegnaPayloadFirmata(){
 
 async function salvaModificaFirmata(t, p){
   const id = editandoId;
-  const prezzo = sellValuta==='eur' ? {valuta:'eur', prezzo_eur:p} : {prezzo_sats:p};
+  const prezzo = sellValuta==='eur' ? {valuta:'eur', prezzo_eur:p}
+    : sellValuta==='chf' ? {valuta:'chf', prezzo_chf:p} : {prezzo_sats:p};
   const body = {titolo:t, ...prezzo, categoria:el('sellCat').value,
     zona:el('sellZone').value||'', descrizione:el('sellDesc').value||'',
     ...consegnaPayloadFirmata()};
@@ -143932,6 +144004,13 @@ async function avvia(){
     if (typeof armaBattitoBloccoAuto === 'function') armaBattitoBloccoAuto();
     /* ...e quelli in franchi (14 nov 2026, cantiere p2p-chf) */
     myP2PChf = !!me.p2p_chf;
+    /* ...e i prezzi in franchi nel mercatino (9 dic 2026, prezzi-chf) */
+    myMercatinoChf = me.mercatino_chf === true;
+    /* il form Vendi ancora intatto prende la valuta di serie: chi e' in
+       Svizzera lo trova in franchi gia' alla prima apertura */
+    if (myMercatinoChf && !editandoId && sellValuta === 'sats'
+        && el('sellPrice') && !el('sellPrice').value
+        && valutaVendiDiSerie() === 'chf') impostaSellValuta('chf');
     myP2PPosta = !!me.p2p_posta;
     myP2POnchainUsdt = !!me.p2p_onchain_usdt;
     myP2PCoin = !!me.p2p_coin;

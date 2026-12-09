@@ -40783,3 +40783,31 @@ paga vale per il memo che ha visto (`perMemo`). Il server non puo' saperlo
 (vede solo l'ultima risposta), per questo il legame sta nel telefono.
 `_xrp_tag_rete` prende la persona e consuma il secchio `p2p_xrp_conto` solo
 quando chiede davvero alla rete (non con la risposta in cache).
+
+## I PREZZI IN FRANCHI NEL MERCATINO (9 dic 2026, cantiere prezzi-chf)
+
+Terza valuta del listino, accanto a sats ed euro: `annunci.valuta = 'chf'`.
+LA CIFRA IN FRANCHI STA IN `annunci.prezzo_eur` (nessuna colonna nuova): il
+codice vecchio legge quella colonna solo dietro `valuta == 'eur'`, quindi per
+carrello, offerte, sconti, lampo, premi, $₿aratto e `compra()` un annuncio in
+franchi e' un annuncio IN SATS. I sats li tiene giusti `_rinfresca_sats_chf`,
+chiamata da `_rileggi_cambio` a ogni lettura buona del cambio (CHF da
+CoinGecko, `cambio_noto_ora("chf")`): un UPDATE su `valuta='chf' AND
+prezzo_eur>0`, senza toccare `aggiornato`. Chi compra paga in sats al cambio
+dell'ultimo minuto; niente tolleranza +20% (quella e' dell'euro, che converte
+in `compra()`).
+Il giudice unico resta `prezzo_da_payload` (`prezzo_chf` nel payload, anche
+dalle varianti e dall'import CSV con `valuta=chf`); con la leva
+`MERCATINO_CHF_ATTIVO` spenta rifiuta i franchi (400) e i listini gia' in
+franchi restano come sono. Dove il franco NON e' trattato come sats:
+barattolo e carrello salvato confrontano la cifra del listino (il cambio che
+si muove non e' un prezzo sceso), «Modifica più annunci» lascia fuori i
+franchi dal ritocco del prezzo (`_mm_escluso` → «valuta»), NIP-99
+`["price","45.00","CHF"]`, testi promo/SEO/moderatori «45,00 CHF (≈ N sats)».
+Nel telefono: `priceChf` (e `priceEur` a 0 per i franchi), `inChf`,
+`cifraChf`, `cifraListino`; la card mostra grande «45,00 CHF» e sotto
+«≈ N sats» (o «≈ X €» con la vista in euro). Il form Vendi parte in franchi
+(`valutaVendiDiSerie`) solo se la leva e' accesa e `viaEuroValuta()` dice
+CHF (fuso orario svizzero o «Franchi» nel Profilo); il bottoncino fa
+sats → € → CHF. Il resto dell'app resta sats/euro anche in Svizzera: scelta
+di Andrea, solo gli annunci pubblicati in franchi parlano franchi.

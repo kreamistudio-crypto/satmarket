@@ -1911,6 +1911,12 @@ ONCHAIN_CONSIGLIATO_SOPRA_EURO = 500
 # Lightning. Accesa di serie; False = il consiglio di prima, Lightning
 # compreso.
 ONCHAIN_SOLO_SOPRA_SOGLIA = True
+# I PREZZI IN FRANCHI NEL MERCATINO (9 dic 2026, cantiere prezzi-chf, il
+# negozio Plan B Expo di Lugano): un annuncio puo' avere il listino in CHF;
+# chi compra paga in sats al cambio del franco di adesso (o in franchi con
+# $₿aratto). Chi e' in Svizzera trova il form Vendi gia' in CHF. Accesa di
+# serie; False = niente pubblicazioni nuove in franchi (le vecchie restano).
+MERCATINO_CHF_ATTIVO = True
 # IL PAYJOIN DEGLI ACQUISTI ON-CHAIN (16 nov 2026, cantiere payjoin): il
 # link di pagamento del mercatino porta `pj=` (BIP78), e il wallet di chi
 # compra che lo sa fare lascia aggiungere a Barattolo una sua moneta (le
