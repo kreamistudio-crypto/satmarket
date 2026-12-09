@@ -12702,7 +12702,16 @@ def init_db():
                     "foto_doppia_di INTEGER DEFAULT 0",
                     "foto_doppia_scelta TEXT DEFAULT ''",
                     "foto_doppia_ok TEXT DEFAULT ''",
-                    "foto_doppia_il INTEGER DEFAULT 0"):
+                    "foto_doppia_il INTEGER DEFAULT 0",
+                    # IL NOME DOPPIO (9 dic 2026, cantiere nome-doppio): il
+                    # tg_id dell'account protetto (staff o Consigliati) col
+                    # nome uguale, iscritto prima (0 = nessun bollino),
+                    # quando e' scattato, e lo scheletro del nome che un
+                    # moderatore ha detto buono. Il giudice e'
+                    # `_giro_nomi_doppi_sync`.
+                    "nome_doppio_di INTEGER DEFAULT 0",
+                    "nome_doppio_il INTEGER DEFAULT 0",
+                    "nome_doppio_ok TEXT DEFAULT ''"):
         try:
             con.execute(f"ALTER TABLE utenti ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -32744,6 +32753,9 @@ async def gestisci_callback(cb: dict):
     if azione == "fd":
         # i tre tasti della foto doppia (9 dic 2026, solo moderatori)
         return await callback_foto_doppia(cb, token)
+    if azione == "nd":
+        # ...e i due del nome doppio (9 dic 2026, solo moderatori)
+        return await callback_nome_doppio(cb, token)
     if azione == "lp":
         # il link di pagamento: «⛔ Ferma» sulle 72 ore (moderatori)
         return await callback_link_pagamento(cb, token)
@@ -50422,6 +50434,17 @@ def _leve_stato():
                          "salvati e tornano a leva riaccesa"),
             _leva("...premio P2P massimo col bollino (%)",
                   "FOTO_DOPPIA_PREMIO_MAX", FOTO_DOPPIA_PREMIO_MAX),
+            # IL NOME DOPPIO (9 dic 2026, cantiere nome-doppio): accesa di
+            # serie, nessun segreto; il tetto e' quello qui sopra
+            _leva("Bollino a chi copia il nome dello staff o dei Consigliati",
+                  "NOME_DOPPIO_ATTIVO", bool(NOME_DOPPIO_ATTIVO),
+                  acceso="chi ha lo stesso nome di uno dello staff o di un "
+                         "negozio Consigliato, iscritto prima, ha il bollino "
+                         "«⚠️ Nome uguale a un account conosciuto» e il "
+                         "premio P2P fino al tetto; i moderatori ricevono "
+                         "l'avviso",
+                  spento="nessun bollino del nome; i segni restano salvati "
+                         "e tornano a leva riaccesa"),
         ]},
         {"gruppo": "🔥 Serie dei giorni", "voci": [
             # LA SERIE DEI GIORNI (17 nov 2026, cantiere serie-giorni):
@@ -68186,7 +68209,22 @@ async def giro_foto_doppie():
             await avvisa_foto_doppia(copione, vecchio)
         except Exception as e:
             print(f"⚠️ Foto doppia: avviso saltato ({e})", flush=True)
-    # Poi gli ordini che il bollino nasconde, uno per uno ai moderatori
+    # ...poi i nomi doppi (9 dic 2026, cantiere nome-doppio)
+    try:
+        nomi = await asyncio.to_thread(_giro_nomi_doppi_sync)
+    except Exception as e:
+        nomi = []
+        print(f"⚠️ Nome doppio: giro saltato ({e})", flush=True)
+    for copione, vecchio in nomi:
+        print(f"🕵️ Nome doppio: {copione} usa il nome di {vecchio}",
+              flush=True)
+        registra_moderazione("nome", "doppio", f"nome di {vecchio}", "", 0,
+                             copione, 0)
+        try:
+            await avvisa_nome_doppio(copione, vecchio)
+        except Exception as e:
+            print(f"⚠️ Nome doppio: avviso saltato ({e})", flush=True)
+    # Poi gli ordini che i bollini nascondono, uno per uno ai moderatori
     for testo in await asyncio.to_thread(_nascosti_foto_doppia_sync):
         try:
             await notifica_admin(testo, argomento="moderazione")
@@ -68200,9 +68238,13 @@ def _nascosti_foto_doppia_sync(adesso: int = 0) -> list:
     capiamo cosa succede»). Gli ordini ancora sul libro — Lightning e
     on-chain — di chi ha il bollino, col premio oltre il tetto e non
     ancora detti: ognuno una volta sola (`foto_doppia_nascosti`). Torna
-    i righi da mandare, gia' scritti."""
-    if not FOTO_DOPPIA_ATTIVO:
+    i righi da mandare, gia' scritti. Dal 9 dic anche quelli di chi ha il
+    bollino del NOME doppio (cantiere nome-doppio): stesso tetto."""
+    segni_b = (["u.foto_doppia_di!=0"] if FOTO_DOPPIA_ATTIVO else []) + \
+        (["u.nome_doppio_di!=0"] if globals().get("NOME_DOPPIO_ATTIVO") else [])
+    if not segni_b:
         return []
+    bollino = "(" + " OR ".join(segni_b) + ")"
     adesso = int(adesso or time.time())
     con = db()
     try:
@@ -68216,9 +68258,9 @@ def _nascosti_foto_doppia_sync(adesso: int = 0) -> list:
         # ultimi due giorni: un ordine Mostro non resta sul libro di piu')
         ln = con.execute(
             "SELECT o.ordine, o.tg_id, o.lato, o.premio, o.sats, o.euro, "
-            "u.nome, u.negozio FROM p2p_ordini o JOIN utenti u "
-            "ON u.tg_id = o.tg_id WHERE o.maker=1 AND o.stato='pending' "
-            "AND u.foto_doppia_di!=0 AND MAX(COALESCE(o.visto,0), "
+            "u.nome, u.negozio, u.foto_doppia_di AS _fd FROM p2p_ordini o "
+            "JOIN utenti u ON u.tg_id = o.tg_id WHERE o.maker=1 AND "
+            f"o.stato='pending' AND {bollino} AND MAX(COALESCE(o.visto,0), "
             "COALESCE(o.creato,0)) > ?", (adesso - 2 * 86400,)).fetchall()
         cambio = cambio_noto_ora("eur")
         for r in ln:
@@ -68231,12 +68273,13 @@ def _nascosti_foto_doppia_sync(adesso: int = 0) -> list:
                 continue
             righe.append((r["ordine"], int(r["tg_id"]), r["nome"],
                           r["negozio"], r["lato"], r["euro"] or "",
-                          abs(conv), ""))
+                          abs(conv), "", int(r["_fd"] or 0)))
         # L'ON-CHAIN: le righe da prendere, col giudice della card
         oc = con.execute(
-            "SELECT o.*, u.nome AS _nome, u.negozio AS _negozio "
+            "SELECT o.*, u.nome AS _nome, u.negozio AS _negozio, "
+            "u.foto_doppia_di AS _fd "
             "FROM p2p_onchain_ordini o JOIN utenti u ON u.tg_id = o.maker_id "
-            "WHERE o.stato='pending' AND o.scade>? AND u.foto_doppia_di!=0",
+            f"WHERE o.stato='pending' AND o.scade>? AND {bollino}",
             (adesso,)).fetchall() if con.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND "
             "name='p2p_onchain_ordini'").fetchone() else []
@@ -68254,16 +68297,17 @@ def _nascosti_foto_doppia_sync(adesso: int = 0) -> list:
             cifra = _fmt_eur(o["euro_cent"] / 100) + " €"
             righe.append((o["ordine"], int(o["maker_id"]), o["_nome"],
                           o["_negozio"], o["lato"], cifra, quanto,
-                          " on-chain"))
+                          " on-chain", int(o["_fd"] or 0)))
         testi = []
-        for ordine, tg, nome, negozio, lato, cifra, quanto, via in righe:
+        for ordine, tg, nome, negozio, lato, cifra, quanto, via, fd in righe:
             con.execute("INSERT OR IGNORE INTO foto_doppia_nascosti"
                         "(ordine, tg_id, quando) VALUES(?,?,?)",
                         (ordine, tg, adesso))
             verso = "compra sats" if lato == "buy" else "vende sats"
             testi.append(
                 f"🙈 <b>Ordine P2P{via} nascosto:</b> "
-                f"{html.escape(nome or '—')} (foto doppia) · {verso} · "
+                f"{html.escape(nome or '—')} "
+                f"({'foto doppia' if fd else 'nome doppio'}) · {verso} · "
                 f"{html.escape(cifra)} · premio del {_per_cento(round(quanto, 1))} "
                 f"(oltre il {tetto}). Resta nascosto finché non lo "
                 f"ripubblica con un premio fino al {tetto}.\n"
@@ -68337,6 +68381,217 @@ async def callback_foto_doppia(cb: dict, dati: str):
         await bot_api(metodo, {"chat_id": chat,
                                "message_id": msg.get("message_id"),
                                campo: testo, "parse_mode": "HTML"})
+
+
+# ------------- IL NOME DOPPIO (9 dic 2026, cantiere nome-doppio) -------------
+# Il gemello della foto doppia, per il NOME (Andrea, dopo il caso «Gio»:
+# «oltre alle foto, secondo te ha senso anche il nome?»; e il caso Lollo
+# del 7 dic, un account col nome di Alan). Solo i nomi di chi va
+# protetto — lo staff e i negozi Consigliati (Andrea: «lo staff siamo io
+# e Alan»; «Jj, Bitvero, Bitcoin Labs») —, mai fra persone qualunque:
+# di Marco ce ne sono tanti. Si confronta il nome COMPATTATO
+# (`nome_mio_compatto`: minuscole, senza accenti, spazi, segni ed emoji,
+# i numeri-lettera smascherati) con la «l» e la «i» fuse (A1an = Alan).
+# Uguale e basta: «Alan Rossi» non e' «Alan». Chi e' iscritto DOPO
+# l'account protetto prende il bollino «⚠️ Nome uguale a un account
+# conosciuto» e lo stesso tetto del premio della foto doppia
+# (`FOTO_DOPPIA_PREMIO_MAX`), con gli stessi ordini nascosti e gli stessi
+# avvisi ai moderatori; la foto resta. Cambiando nome il bollino se ne
+# va da solo al giro dopo.
+try:
+    from config import NOME_DOPPIO_ATTIVO
+except ImportError:
+    NOME_DOPPIO_ATTIVO = True
+NOME_DOPPIO_ATTIVO = bool(NOME_DOPPIO_ATTIVO)
+
+
+def scheletro_nome(nome: str) -> str:
+    """PURA: la forma su cui si confrontano i nomi: il compattato del
+    profilo scelto, con la «l» fusa nella «i» (l'«1» e' gia' una «i»)."""
+    return nome_mio_compatto(nome or "").replace("l", "i")
+
+
+def nome_doppio_di(con, ids) -> set:
+    """I tg_id, fra questi, che hanno il bollino del nome doppio."""
+    ids = [int(i) for i in ids if i]
+    if not ids or not NOME_DOPPIO_ATTIVO:
+        return set()
+    segni = ",".join("?" * len(ids))
+    try:
+        return {int(r[0]) for r in con.execute(
+            f"SELECT tg_id FROM utenti WHERE tg_id IN ({segni}) "
+            f"AND nome_doppio_di!=0", ids)}
+    except sqlite3.OperationalError:
+        return set()        # una tabella di ieri, senza la colonna
+
+
+def limitati_di(con, ids) -> set:
+    """Chi ha il tetto del premio: il bollino della foto o del nome."""
+    return foto_doppia_di(con, ids) | nome_doppio_di(con, ids)
+
+
+def _limitato_uno(tg_id) -> bool:
+    """Questa persona ha uno dei due bollini? (Con la sua connessione.)"""
+    con = db()
+    try:
+        return bool(limitati_di(con, [tg_id]))
+    finally:
+        con.close()
+
+
+def _ids_nome_protetto(con) -> set:
+    """Chi ha il nome protetto: lo staff e i negozi Consigliati (quelli
+    del catalogo e quelli promossi) — gli stessi di `_nomi_protetti`, senza
+    chi ha solo tante vendite (Andrea, 9 dic)."""
+    ids = set(_ids_staff())
+    try:
+        codici = [c["negozio"] for c in consigliati_pubblici(con)]
+    except Exception:
+        codici = []
+    for cod in codici:
+        r = con.execute("SELECT tg_id FROM utenti WHERE negozio=?",
+                        (cod,)).fetchone()
+        if r:
+            ids.add(int(r["tg_id"]))
+    try:
+        ids.update(int(r[0]) for r in con.execute(
+            "SELECT tg_id FROM utenti WHERE promo_consigliato=1"))
+    except sqlite3.OperationalError:
+        pass
+    return ids
+
+
+def _giro_nomi_doppi_sync(adesso: int = 0) -> list:
+    """UN GIRO: chi ha un nome uguale a quello di un account protetto
+    iscritto prima prende il bollino, chi non ce l'ha piu' (ha cambiato
+    nome) lo perde. Ritorna le coppie (copione, protetto) appena segnate.
+    Tutti gli utenti a ogni giro: e' un confronto di stringhe."""
+    if not NOME_DOPPIO_ATTIVO:
+        return []
+    adesso = adesso or int(time.time())
+    con = db()
+    try:
+        protetti = _ids_nome_protetto(con)
+        if not protetti:
+            return []
+        segni = ",".join("?" * len(protetti))
+        nomi = {}
+        for r in con.execute(
+                f"SELECT tg_id, nome, registrato FROM utenti "
+                f"WHERE tg_id IN ({segni})", list(protetti)):
+            s = scheletro_nome(r["nome"])
+            if len(s) >= 2:
+                nomi.setdefault(s, []).append(
+                    (int(r["registrato"] or 0), int(r["tg_id"])))
+        nuovi = []
+        for r in con.execute(
+                "SELECT tg_id, nome, registrato, nome_doppio_di, "
+                "nome_doppio_ok FROM utenti").fetchall():
+            tg = int(r["tg_id"])
+            if tg in protetti:
+                continue
+            s = scheletro_nome(r["nome"])
+            reg = int(r["registrato"] or 0)
+            # i protetti arrivati PRIMA (iscrizione sconosciuta = dei primi)
+            prima = [p for p in nomi.get(s, ())
+                     if reg > 0 and (p[0] == 0 or p[0] < reg)]
+            segnato = int(r["nome_doppio_di"] or 0)
+            if not prima or (r["nome_doppio_ok"] or "") == s:
+                if segnato:
+                    con.execute("UPDATE utenti SET nome_doppio_di=0, "
+                                "nome_doppio_il=0 WHERE tg_id=?", (tg,))
+                continue
+            if segnato:
+                continue
+            vecchio = min(prima)[1]
+            con.execute("UPDATE utenti SET nome_doppio_di=?, nome_doppio_il=? "
+                        "WHERE tg_id=? AND nome_doppio_di=0",
+                        (vecchio, adesso, tg))
+            nuovi.append((tg, vecchio))
+        con.commit()
+        return nuovi
+    finally:
+        con.close()
+
+
+def msg_nome_doppio_utente() -> str:
+    """Il messaggio a chi ha il nome doppio (testo da approvare da
+    Andrea), col tetto del premio di adesso."""
+    tetto = _per_cento(FOTO_DOPPIA_PREMIO_MAX)
+    return ("⚠️ Il tuo nome su Barattolo è uguale a quello di un account "
+            "conosciuto, quindi sul tuo profilo c'è un avviso. I tuoi ordini "
+            f"P2P con un premio oltre il {tetto} non si vedono più: ritirali "
+            f"e ripubblicali con un premio fino al {tetto}. Se cambi nome "
+            "l'avviso se ne va da solo. Se pensi che sia un errore, scrivi "
+            "a Tappo.")
+
+
+async def avvisa_nome_doppio(copione: int, vecchio: int):
+    """L'avviso ai moderatori coi due tasti (`nd:ok|no:{tg_id}`), dalla
+    porta di tutti, e quello a chi ha il nome doppio dal bot."""
+    con = db()
+    c = con.execute("SELECT nome, negozio FROM utenti WHERE tg_id=?",
+                    (copione,)).fetchone()
+    v = con.execute("SELECT nome, negozio FROM utenti WHERE tg_id=?",
+                    (vecchio,)).fetchone()
+    con.close()
+    if not c or not v:
+        return
+    chi = "staff" if e_staff(vecchio) else "Consigliati"
+    nome_c = html.escape(c["nome"] or "—")
+    nome_v = html.escape(v["nome"] or "—")
+    testo = (f"🕵️ <b>Nome doppio:</b> {nome_c} usa lo stesso nome di "
+             f"{nome_v} ({chi}), che è iscritto da prima. Gli ho messo il "
+             f"bollino.\n{nome_c}: {URL_PUBBLICO}/negozio/{c['negozio']}")
+    tastiera = {"inline_keyboard": [[
+        {"text": "✅ Va bene così", "callback_data": f"nd:ok:{copione}"},
+        {"text": "↩️ Togli il bollino", "callback_data": f"nd:no:{copione}"}]]}
+    try:
+        await notifica(copione, msg_nome_doppio_utente())
+    except Exception as e:
+        print(f"⚠️ Nome doppio: avviso a {copione} saltato ({e})", flush=True)
+    await notifica_admin(testo, argomento="moderazione", tastiera=tastiera)
+
+
+def decidi_nome_doppio(tg_id: int, esito: str, admin_id: int) -> str:
+    """La decisione del moderatore: 'ok' (il bollino resta) o 'no' (via,
+    e quel nome non lo riprende). Ritorna la riga che sostituisce
+    l'avviso."""
+    con = db()
+    try:
+        r = con.execute("SELECT nome, nome_doppio_di FROM utenti "
+                        "WHERE tg_id=?", (tg_id,)).fetchone()
+        if not r or not int(r["nome_doppio_di"] or 0):
+            return "Il bollino non c'è più: ci ha già pensato qualcuno."
+        nome = html.escape(r["nome"] or "—")
+        if esito == "ok":
+            detto = f"✅ {nome}: il bollino resta."
+        else:
+            con.execute("UPDATE utenti SET nome_doppio_di=0, nome_doppio_il=0, "
+                        "nome_doppio_ok=? WHERE tg_id=?",
+                        (scheletro_nome(r["nome"]), tg_id))
+            detto = f"↩️ {nome}: bollino del nome tolto."
+        con.commit()
+    finally:
+        con.close()
+    registra_moderazione("nome", esito, f"tg {tg_id}", "", 0, tg_id, admin_id)
+    return detto
+
+
+async def callback_nome_doppio(cb: dict, dati: str):
+    """Il tocco sui due tasti dell'avviso. Solo i moderatori."""
+    if not e_admin((cb.get("from") or {}).get("id") or 0):
+        return
+    esito, _, sid = dati.partition(":")
+    if esito not in ("ok", "no") or not sid.lstrip("-").isdigit():
+        return
+    testo = decidi_nome_doppio(int(sid), esito, cb["from"]["id"])
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+    if chat:
+        await bot_api("editMessageText", {"chat_id": chat,
+                                          "message_id": msg.get("message_id"),
+                                          "text": testo, "parse_mode": "HTML"})
 
 
 async def _foto_profilo_telegram(tg_id: int) -> bytes | None:
@@ -68826,13 +69081,15 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # letta qui perche' e' qui che il database e' ancora aperto
     _zona_vendi = _zona_ultima_vendi(con, user["id"])
     # (9 dic 2026, foto-doppia) il bollino, col database ancora aperto
-    _fd = globals().get("foto_doppia_di")
+    # (e dal 9 dic, nome-doppio, anche quello del nome: il tetto e' uno)
+    _fd = globals().get("limitati_di")
     _foto_doppia = bool(u and _fd and _fd(con, [user["id"]]))
     con.close()
     profilo = dict(u) if u else {}
     # ...e le colonne della foto doppia non escono: `foto_doppia_di` e' il
     # tg_id dell'ALTRO account, le impronte non servono a nessuno
-    for _k in [k for k in profilo if k.startswith(("foto_doppia_", "foto_impronta"))]:
+    for _k in [k for k in profilo if k.startswith(("foto_doppia_", "foto_impronta",
+                                                    "nome_doppio_"))]:
         profilo.pop(_k, None)
     profilo["zona_ultima_vendi"] = _zona_vendi
     profilo["scambi_completati"] = _scambi_p2p
@@ -85092,21 +85349,18 @@ def _paga_entro_p2p(momenti, minuti: int, giro=None) -> int:
 
 def _oltre_foto_doppia_p2p(con, ordini, io=0) -> set:
     """Gli ordini, fra questi, pubblicati da chi ha il bollino della foto
-    doppia con un premio oltre il tetto (9 dic 2026, foto-doppia). Mai i
-    propri: chi ha pubblicato li deve poter aprire e ritirare. Il premio
-    e' quello del libro; a sats fissi quello implicito al cambio di
-    adesso, e senza cambio non si giudica."""
-    if not FOTO_DOPPIA_ATTIVO or not ordini:
+    doppia (9 dic 2026, foto-doppia) o del nome doppio (nome-doppio) con
+    un premio oltre il tetto. Mai i propri: chi ha pubblicato li deve
+    poter aprire e ritirare. Il premio e' quello del libro; a sats fissi
+    quello implicito al cambio di adesso, e senza cambio non si giudica."""
+    if not ordini:
         return set()
     segni = ",".join("?" * len(ordini))
-    try:
-        righe = con.execute(
-            f"SELECT o.ordine, o.tg_id, o.lato, o.premio, o.sats, o.euro "
-            f"FROM p2p_ordini o JOIN utenti u ON u.tg_id = o.tg_id "
-            f"WHERE o.ordine IN ({segni}) AND o.maker=1 AND u.foto_doppia_di!=0",
-            list(ordini)).fetchall()
-    except sqlite3.OperationalError:
-        return set()        # una tabella di ieri, senza la colonna
+    righe = con.execute(
+        f"SELECT ordine, tg_id, lato, premio, sats, euro FROM p2p_ordini "
+        f"WHERE ordine IN ({segni}) AND maker=1", list(ordini)).fetchall()
+    segnati = limitati_di(con, {int(r["tg_id"] or 0) for r in righe})
+    righe = [r for r in righe if int(r["tg_id"] or 0) in segnati]
     if not righe:
         return set()
     cambio = cambio_noto_ora("eur")
@@ -85644,6 +85898,9 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
     # come il blocco automatico, per i banchi che ritagliano la funzione
     _fd = globals().get("foto_doppia_di")
     doppie = _fd(con, [r["autore"] for r in righe]) if _fd else set()
+    # ...e del nome doppio (9 dic 2026, nome-doppio)
+    _nd = globals().get("nome_doppio_di")
+    nomi_doppi = _nd(con, [r["autore"] for r in righe]) if _nd else set()
     fuori = {}
     for r in righe:
         voti = int(r["n_feedback"] or 0)
@@ -85668,6 +85925,8 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
         # chiave c'e' SOLO quando e' vera, come lo staff
         if int(r["autore"] or 0) in doppie:
             volto["foto_doppia"] = True
+        if int(r["autore"] or 0) in nomi_doppi:
+            volto["nome_doppio"] = True
         iscritto = int(r["registrato"] or 0)
         if iscritto:
             volto["giorni"] = max(0, (adesso - iscritto) // 86400)
@@ -85814,6 +86073,8 @@ def _volti_persone(con, ids, adesso) -> dict:
     # (9 dic 2026, foto-doppia) chi ha il bollino, come nel volto del libro
     _fd = globals().get("foto_doppia_di")
     doppie = _fd(con, ids) if _fd else set()
+    _nd = globals().get("nome_doppio_di")
+    nomi_doppi = _nd(con, ids) if _nd else set()
     for u in con.execute(
             f"SELECT tg_id, nome, username, npub, npub_verificata, "
             f"npub_accesso, rating, n_feedback, negozio, registrato, "
@@ -85845,6 +86106,8 @@ def _volti_persone(con, ids, adesso) -> dict:
         # ...e il bollino della foto doppia (9 dic 2026, foto-doppia)
         if int(u["tg_id"]) in doppie:
             chi["foto_doppia"] = True
+        if int(u["tg_id"]) in nomi_doppi:
+            chi["nome_doppio"] = True
         # LA CHIAVE MANCA QUANDO NON SI SA: gli account nati prima che
         # il server timbrasse l'iscrizione hanno `registrato` a zero, e
         # «0 giorni» direbbe «iscritto oggi» — il contrario esatto del
@@ -97110,7 +97373,7 @@ def _accoda_nuovi_p2p(con, nuovi: list, cambio: float, adesso: int) -> int:
         # ...e mai l'ordine di chi ha il bollino della foto doppia col
         # premio oltre il tetto (9 dic 2026, foto-doppia): da Barattolo non
         # si prende, e la 🔔 non deve fargli pubblicita'
-        _fd = globals().get("foto_doppia_di")
+        _fd = globals().get("limitati_di")
         if (autore and _fd and autore in _fd(con, [autore])
                 and premio_oltre_foto_doppia(o["lato"], o["premio"], o["sats"],
                                              euro, cambio)):
@@ -140999,11 +141262,16 @@ def _p2p_onchain_rifai_foto() -> None:
                 for m in foto_doppia_di(con, makers):
                     if m in rep:
                         rep[m]["foto_doppia"] = True
+                # ...e quello del nome doppio (9 dic 2026, nome-doppio)
+                for m in nome_doppio_di(con, makers):
+                    if m in rep:
+                        rep[m]["nome_doppio"] = True
             except Exception:
                 rep = {}
             for o, maker, _ in foto:
                 o["_rep"] = rep.get(maker) or {}
-                o["_foto_doppia"] = bool((o["_rep"] or {}).get("foto_doppia"))
+                o["_foto_doppia"] = bool((o["_rep"] or {}).get("foto_doppia")
+                                         or (o["_rep"] or {}).get("nome_doppio"))
         finally:
             con.close()
     except Exception as e:
@@ -141632,7 +141900,7 @@ def p2p_onchain_cancelli_presa(o, tg_id: int) -> str:
     # ...e chi ha il bollino della foto doppia col premio oltre il tetto
     # (9 dic 2026, foto-doppia): il libro non lo mostra, e qui non passa
     try:
-        segnato = bool(_foto_doppia_uno(o["maker_id"]))
+        segnato = bool(_limitato_uno(o["maker_id"]))
     except Exception:
         segnato = False
     if segnato and oltre_foto_doppia_oc(o):
@@ -142085,7 +142353,7 @@ async def p2p_onchain_pubblica_rotta(req: Request, x_tg_init_data: str = Header(
     # LA FOTO DOPPIA (9 dic 2026, foto-doppia): chi ha il bollino pubblica
     # con un premio fino al tetto; lo stesso giudice del libro, su una riga
     # finta con le colonne che legge
-    _fdu = globals().get("_foto_doppia_uno")
+    _fdu = globals().get("_limitato_uno")
     if _fdu and _fdu(user["id"]):
         prova = {"lato": lato, "prezzo_tipo": tipo, "premio": premio,
                  "prezzo_sats": sats, "euro_cent": euro_cent,

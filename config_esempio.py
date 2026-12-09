@@ -2081,6 +2081,11 @@ PROFILO_MIO_GIORNI = 30
 FOTO_DOPPIA_ATTIVO = True
 # ...il premio P2P massimo, in punti, per chi ha il bollino
 FOTO_DOPPIA_PREMIO_MAX = 3
+# IL NOME DOPPIO (9 dic 2026): chi ha lo stesso nome (senza spazi, segni,
+# emoji e maiuscole; A1an = Alan) di uno dello staff o di un negozio
+# Consigliato iscritto prima prende il bollino «⚠️ Nome uguale a un account
+# conosciuto» e lo stesso tetto del premio qui sopra. Accesa di serie.
+NOME_DOPPIO_ATTIVO = True
 
 # --- I relay Nostr ----------------------------------------------------
 # Dove Barattolo scrive e legge su Nostr. Erano cinque elenchi scritti

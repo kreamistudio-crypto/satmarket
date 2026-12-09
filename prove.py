@@ -63291,6 +63291,7 @@ LEVE_NEL_LIBRO = {
     "PIU_ACCOUNT_OVUNQUE": "«Più account ovunque»",
     "PROFILO_MIO_ATTIVO": "«Nome e foto scelti su Barattolo»",
     "FOTO_DOPPIA_ATTIVO": "«⚠️ Foto uguale a un altro account»",
+    "NOME_DOPPIO_ATTIVO": "«⚠️ Nome uguale a un account conosciuto»",
     "SERIE_GIORNI_ATTIVA": "La serie dei giorni",
     "WEB_PUSH_ATTIVO": "Le notifiche sul telefono",
     "AVVISI_PRIVATI_ATTIVO": "Avvisi anche su Telegram (in privato)",
@@ -198981,8 +198982,9 @@ def prove_canale_admin():
           # decide una persona
           # (9 dic 2026, foto-doppia) due nella moderazione: l'ordine P2P
           # nascosto a chi copia una foto, e il bollino senza il gruppo
+          # (9 dic 2026, nome-doppio) e uno: il bollino del nome
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 51,
-           "liquidita": 7, "moderazione": 36, "riepiloghi": 35}, per_stanza)
+           "liquidita": 7, "moderazione": 37, "riepiloghi": 35}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -199070,7 +199072,7 @@ def prove_canale_admin():
           "salvadanaio on-chain: l'uscita ferma, l'allarme, i conti, la "
           "chiave nata, il tetto passato, l'acquisto ai moderatori; dal 9 "
           "dic la foto doppia: il bollino col suo ripiego e l'ordine P2P "
-          "nascosto)", 153,
+          "nascosto; e il bollino del nome doppio)", 154,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -243304,7 +243306,7 @@ def prove_foto_doppia():
     prova("col bollino il selettore della foto non la riaccende (409)", True,
           "raise HTTPException(409, MSG_FOTO_DOPPIA_SCELTA)" in corpo("scegli_avatar"))
     prova("/api/me non manda le colonne della foto doppia (c'e' il tg_id dell'altro)",
-          True, 'k.startswith(("foto_doppia_", "foto_impronta"))' in corpo("mio_profilo"))
+          True, 'k.startswith(("foto_doppia_", "foto_impronta",' in corpo("mio_profilo"))
     prova("...e la foto «Mia» approvata resta nascosta finche' c'e' il bollino", True,
           "foto_doppia_scelta='mia'" in corpo("_applica_mio"))
     prova("la leva sta nel pannello", True,
@@ -243352,6 +243354,169 @@ def prove_foto_doppia():
         out2 = _node_banco(rotto) or {}
         prova("CONTROPROVA: senza il valore assoluto il -5% passerebbe", False,
               (out2.get("r") or [None] * 3)[2])
+
+
+def prove_nome_doppio():
+    """IL NOME DOPPIO (9 dic 2026, cantiere nome-doppio): il gemello della
+    foto doppia per chi ha lo stesso nome di uno dello staff o di un
+    negozio Consigliato iscritto prima (il caso Lollo del 7 dic, un account
+    col nome di Alan). Il banco gira lo scheletro del nome, il giro su un
+    database di cartone (protetti, omonimi qualunque, iscritti prima, chi
+    cambia nome, il moderatore), gli avvisi degli ordini nascosti, i fili
+    e il client in node. Ogni giudice ha la sua controprova."""
+    print("\n[il nome doppio: scheletro, giro, bollino, ordini nascosti]")
+    import sqlite3, tempfile, unicodedata, html as _html, time as _time
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+    m_leet = re.search(r"^_NOME_MIO_LEET = .*$", src, re.M).group(0)
+
+    def base_amb():
+        amb = {"re": re, "unicodedata": unicodedata, "time": _time,
+               "html": _html, "sqlite3": sqlite3, "NOME_DOPPIO_ATTIVO": True,
+               "FOTO_DOPPIA_ATTIVO": True, "FOTO_DOPPIA_PREMIO_MAX": 3.0,
+               "URL_PUBBLICO": "https://barattolo.store",
+               "_ids_staff": lambda: {1, 2},
+               "consigliati_pubblici": lambda con: [{"negozio": "jjcode"}],
+               "registra_moderazione": lambda *a: None}
+        exec(m_leet, amb)
+        for nome in ("_nome_mio_parole", "nome_mio_compatto", "scheletro_nome",
+                     "nome_doppio_di", "foto_doppia_di", "limitati_di",
+                     "_ids_nome_protetto", "_giro_nomi_doppi_sync",
+                     "decidi_nome_doppio", "msg_nome_doppio_utente", "_per_cento",
+                     "_nascosti_foto_doppia_sync", "_convenienza_nuovo_p2p",
+                     "_euro_massimo_libro_p2p", "_fmt_eur", "oltre_foto_doppia_oc",
+                     "premio_oltre_foto_doppia", "_p2p_onchain_campo",
+                     "_p2p_onchain_mercato"):
+            exec(pezzo(nome), amb)
+        return amb
+    amb = base_amb()
+
+    # ---- 1) lo scheletro ----
+    sk = amb["scheletro_nome"]
+    prova("A1an, ALAN, «Alan 🔥» e «Alan.» sono tutti Alan", ["aian"] * 4,
+          [sk("A1an"), sk("ALAN"), sk("Alan 🔥"), sk("Alan.")])
+    prova("...«Alan Rossi» no, e «Jj» e' «JJ»", [False, True],
+          [sk("Alan Rossi") == sk("Alan"), sk("Jj") == sk("JJ")])
+
+    # ---- 2) il giro, su un database di cartone ----
+    cartella = tempfile.mkdtemp()
+    dbf = os.path.join(cartella, "t.db")
+    def db():
+        c = sqlite3.connect(dbf)
+        c.row_factory = sqlite3.Row
+        return c
+    amb["db"] = db
+    c = db()
+    c.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT, "
+              "negozio TEXT, registrato INTEGER, promo_consigliato INTEGER DEFAULT 0, "
+              "foto_doppia_di INTEGER DEFAULT 0, nome_doppio_di INTEGER DEFAULT 0, "
+              "nome_doppio_il INTEGER DEFAULT 0, nome_doppio_ok TEXT DEFAULT '')")
+    for tg, nome, neg, reg in ((1, "AndreAI", "n1", 100), (2, "Alan", "n2", 100),
+                               (3, "Jj", "jjcode", 200), (10, "A1an 🔥", "n10", 500),
+                               (11, "Marco", "n11", 600), (12, "JJ", "n12", 150),
+                               (13, "jj.", "n13", 700), (14, "Alan Rossi", "n14", 800),
+                               (15, "Alan", "n15", 0)):
+        c.execute("INSERT INTO utenti(tg_id, nome, negozio, registrato) "
+                  "VALUES(?,?,?,?)", (tg, nome, neg, reg))
+    c.commit(); c.close()
+    giro = amb["_giro_nomi_doppi_sync"]
+    prova("il giro segna chi copia lo staff (A1an) e un Consigliato (jj.), "
+          "non gli omonimi qualunque, non chi era iscritto prima, non "
+          "«Alan Rossi»", [(10, 2), (13, 3)], sorted(giro(1000)))
+    riga = lambda tg: db().execute("SELECT * FROM utenti WHERE tg_id=?", (tg,)).fetchone()
+    prova("...il protetto resta libero", 0, riga(2)["nome_doppio_di"])
+    prova("un secondo giro non riavvisa", [], giro(1100))
+    prova("chi ha il bollino del nome ha il tetto del premio", {10, 13},
+          amb["limitati_di"](db(), [10, 11, 13]))
+    c = db(); c.execute("UPDATE utenti SET nome='Pippo' WHERE tg_id=10"); c.commit(); c.close()
+    giro(1200)
+    prova("cambiando nome il bollino se ne va da solo", 0, riga(10)["nome_doppio_di"])
+    amb["decidi_nome_doppio"](13, "no", 999)
+    prova("«Togli il bollino»: via, e quel nome non lo riprende",
+          (0, []), (riga(13)["nome_doppio_di"], giro(1300)))
+    # controprova: senza la «l» fusa nella «i» A1an passa
+    amb2 = base_amb(); amb2["db"] = db
+    exec(pezzo("scheletro_nome").replace('.replace("l", "i")', ""), amb2)
+    c = db(); c.execute("UPDATE utenti SET nome='A1an', nome_doppio_di=0 WHERE tg_id=10"); c.commit(); c.close()
+    prova("CONTROPROVA: senza fondere la «l» nella «i», «A1an» non e' Alan", [],
+          amb2["_giro_nomi_doppi_sync"](1400))
+    prova("...e col giudice vero si'", [(10, 2)], giro(1500))
+    prova("il messaggio a lui dice il tetto e che cambiando nome passa", True,
+          "premio fino al 3%. Se cambi nome l'avviso se ne va da solo."
+          in amb["msg_nome_doppio_utente"]())
+
+    # ---- 3) gli ordini nascosti, con la parola giusta ----
+    c = db()
+    c.execute("CREATE TABLE p2p_ordini(ordine TEXT PRIMARY KEY, tg_id INTEGER, "
+              "creato INTEGER, stato TEXT, lato TEXT, maker INTEGER, visto INTEGER, "
+              "premio REAL, sats INTEGER, euro TEXT)")
+    adesso = int(_time.time())
+    c.execute("INSERT INTO p2p_ordini VALUES('o-n', 10, ?, 'pending', 'sell', 1, ?, "
+              "-8, 0, '100,00 €')", (adesso, adesso))
+    c.commit(); c.close()
+    amb.update(cambio_noto_ora=lambda v="eur": 100000.0)
+    testi = amb["_nascosti_foto_doppia_sync"](adesso)
+    prova("l'ordine nascosto di chi ha il nome doppio arriva ai moderatori, "
+          "detto «nome doppio»", [1, True],
+          [len(testi), bool(testi) and "(nome doppio) · vende sats" in testi[0]])
+    amb3 = base_amb(); amb3.update(db=db, NOME_DOPPIO_ATTIVO=False,
+                                   cambio_noto_ora=lambda v="eur": 100000.0)
+    c = db(); c.execute("DELETE FROM foto_doppia_nascosti"); c.commit(); c.close()
+    prova("CONTROPROVA: a leva del nome spenta quell'ordine non si conta", [],
+          amb3["_nascosti_foto_doppia_sync"](adesso))
+
+    # ---- 4) i fili ----
+    corpo = pezzo
+    prova("il giro dei nomi parte dall'orologio, col giro delle foto", True,
+          "_giro_nomi_doppi_sync" in src[src.index("async def giro_foto_doppie("):][:3000])
+    prova("i due tasti passano dal callback «nd»", True,
+          'if azione == "nd":' in src and "return await callback_nome_doppio(cb, token)" in src)
+    prova("l'avviso ai moderatori passa dalla porta di tutti, in moderazione", True,
+          'await notifica_admin(testo, argomento="moderazione", tastiera=tastiera)'
+          in corpo("avvisa_nome_doppio"))
+    prova("la presa, gli avvisi 🔔, la presa on-chain e la pubblicazione on-chain "
+          "guardano i DUE bollini", [True] * 4,
+          ["limitati_di(con" in corpo("_oltre_foto_doppia_p2p"),
+           'globals().get("limitati_di")' in src[src.index("def _accoda_nuovi_p2p("):][:14000],
+           "_limitato_uno(o[\"maker_id\"])" in src,
+           'globals().get("_limitato_uno")' in src])
+    prova("il volto del libro, le persone e la card on-chain dicono «nome_doppio»",
+          [True] * 3, ['volto["nome_doppio"] = True' in src, 'chi["nome_doppio"] = True' in src,
+                       'rep[m]["nome_doppio"] = True' in src])
+    prova("/api/me non manda le colonne del nome doppio", True,
+          '"nome_doppio_"' in corpo("mio_profilo"))
+    prova("la leva sta nel pannello", True,
+          '"NOME_DOPPIO_ATTIVO", bool(NOME_DOPPIO_ATTIVO)' in src)
+
+    # ---- 5) il client ----
+    prova("i testi, alla lettera", True,
+          "const NOME_DOPPIO_BOLLINO = '⚠️ Nome uguale a un account conosciuto';" in mini
+          and "Questo account usa lo stesso nome di un account conosciuto di " in mini)
+    js = ("let myFotoDoppiaMax = 3;\n"
+          "const FOTO_DOPPIA_BOLLINO = 'F', FOTO_DOPPIA_RIGA = 'f', NOME_DOPPIO_BOLLINO = 'N', NOME_DOPPIO_RIGA = 'n';\n"
+          "const p2pFacce = {a: {nome_doppio: true}, b: {}};\n"
+          "function ordineTuoP2P(){ return false; }\n"
+          "function premioCardP2P(o){ return o.premium || 0; }\n")
+    for firma in ("function marchioFotoDoppiaP2P(f){", "function rigaFotoDoppiaP2P(f){",
+                  "function nascostoPerFotoDoppiaP2P(o){"):
+        js += pezzo_js(mini, firma, "\n}\n") + "\n}\n"
+    js += ("console.log(JSON.stringify({m: [marchioFotoDoppiaP2P({nome_doppio: true}),\n"
+           "  marchioFotoDoppiaP2P({foto_doppia: true, nome_doppio: true}), marchioFotoDoppiaP2P({})],\n"
+           "  r: rigaFotoDoppiaP2P({nome_doppio: true}),\n"
+           "  n: [nascostoPerFotoDoppiaP2P({id: 'a', premium: 10}), nascostoPerFotoDoppiaP2P({id: 'a', premium: 2}),\n"
+           "      nascostoPerFotoDoppiaP2P({id: 'b', premium: 10})]}));\n")
+    out = _node_banco(js)
+    if out is None:
+        salta("il client del nome doppio in node", "node non c'e'")
+    else:
+        prova("il bollino del nome, anche accanto a quello della foto",
+              ['<span class="p2p-mancati">N</span>',
+               '<span class="p2p-mancati">F</span> · <span class="p2p-mancati">N</span>', ''],
+              out.get("m"))
+        prova("...la riga a chi prende", '<div class="p2p-foto-doppia"><b>⚠️</b> n</div>',
+              out.get("r"))
+        prova("...e il libro nasconde chi ha il nome doppio oltre il tetto",
+              [True, False, False], out.get("n"))
 
 
 def prove_serie_giorni():
@@ -251219,7 +251384,7 @@ def prove_velo_adulti():
 
 CATEGORIE = {
     "p2p": """
-    foto_doppia niente_bitsa gruppo_influencer influencer_referral influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
+    foto_doppia nome_doppio niente_bitsa gruppo_influencer influencer_referral influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
     controllo_fattura_p2p incasso_da_solo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
@@ -253865,6 +254030,7 @@ def main():
               prove_mensola_amati,
               prove_natale,
               prove_foto_doppia,
+              prove_nome_doppio,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(
