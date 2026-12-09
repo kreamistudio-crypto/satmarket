@@ -4316,7 +4316,7 @@ pubblico: no
 <!-- pezzo novita-278 | novita -->
 ## Novità · 2026-12-09 · offerta-onchain
 
-frase: Hai fatto un'offerta e il venditore l'ha accettata? Ora la puoi pagare anche on-chain, alla cifra che avete concordato. Lo stesso vale per i codici sconto: il tasto «On-chain» in cima al foglio del pagamento c'è anche lì.
+frase: Hai fatto un'offerta e il venditore l'ha accettata? Ora la puoi pagare anche on-chain, alla cifra che avete concordato. Lo stesso vale per i codici sconto.
 dove: un annuncio con l'offerta accettata → «🔒 Compra in sicurezza» → tasto «On-chain» in cima al foglio del pagamento.
 leva: nessuna
-pubblico: no
+pubblico: sì
