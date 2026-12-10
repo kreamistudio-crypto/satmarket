@@ -13440,8 +13440,10 @@
   .sd-cred2 .n small{font-size:12px;color:#7DD3FC;margin-left:3px}
   .sd-cred2 .d{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.55);margin-top:1px}
   .sd-cred2 .f{font-size:13px;font-weight:600;line-height:1.4;color:#fff;margin-top:3px}
-  .sd-avvisi{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:14px;font-weight:700;cursor:pointer}
+  .sd-avvisi{display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;font-size:14px;font-weight:700;cursor:pointer}
   .sd-avvisi input{width:20px;height:20px;accent-color:#F7931A;flex:none}
+  .sd-avvisi-box{margin:18px 0 4px;padding-top:16px;border-top:1px solid var(--line)}
+  .sd-avvisi small{display:block;margin-top:3px;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--ink-soft)}
   .riac-nota{margin:10px 0 0;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:700;line-height:1.4;
     color:#0C4A6E;background:#E0F2FE}
   html[data-tema="scuro"] .riac-nota{color:#E0F2FE;background:rgba(56,189,248,.16)}
@@ -13538,7 +13540,7 @@
   .sd-sw{width:42px;height:25px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:background .15s}
   .sd-sw i{position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
   .sd-rg.on .sd-sw{background:var(--trust)}.sd-rg.on .sd-sw i{left:20px}
-  .sd-rg-in{margin:0 14px 12px 54px;padding:10px 12px 2px;background:var(--chip-bg);border-radius:10px}
+  .sd-rg-in{margin:0 12px 12px;padding:10px 12px 2px;background:var(--chip-bg);border-radius:10px}
   .sd-regole .sd-rg-in .field{margin:0 0 10px}
   .sd-rg-in .sd-campi{margin:0}
   .sd-rete select{width:100%;font:inherit;font-weight:800}
@@ -51121,6 +51123,23 @@ function renderSbarattoHome(){
       && Date.now() - viaEuroLibroTentato >= 60000) {
     viaEuroLibroTentato = Date.now();
     caricaLibroP2P().then(renderSbarattoHome).catch(() => {});
+  }
+  /* LA PILLOLA ALL'APERTURA (10 dic 2026, Andrea in produzione: «perché
+     non vedo la percentuale come al solito sul tasto sbaratto appena apro
+     l'app?»): in home il libro arriva solo dai relay, e finché non
+     rispondono (secondi, o mai su una rete storta) il tasto resta senza
+     pillola. Senza nessun libro si prende subito l'ultimo noto, come fa il
+     P2P (`apriLibroSubitoP2P`): la copia del telefono, sennò la
+     fotografia del server (una domanda per sessione), che ha anche la
+     commissione; ognuna ridisegna il tasto (`libroDaCopiaP2P`). Il libro
+     vero, quando arriva, la sostituisce */
+  if (c === null && p2pLibro === null && typeof leggiCopiaLibroP2P === 'function') {
+    const copia = leggiCopiaLibroP2P();
+    if (copia) libroDaCopiaP2P(copia.eventi, copia.quando, 'telefono');
+    else if (!p2pFotoChiesta && typeof chiediFotoLibroP2P === 'function') {
+      p2pFotoChiesta = true;
+      chiediFotoLibroP2P().catch(() => {});
+    }
   }
 }
 /* chi porta un libro nuovo o le offerte dei salvadanai ridisegna il
@@ -100050,15 +100069,25 @@ function sdCreditoHTML(s){
   return '<div class="sd-cred2"><div class="k">Da ricomprare a 0% nel P2P</div><div class="n">' + fmt(c) + '<small>sats</small></div>'
     + (g ? '<div class="d">' + (r.scade_tutto ? 'Fino ' + conArticolo('al', g) : 'I primi scadono ' + conArticolo('il', g)) + '</div>' : '') + '</div>';
 }
+/* I DUE AVVISI DETTI COL VANTAGGIO (10 dic 2026, Andrea: «non si capisce
+   che cosa serve... qual è il vantaggio»): il titolo dice quando arriva,
+   la riga piccola sotto dice cosa ci guadagni, con un esempio */
+const SD_AVVISO_DOMANDA = '🔔 Avvisami quando c\'è chi vuole comprare';
+const SD_AVVISO_DOMANDA_SOTTO = 'Qualcuno vuole pagare in euro ma i salvadanai sono vuoti: versi i sats e la vendita è tua, col tuo premio.';
+const SD_AVVISO_RICARICA = '🔔 Avvisami quando posso guadagnare sats';
+const SD_AVVISO_RICARICA_SOTTO = 'Hai venduto 100.000 sats per 84 €? Se con quegli 84 € puoi riprenderne 102.000, ti scriviamo: ci guadagni 2.000 sats.';
 /* PURA: l'interruttore dell'avviso «i salvadanai sono vuoti» */
 function sdAvvisiHTML(s){
   if (!s || s.solo_ritiro) return '';
   /* ...e sotto, quello della ricarica con un tocco (10 dic 2026, testo
      approvato da Andrea) */
-  return (s.avviso_domanda_c_e ? '<label class="sd-avvisi"><input type="checkbox"' + (s.avvisi_domanda !== false ? ' checked' : '')
-    + ' onchange="sdAvvisi(this.checked)">🔔 Avvisami quando c\'è chi vuole pagare in euro e i salvadanai sono vuoti</label>' : '')
+  /* staccati dai cassetti con una linea (10 dic 2026, Andrea: «sono troppo
+     vicini... mettici una linea in mezzo») */
+  const dentro = (s.avviso_domanda_c_e ? '<label class="sd-avvisi"><input type="checkbox"' + (s.avvisi_domanda !== false ? ' checked' : '')
+    + ' onchange="sdAvvisi(this.checked)"><span>' + SD_AVVISO_DOMANDA + '<small>' + SD_AVVISO_DOMANDA_SOTTO + '</small></span></label>' : '')
     + (s.avviso_ricarica_c_e ? '<label class="sd-avvisi"><input type="checkbox"' + (s.avvisi_ricarica !== false ? ' checked' : '')
-    + ' onchange="sdAvvisi(this.checked, \'ricarica\')">🔔 Avvisami quando posso ricomprare più sats di quelli che ho venduto</label>' : '');
+    + ' onchange="sdAvvisi(this.checked, \'ricarica\')"><span>' + SD_AVVISO_RICARICA + '<small>' + SD_AVVISO_RICARICA_SOTTO + '</small></span></label>' : '');
+  return dentro ? '<div class="sd-avvisi-box">' + dentro + '</div>' : '';
 }
 async function sdAvvisi(acceso, quale){
   haptic();

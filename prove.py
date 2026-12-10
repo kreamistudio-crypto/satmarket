@@ -235510,6 +235510,45 @@ console.log(JSON.stringify(out));
             "  return Promise.resolve(); }"))
         prova("controprova: se il libro che arriva non ridisegnasse il tasto, la "
               "pillola non comparirebbe", False, ((rh2 or {}).get("prima") or [0, True])[1])
+    # LA PILLOLA ALL'APERTURA (10 dic 2026, Andrea in produzione: «perché
+    # non vedo la percentuale come al solito sul tasto sbaratto appena apro
+    # l'app?»): senza nessun libro (i relay non hanno ancora risposto) il
+    # tasto prende subito la copia del telefono, sennò la fotografia del
+    # server, una volta sola; con un libro gia' in pagina non chiede niente
+    banco_a = banco_h.replace("function viaEuroLibro(){}", """function viaEuroLibro(){}
+let p2pFotoChiesta = false, foto = 0, copiaC = null;
+const FOTO = {ordini: [{id: 'f', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 1.2}]};
+function leggiCopiaLibroP2P(){ return copiaC; }
+function libroDaCopiaP2P(eventi, quando, fonte){ p2pLibro = {ordini: eventi, quando: quando, copia: fonte};
+  p2pInfo = {fee: 0.03}; sbarattoHomeRinfresca(); return p2pLibro; }
+function chiediFotoLibroP2P(){ foto++; libroDaCopiaP2P(FOTO.ordini, 1, 'server'); return Promise.resolve(true); }""").replace(
+        "const O = {id: 'a'", "const O0 = {id: 'a'").split("/* la fotografia: ordini si', commissione no */")[0] + """
+/* niente libro, niente copia: la fotografia, e la pillola */
+el('sbHome').style.display = ''; viaEuroLibroTentato = Date.now();
+renderSbarattoHome();
+out.foto = [foto, el('sbHome').innerHTML.indexOf('<small>Da</small>') >= 0];
+/* una volta sola per sessione */
+p2pLibro = null; p2pInfo = null; sbarattoHomeFirma = ''; renderSbarattoHome(); out.ancora = foto;
+/* con la copia del telefono: quella, senza domande */
+p2pLibro = null; p2pInfo = null; p2pFotoChiesta = false; foto = 0; sbarattoHomeFirma = '';
+copiaC = {eventi: FOTO.ordini, quando: 2};
+renderSbarattoHome(); out.copia = [foto, p2pLibro && p2pLibro.copia, el('sbHome').innerHTML.indexOf('<small>Da</small>') >= 0];
+/* con un libro in pagina non si chiede niente */
+copiaC = null; p2pFotoChiesta = false; foto = 0; p2pLibro = {ordini: []}; p2pInfo = {fee: 0.03};
+renderSbarattoHome(); out.conLibro = foto;
+console.log(JSON.stringify(out));
+"""
+    ra_ = _node_banco(banco_a)
+    if ra_ is None:
+        salta("la pillola della home all'apertura", "node non c'e'")
+    else:
+        prova("la pillola all'apertura: senza libro la fotografia del server "
+              "(una volta), o la copia del telefono; col libro niente",
+              {"foto": [1, True], "ancora": 1, "copia": [0, "telefono", True], "conLibro": 0}, ra_)
+        ra2 = _node_banco(banco_a.replace("if (c === null && p2pLibro === null && typeof leggiCopiaLibroP2P === 'function') {",
+                                          "if (false) {"))
+        prova("controprova: senza la cura all'apertura la pillola non compare",
+              False, ((ra2 or {}).get("foto") or [0, True])[1])
     prova("...e ridisegnano il tasto il libro vero, la fotografia e le offerte "
           "dei salvadanai", 3, sum(
               "if (typeof sbarattoHomeRinfresca === 'function') sbarattoHomeRinfresca();" in _fn_js(mini, f)
@@ -239700,7 +239739,10 @@ def prove_ricarica_salvadanaio():
     # --- la pagina e il server ---------------------------------------------
     prova("l'interruttore nuovo col testo approvato, il POST con quale=ricarica, lo stato dal server",
           [True, True, True, True],
-          ["🔔 Avvisami quando posso ricomprare più sats di quelli che ho venduto</label>" in mini,
+          # (10 dic 2026, Andrea: «non si capisce... qual è il vantaggio») il
+          # titolo e sotto il vantaggio, con un esempio
+          ["const SD_AVVISO_RICARICA = '🔔 Avvisami quando posso guadagnare sats';" in mini
+           and "'<small>' + SD_AVVISO_RICARICA_SOTTO + '</small></span></label>'" in mini,
            "{acceso: !!acceso, quale: 'ricarica'}" in mini,
            '"avvisi_ricarica": bool(avvisi_ricarica),' in src,
            'colonna = ("avvisi_ricarica" if (d or {}).get("quale") == "ricarica"' in src])
