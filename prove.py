@@ -234419,10 +234419,15 @@ console.log(JSON.stringify({casi, provaE, minimi}));
           # (8 dic 2026, «un cassetto solo») il logo e' passato al gruppo
           # nero di $₿aratto: qui la riga con l'icona e la frase approvata
           and ('<span class="em">🏷</span><span class="tit2"><span>Offri la commissione '
-               '<span class="conta" id="sbarattoConta"></span></span><small>Chi paga in euro '
-               'risparmia, tu vendi prima.</small></span>') in mini
+               '<span class="conta" id="sbarattoConta"></span></span><small>La paghi tu al posto '
+               'di chi compra in euro: vendi prima.</small></span>') in mini
           and "Sbaratto gratis <span class=\"conta\"" not in mini
-          and "Se chi compra paga in euro con Sbaratto, offro io il costo del cambio fino al" in rs
+          # (10 dic 2026) il testo A: chi paga cosa, con l'esempio da 100 €
+          and "Se chi compra paga in euro con Sbaratto" not in rs
+          and "Puoi pagarla tu." in rs
+          and "<b>Spento</b>: chi compra paga 103 €, tu incassi 100 €." in rs
+          and "<b>Acceso</b>: chi compra paga 100 €, tu incassi 97 € (in sats)." in rs
+          and "Paghi solo la commissione vera, al massimo:" in rs
           and "tasto(0, 'Spento')" in rs and "mySbarattoScelte.map(" in rs
           and "`${API_BASE}/me/sbaratto`" in _fn_js(mini, "async function setSbaratto(v){")
           and '@app.post("/api/me/sbaratto")' in srv)

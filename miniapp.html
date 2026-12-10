@@ -20186,7 +20186,7 @@ document.getElementById('cartello')?.remove();</script>
            una volta sola: all'acquisto non si aspetta nessuno. C'e' dove
            la porta del giroconto esiste (`sbaratto_cassetto`). -->
       <div class="acc" id="accSbaratto" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accSbaratto')"><span class="em">🏷</span><span class="tit2"><span>Offri la commissione <span class="conta" id="sbarattoConta"></span></span><small>Chi paga in euro risparmia, tu vendi prima.</small></span><span class="fr">▾</span></button>
+        <button class="acc-h" onclick="toggleAcc('accSbaratto')"><span class="em">🏷</span><span class="tit2"><span>Offri la commissione <span class="conta" id="sbarattoConta"></span></span><small>La paghi tu al posto di chi compra in euro: vendi prima.</small></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="sbarattoBlocco"></div></div>
       </div>
         </div>
@@ -62124,8 +62124,16 @@ function renderSbaratto(){
   el('sbarattoConta').textContent = mySbaratto > 0 ? 'fino al ' + mySbaratto + '%' : '';
   const tasto = (v, nome) => '<button type="button" class="btn ' + (mySbaratto === v ? 'orange' : 'ghost')
     + '" onclick="setSbaratto(' + v + ')">' + nome + '</button>';
+  /* (10 dic 2026, testo A approvato da Andrea) la frase vecchia non
+     diceva chi paga di piu' e chi di meno: ora l'esempio da 100 € con
+     le due righe Spento/Acceso, e l'ultima riga dice che i tasti sono
+     un TETTO (si paga solo la commissione vera). */
   box.innerHTML = '<div style="font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45;margin-bottom:8px">'
-    + 'Se chi compra paga in euro con Sbaratto, offro io il costo del cambio fino al</div>'
+    + 'Chi compra pagando in euro paga una piccola commissione in più (oggi circa il 3%). Puoi pagarla tu.'
+    + '<div style="margin-top:8px">Esempio, articolo da 100 €:</div>'
+    + '<div>• <b>Spento</b>: chi compra paga 103 €, tu incassi 100 €.</div>'
+    + '<div>• <b>Acceso</b>: chi compra paga 100 €, tu incassi 97 € (in sats).</div>'
+    + '<div style="margin-top:8px">Paghi solo la commissione vera, al massimo:</div></div>'
     + '<div class="via-euro-metodi">' + tasto(0, 'Spento')
     + mySbarattoScelte.map(v => tasto(v, v + '%')).join('') + '</div>';
 }
