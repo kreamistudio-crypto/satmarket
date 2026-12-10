@@ -1454,6 +1454,11 @@ P2P_RIPUBBLICA = True
 # solo al coordinatore. Il foglio si apre solo se il controllo o il
 # coordinatore dicono di no. Solo False spegne.
 P2P_INCASSO_DA_SOLO = True
+# L'INDIRIZZO PER IL P2P (10 dic 2026): ACCESO di serie. Nel Profilo, sotto
+# il Lightning address del negozio, un secondo indirizzo facoltativo che
+# vale solo negli scambi P2P (vuoto = il P2P usa quello del negozio).
+# Solo False spegne: il campo sparisce, quello salvato resta nel DB.
+P2P_INDIRIZZO_SEPARATO = True
 # IL TEMPO PER PAGARE (18 nov 2026): ACCESO di serie. Chi vende sceglie
 # entro quanto chi prende manda gli euro (un orologio da 15 minuti a 24
 # ore; sotto le 24 solo coi metodi veloci), e allo scadere senza «Ho

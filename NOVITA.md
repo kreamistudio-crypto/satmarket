@@ -1768,3 +1768,9 @@ frase: Nella pagina $₿aratto le due sezioni dicono chiaro di cosa parlano: «C
 dove: pagina $₿aratto, sotto il Salvadanaio: «Compri nel mercatino» coi tre passi e «Vendi nel mercatino» con «🏷 Offri la commissione».
 leva: nessuna
 pubblico: no
+
+## 2026-12-10 · indirizzo-p2p
+frase: Nel Profilo puoi mettere un indirizzo Lightning solo per gli scambi P2P, diverso da quello del negozio: per esempio il negozio con Phoenix (incolli una fattura a ogni vendita) e il P2P sul wallet della tua Bolt Card. Se lo lasci vuoto, il P2P usa quello del negozio come prima.
+dove: Profilo → Wallet e incassi → Lightning address, sotto l'indirizzo del negozio: «⚡ Indirizzo per il P2P (facoltativo)».
+leva: P2P_INDIRIZZO_SEPARATO (accesa di serie)
+pubblico: no

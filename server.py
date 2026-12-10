@@ -12294,6 +12294,13 @@ def init_db():
         con.execute("ALTER TABLE utenti ADD COLUMN ln_address TEXT DEFAULT ''")
     except sqlite3.OperationalError:
         pass
+    # L'INDIRIZZO PER IL P2P (10 dic 2026, cantiere indirizzo-p2p, ok di
+    # Andrea): un secondo Lightning address, facoltativo, solo per gli
+    # scambi P2P. Vuoto = il P2P usa `ln_address`, come prima.
+    try:
+        con.execute("ALTER TABLE utenti ADD COLUMN ln_address_p2p TEXT DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass
     # Migrazioni utenti: badge Nostr (npub e verifica), data di
     # registrazione (chi c'era gia' resta senza data: si mostra "—")
     # e npub_accesso = la chiave Nostr che puo' ENTRARE in questa riga
@@ -31770,9 +31777,12 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
             "UPDATE utenti SET npub=?, npub_verificata=1, npub_accesso=?, "
             "verifica_codice='', verifica_scade=0, "
             "ln_address=CASE WHEN ln_address!='' THEN ln_address ELSE ? END, "
+            "ln_address_p2p=CASE WHEN COALESCE(ln_address_p2p,'')!='' "
+            "THEN ln_address_p2p ELSE ? END, "
             "vendite_ok=vendite_ok+?, acquisti_ok=acquisti_ok+? "
             "WHERE tg_id=?",
             (n["npub"], n["npub_accesso"], n["ln_address"],
+             _campo(n, "ln_address_p2p") or "",
              n["vendite_ok"], n["acquisti_ok"], id_telegram))
         # IL PIONIERE RESTA PIONIERE (26 set 2026): se la meta' che muore
         # aveva la coorte, la prende quella che resta — e con lei lo
@@ -51116,6 +51126,15 @@ def _leve_stato():
                          "solo; il foglio si apre se qualcosa dice di no",
                   spento="come ieri: il foglio si apre sempre, e l'indirizzo "
                          "degli incassi è un bottone che scrive nel campo"),
+            # L'INDIRIZZO PER IL P2P (10 dic 2026): acceso di serie
+            _leva("Indirizzo Lightning separato per il P2P",
+                  "P2P_INDIRIZZO_SEPARATO", P2P_INDIRIZZO_SEPARATO,
+                  acceso="nel Profilo, sotto il Lightning address del "
+                         "negozio, c'è «⚡ Indirizzo per il P2P»: se c'è, "
+                         "gli scambi P2P ricevono lì, sennò sull'indirizzo "
+                         "del negozio",
+                  spento="il campo sparisce e il P2P usa solo l'indirizzo "
+                         "del negozio (quello salvato resta da parte)"),
             # IL TEMPO PER PAGARE (18 nov 2026): acceso di serie
             _leva("Tempo per pagare nel P2P (da 15 minuti a 24 ore)",
                   "P2P_TEMPO_PER_PAGARE", P2P_TEMPO_PER_PAGARE,
@@ -71240,6 +71259,11 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["foto_doppia"] = _foto_doppia
     profilo["foto_doppia_premio_max"] = globals().get("FOTO_DOPPIA_PREMIO_MAX", 3)
     profilo["admin"] = e_admin(user["id"])
+    # L'INDIRIZZO PER IL P2P (10 dic 2026): il campo c'e' solo a leva
+    # accesa, e a leva spenta il telefono non lo vede nemmeno (resta nel DB)
+    profilo["p2p_indirizzo_separato"] = bool(P2P_INDIRIZZO_SEPARATO)
+    profilo["ln_address_p2p"] = (str(profilo.get("ln_address_p2p") or "")
+                                 if P2P_INDIRIZZO_SEPARATO else "")
     # L'ABBONAMENTO A UN CANALE (20 nov 2026): chi vede la casella in
     # Vendi — solo chi ha il canale nella mappa del config
     profilo["abbonamento_canale"] = bool(canale_abbonamento_di(user["id"]))
@@ -72021,6 +72045,37 @@ async def ignora_doppione(req: Request, x_tg_init_data: str = Header(""),
     return {"ok": True}
 
 
+async def _perche_ln_address_no(addr: str, consiglio: str = "") -> str:
+    """Il perche' di un Lightning address che non ha dato la fattura di
+    prova, a parole. Un giudice solo (10 dic 2026, cantiere indirizzo-p2p):
+    lo dicono il campo del negozio e quello del P2P.
+    PERCHE' due messaggi (ago 2026): un indirizzo Phoenix e' scritto
+    benissimo, semplicemente parla un'altra lingua — e dirgli «controlla
+    di averlo scritto giusto» lo manda a caccia di un refuso che non
+    esiste. Il primo messaggio spiega, il secondo resta quello di sempre;
+    tutti e due finiscono col CONSIGLIO, che e' l'unica cosa che serve
+    davvero a chi e' rimasto senza incassi.
+    Il DNS in un thread (ott 2026): le rotte sono async, e una
+    risoluzione lenta teneva fermo il ciclo principale.
+    `consiglio`: la frase finale; di serie CONSIGLIO_LNURL (che nomina
+    Wallet of Satoshi: nel P2P non passa, e il campo del P2P ne da' uno
+    suo, CONSIGLIO_LNURL_P2P)."""
+    CONSIGLIO = consiglio or CONSIGLIO_LNURL
+    perche = await asyncio.to_thread(diagnosi_ln_address,
+                                     addr.split("@")[-1])
+    if perche == "bip353":
+        return ("Questo è un indirizzo BIP-353 (è il tipo che usa "
+                "Phoenix): funziona via DNS, non via LNURL, e "
+                "Barattolo non lo sa ancora pagare. Non hai "
+                f"sbagliato a scriverlo. {CONSIGLIO}")
+    if perche == "inesistente":
+        return (f"Il dominio «{addr.split('@')[-1]}» non esiste: "
+                "quasi sempre è un carattere sbagliato. "
+                f"{CONSIGLIO}")
+    return ("Questo Lightning address non risponde: controlla di "
+            f"averlo scritto giusto. {CONSIGLIO}")
+
+
 @app.post("/api/me/ln-address")
 async def salva_ln_address(req: Request, x_tg_init_data: str = Header(""),
                                          barattolo_sessione: str = Cookie("")):
@@ -72054,31 +72109,7 @@ async def salva_ln_address(req: Request, x_tg_init_data: str = Header(""),
         except LnbitsMuto:
             raise HTTPException(503, MSG_LNBITS_MUTO)
         if not valido:
-            # PERCHE' due messaggi (ago 2026): un indirizzo Phoenix e'
-            # scritto benissimo, semplicemente parla un'altra lingua —
-            # e dirgli «controlla di averlo scritto giusto» lo manda a
-            # caccia di un refuso che non esiste. Il primo messaggio
-            # spiega, il secondo resta quello di sempre; tutti e due
-            # finiscono col CONSIGLIO, che e' l'unica cosa che serve
-            # davvero a chi e' rimasto senza incassi.
-            # il DNS in un thread (ott 2026): questa rotta e' async, e
-            # una risoluzione lenta teneva fermo il ciclo principale
-            perche = await asyncio.to_thread(diagnosi_ln_address,
-                                             addr.split("@")[-1])
-            if perche == "bip353":
-                raise HTTPException(400,
-                    "Questo è un indirizzo BIP-353 (è il tipo che usa "
-                    "Phoenix): funziona via DNS, non via LNURL, e "
-                    "Barattolo non lo sa ancora pagare. Non hai "
-                    f"sbagliato a scriverlo. {CONSIGLIO_LNURL}")
-            if perche == "inesistente":
-                raise HTTPException(400,
-                    f"Il dominio «{addr.split('@')[-1]}» non esiste: "
-                    "quasi sempre è un carattere sbagliato. "
-                    f"{CONSIGLIO_LNURL}")
-            raise HTTPException(400,
-                "Questo Lightning address non risponde: controlla di "
-                f"averlo scritto giusto. {CONSIGLIO_LNURL}")
+            raise HTTPException(400, await _perche_ln_address_no(addr))
 
     con = db()
     # IL CAMBIO NON E' PIU' MUTO (14 nov 2026, cantiere audit-pagamenti-2,
@@ -72127,6 +72158,69 @@ async def salva_ln_address(req: Request, x_tg_init_data: str = Header(""),
         if r.get("ok"):
             sbloccati += 1
     return {"ok": True, "ln_address": addr, "incassi_sbloccati": sbloccati}
+
+
+# Il wallet che col P2P SI SA che non passa, detto nel campo del Profilo
+# (10 dic 2026, cantiere indirizzo-p2p): li' non c'e' una fattura da
+# incollare al posto suo, c'e' la scelta di un altro wallet o del vuoto.
+MSG_P2P_INDIRIZZO_NON_PASSA = (
+    "Gli indirizzi {nome} nel P2P non funzionano: metti quello di un altro "
+    "wallet, oppure lascia vuoto e a ogni scambio incolla una fattura.")
+
+
+CONSIGLIO_LNURL_P2P = (
+    "Nel P2P va bene l'indirizzo con la @ di wallet come Blink o Coinos, "
+    "oppure lascia vuoto: a ogni scambio incolli una fattura.")
+
+
+@app.post("/api/me/ln-address-p2p")
+async def salva_ln_address_p2p(req: Request, x_tg_init_data: str = Header(""),
+                               barattolo_sessione: str = Cookie("")):
+    """L'INDIRIZZO PER IL P2P (10 dic 2026, cantiere indirizzo-p2p): il
+    secondo Lightning address del Profilo, facoltativo, che vale solo
+    negli scambi P2P (`ln_address_p2p_di`). Stessa verifica dal vivo del
+    campo del negozio (`salva_ln_address`), stessa forma (LUD-16) del
+    controllo del P2P (`_controllo_indirizzo_p2p`), e in piu' il no
+    subito ai wallet che col coordinatore non passano. Vuoto = tolto: il
+    P2P torna sull'indirizzo del negozio. Il cambio resta nel journal,
+    come quello del negozio. Gli incassi del mercatino non lo guardano:
+    il P2P lo manda il telefono, e qui non c'e' niente da sbloccare."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not P2P_INDIRIZZO_SEPARATO:
+        raise HTTPException(404, "Non esiste")
+    _frena("ln_address", user["id"])
+    d = await leggi_json(req)
+    addr = str(d.get("ln_address_p2p") or "").strip().lower()
+    if addr:
+        nome, _, dominio = addr.partition("@")
+        if not nome or not FORMA_LN_NOME.fullmatch(nome) \
+                or not FORMA_LN_DOMINIO.fullmatch(dominio):
+            raise HTTPException(400, "Formato non valido: dev'essere tipo "
+                                     "nome@wallet.com")
+        if dominio in P2P_INDIRIZZI_NON_PASSANO:
+            raise HTTPException(400, MSG_P2P_INDIRIZZO_NON_PASSA.format(
+                nome=P2P_INDIRIZZI_NON_PASSANO[dominio]))
+        try:
+            valido = await invoice_da_ln_address(addr, 100)
+        except LnbitsMuto:
+            raise HTTPException(503, MSG_LNBITS_MUTO)
+        if not valido:
+            raise HTTPException(400, await _perche_ln_address_no(
+                addr, CONSIGLIO_LNURL_P2P))
+    con = db()
+    try:
+        r = con.execute("SELECT ln_address_p2p FROM utenti WHERE tg_id=?",
+                        (user["id"],)).fetchone()
+        prima = ((r["ln_address_p2p"] if r else "") or "").strip().lower()
+        con.execute("UPDATE utenti SET ln_address_p2p=? WHERE tg_id=?",
+                    (addr, user["id"]))
+        con.commit()
+    finally:
+        con.close()
+    if prima and prima != addr:
+        print(f"⚡ Indirizzo per il P2P di #{user['id']} cambiato: "
+              f"«{prima}» → «{addr or '(tolto)'}»", flush=True)
+    return {"ok": True, "ln_address_p2p": addr}
 
 
 # La npub e' "npub1" + 58 caratteri del charset bech32. Controllo di
@@ -82828,6 +82922,45 @@ try:
         P2P_INCASSO_DA_SOLO = True
 except ImportError:
     P2P_INCASSO_DA_SOLO = True
+# L'INDIRIZZO PER IL P2P (10 dic 2026, cantiere indirizzo-p2p; la domanda
+# di un utente: «il negozio su Phoenix con la fattura, il P2P sulla mia
+# Bolt Card @breez»). Nel Profilo, sotto il Lightning address del
+# negozio, un secondo indirizzo FACOLTATIVO che vale solo per gli scambi
+# P2P: l'incasso che parte da solo, la scorciatoia del foglio «Dove
+# ricevere i sats» e la fattura del cambio negli scambi on-chain. Vuoto,
+# il P2P usa quello del negozio come prima; e funziona anche col negozio
+# vuoto. Il server lo verifica come l'altro (`salva_ln_address_p2p`), e
+# in piu' dice subito di no ai wallet che col P2P non passano.
+# ACCESA DI SERIE (regola del 14 nov). Interruttore d'emergenza:
+# `P2P_INDIRIZZO_SEPARATO = False` nel config: il campo sparisce e il P2P
+# torna sul solo indirizzo del negozio (quello salvato resta nel DB).
+try:
+    from config import P2P_INDIRIZZO_SEPARATO
+    if not isinstance(P2P_INDIRIZZO_SEPARATO, bool):
+        print("[p2p] P2P_INDIRIZZO_SEPARATO non e' True/False: l'indirizzo "
+              "per il P2P resta ACCESO come di serie")
+        P2P_INDIRIZZO_SEPARATO = True
+except ImportError:
+    P2P_INDIRIZZO_SEPARATO = True
+
+
+def ln_address_p2p_di(con, tg_id) -> str:
+    """L'INDIRIZZO LIGHTNING CHE VALE NEL P2P per questa persona: il suo
+    indirizzo per il P2P se c'e' (e la leva e' accesa), sennò quello del
+    negozio. '' se non ne ha nessuno. Un giudice solo: lo leggono le
+    rotte del cambio P2P on-chain, e /api/me ne manda le due meta'."""
+    try:
+        r = con.execute("SELECT ln_address, ln_address_p2p FROM utenti "
+                        "WHERE tg_id=?", (int(tg_id or 0),)).fetchone()
+    except sqlite3.OperationalError:
+        r = con.execute("SELECT ln_address, '' AS ln_address_p2p FROM utenti "
+                        "WHERE tg_id=?", (int(tg_id or 0),)).fetchone()
+    if not r:
+        return ""
+    p2p = str(r["ln_address_p2p"] or "").strip()
+    if P2P_INDIRIZZO_SEPARATO and p2p:
+        return p2p
+    return str(r["ln_address"] or "").strip()
 # IL TEMPO PER PAGARE, SCELTO DA CHI PUBBLICA (18 nov 2026, cantiere
 # tempo-pagamento; Andrea, da JJ che scambia tanto: «se uno ha fretta dice
 # io metto l'ordine però nel momento in cui lo prendi hai un'ora di tempo
@@ -149282,8 +149415,8 @@ async def p2p_onchain_cambio_preventivo(oid: int, x_tg_init_data: str = Header("
     try:
         o, ind = _p2p_onchain_mio_ln(con, oid, user["id"])
         confermato = o["stato"] != "preso" and _p2p_onchain_confermato(con, o, ind)
-        u = con.execute("SELECT ln_address FROM utenti WHERE tg_id=?",
-                        (user["id"],)).fetchone()
+        # l'indirizzo che vale nel P2P (10 dic 2026, cantiere indirizzo-p2p)
+        ln = ln_address_p2p_di(con, user["id"])
     finally:
         con.close()
     p = await _onchain_preventivo_cambio(_onchain_incasso_sats(o))
@@ -149291,7 +149424,7 @@ async def p2p_onchain_cambio_preventivo(oid: int, x_tg_init_data: str = Header("
     if tetto and p.get("ok") and int(p.get("mandi") or 0) > tetto:
         p = dict(p, ok=False, motivo="sopra_tetto", massimo=tetto)
     return dict(p, confermato=confermato,
-                ln_address=bool(u and (u["ln_address"] or "").strip()),
+                ln_address=bool(ln),
                 vita_incollata_s=ONCHAIN_CAMBIO_VITA_INCOLLATA_S,
                 vita_address_s=ONCHAIN_CAMBIO_VITA_ADDRESS_S)
 
@@ -149318,13 +149451,12 @@ async def p2p_onchain_cambio_fattura(oid: int, req: Request,
     con = _p2p_onchain_db()
     try:
         o, _ = _p2p_onchain_mio_ln(con, oid, user["id"], confermato=True)
-        u = con.execute("SELECT ln_address FROM utenti WHERE tg_id=?",
-                        (user["id"],)).fetchone()
+        # l'indirizzo che vale nel P2P (10 dic 2026, cantiere indirizzo-p2p)
+        ln = ln_address_p2p_di(con, user["id"])
     finally:
         con.close()
     if not 0 < sats < _onchain_incasso_sats(o):
         raise HTTPException(400, "Cifra della fattura fuori misura")
-    ln = (u["ln_address"] if u else "") or ""
     if not ln.strip():
         raise HTTPException(409, "Nel tuo profilo non c'è un Lightning "
                                  "address: incolla una fattura")

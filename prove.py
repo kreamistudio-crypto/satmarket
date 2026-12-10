@@ -63677,6 +63677,7 @@ LEVE_NEL_LIBRO = {
     "P2P_PARACADUTE": "paracadute",
     "P2P_RIPUBBLICA": "Ripubblica",
     "P2P_INCASSO_DA_SOLO": "«⚡ Ricevi su …»",
+    "P2P_INDIRIZZO_SEPARATO": "«⚡ Indirizzo per il P2P»",
     "P2P_POSTA_ATTIVO": "«Contante per posta nel P2P»",
     "P2P_USDT_ATTIVO": "USDT",
     "P2P_CHF_ATTIVO": "franchi svizzeri",
@@ -85563,6 +85564,7 @@ const cloudVero = {
   removeItem: (k, cb) => { cloud.delete(k); cb(null, true); }};
 let tg = {initData: 'x', isVersionAtLeast: v => true, CloudStorage: cloudVero};
 let DEMO = false, VETRINA = false, myTgId = 111, myLnAddress = 'io@wallet.com';
+let myLnAddressP2P = '', p2pIndirizzoSeparato = false;   /* (10 dic 2026) l'indirizzo per il P2P: vuoto */
 let myNpubAccesso = '';
 const API_BASE = '/api';
 function authHdr(){ return 'collaudo:111:x'; }
@@ -154197,16 +154199,16 @@ def prove_ritocchi_flusso_p2p():
     # --- 2) WALLET OF SATOSHI NON SI PROPONE -------------------------
     inc = nudo(fn("function renderIncassoP2P(){"))
     prova("2) la scorciatoia dell'indirizzo salvato chiede prima al giudice dei wallet", True,
-          "(myLnAddress && walletNonPassaP2P(myLnAddress)" in inc
-          and inc.index("walletNonPassaP2P(myLnAddress)") < inc.index("usaIndirizzoSalvatoP2P()"))
+          "(indirizzoIncassiP2P() && walletNonPassaP2P(indirizzoIncassiP2P())" in inc
+          and inc.index("walletNonPassaP2P(indirizzoIncassiP2P())") < inc.index("usaIndirizzoSalvatoP2P()"))
     prova("...e al suo posto dice perche' e cosa fare, col nome del wallet", True,
           # dall'8 ott 2026 «dal tuo wallet»: la fattura di Wallet of
           # Satoshi passa, e «un altro wallet» mandava altrove per niente
           "qui non funziona: incolla una fattura dal tuo wallet.</div>'" in inc
           and "altro wallet" not in inc
-          and "\">⚠️ Il tuo indirizzo ' + esc(walletNonPassaP2P(myLnAddress))" in inc)
+          and "\">⚠️ Il tuo indirizzo ' + esc(walletNonPassaP2P(indirizzoIncassiP2P()))" in inc)
     prova("...la scorciatoia non scrive mai un indirizzo che non passa", True,
-          "if (!c || !myLnAddress || walletNonPassaP2P(myLnAddress)) return;"
+          "if (!c || !indirizzoIncassiP2P() || walletNonPassaP2P(indirizzoIncassiP2P())) return;"
           in fn("function usaIndirizzoSalvatoP2P(){"))
     prova("...l'elenco esiste, e' uno solo, e ha Wallet of Satoshi", True,
           "const P2P_WALLET_NON_PASSANO = {'walletofsatoshi.com': 'Wallet of Satoshi'};" in mini
@@ -164923,8 +164925,14 @@ def prove_ssrf_ln_address():
           True, "asyncio.to_thread(url_api_ammesso, url)" in pezzo("_url_lnurl_ammesso"))
     prova("sentinella: la forma si giudica prima dell'URL", True,
           lna.index("FORMA_LN_NOME.fullmatch") < lna.index("partenza = "))
+    # (10 dic 2026, cantiere indirizzo-p2p) la diagnosi sta nel giudice
+    # unico del perche', che chiamano i due campi del Profilo
     prova("sentinella: la diagnosi del dominio non blocca il ciclo", True,
-          "await asyncio.to_thread(diagnosi_ln_address," in pezzo("salva_ln_address"))
+          "await asyncio.to_thread(diagnosi_ln_address," in pezzo("_perche_ln_address_no"))
+    prova("...e i due campi del Profilo passano da li'", [True, True],
+          ["await _perche_ln_address_no(addr)" in pezzo("salva_ln_address"),
+           "await _perche_ln_address_no(\n                addr, CONSIGLIO_LNURL_P2P)"
+           in pezzo("salva_ln_address_p2p")])
 
 
 def prove_foto_anomala():
@@ -169510,6 +169518,9 @@ def prove_testo_ricevere_sats():
         "const nodi = {p2pIncassoCorpo: {innerHTML: ''}, p2pIncassoTit: {textContent: ''}};\n"
         "const el = id => nodi[id] || null;\n"
         "let ORD = {}, myLnAddress = '', p2pIncassoOrdine = 'x';\n"
+        # (10 dic 2026) l'indirizzo che vale nel P2P: il giudice vero
+        "let myLnAddressP2P = '', p2pIndirizzoSeparato = false;\n"
+        + pezzo_js(mini, "function indirizzoIncassiP2P(){", "\n}\n") + "\n}\n"
         "const ordiniP2P = () => ({x: ORD});\n"
         "const satsDaRicevereP2P = o => o.netto || 0;\n"
         "const finestraFatturaP2P = () => 3600;\n"
@@ -169748,8 +169759,8 @@ def prove_indirizzo_non_verificato():
            "  scriviOrdineP2P(agg);" in segna])
     prova("...che ridisegna il foglio solo se e' ancora quello di quest'ordine e "
           "l'indirizzo e' quello degli incassi, e rimette il campo", True,
-          "if (p2pIncassoOrdine !== id || !myLnAddress\n"
-          "      || ind !== String(myLnAddress).trim().toLowerCase()) return false;\n"
+          "if (p2pIncassoOrdine !== id || !indirizzoIncassiP2P()\n"
+          "      || ind !== String(indirizzoIncassiP2P()).trim().toLowerCase()) return false;\n"
           "  renderIncassoP2P();\n"
           "  const campo = el('p2pIncassoInp');\n"
           "  if (campo) campo.value = testo;\n"
@@ -169774,13 +169785,13 @@ def prove_indirizzo_non_verificato():
           m.count("segnaIndirizzoRifiutatoP2P(") - 1)
     prova("nel foglio il giudizio viene dopo Wallet of Satoshi e prima della scorciatoia",
           True,
-          inc.index("(myLnAddress && walletNonPassaP2P(myLnAddress)\n")
+          inc.index("(indirizzoIncassiP2P() && walletNonPassaP2P(indirizzoIncassiP2P())\n")
           < inc.index(": salvatoRifiutato\n")
           < inc.index("onclick=\"usaIndirizzoSalvatoP2P()\""))
     prova("...ed e' un confronto fra minuscole con l'indirizzo degli incassi, che con "
           "Wallet of Satoshi tace (ha gia' la sua riga)", True,
-          "const salvatoRifiutato = !!(myLnAddress && !wosSalvato && Array.isArray(o.indirizziRifiutati)\n"
-          "    && o.indirizziRifiutati.indexOf(String(myLnAddress).trim().toLowerCase()) >= 0);"
+          "const salvatoRifiutato = !!(indirizzoIncassiP2P() && !wosSalvato && Array.isArray(o.indirizziRifiutati)\n"
+          "    && o.indirizziRifiutati.indexOf(String(indirizzoIncassiP2P()).trim().toLowerCase()) >= 0);"
           in inc)
     prova("la richiesta accettata cancella il rifiuto dalla riga", True,
           "delete agg.indirizziRifiutati;" in ric
@@ -169969,6 +169980,9 @@ def prove_indirizzo_non_verificato():
         "const nodi = {p2pIncassoCorpo: {innerHTML: ''}, p2pIncassoTit: {textContent: ''}};\n"
         "const el = id => nodi[id] || null;\n"
         "let ORD = {}, myLnAddress = '', p2pIncassoOrdine = 'x';\n"
+        # (10 dic 2026) l'indirizzo che vale nel P2P: il giudice vero
+        "let myLnAddressP2P = '', p2pIndirizzoSeparato = false;\n"
+        + pezzo_js(mini, "function indirizzoIncassiP2P(){", "\n}\n") + "\n}\n"
         "let LEVE = null;\n"
         "const p2pCoord = () => LEVE;\n"
         "const ordiniP2P = () => ({x: ORD});\n"
@@ -256508,7 +256522,7 @@ CATEGORIE = {
     "p2p": """
     foto_doppia nome_doppio niente_bitsa gruppo_influencer influencer_referral influencer_mai_rimetterci influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
-    controllo_fattura_p2p incasso_da_solo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
+    controllo_fattura_p2p incasso_da_solo_p2p indirizzo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
     autocomplete_comuni scambi_p2p_vecchi scambi_ovunque chiavi_parcheggiate
     disputa_per_sbaglio tor_chiavi_scambio chi_e_l_altro
@@ -257415,6 +257429,269 @@ def prove_richiesta_punti():
           False, "assicurat" in (t + c).lower())
 
 
+def prove_indirizzo_p2p():
+    """L'INDIRIZZO PER IL P2P (10 dic 2026, cantiere indirizzo-p2p; un
+    utente: «il negozio su Phoenix con la fattura, il P2P sulla mia Bolt
+    Card @breez»; ok di Andrea, testi suoi). Un secondo Lightning address
+    nel Profilo, facoltativo, che vale solo negli scambi P2P.
+
+    Quel che qui si rompe in silenzio: il P2P che manda i sats all'indirizzo
+    del negozio pur avendone uno suo (o viceversa: gli incassi del negozio
+    sul P2P); il P2P vuoto quando il negozio c'e'; il campo del P2P che a
+    negozio vuoto non conta; la leva che non spegne; Wallet of Satoshi
+    salvato dove non passa; la rotta che tocca l'indirizzo del negozio."""
+    print("\n[l'indirizzo per il P2P]")
+    import shutil
+    import subprocess
+    import asyncio as _asyncio
+    import json as _json
+    import sqlite3 as _sqlite3
+    import tempfile as _tempfile
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+    nudo = lambda js: re.sub(r"/\*[\s\S]*?\*/", "", js)
+
+    # --- 1) LE SENTINELLE ------------------------------------------------
+    prova("la leva e' ACCESA di serie, una storta resta accesa, e sta nel pannello "
+          "e nel config d'esempio", [True, True, True, True],
+          ["except ImportError:\n    P2P_INDIRIZZO_SEPARATO = True\n" in src,
+           "resta ACCESO come di serie\")\n        P2P_INDIRIZZO_SEPARATO = True\n" in src,
+           '"P2P_INDIRIZZO_SEPARATO", P2P_INDIRIZZO_SEPARATO,' in pezzo("_leve_stato"),
+           "\nP2P_INDIRIZZO_SEPARATO = True\n" in open("config_esempio.py", encoding="utf-8").read()])
+    prova("la colonna nasce con la migrazione, accanto a quella del negozio", True,
+          "ALTER TABLE utenti ADD COLUMN ln_address_p2p TEXT DEFAULT ''" in src)
+    me = pezzo("mio_profilo")
+    prova("/api/me dice la leva e, a leva spenta, manda l'indirizzo vuoto", [True, True],
+          ['profilo["p2p_indirizzo_separato"] = bool(P2P_INDIRIZZO_SEPARATO)' in me,
+           'if P2P_INDIRIZZO_SEPARATO else "")' in me])
+    prova("le due rotte del cambio P2P on-chain leggono l'indirizzo che vale nel P2P",
+          [True, True, False, False],
+          ['ln = ln_address_p2p_di(con, user["id"])' in pezzo("p2p_onchain_cambio_preventivo"),
+           'ln = ln_address_p2p_di(con, user["id"])' in pezzo("p2p_onchain_cambio_fattura"),
+           "SELECT ln_address FROM" in pezzo("p2p_onchain_cambio_preventivo"),
+           "SELECT ln_address FROM" in pezzo("p2p_onchain_cambio_fattura")])
+    prova("...e il mercatino no: gli incassi del negozio non guardano la colonna nuova", 0,
+          sum(pezzo(n).count("ln_address_p2p") for n in
+              ("salva_ln_address", "_sblocca_sats", "_rimborsa_compratore")))
+    prova("l'unione degli account tiene l'indirizzo per il P2P come quello del negozio", True,
+          "\"ln_address_p2p=CASE WHEN COALESCE(ln_address_p2p,'')!='' \"" in src)
+
+    # --- 2) IL GIUDICE DEL SERVER, su un database vero in memoria ---------
+    amb = {"sqlite3": _sqlite3, "P2P_INDIRIZZO_SEPARATO": True}
+    exec(pezzo("ln_address_p2p_di"), amb)
+    g = amb["ln_address_p2p_di"]
+    con = _sqlite3.connect(":memory:")
+    con.row_factory = _sqlite3.Row
+    con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ln_address TEXT DEFAULT '', "
+                "ln_address_p2p TEXT DEFAULT '')")
+    con.executemany("INSERT INTO utenti VALUES(?,?,?)", [
+        (1, "neg@blink.sv", "p2p@breez.fun"), (2, "neg@blink.sv", ""),
+        (3, "", "p2p@breez.fun"), (4, "", None), (5, " neg@blink.sv ", "  ")])
+    esiti = [g(con, i) for i in (1, 2, 3, 4, 5, 99)]
+    amb["P2P_INDIRIZZO_SEPARATO"] = False
+    esiti += [g(con, 1), g(con, 3)]
+    vecchio = _sqlite3.connect(":memory:")
+    vecchio.row_factory = _sqlite3.Row
+    vecchio.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ln_address TEXT)")
+    vecchio.execute("INSERT INTO utenti VALUES(1, 'neg@blink.sv')")
+    amb["P2P_INDIRIZZO_SEPARATO"] = True
+    esiti.append(g(vecchio, 1))
+    prova("ln_address_p2p_di: il P2P se c'e', sennò il negozio; anche a negozio vuoto; "
+          "a leva spenta solo il negozio; un database di prima regge",
+          ["p2p@breez.fun", "neg@blink.sv", "p2p@breez.fun", "", "neg@blink.sv", "",
+           "neg@blink.sv", "", "neg@blink.sv"], esiti)
+
+    # --- 3) LA ROTTA, su un banco di cartone ------------------------------
+    class HTTPException(Exception):
+        def __init__(self, stato, detail=""):
+            super().__init__(detail)
+            self.stato, self.detail = stato, detail
+
+    class LnbitsMuto(Exception):
+        pass
+
+    d_db = _tempfile.mkdtemp()
+    f_db = os.path.join(d_db, "banco.db")
+    c0 = _sqlite3.connect(f_db)
+    c0.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, ln_address TEXT DEFAULT '', "
+               "ln_address_p2p TEXT DEFAULT '')")
+    c0.execute("INSERT INTO utenti VALUES(7, 'neg@blink.sv', '')")
+    c0.commit()
+    c0.close()
+
+    def db():
+        c = _sqlite3.connect(f_db)
+        c.row_factory = _sqlite3.Row
+        return c
+
+    chiesti, frenati, stato_wallet = [], [], {"r": "lnbc1prova"}
+
+    async def invoice_da_ln_address(addr, sats):
+        chiesti.append((addr, sats))
+        if stato_wallet["r"] == "muto":
+            raise LnbitsMuto()
+        return stato_wallet["r"]
+
+    async def _perche_ln_address_no(addr, consiglio=""):
+        return "PERCHE " + consiglio
+
+    payload = {}
+
+    async def leggi_json(req):
+        return dict(payload)
+
+    rx = lambda nome: re.search(r"^" + nome + r" = re\.compile\(.*\)$", src, re.M).group(0)
+    banco = {"re": re, "HTTPException": HTTPException, "LnbitsMuto": LnbitsMuto,
+             "Header": lambda x: x, "Cookie": lambda x: x, "Request": object,
+             "verifica_utente": lambda a, b: {"id": 7},
+             "_frena": lambda nome, chi: frenati.append(nome),
+             "leggi_json": leggi_json, "db": db,
+             "invoice_da_ln_address": invoice_da_ln_address,
+             "_perche_ln_address_no": _perche_ln_address_no,
+             "MSG_LNBITS_MUTO": "MUTO",
+             "P2P_INDIRIZZI_NON_PASSANO": {"walletofsatoshi.com": "Wallet of Satoshi"},
+             "P2P_INDIRIZZO_SEPARATO": True}
+    exec(rx("FORMA_LN_NOME") + "\n" + rx("FORMA_LN_DOMINIO"), banco)
+    i = src.index("\nMSG_P2P_INDIRIZZO_NON_PASSA = (")
+    exec(src[i:src.index("\n\n\n", i)], banco)
+    i = src.index("\nCONSIGLIO_LNURL_P2P = (")
+    exec(src[i:src.index("\n\n\n", i)], banco)
+    exec("async " + pezzo("salva_ln_address_p2p"), banco)
+    rotta = banco["salva_ln_address_p2p"]
+
+    def gira(cosa, wallet="lnbc1prova", leva=True):
+        payload.clear()
+        payload["ln_address_p2p"] = cosa
+        stato_wallet["r"] = wallet
+        banco["P2P_INDIRIZZO_SEPARATO"] = leva
+        chiesti.clear()
+        try:
+            r = _asyncio.run(rotta(None, "", ""))
+            esito = ("ok", r["ln_address_p2p"])
+        except HTTPException as e:
+            esito = (e.stato, e.detail)
+        c = db()
+        riga = tuple(c.execute("SELECT ln_address, ln_address_p2p FROM utenti "
+                               "WHERE tg_id=7").fetchone())
+        c.close()
+        return esito, list(chiesti), riga
+
+    giri = {
+        "spenta": gira("p2p@breez.fun", leva=False),
+        "salva": gira("  Io@Breez.Fun "),
+        "wos": gira("mario@walletofsatoshi.com"),
+        "forma": gira("a/b@breez.fun"),
+        "muto_wallet": gira("altro@coinos.io", wallet=""),
+        "nodo_muto": gira("altro@coinos.io", wallet="muto"),
+        "togli": gira(""),
+    }
+    prova("a leva spenta la rotta non esiste e non scrive niente",
+          ((404, "Non esiste"), [], ("neg@blink.sv", "")), giri["spenta"])
+    prova("salva: minuscolo e senza spazi, verificato dal vivo con 100 sats, "
+          "e l'indirizzo del negozio resta com'era",
+          (("ok", "io@breez.fun"), [("io@breez.fun", 100)], ("neg@blink.sv", "io@breez.fun")),
+          giri["salva"])
+    esito_wos = giri["wos"]
+    prova("Wallet of Satoshi: no subito, col suo nome e senza chiedere al wallet; "
+          "il salvato resta",
+          (400, True, [], ("neg@blink.sv", "io@breez.fun")),
+          (esito_wos[0][0], "Gli indirizzi Wallet of Satoshi nel P2P non funzionano"
+           in esito_wos[0][1], esito_wos[1], esito_wos[2]))
+    prova("una forma storta non bussa a nessuno",
+          ((400, "Formato non valido: dev'essere tipo nome@wallet.com"), [],
+           ("neg@blink.sv", "io@breez.fun")), giri["forma"])
+    prova("il wallet che non da' la fattura: il perche' col consiglio del P2P "
+          "(non quello di Wallet of Satoshi)",
+          ((400, "PERCHE " + banco["CONSIGLIO_LNURL_P2P"]), ("neg@blink.sv", "io@breez.fun"),
+           False),
+          (giri["muto_wallet"][0], giri["muto_wallet"][2],
+           "Wallet of Satoshi" in banco["CONSIGLIO_LNURL_P2P"]))
+    prova("il nostro nodo muto: 503, niente scritto",
+          ((503, "MUTO"), ("neg@blink.sv", "io@breez.fun")),
+          (giri["nodo_muto"][0], giri["nodo_muto"][2]))
+    prova("vuoto = tolto, senza chiedere a nessuno; il negozio resta",
+          (("ok", ""), [], ("neg@blink.sv", "")), giri["togli"])
+    prova("ogni giro passa dal freno dell'indirizzo", True,
+          set(frenati) == {"ln_address"} and len(frenati) == 6)
+
+    # --- 4) IL TELEFONO: chi legge l'indirizzo del P2P ---------------------
+    inc = nudo(pezzo_js(mini, "function renderIncassoP2P(){", "\n}\n"))
+    prova("nel motore dello scambio nessuno legge piu' `myLnAddress` diretto", [],
+          [f for f in ("function renderIncassoP2P(){", "function usaIndirizzoSalvatoP2P(){",
+                       "function segnaIndirizzoRifiutatoP2P(id, testo){",
+                       "function indirizzoDaSoloP2P(o){")
+           if re.search(r"\bmyLnAddress\b", nudo(pezzo_js(mini, f, "\n}\n")))])
+    prova("...ci passano dal giudice unico", True,
+          "indirizzoIncassiP2P()" in inc
+          and "indirizzoIncassiP2P()" in pezzo_js(mini, "function indirizzoDaSoloP2P(o){", "\n}\n"))
+    prova("/api/me riempie le due variabili, e il cassetto disegna il campo", [True, True],
+          ["p2pIndirizzoSeparato = me.p2p_indirizzo_separato === true;" in mini,
+           "  renderComeRicevi();\n  renderLnAddressP2P();\n  if (DEMO) return;" in mini])
+    prova("il posto del campo sta nel cassetto del Lightning address", True,
+          '<div id="lnAddrBlocco"></div><div id="lnAddrP2pBlocco"></div>' in mini)
+    node = shutil.which("node")
+    if not node:
+        salta("il banco node dell'indirizzo per il P2P", "node non c'e'")
+        return
+    js = "\n".join([
+        "let myLnAddress = '', myLnAddressP2P = '', p2pIndirizzoSeparato = false, DEMO = false;",
+        "let lnAddrP2pModifica = false;",
+        "const nodi = {lnAddrP2pBlocco: {innerHTML: ''}};",
+        "const el = id => nodi[id] || null;",
+        "const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');",
+        pezzo_js(mini, "function indirizzoIncassiP2P(){", "\n}\n") + "\n}",
+        pezzo_js(mini, "function renderLnAddressP2P(){", "\n}\n") + "\n}",
+        r"""
+const g = [];
+myLnAddress = 'neg@blink.sv'; g.push(indirizzoIncassiP2P());
+myLnAddressP2P = 'p2p@breez.fun'; g.push(indirizzoIncassiP2P());
+p2pIndirizzoSeparato = true; g.push(indirizzoIncassiP2P());
+myLnAddress = ''; g.push(indirizzoIncassiP2P());
+myLnAddressP2P = ''; g.push(indirizzoIncassiP2P());
+myLnAddress = ' neg@blink.sv '; g.push(indirizzoIncassiP2P());
+const h = [];
+p2pIndirizzoSeparato = false; myLnAddressP2P = 'p2p@breez.fun';
+renderLnAddressP2P(); h.push(nodi.lnAddrP2pBlocco.innerHTML);
+p2pIndirizzoSeparato = true; DEMO = true;
+renderLnAddressP2P(); h.push(nodi.lnAddrP2pBlocco.innerHTML);
+DEMO = false; renderLnAddressP2P(); const salvato = nodi.lnAddrP2pBlocco.innerHTML;
+myLnAddressP2P = ''; renderLnAddressP2P(); const campo = nodi.lnAddrP2pBlocco.innerHTML;
+myLnAddressP2P = '<b>x@y.z'; renderLnAddressP2P(); const scappato = nodi.lnAddrP2pBlocco.innerHTML;
+console.log(JSON.stringify({g, h, salvato, campo, scappato}));
+"""])
+    with _tempfile.NamedTemporaryFile("w", suffix=".js", delete=False, encoding="utf-8") as f:
+        f.write(js)
+    try:
+        r = subprocess.run([node, f.name], capture_output=True, encoding="utf-8", timeout=60)
+        prova("il banco node dell'indirizzo per il P2P gira", "", r.stderr[-600:])
+        out = _json.loads(r.stdout.strip().splitlines()[-1]) if r.stdout.strip() else {}
+    finally:
+        os.unlink(f.name)
+    prova("indirizzoIncassiP2P: a leva spenta il negozio; accesa il P2P; anche a negozio "
+          "vuoto; vuoto il P2P torna al negozio; senza spazi",
+          ["neg@blink.sv", "neg@blink.sv", "p2p@breez.fun", "p2p@breez.fun", "", "neg@blink.sv"],
+          out.get("g"))
+    prova("il blocco e' vuoto a leva spenta e in DEMO", ["", ""], out.get("h"))
+    sal, cam = out.get("salvato", ""), out.get("campo", "")
+    prova("salvato: la riga di Andrea coi due bottoni, senza campo", [True, True, True, False],
+          ["⚡ Scambi P2P su <span class=\"mono\">p2p@breez.fun</span>" in sal,
+           ">↻ Cambia</button>" in sal, ">🗑 Rimuovi</button>" in sal, "<input" in sal])
+    prova("vuoto: il campo coi testi di Andrea", [True, True, True, True],
+          ["<label>⚡ Indirizzo per il P2P (facoltativo)</label>" in cam,
+           ">⚡ Salva per il P2P</button>" in cam,
+           "Se vuoi ricevere i sats degli scambi P2P su un altro wallet, mettilo" in cam,
+           "Se lo lasci vuoto, il P2P usa il Lightning address qui sopra." in cam])
+    prova("l'indirizzo scritto dall'utente passa da esc()", [False, True],
+          ["<b>x@y.z" in out.get("scappato", ""), "&lt;b>x@y.z" in out.get("scappato", "")])
+    prova("gli avvisi di Andrea a salvataggio e a rimozione", [True, True],
+          ["toast('⚡ Indirizzo per il P2P salvato')" in mini,
+           "toast('Indirizzo per il P2P tolto: il P2P usa quello qui sopra')" in mini])
+    sapere = open("assistente/sapere.md", encoding="utf-8").read()
+    prova("Tappo lo sa, Phoenix compreso", [True, True],
+          ["«⚡ Indirizzo per il P2P» (facoltativo)" in sapere,
+           "l'indirizzo con la ₿ di Phoenix Barattolo non lo sa pagare" in sapere])
+
+
 def prove_incasso_da_solo_p2p():
     """L'INDIRIZZO DEGLI INCASSI PARTE DA SOLO NEL P2P (24 nov 2026, cantiere
     p2p-incasso-da-solo; un utente a Tappo: «perche' a ogni presa mi chiede
@@ -257473,6 +257750,7 @@ def prove_incasso_da_solo_p2p():
         fn("function ragioneIncassoP2P(e, testo){"),
         fn("function fatturaPassataP2P(o){"),
         fn("function incassoDaSoloAttivoP2P(){"),
+        fn("function indirizzoIncassiP2P(){"),
         fn("function indirizzoDaSoloP2P(o){"),
         fn("function riceviOnchainOffertoP2P(riga){"),
         fn("function incassoAManoP2P(id, ind, perche, fermo){"),
@@ -257480,6 +257758,7 @@ def prove_incasso_da_solo_p2p():
     ]) + r"""
 const P2P_TOAST_FATTURA = 'DOVE', P2P_NON_PARTITO = 'NON PARTITO';
 let leve = {incassoDaSolo: true}, myLnAddress = 'Io@Blink.sv', nwc = false, cambio = true;
+let myLnAddressP2P = '', p2pIndirizzoSeparato = false;
 function swapP2PAcceso(){ return cambio; }
 const p2pCoord = () => leve;
 function walletNwcFattura(){ return nwc; }
@@ -258779,7 +259058,7 @@ def main():
     print("=" * 58)
     print("  LE PROVE DI BARATTOLO")
     print("=" * 58)
-    tutte = (prove_controllo_fattura_p2p, prove_incasso_da_solo_p2p, prove_dopo_gesto_p2p, prove_contanti_a_mano, prove_luoghi_appuntamento, prove_contanti_pagina_leggera, prove_cauzione_p2p, prove_filtro_italiano, prove_autocomplete_comuni,
+    tutte = (prove_controllo_fattura_p2p, prove_incasso_da_solo_p2p, prove_indirizzo_p2p, prove_dopo_gesto_p2p, prove_contanti_a_mano, prove_luoghi_appuntamento, prove_contanti_pagina_leggera, prove_cauzione_p2p, prove_filtro_italiano, prove_autocomplete_comuni,
               prove_scambi_p2p_vecchi, prove_scambi_ovunque, prove_chiavi_parcheggiate, prove_disputa_per_sbaglio, prove_tor_chiavi_scambio, prove_chi_e_l_altro, prove_voto_dopo_concluso, prove_giro_nuovo_stesso_id, prove_ritocchi_flusso_p2p, prove_volto_card_ascolto, prove_volto_unico, prove_schermo_segue_mostro, prove_annulla_riallinea, prove_annullo_chiave_maker, prove_annullati_ritocchi, prove_orari_passi, prove_passi_dati_disputa, prove_card_annullati, prove_annullo_in_disputa, prove_dispute_p2p_moderatori, prove_moderazione_p2p, prove_chiave_moderatore_portatile, prove_chiave_moderatore_dal_conto, prove_tocco_scheda_p2p,
               prove_testo_evento, prove_gruppo_influencer, prove_influencer_referral, prove_influencer_mai_rimetterci, prove_influencer_pannello, prove_fuori_da_subito,
               prove_tag_commercio, prove_tag_client,

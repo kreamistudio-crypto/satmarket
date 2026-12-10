@@ -21135,7 +21135,7 @@ document.getElementById('cartello')?.remove();</script>
            Lightning anche lui. -->
       <div class="acc" id="accLnAddress">
         <button class="acc-h" onclick="toggleAcc('accLnAddress')"><span class="em">⚡</span>Lightning address<span class="fr">▾</span></button>
-        <div class="acc-b"><div id="lnAddrBlocco"></div></div>
+        <div class="acc-b"><div id="lnAddrBlocco"></div><div id="lnAddrP2pBlocco"></div></div>
       </div>
 
       <!-- 💶 DOVE RICEVI GLI EURO (7 dic 2026, idea di Alan): i dati per
@@ -54861,6 +54861,13 @@ async function salvaCorrieriEPubblica(){
 
 /* ---- pannello incasso del venditore ---- */
 let myLnAddress = '';   // il Lightning address dell'utente (incassi automatici)
+/* L'INDIRIZZO PER IL P2P (10 dic 2026, cantiere indirizzo-p2p): il secondo
+   Lightning address, facoltativo, che vale solo negli scambi P2P; vuoto =
+   il P2P usa `myLnAddress`. Il campo c'e' solo a leva accesa
+   (`p2pIndirizzoSeparato`, da /api/me), e a leva spenta il server lo manda
+   vuoto. Chi lo legge passa sempre da `indirizzoIncassiP2P()`, nel motore
+   dello scambio. */
+let myLnAddressP2P = '', p2pIndirizzoSeparato = false;
 
 /* ---- LO STADIO «💸 IN PAGAMENTO AL VENDITORE» (set 2026) ----
    Fra la conferma e «Concluso» c'e' un tempo — secondi se va bene,
@@ -55283,6 +55290,7 @@ function renderLnAddress(){
   renderWalletBarattolo();
   renderSwapAutoProfilo();
   renderComeRicevi();
+  renderLnAddressP2P();
   if (DEMO) return;
   if (myLnAddress && !lnAddrModifica) {
     box.innerHTML = `
@@ -55368,6 +55376,71 @@ async function rimuoviLnAddress(){
       renderChecklist();
       toast('Indirizzo rimosso: gli incassi tornano a mano');
     }});
+}
+
+/* ---- L'INDIRIZZO PER IL P2P (10 dic 2026, cantiere indirizzo-p2p; la
+   domanda di un utente: il negozio su Phoenix con la fattura, il P2P sulla
+   sua Bolt Card @breez). Sotto il Lightning address del negozio, nello
+   stesso cassetto, un secondo indirizzo FACOLTATIVO che vale solo negli
+   scambi P2P (`indirizzoIncassiP2P`). Funziona anche col negozio vuoto.
+   La rotta e' sua (`/me/ln-address-p2p`): stessa verifica dal vivo del
+   negozio, e il no subito ai wallet che col P2P non passano. Testi di
+   Andrea. In DEMO e a leva spenta il blocco e' vuoto. ---- */
+let lnAddrP2pModifica = false;
+function renderLnAddressP2P(){
+  const box = el('lnAddrP2pBlocco');
+  if (!box) return;
+  if (DEMO || !p2pIndirizzoSeparato) { box.innerHTML = ''; return; }
+  if (myLnAddressP2P && !lnAddrP2pModifica) {
+    box.innerHTML = `
+      <div style="margin-top:16px;font-size:13px;font-weight:800;color:var(--trust)">
+        ⚡ Scambi P2P su <span class="mono">${esc(myLnAddressP2P)}</span></div>
+      <button class="btn ghost" style="margin-top:8px" onclick="lnAddrP2pModifica=true;renderLnAddressP2P()">↻ Cambia</button>
+      <button class="btn danger-ghost" onclick="rimuoviLnAddressP2P(this)">🗑 Rimuovi</button>`;
+    return;
+  }
+  box.innerHTML = `
+    <div class="field" style="margin-top:16px"><label>⚡ Indirizzo per il P2P (facoltativo)</label>
+      <input id="lnAddrP2pProfilo" placeholder="nome@wallet.com" value="${esc(myLnAddressP2P)}"
+        autocomplete="off" autocapitalize="off" spellcheck="false"></div>
+    <button class="btn ghost" style="margin-top:0" onclick="salvaLnAddressP2P(this)">⚡ Salva per il P2P</button>
+    <div style="margin-top:8px;font-size:12.5px;color:var(--ink-soft);font-weight:600;line-height:1.45">
+      Se vuoi ricevere i sats degli scambi P2P su un altro wallet, mettilo
+      qui. Se lo lasci vuoto, il P2P usa il Lightning address qui sopra.</div>`;
+}
+async function mandaLnAddressP2P(addr, btn){
+  const ripristina = btn ? bottoneInAttesa(btn) : null;
+  try {
+    const r = await fetch(`${API_BASE}/me/ln-address-p2p`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
+      body: JSON.stringify({ln_address_p2p: addr})});
+    const d = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(d.detail || 'Indirizzo non accettato, ricontrolla', 7000); return false; }
+    myLnAddressP2P = String(d.ln_address_p2p || '');
+    lnAddrP2pModifica = false;
+    renderLnAddressP2P();
+    return true;
+  } catch(e) { toast('Non ci sono riuscito, riprova'); return false; }
+  finally { if (ripristina) ripristina(); }
+}
+async function salvaLnAddressP2P(btn){
+  haptic();
+  const c = el('lnAddrP2pProfilo');
+  const addr = String(c ? c.value : '').trim().toLowerCase();
+  if (!addr) {
+    if (myLnAddressP2P) return rimuoviLnAddressP2P(btn);
+    lnAddrP2pModifica = false; renderLnAddressP2P(); return;
+  }
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(addr)) {
+    toast('Formato non valido: dev\'essere tipo nome@wallet.com'); return;
+  }
+  if (await mandaLnAddressP2P(addr, btn)) toast('⚡ Indirizzo per il P2P salvato');
+}
+async function rimuoviLnAddressP2P(btn){
+  haptic();
+  if (!myLnAddressP2P) return;
+  if (await mandaLnAddressP2P('', btn)) toast('Indirizzo per il P2P tolto: il P2P usa quello qui sopra');
 }
 
 /* ---- badge Nostr del profilo: npub, verificata e accesso arrivano
@@ -118462,7 +118535,7 @@ function renderIncassoP2P(){
      of Satoshi salvato negli incassi legge la SUA riga
      (`.p2p-wallet-no`, qui sotto), e la riga generica dei due fogli
      non compare — due avvisi uguali uno sotto l'altro erano un doppione. */
-  const wosSalvato = !!(myLnAddress && walletNonPassaP2P(myLnAddress));
+  const wosSalvato = !!(indirizzoIncassiP2P() && walletNonPassaP2P(indirizzoIncassiP2P()));
   /* L'INDIRIZZO CHE IL COORDINATORE HA RIFIUTATO NON SI RIPROPONE (10
      ott 2026, dal campo: l'ordine 44c46ddf, un indirizzo @sbpc.ch).
      Il nostro controllo aveva detto «pagabile» — il server lo risolve
@@ -118477,8 +118550,8 @@ function renderIncassoP2P(){
      strada di Wallet of Satoshi, ma imparata dal «no» e per quel solo
      scambio: quale wallet non risponde al coordinatore lo sa solo lui,
      e un elenco scritto qui arriverebbe sempre dopo. */
-  const salvatoRifiutato = !!(myLnAddress && !wosSalvato && Array.isArray(o.indirizziRifiutati)
-    && o.indirizziRifiutati.indexOf(String(myLnAddress).trim().toLowerCase()) >= 0);
+  const salvatoRifiutato = !!(indirizzoIncassiP2P() && !wosSalvato && Array.isArray(o.indirizziRifiutati)
+    && o.indirizziRifiutati.indexOf(String(indirizzoIncassiP2P()).trim().toLowerCase()) >= 0);
   const vie = dopo
     ? '<div class="hint" style="margin-top:12px">Incolla una fattura dal tuo wallet, senza importo' +
       (quanti ? ' o di ' + esc(quanti) + ' esatti' : '') + '. La paghiamo subito.' +
@@ -118525,15 +118598,15 @@ function renderIncassoP2P(){
        cosa fare, e il campo resta vuoto. DALL'8 OTT 2026 «dal tuo
        wallet» e non piu' «di un altro wallet»: la fattura di Wallet of
        Satoshi stesso passa, non passa solo il suo indirizzo. */
-    (myLnAddress && walletNonPassaP2P(myLnAddress)
-      ? '<div class="hint p2p-wallet-no">⚠️ Il tuo indirizzo ' + esc(walletNonPassaP2P(myLnAddress))
+    (indirizzoIncassiP2P() && walletNonPassaP2P(indirizzoIncassiP2P())
+      ? '<div class="hint p2p-wallet-no">⚠️ Il tuo indirizzo ' + esc(walletNonPassaP2P(indirizzoIncassiP2P()))
         + ' qui non funziona: incolla una fattura dal tuo wallet.</div>'
       : salvatoRifiutato
-      ? '<div class="hint p2p-wallet-no">⚠️ Il tuo indirizzo ' + esc(myLnAddress)
+      ? '<div class="hint p2p-wallet-no">⚠️ Il tuo indirizzo ' + esc(indirizzoIncassiP2P())
         + ' qui non è passato: incolla una fattura dal tuo wallet.</div>'
-      : myLnAddress
+      : indirizzoIncassiP2P()
       ? '<button class="btn ghost" type="button" onclick="usaIndirizzoSalvatoP2P()">⚡ Usa l\'indirizzo dei tuoi incassi: '
-        + esc(myLnAddress) + '</button>'
+        + esc(indirizzoIncassiP2P()) + '</button>'
       : '') +
     fattura +
     /* ⚠️ UN BOTTONE CHE SPARISCE SENZA UN PERCHE' SI LEGGE COME UN
@@ -118767,9 +118840,9 @@ async function inviaCambioP2P(){
    cosi' l'indirizzo si puo' ancora correggere per questo solo scambio */
 function usaIndirizzoSalvatoP2P(){
   const c = el('p2pIncassoInp');
-  if (!c || !myLnAddress || walletNonPassaP2P(myLnAddress)) return;
+  if (!c || !indirizzoIncassiP2P() || walletNonPassaP2P(indirizzoIncassiP2P())) return;
   haptic();
-  c.value = myLnAddress;
+  c.value = indirizzoIncassiP2P();
 }
 /* IL «NO» SU UN INDIRIZZO NON E' IL «NO» SU UNA FATTURA (17 set 2026).
    PURA. Il coordinatore risponde `invalid-invoice` a tutt'e due —
@@ -118810,8 +118883,8 @@ function segnaIndirizzoRifiutatoP2P(id, testo){
   const gia = Array.isArray(agg.indirizziRifiutati) ? agg.indirizziRifiutati : [];
   agg.indirizziRifiutati = gia.filter(x => x !== ind).concat(ind).slice(-5);
   scriviOrdineP2P(agg);
-  if (p2pIncassoOrdine !== id || !myLnAddress
-      || ind !== String(myLnAddress).trim().toLowerCase()) return false;
+  if (p2pIncassoOrdine !== id || !indirizzoIncassiP2P()
+      || ind !== String(indirizzoIncassiP2P()).trim().toLowerCase()) return false;
   renderIncassoP2P();
   const campo = el('p2pIncassoInp');
   if (campo) campo.value = testo;
@@ -118997,6 +119070,13 @@ async function inviaIncassoP2P(){
    sullo stesso scambio (`daSolo` sulla riga); e mai sulla fattura nuova
    dopo un pagamento fallito, che e' un altro stato e resta a mano.
    La riga che lo dice e' quella di Andrea («Ricevi su …»), in un toast. */
+/* L'INDIRIZZO DEGLI INCASSI NEL P2P (10 dic 2026, cantiere indirizzo-p2p):
+   quello «per il P2P» del Profilo se c'e' (e la leva lo lascia), sennò
+   quello del negozio. Lo leggono l'invio da solo, la scorciatoia e i
+   giudici del foglio «Dove ricevere i sats»: mai `myLnAddress` diretto. */
+function indirizzoIncassiP2P(){
+  return String((p2pIndirizzoSeparato && myLnAddressP2P) || myLnAddress || '').trim();
+}
 function incassoDaSoloAttivoP2P(){
   const c = typeof p2pCoord === 'function' ? p2pCoord() : null;
   return !!(c && c.incassoDaSolo === true);
@@ -119005,7 +119085,7 @@ function incassoDaSoloAttivoP2P(){
    degli incassi, e la riga dello scambio */
 function indirizzoDaSoloP2P(o){
   if (!o || o.lato !== 'compro' || o.daSolo || o.riceviOc || !incassoDaSoloAttivoP2P()) return '';
-  const ind = String(myLnAddress || '').trim();
+  const ind = String(indirizzoIncassiP2P() || '').trim();
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(ind) || walletNonPassaP2P(ind)) return '';
   if (Array.isArray(o.indirizziRifiutati) && o.indirizziRifiutati.indexOf(ind.toLowerCase()) >= 0) return '';
   if (typeof walletNwcFattura === 'function' && walletNwcFattura()) return '';
@@ -146949,6 +147029,8 @@ async function avvia(){
     if (!r.ok || !me.tg_id) coloriVeriCollaudo(false);
     if (!r.ok || !me.tg_id) throw ANONIMO;
     myTgId = me.tg_id; myLnAddress = me.ln_address || ''; isAdmin = !!me.admin;
+    p2pIndirizzoSeparato = me.p2p_indirizzo_separato === true;
+    myLnAddressP2P = p2pIndirizzoSeparato ? String(me.ln_address_p2p || '') : '';
     coloriVeriCollaudo(isAdmin);
     /* il CANCELLO dell'on-chain, non `admin`: oggi coincidono, e il
        giorno che la beta si allarga questa riga e' gia' giusta */
