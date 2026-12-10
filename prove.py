@@ -241580,6 +241580,35 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
           ["salvadanaio-onchain/chiave" in mini, "salvadanaio-onchain/riserva" in mini,
            "if (oc && d && d.firma) await sdOcFirma(d.firma, null);" in mini,
            "await sdOcFirma(d.firma, {indirizzo: dove" in mini])
+    # (10 dic 2026, cantiere riserva-offline; Alan e Andrea: «la riserva non
+    # deve proprio essere incollata su barattolo») LA PAGINA DI FIRMA DELLA
+    # RISERVA: un file fuori da Barattolo, scritto da `genera_firma_riserva.py`
+    import importlib.util as _ilu
+    spec = _ilu.spec_from_file_location("genera_firma_riserva",
+                                        os.path.join(QUI, "genera_firma_riserva.py"))
+    gfr = _ilu.module_from_spec(spec)
+    spec.loader.exec_module(gfr)
+    try:
+        pag = open(os.path.join(QUI, "firma-riserva.html"), encoding="utf-8").read()
+    except OSError:
+        pag = ""
+    prova("firma-riserva.html e' quello che lo script scrive oggi (sennò: python "
+          "genera_firma_riserva.py), col nucleo del telefono copiato com'e'",
+          [True, True], [pag == gfr.genera(), gfr.nucleo(mini) in pag])
+    script_pag = pag[pag.rindex("<script>"):] if pag else ""
+    prova("la pagina di firma non parla con la rete: la CSP vieta tutto, e il suo "
+          "script non ha fetch, XMLHttpRequest, WebSocket ne' immagini da fuori",
+          [True, False, False, False, False],
+          ["default-src 'none'" in pag and "Content-Security-Policy" in pag,
+           "fetch(" in pag, "XMLHttpRequest" in script_pag, "WebSocket" in script_pag,
+           "<img" in pag])
+    cassetto = pezzo_js(mini, "function boxChiaveSdOc(", "\n}\n")
+    prova("il pannello non chiede piu' le parole: niente parole che nascono li', "
+          "niente casella delle parole; solo la riga pubblica, la richiesta e la firma",
+          [False, False, False, True, True, True],
+          ["generateMnemonic" in cassetto, "admSdOcParole" in mini,
+           "creaChiaveSdOc" in mini, "admSdOcRiga" in cassetto,
+           "copiaRichiestaSdOc(" in cassetto, "inviaFirmaRiservaSdOc(" in cassetto])
 
     # --- 13) LA PAGINA: i giudici puri --------------------------------------
     pezzi = "".join(pezzo_js(mini, f, "\n}\n") + "\n}\n" for f in (
@@ -241736,6 +241765,68 @@ console.log(JSON.stringify(fuori));
     if out is None:
         prova("il salvadanaio on-chain: il banco del telefono ha risposto", True, False)
         return
+    # LA PAGINA DI FIRMA DELLA RISERVA, il suo script vero (cantiere
+    # riserva-offline): la riga pubblica dalle parole, e la firma da una
+    # richiesta come la copia il pannello
+    pag = open(os.path.join(QUI, "firma-riserva.html"), encoding="utf-8").read()
+    script_pag = pag[pag.rindex("<script>") + len("<script>"):pag.rindex("</script>")]
+    riga_ris = pezzo_js(mini, "function riservaSdOcRiga(", "\n}\n") + "\n}\n"
+    richiesta = lambda f: json.dumps({"barattolo": "firma-riserva", "rete": "signet", "f": f})
+    casi_pag = [
+        ["riga", PR], ["riga", PR2],
+        ["firma", richiesta(f_ris[0] if f_ris else {}), PR],
+        ["firma", richiesta(f_ris2[0] if f_ris2 else {}), PR2],
+        ["firma", richiesta(f_ris2[0] if f_ris2 else {}), PV],
+        ["firma", "un testo qualunque", PR],
+        ["firma", richiesta(f_pag), PR],
+    ]
+    js_pag = """
+    const fs = require('fs');
+    const BarattoloBTC = new Function(fs.readFileSync(process.argv[2], 'utf8') + '; return BarattoloBTC;')();
+    """ + script_pag + riga_ris + """
+    (async () => {
+      const casi = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+      const fuori = [];
+      for (const [cosa, a, b] of casi) {
+        try {
+          if (cosa === 'riga') { const r = await riservaRiga(a, 'signet');
+            fuori.push({ok: true, riga: r, letta: riservaSdOcRiga(r)}); }
+          else fuori.push(Object.assign({ok: true}, await riservaFirma(a, b)));
+        } catch(e) { fuori.push({ok: false, errore: String(e.message || e)}); }
+      }
+      console.log(JSON.stringify(fuori));
+    })();
+    """
+    import tempfile as _tf_p, subprocess as _sp_p
+    cart = _tf_p.mkdtemp()
+    try:
+        open(os.path.join(cart, "pagina.js"), "w", encoding="utf-8").write(js_pag)
+        open(os.path.join(cart, "casi.json"), "w", encoding="utf-8").write(json.dumps(casi_pag))
+        rp = _sp_p.run([node, os.path.join(cart, "pagina.js"),
+                        os.path.join(QUI, "vendor", "btc.bundle.js"),
+                        os.path.join(cart, "casi.json")],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       timeout=120)
+    finally:
+        _sh_n.rmtree(cart, ignore_errors=True)
+    try:
+        op = json.loads(rp.stdout.strip().splitlines()[-1])
+    except Exception:
+        print(rp.stderr[-1500:])
+        op = [{}] * len(casi_pag)
+    prova("la pagina di firma: dalle parole la riga pubblica (impronta e xpub della "
+          "riserva, quella che il pannello legge); firma la richiesta con le parole "
+          "di ognuna delle due riserve (sceglie da sola qual e'); rifiuta le parole di "
+          "chi non e' una riserva, un testo che non e' una richiesta, e un pagamento "
+          "che non e' suo da firmare",
+          [K["XR"], K["XR2"], True, True, True, True, False, False, False],
+          [(op[0].get("letta") or {}).get("xpub"), (op[1].get("letta") or {}).get("xpub"),
+           (op[0].get("riga") or "").startswith("riserva:"),
+           (op[0].get("letta") or {}).get("impronta") is not None,
+           op[2].get("ok"), op[3].get("ok"), op[4].get("ok"), op[5].get("ok"),
+           op[6].get("ok")])
+    prova("...e dice cosa firma: l'ordine e i sats al deposito", True,
+          "Ordine #42: 30000 sats al deposito" in str(op[2].get("riepilogo")))
     prova("il telefono vero firma il pagamento e il ritiro giusti, e ognuna delle "
           "due riserve il suo; rifiuta ogni bugia (indirizzo o cifra diversi da quelli "
           "scritti, un'uscita cambiata, un resto non suo, la rete storta), le parole di "
@@ -241749,10 +241840,12 @@ console.log(JSON.stringify(fuori));
     n0 = len(bd.inviate)
     e_pag = bd.manda_firma(f_pag, psbt=out[0].get("psbt"))
     e_rit = bd.manda_firma(f_rit, psbt=out[1].get("psbt"))
+    # le due riserve firmano con la PAGINA DI FIRMA (il file fuori da
+    # Barattolo), come in produzione
     e_ris = bd.come(ADMIN, ad["salvadanaio_oc_riserva_firma"], u42.get("id"),
-                    {"psbt": out[8].get("psbt")}, "", "")
+                    {"psbt": op[2].get("psbt")}, "", "")
     e_ris2 = bd.come(K["ADMIN2"], ad["salvadanaio_oc_riserva_firma"], u43.get("id"),
-                     {"psbt": out[9].get("psbt")}, "", "")
+                     {"psbt": op[3].get("psbt")}, "", "")
     prova("...e il server accetta le firme del telefono vero e delle due riserve: "
           "Barattolo firma per ultimo, e la mempool di cartone (che guarda le due "
           "firme del 2 di 4) le prende tutte",

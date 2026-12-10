@@ -73579,14 +73579,14 @@ function creaChiaveBarattolo(btn){
    Il salvadanaio on-chain e' un 2 di 4: chi mette i sats, Barattolo (la
    chiave sul VPS) e DUE riserve, una per moderatore (Andrea: «2 di 4, un
    foglio a testa», perche' abitano lontani e un foglio non si spedisce).
-   Le dodici parole di ogni riserva nascono QUI, nel browser di chi le
-   terra' su carta: al server va solo la parte pubblica (xpub e
-   impronta). Servono quando chi ha messo i sats sparisce e i moderatori
-   decidono: allora chi c'e' incolla le SUE, il browser capisce da solo
-   quale delle due riserve e', firma, e le parole non lasciano mai la
-   pagina. */
+   Le dodici parole di ogni riserva NON passano mai da Barattolo (Alan e
+   Andrea, 10 dic 2026: «la riserva non deve proprio essere incollata su
+   barattolo»): nascono e firmano nella PAGINA DI FIRMA DELLA RISERVA
+   (`firma-riserva.html`, un file sul computer di chi la tiene, senza rete:
+   `genera_firma_riserva.py`). Qui si incolla solo la riga pubblica
+   («riserva:<impronta>:<xpub>») e, quando un moderatore decide un
+   pagamento, si copia la richiesta e si incolla la firma. */
 let admSdOcChiave = null;
-let admSdOcNuove = '';            // le parole appena nate, finche' non si salvano
 function boxChiaveSdOc(){
   const k = admSdOcChiave;
   if (!k) return '';
@@ -73607,91 +73607,74 @@ function boxChiaveSdOc(){
       <div class="hint" style="word-break:break-all">Chiave pubblica: <code>${esc(r.xpub)}</code></div>`).join('')
     + (riserve.length < servono
       ? `<div class="hint" style="margin-top:6px">${mia ? 'Riserva dell\'altro moderatore' : 'La tua riserva'}: non c'è ancora</div>` : '');
-  let dentro = `<div class="sub">Il salvadanaio on-chain è un 2 di 4: chi mette i sats, Barattolo e due riserve, una per moderatore. Ognuno crea la sua: dodici parole che nascono in questo browser e si scrivono su carta. Al server va solo la parte pubblica. Finché non ci sono tutte e due, il salvadanaio on-chain resta spento.</div>
+  let dentro = `<div class="sub">Il salvadanaio on-chain è un 2 di 4: chi mette i sats, Barattolo e due riserve, una per moderatore. Ognuno crea la sua con la pagina di firma della riserva, un file sul suo computer: le dodici parole non passano mai da Barattolo. Qui si incolla solo la parte pubblica. Finché non ci sono tutte e due, il salvadanaio on-chain resta spento.</div>
     ${righe}<div class="hint">Rete ${esc(k.rete || '')} · strada ${esc(k.strada || '')}</div>${ferma}`;
-  if (admSdOcNuove) {
-    dentro += `<div class="sub" style="margin-top:10px">Scrivi queste dodici parole <b>su carta</b>, nell'ordine. Non fare foto, non copiarle nel telefono.</div>
-      <div class="hint" style="margin-top:8px;font-family:monospace;line-height:1.8">${admSdOcNuove.split(' ').map((w, i) => `${i + 1}. ${esc(w)}`).join('<br>')}</div>
-      <div class="sub" style="margin-top:10px">Poi riscrivile qui dal foglio, per essere sicuro di averle giuste:</div>
-      <div class="field"><textarea id="admSdOcRiscritte" rows="3" autocomplete="off" spellcheck="false"></textarea></div>
+  if (!mia && riserve.length < servono) {
+    dentro += `<div class="field" style="margin-top:10px"><textarea id="admSdOcRiga" rows="3" autocomplete="off" spellcheck="false" placeholder="Incolla la riga della tua chiave di riserva"></textarea></div>
       <button class="btn orange" onclick="salvaRiservaSdOc(this)">Salva la chiave di riserva</button>`;
-  } else if (!mia && riserve.length < servono) {
-    dentro += `<button class="btn orange" style="margin-top:10px" onclick="creaChiaveSdOc(this)">🐷 Crea la tua chiave di riserva</button>`;
   }
   if (n && riserve.length >= servono) {
     dentro += `<div class="sub" style="margin-top:10px"><b>✍️ Firme della riserva</b>: pagamenti decisi dai moderatori che aspettano la firma.</div>`
-      + (k.da_firmare || []).map(f => `<div class="hint">Ordine #${Number(f.oc_ordine)} · ${esc(String(f.euro))} ${esc(f.fiat || '€')} · ${fmt((f.uscite || []).filter(u => u.cosa === 'deposito').reduce((t, u) => t + Number(u.sats), 0))} sats
-          <button class="btn ghost" style="margin-left:6px" onclick="firmaRiservaSdOc(${Number(f.id)}, this)">Firma</button></div>`).join('')
-      + `<div class="field" style="margin-top:8px"><textarea id="admSdOcParole" rows="3" autocomplete="off" spellcheck="false" placeholder="Le 12 parole della TUA riserva (restano in questa pagina)"></textarea></div>`;
+      + (k.da_firmare || []).map(f => `<div class="hint" style="margin-top:8px">Ordine #${Number(f.oc_ordine)} · ${esc(String(f.euro))} ${esc(f.fiat || '€')} · ${fmt((f.uscite || []).filter(u => u.cosa === 'deposito').reduce((t, u) => t + Number(u.sats), 0))} sats</div>
+          <button class="btn ghost" style="margin-top:6px" onclick="copiaRichiestaSdOc(${Number(f.id)})">📋 Copia la richiesta di firma</button>
+          <textarea id="admSdOcRichiesta${Number(f.id)}" rows="2" hidden readonly></textarea>
+          <div class="field" style="margin-top:6px"><textarea id="admSdOcFirma${Number(f.id)}" rows="2" autocomplete="off" spellcheck="false" placeholder="Incolla qui la firma"></textarea></div>
+          <button class="btn orange" onclick="inviaFirmaRiservaSdOc(${Number(f.id)}, this)">Invia la firma</button>`).join('');
   }
   return cassettoAdm('accAdmChiaveSdOc', '🐷', titolo, conta, dentro);
 }
-/* Le righe di `f` viste da UNA riserva (`quale`: 'venditore' la prima,
-   'riserva2' la seconda): il suo ruolo e il suo numero, cosi' il controllo
-   di sempre (la chiave e' davvero mia? l'indirizzo torna?) vale anche qui */
-function sdOcPerRiserva(f, quale){
-  const vista = r => r ? Object.assign({}, r, {ruolo: quale,
-    mio_numero: Number((r.numeri_riserve || {})[quale])}) : r;
-  return Object.assign({}, f, {
-    ingressi: (f.ingressi || []).map(m => Object.assign({}, m, {riga: vista(m.riga)})),
-    resto: f.resto ? Object.assign({}, f.resto, {riga: vista(f.resto.riga)}) : f.resto,
-  });
-}
-async function creaChiaveSdOc(btn){
-  haptic();
-  try {
-    const B = await caricaBitcoin();
-    admSdOcNuove = B.generateMnemonic(B.wordlist, 128);
-    accAdmAperti.add('accAdmChiaveSdOc');
-    loadAdminStats();
-  } catch(e) { toast('🐷 ' + (e.message || 'errore'), 6000); }
-}
-/* parole → {xpub, impronta} della riserva, senza tenerle da nessuna parte */
-async function riservaSdOcPubblica(parole, strada){
-  const B = await caricaBitcoin();
-  const p = String(parole || '').trim().toLowerCase().split(/\s+/).join(' ');
-  if (!B.validateMnemonic(p, B.wordlist)) throw new Error('le parole non sono giuste');
-  const madre = B.HDKey.fromMasterSeed(B.mnemonicToSeedSync(p, ''), onchainRete().versioni);
-  return {parole: p, xpub: madre.derive(strada).publicExtendedKey,
-          impronta: (Number(madre.fingerprint) >>> 0).toString(16).padStart(8, '0')};
+/* la riga della riserva che la pagina di firma da' («riserva:<impronta>:
+   <xpub>»): al server vanno xpub e impronta, nient'altro */
+function riservaSdOcRiga(testo){
+  const t = String(testo || '').trim().replace(/\s+/g, '');
+  const m = /^riserva:([0-9a-f]{8}):([a-z]pub[1-9A-HJ-NP-Za-km-z]{100,})$/.exec(t);
+  return m ? {impronta: m[1], xpub: m[2]} : null;
 }
 async function salvaRiservaSdOc(btn){
   haptic();
-  const k = admSdOcChiave || {};
-  const scritte = String((el('admSdOcRiscritte') || {}).value || '').trim().toLowerCase().split(/\s+/).join(' ');
-  if (scritte !== admSdOcNuove) { toast('🐷 Le parole riscritte non sono uguali: ricontrolla il foglio', 6000); return; }
+  const riga = riservaSdOcRiga((el('admSdOcRiga') || {}).value);
+  if (!riga) { toast('🐷 Non è la riga della pagina di firma: ricopiala intera', 6000); return; }
   const rip = bottoneInAttesa(btn, 'Salvo…');
   try {
-    const pub = await riservaSdOcPubblica(admSdOcNuove, k.strada);
     const r = await fetch(`${API_BASE}/admin/salvadanaio-onchain/riserva`, {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
-      body: JSON.stringify({xpub: pub.xpub, impronta: pub.impronta})});
+      body: JSON.stringify(riga)});
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || 'non salvata');
-    admSdOcNuove = '';
-    toast('🐷 Chiave di riserva salvata, impronta ' + (((d.riserve || []).find(r => r.mia) || {}).impronta || '?'), 6000);
+    toast('🐷 Chiave di riserva salvata, impronta ' + (((d.riserve || []).find(x => x.mia) || {}).impronta || '?'), 6000);
     loadAdminStats();
   } catch(e) { toast('🐷 ' + (e.message || 'errore'), 6000); }
   finally { rip(); }
 }
-async function firmaRiservaSdOc(id, btn){
+/* la RICHIESTA DI FIRMA che va nella pagina di firma: quel che il server
+   dice del pagamento (`f`) e la rete; niente di segreto */
+async function copiaRichiestaSdOc(id){
   haptic();
   const k = admSdOcChiave || {};
   const f = (k.da_firmare || []).find(x => Number(x.id) === Number(id));
-  const casella = el('admSdOcParole');
-  if (!f || !casella) return;
-  const rip = bottoneInAttesa(btn, 'Firmo…');
+  if (!f) return;
+  const testo = JSON.stringify({barattolo: 'firma-riserva', rete: k.rete, f});
+  try { await navigator.clipboard.writeText(testo); toast('📋 Richiesta copiata: incollala nella pagina di firma', 5000); }
+  catch(e) {
+    const box = el('admSdOcRichiesta' + Number(id));
+    if (box) { box.hidden = false; box.value = testo; box.select(); }
+    toast('Tieni premuto sul testo e copialo');
+  }
+}
+async function inviaFirmaRiservaSdOc(id, btn){
+  haptic();
+  const casella = el('admSdOcFirma' + Number(id));
+  const psbt = String((casella || {}).value || '').trim().replace(/\s+/g, '');
+  if (!psbt) { toast('🐷 Incolla prima la firma dalla pagina di firma', 5000); return; }
+  const k = admSdOcChiave || {};
+  const f = (k.da_firmare || []).find(x => Number(x.id) === Number(id)) || {};
+  const rip = bottoneInAttesa(btn, 'Invio…');
   try {
-    const pub = await riservaSdOcPubblica(casella.value, f.strada || k.strada);
-    const i = (k.riserve || []).findIndex(r => r.xpub === pub.xpub);
-    if (i < 0) throw new Error('queste parole non sono una chiave di riserva');
-    const psbt = await sdOcFirmaPsbt(pub.parole, sdOcPerRiserva(f, i === 0 ? 'venditore' : 'riserva2'), null);
     const r = await fetch(`${API_BASE}/admin/salvadanaio-onchain/firma/${Number(id)}`, {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
       body: JSON.stringify({psbt})});
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || 'firma rifiutata');
-    casella.value = '';
     toast('🐷 Firmato: i sats sono partiti verso l\'ordine #' + Number(f.oc_ordine), 6000);
     loadAdminStats();
   } catch(e) { toast('🐷 ' + (e.message || 'errore'), 6000); }
@@ -101451,8 +101434,9 @@ async function sdOcRitira(btn, tutto){
    transazione (non firmata), il telefono la rifa' e la controlla — ogni
    ingresso e il resto su un indirizzo del SUO seme, le uscite quelle
    attese, la rete quella detta — firma, e Barattolo firma per ULTIMO.
-   La stessa funzione serve al browser della riserva (`chi` 'riserva'),
-   con le 12 parole incollate lì e mai mandate. */
+   La stessa funzione serve alla PAGINA DI FIRMA DELLA RISERVA
+   (`firma-riserva.html`, che copia questo pezzo cosi' com'e':
+   `genera_firma_riserva.py`), con le 12 parole che restano li'. */
 const SD_OC_RETE_TETTO = 30000;   // la rete che si firma senza dubbi
 const SD_OC_QUOTA_MAX = 0.025;    // la commissione: al piu' il 2,5% (oggi 1,5%)
 function sdOcStrada(f){
@@ -101530,6 +101514,17 @@ async function sdOcFirmaPsbt(parole, f, attesa){
     throw new Error('la commissione della rete non torna');
   chiavi.forEach((k, i) => tx.signIdx(k, i));
   return B.base64.encode(tx.toPSBT());
+}
+/* Le righe di `f` viste da UNA riserva (`quale`: 'venditore' la prima,
+   'riserva2' la seconda): il suo ruolo e il suo numero, cosi' il controllo
+   di sempre (la chiave e' davvero mia? l'indirizzo torna?) vale anche qui */
+function sdOcPerRiserva(f, quale){
+  const vista = r => r ? Object.assign({}, r, {ruolo: quale,
+    mio_numero: Number((r.numeri_riserve || {})[quale])}) : r;
+  return Object.assign({}, f, {
+    ingressi: (f.ingressi || []).map(m => Object.assign({}, m, {riga: vista(m.riga)})),
+    resto: f.resto ? Object.assign({}, f.resto, {riga: vista(f.resto.riga)}) : f.resto,
+  });
 }
 /* Le parole di QUESTO utente che firmano `f`: quelle del telefono, o una
    delle precedenti (un wallet rifatto), mai un seme nuovo a caso. */

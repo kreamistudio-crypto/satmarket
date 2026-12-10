@@ -40640,6 +40640,27 @@ il foglio `estrazioneSheet`).
   incollate (la xpub che ne esce). `salvadanaio_oc_completa` con
   chi='riserva' accetta la firma buona dell'una o dell'altra. Il peso di
   un ingresso sale a 114 vbyte (`SALVADANAIO_OC_VB_INGRESSO`).
+  LA PAGINA DI FIRMA DELLA RISERVA (10 dic 2026, cantiere riserva-offline;
+  Alan e Andrea: «la riserva non deve proprio essere incollata su
+  barattolo»). SUPERA, per le riserve, le parole che nascono e si
+  incollano nel pannello: nascono e firmano in `firma-riserva.html`, un
+  file sul computer di chi la tiene, che non arriva mai dal VPS. Lo scrive
+  `genera_firma_riserva.py`: la libreria intera (`vendor/btc.bundle.js`)
+  e il NUCLEO del telefono copiato da `miniapp.html` cosi' com'e' (dal
+  checksum del descrittore all'«attesa PICCOLA», e da `SD_OC_RETE_TETTO` a
+  `sdOcParole`, con dentro `sdOcFirmaPsbt` e `sdOcPerRiserva`), piu' la
+  pagina: `riservaRiga(parole, rete)` → «riserva:<impronta>:<xpub>» (la
+  xpub del conto 2-di-4 della rete), `riservaFirma(richiesta, parole)` →
+  PSBT firmato, provando la prima riserva e poi la seconda. CSP
+  `default-src 'none'`: il browser le vieta ogni collegamento. Il
+  pannello (`boxChiaveSdOc`) ha solo la casella della riga
+  (`riservaSdOcRiga` → `{xpub, impronta}` al POST di sempre), e per ogni
+  pagamento «📋 Copia la richiesta di firma»
+  (`{barattolo: 'firma-riserva', rete, f}`, `copiaRichiestaSdOc`) e
+  «Incolla qui la firma» (`inviaFirmaRiservaSdOc`, al POST di sempre). Il
+  file scritto sta nel repo; `prove_salvadanaio_onchain` controlla che sia
+  quello di oggi e lo fa firmare davvero in node contro il server. Un
+  ritocco al nucleo del telefono vuole `python genera_firma_riserva.py`.
 - $₿ARATTO IN USDT (7 dic 2026, cantiere sbaratto-usdt): la terza valuta
   di «Non hai sats?», Lightning e on-chain. Leva `VIA_EURO_USDT` (accesa),
   giudice unico `via_euro_usdt_ammesso(tg)` = leva + `via_euro_ammesso` +

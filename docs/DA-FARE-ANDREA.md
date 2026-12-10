@@ -1545,15 +1545,23 @@ Se NON c'è `salvadanaio-onchain.json`: tutto a posto, vai avanti. Se c'è:
 fermati e scrivilo nel thread (i sats lì dentro vanno spostati prima, il
 codice nuovo non lo legge più). Il file non si apre e non si copia in chat.
 
-**1) Le due chiavi di riserva, dal pannello** (dopo la promozione su
-main; card di Andrea del 10 dic 2026: «2 di 4, un foglio a testa»). La fa
-ALAN dal suo account, e la fa ANDREA dal suo, ognuno a casa sua: Profilo →
-«Amministrazione» → in fondo il riquadro «🐷 Riserve del salvadanaio
-on-chain» → «🐷 Crea la tua chiave di riserva». Compaiono 12 parole:
-scriverle SU CARTA, niente foto. Riscriverle nella casella, «Salva la chiave
-di riserva». Il riquadro dice «1 di 2» dopo la prima e «pronte» dopo la
-seconda, con l'impronta di tutte e due e la rete «mainnet». Sul server va
-solo la parte pubblica. Le parole non si mandano a nessuno.
+**1) Le due chiavi di riserva, con la PAGINA DI FIRMA** (dopo la promozione
+su main; card di Andrea del 10 dic 2026: «2 di 4, un foglio a testa», e
+Alan e Andrea: «la riserva non deve proprio essere incollata su
+barattolo»). La fa ALAN, e la fa ANDREA, ognuno a casa sua, dal PC:
+1. Salvare sul PC il file `firma-riserva.html` (è nel repo e nella Library
+   del progetto) e aprirlo col browser (doppio clic). Non va su internet:
+   lo vieta la pagina stessa.
+2. Rete «Bitcoin» → «Crea le 12 parole»: scriverle SU CARTA, niente foto.
+   Riscriverle nella casella → «Avanti»: compare una riga
+   `riserva:…:xpub…` → «Copia».
+3. In Barattolo: Profilo → «Amministrazione» → in fondo il riquadro
+   «🐷 Riserve del salvadanaio on-chain» → incollare la riga →
+   «Salva la chiave di riserva».
+Il riquadro dice «1 di 2» dopo la prima e «pronte» dopo la seconda, con
+l'impronta di tutte e due e la rete «mainnet». Sul server va solo la parte
+pubblica. Le parole non si mandano a nessuno e non si incollano MAI in
+Barattolo.
 
 **2) Sola lettura, sul VPS (root):**
 ```
@@ -1585,9 +1593,12 @@ esserci (Profilo → «₿ On-chain»).
 8. La riserva (dopo, con un acquisto piccolo): Top34 compra, tocca «Ho
    inviato», Andrea tocca «Non li vedo» nel bot; un moderatore tocca «✅
    Euro arrivati: paga»; nel pannello «🐷 Riserve del salvadanaio on-chain»
-   compare il pagamento: chi c'è dei due incolla le 12 parole della SUA
-   riserva, «Firma». (Per provarle tutte e due: un secondo acquisto
-   piccolo uguale, firmato dall'altro.)
+   compare il pagamento: chi c'è dei due tocca «📋 Copia la richiesta di
+   firma», la incolla nella pagina di firma sul suo PC insieme alle 12
+   parole della SUA riserva → «Controlla e firma» (guardare il riepilogo:
+   ordine e sats al deposito) → «Copia», e in Barattolo la incolla in
+   «Incolla qui la firma» → «Invia la firma». (Per provarle tutte e due: un
+   secondo acquisto piccolo uguale, firmato dall'altro.)
 
 Se qualcosa resta fermo, non mandare niente a mano: scrivi nel thread cosa
 vedi (il numero dell'ordine basta).
