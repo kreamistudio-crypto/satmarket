@@ -235806,9 +235806,12 @@ console.log(JSON.stringify(out));
           ".scena-img{animation:scena-fluttua" in mini.replace(
               ".scena-img,.scambi-testa:not(.vuota) .scambi-img{animation:scena-fluttua",
               ".scena-img{animation:scena-fluttua"))
-    prova("la parte sotto del salvadanaio (premio e metodi) e' bianca anche "
-          "col tema scuro", True,
-          "#accSalvadanaio .sd-regole{--card:#FFFFFF;--ink:#23282C;" in mini)
+    # (10 dic 2026, Andrea: «un bianco più spento», la tonalità A avorio; i
+    # campi restano bianchi)
+    prova("la parte sotto del salvadanaio (premio e metodi) e' chiara anche "
+          "col tema scuro, in avorio coi campi bianchi", True,
+          "#accSalvadanaio .sd-regole{--card:#F7F3EA;--ink:#23282C;" in mini
+          and "#accSalvadanaio .sd-regole .field select{background:#FFFFFF}" in mini)
     # 9 dic (Andrea: «per chi entra la prima volta non e' ben chiaro [...]
     # pronti per chi paga in euro [...] forse un titolo?», «frasi corte»,
     # «non mi cambiare il design»): sopra il salvadanaio un titolo, una
