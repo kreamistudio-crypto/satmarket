@@ -235695,7 +235695,7 @@ console.log(JSON.stringify(out));
           # dall'inizio, senza scendere a «Quando compri»
           and "vaiSbaratto();\n}" in _fn_js(mini, "function vaiSbarattoCompri(){")
           and "scrollIntoView" not in _fn_js(mini, "function vaiSbarattoCompri(){")
-          and '<div class="grp-sez" id="sbSezCompri">Quando compri</div>' in mini)
+          and '<div class="grp-sez sb-sez-sd" id="sbSezCompri">Compri nel mercatino<small>Un articolo, pagando in euro.</small></div>' in mini)
     prova("...con lo sconto si fa verde anche la luce della mensola, il foglio "
           "di «Esplora» no (Andrea: «deve rimanere come era prima»)", True,
           "mensola.classList.toggle('sb-sconto', sc);" in rh
@@ -237869,8 +237869,8 @@ console.log(JSON.stringify(r));
           "«Quando compri» e «Offri la commissione», e nasce nascosto", True,
           '<div class="acc open sb-pag-sd" id="accSalvadanaio" style="display:none">' in _pag
           and _pag.index('id="grpSbaratto"') < _pag.index('id="accSalvadanaio"')
-          < _pag.index('<div class="grp-sez" id="sbSezCompri">Quando compri</div>')
-          < _pag.index('<div class="grp-sez">Quando vendi</div>') < _pag.index('id="accSbaratto"')
+          < _pag.index('<div class="grp-sez sb-sez-sd" id="sbSezCompri">Compri nel mercatino<small>Un articolo, pagando in euro.</small></div>')
+          < _pag.index('<div class="grp-sez sb-sez-sd">Vendi nel mercatino<small>I tuoi articoli, a chi paga in euro.</small></div>') < _pag.index('id="accSbaratto"')
           and ".acc.sb-pag-sd>.acc-h{display:none}" in mini
           and ('<span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">'
                'Metti qui i sats: chi paga in euro li prende subito.</small></span>') in mini
@@ -237964,6 +237964,18 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
                "In vendita: 12 sats",
                "<b>0% commissione</b>, il guadagno lo decidi tu",
                "Hai 5 sats da ritirare", ""], out)
+    # (10 dic 2026, Andrea: «quando compri e quando vendi non è chiaro
+    # [...] è inteso quando compri gli oggetti nel mercatino?»; scelta C)
+    # le due sezioni della pagina dicono il mercatino e l'oggetto, con la
+    # riga sotto vestita come quella del salvadanaio; i titoli vecchi non
+    # tornano nella pagina (nel Profilo i gruppi restano, e sono altro)
+    prova("...nella pagina le sezioni sono «Compri nel mercatino» e «Vendi nel "
+          "mercatino», con la riga dell'oggetto sotto, e i titoli vecchi non ci sono", True,
+          "Un articolo, pagando in euro.</small>" in _pag
+          and "I tuoi articoli, a chi paga in euro.</small>" in _pag
+          and _pag.count('class="grp-sez sb-sez-sd"') == 3
+          and ">Quando compri<" not in _pag and ">Quando vendi<" not in _pag
+          and '"Compri nel mercatino": "You buy at the market"' in open(os.path.join("lingua", "en.js"), encoding="utf-8").read())
     # (8 dic 2026) la porta nera e' caduta: il gruppo $₿aratto E' la porta,
     # nello stesso punto, e lo stato scende nella riga del salvadanaio
     _rp = _fn_js(mini, "function renderPortaSalvadanaio(si){")

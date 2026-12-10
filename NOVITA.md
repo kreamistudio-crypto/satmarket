@@ -1762,3 +1762,9 @@ frase: Il 🪂 Paracadute arriva nel Salvadanaio $₿aratto: scegli «Se BTC sal
 dove: pagina $₿aratto → Salvadanaio → sotto «1 Il premio che vuoi», «🪂 Paracadute»; in pausa il riquadro «⏸️ Salvadanaio in pausa» con «▶️ Riparti dal prezzo di oggi», e l'avviso del bot.
 leva: SALVADANAIO_PARACADUTE (accesa di serie)
 pubblico: no
+
+## 2026-12-10 · compri-vendi-mercatino
+frase: Nella pagina $₿aratto le due sezioni dicono chiaro di cosa parlano: «Compri nel mercatino» (un articolo, pagando in euro) e «Vendi nel mercatino» (i tuoi articoli, a chi paga in euro).
+dove: pagina $₿aratto, sotto il Salvadanaio: «Compri nel mercatino» coi tre passi e «Vendi nel mercatino» con «🏷 Offri la commissione».
+leva: nessuna
+pubblico: no

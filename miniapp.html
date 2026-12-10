@@ -18160,7 +18160,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '77442cffcd';
+const LINGUA_VER = 'adb11e01b7';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -20323,7 +20323,14 @@ document.getElementById('cartello')?.remove();</script>
         <button class="acc-h" onclick="toggleAcc('accSalvadanaio')"><span class="em">🐷</span><span class="tit2">Salvadanaio<small id="sdRigaStato">Metti qui i sats: chi paga in euro li prende subito.</small></span><span class="conta" id="salvadanaioConta"></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="salvadanaioBlocco"></div></div>
       </div>
-      <div class="grp-sez" id="sbSezCompri">Quando compri</div>
+      <!-- «COMPRI NEL MERCATINO» E «VENDI NEL MERCATINO» (10 dic 2026,
+           Andrea: «quando compri e quando vendi non è chiaro [...] è inteso
+           quando compri gli oggetti nel mercatino?»; scelta C sulla card):
+           erano «Quando compri» e «Quando vendi», e si poteva leggere
+           «compri sats» nel P2P. Ora il titolo dice il mercatino e sotto
+           c'e' la riga dell'oggetto, vestita come quella del salvadanaio
+           (`sb-sez-sd`): niente disegno nuovo -->
+      <div class="grp-sez sb-sez-sd" id="sbSezCompri">Compri nel mercatino<small>Un articolo, pagando in euro.</small></div>
       <!-- i tre passi di chi paga in euro (erano il foglio della «i» in
            home): li scrive `renderPaginaSbaratto`, solo a chi puo' pagare
            in euro (`viaEuroPerMe`) -->
@@ -20336,7 +20343,7 @@ document.getElementById('cartello')?.remove();</script>
         <button class="acc-h" onclick="toggleAcc('accViaEuroValuta')"><span class="em" id="accViaEuroIco">💶</span><span class="tit2"><span id="accViaEuroDopo">Paga in euro</span><small id="accViaEuroSotto">Euro o franchi per i prezzi</small></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="viaEuroValutaBlocco"></div></div>
       </div>
-      <div class="grp-sez">Quando vendi</div>
+      <div class="grp-sez sb-sez-sd">Vendi nel mercatino<small>I tuoi articoli, a chi paga in euro.</small></div>
       <!-- LO SCONTO SBARATTO (3 dic 2026, cantiere sconto-sbaratto): chi
            vende offre lui il costo del cambio a chi paga in euro con
            «Non hai sats?», fino al tetto scelto. Il consenso si da' qui,
