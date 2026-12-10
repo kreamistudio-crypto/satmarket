@@ -114,7 +114,7 @@ def avvio():
         # LNbits, e qui LNbits dice sempre di si'
         return True
 
-    async def nota_finta(tg_id, testo, **k):
+    async def nota_finta(tg_id, testo, *a, **k):
         NOTIFICHE.append((tg_id, testo))
 
     async def zitto(*a, **k):
