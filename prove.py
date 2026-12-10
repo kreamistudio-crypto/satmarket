@@ -173431,7 +173431,7 @@ def prove_onchain_solo_sopra_soglia():
     amb["_onchain_db"] = lambda: _Con({222})
     senza_mia = pc(111, 222)
     amb["_onchain_db"] = lambda: _Con({111})
-    senza_sua = pc(111, 222)[0].startswith("il venditore non ha ancora aperto")
+    senza_sua = pc(111, 222)[0] == "il venditore non ha ancora acceso l'on-chain"
     amb["onchain_ammesso"] = lambda t: t != 222
     non_ammesso = pc(111, 222)
     amb["onchain_xpub_barattolo"] = xpub_no
