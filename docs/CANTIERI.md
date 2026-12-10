@@ -100088,3 +100088,4 @@ FATTO: nella pagina $₿aratto le sezioni «Quando compri» e «Quando vendi» s
 SCARTATI: A (titolo lungo in maiuscolo, due righe) e B (il titolo resta ambiguo, il chiarimento sta solo sotto). Il nome del gruppo nel Profilo non è stato toccato: non chiesto.
 PROVATO: prove_salvadanaio (prova nuova: titoli e righe nella pagina, tre sezioni vestite uguali, i titoli vecchi assenti, la frase nel dizionario), prove_sbaratto_articolo, prove_lingua_inglese e le sezioni che leggono libro e documenti, verdi. Controprove: col vecchio «Quando vendi» rimesso la prova dell'ordine si ferma, senza la frase inglese la prova nuova è rossa. Foto prima/varianti: `/mnt/project-files/quando-compri-vendi/`.
 DA GUARDARE dopo la promozione: la pagina sul telefono, chiaro e scuro.
+POI (stessa sera): nel libro di Tappo la riga del tasto della home diceva ancora che apre la pagina «già su Quando compri»; ora dice «dall'inizio», come la pagina fa dal 10 dic. Solo libro, niente codice.
