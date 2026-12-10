@@ -13195,6 +13195,24 @@
   .sb-ling-moneta.on{opacity:1;background:var(--card);color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
   .sb-ling-moneta.on .sb-ico{filter:none}
   .sb-ico{width:22px;height:22px;flex:none;vertical-align:middle}
+  /* (10 dic 2026, sbaratto-crypto) i loghi delle monete del P2P, la
+     freccia di «Crypto ▾» e la tendina «Con che crypto paghi?» */
+  .sb-ico-coin{display:inline-flex}.sb-ico-coin svg{width:100%;height:100%;display:block}
+  #accViaEuroIco{display:inline-flex;justify-content:center}#accViaEuroIco .sb-ico{width:22px;height:22px}
+  .sb-ling-fr{font-size:11px;color:var(--sats-text);margin-left:-2px}
+  .sb-ling-emo{font-size:16px;line-height:1}
+  .sb-cry-sotto{font-size:12.5px;font-weight:600;color:var(--muted);margin:-4px 0 8px}
+  .sb-cry-riga{display:flex;align-items:center;gap:10px;width:100%;font:inherit;color:var(--ink);text-align:left;
+    background:none;border:0;border-top:1px solid var(--line);padding:10px 6px;cursor:pointer}
+  .sb-cry-riga:first-of-type{border-top:0}
+  .sb-cry-riga.on{background:var(--sats-soft);border-radius:12px}
+  .sb-cry-riga .sb-ico{width:28px;height:28px}
+  .sb-cry-nome{flex:1;min-width:0;display:flex;flex-direction:column}
+  .sb-cry-nome b{font-size:15px}
+  .sb-cry-riga small{font-size:11.5px;color:var(--muted);font-weight:600}
+  .sb-cry-cif{text-align:right;display:flex;flex-direction:column}
+  .sb-cry-cif b{font-size:15px;white-space:nowrap}
+  #accViaEuroValuta .via-euro-metodi .btn .sb-ico{width:18px;height:18px;margin-right:4px}
   .sb-scelta .sb-ico{width:17px;height:17px;margin:-3px 2px 0 0}
   .conto-cur .sb-ico{width:16px;height:16px;margin-top:-2px}
   /* L'ETICHETTA DEL RISPARMIO (4 dic 2026, foto approvata da Andrea): esce
@@ -13495,6 +13513,35 @@
   .sd-metodo.on .ck{background:var(--trust);box-shadow:none}
   .sd-metodo.on .ck::after{content:"✓";color:#fff;font-size:13px;font-weight:900}
   .sd-regole .field{margin:-2px 0 10px 32px}
+  /* I CASSETTI DEL PASSO 2 (10 dic 2026, sbaratto-crypto, bozza approvata):
+     chiusi col «N attivi», righe con l'interruttore verde, il riquadro dei
+     campi sotto SENZA linea a fianco (Andrea: «crea solo casino») */
+  .sd-cas{border:1.5px solid var(--line);border-radius:14px;margin:0 0 8px;overflow:hidden}
+  .sd-cas.open{border-color:rgba(247,147,26,.6)}
+  .sd-cas-h{display:flex;align-items:center;gap:10px;padding:11px 12px;width:100%;font:inherit;color:inherit;
+    background:none;border:0;text-align:left;cursor:pointer}
+  .sd-cas-em{flex:none;width:56px;display:inline-flex;align-items:center;justify-content:center}
+  .sd-cas-t,.sd-rg-t{flex:1;min-width:0;display:flex;flex-direction:column}
+  .sd-cas-t b{font-size:15px}.sd-rg-t b{font-size:14.5px}
+  .sd-cas-t small,.sd-rg-t small{font-size:11.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sd-cnt{font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--chip-bg);color:var(--muted);white-space:nowrap}
+  .sd-cnt.on{background:var(--trust-soft);color:var(--trust)}
+  .sd-cas-h .fr{color:var(--sats);font-size:13px}
+  .sd-ico{display:inline-flex;flex:none;border-radius:50%}.sd-ico svg{width:100%;height:100%;display:block}
+  .sd-pila{display:inline-flex;align-items:center}
+  .sd-pila .sd-ico{position:relative;margin-left:-8px;box-shadow:0 0 0 2px var(--card)}
+  .sd-pila .sd-ico:first-child{margin-left:0;z-index:3}.sd-pila .sd-ico:nth-child(2){z-index:2}.sd-pila .sd-ico:nth-child(3){z-index:1}
+  .sd-rg{border-top:1px solid var(--line)}
+  .sd-rg-h{display:flex;align-items:center;gap:12px;padding:11px 14px;width:100%;font:inherit;color:inherit;
+    background:none;border:0;text-align:left;cursor:pointer}
+  .sd-rg-emo{width:28px;height:28px;border-radius:9px;background:var(--chip-bg);display:flex;align-items:center;justify-content:center;font-size:15px;flex:none}
+  .sd-sw{width:42px;height:25px;border-radius:999px;background:var(--line);position:relative;flex:none;transition:background .15s}
+  .sd-sw i{position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .15s}
+  .sd-rg.on .sd-sw{background:var(--trust)}.sd-rg.on .sd-sw i{left:20px}
+  .sd-rg-in{margin:0 14px 12px 54px;padding:10px 12px 2px;background:var(--chip-bg);border-radius:10px}
+  .sd-regole .sd-rg-in .field{margin:0 0 10px}
+  .sd-rg-in .sd-campi{margin:0}
+  .sd-rete select{width:100%;font:inherit;font-weight:800}
   .sd-regole .sd-giudizio{color:var(--rosso-p2p-testo);margin-top:6px}
   .sd-regole .btn.orange{width:100%;margin:14px 0 0;min-height:48px;font-size:16px}
   .via-euro-cifra{font-size:40px;font-weight:900;text-align:center;margin:8px 0 2px;color:var(--ink)}
@@ -20178,7 +20225,7 @@ document.getElementById('cartello')?.remove();</script>
            chi la porta la vede e il P2P in franchi pure
            (`renderViaEuroValutaProfilo`) -->
       <div class="acc" id="accViaEuroValuta" style="display:none">
-        <button class="acc-h" onclick="toggleAcc('accViaEuroValuta')"><span class="em">💶</span><span class="tit2"><span id="accViaEuroDopo">Paga in euro</span><small id="accViaEuroSotto">Euro o franchi per i prezzi</small></span><span class="fr">▾</span></button>
+        <button class="acc-h" onclick="toggleAcc('accViaEuroValuta')"><span class="em" id="accViaEuroIco">💶</span><span class="tit2"><span id="accViaEuroDopo">Paga in euro</span><small id="accViaEuroSotto">Euro o franchi per i prezzi</small></span><span class="fr">▾</span></button>
         <div class="acc-b"><div id="viaEuroValutaBlocco"></div></div>
       </div>
       <div class="grp-sez">Quando vendi</div>
@@ -21791,6 +21838,17 @@ document.getElementById('cartello')?.remove();</script>
     <div class="grab"></div>
     <h3 id="viaEuroTit"><span class="logo-sb">$<span class="b">B</span>aratto</span></h3>
     <div id="viaEuroCorpo"></div>
+  </div>
+
+  <!-- ============ «CON CHE CRYPTO PAGHI?» (10 dic 2026, cantiere
+       sbaratto-crypto) ============
+       La tendina di «Crypto ▾»: in cassa le crypto che qualcuno vende
+       adesso per quella cifra, nel Profilo quelle che ci sono. La apre
+       sbCryptoApri. -->
+  <div class="sheet" id="sbCryptoSheet" role="dialog" aria-modal="true" aria-labelledby="sbCryptoTit">
+    <div class="grab"></div>
+    <h3 id="sbCryptoTit">Con che crypto paghi?</h3>
+    <div id="sbCryptoCorpo"></div>
   </div>
 
   <!-- ============ IL LINK E IL QR DI PAGAMENTO (29 nov 2026, cantiere
@@ -40272,7 +40330,8 @@ function contoReteOcDi(l, sats){
 function viaEuroTotaleSotto(tot, offerta, esatti){
   if (!(tot > 0) || !offerta) return '';
   let f = viaEuroFiat(offerta);
-  if (f === 'USDT') f = typeof viaEuroValuta === 'function' ? viaEuroValuta() : 'EUR';
+  /* ...e mai in una moneta del P2P (10 dic 2026, sbaratto-crypto) */
+  if (f === 'USDT' || (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(f) : null)) f = typeof viaEuroValuta === 'function' ? viaEuroValuta() : 'EUR';
   const e = (f === 'EUR' && esatti && Number(esatti) > 0) ? Number(esatti)
     : tot * viaEuroPerSat(f);
   if (!(e > 0)) return '';
@@ -40282,9 +40341,11 @@ function viaEuroTotaleSotto(tot, offerta, esatti){
    Totale del conto di chi paga in USDT (9 dic 2026, card di Andrea «Sì,
    ma controvalore in euro»): USDT → sats → euro, coi due cambi di
    adesso; '' senza uno dei due */
-function viaEuroUsdtSotto(usdt){
+/* ...e dal 10 dic 2026 (sbaratto-crypto) di una cifra in una moneta del
+   P2P, con `valuta` («≈ 61,20 €» sotto «0,0213 ETH») */
+function viaEuroUsdtSotto(usdt, valuta){
   const f = typeof viaEuroValuta === 'function' ? viaEuroValuta() : 'EUR';
-  const u = viaEuroPerSat('USDT'), p = viaEuroPerSat(f);
+  const u = viaEuroPerSat(valuta || 'USDT'), p = viaEuroPerSat(f);
   if (!(Number(usdt) > 0) || !(u > 0) || !(p > 0)) return '';
   return '≈ ' + fmtEur(Number(usdt) / u * p) + ' ' + (f === 'EUR' ? '€' : f);
 }
@@ -40425,6 +40486,8 @@ function apriAcquisto(l, dopoComunita){
      parse non lo prende (chiavi doppie sono JS lecito): c'e' la prova. */
   /* ogni cassa nuova riparte dalla scelta di serie di $₿aratto (4 dic 2026) */
   if (typeof viaEuroScelgoEuro !== 'undefined') viaEuroScelgoEuro = null;
+  /* ...e la crypto toccata nella linguetta vale solo per quella (10 dic 2026) */
+  if (typeof viaEuroMonetaQui !== 'undefined') viaEuroMonetaQui = '';
   acqDati = {tipo:'mono', annuncioId:l.id, qta:qtaScelta,
              offertaId: offertaAccettataPer(l.id, true)?.id || 0,
              preventivo:null, via:'', punto:'', puntoBarattolo:'',
@@ -41189,8 +41252,11 @@ function toggleValuta(oSb){
     const f = String(oSb.fiat || '').toUpperCase();
     const segno = f === 'CHF' ? 'CHF' : '€';
     /* in USDT il logo vero di Tether (7 dic 2026, cantiere sbaratto-usdt) */
-    const tasto = f === 'USDT' && typeof VIA_EURO_ICO_USDT === 'string' ? VIA_EURO_ICO_USDT : segno;
-    return `<span class="cur-seg inriga conto-cur" title="Come paghi: in ${f === 'USDT' ? 'USDT' : segno === 'CHF' ? 'franchi' : 'euro'} con $₿aratto o in sats">
+    /* ...e in una moneta del P2P il suo logo (10 dic 2026, sbaratto-crypto) */
+    const cri = f !== 'USDT' && typeof viaEuroMonetaCoin === 'function' && viaEuroMonetaCoin(f);
+    const tasto = f === 'USDT' && typeof VIA_EURO_ICO_USDT === 'string' ? VIA_EURO_ICO_USDT
+      : cri ? (viaEuroIcoCrypto(f) || esc(cri.segno)) : segno;
+    return `<span class="cur-seg inriga conto-cur" title="Come paghi: in ${f === 'USDT' ? 'USDT' : cri ? esc(cri.segno) : segno === 'CHF' ? 'franchi' : 'euro'} con $₿aratto o in sats">
     <button type="button" data-paga="sats" class="${eur ? '' : 'active'}" aria-pressed="${!eur}" onclick="viaEuroScegli(false)">₿</button>
     <button type="button" data-paga="eur" class="${eur ? 'active' : ''}" aria-pressed="${eur}" onclick="viaEuroScegli(true)">${tasto}</button>
   </span>`;
@@ -50994,6 +51060,11 @@ function sbarattoCostoHome(){
   const fiat = sbarattoCostoMin(viaEuroValuta());
   const usdt = (typeof myViaEuroUsdt !== 'undefined' && myViaEuroUsdt) ? sbarattoCostoMin('USDT') : null;
   if (viaEuroMoneta === 'USDT') return usdt !== null ? usdt : fiat;
+  /* (10 dic 2026, sbaratto-crypto) la crypto fissata nel Profilo */
+  if (viaEuroMoneta && viaEuroMoneta !== 'fiat' && (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroMoneta) : null)) {
+    const c = sbarattoCostoMin(viaEuroMoneta);
+    return c !== null ? c : fiat !== null ? fiat : usdt;
+  }
   return fiat !== null ? fiat : usdt;
 }
 /* PURA: la pillola, a un decimale; '' senza costo. Un decimale sotto
@@ -51087,9 +51158,19 @@ function sbarattoPassiHTML(){
     /* (7 dic 2026, sbaratto-usdt) a chi puo' pagare anche in USDT il
        nome del tasto vero per tutte e due le valute */
     'Paga e tocca <b>Ho inviato ' + (chf ? 'i franchi' : 'gli euro') + '</b>'
-      + (viaEuroPagaIn().indexOf(' o USDT') > 0 ? ' o <b>Ho inviato gli USDT</b>' : '') + '.'
+      + (viaEuroPagaIn().indexOf(' o USDT') > 0 ? ' o <b>Ho inviato gli USDT</b>'
+        /* (10 dic 2026, sbaratto-crypto) con le crypto il tasto della
+           crypto del Profilo, o degli USDT */
+        : viaEuroPagaIn().indexOf(' o crypto') > 0 ? ' o <b>Ho inviato gli ' + esc(sbarattoCryptoDetta()) + '</b>' : '') + '.'
   ].map((t, i) => '<div class="sb-passo"><span class="sb-passo-n">' + (i + 1) + '</span><span>' + t + '</span></div>').join('')
     + '<div class="sb-passo-garanzia">🔒 Sei protetto dal deposito di garanzia di Barattolo.</div>';
+}
+/* la crypto da nominare nei passi: quella del Profilo, sennò gli USDT,
+   sennò la prima che c'e' */
+function sbarattoCryptoDetta(){
+  if (viaEuroMoneta && viaEuroMoneta !== 'fiat' && viaEuroECrypto(viaEuroMoneta)) return viaEuroNomeCrypto(viaEuroMoneta);
+  const m = viaEuroMonete();
+  return m.indexOf('USDT') >= 0 ? 'USDT' : viaEuroNomeCrypto(m[0] || 'USDT');
 }
 /* i passi ci sono a chi puo' pagare in euro, come il tasto della home */
 function aggiornaPassiSbaratto(){
@@ -92241,7 +92322,11 @@ function coinInviatiOcP2P(btn, id){
     if (no) { toast(no, 7000); if (iC) iC.focus(); return; }
   }
   chiediConferma({titolo: 'Hai inviato gli ' + r.coin + '?', etichetta: 'Sì, li ho inviati',
-    corpo: 'Dillo solo dopo aver davvero mandato ' + cifraOcP2P(vestiOcP2P(o)) + ' su ' + r.nome
+    /* chi paga con $₿aratto non legge mai «sats» (10 dic 2026, cantiere
+       sbaratto-crypto): la conferma degli USDT, con la sua moneta */
+    corpo: o.via_euro
+      ? 'Dillo solo dopo aver davvero mandato ' + cifraOcP2P(vestiOcP2P(o)) + '. Da qui non potrai più annullare.'
+      : 'Dillo solo dopo aver davvero mandato ' + cifraOcP2P(vestiOcP2P(o)) + ' su ' + r.nome
       + ' all\'indirizzo di chi vende. L\'id della transazione arriva a chi vende, che controlla e libera i sats. '
       + 'Da qui non potrai più rinunciare: se qualcosa va storto, resta la disputa.',
     poi: () => eseguiGestoOnchainP2P(id, 'euro-inviati', chiave ? {txid, chiave} : {txid}, btn)});
@@ -94396,6 +94481,9 @@ async function eseguiGestoOnchainP2P(id, cosa, corpo, btn){
 function indirizzoPostoMemoP2P(posto){
   if (posto === 'ocnuovo') return typeof p2pOcRecapito !== 'undefined' ? String(p2pOcRecapito || '').trim() : '';
   if (/^oc:/.test(String(posto))) return String(((typeof el === 'function' && el('p2pOcRecapitoVivo')) || {}).value || '').trim();
+  /* (10 dic 2026, sbaratto-crypto) il passo 2 del salvadanaio, 'sd:<metodo>' */
+  if (/^sd:/.test(String(posto)) && typeof sdBozza !== 'undefined' && sdBozza && sdBozza.campi)
+    return String((sdBozza.campi[String(posto).slice(3)] || {}).indirizzo || '').replace(/\s+/g, '');
   return '';
 }
 async function chiediReteXrpP2P(posto){
@@ -97003,6 +97091,7 @@ let myViaEuroMax = 0;       // il tetto in euro, da /api/me (100)
 let myViaEuroTettoSats = 0; // il tetto in sats del giroconto, da /api/me (0 = non detto)
 let myViaEuroOc = false;    // anche gli ordini P2P on-chain (27 nov 2026), da /api/me
 let myViaEuroUsdt = false;  // anche in USDT (7 dic 2026, sbaratto-usdt), da /api/me
+let myViaEuroCrypto = false; // anche nelle monete del P2P (10 dic 2026, sbaratto-crypto), da /api/me
 let mySbarattoConsiglio = false;  // bollino, filo e carrello (9 dic 2026, carrello-commissione), da /api/me
 let viaEuroSats = 0;        // il totale dell'ordine dell'ultima porta accesa
 let viaEuroLibroTentato = 0;
@@ -97060,7 +97149,9 @@ function renderViaEuroValutaProfilo(){
   if (!acc || !box) return;
   const chf = typeof chfVistoP2P === 'function' && chfVistoP2P();
   const usdtSi = typeof myViaEuroUsdt !== 'undefined' && !!myViaEuroUsdt;
-  const si = viaEuroPerMe() && (chf || usdtSi);
+  /* (10 dic 2026, sbaratto-crypto) il tasto «Crypto ▾» al posto di «USDT» */
+  const cri = typeof myViaEuroCrypto !== 'undefined' && !!myViaEuroCrypto && viaEuroMonete().length > 0;
+  const si = viaEuroPerMe() && (chf || usdtSi || cri);
   acc.style.display = si ? '' : 'none';
   if (typeof aggiornaGruppiProfilo === 'function') aggiornaGruppiProfilo();
   if (!si) return;
@@ -97068,20 +97159,32 @@ function renderViaEuroValutaProfilo(){
      euro», o «Paga in franchi» per chi e' in Svizzera */
   const dopo = el('accViaEuroDopo');
   const inUsdt = usdtSi && viaEuroMoneta === 'USDT';
-  if (dopo) dopo.textContent = inUsdt ? 'Paga in USDT' : viaEuroValuta() === 'CHF' ? 'Paga in franchi' : 'Paga in euro';
+  const inCry = cri && viaEuroMoneta !== 'fiat' && viaEuroECrypto(viaEuroMoneta) ? viaEuroMoneta : '';
+  if (dopo) dopo.textContent = inCry ? 'Paga in ' + viaEuroNomeCrypto(inCry)
+    : inUsdt ? 'Paga in USDT' : viaEuroValuta() === 'CHF' ? 'Paga in franchi' : 'Paga in euro';
+  /* accanto, la moneta di quel che paghi: stelle, croce, o il logo */
+  const ico = el('accViaEuroIco');
+  if (ico) ico.innerHTML = inCry ? viaEuroIcoCrypto(inCry) : inUsdt ? VIA_EURO_ICO_USDT : viaEuroIcoValuta(viaEuroValuta());
   /* (8 dic 2026 sera, Andrea: «metti il sottotitolo euro o franchi») la
      seconda parte solo a chi l'USDT lo puo' usare davvero (revisione:
      fissa, la leggeva anche chi non ha `myViaEuroUsdt`) */
   const sotto = el('accViaEuroSotto');
   if (sotto) sotto.textContent = 'Euro o franchi per i prezzi'
-    + ((typeof myViaEuroUsdt !== 'undefined' && myViaEuroUsdt) ? '; paghi anche in USDT' : '');
-  const scelta = inUsdt ? 'USDT' : viaEuroValutaScelta();
+    + (cri ? '; paghi anche in crypto' : (typeof myViaEuroUsdt !== 'undefined' && myViaEuroUsdt) ? '; paghi anche in USDT' : '');
+  const scelta = inCry || (inUsdt ? 'USDT' : viaEuroValutaScelta());
   const tasto = (v, nome) => '<button type="button" class="btn ' + (scelta === v ? 'orange' : 'ghost')
     + '" onclick="sceltaViaEuroValuta(\'' + v + '\')">' + nome + '</button>';
-  box.innerHTML = '<div class="via-euro-metodi' + (chf && usdtSi ? ' quattro' : '') + '">' + tasto('', 'Automatica') + tasto('EUR', 'Euro')
-    + (chf ? tasto('CHF', 'Franchi') : '') + (usdtSi ? tasto('USDT', 'USDT') : '') + '</div>'
-    + '<div class="hint">' + (inUsdt ? SD_VALUTA_USDT_SPIEGA
+  /* «🪙 Crypto ▾», o il logo e il nome della crypto scelta: apre la tendina */
+  const tastoCry = '<button type="button" class="btn ' + (inCry ? 'orange' : 'ghost') + '" onclick="sbCryptoApri(\'profilo\')">'
+    + (inCry ? viaEuroIcoCrypto(inCry) + esc(viaEuroNomeCrypto(inCry)) : '🪙 Crypto') + ' ▾</button>';
+  box.innerHTML = '<div class="via-euro-metodi' + (chf && (usdtSi || cri) ? ' quattro' : '') + '">' + tasto('', 'Automatica') + tasto('EUR', 'Euro')
+    + (chf ? tasto('CHF', 'Franchi') : '') + (cri ? tastoCry : usdtSi ? tasto('USDT', 'USDT') : '') + '</div>'
+    + '<div class="hint">' + (inCry ? sdValutaCryptoSpiega(viaEuroNomeCrypto(inCry)) : inUsdt ? SD_VALUTA_USDT_SPIEGA
       : 'Automatica: ' + (chf ? 'franchi se il telefono è in Svizzera, altrimenti euro.' : 'euro.')) + '</div>';
+}
+/* (10 dic 2026, sbaratto-crypto, testo approvato da Andrea) */
+function sdValutaCryptoSpiega(moneta){
+  return 'Crypto: in cassa paghi in ' + moneta + '; se nessuno li vende, in euro.';
 }
 const SD_VALUTA_USDT_SPIEGA = 'USDT: in cassa paghi in USDT; se nessuno li vende, in euro.';
 function sceltaViaEuroValuta(v){
@@ -97089,6 +97192,8 @@ function sceltaViaEuroValuta(v){
   /* USDT tocca solo la moneta della cassa; gli altri la riportano su euro
      o franchi e scrivono la valuta come prima */
   if (v === 'USDT') viaEuroMoneta = 'USDT';
+  /* (10 dic 2026, sbaratto-crypto) una moneta del P2P, dalla tendina */
+  else if (typeof viaEuroMonetaCoin === 'function' && viaEuroMonetaCoin(v)) viaEuroMoneta = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(v) : null).cod;
   else {
     viaEuroMoneta = 'fiat';
     try { if (v) localStorage.setItem('viaEuroValuta', v); else localStorage.removeItem('viaEuroValuta'); } catch(e) {}
@@ -97101,7 +97206,14 @@ function viaEuroPerSat(valuta){
   if (valuta === 'CHF') return (typeof chfPerSat === 'number' && chfPerSat > 0) ? chfPerSat : 0;
   /* (7 dic 2026, cantiere sbaratto-usdt) 1 USDT = 1 $, come il nodo */
   if (valuta === 'USDT') return (typeof usdPerSat === 'number' && usdPerSat > 0) ? usdPerSat : 0;
-  return (cambioVivo && eurPerSat > 0) ? eurPerSat : 0;
+  const eur = (cambioVivo && eurPerSat > 0) ? eurPerSat : 0;
+  /* (10 dic 2026, sbaratto-crypto) una moneta del P2P: l'euro di un sat
+     diviso l'euro di una moneta, il cambio che il P2P usa gia' */
+  if ((typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(valuta) : null)) {
+    const r = typeof eurPerValutaCoinP2P === 'function' ? eurPerValutaCoinP2P(valuta) : 0;
+    return eur > 0 && r > 0 ? eur / r : 0;
+  }
+  return eur;
 }
 /* $₿ARATTO ANCHE IN USDT (7 dic 2026, cantiere sbaratto-usdt; Andrea: «si
    può far pagare sbaratto anche con USDT? nel peer to peer ci sono molti
@@ -97118,11 +97230,16 @@ function viaEuroPerSat(valuta){
 function viaEuroMetodiDi(valuta){
   if (valuta === 'CHF') return VIA_EURO_METODI_CHF;
   if (valuta === 'USDT') return typeof metodiUsdtVistiP2P === 'function' ? metodiUsdtVistiP2P() : [];
+  /* (10 dic 2026) in una moneta le sue reti accese (le nuove con la loro leva) */
+  const vc = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(valuta) : null);
+  if (vc) return P2P_RETI_COIN.filter(r => r.coin === vc.coin
+    && !(typeof reteNuovaSpentaP2P === 'function' && reteNuovaSpentaP2P(r))).map(r => r.metodo);
   return VIA_EURO_METODI;
 }
 /* PURA: la valuta di una riga di $₿aratto (scambio, offerta, riga finta) */
 function viaEuroFiat(o){
   const f = String((o && o.fiat) || '').toUpperCase();
+  if ((typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(f) : null)) return f;
   return f === 'CHF' || f === 'USDT' ? f : 'EUR';
 }
 /* le parole di un testo (mai HTML: «via-euro» nelle classi) nella valuta
@@ -97136,6 +97253,8 @@ function viaEuroDi(o, testo){
    «USDT» (revisione del 4 dic: la pagina A scriveva «€» anche ai franchi) */
 function viaEuroSegno(o){
   const f = viaEuroFiat(o);
+  const vc = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(f) : null);
+  if (vc) return vc.segno;
   return f === 'EUR' ? '€' : f;
 }
 /* PURA: la rete USDT di un metodo, per i testi di chi paga («Tron»), o '' */
@@ -97387,10 +97506,14 @@ function sbarattoConsiglio(sats, o){
       if (basta(sbarattoCostoPct(mezzo, valuta))) su = mezzo; else giu = mezzo;
     }
     const poi = sbarattoCostoPct(su, valuta) || meglio;
+    /* (10 dic 2026, sbaratto-crypto) in una moneta del P2P la spesa si dice
+       in euro: «1 ETH in piu'» all'insu' non avrebbe senso */
+    const inEuro = !!(typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(valuta) : null) && viaEuroPerSat('EUR') > 0;
+    const perD = inEuro ? viaEuroPerSat('EUR') : per;
     return {ora: ora.pct, poi: poi.pct, sats: su,
-            cifra: Math.ceil(su * per - 1e-9),
-            manca: Math.max(1, Math.ceil((su - sats) * per - 1e-9)),
-            segno: viaEuroSegno(o)};
+            cifra: Math.ceil(su * perD - 1e-9),
+            manca: Math.max(1, Math.ceil((su - sats) * perD - 1e-9)),
+            segno: inEuro ? '€' : viaEuroSegno(o)};
   } finally { viaEuroCarrello = prima; }
 }
 /* L'ultimo bollino e l'ultimo filo disegnati: li leggono i due fogli */
@@ -97641,23 +97764,123 @@ function viaEuroMieiVivi(tutti){
    telefono non e' mai stata toccata (vale la sua valuta, euro o franchi,
    e gli USDT solo se nella sua valuta non c'e' niente). */
 const VIA_EURO_MONETA = 'barattolo_sbaratto_moneta';
+/* ...dal 10 dic 2026 (cantiere sbaratto-crypto) la scelta salvata e' quella
+   del PROFILO: 'fiat', 'USDT' o una moneta del P2P ('ETH', 'SOL'...). La
+   linguetta della cassa non la scrive piu': vale per quell'acquisto
+   (`viaEuroMonetaQui`), perche' l'euro resti di serie (Alan, 10 dic: «mi
+   propone sbaratto in USDT, ma non è detto che io li abbia») */
 let viaEuroMoneta = (() => {
-  try { const v = localStorage.getItem(VIA_EURO_MONETA); return v === 'USDT' || v === 'fiat' ? v : ''; }
-  catch(e) { return ''; }
+  try {
+    const v = String(localStorage.getItem(VIA_EURO_MONETA) || '');
+    return v === 'USDT' || v === 'fiat' || /^[A-Z]{2,5}$/.test(v) ? v : '';
+  } catch(e) { return ''; }
 })();
-/* le due offerte di adesso, nella valuta di chi paga e in USDT (null
-   dove non c'e'), per le pillole e per la scelta */
+/* ═══ $₿ARATTO CON TUTTE LE CRYPTO DEL P2P (10 dic 2026, cantiere
+   sbaratto-crypto; Andrea: «dare la possibilità di pagare anche con tutte
+   le altre cripto», poi il piano in dieci righe e le foto approvate: «Ottimo
+   così, bello»). Le monete sono quelle del P2P (ETH, XMR, USDe, USDC, SOL,
+   BNB, LTC, TRX, DOGE, ZEC, GRAM, XRP, HYPE) piu' gli USDT di prima, ognuna
+   sulle reti che il P2P ha accese. In cassa:
+   - L'EURO DI SERIE: la linguetta «€ Euro | 🪙 Crypto ▾» sopra il tasto;
+     «Crypto» apre la tendina «Con che crypto paghi?» con una riga per
+     moneta che qualcuno vende ADESSO per quella cifra (logo, cifra,
+     commissione), la piu' economica in cima. La moneta toccata vale per
+     QUELL'acquisto; chi la vuole fissa la sceglie nel Profilo.
+   - SENZA EURO: la moneta del Profilo, se no gli USDT (la regola del 7
+     dic), se no la crypto piu' economica.
+   - LA CIFRA nella moneta si fissa alla presa, come nel P2P: su Lightning
+     sul filo va il controvalore in euro intero (`euroNodo`), che il nodo
+     fa sats col premio; on-chain la cifra scelta (`moneta_scelta`).
+   - Il resto (indirizzo, memo o tag di GRAM e XRP con la spunta, id della
+     transazione, «Ho inviato gli ETH») sono i pezzi del P2P in moneta.
+   Niente salvadanaio (resta euro, franchi e USDT). Solo a chi il server lo
+   dice (`myViaEuroCrypto`: la leva VIA_EURO_CRYPTO e le monete del P2P). */
+/* la valuta-moneta di un codice, se e' una moneta che QUI si puo' usare
+   per $₿aratto (leve del server e delle monete nuove), o null */
+function viaEuroMonetaCoin(cod){
+  if (typeof myViaEuroCrypto === 'undefined' || !myViaEuroCrypto) return null;
+  const vc = typeof valutaCoinP2P === 'function' ? valutaCoinP2P(cod) : null;
+  if (!vc || !(typeof coinVistoP2P === 'function' && coinVistoP2P())) return null;
+  if (typeof reteNuovaSpentaP2P === 'function' && reteNuovaSpentaP2P(vc)) return null;
+  return vc;
+}
+/* le crypto di $₿aratto di adesso, nell'ordine del P2P: gli USDT, poi le monete */
+function viaEuroMonete(){
+  const out = (typeof myViaEuroUsdt !== 'undefined' && myViaEuroUsdt) ? ['USDT'] : [];
+  if (typeof P2P_VALUTE_COIN !== 'undefined')
+    for (const v of P2P_VALUTE_COIN) if ((typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(v.cod) : null)) out.push(v.cod);
+  return out;
+}
+/* PURA: e' una crypto (USDT o una moneta)? */
+function viaEuroECrypto(cod){
+  return cod === 'USDT' || !!(typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(cod) : null);
+}
+/* il logo di una crypto per la linguetta, il tasto e la tendina */
+function viaEuroIcoCrypto(cod){
+  if (cod === 'USDT') return VIA_EURO_ICO_USDT;
+  const vc = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(cod) : null);
+  return vc && typeof P2P_LOGHI_COIN !== 'undefined' && P2P_LOGHI_COIN[vc.logo]
+    ? '<span class="sb-ico sb-ico-coin">' + P2P_LOGHI_COIN[vc.logo] + '</span>' : '';
+}
+/* il nome corto di una crypto: «USDT», «ETH», «USDe» */
+function viaEuroNomeCrypto(cod){
+  const vc = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(cod) : null);
+  return vc ? vc.segno : String(cod || '');
+}
+/* PURA: la cifra di un'offerta o di uno scambio come si legge: le monete
+   coi loro decimali («0,0213»), le altre come prima */
+function viaEuroCifra(o, n){
+  const x = n === undefined ? Number(o && o.euro) : Number(n);
+  const vc = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(o)) : null);
+  if (vc && typeof fmtQuantoCoinP2P === 'function') return fmtQuantoCoinP2P(x || 0, vc.cod);
+  return String(n === undefined ? (o && o.euro) : n);
+}
+/* PURA: le reti di un'offerta in crypto per la nota sotto il tasto: «Tron o Ethereum» */
+function viaEuroRetiDette(metodi){
+  const n = (metodi || []).map(m => (typeof reteUsdtDaMetodoP2P === 'function' && reteUsdtDaMetodoP2P(m))
+    || (typeof reteCoinDaMetodoP2P === 'function' && reteCoinDaMetodoP2P(m)) || null)
+    .filter(Boolean).map(r => r.nome);
+  return n.length > 1 ? n.slice(0, -1).join(', ') + ' o ' + n[n.length - 1] : (n[0] || '');
+}
+/* la moneta toccata nella linguetta, per QUESTO acquisto: '' = nessuna,
+   'fiat' = l'euro, o una crypto. Ogni cassa nuova riparte da '' */
+let viaEuroMonetaQui = '';
+/* la crypto che chi compra vuole adesso: quella della linguetta, sennò
+   quella del Profilo; '' = l'euro */
+function viaEuroMonetaVoluta(){
+  if (viaEuroMonetaQui) return viaEuroMonetaQui === 'fiat' ? '' : viaEuroMonetaQui;
+  return viaEuroMoneta && viaEuroMoneta !== 'fiat' && viaEuroECrypto(viaEuroMoneta) ? viaEuroMoneta : '';
+}
+/* le offerte di adesso: nella valuta di chi paga, e in ogni crypto
+   ({cod: offerta}); `usdt` resta per chi la chiede per nome */
 function viaEuroOfferte(sats){
   const fiat = viaEuroOffertaIn(sats, viaEuroValuta());
-  const usdt = myViaEuroUsdt ? viaEuroOffertaIn(sats, 'USDT') : null;
-  return {fiat, usdt};
+  const crypto = {};
+  for (const c of viaEuroMonete()) {
+    const o = viaEuroOffertaIn(sats, c);
+    if (o) crypto[c] = o;
+  }
+  return {fiat, usdt: crypto.USDT || null, crypto};
+}
+/* PURA: le crypto di un insieme di offerte dalla piu' economica (la
+   commissione sullo stesso prezzo in sats) */
+function viaEuroCryptoInOrdine(crypto, sats){
+  const pct = c => { const x = sbarattoPctDi(crypto[c], sats); return x ? x.pct : Infinity; };
+  return Object.keys(crypto || {}).sort((a, b) => pct(a) - pct(b));
 }
 /* l'offerta di adesso per un ordine da `sats`, col libro che c'e': quella
-   della moneta scelta, o l'altra se in quella non c'e' niente */
+   della crypto voluta se c'e', sennò l'euro, sennò gli USDT, sennò la
+   crypto piu' economica */
 function viaEuroOfferta(sats){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
   const x = viaEuroOfferte(sats);
-  return viaEuroMoneta === 'USDT' ? (x.usdt || x.fiat) : (x.fiat || x.usdt);
+  const cr = x.crypto || (x.usdt ? {USDT: x.usdt} : {});
+  const v = typeof viaEuroMonetaVoluta === 'function' ? viaEuroMonetaVoluta() : (viaEuroMoneta === 'USDT' ? 'USDT' : '');
+  if (v && cr[v]) return cr[v];
+  if (x.fiat) return x.fiat;
+  if (cr.USDT) return cr.USDT;
+  const prima = typeof viaEuroCryptoInOrdine === 'function' ? viaEuroCryptoInOrdine(cr, sats)[0] : Object.keys(cr)[0];
+  return prima ? cr[prima] : null;
 }
 /* I SEGNI DELLE DUE VALUTE (7 dic 2026, Andrea: «euro metti il simbolo
    dell'euro e USDT il simbolo originale di USDT»): la moneta col € e il
@@ -97667,6 +97890,19 @@ const VIA_EURO_ICO_EUR = '<svg class="sb-ico" viewBox="0 0 32 32" aria-hidden="t
   + 'font-family="Arial,Helvetica,sans-serif" font-size="19" font-weight="700" fill="#FFCC00">€</text></svg>';
 const VIA_EURO_ICO_USDT = '<svg class="sb-ico" viewBox="0 0 32 32" aria-hidden="true">'
   + '<circle cx="16" cy="16" r="16" fill="#26A17B"/><path fill="#FFF" transform="translate(16 16) scale(.78) translate(-16 -16)" d="M17.922 17.383v-.002c-.11.008-.677.042-1.942.042-1.01 0-1.721-.03-1.971-.042v.003c-3.888-.171-6.79-.848-6.79-1.658 0-.809 2.902-1.486 6.79-1.66v2.644c.254.018.982.061 1.988.061 1.207 0 1.812-.05 1.925-.06v-2.643c3.88.173 6.775.85 6.775 1.658 0 .81-2.895 1.485-6.775 1.657m0-3.59v-2.366h5.414V7.819H8.595v3.608h5.414v2.365c-4.4.202-7.709 1.074-7.709 2.118 0 1.044 3.309 1.915 7.709 2.118v7.582h3.913v-7.584c4.393-.202 7.694-1.073 7.694-2.116 0-1.043-3.301-1.914-7.694-2.117"/></svg>';
+/* LA MONETA DELLA VALUTA (10 dic 2026, Andrea: «a fianco a Paga in euro
+   metti l'icona dell'euro … per chi paghera' in franchi l'icona dei
+   franchi, quella che c'e' nel peer to peer»): la moneta TONDA col segno
+   delle tessere del P2P — le stelle sul blu (senza la €, «basta il
+   contorno delle stelline»), la croce bianca sul rosso. La stessa del
+   cassetto «Euro» del salvadanaio */
+function viaEuroIcoValuta(cod){
+  const chf = String(cod || '').toUpperCase() === 'CHF';
+  const segno = chf ? P2P_CROCE_CH : P2P_STELLE_EU;
+  const dentro = segno.slice(segno.indexOf('<path'), segno.lastIndexOf('</svg>'));
+  return '<svg class="sb-ico" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="'
+    + (chf ? '#D52B1E' : '#003399') + '"/>' + dentro + '</svg>';
+}
 /* LA LINGUETTA DELLA HOME (7 dic 2026 sera, Andrea: «anche nella home si
    deve vedere … paga in euro o in USDT»): «Paga in euro o USDT» a chi puo'
    pagare in USDT, sennò «Paga in euro» (o in franchi a chi paga in
@@ -97674,7 +97910,9 @@ const VIA_EURO_ICO_USDT = '<svg class="sb-ico" viewBox="0 0 32 32" aria-hidden="
 function viaEuroPagaIn(){
   const chf = typeof viaEuroValuta === 'function' && viaEuroValuta() === 'CHF';
   const usdt = typeof myViaEuroUsdt !== 'undefined' && !!myViaEuroUsdt;
-  return (chf ? 'Paga in franchi' : 'Paga in euro') + (usdt ? ' o USDT' : '');
+  /* (10 dic 2026, sbaratto-crypto, testo approvato) «Paga in euro o crypto» */
+  const cry = typeof myViaEuroCrypto !== 'undefined' && !!myViaEuroCrypto && viaEuroMonete().length > 0;
+  return (chf ? 'Paga in franchi' : 'Paga in euro') + (cry ? ' o crypto' : usdt ? ' o USDT' : '');
 }
 function viaEuroOffertaIn(sats, valuta){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
@@ -97694,6 +97932,11 @@ function viaEuroOffertaIn(sats, valuta){
     && !(typeof carrelloNegoziOra === 'function' && carrelloNegoziOra()));
   const so = ocOk && typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) ? sdOcOfferte.length : 0;
   if (!p2pLibro && !sd.length && !so) return null;
+  /* IN UNA MONETA DEL P2P (10 dic 2026, cantiere sbaratto-crypto): la sua
+     strada, `viaEuroOffertaCoin`. Niente salvadanai (euro, franchi, USDT) */
+  const vcIn = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(valuta) : null);
+  /* (10 dic 2026) ...coi salvadanai che ricevono in quella moneta */
+  if (vcIn) return viaEuroOffertaCoin(sats, vcIn, carrello, ocOk, sd);
   const perSat = viaEuroPerSat(valuta);
   if (!(perSat > 0)) return null;
   let fee = commissioneVivaP2P();
@@ -97724,6 +97967,119 @@ function viaEuroOffertaIn(sats, valuta){
     if (!(eur > 0) || o.euro * eur / perSat > myViaEuroMax + 1e-9) return null;
   }
   return o;
+}
+/* L'OFFERTA IN UNA MONETA (10 dic 2026, cantiere sbaratto-crypto). Gli
+   ordini in moneta a mercato del libro si guardano IN EURO, il controvalore
+   al cambio di adesso (`viaEuroRigheCoin`), e passano dalla stessa scelta
+   degli euro (`viaEuroScelta`: margine, sconto, priorita', soglia): la
+   cifra intera in euro che ne esce e' quella che va sul filo (Lightning)
+   o su cui il server conta i sats (on-chain). Poi la cifra nella moneta
+   (`viaEuroCoinDaScelta`): all'insu' coi decimali della moneta, dentro i
+   capi dell'ordine. Prima Lightning, poi on-chain, come in euro. Il tetto
+   in euro vale sul controvalore. */
+/* PURA: le righe dei salvadanai che ricevono nella moneta `vc`, vestite in
+   euro (il salvadanaio conta in euro interi, la moneta e' solo come si
+   paga): {righe, capi}, i capi aperti (la cifra in moneta la fa il conto) */
+function viaEuroSdInMoneta(righe, vc){
+  const fuori = [], capi = {};
+  for (const r of (righe || [])) {
+    if (!r || String(r.fiat || '').toUpperCase() !== vc.cod) continue;
+    capi[r.id] = {lo: 0, hi: 1e12};
+    fuori.push(Object.assign({}, r, {fiat: 'EUR'}));
+  }
+  return {righe: fuori, capi: capi};
+}
+function viaEuroOffertaCoin(sats, vc, carrello, ocOk, sd){
+  const perSat = viaEuroPerSat('EUR');
+  const r = eurPerValutaCoinP2P(vc.cod);
+  if (!(perSat > 0) || !(r > 0)) return null;
+  const fee = commissioneVivaP2P();
+  if (fee === null) return null;
+  const lnOk = !(myViaEuroTettoSats > 0 && sats > myViaEuroTettoSats);
+  let o = null;
+  if (lnOk) {
+    const x = viaEuroRigheCoin(p2pLibro ? viaEuroOrdiniPrendibili() : [], vc, r, false);
+    const xs = viaEuroSdInMoneta(sd, vc);
+    x.righe = x.righe.concat(xs.righe);
+    Object.assign(x.capi, xs.capi);
+    const s = x.righe.length ? viaEuroScelta(x.righe, sats, perSat, fee, viaEuroMieiVivi(ordiniP2P()), viaEuroNonHo,
+                       'EUR', viaEuroMetodiDi(vc.cod),
+                       typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
+                       carrello ? null : viaEuroSconto(), viaEuroPriorita) : null;
+    o = s ? viaEuroCoinDaScelta(s, x.capi[s.id], vc, r) : null;
+  }
+  if (!o && ocOk) o = viaEuroOffertaOc(sats, vc.cod, perSat, fee, vc);
+  if (!o) return null;
+  if (myViaEuroMax > 0 && Number(o.euroNodo) > myViaEuroMax) return null;
+  return o;
+}
+/* PURA: le righe in moneta del libro vestite in euro per `viaEuroScelta`
+   → {righe, capi: {id: {lo, hi}}} (i capi nella moneta). Su Lightning
+   (`onchain` falso) le righe vestite del libro: solo a mercato (quelle a
+   sats fissi non si possono pagare a cifra scelta), coi capi in euro del
+   filo (`euroNodo`..`euroNodoMax`): una cifra unica deve starci dentro al
+   cambio di adesso, un intervallo si stringe a quel che ci sta. On-chain
+   gli eventi del server (`p2pOnchainLibro.eventi`): solo a mercato, senza
+   cauzione, senza filtro, non miei; la soglia del premio a fasce e' nella
+   moneta, e si porta in euro. `r` = euro per una moneta. */
+function viaEuroRigheCoin(righe, vc, r, onchain){
+  const righeE = [], capi = {};
+  const giu = x => Math.floor(x + 1e-9), su = x => Math.ceil(x - 1e-9);
+  if (!onchain) {
+    for (const o of righe || []) {
+      if (!o || o.lato !== 'sell' || o.fiat !== vc.cod || !o.coinMercato || o.sats > 0) continue;
+      const lo0 = Number(o.euroNodo) || 0, hi0 = Number(o.euroNodoMax) || 0;
+      let e = 0, eMax = 0, c;
+      if (o.coinIntervallo && Number(o.euroMax) > Number(o.euro)) {
+        e = Math.max(lo0, su(Number(o.euro) * r));
+        eMax = Math.min(hi0, giu(Number(o.euroMax) * r));
+        if (!(e >= 1) || e > eMax) continue;
+        if (eMax === e) eMax = 0;
+        c = {lo: Number(o.euro), hi: Number(o.euroMax)};
+      } else {
+        e = Math.round(Number(o.euro) * r);
+        if (!(e >= lo0 && e <= hi0)) continue;
+        c = {lo: Number(o.euro), hi: Number(o.euro)};
+      }
+      capi[o.id] = c;
+      righeE.push(Object.assign({}, o, {fiat: 'EUR', euro: e, euroMax: eMax}));
+    }
+    return {righe: righeE, capi: capi};
+  }
+  const miei = p2pOnchainLibro && Array.isArray(p2pOnchainLibro.miei) ? p2pOnchainLibro.miei : [];
+  for (const x of righe || []) {
+    if (!x || x.lato !== 'sell' || x.mercato !== true || x.cauzione_chiesta === true) continue;
+    if (miei.indexOf(String(x.ordine)) >= 0 || Number(x.filtro) > 0) continue;
+    if (typeof bzOcInCompraP2P === 'function' && bzOcInCompraP2P(x)) continue;
+    const c = typeof ordineCoinDaPmP2P === 'function' ? ordineCoinDaPmP2P(x.metodi) : null;
+    if (!c || c.cod !== vc.cod) continue;
+    const id = 'oc' + x.id;
+    const inter = c.quantoMin < c.quanto;
+    let e, eMax = 0;
+    if (inter) {
+      e = su(c.quantoMin * r); eMax = giu(c.quanto * r);
+      if (!(e >= 1) || e > eMax) continue;
+      if (eMax === e) eMax = 0;
+    } else e = c.quanto * r;
+    capi[id] = {lo: inter ? c.quantoMin : c.quanto, hi: c.quanto};
+    const f = typeof fasceOcP2P === 'function' ? fasceOcP2P(x) : null;
+    righeE.push(...pezziFasceP2P({id: id, lato: 'sell', fiat: 'EUR', stato: x.stato || 'pending',
+                euro: e, euroMax: eMax, metodi: c.metodi, premium: Number(x.premio) || 0,
+                creato: Number(x.creato) || 0, minuti: Number(x.minuti_pagamento) || 0},
+                f ? {soglia: f.soglia * r, sopra: f.sopra} : null));
+  }
+  return {righe: righeE, capi: capi};
+}
+/* PURA: dalla scelta in euro alla cifra nella moneta: la cifra unica
+   dell'ordine, o all'insu' (coi decimali della moneta) quella che vale
+   almeno gli euro scelti, dentro i capi. `euroNodo` tiene il controvalore
+   intero (il filo, il tetto, la commissione), `euro` la cifra da mandare */
+function viaEuroCoinDaScelta(s, capi, vc, r){
+  if (!s || !capi || !(r > 0)) return null;
+  const k = Math.pow(10, vc.decimali);
+  const x = capi.lo === capi.hi ? capi.hi
+    : Math.min(capi.hi, Math.max(capi.lo, Math.ceil(s.euro / r * k - 1e-9) / k));
+  return Object.assign({}, s, {fiat: vc.cod, euro: x, euroNodo: s.euro, intervallo: capi.lo !== capi.hi});
 }
 /* il libro, se manca o e' vecchio, si legge in sottofondo e poi si
    ridisegna chi l'ha chiesto. Al piu' un tentativo al minuto: se i relay
@@ -97823,7 +98179,9 @@ function viaEuroContoEuro(tot, sped, gratis, esatti){
   const per = viaEuroPerSat(viaEuroFiat(o));
   if (!(per > 0)) return '';
   const unit = viaEuroSegno(o);
-  const c = x => fmtEur(Math.max(0, x)) + '<span class="unit eur">' + unit + '</span>';
+  /* (10 dic 2026, sbaratto-crypto) in una moneta coi suoi decimali */
+  const vcC = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(o)) : null);
+  const c = x => (vcC ? fmtQuantoCoinP2P(Math.max(0, x), vcC.cod) : fmtEur(Math.max(0, x))) + '<span class="unit eur">' + unit + '</span>';
   const r = (t, v, cls) => '<div class="ctrl-riga' + (cls ? ' ' + cls : '') + '"><span>' + t
     + '</span><span class="mono">' + v + '</span></div>';
   const totE = (unit === '€' && esatti && Number(esatti.tot) > 0) ? Number(esatti.tot) : 0;
@@ -97843,8 +98201,8 @@ function viaEuroContoEuro(tot, sped, gratis, esatti){
     + '<div class="ctrl-chiusa">' + r('Totale da pagare', c(o.euro), 'tot')
     /* in USDT, quanto fa in euro (o franchi): la stessa riga del conto in
        sats (9 dic 2026, vedi viaEuroUsdtSotto) */
-    + ((unit === 'USDT' && typeof viaEuroUsdtSotto === 'function' && viaEuroUsdtSotto(o.euro))
-      ? r('', '<span class="ctrl-nota">' + viaEuroUsdtSotto(o.euro) + '</span>', 'euro-sotto') : '')
+    + (((unit === 'USDT' || vcC) && typeof viaEuroUsdtSotto === 'function' && viaEuroUsdtSotto(o.euro, viaEuroFiat(o)))
+      ? r('', '<span class="ctrl-nota">' + viaEuroUsdtSotto(o.euro, viaEuroFiat(o)) + '</span>', 'euro-sotto') : '')
     + '</div>';
 }
 function viaEuroLogo(){
@@ -97879,13 +98237,16 @@ function viaEuroAccanto(paga, sats){
   if (!o) return soloSb ? viaEuroSoloNegozi() : paga;
   const chf = o.fiat === 'CHF';
   const usdt = o.fiat === 'USDT';
+  /* (10 dic 2026, sbaratto-crypto) una moneta del P2P */
+  const coin = !usdt && typeof viaEuroMonetaCoin === 'function' && !!(typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(o)) : null);
   const segno = viaEuroSegno(o);
   const euro = typeof viaEuroInEuro === 'function' ? viaEuroInEuro() : !!viaEuroScelgoEuro;
   const nomi = (o.metodi || []).map(m => esc(VIA_EURO_NOMI[m] || m));
   /* (7 dic 2026, cantiere sbaratto-usdt) in USDT la nota dice le reti:
      «USDT su Tron o Ethereum» */
   const nota = usdt && typeof elencoRetiUsdtP2P === 'function'
-    ? 'USDT su ' + esc(elencoRetiUsdtP2P(o.metodi)) : nomi.join(' o ');
+    ? 'USDT su ' + esc(elencoRetiUsdtP2P(o.metodi))
+    : coin ? esc(segno) + ' su ' + esc(viaEuroRetiDette(o.metodi)) : nomi.join(' o ');
   /* L'ETICHETTA DEL RISPARMIO (4 dic 2026, Andrea: «un'etichetta
      lampeggiante che esce fuori»): sul tab euro quando si e' in sats e
      $₿aratto costa almeno un euro in meno del prezzo in sats */
@@ -97903,27 +98264,49 @@ function viaEuroAccanto(paga, sats){
   const moneta = (on, v, ico, nome) => '<button type="button" role="tab" aria-selected="' + on
     + '" class="sb-ling-moneta' + (on ? ' on' : '') + '" onclick="viaEuroScegliMoneta(\'' + v + '\')">'
     + ico + '<b>' + nome + '</b></button>';
-  const linguetta = x.fiat && x.usdt
-    ? '<div class="sb-ling" role="tablist" aria-label="Paghi in">'
-      /* la prima moneta e' quella dell'offerta in euro o franchi, non di
-         quella scelta: a Lugano con USDT acceso resta «Franchi» */
-      + moneta(!usdt, 'fiat', x.fiat.fiat === 'CHF' ? '' : VIA_EURO_ICO_EUR, x.fiat.fiat === 'CHF' ? 'Franchi' : 'Euro')
-      + moneta(usdt, 'USDT', VIA_EURO_ICO_USDT, 'USDT') + '</div>'
-    : '';
+  /* «€ EURO | 🪙 CRYPTO ▾» (10 dic 2026, cantiere sbaratto-crypto, foto
+     approvate da Andrea): a destra non piu' gli USDT ma «Crypto», che apre
+     la tendina «Con che crypto paghi?»; scelta una moneta, al posto di 🪙
+     il suo logo e il suo nome. Senza un'offerta in euro (o franchi) a
+     sinistra non c'e' niente da toccare, e resta solo la crypto. Con
+     `myViaEuroCrypto` spento, gli USDT di prima */
+  const cri = (typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(o)) : viaEuroFiat(o) === 'USDT');
+  const conCrypto = typeof myViaEuroCrypto !== 'undefined' && !!myViaEuroCrypto;
+  const ncry = Object.keys(x.crypto || {}).length;
+  const destra = cri
+    ? '<button type="button" role="tab" aria-selected="true" class="sb-ling-moneta on" onclick="sbCryptoApri(\'cassa\')">'
+      + viaEuroIcoCrypto(viaEuroFiat(o)) + '<b>' + esc(viaEuroNomeCrypto(viaEuroFiat(o))) + '</b><span class="sb-ling-fr">▾</span></button>'
+    : '<button type="button" role="tab" aria-selected="false" class="sb-ling-moneta" onclick="sbCryptoApri(\'cassa\')">'
+      + '<span class="sb-ling-emo" aria-hidden="true">🪙</span><b>Crypto</b><span class="sb-ling-fr">▾</span></button>';
+  const linguetta = !conCrypto
+    ? (x.fiat && x.usdt
+      ? '<div class="sb-ling" role="tablist" aria-label="Paghi in">'
+        /* la prima moneta e' quella dell'offerta in euro o franchi, non di
+           quella scelta: a Lugano con USDT acceso resta «Franchi» */
+        + moneta(!usdt, 'fiat', x.fiat.fiat === 'CHF' ? '' : VIA_EURO_ICO_EUR, x.fiat.fiat === 'CHF' ? 'Franchi' : 'Euro')
+        + moneta(usdt, 'USDT', VIA_EURO_ICO_USDT, 'USDT') + '</div>'
+      : '')
+    : (ncry && (x.fiat || ncry > 1 || !cri)
+      ? '<div class="sb-ling" role="tablist" aria-label="Paghi in">'
+        + (x.fiat ? moneta(!cri, 'fiat', x.fiat.fiat === 'CHF' ? '' : VIA_EURO_ICO_EUR, x.fiat.fiat === 'CHF' ? 'Franchi' : 'Euro') : '')
+        + destra + '</div>'
+      : '');
   return (soloSb ? viaEuroSoloNegozi()
     : '<div class="sb-scelta" role="tablist" aria-label="Come paghi">'
     + '<button type="button" role="tab" aria-selected="' + !euro + '" class="' + (euro ? '' : 'on')
     + '" onclick="viaEuroScegli(false)">⚡ Paghi in sats</button>'
     + '<button type="button" role="tab" aria-selected="' + euro + '" class="' + (euro ? 'on' : '')
-    + '" onclick="viaEuroScegli(true)">' + (usdt ? VIA_EURO_ICO_USDT + ' Paghi in USDT' : chf ? 'Paghi in franchi' : '€ Paghi in euro') + etichetta + '</button></div>')
+    + '" onclick="viaEuroScegli(true)">' + (usdt ? VIA_EURO_ICO_USDT + ' Paghi in USDT'
+      : coin ? viaEuroIcoCrypto(viaEuroFiat(o)) + ' Paghi in ' + esc(segno)
+      : chf ? 'Paghi in franchi' : '€ Paghi in euro') + etichetta + '</button></div>')
     + (euro && linguetta ? '<div class="sb-con-ling">' + linguetta : '')
     + (euro
       /* IL BOLLINO DELLA COMMISSIONE (9 dic 2026, cantiere
          carrello-commissione): sopra il tasto, a destra */
       ? '<div class="sb-tasto">' + (typeof sbarattoCommBollino === 'function' ? sbarattoCommBollino(o, sats) : '')
         + '<button type="button" class="btn-sbaratto" onclick="apriViaEuro(\'cassa\')" aria-label="Sbaratto, paghi '
-        + o.euro + ' ' + segno + '"><span class="stella" aria-hidden="true"></span>' + viaEuroLogo()
-        + '<span class="cifra-sb">' + o.euro + ' ' + segno + '</span></button></div>'
+        + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(o) : String(o.euro))) + ' ' + segno + '"><span class="stella" aria-hidden="true"></span>' + viaEuroLogo()
+        + '<span class="cifra-sb">' + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(o) : String(o.euro))) + ' ' + segno + '</span></button></div>'
         + (linguetta ? '</div>' : '')
         + '<div class="sb-nota">' + nota + ' · chi vende riceve sats</div>'
         + (typeof viaEuroFiloCassa === 'function' ? viaEuroFiloCassa(sats, o) : '')
@@ -97942,12 +98325,65 @@ function viaEuroFiloCassa(sats, o){
 }
 /* una moneta della linguetta: si paga in quella valuta, e la scelta
    resta sul telefono */
+/* ...dal 10 dic 2026 (cantiere sbaratto-crypto, Alan) vale solo per QUESTO
+   acquisto (`viaEuroMonetaQui`): la scelta che resta e' quella del Profilo */
 function viaEuroScegliMoneta(v){
   haptic();
-  viaEuroMoneta = v === 'USDT' ? 'USDT' : 'fiat';
+  viaEuroMonetaQui = v === 'fiat' ? 'fiat' : viaEuroECrypto(v) ? v : 'fiat';
   viaEuroScelgoEuro = true;
-  try { localStorage.setItem(VIA_EURO_MONETA, viaEuroMoneta); } catch(e) {}
   if (acqDati && typeof renderAcquisto === 'function') renderAcquisto();
+}
+/* LA TENDINA «CON CHE CRYPTO PAGHI?» (10 dic 2026, cantiere
+   sbaratto-crypto, foto approvate da Andrea). In cassa ('cassa') una riga
+   per crypto che qualcuno vende ADESSO per quella cifra: logo, nome, reti,
+   cifra e commissione, la piu' economica in cima; il tocco vale per questo
+   acquisto. Nel Profilo ('profilo') le crypto che ci sono, senza cifre: il
+   tocco la fissa. */
+let sbCryptoDove = 'cassa';
+function sbCryptoApri(dove){
+  haptic();
+  sbCryptoDove = dove === 'profilo' ? 'profilo' : 'cassa';
+  if (!renderSbCrypto()) return;
+  el('sheetBg').classList.add('open');
+  el('sbCryptoSheet').classList.add('open');
+}
+/* PURA: «commissione +4,5%» (o «−0,8%» quando costa meno dei sats) */
+function sbCryptoComm(p){
+  const t = sbarattoPctTesto(p);
+  return 'commissione ' + (t.charAt(0) === '−' || t === '0%' ? t : '+' + t);
+}
+function renderSbCrypto(){
+  const box = el('sbCryptoCorpo');
+  if (!box) return false;
+  const riga = (cod, on, sotto, destra) => '<button type="button" class="sb-cry-riga' + (on ? ' on' : '')
+    + '" onclick="sbCryptoScegli(\'' + esc(cod) + '\')">' + viaEuroIcoCrypto(cod)
+    + '<span class="sb-cry-nome"><b>' + esc(viaEuroNomeCrypto(cod)) + '</b><small>' + esc(sotto) + '</small></span>'
+    + destra + '</button>';
+  if (sbCryptoDove === 'profilo') {
+    const tutte = viaEuroMonete();
+    if (!tutte.length) return false;
+    box.innerHTML = tutte.map(c => riga(c, viaEuroMoneta === c, viaEuroRetiDette(viaEuroMetodiDi(c)), '')).join('');
+    return true;
+  }
+  const x = viaEuroOfferte(viaEuroSats);
+  const ordine = viaEuroCryptoInOrdine(x.crypto, viaEuroSats);
+  if (!ordine.length) return false;
+  const ora = viaEuroOfferta(viaEuroSats);
+  const oraCod = ora ? viaEuroFiat(ora) : '';
+  box.innerHTML = '<div class="sb-cry-sotto">Solo chi vende sats adesso per questa cifra. La più economica è in cima.</div>'
+    + ordine.map(c => {
+      const o = x.crypto[c];
+      const p = sbarattoPctDi(o, viaEuroSats);
+      return riga(c, c === oraCod, viaEuroRetiDette(o.metodi),
+        '<span class="sb-cry-cif"><b>' + esc(viaEuroCifra(o)) + ' ' + esc(viaEuroSegno(o)) + '</b>'
+        + (p ? '<small>' + sbCryptoComm(p.pct) + '</small>' : '') + '</span>');
+    }).join('');
+  return true;
+}
+function sbCryptoScegli(cod){
+  chiudiFoglioP2P('sbCryptoSheet');
+  if (sbCryptoDove === 'profilo') { sceltaViaEuroValuta(cod); return; }
+  viaEuroScegliMoneta(cod);
 }
 /* la cassa e' aperta e ha un «Paga» acceso o il tasto «$₿aratto»: col
    libro nuovo (o col match sparito) si ridisegna. In euro «Paga» non c'e'. */
@@ -97991,7 +98427,7 @@ async function apriViaEuro(dove){
      da 15 minuti lo sostituisce il server col deposito lungo) */
   if (dove === 'qr') closeSheet();
   viaEuroDove = dove === 'qr' ? 'qr' : 'cassa';
-  viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0]};
+  viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0], fiat: o.fiat, euroNodo: o.euroNodo};
   /* LA DOMANDA SENZA SALVADANAIO (9 dic 2026, cantiere
      incentivi-salvadanaio): la cassa ha scelto un ordine del libro, non
      un salvadanaio. Il server rifa' il conto e, se davvero nessun
@@ -98021,30 +98457,36 @@ function renderViaEuro(){
   if (!box) return;
   if (!o || !viaEuroScelto) { chiudiFoglioP2P('viaEuroSheet'); return; }
   if (o.id !== viaEuroScelto.id || o.euro !== viaEuroScelto.euro)
-    viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0]};
+    viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0], fiat: o.fiat, euroNodo: o.euroNodo};
   if (o.metodi.indexOf(viaEuroScelto.metodo) < 0) viaEuroScelto.metodo = o.metodi[0];
   const prezzo = viaEuroSats * viaEuroPerSat(viaEuroFiat(o));
   const cambio = Math.max(0, o.euro - prezzo);
   const segno = viaEuroSegno(o);
+  /* (10 dic 2026, sbaratto-crypto) in una moneta le cifre coi suoi decimali
+     e i metodi col nome della rete («Ethereum», non «ETH (Ethereum)») */
+  const vcO = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(o)) : null);
+  const nomeM = m => { const r = vcO && typeof reteCoinDaMetodoP2P === 'function' ? reteCoinDaMetodoP2P(m) : null;
+    return r ? r.nome : (VIA_EURO_NOMI[m] || m); };
+  const centesimi = n => vcO ? fmtQuantoCoinP2P(n, vcO.cod) : centesimiTestoP2P(n);
   const metodi = o.metodi.length > 1
     ? '<div class="via-euro-metodi">' + o.metodi.map(m =>
         '<button type="button" class="btn ' + (m === viaEuroScelto.metodo ? 'orange' : 'ghost')
-        + '" onclick="viaEuroMetodo(\'' + esc(m) + '\')">' + esc(VIA_EURO_NOMI[m] || m) + '</button>').join('')
+        + '" onclick="viaEuroMetodo(\'' + esc(m) + '\')">' + esc(nomeM(m)) + '</button>').join('')
       + '</div>'
-    : '<div class="via-euro-sotto">' + esc(VIA_EURO_NOMI[o.metodi[0]] || o.metodi[0]) + '</div>';
+    : '<div class="via-euro-sotto">' + esc(nomeM(o.metodi[0])) + '</div>';
   /* LO SCONTO SBARATTO (3 dic 2026, scritte approvate da Andrea col
      piano): il cambio lo offre chi vende, tutto o fino al suo tetto */
   const chiVende = esc((currentListing && currentListing.seller) || '');
   const regalo = o.scontoSats > 0 ? o.scontoSats * viaEuroPerSat(viaEuroFiat(o)) : 0;
   const sotto = !(o.scontoSats > 0)
-    ? 'prezzo ' + centesimiTestoP2P(prezzo) + ' ' + segno + ' + '
-      + centesimiTestoP2P(cambio) + ' ' + segno + ' di cambio'
+    ? 'prezzo ' + centesimi(prezzo) + ' ' + segno + ' + '
+      + centesimi(cambio) + ' ' + segno + ' di cambio'
     : o.coperto
-    ? 'prezzo ' + centesimiTestoP2P(prezzo) + ' ' + segno + ' · il cambio te lo offre ' + chiVende
-    : 'prezzo ' + centesimiTestoP2P(prezzo) + ' ' + segno + ' + '
-      + centesimiTestoP2P(cambio + regalo) + ' ' + segno + ' di cambio, '
-      + centesimiTestoP2P(regalo) + ' ' + segno + ' te li offre ' + chiVende;
-  box.innerHTML = '<div class="via-euro-cifra">' + o.euro + ' ' + segno + '</div>'
+    ? 'prezzo ' + centesimi(prezzo) + ' ' + segno + ' · il cambio te lo offre ' + chiVende
+    : 'prezzo ' + centesimi(prezzo) + ' ' + segno + ' + '
+      + centesimi(cambio + regalo) + ' ' + segno + ' di cambio, '
+      + centesimi(regalo) + ' ' + segno + ' te li offre ' + chiVende;
+  box.innerHTML = '<div class="via-euro-cifra">' + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(o) : String(o.euro))) + ' ' + segno + '</div>'
     + '<div class="via-euro-sotto">' + sotto + '</div>'
     /* IL RIMBORSO E' IN SATS (29 nov 2026, Andrea): se l'acquisto si
        annulla o una disputa lo rimborsa, a chi ha pagato tornano sats, mai
@@ -98052,7 +98494,7 @@ function renderViaEuro(){
        sats) e' stato scartato: vedi Cantieri, «Il link e il QR di
        pagamento in euro» */
     + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
-    + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : 'euro') + '.</div>'
+    + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : vcO ? esc(segno) : 'euro') + '.</div>'
     + metodi
     + viaEuroRigaTempo(o)
     + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>';
@@ -98472,11 +98914,12 @@ function viaEuroPasso1(o, nome){
   const a = /^[aeiou]/i.test(String(nome || '')) ? 'ad ' : 'a ';
   /* (4 dic 2026, Andrea: chi paga in euro non vede chi vende i sats) */
   /* (7 dic 2026) in USDT la rete nel titolo */
-  if (viaEuroFiat(o) === 'USDT') return '1. ' + viaEuroUsdtTitolo(o);
+  /* (10 dic 2026, sbaratto-crypto) ...e in una moneta del P2P, la sua */
+  if ((typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(o)) : viaEuroFiat(o) === 'USDT')) return '1. ' + viaEuroUsdtTitolo(o);
   return viaEuroDi(o, '1. Manda ' + String(o.euro) + ' € con i dati qui sotto');
 }
 function viaEuroPassi(o, gesto){
-  if (viaEuroFiat(o) === 'USDT')
+  if ((typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(o)) : viaEuroFiat(o) === 'USDT'))
     return (typeof rigaTempoPagareP2P === 'function' ? rigaTempoPagareP2P(o) : '') + viaEuroUsdtPaga(o);
   return recapitoCompratoreP2P(o)
     + (typeof rigaTempoPagareP2P === 'function' ? rigaTempoPagareP2P(o) : '')
@@ -98615,7 +99058,7 @@ function viaEuroPaginaOrdine(o, p){
   const caduto = ['attesa', 'paga', 'controllo'].indexOf(viaEuroPasso(p)) < 0
     && p.stato !== 'concluso' && p.stato !== 'rilasciato';
   const passo = caduto ? 'attesa' : viaEuroPasso(p);
-  const euro = String(p.euro);
+  const euro = String((typeof viaEuroCifra === 'function' ? viaEuroCifra(p) : String(p.euro)));
   const metodo = VIA_EURO_NOMI[p.metodoScelto] || p.metodoScelto || '';
   /* chi vende l'OGGETTO si nomina (bozza A: «Alan ti consegna»); chi vende
      i sats mai */
@@ -98635,7 +99078,7 @@ function viaEuroPaginaOrdine(o, p){
     progress > 0 ? {t: 'Pagamento pronto', d: ''}
              : {t: 'Ti prepariamo il pagamento', d: 'Di solito pochi minuti'},
     passo === 'fine' ? {t: 'Hai mandato ' + esc(euro) + ' ' + viaEuroSegno(p), d: ''} :
-    {t: 'Mandi ' + esc(euro) + ' ' + viaEuroSegno(p) + (viaEuroFiat(p) === 'USDT'
+    {t: 'Mandi ' + esc(euro) + ' ' + viaEuroSegno(p) + ((typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(p)) : viaEuroFiat(p) === 'USDT')
        /* (7 dic 2026) in USDT la rete: «Mandi 61 USDT su Tron» */
        ? (viaEuroUsdtRete(p) ? ' su ' + esc(viaEuroUsdtRete(p).nome) : '')
        : metodo ? ' con ' + esc(metodo.toLowerCase()) : ''),
@@ -98661,7 +99104,7 @@ function viaEuroPaginaOrdine(o, p){
 function viaEuroPassoOrdine(p){
   const passo = viaEuroPasso(p);
   const orma = passo + ':' + p.stato + ':' + (recapitoEuroArrivatoP2P(p) ? 1 : 0);
-  const euro = esc(String(p.euro));
+  const euro = esc(String((typeof viaEuroCifra === 'function' ? viaEuroCifra(p) : String(p.euro))));
   /* (4 dic 2026, la pagina semplice, bozza A) «Ordine preso» non spiegava
      niente: il riquadro dice cosa succede e quanto ci vuole. (Secondo
      giro) il riquadro e' quello della bozza: titolo, frase, e il tempo
@@ -98673,7 +99116,9 @@ function viaEuroPassoOrdine(p){
   /* IN USDT (7 dic 2026, cantiere sbaratto-usdt): la rete nel titolo, il
      riquadro dell'indirizzo col QR, i due avvisi, l'id della transazione
      e il gesto della sua strada (`viaEuroUsdtPaga`) */
-  if (passo === 'paga' && viaEuroFiat(p) === 'USDT')
+  /* ...e in una moneta del P2P lo stesso, coi pezzi del P2P in moneta
+     (10 dic 2026, cantiere sbaratto-crypto) */
+  if (passo === 'paga' && (typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(p)) : viaEuroFiat(p) === 'USDT'))
     return {orma, html: '<div class="pe-card vivo"><h3>' + esc(viaEuroUsdtTitolo(p)) + '</h3>'
       + viaEuroUsdtPaga(p) + '</div>'};
   if (passo === 'paga')
@@ -98714,6 +99159,13 @@ const VIA_EURO_USDT_INTERA = 'Deve arrivare la cifra intera: la commissione dell
    l'unica dei metodi), o null */
 function viaEuroUsdtRete(p){
   if (!p) return null;
+  /* (10 dic 2026, sbaratto-crypto) in una moneta del P2P la sua rete */
+  if ((typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(p)) : null)) {
+    const oc = viaEuroOcRigaVera(p);
+    const rc = oc && typeof reteOcCoinP2P === 'function' ? reteOcCoinP2P(oc)
+      : typeof reteCoinScambioP2P === 'function' ? reteCoinScambioP2P(p) : null;
+    return rc || (typeof reteCoinDaMetodoP2P === 'function' && reteCoinDaMetodoP2P(p.metodoScelto || '')) || null;
+  }
   if (typeof reteUsdtScambioP2P === 'function') {
     const r = reteUsdtScambioP2P(p);
     if (r) return r;
@@ -98723,12 +99175,16 @@ function viaEuroUsdtRete(p){
 /* PURA: «Manda 61,00 USDT su Tron» */
 function viaEuroUsdtTitolo(p){
   const r = viaEuroUsdtRete(p);
+  const vc = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(p)) : null);
+  if (vc) return 'Manda ' + fmtQuantoCoinP2P(p.euro, vc.cod) + ' ' + vc.segno + (r ? ' su ' + r.nome : '');
   return 'Manda ' + cifraEuroDetta(p.euro) + ' USDT' + (r ? ' su ' + r.nome : '');
 }
 /* PURA: i due avvisi, sotto il riquadro dell'indirizzo */
 function viaEuroUsdtAvvisi(p){
   const r = viaEuroUsdtRete(p);
-  return (r ? '<div class="pe-info">⚠️<span>' + esc(VIA_EURO_USDT_RETE.replace('{rete}', r.nome)) + '</span></div>' : '')
+  /* (10 dic 2026) in una moneta «gli ETH», «gli XRP»: «gli» per tutte, come nel P2P */
+  const segno = viaEuroSegno(p);
+  return (r ? '<div class="pe-info">⚠️<span>' + esc(VIA_EURO_USDT_RETE.replace('{rete}', r.nome).replace('gli USDT', 'gli ' + segno)) + '</span></div>' : '')
     + '<div class="pe-info">💵<span>' + esc(VIA_EURO_USDT_INTERA) + '</span></div>';
 }
 /* lo scambio on-chain vero dietro una riga vestita (`p.oc`), o null */
@@ -98739,7 +99195,19 @@ function viaEuroOcRigaVera(p){
 function viaEuroUsdtPaga(p){
   const oc = viaEuroOcRigaVera(p);
   let riquadro, campo, gesto;
-  if (p.oc) {
+  /* (10 dic 2026, sbaratto-crypto) in una moneta del P2P i pezzi del P2P
+     in moneta: il riquadro col QR (memo o tag di GRAM e XRP compresi), il
+     campo dell'id con la spunta, e il loro gesto */
+  const coin = !!(typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(p)) : null);
+  if (p.oc && coin) {
+    riquadro = oc && typeof riquadroCoinOcP2P === 'function' ? riquadroCoinOcP2P(oc) : '';
+    campo = oc && typeof campoTxidCoinOcP2P === 'function' ? campoTxidCoinOcP2P(oc) : '';
+    gesto = 'coinInviatiOcP2P(this, ' + Number(p.oc) + ')';
+    if (typeof setTimeout === 'function') setTimeout(() => {
+      const q = typeof el === 'function' ? el('p2pOcUsdtQr') : null;
+      if (q && q.dataset && q.dataset.qr && typeof disegnaQr === 'function') disegnaQr(q, q.dataset.qr, 'Byte');
+    }, 0);
+  } else if (p.oc) {
     riquadro = oc && typeof riquadroUsdtOcP2P === 'function' ? riquadroUsdtOcP2P(oc) : '';
     campo = oc && typeof campoTxidOcP2P === 'function' ? campoTxidOcP2P(oc) : '';
     gesto = 'usdtInviatiOcP2P(this, ' + Number(p.oc) + ')';
@@ -98753,7 +99221,8 @@ function viaEuroUsdtPaga(p){
     riquadro = p.salvadanaio || p.so
       ? (testo && typeof riquadroRecapitoP2P === 'function' ? riquadroRecapitoP2P(testo, '', p) : '')
       : recapitoCompratoreP2P(p);
-    campo = typeof campoTxidUsdtP2P === 'function' ? campoTxidUsdtP2P(p) : '';
+    campo = coin ? (typeof campoTxidCoinP2P === 'function' ? campoTxidCoinP2P(p) : '')
+      : typeof campoTxidUsdtP2P === 'function' ? campoTxidUsdtP2P(p) : '';
     gesto = p.so ? 'viaEuroHoPagatoSo(' + Number(p.so) + ')'
       : p.salvadanaio ? 'viaEuroHoPagatoSd(\'' + esc(p.id) + '\')'
       : 'viaEuroSeguo=\'' + esc(p.id) + '\';viaEuroHoPagato()';
@@ -98761,14 +99230,41 @@ function viaEuroUsdtPaga(p){
   return riquadro + viaEuroUsdtAvvisi(p)
     + '<p>' + esc(viaEuroDi(p, 'Poi torna qui e tocca il tasto: se non lo tocchi, l\'acquisto salta.')) + '</p>'
     + campo
-    + '<button type="button" class="btn primary" onclick="' + gesto + '">Ho inviato gli USDT</button>'
+    + '<button type="button" class="btn primary" onclick="' + gesto + '">Ho inviato gli ' + esc(viaEuroSegno(p)) + '</button>'
     + (p.stato === 'annullo_proposto'
        ? '<button type="button" class="btn ghost" onclick="viaEuroAnnulla(\'' + esc(p.id) + '\')">Annulla il pagamento</button>' : '');
 }
+let viaEuroChiaveXmr = '';   // la tx key di Monero, letta con l'id (`viaEuroUsdtTxid`)
 /* l'id della transazione di un salvadanaio pagato in USDT, dal campo del
    riquadro (`campoTxidUsdtP2P`), giudicato sulla rete: '' se la riga non
    e' in USDT (niente id), null se manca o e' storto (il toast lo dice) */
 function viaEuroUsdtTxid(p){
+  viaEuroChiaveXmr = '';
+  /* (10 dic 2026, sbaratto-crypto) in una moneta del P2P il campo e il
+     giudice delle monete (`campoTxidCoinP2P`), e prima la spunta del memo
+     o del tag (GRAM, XRP) o di HyperEVM (HYPE), come nel P2P */
+  if (p && (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(p)) : null)) {
+    const r = viaEuroUsdtRete(p);
+    if (!r) { toast('Manca la rete', 7000); return null; }
+    if (typeof spuntaPagaFattaP2P === 'function' && typeof memoCoinScambioP2P === 'function'
+        && !spuntaPagaFattaP2P(r, memoCoinScambioP2P(p), 'paga:' + p.id)) {
+      toast(r.hyperevm ? 'Prima conferma di aver mandato su HyperEVM' : 'Prima conferma di aver scritto il ' + nomeMemoP2P(r), 6000);
+      return null;
+    }
+    const inp = typeof el === 'function' ? el('p2pTxidCoin') : null;
+    const txid = txidCoinNormaleP2P((inp && inp.value) || p2pTxidBozza[p.id] || '', r);
+    const no = giudiceTxidCoinP2P(txid, r);
+    if (no) { toast(no, 7000); if (inp && inp.focus) inp.focus(); return null; }
+    /* Monero: anche la chiave della transazione, che chi vende legge con l'id */
+    if (r.forma === 'monero') {
+      const ik = typeof el === 'function' ? el('p2pChiaveXmr') : null;
+      const chiave = String((ik && ik.value) || (typeof p2pChiaveXmrBozza !== 'undefined' && p2pChiaveXmrBozza[p.id]) || '').replace(/\s+/g, '');
+      const nk = giudiceChiaveTxXmrP2P(chiave);
+      if (nk) { toast(nk, 7000); if (ik && ik.focus) ik.focus(); return null; }
+      viaEuroChiaveXmr = chiave;
+    }
+    return txid;
+  }
   if (!p || viaEuroFiat(p) !== 'USDT') return '';
   const r = viaEuroUsdtRete(p);
   const inp = typeof el === 'function' ? el('p2pTxidUsdt') : null;
@@ -98965,7 +99461,8 @@ function sdPremioScorri(v, inp){
 }
 /* PURA: il conto di un'offerta del salvadanaio ('sd12' -> 12, 'sd12f' -> 12), 0 se altro */
 function viaEuroSdId(id){
-  const m = /^sd(\d+)[fu]?s?$/.exec(String(id || ''));
+  /* (10 dic 2026, sbaratto-crypto) e in moneta: 'sd12xeth', 'sd12xeths' */
+  const m = /^sd(\d+)(?:[fu]|x[a-z]+)?s?$/.exec(String(id || ''));
   return m ? Number(m[1]) : 0;
 }
 /* PURA: l'ordine del mercatino di una riga finta ('sdo45' -> 45), 0 se altro */
@@ -99027,6 +99524,14 @@ function viaEuroOrdiniSd(offerte, sats){
   }
   return fuori;
 }
+/* PURA: le cifre di un acquisto dal salvadanaio per il server: gli euro
+   interi; in una moneta del P2P (10 dic 2026, sbaratto-crypto) gli euro
+   interi del conto (`euroNodo`) e la cifra nella moneta coi suoi decimali */
+function viaEuroSdCifre(s){
+  const vc = s && typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(s.fiat) : null;
+  if (!vc || !(Number(s.euroNodo) > 0)) return {euro: s.euro};
+  return {euro: Number(s.euroNodo), quanto_moneta: Number(s.euro).toFixed(vc.decimali)};
+}
 /* «CONTINUA» SU UN SALVADANAIO: nasce l'ordine, i sats si bloccano sul
    server, e si apre la pagina dell'ordine coi dati per mandare gli euro.
    Niente presa, niente attesa. */
@@ -99051,7 +99556,7 @@ async function viaEuroContinuaSd(s){
                               corpoConsegna(),
                               accId ? {offerta_carrello_id: accId} : corpoCodiceSconto(),
                               {metodo: 'giroconto', sats_giroconto: viaEuroSats - (set ? 0 : sconto),
-                               salvadanaio: viaEuroSdId(s.id), euro: s.euro, metodo_euro: s.metodo});
+                               salvadanaio: viaEuroSdId(s.id), metodo_euro: s.metodo}, viaEuroSdCifre(s));
   chiudiFoglioP2P('viaEuroSheet');
   /* dal foglio del QR: la fattura da 15 minuti la sostituisce il server */
   if (viaEuroDove === 'qr' && pollTimer) { clearInterval(pollTimer); pollTimer = null; }
@@ -99085,7 +99590,7 @@ function viaEuroSdRigaDi(o){
   const stato = s.stato === 'attesa' ? 'attivo'
     : (s.stato === 'inviato' || s.stato === 'disputa' || s.stato === 'confermato') ? 'euro_inviati'
     : s.stato === 'pagato' ? 'concluso' : 'annullato';
-  return {id: 'sdo' + o.id, lato: 'compro', stato: stato, euro: Number(s.euro) || 0,
+  return {id: 'sdo' + o.id, lato: 'compro', stato: stato, euro: Number(s.quanto || s.euro) || 0,
           fiat: s.fiat || 'EUR', metodi: [s.metodo], metodoScelto: s.metodo,
           campiLoro: s.recapito ? {euro: {testo: String(s.recapito)}} : {},
           pagaEntro: Number(s.entro) || 0, salvadanaio: true,
@@ -99107,15 +99612,15 @@ function viaEuroHoPagatoSd(id){
   if (tx === null) return;
   const chf = String(p.fiat).toUpperCase() === 'CHF';
   chiediConferma({
-    titolo: tx ? 'Hai inviato gli USDT?' : chf ? 'Hai inviato i franchi?' : 'Hai inviato gli euro?',
-    corpo: 'Dillo solo dopo aver davvero mandato ' + cifraEuroDetta(p.euro) + ' ' + viaEuroSegno(p)
+    titolo: tx ? 'Hai inviato gli ' + viaEuroSegno(p) + '?' : chf ? 'Hai inviato i franchi?' : 'Hai inviato gli euro?',
+    corpo: 'Dillo solo dopo aver davvero mandato ' + ((typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(p)) : null) ? viaEuroCifra(p) : cifraEuroDetta(p.euro)) + ' ' + viaEuroSegno(p)
       + '. Da qui non potrai più annullare.',
     etichetta: 'Sì, li ho inviati',
     poi: async () => {
       try {
         const r = await fetch(`${API_BASE}/salvadanaio/inviato/${n}`, {method: 'POST',
           headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
-          body: JSON.stringify(tx ? {txid: tx} : {})});
+          body: JSON.stringify(tx ? Object.assign({txid: tx}, viaEuroChiaveXmr ? {chiave: viaEuroChiaveXmr} : {}) : {})});
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.detail || 'errore');
         await loadOrders().catch(() => {});
@@ -99286,6 +99791,15 @@ function sdIndirizzoUsdt(testo){
   const riga = t.split('\n').find(r => /^\s*indirizzo:/i.test(r));
   return riga ? riga.split(':').slice(1).join(':').trim() : t;
 }
+/* il memo, il tag o la spunta di HyperEVM gia' detti, dal recapito salvato */
+function sdMemoDaTesto(m, rc, testo, indirizzo){
+  const posto = 'sd:' + m;
+  delete p2pMemoStato[posto];
+  if (rc.hyperevm) { if (indirizzo) Object.assign(statoMemoP2P(posto), {spunta: true, ind: indirizzoMemoNormP2P(indirizzo)}); return; }
+  if (!nomeMemoP2P(rc) || !indirizzo) return;
+  const riga = String(testo || '').split('\n').find(r => /^\s*(memo|tag):/i.test(r));
+  precompilaMemoP2P(posto, riga ? riga.split(':').slice(1).join(':').trim() : '-', indirizzo);
+}
 function sdBozzaDaStato(){
   const s = sdStato || {};
   const soglia = Number(s.premio_soglia) || 0;
@@ -99297,8 +99811,13 @@ function sdBozzaDaStato(){
   /* in USDT il server tiene il testo del riquadro di chi paga: nel
      cassetto si vede e si scrive solo l'indirizzo (`sdIndirizzoUsdt`) */
   const recapiti = {};
-  for (const [m, t] of Object.entries(s.recapiti || {}))
-    recapiti[m] = reteUsdtDaMetodoP2P(m) ? sdIndirizzoUsdt(t) : t;
+  for (const [m, t] of Object.entries(s.recapiti || {})) {
+    const rc = typeof reteCoinDaMetodoP2P === 'function' ? reteCoinDaMetodoP2P(m) : null;
+    recapiti[m] = reteUsdtDaMetodoP2P(m) || rc ? sdIndirizzoUsdt(t) : t;
+    /* (10 dic 2026, sbaratto-crypto) GRAM e XRP: il memo o il tag salvato
+       torna nella domanda (`precompilaMemoP2P`); HYPE: la spunta data */
+    if (rc) sdMemoDaTesto(m, rc, t, recapiti[m]);
+  }
   /* LE CASELLE PER METODO (8 dic 2026): il testo salvato riletto nei
      campi del suo modulo (`sdCampiDaTesto`) */
   const campi = {};
@@ -99375,22 +99894,13 @@ function renderSalvadanaio(){
   /* GLI USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «anche la
      pagina del salvadanaio di vendita»): un metodo per rete, come nel P2P,
      col campo dell'indirizzo e il segnaposto della sua rete */
-  const conUsdt = (s.metodi_ammessi || []).some(m => reteUsdtDaMetodoP2P(m));
-  /* LE CASELLE PER METODO (8 dic 2026, Andrea: «non è meglio impostarlo
-     con delle caselle apposite da fare precompilare?»): al posto del
-     riquadro libero i campi del modulo del P2P (`formaRecapito`: per il
-     bonifico Intestatario e IBAN, per Revolut i tre modi...), gia'
-     riempiti con quel che il telefono ricorda («💶 Dove ricevi gli euro»
-     e gli scambi P2P, `sdCampiDi`). Gli USDT col giudice della rete a ogni
-     lettera (`sdGiudicaUsdt`) */
-  const metodi = '<div class="sd-sez"><h3><span class="n">2</span>' + (conUsdt ? SD_METODI_TITOLO_USDT : 'Come ricevi gli euro') + '</h3>'
-    + (s.metodi_ammessi || []).map((m, i) => {
-        const on = b.metodi.indexOf(m) >= 0;
-        return '<label class="sd-metodo' + (on ? ' on' : '') + '"><input type="checkbox" '
-          + (on ? 'checked ' : '') + 'onchange="sdMetodo(\'' + esc(m) + '\', this.checked)"><span class="ck"></span>'
-          + esc(VIA_EURO_NOMI[m] || m) + '</label>'
-          + (on ? sdCampiHTML(m, i) : '');
-      }).join('') + '</div>';
+  /* I CASSETTI (10 dic 2026, cantiere sbaratto-crypto, bozza approvata da
+     Andrea: «Perfetto, così va bene», niente linea a fianco): Euro (o
+     Franchi in Svizzera, TWINT in cima), Stablecoin e Altcoin, chiusi col
+     loro «N attivi». Dentro una riga per metodo o per MONETA con
+     l'interruttore; acceso, sotto il riquadro coi campi. Le monete su
+     piu' reti hanno UNA rete sola, scelta nel campo «Rete» */
+  const metodi = sdCassettiHTML(s, b);
   box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class="sd-regole">' + premi + metodi + salva + '</div>');
   sdQrVersa();
   sdOcQr();
@@ -99596,9 +100106,14 @@ function sdTascaCima(moneta, nome, liberi, pieni, tetto, tettoDetto){
    sull'explorer. PURA */
 function sdAttesaHTML(a, oc){
   const fiat = String(a.fiat || '').toUpperCase();
-  const usdt = fiat === 'USDT', chf = fiat === 'CHF';
-  const soldi = esc(String(a.euro)) + (usdt ? ' USDT' : chf ? ' CHF' : ' €');
-  const rete = usdt ? reteUsdtDaMetodoP2P(a.metodo) : null;
+  /* (10 dic 2026, sbaratto-crypto) una moneta del P2P parla come gli USDT:
+     la cifra in moneta (`quanto`), la rete, il wallet, l'id */
+  const vc = typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(fiat) : null;
+  const usdt = fiat === 'USDT' || !!vc, chf = fiat === 'CHF';
+  const soldi = vc ? esc(fmtQuantoCoinP2P(Number(a.quanto || a.euro) || 0, vc.cod) + ' ' + vc.segno)
+    : esc(String(a.euro)) + (usdt ? ' USDT' : chf ? ' CHF' : ' €');
+  const rete = vc ? (typeof reteCoinDaMetodoP2P === 'function' ? reteCoinDaMetodoP2P(a.metodo) : null)
+    : usdt ? reteUsdtDaMetodoP2P(a.metodo) : null;
   const txid = usdt ? String(a.txid_usdt || '') : '';
   const coda = oc ? ', this, true)' : ', this)';
   return '<div class="trust-note" style="display:block">' + (usdt ? '💵' : '💶') + ' <b>Ti arrivano ' + soldi + '</b> '
@@ -99606,7 +100121,7 @@ function sdAttesaHTML(a, oc){
               : 'con ' + esc(VIA_EURO_NOMI[a.metodo] || a.metodo) + '. Quando li vedi sul conto, tocca il tasto.')
       + (txid ? '<div class="sd-testo" style="word-break:break-all;margin:6px 0 0">Id della transazione: ' + esc(txid) + '</div>' : '')
       + '<div class="via-euro-metodi" style="margin:8px 0 0">'
-      + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + coda + '">Ho ricevuto ' + (usdt ? 'gli USDT' : chf ? 'i franchi' : 'gli euro') + '</button>'
+      + '<button type="button" class="btn orange" onclick="sdRicevuto(' + Number(a.id) + coda + '">Ho ricevuto ' + (vc ? 'gli ' + esc(vc.segno) : usdt ? 'gli USDT' : chf ? 'i franchi' : 'gli euro') + '</button>'
       + '<button type="button" class="btn ghost" onclick="sdNonArrivati(' + Number(a.id) + coda + '">Non li vedo</button></div></div>';
 }
 function sdLnHTML(s){
@@ -99691,6 +100206,131 @@ function sdFasciaCorpo(b){
   if (!(soglia > 0) || !isFinite(sopra) || !String(b.sopra || '').trim()) return null;
   return {premio_soglia: soglia, premio_sopra: sopra};
 }
+/* ---- I CASSETTI DEL PASSO 2 (10 dic 2026, sbaratto-crypto) ---- */
+const SD_METODI_TITOLO_CRYPTO = 'Come ricevi euro o crypto';
+const SD_METODI_TITOLO_CRYPTO_CHF = 'Come ricevi franchi o crypto';
+const SD_METODI_SPIEGA = 'Scegli dove vuoi ricevere: più modi metti, prima vendi.';
+const SD_EMO_METODO = {'SEPA Instant': '🏦', 'Satispay': '📱', 'Revolut': '💳', 'TWINT': '🇨🇭'};
+const SD_STABLE = ['USDT', 'USDC', 'USDe'];
+/* PURA: la moneta di un metodo crypto («ETH», «USDT», «USDe»), o '' */
+function sdMonetaDi(m){
+  if (reteUsdtDaMetodoP2P(m)) return 'USDT';
+  const r = typeof reteCoinDaMetodoP2P === 'function' ? reteCoinDaMetodoP2P(m) : null;
+  return r ? r.coin : '';
+}
+/* il nome della rete di un metodo crypto: «Tron», «Ethereum», «XRP Ledger» */
+function sdReteNome(m){
+  const u = reteUsdtDaMetodoP2P(m);
+  if (u) return u.nome + (u.standard ? ' (' + u.standard + ')' : '');
+  const r = reteCoinDaMetodoP2P(m);
+  return r ? r.nome : m;
+}
+function sdLogoMoneta(coin, w){
+  const st = ' style="width:' + w + 'px;height:' + w + 'px"';
+  if (coin === 'USDT') return '<span class="sd-ico"' + st + '>' + VIA_EURO_ICO_USDT + '</span>';
+  const r = (typeof P2P_RETI_COIN !== 'undefined' ? P2P_RETI_COIN : []).find(x => x.coin === coin);
+  const svg = r && typeof P2P_LOGHI_COIN !== 'undefined' ? P2P_LOGHI_COIN[logoCoinP2P(r)] : '';
+  return '<span class="sd-ico"' + st + '>' + (svg || '') + '</span>';
+}
+/* PURA sui dati: le tre famiglie dai metodi ammessi, nell'ordine del server */
+function sdFamiglie(ammessi, chf){
+  const fiat = (ammessi || []).filter(m => !sdMonetaDi(m));
+  if (chf) fiat.sort((a, b) => (b === 'TWINT') - (a === 'TWINT'));
+  const monete = {stab: [], alt: []}, reti = {};
+  for (const m of (ammessi || [])) {
+    const c = sdMonetaDi(m);
+    if (!c) continue;
+    if (!reti[c]) { reti[c] = []; monete[SD_STABLE.indexOf(c) >= 0 ? 'stab' : 'alt'].push(c); }
+    reti[c].push(m);
+  }
+  monete.stab.sort((a, b) => SD_STABLE.indexOf(a) - SD_STABLE.indexOf(b));
+  return {fiat: fiat, stab: monete.stab, alt: monete.alt, reti: reti};
+}
+function sdConta(n){ return n === 1 ? '1 attivo' : n > 1 ? n + ' attivi' : 'Nessuno'; }
+function sdCassettiHTML(s, b){
+  const ammessi = s.metodi_ammessi || [];
+  const chf = typeof chfVistoP2P === 'function' && chfVistoP2P() && viaEuroValuta() === 'CHF';
+  const f = sdFamiglie(ammessi, chf);
+  const cri = f.stab.length + f.alt.length > 0;
+  const soloUsdt = cri && f.alt.length === 0 && f.stab.length === 1 && f.stab[0] === 'USDT';
+  const titolo = !cri ? 'Come ricevi gli euro' : soloUsdt ? SD_METODI_TITOLO_USDT
+    : chf ? SD_METODI_TITOLO_CRYPTO_CHF : SD_METODI_TITOLO_CRYPTO;
+  if (!b.aperti) b.aperti = {};
+  const on = m => b.metodi.indexOf(m) >= 0;
+  const monetaOn = c => f.reti[c].some(on);
+  const riga = (ico, nome, sotto, acceso, click, dentro) => '<div class="sd-rg' + (acceso ? ' on' : '') + '">'
+    + '<button type="button" class="sd-rg-h" role="switch" aria-checked="' + (acceso ? 'true' : 'false') + '" onclick="' + click + '">'
+    + ico + '<span class="sd-rg-t"><b>' + esc(nome) + '</b>' + (sotto ? '<small>' + esc(sotto) + '</small>' : '') + '</span>'
+    + '<span class="sd-sw"><i></i></span></button>' + (acceso ? '<div class="sd-rg-in">' + dentro + '</div>' : '') + '</div>';
+  const cass = (k, ico, nome, sotto, n, corpo) => {
+    const ap = !!b.aperti[k];
+    return '<div class="sd-cas' + (ap ? ' open' : '') + '"><button type="button" class="sd-cas-h" aria-expanded="' + ap
+      + '" onclick="sdCassetto(\'' + k + '\')"><span class="sd-cas-em">' + ico + '</span><span class="sd-cas-t"><b>' + esc(nome)
+      + '</b><small>' + esc(sotto) + '</small></span><span class="sd-cnt' + (n ? ' on' : '') + '">' + sdConta(n)
+      + '</span><span class="fr">' + (ap ? '▴' : '▾') + '</span></button>' + (ap ? '<div class="sd-cas-b">' + corpo + '</div>' : '') + '</div>';
+  };
+  const nomeFiat = m => VIA_EURO_NOMI[m] || m;
+  const fiat = f.fiat.map(m => riga('<span class="sd-rg-emo">' + (SD_EMO_METODO[m] || '💶') + '</span>', nomeFiat(m),
+    m === 'TWINT' && !chf ? 'in franchi' : '', on(m), 'sdMetodo(\'' + esc(m) + '\', ' + !on(m) + ')',
+    on(m) ? sdCampiHTML(m, ammessi.indexOf(m)) : '')).join('');
+  const moneta = c => {
+    const acceso = monetaOn(c);
+    const m = acceso ? f.reti[c].find(on) : '';
+    let dentro = '';
+    if (acceso) {
+      if (f.reti[c].length > 1)
+        dentro += '<div class="field sd-rete"><label for="sdRete_' + esc(c) + '">Rete</label><select id="sdRete_' + esc(c)
+          + '" onchange="sdRete(\'' + esc(c) + '\', this.value)">' + f.reti[c].map(x => '<option value="' + esc(x) + '"'
+          + (x === m ? ' selected' : '') + '>' + esc(sdReteNome(x)) + '</option>').join('') + '</select></div>';
+      dentro += sdCampiHTML(m, ammessi.indexOf(m));
+      const rc = reteCoinDaMetodoP2P(m);
+      if (rc) dentro += bloccoMemoP2P(rc, 'sd:' + m);
+    }
+    return riga(sdLogoMoneta(c, 28), c, f.reti[c].map(x => {
+      const u = reteUsdtDaMetodoP2P(x); return u ? u.nome : (reteCoinDaMetodoP2P(x) || {}).nome || x;
+    }).join(' · '), acceso, 'sdMoneta(\'' + esc(c) + '\', ' + !acceso + ')', dentro);
+  };
+  const pila = cs => '<span class="sd-pila">' + cs.slice(0, 3).map(c => sdLogoMoneta(c, 24)).join('') + '</span>';
+  const altIco = ['ETH', 'SOL', 'XMR'].filter(c => f.alt.indexOf(c) >= 0);
+  return '<div class="sd-sez"><h3><span class="n">2</span>' + esc(titolo) + '</h3>'
+    + (cri ? '<div class="sd-nota">' + SD_METODI_SPIEGA + '</div>' : '')
+    + cass('euro', '<span class="sd-ico" style="width:30px;height:30px">' + viaEuroIcoValuta(chf ? 'CHF' : 'EUR') + '</span>',
+      chf ? 'Franchi' : 'Euro', f.fiat.map(nomeFiat).join(', '), f.fiat.filter(on).length, fiat)
+    + (f.stab.length ? cass('stab', pila(f.stab), 'Stablecoin', f.stab.join(', '), f.stab.filter(monetaOn).length,
+      f.stab.map(moneta).join('')) : '')
+    + (f.alt.length ? cass('alt', pila(altIco.length ? altIco : f.alt), 'Altcoin', f.alt.join(', '), f.alt.filter(monetaOn).length,
+      f.alt.map(moneta).join('')) : '')
+    + '</div>';
+}
+function sdCassetto(k){
+  if (!sdBozza) return;
+  haptic();
+  if (!sdBozza.aperti) sdBozza.aperti = {};
+  sdBozza.aperti[k] = !sdBozza.aperti[k];
+  renderSalvadanaio();
+}
+/* una moneta accesa ha UNA rete: quella scelta prima, o la prima */
+function sdMoneta(c, accendi){
+  if (!sdBozza) return;
+  haptic();
+  const reti = sdFamiglie((sdStato || {}).metodi_ammessi).reti[c] || [];
+  sdBozza.metodi = sdBozza.metodi.filter(m => reti.indexOf(m) < 0);
+  if (!sdBozza.reteDi) sdBozza.reteDi = {};
+  if (accendi && reti.length) {
+    const m = reti.indexOf(sdBozza.reteDi[c]) >= 0 ? sdBozza.reteDi[c] : reti[0];
+    sdBozza.metodi.push(m);
+  }
+  renderSalvadanaio();
+}
+function sdRete(c, m){
+  if (!sdBozza) return;
+  const reti = sdFamiglie((sdStato || {}).metodi_ammessi).reti[c] || [];
+  if (reti.indexOf(m) < 0) return;
+  if (!sdBozza.reteDi) sdBozza.reteDi = {};
+  sdBozza.reteDi[c] = m;
+  sdBozza.metodi = sdBozza.metodi.filter(x => reti.indexOf(x) < 0).concat([m]);
+  renderSalvadanaio();
+}
 function sdMetodo(m, on){
   if (!sdBozza) return;
   const i = sdBozza.metodi.indexOf(m);
@@ -99717,7 +100357,7 @@ function sdCampiDaTesto(m, testo){
   const t = String(testo || '').trim();
   if (!t) return {};
   const fr = formaRecapito(m);
-  if (fr.usdt) return {indirizzo: sdIndirizzoUsdt(t)};
+  if (fr.usdt || fr.coin) return {indirizzo: sdIndirizzoUsdt(t)};
   const sc = fr.campi.find(c => c.tipo === 'scelta');
   for (const via of (sc ? sc.opzioni.map(o => o.v) : [''])) {
     const ks = sdCampiModulo(fr, via).filter(c => c.tipo !== 'scelta').map(c => c.k);
@@ -99763,27 +100403,39 @@ function sdCampiHTML(m, i){
       + '<input type="text" id="' + id + '" maxlength="' + (c.max || 120) + '" autocomplete="off" autocapitalize="off" spellcheck="false"'
       + ' data-m="' + esc(m) + '" data-k="' + esc(c.k) + '" data-i="' + i + '" oninput="sdCampo(this)" placeholder="'
       + esc(c.ph || '') + '" value="' + esc(val[c.k] || '') + '">'
-      + (fr.usdt ? '<div class="hint sd-giudizio" id="sdGiudizio_' + i + '"' + sdGiudizioAttr(val[c.k], fr.usdt) + '</div>' : '')
+      + (fr.usdt || fr.coin ? '<div class="hint sd-giudizio" id="sdGiudizio_' + i + '"' + sdGiudizioAttr(val[c.k], fr.usdt, fr.coin) + '</div>' : '')
       + '</div>';
   }).join('') + '</div>';
 }
 /* la frase del giudice USDT sotto il campo: solo se c'e' scritto
    qualcosa (il campo vuoto non e' un errore, e' da riempire) */
-function sdGiudizioAttr(v, r){
-  const f = statoIndirizzoUsdtP2P(v, r).frase;
+function sdGiudizioAttr(v, r, rc){
+  const f = sdGiudizioFrase(v, r, rc);
   return (f ? '' : ' hidden') + '>' + esc(f || '');
 }
 /* si tiene nella bozza senza ridisegnare: il cursore e la tastiera
    restano dove sono */
+/* la frase sotto il campo: USDT col giudice della rete, (10 dic 2026) le
+   monete con quello della loro (un indirizzo bitcoin su XRP si ferma qui) */
+function sdGiudizioFrase(v, r, rc){
+  if (rc) return String(v || '').trim() ? giudiceIndirizzoCoinP2P(v, rc) : '';
+  return statoIndirizzoUsdtP2P(v, r).frase;
+}
 function sdCampo(inp){
   if (!sdBozza || !inp) return;
   const m = inp.dataset.m;
   sdCampiDi(m)[inp.dataset.k] = String(inp.value || '');
   const fr = formaRecapito(m);
-  if (fr.usdt) {
+  if (fr.usdt || fr.coin) {
     const g = el('sdGiudizio_' + inp.dataset.i);
-    const f = statoIndirizzoUsdtP2P(inp.value, fr.usdt).frase;
+    const f = sdGiudizioFrase(inp.value, fr.usdt, fr.coin);
     if (g) { g.textContent = f; g.hidden = !f; }
+  }
+  /* la risposta sul memo vale per QUESTO indirizzo: cambiato, si rifa'; e
+     la rete XRP dice se l'indirizzo vuole il tag */
+  if (fr.coin && (nomeMemoP2P(fr.coin) || fr.coin.hyperevm)) {
+    allineaMemoIndirizzoP2P('sd:' + m);
+    if (nomeMemoP2P(fr.coin) === 'tag' && typeof chiediReteXrpP2P === 'function') chiediReteXrpP2P('sd:' + m);
   }
 }
 function sdSceltaVia(b){
@@ -99798,10 +100450,27 @@ function sdSceltaVia(b){
    giudice di sempre: `datiEuroRaccogli` per gli euro, quello della rete
    per gli USDT */
 function sdRecapitiDaCampi(metodi, campi){
-  const recapiti = {};
+  const recapiti = {}, memo = {};
   for (const m of (metodi || [])) {
     const fr = formaRecapito(m);
     const val = (campi || {})[m] || {};
+    /* (10 dic 2026, sbaratto-crypto) le monete: l'indirizzo sul giudice
+       della rete, e per GRAM e XRP la risposta sul memo o sul tag (per
+       HYPE la spunta di HyperEVM). Sul filo il solo indirizzo e la
+       risposta: il testo lo ricompone il server */
+    if (fr.coin) {
+      const ind = String(val.indirizzo || '').replace(/\s+/g, '');
+      if (!ind) continue;
+      const no = giudiceIndirizzoCoinP2P(ind, fr.coin);
+      if (no) return {errore: no, m: m, k: 'indirizzo'};
+      const st = statoMemoPerP2P('sd:' + m, ind);
+      const nm = giudiceMemoP2P(fr.coin, st, (st.rete || {}).vuole_tag);
+      if (nm) return {errore: nm, m: m, k: 'indirizzo'};
+      if (nomeMemoP2P(fr.coin))
+        memo[m] = {vuole: st.vuole, testo: st.vuole === 'si' ? valoreMemoP2P(fr.coin, st) : ''};
+      recapiti[m] = ind;
+      continue;
+    }
     if (fr.usdt) {
       const ind = String(val.indirizzo || '').replace(/\s+/g, '');
       if (!ind) continue;
@@ -99815,7 +100484,7 @@ function sdRecapitiDaCampi(metodi, campi){
     if (r.errore) return {errore: r.errore, m: m, k: r.k};
     recapiti[m] = String(fr.componi(r.campi, m) || '').slice(0, 300);
   }
-  return {recapiti: recapiti};
+  return {recapiti: recapiti, memo: memo};
 }
 function sdDiErrore(testo){
   const dove = el('sdErrore');
@@ -99839,6 +100508,10 @@ async function sdSalva(btn){
   /* i recapiti dalle caselle (8 dic 2026), giudicati qui prima del server */
   const rc = (sdStato && sdStato.dall_ordine) ? {recapiti: {}} : sdRecapitiDaCampi(sdBozza.metodi, sdBozza.campi);
   if (rc.errore) {
+    /* il cassetto del metodo storto si apre, cosi' il campo si vede */
+    const fam = sdMonetaDi(rc.m) ? (SD_STABLE.indexOf(sdMonetaDi(rc.m)) >= 0 ? 'stab' : 'alt') : 'euro';
+    if (!sdBozza.aperti) sdBozza.aperti = {};
+    if (!sdBozza.aperti[fam]) { sdBozza.aperti[fam] = true; renderSalvadanaio(); }
     sdDiErrore(rc.errore);
     const i = ((sdStato && sdStato.metodi_ammessi) || []).indexOf(rc.m);
     const inp = el('sdCampo_' + i + '_' + rc.k);
@@ -99846,7 +100519,7 @@ async function sdSalva(btn){
     return;
   }
   let corpo = Object.assign({premio: sdBozza.premio, metodi: sdBozza.metodi,
-               recapiti: rc.recapiti}, fascia);
+               recapiti: rc.recapiti, memo: rc.memo || {}}, fascia);
   if (sdStato && sdStato.dall_ordine) {
     const rec = sdRecapitiDalProfilo((sdStato.metodi_ammessi || []), recapitiMiei());
     if (!Object.keys(rec).length) {
@@ -100008,7 +100681,7 @@ function pezziFasceP2P(riga, fasce){
    venditore, letto in sottofondo e tenuto dieci minuti). Sotto i 546 sats
    di commissione si sale alla polvere (la regola del server): la meta' di
    chi riceve si aggiunge prima dei conti. */
-function viaEuroOffertaOc(sats, valuta, perSat, fee){
+function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){
   if (!myViaEuroOc || DEMO || VETRINA || typeof portaOnchainPossibile !== 'function') return null;
   const l = currentListing;
   /* IL CARRELLO (9 dic 2026, cantiere carrello-onchain): chi vende e' quello
@@ -100029,7 +100702,11 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee){
     const offAcc = l && typeof offertaAccettataPer === 'function' ? offertaAccettataPer(l.id, true) : null;
     if (!l || !portaOnchainPossibile(l, offAcc)) return null;
   }
-  const righe = viaEuroOrdiniOc();
+  /* (10 dic 2026, sbaratto-crypto) in una moneta le sue righe vestite in
+     euro, e niente salvadanaio on-chain */
+  const rc = vc ? viaEuroRigheCoin(p2pOnchainLibro && p2pOnchainLibro.eventi, vc, eurPerValutaCoinP2P(vc.cod), true) : null;
+  const righe = rc ? rc.righe : viaEuroOrdiniOc();
+  /* (10 dic 2026) in moneta anche i salvadanai on-chain che la ricevono */
   const conSo = typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte) && sdOcOfferte.length > 0;
   if (!righe.length && !conSo) return null;
   const pr = viaEuroOcPronto[venditore];
@@ -100039,18 +100716,24 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee){
   const minimo = Number(p2pOnchainLibro.minSats) || 10000;
   const polvere = Math.max(0, Math.ceil(ONCHAIN_POLVERE / 2) - Math.floor(chiesti * fee / 2));
   if (chiesti < minimo) return null;
-  const o = righe.length ? viaEuroScelta(righe, chiesti + polvere, perSat, fee, null, viaEuroNonHo,
-                          valuta, viaEuroMetodiDi(valuta),
+  const o0 = righe.length ? viaEuroScelta(righe, chiesti + polvere, perSat, fee, null, viaEuroNonHo,
+                          vc ? 'EUR' : valuta, viaEuroMetodiDi(valuta),
                           x => Number(x && x.minuti) || 0) : null;
+  const o = o0;
   /* IL SALVADANAIO ON-CHAIN (7 dic 2026): i bitcoin sono gia' versati, e
      vince lui se costa al piu' la soglia di sempre in piu' (3%, minimo un
      euro) del P2P on-chain piu' economico. Lo stesso conto degli euro
      (`chiesti`, senza la polvere del P2P: qui non c'e' la sua commissione) */
-  const sd = conSo ? viaEuroOrdiniSo(sdOcOfferte, chiesti) : [];
+  const sd0 = conSo ? viaEuroOrdiniSo(sdOcOfferte, chiesti) : [];
+  const so = vc ? viaEuroSdInMoneta(sd0, vc) : null;
+  const sd = so ? so.righe : sd0;
   const s0 = sd.length ? viaEuroScelta(sd, chiesti, perSat, fee, null, viaEuroNonHo,
-                          valuta, viaEuroMetodiDi(valuta),
+                          vc ? 'EUR' : valuta, viaEuroMetodiDi(valuta),
                           x => Number(x && x.minuti) || 0) : null;
-  const meglio = viaEuroSoMeglio(s0, o);
+  /* in moneta il confronto si fa in euro, e la vincente si porta nella
+     moneta coi capi della sua riga */
+  let meglio = viaEuroSoMeglio(s0, o);
+  if (vc && meglio) meglio = viaEuroCoinDaScelta(meglio, (meglio === s0 ? so.capi : rc.capi)[meglio.id], vc, eurPerValutaCoinP2P(vc.cod));
   if (meglio) { meglio.onchain = true; meglio.chiesti = chiesti; }
   return meglio;
 }
@@ -100096,7 +100779,12 @@ async function viaEuroContinuaOc(s){
     ordine = x.o;
     const riga = (p2pOnchainLibro.eventi || []).find(e => Number(e.id) === ocId);
     const corpo = {metodo: s.metodo, via_euro: ordine.id};
-    if (riga && Number(riga.euro_min) > 0 && Number(riga.euro) > Number(riga.euro_min))
+    /* (10 dic 2026, sbaratto-crypto) in moneta a intervallo la cifra nella
+       moneta, col punto e i suoi decimali (`moneta_scelta`) */
+    const vcS = (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(s)) : null);
+    const cRiga = vcS && riga && typeof ordineCoinDaPmP2P === 'function' ? ordineCoinDaPmP2P(riga.metodi) : null;
+    if (vcS) { if (cRiga && cRiga.quantoMin < cRiga.quanto) corpo.moneta_scelta = Number(s.euro).toFixed(vcS.decimali); }
+    else if (riga && Number(riga.euro_min) > 0 && Number(riga.euro) > Number(riga.euro_min))
       corpo.euro_cent = Math.round(Number(s.euro) * 100);
     const r = await fetch(`${API_BASE}/p2p/onchain/${ocId}/prendi`, {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
@@ -100148,8 +100836,12 @@ function viaEuroOcComeLn(r){
           euro: Number(r.euro) || 0, fiat: r.fiat || 'EUR', metodi: Array.isArray(r.metodi) ? r.metodi : [],
           metodoScelto: r.metodo_scelto || '', campiLoro: r.recapito ? {euro: {testo: String(r.recapito)}} : {},
           pagaEntro: Number(r.paga_entro) || 0};
+  /* (10 dic 2026, sbaratto-crypto) in una moneta del P2P la riga si veste
+     della sua moneta (`fiat` la moneta, `euro` la cifra da mandare) */
+  const v = r && typeof vestiOcP2P === 'function' ? vestiOcP2P(Object.assign({}, r)) : r;
+  const inCoin = !!(v && typeof coinP2P === 'function' && coinP2P(v));
   return {id: 'oc' + Number(r && r.id), oc: Number(r && r.id) || 0, lato: 'compro', stato,
-          euro: Number(r && r.euro) || 0, fiat: (r && r.fiat) || 'EUR',
+          euro: Number(inCoin ? v.euro : (r && r.euro)) || 0, fiat: inCoin ? v.fiat : ((r && r.fiat) || 'EUR'),
           metodi: (r && Array.isArray(r.metodi)) ? r.metodi : [],
           /* il server lo chiama `metodo_scelto` (revisione del 4 dic) */
           metodoScelto: (r && (r.metodo_scelto || r.metodo)) || '',
@@ -100261,7 +100953,9 @@ function renderViaEuroPassoOc(){
   }
   /* (4 dic 2026) i passi e il riquadro della pagina A, come Lightning: lo
      scambio appena preso, che non e' ancora fra i miei, e' «attesa» */
-  if (tit) tit.textContent = o ? 'Paghi ' + String(Number(o.euro) || 0) + ' ' + viaEuroSegno(o) : '';
+  /* (10 dic 2026) la cifra della riga vestita: in una moneta, nella moneta */
+  const vo = o ? viaEuroOcComeLn(o) : null;
+  if (tit) tit.textContent = vo ? 'Paghi ' + (typeof viaEuroCifra === 'function' ? viaEuroCifra(vo) : String(vo.euro)) + ' ' + viaEuroSegno(vo) : '';
   box.innerHTML = o ? viaEuroFoglioOcHTML(o)
     : '<div class="pe-card vivo"><h3>Stiamo preparando il pagamento</h3><p>Puoi chiudere l\'app: ti avvisiamo noi.</p></div>';
 }
@@ -100284,7 +100978,7 @@ let sdOcPasso = '';         // '' | 'versa' | 'ritira'
 let sdOcIndirizzo = null;   // {indirizzo, posto, min}
 /* PURA: il conto di un'offerta on-chain ('so12' -> 12, 'so12f' -> 12), 0 se altro */
 function viaEuroSoId(id){
-  const m = /^so(\d+)[fu]?s?$/.exec(String(id || ''));
+  const m = /^so(\d+)(?:[fu]|x[a-z]+)?s?$/.exec(String(id || ''));
   return m ? Number(m[1]) : 0;
 }
 /* PURA: l'acquisto della riga finta ('soi7' -> 7), 0 se altro */
@@ -100344,7 +101038,7 @@ function viaEuroSoRigaDi(a){
   const stato = a.stato === 'attesa' ? 'depositato'
     : (a.stato === 'inviato' || a.stato === 'disputa' || a.stato === 'confermato') ? 'euro_inviati'
     : a.stato === 'pagato' ? 'rilasciato' : 'annullato';
-  return {id: 0, so: Number(a.id) || 0, stato: stato, euro: Number(a.euro) || 0,
+  return {id: 0, so: Number(a.id) || 0, stato: stato, euro: Number(a.quanto || a.euro) || 0,
           fiat: a.fiat || 'EUR', metodi: [a.metodo], metodo_scelto: a.metodo,
           recapito: a.recapito || '', paga_entro: Number(a.entro) || 0,
           via_euro: {ordine: Number(a.oc_ordine) || 0}, salvadanaio: true};
@@ -100379,7 +101073,7 @@ async function viaEuroContinuaSo(s){
     ordine = x.o;
     const r = await fetch(`${API_BASE}/salvadanaio/onchain/compra`, {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
-      body: JSON.stringify({ordine: ordine.id, conto: viaEuroSoId(s.id), euro: s.euro, metodo: s.metodo})});
+      body: JSON.stringify(Object.assign({ordine: ordine.id, conto: viaEuroSoId(s.id), metodo: s.metodo}, viaEuroSdCifre(s)))});
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.impegno) throw new Error(d.detail || 'errore');
     sdOfferteQuando = 0;
@@ -100429,15 +101123,15 @@ function viaEuroHoPagatoSo(n){
   if (tx === null) return;
   const chf = String(p.fiat).toUpperCase() === 'CHF';
   chiediConferma({
-    titolo: tx ? 'Hai inviato gli USDT?' : chf ? 'Hai inviato i franchi?' : 'Hai inviato gli euro?',
-    corpo: 'Dillo solo dopo aver davvero mandato ' + cifraEuroDetta(p.euro) + ' ' + viaEuroSegno(p)
+    titolo: tx ? 'Hai inviato gli ' + viaEuroSegno(p) + '?' : chf ? 'Hai inviato i franchi?' : 'Hai inviato gli euro?',
+    corpo: 'Dillo solo dopo aver davvero mandato ' + ((typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroFiat(p)) : null) ? viaEuroCifra(p) : cifraEuroDetta(p.euro)) + ' ' + viaEuroSegno(p)
       + '. Da qui non potrai più annullare.',
     etichetta: 'Sì, li ho inviati',
     poi: async () => {
       try {
         const r = await fetch(`${API_BASE}/salvadanaio/onchain/inviato/${Number(n)}`, {method: 'POST',
           headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
-          body: JSON.stringify(tx ? {txid: tx} : {})});
+          body: JSON.stringify(tx ? Object.assign({txid: tx}, viaEuroChiaveXmr ? {chiave: viaEuroChiaveXmr} : {}) : {})});
         const d = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(d.detail || 'errore');
         await caricaSdOcAcquisti();
@@ -117837,7 +118531,9 @@ function coinInviatiP2P(o){
   const indirizzo = indirizzoCoinScambioP2P(o);
   chiediConferma({
     titolo: 'Hai inviato gli ' + r.coin + '?',
-    corpo: 'Dillo solo dopo aver davvero mandato ' + (inCoin ? fmtSoldiP2P(o.euro, o) + ' ' + r.coin
+    corpo: (o.viaEuro && inCoin)
+      ? 'Dillo solo dopo aver davvero mandato ' + fmtSoldiP2P(o.euro, o) + ' ' + r.coin + '. Da qui non potrai più annullare.'
+      : 'Dillo solo dopo aver davvero mandato ' + (inCoin ? fmtSoldiP2P(o.euro, o) + ' ' + r.coin
       : q ? q.replace('.', ',') + ' ' + r.coin + ' (' + fmtSoldiP2P(o.euro, o) + ' €)'
       : 'l\'equivalente di ' + fmtSoldiP2P(o.euro, o) + ' € in ' + r.coin) + ' sulla rete ' + r.nome
       + ' all\'indirizzo di chi vende. ' + (chiave ? 'Id e chiave della transazione partono' : 'L\'id della transazione parte')
@@ -145570,6 +146266,7 @@ async function avvia(){
     myViaEuroTettoSats = Math.max(0, Math.floor(Number(me.via_euro_tetto_sats) || 0));
     myViaEuroOc = !!me.via_euro_onchain;
     myViaEuroUsdt = !!me.via_euro_usdt;
+    myViaEuroCrypto = !!me.via_euro_crypto;
     mySbarattoConsiglio = !!me.sbaratto_consiglio;
     myCarrelloOnchain = !!me.carrello_onchain;
     /* il carrello con piu' negozi (10 dic 2026) */

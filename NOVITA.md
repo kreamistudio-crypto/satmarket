@@ -1745,3 +1745,8 @@ dove: avviso del bot «🔄 Puoi ricomprare i tuoi sats»; pagina $₿aratto →
 leva: SALVADANAIO_RICARICA (accesa di serie)
 pubblico: no
 
+## 2026-12-10 · sbaratto-crypto
+frase: Con $₿aratto ora paghi con tutte le crypto del P2P: USDT, USDC, USDe, ETH, XMR, SOL, BNB, LTC, TRX, DOGE, ZEC, GRAM, XRP e HYPE. In cassa resta l'euro; tocca «Crypto ▾» e scegli la moneta, la più economica è in cima. Chi vende dal salvadanaio può ricevere stablecoin e altcoin, ognuna sulla sua rete.
+dove: la cassa di un oggetto (sotto il tasto «$₿aratto», «Crypto ▾»), il Profilo → «Quando compri» → tasto Crypto, il «Salvadanaio $₿aratto» («Come ricevi euro o crypto», cassetti Euro, Stablecoin, Altcoin) e la home («Paga in euro o crypto»).
+leva: VIA_EURO_CRYPTO (accesa di serie)
+pubblico: no

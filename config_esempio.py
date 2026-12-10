@@ -1676,6 +1676,13 @@ VIA_EURO_ONCHAIN = True
 # Passa da VIA_EURO_SOLO_ADMIN e dalle leve USDT del P2P; False = solo
 # euro e franchi.
 VIA_EURO_USDT = True
+# $₿ARATTO CON TUTTE LE CRYPTO DEL P2P (10 dic 2026): chi paga con
+# $₿aratto puo' pagare anche in ETH, Monero, USDe, USDC, SOL, BNB, Litecoin,
+# Tron, Dogecoin, Zcash, GRAM, XRP e HYPE a chi vende sats per quella moneta
+# nel P2P, Lightning e on-chain (l'euro resta di serie in cassa). Passa da
+# VIA_EURO_SOLO_ADMIN e dalle leve delle monete del P2P; False = solo euro,
+# franchi e USDT.
+VIA_EURO_CRYPTO = True
 # LA COMMISSIONE SUL TASTO E IL CONSIGLIO DEL CARRELLO (9 dic 2026): il
 # bollino con la commissione di $₿aratto sul tasto nero, il filo di luce
 # che consiglia quanto aggiungere dallo stesso negozio per pagarne meno, e

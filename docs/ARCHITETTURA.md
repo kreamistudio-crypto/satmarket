@@ -40633,6 +40633,38 @@ il foglio `estrazioneSheet`).
   `salvadanaio_soglia_in` (offerte, prepara, premio dello sconto); le
   valute dello sconto dal libro passano da `sbaratto_valute()` (gli USDT
   solo a leva accesa). Il perché: CANTIERI, «$₿aratto in USDT» e «due cure».
+- $₿ARATTO CON TUTTE LE CRYPTO (10 dic 2026, cantiere sbaratto-crypto):
+  le monete del P2P (`P2P_COIN_METODI`: USDC, USDe, ETH, XMR, SOL, BNB,
+  LTC, TRX, DOGE, ZEC, GRAM, XRP, HYPE, oltre agli USDT) come modo di
+  pagare $₿aratto, Lightning e on-chain. Leva `VIA_EURO_CRYPTO` (accesa),
+  giudice unico `via_euro_crypto_ammesso(tg)`, al telefono
+  `via_euro_crypto`. Una moneta compare solo se qualcuno vende sats per
+  QUELLA cifra: `viaEuroRigheCoin` (Lightning) e `viaEuroOffertaOc(...,
+  vc)` (on-chain) tengono solo gli ordini il cui intervallo contiene la
+  cifra; `viaEuroCoinDaScelta` porta la scelta in moneta (`euro` = la
+  cifra in moneta, `euroNodo` = gli euro interi). La regola della moneta
+  (`viaEuroMonetaVoluta`): l'euro sempre di serie; la moneta toccata nella
+  tendina «Con che crypto paghi?» (`renderSbCrypto`) vale per QUELL'acquisto
+  e non si salva; fissa solo dal Profilo («Quando compri»); senza offerte
+  in euro la moneta del Profilo, poi USDT, poi la più economica. Vale anche
+  per gli USDT (rovescia la linguetta salvata dell'8 dic). GRAM/XRP: memo e
+  tag coi giudici del P2P e la spunta prima di «Ho inviato». IL SALVADANAIO
+  IN MONETA: la cifra si conta in EURO interi (cambio 'eur', stesse soglie e
+  sconti), la moneta e' solo il modo di pagare. Metodi
+  `SALVADANAIO_METODI_COIN` (una rete per moneta), recapito
+  `salvadanaio_recapito_coin`, memo `salvadanaio_memo_di`, riga
+  'x<moneta>' in `SALVADANAIO_RIGHE_FIAT` ('sd<conto>xeth',
+  'so<conto>xeth'). La cifra in moneta la manda il telefono
+  (`quanto_moneta`, da `viaEuroSdCifre`), il server la controlla col cambio
+  di adesso (`salvadanaio_quanto_giusto`: ±3% piu' un ultimo decimale,
+  `_sd_quanto_moneta`: 503 senza cambio) e la scrive nella colonna nuova
+  `quanto` delle due tabelle degli acquisti; i testi usano `_sd_cifra`.
+  XMR: con l'id della transazione serve la chiave (giudice
+  `p2p_onchain_giudica_chiave_xmr`), scritta in coda al txid. La versione
+  di Alan (`SALVADANAIO_DALL_ORDINE`) resta senza monete (409). Il
+  telefono: sezione «2 Come ricevi» a cassetti Euro (Franchi in
+  Svizzera) / Stablecoin / Altcoin (`sdCassettiHTML`, `sdFamiglie`). Il
+  perché: CANTIERI, «$₿aratto con tutte le crypto».
 - GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato):
   leva `AVVISI_PRIVATI_ATTIVO` (accesa). Un account entrato con Nostr
   (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza

@@ -33168,7 +33168,7 @@ console.log(JSON.stringify(r));
               + _fn_js(mini3, "function viaEuroFiat(o){") + "\n"
               + _fn_js(mini3, "function viaEuroSegno(o){") + "\n"
               + _fn_js(mini3, "function viaEuroTotaleSotto(tot, offerta, esatti){") + "\n"
-              + _fn_js(mini3, "function viaEuroUsdtSotto(usdt){") + r'''
+              + _fn_js(mini3, "function viaEuroUsdtSotto(usdt, valuta){") + r'''
 const r = [viaEuroTotaleSotto(30000, {fiat: 'USDT'}, 12),
            viaEuroTotaleSotto(30000, {fiat: 'USDT'}, 0),
            viaEuroUsdtSotto(50), viaEuroUsdtSotto(0)];
@@ -33189,7 +33189,8 @@ console.log(JSON.stringify(r));
                "≈ 11,10 CHF", "≈ 43,02 CHF", ""], ru_)
     prova("...e la riga in euro sta dentro la scatola del Totale del conto "
           "in USDT di $₿aratto", True,
-          "(unit === 'USDT' && typeof viaEuroUsdtSotto === 'function' && viaEuroUsdtSotto(o.euro))"
+          # (10 dic 2026, sbaratto-crypto) ...e in una moneta del P2P
+          "(((unit === 'USDT' || vcC) && typeof viaEuroUsdtSotto === 'function' && viaEuroUsdtSotto(o.euro, viaEuroFiat(o)))"
           in _fn_js(mini3, "function viaEuroContoEuro(tot, sped, gratis, esatti){"))
     prova("...e la riga c'e' solo su ₿ con $₿aratto proposto, dentro la scatola "
           "del Totale", [True, True],
@@ -63423,6 +63424,8 @@ LEVE_NEL_LIBRO = {
     "VIA_EURO_SOLO_ADMIN": "«Non hai sats?», pagare un oggetto in euro",
     "VIA_EURO_ONCHAIN": "«Non hai sats?», pagare un oggetto in euro",
     "VIA_EURO_USDT": "$₿aratto in USDT",
+    # $₿aratto con tutte le crypto del P2P (10 dic 2026, cantiere sbaratto-crypto)
+    "VIA_EURO_CRYPTO": "$₿aratto con tutte le crypto",
     # il bollino della commissione e il consiglio del carrello (9 dic 2026)
     "SBARATTO_CONSIGLIO": "La commissione di $₿aratto sul tasto e il consiglio del carrello",
     # il carrello di un negozio pagato on-chain (9 dic 2026)
@@ -233242,7 +233245,8 @@ console.log(JSON.stringify(r));
     prova("...nel profilo la scelta, solo a chi ha la porta e il P2P in "
           "franchi (o gli USDT, 8 dic 2026), chiamata da renderProfilo", True,
           'id="accViaEuroValuta" style="display:none"' in mini
-          and "const si = viaEuroPerMe() && (chf || usdtSi);"
+          # (10 dic 2026, sbaratto-crypto) ...o le crypto (il tasto «Crypto ▾»)
+          and "const si = viaEuroPerMe() && (chf || usdtSi || cri);"
               in _fn_js(mini, "function renderViaEuroValutaProfilo(){")
           and "renderViaEuroValutaProfilo();" in _fn_js(mini, "function renderProfilo(){"))
     # (8 dic 2026 sera, Andrea: «metti il sottotitolo euro o franchi»)
@@ -233252,7 +233256,7 @@ console.log(JSON.stringify(r));
           ['<span id="accViaEuroDopo">Paga in euro</span><small id="accViaEuroSotto">'
            'Euro o franchi per i prezzi</small>' in mini,
            "if (sotto) sotto.textContent = 'Euro o franchi per i prezzi'\n"
-           "    + ((typeof myViaEuroUsdt !== 'undefined' && myViaEuroUsdt) ? '; paghi anche in USDT' : '');"
+           "    + (cri ? '; paghi anche in crypto' : (typeof myViaEuroUsdt !== 'undefined' && myViaEuroUsdt) ? '; paghi anche in USDT' : '');"
            in _fn_js(mini, "function renderViaEuroValutaProfilo(){")])
     prova("...e il promemoria degli euro, in franchi, passa dal traduttore "
           "DOPO la frase di «Non hai sats?»", True,
@@ -233945,7 +233949,8 @@ def prove_link_pagamento():
     prova("il foglio dello Sbaratto dice che il rimborso e' in sats (la riga "
           "approvata da Andrea, 29 nov 22:25), prima dei metodi", True,
           "Se c\\'è un rimborso, ti arriva tutto in sats, non in '" in ve
-          and "(o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : 'euro') + '.</div>'" in ve
+          # (10 dic 2026, sbaratto-crypto) ...e in una moneta «non in ETH»
+          and "(o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : vcO ? esc(segno) : 'euro') + '.</div>'" in ve
           and ve.index("ti arriva tutto in sats") < ve.index("+ metodi"))
     prova("il foglio si chiude con gli altri", True,
           "el('linkPagSheet').classList.remove('open');" in _fn_js(mini, "function closeSheet(){"))
@@ -234458,7 +234463,7 @@ console.log(JSON.stringify({casi, provaE, minimi}));
           "riceve", True,
           # (7 dic 2026, sbaratto-usdt) il corpo e' in `viaEuroOffertaIn`
           "viaEuroSconto(), viaEuroPriorita) : null)" in _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
-          and "viaEuroSconto" not in _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){"))
+          and "viaEuroSconto" not in _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){"))
     sp = _fn_js(mini, "function sbarattoPct(l){")
     prova("lo sconto solo a chi vede «Non hai sats?», mai sui miei annunci; il "
           "filtro della striscia non su esauriti, ferie e aste", True,
@@ -235434,7 +235439,9 @@ console.log(JSON.stringify(out));
           and "sb-sconto" not in mini[mini.index("#foglioMerc{margin-top:10px"):mini.index("#foglioMerc{margin-top:10px") + 400])
     prova("...il costo della home nella moneta della cassa: la scelta della "
           "linguetta, o l'altra se li' non c'e' niente", True,
-          "if (viaEuroMoneta === 'USDT') return usdt !== null ? usdt : fiat;\n  return fiat !== null ? fiat : usdt;"
+          "if (viaEuroMoneta === 'USDT') return usdt !== null ? usdt : fiat;\n" in _fn_js(mini, "function sbarattoCostoHome(){")
+          # (10 dic 2026, sbaratto-crypto) ...o la crypto fissata nel Profilo
+          and "return c !== null ? c : fiat !== null ? fiat : usdt;\n  }\n  return fiat !== null ? fiat : usdt;"
           in _fn_js(mini, "function sbarattoCostoHome(){"))
     # LA PILLOLA CHE NON ARRIVAVA (9 dic 2026 sera, Andrea in produzione:
     # «manca la percentuale»): il tasto si disegnava col libro di allora
@@ -237503,7 +237510,8 @@ console.log(JSON.stringify(r));
           '_testo_via_euro(\n            "recapito", "",' in cp
           and "minuti=SALVADANAIO_INVIO_S // 60)\n" in cp
           # (7 dic 2026, sbaratto-usdt) ...e in USDT con le parole degli USDT
-          and "testo_sd = p2p_usdt_frase(testo_sd)" in cp
+          # (10 dic 2026, sbaratto-crypto) ...e nelle monete con le loro
+          and 'testo_sd = salvadanaio_frase_valuta(testo_sd, sd_prep["fiat"])' in cp
           and "await notifica_ordine(user[\"id\"], ordine_id, testo_sd, _bottone_via_euro(ordine_id))" in cp)
     ao = pezzo("annulla_ordine")
     prova("l'annullo di chi compra: fermo dopo «Ho inviato gli euro», e prima "
@@ -237675,7 +237683,8 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
           in _fn_js(mini, "async function viaEuroContinua(){")
           # (9 dic 2026, sera) nel carrello senza lo sconto di chi vende
           and "{metodo: 'giroconto', sats_giroconto: viaEuroSats - (set ? 0 : sconto)," in cont
-          and "salvadanaio: viaEuroSdId(s.id), euro: s.euro, metodo_euro: s.metodo});" in cont
+          # (10 dic 2026) in moneta gli euro interi e la cifra in moneta
+          and "salvadanaio: viaEuroSdId(s.id), metodo_euro: s.metodo}, viaEuroSdCifre(s));" in cont
           and "eseguiPresaP2P" not in cont and "openOrder(d.ordine_id)" in cont)
     prova("«Ho inviato gli euro» di un ordine del salvadanaio va al server, e "
           "mapOrder porta il campo", True,
@@ -237982,10 +237991,12 @@ console.log(JSON.stringify(r));
     prova("caselle: niente piu' riquadro libero, i campi del modulo per ogni "
           "metodo acceso, e il Salva manda i recapiti giudicati dalle caselle", True,
           "<textarea" not in rsd2 and "? 'Intestatario e IBAN' :" not in rsd2
-          and "+ (on ? sdCampiHTML(m, i) : '');" in rsd2
+          # (10 dic 2026, sbaratto-crypto) dentro i cassetti del passo 2
+          and "const metodi = sdCassettiHTML(s, b);" in rsd2
+          and "on(m) ? sdCampiHTML(m, ammessi.indexOf(m)) : ''" in _fn_js(mini, "function sdCassettiHTML(s, b){")
           and "function sdRecapito(" not in mini
           and "sdRecapitiDaCampi(sdBozza.metodi, sdBozza.campi)" in _fn_js(mini, "async function sdSalva(btn){")
-          and "recapiti: rc.recapiti}, fascia);" in _fn_js(mini, "async function sdSalva(btn){")
+          and "recapiti: rc.recapiti, memo: rc.memo || {}}, fascia);" in _fn_js(mini, "async function sdSalva(btn){")
           and "for (const [m, t] of Object.entries(recapiti)) campi[m] = sdCampiDaTesto(m, t);"
               in _fn_js(mini, "function sdBozzaDaStato(){"))
     ini_u = mini.index("/* ═══ GLI ORDINI IN USDT (1 nov 2026")
@@ -238057,7 +238068,7 @@ console.log(JSON.stringify(r));
               "chi paga legge nel P2P", [True, "Revolut\nTelefono: +39 333 1"], out.get("giro"))
         prova("caselle: un metodo coi campi vuoti non manda niente; a meta' dice "
               "cosa manca; l'IBAN corto no",
-              [{"recapiti": {}}, {"errore": "Compila: IBAN", "m": "SEPA Instant", "k": "iban"},
+              [{"recapiti": {}, "memo": {}}, {"errore": "Compila: IBAN", "m": "SEPA Instant", "k": "iban"},
                {"errore": "Questo IBAN non sembra completo: controllalo", "m": "SEPA Instant", "k": "iban"}],
               [out.get("vuoti"), out.get("mezzo"), out.get("ibanStorto")])
         prova("rete USDT: un indirizzo Tron nella casella Ethereum (e il contrario) "
@@ -238080,7 +238091,8 @@ console.log(JSON.stringify(r));
         rvu = _fn_js(mini, "function sdCampo(inp){")
         prova("rete USDT: il giudizio si scrive a ogni lettera senza ridisegnare "
               "(la tastiera resta aperta)", True,
-              "statoIndirizzoUsdtP2P(inp.value, fr.usdt).frase" in rvu
+              "sdGiudizioFrase(inp.value, fr.usdt, fr.coin)" in rvu
+              and "return statoIndirizzoUsdtP2P(v, r).frase;" in _fn_js(mini, "function sdGiudizioFrase(v, r, rc){")
               and "renderSalvadanaio" not in rvu
               and ".sd-regole .sd-giudizio{color:var(--rosso-p2p-testo)" in mini)
     # «USDT» di serie (8 dic 2026, Andrea: «dai la possibilità di impostare
@@ -238109,11 +238121,12 @@ console.log(JSON.stringify(r));
     rvp = _fn_js(mini, "function renderViaEuroValutaProfilo(){")
     prova("USDT di serie: il tasto solo a chi gli USDT li usa, «Paga in USDT» e "
           "la riga approvata; coi quattro tasti due per riga", True,
-          "(usdtSi ? tasto('USDT', 'USDT') : '')" in rvp
+          # (10 dic 2026) con le crypto il tasto «Crypto ▾» al suo posto
+          "(cri ? tastoCry : usdtSi ? tasto('USDT', 'USDT') : '')" in rvp
           and "const inUsdt = usdtSi && viaEuroMoneta === 'USDT';" in rvp
           and "inUsdt ? 'Paga in USDT'" in rvp
           and "const SD_VALUTA_USDT_SPIEGA = 'USDT: in cassa paghi in USDT; se nessuno li vende, in euro.';" in mini
-          and "(chf && usdtSi ? ' quattro' : '')" in rvp
+          and "(chf && (usdtSi || cri) ? ' quattro' : '')" in rvp
           and ".via-euro-metodi.quattro{display:grid;grid-template-columns:1fr 1fr" in mini)
     # --- 13) IL TETTO IN SATS (7 dic 2026, Andrea: «300k sats su LN») -----
     b = banco()
@@ -238743,6 +238756,9 @@ def prove_sbaratto_usdt():
         + (lambda i: mini[i:mini.index("})();\n", i) + 6])(mini.index("let viaEuroMoneta = ("))
         + (lambda i: mini[i:mini.index("</svg>';", mini.index("const VIA_EURO_ICO_USDT", i)) + 8])(
             mini.index("const VIA_EURO_ICO_EUR")) + "\n"
+        # (10 dic 2026, sbaratto-crypto) gli aiutanti delle crypto: senza
+        # `myViaEuroCrypto` tacciono, e la linguetta resta quella degli USDT
+        + mini[mini.index("function viaEuroMonetaCoin(cod){"):mini.index("/* le offerte di adesso: nella valuta")]
         + "".join(_fn_js(mini, f) + "\n" for f in (
             "function viaEuroFiat(o){", "function viaEuroSegno(o){", "function viaEuroLogo(){",
             "function viaEuroTasto(sats, dove){", "function viaEuroOfferta(sats){",
@@ -238786,16 +238802,19 @@ console.log(JSON.stringify(r));
                'fill="#26A17B"' in se and "<b>USDT</b></button></div>" in se,
                0 <= se.find('class="sb-ling"') < se.find('class="btn-sbaratto"'),
                "sb-valute" in se or "sb-solo" in se or "Solo euro" in se])
+        # (10 dic 2026, cantiere sbaratto-crypto, piano approvato da Andrea:
+        # «euro SEMPRE di serie», il caso di Alan) il tocco vale per questo
+        # acquisto e NON si scrive sul telefono: la moneta fissa solo dal Profilo
         prova("...tocco USDT: offerta, cifra e tab in USDT col logo, la nota con la "
-              "rete, la moneta accesa; la scelta resta sul telefono",
-              ["USDT", True, True, True, True, "USDT"],
+              "rete, la moneta accesa; la scelta vale per questo acquisto (non si salva)",
+              ["USDT", True, True, True, True, None],
               [r["usdt"][0], '<span class="cifra-sb">66 USDT</span>' in us,
                'fill="#26A17B"' in us.split("</div>")[0] and "Paghi in USDT" in us,
                "USDT su Tron · chi vende riceve sats" in us,
                'class="sb-ling-moneta on" onclick="viaEuroScegliMoneta(\'USDT\')"' in us,
                r["usdt"][2]])
         prova("...in sats niente linguetta; toccare Euro paga in euro (e accende il "
-              "tab euro)", [False, True, ["EUR", True, "fiat"]],
+              "tab euro)", [False, True, ["EUR", True, None]],
               ["sb-ling" in r["sats"], "acqCompra" in r["sats"], r["euro"]])
         prova("...con una sola valuta niente linguetta: solo USDT paga in USDT, "
               "senza offerte la cassa di ieri, senza USDT quella in euro",
@@ -238814,7 +238833,7 @@ console.log(JSON.stringify(r));
               "acceso la prima moneta direbbe «Euro»", True,
               "<b>Euro</b>" in ((r3 or {}).get("lugano") or [""])[0])
         # CONTROPROVA: senza la moneta scelta la cassa resterebbe in euro
-        rotta = cassa.replace("  viaEuroMoneta = v === 'USDT' ? 'USDT' : 'fiat';\n", "")
+        rotta = cassa.replace("  viaEuroMonetaQui = v === 'fiat' ? 'fiat' : viaEuroECrypto(v) ? v : 'fiat';\n", "")
         r2 = _node_banco(rotta) if rotta != cassa else None
         prova("controprova: senza la scelta della linguetta, il tocco su USDT "
               "resterebbe in euro", "EUR", (r2 or {}).get("usdt", [None])[0])
@@ -238828,6 +238847,7 @@ console.log(JSON.stringify(r));
             "function reteUsdtDaMetodoP2P(m){", "function cifraEuroDetta(x){",
             "function viaEuroUsdtRete(p){", "function viaEuroUsdtTitolo(p){",
             "function viaEuroUsdtAvvisi(p){", "function viaEuroSdId(id){", "function viaEuroSoId(id){",
+            "function viaEuroFiat(o){", "function viaEuroSegno(o){",
             "function sdAttesaHTML(a, oc){"))
         + r"""
 const p = {euro: 61, fiat: 'USDT', metodoScelto: 'USDT (Tron)'};
@@ -241166,7 +241186,7 @@ def prove_non_hai_sats_onchain():
             + _fn_js(mini, "function viaEuroOrdiniOc(){")
             # (7 dic 2026, sbaratto-usdt) i metodi della valuta
             + _fn_js(mini, "function viaEuroMetodiDi(valuta){")
-            + _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){")
+            + _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){")
             + _fn_js(mini, "function viaEuroPassoOc(o){")
             # il salvadanaio on-chain (7 dic 2026): vuoto qui, le sue
             # prove stanno in `prove_salvadanaio_onchain`
@@ -253126,7 +253146,7 @@ console.log(JSON.stringify(out));
           "if (acqDati && acqDati.negozi) { toast('Con più negozi si paga solo con $₿aratto'); return; }"
               in _fn_js(mini, "async function startBuySet(){")
           and "&& !acqDati.accordoId && !acqDati.negozi" in _fn_js(mini, "function portaOnchainPossibile(l, offAcc){")
-          and "|| carrelloNegoziOra()) return null;" in _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){"))
+          and "|| carrelloNegoziOra()) return null;" in _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){"))
     ap = _fn_js(mini, "async function apriPacco(senzaQuesto){")
     prova("un negozio nuovo si aggiunge (niente «vuoi sostituirlo?» a chi ha "
           "$₿aratto), fino al tetto", True,
@@ -253176,6 +253196,328 @@ console.log(JSON.stringify(out));
           and 'con.execute("ALTER TABLE ordini ADD COLUMN carrello_gruppo "' in _SORGENTE)
     prova("il carrello salvato tiene piu' negozi solo a chi e' ammesso", True,
           "carrello_piu_negozi_ammesso(" in _SORGENTE[_SORGENTE.index('@app.post("/api/me/carrello")'):][:6000])
+
+
+def prove_sbaratto_crypto():
+    """$₿ARATTO CON TUTTE LE CRYPTO DEL P2P (10 dic 2026, cantiere
+    sbaratto-crypto; Andrea: «facciamo pagare con tutte le altre cripto»,
+    piano e foto approvati alle 10:24 e 10:30, il salvadanaio a cassetti
+    approvato alle 10:47-10:54, l'icona dell'euro in «Quando compri» alle
+    10:56). Il server: la leva, i metodi del salvadanaio in moneta dietro le
+    leve, l'indirizzo giudicato sulla rete della moneta (un indirizzo bitcoin
+    su XRP si ferma), la risposta obbligatoria sul memo e sul tag, il testo
+    del recapito uguale a quello del P2P, la cifra in moneta controllata al
+    cambio, gli avvisi nella moneta. Il telefono: le tre famiglie dei
+    cassetti, i giudici del Salva, le offerte dei salvadanai in moneta alla
+    cassa e le cifre che il server accetta (i gemelli), la moneta con le
+    stelle. Ogni giudice ha la sua controprova."""
+    print("\n[$₿aratto con tutte le crypto]")
+    import hashlib as _hl
+    import base64 as _b64
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    TON = "UQAGJV7m2dn7__P9FlyXxvYnM7iF67-x85J-byriv1Kb0_e2"
+    XRP = "rsh5HHkNnFMvBoPm5FveQMkiMMYxFDCK74"
+    EVM = "0x" + "1f" * 20
+    BTC = "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+
+    # --- 1) la leva e i fili ---------------------------------------------
+    cfg = open("config_esempio.py", encoding="utf-8").read()
+    prova("la leva VIA_EURO_CRYPTO nasce accesa (codice e config_esempio), vale sotto "
+          "$₿aratto e le monete del P2P, /api/me la porta, sta nel pannello e nel libro",
+          [True] * 6,
+          ["except ImportError:\n    VIA_EURO_CRYPTO = True\n" in src,
+           "VIA_EURO_CRYPTO = True" in cfg,
+           "VIA_EURO_CRYPTO and via_euro_ammesso(tg_id) and p2p_coin_ammesso(tg_id)" in pezzo("via_euro_crypto_ammesso"),
+           'profilo["via_euro_crypto"] = via_euro_crypto_ammesso(user["id"])' in src,
+           '"VIA_EURO_CRYPTO"' in src[src.index('_leva("$₿aratto pagato con le crypto del P2P"'):][:200],
+           "VIA_EURO_CRYPTO" in LEVE_NEL_LIBRO])
+    prep, prep_oc = pezzo("salvadanaio_prepara"), pezzo("salvadanaio_oc_prepara")
+    prova("la cifra in moneta: le due prepara la controllano (solo dal cassetto), le due "
+          "blocca la scrivono, i quattro chiamanti la passano dal corpo",
+          [True, True, True, True, 4],
+          ["quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro, quanto)" in prep
+           and '"quanto": quanto_moneta' in prep,
+           "quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro, quanto)" in prep_oc
+           and "if quanto_moneta and SALVADANAIO_DALL_ORDINE:" in prep_oc,
+           "guad_premio_sats, guad_risparmio_sats, quanto) " in pezzo("salvadanaio_blocca"),
+           "guad_premio_sats, guad_risparmio_sats, quanto) " in pezzo("salvadanaio_oc_blocca"),
+           src.count('quanto=d.get("quanto_moneta")')])
+    rot = src[src.index('@app.post("/api/salvadanaio/impostazioni")'):][:3000]
+    prova("la rotta del Salva: quel che dice la rete XRP lo mette il server (mai il "
+          "telefono), e chiede alla rete solo per XRP", [True, True],
+          ['d["_tag_rete"] = {}' in rot, 'await _xrp_tag_rete(' in rot])
+
+    # --- 2) il server, sul banco -----------------------------------------
+    amb = {"re": re, "hashlib": _hl, "base64": _b64, "json": json, "HTTPException": Exception}
+    for testa, chiude in (("CHARSET_BECH32 = ", "\n"), ("_BASE58_ALFABETO = ", "\n"),
+                          ("_XRP_ALFABETO = ", "\n"),
+                          ("P2P_COIN_METODI = {", "\n}\n"), ("P2P_COIN_FORMA = {", "\n}\n"),
+                          ("P2P_METODI_NUOVI = frozenset({", "\n})\n"), ("P2P_METODI_GXH = ", "\n"),
+                          ("P2P_COIN_MEMO = ", "\n"), ("P2P_NOME_FORMA_COIN = {", "}\n"),
+                          ("P2P_ONCHAIN_RETI_USDT = {", "\n}\n"),
+                          ("P2P_MEMO_MAX = ", "\n"), ("XRP_TAG_MAX = ", "\n"),
+                          ("SALVADANAIO_METODI_USDT = ", "\n"), ("SALVADANAIO_METODI_COIN = (", ")\n"),
+                          ("SALVADANAIO_COIN_CONTRATTI = {", "\n}\n"), ("SALVADANAIO_METODI = (", "\n"),
+                          ("SALVADANAIO_METODI_CHF = ", "\n")):
+        i = src.index("\n" + testa) + 1
+        j = src.index(chiude, i) + len(chiude)
+        # SALVADANAIO_METODI va a capo una volta sola: la riga dopo e' sua
+        if testa == "SALVADANAIO_METODI = (":
+            j = src.index("\n", j) + 1
+        exec(src[i:j], amb)
+    amb.update({"SALVADANAIO_RECAPITO_MAX": 600, "SALVADANAIO_PREMIO_MIN": -20, "SALVADANAIO_PREMIO_MAX": 15,
+                "SALVADANAIO_NOMI": {}, "VIA_EURO_USDT": False, "P2P_USDT_ATTIVO": False,
+                "P2P_MONETE_NUOVE_ATTIVO": True, "P2P_GRAM_XRP_HYPE_ATTIVO": True,
+                "VIA_EURO_CRYPTO": True, "p2p_coin_acceso": lambda: True,
+                "p2p_coin_ammesso": lambda t: True, "p2p_usdt_ammesso": lambda t: True})
+    for f in ("_bech32_polymod", "_base58_byte", "_base58check_byte", "_bech32_dati", "_tron_valido",
+              "_crc16_xmodem", "_ton_indirizzo", "_xrp_valido",
+              "p2p_onchain_forma_indirizzo_coin", "p2p_onchain_giudica_recapito_coin",
+              "p2p_metodi_nuovi_spenti", "p2p_coin_giudica_memo", "p2p_coin_decimali",
+              "salvadanaio_coin_di", "salvadanaio_soldi", "salvadanaio_parola", "salvadanaio_fiat",
+              "salvadanaio_indirizzo_usdt", "salvadanaio_recapito_coin", "salvadanaio_memo_di",
+              "salvadanaio_quanto_giusto", "salvadanaio_impostazioni_valide",
+              "salvadanaio_metodi_ammessi", "salvadanaio_testo_arrivo", "_sd_cifra"):
+        exec(pezzo(f), amb)
+    amb["_campo_riga"] = lambda r, k, d="": r[k] if k in r.keys() else d
+    giusto = amb["salvadanaio_quanto_giusto"]
+
+    def qg(q, m="ETH (Ethereum)", e=50, cambi=None, f=giusto):
+        try:
+            return f(q, m, e, {"eth": 2500, "doge": 0.12, "xrp": 2.1} if cambi is None else cambi)
+        except ValueError as x:
+            return str(x)
+    PREZZO, CAMBIO = "Il prezzo è cambiato: riprova", "Il cambio non è disponibile: riprova fra poco"
+    prova("LA CIFRA IN MONETA: 50 € in ETH a 2.500 € sono 0,02 ETH (anche con gli zeri); "
+          "sette decimali, il 4% in più o in meno, il vuoto e un vero/falso no; senza "
+          "cambio lo dice; DOGE e XRP coi loro due decimali",
+          ["0.02", "0.020000", "0.0206", PREZZO, PREZZO, PREZZO, PREZZO, PREZZO, CAMBIO, "416.67", PREZZO, "23.81"],
+          [qg("0.02"), qg("0.020000"), qg("0.0206"), qg("0.0200001"), qg("0.0208"), qg("0.0192"),
+           qg(""), qg(True), qg("0.02", cambi={}), qg("416.67", "DOGE (Dogecoin)"),
+           qg("416.667", "DOGE (Dogecoin)"), qg("23.81", "XRP (XRP Ledger)")])
+    rotto = pezzo("salvadanaio_quanto_giusto").replace(
+        "e * 0.97 - passo <= q * r <= e * 1.03 + passo", "True")
+    assert rotto != pezzo("salvadanaio_quanto_giusto")
+    amb_r = dict(amb)
+    exec(rotto, amb_r)
+    prova("controprova: senza il controllo sul cambio 0,03 ETH per 50 € passerebbe", "0.03",
+          qg("0.03", f=amb_r["salvadanaio_quanto_giusto"]))
+
+    valide = amb["salvadanaio_impostazioni_valide"]
+
+    def imp(m, ind, memo=None, tag_rete=None):
+        d = {"premio": 1, "metodi": [m], "recapiti": {m: ind}}
+        if memo is not None:
+            d["memo"] = {m: memo}
+        if tag_rete is not None:
+            d["_tag_rete"] = {m: tag_rete}
+        try:
+            return valide(d)[2].get(m, "")
+        except ValueError as x:
+            return "NO: " + str(x)
+    x_btc = imp("XRP (XRP Ledger)", BTC)
+    prova("IL CONTROLLO DI ANDREA (10:48: «se uno seleziona XRP e poi mette un indirizzo "
+          "Bitcoin, il sistema deve riconoscerlo»): l'indirizzo bitcoin su XRP, uno 0x su "
+          "XRP e uno XRP su Ethereum si fermano col perche'",
+          [True, True, True, True],
+          [x_btc.startswith("NO: ") and "bitcoin" in x_btc.lower(),
+           imp("XRP (XRP Ledger)", EVM).startswith("NO: "),
+           imp("ETH (Ethereum)", XRP).startswith("NO: "),
+           imp("GRAM (TON)", EVM).startswith("NO: ")])
+    prova("IL MEMO E IL TAG OBBLIGATORI: senza risposta no; «Sì» col tag lo scrive nel "
+          "recapito; «No» con la rete XRP che pretende il tag no; GRAM «No, è il mio "
+          "wallet» niente riga; il tag con lettere no",
+          ["NO: Dicci se questo indirizzo vuole un tag", True, True, True, True],
+          [imp("XRP (XRP Ledger)", XRP),
+           imp("XRP (XRP Ledger)", XRP, {"vuole": "si", "testo": "00123"}).endswith("\nTag: 123"),
+           imp("XRP (XRP Ledger)", XRP, {"vuole": "no"}, True).startswith("NO: ⚠️ La rete XRP"),
+           "Memo" not in imp("GRAM (TON)", TON, {"vuole": "no"})
+           and imp("GRAM (TON)", TON, {"vuole": "no"}).startswith("⚠️ Manda solo GRAM sulla rete TON"),
+           imp("XRP (XRP Ledger)", XRP, {"vuole": "si", "testo": "12a"}).startswith("NO: Il tag")])
+    usde = imp("USDe (Base)", EVM)
+    prova("IL RECAPITO COME NEL P2P: la rete prima dell'indirizzo, la riga «Rete:» che il "
+          "telefono rilegge, il contratto vero dei token; il memo si rilegge",
+          [["⚠️ Manda solo USDe sulla rete Base", "Rete: Base (USDe)", "Indirizzo: " + EVM,
+            "Contratto USDe: 0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34"], "123", ""],
+          [usde.split("\n"), amb["salvadanaio_memo_di"](imp("XRP (XRP Ledger)", XRP, {"vuole": "si", "testo": "123"})),
+           amb["salvadanaio_memo_di"](usde)])
+    ammessi = amb["salvadanaio_metodi_ammessi"]
+    tutte_m = ammessi()
+    amb["P2P_GRAM_XRP_HYPE_ATTIVO"] = False
+    senza_gxh = ammessi()
+    amb["P2P_GRAM_XRP_HYPE_ATTIVO"] = True
+    amb["VIA_EURO_CRYPTO"] = False
+    senza_leva = ammessi()
+    amb["VIA_EURO_CRYPTO"] = True
+    amb["p2p_coin_ammesso"] = lambda t: False
+    senza_porta = ammessi(7)
+    amb["p2p_coin_ammesso"] = lambda t: True
+    prova("LE LEVE: con tutte accese le 20 monete del salvadanaio; spenta quella di GRAM, "
+          "XRP e HYPE spariscono solo loro; spenta VIA_EURO_CRYPTO nessuna; a chi le monete "
+          "del P2P non le vede nessuna",
+          [20, ["GRAM (TON)", "HYPE (HyperEVM)", "XRP (XRP Ledger)"], 0, 0],
+          [sum(m in amb["SALVADANAIO_METODI_COIN"] for m in tutte_m),
+           sorted(set(tutte_m) - set(senza_gxh)),
+           sum(m in amb["SALVADANAIO_METODI_COIN"] for m in senza_leva),
+           sum(m in amb["SALVADANAIO_METODI_COIN"] for m in senza_porta)])
+    rotto_l = pezzo("salvadanaio_metodi_ammessi").replace('g.get("VIA_EURO_CRYPTO") is not True or ', "")
+    assert rotto_l != pezzo("salvadanaio_metodi_ammessi")
+    amb_l = dict(amb, VIA_EURO_CRYPTO=False)
+    exec(rotto_l, amb_l)
+    prova("controprova: senza la leva nel giudice le monete resterebbero a leva spenta", True,
+          any(m in amb["SALVADANAIO_METODI_COIN"] for m in amb_l["salvadanaio_metodi_ammessi"]()))
+    prova("GLI AVVISI NELLA MONETA: la valuta, la cifra in moneta, «gli ETH», il wallet, "
+          "la rete e l'id della transazione; senza `quanto` gli euro di sempre",
+          ["ETH", "0,02 ETH", "gli USDe",
+           "💵 Ti arrivano 0,02 ETH su Ethereum da chi compra con $₿aratto. Quando li vedi nel "
+           "tuo wallet, tocca «Ho ricevuto gli ETH».\nId della transazione: 0xabc", "0.02", 50],
+          [amb["salvadanaio_fiat"]("ETH (Ethereum)"), amb["salvadanaio_soldi"]("0.02", "ETH"),
+           amb["salvadanaio_parola"]("USDE"),
+           amb["salvadanaio_testo_arrivo"]("0.02", "ETH (Ethereum)", "ETH", "0xabc"),
+           amb["_sd_cifra"]({"fiat": "ETH", "quanto": "0.02", "euro": 50}),
+           amb["_sd_cifra"]({"fiat": "EUR", "quanto": "", "euro": 50})])
+
+    for f in ("p2p_onchain_giudica_txid_coin", "p2p_onchain_giudica_chiave_xmr", "salvadanaio_txid_valido"):
+        exec(pezzo(f), amb)
+    tv = amb["salvadanaio_txid_valido"]
+    H = "ab" * 32
+    xmr = {"fiat": "XMR", "metodo": "XMR (Monero)"}
+    prova("L'ID IN MONETA: col giudice della rete del metodo; Monero vuole anche la chiave "
+          "della transazione, che viaggia con l'id; gli euro niente id",
+          [("", "0x" + H), True, ("", H + "\nChiave della transazione: " + "cd" * 32), ("", "")],
+          [tv({"fiat": "ETH", "metodo": "ETH (Ethereum)"}, {"txid": "0x" + H}),
+           tv(xmr, {"txid": H})[0].startswith("Incolla anche la chiave"),
+           tv(xmr, {"txid": H, "chiave": "cd" * 32}), tv({"fiat": "EUR", "metodo": "SEPA Instant"}, {})])
+
+    # --- 3) il telefono, in node ------------------------------------------
+    ini = mini.index("/* ═══ GLI ORDINI IN USDT (1 nov 2026")
+    fine = mini.index("/* ---- IL PERCORSO BARATTOZON (23 set 2026")
+    iv = mini.index("const P2P_VALUTE = [")
+    banco = ("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.00108;\n"
+             "var myP2PUsdt = true, myP2PCoin = true, myP2PCoinNuove = true, myP2PCoinGxh = true;\n"
+             "var myViaEuroCrypto = true, TETTO = 250;\n"
+             "const P2P_VALUTA = 'EUR';\nconst P2P_METODI = ['SEPA', 'Revolut'];\n"
+             "const maxEuroP2P = () => TETTO;\n"
+             "const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\"/g, '&quot;');\n"
+             "const fmtEur = n => Number(n).toFixed(2).replace('.', ',');\n"
+             "const P2P_STELLE_EU = '<svg><path d=\"stelle\"/></svg>', P2P_TETHER_SEGNO = '<svg-t>';\n"
+             "var p2pTxidBozza = {};\nconst haptic = () => {};\n"
+             + mini[iv:mini.index("];", iv) + 2] + "\n" + mini[ini:fine] + "\n"
+             + pezzo_js(mini, "const P2P_FORME_RECAPITO = [", "\n];\n") + "\n];\n"
+             + _riga_js(mini, "const SD_STABLE = ")
+             + _riga_js(mini, "const P2P_CROCE_CH = ")
+             + "".join(_fn_js(mini, f) for f in (
+                 "function formaRecapito(metodo){", "function viaFormaP2P(fr, valore){",
+                 "function campoInViaP2P(c, via){", "function datiEuroRaccogli(fr, valori){",
+                 "function sdIndirizzoUsdt(testo){", "function sdCampiModulo(fr, via){",
+                 "function sdCampiDaTesto(m, testo){", "function sdRecapitiDaCampi(metodi, campi){",
+                 "function sdMonetaDi(m){", "function sdFamiglie(ammessi, chf){",
+                 "function indirizzoPostoMemoP2P(posto){", "function sdMemoDaTesto(m, rc, testo, indirizzo){",
+                 "function viaEuroSdId(id){", "function viaEuroSoId(id){",
+                 "function viaEuroSdInMoneta(righe, vc){", "function viaEuroCoinDaScelta(s, capi, vc, r){",
+                 "function viaEuroSdCifre(s){", "function viaEuroIcoValuta(cod){"))
+             + "const viaEuroMonetaCoin = c => valutaCoinP2P(c);\n"
+             + "const TON = " + json.dumps(TON) + ", XRP = " + json.dumps(XRP) + ", EVM = "
+             + json.dumps(EVM) + ", BTC = " + json.dumps(BTC) + ";\n")
+    prova_js = r"""
+const out = {};
+let sdBozza = {campi: {}};
+const AM = ['SEPA Instant', 'Satispay', 'Revolut', 'TWINT', 'USDT (Tron)', 'USDT (Ethereum)',
+  'USDC (Base)', 'USDe (Base)', 'ETH (Ethereum)', 'XRP (XRP Ledger)', 'GRAM (TON)'];
+const f = sdFamiglie(AM, false), fc = sdFamiglie(AM, true);
+out.famiglie = [f.fiat, fc.fiat[0], f.stab, f.alt, f.reti.USDT];
+const X = 'XRP (XRP Ledger)';
+out.btcSuXrp = sdRecapitiDaCampi([X], {[X]: {indirizzo: BTC}});
+out.senzaRisposta = sdRecapitiDaCampi([X], {[X]: {indirizzo: XRP}});
+statoMemoP2P('sd:' + X).vuole = 'si'; statoMemoP2P('sd:' + X).testo = '0042';
+statoMemoP2P('sd:' + X).ind = XRP;
+out.colTag = sdRecapitiDaCampi([X], {[X]: {indirizzo: ' ' + XRP + ' '}});
+/* l'indirizzo cambia: la risposta di prima non vale piu' */
+out.cambiato = sdRecapitiDaCampi([X], {[X]: {indirizzo: 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh'}}).errore;
+out.eth = sdRecapitiDaCampi(['ETH (Ethereum)'], {'ETH (Ethereum)': {indirizzo: EVM}});
+/* il recapito salvato torna nei campi e nella domanda */
+p2pMemoStato = {};
+const salvato = '⚠️ Manda solo XRP sulla rete XRP Ledger\nRete: XRP Ledger (XRP)\nIndirizzo: ' + XRP + '\nTag: 77';
+out.riletto = [sdCampiDaTesto(X, salvato), (sdMemoDaTesto(X, reteCoinDaMetodoP2P(X), salvato, XRP), statoMemoP2P('sd:' + X).vuole),
+  statoMemoP2P('sd:' + X).testo];
+out.id = [viaEuroSdId('sd12xeth'), viaEuroSdId('sd12xeths'), viaEuroSoId('so4xusde'), viaEuroSdId('sd12xETH'),
+  viaEuroSdId('sd12u'), viaEuroSdId('sd12')];
+const righe = [{id: 'sd3xeth', fiat: 'ETH', lato: 'sell'}, {id: 'sd3', fiat: 'EUR', lato: 'sell'},
+  {id: 'sd4xusde', fiat: 'USDE', lato: 'sell'}];
+const vcE = valutaCoinP2P('ETH');
+const m = viaEuroSdInMoneta(righe, vcE);
+out.inMoneta = [m.righe.map(r => [r.id, r.fiat]), Object.keys(m.capi)];
+const sc = viaEuroCoinDaScelta({id: 'sd3xeth', euro: 50, metodi: ['ETH (Ethereum)']}, m.capi['sd3xeth'], vcE, 2500);
+out.scelta = [sc.euro, sc.euroNodo, sc.fiat, viaEuroSdCifre(sc), viaEuroSdCifre({fiat: 'EUR', euro: 61})];
+/* i gemelli: per ogni moneta e cifra la cifra del telefono */
+out.gemelli = [];
+for (const [cod, r] of [['ETH', 2500], ['DOGE', 0.12], ['XRP', 2.1], ['SOL', 151.37], ['USDE', 0.86], ['GRAM', 1.43]])
+  for (const e of [1, 7, 50, 333, 999]) {
+    const vc = valutaCoinP2P(cod);
+    out.gemelli.push([cod, e, r, viaEuroSdCifre(viaEuroCoinDaScelta({id: 'sd1x', euro: e}, {lo: 0, hi: 1e12}, vc, r)).quanto_moneta]);
+  }
+out.icone = [viaEuroIcoValuta('EUR'), viaEuroIcoValuta('CHF')];
+console.log(JSON.stringify(out));
+"""
+    out = _node_banco(banco + prova_js)
+    if out is None:
+        salta("il telefono di $₿aratto in crypto", "node non c'e'")
+        return
+    prova("I CASSETTI: Euro coi metodi in euro (in Svizzera TWINT in cima), Stablecoin "
+          "con USDT, USDC, USDe, Altcoin col resto; una moneta, piu' reti",
+          [["SEPA Instant", "Satispay", "Revolut", "TWINT"], "TWINT", ["USDT", "USDC", "USDe"],
+           ["ETH", "XRP", "GRAM"], ["USDT (Tron)", "USDT (Ethereum)"]], out.get("famiglie"))
+    prova("IL SALVA DEL TELEFONO: un indirizzo bitcoin su XRP si ferma con la frase del P2P; "
+          "senza risposta sul tag pure; col tag partono l'indirizzo pulito e la risposta; "
+          "cambiato l'indirizzo la risposta si rifa'; ETH senza memo",
+          [True, "Dicci se questo indirizzo vuole un tag",
+           {"recapiti": {"XRP (XRP Ledger)": XRP}, "memo": {"XRP (XRP Ledger)": {"vuole": "si", "testo": "42"}}},
+           "Dicci se questo indirizzo vuole un tag", {"recapiti": {"ETH (Ethereum)": EVM}, "memo": {}}],
+          ["bitcoin" in (out.get("btcSuXrp") or {}).get("errore", ""),
+           (out.get("senzaRisposta") or {}).get("errore"), out.get("colTag"), out.get("cambiato"),
+           out.get("eth")])
+    prova("il recapito salvato torna: l'indirizzo nel campo, «Sì» e il tag nella domanda",
+          [{"indirizzo": XRP}, "si", "77"], out.get("riletto"))
+    prova("GLI ID DELLE OFFERTE IN MONETA: 'sd12xeth' (anche la seconda fascia) e "
+          "'so4xusde' sono dei salvadanai; maiuscole no; quelli di ieri restano",
+          [12, 12, 4, 0, 12, 12], out.get("id"))
+    prova("ALLA CASSA: solo le righe del salvadanaio in quella moneta, vestite in euro; la "
+          "cifra in moneta all'insu' coi suoi decimali, gli euro interi al server",
+          [[["sd3xeth", "EUR"]], ["sd3xeth"], 0.02, 50, "ETH",
+           {"euro": 50, "quanto_moneta": "0.020000"}, {"euro": 61}],
+          [(out.get("inMoneta") or [None])[0], (out.get("inMoneta") or [None, None])[1]] + (out.get("scelta") or []))
+    no = []
+    for cod, e, r, q in out.get("gemelli") or []:
+        m = {"ETH": "ETH (Ethereum)", "DOGE": "DOGE (Dogecoin)", "XRP": "XRP (XRP Ledger)",
+             "SOL": "SOL (Solana)", "USDE": "USDe (Base)", "GRAM": "GRAM (TON)"}[cod]
+        k = {"USDE": "usde"}.get(cod, cod.lower())
+        esito = qg(q, m, e, {k: r})
+        if esito != q:
+            no.append((cod, e, q, esito))
+    prova("I GEMELLI: la cifra che il telefono manda per 1, 7, 50, 333 e 999 € in sei "
+          "monete (anche a due decimali) il server la accetta sempre",
+          [30, []], [len(out.get("gemelli") or []), no])
+    eur, chf = (out.get("icone") or ["", ""])
+    prova("LA MONETA DELLA VALUTA (Andrea 10:54 e 10:56): le stelle sul blu senza la «€», "
+          "la croce bianca sul rosso per i franchi; accanto a «Paga in euro» in «Quando compri»",
+          [True, False, True, True, True],
+          ['fill="#003399"' in eur and 'd="stelle"' in eur, "€" in eur,
+           'fill="#D52B1E"' in chf and "M13 6h6v7h7v6h-7v7h-6v-7H6v-6h7z" in chf,
+           'id="accViaEuroIco">💶</span>' in mini,
+           "viaEuroIcoValuta(viaEuroValuta())" in _fn_js(mini, "function renderViaEuroValutaProfilo(){")])
+    # controprove del telefono
+    rot_m = banco.replace("      if (nm) return {errore: nm, m: m, k: 'indirizzo'};\n", "")
+    assert rot_m != banco
+    o2 = _node_banco(rot_m + prova_js) or {}
+    prova("controprova: senza il giudice del memo un XRP senza risposta partirebbe", None,
+          (o2.get("senzaRisposta") or {}).get("errore"))
+    rot_f = banco.replace("    if (!r || String(r.fiat || '').toUpperCase() !== vc.cod) continue;\n",
+                          "    if (!r) continue;\n")
+    assert rot_f != banco
+    o3 = _node_banco(rot_f + prova_js) or {}
+    prova("controprova: senza il filtro della moneta alla cassa entrerebbero anche le "
+          "offerte in euro e in USDe", 3, len((o3.get("inMoneta") or [[]])[0]))
 
 
 def prove_sbaratto_consiglio():
@@ -253412,7 +253754,8 @@ console.log(JSON.stringify(out));
           < cset.index('if sd_prep and not salvadanaio_blocca(con, sd_prep, ordine_id, user["id"]):')
           < cset.rindex("con.commit()")
           < cset.index("await notifica_ordine(user[\"id\"], ordine_id, testo_sd, _bottone_via_euro(ordine_id))")
-          and 'testo_sd = p2p_usdt_frase(testo_sd)' in cset)
+          # (10 dic 2026, sbaratto-crypto) in USDT e nelle monete con le loro parole
+          and 'testo_sd = salvadanaio_frase_valuta(testo_sd, sd_prep["fiat"])' in cset)
     cont_sd = _fn_js(mini, "async function viaEuroContinuaSd(s){")
     prova("...e dalla app «Continua» sul salvadanaio manda le righe del "
           "carrello, senza lo sconto di chi vende", True,
@@ -253443,7 +253786,7 @@ console.log(JSON.stringify(out));
     prova("...l'ordine on-chain del carrello manda le righe senza accordi", True,
           "{righe: [...setScelte].map(([id, qta]) => ({annuncio_id: id, quantita: qta, offerta_id: 0})),"
           in oco and "metodo: 'onchain', ...corpoConsegna(), ...corpoCodiceSconto()}" in oco)
-    ofc = _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee){")
+    ofc = _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){")
     prova("...$₿aratto on-chain nel carrello guarda il venditore del carrello "
           "(anche dalla sua pagina, per il filo)", True,
           "const venditore = nelSet ? (typeof setVenditoreCassa === 'function' ? setVenditoreCassa() : 0)" in ofc
@@ -254241,7 +254584,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain incentivi_salvadanaio ricarica_salvadanaio sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain incentivi_salvadanaio ricarica_salvadanaio sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -256835,6 +257178,7 @@ def main():
               prove_natale,
               prove_nav_salvadanaio,
               prove_sbaratto_consiglio,
+              prove_sbaratto_crypto,
               prove_carrello_piu_negozi,
               prove_foto_doppia,
               prove_nome_doppio,

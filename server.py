@@ -22427,13 +22427,45 @@ CASSAFORTE_SALVADANAIO = "salvadanaio"
 # giudicato sulla rete (`p2p_onchain_giudica_recapito_usdt`) e scritto
 # nel testo che chi paga legge nel P2P (`salvadanaio_recapito_usdt`)
 SALVADANAIO_METODI_USDT = ("USDT (Tron)", "USDT (Ethereum)", "USDT (Solana)")
-SALVADANAIO_METODI = ("SEPA Instant", "Satispay", "Revolut", "TWINT") + SALVADANAIO_METODI_USDT
+# LE CRYPTO DEL P2P (10 dic 2026, cantiere sbaratto-crypto; Andrea: «bisogna
+# inserire tutto quanto... suddividi a cassetto», foto approvate): chi vende
+# dal salvadanaio puo' ricevere ogni moneta del P2P, i metodi della moneta
+# come nel P2P («ETH (Ethereum)»), una rete per moneta (la sceglie il
+# telefono). LA CIFRA SI CONTA IN EURO INTERI, con le regole e il giudice
+# degli euro (`salvadanaio_premio_accettato` col cambio dell'euro): la
+# moneta e' solo il modo di pagare. La cifra nella moneta la fa il telefono
+# al cambio di adesso, il server la controlla (`salvadanaio_quanto_giusto`)
+# e la tiene accanto (colonna `quanto`), e chi vende la legge nel messaggio.
+SALVADANAIO_METODI_COIN = (
+    "USDC (Ethereum)", "USDC (Arbitrum)", "USDC (Base)", "USDC (Solana)",
+    "USDe (Ethereum)", "USDe (Arbitrum)", "USDe (Base)", "USDe (BNB Chain)", "USDe (Solana)",
+    "ETH (Ethereum)", "XMR (Monero)", "SOL (Solana)", "BNB (BNB Chain)", "LTC (Litecoin)",
+    "TRX (Tron)", "DOGE (Dogecoin)", "ZEC (Zcash)", "GRAM (TON)", "XRP (XRP Ledger)",
+    "HYPE (HyperEVM)")
+# il contratto vero dei token (USDC, USDe) nel recapito, come nel P2P
+# (`P2P_RETI_COIN` del telefono): contro i token falsi con lo stesso nome
+SALVADANAIO_COIN_CONTRATTI = {
+    "USDe (Ethereum)": "0x4c9EDD5852cd905f086C759E8383e09bff1E68B3",
+    "USDe (Arbitrum)": "0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34",
+    "USDe (Base)": "0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34",
+    "USDe (BNB Chain)": "0x5d3a1Ff2b6BAb83b63cd9AD0787074081a52ef34",
+    "USDe (Solana)": "DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT",
+    "USDC (Ethereum)": "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48",
+    "USDC (Arbitrum)": "0xaf88d065e77c8cC2239327C5EDb3A432268e5831",
+    "USDC (Base)": "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    "USDC (Solana)": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+}
+SALVADANAIO_METODI = (("SEPA Instant", "Satispay", "Revolut", "TWINT") + SALVADANAIO_METODI_USDT
+                      + SALVADANAIO_METODI_COIN)
 # TWINT e' in franchi, gli altri in euro: la valuta la dice il metodo
 SALVADANAIO_METODI_CHF = ("TWINT",)
 SALVADANAIO_NOMI = {"SEPA Instant": "bonifico istantaneo", "Satispay": "Satispay",
                     "Revolut": "Revolut", "TWINT": "TWINT",
                     "USDT (Tron)": "USDT su Tron", "USDT (Ethereum)": "USDT su Ethereum",
-                    "USDT (Solana)": "USDT su Solana"}
+                    "USDT (Solana)": "USDT su Solana",
+                    # «ETH su Ethereum», «XRP su XRP Ledger» (10 dic 2026)
+                    **{m: m.split(" ", 1)[0] + " su " + m[m.find("(") + 1:m.rfind(")")]
+                       for m in SALVADANAIO_METODI_COIN}}
 # lo standard del token per rete, come nel riquadro del P2P (`P2P_RETI_USDT`)
 SALVADANAIO_USDT_STANDARD = {"tron": "TRC-20", "ethereum": "ERC-20", "solana": "SPL"}
 # il premio al piu' 10% (7 dic 2026 sera, Andrea: «per incentivare piu'
@@ -22509,6 +22541,10 @@ def _colonna_txid_usdt(con, tabella: str) -> None:
     gia = {r[1] for r in con.execute(f"PRAGMA table_info({tabella})")}
     if "txid_usdt" not in gia:
         con.execute(f"ALTER TABLE {tabella} ADD COLUMN txid_usdt TEXT DEFAULT ''")
+    # ...e (10 dic 2026, sbaratto-crypto) la cifra nella moneta del P2P, col
+    # punto: gli euro interi restano in `euro`
+    if "quanto" not in gia:
+        con.execute(f"ALTER TABLE {tabella} ADD COLUMN quanto TEXT DEFAULT ''")
 
 
 # QUANTO HAI GUADAGNATO (8 dic 2026, Andrea: «bisogna anche far vedere
@@ -22574,25 +22610,76 @@ def salvadanaio_guadagno_di(con, tg_id) -> dict:
     return tot
 
 
+def salvadanaio_coin_di(fiat) -> str:
+    """PURA: il segno della moneta del P2P di una valuta del salvadanaio
+    («ETH», «USDe»), o '' per euro, franchi e USDT (10 dic 2026)."""
+    f = str(fiat or "").upper()
+    for m in SALVADANAIO_METODI_COIN:
+        c = m.split(" ", 1)[0]
+        if c.upper() == f:
+            return c
+    return ""
+
+
 def salvadanaio_soldi(cifra, fiat: str) -> str:
-    """PURA: la cifra come si legge nei messaggi: «12 €», «12 CHF», «12 USDT»."""
+    """PURA: la cifra come si legge nei messaggi: «12 €», «12 CHF», «12 USDT».
+    In una moneta del P2P (10 dic 2026) la cifra nella moneta, col punto o
+    la virgola, come la tiene l'impegno: «0,0213 ETH»."""
+    coin = salvadanaio_coin_di(fiat)
+    if coin:
+        return f"{str(cifra).replace('.', ',')} {coin}"
     segno = {"CHF": "CHF", "USDT": "USDT"}.get(str(fiat or "").upper(), "€")
     return f"{int(cifra)} {segno}"
 
 
 def salvadanaio_parola(fiat: str) -> str:
-    """PURA: «gli euro», «i franchi», «gli USDT»."""
+    """PURA: «gli euro», «i franchi», «gli USDT», «gli ETH»."""
+    coin = salvadanaio_coin_di(fiat)
+    if coin:
+        return "gli " + coin
     return {"CHF": "i franchi", "USDT": "gli USDT"}.get(str(fiat or "").upper(), "gli euro")
+
+
+def _sd_cifra(imp):
+    """La cifra di un impegno (o di un `salvadanaio_prepara`) da dire: in
+    una moneta la cifra nella moneta (`quanto`), sennò gli euro interi."""
+    q = _campo_riga(imp, "quanto", "") if not isinstance(imp, dict) else imp.get("quanto", "")
+    return q if q and salvadanaio_coin_di(imp["fiat"]) else imp["euro"]
+
+
+def salvadanaio_frase_valuta(testo: str, fiat) -> str:
+    """PURA: un testo scritto per gli euro detto nella valuta dell'acquisto:
+    gli USDT col traduttore degli USDT, le monete con quello delle monete."""
+    if str(fiat or "").upper() == "USDT":
+        return p2p_usdt_frase(testo)
+    coin = salvadanaio_coin_di(fiat)
+    return p2p_coin_frase(testo, coin) if coin else testo
 
 
 def salvadanaio_txid_valido(imp, corpo) -> tuple:
     """PURA: ('', txid) dal corpo di «Ho inviato» se l'impegno e' in USDT
     (l'id serve, giudicato sulla rete del metodo), ('', '') se non lo e';
     (la frase, '') se l'id manca o e' storto."""
+    txid = str((corpo or {}).get("txid") or "").strip() if isinstance(corpo, dict) else ""
+    # (10 dic 2026, sbaratto-crypto) in una moneta del P2P il giudice delle
+    # monete, sulla rete del metodo (lo stesso dello scambio on-chain)
+    if salvadanaio_coin_di(imp["fiat"]):
+        perche, norma = p2p_onchain_giudica_txid_coin(txid, str(imp["metodo"] or ""))
+        if perche:
+            return perche, ""
+        # Monero e' privato: senza la chiave della transazione chi vende non
+        # vede che gli XMR sono arrivati a lui. Viaggia con l'id, e la legge
+        # con lui (nel bot, nel cassetto, ai moderatori)
+        if str(imp["metodo"] or "").startswith("XMR"):
+            chiave = re.sub(r"\s+", "", str((corpo or {}).get("chiave") or "")) if isinstance(corpo, dict) else ""
+            no = p2p_onchain_giudica_chiave_xmr(chiave)
+            if no:
+                return no, ""
+            norma = f"{norma}\nChiave della transazione: {chiave}"
+        return "", norma
     if str(imp["fiat"] or "").upper() != "USDT":
         return "", ""
     rete = (P2P_ONCHAIN_RETI_USDT.get(str(imp["metodo"] or "")) or {}).get("rete", "")
-    txid = str((corpo or {}).get("txid") or "").strip() if isinstance(corpo, dict) else ""
     perche = p2p_onchain_giudica_txid_usdt(txid, rete)
     return (perche, "") if perche else ("", txid)
 
@@ -22814,6 +22901,20 @@ def salvadanaio_metodi_ammessi(tg_id=None) -> list:
                 continue
             if tg_id is not None and not p2p_usdt_ammesso(tg_id):
                 continue
+        # (10 dic 2026, sbaratto-crypto) le monete del P2P con la leva di
+        # $₿aratto in crypto e quelle delle monete (le nuove e GRAM/XRP/HYPE
+        # con la loro); con `tg_id` solo a chi le vede nel P2P
+        if m in SALVADANAIO_METODI_COIN:
+            # dal `globals()`: i banchi che montano il solo blocco del
+            # salvadanaio non portano le monete, e li' restano spente
+            g = globals()
+            acceso, spenti, ammesso = (g.get("p2p_coin_acceso"), g.get("p2p_metodi_nuovi_spenti"),
+                                       g.get("p2p_coin_ammesso"))
+            if (g.get("VIA_EURO_CRYPTO") is not True or not acceso or not acceso()
+                    or not spenti or spenti([m])):
+                continue
+            if tg_id is not None and not (ammesso and ammesso(tg_id)):
+                continue
         fuori.append(m)
     return fuori
 
@@ -22837,6 +22938,58 @@ def salvadanaio_recapito_usdt(metodo: str, indirizzo: str) -> str:
             f"Rete: {r['nome']} ({SALVADANAIO_USDT_STANDARD[r['rete']]})\n"
             f"Indirizzo: {indirizzo}\n"
             f"Contratto USDT: {r['contratto']}")
+
+
+def salvadanaio_recapito_coin(metodo: str, indirizzo: str, memo: str = "") -> str:
+    """PURA (10 dic 2026, sbaratto-crypto): il recapito in una moneta come
+    lo legge chi paga, lo STESSO testo del P2P (`componi` delle forme
+    `coin-…` nel telefono): la rete prima dell'indirizzo, il contratto dei
+    token, e il memo o il tag di GRAM e XRP nella sua riga («-», il wallet
+    suo, non scrive niente)."""
+    coin = metodo.split(" ", 1)[0]
+    rete = metodo[metodo.find("(") + 1:metodo.rfind(")")]
+    t = (f"⚠️ Manda solo {coin} sulla rete {rete}\nRete: {rete} ({coin})\n"
+         f"Indirizzo: {indirizzo}")
+    if metodo in SALVADANAIO_COIN_CONTRATTI:
+        t += f"\nContratto {coin}: {SALVADANAIO_COIN_CONTRATTI[metodo]}"
+    if memo and memo != "-":
+        t += ("\nTag: " if P2P_COIN_MEMO.get(metodo) == "tag" else "\nMemo: ") + memo
+    return t
+
+
+def salvadanaio_memo_di(testo: str) -> str:
+    """PURA: il memo o il tag dentro un recapito composto, o ''."""
+    for riga in str(testo or "").splitlines():
+        k, _, v = riga.partition(":")
+        if k.strip().lower() in ("memo", "tag"):
+            return v.strip()
+    return ""
+
+
+def salvadanaio_quanto_giusto(quanto, metodo: str, euro: int, cambi_coin) -> str:
+    """PURA (10 dic 2026, sbaratto-crypto): la cifra nella moneta che manda il
+    telefono per `euro` euro interi, controllata al cambio di adesso: coi
+    decimali della moneta e a non piu' del 3% (piu' un ultimo decimale) dal
+    controvalore, da tutte e due le parti. Torna la cifra col punto, o alza
+    ValueError: «Il cambio non è disponibile» se il cambio manca, «Il
+    prezzo è cambiato» se non torna."""
+    coin = metodo.split(" ", 1)[0]
+    try:
+        r = float((cambi_coin or {}).get(coin.lower()) or 0)
+    except (TypeError, ValueError):
+        r = 0.0
+    if r <= 0:
+        raise ValueError("Il cambio non è disponibile: riprova fra poco")
+    d = p2p_coin_decimali(coin)
+    t = str(quanto if quanto is not None else "").strip().replace(",", ".")
+    if isinstance(quanto, bool) or not re.fullmatch(r"\d{1,9}(\.\d{1,%d})?" % d, t):
+        raise ValueError("Il prezzo è cambiato: riprova")
+    q = float(t)
+    passo = 10 ** -d * r
+    e = float(euro)
+    if not (q > 0 and e * 0.97 - passo <= q * r <= e * 1.03 + passo):
+        raise ValueError("Il prezzo è cambiato: riprova")
+    return t
 
 
 def _conto_salvadanaio(con, tg_id=None, conto_id=None):
@@ -22910,6 +23063,26 @@ def salvadanaio_impostazioni_valide(d: dict) -> tuple:
             if perche:
                 raise ValueError(perche)
             t = salvadanaio_recapito_usdt(m, ind)
+        elif t and m in SALVADANAIO_METODI_COIN:
+            # (10 dic 2026, sbaratto-crypto) l'indirizzo giudicato sulla rete
+            # della moneta (un indirizzo bitcoin su XRP si ferma qui), e per
+            # GRAM e XRP la risposta obbligatoria sul memo o sul tag (`memo`:
+            # {metodo: {vuole, testo}}), con quel che la rete XRP dice
+            # dell'indirizzo (`_tag_rete`, lo mette la rotta: mai il telefono)
+            ind = salvadanaio_indirizzo_usdt(t)
+            if not ind:
+                continue
+            perche = p2p_onchain_giudica_recapito_coin(ind, [m])
+            if perche:
+                raise ValueError(perche)
+            risp = (d.get("memo") or {}).get(m) if isinstance(d.get("memo"), dict) else None
+            risp = risp if isinstance(risp, dict) else {}
+            perche, memo = p2p_coin_giudica_memo(
+                [m], ind, risp.get("vuole"), risp.get("testo"),
+                (d.get("_tag_rete") or {}).get(m) if isinstance(d.get("_tag_rete"), dict) else None)
+            if perche:
+                raise ValueError(perche)
+            t = salvadanaio_recapito_coin(m, ind, memo)
         if t:
             recapiti[m] = t
     # NIENTE INTERRUTTORE «In vendita» (8 dic 2026, Andrea: «se uno li
@@ -23061,8 +23234,8 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
             return {"attivo": False}
         c = _conto_salvadanaio(con, uid) or {}
         attese = [dict(r) for r in con.execute(
-            "SELECT id, ordine_id, euro, fiat, metodo, stato, inviato_il, txid_usdt "
-            "FROM salvadanaio_impegni WHERE venditore_tg=? AND stato IN "
+            "SELECT id, ordine_id, euro, fiat, metodo, stato, inviato_il, txid_usdt, "
+            "COALESCE(quanto, '') AS quanto FROM salvadanaio_impegni WHERE venditore_tg=? AND stato IN "
             "('attesa','inviato','disputa') ORDER BY id DESC LIMIT 20", (uid,))]
         versamenti = [dict(r) for r in con.execute(
             "SELECT payment_hash, bolt11, sats, scade FROM salvadanaio_versamenti "
@@ -23143,6 +23316,17 @@ async def salvadanaio_imposta(req: Request, x_tg_init_data: str = Header(""),
     if not (salvadanaio_per(user["id"]) or salvadanaio_oc_per(user["id"])):
         raise HTTPException(404, "Non trovato")
     d = await leggi_json(req)
+    # (10 dic 2026, sbaratto-crypto) un «No, è il mio wallet» su un indirizzo
+    # XRP: la rete pretende il tag? La domanda prima del database; quel che
+    # mandasse il telefono sotto questo nome non conta
+    d = dict(d) if isinstance(d, dict) else {}
+    d["_tag_rete"] = {}
+    if "XRP (XRP Ledger)" in (d.get("metodi") or []):
+        rec = (d.get("recapiti") or {}).get("XRP (XRP Ledger)") if isinstance(d.get("recapiti"), dict) else ""
+        risp = (d.get("memo") or {}).get("XRP (XRP Ledger)") if isinstance(d.get("memo"), dict) else None
+        d["_tag_rete"]["XRP (XRP Ledger)"] = await _xrp_tag_rete(
+            salvadanaio_indirizzo_usdt(rec), {"memo_vuole": (risp or {}).get("vuole") if isinstance(risp, dict) else ""},
+            user["id"])
     try:
         premio, metodi, recapiti, acceso = salvadanaio_impostazioni_valide(d)
         soglia_cent, sopra = salvadanaio_fascia_valida(d, premio)
@@ -23508,6 +23692,10 @@ def salvadanaio_offerte(con, tg_id, fee) -> list:
             if vivi is None and soglia > 0:
                 fascia = {"premio_soglia": soglia, "premio_sopra": sopra}
             if vivi is not None:
+                # le monete solo dal cassetto: un ordine in moneta conta
+                # la cifra in moneta, il salvadanaio in euro
+                if salvadanaio_coin_di(fiat):
+                    continue
                 o = salvadanaio_ordine_per(vivi, fiat, c["pronti"])
                 if not o:
                     continue
@@ -23549,7 +23737,10 @@ async def salvadanaio_offerte_rotta(x_tg_init_data: str = Header(""),
 
 
 # le righe delle offerte, una per valuta, con la coda dell'id
-SALVADANAIO_RIGHE_FIAT = (("EUR", ""), ("CHF", "f"), ("USDT", "u"))
+SALVADANAIO_RIGHE_FIAT = (("EUR", ""), ("CHF", "f"), ("USDT", "u")) + tuple(
+    # (10 dic 2026, sbaratto-crypto) una riga per moneta: 'sd12xeth'
+    (c, "x" + c.lower()) for c in dict.fromkeys(m.split(" ", 1)[0].upper()
+                                                for m in SALVADANAIO_METODI_COIN))
 
 
 def salvadanaio_fiat(metodo: str) -> str:
@@ -23557,6 +23748,10 @@ def salvadanaio_fiat(metodo: str) -> str:
     il resto in euro)."""
     if metodo in SALVADANAIO_METODI_USDT:
         return "USDT"
+    # (10 dic 2026) le monete del P2P: il loro codice («ETH», «USDE»); il
+    # cambio con cui si conta la cifra resta l'euro (`salvadanaio_cambio_di`)
+    if metodo in SALVADANAIO_METODI_COIN:
+        return metodo.split(" ", 1)[0].upper()
     return "CHF" if metodo in SALVADANAIO_METODI_CHF else "EUR"
 
 
@@ -23586,7 +23781,7 @@ def salvadanaio_soglia_in(c, fiat: str, cambio_valuta: float, cambio_eur: float)
 
 
 def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
-                        metodo: str, fee, cambi) -> dict:
+                        metodo: str, fee, cambi, quanto=None) -> dict:
     """La parte di `compra` che si fa PRIMA della fattura (niente scrive):
     il conto c'e', e' acceso, non e' il proprio, il metodo e' pronto, la
     cifra in euro del telefono sta nella misura del server, il saldo
@@ -23618,10 +23813,13 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     fiat = salvadanaio_fiat(metodo)
     if fiat == "USDT" and not via_euro_usdt_ammesso(compratore):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro, quanto)
     premio = c["premio"]
     # LA VERSIONE DI ALAN: il premio e la cifra sono quelli del suo ordine
     # «Vendi BTC» ancora nel libro; senza, l'offerta non c'e' piu'
     if SALVADANAIO_DALL_ORDINE:
+        if salvadanaio_coin_di(fiat):
+            raise HTTPException(409, "Questa offerta non c'è più: riprova")
         o = salvadanaio_ordine_per(salvadanaio_ordini_vivi(con, c["tg_id"]),
                                    fiat, c["pronti"], metodo)
         if (not o or isinstance(euro, bool) or not isinstance(euro, int)
@@ -23645,9 +23843,26 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     return {"conto": c, "venditore": int(c["tg_id"]), "sats": int(deposito),
             "commissione": commissione, "euro": int(euro), "metodo": metodo,
-            "recapito": c["recapiti"][metodo], "fiat": fiat,
+            "recapito": c["recapiti"][metodo], "fiat": fiat, "quanto": quanto_moneta,
             "guadagno": salvadanaio_guadagno_vendita(deposito, commissione, euro,
                                                      fee, premio_usato, cambio)}
+
+
+def _sd_quanto_moneta(compratore, metodo: str, euro, quanto) -> str:
+    """(10 dic 2026, sbaratto-crypto) la cifra IN MONETA di un acquisto
+    dal salvadanaio pagato in ETH, XMR...: '' per euro, franchi e USDT. La
+    cifra si conta in euro interi come sempre (`euro`); quel che chi compra
+    manda e' `quanto`, scritto dal telefono e controllato qui sul cambio
+    di adesso (`salvadanaio_quanto_giusto`). Alza HTTPException."""
+    if not salvadanaio_coin_di(salvadanaio_fiat(metodo)):
+        return ""
+    if not via_euro_crypto_ammesso(compratore):
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    try:
+        return salvadanaio_quanto_giusto(quanto, metodo, euro, cambio_coin_noto_ora())
+    except ValueError as e:
+        motivo = str(e)
+        raise HTTPException(503 if "cambio" in motivo else 409, motivo)
 
 
 def salvadanaio_vivi_di_compratore(con, compratore) -> int:
@@ -23684,11 +23899,12 @@ def salvadanaio_blocca(con, p: dict, ordine_id: int, compratore: int) -> bool:
     con.execute(
         "INSERT INTO salvadanaio_impegni(ordine_id, venditore_tg, compratore_tg, "
         "sats, commissione, euro, fiat, metodo, recapito, stato, creato, "
-        "guad_premio_sats, guad_risparmio_sats) "
-        "VALUES(?,?,?,?,?,?,?,?,?,'attesa',?,?,?)",
+        "guad_premio_sats, guad_risparmio_sats, quanto) "
+        "VALUES(?,?,?,?,?,?,?,?,?,'attesa',?,?,?,?)",
         (int(ordine_id), p["venditore"], int(compratore), int(p["sats"]),
          int(p["commissione"]), int(p["euro"]), p["fiat"], p["metodo"],
-         p["recapito"], int(time.time())) + tuple(p.get("guadagno") or (0, 0)))
+         p["recapito"], int(time.time())) + tuple(p.get("guadagno") or (0, 0))
+        + (str(p.get("quanto") or ""),))
     return _salvadanaio_movimento(con, p["venditore"], -tot, "blocco",
                                   f"b:{int(ordine_id)}")
 
@@ -23795,6 +24011,7 @@ def salvadanaio_di_ordini(con, righe, tg_id) -> None:
         vivo = imp["stato"] in ("attesa", "inviato", "disputa")
         r["salvadanaio"] = {
             "id": int(imp["id"]), "euro": int(imp["euro"]), "fiat": imp["fiat"],
+            "quanto": _campo_riga(imp, "quanto", "") or "",
             "metodo": imp["metodo"], "stato": imp["stato"],
             "recapito": imp["recapito"] if vivo else "",
             "entro": int(imp["creato"] or 0) + SALVADANAIO_INVIO_S
@@ -23808,6 +24025,14 @@ def salvadanaio_testo_arrivo(euro: int, metodo: str, fiat: str = "EUR",
     posto del conto e l'id della transazione da cercare sull'explorer."""
     soldi = salvadanaio_soldi(euro, fiat)
     parola = salvadanaio_parola(fiat)
+    # (10 dic 2026, sbaratto-crypto) in una moneta del P2P lo stesso testo
+    # degli USDT: la rete del metodo, il wallet, l'id della transazione
+    if salvadanaio_coin_di(fiat):
+        rete = metodo[metodo.find("(") + 1:metodo.rfind(")")] if "(" in metodo else ""
+        return (f"💵 Ti arrivano {soldi}{' su ' + rete if rete else ''} da chi "
+                f"compra con $₿aratto. Quando li vedi nel tuo wallet, tocca "
+                f"«Ho ricevuto {parola}»."
+                + (f"\nId della transazione: {txid}" if txid else ""))
     if str(fiat or "").upper() == "USDT":
         rete = (P2P_ONCHAIN_RETI_USDT.get(metodo) or {}).get("nome", "")
         return (f"💵 Ti arrivano {soldi}{' su ' + rete if rete else ''} da chi "
@@ -23834,7 +24059,7 @@ async def _avvisa_arrivo_salvadanaio(imp_id: int) -> None:
         return
     await bot_api("sendMessage", {
         "chat_id": int(imp["venditore_tg"]),
-        "text": salvadanaio_testo_arrivo(imp["euro"], imp["metodo"], imp["fiat"],
+        "text": salvadanaio_testo_arrivo(_sd_cifra(imp), imp["metodo"], imp["fiat"],
                                          _campo_riga(imp, "txid_usdt", "")),
         "reply_markup": _tastiera_salvadanaio(imp_id, imp["fiat"])})
 
@@ -23980,7 +24205,7 @@ async def _salvadanaio_ai_moderatori(imp_id: int, perche: str) -> None:
     con.close()
     if not imp:
         return
-    soldi = salvadanaio_soldi(imp["euro"], imp["fiat"])
+    soldi = salvadanaio_soldi(_sd_cifra(imp), imp["fiat"])
     txid = _campo_riga(imp, "txid_usdt", "")
     await notifica_admin(
         f"🐷 <b>Salvadanaio, ordine #{imp['ordine_id']}</b>: {perche}\n"
@@ -50114,6 +50339,14 @@ def _leve_stato():
                          "$₿aratto si usa anche sul carrello di un negozio",
                   spento="la cassa di prima: niente bollino né filo, e il "
                          "carrello si paga solo in sats"),
+            # $₿ARATTO CON TUTTE LE CRYPTO (10 dic 2026, cantiere sbaratto-crypto)
+            _leva("$₿aratto pagato con le crypto del P2P",
+                  "VIA_EURO_CRYPTO", VIA_EURO_CRYPTO,
+                  acceso="in cassa la linguetta «€ Euro | 🪙 Crypto ▾»: chi "
+                         "compra può pagare in ETH, SOL, XRP e le altre monete "
+                         "del P2P a chi vende bitcoin per quella moneta, "
+                         "Lightning e on-chain; l'euro resta di serie",
+                  spento="$₿aratto in euro, franchi e USDT come prima"),
             # (9 dic 2026, cantiere carrello-onchain)
             _leva("Carrello di un negozio pagato on-chain",
                   "CARRELLO_ONCHAIN", CARRELLO_ONCHAIN,
@@ -59181,7 +59414,8 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
         try:
             sd_prep = salvadanaio_prepara(
                 con, sd_conto, user["id"], totale, d.get("euro"),
-                str(d.get("metodo_euro") or ""), _fee_p2p_ora(), cambio_noto_ora)
+                str(d.get("metodo_euro") or ""), _fee_p2p_ora(), cambio_noto_ora,
+                quanto=d.get("quanto_moneta"))
         except HTTPException:
             con.close()
             raise
@@ -59341,10 +59575,10 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
                        f"ordine #{ordine_id}")
         testo_sd = _testo_via_euro(
             "recapito", "",
-            cifra=salvadanaio_soldi(sd_prep["euro"], sd_prep["fiat"]),
+            cifra=salvadanaio_soldi(_sd_cifra(sd_prep), sd_prep["fiat"]),
             minuti=SALVADANAIO_INVIO_S // 60)
-        if sd_prep["fiat"] == "USDT":
-            testo_sd = p2p_usdt_frase(testo_sd)
+        # in USDT e (10 dic 2026) nelle monete con le parole loro
+        testo_sd = salvadanaio_frase_valuta(testo_sd, sd_prep["fiat"])
         await notifica_ordine(user["id"], ordine_id, testo_sd, _bottone_via_euro(ordine_id))
     # La taglia stimata del pacco unico: informativa, solo con la
     # spedizione (il ritiro non fa pacchi)
@@ -59863,7 +60097,8 @@ async def _compra_negozi(user: dict, d: dict, gruppi: dict) -> dict:
         try:
             sd_prep = salvadanaio_prepara(
                 con, sd_conto, user["id"], sats_g, d.get("euro"),
-                str(d.get("metodo_euro") or ""), _fee_p2p_ora(), cambio_noto_ora)
+                str(d.get("metodo_euro") or ""), _fee_p2p_ora(), cambio_noto_ora,
+                quanto=d.get("quanto_moneta"))
         finally:
             con.close()
     vita = SALVADANAIO_FATTURA_SECONDI if sd_prep else GIROCONTO_FATTURA_SECONDI
@@ -59920,10 +60155,10 @@ async def _compra_negozi(user: dict, d: dict, gruppi: dict) -> dict:
                        f"ordine #{capofila}")
         testo_sd = _testo_via_euro(
             "recapito", "",
-            cifra=salvadanaio_soldi(sd_prep["euro"], sd_prep["fiat"]),
+            cifra=salvadanaio_soldi(_sd_cifra(sd_prep), sd_prep["fiat"]),
             minuti=SALVADANAIO_INVIO_S // 60)
-        if sd_prep["fiat"] == "USDT":
-            testo_sd = p2p_usdt_frase(testo_sd)
+        # in USDT e (10 dic 2026) nelle monete con le parole loro
+        testo_sd = salvadanaio_frase_valuta(testo_sd, sd_prep["fiat"])
         await notifica_ordine(user["id"], capofila, testo_sd,
                               _bottone_via_euro(capofila))
     fuori = dict(nati[0])
@@ -62007,7 +62242,8 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         try:
             sd_prep = salvadanaio_prepara(
                 con, sd_conto, user["id"], totale, d.get("euro"),
-                str(d.get("metodo_euro") or ""), _fee_p2p_ora(), cambio_noto_ora)
+                str(d.get("metodo_euro") or ""), _fee_p2p_ora(), cambio_noto_ora,
+                quanto=d.get("quanto_moneta"))
         except HTTPException:
             con.close()
             raise
@@ -62186,11 +62422,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         # l'app, i dati li ritrova dall'avviso
         testo_sd = _testo_via_euro(
             "recapito", "",
-            cifra=salvadanaio_soldi(sd_prep["euro"], sd_prep["fiat"]),
+            cifra=salvadanaio_soldi(_sd_cifra(sd_prep), sd_prep["fiat"]),
             minuti=SALVADANAIO_INVIO_S // 60)
         # (7 dic 2026, sbaratto-usdt) in USDT con le parole degli USDT
-        if sd_prep["fiat"] == "USDT":
-            testo_sd = p2p_usdt_frase(testo_sd)
+        # in USDT e (10 dic 2026) nelle monete con le parole loro
+        testo_sd = salvadanaio_frase_valuta(testo_sd, sd_prep["fiat"])
         await notifica_ordine(user["id"], ordine_id, testo_sd, _bottone_via_euro(ordine_id))
     # prezzo_sats resta il TOTALE (i client di ieri leggono quello);
     # le quote scomposte sono in piu', per il conto in chiaro.
@@ -70483,6 +70719,8 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["via_euro_onchain"] = via_euro_onchain_ammesso(user["id"])
     # ...e in USDT (7 dic 2026, cantiere sbaratto-usdt)
     profilo["via_euro_usdt"] = via_euro_usdt_ammesso(user["id"])
+    # ...e nelle monete del P2P (10 dic 2026, cantiere sbaratto-crypto)
+    profilo["via_euro_crypto"] = via_euro_crypto_ammesso(user["id"])
     # ...e la commissione in vista col consiglio del carrello (9 dic 2026,
     # cantiere carrello-commissione): dove c'e' $₿aratto, e con la leva
     profilo["sbaratto_consiglio"] = bool(SBARATTO_CONSIGLIO and profilo["via_euro"])
@@ -145804,6 +146042,24 @@ except ImportError:
     VIA_EURO_USDT = True
 
 
+# $₿ARATTO CON TUTTE LE CRYPTO DEL P2P (10 dic 2026, cantiere
+# sbaratto-crypto; Andrea: «dare la possibilità di pagare anche con tutte
+# le altre cripto», poi il piano e le foto approvate): chi compra un oggetto
+# puo' pagare in ETH, Monero, USDe, USDC, SOL, BNB, Litecoin, Tron,
+# Dogecoin, Zcash, GRAM, XRP e HYPE a chi vende bitcoin per quella moneta
+# nel P2P, Lightning e on-chain, come con gli USDT. In cassa l'euro resta di
+# serie: la crypto si sceglie dalla linguetta «Crypto ▾» (vale per
+# quell'acquisto) o dal Profilo (fissa). Niente salvadanaio (resta euro,
+# franchi e USDT). Passa dalle leve di «Non hai sats?» e da quelle delle
+# monete del P2P (`p2p_coin_ammesso`; le nuove e GRAM/XRP/HYPE con le loro);
+# False = $₿aratto in euro, franchi e USDT come prima.
+try:
+    from config import VIA_EURO_CRYPTO
+    VIA_EURO_CRYPTO = bool(VIA_EURO_CRYPTO)
+except ImportError:
+    VIA_EURO_CRYPTO = True
+
+
 # LA COMMISSIONE DI $₿ARATTO IN VISTA E IL CONSIGLIO DEL CARRELLO (9 dic
 # 2026, cantiere carrello-commissione; Andrea: «mettere sempre visibile la
 # commissione di sbaratto attuale» e «sbaratto deve capire da solo quanto
@@ -145853,6 +146109,12 @@ def via_euro_usdt_ammesso(tg_id) -> bool:
     """$₿aratto in USDT per QUESTA persona: la leva, la porta di «Non hai
     sats?» e quella degli USDT nel P2P."""
     return bool(VIA_EURO_USDT and via_euro_ammesso(tg_id) and p2p_usdt_ammesso(tg_id))
+
+
+def via_euro_crypto_ammesso(tg_id) -> bool:
+    """$₿aratto nelle monete del P2P per QUESTA persona: la leva, la porta
+    di «Non hai sats?» e quella delle monete nel P2P (10 dic 2026)."""
+    return bool(VIA_EURO_CRYPTO and via_euro_ammesso(tg_id) and p2p_coin_ammesso(tg_id))
 
 
 def via_euro_onchain_ammesso(tg_id) -> bool:
@@ -145919,7 +146181,11 @@ def _via_euro_oc_giudica(con, ve, o, tg_id: int, arrivano: int,
         return "«Non hai sats?» on-chain non è disponibile", 0, ""
     # (7 dic 2026, cantiere sbaratto-usdt) anche in USDT: chi paga manda
     # gli USDT a chi vende bitcoin, e la garanzia resta il 2-di-3 di sempre
-    if (o["lato"] != "sell" or p2p_onchain_coin(o)
+    # ...e dal 10 dic 2026 (cantiere sbaratto-crypto) anche in moneta: chi
+    # paga manda ETH, SOL, XRP... a chi vende bitcoin, il 2-di-3 non cambia
+    if (o["lato"] != "sell"
+            or (p2p_onchain_coin(o) and not (globals().get("via_euro_crypto_ammesso")
+                                             or (lambda _t: False))(tg_id))
             or (p2p_onchain_usdt(o) and not via_euro_usdt_ammesso(tg_id))
             or p2p_onchain_tab_compra(o) or str(_p2p_onchain_campo(o, "paycode", "") or "")):
         return "Quest'ordine non va bene per «Non hai sats?»", 0, ""
@@ -158466,6 +158732,9 @@ def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
                     c, fiat, cambio_noto_ora("usd"), cambio_noto_ora()) if fiat == "USDT" else c)
                 if o and soglia > 0:
                     o.update(premio_soglia=soglia, premio_sopra=sopra)
+            elif salvadanaio_coin_di(fiat):
+                # (10 dic 2026) le monete solo dal cassetto
+                o = None
             else:
                 o = salvadanaio_oc_ordine_per(vivi, fiat, c["pronti"])
             if not o:
@@ -158506,7 +158775,7 @@ def salvadanaio_oc_troppi_vivi(con, compratore) -> bool:
 
 
 def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
-                           metodo: str, fee, rete: int, cambi) -> dict:
+                           metodo: str, fee, rete: int, cambi, quanto=None) -> dict:
     """Il giudice dell'acquisto, PRIMA di scrivere: il conto c'e', e'
     acceso, non e' il proprio; il metodo e' pronto nel cassetto (con la
     versione di Alan: chi vende ha un ordine on-chain nel libro col metodo
@@ -158532,6 +158801,11 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     fiat = salvadanaio_fiat(metodo)
     if fiat == "USDT" and not via_euro_usdt_ammesso(compratore):
+        raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    # (10 dic 2026, sbaratto-crypto) in moneta: la cifra in moneta, e solo
+    # dal cassetto (un ordine in moneta conta in moneta, il salvadanaio in euro)
+    quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro, quanto)
+    if quanto_moneta and SALVADANAIO_DALL_ORDINE:
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     if SALVADANAIO_DALL_ORDINE:
         # la versione di Alan: premio, metodo e cifra dal suo ordine nel libro
@@ -158571,7 +158845,7 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
     recapito = c["recapiti"].get(metodo, "").strip() or o["recapito"]
     return {"conto": c, "venditore": int(c["tg_id"]), "sats": int(deposito),
             "commissione": commissione, "rete": int(rete), "euro": int(euro),
-            "metodo": metodo, "recapito": recapito, "fiat": fiat,
+            "metodo": metodo, "recapito": recapito, "fiat": fiat, "quanto": quanto_moneta,
             "guadagno": salvadanaio_guadagno_vendita(deposito, commissione, euro,
                                                      fee, premio_usato, cambio)}
 
@@ -158589,12 +158863,12 @@ def salvadanaio_oc_blocca(con, p: dict, oc_ordine: int, compratore: int) -> bool
         con.execute(
             "INSERT INTO salvadanaio_oc_impegni(oc_ordine, venditore_tg, compratore_tg, "
             "sats, commissione, rete, euro, fiat, metodo, recapito, stato, creato, "
-            "guad_premio_sats, guad_risparmio_sats) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,'attesa',?,?,?)",
+            "guad_premio_sats, guad_risparmio_sats, quanto) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,'attesa',?,?,?,?)",
             (int(oc_ordine), p["venditore"], int(compratore), int(p["sats"]),
              int(p["commissione"]), int(p["rete"]), int(p["euro"]), p["fiat"],
              p["metodo"], p["recapito"], int(time.time()))
-            + tuple(p.get("guadagno") or (0, 0)))
+            + tuple(p.get("guadagno") or (0, 0)) + (str(p.get("quanto") or ""),))
     except sqlite3.IntegrityError:
         return False
     return _salvadanaio_oc_movimento(con, p["venditore"], -tot, "blocco",
@@ -158648,7 +158922,7 @@ async def _avvisa_arrivo_salvadanaio_oc(imp_id: int) -> None:
         return
     await bot_api("sendMessage", {
         "chat_id": int(imp["venditore_tg"]),
-        "text": salvadanaio_testo_arrivo(imp["euro"], imp["metodo"], imp["fiat"],
+        "text": salvadanaio_testo_arrivo(_sd_cifra(imp), imp["metodo"], imp["fiat"],
                                          _campo_riga(imp, "txid_usdt", "")),
         "reply_markup": _tastiera_salvadanaio_oc(imp_id, imp["fiat"])})
 
@@ -158679,7 +158953,7 @@ async def _salvadanaio_oc_ai_moderatori(imp_id: int, perche: str) -> None:
     con.close()
     if not imp:
         return
-    soldi = salvadanaio_soldi(imp["euro"], imp["fiat"])
+    soldi = salvadanaio_soldi(_sd_cifra(imp), imp["fiat"])
     txid = _campo_riga(imp, "txid_usdt", "")
     await notifica_admin(
         f"🐷 <b>Salvadanaio on-chain, ordine on-chain #{imp['oc_ordine']}</b>: {perche}\n"
@@ -158916,8 +159190,8 @@ def salvadanaio_oc_stato(con, uid: int, per_me: bool) -> dict:
     if not per_me and not (saldo or bloccati or arrivo):
         return None
     attese = [dict(r) for r in con.execute(
-        "SELECT id, oc_ordine, euro, fiat, metodo, stato, inviato_il, txid_usdt FROM "
-        "salvadanaio_oc_impegni WHERE venditore_tg=? AND stato IN "
+        "SELECT id, oc_ordine, euro, fiat, metodo, stato, inviato_il, txid_usdt, "
+        "COALESCE(quanto, '') AS quanto FROM salvadanaio_oc_impegni WHERE venditore_tg=? AND stato IN "
         "('attesa','inviato','disputa') ORDER BY id DESC LIMIT 20", (int(uid),))]
     ritiri = [dict(r) for r in con.execute(
         "SELECT id, sats, rete, txid, stato, creato FROM salvadanaio_oc_uscite "
@@ -159116,7 +159390,8 @@ async def salvadanaio_oc_acquisti(x_tg_init_data: str = Header(""),
     try:
         _tabelle_salvadanaio_oc(con)
         righe = [dict(r) for r in con.execute(
-            "SELECT id, oc_ordine, euro, fiat, metodo, recapito, stato, creato "
+            "SELECT id, oc_ordine, euro, fiat, metodo, recapito, stato, creato, "
+            "COALESCE(quanto, '') AS quanto "
             "FROM salvadanaio_oc_impegni WHERE compratore_tg=? ORDER BY id DESC "
             "LIMIT 30", (int(user["id"]),))]
     finally:
@@ -159164,7 +159439,7 @@ async def salvadanaio_oc_compra(req: Request, x_tg_init_data: str = Header(""),
             raise HTTPException(409, "Questo ordine lo paga già un altro scambio")
         p = salvadanaio_oc_prepara(con, d.get("conto"), uid, int(r["importo_sats"]),
                                    d.get("euro"), str(d.get("metodo") or ""), fee, rete,
-                                   cambio_noto_ora)
+                                   cambio_noto_ora, quanto=d.get("quanto_moneta"))
         if not salvadanaio_oc_blocca(con, p, oc_id, uid):
             con.rollback()
             raise HTTPException(409, "Questa offerta non c'è più: riprova")
