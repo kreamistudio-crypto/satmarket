@@ -1392,8 +1392,17 @@ function sezioneDiChiSono(){
     ['🧑 Di Andrea', X.andrea, '--f-zap', 'tutto il resto']];
   const larga = s => X.totale > 0 && s > 0 ? Math.min(100, s / X.totale * 100) : 0;
   const ora = new Date(X.generato * 1000).toLocaleTimeString('it-IT', {hour: '2-digit', minute: '2-digit'});
-  const parziale = X.quote_non_letti > 0
-    ? `<div class="nota" style="color:var(--urgente)">⚠️ ${fmt(X.quote_non_letti)} ${piu(X.quote_non_letti, 'indirizzo', 'indirizzi')} del wallet on-chain non ${piu(X.quote_non_letti, 'ha', 'hanno')} risposto: il totale è più basso del vero. Riprova fra poco.</div>` : '';
+  // (10 dic 2026) gli indirizzi muti della cassa comune contano come quelli delle quote
+  const muti = (X.quote_non_letti || 0) + (X.cassa_non_letti || 0);
+  const parziale = muti > 0
+    ? `<div class="nota" style="color:var(--urgente)">⚠️ ${fmt(muti)} ${piu(muti, 'indirizzo', 'indirizzi')} on-chain non ${piu(muti, 'ha', 'hanno')} risposto: il totale è più basso del vero. Riprova fra poco.</div>` : '';
+  // 🏦 LA CASSA COMUNE (10 dic 2026): appare quando nasce, col saldo e
+  // quanto ci è arrivato dal wallet delle commissioni («Sposta nella cassa»)
+  const cassa = X.cassa_indirizzi > 0 || X.cassa_spostati > 0 ? `
+      <div class="fonte"><span></span><b>🏦 Cassa comune</b><span style="text-align:right">${sats(X.cassa)}</span>
+        <div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">2 di 3, esce solo con due firme dal pannello</div></div>
+      <div class="fonte"><span></span><b>↪️ Spostati nella cassa</b><span style="text-align:right">${sats(X.cassa_spostati)}</span>
+        <div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">dal wallet delle commissioni, ${fmt(X.cassa_spostamenti)} ${piu(X.cassa_spostamenti, 'volta', 'volte')}: sono già dentro la cassa, non si contano due volte</div></div>` : '';
   return titolo + `
   <div class="carte" style="grid-template-columns:1fr">
     ${carta(sats(X.totale), `in tutto${eur(X.totale) ? ' · ' + eur(X.totale) : ''}`, X.totale == null ? 'guarda' : '')}
@@ -1419,12 +1428,12 @@ function sezioneDiChiSono(){
       <div class="fonte"><span></span><b>⛓️ Nodo, on-chain</b><span style="text-align:right">${sats(X.onchain_nodo)}</span>
         ${X.onchain_nodo_a_mano ? '<div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">scritto a mano: il nodo non lascia leggere questo saldo</div>' : ''}</div>
       <div class="fonte"><span></span><b>⛓️ Wallet on-chain delle commissioni</b><span style="text-align:right">${sats(X.quote)}</span>
-        <div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">la chiave di Barattolo, ${fmt(X.quote_indirizzi)} ${piu(X.quote_indirizzi, 'indirizzo', 'indirizzi')}</div></div>
+        <div class="nota" style="grid-column:1/-1;margin:0;font-weight:600">la chiave di Barattolo, ${fmt(X.quote_indirizzi)} ${piu(X.quote_indirizzi, 'indirizzo', 'indirizzi')}</div></div>${cassa}
     </div>
     ${parziale}
     ${X.fuori_ordini ? `<div class="nota">Fuori dal conto: ${fmt(X.fuori_ordini)} ${piu(X.fuori_ordini, 'ordine', 'ordini')} on-chain del mercatino (${fmt(X.fuori_sats)} sats) ${piu(X.fuori_ordini, 'nel suo indirizzo', 'nei loro indirizzi')} 2-di-3.</div>` : ''}
     <div class="scelte" style="margin:8px 0 0"><button onclick="caricaDiChiSono()"${caricaDCS ? ' disabled' : ''}>↻ Aggiorna</button></div>
-    <div class="nota" style="margin:6px 0 0">Conto delle ${ora}. Il nodo si rilegge ogni 5 minuti, il wallet on-chain ogni 10.</div>
+    <div class="nota" style="margin:6px 0 0">Conto delle ${ora}. Il nodo si rilegge ogni 5 minuti, il wallet on-chain${X.cassa_indirizzi > 0 ? ' e la cassa' : ''} ogni 10.</div>
   </div>`;
 }
 async function caricaInfluencer(){

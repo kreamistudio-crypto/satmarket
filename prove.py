@@ -131798,7 +131798,7 @@ def prove_di_chi_sono():
     prova("...e le quattro parti fanno il totale", d["totale"],
           d["venditori"] + d["guadagno"] + d["salvadanai"] + d["andrea"])
     prova("...la rotta li passa: la scorta dalla leva, i salvadanai dal registro",
-          True, "SALVADANAIO_VERSATI_ANDREA_SATS, salvadanai)" in pezzo("di_chi_sono_admin")
+          True, "SALVADANAIO_VERSATI_ANDREA_SATS, salvadanai," in pezzo("di_chi_sono_admin")
           and "salvadanai = _salvadanaio_tutti(con)" in pezzo("di_chi_sono_admin"))
     for buco in range(3):
         fonti = [2_397_176, 148_468, 642_631]
@@ -131859,6 +131859,51 @@ def prove_di_chi_sono():
            if p in js or p in pezzo("di_chi_sono_admin")])
     prova("...un totale che manca si scrive «—», mai 0", True,
           "s == null ? '—'" in js)
+    # 🏦 LA CASSA COMUNE (10 dic 2026, Andrea: «ci vorrà una voce dove
+    # dirà quanto abbiamo spostato»): il tasto «Sposta nella cassa» porta
+    # le quote nella cassa 2 di 3; il totale non deve scendere
+    prima = c(2_397_176, 148_468, 642_631, 1_032_262, 576_742, 642_631, 550_000)
+    dopo = c(2_397_176, 148_468, 0, 1_032_262, 576_742, 642_631, 550_000,
+             0, 0, 642_631 - 1_200)
+    prova("la cassa comune sta nel totale: dopo «Sposta nella cassa» "
+          "mancano solo i sats di rete, ad Andrea come a Barattolo",
+          (1_200, 1_200), (prima["totale"] - dopo["totale"],
+                           prima["andrea"] - dopo["andrea"]))
+    prova("...una cassa non letta fa il totale «non lo so»", (None, None),
+          (c(2_397_176, 148_468, 0, 1, 0, 0, 0, 0, 0, None)["totale"],
+           c(2_397_176, 148_468, 0, 1, 0, 0, 0, 0, 0, None)["andrea"]))
+    import sqlite3 as _sq
+    amb_c = {"sqlite3": _sq}
+    exec(pezzo("_cassa_di_chi_sono"), amb_c)
+    k = amb_c["_cassa_di_chi_sono"]
+    con = _sq.connect(":memory:")
+    prova("...prima che la cassa nasca: niente indirizzi, zero spostati",
+          {"indirizzi": [], "spostamenti": 0, "spostati": 0}, k(con))
+    con.execute("CREATE TABLE cassa_indirizzi(numero INTEGER, indirizzo TEXT)")
+    con.execute("CREATE TABLE cassa_uscite(tipo TEXT, sats INTEGER, stato TEXT)")
+    con.executemany("INSERT INTO cassa_indirizzi VALUES(?,?)",
+                    [(1, "bc1qdue"), (0, "bc1quno")])
+    con.executemany("INSERT INTO cassa_uscite VALUES(?,?,?)", [
+        ("quote", 40_000, "trasmessa"), ("quote", 2_000, "trasmessa"),
+        ("quote", 9_999, "ferma"), ("quote", 7_777, "firmata"),
+        ("ritiro", 30_000, "trasmessa")])
+    prova("...gli spostati sono le quote TRASMESSE (non le uscite, non "
+          "quelle ferme o in attesa), gli indirizzi tutti, in ordine",
+          {"indirizzi": ["bc1quno", "bc1qdue"], "spostamenti": 2,
+           "spostati": 42_000}, k(con))
+    r = pezzo("di_chi_sono_admin")
+    q = pezzo("_saldo_quote_onchain")
+    prova("...la rotta legge il saldo della cassa con la sua cache e lo "
+          "passa al conto", True,
+          'await _saldo_quote_onchain(cassa["indirizzi"], "cassa")' in r
+          and 'in_cassa["sats"])' in r and "cassa_spostati=" in r
+          and 'c[dove], c[dove + "_quando"] = dati, adesso' in q
+          and '"cassa": None, "cassa_quando": 0.0,' in _SORGENTE)
+    prova("...la pagina: la cassa e gli spostati in «Dove stanno», e gli "
+          "indirizzi muti della cassa nell'avviso del totale parziale", True,
+          "🏦 Cassa comune" in js and "↪️ Spostati nella cassa" in js
+          and "(X.cassa_non_letti || 0)" in js
+          and js.index("🏦 Cassa comune") > js.index("Dove stanno") - 10_000)
 
 
 def prove_grazie_zap():

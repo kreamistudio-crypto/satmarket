@@ -40682,6 +40682,13 @@ il foglio `estrazioneSheet`).
   file scritto sta nel repo; `prove_salvadanaio_onchain` controlla che sia
   quello di oggi e lo fa firmare davvero in node contro il server. Un
   ritocco al nucleo del telefono vuole `python genera_firma_riserva.py`.
+- LA CASSA NEL CRUSCOTTO «DI CHI SONO I SATS» (10 dic 2026, cantiere
+  cassa-cruscotto): il saldo della cassa comune (mempool sugli indirizzi di
+  `cassa_indirizzi`, `_saldo_quote_onchain(..., "cassa")`) entra nel totale
+  di `conti_di_chi_sono`; «↪️ Spostati nella cassa» = somma delle uscite
+  `tipo='quote'` trasmesse (`_cassa_di_chi_sono`). Così «Sposta nella
+  cassa» non fa scendere il totale. Il perché in CANTIERI, «La cassa
+  comune nel cruscotto».
 - LA CASSA COMUNE DI BARATTOLO (10 dic 2026, cantiere cassa-comune; card
   di Andrea «2 di 3 con carta in cassaforte» e «tre fogli offline, come le
   riserve»; il perché in CANTIERI, «La cassa comune di Barattolo»). Un 2

@@ -48807,20 +48807,26 @@ except ImportError:
 DI_CHI_SONO_QUOTE_TTL_S = 600      # mempool si richiede al piu' ogni 10 minuti
 DI_CHI_SONO_LND_TTL_S = 300        # come la cache del cruscotto
 _di_chi_sono_cache = {"quote": None, "quote_quando": 0.0,
+                      "cassa": None, "cassa_quando": 0.0,
                       "lnd": None, "lnd_quando": 0.0}
 
 
 def conti_di_chi_sono(canali, onchain_nodo, quote, venditori,
                       guadagno_ln, guadagno_oc, versati, scorta=0,
-                      salvadanai=0) -> dict:
+                      salvadanai=0, cassa=0) -> dict:
     """PURA: il conto del riquadro «🫙 Di chi sono i sats». Una fonte che
     non si e' potuta leggere (None) fa il totale None, e con lui la parte
     di Andrea: un numero che manca non si sostituisce con zero, e una
     differenza su un totale a meta' darebbe ad Andrea dei sats che non
-    ci sono."""
+    ci sono.
+    LA CASSA COMUNE (10 dic 2026, Andrea: «quando li sposteremo ci vorra'
+    una voce che dice quanto abbiamo spostato»): i sats della cassa 2 di 3
+    sono di Barattolo come quelli del wallet delle quote, e ci arrivano
+    da li' col tasto «Sposta nella cassa». Stanno nel totale, sennò lo
+    spostamento lo farebbe scendere come se i sats fossero spariti."""
     guadagno = int(guadagno_ln) + int(guadagno_oc)
-    totale = (None if None in (canali, onchain_nodo, quote)
-              else int(canali) + int(onchain_nodo) + int(quote))
+    totale = (None if None in (canali, onchain_nodo, quote, cassa)
+              else int(canali) + int(onchain_nodo) + int(quote) + int(cassa))
     # (7 dic 2026) i salvadanai degli UTENTI sono loro, come i venditori;
     # la scorta del portafoglio salvadanaio e' di Andrea, accanto alla riserva
     andrea = (None if totale is None
@@ -48891,17 +48897,34 @@ def _indirizzi_quote_barattolo(con) -> list:
     return sorted(out)
 
 
-async def _saldo_quote_onchain(indirizzi: list) -> dict:
+def _cassa_di_chi_sono(con) -> dict:
+    """La cassa comune per il riquadro: i suoi indirizzi (il saldo lo dice
+    mempool) e quanti sats ci sono arrivati dal wallet delle commissioni
+    col tasto «Sposta nella cassa» (solo le uscite trasmesse). Prima che
+    la cassa nasca le tabelle non ci sono: niente indirizzi, zero spostati."""
+    try:
+        indirizzi = [r[0] for r in con.execute(
+            "SELECT indirizzo FROM cassa_indirizzi ORDER BY numero")]
+        r = con.execute("SELECT COUNT(*), COALESCE(SUM(sats),0) FROM cassa_uscite "
+                        "WHERE tipo='quote' AND stato='trasmessa'").fetchone()
+        return {"indirizzi": indirizzi, "spostamenti": int(r[0]),
+                "spostati": int(r[1])}
+    except sqlite3.OperationalError:
+        return {"indirizzi": [], "spostamenti": 0, "spostati": 0}
+
+
+async def _saldo_quote_onchain(indirizzi: list, dove: str = "quote") -> dict:
     """Il saldo del wallet delle quote: la somma degli indirizzi, chiesti
     a mempool (dati pubblici, sola lettura) quattro alla volta. Tenuto
     dieci minuti finche' gli indirizzi sono gli stessi. Quelli che non
-    rispondono si contano: la pagina dice che il totale e' parziale."""
+    rispondono si contano: la pagina dice che il totale e' parziale.
+    `dove`: lo stesso conto per la cassa comune («cassa»), con la sua cache."""
     chiave = tuple(indirizzi)
     adesso = time.time()
     c = _di_chi_sono_cache
-    if (c["quote"] is not None and c["quote"]["chiave"] == chiave
-            and adesso - c["quote_quando"] < DI_CHI_SONO_QUOTE_TTL_S):
-        return c["quote"]
+    if (c[dove] is not None and c[dove]["chiave"] == chiave
+            and adesso - c[dove + "_quando"] < DI_CHI_SONO_QUOTE_TTL_S):
+        return c[dove]
     porta = asyncio.Semaphore(4)
 
     async def uno(a):
@@ -48920,7 +48943,7 @@ async def _saldo_quote_onchain(indirizzi: list) -> dict:
     dati = {"chiave": chiave, "sats": sum(letti), "indirizzi": len(indirizzi),
             "non_letti": len(saldi) - len(letti)}
     if not dati["non_letti"]:
-        c.update(quote=dati, quote_quando=adesso)
+        c[dove], c[dove + "_quando"] = dati, adesso
     return dati
 
 
@@ -48954,6 +48977,7 @@ async def di_chi_sono_admin(x_tg_init_data: str = Header(""),
         venditori = _venditori_da_pagare(con)
         ln, oc = _commissioni_p2p_da_sempre(con, adesso, onchain)
         indirizzi = _indirizzi_quote_barattolo(con)
+        cassa = _cassa_di_chi_sono(con)
         nostri, rimborsi = hash_nostri(con), hash_rimborsi(con)
         try:
             salvadanai = _salvadanaio_tutti(con)
@@ -48967,11 +48991,13 @@ async def di_chi_sono_admin(x_tg_init_data: str = Header(""),
                    if canali or not lnd.get("canali_motivo") else None)
     onchain_nodo = await _onchain_lnd_di_chi_sono()
     quote = await _saldo_quote_onchain(indirizzi)
+    in_cassa = await _saldo_quote_onchain(cassa["indirizzi"], "cassa")
     nodo = venditori.get("nodo") or {"ordini": 0, "sats": 0}
     fuori = venditori.get("onchain") or {"ordini": 0, "sats": 0}
     dati = conti_di_chi_sono(canali_sats, onchain_nodo["sats"], quote["sats"],
                              nodo["sats"], ln, oc, RISERVA_VERSATI_ANDREA_SATS,
-                             SALVADANAIO_VERSATI_ANDREA_SATS, salvadanai)
+                             SALVADANAIO_VERSATI_ANDREA_SATS, salvadanai,
+                             in_cassa["sats"])
     try:
         eur = await cambio_btc_eur()
     except Exception:
@@ -48983,6 +49009,9 @@ async def di_chi_sono_admin(x_tg_init_data: str = Header(""),
         onchain_nodo=onchain_nodo["sats"], onchain_nodo_a_mano=onchain_nodo["a_mano"],
         quote=quote["sats"], quote_indirizzi=quote["indirizzi"],
         quote_non_letti=quote["non_letti"],
+        cassa=in_cassa["sats"], cassa_indirizzi=in_cassa["indirizzi"],
+        cassa_non_letti=in_cassa["non_letti"],
+        cassa_spostati=cassa["spostati"], cassa_spostamenti=cassa["spostamenti"],
         fuori_ordini=fuori["ordini"], fuori_sats=fuori["sats"],
         eur_per_btc=eur, generato=adesso)
     return JSONResponse(dati, headers={"Cache-Control": "no-store"})
