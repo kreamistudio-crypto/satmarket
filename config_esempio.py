@@ -587,12 +587,12 @@ CHIAVE_CONTENUTI_DIGITALI = ""
 # pagamento protetto», e il numero che la pagina mostra viene da qui —
 # se lo cambi, cambia anche la frase che leggono gli utenti.
 GIORNI_INDIRIZZO = 10
-# Leve anti-frode, SPENTE di serie (0 = nessun limite):
-TETTO_DIGITALE_NUOVI = 0     # es. 50_000: un compratore senza acquisti
-                             # conclusi non compra digitale sopra questa
-                             # cifra (sats, sul solo articolo)
-DIGITALE_MIN_VENDITE = 0     # es. 1: per pubblicare annunci digitali
-                             # servono almeno N vendite concluse
+# Leve anti-frode, ACCESE di serie dal 10 dic 2026 (0 = nessun limite):
+TETTO_DIGITALE_NUOVI = 50_000  # un compratore senza acquisti conclusi
+                               # non compra digitale sopra questa cifra
+                               # (sats, sul solo articolo; abbonamenti esclusi)
+DIGITALE_MIN_VENDITE = 1     # per pubblicare annunci digitali servono
+                             # almeno N vendite concluse
 # UN CODICE ALLA VOLTA (16 nov 2026): da due pezzi in su (es. 10 buoni)
 # chi vende scrive un codice per riquadro e chi compra vede il successivo
 # solo dopo aver detto che il precedente funziona. In disputa i codici

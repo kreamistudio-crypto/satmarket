@@ -228830,7 +228830,10 @@ def _banco_assistente(**leve):
            # (7 dic 2026, cantiere p2p-reti-monete) le monete nuove del P2P
            "P2P_MONETE_NUOVE_ATTIVO": True,
            # (7 dic 2026 sera, cantiere ton-xrp-hype) GRAM, XRP e HYPE
-           "P2P_GRAM_XRP_HYPE_ATTIVO": True}
+           "P2P_GRAM_XRP_HYPE_ATTIVO": True,
+           # (10 dic 2026, cantiere codici-tetti) i due tetti dei codici
+           "TETTO_DIGITALE_NUOVI": 50_000, "DIGITALE_MIN_VENDITE": 1,
+           "_fmt_sats": lambda n: f"{int(n):,}".replace(",", ".")}
     CHI_GUARDA = []
     for nome in ("cambio_libero_per", "swap_per", "onchain_ammesso",
                  "swap_auto_per", "p2p_usdt_ammesso", "p2p_onchain_ammesso",

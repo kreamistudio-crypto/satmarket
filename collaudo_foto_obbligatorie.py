@@ -400,6 +400,53 @@ def collaudo_modifica():
           (400, "Operazione non permessa"), (codice, detto))
 
 
+def collaudo_guardia_digitale():
+    """LA GUARDIA DEL DIGITALE ACCESA (10 dic 2026, cantiere codici-tetti):
+    DIGITALE_MIN_VENDITE e' accesa di serie a 1. Il resto del collaudo la
+    tiene spenta (qui si provano le foto), e qui la si accende per le tre
+    domande che solo le rotte vere chiudono: chi non ha vendite non
+    pubblica un codice; l'annuncio digitale nato PRIMA della leva si
+    ritocca lo stesso; quello che DIVENTA digitale si ferma."""
+    print("\n[la guardia del digitale accesa: vendite concluse per i codici]")
+    dig = {**BASE, **STRADE["digitale"], "foto": [uri(jpeg_vero(60))]}
+    vecchio = SRV.DIGITALE_MIN_VENDITE
+    try:
+        SRV.DIGITALE_MIN_VENDITE = 0
+        codice, r = pubblica({**dig, "titolo": "Buono di prima"})
+        prima = r["id"] if codice == 200 else 0
+        prova("(un buono nato a leva spenta)", 200, codice)
+        fisico = semina("Oggetto che diventa codice")
+        SRV.DIGITALE_MIN_VENDITE = 1
+        codice, detto = pubblica({**dig, "titolo": "Buono senza vendite"})
+        prova("chi non ha vendite concluse non pubblica un codice: 400 "
+              "con la frase, e nessuna riga", (400, True, 0),
+              (codice, "vendite concluse" in str(detto),
+               len(righe_con("Buono senza vendite"))))
+        codice, detto = modifica(prima, {**dig,
+                                         "titolo": "Buono di prima ritoccato"})
+        prova("...ma il buono di prima si ritocca lo stesso",
+              (200, "Buono di prima ritoccato"),
+              (codice, riga(prima)["titolo"]))
+        codice, detto = modifica(fisico, {**dig,
+                                          "titolo": "Diventato un codice"})
+        prova("...e un annuncio che DIVENTA digitale si ferma, com'era",
+              (400, True, "Oggetto che diventa codice", "spedizione"),
+              (codice, "vendite concluse" in str(detto),
+               riga(fisico)["titolo"], riga(fisico)["consegna"]))
+        con = SRV.db()
+        con.execute("UPDATE utenti SET vendite_ok=1 WHERE tg_id=222")
+        con.commit()
+        con.close()
+        codice, r = pubblica({**dig, "titolo": "Buono con una vendita"})
+        prova("con una vendita conclusa si pubblica", 200, codice)
+    finally:
+        SRV.DIGITALE_MIN_VENDITE = vecchio
+        con = SRV.db()
+        con.execute("UPDATE utenti SET vendite_ok=0 WHERE tg_id=222")
+        con.commit()
+        con.close()
+
+
 CSV_TESTA = ("titolo;descrizione;prezzo;valuta;categoria;zona;foto;"
              "consegna;spedizione;taglia;condizione;quantita\n")
 
@@ -608,6 +655,7 @@ def main():
     collaudo_giudice()
     collaudo_pubblica()
     collaudo_modifica()
+    collaudo_guardia_digitale()
     collaudo_import_file()
     collaudo_negozio()
     collaudo_nostr()

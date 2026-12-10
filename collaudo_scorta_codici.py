@@ -298,6 +298,10 @@ def main():
     print("  LA SCORTA DI CODICI — il giro vero")
     print("=" * 58)
     avvio()
+    # il tetto del primo acquisto (acceso di serie dal 10 dic 2026) qui
+    # spento: si prova la scorta, e chi compra tre buoni non ha storia.
+    # Il tetto ha la sua scena in collaudo_codici_uno_alla_volta.
+    SRV.TETTO_DIGITALE_NUOVI = 0
     ids = semina()
     scena_guardie(ids)
     scena_un_pezzo(ids)

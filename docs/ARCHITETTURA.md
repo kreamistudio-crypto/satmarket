@@ -12581,12 +12581,21 @@
   a chiedere all'emittente quando/dove il codice è stato riscattato,
   e la precisazione che la regola «a zero prove vince chi ha
   consegnato» segue il BENE riscattabile, non il canale: vale anche
-  per un buono spedito fisicamente), e leve config SPENTE di
-  serie (default 0, pattern TETTO_SATS_ANNUNCIO):
+  per un buono spedito fisicamente), e leve config (nate SPENTE,
+  default 0; ⚠️ ACCESE DI SERIE dal 10 dic 2026, cantiere codici-tetti:
+  50.000 sats e 1 vendita, 0 = interruttore d'emergenza):
   TETTO_DIGITALE_NUOVI (compratore con acquisti_ok=0 oltre il tetto =
-  400, sul solo articolo, in compra()) e DIGITALE_MIN_VENDITE
-  (`guardia_venditore_digitale` in pubblica/modifica, riga scartata
-  nell'import CSV). I SERVIZI NON SONO PIÙ ESCLUSI (ago 2026, e questa
+  400, sul solo articolo, in compra(); gli ABBONAMENTI ne sono fuori,
+  il loro «codice» e' l'invito che fa Barattolo) e DIGITALE_MIN_VENDITE
+  (`guardia_venditore_digitale` in pubblica, in modifica SOLO per chi
+  DIVENTA digitale — chi lo era gia' si ritocca —, riga scartata
+  nell'import CSV). L'ORA E' LA PROVA (stesso cantiere): la nota di
+  apri_disputa scrive il minuto della rivelazione (con i riquadri,
+  dell'apertura del codice contestato) e della consegna, in ora di
+  Roma e UTC (`_ora_per_moderatore`), con la regola per leggerlo:
+  riscattato PRIMA della rivelazione = chi vende, DOPO = chi compra;
+  il pannello del contenuto per l'admin dice «👁 Rivelato da chi
+  compra il …». I SERVIZI NON SONO PIÙ ESCLUSI (ago 2026, e questa
   riga ROVESCIA la decisione di prodotto del lug 2026 che stava qui:
   «Barattolo vende COSE che esistono, fisiche o digitali», col prompt
   che vietava le prestazioni e `MSG_RIFIUTO_SERVIZI` che diceva «non

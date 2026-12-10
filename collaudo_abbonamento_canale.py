@@ -314,6 +314,20 @@ def scena_cassa(aid):
     prova("chi chiede tre pezzi compra un mese", 1,
           banco.riga(c["ordine_id"])["quantita"])
     db_esegui("DELETE FROM ordini")
+    # IL TETTO DEL PRIMO ACQUISTO NON TOCCA L'ABBONAMENTO (10 dic 2026,
+    # cantiere codici-tetti): il suo «codice» e' l'invito che fa
+    # Barattolo, e il primo abbonamento e' per forza di uno nuovo. Il
+    # tetto abbassato SOTTO il prezzo, a 111 senza acquisti conclusi.
+    vecchio = SRV.TETTO_DIGITALE_NUOVI
+    SRV.TETTO_DIGITALE_NUOVI = PREZZO // 4
+    try:
+        c = banco.chiama(SRV.compra, None, corpo={
+            "annuncio_id": aid, "quantita": 1, "consegna": "digitale"})
+        prova("il tetto del primo acquisto non ferma un abbonamento",
+              True, bool(c.get("ordine_id")))
+    finally:
+        SRV.TETTO_DIGITALE_NUOVI = vecchio
+    db_esegui("DELETE FROM ordini")
     alza("on-chain si rifiuta", lambda: banco.chiama(SRV.compra, None, corpo={
         "annuncio_id": aid, "consegna": "digitale", "metodo": "onchain"}),
         400, "Lightning")

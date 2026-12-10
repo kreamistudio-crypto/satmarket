@@ -1558,11 +1558,12 @@ except ImportError:
 try:
     from config import TETTO_DIGITALE_NUOVI
 except ImportError:
-    TETTO_DIGITALE_NUOVI = 0       # 0 = spento (sats, sul solo articolo)
+    # ACCESA di serie dal 10 dic 2026 (cantiere codici-tetti): 0 = spenta
+    TETTO_DIGITALE_NUOVI = 50_000  # sats, sul solo articolo
 try:
     from config import DIGITALE_MIN_VENDITE
 except ImportError:
-    DIGITALE_MIN_VENDITE = 0       # 0 = spento (vendite concluse minime)
+    DIGITALE_MIN_VENDITE = 1       # vendite concluse minime; 0 = spenta
 
 # IL DISARMO DELL'AUTO-SBLOCCO (ago 2026, decisione di Andrea): in
 # questa fase i sats non si muovono MAI senza un gesto umano. La regola
@@ -21671,6 +21672,15 @@ def _quando_link(ts: int) -> tuple:
                 time.strftime("%H:%M", t))
 
 
+def _ora_per_moderatore(ts) -> str:
+    """«il 10 dicembre alle 09:12 ora italiana (08:12 UTC)»: il minuto
+    di un fatto, per il moderatore che lo confronta con la data di
+    riscatto data dall'emittente (10 dic 2026, cantiere codici-tetti)."""
+    giorno, ora = _quando_link(ts)
+    utc = time.strftime("%H:%M", time.gmtime(int(ts)))
+    return f"il {giorno} alle {ora} ora italiana ({utc} UTC)"
+
+
 def _attesa_link(con, o, adesso: int) -> tuple:
     """LE 72 ORE. `(paga_dopo, nuova)`: paga_dopo > 0 = i sats di
     quest'ordine NON escono ancora; nuova = l'attesa nasce adesso (e va
@@ -27441,12 +27451,14 @@ async def _sped_std_su_nostr(tg_id: int, ids: list):
 
 def guardia_venditore_digitale(tg_id: int, consegna: str,
                                anche_digitale: int = 0):
-    """La leva anti-frode lato venditore (SPENTA di serie): per
-    pubblicare beni in consegna digitale servono vendite concluse.
-    Il venditore appena nato che vende «codici» e' il profilo tipico
-    della truffa a consegna immediata; con la leva a 0 non blocca
-    nessuno, si accende dal config quando servira'. Vale per il
-    digitale in QUALUNQUE forma: esclusivo o combo."""
+    """La leva anti-frode lato venditore (ACCESA di serie dal 10 dic
+    2026, a 1): per pubblicare beni in consegna digitale servono
+    vendite concluse. Il venditore appena nato che vende «codici» e'
+    il profilo tipico della truffa a consegna immediata; con la leva
+    a 0 non blocca nessuno. Vale per il digitale in QUALUNQUE forma:
+    esclusivo o combo. In modifica la chiama solo chi DIVENTA digitale
+    (vedi modifica_annuncio): chi lo vendeva gia' non resta chiuso
+    fuori dal suo annuncio il giorno che la leva si accende."""
     if (consegna != "digitale" and not anche_digitale) \
             or not DIGITALE_MIN_VENDITE:
         return
@@ -33856,6 +33868,16 @@ def numeri_assistente() -> str:
         f"riveli per segnalare che non funziona, {ORE_SILENZIO_DIGITALE} ore "
         "se è stato consegnato e non l'hai ancora aperto; poi i sats vanno "
         "a chi vende.",
+        # (10 dic 2026, cantiere codici-tetti: le due leve accese di serie)
+        "- Codici e buoni digitali al primo acquisto (chi non ha ancora "
+        "concluso nessun acquisto): "
+        + (f"al massimo {_fmt_sats(TETTO_DIGITALE_NUOVI)} sats per articolo "
+           "(gli abbonamenti ai canali non contano)."
+           if TETTO_DIGITALE_NUOVI else "nessun tetto, oggi."),
+        "- Vendere codici e buoni con la consegna digitale: "
+        + (f"servono almeno {DIGITALE_MIN_VENDITE} vendite concluse su "
+           "Barattolo (una spedizione o un ritiro in zona)."
+           if DIGITALE_MIN_VENDITE else "aperto a tutti, oggi."),
         # (16 nov 2026, cantiere codici-uno-alla-volta)
         "- Più codici nello stesso ordine (es. 10 buoni), un codice alla "
         f"volta: {si(CODICI_UNO_ALLA_VOLTA)}. Chi vende scrive un codice "
@@ -44145,7 +44167,6 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     etichetta = etichetta_da_payload(d, categoria_valida(d.get("categoria")))
     no_casa = non_spedisce_casa_da_payload(d, consegna)
     guardia_almeno_una_zona(consegna, zone, no_casa)
-    guardia_venditore_digitale(user["id"], consegna, anche_dig)
     con = db()
     a = con.execute("SELECT * FROM annunci WHERE id=? AND venditore_id=? "
                     "AND stato='attivo'", (annuncio_id, user["id"])).fetchone()
@@ -44174,6 +44195,18 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
         raise HTTPException(400, "Un'asta non si modifica: senza puntate "
                                  "puoi ritirarla e ripubblicarla, con le "
                                  "puntate è vincolante fino alla chiusura")
+    # LA GUARDIA DEL DIGITALE GUARDA CHI LO DIVENTA (10 dic 2026,
+    # cantiere codici-tetti, con DIGITALE_MIN_VENDITE accesa di serie):
+    # un annuncio che era gia' digitale prima della leva si ritocca
+    # come sempre — il prezzo, una foto — invece di diventare
+    # intoccabile. A chi lo diventa adesso, la guardia di pubblica().
+    if not (a["consegna"] == "digitale"
+            or int(_campo(a, "anche_digitale", 0) or 0)):
+        try:
+            guardia_venditore_digitale(user["id"], consegna, anche_dig)
+        except HTTPException:
+            con.close()
+            raise
     # Anche in modifica: gli storici si mettono in regola al primo
     # ritocco (condizione obbligatoria, comune vero col ritiro).
     # DOPO le guardie di proprieta'/stato: chi tocca un annuncio in
@@ -61823,14 +61856,19 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                           COMMISSIONE_PERCENTO, sconto)
     prot, totale = conto["protezione"], conto["totale"]
 
-    # La leva anti-frode del digitale (SPENTA di serie, come il tetto
-    # di rodaggio): un compratore senza acquisti conclusi non compra
+    # La leva anti-frode del digitale (ACCESA di serie dal 10 dic 2026,
+    # 50.000 sats): un compratore senza acquisti conclusi non compra
     # beni digitali sopra il tetto. Il caso del codice riscattato-e-
     # negato non si risolve, si rende antieconomico: la prima truffa
     # non puo' valere piu' del tetto. Vale sull'articolo TOTALE
     # (unitario x pezzi): il rischio e' la cifra, non il listino.
+    # L'ABBONAMENTO NO: il suo «codice» e' l'invito al canale che
+    # Barattolo stesso fa e toglie, non un buono di un emittente che
+    # si riscatta e poi si nega — e il primo acquisto di un abbonato
+    # e' per definizione quello di uno nuovo.
     if (scelta == "digitale" and TETTO_DIGITALE_NUOVI
-            and articolo > TETTO_DIGITALE_NUOVI):
+            and articolo > TETTO_DIGITALE_NUOVI
+            and not e_abbonamento(a)):
         storia = con.execute("SELECT acquisti_ok FROM utenti WHERE tg_id=?",
                              (user["id"],)).fetchone()
         if not storia or not storia["acquisti_ok"]:
@@ -117349,6 +117387,21 @@ async def apri_disputa(ordine_id: int, x_tg_init_data: str = Header(""),
             "AND disputata=1", (o["compratore_id"],)).fetchone()["n"]
         rivelato = ("contenuto RIVELATO" if o["consegnato"]
                     else "contenuto non ancora rivelato")
+        # L'ORA E' LA PROVA (10 dic 2026, cantiere codici-tetti): lo
+        # screenshot «codice gia' usato» viene uguale chiunque l'abbia
+        # usato, la DATA del riscatto che da' l'emittente no. Riscattato
+        # PRIMA della rivelazione = chi vende; DOPO = chi compra. Quindi
+        # al moderatore si scrive il minuto, nell'ora di Roma e in UTC
+        # (gli emittenti parlano l'una o l'altra). Con i riquadri conta
+        # l'apertura del codice CONTESTATO, non la prima.
+        if codice_k and int(_campo(o, "codice_aperto_il", 0) or 0):
+            rivelato += (f"; il codice {codice_k} è stato aperto "
+                         f"{_ora_per_moderatore(o['codice_aperto_il'])}")
+        elif o["consegnato"]:
+            rivelato += f" {_ora_per_moderatore(o['consegnato'])}"
+        if int(_campo(o, "spedito_il", 0) or 0):
+            rivelato += (f"; chi vende l'aveva consegnato "
+                         f"{_ora_per_moderatore(o['spedito_il'])}")
         # la foto e le correzioni sono FATTI, come per la busta: dicono
         # se il venditore ha dato qualcosa di inquadrabile e se il
         # contenuto e' cambiato prima che venisse letto. Il contenuto
@@ -117371,7 +117424,8 @@ async def apri_disputa(ordine_id: int, x_tg_init_data: str = Header(""),
             f"spediti fisicamente: il rischio sta nel bene, non nel "
             f"canale. Barattolo non può verificare i riscatti, ma tu "
             f"puoi chiedere all'emittente quando/dove il codice è "
-            f"stato riscattato."
+            f"stato riscattato: riscattato PRIMA della rivelazione = "
+            f"chi vende, DOPO = chi compra."
             f"\n📊 Dispute aperte da questo compratore, in totale: "
             f"{gia_aperte}.")
         if int(_campo(o, "codici_n", 0) or 0) > 0:

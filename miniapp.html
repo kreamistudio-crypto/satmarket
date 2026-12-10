@@ -66206,7 +66206,12 @@ function pannelloContenutoDigitale(o){
     ? (o.consegnato?`L'acquirente l'ha rivelato il ${quando}.`
        : 'In attesa che l\'acquirente lo riveli: finché non lo fa, puoi ancora correggerlo.')
       + corr + ' Puoi rileggere ciò che hai consegnato:'
-    : o.role==='admin' ? 'Il contenuto è custodito dalla piattaforma:'
+    /* al moderatore il MINUTO della rivelazione (10 dic 2026, cantiere
+       codici-tetti): e' la prova da confrontare con la data di riscatto
+       dell'emittente — prima = chi vende, dopo = chi compra */
+    : o.role==='admin' ? (quando ? `👁 Rivelato da chi compra il ${quando}. `
+                                  : 'Chi compra non l\'ha ancora rivelato. ')
+         + 'Il contenuto è custodito dalla piattaforma:'
     : quando ? `👁 Rivelato il ${quando} — la rivelazione fa da ricevuta.`
     : 'La rivelazione fa da ricevuta: il contenuto è tuo.';
   const c = digDati[o.id];

@@ -245,6 +245,25 @@ class _Link:
 
 
 # ---------------------------------------------------------------
+def scena_tetto_nuovi(aid):
+    """IL TETTO DEL PRIMO ACQUISTO (10 dic 2026, cantiere codici-tetti):
+    TETTO_DIGITALE_NUOVI acceso di serie a 50.000 sats. 111 non ha
+    acquisti conclusi; un buono e' 50.000 sats, tre sono 150.000."""
+    print("\n── 0. IL TETTO DEL PRIMO ACQUISTO ──")
+    prova("il tetto e' acceso di serie, a 50.000 sats", 50_000,
+          SRV.TETTO_DIGITALE_NUOVI)
+    alza("chi non ha mai comprato non prende tre buoni (150.000 sats)",
+         lambda: compra(aid, 3), 400, "primo acquisto")
+    oid = compra(aid, 1)
+    prova("...uno solo, 50.000 sats, sta nel tetto", "locked",
+          banco.riga(oid)["stato"])
+    db_esegui("UPDATE utenti SET acquisti_ok=1 WHERE tg_id=111")
+    oid = compra(aid, 3)
+    prova("con un acquisto concluso i tre buoni si comprano", "locked",
+          banco.riga(oid)["stato"])
+    db_esegui("UPDATE utenti SET acquisti_ok=0 WHERE tg_id=111")
+
+
 def scena_consegna(aid):
     print("\n── 1. LA CONSEGNA A RIQUADRI ──")
     oid = compra(aid)
@@ -357,6 +376,11 @@ def scena_disputa_rimborso(aid, oid):
     nota = " || ".join(banco.AVVISI)
     prova("il moderatore legge i contatori e cosa vuol dire decidere",
           True, "contestato il codice 2" in nota and "Decidi solo" in nota)
+    # L'ORA E' LA PROVA (10 dic 2026, cantiere codici-tetti)
+    prova("...e il minuto in cui il codice 2 e' stato aperto, in ora "
+          "italiana e UTC", (True, True, True),
+          ("il codice 2 è stato aperto il " in nota, "ora italiana" in nota,
+           "UTC)" in nota))
     a = leggi(oid, 999, admin=True)
     prova("il moderatore vede l'1 e il 2, mai il 3",
           [CODICI[0], CODICI[1], None], testi(a))
@@ -479,6 +503,20 @@ def scena_campo_unico(aid):
           ("ZAL-9999", "delivered", 0),
           (leggi(oid, 111)["contenuto"], banco.riga(oid)["stato"],
            banco.riga(oid)["codici_n"]))
+    # L'ORA E' LA PROVA (10 dic 2026, cantiere codici-tetti): la data di
+    # riscatto dell'emittente si confronta con QUESTO minuto
+    pulisci_giro()
+    disputa(oid)
+    nota = " || ".join(banco.AVVISI)
+    o = banco.riga(oid)
+    prova("in disputa il moderatore legge quando e' stato rivelato e "
+          "quando consegnato", (True, True),
+          (f"contenuto RIVELATO {SRV._ora_per_moderatore(o['consegnato'])}"
+           in nota,
+           f"l'aveva consegnato {SRV._ora_per_moderatore(o['spedito_il'])}"
+           in nota))
+    prova("...con la regola per leggerlo: prima = chi vende, dopo = chi "
+          "compra", True, "PRIMA della rivelazione = chi vende" in nota)
     SRV.CODICI_UNO_ALLA_VOLTA = False
     try:
         oid = compra(aid, pezzi=3)
@@ -498,6 +536,11 @@ def main():
     print("  UN CODICE ALLA VOLTA — il giro vero")
     print("=" * 66)
     avvio()
+    aid = semina()
+    scena_tetto_nuovi(aid)
+    # da qui il tetto si spegne: si provano i riquadri, e chi compra
+    # tre buoni da 50.000 sats non ha storia
+    SRV.TETTO_DIGITALE_NUOVI = 0
     aid = semina()
     oid = scena_consegna(aid)
     scena_lettura(oid)
