@@ -8622,10 +8622,22 @@
   anche l'ON-CHAIN (Andrea: «la quota deve valere anche sull'on-chain»):
   gli esiti «onchain» × il prezzo dell'ordine rilasciato
   (`_leggi_onchain_conti_p2p`, passato da conto del mese, `/influencer` e
-  cruscotto). Il primo del mese,
+  cruscotto). BARATTOLO NON CI RIMETTE MAI (10 dic 2026, cantiere
+  influencer-mai-rimetterci): la quota di una parte non supera la
+  commissione che quella parte ha lasciato (Lightning dalle cifre di
+  `p2p_conti` con ripiego su `p2p_scambi`; on-chain `quota_ricevente_sats`
+  a chi riceve, il resto a chi deposita); col riacquisto a 0%
+  (`salvadanaio_riacquisti`) i sats coperti non danno quota e il rimborso
+  si toglie; dal salvadanaio $₿aratto (`salvadanaio_impegni`,
+  `salvadanaio_oc_impegni`, «pagato») conta SOLO chi compra in euro, chi
+  vende dal salvadanaio paga 0% e non conta. Dal primo del mese,
   dalle `INFLUENCER_ORA_CONTO`, `_giro_influencer_mese` (orologio P2P)
   scrive il conto in `influencer_mesi` (PK tg_id+mese: un riavvio non ne
-  fa due) e lo manda agli admin col tasto «⚡ Paga» (`inf:paga:<tg>:<mese>`,
+  fa due) — e lo riprova a ogni battito finché manca, così un primo del
+  mese saltato si recupera al risveglio; se la coda del riacquisto ha
+  ancora scambi del mese da giudicare (`_riacquisti_in_coda_prima`)
+  aspetta, al più `INFLUENCER_ATTESA_RIACQUISTI_S` (3 giorni) dalla fine
+  del mese — e lo manda agli admin col tasto «⚡ Paga» (`inf:paga:<tg>:<mese>`,
   solo moderatori). Il tasto (`paga_referral_mese`) NON apre un tubo
   nuovo: nella stessa transazione che porta il conto da `da_pagare` a
   `pagamento` nasce una riga «da riscuotere» di `rimborsi_asta`
@@ -8645,7 +8657,9 @@
   il guadagno vero su quell'influencer, del mese e da sempre — le
   commissioni P2P pagate dai suoi invitati (`commissioni_invitati`: la
   sola metà della parte sua, cifre da `p2p_conti` con ripiego su
-  `p2p_scambi`, più l'on-chain con la quota di ogni parte) meno la sua
+  `p2p_scambi`, più l'on-chain con la quota di ogni parte, più la
+  commissione del salvadanaio di chi compra ed è suo, meno i rimborsi
+  del riacquisto dei suoi invitati; mai sotto zero) meno la sua
   quota (del mese da `conto_influencer`, dei mesi chiusi quella scritta
   in `influencer_mesi`). Accanto al nome il logo dei Consigliati della
   pagina partner PUBBLICATA del suo negozio (`logo_influencer`, nessun

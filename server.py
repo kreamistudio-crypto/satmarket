@@ -5062,6 +5062,8 @@ def link_p2p_invito(codice: str, lato: str = "") -> str:
 # del mese, dalle `INFLUENCER_ORA_CONTO`, il conto del mese prima si
 # scrive in `influencer_mesi` e arriva agli admin.
 INFLUENCER_PERCENTO_MAX = 1.5    # mai piu' della nostra meta' di commissione
+# quanto il conto del mese aspetta i rimborsi del riacquisto ancora in coda
+INFLUENCER_ATTESA_RIACQUISTI_S = 3 * 86400
 INFLUENCER_ORA_CONTO = 10        # l'ora italiana del conto, il primo del mese
 
 
@@ -5087,26 +5089,96 @@ def conto_influencer(con, tg_id: int, percento: float, dal: int,
     (dettaglio «onchain», la regola di `_p2p_onchain_segna_esiti`: dopo
     una disputa conta solo chi ha ricevuto); l'importo e' il prezzo
     dell'ordine. Senza `onchain` (un server senza on-chain) solo il
-    Lightning, come prima."""
-    righe = [(r["ordine"], int(max(0, r["sats"] or 0))) for r in con.execute(
-        "SELECT e.ordine, e.tg_id, s.sats FROM p2p_esiti e "
-        "JOIN inviti i ON i.invitato=e.tg_id AND i.invitante=? AND i.creato>=? "
-        "JOIN p2p_scambi s ON s.ordine=e.ordine "
-        "WHERE e.esito='completato' AND e.quando>=? AND e.quando<?",
-        (tg_id, int(dal), int(da), int(a))).fetchall()]
-    prezzi = {str(o.get("ordine") or ""): int(o.get("prezzo_sats") or 0)
-              for o in onchain or ()
-              if (o.get("stato") or "") == "rilasciato" and o.get("ordine")}
-    if prezzi:
-        righe += [(r["ordine"], max(0, prezzi[r["ordine"]])) for r in con.execute(
-            "SELECT e.ordine FROM p2p_esiti e "
-            "JOIN inviti i ON i.invitato=e.tg_id AND i.invitante=? AND i.creato>=? "
-            "WHERE e.esito='completato' AND e.dettaglio='onchain' "
-            "AND e.quando>=? AND e.quando<?",
-            (tg_id, int(dal), int(da), int(a))).fetchall()
-            if r["ordine"] in prezzi]
-    quota = sum(int(sats * float(percento) / 100) for _, sats in righe)
-    return len({o for o, _ in righe}), quota
+    Lightning, come prima.
+    BARATTOLO NON CI RIMETTE MAI (10 dic 2026, cantiere influencer-mai-
+    rimetterci; Andrea: «barattolo non deve mai rimetterci»):
+    - la quota di una parte non supera la commissione che QUELLA parte ci
+      ha lasciato davvero, dove le cifre si sanno (Lightning: chi compra
+      `sats - sats_compratore`, chi vende `sats_venditore - sats`;
+      on-chain: chi riceve `quota_ricevente_sats`, chi deposita il resto);
+    - IL RIACQUISTO A 0% (`salvadanaio_riacquisti`): i sats coperti dal
+      credito sono uno scambio senza commissione e non danno quota, e il
+      rimborso si toglie dalla commissione di quella parte;
+    - IL SALVADANAIO $₿ARATTO (`salvadanaio_impegni`, `salvadanaio_oc_
+      impegni`, venduti e «pagato»): conta SOLO chi compra in euro, che
+      paga la commissione; chi vende dal salvadanaio paga 0% e non conta.
+    LE CIFRE LIGHTNING dal registro (`p2p_conti`, che non si pota) e, dove
+    la riga non c'e' ancora, dalla cronaca (`p2p_scambi`, quaranta giorni),
+    come `commissioni_invitati`: un conto fatto in ritardo non perde i
+    primi giorni del mese."""
+    tg_id, dal, da, a = int(tg_id), int(dal), int(da), int(a)
+    suoi = ("JOIN inviti i ON i.invitato=e.tg_id AND i.invitante=? "
+            "AND i.creato>=? ")
+    parti = []        # (scambio, tg, ordine, sats, commissione o None)
+    for r in con.execute(
+            "SELECT e.ordine, e.tg_id, e.ruolo, COALESCE(c.sats, s.sats) AS sats, "
+            "COALESCE(c.sats_compratore, s.sats_compratore) AS sc, "
+            "COALESCE(c.sats_venditore, s.sats_venditore) AS sv FROM p2p_esiti e "
+            + suoi +
+            "LEFT JOIN p2p_scambi s ON s.ordine=e.ordine "
+            "LEFT JOIN p2p_conti c ON c.ordine=e.ordine AND c.giro=e.giro "
+            "AND c.esito='completato' "
+            "WHERE e.esito='completato' AND COALESCE(e.dettaglio,'')<>'onchain' "
+            "AND (s.ordine IS NOT NULL OR c.ordine IS NOT NULL) "
+            "AND e.quando>=? AND e.quando<?", (tg_id, dal, da, a)).fetchall():
+        sats, sc, sv = (max(0, int(r["sats"] or 0)), int(r["sc"] or 0),
+                        int(r["sv"] or 0))
+        comm = None
+        if sats > 0 and sc > 0 and sv >= sc:
+            comm = max(0, sats - sc) if r["ruolo"] in ("compra", "compratore") \
+                else max(0, sv - sats)
+        parti.append((r["ordine"], int(r["tg_id"]), r["ordine"], sats, comm))
+    righe_oc = {str(o.get("ordine") or ""): o for o in onchain or ()
+                if (o.get("stato") or "") == "rilasciato" and o.get("ordine")}
+    if righe_oc:
+        for r in con.execute(
+                "SELECT e.ordine, e.tg_id FROM p2p_esiti e " + suoi +
+                "WHERE e.esito='completato' AND e.dettaglio='onchain' "
+                "AND e.quando>=? AND e.quando<?", (tg_id, dal, da, a)).fetchall():
+            o = righe_oc.get(r["ordine"])
+            if o is None:
+                continue
+            comm = None
+            if o.get("quota_sats") is not None:
+                quota = max(0, int(o.get("quota_sats") or 0))
+                q_ric = max(0, min(quota, int(o.get("quota_ricevente_sats") or 0)))
+                if int(o.get("ricevente_id") or 0) == int(r["tg_id"]):
+                    comm = q_ric
+                elif int(o.get("depositante_id") or 0) == int(r["tg_id"]):
+                    comm = quota - q_ric
+            parti.append((r["ordine"], int(r["tg_id"]), r["ordine"],
+                          max(0, int(o.get("prezzo_sats") or 0)), comm))
+    for tab, segno in (("salvadanaio_impegni", "sd"), ("salvadanaio_oc_impegni", "sdo")):
+        try:
+            righe = con.execute(
+                f"SELECT d.id, d.compratore_tg, d.sats, d.commissione FROM {tab} d "
+                "JOIN inviti i ON i.invitato=d.compratore_tg AND i.invitante=? "
+                "AND i.creato>=? WHERE d.stato='pagato' AND d.chiuso_il>=? "
+                "AND d.chiuso_il<?", (tg_id, dal, da, a)).fetchall()
+        except sqlite3.OperationalError:
+            continue              # un server dove il salvadanaio non c'e' ancora
+        parti += [(f"{segno}:{int(r['id'])}", int(r["compratore_tg"]), "",
+                   max(0, int(r["sats"] or 0)), max(0, int(r["commissione"] or 0)))
+                  for r in righe]
+    resi = {}
+    try:
+        da_oc = {f"oc-{int(o.get('id') or 0)}": k for k, o in righe_oc.items()}
+        for r in con.execute(
+                "SELECT tg_id, ordine, coperti, rimborso FROM salvadanaio_riacquisti "
+                "WHERE coperti>0 OR rimborso>0").fetchall():
+            k = (int(r["tg_id"]), da_oc.get(r["ordine"], r["ordine"]))
+            c0, r0 = resi.get(k, (0, 0))
+            resi[k] = (c0 + int(r["coperti"] or 0), r0 + int(r["rimborso"] or 0))
+    except sqlite3.OperationalError:
+        pass                      # il riacquisto non c'e' ancora
+    quota = 0
+    for _, tg, ordine, sats, comm in parti:
+        coperti, reso = resi.get((tg, ordine), (0, 0)) if ordine else (0, 0)
+        q = int(max(0, sats - coperti) * float(percento) / 100)
+        if comm is not None:
+            q = min(q, max(0, comm - reso))
+        quota += q
+    return len({p[0] for p in parti}), quota
 
 
 def commissioni_invitati(con, tg_id: int, dal: int, da: int, a: int,
@@ -5124,7 +5196,11 @@ def commissioni_invitati(con, tg_id: int, dal: int, da: int, a: int,
     `_leggi_onchain_conti_p2p`) ha la sua quota per parte: chi deposita
     paga `quota - quota_ricevente`, chi riceve `quota_ricevente`.
     La quota dell'influencer NON e' tolta qui: la toglie chi chiama, con
-    quella davvero scritta (`influencer_mesi`, `conto_influencer`)."""
+    quella davvero scritta (`influencer_mesi`, `conto_influencer`).
+    COME IL CONTO (10 dic 2026, cantiere influencer-mai-rimetterci): anche
+    la commissione del salvadanaio $₿aratto pagata dai suoi invitati che
+    comprano in euro, e meno i rimborsi del riacquisto a 0% che i suoi
+    invitati hanno avuto. Mai sotto zero."""
     tot = 0
     for r in con.execute(
             "SELECT e.ruolo, COALESCE(c.sats, s.sats) AS sats, "
@@ -5159,7 +5235,40 @@ def commissioni_invitati(con, tg_id: int, dal: int, da: int, a: int,
                 tot += quota - q_ric
             if int(o.get("ricevente_id") or 0) in suoi:
                 tot += q_ric
-    return tot
+    suoi_sql = ("JOIN inviti i ON i.invitato=d.{} AND i.invitante=? "
+                "AND i.creato>=? ")
+    for tab, chi, quando, cifra, segno in (
+            ("salvadanaio_impegni", "compratore_tg", "chiuso_il", "commissione", 1),
+            ("salvadanaio_oc_impegni", "compratore_tg", "chiuso_il", "commissione", 1),
+            ("salvadanaio_riacquisti", "tg_id", "quando", "rimborso", -1)):
+        try:
+            tot += segno * int(con.execute(
+                f"SELECT COALESCE(SUM(d.{cifra}),0) FROM {tab} d "
+                + suoi_sql.format(chi) +
+                f"WHERE d.{quando}>=? AND d.{quando}<?"
+                + (" AND d.stato='pagato'" if segno > 0 else ""),
+                (int(tg_id), int(dal), int(da), int(a))).fetchone()[0] or 0)
+        except sqlite3.OperationalError:
+            continue              # un server dove quella tabella non c'e' ancora
+    return max(0, tot)
+
+
+def _riacquisti_in_coda_prima(fine: int, onchain=()) -> bool:
+    """La coda del riacquisto a 0% ha ancora scambi chiusi prima di `fine`
+    da giudicare? (`riacquisto_da_guardare`: quelli non ancora nel
+    registro, fermi perche' il margine non copre il rimborso.) Riacquisto
+    spento o guasto: no, il conto non si ferma per questo."""
+    try:
+        if not riacquisto_attivo():
+            return False
+        con = db()
+        try:
+            return any(int(x["quando"]) < int(fine) for x in
+                       riacquisto_da_guardare(con, int(time.time()), onchain))
+        finally:
+            con.close()
+    except Exception:
+        return False
 
 
 def logo_influencer(con, tg_id: int) -> str:
@@ -5188,12 +5297,34 @@ async def _giro_influencer_mese():
     """Un battito dell'orologio P2P: il primo del mese, dalle
     `INFLUENCER_ORA_CONTO`, il conto del mese prima di ogni influencer.
     Si scrive PRIMA di dirlo (la PK di `influencer_mesi`): un riavvio non
-    ne fa due. Un conto a zero si scrive lo stesso, e non si dice."""
+    ne fa due. Un conto a zero si scrive lo stesso, e non si dice.
+    SI RIFA' DA SOLO SE IL PRIMO E' SALTATO (10 dic 2026, cantiere
+    influencer-mai-rimetterci): non piu' «solo il giorno 1», ma ogni
+    battito dal primo alle 10 in poi finche' il conto del mese prima di
+    un influencer manca. Un server giu' quel giorno lo scrive al
+    risveglio (le cifre stanno anche nel registro: `conto_influencer`).
+    ASPETTA I RIMBORSI DEL RIACQUISTO A 0%: se la coda del riacquisto ha
+    ancora scambi del mese da giudicare (ferma per il margine), il conto
+    aspetta, al piu' INFLUENCER_ATTESA_RIACQUISTI_S dalla fine del mese
+    — pagare la quota di uno scambio che poi rendiamo e' rimetterci."""
     ora = _x_oggi_italiano()
-    if ora.day != 1 or ora.hour < INFLUENCER_ORA_CONTO:
+    if ora.day == 1 and ora.hour < INFLUENCER_ORA_CONTO:
         return
     mese, da, a = mese_precedente(ora)
+    con = db()
+    try:
+        mancano = con.execute(
+            "SELECT COUNT(*) FROM influencer f WHERE f.attivo=1 AND NOT EXISTS("
+            "SELECT 1 FROM influencer_mesi m WHERE m.tg_id=f.tg_id AND m.mese=?)",
+            (mese,)).fetchone()[0]
+    finally:
+        con.close()
+    if not mancano:
+        return
     onchain = _leggi_onchain_conti_p2p()
+    if (ora.timestamp() - a < INFLUENCER_ATTESA_RIACQUISTI_S
+            and _riacquisti_in_coda_prima(a, onchain)):
+        return
     con = db()
     nuovi = []
     try:

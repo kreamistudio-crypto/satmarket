@@ -40300,7 +40300,11 @@ def prove_influencer_referral():
         CREATE TABLE inviti(invitato INTEGER PRIMARY KEY, invitante INTEGER, creato INTEGER, via TEXT);
         CREATE TABLE p2p_esiti(tg_id INTEGER, ordine TEXT, giro INTEGER DEFAULT 0,
             esito TEXT, ruolo TEXT, quando INTEGER, dettaglio TEXT DEFAULT '');
-        CREATE TABLE p2p_scambi(ordine TEXT PRIMARY KEY, sats INTEGER);
+        CREATE TABLE p2p_scambi(ordine TEXT PRIMARY KEY, sats INTEGER,
+            sats_compratore INTEGER DEFAULT 0, sats_venditore INTEGER DEFAULT 0);
+        CREATE TABLE p2p_conti(ordine TEXT, giro INTEGER DEFAULT 0, esito TEXT,
+            sats INTEGER DEFAULT 0, sats_compratore INTEGER DEFAULT 0,
+            sats_venditore INTEGER DEFAULT 0);
         CREATE TABLE rimborsi_asta(id INTEGER PRIMARY KEY AUTOINCREMENT,
             annuncio_id INTEGER, tg_id INTEGER, puntata_id INTEGER, importo_sats INTEGER,
             motivo TEXT, stato TEXT, ordine_id INTEGER, cassaforte TEXT,
@@ -40311,7 +40315,7 @@ def prove_influencer_referral():
     c.commit()
     c.close()
 
-    amb = {"re": re, "time": time, "html": __import__("html"), "db": db,
+    amb = {"re": re, "time": time, "html": __import__("html"), "db": db, "sqlite3": _sq,
            "_fmt_sats": lambda n: f"{int(n):,}".replace(",", ".")}
     i = src.index("INFLUENCER_PERCENTO_MAX = ")
     exec(src[i:src.index("\n", src.index("INFLUENCER_ORA_CONTO = "))], amb)
@@ -40341,7 +40345,7 @@ def prove_influencer_referral():
         (11, 777, dal + 10), (12, 777, dal + 20), (13, 777, dal + 30),
         (14, 777, dal - 100),          # invitato PRIMA dell'accordo
         (21, 888, dal + 10)])          # invitato da un altro
-    c.executemany("INSERT INTO p2p_scambi VALUES(?,?)", [
+    c.executemany("INSERT INTO p2p_scambi(ordine, sats) VALUES(?,?)", [
         ("A", 100_000), ("B", 200_000), ("C", 50_000), ("D", 300_000),
         ("E", 80_000), ("F", 60_000)])
     nov = ts(2026, 11, 15)
@@ -40402,6 +40406,8 @@ def prove_influencer_referral():
         avvisi.append((testo, argomento, tastiera))
     amb["notifica_admin"] = notifica_admin
     amb["_leggi_onchain_conti_p2p"] = lambda: []
+    coda = {"v": False}           # la coda del riacquisto a 0% (sotto, al 6 bis)
+    amb["_riacquisti_in_coda_prima"] = lambda fine, oc=(): coda["v"]
     ora = {"t": _dt(2026, 12, 1, 9, 59, tzinfo=roma)}
     amb["_x_oggi_italiano"] = lambda: ora["t"]
     giro = lambda: _aio.run(amb["_giro_influencer_mese"]())
@@ -40431,6 +40437,27 @@ def prove_influencer_referral():
     ora["t"] = _dt(2026, 12, 2, 12, tzinfo=roma)
     giro()
     prova("il due del mese non rifa' niente", 1, len(avvisi))
+    # SI RIFA' DA SOLO SE IL PRIMO E' SALTATO (10 dic 2026, cantiere
+    # influencer-mai-rimetterci): il server giu' tutto il primo gennaio
+    # scrive il conto di dicembre al risveglio; con la coda del riacquisto
+    # ancora piena aspetta, al piu' tre giorni dalla fine del mese
+    coda["v"] = True
+    ora["t"] = _dt(2027, 1, 2, 12, tzinfo=roma)
+    giro()
+    c = db()
+    dic = lambda: [tuple(r) for r in c.execute(
+        "SELECT tg_id, scambi, sats, stato FROM influencer_mesi WHERE mese='2026-12' "
+        "ORDER BY tg_id")]
+    prova("il 2 gennaio, con scambi di dicembre ancora da giudicare nel riacquisto, "
+          "il conto di dicembre aspetta", [[], 1], [dic(), len(avvisi)])
+    ora["t"] = _dt(2027, 1, 4, 1, tzinfo=roma)
+    giro()
+    prova("...ma non oltre tre giorni: il 4 gennaio si scrive (lo scambio del primo "
+          "dicembre: 60.000 -> 300), una volta, e arriva agli admin",
+          [[(777, 1, 300, "da_pagare"), (888, 0, 0, "niente")], 2, True],
+          [dic(), len(avvisi), "Referral di 2026-12" in avvisi[-1][0]])
+    c.close()
+    coda["v"] = False
 
     # --- 4) IL TASTO «PAGA»: una riga del registro, una volta
     pagati = []
@@ -40888,6 +40915,153 @@ def prove_fuori_da_subito():
           p.index("fuori_da_vetrina(user") < p.index("_settimana_piena_vetrina("))
 
 
+def prove_influencer_mai_rimetterci():
+    """BARATTOLO NON CI RIMETTE MAI (10 dic 2026, cantiere influencer-mai-
+    rimetterci; Andrea: «barattolo non deve mai rimetterci»). La quota di
+    un influencer per una parte non supera la commissione che quella parte
+    ci ha lasciato; col riacquisto a 0% i sats coperti non danno quota e il
+    rimborso si toglie; dal salvadanaio $₿aratto conta solo chi compra in
+    euro (chi vende paga 0%); le cifre Lightning anche dal registro, per un
+    conto fatto in ritardo. Quel che qui si rompe in silenzio: la quota
+    piu' alta della commissione, un riacquisto pagato due volte (a lui e a
+    noi), il venditore del salvadanaio contato, una tabella del salvadanaio
+    rinominata che fa tacere il conto."""
+    print("\n[il referral non ci fa mai rimettere]")
+    import sqlite3 as _sq, tempfile as _tf, os as _os
+    from datetime import datetime as _dt
+    from zoneinfo import ZoneInfo as _Z
+    roma = _Z("Europe/Rome")
+    ts = lambda *a: int(_dt(*a, tzinfo=roma).timestamp())
+    src = _SORGENTE
+    percorso = _os.path.join(_tf.mkdtemp(), "mai.db")
+
+    def db():
+        c = _sq.connect(percorso)
+        c.row_factory = _sq.Row
+        return c
+
+    amb = {"sqlite3": _sq, "time": time, "db": db}
+    for nome in ("conto_influencer", "_tabelle_salvadanaio", "_tabelle_salvadanaio_oc",
+                 "_colonna_txid_usdt", "_colonne_guadagno", "_tabelle_riacquisto",
+                 "_colonne_salvadanaio_2di3"):
+        exec(pezzo(nome), amb)
+    c = db()
+    c.executescript("""
+        CREATE TABLE inviti(invitato INTEGER PRIMARY KEY, invitante INTEGER, creato INTEGER);
+        CREATE TABLE p2p_esiti(tg_id INTEGER, ordine TEXT, giro INTEGER DEFAULT 0,
+            esito TEXT, ruolo TEXT, quando INTEGER, dettaglio TEXT DEFAULT '');
+    """)
+    i = src.index("    CREATE TABLE IF NOT EXISTS p2p_scambi(")
+    c.executescript(src[i:src.index("    CREATE TABLE IF NOT EXISTS p2p_tolti(", i)])
+    i = src.index("    CREATE TABLE IF NOT EXISTS p2p_conti(")
+    fine = src.index(");", i)
+    c.executescript(src[i:fine + 2])
+    # le tabelle VERE del salvadanaio e del riacquisto: una colonna
+    # rinominata la' deve fare rosso qui, non zero in silenzio
+    amb["_tabelle_salvadanaio"](c)
+    amb["_tabelle_salvadanaio_oc"](c)
+    amb["_tabelle_riacquisto"](c)
+    dal, dic, gen = ts(2026, 12, 1), ts(2026, 12, 10), ts(2027, 1, 1)
+    c.executemany("INSERT INTO inviti VALUES(?,?,?)",
+                  [(11, 777, dal + 10), (12, 777, dal + 20), (99, 888, dal + 10)])
+    # LIGHTNING: (ordine, sats, al compratore, bloccati dal venditore)
+    c.executemany("INSERT INTO p2p_scambi(ordine, sats, sats_compratore, sats_venditore) "
+                  "VALUES(?,?,?,?)", [
+        ("A", 100_000, 98_500, 101_500),      # 1,5% a parte: la quota piena
+        ("B", 100_000, 99_900, 101_500),      # chi compra ha pagato 100 sats
+        ("R", 100_000, 98_500, 101_500),      # riacquisto intero
+        ("P", 100_000, 98_500, 101_500)])     # riacquisto per 40.000 sats
+    # C: la cronaca e' gia' potata, le cifre stanno solo nel registro
+    c.execute("INSERT INTO p2p_conti(ordine, giro, esito, chiuso, sats, "
+              "sats_compratore, sats_venditore) VALUES('C', 0, 'completato', ?, "
+              "200000, 197000, 203000)", (dic,))
+    c.executemany("INSERT INTO p2p_esiti(tg_id, ordine, esito, ruolo, quando, dettaglio) "
+                  "VALUES(?,?,'completato',?,?,?)", [
+        (11, "A", "compra", dic, ""), (11, "B", "compra", dic, ""),
+        (12, "C", "vende", dic, ""), (12, "R", "compra", dic, ""),
+        (11, "P", "compra", dic, ""),
+        (11, "oc-x", "compra", dic, "onchain"), (12, "oc-x", "vende", dic, "onchain"),
+        (11, "oc-y", "compra", dic, "onchain"), (12, "oc-z", "compra", dic, "onchain")])
+    oc = [{"id": 7, "ordine": "oc-x", "stato": "rilasciato", "prezzo_sats": 400_000,
+           "quota_sats": 8000, "quota_ricevente_sats": 4000,
+           "ricevente_id": 11, "depositante_id": 12},
+          {"id": 8, "ordine": "oc-y", "stato": "rilasciato", "prezzo_sats": 300_000,
+           "quota_sats": 0, "quota_ricevente_sats": 0,         # nessuna commissione
+           "ricevente_id": 11, "depositante_id": 50},
+          {"id": 9, "ordine": "oc-z", "stato": "rilasciato", "prezzo_sats": 100_000,
+           "quota_sats": 2000, "quota_ricevente_sats": 1000,   # riacquisto intero
+           "ricevente_id": 12, "depositante_id": 50}]
+    c.executemany("INSERT INTO salvadanaio_riacquisti(rif, tg_id, ordine, quando, sats, "
+                  "commissione, coperti, rimborso, motivo, creato) "
+                  "VALUES(?,?,?,?,?,?,?,?,'',?)", [
+        ("ln:R:0", 12, "R", dic, 100_000, 1500, 100_000, 1500, dic),
+        ("ln:P:0", 11, "P", dic, 100_000, 1500, 40_000, 600, dic),
+        ("oc:9", 12, "oc-9", dic, 100_000, 1000, 100_000, 1000, dic),
+        ("ln:Z:0", 11, "Z", dic, 50_000, 750, 0, 0, dic)])    # guardato, niente reso
+    # IL SALVADANAIO $₿ARATTO: (venditore, compratore, sats, commissione, stato)
+    for n, (v, k, sats, comm, stato) in enumerate([
+            (12, 11, 200_000, 3000, "pagato"),     # chi compra e' suo: 1.000
+            (11, 50, 150_000, 2250, "pagato"),     # chi VENDE e' suo: niente
+            (50, 12, 100_000, 200, "pagato"),      # commissione 200: al piu' 200
+            (50, 11, 100_000, 1500, "liberato")], 1):  # mai pagato: niente
+        c.execute("INSERT INTO salvadanaio_impegni(ordine_id, venditore_tg, compratore_tg, "
+                  "sats, commissione, euro, metodo, recapito, stato, creato, chiuso_il) "
+                  "VALUES(?,?,?,?,?,1,'SEPA Instant','x',?,?,?)",
+                  (1000 + n, v, k, sats, comm, stato, dic, dic))
+    c.execute("INSERT INTO salvadanaio_oc_impegni(oc_ordine, venditore_tg, compratore_tg, "
+              "sats, commissione, rete, euro, metodo, recapito, stato, creato, chiuso_il) "
+              "VALUES(1, 50, 12, 300000, 4500, 0, 1, 'SEPA Instant', 'x', 'pagato', ?, ?)",
+              (dic, dic))                    # on-chain, chi compra e' suo: 1.500
+    c.commit()
+    conto = lambda tg=777, p=0.5, onchain=oc: amb["conto_influencer"](
+        c, tg, p, dal, dal, gen, onchain)
+    prova("la quota di una parte non supera la sua commissione, il riacquisto toglie "
+          "i sats coperti e il rimborso, dal salvadanaio solo chi compra; il registro "
+          "copre la cronaca potata (A 500 + B 100 + C 1.000 + R 0 + P 300; on-chain "
+          "2.000 + 2.000 + 0 + 0; salvadanaio 1.000 + 200 + 1.500)",
+          (11, 500 + 100 + 1000 + 0 + 300 + 4000 + 0 + 0 + 1000 + 200 + 1500), conto())
+    prova("chi non ha invitati non prende niente, e senza on-chain resta il resto",
+          [(0, 0), (8, 500 + 100 + 1000 + 300 + 2700)],
+          [conto(888), conto(onchain=[])])
+    # IL CRUSCOTTO «CI HANNO FATTO GUADAGNARE» legge le stesse cose: la
+    # commissione del salvadanaio di chi compra ed e' suo, meno i rimborsi
+    amb["os"] = _os
+    exec(pezzo("commissioni_invitati"), amb)
+    prova("le commissioni dei suoi invitati contano il salvadanaio (3.000 + 200 + "
+          "4.500, mai quella di chi vende ne' il «liberato») e tolgono i rimborsi del "
+          "riacquisto (1.500 + 600 + 1.000); il Lightning senza cifre nel registro "
+          "resta quello di prima (A 1.500 + B 100 + C 3.000 + R 1.500 + P 1.500)",
+          (1500 + 100 + 3000 + 1500 + 1500) + (3000 + 200 + 4500) - (1500 + 600 + 1000),
+          amb["commissioni_invitati"](c, 777, dal, dal, gen))
+    # CONTROPROVA: senza riacquisto e senza tetto la stessa tabella darebbe di piu'
+    c.execute("DELETE FROM salvadanaio_riacquisti")
+    c.commit()
+    prova("...senza il riacquisto R, P e oc-z tornano a quota piena (500 + 500 + 500)",
+          (11, 8600 + 500 + 200 + 500), conto())
+    c.close()
+
+    # LA CODA DEL RIACQUISTO: il conto aspetta solo per gli scambi del mese
+    amb2 = {"time": time, "db": db}
+    exec(pezzo("_riacquisti_in_coda_prima"), amb2)
+    stato = {"attivo": True, "coda": [{"quando": gen - 5}]}
+    amb2["riacquisto_attivo"] = lambda: stato["attivo"]
+    amb2["riacquisto_da_guardare"] = lambda con, adesso, oc=(): stato["coda"]
+    f = amb2["_riacquisti_in_coda_prima"]
+    sì = f(gen, [])
+    stato["coda"] = [{"quando": gen + 5}]
+    dopo = f(gen, [])
+    stato["attivo"], stato["coda"] = False, [{"quando": gen - 5}]
+    spento = f(gen, [])
+    stato["attivo"] = True
+    amb2["riacquisto_da_guardare"] = lambda *a: 1 / 0
+    rotto = f(gen, [])
+    prova("la coda del riacquisto ferma il conto solo con scambi del mese prima; "
+          "riacquisto spento o guasto: il conto non si ferma",
+          [True, False, False, False], [sì, dopo, spento, rotto])
+    prova("il nome che il conto chiama esiste davvero nel server", [True, True],
+          ["\ndef riacquisto_da_guardare(" in src, "\ndef riacquisto_attivo(" in src])
+
+
 def prove_influencer_pannello():
     """GLI INFLUENCER DAL PANNELLO (2 dic 2026, Andrea: «inserire un nuovo
     influencer in un pannello admin dove metto username telegram o
@@ -41017,7 +41191,7 @@ def prove_influencer_pannello():
          "quota_ricevente_sats": 1500, "depositante_id": 11, "ricevente_id": 12},
         {"stato": "rilasciato", "chiuso_il": 9000, "quota_sats": 3000,
          "quota_ricevente_sats": 1500, "depositante_id": 11, "ricevente_id": 12}]
-    amb2 = {"os": os}
+    amb2 = {"os": os, "sqlite3": __import__("sqlite3")}
     for nome in ("commissioni_invitati", "_venditore_racconto", "logo_influencer"):
         exec(pezzo(nome), amb2)
     ci = amb2["commissioni_invitati"]
@@ -255446,7 +255620,7 @@ console.log(JSON.stringify(fuori));
 
 CATEGORIE = {
     "p2p": """
-    foto_doppia nome_doppio niente_bitsa gruppo_influencer influencer_referral influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
+    foto_doppia nome_doppio niente_bitsa gruppo_influencer influencer_referral influencer_mai_rimetterci influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
     controllo_fattura_p2p incasso_da_solo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
@@ -257530,7 +257704,7 @@ def main():
     print("=" * 58)
     tutte = (prove_controllo_fattura_p2p, prove_incasso_da_solo_p2p, prove_dopo_gesto_p2p, prove_contanti_a_mano, prove_luoghi_appuntamento, prove_contanti_pagina_leggera, prove_cauzione_p2p, prove_filtro_italiano, prove_autocomplete_comuni,
               prove_scambi_p2p_vecchi, prove_scambi_ovunque, prove_chiavi_parcheggiate, prove_disputa_per_sbaglio, prove_tor_chiavi_scambio, prove_chi_e_l_altro, prove_voto_dopo_concluso, prove_giro_nuovo_stesso_id, prove_ritocchi_flusso_p2p, prove_volto_card_ascolto, prove_volto_unico, prove_schermo_segue_mostro, prove_annulla_riallinea, prove_annullo_chiave_maker, prove_annullati_ritocchi, prove_orari_passi, prove_passi_dati_disputa, prove_card_annullati, prove_annullo_in_disputa, prove_dispute_p2p_moderatori, prove_moderazione_p2p, prove_chiave_moderatore_portatile, prove_chiave_moderatore_dal_conto, prove_tocco_scheda_p2p,
-              prove_testo_evento, prove_gruppo_influencer, prove_influencer_referral, prove_influencer_pannello, prove_fuori_da_subito,
+              prove_testo_evento, prove_gruppo_influencer, prove_influencer_referral, prove_influencer_mai_rimetterci, prove_influencer_pannello, prove_fuori_da_subito,
               prove_tag_commercio, prove_tag_client,
               prove_consegna_firmata,
               prove_anello, prove_categorie,
