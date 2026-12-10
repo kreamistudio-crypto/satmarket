@@ -99542,18 +99542,22 @@ function sdCreditoHTML(s){
 }
 /* PURA: l'interruttore dell'avviso «i salvadanai sono vuoti» */
 function sdAvvisiHTML(s){
-  if (!s || !s.avviso_domanda_c_e || s.solo_ritiro) return '';
-  return '<label class="sd-avvisi"><input type="checkbox"' + (s.avvisi_domanda !== false ? ' checked' : '')
-    + ' onchange="sdAvvisi(this.checked)">🔔 Avvisami quando c\'è chi vuole pagare in euro e i salvadanai sono vuoti</label>';
+  if (!s || s.solo_ritiro) return '';
+  /* ...e sotto, quello della ricarica con un tocco (10 dic 2026, testo
+     approvato da Andrea) */
+  return (s.avviso_domanda_c_e ? '<label class="sd-avvisi"><input type="checkbox"' + (s.avvisi_domanda !== false ? ' checked' : '')
+    + ' onchange="sdAvvisi(this.checked)">🔔 Avvisami quando c\'è chi vuole pagare in euro e i salvadanai sono vuoti</label>' : '')
+    + (s.avviso_ricarica_c_e ? '<label class="sd-avvisi"><input type="checkbox"' + (s.avvisi_ricarica !== false ? ' checked' : '')
+    + ' onchange="sdAvvisi(this.checked, \'ricarica\')">🔔 Avvisami quando posso ricomprare più sats di quelli che ho venduto</label>' : '');
 }
-async function sdAvvisi(acceso){
+async function sdAvvisi(acceso, quale){
   haptic();
   try {
     const r = await fetch(`${API_BASE}/salvadanaio/avvisi`, {method: 'POST',
       headers: {'X-Tg-Init-Data': authHdr(), 'Content-Type': 'application/json'},
-      body: JSON.stringify({acceso: !!acceso})});
+      body: JSON.stringify(quale === 'ricarica' ? {acceso: !!acceso, quale: 'ricarica'} : {acceso: !!acceso})});
     if (!r.ok) throw new Error('no');
-    if (sdStato) sdStato.avvisi_domanda = !!acceso;
+    if (sdStato) sdStato[quale === 'ricarica' ? 'avvisi_ricarica' : 'avvisi_domanda'] = !!acceso;
     toast(acceso ? '🔔 Avviso acceso' : '🔕 Avviso spento');
   } catch(e) {
     toast('Non sono riuscito a salvare: riprova');

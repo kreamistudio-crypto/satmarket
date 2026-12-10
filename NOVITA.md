@@ -1738,3 +1738,10 @@ frase: Quando pubblichi puoi dire fra quanti giorni spedisci: 7, 10, 14, 21 o 30
 dove: Vendi → costi di spedizione → «⏳ Spedisco entro»; nella scheda dell'articolo «🚚 Info di spedizione» e nella pagina d'acquisto la riga «⏳ Spedisce entro 10 giorni dal pagamento».
 leva: GIORNI_SPEDIZIONE_ANNUNCIO (accesa di serie)
 pubblico: sì
+
+## 2026-12-10 · ricarica-tocco
+frase: Hai venduto sats dal Salvadanaio $₿aratto? Quando nel P2P c'è un'offerta che con i tuoi euro ti ridà più sats di quelli che hai venduto, il bot te lo dice: un tocco su «🔄 Ricompra», il bonifico, e la commissione te la rendiamo nel salvadanaio.
+dove: avviso del bot «🔄 Puoi ricomprare i tuoi sats»; pagina $₿aratto → Salvadanaio → «🔔 Avvisami quando posso ricomprare più sats di quelli che ho venduto».
+leva: SALVADANAIO_RICARICA (accesa di serie)
+pubblico: no
+

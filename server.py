@@ -23080,8 +23080,10 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
         # montano il solo blocco del salvadanaio non li portano
         _riac = globals().get("salvadanaio_riacquisto_stato")
         _avv = globals().get("salvadanaio_avvisi_di")
+        _ric = globals().get("salvadanaio_ricarica_di")
         riacquisto = _riac(con, uid) if _riac else {"attivo": False}
         avvisi_domanda = _avv(con, uid) if _avv else True
+        avvisi_ricarica = _ric(con, uid) if _ric else True
         # LO SCONTO DEL PIONIERE (Andrea, 9 dic 19:05: «se e' pioniere
         # fagli vedere l'1 barrato»): lo stesso giudice del P2P
         _sc = globals().get("_sconto_p2p")
@@ -23125,7 +23127,11 @@ async def salvadanaio_stato(x_tg_init_data: str = Header(""),
             "ln": ln, "ln_solo_ritiro": not per_me, "oc": oc,
             "guadagno": guadagno, "riacquisto": riacquisto,
             "avvisi_domanda": bool(avvisi_domanda),
-            "avviso_domanda_c_e": bool(globals().get("SALVADANAIO_AVVISO_DOMANDA"))}
+            "avviso_domanda_c_e": bool(globals().get("SALVADANAIO_AVVISO_DOMANDA")),
+            # la ricarica con un tocco (10 dic 2026)
+            "avvisi_ricarica": bool(avvisi_ricarica),
+            "avviso_ricarica_c_e": bool(globals().get("SALVADANAIO_RICARICA"))
+                                   and bool(globals().get("SALVADANAIO_RIACQUISTO"))}
 
 
 @app.post("/api/salvadanaio/impostazioni")
@@ -33095,6 +33101,9 @@ async def gestisci_callback(cb: dict):
     if azione == "sdq":
         # «🔕 Non avvisarmi più» sotto «i salvadanai sono vuoti» (9 dic 2026)
         return await callback_domanda_salvadanaio(cb, token)
+    if azione == "sdr":
+        # ...e sotto «Puoi ricomprare i tuoi sats» (10 dic 2026)
+        return await callback_ricarica_salvadanaio(cb, token)
     if azione == "abs":
         # «✅ Arrivati» / «❌ Non arrivati» sotto un abbonamento pagato con
         # Satispay (solo chi vende)
@@ -50174,6 +50183,17 @@ def _leve_stato():
                          "salvadanai, chi ne ha uno vuoto lo sa dal bot (al "
                          "più una volta al giorno)",
                   spento="nessun avviso"),
+            # LA RICARICA CON UN TOCCO (10 dic 2026, ricarica-tocco)
+            _leva("Salvadanaio $₿aratto: ricarica con un tocco",
+                  "SALVADANAIO_RICARICA", SALVADANAIO_RICARICA,
+                  acceso="chi ha venduto dal salvadanaio sa dal bot quando nel "
+                         "P2P Lightning un'offerta gli ridà più sats di quelli "
+                         "venduti (al più una volta al giorno); tace se il "
+                         "riacquisto a 0% è spento",
+                  spento="nessun avviso"),
+            _leva("Salvadanaio $₿aratto: ricarica, sats in più almeno (%)",
+                  "SALVADANAIO_RICARICA_MIN", SALVADANAIO_RICARICA_MIN,
+                  spento="vale quello di serie, 1%"),
             # IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain)
             _leva("Salvadanaio di vendita on-chain",
                   "SALVADANAIO_ONCHAIN", SALVADANAIO_ONCHAIN,
@@ -159715,8 +159735,13 @@ def _tabelle_riacquisto(con) -> None:
     # l'avviso della domanda, per persona: acceso di serie, e quando e'
     # partito l'ultimo
     gia = {r[1] for r in con.execute("PRAGMA table_info(salvadanaio_conti)")}
+    # ...e quello della ricarica con un tocco (10 dic 2026): acceso di
+    # serie, quando e' partito l'ultimo e per quale offerta
     for col, tipo in (("avvisi_domanda", "INTEGER DEFAULT 1"),
-                      ("domanda_ultimo", "INTEGER DEFAULT 0")):
+                      ("domanda_ultimo", "INTEGER DEFAULT 0"),
+                      ("avvisi_ricarica", "INTEGER DEFAULT 1"),
+                      ("ricarica_ultimo", "INTEGER DEFAULT 0"),
+                      ("ricarica_ordine", "TEXT DEFAULT ''")):
         if gia and col not in gia:
             con.execute(f"ALTER TABLE salvadanaio_conti ADD COLUMN {col} {tipo}")
 
@@ -160096,11 +160121,15 @@ async def salvadanaio_avvisi(req: Request, x_tg_init_data: str = Header(""),
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     d = await leggi_json(req)
     acceso = 1 if (d or {}).get("acceso") else 0
+    # (10 dic 2026) {"quale": "ricarica"} e' l'interruttore della ricarica
+    # con un tocco; senza, quello di sempre
+    colonna = ("avvisi_ricarica" if (d or {}).get("quale") == "ricarica"
+               else "avvisi_domanda")
     con = db()
     try:
         _tabelle_salvadanaio(con)
         _tabelle_riacquisto(con)
-        cur = con.execute("UPDATE salvadanaio_conti SET avvisi_domanda=? WHERE tg_id=?",
+        cur = con.execute(f"UPDATE salvadanaio_conti SET {colonna}=? WHERE tg_id=?",
                           (acceso, int(user["id"])))
         con.commit()
     finally:
@@ -160149,6 +160178,469 @@ async def callback_domanda_salvadanaio(cb: dict, dati: str):
     await bot_api("sendMessage", {"chat_id": chat, "text": TESTO_DOMANDA_ZITTITA})
 
 
+# ═══ LA RICARICA CON UN TOCCO (10 dic 2026, cantiere ricarica-tocco;
+# idea di un utente, piano e testi approvati da Andrea) ═══
+# Chi ha venduto sats dal Salvadanaio $₿aratto ha in mano gli euro. Se nel
+# libro P2P c'e' un'offerta che con QUEGLI euro gli ridà PIU' sats di
+# quelli che ha venduto, il bot glielo dice: un tocco apre l'offerta, lui
+# la prende e fa il bonifico, e col riacquisto a 0% la sua meta' della
+# commissione gli torna nel salvadanaio. Cosi' i suoi sats crescono, e
+# SOLO se sono stati usati davvero (niente prestiti, niente interessi).
+# LE REGOLE (Andrea, 10 dic 2026):
+# • guarda SOLO chi ha ancora credito di riacquisto (le vendite degli
+#   ultimi SALVADANAIO_RIACQUISTO_GIORNI, meno quel che ha gia' ricomprato):
+#   quei sats e gli euro presi per LORO (`ricarica_residui`, nella stessa
+#   coda FIFO del credito);
+# • SOLO il libro Lightning (le offerte on-chain aspettano un si'), SOLO
+#   offerte di vendita nella stessa valuta, con un metodo con cui quella
+#   persona riceve gli euro nel salvadanaio, mai sue ne' di un suo account
+#   collegato, mai in pausa;
+# • «PIU' SATS» SI MISURA SUL PREZZO, NON SUL PREMIO: il premio dice quanto
+#   l'offerta sta sopra il mercato di ADESSO, mentre a Marco conta quanti
+#   sats riprende con gli euro di ALLORA. Se BTC e' salito, un premio piu'
+#   basso del suo puo' ridargli meno sats: qui non si avvisa;
+# • almeno SALVADANAIO_RICARICA_MIN % di sats in piu' (Andrea: 1%), al piu'
+#   un avviso al giorno a persona, e mai due volte per la stessa offerta;
+# • spento il riacquisto a 0%, la ricarica tace: il testo promette lo 0%.
+# Barattolo non tocca mai gli euro, e nessun ordine parte da solo: la
+# presa la firma il telefono (regola ferrea 2), il bonifico lo fa lui.
+try:
+    from config import SALVADANAIO_RICARICA
+    SALVADANAIO_RICARICA = bool(SALVADANAIO_RICARICA)
+except ImportError:
+    SALVADANAIO_RICARICA = True     # leva nuova, accesa di serie (regola del 14 nov)
+try:
+    from config import SALVADANAIO_RICARICA_MIN
+    SALVADANAIO_RICARICA_MIN = float(SALVADANAIO_RICARICA_MIN)
+    if not 0 < SALVADANAIO_RICARICA_MIN <= 50:
+        raise ValueError("fuori misura")
+except ImportError:
+    SALVADANAIO_RICARICA_MIN = 1.0
+except (TypeError, ValueError):
+    SALVADANAIO_RICARICA_MIN = 1.0
+    print("[salvadanaio] SALVADANAIO_RICARICA_MIN non e' una percentuale fra "
+          "0 e 50: vale quella di serie, 1%")
+SALVADANAIO_RICARICA_OGNI_S = 86400      # al piu' un avviso al giorno a persona
+SALVADANAIO_RICARICA_GIRO_S = 600        # un giro del libro ogni dieci minuti
+SALVADANAIO_RICARICA_FOTO_S = 300        # una fotografia del libro piu' vecchia non giudica
+# la valuta dell'impegno -> il cambio che il server conosce
+SALVADANAIO_RICARICA_VALUTE = {"EUR": "eur", "CHF": "chf", "USDT": "usd"}
+TASTO_RICARICA = "🔄 Ricompra"
+TASTO_RICARICA_MUTO = ("🔕 Non avvisarmi più", "cb:sdr:muto")
+TESTO_RICARICA_ZITTITA = (
+    "🔕 Fatto: non ti avviso più quando puoi ricomprare. Puoi riaccendere "
+    "l'avviso nel salvadanaio, nella pagina $₿aratto.")
+_ricarica_freno = {"giro": 0}
+
+
+def ricarica_attiva() -> bool:
+    return bool(SALVADANAIO_RICARICA) and riacquisto_attivo()
+
+
+def ricarica_residui(vendite, consumi, adesso: int, giorni: int) -> dict:
+    """PURA: i sats ancora da ricomprare e gli euro presi per loro, per
+    valuta. `vendite` = [(quando, sats, euro, fiat)] le vendite pagate dal
+    salvadanaio, `consumi` = [(quando, sats)] i sats gia' coperti dai
+    riacquisti: la STESSA coda di `riacquisto_credito` (ogni consumo prende
+    dalle vendite piu' vecchie ancora vive nel suo momento). Di una vendita
+    consumata a meta' resta meta' degli euro. Torna
+    {fiat: {"sats": n, "euro": x}}, solo le valute con sats."""
+    durata = int(giorni) * 86400
+    pezzi = []
+    for q, s, e, f in sorted(vendite or (), key=lambda v: (int(v[0]), int(v[1]))):
+        s = max(0, int(s))
+        try:
+            e = max(0.0, float(e))
+        except (TypeError, ValueError):
+            e = 0.0
+        pezzi.append([int(q), s, s, e, str(f or "EUR").upper()])
+    for q, s in sorted(consumi or ()):
+        resta = max(0, int(s))
+        for p in pezzi:
+            if resta <= 0:
+                break
+            if p[0] <= int(q) < p[0] + durata and p[1] > 0:
+                preso = min(p[1], resta)
+                p[1] -= preso
+                resta -= preso
+    fuori = {}
+    for q, resto, intero, euro, fiat in pezzi:
+        if resto <= 0 or intero <= 0 or euro <= 0 or not q <= int(adesso) < q + durata:
+            continue
+        v = fuori.setdefault(fiat, {"sats": 0, "euro": 0.0})
+        v["sats"] += resto
+        v["euro"] += euro * resto / intero
+    return fuori
+
+
+def _metodi_offerta_ricarica(metodi) -> set:
+    """PURA: i metodi di un'offerta del libro, in minuscolo; un `pm` con
+    piu' metodi separati da virgole vale per ciascuno."""
+    fuori = set()
+    for m in metodi or ():
+        for pezzo in str(m).split(","):
+            if pezzo.strip():
+                fuori.add(pezzo.strip().lower())
+    return fuori
+
+
+def ricarica_metodi_miei(metodi) -> set:
+    """PURA: i metodi del libro con cui chi ha venduto puo' pagare: quelli
+    con cui riceve gli euro nel salvadanaio, in minuscolo. Chi riceve col
+    bonifico istantaneo puo' pagare anche col bonifico normale."""
+    fuori = {str(m).strip().lower() for m in metodi or () if str(m).strip()}
+    if "sepa instant" in fuori:
+        fuori.add("sepa")
+    return fuori
+
+
+def ricarica_offerta(o: dict, euro: float, sats: int, cambio: float,
+                     metodi: set) -> dict:
+    """PURA: quanto ridarebbe un'offerta del libro (`_evento_libro_p2p`) a
+    chi ha `euro` presi per `sats` venduti, al `cambio` di adesso (valuta
+    per BTC). None se l'offerta non vale: non e' una vendita di BTC, non e'
+    nel libro, non ha un suo metodo, o la cifra non ci sta negli euro.
+    Altrimenti {"euro": cifra intera da pagare, "sats": quelli che riprende,
+    "venduti": i sats venduti per quella cifra, "guadagno": % in piu'}.
+    A cifra fissa in sats (`amt`) i sats e gli euro li dice l'offerta; a
+    mercato i sats li fa il cambio col premio dell'offerta, e chi ha piu'
+    euro del massimo dell'offerta ne usa solo una parte."""
+    try:
+        euro, sats, cambio = float(euro), int(sats), float(cambio)
+    except (TypeError, ValueError):
+        return None
+    if not o or euro <= 0 or sats <= 0 or cambio <= 0:
+        return None
+    if str(o.get("lato") or "").lower() != "sell" or o.get("stato") != "pending":
+        return None
+    if not (_metodi_offerta_ricarica(o.get("metodi")) & set(metodi or ())):
+        return None
+    try:
+        cifre = [float(x) for x in (o.get("euro") or [])]
+    except (TypeError, ValueError):
+        return None
+    if not cifre or any(c != c or c <= 0 for c in cifre):
+        return None
+    lo, hi = min(cifre), max(cifre)
+    if int(o.get("sats") or 0) > 0 or lo == hi:
+        # cifra fissa: si paga quella o niente
+        paga = lo
+        if paga > euro:
+            return None
+    else:
+        paga = float(int(min(euro, hi)))
+        if paga < lo:
+            return None
+    if paga <= 0:
+        return None
+    if int(o.get("sats") or 0) > 0:
+        presi = int(o["sats"])
+    else:
+        prezzo = cambio * (1 + float(o.get("premio") or 0) / 100)
+        if prezzo <= 0:
+            return None
+        presi = int(paga * 100_000_000 / prezzo)
+    venduti = int(round(sats * paga / euro))
+    if presi <= 0 or venduti <= 0:
+        return None
+    return {"euro": int(paga) if paga == int(paga) else round(paga, 2),
+            "sats": presi, "venduti": venduti,
+            "guadagno": (presi / venduti - 1) * 100}
+
+
+def ricarica_migliore(offerte, residui: dict, cambi: dict, metodi: set,
+                      fuori=(), minimo: float = 1.0):
+    """PURA: l'offerta che ridà di piu', fra quelle che ridanno almeno
+    `minimo` % di sats in piu' (e almeno un sat). `offerte` sono le righe di
+    `_evento_libro_p2p`, `residui` quel che dice `ricarica_residui`, `cambi`
+    {fiat: cambio}, `fuori` gli ordini da non proporre (suoi, di un account
+    collegato, in pausa). Torna (ordine, fiat, conto) o None."""
+    meglio = None
+    for o in offerte or ():
+        if not o or o.get("id") in fuori:
+            continue
+        fiat = str(o.get("fiat") or "EUR").upper()
+        r = (residui or {}).get(fiat)
+        if not r:
+            continue
+        c = ricarica_offerta(o, r["euro"], r["sats"], (cambi or {}).get(fiat, 0), metodi)
+        if not c or c["sats"] <= c["venduti"] or c["guadagno"] < float(minimo):
+            continue
+        if meglio is None or c["guadagno"] > meglio[2]["guadagno"]:
+            meglio = (o["id"], fiat, c)
+    return meglio
+
+
+def testo_ricarica(c: dict, fiat: str) -> str:
+    """PURA: l'avviso della ricarica (testo approvato da Andrea, 10 dic
+    2026)."""
+    soldi = (f"{c['euro']:g}" if isinstance(c["euro"], float) else str(int(c["euro"])))
+    segno = {"CHF": "CHF", "USDT": "USDT"}.get(str(fiat or "").upper(), "€")
+    di_piu = int(c["sats"]) - int(c["venduti"])
+    return ("🔄 <b>Puoi ricomprare i tuoi sats, e ne riprendi di più.</b>\n"
+            f"Nel P2P c'è un'offerta: con {soldi} {segno} riprendi "
+            f"{_fmt_sats(c['sats'])} sats, {_fmt_sats(di_piu)} in più dei "
+            f"{_fmt_sats(c['venduti'])} che hai venduto dal Salvadanaio $₿aratto. "
+            "Paghi 0% di commissione: te la rendiamo nel salvadanaio.\n"
+            "Fai presto: se qualcuno la prende prima, l'offerta sparisce.")
+
+
+def ricarica_vendite(con, tg_id, da: int = 0) -> list:
+    """Le vendite dal salvadanaio che danno credito (le stesse di
+    `riacquisto_vendite`) con gli euro presi e il metodo:
+    [(quando, sats, euro, fiat, metodo)]."""
+    fuori = []
+    for tab in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
+        try:
+            righe = con.execute(
+                f"SELECT sats, euro, fiat, metodo, compratore_tg, chiuso_il FROM {tab} "
+                "WHERE venditore_tg=? AND stato='pagato' AND chiuso_il>=?",
+                (int(tg_id), int(da))).fetchall()
+        except sqlite3.OperationalError:
+            continue
+        for r in righe:
+            if riacquisto_collegati(con, tg_id, r["compratore_tg"]):
+                continue
+            fuori.append((int(r["chiuso_il"] or 0), int(r["sats"] or 0),
+                          int(r["euro"] or 0), str(r["fiat"] or "EUR").upper(),
+                          str(r["metodo"] or "")))
+    return sorted(fuori)
+
+
+def ricarica_di(con, tg_id, adesso: int) -> tuple:
+    """(residui, metodi) di una persona: i sats da ricomprare con gli euro
+    presi per loro, e i metodi con cui puo' pagare (quelli delle sue
+    vendite e quelli pronti nel salvadanaio)."""
+    durata = int(SALVADANAIO_RIACQUISTO_GIORNI) * 86400
+    vendite = ricarica_vendite(con, tg_id, adesso - 2 * durata)
+    residui = ricarica_residui([v[:4] for v in vendite], riacquisto_consumi(con, tg_id),
+                               adesso, SALVADANAIO_RIACQUISTO_GIORNI)
+    metodi = [v[4] for v in vendite]
+    try:
+        c = _conto_salvadanaio(con, tg_id)
+    except sqlite3.OperationalError:
+        c = None
+    metodi += list((c or {}).get("pronti") or [])
+    return residui, ricarica_metodi_miei(metodi)
+
+
+def ricarica_destinatari(con, adesso: int) -> list:
+    """Chi guardare: ha un salvadanaio, l'avviso della ricarica acceso, non
+    e' stato avvisato nell'ultimo giorno, e ha venduto qualcosa nel tempo
+    del credito. [(tg_id, ultimo ordine avvisato)]."""
+    durata = int(SALVADANAIO_RIACQUISTO_GIORNI) * 86400
+    try:
+        righe = con.execute(
+            "SELECT tg_id, COALESCE(ricarica_ultimo,0) AS ultimo, "
+            "COALESCE(ricarica_ordine,'') AS ordine FROM salvadanaio_conti "
+            "WHERE COALESCE(avvisi_ricarica,1)=1").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    fuori = []
+    for r in righe:
+        if adesso - int(r["ultimo"]) < SALVADANAIO_RICARICA_OGNI_S:
+            continue
+        venduto = False
+        for tab in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
+            try:
+                venduto = venduto or bool(con.execute(
+                    f"SELECT 1 FROM {tab} WHERE venditore_tg=? AND stato='pagato' "
+                    "AND chiuso_il>=? LIMIT 1", (int(r["tg_id"]), adesso - durata)).fetchone())
+            except sqlite3.OperationalError:
+                pass
+        if venduto:
+            fuori.append((int(r["tg_id"]), str(r["ordine"])))
+    return fuori
+
+
+def _ricarica_offerte_ora(adesso: int):
+    """Le offerte del libro Lightning dalla fotografia, come righe di
+    `_evento_libro_p2p`, con gli autori e le pause. None se la fotografia
+    e' troppo vecchia per giudicare."""
+    F = _P2P_FOTO
+    if adesso - int(F.get("quando") or 0) > SALVADANAIO_RICARICA_FOTO_S:
+        return None
+    offerte = []
+    for ev in F.get("eventi") or []:
+        if ev.get("kind") != 38383:
+            continue
+        o = _evento_libro_p2p(ev)
+        if o and (not o["scade"] or o["scade"] > adesso):
+            offerte.append(o)
+    return offerte, dict(F.get("autori") or {}), set((F.get("pause") or {}).keys())
+
+
+async def giro_ricarica(adesso=None) -> int:
+    """Un giro della ricarica: a chi puo' ricomprare piu' sats di quelli
+    venduti, l'avviso col tasto che apre l'offerta. Torna quanti avvisi
+    sono partiti."""
+    adesso = int(adesso or time.time())
+    if not ricarica_attiva() or not _p2p_leve().get("attivo"):
+        return 0
+    ora = _ricarica_offerte_ora(adesso)
+    if not ora:
+        return 0
+    offerte, autori, pause = ora
+    cambi = {f: cambio_noto_ora(v) for f, v in SALVADANAIO_RICARICA_VALUTE.items()}
+    da_mandare = []
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        _tabelle_riacquisto(con)
+        for tg, gia in ricarica_destinatari(con, adesso):
+            residui, metodi = ricarica_di(con, tg, adesso)
+            if not residui:
+                continue
+            fuori = set(pause) | {gia}
+            fuori |= {o for o, a in autori.items() if riacquisto_collegati(con, tg, a)}
+            m = ricarica_migliore(offerte, residui, cambi, metodi, fuori,
+                                  SALVADANAIO_RICARICA_MIN)
+            if not m:
+                continue
+            ordine, fiat, conto = m
+            cur = con.execute(
+                "UPDATE salvadanaio_conti SET ricarica_ultimo=?, ricarica_ordine=? "
+                "WHERE tg_id=? AND COALESCE(ricarica_ultimo,0)<=?",
+                (adesso, ordine, tg, adesso - SALVADANAIO_RICARICA_OGNI_S))
+            if cur.rowcount:
+                con.commit()
+                da_mandare.append((tg, ordine, fiat, conto))
+    finally:
+        con.close()
+    for tg, ordine, fiat, conto in da_mandare:
+        link = _link_offerta_p2p(ordine)
+        tasti = ([(TASTO_RICARICA, link)] if link else []) + [TASTO_RICARICA_MUTO]
+        await notifica(tg, testo_ricarica(conto, fiat), tasti)
+    return len(da_mandare)
+
+
+def salvadanaio_ricarica_di(con, tg_id) -> bool:
+    """L'avviso della ricarica e' acceso per questa persona? Di serie si'."""
+    try:
+        r = con.execute("SELECT COALESCE(avvisi_ricarica,1) FROM salvadanaio_conti "
+                        "WHERE tg_id=?", (int(tg_id),)).fetchone()
+    except sqlite3.OperationalError:
+        return True
+    return True if not r else bool(int(r[0]))
+
+
+async def callback_ricarica_salvadanaio(cb: dict, dati: str):
+    """«🔕 Non avvisarmi più» sotto l'avviso della ricarica: `sdr:muto`.
+    Come quello della domanda: spegne l'avviso di CHI TOCCA, toglie il
+    tasto e lo dice. Si riaccende dal salvadanaio."""
+    chi = (cb.get("from") or {}).get("id") or 0
+    if dati != "muto" or not chi:
+        return
+    con = db()
+    try:
+        _tabelle_salvadanaio(con)
+        _tabelle_riacquisto(con)
+        con.execute("UPDATE salvadanaio_conti SET avvisi_ricarica=0 WHERE tg_id=?", (int(chi),))
+        con.commit()
+    finally:
+        con.close()
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+    if not chat:
+        return
+    tasti = [riga for riga in ((msg.get("reply_markup") or {})
+                               .get("inline_keyboard") or [])
+             if not any(str(b.get("callback_data", "")).startswith("sdr:")
+                        for b in riga)]
+    await bot_api("editMessageReplyMarkup", {
+        "chat_id": chat, "message_id": msg.get("message_id"),
+        "reply_markup": {"inline_keyboard": tasti}})
+    await bot_api("sendMessage", {"chat_id": chat, "text": TESTO_RICARICA_ZITTITA})
+
+
+# ═══ LA TASCA DEL RIACQUISTO (10 dic 2026, stesso cantiere) ═══
+# Il rimborso del riacquisto a 0% esce SEMPRE dal portafoglio Lightning
+# del salvadanaio (`giro_riacquisto`), ma la commissione di una vendita
+# ON-CHAIN va all'indirizzo on-chain di Barattolo: quella tasca non la
+# vede mai. Con tante vendite on-chain i rimborsi si fermerebbero, e i
+# moderatori lo saprebbero solo a coda gia' ferma. Adesso lo sanno PRIMA:
+# dopo ogni giro dei rimborsi si contano i rimborsi POSSIBILI (il credito
+# vivo di tutti per la meta' della commissione di chi compra, il tetto di
+# quel che si puo' rendere) contro il margine del portafoglio (quel che ha
+# oltre a quel che devono i salvadanai). Se il margine non basta, un
+# avviso coi numeri e col gesto, al piu' uno ogni sei ore. Il portafoglio
+# si ricarica solo da un wallet esterno: il nodo non puo' pagare LNbits,
+# e' lo stesso LND (come la riserva dei giroconti).
+TASCA_AVVISO_PAUSA_S = 6 * 3600
+TIMBRO_TASCA_RIACQUISTO = "avviso_tasca_riacquisto"
+
+
+def tasca_mancano(margine: int, crediti, fee) -> tuple:
+    """PURA: (possibili, mancano) — i rimborsi possibili coi `crediti` vivi
+    (sats) alla commissione `fee` (le due meta', frazione), e quanti sats
+    mancano al `margine` per coprirli tutti (0 = bastano)."""
+    try:
+        f = max(0.0, float(fee or 0))
+        m = int(margine)
+    except (TypeError, ValueError):
+        return (0, 0)
+    possibili = sum(int(max(0, int(c)) * f / 2) for c in crediti or ())
+    return (possibili, max(0, possibili - m))
+
+
+def tasca_testo(margine: int, possibili: int, mancano: int) -> str:
+    """PURA: l'avviso ai moderatori (testo approvato da Andrea, 10 dic)."""
+    return (f"🪫 <b>La tasca del riacquisto a 0% non basta.</b> Ha "
+            f"{_fmt_sats(max(0, int(margine)))} sats oltre a quel che devono i "
+            f"salvadanai, ma i rimborsi possibili sono {_fmt_sats(possibili)}: "
+            f"mancano <b>{_fmt_sats(mancano)} sats</b>. Ricaricala da un wallet "
+            "esterno, dal pannello LNbits, portafoglio del salvadanaio → Ricevi.")
+
+
+async def guarda_tasca_riacquisto(adesso=None) -> bool:
+    """Dopo il giro dei rimborsi: la tasca copre i rimborsi possibili? Se
+    no, l'avviso ai moderatori (timbro scritto prima di mandare: al piu'
+    uno ogni `TASCA_AVVISO_PAUSA_S`). Vero = avviso partito. Non solleva."""
+    try:
+        adesso = int(adesso or time.time())
+        if not riacquisto_attivo():
+            return False
+        fee = _fee_p2p_ora()
+        if fee <= 0:
+            return False
+        try:
+            ultimo = int(float(timbro_letto(TIMBRO_TASCA_RIACQUISTO) or 0))
+        except (TypeError, ValueError):
+            ultimo = 0
+        if ultimo and adesso - ultimo < TASCA_AVVISO_PAUSA_S:
+            return False
+        saldo = await salvadanaio_saldo_portafoglio()
+        if saldo is None:
+            return False
+        durata = int(SALVADANAIO_RIACQUISTO_GIORNI) * 86400
+        con = db()
+        try:
+            _tabelle_salvadanaio(con)
+            _tabelle_riacquisto(con)
+            chi = set()
+            for tab in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
+                try:
+                    chi |= {int(r[0]) for r in con.execute(
+                        f"SELECT DISTINCT venditore_tg FROM {tab} WHERE stato='pagato' "
+                        "AND chiuso_il>=?", (adesso - durata,))}
+                except sqlite3.OperationalError:
+                    pass
+            crediti = [riacquisto_credito_di(con, tg, adesso)["residuo"] for tg in sorted(chi)]
+            margine = int(saldo) - _salvadanaio_tutti(con)
+        finally:
+            con.close()
+        possibili, mancano = tasca_mancano(margine, crediti, fee)
+        if mancano <= 0:
+            return False
+        timbro_scrivi(TIMBRO_TASCA_RIACQUISTO, str(adesso))
+        await notifica_admin(tasca_testo(margine, possibili, mancano),
+                             argomento="liquidita")
+        return True
+    except Exception as e:
+        print(f"⚠️ Avviso della tasca del riacquisto non partito: {e}", flush=True)
+        return False
+
+
 async def orologio_riacquisto():
     """Ogni cinque minuti i rimborsi e gli XP. Senza la chiave del
     salvadanaio non c'e' niente da guardare."""
@@ -160160,6 +160652,16 @@ async def orologio_riacquisto():
             await giro_riacquisto()
         except Exception as e:
             print(f"⚠️ Riacquisto a 0%: giro saltato: {e}", flush=True)
+        # (10 dic 2026, ricarica-tocco) la tasca dei rimborsi, e ogni dieci
+        # minuti la ricarica con un tocco
+        await guarda_tasca_riacquisto()
+        adesso = int(time.time())
+        if adesso - _ricarica_freno["giro"] >= SALVADANAIO_RICARICA_GIRO_S:
+            _ricarica_freno["giro"] = adesso
+            try:
+                await giro_ricarica(adesso)
+            except Exception as e:
+                print(f"⚠️ Ricarica con un tocco: giro saltato: {e}", flush=True)
         try:
             await giro_xp_salvadanaio()
         except Exception as e:

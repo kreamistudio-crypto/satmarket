@@ -6777,3 +6777,17 @@ IL SALVADANAIO DI VENDITA: IL PORTAFOGLIO, LA CHIAVE E LE LEVE (4 dic
   http://127.0.0.1:5001, super utente, «Riserva giroconti» → Ricevi. I sats
   versati lì da Andrea di tasca sua restano suoi: spesi da un giroconto
   finiscono nel saldo del nodo, e nei conti del nodo vanno tolti.
+
+- LA TASCA DEL RIACQUISTO (10 dic 2026, cantiere ricarica-tocco): il
+  rimborso del riacquisto a 0% esce SEMPRE dal portafoglio LNbits del
+  salvadanaio, ma la commissione di una vendita ON-CHAIN dal salvadanaio
+  va all'indirizzo on-chain di Barattolo, non lì. Dopo ogni giro dei
+  rimborsi (ogni 5 minuti) il server conta i rimborsi POSSIBILI (credito
+  vivo di tutti × metà commissione) contro il margine del portafoglio
+  (saldo LNbits meno quel che devono i salvadanai); se non bastano, i
+  moderatori ricevono «🪫 La tasca del riacquisto a 0% non basta … mancano
+  N sats» (stanza liquidità, al più ogni 6 ore). Il gesto: ricaricare quel
+  portafoglio da un WALLET ESTERNO con almeno N sats, come la riserva
+  (stesso pannello, portafoglio del salvadanaio → Ricevi): il nodo non può
+  pagare LNbits. Quei sats sono commissioni di Barattolo che tornano
+  dentro: nei conti del nodo non sono soldi di Andrea.

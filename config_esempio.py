@@ -1752,6 +1752,12 @@ SALVADANAIO_RITIRI_AL_GIORNO = 5
 SALVADANAIO_RIACQUISTO = True
 SALVADANAIO_RIACQUISTO_GIORNI = 180
 SALVADANAIO_AVVISO_DOMANDA = True
+# LA RICARICA CON UN TOCCO (10 dic 2026): chi ha venduto dal salvadanaio
+# sa dal bot quando nel P2P Lightning un'offerta, con gli euro presi, gli
+# ridà almeno SALVADANAIO_RICARICA_MIN % di sats in più di quelli venduti
+# (al più un avviso al giorno); tace col riacquisto a 0% spento
+SALVADANAIO_RICARICA = True
+SALVADANAIO_RICARICA_MIN = 1
 # LA VERSIONE DI ALAN (7 dic 2026): il salvadanaio vende col premio, i
 # metodi e la cifra dell'ordine «Vendi BTC» di chi l'ha versato (senza un
 # ordine nel libro non vende), coi dati di «💶 Dove ricevi gli euro» del

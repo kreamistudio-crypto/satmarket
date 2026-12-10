@@ -63437,6 +63437,8 @@ LEVE_NEL_LIBRO = {
     "SALVADANAIO_ONCHAIN": "Il salvadanaio on-chain",
     "SALVADANAIO_RIACQUISTO": "IL RIACQUISTO A 0% NEL P2P",
     "SALVADANAIO_AVVISO_DOMANDA": "L'AVVISO «I SALVADANAI SONO VUOTI»",
+    "SALVADANAIO_RICARICA": "LA RICARICA CON UN TOCCO",
+    "SALVADANAIO_RICARICA_MIN": "LA RICARICA CON UN TOCCO",
     "AUTO_SBLOCCO_ATTIVO": "Oggi i sats non partono da soli",
     "CODICI_UNO_ALLA_VOLTA": "si aprono uno alla volta",
     # vendere
@@ -199425,8 +199427,10 @@ def prove_canale_admin():
           # rimborso del riacquisto a 0% che aspetta il margine
           # (9 dic 2026 notte, falsi-allarmi-doppi) uno nella moderazione:
           # il riepilogo della pulizia dei bollini a stima
+          # (10 dic 2026, ricarica-tocco) uno nella liquidita': la tasca
+          # del riacquisto che non basta
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 51,
-           "liquidita": 8, "moderazione": 38, "riepiloghi": 35}, per_stanza)
+           "liquidita": 9, "moderazione": 38, "riepiloghi": 35}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -199516,7 +199520,8 @@ def prove_canale_admin():
           "dic la foto doppia: il bollino col suo ripiego e l'ordine P2P "
           "nascosto; e il bollino del nome doppio; e il rimborso del "
           "riacquisto a 0% che aspetta il margine del salvadanaio; e il "
-          "riepilogo della pulizia dei bollini a stima)", 156,
+          "riepilogo della pulizia dei bollini a stima; dal 10 dic la tasca "
+          "del riacquisto che non basta)", 157,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -239317,6 +239322,282 @@ console.log(JSON.stringify(fuori));
     loop.close()
 
 
+def prove_ricarica_salvadanaio():
+    """LA RICARICA CON UN TOCCO e LA TASCA DEL RIACQUISTO (10 dic 2026,
+    cantiere ricarica-tocco; testi approvati da Andrea). Sul banco il
+    blocco VERO degli incentivi (dal sorgente), con un database in memoria
+    e il libro di cartone: i sats e gli euro ancora da ricomprare nella
+    coda FIFO del credito, «piu' sats» misurato sul prezzo e non sul
+    premio, la soglia dell'1%, i metodi, le offerte sue o di un account
+    collegato o in pausa, un avviso al giorno e mai due volte la stessa
+    offerta, il tasto che zittisce; poi la tasca: i rimborsi possibili
+    contro il margine, l'avviso ai moderatori una volta ogni sei ore.
+    Infine la pagina: l'interruttore nuovo e il suo POST."""
+    print("\n[la ricarica con un tocco del salvadanaio]")
+    import asyncio
+    import json as _json
+    import sqlite3 as _sq
+    import time as _time
+    import types
+    src = _SORGENTE
+    i0 = src.index("# ============ GLI INCENTIVI DEL SALVADANAIO")
+    i1 = src.index("# ============ FINE DEGLI INCENTIVI DEL SALVADANAIO", i0)
+    blocco = src[i0:i1]
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    loop = asyncio.new_event_loop()
+    gira = loop.run_until_complete
+    G = 86400
+    T0 = 1_800_000_000
+    MARCO, LUCA, GEMELLO, ALTRO = 222, 111, 444, 333
+    CAMBIO = 80_000.0        # 1 BTC = 80.000 €: l'esempio dato ad Andrea
+
+    def offerta(oid, premio=1.0, cifre=("10", "200"), metodi=("SEPA Instant",),
+                lato="sell", fiat="EUR", sats=0, stato="pending"):
+        tag = [["d", oid], ["s", stato], ["k", lato], ["f", fiat], ["amt", str(sats)],
+               ["fa", *cifre], ["pm", *metodi], ["premium", str(premio)]]
+        return {"kind": 38383, "created_at": T0, "tags": tag}
+
+    def banco(sorgente=blocco):
+        b = types.SimpleNamespace()
+        con = _sq.connect(":memory:", check_same_thread=False)
+        con.row_factory = _sq.Row
+        for t in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
+            con.execute(f"CREATE TABLE {t}(id INTEGER PRIMARY KEY, venditore_tg INTEGER, "
+                        "compratore_tg INTEGER, sats INTEGER, euro INTEGER, fiat TEXT, "
+                        "metodo TEXT, stato TEXT, chiuso_il INTEGER)")
+        con.execute("CREATE TABLE salvadanaio_conti(tg_id INTEGER PRIMARY KEY, recapiti TEXT)")
+        con.execute("CREATE TABLE salvadanaio_movimenti(id INTEGER PRIMARY KEY, tg_id INTEGER, "
+                    "sats INTEGER, tipo TEXT, rif TEXT UNIQUE)")
+        con.execute("CREATE TABLE account_insieme(chi INTEGER, altro INTEGER)")
+        b.con = con
+
+        class _Con:
+            def __getattr__(self, n):
+                return getattr(con, n)
+
+            def close(self):
+                pass
+        b.bot, b.admin, b.timbri, b.api = [], [], {}, []
+        b.saldo = [1_000_000]
+        b.foto = {"quando": T0, "eventi": [], "autori": {}, "pause": {}}
+
+        async def notifica(tg, testo, bottone=None):
+            b.bot.append((tg, testo, bottone))
+
+        async def notifica_admin(testo, argomento=None, **k):
+            b.admin.append((testo, argomento))
+
+        async def salvadanaio_saldo_portafoglio():
+            return b.saldo[0]
+
+        async def bot_api(metodo, dati):
+            b.api.append((metodo, dati))
+
+        amb = {"sqlite3": _sq, "time": _time, "__name__": "banco", "re": re, "json": _json,
+               "_fmt_sats": lambda n: f"{int(n):,}".replace(",", "."),
+               "data_ferie": lambda ts: "x",
+               "_salvadanaio_chiave": lambda: True,
+               "_salvadanaio_movimento": lambda *a: True,
+               "salvadanaio_saldo": lambda c, tg: 0,
+               "_salvadanaio_tutti": lambda c: int(c.execute(
+                   "SELECT COALESCE(SUM(sats),0) FROM salvadanaio_movimenti").fetchone()[0]),
+               "salvadanaio_saldo_portafoglio": salvadanaio_saldo_portafoglio,
+               "_tabelle_salvadanaio": lambda c: None,
+               "db": lambda: _Con(),
+               "notifica": notifica, "notifica_admin": notifica_admin, "bot_api": bot_api,
+               "timbro_letto": lambda n: b.timbri.get(n, ""),
+               "timbro_scrivi": lambda n, v: b.timbri.__setitem__(n, v),
+               "_fee_p2p_ora": lambda: 0.03,
+               "_p2p_leve": lambda: {"attivo": True},
+               "_P2P_FOTO": b.foto,
+               "cambio_noto_ora": lambda v="eur": {"eur": CAMBIO, "chf": 70_000.0}.get(v, 0.0),
+               "_link_offerta_p2p": lambda o: f"https://barattolo.store/p2p?ordine={o}",
+               "_conto_salvadanaio": lambda c, tg: {"pronti": b.pronti.get(tg, [])},
+               "salvadanaio_chi_vende": lambda tg: True,
+               "app": types.SimpleNamespace(post=lambda *a, **k: (lambda f: f),
+                                            get=lambda *a, **k: (lambda f: f),
+                                            on_event=lambda *a, **k: (lambda f: f))}
+        b.pronti = {}
+        for nome in ("Header", "Cookie"):
+            amb[nome] = lambda *a, **k: None
+        amb["Request"] = object
+        exec(pezzo("con_articolo"), amb)
+        exec(pezzo("_evento_libro_p2p"), amb)
+        exec(sorgente, amb)
+        amb["SALVADANAIO_RIACQUISTO_GIORNI"] = 180
+        amb["_tabelle_riacquisto"](con)
+        b.amb = amb
+        return b
+
+    def vendita(b, sats, euro, quando, chi=MARCO, compratore=LUCA, fiat="EUR",
+                metodo="SEPA Instant", tab="salvadanaio_impegni", stato="pagato"):
+        b.con.execute(f"INSERT INTO {tab}(venditore_tg, compratore_tg, sats, euro, fiat, "
+                      "metodo, stato, chiuso_il) VALUES(?,?,?,?,?,?,?,?)",
+                      (chi, compratore, sats, euro, fiat, metodo, stato, quando))
+        b.con.commit()
+
+    def conto(b, tg=MARCO):
+        b.con.execute("INSERT OR IGNORE INTO salvadanaio_conti(tg_id, recapiti) VALUES(?, '{}')", (tg,))
+        b.con.commit()
+
+    # --- i residui: la coda FIFO del credito, con gli euro --------------
+    b = banco()
+    A = b.amb
+    res = A["ricarica_residui"]
+    prova("una vendita intera: i suoi sats e i suoi euro",
+          {"EUR": {"sats": 100_000, "euro": 84.0}}, res([(T0, 100_000, 84, "EUR")], [], T0 + G, 180))
+    prova("un riacquisto consuma la vendita PIU' VECCHIA, e di quella a meta' resta meta' degli euro",
+          {"EUR": {"sats": 150_000, "euro": 142.0}},
+          res([(T0, 100_000, 84, "EUR"), (T0 + G, 100_000, 100, "EUR")], [(T0 + 2 * G, 50_000)],
+              T0 + 3 * G, 180))
+    prova("...valute separate, e il 181esimo giorno la vendita non conta piu'",
+          [{"EUR": {"sats": 100_000, "euro": 84.0}, "CHF": {"sats": 50_000, "euro": 40.0}}, {}],
+          [res([(T0, 100_000, 84, "EUR"), (T0, 50_000, 40, "chf")], [], T0 + G, 180),
+           res([(T0, 100_000, 84, "EUR")], [], T0 + 180 * G, 180)])
+
+    # --- un'offerta: «piu' sats» sul prezzo, non sul premio ------------
+    of = lambda ev, euro=84.0, sats=100_000, cambio=CAMBIO, metodi=("sepa instant",): \
+        A["ricarica_offerta"](A["_evento_libro_p2p"](ev), euro, sats, cambio, set(metodi))
+    c = of(offerta("o1", premio=1.0))
+    prova("l'esempio di Andrea: 84 € a +1% con BTC a 80.000 € danno 103.960 sats contro 100.000 venduti",
+          (84, 103_960, 100_000, True), (c["euro"], c["sats"], c["venduti"], 3.9 < c["guadagno"] < 4.0))
+    c = of(offerta("o1", premio=1.0), cambio=CAMBIO * 1.05)
+    prova("...ma se BTC e' salito del 5%, lo stesso +1% ne da' MENO: niente avviso", True,
+          c["sats"] < c["venduti"])
+    c = of(offerta("o1", premio=1.0, cifre=("10", "50")))
+    prova("una cifra piu' grande del massimo dell'offerta: se ne usa una parte, e i sats venduti in proporzione",
+          (50, 61_881, 59_524), (c["euro"], c["sats"], c["venduti"]))
+    prova("fuori: minimo sopra i miei euro, offerta di acquisto, non nel libro, metodo che non ho",
+          [None, None, None, None],
+          [of(offerta("o1", cifre=("100", "200"))), of(offerta("o1", lato="buy")),
+           of(offerta("o1", stato="in-progress")), of(offerta("o1", metodi=("Revolut",)))])
+    c = of(offerta("o1", cifre=("80",), sats=104_000))
+    prova("a cifra fissa in sats: quelli dell'offerta, se i miei euro bastano", (80, 104_000, 95_238),
+          (c["euro"], c["sats"], c["venduti"]))
+    prova("...e una cifra fissa in euro piu' grande dei miei: fuori", None,
+          of(offerta("o1", cifre=("90",))))
+    prova("i metodi: «SEPA Instant» vale anche il bonifico normale, e un pm con le virgole conta ognuno",
+          [True, True],
+          ["sepa" in A["ricarica_metodi_miei"](["SEPA Instant"]),
+           of(offerta("o1", metodi=("Revolut,SEPA",)), metodi=A["ricarica_metodi_miei"](["SEPA Instant"])) is not None])
+
+    # --- la migliore, con la soglia -----------------------------------
+    offerte = [A["_evento_libro_p2p"](e) for e in (
+        offerta("o1", premio=3.5), offerta("o2", premio=2.0), offerta("o3", premio=4.6))]
+    residui = {"EUR": {"sats": 100_000, "euro": 84.0}}
+    cambi = {"EUR": CAMBIO}
+    m = A["ricarica_migliore"](offerte, residui, cambi, {"sepa instant"}, (), 1.0)
+    prova("vince l'offerta che ridà di piu' (+2%), e quella a +4,6% resta sotto l'1%", "o2", m and m[0])
+    prova("...e l'offerta migliore che e' fuori (sua, collegata, in pausa) lascia la seconda", "o1",
+          (A["ricarica_migliore"](offerte, residui, cambi, {"sepa instant"}, {"o2"}, 1.0) or [None])[0])
+    prova("...con la soglia al 3% nessuna", None,
+          A["ricarica_migliore"](offerte, residui, cambi, {"sepa instant"}, (), 3.0))
+    c = {"euro": 84, "sats": 102_000, "venduti": 100_000, "guadagno": 2.0}
+    prova("il testo approvato da Andrea", (
+        "🔄 <b>Puoi ricomprare i tuoi sats, e ne riprendi di più.</b>\n"
+        "Nel P2P c'è un'offerta: con 84 € riprendi 102.000 sats, 2.000 in più dei 100.000 "
+        "che hai venduto dal Salvadanaio $₿aratto. Paghi 0% di commissione: te la rendiamo "
+        "nel salvadanaio.\nFai presto: se qualcuno la prende prima, l'offerta sparisce."),
+        A["testo_ricarica"](c, "EUR"))
+    prova("...in franchi dice CHF", True, "con 84 CHF riprendi" in A["testo_ricarica"](c, "CHF"))
+
+    # --- il giro ----------------------------------------------------------
+    b = banco()
+    A = b.amb
+    conto(b)
+    conto(b, ALTRO)
+    vendita(b, 100_000, 84, T0)
+    vendita(b, 50_000, 40, T0, chi=ALTRO, metodo="Revolut")         # altro metodo
+    vendita(b, 70_000, 60, T0, compratore=GEMELLO, stato="liberato")  # mai pagata
+    b.foto["eventi"] = [offerta("buono", premio=1.0), offerta("mio", premio=-5.0),
+                        offerta("gemello", premio=-4.0), offerta("pausa", premio=-3.0)]
+    b.foto["autori"] = {"mio": MARCO, "gemello": GEMELLO}
+    b.foto["pause"] = {"pausa": True}
+    b.con.execute("INSERT INTO account_insieme VALUES(?,?)", (MARCO, GEMELLO))
+    b.con.commit()
+    def giro(quando):
+        b.foto["quando"] = quando          # la fotografia del libro e' fresca
+        return gira(A["giro_ricarica"](quando))
+    n = giro(T0 + G)
+    prova("il giro avvisa Marco una volta, sull'offerta buona: non la sua, non del gemello, non in pausa; "
+          "ALTRO no (riceve con Revolut)", (1, MARCO, True), (n, b.bot[0][0], "con 84 € riprendi 103.960 sats" in b.bot[0][1]))
+    prova("...coi due tasti: «🔄 Ricompra» apre l'offerta, «🔕 Non avvisarmi più» al bot",
+          [("🔄 Ricompra", "https://barattolo.store/p2p?ordine=buono"), ("🔕 Non avvisarmi più", "cb:sdr:muto")],
+          b.bot[0][2])
+    prova("un secondo giro nello stesso giorno tace", 0, giro(T0 + G + 3600))
+    prova("...e il giorno dopo tace lo stesso se l'offerta e' la stessa", 0, giro(T0 + 2 * G + 60))
+    b.foto["eventi"].append(offerta("nuova", premio=0.5))
+    prova("...ma un'offerta nuova si', il giorno dopo", (1, "https://barattolo.store/p2p?ordine=nuova"),
+          (giro(T0 + 2 * G + 120), b.bot[-1][2][0][1]))
+    b.foto["eventi"].append(offerta("altra", premio=0.2))
+    b.foto["quando"] = T0 + 3 * G
+    prova("una fotografia del libro piu' vecchia di cinque minuti non giudica", 0,
+          gira(A["giro_ricarica"](T0 + 3 * G + 301)))
+    A["SALVADANAIO_RIACQUISTO"] = False
+    prova("a riacquisto spento la ricarica tace (il testo promette lo 0%)", 0, giro(T0 + 4 * G))
+    A["SALVADANAIO_RIACQUISTO"] = True
+    gira(A["callback_ricarica_salvadanaio"]({"from": {"id": MARCO}, "message": {
+        "chat": {"id": MARCO}, "message_id": 5, "reply_markup": {"inline_keyboard": [
+            [{"text": "🔄 Ricompra", "url": "x"}], [{"text": "🔕", "callback_data": "sdr:muto"}]]}}}, "muto"))
+    prova("il tasto zittisce: l'avviso si spegne, il tasto sparisce, il bot lo dice",
+          (False, [[{"text": "🔄 Ricompra", "url": "x"}]], A["TESTO_RICARICA_ZITTITA"]),
+          (A["salvadanaio_ricarica_di"](b.con, MARCO), b.api[0][1]["reply_markup"]["inline_keyboard"],
+           b.api[1][1]["text"]))
+    prova("...e da spento non avvisa piu', anche col libro che conviene", 0, giro(T0 + 5 * G))
+    prova("gestisci_callback smista «sdr» alla ricarica", True,
+          'if azione == "sdr":' in src and "callback_ricarica_salvadanaio(cb, token)" in src)
+
+    # --- la tasca del riacquisto ------------------------------------------
+    prova("i rimborsi possibili: la meta' della commissione sul credito vivo; mancano solo oltre il margine",
+          [(4_500, 0), (4_500, 1_500), (0, 0)],
+          [A["tasca_mancano"](5_000, [100_000, 200_000], 0.03),
+           A["tasca_mancano"](3_000, [100_000, 200_000], 0.03),
+           A["tasca_mancano"](3_000, [], 0.03)])
+    b = banco()
+    A = b.amb
+    vendita(b, 100_000, 84, T0, tab="salvadanaio_oc_impegni")   # on-chain: la tasca LN non vede la commissione
+    vendita(b, 200_000, 160, T0)
+    b.con.execute("INSERT INTO salvadanaio_movimenti(tg_id, sats, tipo, rif) VALUES(?,?,?,?)",
+                  (MARCO, 1_000_000 - 2_000, "versato", "v"))
+    b.con.commit()
+    prova("margine 2.000 sats, rimborsi possibili 4.500: l'avviso coi numeri, nella stanza della liquidita'",
+          (True, [("🪫 <b>La tasca del riacquisto a 0% non basta.</b> Ha 2.000 sats oltre a quel "
+                   "che devono i salvadanai, ma i rimborsi possibili sono 4.500: mancano <b>2.500 "
+                   "sats</b>. Ricaricala da un wallet esterno, dal pannello LNbits, portafoglio "
+                   "del salvadanaio → Ricevi.", "liquidita")]),
+          (gira(A["guarda_tasca_riacquisto"](T0 + G)), b.admin))
+    prova("...non si ripete prima di sei ore, si' dopo", [False, True],
+          [gira(A["guarda_tasca_riacquisto"](T0 + G + 3600)),
+           gira(A["guarda_tasca_riacquisto"](T0 + G + 6 * 3600 + 1))])
+    b.saldo[0] = 1_000_000 + 10_000
+    b.timbri.clear()
+    prova("...e col margine che basta tace", False, gira(A["guarda_tasca_riacquisto"](T0 + 2 * G)))
+    prova("l'orologio guarda la tasca dopo i rimborsi, e la ricarica ogni dieci minuti", True,
+          "await guarda_tasca_riacquisto()" in blocco
+          and "SALVADANAIO_RICARICA_GIRO_S" in pezzo_js(blocco, "async def orologio_riacquisto(", "\n\n\n"))
+
+    # --- controprove ---------------------------------------------------------
+    rotto = blocco.replace("if not c or c[\"sats\"] <= c[\"venduti\"] or c[\"guadagno\"] < float(minimo):",
+                           "if not c:")
+    prova("controprova: il banco se ne accorge se la soglia sparisce", True, rotto != blocco)
+    b = banco(rotto)
+    m = b.amb["ricarica_migliore"](offerte, residui, cambi, {"sepa instant"}, (), 3.0)
+    prova("...e senza soglia la soglia del 3% lascerebbe passare il +2%", "o2", m and m[0])
+    rotto = blocco.replace("possibili = sum(int(max(0, int(c)) * f / 2) for c in crediti or ())",
+                           "possibili = 0")
+    prova("controprova: la tasca che non conta i crediti non avviserebbe mai", (True, (0, 0)),
+          (rotto != blocco, banco(rotto).amb["tasca_mancano"](3_000, [100_000, 200_000], 0.03)))
+
+    # --- la pagina e il server ---------------------------------------------
+    prova("l'interruttore nuovo col testo approvato, il POST con quale=ricarica, lo stato dal server",
+          [True, True, True, True],
+          ["🔔 Avvisami quando posso ricomprare più sats di quelli che ho venduto</label>" in mini,
+           "{acceso: !!acceso, quale: 'ricarica'}" in mini,
+           '"avvisi_ricarica": bool(avvisi_ricarica),' in src,
+           'colonna = ("avvisi_ricarica" if (d or {}).get("quale") == "ricarica"' in src])
+    loop.close()
+
+
 def prove_salvadanaio_onchain():
     """IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain;
     piano in sette punti approvato da Andrea, tetto 1.000.000 sats a
@@ -253960,7 +254241,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain incentivi_salvadanaio sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain incentivi_salvadanaio ricarica_salvadanaio sbaratto_usdt link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -256252,6 +256533,7 @@ def main():
     prove_salvadanaio,
     prove_salvadanaio_onchain,
     prove_incentivi_salvadanaio,
+    prove_ricarica_salvadanaio,
     prove_sbaratto_usdt,
     prove_link_pagamento,
     prove_non_hai_sats_onchain,

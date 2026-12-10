@@ -40476,6 +40476,25 @@ il foglio `estrazioneSheet`).
   (il foglio del recapito dopo il blocco); sul server arriva solo quel che
   il salvadanaio deve dare a chi paga. Il perché: CANTIERI, «Il salvadanaio
   nella versione di Alan».
+- LA RICARICA CON UN TOCCO (10 dic 2026, cantiere ricarica-tocco): leve
+  `SALVADANAIO_RICARICA` (accesa, tace col riacquisto spento) e
+  `SALVADANAIO_RICARICA_MIN` (1%). Nel blocco degli incentivi: ogni dieci
+  minuti (`orologio_riacquisto`, `giro_ricarica`) per chi ha venduto nel
+  tempo del credito (`ricarica_destinatari`) si prendono sats ed euro
+  ancora da ricomprare nella coda FIFO del credito (`ricarica_vendite`,
+  `ricarica_residui` PURA) e le offerte `sell` della fotografia del libro
+  Lightning (`_P2P_FOTO`, non oltre 5 minuti; `_evento_libro_p2p`), e
+  `ricarica_migliore`/`ricarica_offerta` (PURE) scelgono quella che ridà
+  piu' sats AL CAMBIO DI ADESSO (non il premio), almeno la soglia, fuori le
+  sue, dei collegati, in pausa e l'ultima avvisata. Un avviso al giorno
+  (`salvadanaio_conti.ricarica_ultimo`/`ricarica_ordine`), tasti «🔄
+  Ricompra» (`_link_offerta_p2p`) e `cb:sdr:muto`
+  (`callback_ricarica_salvadanaio`, colonna `avvisi_ricarica`, interruttore
+  nel cassetto via `/api/salvadanaio/avvisi` con `quale`). LA TASCA:
+  `guarda_tasca_riacquisto` dopo il giro dei rimborsi, `tasca_mancano`
+  PURA (credito vivo × meta' commissione contro il margine), timbro
+  `avviso_tasca_riacquisto`, ogni 6 ore al piu'. Il perche': CANTIERI, «La
+  ricarica con un tocco e la tasca del riacquisto».
 - IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain): leve
   `SALVADANAIO_ONCHAIN` (accesa) e `SALVADANAIO_ONCHAIN_TETTO_SATS`
   (1.000.000 a persona); valgono anche `SALVADANAIO_ATTIVO`,
