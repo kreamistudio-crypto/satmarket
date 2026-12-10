@@ -34633,8 +34633,17 @@ def numeri_assistente() -> str:
         # (30 nov 2026, cantiere sapere-tappo) lo Sbaratto: la sua leva non
         # sta nel pannello, e senza questa riga Tappo non sapeva che oggi
         # lo vedono solo i moderatori
-        f"- «Non hai sats?» (alla cassa di un oggetto, pagare in euro a chi "
-        f"vende sats nel P2P): {si(via_euro_ammesso(0))}.",
+        # (10 dic 2026) il nome e' $₿aratto, e da spento Tappo indicava lo
+        # stesso agli utenti il tasto nero e la pagina, che non vedono
+        f"- $₿aratto (alla cassa di un oggetto, pagare in euro o in crypto "
+        f"a chi vende sats nel P2P; il nome vecchio era «Non hai sats?», non "
+        f"usarlo più): {si(via_euro_ammesso(0))}"
+        + ("" if via_euro_ammesso(0) else
+           ": lo provano solo i moderatori. Agli utenti non indicare il tasto "
+           "nero «$₿aratto» (Profilo, home, barra, cassa), la pagina $₿aratto, "
+           "il Salvadanaio né il tutorial, perché non li vedono: di' che "
+           "$₿aratto arriva a breve e che oggi si paga in sats, Lightning o "
+           "on-chain") + ".",
         # (16 nov 2026, cantiere payjoin) la quota fissa la decide il
         # pannello: Tappo non la deve indovinare dal libro
         "- Quota fissa a Barattolo negli acquisti on-chain del mercatino "
