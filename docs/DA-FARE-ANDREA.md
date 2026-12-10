@@ -1524,64 +1524,75 @@ scritti) → si paga → «✅ Ho pagato». Ad Andrea arriva il messaggio del
 bot coi due tasti: «✅ Arrivati» → a chi compra arriva il link, entra.
 Poi si cancella questa voce.
 
-## 42. Il salvadanaio on-chain: la chiave dal pannello e la prova (7 dic 2026, cantiere salvadanaio-onchain; Andrea: «Ok.» al piano in sette punti, tetto 1.000.000 sats)
+## 42. Il salvadanaio on-chain 2 di 3: la chiave di riserva e la prova (7 dic 2026, cantiere salvadanaio-onchain; riscritta il 10 dic 2026, cantiere salvadanaio-2di3)
 
 **Perché.** Il codice arriva con la promozione a leva ACCESA
 (`SALVADANAIO_ONCHAIN`) e chiuso ai soli moderatori
-(`SALVADANAIO_SOLO_ADMIN`), ma resta INERTE finché non nasce la sua chiave.
-Niente config da toccare: la chiave nasce dal pannello. Sono bitcoin veri
-(mainnet sul VPS): ogni passo col tuo via. Il perché intero: CANTIERI,
-«Il salvadanaio on-chain».
+(`SALVADANAIO_SOLO_ADMIN`), ma resta INERTE finché non c'è la CHIAVE DI
+RISERVA. Dal 10 dic 2026 i sats non stanno più in un portafoglio caldo: ogni
+versamento va su un 2 di 3 (le 12 parole di chi versa, la terza chiave di
+Barattolo già sul VPS, la riserva). Niente config da toccare. Sono bitcoin
+veri (mainnet): ogni passo col tuo via. Il perché intero: CANTIERI, «Il
+salvadanaio on-chain 2 di 3».
 
-**1) La chiave, dal pannello** (dopo la promozione su main): Pannello →
-il riquadro «🐷 Chiave del salvadanaio on-chain» → «🐷 Crea la chiave del
-salvadanaio on-chain» → «Crea la chiave». Il riquadro deve dire l'impronta
-e la rete «mainnet». Fino al prossimo backup fuori sede (alle 04:30, o al
-prossimo deploy, che deve aver copiato la chiave) dice «⚠️ senza backup»,
-e la parte on-chain del cassetto NON si vede: niente indirizzi per versare
-finché la chiave non è nel backup (7 dic 2026, revisione della
-promozione). Quando dice «✅ È nel backup fuori sede», compare da sola.
-
-**2) Sola lettura, sul VPS (root)**, che il file ci sia e sia chiuso:
+**0) Sola lettura, sul VPS (root), PRIMA della promozione:** il portafoglio
+caldo di prima è mai nato?
 ```
 sudo ls -l /root/satmarket/chiavi/
 ```
-Accanto a `onchain-barattolo.json` c'è `salvadanaio-onchain.json`, e
-deve dire `-rw-------`. Il file NON si apre e non si copia in chat.
+Se NON c'è `salvadanaio-onchain.json`: tutto a posto, vai avanti. Se c'è:
+fermati e scrivilo nel thread (i sats lì dentro vanno spostati prima, il
+codice nuovo non lo legge più). Il file non si apre e non si copia in chat.
+
+**1) La chiave di riserva, dal pannello** (dopo la promozione su main, la
+crea ALAN, che tiene le 12 parole: card di Andrea del 10 dic 2026, dal suo
+pannello e dal suo telefono o PC): Pannello → il
+riquadro «🐷 Riserva del salvadanaio on-chain» → «🐷 Crea la chiave di
+riserva». Compaiono 12 parole: scriverle SU CARTA, niente foto. Riscriverle
+nella casella, «Salva la chiave di riserva». Il riquadro dice l'impronta e
+la rete «mainnet». Sul server va solo la parte pubblica.
+
+**2) Sola lettura, sul VPS (root):**
+```
+sudo ls -l /root/satmarket/chiavi/
+```
+C'è `salvadanaio-riserva.json` e dice `-rw-------`.
 
 **3) La prova, piccola, in produzione** (Andrea principale vende, Top34
-compra, iPhone vende l'oggetto). NIENTE ordine nel libro P2P (7 dic 2026
-sera): premio e metodi stanno nel cassetto, e la liquidità la vede solo
-$₿aratto.
-1. Andrea: Profilo → il tasto nero in cima (o Wallet e incassi →
-   «$₿aratto Salvadanaio di vendita»): «1 Il premio che vuoi» 0%,
-   «2 Come ricevi gli euro» Bonifico istantaneo coi tuoi dati,
-   «In vendita» acceso, «Salva» (vale anche per la parte on-chain).
-2. Andrea: nello stesso cassetto, tasca «On-chain» → «＋ Versa»: manda
-   30.000 sats all'indirizzo dal tuo wallet. Dopo una conferma la tasca
-   dice 30.000 «sats liberi» e il bot «🐷 Sono arrivati…».
+compra, iPhone vende l'oggetto). Il wallet on-chain di Andrea nell'app deve
+esserci (Profilo → «₿ On-chain»).
+1. Andrea: pagina $₿aratto → salvadanaio: premio 0%, Bonifico istantaneo
+   coi tuoi dati, «Salva».
+2. Andrea: tasca «On-chain» → «＋ Versa»: manda 30.000 sats all'indirizzo
+   dal tuo wallet. Dopo una conferma: 30.000 «sats liberi» e il bot
+   «🐷 Sono arrivati…».
 3. iPhone: un oggetto da ~15 € pagabile on-chain.
-4. Top34: l'oggetto → «$₿aratto» → «Continua»: la pagina in euro coi
-   dati di Andrea. Nel cassetto di Andrea: «Bloccati per acquisti in
-   corso» = il deposito dell'ordine + l'1,5% (la metà di chi paga: chi
-   vende non paga commissione) + una piccola riserva per la rete.
+4. Top34: l'oggetto → «$₿aratto» → «Continua»: la pagina in euro coi dati
+   di Andrea, SUBITO. Nel cassetto di Andrea «Bloccati per acquisti in
+   corso».
 5. Top34 manda davvero gli euro e tocca «Ho inviato gli euro». Ad Andrea
-   arriva «💶 Ti arrivano N €…» coi due tasti.
-6. Andrea tocca «Ho ricevuto gli euro»: parte UNA transazione verso il
-   deposito dell'ordine; dopo una conferma l'ordine è pagato.
+   arriva «💶 Ti arrivano N €…» col tasto «Ho ricevuto gli euro: apri e
+   conferma».
+6. Andrea tocca il tasto, si apre il salvadanaio, tocca «Ho ricevuto gli
+   euro» → «✅ Fatto»: parte UNA transazione (il deposito dell'ordine, la
+   commissione a Barattolo, il resto ad Andrea).
 7. Andrea: «Ritira» → «Ritira tutto» su un suo indirizzo: «✅ Ritiro
    partito…».
+8. La riserva (dopo, con un acquisto piccolo): Top34 compra, tocca «Ho
+   inviato», Andrea tocca «Non li vedo» nel bot; un moderatore tocca «✅
+   Euro arrivati: paga»; nel pannello «🐷 Riserva del salvadanaio on-chain»
+   compare il pagamento: incollare le 12 parole della riserva, «Firma».
 
-Se qualcosa resta fermo, non mandare niente a mano: scrivi nel thread
-cosa vedi (il numero dell'ordine basta).
+Se qualcosa resta fermo, non mandare niente a mano: scrivi nel thread cosa
+vedi (il numero dell'ordine basta).
 
 **4) Sola lettura dopo la prova, sul VPS (root), solo numeri:**
 ```
 sqlite3 -readonly /srv/barattolo/dati/satmarket.db "SELECT (SELECT COALESCE(SUM(sats),0) FROM salvadanaio_oc_monete WHERE uscita_id=0 AND (stato='buona' OR (stato='vista' AND nostra=1))), (SELECT COALESCE(SUM(sats),0) FROM salvadanaio_oc_movimenti), (SELECT COUNT(*) FROM salvadanaio_oc_uscite WHERE stato='ferma');"
 ```
-Monete, saldi di tutti, uscite ferme (deve essere 0). Le monete devono
-stare sopra i saldi.
+Monete, saldi di tutti, uscite ferme (deve essere 0). Le monete non
+devono mai stare sotto i saldi (sopra di quanto è bloccato per acquisti in
+corso; la commissione ora esce a ogni pagamento, non resta dentro).
 
 Si spegne con `SALVADANAIO_ONCHAIN = False` nel config: chi ha bitcoin
 dentro li ritira lo stesso. Fatta, questa voce si cancella.
-

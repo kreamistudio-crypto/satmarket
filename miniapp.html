@@ -72071,10 +72071,11 @@ async function loadAdminStats(){
     } catch(e) {}
     /* le parole dello swap automatico (2 nov 2026): solo dove lo swap
        c'e' per questo admin */
-    /* la chiave del salvadanaio on-chain (7 dic 2026): dove c'e' l'on-chain */
+    /* la chiave di RISERVA del salvadanaio on-chain (10 dic 2026, 2 di 3):
+       dove c'e' l'on-chain */
     admSdOcChiave = null;
     if (myOnchain) try {
-      const rso = await fetch(`${API_BASE}/admin/salvadanaio-onchain/chiave`,
+      const rso = await fetch(`${API_BASE}/admin/salvadanaio-onchain/riserva`,
         {headers:{'X-Tg-Init-Data':authHdr()}});
       if (rso.ok) admSdOcChiave = await rso.json();
     } catch(e) {}
@@ -73417,50 +73418,107 @@ function creaChiaveBarattolo(btn){
    Dodici parole sul VPS, solo sue: non sono la terza chiave del 2-di-3 ne'
    le parole dello swap. Qui si vede se sono nate e se il backup le ha; le
    parole NON arrivano mai qui. Nascono con un gesto, una volta sola. */
+/* ============ LA CHIAVE DI RISERVA DEL SALVADANAIO ON-CHAIN (10 dic 2026,
+   cantiere salvadanaio-2di3) ============
+   Il salvadanaio on-chain e' un 2 di 3: chi mette i sats, Barattolo (la
+   terza chiave sul VPS) e la RISERVA. Le dodici parole della riserva
+   nascono QUI, nel browser di chi le terra' su carta: al server va solo
+   la parte pubblica (xpub e impronta). Servono quando chi ha messo i sats
+   sparisce e i moderatori decidono: allora si incollano qui, il browser
+   firma, e le parole non lasciano mai la pagina. */
 let admSdOcChiave = null;
+let admSdOcNuove = '';            // le parole appena nate, finche' non si salvano
 function boxChiaveSdOc(){
   const k = admSdOcChiave;
   if (!k) return '';
   let conta, dentro;
-  if (k.dove === 'vps') {
-    conta = k.nel_backup ? 'sul VPS' : '⚠️ senza backup';
-    dentro = `<div class="sub">La chiave del salvadanaio on-chain sta <b>solo sul VPS</b>: tiene i bitcoin versati da chi vende e li manda ai depositi degli ordini e ai ritiri.</div>
-      <div class="hint" style="margin-top:8px">Impronta <b>${esc(k.impronta)}</b> · nata il ${dataOraBreve(k.creata_il)} · rete ${esc(k.rete)} · strada ${esc(k.strada)}</div>
-      <div class="hint" style="word-break:break-all">Chiave pubblica del conto: <code>${esc(k.xpub)}</code></div>
-      <div class="hint">${k.nel_backup
-        ? `✅ <b>È nel backup fuori sede</b> del ${dataOraBreve(k.chiavi_copiate || k.backup_ultimo)}.`
-        : '⚠️ <b>Non è ancora in un backup fuori sede</b>: entra nel prossimo (alle 04:30, o al prossimo deploy). Fino ad allora la copia è una sola.'}</div>
-      <div class="hint">Se il server si perde, le parole sono nell'archivio (<code>chiavi/salvadanaio-onchain.json</code>) e si aprono in Sparrow come un wallet normale, sulla strada ${esc(k.strada)}.</div>`;
+  const ferma = k.barattolo_ferma
+    ? `<div class="hint">⚠️ La chiave di Barattolo non va: ${esc(k.barattolo_ferma)}</div>` : '';
+  if (k.dove === 'messa') {
+    const n = (k.da_firmare || []).length;
+    conta = n ? `✍️ ${n} da firmare` : 'pronta';
+    dentro = `<div class="sub">La <b>chiave di riserva</b> del salvadanaio on-chain c'è: sul server solo la parte pubblica, le dodici parole sono su carta.</div>
+      <div class="hint" style="margin-top:8px">Impronta <b>${esc(k.impronta || '?')}</b> · scritta il ${dataOraBreve(k.creata_il)} · rete ${esc(k.rete)} · strada ${esc(k.strada)}</div>
+      <div class="hint" style="word-break:break-all">Chiave pubblica: <code>${esc(k.xpub)}</code></div>${ferma}`
+      + (n ? `<div class="sub" style="margin-top:10px"><b>✍️ Firme della riserva</b>: pagamenti decisi dai moderatori che aspettano la firma.</div>`
+        + (k.da_firmare || []).map(f => `<div class="hint">Ordine #${Number(f.oc_ordine)} · ${esc(String(f.euro))} ${esc(f.fiat || '€')} · ${fmt((f.uscite || []).filter(u => u.cosa === 'deposito').reduce((t, u) => t + Number(u.sats), 0))} sats
+            <button class="btn ghost" style="margin-left:6px" onclick="firmaRiservaSdOc(${Number(f.id)}, this)">Firma</button></div>`).join('')
+        + `<div class="field" style="margin-top:8px"><textarea id="admSdOcParole" rows="3" autocomplete="off" spellcheck="false" placeholder="Le 12 parole della riserva (restano in questa pagina)"></textarea></div>` : '');
   } else if (k.dove === 'rotta') {
     conta = '⚠️ illeggibile';
-    dentro = `<div class="sub">⚠️ Il file della chiave c'è ma non si usa (${esc(k.motivo || '')}). Non si ricrea da qui: va guardato sul VPS.</div>`;
+    dentro = `<div class="sub">⚠️ Il file della chiave di riserva c'è ma non si usa (${esc(k.motivo || '')}). Va guardato sul VPS.</div>`;
+  } else if (admSdOcNuove) {
+    conta = 'da scrivere';
+    dentro = `<div class="sub">Scrivi queste dodici parole <b>su carta</b>, nell'ordine. Non fare foto, non copiarle nel telefono.</div>
+      <div class="hint" style="margin-top:8px;font-family:monospace;line-height:1.8">${admSdOcNuove.split(' ').map((w, i) => `${i + 1}. ${esc(w)}`).join('<br>')}</div>
+      <div class="sub" style="margin-top:10px">Poi riscrivile qui dal foglio, per essere sicuro di averle giuste:</div>
+      <div class="field"><textarea id="admSdOcRiscritte" rows="3" autocomplete="off" spellcheck="false"></textarea></div>
+      <button class="btn orange" onclick="salvaRiservaSdOc(this)">Salva la chiave di riserva</button>`;
   } else {
-    conta = 'non nata';
-    dentro = `<div class="sub">Il salvadanaio on-chain ha bisogno della sua chiave: dodici parole nuove, solo sul VPS. Finché non nasce, il salvadanaio on-chain resta spento.</div>
-      <button class="btn orange" style="margin-top:10px" onclick="creaChiaveSdOc(this)">🐷 Crea la chiave del salvadanaio on-chain</button>`;
+    conta = 'non c\'è';
+    dentro = `<div class="sub">Il salvadanaio on-chain ha bisogno della <b>chiave di riserva</b>: dodici parole che nascono in questo browser e si scrivono su carta. Al server va solo la parte pubblica. Finché non c'è, il salvadanaio on-chain resta spento.</div>${ferma}
+      <button class="btn orange" style="margin-top:10px" onclick="creaChiaveSdOc(this)">🐷 Crea la chiave di riserva</button>`;
   }
-  return cassettoAdm('accAdmChiaveSdOc', '🐷', 'Chiave del salvadanaio on-chain', conta, dentro);
+  return cassettoAdm('accAdmChiaveSdOc', '🐷', 'Riserva del salvadanaio on-chain', conta, dentro);
 }
-function creaChiaveSdOc(btn){
+async function creaChiaveSdOc(btn){
   haptic();
-  chiediConferma({
-    titolo: 'Crei la chiave del salvadanaio on-chain?',
-    corpo: 'Nascono dodici parole nuove, solo sul VPS: tengono i bitcoin che chi vende versa nel salvadanaio on-chain.\n\nSi crea una volta sola e non si rifà. Entra nel prossimo backup fuori sede.',
-    etichetta: 'Crea la chiave',
-    poi: async () => {
-      const rip = bottoneInAttesa(btn, 'Creo la chiave…');
-      try {
-        const r = await fetch(`${API_BASE}/admin/salvadanaio-onchain/chiave`,
-          {method: 'POST', headers: {'X-Tg-Init-Data': authHdr()}});
-        const d = await r.json().catch(() => ({}));
-        if (!r.ok) throw new Error(d.detail || 'non creata');
-        admSdOcChiave = d;
-        accAdmAperti.add('accAdmChiaveSdOc');
-        toast('🐷 Chiave del salvadanaio on-chain creata, impronta ' + (d.impronta || '?'), 6000);
-        loadAdminStats();
-      } catch(e) { toast('🐷 ' + (e.message || 'errore'), 6000); }
-      finally { rip(); }
-    }});
+  try {
+    const B = await caricaBitcoin();
+    admSdOcNuove = B.generateMnemonic(B.wordlist, 128);
+    accAdmAperti.add('accAdmChiaveSdOc');
+    loadAdminStats();
+  } catch(e) { toast('🐷 ' + (e.message || 'errore'), 6000); }
+}
+/* parole → {xpub, impronta} della riserva, senza tenerle da nessuna parte */
+async function riservaSdOcPubblica(parole, strada){
+  const B = await caricaBitcoin();
+  const p = String(parole || '').trim().toLowerCase().split(/\s+/).join(' ');
+  if (!B.validateMnemonic(p, B.wordlist)) throw new Error('le parole non sono giuste');
+  const madre = B.HDKey.fromMasterSeed(B.mnemonicToSeedSync(p, ''), onchainRete().versioni);
+  return {parole: p, xpub: madre.derive(strada).publicExtendedKey,
+          impronta: (Number(madre.fingerprint) >>> 0).toString(16).padStart(8, '0')};
+}
+async function salvaRiservaSdOc(btn){
+  haptic();
+  const k = admSdOcChiave || {};
+  const scritte = String((el('admSdOcRiscritte') || {}).value || '').trim().toLowerCase().split(/\s+/).join(' ');
+  if (scritte !== admSdOcNuove) { toast('🐷 Le parole riscritte non sono uguali: ricontrolla il foglio', 6000); return; }
+  const rip = bottoneInAttesa(btn, 'Salvo…');
+  try {
+    const pub = await riservaSdOcPubblica(admSdOcNuove, k.strada);
+    const r = await fetch(`${API_BASE}/admin/salvadanaio-onchain/riserva`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({xpub: pub.xpub, impronta: pub.impronta})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || 'non salvata');
+    admSdOcNuove = '';
+    toast('🐷 Chiave di riserva salvata, impronta ' + (d.impronta || '?'), 6000);
+    loadAdminStats();
+  } catch(e) { toast('🐷 ' + (e.message || 'errore'), 6000); }
+  finally { rip(); }
+}
+async function firmaRiservaSdOc(id, btn){
+  haptic();
+  const k = admSdOcChiave || {};
+  const f = (k.da_firmare || []).find(x => Number(x.id) === Number(id));
+  const casella = el('admSdOcParole');
+  if (!f || !casella) return;
+  const rip = bottoneInAttesa(btn, 'Firmo…');
+  try {
+    const pub = await riservaSdOcPubblica(casella.value, f.strada || k.strada);
+    if (pub.xpub !== k.xpub) throw new Error('queste parole non sono la chiave di riserva');
+    const psbt = await sdOcFirmaPsbt(pub.parole, f, null);
+    const r = await fetch(`${API_BASE}/admin/salvadanaio-onchain/firma/${Number(id)}`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({psbt})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || 'firma rifiutata');
+    casella.value = '';
+    toast('🐷 Firmato: i sats sono partiti verso l\'ordine #' + Number(f.oc_ordine), 6000);
+    loadAdminStats();
+  } catch(e) { toast('🐷 ' + (e.message || 'errore'), 6000); }
+  finally { rip(); }
 }
 let admSwapParole = null;
 function boxParoleSwap(){
@@ -99846,8 +99904,13 @@ async function sdRicevuto(id, btn, oc){
     corpo: 'Dillo solo dopo averli visti davvero sul tuo conto: i tuoi sats passano subito a chi ha comprato, e non si torna indietro.',
     etichetta: 'Sì, li ho ricevuti',
     poi: async () => {
-      try { await sdChiama((oc ? 'onchain/' : '') + 'ricevuto/' + Number(id)); toast('✅ Fatto'); }
-      catch(e) { toast((e && e.message) || 'errore', 6000); }
+      try {
+        const d = await sdChiama((oc ? 'onchain/' : '') + 'ricevuto/' + Number(id));
+        /* (10 dic 2026, 2 di 3) on-chain il tocco E' la firma: il server
+           prepara il pagamento, questo telefono lo firma */
+        if (oc && d && d.firma) await sdOcFirma(d.firma, null);
+        toast('✅ Fatto');
+      } catch(e) { toast((e && e.message) || 'errore', 6000); }
       await caricaSalvadanaio();
     }
   });
@@ -100396,6 +100459,12 @@ function sdOcHTML(s){
       + '<div class="via-euro-metodi"><button type="button" class="btn orange" onclick="sdOcRitira(this, false)">Ritira</button>'
       + '<button type="button" class="btn ghost" onclick="sdOcRitira(this, true)">Ritira tutto</button></div>';
   }
+  /* (10 dic 2026, 2 di 3) quel che aspetta ancora la SUA firma */
+  const firme = (oc.da_firmare || []).map(u => '<div class="trust-note" style="display:block">✍️ '
+    + (u.tipo === 'ritiro' ? 'Il ritiro di ' + fmt(u.sats) + ' sats aspetta la tua firma.'
+                           : 'Il pagamento di ' + fmt(u.sats) + ' sats aspetta la tua firma.')
+    + '<div class="via-euro-metodi" style="margin:8px 0 0"><button type="button" class="btn orange" onclick="sdOcFirmaDiNuovo('
+    + Number(u.id) + ', this)">Firma</button></div></div>').join('');
   const ritiri = (oc.ritiri || []).filter(r => r.stato === 'firmata' || r.stato === 'trasmessa').map(r =>
     '<div class="sd-testo">⏳ Ritiro di ' + fmt(r.sats) + ' sats in viaggio: aspetta una conferma della rete.</div>').join('');
   /* la riga dell'ordine solo nella versione di Alan; dal cassetto premio
@@ -100403,7 +100472,7 @@ function sdOcHTML(s){
   const riga = (oc.solo_ritiro || !s.dall_ordine) ? '' : '<div class="sd-testo">' + (oc.ordini > 0
     ? 'Vende al premio del tuo ordine Vendi BTC on-chain.'
     : 'Pubblica un ordine Vendi BTC on-chain: il salvadanaio on-chain vende al suo premio.') + '</div>';
-  return '<div class="sd-tasca oc">' + cima + attese
+  return '<div class="sd-tasca oc">' + cima + firme + attese
     + (bloccati > 0 ? '<div class="sd-testo">🔒 Bloccati per acquisti in corso: ' + fmt(bloccati) + ' sats</div>' : '')
     + (arrivo > 0 ? '<div class="sd-testo">⏳ In arrivo, aspettano una conferma: ' + fmt(arrivo) + ' sats</div>' : '')
     + tasti + passo + ritiri + riga + '</div>';
@@ -100418,8 +100487,18 @@ async function sdOcApri(passo){
   renderSalvadanaio();
   if (sdOcPasso !== 'versa') return;
   try {
-    sdOcIndirizzo = await sdChiama('onchain/indirizzo');
-  } catch(e) { sdOcPasso = ''; toast((e && e.message) || 'errore', 7000); }
+    /* (10 dic 2026, 2 di 3) l'indirizzo e' un 2 di 3 con la SUA chiave:
+       serve il wallet on-chain, che nasce da solo se manca */
+    if (sdStato && sdStato.oc && !sdStato.oc.wallet && typeof onchainAccendiDaSolo === 'function')
+      await onchainAccendiDaSolo();
+    const d = await sdChiama('onchain/indirizzo');
+    /* ...e il telefono lo rifa' dal suo seme prima di mostrarlo */
+    const parole = onchainSemeLocale() || await onchainSemeAssicurato();
+    const v = d.riga ? await onchainVerificaRiga(parole, {strada: sdOcStrada(null)}, d.riga) : {};
+    if (!v.mia || !v.uguale || d.riga.indirizzo !== d.indirizzo)
+      throw new Error('L\'indirizzo non torna col tuo wallet: non versare, scrivi all\'assistenza');
+    sdOcIndirizzo = d;
+  } catch(e) { sdOcPasso = ''; sdOcIndirizzo = null; toast((e && e.message) || 'errore', 7000); }
   renderSalvadanaio();
 }
 async function sdOcRitira(btn, tutto){
@@ -100436,10 +100515,155 @@ async function sdOcRitira(btn, tutto){
   const rip = bottoneInAttesa(btn, 'Ritiro…');
   try {
     const d = await sdChiama('onchain/ritira', corpo);
+    /* (10 dic 2026, 2 di 3) il server l'ha preparato: lo firma questo
+       telefono, controllando indirizzo e cifra che ha scritto lui */
     sdOcPasso = '';
+    try { await sdOcFirma(d.firma, {indirizzo: dove, sats: tutto ? 0 : corpo.sats}); }
+    catch(e) {
+      rip();
+      await caricaSalvadanaio();
+      toast('Il ritiro non è partito: ' + ((e && e.message) || 'errore')
+            + '. Se non lo firmi, fra mezz\'ora i sats tornano liberi.', 9000);
+      return;
+    }
+    rip();
     await caricaSalvadanaio();
     toast('✅ Ritiro partito: ' + fmt(d.sats) + ' sats (rete ' + fmt(d.rete) + ' sats). Arriva dopo una conferma.', 8000);
   } catch(e) { rip(); toast((e && e.message) || 'errore', 7000); }
+}
+/* ============ LA FIRMA DEL SALVADANAIO ON-CHAIN (10 dic 2026, cantiere
+   salvadanaio-2di3; Andrea: «facciamolo», e «la scelta che rimane tutto
+   immediato»). I sats del salvadanaio on-chain stanno su un 2 di 3:
+   la chiave di chi li mette (il seme di questo telefono), quella di
+   Barattolo (sul server, firma da sola) e la RISERVA (12 parole su carta,
+   per i moderatori). Niente esce senza la firma di chi li ha messi: il
+   suo tocco «Ho ricevuto gli euro», o «Ritira». Il server PREPARA la
+   transazione (non firmata), il telefono la rifa' e la controlla — ogni
+   ingresso e il resto su un indirizzo del SUO seme, le uscite quelle
+   attese, la rete quella detta — firma, e Barattolo firma per ULTIMO.
+   La stessa funzione serve al browser della riserva (`chi` 'riserva'),
+   con le 12 parole incollate lì e mai mandate. */
+const SD_OC_RETE_TETTO = 30000;   // la rete che si firma senza dubbi
+const SD_OC_QUOTA_MAX = 0.025;    // la commissione: al piu' il 2,5% (oggi 1,5%)
+function sdOcStrada(f){
+  return (f && f.strada) || (onchainSrv || {}).strada || onchainRete().strada;
+}
+function sdOcIndirizzoNorma(a){
+  const v = String(a || '').trim();
+  return /^(bc1|tb1|bcrt1)/i.test(v) ? v.toLowerCase() : v;
+}
+/* Controlla e firma `f` (quel che dice il server) con `parole`. `attesa`:
+   quel che CHI FIRMA ha chiesto ({indirizzo, sats} di un ritiro, {sats} di
+   un pagamento), se lo sa. Torna il PSBT firmato, o alza col motivo. */
+async function sdOcFirmaPsbt(parole, f, attesa){
+  const B = await caricaBitcoin();
+  const strada = sdOcStrada(f);
+  const conto = onchainConto(B, parole, strada);
+  const rete = onchainReteBtc(B);
+  const tx = B.Transaction.fromPSBT(B.base64.decode(String(f.psbt || '')));
+  if (tx.inputsLength !== (f.ingressi || []).length || !tx.inputsLength)
+    throw new Error('la transazione non torna');
+  let entra = 0;
+  const chiavi = [];
+  for (let i = 0; i < tx.inputsLength; i++) {
+    const x = tx.getInput(i);
+    const ing = f.ingressi.find(m => m.txid === B.hex.encode(x.txid) && Number(m.vout) === x.index);
+    if (!ing) throw new Error('un ingresso non è del salvadanaio');
+    const v = await onchainVerificaRiga(parole, {strada}, ing.riga);
+    if (!v.mia || !v.uguale) throw new Error('un ingresso non è del tuo wallet');
+    if (!x.witnessScript || B.hex.encode(x.witnessScript) !== v.k.script
+        || !x.witnessUtxo || Number(x.witnessUtxo.amount) !== Number(ing.sats)
+        || B.Address(rete).encode(B.OutScript.decode(x.witnessUtxo.script)) !== ing.riga.indirizzo)
+      throw new Error('un ingresso non torna');
+    entra += Number(ing.sats);
+    chiavi.push(onchainFiglia(conto, ing.riga.mio_numero).privateKey);
+  }
+  const uscite = [];
+  for (let i = 0; i < tx.outputsLength; i++) {
+    const x = tx.getOutput(i);
+    uscite.push([B.Address(rete).encode(B.OutScript.decode(x.script)), Number(x.amount)]);
+  }
+  const attese = (f.uscite || []).map(u => [String(u.indirizzo), Number(u.sats), u.cosa]);
+  if (f.resto) {
+    const v = await onchainVerificaRiga(parole, {strada}, f.resto.riga);
+    if (!v.mia || !v.uguale) throw new Error('il resto non torna al tuo wallet');
+    const u = uscite[Number(f.resto.vout)];
+    if (!u || u[0] !== f.resto.riga.indirizzo || u[1] !== Number(f.resto.sats))
+      throw new Error('il resto non torna al tuo wallet');
+    attese.push([u[0], u[1], 'resto']);
+  }
+  /* le uscite sono ESATTAMENTE quelle attese, nessuna in più */
+  const resta = uscite.map(([a, v]) => a + ':' + v);
+  for (const [a, v] of attese) {
+    const k = resta.indexOf(a + ':' + v);
+    if (k < 0) throw new Error('un\'uscita non è quella attesa');
+    resta.splice(k, 1);
+  }
+  if (resta.length) throw new Error('c\'è un\'uscita estranea');
+  const principale = attese.find(u => u[2] === 'ritiro' || u[2] === 'deposito');
+  if (!principale) throw new Error('la transazione non torna');
+  if (attesa && attesa.sats && principale[1] !== Number(attesa.sats))
+    throw new Error('la cifra non è quella attesa');
+  if (f.tipo === 'ritiro') {
+    if (principale[2] !== 'ritiro') throw new Error('non è un ritiro');
+    if (attesa && attesa.indirizzo && sdOcIndirizzoNorma(attesa.indirizzo) !== sdOcIndirizzoNorma(principale[0]))
+      throw new Error('l\'indirizzo non è quello che hai scritto');
+    if (attese.some(u => u[2] === 'commissione')) throw new Error('un ritiro non paga commissioni');
+  } else {
+    const quota = attese.filter(u => u[2] === 'commissione').reduce((t, u) => t + u[1], 0);
+    if (quota > Math.max(ONCHAIN_POLVERE, Math.ceil(principale[1] * SD_OC_QUOTA_MAX)))
+      throw new Error('la commissione supera il tetto');
+  }
+  const costo = entra - uscite.reduce((t, [, v]) => t + v, 0);
+  if (costo <= 0 || costo !== Number(f.rete)
+      || costo > Math.max(SD_OC_RETE_TETTO, Math.ceil(principale[1] * 0.1)))
+    throw new Error('la commissione della rete non torna');
+  chiavi.forEach((k, i) => tx.signIdx(k, i));
+  return B.base64.encode(tx.toPSBT());
+}
+/* Le parole di QUESTO utente che firmano `f`: quelle del telefono, o una
+   delle precedenti (un wallet rifatto), mai un seme nuovo a caso. */
+async function sdOcParole(f){
+  let parole = onchainSemeLocale();
+  if (!parole) parole = await onchainSemeAssicurato();
+  const strada = sdOcStrada(f);
+  const righe = (f.ingressi || []).map(m => m.riga);
+  const buone = async p => {
+    for (const r of righe) {
+      try {
+        const v = await onchainVerificaRiga(p, {strada}, r);
+        if (!v.mia || !v.uguale) return false;
+      } catch(e) { return false; }
+    }
+    return righe.length > 0;
+  };
+  if (parole && await buone(parole)) return parole;
+  const prima = typeof walletParolePrima === 'function'
+    ? walletParolePrima().map(x => x.parole).filter(Boolean) : [];
+  for (const p of prima) if (await buone(p)) return p;
+  throw new Error('su questo telefono non c\'è il wallet che firma questi sats');
+}
+/* LA FIRMA DI CHI HA MESSO I SATS: controlla, firma, manda. */
+async function sdOcFirma(f, attesa){
+  const parole = await sdOcParole(f);
+  const psbt = await sdOcFirmaPsbt(parole, f, attesa);
+  return await sdChiama('onchain/firma/' + Number(f.id), {psbt});
+}
+/* «Firma» dal cassetto: una firma lasciata a metà (il telefono chiuso,
+   la rete caduta) si riprende da qui */
+async function sdOcFirmaDiNuovo(id, btn){
+  haptic();
+  const rip = bottoneInAttesa(btn, 'Firmo…');
+  try {
+    const r = await fetch(`${API_BASE}/salvadanaio/onchain/firma/${Number(id)}`,
+                          {headers: {'X-Tg-Init-Data': authHdr()}});
+    const f = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(f.detail || 'Non ci sono riuscito, riprova');
+    await sdOcFirma(f, null);
+    toast('✅ Firmato: i sats sono partiti', 6000);
+  } catch(e) { toast((e && e.message) || 'errore', 7000); }
+  rip();
+  await caricaSalvadanaio();
 }
 /* ============ CHIEDERE A CHI VENDE A CIFRA FISSA (24 nov 2026, cantiere
    chiedi-al-venditore; Andrea: «il barattolo dovrebbe chiedere prima ad un

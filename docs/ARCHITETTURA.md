@@ -40547,6 +40547,45 @@ il foglio `estrazioneSheet`).
   (`salvadanaio_oc_vendibili`), l'eccedenza si ritira e basta; la
   soglia del salvadanaio in `viaEuroScelta`/`viaEuroSoMeglio` è sua
   (`VIA_EURO_SOGLIA_SD`, 5%, minimo 2 €).
+  IL 2 DI 3 (10 dic 2026, cantiere salvadanaio-2di3; Andrea: «facciamolo»,
+  «la scelta che rimane tutto immediato»). SUPERA quel che sopra dice della
+  chiave calda, di Sparrow, del backup prima dei versamenti e di
+  `_salvadanaio_oc_firma`/`boxChiaveSdOc`. Ogni indirizzo del salvadanaio
+  e' una riga di `onchain_indirizzi` come quelle degli ordini: compratore =
+  chi versa (`onchain_xpub`, il seme del telefono), venditore = la RISERVA
+  (`venditore_id` 0; `chiavi/salvadanaio-riserva.json`, la SOLA xpub e
+  l'impronta, 0600, O_EXCL; le dodici parole nascono nel browser del
+  moderatore e restano su carta: `POST/GET /api/admin/salvadanaio-onchain/riserva`),
+  Barattolo = la terza chiave degli ordini (`onchain_xpub_barattolo`); le
+  file dei numeri sono le stesse (`_onchain_prossimo`). In
+  `salvadanaio_oc_indirizzi` la riga porta `ind_id`; le monete hanno sempre
+  il `tg_id` del padrone (resti compresi) e si spendono solo le sue.
+  L'USCITA IN DUE TEMPI: `_salvadanaio_oc_prepara_uscita` (dentro la mano
+  unica) sceglie le monete e scrive il PSBT NON firmato (`psbt`, stato
+  `da_firmare`), il resto su un 2 di 3 nuovo suo, la commissione in
+  un'uscita a parte verso `onchain_incasso(xb, numero_barattolo del resto)`
+  (`quota_sats`, `quota_indirizzo`; sotto la polvere resta a chi vende e
+  torna con `ra:`). `salvadanaio_oc_da_firmare(con, u, per)` da' al
+  telefono (per = chi) o alla riserva (per = 0) PSBT, ingressi e resto con
+  la riga vista da lui, uscite attese, rete; il telefono (`sdOcFirmaPsbt`)
+  rifa' ogni riga dal seme, controlla uscite, indirizzo e cifra scritti,
+  rete, e firma; `POST /api/salvadanaio/onchain/firma/{id}` (`GET` per
+  riprendere) e `/api/admin/salvadanaio-onchain/firma/{id}` portano a
+  `salvadanaio_oc_firma_arrivata` → `salvadanaio_oc_completa`: stesso txid,
+  una firma buona della chiave giusta su ogni ingresso, poi Barattolo firma
+  PER ULTIMO e il witness si chiude a mano (vuoto, due firme in ordine di
+  chiave, script). Mai una firma di Barattolo su un'uscita non ancora
+  firmata dall'altra parte: un PSBT preparato e abbandonato non vale
+  niente, e si scioglie (`_salvadanaio_oc_sciogli`: un ritiro dopo
+  `SALVADANAIO_OC_FIRMA_RITIRO_S`, 30 minuti, col saldo reso `rr:`; un
+  pagamento all'annullo). La riserva firma solo pagamenti confermati da un
+  moderatore (`deciso_da` non e' chi vende), mai ritiri; confermato da un
+  moderatore non torna in lite ogni giorno. Il bot non firma: il tasto e'
+  un URL `/?sbaratto=1` (`_tastiera_salvadanaio_oc`). `/ricevuto` torna
+  `firma`; `/ritira` scala il saldo quando prepara (`or:<id>`) e torna
+  `firma`; «tutto» = tutte le monete, rete dalla cifra. Il blocco
+  dell'acquisto resta immediato (nessuna firma). Il Lightning resta
+  custodito.
 - $₿ARATTO IN USDT (7 dic 2026, cantiere sbaratto-usdt): la terza valuta
   di «Non hai sats?», Lightning e on-chain. Leva `VIA_EURO_USDT` (accesa),
   giudice unico `via_euro_usdt_ammesso(tg)` = leva + `via_euro_ammesso` +
