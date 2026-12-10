@@ -239256,11 +239256,14 @@ def prove_incentivi_salvadanaio():
         "function sdCreditoHTML(", "function riacquistoNotaP2P(", "function sdGuadagnoHTML("))
     riga_fmt = re.search(r"^const fmt = n => .*$", mini, re.M).group(0)
     js = (riga_fmt + "\nlet sdStato = null;\nlet sdGuadAperto = false;\nconst cambioVivo = 0;\n"
-          "const SD_GUADAGNO_VUOTO = 'vuoto';\n" + js + """
+          "const SD_GUADAGNO_VUOTO = 'vuoto';\n"
+          + re.search(r"^const SD_RIACQUISTO_VUOTO = .*$", mini, re.M).group(0) + "\n" + js + """
 const s = {guadagno: {vendite: 2, premio_sats: 2000, risparmio_sats: 1500, riacquisto_sats: 600},
            riacquisto: {attivo: true, credito: 100000, scade: 1796000000, scade_tutto: true, rimborsi: {aaa: 1000}}};
 const fuori = {chiuso: sdGuadagnoHTML(s), credito: sdCreditoHTML(s), pezzi: sdCreditoHTML(Object.assign({}, s, {riacquisto: Object.assign({}, s.riacquisto, {scade_tutto: false})})),
-  spento: sdCreditoHTML({riacquisto: {attivo: false, credito: 5}})};
+  spento: sdCreditoHTML({riacquisto: {attivo: false, credito: 5}}),
+  vuoto: sdCreditoHTML({riacquisto: {attivo: true, credito: 0}}),
+  vuotoRitiro: sdCreditoHTML({solo_ritiro: true, riacquisto: {attivo: true, credito: 0}})};
 sdGuadAperto = true;
 fuori.aperto = sdGuadagnoHTML(s);
 sdStato = s;
@@ -239287,6 +239290,12 @@ console.log(JSON.stringify(fuori));
         prova("...che a credito a pezzi dice quando scadono i primi", True,
               '<div class="d">I primi scadono il ' in out.get("pezzi", ""))
         prova("...e a leva spenta tace", "", out.get("spento"))
+        prova("...a credito zero c'e' lo stesso, con la frase e senza cifra "
+              "(Andrea, 10 dic: «farlo vedere fin da subito»), ma non a chi puo' solo ritirare",
+              [True, ""],
+              [out.get("vuoto") == '<div class="sd-cred2 vuoto"><div class="k">Ricompri a 0% nel P2P</div>'
+               '<div class="f">Ogni sats che vendi qui lo ricompri nel P2P senza commissione.</div></div>',
+               out.get("vuotoRitiro")])
         prova("la nota nel dettaglio: il reso vero dopo, la stima prima, niente senza credito",
               [True, True, ""],
               ["🐷 1\u202f000 sats di questa commissione sono tornati nel tuo salvadanaio." in out.get("reso", ""),

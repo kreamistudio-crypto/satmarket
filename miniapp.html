@@ -13420,6 +13420,7 @@
   .sd-cred2 .n{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:18px;line-height:1.15;color:#fff;margin-top:2px}
   .sd-cred2 .n small{font-size:12px;color:#7DD3FC;margin-left:3px}
   .sd-cred2 .d{font-size:11.5px;font-weight:700;color:rgba(255,255,255,.55);margin-top:1px}
+  .sd-cred2 .f{font-size:13px;font-weight:600;line-height:1.4;color:#fff;margin-top:3px}
   .sd-avvisi{display:flex;align-items:center;gap:10px;margin:0 0 14px;font-size:14px;font-weight:700;cursor:pointer}
   .sd-avvisi input{width:20px;height:20px;accent-color:#F7931A;flex:none}
   .riac-nota{margin:10px 0 0;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:700;line-height:1.4;
@@ -99516,11 +99517,16 @@ function sdGiornoMese(ts){
 /* PURA: la riga del credito di riacquisto, nel riquadro dei sats pronti.
    Se il credito viene da vendite di giorni diversi, scade a pezzi: si
    dice quando scadono i primi */
+const SD_RIACQUISTO_VUOTO = 'Ogni sats che vendi qui lo ricompri nel P2P senza commissione.';
 function sdCreditoHTML(s){
   const r = s && s.riacquisto;
   if (!r || !r.attivo || s.solo_ritiro) return '';
   const c = Math.max(0, Math.round(Number(r.credito) || 0));
-  if (!(c > 0)) return '';
+  /* A CREDITO ZERO il biglietto c'e' lo stesso (Andrea, 10 dic: «farlo
+     vedere fin da subito»): dice che cosa ci si guadagna prima ancora di
+     aver venduto */
+  if (!(c > 0)) return '<div class="sd-cred2 vuoto"><div class="k">Ricompri a 0% nel P2P</div>'
+    + '<div class="f">' + SD_RIACQUISTO_VUOTO + '</div></div>';
   const g = sdGiornoMese(r.scade);
   /* un biglietto: l'etichetta, la cifra grande, la data piccola (Andrea,
      9 dic: niente icona, «più scenografica») */
