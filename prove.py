@@ -25252,8 +25252,11 @@ def prove_bip353():
     prova("...e lascia la via della fattura a mano, detta col suo momento",
           True, "incolli una fattura" in consiglio
           and "ti avvisiamo noi quando tocca a" in consiglio)
-    prova("tutti e tre gli errori lo portano", 3,
-          _SORGENTE.count("{CONSIGLIO_LNURL}"))
+    # (10 dic 2026, indirizzo P2P separato: i tre errori portano
+    # `{CONSIGLIO}`, che di serie e' CONSIGLIO_LNURL e per il P2P il suo)
+    prova("tutti e tre gli errori lo portano", (3, True),
+          (_SORGENTE.count("{CONSIGLIO}"),
+           "CONSIGLIO = consiglio or CONSIGLIO_LNURL" in _SORGENTE))
 
 
 def prove_forma_tracking():
@@ -218231,7 +218234,8 @@ def prove_istanza_prova():
           ("h.classList.contains('istanza-prova') && !!admin" in cv
            and "h.classList.toggle('colori-veri', si)" in cv and "applicaTema();" in cv,
            "if (!r.ok || !me.tg_id) coloriVeriCollaudo(false);\n    if (!r.ok || !me.tg_id) throw ANONIMO;" in mini
-           and "isAdmin = !!me.admin;\n    coloriVeriCollaudo(isAdmin);" in mini,
+           and re.search(r"isAdmin = !!me\.admin;\n(?:    [^\n]*\n){0,4}"
+                         r"    coloriVeriCollaudo\(isAdmin\);", mini) is not None,
            "&& !document.documentElement.classList.contains('colori-veri')" in at_v,
            "&& localStorage.getItem('barattolo_colori_veri') === '1')\n      document.documentElement.classList.add('colori-veri');" in mini,
            mini.index("document.documentElement.classList.add('colori-veri')") < mini.index("<body"),
