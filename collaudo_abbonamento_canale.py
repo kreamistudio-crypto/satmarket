@@ -41,7 +41,10 @@ Le domande a cui risponde:
      l'ingresso SENZA sats che partono, il rinnovo di chi e' dentro, il
      guasto che la ronda rifa', i mesi pagati due volte prima di entrare,
      il sollecito dopo 48 ore una volta sola, la sola Nostr, la mappa
-     vuota.
+     vuota;
+ 20. «ARRIVATI» CHIUDE L'ORDINE IN SATS (10 dic 2026, caso #352): chi
+     paga con Satispay dopo aver aperto un ordine in sats non lo trova
+     piu' pagabile; quello di un altro e quello gia' pagato restano.
 
 NON TOCCA NIENTE DI VERO: il modulo `config` viene sostituito PRIMA
 dell'import di server (lo fa `avvio()` del banco). Nessuna rete,
@@ -1757,6 +1760,54 @@ def scena_revisione_finale(aid):
     TG["vero_ban"] = False
 
 
+def scena_satispay_chiude_ordini(aid):
+    print("\n── 20. «ARRIVATI» CHIUDE L'ORDINE IN SATS LASCIATO A META' ──")
+    # il caso #352 (10 dic 2026): chi compra apre «Acquista» in sats e poi
+    # paga con Satispay; l'ordine 'creato' restava «In attesa del
+    # pagamento» e si poteva ancora pagare
+    SRV.SATISPAY_ABBONAMENTO = {222: LINK_SP}
+    SRV._SECCHI.clear()
+    for chi in (821, 822, 823):
+        db_esegui("DELETE FROM abbonati_canale WHERE compratore_id=?", chi)
+        db_esegui("INSERT OR REPLACE INTO utenti(tg_id,nome,negozio,"
+                  "registrato,ln_address) VALUES(?,'Compra',?,1,?)", chi,
+                  f"neg{chi}", A_COMPRA)
+        TG["stato_membro"][chi] = "left"
+
+    def aperto(chi):
+        banco.come(chi)
+        return banco.chiama(SRV.compra, None, corpo={
+            "annuncio_id": aid, "quantita": 1,
+            "consegna": "digitale"})["ordine_id"]
+
+    def arrivati(chi, pagata=""):
+        pulisci_giro()
+        if pagata:      # dopo la pulizia, che svuota anche i pagamenti
+            banco.PAGAMENTI[pagata] = "success"
+        satispay_pagato(aid, chi=chi)
+        return tocca(ultima_satispay(chi)["id"], "ok")
+
+    lasciato, altrui = aperto(821), aperto(822)
+    prova("prima: due ordini in sats aperti e non pagati",
+          ("creato", "creato"), (stato(lasciato), stato(altrui)))
+    detto = arrivati(821)
+    prova("«Arrivati»: l'ordine in sats di chi ha pagato con Satispay si "
+          "annulla, e il link parte lo stesso",
+          ("annullato", "✅ Fatto: il link è partito."),
+          (stato(lasciato), detto))
+    prova("...l'ordine di un altro sullo stesso annuncio resta com'e'",
+          "creato", stato(altrui))
+
+    # se la fattura in sats risulta pagata, l'ordine NON si annulla: fa
+    # il suo mese (la strada di sempre del pagamento arrivato)
+    pagato = aperto(823)
+    arrivati(823, pagata=banco.riga(pagato)["payment_hash"])
+    prova("...ma un ordine in sats gia' pagato non si annulla",
+          "creato", stato(pagato))
+    db_esegui("UPDATE ordini SET stato='annullato' WHERE id IN (?,?)",
+              altrui, pagato)
+
+
 AID = [0]
 
 
@@ -1783,6 +1834,7 @@ def main():
     scena_gia_dentro_sats(aid)
     scena_paga_durante_uscita(aid)
     scena_revisione_finale(aid)
+    scena_satispay_chiude_ordini(aid)
     print(f"\n{banco.PASSATE} passate, {banco.FALLITE} fallite")
     raise SystemExit(1 if banco.FALLITE else 0)
 

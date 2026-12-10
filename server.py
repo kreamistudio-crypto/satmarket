@@ -67318,6 +67318,63 @@ async def _satispay_consegna(rid: int) -> str:
     return "link"
 
 
+async def _annulla_ordini_sats_dopo_satispay(compratore_id: int,
+                                             annuncio_id: int) -> int:
+    """IL MESE PAGATO CON SATISPAY CHIUDE L'ORDINE IN SATS LASCIATO A META'
+    (10 dic 2026, ordine #352, sì di Andrea): chi compra apre «Acquista»
+    in sats, poi paga con Satispay. L'ordine 'creato' restava in Ordini
+    di chi vende come «In attesa del pagamento» per 15 minuti (il reaper),
+    e chi compra poteva ancora pagarlo: un secondo mese senza volerlo.
+    Al tocco di «Arrivati» si annullano gli ordini ancora da pagare di
+    QUELLA persona su QUELL'annuncio, con le guardie di `annulla_ordine`:
+    il pagamento si controlla PRIMA (se e' arrivato l'ordine resta e fa
+    il suo mese), il CAS sullo stato e sulla fattura, la lapide e non il
+    DELETE (un saldo tardivo ha ancora la sua riga), l'offerta e il
+    salvadanaio tornano liberi. Un carrello non si tocca (la fattura e'
+    una per piu' negozi), ne' un ordine sotto $₿aratto o «Ho inviato gli
+    euro» (gli euro sono per strada). Dice quanti ne ha annullati."""
+    con = db()
+    try:
+        ordini = [dict(r) for r in con.execute(
+            "SELECT id, payment_hash, cassaforte FROM ordini "
+            "WHERE compratore_id=? AND annuncio_id=? AND stato='creato' "
+            "AND COALESCE(carrello_gruppo,0)=0",
+            (int(compratore_id), int(annuncio_id)))]
+    finally:
+        con.close()   # niente transazione aperta durante gli await
+    annullati = 0
+    for o in ordini:
+        try:
+            if o["payment_hash"] and await invoice_pagata(
+                    o["payment_hash"], o["cassaforte"]):
+                continue
+        except Exception as e:
+            print(f"⚠️ Ordine #{o['id']}: pagamento non verificabile "
+                  f"({e}), lo lascio al reaper")
+            continue
+        con = db()
+        try:
+            if (salvadanaio_ferma_annullo(con, o["id"])
+                    or via_euro_ferma_annullo(con, o["id"], compratore_id)):
+                continue
+            if con.execute("UPDATE ordini SET stato='annullato', "
+                           "aggiornato=? WHERE id=? AND stato='creato' "
+                           "AND payment_hash=?",
+                           (int(time.time()), o["id"],
+                            o["payment_hash"])).rowcount != 1:
+                continue
+            con.execute("UPDATE offerte SET ordine_id=0 WHERE ordine_id=?",
+                        (o["id"],))
+            salvadanaio_libera_ordine(con, o["id"])
+            con.commit()
+            annullati += 1
+            print(f"💶 Ordine #{o['id']} in sats annullato: il mese "
+                  f"e' stato pagato con Satispay")
+        finally:
+            con.close()
+    return annullati
+
+
 async def callback_satispay(cb: dict, dati: str):
     """`abs:ok|no:<id>`, i due tasti sotto il messaggio a chi vende. Conta
     SOLO il tocco di chi vende quell'abbonamento: e' il suo Satispay."""
@@ -67365,6 +67422,11 @@ async def callback_satispay(cb: dict, dati: str):
                         f"{URL_PUBBLICO}/annuncio/{int(s['annuncio_id'])}"))
         return
     print(f"💶 Satispay #{rid}: pagamento confermato da chi vende")
+    # l'ordine in sats aperto e lasciato li' (10 dic 2026): prima della
+    # consegna, cosi' anche un link che Telegram non crea non lo lascia
+    # pagabile
+    await _annulla_ordini_sats_dopo_satispay(int(s["compratore_id"]),
+                                             int(s["annuncio_id"]))
     esito = await _satispay_consegna(rid)
     if esito == "link":
         await scrivi("✅ Fatto: il link è partito.")
