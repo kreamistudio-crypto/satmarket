@@ -139141,6 +139141,33 @@ async def onchain_ordini(x_tg_init_data: str = Header(""),
         con.close()
 
 
+def _conto_dal_numero_js(numero: int) -> int:
+    """L'ID DI CHI VENDE COME LO MANDA IL TELEFONO (10 dic 2026, cantiere
+    onchain-id-nostr, caso Carmrain). L'id di un nativo Nostr arriva a 19
+    cifre, oltre il 2^53 dei numeri di JavaScript: l'annuncio lo porta
+    giusto, ma `l.sellerId` in pagina e' gia' arrotondato, e la cassa
+    chiedeva la porta di un account che non esiste («non ha ancora acceso
+    l'on-chain» anche con la chiave salvata). Lo stesso difetto
+    dell'Assistenza del 23 nov («L'utente sempre come testo»). Dentro i
+    numeri sicuri l'id e' quello; fuori si cerca l'account il cui id,
+    arrotondato come fa JavaScript, da' lo stesso numero. Uno solo, o
+    niente: due account sullo stesso arrotondamento non si indovinano."""
+    n = int(numero)
+    if -(2 ** 53) <= n <= 2 ** 53:
+        return n
+    con = db()
+    try:
+        righe = con.execute(
+            "SELECT tg_id FROM utenti WHERE tg_id=? OR (tg_id < ? OR tg_id > ?)",
+            (n, -(2 ** 53), 2 ** 53)).fetchall()
+    finally:
+        con.close()
+    if any(int(r[0]) == n for r in righe):
+        return n
+    simili = [int(r[0]) for r in righe if float(int(r[0])) == float(n)]
+    return simili[0] if len(simili) == 1 else n
+
+
 @app.get("/api/onchain/pronto/{venditore_id}")
 async def onchain_pronto(venditore_id: int, sats: int = 0,
                          x_tg_init_data: str = Header(""),
@@ -139161,6 +139188,7 @@ async def onchain_pronto(venditore_id: int, sats: int = 0,
     # i no della porta (libreria, terza chiave, chi vende, la sua chiave):
     # un giudice solo con la cassa del Lightning (22 nov 2026), che li
     # chiede per sapere se toglie il Lightning sopra la soglia
+    venditore_id = _conto_dal_numero_js(venditore_id)
     chiusa, io_acceso = _onchain_porta_chiusa(user["id"], venditore_id)
     if chiusa:
         return {**sopra, "pronto": False, "motivo": chiusa}

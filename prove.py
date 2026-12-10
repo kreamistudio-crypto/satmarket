@@ -173676,6 +173676,35 @@ def prove_onchain_solo_sopra_soglia():
           [("", True), ("", False), True, ("questo venditore non riceve on-chain", False),
            ("manca la terza chiave", False), ("manca la libreria embit", False)],
           [tutto, senza_mia, senza_sua, non_ammesso, terza, embit])
+    # L'ID DI 19 CIFRE (10 dic 2026, cantiere onchain-id-nostr, caso
+    # Carmrain): il telefono manda l'id di chi vende gia' arrotondato da
+    # JavaScript; la porta lo rimette giusto, eseguita su un database vero
+    import sqlite3 as _sq
+    _mem = _sq.connect(":memory:")
+    _mem.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY)")
+    _nostr, _altro, _tg = -5945373116987485543, -1234567890123456789, 62716473
+    _mem.executemany("INSERT INTO utenti VALUES (?)", [(_nostr,), (_altro,), (_tg,)])
+
+    class _Mem:
+        def execute(self, q, a=()): return _mem.execute(q, a)
+        def close(self): pass
+    amb_js = {"db": lambda: _Mem()}
+    exec(pezzo("_conto_dal_numero_js"), amb_js)
+    cj = amb_js["_conto_dal_numero_js"]
+    _arrotondato = int(float(_nostr))   # quel che arriva dall'URL del telefono
+    prova("(10 dic, onchain-id-nostr) l'id di 19 cifre arrotondato da "
+          "JavaScript torna quello vero; l'esatto resta; i numeri sicuri non "
+          "si toccano; uno che non somiglia a nessuno resta com'e'",
+          [_nostr, _nostr, _tg, -9000000000000000000],
+          [cj(_arrotondato), cj(_nostr), cj(_tg), cj(-9000000000000000000)])
+    _mem.execute("INSERT INTO utenti VALUES (?)", (_nostr + 1,))
+    prova("...e due account sullo stesso arrotondamento non si indovinano",
+          _arrotondato, cj(_arrotondato))
+    _pr = srv[srv.index('@app.get("/api/onchain/pronto/{venditore_id}")'):]
+    _pr = _pr[:_pr.index("\n@app.", 10)]
+    prova("...e /onchain/pronto lo rimette giusto PRIMA di chiedere la porta",
+          True, 0 < _pr.find("venditore_id = _conto_dal_numero_js(venditore_id)")
+          < _pr.find("_onchain_porta_chiusa(user[\"id\"], venditore_id)"))
     pronto = srv[srv.index('@app.get("/api/onchain/pronto/{venditore_id}")'):]
     pronto = pronto[:pronto.index("\n@app.", 10)]
     prova("/onchain/pronto passa dalla stessa porta e dice «solo on-chain» "
