@@ -247,19 +247,21 @@ class _Link:
 # ---------------------------------------------------------------
 def scena_tetto_nuovi(aid):
     """IL TETTO DEL PRIMO ACQUISTO (10 dic 2026, cantiere codici-tetti):
-    TETTO_DIGITALE_NUOVI acceso di serie a 50.000 sats. 111 non ha
-    acquisti conclusi; un buono e' 50.000 sats, tre sono 150.000."""
+    TETTO_DIGITALE_NUOVI acceso di serie, a 150.000 sats dall'11 dic
+    2026 (cantiere digitale-sblocco; prima 50.000). 111 non ha acquisti
+    conclusi; un buono e' 50.000 sats, tre sono 150.000 (il tetto
+    esatto: passa), quattro 200.000."""
     print("\n── 0. IL TETTO DEL PRIMO ACQUISTO ──")
-    prova("il tetto e' acceso di serie, a 50.000 sats", 50_000,
+    prova("il tetto e' acceso di serie, a 150.000 sats", 150_000,
           SRV.TETTO_DIGITALE_NUOVI)
-    alza("chi non ha mai comprato non prende tre buoni (150.000 sats)",
-         lambda: compra(aid, 3), 400, "primo acquisto")
-    oid = compra(aid, 1)
-    prova("...uno solo, 50.000 sats, sta nel tetto", "locked",
+    alza("chi non ha mai comprato non prende quattro buoni (200.000 sats)",
+         lambda: compra(aid, 4), 400, "primo acquisto")
+    oid = compra(aid, 3)
+    prova("...tre, 150.000 sats, stanno nel tetto", "locked",
           banco.riga(oid)["stato"])
     db_esegui("UPDATE utenti SET acquisti_ok=1 WHERE tg_id=111")
-    oid = compra(aid, 3)
-    prova("con un acquisto concluso i tre buoni si comprano", "locked",
+    oid = compra(aid, 4)
+    prova("con un acquisto concluso i quattro buoni si comprano", "locked",
           banco.riga(oid)["stato"])
     db_esegui("UPDATE utenti SET acquisti_ok=0 WHERE tg_id=111")
 

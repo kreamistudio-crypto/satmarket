@@ -1565,7 +1565,9 @@ try:
     from config import TETTO_DIGITALE_NUOVI
 except ImportError:
     # ACCESA di serie dal 10 dic 2026 (cantiere codici-tetti): 0 = spenta
-    TETTO_DIGITALE_NUOVI = 50_000  # sats, sul solo articolo
+    TETTO_DIGITALE_NUOVI = 150_000  # sats, sul solo articolo (50.000
+                                    # fino all'11 dic 2026: Andrea, col
+                                    # cantiere digitale-sblocco)
 try:
     from config import DIGITALE_MIN_VENDITE
 except ImportError:
@@ -5662,6 +5664,115 @@ async def comando_subito(mittente: dict, testo: str):
         "text": f"✅ {nome} e i suoi {invitati} invitati non escono più su "
                 "Subito Crypto: annunci, ordini P2P e Cerco restano solo nei "
                 "nostri canali." + coda,
+        "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+
+
+def _trova_per_digitale(con, arg: str):
+    """(riga, '') dell'account che `/digitale` deve aprire o chiudere, o
+    (None, perche'). Quattro forme, perche' un rivenditore puo' essere
+    di Telegram o di Nostr: il numero dell'account (anche quello
+    negativo di un nativo Nostr), una npub, @username o link t.me (le
+    forme di `trova_account_influencer`), e il codice o il link scelto
+    del negozio — l'unica cosa che di un account Nostr senza npub
+    dichiarata si legge dall'app. Codice e link non si confondono con
+    uno username: nascono gia' diversi (`nuovo_codice_negozio`)."""
+    s = str(arg or "").strip()
+    campi = "tg_id, nome, username, digitale_sbloccato_il"
+    if re.fullmatch(r"-?\d{1,20}", s):
+        r = con.execute(f"SELECT {campi} FROM utenti WHERE tg_id=?",
+                        (int(s),)).fetchone()
+        return (r, "") if r else (None, f"Nessun account col numero {s}.")
+    if not s.startswith("@") and "t.me/" not in s.lower() \
+            and not s.lower().startswith("npub1"):
+        cod = s.rstrip("/").rsplit("/", 1)[-1]
+        r = con.execute(f"SELECT {campi} FROM utenti WHERE negozio<>'' AND "
+                        "(negozio=? OR (negozio_slug=? COLLATE NOCASE AND "
+                        "negozio_slug!='')) LIMIT 1", (cod, cod)).fetchone()
+        if r:
+            return r, ""
+    r, perche = trova_account_influencer(con, s)
+    if not r:
+        return None, perche
+    return con.execute(f"SELECT {campi} FROM utenti WHERE tg_id=?",
+                       (r["tg_id"],)).fetchone(), ""
+
+
+async def comando_digitale(mittente: dict, testo: str):
+    """`/digitale` — i venditori fidati del digitale (11 dic 2026, cantiere
+    digitale-sblocco; i rivenditori di Bitcoin Labs volevano vendere
+    codici da subito, e Andrea: «Ok fallo»). Solo admin.
+    `/digitale` elenca chi e' sbloccato;
+    `/digitale @username` (o npub, numero, codice del negozio) lo sblocca;
+    `/digitale @username spento` lo richiude.
+    Lo sblocco salta SOLO la regola della prima vendita
+    (`guardia_venditore_digitale`); i tetti e le dispute restano. Chi
+    viene richiuso tiene gli annunci digitali gia' pubblicati, come
+    quando si accende la leva: la guardia ferma il PROSSIMO, non spegne
+    niente. Al venditore il bot non scrive niente: glielo dice lo staff."""
+    chat = mittente["id"]
+    if not e_admin_bot(mittente):
+        return await _comando_sconosciuto(chat)
+    pezzi = testo.split()[1:]
+    aiuto = ("Per sbloccare: <code>/digitale @username</code> · per "
+             "richiudere: <code>/digitale @username spento</code> (al posto "
+             "dello username vanno bene anche la npub, il numero "
+             "dell'account o il codice del negozio)")
+
+    def chi(r) -> str:
+        nome = f"@{r['username']}" if r["username"] else (r["nome"] or "?")
+        return f"{html.escape(nome)} (tg {int(r['tg_id'])})"
+
+    con = db()
+    try:
+        if not pezzi:
+            righe = [f"• {chi(r)} — dal {_data_sponsor(r['digitale_sbloccato_il'])}"
+                     for r in con.execute(
+                         "SELECT tg_id, nome, username, digitale_sbloccato_il "
+                         "FROM utenti WHERE digitale_sbloccato_il>0 "
+                         "ORDER BY digitale_sbloccato_il").fetchall()]
+            testo_r = ("🔓 <b>Sbloccati per il digitale</b>\n" + "\n".join(righe)
+                       if righe else "🔓 Nessun venditore sbloccato per il digitale.")
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": testo_r + "\n\n" + aiuto,
+                "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+        spegni = len(pezzi) == 2 and pezzi[1].lower() in ("spento", "off", "-")
+        if len(pezzi) > 2 or (len(pezzi) == 2 and not spegni):
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": aiuto, "parse_mode": "HTML"})
+        r, perche = _trova_per_digitale(con, pezzi[0])
+        if not r:
+            return await bot_api("sendMessage", {"chat_id": chat,
+                "text": "❌ " + html.escape(perche) + "\n\n" + aiuto,
+                "parse_mode": "HTML"})
+        nome = chi(r)
+        if spegni:
+            if not r["digitale_sbloccato_il"]:
+                return await bot_api("sendMessage", {"chat_id": chat,
+                    "text": f"ℹ️ {nome} non era sbloccato: non cambia niente.",
+                    "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+            con.execute("UPDATE utenti SET digitale_sbloccato_il=0, "
+                        "digitale_sbloccato_da=0 WHERE tg_id=?", (r["tg_id"],))
+            con.commit()
+        elif not r["digitale_sbloccato_il"]:
+            con.execute("UPDATE utenti SET digitale_sbloccato_il=?, "
+                        "digitale_sbloccato_da=? WHERE tg_id=?",
+                        (int(time.time()), chat, r["tg_id"]))
+            con.commit()
+    finally:
+        con.close()
+    if spegni:
+        await notifica_admin(f"🔒 Digitale: {nome} richiuso (da tg {chat})",
+                             argomento="riepiloghi")
+        return await bot_api("sendMessage", {"chat_id": chat,
+            "text": f"✅ {nome} non è più sbloccato: per pubblicare nuovi "
+                    "annunci digitali serve di nuovo una vendita conclusa. "
+                    "Quelli già pubblicati restano.",
+            "parse_mode": "HTML", "reply_markup": tastiera_bot()})
+    await notifica_admin(f"🔓 Digitale: {nome} sbloccato (da tg {chat})",
+                         argomento="riepiloghi")
+    return await bot_api("sendMessage", {"chat_id": chat,
+        "text": f"✅ {nome} può vendere beni digitali da subito. "
+                "Gli altri limiti restano.",
         "parse_mode": "HTML", "reply_markup": tastiera_bot()})
 
 
@@ -12960,7 +13071,15 @@ def init_db():
                     # dall'ultimo giro e l'ora in cui e' arrivato (1 = c'era
                     # gia' prima della protezione: nessuno sa da quando)
                     "nome_scheletro TEXT DEFAULT ''",
-                    "nome_scheletro_dal INTEGER DEFAULT 0"):
+                    "nome_scheletro_dal INTEGER DEFAULT 0",
+                    # LO SBLOCCO DEL DIGITALE (11 dic 2026, cantiere
+                    # digitale-sblocco): quando un moderatore ha aperto
+                    # a mano la consegna digitale a un venditore che non
+                    # ha ancora vendite (0 = mai, o tolto), e chi. Lo
+                    # scrive solo `/digitale`; lo legge solo
+                    # `guardia_venditore_digitale`.
+                    "digitale_sbloccato_il INTEGER DEFAULT 0",
+                    "digitale_sbloccato_da INTEGER DEFAULT 0"):
         try:
             con.execute(f"ALTER TABLE utenti ADD COLUMN {colonna}")
         except sqlite3.OperationalError:
@@ -28211,14 +28330,21 @@ def guardia_venditore_digitale(tg_id: int, consegna: str,
     a 0 non blocca nessuno. Vale per il digitale in QUALUNQUE forma:
     esclusivo o combo. In modifica la chiama solo chi DIVENTA digitale
     (vedi modifica_annuncio): chi lo vendeva gia' non resta chiuso
-    fuori dal suo annuncio il giorno che la leva si accende."""
+    fuori dal suo annuncio il giorno che la leva si accende.
+    LO SBLOCCO A MANO (11 dic 2026, cantiere digitale-sblocco; la
+    richiesta dei rivenditori di Bitcoin Labs): chi un moderatore ha
+    aperto con `/digitale` passa anche senza vendite. Toglie SOLO
+    questa regola: il tetto del primo acquisto di chi compra, i codici
+    uno alla volta e le ore della disputa restano uguali per lui."""
     if (consegna != "digitale" and not anche_digitale) \
             or not DIGITALE_MIN_VENDITE:
         return
     con = db()
-    r = con.execute("SELECT vendite_ok FROM utenti WHERE tg_id=?",
-                    (tg_id,)).fetchone()
+    r = con.execute("SELECT vendite_ok, digitale_sbloccato_il FROM utenti "
+                    "WHERE tg_id=?", (tg_id,)).fetchone()
     con.close()
+    if r and r["digitale_sbloccato_il"]:
+        return
     if not r or r["vendite_ok"] < DIGITALE_MIN_VENDITE:
         raise HTTPException(400,
             f"Per vendere con consegna digitale servono almeno "
@@ -34435,6 +34561,7 @@ async def _comando_nel_gruppo(msg: dict, mittente: dict, testo: str):
           "/punti": comando_punti, "/canali": comando_canali,
           "/influencer": comando_influencer,
           "/subito": comando_subito,
+          "/digitale": comando_digitale,
           "/salvadanaio": comando_salvadanaio,
           "/sbaratto_proposta": comando_sbaratto_proposta}.get(comando)
     if not fa:
@@ -34640,7 +34767,9 @@ def numeri_assistente() -> str:
            if TETTO_DIGITALE_NUOVI else "nessun tetto, oggi."),
         "- Vendere codici e buoni con la consegna digitale: "
         + (f"servono almeno {DIGITALE_MIN_VENDITE} vendite concluse su "
-           "Barattolo (una spedizione o un ritiro in zona)."
+           "Barattolo (una spedizione o un ritiro in zona), oppure lo "
+           "sblocco a mano di un moderatore, per i venditori che lo staff "
+           "conosce."
            if DIGITALE_MIN_VENDITE else "aperto a tutti, oggi."),
         # (16 nov 2026, cantiere codici-uno-alla-volta)
         "- Più codici nello stesso ordine (es. 10 buoni), un codice alla "
@@ -35045,6 +35174,8 @@ async def gestisci_update(update: dict):
         return await comando_influencer(mittente, testo)
     if testo.split()[0] == "/subito":
         return await comando_subito(mittente, testo)
+    if testo.split()[0] == "/digitale":
+        return await comando_digitale(mittente, testo)
     if testo.split()[0] == "/salvadanaio":
         return await comando_salvadanaio(mittente, testo)
     if testo.split()[0] == "/avvisi":

@@ -199714,8 +199714,10 @@ def prove_canale_admin():
           # del riacquisto che non basta
           # (10 dic 2026, salvadanaio-ammessi) uno nella liquidita': chi
           # tocca «🙋 Mi interessa» sotto l'invito al salvadanaio
+          # (11 dic 2026, digitale-sblocco) due nei riepiloghi: /digitale
+          # che sblocca o richiude un venditore del digitale
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 51,
-           "liquidita": 10, "moderazione": 38, "riepiloghi": 35}, per_stanza)
+           "liquidita": 10, "moderazione": 38, "riepiloghi": 37}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -199755,7 +199757,7 @@ def prove_canale_admin():
                                               "avvisa_profilo_mio", "avvisa_foto_doppia",
                                               "_avvisa_ponte", "_avvisa_liquidita")))
     prova("IL NUMERO: 79 punti da cui nasceva un avviso da admin prima, "
-          "131 adesso (in piu' ci sono la ronda dei relay di Mostro, le "
+          "133 adesso (in piu' ci sono la ronda dei relay di Mostro, le "
           "spese di spedizione ferme, la fattura annullata pagata, la "
           "ronda dei relay Nostr, il cassetto dei file della chat, la "
           "quota arrivata su swap@, l'unione degli account dal web, il "
@@ -199807,7 +199809,8 @@ def prove_canale_admin():
           "riacquisto a 0% che aspetta il margine del salvadanaio; e il "
           "riepilogo della pulizia dei bollini a stima; dal 10 dic la tasca "
           "del riacquisto che non basta; e chi vuole il salvadanaio "
-          "dall'invito)", 158,
+          "dall'invito; dall'11 dic /digitale che sblocca o richiude un "
+          "venditore del digitale)", 160,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -199970,7 +199973,9 @@ def prove_canale_admin():
                  "comando_vetrina", "comando_punti", "comando_canali",
                  "comando_promossi", "comando_influencer",
                  "comando_sbaratto_proposta", "comando_subito",
-                 "comando_salvadanaio"):
+                 "comando_salvadanaio",
+                 # (11 dic 2026) e /digitale, i venditori fidati del digitale
+                 "comando_digitale"):
         C[nome] = finto(nome)
     C["_comando_sconosciuto"] = sconosciuto
     for nome in ("e_admin", "e_admin_bot", "gruppo_admin_id"):
@@ -229141,7 +229146,7 @@ def _banco_assistente(**leve):
            # (7 dic 2026 sera, cantiere ton-xrp-hype) GRAM, XRP e HYPE
            "P2P_GRAM_XRP_HYPE_ATTIVO": True,
            # (10 dic 2026, cantiere codici-tetti) i due tetti dei codici
-           "TETTO_DIGITALE_NUOVI": 50_000, "DIGITALE_MIN_VENDITE": 1,
+           "TETTO_DIGITALE_NUOVI": 150_000, "DIGITALE_MIN_VENDITE": 1,
            "_fmt_sats": lambda n: f"{int(n):,}".replace(",", ".")}
     CHI_GUARDA = []
     for nome in ("cambio_libero_per", "swap_per", "onchain_ammesso",

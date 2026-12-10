@@ -433,6 +433,7 @@ def collaudo_guardia_digitale():
               (400, True, "Oggetto che diventa codice", "spedizione"),
               (codice, "vendite concluse" in str(detto),
                riga(fisico)["titolo"], riga(fisico)["consegna"]))
+        collaudo_sblocco_a_mano(dig)
         con = SRV.db()
         con.execute("UPDATE utenti SET vendite_ok=1 WHERE tg_id=222")
         con.commit()
@@ -442,9 +443,59 @@ def collaudo_guardia_digitale():
     finally:
         SRV.DIGITALE_MIN_VENDITE = vecchio
         con = SRV.db()
-        con.execute("UPDATE utenti SET vendite_ok=0 WHERE tg_id=222")
+        con.execute("UPDATE utenti SET vendite_ok=0, digitale_sbloccato_il=0 "
+                    "WHERE tg_id=222")
         con.commit()
         con.close()
+
+
+def sbloccato(tg_id):
+    con = SRV.db()
+    try:
+        return con.execute("SELECT digitale_sbloccato_il FROM utenti WHERE "
+                           "tg_id=?", (tg_id,)).fetchone()[0]
+    finally:
+        con.close()
+
+
+def collaudo_sblocco_a_mano(dig):
+    """LO SBLOCCO A MANO (11 dic 2026, cantiere digitale-sblocco): il
+    `/digitale` vero, con la sola risposta del bot di cartone. Un
+    moderatore apre il digitale a chi non ha vendite (qui col codice del
+    negozio, la forma che vale anche per un account Nostr), quello
+    pubblica un codice; richiuso col numero, il prossimo si ferma e
+    quello di prima resta. Chi non e' moderatore non apre niente."""
+    print("\n[lo sblocco a mano: /digitale]")
+    detti = []
+
+    async def bot_finto(metodo, dati):
+        detti.append(dati.get("text", ""))
+
+    vero = SRV.bot_api
+    SRV.bot_api = bot_finto
+    try:
+        asyncio.run(SRV.comando_digitale({"id": 222}, "/digitale neg222"))
+        prova("chi non e' moderatore non sblocca nessuno", 0, sbloccato(222))
+        asyncio.run(SRV.comando_digitale({"id": 999}, "/digitale nessuno99"))
+        prova("un negozio che non c'e' non sblocca niente",
+              (True, 0), ("❌" in detti[-1], sbloccato(222)))
+        asyncio.run(SRV.comando_digitale({"id": 999}, "/digitale neg222"))
+        prova("un moderatore sblocca col codice del negozio",
+              (True, True), (sbloccato(222) > 0, "da subito" in detti[-1]))
+        codice, r = pubblica({**dig, "titolo": "Buono sbloccato"})
+        prova("...e lo sbloccato pubblica un codice senza vendite", 200, codice)
+        asyncio.run(SRV.comando_digitale({"id": 999}, "/digitale"))
+        prova("l'elenco lo mostra", True, "tg 222" in detti[-1])
+        asyncio.run(SRV.comando_digitale({"id": 999}, "/digitale 222 spento"))
+        prova("richiuso col numero dell'account",
+              (0, True), (sbloccato(222), "non è più sbloccato" in detti[-1]))
+        codice, detto = pubblica({**dig, "titolo": "Buono richiuso"})
+        prova("...e richiuso non pubblica il prossimo", (400, True),
+              (codice, "vendite concluse" in str(detto)))
+        prova("...ma il buono di quando era sbloccato resta", 1,
+              len(righe_con("Buono sbloccato")))
+    finally:
+        SRV.bot_api = vero
 
 
 CSV_TESTA = ("titolo;descrizione;prezzo;valuta;categoria;zona;foto;"

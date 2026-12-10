@@ -12597,13 +12597,20 @@
   consegnato» segue il BENE riscattabile, non il canale: vale anche
   per un buono spedito fisicamente), e leve config (nate SPENTE,
   default 0; ⚠️ ACCESE DI SERIE dal 10 dic 2026, cantiere codici-tetti:
-  50.000 sats e 1 vendita, 0 = interruttore d'emergenza):
+  50.000 sats e 1 vendita, 0 = interruttore d'emergenza; il tetto a
+  150.000 dall'11 dic 2026, cantiere digitale-sblocco):
   TETTO_DIGITALE_NUOVI (compratore con acquisti_ok=0 oltre il tetto =
   400, sul solo articolo, in compra(); gli ABBONAMENTI ne sono fuori,
   il loro «codice» e' l'invito che fa Barattolo) e DIGITALE_MIN_VENDITE
   (`guardia_venditore_digitale` in pubblica, in modifica SOLO per chi
   DIVENTA digitale — chi lo era gia' si ritocca —, riga scartata
-  nell'import CSV). L'ORA E' LA PROVA (stesso cantiere): la nota di
+  nell'import CSV). LO SBLOCCO A MANO (11 dic 2026, cantiere
+  digitale-sblocco): `utenti.digitale_sbloccato_il` (> 0 = aperto, con
+  `digitale_sbloccato_da`, il moderatore) fa passare la guardia anche a
+  vendite zero; lo scrive solo il comando admin `/digitale` (bot, privato
+  e gruppo; @username, npub, numero dell'account o codice/link del
+  negozio — `_trova_per_digitale`), avviso nei riepiloghi. Toglie SOLO
+  la regola del venditore: il tetto di chi compra resta. L'ORA E' LA PROVA (stesso cantiere): la nota di
   apri_disputa scrive il minuto della rivelazione (con i riquadri,
   dell'apertura del codice contestato) e della consegna, in ora di
   Roma e UTC (`_ora_per_moderatore`), con la regola per leggerlo:
