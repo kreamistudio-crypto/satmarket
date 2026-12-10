@@ -171,6 +171,9 @@ collaudo_assistenza
 collaudo_caccia_a_tappo
 collaudo_unione_seme
 collaudo_domande_compratore
+# 10 dic 2026: rosso dal 4 dic senza che nessuno lo vedesse, perche' era
+# fuori. Curato il cartone (4920d74) e messo dentro (Andrea: «Ok»).
+collaudo_offerta_carrello
 
 # ---- FUORI DALLA CI ---------------------------------------------------
 # Erano fuori anche quando l'elenco stava nel workflow, e fuori restano:
@@ -186,7 +189,6 @@ fuori: collaudo_due_teste
 fuori: collaudo_duplicato
 fuori: collaudo_finestra
 fuori: collaudo_impersonazione
-fuori: collaudo_offerta_carrello
 fuori: collaudo_pausa
 fuori: collaudo_punto_concordato
 fuori: collaudo_recensione_p2p
