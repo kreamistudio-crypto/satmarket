@@ -235797,10 +235797,12 @@ console.log(JSON.stringify(out));
     # --- le cuciture ----------------------------------------------------
     p0 = mini.index('<div class="view" id="view-sbaratto">')
     pag = mini[p0:mini.index('<!-- ============ VISTA:', p0 + 10)]
-    prova("la vista: interna col tondo ✕ che torna indietro (niente «← "
-          "Torna»), in testa la vetrina delle sorelle col logo, la riga "
+    # (10 dic 2026, Andrea: «non deve avere la X in alto a sinistra,
+    # perché tanto sta già nella nav») niente tondo ✕: si esce dalla barra
+    prova("la vista: interna senza tondo ✕ (si esce dalla nav) e senza «← "
+          "Torna», in testa la vetrina delle sorelle col logo, la riga "
           "della porta e il salvadanaio di Flow che esce dal bordo", True,
-          '<button type="button" class="sb-pag-chiudi" onclick="navIndietro()" aria-label="Chiudi">✕</button>' in pag
+          'class="sb-pag-chiudi"' not in pag
           and "← Torna" not in pag
           and '<div class="scena sb-scena">' in pag
           and '<img class="scena-img" src="/assets/sbaratto-intestazione.webp"' in pag

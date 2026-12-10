@@ -13264,12 +13264,14 @@
      altrove (›) e non di chi apre (▾). */
   .grp-sb.sb-pagina{margin-top:14px}
   .grp-sb.sb-pagina>.grp-b{padding-top:12px}
-  /* la testa (8 dic 2026 sera, seconda foto): la vetrina delle sorelle
-     col logo al posto del titolo, e il tondo ✕ che torna indietro */
+  /* il tondo ✕ che torna indietro: nella pagina dei Servizi (dalla
+     pagina $₿aratto e' uscito il 10 dic 2026: c'e' la barra in basso) */
   .sb-pag-chiudi{display:flex;align-items:center;justify-content:center;width:38px;height:38px;
     margin:10px var(--pad) 0;padding:0;border-radius:50%;border:1px solid var(--line);
     background:var(--card);color:var(--ink);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
-  .sb-scena{margin-top:14px}
+  /* senza il tondo ✕ sopra (10 dic 2026) la vetrina scende quanto basta
+     perche' il maialino, che esce dal bordo, non tocchi la cima */
+  .sb-scena{margin-top:44px}
   /* I SERVIZI (9 dic 2026): il mosaico, due per riga; la prima alta a
      sinistra quando sono tre o piu'. Ogni card ha il suo carattere ma
      SOBRIO (Andrea: «ognuna deve essere diversa», poi «i colori sono
@@ -13317,8 +13319,10 @@
      più piccolo»; 146 px era «troppo grande», 122 «troppo piccolo»: «una
      via di mezzo», 134; la sera, «ancora leggermente più grosso», 140;
      10 dic, «leggermente più piccolo», 136; poi «ancora leggermente più
-     piccolo», scelto 132 sulla foto) */
-  .sb-scena .scena-img{height:132px;top:-36px;right:2px}
+     piccolo», scelto 132 sulla foto; e il pomeriggio «ancora leggermente
+     più piccolo», 125 sulla foto a 120, e quanto esce dal bordo in
+     proporzione) */
+  .sb-scena .scena-img{height:125px;top:-34px;right:2px}
   .sb-scena .scena-tit{display:flex;align-items:center;gap:8px;max-width:none}
   .sb-info{flex:none;width:24px;height:24px;border-radius:50%;padding:0;border:1.5px solid currentColor;
     background:none;color:#F2C892;font:inherit;font-family:Georgia,serif;font-style:italic;font-weight:700;
@@ -20222,9 +20226,9 @@ document.getElementById('cartello')?.remove();</script>
          «una frase semplicissima [...] che faccia capire l'incentivo che
          uno ha a fornire liquidità») e il salvadanaio di Flow che esce dal
          bordo e galleggia. Niente «←
-         Torna» (Andrea: «piuttosto una X»): il tondo ✕ in alto torna
-         indietro. -->
-    <button type="button" class="sb-pag-chiudi" onclick="navIndietro()" aria-label="Chiudi">✕</button>
+         Torna» e, dal 10 dic 2026, nemmeno il tondo ✕ (Andrea: «non deve
+         avere la X in alto a sinistra, perché tanto sta già nella nav»):
+         per uscire c'e' la barra in basso. -->
     <div class="scena sb-scena">
       <img class="scena-img" src="/assets/sbaratto-intestazione.webp" alt="" width="400" height="440"
            decoding="async" onerror="this.remove()">
