@@ -40501,7 +40501,7 @@ function apriAcquisto(l, dopoComunita){
   if (VETRINA) {
     invitoTelegram('Per comprare in sicurezza serve l\'app vera dentro '
       + 'Telegram: è lì che i tuoi sats restano al sicuro fino alla consegna.',
-      'compra');
+      'compra', l && l.id);
     return;
   }
   /* Il negozio in ferie: la pagina d'acquisto non nasce nemmeno — il
@@ -43450,7 +43450,7 @@ async function apriPacco(senzaQuesto){
   if (!l) return;
   if (VETRINA) {
     invitoTelegram('Per riempire il carrello serve l\'app vera dentro Telegram: '
-      + 'è lì che i tuoi sats restano al sicuro fino alla consegna.', 'carrello');
+      + 'è lì che i tuoi sats restano al sicuro fino alla consegna.', 'carrello', l.id);
     return;
   }
   if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
@@ -46064,7 +46064,7 @@ async function startBuy(rete, pronto){
   if (VETRINA) {
     invitoTelegram('Per comprare in sicurezza serve l\'app vera dentro '
       + 'Telegram: è lì che i tuoi sats restano al sicuro fino alla consegna.',
-      'compra');
+      'compra', currentListing && currentListing.id);
     return;
   }
   /* Le cifre del foglio vengono dal PREVENTIVO della pagina
@@ -46790,7 +46790,7 @@ function compraSubito(){
   if (VETRINA) {
     invitoTelegram('Per comprare in sicurezza serve l\'app vera dentro '
       + 'Telegram: è lì che i tuoi sats restano al sicuro fino alla consegna.',
-      'compra');
+      'compra', currentListing && currentListing.id);
     return;
   }
   if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
@@ -47275,7 +47275,7 @@ const badgeNostr = (titolo, spento) =>
   + (spento ? ' style="opacity:.45"' : '') + '>'
   + ICO_NOSTR + '</span>';
 
-function invitoTelegram(testo, chiave){
+function invitoTelegram(testo, chiave, annuncioId){
   const onion = suOnion();
   el('invitoTit').textContent = onion
     ? '🧅 Entra con la tua chiave' : '🫙 Ti aspettiamo su Telegram';
@@ -47288,6 +47288,17 @@ function invitoTelegram(testo, chiave){
      (`?start=`, la porta che il bot sa gia' leggere) */
   const codInv = invitoInAttesa();
   el('invitoTg').href = `https://t.me/${BOT_TG}` + (codInv ? `?start=${codInv}` : '');
+  /* SULL'ANNUNCIO, NON SULLA HOME (10 dic 2026, caso Bitcoin ON: chi
+     guardava l'annuncio dal sito toccava «Acquista», poi la porta, e il
+     bot gli apriva la home — l'annuncio da ritrovare a mano). Chi passa
+     l'annuncio aperto lo ritrova dentro Telegram (`annuncio_<id>`, la
+     parola che la Mini App sa gia' leggere), come la porta
+     dell'estrazione. Col codice d'invito in attesa vince il `?start=`:
+     l'invito non si perde. */
+  const aid = Number(annuncioId);
+  if (!codInv && Number.isInteger(aid) && aid > 0
+      && /^https:\/\/t\.me\/[A-Za-z][A-Za-z0-9_]{3,31}(\/[A-Za-z0-9_]{3,30})?$/.test(tgMiniappLink))
+    el('invitoTg').href = `${tgMiniappLink}?startapp=annuncio_${aid}`;
   el('invitoTg').textContent = `Apri @${BOT_TG}`;
   const nos = el('invitoNostr');
   /* IL PIENO SEGUE LA PORTA VERA: lasciare Nostr in ghost sotto un
@@ -47893,7 +47904,7 @@ function apriOfferta(){
   haptic();
   if (VETRINA) {
     invitoTelegram('Per fare un\'offerta serve l\'app vera dentro Telegram: '
-      + 'è lì che il venditore ti risponde.', 'offerta');
+      + 'è lì che il venditore ti risponde.', 'offerta', currentListing && currentListing.id);
     return;
   }
   if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
@@ -48244,7 +48255,7 @@ function apriOffertaCarrello(){
   haptic();
   if (VETRINA) {
     invitoTelegram('Per fare un\'offerta serve l\'app vera dentro Telegram: '
-      + 'è lì che il venditore ti risponde.', 'offerta');
+      + 'è lì che il venditore ti risponde.', 'offerta', currentListing && currentListing.id);
     return;
   }
   if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
@@ -69516,7 +69527,7 @@ async function apriSatispay(id){
   haptic();
   if (DEMO) { toast('Nel demo si guarda soltanto ⚡'); return; }
   if ((typeof VETRINA !== 'undefined' && VETRINA) || !myTgId) {
-    invitoTelegram('Per pagare con Satispay entra in Barattolo: il link arriva al tuo account.', 'compra');
+    invitoTelegram('Per pagare con Satispay entra in Barattolo: il link arriva al tuo account.', 'compra', id);
     return;
   }
   const l = listings.find(x => x.id === id) || currentListing;

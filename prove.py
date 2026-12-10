@@ -37201,7 +37201,7 @@ def prove_inviti():
     prova("...e il tour aspetta finche' il foglio d'invito e' davanti",
           True, "invitoDavantiP2P()" in pezzo_js(
               _mini, "function apriTourP2PSePrimaVolta(){", "\n}"))
-    _it = pezzo_js(_mini, "function invitoTelegram(testo, chiave){", "\n}")
+    _it = pezzo_js(_mini, "function invitoTelegram(testo, chiave, annuncioId){", "\n}")
     prova("...la cui porta Telegram porta il codice al bot", True,
           "?start=${codInv}" in _it)
     _ans = pezzo_js(_mini, "function apriNostrSheet(scopo){", "\n}")
@@ -123519,7 +123519,7 @@ const el = id => (nodi[id] ||= nodo(id));
         "async function apriIngressoBot(){", "async function bussaIngressoBot(){",
         "function bottoneLoginTelegram(){", "function bottoneLoginBot(posto){",
         "function widgetLoginTelegram(posto){", "function bottoneLoginNostr(){",
-        "function portaTelegramOnion(id, vestito, altro){", "function invitoTelegram(testo, chiave){")) \
+        "function portaTelegramOnion(id, vestito, altro){", "function invitoTelegram(testo, chiave, annuncioId){")) \
     .replace("function idConto(c){ return c && c.id != null ? String(c.id) : String(c?.tg_id ?? ''); }\n}\n",
              "function idConto(c){ return c && c.id != null ? String(c.id) : String(c?.tg_id ?? ''); }\n") \
     + _riga_js(mini, "let portaTelegramSvelata = false;") \
@@ -255257,6 +255257,94 @@ def prove_velo_adulti():
                          "const nomeMini = x ? x.title : '';" in fm))
 
 
+def prove_invito_sull_annuncio():
+    """La porta di Telegram apre la Mini App SULL'ANNUNCIO (10 dic 2026).
+
+    Il caso: dal sito, senza accesso, si guardava «Bitcoin ON», si
+    toccava «Acquista», poi «Apri @ilbarattolobot», e il bot apriva la
+    home: l'annuncio andava ritrovato a mano, e due persone in un'ora si
+    sono perse. Si fa GIRARE `invitoTelegram` vero, ritagliato dal
+    client, su un DOM di cartone; e si guarda che chi compra, mette nel
+    carrello, offre o paga con Satispay gli passi l'annuncio aperto."""
+    import json as _json
+    import shutil
+    import subprocess
+    import tempfile
+    print("\n🫙 Prove: la porta di Telegram apre l'annuncio, non la home")
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    if not shutil.which("node"):
+        salta("la porta sull'annuncio", "node non c'e'")
+        return
+    fn = pezzo_js(mini, "function invitoTelegram(", "\n}\n") + "\n}"
+    js = _riga_js(mini, "const BOT_TG = ") + """
+const nodi = {};
+function el(id){
+  if (!nodi[id]) nodi[id] = {textContent:'', className:'', style:{},
+                             innerHTML:'', href:'', appendChild(){},
+                             classList:{add(){}, remove(){}}};
+  return nodi[id];
+}
+function suOnion(){ return false; }
+let INVITO = '';
+function invitoInAttesa(){ return INVITO; }
+function leggiPortaBot(){ return Promise.resolve(false); }
+function etichettaNostr(t){ return t; }
+const INVITO_ONION = {}, INVITO_ONION_GENERICO = '', INVITO_ONION_GENERICO_BOT = '';
+let tgMiniappLink = 'https://t.me/' + BOT_TG;
+""" + fn + """
+const fuori = [];
+invitoTelegram('x', 'compra', 3356);           fuori.push(nodi.invitoTg.href);
+invitoTelegram('x', 'compra');                 fuori.push(nodi.invitoTg.href);
+invitoTelegram('x', 'compra', 'abc');          fuori.push(nodi.invitoTg.href);
+invitoTelegram('x', 'compra', '3356"><b>');    fuori.push(nodi.invitoTg.href);
+INVITO = 'VK9P3G';
+invitoTelegram('x', 'compra', 3356);           fuori.push(nodi.invitoTg.href);
+INVITO = '';
+tgMiniappLink = '';
+invitoTelegram('x', 'compra', 3356);           fuori.push(nodi.invitoTg.href);
+tgMiniappLink = 'javascript:alert(1)//';
+invitoTelegram('x', 'compra', 3356);           fuori.push(nodi.invitoTg.href);
+console.log(JSON.stringify(fuori));
+"""
+    with tempfile.NamedTemporaryFile("w", suffix=".js", delete=False,
+                                     encoding="utf-8") as f:
+        f.write(js)
+        p = f.name
+    try:
+        r = subprocess.run(["node", p], capture_output=True, text=True,
+                           encoding="utf-8", timeout=60)
+    finally:
+        os.unlink(p)
+    if r.returncode != 0:
+        prova("il banco della porta gira", "", r.stderr[:600])
+        return
+    bot = "https://t.me/" + re.search(r"const BOT_TG = '([^']+)'", mini).group(1)
+    sull, nudo, storto, sporco, invito, senza_link, link_storto = \
+        _json.loads(r.stdout)
+    prova("con l'annuncio aperto la porta apre la Mini App su di lui",
+          bot + "?startapp=annuncio_3356", sull)
+    prova("...senza annuncio resta la porta del bot di sempre", bot, nudo)
+    prova("...un id che non e' un numero non entra nel link",
+          (bot, bot), (storto, sporco))
+    prova("...col codice d'invito in attesa vince l'invito (non si perde)",
+          bot + "?start=VK9P3G", invito)
+    prova("...senza il link della Mini App (o con uno storto) la porta del bot",
+          (bot, bot), (senza_link, link_storto))
+    # chi chiama passa l'annuncio aperto: il caso vero era «Acquista»
+    for firma, passa in (
+            ("function apriAcquisto(l, dopoComunita){", "'compra', l && l.id);"),
+            ("async function startBuy(rete, pronto){",
+             "'compra', currentListing && currentListing.id);"),
+            ("function compraSubito(){",
+             "'compra', currentListing && currentListing.id);"),
+            ("async function apriPacco(senzaQuesto){", "'carrello', l.id);"),
+            ("function apriOfferta(){",
+             "'offerta', currentListing && currentListing.id);"),
+            ("async function apriSatispay(id){", "'compra', id);")):
+        prova(f"{firma.split('(')[0].split()[-1]} passa l'annuncio alla porta",
+              True, passa in pezzo_js(mini, firma, "\n}\n"))
+
+
 CATEGORIE = {
     "p2p": """
     foto_doppia nome_doppio niente_bitsa gruppo_influencer influencer_referral influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
@@ -255323,6 +255411,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
+    invito_sull_annuncio
     prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
@@ -257429,7 +257518,7 @@ def main():
               prove_pagina_acquisto,
               prove_posizione_vetrina, prove_liste_ritorno,
               prove_sbirciata, prove_anteprime, prove_seo,
-              prove_onion, prove_cookie_onion,
+              prove_onion, prove_cookie_onion, prove_invito_sull_annuncio,
               prove_impersonazione, prove_avviso_spedizione,
               prove_tracciamento_nei_messaggi,
               prove_niente_passo_intermedio,
