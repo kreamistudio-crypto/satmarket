@@ -85102,7 +85102,16 @@ async function walletDimenticaPrima(impronta){
 async function onchainBackupObbligatorio(parole){
   const imp = await onchainImpronta(parole);
   const casa = cloudTelegram() ? 'nuvola' : 'relay';
-  if (walletCopieLette(imp)[casa]) return;
+  /* LA CARTA CONTROLLATA VALE ANCHE QUI (10 dic 2026, cantiere
+     onchain-nostr; Carmrain da Tor con Nostr: «il compratore non riesce
+     mai a comprare onchain»). Dal 16 nov il P2P accetta le 12 parole
+     riscritte a tre a caso (`provata`, vedi `backupOnchainBasta`); il
+     mercatino era rimasto alla casa sola. Chi entra con Nostr senza un
+     firmatario conservato (Tor, la nsec usata una volta) la copia sui
+     relay non la fa mai: l'accensione si fermava qui in silenzio, il
+     server non aveva la chiave e chi comprava leggeva solo Lightning */
+  const k = walletCopieLette(imp);
+  if (k[casa] || k.provata) return;
   /* si copia solo il principale: le parole di un secondo wallet non
      devono finire sopra la copia di quello vero */
   let st = null;
@@ -85110,7 +85119,7 @@ async function onchainBackupObbligatorio(parole){
   if (st && (!st.impronta || st.impronta === imp)) {
     try { await onchainMettiAlSicuro(parole); } catch(e){}
   }
-  if (walletCopieLette(imp)[casa]) return;
+  if (walletCopieLette(imp)[casa] || walletCopieLette(imp).provata) return;
   if (casa === 'relay' && onchainFirmatarioMuto)
     throw new Error('Prima serve la copia delle 12 parole sui relay Nostr. '
       + ONCHAIN_FIRMATARIO_MUTO + '.');
@@ -86555,6 +86564,11 @@ async function onchainIncassoSalva(btn, pref){
   const tipo = onchainTipoIncollato(grezzo);
   const valore = tipo ? onchainNormaDestinazione(tipo, grezzo) : '';
   if (!valore) return toast('⚠️ Incolla prima l\'indirizzo o la chiave');
+  /* SENZA UNA COPIA DELLE 12 PAROLE (10 dic 2026, cantiere onchain-nostr)
+     l'accensione qui sotto si fermerebbe in silenzio e il server direbbe
+     «Prima accendi l'on-chain»: prima il foglio delle 12 parole, lo stesso
+     del P2P. Chiuso senza finire, il resto va avanti e dice il suo no */
+  if (typeof backupOnchainObbligo === 'function') await backupOnchainObbligo();
   const rip = onchainAttesa(btn, 'Firmo…');
   try {
     /* la chiave del 2-di-3 c'e' gia' quasi sempre (si accende da sola
@@ -87066,6 +87080,10 @@ async function payMostraOnchain(){
   el('payInvoice').textContent = '₿ Preparo l\'indirizzo…';
   mostraQr('');
   try {
+    /* (10 dic 2026, cantiere onchain-nostr) chi paga senza una copia delle
+       12 parole vede prima il foglio delle 12 parole, come nel P2P; chiuso
+       senza finire, la cassa dice il perche' di sempre */
+    if (typeof backupOnchainObbligo === 'function') await backupOnchainObbligo();
     const {o, srv, parole} = await onchainOrdineDallaCassa();
     const v = await onchainVerificaRiga(parole, srv, o.indirizzo);
     payOc = {o, ok: !!(v.mia && v.uguale)};

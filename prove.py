@@ -182771,6 +182771,59 @@ let risposta = true;
           False, any("fetch(" in pezzo_js(mini, f, "\n}\n") for f in (
               "function renderBackupObbligo(){", "async function backupObbligoControlla(){",
               "function giudicaParoleProva(parole, posti, risposte){")))
+    # LA CARTA CONTROLLATA ANCHE NEL MERCATINO (10 dic 2026, cantiere
+    # onchain-nostr, caso Carmrain da Tor con Nostr): l'accensione e la
+    # cassa on-chain passano da `onchainBackupObbligatorio`, che accettava
+    # solo la casa (cloud o relay). Senza un firmatario conservato la copia
+    # sui relay non nasce mai: il server restava senza la chiave di chi
+    # vende, e chi comprava leggeva solo Lightning
+    banco2 = """
+let copie = {}, copiaFatta = null, tg = null;
+const ONCHAIN_FIRMATARIO_MUTO = 'muto';
+let onchainFirmatarioMuto = false;
+async function onchainImpronta(p){ return 'imp'; }
+function cloudTelegram(){ return tg; }
+function walletCopieLette(imp){ return copie; }
+async function walletUnicoLeggi(){ return {impronta: 'imp'}; }
+async function onchainMettiAlSicuro(p){ if (copiaFatta) copie = copiaFatta; }
+""" + pezzo_js(mini, "async function onchainBackupObbligatorio(parole){", "\n}\n") + """
+}
+const giro = async (c, fatta, t) => {
+  copie = c; copiaFatta = fatta || null; tg = t || null;
+  try { await onchainBackupObbligatorio('a b c'); return 'ok'; }
+  catch(e){ return 'no'; }
+};
+(async () => {
+  console.log(JSON.stringify({esiti: [
+    await giro({provata: 1}), await giro({relay: 1}), await giro({carta: 1}),
+    await giro({}), await giro({}, {relay: 1}), await giro({provata: 1}, null, {}),
+    await giro({relay: 1}, null, {})]}));
+})();
+"""
+    r2 = _node_banco(banco2)
+    if r2 is None:
+        salta("la carta controllata nel mercatino on-chain", "node non c'e'")
+    else:
+        prova("(10 dic, onchain-nostr) il mercatino on-chain accetta la carta "
+              "controllata come il P2P (fuori e dentro Telegram); la carta solo "
+              "dichiarata no; senza niente la copia si prova e, se riesce, avanti",
+              ["ok", "ok", "no", "no", "ok", "ok", "no"], r2.get("esiti"))
+    salva = pezzo_js(mini, "async function onchainIncassoSalva(btn, pref){", "\n}\n")
+    cassa = pezzo_js(mini, "async function payMostraOnchain(){", "\n}\n")
+    prova("(10 dic, onchain-nostr) chi salva dove riceve on-chain senza una copia "
+          "delle 12 parole vede prima il foglio, poi l'accensione",
+          True, 0 < salva.find("await backupOnchainObbligo();")
+          < salva.find("onchainAttesa(btn, 'Firmo…')")
+          < salva.find("await onchainAccendiDaSolo();"))
+    prova("(10 dic, onchain-nostr) ...e chi paga on-chain alla cassa, prima "
+          "dell'ordine", True, 0 < cassa.find("await backupOnchainObbligo();")
+          < cassa.find("await onchainOrdineDallaCassa();"))
+    srv = open("server.py", encoding="utf-8").read()
+    prova("(10 dic, onchain-nostr) chi compra legge la frase giusta: il venditore "
+          "non ha acceso l'on-chain (non «non ha aperto Barattolo»)",
+          (True, False),
+          ('"il venditore non ha ancora acceso l\'on-chain"' in srv,
+           "non ha ancora aperto Barattolo da" in srv))
 
 
 def prove_parole_uniche():

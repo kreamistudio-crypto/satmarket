@@ -80964,11 +80964,12 @@ def _onchain_porta_chiusa(compratore_id, venditore_id) -> tuple[str, bool]:
     finally:
         con.close()
     if int(venditore_id) not in x:
-        # si accende da solo all'apertura dell'app (27 ott 2026): chi
-        # non ce l'ha e' chi non l'ha ancora aperta da allora
-        return ("il venditore non ha ancora aperto Barattolo da "
-                "quando l'on-chain c'e': si accende da solo appena "
-                "lo apre"), False
+        # si accende da solo all'apertura dell'app (27 ott 2026), ma solo
+        # con le 12 parole al sicuro: chi entra con Nostr da Tor l'app
+        # l'ha aperta eccome. La frase vecchia («non ha ancora aperto
+        # Barattolo») mandava fuori strada; questa approvata da Andrea il
+        # 10 dic 2026 (cantiere onchain-nostr, caso Carmrain)
+        return "il venditore non ha ancora acceso l'on-chain", False
     return "", int(compratore_id) in x
 
 
