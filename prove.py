@@ -235274,16 +235274,16 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
               "= niente costo; in franchi coi metodi dei franchi",
               [_costo(1.2), _costo(-3.5), _costo(2), None, None, _costo(1)],
               [None if x is None else round(x, 9) for x in cs])
-        prova("...la pillola: «Oggi +3,3%» neutra, «Sconto 1,4%» verde, a un "
+        prova("...la pillola: «Da +3,3%» neutra (10 dic 2026, era «Oggi»), «Sconto 1,4%» verde, a un "
               "decimale; un decimale sotto zero e' gia' sconto; senza costo "
               "niente",
-              ["Oggi +3,3%", "Sconto 1,4%", "Oggi +0,0%", "Sconto 0,1%",
-               "Oggi +0,0%", "", "", False, True, True],
+              ["Da +3,3%", "Sconto 1,4%", "Da +0,0%", "Sconto 0,1%",
+               "Da +0,0%", "", "", False, True, True],
               [_testo(x) for x in (r.get("chip") or [""] * 7)]
               + [" sc" in (r.get("chip") or [""])[0], " sc" in (r.get("chip") or ["", ""])[1],
                  " sc" in (r.get("chip") or ["", "", "", ""])[3]])
         prova("...e nel tasto, accanto al logo, sopra la linguetta",
-              ["$₿aratto Oggi +3,3% Non hai sats? Paga in euro",
+              ["$₿aratto Da +3,3% Non hai sats? Paga in euro",
                "$₿aratto Sconto 1,4% Non hai sats? Paga in euro"],
               [_testo(x) for x in (r.get("riqCosto") or ["", ""])])
         garanzia = "🔒 Sei protetto dal deposito di garanzia di Barattolo."
@@ -235471,7 +235471,7 @@ out.prima = [letture, el('sbHome').innerHTML.indexOf('sbh-chip') >= 0];
 p2pInfo = null; renderSbarattoHome(); out.minuto = letture;
 /* con la commissione gia' nota non si rilegge */
 p2pInfo = {fee: 0.03}; viaEuroLibroTentato = 0; sbarattoHomeFirma = ''; renderSbarattoHome();
-out.conFee = [letture, el('sbHome').innerHTML.indexOf('Oggi') >= 0];
+out.conFee = [letture, el('sbHome').innerHTML.indexOf('<small>Da</small>') >= 0];
 console.log(JSON.stringify(out));
 """)
     rh_ = _node_banco(banco_h)

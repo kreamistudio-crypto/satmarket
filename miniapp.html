@@ -2279,7 +2279,7 @@
      Era il tasto nero sotto «Cerco» (7 dic, sbaratto-articolo): e' salito
      qui, uno solo (niente doppioni). Il tasto nero di prima, piu' alto
      (66), col logo a sinistra e a destra la pillola di quanto costa
-     $₿aratto adesso («Oggi +3,2%», neutra) o dello sconto («Sconto 1,5%»,
+     $₿aratto adesso («Da +3,2%», neutra) o dello sconto («Sconto 1,5%»,
      verde); sotto la linguetta scura «Non hai sats? Paga in euro». La
      fascia e' la «sfumatura 3»: parte dalla luce della mensola (−12 la fa
      cominciare sulla sua riga) e scende DIETRO gli angoli tondi del
@@ -50939,7 +50939,7 @@ function sbarattoConSconto(l){
    sbaratto, oppure quanto costa in più». Il riquadro sotto «Cerco» e'
    salito qui (uno solo). Nella pillola quanto costa ADESSO pagare con
    $₿aratto rispetto ai sats, col primo ordine piu' economico che la cassa
-   prenderebbe: «Oggi +3,2%»; quando chi vende i sats fa uno sconto
+   prenderebbe: «Da +3,2%»; quando chi vende i sats fa uno sconto
    (premio sotto lo zero) «Sconto 1,5%» e tutto diventa verde. Senza un
    ordine buono (libro non ancora letto, nessuno che vende) niente
    pillola: il tasto resta, col logo solo. Il tocco apre la pagina
@@ -50992,13 +50992,17 @@ function sbarattoCostoHome(){
   return fiat !== null ? fiat : usdt;
 }
 /* PURA: la pillola, a un decimale; '' senza costo. Un decimale sotto
-   lo zero e' gia' «Sconto»; lo zero tondo resta «Oggi +0,0%» */
+   lo zero e' gia' «Sconto»; lo zero tondo resta «Da +0,0%».
+   «DA», NON «OGGI» (10 dic 2026, Andrea sulla card): il numero e' il
+   caso migliore, l'offerta piu' economica a QUALUNQUE cifra; la cassa
+   prende solo chi accetta QUELLA cifra (un 85 € in USDT costava 15%,
+   con «Oggi +5,2%» in home). «Da» dice che e' il punto di partenza */
 function sbarattoCostoChip(c){
   if (c === null || c === undefined || !isFinite(c)) return '';
   const r = Math.round(c * 10) / 10;
   const t = Math.abs(r).toFixed(1).replace('.', ',');
   return r < 0 ? '<span class="sbh-chip sc"><small>Sconto</small><b>' + t + '%</b></span>'
-               : '<span class="sbh-chip"><small>Oggi</small><b>+' + t + '%</b></span>';
+               : '<span class="sbh-chip"><small>Da</small><b>+' + t + '%</b></span>';
 }
 /* PURA (sul DOM no): il dentro del tasto */
 function sbarattoHomeHTML(c){
