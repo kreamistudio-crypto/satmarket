@@ -42081,7 +42081,7 @@ function renderAcquisto(){
   /* «⏳ SPEDISCE ENTRO» (10 dic 2026, cantiere giorni-spedizione): la
      stessa riga della scheda, sulla spedizione scelta. Nel carrello
      vale il pezzo piu' lento, come sull'ordine (`_timbra_giorni_spedizione`). */
-  const gSped = giorniSpedCassa(d);
+  const gSped = typeof giorniSpedCassa === 'function' ? giorniSpedCassa(d) : 0;
   if (gSped > 0 && (d.via==='casa' || d.via==='punto'))
     note += `<div class="acq-nota">⏳ Spedisce entro <b>${gSped} giorni</b> dal pagamento</div>`;
   /* E CON LEI LA RIGA CHE SPIEGAVA LA CONVERSIONE (ago 2026, stessa
@@ -42733,9 +42733,12 @@ function rigaRicordaPunto(d, rete){
    alto fra i pezzi scelti; 0 = di serie, e la cassa tace. */
 function giorniSpedCassa(d){
   if (!d) return 0;
-  const trova = id => listings.find(x => x.id === id)
-    || myListings.find(x => x.id === id);
-  const ids = d.tipo === 'set' ? [...setScelte.keys()] : [d.annuncioId];
+  const trova = id => (typeof listings !== 'undefined' ? listings : [])
+      .find(x => x.id === id)
+    || (typeof myListings !== 'undefined' ? myListings : []).find(x => x.id === id);
+  const ids = d.tipo === 'set'
+    ? (typeof setScelte !== 'undefined' ? [...setScelte.keys()] : [])
+    : [d.annuncioId];
   return Math.max(0, ...ids.map(id => Number((trova(id) || {}).giorniSped) || 0));
 }
 function rigaPuntoAltrove(d, reti){
@@ -76048,7 +76051,9 @@ function aggiornaConsegnaForm(){
       (sped && !asta && !editandoNostr) ? '' : 'none';
   /* «⏳ Spedisco entro» (10 dic 2026): a chi spedisce, anche all'asta,
      solo se la leva del server e' viva */
-  if (el('sellGiorniSpedField')) {
+  /* `typeof`: i banchi di prova ritagliano questa funzione senza la
+     dichiarazione della leva, che vive accanto a etichettaAttiva */
+  if (el('sellGiorniSpedField') && typeof giorniSpedAttiva !== 'undefined') {
     el('sellGiorniSpedField').style.display =
       (sped && !editandoNostr && giorniSpedAttiva) ? '' : 'none';
     aggiornaGiorniSped();
@@ -76301,7 +76306,8 @@ function consegnaPayload(){
   }
   /* «⏳ Spedisco entro» (10 dic 2026): la chiave viaggia solo a leva
      viva; vuoto = 0 = di serie. Senza spedizione l'azzera il server. */
-  if (giorniSpedAttiva && el('sellGiorniSped'))
+  if (typeof giorniSpedAttiva !== 'undefined' && giorniSpedAttiva
+      && el('sellGiorniSped'))
     out.giorni_spedizione = parseInt(el('sellGiorniSped').value) || 0;
   return out;
 }

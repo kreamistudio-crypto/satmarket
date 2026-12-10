@@ -63069,9 +63069,11 @@ async def _incassa_ordine(ordine_id: int) -> dict:
     # spedizione la frase operativa porta il GIORNO, quello del primo
     # promemoria (il giudice e' `spedire_entro`), e rimanda alla guida
     # nell'ordine. Gli altri rami restano parola per parola quelli di ieri.
+    # posizionali e non `giorni=`: i banchi sostituiscono il giudice
+    # con `lambda *a: 0`
     entro = spedire_entro("locked", o["consegna_scelta"], adesso_pag,
-                          o["creato"],
-                          giorni=_campo(o, "giorni_spedizione", 0))
+                          o["creato"], 0,
+                          _campo(o, "giorni_spedizione", 0))
     riga_entro = (f"📦 <b>Spedisci entro {giorno_entro(entro)}</b> e "
                   f"segna l'ordine come spedito nella Mini App: "
                   f"nell'ordine trovi «Come si spedisce?», passo per "
