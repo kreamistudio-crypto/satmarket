@@ -235434,7 +235434,10 @@ console.log(JSON.stringify(out));
           and "viaEuroLibro(renderSbarattoHome);" in rh
           and ",#sbHome){display:none!important}" in mini
           and 'onclick="vaiSbarattoCompri()"' in _home
-          and "vaiSbaratto();\n  const t = el('sbSezCompri');" in _fn_js(mini, "function vaiSbarattoCompri(){")
+          # (10 dic 2026, Andrea: «dovrebbe aprirsi bene») la pagina
+          # dall'inizio, senza scendere a «Quando compri»
+          and "vaiSbaratto();\n}" in _fn_js(mini, "function vaiSbarattoCompri(){")
+          and "scrollIntoView" not in _fn_js(mini, "function vaiSbarattoCompri(){")
           and '<div class="grp-sez" id="sbSezCompri">Quando compri</div>' in mini)
     prova("...con lo sconto si fa verde anche la luce della mensola, il foglio "
           "di «Esplora» no (Andrea: «deve rimanere come era prima»)", True,

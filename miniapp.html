@@ -51154,14 +51154,15 @@ function sbarattoHomeRinfresca(){
   const box = el('sbHome');
   if (box && box.style.display !== 'none') renderSbarattoHome();
 }
-/* il tocco: la pagina, gia' su «Quando compri» (Andrea: «al tocco viene
-   mostrato solo quando compri. È giusto»). La barra in basso la apre
-   dall'inizio. */
+/* il tocco: la pagina DALL'INIZIO, come dalla barra in basso. Fino al 10
+   dic 2026 scendeva a «Quando compri» (8 dic, Andrea: «al tocco viene
+   mostrato solo quando compri. È giusto»); col salvadanaio grande sopra
+   «Quando compri» e' finito verso il fondo e la pagina sembrava aperta a
+   meta' (10 dic, Andrea dal video: «guarda in quale posizione? Verso il
+   fondo. Invece dovrebbe aprirsi bene») */
 function vaiSbarattoCompri(){
   haptic();
   vaiSbaratto();
-  const t = el('sbSezCompri');
-  if (t && t.offsetParent !== null) { t.scrollIntoView({block: 'start'}); window.scrollBy(0, -16); }
 }
 /* ══ LA PAGINA $₿ARATTO (8 dic 2026 sera, `view-sbaratto`) ══
    Ci si arriva dal tasto nero della home e dalla porta nera del Profilo.
