@@ -160623,26 +160623,120 @@ def ricarica_offerta(o: dict, euro: float, sats: int, cambio: float,
             "guadagno": (presi / venduti - 1) * 100}
 
 
+def _ricarica_cifra_coin(micro: int, coin: str) -> str:
+    """PURA: milionesimi di una moneta come si leggono nell'avviso, coi
+    decimali del telefono (`p2p_coin_decimali`): «0,0213», «50,00»."""
+    d = globals().get("p2p_coin_decimali", lambda m: 6)(coin)
+    t = f"{micro / 1_000_000:,.{d}f}"
+    if d == 6:
+        t = t.rstrip("0").rstrip(".")
+    return t.replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def ricarica_offerta_coin(o: dict, pm: str, quanto: float, sats: int,
+                          cambio: float, cambio_coin: float) -> dict:
+    """PURA (10 dic 2026, ricarica-crypto): come `ricarica_offerta`, ma per
+    chi ha venduto dal salvadanaio in una MONETA del P2P (ETH, USDC...) e ha
+    `quanto` di quella moneta per `sats` venduti. `pm` e' il metodo
+    dell'offerta con la cifra nella moneta («ETH (Ethereum) 0.0153», o
+    «0.01-0.5»). A cifra unica si paga quella o niente; a intervallo al piu'
+    `quanto`, e i capi si stringono al cambio di adesso come sul telefono
+    (il nodo sa solo gli euro del `fa`). I sats: quelli fissi dell'offerta,
+    o il controvalore in euro della moneta (`cambio_coin`, euro per moneta)
+    al `cambio` del BTC col premio. Torna il conto con in piu' "cifra" (la
+    cifra nella moneta come si legge) e "micro"; None se non vale."""
+    capi = globals().get("_coin_pm_libro", lambda m, c=False: None)(pm, True)
+    if not capi or not o:
+        return None
+    nome, lo, hi = capi
+    coin = globals().get("P2P_COIN_METODI", {}).get(nome, "")
+    try:
+        quanto, sats = float(quanto), int(sats)
+        cambio, cambio_coin = float(cambio or 0), float(cambio_coin or 0)
+    except (TypeError, ValueError):
+        return None
+    mio = int(round(quanto * 1_000_000))
+    if not coin or mio <= 0 or sats <= 0:
+        return None
+    if str(o.get("lato") or "").lower() != "sell" or o.get("stato") != "pending":
+        return None
+    fissi = int(o.get("sats") or 0)
+    passo = 10 ** (6 - globals().get("p2p_coin_decimali", lambda m: 6)(coin))
+    if lo == hi:
+        paga = hi
+        if paga > mio:
+            return None
+    else:
+        if fissi <= 0:
+            # i capi in euro del filo, al cambio della moneta di adesso
+            try:
+                cifre = [float(x) for x in (o.get("euro") or [])]
+            except (TypeError, ValueError):
+                return None
+            if not cifre or cambio_coin <= 0:
+                return None
+            lo = max(lo, int(-(-min(cifre) * 1_000_000 // cambio_coin)))
+            hi = min(hi, int(max(cifre) * 1_000_000 // cambio_coin))
+        paga = min(mio, hi) // passo * passo
+        if paga <= 0 or paga < lo:
+            return None
+    if fissi > 0:
+        presi = fissi if lo == hi else int(fissi * paga / hi)
+    else:
+        prezzo = cambio * (1 + float(o.get("premio") or 0) / 100)
+        if prezzo <= 0 or cambio_coin <= 0:
+            return None
+        presi = int(paga / 1_000_000 * cambio_coin * 100_000_000 / prezzo)
+    venduti = int(round(sats * paga / mio))
+    if presi <= 0 or venduti <= 0:
+        return None
+    return {"euro": paga / 1_000_000, "micro": paga,
+            "cifra": _ricarica_cifra_coin(paga, coin), "sats": presi,
+            "venduti": venduti, "guadagno": (presi / venduti - 1) * 100}
+
+
 def ricarica_migliore(offerte, residui: dict, cambi: dict, metodi: set,
-                      fuori=(), minimo: float = 1.0):
+                      fuori=(), minimo: float = 1.0, cambi_coin=None):
     """PURA: l'offerta che ridà di piu', fra quelle che ridanno almeno
     `minimo` % di sats in piu' (e almeno un sat). `offerte` sono le righe di
     `_evento_libro_p2p`, `residui` quel che dice `ricarica_residui`, `cambi`
     {fiat: cambio}, `fuori` gli ordini da non proporre (suoi, di un account
-    collegato, in pausa). Torna (ordine, fiat, conto) o None."""
+    collegato, in pausa). Torna (ordine, fiat, conto) o None.
+    LE MONETE (10 dic 2026, ricarica-crypto): chi ha venduto in ETH, USDC...
+    ha un residuo sotto la moneta («ETH»), e lo ricompra da un'offerta che
+    si paga in quella moneta, su una rete sua (un metodo «ETH (Ethereum)
+    0.0153» dell'offerta): `cambi_coin` {moneta minuscola: euro} per le
+    offerte a intervallo. Allora `fiat` e' la moneta."""
     meglio = None
+    coin_di = globals().get("_coin_pm_libro", lambda m, c=False: None)
+    nomi = globals().get("P2P_COIN_METODI", {})
+
+    def conti(o):
+        fiat = str(o.get("fiat") or "EUR").upper()
+        r = (residui or {}).get(fiat)
+        if r:
+            yield fiat, ricarica_offerta(o, r["euro"], r["sats"],
+                                         (cambi or {}).get(fiat, 0), metodi)
+        for pm in o.get("metodi") or ():
+            capi = coin_di(pm, True)
+            if not capi or capi[0].lower() not in (metodi or ()):
+                continue
+            coin = str(nomi.get(capi[0], "")).upper()
+            r = (residui or {}).get(coin)
+            if not r:
+                continue
+            yield coin, ricarica_offerta_coin(
+                o, pm, r["euro"], r["sats"], (cambi or {}).get(fiat, 0),
+                (cambi_coin or {}).get(coin.lower(), 0))
+
     for o in offerte or ():
         if not o or o.get("id") in fuori:
             continue
-        fiat = str(o.get("fiat") or "EUR").upper()
-        r = (residui or {}).get(fiat)
-        if not r:
-            continue
-        c = ricarica_offerta(o, r["euro"], r["sats"], (cambi or {}).get(fiat, 0), metodi)
-        if not c or c["sats"] <= c["venduti"] or c["guadagno"] < float(minimo):
-            continue
-        if meglio is None or c["guadagno"] > meglio[2]["guadagno"]:
-            meglio = (o["id"], fiat, c)
+        for fiat, c in conti(o):
+            if not c or c["sats"] <= c["venduti"] or c["guadagno"] < float(minimo):
+                continue
+            if meglio is None or c["guadagno"] > meglio[2]["guadagno"]:
+                meglio = (o["id"], fiat, c)
     return meglio
 
 
@@ -160651,6 +160745,11 @@ def testo_ricarica(c: dict, fiat: str) -> str:
     2026)."""
     soldi = (f"{c['euro']:g}" if isinstance(c["euro"], float) else str(int(c["euro"])))
     segno = {"CHF": "CHF", "USDT": "USDT"}.get(str(fiat or "").upper(), "€")
+    # (10 dic 2026, ricarica-crypto) in una moneta del P2P la cifra nella
+    # moneta, col suo nome vero: «con 0,0213 ETH», «con 50,00 USDe»
+    coin = globals().get("salvadanaio_coin_di", lambda f: "")(fiat)
+    if coin and c.get("cifra"):
+        soldi, segno = c["cifra"], coin
     di_piu = int(c["sats"]) - int(c["venduti"])
     return ("🔄 <b>Puoi ricomprare i tuoi sats, e ne riprendi di più.</b>\n"
             f"Nel P2P c'è un'offerta: con {soldi} {segno} riprendi "
@@ -160665,20 +160764,36 @@ def ricarica_vendite(con, tg_id, da: int = 0) -> list:
     `riacquisto_vendite`) con gli euro presi e il metodo:
     [(quando, sats, euro, fiat, metodo)]."""
     fuori = []
+    coin_di = globals().get("salvadanaio_coin_di", lambda f: "")
     for tab in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
-        try:
-            righe = con.execute(
-                f"SELECT sats, euro, fiat, metodo, compratore_tg, chiuso_il FROM {tab} "
-                "WHERE venditore_tg=? AND stato='pagato' AND chiuso_il>=?",
-                (int(tg_id), int(da))).fetchall()
-        except sqlite3.OperationalError:
-            continue
-        for r in righe:
+        righe = None
+        # (10 dic 2026, ricarica-crypto) in una moneta del P2P conta la cifra
+        # nella moneta (`quanto`), non gli euro interi; una tabella di prima
+        # della colonna resta senza
+        for quanto in ("COALESCE(quanto,'')", "''"):
+            try:
+                righe = con.execute(
+                    f"SELECT sats, euro, fiat, metodo, compratore_tg, chiuso_il, "
+                    f"{quanto} AS quanto FROM {tab} "
+                    "WHERE venditore_tg=? AND stato='pagato' AND chiuso_il>=?",
+                    (int(tg_id), int(da))).fetchall()
+                break
+            except sqlite3.OperationalError:
+                continue
+        for r in righe or ():
             if riacquisto_collegati(con, tg_id, r["compratore_tg"]):
                 continue
+            fiat = str(r["fiat"] or "EUR").upper()
+            cifra = int(r["euro"] or 0)
+            if coin_di(fiat):
+                # senza la cifra nella moneta la vendita resta nella coda
+                # (il FIFO dei consumi), ma non si ricompra
+                try:
+                    cifra = max(0.0, float(str(r["quanto"] or "").replace(",", ".")))
+                except ValueError:
+                    cifra = 0.0
             fuori.append((int(r["chiuso_il"] or 0), int(r["sats"] or 0),
-                          int(r["euro"] or 0), str(r["fiat"] or "EUR").upper(),
-                          str(r["metodo"] or "")))
+                          cifra, fiat, str(r["metodo"] or "")))
     return sorted(fuori)
 
 
@@ -160757,6 +160872,9 @@ async def giro_ricarica(adesso=None) -> int:
         return 0
     offerte, autori, pause = ora
     cambi = {f: cambio_noto_ora(v) for f, v in SALVADANAIO_RICARICA_VALUTE.items()}
+    # (10 dic 2026, ricarica-crypto) euro per moneta, per le offerte in
+    # moneta a intervallo
+    cambi_coin = globals().get("cambio_coin_noto_ora", lambda: {})() or {}
     da_mandare = []
     con = db()
     try:
@@ -160769,7 +160887,7 @@ async def giro_ricarica(adesso=None) -> int:
             fuori = set(pause) | {gia}
             fuori |= {o for o, a in autori.items() if riacquisto_collegati(con, tg, a)}
             m = ricarica_migliore(offerte, residui, cambi, metodi, fuori,
-                                  SALVADANAIO_RICARICA_MIN)
+                                  SALVADANAIO_RICARICA_MIN, cambi_coin)
             if not m:
                 continue
             ordine, fiat, conto = m

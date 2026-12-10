@@ -239443,6 +239443,16 @@ def prove_ricarica_salvadanaio():
         amb["Request"] = object
         exec(pezzo("con_articolo"), amb)
         exec(pezzo("_evento_libro_p2p"), amb)
+        # (10 dic 2026, ricarica-crypto) le monete del P2P, VERE dal sorgente:
+        # i nomi delle reti, la cifra nel metodo, i decimali, la valuta
+        for nome, fine in (("P2P_COIN_METODI = {", "\n}\n"),
+                           ("SALVADANAIO_METODI_COIN = (", "\n    \"HYPE (HyperEVM)\")\n")):
+            i = src.index(nome)
+            exec(src[i:src.index(fine, i) + len(fine)], amb)
+        for nome in ("_coin_pm_libro", "p2p_coin_decimali", "salvadanaio_coin_di"):
+            exec(pezzo(nome), amb)
+        amb["cambio_coin_noto_ora"] = lambda: dict(b.coin)
+        b.coin = {"eth": 3000.0}
         exec(sorgente, amb)
         amb["SALVADANAIO_RIACQUISTO_GIORNI"] = 180
         amb["_tabelle_riacquisto"](con)
@@ -239566,6 +239576,81 @@ def prove_ricarica_salvadanaio():
     prova("...e da spento non avvisa piu', anche col libro che conviene", 0, giro(T0 + 5 * G))
     prova("gestisci_callback smista «sdr» alla ricarica", True,
           'if azione == "sdr":' in src and "callback_ricarica_salvadanaio(cb, token)" in src)
+
+    # --- le monete del P2P (10 dic 2026, ricarica-crypto) -----------------
+    # Marco ha venduto 100.000 sats dal salvadanaio per 0,028 ETH (84 € con
+    # l'ETH a 3.000 €): li ricompra pagando ETH, e i conti si fanno in ETH
+    def banco_eth(sorgente=blocco):
+        b = banco(sorgente)
+        for t in ("salvadanaio_impegni", "salvadanaio_oc_impegni"):
+            b.con.execute(f"ALTER TABLE {t} ADD COLUMN quanto TEXT DEFAULT ''")
+        conto(b)
+        vendita(b, 100_000, 84, T0, fiat="ETH", metodo="ETH (Ethereum)")
+        b.con.execute("UPDATE salvadanaio_impegni SET quanto='0.028' WHERE fiat='ETH'")
+        vendita(b, 40_000, 30, T0, fiat="USDC", metodo="USDC (Base)",
+                tab="salvadanaio_oc_impegni")             # senza la cifra nella moneta
+        b.con.commit()
+        return b
+    b = banco_eth()
+    A = b.amb
+    residui_c, metodi_c = A["ricarica_di"](b.con, MARCO, T0 + G)
+    prova("una vendita in ETH conta la cifra nella moneta (0,028 ETH), non gli 84 euro; "
+          "una in USDC senza la cifra non si ricompra", ({"ETH": {"sats": 100_000, "euro": 0.028}},
+                                                          True),
+          (residui_c, {"eth (ethereum)", "usdc (base)"} <= metodi_c))
+    ofc = lambda ev, quanto=0.028, sats=100_000, cambio_coin=3000.0: A["ricarica_offerta_coin"](
+        A["_evento_libro_p2p"](ev), next(m for m in A["_evento_libro_p2p"](ev)["metodi"]
+                                         if A["_coin_pm_libro"](m)), quanto, sats, CAMBIO, cambio_coin)
+    c = ofc(offerta("e1", premio=1.0, cifre=("30", "1500"), metodi=("ETH (Ethereum) 0.01-0.5",)))
+    prova("un'offerta in ETH a intervallo, +1%: con 0,028 ETH (84 €) gli stessi 103.960 sats dell'esempio",
+          ("0,028", 103_960, 100_000), c and (c["cifra"], c["sats"], c["venduti"]))
+    c = ofc(offerta("e1", premio=1.0, cifre=("30", "60"), metodi=("ETH (Ethereum) 0.01-0.5",)))
+    prova("...i capi stretti al cambio di adesso (60 € = 0,02 ETH): se ne usa una parte",
+          ("0,02", 74_257, 71_429), c and (c["cifra"], c["sats"], c["venduti"]))
+    prova("...senza il cambio della moneta un intervallo non si giudica", None,
+          ofc(offerta("e1", cifre=("30", "1500"), metodi=("ETH (Ethereum) 0.01-0.5",)), cambio_coin=0))
+    c = ofc(offerta("e2", cifre=("78",), sats=103_000, metodi=("ETH (Ethereum) 0.026",)))
+    prova("a cifra fissa: i sats dell'offerta, anche senza cambio; piu' ETH dei miei: fuori",
+          [("0,026", 103_000, 92_857), None],
+          [c and (c["cifra"], c["sats"], c["venduti"]),
+           ofc(offerta("e2", cifre=("90",), sats=110_000, metodi=("ETH (Ethereum) 0.03",)))])
+    prova("le cifre come sul telefono: USDe coi centesimi, ETH senza zeri in coda", ["50,00", "0,0213"],
+          [A["_ricarica_cifra_coin"](50_000_000, "USDe"), A["_ricarica_cifra_coin"](21_300, "ETH")])
+    offerte_c = [A["_evento_libro_p2p"](e) for e in (
+        offerta("euro", premio=-5.0),                                   # in euro: lui non ha euro
+        offerta("misto", cifre=("84",), sats=102_000, metodi=("SEPA Instant", "ETH (Ethereum) 0.028")),
+        offerta("sol", cifre=("84",), sats=120_000, metodi=("SOL (Solana) 0.5",)))]  # moneta non sua
+    m = A["ricarica_migliore"](offerte_c, residui_c, {"EUR": CAMBIO}, metodi_c, (), 1.0, {"eth": 3000.0})
+    prova("la migliore per chi ha ETH: l'offerta mista che si paga anche in ETH; non quella in euro, "
+          "non quella in SOL", ("misto", "ETH", "0,028"), m and (m[0], m[1], m[2]["cifra"]))
+    prova("...e senza il metodo ETH fra i suoi nessuna", None,
+          A["ricarica_migliore"](offerte_c, residui_c, {"EUR": CAMBIO}, {"sepa instant"}, (), 1.0,
+                                 {"eth": 3000.0}))
+    c = {"euro": 0.028, "cifra": "0,028", "sats": 103_960, "venduti": 100_000, "guadagno": 3.96}
+    prova("il testo approvato, con la moneta al posto dell'euro",
+          "Nel P2P c'è un'offerta: con 0,028 ETH riprendi 103.960 sats, 3.960 in più dei 100.000 "
+          "che hai venduto dal Salvadanaio $₿aratto.", A["testo_ricarica"](c, "ETH").split("\n")[1].split(" Paghi")[0])
+    prova("...e USDe col suo nome vero", True,
+          "con 50,00 USDe riprendi" in A["testo_ricarica"](dict(c, cifra="50,00"), "USDE"))
+    b.foto["eventi"] = [offerta("e1", premio=1.0, cifre=("30", "1500"),
+                                metodi=("ETH (Ethereum) 0.01-0.5",))]
+    b.foto["quando"] = T0 + G
+    prova("il giro avvisa chi ha venduto in ETH, con la cifra in ETH e il tasto sull'offerta",
+          (1, True, "https://barattolo.store/p2p?ordine=e1"),
+          (gira(A["giro_ricarica"](T0 + G)), "con 0,028 ETH riprendi 103.960 sats" in b.bot[0][1],
+           b.bot[0][2][0][1]))
+    rotto = blocco.replace("            if coin_di(fiat):\n", "            if False:\n")
+    b = banco_eth(rotto)
+    prova("controprova: contando gli euro al posto della cifra nella moneta il residuo sarebbe 84 «ETH»",
+          (True, 84.0), (rotto != blocco, b.amb["ricarica_di"](b.con, MARCO, T0 + G)[0]["ETH"]["euro"]))
+    rotto = blocco.replace("        for pm in o.get(\"metodi\") or ():\n            capi = coin_di(pm, True)",
+                           "        for pm in ():\n            capi = coin_di(pm, True)")
+    b = banco_eth(rotto)
+    b.foto["eventi"] = [offerta("e1", premio=1.0, cifre=("30", "1500"),
+                                metodi=("ETH (Ethereum) 0.01-0.5",))]
+    b.foto["quando"] = T0 + G
+    prova("controprova: senza la strada delle monete il giro tacerebbe", (True, 0),
+          (rotto != blocco, gira(b.amb["giro_ricarica"](T0 + G))))
 
     # --- la tasca del riacquisto ------------------------------------------
     prova("i rimborsi possibili: la meta' della commissione sul credito vivo; mancano solo oltre il margine",

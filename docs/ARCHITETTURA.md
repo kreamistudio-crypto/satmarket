@@ -40495,6 +40495,14 @@ il foglio `estrazioneSheet`).
   PURA (credito vivo × meta' commissione contro il margine), timbro
   `avviso_tasca_riacquisto`, ogni 6 ore al piu'. Il perche': CANTIERI, «La
   ricarica con un tocco e la tasca del riacquisto».
+  LE CRYPTO (10 dic 2026, cantiere ricarica-crypto): una vendita in una
+  moneta del P2P conta la cifra nella moneta (colonna `quanto`, residuo
+  sotto «ETH», «USDE»...; senza cifra resta nella coda FIFO ma non si
+  ricompra); `ricarica_migliore` guarda anche i metodi «ETH (Ethereum)
+  0.0153» delle offerte (`_coin_pm_libro`, rete fra le sue) e li giudica
+  con `ricarica_offerta_coin` PURA: cifra unica o intervallo stretto ai
+  capi in euro al cambio della moneta (`cambio_coin_noto_ora`), sats fissi
+  o dal controvalore in euro; l'avviso dice la cifra nella moneta.
 - IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain): leve
   `SALVADANAIO_ONCHAIN` (accesa) e `SALVADANAIO_ONCHAIN_TETTO_SATS`
   (1.000.000 a persona); valgono anche `SALVADANAIO_ATTIVO`,
