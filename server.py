@@ -50808,11 +50808,12 @@ def _leve_stato():
             _leva("Salvadanaio di vendita on-chain",
                   "SALVADANAIO_ONCHAIN", SALVADANAIO_ONCHAIN,
                   acceso="chi vende bitcoin on-chain li versa prima in un "
-                         "suo indirizzo 2 di 3 (la sua chiave, quella di "
-                         "Barattolo, la riserva), e $₿aratto on-chain li manda "
-                         "dritti al deposito dell'ordine dopo «Ho ricevuto gli "
-                         "euro» firmato dall'app; resta fermo finché un "
-                         "moderatore non scrive la chiave di riserva nel pannello",
+                         "suo indirizzo 2 di 4 (la sua chiave, quella di "
+                         "Barattolo, le due riserve dei moderatori), e $₿aratto "
+                         "on-chain li manda dritti al deposito dell'ordine dopo "
+                         "«Ho ricevuto gli euro» firmato dall'app; resta fermo "
+                         "finché i due moderatori non scrivono ognuno la sua "
+                         "chiave di riserva nel pannello",
                   spento="niente versamenti né acquisti dal salvadanaio "
                          "on-chain; chi ha ancora dei sats dentro li ritira"),
             _leva("Salvadanaio di vendita on-chain: tetto a persona (sats)",
@@ -158177,10 +158178,11 @@ except ImportError:
 # il versamento e il ritiro piu' piccoli: sotto, la rete costa troppo
 SALVADANAIO_OC_MIN_SATS = 10_000
 # i pesi di una transazione del salvadanaio: l'intestazione, un ingresso
-# 2 di 3 (P2WSH, due firme: la misura di `onchainProponi`), un'uscita (43 =
-# quella P2WSH, la piu' grossa)
+# 2 di 4 (P2WSH, due firme e quattro chiavi: 41 vbyte + 288 di testimone
+# diviso 4 = 113, uno in piu' di scorta), un'uscita (43 = quella P2WSH, la
+# piu' grossa)
 SALVADANAIO_OC_VB_BASE = 11
-SALVADANAIO_OC_VB_INGRESSO = 105
+SALVADANAIO_OC_VB_INGRESSO = 114
 SALVADANAIO_OC_VB_USCITA = 43
 # la riserva di rete di un acquisto: tre ingressi e tre uscite (deposito,
 # commissione, resto), al doppio della tariffa di adesso (l'avanzo torna
@@ -158202,17 +158204,25 @@ _salvadanaio_oc_mani = defaultdict(asyncio.Lock)
 _salvadanaio_oc_freno = {"fermo": False, "avvisato": 0, "uscite": 0, "tetto": set()}
 
 
-def _salvadanaio_oc_riserva_file() -> str:
-    return os.path.join(os.path.dirname(os.path.abspath(DB)), "chiavi",
-                        "salvadanaio-riserva.json")
+# LE DUE RISERVE (10 dic 2026, cantiere salvadanaio-2di4, card di Andrea:
+# «2 di 4, un foglio a testa»): Alan e Andrea abitano lontani, e un foglio
+# solo non si spedisce. Ognuno crea la SUA, dal SUO browser; la prima sta
+# nel posto «venditore» della riga di `onchain_indirizzi` (le file sono le
+# stesse di prima), la seconda nelle colonne `*_riserva2` della riga del
+# salvadanaio. Il salvadanaio on-chain si accende solo con tutte e due.
+SALVADANAIO_OC_RISERVE = 2
 
 
-def _salvadanaio_oc_riserva():
-    """La chiave di riserva com'e' scritta (solo la parte pubblica), o None
-    se non c'e'. Un file che c'e' e non si legge, o nato su un'altra rete,
-    ALZA: tirare dritto vorrebbe dire dare indirizzi con una riserva che
-    non firma."""
-    f = _salvadanaio_oc_riserva_file()
+def _salvadanaio_oc_riserva_file(n: int = 1) -> str:
+    nome = "salvadanaio-riserva.json" if int(n) == 1 else f"salvadanaio-riserva-{int(n)}.json"
+    return os.path.join(os.path.dirname(os.path.abspath(DB)), "chiavi", nome)
+
+
+def _salvadanaio_oc_leggi_riserva(f: str):
+    """Una riserva com'e' scritta (solo la parte pubblica), o None se non
+    c'e'. Un file che c'e' e non si legge, o nato su un'altra rete, ALZA:
+    tirare dritto vorrebbe dire dare indirizzi con una riserva che non
+    firma."""
     if not os.path.exists(f):
         return None
     with open(f, encoding="utf-8") as h:
@@ -158229,12 +158239,24 @@ def _salvadanaio_oc_riserva():
     return d
 
 
+def _salvadanaio_oc_riserve() -> list:
+    """Le riserve scritte, nell'ordine in cui sono nate (la prima, poi la
+    seconda). ALZA se una c'e' e non vale (vedi sopra)."""
+    fuori = []
+    for n in range(1, SALVADANAIO_OC_RISERVE + 1):
+        d = _salvadanaio_oc_leggi_riserva(_salvadanaio_oc_riserva_file(n))
+        if d:
+            fuori.append(d)
+    return fuori
+
+
 def _salvadanaio_oc_chiave() -> bool:
-    """Le chiavi ci sono (la riserva scritta, la terza chiave di Barattolo
-    buona per questa rete). Basta questo per far FINIRE quel che e'
-    cominciato (ritiri, acquisti) anche a leva spenta."""
+    """Le chiavi ci sono (TUTTE E DUE le riserve scritte, la chiave di
+    Barattolo buona per questa rete). Basta questo per far FINIRE quel che
+    e' cominciato (ritiri, acquisti) anche a leva spenta."""
     try:
-        return bool(EMBIT and _salvadanaio_oc_riserva() and onchain_xpub_barattolo()[0])
+        return bool(EMBIT and len(_salvadanaio_oc_riserve()) == SALVADANAIO_OC_RISERVE
+                    and onchain_xpub_barattolo()[0])
     except Exception:
         return False
 
@@ -158255,22 +158277,30 @@ def salvadanaio_oc_per(tg_id) -> bool:
 
 
 def salvadanaio_oc_metti_riserva(admin_id: int, xpub: str, impronta: str = "") -> dict:
-    """Il gesto del moderatore: la xpub del conto 2-di-3 delle dodici
-    parole di riserva, nate nel SUO browser. Una volta sola
-    (FileExistsError). ValueError col motivo se non e' una xpub dedicata
-    della rete, o se e' quella di Barattolo (due chiavi uguali in un 2 di 3
-    sarebbero una chiave sola). `impronta` e' quella delle parole (la
-    radice, come la dice Sparrow), detta dal browser: si scrive solo per
-    riconoscerle, e se non ha la forma giusta si tiene quella del conto."""
+    """Il gesto di UN moderatore: la xpub del conto 2-di-4 delle SUE dodici
+    parole di riserva, nate nel SUO browser. Una a testa, due in tutto
+    (FileExistsError quando ci sono gia' tutte e due). ValueError col
+    motivo se non e' una xpub dedicata della rete, se e' quella di
+    Barattolo o quella dell'altra riserva (due chiavi uguali sarebbero una
+    chiave sola), o se questo moderatore la sua l'ha gia' scritta.
+    `impronta` e' quella delle parole (la radice, come la dice Sparrow),
+    detta dal browser: si scrive solo per riconoscerle, e se non ha la
+    forma giusta si tiene quella del conto."""
     s = str(xpub or "").strip()
     motivo = onchain_xpub_motivo(s)
     if motivo:
         raise ValueError(motivo)
     if s == onchain_xpub_barattolo()[0]:
         raise ValueError("è la chiave di Barattolo: la riserva deve essere un'altra")
-    f = _salvadanaio_oc_riserva_file()
-    if os.path.exists(f):
-        raise FileExistsError(f)
+    gia = _salvadanaio_oc_riserve()
+    if len(gia) >= SALVADANAIO_OC_RISERVE:
+        raise FileExistsError(_salvadanaio_oc_riserva_file(SALVADANAIO_OC_RISERVE))
+    for d in gia:
+        if d["xpub"] == s:
+            raise ValueError("è la stessa dell'altra riserva: servono dodici parole nuove")
+        if int(d.get("creata_da") or 0) == int(admin_id):
+            raise ValueError("la tua riserva l'hai già scritta: la seconda la crea l'altro moderatore")
+    f = _salvadanaio_oc_riserva_file(len(gia) + 1)
     k = _embit_bip32.HDKey.from_string(s)
     imp = str(impronta or "").strip().lower()
     if not re.fullmatch(r"[0-9a-f]{8}", imp):
@@ -158278,18 +158308,19 @@ def salvadanaio_oc_metti_riserva(admin_id: int, xpub: str, impronta: str = "") -
     d = {"xpub": s, "impronta": imp, "rete": ONCHAIN_RETE,
          "creata_il": int(time.time()), "creata_da": int(admin_id)}
     os.makedirs(os.path.dirname(f), mode=0o700, exist_ok=True)
-    # O_EXCL: due moderatori che premono insieme non fanno due riserve
+    # O_EXCL: due moderatori che premono insieme non scrivono lo stesso posto
     fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as h:
         json.dump(d, h)
     return d
 
 
-def salvadanaio_oc_stato_chiave() -> dict:
-    """Quel che il pannello mostra: la riserva (scritta o no, la sua
-    impronta) e la terza chiave di Barattolo (buona o il perche')."""
+def salvadanaio_oc_stato_chiave(per: int = 0) -> dict:
+    """Quel che il pannello mostra: le riserve (quante, di chi, la loro
+    impronta; `mia` per quella di `per`) e la chiave di Barattolo (buona o
+    il perche')."""
     try:
-        d = _salvadanaio_oc_riserva()
+        gia = _salvadanaio_oc_riserve()
     except Exception as e:
         return {"dove": "rotta", "motivo": str(e)[:200], "strada": ONCHAIN_STRADA_CONTO}
     try:
@@ -158297,14 +158328,25 @@ def salvadanaio_oc_stato_chiave() -> dict:
         barattolo = ""
     except Exception as e:
         barattolo = str(e)[:200]
-    fuori = {"strada": ONCHAIN_STRADA_CONTO, "rete": ONCHAIN_RETE,
-             "barattolo_ferma": barattolo}
-    if not d:
-        fuori["dove"] = "nessuna"
-        return fuori
-    fuori.update(dove="messa", xpub=d["xpub"], impronta=d.get("impronta", ""),
-                 creata_il=int(d.get("creata_il") or 0))
-    return fuori
+    riserve = []
+    for d in gia:
+        chi = int(d.get("creata_da") or 0)
+        try:
+            con = db()
+            try:
+                nome = _onchain_nome(con, chi)
+            finally:
+                con.close()
+        except Exception:
+            nome = f"moderatore {chi}"
+        riserve.append({"xpub": d["xpub"], "impronta": d.get("impronta", ""),
+                        "creata_il": int(d.get("creata_il") or 0), "creata_da": chi,
+                        "nome": nome, "mia": bool(per) and chi == int(per)})
+    return {"strada": ONCHAIN_STRADA_CONTO, "rete": ONCHAIN_RETE,
+            "barattolo_ferma": barattolo, "riserve": riserve,
+            "servono": SALVADANAIO_OC_RISERVE,
+            "dove": ("messa" if len(riserve) >= SALVADANAIO_OC_RISERVE
+                     else "una" if riserve else "nessuna")}
 
 
 def _tabelle_salvadanaio_oc(con) -> None:
@@ -158399,6 +158441,19 @@ def _colonne_salvadanaio_2di3(con) -> None:
                        ("quota_indirizzo", "TEXT DEFAULT ''")):
         if nome not in gia:
             con.execute(f"ALTER TABLE salvadanaio_oc_uscite ADD COLUMN {nome} {tipo}")
+    # (10 dic 2026, cantiere salvadanaio-2di4) la QUARTA chiave, quella
+    # della seconda riserva: la sua xpub, il suo numero nella sua fila (una
+    # fila tutta del salvadanaio: il vincolo dice di no a un numero usato
+    # due volte) e la chiave pubblica fotografata
+    gia = {r[1] for r in con.execute("PRAGMA table_info(salvadanaio_oc_indirizzi)")}
+    for nome, tipo in (("xpub_riserva2", "TEXT DEFAULT ''"),
+                       ("numero_riserva2", "INTEGER DEFAULT 0"),
+                       ("chiave_riserva2", "TEXT DEFAULT ''")):
+        if nome not in gia:
+            con.execute(f"ALTER TABLE salvadanaio_oc_indirizzi ADD COLUMN {nome} {tipo}")
+    con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_sdoc_riserva2 ON "
+                "salvadanaio_oc_indirizzi(xpub_riserva2, numero_riserva2) "
+                "WHERE xpub_riserva2<>''")
 
 
 def salvadanaio_oc_saldo(con, tg_id) -> int:
@@ -158586,39 +158641,57 @@ def salvadanaio_oc_costruisci(monete, uscite, resto: str, tariffa: float,
             "monete": scelte, "resto": int(avanzo), "resto_vout": resto_vout}
 
 
+SALVADANAIO_OC_POSTI = ("compratore", "venditore", "barattolo", "riserva2")
+
+
+def salvadanaio_oc_descrittore(chiave_utente: str, riserva1: str, barattolo: str,
+                               riserva2: str) -> str:
+    """Il descrittore 2 di 4 col checksum del BIP-380, con le chiavi
+    nell'ordine utente, prima riserva, Barattolo, seconda riserva — lo
+    stesso testo che scrive il telefono (`sdOcDaQuattro`), byte per byte."""
+    return _embit_checksum(
+        f"wsh(sortedmulti(2,{chiave_utente},{riserva1},{barattolo},{riserva2}))")
+
+
 def _salvadanaio_oc_script(riga):
-    """Lo script 2 di 3 di una riga di `onchain_indirizzi` (le tre chiavi
-    in ordine, BIP-67, come `onchainScriptOrdine` nel telefono)."""
+    """Lo script 2 di 4 di un indirizzo del salvadanaio (le quattro chiavi
+    in ordine, BIP-67, come `sdOcDaQuattro` nel telefono)."""
     from embit import script as _sc
     from embit.ec import PublicKey
     pubs = sorted((PublicKey.parse(bytes.fromhex(riga["chiave_" + k]))
-                   for k in ("compratore", "venditore", "barattolo")),
+                   for k in SALVADANAIO_OC_POSTI),
                   key=lambda k: k.sec())
     return _sc.multisig(2, pubs)
 
 
 def _salvadanaio_oc_nuovo_indirizzo(con, ramo: int, tg_id: int) -> str:
-    """Un indirizzo 2 di 3 nuovo di `tg_id` sul `ramo` (0 versamenti, 1
+    """Un indirizzo 2 di 4 nuovo di `tg_id` sul `ramo` (0 versamenti, 1
     resti): una riga in `onchain_indirizzi` (la sua chiave al prossimo
-    numero della SUA fila, quella della riserva e quella di Barattolo alle
-    loro: le file sono le stesse degli ordini, e i vincoli UNIQUE dicono di
-    no a un numero usato due volte) e la sua in `salvadanaio_oc_indirizzi`.
-    Non committa. ValueError col motivo se manca una chiave."""
+    numero della SUA fila, quella della prima riserva e quella di Barattolo
+    alle loro: le file sono le stesse degli ordini, e i vincoli UNIQUE
+    dicono di no a un numero usato due volte) e la sua in
+    `salvadanaio_oc_indirizzi`, con la chiave della seconda riserva al
+    prossimo numero della sua fila. Non committa. ValueError col motivo se
+    manca una chiave."""
     r = con.execute("SELECT xpub FROM onchain_xpub WHERE tg_id=?", (int(tg_id),)).fetchone()
     if not r:
         raise ValueError("ti serve il wallet on-chain: Profilo → «₿ On-chain»")
     xu = r["xpub"]
-    riserva = _salvadanaio_oc_riserva()
-    if not riserva:
-        raise ValueError("manca la chiave di riserva del salvadanaio on-chain")
-    xr = riserva["xpub"]
+    riserve = _salvadanaio_oc_riserve()
+    if len(riserve) < SALVADANAIO_OC_RISERVE:
+        raise ValueError("mancano le chiavi di riserva del salvadanaio on-chain")
+    xr, xr2 = riserve[0]["xpub"], riserve[1]["xpub"]
     xb, _ = onchain_xpub_barattolo()
-    if len({xu, xr, xb}) < 3:
-        raise ValueError("due chiavi del 2 di 3 sarebbero uguali")
+    if len({xu, xr, xb, xr2}) < 4:
+        raise ValueError("due chiavi del 2 di 4 sarebbero uguali")
     nu, nr = _onchain_prossimo(con, xu), _onchain_prossimo(con, xr)
     nb = _onchain_prossimo_barattolo(con, xb)
+    r2 = con.execute("SELECT MAX(numero_riserva2) FROM salvadanaio_oc_indirizzi "
+                     "WHERE xpub_riserva2=?", (xr2,)).fetchone()
+    nr2 = 0 if r2[0] is None else int(r2[0]) + 1
     ku, kr, kb = onchain_chiave(xu, nu), onchain_chiave(xr, nr), onchain_chiave(xb, nb)
-    desc = onchain_descrittore(ku, kr, kb)
+    kr2 = onchain_chiave(xr2, nr2)
+    desc = salvadanaio_oc_descrittore(ku, kr, kb, kr2)
     ind = onchain_indirizzo_da(desc)
     adesso = int(time.time())
     cur = con.execute(
@@ -158631,8 +158704,10 @@ def _salvadanaio_oc_nuovo_indirizzo(con, ramo: int, tg_id: int) -> str:
         (ONCHAIN_RETE, int(tg_id), 0, xu, nu, xr, nr, xb, nb, ku, kr, kb,
          desc, ind, adesso))
     con.execute("INSERT INTO salvadanaio_oc_indirizzi(xpub, ramo, numero, tg_id, "
-                "indirizzo, creato, ind_id) VALUES(?,?,?,?,?,?,?)",
-                (xu, int(ramo), nu, int(tg_id), ind, adesso, cur.lastrowid))
+                "indirizzo, creato, ind_id, xpub_riserva2, numero_riserva2, "
+                "chiave_riserva2) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                (xu, int(ramo), nu, int(tg_id), ind, adesso, cur.lastrowid,
+                 xr2, nr2, kr2))
     return ind
 
 
@@ -158654,10 +158729,26 @@ def salvadanaio_oc_riga(con, indirizzo: str, tg_id) -> dict:
     numero, le tre chiavi pubbliche, descrittore e indirizzo): il telefono
     lo rifa' dal seme e non usa un indirizzo che non e' suo. None se non e'
     suo."""
-    r = con.execute("SELECT i.* FROM onchain_indirizzi i JOIN salvadanaio_oc_indirizzi s "
-                    "ON s.ind_id=i.id WHERE s.indirizzo=? AND s.tg_id=?",
+    r = con.execute("SELECT s.ind_id FROM salvadanaio_oc_indirizzi s "
+                    "WHERE s.indirizzo=? AND s.tg_id=? AND s.ind_id>0",
                     (indirizzo, int(tg_id))).fetchone()
-    return onchain_riga_per(r, int(tg_id), "Barattolo") if r else None
+    return salvadanaio_oc_riga_per(_salvadanaio_oc_riga_ind(con, r["ind_id"]),
+                                   int(tg_id)) if r else None
+
+
+def salvadanaio_oc_riga_per(riga, per: int) -> dict:
+    """Una riga del salvadanaio come la vede chi la firma: chi ci ha messo
+    i sats (`per` = lui: il suo numero) o il browser di una riserva (`per`
+    = 0: i numeri di TUTTE E DUE, il browser sa quale e' la sua). Le
+    QUATTRO chiavi pubbliche, mai le xpub."""
+    fuori = onchain_riga_per(riga, int(per), "Barattolo")
+    fuori["chiavi"]["riserva2"] = riga["chiave_riserva2"]
+    if not int(per):
+        fuori["ruolo"] = "riserva"
+        fuori["mio_numero"] = None
+        fuori["numeri_riserve"] = {"venditore": int(riga["numero_venditore"]),
+                                   "riserva2": int(riga["numero_riserva2"])}
+    return fuori
 
 
 def _salvadanaio_oc_registra(con, riga, utxo, adesso: int) -> list:
@@ -158787,7 +158878,18 @@ async def onchain_mempool_tx_confermata(txid: str):
 
 
 def _salvadanaio_oc_riga_ind(con, ind_id: int):
-    return con.execute("SELECT * FROM onchain_indirizzi WHERE id=?", (int(ind_id),)).fetchone()
+    """La riga di `onchain_indirizzi` di un indirizzo del salvadanaio con
+    la quarta chiave accanto (`*_riserva2`, dalla riga del salvadanaio)."""
+    r = con.execute("SELECT * FROM onchain_indirizzi WHERE id=?", (int(ind_id),)).fetchone()
+    if not r:
+        return None
+    s = con.execute("SELECT xpub_riserva2, numero_riserva2, chiave_riserva2 FROM "
+                    "salvadanaio_oc_indirizzi WHERE ind_id=?", (int(ind_id),)).fetchone()
+    d = dict(r)
+    d.update(xpub_riserva2=s["xpub_riserva2"] if s else "",
+             numero_riserva2=int(s["numero_riserva2"] or 0) if s else 0,
+             chiave_riserva2=s["chiave_riserva2"] if s else "")
+    return d
 
 
 def _salvadanaio_oc_prepara_uscita(con, tipo: str, rif: str, tg_id: int, verso: str,
@@ -158847,8 +158949,8 @@ def _salvadanaio_oc_prepara_uscita(con, tipo: str, rif: str, tg_id: int, verso: 
 
 def salvadanaio_oc_da_firmare(con, u, per: int) -> dict:
     """Quel che il telefono (per = chi l'ha fatta nascere) o il browser
-    della riserva (per = 0) deve rifare prima di firmare: il PSBT, ogni
-    ingresso con la sua riga 2 di 3 vista da lui (numero e tre chiavi),
+    di una riserva (per = 0) deve rifare prima di firmare: il PSBT, ogni
+    ingresso con la sua riga 2 di 4 vista da lui (numero e quattro chiavi),
     la riga del resto, le uscite attese e la rete. Le righe le rifa' dal
     suo seme: un ingresso o un resto che non e' suo, non lo firma."""
     ingressi = []
@@ -158857,15 +158959,15 @@ def salvadanaio_oc_da_firmare(con, u, per: int) -> dict:
                          "WHERE m.uscita_id=? ORDER BY m.txid, m.vout", (int(u["id"]),)):
         r = _salvadanaio_oc_riga_ind(con, m["ind_id"])
         ingressi.append({"txid": m["txid"], "vout": int(m["vout"]), "sats": int(m["sats"]),
-                         "riga": onchain_riga_per(r, int(per), "Barattolo")})
+                         "riga": salvadanaio_oc_riga_per(r, int(per))})
     resto = None
     m = con.execute("SELECT m.vout, m.sats, i.ind_id FROM salvadanaio_oc_monete m JOIN "
                     "salvadanaio_oc_indirizzi i ON i.indirizzo=m.indirizzo WHERE m.txid=? "
                     "AND m.nostra=1", (u["txid"],)).fetchone()
     if m:
         resto = {"vout": int(m["vout"]), "sats": int(m["sats"]),
-                 "riga": onchain_riga_per(_salvadanaio_oc_riga_ind(con, m["ind_id"]),
-                                          int(per), "Barattolo")}
+                 "riga": salvadanaio_oc_riga_per(_salvadanaio_oc_riga_ind(con, m["ind_id"]),
+                                                 int(per))}
     uscite = [{"indirizzo": u["verso"], "sats": int(u["sats"]),
                "cosa": "ritiro" if u["tipo"] == "ritiro" else "deposito"}]
     if int(_campo_riga(u, "quota_sats", 0) or 0) > 0:
@@ -158879,10 +158981,11 @@ def salvadanaio_oc_da_firmare(con, u, per: int) -> dict:
 def salvadanaio_oc_completa(con, u, psbt_b64: str, chi: str) -> str:
     """LA FIRMA DI BARATTOLO, PER ULTIMA. `psbt_b64` torna dal telefono di
     chi ha fatto nascere l'uscita (chi='utente') o dal browser della
-    riserva (chi='riserva'): deve essere la STESSA transazione preparata
-    (stesso txid), con una firma buona di quella chiave su OGNI ingresso.
-    Poi firma Barattolo, e la transazione si chiude a mano (lo script 2 di
-    3: il vuoto, le due firme nell'ordine delle chiavi, lo script).
+    riserva (chi='riserva': l'una o l'altra delle due, quella che ha
+    firmato): deve essere la STESSA transazione preparata (stesso txid),
+    con una firma buona di quella chiave su OGNI ingresso. Poi firma
+    Barattolo, e la transazione si chiude a mano (lo script 2 di 4: il
+    vuoto, le due firme nell'ordine delle chiavi, lo script).
     Torna l'esadecimale da trasmettere. ValueError col motivo; non scrive."""
     from embit.ec import PublicKey, Signature
     from embit.psbt import PSBT
@@ -158896,7 +158999,7 @@ def salvadanaio_oc_completa(con, u, psbt_b64: str, chi: str) -> str:
         raise ValueError("la transazione firmata non si legge")
     if p.tx.txid().hex() != u["txid"] or len(p.inputs) != len(base.inputs):
         raise ValueError("non è la transazione preparata")
-    posto = "compratore" if chi == "utente" else "venditore"
+    posti = ("compratore",) if chi == "utente" else ("venditore", "riserva2")
     righe = {}
     for m in con.execute("SELECT m.txid, m.vout, i.ind_id FROM salvadanaio_oc_monete m JOIN "
                          "salvadanaio_oc_indirizzi i ON i.indirizzo=m.indirizzo WHERE "
@@ -158911,16 +159014,25 @@ def salvadanaio_oc_completa(con, u, psbt_b64: str, chi: str) -> str:
         valore = base.inputs[i].witness_utxo.value
         h = tx.sighash_segwit(i, ws, valore)
         firme = {k.sec().hex(): v for k, v in p.inputs[i].partial_sigs.items()}
-        sua = firme.get(r["chiave_" + posto])
-        if (not sua or sua[-1] != 1 or not PublicKey.parse(bytes.fromhex(
-                r["chiave_" + posto])).verify(Signature.parse(sua[:-1]), h)):
+        chiave = sua = None
+        for posto in posti:
+            c = r["chiave_" + posto]
+            f = firme.get(c) if c else None
+            try:
+                if (f and f[-1] == 1 and PublicKey.parse(bytes.fromhex(c)).verify(
+                        Signature.parse(f[:-1]), h)):
+                    chiave, sua = c, f
+                    break
+            except Exception:
+                continue
+        if not sua:
             raise ValueError("manca una firma buona su un ingresso")
         figlia = _onchain_privata_barattolo(r["xpub_barattolo"]).derive(
             [0, int(r["numero_barattolo"])])
         if figlia.key.get_public_key().sec().hex() != r["chiave_barattolo"]:
             raise ValueError("la chiave di Barattolo non è quella dell'indirizzo")
         nostra = figlia.key.sign(h).serialize() + b"\x01"
-        per_chiave = {r["chiave_" + posto]: sua, r["chiave_barattolo"]: nostra}
+        per_chiave = {chiave: sua, r["chiave_barattolo"]: nostra}
         ordinate = sorted(per_chiave, key=lambda c: bytes.fromhex(c))
         tx.vin[i].witness = Witness([b""] + [per_chiave[c] for c in ordinate] + [ws.data])
     return tx.serialize().hex()
@@ -159957,8 +160069,8 @@ async def callback_salvadanaio_oc(cb: dict, dati: str):
             # seconda firma della RISERVA, dal browser del pannello
             await scrivi(f"✅ Salvadanaio on-chain #{imp_id}: "
                          + ("bitcoin mandati al deposito dell'ordine." if ok else
-                            "confermato. Serve la firma della chiave di riserva: "
-                            "Pannello → «🐷 Riserva del salvadanaio on-chain» → Firma."))
+                            "confermato. Serve la firma di una chiave di riserva: "
+                            "Pannello → «🐷 Riserve del salvadanaio on-chain» → Firma."))
         else:
             await scrivi(f"Salvadanaio on-chain #{imp_id}: già deciso.")
     elif azione == "libera":
@@ -160167,13 +160279,14 @@ async def avvia_salvadanaio_oc():
 @app.get("/api/admin/salvadanaio-onchain/riserva")
 async def salvadanaio_oc_riserva_vedi(x_tg_init_data: str = Header(""),
                                       barattolo_sessione: str = Cookie("")):
-    """SOLO ADMIN: la chiave di riserva com'e' (solo la parte pubblica) e
-    i pagamenti decisi dai moderatori che aspettano la sua firma, ognuno
-    con quel che il browser deve rifare prima di firmare."""
+    """SOLO ADMIN: le chiavi di riserva come sono (solo la parte pubblica,
+    di chi e', qual e' la sua) e i pagamenti decisi dai moderatori che
+    aspettano la firma di una delle due, ognuno con quel che il browser
+    deve rifare prima di firmare."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not e_admin(user["id"]):
         raise HTTPException(403, "Riservato ai moderatori")
-    fuori = salvadanaio_oc_stato_chiave()
+    fuori = salvadanaio_oc_stato_chiave(user["id"])
     fuori["da_firmare"] = []
     con = db()
     try:
@@ -160194,9 +160307,9 @@ async def salvadanaio_oc_riserva_vedi(x_tg_init_data: str = Header(""),
 @app.post("/api/admin/salvadanaio-onchain/riserva")
 async def salvadanaio_oc_riserva_metti(req: Request, x_tg_init_data: str = Header(""),
                                        barattolo_sessione: str = Cookie("")):
-    """SOLO ADMIN: la chiave di riserva, una volta sola: `{xpub, impronta}`
-    dalle dodici parole nate nel browser di chi la terra'. Le parole non
-    arrivano mai qui."""
+    """SOLO ADMIN: la SUA chiave di riserva, una a testa e due in tutto:
+    `{xpub, impronta}` dalle dodici parole nate nel suo browser. Le parole
+    non arrivano mai qui."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not e_admin(user["id"]):
         raise HTTPException(403, "Riservato ai moderatori")
@@ -160205,16 +160318,22 @@ async def salvadanaio_oc_riserva_metti(req: Request, x_tg_init_data: str = Heade
     try:
         r = salvadanaio_oc_metti_riserva(user["id"], d.get("xpub"), d.get("impronta"))
     except FileExistsError:
-        raise HTTPException(409, "La chiave di riserva c'è già: non si rifà")
+        raise HTTPException(409, "Le due chiavi di riserva ci sono già: non si rifanno")
     except ValueError as e:
         raise HTTPException(400, f"Questa chiave non va: {e}")
-    print(f"🐷 Chiave di riserva del salvadanaio on-chain scritta da {user['id']} "
-          f"(impronta {r['impronta']})", flush=True)
+    stato = salvadanaio_oc_stato_chiave(user["id"])
+    quante = len(stato.get("riserve") or [])
+    print(f"🐷 Chiave di riserva {quante} del salvadanaio on-chain scritta da "
+          f"{user['id']} (impronta {r['impronta']})", flush=True)
     await notifica_admin(argomento="liquidita", testo=
-        f"🐷 <b>Scritta la chiave di riserva del salvadanaio on-chain</b> (impronta "
-        f"{r['impronta']}), dal moderatore {int(user['id'])}. Sul server c'è solo la "
-        "parte pubblica: le dodici parole le tiene chi l'ha creata, su carta.")
-    return salvadanaio_oc_stato_chiave()
+        f"🐷 <b>Scritta una chiave di riserva del salvadanaio on-chain</b> ({quante} di "
+        f"{SALVADANAIO_OC_RISERVE}, impronta {r['impronta']}), dal moderatore "
+        f"{int(user['id'])}. Sul server c'è solo la parte pubblica: le dodici parole "
+        "le tiene chi l'ha creata, su carta."
+        + (" Ci sono tutte e due: il salvadanaio on-chain si accende."
+           if quante >= SALVADANAIO_OC_RISERVE else
+           " Manca quella dell'altro moderatore: fino ad allora il salvadanaio on-chain resta spento."))
+    return stato
 
 
 @app.post("/api/admin/salvadanaio-onchain/firma/{uscita_id}")

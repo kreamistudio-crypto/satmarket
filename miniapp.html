@@ -73561,48 +73561,68 @@ function creaChiaveBarattolo(btn){
    Dodici parole sul VPS, solo sue: non sono la terza chiave del 2-di-3 ne'
    le parole dello swap. Qui si vede se sono nate e se il backup le ha; le
    parole NON arrivano mai qui. Nascono con un gesto, una volta sola. */
-/* ============ LA CHIAVE DI RISERVA DEL SALVADANAIO ON-CHAIN (10 dic 2026,
-   cantiere salvadanaio-2di3) ============
-   Il salvadanaio on-chain e' un 2 di 3: chi mette i sats, Barattolo (la
-   terza chiave sul VPS) e la RISERVA. Le dodici parole della riserva
-   nascono QUI, nel browser di chi le terra' su carta: al server va solo
-   la parte pubblica (xpub e impronta). Servono quando chi ha messo i sats
-   sparisce e i moderatori decidono: allora si incollano qui, il browser
-   firma, e le parole non lasciano mai la pagina. */
+/* ============ LE CHIAVI DI RISERVA DEL SALVADANAIO ON-CHAIN (10 dic 2026,
+   cantieri salvadanaio-2di3 e salvadanaio-2di4) ============
+   Il salvadanaio on-chain e' un 2 di 4: chi mette i sats, Barattolo (la
+   chiave sul VPS) e DUE riserve, una per moderatore (Andrea: «2 di 4, un
+   foglio a testa», perche' abitano lontani e un foglio non si spedisce).
+   Le dodici parole di ogni riserva nascono QUI, nel browser di chi le
+   terra' su carta: al server va solo la parte pubblica (xpub e
+   impronta). Servono quando chi ha messo i sats sparisce e i moderatori
+   decidono: allora chi c'e' incolla le SUE, il browser capisce da solo
+   quale delle due riserve e', firma, e le parole non lasciano mai la
+   pagina. */
 let admSdOcChiave = null;
 let admSdOcNuove = '';            // le parole appena nate, finche' non si salvano
 function boxChiaveSdOc(){
   const k = admSdOcChiave;
   if (!k) return '';
-  let conta, dentro;
+  const titolo = 'Riserve del salvadanaio on-chain';
+  if (k.dove === 'rotta') {
+    return cassettoAdm('accAdmChiaveSdOc', '🐷', titolo, '⚠️ illeggibile',
+      `<div class="sub">⚠️ Il file di una chiave di riserva c'è ma non si usa (${esc(k.motivo || '')}). Va guardato sul VPS.</div>`);
+  }
+  const riserve = k.riserve || [];
+  const servono = Number(k.servono) || 2;
+  const mia = riserve.find(r => r.mia);
+  const n = (k.da_firmare || []).length;
+  const conta = riserve.length >= servono ? (n ? `✍️ ${n} da firmare` : 'pronte')
+    : riserve.length ? `${riserve.length} di ${servono}` : 'non ci sono';
   const ferma = k.barattolo_ferma
     ? `<div class="hint">⚠️ La chiave di Barattolo non va: ${esc(k.barattolo_ferma)}</div>` : '';
-  if (k.dove === 'messa') {
-    const n = (k.da_firmare || []).length;
-    conta = n ? `✍️ ${n} da firmare` : 'pronta';
-    dentro = `<div class="sub">La <b>chiave di riserva</b> del salvadanaio on-chain c'è: sul server solo la parte pubblica, le dodici parole sono su carta.</div>
-      <div class="hint" style="margin-top:8px">Impronta <b>${esc(k.impronta || '?')}</b> · scritta il ${dataOraBreve(k.creata_il)} · rete ${esc(k.rete)} · strada ${esc(k.strada)}</div>
-      <div class="hint" style="word-break:break-all">Chiave pubblica: <code>${esc(k.xpub)}</code></div>${ferma}`
-      + (n ? `<div class="sub" style="margin-top:10px"><b>✍️ Firme della riserva</b>: pagamenti decisi dai moderatori che aspettano la firma.</div>`
-        + (k.da_firmare || []).map(f => `<div class="hint">Ordine #${Number(f.oc_ordine)} · ${esc(String(f.euro))} ${esc(f.fiat || '€')} · ${fmt((f.uscite || []).filter(u => u.cosa === 'deposito').reduce((t, u) => t + Number(u.sats), 0))} sats
-            <button class="btn ghost" style="margin-left:6px" onclick="firmaRiservaSdOc(${Number(f.id)}, this)">Firma</button></div>`).join('')
-        + `<div class="field" style="margin-top:8px"><textarea id="admSdOcParole" rows="3" autocomplete="off" spellcheck="false" placeholder="Le 12 parole della riserva (restano in questa pagina)"></textarea></div>` : '');
-  } else if (k.dove === 'rotta') {
-    conta = '⚠️ illeggibile';
-    dentro = `<div class="sub">⚠️ Il file della chiave di riserva c'è ma non si usa (${esc(k.motivo || '')}). Va guardato sul VPS.</div>`;
-  } else if (admSdOcNuove) {
-    conta = 'da scrivere';
-    dentro = `<div class="sub">Scrivi queste dodici parole <b>su carta</b>, nell'ordine. Non fare foto, non copiarle nel telefono.</div>
+  const righe = riserve.map(r => `<div class="hint" style="margin-top:6px">Riserva di <b>${esc(r.nome || ('moderatore ' + r.creata_da))}</b>${r.mia ? ' (la tua)' : ''}: impronta <b>${esc(r.impronta || '?')}</b> · scritta il ${dataOraBreve(r.creata_il)}</div>
+      <div class="hint" style="word-break:break-all">Chiave pubblica: <code>${esc(r.xpub)}</code></div>`).join('')
+    + (riserve.length < servono
+      ? `<div class="hint" style="margin-top:6px">${mia ? 'Riserva dell\'altro moderatore' : 'La tua riserva'}: non c'è ancora</div>` : '');
+  let dentro = `<div class="sub">Il salvadanaio on-chain è un 2 di 4: chi mette i sats, Barattolo e due riserve, una per moderatore. Ognuno crea la sua: dodici parole che nascono in questo browser e si scrivono su carta. Al server va solo la parte pubblica. Finché non ci sono tutte e due, il salvadanaio on-chain resta spento.</div>
+    ${righe}<div class="hint">Rete ${esc(k.rete || '')} · strada ${esc(k.strada || '')}</div>${ferma}`;
+  if (admSdOcNuove) {
+    dentro += `<div class="sub" style="margin-top:10px">Scrivi queste dodici parole <b>su carta</b>, nell'ordine. Non fare foto, non copiarle nel telefono.</div>
       <div class="hint" style="margin-top:8px;font-family:monospace;line-height:1.8">${admSdOcNuove.split(' ').map((w, i) => `${i + 1}. ${esc(w)}`).join('<br>')}</div>
       <div class="sub" style="margin-top:10px">Poi riscrivile qui dal foglio, per essere sicuro di averle giuste:</div>
       <div class="field"><textarea id="admSdOcRiscritte" rows="3" autocomplete="off" spellcheck="false"></textarea></div>
       <button class="btn orange" onclick="salvaRiservaSdOc(this)">Salva la chiave di riserva</button>`;
-  } else {
-    conta = 'non c\'è';
-    dentro = `<div class="sub">Il salvadanaio on-chain ha bisogno della <b>chiave di riserva</b>: dodici parole che nascono in questo browser e si scrivono su carta. Al server va solo la parte pubblica. Finché non c'è, il salvadanaio on-chain resta spento.</div>${ferma}
-      <button class="btn orange" style="margin-top:10px" onclick="creaChiaveSdOc(this)">🐷 Crea la chiave di riserva</button>`;
+  } else if (!mia && riserve.length < servono) {
+    dentro += `<button class="btn orange" style="margin-top:10px" onclick="creaChiaveSdOc(this)">🐷 Crea la tua chiave di riserva</button>`;
   }
-  return cassettoAdm('accAdmChiaveSdOc', '🐷', 'Riserva del salvadanaio on-chain', conta, dentro);
+  if (n && riserve.length >= servono) {
+    dentro += `<div class="sub" style="margin-top:10px"><b>✍️ Firme della riserva</b>: pagamenti decisi dai moderatori che aspettano la firma.</div>`
+      + (k.da_firmare || []).map(f => `<div class="hint">Ordine #${Number(f.oc_ordine)} · ${esc(String(f.euro))} ${esc(f.fiat || '€')} · ${fmt((f.uscite || []).filter(u => u.cosa === 'deposito').reduce((t, u) => t + Number(u.sats), 0))} sats
+          <button class="btn ghost" style="margin-left:6px" onclick="firmaRiservaSdOc(${Number(f.id)}, this)">Firma</button></div>`).join('')
+      + `<div class="field" style="margin-top:8px"><textarea id="admSdOcParole" rows="3" autocomplete="off" spellcheck="false" placeholder="Le 12 parole della TUA riserva (restano in questa pagina)"></textarea></div>`;
+  }
+  return cassettoAdm('accAdmChiaveSdOc', '🐷', titolo, conta, dentro);
+}
+/* Le righe di `f` viste da UNA riserva (`quale`: 'venditore' la prima,
+   'riserva2' la seconda): il suo ruolo e il suo numero, cosi' il controllo
+   di sempre (la chiave e' davvero mia? l'indirizzo torna?) vale anche qui */
+function sdOcPerRiserva(f, quale){
+  const vista = r => r ? Object.assign({}, r, {ruolo: quale,
+    mio_numero: Number((r.numeri_riserve || {})[quale])}) : r;
+  return Object.assign({}, f, {
+    ingressi: (f.ingressi || []).map(m => Object.assign({}, m, {riga: vista(m.riga)})),
+    resto: f.resto ? Object.assign({}, f.resto, {riga: vista(f.resto.riga)}) : f.resto,
+  });
 }
 async function creaChiaveSdOc(btn){
   haptic();
@@ -73636,7 +73656,7 @@ async function salvaRiservaSdOc(btn){
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.detail || 'non salvata');
     admSdOcNuove = '';
-    toast('🐷 Chiave di riserva salvata, impronta ' + (d.impronta || '?'), 6000);
+    toast('🐷 Chiave di riserva salvata, impronta ' + (((d.riserve || []).find(r => r.mia) || {}).impronta || '?'), 6000);
     loadAdminStats();
   } catch(e) { toast('🐷 ' + (e.message || 'errore'), 6000); }
   finally { rip(); }
@@ -73650,8 +73670,9 @@ async function firmaRiservaSdOc(id, btn){
   const rip = bottoneInAttesa(btn, 'Firmo…');
   try {
     const pub = await riservaSdOcPubblica(casella.value, f.strada || k.strada);
-    if (pub.xpub !== k.xpub) throw new Error('queste parole non sono la chiave di riserva');
-    const psbt = await sdOcFirmaPsbt(pub.parole, f, null);
+    const i = (k.riserve || []).findIndex(r => r.xpub === pub.xpub);
+    if (i < 0) throw new Error('queste parole non sono una chiave di riserva');
+    const psbt = await sdOcFirmaPsbt(pub.parole, sdOcPerRiserva(f, i === 0 ? 'venditore' : 'riserva2'), null);
     const r = await fetch(`${API_BASE}/admin/salvadanaio-onchain/firma/${Number(id)}`, {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
       body: JSON.stringify({psbt})});
@@ -85230,6 +85251,21 @@ function onchainDaTre(B, tre){
   };
 }
 
+/* IL 2 DI 4 DEL SALVADANAIO ON-CHAIN (10 dic 2026, cantiere
+   salvadanaio-2di4): chi mette i sats, la prima riserva, Barattolo, la
+   seconda riserva — in quest'ordine nel descrittore, lo stesso testo di
+   `salvadanaio_oc_descrittore` nel server, byte per byte. */
+function sdOcDaQuattro(B, quattro){
+  const w = B.sortedMultisig(2, quattro, true, onchainReteBtc(B));
+  const hex = (b)=>B.hex.encode(b);
+  return {
+    descrittore: descrittoreConChecksum(
+      `wsh(sortedmulti(2,${quattro.map(hex).join(',')}))`),
+    indirizzo: w.address,
+    script: hex(w.witnessScript),
+  };
+}
+
 /* Le TRE chiavi dell'ORDINE FINTO del foglio, calcolate qui e da
    nessun'altra parte: la mia dal mio conto, il venditore di cartone e
    Barattolo dalle xpub che dice il server, tutte e tre col numero 0.
@@ -85266,11 +85302,15 @@ async function onchainVerificaRiga(parole, srv, riga){
   const mia = B.hex.encode(onchainFiglia(
     onchainConto(B, parole, srv.strada), riga.mio_numero).publicKey);
   const chiavi = riga.chiavi || {};
-  const tre = [chiavi.compratore, chiavi.venditore, chiavi.barattolo];
+  /* il salvadanaio on-chain (10 dic 2026, cantiere salvadanaio-2di4) e'
+     un 2 di 4: la quarta chiave, la seconda riserva, c'e' solo li' */
+  const tre = [chiavi.compratore, chiavi.venditore, chiavi.barattolo]
+    .concat(chiavi.riserva2 ? [chiavi.riserva2] : []);
   if (tre.some(c => !/^0[23][0-9a-f]{64}$/.test(String(c || '')))) {
     return {mia: false, uguale: false, k: null};
   }
-  const k = onchainDaTre(B, tre.map(c => B.hex.decode(c)));
+  const k = tre.length === 4 ? sdOcDaQuattro(B, tre.map(c => B.hex.decode(c)))
+                             : onchainDaTre(B, tre.map(c => B.hex.decode(c)));
   return {
     mia: chiavi[riga.ruolo] === mia,
     uguale: k.descrittore === riga.descrittore && k.indirizzo === riga.indirizzo,

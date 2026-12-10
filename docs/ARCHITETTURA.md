@@ -40618,6 +40618,28 @@ il foglio `estrazioneSheet`).
   `firma`; «tutto» = tutte le monete, rete dalla cifra. Il blocco
   dell'acquisto resta immediato (nessuna firma). Il Lightning resta
   custodito.
+  IL 2 DI 4 (10 dic 2026, cantiere salvadanaio-2di4; card di Andrea «2 di
+  4, un foglio a testa»: Alan e Andrea abitano lontani e un foglio non si
+  spedisce). SUPERA il 2 di 3 qui sopra nel numero delle chiavi: le
+  RISERVE sono DUE, una per moderatore, ognuna creata dal suo browser
+  (`chiavi/salvadanaio-riserva.json` la prima, `salvadanaio-riserva-2.json`
+  la seconda; `creata_da` diverso, xpub diverse, una terza = 409;
+  `_salvadanaio_oc_riserve()`, `SALVADANAIO_OC_RISERVE` = 2), e il
+  salvadanaio si accende solo con tutte e due (`_salvadanaio_oc_chiave`).
+  La riga di `onchain_indirizzi` resta com'era (la prima riserva nel posto
+  «venditore»); la QUARTA chiave sta nella riga del salvadanaio
+  (`salvadanaio_oc_indirizzi.xpub_riserva2/numero_riserva2/chiave_riserva2`,
+  una fila sua con l'indice UNIQUE parziale `idx_sdoc_riserva2`), e
+  `_salvadanaio_oc_riga_ind` la mette accanto. Descrittore
+  `wsh(sortedmulti(2,utente,riserva1,Barattolo,riserva2))`
+  (`salvadanaio_oc_descrittore`, lo stesso testo di `sdOcDaQuattro` nel
+  telefono); `onchainVerificaRiga` fa il 4 quando la riga ha
+  `chiavi.riserva2` (il P2P resta a 3). `salvadanaio_oc_riga_per(riga, 0)`
+  da' al browser della riserva i numeri di tutte e due
+  (`numeri_riserve`), e `sdOcPerRiserva` sceglie la sua dalle parole
+  incollate (la xpub che ne esce). `salvadanaio_oc_completa` con
+  chi='riserva' accetta la firma buona dell'una o dell'altra. Il peso di
+  un ingresso sale a 114 vbyte (`SALVADANAIO_OC_VB_INGRESSO`).
 - $₿ARATTO IN USDT (7 dic 2026, cantiere sbaratto-usdt): la terza valuta
   di «Non hai sats?», Lightning e on-chain. Leva `VIA_EURO_USDT` (accesa),
   giudice unico `via_euro_usdt_ammesso(tg)` = leva + `via_euro_ammesso` +

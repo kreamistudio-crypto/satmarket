@@ -240324,21 +240324,28 @@ def prove_salvadanaio_onchain():
         return E32.HDKey.from_seed(seme, version=RETE["xprv"]).derive(STRADA)
     PAROLE_V = E39.mnemonic_from_bytes(bytes(16))
     PAROLE_R = E39.mnemonic_from_bytes(bytes([7] * 16))
+    # (10 dic 2026, cantiere salvadanaio-2di4) la SECONDA riserva, del
+    # secondo moderatore: un 2 di 4, un foglio a testa
+    PAROLE_R2 = E39.mnemonic_from_bytes(bytes([9] * 16))
     CONTI = {tg: _conto_da(_hl.sha256(f"seme-{tg}".encode()).digest())
              for tg in (111, 333, 999)}
     CONTI[222] = _conto_da(E39.mnemonic_to_seed(PAROLE_V))
     CONTO_R = _conto_da(E39.mnemonic_to_seed(PAROLE_R))
+    CONTO_R2 = _conto_da(E39.mnemonic_to_seed(PAROLE_R2))
     CONTO_B = _conto_da(_hl.sha256(b"barattolo").digest())
     XPUB_DI = lambda tg: CONTI[tg].to_public().to_string(version=RETE["xpub"])
     XB = CONTO_B.to_public().to_string(version=RETE["xpub"])
     XR = CONTO_R.to_public().to_string(version=RETE["xpub"])
+    XR2 = CONTO_R2.to_public().to_string(version=RETE["xpub"])
     IMPRONTA_R = "a1b2c3d4"
+    IMPRONTA_R2 = "e5f60718"
 
     class _HTTPExc(Exception):
         def __init__(self, codice, testo=""):
             super().__init__(testo)
             self.status_code, self.detail = codice, testo
     VEND, COMP, TERZO, ADMIN = 222, 111, 333, 999
+    ADMIN2 = 998                           # il secondo moderatore
     FEE, CAMBIO = 0.02, 100_000.0          # 1 € = 1000 sats
     cartelle = []
 
@@ -240405,7 +240412,8 @@ def prove_salvadanaio_onchain():
             return 2.0
 
         def firme_buone(tx, i, vin, m):
-            """Le firme di un ingresso: una (p2wpkh) o due su tre (2 di 3)."""
+            """Le firme di un ingresso: una (p2wpkh) o due su tre (2 di 3) o
+            su quattro (2 di 4, il salvadanaio dal 10 dic 2026)."""
             it = vin.witness.items
             if len(it) == 2:
                 sig, sec = it
@@ -240420,18 +240428,20 @@ def prove_salvadanaio_onchain():
             if ESC.p2wsh(ws).address(RETE) != m["indirizzo"]:
                 return False
             d = ws.data
-            if len(d) != 105 or d[0] != 0x52 or d[-2:] != bytes([0x53, 0xAE]):
+            n = d[-2] - 0x50 if len(d) > 2 else 0
+            if (n not in (3, 4) or len(d) != 3 + 34 * n or d[0] != 0x52
+                    or d[-1] != 0xAE):
                 return False
-            pubs = [EPub.parse(d[2 + 34 * j:35 + 34 * j]) for j in range(3)]
+            pubs = [EPub.parse(d[2 + 34 * j:35 + 34 * j]) for j in range(n)]
             hh = tx.sighash_segwit(i, ws, m["sats"])
             j = 0
             for sig in it[1:3]:
                 if sig[-1] != 1:
                     return False
                 s = ESig.parse(sig[:-1])
-                while j < 3 and not pubs[j].verify(s, hh):
+                while j < n and not pubs[j].verify(s, hh):
                     j += 1
-                if j == 3:
+                if j == n:
                     return False
                 j += 1
             return True
@@ -240527,7 +240537,7 @@ def prove_salvadanaio_onchain():
             "_onchain_privata_barattolo": privata_barattolo,
             "URL_PUBBLICO": "https://barattolo.prova",
             "_link_dentro_telegram": lambda u: u,
-            "db": lambda: _Con(), "e_admin": lambda t: int(t) == ADMIN,
+            "db": lambda: _Con(), "e_admin": lambda t: int(t) in (ADMIN, ADMIN2),
             "verifica_utente": lambda *a: {"id": b.chi[0]},
             "leggi_json": leggi_json, "cambio_noto_ora": lambda v="eur": CAMBIO,
             "_fee_p2p_ora": lambda: FEE, "via_euro_ammesso": lambda t: True,
@@ -240599,22 +240609,30 @@ def prove_salvadanaio_onchain():
         for tg in (VEND, ADMIN):
             wallet(tg)
 
-        def chiave():
-            """La chiave di RISERVA scritta dal moderatore (solo la xpub)."""
-            return come(ADMIN, amb["salvadanaio_oc_riserva_metti"],
-                        {"xpub": XR, "impronta": IMPRONTA_R}, "", "")
+        def chiave(solo_una=False):
+            """Le chiavi di RISERVA scritte dai due moderatori, una a testa
+            (solo la xpub): torna quel che il pannello dice dopo l'ultima."""
+            r = come(ADMIN, amb["salvadanaio_oc_riserva_metti"],
+                     {"xpub": XR, "impronta": IMPRONTA_R}, "", "")
+            if solo_una or not isinstance(r, dict):
+                return r
+            return come(ADMIN2, amb["salvadanaio_oc_riserva_metti"],
+                        {"xpub": XR2, "impronta": IMPRONTA_R2}, "", "")
         b.chiave = chiave
 
-        def firma(f, conto=None):
-            """Il TELEFONO (o la riserva) di cartone: firma ogni ingresso con
-            la chiave del suo numero, e torna il PSBT."""
+        def firma(f, conto=None, quale=None):
+            """Il TELEFONO (o una riserva: `quale` 'venditore' la prima,
+            'riserva2' la seconda) di cartone: firma ogni ingresso con la
+            chiave del suo numero, e torna il PSBT."""
             conto = conto or CONTI[VEND]
             p = EPSBT.from_string(f["psbt"])
             for i, inp in enumerate(p.inputs):
                 vin = p.tx.vin[i]
                 ing = [m for m in f["ingressi"]
                        if m["txid"] == vin.txid.hex() and m["vout"] == vin.vout][0]
-                k = conto.derive([0, int(ing["riga"]["mio_numero"])])
+                n = (ing["riga"]["numeri_riserve"][quale] if quale
+                     else ing["riga"]["mio_numero"])
+                k = conto.derive([0, int(n)])
                 h = p.tx.sighash_segwit(i, inp.witness_script, inp.witness_utxo.value)
                 inp.partial_sigs[k.key.get_public_key()] = k.key.sign(h).serialize() + b"\x01"
             return p.to_string()
@@ -240641,13 +240659,14 @@ def prove_salvadanaio_onchain():
             return r
         b.ritira = ritira
 
-        def riserva_firma(uid, conto=None):
-            vista = come(ADMIN, amb["salvadanaio_oc_riserva_vedi"], "", "")
+        def riserva_firma(uid, conto=None, quale="venditore", tg=ADMIN):
+            vista = come(tg, amb["salvadanaio_oc_riserva_vedi"], "", "")
             f = [x for x in vista.get("da_firmare", []) if x["id"] == uid]
             if not f:
                 return None
-            return come(ADMIN, amb["salvadanaio_oc_riserva_firma"], uid,
-                        {"psbt": firma(f[0], conto or CONTO_R)}, "", "")
+            conto = conto or (CONTO_R if quale == "venditore" else CONTO_R2)
+            return come(tg, amb["salvadanaio_oc_riserva_firma"], uid,
+                        {"psbt": firma(f[0], conto, quale)}, "", "")
         b.riserva_firma = riserva_firma
 
         def pieno(sats=300_000, tg=VEND):
@@ -240726,6 +240745,9 @@ def prove_salvadanaio_onchain():
                                    {"CONTI": CONTI, "CONTO_R": CONTO_R, "CONTO_B": CONTO_B,
                                     "XB": XB, "XR": XR, "IMPRONTA_R": IMPRONTA_R,
                                     "PAROLE_V": PAROLE_V, "PAROLE_R": PAROLE_R,
+                                    "XR2": XR2, "CONTO_R2": CONTO_R2,
+                                    "PAROLE_R2": PAROLE_R2, "IMPRONTA_R2": IMPRONTA_R2,
+                                    "ADMIN2": ADMIN2, "echeck": _echeck,
                                     "EPSBT": EPSBT, "EPub": _EPubK})
     finally:
         loop.close()
@@ -240762,24 +240784,52 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
           [400, 400, 400],
           [b.come(ADMIN, amb["salvadanaio_oc_riserva_metti"], {"xpub": x}, "", "")[0]
            for x in (privata, corta, XB)])
-    st = b.chiave()
-    f = amb["_salvadanaio_oc_riserva_file"]()
+    # (10 dic 2026, cantiere salvadanaio-2di4) UNA RISERVA A TESTA: la
+    # prima del primo moderatore, la seconda dell'altro; con una sola resta
+    # spento
+    XR2, ADMIN2 = K["XR2"], K["ADMIN2"]
+    st1 = b.chiave(solo_una=True)
+    f = amb["_salvadanaio_oc_riserva_file"](1)
+    f2 = amb["_salvadanaio_oc_riserva_file"](2)
     dentro = open(f, encoding="utf-8").read()
-    prova("la riserva c'e': in chiavi/, 0600, la sola xpub tpub con la sua impronta, "
-          "MAI parole o chiavi private; il salvadanaio si accende",
-          ["messa", True, "0o600", "tpub", K["IMPRONTA_R"], False, False, True],
-          [st["dove"], f.endswith(os.path.join("chiavi", "salvadanaio-riserva.json")),
-           oct(os.stat(f).st_mode & 0o777), st["xpub"][:4], st["impronta"],
+    prova("la prima riserva c'e': in chiavi/, 0600, la sola xpub tpub con la sua "
+          "impronta, MAI parole o chiavi private; ma con UNA il salvadanaio resta spento",
+          ["una", True, "0o600", "tpub", K["IMPRONTA_R"], True, False, False, False],
+          [st1["dove"], f.endswith(os.path.join("chiavi", "salvadanaio-riserva.json")),
+           oct(os.stat(f).st_mode & 0o777), st1["riserve"][0]["xpub"][:4],
+           st1["riserve"][0]["impronta"], st1["riserve"][0]["mia"],
            "parole" in dentro, "prv" in dentro, amb["salvadanaio_oc_attivo"]()])
-    prova("la riserva non si rifa' (409, il file resta)", [409, XR],
-          [b.chiave()[0], json.load(open(f))["xpub"]])
-    prova("i moderatori sanno della riserva scritta", True,
-          any("Scritta la chiave di riserva" in t for t, _ in b.admin))
-    d = json.load(open(f))
-    json.dump(dict(d, rete="mainnet"), open(f, "w"))
+    prova("con una riserva sola niente indirizzi (servono tutte e quattro le chiavi)",
+          404, b.come(VEND, amb["salvadanaio_oc_indirizzo"], "", "")[0])
+    prova("lo stesso moderatore non scrive anche la seconda, e la stessa xpub non "
+          "vale due volte (due chiavi uguali = una sola)", [400, 400, False],
+          [b.come(ADMIN, amb["salvadanaio_oc_riserva_metti"], {"xpub": XR2}, "", "")[0],
+           b.come(ADMIN2, amb["salvadanaio_oc_riserva_metti"], {"xpub": XR}, "", "")[0],
+           os.path.exists(f2)])
+    st = b.come(ADMIN2, amb["salvadanaio_oc_riserva_metti"],
+                {"xpub": XR2, "impronta": K["IMPRONTA_R2"]}, "", "")
+    prova("la seconda la scrive l'altro moderatore: due riserve, ognuno vede la sua, "
+          "e il salvadanaio si accende",
+          ["messa", True, "0o600", [XR, XR2], [False, True], [ADMIN, ADMIN2], True],
+          [st["dove"], f2.endswith(os.path.join("chiavi", "salvadanaio-riserva-2.json")),
+           oct(os.stat(f2).st_mode & 0o777), [r["xpub"] for r in st["riserve"]],
+           [r["mia"] for r in st["riserve"]], [r["creata_da"] for r in st["riserve"]],
+           amb["salvadanaio_oc_attivo"]()])
+    prova("una terza no (409, i due file restano)", [409, XR, XR2],
+          [b.come(ADMIN, amb["salvadanaio_oc_riserva_metti"],
+                  {"xpub": K["CONTI"][TERZO].to_public().to_string(
+                      version=RETE["xpub"])}, "", "")[0],
+           json.load(open(f))["xpub"], json.load(open(f2))["xpub"]])
+    prova("i moderatori sanno di ogni riserva scritta, e di quando si accende",
+          [True, True, True],
+          [any("Scritta una chiave di riserva" in t and "1 di 2" in t for t, _ in b.admin),
+           any("2 di 2" in t and "si accende" in t for t, _ in b.admin),
+           any("Manca quella dell'altro moderatore" in t for t, _ in b.admin)])
+    d = json.load(open(f2))
+    json.dump(dict(d, rete="mainnet"), open(f2, "w"))
     prova("controprova: una riserva nata su un'altra rete spegne tutto", [False, "rotta"],
           [amb["salvadanaio_oc_attivo"](), amb["salvadanaio_oc_stato_chiave"]()["dove"]])
-    json.dump(d, open(f, "w"))
+    json.dump(d, open(f2, "w"))
     amb["SALVADANAIO_SOLO_ADMIN"] = True
     prova("solo ai moderatori finche' SALVADANAIO_SOLO_ADMIN", [False, True],
           [amb["salvadanaio_oc_per"](VEND), amb["salvadanaio_oc_per"](ADMIN)])
@@ -240822,16 +240872,27 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
     ch = rg["chiavi"]
     riga_db = b.con.execute("SELECT * FROM onchain_indirizzi WHERE indirizzo=?",
                             (ind,)).fetchone()
-    pubs = sorted([bytes.fromhex(ch[k]) for k in ("compratore", "venditore", "barattolo")])
+    riga_sd = b.con.execute("SELECT * FROM salvadanaio_oc_indirizzi WHERE indirizzo=?",
+                            (ind,)).fetchone()
+    pubs = sorted([bytes.fromhex(ch[k])
+                   for k in ("compratore", "venditore", "barattolo", "riserva2")])
     ws = ESC.multisig(2, [K["EPub"].parse(p) for p in pubs])
-    prova("«Versa on-chain»: un 2 di 3 (tb1q lungo) delle TRE chiavi: la sua al suo "
-          "numero, la riserva, Barattolo; il telefono ha la riga per rifarlo",
+    prova("«Versa on-chain»: un 2 di 4 (tb1q lungo) delle QUATTRO chiavi: la sua al "
+          "suo numero, la prima riserva, Barattolo, la seconda riserva; il telefono ha "
+          "la riga per rifarlo",
           ["tb1", 62, "compratore", chiave_di(CONTI[VEND], rg["mio_numero"]),
            chiave_di(CONTO_R, riga_db["numero_venditore"]),
            chiave_di(K["CONTO_B"], riga_db["numero_barattolo"]),
-           ESC.p2wsh(ws).address(RETE), ind, 1_000_000],
+           chiave_di(K["CONTO_R2"], riga_sd["numero_riserva2"]),
+           ESC.p2wsh(ws).address(RETE), ind, ind, 1_000_000],
           [ind[:3], len(ind), rg["ruolo"], ch["compratore"], ch["venditore"],
-           ch["barattolo"], ind, rg["indirizzo"], r["posto"]])
+           ch["barattolo"], ch["riserva2"], ind, rg["indirizzo"], riga_db["indirizzo"],
+           r["posto"]])
+    desc_atteso = K["echeck"]("wsh(sortedmulti(2,%s,%s,%s,%s))" % (
+        ch["compratore"], ch["venditore"], ch["barattolo"], ch["riserva2"]))
+    prova("il descrittore del 2 di 4: le quattro chiavi in fila (utente, prima "
+          "riserva, Barattolo, seconda riserva) col checksum, come lo scrive il telefono",
+          [desc_atteso, desc_atteso], [rg["descrittore"], riga_db["descrittore"]])
     prova("lo stesso indirizzo finche' non arriva niente", ind,
           b.come(VEND, amb["salvadanaio_oc_indirizzo"], "", "")["indirizzo"])
     b.versa(ind, 200_000)
@@ -241183,23 +241244,26 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
           "firma di chi vende serve la RISERVA (e il messaggio lo dice)",
           ["confermato", "da_firmare", n_prima, True],
           [b.imp(imp11)["stato"], u11.get("stato"), len(b.inviate),
-           "Riserva del salvadanaio on-chain" in b.bot[-1][1]["text"]])
+           "Riserve del salvadanaio on-chain" in b.bot[-1][1]["text"]])
     b.ora[0] += 86400 + 1
     b.giro()
     prova("...e deciso da un moderatore non torna in lite ogni giorno: aspetta la "
           "riserva", "confermato", b.imp(imp11)["stato"])
     vista = b.come(ADMIN, amb["salvadanaio_oc_riserva_vedi"], "", "")
     v11 = [x for x in vista["da_firmare"] if x["id"] == u11["id"]]
-    prova("il pannello della riserva lo elenca, con la riga vista dalla riserva "
-          "(il suo numero) e l'ordine; a chi non e' moderatore niente",
-          [1, "venditore", 11, 403],
-          [len(v11), v11[0]["ingressi"][0]["riga"]["ruolo"] if v11 else "",
+    r11 = v11[0]["ingressi"][0]["riga"] if v11 else {}
+    prova("il pannello delle riserve lo elenca, con la riga vista dalle riserve (i "
+          "numeri di TUTTE E DUE, il browser sa qual e' la sua) e l'ordine; a chi non "
+          "e' moderatore niente",
+          [1, "riserva", ["riserva2", "venditore"], 11, 403],
+          [len(v11), r11.get("ruolo"), sorted(r11.get("numeri_riserve") or {}),
            v11[0]["oc_ordine"] if v11 else 0,
            b.come(VEND, amb["salvadanaio_oc_riserva_vedi"], "", "")[0]])
-    prova("le parole sbagliate della riserva: no", 409,
-          b.riserva_firma(u11["id"], CONTI[TERZO])[0])
-    b.riserva_firma(u11["id"])
-    prova("la riserva firma: Barattolo per ultimo, i bitcoin partono", ["pagato", n_prima + 1],
+    prova("le parole sbagliate di una riserva: no", 409,
+          b.riserva_firma(u11["id"], CONTI[TERZO], "riserva2", ADMIN2)[0])
+    b.riserva_firma(u11["id"], quale="riserva2", tg=ADMIN2)
+    prova("la SECONDA riserva firma (l'altro moderatore, il suo foglio): Barattolo "
+          "per ultimo, i bitcoin partono", ["pagato", n_prima + 1],
           [b.imp(imp11)["stato"], len(b.inviate)])
     # chi vende conferma nell'app e poi NON firma (telefono perso): dopo un
     # giorno decidono i moderatori, e «annulla» scioglie l'uscita preparata
@@ -241216,7 +241280,7 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
                       {"psbt": b.firma(amb["salvadanaio_oc_da_firmare"](
                           b.con, b.con.execute("SELECT * FROM salvadanaio_oc_uscite "
                                                "WHERE id=?", (u13["id"],)).fetchone(), 0),
-                          CONTO_R)}, "", "")[0])
+                          CONTO_R, "venditore")}, "", "")[0])
     b.ora[0] += 86400 + 1
     b.giro()
     stato13 = b.imp(imp13)["stato"]
@@ -241432,9 +241496,16 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
         ix = x.compra(8, cx)["impegno"]
         f = x.come(VEND, x.amb["salvadanaio_oc_ricevuto"], ix, "", "").get("firma")
         return x, ix, f
-    pezzo_firma = ("        if (not sua or sua[-1] != 1 or not PublicKey.parse(bytes.fromhex(\n"
-                   "                r[\"chiave_\" + posto])).verify(Signature.parse(sua[:-1]), h)):\n")
-    rotto = blocco.replace(pezzo_firma, "        if False:\n", 1)
+    # (10 dic 2026, 2 di 4) il giudice cerca la firma fra le chiavi del
+    # posto (utente; o l'una o l'altra riserva): rotto, prende una firma
+    # qualunque senza guardarla
+    pezzo_firma = ("            f = firme.get(c) if c else None\n", 
+                   "PublicKey.parse(bytes.fromhex(c)).verify(\n"
+                   "                        Signature.parse(f[:-1]), h)")
+    rotto = blocco.replace(pezzo_firma[0], "            f = next(iter(firme.values()), None)\n", 1)
+    rotto = rotto.replace(pezzo_firma[1], "True", 1) if rotto != blocco else blocco
+    if rotto.count("True") == blocco.count("True"):
+        rotto = blocco
     if rotto == blocco:
         prova("controprova della firma del telefono: il pezzo da rompere c'e'", True, False)
     else:
@@ -241456,7 +241527,8 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
         x, ix, f = con_pagamento(rotto)
         u = x.con.execute("SELECT * FROM salvadanaio_oc_uscite").fetchone()
         r = x.come(ADMIN, x.amb["salvadanaio_oc_riserva_firma"], u["id"],
-                   {"psbt": x.firma(x.amb["salvadanaio_oc_da_firmare"](x.con, u, 0), CONTO_R)},
+                   {"psbt": x.firma(x.amb["salvadanaio_oc_da_firmare"](x.con, u, 0), CONTO_R,
+                                    "venditore")},
                    "", "")
         prova("controprova: senza la guardia, la riserva fa partire un pagamento che "
               "doveva firmare chi vende", "trasmessa", r.get("stato") if isinstance(r, dict) else r)
@@ -241565,7 +241637,7 @@ console.log(JSON.stringify(fuori));
     bd = banco()
     ad = bd.amb
     bd.chiave()
-    for _ in range(3):              # tre monete: tre uscite preparate insieme
+    for _ in range(4):              # quattro monete: quattro uscite preparate insieme
         bd.pieno(100_000)
     cd = bd.conto()
     bd.libro()
@@ -241580,8 +241652,17 @@ console.log(JSON.stringify(fuori));
     bd.tocco(VEND, f"no:{i42}")         # «Non li vedo»: decidono i moderatori
     bd.tocco(ADMIN, f"paga:{i42}")
     u42 = bd.uscita(i42)
-    f_ris = [x for x in bd.come(ADMIN, ad["salvadanaio_oc_riserva_vedi"], "", "")["da_firmare"]
-             if x["id"] == u42.get("id")]
+    # (10 dic 2026, 2 di 4) un secondo pagamento deciso dai moderatori, per
+    # la SECONDA riserva
+    bd.ordine_oc(43, 20_000)
+    i43 = bd.compra(43, cd)["impegno"]
+    bd.come(COMP, ad["salvadanaio_oc_inviato"], i43, "", "")
+    bd.tocco(VEND, f"no:{i43}")
+    bd.tocco(ADMIN, f"paga:{i43}")
+    u43 = bd.uscita(i43)
+    da_firmare = bd.come(K["ADMIN2"], ad["salvadanaio_oc_riserva_vedi"], "", "")["da_firmare"]
+    f_ris = [x for x in da_firmare if x["id"] == u42.get("id")]
+    f_ris2 = [x for x in da_firmare if x["id"] == u43.get("id")]
     import copy as _cp
     bugia_uscita = _cp.deepcopy(f_rit)
     bugia_uscita["uscite"][0]["indirizzo"] = fuori_di_qui("ladro")
@@ -241589,7 +241670,7 @@ console.log(JSON.stringify(fuori));
     bugia_resto["resto"]["riga"]["mio_numero"] += 1
     bugia_rete = _cp.deepcopy(f_pag)
     bugia_rete["rete"] += 1
-    PV, PR = K["PAROLE_V"], K["PAROLE_R"]
+    PV, PR, PR2 = K["PAROLE_V"], K["PAROLE_R"], K["PAROLE_R2"]
     casi = [
         ["pagamento", PV, f_pag, None],
         ["ritiro", PV, f_rit, {"indirizzo": mio, "sats": 20_000}],
@@ -241600,13 +241681,18 @@ console.log(JSON.stringify(fuori));
         ["il resto non e' suo", PV, bugia_resto, None],
         ["la rete detta non torna", PV, bugia_rete, None],
         ["le parole di un altro", PR, f_pag, None],
-        ["la riserva", PR, f_ris[0] if f_ris else {}, None],
+        ["la riserva", PR, f_ris[0] if f_ris else {}, None, "venditore"],
+        ["la seconda riserva", PR2, f_ris2[0] if f_ris2 else {}, None, "riserva2"],
+        ["le parole della prima riserva al posto della seconda", PR,
+         f_ris2[0] if f_ris2 else {}, None, "riserva2"],
     ]
     i_ck = mini.index("/* ============ IL CHECKSUM DEL DESCRITTORE")
     chiavi_js = mini[i_ck:mini.index("/* L'attesa PICCOLA", i_ck)]
     i_sd = mini.index("const SD_OC_RETE_TETTO = ")
     sd_js = mini[i_sd:mini.index("/* LA FIRMA DI CHI HA MESSO I SATS: controlla, firma, manda. */",
                                  i_sd)]
+    per_riserva_js = pezzo_js(mini, "function sdOcPerRiserva(", "\n}\n") + "\n}\n"
+
     def telefono(sd_js):
         """Il telefono vero in node sui `casi`: [{ok, psbt|errore}] o None."""
         js = """
@@ -241615,12 +241701,13 @@ console.log(JSON.stringify(fuori));
     const caricaBitcoin = () => Promise.resolve(B);
     let onchainSrv = null;
     const ONCHAIN_POLVERE = 546;
-    """ + chiavi_js + sd_js + """
+    """ + chiavi_js + sd_js + per_riserva_js + """
     (async () => {
       const casi = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
       const fuori = [];
-      for (const [nome, parole, f, attesa] of casi) {
-        try { fuori.push({ok: true, psbt: await sdOcFirmaPsbt(parole, f, attesa)}); }
+      for (const [nome, parole, f, attesa, quale] of casi) {
+        try { fuori.push({ok: true, psbt: await sdOcFirmaPsbt(parole,
+                quale ? sdOcPerRiserva(f, quale) : f, attesa)}); }
         catch(e) { fuori.push({ok: false, errore: String(e.message || e)}); }
       }
       console.log(JSON.stringify(fuori));
@@ -241647,26 +241734,34 @@ console.log(JSON.stringify(fuori));
     if out is None:
         prova("il salvadanaio on-chain: il banco del telefono ha risposto", True, False)
         return
-    prova("il telefono vero firma il pagamento e il ritiro giusti, e la riserva il "
-          "suo; rifiuta ogni bugia (indirizzo o cifra diversi da quelli scritti, "
-          "un'uscita cambiata, un resto non suo, la rete storta) e le parole di un altro",
+    prova("il telefono vero firma il pagamento e il ritiro giusti, e ognuna delle "
+          "due riserve il suo; rifiuta ogni bugia (indirizzo o cifra diversi da quelli "
+          "scritti, un'uscita cambiata, un resto non suo, la rete storta), le parole di "
+          "un altro e quelle della prima riserva al posto della seconda",
           [True, True, "l'indirizzo non è quello che hai scritto",
            "la cifra non è quella attesa", "un'uscita non è quella attesa",
            "il resto non torna al tuo wallet", "la commissione della rete non torna",
-           "un ingresso non è del tuo wallet", True],
+           "un ingresso non è del tuo wallet", True, True,
+           "un ingresso non è del tuo wallet"],
           [o.get("ok") if o.get("ok") else o.get("errore") for o in out])
     n0 = len(bd.inviate)
     e_pag = bd.manda_firma(f_pag, psbt=out[0].get("psbt"))
     e_rit = bd.manda_firma(f_rit, psbt=out[1].get("psbt"))
     e_ris = bd.come(ADMIN, ad["salvadanaio_oc_riserva_firma"], u42.get("id"),
                     {"psbt": out[8].get("psbt")}, "", "")
-    prova("...e il server accetta le firme del telefono vero: Barattolo firma per "
-          "ultimo, e la mempool di cartone (che guarda le due firme) le prende tutte",
-          ["trasmessa", "trasmessa", "trasmessa", n0 + 3, ["pagato", "pagato"], 0],
+    e_ris2 = bd.come(K["ADMIN2"], ad["salvadanaio_oc_riserva_firma"], u43.get("id"),
+                     {"psbt": out[9].get("psbt")}, "", "")
+    prova("...e il server accetta le firme del telefono vero e delle due riserve: "
+          "Barattolo firma per ultimo, e la mempool di cartone (che guarda le due "
+          "firme del 2 di 4) le prende tutte",
+          ["trasmessa", "trasmessa", "trasmessa", "trasmessa", n0 + 4,
+           ["pagato", "pagato", "pagato"], 0],
           [e_pag.get("stato") if isinstance(e_pag, dict) else e_pag,
            e_rit.get("stato") if isinstance(e_rit, dict) else e_rit,
            e_ris.get("stato") if isinstance(e_ris, dict) else e_ris,
-           len(bd.inviate), [bd.imp(i41)["stato"], bd.imp(i42)["stato"]],
+           e_ris2.get("stato") if isinstance(e_ris2, dict) else e_ris2,
+           len(bd.inviate), [bd.imp(i41)["stato"], bd.imp(i42)["stato"],
+                             bd.imp(i43)["stato"]],
            bd.cassa_meno_dovuto()])
     rotto_js = sd_js.replace("throw new Error('l\\'indirizzo non è quello che hai scritto');", ";", 1)
     if rotto_js == sd_js:

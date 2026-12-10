@@ -1524,16 +1524,17 @@ scritti) → si paga → «✅ Ho pagato». Ad Andrea arriva il messaggio del
 bot coi due tasti: «✅ Arrivati» → a chi compra arriva il link, entra.
 Poi si cancella questa voce.
 
-## 42. Il salvadanaio on-chain 2 di 3: la chiave di riserva e la prova (7 dic 2026, cantiere salvadanaio-onchain; riscritta il 10 dic 2026, cantiere salvadanaio-2di3)
+## 42. Il salvadanaio on-chain 2 di 4: le due chiavi di riserva e la prova (7 dic 2026, cantiere salvadanaio-onchain; riscritta il 10 dic 2026, cantieri salvadanaio-2di3 e salvadanaio-2di4)
 
 **Perché.** Il codice arriva con la promozione a leva ACCESA
 (`SALVADANAIO_ONCHAIN`) e chiuso ai soli moderatori
-(`SALVADANAIO_SOLO_ADMIN`), ma resta INERTE finché non c'è la CHIAVE DI
-RISERVA. Dal 10 dic 2026 i sats non stanno più in un portafoglio caldo: ogni
-versamento va su un 2 di 3 (le 12 parole di chi versa, la terza chiave di
-Barattolo già sul VPS, la riserva). Niente config da toccare. Sono bitcoin
-veri (mainnet): ogni passo col tuo via. Il perché intero: CANTIERI, «Il
-salvadanaio on-chain 2 di 3».
+(`SALVADANAIO_SOLO_ADMIN`), ma resta INERTE finché non ci sono TUTTE E DUE
+le CHIAVI DI RISERVA. Dal 10 dic 2026 i sats non stanno più in un
+portafoglio caldo: ogni versamento va su un 2 di 4 (le 12 parole di chi
+versa, la chiave di Barattolo già sul VPS, la riserva di Alan e la riserva di
+Andrea, un foglio a testa). Niente config da toccare. Sono bitcoin veri
+(mainnet): ogni passo col tuo via. Il perché intero: CANTIERI, «Il
+salvadanaio on-chain 2 di 3» e «Il salvadanaio on-chain 2 di 4».
 
 **0) Sola lettura, sul VPS (root), PRIMA della promozione:** il portafoglio
 caldo di prima è mai nato?
@@ -1544,19 +1545,22 @@ Se NON c'è `salvadanaio-onchain.json`: tutto a posto, vai avanti. Se c'è:
 fermati e scrivilo nel thread (i sats lì dentro vanno spostati prima, il
 codice nuovo non lo legge più). Il file non si apre e non si copia in chat.
 
-**1) La chiave di riserva, dal pannello** (dopo la promozione su main, la
-crea ALAN, che tiene le 12 parole: card di Andrea del 10 dic 2026, dal suo
-pannello e dal suo telefono o PC): Pannello → il
-riquadro «🐷 Riserva del salvadanaio on-chain» → «🐷 Crea la chiave di
-riserva». Compaiono 12 parole: scriverle SU CARTA, niente foto. Riscriverle
-nella casella, «Salva la chiave di riserva». Il riquadro dice l'impronta e
-la rete «mainnet». Sul server va solo la parte pubblica.
+**1) Le due chiavi di riserva, dal pannello** (dopo la promozione su
+main; card di Andrea del 10 dic 2026: «2 di 4, un foglio a testa»). La fa
+ALAN dal suo account, e la fa ANDREA dal suo, ognuno a casa sua: Profilo →
+«Amministrazione» → in fondo il riquadro «🐷 Riserve del salvadanaio
+on-chain» → «🐷 Crea la tua chiave di riserva». Compaiono 12 parole:
+scriverle SU CARTA, niente foto. Riscriverle nella casella, «Salva la chiave
+di riserva». Il riquadro dice «1 di 2» dopo la prima e «pronte» dopo la
+seconda, con l'impronta di tutte e due e la rete «mainnet». Sul server va
+solo la parte pubblica. Le parole non si mandano a nessuno.
 
 **2) Sola lettura, sul VPS (root):**
 ```
 sudo ls -l /root/satmarket/chiavi/
 ```
-C'è `salvadanaio-riserva.json` e dice `-rw-------`.
+Ci sono `salvadanaio-riserva.json` e `salvadanaio-riserva-2.json`, tutti e
+due `-rw-------`.
 
 **3) La prova, piccola, in produzione** (Andrea principale vende, Top34
 compra, iPhone vende l'oggetto). Il wallet on-chain di Andrea nell'app deve
@@ -1580,8 +1584,10 @@ esserci (Profilo → «₿ On-chain»).
    partito…».
 8. La riserva (dopo, con un acquisto piccolo): Top34 compra, tocca «Ho
    inviato», Andrea tocca «Non li vedo» nel bot; un moderatore tocca «✅
-   Euro arrivati: paga»; nel pannello «🐷 Riserva del salvadanaio on-chain»
-   compare il pagamento: incollare le 12 parole della riserva, «Firma».
+   Euro arrivati: paga»; nel pannello «🐷 Riserve del salvadanaio on-chain»
+   compare il pagamento: chi c'è dei due incolla le 12 parole della SUA
+   riserva, «Firma». (Per provarle tutte e due: un secondo acquisto
+   piccolo uguale, firmato dall'altro.)
 
 Se qualcosa resta fermo, non mandare niente a mano: scrivi nel thread cosa
 vedi (il numero dell'ordine basta).
