@@ -365,6 +365,12 @@ LEVE_MAI_DAL_PANNELLO = frozenset({
     # pagina non le mostrava, ma la porta di scrittura le accettava da
     # un telefono admin: restano sul VPS come le altre.
     "GUARDIANO_PONTE_AVVISA", "BLOSSOM_SERVER", "LND_PONTE_CERT",
+    # DUE DIZIONARI DI SOLDI (10 dic 2026, audit della sera, M4): dove
+    # arrivano gli abbonamenti Satispay e il listino dei canali a
+    # pagamento. La pagina li mostrava come un numero («2 voci»), ma la
+    # porta di scrittura accettava un dizionario intero da un telefono
+    # admin: un indirizzo d'incasso si cambia solo sul VPS.
+    "SATISPAY_ABBONAMENTO", "CANALI_ABBONAMENTO",
 })
 # ...e le loro FORME entrano nella rete (SERVER, CERT, AVVISA in coda):
 # la prossima leva fatta cosi' resta fuori anche se nessuno la elenca.
@@ -23451,6 +23457,10 @@ def salvadanaio_quanto_giusto(quanto, metodo: str, euro: int, cambi_coin) -> str
         r = 0.0
     if r <= 0:
         raise ValueError("Il cambio non è disponibile: riprova fra poco")
+    # (10 dic 2026 sera, audit M5/L17) `euro` e' la cifra DEL SERVER, un
+    # intero: un vuoto o un testo non deve arrivare al conto
+    if isinstance(euro, bool) or not isinstance(euro, int) or euro <= 0:
+        raise ValueError("Il prezzo è cambiato: riprova")
     d = p2p_coin_decimali(coin)
     t = str(quanto if quanto is not None else "").strip().replace(",", ".")
     if isinstance(quanto, bool) or not re.fullmatch(r"\d{1,9}(\.\d{1,%d})?" % d, t):
@@ -24305,7 +24315,6 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     fiat = salvadanaio_fiat(metodo)
     if fiat == "USDT" and not via_euro_usdt_ammesso(compratore):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
-    quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro, quanto)
     premio = c["premio"]
     # LA VERSIONE DI ALAN: il premio e la cifra sono quelli del suo ordine
     # «Vendi BTC» ancora nel libro; senza, l'offerta non c'e' piu'
@@ -24330,6 +24339,11 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
     premio_usato = salvadanaio_premio_accettato(misura, deposito, euro, fee, cambio)
     if premio_usato is None:
         raise HTTPException(409, "Il prezzo è cambiato: riprova")
+    # (10 dic 2026 sera, audit M5) la cifra in moneta si controlla sugli
+    # euro DEL SERVER col premio accettato, dopo il giudice degli euro:
+    # le due tolleranze non si sommano piu'
+    euro_server = salvadanaio_euro(deposito, fee, premio_usato, cambio)
+    quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro_server, quanto)
     commissione = salvadanaio_commissione(deposito, fee)
     if salvadanaio_saldo(con, c["tg_id"]) < deposito + commissione:
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
@@ -24343,13 +24357,22 @@ def salvadanaio_prepara(con, conto_id, compratore, deposito: int, euro,
 def _sd_quanto_moneta(compratore, metodo: str, euro, quanto) -> str:
     """(10 dic 2026, sbaratto-crypto) la cifra IN MONETA di un acquisto
     dal salvadanaio pagato in ETH, XMR...: '' per euro, franchi e USDT. La
-    cifra si conta in euro interi come sempre (`euro`); quel che chi compra
-    manda e' `quanto`, scritto dal telefono e controllato qui sul cambio
-    di adesso (`salvadanaio_quanto_giusto`). Alza HTTPException."""
+    cifra si conta in euro interi come sempre; quel che chi compra manda
+    e' `quanto`, scritto dal telefono e controllato qui sul cambio di
+    adesso (`salvadanaio_quanto_giusto`). Alza HTTPException.
+    `euro` E' LA CIFRA DEL SERVER (10 dic 2026 sera, audit M5): quella
+    che il server stesso conta per il deposito col premio accettato, non
+    quella del telefono. Prima si controllava sulla cifra del telefono,
+    gia' accettata col 2% di sconto, e il 3% di qui ci si sommava: chi
+    compra mandava il 5% in meno. E il cambio della moneta deve essere di
+    adesso, come alla presa a mercato del P2P (P2P_ONCHAIN_CAMBIO_FRESCO_S):
+    la cache di un quarto d'ora basta per mostrare, non per pagare."""
     if not salvadanaio_coin_di(salvadanaio_fiat(metodo)):
         return ""
     if not via_euro_crypto_ammesso(compratore):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
+    if time.time() - float(_cambio_coin_cache.get("quando") or 0) > P2P_ONCHAIN_CAMBIO_FRESCO_S:
+        raise HTTPException(503, "Il cambio non è disponibile: riprova fra poco")
     try:
         return salvadanaio_quanto_giusto(quanto, metodo, euro, cambio_coin_noto_ora())
     except ValueError as e:
@@ -59662,6 +59685,13 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
                                          "per una di queste offerte: "
                                          "pagala, oppure annulla "
                                          "quell'ordine e riprova")
+        # ...e l'indirizzo on-chain, la quinta guardia del mono (10 dic
+        # 2026, audit della sera, M6): senza questa riga un'offerta con
+        # l'indirizzo on-chain gia' aperto entrava nel set e la cifra
+        # pattuita si spendeva due volte.
+        if _offerta_onchain_viva(con, off["id"]):
+            con.close()
+            raise HTTPException(400, MSG_OFFERTA_ONCHAIN_IN_CORSO)
         # La quantita' dell'accordo comanda anche qui, riga per riga (il
         # patto del mono): il numero del client si ignora, e il
         # fail-fast di cortesia si rifa' per QUESTA riga se cambia.
@@ -61411,6 +61441,11 @@ async def _preventivo_set(user: dict, d: dict, uno_ok: bool = False) -> dict:
             raise HTTPException(400, f"Il tempo per pagare l'offerta su "
                                      f"«{tutti[aid]['titolo'][:40]}» è "
                                      f"finito: l'offerta è scaduta")
+        # ...e il preventivo dice subito dell'indirizzo on-chain aperto,
+        # come fara' la cassa (10 dic 2026, M6).
+        if _offerta_onchain_viva(con, off["id"]):
+            con.close()
+            raise HTTPException(400, MSG_OFFERTA_ONCHAIN_IN_CORSO)
         # La quantita' dell'accordo comanda, riga per riga: il quarto
         # percorso del conto, e senza questa riga il riepilogo del
         # carrello direbbe una cifra e la invoice un'altra.
@@ -159575,10 +159610,10 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
     fiat = salvadanaio_fiat(metodo)
     if fiat == "USDT" and not via_euro_usdt_ammesso(compratore):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
-    # (10 dic 2026, sbaratto-crypto) in moneta: la cifra in moneta, e solo
-    # dal cassetto (un ordine in moneta conta in moneta, il salvadanaio in euro)
-    quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro, quanto)
-    if quanto_moneta and SALVADANAIO_DALL_ORDINE:
+    # (10 dic 2026, sbaratto-crypto) in moneta solo dal cassetto (un ordine
+    # in moneta conta in moneta, il salvadanaio in euro); la cifra in
+    # moneta si controlla piu' giu', sugli euro del server (audit M5)
+    if salvadanaio_coin_di(fiat) and SALVADANAIO_DALL_ORDINE:
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
     if SALVADANAIO_DALL_ORDINE:
         # la versione di Alan: premio, metodo e cifra dal suo ordine nel libro
@@ -159612,6 +159647,10 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
         buona = premio_usato is not None
     if not buona:
         raise HTTPException(409, "Il prezzo è cambiato: riprova")
+    # (10 dic 2026 sera, audit M5) la cifra in moneta sugli euro DEL SERVER
+    # col premio accettato, mai su quelli del telefono
+    euro_server = salvadanaio_euro(deposito, fee, premio_usato, cambio)
+    quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro_server, quanto)
     commissione = salvadanaio_commissione(deposito, fee)
     if salvadanaio_oc_vendibili(con, c["tg_id"]) < deposito + commissione + int(rete):
         raise HTTPException(409, "Questa offerta non c'è più: riprova")
@@ -159709,10 +159748,18 @@ def _salvadanaio_oc_conferma(imp_id: int, chi: int, admin: bool = False) -> str:
                           (imp_id,)).fetchone()
         if not imp or (not admin and int(imp["venditore_tg"]) != int(chi)):
             return ""
+        # (10 dic 2026 sera, audit M2) un moderatore decide «euro arrivati»
+        # solo dopo che chi compra ha detto di averli mandati (o nella lite),
+        # mai da 'attesa'; e mai sul SUO acquisto: con una riserva in mano
+        # pagherebbe se' stesso coi sats di chi vende. Chi vende conferma
+        # come sempre, anche da 'attesa'.
+        if admin and int(imp["compratore_tg"]) == int(chi):
+            return ""
+        stati = ("inviato", "disputa") if admin else ("attesa", "inviato", "disputa")
         cur = con.execute("UPDATE salvadanaio_oc_impegni SET stato='confermato', "
                           "confermato_il=?, deciso_da=? WHERE id=? AND stato IN "
-                          "('attesa','inviato','disputa')",
-                          (int(time.time()), int(chi), imp_id))
+                          f"({','.join('?' * len(stati))})",
+                          (int(time.time()), int(chi), imp_id) + stati)
         con.commit()
         return "confermato" if cur.rowcount else ""
     finally:
@@ -159898,11 +159945,20 @@ async def salvadanaio_oc_firma_arrivata(uscita_id: int, psbt_b64: str, chi: str,
                 # la riserva firma solo i pagamenti decisi dai moderatori,
                 # mai il ritiro di qualcuno
                 raise ValueError("la riserva firma solo i pagamenti decisi dai moderatori")
-            imp = con.execute("SELECT id, stato, deciso_da FROM salvadanaio_oc_impegni WHERE "
-                              "uscita_id=?", (int(u["id"]),)).fetchone()
+            imp = con.execute("SELECT id, stato, deciso_da, compratore_tg FROM "
+                              "salvadanaio_oc_impegni WHERE uscita_id=?",
+                              (int(u["id"]),)).fetchone()
             if chi == "riserva" and imp and int(imp["deciso_da"] or 0) in (
                     0, int(u["tg_id"])):
                 raise ValueError("la riserva firma solo i pagamenti decisi dai moderatori")
+            # (10 dic 2026 sera, audit M2) QUATTRO OCCHI: chi ha deciso il
+            # pagamento non lo firma anche con la sua riserva, e chi compra
+            # nemmeno. Senza, un moderatore con una riserva in mano decideva
+            # e firmava da solo: 2 di 4 sulla carta, uno solo nei fatti.
+            if chi == "riserva" and imp and int(tg_id or 0) in (
+                    int(imp["deciso_da"] or 0), int(imp["compratore_tg"] or 0)):
+                raise ValueError("chi ha deciso il pagamento non lo firma: "
+                                 "serve l'altra riserva")
             if u["tipo"] == "pagamento" and (not imp or imp["stato"] != "confermato"):
                 # in una lite (o ad acquisto chiuso) si firma solo dopo la
                 # decisione dei moderatori, che lo rimette «confermato»
@@ -160570,7 +160626,8 @@ async def salvadanaio_oc_riserva_vedi(x_tg_init_data: str = Header(""),
                 "SELECT u.*, i.oc_ordine, i.euro, i.fiat FROM salvadanaio_oc_uscite u "
                 "JOIN salvadanaio_oc_impegni i ON i.uscita_id=u.id WHERE "
                 "u.stato='da_firmare' AND u.tipo='pagamento' AND i.stato='confermato' "
-                "AND i.deciso_da<>i.venditore_tg ORDER BY u.id LIMIT 20").fetchall():
+                "AND i.deciso_da<>i.venditore_tg AND i.deciso_da<>? AND i.compratore_tg<>? "
+                "ORDER BY u.id LIMIT 20", (int(user["id"]), int(user["id"]))).fetchall():
             f = salvadanaio_oc_da_firmare(con, u, 0)
             f.update(oc_ordine=int(u["oc_ordine"]), euro=int(u["euro"]), fiat=u["fiat"])
             fuori["da_firmare"].append(f)
@@ -160624,7 +160681,8 @@ async def salvadanaio_oc_riserva_firma(uscita_id: int, req: Request,
     _onchain_serve_embit()
     d = await leggi_json(req)
     try:
-        return await salvadanaio_oc_firma_arrivata(int(uscita_id), d.get("psbt"), "riserva")
+        return await salvadanaio_oc_firma_arrivata(int(uscita_id), d.get("psbt"), "riserva",
+                                                   tg_id=int(user["id"]))
     except LookupError:
         raise HTTPException(404, "Non trovato")
     except ValueError as e:
@@ -160977,13 +161035,18 @@ def _cassa_righe_uscita(con, u, chiavi: list) -> dict:
             "strada": ONCHAIN_STRADA_CONTO}
 
 
-def cassa_firma(u, psbt_b64: str, chiavi: list, adesso: int) -> dict:
+def cassa_firma(u, psbt_b64: str, chiavi: list, adesso: int, chi: int = 0) -> dict:
     """UNA FIRMA ARRIVATA dalla pagina di firma: la stessa transazione
     (stesso txid), e una chiave delle tre con una firma buona su OGNI
     ingresso. Conta una volta per chiave. Con la seconda chiave la
     transazione si chiude (il vuoto, le due firme nell'ordine delle chiavi,
     lo script). Torna {firme, posto, hex}; hex '' se ne manca una.
-    ValueError col motivo; non scrive."""
+    ValueError col motivo; non scrive.
+    DUE PERSONE, NON DUE CHIAVI (10 dic 2026 sera, audit M1): `chi` e' il
+    firmatario che PRESENTA la firma. Il foglio di un firmatario lo
+    presenta lui (`creata_da`), quello della cassaforte uno dei due, e
+    ognuno presenta UNA firma per uscita: senza, un firmatario solo col
+    foglio della cassaforte in mano chiudeva il 2 di 3 da solo."""
     from embit.ec import PublicKey, Signature
     from embit.psbt import PSBT
     from embit.script import Witness
@@ -161022,8 +161085,20 @@ def cassa_firma(u, psbt_b64: str, chiavi: list, adesso: int) -> dict:
         if any(len(buone_per_posto[k]) == len(tx.vin) for k in CASSA_POSTI):
             raise ValueError("questo foglio ha già firmato: serve un altro foglio")
         raise ValueError("manca una firma buona su un ingresso")
+    presentate = firme.setdefault("chi", {})
+    if chi:
+        if int(chi) in [int(x) for x in presentate.values()]:
+            raise ValueError("hai già presentato una firma: la seconda la "
+                             "presenta l'altro firmatario")
+        for posto in nuovi:
+            d = dict(zip(CASSA_POSTI, chiavi)).get(posto) or {}
+            if (d.get("posto") == "firmatario"
+                    and int(d.get("creata_da") or 0) != int(chi)):
+                raise ValueError("questo foglio è dell'altro firmatario: la "
+                                 "firma la presenta lui")
     for posto in nuovi:
         fatte[posto] = adesso
+        presentate[posto] = int(chi or 0)
         for i, (c, f) in buone_per_posto[posto].items():
             sig.setdefault(i, {})[c] = f
     hex_tx = ""
@@ -161533,7 +161608,7 @@ async def cassa_comune_firma(uscita_id: int, req: Request, x_tg_init_data: str =
             if adesso - int(u["creato"]) > CASSA_SCADE_S:
                 raise HTTPException(409, "La proposta è scaduta")
             try:
-                esito = cassa_firma(u, d.get("psbt"), chiavi, adesso)
+                esito = cassa_firma(u, d.get("psbt"), chiavi, adesso, chi=int(user["id"]))
             except ValueError as e:
                 raise HTTPException(409, f"La firma non va: {e}")
             con.execute("UPDATE cassa_uscite SET firme=?, hex=?, stato=?, aggiornato=? "

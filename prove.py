@@ -10355,6 +10355,13 @@ def prove_chiusure_audit():
     mai = mai[:mai.index("})")]
     prova("...stanno scritte nell'elenco delle «mai», non solo nella "
           "rete", [True] * 3, [f'"{k}"' in mai for k in TRE])
+    # (audit del 10 dic sera, M4) i due dizionari di soldi: dove arrivano
+    # gli abbonamenti Satispay e il listino dei canali a pagamento. La
+    # pagina li mostrava come un numero, la porta di scrittura li accettava
+    DUE = ("SATISPAY_ABBONAMENTO", "CANALI_ABBONAMENTO")
+    prova("i due dizionari di soldi (abbonamenti Satispay, canali a pagamento) non "
+          "si aprono dal pannello e stanno fra le «mai»", [False, False, True, True],
+          [_leva_apribile_di_nome_vera(k) for k in DUE] + [f'"{k}"' in mai for k in DUE])
 
 
 def prove_idor_verifica():
@@ -207461,6 +207468,19 @@ def prove_accordo_una_volta():
            "con.commit()" not in nasce and "await " not in nasce))
     prova("...e le scritture di quella colonna sono solo quelle tre", 3,
           _SORGENTE.count("UPDATE ordini SET da_offerte=?"))
+    # (audit del 10 dic sera, M6) l'indirizzo on-chain aperto su un'offerta
+    # ferma anche il SET e il suo preventivo, come il mono: senza, la cifra
+    # pattuita si spendeva due volte (un indirizzo e una fattura)
+    guardia = ('if _offerta_onchain_viva(con, off["id"]):\n'
+               '            con.close()\n'
+               '            raise HTTPException(400, MSG_OFFERTA_ONCHAIN_IN_CORSO)')
+    prova("l'indirizzo on-chain aperto su un'offerta ferma il mono, il set e il "
+          "preventivo del set (audit M6), nel giro delle offerte e dopo la guardia "
+          "della fattura viva", [True, True, True, True],
+          [guardia in pezzo("compra"), guardia in pezzo("_compra_set"),
+           guardia in pezzo("_preventivo_set"),
+           pezzo("_compra_set").index("SELECT id FROM ordini WHERE id=? AND stato='creato'")
+           < pezzo("_compra_set").index(guardia) < pezzo("_compra_set").index("offerte[aid] = off")])
     prova("la colonna nasce nella migrazione di sempre", True,
           '"da_offerte TEXT DEFAULT \'\'"' in _SORGENTE)
     prova("chi compra che annulla o rinnova scioglie il legame e lascia "
@@ -241520,7 +241540,9 @@ def _prove_salvadanaio_onchain(banco, gira, mini, ESC, E39, E32, RETE, fuori_di_
     b.giro()
     prova("...e deciso da un moderatore non torna in lite ogni giorno: aspetta la "
           "riserva", "confermato", b.imp(imp11)["stato"])
-    vista = b.come(ADMIN, amb["salvadanaio_oc_riserva_vedi"], "", "")
+    # (audit del 10 dic sera, M2) lo vede e lo firma l'ALTRO moderatore: chi
+    # ha deciso non lo trova nel suo pannello
+    vista = b.come(ADMIN2, amb["salvadanaio_oc_riserva_vedi"], "", "")
     v11 = [x for x in vista["da_firmare"] if x["id"] == u11["id"]]
     r11 = v11[0]["ingressi"][0]["riga"] if v11 else {}
     prova("il pannello delle riserve lo elenca, con la riga vista dalle riserve (i "
@@ -241950,7 +241972,7 @@ console.log(JSON.stringify(fuori));
     i42 = bd.compra(42, cd)["impegno"]
     bd.come(COMP, ad["salvadanaio_oc_inviato"], i42, "", "")
     bd.tocco(VEND, f"no:{i42}")         # «Non li vedo»: decidono i moderatori
-    bd.tocco(ADMIN, f"paga:{i42}")
+    bd.tocco(K["ADMIN2"], f"paga:{i42}")   # decide l'uno, firma l'altro (audit M2)
     u42 = bd.uscita(i42)
     # (10 dic 2026, 2 di 4) un secondo pagamento deciso dai moderatori, per
     # la SECONDA riserva
@@ -241960,7 +241982,8 @@ console.log(JSON.stringify(fuori));
     bd.tocco(VEND, f"no:{i43}")
     bd.tocco(ADMIN, f"paga:{i43}")
     u43 = bd.uscita(i43)
-    da_firmare = bd.come(K["ADMIN2"], ad["salvadanaio_oc_riserva_vedi"], "", "")["da_firmare"]
+    da_firmare = (bd.come(ADMIN, ad["salvadanaio_oc_riserva_vedi"], "", "")["da_firmare"]
+                  + bd.come(K["ADMIN2"], ad["salvadanaio_oc_riserva_vedi"], "", "")["da_firmare"])
     f_ris = [x for x in da_firmare if x["id"] == u42.get("id")]
     f_ris2 = [x for x in da_firmare if x["id"] == u43.get("id")]
     import copy as _cp
@@ -242096,6 +242119,25 @@ console.log(JSON.stringify(fuori));
            op[6].get("ok")])
     prova("...e dice cosa firma: l'ordine e i sats al deposito", True,
           "Ordine #42: 30000 sats al deposito" in str(op[2].get("riepilogo")))
+    dep42 = [x["indirizzo"] for x in (f_ris[0].get("uscite") or []) if x.get("cosa") == "deposito"]
+    prova("...CON L'INDIRIZZO del deposito (audit del 10 dic sera, M3), da confrontare "
+          "col pannello", True,
+          bool(dep42) and dep42[0] in str(op[2].get("riepilogo")))
+    pag_gen = open(os.path.join(QUI, "genera_firma_riserva.py"), encoding="utf-8").read()
+    i_ctl = pag_gen.index('<div id="controllo" hidden>')
+    prova("LA PAGINA DI FIRMA IN DUE PASSI (audit M3): «Controlla» legge la richiesta e "
+          "mostra cifra e indirizzo PRIMA delle parole; le parole e «Sì, firma» stanno "
+          "dentro il riquadro che si apre solo dopo; una richiesta cambiata lo richiude; "
+          "il riepilogo e' lo stesso che esce dopo la firma",
+          [True, True, True, True, True, True],
+          ['<button class="ghost" onclick="controlla()">Controlla</button>' in pag_gen
+           and pag_gen.index('onclick="controlla()"') < i_ctl,
+           '<textarea id="parole"' in pag_gen[i_ctl:pag_gen.index("</div>", pag_gen.index('<button onclick="firma()">'))],
+           '<button onclick="firma()">Sì, firma</button>' in pag_gen[i_ctl:],
+           'oninput="richiestaCambiata()"' in pag_gen and "mostra('controllo', false);" in pag_gen,
+           "riservaRiepilogo(riservaRichiesta(document.getElementById('richiesta').value))" in pag_gen,
+           "const riepilogo = riservaRiepilogo(r);" in pag_gen
+           and pag_gen.count("return {psbt, riepilogo};") == 2])
     prova("il telefono vero firma il pagamento e il ritiro giusti, e ognuna delle "
           "due riserve il suo; rifiuta ogni bugia (indirizzo o cifra diversi da quelli "
           "scritti, un'uscita cambiata, un resto non suo, la rete storta), le parole di "
@@ -242525,8 +242567,19 @@ def prove_cassa_comune():
     # --- 5) le firme arrivano ----------------------------------------------
     firma = lambda tg, uid, psbt: b.come(tg, b.amb["cassa_comune_firma"], uid, {"psbt": psbt}, "", "")
     uid = a["id"]
+    # (audit del 10 dic sera, M1) DUE PERSONE, NON DUE CHIAVI: il foglio di
+    # Andrea lo presenta Andrea, non Alan
+    e_altrui = firma(ADMIN2, uid, op[0]["psbt"])
     e1 = firma(ADMIN, uid, op[0]["psbt"])
     e1b = firma(ADMIN, uid, op[0]["psbt"])
+    # ...e Andrea, che ha gia' presentato la sua, non presenta neanche la cassaforte
+    e_cassaf = firma(ADMIN, uid, op[2]["psbt"])
+    prova("DUE PERSONE, NON DUE CHIAVI (audit M1): il foglio di Andrea presentato da "
+          "Alan no; Andrea che ha gia' firmato non presenta neanche il foglio della "
+          "cassaforte; l'uscita aspetta ancora, niente in rete",
+          [409, True, 409, True, "da_firmare", 0],
+          [e_altrui[0], "dell'altro firmatario" in e_altrui[1], e_cassaf[0],
+           "già presentato" in e_cassaf[1], b.vedi(ADMIN)["aperta"]["stato"], len(b.inviate)])
     altra = EPSBT.from_string(op[1]["psbt"])
     altra.outputs[0].value -= 1
     e_storta = firma(ADMIN2, uid, altra.to_string())
@@ -242630,6 +242683,24 @@ def prove_cassa_comune():
               "transazione da sola (e la mempool, che vuole due firme, la ferma)",
               ["ferma", 0], [((r.get("storia") or [{}])[0].get("stato")
                               if isinstance(r, dict) else r), len(c.inviate)])
+    rotto = blocco.replace('    presentate = firme.setdefault("chi", {})\n    if chi:\n',
+                           '    presentate = firme.setdefault("chi", {})\n    if False:\n', 1)
+    if rotto == blocco:
+        prova("controprova delle due persone: il pezzo da rompere c'e'", True, False)
+    else:
+        c = banco(rotto)
+        c.tre()
+        s0 = c.vedi(ADMIN)
+        c.versa(s0["versa"]["indirizzo"], 50_000)
+        c.amb["_cassa_cache"].update(saldo=None)
+        pc = c.come(ADMIN, c.amb["cassa_comune_proposta"], {"indirizzo": verso, "sats": 30_000}, "", "")
+        oc = pagina([[rich(pc["aperta"]["f"]), PA], [rich(pc["aperta"]["f"]), PC]]) or [{}, {}]
+        c.come(ADMIN, c.amb["cassa_comune_firma"], pc["aperta"]["id"], {"psbt": oc[0].get("psbt")}, "", "")
+        r = c.come(ADMIN, c.amb["cassa_comune_firma"], pc["aperta"]["id"], {"psbt": oc[1].get("psbt")}, "", "")
+        prova("controprova: senza la guardia delle due persone Andrea, col foglio della "
+              "cassaforte in mano, fa partire i sats da solo", ["trasmessa", 1],
+              [((r.get("storia") or [{}])[0].get("stato") if isinstance(r, dict) else r),
+               len(c.inviate)])
     rotta_pag = script_pag.replace("for (const quale of ['compratore', 'venditore', 'barattolo'])",
                                    "for (const quale of ['compratore'])", 1)
     if rotta_pag == script_pag:
@@ -255016,13 +255087,19 @@ def prove_sbaratto_crypto():
            '"VIA_EURO_CRYPTO"' in src[src.index('_leva("$₿aratto pagato con le crypto del P2P"'):][:200],
            "VIA_EURO_CRYPTO" in LEVE_NEL_LIBRO])
     prep, prep_oc = pezzo("salvadanaio_prepara"), pezzo("salvadanaio_oc_prepara")
-    prova("la cifra in moneta: le due prepara la controllano (solo dal cassetto), le due "
-          "blocca la scrivono, i quattro chiamanti la passano dal corpo",
+    prova("la cifra in moneta: le due prepara la controllano (solo dal cassetto) sugli "
+          "euro DEL SERVER col premio accettato, DOPO il giudice degli euro (10 dic sera, "
+          "audit M5: le due tolleranze non si sommano), le due blocca la scrivono, i "
+          "quattro chiamanti la passano dal corpo",
           [True, True, True, True, 4],
-          ["quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro, quanto)" in prep
-           and '"quanto": quanto_moneta' in prep,
-           "quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro, quanto)" in prep_oc
-           and "if quanto_moneta and SALVADANAIO_DALL_ORDINE:" in prep_oc,
+          ["quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro_server, quanto)" in prep
+           and '"quanto": quanto_moneta' in prep
+           and "_sd_quanto_moneta(compratore, metodo, euro, quanto)" not in prep
+           and prep.index("premio_usato = salvadanaio_premio_accettato(") < prep.index("euro_server = salvadanaio_euro(deposito, fee, premio_usato, cambio)") < prep.index("_sd_quanto_moneta("),
+           "quanto_moneta = _sd_quanto_moneta(compratore, metodo, euro_server, quanto)" in prep_oc
+           and "if salvadanaio_coin_di(fiat) and SALVADANAIO_DALL_ORDINE:" in prep_oc
+           and "_sd_quanto_moneta(compratore, metodo, euro, quanto)" not in prep_oc
+           and prep_oc.index("if not buona:") < prep_oc.index("euro_server = salvadanaio_euro(deposito, fee, premio_usato, cambio)") < prep_oc.index("_sd_quanto_moneta("),
            "guad_premio_sats, guad_risparmio_sats, quanto) " in pezzo("salvadanaio_blocca"),
            "guad_premio_sats, guad_risparmio_sats, quanto) " in pezzo("salvadanaio_oc_blocca"),
            src.count('quanto=d.get("quanto_moneta")')])
@@ -255079,6 +255156,40 @@ def prove_sbaratto_crypto():
           [qg("0.02"), qg("0.020000"), qg("0.0206"), qg("0.0200001"), qg("0.0208"), qg("0.0192"),
            qg(""), qg(True), qg("0.02", cambi={}), qg("416.67", "DOGE (Dogecoin)"),
            qg("416.667", "DOGE (Dogecoin)"), qg("23.81", "XRP (XRP Ledger)")])
+    prova("(audit del 10 dic sera, L17) gli euro del server devono essere un intero sopra "
+          "zero: un vuoto, un testo, un vero/falso o uno zero non arrivano al conto",
+          [PREZZO] * 5, [qg("0.02", e=None), qg("0.02", e="50"), qg("0.02", e=True),
+                         qg("0.02", e=0), qg("0.02", e=50.0)])
+    # il cambio della moneta deve essere di adesso (audit del 10 dic sera, M5)
+    class _Http(Exception):
+        def __init__(self, stato, motivo):
+            super().__init__(motivo)
+            self.stato = stato
+    amb_f = dict(amb, HTTPException=_Http, time=time, P2P_ONCHAIN_CAMBIO_FRESCO_S=600,
+                 via_euro_crypto_ammesso=lambda t: True,
+                 cambio_coin_noto_ora=lambda: {"eth": 2500},
+                 _cambio_coin_cache={"quando": time.time()})
+    exec(pezzo("_sd_quanto_moneta"), amb_f)
+
+    def sdq(eta, f=None):
+        amb_f["_cambio_coin_cache"]["quando"] = time.time() - eta
+        try:
+            return (f or amb_f["_sd_quanto_moneta"])(111, "ETH (Ethereum)", 50, "0.02")
+        except _Http as x:
+            return f"{x.stato}: {x}"
+    prova("LA CACHE DI UN QUARTO D'ORA MOSTRA, NON PAGA: col cambio di 1 minuto la cifra "
+          "passa, con quello di 11 minuti la cassa dice di riprovare (503), e un metodo "
+          "in euro non chiede niente",
+          ["0.02", "503: " + CAMBIO, ""],
+          [sdq(60), sdq(11 * 60),
+           amb_f["_sd_quanto_moneta"](111, "Bonifico istantaneo", 50, None)])
+    rotto_f = pezzo("_sd_quanto_moneta").replace(
+        "> P2P_ONCHAIN_CAMBIO_FRESCO_S:", "> 10 ** 9:")
+    assert rotto_f != pezzo("_sd_quanto_moneta")
+    amb_fr = dict(amb_f)
+    exec(rotto_f, amb_fr)
+    prova("controprova: senza la guardia del cambio fresco la cifra di 11 minuti fa passerebbe",
+          "0.02", sdq(11 * 60, f=amb_fr["_sd_quanto_moneta"]))
     rotto = pezzo("salvadanaio_quanto_giusto").replace(
         "e * 0.97 - passo <= q * r <= e * 1.03 + passo", "True")
     assert rotto != pezzo("salvadanaio_quanto_giusto")

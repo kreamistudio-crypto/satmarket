@@ -44,10 +44,15 @@
 
 <h2>2 Firma un pagamento</h2>
 <div class="sub">Incolla la richiesta copiata da Barattolo:</div>
-<textarea id="richiesta" rows="4" autocomplete="off" spellcheck="false"></textarea>
-<div class="sub">Le 12 parole della tua riserva:</div>
-<textarea id="parole" rows="3" autocomplete="off" spellcheck="false"></textarea>
-<button onclick="firma()">Controlla e firma</button>
+<textarea id="richiesta" rows="4" autocomplete="off" spellcheck="false" oninput="richiestaCambiata()"></textarea>
+<button class="ghost" onclick="controlla()">Controlla</button>
+<div id="controllo" hidden>
+  <div class="sub">Stai per firmare questo. Confronta la cifra e l'indirizzo con quelli che vedi nel pannello di Barattolo: se non tornano, non firmare.</div>
+  <div class="esito" id="riepilogoPrima"></div>
+  <div class="sub">Le 12 parole della tua riserva:</div>
+  <textarea id="parole" rows="3" autocomplete="off" spellcheck="false"></textarea>
+  <button onclick="firma()">Sì, firma</button>
+</div>
 <div id="firmata" hidden>
   <div class="esito" id="riepilogo"></div>
   <div class="sub">Firma pronta: copiala e incollala in Barattolo.</div>
@@ -11385,28 +11390,56 @@ function cassaPerFoglio(f, quale){
     resto: f.resto ? Object.assign({}, f.resto, {riga: vista(f.resto.riga)}) : f.resto,
   });
 }
-/* la richiesta del pannello + le parole → {psbt, riepilogo}: prova la
-   prima riserva e poi la seconda (le parole dicono qual e'); per la cassa
-   comune, i tre posti */
-async function riservaFirma(richiesta, parole){
+/* la richiesta del pannello, letta: la richiesta di Barattolo, su una
+   rete che si conosce. Alza col perche'. */
+function riservaRichiesta(richiesta){
   let r;
   try { r = JSON.parse(String(richiesta || '').trim()); } catch(e) { r = null; }
   if (!r || (r.barattolo !== 'firma-riserva' && r.barattolo !== 'firma-cassa')
       || !r.f || !r.f.psbt)
     throw new Error('non è una richiesta di firma di Barattolo: ricopiala intera');
   if (!ONCHAIN_RETI[r.rete]) throw new Error('la rete della richiesta non si conosce');
+  return r;
+}
+/* COSA SI STA PER FIRMARE, PRIMA DELLE PAROLE (10 dic 2026 sera, audit
+   M3): la cifra, l'INDIRIZZO dove vanno i sats, la commissione e la rete.
+   Prima il riepilogo usciva solo dopo la firma, e senza l'indirizzo: chi
+   firmava non poteva confrontarlo col pannello. La firma stessa
+   (`sdOcFirmaPsbt`) rifiuta un PSBT che non paga queste uscite: quel che
+   si legge qui e' quel che la firma paga. */
+function riservaRiepilogo(r){
+  const uscite = r.f.uscite || [];
+  if (r.barattolo === 'firma-cassa') {
+    const u = uscite[0] || {};
+    return 'Uscita dalla cassa comune: ' + Number(u.sats) + ' sats a '
+      + String(u.indirizzo || '?') + ', ' + Number(r.f.rete) + ' di rete';
+  }
+  const di = cosa => uscite.filter(u => u.cosa === cosa);
+  const somma = cosa => di(cosa).reduce((t, u) => t + Number(u.sats), 0);
+  const dove = cosa => di(cosa).map(u => String(u.indirizzo || '?')).join(', ');
+  if (di('ritiro').length)
+    return 'Ritiro dal salvadanaio: ' + somma('ritiro') + ' sats a ' + dove('ritiro')
+      + ', ' + Number(r.f.rete) + ' di rete';
+  return 'Ordine #' + Number(r.f.oc_ordine || 0) + ': ' + somma('deposito')
+    + ' sats al deposito' + (dove('deposito') ? ' (' + dove('deposito') + ')' : '')
+    + ', ' + somma('commissione') + ' di commissione, ' + Number(r.f.rete) + ' di rete';
+}
+/* la richiesta del pannello + le parole → {psbt, riepilogo}: prova la
+   prima riserva e poi la seconda (le parole dicono qual e'); per la cassa
+   comune, i tre posti */
+async function riservaFirma(richiesta, parole){
+  const r = riservaRichiesta(richiesta);
   onchainSrv = {rete: r.rete};
   const p = parolePulite(parole);
   const B = await caricaBitcoin();
   if (!B.validateMnemonic(p, B.wordlist)) throw new Error('le parole non sono giuste: ricontrolla il foglio');
   let ultimo = null;
+  const riepilogo = riservaRiepilogo(r);
   if (r.barattolo === 'firma-cassa') {
     for (const quale of ['compratore', 'venditore', 'barattolo']) {
       try {
         const psbt = await sdOcFirmaPsbt(p, cassaPerFoglio(r.f, quale), null);
-        const u = (r.f.uscite || [])[0] || {};
-        return {psbt, riepilogo: 'Uscita dalla cassa comune: ' + Number(u.sats)
-          + ' sats a ' + String(u.indirizzo || '?') + ', ' + Number(r.f.rete) + ' di rete'};
+        return {psbt, riepilogo};
       } catch(e) { ultimo = e; }
     }
     throw ultimo || new Error('non firmato');
@@ -11414,11 +11447,7 @@ async function riservaFirma(richiesta, parole){
   for (const quale of ['venditore', 'riserva2']) {
     try {
       const psbt = await sdOcFirmaPsbt(p, sdOcPerRiserva(r.f, quale), null);
-      const somma = cosa => (r.f.uscite || []).filter(u => u.cosa === cosa)
-        .reduce((t, u) => t + Number(u.sats), 0);
-      return {psbt, riepilogo: 'Ordine #' + Number(r.f.oc_ordine || 0) + ': '
-        + somma('deposito') + ' sats al deposito, ' + somma('commissione')
-        + ' di commissione, ' + Number(r.f.rete) + ' di rete'};
+      return {psbt, riepilogo};
     } catch(e) { ultimo = e; }
   }
   throw ultimo || new Error('non firmato');
@@ -11452,6 +11481,21 @@ async function mostraRiga(){
     mostra('nuove', false);
     mostra('riga', true);
   } catch(e) { errore(e); }
+}
+/* il passo del controllo: la richiesta letta, il riepilogo mostrato, e
+   SOLO ALLORA le parole e il tasto «Sì, firma» */
+function richiestaCambiata(){
+  mostra('controllo', false);
+  mostra('firmata', false);
+}
+function controlla(){
+  errore(null);
+  mostra('firmata', false);
+  try {
+    document.getElementById('riepilogoPrima').textContent =
+      riservaRiepilogo(riservaRichiesta(document.getElementById('richiesta').value));
+    mostra('controllo', true);
+  } catch(e) { mostra('controllo', false); errore(e); }
 }
 async function firma(){
   errore(null);

@@ -40682,6 +40682,16 @@ il foglio `estrazioneSheet`).
   file scritto sta nel repo; `prove_salvadanaio_onchain` controlla che sia
   quello di oggi e lo fa firmare davvero in node contro il server. Un
   ritocco al nucleo del telefono vuole `python genera_firma_riserva.py`.
+  IN DUE PASSI (10 dic 2026 sera, audit M3): «Controlla» legge la
+  richiesta (`riservaRichiesta`) e mostra `riservaRiepilogo(r)`, cifra,
+  INDIRIZZO di destinazione, commissione e rete, PRIMA delle parole; le
+  parole e «Sì, firma» stanno nel riquadro che si apre solo dopo. Lo
+  stesso riepilogo esce con la firma. QUATTRO OCCHI sul salvadanaio
+  on-chain (audit M2): `_salvadanaio_oc_conferma(admin=True)` decide solo
+  da 'inviato' o 'disputa' e mai sull'acquisto del moderatore stesso;
+  `salvadanaio_oc_firma_arrivata(chi='riserva', tg_id)` rifiuta la firma
+  di chi ha deciso e di chi compra, e `salvadanaio_oc_riserva_vedi` non
+  gliela elenca. Chi decide non firma.
 - LA CASSA NEL CRUSCOTTO «DI CHI SONO I SATS» (10 dic 2026, cantieri
   cassa-cruscotto e cassa-cruscotto-2): il totale è quel che resta da
   dividere, quindi la cassa comune ne sta FUORI. `_cassa_di_chi_sono` somma
