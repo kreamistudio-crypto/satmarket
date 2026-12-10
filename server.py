@@ -160540,6 +160540,1049 @@ async def salvadanaio_oc_riserva_firma(uscita_id: int, req: Request,
 # ============ FINE DEL SALVADANAIO ON-CHAIN ============
 
 
+# ============ LA CASSA COMUNE DI BARATTOLO (10 dic 2026, cantiere
+# cassa-comune; idea di Alan e Andrea: «un altro wallet a parte nostro per
+# conservare i sats di barattolo», «muovere i fondi admin direttamente
+# nell'app di barattolo e poi la controparte decide se cofirmare o meno»)
+# ============
+# Un portafoglio on-chain 2 di 3 SOLO per i sats di Barattolo (le
+# commissioni), che nessuno dei due muove da solo. Card di Andrea del 10
+# dic: «2 di 3 con carta in cassaforte», poi «tre fogli offline, come le
+# riserve».
+# LE TRE CHIAVI: un foglio a testa dei due FIRMATARI e un terzo foglio in
+# cassaforte. Nascono e firmano nella PAGINA DI FIRMA DELLA RISERVA
+# (`firma-riserva.html`, un file sul computer di chi le tiene, senza rete):
+# qui arriva SOLO la riga pubblica, come per le riserve del salvadanaio.
+# Scartate le dodici parole dell'app: stanno nella memoria della pagina, e
+# un VPS bucato le leggerebbe a tutti e due alla prima apertura — due su
+# tre, e la cassa sarebbe sua (lo stesso perche' delle riserve, Cantieri,
+# «Il salvadanaio on-chain 2 di 4»).
+# I FILE: `chiavi/cassa-comune-1.json`, `-2`, `-3` (solo xpub e impronta,
+# 0600, O_EXCL: una chiave scritta non si rifa'). Il primo porta i due
+# FIRMATARI, scelti da chi crea la cassa (lui e un altro moderatore): solo
+# loro vedono la cassa e la muovono. Ognuno scrive il SUO foglio; il terzo
+# (la cassaforte) lo scrive l'uno o l'altro, dopo il suo. `backup-fuori.sh`
+# copia `chiavi/`: le tre chiavi pubbliche (il descrittore) escono col
+# backup, e senza di loro due fogli non bastano a rifare gli indirizzi.
+# GLI INDIRIZZI: il numero n di ogni chiave (`/0/n`, la strada del
+# telefono) fa l'indirizzo n, `wsh(sortedmulti(2,…))` con le chiavi
+# nell'ordine dei file — lo stesso descrittore del 2-di-3 degli ordini
+# (`onchain_descrittore`), cosi' la pagina di firma lo rifa' col suo
+# nucleo. Versamenti, resti e quote sulla stessa fila: Sparrow col
+# descrittore (`cassa_descrittore_sparrow`) li vede tutti.
+# L'USCITA: un firmatario la propone (indirizzo e cifra, o tutto); il
+# server scrive il PSBT NON firmato, il resto su un indirizzo nuovo della
+# cassa, la rete alla tariffa di adesso; una proposta aperta alla volta,
+# che scade in 7 giorni. Ogni firma viene dalla pagina di firma (copia la
+# richiesta, incolla la firma): una chiave che firma tutti gli ingressi
+# conta una volta; alla seconda chiave la transazione si chiude e parte.
+# L'altro firmatario ha l'avviso, e firma o rifiuta. Barattolo qui non
+# firma mai: la sua chiave non e' fra le tre.
+# LE QUOTE: «Sposta nella cassa» manda in un colpo le monete del wallet
+# delle quote (la chiave di Barattolo, `/1/n` delle quote on-chain del P2P,
+# del mercatino e del salvadanaio, e le monete del PayJoin) a un indirizzo
+# nuovo della cassa. Quelle si' le firma Barattolo, da solo: sono gia' sue.
+# Il Lightning (nodo e LNbits) resta fuori: si versa a mano all'indirizzo.
+CASSA_CHIAVI = 3
+CASSA_SCADE_S = 7 * 86400             # una proposta aperta scade in 7 giorni
+CASSA_RETE_MAX_SATS = 30000           # = SD_OC_RETE_TETTO della pagina di firma
+CASSA_VB_BASE, CASSA_VB_INGRESSO, CASSA_VB_USCITA = 11, 105, 43
+CASSA_VB_P2WPKH = 68                  # un ingresso delle quote (una firma)
+CASSA_SALDO_TTL_S = 60
+CASSA_QUOTE_TTL_S = 300
+CASSA_POSTI = ("compratore", "venditore", "barattolo")   # i tre posti della riga
+_cassa_cache = {"saldo": None, "saldo_quando": 0.0, "quote": None, "quote_quando": 0.0}
+
+
+def _cassa_file(n: int) -> str:
+    return os.path.join(os.path.dirname(os.path.abspath(DB)), "chiavi",
+                        f"cassa-comune-{int(n)}.json")
+
+
+def _cassa_chiavi() -> list:
+    """Le chiavi scritte, nell'ordine dei file. Un file che c'e' e non si
+    legge, o nato su un'altra rete, ALZA: tirare dritto darebbe indirizzi
+    che i fogli non firmano."""
+    fuori = []
+    for n in range(1, CASSA_CHIAVI + 1):
+        f = _cassa_file(n)
+        if not os.path.exists(f):
+            break
+        with open(f, encoding="utf-8") as h:
+            d = json.load(h)
+        if not d.get("xpub"):
+            raise ValueError("il file di una chiave della cassa e' monco")
+        if (_onchain_rete_di_prova(d.get("rete") or "signet")
+                != _onchain_rete_di_prova(ONCHAIN_RETE)):
+            raise ValueError(f"una chiave della cassa e' nata su {d.get('rete')}, "
+                             f"ma la rete adesso e' {ONCHAIN_RETE}")
+        motivo = onchain_xpub_motivo(d["xpub"])
+        if motivo:
+            raise ValueError(f"una chiave della cassa non vale: {motivo}")
+        fuori.append(d)
+    return fuori
+
+
+def cassa_firmatari() -> list:
+    """I due firmatari (tg), scelti da chi ha creato la cassa; [] prima."""
+    try:
+        ch = _cassa_chiavi()
+    except Exception:
+        return []
+    return [int(x) for x in (ch[0].get("firmatari") or [])] if ch else []
+
+
+def cassa_vede(tg_id) -> bool:
+    """Chi vede la cassa: prima che nasca, i moderatori (uno la crea);
+    dopo, solo i due firmatari."""
+    if not e_admin(int(tg_id)):
+        return False
+    f = cassa_firmatari()
+    return (not f) or int(tg_id) in f
+
+
+def cassa_pronta() -> bool:
+    try:
+        return bool(EMBIT) and len(_cassa_chiavi()) == CASSA_CHIAVI
+    except Exception:
+        return False
+
+
+def cassa_metti_chiave(admin_id: int, xpub: str, impronta: str = "",
+                       altro: int = 0) -> dict:
+    """Il gesto di un firmatario: la riga pubblica di un foglio. La prima
+    crea la cassa e sceglie l'altro firmatario (`altro`, un moderatore).
+    Poi: il suo foglio se non l'ha ancora scritto, sennò quello della
+    cassaforte. FileExistsError con tre chiavi; ValueError col perche'."""
+    s = str(xpub or "").strip()
+    motivo = onchain_xpub_motivo(s)
+    if motivo:
+        raise ValueError(motivo)
+    try:
+        xb = onchain_xpub_barattolo()[0]
+    except ValueError:
+        xb = ""
+    if s == xb:
+        raise ValueError("è la chiave di Barattolo: serve un foglio nuovo")
+    gia = _cassa_chiavi()
+    if len(gia) >= CASSA_CHIAVI:
+        raise FileExistsError(_cassa_file(CASSA_CHIAVI))
+    if any(d["xpub"] == s for d in gia):
+        raise ValueError("è la stessa di un altro foglio: servono dodici parole nuove")
+    admin_id = int(admin_id)
+    if not gia:
+        altro = int(altro or 0)
+        if not altro or altro == admin_id or not e_admin(altro):
+            raise ValueError("scegli l'altro firmatario fra i moderatori")
+        firmatari = [admin_id, altro]
+    else:
+        firmatari = [int(x) for x in (gia[0].get("firmatari") or [])]
+        if admin_id not in firmatari:
+            raise ValueError("la cassa è dei due firmatari")
+    if not any(int(d.get("creata_da") or 0) == admin_id and d.get("posto") == "firmatario"
+               for d in gia):
+        posto = "firmatario"
+    elif not any(d.get("posto") == "cassaforte" for d in gia):
+        posto = "cassaforte"
+    else:
+        raise ValueError("il tuo foglio e quello della cassaforte ci sono: "
+                         "manca quello dell'altro firmatario")
+    k = _embit_bip32.HDKey.from_string(s)
+    imp = str(impronta or "").strip().lower()
+    if not re.fullmatch(r"[0-9a-f]{8}", imp):
+        imp = k.parent_fingerprint.hex()
+    d = {"xpub": s, "impronta": imp, "rete": ONCHAIN_RETE, "posto": posto,
+         "creata_il": int(time.time()), "creata_da": admin_id}
+    if not gia:
+        d["firmatari"] = firmatari
+    f = _cassa_file(len(gia) + 1)
+    os.makedirs(os.path.dirname(f), mode=0o700, exist_ok=True)
+    # O_EXCL: due firmatari che premono insieme non scrivono lo stesso posto
+    fd = os.open(f, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as h:
+        json.dump(d, h)
+    return d
+
+
+def _tabelle_cassa(con) -> None:
+    con.execute("""CREATE TABLE IF NOT EXISTS cassa_indirizzi(
+        numero INTEGER PRIMARY KEY,
+        indirizzo TEXT NOT NULL UNIQUE,
+        ramo TEXT NOT NULL,          -- versa | resto | quote
+        creato INTEGER NOT NULL)""")
+    con.execute("""CREATE TABLE IF NOT EXISTS cassa_uscite(
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tipo TEXT NOT NULL,          -- uscita | quote
+        proposta_da INTEGER NOT NULL DEFAULT 0,
+        verso TEXT NOT NULL DEFAULT '',
+        sats INTEGER NOT NULL DEFAULT 0,
+        rete INTEGER NOT NULL DEFAULT 0,
+        txid TEXT NOT NULL DEFAULT '',
+        psbt TEXT NOT NULL DEFAULT '',
+        monete TEXT NOT NULL DEFAULT '[]',
+        resto TEXT NOT NULL DEFAULT '',
+        firme TEXT NOT NULL DEFAULT '{}',
+        hex TEXT NOT NULL DEFAULT '',
+        stato TEXT NOT NULL,         -- da_firmare | firmata | trasmessa | rifiutata | scaduta | ferma
+        deciso_da INTEGER NOT NULL DEFAULT 0,
+        errore TEXT NOT NULL DEFAULT '',
+        creato INTEGER NOT NULL,
+        aggiornato INTEGER NOT NULL)""")
+    # una proposta aperta alla volta: la serratura e' l'indice
+    con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_cassa_una_aperta ON "
+                "cassa_uscite(tipo) WHERE stato='da_firmare'")
+
+
+def cassa_riga(chiavi: list, numero: int) -> dict:
+    """L'indirizzo `numero` della cassa come lo rifa' la pagina di firma: le
+    tre chiavi pubbliche nei tre posti, descrittore e indirizzo."""
+    pub = [onchain_chiave(d["xpub"], int(numero)) for d in chiavi]
+    desc = onchain_descrittore(*pub)
+    return {"numero": int(numero), "ruolo": None, "mio_numero": None,
+            "chiavi": dict(zip(CASSA_POSTI, pub)), "descrittore": desc,
+            "indirizzo": onchain_indirizzo_da(desc)}
+
+
+def _cassa_script(chiavi: list, numero: int):
+    from embit import script as _sc
+    from embit.ec import PublicKey
+    pubs = sorted((PublicKey.parse(bytes.fromhex(onchain_chiave(d["xpub"], int(numero))))
+                   for d in chiavi), key=lambda k: k.sec())
+    return _sc.multisig(2, pubs)
+
+
+def cassa_descrittore_sparrow(chiavi: list) -> str:
+    """Il descrittore del portafoglio intero, per Sparrow o Bitcoin Core:
+    le tre chiavi con l'impronta del foglio e la strada, `/0/*`."""
+    strada = ONCHAIN_STRADA_CONTO.replace("m/", "", 1).replace("'", "h")
+    pezzi = ",".join(f"[{d.get('impronta') or '00000000'}/{strada}]{d['xpub']}/0/*"
+                     for d in chiavi)
+    return _embit_checksum(f"wsh(sortedmulti(2,{pezzi}))")
+
+
+def _cassa_nuovo_indirizzo(con, chiavi: list, ramo: str) -> dict:
+    """Il prossimo indirizzo della fila (uno dopo il piu' alto). Non committa."""
+    r = con.execute("SELECT MAX(numero) FROM cassa_indirizzi").fetchone()
+    n = 0 if r[0] is None else int(r[0]) + 1
+    riga = cassa_riga(chiavi, n)
+    con.execute("INSERT INTO cassa_indirizzi(numero, indirizzo, ramo, creato) "
+                "VALUES(?,?,?,?)", (n, riga["indirizzo"], ramo, int(time.time())))
+    return riga
+
+
+def cassa_costruisci(monete, verso: str, sats, resto: str, tariffa: float,
+                     rete_max: int, script_di, rete_embit) -> dict:
+    """PURA (embit a parte): l'uscita DA FIRMARE (un PSBT). `sats` None =
+    TUTTO (ogni moneta, una sola uscita, la rete tolta dalla cifra); sennò
+    le monete che bastano, il resto su `resto` (sotto la polvere va alla
+    rete). La rete alla tariffa, mai oltre `rete_max`, mai sotto un sat per
+    vbyte. Ogni moneta si ricontrolla: il suo script deve dare il suo
+    indirizzo. {psbt, txid, rete, sats, monete, resto, resto_vout}."""
+    from embit import script as _sc
+    from embit.psbt import PSBT
+    from embit.transaction import Transaction, TransactionInput, TransactionOutput
+    t = max(1.0, float(tariffa or 0))
+    ordinate = sorted(monete or [], key=lambda m: (0 if m.get("conf") else 1,
+                                                   -int(m["sats"]), str(m["txid"]),
+                                                   int(m["vout"])))
+    if not ordinate:
+        raise ValueError("la cassa è vuota")
+
+    def peso(n, u):
+        return CASSA_VB_BASE + CASSA_VB_INGRESSO * n + CASSA_VB_USCITA * u
+
+    def costo(n, u):
+        return min(int(rete_max), math.ceil(peso(n, u) * t))
+    if sats is None:
+        scelte = ordinate
+        tot = sum(int(m["sats"]) for m in scelte)
+        rete = costo(len(scelte), 1)
+        importo = tot - rete
+        avanzo = 0
+    else:
+        importo = int(sats)
+        scelte, tot = [], 0
+        for m in ordinate:
+            scelte.append(m)
+            tot += int(m["sats"])
+            rete = costo(len(scelte), 2)
+            if tot >= importo + rete:
+                break
+        else:
+            raise ValueError("nella cassa non ci sono abbastanza sats")
+        avanzo = tot - importo - rete
+        if avanzo < ONCHAIN_POLVERE:
+            rete += avanzo
+            avanzo = 0
+    if importo < ONCHAIN_POLVERE:
+        raise ValueError("la cifra è sotto la polvere")
+    if rete < peso(len(scelte), 1 if not avanzo else 2):
+        raise ValueError("la rete costa più del tetto: riprova più tardi")
+    vout = [TransactionOutput(int(importo), _sc.address_to_scriptpubkey(verso))]
+    resto_vout = -1
+    if avanzo:
+        resto_vout = 1
+        vout.append(TransactionOutput(int(avanzo), _sc.address_to_scriptpubkey(resto)))
+    tx = Transaction(vin=[TransactionInput(bytes.fromhex(m["txid"]), int(m["vout"]))
+                          for m in scelte], vout=vout)
+    p = PSBT(tx)
+    for i, m in zip(p.inputs, scelte):
+        ws = script_di(m)
+        if _sc.p2wsh(ws).address(rete_embit) != m["indirizzo"]:
+            raise ValueError("una moneta non è della cassa")
+        i.witness_utxo = TransactionOutput(int(m["sats"]), _sc.p2wsh(ws))
+        i.witness_script = ws
+    return {"psbt": p.to_string(), "txid": tx.txid().hex(), "rete": int(rete),
+            "sats": int(importo), "monete": scelte, "resto": int(avanzo),
+            "resto_vout": resto_vout}
+
+
+async def _cassa_monete(con_indirizzi: list, severa: bool = True) -> dict:
+    """Le monete della cassa come le dice mempool: {monete, non_letti}.
+    `severa`: un indirizzo muto ALZA (un'uscita non si scrive alla cieca)."""
+    porta = asyncio.Semaphore(4)
+
+    async def uno(r):
+        async with porta:
+            try:
+                return r, await onchain_mempool_utxo(r["indirizzo"])
+            except Exception:
+                return r, None
+    letti = await asyncio.gather(*(uno(r) for r in con_indirizzi))
+    monete, muti = [], 0
+    for r, utxo in letti:
+        if utxo is None:
+            muti += 1
+            continue
+        for u in utxo:
+            try:
+                monete.append({"txid": str(u["txid"]), "vout": int(u["vout"]),
+                               "sats": int(u["value"]), "numero": int(r["numero"]),
+                               "indirizzo": r["indirizzo"],
+                               "conf": bool((u.get("status") or {}).get("confirmed"))})
+            except (KeyError, TypeError, ValueError):
+                continue
+    if muti and severa:
+        raise RuntimeError("mempool non risponde: riprova fra poco")
+    return {"monete": monete, "non_letti": muti}
+
+
+def _cassa_righe_uscita(con, u, chiavi: list) -> dict:
+    """Quel che la pagina di firma rifa' prima di firmare: il PSBT, ogni
+    ingresso con la sua riga, il resto, l'uscita attesa, la rete."""
+    ingressi = [{"txid": m["txid"], "vout": int(m["vout"]), "sats": int(m["sats"]),
+                 "riga": cassa_riga(chiavi, m["numero"])}
+                for m in json.loads(u["monete"] or "[]")]
+    resto = None
+    if u["resto"]:
+        r = json.loads(u["resto"])
+        resto = {"vout": int(r["vout"]), "sats": int(r["sats"]),
+                 "riga": cassa_riga(chiavi, r["numero"])}
+    return {"id": int(u["id"]), "cassa": True, "tipo": "ritiro", "psbt": u["psbt"],
+            "txid": u["txid"], "rete": int(u["rete"]), "ingressi": ingressi,
+            "resto": resto, "uscite": [{"indirizzo": u["verso"], "sats": int(u["sats"]),
+                                        "cosa": "ritiro"}],
+            "strada": ONCHAIN_STRADA_CONTO}
+
+
+def cassa_firma(u, psbt_b64: str, chiavi: list, adesso: int) -> dict:
+    """UNA FIRMA ARRIVATA dalla pagina di firma: la stessa transazione
+    (stesso txid), e una chiave delle tre con una firma buona su OGNI
+    ingresso. Conta una volta per chiave. Con la seconda chiave la
+    transazione si chiude (il vuoto, le due firme nell'ordine delle chiavi,
+    lo script). Torna {firme, posto, hex}; hex '' se ne manca una.
+    ValueError col motivo; non scrive."""
+    from embit.ec import PublicKey, Signature
+    from embit.psbt import PSBT
+    from embit.script import Witness
+    try:
+        p = PSBT.from_string(str(psbt_b64 or "").strip())
+        base = PSBT.from_string(u["psbt"])
+    except Exception:
+        raise ValueError("la firma non si legge: ricopiala intera")
+    if p.tx.txid().hex() != u["txid"] or len(p.inputs) != len(base.inputs):
+        raise ValueError("non è la transazione proposta")
+    monete = {(m["txid"], int(m["vout"])): m for m in json.loads(u["monete"] or "[]")}
+    firme = json.loads(u["firme"] or "{}")
+    fatte = firme.setdefault("chiavi", {})
+    sig = firme.setdefault("sig", {})
+    tx = base.tx
+    buone_per_posto = {k: {} for k in CASSA_POSTI}
+    for i, vin in enumerate(tx.vin):
+        m = monete.get((vin.txid.hex(), vin.vout))
+        if not m:
+            raise ValueError("un ingresso non è della cassa")
+        ws = base.inputs[i].witness_script
+        h = tx.sighash_segwit(i, ws, base.inputs[i].witness_utxo.value)
+        date = {k.sec().hex(): v for k, v in p.inputs[i].partial_sigs.items()}
+        for posto, d in zip(CASSA_POSTI, chiavi):
+            c = onchain_chiave(d["xpub"], m["numero"])
+            f = date.get(c)
+            try:
+                if (f and f[-1] == 1 and PublicKey.parse(bytes.fromhex(c)).verify(
+                        Signature.parse(f[:-1]), h)):
+                    buone_per_posto[posto][str(i)] = (c, f.hex())
+            except Exception:
+                continue
+    nuovi = [k for k in CASSA_POSTI
+             if len(buone_per_posto[k]) == len(tx.vin) and k not in fatte]
+    if not nuovi:
+        if any(len(buone_per_posto[k]) == len(tx.vin) for k in CASSA_POSTI):
+            raise ValueError("questo foglio ha già firmato: serve un altro foglio")
+        raise ValueError("manca una firma buona su un ingresso")
+    for posto in nuovi:
+        fatte[posto] = adesso
+        for i, (c, f) in buone_per_posto[posto].items():
+            sig.setdefault(i, {})[c] = f
+    hex_tx = ""
+    if len(fatte) >= 2:
+        for i, vin in enumerate(tx.vin):
+            ws = base.inputs[i].witness_script
+            due = sorted(sig[str(i)].items(), key=lambda kv: bytes.fromhex(kv[0]))[:2]
+            tx.vin[i].witness = Witness([b""] + [bytes.fromhex(f) for _, f in due]
+                                        + [ws.data])
+        hex_tx = tx.serialize().hex()
+    return {"firme": firme, "posto": ",".join(nuovi), "hex": hex_tx}
+
+
+def _cassa_scadute(con, adesso: int) -> list:
+    """Le proposte aperte da piu' di 7 giorni scadono (il resto mai nato si
+    toglie dalla fila, se e' l'ultimo). Torna le righe scadute. Non committa."""
+    fuori = []
+    for u in con.execute("SELECT * FROM cassa_uscite WHERE stato='da_firmare' AND "
+                         "creato<?", (adesso - CASSA_SCADE_S,)).fetchall():
+        con.execute("UPDATE cassa_uscite SET stato='scaduta', aggiornato=? WHERE id=?",
+                    (adesso, u["id"]))
+        _cassa_togli_resto(con, u)
+        fuori.append(u)
+    return fuori
+
+
+def _cassa_togli_resto(con, u) -> None:
+    if not u["resto"]:
+        return
+    n = int(json.loads(u["resto"])["numero"])
+    if con.execute("SELECT MAX(numero) FROM cassa_indirizzi").fetchone()[0] == n:
+        con.execute("DELETE FROM cassa_indirizzi WHERE numero=? AND ramo='resto'", (n,))
+
+
+def _cassa_nome(con, tg_id) -> str:
+    try:
+        return _onchain_nome(con, tg_id)
+    except Exception:
+        return f"moderatore {tg_id}"
+
+
+def _cassa_altro(firmatari: list, tg_id) -> int:
+    altri = [x for x in firmatari if int(x) != int(tg_id)]
+    return int(altri[0]) if altri else 0
+
+
+def _cassa_quote_candidati(con, xb: str) -> list:
+    """Le monete possibili del wallet delle quote: (indirizzo, catena,
+    indice) di ogni quota on-chain (P2P, mercatino, salvadanaio) sulla
+    chiave di adesso, e le monete del PayJoin. Ogni indirizzo si rifa'
+    dalla strada: quello che non torna non entra."""
+    righe = []
+    for tab in ("onchain_ordini", "p2p_onchain_ordini"):
+        try:
+            righe += [(r[0], 1, int(r[1])) for r in con.execute(
+                f"SELECT DISTINCT o.quota_indirizzo, i.numero_barattolo FROM {tab} o "
+                "JOIN onchain_indirizzi i ON i.id=o.indirizzo_id WHERE o.quota_sats>0 "
+                "AND o.quota_indirizzo!='' AND i.xpub_barattolo=?", (xb,))]
+        except sqlite3.OperationalError:
+            pass
+    try:
+        righe += [(r[0], 1, int(r[1])) for r in con.execute(
+            "SELECT DISTINCT u.quota_indirizzo, i.numero_barattolo FROM "
+            "salvadanaio_oc_uscite u JOIN salvadanaio_oc_monete m ON m.txid=u.txid "
+            "AND m.nostra=1 JOIN salvadanaio_oc_indirizzi s ON s.indirizzo=m.indirizzo "
+            "JOIN onchain_indirizzi i ON i.id=s.ind_id WHERE u.quota_sats>0 AND "
+            "u.quota_indirizzo!='' AND i.xpub_barattolo=?", (xb,))]
+    except sqlite3.OperationalError:
+        pass
+    try:
+        righe += [(r[0], int(r[1]), int(r[2])) for r in con.execute(
+            "SELECT indirizzo, catena, indice FROM payjoin_monete WHERE xpub=? AND "
+            "stato IN ('da_guardare','viva','attesa')", (xb,))]
+    except sqlite3.OperationalError:
+        pass
+    visti, fuori = set(), []
+    for a, catena, indice in righe:
+        if a in visti:
+            continue
+        visti.add(a)
+        try:
+            from embit.script import p2wpkh
+            k = _embit_bip32.HDKey.from_string(xb).derive([int(catena), int(indice)])
+            if p2wpkh(k.key).address(_onchain_rete()) != a:
+                continue
+        except Exception:
+            continue
+        fuori.append({"indirizzo": a, "catena": int(catena), "indice": int(indice)})
+    return fuori
+
+
+async def _cassa_quote_monete(con_cand: list) -> dict:
+    """Le monete delle quote ancora da spostare: {monete, non_letti}. Fuori
+    quelle impegnate in un PayJoin aperto."""
+    porta = asyncio.Semaphore(4)
+
+    async def uno(c):
+        async with porta:
+            try:
+                return c, await onchain_mempool_utxo(c["indirizzo"])
+            except Exception:
+                return c, None
+    letti = await asyncio.gather(*(uno(c) for c in con_cand))
+    con = db()
+    try:
+        try:
+            impegnate = {r[0] for r in con.execute(
+                "SELECT moneta FROM payjoin_tentativi WHERE esito IN ('proposta','payjoin')")}
+        except sqlite3.OperationalError:
+            impegnate = set()
+    finally:
+        con.close()
+    monete, muti = [], 0
+    for c, utxo in letti:
+        if utxo is None:
+            muti += 1
+            continue
+        for u in utxo:
+            try:
+                m = dict(c, txid=str(u["txid"]), vout=int(u["vout"]), sats=int(u["value"]))
+            except (KeyError, TypeError, ValueError):
+                continue
+            if f"{m['txid']}:{m['vout']}" not in impegnate:
+                monete.append(m)
+    return {"monete": monete, "non_letti": muti}
+
+
+def cassa_quote_tx(monete, verso: str, tariffa: float, conto, rete_embit) -> dict:
+    """PURA (embit a parte): le monete delle quote (una firma, p2wpkh, la
+    chiave di Barattolo `conto`) tutte verso `verso`, la rete tolta dalla
+    cifra. Ogni chiave si ricontrolla contro il suo indirizzo. {hex, txid,
+    sats, rete}; ValueError col perche'."""
+    from embit import script as _sc
+    from embit.script import Witness
+    from embit.transaction import Transaction, TransactionInput, TransactionOutput
+    if not monete:
+        raise ValueError("non ci sono quote da spostare")
+    tot = sum(int(m["sats"]) for m in monete)
+    rete = math.ceil((CASSA_VB_BASE + CASSA_VB_P2WPKH * len(monete) + CASSA_VB_USCITA)
+                     * max(1.0, float(tariffa or 0)))
+    if tot - rete < ONCHAIN_POLVERE:
+        raise ValueError("le quote non bastano a pagare la rete")
+    tx = Transaction(vin=[TransactionInput(bytes.fromhex(m["txid"]), int(m["vout"]))
+                          for m in monete],
+                     vout=[TransactionOutput(tot - rete, _sc.address_to_scriptpubkey(verso))])
+    for i, m in enumerate(monete):
+        k = conto.derive([int(m["catena"]), int(m["indice"])]).key
+        pub = k.get_public_key()
+        if _sc.p2wpkh(pub).address(rete_embit) != m["indirizzo"]:
+            raise ValueError("la chiave non rifà un indirizzo delle quote")
+        h = tx.sighash_segwit(i, _sc.p2pkh(pub), int(m["sats"]))
+        tx.vin[i].witness = Witness([k.sign(h).serialize() + b"\x01", pub.sec()])
+    return {"hex": tx.serialize().hex(), "txid": tx.txid().hex(), "sats": tot - rete,
+            "rete": rete}
+
+
+def _cassa_fuori(con, u, chiavi: list) -> dict:
+    """Una riga di `cassa_uscite` per il pannello."""
+    firme = json.loads(u["firme"] or "{}").get("chiavi", {})
+    chi = []
+    for posto, d in zip(CASSA_POSTI, chiavi):
+        if posto in firme:
+            chi.append("il foglio della cassaforte" if d.get("posto") == "cassaforte"
+                       else _cassa_nome(con, int(d.get("creata_da") or 0)))
+    return {"id": int(u["id"]), "tipo": u["tipo"], "stato": u["stato"],
+            "verso": u["verso"], "sats": int(u["sats"]), "rete": int(u["rete"]),
+            "txid": u["txid"] if u["stato"] in ("trasmessa", "firmata", "ferma") else "",
+            "proposta_da": _cassa_nome(con, u["proposta_da"]) if u["proposta_da"] else "",
+            "firmata_da": chi,
+            "scade": int(u["creato"]) + CASSA_SCADE_S, "creato": int(u["creato"]),
+            "errore": u["errore"]}
+
+
+async def cassa_stato(tg_id: int) -> dict:
+    """Quel che il pannello mostra a un firmatario (o, prima che la cassa
+    nasca, a un moderatore): le chiavi, il descrittore, il saldo,
+    l'indirizzo per versare, la proposta aperta con la richiesta di firma,
+    le ultime uscite, le quote da spostare."""
+    tg_id = int(tg_id)
+    try:
+        chiavi = _cassa_chiavi()
+    except Exception as e:
+        return {"vedi": True, "dove": "rotta", "motivo": str(e)[:200]}
+    adesso = int(time.time())
+    con = db()
+    try:
+        firmatari = [int(x) for x in (chiavi[0].get("firmatari") or [])] if chiavi else []
+        fuori = {"vedi": True, "rete": ONCHAIN_RETE, "strada": ONCHAIN_STRADA_CONTO,
+                 "servono": CASSA_CHIAVI,
+                 "dove": "pronta" if len(chiavi) == CASSA_CHIAVI else
+                         "nessuna" if not chiavi else "in_corso",
+                 "firmatari": [_cassa_nome(con, x) for x in firmatari],
+                 "chiavi": [{"posto": d.get("posto"), "impronta": d.get("impronta", ""),
+                             "xpub": d["xpub"], "creata_il": int(d.get("creata_il") or 0),
+                             "nome": ("la cassaforte" if d.get("posto") == "cassaforte"
+                                      else _cassa_nome(con, int(d.get("creata_da") or 0))),
+                             "mia": (d.get("posto") == "firmatario"
+                                     and int(d.get("creata_da") or 0) == tg_id)}
+                            for d in chiavi]}
+        if not chiavi:
+            # chi crea la cassa sceglie l'altro firmatario: i NOMI dei
+            # moderatori, mai i loro id (il patto di ADMIN_IDS nel pannello)
+            fuori["moderatori"] = [{"n": n, "nome": _cassa_nome(con, x)}
+                                   for n, x in enumerate(_cassa_moderatori())
+                                   if x != tg_id]
+            return fuori
+        ha_suo = any(c["mia"] for c in fuori["chiavi"])
+        fuori["manca"] = ("" if len(chiavi) == CASSA_CHIAVI else
+                          "mio" if not ha_suo else
+                          "cassaforte" if not any(d.get("posto") == "cassaforte"
+                                                  for d in chiavi) else "altro")
+        if len(chiavi) < CASSA_CHIAVI or not EMBIT:
+            return fuori
+        _tabelle_cassa(con)
+        for u in _cassa_scadute(con, adesso):
+            print(f"🏦 Cassa comune: la proposta #{u['id']} è scaduta", flush=True)
+        con.commit()
+        fuori["descrittore"] = cassa_descrittore_sparrow(chiavi)
+        indirizzi = [dict(r) for r in con.execute(
+            "SELECT * FROM cassa_indirizzi ORDER BY numero")]
+    finally:
+        con.close()
+    # i sats: le monete di tutti gli indirizzi (tenute un minuto)
+    c = _cassa_cache
+    chiave = tuple(r["indirizzo"] for r in indirizzi)
+    if (c["saldo"] is not None and c["saldo"]["chiave"] == chiave
+            and adesso - c["saldo_quando"] < CASSA_SALDO_TTL_S):
+        letto = c["saldo"]
+    else:
+        letto = await _cassa_monete(indirizzi, severa=False)
+        letto["chiave"] = chiave
+        if not letto["non_letti"]:
+            c.update(saldo=letto, saldo_quando=adesso)
+    fuori["saldo"] = {"sats": sum(m["sats"] for m in letto["monete"]),
+                      "confermati": sum(m["sats"] for m in letto["monete"] if m["conf"]),
+                      "monete": len(letto["monete"]), "non_letti": letto["non_letti"]}
+    # l'indirizzo per versare: l'ultimo «versa», se non ha ancora visto sats
+    versa = [r for r in indirizzi if r["ramo"] == "versa"]
+    nuovo = not versa
+    if versa:
+        try:
+            j = await onchain_mempool_indirizzo(versa[-1]["indirizzo"])
+            nuovo = any(int((j.get(k) or {}).get("tx_count") or 0)
+                        for k in ("chain_stats", "mempool_stats"))
+        except Exception:
+            nuovo = False
+    con = db()
+    try:
+        if nuovo:
+            r = _cassa_nuovo_indirizzo(con, chiavi, "versa")
+            con.commit()
+            fuori["versa"] = {"indirizzo": r["indirizzo"], "numero": r["numero"]}
+        else:
+            fuori["versa"] = {"indirizzo": versa[-1]["indirizzo"],
+                              "numero": int(versa[-1]["numero"])}
+        aperta = con.execute("SELECT * FROM cassa_uscite WHERE stato IN "
+                             "('da_firmare','firmata') ORDER BY id DESC LIMIT 1").fetchone()
+        if aperta:
+            a = _cassa_fuori(con, aperta, chiavi)
+            a["mia"] = int(aperta["proposta_da"]) == tg_id
+            if aperta["stato"] == "da_firmare":
+                a["f"] = _cassa_righe_uscita(con, aperta, chiavi)
+            fuori["aperta"] = a
+        fuori["storia"] = [_cassa_fuori(con, u, chiavi) for u in con.execute(
+            "SELECT * FROM cassa_uscite WHERE stato NOT IN ('da_firmare','firmata') "
+            "ORDER BY id DESC LIMIT 10")]
+        try:
+            xb, _ = onchain_xpub_barattolo()
+            cand = _cassa_quote_candidati(con, xb)
+        except Exception:
+            cand = []
+    finally:
+        con.close()
+    if aperta and aperta["stato"] == "firmata":
+        fuori["aperta"]["stato"] = await _cassa_trasmetti(int(aperta["id"]))
+    # le quote da spostare (tenute cinque minuti)
+    chiave_q = tuple(x["indirizzo"] for x in cand)
+    if (c["quote"] is not None and c["quote"]["chiave"] == chiave_q
+            and adesso - c["quote_quando"] < CASSA_QUOTE_TTL_S):
+        q = c["quote"]
+    else:
+        q = await _cassa_quote_monete(cand) if cand else {"monete": [], "non_letti": 0}
+        q["chiave"] = chiave_q
+        if not q["non_letti"]:
+            c.update(quote=q, quote_quando=adesso)
+    fuori["quote"] = {"sats": sum(m["sats"] for m in q["monete"]),
+                      "monete": len(q["monete"]), "non_letti": q["non_letti"]}
+    return fuori
+
+
+def _cassa_moderatori() -> list:
+    """I moderatori come interi, in ordine (quelli di `_ids_staff`, cioe'
+    chi `e_admin` riconosce): la scelta del pannello e' una POSIZIONE qui
+    dentro, mai un id."""
+    return sorted(_ids_staff())
+
+
+async def _cassa_trasmetti(uscita_id: int) -> str:
+    """Manda in rete un'uscita firmata, la stessa byte per byte ogni volta.
+    Rete muta: resta 'firmata' e ci si riprova all'apertura del pannello.
+    Un rifiuto vero la ferma, e i firmatari lo sanno. Torna lo stato."""
+    con = db()
+    try:
+        u = con.execute("SELECT * FROM cassa_uscite WHERE id=?", (int(uscita_id),)).fetchone()
+    finally:
+        con.close()
+    if not u or u["stato"] != "firmata":
+        return u["stato"] if u else ""
+    adesso = int(time.time())
+    try:
+        await onchain_mempool_invia(u["hex"])
+        stato, errore = "trasmessa", ""
+    except ValueError as e:
+        testo = str(e).lower()
+        if any(x in testo for x in ("already", "txn-already-known", "in block chain")):
+            stato, errore = "trasmessa", ""
+        else:
+            stato, errore = "ferma", str(e)[:200]
+    except Exception as e:
+        print(f"🔁 Cassa comune: uscita #{u['id']}: {e}", flush=True)
+        return "firmata"
+    con = db()
+    try:
+        con.execute("UPDATE cassa_uscite SET stato=?, errore=?, aggiornato=? WHERE id=? "
+                    "AND stato='firmata'", (stato, errore, adesso, u["id"]))
+        con.commit()
+    finally:
+        con.close()
+    _cassa_cache.update(saldo=None)
+    for tg in cassa_firmatari():
+        await notifica(tg, cassa_testo_partita(u, stato, errore))
+    return stato
+
+
+def cassa_testo_proposta(chi: str, sats: int, verso: str) -> str:
+    """PURA: all'altro firmatario, quando arriva una proposta."""
+    return (f"🏦 {html.escape(chi)} propone di mandare {_fmt_sats(sats)} sats a "
+            f"<code>{html.escape(verso)}</code>: apri il pannello e decidi.")
+
+
+def cassa_testo_partita(u, stato: str, errore: str = "") -> str:
+    """PURA: ai due firmatari, quando l'uscita va in rete (o la rete la
+    rifiuta)."""
+    if stato == "trasmessa":
+        return (f"🏦 Cassa comune: partiti {_fmt_sats(u['sats'])} sats verso "
+                f"<code>{html.escape(u['verso'])}</code> (transazione "
+                f"<code>{html.escape(u['txid'])}</code>).")
+    return (f"⛔ Cassa comune: la rete rifiuta l'uscita di {_fmt_sats(u['sats'])} sats "
+            f"({html.escape(errore[:120])}). È ferma: guardatela dal pannello.")
+
+
+def _cassa_firmatario(tg_id) -> list:
+    """403 se non e' uno dei due firmatari della cassa nata; torna i due."""
+    f = cassa_firmatari()
+    if not e_admin(int(tg_id)) or int(tg_id) not in f:
+        raise HTTPException(403, "La cassa comune è dei due firmatari")
+    return f
+
+
+@app.get("/api/admin/cassa-comune")
+async def cassa_comune_vedi(x_tg_init_data: str = Header(""),
+                            barattolo_sessione: str = Cookie("")):
+    """SOLO I FIRMATARI (prima che nasca, i moderatori): la cassa comune."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not cassa_vede(user["id"]):
+        return {"vedi": False}
+    return await cassa_stato(user["id"])
+
+
+@app.post("/api/admin/cassa-comune/chiave")
+async def cassa_comune_chiave(req: Request, x_tg_init_data: str = Header(""),
+                              barattolo_sessione: str = Cookie("")):
+    """La riga pubblica di un foglio (`{xpub, impronta}`, e alla prima
+    `altro`: la posizione del moderatore scelto). Le parole non arrivano."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not cassa_vede(user["id"]):
+        raise HTTPException(403, "La cassa comune è dei due firmatari")
+    _onchain_serve_embit()
+    d = await leggi_json(req)
+    altro = 0
+    if not cassa_firmatari():
+        # la POSIZIONE del moderatore scelto nell'elenco del pannello
+        mod = _cassa_moderatori()
+        try:
+            n = int(d.get("altro"))
+            altro = mod[n] if 0 <= n < len(mod) else 0
+        except (TypeError, ValueError):
+            altro = 0
+        if not altro or altro == int(user["id"]):
+            raise HTTPException(400, "Scegli l'altro firmatario")
+    try:
+        r = cassa_metti_chiave(user["id"], d.get("xpub"), d.get("impronta"), altro)
+    except FileExistsError:
+        raise HTTPException(409, "Le tre chiavi della cassa ci sono già: non si rifanno")
+    except ValueError as e:
+        raise HTTPException(400, f"Questa chiave non va: {e}")
+    print(f"🏦 Cassa comune: scritta una chiave ({r['posto']}, impronta "
+          f"{r['impronta']}) da {user['id']}", flush=True)
+    return await cassa_stato(user["id"])
+
+
+@app.post("/api/admin/cassa-comune/proposta")
+async def cassa_comune_proposta(req: Request, x_tg_init_data: str = Header(""),
+                                barattolo_sessione: str = Cookie("")):
+    """«Proponi un'uscita»: `{indirizzo, sats}` o `{indirizzo, tutto: true}`.
+    Il server scrive la transazione da firmare; l'altro firmatario lo sa."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    firmatari = _cassa_firmatario(user["id"])
+    _onchain_serve_embit()
+    if not cassa_pronta():
+        raise HTTPException(409, "La cassa non è pronta: mancano dei fogli")
+    d = await leggi_json(req)
+    verso = salvadanaio_oc_indirizzo_valido(d.get("indirizzo"))
+    if not verso:
+        raise HTTPException(400, f"Non è un indirizzo bitcoin di {ONCHAIN_RETE}")
+    tutto = bool(d.get("tutto"))
+    try:
+        sats = None if tutto else int(d.get("sats"))
+    except (TypeError, ValueError):
+        raise HTTPException(400, "Scrivi quanti sats")
+    chiavi = _cassa_chiavi()
+    con = db()
+    try:
+        _tabelle_cassa(con)
+        _cassa_scadute(con, int(time.time()))
+        con.commit()
+        if con.execute("SELECT 1 FROM cassa_indirizzi WHERE indirizzo=?",
+                       (verso,)).fetchone():
+            raise HTTPException(400, "È un indirizzo della cassa stessa")
+        if con.execute("SELECT 1 FROM cassa_uscite WHERE stato IN ('da_firmare','firmata')"
+                       ).fetchone():
+            raise HTTPException(409, "C'è già una proposta aperta: prima va firmata o rifiutata")
+        indirizzi = [dict(r) for r in con.execute("SELECT * FROM cassa_indirizzi")]
+    finally:
+        con.close()
+    try:
+        letto = await _cassa_monete(indirizzi, severa=True)
+    except RuntimeError as e:
+        raise HTTPException(503, str(e))
+    tariffa = await onchain_mempool_tariffa()
+    adesso = int(time.time())
+    con = db()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            r = con.execute("SELECT MAX(numero) FROM cassa_indirizzi").fetchone()
+            n_resto = 0 if r[0] is None else int(r[0]) + 1
+            riga_resto = cassa_riga(chiavi, n_resto)
+            c = cassa_costruisci(letto["monete"], verso, sats, riga_resto["indirizzo"],
+                                 tariffa, CASSA_RETE_MAX_SATS,
+                                 lambda m: _cassa_script(chiavi, m["numero"]),
+                                 _onchain_rete())
+            resto = ""
+            if c["resto_vout"] >= 0:
+                con.execute("INSERT INTO cassa_indirizzi(numero, indirizzo, ramo, creato) "
+                            "VALUES(?,?,'resto',?)", (n_resto, riga_resto["indirizzo"], adesso))
+                resto = json.dumps({"vout": c["resto_vout"], "sats": c["resto"],
+                                    "numero": n_resto})
+            monete = json.dumps([{k: m[k] for k in ("txid", "vout", "sats", "numero")}
+                                 for m in c["monete"]])
+            con.execute("INSERT INTO cassa_uscite(tipo, proposta_da, verso, sats, rete, txid, "
+                        "psbt, monete, resto, stato, creato, aggiornato) VALUES "
+                        "('uscita',?,?,?,?,?,?,?,?,'da_firmare',?,?)",
+                        (int(user["id"]), verso, c["sats"], c["rete"], c["txid"], c["psbt"],
+                         monete, resto, adesso, adesso))
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        chi = _cassa_nome(con, user["id"])
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    except sqlite3.IntegrityError:
+        raise HTTPException(409, "C'è già una proposta aperta: prima va firmata o rifiutata")
+    finally:
+        con.close()
+    print(f"🏦 Cassa comune: proposta da {user['id']}, {_fmt_sats(c['sats'])} sats "
+          f"verso {verso}", flush=True)
+    altro = _cassa_altro(firmatari, user["id"])
+    if altro:
+        await notifica(altro, cassa_testo_proposta(chi, c["sats"], verso))
+    return await cassa_stato(user["id"])
+
+
+@app.post("/api/admin/cassa-comune/firma/{uscita_id}")
+async def cassa_comune_firma(uscita_id: int, req: Request, x_tg_init_data: str = Header(""),
+                             barattolo_sessione: str = Cookie("")):
+    """La firma di un foglio (`{psbt}`, dalla pagina di firma). Alla
+    seconda chiave l'uscita parte."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _cassa_firmatario(user["id"])
+    _onchain_serve_embit()
+    d = await leggi_json(req)
+    chiavi = _cassa_chiavi()
+    adesso = int(time.time())
+    con = db()
+    try:
+        _tabelle_cassa(con)
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            u = con.execute("SELECT * FROM cassa_uscite WHERE id=?",
+                            (int(uscita_id),)).fetchone()
+            if not u or u["tipo"] != "uscita":
+                raise HTTPException(404, "Non trovata")
+            if u["stato"] != "da_firmare":
+                raise HTTPException(409, "Questa uscita non aspetta firme")
+            if adesso - int(u["creato"]) > CASSA_SCADE_S:
+                raise HTTPException(409, "La proposta è scaduta")
+            try:
+                esito = cassa_firma(u, d.get("psbt"), chiavi, adesso)
+            except ValueError as e:
+                raise HTTPException(409, f"La firma non va: {e}")
+            con.execute("UPDATE cassa_uscite SET firme=?, hex=?, stato=?, aggiornato=? "
+                        "WHERE id=? AND stato='da_firmare'",
+                        (json.dumps(esito["firme"]), esito["hex"],
+                         "firmata" if esito["hex"] else "da_firmare", adesso, u["id"]))
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+    finally:
+        con.close()
+    print(f"🏦 Cassa comune: uscita #{int(uscita_id)} firmata col posto {esito['posto']} "
+          f"(da {user['id']})", flush=True)
+    if esito["hex"]:
+        await _cassa_trasmetti(int(uscita_id))
+    return await cassa_stato(user["id"])
+
+
+@app.post("/api/admin/cassa-comune/rifiuta/{uscita_id}")
+async def cassa_comune_rifiuta(uscita_id: int, x_tg_init_data: str = Header(""),
+                               barattolo_sessione: str = Cookie("")):
+    """«✕ Rifiuta»: la proposta aperta si chiude, niente parte. Lo puo'
+    fare l'uno o l'altro firmatario (chi l'ha proposta ci ripensa)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    firmatari = _cassa_firmatario(user["id"])
+    adesso = int(time.time())
+    con = db()
+    try:
+        _tabelle_cassa(con)
+        u = con.execute("SELECT * FROM cassa_uscite WHERE id=?", (int(uscita_id),)).fetchone()
+        if not u or u["tipo"] != "uscita":
+            raise HTTPException(404, "Non trovata")
+        cur = con.execute("UPDATE cassa_uscite SET stato='rifiutata', deciso_da=?, "
+                          "aggiornato=? WHERE id=? AND stato='da_firmare'",
+                          (int(user["id"]), adesso, u["id"]))
+        if not cur.rowcount:
+            raise HTTPException(409, "Questa uscita non è più aperta")
+        _cassa_togli_resto(con, u)
+        con.commit()
+        chi = _cassa_nome(con, user["id"])
+    finally:
+        con.close()
+    altro = _cassa_altro(firmatari, user["id"])
+    if altro:
+        await notifica(altro, f"🏦 {html.escape(chi)} ha rifiutato l'uscita di "
+                              f"{_fmt_sats(u['sats'])} sats dalla cassa comune: "
+                              "non parte niente.")
+    return await cassa_stato(user["id"])
+
+
+@app.post("/api/admin/cassa-comune/sposta-quote")
+async def cassa_comune_sposta_quote(x_tg_init_data: str = Header(""),
+                                    barattolo_sessione: str = Cookie("")):
+    """«Sposta nella cassa»: le monete del wallet delle quote (la chiave di
+    Barattolo) tutte in un indirizzo nuovo della cassa. Firma Barattolo,
+    da solo: sono gia' sue."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    firmatari = _cassa_firmatario(user["id"])
+    _onchain_serve_embit()
+    if not cassa_pronta():
+        raise HTTPException(409, "La cassa non è pronta: mancano dei fogli")
+    try:
+        xb, _ = onchain_xpub_barattolo()
+        conto = _onchain_privata_barattolo(xb)
+    except ValueError as e:
+        raise HTTPException(409, f"La chiave di Barattolo non firma qui: {e}")
+    chiavi = _cassa_chiavi()
+    con = db()
+    try:
+        _tabelle_cassa(con)
+        cand = _cassa_quote_candidati(con, xb)
+    finally:
+        con.close()
+    q = await _cassa_quote_monete(cand)
+    if q["non_letti"]:
+        raise HTTPException(503, "mempool non risponde: riprova fra poco")
+    tariffa = await onchain_mempool_tariffa()
+    adesso = int(time.time())
+    con = db()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            r = con.execute("SELECT MAX(numero) FROM cassa_indirizzi").fetchone()
+            n = 0 if r[0] is None else int(r[0]) + 1
+            riga = cassa_riga(chiavi, n)
+            t = cassa_quote_tx(q["monete"], riga["indirizzo"], tariffa, conto,
+                               _onchain_rete())
+            con.execute("INSERT INTO cassa_indirizzi(numero, indirizzo, ramo, creato) "
+                        "VALUES(?,?,'quote',?)", (n, riga["indirizzo"], adesso))
+            con.execute("INSERT INTO cassa_uscite(tipo, proposta_da, verso, sats, rete, txid, "
+                        "monete, hex, stato, creato, aggiornato) VALUES "
+                        "('quote',?,?,?,?,?,?,?,'firmata',?,?)",
+                        (int(user["id"]), riga["indirizzo"], t["sats"], t["rete"], t["txid"],
+                         json.dumps([{k: m[k] for k in ("txid", "vout", "sats", "indirizzo")}
+                                     for m in q["monete"]]), t["hex"], adesso, adesso))
+            uid = con.execute("SELECT last_insert_rowid()").fetchone()[0]
+            con.commit()
+        except Exception:
+            con.rollback()
+            raise
+        chi = _cassa_nome(con, user["id"])
+    except ValueError as e:
+        raise HTTPException(409, str(e))
+    finally:
+        con.close()
+    try:
+        await onchain_mempool_invia(t["hex"])
+        stato, errore = "trasmessa", ""
+    except ValueError as e:
+        stato, errore = "ferma", str(e)[:200]
+    except Exception as e:
+        stato, errore = "firmata", ""
+        print(f"🔁 Cassa comune: le quote #{uid}: {e}", flush=True)
+    con = db()
+    try:
+        con.execute("UPDATE cassa_uscite SET stato=?, errore=?, aggiornato=? WHERE id=?",
+                    (stato, errore, int(time.time()), uid))
+        if stato == "trasmessa":
+            try:
+                con.executemany("UPDATE payjoin_monete SET stato='spesa' WHERE indirizzo=?",
+                                [(m["indirizzo"],) for m in q["monete"]])
+            except sqlite3.OperationalError:
+                pass
+        con.commit()
+    finally:
+        con.close()
+    _cassa_cache.update(saldo=None, quote=None)
+    print(f"🏦 Cassa comune: quote spostate da {user['id']}, {_fmt_sats(t['sats'])} "
+          f"sats ({stato})", flush=True)
+    if stato == "ferma":
+        raise HTTPException(409, f"La rete rifiuta la transazione: {errore}")
+    altro = _cassa_altro(firmatari, user["id"])
+    if altro:
+        await notifica(altro, f"🏦 {html.escape(chi)} ha spostato "
+                              f"{_fmt_sats(t['sats'])} sats delle commissioni nella cassa "
+                              "comune.")
+    return await cassa_stato(user["id"])
+# ============ FINE DELLA CASSA COMUNE ============
+
+
 # ============ GLI INCENTIVI DEL SALVADANAIO (9 dic 2026, cantiere
 # incentivi-salvadanaio; idea di Andrea, Alan d'accordo) ============
 # Quattro spinte per chi mette sats nel Salvadanaio $₿aratto:

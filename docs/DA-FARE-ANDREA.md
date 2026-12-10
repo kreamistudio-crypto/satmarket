@@ -1613,3 +1613,53 @@ corso; la commissione ora esce a ogni pagamento, non resta dentro).
 
 Si spegne con `SALVADANAIO_ONCHAIN = False` nel config: chi ha bitcoin
 dentro li ritira lo stesso. Fatta, questa voce si cancella.
+
+## 43. La cassa comune di Barattolo: i tre fogli e la prima uscita (10 dic 2026, cantiere cassa-comune; Alan e Andrea: «un altro wallet a parte nostro per conservare i sats di barattolo», card «2 di 3 con carta in cassaforte» e «tre fogli offline, come le riserve»)
+
+**Perché.** Arriva con la promozione e resta INERTE finché non ci sono i
+TRE FOGLI: uno di Andrea, uno di Alan, uno in cassaforte. È un 2 di 3 solo
+per i sats di Barattolo (le commissioni): nessuno dei due li muove da solo.
+Niente config da toccare, niente leve. Sono bitcoin veri (mainnet). Il
+perché intero: CANTIERI, «La cassa comune di Barattolo».
+
+**1) I tre fogli, con la PAGINA DI FIRMA** (la stessa delle riserve del
+salvadanaio: `firma-riserva.html` sul PC, senza internet). Servono fogli
+NUOVI, non quelli delle riserve.
+1. ANDREA, dal PC: pagina di firma → rete «Bitcoin» → «Crea le 12 parole»
+   → su carta → riscriverle → «Avanti» → «Copia» la riga `riserva:…`.
+   In Barattolo: Profilo → «Amministrazione» → «🏦 Cassa comune» →
+   «Altro firmatario»: Alan → incollare la riga → «Crea la cassa comune».
+2. Il foglio della CASSAFORTE: lo crea chi lo terrà (stessi passi), e la
+   riga la incolla Andrea (o Alan) nel riquadro, dove ora chiede «la riga
+   del foglio della cassaforte» → «Salva il foglio».
+3. ALAN, dal suo PC: stessi passi col SUO foglio → «Salva il foglio».
+Il riquadro dice «pronta», coi tre fogli e le loro impronte.
+4. «Scarica il descrittore»: stamparlo e tenerlo coi fogli. Senza il
+   descrittore due fogli NON bastano a ritrovare i sats fuori da Barattolo
+   (Sparrow → Nuovo portafoglio → importa il descrittore, poi i fogli).
+
+**2) Sola lettura, sul VPS (root):**
+```
+sudo ls -l /root/satmarket/chiavi/
+```
+Ci sono `cassa-comune-1.json`, `-2.json`, `-3.json`, tutti `-rw-------`.
+
+**3) La prova, piccola.**
+1. Andrea: dal suo wallet manda 10.000 sats a «Per versare» del riquadro.
+2. Se il riquadro mostra «Commissioni on-chain da spostare»: «Sposta nella
+   cassa» (firma Barattolo da solo, sono già sue). Alan riceve l'avviso.
+3. Andrea: «Proponi un'uscita» → un indirizzo del SUO wallet, 5.000 sats.
+   Alan riceve «🏦 Andrea propone di mandare…».
+4. Andrea: «📋 Copia la richiesta di firma» → nella pagina di firma con le
+   12 parole del SUO foglio → «Controlla e firma» (guardare il riepilogo:
+   cifra e indirizzo) → «Copia» → in Barattolo «Incolla qui la firma» →
+   «Invia la firma». Il riquadro dice «Firmata da: Andrea».
+5. Alan: «✍️ Firma anche tu» → stessi passi col SUO foglio → «Invia la
+   firma». I sats partono, tutti e due ricevono l'avviso.
+6. (Facoltativo) Una seconda proposta e «✕ Rifiuta»: non parte niente.
+
+**4) Sola lettura dopo la prova, sul VPS (root), solo numeri:**
+```
+sqlite3 -readonly /srv/barattolo/dati/satmarket.db "SELECT stato, COUNT(*) FROM cassa_uscite GROUP BY stato;"
+```
+Nessuna riga `ferma`. Fatta, questa voce si cancella.

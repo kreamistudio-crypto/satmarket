@@ -37,7 +37,7 @@
 <textarea id="riscritte" rows="3" autocomplete="off" spellcheck="false"></textarea>
 <button class="ghost" onclick="mostraRiga()">Avanti</button>
 <div id="riga" hidden>
-  <div class="sub">Incolla questa riga in Barattolo (Pannello → 🐷 Riserve del salvadanaio on-chain):</div>
+  <div class="sub">Incolla questa riga in Barattolo (Pannello → 🐷 Riserve del salvadanaio on-chain, o 🏦 Cassa comune):</div>
   <div class="esito" id="rigaTesto"></div>
   <button class="ghost" onclick="copia('rigaTesto')">Copia</button>
 </div>
@@ -11374,12 +11374,25 @@ async function riservaRiga(parole, rete){
   const impronta = (Number(madre.fingerprint) >>> 0).toString(16).padStart(8, '0');
   return 'riserva:' + impronta + ':' + madre.derive(onchainRete().strada).publicExtendedKey;
 }
+/* LA CASSA COMUNE (10 dic 2026, cantiere cassa-comune): un 2 di 3 di
+   tre fogli (i due firmatari e la cassaforte), ogni indirizzo col numero
+   n di tutte e tre le chiavi. Le righe viste da UN foglio (`quale`: il
+   suo posto), cosi' il controllo di sempre vale anche qui. */
+function cassaPerFoglio(f, quale){
+  const vista = r => r ? Object.assign({}, r, {ruolo: quale, mio_numero: Number(r.numero)}) : r;
+  return Object.assign({}, f, {
+    ingressi: (f.ingressi || []).map(m => Object.assign({}, m, {riga: vista(m.riga)})),
+    resto: f.resto ? Object.assign({}, f.resto, {riga: vista(f.resto.riga)}) : f.resto,
+  });
+}
 /* la richiesta del pannello + le parole → {psbt, riepilogo}: prova la
-   prima riserva e poi la seconda (le parole dicono qual e') */
+   prima riserva e poi la seconda (le parole dicono qual e'); per la cassa
+   comune, i tre posti */
 async function riservaFirma(richiesta, parole){
   let r;
   try { r = JSON.parse(String(richiesta || '').trim()); } catch(e) { r = null; }
-  if (!r || r.barattolo !== 'firma-riserva' || !r.f || !r.f.psbt)
+  if (!r || (r.barattolo !== 'firma-riserva' && r.barattolo !== 'firma-cassa')
+      || !r.f || !r.f.psbt)
     throw new Error('non è una richiesta di firma di Barattolo: ricopiala intera');
   if (!ONCHAIN_RETI[r.rete]) throw new Error('la rete della richiesta non si conosce');
   onchainSrv = {rete: r.rete};
@@ -11387,6 +11400,17 @@ async function riservaFirma(richiesta, parole){
   const B = await caricaBitcoin();
   if (!B.validateMnemonic(p, B.wordlist)) throw new Error('le parole non sono giuste: ricontrolla il foglio');
   let ultimo = null;
+  if (r.barattolo === 'firma-cassa') {
+    for (const quale of ['compratore', 'venditore', 'barattolo']) {
+      try {
+        const psbt = await sdOcFirmaPsbt(p, cassaPerFoglio(r.f, quale), null);
+        const u = (r.f.uscite || [])[0] || {};
+        return {psbt, riepilogo: 'Uscita dalla cassa comune: ' + Number(u.sats)
+          + ' sats a ' + String(u.indirizzo || '?') + ', ' + Number(r.f.rete) + ' di rete'};
+      } catch(e) { ultimo = e; }
+    }
+    throw ultimo || new Error('non firmato');
+  }
   for (const quale of ['venditore', 'riserva2']) {
     try {
       const psbt = await sdOcFirmaPsbt(p, sdOcPerRiserva(r.f, quale), null);

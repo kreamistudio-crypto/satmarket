@@ -40682,6 +40682,47 @@ il foglio `estrazioneSheet`).
   file scritto sta nel repo; `prove_salvadanaio_onchain` controlla che sia
   quello di oggi e lo fa firmare davvero in node contro il server. Un
   ritocco al nucleo del telefono vuole `python genera_firma_riserva.py`.
+- LA CASSA COMUNE DI BARATTOLO (10 dic 2026, cantiere cassa-comune; card
+  di Andrea «2 di 3 con carta in cassaforte» e «tre fogli offline, come le
+  riserve»; il perché in CANTIERI, «La cassa comune di Barattolo»). Un 2
+  di 3 on-chain solo per i sats di Barattolo, fuori dal nodo e dal
+  salvadanaio. LE CHIAVI: tre fogli nati nella pagina di firma della
+  riserva (mai le parole dell'app), qui solo la riga pubblica:
+  `chiavi/cassa-comune-1.json`, `-2`, `-3` (xpub, impronta, `posto`
+  'firmatario' | 'cassaforte', `creata_da`; 0600, O_EXCL; il primo porta
+  `firmatari`, i due tg scelti da chi crea). `cassa_metti_chiave`: la
+  prima vuole l'altro firmatario (una POSIZIONE in `_cassa_moderatori()`,
+  mai un id al pannello), poi il foglio di chi non l'ha scritto, poi la
+  cassaforte; mai due uguali, mai la chiave di Barattolo, un quarto 409.
+  `cassa_vede`: prima che nasca i moderatori, poi i soli firmatari
+  (`_cassa_firmatario` = 403 agli altri). GLI INDIRIZZI: `cassa_riga(chiavi,
+  n)` = le tre chiavi `/0/n` nei posti compratore/venditore/barattolo,
+  `onchain_descrittore` (lo stesso testo del 2-di-3 degli ordini, che la
+  pagina rifa'), una fila sola in `cassa_indirizzi` (ramo versa | resto |
+  quote); `cassa_descrittore_sparrow` = `wsh(sortedmulti(2,[impronta/
+  48h/…/2h]xpub/0/*,…))` col checksum, «Scarica il descrittore». LE
+  USCITE (`cassa_uscite`, una 'da_firmare' alla volta: indice UNIQUE
+  parziale): `POST /api/admin/cassa-comune/proposta` legge le monete da
+  mempool (`_cassa_monete`, severa), `cassa_costruisci` scrive il PSBT
+  non firmato (cifra o «tutto», resto su un indirizzo nuovo, rete alla
+  tariffa con tetto `CASSA_RETE_MAX_SATS` = quello della pagina), avviso
+  all'altro (`cassa_testo_proposta`). La pagina di firma riceve
+  `{barattolo: 'firma-cassa', rete, f}` (`_cassa_righe_uscita`, `tipo`
+  'ritiro') e prova i tre posti (`cassaPerFoglio` + `sdOcFirmaPsbt`).
+  `POST …/firma/{id}` → `cassa_firma`: stesso txid, una chiave con firma
+  buona su OGNI ingresso, conta una volta; alla seconda chiave il witness
+  si chiude (vuoto, due firme in ordine di chiave, script) e
+  `_cassa_trasmetti` la manda (rete muta: resta 'firmata' e riprova
+  all'apertura del pannello; rifiuto: 'ferma'). `…/rifiuta/{id}` chiude;
+  `_cassa_scadute` dopo `CASSA_SCADE_S` (7 giorni). Barattolo non firma mai
+  un'uscita della cassa. LE QUOTE: `…/sposta-quote` prende
+  `_cassa_quote_candidati` (le `quota_indirizzo` di mercatino, P2P e
+  salvadanaio on-chain rifatte da `/1/numero_barattolo`, e `payjoin_monete`;
+  un indirizzo che la chiave non rifa' resta fuori), le monete non
+  impegnate in un PayJoin, e `cassa_quote_tx` le firma con la chiave di
+  Barattolo verso un indirizzo nuovo della cassa. Il pannello
+  (`boxCassaComune`, cassetto «🏦 Cassa comune») riusa `riservaSdOcRiga`
+  per la riga. Prove: `prove_cassa_comune`.
 - $₿ARATTO IN USDT (7 dic 2026, cantiere sbaratto-usdt): la terza valuta
   di «Non hai sats?», Lightning e on-chain. Leva `VIA_EURO_USDT` (accesa),
   giudice unico `via_euro_usdt_ammesso(tg)` = leva + `via_euro_ammesso` +

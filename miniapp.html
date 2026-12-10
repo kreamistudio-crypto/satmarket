@@ -72587,6 +72587,14 @@ async function loadAdminStats(){
         {headers:{'X-Tg-Init-Data':authHdr()}});
       if (rso.ok) admSdOcChiave = await rso.json();
     } catch(e) {}
+    /* la cassa comune (10 dic 2026): il server dice se questo moderatore
+       la vede (prima che nasca tutti, poi i due firmatari) */
+    admCassa = null;
+    try {
+      const rca = await fetch(`${API_BASE}/admin/cassa-comune`,
+        {headers:{'X-Tg-Init-Data':authHdr()}});
+      if (rca.ok) admCassa = await rca.json();
+    } catch(e) {}
     admSwapParole = null;
     if (swapAcceso()) try {
       const rp = await fetch(`${API_BASE}/admin/swap/parole`,
@@ -72749,6 +72757,7 @@ async function loadAdminStats(){
       ${boxChiaveBarattolo()}
       ${boxParoleSwap()}
       ${boxChiaveSdOc()}
+      ${boxCassaComune()}
       ${boxBadgeLive()}
       ${boxPersonalizzazioniPreview()}
       <button class="btn ghost" style="margin-top:10px" onclick="anteprimaTourSbaratto()"
@@ -74033,6 +74042,169 @@ async function inviaFirmaRiservaSdOc(id, btn){
     loadAdminStats();
   } catch(e) { toast('🐷 ' + (e.message || 'errore'), 6000); }
   finally { rip(); }
+}
+/* ============ 🏦 LA CASSA COMUNE (10 dic 2026, cantiere cassa-comune) ============
+   Un 2 di 3 solo per i sats di Barattolo: un foglio a testa dei due
+   firmatari e un terzo in cassaforte. Le dodici parole di ogni foglio non
+   passano mai da qui: nascono e firmano nella pagina di firma della
+   riserva (`firma-riserva.html`). Qui si incolla la riga pubblica, si
+   propone un'uscita, si copia la richiesta di firma e si incolla la firma;
+   alla seconda firma i sats partono. La vedono solo i due firmatari. */
+let admCassa = null;
+function boxCassaComune(){
+  const k = admCassa;
+  if (!k || !k.vedi) return '';
+  const titolo = 'Cassa comune';
+  if (k.dove === 'rotta') {
+    return cassettoAdm('accAdmCassa', '🏦', titolo, '⚠️ illeggibile',
+      `<div class="sub">⚠️ Il file di una chiave della cassa c'è ma non si usa (${esc(k.motivo || '')}). Va guardato sul VPS.</div>`);
+  }
+  const chiavi = k.chiavi || [];
+  const servono = Number(k.servono) || 3;
+  const intro = `<div class="sub">La cassa comune tiene i sats di Barattolo in un 2 di 3: un foglio a testa dei due firmatari e uno in cassaforte. Nessuno la muove da solo. I fogli nascono con la pagina di firma della riserva, sul tuo computer: qui incolli solo la riga pubblica.</div>`;
+  const righeChiavi = chiavi.map(c => `<div class="hint" style="margin-top:6px">${c.posto === 'cassaforte' ? 'Foglio della <b>cassaforte</b>' : `Foglio di <b>${esc(c.nome)}</b>${c.mia ? ' (il tuo)' : ''}`}: impronta <b>${esc(c.impronta || '?')}</b> · scritto il ${dataOraBreve(c.creata_il)}</div>`).join('');
+  const casella = (ph, testo) => `<div class="field" style="margin-top:10px"><textarea id="admCassaRiga" rows="3" autocomplete="off" spellcheck="false" placeholder="${ph}"></textarea></div>
+      <button class="btn orange" onclick="salvaChiaveCassa(this)">${testo}</button>`;
+  if (k.dove === 'nessuna') {
+    const mod = k.moderatori || [];
+    const dentro = intro + `<div class="field" style="margin-top:10px"><label>Altro firmatario</label>
+        <select id="admCassaAltro">${mod.map(m => `<option value="${Number(m.n)}">${esc(m.nome)}</option>`).join('')}</select></div>`
+      + casella('Incolla la riga del tuo foglio', 'Crea la cassa comune');
+    return cassettoAdm('accAdmCassa', '🏦', titolo, 'non c\'è', dentro);
+  }
+  if (k.dove !== 'pronta') {
+    let dentro = intro + righeChiavi;
+    if (k.manca === 'mio') dentro += casella('Incolla la riga del tuo foglio', 'Salva il foglio');
+    else if (k.manca === 'cassaforte') dentro += casella('Incolla la riga del foglio della cassaforte', 'Salva il foglio');
+    else dentro += `<div class="hint" style="margin-top:6px">Manca il foglio dell'altro firmatario.</div>`;
+    return cassettoAdm('accAdmCassa', '🏦', titolo, `${chiavi.length} di ${servono} fogli`, dentro);
+  }
+  const s = k.saldo || {};
+  const esplora = (ONCHAIN_RETI[k.rete] || ONCHAIN_RETI.signet).esplora;
+  let dentro = `<div class="sub">In cassa: <b>${fmt(Number(s.sats) || 0)} sats</b>${Number(s.confermati) !== Number(s.sats) ? ` (${fmt(Number(s.confermati) || 0)} confermati)` : ''}</div>`
+    + (Number(s.non_letti) ? `<div class="hint">⚠️ Il saldo è parziale: ${Number(s.non_letti)} indirizzi non hanno risposto.</div>` : '');
+  if (k.versa) dentro += `<div class="hint" style="margin-top:8px;word-break:break-all">Per versare: <code>${esc(k.versa.indirizzo)}</code></div>
+      <button class="btn ghost" style="margin-top:6px" onclick="copiaTestoCassa('${esc(k.versa.indirizzo)}')">📋 Copia l'indirizzo</button>`;
+  const q = k.quote || {};
+  if (Number(q.sats) > 0) dentro += `<div class="hint" style="margin-top:10px">Commissioni on-chain da spostare: <b>${fmt(Number(q.sats))} sats</b></div>
+      <button class="btn ghost" style="margin-top:6px" onclick="spostaQuoteCassa(this)">Sposta nella cassa</button>`;
+  const a = k.aperta;
+  let conta = `${fmt(Number(s.sats) || 0)} sats`;
+  if (a) {
+    const firmata = (a.firmata_da || []);
+    dentro += `<div class="sub" style="margin-top:12px"><b>Proposta di ${esc(a.proposta_da)}</b>: ${fmt(Number(a.sats))} sats a <code style="word-break:break-all">${esc(a.verso)}</code>, ${fmt(Number(a.rete))} di rete</div>`
+      + `<div class="hint">${firmata.length ? 'Firmata da: ' + firmata.map(esc).join(', ') : 'Ancora nessuna firma'}${a.stato === 'da_firmare' ? ' · scade il ' + dataOraBreve(a.scade) : ''}</div>`;
+    if (a.stato === 'da_firmare') {
+      conta = '✍️ da firmare';
+      const primo = a.mia && !firmata.length;
+      dentro += `<button class="btn ${primo ? 'ghost' : 'orange'}" style="margin-top:6px" onclick="copiaRichiestaCassa()">${primo ? '📋 Copia la richiesta di firma' : '✍️ Firma anche tu'}</button>
+          <textarea id="admCassaRichiesta" rows="2" hidden readonly></textarea>
+          <div class="field" style="margin-top:6px"><textarea id="admCassaFirma" rows="2" autocomplete="off" spellcheck="false" placeholder="Incolla qui la firma"></textarea></div>
+          <button class="btn orange" onclick="inviaFirmaCassa(${Number(a.id)}, this)">Invia la firma</button>
+          <button class="btn ghost" style="margin-top:6px" onclick="rifiutaUscitaCassa(${Number(a.id)}, this)">✕ Rifiuta</button>`;
+    } else {
+      dentro += `<div class="hint">Firmata: parte appena la rete risponde.</div>`;
+    }
+  } else {
+    dentro += `<div class="sub" style="margin-top:12px"><b>Proponi un'uscita</b></div>
+      <div class="field" style="margin-top:6px"><input id="admCassaVerso" autocomplete="off" spellcheck="false" placeholder="Indirizzo bitcoin"></div>
+      <div class="filtri-riga" style="margin-top:6px"><input id="admCassaSats" type="number" inputmode="numeric" placeholder="Sats">
+        <label class="hint" style="display:flex;align-items:center;gap:6px"><input id="admCassaTutto" type="checkbox"> Tutto</label></div>
+      <button class="btn orange" style="margin-top:6px" onclick="proponiUscitaCassa(this)">Proponi un'uscita</button>`;
+  }
+  const storia = (k.storia || []).map(u => {
+    const segno = {trasmessa: '✅', rifiutata: '✕', scaduta: '⌛', ferma: '⛔'}[u.stato] || '•';
+    const cosa = u.tipo === 'quote' ? 'commissioni spostate nella cassa' : `a <code style="word-break:break-all">${esc(u.verso)}</code>`;
+    return `<div class="hint" style="margin-top:4px">${segno} ${dataOraBreve(u.creato)} · ${fmt(Number(u.sats))} sats ${cosa}${u.txid ? ` · <a href="${esplora}/tx/${esc(u.txid)}" target="_blank" rel="noopener">vedi</a>` : ''}${u.stato === 'ferma' && u.errore ? ' · ' + esc(u.errore) : ''}</div>`;
+  }).join('');
+  if (storia) dentro += `<div class="sub" style="margin-top:12px"><b>Ultimi movimenti</b></div>` + storia;
+  dentro += `<div class="sub" style="margin-top:12px"><b>I tre fogli</b></div>` + righeChiavi
+    + `<div class="hint">Rete ${esc(k.rete || '')} · strada ${esc(k.strada || '')}</div>
+      <button class="btn ghost" style="margin-top:8px" onclick="scaricaDescrittoreCassa()">Scarica il descrittore</button>
+      <textarea id="admCassaDescrittore" rows="3" hidden readonly></textarea>`;
+  return cassettoAdm('accAdmCassa', '🏦', titolo, conta, dentro);
+}
+async function cassaChiama(percorso, corpo, btn, attesa){
+  haptic();
+  const rip = btn ? bottoneInAttesa(btn, attesa || 'Un attimo…') : () => {};
+  try {
+    const r = await fetch(`${API_BASE}/admin/cassa-comune${percorso}`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify(corpo || {})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.detail || 'non riuscito');
+    admCassa = d;
+    loadAdminStats();
+    return d;
+  } catch(e) { toast('🏦 ' + (e.message || 'errore'), 6000); return null; }
+  finally { rip(); }
+}
+async function salvaChiaveCassa(btn){
+  const riga = riservaSdOcRiga((el('admCassaRiga') || {}).value);
+  if (!riga) { toast('🏦 Non è la riga della pagina di firma: ricopiala intera', 6000); return; }
+  const scelto = el('admCassaAltro');
+  if (scelto) riga.altro = Number(scelto.value);
+  if (await cassaChiama('/chiave', riga, btn, 'Salvo…')) toast('🏦 Foglio salvato, impronta ' + riga.impronta, 6000);
+}
+async function proponiUscitaCassa(btn){
+  const verso = String((el('admCassaVerso') || {}).value || '').trim();
+  const tutto = !!(el('admCassaTutto') || {}).checked;
+  const sats = Math.floor(Number((el('admCassaSats') || {}).value) || 0);
+  if (!verso) { toast('🏦 Scrivi l\'indirizzo', 5000); return; }
+  if (!tutto && sats <= 0) { toast('🏦 Scrivi quanti sats, o spunta «Tutto»', 5000); return; }
+  if (await cassaChiama('/proposta', tutto ? {indirizzo: verso, tutto: true} : {indirizzo: verso, sats}, btn, 'Preparo…'))
+    toast('🏦 Proposta pronta: copia la richiesta e firmala con il tuo foglio', 6000);
+}
+async function copiaTestoCassa(testo){
+  haptic();
+  try { await navigator.clipboard.writeText(testo); toast('📋 Copiato', 3000); }
+  catch(e) { toast('Tieni premuto sul testo e copialo'); }
+}
+/* la RICHIESTA DI FIRMA per la pagina di firma: quel che il server dice
+   dell'uscita (`f`) e la rete; niente di segreto */
+async function copiaRichiestaCassa(){
+  haptic();
+  const k = admCassa || {};
+  const f = (k.aperta || {}).f;
+  if (!f) return;
+  const testo = JSON.stringify({barattolo: 'firma-cassa', rete: k.rete, f});
+  try { await navigator.clipboard.writeText(testo); toast('📋 Richiesta copiata: incollala nella pagina di firma', 5000); }
+  catch(e) {
+    const box = el('admCassaRichiesta');
+    if (box) { box.hidden = false; box.value = testo; box.select(); }
+    toast('Tieni premuto sul testo e copialo');
+  }
+}
+async function inviaFirmaCassa(id, btn){
+  const psbt = String((el('admCassaFirma') || {}).value || '').trim().replace(/\s+/g, '');
+  if (!psbt) { toast('🏦 Incolla prima la firma dalla pagina di firma', 5000); return; }
+  const d = await cassaChiama('/firma/' + Number(id), {psbt}, btn, 'Invio…');
+  if (d) toast(d.aperta && d.aperta.id === Number(id) && d.aperta.stato === 'da_firmare'
+    ? '🏦 Firma salvata: manca quella dell\'altro firmatario' : '🏦 Firmata: i sats sono partiti', 6000);
+}
+async function rifiutaUscitaCassa(id, btn){
+  if (await cassaChiama('/rifiuta/' + Number(id), {}, btn, 'Un attimo…')) toast('🏦 Proposta rifiutata: non parte niente', 5000);
+}
+async function spostaQuoteCassa(btn){
+  if (await cassaChiama('/sposta-quote', {}, btn, 'Sposto…')) toast('🏦 Commissioni spostate nella cassa', 5000);
+}
+/* il descrittore del portafoglio (le tre chiavi pubbliche con impronta e
+   strada): senza, due fogli non bastano a rifare gli indirizzi. Si stampa
+   e si tiene coi fogli; Sparrow lo importa così com'è */
+function scaricaDescrittoreCassa(){
+  haptic();
+  const k = admCassa || {};
+  if (!k.descrittore) return;
+  const testo = 'Barattolo · cassa comune (2 di 3) · rete ' + k.rete + '\n\n' + k.descrittore + '\n';
+  try {
+    const url = URL.createObjectURL(new Blob([testo], {type: 'text/plain'}));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'cassa-comune-barattolo.txt';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch(e) {}
+  const box = el('admCassaDescrittore');
+  if (box) { box.hidden = false; box.value = k.descrittore; }
 }
 let admSwapParole = null;
 function boxParoleSwap(){

@@ -242048,6 +242048,512 @@ console.log(JSON.stringify(fuori));
               "ritiro verso un indirizzo che non e' il suo", True, o2[2].get("ok"))
 
 
+def prove_cassa_comune():
+    """LA CASSA COMUNE DI BARATTOLO (10 dic 2026, cantiere cassa-comune;
+    card di Andrea «2 di 3 con carta in cassaforte» e «tre fogli offline,
+    come le riserve»). Sul banco gira il blocco VERO del server con embit
+    VERO e una mempool di cartone che CONTROLLA LE FIRME di ogni
+    transazione; le firme le mette la PAGINA DI FIRMA vera
+    (`firma-riserva.html`, in node). Si prova: chi vede la cassa (prima i
+    moderatori, poi solo i due firmatari), i tre fogli (uno a testa e la
+    cassaforte, mai due uguali, mai la chiave di Barattolo, mai un quarto),
+    il descrittore che Sparrow rifa' agli stessi indirizzi, la proposta (una
+    alla volta, l'avviso all'altro), la firma che conta UNA volta per
+    foglio, la seconda che fa partire i sats, il rifiuto, la scadenza a 7
+    giorni, «Sposta nella cassa» delle quote di Barattolo."""
+    print("\n[la cassa comune]")
+    try:
+        from embit import bip32 as E32, bip39 as E39, script as ESC
+        from embit.ec import PublicKey as EPub, Signature as ESig
+        from embit.networks import NETWORKS as ERETI
+        from embit.transaction import Transaction as ETx
+        from embit.psbt import PSBT as EPSBT
+        from embit.descriptor import Descriptor as EDesc
+        from embit.descriptor.checksum import add_checksum as echeck
+    except ImportError:
+        salta("la cassa comune", "embit non c'e'")
+        return
+    import asyncio
+    import html as _html
+    import hashlib as _hl
+    import math as _math
+    import shutil as _sh
+    import sqlite3 as _sq
+    import subprocess as _sp
+    import tempfile as _tf
+    import types
+    src = _SORGENTE
+    i0 = src.index("# ============ LA CASSA COMUNE DI BARATTOLO (10 dic 2026, cantiere")
+    blocco = src[i0:src.index("# ============ FINE DELLA CASSA COMUNE ============", i0)]
+    k0 = src.index("ONCHAIN_RETE_EMBIT = {")
+    reti = src[k0:src.index("# la versione BIP-32 della chiave di CONTO", k0)]
+    loop = asyncio.new_event_loop()
+    gira = loop.run_until_complete
+    RETE = ERETI["signet"]
+    STRADA = "m/48'/1'/0'/2'"
+
+    def conto_da(seme):
+        return E32.HDKey.from_seed(seme, version=RETE["xprv"]).derive(STRADA)
+    PA = E39.mnemonic_from_bytes(bytes([1] * 16))     # il foglio di chi crea
+    PB = E39.mnemonic_from_bytes(bytes([2] * 16))     # il foglio dell'altro
+    PC = E39.mnemonic_from_bytes(bytes([3] * 16))     # la cassaforte
+    PX = E39.mnemonic_from_bytes(bytes([4] * 16))     # un estraneo
+    xpub_di = lambda p: conto_da(E39.mnemonic_to_seed(p)).to_public().to_string(
+        version=RETE["xpub"])
+    impronta_di = lambda p: E32.HDKey.from_seed(E39.mnemonic_to_seed(p)).my_fingerprint.hex()
+    XA, XB2, XC = xpub_di(PA), xpub_di(PB), xpub_di(PC)
+    CONTO_BAR = conto_da(_hl.sha256(b"barattolo").digest())
+    XBAR = CONTO_BAR.to_public().to_string(version=RETE["xpub"])
+    ADMIN, ADMIN2, ADMIN3, UTENTE = 999, 998, 997, 111
+
+    class _HTTPExc(Exception):
+        def __init__(self, codice, testo=""):
+            super().__init__(testo)
+            self.status_code, self.detail = codice, testo
+
+    def fuori_di_qui(seme):
+        k = E32.HDKey.from_seed(_hl.sha256(seme.encode()).digest(), version=RETE["xprv"])
+        return ESC.p2wpkh(k.derive("m/84h/1h/0h/0/0").key).address(RETE)
+    cartelle = []
+
+    def banco(sorgente=blocco):
+        b = types.SimpleNamespace()
+        b.ora = [1_800_000_000]
+        cart = _tf.mkdtemp()
+        cartelle.append(cart)
+        os.makedirs(os.path.join(cart, "dati"))
+        con = _sq.connect(":memory:", check_same_thread=False, isolation_level=None)
+        con.row_factory = _sq.Row
+        con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT)")
+        con.executemany("INSERT INTO utenti VALUES(?,?)",
+                        [(ADMIN, "Andrea"), (ADMIN2, "Alan"), (ADMIN3, "Sam")])
+        con.execute("CREATE TABLE onchain_indirizzi(id INTEGER PRIMARY KEY, "
+                    "xpub_barattolo TEXT, numero_barattolo INTEGER)")
+        con.execute("CREATE TABLE onchain_ordini(id INTEGER PRIMARY KEY, indirizzo_id INTEGER, "
+                    "quota_sats INTEGER, quota_indirizzo TEXT)")
+
+        class _Con:
+            def __getattr__(self, n):
+                return getattr(con, n)
+
+            def commit(self):
+                if con.in_transaction:
+                    con.execute("COMMIT")
+
+            def rollback(self):
+                if con.in_transaction:
+                    con.execute("ROLLBACK")
+
+            def close(self):
+                if con.in_transaction:
+                    con.execute("ROLLBACK")
+        b.con = con
+        b.chi = [ADMIN]
+        b.avvisi = []
+        b.monete, b.storia, b.inviate, b.rifiuti = {}, {}, [], []
+
+        def versa(indirizzo, sats, conf=True):
+            txid = _hl.sha256(f"{indirizzo}{sats}{len(b.storia)}".encode()).hexdigest()
+            b.monete[(txid, 0)] = {"indirizzo": indirizzo, "sats": sats, "conf": conf}
+            b.storia[indirizzo] = b.storia.get(indirizzo, 0) + 1
+            return txid
+        b.versa = versa
+
+        async def mp_utxo(ind):
+            return [{"txid": t, "vout": v, "value": m["sats"],
+                     "status": {"confirmed": m["conf"]}}
+                    for (t, v), m in b.monete.items() if m["indirizzo"] == ind]
+
+        async def mp_indirizzo(ind):
+            return {"chain_stats": {"tx_count": b.storia.get(ind, 0)},
+                    "mempool_stats": {"tx_count": 0}}
+
+        async def mp_tariffa():
+            return 2.0
+
+        def firme_buone(tx, i, vin, m):
+            it = vin.witness.items
+            if len(it) == 2:
+                sig, sec = it
+                pub = EPub.parse(sec)
+                if ESC.p2wpkh(pub).address(RETE) != m["indirizzo"]:
+                    return False
+                hh = tx.sighash_segwit(i, ESC.p2pkh(pub), m["sats"])
+                return sig[-1] == 1 and pub.verify(ESig.parse(sig[:-1]), hh)
+            if len(it) != 4 or it[0] != b"":
+                return False
+            ws = ESC.Script(it[-1])
+            if ESC.p2wsh(ws).address(RETE) != m["indirizzo"]:
+                return False
+            d = ws.data
+            if len(d) != 3 + 34 * 3 or d[0] != 0x52 or d[-2] != 0x53 or d[-1] != 0xAE:
+                return False
+            pubs = [EPub.parse(d[2 + 34 * j:35 + 34 * j]) for j in range(3)]
+            hh = tx.sighash_segwit(i, ws, m["sats"])
+            j = 0
+            for sig in it[1:3]:
+                if sig[-1] != 1:
+                    return False
+                s = ESig.parse(sig[:-1])
+                while j < 3 and not pubs[j].verify(s, hh):
+                    j += 1
+                if j == 3:
+                    return False
+                j += 1
+            return True
+
+        async def mp_invia(h):
+            if b.rifiuti:
+                raise ValueError(b.rifiuti.pop(0))
+            tx = ETx.parse(bytes.fromhex(h))
+            dentro = 0
+            for i, vin in enumerate(tx.vin):
+                m = b.monete.get((vin.txid.hex(), vin.vout))
+                if not m:
+                    raise ValueError("bad-txns-inputs-missingorspent")
+                if not firme_buone(tx, i, vin, m):
+                    raise ValueError("mandatory-script-verify-flag-failed")
+                dentro += m["sats"]
+            txid = tx.txid().hex()
+            for vin in tx.vin:
+                del b.monete[(vin.txid.hex(), vin.vout)]
+            for j, o in enumerate(tx.vout):
+                a = o.script_pubkey.address(RETE)
+                b.monete[(txid, j)] = {"indirizzo": a, "sats": o.value, "conf": False}
+                b.storia[a] = b.storia.get(a, 0) + 1
+            b.inviate.append({"txid": txid, "rete": dentro - sum(o.value for o in tx.vout),
+                              "uscite": [(o.script_pubkey.address(RETE), o.value)
+                                         for o in tx.vout]})
+            return txid
+
+        async def notifica(tg, testo, bottone=None):
+            b.avvisi.append((tg, testo))
+
+        async def leggi_json(req):
+            return req
+
+        def privata_barattolo(x):
+            if x != XBAR:
+                raise ValueError("la chiave di Barattolo non sta qui")
+            return CONTO_BAR
+        amb = {
+            "re": re, "json": json, "math": _math, "html": _html, "sqlite3": _sq,
+            "asyncio": asyncio, "os": os,
+            "time": types.SimpleNamespace(time=lambda: b.ora[0]),
+            "HTTPException": _HTTPExc, "Request": object,
+            "Header": lambda *a, **k: "", "Cookie": lambda *a, **k: "",
+            "app": type("A", (), {
+                "get": staticmethod(lambda *a, **k: (lambda f: f)),
+                "post": staticmethod(lambda *a, **k: (lambda f: f))})(),
+            "DB": os.path.join(cart, "dati", "satmarket.db"),
+            "EMBIT": True, "_embit_bip32": E32, "_EMBIT_RETI": ERETI,
+            "_embit_checksum": echeck, "_EmbitDescrittore": EDesc,
+            "ONCHAIN_RETE": "signet", "ONCHAIN_POLVERE": 546,
+            "ONCHAIN_STRADA_CONTO": STRADA, "ONCHAIN_XPUB_MAX": 200,
+            "ONCHAIN_NUMERO_MAX": 2 ** 31 - 1, "XPUB_CARTONE": "xpub-di-cartone",
+            "onchain_xpub_barattolo": lambda: (XBAR, False),
+            "_onchain_privata_barattolo": privata_barattolo,
+            "_ids_staff": lambda: {ADMIN, ADMIN2, ADMIN3},
+            "db": lambda: _Con(), "e_admin": lambda t: int(t) in (ADMIN, ADMIN2, ADMIN3),
+            "verifica_utente": lambda *a: {"id": b.chi[0]},
+            "leggi_json": leggi_json, "notifica": notifica,
+            "onchain_mempool_utxo": mp_utxo, "onchain_mempool_indirizzo": mp_indirizzo,
+            "onchain_mempool_tariffa": mp_tariffa, "onchain_mempool_invia": mp_invia,
+            "print": lambda *a, **k: None,
+        }
+        for nome in ("_fmt_sats", "_onchain_rete", "_onchain_rete_di_prova",
+                     "_onchain_prefisso", "_onchain_serve_embit", "onchain_chiave",
+                     "onchain_descrittore", "onchain_indirizzo_da", "onchain_xpub_motivo",
+                     "_onchain_sembra_privata", "_onchain_nome", "onchain_incasso",
+                     "salvadanaio_oc_indirizzo_valido"):
+            exec(pezzo(nome), amb)
+        exec(reti, amb)
+        exec(sorgente, amb)
+        b.amb = amb
+
+        def come(tg, f, *a):
+            b.chi[0] = tg
+            try:
+                return gira(f(*a))
+            except _HTTPExc as e:
+                return (e.status_code, e.detail)
+        b.come = come
+        b.vedi = lambda tg=ADMIN: come(tg, amb["cassa_comune_vedi"], "", "")
+        b.chiave = lambda tg, x, imp="", altro=None: come(
+            tg, amb["cassa_comune_chiave"],
+            dict({"xpub": x, "impronta": imp}, **({} if altro is None else {"altro": altro})),
+            "", "")
+
+        def tre():
+            mod = b.vedi(ADMIN)["moderatori"]
+            n = [m["n"] for m in mod if m["nome"] == "Alan"][0]
+            b.chiave(ADMIN, XA, impronta_di(PA), n)
+            b.chiave(ADMIN, XC, impronta_di(PC))
+            return b.chiave(ADMIN2, XB2, impronta_di(PB))
+        b.tre = tre
+        return b
+
+    def pulisci():
+        for c in cartelle:
+            _sh.rmtree(c, ignore_errors=True)
+
+    # --- 1) chi vede, e i tre fogli ---------------------------------------
+    b = banco()
+    prima = b.vedi(ADMIN)
+    prova("prima che nasca: un moderatore la vede vuota, coi NOMI degli altri "
+          "moderatori (mai gli id); un utente qualunque non la vede",
+          [True, "nessuna", ["Alan", "Sam"], False, {"vedi": False}],
+          [prima.get("vedi"), prima.get("dove"),
+           sorted(m["nome"] for m in prima.get("moderatori", [])),
+           any("998" in str(m) or "997" in str(m) for m in prima.get("moderatori", [])
+               if set(m) - {"n", "nome"}),
+           b.vedi(UTENTE)])
+    n_alan = [m["n"] for m in prima["moderatori"] if m["nome"] == "Alan"][0]
+    r0 = b.chiave(ADMIN, XA, impronta_di(PA))
+    r1 = b.chiave(ADMIN, XA, impronta_di(PA), n_alan)
+    prova("la prima chiave vuole l'altro firmatario; con lui nasce la cassa dei due",
+          [400, "in_corso", ["Andrea", "Alan"], "cassaforte"],
+          [r0[0] if isinstance(r0, tuple) else r0, r1.get("dove"), r1.get("firmatari"),
+           r1.get("manca")])
+    prova("dopo: Sam (moderatore, non firmatario) non la vede e non scrive",
+          [{"vedi": False}, 403],
+          [b.vedi(ADMIN3), (b.chiave(ADMIN3, XC) or (0,))[0]])
+    doppia = b.chiave(ADMIN2, XA)
+    barat = b.chiave(ADMIN2, XBAR)
+    privata = b.chiave(ADMIN2, conto_da(bytes(32)).to_string(version=RETE["xprv"]))
+    prova("mai due fogli uguali, mai la chiave di Barattolo, mai una privata",
+          [400, True, 400, True, 400],
+          [doppia[0], "stessa" in doppia[1], barat[0], "Barattolo" in barat[1], privata[0]])
+    r2 = b.chiave(ADMIN, XC, impronta_di(PC))
+    r_troppo = b.chiave(ADMIN, xpub_di(PX))
+    r3 = b.chiave(ADMIN2, XB2, impronta_di(PB))
+    prova("il secondo foglio di chi l'ha creata e' la cassaforte; un terzo suo no; "
+          "con quello dell'altro la cassa e' pronta, e un quarto e' 409",
+          ["altro", 400, "pronta", 409],
+          [r2.get("manca"), r_troppo[0], r3.get("dove"),
+           b.chiave(ADMIN2, xpub_di(PX))[0]])
+    chiavi_file = [json.load(open(b.amb["_cassa_file"](n))) for n in (1, 2, 3)]
+    prova("i file: solo la parte pubblica, 0600, i posti giusti, i firmatari nel primo",
+          [["firmatario", "cassaforte", "firmatario"], [ADMIN, ADMIN2], 0o600, False],
+          [[d["posto"] for d in chiavi_file], chiavi_file[0]["firmatari"],
+           os.stat(b.amb["_cassa_file"](1)).st_mode & 0o777,
+           any("parole" in d or "xprv" in json.dumps(d) or "tprv" in json.dumps(d)
+               for d in chiavi_file)])
+
+    # --- 2) il descrittore e gli indirizzi --------------------------------
+    st = b.vedi(ADMIN)
+    desc = st.get("descrittore", "")
+    try:
+        d_sp = EDesc.from_string(desc.split("#")[0])
+        da_sparrow = [d_sp.derive(i).address(RETE) for i in (0, 1)]
+    except Exception as e:
+        da_sparrow = [str(e)]
+    riga1 = b.amb["cassa_riga"](b.amb["_cassa_chiavi"](), 1)
+    prova("il descrittore per Sparrow: col checksum, le tre impronte e la strada; "
+          "rifa' gli stessi indirizzi della cassa (il primo e' quello per versare)",
+          [True, True, [st["versa"]["indirizzo"], riga1["indirizzo"]]],
+          [echeck(desc.split("#")[0]) == desc,
+           all(f"[{impronta_di(p)}/48h/1h/0h/2h]" in desc for p in (PA, PB, PC)),
+           da_sparrow])
+    b.versa(st["versa"]["indirizzo"], 50_000)
+    b.versa(st["versa"]["indirizzo"], 20_000, conf=False)
+    b.amb["_cassa_cache"].update(saldo=None)
+    st = b.vedi(ADMIN)
+    prova("il saldo: tutte le monete, le confermate a parte; l'indirizzo usato "
+          "lascia il posto al prossimo", [70_000, 50_000, 2, 1],
+          [st["saldo"]["sats"], st["saldo"]["confermati"], st["saldo"]["monete"],
+           st["versa"]["numero"]])
+
+    # --- 3) la proposta ----------------------------------------------------
+    verso = fuori_di_qui("fornitore")
+    p_mal = b.come(ADMIN, b.amb["cassa_comune_proposta"], {"indirizzo": "bc1qnonvale", "sats": 1000}, "", "")
+    p_sam = b.come(ADMIN3, b.amb["cassa_comune_proposta"], {"indirizzo": verso, "sats": 1000}, "", "")
+    p1 = b.come(ADMIN, b.amb["cassa_comune_proposta"], {"indirizzo": verso, "sats": 30_000}, "", "")
+    p2 = b.come(ADMIN2, b.amb["cassa_comune_proposta"], {"indirizzo": verso, "sats": 1000}, "", "")
+    a = p1.get("aperta", {}) if isinstance(p1, dict) else {}
+    prova("la proposta: indirizzo storto 400, Sam 403; quella buona e' aperta, "
+          "senza firme, e l'avviso va solo ad Alan; una seconda e' 409",
+          [400, 403, "da_firmare", 30_000, [], True, [ADMIN2], 409],
+          [p_mal[0], p_sam[0], a.get("stato"), a.get("sats"), a.get("firmata_da"),
+           a.get("mia"), [t for t, _ in b.avvisi],
+           p2[0] if isinstance(p2, tuple) else p2])
+    prova("...l'avviso dice chi, quanto e dove", True,
+          "Andrea propone di mandare 30" in b.avvisi[-1][1] and verso in b.avvisi[-1][1])
+    f = a.get("f") or {}
+
+    # --- 4) la pagina di firma vera, in node --------------------------------
+    node = _sh.which("node")
+    pag = open(os.path.join(QUI, "firma-riserva.html"), encoding="utf-8").read()
+    script_pag = pag[pag.rindex("<script>") + len("<script>"):pag.rindex("</script>")]
+
+    def pagina(casi):
+        if not node:
+            return None
+        js = ("const fs = require('fs');\n"
+              "const BarattoloBTC = new Function(fs.readFileSync(process.argv[2], 'utf8')"
+              " + '; return BarattoloBTC;')();\n" + script_pag + """
+    (async () => {
+      const casi = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
+      const fuori = [];
+      for (const [a, b] of casi) {
+        try { fuori.push(Object.assign({ok: true}, await riservaFirma(a, b))); }
+        catch(e) { fuori.push({ok: false, errore: String(e.message || e)}); }
+      }
+      console.log(JSON.stringify(fuori));
+    })();""")
+        cart = _tf.mkdtemp()
+        try:
+            open(os.path.join(cart, "p.js"), "w", encoding="utf-8").write(js)
+            open(os.path.join(cart, "c.json"), "w", encoding="utf-8").write(json.dumps(casi))
+            r = _sp.run([node, os.path.join(cart, "p.js"),
+                         os.path.join(QUI, "vendor", "btc.bundle.js"),
+                         os.path.join(cart, "c.json")],
+                        capture_output=True, text=True, encoding="utf-8", errors="replace",
+                        timeout=120)
+        finally:
+            _sh.rmtree(cart, ignore_errors=True)
+        try:
+            return json.loads(r.stdout.strip().splitlines()[-1])
+        except Exception:
+            print(r.stderr[-1500:])
+            return None
+    rich = lambda f: json.dumps({"barattolo": "firma-cassa", "rete": "signet", "f": f})
+    bugia = json.loads(json.dumps(f))
+    if bugia.get("uscite"):
+        bugia["uscite"][0]["indirizzo"] = fuori_di_qui("ladro")
+    op = pagina([[rich(f), PA], [rich(f), PB], [rich(f), PC], [rich(f), PX],
+                 [rich(bugia), PA]])
+    if op is None:
+        salta("la cassa comune: la pagina di firma in node", "node non c'e'")
+        pulisci()
+        return
+    prova("la pagina di firma: ognuno dei tre fogli firma (sceglie da sola il suo "
+          "posto); rifiuta le parole di un estraneo e un'uscita cambiata",
+          [True, True, True, False, False],
+          [o.get("ok") for o in op])
+    prova("...e dice cosa firma: la cifra e l'indirizzo", True,
+          f"30000 sats a {verso}" in str(op[0].get("riepilogo")))
+
+    # --- 5) le firme arrivano ----------------------------------------------
+    firma = lambda tg, uid, psbt: b.come(tg, b.amb["cassa_comune_firma"], uid, {"psbt": psbt}, "", "")
+    uid = a["id"]
+    e1 = firma(ADMIN, uid, op[0]["psbt"])
+    e1b = firma(ADMIN, uid, op[0]["psbt"])
+    altra = EPSBT.from_string(op[1]["psbt"])
+    altra.outputs[0].value -= 1
+    e_storta = firma(ADMIN2, uid, altra.to_string())
+    e_vuota = firma(ADMIN2, uid, f["psbt"])
+    prova("la prima firma resta in attesa (firmata da Andrea, niente in rete); lo "
+          "stesso foglio non conta due volte; una transazione cambiata o senza firma no",
+          ["da_firmare", ["Andrea"], 0, 409, True, 409, 409],
+          [e1["aperta"]["stato"], e1["aperta"]["firmata_da"], len(b.inviate),
+           e1b[0], "già firmato" in e1b[1], e_storta[0], e_vuota[0]])
+    n_avvisi = len(b.avvisi)
+    e2 = firma(ADMIN2, uid, op[1]["psbt"])
+    inv = b.inviate[-1] if b.inviate else {}
+    resto = [s for d, s in inv.get("uscite", []) if d != verso]
+    prova("la seconda firma (Alan) fa partire i sats: la mempool di cartone controlla "
+          "le due firme del 2 di 3; 30.000 al fornitore, il resto in un indirizzo della "
+          "cassa, la rete pagata; tutti e due lo sanno",
+          [1, "trasmessa", 30_000, True, 50_000, [ADMIN2, ADMIN]],
+          [len(b.inviate), (e2.get("storia") or [{}])[0].get("stato"),
+           dict(inv.get("uscite", [])).get(verso),
+           bool(resto) and [d for d, s in inv["uscite"] if d != verso][0] in
+           [r["indirizzo"] for r in b.con.execute("SELECT indirizzo FROM cassa_indirizzi")],
+           30_000 + sum(resto) + inv.get("rete", 0),   # la moneta confermata basta
+           sorted(t for t, _ in b.avvisi[n_avvisi:])])
+
+    # --- 6) tutto, il rifiuto, la scadenza ---------------------------------
+    b.amb["_cassa_cache"].update(saldo=None)
+    di_cassa = {r[0] for r in b.con.execute("SELECT indirizzo FROM cassa_indirizzi")}
+    in_cassa = sum(m["sats"] for m in b.monete.values() if m["indirizzo"] in di_cassa)
+    pt = b.come(ADMIN2, b.amb["cassa_comune_proposta"], {"indirizzo": verso, "tutto": True}, "", "")
+    at = pt.get("aperta", {})
+    prova("«tutto»: una sola uscita, la rete tolta dalla cifra, nessun resto",
+          [in_cassa, 1, None],
+          [at.get("sats", 0) + at.get("rete", 0),
+           len((at.get("f") or {}).get("uscite", [])), (at.get("f") or {}).get("resto")])
+    n_avvisi = len(b.avvisi)
+    rf = b.come(ADMIN, b.amb["cassa_comune_rifiuta"], at["id"], "", "")
+    prova("«✕ Rifiuta»: chiusa, niente in rete, Alan lo sa; una seconda volta 409",
+          ["rifiutata", 1, [ADMIN2], 409],
+          [rf["storia"][0]["stato"], len(b.inviate), [t for t, _ in b.avvisi[n_avvisi:]],
+           b.come(ADMIN, b.amb["cassa_comune_rifiuta"], at["id"], "", "")[0]])
+    ps = b.come(ADMIN, b.amb["cassa_comune_proposta"], {"indirizzo": verso, "sats": 5000}, "", "")
+    b.ora[0] += 7 * 86400 + 1
+    tardi = firma(ADMIN, ps["aperta"]["id"], f["psbt"])
+    st = b.vedi(ADMIN)
+    prova("dopo 7 giorni la proposta scade: niente firme, e la cassa e' libera",
+          [409, "scaduta", None],
+          [tardi[0], st["storia"][0]["stato"], st.get("aperta")])
+
+    # --- 7) «Sposta nella cassa» -------------------------------------------
+    q_ind = [b.amb["onchain_incasso"](XBAR, n) for n in (3, 4)]
+    b.con.executemany("INSERT INTO onchain_indirizzi(id, xpub_barattolo, numero_barattolo) "
+                      "VALUES(?,?,?)", [(1, XBAR, 3), (2, XBAR, 4), (3, XBAR, 5)])
+    b.con.executemany("INSERT INTO onchain_ordini(indirizzo_id, quota_sats, quota_indirizzo) "
+                      "VALUES(?,?,?)", [(1, 1000, q_ind[0]), (2, 1500, q_ind[1]),
+                                        (3, 900, fuori_di_qui("non-e-una-quota"))])
+    b.versa(q_ind[0], 1000)
+    b.versa(q_ind[1], 1500)
+    b.versa(fuori_di_qui("non-e-una-quota"), 900)
+    st = b.vedi(ADMIN)
+    n_inv = len(b.inviate)
+    sq = b.come(ADMIN2, b.amb["cassa_comune_sposta_quote"], "", "")
+    inv = b.inviate[-1] if len(b.inviate) > n_inv else {}
+    dove = (inv.get("uscite") or [("", 0)])[0][0]
+    prova("le quote: il pannello conta solo quelle che la chiave di Barattolo rifa' "
+          "(2.500, non i 900 di un indirizzo qualunque); «Sposta nella cassa» le manda "
+          "tutte in un indirizzo nuovo della cassa, firmate da Barattolo (la mempool "
+          "controlla), e Andrea lo sa",
+          [2_500, 1, 1, True, 2_500, "quote", True],
+          [st["quote"]["sats"], len(b.inviate) - n_inv, len(inv.get("uscite", [])),
+           bool(b.con.execute("SELECT 1 FROM cassa_indirizzi WHERE indirizzo=? AND "
+                              "ramo='quote'", (dove,)).fetchone()),
+           (inv.get("uscite") or [("", 0)])[0][1] + inv.get("rete", 0),
+           sq["storia"][0]["tipo"], ADMIN in [t for t, _ in b.avvisi[-1:]]])
+    prova("...e dopo non c'e' piu' niente da spostare", 409,
+          b.come(ADMIN2, b.amb["cassa_comune_sposta_quote"], "", "")[0])
+
+    # --- 8) il pannello -----------------------------------------------------
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    box = pezzo_js(mini, "function boxCassaComune(", "\n}\n")
+    prova("il pannello: il cassetto 🏦 fra quelli dell'Amministrazione, la riga dalla "
+          "pagina di firma, la richiesta «firma-cassa», mai una casella delle parole",
+          [True, True, True, False, False],
+          ["${boxCassaComune()}" in mini, "riservaSdOcRiga((el('admCassaRiga')" in mini,
+           "barattolo: 'firma-cassa'" in mini, "generateMnemonic" in box,
+           "parole" in box.lower() and "admCassaParole" in mini])
+    # --- 8) controprove ----------------------------------------------------
+    rotto = blocco.replace("    if len(fatte) >= 2:\n", "    if len(fatte) >= 1:\n", 1)
+    if rotto == blocco:
+        prova("controprova: il pezzo da rompere c'e'", True, False)
+    else:
+        c = banco(rotto)
+        c.tre()
+        s0 = c.vedi(ADMIN)
+        c.versa(s0["versa"]["indirizzo"], 50_000)
+        c.amb["_cassa_cache"].update(saldo=None)
+        pc = c.come(ADMIN, c.amb["cassa_comune_proposta"], {"indirizzo": verso, "sats": 30_000}, "", "")
+        oc = pagina([[rich(pc["aperta"]["f"]), PA]]) or [{}]
+        r = c.come(ADMIN, c.amb["cassa_comune_firma"], pc["aperta"]["id"],
+                   {"psbt": oc[0].get("psbt")}, "", "")
+        prova("controprova: se bastasse un foglio, la prima firma chiuderebbe la "
+              "transazione da sola (e la mempool, che vuole due firme, la ferma)",
+              ["ferma", 0], [((r.get("storia") or [{}])[0].get("stato")
+                              if isinstance(r, dict) else r), len(c.inviate)])
+    rotta_pag = script_pag.replace("for (const quale of ['compratore', 'venditore', 'barattolo'])",
+                                   "for (const quale of ['compratore'])", 1)
+    if rotta_pag == script_pag:
+        prova("controprova della pagina: il pezzo da rompere c'e'", True, False)
+    else:
+        script_pag = rotta_pag
+        oc = pagina([[rich(f), PB]])
+        prova("controprova: se la pagina provasse un posto solo, il foglio di Alan "
+              "non firmerebbe", False, (oc or [{}])[0].get("ok"))
+    pulisci()
+
+
 def prove_non_hai_sats_onchain():
     """«NON HAI SATS?» ANCHE ON-CHAIN (27 nov 2026, cantiere via-euro-onchain;
     Andrea: «Abbiamo detto anche quelli on-chain», poi «il deposito del
@@ -255692,7 +256198,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -258175,6 +258681,7 @@ def main():
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_salvadanaio_onchain,
+    prove_cassa_comune,
     prove_salvadanaio_ammessi,
     prove_incentivi_salvadanaio,
     prove_ricarica_salvadanaio,
