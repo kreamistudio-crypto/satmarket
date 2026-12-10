@@ -13442,7 +13442,7 @@
   .sd-cred2 .f{font-size:13px;font-weight:600;line-height:1.4;color:#fff;margin-top:3px}
   .sd-avvisi{display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;font-size:14px;font-weight:700;cursor:pointer}
   .sd-avvisi input{width:20px;height:20px;accent-color:#F7931A;flex:none}
-  .sd-avvisi-box{margin:18px 0 4px;padding-top:16px;border-top:1px solid var(--line)}
+  .sd-avvisi-box{margin:26px 0 4px}
   .sd-avvisi small{display:block;margin-top:3px;font-size:12.5px;font-weight:600;line-height:1.35;color:var(--ink-soft)}
   .riac-nota{margin:10px 0 0;padding:10px 12px;border-radius:12px;font-size:13px;font-weight:700;line-height:1.4;
     color:#0C4A6E;background:#E0F2FE}
@@ -100081,8 +100081,8 @@ function sdAvvisiHTML(s){
   if (!s || s.solo_ritiro) return '';
   /* ...e sotto, quello della ricarica con un tocco (10 dic 2026, testo
      approvato da Andrea) */
-  /* staccati dai cassetti con una linea (10 dic 2026, Andrea: «sono troppo
-     vicini... mettici una linea in mezzo») */
+  /* staccati dai cassetti con piu' spazio (10 dic 2026, Andrea: «sono troppo
+     vicini»; la linea in mezzo provata e tolta: «confonde solo») */
   const dentro = (s.avviso_domanda_c_e ? '<label class="sd-avvisi"><input type="checkbox"' + (s.avvisi_domanda !== false ? ' checked' : '')
     + ' onchange="sdAvvisi(this.checked)"><span>' + SD_AVVISO_DOMANDA + '<small>' + SD_AVVISO_DOMANDA_SOTTO + '</small></span></label>' : '')
     + (s.avviso_ricarica_c_e ? '<label class="sd-avvisi"><input type="checkbox"' + (s.avvisi_ricarica !== false ? ' checked' : '')
