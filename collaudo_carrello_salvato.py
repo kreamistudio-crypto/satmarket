@@ -477,6 +477,52 @@ def main():
     prova("centoventi salvataggi in un minuto passano", {200}, set(codici))
     prova("...il centoventunesimo no (429)", 429, ultimo)
 
+    # ------------------------------------------------------------------
+    print("\n[11) l'id Nostr da 19 cifre, arrotondato dal telefono]")
+    # (10 dic 2026, cantiere id-nostr-arrotondato) l'id di un nativo
+    # Nostr sta oltre il 2^53 di JavaScript: il telefono manda `myTgId` e
+    # `sellerId` gia' arrotondati, e prima di oggi il suo carrello era
+    # sempre «di un altro account» (409). Il corpo qui e' il TESTO che
+    # scrive JSON.stringify, non un intero di Python
+    from decimal import Decimal
+    NOSTR, VENDE_N = -5945373116987485543, -1234567890123456789
+
+    def come_js(n):
+        """Il numero come lo stampa JavaScript: le cifre piu' corte che
+        tornano allo stesso double (-5945373116987485000, come fa node)."""
+        return str(int(Decimal(repr(float(n)))))
+
+    prova("...il banco e' vero: l'id stampato da JavaScript non e' quello",
+          (True, "-5945373116987485000"),
+          (int(come_js(NOSTR)) != NOSTR, come_js(NOSTR)))
+    con = SRV.db()
+    for tg_id, nome in ((NOSTR, "Nostr"), (VENDE_N, "VendeNostr")):
+        con.execute("INSERT OR REPLACE INTO utenti(tg_id,nome,negozio,"
+                    "registrato,ln_address) VALUES(?,?,?,1,'')",
+                    (tg_id, nome, f"nn{abs(tg_id) % 10000}"))
+    aid_n = con.execute(
+        "INSERT INTO annunci(venditore_id,titolo,descrizione,prezzo_sats,"
+        "prezzo_eur,categoria,zona,stato,creato,consegna,quantita,valuta,"
+        "condizione) VALUES(?,'Candela','una cosa',3000,0,'Altro',"
+        "'Pavia (PV)','attivo',1,'ritiro',2,'sats','nuovo')",
+        (VENDE_N,)).lastrowid
+    con.commit()
+    con.close()
+    corpo = ('{"tg_id":%s,"righe":[{"annuncio_id":%d,"quantita":1}],'
+             '"venditore_id":%s}' % (come_js(NOSTR), aid_n, come_js(VENDE_N)))
+    r = c.post("/api/me/carrello", content=corpo,
+               headers={**chi(NOSTR), "Content-Type": "application/json"})
+    prova("il carrello del nativo Nostr si salva col suo id arrotondato",
+          200, r.status_code)
+    prova("...sotto il SUO id vero, col venditore vero",
+          (True, VENDE_N),
+          (riga_db(NOSTR) is not None, (riga_db(NOSTR) or {}).get("venditore_id")))
+    corpo_altro = '{"tg_id":%s,"righe":[]}' % come_js(VENDE_N)
+    prova("...e l'arrotondato di un ALTRO account Nostr resta un 409", 409,
+          c.post("/api/me/carrello", content=corpo_altro,
+                 headers={**chi(NOSTR), "Content-Type": "application/json"}
+                 ).status_code)
+
     print("\n" + "=" * 58)
     print(f"  {PASSATE} passate, {FALLITE} fallite")
     print("=" * 58)

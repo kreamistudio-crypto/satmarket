@@ -41117,3 +41117,19 @@ con più di uno, `compra` passa a `_compra_negozi` e `preventivo_ordine` a
 `annulla_ordine` li annulla; il salvadanaio e il legame con lo scambio
 (`_lega_via_euro`) stanno sul capofila. Da lì ogni ordine vive da solo:
 deposito, spedizione, sblocco, rimborso (la sua quota, in sats), disputa.
+
+## L'ID UTENTE CHE TORNA DAL TELEFONO (10 dic 2026)
+Perché in CANTIERI, «L'id Nostr da 19 cifre arrotondato, in ogni porta».
+L'id di un nativo Nostr (negativo, 19 cifre) sta oltre il 2^53 di
+JavaScript: in pagina `myTgId`, `sellerId` e ogni `tg_id` letto da un JSON
+sono arrotondati, e i confronti fra loro tornano perché lo sono tutti.
+IL GIUDICE UNICO di un id utente che ARRIVA dal telefono (percorso o corpo)
+è `_conto_dal_numero_js`: dentro i numeri sicuri l'id è quello; fuori
+cerca l'unico account il cui id arrotondato dà lo stesso numero (due
+sullo stesso arrotondamento: nessuno). Lo chiamano `/onchain/pronto`,
+`/me/carrello` (`tg_id` e `venditore_id`), `/onchain/prova/indirizzo` e
+le porte dei moderatori `utenti/{tg_id}/messaggio`, `banner/{tg_id}`,
+`profilo-mio/{tg_id}`, `influencer/{tg_id}/spegni`. Fanno eccezione le
+strade già a testo esatto: l'Assistenza (`idAssistenza`) e il cambio di
+account (`idConto`, `attivo_id`). Una rotta nuova con un id utente intero
+nel percorso senza il giudice fa rossa `prove_id_nostr_arrotondato`.

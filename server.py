@@ -43214,6 +43214,11 @@ async def salva_carrello(req: Request, x_tg_init_data: str = Header(""),
     _frena("carrello", user["id"])
     d = await leggi_json(req)
     chi = d.get("tg_id")
+    # l'id di un nativo Nostr arriva arrotondato dal telefono (10 dic
+    # 2026, cantiere id-nostr-arrotondato): senza, il suo carrello era
+    # sempre «di un altro account» e non si salvava mai
+    if isinstance(chi, int) and not isinstance(chi, bool):
+        chi = _conto_dal_numero_js(chi)
     if isinstance(chi, bool) or chi != user["id"]:
         raise HTTPException(409, MSG_CARRELLO_ALTRO_CONTO)
     righe_in = d.get("righe")
@@ -43269,6 +43274,8 @@ async def salva_carrello(req: Request, x_tg_init_data: str = Header(""),
         if user["id"] in venditori:
             raise HTTPException(400, "Non puoi comprare i tuoi stessi annunci")
         guardato = d.get("venditore_id")
+        if not isinstance(guardato, bool) and isinstance(guardato, int):
+            guardato = _conto_dal_numero_js(guardato)
         if (not isinstance(guardato, bool) and isinstance(guardato, int)
                 and guardato in venditori):
             venditore_id = guardato
@@ -49144,6 +49151,7 @@ def influencer_spegni_admin(tg_id: int, x_tg_init_data: str = Header(""),
     """SOLO AMMINISTRATORI: spegne un influencer. I conti gia' scritti
     restano, e riaccenderlo tiene i suoi invitati di prima."""
     user = _solo_amministratori(x_tg_init_data, barattolo_sessione)
+    tg_id = _conto_dal_numero_js(tg_id)   # l'id di 19 cifre arrotondato dal telefono
     con = db()
     try:
         n = togli_influencer(con, tg_id, user["id"], "pannello")
@@ -52933,6 +52941,7 @@ async def messaggio_utente_admin(tg_id: int, req: Request,
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not e_admin(user["id"]):
         raise HTTPException(403, "Riservato ai moderatori")
+    tg_id = _conto_dal_numero_js(tg_id)   # l'id di 19 cifre arrotondato dal telefono
     d = await leggi_json(req)
     testo = str(d.get("testo") or "").strip()
     if not testo:
@@ -76618,6 +76627,7 @@ async def decidi_banner_admin(tg_id: int, req: Request,
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not e_admin(user["id"]):
         raise HTTPException(403, "Riservato ai moderatori")
+    tg_id = _conto_dal_numero_js(tg_id)   # l'id di 19 cifre arrotondato dal telefono
     d = await leggi_json(req)
     esito = (d.get("esito") or "").strip()
     if esito not in ("approva", "rifiuta", "spegni", "riaccendi"):
@@ -77177,6 +77187,7 @@ async def decidi_profilo_mio_admin(tg_id: int, req: Request,
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     if not e_admin(user["id"]):
         raise HTTPException(403, "Riservato ai moderatori")
+    tg_id = _conto_dal_numero_js(tg_id)   # l'id di 19 cifre arrotondato dal telefono
     d = await leggi_json(req)
     esito = (d.get("esito") or "").strip()
     if esito not in ("approva", "rifiuta", "togli"):
@@ -137570,7 +137581,7 @@ async def onchain_prova_indirizzo(req: Request,
     _onchain_serve_embit()
     d = await leggi_json(req)
     try:
-        venditore = int(d.get("venditore_id"))
+        venditore = _conto_dal_numero_js(int(d.get("venditore_id")))
     except (TypeError, ValueError):
         raise HTTPException(400, "Con chi? Manca la controparte")
     if not onchain_ammesso(venditore):
@@ -139157,9 +139168,13 @@ def _conto_dal_numero_js(numero: int) -> int:
     dell'Assistenza del 23 nov («L'utente sempre come testo»). Dentro i
     numeri sicuri l'id e' quello; fuori si cerca l'account il cui id,
     arrotondato come fa JavaScript, da' lo stesso numero. Uno solo, o
-    niente: due account sullo stesso arrotondamento non si indovinano."""
+    niente: due account sullo stesso arrotondamento non si indovinano.
+    OGNI PORTA CHE RICEVE UN ID UTENTE DAL TELEFONO (10 dic 2026, cantiere
+    id-nostr-arrotondato) passa da qui: il carrello salvato, il banco
+    on-chain e le porte dei moderatori (messaggio, banner, profilo,
+    influencer). Fuori dagli interi del database il numero resta com'e'."""
     n = int(numero)
-    if -(2 ** 53) <= n <= 2 ** 53:
+    if -(2 ** 53) <= n <= 2 ** 53 or not -(2 ** 63) <= n < 2 ** 63:
         return n
     con = db()
     try:

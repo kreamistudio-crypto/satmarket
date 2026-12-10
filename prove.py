@@ -254651,6 +254651,139 @@ def _esce(f):
 # account e identita' Nostr, relay, leve, app Android), swap (swap e
 # cambio libero), onchain (il 2-di-3 e RGB).
 
+def _porte_id_senza_giudice(src):
+    """Le rotte con un id UTENTE intero nel percorso che NON passano da
+    `_conto_dal_numero_js` prima di usarlo (cantiere id-nostr-arrotondato).
+    L'Assistenza e' fuori per nome: li' il telefono manda gia' il testo
+    esatto (`idAssistenza`, 23 nov), e la sua prova lo guarda."""
+    import re as _re
+    fuori = {"/api/admin/assistenza/{utente}",
+             "/api/admin/assistenza/{utente}/reazione"}
+    nomi = ("tg_id", "utente", "venditore_id", "compratore_id", "chi_id",
+            "uid_utente")
+    senza = []
+    for m in _re.finditer(r'@app\.(?:get|post|put|delete|patch)\("([^"]+)"\)\n'
+                          r'(?:async )?def \w+\(([^)]*)\)', src):
+        rotta, firma = m.group(1), m.group(2)
+        quali = [n for n in nomi if "{%s}" % n in rotta
+                 and _re.search(r"\b%s\s*:\s*int\b" % n, firma)]
+        if not quali or rotta in fuori:
+            continue
+        corpo = src[m.end():]
+        corpo = corpo[:corpo.find("\n@app.")]
+        for n in quali:
+            if "%s = _conto_dal_numero_js(%s)" % (n, n) not in corpo:
+                senza.append(rotta)
+    return senza
+
+
+def prove_id_nostr_arrotondato():
+    """L'ID NOSTR DA 19 CIFRE ARROTONDATO DAL TELEFONO (10 dic 2026,
+    cantiere id-nostr-arrotondato, dopo il caso Carmrain e l'Assistenza
+    del 23 nov). L'id di un nativo Nostr sta oltre il 2^53 di JavaScript:
+    `myTgId`, `sellerId` e ogni `tg_id` letto da un JSON arrivano in
+    pagina gia' arrotondati, e tornano al server cosi'. Ogni porta che
+    riceve un id utente dal telefono lo rimette giusto con
+    `_conto_dal_numero_js`. Il giro vero del carrello (il corpo scritto
+    come lo scrive JSON.stringify) sta in collaudo_carrello_salvato,
+    sezione 11. Qui: il giudice eseguito su un database vero coi numeri
+    stampati da JavaScript, la sentinella delle porte (con la sua
+    controprova) e le cuciture delle porte col corpo."""
+    print("\n[l'id Nostr da 19 cifre arrotondato dal telefono: ogni porta]")
+    import sqlite3 as _sq
+    srv = _SORGENTE
+    _mem = _sq.connect(":memory:")
+    _mem.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY)")
+    nostr, altro, tg = -5945373116987485543, -1234567890123456789, 62716473
+    _mem.executemany("INSERT INTO utenti VALUES (?)", [(nostr,), (altro,), (tg,)])
+
+    class _Mem:
+        def execute(self, q, a=()): return _mem.execute(q, a)
+        def close(self): pass
+    amb = {"db": lambda: _Mem()}
+    exec(pezzo("_conto_dal_numero_js"), amb)
+    cj = amb["_conto_dal_numero_js"]
+    # i numeri come li stampa JavaScript (letti con node, 10 dic 2026):
+    # String(JSON.parse("-5945373116987485543")) e JSON.stringify
+    js_nostr, js_altro = -5945373116987485000, -1234567890123456800
+    prova("il banco e' vero: i numeri stampati da JavaScript non sono gli id",
+          (True, True), (js_nostr != nostr, js_altro != altro))
+    prova("i due id stampati da JavaScript tornano quelli veri, gli esatti "
+          "restano, un id Telegram non si tocca",
+          [nostr, altro, nostr, altro, tg],
+          [cj(js_nostr), cj(js_altro), cj(nostr), cj(altro), cj(tg)])
+    prova("...un numero fuori dagli interi del database resta com'e' "
+          "(niente 500 da un corpo storto)",
+          [-(10 ** 30), 10 ** 25], [cj(-(10 ** 30)), cj(10 ** 25)])
+    _mem.execute("INSERT INTO utenti VALUES (?)", (nostr + 1,))
+    prova("...e due account sullo stesso arrotondamento non si indovinano",
+          js_nostr, cj(js_nostr))
+
+    print("  · la sentinella: ogni id utente nel percorso passa dal giudice")
+    prova("nessuna rotta con un id utente intero nel percorso lo usa "
+          "senza rimetterlo giusto", [], _porte_id_senza_giudice(srv))
+    rotte = ("/api/onchain/pronto/{venditore_id}",
+             "/api/admin/utenti/{tg_id}/messaggio",
+             "/api/admin/banner/{tg_id}",
+             "/api/admin/profilo-mio/{tg_id}",
+             "/api/admin/influencer/{tg_id}/spegni")
+    prova("...e le cinque porte di oggi ci sono tutte (la sentinella "
+          "non guarda il vuoto)", [True] * len(rotte),
+          ['@app.%s("%s")' % ("get" if "pronto" in r else "post", r) in srv
+           for r in rotte])
+    # LA CONTROPROVA DELLA SENTINELLA: tolto il giudice da una porta,
+    # la porta compare
+    giudice = "tg_id = _conto_dal_numero_js(tg_id)"
+    j = srv.index(giudice, srv.index('@app.post("/api/admin/banner/{tg_id}")'))
+    rotto = srv[:j] + "tg_id = tg_id" + srv[j + len(giudice):]
+    prova("controprova: tolto il giudice dal banner, la sentinella lo dice",
+          ["/api/admin/banner/{tg_id}"], _porte_id_senza_giudice(rotto))
+
+    def rotta(decoratore):
+        r = srv[srv.index(decoratore):]
+        return r[:r.index("\n@app.", 10)]
+    for nome, dec, prima, dopo in (
+            ("il messaggio di un moderatore a un utente",
+             '@app.post("/api/admin/utenti/{tg_id}/messaggio")',
+             "tg_id = _conto_dal_numero_js(tg_id)", '"SELECT nome FROM utenti WHERE tg_id=?"'),
+            ("il banner", '@app.post("/api/admin/banner/{tg_id}")',
+             "tg_id = _conto_dal_numero_js(tg_id)", "await decidi_banner(tg_id"),
+            ("il nome e la foto scelti", '@app.post("/api/admin/profilo-mio/{tg_id}")',
+             "tg_id = _conto_dal_numero_js(tg_id)", "await decidi_profilo_mio(tg_id"),
+            ("l'influencer spento", '@app.post("/api/admin/influencer/{tg_id}/spegni")',
+             "tg_id = _conto_dal_numero_js(tg_id)", "togli_influencer(con, tg_id"),
+            ("la porta on-chain", '@app.get("/api/onchain/pronto/{venditore_id}")',
+             "venditore_id = _conto_dal_numero_js(venditore_id)",
+             '_onchain_porta_chiusa(user["id"], venditore_id)')):
+        corpo = rotta(dec)
+        prova("%s: l'id rimesso giusto PRIMA di usarlo" % nome, True,
+              0 < corpo.find(prima) < corpo.find(dopo))
+
+    print("  · le porte che leggono l'id dal corpo")
+    car = rotta('@app.post("/api/me/carrello")')
+    prova("il carrello salvato: il tg_id del corpo rimesso giusto PRIMA "
+          "del confronto con chi chiama (il 409 «altro account»)", True,
+          0 < car.find("chi = _conto_dal_numero_js(chi)")
+          < car.find('chi != user["id"]'))
+    prova("...e il negozio guardato (venditore_id) prima di cercarlo fra "
+          "i venditori del carrello", True,
+          0 < car.find("guardato = _conto_dal_numero_js(guardato)")
+          < car.find("guardato in venditori"))
+    ind = rotta('@app.post("/api/onchain/prova/indirizzo")')
+    prova("il banco on-chain: la controparte rimessa giusta prima del "
+          "cancello", True,
+          0 < ind.find('_conto_dal_numero_js(int(d.get("venditore_id")))')
+          < ind.find("onchain_ammesso(venditore)"))
+
+    print("  · l'Assistenza resta col testo esatto (23 nov)")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    prova("le tre chiamate dell'Assistenza staff mandano idAssistenza(...), "
+          "il testo esatto", 3,
+          mini.count("/admin/assistenza/${idAssistenza(a.utente)}"))
+    prova("...e la conversazione torna l'utente come testo", True,
+          '"utente": str(u["tg_id"])' in rotta('@app.get("/api/admin/assistenza/{utente}")'))
+
+
 def prove_carrello_piu_negozi():
     """IL CARRELLO CON PIU' NEGOZI, PAGATO CON $₿ARATTO (10 dic 2026,
     cantiere carrello-piu-negozi; bozza e piano approvati da Andrea: «Ok,
@@ -256286,7 +256419,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -259077,6 +259210,7 @@ def main():
               prove_sbaratto_consiglio,
               prove_sbaratto_crypto,
               prove_carrello_piu_negozi,
+              prove_id_nostr_arrotondato,
               prove_foto_doppia,
               prove_nome_doppio,
               prove_categorie_delle_prove)
