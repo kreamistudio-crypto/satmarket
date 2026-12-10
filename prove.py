@@ -22113,8 +22113,11 @@ def prove_barattolo_in_striscia():
            "const NOTIZIE_OGNI_MS = 3 * 86400000;" in mini))
     # (Andrea: «il tour di benvenuto va fatto partire dopo quel
     # banner»): all'avvio il tour aspetta la chiusura del riquadro
+    # EMENDATA (10 dic 2026, cantiere tutorial-sbaratto): fra il benvenuto
+    # e il banner installa c'e' il tutorial di $₿aratto, che col benvenuto
+    # in corsa non parte
     prova("...e il tour parte alla sua chiusura", True,
-          "modaleTest(() => { tourBenvenuto(); bannerInstallaPwa(); });" in mini)
+          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); bannerInstallaPwa(); });" in mini)
     prova("...mai piu' a chi e' entrato, e una volta sola se non si sa", True,
           _mn.index("if (iscritto === true) return finiscoModaleTest();")
           < _mn.index("if (iscritto !== false && visto) return finiscoModaleTest();")
@@ -63685,6 +63688,8 @@ LEVE_NEL_LIBRO = {
     "P2P_INTERVALLO_MONETE": "L'intervallo nelle monete (dal 7 dicembre 2026",
     # (7 dic 2026, cantiere amazon-link) la card Amazon col prezzo Barattozon
     "BZ_AMAZON_ATTIVO": "Amazon col prezzo Barattozon (dal 7 dicembre 2026",
+    # (10 dic 2026, cantiere tutorial-sbaratto) il tutorial, spento di serie
+    "SBARATTO_TUTORIAL_ATTIVO": "Il tutorial di $₿aratto (preparato il 10 dicembre 2026",
     "P2P_ONCHAIN_CAUZIONE": "«Cauzione nel contanti on-chain (in Lightning)»",
     "P2P_ONCHAIN_CAUZIONE_SOLO_ADMIN": "«Cauzione on-chain solo ai moderatori»",
     "P2P_ONCHAIN_CAUZIONE_A_SCELTA": "«Cauzione di chi prende»",
@@ -238508,7 +238513,9 @@ console.log(JSON.stringify(r));
           and "consiglioSalvadanaioP2P(compro, tabMetodo, usdtRete) : '';" in rnp
           and "chiudiFoglioP2P('p2pNuovoSheet');\n  apriCassettoProfilo('accSalvadanaio');"
               in _fn_js(mini, "function apriSalvadanaioDaP2P(){")
-          and '"salvadanaio_p2p")' in _SORGENTE)
+          # EMENDATA (10 dic 2026, cantiere tutorial-sbaratto): il timbro non
+          # e' piu' l'ultimo del catalogo, quindi si cerca DENTRO il catalogo
+          and '"salvadanaio_p2p"' in re.search(r"VISTI_NOTI = \(([^)]*)\)", _SORGENTE, re.S).group(1))
 
 
     # --- 16) IL PREMIO A FASCE (7 dic 2026 sera, Andrea: «se uno compra un
@@ -255685,7 +255692,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -256927,6 +256934,197 @@ console.log(JSON.stringify({
           ".pe-card p .p2p-aspetta-riga{display:block;" in mini)
 
 
+def prove_tutorial_sbaratto():
+    """IL TUTORIAL DI $₿ARATTO (10 dic 2026, cantiere tutorial-sbaratto,
+    Andrea: «quando qualcuno apre l'app di Barattolo, gli viene mostrato
+    solamente una volta il tutorial di sbaratto», «devi solo prepararmi
+    il tutorial, non voglio lanciarlo adesso»). Il banco ESEGUE il
+    giudice dell'apertura con tutte le sue porte, le card e l'apertura
+    PURE; le sentinelle guardano la leva spenta, il timbro, le immagini
+    di casa e i fili con la navigazione e con gli altri tour. Le
+    controprove rompono una porta alla volta."""
+    print("\n[il tutorial di $₿aratto: una volta, a leva accesa]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    src = open("server.py", encoding="utf-8").read()
+    cfg = open("config_esempio.py", encoding="utf-8").read()
+
+    # --- 1) LA LEVA: SPENTA DI SERIE (l'eccezione voluta da Andrea) ------
+    prova("la leva SBARATTO_TUTORIAL_ATTIVO e' SPENTA nel codice e nell'esempio, "
+          "una storta resta spenta, arriva a /api/me e sta nel pannello",
+          [True, True, True, True, True],
+          ["except ImportError:\n    SBARATTO_TUTORIAL_ATTIVO = False\n" in src,
+           "\nSBARATTO_TUTORIAL_ATTIVO = False\n" in cfg,
+           "if not isinstance(SBARATTO_TUTORIAL_ATTIVO, bool):" in src
+           and "    SBARATTO_TUTORIAL_ATTIVO = False\n" in src,
+           'profilo["sbaratto_tutorial"] = SBARATTO_TUTORIAL_ATTIVO is True' in src,
+           '"SBARATTO_TUTORIAL_ATTIVO", SBARATTO_TUTORIAL_ATTIVO,' in src])
+    prova("...e il telefono la legge solo se e' proprio true", True,
+          "mySbarattoTutorial = me.sbaratto_tutorial === true;" in mini)
+    _cat = re.search(r"VISTI_NOTI = \(([^)]*)\)", src, re.S)
+    prova("il timbro «tour_sbaratto» e' nel catalogo del server", True,
+          bool(_cat) and '"tour_sbaratto"' in _cat.group(1))
+
+    # --- 2) LE IMMAGINI DI CASA: tre pezzi, una rotta ciascuno ----------
+    for nome, (w, h) in {"tour-sbaratto-euro.webp": (240, 253),
+                         "tour-sbaratto-bitcoin.webp": (240, 246),
+                         "tour-sbaratto-barattolo.webp": (200, 276)}.items():
+        p = os.path.join("assets", nome)
+        raw = open(p, "rb").read() if os.path.exists(p) else b""
+        prova("%s: WebP con l'alpha, %dx%d, sotto i 30 KB, con la sua rotta" % (nome, w, h),
+              [(b"RIFF", b"WEBP"), True, (w, h), True, True],
+              [(raw[:4], raw[8:12]), len(raw) > 30 and bool(raw[20] & 0x10),
+               (1 + int.from_bytes(raw[24:27], "little"), 1 + int.from_bytes(raw[27:30], "little"))
+               if len(raw) > 30 else None,
+               0 < len(raw) < 30000,
+               ('@app.get("/assets/%s")' % nome) in src
+               and ('return _asset_webp("%s")' % nome) in src])
+    usati = set(re.findall(r"(/assets/[a-z0-9-]+\.webp)",
+                           pezzo_js(mini, "let mySbarattoTutorial = false;",
+                                    "/* IL MOTORE, per ogni giro")))
+    prova("ogni immagine del tutorial ha la sua rotta (e sono quelle di casa)", [],
+          sorted(u for u in usati if '@app.get("%s")' % u not in src))
+    prova("...il maialino della pagina, il pacco di «Ordini» e i tre pezzi nuovi", 5, len(usati))
+
+    # --- 3) IL GIUDICE DELL'APERTURA, eseguito ---------------------------
+    giudice = _fn_js(mini, "function tourSbarattoSePrimaVolta(){")
+    banco_g = r"""
+let mySbarattoTutorial, tourInCorso, tourP2PInCorso, testModaleInCorso, tourSbInCorso;
+let VISTI, VIVO, VISTA, FOGLIO, SBVISTO, MONTATI, TIMBRI;
+const hintAttivi = () => true;
+const hintDismesso = id => !!VISTI[id];
+const sbarattoRiquadroVivo = () => VIVO;
+const document = {querySelector: s => s === '.view.active' ? {id: VISTA} : s === '.sheet.open' ? FOGLIO : null};
+const el = id => id === 'sbHome' ? {offsetParent: SBVISTO ? {} : null} : null;
+const montaTourSb = () => { MONTATI++; };
+const timbraVisto = id => { TIMBRI.push(id); };
+""" + giudice + r"""
+function caso(cambia){
+  mySbarattoTutorial = true; tourInCorso = tourP2PInCorso = testModaleInCorso = tourSbInCorso = false;
+  VISTI = {tour: 1}; VIVO = true; VISTA = 'view-esplora'; FOGLIO = null; SBVISTO = true; MONTATI = 0; TIMBRI = [];
+  if (cambia) cambia();
+  tourSbarattoSePrimaVolta();
+  return [MONTATI, TIMBRI.join(',')];
+}
+console.log(JSON.stringify([
+  caso(),
+  caso(() => { mySbarattoTutorial = false; }),
+  caso(() => { VISTI.tour_sbaratto = 1; }),
+  caso(() => { VISTI = {}; }),
+  caso(() => { tourInCorso = true; }),
+  caso(() => { tourP2PInCorso = true; }),
+  caso(() => { testModaleInCorso = true; }),
+  caso(() => { VIVO = false; }),
+  caso(() => { VISTA = 'view-p2p'; }),
+  caso(() => { FOGLIO = {}; }),
+  caso(() => { SBVISTO = false; })]));
+"""
+    r = _node_banco(banco_g)
+    if r is None:
+        salta("il giudice del tutorial $₿aratto", "node non c'e'")
+    else:
+        prova("IL GIUDICE: parte e timbra ALLA COMPARSA solo a leva accesa, non ancora visto, "
+              "benvenuto gia' visto e non in corsa, nessun altro tour o cartello, a chi vede "
+              "$₿aratto, dalla home senza fogli e col tasto nero in vista; sennò niente e "
+              "NESSUN timbro (si riprova alla volta dopo)",
+              [[1, "tour_sbaratto"]] + [[0, ""]] * 10, r)
+        # controprove: una porta tolta alla volta, il banco deve accorgersene
+        for vecchio, caso_n, cosa in [
+                ("if (mySbarattoTutorial !== true || ", 1, "la leva"),
+                ("  if (!hintDismesso('tour')) return;\n", 3, "il benvenuto prima"),
+                ("  if (document.querySelector('.sheet.open')) return;\n", 9, "il foglio aperto")]:
+            nuovo = "if (" if cosa == "la leva" else ""
+            rr = _node_banco(banco_g.replace(vecchio, nuovo, 1))
+            prova("controprova: senza la porta «%s» il banco diventa rosso" % cosa, True,
+                  vecchio in banco_g and isinstance(rr, list) and rr[caso_n] != [0, ""])
+
+    # --- 4) LE CARD E L'APERTURA, PURE -----------------------------------
+    banco_c = "\n".join([
+        "const viaEuroLogo = () => '<LOGO>';",
+        "const figCompraTourSb = () => '<RUOTE>', figVendeTourSb = () => '<FRECCIA>', figSalvaTourSb = () => '<MAIALE>';",
+        _fn_js(mini, "function carteTourSb(o){"),
+        _fn_js(mini, "function apreTourSbHTML(o){"),
+    ]) + r"""
+const tutte = carteTourSb({salvadanaio: true});
+const ch = carteTourSb({salvadanaio: true, chf: true, riacquisto: true});
+console.log(JSON.stringify({
+  chi: carteTourSb({}).map(c => c.chi), chiSd: tutte.map(c => c.chi),
+  fig: tutte.map(c => c.fig),
+  testi: tutte.map(c => c.eti + '|' + c.tit + '|' + c.corpo),
+  chf: ch.map(c => c.tit + '|' + c.corpo).join(' '),
+  riacquisto: [tutte[2].corpo.includes('Li ricompri a 0% nel P2P'), ch[2].corpo.includes('Li ricompri a 0% nel P2P'),
+               tutte[2].corpo.includes('Il premio lo decidi tu')],
+  apre: apreTourSbHTML({}), apreSd: apreTourSbHTML({salvadanaio: true})
+}));
+"""
+    c = _node_banco(banco_c)
+    if c is None:
+        salta("le card del tutorial $₿aratto", "node non c'e'")
+        return
+    prova("le card: chi compra e chi vende per tutti, «Se hai sats» solo col salvadanaio",
+          [["compri", "vendi"], ["compri", "vendi", "sats"]], [c.get("chi"), c.get("chiSd")])
+    prova("...gli ingranaggi SOLO in «Se compri» (Andrea: «non sempre a ingranaggi»)",
+          ["<RUOTE>", "<FRECCIA>", "<MAIALE>"], c.get("fig"))
+    t = c.get("testi") or ["", "", ""]
+    prova("I TESTI APPROVATI (10 dic 2026, 13:53): le tre card",
+          [True, True, True],
+          ["SE COMPRI|Non hai sats?<br>Paga in euro o in crypto.|" in t[0]
+           and "Scegli l\\'articolo e in cassa tocca <LOGO>. Paghi come fai sempre: bonifico istantaneo, Satispay, Revolut… o la tua crypto." in t[0].replace("'", "\\'")
+           and "🔒 Sei protetto dal deposito di garanzia di Barattolo." in t[0],
+           "SE VENDI UN ARTICOLO|Vendi anche a chi<br>non ha sats.|" in t[1]
+           and "Chi compra paga in euro, tu ricevi i tuoi sats come sempre." in t[1]
+           and "🏷️ Vuoi vendere prima? Offri tu la commissione: chi compra risparmia e sceglie te." in t[1],
+           "SE HAI SATS|Fai lavorare i tuoi sats.|" in t[2]
+           and "Mettili nel salvadanaio: chi paga in euro li compra da te, col premio che scegli tu." in t[2]
+           and "<b>0%</b>commissione" in t[2] and "<b>🔓</b>Ritiri quando vuoi" in t[2]
+           and "🔔 E ti avvisiamo quando puoi ricomprarne di più." in t[2]])
+    prova("...in franchi si legge «franchi», mai «euro»", [True, False],
+          ["Paga in franchi o in crypto." in c.get("chf", ""), " euro" in c.get("chf", "")])
+    prova("...il riacquisto a 0% solo dove c'e'; senza, il riquadro della pagina",
+          [False, True, True], c.get("riacquisto"))
+    a, asd = c.get("apre", ""), c.get("apreSd", "")
+    prova("L'APERTURA: «Da oggi c'è $₿aratto», il maialino, le monetine, «Scopri come ›» "
+          "e «Salta»; la pillola «Se hai sats» solo con la sua card",
+          [True, True, 4, True, True, False, True],
+          ["NOVITÀ" in a and "<h1>Da oggi c\\'è<LOGO></h1>".replace("\\'", "'") in a
+           and "Su Barattolo compri anche senza sats.<br>E chi ha sats ci guadagna." in a,
+           'src="/assets/sbaratto-intestazione.webp"' in a,
+           a.count('class="tsb-moneta"'),
+           "Scopri come ›" in a and 'onclick="carteTourSbVia()"' in a,
+           'onclick="chiudiTourSb()">Salta' in a,
+           "🐷 Se hai sats" in a, "🐷 Se hai sats" in asd])
+
+    # --- 5) I FILI: apertura dell'app, navigazione, gli altri tour --------
+    prova("all'apertura dell'app parte DOPO il benvenuto e prima del banner installa", True,
+          "modaleTest(() => { tourBenvenuto(); tourSbarattoSePrimaVolta(); bannerInstallaPwa(); });" in mini)
+    prova("e' uno strato del motore: la pila, la chiusura mirata e l'occhio sulla classe",
+          [True, True, True],
+          ["if (typeof tourSbInCorso !== 'undefined' && tourSbInCorso) p.push({t:'toursb', k:''});" in mini,
+           "if (s.t==='toursb') return chiudiTourSb();" in mini,
+           "if (el('tourSb')) occhio.observe(el('tourSb'), {attributes:true, attributeFilter:['class']});" in mini])
+    _ch = _fn_js(mini, "function chiudiTourSb(poi){")
+    prova("...e la bandierina cade prima della classe", True,
+          0 < _ch.find("tourSbInCorso = false;") < _ch.find("classList.remove('open', 'apre')"))
+    G = "(typeof tourSbInCorso !== 'undefined' && tourSbInCorso)"
+    prova("il tour e il giro del P2P e il banner installa non gli si aprono sopra",
+          [True, True, True],
+          ["if " + G + " return;   // il tutorial di $₿aratto" in _fn_js(mini, "function apriTourP2PSePrimaVolta(){"),
+           "if " + G + " return;   // il tutorial di $₿aratto" in _fn_js(mini, "function giroGuidatoP2P(chiesto){"),
+           "|| " + G in _fn_js(mini, "function bannerInstallaPwa(){")])
+    _ap = _fn_js(mini, "function anteprimaTourSbaratto(){")
+    prova("L'ANTEPRIMA dei moderatori: in Amministrazione, a leva spenta, e non timbra",
+          [True, False, True],
+          ['onclick="anteprimaTourSbaratto()"' in mini and "🐷 Anteprima del tutorial $₿aratto" in mini,
+           "timbraVisto" in _ap or "mySbarattoTutorial" in _ap,
+           "montaTourSb();" in _ap])
+    _av = _fn_js(mini, "function avantiTourSb(){")
+    prova("dall'ultima card si chiude e, a pagina a fuoco, parte il riflettore",
+          True, "chiudiTourSb(() => {" in _av and "avviaTour(tappeTourSb());" in _av)
+    prova("le due tappe: il tasto nero della home e la cella solo vestita da $₿aratto",
+          [True, True],
+          ["trova: () => el('sbHome')" in mini,
+           "b.dataset.vestito === 'sbaratto' ? b : null" in mini])
+
+
 def prove_amazon_barattozon():
     """AMAZON COL PREZZO BARATTOZON (7 dic 2026, cantiere amazon-link; dall'8
     dic solo il prezzo). In home la barra blu solo con un'offerta: si scrive
@@ -257973,6 +258171,7 @@ def main():
     prove_pagina_a_passi_ovunque,
     prove_bz_passi_garanzia,
     prove_amazon_barattozon,
+    prove_tutorial_sbaratto,
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_salvadanaio_onchain,

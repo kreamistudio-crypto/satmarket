@@ -33153,6 +33153,13 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
    `/assets/swap-intestazione.webp` (le due monete ₿ e ⚡ in testa allo
    Swap, 8 dic 2026, stessa vetrina e stessa ricetta del pacco; 550x360,
    ~41 KB, WebP con trasparenza),
+   `/assets/tour-sbaratto-euro.webp`, `/assets/tour-sbaratto-bitcoin.webp`
+   e `/assets/tour-sbaratto-barattolo.webp` (10 dic 2026: l'euro, il ₿ e
+   il barattolo col lucchetto scontornati dalle immagini di casa — la
+   coppia di «I miei scambi», lo Swap, l'icona dell'app — per le card del
+   tutorial di $₿aratto; 240/240/200 px di larghezza, 14-18 KB, WebP con
+   trasparenza, una rotta per file via `_asset_webp`; vedi CANTIERI, «Il
+   tutorial di $₿aratto all'apertura»),
    `/assets/italia-punti.svg` (la sagoma dell'Italia della mappa del
    contanti, 31 ott 2026: un puntino per casella di griglia con almeno
    un comune, 29 KB, fatta da `genera_mappa_italia.py` su

@@ -2061,6 +2061,13 @@ P2P_INTERVALLO_MONETE = True
 # link resta sul telefono: il server non apre niente di Amazon. Accesa di
 # serie; False toglie la card.
 BZ_AMAZON_ATTIVO = True
+# IL TUTORIAL DI $₿ARATTO (10 dic 2026, cantiere tutorial-sbaratto): a chi
+# apre l'app e vede $₿aratto, una volta sola, «Da oggi c'e' $₿aratto» con le
+# card per chi compra, chi vende e chi ha sats, e due tappe col riflettore.
+# SPENTA DI SERIE (eccezione voluta da Andrea alla regola delle leve accese:
+# il tutorial e' pronto, il lancio lo decide lui); True lo fa partire. I
+# moderatori lo provano prima da Amministrazione, «Anteprima».
+SBARATTO_TUTORIAL_ATTIVO = False
 # GLI ORDINI P2P IN FRANCHI SVIZZERI (14 nov 2026, cantiere p2p-chf,
 # Andrea: «abbiamo stretto una collaborazione con Lugano»). Accanto agli
 # ordini in euro e in USDT, ordini Mostro in CHF: la garanzia resta la

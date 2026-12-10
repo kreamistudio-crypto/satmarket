@@ -50808,6 +50808,14 @@ def _leve_stato():
                          "di un prodotto Amazon e vede quanto spende con "
                          "Barattozon",
                   spento="la card non c'è; Barattozon resta com'è"),
+            # IL TUTORIAL DI $₿ARATTO (10 dic 2026, cantiere tutorial-sbaratto)
+            _leva("Tutorial «Da oggi c'è $₿aratto» all'apertura",
+                  "SBARATTO_TUTORIAL_ATTIVO", SBARATTO_TUTORIAL_ATTIVO,
+                  acceso="chi apre l'app e vede $₿aratto trova una volta "
+                         "sola il tutorial: chi compra, chi vende, chi ha "
+                         "sats",
+                  spento="il tutorial non parte; i moderatori lo vedono "
+                         "con «Anteprima» in Amministrazione"),
             # L'INTERVALLO NELLE MONETE (7 dic 2026, cantiere range-monete)
             _leva("Intervallo «da… a…» negli ordini in moneta",
                   "P2P_INTERVALLO_MONETE", P2P_INTERVALLO_MONETE,
@@ -71211,6 +71219,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # ...e la card «Amazon col prezzo Barattozon» in home (7 dic 2026,
     # cantiere amazon-link): la sua leva d'emergenza
     profilo["bz_amazon"] = BZ_AMAZON_ATTIVO is True
+    # ...e il tutorial di $₿aratto all'apertura (10 dic 2026, cantiere
+    # tutorial-sbaratto): la sua leva, spenta di serie
+    profilo["sbaratto_tutorial"] = SBARATTO_TUTORIAL_ATTIVO is True
     # ...e l'interruttore «₿ Bitcoin only» del Filtro (18 nov 2026,
     # cantiere bitcoin-only): la leva lo OFFRE, la scelta sta nel telefono
     profilo["p2p_bitcoin_only"] = bool(P2P_BITCOIN_ONLY_ATTIVO)
@@ -74502,7 +74513,9 @@ VISTI_NOTI = ("tour", "tour_p2p", "cartello", "notizie", "condcat", "checklistvi
               "p2p_home_via", "p2p_home_su",
               # la riga 💡 del salvadanaio di vendita nel foglio «Pubblica»
               # di «Vendi BTC», 7 dic 2026 sera: «Non ora» e' della persona
-              "salvadanaio_p2p")
+              "salvadanaio_p2p",
+              # il tutorial di $₿aratto all'apertura, 10 dic 2026: una volta
+              "tour_sbaratto")
 
 
 def _visti_leggi(grezzo) -> dict:
@@ -141700,6 +141713,23 @@ if not isinstance(BZ_AMAZON_ATTIVO, bool):
           "spenta", flush=True)
     BZ_AMAZON_ATTIVO = False
 
+# IL TUTORIAL DI $₿ARATTO (10 dic 2026, cantiere tutorial-sbaratto, Andrea:
+# «devi solo prepararmi il tutorial, non voglio lanciarlo adesso»): a chi
+# apre l'app e vede $₿aratto, UNA volta sola, l'apertura «Da oggi c'è
+# $₿aratto», le card per chi compra, chi vende e chi ha sats, e due tappe
+# col riflettore. SPENTA DI SERIE, ed e' l'eccezione voluta alla regola
+# del 14 nov (Andrea l'ha chiesta cosi'): si accende dal pannello «⚙️ Le
+# leve» il giorno del lancio. I moderatori la provano prima con
+# «Anteprima del tutorial $₿aratto» in Amministrazione, a leva spenta.
+try:
+    from config import SBARATTO_TUTORIAL_ATTIVO
+except ImportError:
+    SBARATTO_TUTORIAL_ATTIVO = False
+if not isinstance(SBARATTO_TUTORIAL_ATTIVO, bool):
+    print("[sbaratto] SBARATTO_TUTORIAL_ATTIVO non e' True/False: il "
+          "tutorial resta spento", flush=True)
+    SBARATTO_TUTORIAL_ATTIVO = False
+
 try:
     from config import P2P_INTERVALLO_MONETE
 except ImportError:
@@ -151043,6 +151073,28 @@ def asset_sbaratto_intestazione():
     return FileResponse("assets/sbaratto-intestazione.webp",
                         media_type="image/webp",
                         headers={"Cache-Control": "public, max-age=86400"})
+
+
+# IL TUTORIAL DI $₿ARATTO (10 dic 2026, cantiere tutorial-sbaratto,
+# Andrea: «usa le immagini che ci sono già nell'app, così questi disegni
+# risultano familiari per tutti»): tre pezzi scontornati presi dalle
+# immagini di casa — l'euro dalla coppia di «I miei scambi», il ₿ dallo
+# Swap, il barattolo col lucchetto dall'icona dell'app — che il telefono
+# posa sulle ruote della card «Se compri» e sulla freccia di «Se vendi».
+# Una rotta per file, il nome lo scrive il server (regola 3).
+@app.get("/assets/tour-sbaratto-euro.webp")
+def asset_tour_sbaratto_euro():
+    return _asset_webp("tour-sbaratto-euro.webp")
+
+
+@app.get("/assets/tour-sbaratto-bitcoin.webp")
+def asset_tour_sbaratto_bitcoin():
+    return _asset_webp("tour-sbaratto-bitcoin.webp")
+
+
+@app.get("/assets/tour-sbaratto-barattolo.webp")
+def asset_tour_sbaratto_barattolo():
+    return _asset_webp("tour-sbaratto-barattolo.webp")
 
 
 # LE COPPIE DELLE CARD P2P E IL BANNER CON TUTTE LE MONETE (13 nov 2026,
