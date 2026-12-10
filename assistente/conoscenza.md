@@ -440,6 +440,8 @@ Pagare l'abbonamento con Satispay (dal 7 dicembre 2026): alcuni negozi che vendo
 <!-- pezzo libro-063 | libro -->
 ## Libro · Vendere nel mercatino (15/26)
 
+«Bitcoin ON» (scritto anche «Bitcoin On» o «bitcoin on»: NON è il bitcoin on-chain): è il canale Telegram privato di AndreAI, il canale di finanza e Bitcoin del fondatore di Barattolo. Su YouTube costa 50 € al mese, su Barattolo 25 € al mese. Si compra dall'annuncio del negozio AndreAI: nella Mini App https://t.me/ilbarattolobot?startapp=annuncio_3356, dal browser https://barattolo.store/annuncio/3356. Si paga in sats con «Acquista» oppure con Satispay (il tasto sotto «Acquista»); dopo il pagamento arriva il link personale per entrare nel canale, e tutto il resto (rinnovo, promemoria, uscita) è quello degli abbonamenti ai canali Telegram qui sopra. Se qualcuno chiede «dove trovo bitcoin on?» o «come entro in Bitcoin On», parla di questo canale, non dell'on-chain.
+
 Chi vende contenuti digitali può aggiungere all'annuncio le domande da fare a chi compra (testo breve, elenco a tendina, email, sì/no), obbligatorie o facoltative; nome, cognome ed email si aggiungono con un tocco. Il numero di telefono non si può chiedere.
 
 I codici pronti (per gli annunci a codice online): nella scheda dell'annuncio, «🔑 Codici pronti» apre un foglio dove incolli i codici o i link, uno per riga, e tocchi «🔑 Aggiungi i codici». Quando qualcuno paga, Barattolo gliene consegna uno da solo, senza aspettare chi vende, e i pezzi dell'annuncio diventano quanti codici pronti ci sono. Il foglio dice solo quanti ne restano (i codici non si rileggono), e «Togli i codici non consegnati» li ritira.
@@ -864,6 +866,8 @@ Ricevere o pagare su un'altra rete (se nei NUMERI DI OGGI «P2P su un'altra rete
 
 <!-- pezzo libro-124 | libro -->
 ## Libro · Bitcoin on-chain (1/4)
+
+(Chi chiede di «Bitcoin ON» o «bitcoin on» senza il trattino di solito intende il canale Telegram privato di AndreAI, non l'on-chain: vedi «Bitcoin ON» negli abbonamenti ai canali, annuncio https://t.me/ilbarattolobot?startapp=annuncio_3356.)
 
 Oltre a Lightning, alcune funzioni usano i bitcoin «on-chain», cioè sulla rete principale di Bitcoin: la moneta arancione ₿ le indica in tutta l'app. Quali sono accese, e per chi, lo dicono i NUMERI DI OGGI: una funzione spenta lì non c'è.
 
