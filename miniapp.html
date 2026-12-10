@@ -12434,7 +12434,18 @@
   .seller.cine .sfilza .medaglia.piu{color:#E9D2B0;font-size:12px;font-weight:800}
   /* LA RIGA DELLE ICONE: il pallino Nostr e i distintivi, sotto le stelle */
   .seller.cine .cine-icone{display:flex;align-items:center;gap:6px;margin-top:5px;line-height:1}
-  .seller.cine .cine-icone .ico-nostr{width:15px;height:15px;display:block}
+  /* IL PALLINO NOSTR COL SUO TONDINO (10 dic 2026, Andrea dalla scheda
+     annuncio: «perché il badge Nostr non ha il contorno come tutti gli
+     altri?»): lo stesso tondino col filo delle medaglie accanto, e il
+     pallino viola dentro, un po' piu' piccolo perche' ci stia comodo.
+     La classe la mette badgeNostr; fuori dalla card cinema non veste
+     niente, e il pallino resta com'era. */
+  .seller.cine .cine-icone .badge-nostr{width:24px;height:24px;border-radius:50%;flex:none;
+    display:inline-grid;place-items:center;
+    background:rgba(255,200,120,.10);box-shadow:inset 0 0 0 1px rgba(255,200,120,.16)}
+  .seller.cine .cine-icone .ico-nostr{width:14px;height:14px;display:block}
+  .seller.cine.mini .cine-icone .badge-nostr{width:21px;height:21px}
+  .seller.cine.mini .cine-icone .ico-nostr{width:12.5px;height:12.5px}
   .seller.cine .cine-icone .sfilza{margin-left:0}
   /* «Lv. 3» accanto al nome, prima dei distintivi (8 dic 2026): quel che
      di te vede chi guarda da fuori */
@@ -47240,7 +47251,7 @@ const etichettaNostr = testo => ICO_NOSTR + ' ' + testo;
    Il `title` resta sullo SPAN (l'SVG e' aria-hidden), e i tre
    titoli sono letterali di casa: mai una virgoletta dentro. */
 const badgeNostr = (titolo, spento) =>
-  ' <span title="' + titolo + '"'
+  ' <span class="badge-nostr" title="' + titolo + '"'
   + (spento ? ' style="opacity:.45"' : '') + '>'
   + ICO_NOSTR + '</span>';
 
