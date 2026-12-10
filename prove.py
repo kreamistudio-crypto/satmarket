@@ -254762,9 +254762,13 @@ console.log(JSON.stringify(out));
           "const CELLA_SBARATTO = CELLA_SALVADANAIO_IC + '$₿aratto';\n" in mini)
     serv = mini[mini.index('<div class="view" id="view-servizi">'):]
     serv = serv[:serv.index('<div class="view" id="view-sbaratto">')]
-    prova("la pagina dei servizi: titolo «Servizi», il ✕ e il mosaico", (True, True, True),
+    # (10 dic 2026, Andrea: «toglila anche lì») niente tondo ✕, come la
+    # pagina $₿aratto: si esce dalla barra in basso
+    prova("la pagina dei servizi: titolo «Servizi», niente ✕ e il mosaico", (True, False, True),
           ("<h2>Servizi</h2>" in serv, 'onclick="navIndietro()"' in serv,
            'id="serviziMosaico"' in serv))
+    prova("...e il tondo ✕ non c'e' piu' da nessuna parte", 0,
+          mini.count("sb-pag-chiudi"))
     prova("...si ridisegna a ogni ingresso, e accende la quarta cella", (True, True),
           ("  if (view==='servizi') renderServizi();" in mini,
            "view === 'sbaratto' || view === 'servizi'" in voce))

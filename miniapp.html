@@ -13264,11 +13264,9 @@
      altrove (›) e non di chi apre (▾). */
   .grp-sb.sb-pagina{margin-top:14px}
   .grp-sb.sb-pagina>.grp-b{padding-top:12px}
-  /* il tondo ✕ che torna indietro: nella pagina dei Servizi (dalla
-     pagina $₿aratto e' uscito il 10 dic 2026: c'e' la barra in basso) */
-  .sb-pag-chiudi{display:flex;align-items:center;justify-content:center;width:38px;height:38px;
-    margin:10px var(--pad) 0;padding:0;border-radius:50%;border:1px solid var(--line);
-    background:var(--card);color:var(--ink);font:inherit;font-size:17px;font-weight:800;cursor:pointer}
+  /* il tondo ✕ che tornava indietro non c'e' piu' (10 dic 2026, Andrea:
+     «tanto sta già nella nav»): ne' qui ne' nei Servizi, si esce dalla
+     barra in basso */
   /* senza il tondo ✕ sopra (10 dic 2026) la vetrina scende quanto basta
      perche' il maialino, che esce dal bordo, non tocchi la cima */
   .sb-scena{margin-top:44px}
@@ -13281,7 +13279,6 @@
      salvadanaio è troppo grosso ed è troppo a destra») */
   .servizi-testa{display:flex;align-items:center;justify-content:space-between;margin:10px var(--pad) 0}
   .servizi-testa h2{margin:0;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:28px;color:var(--ink)}
-  .servizi-testa .sb-pag-chiudi{margin:0}
   .servizi-mosaico{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:16px var(--pad) 0}
   .servizio-card{position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;
     min-height:172px;padding:14px;border-radius:24px;border:1px solid rgba(255,255,255,.08);text-align:left;
@@ -20213,8 +20210,9 @@ document.getElementById('cartello')?.remove();</script>
        servizio (vedi `SERVIZI`); col servizio solo la cella apre dritta
        la pagina $₿aratto -->
   <div class="view" id="view-servizi">
-    <div class="servizi-testa"><h2>Servizi</h2>
-      <button type="button" class="sb-pag-chiudi" onclick="navIndietro()" aria-label="Chiudi">✕</button></div>
+    <!-- niente tondo ✕ (10 dic 2026, come la pagina $₿aratto): si esce
+         dalla barra in basso -->
+    <div class="servizi-testa"><h2>Servizi</h2></div>
     <div class="servizi-mosaico" id="serviziMosaico"></div>
   </div>
   <div class="view" id="view-sbaratto">
