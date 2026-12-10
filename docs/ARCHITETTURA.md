@@ -38865,6 +38865,28 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   spedire entro …» / «Il venditore spedisce entro …» / «Spedito …» sul
   passo della spedizione (`rigaSpedito`). Prove: `prove_spedisci_entro`
   e `collaudo_spedisci_entro`.
+  I GIORNI DICHIARATI NELL'ANNUNCIO (10 dic 2026, cantiere giorni-
+  spedizione): la colonna `annunci.giorni_spedizione` (0 = di serie, solo
+  `GIORNI_SPEDIZIONE_SCELTE` 7/10/14/21/30, via
+  `giorni_spedizione_da_payload`: fuori elenco 0, mai un 400; senza
+  spedizione 0; in modifica la chiave assente non tocca) si COPIA su
+  `ordini.giorni_spedizione` quando l'ordine nasce
+  (`_timbra_giorni_spedizione`, nelle quattro nascite: mono, set/
+  carrello col massimo delle righe, asta, on-chain), cosi' cambiare
+  l'annuncio non sposta un ordine fatto. `spedire_entro(..., giorni)` e
+  la finestra di `sollecita_venditori_fermi` usano
+  `giorni_spedizione_vivi`: il piu' lungo fra la leva di serie e i
+  giorni dell'ordine — data e primo squillo restano lo stesso giorno.
+  Leva `GIORNI_SPEDIZIONE_ANNUNCIO` (accesa di serie): spenta, la
+  vetrina dà 0 (si legge all'avvio, dentro `CAMPI_VETRINA`), il giudice
+  e il promemoria tornano di serie, e /api/me spegne la tendina
+  (`giorni_spedizione_annuncio`, con `promemoria_spedizione_giorni`
+  per la prima voce e per nascondere le scelte che non la superano).
+  Nel telefono: `#sellGiorniSped` in Vendi (`aggiornaGiorniSped`),
+  «⏳ Spedisce entro N giorni dal pagamento» in «🚚 Info di spedizione»
+  (`righeInfoSpedizione`) e fra le note della cassa sulla via casa/punto
+  (`giorniSpedCassa`). Prove: `prove_spedisci_entro` e
+  `collaudo_giorni_spedizione`.
 
 - LA SERIE DEI GIORNI 🔥 (17 nov 2026, cantiere serie-giorni; richiesta
   di Andrea, sul modello di Ditto). Quanti giorni DI FILA una persona

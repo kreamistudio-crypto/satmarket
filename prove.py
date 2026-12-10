@@ -3207,7 +3207,8 @@ def prove_disarmo():
     # stessa di `spedire_entro`, il giorno promesso a chi vende
     prova("venditore fermo: ancora immutabile, non `aggiornato`", True,
           "(CASE WHEN o.pagato_il > 0 THEN o.pagato_il \"\n"
-          "            \"ELSE o.creato END) + ?" in ven
+          "            \"ELSE o.creato END) + MAX(?, o.giorni_spedizione * ?)"
+          in ven
           and "o.aggiornato" not in ven)
     # 25: contatore SUO, o al primo giro dopo la spedizione il
     # compratore si troverebbe la sua popolazione gia' al tetto
@@ -20813,7 +20814,10 @@ def prove_spedisci_entro():
 
     # --- 1) il giudice della data --------------------------------
     G = 86400
-    amb = {"PROMEMORIA_SPEDIZIONE_GIORNI": 5}
+    amb = {"PROMEMORIA_SPEDIZIONE_GIORNI": 5,
+           "GIORNI_SPEDIZIONE_ANNUNCIO": True,
+           "GIORNI_SPEDIZIONE_SCELTE": (7, 10, 14, 21, 30)}
+    exec(pezzo("giorni_spedizione_vivi"), amb)
     exec(pezzo("spedire_entro"), amb)
     se = amb["spedire_entro"]
     prova("spedizione pagata: il pagamento piu' i giorni del promemoria",
@@ -20829,13 +20833,48 @@ def prove_spedisci_entro():
            for st in ("creato", "shipped", "dispute")])
     prova("...ne' col punto di ritiro contestato (la palla e' di chi "
           "compra)", 0, se("locked", "spedizione", 5000, 1000, 77))
+    # «⏳ SPEDISCO ENTRO» (10 dic 2026, cantiere giorni-spedizione): i
+    # giorni dell'annuncio, copiati sull'ordine, spostano la data
+    prova("giorni dell'annuncio: la data si sposta coi giorni promessi",
+          5000 + 10 * G, se("locked", "spedizione", 5000, 1000, 0, 10))
+    prova("...mai prima dei giorni di serie (piu' corto non anticipa)",
+          5000 + 5 * G, se("locked", "spedizione", 5000, 1000, 0, 3))
+    prova("...e una stringa storta vale di serie", 5000 + 5 * G,
+          se("locked", "spedizione", 5000, 1000, 0, "x"))
+    prova("...col punto contestato tace lo stesso", 0,
+          se("locked", "spedizione", 5000, 1000, 77, 10))
+    amb["GIORNI_SPEDIZIONE_ANNUNCIO"] = False
+    prova("...e con la leva dell'annuncio spenta tornano di serie",
+          5000 + 5 * G, se("locked", "spedizione", 5000, 1000, 0, 10))
+    amb["GIORNI_SPEDIZIONE_ANNUNCIO"] = True
+    exec(pezzo("giorni_spedizione_da_payload"), amb)
+    gp = amb["giorni_spedizione_da_payload"]
+    prova("il form: senza chiave non tocca, fuori elenco 0, senza "
+          "spedizione 0", [None, 10, 0, 0, 0, 14],
+          [gp({}, "spedizione"), gp({"giorni_spedizione": 10}, "spedizione"),
+           gp({"giorni_spedizione": 9}, "spedizione"),
+           gp({"giorni_spedizione": "x"}, "entrambe"),
+           gp({"giorni_spedizione": 10}, "ritiro"),
+           gp({"giorni_spedizione": "14"}, "entrambe")])
+    # CONTROPROVA: un giudice che dimentica i giorni deve diventare rosso
+    rotto = dict(amb)
+    exec(pezzo("spedire_entro").replace(
+        "giorni_spedizione_vivi(giorni)", "PROMEMORIA_SPEDIZIONE_GIORNI"),
+        rotto)
+    prova("controprova: il giudice senza i giorni li perde", True,
+          rotto["spedire_entro"]("locked", "spedizione", 5000, 1000, 0, 10)
+          != 5000 + 10 * G)
     amb["PROMEMORIA_SPEDIZIONE_GIORNI"] = 0
     prova("...ne' con la leva del promemoria spenta", 0,
           se("locked", "spedizione", 5000, 1000))
-    prova("il promemoria al venditore usa la STESSA ancora", True,
+    ven = pezzo("sollecita_venditori_fermi")
+    prova("il promemoria al venditore usa la STESSA ancora e gli stessi "
+          "giorni", True,
           "(CASE WHEN o.pagato_il > 0 THEN o.pagato_il \"\n"
-          "            \"ELSE o.creato END) + ?"
-          in pezzo("sollecita_venditori_fermi"))
+          "            \"ELSE o.creato END) + MAX(?, o.giorni_spedizione * ?)"
+          in ven and "GIORNI_SPEDIZIONE_ANNUNCIO is True) else 0" in ven)
+    prova("i giorni si copiano sull'ordine in tutte e quattro le nascite",
+          4, _SORGENTE.count("    _timbra_giorni_spedizione(con, "))
     inc = pezzo("_incassa_ordine")
     prova("il timbro del pagamento sta nel CAS dell'incasso", True,
           "UPDATE ordini SET stato='locked', pagato_il=?, aggiornato=? "
@@ -38714,6 +38753,7 @@ def _censimento(acceso, dopo=None):
                  "PROTEZIONE_PERCENTO", "TETTO_SATS_ANNUNCIO",
                  "SOLLECITO_INCASSO_GIORNI", "PROMEMORIA_CONFERMA_GIORNI",
                  "PROMEMORIA_SPEDIZIONE_GIORNI", "PROMEMORIA_DIGITALE_ORE",
+                 "GIORNI_SPEDIZIONE_ANNUNCIO",
                  "REVISIONE_SOLLECITO_GIORNI", "FERIE_PREAVVISO_ORE",
                  "FERIE_PROGRAMMATE", "FERIE_AVVISO_GIORNI",
                  "GIORNI_DATA_ANNUNCIO", "ORE_CAMBIO_VALIDO",
@@ -63419,6 +63459,7 @@ LEVE_NEL_LIBRO = {
     "CLASSIFICA_CLIENTI_ATTIVA": "«🏆 I tuoi clienti»",
     "FERIE_ATTIVE": "«🌴 Negozio in ferie»",
     "FERIE_PROGRAMMATE": "Le ferie programmate",
+    "GIORNI_SPEDIZIONE_ANNUNCIO": "la tendina «⏳ Spedisco entro»",
     "BANNER_NEGOZIO_ATTIVO": "cassetto del banner",
     "PROMOZIONI_ATTIVE": "Le promozioni a pagamento",
     "MENSOLA_PIU_AMATI": "I più amati sulla mensola",

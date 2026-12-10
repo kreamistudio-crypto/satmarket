@@ -381,6 +381,9 @@ PROMEMORIA_CONFERMA_MAX = 3  # promemoria ignorati prima che il caso
 PROMEMORIA_SPEDIZIONE_GIORNI = 5  # ordine 'locked' col pacco mai partito:
                              # dopo quanti giorni dal pagamento parte il
                              # primo squillo al venditore (0 = spento)
+GIORNI_SPEDIZIONE_ANNUNCIO = True  # «⏳ Spedisco entro» nel form Vendi:
+                             # chi vende allunga quei giorni (7-30) per il
+                             # suo annuncio; spenta = tutti di serie
 PROMEMORIA_DIGITALE_ORE = 48 # idem per il codice online mai consegnato:
                              # ore, non giorni — un codice si manda subito
 PROMEMORIA_BUSTA_GIORNI = 3  # spedizione a un punto, istruzioni NON

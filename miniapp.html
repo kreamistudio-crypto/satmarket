@@ -20520,6 +20520,23 @@ document.getElementById('cartello')?.remove();</script>
         <div class="sats-input"><input id="sellSpedExtra" type="number" inputmode="numeric" placeholder="0" oninput="aggiornaSpedHint()"><span class="suffix" id="sellSpedExtraCur" style="pointer-events:none">sats</span></div>
         <div style="margin-top:6px;font-size:12px;color:var(--muted);font-weight:600;line-height:1.4">Il primo pezzo costa il prezzo qui sopra; ogni pezzo in più aggiunge questa cifra. Lascia vuoto se spedisci tutto in un pacco solo.</div>
         <div id="sellSpedExtraHint" style="display:none;margin-top:6px;font-size:12px;color:var(--sats-text);font-weight:700;line-height:1.4"></div></div>
+      <!-- «⏳ SPEDISCO ENTRO» (10 dic 2026, cantiere giorni-spedizione):
+           un venditore aveva scritto in descrizione «spedisco fra 10
+           giorni» e l'ordine gli diceva «Da spedire entro» cinque giorni
+           dopo. Qui lo dice al form: chi compra lo legge prima di
+           pagare, e la data dell'ordine col primo promemoria si spostano
+           insieme. La prima voce e' quella di serie, col numero della
+           leva del server (`aggiornaGiorniSped`); solo scelte piu'
+           lunghe. -->
+      <div class="field" id="sellGiorniSpedField" style="display:none"><label>⏳ Spedisco entro</label>
+        <select id="sellGiorniSped">
+          <option value="">5 giorni (di solito)</option>
+          <option value="7">7 giorni</option>
+          <option value="10">10 giorni</option>
+          <option value="14">14 giorni</option>
+          <option value="21">21 giorni</option>
+          <option value="30">30 giorni</option>
+        </select></div>
       <div class="field" id="sellTagliaField" style="display:none"><label>Taglia del pacco</label>
         <select id="sellTaglia" hidden>
           <option value="">Scegli la taglia…</option>
@@ -25331,6 +25348,9 @@ function mapListing(a){
     /* «Spedisco solo al locker / punto di ritiro» (8 dic 2026): toglie
        la strada a un indirizzo — vedi soloPuntoVivo */
     soloPunto:!!a.solo_punto,
+    /* «⏳ Spedisco entro N giorni» (10 dic 2026, cantiere giorni-
+       spedizione): 0 = di serie. Il server manda 0 a leva spenta. */
+    giorniSped:Number(a.giorni_spedizione)||0,
     /* le reti di locker/punti a cui il venditore consegna davvero (26 nov
        2026): le giudica il SERVER (`reti_punto`, il giudice della cassa)
        e qui si mostrano soltanto. Assente = server di ieri = nessuna
@@ -37970,6 +37990,10 @@ function righeInfoSpedizione(l){
   const sg = (spedisce(l) && !asta)
     ? regolaSpedGratis(l.spedGratisSats, l.spedGratisEur, l.spedGratisValuta) : null;
   if (out.length && sg) out.push(`<li>${etichettaSpedGratis(sg)}</li>`);
+  /* «⏳ Spedisce entro» (10 dic 2026, cantiere giorni-spedizione): la
+     promessa di chi vende, letta PRIMA di pagare */
+  if (spedisce(l) && l.giorniSped > 0)
+    out.push(`<li>⏳ Spedisce entro ${l.giorniSped} giorni dal pagamento</li>`);
   return out;
 }
 function infoSpedizioneScheda(l){
@@ -42052,6 +42076,12 @@ function renderAcquisto(){
      cartello su una porta murata. */
   if (d.via==='digitale')
     note += `<div class="acq-nota">💾 Un codice, una volta rivelato, non torna indietro: hai <b>${TEMPI.confermaDig} ore</b> per aprire una disputa, poi l'acquisto è definitivo.</div>`;
+  /* «⏳ SPEDISCE ENTRO» (10 dic 2026, cantiere giorni-spedizione): la
+     stessa riga della scheda, sulla spedizione scelta. Nel carrello
+     vale il pezzo piu' lento, come sull'ordine (`_timbra_giorni_spedizione`). */
+  const gSped = giorniSpedCassa(d);
+  if (gSped > 0 && (d.via==='casa' || d.via==='punto'))
+    note += `<div class="acq-nota">⏳ Spedisce entro <b>${gSped} giorni</b> dal pagamento</div>`;
   /* E CON LEI LA RIGA CHE SPIEGAVA LA CONVERSIONE (ago 2026, stessa
      decisione): era la didascalia di un segno che il ≈ dice gia' da
      se', accanto a ogni cifra che lo porta. IL ≈ NON SI TOCCA —
@@ -42696,6 +42726,16 @@ function rigaRicordaPunto(d, rete){
    NUDA, senza emoji: la lingua e' quella della riga del Profilo, e il
    riquadro che la ospita ha gia' il locker della via — la stessa
    ragione per cui il bottone e la riga compatta non ne portano. */
+/* PURA sui dati: i giorni di spedizione promessi per la cassa aperta
+   (10 dic 2026). Il mono legge il suo annuncio, il carrello il piu'
+   alto fra i pezzi scelti; 0 = di serie, e la cassa tace. */
+function giorniSpedCassa(d){
+  if (!d) return 0;
+  const trova = id => listings.find(x => x.id === id)
+    || myListings.find(x => x.id === id);
+  const ids = d.tipo === 'set' ? [...setScelte.keys()] : [d.annuncioId];
+  return Math.max(0, ...ids.map(id => Number((trova(id) || {}).giorniSped) || 0));
+}
 function rigaPuntoAltrove(d, reti){
   if (DEMO || VETRINA) return '';
   if (!reti.length) return '';
@@ -75355,6 +75395,20 @@ const ESENZIONI_ETICHETTA = [['fresco','Frutta, verdura o prodotto non lavorato'
   ['artigiano','Artigianale, in piccole quantità, venduto da chi lo fa']];
 /* la leva viva, da /api/me: nasce accesa come nel server */
 let etichettaAttiva = true;
+/* «⏳ Spedisco entro» (10 dic 2026): la leva viva e i giorni di serie
+   del server (PROMEMORIA_SPEDIZIONE_GIORNI), da /api/me */
+let giorniSpedAttiva = true, giorniSpedSerie = 5;
+/* La prima voce dice i giorni di serie VERI, e le scelte che non li
+   superano spariscono: il server non le userebbe (`giorni_spedizione_vivi`
+   prende il piu' lungo), e dirle sarebbe una promessa a vuoto. */
+function aggiornaGiorniSped(){
+  const sel = el('sellGiorniSped'); if (!sel) return;
+  for (const o of sel.options) {
+    if (o.value === '') o.textContent = giorniSpedSerie + ' giorni (di solito)';
+    else o.hidden = o.disabled = Number(o.value) <= giorniSpedSerie;
+  }
+  if (sel.value && Number(sel.value) <= giorniSpedSerie) sel.value = '';
+}
 /* (23 nov 2026) il «🙈 Nascondi dalla vetrina»: nasce SPENTO qui e lo
    accende solo un true del server — un server di ieri non ha la rotta */
 let nascondiAttivo = false;
@@ -75923,6 +75977,13 @@ function aggiornaConsegnaForm(){
   if (el('sellSpedExtraField'))
     el('sellSpedExtraField').style.display =
       (sped && !asta && !editandoNostr) ? '' : 'none';
+  /* «⏳ Spedisco entro» (10 dic 2026): a chi spedisce, anche all'asta,
+     solo se la leva del server e' viva */
+  if (el('sellGiorniSpedField')) {
+    el('sellGiorniSpedField').style.display =
+      (sped && !editandoNostr && giorniSpedAttiva) ? '' : 'none';
+    aggiornaGiorniSped();
+  }
   /* il promemoria dei corrieri: solo a chi spedisce e non li ha
      dichiarati (in DEMO il catalogo non arriva e la riga tace).
      E' la stessa condizione del foglio, meno il tetto: quando il
@@ -76169,6 +76230,10 @@ function consegnaPayload(){
       out.spedizione_extra_eur = eurCampo('sellSpedExtra');
     else out.spedizione_extra_sats = parseInt(el('sellSpedExtra')?.value)||0;
   }
+  /* «⏳ Spedisco entro» (10 dic 2026): la chiave viaggia solo a leva
+     viva; vuoto = 0 = di serie. Senza spedizione l'azzera il server. */
+  if (giorniSpedAttiva && el('sellGiorniSped'))
+    out.giorni_spedizione = parseInt(el('sellGiorniSped').value) || 0;
   return out;
 }
 
@@ -76267,6 +76332,9 @@ function riempiFormDa(l){
       ? (l.spedExtraEur>0 ? l.spedExtraEur : (l.spedExtra||0)) : 0;
     el('sellSpedExtra').value = ex > 0 ? ex : '';
   }
+  /* i giorni di spedizione (10 dic 2026): '' = di serie */
+  if (el('sellGiorniSped'))
+    el('sellGiorniSped').value = l.giorniSped > 0 ? String(l.giorniSped) : '';
   aggiornaSpedCampo();
   sellFoto = []; fotoAttuali = (l.photos||[]).slice();
   didascaliaDi.clear(); fotoNomeDi.clear();
@@ -76388,7 +76456,7 @@ function annullaModifica(){
   editandoNostr = false;
   consegnaFirmata = false;
   ['sellTitle','sellPrice','sellZone','sellDesc','sellSped',
-   'sellSpedPunto','sellSpedExtra','sellQta'].forEach(i=>{ if (el(i)) el(i).value=''; });
+   'sellSpedPunto','sellSpedExtra','sellQta','sellGiorniSped'].forEach(i=>{ if (el(i)) el(i).value=''; });
   svuotaZoneIntl();
   el('sellTaglia').value = '';
   el('sellCond').value = '';
@@ -77661,7 +77729,7 @@ async function publish(){
   { const zPub = (el('sellZone')?.value || '').trim();
     if (zPub) myZonaVendi = zPub; }
   ['sellTitle','sellPrice','sellZone','sellDesc','sellSped',
-   'sellSpedPunto','sellSpedExtra','sellQta'].forEach(i=>{ if (el(i)) el(i).value=''; });
+   'sellSpedPunto','sellSpedExtra','sellQta','sellGiorniSped'].forEach(i=>{ if (el(i)) el(i).value=''; });
   svuotaZoneIntl();
   el('sellTaglia').value = '';
   el('sellCond').value = '';
@@ -145552,6 +145620,11 @@ async function avvia(){
     etichettaAttiva = me.etichetta_alimenti !== false;
     etichettaObbligatoria = me.etichetta_obbligatoria === true;
     nascondiAttivo = me.nascondi_annuncio === true;
+    /* (10 dic 2026) «⏳ Spedisco entro»: accesa di serie, solo un false
+       esplicito la spegne; i giorni di serie dalla leva del server */
+    giorniSpedAttiva = me.giorni_spedizione_annuncio !== false;
+    giorniSpedSerie = Number(me.promemoria_spedizione_giorni) || 5;
+    aggiornaGiorniSped();
     renderEtichettaForm();
     aggiornaBottoneMM();
     astaLeve = me.asta_leve || null;

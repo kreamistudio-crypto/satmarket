@@ -1608,8 +1608,70 @@ except ImportError:
                                        # corta dei 10 giorni di ieri
 
 
+# «⏳ SPEDISCO ENTRO N GIORNI» (10 dic 2026, cantiere giorni-spedizione):
+# chi vende dice nell'annuncio fra quanti giorni spedisce, chi compra lo
+# legge prima di pagare, e la data «Da spedire entro» col primo
+# promemoria si spostano insieme. Solo PIU' LUNGO della leva qui sopra:
+# piu' corto anticiperebbe un promemoria che oggi nessuno ha chiesto.
+# Spenta: la tendina sparisce e tutti tornano ai giorni di serie (le
+# colonne restano, nessuno le cancella).
+try:
+    from config import GIORNI_SPEDIZIONE_ANNUNCIO
+except ImportError:
+    GIORNI_SPEDIZIONE_ANNUNCIO = True
+GIORNI_SPEDIZIONE_SCELTE = (7, 10, 14, 21, 30)
+
+
+def giorni_spedizione_da_payload(d: dict, consegna: str):
+    """PURA: i giorni che il form manda, o None se il form non ne parla
+    (la modifica che non tocca la tendina lascia quel che c'era). 0 =
+    di serie. Un valore fuori dall'elenco torna 0, mai un errore: e' una
+    preferenza, e un client vecchio non deve rompere una pubblicazione.
+    Senza spedizione fra le consegne non c'e' niente da promettere."""
+    if "giorni_spedizione" not in d:
+        return None
+    if consegna not in ("spedizione", "entrambe"):
+        return 0
+    try:
+        g = int(d.get("giorni_spedizione") or 0)
+    except (TypeError, ValueError):
+        return 0
+    return g if g in GIORNI_SPEDIZIONE_SCELTE else 0
+
+
+def _timbra_giorni_spedizione(con, ordine_id: int) -> None:
+    """La copia dei giorni dell'annuncio sull'ordine appena nato: il
+    numero piu' alto fra l'annuncio e le righe (un carrello aspetta il
+    pezzo piu' lento). Solo sulla spedizione, solo i valori ammessi.
+    NON COMMITTA: vive nella transazione di chi crea l'ordine."""
+    r = con.execute(
+        "SELECT o.consegna_scelta, MAX(COALESCE(a.giorni_spedizione, 0)) "
+        "FROM ordini o LEFT JOIN annunci a ON a.id = o.annuncio_id "
+        "OR a.id IN (SELECT annuncio_id FROM ordine_righe "
+        "WHERE ordine_id = o.id) WHERE o.id=?", (int(ordine_id),)).fetchone()
+    if not r or r[0] != "spedizione":
+        return
+    g = int(r[1] or 0)
+    if g in GIORNI_SPEDIZIONE_SCELTE:
+        con.execute("UPDATE ordini SET giorni_spedizione=? WHERE id=?",
+                    (g, int(ordine_id)))
+
+
+def giorni_spedizione_vivi(giorni) -> int:
+    """PURA: i giorni prima del primo promemoria per un ordine che ne
+    porta `giorni` (0 = di serie). Mai meno della leva di serie, e la
+    leva dell'annuncio spenta li riporta tutti di serie."""
+    try:
+        g = int(giorni or 0)
+    except (TypeError, ValueError):
+        g = 0
+    if GIORNI_SPEDIZIONE_ANNUNCIO is not True:
+        g = 0
+    return max(PROMEMORIA_SPEDIZIONE_GIORNI, g)
+
+
 def spedire_entro(stato: str, consegna: str, pagato_il, creato,
-                  obiettato=0) -> int:
+                  obiettato=0, giorni=0) -> int:
     """«SPEDISCI ENTRO IL…» (17 nov 2026, cantiere spedisci-entro,
     spunto dalle card di vendita di un altro mercatino): il GIUDICE
     UNICO della data che chi vende legge nella notifica e nell'ordine,
@@ -1634,7 +1696,8 @@ def spedire_entro(stato: str, consegna: str, pagato_il, creato,
     ancora = int(pagato_il or 0) or int(creato or 0)
     if ancora <= 0:
         return 0
-    return ancora + PROMEMORIA_SPEDIZIONE_GIORNI * 86400
+    # i giorni dell'annuncio (10 dic 2026): `giorni_spedizione_vivi`
+    return ancora + giorni_spedizione_vivi(giorni) * 86400
 
 
 try:
@@ -13483,6 +13546,18 @@ def init_db():
                     "solo_punto INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
+    # `giorni_spedizione` (10 dic 2026, cantiere giorni-spedizione): «⏳
+    # Spedisco entro N giorni dal pagamento», detto da chi vende quando
+    # pubblica. Un venditore aveva scritto in descrizione «spedisco fra
+    # 10 giorni» e si e' visto dire «Da spedire entro» cinque giorni
+    # dopo il pagamento, letto come una scadenza. 0 = di serie (la leva
+    # PROMEMORIA_SPEDIZIONE_GIORNI); solo i valori di
+    # `GIORNI_SPEDIZIONE_SCELTE`. Nasce a 0 su tutti, NESSUN TRAVASO.
+    try:
+        con.execute("ALTER TABLE annunci ADD COLUMN "
+                    "giorni_spedizione INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     # Migrazione categorie (lug 2026): il set nuovo rinomina tre voci
     # vecchie, le altre restano com'erano. COLLATE NOCASE raddrizza
     # anche le maiuscole storte dei vecchi import ('casa' minuscola,
@@ -14750,6 +14825,16 @@ def init_db():
     try:
         con.execute("ALTER TABLE ordini ADD COLUMN "
                     "fattura_rinnovata_il INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
+    # I GIORNI DI SPEDIZIONE PROMESSI (10 dic 2026, cantiere giorni-
+    # spedizione): la copia di `annunci.giorni_spedizione` fatta quando
+    # l'ordine nasce, cioe' quello che chi compra ha letto prima di
+    # pagare. Una modifica dell'annuncio dopo non sposta la data di un
+    # ordine gia' fatto. 0 = di serie (`spedire_entro`).
+    try:
+        con.execute("ALTER TABLE ordini ADD COLUMN "
+                    "giorni_spedizione INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
     # I CREDITI DA RECUPERARE: il pagamento rimasto appeso sulla
@@ -39211,6 +39296,12 @@ CAMPI_VETRINA = (
     # «solo al locker» (8 dic 2026): la scheda toglie la riga «a un
     # indirizzo» e il form di Modifica ritrova la spunta
     "a.solo_punto, "
+    # «⏳ Spedisco entro N giorni» (10 dic 2026): la scheda e la pagina
+    # d'acquisto lo dicono prima di pagare, il form lo ritrova. Con la
+    # leva spenta esce 0 per tutti, anche per l'anonimo che /api/me non
+    # ce l'ha (la leva si legge all'avvio, come le altre del config).
+    f"{'a.giorni_spedizione' if GIORNI_SPEDIZIONE_ANNUNCIO is True else '0'}"
+    " AS giorni_spedizione, "
     "a.anche_digitale, a.condizione, a.regione, "
     # IL DOVE E IL QUANTO DELLA PRESTAZIONE, ago 2026. Erano scritti in
     # colonna dal form e non uscivano da nessuna parte: tornavano solo
@@ -40959,6 +41050,8 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     # tariffa punto a parte non hanno un posto dove valere — il costo
     # di casa E' il costo del locker, e cosi' lo leggono card e NIP-99
     solo_punto = solo_punto_da_payload(d, consegna, no_casa)
+    # «⏳ Spedisco entro» (10 dic 2026): una preferenza, mai un 400
+    giorni_sped = giorni_spedizione_da_payload(d, consegna) or 0
     if solo_punto:
         zone = tieni_solo_casa(zone)
         punto_sats, punto_eur, punto_dich = 0, 0.0, 0
@@ -41220,6 +41313,10 @@ async def pubblica(req: Request, x_tg_init_data: str = Header(""),
     if solo_punto:
         con.execute("UPDATE annunci SET solo_punto=1 WHERE id=?",
                     (annuncio_id,))
+    # i giorni di spedizione (10 dic 2026): stesso patto, solo se ci sono
+    if giorni_sped:
+        con.execute("UPDATE annunci SET giorni_spedizione=? WHERE id=?",
+                    (giorni_sped, annuncio_id))
     # come vuole ricevere per questo oggetto (9 nov 2026): stesso UPDATE
     # a parte, stessa transazione
     if incasso_da_payload(d):
@@ -44372,6 +44469,15 @@ async def modifica_annuncio(annuncio_id: int, req: Request,
     # (8 dic 2026) «solo al locker»: deciso qui sopra, si scrive sempre
     con.execute("UPDATE annunci SET solo_punto=? WHERE id=?",
                 (solo_punto, annuncio_id))
+    # (10 dic 2026) «⏳ Spedisco entro»: si tocca solo se il form ne
+    # parla (un client di ieri non lo cancella), e una consegna senza
+    # spedizione lo azzera. Gli ordini gia' nati hanno la loro copia.
+    giorni_sped = giorni_spedizione_da_payload(d, consegna)
+    if giorni_sped is None and consegna not in ("spedizione", "entrambe"):
+        giorni_sped = 0
+    if giorni_sped is not None:
+        con.execute("UPDATE annunci SET giorni_spedizione=? WHERE id=?",
+                    (giorni_sped, annuncio_id))
     # (9 nov 2026) l'incasso dell'annuncio si tocca solo se il payload lo
     # dice: un client di prima non lo cancella
     if "incasso" in d:
@@ -48657,6 +48763,11 @@ def _leve_stato():
                   "PROMEMORIA_SPEDIZIONE_GIORNI", PROMEMORIA_SPEDIZIONE_GIORNI,
                   spento="l'ordine pagato e mai spedito non squilla a "
                          "nessuno"),
+            _leva("«⏳ Spedisco entro» nell'annuncio",
+                  "GIORNI_SPEDIZIONE_ANNUNCIO",
+                  GIORNI_SPEDIZIONE_ANNUNCIO is True,
+                  spento="chi vende non può dire fra quanti giorni spedisce: "
+                         "tutti gli ordini tornano ai giorni di serie"),
             _leva("Codice mai consegnato: primo squillo (ore)",
                   "PROMEMORIA_DIGITALE_ORE", PROMEMORIA_DIGITALE_ORE,
                   spento="il codice mai consegnato non squilla a nessuno"),
@@ -59146,6 +59257,9 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
             "unitario_sats,titolo) VALUES(?,?,?,?,?)",
             (ordine_id, r["annuncio_id"], r["quantita"],
              r["unitario_sats"], r["titolo"]))
+    # i giorni di spedizione promessi (10 dic 2026): dopo le righe, che
+    # sono loro a dirli. Stessa transazione, niente await.
+    _timbra_giorni_spedizione(con, ordine_id)
     for off in offerte.values():
         # Il legame ordine-offerta nella STESSA transazione (il patto
         # del mono): nessuna finestra in cui l'uno esiste senza l'altro
@@ -61956,6 +62070,9 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
          cod_nome, cod_id if chi_sc else 0,
          risposte, int(time.time()) if risposte else 0))
     ordine_id = con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    # i giorni di spedizione promessi (10 dic 2026): quelli che chi
+    # compra ha letto nella scheda. Stessa transazione, niente await.
+    _timbra_giorni_spedizione(con, ordine_id)
     # il pagamento in sospeso (3 dic 2026): stessa transazione, niente await
     globals().get("_mhold_lega_ordine", lambda *a: None)(con, inv, ordine_id)
     # LA CONFERMA DELL'INDIRIZZO (13 ott 2026): un UPDATE sulla riga
@@ -62106,7 +62223,9 @@ def crea_ordine_pagato(con, a, compratore_id: int, totale_sats: int,
         (a["id"], compratore_id, a["venditore_id"], totale_sats,
          payment_hash, adesso, adesso, cambio, consegna_scelta,
          cassaforte or cassaforte_nuova()))
-    return con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    oid = con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    _timbra_giorni_spedizione(con, oid)   # 10 dic 2026, giorni-spedizione
+    return oid
 
 
 @app.post("/api/orders/{ordine_id}/verifica-pagamento")
@@ -62912,7 +63031,8 @@ async def _incassa_ordine(ordine_id: int) -> dict:
     # promemoria (il giudice e' `spedire_entro`), e rimanda alla guida
     # nell'ordine. Gli altri rami restano parola per parola quelli di ieri.
     entro = spedire_entro("locked", o["consegna_scelta"], adesso_pag,
-                          o["creato"])
+                          o["creato"],
+                          giorni=_campo(o, "giorni_spedizione", 0))
     riga_entro = (f"📦 <b>Spedisci entro {giorno_entro(entro)}</b> e "
                   f"segna l'ordine come spedito nella Mini App: "
                   f"nell'ordine trovi «Come si spedisce?», passo per "
@@ -70380,6 +70500,12 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # Il «🙈 Nascondi» sulla scheda del proprio annuncio (23 nov 2026):
     # la leva VIVA, perche' il tasto nasca solo quando la rotta nasconde.
     profilo["nascondi_annuncio"] = NASCONDI_ANNUNCIO
+    # «⏳ Spedisco entro» nel form Vendi (10 dic 2026): la leva VIVA,
+    # perche' la tendina nasca solo quando il server la usa
+    profilo["giorni_spedizione_annuncio"] = GIORNI_SPEDIZIONE_ANNUNCIO is True
+    # ...e i giorni di serie, perche' la prima voce dica il numero vero
+    # e le scelte che non lo superano spariscano (`giorni_spedizione_vivi`)
+    profilo["promemoria_spedizione_giorni"] = PROMEMORIA_SPEDIZIONE_GIORNI
     # ...e la tabella obbligatoria (18 nov 2026), perche' il form dica
     # «obbligatoria» solo quando il server la esige davvero
     profilo["etichetta_obbligatoria"] = ETICHETTA_OBBLIGATORIA
@@ -119799,7 +119925,8 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
         # giudice, il telefono la scrive col suo fuso. 0 = nessuna.
         r["spedire_entro"] = spedire_entro(
             r["stato"], r["consegna_scelta"], r.get("pagato_il"),
-            r["creato"], r.get("punto_obiettato_il"))
+            r["creato"], r.get("punto_obiettato_il"),
+            r.get("giorni_spedizione", 0))
         r["contenuto_presente"] = bool(r.pop("contenuto_digitale", ""))
         # L'ABBONAMENTO (21 nov 2026, Andrea: il link d'invito «non e'
         # cliccabile»): il client lo sa da un SI' o NO, e solo su questi
@@ -122393,9 +122520,17 @@ async def sollecita_venditori_fermi():
             # primo squillo cade il giorno che la notifica di vendita ha
             # promesso. `pagato_il` e' immutabile come `creato`, e sugli
             # ordini di prima del timbro si torna a lui.
+            # I GIORNI DELL'ANNUNCIO (10 dic 2026, giorni-spedizione):
+            # sulla spedizione la finestra e' la piu' lunga fra la leva
+            # e i giorni promessi, come in `giorni_spedizione_vivi` —
+            # data e primo squillo restano lo stesso giorno.
             "AND MAX((CASE WHEN o.pagato_il > 0 THEN o.pagato_il "
-            "ELSE o.creato END) + ?, o.sollecito_venditore_il + ?) < ?",
-            (strada, PROMEMORIA_CONFERMA_MAX, finestra, passo, adesso))]
+            "ELSE o.creato END) + MAX(?, o.giorni_spedizione * ?), "
+            "o.sollecito_venditore_il + ?) < ?",
+            (strada, PROMEMORIA_CONFERMA_MAX, finestra,
+             86400 if (strada == "spedizione"
+                       and GIORNI_SPEDIZIONE_ANNUNCIO is True) else 0,
+             passo, adesso))]
     if not righe:
         con.close()
         return
@@ -137304,6 +137439,7 @@ def _onchain_nasce_ordine(con, o) -> int:
                     "WHERE id=?", (d["risposte"], o["creato"], oid))
     con.execute("UPDATE onchain_ordini SET ordine_id=? WHERE id=?",
                 (oid, o["id"]))
+    _timbra_giorni_spedizione(con, oid)   # 10 dic 2026, giorni-spedizione
     return oid
 
 

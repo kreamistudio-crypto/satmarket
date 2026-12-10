@@ -1732,3 +1732,9 @@ frase: Con $₿aratto il carrello ora prende articoli fino a 3 negozi diversi: p
 dove: scheda di un articolo → «🛒 Aggiungi al carrello» anche da un altro negozio; pagina del carrello, pillole dei negozi; cassa → tasto $₿aratto.
 leva: CARRELLO_PIU_NEGOZI (accesa di serie)
 pubblico: no
+
+## 2026-12-10 · giorni-spedizione
+frase: Quando pubblichi puoi dire fra quanti giorni spedisci: 7, 10, 14, 21 o 30 giorni dal pagamento. Chi compra lo legge prima di pagare, e la data «Da spedire entro» dell'ordine e i promemoria si spostano insieme. Utile se sei in viaggio o se l'oggetto è da preparare.
+dove: Vendi → costi di spedizione → «⏳ Spedisco entro»; nella scheda dell'articolo «🚚 Info di spedizione» e nella pagina d'acquisto la riga «⏳ Spedisce entro 10 giorni dal pagamento».
+leva: GIORNI_SPEDIZIONE_ANNUNCIO (accesa di serie)
+pubblico: sì
