@@ -51068,6 +51068,8 @@ def prove_fogli_di_casa():
     # «🚀 Promuovi» sull'annuncio e quello del negozio in Da scoprire.
     # CENTOCINQUANTANOVE (7 dic 2026, cantiere ferie-programmate):
     # «Annullare le ferie programmate?» nel cassetto 🌴 del Profilo.
+    # CENTOSESSANTA (10 dic 2026, cantiere salvadanaio-paracadute): la «i»
+    # del 🪂 Paracadute nel cassetto del salvadanaio (`sdParaInfo`), un avviso.
     prova("i gesti che passano dalla domanda unica sono centoquarantotto (dal 30 ott "
           "2026 i sette degli scambi P2P on-chain: prendi, info, annulla, "
           "disputa, libera, rinuncia, decidi; «Togli» dove si riceve on-chain; "
@@ -51111,8 +51113,9 @@ def prove_fogli_di_casa():
           "salvadanaio on-chain «Hai inviato gli euro?» di chi compra (dal "
           "10 dic via «Crei la chiave del salvadanaio on-chain?»: la chiave di "
           "riserva nasce nel browser e si riscrive per controllo, senza "
-          "domanda); e «Annullare le ferie programmate?» del Profilo)",
-          158, solo_codice(mini).count("chiediConferma({"))
+          "domanda); e «Annullare le ferie programmate?» del Profilo; dal 10 dic la «i» "
+          "del 🪂 Paracadute del salvadanaio)",
+          159, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -63442,6 +63445,7 @@ LEVE_NEL_LIBRO = {
     "SALVADANAIO_AVVISO_DOMANDA": "L'AVVISO «I SALVADANAI SONO VUOTI»",
     "SALVADANAIO_RICARICA": "LA RICARICA CON UN TOCCO",
     "SALVADANAIO_RICARICA_MIN": "LA RICARICA CON UN TOCCO",
+    "SALVADANAIO_PARACADUTE": "IL PARACADUTE DEL SALVADANAIO",
     "AUTO_SBLOCCO_ATTIVO": "Oggi i sats non partono da soli",
     "CODICI_UNO_ALLA_VOLTA": "si aprono uno alla volta",
     # vendere
@@ -237390,7 +237394,7 @@ console.log(JSON.stringify(r));
                out.get("bozza"), "--tinta:var(--rosso-p2p)" in out.get("stile", ""),
                out.get("tetto")])
     prova("...e al posto dei tasti: niente piu' fila di premi fissi", [False, True],
-          ["const SD_PREMI =" in mini, "+ sdPremioBarraHTML(b, s)\n    + fasce + '</div>';" in mini])
+          ["const SD_PREMI =" in mini, "+ sdPremioBarraHTML(b, s)\n    + fasce + sdParaHTML(s, b) + '</div>';" in mini])
     amb["LNBITS_SALVADANAIO_ADMIN_KEY"] = ""
     prova("senza la chiave del portafoglio non parte nessun ritiro", 404,
           b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(1_000)}, "", "")[0])
@@ -238222,7 +238226,8 @@ console.log(JSON.stringify(r));
     prova("cassetto senza Lightning (il solo on-chain): premio, metodi e Salva ci "
           "sono, le parti Lightning no", True,
           # (9 dic 2026, Andrea) «Quanto hai guadagnato» subito sotto i sats pronti
-          "const tasche = sdEroeHTML(s, lnSi, oc) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);" in rsd
+          # (10 dic 2026, salvadanaio-paracadute) e la pausa fra i due
+          "const tasche = sdEroeHTML(s, lnSi, oc) + sdPausaHTML(s) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);" in rsd
           and "box.innerHTML = tasche + (s.solo_ritiro ? '' : '<div class=\"sd-regole\">' "
               "+ premi + metodi + salva + '</div>');" in rsd
           and "sdStato.ln === false" not in _fn_js(mini, "async function sdSalva(btn){"))
@@ -238735,8 +238740,10 @@ console.log(JSON.stringify(r));
               ["con 1 vendita +1500 sats" in out.get("una", ""), out.get("vuoto"),
                out.get("ritiro"), out.get("niente"), "circa" in out.get("senzaCambio", "circa")])
     # (9 dic 2026, Andrea: visto in alto e in basso, «lo metti sopra»)
+    # (10 dic 2026, salvadanaio-paracadute) solo in pausa, fra i due, il
+    # riquadro della pausa (la foto approvata da Andrea)
     prova("...e sta subito sotto i sats pronti, sopra le tasche", True,
-          "const tasche = sdEroeHTML(s, lnSi, oc) + sdGuadagnoHTML(s) + (lnSi" in mini)
+          "const tasche = sdEroeHTML(s, lnSi, oc) + sdPausaHTML(s) + sdGuadagnoHTML(s) + (lnSi" in mini)
     loop.close()
 
 
@@ -239753,6 +239760,265 @@ def prove_ricarica_salvadanaio():
            '"avvisi_ricarica": bool(avvisi_ricarica),' in src,
            'colonna = ("avvisi_ricarica" if (d or {}).get("quale") == "ricarica"' in src])
     loop.close()
+
+
+def prove_salvadanaio_paracadute():
+    """IL PARACADUTE DEL SALVADANAIO (10 dic 2026, cantiere salvadanaio-
+    paracadute; testi approvati da Andrea). Sul banco il blocco VERO dal
+    sorgente con un database in memoria: la lettura pura (fonte muta, la
+    stessa lettura due volte, due letture di fila per fermarsi e per
+    ripartire, il filo esatto, un verso a zero), la passata che scrive e
+    avvisa una volta ogni sei ore, il Salva che rifa' la partenza solo se le
+    soglie cambiano, la leva spenta. Poi gli innesti nel resto del server
+    (offerte e acquisti, Lightning e on-chain) e la pagina in node."""
+    print("\n[il paracadute del salvadanaio]")
+    import asyncio
+    import sqlite3 as _sq
+    import types
+    src = _SORGENTE
+    i0 = src.index("# ============ IL PARACADUTE DEL SALVADANAIO")
+    i1 = src.index("# ============ FINE DEL PARACADUTE DEL SALVADANAIO", i0)
+    blocco = src[i0:i1]
+    T0 = 1_800_000_000
+
+    def banco(leva=True):
+        b = types.SimpleNamespace()
+        con = _sq.connect(":memory:", check_same_thread=False)
+        con.row_factory = _sq.Row
+        con.execute("CREATE TABLE salvadanaio_conti(id INTEGER PRIMARY KEY, tg_id INTEGER UNIQUE, "
+                    "para_su INTEGER DEFAULT 0, para_giu INTEGER DEFAULT 0, "
+                    "para_partenza REAL DEFAULT 0, para_oltre INTEGER DEFAULT 0, "
+                    "para_lettura INTEGER DEFAULT 0, para_fermo INTEGER DEFAULT 0, "
+                    "para_scarto REAL DEFAULT 0, para_avviso INTEGER DEFAULT 0)")
+        b.con, b.bot = con, []
+
+        class _Con:
+            def __getattr__(self, n):
+                return getattr(con, n)
+
+            def close(self):
+                pass
+
+        async def notifica(tg, testo, bottone=None):
+            b.bot.append((tg, testo, bottone))
+
+        async def dorme(_):
+            return None
+        b.cambio = {"prezzo": 100_000.0, "quando": T0}
+        amb = {"sqlite3": _sq, "time": __import__("time"), "__name__": "banco",
+               "asyncio": types.SimpleNamespace(sleep=dorme, create_task=lambda c: c.close()),
+               "db": lambda: _Con(), "notifica": notifica,
+               "cambio_noto_ora": lambda v="eur": b.cambio["prezzo"],
+               "_tasto_pronto_salvadanaio": lambda: ("🐷 Apri il salvadanaio", "x/?sbaratto=1"),
+               "_cambio_cache": b.cambio, "Header": lambda *a, **k: None,
+               "Cookie": lambda *a, **k: None,
+               "app": types.SimpleNamespace(post=lambda *a, **k: (lambda f: f),
+                                            on_event=lambda *a, **k: (lambda f: f))}
+        exec(blocco, amb)
+        amb["SALVADANAIO_PARACADUTE"] = leva
+        b.amb = amb
+        return b
+
+    b = banco()
+    A = b.amb
+    passo = A["salvadanaio_paracadute_passo"]
+    prova("la leva e' accesa di serie e le soglie sono quelle del P2P (e dell'app)",
+          [True, (5, 10, 20), True],
+          ["SALVADANAIO_PARACADUTE = True   # leva nuova" in blocco,
+           A["SALVADANAIO_PARACADUTE_SOGLIE"],
+           "const SD_PARA_SOGLIE = [5, 10, 20];" in open("miniapp.html", encoding="utf-8").read()])
+    prova("le soglie dal telefono: solo il catalogo, un booleano o una storta valgono 0",
+          [(10, 5), (0, 0), (0, 20), (0, 0)],
+          [A["salvadanaio_paracadute_soglie"]({"su": 10, "giu": 5}),
+           A["salvadanaio_paracadute_soglie"]({"su": True, "giu": 7}),
+           A["salvadanaio_paracadute_soglie"]({"su": "x", "giu": "20"}),
+           A["salvadanaio_paracadute_soglie"](10)])
+
+    r0 = {"su": 0, "giu": 10, "partenza": 100_000, "oltre": 0, "lettura": 0, "fermo": 0}
+    muta = passo(r0, 0, T0, T0)
+    vecchia = passo(r0, 85_000, T0, T0 + 301)
+    prova("FONTE MUTA o LETTURA VECCHIA: non cambia niente",
+          [False, False], [muta["cambia"], vecchia["cambia"]])
+    senza = passo(dict(r0, partenza=0), 95_000, T0, T0)
+    prova("SENZA PARTENZA la prende da questa lettura e non giudica",
+          [True, 95_000.0, 0, ""], [senza["cambia"], senza["partenza"], senza["fermo"], senza["scatta"]])
+    p1 = passo(r0, 89_000, T0, T0)
+    stessa = passo(dict(r0, oltre=p1["oltre"], lettura=p1["lettura"]), 89_000, T0, T0 + 30)
+    p2 = passo(dict(r0, oltre=p1["oltre"], lettura=p1["lettura"]), 88_000, T0 + 60, T0 + 60)
+    prova("SCENDE oltre il 10%: una lettura conta 1, la STESSA lettura non si conta due "
+          "volte, la seconda di fila FERMA", [(1, 0, ""), False, (0, 1, "ferma")],
+          [(p1["oltre"], p1["fermo"], p1["scatta"]), stessa["cambia"],
+           (p2["oltre"], p2["fermo"], p2["scatta"])])
+    rientro = passo(dict(r0, oltre=1, lettura=T0), 95_000, T0 + 60, T0 + 60)
+    prova("...una lettura dentro la soglia in mezzo riporta il conto a zero",
+          (0, 0, ""), (rientro["oltre"], rientro["fermo"], rientro["scatta"]))
+    filo = passo(r0, 90_000, T0, T0)
+    su0 = passo(r0, 150_000, T0, T0)
+    prova("al FILO esatto no («più del 10%»), e un verso a 0 non guarda niente (sale del "
+          "50% con solo «Se BTC scende»)", [0, 0], [filo["oltre"], su0["oltre"]])
+    f = dict(r0, fermo=1, lettura=T0)
+    d1 = passo(f, 95_000, T0 + 60, T0 + 60)
+    d2 = passo(dict(f, oltre=d1["oltre"], lettura=d1["lettura"]), 96_000, T0 + 120, T0 + 120)
+    fuori = passo(dict(f, oltre=1, lettura=T0 + 60), 85_000, T0 + 120, T0 + 120)
+    prova("FERMO: torna DENTRO, due letture di fila e RIPARTE da solo (card di Andrea); una "
+          "lettura ancora fuori lo tiene fermo e azzera il conto",
+          [(1, 1, ""), (0, 0, "riparte"), (0, 1, "")],
+          [(d1["oltre"], d1["fermo"], d1["scatta"]), (d2["oltre"], d2["fermo"], d2["scatta"]),
+           (fuori["oltre"], fuori["fermo"], fuori["scatta"])])
+    s1 = passo(dict(r0, su=5, giu=0), 106_000, T0, T0)
+    s2 = passo(dict(r0, su=5, giu=0, oltre=1, lettura=T0), 106_000, T0 + 60, T0 + 60)
+    prova("SALE oltre il 5% con «Se BTC sale»: si ferma anche in su", [1, "ferma"],
+          [s1["oltre"], s2["scatta"]])
+
+    # --- la passata ---
+    con = b.con
+    con.execute("INSERT INTO salvadanaio_conti(tg_id, para_su, para_giu, para_partenza) "
+                "VALUES(222, 0, 10, 100000)")
+    con.execute("INSERT INTO salvadanaio_conti(tg_id) VALUES(333)")
+    con.commit()
+    giro = A["giro_paracadute_salvadanaio"]
+    run = asyncio.new_event_loop().run_until_complete
+
+    def leggi(prezzo, quando):
+        b.cambio["prezzo"], b.cambio["quando"] = prezzo, quando
+        run(giro(quando))
+
+    def stato(tg=222):
+        r = con.execute("SELECT para_fermo, para_oltre, para_avviso FROM salvadanaio_conti "
+                        "WHERE tg_id=?", (tg,)).fetchone()
+        return tuple(r)
+    leggi(88_000, T0)
+    leggi(88_000, T0 + 60)
+    prova("LA PASSATA: due letture a −12% e il salvadanaio e' in pausa, col messaggio del "
+          "verso giusto e il tasto che apre la pagina; chi non ha soglie non si tocca",
+          [(1, 0, T0 + 60), 1, (222, A["salvadanaio_paracadute_testo"](-12, 10),
+                                ("🐷 Apri il salvadanaio", "x/?sbaratto=1")), (0, 0, 0)],
+          [stato(), len(b.bot), b.bot[0] if b.bot else None, stato(333)])
+    prova("...il testo approvato, parola per parola",
+          "⏸️ Il tuo salvadanaio $₿aratto è in pausa: BTC è sceso più del 10% da quando "
+          "l'hai impostato. I sats restano tuoi e riparte da solo quando BTC torna dentro.",
+          b.bot[0][1] if b.bot else "")
+    leggi(95_000, T0 + 120)
+    leggi(95_000, T0 + 180)
+    prova("RIPARTE da solo, ma dentro le 6 ore il messaggio si salta (lo stato cambia lo "
+          "stesso)", [(0, 0, T0 + 60), 1], [stato(), len(b.bot)])
+    leggi(88_000, T0 + 240)
+    leggi(88_000, T0 + 6 * 3600 + 120)
+    leggi(95_000, T0 + 6 * 3600 + 180)
+    leggi(95_000, T0 + 6 * 3600 + 240)
+    prova("...passate le 6 ore il bot riparla: pausa, poi (dentro le 6 ore) niente",
+          [2, (0, 0, T0 + 6 * 3600 + 120)], [len(b.bot), stato()])
+    leggi(95_000, T0 + 12 * 3600 + 500)
+    leggi(88_000, T0 + 12 * 3600 + 560)
+    leggi(88_000, T0 + 12 * 3600 + 620)
+    leggi(95_000, T0 + 18 * 3600 + 700)
+    leggi(95_000, T0 + 18 * 3600 + 760)
+    prova("...e il messaggio del ripartito, quando tocca, e' quello approvato",
+          "▶️ Il tuo salvadanaio $₿aratto è ripartito: BTC è tornato dentro la soglia.",
+          b.bot[-1][1] if b.bot else "")
+
+    # --- il Salva ---
+    imp = A["salvadanaio_paracadute_imposta"]
+    con.execute("UPDATE salvadanaio_conti SET para_fermo=1, para_partenza=100000 WHERE tg_id=222")
+    imp(con, 222, (0, 10), 70_000)
+    r = con.execute("SELECT para_fermo, para_partenza FROM salvadanaio_conti WHERE tg_id=222").fetchone()
+    prova("UN SALVA SENZA CAMBIARE LE SOGLIE non sposta la partenza e non toglie la pausa",
+          (1, 100000.0), tuple(r))
+    imp(con, 222, (5, 10), 70_000)
+    r = con.execute("SELECT para_su, para_fermo, para_partenza, para_oltre FROM salvadanaio_conti "
+                    "WHERE tg_id=222").fetchone()
+    prova("...cambiarle rifa' la partenza col cambio del server e toglie la pausa",
+          (5, 0, 70000.0, 0), tuple(r))
+    imp(con, 222, (0, 0), 70_000)
+    r = con.execute("SELECT para_su, para_giu, para_partenza FROM salvadanaio_conti "
+                    "WHERE tg_id=222").fetchone()
+    prova("...e «Nessuna» nei due versi spegne tutto", (0, 0, 0.0), tuple(r))
+    imp(con, 333, (0, 10), 0)
+    r = con.execute("SELECT para_giu, para_partenza FROM salvadanaio_conti WHERE tg_id=333").fetchone()
+    prova("...senza un cambio la partenza resta vuota: la prende la prima lettura",
+          (10, 0.0), tuple(r))
+    fermo = A["salvadanaio_paracadute_fermo"]
+    c = {"para_fermo": 1, "para_su": 0, "para_giu": 10}
+    prova("IN PAUSA: col paracadute fermo si'; senza soglie no; a LEVA SPENTA mai",
+          [True, False, False],
+          [fermo(c), fermo(dict(c, para_giu=0)), banco(False).amb["salvadanaio_paracadute_fermo"](c)])
+    b2 = banco(False)
+    b2.con.execute("INSERT INTO salvadanaio_conti(tg_id, para_giu, para_partenza) VALUES(1, 10, 100000)")
+    b2.cambio.update(prezzo=50_000.0, quando=T0)
+    run(b2.amb["giro_paracadute_salvadanaio"](T0))
+    b2.cambio.update(quando=T0 + 60)
+    run(b2.amb["giro_paracadute_salvadanaio"](T0 + 60))
+    prova("...e a leva spenta la passata non scrive e non avvisa", [0, []],
+          [b2.con.execute("SELECT para_fermo FROM salvadanaio_conti").fetchone()[0], b2.bot])
+
+    # --- gli innesti nel resto del server ---
+    offerte = pezzo("salvadanaio_offerte")
+    offerte_oc = src[src.index("def salvadanaio_oc_offerte("):]
+    offerte_oc = offerte_oc[:offerte_oc.index("\n\n\n")]
+    giudice = 'if _fermo and _fermo(c):'
+    prova("OFFERTE: in pausa niente offerta, Lightning e on-chain",
+          [True, True], [giudice in offerte, giudice in offerte_oc])
+    prova("ACQUISTI: un elenco vecchio non compra da chi e' in pausa (409), Lightning e "
+          "on-chain", [True, True],
+          [giudice in pezzo("salvadanaio_prepara"), giudice in pezzo("salvadanaio_oc_prepara")])
+    stato_src = src[src.index("async def salvadanaio_stato("):]
+    stato_src = stato_src[:stato_src.index("\n\n\n")]
+    imposta_src = src[src.index("async def salvadanaio_imposta("):]
+    imposta_src = imposta_src[:imposta_src.index("\n\n\n")]
+    prova("LO STATO dice il paracadute; IL SALVA lo scrive solo se il telefono lo manda, "
+          "col cambio del server", [True, True, True],
+          ['"paracadute": (_para(c) if _para else {"attivo": False})' in stato_src,
+           'and "paracadute" in d:' in imposta_src,
+           "cambio_noto_ora())" in imposta_src])
+    tab = pezzo("_tabelle_salvadanaio")
+    prova("le colonne nascono in `salvadanaio_conti`",
+          True, all(f'("{c}", ' in tab for c in ("para_su", "para_giu", "para_partenza",
+                                                    "para_oltre", "para_lettura", "para_fermo",
+                                                    "para_scarto", "para_avviso")))
+
+    # --- la pagina, in node ---
+    m = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    pezzi = (_riga_js(m, "const SD_PARA_SOGLIE = ") + _riga_js(m, "const SD_PARA_SPENTO = ")
+             + pezzo_js(m, "function sdParaSoglia(n){", "\n") + "\n"
+             + _fn_js(m, "function sdParaVersi(v){") + _fn_js(m, "function sdParaFrase(v){")
+             + _fn_js(m, "function sdParaHTML(s, b){") + _fn_js(m, "function sdPausaHTML(s){"))
+    banco_js = (pezzi + "\nconst out = [sdParaFrase({su: 0, giu: 0}), sdParaFrase({su: 0, giu: 10}),"
+                " sdParaFrase({su: 5, giu: 10}), sdParaFrase({su: 10, giu: 10}),"
+                " sdParaHTML({paracadute: {attivo: false}}, {para: {}}),"
+                " sdParaHTML({paracadute: {attivo: true}}, {para: {su: 0, giu: 10}}),"
+                " sdPausaHTML({paracadute: {attivo: true, fermo: false}}),"
+                " sdPausaHTML({paracadute: {attivo: true, fermo: true, giu: 10, scarto: -12.3}}),"
+                " sdPausaHTML({solo_ritiro: true, paracadute: {attivo: true, fermo: true, giu: 10, scarto: -12.3}})];\n"
+                "console.log(JSON.stringify(out));")
+    out = _node_banco(banco_js)
+    if out is None:
+        salta("il paracadute del salvadanaio in node", "node non c'e'")
+        return
+    prova("LE FRASI APPROVATE sotto le scelte",
+          ["Scegli se fermare le vendite quando BTC sale, quando scende, o tutte e due.",
+           "Se BTC scende più del 10% da adesso, <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna dentro.",
+           "Se BTC sale più del 5% o scende più del 10% da adesso, <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna dentro.",
+           "Se BTC sale o scende più del 10% da adesso, <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna dentro."],
+          out[:4] if out else out)
+    html = out[5] if out else ""
+    prova("IL PEZZO DEL CASSETTO: a leva spenta niente; acceso le due righe, il 10% scelto "
+          "in «Se BTC scende», l'icona grande e la «i»",
+          ["", True, True, True, 2, True],
+          [out[4] if out else None, "🟢 Se BTC sale" in html, "🔴 Se BTC scende" in html,
+           'aria-pressed="true" onclick="sdParaScegli(\'giu\', 10)"' in html,
+           html.count('aria-pressed="true"'), 'class="sd-para-ico"' in html and "sdParaInfo()" in html])
+    pausa = out[7] if out else ""
+    prova("LA PAUSA: niente senza pausa; in pausa titolo, scarto, frase approvata e tasto; "
+          "niente a chi deve solo ritirare",
+          ["", True, True, True, True, ""],
+          [out[6] if out else None, "⏸️ Salvadanaio in pausa" in pausa, "BTC −12%" in pausa,
+           "BTC è sceso più del 10% da quando hai premuto Salva. Riparte da solo quando torna dentro." in pausa,
+           "▶️ Riparti dal prezzo di oggi" in pausa, out[8] if out else None])
+    prova("IL SALVA manda le soglie solo dove il cassetto le mostra, e la pagina mette il "
+          "pezzo sotto il premio e la pausa sotto i sats in vendita", [True, True, True],
+          ["if (sdStato && sdStato.paracadute && sdStato.paracadute.attivo) corpo.paracadute = sdParaVersi(sdBozza.para);" in m,
+           "+ fasce + sdParaHTML(s, b) + '</div>';" in m,
+           "sdEroeHTML(s, lnSi, oc) + sdPausaHTML(s) + sdGuadagnoHTML(s)" in m])
 
 
 def prove_salvadanaio_ammessi():
@@ -254962,7 +255228,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -257256,6 +257522,7 @@ def main():
     prove_salvadanaio_ammessi,
     prove_incentivi_salvadanaio,
     prove_ricarica_salvadanaio,
+    prove_salvadanaio_paracadute,
     prove_sbaratto_usdt,
     prove_link_pagamento,
     prove_non_hai_sats_onchain,

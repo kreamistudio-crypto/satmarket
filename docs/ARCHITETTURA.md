@@ -40678,6 +40678,17 @@ il foglio `estrazioneSheet`).
   telefono: sezione «2 Come ricevi» a cassetti Euro (Franchi in
   Svizzera) / Stablecoin / Altcoin (`sdCassettiHTML`, `sdFamiglie`). Il
   perché: CANTIERI, «$₿aratto con tutte le crypto».
+- IL PARACADUTE DEL SALVADANAIO (10 dic 2026, cantiere salvadanaio-paracadute):
+  leva `SALVADANAIO_PARACADUTE` (accesa di serie). Due soglie per conto
+  (`para_su`, `para_giu` in `salvadanaio_conti`, catalogo 5/10/20 come il
+  P2P), partenza = cambio in euro del server al Salva che le cambia o a
+  «Riparti dal prezzo di oggi». È una FASCIA: `salvadanaio_paracadute_passo`
+  gira `para_fermo` dopo due letture di fila contro lo stato (fuori → fermo,
+  dentro → riparte), fonte muta o vecchia = niente. Un fermo non ha offerte
+  (`salvadanaio_offerte`, `salvadanaio_oc_offerte`) e non si compra
+  (`salvadanaio_prepara`, `salvadanaio_oc_prepara`: 409). Orologio suo di un
+  minuto; bot al più un messaggio ogni 6 ore (`para_avviso`). Il perché in
+  CANTIERI, «Il paracadute del salvadanaio».
 - GLI AVVISI IN PRIVATO (4 dic 2026, cantiere avvisi-telegram-in-privato):
   leva `AVVISI_PRIVATI_ATTIVO` (accesa). Un account entrato con Nostr
   (tg_id < 0) collega una chat del bot SOLO per gli avvisi, senza

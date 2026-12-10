@@ -13508,6 +13508,26 @@
         var(--premio-spento) var(--a,50%) 100%)}
   .sd-premio-capi{display:flex;justify-content:space-between;margin:8px 0 10px 68px;font-size:11.5px;font-weight:800}
   .sd-piu{font:inherit;font-weight:800;font-size:14px;color:var(--sats-text);background:none;border:0;padding:2px 0 10px;cursor:pointer}
+  /* IL PARACADUTE DEL SALVADANAIO (10 dic 2026, bozza approvata da Andrea:
+     «fammi l'icona del paracadute più grossa»): sotto il premio, due righe
+     di scelte come il P2P, niente linee in mezzo, solo spazio */
+  .sd-para{margin:18px 0 0}
+  .sd-para-t{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:17px;display:flex;align-items:center;gap:8px;margin:0 0 2px}
+  .sd-para-t .sd-para-ico{font-size:30px;line-height:1}
+  .sd-para-i{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--muted);background:none;color:var(--muted);
+    font:italic 700 12px Georgia,serif;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+  .sd-para-r{font-size:13px;font-weight:700;color:var(--ink-soft);margin:10px 0 6px}
+  .sd-para .p2p-accesso-scelte{gap:6px;flex-wrap:nowrap}
+  .sd-para .p2p-accesso-chip{flex:1 1 0;min-width:0;text-align:center;padding:8px 0;background:#fff;border:2px solid transparent;color:var(--ink)}
+  .sd-para .p2p-accesso-chip.on{border-color:var(--trust);color:var(--trust)}
+  .sd-para-esito{font-size:12.5px;font-weight:600;color:var(--ink-soft);line-height:1.45;margin:10px 0 0}
+  .sd-para-esito b{color:var(--ink)}
+  /* la pausa, sotto i sats in vendita: avorio come il riquadro sotto */
+  .sd-pausa{background:#F7F3EA;color:#23282C;border-radius:18px;padding:14px;margin:12px 0 0}
+  .sd-pausa-t{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:17px;display:flex;gap:8px;align-items:center}
+  .sd-pausa-pill{margin-left:auto;font:800 12px Nunito,sans-serif;background:#FDE3DB;color:#C2410C;border-radius:999px;padding:3px 9px;white-space:nowrap}
+  .sd-pausa p{font-size:13px;font-weight:600;color:#5B5648;line-height:1.45;margin:6px 0 12px}
+  .sd-pausa .btn{width:100%}
   /* LA RIGA SI PIEGA IN DUE (8 dic 2026, Andrea con la foto: a 360 px
      «150» si leggeva «15(»): due mezze frasi che non si spezzano mai,
      «Sopra [__] €» e «il premio è [_] %», e la casella degli euro larga
@@ -99449,6 +99469,80 @@ const SD_PREMIO_VELOCE = 'Più è basso, prima vendi. Sotto lo 0% fai uno sconto
 /* il titolo dei metodi quando ci sono anche gli USDT (7 dic 2026, cantiere
    sbaratto-usdt; testo nuovo da approvare) */
 const SD_METODI_TITOLO_USDT = 'Come ricevi euro o USDT';
+/* IL PARACADUTE DEL SALVADANAIO (10 dic 2026, cantiere salvadanaio-paracadute;
+   Andrea: «la funzionalità paracadute anche in sbaratto, come c'è già
+   adesso nel peer to peer»; testi approvati il 10 dic, «Sì, va benissimo
+   così»). Le soglie come il P2P; fuori dalla soglia il salvadanaio non
+   vende, e riparte da solo quando BTC torna dentro (card di Andrea) */
+const SD_PARA_SOGLIE = [5, 10, 20];   // come il server (SALVADANAIO_PARACADUTE_SOGLIE)
+const SD_PARA_SPENTO = 'Scegli se fermare le vendite quando BTC sale, quando scende, o tutte e due.';
+const SD_PARA_INFO = 'Il prezzo di partenza è quello di quando premi Salva. Se BTC si allontana oltre la soglia, il salvadanaio smette di vendere. Quando BTC torna dentro, riparte da solo. I sats restano lì e puoi ritirarli quando vuoi. Le vendite già partite vanno avanti. Con "Riparti dal prezzo di oggi" il prezzo di partenza diventa quello di oggi.';
+/* PURA: una soglia del catalogo, o 0 */
+function sdParaSoglia(n){ n = Number(n); return SD_PARA_SOGLIE.indexOf(n) >= 0 ? n : 0; }
+/* PURA: le due soglie, `{su, giu}`, da qualunque forma */
+function sdParaVersi(v){
+  return {su: sdParaSoglia(v && v.su), giu: sdParaSoglia(v && v.giu)};
+}
+/* PURA: la frase sotto le scelte («scende più del 10%», «sale più del 5% o
+   scende più del 10%», con la stessa soglia «sale o scende più del 10%») */
+function sdParaFrase(v){
+  const p = sdParaVersi(v);
+  if (!p.su && !p.giu) return SD_PARA_SPENTO;
+  const versi = p.su && p.su === p.giu ? 'sale o scende più del ' + p.su + '%'
+    : [p.su ? 'sale più del ' + p.su + '%' : '', p.giu ? 'scende più del ' + p.giu + '%' : ''].filter(Boolean).join(' o ');
+  return 'Se BTC ' + versi + ' da adesso, <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna dentro.';
+}
+/* il pezzo del cassetto, sotto la barra del premio; a leva spenta niente */
+function sdParaHTML(s, b){
+  const pc = (s && s.paracadute) || {};
+  if (!pc.attivo) return '';
+  const scelta = sdParaVersi(b.para);
+  const voce = (verso, n, testo) => '<button type="button" class="p2p-accesso-chip' + (scelta[verso] === n ? ' on' : '')
+    + '" aria-pressed="' + (scelta[verso] === n ? 'true' : 'false') + '" onclick="sdParaScegli(\'' + verso + '\', ' + n + ')">' + testo + '</button>';
+  const riga = (verso, titolo) => '<div class="sd-para-r">' + titolo + '</div><div class="p2p-accesso-scelte">'
+    + voce(verso, 0, 'Nessuna') + SD_PARA_SOGLIE.map(n => voce(verso, n, n + '%')).join('') + '</div>';
+  return '<div class="sd-para" id="sdPara"><div class="sd-para-t"><span class="sd-para-ico" aria-hidden="true">🪂</span>Paracadute'
+    + '<button type="button" class="sd-para-i" onclick="sdParaInfo()" aria-label="Come funziona il paracadute">i</button></div>'
+    + riga('su', '🟢 Se BTC sale') + riga('giu', '🔴 Se BTC scende')
+    + '<div class="sd-para-esito">' + sdParaFrase(scelta) + '</div></div>';
+}
+/* LA SCELTA NON RIDISEGNA IL CASSETTO: si rifà solo il pezzo del
+   paracadute (un ridisegno intero toglierebbe i campi scritti a metà) */
+function sdParaScegli(verso, n){
+  if (!sdBozza || (verso !== 'su' && verso !== 'giu')) return;
+  haptic();
+  const p = sdParaVersi(sdBozza.para);
+  p[verso] = sdParaSoglia(n);
+  sdBozza.para = p;
+  const box = el('sdPara');
+  if (box) box.outerHTML = sdParaHTML(sdStato, sdBozza);
+}
+function sdParaInfo(){
+  chiediConferma({titolo: '🪂 Paracadute', corpo: SD_PARA_INFO, avviso: true, etichetta: 'Ho capito'});
+}
+/* PURA: il riquadro della pausa, sotto i sats in vendita (solo in pausa) */
+function sdPausaHTML(s){
+  const pc = (s && s.paracadute) || {};
+  if (!pc.attivo || !pc.fermo || (s && s.solo_ritiro)) return '';
+  const sc = Number(pc.scarto) || 0;
+  const soglia = sc > 0 ? sdParaSoglia(pc.su) : sdParaSoglia(pc.giu);
+  const segno = sc > 0 ? '+' : '−';
+  const cifra = String(Math.round(Math.abs(sc))).replace('.', ',');
+  return '<div class="sd-pausa"><div class="sd-pausa-t">⏸️ Salvadanaio in pausa'
+    + (sc ? '<span class="sd-pausa-pill">BTC ' + segno + cifra + '%</span>' : '') + '</div>'
+    + '<p>BTC è ' + (sc > 0 ? 'salito' : 'sceso') + ' più del ' + soglia + '% da quando hai premuto Salva. Riparte da solo quando torna dentro.</p>'
+    + '<button type="button" class="btn orange" onclick="sdParaRiparti(this)">▶️ Riparti dal prezzo di oggi</button></div>';
+}
+async function sdParaRiparti(btn){
+  haptic();
+  const rip = bottoneInAttesa(btn, 'Riparto…');
+  try {
+    const d = await sdChiama('paracadute/riparti', {});
+    if (sdStato && d && d.paracadute) sdStato.paracadute = d.paracadute;
+    renderSalvadanaio();
+    toast('▶️ Il salvadanaio è ripartito');
+  } catch(e) { rip(); toast((e && e.message) || 'errore', 7000); }
+}
 /* LA BARRA DEL PREMIO (9 dic 2026, Andrea: «il premio può essere anche
    negativo [...] fino al meno 20%», «non mi mettere -3, -2, -1, mettimi
    come funziona nel peer to peer, cioè la barra che scorri», «il premio
@@ -99866,7 +99960,9 @@ function sdBozzaDaStato(){
              come fa il server) */
           fasce: soglia > 0 && tra(s.premio_sopra) < tra(s.premio),
           soglia: soglia > 0 ? String(soglia) : '',
-          sopra: soglia > 0 ? String(tra(s.premio_sopra)).replace('.', ',') : ''};
+          sopra: soglia > 0 ? String(tra(s.premio_sopra)).replace('.', ',') : '',
+          /* il paracadute (10 dic 2026) */
+          para: typeof sdParaVersi === 'function' ? sdParaVersi(s.paracadute) : {su: 0, giu: 0}};
 }
 function renderSalvadanaio(){
   const box = el('salvadanaioBlocco'), sez = el('accSalvadanaio');
@@ -99894,7 +99990,8 @@ function renderSalvadanaio(){
      chiaro, poi le due tasche, poi le regole a passi numerati */
   /* «Quanto hai guadagnato» subito sotto i sats pronti (Andrea, 9 dic
      19:21, sulla card: «lo metti sopra», dopo averlo visto anche in basso) */
-  const tasche = sdEroeHTML(s, lnSi, oc) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);
+  /* la pausa del paracadute subito sotto i sats in vendita (10 dic 2026) */
+  const tasche = sdEroeHTML(s, lnSi, oc) + sdPausaHTML(s) + sdGuadagnoHTML(s) + (lnSi ? sdLnHTML(s) : '') + sdOcHTML(s);
   /* NIENTE INTERRUTTORE «In vendita» (8 dic 2026, Andrea: «se uno li
      mette lì vuol dire che dà la disponibilità a prenderli
      immediatamente»): chi ha un metodo coi dati vende, per smettere ritira
@@ -99927,7 +100024,7 @@ function renderSalvadanaio(){
   const premi = '<div class="sd-sez"><h3><span class="n">1</span>Il premio che vuoi</h3>'
     + '<div class="sd-nota">' + SD_PREMIO_SPIEGA + '<br><b>' + SD_PREMIO_VELOCE + '</b></div>'
     + sdPremioBarraHTML(b, s)
-    + fasce + '</div>';
+    + fasce + sdParaHTML(s, b) + '</div>';
   /* GLI USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «anche la
      pagina del salvadanaio di vendita»): un metodo per rete, come nel P2P,
      col campo dell'indirizzo e il segnaposto della sua rete */
@@ -99993,7 +100090,7 @@ function sdEroeHTML(s, lnSi, oc){
   const sconto = !s.solo_ritiro && typeof normale === 'number' && typeof tua === 'number' && tua < normale;
   return '<div class="sd-eroe"><span class="sd-stella" style="left:9%;top:16px"></span>'
     + '<span class="sd-stella" style="right:12%;top:40px;width:8px;height:8px;opacity:.55"></span>'
-    + '<div class="sd-k">I tuoi sats in vendita</div>'
+    + '<div class="sd-k">' + (s.paracadute && s.paracadute.attivo && s.paracadute.fermo ? 'I tuoi sats · in pausa' : 'I tuoi sats in vendita') + '</div>'
     + '<div class="sd-n">' + fmt(liberi) + '<small>sats</small></div>'
     + (cambioVivo && liberi > 0 ? '<div class="sd-e">circa ' + eur(liberi) + ' €</div>' : '')
     /* SCENOGRAFICA (Andrea, 9 dic 19:31: la frase e il credito insieme
@@ -100567,6 +100664,8 @@ async function sdSalva(btn){
   }
   let corpo = Object.assign({premio: sdBozza.premio, metodi: sdBozza.metodi,
                recapiti: rc.recapiti, memo: rc.memo || {}}, fascia);
+  /* il paracadute (10 dic 2026): solo dove il cassetto lo mostra */
+  if (sdStato && sdStato.paracadute && sdStato.paracadute.attivo) corpo.paracadute = sdParaVersi(sdBozza.para);
   if (sdStato && sdStato.dall_ordine) {
     const rec = sdRecapitiDalProfilo((sdStato.metodi_ammessi || []), recapitiMiei());
     if (!Object.keys(rec).length) {

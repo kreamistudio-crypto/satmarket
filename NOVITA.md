@@ -1756,3 +1756,9 @@ frase: Il Salvadanaio $₿aratto si apre a pochi venditori, a posti limitati. Ch
 dove: messaggio privato del bot di Barattolo; poi la pagina $₿aratto → Salvadanaio.
 leva: nessuna
 pubblico: no
+
+## 2026-12-10 · salvadanaio-paracadute
+frase: Il 🪂 Paracadute arriva nel Salvadanaio $₿aratto: scegli «Se BTC sale» o «Se BTC scende» (5, 10 o 20%) e, se BTC si muove troppo dal prezzo di quando premi Salva, il salvadanaio smette di vendere. I sats restano tuoi, e riparte da solo quando BTC torna dentro.
+dove: pagina $₿aratto → Salvadanaio → sotto «1 Il premio che vuoi», «🪂 Paracadute»; in pausa il riquadro «⏸️ Salvadanaio in pausa» con «▶️ Riparti dal prezzo di oggi», e l'avviso del bot.
+leva: SALVADANAIO_PARACADUTE (accesa di serie)
+pubblico: no

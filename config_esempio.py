@@ -1765,6 +1765,11 @@ SALVADANAIO_AVVISO_DOMANDA = True
 # (al più un avviso al giorno); tace col riacquisto a 0% spento
 SALVADANAIO_RICARICA = True
 SALVADANAIO_RICARICA_MIN = 1
+# IL PARACADUTE DEL SALVADANAIO (10 dic 2026): nella pagina $₿aratto chi
+# vende sceglie «Se BTC sale» e «Se BTC scende» (5, 10, 20%); oltre la soglia
+# dal prezzo del Salva il salvadanaio non vende, e riparte da solo quando BTC
+# torna dentro. False = nessuna pausa
+SALVADANAIO_PARACADUTE = True
 # LA VERSIONE DI ALAN (7 dic 2026): il salvadanaio vende col premio, i
 # metodi e la cifra dell'ordine «Vendi BTC» di chi l'ha versato (senza un
 # ordine nel libro non vende), coi dati di «💶 Dove ricevi gli euro» del
