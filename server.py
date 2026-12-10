@@ -49188,6 +49188,11 @@ def statistiche_admin(x_tg_init_data: str = Header(""),
         "     o.pagata_da_annullata_il,0)=0 AND (o.venditore_id=u.tg_id "
         "     OR o.compratore_id=u.tg_id)) AS affari_conclusi "
         "FROM utenti u ORDER BY u.registrato DESC")]
+    # L'ID COME TESTO (10 dic 2026, cantiere id-nostr-lista): quello di un
+    # nativo Nostr ha 19 cifre e in pagina `tg_id` arriva arrotondato; il
+    # numero mostrato e cercato dal moderatore e' questo, esatto
+    for u in lista:
+        u["id"] = str(u["tg_id"])
     # Il polso della moderazione: quanti aspettano, e gli ultimi 30
     # giorni del registro — e' con QUESTI numeri che il prompt si
     # corregge a mano (mai da solo).

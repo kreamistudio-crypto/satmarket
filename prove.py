@@ -254783,6 +254783,47 @@ def prove_id_nostr_arrotondato():
     prova("...e la conversazione torna l'utente come testo", True,
           '"utente": str(u["tg_id"])' in rotta('@app.get("/api/admin/assistenza/{utente}")'))
 
+    print("  · il numero mostrato e cercato nella lista utenti dei moderatori")
+    # (10 dic 2026, cantiere id-nostr-lista; Andrea: «Ok, sì, sistema»)
+    stat = srv[srv.index('"FROM utenti u ORDER BY u.registrato DESC")]'):]
+    prova("il server manda l'id di ogni utente della lista anche come testo",
+          True, stat[:400].find('u["id"] = str(u["tg_id"])') > 0)
+    import json as _json, subprocess as _sp
+
+    def gira(funz):
+        js = "\n".join([
+            funz,
+            # il JSON come arriva in pagina: JSON.parse arrotonda tg_id
+            'const n = JSON.parse(\'{"tg_id":-5945373116987485543,'
+            '"id":"-5945373116987485543"}\');',
+            "const vecchio = JSON.parse('{\"tg_id\":-5945373116987485543}');",
+            "const tg = JSON.parse('{\"tg_id\":62716473,\"id\":\"62716473\"}');",
+            "console.log(JSON.stringify([idUtenteAdmin(n), idUtenteAdmin(vecchio),"
+            " idUtenteAdmin(tg), idUtenteAdmin(null)]));"])
+        r = _sp.run(["node", "-e", js], capture_output=True, text=True)
+        try:
+            return _json.loads(r.stdout)
+        except Exception:
+            return {"errore": r.stderr[-300:]}
+    vera = pezzo_js(mini, "function idUtenteAdmin(u){", "\n")
+    prova("il nativo Nostr si vede col SUO numero (node, dal JSON vero); un "
+          "server di ieri resta al numero; Telegram uguale; niente → vuoto",
+          ["-5945373116987485543", "-5945373116987485000", "62716473", ""],
+          gira(vera))
+    # LA CONTROPROVA: col tg_id della pagina il numero e' arrotondato
+    prova("controprova: col tg_id di pagina il numero mostrato e' sbagliato",
+          "-5945373116987485000",
+          (gira("function idUtenteAdmin(u){ return String(u?.tg_id ?? ''); }")
+           or [""])[0])
+    cerca = pezzo_js(mini, "function cercaUtenteAdmin(){", "\n}\n")
+    scegli = pezzo_js(mini, "function scegliUtenteAdmin(id){", "\n}\n")
+    prova("la ricerca confronta il numero esatto, e la lista e il «A:» lo "
+          "mostrano (mai #${u.tg_id})", (True, 1, 1, False, False),
+          ("idUtenteAdmin(u) === q" in cerca,
+           cerca.count("#${esc(idUtenteAdmin(u))}"),
+           scegli.count("#${esc(idUtenteAdmin(u))}"),
+           "#${u.tg_id}" in cerca, "#${u.tg_id}" in scegli))
+
 
 def prove_carrello_piu_negozi():
     """IL CARRELLO CON PIU' NEGOZI, PAGATO CON $₿ARATTO (10 dic 2026,
