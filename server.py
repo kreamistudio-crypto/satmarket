@@ -22519,19 +22519,352 @@ def salvadanaio_attivo() -> bool:
 
 
 def salvadanaio_per(tg_id) -> bool:
-    """Chi vede il riquadro 🐷 (moderatori soli finche' la leva lo dice)."""
+    """Chi vede il riquadro 🐷 (moderatori soli finche' la leva lo dice,
+    piu' gli AMMESSI dal 10 dic 2026: vedi `salvadanaio_ammesso`)."""
     if not salvadanaio_attivo():
         return False
-    return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id)
+    return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id) or salvadanaio_ammesso(tg_id)
 
 
 def salvadanaio_chi_vende(tg_id) -> bool:
     """(8 dic 2026, revisione della promozione) chi puo' VENDERE dal
     salvadanaio, Lightning e on-chain: la stessa porta del cassetto
-    (moderatori soli finche' SALVADANAIO_SOLO_ADMIN lo dice). Senza, un ex
-    moderatore con dei sats dentro tornerebbe a vendere senza piu' vedere
-    il cassetto, e potrebbe smettere solo chiedendo un ritiro."""
-    return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id)
+    (moderatori soli finche' SALVADANAIO_SOLO_ADMIN lo dice, piu' gli
+    ammessi). Senza, un ex moderatore con dei sats dentro tornerebbe a
+    vendere senza piu' vedere il cassetto, e potrebbe smettere solo
+    chiedendo un ritiro. Lo stesso vale per un ammesso tolto."""
+    return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id) or salvadanaio_ammesso(tg_id)
+
+
+# ═══ GLI AMMESSI AL SALVADANAIO (10 dic 2026, cantiere salvadanaio-ammessi;
+# Andrea: «solo ad alcuni la possibilita' di farci liquidita'», a posti
+# limitati, fra chi vende di piu' nel P2P; Alan d'accordo, «anche meno di
+# 10»). Con SALVADANAIO_SOLO_ADMIN accesa la porta del salvadanaio
+# (`salvadanaio_per`, `salvadanaio_chi_vende`, `salvadanaio_oc_per`) si apre
+# ai moderatori E a chi sta qui con stato 'ammesso'. Spenta, e' aperta a
+# tutti come prima e la lista non conta.
+# IL GIRO (Andrea, 10 dic: «se rispondono sì non gli devi aprire il
+# salvadanaio subito, ma ci arriva una notifica a noi e poi decidiamo»):
+#  · `/salvadanaio invita <@utente|tg>`: il bot di Barattolo manda l'invito
+#    col tasto «🙋 Mi interessa» (stato 'invitato'). Il bot di Barattolo e
+#    non quello di Tappo: Tappo scrive solo a chi l'ha avviato;
+#  · il tocco: «grazie, ti avvisiamo» a lui e ai moderatori l'avviso col
+#    tasto «✅ Apri il salvadanaio» (stato 'interessato'). NON apre niente;
+#  · il tasto, o `/salvadanaio ammetti <...>`: stato 'ammesso', e a lui il
+#    messaggio «il tuo salvadanaio e' pronto»;
+#  · `/salvadanaio togli <...>`: stato 'tolto'. Non vende piu', ma i sats
+#    che ha dentro li ritira sempre (il ritiro non passa dalla porta).
+# La lista si legge a ogni porta (anche dentro i giri sul libro): per non
+# aprire il database ogni volta si tiene in memoria per
+# SALVADANAIO_AMMESSI_CACHE_S secondi, e ogni scrittura la dimentica. Un
+# database che non risponde lascia la lista di prima (vuota all'avvio:
+# fail-closed, si apre ai soli moderatori).
+SALVADANAIO_AMMESSI_CACHE_S = 30
+_salvadanaio_ammessi_cache = {"quando": 0.0, "chi": frozenset()}
+SALVADANAIO_INVITO_TESTO = (
+    "Ciao! Siamo Andrea e Alan di Barattolo 🫙 Abbiamo visto che vendi spesso "
+    "sats nel P2P, quindi ti scriviamo prima degli altri.\n\n"
+    "Sta per arrivare $₿aratto: chi non ha sats compra sul mercatino pagando in "
+    "euro o in crypto, e i sats li prende dal Salvadanaio $₿aratto. Per partire "
+    "lo apriamo a pochi venditori.\n\n"
+    "Come funziona: ci metti i tuoi sats e scegli il tuo premio, da −20% a +15%. "
+    "Quando qualcuno compra, i tuoi sats vengono messi da parte subito. Tu "
+    "ricevi gli euro (o USDT, USDC e altre crypto), premi «Ho ricevuto» e i "
+    "sats vanno all'ordine.\n\n"
+    "Cosa ci guadagni:\n"
+    "• 0% di commissione (nel P2P paghi l'1,5%)\n"
+    "• ricompri nel P2P a 0% fino a quanto hai venduto, per 6 mesi\n"
+    "• quando un'offerta ti ridà più sats di quelli che hai venduto, ti "
+    "avvisiamo e ricompri con un tocco\n"
+    "• on-chain ogni indirizzo è un 2 di 3, e una chiave è la tua\n\n"
+    "Ti interessa? Tocca qui sotto.")
+SALVADANAIO_INVITO_TASTO = "🙋 Mi interessa"
+SALVADANAIO_GRAZIE_TESTO = ("🙏 Grazie per l'interesse! Ti avvisiamo appena "
+                            "il tuo Salvadanaio $₿aratto è pronto.")
+SALVADANAIO_PRONTO_TESTO = (
+    "🐷 Il tuo Salvadanaio $₿aratto è pronto! Lo trovi nella pagina "
+    "$₿aratto: metti i sats, scegli il premio e come ricevi gli euro.")
+SALVADANAIO_PRONTO_TASTO = "🐷 Apri il salvadanaio"
+
+
+def _tabella_salvadanaio_ammessi(con) -> None:
+    con.execute("CREATE TABLE IF NOT EXISTS salvadanaio_ammessi("
+                "tg_id INTEGER PRIMARY KEY, stato TEXT NOT NULL, "
+                "invitato_il INTEGER DEFAULT 0, risposto_il INTEGER DEFAULT 0, "
+                "ammesso_il INTEGER DEFAULT 0, da INTEGER DEFAULT 0)")
+
+
+def salvadanaio_ammessi_di(con) -> frozenset:
+    """Chi e' ammesso adesso, dal database (senza la memoria)."""
+    _tabella_salvadanaio_ammessi(con)
+    return frozenset(int(r[0]) for r in con.execute(
+        "SELECT tg_id FROM salvadanaio_ammessi WHERE stato='ammesso'"))
+
+
+def _salvadanaio_ammessi_scordati() -> None:
+    _salvadanaio_ammessi_cache["quando"] = 0.0
+
+
+def salvadanaio_ammesso(tg_id) -> bool:
+    """Questa persona e' nella lista degli ammessi? (vedi qui sopra)"""
+    m = _salvadanaio_ammessi_cache
+    adesso = time.time()
+    if not m["quando"] or adesso - m["quando"] >= SALVADANAIO_AMMESSI_CACHE_S:
+        try:
+            con = db()
+            try:
+                m["chi"] = salvadanaio_ammessi_di(con)
+            finally:
+                con.close()
+        except Exception as e:
+            print(f"⚠️ Ammessi al salvadanaio: lista non letta ({e}), resta "
+                  "quella di prima", flush=True)
+        # anche dopo un errore: si riprova fra 30 secondi, non a ogni porta
+        m["quando"] = adesso
+    return int(tg_id or 0) in m["chi"]
+
+
+def salvadanaio_ammessi_segna(con, tg_id: int, stato: str, da: int = 0) -> str:
+    """Scrive lo stato di una persona e torna quello di PRIMA ('' se non
+    c'era). Le date restano quelle del primo passaggio da ogni stato. Il
+    commit e' di chi chiama; la memoria si dimentica qui."""
+    _tabella_salvadanaio_ammessi(con)
+    r = con.execute("SELECT stato FROM salvadanaio_ammessi WHERE tg_id=?",
+                    (int(tg_id),)).fetchone()
+    prima = r[0] if r else ""
+    adesso = int(time.time())
+    colonna = {"invitato": "invitato_il", "interessato": "risposto_il",
+               "ammesso": "ammesso_il"}.get(stato)
+    con.execute("INSERT INTO salvadanaio_ammessi(tg_id, stato, da) VALUES(?,?,?) "
+                "ON CONFLICT(tg_id) DO UPDATE SET stato=excluded.stato, "
+                "da=excluded.da", (int(tg_id), stato, int(da or 0)))
+    if colonna:
+        con.execute(f"UPDATE salvadanaio_ammessi SET {colonna}=? WHERE tg_id=? "
+                    f"AND COALESCE({colonna},0)=0", (adesso, int(tg_id)))
+    _salvadanaio_ammessi_scordati()
+    return prima
+
+
+def _vendite_p2p(con, tg_id: int) -> int:
+    """Gli scambi P2P conclusi in cui ha VENDUTO sats (0 senza tabella)."""
+    try:
+        return int(con.execute(
+            "SELECT COUNT(*) FROM p2p_esiti WHERE tg_id=? AND "
+            "esito='completato' AND ruolo='vende'", (int(tg_id),)).fetchone()[0])
+    except sqlite3.OperationalError:
+        return 0
+
+
+def _tastiera_invito_salvadanaio() -> dict:
+    return {"inline_keyboard": [[{"text": SALVADANAIO_INVITO_TASTO,
+                                  "callback_data": "sda:si"}]]}
+
+
+def _tasto_pronto_salvadanaio() -> tuple:
+    """Il bottone di «e' pronto»: l'indirizzo del SITO, perche' `notifica`
+    lo traduce da se' nel ramo Telegram (apre la Mini App) e lo lascia
+    com'e' nel DM Nostr, dove un link t.me non servirebbe."""
+    return (SALVADANAIO_PRONTO_TASTO, URL_PUBBLICO + "/?sbaratto=1")
+
+
+async def _salvadanaio_apri_a(tg_id: int, da: int) -> str:
+    """Il gesto dei moderatori: ammesso, e a lui il messaggio. Torna lo
+    stato di prima ('ammesso' = c'era gia', niente messaggio)."""
+    con = db()
+    try:
+        prima = salvadanaio_ammessi_segna(con, tg_id, "ammesso", da)
+        con.commit()
+    finally:
+        con.close()
+    if prima != "ammesso":
+        await notifica(int(tg_id), SALVADANAIO_PRONTO_TESTO,
+                       _tasto_pronto_salvadanaio())
+    return prima
+
+
+async def comando_salvadanaio(mittente: dict, testo: str):
+    """`/salvadanaio` — gli ammessi al Salvadanaio $₿aratto. Solo admin.
+    Senza niente: la lista (invitati, interessati, ammessi, tolti) con le
+    vendite P2P di ognuno. `invita`, `ammetti`, `togli` con @username o
+    il numero tg; `prova` manda l'invito solo a chi scrive."""
+    chat = mittente["id"]
+    if not e_admin_bot(mittente):
+        return await _comando_sconosciuto(chat)
+    pezzi = testo.split()[1:]
+    aiuto = ("<code>/salvadanaio invita @username</code> · "
+             "<code>/salvadanaio ammetti @username</code> · "
+             "<code>/salvadanaio togli @username</code> (va bene anche il "
+             "numero tg) · <code>/salvadanaio prova</code> (l'invito solo a te)")
+
+    def scrivi(t):
+        return bot_api("sendMessage", {"chat_id": chat, "text": t,
+                                       "parse_mode": "HTML",
+                                       "reply_markup": tastiera_bot()})
+
+    def nome(username, tg_id):
+        return f"@{html.escape(username or '?')} (tg {int(tg_id)})"
+    verbo = (pezzi[0].lower() if pezzi else "")
+    if verbo == "prova":
+        return await bot_api("sendMessage", {
+            "chat_id": chat, "text": SALVADANAIO_INVITO_TESTO,
+            "reply_markup": {"inline_keyboard": [[{
+                "text": SALVADANAIO_INVITO_TASTO, "callback_data": "sda:prova"}]]}})
+    con = db()
+    try:
+        _tabella_salvadanaio_ammessi(con)
+        if not pezzi:
+            gruppi = {"interessato": [], "ammesso": [], "invitato": [], "tolto": []}
+            for r in con.execute(
+                    "SELECT a.tg_id, a.stato, u.username FROM salvadanaio_ammessi a "
+                    "LEFT JOIN utenti u ON u.tg_id=a.tg_id ORDER BY a.tg_id").fetchall():
+                gruppi.setdefault(r["stato"], []).append(
+                    f"• {nome(r['username'], r['tg_id'])} · "
+                    f"{_vendite_p2p(con, r['tg_id'])} vendite P2P")
+            titoli = {"interessato": "🙋 Vogliono entrare",
+                      "ammesso": "✅ Ammessi", "invitato": "✉️ Invitati, senza risposta",
+                      "tolto": "🚪 Tolti"}
+            righe = [f"<b>{titoli[k]}</b>\n" + "\n".join(v)
+                     for k, v in gruppi.items() if v and k in titoli]
+            porta = ("" if SALVADANAIO_SOLO_ADMIN else
+                     "\n\n⚠️ Il salvadanaio è aperto a tutti "
+                     "(SALVADANAIO_SOLO_ADMIN = False): la lista ora non conta.")
+            return await scrivi("🐷 <b>Ammessi al Salvadanaio $₿aratto</b>\n\n"
+                                + ("\n\n".join(righe) if righe else "Nessuno, per ora.")
+                                + porta + "\n\n" + aiuto)
+        if verbo not in ("invita", "ammetti", "togli") or len(pezzi) != 2:
+            return await scrivi("Si scrive così: " + aiuto)
+        arg = pezzi[1].lstrip("@")
+        if re.fullmatch(r"-?[0-9]{1,19}", arg):
+            trovati = con.execute("SELECT tg_id, username FROM utenti WHERE tg_id=?",
+                                  (int(arg),)).fetchall()
+        else:
+            trovati = con.execute(
+                "SELECT tg_id, username FROM utenti WHERE tg_id > 0 AND "
+                "lower(username)=lower(?) ORDER BY tg_id", (arg,)).fetchall()
+        if len(trovati) > 1:
+            numeri = ", ".join(str(r["tg_id"]) for r in trovati)
+            return await scrivi(
+                f"⚠️ Ci sono più account con @{html.escape(arg)} (tg {numeri}): "
+                f"scrivi il numero, per esempio <code>/salvadanaio {verbo} "
+                f"{trovati[0]['tg_id']}</code>")
+        if not trovati:
+            return await scrivi("Non lo trovo: deve aver aperto Barattolo almeno "
+                                "una volta. " + aiuto)
+        u = trovati[0]
+        tg, chi = int(u["tg_id"]), nome(u["username"], u["tg_id"])
+        r = con.execute("SELECT stato FROM salvadanaio_ammessi WHERE tg_id=?",
+                        (tg,)).fetchone()
+        ora = r[0] if r else ""
+        if verbo == "togli":
+            if ora != "ammesso":
+                return await scrivi(f"{chi} non è fra gli ammessi: niente da togliere.")
+            salvadanaio_ammessi_segna(con, tg, "tolto", chat)
+            con.commit()
+            return await scrivi(f"🚪 {chi} non vende più dal salvadanaio. I sats "
+                                "che ha dentro li può sempre ritirare.")
+        if verbo == "invita":
+            if ora == "ammesso":
+                return await scrivi(f"✅ {chi} è già ammesso.")
+            if not (0 < tg < 2 ** 52):
+                return await scrivi(f"⚠️ {chi} non ha Telegram (account Nostr o "
+                                    "cancellato): l'invito col tasto non gli arriva. "
+                                    "Se volete aprirglielo: <code>/salvadanaio ammetti "
+                                    f"{tg}</code>")
+        if verbo == "ammetti" and ora == "ammesso":
+            return await scrivi(f"✅ {chi} è già ammesso.")
+    finally:
+        con.close()
+    if verbo == "ammetti":
+        await _salvadanaio_apri_a(tg, chat)
+        return await scrivi(f"✅ {chi} è ammesso: gli ho scritto che il "
+                            "salvadanaio è pronto.")
+    # invita: prima il messaggio, poi la riga (un invito che Telegram
+    # rifiuta, chi ha bloccato il bot, non lascia un «invitato» finto)
+    esito = await bot_api("sendMessage", {
+        "chat_id": tg, "text": SALVADANAIO_INVITO_TESTO,
+        "reply_markup": _tastiera_invito_salvadanaio()})
+    if not (esito and esito.get("ok")):
+        return await scrivi(f"⚠️ Telegram non ha consegnato l'invito a {chi} "
+                            "(forse ha bloccato il bot). Non ho segnato niente.")
+    con = db()
+    try:
+        if ora != "interessato":
+            salvadanaio_ammessi_segna(con, tg, "invitato", chat)
+        con.commit()
+    finally:
+        con.close()
+    return await scrivi(f"✉️ Invito mandato a {chi}. Se tocca «"
+                        f"{SALVADANAIO_INVITO_TASTO}» vi arriva l'avviso qui.")
+
+
+async def callback_salvadanaio_ammessi(cb: dict, dati: str):
+    """`sda:si` — «🙋 Mi interessa» sotto l'invito: vale solo per chi era
+    invitato (un tocco senza invito non fa niente), lo segna 'interessato',
+    gli dice grazie e avvisa i moderatori col tasto per aprirlo. NON apre.
+    `sda:prova` — lo stesso tasto sotto la prova di un moderatore: solo il
+    grazie, niente righe ne' avvisi.
+    `sda:apri:<tg>` — «✅ Apri il salvadanaio» sotto l'avviso: solo i
+    moderatori; apre e glielo scrive."""
+    chi = int((cb.get("from") or {}).get("id") or 0)
+    msg = cb.get("message") or {}
+    chat = (msg.get("chat") or {}).get("id")
+    verbo, _, resto = dati.partition(":")
+    if not chi:
+        return
+    if verbo == "apri":
+        if not e_admin(chi) or not re.fullmatch(r"-?[0-9]{1,19}", resto):
+            return
+        prima = await _salvadanaio_apri_a(int(resto), chi)
+        if chat:
+            riga = ("✅ Era già ammesso." if prima == "ammesso" else
+                    f"✅ Aperto da tg {chi}: gli è arrivato «il tuo salvadanaio è pronto».")
+            await bot_api("editMessageText", {
+                "chat_id": chat, "message_id": msg.get("message_id"),
+                "text": html.escape(msg.get("text") or "") + "\n\n" + riga,
+                "parse_mode": "HTML"})
+        return
+    if verbo not in ("si", "prova"):
+        return
+    nuovo = False
+    if verbo == "si":
+        con = db()
+        try:
+            _tabella_salvadanaio_ammessi(con)
+            r = con.execute("SELECT stato FROM salvadanaio_ammessi WHERE tg_id=?",
+                            (chi,)).fetchone()
+            if not r or r[0] == "tolto":
+                return
+            if r[0] == "ammesso":
+                # gia' aperto (il tasto di un invito vecchio): via il tasto e basta
+                if chat:
+                    await bot_api("editMessageReplyMarkup", {
+                        "chat_id": chat, "message_id": msg.get("message_id"),
+                        "reply_markup": {"inline_keyboard": []}})
+                return
+            if r[0] == "invitato":
+                salvadanaio_ammessi_segna(con, chi, "interessato", 0)
+                nuovo = True
+            u = con.execute("SELECT username FROM utenti WHERE tg_id=?",
+                            (chi,)).fetchone()
+            vendite = _vendite_p2p(con, chi)
+            con.commit()
+        finally:
+            con.close()
+    if chat:
+        await bot_api("editMessageReplyMarkup", {
+            "chat_id": chat, "message_id": msg.get("message_id"),
+            "reply_markup": {"inline_keyboard": []}})
+        await bot_api("sendMessage", {"chat_id": chat, "text": SALVADANAIO_GRAZIE_TESTO})
+    if nuovo:
+        nome = html.escape((u and u["username"]) or "?")
+        await notifica_admin(
+            f"🐷 @{nome} (tg {chi}) vuole il Salvadanaio $₿aratto · "
+            f"{vendite} vendite P2P concluse.\nLo aprite quando volete: "
+            f"il tasto qui sotto, o <code>/salvadanaio ammetti {chi}</code>.",
+            argomento="liquidita",
+            tastiera={"inline_keyboard": [[{
+                "text": "✅ Apri il salvadanaio", "callback_data": f"sda:apri:{chi}"}]]})
+# ═══ fine degli ammessi al salvadanaio ═══
 
 
 def _colonna_txid_usdt(con, tabella: str) -> None:
@@ -33323,6 +33656,10 @@ async def gestisci_callback(cb: dict):
     if azione == "sdo":
         # ...e del salvadanaio on-chain (7 dic 2026)
         return await callback_salvadanaio_oc(cb, token)
+    if azione == "sda":
+        # «🙋 Mi interessa» sotto l'invito al salvadanaio, e «✅ Apri il
+        # salvadanaio» sotto l'avviso ai moderatori (10 dic 2026)
+        return await callback_salvadanaio_ammessi(cb, token)
     if azione == "sdq":
         # «🔕 Non avvisarmi più» sotto «i salvadanai sono vuoti» (9 dic 2026)
         return await callback_domanda_salvadanaio(cb, token)
@@ -33906,6 +34243,7 @@ async def _comando_nel_gruppo(msg: dict, mittente: dict, testo: str):
           "/punti": comando_punti, "/canali": comando_canali,
           "/influencer": comando_influencer,
           "/subito": comando_subito,
+          "/salvadanaio": comando_salvadanaio,
           "/sbaratto_proposta": comando_sbaratto_proposta}.get(comando)
     if not fa:
         return
@@ -34506,6 +34844,8 @@ async def gestisci_update(update: dict):
         return await comando_influencer(mittente, testo)
     if testo.split()[0] == "/subito":
         return await comando_subito(mittente, testo)
+    if testo.split()[0] == "/salvadanaio":
+        return await comando_salvadanaio(mittente, testo)
     if testo.split()[0] == "/avvisi":
         return await comando_avvisi(chat, testo)
     # IL CODICE DEGLI AVVISI SCRITTO DA SOLO (4 dic 2026): chi lo batte a
@@ -157870,10 +158210,11 @@ def salvadanaio_oc_attivo() -> bool:
 
 def salvadanaio_oc_per(tg_id) -> bool:
     """Chi vede la parte on-chain del cassetto 🐷 (i moderatori soli
-    finche' SALVADANAIO_SOLO_ADMIN lo dice, come quella Lightning)."""
+    finche' SALVADANAIO_SOLO_ADMIN lo dice, piu' gli ammessi, come quella
+    Lightning)."""
     if not salvadanaio_oc_attivo():
         return False
-    return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id)
+    return (not SALVADANAIO_SOLO_ADMIN) or e_admin(tg_id) or salvadanaio_ammesso(tg_id)
 
 
 def salvadanaio_oc_metti_riserva(admin_id: int, xpub: str, impronta: str = "") -> dict:

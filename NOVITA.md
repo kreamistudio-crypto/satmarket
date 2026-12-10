@@ -1750,3 +1750,9 @@ frase: Con $₿aratto ora paghi con tutte le crypto del P2P: USDT, USDC, USDe, E
 dove: la cassa di un oggetto (sotto il tasto «$₿aratto», «Crypto ▾»), il Profilo → «Quando compri» → tasto Crypto, il «Salvadanaio $₿aratto» («Come ricevi euro o crypto», cassetti Euro, Stablecoin, Altcoin) e la home («Paga in euro o crypto»).
 leva: VIA_EURO_CRYPTO (accesa di serie)
 pubblico: no
+
+## 2026-12-10 · salvadanaio-ammessi
+frase: Il Salvadanaio $₿aratto si apre a pochi venditori, a posti limitati. Chi viene scelto riceve l'invito dal bot di Barattolo con il tasto «🙋 Mi interessa», e quando lo staff apre il salvadanaio arriva «🐷 Il tuo Salvadanaio $₿aratto è pronto!».
+dove: messaggio privato del bot di Barattolo; poi la pagina $₿aratto → Salvadanaio.
+leva: nessuna
+pubblico: no

@@ -40353,7 +40353,12 @@ il foglio `estrazioneSheet`).
   automatico della garanzia dal wallet collegato».
 - IL «🐷 SALVADANAIO DI VENDITA» (4 dic 2026, cantiere salvadanaio): leve
   `SALVADANAIO_ATTIVO` (accesa) con la porticina `SALVADANAIO_SOLO_ADMIN`
-  (chiusa, `salvadanaio_per`), il tetto a persona `SALVADANAIO_TETTO_EURO`
+  (chiusa, `salvadanaio_per`; dal 10 dic 2026 si apre ai moderatori E agli
+  AMMESSI della tabella `salvadanaio_ammessi`, stato 'ammesso', letti da
+  `salvadanaio_ammesso` con 30 s di memoria; la stessa porta in
+  `salvadanaio_chi_vende` e `salvadanaio_oc_per`; li gestisce il comando
+  `/salvadanaio` dei moderatori e il tasto `sda:` dell'invito, vedi
+  CANTIERI, «Gli ammessi al Salvadanaio $₿aratto»), il tetto a persona `SALVADANAIO_TETTO_EURO`
   (300), lo sconto `SALVADANAIO_SCONTO_PERCENTO` (0,1 punti), i ritiri al
   giorno `SALVADANAIO_RITIRI_AL_GIORNO` (5) e l'allarme delle uscite
   `SALVADANAIO_ALLARME_USCITE_EURO` (500 all'ora). INERTE senza

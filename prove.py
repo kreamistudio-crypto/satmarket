@@ -199432,8 +199432,10 @@ def prove_canale_admin():
           # il riepilogo della pulizia dei bollini a stima
           # (10 dic 2026, ricarica-tocco) uno nella liquidita': la tasca
           # del riacquisto che non basta
+          # (10 dic 2026, salvadanaio-ammessi) uno nella liquidita': chi
+          # tocca «🙋 Mi interessa» sotto l'invito al salvadanaio
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 51,
-           "liquidita": 9, "moderazione": 38, "riepiloghi": 35}, per_stanza)
+           "liquidita": 10, "moderazione": 38, "riepiloghi": 35}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -199524,7 +199526,8 @@ def prove_canale_admin():
           "nascosto; e il bollino del nome doppio; e il rimborso del "
           "riacquisto a 0% che aspetta il margine del salvadanaio; e il "
           "riepilogo della pulizia dei bollini a stima; dal 10 dic la tasca "
-          "del riacquisto che non basta)", 157,
+          "del riacquisto che non basta; e chi vuole il salvadanaio "
+          "dall'invito)", 158,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -199686,7 +199689,8 @@ def prove_canale_admin():
     for nome in ("comando_anteprima", "comando_canale", "comando_sponsor",
                  "comando_vetrina", "comando_punti", "comando_canali",
                  "comando_promossi", "comando_influencer",
-                 "comando_sbaratto_proposta", "comando_subito"):
+                 "comando_sbaratto_proposta", "comando_subito",
+                 "comando_salvadanaio"):
         C[nome] = finto(nome)
     C["_comando_sconosciuto"] = sconosciuto
     for nome in ("e_admin", "e_admin_bot", "gruppo_admin_id"):
@@ -239703,6 +239707,247 @@ def prove_ricarica_salvadanaio():
     loop.close()
 
 
+def prove_salvadanaio_ammessi():
+    """GLI AMMESSI AL SALVADANAIO (10 dic 2026, cantiere salvadanaio-ammessi;
+    Andrea: posti limitati, «se rispondono sì non gli devi aprire il
+    salvadanaio subito, ma ci arriva una notifica a noi e poi decidiamo»).
+    Sul banco gira il blocco VERO del server, dalla porta del salvadanaio
+    alla fine degli ammessi, con un database in memoria, l'orologio finto e
+    Telegram di cartone. Le regole: con la leva dei soli moderatori la
+    porta si apre ai moderatori e agli AMMESSI, a nessun altro; il «🙋 Mi
+    interessa» NON apre niente, avvisa i moderatori una volta sola e vale
+    solo per chi era invitato; apre solo un moderatore (tasto o comando);
+    «togli» richiude; la lista in memoria dura 30 secondi e un database che
+    non risponde lascia quella di prima."""
+    print("\n[gli ammessi al salvadanaio]")
+    import asyncio
+    import html as _html
+    import sqlite3 as _sq
+    import types
+    src = _SORGENTE
+    i0 = src.index("def salvadanaio_per(tg_id) -> bool:\n")
+    f0 = src.index("# ═══ fine degli ammessi al salvadanaio ═══", i0)
+    blocco = src[i0:f0]
+    loop = asyncio.new_event_loop()
+    gira = loop.run_until_complete
+    ADMIN, MARIO, LUIGI, NOSTR, MAI = 999, 111, 222, -5, 333
+
+    def banco(solo_admin=True):
+        b = types.SimpleNamespace()
+        b.ora = [1_800_000_000.0]
+        con = _sq.connect(":memory:", check_same_thread=False)
+        con.row_factory = _sq.Row
+        con.execute("CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, username TEXT)")
+        con.execute("CREATE TABLE p2p_esiti(tg_id INTEGER, ordine TEXT, giro INTEGER, "
+                    "esito TEXT, ruolo TEXT, quando INTEGER, dettaglio TEXT)")
+        for tg, u in ((ADMIN, "andrea"), (MARIO, "mario"), (LUIGI, "luigi"),
+                      (NOSTR, None), (MAI, "mai")):
+            con.execute("INSERT INTO utenti VALUES(?,?)", (tg, u))
+        for k in range(4):
+            con.execute("INSERT INTO p2p_esiti VALUES(?,?,0,'completato','vende',0,'')",
+                        (MARIO, f"o{k}"))
+        con.execute("INSERT INTO p2p_esiti VALUES(?,'x',0,'completato','compra',0,'')",
+                    (MARIO,))
+        con.commit()
+        b.con, b.rotto = con, [False]
+
+        class _Con:
+            def __getattr__(self, n):
+                return getattr(con, n)
+
+            def close(self):
+                pass
+
+        def db():
+            if b.rotto[0]:
+                raise _sq.OperationalError("database is locked")
+            return _Con()
+        b.bot, b.avvisi, b.admin, b.sconosciuti = [], [], [], []
+        b.consegna = [True]
+
+        async def bot_api(metodo, corpo):
+            b.bot.append((metodo, corpo))
+            return {"ok": b.consegna[0]}
+
+        async def notifica(tg, testo, bottone=None):
+            b.avvisi.append((tg, testo, bottone))
+
+        async def notifica_admin(testo, **k):
+            b.admin.append((testo, k))
+
+        async def _comando_sconosciuto(chat):
+            b.sconosciuti.append(chat)
+        amb = {"re": re, "html": _html, "sqlite3": _sq, "db": db,
+               "time": types.SimpleNamespace(time=lambda: b.ora[0]),
+               "SALVADANAIO_SOLO_ADMIN": solo_admin,
+               "salvadanaio_attivo": lambda: True,
+               "e_admin": lambda t: int(t or 0) == ADMIN,
+               "e_admin_bot": lambda m: int(m.get("id") or 0) == ADMIN,
+               "bot_api": bot_api, "notifica": notifica,
+               "notifica_admin": notifica_admin,
+               "_comando_sconosciuto": _comando_sconosciuto,
+               "tastiera_bot": lambda *a: {"tastiera": "bot"},
+               "_link_dentro_telegram": lambda u: "tg:" + u,
+               "URL_PUBBLICO": "https://barattolo.store"}
+        exec(blocco, amb)
+        amb["_tabella_salvadanaio_ammessi"](con)
+        b.amb = amb
+        b.cmd = lambda testo, chi=ADMIN: gira(amb["comando_salvadanaio"]({"id": chi}, testo))
+        b.tocco = lambda dati, chi, chat=None: gira(amb["callback_salvadanaio_ammessi"](
+            {"from": {"id": chi}, "message": {"chat": {"id": chat or chi},
+                                              "message_id": 7, "text": "avviso"}}, dati))
+        b.stato = lambda tg: (lambda r: r[0] if r else "")(con.execute(
+            "SELECT stato FROM salvadanaio_ammessi WHERE tg_id=?", (tg,)).fetchone())
+        b.porta = lambda tg: (amb["salvadanaio_per"](tg), amb["salvadanaio_chi_vende"](tg))
+        return b
+
+    # 1) LA PORTA
+    b = banco()
+    prova("solo moderatori: il moderatore passa, gli altri no",
+          [(True, True), (False, False)], [b.porta(ADMIN), b.porta(MARIO)])
+    b.cmd("/salvadanaio ammetti @mario")
+    prova("ammesso col comando: Mario vede il cassetto e vende (subito, la "
+          "memoria si scorda alla scrittura); Luigi resta fuori",
+          [(True, True), (False, False)], [b.porta(MARIO), b.porta(LUIGI)])
+    prova("...e gli arriva «il tuo salvadanaio è pronto» col tasto che apre la "
+          "pagina $₿aratto (l'indirizzo del sito: `notifica` lo traduce nel ramo "
+          "Telegram e lo lascia com'e' nel DM Nostr)",
+          [(MARIO, b.amb["SALVADANAIO_PRONTO_TESTO"],
+            (b.amb["SALVADANAIO_PRONTO_TASTO"], "https://barattolo.store/?sbaratto=1"))],
+          b.avvisi)
+    b.cmd("/salvadanaio ammetti 111")
+    prova("ammetterlo di nuovo: «già ammesso», nessun secondo messaggio",
+          (1, True), (len(b.avvisi), "già ammesso" in b.bot[-1][1]["text"]))
+    b.cmd("/salvadanaio togli @mario")
+    prova("tolto: la porta si richiude (cassetto e vendita)", (False, False), b.porta(MARIO))
+    b2 = banco(solo_admin=False)
+    prova("leva dei soli moderatori spenta: aperto a tutti, la lista non conta",
+          (True, True), b2.porta(LUIGI))
+
+    # 2) LA MEMORIA DI 30 SECONDI E IL DATABASE CHE NON RISPONDE
+    b = banco()
+    b.porta(LUIGI)
+    b.con.execute("INSERT INTO salvadanaio_ammessi(tg_id, stato) VALUES(?, 'ammesso')", (LUIGI,))
+    b.con.commit()
+    prima = b.porta(LUIGI)
+    b.ora[0] += 31
+    dopo = b.porta(LUIGI)
+    prova("una riga scritta da fuori si vede dopo i 30 secondi della memoria, non prima",
+          ((False, False), (True, True)), (prima, dopo))
+    b.rotto[0] = True
+    b.ora[0] += 31
+    prova("database che non risponde: resta la lista di prima (Luigi dentro, Mario fuori)",
+          ((True, True), (False, False)), (b.porta(LUIGI), b.porta(MARIO)))
+    b.rotto[0] = False
+    b.con.execute("UPDATE salvadanaio_ammessi SET stato='tolto' WHERE tg_id=?", (LUIGI,))
+    b.con.commit()
+    quasi = b.porta(LUIGI)
+    b.ora[0] += 31
+    prova("dopo un errore si riprova fra 30 secondi (non a ogni porta), poi la "
+          "lista nuova", ((True, True), (False, False)), (quasi, b.porta(LUIGI)))
+    b = banco()
+    b.rotto[0] = True
+    prova("database che non risponde all'avvio: fail-closed, solo i moderatori",
+          ((False, False), (True, True)), (b.porta(LUIGI), b.porta(ADMIN)))
+
+    # 3) L'INVITO E IL «🙋 MI INTERESSA»
+    b = banco()
+    b.cmd("/salvadanaio invita @mario", chi=LUIGI)
+    prova("chi non è moderatore: il silenzio del comando sconosciuto, nessun invito",
+          ([LUIGI], [], ""), (b.sconosciuti, b.bot, b.stato(MARIO)))
+    b.cmd("/salvadanaio invita @Mario")
+    inv = [c for m, c in b.bot if c.get("chat_id") == MARIO]
+    prova("l'invito parte a Mario col tasto «🙋 Mi interessa» (sda:si) ed è segnato "
+          "'invitato'",
+          (1, b.amb["SALVADANAIO_INVITO_TESTO"], "sda:si", "invitato"),
+          (len(inv), inv[0]["text"],
+           inv[0]["reply_markup"]["inline_keyboard"][0][0]["callback_data"],
+           b.stato(MARIO)))
+    prova("l'invito NON apre la porta", (False, False), b.porta(MARIO))
+    b.bot.clear()
+    b.tocco("si", MARIO)
+    prova("il tocco: tasto tolto, «grazie, ti avvisiamo», stato 'interessato'",
+          (["editMessageReplyMarkup", "sendMessage"], b.amb["SALVADANAIO_GRAZIE_TESTO"],
+           "interessato"),
+          ([m for m, _ in b.bot], b.bot[-1][1]["text"], b.stato(MARIO)))
+    prova("...e la porta resta CHIUSA: decidono i moderatori", (False, False), b.porta(MARIO))
+    prova("...ai moderatori UN avviso, nella stanza della liquidità, con le "
+          "vendite P2P (4, non la compra) e il tasto «✅ Apri il salvadanaio»",
+          (1, "liquidita", True, "sda:apri:111"),
+          (len(b.admin), b.admin[0][1]["argomento"], "4 vendite P2P" in b.admin[0][0],
+           b.admin[0][1]["tastiera"]["inline_keyboard"][0][0]["callback_data"]))
+    b.tocco("si", MARIO)
+    prova("un secondo tocco: nessun secondo avviso ai moderatori", 1, len(b.admin))
+    b.bot.clear()
+    b.tocco("si", LUIGI)
+    prova("un tocco di chi non è mai stato invitato: niente righe, niente "
+          "messaggi, niente avvisi", ("", [], 1), (b.stato(LUIGI), b.bot, len(b.admin)))
+    b.tocco("prova", ADMIN)
+    prova("la prova del moderatore: solo il grazie, niente righe né avvisi",
+          ("", 1), (b.stato(ADMIN), len(b.admin)))
+
+    # 4) «✅ APRI IL SALVADANAIO» SOTTO L'AVVISO
+    b.tocco("apri:111", LUIGI, chat=-100)
+    prova("il tasto toccato da chi non è moderatore: non apre", ("interessato", []),
+          (b.stato(MARIO), b.avvisi))
+    b.bot.clear()
+    b.tocco("apri:111", ADMIN, chat=-100)
+    prova("toccato da un moderatore: ammesso, porta aperta, a Mario «è pronto», "
+          "l'avviso dice chi l'ha aperto",
+          ("ammesso", (True, True), 1, True),
+          (b.stato(MARIO), b.porta(MARIO), len(b.avvisi),
+           "Aperto da tg 999" in b.bot[-1][1]["text"]))
+    b.tocco("apri:111", ADMIN, chat=-100)
+    prova("toccato due volte: «era già ammesso», nessun secondo messaggio",
+          (1, True), (len(b.avvisi), "già ammesso" in b.bot[-1][1]["text"]))
+    b.bot.clear()
+    b.tocco("si", MARIO)
+    prova("il tasto di un invito vecchio dopo l'apertura: via il tasto, nient'altro",
+          ["editMessageReplyMarkup"], [m for m, _ in b.bot])
+
+    # 5) GLI ORLI DEL COMANDO
+    b = banco()
+    b.consegna[0] = False
+    b.cmd("/salvadanaio invita @mario")
+    prova("Telegram non consegna l'invito (bot bloccato): non si segna niente, e "
+          "il moderatore lo sa", ("", True),
+          (b.stato(MARIO), "non ha consegnato" in b.bot[-1][1]["text"]))
+    b.consegna[0] = True
+    b.bot.clear()
+    b.cmd(f"/salvadanaio invita {NOSTR}")
+    prova("un account solo Nostr: niente invito col tasto, il suggerimento di "
+          "ammetterlo a mano", (1, "", True),
+          (len(b.bot), b.stato(NOSTR), "ammetti -5" in b.bot[0][1]["text"]))
+    b.cmd("/salvadanaio invita @nessuno")
+    prova("uno username che non c'è: «non lo trovo»", True,
+          "Non lo trovo" in b.bot[-1][1]["text"])
+    b.cmd("/salvadanaio togli @luigi")
+    prova("togliere chi non è ammesso: non cambia niente", "", b.stato(LUIGI))
+    b.cmd("/salvadanaio invita @mario")
+    b.tocco("si", MARIO)
+    b.cmd("/salvadanaio ammetti @luigi")
+    b.cmd("/salvadanaio invita @mai")
+    b.cmd("/salvadanaio")
+    t = b.bot[-1][1]["text"]
+    prova("la lista: chi vuole entrare in cima, poi ammessi e invitati, con le vendite P2P",
+          (True, True, True, True),
+          ("🙋 Vogliono entrare</b>\n• @mario (tg 111) · 4 vendite P2P" in t,
+           t.index("Vogliono entrare") < t.index("✅ Ammessi</b>") < t.index("Invitati"),
+           "@luigi (tg 222) · 0 vendite P2P" in t, "@mai (tg 333)" in t))
+
+    # 6) I FILI NEL SERVER
+    prova("la porta on-chain (salvadanaio_oc_per) passa dagli ammessi come la Lightning",
+          True, "or salvadanaio_ammesso(tg_id)" in pezzo("salvadanaio_oc_per"))
+    prova("il tocco «sda» arriva al suo gestore, il comando c'è in privato e nel "
+          "gruppo degli admin", [True, True, True],
+          ['if azione == "sda":\n' in src
+           and "return await callback_salvadanaio_ammessi(cb, token)" in src,
+           'if testo.split()[0] == "/salvadanaio":\n        return await '
+           'comando_salvadanaio(mittente, testo)' in src,
+           '"/salvadanaio": comando_salvadanaio' in pezzo("_comando_nel_gruppo")])
+    loop.close()
+
+
 def prove_salvadanaio_onchain():
     """IL SALVADANAIO ON-CHAIN (7 dic 2026, cantiere salvadanaio-onchain;
     piano in sette punti approvato da Andrea, tetto 1.000.000 sats a
@@ -254669,7 +254914,7 @@ CATEGORIE = {
     meta_cauzione_auto intervallo_obbligatorio
     """.split(),
     "mercatino": """
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain incentivi_salvadanaio ricarica_salvadanaio sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -256960,6 +257205,7 @@ def main():
     prove_niente_bitsa,
     prove_salvadanaio,
     prove_salvadanaio_onchain,
+    prove_salvadanaio_ammessi,
     prove_incentivi_salvadanaio,
     prove_ricarica_salvadanaio,
     prove_sbaratto_usdt,
