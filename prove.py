@@ -131859,52 +131859,54 @@ def prove_di_chi_sono():
            if p in js or p in pezzo("di_chi_sono_admin")])
     prova("...un totale che manca si scrive «—», mai 0", True,
           "s == null ? '—'" in js)
-    # 🏦 LA CASSA COMUNE (10 dic 2026, Andrea: «ci vorrà una voce dove
-    # dirà quanto abbiamo spostato»): il tasto «Sposta nella cassa» porta
-    # le quote nella cassa 2 di 3; il totale non deve scendere
+    # 🏦 LA CASSA COMUNE (10 dic 2026, Andrea: «il totale che c'è scritto
+    # nel cruscotto è quello che dobbiamo ancora dividerci»): il tasto
+    # «Sposta nella cassa» mette da parte le commissioni on-chain; il
+    # totale scende, il guadagno P2P da dividere pure, Andrea no
     prima = c(2_397_176, 148_468, 642_631, 1_032_262, 576_742, 642_631, 550_000)
     dopo = c(2_397_176, 148_468, 0, 1_032_262, 576_742, 642_631, 550_000,
-             0, 0, 642_631 - 1_200)
-    prova("la cassa comune sta nel totale: dopo «Sposta nella cassa» "
-          "mancano solo i sats di rete, ad Andrea come a Barattolo",
-          (1_200, 1_200), (prima["totale"] - dopo["totale"],
-                           prima["andrea"] - dopo["andrea"]))
-    prova("...una cassa non letta fa il totale «non lo so»", (None, None),
-          (c(2_397_176, 148_468, 0, 1, 0, 0, 0, 0, 0, None)["totale"],
-           c(2_397_176, 148_468, 0, 1, 0, 0, 0, 0, 0, None)["andrea"]))
+             0, 0, 642_631)
+    prova("dopo «Sposta nella cassa» il totale e il guadagno P2P da dividere "
+          "scendono di quanto è uscito (arrivati + rete); la parte di "
+          "Andrea resta uguale", (642_631, 642_631, 0),
+          (prima["totale"] - dopo["totale"], prima["guadagno"] - dopo["guadagno"],
+           prima["andrea"] - dopo["andrea"]))
+    prova("...e le parti fanno ancora il totale", dopo["totale"],
+          dopo["venditori"] + dopo["guadagno"] + dopo["andrea"])
     import sqlite3 as _sq
     amb_c = {"sqlite3": _sq}
     exec(pezzo("_cassa_di_chi_sono"), amb_c)
     k = amb_c["_cassa_di_chi_sono"]
     con = _sq.connect(":memory:")
     prova("...prima che la cassa nasca: niente indirizzi, zero spostati",
-          {"indirizzi": [], "spostamenti": 0, "spostati": 0}, k(con))
+          {"indirizzi": [], "spostamenti": 0, "spostati": 0, "rete": 0}, k(con))
     con.execute("CREATE TABLE cassa_indirizzi(numero INTEGER, indirizzo TEXT)")
-    con.execute("CREATE TABLE cassa_uscite(tipo TEXT, sats INTEGER, stato TEXT)")
+    con.execute("CREATE TABLE cassa_uscite(tipo TEXT, sats INTEGER, rete INTEGER, stato TEXT)")
     con.executemany("INSERT INTO cassa_indirizzi VALUES(?,?)",
                     [(1, "bc1qdue"), (0, "bc1quno")])
-    con.executemany("INSERT INTO cassa_uscite VALUES(?,?,?)", [
-        ("quote", 40_000, "trasmessa"), ("quote", 2_000, "trasmessa"),
-        ("quote", 9_999, "ferma"), ("quote", 7_777, "firmata"),
-        ("ritiro", 30_000, "trasmessa")])
+    con.executemany("INSERT INTO cassa_uscite VALUES(?,?,?,?)", [
+        ("quote", 40_000, 300, "trasmessa"), ("quote", 2_000, 200, "trasmessa"),
+        ("quote", 9_999, 1, "ferma"), ("quote", 7_777, 1, "firmata"),
+        ("ritiro", 30_000, 1, "trasmessa")])
     prova("...gli spostati sono le quote TRASMESSE (non le uscite, non "
-          "quelle ferme o in attesa), gli indirizzi tutti, in ordine",
+          "quelle ferme o in attesa), con la loro rete; gli indirizzi tutti",
           {"indirizzi": ["bc1quno", "bc1qdue"], "spostamenti": 2,
-           "spostati": 42_000}, k(con))
+           "spostati": 42_000, "rete": 500}, k(con))
     r = pezzo("di_chi_sono_admin")
     q = pezzo("_saldo_quote_onchain")
-    prova("...la rotta legge il saldo della cassa con la sua cache e lo "
-          "passa al conto", True,
-          'await _saldo_quote_onchain(cassa["indirizzi"], "cassa")' in r
-          and 'in_cassa["sats"])' in r and "cassa_spostati=" in r
-          and 'c[dove], c[dove + "_quando"] = dati, adesso' in q
-          and '"cassa": None, "cassa_quando": 0.0,' in _SORGENTE)
-    prova("...la pagina: la cassa e gli spostati in «Dove stanno», e gli "
-          "indirizzi muti della cassa nell'avviso del totale parziale", True,
-          "🏦 Cassa comune" in js and "↪️ Spostati nella cassa" in js
-          and "(X.cassa_non_letti || 0)" in js
-          and js.index("🏦 Cassa comune") > js.index("Dove stanno") - 10_000)
-
+    prova("...la rotta toglie dal guadagno arrivati + rete, e la cassa "
+          "NON entra nel totale (un saldo a metà è «—»)", True,
+          'cassa["spostati"] + cassa["rete"])' in r
+          and 'in_cassa["sats"])' not in r
+          and 'cassa=None if in_cassa["non_letti"] else in_cassa["sats"]' in r
+          and 'await _saldo_quote_onchain(cassa["indirizzi"], "cassa")' in r
+          and 'c[dove], c[dove + "_quando"] = dati, adesso' in q)
+    prova("...la pagina: «Spostati nella cassa» e la cassa in un blocco a "
+          "parte, fuori dal totale, e il guadagno dice quanto ha tolto", True,
+          "↪️ Spostati nella cassa" in js and "🏦 Cassa comune adesso" in js
+          and "Già messi da parte, fuori dal totale" in js
+          and "spostati nella cassa` : '')" in js
+          and js.index("${cassa}") > js.index("Dove stanno"))
 
 def prove_grazie_zap():
     """IL GRAZIE A CHI CI FA UNO ZAP (25 nov 2026, cantiere grazie-zap).

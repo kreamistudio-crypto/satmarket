@@ -1648,9 +1648,10 @@ Ci sono `cassa-comune-1.json`, `-2.json`, `-3.json`, tutti `-rw-------`.
 1. Andrea: dal suo wallet manda 10.000 sats a «Per versare» del riquadro.
 2. Se il riquadro mostra «Commissioni on-chain da spostare»: «Sposta nella
    cassa» (firma Barattolo da solo, sono già sue). Alan riceve l'avviso.
-   Poi /admin → «🫙 Di chi sono i sats» → «Dove stanno»: «🏦 Cassa
-   comune» sale, «↪️ Spostati nella cassa» dice quanto, e il totale resta
-   uguale meno i pochi sats di rete.
+   Poi /admin → «🫙 Di chi sono i sats»: il totale e il «Guadagno P2P»
+   scendono di quanto spostato (più la rete), «Di Andrea» resta uguale;
+   sotto, «Già messi da parte»: «↪️ Spostati nella cassa» e «🏦 Cassa
+   comune adesso».
 3. Andrea: «Proponi un'uscita» → un indirizzo del SUO wallet, 5.000 sats.
    Alan riceve «🏦 Andrea propone di mandare…».
 4. Andrea: «📋 Copia la richiesta di firma» → nella pagina di firma con le

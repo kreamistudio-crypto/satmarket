@@ -48813,20 +48813,21 @@ _di_chi_sono_cache = {"quote": None, "quote_quando": 0.0,
 
 def conti_di_chi_sono(canali, onchain_nodo, quote, venditori,
                       guadagno_ln, guadagno_oc, versati, scorta=0,
-                      salvadanai=0, cassa=0) -> dict:
+                      salvadanai=0, spostati=0) -> dict:
     """PURA: il conto del riquadro «🫙 Di chi sono i sats». Una fonte che
     non si e' potuta leggere (None) fa il totale None, e con lui la parte
     di Andrea: un numero che manca non si sostituisce con zero, e una
     differenza su un totale a meta' darebbe ad Andrea dei sats che non
     ci sono.
-    LA CASSA COMUNE (10 dic 2026, Andrea: «quando li sposteremo ci vorra'
-    una voce che dice quanto abbiamo spostato»): i sats della cassa 2 di 3
-    sono di Barattolo come quelli del wallet delle quote, e ci arrivano
-    da li' col tasto «Sposta nella cassa». Stanno nel totale, sennò lo
-    spostamento lo farebbe scendere come se i sats fossero spariti."""
-    guadagno = int(guadagno_ln) + int(guadagno_oc)
-    totale = (None if None in (canali, onchain_nodo, quote, cassa)
-              else int(canali) + int(onchain_nodo) + int(quote) + int(cassa))
+    LA CASSA COMUNE (10 dic 2026, Andrea: «il totale che c'e' scritto nel
+    cruscotto e' quello che dobbiamo ancora dividerci»): quel che il tasto
+    «Sposta nella cassa» porta nella cassa 2 di 3 e' gia' messo da parte,
+    quindi esce dal totale. Usciva dal wallet delle quote, cioe' dalle
+    commissioni P2P on-chain: `spostati` (arrivati + rete) si toglie dal
+    guadagno da dividere, e la parte di Andrea non si muove."""
+    guadagno = int(guadagno_ln) + int(guadagno_oc) - int(spostati)
+    totale = (None if None in (canali, onchain_nodo, quote)
+              else int(canali) + int(onchain_nodo) + int(quote))
     # (7 dic 2026) i salvadanai degli UTENTI sono loro, come i venditori;
     # la scorta del portafoglio salvadanaio e' di Andrea, accanto alla riserva
     andrea = (None if totale is None
@@ -48900,17 +48901,19 @@ def _indirizzi_quote_barattolo(con) -> list:
 def _cassa_di_chi_sono(con) -> dict:
     """La cassa comune per il riquadro: i suoi indirizzi (il saldo lo dice
     mempool) e quanti sats ci sono arrivati dal wallet delle commissioni
-    col tasto «Sposta nella cassa» (solo le uscite trasmesse). Prima che
-    la cassa nasca le tabelle non ci sono: niente indirizzi, zero spostati."""
+    col tasto «Sposta nella cassa» (solo le uscite trasmesse), e la rete
+    che quegli spostamenti hanno pagato. Prima che la cassa nasca le
+    tabelle non ci sono: niente indirizzi, zero spostati."""
     try:
         indirizzi = [r[0] for r in con.execute(
             "SELECT indirizzo FROM cassa_indirizzi ORDER BY numero")]
-        r = con.execute("SELECT COUNT(*), COALESCE(SUM(sats),0) FROM cassa_uscite "
-                        "WHERE tipo='quote' AND stato='trasmessa'").fetchone()
+        r = con.execute("SELECT COUNT(*), COALESCE(SUM(sats),0), COALESCE(SUM(rete),0) "
+                        "FROM cassa_uscite WHERE tipo='quote' AND stato='trasmessa'"
+                        ).fetchone()
         return {"indirizzi": indirizzi, "spostamenti": int(r[0]),
-                "spostati": int(r[1])}
+                "spostati": int(r[1]), "rete": int(r[2])}
     except sqlite3.OperationalError:
-        return {"indirizzi": [], "spostamenti": 0, "spostati": 0}
+        return {"indirizzi": [], "spostamenti": 0, "spostati": 0, "rete": 0}
 
 
 async def _saldo_quote_onchain(indirizzi: list, dove: str = "quote") -> dict:
@@ -48997,7 +49000,7 @@ async def di_chi_sono_admin(x_tg_init_data: str = Header(""),
     dati = conti_di_chi_sono(canali_sats, onchain_nodo["sats"], quote["sats"],
                              nodo["sats"], ln, oc, RISERVA_VERSATI_ANDREA_SATS,
                              SALVADANAIO_VERSATI_ANDREA_SATS, salvadanai,
-                             in_cassa["sats"])
+                             cassa["spostati"] + cassa["rete"])
     try:
         eur = await cambio_btc_eur()
     except Exception:
@@ -49009,9 +49012,12 @@ async def di_chi_sono_admin(x_tg_init_data: str = Header(""),
         onchain_nodo=onchain_nodo["sats"], onchain_nodo_a_mano=onchain_nodo["a_mano"],
         quote=quote["sats"], quote_indirizzi=quote["indirizzi"],
         quote_non_letti=quote["non_letti"],
-        cassa=in_cassa["sats"], cassa_indirizzi=in_cassa["indirizzi"],
-        cassa_non_letti=in_cassa["non_letti"],
-        cassa_spostati=cassa["spostati"], cassa_spostamenti=cassa["spostamenti"],
+        # la cassa e' FUORI dal totale (gia' messa da parte): un saldo a
+        # meta' si dice «—», mai un numero piu' basso del vero
+        cassa=None if in_cassa["non_letti"] else in_cassa["sats"],
+        cassa_indirizzi=in_cassa["indirizzi"],
+        cassa_spostati=cassa["spostati"], cassa_rete=cassa["rete"],
+        cassa_spostamenti=cassa["spostamenti"],
         fuori_ordini=fuori["ordini"], fuori_sats=fuori["sats"],
         eur_per_btc=eur, generato=adesso)
     return JSONResponse(dati, headers={"Cache-Control": "no-store"})
