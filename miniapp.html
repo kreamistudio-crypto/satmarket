@@ -98815,9 +98815,59 @@ function sbarattoPctTesto(p){
 function sbarattoPctNeg(p){
   return sbarattoPctTesto(p).charAt(0) === '−';
 }
-/* IL CONSIGLIO: {ora, poi, sats, cifra, manca, segno} o null. `ora` e'
-   la commissione di adesso (quella del tasto), `poi` quella da `cifra`
-   in su (la spesa, nella valuta dell'offerta), `manca` quanto aggiungere */
+/* TUTTE LE MONETE, QUALUNQUE CIFRA (11 dic 2026, cantiere pillola-crypto;
+   Andrea: «se un ordine e' tra i 500 e i 1000 euro, e uno fa un ordine di
+   100 euro... metti ancora nel carrello X euro o X USDT o X Ethereum per
+   raggiungere la percentuale piu' economica», poi la card «Tutte le monete,
+   qualunque cifra»). Fino a qui il consiglio provava solo la moneta
+   dell'offerta e al piu' il doppio della spesa: l'USDT al 4% da 500 non lo
+   vedeva mai. Adesso, oltre ai gradini di prima, le spese che servono per
+   ENTRARE in ogni offerta del libro Lightning (la sua cifra minima, nella
+   valuta, negli USDT o nelle crypto usabili qui), fino al tetto in euro di
+   $₿aratto quando c'e'. PURA sul libro letto: {s, v} con `s` i sats della
+   spesa e `v` la moneta, la cifra contata all'indietro con la ricetta della
+   cassa (cifra = sats × cambio × (1 + margine) / ((1 − premio) × (1 −
+   meta' commissione))), piu' un passo poco sopra. Il conto vero di ognuna
+   lo fa la cassa (`sbarattoCostoPct`). */
+const SBARATTO_CONSIGLIO_OFFERTE = 120;   // al piu' tante spese provate dal libro
+function sbarattoConsiglioCifre(sats, valuta){
+  const fuori = [];
+  const libro = typeof viaEuroOrdiniPrendibili === 'function' ? viaEuroOrdiniPrendibili() : [];
+  if (!Array.isArray(libro) || !libro.length) return fuori;
+  const fee = typeof commissioneVivaP2P === 'function' ? commissioneVivaP2P() : null;
+  if (typeof fee !== 'number' || !(fee >= 0) || fee >= 2) return fuori;
+  const valute = [valuta];
+  const altre = [typeof viaEuroValuta === 'function' ? viaEuroValuta() : 'EUR']
+    .concat(typeof viaEuroMonete === 'function' ? viaEuroMonete() : []);
+  for (const v of altre) if (v && valute.indexOf(v) < 0) valute.push(v);
+  const eur = viaEuroPerSat('EUR');
+  const tetto = typeof myViaEuroMax === 'number' && myViaEuroMax > 0 && eur > 0 ? myViaEuroMax / eur : 0;
+  const margine = typeof VIA_EURO_MARGINE === 'number' ? VIA_EURO_MARGINE : 0;
+  for (const o of libro) {
+    if (!o || o.lato !== 'sell' || (o.stato && o.stato !== 'pending') || o.sats > 0) continue;
+    if (valute.indexOf(o.fiat) < 0) continue;
+    /* una riga in moneta: a cifra fissa la cassa non la prende; a mercato
+       entra coi capi in euro del filo (`viaEuroRigheCoin`) */
+    const coin = o.euroNodo !== undefined;
+    if (coin && !o.coinMercato) continue;
+    const per = coin ? eur : viaEuroPerSat(o.fiat);
+    const cifra = coin ? Number(o.euroNodo) : Number(o.euro);
+    const quota = 1 - (Number(o.premium) || 0) / 100;
+    if (!(per > 0) || !(cifra > 0) || !(quota > 0)) continue;
+    const s0 = cifra / per * quota * (1 - fee / 2) / (1 + margine);
+    for (const f of [1.002, 1.02]) {
+      const s = Math.ceil(s0 * f) + 1;
+      if (s <= sats || (tetto > 0 && s > tetto)) continue;
+      fuori.push({s: s, v: o.fiat});
+    }
+  }
+  fuori.sort((a, b) => a.s - b.s);
+  return fuori.slice(0, SBARATTO_CONSIGLIO_OFFERTE);
+}
+/* IL CONSIGLIO: {ora, poi, sats, cifra, manca, segno, valuta, altra} o
+   null. `ora` e' la commissione di adesso (quella del tasto), `poi` quella
+   da `cifra` in su (la spesa, nella moneta dell'offerta), `manca` quanto
+   aggiungere; `altra` = quella moneta non e' quella di adesso */
 function sbarattoConsiglio(sats, o){
   if (!mySbarattoConsiglio || !(sats > 0) || !o) return null;
   const valuta = viaEuroFiat(o);
@@ -98828,31 +98878,43 @@ function sbarattoConsiglio(sats, o){
   viaEuroCarrello = true;
   try {
     const gradino = k => Math.ceil(sats * (1 + (SBARATTO_CONSIGLIO_FINO - 1) * k / SBARATTO_CONSIGLIO_PASSI));
+    const prove = [];
+    for (let k = 1; k <= SBARATTO_CONSIGLIO_PASSI; k++) prove.push({s: gradino(k), v: valuta});
+    /* (11 dic 2026) ...e le offerte di tutte le monete, a qualunque cifra:
+       tutte in fila dalla spesa piu' piccola, perche' a meno di mezzo
+       punto vinca sempre quella */
+    const tutte = prove.concat(sbarattoConsiglioCifre(sats, valuta)).sort((a, b) => a.s - b.s);
+    const sotto = {};   // l'ultima spesa provata sotto, per moneta
     let meglio = null;
-    for (let k = 1; k <= SBARATTO_CONSIGLIO_PASSI; k++) {
-      const s = gradino(k);
-      const c = sbarattoCostoPct(s, valuta);
+    for (const p of tutte) {
+      const giu = sotto[p.v] || sats;
+      sotto[p.v] = p.s;
+      const c = sbarattoCostoPct(p.s, p.v);
       if (!c || c.pct > ora.pct - SBARATTO_CONSIGLIO_PUNTI) continue;
       /* il piu' basso; a meno di mezzo punto vince la spesa piu' piccola */
-      if (!meglio || c.pct < meglio.pct - 0.5) meglio = {pct: c.pct, s: s, k: k};
+      if (!meglio || c.pct < meglio.pct - 0.5) meglio = {pct: c.pct, s: p.s, v: p.v, giu: giu};
     }
     if (!meglio) return null;
-    /* la spesa piu' piccola che ci arriva, fra il gradino prima e questo */
-    let giu = meglio.k > 1 ? gradino(meglio.k - 1) : sats, su = meglio.s;
+    const v = meglio.v;
+    /* la spesa piu' piccola che ci arriva, fra la prova prima e questa */
+    let giu = meglio.giu, su = meglio.s;
     const basta = c => c && c.pct <= meglio.pct + 0.5;
     while (su - giu > Math.max(1, Math.floor(sats / 2000))) {
       const mezzo = Math.floor((giu + su) / 2);
-      if (basta(sbarattoCostoPct(mezzo, valuta))) su = mezzo; else giu = mezzo;
+      if (basta(sbarattoCostoPct(mezzo, v))) su = mezzo; else giu = mezzo;
     }
-    const poi = sbarattoCostoPct(su, valuta) || meglio;
+    const poi = sbarattoCostoPct(su, v) || meglio;
     /* (10 dic 2026, sbaratto-crypto) in una moneta del P2P la spesa si dice
        in euro: «1 ETH in piu'» all'insu' non avrebbe senso */
-    const inEuro = !!(typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(valuta) : null) && viaEuroPerSat('EUR') > 0;
-    const perD = inEuro ? viaEuroPerSat('EUR') : per;
+    const perV = v === valuta ? per : viaEuroPerSat(v);
+    const inEuro = !!(typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(v) : null) && viaEuroPerSat('EUR') > 0;
+    const perD = inEuro ? viaEuroPerSat('EUR') : perV;
+    if (!(perD > 0)) return null;
     return {ora: ora.pct, poi: poi.pct, sats: su,
             cifra: Math.ceil(su * perD - 1e-9),
             manca: Math.max(1, Math.ceil((su - sats) * perD - 1e-9)),
-            segno: inEuro ? '€' : viaEuroSegno(o)};
+            segno: inEuro ? '€' : viaEuroSegno(v === valuta ? o : {fiat: v}),
+            valuta: v, altra: v !== valuta};
   } finally { viaEuroCarrello = prima; }
 }
 /* L'ultimo bollino e l'ultimo filo disegnati: li leggono i due fogli */
@@ -98945,9 +99007,22 @@ function apriSbarattoConsiglio(){
       '<p>Le offerte più convenienti partono da <b>' + c.cifra + '&nbsp;' + esc(c.segno) + '</b>.</p>'
     + '<p>Aggiungi altri <b>' + c.manca + '&nbsp;' + esc(c.segno) + '</b> di articoli dal negozio'
     + (chi && chi !== 'un altro venditore' ? ' di ' + esc(chi) : '')
-    + ' e la commissione scende al ' + poi + '.</p>';
+    + ' e la commissione scende al ' + poi + '.</p>'
+    + sbarattoConsiglioMoneta(c);
   el('sheetBg').classList.add('open');
   el('sbConsiglioSheet').classList.add('open');
+}
+/* (11 dic 2026, cantiere pillola-crypto) l'offerta piu' conveniente e' in
+   un'altra moneta: la cassa resta in euro di serie, quindi il foglio dice
+   dove sceglierla. PURA */
+function sbarattoConsiglioMoneta(c){
+  if (!c || !c.altra) return '';
+  const cri = typeof viaEuroECrypto === 'function' && viaEuroECrypto(c.valuta);
+  if (cri) {
+    const nome = typeof viaEuroNomeCrypto === 'function' ? viaEuroNomeCrypto(c.valuta) : c.valuta;
+    return '<p>Poi in cassa tocca «🪙 Crypto» e scegli <b>' + esc(nome) + '</b>.</p>';
+  }
+  return '<p>Poi in cassa tocca «' + (c.valuta === 'CHF' ? 'Franchi' : 'Euro') + '».</p>';
 }
 /* «🛒 Riempi il carrello»: dalla cassa di un articolo il carrello si apre
    con lui dentro; dalla cassa del carrello si torna al carrello; nel

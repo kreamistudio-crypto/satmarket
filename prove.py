@@ -256396,9 +256396,20 @@ function viaEuroSegno(o){ return '€'; }
 // lo usa). Le valute chieste si segnano: il consiglio cerca in quella
 // dell'offerta (euro o USDT)
 let modello = b => b < 103 ? 14 : b <= 300 ? 5 : null;
+// (11 dic 2026) il libro vero per le cifre delle offerte, vuoto fino alla prova I
+let libroI = [], myViaEuroMax = 0;
+const VIA_EURO_MARGINE = 0.005;
+function viaEuroOrdiniPrendibili(){ return libroI; }
+function commissioneVivaP2P(){ return 0.03; }
+function viaEuroValuta(){ return 'EUR'; }
+function viaEuroMonete(){ return ['USDT']; }
+function viaEuroECrypto(c){ return c === 'USDT'; }
+function viaEuroNomeCrypto(c){ return c; }
 let valuteChieste = [];
+let offertaFinta = null;
 function viaEuroOffertaIn(sats, valuta){
   if (viaEuroCarrello && valuteChieste.indexOf(valuta) < 0) valuteChieste.push(valuta);
+  if (offertaFinta) return offertaFinta(sats, valuta);
   const base = sats * PER;
   let pct = modello(base);
   if (!viaEuroCarrello && base <= 60) pct = 1;
@@ -256470,6 +256481,25 @@ out.Gset = ELS.sbConsiglioCorpo.innerHTML.indexOf('dal negozio di Anna e') > 0;
 sbarattoRiempi();
 sbarattoFilo(57000, o57, 'pacco'); sbarattoRiempi();
 out.Ggesti = gesti.slice();
+// I) TUTTE LE MONETE, QUALUNQUE CIFRA (11 dic 2026): 100 € in euro al
+//    21%; nel libro un USDT al 4% da 500 a 1085 USDT, cinque volte la spesa.
+//    La cassa finta fa il conto vero (premio, meta' commissione, margine) e
+//    prende l'USDT solo dentro i suoi capi
+libroI = [{id: 'u', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Ethereum)'],
+           premium: 4, euro: 500, euroMax: 1085}];
+offertaFinta = (sats, valuta) => {
+  if (valuta === 'EUR') return {euro: Math.ceil(sats * PER * 1.215 - 1e-9), fiat: 'EUR'};
+  if (valuta !== 'USDT') return null;
+  const e = Math.ceil(sats * PER * 1.005 / (0.96 * 0.985) - 1e-9);
+  return e >= 500 && e <= 1085 ? {euro: e, fiat: 'USDT'} : null;
+};
+const oI = viaEuroOffertaIn(100000, 'EUR');
+const cI = sbarattoConsiglio(100000, oI);
+out.I = cI && [Math.round(cI.ora), Math.round(cI.poi), cI.cifra, cI.manca, cI.valuta, cI.altra];
+if (cI) { sbarattoFilo(100000, oI, 'cassa'); apriSbarattoConsiglio(); out.Icorpo = ELS.sbConsiglioCorpo.innerHTML; }
+// ...col tetto di $₿aratto a 300 € l'USDT da 500 non si consiglia
+myViaEuroMax = 300; out.Itetto = sbarattoConsiglio(100000, oI); myViaEuroMax = 0;
+libroI = []; offertaFinta = null;
 console.log(JSON.stringify(out));
 """.replace("__BLOCCO__", blocco)
     r = _node_banco(js)
@@ -256513,6 +256543,20 @@ console.log(JSON.stringify(out));
         prova("...«Riempi il carrello»: dalla cassa di un articolo apre il "
               "carrello, da quella del carrello ci torna, nel carrello si resta",
               ["chiudi", "pacco", "chiudi", "indietro", "chiudi"], r.get("Ggesti"))
+        prova("tutte le monete, qualunque cifra (11 dic 2026, Andrea): da 100 € "
+              "al 21,5% il consiglio trova l'USDT al 4% da 500, cinque volte la spesa, "
+              "e lo dice in USDT", [22, 6, 470, 370, "USDT", True], r.get("I"))
+        prova("...il foglio dice dove sceglierlo in cassa (la cassa resta in euro "
+              "di serie)",
+              "<p>Le offerte più convenienti partono da <b>470&nbsp;€</b>.</p>"
+              "<p>Aggiungi altri <b>370&nbsp;€</b> di articoli dal negozio di Luca"
+              " e la commissione scende al 6,5%.</p>"
+              "<p>Poi in cassa tocca «🪙 Crypto» e scegli <b>USDT</b>.</p>", r.get("Icorpo"))
+        prova("...ma mai oltre il tetto in euro di $₿aratto", None, r.get("Itetto"))
+        rI = _node_banco(js.replace("    const tutte = prove.concat(sbarattoConsiglioCifre(sats, valuta))",
+                                    "    const tutte = prove") )
+        prova("controprova: senza le offerte delle altre monete il consiglio non "
+              "vedrebbe l'USDT da 500", None, (rI or {}).get("I"))
 
     # --- le cuciture nella app ---------------------------------------------
     oi = _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
