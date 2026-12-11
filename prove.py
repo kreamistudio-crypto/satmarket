@@ -237836,7 +237836,23 @@ console.log(JSON.stringify(r));
                out.get("bozza"), "--tinta:var(--rosso-p2p)" in out.get("stile", ""),
                out.get("tetto")])
     prova("...e al posto dei tasti: niente piu' fila di premi fissi", [False, True],
-          ["const SD_PREMI =" in mini, "+ sdPremioBarraHTML(b, s)\n    + fasce + sdParaHTML(s, b) + '</div>';" in mini])
+          ["const SD_PREMI =" in mini, "+ sdPremioBarraHTML(b, s)\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA" in mini])
+    # LA BARRA SOTTILE (11 dic 2026, bozza C1 scelta da Andrea): i due lati
+    # sopra, il premio in un fumetto che segue il pallino (--qui sul
+    # riquadro, riscritto anche trascinando), la tacca dello zero, le
+    # frasi SOTTO la barra e «＋ Premio diverso» in una pillola al centro
+    if out is not None:
+        su = out.get("su", "")
+        prova("LA BARRA SOTTILE: i due lati, il fumetto e lo zero sul riquadro, il riquadro "
+              "che segue il dito, le frasi sotto, la pillola al centro",
+              [True, True, True, True, True, True],
+              ['<div class="sd-premio-et"><span>🏃 Vendi prima</span><span>Guadagni 💰</span></div>' in su,
+               su.startswith('<div class="sd-premio" id="sdPremioBox" style="--da:') and ";--qui:calc(" in su.split('"><span')[0],
+               '<span class="z">0</span>' in su and 'class="sd-premio-zero"' in su,
+               "const box = el('sdPremioBox');\n  if (box) box.setAttribute('style', sdPremioStile(p, sc));"
+               in _fn_js(mini, "function sdPremioScorri(v, inp){"),
+               "+ sdPremioBarraHTML(b, s)\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA + '<br><b>' + SD_PREMIO_VELOCE + '</b></div>'\n    + fasce + sdParaHTML(s, b) + '</div>';" in mini,
+               ".sd-piu{display:block;width:fit-content;margin:14px auto 2px;" in mini])
     amb["LNBITS_SALVADANAIO_ADMIN_KEY"] = ""
     prova("senza la chiave del portafoglio non parte nessun ritiro", 404,
           b.come(VEND, amb["salvadanaio_ritira"], {"invoice": b.fattura(1_000)}, "", "")[0])
@@ -238970,13 +238986,15 @@ console.log(JSON.stringify(r));
                {"premio_soglia": 1500, "premio_sopra": 4.5}, None], out.get("corpo"))
     rs = mini[mini.index("function renderSalvadanaio("):]
     rs = rs[:rs.index("\n}\n")]
-    prova("IL PREMIO SPIEGATO (Andrea, 7 dic 2026 sera): sotto «1 Il premio che vuoi» la "
+    # (11 dic 2026, la barra sottile scelta da Andrea) la frase scende
+    # SOTTO la barra, subito dopo
+    prova("IL PREMIO SPIEGATO (Andrea, 7 dic 2026 sera): sotto la barra di «1 Il premio che vuoi» la "
           "frase approvata; via la riga «Sopra quella cifra vale il secondo premio.» (si "
           "capisce da sola)",
           [1, True, False],
           [mini.count("const SD_PREMIO_SPIEGA = 'È il tuo guadagno: chi paga in euro ti dà "
                       "questa percentuale in più del prezzo di mercato.';"),
-           "Il premio che vuoi</h3>'\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA"
+           "Il premio che vuoi</h3>'\n    + sdPremioBarraHTML(b, s)\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA"
            " + '<br><b>' + SD_PREMIO_VELOCE + '</b></div>'" in rs
            and mini.count("const SD_PREMIO_VELOCE = 'Più è basso, prima vendi. Sotto lo 0% fai uno sconto.';") == 1,
            "Sopra quella cifra vale il secondo premio." in rs])

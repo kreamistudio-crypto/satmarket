@@ -10080,6 +10080,8 @@
   "🟢 Se BTC sale": "🟢 If BTC rises",
   "🔴 Se BTC scende": "🔴 If BTC falls",
   "Se BTC sale": "If BTC rises",
+  "🏃 Vendi prima": "🏃 Sell faster",
+  "Guadagni 💰": "Earn more 💰",
   "Se BTC scende": "If BTC falls",
   "Paracadute": "Parachute",
   "📍 Appuntamento salvato: chi compra lo vede nello scambio": "📍 Appointment saved: the buyer sees it in the trade",

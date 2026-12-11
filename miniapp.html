@@ -13493,22 +13493,53 @@
   .sd-sez h3 .n{width:24px;height:24px;border-radius:50%;background:#1C1916;color:#F7931A;font-size:13px;
     display:flex;align-items:center;justify-content:center;flex:none}
   .sd-sez + .sd-sez{margin-top:12px}
-  /* la barra del premio (9 dic 2026): quella del P2P, sul foglio bianco */
-  .sd-premio{margin:4px 0 0;--premio-spento:#E3D9C2}
-  .sd-premio-cifra{display:block;min-width:56px;padding:7px 10px;border-radius:999px;background:var(--chip-bg);
-    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:16px;line-height:1.1;color:var(--ink);text-align:center}
-  .sd-premio-cifra.affare{color:var(--trust)}
-  .sd-premio-cifra.avviso{color:var(--rosso-p2p-testo)}
-  .sd-premio input[type=range]::-webkit-slider-runnable-track{
-    background-image:repeating-linear-gradient(to right, rgba(255,255,255,.92) 0 2px, transparent 2px var(--passo,2.5%)),
-      linear-gradient(to right, var(--premio-spento) 0 var(--da,50%), var(--tinta,var(--muted)) var(--da,50%) var(--a,50%),
-        var(--premio-spento) var(--a,50%) 100%)}
-  .sd-premio input[type=range]::-moz-range-track{
-    background-image:repeating-linear-gradient(to right, rgba(255,255,255,.92) 0 2px, transparent 2px var(--passo,2.5%)),
-      linear-gradient(to right, var(--premio-spento) 0 var(--da,50%), var(--tinta,var(--muted)) var(--da,50%) var(--a,50%),
-        var(--premio-spento) var(--a,50%) 100%)}
-  .sd-premio-capi{display:flex;justify-content:space-between;margin:8px 0 10px 68px;font-size:11.5px;font-weight:800}
-  .sd-piu{font:inherit;font-weight:800;font-size:14px;color:var(--sats-text);background:none;border:0;padding:2px 0 10px;cursor:pointer}
+  /* LA BARRA DEL PREMIO, SOTTILE (11 dic 2026, cantiere premio-sottile;
+     Andrea: «rifammi in stile ordinato / cinematografico questa parte»,
+     poi fra le bozze «va bene il C1 ma mettimi la pillola premio diverso
+     centrato rispetto alla pagina»). Al posto della barra del P2P con la
+     pillola a sinistra: una linea fine dal rosso al verde (il colore
+     dice da che parte si sta), sopra i due lati «🏃 Vendi prima» e
+     «Guadagni 💰», il premio in un FUMETTO scuro che segue il pallino,
+     sotto −20% · 0 · +15%. Le frasi vanno sotto la barra. Il riquadro e'
+     sempre avorio (anche di sera), quindi i colori sono fissi.
+     Le misure vengono da `sdPremioStile` sul riquadro: --da/--a/--tinta
+     (la parte piena fra lo zero e il premio), --zero e --qui (dove sta
+     il pallino), corretti per il pallino come `bordoPremioP2P` */
+  .sd-premio{position:relative;margin:2px 0 0;padding:46px 2px 0}
+  .sd-premio-et{display:flex;justify-content:space-between;font-size:10.5px;font-weight:900;letter-spacing:.09em;
+    text-transform:uppercase;margin:0 0 4px}
+  .sd-premio-et span:first-child{color:#C2410C}
+  .sd-premio-et span:last-child{color:#157347}
+  .sd-premio-pista{position:relative}
+  .sd-premio-zero{position:absolute;left:var(--zero,50%);top:5px;width:1.5px;height:18px;margin-left:-.75px;
+    background:#23282C;opacity:.3;pointer-events:none}
+  .sd-premio-cifra{position:absolute;top:0;left:clamp(28px, var(--qui,50%), calc(100% - 28px));transform:translateX(-50%);z-index:1;pointer-events:none;
+    padding:7px 12px 5px;border-radius:12px;background:#23282C;color:#fff;white-space:nowrap;
+    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:19px;line-height:1;transition:left .06s linear}
+  .sd-premio-cifra::after{content:'';position:absolute;left:50%;bottom:-5px;margin-left:-5px;
+    border:5px solid transparent;border-bottom:0;border-top-color:#23282C}
+  .sd-premio input[type=range]{display:block;width:100%;height:28px;padding:0;margin:0;background:none;
+    -webkit-appearance:none;appearance:none;cursor:pointer;position:relative}
+  .sd-premio input[type=range]:focus{outline:none}
+  .sd-premio input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;
+    background:linear-gradient(to right, transparent 0 var(--da,50%), var(--tinta,transparent) var(--da,50%) var(--a,50%), transparent var(--a,50%) 100%),
+      linear-gradient(90deg, rgba(194,65,12,.55) 0%, rgba(194,65,12,.15) var(--zero,50%), rgba(27,139,84,.15) var(--zero,50%), rgba(27,139,84,.6) 100%)}
+  .sd-premio input[type=range]::-moz-range-track{height:4px;border-radius:4px;
+    background:linear-gradient(to right, transparent 0 var(--da,50%), var(--tinta,transparent) var(--da,50%) var(--a,50%), transparent var(--a,50%) 100%),
+      linear-gradient(90deg, rgba(194,65,12,.55) 0%, rgba(194,65,12,.15) var(--zero,50%), rgba(27,139,84,.15) var(--zero,50%), rgba(27,139,84,.6) 100%)}
+  .sd-premio input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border-radius:50%;
+    background:#fff;border:0;box-shadow:0 0 0 2px var(--tinta,#8A8271),0 4px 10px rgba(0,0,0,.18)}
+  .sd-premio input[type=range]::-moz-range-thumb{width:20px;height:20px;border-radius:50%;
+    background:#fff;border:0;box-shadow:0 0 0 2px var(--tinta,#8A8271),0 4px 10px rgba(0,0,0,.18)}
+  .sd-premio-capi{position:relative;height:16px;margin:6px 0 0;font-size:12px;font-weight:800;color:#8A8271}
+  .sd-premio-capi span{position:absolute;top:0}
+  .sd-premio-capi span:first-child{left:0}
+  .sd-premio-capi span:last-child{right:0}
+  .sd-premio-capi .z{left:var(--zero,50%);transform:translateX(-50%)}
+  .sd-premio + .sd-nota{margin:14px 0 0}
+  /* «＋ Premio diverso sopra una cifra»: una pillola bianca al centro */
+  .sd-piu{display:block;width:fit-content;margin:14px auto 2px;font:inherit;font-weight:800;font-size:14px;color:var(--sats-text);
+    background:#fff;border:1.5px solid #F3D9B1;border-radius:999px;padding:9px 16px;cursor:pointer}
   /* IL PARACADUTE DEL SALVADANAIO (10 dic 2026, bozza approvata da Andrea:
      «fammi l'icona del paracadute più grossa»), RIFATTO A CIELO l'11 dic
      2026 (Andrea: «fammela più ordinata / scenografica», scelta la bozza
@@ -18213,7 +18244,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '056a975ecc';
+const LINGUA_VER = '353e08a793';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -100392,18 +100423,23 @@ function sdPremioStile(p, sc){
   const tinta = n > 0 ? 'var(--trust)' : n < 0 ? 'var(--rosso-p2p)' : 'var(--muted)';
   /* una tacca per punto: la distanza fra le tacche segue la scala */
   return '--da:' + bordoPremioP2P(Math.min(z, d)) + ';--a:' + bordoPremioP2P(Math.max(z, d)) + ';--tinta:' + tinta
-    + ';--passo:' + (Math.round(10000 / (sc.hi - sc.lo)) / 100) + '%';
+    + ';--passo:' + (Math.round(10000 / (sc.hi - sc.lo)) / 100) + '%'
+    /* (11 dic 2026, la barra sottile) lo zero e il pallino, per la tacca e il fumetto */
+    + ';--zero:' + bordoPremioP2P(z) + ';--qui:' + bordoPremioP2P(d);
 }
 function sdPremioBarraHTML(b, s){
   const sc = sdPremioScala(s);
   const p = Math.max(sc.lo, Math.min(sc.hi, Number(b.premio) || 0));
   const giud = p > 0 ? ' affare' : p < 0 ? ' avviso' : '';
-  return '<div class="p2p-premio sd-premio"><div class="p2p-premio-val"><span class="sd-premio-cifra' + giud
-    + '" id="sdPremioVal">' + premioTestoP2P(p) + '</span></div>'
+  const stile = sdPremioStile(p, sc);
+  return '<div class="sd-premio" id="sdPremioBox" style="' + stile + '"><span class="sd-premio-cifra' + giud
+    + '" id="sdPremioVal">' + premioTestoP2P(p) + '</span>'
+    + '<div class="sd-premio-et"><span>🏃 Vendi prima</span><span>Guadagni 💰</span></div>'
+    + '<div class="sd-premio-pista"><span class="sd-premio-zero" aria-hidden="true"></span>'
     + '<input type="range" id="sdPremioCursore" min="' + sc.lo + '" max="' + sc.hi + '" step="1" value="' + p
-    + '" style="' + sdPremioStile(p, sc) + '" oninput="sdPremioScorri(this.value, this)" aria-label="Premio in percento"></div>'
-    + '<div class="sd-premio-capi"><span style="color:var(--rosso-p2p)">−' + Math.abs(sc.lo) + '%</span>'
-    + '<span style="color:var(--trust)">+' + sc.hi + '%</span></div>';
+    + '" style="' + stile + '" oninput="sdPremioScorri(this.value, this)" aria-label="Premio in percento"></div>'
+    + '<div class="sd-premio-capi"><span>−' + Math.abs(sc.lo) + '%</span><span class="z">0</span>'
+    + '<span>+' + sc.hi + '%</span></div></div>';
 }
 /* LA BARRA NON RIDISEGNA IL CASSETTO mentre si trascina (la lezione di
    `chiudiPremioManoP2P`: rifare il cursore lo toglie da sotto il dito):
@@ -100415,6 +100451,9 @@ function sdPremioScorri(v, inp){
   const c = el('sdPremioVal');
   if (c) { c.textContent = premioTestoP2P(p); c.className = 'sd-premio-cifra' + (p > 0 ? ' affare' : p < 0 ? ' avviso' : ''); }
   if (inp) inp.setAttribute('style', sdPremioStile(p, sc));
+  /* (11 dic 2026) e il riquadro, cosi' il fumetto e la tacca seguono il pallino */
+  const box = el('sdPremioBox');
+  if (box) box.setAttribute('style', sdPremioStile(p, sc));
 }
 /* PURA: il conto di un'offerta del salvadanaio ('sd12' -> 12, 'sd12f' -> 12), 0 se altro */
 function viaEuroSdId(id){
@@ -100850,8 +100889,8 @@ function renderSalvadanaio(){
       + esc(b.sopra) + '" oninput="sdFascia(\'sopra\', this.value)"> %</span>'
       + '<button type="button" class="sd-via" onclick="sdFasce(false)" aria-label="Togli">✕</button></div>';
   const premi = '<div class="sd-sez"><h3><span class="n">1</span>Il premio che vuoi</h3>'
-    + '<div class="sd-nota">' + SD_PREMIO_SPIEGA + '<br><b>' + SD_PREMIO_VELOCE + '</b></div>'
     + sdPremioBarraHTML(b, s)
+    + '<div class="sd-nota">' + SD_PREMIO_SPIEGA + '<br><b>' + SD_PREMIO_VELOCE + '</b></div>'
     + fasce + sdParaHTML(s, b) + '</div>';
   /* GLI USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «anche la
      pagina del salvadanaio di vendita»): un metodo per rete, come nel P2P,
