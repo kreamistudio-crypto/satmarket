@@ -14652,10 +14652,8 @@
     border-radius:999px;background:rgba(0,0,0,.72);color:#fff;
     font-size:13px;font-weight:800;line-height:18px;
     box-shadow:0 1px 4px rgba(0,0,0,.25)}
-  .ord-carrello{color:#F7931A}
-  .ord-carrello svg{width:48px;height:48px}
-  .ord-pezzi{position:absolute;top:10px;right:10px;min-width:24px;height:24px;
-    padding:0 6px;border-radius:999px;background:#F7931A;color:#fff;
+  .ord-pezzi{position:absolute;top:6px;right:6px;min-width:24px;height:24px;
+    padding:0 6px;border-radius:999px;background:#F7931A;color:#1E1408;
     font-size:13px;font-weight:800;line-height:24px;text-align:center;
     box-sizing:border-box}
   /* il titolo del carrello sta su una riga: la seconda e' dei nomi */
@@ -36673,11 +36671,15 @@ function fotoOrdine(o, grande, dentro){
      restano nel dettaglio.
    I numeri li dice il server: `qta` e' la quantita' di testata (per i
    set la somma dei pezzi), `righe` arriva solo ai set. */
-const ICO_CARRELLO_ORDINE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" '
-  + 'stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
-  + '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/>'
-  + '<path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>'
-  + '</svg>';
+/* IL CARRELLO E' QUELLO DELLA CARD «Carrello» (11 dic 2026, Andrea:
+   «l'icona carrello deve essere la stessa di quando crei il carrello»):
+   lo stesso disegno di `cardCarrello`, nelle sue misure 2x e 3x per il
+   quadrato da 100; se l'immagine non arriva resta il 🛒. */
+const IMG_CARRELLO_ORDINE = '<img src="/assets/carrello/carrello-252.webp" '
+  + 'srcset="/assets/carrello/carrello-168.webp 168w, /assets/carrello/carrello-252.webp 252w, '
+  + '/assets/carrello/carrello-320.webp 320w" sizes="100px" alt="" decoding="async" loading="lazy" '
+  + 'style="width:100%;height:100%;object-fit:cover;border-radius:inherit" '
+  + 'onerror="this.replaceWith(\'🛒\')">';
 function ordineMultiplo(o){
   return Array.isArray(o.righe) && o.righe.length > 1;
 }
@@ -36685,7 +36687,7 @@ function fotoCardOrdine(o){
   const pezzi = Math.max(1, Math.floor(Number(o.qta) || 1));
   if (ordineMultiplo(o))
     return `<span class="order-ic ord-foto ord-carrello" title="${pezzi} pezzi">`
-         + ICO_CARRELLO_ORDINE + `<span class="ord-pezzi">${fmt(pezzi)}</span></span>`;
+         + IMG_CARRELLO_ORDINE + `<span class="ord-pezzi">${fmt(pezzi)}</span></span>`;
   return fotoOrdine(o, false, pezzi > 1 ? `<span class="ord-qta">×${fmt(pezzi)}</span>` : '');
 }
 function titoloCardOrdine(o){
