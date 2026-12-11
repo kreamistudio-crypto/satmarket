@@ -1780,3 +1780,9 @@ frase: Nel cassetto «💌 I tuoi inviti» ora vedi anche chi hai invitato: la l
 dove: Profilo → «💌 I tuoi inviti», sotto «Hai invitato N persone»: «Chi hai invitato».
 leva: nessuna
 pubblico: no
+
+## 2026-12-11 · ordini-quantita
+frase: Nella scheda «Ordini» ogni card dice quanti pezzi hai comprato o venduto («×2»), e un ordine con più oggetti diversi mostra un carrello col numero dei pezzi e «N prodotti» al posto della foto del primo. E se apri un ordine e torni indietro, la lista resta dov'eri.
+dove: Ordini → «In corso» e «Conclusi», sulle card degli ordini.
+leva: nessuna
+pubblico: no
