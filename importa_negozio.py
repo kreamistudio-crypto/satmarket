@@ -1831,6 +1831,22 @@ def _scrivi_famiglia(con, annuncio_id: int, connettore_id: int, r: dict):
                                 _valore_scelte(r), annuncio_id))
 
 
+# LA REGOLA DELLA PRIMA VENDITA (11 dic 2026, audit giro 10). Il
+# negozio dichiara «virtuale» o «scaricabile», ma a vendere digitale su
+# Barattolo serve quel che serve in pubblica: vendite concluse, o lo
+# sblocco a mano di `/digitale`. Il giudice e' del server
+# (`venditore_puo_digitale`) e arriva qui come `digitale_ok` sul
+# collegamento; SENZA LA CHIAVE il digitale non passa (chiuso di
+# serie: una strada nuova che si dimentica di chiedere non apre).
+# Il motivo e' lo stesso dell'import CSV, parola per parola.
+MSG_DIGITALE_CHIUSO = "consegna digitale: servono vendite concluse"
+
+
+def digitale_ammesso(connettore: dict) -> bool:
+    """Se questo collegamento puo' scrivere righe digitali."""
+    return bool(connettore.get("digitale_ok"))
+
+
 def consegna_riga(connettore: dict, digitale: bool) -> dict:
     """La consegna e i costi da scrivere su UNA riga: quelli del
     cassetto per la merce che viaggia, «digitale» e tutto a zero per
@@ -2229,6 +2245,14 @@ def _una_riga(con, connettore: dict, r: dict, salva_foto, revisioni,
     # senza far gestire il magazzino a WooCommerce.
     if stato == "attivo" and quantita == 0:
         stato = "venduto"
+    # il digitale nasce solo se il venditore lo puo' vendere (11 dic
+    # 2026): la riga non nasce e il report dice perche', come nel CSV.
+    # Al giro in cui il venditore ha la sua vendita (o lo sblocco) e'
+    # una riga mai vista come le altre, e nasce.
+    if r.get("digitale") and not digitale_ammesso(connettore):
+        esito["saltati"].append({"titolo": r["titolo"][:60],
+                                 "perche": MSG_DIGITALE_CHIUSO})
+        return
     # la consegna: del cassetto, o «digitale» se il negozio lo dichiara
     # (set 2026) — un giudice solo, lo stesso dell'aggiornamento
     cons = consegna_riga(connettore, bool(r.get("digitale")))
@@ -2368,6 +2392,16 @@ def _aggiorna(con, gia, r: dict, connettore: dict, foto: str, marchio,
     # cassetto (`_applica_dichiarazione`), e ricoprirla ogni ora da qui
     # sarebbe un secondo scrittore sulla stessa colonna.
     digitale = bool(r.get("digitale"))
+    # DIVENTARE digitale chiede la regola della prima vendita (11 dic
+    # 2026), come `modifica_annuncio`: la riga resta con la consegna che
+    # ha, e il report lo dice. Chi era GIA' digitale resta com'e' (la
+    # regola ferma il prossimo, non spegne niente), e tornare fisico e'
+    # sempre permesso.
+    if digitale and gia["consegna"] != "digitale" \
+            and not digitale_ammesso(connettore):
+        esito["saltati"].append({"titolo": r["titolo"][:60],
+                                 "perche": MSG_DIGITALE_CHIUSO})
+        digitale = False
     if digitale != (gia["consegna"] == "digitale"):
         cons = consegna_riga(connettore, digitale)
         con.execute(

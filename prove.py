@@ -120796,6 +120796,7 @@ def prove_connettore_interrompibile():
                   "CONNETTORI_VARIANTI_MAX_S": 480,
                   "_segno_varianti": lambda c: 0,
                   "_salva_foto_connettore": lambda *a: None,
+                  "venditore_puo_digitale": lambda tg_id: True,
                   "_chiudi_giro_connettore": chiudi,
                   # (18 nov 2026) la piazza Nostr a giro chiuso: qui
                   # non c'entra, e una scena senza relay non la chiama
@@ -120994,6 +120995,7 @@ def prove_lettore_negozi_in_tempo():
                   "_nuovi_per_giro": lambda c: 30, "db": lambda: Con(),
                   "MSG_RIGA_NON_GIUDICATA": "x",
                   "MAX_NUOVI_CONNETTORE_GIRO": 30,
+                  "venditore_puo_digitale": lambda tg_id: True,
                   "_salva_foto_connettore": lambda *a: None})
         exec("async " + pezzo("_un_connettore"), g)
         c = {"id": 3, "fonte": "woo", "credenziali": "",
@@ -121324,11 +121326,14 @@ def prove_connettori_varianti():
           codice(_pezzo_da(src, "leggi_catalogo_woo")))
 
     # --- la riconciliazione sul database di cartone ---------------
+    # `digitale_ok`: il venditore puo' vendere digitale (11 dic 2026,
+    # la regola della prima vendita sui negozi collegati; il caso chiuso
+    # e' provato sotto, «LA REGOLA DELLA PRIMA VENDITA»)
     CONNETTORE = {"id": 3, "fonte": "woo", "tg_id": 222,
                   "zona": "Pavia (PV)", "consegna": "entrambe",
                   "spedizione_eur": 5.0, "spedizione_punto_eur": 3.0,
                   "spedizione_punto_dichiarata": 1,
-                  "spedizione_extra_eur": 1.0}
+                  "spedizione_extra_eur": 1.0, "digitale_ok": True}
 
     def banco():
         con = sqlite3.connect(":memory:")
@@ -121415,6 +121420,54 @@ def prove_connettori_varianti():
     esito = gira(con, traduci([dict(semplice, name="Corso Hatha")], "woo",
                               CAMBIO))
     prova("a strada ferma non si tocca", 0, esito["consegna_corretta"])
+
+    # LA REGOLA DELLA PRIMA VENDITA (11 dic 2026, audit giro 10): senza
+    # `digitale_ok` il «virtuale» del negozio non nasce e non diventa
+    # digitale; chi lo era gia' resta, tornare fisico si puo' sempre.
+    # Senza la chiave e' chiuso: una strada che non chiede non apre.
+    chiuso = {k: v for k, v in CONNETTORE.items() if k != "digitale_ok"}
+
+    def gira_chiuso(con, righe):
+        return riconcilia(con, chiuso, righe, lambda *a: None, {},
+                          completo=True)
+
+    con = banco()
+    esito = gira_chiuso(con, traduci([libro(), dict(semplice, virtual=True,
+                                                   name="Corso Hatha")],
+                                     "woo", CAMBIO))
+    nati = {r["origine_chiave"]: r["consegna"] for r in con.execute(
+        "SELECT origine_chiave, consegna FROM annunci")}
+    prova("chiuso: nasce solo il cartaceo, PDF e corso no",
+          {"5:52": "entrambe"}, nati)
+    prova("...e il report dice perche', col motivo del CSV",
+          ["consegna digitale: servono vendite concluse"] * 2,
+          [x["perche"] for x in esito["saltati"]])
+    con = banco()
+    gira_chiuso(con, traduci([dict(semplice, name="Corso Hatha")], "woo",
+                             CAMBIO))
+    esito = gira_chiuso(con, traduci([dict(semplice, name="Corso Hatha",
+                                           virtual=True)], "woo", CAMBIO))
+    prova("chiuso: il fisico che il negozio fa virtuale resta fisico",
+          ("entrambe", 0, 1), (leggi(con, "9")["consegna"],
+                               esito["consegna_corretta"],
+                               len(esito["saltati"])))
+    gira(con, traduci([dict(semplice, name="Corso Hatha", virtual=True)],
+                      "woo", CAMBIO))
+    esito = gira_chiuso(con, traduci([dict(semplice, name="Corso Hatha",
+                                           virtual=True)], "woo", CAMBIO))
+    prova("chiuso: chi era gia' digitale resta digitale, senza note",
+          ("digitale", 0), (leggi(con, "9")["consegna"],
+                            len(esito["saltati"])))
+    gira_chiuso(con, traduci([dict(semplice, name="Corso Hatha")], "woo",
+                             CAMBIO))
+    prova("...e tornare fisico si puo' sempre", "entrambe",
+          leggi(con, "9")["consegna"])
+    prova("il server passa il giudice della prima vendita al giro",
+          True, "digitale_ok=venditore_puo_digitale(" in codice(
+              _SORGENTE.split("def _riconcilia():")[1][:900]))
+    prova("...e la guardia di pubblica usa lo stesso giudice", True,
+          "venditore_puo_digitale(tg_id)" in codice(
+              _pezzo_da(_SORGENTE, "guardia_venditore_digitale")))
 
     # IL DIGITALE SENZA MAGAZZINO NON SI ESAURISCE: venduto qui (quantita
     # a zero, stato venduto), al giro dopo torna in vetrina con un pezzo
@@ -166513,6 +166566,7 @@ def prove_negozi_grandi():
              "_connettore_in_errore": in_errore,
              "_chiudi_giro_connettore": chiudi,
              "_salva_foto_connettore": lambda *a: None,
+             "venditore_puo_digitale": lambda tg_id: True,
              # la categoria delle righe (16 nov 2026): qui si contano
              # nascite e giudizi, la categoria ha la sua sezione
              "categorie_righe_negozio": lambda righe, c: None,

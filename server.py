@@ -5674,20 +5674,47 @@ def _trova_per_digitale(con, arg: str):
     negativo di un nativo Nostr), una npub, @username o link t.me (le
     forme di `trova_account_influencer`), e il codice o il link scelto
     del negozio — l'unica cosa che di un account Nostr senza npub
-    dichiarata si legge dall'app. Codice e link non si confondono con
-    uno username: nascono gia' diversi (`nuovo_codice_negozio`)."""
+    dichiarata si legge dall'app. Il codice nasce diverso da ogni
+    username (`nuovo_codice_negozio`), ma il link scelto no: uno
+    username arrivato DOPO puo' coincidere, e allora si chiede il
+    numero (vedi sotto)."""
     s = str(arg or "").strip()
     campi = "tg_id, nome, username, digitale_sbloccato_il"
     if re.fullmatch(r"-?\d{1,20}", s):
         r = con.execute(f"SELECT {campi} FROM utenti WHERE tg_id=?",
                         (int(s),)).fetchone()
         return (r, "") if r else (None, f"Nessun account col numero {s}.")
-    if not s.startswith("@") and "t.me/" not in s.lower() \
-            and not s.lower().startswith("npub1"):
-        cod = s.rstrip("/").rsplit("/", 1)[-1]
-        r = con.execute(f"SELECT {campi} FROM utenti WHERE negozio<>'' AND "
-                        "(negozio=? OR (negozio_slug=? COLLATE NOCASE AND "
-                        "negozio_slug!='')) LIMIT 1", (cod, cod)).fetchone()
+    # MAI IL PRIMO ALLA CIECA (11 dic 2026, audit giro 10; la regola di
+    # `/subito` del 3 dic): se la parola porta a PIU' account — due righe
+    # con lo stesso username (Telegram lo ripassa a un altro, e la riga
+    # vecchia se lo tiene finche' non riapre l'app), o un link del
+    # negozio comprato da uno uguale allo username di un altro — non si
+    # sceglie: si chiede il numero. Un @ o un t.me cercano solo lo
+    # username; la parola nuda cerca codice, link E username insieme.
+    if s.lower().startswith("npub1"):
+        trovati = []
+    else:
+        nudo = not s.startswith("@") and "t.me/" not in s.lower()
+        nome = s.strip("/").rsplit("/", 1)[-1].lstrip("@")
+        trovati = []
+        if nudo:
+            trovati = [r["tg_id"] for r in con.execute(
+                "SELECT tg_id FROM utenti WHERE negozio<>'' AND "
+                "(negozio=? OR (negozio_slug=? COLLATE NOCASE AND "
+                "negozio_slug!='')) ORDER BY tg_id", (nome, nome))]
+        if _FORMA_USERNAME_TG.fullmatch(nome):
+            trovati += [r["tg_id"] for r in con.execute(
+                "SELECT tg_id FROM utenti WHERE tg_id > 0 AND "
+                "lower(username)=lower(?) ORDER BY tg_id", (nome,))
+                if r["tg_id"] not in trovati]
+        if len(trovati) > 1:
+            numeri = ", ".join(str(t) for t in trovati)
+            return None, (f"Ci sono più account per «{nome}» (tg {numeri}): "
+                          f"scrivi il numero, per esempio /digitale "
+                          f"{trovati[0]}")
+    if len(trovati) == 1:
+        r = con.execute(f"SELECT {campi} FROM utenti WHERE tg_id=?",
+                        (trovati[0],)).fetchone()
         if r:
             return r, ""
     r, perche = trova_account_influencer(con, s)
@@ -28364,6 +28391,27 @@ async def _sped_std_su_nostr(tg_id: int, ids: list):
         _SPED_STD_NOSTR.pop(tg_id, None)
 
 
+def venditore_puo_digitale(tg_id: int) -> bool:
+    """Il giudice unico della regola della prima vendita: True se
+    `tg_id` puo' mettere in vetrina beni in consegna digitale (leva a 0,
+    sblocco a mano di `/digitale`, o abbastanza vendite concluse). Lo
+    leggono `guardia_venditore_digitale` (pubblica, modifica, CSV) e il
+    giro dei negozi collegati (`digitale_ok` sul collegamento, 11 dic
+    2026, audit giro 10: il catalogo WooCommerce/Shopify era una quarta
+    strada che il digitale lo scriveva senza chiedere a nessuno)."""
+    if not DIGITALE_MIN_VENDITE:
+        return True
+    con = db()
+    try:
+        r = con.execute("SELECT vendite_ok, digitale_sbloccato_il FROM utenti "
+                        "WHERE tg_id=?", (tg_id,)).fetchone()
+    finally:
+        con.close()
+    if r and r["digitale_sbloccato_il"]:
+        return True
+    return bool(r) and (r["vendite_ok"] or 0) >= DIGITALE_MIN_VENDITE
+
+
 def guardia_venditore_digitale(tg_id: int, consegna: str,
                                anche_digitale: int = 0):
     """La leva anti-frode lato venditore (ACCESA di serie dal 10 dic
@@ -28379,16 +28427,9 @@ def guardia_venditore_digitale(tg_id: int, consegna: str,
     aperto con `/digitale` passa anche senza vendite. Toglie SOLO
     questa regola: il tetto del primo acquisto di chi compra, i codici
     uno alla volta e le ore della disputa restano uguali per lui."""
-    if (consegna != "digitale" and not anche_digitale) \
-            or not DIGITALE_MIN_VENDITE:
+    if consegna != "digitale" and not anche_digitale:
         return
-    con = db()
-    r = con.execute("SELECT vendite_ok, digitale_sbloccato_il FROM utenti "
-                    "WHERE tg_id=?", (tg_id,)).fetchone()
-    con.close()
-    if r and r["digitale_sbloccato_il"]:
-        return
-    if not r or r["vendite_ok"] < DIGITALE_MIN_VENDITE:
+    if not venditore_puo_digitale(tg_id):
         raise HTTPException(400,
             f"Per vendere con consegna digitale servono almeno "
             f"{DIGITALE_MIN_VENDITE} vendite concluse su Barattolo: "
@@ -127654,8 +127695,14 @@ async def _un_connettore(c: dict, cambio: dict, importa_negozio):
         def _riconcilia():
             con = db()
             try:
+                # LA REGOLA DELLA PRIMA VENDITA VALE ANCHE QUI (11 dic
+                # 2026, audit giro 10): il negozio dichiara «virtuale»,
+                # ma il digitale lo apre `venditore_puo_digitale`, come
+                # in pubblica. Senza la chiave il giro non scrive digitale.
+                cd = dict(c, digitale_ok=venditore_puo_digitale(
+                    int(c.get("tg_id") or 0)))
                 return importa_negozio.riconcilia_connettore(
-                    con, c, righe, _salva_foto_connettore,
+                    con, cd, righe, _salva_foto_connettore,
                     {k: v[1] for k, v in marchi.items()},
                     completo=completo,
                     max_nuovi=tetto_nuovi)

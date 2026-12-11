@@ -1138,6 +1138,15 @@ def main():
     # corso online entrato con «🚚 Spedizione» e «🤝 Ritiro».
     print("\n[varianti e digitali: il libro in due formati e il corso]")
     NOTIFICHE.clear()
+    # IL VENDITORE QUI PUO' VENDERE DIGITALE (11 dic 2026): la regola
+    # della prima vendita vale anche per i negozi collegati, e «Un tempo
+    # per te» e' passato da `/digitale`. Il caso del venditore SENZA
+    # vendite ne' sblocco sta in fondo a questa sezione.
+    con = SRV.db()
+    con.execute("UPDATE utenti SET digitale_sbloccato_il=? WHERE tg_id=?",
+                (int(time.time()), VENDITORE))
+    con.commit()
+    con.close()
     CATALOGO_WOO.extend([
         prodotto_woo(18, "Healthy Poke Bowls", "13.00", tipo="variable",
                      gestito=False),
@@ -1257,6 +1266,40 @@ def main():
     giro()
     prova("il cartaceo rifornito sul negozio torna in vetrina", ("attivo", 2),
           (uno(wid, "18:182")["stato"], uno(wid, "18:182")["quantita"]))
+
+    # LA REGOLA DELLA PRIMA VENDITA SUL NEGOZIO COLLEGATO (11 dic 2026,
+    # audit giro 10): senza vendite concluse e senza `/digitale`, il
+    # prodotto «virtuale» non nasce e il report dice perche'; chi era
+    # gia' digitale resta com'e' (la regola ferma il prossimo).
+    con = SRV.db()
+    vendite_prima = con.execute("SELECT vendite_ok FROM utenti WHERE tg_id=?",
+                                (VENDITORE,)).fetchone()[0]
+    con.execute("UPDATE utenti SET digitale_sbloccato_il=0, vendite_ok=0 "
+                "WHERE tg_id=?", (VENDITORE,))
+    con.commit()
+    con.close()
+    CATALOGO_WOO.append(dict(prodotto_woo(20, "Buono regalo", "10.00",
+                                          gestito=False), virtual=True))
+    giro()
+    con = SRV.db()
+    esito = json.loads(con.execute(
+        "SELECT ultimo_esito FROM connettori WHERE id=?", (wid,)
+    ).fetchone()[0])
+    con.close()
+    prova("senza vendite ne' sblocco il «virtuale» del negozio non nasce",
+          None, uno(wid, 20))
+    prova("...e il report dice perche'", True,
+          any(x["perche"] == "consegna digitale: servono vendite concluse"
+              for x in esito["saltati"]))
+    prova("...mentre il PDF gia' digitale resta in vetrina",
+          ("digitale", "attivo"),
+          (uno(wid, "18:181")["consegna"], uno(wid, "18:181")["stato"]))
+    CATALOGO_WOO.pop()
+    con = SRV.db()
+    con.execute("UPDATE utenti SET digitale_sbloccato_il=?, vendite_ok=? "
+                "WHERE tg_id=?", (int(time.time()), vendite_prima, VENDITORE))
+    con.commit()
+    con.close()
 
     # ---- 17. LE FAMIGLIE (set 2026) -----------------------------------
     # IL DIFETTO DAL CAMPO: il negozio AGORA ha 19 prodotti «COWBOY

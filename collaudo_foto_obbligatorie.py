@@ -494,6 +494,45 @@ def collaudo_sblocco_a_mano(dig):
               (codice, "vendite concluse" in str(detto)))
         prova("...ma il buono di quando era sbloccato resta", 1,
               len(righe_con("Buono sbloccato")))
+        # MAI IL PRIMO ALLA CIECA (11 dic 2026, audit giro 10): due righe
+        # con lo stesso username, e un link del negozio uguale allo
+        # username di un altro. Si chiede il numero, nessuno si sblocca.
+        con = SRV.db()
+        con.executemany(
+            "INSERT INTO utenti(tg_id, nome, username, negozio, negozio_slug) "
+            "VALUES(?,?,?,?,?)",
+            [(7001, "Uno", "rivenditore", "negd7001", ""),
+             (7002, "Due", "Rivenditore", "negd7002", ""),
+             (7003, "Tre", "", "negd7003", "mariorossi"),
+             (7004, "Quattro", "mariorossi", "negd7004", "")])
+        con.commit()
+        con.close()
+        try:
+            asyncio.run(SRV.comando_digitale({"id": 999},
+                                             "/digitale @rivenditore"))
+            prova("username su due account: si chiede il numero, nessuno "
+                  "sbloccato", (True, True, 0, 0),
+                  ("più account" in detti[-1], "7001, 7002" in detti[-1],
+                   sbloccato(7001), sbloccato(7002)))
+            asyncio.run(SRV.comando_digitale({"id": 999},
+                                             "/digitale mariorossi"))
+            prova("parola nuda che e' link di uno e username di un altro: "
+                  "si chiede il numero", (True, 0, 0),
+                  ("più account" in detti[-1], sbloccato(7003),
+                   sbloccato(7004)))
+            asyncio.run(SRV.comando_digitale({"id": 999},
+                                             "/digitale @mariorossi"))
+            prova("...con la @ e' lo username: sblocca solo quello",
+                  (0, True), (sbloccato(7003), sbloccato(7004) > 0))
+            asyncio.run(SRV.comando_digitale({"id": 999}, "/digitale 7001"))
+            prova("...e col numero si sblocca quello giusto", (True, 0),
+                  (sbloccato(7001) > 0, sbloccato(7002)))
+        finally:
+            con = SRV.db()
+            con.execute("DELETE FROM utenti WHERE tg_id IN "
+                        "(7001, 7002, 7003, 7004)")
+            con.commit()
+            con.close()
     finally:
         SRV.bot_api = vero
 

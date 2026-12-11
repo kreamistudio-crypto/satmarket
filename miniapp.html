@@ -100531,7 +100531,9 @@ function renderDatiEuro(forza){
   }).join('');
   box.innerHTML = '<div style="' + piccolo + '">Scrivili una volta: quando vendi sats li diamo noi a chi ti paga. Restano solo su questo telefono.</div>'
     + parti + '<button type="button" class="btn primary" onclick="salvaDatiEuro(this)">Salva</button>';
-  el('datiEuroConta').textContent = quanti > 0 ? String(quanti) : '';
+  /* «2 salvati» e non «2» (11 dic 2026, Andrea): il numero da solo
+     sembrava una seconda sezione. */
+  el('datiEuroConta').textContent = quanti > 0 ? quanti + ' salvat' + (quanti === 1 ? 'o' : 'i') : '';
   /* i valori entrano col .value, mai interpolati */
   for (const m of DATI_EURO_METODI) {
     const fr = formaRecapito(m);

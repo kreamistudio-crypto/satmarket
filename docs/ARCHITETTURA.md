@@ -12610,12 +12610,18 @@
   il loro «codice» e' l'invito che fa Barattolo) e DIGITALE_MIN_VENDITE
   (`guardia_venditore_digitale` in pubblica, in modifica SOLO per chi
   DIVENTA digitale — chi lo era gia' si ritocca —, riga scartata
-  nell'import CSV). LO SBLOCCO A MANO (11 dic 2026, cantiere
+  nell'import CSV; dall'11 dic 2026, audit giro 10, anche i negozi
+  collegati WooCommerce/Shopify: il server passa `digitale_ok` al giro
+  e `importa_negozio` non fa nascere ne' diventare digitale una riga
+  «virtuale» senza; il giudice unico e' `venditore_puo_digitale`).
+  LO SBLOCCO A MANO (11 dic 2026, cantiere
   digitale-sblocco): `utenti.digitale_sbloccato_il` (> 0 = aperto, con
   `digitale_sbloccato_da`, il moderatore) fa passare la guardia anche a
   vendite zero; lo scrive solo il comando admin `/digitale` (bot, privato
   e gruppo; @username, npub, numero dell'account o codice/link del
-  negozio — `_trova_per_digitale`), avviso nei riepiloghi. Toglie SOLO
+  negozio — `_trova_per_digitale`, che a una parola con PIU' account
+  dietro risponde «scrivi il numero», come `/subito`), avviso nei
+  riepiloghi. Toglie SOLO
   la regola del venditore: il tetto di chi compra resta. L'ORA E' LA PROVA (stesso cantiere): la nota di
   apri_disputa scrive il minuto della rivelazione (con i riquadri,
   dell'apertura del codice contestato) e della consegna, in ora di
