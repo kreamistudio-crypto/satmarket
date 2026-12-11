@@ -343,10 +343,22 @@ def main():
     prova("...e QUANTE persone (Zefirina, Quintiliana, Anselma, Cesira, "
           "Elio)", 5, inv.get("persone"))
     prova("...e la percentuale viene dal server", 5, inv.get("percento"))
-    tutto = json.dumps(me, ensure_ascii=False)
-    prova("nessun nome di chi e' stato invitato esce", [],
-          [n for n in ("Zefirina", "Quintiliana", "Anselma", "Cesira")
-           if n in tutto])
+    # EMENDATA (11 dic 2026, parola di Andrea): i nomi ESCONO, ma solo
+    # nella lista del cassetto, `inviti.invitati`, e solo il nome
+    # pubblico col negozio e il quando — mai l'id di chi e' invitato
+    lista = inv.get("invitati") or []
+    prova("la lista dice CHI: i cinque, col nome pubblico",
+          {"Zefirina", "Quintiliana", "Anselma", "Cesira", "Elio"},
+          {x.get("nome") for x in lista})
+    prova("...di ognuno solo nome, negozio e quando", True,
+          bool(lista) and all(set(x) == {"nome", "negozio", "dal"}
+                              for x in lista))
+    fuori = dict(me)
+    fuori.pop("inviti", None)
+    tutto = json.dumps(fuori, ensure_ascii=False)
+    prova("...e fuori dal cassetto nessun nome di chi e' stato invitato",
+          [], [n for n in ("Zefirina", "Quintiliana", "Anselma", "Cesira")
+               if n in tutto])
     me = profilo(340)
     prova("l'invitata sa di essere arrivata con un invito", True,
           me["inviti"]["invitato"])

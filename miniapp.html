@@ -19887,8 +19887,10 @@ document.getElementById('cartello')?.remove();</script>
              persone — e si dichiara come gli altri, col suo limite
              onesto: il conto degli XP portati, con un invitato solo,
              lascia intuire quanto commercia. E' la stessa franchezza
-             della riga sulla classifica qui sotto. -->
-        <li>Gli <b>inviti</b>: il tuo codice e, se sei arrivato con un invito, chi ti ha invitato. A chi ti ha invitato non diciamo mai chi sei: vede <b>quante</b> persone ha portato, e i <b>punti</b> che gli hanno fruttato tutte insieme gli arrivano — nel cassetto, nel suo totale, nel livello e in classifica — solo quando quelle che commerciano sono almeno tre: prima restano da parte, e lui vede soltanto che ci sono, senza la cifra. Un limite onesto: se ha invitato soltanto te, la riga «punti in attesa» gli dice che hai cominciato a commerciare — non quanto.</li>
+             della riga sulla classifica qui sotto. Dall'11 dic 2026
+             chi invita vede anche la LISTA dei nomi (parola di Andrea),
+             e la riga lo dice: il nome si', il commercio no. -->
+        <li>Gli <b>inviti</b>: il tuo codice e, se sei arrivato con un invito, chi ti ha invitato. Chi ti ha invitato vede il tuo <b>nome</b> nella lista dei suoi invitati (lo stesso che vedono tutti sui tuoi annunci), mai quanto compri o vendi. I <b>punti</b> che gli fruttano i suoi invitati, tutti insieme, gli arrivano — nel cassetto, nel suo totale, nel livello e in classifica — solo quando quelle che commerciano sono almeno tre: prima restano da parte, e lui vede soltanto che ci sono, senza la cifra. Un limite onesto: se ha invitato soltanto te, la riga «punti in attesa» gli dice che hai cominciato a commerciare — non quanto.</li>
         <li>La tua posizione in <b>classifica</b>, se ci entri: lì di te si vedono nome, foto, titolo, media dei voti, da quante persone, quanti affari e il <b>punteggio</b>. Il punteggio mette insieme la media e il commercio, quindi da lì si può <b>ricavare quanto hai commerciato</b> — è una scelta presa sapendolo, perché senza quel numero l'ordine della lista non si legge. Gli XP in chiaro invece non escono mai, e nemmeno il tuo identificativo. Se non vuoi comparire, nel Profilo («Livello e titolo») c'è <b>Non mostrarmi in classifica</b>: il tuo livello resta sul profilo, perché a chi scambia con te serve per fidarsi. E se la tua reputazione la pubblichiamo su Nostr (vedi sotto), smettiamo e chiediamo ai relay di ritirarla.</li>
         <!-- LA SERIE DEI GIORNI (17 nov 2026): un dato nuovo — quando
              apri l'app — e si dichiara come gli altri, con chi lo vede. -->
@@ -57217,10 +57219,11 @@ function rigaVantaggioLivello(liv, sconto){
 }
 
 /* ---- 💌 I tuoi inviti (set 2026). Il codice, il link e due CONTI:
-   quante persone hai invitato e quanti XP ti hanno portato — MAI chi,
-   nemmeno qui (decisione di Andrea): il server manda i numeri e
-   nient'altro, quindi un nome in questo cassetto non puo' comparire
-   nemmeno per sbaglio.
+   quante persone hai invitato e quanti XP ti hanno portato. Dall'11
+   dic 2026 anche CHI (parola di Andrea, che rovescia il «mai chi» di
+   set 2026): la lista col nome pubblico che ognuno mostra gia' su
+   Barattolo, e il tocco che apre il suo negozio (`listaInvitati`).
+   Quanto ha commerciato ognuno resta muto, come prima.
    LE CIFRE DELLA REGOLA (il 5%) ARRIVANO DAL SERVER e qui non si
    scrivono: il patto di max_barattolo.
    IL CAMPO A MANO c'e' solo finche' la sua finestra e' aperta e non e'
@@ -57258,6 +57261,7 @@ function renderInviti(){
   box.innerHTML = `
     <div class="grado-xp" style="margin-top:4px">Il tuo codice: <b class="mono">${esc(inv.codice)}</b></div>
     <div style="margin-top:6px;${nota}">${contoInviti(inv)}</div>
+    ${listaInvitati(inv)}
     <button class="btn orange" onclick="condividiInvito()">🔗 Condividi il tuo invito</button>
     <button class="btn ghost" onclick="copiaInvito()">📋 Copia il link</button>
     <div style="margin-top:12px;${nota}">${regolaInviti(inv)}</div>
@@ -57284,6 +57288,35 @@ function contoInviti(inv){
     + (xp ? ` · ti hanno portato <b>${fmt(xp)} XP</b>` : '')
     + (attesa ? ` · punti in attesa: arrivano da ${fmt(Number(inv.attivi_min) || 0)} invitati attivi in su` : '')
     + '.';
+}
+
+/* LA LISTA DEGLI INVITATI (11 dic 2026, Andrea: «qui si può
+   visualizzare la lista delle persone invitate?»). Il server manda i
+   piu' recenti, al piu' cento (`lista_invitati`): nome pubblico,
+   codice del negozio, quando. Il nome passa da esc() e il negozio sta
+   in un data-, MAI interpolato nell'onclick (il patto di
+   jarShareLinkUrl). Chi non ha un negozio (un account cancellato) e'
+   una riga ferma. Oltre i cento, una riga col resto: il conto vero e'
+   `persone`. Un server di ieri non manda `invitati`: niente lista. */
+function listaInvitati(inv){
+  const l = (inv && Array.isArray(inv.invitati)) ? inv.invitati : [];
+  if (!l.length) return '';
+  const altri = Math.max(0, (Number(inv.persone) || 0) - l.length);
+  const righe = l.map(p => {
+    const quando = dataBreveP2P(p && p.dal);
+    const tocco = p && p.negozio
+      ? ` role="button" tabindex="0" data-negozio="${esc(p.negozio)}" onclick="apriNegozio(this.dataset.negozio)"`
+        + ' style="cursor:pointer;padding:8px 0;border-top:1px solid var(--line)"'
+      : ' style="padding:8px 0;border-top:1px solid var(--line)"';
+    return `<div class="invitato-riga"${tocco}>👤 <b>${esc((p && p.nome) || 'Senza nome')}</b>`
+      + (quando ? ` <span style="font-size:12px;color:var(--ink-soft)">· dal ${esc(quando)}</span>` : '')
+      + '</div>';
+  }).join('');
+  return `<div style="margin-top:12px;font-size:14px;line-height:1.35">`
+    + `<div style="font-size:12.5px;color:var(--ink-soft);font-weight:700;margin-bottom:4px">Chi hai invitato</div>`
+    + righe
+    + (altri ? `<div style="padding-top:8px;font-size:12.5px;color:var(--ink-soft)">…e altre ${fmt(altri)} ${altri === 1 ? 'persona' : 'persone'}.</div>` : '')
+    + '</div>';
 }
 
 /* Cosa si guadagna, e le due regole: qui dove si agisce, e «I tuoi

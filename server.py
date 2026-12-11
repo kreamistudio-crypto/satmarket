@@ -8191,11 +8191,49 @@ def collega_invito(con, invitato: int, codice, via: str):
     return None if r.rowcount else gia
 
 
+# LA LISTA DEGLI INVITATI (11 dic 2026, parola di Andrea): «qui si può
+# visualizzare la lista delle persone invitate?». Al piu' tanti nomi, i
+# piu' recenti: chi ne ha portati centinaia (un influencer) non deve
+# pagare un Profilo da centinaia di righe; il resto lo dice il conto.
+INVITATI_LISTA_MAX = 100
+
+
+def lista_invitati(con, tg_id: int, tetto: int = INVITATI_LISTA_MAX) -> list:
+    """Chi ha invitato `tg_id`, dal piu' recente: il NOME PUBBLICO che
+    ognuno mostra gia' su Barattolo (`utenti.nome`, quello che vedono
+    tutti sui suoi annunci: il nome scelto e approvato vince da se',
+    per un account Nostr e' la npub gia' ACCORCIATA) e il codice del
+    negozio per aprirlo. MAI il numero dell'account, la npub intera o
+    lo username, e MAI quanto ha commerciato: «ha gia' commerciato»
+    direbbe quando e quanti dei tuoi hanno cominciato, cioe' il conto
+    degli attivi che il secondo giro (set 2026) ha voluto muto.
+    Un invitato che ha cancellato l'account non ha piu' riga in
+    `utenti`: resta nel conto, e nella lista e' «Account cancellato».
+    Pura lettura."""
+    righe = con.execute(
+        "SELECT i.creato, u.tg_id AS c, u.nome, u.negozio FROM inviti i "
+        "LEFT JOIN utenti u ON u.tg_id=i.invitato "
+        "WHERE i.invitante=? ORDER BY COALESCE(i.creato, 0) DESC "
+        "LIMIT ?", (tg_id, max(0, int(tetto)))).fetchall()
+    out = []
+    for r in righe:
+        nome = " ".join(str(r["nome"] or "").split())
+        if r["c"] is None:
+            nome = "Account cancellato"
+        out.append({"nome": nome or "Senza nome",
+                    "negozio": (r["negozio"] or "") if r["c"] is not None
+                    else "",
+                    "dal": int(r["creato"] or 0)})
+    return out
+
+
 def stato_inviti(con, tg_id: int, registrato) -> dict:
     """Quel che il cassetto «I tuoi inviti» deve sapere, e NIENT'ALTRO:
-    il codice e il suo link, QUANTE persone e QUANTI punti — mai chi.
-    I NOMI DEGLI INVITATI NON ESCONO DA NESSUNA PARTE (decisione di
-    Andrea): chi invita vede un conto. `campo_fino` e' la finestra del
+    il codice e il suo link, QUANTE persone e QUANTI punti, e dall'11
+    dic 2026 anche CHI (`invitati`, vedi `lista_invitati`): fino ad
+    allora i nomi non uscivano da nessuna parte (decisione di Andrea di
+    set 2026), poi Andrea li ha voluti nel cassetto. Il commercio dei
+    singoli resta muto. `campo_fino` e' la finestra del
     campo a mano, zero quando e' chiusa o gia' usata: la guarda il
     client per mostrarlo, ma a decidere resta `collega_invito`.
     Il link lo compone il server (il client non hardcoda mai il bot).
@@ -8218,6 +8256,9 @@ def stato_inviti(con, tg_id: int, registrato) -> dict:
             "link": f"{URL_PUBBLICO}/?invito={codice}" if codice else "",
             "link_telegram": f"{LINK_BOT}?start={codice}" if codice else "",
             "persone": persone,
+            # CHI (11 dic 2026): nome pubblico, negozio e quando, i piu'
+            # recenti per primi, al piu' INVITATI_LISTA_MAX
+            "invitati": lista_invitati(con, tg_id) if persone else [],
             # gli XP che gli inviti gli hanno portato, CONTATI: la stessa
             # cifra che la scomposizione del livello mette nel totale.
             # None quando chi invita non e' SBLOCCATO, cioe' non ha tre
@@ -9920,8 +9961,10 @@ def init_db():
         -- login Nostr, ott 2026) o 'estrazione' (il tasto «Partecipa:
         -- entra con l'invito di …» di un'estrazione «I miei invitati»,
         -- 3 dic 2026).
-        -- I NOMI NON ESCONO DA QUI: chi invita vede quante persone e
-        -- quanti punti, mai chi (vedi `stato_inviti`).
+        -- I NOMI: dall'11 dic 2026 chi invita vede la LISTA dei suoi
+        -- invitati, col nome pubblico che hanno su Barattolo (parola di
+        -- Andrea, che rovescia il «mai chi» di set 2026); il commercio di
+        -- ognuno resta muto (vedi `stato_inviti` e `lista_invitati`).
         -- ⚠️ L'AZZERAMENTO DEGLI XP NON LA TOCCA: il giorno che la
         -- classifica riparte da zero (all'accensione della commissione)
         -- i collegamenti restano, e la quota riparte da zero da sola —

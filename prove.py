@@ -36949,7 +36949,8 @@ def prove_inviti():
         con.row_factory = sqlite3.Row
         con.executescript("""
         CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, xp INTEGER DEFAULT 0,
-          registrato INTEGER DEFAULT 0);
+          registrato INTEGER DEFAULT 0, nome TEXT, username TEXT,
+          negozio TEXT DEFAULT '');
         CREATE TABLE xp_eventi(id INTEGER PRIMARY KEY AUTOINCREMENT,
           tg_id INTEGER NOT NULL, tipo TEXT NOT NULL, punti INTEGER NOT NULL,
           riferimento TEXT NOT NULL DEFAULT '', creato INTEGER,
@@ -37273,10 +37274,39 @@ def prove_inviti():
     # non una persona — e `in_attesa`, un si' o un no. Il CONTO degli
     # attivi invece non c'e', e nemmeno quanti punti aspettano: e' quel
     # che qui si guarda
-    prova("il cassetto porta i CONTI e nient'altro: mai chi",
-          {"codice", "link", "link_telegram", "persone", "xp", "in_attesa",
-           "attivi_min", "invitato", "campo_fino", "percento", "giorni"},
+    # EMENDATA (11 dic 2026, parola di Andrea): c'e' anche CHI, la
+    # lista `invitati` col nome pubblico. Il conto degli attivi e il
+    # quanto di ognuno restano fuori, ed e' quel che qui si guarda
+    prova("il cassetto porta i CONTI e la lista, e nient'altro",
+          {"codice", "link", "link_telegram", "persone", "invitati", "xp",
+           "in_attesa", "attivi_min", "invitato", "campo_fino",
+           "percento", "giorni"},
           set(st))
+    # --- LA LISTA DEGLI INVITATI (11 dic 2026) -------------------------
+    con.execute("UPDATE utenti SET nome='Mario   Rossi', username='mr_tg', "
+                "negozio='ab12cd' WHERE tg_id=10")
+    li = amb["lista_invitati"](con, 1)
+    prova("la lista dice CHI: il nome pubblico, gli spazi rimessi",
+          {"Mario Rossi", "Senza nome"}, {x["nome"] for x in li})
+    prova("...e di ognuno solo nome, negozio e quando: mai l'id, lo "
+          "username o il commercio", True,
+          all(set(x) == {"nome", "negozio", "dal"} for x in li)
+          and "mr_tg" not in json.dumps(li) and "10" not in
+          json.dumps([x["nome"] for x in li]))
+    prova("...col negozio per aprirlo", "ab12cd",
+          [x for x in li if x["nome"] == "Mario Rossi"][0]["negozio"])
+    con.execute("INSERT INTO inviti(invitato, invitante, creato, via) "
+                "VALUES(77, 1, ?, 'link')", (int(ADESSO) + 5,))
+    li = amb["lista_invitati"](con, 1)
+    prova("chi ha cancellato l'account resta, senza nome ne' negozio",
+          {"nome": "Account cancellato", "negozio": "",
+           "dal": int(ADESSO) + 5}, li[0])
+    prova("...il piu' recente in cima, e il tetto taglia", 1,
+          len(amb["lista_invitati"](con, 1, 1)))
+    con.execute("DELETE FROM inviti WHERE invitato=77")
+    prova("chi non ha invitato nessuno ha la lista vuota", [],
+          amb["stato_inviti"](con, 10, int(ADESSO - 86400))["invitati"])
+    prova("il tetto di serie e' cento", 100, amb["INVITATI_LISTA_MAX"])
     # EMENDATA (ott 2026): il link e' DI CASA, non del bot — vale anche
     # per chi entra con Nostr. Quello del bot resta, a parte.
     prova("...il link e' quello di casa col codice",
@@ -37816,6 +37846,10 @@ def prove_inviti():
                  + pezzo_js(mini, "function contoInviti(", "\n}\n")
                  + "\n}\n"
                  + pezzo_js(mini, "function regolaInviti(", "\n}\n")
+                 + "\n}\n"
+                 + pezzo_js(mini, "function dataBreveP2P(", "\n}\n")
+                 + "\n}\n"
+                 + pezzo_js(mini, "function listaInvitati(", "\n}\n")
                  + "\n}\n")
         banco_js = "const fmt = n => n.toLocaleString('it-IT')" \
                    ".replace(/\\./g,'\\u202F');\n" + pezzi + r"""
@@ -37891,6 +37925,26 @@ att('la regola porta la percentuale del SERVER',
     r5.includes('<b>5%</b>') && regolaInviti({percento: 7}).includes('<b>7%</b>'));
 att('...e le due regole', r5.includes('non superano mai')
     && r5.includes('fra voi due'));
+/* LA LISTA DEGLI INVITATI (11 dic 2026) */
+att('lista: un server di ieri, o nessuno, non disegna niente',
+    listaInvitati({persone: 2}) === '' && listaInvitati(null) === ''
+    && listaInvitati({persone: 0, invitati: []}) === '');
+const li = listaInvitati({persone: 5, invitati: [
+  {nome: 'Mario <b>x</b>', negozio: 'ab"12', dal: 1765400000},
+  {nome: 'Account cancellato', negozio: '', dal: 0}]});
+att('lista: il titolo e i nomi, passati da esc',
+    li.includes('Chi hai invitato') && li.includes('Mario &lt;b&gt;x&lt;/b&gt;')
+    && !li.includes('<b>x</b>'));
+att('...il negozio in un data-, mai dentro l\u0027onclick',
+    li.includes('data-negozio="ab&quot;12"')
+    && li.includes('onclick="apriNegozio(this.dataset.negozio)"')
+    && !/onclick="[^"]*ab/.test(li));
+att('...chi non ha negozio e\u0027 una riga ferma',
+    (li.match(/data-negozio=/g) || []).length === 1
+    && (li.match(/onclick=/g) || []).length === 1);
+att('...e oltre la lista, il resto col conto del server',
+    li.includes('…e altre 3 persone.')
+    && listaInvitati({persone: 2, invitati: [{nome: 'A', negozio: 'x', dal: 0}]}).includes('…e altre 1 persona.'));
 console.log(JSON.stringify(rosse));
 """
         with _tf.NamedTemporaryFile("w", suffix=".js", delete=False,
@@ -37913,8 +37967,10 @@ console.log(JSON.stringify(rosse));
     prova("il codice passa da esc", True, "${esc(inv.codice)}" in rend)
     prova("il link non entra mai in un onclick", True,
           'onclick="condividiInvito()"' in rend and "inv.link" not in rend)
-    prova("...e nel cassetto un nome non c'e' da nessuna parte", False,
-          bool(re.search(r"\bnome", rend)))
+    # EMENDATA (11 dic 2026): i nomi ci sono, ma passano SOLO dalla
+    # lista, che li fa passare da esc (il banco qui sopra)
+    prova("...e i nomi entrano solo dalla lista degli invitati", (False, True),
+          (bool(re.search(r"\bnome", rend)), "${listaInvitati(inv)}" in rend))
     prova("il cassetto si disegna col Profilo", True,
           "renderInviti();" in pezzo_js(mini, "function renderProfilo(",
                                         "\n}\n"))
@@ -37934,6 +37990,12 @@ console.log(JSON.stringify(rosse));
           "Gli <b>inviti</b>" in priv)
     prova("...col limite onesto del conto", True,
           "se ha invitato soltanto te" in priv)
+    # 11 dic 2026: la lista dei nomi si DICHIARA, e la promessa vecchia
+    # («non diciamo mai chi sei») non resta scritta a mentire
+    prova("...e dice che chi invita vede il nome, e non il commercio",
+          (True, False), ("vede il tuo <b>nome</b> nella lista" in priv
+                          and "mai quanto compri o vendi" in priv,
+                          "non diciamo mai chi sei" in priv))
     # la soglia scritta in prosa e quella del codice dicono lo stesso
     # numero (set 2026, ritocchi piccoli): chi la cambia di la', qui si
     # ferma — e riscrive la frase che la dichiara

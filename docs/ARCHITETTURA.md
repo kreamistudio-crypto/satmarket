@@ -11956,7 +11956,13 @@
   (girano da soli), e una prova li tiene in pari.
   IN `/api/me`, la chiave `inviti`: codice, link, `persone`, `xp`,
   `invitato`, `campo_fino` (0 = campo chiuso), `percento`, `giorni` —
-  i CONTI e mai i nomi. Letta prima del commit, perché il codice può
+  i CONTI, e dall'11 dic 2026 anche `invitati` (parola di Andrea, che
+  rovescia il «mai i nomi» di set 2026): `lista_invitati`, al più
+  `INVITATI_LISTA_MAX` (100) dal più recente, ognuno {nome, negozio,
+  dal} col nome pubblico di `utenti.nome` («Account cancellato» se la
+  riga non c'è più); mai id, npub intera, username o commercio del
+  singolo. Nel client `listaInvitati` («Chi hai invitato», il tocco
+  apre il negozio). Letta prima del commit, perché il codice può
   nascere lì. Nel client il cassetto «💌 I tuoi inviti» sta nella
   sezione dell'account dopo «Livello e titolo» (`renderInviti`,
   `contoInviti`, `regolaInviti`, `inserisciInvito`, e il link che

@@ -1774,3 +1774,9 @@ frase: Nel Profilo puoi mettere un indirizzo Lightning solo per gli scambi P2P, 
 dove: Profilo → Wallet e incassi → Lightning address, sotto l'indirizzo del negozio: «⚡ Indirizzo per il P2P (facoltativo)».
 leva: P2P_INDIRIZZO_SEPARATO (accesa di serie)
 pubblico: no
+
+## 2026-12-11 · lista-invitati
+frase: Nel cassetto «💌 I tuoi inviti» ora vedi anche chi hai invitato: la lista delle persone arrivate col tuo link o col tuo codice, col nome che mostrano su Barattolo. Tocca un nome e si apre il suo negozio.
+dove: Profilo → «💌 I tuoi inviti», sotto «Hai invitato N persone»: «Chi hai invitato».
+leva: nessuna
+pubblico: no
