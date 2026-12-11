@@ -1798,3 +1798,9 @@ frase: Qualcuno ti fa perdere tempo sui tuoi ordini P2P? Ora puoi bloccarlo con 
 dove: P2P → I miei scambi → lo scambio → sotto la card di chi ha preso il tuo ordine; sotto un'offerta ricevuta; Profilo → Impostazioni → «🚫 Persone bloccate».
 leva: P2P_BLOCCO_ATTIVO
 pubblico: sì
+
+## 2026-12-11 · segna-disputa
+frase: Più sicuri nel P2P: chi è stato bloccato da altre persone e i moderatori hanno segnato (lo propone uno e lo conferma un secondo) ha il bollino «⚠️ Segnalato dai moderatori» sul profilo e accanto al nome negli scambi, e la reputazione che Barattolo pubblica su Nostr per lui scende a 1.
+dove: P2P → libro ordini e «Chi ha pubblicato quest'ordine»; il profilo del negozio. Per lo staff: Profilo → Amministrazione → «💬 Scrivi a un utente» e «⚠️ Segnalati».
+leva: SEGNALATI_ATTIVO
+pubblico: no

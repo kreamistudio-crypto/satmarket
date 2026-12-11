@@ -40082,6 +40082,32 @@ mai il kind 0 di nessuno: regola ferrea 2).
   da `giro_foto_doppie` prima del giro: toglie i bollini a stima, manda
   `MSG_DOPPI_SCUSE`, mette quelli di `FOTO_DOPPIA_A_MANO` (negozio del
   copione, negozio dell'originale) e fa il riepilogo in «moderazione».
+- IL SEGNO DEI MODERATORI (11 dic 2026, cantiere segna-disputa): la
+  reputazione di Barattolo a 1 per chi si comporta male. Tabella
+  `segnalati` (una riga per persona: `proposto` | `attivo`, `motivo`,
+  `blocchi`, `proposto_da/_il`, `confermato_da/_il`). Il giudice e'
+  `segnalati_di` (solo `attivo`, a leva accesa). La prova e'
+  `blocchi_ricevuti_p2p`: quante persone DIVERSE l'hanno bloccato in
+  `p2p_bloccati` (blocco personale P2P), almeno `SEGNALATI_BLOCCHI_MIN` = 1.
+  Rotte SOLO admin: GET `/api/admin/segnalati` (elenco + mappa dei
+  blocchi, chiavi testo) e POST `/api/admin/segnalati/{tg_id}` con
+  `azione` proponi (motivo 10-300, mai sullo staff) | conferma (un
+  moderatore DIVERSO da chi ha proposto, CAS su `proposto`) | togli
+  (chiunque, anche la proposta). Ogni gesto in `moderazione_log` (strato
+  `segnalati`) e un avviso in «moderazione». Effetti da `attivo`: il 30382
+  (`_tags_reputazione(..., segnalato=True)`) dice `rank` 1 e
+  `segnalato`=`moderatori`, senza livello/xp/affari, e la cache
+  `nostr_reputazione.livello` vale `segnalato` (cosi' metterlo e toglierlo
+  ripubblicano sempre); «Non mostrarmi in classifica» non lo ritira;
+  «Cancella account» non lo ritira e la riga resta (non e' in
+  `CANCELLA_TOGLI`); l'unione degli account lo porta su chi resta (vince
+  l'`attivo`); i volti P2P (libro, altra parte, on-chain) e il profilo
+  del negozio portano `segnalato` (client: `SEGNALATI_BOLLINO` in
+  `marchioFotoDoppiaP2P`). Su Nostr arriva solo chi ha la npub
+  verificata. Pannello: «⚠️ Segnala» nella scheda di «💬 Scrivi a un
+  utente» (`rigaSegnaUtenteAdmin`, coi blocchi accanto) e la lista
+  «⚠️ Segnalati» (`renderSegnalatiAdmin`). Leva `SEGNALATI_ATTIVO`
+  (accesa di serie).
 - «CERCO», LE RICHIESTE DI CHI CERCA (25 nov 2026, cantiere richieste):
   chi non trova una cosa la scrive (`testo` 4-140, categoria, budget
   facoltativo in UNA valuta: `budget_sats` oppure `budget_eur`, col

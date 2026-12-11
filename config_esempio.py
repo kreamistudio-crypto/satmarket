@@ -2160,6 +2160,11 @@ FOTO_DOPPIA_PREMIO_MAX = 3
 # Consigliato iscritto prima prende il bollino «⚠️ Nome uguale a un account
 # conosciuto» e lo stesso tetto del premio qui sopra. Accesa di serie.
 NOME_DOPPIO_ATTIVO = True
+# IL SEGNO DEI MODERATORI (11 dic 2026): un moderatore propone il segno a
+# chi è stato bloccato almeno una volta nel P2P, un secondo moderatore lo
+# conferma. Da lì il bollino «⚠️ Segnalato dai moderatori» e la reputazione
+# che Barattolo pubblica su Nostr (kind 30382) a 1. Accesa di serie.
+SEGNALATI_ATTIVO = True
 
 # --- I relay Nostr ----------------------------------------------------
 # Dove Barattolo scrive e legge su Nostr. Erano cinque elenchi scritti

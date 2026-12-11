@@ -36532,7 +36532,11 @@ function renderNegozio(v, annunci, feedback=[], esauriti=[]){
       (Number(v.vendite_ok) || 0) + (Number(v.scambi_completati) || 0)),
     /* «⚡ Risponde in fretta» (12 ott 2026): `risponde_in_fretta` */
     (typeof badgeVeloceP2P === 'function' && badgeVeloceP2P(v.risponde_in_fretta, true)) || '',
-    marchio, perseNeg].filter(Boolean).join(' · ');
+    marchio, perseNeg,
+    /* ...e il segno dei moderatori (11 dic 2026, segna-disputa) */
+    (v.segnalato === true && typeof SEGNALATI_BOLLINO === 'string')
+      ? '<span class="p2p-mancati">' + SEGNALATI_BOLLINO + '</span>' : ''
+    ].filter(Boolean).join(' · ');
   /* Il PONTE verso il venditore, come nel dettaglio annuncio:
      Telegram se c'e' lo username pubblico, Nostr SOLO con la npub
      verificata (possesso dimostrato — e' anche cio' che accende il
@@ -72970,6 +72974,7 @@ async function loadAdminStats(){
     }
     const s = await r.json();
     admUtenti = s.lista_utenti || []; admMsgDest = 0;
+    caricaSegnalatiAdmin();
     aggiornaAdmDot(s.in_revisione||0);
     /* gli annunci in attesa di una decisione: la lista arriva solo
        se ce n'e' almeno uno (mai una fetch a vuoto) */
@@ -73263,6 +73268,10 @@ async function loadAdminStats(){
         </div>
         <div id="admUtenteEsiti"></div>
       </div>
+      <!-- IL SEGNO DEI MODERATORI (11 dic 2026, cantiere segna-disputa):
+           le proposte da confermare e i segni attivi. Si propone dalla
+           scheda dell'utente qui sopra; conferma un ALTRO moderatore. -->
+      <div id="admSegnalati"></div>
       <!-- IL RIMBORSO DI UNO SBLOCCO (ago 2026). Nessun rimborso e'
            mai dovuto — quello che si compra e' la PORTA, non il
            banner, e la conferma lo dice prima di pagare — ma un
@@ -73415,6 +73424,133 @@ function scegliUtenteAdmin(id){
         <button class="btn ghost" style="margin:0;flex:1 1 50%" onclick="cercaUtenteAdmin()">Annulla</button>
         <button class="btn orange" style="margin:0;flex:1 1 50%" onclick="inviaMessaggioAdmin()">📨 Invia dal bot</button>
       </div>
+      ${rigaSegnaUtenteAdmin(u)}
+    </div>`;
+}
+
+/* --- IL SEGNO DEI MODERATORI (11 dic 2026, cantiere segna-disputa) ---
+   Un moderatore propone (col motivo) il segno a chi è stato bloccato
+   almeno una volta nel P2P; un ALTRO moderatore conferma; da lì il
+   bollino «⚠️ Segnalato dai moderatori» e la reputazione su Nostr a 1.
+   Nomi e motivi passano da esc(); negli onclick viaggia solo il tg_id
+   numerico (il patto anti-XSS di questa pagina). */
+let admSegn = {attivo: false, segnalati: [], blocchi: {}, blocchi_min: 1};
+
+async function caricaSegnalatiAdmin(){
+  try {
+    const r = await fetch(`${API_BASE}/admin/segnalati`,
+      {headers:{'X-Tg-Init-Data':authHdr()}});
+    if (!r.ok) return;
+    admSegn = await r.json();
+    renderSegnalatiAdmin();
+  } catch(e) {}
+}
+
+/* PURA: quante persone l'hanno bloccato nel P2P (le chiavi sono testo:
+   i tg_id dei nativi Nostr in un numero JS si arrotondano) */
+function blocchiUtenteAdmin(u){
+  const b = (admSegn && admSegn.blocchi) || {};
+  return Number(b[idUtenteAdmin(u)]) || 0;
+}
+
+function rigaSegnaUtenteAdmin(u){
+  if (!admSegn || !admSegn.attivo || !u) return '';
+  const n = blocchiUtenteAdmin(u);
+  const gia = (admSegn.segnalati || []).find(x => x.id === idUtenteAdmin(u));
+  const quanti = n ? `🚫 Bloccato da <b>${n}</b> ${n === 1 ? 'persona' : 'persone'} nel P2P`
+                   : '🚫 Nessuno l\'ha bloccato nel P2P';
+  if (gia) return `<div class="sub" style="margin-top:10px">${quanti} · ⚠️ ha già un segno (${gia.stato === 'attivo' ? 'confermato' : 'da confermare'})</div>`;
+  if (n < (Number(admSegn.blocchi_min) || 1))
+    return `<div class="sub" style="margin-top:10px">${quanti}: senza un blocco non si può segnare.</div>`;
+  return `
+      <div style="margin-top:12px;border-top:1px solid var(--line);padding-top:10px">
+        <div class="sub">${quanti}</div>
+        <div class="field" style="margin:8px 0 0">
+          <textarea id="admSegnaMotivo" maxlength="300" placeholder="Perché lo segni? Resta nel registro, non si pubblica"></textarea>
+        </div>
+        <button class="btn ghost" style="margin:8px 0 0;width:100%" onclick="proponiSegnoAdmin(${u.tg_id})">⚠️ Segnala (reputazione 1 su Nostr)</button>
+      </div>`;
+}
+
+function proponiSegnoAdmin(id){
+  const u = admUtenti.find(x => x.tg_id === id);
+  const motivo = (el('admSegnaMotivo')?.value || '').trim();
+  if (!u) return;
+  if (motivo.length < 10) { toast('Scrivi il motivo (almeno 10 caratteri)'); return; }
+  chiediConferma({
+    titolo: `Segnali ${u.nome || '#' + idUtenteAdmin(u)}?`,
+    corpo: 'Serve la conferma di un altro moderatore. Da lì sul suo profilo '
+         + 'compare «⚠️ Segnalato dai moderatori» e, se ha una chiave Nostr, '
+         + 'Barattolo pubblica su Nostr la sua reputazione a 1. Su Nostr resta: '
+         + 'togliendo il segno si può solo ripubblicare il voto giusto.',
+    etichetta: '⚠️ Proponi il segno',
+    poi: () => gestoSegnoAdmin(id, 'proponi', motivo)});
+}
+
+async function gestoSegnoAdmin(id, azione, motivo){
+  try {
+    const r = await fetch(`${API_BASE}/admin/segnalati/${id}`, {
+      method:'POST',
+      headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
+      body: JSON.stringify({azione, motivo: motivo || ''})});
+    const j = await r.json().catch(()=>({}));
+    if (!r.ok) { toast(j.detail || 'Non è riuscito', 6000); return; }
+    toast(azione === 'proponi' ? '⚠️ Proposto: ora serve un altro moderatore'
+        : azione === 'conferma' ? '⚠️ Segno confermato'
+        : '↩️ Segno tolto');
+    admSegn.segnalati = j.segnalati || [];
+    renderSegnalatiAdmin();
+    if (azione === 'proponi') cercaUtenteAdmin();
+  } catch(e) { toast('Rete assente: riprova'); }
+}
+
+function confermaSegnoAdmin(id){
+  const x = (admSegn.segnalati || []).find(s => s.tg_id === id);
+  if (!x) return;
+  chiediConferma({
+    titolo: `Confermi il segno a ${x.nome || '#' + x.id}?`,
+    corpo: `Motivo di ${x.proposto_nome || 'chi l\'ha proposto'}: «${x.motivo}». `
+         + 'Da adesso il bollino si vede e la reputazione su Nostr diventa 1.',
+    etichetta: '✅ Conferma',
+    poi: () => gestoSegnoAdmin(id, 'conferma')});
+}
+
+function togliSegnoAdmin(id){
+  const x = (admSegn.segnalati || []).find(s => s.tg_id === id);
+  if (!x) return;
+  chiediConferma({
+    titolo: `Togli il segno a ${x.nome || '#' + x.id}?`,
+    corpo: x.stato === 'attivo'
+      ? 'Il bollino sparisce e Barattolo ripubblica su Nostr la sua reputazione vera.'
+      : 'La proposta si cancella.',
+    etichetta: '↩️ Togli il segno',
+    poi: () => gestoSegnoAdmin(id, 'togli')});
+}
+
+function renderSegnalatiAdmin(){
+  const box = el('admSegnalati');
+  if (!box) return;
+  const l = (admSegn && admSegn.attivo && admSegn.segnalati) || [];
+  if (!l.length) { box.innerHTML = ''; return; }
+  const data = t => t ? new Date(t * 1000).toLocaleDateString('it-IT', {day:'numeric', month:'short'}) : '';
+  box.innerHTML = `
+    <div style="margin-top:14px">
+      <div class="section-label">⚠️ Segnalati (${l.length})</div>
+      ${l.map(x => `
+        <div class="order">
+          <div class="row">
+            <b style="min-width:0;overflow:hidden;text-overflow:ellipsis">${esc(x.nome || '—')}${x.username ? ` <span style="color:var(--muted)">@${esc(x.username)}</span>` : ''}</b>
+            <span class="mono" style="white-space:nowrap;color:var(--muted)">#${esc(x.id)}</span>
+          </div>
+          <div class="sub" style="margin-top:4px">${x.stato === 'attivo'
+            ? `✅ Confermato da ${esc(x.confermato_nome || '—')} il ${data(x.confermato_il)}`
+            : '⏳ <b>Aspetta la conferma</b> di un altro moderatore'} · proposto da ${esc(x.proposto_nome || '—')} il ${data(x.proposto_il)} · 🚫 ${Number(x.blocchi) || 0} ${Number(x.blocchi) === 1 ? 'blocco' : 'blocchi'}${x.su_nostr ? ' · 🟣 su Nostr' : ' · solo Telegram (niente Nostr)'}</div>
+          <div class="sub" style="margin-top:2px">«${esc(x.motivo)}»</div>
+          <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+            ${x.posso_confermare ? `<span class="badge" onclick="confermaSegnoAdmin(${x.tg_id})" style="cursor:pointer;background:var(--chip-bg);color:var(--ink)">✅ Conferma</span>` : ''}
+            <span class="badge" onclick="togliSegnoAdmin(${x.tg_id})" style="cursor:pointer;background:var(--card);color:var(--muted)">↩️ Togli il segno</span>
+          </div>
+        </div>`).join('')}
     </div>`;
 }
 
@@ -90605,6 +90741,8 @@ function ordineVoltoOnchainP2P(o){
   if (rep.foto_doppia === true) faccia.foto_doppia = true;
   /* ...e quello del nome (9 dic 2026, nome-doppio) */
   if (rep.nome_doppio === true) faccia.nome_doppio = true;
+  /* ...e il segno dei moderatori (11 dic 2026, segna-disputa) */
+  if (rep.segnalato === true) faccia.segnalato = true;
   return {id: 'oc-' + Number(o.id), scade: Number(o.scade) || 0,
           creato: Number(o.creato) || 0, faccia};
 }
@@ -122837,10 +122975,16 @@ const NOME_DOPPIO_BOLLINO = '⚠️ Nome uguale a un account conosciuto';
 const NOME_DOPPIO_RIGA = 'Questo account usa lo stesso nome di un account conosciuto di '
   + 'Barattolo, ma non è lui. Resta nella chat dello scambio, non aprire link e libera '
   + 'i sats solo quando vedi gli euro sul tuo conto.';
+/* IL SEGNO DEI MODERATORI (11 dic 2026, cantiere segna-disputa): chi è
+   stato bloccato nel P2P e due moderatori hanno segnato. Lo dice il server
+   accanto al volto (`segnalato`), e sul profilo del negozio. Un fatto, mai
+   un'accusa: niente parole che accusano. */
+const SEGNALATI_BOLLINO = '⚠️ Segnalato dai moderatori';
 function marchioFotoDoppiaP2P(f){
   if (!f) return '';
   return [f.foto_doppia === true ? '<span class="p2p-mancati">' + FOTO_DOPPIA_BOLLINO + '</span>' : '',
-          f.nome_doppio === true ? '<span class="p2p-mancati">' + NOME_DOPPIO_BOLLINO + '</span>' : '']
+          f.nome_doppio === true ? '<span class="p2p-mancati">' + NOME_DOPPIO_BOLLINO + '</span>' : '',
+          f.segnalato === true ? '<span class="p2p-mancati">' + SEGNALATI_BOLLINO + '</span>' : '']
     .filter(Boolean).join(' · ');
 }
 function rigaFotoDoppiaP2P(f){

@@ -10958,6 +10958,28 @@ def init_db():
         PRIMARY KEY(tg_id, ordine, giro, esito)
     );
     CREATE INDEX IF NOT EXISTS idx_p2p_esiti_tg ON p2p_esiti(tg_id, esito, quando);
+    CREATE TABLE IF NOT EXISTS segnalati(
+        -- IL SEGNO DEI MODERATORI (11 dic 2026, cantiere segna-disputa,
+        -- idea di Andrea: «rovinare la reputazione agli scammer»). Una
+        -- riga per persona: `proposto` quando un moderatore lo chiede,
+        -- `attivo` quando un SECONDO moderatore conferma. Da attivo la
+        -- reputazione che Barattolo pubblica su Nostr (kind 30382) dice
+        -- rank 1 e sul profilo compare il bollino. Il motivo resta qui,
+        -- mai pubblicato. `blocchi` = quante persone lo avevano bloccato
+        -- nel P2P quando e' stato proposto (la prova: almeno uno).
+        -- NON se ne va con «Cancella account» (e' il registro del
+        -- moderatore, e il segno e' fatto apposta per restare). con
+        -- «Togli il segno» la riga si cancella e il registro della
+        -- moderazione ricorda chi e quando.
+        tg_id INTEGER PRIMARY KEY,
+        stato TEXT NOT NULL DEFAULT 'proposto',
+        motivo TEXT DEFAULT '',
+        blocchi INTEGER DEFAULT 0,
+        proposto_da INTEGER DEFAULT 0,
+        proposto_il INTEGER DEFAULT 0,
+        confermato_da INTEGER DEFAULT 0,
+        confermato_il INTEGER DEFAULT 0
+    );
     CREATE TABLE IF NOT EXISTS influencer(
         -- GLI INFLUENCER DEL P2P (30 nov 2026, cantiere jj-referral,
         -- accordo di Andrea e Alan con Jj): chi e' qui prende `percento`
@@ -31390,6 +31412,16 @@ def esegui_fusione(id_telegram: int, id_nostr: int):
                     "WHERE tg_id=?", (id_telegram, id_nostr))
         con.execute("DELETE FROM nostr_reputazione WHERE tg_id=?",
                     (id_nostr,))
+        # IL SEGNO DEI MODERATORI (11 dic 2026) segue la persona: unire
+        # un account segnato a uno pulito non lo lava. Se ne hanno uno
+        # tutti e due vince quello CONFERMATO.
+        if _colonne_di(con, "segnalati"):
+            con.execute("DELETE FROM segnalati WHERE tg_id=? AND stato<>'attivo' "
+                        "AND EXISTS(SELECT 1 FROM segnalati WHERE tg_id=? "
+                        "AND stato='attivo')", (id_telegram, id_nostr))
+            con.execute("UPDATE OR IGNORE segnalati SET tg_id=? WHERE tg_id=?",
+                        (id_telegram, id_nostr))
+            con.execute("DELETE FROM segnalati WHERE tg_id=?", (id_nostr,))
         # Gli avvisi di ricerca seguono l'utente; il dedup delle
         # notifiche migra in unione come i distintivi (se entrambe le
         # meta' erano gia' state avvisate di un annuncio, una riga basta)
@@ -44219,6 +44251,8 @@ def negozio(chi: str, limit: int = 0, cursore: str = "", da: str = "",
     dispute_perse = _marchi_dispute_p2p(
         con, [v["tg_id"]], int(time.time())).get(int(v["tg_id"]), 0)
     scambi_completati = _completati_p2p(con, [v["tg_id"]]).get(int(v["tg_id"]), 0)
+    # ...e il segno dei moderatori (11 dic 2026, segna-disputa)
+    segnalato = int(v["tg_id"]) in segnalati_di(con, [v["tg_id"]])
     # ...e il badge «⚡ risponde in fretta» (12 ott 2026, tempo-di-chi-pubblica)
     risponde_in_fretta = int(v["tg_id"]) in _veloci_p2p(
         con, [v["tg_id"]], int(time.time()))
@@ -44261,6 +44295,8 @@ def negozio(chi: str, limit: int = 0, cursore: str = "", da: str = "",
         and _dal <= _ora_f + FERIE_AVVISO_GIORNI * 86400 else 0)
     venditore["non_completati"] = non_completati
     venditore["dispute_perse"] = dispute_perse
+    if segnalato:
+        venditore["segnalato"] = True
     # ...e quanti scambi P2P ha completato (10 ott 2026, feedback-p2p)
     venditore["scambi_completati"] = scambi_completati
     venditore["risponde_in_fretta"] = risponde_in_fretta
@@ -51979,6 +52015,17 @@ def _leve_stato():
                          "l'avviso",
                   spento="nessun bollino del nome; i segni restano salvati "
                          "e tornano a leva riaccesa"),
+            # IL SEGNO DEI MODERATORI (11 dic 2026, cantiere segna-disputa):
+            # accesa di serie, nessun segreto
+            _leva("Segno dei moderatori (reputazione 1 su Nostr)",
+                  "SEGNALATI_ATTIVO", bool(SEGNALATI_ATTIVO),
+                  acceso="un moderatore propone il segno a chi è stato "
+                         "bloccato nel P2P, un secondo moderatore conferma: "
+                         "bollino «⚠️ Segnalato dai moderatori» e "
+                         "reputazione 1 su Nostr",
+                  spento="niente bollino e niente tasto; il voto su Nostr "
+                         "torna quello vero al prossimo giro; i segni "
+                         "restano salvati e tornano a leva riaccesa"),
         ]},
         {"gruppo": "🔥 Serie dei giorni", "voci": [
             # LA SERIE DEI GIORNI (17 nov 2026, cantiere serie-giorni):
@@ -53248,6 +53295,178 @@ async def messaggio_utente_admin(tg_id: int, req: Request,
     registra_moderazione("admin", "messaggio", testo, "", 0, tg_id,
                          user["id"])
     return {"ok": True}
+
+
+# --- IL SEGNO DEI MODERATORI: le rotte (11 dic 2026, segna-disputa) ----
+# Il giudice e' `segnalati_di`, la spiegazione sta accanto alla leva.
+# Qui i tre gesti, tutti SOLO dei moderatori e tutti a registro
+# (moderazione_log, strato «segnalati», con chi l'ha fatto):
+#   proponi  — un moderatore, col motivo, se almeno una persona l'ha
+#              bloccato nel P2P; avviso agli altri nella stanza
+#              «moderazione»;
+#   conferma — un moderatore DIVERSO da chi l'ha proposto: da qui il
+#              bollino e il rank 1 su Nostr;
+#   togli    — chiunque dei moderatori, in ogni momento (anche una
+#              proposta non ancora confermata): la riga se ne va e la
+#              reputazione su Nostr torna quella vera.
+# Lo staff non si segna: e' il bollino 🛡️, il segno opposto.
+
+def _segnalati_elenco(con, io: int) -> list:
+    """Proposti e confermati, coi nomi, per il pannello del moderatore."""
+    try:
+        righe = con.execute(
+            "SELECT s.*, u.nome AS nome, u.username AS username, "
+            "u.npub_verificata AS npub_ok, "
+            "p.nome AS proposto_nome, c.nome AS confermato_nome "
+            "FROM segnalati s LEFT JOIN utenti u ON u.tg_id=s.tg_id "
+            "LEFT JOIN utenti p ON p.tg_id=s.proposto_da "
+            "LEFT JOIN utenti c ON c.tg_id=s.confermato_da "
+            "ORDER BY s.stato='attivo', s.proposto_il DESC").fetchall()
+    except sqlite3.OperationalError:
+        return []
+    return [dict(tg_id=int(r["tg_id"]), id=str(r["tg_id"]),
+                 nome=r["nome"] or "", username=r["username"] or "",
+                 su_nostr=bool(r["npub_ok"]), stato=r["stato"],
+                 motivo=r["motivo"] or "", blocchi=int(r["blocchi"] or 0),
+                 proposto_nome=r["proposto_nome"] or "",
+                 proposto_il=int(r["proposto_il"] or 0),
+                 confermato_nome=r["confermato_nome"] or "",
+                 confermato_il=int(r["confermato_il"] or 0),
+                 posso_confermare=(r["stato"] == "proposto"
+                                   and int(r["proposto_da"] or 0) != int(io)))
+            for r in righe]
+
+
+@app.get("/api/admin/segnalati")
+async def segnalati_admin(x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """SOLO ADMIN: chi ha il segno (proposto o confermato) e quante
+    persone hanno bloccato chi nel P2P — l'indizio accanto a «Segnala»."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not e_admin(user["id"]):
+        raise HTTPException(403, "Riservato ai moderatori")
+    con = db()
+    try:
+        elenco = _segnalati_elenco(con, user["id"])
+        blocchi = blocchi_ricevuti_p2p(con)
+    finally:
+        con.close()
+    return {"attivo": SEGNALATI_ATTIVO, "segnalati": elenco,
+            # le chiavi come testo: i tg_id dei nativi Nostr (19 cifre)
+            # in un numero JS si arrotondano
+            "blocchi": {str(k): v for k, v in blocchi.items()},
+            "blocchi_min": SEGNALATI_BLOCCHI_MIN}
+
+
+@app.post("/api/admin/segnalati/{tg_id}")
+async def segnalato_admin(tg_id: int, req: Request,
+                          x_tg_init_data: str = Header(""),
+                          barattolo_sessione: str = Cookie("")):
+    """SOLO ADMIN: {azione: proponi|conferma|togli, motivo}."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    if not e_admin(user["id"]):
+        raise HTTPException(403, "Riservato ai moderatori")
+    if not SEGNALATI_ATTIVO:
+        raise HTTPException(404, "Il segno dei moderatori è spento")
+    tg_id = _conto_dal_numero_js(tg_id)
+    d = await leggi_json(req)
+    azione = str(d.get("azione") or "")
+    io = int(user["id"])
+    adesso = int(time.time())
+    con = db()
+    try:
+        u = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
+                        (tg_id,)).fetchone()
+        mio = con.execute("SELECT nome FROM utenti WHERE tg_id=?",
+                          (io,)).fetchone()
+        riga = con.execute("SELECT * FROM segnalati WHERE tg_id=?",
+                           (tg_id,)).fetchone()
+        if azione == "proponi":
+            motivo = " ".join(str(d.get("motivo") or "").split())
+            if not u:
+                raise HTTPException(404, "Utente non trovato")
+            if e_staff(tg_id):
+                raise HTTPException(400, "Lo staff non si segna")
+            if riga:
+                raise HTTPException(409, "Ha già un segno: "
+                                    + ("confermato" if riga["stato"] == "attivo"
+                                       else "aspetta la conferma"))
+            if len(motivo) < 10:
+                raise HTTPException(400, "Scrivi il motivo (almeno 10 caratteri)")
+            if len(motivo) > SEGNALATI_MOTIVO_MAX:
+                raise HTTPException(
+                    400, f"Massimo {SEGNALATI_MOTIVO_MAX} caratteri")
+            blocchi = blocchi_ricevuti_p2p(con).get(tg_id, 0)
+            if blocchi < SEGNALATI_BLOCCHI_MIN:
+                raise HTTPException(
+                    400, "Nessuno l'ha bloccato nel P2P: senza un blocco "
+                         "non si può segnare")
+            con.execute(
+                "INSERT INTO segnalati(tg_id, stato, motivo, blocchi, "
+                "proposto_da, proposto_il) VALUES(?,'proposto',?,?,?,?)",
+                (tg_id, motivo, blocchi, io, adesso))
+            con.commit()
+        elif azione == "conferma":
+            if not riga or riga["stato"] != "proposto":
+                raise HTTPException(409, "Non c'è una proposta da confermare")
+            if int(riga["proposto_da"] or 0) == io:
+                raise HTTPException(
+                    403, "La conferma la dà un altro moderatore")
+            # il CAS su 'proposto': due conferme insieme ne contano una
+            cur = con.execute(
+                "UPDATE segnalati SET stato='attivo', confermato_da=?, "
+                "confermato_il=? WHERE tg_id=? AND stato='proposto' "
+                "AND proposto_da<>?", (io, adesso, tg_id, io))
+            con.commit()
+            if not cur.rowcount:
+                raise HTTPException(409, "Non c'è una proposta da confermare")
+        elif azione == "togli":
+            if not riga:
+                raise HTTPException(409, "Non ha un segno")
+            con.execute("DELETE FROM segnalati WHERE tg_id=?", (tg_id,))
+            con.commit()
+        else:
+            raise HTTPException(400, "Azione sconosciuta")
+    finally:
+        con.close()
+    nome = (u["nome"] if u else "") or f"#{tg_id}"
+    registra_moderazione("segnalati", azione,
+                         (d.get("motivo") if azione == "proponi"
+                          else (riga["motivo"] if riga else "")) or "",
+                         nome, 0, tg_id, io)
+    try:
+        if azione == "proponi":
+            await notifica_admin(
+                f"⚠️ <b>Segnalazione da confermare</b>\n"
+                f"{html.escape((mio['nome'] if mio else '') or 'Un moderatore')} "
+                f"propone il segno per <b>{html.escape(nome)}</b> "
+                f"(id {tg_id}), bloccato da {blocchi} "
+                f"{'persona' if blocchi == 1 else 'persone'} nel P2P.\n"
+                f"Motivo: «{html.escape(motivo)}»\n"
+                f"Serve la conferma di un altro moderatore: "
+                f"Profilo → Amministrazione → ⚠️ Segnalati.",
+                argomento="moderazione")
+        elif azione == "conferma":
+            await notifica_admin(
+                f"⚠️ <b>Segno confermato</b> per {html.escape(nome)} "
+                f"(id {tg_id}): da adesso la sua reputazione su Nostr è 1.",
+                argomento="moderazione")
+        elif riga and riga["stato"] == "attivo":
+            await notifica_admin(
+                f"↩️ <b>Segno tolto</b> a {html.escape(nome)} (id {tg_id}): "
+                f"la sua reputazione su Nostr torna quella vera.",
+                argomento="moderazione")
+    except Exception as e:
+        print(f"⚠️ Avviso segnalati saltato: {e}")
+    # la reputazione su Nostr si riallinea subito (fail-open: il gancio
+    # di sempre, che ora sa del segno)
+    if azione in ("conferma", "togli"):
+        await premia_reputazione_nostr(tg_id)
+    con = db()
+    try:
+        return {"ok": True, "segnalati": _segnalati_elenco(con, io)}
+    finally:
+        con.close()
 
 
 # ------------------------- API: LA RICERCA --------------------------
@@ -70779,6 +70998,62 @@ def nome_doppio_di(con, ids) -> set:
 def limitati_di(con, ids) -> set:
     """Chi ha il tetto del premio: il bollino della foto o del nome."""
     return foto_doppia_di(con, ids) | nome_doppio_di(con, ids)
+
+
+# --- IL SEGNO DEI MODERATORI (11 dic 2026, cantiere segna-disputa) -----
+# Idea di Andrea: chi truffa ha la reputazione di Barattolo a 1, e
+# pubblicata su Nostr. Il piano approvato (11 dic, 18:38-18:41 Roma):
+# - lo PROPONE un moderatore, con un motivo, e solo se almeno una
+#   persona l'ha bloccato col blocco personale del P2P (la prova:
+#   Andrea, «più che disputa persa io direi un blocco»);
+# - lo CONFERMA un SECONDO moderatore: un errore su Nostr resta (si puo'
+#   solo ripubblicare il voto giusto, il kind 5 non e' garantito);
+# - la scritta e' un FATTO, mai un'accusa («scammer» no: diffamazione);
+#   il motivo resta nel registro, mai fuori;
+# - «Togli il segno» ripubblica il voto vero.
+# Da attivo: il 30382 dice rank 1 anche a chi ha scelto «Non mostrarmi
+# in classifica», «Cancella account» non lo ritira, e il volto porta
+# `segnalato`. Su Nostr arriva SOLO chi ha una chiave verificata: chi
+# usa solo Telegram non ha niente a cui legarlo, e per lui resta il
+# bollino dentro Barattolo. Leva accesa di serie (regola del 14 nov):
+# spenta, niente bollino e il voto torna quello vero al prossimo giro
+# della sua reputazione; le righe restano e tornano a leva riaccesa.
+try:
+    from config import SEGNALATI_ATTIVO
+except ImportError:
+    SEGNALATI_ATTIVO = True
+SEGNALATI_ATTIVO = bool(SEGNALATI_ATTIVO)
+SEGNALATI_BLOCCHI_MIN = 1        # la prova: almeno un blocco nel P2P
+SEGNALATI_MOTIVO_MAX = 300
+
+
+def segnalati_di(con, ids) -> set:
+    """I tg_id, fra questi, col segno dei moderatori CONFERMATO. A leva
+    spenta, e su un database senza la tabella, nessuno."""
+    ids = [int(i) for i in ids if i]
+    if not ids or not SEGNALATI_ATTIVO:
+        return set()
+    segni = ",".join("?" * len(ids))
+    try:
+        return {int(r[0]) for r in con.execute(
+            f"SELECT tg_id FROM segnalati WHERE stato='attivo' "
+            f"AND tg_id IN ({segni})", ids)}
+    except sqlite3.OperationalError:
+        return set()
+
+
+def blocchi_ricevuti_p2p(con) -> dict:
+    """`{tg_id: n}`: da quante persone diverse e' stato bloccato ognuno
+    col blocco personale del P2P (tabella `p2p_bloccati` del cantiere
+    blocco-p2p, che nasce pigra). Letta qui direttamente e non dalla
+    cache di `chi_mi_blocca_p2p`: la prova del moderatore e' il fatto
+    scritto, anche a leva del blocco spenta. Senza la tabella, nessuno."""
+    try:
+        return {int(r[0]): int(r[1]) for r in con.execute(
+            "SELECT bloccato, COUNT(DISTINCT chi) FROM p2p_bloccati "
+            "GROUP BY bloccato")}
+    except sqlite3.OperationalError:
+        return {}
 
 
 def _limitato_uno(tg_id) -> bool:
@@ -88837,6 +89112,9 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
     # ...e del nome doppio (9 dic 2026, nome-doppio)
     _nd = globals().get("nome_doppio_di")
     nomi_doppi = _nd(con, [r["autore"] for r in righe]) if _nd else set()
+    # ...e il segno dei moderatori (11 dic 2026, segna-disputa)
+    _sg = globals().get("segnalati_di")
+    segnati = _sg(con, [r["autore"] for r in righe]) if _sg else set()
     fuori = {}
     for r in righe:
         voti = int(r["n_feedback"] or 0)
@@ -88863,6 +89141,8 @@ def _facce_ordini_p2p(con, ordini, adesso, con_blocco: bool = False) -> dict:
             volto["foto_doppia"] = True
         if int(r["autore"] or 0) in nomi_doppi:
             volto["nome_doppio"] = True
+        if int(r["autore"] or 0) in segnati:
+            volto["segnalato"] = True
         iscritto = int(r["registrato"] or 0)
         if iscritto:
             volto["giorni"] = max(0, (adesso - iscritto) // 86400)
@@ -89011,6 +89291,8 @@ def _volti_persone(con, ids, adesso) -> dict:
     doppie = _fd(con, ids) if _fd else set()
     _nd = globals().get("nome_doppio_di")
     nomi_doppi = _nd(con, ids) if _nd else set()
+    _sg = globals().get("segnalati_di")
+    segnati = _sg(con, ids) if _sg else set()
     for u in con.execute(
             f"SELECT tg_id, nome, username, npub, npub_verificata, "
             f"npub_accesso, rating, n_feedback, negozio, registrato, "
@@ -89044,6 +89326,9 @@ def _volti_persone(con, ids, adesso) -> dict:
             chi["foto_doppia"] = True
         if int(u["tg_id"]) in nomi_doppi:
             chi["nome_doppio"] = True
+        # ...e il segno dei moderatori (11 dic 2026, segna-disputa)
+        if int(u["tg_id"]) in segnati:
+            chi["segnalato"] = True
         # LA CHIAVE MANCA QUANDO NON SI SA: gli account nati prima che
         # il server timbrasse l'iscrizione hanno `registrato` a zero, e
         # «0 giorni» direbbe «iscritto oggi» — il contrario esatto del
@@ -109837,11 +110122,22 @@ async def _premia_distintivo(dist: dict, tg_id: int) -> bool:
 NIP85_TAG_FIDUCIA = "30382:rank"   # <kind>:<tag> che il kind 10040 dichiara
 
 
-def _tags_reputazione(pubkey_hex: str, liv: dict, xp: int, affari: int) -> list:
+def _tags_reputazione(pubkey_hex: str, liv: dict, xp: int, affari: int,
+                      segnalato: bool = False) -> list:
     """I tag del kind 30382: "d" punta al soggetto, "rank" e' la
     proporzione (0-100) del gradino su LIVELLI — il tag generico che la
     NIP definisce per un primitivo di Web of Trust —, "livello"/"xp"/
-    "affari" dicono lo stesso fatto nel vocabolario preciso di casa."""
+    "affari" dicono lo stesso fatto nel vocabolario preciso di casa.
+    COL SEGNO DEI MODERATORI (11 dic 2026, segna-disputa) il rank e' 1 e
+    livello/xp/affari non escono: un «rank 1» accanto a «Mercante
+    pratico» si contraddirebbe. Il tag "segnalato" dice da chi viene,
+    senza giudizi (il motivo resta nel registro)."""
+    if segnalato:
+        return [["d", pubkey_hex],
+                ["rank", "1"],
+                ["segnalato", "moderatori"],
+                ["r", URL_PUBBLICO],
+                tag_client()]
     rank = round(liv["numero"] / len(LIVELLI) * 100)
     return [["d", pubkey_hex],
             ["rank", str(rank)],
@@ -109852,10 +110148,12 @@ def _tags_reputazione(pubkey_hex: str, liv: dict, xp: int, affari: int) -> list:
             tag_client()]
 
 
-def evento_reputazione(pubkey_hex: str, liv: dict, xp: int, affari: int) -> dict:
+def evento_reputazione(pubkey_hex: str, liv: dict, xp: int, affari: int,
+                       segnalato: bool = False) -> dict:
     """Costruisce e firma il kind 30382 (NIP-85) per una pubkey:
     sostituibile come il kind 30009 dei badge (riga ~32141)."""
-    return firma_evento(30382, _tags_reputazione(pubkey_hex, liv, xp, affari), "")
+    return firma_evento(30382, _tags_reputazione(pubkey_hex, liv, xp, affari,
+                                                 segnalato), "")
 
 
 def _lapide_reputazione(pubkey_hex: str, evento_id: str) -> dict:
@@ -109927,7 +110225,14 @@ async def _allinea_reputazione_nostr(tg_id: int):
             "SELECT npub, npub_verificata, xp, vendite_ok, acquisti_ok, "
             "classifica_nascosta FROM utenti WHERE tg_id=?",
             (tg_id,)).fetchone()
-        if u and u["classifica_nascosta"]:
+        # IL SEGNO DEI MODERATORI (11 dic 2026): chi e' segnato non si
+        # ritira con «Non mostrarmi in classifica» — sarebbe la porta
+        # per cancellare il segno da solo — e pubblica rank 1. Da
+        # `globals()` come il blocco automatico: i banchi che ritagliano
+        # questa funzione non lo portano, e per loro nessuno e' segnato
+        _sg = globals().get("segnalati_di")
+        segnato = bool(_sg(con, [tg_id])) if _sg else False
+        if u and u["classifica_nascosta"] and not segnato:
             # NASCOSTO: niente 30382, e quello gia' uscito si RITIRA —
             # sulla pubkey a cui era indirizzato (la riga lo sa), anche
             # se nel frattempo la npub e' cambiata o non e' piu'
@@ -109963,11 +110268,15 @@ async def _allinea_reputazione_nostr(tg_id: int):
         xp = u["xp"] or 0
         affari = (u["vendite_ok"] or 0) + (u["acquisti_ok"] or 0)
         liv = livello_utente(xp, affari)
+        # col segno la cache ricorda «segnalato» al posto del livello:
+        # cosi' metterlo e toglierlo cambiano sempre qualcosa, e l'evento
+        # si ripubblica anche se xp e affari sono rimasti quelli
+        liv_id = "segnalato" if segnato else liv["id"]
         prec = con.execute(
             "SELECT livello, xp, affari FROM nostr_reputazione "
             "WHERE tg_id=?", (tg_id,)).fetchone()
         con.close()
-        if (prec and prec["livello"] == liv["id"] and prec["xp"] == xp
+        if (prec and prec["livello"] == liv_id and prec["xp"] == xp
                 and prec["affari"] == affari):
             return
         # RIACCESO SUBITO DOPO UN RITIRO: la NIP-09 vale per le versioni
@@ -109976,7 +110285,8 @@ async def _allinea_reputazione_nostr(tg_id: int):
         _rit = _REPUTAZIONE_RITIRATA_IL.get(tg_id, 0)
         if _rit and time.time() < _rit + 1:
             await asyncio.sleep(_rit + 1 - time.time())
-        evento = evento_reputazione(pubkey, liv, xp, affari)
+        evento = (evento_reputazione(pubkey, liv, xp, affari, segnalato=True)
+                  if segnato else evento_reputazione(pubkey, liv, xp, affari))
         if not await _spedisci_ai_relay(evento):
             return
         con = db()
@@ -109987,7 +110297,7 @@ async def _allinea_reputazione_nostr(tg_id: int):
             "livello=excluded.livello, xp=excluded.xp, "
             "affari=excluded.affari, evento_id=excluded.evento_id, "
             "pubblicato_il=excluded.pubblicato_il",
-            (tg_id, pubkey, liv["id"], xp, affari, evento["id"],
+            (tg_id, pubkey, liv_id, xp, affari, evento["id"],
              int(time.time())))
         con.commit()
         con.close()
@@ -144552,6 +144862,10 @@ def _p2p_onchain_rifai_foto() -> None:
                 for m in nome_doppio_di(con, makers):
                     if m in rep:
                         rep[m]["nome_doppio"] = True
+                # ...e il segno dei moderatori (11 dic 2026, segna-disputa)
+                for m in segnalati_di(con, makers):
+                    if m in rep:
+                        rep[m]["segnalato"] = True
             except Exception:
                 rep = {}
             for o, maker, _ in foto:
@@ -164625,9 +164939,15 @@ def esegui_cancellazione(tg_id: int) -> dict:
                 con.execute("DELETE FROM p2p_onchain_recapiti_storia WHERE "
                             "ordine_id IN (SELECT id FROM p2p_onchain_ordini "
                             "WHERE maker_id=? OR taker_id=?)", (tg, tg))
-        # --- LA REPUTAZIONE SU NOSTR: si ritira dopo, coi suoi dati
-        rep = con.execute("SELECT pubkey, evento_id FROM nostr_reputazione "
-                          "WHERE tg_id=?", (tg,)).fetchone()
+        # --- LA REPUTAZIONE SU NOSTR: si ritira dopo, coi suoi dati —
+        #     TRANNE col segno dei moderatori (11 dic 2026, segna-disputa):
+        #     cancellare l'account non deve diventare la gomma del segno.
+        #     Il rank 1 resta sui relay, e la riga di `segnalati` resta
+        #     (non e' in CANCELLA_TOGLI): rientrando con lo stesso conto
+        #     il segno e' gia' li'.
+        rep = None if segnalati_di(con, [tg]) else con.execute(
+            "SELECT pubkey, evento_id FROM nostr_reputazione "
+            "WHERE tg_id=?", (tg,)).fetchone()
         # --- I NEGOZI COLLEGATI: le credenziali se ne vanno con la riga
         if _colonne_di(con, "connettori"):
             con.execute("DELETE FROM connettori_uscite WHERE connettore_id IN "

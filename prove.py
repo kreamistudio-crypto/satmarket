@@ -51381,8 +51381,10 @@ def prove_fogli_di_casa():
           "10 dic via «Crei la chiave del salvadanaio on-chain?»: la chiave di "
           "riserva nasce nel browser e si riscrive per controllo, senza "
           "domanda); e «Annullare le ferie programmate?» del Profilo; dal 10 dic la «i» "
-          "del 🪂 Paracadute del salvadanaio)",
-          159, solo_codice(mini).count("chiediConferma({"))
+          "del 🪂 Paracadute del salvadanaio; dall'11 dic «🚫 Blocca» del blocco "
+          "personale P2P, e le tre del segno dei moderatori: «Segnali …?», "
+          "«Confermi il segno …?», «Togli il segno …?»)",
+          163, solo_codice(mini).count("chiediConferma({"))
     # ...e il foglio della fee dinamica non torna (14 nov 2026,
     # fee-mercatino-info): ne' la funzione ne' la ⓘ accanto a «Fee
     # Barattolo» nel conto del mercatino.
@@ -63655,6 +63657,7 @@ LEVE_NEL_LIBRO = {
     "PROFILO_MIO_ATTIVO": "«Nome e foto scelti su Barattolo»",
     "FOTO_DOPPIA_ATTIVO": "«⚠️ Foto uguale a un altro account»",
     "NOME_DOPPIO_ATTIVO": "«⚠️ Nome uguale a un account conosciuto»",
+    "SEGNALATI_ATTIVO": "«⚠️ Segnalato dai moderatori»",
     "SERIE_GIORNI_ATTIVA": "La serie dei giorni",
     "WEB_PUSH_ATTIVO": "Le notifiche sul telefono",
     "AVVISI_PRIVATI_ATTIVO": "Avvisi anche su Telegram (in privato)",
@@ -199917,8 +199920,10 @@ def prove_canale_admin():
           # che sblocca o richiude un venditore del digitale
           # (11 dic 2026, blocco-p2p) uno nella moderazione: chi ha
           # bloccato chi nel P2P, e da quante persone e' bloccato
+          # (11 dic 2026, segna-disputa) tre nella moderazione: il segno
+          # dei moderatori proposto, confermato e tolto
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 51,
-           "liquidita": 10, "moderazione": 39, "riepiloghi": 37}, per_stanza)
+           "liquidita": 10, "moderazione": 42, "riepiloghi": 37}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -200013,7 +200018,8 @@ def prove_canale_admin():
           "riepilogo della pulizia dei bollini a stima; dal 10 dic la tasca "
           "del riacquisto che non basta; e chi vuole il salvadanaio "
           "dall'invito; dall'11 dic /digitale che sblocca o richiude un "
-          "venditore del digitale; e il blocco di una persona nel P2P)", 161,
+          "venditore del digitale; e il blocco di una persona nel P2P; e il "
+          "segno dei moderatori proposto, confermato e tolto)", 164,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -257285,7 +257291,7 @@ console.log(JSON.stringify(fuori));
 
 CATEGORIE = {
     "p2p": """
-    foto_doppia nome_doppio blocco_p2p niente_bitsa gruppo_influencer influencer_referral influencer_mai_rimetterci influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
+    foto_doppia nome_doppio blocco_p2p segnalati niente_bitsa gruppo_influencer influencer_referral influencer_mai_rimetterci influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
     controllo_fattura_p2p incasso_da_solo_p2p indirizzo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
@@ -259686,6 +259692,273 @@ console.log(JSON.stringify({
           ": o.consegnaScelta==='ritiro' ? 'Ritirato' : 'Ricevuto') + ', libera i sats'" in oo)
 
 
+def prove_segnalati():
+    """IL SEGNO DEI MODERATORI (11 dic 2026, cantiere segna-disputa, idea di
+    Andrea: chi truffa ha la reputazione di Barattolo a 1 su Nostr). Lo
+    propone un moderatore, col motivo, solo a chi e' stato bloccato almeno
+    una volta nel P2P; lo conferma un SECONDO moderatore; «Togli il segno»
+    ripubblica il voto vero. Il banco gira i giudici su un database di
+    cartone, la rotta coi tre gesti, il giro della reputazione Nostr (rank
+    1 anche a chi ha scelto «Non mostrarmi in classifica»), i fili
+    (cancellazione, fusione, volti, profilo, leva) e il client. Ogni
+    giudice ha la sua controprova."""
+    print("\n[il segno dei moderatori: proposta, conferma, rank 1 su Nostr]")
+    import sqlite3, tempfile, asyncio, html as _html, time as _time
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+
+    cartella = tempfile.mkdtemp()
+    dbf = os.path.join(cartella, "s.db")
+    def db():
+        c = sqlite3.connect(dbf)
+        c.row_factory = sqlite3.Row
+        return c
+
+    def banco(sorgente=src, leva=True):
+        amb = {"sqlite3": sqlite3, "time": _time, "html": _html,
+               "asyncio": asyncio, "db": db, "SEGNALATI_ATTIVO": leva,
+               "Header": lambda x="": x, "Cookie": lambda x="": x,
+               "Request": object,
+               "SEGNALATI_BLOCCHI_MIN": 1, "SEGNALATI_MOTIVO_MAX": 300}
+        vecchio = globals()["_SORGENTE"]
+        globals()["_SORGENTE"] = sorgente
+        try:
+            for f in ("segnalati_di", "blocchi_ricevuti_p2p", "_segnalati_elenco"):
+                exec(pezzo(f), amb)
+            j = sorgente.index("async def segnalato_admin(")
+            corpo = sorgente[j:sorgente.index("\n\n\n", j)]
+            exec(corpo, amb)
+            exec(pezzo("_tags_reputazione"), amb)
+            j = sorgente.index("async def _allinea_reputazione_nostr(")
+            exec(sorgente[j:sorgente.index("\n\n\n", j)], amb)
+        finally:
+            globals()["_SORGENTE"] = vecchio
+        return amb
+
+    c = db()
+    c.executescript("""
+        CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT, username TEXT,
+            npub TEXT DEFAULT '', npub_verificata INTEGER DEFAULT 0,
+            xp INTEGER DEFAULT 0, vendite_ok INTEGER DEFAULT 0,
+            acquisti_ok INTEGER DEFAULT 0, classifica_nascosta INTEGER DEFAULT 0);
+        CREATE TABLE nostr_reputazione(tg_id INTEGER PRIMARY KEY, pubkey TEXT,
+            livello TEXT, xp INTEGER, affari INTEGER, evento_id TEXT,
+            pubblicato_il INTEGER);
+    """)
+    i = src.index("    CREATE TABLE IF NOT EXISTS segnalati(")
+    c.executescript(src[i:src.index(");", i) + 2])
+    for tg, nome in ((1, "AndreAI"), (2, "Alan"), (3, "Sam"), (50, "Copione"),
+                     (51, "Tranquillo"), (52, "Nascosto")):
+        c.execute("INSERT INTO utenti(tg_id, nome) VALUES(?,?)", (tg, nome))
+    c.commit(); c.close()
+    amb = banco()
+
+    # ---- 1) i giudici, senza la tabella dei blocchi e con ----
+    prova("senza la tabella dei blocchi: nessun blocco, mai un errore", {},
+          amb["blocchi_ricevuti_p2p"](db()))
+    c = db()
+    c.execute("CREATE TABLE p2p_bloccati(id INTEGER PRIMARY KEY AUTOINCREMENT, "
+              "chi INTEGER, bloccato INTEGER, creato INTEGER, UNIQUE(chi, bloccato))")
+    c.executemany("INSERT INTO p2p_bloccati(chi, bloccato, creato) VALUES(?,?,0)",
+                  [(60, 50), (61, 50), (62, 52)])
+    c.commit(); c.close()
+    prova("i blocchi si contano per persone diverse", {50: 2, 52: 1},
+          amb["blocchi_ricevuti_p2p"](db()))
+
+    # ---- 2) la rotta: proponi, conferma, togli ----
+    class HTTPException(Exception):
+        def __init__(self, codice, detail=""):
+            super().__init__(detail)
+            self.status_code, self.detail = codice, detail
+    registro, avvisi, giri = [], [], []
+    class Req:
+        def __init__(self, d): self.d = d
+    async def leggi_json(req): return req.d
+    async def notifica_admin(testo, **k): avvisi.append(testo)
+    async def premia(tg): giri.append(tg)
+    def con_io(io):
+        amb.update(verifica_utente=lambda *a: {"id": io})
+    amb.update(HTTPException=HTTPException, leggi_json=leggi_json,
+               e_admin=lambda t: t in (1, 2, 3), e_staff=lambda t: t in (1, 2, 3),
+               _conto_dal_numero_js=lambda n: n, notifica_admin=notifica_admin,
+               premia_reputazione_nostr=premia,
+               registra_moderazione=lambda *a: registro.append(a))
+    def gesto(io, tg, azione, motivo=""):
+        con_io(io)
+        try:
+            return asyncio.run(amb["segnalato_admin"](
+                tg, Req({"azione": azione, "motivo": motivo}), "", ""))
+        except HTTPException as e:
+            return e.status_code
+    prova("un utente qualunque non segna nessuno", 403,
+          gesto(50, 51, "proponi", "motivo lungo abbastanza"))
+    prova("senza un blocco nel P2P non si propone", 400,
+          gesto(1, 51, "proponi", "motivo lungo abbastanza"))
+    prova("senza un motivo vero nemmeno", 400, gesto(1, 50, "proponi", "boh"))
+    prova("lo staff non si segna", 400,
+          gesto(1, 2, "proponi", "motivo lungo abbastanza"))
+    r = gesto(1, 50, "proponi", "ha preso tre ordini e sparito")
+    prova("con un blocco e il motivo la proposta parte, ma non e' un segno", 
+          [True, "proposto", set(), 1],
+          [r.get("ok"), r["segnalati"][0]["stato"],
+           amb["segnalati_di"](db(), [50]), len(avvisi)])
+    prova("...e gli altri moderatori leggono chi, quanti blocchi e il motivo",
+          True, "AndreAI" in avvisi[-1] and "2 persone" in avvisi[-1]
+          and "sparito" in avvisi[-1])
+    prova("una seconda proposta sulla stessa persona: 409", 409,
+          gesto(2, 50, "proponi", "motivo lungo abbastanza"))
+    prova("chi ha proposto non conferma da solo", 403, gesto(1, 50, "conferma"))
+    prova("...e non vede il tasto Conferma; un altro moderatore si'",
+          [False, True],
+          [amb["_segnalati_elenco"](db(), 1)[0]["posso_confermare"],
+           amb["_segnalati_elenco"](db(), 2)[0]["posso_confermare"]])
+    r = gesto(2, 50, "conferma")
+    prova("confermato da un secondo moderatore: segno attivo e Nostr riallineato",
+          [{50}, "Alan", [50]],
+          [amb["segnalati_di"](db(), [50, 51]), r["segnalati"][0]["confermato_nome"],
+           giri])
+    prova("una seconda conferma non conta: 409", 409, gesto(3, 50, "conferma"))
+    spenta = banco(leva=False)
+    spenta.update({k: amb[k] for k in ("HTTPException", "leggi_json", "e_admin",
+                   "e_staff", "_conto_dal_numero_js", "verifica_utente")})
+    try:
+        asyncio.run(spenta["segnalato_admin"](50, Req({"azione": "togli"}), "", ""))
+        tace = 200
+    except HTTPException as e:
+        tace = e.status_code
+    prova("a leva spenta nessun segno, e la rotta tace", [set(), 404],
+          [spenta["segnalati_di"](db(), [50]), tace])
+    prova("ogni gesto finisce nel registro, con chi l'ha fatto",
+          [("segnalati", "proponi", 1), ("segnalati", "conferma", 2)],
+          [(a[0], a[1], a[6]) for a in registro])
+
+    # ---- 3) il giro della reputazione su Nostr ----
+    pubblicati, lapidi = [], []
+    async def spedisci(ev):
+        (lapidi if ev.get("kind") == 5 else pubblicati).append(ev)
+        return 1
+    def firma(kind, tags, testo):
+        return {"kind": kind, "tags": tags, "id": f"ev{len(pubblicati)}"}
+    amb.update(_spedisci_ai_relay=spedisci, firma_evento=firma,
+               URL_PUBBLICO="https://barattolo.store", tag_client=lambda: ["client", "b"],
+               LIVELLI=[0] * 5, _REPUTAZIONE_RITIRATA_IL={}, RELAYS_VERIFICA=[1],
+               npub_to_hex=lambda n: "ab" * 32,
+               livello_utente=lambda xp, af: {"id": "pratico", "numero": 3},
+               _lapide_reputazione=lambda pk, e: {"kind": 5, "tags": [["a", pk]]})
+    exec(pezzo("evento_reputazione"), amb)
+    c = db()
+    c.execute("UPDATE utenti SET npub='npub1x', npub_verificata=1, xp=300, "
+              "vendite_ok=6, classifica_nascosta=1 WHERE tg_id IN (50, 52)")
+    c.execute("INSERT INTO nostr_reputazione VALUES(52,'cd','pratico',300,6,'e52',0)")
+    c.commit(); c.close()
+    asyncio.run(amb["_allinea_reputazione_nostr"](50))
+    tags = dict((t[0], t[1]) for t in pubblicati[-1]["tags"])
+    prova("segnato e «Non mostrarmi in classifica»: si pubblica rank 1, niente "
+          "ritiro, niente livello", ["1", "moderatori", None, 0],
+          [tags.get("rank"), tags.get("segnalato"), tags.get("livello"), len(lapidi)])
+    asyncio.run(amb["_allinea_reputazione_nostr"](52))
+    prova("chi non e' segnato e si nasconde viene ritirato come sempre", 1, len(lapidi))
+    n = len(pubblicati)
+    asyncio.run(amb["_allinea_reputazione_nostr"](50))
+    prova("rifare il giro senza cambi non ripubblica", n, len(pubblicati))
+    c = db(); c.execute("UPDATE utenti SET classifica_nascosta=0 WHERE tg_id=50")
+    c.commit(); c.close()
+    r = gesto(3, 50, "togli")
+    asyncio.run(amb["_allinea_reputazione_nostr"](50))
+    tags = dict((t[0], t[1]) for t in pubblicati[-1]["tags"])
+    prova("tolto il segno: la riga se ne va e torna il voto vero", 
+          [[], set(), "60", "pratico", None],
+          [r["segnalati"], amb["segnalati_di"](db(), [50]), tags.get("rank"),
+           tags.get("livello"), tags.get("segnalato")])
+
+    # ---- 4) i fili, per nome ----
+    canc = src[src.index("CANCELLA_TOGLI = ("):]
+    canc = canc[:canc.index("\n)\n")]
+    prova("«Cancella account» non porta via il segno e non ritira il rank 1",
+          [False, True],
+          ['("segnalati"' in canc,
+           "rep = None if segnalati_di(con, [tg]) else con.execute(" in src])
+    fus = pezzo("esegui_fusione")
+    prova("l'unione dei due account porta il segno su quello che resta", True,
+          'UPDATE OR IGNORE segnalati SET tg_id=? WHERE tg_id=?' in fus
+          and 'DELETE FROM segnalati WHERE tg_id=?", (id_nostr,)' in fus)
+    prova("i volti del P2P e il profilo del negozio portano `segnalato`",
+          [True] * 4,
+          ['volto["segnalato"] = True' in src, 'chi["segnalato"] = True' in src,
+           'rep[m]["segnalato"] = True' in src, 'venditore["segnalato"] = True' in src])
+    prova("la leva nel pannello, nel config d'esempio e nel libro", [True] * 3,
+          ['"SEGNALATI_ATTIVO", bool(SEGNALATI_ATTIVO)' in src,
+           re.search(r"^SEGNALATI_ATTIVO = True$",
+                     open("config_esempio.py", encoding="utf-8").read(), re.M) is not None,
+           "SEGNALATI_ATTIVO" in LEVE_NEL_LIBRO])
+    prova("la parola «scammer» non esce mai: ne' nel client ne' su Nostr", [0, 0],
+          [mini.lower().count("scammer"),
+           pezzo("_tags_reputazione").lower().count("scammer")])
+
+    # ---- 5) il client ----
+    prova("il bollino sta nella riga dei marchi del P2P, e la card on-chain lo copia",
+          [True, True, True],
+          ["f.segnalato === true ? '<span class=\"p2p-mancati\">' + SEGNALATI_BOLLINO"
+           in mini, "if (rep.segnalato === true) faccia.segnalato = true;" in mini,
+           "v.segnalato === true && typeof SEGNALATI_BOLLINO" in mini])
+    # ...e in node: il marchio vero, coi due gemelli e senza
+    i = mini.index("const FOTO_DOPPIA_BOLLINO = ")
+    f = mini.index("function rigaFotoDoppiaP2P(", i)
+    out = _node_banco(mini[i:f] + "\nconsole.log(JSON.stringify(["
+                      "marchioFotoDoppiaP2P({segnalato: true}),"
+                      "marchioFotoDoppiaP2P({segnalato: 'si'}),"
+                      "marchioFotoDoppiaP2P({nome_doppio: true, segnalato: true})]));")
+    if out is None:
+        salta("il marchio in node", "node non c'e'")
+    else:
+        prova("in node: il bollino c'e' solo col vero `true`, accanto ai gemelli",
+              ['<span class="p2p-mancati">⚠️ Segnalato dai moderatori</span>', '',
+               '<span class="p2p-mancati">⚠️ Nome uguale a un account conosciuto</span>'
+               ' · <span class="p2p-mancati">⚠️ Segnalato dai moderatori</span>'], out)
+    js = pezzo_js(mini, "function rigaSegnaUtenteAdmin(")
+    prova("nel pannello: i blocchi accanto a «Segnala», e niente tasto senza blocchi",
+          True, "blocchiUtenteAdmin(u)" in js and "senza un blocco non si può segnare" in js)
+    prova("...e nella lista il Conferma lo decide il server (`posso_confermare`)",
+          True, "x.posso_confermare ?" in pezzo_js(mini, "function renderSegnalatiAdmin("))
+
+    # ---- 6) controprove: si rompe apposta ----
+    rotto = src.replace("if blocchi < SEGNALATI_BLOCCHI_MIN:", "if False:", 1)
+    a2 = banco(rotto)
+    a2.update({k: amb[k] for k in ("HTTPException", "leggi_json", "e_admin", "e_staff",
+               "_conto_dal_numero_js", "notifica_admin", "premia_reputazione_nostr",
+               "registra_moderazione")})
+    a2["verifica_utente"] = lambda *a: {"id": 1}
+    prova("controprova: senza il controllo dei blocchi si segnerebbe chiunque", True,
+          bool(asyncio.run(a2["segnalato_admin"](
+              51, Req({"azione": "proponi", "motivo": "motivo lungo abbastanza"}),
+              "", "")).get("ok")))
+    c = db(); c.execute("DELETE FROM segnalati"); c.commit(); c.close()
+    rotto = src.replace("if int(riga[\"proposto_da\"] or 0) == io:", "if False:", 1
+                        ).replace("AND proposto_da<>?\", (io, adesso, tg_id, io))",
+                                  "AND ?<>?\", (io, adesso, tg_id, io, 0))", 1)
+    a3 = banco(rotto)
+    a3.update({k: a2[k] for k in ("HTTPException", "leggi_json", "e_admin", "e_staff",
+               "_conto_dal_numero_js", "notifica_admin", "premia_reputazione_nostr",
+               "registra_moderazione", "verifica_utente")})
+    asyncio.run(a3["segnalato_admin"](
+        50, Req({"azione": "proponi", "motivo": "motivo lungo abbastanza"}), "", ""))
+    prova("controprova: senza il secondo moderatore chi propone confermerebbe da solo",
+          True, bool(asyncio.run(a3["segnalato_admin"](
+              50, Req({"azione": "conferma"}), "", "")).get("ok")))
+    rotto = src.replace("if u and u[\"classifica_nascosta\"] and not segnato:",
+                        "if u and u[\"classifica_nascosta\"]:", 1)
+    a4 = banco(rotto)
+    a4.update({k: amb[k] for k in ("_spedisci_ai_relay", "firma_evento", "URL_PUBBLICO",
+               "tag_client", "LIVELLI", "_REPUTAZIONE_RITIRATA_IL", "RELAYS_VERIFICA",
+               "npub_to_hex", "livello_utente", "_lapide_reputazione", "evento_reputazione")})
+    c = db(); c.execute("UPDATE utenti SET classifica_nascosta=1 WHERE tg_id=50")
+    c.execute("DELETE FROM nostr_reputazione"); c.commit(); c.close()
+    prima = len(pubblicati)
+    asyncio.run(a4["_allinea_reputazione_nostr"](50))
+    prova("controprova: col vecchio ritiro, nascondersi lo toglierebbe da Nostr",
+          prima, len(pubblicati))
+
+
 def prove_niente_bitsa():
     """NIENTE CODICI NEL CONTANTI (6 dic 2026, cantiere niente-bitsa, si' di
     Andrea «si a tutto»): un utente pubblicava ordini «Contanti» con
@@ -260412,6 +260685,7 @@ def main():
               prove_foto_doppia,
               prove_nome_doppio,
               prove_blocco_p2p,
+              prove_segnalati,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(
