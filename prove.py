@@ -237902,7 +237902,9 @@ console.log(JSON.stringify(r));
                '<span class="z">0</span>' in su and 'class="sd-premio-zero"' in su,
                "const box = el('sdPremioBox');\n  if (box) box.setAttribute('style', sdPremioStile(p, sc));"
                in _fn_js(mini, "function sdPremioScorri(v, inp){"),
-               "+ sdPremioBarraHTML(b, s)\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA + '<br><b>' + SD_PREMIO_VELOCE + '</b></div>'\n    + fasce + sdParaHTML(s, b) + '</div>';" in mini,
+               # EMENDATA (11 dic 2026, frase che segue il premio)
+               "+ sdPremioBarraHTML(b, s)\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA + '<br><span id=\"sdPremioNota\">'" in mini
+               and "</span></div>'\n    + fasce + sdParaHTML(s, b) + '</div>';" in mini,
                ".sd-piu{display:block;width:fit-content;margin:14px auto 2px;" in mini])
     amb["LNBITS_SALVADANAIO_ADMIN_KEY"] = ""
     prova("senza la chiave del portafoglio non parte nessun ritiro", 404,
@@ -239045,9 +239047,14 @@ console.log(JSON.stringify(r));
           [1, True, False],
           [mini.count("const SD_PREMIO_SPIEGA = 'È il tuo guadagno: chi paga in euro ti dà "
                       "questa percentuale in più del prezzo di mercato.';"),
+           # EMENDATA (11 dic 2026, Andrea: «quando porto il selettore su
+           # guadagna, quella frase lì dovrebbe cambiare, come fa già adesso
+           # il peer-to-peer»): la seconda frase non e' piu' ferma, e' quella
+           # del P2P che segue il premio (`sdPremioNota`, provata in node in
+           # prove_salvadanaio_paracadute, «LA FRASE SEGUE IL PREMIO»)
            "Il premio che vuoi</h3>'\n    + sdPremioBarraHTML(b, s)\n    + '<div class=\"sd-nota\">' + SD_PREMIO_SPIEGA"
-           " + '<br><b>' + SD_PREMIO_VELOCE + '</b></div>'" in rs
-           and mini.count("const SD_PREMIO_VELOCE = 'Più è basso, prima vendi. Sotto lo 0% fai uno sconto.';") == 1,
+           " + '<br><span id=\"sdPremioNota\">'" in rs
+           and "SD_PREMIO_VELOCE" not in mini,
            "Sopra quella cifra vale il secondo premio." in rs])
 
     # --- GLI USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «anche la
@@ -240428,6 +240435,38 @@ def prove_salvadanaio_paracadute():
     soglie cambiano, la leva spenta. Poi gli innesti nel resto del server
     (offerte e acquisti, Lightning e on-chain) e la pagina in node."""
     print("\n[il paracadute del salvadanaio]")
+    _m = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    _fr = _node_banco(r"""
+let sdBozza = {premio: 0}, sdStato = {premio_min: -20, premio_max: 15};
+const DOM = {sdPremioVal: {textContent: '', className: ''}, sdPremioBox: {setAttribute(){}},
+             sdPremioNota: {innerHTML: 'ferma'}};
+function el(id){ return DOM[id] || null; }
+const P2P_POLLICE = 20;
+""" + "".join(_fn_js(_m, f) for f in (
+        "function bordoPremioP2P(frazione){", "function premioTestoP2P(n){",
+        "function sdPremioScala(s){", "function sdPremioStile(p, sc){",
+        "function sdPremioNota(premio){", "function sdPremioScorri(v, inp){")) + r"""
+const c = {frasi: [3, -4, 0].map(sdPremioNota), dito: []};
+[5, -2, 0, 40].forEach(v => { sdPremioScorri(v, null); c.dito.push(DOM.sdPremioNota.innerHTML); });
+c.bozza = sdBozza.premio;
+console.log(JSON.stringify(c));
+""")
+    if _fr is None:
+        prova("LA FRASE SEGUE IL PREMIO: il banco gira in node", True, False)
+    else:
+        _su = "Vuoi vendere Bitcoin sopra al prezzo di mercato: consegni <b>meno</b> sats per gli stessi euro. Conviene a te, meno a chi compra."
+        _giu = "Vuoi vendere Bitcoin sotto al prezzo di mercato: consegni <b>più</b> sats per gli stessi euro. Un ordine più appetibile per chi compra."
+        _zero = "Vuoi vendere Bitcoin al prezzo di mercato: quello del momento in cui qualcuno prende l'offerta."
+        prova("LA FRASE SEGUE IL PREMIO (11 dic 2026, Andrea: «quando porto il selettore su "
+              "guadagna, quella frase lì dovrebbe cambiare, come fa già adesso il peer-to-peer»): "
+              "le tre frasi di «Vendi BTC» del P2P, e il dito le riscrive a ogni passo (fuori scala "
+              "si ferma al tetto)", [[_su, _giu, _zero], [_su, _giu, _zero, _su], 15],
+              [_fr["frasi"], _fr["dito"], _fr["bozza"]])
+        prova("...sono LE STESSE parole del P2P per chi vende, non una copia che diverge",
+              [True, True, True],
+              ["'consegni <b>meno</b> sats per gli stessi ' + soldi + '. Conviene a te, meno a chi compra.'" in _m,
+               "'consegni <b>più</b> sats per gli stessi ' + soldi + '. Un ordine più appetibile per chi compra.'" in _m,
+               "del momento in cui qualcuno prende l\\'offerta.'" in _m])
     import asyncio
     import sqlite3 as _sq
     import types

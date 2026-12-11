@@ -100498,9 +100498,21 @@ let sdBattito = null;
 // cos'è il premio, sotto il titolo (Andrea, 7 dic 2026 sera: «la gente
 // magari non sa di che cosa stiamo parlando»)
 const SD_PREMIO_SPIEGA = 'È il tuo guadagno: chi paga in euro ti dà questa percentuale in più del prezzo di mercato.';
-// ...e il rovescio (Andrea, stessa sera: «più è basso il premio, più è
-// probabile che l'ordine venga preso», con frasi cortissime)
-const SD_PREMIO_VELOCE = 'Più è basso, prima vendi. Sotto lo 0% fai uno sconto.';
+/* LA FRASE CHE SEGUE IL PREMIO (11 dic 2026, Andrea: «quando porto il
+   selettore su guadagna, quella frase lì dovrebbe cambiare, come fa già
+   adesso il peer-to-peer»). Prima c'era una frase ferma, «Più è basso,
+   prima vendi. Sotto lo 0% fai uno sconto.» (7 dic sera): adesso sono le
+   tre frasi di «Vendi BTC» del P2P (`premioNotaP2P` dal lato di chi vende,
+   in euro), riscritte da `sdPremioScorri` a ogni passo del dito. Non si
+   chiama `premioNotaP2P` perche' legge la valuta del foglio P2P. PURA. */
+function sdPremioNota(premio){
+  const p = Math.round(Number(premio) || 0);
+  if (!p) return 'Vuoi vendere Bitcoin al prezzo di mercato: quello '
+    + 'del momento in cui qualcuno prende l\'offerta.';
+  return 'Vuoi vendere Bitcoin ' + (p > 0 ? 'sopra' : 'sotto') + ' al prezzo di mercato: ' + (p > 0
+    ? 'consegni <b>meno</b> sats per gli stessi euro. Conviene a te, meno a chi compra.'
+    : 'consegni <b>più</b> sats per gli stessi euro. Un ordine più appetibile per chi compra.');
+}
 /* il titolo dei metodi quando ci sono anche gli USDT (7 dic 2026, cantiere
    sbaratto-usdt; testo nuovo da approvare) */
 const SD_METODI_TITOLO_USDT = 'Come ricevi euro o USDT';
@@ -100652,6 +100664,9 @@ function sdPremioScorri(v, inp){
   /* (11 dic 2026) e il riquadro, cosi' il fumetto e la tacca seguono il pallino */
   const box = el('sdPremioBox');
   if (box) box.setAttribute('style', sdPremioStile(p, sc));
+  /* (11 dic 2026) la frase sotto segue il premio, come nel P2P */
+  const nota = el('sdPremioNota');
+  if (nota) nota.innerHTML = sdPremioNota(p);
 }
 /* PURA: il conto di un'offerta del salvadanaio ('sd12' -> 12, 'sd12f' -> 12), 0 se altro */
 function viaEuroSdId(id){
@@ -101088,7 +101103,8 @@ function renderSalvadanaio(){
       + '<button type="button" class="sd-via" onclick="sdFasce(false)" aria-label="Togli">✕</button></div>';
   const premi = '<div class="sd-sez"><h3><span class="n">1</span>Il premio che vuoi</h3>'
     + sdPremioBarraHTML(b, s)
-    + '<div class="sd-nota">' + SD_PREMIO_SPIEGA + '<br><b>' + SD_PREMIO_VELOCE + '</b></div>'
+    + '<div class="sd-nota">' + SD_PREMIO_SPIEGA + '<br><span id="sdPremioNota">'
+    + sdPremioNota(Math.max(sdPremioScala(s).lo, Math.min(sdPremioScala(s).hi, Number(b.premio) || 0))) + '</span></div>'
     + fasce + sdParaHTML(s, b) + '</div>';
   /* GLI USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «anche la
      pagina del salvadanaio di vendita»): un metodo per rete, come nel P2P,
