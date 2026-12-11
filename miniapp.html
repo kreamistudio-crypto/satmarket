@@ -59434,7 +59434,7 @@ const rigaAvvisiOfferteP2P = () => (!myAvvisiP2P || !myP2POfferta) ? '' : `
    giudice del libro (`nascostoPerBloccoP2P`): il motore non chiama il server. */
 let myP2PBlocco = false;          // la leva, da /api/me (`p2p_blocco`)
 /* «🚫 Blocca»: la conferma (testo approvato da Andrea) e la domanda al
-   server. `cosa` = {ordine, peer} o {offerta}: mai una persona. */
+   server. `cosa` = {ordine, peer}: mai una persona. */
 const P2P_BLOCCO_CONFERMA = 'Non vedrà più i tuoi ordini e non potrà farti offerte. Puoi sbloccarlo dal Profilo.';
 function bloccaP2P(cosa){
   if (DEMO) { toast('In demo non si blocca nessuno 🙂'); return; }
@@ -59451,9 +59451,40 @@ function bloccaP2P(cosa){
       } catch (e) { toast('Rete assente: riprova'); return; }
       if (!d.ok) { toast(d.motivo || 'Non ci sono riuscito, riprova', 6000); return; }
       toast('🚫 ' + P2P_BLOCCO_CONFERMA, 6000);
+      /* il tasto se ne va dalla card: la persona ora e' fra i bloccati */
+      p2pBloccabili = null; p2pBloccabiliQuando = 0;
+      if (typeof renderOrdineP2P === 'function' && typeof p2pOrdineAperto !== 'undefined' && p2pOrdineAperto)
+        renderOrdineP2P();
       if (typeof chiediOfferteP2P === 'function')
         chiediOfferteP2P().then(c => { if (c && typeof ridisegnaOfferteP2P === 'function') ridisegnaOfferteP2P(); }).catch(() => {});
     }});
+}
+/* LA SOGLIA (11 dic 2026 sera, Andrea): il tasto sta solo sulla card di
+   uno scambio ANNULLATO, e solo se la stessa persona ha preso almeno due
+   miei ordini e tutti e due gli scambi sono saltati. Lo sa il server
+   (`/api/p2p/bloccabili`: `{ordine: [chiavi di chi aveva preso]}`);
+   qui il ricordo, con la stessa riprova di mezzo minuto dei volti. */
+let p2pBloccabili = null;         // {ordine: [chiavi]} o null se non chiesto
+let p2pBloccabiliQuando = 0;      // quando l'ho chiesto, in ms
+let p2pBloccabiliGiro = null;     // la domanda in volo
+function chiediBloccabiliP2P(){
+  if (DEMO || VETRINA || !myTgId || !myP2PBlocco) return Promise.resolve(false);
+  if (p2pBloccabiliGiro) return p2pBloccabiliGiro;
+  if (p2pBloccabili && Date.now() - p2pBloccabiliQuando < 30000) return Promise.resolve(false);
+  p2pBloccabiliQuando = Date.now();
+  p2pBloccabiliGiro = (async () => {
+    try {
+      const r = await fetch(`${API_BASE}/p2p/bloccabili`, {method: 'POST',
+        headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+        body: '{}'});
+      const d = r.ok ? await r.json().catch(() => null) : null;
+      const prima = JSON.stringify(p2pBloccabili);
+      p2pBloccabili = (d && d.ordini && typeof d.ordini === 'object') ? d.ordini : (p2pBloccabili || {});
+      return JSON.stringify(p2pBloccabili) !== prima;
+    } catch (e) { return false; }
+    finally { p2pBloccabiliGiro = null; }
+  })();
+  return p2pBloccabiliGiro;
 }
 /* Il cassetto «🚫 Persone bloccate»: l'elenco dal server, con «Sblocca».
    `sblocca` = l'id della RIGA (mai quello della persona). */
@@ -139678,12 +139709,25 @@ function profiloControparteP2P(o){
           + 'parlarvi restano i recapiti qui sotto, cifrati fra voi due.</div>', conChat)});
 }
 /* «🚫 BLOCCA» CHI HA PRESO IL MIO ORDINE (11 dic 2026, cantiere
-   blocco-p2p; testi approvati da Andrea). Solo sui miei ordini, anche a
-   scambio annullato (la riga messa da parte ha `idVero`). Al server va
-   l'ordine e la chiave dell'altra parte (`peer`): blocca chi era IN QUEL
-   GIRO, anche se intanto l'ordine l'ha preso un altro. Mai un tg_id. */
+   blocco-p2p; testi approvati da Andrea). Dall'11 dic sera (la soglia di
+   Andrea) SOLO sulla card di uno scambio ANNULLATO di un mio ordine, e
+   solo se il server lo mette fra i bloccabili (`p2pBloccabili`: chi aveva
+   preso ha fatto saltare almeno due miei scambi). Al server va l'ordine
+   (la riga messa da parte ha `idVero`) e la chiave dell'altra parte
+   (`peer`): blocca chi era IN QUEL GIRO. Mai un tg_id. */
 function tastoBloccaControparteP2P(o){
   if (typeof myP2PBlocco === 'undefined' || !myP2PBlocco || !o || !o.mio || !o.peer) return '';
+  if (typeof gruppoScambioP2P !== 'function' || gruppoScambioP2P(o) !== 'morti') return '';
+  if (typeof chiediBloccabiliP2P !== 'function') return '';
+  const id = String(o.idVero || o.id);
+  /* la domanda si frena da se' (mezzo minuto): qui si chiede sempre, e
+     una risposta diversa ridisegna la pagina dello scambio */
+  chiediBloccabiliP2P().then(n => {
+    if (n && p2pOrdineAperto === o.id && typeof renderOrdineP2P === 'function') renderOrdineP2P();
+  }).catch(() => {});
+  if (!p2pBloccabili) return '';
+  const chiavi = p2pBloccabili[id];
+  if (!Array.isArray(chiavi) || !(chiavi.includes(String(o.peer)) || chiavi.includes(''))) return '';
   return '<button type="button" class="btn ghost" style="margin:8px 0 0" onclick="bloccaP2P({ordine: '
     + esc(JSON.stringify(String(o.idVero || o.id))) + ', peer: ' + esc(JSON.stringify(String(o.peer))) + '})">🚫 Blocca</button>';
 }
@@ -141176,8 +141220,6 @@ function riquadroOfferteP2P(id, tuo){
     + '<button type="button" class="btn orange mini" onclick="rispondiOffertaP2P(this,' + Number(f.id) + ',\'accetta\')">Accetta</button>'
     + '<button type="button" class="btn ghost mini" onclick="rispondiOffertaP2P(this,' + Number(f.id) + ',\'rifiuta\')">Rifiuta</button>'
     + '<button type="button" class="btn ghost mini" onclick="controOffertaP2P(' + Number(f.id) + ')">Un\'altra cifra</button>'
-    /* (11 dic 2026, blocco-p2p) «🚫 Blocca» chi ha offerto */
-    + (typeof myP2PBlocco !== 'undefined' && myP2PBlocco ? '<button type="button" class="btn ghost mini" onclick="bloccaP2P({offerta: ' + Number(f.id) + '})">🚫 Blocca</button>' : '')
     + '</div>';
   for (const f of offerteSuOrdineP2P(id)) {
     const nome = esc(f.nome || (tuo ? 'Chi ha offerto' : 'Chi ha pubblicato'));

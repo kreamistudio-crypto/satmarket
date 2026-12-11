@@ -133855,7 +133855,8 @@ def prove_profilo_elegante():
         # (17 nov 2026) «Avvisi e aspetto» e «Privacy» sono una sola
         # «Impostazioni», con dentro anche l'export dei dati
         # (20 nov 2026, audit giro 4) le sessioni attive, dopo «I tuoi dati»
-        "grpImpostazioni": ["accAvvisi", "accAspetto", "accIdentita", "vocPrivacy",
+        # (11 dic 2026, blocco-p2p) «🚫 Persone bloccate», subito dopo gli Avvisi
+        "grpImpostazioni": ["accAvvisi", "accBloccati", "accAspetto", "accIdentita", "vocPrivacy",
                             "vocSessioni", "vocEsporta", "accTor", "vocCancella"],
         # (16 nov 2026, Andrea: «un menu a parte») Tappo e l'assistenza in
         # app, che prima stava in «Privacy» con «I tuoi dati»; dal 17 nov
@@ -247578,21 +247579,30 @@ def prove_foto_doppia():
 def prove_blocco_p2p():
     """LE PERSONE BLOCCATE SUI PROPRI ORDINI P2P (11 dic 2026, cantiere
     blocco-p2p; la richiesta di un utente, il sì e i testi di Andrea). Chi
-    pubblica blocca chi gli ha preso un ordine (o chi gli ha fatto
-    un'offerta), e quello non vede piu' i suoi ordini, non li prende, non
-    gli offre e non riceve la 🔔. Il banco gira il giudice e la memoria su
-    un database di cartone, l'elenco con «Sblocca», l'avviso ai
-    moderatori, i fili nei cancelli della presa e il client in node. Ogni
-    giudice ha la sua controprova."""
-    print("\n[il blocco sui propri ordini P2P: giudice, elenco, cancelli, client]")
+    pubblica blocca chi gli ha preso un ordine, e quello non vede piu' i
+    suoi ordini, non li prende, non gli offre e non riceve la 🔔. LA
+    SOGLIA (11 dic sera, Andrea): il tasto sta solo sulla card di uno
+    scambio ANNULLATO, e solo quando la stessa persona ha fatto saltare
+    almeno due miei scambi; niente piu' blocco dalle offerte. Il banco
+    gira il giudice e la memoria su un database di cartone, il conto dei
+    giri saltati sugli eventi veri di mostrod, l'elenco con «Sblocca»,
+    l'avviso ai moderatori, i fili nei cancelli della presa e il client
+    in node. Ogni giudice ha la sua controprova."""
+    print("\n[il blocco sui propri ordini P2P: soglia, giudice, elenco, cancelli, client]")
     import sqlite3, tempfile, html as _html, time as _time, asyncio
     src = _SORGENTE
     mini = open("miniapp.html", encoding="utf-8").read()
     cartella = tempfile.mkdtemp()
     percorso = os.path.join(cartella, "banco.db")
+    percorso_oc = os.path.join(cartella, "onchain.db")
 
     def apri():
         c = sqlite3.connect(percorso)
+        c.row_factory = sqlite3.Row
+        return c
+
+    def apri_oc():
+        c = sqlite3.connect(percorso_oc)
         c.row_factory = sqlite3.Row
         return c
     con = apri()
@@ -247610,18 +247620,27 @@ def prove_blocco_p2p():
         INSERT INTO p2p_ordini VALUES('ordine-altrui-1', 333, 111, 1);
         INSERT INTO p2p_scambi VALUES('ordine-marco-2', 444, 222);
         INSERT INTO chiavi_p2p VALUES('""" + "a" * 64 + """', 555);
-        INSERT INTO p2p_offerte VALUES(7, 222, 666, 'aperta', 0);
-        INSERT INTO p2p_offerte VALUES(8, 333, 666, 'aperta', 0);
+        INSERT INTO p2p_offerte VALUES(7, 222, 555, 'aperta', 0);
+        INSERT INTO p2p_offerte VALUES(8, 333, 555, 'aperta', 0);
         INSERT INTO utenti VALUES(222, 'Marco', 'marco'), (111, 'Gianni <b>', '');
     """)
     con.commit()
+    oc = apri_oc()
+    oc.executescript("""
+        CREATE TABLE p2p_onchain_ordini(ordine TEXT PRIMARY KEY, maker_id INTEGER,
+                                        taker_id INTEGER, stato TEXT);
+        INSERT INTO p2p_onchain_ordini VALUES('bar-onchain-uno', 222, 444, 'annullato');
+        INSERT INTO p2p_onchain_ordini VALUES('bar-onchain-due', 222, 777, 'completato');
+    """)
+    oc.commit()
+    oc.close()
     avvisi = []
 
     async def gruppo(testo, argomento="", **k):
         avvisi.append((argomento, testo))
         return True
     amb = {"os": os, "re": re, "time": _time, "html": _html, "sqlite3": sqlite3,
-           "db": apri, "P2P_BLOCCO_ATTIVO": True,
+           "db": apri, "_p2p_onchain_db": apri_oc, "P2P_BLOCCO_ATTIVO": True,
            "FORMA_ORDINE_P2P": re.compile(r"^[0-9a-zA-Z-]{8,64}$"),
            "P2P_ONCHAIN_PREFISSO": "bar-onchain-", "URL_PUBBLICO": "https://barattolo.store",
            "_volti_persone": lambda con, ids, adesso: {i: {"nome": f"N{i}", "avatar": ""} for i in ids},
@@ -247631,69 +247650,143 @@ def prove_blocco_p2p():
     blocco = src[i:src.index("\n\n\ndef _posso_prendere_p2p(", i)]
     exec(blocco.replace("from config import P2P_BLOCCO_ATTIVO",
                         "raise ImportError", 1), amb)
-    prova("la leva e' accesa di serie, e il tetto e' 50", (True, 50),
-          (amb["P2P_BLOCCO_ATTIVO"], amb["P2P_BLOCCATI_MAX"]))
+    exec(pezzo("_chi_pubblica_p2p"), amb)
+    prova("la leva e' accesa di serie, il tetto e' 50 e la soglia 2", (True, 50, 2),
+          (amb["P2P_BLOCCO_ATTIVO"], amb["P2P_BLOCCATI_MAX"], amb["P2P_BLOCCO_SOGLIA"]))
     B = lambda *a: amb["_blocca_p2p"](con, *a)
     t = 1_765_000_000
 
-    # ---- 1) chi blocchi: mai una persona, sempre un mio ordine o un'offerta ----
-    prova("Marco blocca chi ha preso il suo ordine (la presa annotata)",
-          (True, True, 111), (lambda e: (e["ok"], e["_nuovo"], e["_altro"]))(B(222, "ordine-marco-1", None, t)))
-    prova("...di nuovo: nessuna riga nuova, nessun secondo avviso", (True, False),
-          (lambda e: (e["ok"], e["_nuovo"]))(B(222, "ordine-marco-1", None, t)))
-    prova("senza la presa annotata: l'altra parte detta dal coordinatore", 444,
-          B(222, "ordine-marco-2", None, t)["_altro"])
-    prova("con la chiave dello scambio: proprio chi era in quel giro", 555,
-          amb["_altra_parte_da_bloccare_p2p"](con, 222, "ordine-marco-2", None, "A" * 64))
-    prova("...ma solo su un mio ordine", 0,
-          amb["_altra_parte_da_bloccare_p2p"](con, 999, "ordine-marco-2", None, "a" * 64))
-    prova("l'ordine di un altro non si usa per bloccare", False,
-          B(999, "ordine-altrui-1", None, t)["ok"])
-    prova("un id storto non trova nessuno", False, B(222, "x';--", None, t)["ok"])
-    e = B(222, None, 7, t)
-    prova("dall'offerta ricevuta: chi l'ha fatta, e l'offerta si chiude", (True, 666, "rifiutata"),
-          (e["ok"], e["_altro"], con.execute("SELECT stato FROM p2p_offerte WHERE id=7").fetchone()[0]))
-    prova("...ma non l'offerta fatta a un altro", (False, "aperta"),
-          (B(222, None, 8, t)["ok"], con.execute("SELECT stato FROM p2p_offerte WHERE id=8").fetchone()[0]))
+    # ---- 1) i giri saltati: li segna l'evento VERO di mostrod ----
+    cev, aev = _banco_eventi_p2p()
+    for nome in ("_tabella_cadute_p2p", "_segna_caduta_p2p", "_chi_pubblica_p2p"):
+        exec(pezzo(nome), aev)
+    KM, KP1, KP2, KQ = "e" * 64, "b" * 64, "c" * 64, "f" * 64
+    cev.executemany("INSERT INTO chiavi_p2p(pubkey, tg_id) VALUES(?,?)",
+                    [(KM, 222), (KP1, 111), (KP2, 111), (KQ, 666)])
+    cev.commit()
+    ORA = 1_790_000_000
 
-    # ---- 2) il giudice e la memoria ----
+    def giro(ordine, chiave_presa, fine, quando, dettaglio=""):
+        # Marco vende, chi prende compra: la presa, e poi `fine` o niente
+        for az, att, dt, q in (("taken", "buyer", "", quando), (fine, "buyer", dettaglio, quando + 60)):
+            if not az:
+                continue
+            ev = aev["_evento_p2p_pulito"]({"v": 1, "order": ordine, "action": az, "ts": q,
+                                            "buyer": chiave_presa, "seller": KM, "actor": att,
+                                            "detail": dt}, q)
+            aev["_registra_evento_p2p"](cev, ev, q)
+    O1, O2, O3 = ("0f3a5c1e-7b2d-4c6a-9e11-aa00bb11cc0" + str(n) for n in (1, 2, 3))
+    giro(O1, KP1, "canceled", ORA, "republished")      # torna nel libro
+    giro(O1, KP2, "canceled", ORA + 600)                # ripreso, e annullato
+    giro(O2, KP1, "success", ORA + 1200)                # concluso: non conta
+    giro(O3, KQ, "canceled", ORA + 1800)
+    righe = [tuple(r) for r in cev.execute(
+        "SELECT ordine, giro, chi_pubblica, chi_prende, chiave FROM p2p_prese_cadute "
+        "ORDER BY ordine, giro")]
+    prova("tornato e annullato si segnano, giro per giro, con la chiave di chi prendeva",
+          [(O1, 1, 222, 111, KP1), (O1, 2, 222, 111, KP2), (O3, 1, 222, 666, KQ)], righe)
+    prova("...e il conto per persona dice 2 a Gianni e 1 all'altro", (2, 1),
+          (cev.execute("SELECT COUNT(*) FROM p2p_prese_cadute WHERE chi_prende=111").fetchone()[0],
+           cev.execute("SELECT COUNT(*) FROM p2p_prese_cadute WHERE chi_prende=666").fetchone()[0]))
+    giro(O3, KQ, "canceled", ORA + 1700)                # in ritardo: niente doppione
+    prova("un evento in ritardo non segna niente di nuovo", 3,
+          cev.execute("SELECT COUNT(*) FROM p2p_prese_cadute").fetchone()[0])
+    cev2, aev2 = _banco_eventi_p2p()
+    cev2.executemany("INSERT INTO chiavi_p2p(pubkey, tg_id) VALUES(?,?)", [(KM, 222), (KP1, 111)])
+    for nome in ("_tabella_cadute_p2p", "_chi_pubblica_p2p"):
+        exec(pezzo(nome), aev2)
+    ev = aev2["_evento_p2p_pulito"]({"v": 1, "order": O1, "action": "taken", "ts": ORA,
+                                     "buyer": KP1, "seller": KM, "actor": "buyer"}, ORA)
+    aev2["_registra_evento_p2p"](cev2, ev, ORA)
+    ev = aev2["_evento_p2p_pulito"]({"v": 1, "order": O1, "action": "canceled", "ts": ORA + 9,
+                                     "buyer": KP1, "seller": KM, "actor": "buyer"}, ORA + 9)
+    aev2["_registra_evento_p2p"](cev2, ev, ORA + 9)
+    aev2["_tabella_cadute_p2p"](cev2)
+    prova("CONTROPROVA: senza il segno all'evento, nessun giro saltato", 0,
+          cev2.execute("SELECT COUNT(*) FROM p2p_prese_cadute").fetchone()[0])
+
+    # ---- 2) chi blocchi: un mio ordine saltato, dalla seconda volta ----
+    amb["_tabella_cadute_p2p"](con)
+    con.executemany("INSERT INTO p2p_prese_cadute VALUES(?,?,?,?,?,?)", [
+        ("ordine-marco-1", 1, 222, 111, "b" * 64, t),
+        ("ordine-marco-3", 1, 222, 111, "c" * 64, t),
+        ("ordine-marco-2", 1, 222, 444, "", t),
+        ("ordine-marco-2", 2, 222, 555, "a" * 64, t),
+        ("ordine-marco-5", 1, 222, 777, "", t),
+        ("ordine-altrui-1", 1, 333, 111, "", t)])
+    con.commit()
+    prova("Marco blocca chi gli ha fatto saltare due scambi",
+          (True, True, 111), (lambda e: (e["ok"], e["_nuovo"], e["_altro"]))(B(222, "ordine-marco-1", t)))
+    prova("...di nuovo: nessuna riga nuova, nessun secondo avviso", (True, False),
+          (lambda e: (e["ok"], e["_nuovo"]))(B(222, "ordine-marco-1", t)))
+    prova("con la chiave dello scambio: proprio chi era in quel giro", 555,
+          amb["_altra_parte_da_bloccare_p2p"](con, 222, "ordine-marco-2", "A" * 64))
+    prova("...ma solo su un mio ordine", 0,
+          amb["_altra_parte_da_bloccare_p2p"](con, 999, "ordine-marco-2", "a" * 64))
+    e = B(222, "ordine-marco-2", t, "a" * 64)
+    prova("alla PRIMA volta saltata no, e l'offerta resta aperta", (False, "aperta"),
+          (e["ok"], con.execute("SELECT stato FROM p2p_offerte WHERE id=7").fetchone()[0]))
+    con.execute("INSERT INTO p2p_prese_cadute VALUES('ordine-marco-4', 1, 222, 555, ?, ?)",
+                ("d" * 64, t))
+    con.commit()
+    e = B(222, "ordine-marco-2", t, "a" * 64)
+    prova("CONTROPROVA: alla seconda si, e le sue offerte aperte si chiudono", (True, 555, "rifiutata", "aperta"),
+          (e["ok"], e["_altro"], con.execute("SELECT stato FROM p2p_offerte WHERE id=7").fetchone()[0],
+           con.execute("SELECT stato FROM p2p_offerte WHERE id=8").fetchone()[0]))
+    prova("l'on-chain annullato conta (uno Lightning + uno on-chain = due)", (True, 444),
+          (lambda e: (e["ok"], e.get("_altro")))(B(222, "bar-onchain-uno", t)))
+    prova("...lo scambio on-chain completato no", (1, False),
+          (amb["_cadute_con_p2p"](con, 222, 777), B(222, "ordine-marco-5", t)["ok"]))
+    prova("l'ordine di un altro non si usa per bloccare", False,
+          B(999, "ordine-altrui-1", t)["ok"])
+    prova("un id storto non trova nessuno", False, B(222, "x';--", t)["ok"])
+    prova("le offerte non bloccano piu': la rotta non le legge, il bot non ha il tasto",
+          (False, False, False),
+          ('d.get("offerta")' in pezzo("blocca_p2p", "\n\n\n@app"), "op2p:blocca" in src,
+           "bloccaP2P({offerta" in mini))
+
+    # ---- 3) il giudice e la memoria ----
     g = amb["bloccato_da_p2p"]
     prova("chi e' bloccato e' bloccato da Marco, e solo da lui", (True, False, False),
           (g(222, 111), g(333, 111), g(111, 222)))
-    prova("Marco blocca tre persone (e nessuno sui propri)", ({111, 444, 666}, False),
+    prova("Marco blocca tre persone (e nessuno sui propri)", ({111, 444, 555}, False),
           (amb["bloccati_da_p2p"](222), g(222, 222)))
     prova("gli ordini di Marco, fra questi, per chi e' bloccato", {"ordine-marco-1", "ordine-marco-2"},
           amb["_bloccati_fra_ordini_p2p"](con, ["ordine-marco-1", "ordine-marco-2", "ordine-altrui-1"], 111))
     prova("...e per chi non lo e', nessuno", set(),
           amb["_bloccati_fra_ordini_p2p"](con, ["ordine-marco-1"], 333))
     amb["P2P_BLOCCO_ATTIVO"] = False
-    prova("leva spenta: nessun blocco vale, e non se ne fanno", (False, False),
-          (g(222, 111), B(222, "ordine-marco-1", None, t)["ok"]))
+    prova("leva spenta: nessun blocco vale, e non se ne fanno", (False, False, {}),
+          (g(222, 111), B(222, "ordine-marco-1", t)["ok"], amb["_bloccabili_p2p"](con, 222)))
     amb["P2P_BLOCCO_ATTIVO"] = True
 
-    # ---- 3) l'elenco e Sblocca ----
+    # ---- 4) l'elenco, Sblocca e le card dove torna il tasto ----
     el = amb["_bloccati_vista_p2p"](con, 222, t)
     prova("l'elenco ha nome e faccia, mai il tg_id", (3, ["avatar", "id", "nome", "quando"]),
           (len(el), sorted(el[0])))
+    prova("tutti bloccati: nessuna card col tasto", {}, amb["_bloccabili_p2p"](con, 222))
     riga = [r for r in el if r["nome"] == "N111"][0]["id"]
     prova("Sblocca di un altro non tocca niente", False, amb["_sblocca_p2p"](con, 333, riga)["ok"])
     prova("Sblocca di Marco toglie la riga, e il giudice lo sa subito", (True, False),
           (amb["_sblocca_p2p"](con, 222, riga)["ok"], g(222, 111)))
+    prova("...e il tasto torna sulle sue due card, con le chiavi di quei giri (mai un tg_id)",
+          {"ordine-marco-1": ["b" * 64], "ordine-marco-3": ["c" * 64]},
+          amb["_bloccabili_p2p"](con, 222))
     amb["P2P_BLOCCATI_MAX"] = 2
-    prova("oltre il tetto non si blocca", False, B(222, "ordine-marco-1", None, t)["ok"])
+    prova("oltre il tetto non si blocca", False, B(222, "ordine-marco-1", t)["ok"])
     prova("CONTROPROVA: col tetto piu' alto si", True,
-          (amb.__setitem__("P2P_BLOCCATI_MAX", 50), B(222, "ordine-marco-1", None, t)["ok"])[1])
+          (amb.__setitem__("P2P_BLOCCATI_MAX", 50), B(222, "ordine-marco-1", t)["ok"])[1])
 
-    # ---- 4) l'avviso ai moderatori ----
+    # ---- 5) l'avviso ai moderatori ----
     asyncio.run(amb["avvisa_blocco_p2p"](222, 111))
     prova("i moderatori sanno chi ha bloccato chi, e da quanti e' bloccato",
           ("moderazione", True, True, True),
           (avvisi[-1][0], "Marco" in avvisi[-1][1], "Gianni &lt;b&gt;" in avvisi[-1][1],
            "bloccato da <b>1</b> persona." in avvisi[-1][1]))
-    prova("la rotta e il tasto del bot avvisano solo un blocco nuovo", 2,
+    prova("solo la rotta avvisa, e solo un blocco nuovo", 1,
           src.count("await avvisa_blocco_p2p("))
 
-    # ---- 5) i fili: ogni porta passa dal giudice ----
+    # ---- 6) i fili: ogni porta passa dal giudice ----
     prova("la presa Lightning dice «bloccato» prima di ogni altro motivo", True,
           'fuori[o] = {"ok": False, "motivo": "bloccato", "soglia": 0}' in src)
     prova("la presa on-chain, la cauzione e le offerte on-chain", True,
@@ -247706,7 +247799,7 @@ def prove_blocco_p2p():
     prova("la 🔔 dei nuovi ordini salta chi e' bloccato (Lightning e on-chain)", 2,
           src.count("            if tg in fuori_blocco:\n                continue"))
 
-    # ---- 6) il client in node ----
+    # ---- 7) il client in node ----
     prova("il libro passa la lista al client nei due posti dove arriva", 2,
           mini.count("prendiBloccatiP2P(d && d.bloccati)"))
     prova("e le tre file del libro la usano", 3,
@@ -247730,11 +247823,35 @@ def prove_blocco_p2p():
         rotto = js.replace("if (typeof ordineTuoP2P === 'function' && ordineTuoP2P(o.id, o)) return false;", "", 1)
         prova("CONTROPROVA: senza il controllo dei miei, il mio sparirebbe", True,
               ((_node_banco(rotto) or {}).get("r") or [None] * 3)[2])
+    # il tasto: solo sulla card ANNULLATA di un mio ordine, solo se il server lo dice
+    K = "b" * 64
+    jt = ("let myP2PBlocco = true, p2pOrdineAperto = '', chieste = 0;\n"
+          "let p2pBloccabili = {'o1': ['" + K + "'], 'o9': ['']};\n"
+          "function esc(s){ return String(s); }\n"
+          "function gruppoScambioP2P(o){ return o.stato === 'annullato' ? 'morti' : 'fatti'; }\n"
+          "function chiediBloccabiliP2P(){ chieste++; return Promise.resolve(false); }\n"
+          + pezzo_js(mini, "function tastoBloccaControparteP2P(o){", "\n}\n") + "\n}\n"
+          "const c = o => tastoBloccaControparteP2P(Object.assign({mio: true, peer: '" + K + "',"
+          " stato: 'annullato'}, o)).includes('🚫 Blocca');\n"
+          "const r = [c({id: 'o1'}), c({id: 'o1~123', idVero: 'o1'}), c({id: 'o1', stato: 'concluso'}),\n"
+          "  c({id: 'o1', peer: '" + "c" * 64 + "'}), c({id: 'o2'}), c({id: 'o1', mio: false}),\n"
+          "  c({id: 'o9'})];\n"
+          "console.log(JSON.stringify({r, chieste}));\n")
+    out = _node_banco(jt)
+    if out is None:
+        salta("il tasto del blocco in node", "node non c'e'")
+    else:
+        prova("il tasto: annullato + soglia si; concluso, altra persona, sotto soglia, non mio no",
+              [True, True, False, False, False, False, True], out.get("r"))
+        rotto = jt.replace("if (typeof gruppoScambioP2P !== 'function' || gruppoScambioP2P(o) !== 'morti') return '';", "", 1)
+        prova("CONTROPROVA: senza il controllo dell'annullato, comparirebbe sul concluso", True,
+              ((_node_banco(rotto) or {}).get("r") or [None] * 3)[2])
+    prova("il client chiede le card col tasto a una rotta sua, senza parametri", (True, True),
+          ("fetch(`${API_BASE}/p2p/bloccabili`" in mini, '@app.post("/api/p2p/bloccabili")' in src))
     prova("il «no» del server dice solo «non è disponibile»", True,
           "if (v.motivo === 'bloccato')\n    return 'Quest\\'ordine non è disponibile';" in mini)
-    prova("i testi approvati: conferma uguale nell'app e nel bot", True,
-          "'Non vedrà più i tuoi ordini e non potrà farti offerte. Puoi sbloccarlo dal Profilo.'" in mini
-          and '"Non vedrà più i tuoi ordini e non potrà farti offerte. "\n                      "Puoi sbloccarlo dal Profilo."' in src)
+    prova("il testo approvato della conferma", True,
+          "'Non vedrà più i tuoi ordini e non potrà farti offerte. Puoi sbloccarlo dal Profilo.'" in mini)
     con.close()
 
 

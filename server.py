@@ -88316,8 +88316,9 @@ def _oltre_foto_doppia_p2p(con, ordini, io=0) -> set:
 # esterna parla col coordinatore senza passare di qui, e Mostro non si
 # tocca (lo stesso limite della foto doppia). Andrea ha detto NO
 # all'avviso «ha preso chi hai bloccato» (11 dic, 18:34).
-# I tg_id non escono mai: chi blocca indica un suo ordine o un'offerta
-# ricevuta, e il server trova da se' l'altra parte; l'elenco dei
+# I tg_id non escono mai: chi blocca indica un suo ordine con lo scambio
+# saltato, e il server trova da se' l'altra parte (la SOGLIA: sotto,
+# `P2P_BLOCCO_SOGLIA`); l'elenco dei
 # bloccati porta nome e faccia con l'id della riga, non quello della
 # persona. La leva e' l'interruttore d'emergenza: spenta, nessun blocco
 # vale e i tasti spariscono (le righe restano, e tornano a riaccensione).
@@ -88403,79 +88404,177 @@ def bloccati_da_p2p(chi) -> set:
     return {b for b, chi_set in _blocchi_p2p().items() if c in chi_set}
 
 
-def _altra_parte_da_bloccare_p2p(con, io: int, ordine, offerta, peer="") -> int:
-    """Chi blocca dice COSA, mai CHI: un suo ordine (l'altra parte dello
-    scambio, anche annullato) o un'offerta ricevuta. Torna il tg_id
-    dell'altra parte, o 0. Pura sulla connessione.
-    `peer` e' la chiave di scambio dell'altra parte che il telefono ha
-    nella riga dello scambio: con quella si blocca proprio chi era IN
-    QUEL GIRO, anche se intanto l'ordine e' tornato nel libro e l'ha
-    preso un altro. Vale solo su un ordine mio, e solo se la chiave e'
-    di una persona di Barattolo (`chiavi_p2p`)."""
-    io = int(io or 0)
-    if offerta not in (None, ""):
-        try:
-            r = con.execute("SELECT chi_id FROM p2p_offerte WHERE id=? AND maker_id=?",
-                            (int(offerta), io)).fetchone()
-        except (sqlite3.OperationalError, TypeError, ValueError):
-            r = None
-        return int(r["chi_id"] or 0) if r else 0
-    oid = str(ordine or "").strip()
-    if not FORMA_ORDINE_P2P.fullmatch(oid):
+# LA SOGLIA (11 dic 2026 sera, Andrea, dopo il primo giro): «🚫 Blocca»
+# compare SOLO sulla card di uno scambio ANNULLATO in «I miei scambi», e
+# solo quando LA STESSA PERSONA ha preso almeno DUE miei ordini e tutti e
+# due gli scambi sono saltati. Niente piu' tasto sotto le offerte (ne' in
+# app ne' nel bot) e niente tasto sugli scambi in corso o conclusi: chi
+# blocca alla prima volta blocca chi ha avuto un contrattempo.
+# «SALTATO» VUOL DIRE FINITO SENZA «concluso», chiunque abbia annullato:
+# il giro che mostrod chiude col ritorno nel libro (`tornato`) o con
+# l'annullo (`annullato`), e lo scambio on-chain finito `annullato` con
+# chi l'aveva preso. I giri Lightning si segnano qui sotto
+# (`p2p_prese_cadute`) all'evento di mostrod, perche' `p2p_scambi` tiene
+# solo l'ultimo giro e un ordine ripreso dimenticherebbe chi c'era prima.
+P2P_BLOCCO_SOGLIA = 2
+
+
+def _tabella_cadute_p2p(con) -> None:
+    con.execute("CREATE TABLE IF NOT EXISTS p2p_prese_cadute("
+                " ordine TEXT NOT NULL, giro INTEGER NOT NULL,"
+                " chi_pubblica INTEGER NOT NULL, chi_prende INTEGER NOT NULL,"
+                " chiave TEXT NOT NULL DEFAULT '', quando INTEGER NOT NULL DEFAULT 0,"
+                " PRIMARY KEY(ordine, giro))")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_p2p_prese_cadute_chi "
+                "ON p2p_prese_cadute(chi_pubblica, chi_prende)")
+
+
+def _segna_caduta_p2p(con, ordine: str, prima, quando: int) -> None:
+    """Il giro di `prima` (la riga di `p2p_scambi` PRIMA dell'evento che
+    lo chiude senza conclusione) finisce fra i saltati: chi ha pubblicato,
+    chi aveva preso e la sua chiave di scambio. Una volta per giro (la
+    chiave e' `(ordine, giro)`). Pura sulla connessione, NON COMMITTA,
+    mai un errore: la cronaca dello scambio viene prima."""
+    try:
+        if not prima or not int(prima["giro"] or 0):
+            return
+        f = dict(prima)
+        chi, _ = _chi_pubblica_p2p(f)
+        lato = "compratore" if f.get("preso_dal") == "buyer" else "venditore"
+        prende = int(f.get(lato) or 0)
+        if not chi or not prende or prende == chi:
+            return
+        _tabella_cadute_p2p(con)
+        con.execute("INSERT OR IGNORE INTO p2p_prese_cadute(ordine, giro, "
+                    "chi_pubblica, chi_prende, chiave, quando) VALUES(?,?,?,?,?,?)",
+                    (str(ordine), int(f["giro"]), int(chi), prende,
+                     str(f.get("chiave_" + lato) or ""), int(quando)))
+    except (sqlite3.OperationalError, KeyError, IndexError, TypeError, ValueError):
+        pass
+
+
+def _cadute_con_p2p(con, io, altro) -> int:
+    """Quanti scambi su ordini di `io` ha preso `altro` e sono saltati
+    (Lightning e on-chain)."""
+    io, altro = int(io or 0), int(altro or 0)
+    if not io or not altro:
         return 0
-    if oid.startswith(P2P_ONCHAIN_PREFISSO):
+    n = 0
+    try:
+        _tabella_cadute_p2p(con)
+        n += int(con.execute("SELECT COUNT(*) FROM p2p_prese_cadute WHERE "
+                             "chi_pubblica=? AND chi_prende=?",
+                             (io, altro)).fetchone()[0] or 0)
+    except sqlite3.OperationalError:
+        pass
+    try:
         oc = _p2p_onchain_db()
         try:
-            r = oc.execute("SELECT taker_id FROM p2p_onchain_ordini WHERE ordine=? "
-                           "AND maker_id=?", (oid, io)).fetchone()
-        except sqlite3.OperationalError:
-            r = None
+            n += int(oc.execute("SELECT COUNT(*) FROM p2p_onchain_ordini WHERE "
+                                "maker_id=? AND taker_id=? AND stato='annullato'",
+                                (io, altro)).fetchone()[0] or 0)
         finally:
             oc.close()
+    except Exception:
+        pass
+    return n
+
+
+def _bloccabili_p2p(con, io) -> dict:
+    """`{ordine: [chiavi]}`: le card annullate dei miei ordini Lightning
+    su cui il telefono puo' mostrare «🚫 Blocca» — chi aveva preso ha
+    raggiunto la soglia e non e' gia' bloccato. Le chiavi sono quelle di
+    scambio (`peer` nella riga del telefono); mai un tg_id."""
+    io = int(io or 0)
+    if P2P_BLOCCO_ATTIVO is not True or not io:
+        return {}
+    try:
+        _tabella_cadute_p2p(con)
+        _tabella_bloccati_p2p(con)
+        righe = con.execute("SELECT ordine, chi_prende, chiave FROM p2p_prese_cadute "
+                            "WHERE chi_pubblica=? ORDER BY quando DESC LIMIT 500",
+                            (io,)).fetchall()
+        gia = {int(r[0]) for r in con.execute(
+            "SELECT bloccato FROM p2p_bloccati WHERE chi=?", (io,))}
+    except sqlite3.OperationalError:
+        return {}
+    conti = {}
+    fuori = {}
+    for r in righe:
+        altro = int(r["chi_prende"] or 0)
+        if not altro or altro in gia:
+            continue
+        if altro not in conti:
+            conti[altro] = _cadute_con_p2p(con, io, altro)
+        if conti[altro] >= P2P_BLOCCO_SOGLIA:
+            fuori.setdefault(str(r["ordine"]), []).append(str(r["chiave"] or ""))
+    return fuori
+
+
+def _altra_parte_da_bloccare_p2p(con, io: int, ordine, peer="") -> int:
+    """Chi blocca dice COSA, mai CHI: un suo ordine il cui scambio e'
+    SALTATO. Torna il tg_id di chi l'aveva preso, o 0. Pura sulla
+    connessione.
+    `peer` e' la chiave di scambio dell'altra parte che il telefono ha
+    nella riga dello scambio annullato: con quella si blocca proprio chi
+    era IN QUEL GIRO, anche se l'ordine e' saltato piu' volte con
+    persone diverse."""
+    io = int(io or 0)
+    oid = str(ordine or "").strip()
+    if not io or not FORMA_ORDINE_P2P.fullmatch(oid):
+        return 0
+    if oid.startswith(P2P_ONCHAIN_PREFISSO):
+        try:
+            oc = _p2p_onchain_db()
+            try:
+                r = oc.execute("SELECT taker_id FROM p2p_onchain_ordini WHERE ordine=? "
+                               "AND maker_id=? AND stato='annullato'", (oid, io)).fetchone()
+            finally:
+                oc.close()
+        except sqlite3.OperationalError:
+            r = None
         return int(r["taker_id"] or 0) if r else 0
+    try:
+        _tabella_cadute_p2p(con)
+        righe = con.execute("SELECT chi_prende, chiave FROM p2p_prese_cadute "
+                            "WHERE ordine=? AND chi_pubblica=? ORDER BY giro DESC",
+                            (oid, io)).fetchall()
+    except sqlite3.OperationalError:
+        return 0
+    if not righe:
+        return 0
     peer = str(peer or "").strip().lower()
     if peer and re.fullmatch(r"[0-9a-f]{64}", peer):
         try:
-            mio = con.execute("SELECT 1 FROM p2p_ordini WHERE ordine=? AND tg_id=?",
-                              (oid, io)).fetchone()
             k = con.execute("SELECT tg_id FROM chiavi_p2p WHERE pubkey=?",
-                            (peer,)).fetchone() if mio else None
+                            (peer,)).fetchone()
         except sqlite3.OperationalError:
             k = None
-        return int(k["tg_id"] or 0) if k else 0
-    try:
-        r = con.execute(
-            "SELECT o.tg_id, o.preso_da, s.compratore, s.venditore FROM p2p_ordini o "
-            "LEFT JOIN p2p_scambi s ON s.ordine = o.ordine "
-            "WHERE o.ordine=? AND o.tg_id=?", (oid, io)).fetchone()
-    except sqlite3.OperationalError:
-        r = None
-    if not r:
+        kid = int(k["tg_id"] or 0) if k else 0
+        for r in righe:
+            if r["chiave"] == peer or (kid and int(r["chi_prende"]) == kid):
+                return int(r["chi_prende"] or 0)
         return 0
-    if int(r["preso_da"] or 0) and int(r["preso_da"]) != io:
-        return int(r["preso_da"])
-    # la presa non annotata (o gia' tolta da un annullo): le due parti
-    # dette da mostrod per l'ultimo giro, se io sono una delle due
-    parti = {int(r["compratore"] or 0), int(r["venditore"] or 0)}
-    if io in parti:
-        altri = [p for p in parti if p and p != io]
-        return altri[0] if len(altri) == 1 else 0
-    return 0
+    return int(righe[0]["chi_prende"] or 0)
 
 
-def _blocca_p2p(con, io, ordine, offerta, adesso: int, peer="") -> dict:
+def _blocca_p2p(con, io, ordine, adesso: int, peer="") -> dict:
     """«🚫 Blocca». COMMITTA. Un «no» esce come `ok: false` con la frase,
     mai un errore che dica qualcosa dell'ordine. Le offerte ancora aperte
-    della persona sui miei ordini si chiudono come rifiutate."""
+    della persona sui miei ordini si chiudono come rifiutate. Vale solo
+    da uno scambio SALTATO e solo a soglia raggiunta (`P2P_BLOCCO_SOGLIA`):
+    sotto, la stessa frase di chi non si trova."""
     if P2P_BLOCCO_ATTIVO is not True:
         return {"ok": False, "motivo": "Il blocco adesso non è attivo"}
     io = int(io or 0)
-    altro = _altra_parte_da_bloccare_p2p(con, io, ordine, offerta, peer)
+    altro = _altra_parte_da_bloccare_p2p(con, io, ordine, peer)
     if not altro or altro == io:
         return {"ok": False, "motivo": "Non trovo chi bloccare su quest'ordine"}
     _tabella_bloccati_p2p(con)
     gia = con.execute("SELECT 1 FROM p2p_bloccati WHERE chi=? AND bloccato=?",
                       (io, altro)).fetchone()
+    if not gia and _cadute_con_p2p(con, io, altro) < P2P_BLOCCO_SOGLIA:
+        return {"ok": False, "motivo": "Non trovo chi bloccare su quest'ordine"}
     if not gia:
         n = int(con.execute("SELECT COUNT(*) FROM p2p_bloccati WHERE chi=?",
                             (io,)).fetchone()[0] or 0)
@@ -89942,7 +90041,8 @@ async def posso_prendere_p2p(req: Request, x_tg_init_data: str = Header(""),
 # 🚫 BLOCCA, l'elenco e SBLOCCA (11 dic 2026, cantiere blocco-p2p): il
 # giudice e' `bloccato_da_p2p`, il perche' sta sopra `P2P_BLOCCO_ATTIVO`.
 # LA SESSIONE SERVE; NIENTE ID NELL'URL (dei POST, come i volti); chi
-# blocca indica un SUO ordine o un'offerta RICEVUTA, mai una persona.
+# blocca indica un SUO ordine con lo scambio saltato, mai una persona
+# (dall'11 dic sera niente piu' offerte: vedi `P2P_BLOCCO_SOGLIA`).
 @app.post("/api/p2p/blocca")
 async def blocca_p2p(req: Request, x_tg_init_data: str = Header(""),
                      barattolo_sessione: str = Cookie("")):
@@ -89951,14 +90051,30 @@ async def blocca_p2p(req: Request, x_tg_init_data: str = Header(""),
     d = await leggi_json(req) or {}
     con = db()
     try:
-        esito = _blocca_p2p(con, user["id"], d.get("ordine"), d.get("offerta"),
-                            int(time.time()), d.get("peer"))
+        esito = _blocca_p2p(con, user["id"], d.get("ordine"), int(time.time()),
+                            d.get("peer"))
     finally:
         con.close()
     if esito.pop("_nuovo", False):
         await avvisa_blocco_p2p(user["id"], esito.get("_altro"))
     esito.pop("_altro", None)
     return JSONResponse(esito, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/p2p/bloccabili")
+async def bloccabili_p2p(x_tg_init_data: str = Header(""),
+                         barattolo_sessione: str = Cookie("")):
+    """Le card annullate su cui mostrare «🚫 Blocca» (la soglia,
+    `_bloccabili_p2p`): `{ordini: {ordine: [chiavi]}}`. Nessun parametro:
+    si chiede solo dei propri ordini."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    con = db()
+    try:
+        ordini = _bloccabili_p2p(con, user["id"])
+    finally:
+        con.close()
+    return JSONResponse({"ok": True, "ordini": ordini},
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.post("/api/p2p/bloccati")
@@ -90838,10 +90954,6 @@ async def _avvisa_offerta_p2p(con, riga, eventi) -> None:
                           "zittita da chi ha pubblicato", flush=True)
                     continue
                 bottone = [b for b in (bottone, P2P_OFFERTA_TASTO_MUTO) if b]
-                # ...e «🚫 Blocca» chi ha offerto (11 dic 2026, blocco-p2p)
-                if globals().get("P2P_BLOCCO_ATTIVO") is True \
-                        and int(tg) == int(riga["maker_id"]):
-                    bottone.append(("🚫 Blocca", f"cb:op2p:blocca:{int(riga['id'])}"))
             elif not _avvisi_p2p_accesi(con, tg):
                 print(f"💰 Offerta P2P {int(riga['id'])} «{ev}» a {tg}: "
                       "avvisi P2P spenti", flush=True)
@@ -102591,6 +102703,22 @@ def _registra_evento_p2p(con, ev: dict, adesso: int, cambio: float = 0.0):
     prima = con.execute("SELECT preso_dal FROM p2p_scambi WHERE ordine=?",
                         (ev["ordine"],)).fetchone()
     preso_dal = (prima["preso_dal"] if prima else "") or ""
+    # IL GIRO SALTATO (11 dic 2026, la soglia del «🚫 Blocca»): prima di
+    # riscrivere le parti, chi aveva preso il giro che finisce senza
+    # «concluso». Solo se l'evento e' l'ultimo per l'orologio di mostrod:
+    # uno in ritardo troverebbe le parti di un giro dopo
+    if ev["momento"] in ("tornato", "annullato") and globals().get("_segna_caduta_p2p"):
+        if not con.execute("SELECT 1 FROM p2p_momenti WHERE ordine=? AND "
+                           "fonte='mostro' AND quando>?",
+                           (ev["ordine"], ev["ts"])).fetchone():
+            try:
+                giro_prima = con.execute(
+                    "SELECT compratore, venditore, preso_dal, giro, chiave_compratore, "
+                    "chiave_venditore FROM p2p_scambi WHERE ordine=?",
+                    (ev["ordine"],)).fetchone()
+            except sqlite3.OperationalError:
+                giro_prima = None
+            _segna_caduta_p2p(con, ev["ordine"], giro_prima, ev["ts"])
     if ev["momento"] == "preso":
         preso_dal = ev["attore"] if ev["attore"] in ("buyer", "seller") else ""
     in_ritardo = con.execute(
@@ -133234,33 +133362,15 @@ async def callback_offerte_p2p(cb: dict, dati: str):
     solo nella chat del bot del suo account), toglie il tasto dal
     messaggio e lo dice. Si riaccende dal Profilo, in Avvisi."""
     chi = (cb.get("from") or {}).get("id") or 0
-    if dati.startswith("blocca:") and chi:
-        # «🚫 Blocca» chi ha fatto l'offerta (11 dic 2026, blocco-p2p): vale
-        # solo il tocco di chi ha pubblicato, sull'offerta ricevuta
-        sid = dati.partition(":")[2]
-        if not sid.isdigit():
-            return
-        con = db()
-        try:
-            esito = _blocca_p2p(con, int(chi), None, int(sid), int(time.time()))
-        finally:
-            con.close()
-        if not esito.get("ok"):
-            return
-        if esito.get("_nuovo"):
-            await avvisa_blocco_p2p(int(chi), esito.get("_altro"))
-        testo_fatto = "🚫 " + TESTO_P2P_BLOCCATO
-    elif dati == "muto" and chi:
-        con = db()
-        try:
-            con.execute("UPDATE utenti SET avvisi_offerte_p2p=0 WHERE tg_id=?",
-                        (int(chi),))
-            con.commit()
-        finally:
-            con.close()
-        testo_fatto = TESTO_OFFERTE_P2P_ZITTITE
-    else:
+    if dati != "muto" or not chi:
         return
+    con = db()
+    try:
+        con.execute("UPDATE utenti SET avvisi_offerte_p2p=0 WHERE tg_id=?",
+                    (int(chi),))
+        con.commit()
+    finally:
+        con.close()
     msg = cb.get("message") or {}
     chat = (msg.get("chat") or {}).get("id")
     if not chat:
@@ -133272,12 +133382,10 @@ async def callback_offerte_p2p(cb: dict, dati: str):
     await bot_api("editMessageReplyMarkup", {
         "chat_id": chat, "message_id": msg.get("message_id"),
         "reply_markup": {"inline_keyboard": tasti}})
-    await bot_api("sendMessage", {"chat_id": chat, "text": testo_fatto})
+    await bot_api("sendMessage", {
+        "chat_id": chat, "text": TESTO_OFFERTE_P2P_ZITTITE})
 
 
-# il testo approvato da Andrea col piano (11 dic 2026, blocco-p2p)
-TESTO_P2P_BLOCCATO = ("Non vedrà più i tuoi ordini e non potrà farti offerte. "
-                      "Puoi sbloccarlo dal Profilo.")
 # il testo approvato da Andrea col piano (4 dic 2026)
 TESTO_OFFERTE_P2P_ZITTITE = (
     "🔕 Fatto: non ti avviso più delle offerte nuove. Le trovi sempre nella "
