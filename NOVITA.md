@@ -1784,6 +1784,9 @@ pubblico: no
 ## 2026-12-11 · ordini-quantita
 frase: Nella scheda «Ordini» ogni card dice quanti pezzi hai comprato o venduto («×2»), e un ordine con più oggetti diversi mostra un carrello col numero dei pezzi e «N prodotti» al posto della foto del primo. E se apri un ordine e torni indietro, la lista resta dov'eri.
 dove: Ordini → «In corso» e «Conclusi», sulle card degli ordini.
+leva: nessuna
+pubblico: no
+
 ## 2026-12-11 · miei-scambi-conclusi
 frase: In «I miei scambi» del P2P la scheda «Conclusi» mostra prima tutti gli scambi conclusi: gli annullati stanno sotto «Mostra gli annullati», e in fondo «Mostra altri» apre anche quelli più vecchi. I conclusi restano in lista un anno. E nella pagina di uno scambio ora trovi il suo numero, da copiare con un tocco se scrivi all'assistenza.
 dove: P2P → I miei scambi → Conclusi; dentro uno scambio, in fondo: «Numero dello scambio».
