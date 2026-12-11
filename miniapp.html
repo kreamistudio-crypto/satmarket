@@ -94020,6 +94020,8 @@ function schedaOnchainP2P(o){
     + (usdt && mod ? modUsdtOcP2P(o) : '')
     + indirizzoBox
     + uscita
+    /* il numero dello scambio (11 dic 2026): vedi `rigaNumeroScambioP2P` */
+    + (typeof rigaNumeroScambioP2P === 'function' ? rigaNumeroScambioP2P(o.id) : '')
     /* la recensione a scambio concluso (17 nov 2026): il riquadro lo
        riempie la risposta del server, `chiediRecensibileOcP2P` */
     + (typeof recensibileOcP2P === 'function' && recensibileOcP2P(o)
@@ -109782,6 +109784,7 @@ function recensioneInSospesoP2P(o){
   return !!o && o.stato === 'concluso' && !o.recensione;
 }
 const P2P_SCOPA_GIORNI = 30;
+const P2P_SCOPA_CONCLUSI_GIORNI = 365;
 const P2P_SCOPA_LAMPO_S = 24 * 3600;
 /* quanto vive la lapide di uno scambio tolto a mano: lo storico del
    server (30 giorni) piu' un margine — oltre, il server non lo serve piu' */
@@ -109907,7 +109910,16 @@ function pulisciScambiP2P(){
        soglia zero che lo spazzava al primo render non c'e' piu'. Ogni
        annullato, comunque sia nato, ha i suoi trenta giorni. */
     const lampo = o.stato === 'rifiutato';
-    const soglia = lampo ? P2P_SCOPA_LAMPO_S : P2P_SCOPA_GIORNI * 86400;
+    /* IL CONCLUSO RESTA UN ANNO (11 dic 2026, segnalazione di un utente:
+       «dovrei vederne 7 conclusi, ora solo 4»): coi trenta giorni la
+       scopa portava via il concluso appena recensito, mentre quello non
+       recensito restava — due dispositivi dello stesso account finivano
+       per contarne un numero diverso. Lo storico degli affari fatti e'
+       la cosa che si cerca; gli annullati tengono i loro trenta giorni.
+       Col typeof: i banchi della scopa portano le sole costanti di ieri */
+    const giorni = o.stato === 'concluso' && typeof P2P_SCOPA_CONCLUSI_GIORNI !== 'undefined'
+      ? P2P_SCOPA_CONCLUSI_GIORNI : P2P_SCOPA_GIORNI;
+    const soglia = lampo ? P2P_SCOPA_LAMPO_S : giorni * 86400;
     if (!mosso || adesso - mosso < soglia) continue;
     delete tutti[k];
     tolti++;
@@ -116829,6 +116841,18 @@ function apriOrdineP2P(id){
    messaggio che serve»): lo stesso gesto dell'avviso (`azioneInVistaP2P`)
    — la riga dello stato in cima, sotto il tempo e il bottone del passo —
    ma solo su uno scambio ancora vivo: su un finito non c'e' niente da fare */
+/* IL NUMERO DELLO SCAMBIO SI VEDE (11 dic 2026, segnalazione di un
+   utente ad Alan: «non trovo il numero dell'ordine da nessuna parte»).
+   Nella pagina dello scambio, Lightning e on-chain: «#» e i primi otto
+   segni, come lo dice l'assistenza; il 📋 copia l'id INTERO, quello che
+   serve al moderatore e alle altre app di Mostro. Un id provvisorio
+   (l'ordine non ancora nato dal coordinatore) non ha un numero da dire. */
+function rigaNumeroScambioP2P(id){
+  const v = String(id || '');
+  if (!v || (typeof provvisorioP2P === 'function' && provvisorioP2P(v))) return '';
+  return '<div class="p2p-recapito">' + rigaDato('Numero dello scambio', v,
+    {mono: true, copia: true, icona: 'icona', vista: '#' + v.slice(0, 8)}) + '</div>';
+}
 function apriScambioDallaCardP2P(id){
   apriOrdineP2P(id);
   const o = ordiniP2P()[id];
@@ -117562,6 +117586,8 @@ function renderOrdineP2P(){
     '<div class="pe-card' + (azione && !p2pGestoFuori ? ' vivo' : o.stato === 'concluso' ? ' ok' : '') + '"><h3>' + esc(rqS.h3) + '</h3>'
       + '<p>' + (azione ? '' : pillolaAttesaP2P(o)) + (rigaAttesaP2P(o) || '') + esc(rqS.p) + '</p>'
       + (p2pGestoFuori ? '' : RIQ_QUI_P2P) + '</div>' +
+    /* IL NUMERO DELLO SCAMBIO (11 dic 2026): vedi `rigaNumeroScambioP2P` */
+    (typeof rigaNumeroScambioP2P === 'function' ? rigaNumeroScambioP2P(o.id) : '') +
     /* IL CONTO, NELL'APP (10 ott 2026, l'avviso del blocco sui filtri):
        la stessa riga del Telegram, dal server (`contoServer`), sotto lo
        stato dello scambio tornato nel libro — solo quando questo giro
@@ -133446,6 +133472,8 @@ function vaiSchedaMieiP2P(k){
   haptic();
   const era = schedaMieiOraP2P();
   p2pMieiScheda = k;
+  /* un'altra scheda riparte dalle prime dodici, annullati chiusi (11 dic 2026) */
+  if (era !== k) { p2pMieiQuanti = 0; p2pMieiAnnullatiAperti = false; }
   /* dalle chat si torna alle card toccando una scheda (8 dic 2026, come
      in Ordini): anche quella che era gia' scelta */
   const daMsg = typeof p2pMieiMsg !== 'undefined' && p2pMieiMsg;
@@ -135266,11 +135294,59 @@ function scambiP2P(){
     return '<div class="empty"><img class="scambi-img scambi-mini" ' + (typeof attrBannerScambiP2P === 'function' ? attrBannerScambiP2P() : 'src="/assets/scambi-intestazione.webp" width="682" height="459"') + ' alt="" onerror="this.remove()">'
       + vuotoFiltroMieiP2P(righe.filter(o => !nascostoViaEuroP2P(o)).length, fScheda, vScheda)
       + '<button type="button" class="scopri-link" onclick="azzeraFiltroMieiP2P()">Togli il filtro</button></div>';
-  const troppi = mostrati.length - P2P_SCAMBI_MAX;
+  /* «CONCLUSI» PRIMA I CONCLUSI, E NIENTE CARD PERSE IN FONDO (11 dic
+     2026, segnalazione di un utente: «dovrei vederne 7 conclusi, ora
+     solo 4», e una lunga lista di annullati): vedi `paginaMieiP2P`.
+     Col typeof: i banchi che ritagliano questa funzione da sola restano
+     quelli di ieri. */
+  const pag = typeof paginaMieiP2P === 'function' ? paginaMieiP2P(mostrati, scheda)
+    : {righe: mostrati, max: P2P_SCAMBI_MAX, testa: '', coda: ''};
+  const troppi = pag.righe.length - pag.max;
   /* in USDT con le sue parole (2 nov 2026, usdt-moderatori) */
-  return mostrati.slice(0, P2P_SCAMBI_MAX).map(o => typeof paroleUsdtHtmlP2P === 'function'
+  return pag.testa + pag.righe.slice(0, pag.max).map(o => typeof paroleUsdtHtmlP2P === 'function'
     ? paroleUsdtHtmlP2P(o, rigaScambioP2P(o), '') : rigaScambioP2P(o)).join('')
-    + (troppi > 0 ? '<div class="hint">…e altri ' + troppi + ' più vecchi</div>' : '');
+    + (troppi > 0 ? (typeof paginaMieiP2P === 'function'
+      ? '<button type="button" class="scopri-link" onclick="altriMieiP2P()">Mostra altri ' + troppi + '</button>'
+      : '<div class="hint">…e altri ' + troppi + ' più vecchi</div>') : '')
+    + pag.coda;
+}
+/* ═══ LA SCHEDA «CONCLUSI» E LE CARD OLTRE LA DODICESIMA (11 dic 2026,
+   segnalazione di Darnok833 girata da Alan e Andrea) ═══════════════════
+   Dall'8 dic il Filtro non c'e' piu' e in «Conclusi» stavano anche gli
+   annullati, mescolati per data. Con dodici card al massimo e una riga
+   «…e altri N più vecchi» che non si toccava, chi aveva tanti annullati
+   recenti vedeva i suoi conclusi scivolare oltre la dodicesima: «dovrei
+   vederne 7, ora solo 4», e telefono e Mini App (righe locali diverse)
+   ne mostravano un numero diverso.
+   ADESSO: in «Conclusi» prima TUTTI i conclusi; gli annullati (e i
+   rimborsati on-chain, stesso gruppo) restano chiusi sotto «Mostra gli
+   annullati (N)», un tocco e si aprono in coda. E la riga in fondo e'
+   un bottone, «Mostra altri N»: nessuno scambio resta irraggiungibile.
+   Le due scelte valgono finche' non si cambia scheda. */
+let p2pMieiQuanti = 0;
+let p2pMieiAnnullatiAperti = false;
+function paginaMieiP2P(mostrati, scheda){
+  const max = Math.max(P2P_SCAMBI_MAX, p2pMieiQuanti || 0);
+  if (scheda !== 'conclusi') return {righe: mostrati, max, testa: '', coda: ''};
+  const fatti = mostrati.filter(o => gruppoScambioP2P(o) === 'fatti');
+  const morti = mostrati.filter(o => gruppoScambioP2P(o) !== 'fatti');
+  const testa = fatti.length ? ''
+    : '<div class="empty scambi-vuoto"><span class="empty-title">Nessuno scambio concluso</span></div>';
+  if (!morti.length) return {righe: fatti, max, testa, coda: ''};
+  const coda = '<button type="button" class="scopri-link" onclick="annullatiMieiP2P()">'
+    + (p2pMieiAnnullatiAperti ? 'Nascondi gli annullati' : 'Mostra gli annullati (' + morti.length + ')')
+    + '</button>';
+  return {righe: p2pMieiAnnullatiAperti ? fatti.concat(morti) : fatti, max, testa, coda};
+}
+function altriMieiP2P(){
+  haptic();
+  p2pMieiQuanti = Math.max(P2P_SCAMBI_MAX, p2pMieiQuanti || 0) + 24;
+  renderP2P();
+}
+function annullatiMieiP2P(){
+  haptic();
+  p2pMieiAnnullatiAperti = !p2pMieiAnnullatiAperti;
+  renderP2P();
 }
 /* PURA: il titolo e la riga dello stato vuoto col filtro acceso.
    COL SOLO VERSO (6 ott 2026, richiesta di Andrea) la riga e' gentile
