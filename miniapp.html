@@ -29409,13 +29409,16 @@ function go(view){
    sparito) si riparte dalla cima invece di atterrare nel vuoto —
    ripristinare una posizione senza i contenuti sotto sarebbe peggio
    che non ripristinarla.
-   Le altre viste non sono qui, e non per dimenticanza: Ordini e
-   Profilo si RIFANNO quando ci si torna (un fetch, e i dati arrivano
-   dopo), quindi al momento dello scorrimento la pagina non e' ancora
-   alta come sara' — la posizione cadrebbe nel vuoto per davvero. Chi
-   vorra' aggiungerne una deve prima garantire che il suo markup
-   sopravviva al ritorno, com'e' per la vetrina: e' quel che hanno
-   fatto le sorelle di LISTE_RITORNO (5 ott 2026), negozio compreso. */
+   Le altre viste non sono qui, e non per dimenticanza: il Profilo si
+   RIFA' quando ci si torna (un fetch, e i dati arrivano dopo), quindi
+   al momento dello scorrimento la pagina non e' ancora alta come sara'
+   — la posizione cadrebbe nel vuoto per davvero. Chi vorra'
+   aggiungerne una deve prima garantire che il suo markup sopravviva al
+   ritorno, com'e' per la vetrina: e' quel che hanno fatto le sorelle
+   di LISTE_RITORNO (5 ott 2026), negozio compreso. GLI ORDINI ci sono
+   dall'11 dic 2026, dalla loro porta: la posizione va subito sulle
+   card di prima, ancora nel DOM, e il render coi dati freschi la
+   rimette (`ordiniPos`, `ripristinaOrdiniPos`). */
 let striscaFerma = null;   /* vedi LA STRISCIA RESTA DOV'E' in tornaATutto */
 function posizioneDaRendere(view){
   if (view === 'esplora' && navApplicando && striscaFerma) {
