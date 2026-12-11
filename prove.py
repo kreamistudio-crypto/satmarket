@@ -74331,9 +74331,12 @@ def prove_p2p_invii():
           ["(o && o.lato === 'sell' ? 'inviare' : 'ricevere') + ' gli euro.'"
            in cod("function fraseMetodoDettP2P(o){"),
            "chiediMetodoDettP2P()" in cod("function confermaDettaglioP2P(){")])
-    prova("il foglio Pubblica: «Come vuoi inviare» e «la valuta con cui invierai»", [True, True],
+    # EMENDATA (11 dic 2026, cantiere p2p-scena): col titolo grande la
+    # valuta si chiama «La valuta» nei due versi; il verso lo dice
+    # l'importo, «Quanto vuoi inviare»
+    prova("il foglio Pubblica: «Come vuoi inviare» e «Quanto vuoi inviare»", [True, True],
           ["'Come vuoi inviare'" in cod("function nomeMetodiP2P(lato){"),
-           "'Seleziona la valuta con cui ' + (compro ? 'invierai' : 'riceverai')" in mini])
+           "titolo: 'Quanto vuoi ' + (compro ? 'inviare' : 'ricevere')," in mini])
     # RIEMENDATA (3 dic 2026, IL BIGLIETTO, parole approvate da Andrea):
     # «inviando» e' diventato «Invii» («Hai inviato» a scambio chiuso), e
     # chi paga un PayCode «Paghi … al tabacchino»; le scrive
@@ -90292,19 +90295,23 @@ def prove_p2p_pubblica():
     # e a destra verde. La correzione del pollice c'e' in ogni bordo —
     # senza, il colore e il pallino si scollano proprio agli estremi.
     _C = "calc(0.5 * (100% - 20px) + 10px)"     # il centro
+    _S, _D = "calc(0 * (100% - 20px) + 10px)", "calc(1 * (100% - 20px) + 10px)"
+    # (11 dic 2026, p2p-scena) col fumetto che segue il pallino il giudice
+    # dice anche `qui`, il centro del pallino, con la stessa correzione
     prova("a zero la fascia e' larga zero, e nessun giudizio",
-          {"da": _C, "a": _C, "tinta": "var(--muted)", "giudizio": ""},
+          {"da": _C, "a": _C, "qui": _C, "tinta": "var(--muted)", "giudizio": ""},
           out["fascia"][1])
     prova("...a sinistra (vendo) e' rossa e va dal capo al centro",
-          {"da": "calc(0 * (100% - 20px) + 10px)", "a": _C,
+          {"da": _S, "a": _C, "qui": _S,
            "tinta": "var(--rosso-p2p)", "giudizio": "avviso"}, out["fascia"][0])
     prova("...a destra (vendo) e' verde e va dal centro al capo",
-          {"da": _C, "a": "calc(1 * (100% - 20px) + 10px)",
+          {"da": _C, "a": _D, "qui": _D,
            "tinta": "var(--trust)", "giudizio": "affare"}, out["fascia"][2])
     # a meta' strada verso sinistra: il bordo mobile e' quello di
     # SINISTRA e il centro resta l'altro capo — la fascia non scavalca
     prova("...e a meta' strada il centro resta un capo",
           {"da": "calc(0.25 * (100% - 20px) + 10px)", "a": _C,
+           "qui": "calc(0.25 * (100% - 20px) + 10px)",
            "tinta": "var(--rosso-p2p)", "giudizio": "avviso"}, out["fascia"][3])
     prova("...e i numeri fuori fascia si tosano ai due capi",
           [out["fascia"][0], out["fascia"][2]],
@@ -90315,10 +90322,10 @@ def prove_p2p_pubblica():
     # vero. Il giudice e' `affareP2P`, lo stesso delle card — mai il
     # segno.
     prova("sul lato COMPRO il capo sinistro e' verde: piu' sats a chi compra",
-          {"da": "calc(0 * (100% - 20px) + 10px)", "a": _C,
+          {"da": _S, "a": _C, "qui": _S,
            "tinta": "var(--trust)", "giudizio": "affare"}, out["fasciaCompro"][0])
     prova("...e il capo destro e' rosso: meno sats a chi compra",
-          {"da": _C, "a": "calc(1 * (100% - 20px) + 10px)",
+          {"da": _C, "a": _D, "qui": _D,
            "tinta": "var(--rosso-p2p)", "giudizio": "avviso"}, out["fasciaCompro"][1])
     prova("...e a zero non c'e' giudizio nemmeno di la'",
           out["fascia"][1], out["fasciaCompro"][2])
@@ -90439,7 +90446,8 @@ def prove_p2p_pubblica():
     # niente matita accanto a «Modifica», e la pillola IN RIGA con la
     # barra invece che in colonna col suo bottone.
     prova("la sezione del premio non ha icona tonda", True,
-          "ico: '', titolo: 'Premio (%)'," in nuovo)
+          # (11 dic 2026, p2p-scena) col nome del salvadanaio
+          "ico: '', titolo: 'Il premio che vuoi'," in nuovo)
     prova("...e l'icona e' facoltativa per costruzione", True,
           "(o.ico ? '<span class=\"p2p-sez-ico ico-' + o.ico" in
           pezzo_js(mini, "function sezioneNuovoP2P(o){", "\n}\n"))
@@ -90453,9 +90461,13 @@ def prove_p2p_pubblica():
           "✏️" in _mod or "\\u270f" in _mod.lower())
     prova("la pillola sta nella riga della barra, sola", True,
           "p2p-premio-mod" not in pezzo_js(mini, "function premioValP2P(){", "\n}\n"))
-    prova("...e «Modifica» scende nel piede, sotto la pillola", True,
-          "'<div class=\"p2p-premio-pie\">' + premioModP2P()" in nuovo
-          and ".p2p-premio-pie{display:flex;align-items:center" in stile)
+    # EMENDATA (11 dic 2026, cantiere p2p-scena): con la barra sottile la
+    # porta scritta e' la matita nel fumetto; il bottone resta (lo cercano
+    # `chiudiPremioManoP2P` e il campo a mano) e si vede solo come «Fatto»
+    prova("...e il bottone sta sotto la barra, e si vede solo come «Fatto»", True,
+          "'</div>' + premioModP2P() +" in nuovo
+          and ".p2p-premio-mod:not(.fatto){display:none}" in stile
+          and ".p2p-premio-mod.fatto{display:block;" in stile)
     prova("...con la riga allineata a meta' altezza", True,
           ".p2p-premio{display:flex;align-items:center;gap:12px}" in stile)
 
@@ -90656,10 +90668,15 @@ def prove_p2p_pubblica():
     # i due capi sotto la barra: dallo stesso giudice, ai due estremi —
     # un `var(--danger)` scritto a mano a sinistra tornerebbe a mentire
     # sull'acquisto
-    prova("...e i due capi sotto la barra escono dal giudice", True,
-          "fasciaPremioP2P(-P2P_PREMIO_MAX, p2pLato).tinta" in nuovo
-          and "fasciaPremioP2P(P2P_PREMIO_MAX, p2pLato).tinta" in nuovo
-          and "p2p-premio-capi\"><span style=\"color:var(--danger)\">" not in nuovo)
+    # EMENDATA (11 dic 2026, cantiere p2p-scena): sotto la barra sottile i
+    # capi sono numeri neutri (−20% · 0 · +20%); il lato lo dicono le due
+    # parole SOPRA, girate su «Compra BTC» — a sinistra li' si ricevono
+    # piu' sats — e il tratto pieno, che resta del giudice (`--tinta`)
+    prova("...e le parole sopra la barra seguono il lato, i capi sotto no", True,
+          "'<span class=\"g\">💰 Più sats</span><span class=\"r\">Compri prima 🏃</span>'" in nuovo
+          and "'<span class=\"r\">🏃 Vendi prima</span><span class=\"g\">Guadagni 💰</span>'" in nuovo
+          and "'<div class=\"p2p-sottile-capi\"><span>−' + P2P_PREMIO_MAX + '%</span>" in nuovo
+          and "var(--danger)" not in nuovo)
     prova("...con la cifra in un figlio, che la matita resti", True,
           "'<span id=\"p2pNuovoPremioVal\">' + esc(premioTestoP2P(p2pNuovoPremio))"
           in pezzo_js(mini, "function premioValP2P(){", "\n}\n"))
@@ -90684,7 +90701,9 @@ def prove_p2p_pubblica():
     # tondino poteva diventare `var(--card)` restando verde. E' la
     # stessa famiglia delle tre prove molli di ieri: una sentinella che
     # guarda in un contenitore piu' grande di quello che sorveglia.
-    _mat = stile[stile.index(".p2p-premio-matita{"):]
+    # (11 dic 2026) dal suo blocco a inizio riga: la barra sottile del
+    # foglio Pubblica ne ha uno suo, `.p2p-premio-scena .p2p-premio-matita{`
+    _mat = stile[stile.index("\n  .p2p-premio-matita{") + 1:]
     _mat = _mat[:_mat.index("}", _mat.index("svg{")) + 1]
     prova("...e la matita sporge dall'angolo, tondino bianco", True,
           "position:absolute;right:-6px;bottom:-6px;" in _mat
@@ -90739,7 +90758,7 @@ def prove_p2p_pubblica():
     prova("...e il riquadro e il bottone hanno il nome che lei cerca", True,
           "'<div class=\"p2p-premio-val\" id=\"p2pNuovoPremioBox\">' + premioValP2P() + '</div>'"
           in nuovo
-          and "class=\"p2p-premio-mod\" id=\"p2pNuovoPremioMod\""
+          and "class=\"p2p-premio-mod' + (p2pNuovoPremioMano ? ' fatto' : '')\n    + '\" id=\"p2pNuovoPremioMod\""
           in pezzo_js(mini, "function premioModP2P(){", "\n}\n"))
     _banco_pr = (
         "const P2P_PREMIO_MAX = %d;\n" % P2P_PREMIO_MAX_da(mini)
@@ -102532,9 +102551,12 @@ DOM = null;
           and _per.count("tappa(") == 4)
     # ⚠️ E' LO STESSO CURSORE DEL P2P NORMALE, classi E passo (24 set
     # 2026: il decimo del giorno prima e' rientrato)
+    # EMENDATA (11 dic 2026, p2p-scena): il cursore di casa e' la barra
+    # sottile del premio P2P, col fumetto, le etichette e i capi sotto
     prova("...ed e' il cursore di casa: stesse classi, scala ±20, passo INTERO", True,
-          'class="p2p-premio"' in _per and 'class="p2p-premio-val"' in _per
-          and 'class="p2p-premio-pie"' in _per and 'class="p2p-premio-capi"' in _per
+          'class="p2p-premio-scena"' in _per and 'class="p2p-premio-val"' in _per
+          and 'class="p2p-sottile-et"' in _per and 'class="p2p-sottile-capi"' in _per
+          and 'class="p2p-premio-pista"' in _per
           and 'min="-\' + P2P_PREMIO_TAB_MAX + \'"' in _per
           and 'step="1"' in _per
           and "const P2P_PREMIO_TAB_MAX = 20;" in mini)
@@ -103217,6 +103239,8 @@ def prove_pubblica_metodo_prima():
         # la leva anche col tabacchino (30 set 2026)
         "function notaTipoPrezzoTabP2P(fisso){", "function euroFiloTabacchinoP2P(esatto, fisso){",
         "function giudiceMinimoPayCodeP2P(euro, minimo){", "function minEuroBzP2P(){",
+        # (11 dic 2026, p2p-scena) i trattini della testata
+        "function trattiniPercorsoTabP2P(passo){",
         "function testataPercorsoTabP2P(passo){", "function passoTabacchinoP2P(v){",
         # (7 ott 2026) la spia dei passi 2 e 3: giudizio, frase, aria
         "function giudizioTappaTabP2P(n, v){", "function fraseTappaTabP2P(n, g){",
@@ -103444,17 +103468,17 @@ console.log(JSON.stringify(R));
     # EMENDATA (26 set 2026, «PAGHI» DIVENTA «INVII», richiesta di
     # Andrea): la propria meta' di uno scambio si INVIA all'altra persona;
     # «pagare» resta alla garanzia, al PayCode e alla fee.
+    # EMENDATA (11 dic 2026, cantiere p2p-scena, bozza approvata da Andrea):
+    # titoli corti e grandi — «La valuta», «Come vuoi inviare» (la coda
+    # «puoi sceglierne più di uno» scende nel sottotitolo), «Quanto vuoi
+    # inviare» (la valuta nel sottotitolo), «Il premio che vuoi»
     prova("chi compra sats: valuta, «Come vuoi inviare», poi l'importo",
-          ["Seleziona la valuta con cui invierai",
-           "Come vuoi inviare — puoi sceglierne più di uno",
-           "Inserisci l'importo in EUR che vuoi inviare",
-           "Tipo di prezzo", "Premio (%)", _LIM], out["compro"])
+          ["La valuta", "Come vuoi inviare", "Quanto vuoi inviare",
+           "Tipo di prezzo", "Il premio che vuoi", _LIM], out["compro"])
     # EMENDATA (26 set 2026, sera): «farti pagare» e' diventato «ricevere»
     prova("chi vende sats: valuta, «Come vuoi ricevere», poi l'importo",
-          ["Seleziona la valuta con cui riceverai",
-           "Come vuoi ricevere — puoi sceglierne più di uno",
-           "Inserisci l'importo in EUR che vuoi ricevere",
-           "Tipo di prezzo", "Premio (%)", _LIM], out["vendo"])
+          ["La valuta", "Come vuoi ricevere", "Quanto vuoi ricevere",
+           "Tipo di prezzo", "Il premio che vuoi", _LIM], out["vendo"])
     # (30 set 2026) e fra i metodi e il percorso c'e' la LEVA del prezzo,
     # che Barattozon ha come ogni altro ordine
     # EMENDATA (19 nov 2026, Andrea: «perche' c'e' scritto seleziona la
@@ -103687,6 +103711,8 @@ def prove_spia_passi_barattozon():
             "function valeNuovoOrdineP2P(v){",
             "function giudizioTappaTabP2P(n, v){", "function passoTabacchinoP2P(v){",
             "function testataPercorsoTabP2P(passo){",
+            # (11 dic 2026, p2p-scena) i trattini della testata
+            "function trattiniPercorsoTabP2P(passo){",
             "function fraseTappaTabP2P(n, g){", "function ariaTappaTabP2P(n, g){",
             "function spiaTappaTabP2P(t, n, g){", "function aggiornaPercorsoTabP2P(){",
             "function spiaDaMostrareTabP2P(g, scrivendo, gia){", "function vestiSpiaTabP2P(t, n, g, scrivendo){",
@@ -195711,6 +195737,8 @@ function p2pCoord(){ return LEVE; }
 let p2pMiaPausa = null, p2pPause = {}, chieste = 0;
 function rinfrescaMiaPausaP2P(){ chieste++; }
 function sezioneNuovoP2P(o){ return '[' + o.titolo + ']' + o.corpo; }
+/* EMENDATA (11 dic 2026, p2p-scena): la pausa sta nella scena della notte */
+function scenaNuovoP2P(o){ return '[' + o.titolo + ']' + o.corpo; }
 """ + (costante.group(0) if costante else "") + "".join(_fn_js(m, f) for f in (
         "function tempoPubblicaP2P(){", "function quandoPausaP2P(fino, adesso){",
         "function pausaOrdineP2P(id, adesso){", "function segnoPausaP2P(o){",
@@ -196977,6 +197005,8 @@ const API_BASE = '/api';
 const el = () => null;
 """ + "".join(_fn_js(m, f) for f in (
         "function idMostroVero(id){", "function sezioneNuovoP2P(o){",
+        # EMENDATA (11 dic 2026, p2p-scena): «Chi può prenderlo» e' una scena
+        "function scenaNuovoP2P(o){", "function binarioNuovoP2P(o){",
         "function ragioneGestoP2P(e){", "function ragioneIncassoP2P(e, testo){")) \
         + _riga_js(m, "function provvisorioP2P(id){") + _riga_js(m, "const P2P_NON_PARTITO = ") \
         + _riga_js(m, "const P2P_INDIRIZZO_RIFIUTATO = ") + blocco + r"""
@@ -197007,14 +197037,15 @@ p2pMiaRep = {completati: 3, mancati: 1}; c.mia.push(rigaMiaReputazioneP2P());
 p2pMiaRep = {completati: 1, mancati: 2}; c.mia.push(rigaMiaReputazioneP2P());
 p2pMiaRep = null; c.mia.push(rigaMiaReputazioneP2P());
 const sez = sezioneAccessoNuovoP2P();
-c.sezione = [(sez.match(/p2p-accesso-chip/g) || []).length, (sez.match(/ on"/g) || []).length,
-             sez.indexOf('>Tutti<') >= 0, sez.indexOf('class="hint"') < 0];
+c.sezione = [(sez.match(/class="p2p-bin-v/g) || []).length, (sez.match(/ on"/g) || []).length,
+             sez.indexOf('>Tutti<') >= 0,
+             sez.indexOf('<div class="p2p-scena-esito">Chiunque può prendere il tuo ordine, anche chi è al primo scambio.</div>') >= 0];
 scegliFiltroNuovoP2P(3);
 const sez3 = sezioneAccessoNuovoP2P();
 c.sezione3 = [p2pNuovoFiltro, RIDISEGNI, (sez3.match(/ on"/g) || []).length,
               sez3.indexOf('aria-pressed="true" data-n="3"') >= 0,
               sez3.indexOf('Solo per chi ha almeno 3 scambi P2P completati e non ha nessun «non completato» segnalato negli ultimi 30 giorni né dispute perse negli ultimi 90.') >= 0,
-              (sez3.match(/class="hint"/g) || []).length === 1];
+              (sez3.match(/class="p2p-scena-esito"/g) || []).length === 1];
 c.frasiAccesso = [fraseAccessoNuovoP2P(1), fraseAccessoNuovoP2P(5), fraseAccessoNuovoP2P(0), fraseAccessoNuovoP2P(2)];
 scegliFiltroNuovoP2P(2); c.sezioneFuori = p2pNuovoFiltro;
 c.campi = [filtroDaCampiP2P({filtro: 5}), filtroDaCampiP2P({filtro: 2}), filtroDaCampiP2P(null)];
@@ -197080,7 +197111,11 @@ console.log(JSON.stringify(c));
                and "90 giorni" in c["mia"][2], c["mia"][3]])
         # EMENDATA (10 ott 2026, ritocco di Andrea): con «Tutti» nessun testo
         # sotto; con una soglia la frase corta e sola
-        prova("client: la sezione del foglio: quattro scelte, «Tutti» accesa di serie, e sotto niente",
+        # EMENDATA (11 dic 2026, p2p-scena, bozza approvata da Andrea): la
+        # sezione e' la scena «fiducia» e sotto il binario c'e' SEMPRE una
+        # frase: con «Tutti» quella che dice che chiunque puo' prenderlo
+        prova("client: la sezione del foglio: quattro scelte nel binario, «Tutti» accesa di serie, "
+              "e sotto la frase di «Tutti»",
               [4, 1, True, True], c["sezione"])
         prova("...scelto 3+: una sola accesa, il foglio si ridisegna, sotto la frase corta e basta",
               [3, 1, 1, True, True, True], c["sezione3"])
@@ -197147,8 +197182,12 @@ console.log(JSON.stringify(c));
                "(«✅ 12 scambi P2P completati», accanto alle stelline)" in m,
                m.count("«✅ 12 scambi»")])
         # le pillole del foglio «Pubblica» restano corte (decisione di Andrea, 13 ott 2026)
-        prova("...le pillole del foglio «Pubblica» restano «1+ / 3+ / 5+ scambi»", True,
-              "P2P_FILTRO_SOGLIE.map(n => voce(n, n + '+ scambi'))" in m)
+        # EMENDATA (11 dic 2026, p2p-scena, bozza approvata da Andrea): ancora
+        # piu' corte, «1+ / 3+ / 5+», perche' la domanda sopra il binario dice
+        # gia' «Quanti scambi ha già fatto»
+        prova("...le pillole del foglio «Pubblica» restano corte: «Tutti / 1+ / 3+ / 5+» sotto "
+              "«Quanti scambi ha già fatto»", [True, True],
+              ["testo: n ? n + '+' : 'Tutti'" in m, "domanda: 'Quanti scambi ha già fatto'," in m])
         prova("...una soglia fuori catalogo torna a «tutti»", 0, c["sezioneFuori"])
         prova("...il filtro parte dai campi solo dal catalogo", [5, 0, 0], c["campi"])
         prova("...e all'intestazione si dichiarano i filtri dei SOLI miei ordini", {ID: 3}, c["dichiara"])
@@ -205408,6 +205447,9 @@ def prove_ripubblica_p2p():
 const esc = s => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 function haptic(){}
 function sezioneNuovoP2P(o){ return o.titolo + '§' + o.corpo + '§' + o.sotto; }
+/* la scena (11 dic 2026, p2p-scena): titolo § domanda+corpo § frase; il binario e' quello VERO */
+function scenaNuovoP2P(o){ return o.titolo + '§' + (o.domanda || '') + o.corpo + '§' + (o.esito || ''); }
+""" + _fn_js(m, "function binarioNuovoP2P(o){") + r"""
 function tabacchinoP2P(metodi){ return (metodi || []).some(x => /tabacchino/i.test(x)); }
 function valutaCoinP2P(c){ return ['ETH', 'XMR', 'USDE'].indexOf(String(c || '').toUpperCase()) >= 0 ? {cod: c} : null; }
 function segnoValutaP2P(c){ return {EUR: '€', CHF: 'CHF', USDT: 'USDT'}[String(c || 'EUR').toUpperCase()] || c; }
@@ -205475,7 +205517,7 @@ const conTab = sezioneRipubblicaNuovoP2P(true);
 VALUTA_FOGLIO = 'ETH'; const inMoneta = sezioneRipubblicaNuovoP2P(false); VALUTA_FOGLIO = 'EUR';
 LEVE = {ripubblica: false}; const spenta = sezioneRipubblicaNuovoP2P(false); LEVE = {ripubblica: true};
 /* in moneta si' dal 16 nov 2026 (ricevi-mercato), e BTC si misura in euro */
-c.fuori = [conTab, inMoneta.indexOf('🔁 Ripubblica') === 0, spenta];
+c.fuori = [conTab, inMoneta.indexOf('Ripubblica§') === 0, spenta];
 c.daCampi = [ripubblicaDaCampiP2P({metodi: ['SEPA'], valuta: 'EUR', ripMin: '90000', ripMax: '100000'}),
              ripubblicaDaCampiP2P({metodi: ['SEPA'], valuta: 'EUR', ripMin: '', ripMax: ''}),
              ripubblicaDaCampiP2P({metodi: ['Contanti al tabacchino'], valuta: 'EUR', ripMin: '1', ripMax: '2'}),
@@ -205554,9 +205596,11 @@ console.log(JSON.stringify(c));
           "resta dentro le soglie di oggi.", c.get("frasi"))
     prova("«Vuoi ripubblicarlo?»: No e Sì, di serie No, niente campi da scrivere",
           [0, True, True, True, True], c.get("sezNo"))
-    prova("la sezione col Sì: «🔁 Ripubblica», nessun campo; mai con Barattozon o a leva "
+    # EMENDATA (11 dic 2026, cantiere p2p-scena): in scena il titolo e'
+    # «Ripubblica», il 🔁 e' il disegno nel tondo tratteggiato
+    prova("la sezione col Sì: «Ripubblica», nessun campo; mai con Barattozon o a leva "
           "spenta; in moneta SI' (16 nov 2026, ricevi-mercato)",
-          [["🔁 Ripubblica", 0, True], ["", True, ""]], [c.get("sezione"), c.get("fuori")])
+          [["Ripubblica", 0, True], ["", True, ""]], [c.get("sezione"), c.get("fuori")])
     prova("i capi che partono: No = vuoti; Sì = 1–100.000.000, l'intervallo piu' largo",
           [["", ""], ["1", "100000000"]], c.get("capi"))
     prova("...il «Sì» si riconosce come sul server, e parte come un intervallo buono",
@@ -205788,6 +205832,10 @@ function haptic(){}
 let RIDISEGNI = 0;
 function renderNuovoOrdineP2P(){ RIDISEGNI++; }
 function sezioneNuovoP2P(o){ return o.titolo + '§' + o.corpo + '§' + o.sotto; }
+/* la scena (11 dic 2026, p2p-scena): titolo § corpo § la frase della nuvoletta;
+   il binario e' quello VERO; `el` non trova i pezzi, quindi il tocco ridisegna */
+function scenaNuovoP2P(o){ return o.titolo + '§' + o.corpo + '§' + (o.esito || ''); }
+function el(id){ return null; }
 function tabacchinoP2P(metodi){ return (metodi || []).some(x => /tabacchino/i.test(x)); }
 function sogliaFiltroP2P(n){ return [1, 3, 5].indexOf(Number(n)) >= 0 ? Number(n) : 0; }
 let MIE = {}, MIEI = {};
@@ -205839,7 +205887,8 @@ let p2pNuovoMetodi = [], p2pNuovoEuro = '', p2pNuovoEuroMax = '', p2pNuovoDue = 
     p2pNuovoFisso = false, p2pNuovoSats = '', p2pNuovoPremio = 0, p2pNuovoZona = '', p2pNuovoFiltro = 0;
 function vaiP2P(){ ANDATO++; }
 function apriNuovoOrdineP2P(){ APERTO_FOGLIO++; p2pNuovoMetodi = []; p2pNuovoEuro = ''; p2pNuovoParacadute = {su: 0, giu: 0}; }
-""" + _fn_js(m, "function idMostroVero(id){") + _fn_js(m, "function scegliFiltroNuovoP2P(n){") + blocco \
+""" + _fn_js(m, "function idMostroVero(id){") + _fn_js(m, "function scegliFiltroNuovoP2P(n){") \
+        + _fn_js(m, "function binarioNuovoP2P(o){") + blocco \
         + _fn_js(m, "function testoParacaduteInfoP2P(acceso, conTitolo){") + chiede + r"""
 (async () => {
 const c = {};
@@ -205850,13 +205899,13 @@ c.frasi = [fraseParacaduteP2P(5), fraseParacaduteP2P(20), fraseParacaduteP2P(0),
 /* la sezione del foglio: DUE RIGHE, una per verso (17 nov 2026) */
 p2pNuovoParacadute = {su: 0, giu: 0};
 const sez = sezioneParacaduteNuovoP2P(false);
-const accesi = h => (h.match(/class="p2p-accesso-chip on" aria-pressed="true" data-verso="(su|giu)" data-n="(\d+)"/g) || [])
+const accesi = h => (h.match(/class="p2p-bin-v(?: zero)? on" aria-pressed="true" data-verso="(su|giu)" data-n="(\d+)"/g) || [])
   .map(x => x.replace(/.*data-verso="(su|giu)" data-n="(\d+)"/, '$1$2'));
 c.sezione = [sez.split('§')[0], (sez.match(/<button/g) || []).length,
              (sez.match(/data-n="0"[^>]*>Nessuna</g) || []).length,
              ['5%', '10%', '20%'].every(x => sez.split('>' + x + '<').length === 3),
              accesi(sez), sez.split('§')[2],
-             sez.indexOf('🟢 Se BTC sale') > 0 && sez.indexOf('🟢 Se BTC sale') < sez.indexOf('🔴 Se BTC scende'),
+             sez.indexOf('▲</span>Se BTC sale') > 0 && sez.indexOf('▲</span>Se BTC sale') < sez.indexOf('▼</span>Se BTC scende'),
              sez.indexOf('id="p2pNuovoParacaduteSu"') > 0 && sez.indexOf('id="p2pNuovoParacaduteGiu"') > 0];
 p2pNuovoParacadute = 10;              /* la forma di prima: un numero, nei due versi */
 const sez10 = sezioneParacaduteNuovoP2P(false);
@@ -206082,22 +206131,24 @@ console.log(JSON.stringify(c));
            spento, spento], c.get("frasi"))
     prova("...corta: nessuna passa i cento caratteri", True,
           all(len(x) <= 100 for x in c.get("frasi") or ["x" * 999]))
-    prova("LA SEZIONE: «🪂 Paracadute» con DUE RIGHE, «🟢 Se BTC sale» sopra e «🔴 Se BTC "
+    # EMENDATA (11 dic 2026, cantiere p2p-scena): a CIELO come il salvadanaio —
+    # titolo «Paracadute» (il 🪂 e' il disegno), righe ▲/▼ al posto di 🟢/🔴,
+    # binari, e la frase nella nuvoletta col pezzo che conta in grassetto
+    _annulla = "<b>l'ordine si annulla da solo</b>"
+    prova("LA SEZIONE: «Paracadute» con DUE RIGHE, «▲ Se BTC sale» sopra e «▼ Se BTC "
           "scende» sotto, ognuna Nessuna · 5% · 10% · 20% — e di serie e' accesa «Nessuna» "
           "in tutte e due",
-          ["🪂 Paracadute", 8, 2, True, ["su0", "giu0"],
-           '<div class="hint">' + spento + '</div>', True, True], c.get("sezione"))
+          ["Paracadute", 8, 2, True, ["su0", "giu0"], spento, True, True], c.get("sezione"))
     prova("...un numero solo (la forma di prima) accende il 10% nelle due righe, e la frase "
           "lo dice",
-          [["su10", "giu10"], 2, '<div class="hint">Se BTC sale o scende più del 10% da '
-                                 'adesso, l\'ordine si annulla da solo. Senza penalità.</div>'],
+          [["su10", "giu10"], 2, 'Se BTC sale o scende più del 10% da adesso, ' + _annulla
+                                 + '. Senza penalità.'],
           c.get("sezione10"))
     prova("...«sale: Nessuna, scende: 5%» accende quelle due, e la frase dice il verso solo; "
           "«sale 20%, scende 10%» le dice tutte e due",
-          [["su0", "giu5"], '<div class="hint">Se BTC scende più del 5% da adesso, l\'ordine '
-                            'si annulla da solo. Senza penalità.</div>',
-           ["su20", "giu10"], '<div class="hint">Se BTC sale più del 20% o scende più del 10% '
-                              'da adesso, l\'ordine si annulla da solo. Senza penalità.</div>'],
+          [["su0", "giu5"], 'Se BTC scende più del 5% da adesso, ' + _annulla + '. Senza penalità.',
+           ["su20", "giu10"], 'Se BTC sale più del 20% o scende più del 10% da adesso, '
+                              + _annulla + '. Senza penalità.'],
           c.get("sezioneVersi"))
     prova("...con BARATTOZON non c'e', e a leva spenta (o storta) nemmeno", ["", "", "", ""],
           c.get("sezioneNo"))
@@ -240236,6 +240287,137 @@ def prove_ricarica_salvadanaio():
     loop.close()
 
 
+def prove_p2p_scena():
+    """IL FOGLIO «PUBBLICA» DEL P2P IN SCENA (11 dic 2026, cantiere
+    p2p-scena; Andrea: «mi fai in questo stile anche le pagine del
+    peer-to-peer, sia Lightning che on-chain», poi «uguale per tutti i
+    fogli dove ci sono da impostare questi parametri»). Cambia SOLO la
+    grafica: le regole in scene (chi puo' prenderlo, tempo, cauzione,
+    pausa, paracadute, ripubblica), il premio a barra sottile col fumetto,
+    il Rileggi a biglietto, Barattozon con la testata blu e la stessa
+    barra, «Fai un'offerta» in una scena verde; nel tema scuro ogni scena
+    ha le sue tinte scure. Qui: i pezzi puri in node (scena, binario,
+    trattini, fumetto del tempo, tocco del paracadute IN PLACE), i lati
+    delle etichette («Guadagni» sempre a destra per chi vende), le tinte
+    scure, e che gli id e i gestori dei pagamenti siano quelli di prima."""
+    print("\n[il foglio «Pubblica» del P2P in scena: LN, on-chain, Barattozon, offerta]")
+    mini = open(os.path.join(QUI, "miniapp.html"), encoding="utf-8").read()
+    # --- 1) le scene: una per regola, nello stesso foglio per le due reti
+    tipi = {"function sezioneAccessoNuovoP2P(){": "fiducia",
+            "function sezioneTempoPagareNuovoP2P(": "alba",
+            "function sezioneCauzioneNuovoP2P(": "forte",
+            "function sezionePausaNuovoP2P(tab){": "notte",
+            "function sezioneParacaduteNuovoP2P(tab){": "cielo",
+            "function sezioneRipubblicaNuovoP2P(": "giro"}
+    prova("ogni regola ha la sua scena (lilla, alba, oro, notte, cielo, giro)",
+          [True] * 6, ["tipo: '" + t + "'" in pezzo_js(mini, f, "\n}\n") for f, t in tipi.items()])
+    css = mini[mini.index("  /* ══ IL FOGLIO «PUBBLICA» IN SCENA"):mini.index("  /* IL BIGLIETTO del Rileggi */")]
+    prova("NEL TEMA SCURO ogni scena ha le sue tinte (Andrea: «le altre pagine sono un po' "
+          "troppo chiare per quel tema»); la notte della pausa e' la stessa nei due temi",
+          [True] * 6 + [False],
+          ['html[data-tema="scuro"] .p2p-scena-' + t + "{background:" in css
+           for t in ("fiducia", "alba", "forte", "cielo", "giro")]
+          + ['html[data-tema="scuro"] .p2p-off-scena{background:' in css,
+             'html[data-tema="scuro"] .p2p-scena-notte{' in css])
+    # --- 2) le etichette della barra: chi vende guadagna a DESTRA
+    rn = pezzo_js(mini, "function renderNuovoOrdineP2P(){", "\n}\n")
+    per = pezzo_js(mini, "function percorsoTabacchinoP2P(val){", "\n}\n")
+    prova("LE ETICHETTE DEL PREMIO (Andrea: «guadagni sta a destra e vendi prima o lo prendono "
+          "prima a sinistra»): vendo e Barattozon «🏃 … prima» a sinistra e «Guadagni 💰» a "
+          "destra; in «Compra BTC» il verso e' l'opposto, come il cursore",
+          [True, True, True],
+          ["'<span class=\"r\">🏃 Vendi prima</span><span class=\"g\">Guadagni 💰</span>'" in rn,
+           "'<span class=\"g\">💰 Più sats</span><span class=\"r\">Compri prima 🏃</span>'" in rn,
+           '<div class="p2p-sottile-et"><span class="r">🏃 Lo prendono prima</span><span class="g">Guadagni 💰</span></div>' in per])
+    # --- 3) i pagamenti NON si toccano: id e gestori di prima
+    prova("SOLO GRAFICA (Andrea: «non toccare i pagamenti»): gli id e i gestori che leggono "
+          "il foglio sono quelli di prima, nel P2P, in Barattozon e nell'offerta",
+          [True] * 9,
+          ['id="p2pNuovoPremioCursore"' in rn, 'oninput="cambiaPremioP2P(this.value, this)"' in rn,
+           'id="p2pTabPremioCursore"' in per, 'oninput="cambiaPremioTabP2P(this.value, this)"' in per,
+           'id="p2pTabPasso"' in per, 'id="p2pOffPremio"' in mini and 'oninput="premioOffertaScrittoP2P()"' in mini,
+           'id="p2pOffChips"' in mini and 'id="p2pOffRiga"' in mini,
+           'onclick="inviaOffertaP2P(this)"' in mini,
+           "onclick=\"scegliFiltroNuovoP2P(Number(this.dataset.n))\"" in mini])
+    prova("il capo sinistro del tempo e' il primo fermo che si puo' scegliere: on-chain 30 "
+          "minuti, non il 15 del Lightning", True,
+          "fermoMinimoP2P(oc) : 0]) + '</span>'" in pezzo_js(mini, "function sezioneTempoPagareNuovoP2P(", "\n}\n"))
+    # --- 4) il fumetto segue il pallino, nel P2P e in Barattozon
+    prova("IL FUMETTO SEGUE IL PALLINO: lo stile della scena (`--qui`) si riscrive a ogni "
+          "passo del dito, nel P2P e in Barattozon; mai un ridisegno",
+          [True, True, True],
+          ["scena.setAttribute('style', stilePremioP2P(p2pNuovoPremio, p2pLato));"
+           in pezzo_js(mini, "function cambiaPremioP2P(v, da){", "\n}\n"),
+           "scena.setAttribute('style', stilePremioP2P(g.n, 'vendo'));"
+           in pezzo_js(mini, "function cambiaPremioTabP2P(v, da){", "\n}\n"),
+           "';--qui:' + f.qui" in pezzo_js(mini, "function stilePremioP2P(premio, lato){", "\n}\n")])
+    # --- 5) i pezzi puri in node, e il tocco del paracadute in place
+    banco = r"""
+const esc = s => String(s);
+let p2pNuovoParacadute = {su: 0, giu: 0}, RENDER = 0;
+function renderNuovoOrdineP2P(){ RENDER++; }
+function haptic(){}
+const performance = {now: () => 1e9};
+function bottone(n){ const cl = new Set(); return {dataset: {n: String(n)}, aria: '',
+  classList: {toggle: (c, on) => on ? cl.add(c) : cl.delete(c), has: c => cl.has(c)},
+  setAttribute(k, v){ this.aria = v; }}; }
+const BOT = [0, 5, 10, 20].map(bottone);
+let DOM = {p2pNuovoParacaduteSu: {querySelectorAll: () => BOT}, p2pNuovoParacaduteFrase: {innerHTML: ''}};
+function el(id){ return DOM[id] || null; }
+""" + _riga_js(mini, "const P2P_PARACADUTE_SOGLIE = ") + _riga_js(mini, "const P2P_PARACADUTE_SPENTO = ") \
+        + _riga_js(mini, "const P2P_POLLICE = ") \
+        + pezzo_js(mini, "const P2P_MINUTI_PAGARE_FERMI = ", "\n})();\n") + "\n})();\n" \
+        + "".join(_fn_js(mini, f) for f in (
+            "function scenaNuovoP2P(o){", "function binarioNuovoP2P(o){",
+            "function trattiniPercorsoTabP2P(passo){", "function bordoPremioP2P(frazione){",
+            "function quiTempoPagareP2P(k){", "function sogliaParacaduteP2P(n){",
+            "function versiParacaduteP2P(v){", "function haParacaduteP2P(v){",
+            "function versiFraseParacaduteP2P(v){", "function fraseParacaduteP2P(v){",
+            "function fraseParacaduteScenaP2P(v){", "function scegliParacaduteNuovoP2P(verso, n){")) + r"""
+const c = {};
+c.scena = [scenaNuovoP2P({tipo: 'cielo', titolo: 'T', corpo: '<x>', esito: 'E', esitoId: 'f'}),
+           scenaNuovoP2P({tipo: 'notte', titolo: 'P', corpo: '<y>'})];
+c.bin = binarioNuovoP2P({id: 'b', cls: 'su', etichetta: 'E', voci: [{on: true, zero: true, attr: 'data-n="0"', testo: 'Nessuna'},
+                                                                    {on: false, attr: 'data-n="5"', testo: '5%'}]});
+c.trattini = [1, 3, 5].map(p => (trattiniPercorsoTabP2P(p).match(/class="on"/g) || []).length)
+  .concat([(trattiniPercorsoTabP2P(2).match(/<i/g) || []).length]);
+c.qui = [quiTempoPagareP2P(0) === bordoPremioP2P(0),
+         quiTempoPagareP2P(P2P_MINUTI_PAGARE_FERMI.length - 1) === bordoPremioP2P(1),
+         quiTempoPagareP2P(-3) === bordoPremioP2P(0), quiTempoPagareP2P(999) === bordoPremioP2P(1)];
+scegliParacaduteNuovoP2P('su', 10);
+c.tocco = [RENDER, BOT.map(b => b.classList.has('on')), BOT.map(b => b.aria),
+           DOM.p2pNuovoParacaduteFrase.innerHTML, JSON.stringify(p2pNuovoParacadute)];
+DOM = {};
+scegliParacaduteNuovoP2P('giu', 5);
+c.senza = [RENDER, JSON.stringify(p2pNuovoParacadute)];
+console.log(JSON.stringify(c));
+"""
+    c = _node_banco(banco)
+    if c is None:
+        prova("i pezzi della scena girano in node", True, False)
+        return
+    prova("la scena: il riquadro col suo tipo, la decorazione muta, il titolo, il corpo, la "
+          "nuvoletta con l'id (anche vuota, se ha un id); senza esito niente nuvoletta",
+          ['<div class="p2p-sez p2p-scena p2p-scena-cielo"><div class="p2p-scena-deco" aria-hidden="true">'
+           '</div><div class="p2p-scena-t"><span>T</span></div><x><div class="p2p-scena-esito" id="f">E</div></div>',
+           False],
+          [c["scena"][0], "p2p-scena-esito" in c["scena"][1]])
+    prova("il binario: un gruppo con l'etichetta, i tasti con lo stato detto al lettore vocale",
+          '<div class="p2p-bin su" id="b" role="group" aria-label="E"><button type="button" '
+          'class="p2p-bin-v zero on" aria-pressed="true" data-n="0">Nessuna</button><button '
+          'type="button" class="p2p-bin-v" aria-pressed="false" data-n="5">5%</button></div>', c["bin"])
+    prova("BARATTOZON: i quattro trattini della testata, pieni fino al passo, tutti a passi fatti",
+          [1, 3, 4, 4], c["trattini"])
+    prova("il fumetto del tempo sta sul pallino ai due capi, anche fuori scala",
+          [True, True, True, True], c["qui"])
+    prova("IL TOCCO DEL PARACADUTE NON RIDISEGNA IL FOGLIO (come il salvadanaio): gira il "
+          "tasto, il lettore vocale lo sa, la frase si riscrive col grassetto",
+          [0, [False, False, True, False], ["false", "false", "true", "false"],
+           "Se BTC sale più del 10% da adesso, <b>l'ordine si annulla da solo</b>. Senza penalità.",
+           '{"su":10,"giu":0}'], c["tocco"])
+    prova("...e senza i pezzi a schermo ripiega sul ridisegno, con la scelta salvata",
+          [1, '{"su":10,"giu":5}'], c["senza"])
+
 def prove_salvadanaio_paracadute():
     """IL PARACADUTE DEL SALVADANAIO (10 dic 2026, cantiere salvadanaio-
     paracadute; testi approvati da Andrea). Sul banco il blocco VERO dal
@@ -249555,7 +249737,6 @@ def prove_tempo_pagare_p2p():
                "function tempoPagarePossibileP2P(lato, metodi, oc){",
                "function minutiPagareFoglioP2P(scelta, lato, metodi, oc, attivo, veloci){",
                "function fermoDaMinutiP2P(min){", "function pienoTempoPagareP2P(k){",
-               "function ombreTempoPagareP2P(){",
                "function quotaTempoP2P(min){",
                "function anelloTempoP2P(quota, id){",
                "function prendiMinutiPagareP2P(m){", "function minutiPagareOrdineP2P(o){",
@@ -249595,10 +249776,6 @@ out.fermi = [P2P_MINUTI_PAGARE_FERMI.length, P2P_MINUTI_PAGARE_FERMI[0], P2P_MIN
   P2P_MINUTI_PAGARE_FERMI.every(m => minutiPagareSceltaP2P(m) === m),
   P2P_MINUTI_PAGARE_FERMI.every((m, i, a) => !i || a[i - 1] < m), fermoDaMinutiP2P(1440), fermoDaMinutiP2P(65)];
 out.pieno = [0, 33, 3, -4, 99, 'x'].map(pienoTempoPagareP2P);
-{ const om = ombreTempoPagareP2P(), tutte = P2P_MINUTI_PAGARE_FERMI.map(minutiPagareDetteP2P);
-  const dentro = (om.match(/<span class="ombra" aria-hidden="true">[^<]*<\/span>/g) || []);
-  out.ombre = [tutte.every(t => om.indexOf('>' + t + '<') >= 0), dentro.length, new Set(tutte).size,
-    om.indexOf('>2 ore e 30 minuti<') >= 0]; }
 out.veloci = [metodoVeloceP2P('SEPA Instant'), metodoVeloceP2P('USDT (Tron)'), metodoVeloceP2P('ETH (Ethereum) 0.01'),
   metodoVeloceP2P('USDe (Base)'), metodoVeloceP2P('SEPA'), metodoVeloceP2P('Wise'), metodoVeloceP2P('Revolut', ['Satispay'])];
 out.coi = [minutiCoiMetodiP2P(60, ['SEPA Instant', 'Satispay']), minutiCoiMetodiP2P(60, ['SEPA Instant', 'SEPA']),
@@ -249670,31 +249847,38 @@ console.log(JSON.stringify(out));
     prova("IL TRATTO ARANCIO del cursore disegnato dalla pagina: 0% al primo fermo, 100% "
           "all'ultimo, in mezzo la sua parte; fuori o storto, ai capi", [0, 100, 9.1, 0, 100, 0],
           o["pieno"])
-    css = mini[mini.index("  .p2p-orologio input[type=range]{"):mini.index("  .p2p-orologio.fermo .p2p-orologio-val{")]
+    # EMENDATA (11 dic 2026, cantiere p2p-scena): il cursore del tempo e' la
+    # barra SOTTILE dell'alba (`.p2p-sottile`), gemella di quella del premio;
+    # le regole del pollice restano le stesse, scritte una volta per tutte e due
+    css = mini[mini.index("  .p2p-premio-scena input[type=range],.p2p-sottile input[type=range]{"):
+               mini.index("  .p2p-sottile.fermo{opacity")]
     prova("IL POLLICE NATIVO NON C'E' PIU' (Andrea: «se tengo premuto e striscio il pallino "
           "c'e' questo bug»): `appearance:none`, pista e pallino della pagina sui due motori, "
           "niente `accent-color`, e `--pieno` scritto al disegno E a ogni passo del dito",
           [True, True, True, True, False, True, True],
           ["-webkit-appearance:none;appearance:none" in css,
-           "::-webkit-slider-thumb{" in css and "::-moz-range-thumb{" in css,
-           "::-webkit-slider-runnable-track{" in css and "::-moz-range-track{" in css,
+           ".p2p-sottile input[type=range]::-webkit-slider-thumb{" in css
+           and ".p2p-sottile input[type=range]::-moz-range-thumb{" in css,
+           ".p2p-sottile input[type=range]::-webkit-slider-runnable-track{" in css
+           and ".p2p-sottile input[type=range]::-moz-range-track{" in css,
            "var(--pieno,0%)" in css,
            "accent-color" in css,
-           "' style=\"--pieno:' + pienoTempoPagareP2P(fermoDaMinutiP2P(min)) + '%\"'" in mini,
+           "' style=\"--pieno:' + pienoTempoPagareP2P(k) + '%\"'" in mini,
            "cur0.style.setProperty('--pieno', pienoTempoPagareP2P(k) + '%');" in mini])
-    cval = mini[mini.index("  .p2p-orologio-val{"):mini.index("  /* IL POLLICE LO DISEGNA LA PAGINA")]
+    cval = mini[mini.index("  .p2p-sottile-cifra,.p2p-premio-scena .p2p-premio-val{"):
+                mini.index("  .p2p-sottile-cifra,.p2p-premio-scena .p2p-premio-cifra{")]
+    _tp = pezzo_js(mini, "function sezioneTempoPagareNuovoP2P(", "\n}\n")
     prova("LA SCRITTA NON SPOSTA IL CURSORE (Andrea, dal video: «quando tengo premuto il "
-          "cursore e lo muovo mi fa questi scatti»): nella cella della scritta stanno, "
-          "invisibili, le scritte di TUTTI i fermi (una volta sola ciascuna, la piu' lunga "
-          "compresa), impilate in una griglia senza a capo; la scritta viva e' uno span con "
-          "l'id che il dito riscrive, e le ombre arrivano col disegno",
-          [True, 34, 34, True, True, True, True, True],
-          o["ombre"] + ["display:grid" in cval,
-                        ".p2p-orologio-val>span{grid-area:1/1;white-space:nowrap}" in cval,
-                        ".p2p-orologio-val>.ombra{visibility:hidden}" in cval,
-                        "'<div class=\"p2p-orologio-val\"><span id=\"p2pTempoPagareVal\">' + "
-                        "minutiPagareDetteP2P(min) + '</span>'\n      + ombreTempoPagareP2P() + '</div>'"
-                        in mini])
+          "cursore e lo muovo mi fa questi scatti»). EMENDATA (11 dic 2026, p2p-scena): la "
+          "scritta e' un fumetto SOPRA la barra (`position:absolute`, mai a capo) e il cursore "
+          "prende tutta la riga, quindi la sua larghezza non conta piu'; la scritta viva resta "
+          "lo span con l'id che il dito riscrive, e il fumetto segue il pallino con `--qui`",
+          [True, True, True, True, True, True],
+          ["position:absolute" in cval, "left:clamp(30px, var(--qui,50%), calc(100% - 30px))" in cval,
+           "white-space:nowrap" in mini[mini.index("  .p2p-sottile-cifra,.p2p-premio-scena .p2p-premio-cifra{"):][:400],
+           "display:block;width:100%" in css,
+           "'<span class=\"p2p-sottile-cifra\" id=\"p2pTempoPagareVal\">' + minutiPagareDetteP2P(min) + '</span>'" in _tp,
+           "orol.style.setProperty('--qui', quiTempoPagareP2P(k))" in mini])
     prova("i metodi veloci della pagina, coi ripieghi e con la lista del server",
           [True, True, True, True, False, False, False], o["veloci"])
     prova("con un metodo lento il tempo resta 24 ore, e la nota li nomina",
@@ -251829,6 +252013,7 @@ def prove_pubblica_passi():
         _fn_js(mini, "function passiViviNuovoP2P(){"),
         _fn_js(mini, "function foglioAPassiP2P(box, gruppi, compro, val, valCoin){"),
         _fn_js(mini, "function riepilogoNuovoP2P(compro, val, valCoin){"),
+        _fn_js(mini, "function regoleRileggiP2P(){"),
         _fn_js(mini, "function passoDelCampoNuovoP2P(id){"),
         _fn_js(mini, "function indietroNuovoP2P(){"),
         _fn_js(mini, "function avantiNuovoP2P(){"),
@@ -251847,7 +252032,8 @@ function nodo(tag, classi){
     closest(q){ let p = n; while (p) { if (q === '[data-scheda]' && p.getAttribute('data-scheda') !== null) return p; p = p.parentElement; } return null; }};
   Object.defineProperty(n, 'innerHTML', {get(){ return n._html || ''; }, set(h){
     n._html = h;
-    const conti = (String(h).match(/<div class="p2p-sez"/g) || []).length;
+    /* (11 dic 2026, p2p-scena) anche una scena (`p2p-sez p2p-scena …`) e il biglietto del Rileggi */
+    const conti = (String(h).match(/<div class="p2p-(?:sez|biglietto)[" ]/g) || []).length;
     n.children = []; n.content = {children: []};
     for (let i = 0; i < conti; i++) { const f = nodo('div', ['p2p-sez']); f._html = h; f.parentElement = n; n.children.push(f); n.content.children.push(f); }
   }});
@@ -251972,12 +252158,17 @@ console.log(JSON.stringify({p1, p2, p3, p4, r5a, r5b, r5c, a1, a2, a3, a4, a5, a
           ["rileggi", 2, "cosa,quanto,rileggi"], [o["p3"]["vedi"], o["p3"]["passo"], o["p3"]["passi"]])
     prova("se i conti non tornano il foglio resta intero, come prima, senza segni",
           [False, False, 0], [o["p4"]["ok"], o["p4"]["classe"], o["p4"]["segni"]])
+    # EMENDATA (11 dic 2026, cantiere p2p-scena): A BIGLIETTO — in testa la
+    # cifra grande e «Vendi Bitcoin · ricevi in euro» (o «Compri … invii»),
+    # sotto le righe; le regole del passo 3 le aggiunge `regoleRileggiP2P`
+    # solo dove il foglio le mostra (qui nessuna: le leve non ci sono)
     prova("il riepilogo: «Vendi/Ricevi» o «Compri/Invii», l'importo (col massimo se c'e' "
           "l'intervallo), i metodi, il prezzo e chi può prenderlo",
           [True, True, True, True, True],
-          ["Vendi|" in o["r5a"].replace("</span><b>", "|") and "Ricevi|50 €" in o["r5a"].replace("</span><b>", "|")
+          ['<div class="p2p-big-cifra">50 €</div>' in o["r5a"]
+           and "Vendi Bitcoin · ricevi in euro" in o["r5a"]
            and "Mercato, 0%" in o["r5a"] and "Chi può prenderlo</span><b>Tutti" in o["r5a"],
-           "Compri</span>" in o["r5b"] and "Invii</span><b>50 € – 100 €!" in o["r5b"],
+           "Compri Bitcoin · invii in euro" in o["r5b"] and '<div class="p2p-big-cifra">50 € – 100 €!</div>' in o["r5b"],
            "Mercato, +2%" in o["r5b"] and "3+ scambi" in o["r5b"],
            "Prezzo fisso, 70000 sats" in o["r5c"] and "– 100" not in o["r5c"],
            "Metodo</span><b>SEPA" in o["r5a"] and "Rileggi prima di pubblicare" in o["r5a"]])
@@ -256894,7 +257085,7 @@ CATEGORIE = {
     paycode_riconosciuto paycode_ripresa paycode_testi p2p_avvisi_libro
     p2p_orologio p2p_tutti_i_relay p2p_ascolto p2p_esito_notifiche
     p2p_silenzi p2p_avvisi_precisi p2p_recapito_passo p2p_motore
-    p2p_stati p2p_chat p2p_pubblica p2p_velo_pubblica p2p_barattozon
+    p2p_stati p2p_chat p2p_pubblica p2p_scena p2p_velo_pubblica p2p_barattozon
     p2p_paycode bz_passi_garanzia premio_barattozon convenienza_vera barattozon_mercato
     scadenza_barattozon foglio_coperto passi_barattozon_fogli
     importo_foglio pubblica_metodo_prima libro_vuoto_monete revolut_tre_modi eth_xmr usde p2p_monete_ritocchi p2p_monete_scelta
@@ -259686,6 +259877,7 @@ def main():
     prove_incentivi_salvadanaio,
     prove_ricarica_salvadanaio,
     prove_salvadanaio_paracadute,
+    prove_p2p_scena,
     prove_sbaratto_usdt,
     prove_link_pagamento,
     prove_non_hai_sats_onchain,

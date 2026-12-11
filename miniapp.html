@@ -5445,52 +5445,6 @@
   .p2p-rileggi-riga span{color:var(--ink-soft)}
   .p2p-rileggi-riga b{text-align:right;overflow-wrap:anywhere}
   .p2p-box.p2p-tempo-pagare.scaduto .p2p-anello .pieno{stroke:var(--ink-soft)}
-  .p2p-orologio{display:flex;align-items:center;gap:12px}
-  .p2p-orologio .p2p-anello{width:44px;height:44px}
-  .p2p-orologio-val{flex:0 0 auto;min-width:92px;font-weight:800;font-size:15px;
-    color:var(--sats-text);font-variant-numeric:tabular-nums;display:grid}
-  /* LA SCRITTA NON SPOSTA IL CURSORE (19 nov 2026, cantiere cursore-
-     trascinato; Andrea, dal video: «quando tengo premuto il cursore e lo
-     muovo mi fa questi scatti, non dovrebbe farlo»). La scritta cambiava
-     larghezza col tempo scelto («15 minuti» corta, «2 ore e 30 minuti»
-     lunga) e il cursore, che prende il resto della riga, scivolava di
-     lato SOTTO IL DITO: il dito fermo cadeva su un altro fermo, e in
-     mezzo rimbalzava a 15 minuti. Ora tutte le scritte possibili stanno
-     impilate nella stessa cella, invisibili (`.ombra`): la cella e'
-     larga quanto la piu' lunga col font vero del telefono, e quella che
-     si vede ci cambia dentro senza muovere niente. */
-  .p2p-orologio-val>span{grid-area:1/1;white-space:nowrap}
-  .p2p-orologio-val>.ombra{visibility:hidden}
-  /* IL POLLICE LO DISEGNA LA PAGINA (18 nov 2026, cantiere cursore-tempo;
-     Andrea: «se tengo premuto e striscio il pallino c'e' questo bug»,
-     «c'e' anche senza registrare lo schermo»). Col cursore NATIVO
-     (`accent-color`) la WebView Android di Telegram, a dito trascinato,
-     dipingeva un secondo pallino grigio staccato che seguiva il dito
-     sopra il testo; col tocco secco no. `appearance:none` toglie di
-     mezzo il disegno del sistema: binario e pallino sono nostri, come
-     nel cursore del Paracadute, e il tratto pieno arancio lo dice
-     `--pieno`, scritto da `pienoTempoPagareP2P` a ogni passo. */
-  .p2p-orologio input[type=range]{flex:1 1 auto;min-width:0;margin:0;padding:0;
-    height:26px;background:none;-webkit-appearance:none;appearance:none;cursor:pointer;
-    -webkit-tap-highlight-color:transparent;touch-action:pan-y}
-  .p2p-orologio input[type=range]:focus{outline:none}
-  .p2p-orologio input[type=range]::-webkit-slider-runnable-track{
-    height:6px;border-radius:999px;border:0;
-    background:linear-gradient(to right, var(--sats) 0 var(--pieno,0%),
-      rgba(128,128,128,.35) var(--pieno,0%) 100%)}
-  .p2p-orologio input[type=range]::-moz-range-track{
-    height:6px;border-radius:999px;border:0;
-    background:linear-gradient(to right, var(--sats) 0 var(--pieno,0%),
-      rgba(128,128,128,.35) var(--pieno,0%) 100%)}
-  .p2p-orologio input[type=range]::-webkit-slider-thumb{
-    -webkit-appearance:none;width:20px;height:20px;border-radius:999px;
-    margin-top:-7px;background:var(--sats);border:0;
-    box-shadow:0 1px 3px rgba(0,0,0,.28)}
-  .p2p-orologio input[type=range]::-moz-range-thumb{
-    width:20px;height:20px;border-radius:999px;background:var(--sats);border:0;
-    box-shadow:0 1px 3px rgba(0,0,0,.28)}
-  .p2p-orologio.fermo input[type=range]{opacity:.45;cursor:default}
-  .p2p-orologio.fermo .p2p-orologio-val{color:var(--ink-soft)}
   /* il bollino della card nel libro: solo coi tempi sotto le 24 ore */
   .p2p-bollino-tempo{display:inline-block;font-size:11px;font-weight:800;line-height:1;
     padding:4px 7px;border-radius:999px;background:var(--sats-soft);color:var(--sats-text);
@@ -8338,6 +8292,24 @@
      P2P normale (`.p2p-premio*`), qui basta dare aria al campo a mano,
      che col segno e il decimale e' piu' lungo di un intero */
   .p2p-tappa .p2p-premio-val{min-width:64px}
+  /* BARATTOZON IN SCENA (11 dic 2026, cantiere p2p-scena): la testata in
+     un biglietto blu notte coi trattini dei passi (l'arancio di Amazon),
+     e gli aiuti delle tappe in nuvolette. Le nuvolette danno SOLO fondo e
+     forma: misura, peso e colore restano quelli del foglio (la frase
+     rossa veste come l'aiuto, seconda correzione di Andrea, 6 ott). Il
+     tondo del numero resta quello di «Come funziona» (stessa decisione). */
+  .p2p-bz-testa{position:relative;border-radius:18px;padding:14px 14px 12px;margin:12px 0 4px;
+    background:linear-gradient(160deg,#191D29 0%,#232A3D 70%,#2B3450 100%);color:#fff}
+  .p2p-bz-passi{display:flex;gap:6px;margin:0 0 10px}
+  .p2p-bz-passi i{flex:1;height:5px;border-radius:5px;background:rgba(255,255,255,.18)}
+  .p2p-bz-passi i.on{background:#FF9900}
+  .p2p-bz-testa .p2p-percorso-testa{background:none;padding:0;margin:0;color:#fff;
+    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:19px;line-height:1.25}
+  .p2p-bz-testa .hint{background:rgba(255,255,255,.1);border-radius:14px;padding:10px 12px;margin:10px 0 0;
+    color:#DDE2EE;line-height:1.45}
+  .p2p-tappa .hint{background:rgba(255,255,255,.75);border-radius:14px;padding:10px 12px;margin-top:10px}
+  html[data-tema="scuro"] .p2p-tappa .hint{background:rgba(255,255,255,.07)}
+  .p2p-tappa .hint[hidden],.p2p-tappa .hint:empty{display:none}
   .p2p-paycode,.p2p-controllo,.p2p-recapito{background:var(--chip-bg);border-radius:16px;padding:14px;margin:12px 0}
   .p2p-paycode-tit{font-weight:800;font-size:14px;margin-bottom:8px}
   .p2p-paycode-cod{display:flex;align-items:center;gap:10px;margin:6px 0 10px}
@@ -8617,6 +8589,226 @@
   .p2p-glifo{font-size:20px;font-weight:700;line-height:1}
   .p2p-ico .velo{fill:currentColor;fill-opacity:.12}
   .p2p-sez-corpo{flex:1 1 auto;min-width:0}
+  /* ══ IL FOGLIO «PUBBLICA» IN SCENA (11 dic 2026, cantiere p2p-scena; cerca
+     «LE REGOLE IN SCENA»): titoli grandi come il salvadanaio, il premio a
+     barra sottile col fumetto, le regole in scene. Ogni scena ha le sue
+     tinte in variabili (--sc-*): di giorno chiare, di sera scure (Andrea:
+     «le altre pagine sono un po' troppo chiare per quel tema»); la notte
+     della pausa e' uguale nei due temi ══ */
+  #p2pNuovoCorpo .p2p-sez{border-radius:18px;padding:16px 14px 14px}
+  #p2pNuovoCorpo .p2p-sez-tit{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:18px;color:var(--ink);
+    line-height:1.25;margin-bottom:8px}
+  #p2pNuovoCorpo .p2p-sez-sotto{font-size:12.5px;font-weight:600;color:var(--ink-soft);margin:-4px 0 8px}
+  .p2p-scena{position:relative;overflow:hidden;color:var(--sc-ink);
+    --sc-ink:#23282C;--sc-soft:#3A3C42;--sc-bin:rgba(255,255,255,.72);--sc-esito:rgba(255,255,255,.82);
+    --sc-esito-ink:#5B5648;--sc-esito-forte:#23282C;--sc-on:#23282C;--sc-on-ombra:rgba(35,40,44,.3)}
+  #p2pNuovoCorpo .p2p-scena{padding:16px 14px 14px}
+  html[data-tema="scuro"] .p2p-scena{--sc-ink:#F1E8D5;--sc-soft:#E2D9C6;--sc-bin:rgba(255,255,255,.08);
+    --sc-esito:rgba(255,255,255,.08);--sc-esito-ink:#D9CFBA;--sc-esito-forte:#FFF6E4;--sc-on:#F1E8D5;--sc-on-ombra:rgba(0,0,0,.35)}
+  .p2p-scena-deco{position:absolute;inset:0;pointer-events:none}
+  .p2p-scena-t{position:relative;display:flex;align-items:center;gap:10px;font-family:'Baloo 2',sans-serif;
+    font-weight:800;font-size:19px;line-height:1.2;color:var(--sc-ink);padding-right:64px}
+  .p2p-scena-t > span{min-width:0}
+  .p2p-scena-r{position:relative;display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;
+    color:var(--sc-soft);margin:14px 0 7px}
+  .p2p-scena-fr{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+    color:#fff;font-size:11px;flex:none}
+  .p2p-scena-fr.su{background:#1B8B54}
+  .p2p-scena-fr.giu{background:#C33A1A}
+  .p2p-scena-ico{position:absolute;right:18px;top:10px;font-size:44px;line-height:1;
+    filter:drop-shadow(0 6px 6px rgba(35,40,44,.18))}
+  .p2p-scena-esito{position:relative;background:var(--sc-esito);border-radius:14px;padding:10px 12px;margin:14px 0 0;
+    font-size:12.5px;font-weight:600;color:var(--sc-esito-ink);line-height:1.45}
+  .p2p-scena-esito b{color:var(--sc-esito-forte)}
+  /* il binario a pillola */
+  .p2p-bin{position:relative;display:flex;gap:2px;background:var(--sc-bin);border-radius:999px;padding:4px;
+    box-shadow:inset 0 1px 2px rgba(35,40,44,.08)}
+  .p2p-bin-v{flex:1 1 0;min-width:0;font:inherit;font-weight:800;font-size:14px;text-align:center;padding:9px 0;
+    min-height:40px;border:0;border-radius:999px;background:none;color:var(--sc-soft);cursor:pointer;white-space:nowrap;
+    -webkit-tap-highlight-color:transparent;transition:background-color .2s ease,color .2s ease,box-shadow .2s ease}
+  .p2p-bin-v.zero{flex-grow:1.35}
+  .p2p-bin-v.on{background:var(--sc-on);color:var(--card);box-shadow:0 3px 8px var(--sc-on-ombra)}
+  .p2p-bin-v:focus-visible{outline:2px solid var(--sats);outline-offset:2px}
+  .p2p-bin.su .p2p-bin-v.on:not(.zero),.p2p-bin.verde .p2p-bin-v.on:not(.zero){background:#1B8B54;color:#fff;
+    box-shadow:0 3px 8px rgba(27,139,84,.35)}
+  .p2p-bin.giu .p2p-bin-v.on:not(.zero){background:#C33A1A;color:#fff;box-shadow:0 3px 8px rgba(195,58,26,.35)}
+  .p2p-bin.viola .p2p-bin-v.on{background:#5B3FA0;color:#fff;box-shadow:0 3px 8px rgba(91,63,160,.35)}
+  .p2p-bin.oro .p2p-bin-v.on:not(.zero){background:#B4530A;color:#fff;box-shadow:0 3px 8px rgba(180,83,10,.35)}
+  /* CHI PUO' PRENDERLO: lilla */
+  .p2p-scena-fiducia{background:linear-gradient(180deg,#EDE6F7 0%,#F2EDF2 50%,#F3F0E6 100%)}
+  html[data-tema="scuro"] .p2p-scena-fiducia{background:linear-gradient(180deg,#30264A 0%,#2E2535 55%,#2C2517 100%)}
+  /* TEMPO PER PAGARE: l'alba */
+  .p2p-scena-alba{background:linear-gradient(180deg,#FCE3C4 0%,#FBEEDC 50%,#F7F3EA 100%)}
+  html[data-tema="scuro"] .p2p-scena-alba{background:linear-gradient(180deg,#4A2C12 0%,#3A2A16 55%,#2C2517 100%)}
+  .p2p-scena-sole{position:absolute;right:-26px;top:-30px;width:120px;height:120px;border-radius:50%;
+    background:radial-gradient(circle,#FFD18A 0 38%,rgba(255,209,138,.35) 39% 60%,transparent 61%)}
+  html[data-tema="scuro"] .p2p-scena-sole{opacity:.45}
+  .p2p-scena-t .p2p-anello{width:40px;height:40px;color:#F3E4CF}
+  html[data-tema="scuro"] .p2p-scena-t .p2p-anello{color:#F1E8D5}
+  /* CAUZIONE: oro */
+  .p2p-scena-forte{background:linear-gradient(180deg,#F7E7C9 0%,#F6EEDC 50%,#F3F0E6 100%)}
+  html[data-tema="scuro"] .p2p-scena-forte{background:linear-gradient(180deg,#46361A 0%,#382D19 55%,#2C2517 100%)}
+  /* PAUSA: la notte, nei due temi */
+  .p2p-scena-notte{background:linear-gradient(180deg,#1F2A48 0%,#2C3A63 60%,#3B4A75 100%);
+    --sc-ink:#fff;--sc-soft:#E5E8F2}
+  .p2p-scena-luna{position:absolute;right:24px;top:14px;width:44px;height:44px;border-radius:50%;
+    box-shadow:-10px 6px 0 0 #FCE7B2;transform:rotate(-20deg)}
+  .p2p-scena-notte .p2p-scena-deco i{position:absolute;width:3px;height:3px;border-radius:50%;background:#fff;opacity:.7}
+  .p2p-scena-notte .p2p-scena-deco i:nth-of-type(1){left:40%;top:12px}
+  .p2p-scena-notte .p2p-scena-deco i:nth-of-type(2){left:58%;top:30px;opacity:.45}
+  .p2p-scena-notte .p2p-scena-deco i:nth-of-type(3){left:70%;top:10px}
+  .p2p-scena-notte .p2p-scena-deco i:nth-of-type(4){left:12%;top:10px;opacity:.5}
+  .p2p-scena-notte .p2p-scena-deco i:nth-of-type(5){left:30%;top:46px;opacity:.4}
+  .p2p-scena-notte .p2p-scena-deco i:nth-of-type(6){left:66%;top:52px;opacity:.6}
+  .p2p-scena-notte .p2p-scena-deco i:nth-of-type(7){left:86%;top:70px;opacity:.4}
+  .p2p-scena-notte .p2p-pausa-riga{position:relative;margin:12px 0 0}
+  .p2p-scena-notte .p2p-pausa-riga .p2p-pausa,
+  .p2p-scena-notte .p2p-pausa-riga .p2p-pausa.libera{background:rgba(255,255,255,.12);color:#E5E8F2;
+    border-radius:14px;padding:10px 12px;font-size:12.5px;font-weight:600;margin:0 0 10px}
+  .p2p-scena-notte .p2p-pausa-riga .hint{color:#C9D0E4}
+  /* il tasto resta col suo vestito (ghost, «i colori no»): solo largo tutto */
+  .p2p-scena-notte .p2p-pausa-riga .btn{width:100%}
+  /* PARACADUTE: il cielo, come il salvadanaio; di sera il cielo di notte fonda */
+  .p2p-scena-cielo{background:linear-gradient(180deg,#CFE4F6 0%,#E4EFF4 45%,#F3F0E6 100%)}
+  html[data-tema="scuro"] .p2p-scena-cielo{background:linear-gradient(180deg,#1D3550 0%,#22303A 55%,#2C2517 100%)}
+  .p2p-scena-nuv{position:absolute;background:#fff;border-radius:999px;opacity:.85}
+  html[data-tema="scuro"] .p2p-scena-nuv{opacity:.16}
+  .p2p-scena-nuv::before,.p2p-scena-nuv::after{content:'';position:absolute;background:#fff;border-radius:50%}
+  .p2p-scena-nuv.n1{width:70px;height:18px;top:22px;left:44%}
+  .p2p-scena-nuv.n1::before{width:30px;height:30px;top:-14px;left:12px}
+  .p2p-scena-nuv.n1::after{width:22px;height:22px;top:-9px;left:36px}
+  .p2p-scena-nuv.n2{width:50px;height:13px;top:58px;right:18px;opacity:.6}
+  html[data-tema="scuro"] .p2p-scena-nuv.n2{opacity:.1}
+  .p2p-scena-nuv.n2::before{width:22px;height:22px;top:-10px;left:10px}
+  .p2p-scena-scia{position:absolute;right:62px;top:60px;width:70px;height:40px;border-left:2px dashed rgba(35,40,44,.15);
+    border-radius:50%;transform:rotate(30deg)}
+  html[data-tema="scuro"] .p2p-scena-scia{border-left-color:rgba(255,255,255,.18)}
+  .p2p-scena-cielo .p2p-scena-ico{right:22px;top:6px;font-size:56px;transform:rotate(-10deg);transform-origin:50% 10%}
+  @media (prefers-reduced-motion: no-preference){
+    .p2p-scena-cielo .p2p-scena-ico{animation:sdParaDondola 4.5s ease-in-out infinite}
+  }
+  /* RIPUBBLICA: il giro verde */
+  .p2p-scena-giro{background:linear-gradient(180deg,#D9F0E3 0%,#E9F4EC 50%,#F3F0E6 100%)}
+  html[data-tema="scuro"] .p2p-scena-giro{background:linear-gradient(180deg,#183D2B 0%,#22332A 55%,#2C2517 100%)}
+  span.p2p-scena-giro{position:absolute;right:18px;top:12px;width:56px;height:56px;border-radius:50%;
+    border:3px dashed rgba(27,139,84,.45);display:flex;align-items:center;justify-content:center;font-size:26px;background:none}
+  /* LA BARRA SOTTILE COL FUMETTO (premio e tempo) */
+  .p2p-premio-scena,.p2p-sottile{position:relative;padding:46px 2px 0;margin:2px 0 0}
+  .p2p-sottile-et{display:flex;justify-content:space-between;font-size:10.5px;font-weight:900;letter-spacing:.09em;
+    text-transform:uppercase;margin:0 0 4px}
+  .p2p-sottile-et .r{color:#C33A1A}
+  .p2p-sottile-et .g{color:#157347}
+  html[data-tema="scuro"] .p2p-sottile-et .r{color:#F37456}
+  html[data-tema="scuro"] .p2p-sottile-et .g{color:#4FC48A}
+  .p2p-sottile-tempo .p2p-sottile-et{color:#B4530A}
+  html[data-tema="scuro"] .p2p-sottile-tempo .p2p-sottile-et{color:#FFB25C}
+  .p2p-sottile-capi{position:relative;height:16px;margin:6px 0 0;font-size:12px;font-weight:800;color:var(--muted)}
+  .p2p-sottile-capi span{position:absolute;top:0}
+  .p2p-sottile-capi span:first-child{left:0}
+  .p2p-sottile-capi span:last-child{right:0}
+  .p2p-sottile-capi .z{left:var(--zero,50%);transform:translateX(-50%)}
+  .p2p-scena .p2p-sottile-capi{color:var(--sc-soft);opacity:.75}
+  /* il fumetto: scuro di giorno, chiaro di sera */
+  .p2p-sottile-cifra,.p2p-premio-scena .p2p-premio-val{position:absolute;top:0;z-index:1;
+    left:clamp(30px, var(--qui,50%), calc(100% - 30px));transform:translateX(-50%);
+    transition:left .06s linear;min-width:0}
+  .p2p-sottile-cifra,.p2p-premio-scena .p2p-premio-cifra{display:inline-flex;align-items:center;gap:6px;
+    padding:7px 12px 5px;border:0;border-radius:12px;background:#23282C;color:#fff;white-space:nowrap;
+    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:19px;line-height:1;min-width:0;pointer-events:none}
+  .p2p-premio-scena .p2p-premio-cifra{pointer-events:auto;cursor:pointer}
+  .p2p-sottile-cifra::after,.p2p-premio-scena .p2p-premio-val::after{content:'';position:absolute;left:50%;bottom:-5px;
+    margin-left:-5px;border:5px solid transparent;border-bottom:0;border-top-color:#23282C}
+  .p2p-premio-scena .p2p-premio-cifra.affare{color:#7EE2A8}
+  .p2p-premio-scena .p2p-premio-cifra.avviso{color:#FFB199}
+  .p2p-premio-scena .p2p-premio-matita{position:static;width:18px;height:18px;background:rgba(255,255,255,.18);box-shadow:none}
+  .p2p-premio-scena .p2p-premio-matita svg{stroke:#fff}
+  .p2p-premio-scena .p2p-premio-val input{width:56px;text-align:center;border-radius:10px}
+  html[data-tema="scuro"] .p2p-sottile-cifra,
+  html[data-tema="scuro"] .p2p-premio-scena .p2p-premio-cifra{background:#F1E8D5;color:#23282C}
+  html[data-tema="scuro"] .p2p-sottile-cifra::after,
+  html[data-tema="scuro"] .p2p-premio-scena .p2p-premio-val::after{border-top-color:#F1E8D5}
+  html[data-tema="scuro"] .p2p-premio-scena .p2p-premio-cifra.affare{color:#157347}
+  html[data-tema="scuro"] .p2p-premio-scena .p2p-premio-cifra.avviso{color:#C33A1A}
+  html[data-tema="scuro"] .p2p-premio-scena .p2p-premio-matita{background:rgba(35,40,44,.12)}
+  html[data-tema="scuro"] .p2p-premio-scena .p2p-premio-matita svg{stroke:#23282C}
+  .p2p-premio-pista{position:relative}
+  .p2p-premio-zero{position:absolute;left:var(--zero,50%);top:5px;width:1.5px;height:18px;margin-left:-.75px;
+    background:var(--ink);opacity:.3;pointer-events:none}
+  .p2p-premio-mod:not(.fatto){display:none}
+  .p2p-premio-mod.fatto{display:block;margin:10px auto 0}
+  /* i due cursori: linea di 4 px, pallino bianco di 20 col bordo in tinta.
+     IL POLLICE LO DISEGNA LA PAGINA (`appearance:none`, mai `accent-color`):
+     la WebView Android di Telegram, a dito trascinato, col pallino nativo
+     ne dipingeva un secondo staccato (18 nov 2026, cursore-tempo) */
+  .p2p-premio-scena input[type=range],.p2p-sottile input[type=range]{display:block;width:100%;height:28px;padding:0;margin:0;
+    background:none;-webkit-appearance:none;appearance:none;cursor:pointer;position:relative;
+    -webkit-tap-highlight-color:transparent;touch-action:pan-y}
+  .p2p-premio-scena input[type=range]:focus,.p2p-sottile input[type=range]:focus{outline:none}
+  .p2p-premio-scena input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;
+    background:linear-gradient(to right, transparent 0 var(--da,50%), var(--tinta,transparent) var(--da,50%) var(--a,50%), transparent var(--a,50%) 100%),
+      linear-gradient(90deg, rgba(195,58,26,.55) 0%, rgba(195,58,26,.15) 50%, rgba(27,139,84,.15) 50%, rgba(27,139,84,.6) 100%)}
+  .p2p-premio-scena input[type=range]::-moz-range-track{height:4px;border-radius:4px;
+    background:linear-gradient(to right, transparent 0 var(--da,50%), var(--tinta,transparent) var(--da,50%) var(--a,50%), transparent var(--a,50%) 100%),
+      linear-gradient(90deg, rgba(195,58,26,.55) 0%, rgba(195,58,26,.15) 50%, rgba(27,139,84,.15) 50%, rgba(27,139,84,.6) 100%)}
+  .p2p-premio-scena.compro input[type=range]::-webkit-slider-runnable-track{
+    background:linear-gradient(to right, transparent 0 var(--da,50%), var(--tinta,transparent) var(--da,50%) var(--a,50%), transparent var(--a,50%) 100%),
+      linear-gradient(90deg, rgba(27,139,84,.6) 0%, rgba(27,139,84,.15) 50%, rgba(195,58,26,.15) 50%, rgba(195,58,26,.55) 100%)}
+  .p2p-premio-scena.compro input[type=range]::-moz-range-track{
+    background:linear-gradient(to right, transparent 0 var(--da,50%), var(--tinta,transparent) var(--da,50%) var(--a,50%), transparent var(--a,50%) 100%),
+      linear-gradient(90deg, rgba(27,139,84,.6) 0%, rgba(27,139,84,.15) 50%, rgba(195,58,26,.15) 50%, rgba(195,58,26,.55) 100%)}
+  .p2p-sottile input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:4px;
+    background:linear-gradient(to right, #F7931A 0 var(--pieno,0%), rgba(247,147,26,.22) var(--pieno,0%) 100%)}
+  .p2p-sottile input[type=range]::-moz-range-track{height:4px;border-radius:4px;
+    background:linear-gradient(to right, #F7931A 0 var(--pieno,0%), rgba(247,147,26,.22) var(--pieno,0%) 100%)}
+  .p2p-premio-scena input[type=range]::-webkit-slider-thumb,.p2p-sottile input[type=range]::-webkit-slider-thumb{
+    -webkit-appearance:none;width:20px;height:20px;margin-top:-8px;border-radius:50%;background:#fff;border:0;
+    box-shadow:0 0 0 2px var(--tinta,#F7931A),0 4px 10px rgba(0,0,0,.18)}
+  .p2p-premio-scena input[type=range]::-moz-range-thumb,.p2p-sottile input[type=range]::-moz-range-thumb{
+    width:20px;height:20px;border-radius:50%;background:#fff;border:0;
+    box-shadow:0 0 0 2px var(--tinta,#F7931A),0 4px 10px rgba(0,0,0,.18)}
+  .p2p-sottile.fermo{opacity:.55}
+  .p2p-sottile.fermo input[type=range]{cursor:default}
+  /* «FAI UN'OFFERTA» IN SCENA (11 dic 2026, p2p-scena) */
+  .p2p-off-testa{background:#23282C;color:#fff;border-radius:16px;padding:12px 14px;margin:0 0 10px;
+    font-size:14px;line-height:1.5}
+  .p2p-off-testa b{color:#FFB25C}
+  html[data-tema="scuro"] .p2p-off-testa{background:#1C1916;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+  .p2p-off-scena{border-radius:18px;padding:12px;margin:0 0 4px;
+    background:linear-gradient(180deg,#DDEFE3 0%,#EAF2EA 55%,#F3F0E6 100%)}
+  html[data-tema="scuro"] .p2p-off-scena{background:linear-gradient(180deg,#1E3A2A 0%,#24302A 55%,#2C2517 100%)}
+  .p2p-off-scena .consegna-scelta{display:flex;gap:2px;margin:0 0 10px;padding:4px;border-radius:999px;
+    background:var(--sc-bin);box-shadow:inset 0 1px 2px rgba(35,40,44,.08)}
+  #p2pOffertaSheet .p2p-off-scena .consegna-pill{flex:1 1 0;min-width:0;border:0;border-radius:999px;background:none;
+    font:inherit;padding:9px 4px;min-height:40px;font-weight:800;font-size:14px;color:var(--sc-soft);white-space:nowrap;box-shadow:none}
+  #p2pOffertaSheet .p2p-off-scena .consegna-pill[data-p="libero"]{flex-grow:1.9}
+  #p2pOffertaSheet .p2p-off-scena .consegna-pill.attiva{background:#1B8B54;color:#fff;border:0;
+    box-shadow:0 3px 8px rgba(27,139,84,.35)}
+  .p2p-off-campo{display:flex;gap:10px;align-items:center;margin:0;background:var(--sc-esito);border-radius:14px;padding:4px 14px}
+  #p2pOffertaSheet .p2p-off-campo input{flex:1;min-width:0;border:0;background:none;box-shadow:none;padding:8px 0;color:var(--sc-ink);
+    font-family:'Baloo 2',sans-serif;font-weight:800;font-size:22px}
+  #p2pOffertaSheet .p2p-off-campo input::placeholder{font-family:inherit;font-weight:600;font-size:15px;color:var(--sc-soft);opacity:.7}
+  .p2p-off-campo span{font-weight:800;font-size:18px;color:var(--sc-soft)}
+  .p2p-off-scena #p2pOffRiga{margin-top:10px;font-size:13px;font-weight:700}
+  .p2p-off-scena #p2pOffRiga:empty{display:none}
+  /* IL BIGLIETTO del Rileggi */
+  .p2p-biglietto{border-radius:18px;overflow:hidden;background:var(--chip-bg);margin:0 0 12px;
+    box-shadow:0 8px 20px rgba(35,40,44,.08)}
+  .p2p-big-testa{position:relative;background:#23282C;color:#fff;padding:16px 16px 18px}
+  .p2p-big-testa small{display:block;font-size:11px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:#F7931A}
+  .p2p-big-cifra{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:34px;line-height:1.1;margin:4px 0 0;
+    padding-right:40px;overflow-wrap:anywhere}
+  .p2p-big-sotto{font-size:13px;color:#C9CDD3;font-weight:600}
+  .p2p-big-rete{position:absolute;right:16px;top:16px;font-size:30px;font-weight:800;color:#F7931A}
+  .p2p-big-strappo{position:relative;height:16px}
+  .p2p-big-strappo::before{content:'';position:absolute;left:14px;right:14px;top:7px;border-top:2px dashed rgba(138,130,113,.35)}
+  .p2p-big-strappo i{position:absolute;top:-8px;width:16px;height:16px;border-radius:50%;background:var(--card)}
+  .p2p-big-strappo i:first-child{left:-8px}
+  .p2p-big-strappo i:last-child{right:-8px}
+  .p2p-big-righe{padding:2px 16px 12px}
+  .p2p-biglietto .p2p-rileggi-riga{align-items:center;padding:10px 0;border-bottom:1px solid rgba(138,130,113,.15);font-size:14px}
+  .p2p-biglietto .p2p-rileggi-riga:last-child{border-bottom:0}
+  .p2p-biglietto .p2p-rileggi-riga span{display:flex;align-items:center;gap:8px;font-weight:600}
+  .p2p-biglietto .p2p-rileggi-riga i{font-style:normal}
   /* IL CAMPO DENTRO UN RIQUADRO PERDE IL RECINTO e tiene la sola riga
      sotto: il recinto ce l'ha gia' il riquadro, e due bordi annidati
      sono il rumore che questo disegno esiste per togliere. */
@@ -18243,7 +18435,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '353e08a793';
+const LINGUA_VER = '26d6f6dd8c';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -22751,15 +22943,22 @@ document.getElementById('cartello')?.remove();</script>
       <button type="button" class="pacco-x" onclick="navIndietro()"
               title="Chiudi" aria-label="Chiudi">✕</button>
     </div>
-    <div id="p2pOffTestata" style="margin-bottom:10px;font-size:14px;line-height:1.5"></div>
+    <!-- IN SCENA (11 dic 2026, cantiere p2p-scena; Andrea: «uguale per
+         tutti i fogli dove ci sono da impostare questi parametri»): la
+         testata in un biglietto scuro, pillole e campo in una scena verde
+         col binario a pillola, la riga dell'effetto in una nuvoletta.
+         Id, gestori e testi restano quelli di prima. -->
+    <div id="p2pOffTestata" class="p2p-off-testa"></div>
     <div id="p2pOffSpiega" class="hint" style="margin:0 0 10px"></div>
-    <div class="consegna-scelta" id="p2pOffChips" style="margin:0 0 10px"></div>
-    <div class="field" style="display:flex;gap:10px;align-items:center">
-      <input id="p2pOffPremio" inputmode="numeric" autocomplete="off" placeholder="Il tuo premio"
-             style="flex:1" oninput="premioOffertaScrittoP2P()">
-      <span style="font-weight:800;color:var(--muted)">%</span>
+    <div class="p2p-scena p2p-off-scena">
+      <div class="consegna-scelta" id="p2pOffChips"></div>
+      <div class="field p2p-off-campo">
+        <input id="p2pOffPremio" inputmode="numeric" autocomplete="off" placeholder="Il tuo premio"
+               oninput="premioOffertaScrittoP2P()">
+        <span>%</span>
+      </div>
+      <div id="p2pOffRiga" class="p2p-scena-esito" aria-live="polite"></div>
     </div>
-    <div id="p2pOffRiga" style="font-size:13px;font-weight:700;margin-top:8px;min-height:18px"></div>
     <button class="btn orange" style="margin-top:12px" id="p2pOffInvia" onclick="inviaOffertaP2P(this)">💰 Offri</button>
   </div>
 
@@ -122877,31 +123076,39 @@ function sezioneTempoPagareNuovoP2P(){
   if (!min) return '';
   const lenti = metodiLentiP2P(p2pNuovoMetodi, veloci);
   const fermo = lenti.length ? '' : ' oninput="scegliTempoPagareNuovoP2P(this.value)"';
-  return sezioneNuovoP2P({
-    titolo: 'Tempo per pagare',
-    corpo: '<div class="p2p-orologio' + (lenti.length ? ' fermo' : '') + '" id="p2pTempoPagareOrologio">'
-      + anelloTempoP2P(quotaTempoP2P(min), 'p2pTempoPagareAnello')
-      + '<div class="p2p-orologio-val"><span id="p2pTempoPagareVal">' + minutiPagareDetteP2P(min) + '</span>'
-      + ombreTempoPagareP2P() + '</div>'
-      + '<input type="range" id="p2pTempoPagareCursore" min="0" max="' + (P2P_MINUTI_PAGARE_FERMI.length - 1)
-      + '" step="1" value="' + fermoDaMinutiP2P(min) + '"' + (lenti.length ? ' disabled' : '') + fermo
-      + ' style="--pieno:' + pienoTempoPagareP2P(fermoDaMinutiP2P(min)) + '%"'
+  /* IN SCENA (11 dic 2026, p2p-scena): l'alba, l'anello accanto al
+     titolo, la barra sottile col fumetto che segue il pallino (`--qui`,
+     come il premio) fra «⚡ Veloce» e «Con calma ☕», e la nota nella
+     nuvoletta. Il fumetto sta sopra la barra e non accanto, quindi la
+     scritta che cambia larghezza non sposta piu' il cursore (la lezione
+     del 19 nov, «cursore trascinato»). */
+  const k = fermoDaMinutiP2P(min), ultimo = P2P_MINUTI_PAGARE_FERMI.length - 1;
+  return scenaNuovoP2P({
+    tipo: 'alba', titolo: 'Tempo per pagare',
+    deco: '<span class="p2p-scena-sole"></span>',
+    testa: anelloTempoP2P(quotaTempoP2P(min), 'p2pTempoPagareAnello'),
+    corpo: '<div class="p2p-sottile p2p-sottile-tempo' + (lenti.length ? ' fermo' : '') + '" id="p2pTempoPagareOrologio"'
+      + ' style="--qui:' + quiTempoPagareP2P(k) + '">'
+      + '<span class="p2p-sottile-cifra" id="p2pTempoPagareVal">' + minutiPagareDetteP2P(min) + '</span>'
+      + '<div class="p2p-sottile-et"><span>⚡ Veloce</span><span>Con calma ☕</span></div>'
+      + '<input type="range" id="p2pTempoPagareCursore" min="0" max="' + ultimo
+      + '" step="1" value="' + k + '"' + (lenti.length ? ' disabled' : '') + fermo
+      + ' style="--pieno:' + pienoTempoPagareP2P(k) + '%"'
       + ' aria-label="Tempo per pagare" aria-valuetext="' + minutiPagareDetteP2P(min) + '">'
+      /* il capo sinistro e' il primo fermo che si puo' scegliere: on-chain
+         30 minuti (`fermoMinimoP2P`), non il 15 del Lightning */
+      + '<div class="p2p-sottile-capi"><span>' + minutiPagareDetteP2P(P2P_MINUTI_PAGARE_FERMI[
+          typeof fermoMinimoP2P === 'function' ? fermoMinimoP2P(oc) : 0]) + '</span>'
+      + '<span>' + minutiPagareDetteP2P(P2P_MINUTI_PAGARE_FERMI[ultimo]) + '</span></div>'
       + '</div>',
-    sotto: '<div class="hint" id="p2pTempoPagareNota">' + notaTempoPagareP2P(min, lenti) + '</div>'
+    esito: notaTempoPagareP2P(min, lenti), esitoId: 'p2pTempoPagareNota'
   });
 }
-/* PURA: le scritte di TUTTI i fermi, invisibili, nella cella della
-   scritta: la tengono larga quanto la piu' lunga, cosi' il cursore
-   accanto non si muove mentre il dito lo trascina (19 nov 2026,
-   cantiere cursore-trascinato). Senza doppioni: «24 ore» una volta. */
-function ombreTempoPagareP2P(){
-  const viste = [];
-  P2P_MINUTI_PAGARE_FERMI.forEach(m => {
-    const t = minutiPagareDetteP2P(m);
-    if (viste.indexOf(t) < 0) viste.push(t);
-  });
-  return viste.map(t => '<span class="ombra" aria-hidden="true">' + t + '</span>').join('');
+/* PURA: dove sta il fumetto del tempo al passo k (il centro del pallino,
+   corretto come il premio con `bordoPremioP2P`) */
+function quiTempoPagareP2P(k){
+  const n = P2P_MINUTI_PAGARE_FERMI.length - 1;
+  return bordoPremioP2P(n > 0 ? Math.max(0, Math.min(n, Number(k) || 0)) / n : 1);
 }
 /* PURA: quanta pista e' arancio al passo k (in %, per `--pieno`): il
    cursore e' disegnato dalla pagina e il tratto pieno non viene da se' */
@@ -122921,6 +123128,9 @@ function scegliTempoPagareNuovoP2P(i){
   const cur0 = el('p2pTempoPagareCursore');
   if (cur0 && Number(cur0.value) < kMin) cur0.value = String(kMin);
   if (cur0) cur0.style.setProperty('--pieno', pienoTempoPagareP2P(k) + '%');
+  /* ...e il fumetto segue il pallino (11 dic 2026, p2p-scena) */
+  const orol = el('p2pTempoPagareOrologio');
+  if (orol) orol.style.setProperty('--qui', quiTempoPagareP2P(k));
   if (min === p2pNuovoMinutiPagare) return;
   p2pNuovoMinutiPagare = min;
   if (typeof haptic === 'function' && min % 60 === 0) haptic();
@@ -122963,14 +123173,19 @@ function cauzioneNuovoAttivaP2P(oc, libro, metodi, lato){
 }
 function sezioneCauzioneNuovoP2P(){
   if (!cauzioneNuovoAttivaP2P()) return '';
-  const voce = (si, testo) =>
-    '<button type="button" class="p2p-accesso-chip' + (p2pNuovoCauzione === si ? ' on' : '')
-    + '" aria-pressed="' + (p2pNuovoCauzione === si ? 'true' : 'false')
-    + '" onclick="scegliCauzioneNuovoP2P(' + (si ? 'true' : 'false') + ')">' + testo + '</button>';
-  return sezioneNuovoP2P({
-    titolo: 'Cauzione di chi prende',
-    corpo: '<div class="p2p-accesso-scelte">' + voce(false, 'No') + voce(true, '🔐 Chiedila') + '</div>',
-    sotto: p2pNuovoCauzione ? '<div class="hint">' + notaCauzioneNuovoP2P(p2pOnchainLibro.cauzione) + '</div>' : ''
+  /* IN SCENA (11 dic 2026, p2p-scena): oro col lucchetto, «La chiedi?»
+     No · 🔐 Chiedila, e la frase sempre (col No quella corta della bozza) */
+  const voci = [false, true].map(si => ({
+    on: p2pNuovoCauzione === si, zero: !si,
+    attr: 'onclick="scegliCauzioneNuovoP2P(' + (si ? 'true' : 'false') + ')"',
+    testo: si ? '🔐 Chiedila' : 'No'}));
+  return scenaNuovoP2P({
+    tipo: 'forte', titolo: 'Cauzione di chi prende',
+    deco: '<span class="p2p-scena-ico">🔐</span>',
+    domanda: 'La chiedi?',
+    corpo: binarioNuovoP2P({cls: 'oro', etichetta: 'La chiedi?', voci: voci}),
+    esito: p2pNuovoCauzione ? notaCauzioneNuovoP2P(p2pOnchainLibro.cauzione)
+      : 'Con «Chiedila» chi prende blocca prima una piccola cauzione in Lightning, che torna a fine scambio.'
   });
 }
 /* PURA: la nota sotto la scelta */
@@ -123405,18 +123620,21 @@ function rigaMiaReputazioneP2P(){
 }
 /* ---- il foglio «Pubblica»: chi puo' prendere l'ordine ---- */
 function sezioneAccessoNuovoP2P(){
-  const voce = (n, testo) =>
-    '<button type="button" class="p2p-accesso-chip' + (p2pNuovoFiltro === n ? ' on' : '')
-    + '" aria-pressed="' + (p2pNuovoFiltro === n ? 'true' : 'false') + '" data-n="' + n
-    + '" onclick="scegliFiltroNuovoP2P(Number(this.dataset.n))">' + testo + '</button>';
-  return sezioneNuovoP2P({
-    titolo: 'Chi può prendere l\'ordine',
-    corpo: '<div class="p2p-accesso-scelte">' + voce(0, 'Tutti')
-      + P2P_FILTRO_SOGLIE.map(n => voce(n, n + '+ scambi')).join('') + '</div>',
-    /* IL TESTO SOTTO LE SCELTE, CORTO (10 ott 2026, ritocco di Andrea):
-       con «Tutti» niente; con una soglia una frase sola, la stessa per
-       1, 3 e 5 — `fraseAccessoNuovoP2P`. La regola del filtro non cambia. */
-    sotto: p2pNuovoFiltro ? '<div class="hint">' + fraseAccessoNuovoP2P(p2pNuovoFiltro) + '</div>' : ''
+  /* IN SCENA (11 dic 2026, p2p-scena): «Tutti · 1+ · 3+ · 5+» in un
+     binario sotto «Quanti scambi ha già fatto». La frase c'e' sempre: con
+     «Tutti» quella nuova della bozza, con una soglia `fraseAccessoNuovoP2P`.
+     La regola del filtro non cambia. */
+  const voci = [0].concat(P2P_FILTRO_SOGLIE).map(n => ({
+    on: p2pNuovoFiltro === n,
+    attr: 'data-n="' + n + '" onclick="scegliFiltroNuovoP2P(Number(this.dataset.n))"',
+    testo: n ? n + '+' : 'Tutti'}));
+  return scenaNuovoP2P({
+    tipo: 'fiducia', titolo: 'Chi può prenderlo',
+    deco: '<span class="p2p-scena-ico">🤝</span>',
+    domanda: 'Quanti scambi ha già fatto',
+    corpo: binarioNuovoP2P({cls: 'viola', etichetta: 'Quanti scambi ha già fatto', voci: voci}),
+    esito: p2pNuovoFiltro ? fraseAccessoNuovoP2P(p2pNuovoFiltro)
+      : 'Chiunque può prendere il tuo ordine, anche chi è al primo scambio.'
   });
 }
 /* PURA: la frase di una soglia, al singolare per 1 */
@@ -123984,21 +124202,31 @@ function sezioneParacaduteNuovoP2P(tab){
   /* DUE RIGHE, UNA PER VERSO (17 nov 2026): «Se BTC sale» e «Se BTC
      scende», ognuna «Nessuna · 5% · 10% · 20%», e tutte e due partono da
      «Nessuna» */
+  /* A CIELO (11 dic 2026, p2p-scena): come il salvadanaio — nuvole e
+     paracadute muti, le righe col tondo ▲ verde e ▼ rosso, i binari, la
+     frase nella nuvoletta. Il 🪂 e' uno solo, quello grande */
   const scelta = versiParacaduteP2P(p2pNuovoParacadute);
-  const voce = (verso, n, testo) =>
-    '<button type="button" class="p2p-accesso-chip' + (scelta[verso] === n ? ' on' : '')
-    + '" aria-pressed="' + (scelta[verso] === n ? 'true' : 'false') + '" data-verso="' + verso
-    + '" data-n="' + n + '" onclick="scegliParacaduteNuovoP2P(this.dataset.verso, Number(this.dataset.n))">'
-    + testo + '</button>';
-  const riga = (verso, titolo) =>
-    '<div class="hint" style="margin:6px 0 4px">' + titolo + '</div>'
-    + '<div class="p2p-accesso-scelte" id="p2pNuovoParacadute' + (verso === 'su' ? 'Su' : 'Giu') + '">'
-    + voce(verso, 0, 'Nessuna') + P2P_PARACADUTE_SOGLIE.map(n => voce(verso, n, n + '%')).join('') + '</div>';
-  return sezioneNuovoP2P({
-    titolo: '🪂 Paracadute',
-    corpo: riga('su', '🟢 Se BTC sale') + riga('giu', '🔴 Se BTC scende'),
-    sotto: '<div class="hint">' + fraseParacaduteP2P(scelta) + '</div>'
+  const voci = verso => [0].concat(P2P_PARACADUTE_SOGLIE).map(n => ({
+    on: scelta[verso] === n, zero: !n,
+    attr: 'data-verso="' + verso + '" data-n="' + n
+      + '" onclick="scegliParacaduteNuovoP2P(this.dataset.verso, Number(this.dataset.n))"',
+    testo: n ? n + '%' : 'Nessuna'}));
+  const riga = (verso, freccia, titolo) =>
+    '<div class="p2p-scena-r"><span class="p2p-scena-fr ' + verso + '" aria-hidden="true">' + freccia + '</span>'
+    + titolo + '</div>'
+    + binarioNuovoP2P({id: 'p2pNuovoParacadute' + (verso === 'su' ? 'Su' : 'Giu'), cls: verso,
+                       etichetta: titolo, voci: voci(verso)});
+  return scenaNuovoP2P({
+    tipo: 'cielo', titolo: 'Paracadute',
+    deco: '<span class="p2p-scena-nuv n1"></span><span class="p2p-scena-nuv n2"></span>'
+      + '<span class="p2p-scena-scia"></span><span class="p2p-scena-ico">🪂</span>',
+    corpo: riga('su', '▲', 'Se BTC sale') + riga('giu', '▼', 'Se BTC scende'),
+    esito: fraseParacaduteScenaP2P(scelta), esitoId: 'p2pNuovoParacaduteFrase'
   });
+}
+/* PURA: la frase della nuvoletta, col pezzo che conta in grassetto */
+function fraseParacaduteScenaP2P(v){
+  return fraseParacaduteP2P(v).replace('l\'ordine si annulla da solo', '<b>l\'ordine si annulla da solo</b>');
 }
 function scegliParacaduteNuovoP2P(verso, n){
   /* IL CLICK CHE ARRIVA DOPO IL TOCCO SUL + (13 ott 2026, dal giro dal
@@ -124013,6 +124241,20 @@ function scegliParacaduteNuovoP2P(verso, n){
   const scelta = versiParacaduteP2P(p2pNuovoParacadute);
   scelta[verso] = sogliaParacaduteP2P(n);
   p2pNuovoParacadute = scelta;
+  /* IL TOCCO NON RIDISEGNA IL FOGLIO (11 dic 2026, p2p-scena, come il
+     salvadanaio): girano solo i tasti del binario e la frase, cosi' il
+     paracadute non riparte da capo a ogni tocco; senza i pezzi, il foglio */
+  const bin = el('p2pNuovoParacadute' + (verso === 'su' ? 'Su' : 'Giu'));
+  const frase = el('p2pNuovoParacaduteFrase');
+  if (bin && frase) {
+    bin.querySelectorAll('.p2p-bin-v').forEach(b => {
+      const on = Number(b.dataset.n) === scelta[verso];
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    frase.innerHTML = fraseParacaduteScenaP2P(scelta);
+    return;
+  }
   renderNuovoOrdineP2P();
 }
 /* il paracadute che parte con l'ordine: dai campi, `{su, giu}` o null se
@@ -124319,15 +124561,17 @@ function sezioneRipubblicaNuovoP2P(tab){
   const cod = typeof valutaFoglioP2P === 'function' ? valutaFoglioP2P() : 'EUR';
   if (!ripubblicaPossibileP2P(tab, cod)) return '';
   const si = p2pNuovoRipSi === true;
-  const voce = (v, testo) =>
-    '<button type="button" class="p2p-accesso-chip' + (si === v ? ' on' : '')
-    + '" aria-pressed="' + (si === v ? 'true' : 'false') + '" data-si="' + (v ? '1' : '0')
-    + '" onclick="scegliRipubblicaNuovoP2P(this.dataset.si === \'1\')">' + testo + '</button>';
-  return sezioneNuovoP2P({
-    titolo: '🔁 Ripubblica',
-    corpo: '<div class="hint" style="margin:6px 0 4px">Vuoi ripubblicarlo?</div>'
-      + '<div class="p2p-accesso-scelte" id="p2pNuovoRipubblica">' + voce(false, 'No') + voce(true, 'Sì') + '</div>',
-    sotto: '<div class="hint">' + esc(fraseRipubblicaNuovoP2P()) + '</div>'
+  /* IN SCENA (11 dic 2026, p2p-scena): il giro verde col 🔁, No · Sì */
+  const voci = [false, true].map(v => ({
+    on: si === v, zero: !v,
+    attr: 'data-si="' + (v ? '1' : '0') + '" onclick="scegliRipubblicaNuovoP2P(this.dataset.si === \'1\')"',
+    testo: v ? 'Sì' : 'No'}));
+  return scenaNuovoP2P({
+    tipo: 'giro', titolo: 'Ripubblica',
+    deco: '<span class="p2p-scena-giro">🔁</span>',
+    domanda: 'Vuoi ripubblicarlo?',
+    corpo: binarioNuovoP2P({id: 'p2pNuovoRipubblica', cls: 'verde', etichetta: 'Vuoi ripubblicarlo?', voci: voci}),
+    esito: esc(fraseRipubblicaNuovoP2P())
   });
 }
 /* il tocco su «No» o «Sì»: scarta il click che arriva dopo il tocco sul
@@ -124586,7 +124830,12 @@ function rigaPausaVistaP2P(dove, piena, conBarattozon){
 /* la sezione del foglio che pubblica: stesso vestito delle sorelle */
 function sezionePausaNuovoP2P(tab){
   const riga = rigaPausaVistaP2P('nuovo', true, !!tab);
-  return riga ? sezioneNuovoP2P({titolo: 'Pausa degli ordini', corpo: riga}) : '';
+  /* IN SCENA (11 dic 2026, p2p-scena): la notte con la luna, nei due
+     temi; la riga dentro e' la stessa (si riveste ancora in place) */
+  return riga ? scenaNuovoP2P({
+    tipo: 'notte', titolo: 'Pausa degli ordini',
+    deco: '<span class="p2p-scena-luna"></span><i></i><i></i><i></i><i></i><i></i><i></i><i></i>',
+    corpo: riga}) : '';
 }
 /* le righe gia' a schermo si rivestono IN PLACE: la pausa appena salvata
    (o appena arrivata dal server) si legge subito, e il foglio che
@@ -126646,6 +126895,41 @@ const LOGO_BZ_HTML = '<img class="logo-bz" src="/assets/barattozon-tasto.webp" w
 /* IL RIQUADRO DI UNA SEZIONE: icona tonda, titolo, e quel che c'e'
    dentro. Un pezzo solo per tutte, cosi' le cinque restano allineate
    per COSTRUZIONE invece che per attenzione. */
+/* ══ LE REGOLE IN SCENA (11 dic 2026, cantiere p2p-scena; Andrea, dopo il
+   paracadute e il premio del salvadanaio: «mi fai in questo stile anche
+   le pagine del peer-to-peer, sia Lightning che on-chain ... la stessa
+   scenografia»; bozze approvate «davvero bellissimo così»). Ogni regola
+   del passo 3 e' un riquadro con la sua scena — Chi puo' prenderlo
+   (lilla, 🤝), Tempo per pagare (alba, l'anello), Cauzione (oro, 🔐),
+   Pausa (notte con la luna), Paracadute (cielo, 🪂), Ripubblica (verde,
+   🔁) —, il titolo grande, le scelte in un BINARIO a pillola e la frase in
+   una nuvoletta. Di sera ogni scena ha la sua tinta scura (Andrea: «le
+   altre pagine sono un po' troppo chiare per quel tema»); la pausa e'
+   notte nei due temi. Il riquadro tiene la classe `p2p-sez`: per il
+   foglio a passi resta UN pezzo, come prima.
+   `o`: tipo, titolo, deco (disegno muto), testa (prima del titolo),
+   domanda (la riga sopra il binario), corpo, esito (la nuvoletta, html
+   nostro) ed esitoId. */
+function scenaNuovoP2P(o){
+  const esito = o.esito ? o.esito : '';
+  return '<div class="p2p-sez p2p-scena p2p-scena-' + o.tipo + '">'
+    + '<div class="p2p-scena-deco" aria-hidden="true">' + (o.deco || '') + '</div>'
+    + '<div class="p2p-scena-t">' + (o.testa || '') + '<span>' + o.titolo + '</span></div>'
+    + (o.domanda ? '<div class="p2p-scena-r">' + o.domanda + '</div>' : '')
+    + o.corpo
+    + (esito || o.esitoId
+      ? '<div class="p2p-scena-esito"' + (o.esitoId ? ' id="' + o.esitoId + '"' : '') + '>' + esito + '</div>' : '')
+    + '</div>';
+}
+/* il binario a pillola: `voci` = [{on, zero, attr, testo}]; la scelta
+   accesa e' piena (la tinta la da' la classe del binario) */
+function binarioNuovoP2P(o){
+  return '<div class="p2p-bin' + (o.cls ? ' ' + o.cls : '') + '"' + (o.id ? ' id="' + o.id + '"' : '')
+    + ' role="group" aria-label="' + o.etichetta + '">'
+    + o.voci.map(v => '<button type="button" class="p2p-bin-v' + (v.zero ? ' zero' : '') + (v.on ? ' on' : '')
+      + '" aria-pressed="' + (v.on ? 'true' : 'false') + '" ' + v.attr + '>' + v.testo + '</button>').join('')
+    + '</div>';
+}
 function sezioneNuovoP2P(o){
   /* `porta` = il codice di un negozio: la sezione diventa un bersaglio
      solo. Senza codice non si mette nessun attributo — una sezione che
@@ -126660,6 +126944,10 @@ function sezioneNuovoP2P(o){
     (o.info ? '<button type="button" class="p2p-info" aria-label="Come funziona" onclick="'
       + o.info + '">&#9432;</button>' : '') +
     '</div>' +
+    /* IL SOTTOTITOLO (11 dic 2026, cantiere p2p-scena): col titolo grande
+       la coda lunga di prima («— puoi sceglierne più di uno») scende qui,
+       piccola */
+    (o.sottotitolo ? '<div class="p2p-sez-sotto">' + o.sottotitolo + '</div>' : '') +
     '<div class="p2p-sez-riga">' +
       /* L'ICONA E' FACOLTATIVA (ritocco di Andrea): il Premio non ne
          ha piu' una, e senza questo ramo restava un cerchio vuoto che
@@ -127770,7 +128058,9 @@ function renderNuovoOrdineP2P(){
      c'e' solo fra i metodi dell'euro (`metodiPubblicabiliP2P`). */
   const valuta = tabMetodo ? '' : sezioneNuovoP2P({
     ico: 'valuta',
-    titolo: 'Seleziona la valuta con cui ' + (compro ? 'invierai' : 'riceverai'),
+    /* corto dall'11 dic 2026 (cantiere p2p-scena, bozza approvata da
+       Andrea): il titolo grande non regge la frase lunga di prima */
+    titolo: 'La valuta',
     corpo: '<button type="button" class="p2p-tendina" id="p2pNuovoValutaBtn" ' +
       'aria-haspopup="dialog" onclick="apriValutaP2P()">' +
       /* col bollino della rete scelta (16 nov 2026, ricevi-mercato) */
@@ -127790,8 +128080,10 @@ function renderNuovoOrdineP2P(){
   const pienoObbl = t => (valCoin ? quantoCoinP2P(t, valCoin.cod).n : interoP2P(t).n) > 0;
   const importo = tab ? '' : sezioneNuovoP2P({
     ico: 'importo',
-    titolo: 'Inserisci l\'importo in ' + esc(sigla) + ' che vuoi ' +
-      (compro ? 'inviare' : 'ricevere'),
+    /* corto dall'11 dic 2026 (cantiere p2p-scena): la valuta scende nel
+       sottotitolo */
+    titolo: 'Quanto vuoi ' + (compro ? 'inviare' : 'ricevere'),
+    sottotitolo: 'In ' + (val.cod === 'EUR' ? 'euro' : esc(sigla)),
     /* UN CAMPO SOLO, ALL'APERTURA (ritocco di Andrea): il secondo —
        e la riga che lo spiega — si fanno vedere quando si tocca il
        primo. Chi vuole un importo secco non incontra mai una casella
@@ -127902,7 +128194,9 @@ function renderNuovoOrdineP2P(){
        funzione sua: i banchi che prendono questo foglio da solo lo leggono */
     titolo: tabMetodo
       ? (compro ? 'Paghi in contanti l\'ordine Amazon di chi vende' : 'Chi prende paga il tuo ordine Amazon')
-      : nomeMetodiP2P(p2pLato) + ' — puoi sceglierne più di uno',
+      : nomeMetodiP2P(p2pLato),
+    /* la coda di prima, sotto il titolo grande (11 dic 2026, p2p-scena) */
+    sottotitolo: tabMetodo ? '' : 'Puoi sceglierne più di uno',
     /* l'id serve all'avviso, che deve poter far vedere ANCHE questo
        campo: un metodo non si «scrive», si sceglie, ma il posto dove
        si sceglie e' un campo come gli altri */
@@ -128007,7 +128301,7 @@ function renderNuovoOrdineP2P(){
 
   const quanti = (!p2pNuovoFisso || tab) ? '' : sezioneNuovoP2P({
     ico: 'sats',
-    titolo: 'Inserisci la quantità di sats che vuoi ' + (compro ? 'comprare' : 'vendere'),
+    titolo: 'Quanti sats vuoi ' + (compro ? 'comprare' : 'vendere'),
     /* (9 ott 2026, notte, richiesta di Andrea) anche la quantita' di sats
        e' una riga che apre il foglio dell'importo, in modo «sats»: sats
        interi, i limiti del coordinatore, le frasi di sempre. Tiene l'id
@@ -128035,24 +128329,31 @@ function renderNuovoOrdineP2P(){
      una barra che vuole tutta la larghezza che trova, e il cerchio la
      accorciava di quaranta pixel per dire una cosa che il titolo
      «Premio (%)» dice gia'. */
+  /* LA BARRA SOTTILE COL FUMETTO (11 dic 2026, cantiere p2p-scena; Andrea:
+     «mi fai in questo stile anche le pagine del peer-to-peer»): la stessa
+     del salvadanaio. La pillola col numero (`premioValP2P`, che si tocca
+     per scriverlo a mano) e' il FUMETTO che segue il pallino (`--qui`);
+     sopra la linea le due parole del lato, sotto −20% · 0 · +20%. In
+     «Compra BTC» i lati si girano: a sinistra (sotto lo zero) ricevi piu'
+     sats, a destra compri prima. «Modifica» non c'e' piu' (lo dice la
+     matita nel fumetto); «Fatto» si vede solo col campo a mano aperto. */
   const premio = (p2pNuovoFisso || tab) ? '' : sezioneNuovoP2P({
-    ico: '', titolo: 'Premio (%)', info: 'spiegaPremioP2P()',
-    corpo: '<div class="p2p-premio">' +
+    ico: '', titolo: 'Il premio che vuoi', info: 'spiegaPremioP2P()',
+    corpo: '<div class="p2p-premio-scena' + (compro ? ' compro' : '') + '" id="p2pNuovoPremioScena" style="'
+        + stilePremioP2P(p2pNuovoPremio, p2pLato) + '">' +
       '<div class="p2p-premio-val" id="p2pNuovoPremioBox">' + premioValP2P() + '</div>' +
+      '<div class="p2p-sottile-et">' + (compro
+        ? '<span class="g">💰 Più sats</span><span class="r">Compri prima 🏃</span>'
+        : '<span class="r">🏃 Vendi prima</span><span class="g">Guadagni 💰</span>') + '</div>' +
+      '<div class="p2p-premio-pista"><span class="p2p-premio-zero" aria-hidden="true"></span>' +
       '<input type="range" id="p2pNuovoPremioCursore" min="-' + P2P_PREMIO_MAX + '" ' +
         'max="' + P2P_PREMIO_MAX + '" step="1" value="' + p2pNuovoPremio + '" ' +
         'style="' + stilePremioP2P(p2pNuovoPremio, p2pLato) + '" ' +
         'oninput="cambiaPremioP2P(this.value, this)" aria-label="Premio in percento">' +
       '</div>' +
-      /* sotto la pillola il suo bottone, sotto la barra i suoi capi —
-         IN TINTA DALLO STESSO GIUDICE della fascia, ai due estremi:
-         su un ordine di acquisto e' il capo di SINISTRA a essere
-         verde, perche' e' li' che chi pubblica riceve piu' sats */
-      '<div class="p2p-premio-pie">' + premioModP2P() +
-      '<span class="p2p-premio-capi"><span style="color:' +
-      fasciaPremioP2P(-P2P_PREMIO_MAX, p2pLato).tinta + '">−' + P2P_PREMIO_MAX +
-      '%</span><span style="color:' + fasciaPremioP2P(P2P_PREMIO_MAX, p2pLato).tinta +
-      '">+' + P2P_PREMIO_MAX + '%</span></span></div>' +
+      '<div class="p2p-sottile-capi"><span>−' + P2P_PREMIO_MAX + '%</span><span class="z">0</span>'
+        + '<span>+' + P2P_PREMIO_MAX + '%</span></div>' +
+      '</div>' + premioModP2P() +
       '<div class="hint" id="p2pNuovoPremioNota">' + premioNotaP2P(compro, p2pNuovoPremio) + '</div>' +
       /* il premio a fasce (7 dic 2026): la riga sotto la nota, on-chain */
       (typeof rigaFasceNuovoP2P === 'function' ? rigaFasceNuovoP2P(val.segno) : '')
@@ -128306,18 +128607,48 @@ function riepilogoNuovoP2P(compro, val, valCoin){
       : premioTestoP2P(p2pNuovoPremio));
   const filtro = typeof p2pNuovoFiltro === 'number' ? p2pNuovoFiltro : 0;
   const righe = [
-    [compro ? 'Compri' : 'Vendi', 'Bitcoin'],
-    [compro ? 'Invii' : 'Ricevi', importo],
-    ['Metodo', (p2pNuovoMetodi || []).join(', ') || '—'],
-    ['Prezzo', prezzo],
-    ['Chi può prenderlo', filtro ? filtro + '+ scambi' : 'Tutti']
-  ];
-  return sezioneNuovoP2P({
-    ico: '', titolo: 'Rileggi prima di pubblicare',
-    corpo: '<div class="p2p-rileggi" id="p2pNuovoRileggi">' + righe.map(r =>
-      '<div class="p2p-rileggi-riga"><span>' + esc(r[0]) + '</span><b>' + esc(r[1]) + '</b></div>').join('') +
-      '</div>'
-  });
+    ['💳', 'Metodo', (p2pNuovoMetodi || []).join(', ') || '—'],
+    ['📈', 'Prezzo', prezzo],
+    ['🤝', 'Chi può prenderlo', filtro ? filtro + '+ scambi' : 'Tutti']
+  ].concat(regoleRileggiP2P());
+  /* A BIGLIETTO (11 dic 2026, cantiere p2p-scena, bozza approvata da
+     Andrea): in testa, scura, la cifra grande e chi fa cosa, con la rete
+     (⚡ o ₿); lo strappo coi due tondi; sotto le righe, con tutte le
+     regole scelte al passo 3 (tempo, cauzione, paracadute, ripubblica) */
+  const oc = typeof p2pNuovoOc !== 'undefined' && !!p2pNuovoOc;
+  const soldi = valCoin ? valCoin.segno : (val && val.cod && val.cod !== 'EUR' ? val.cod : 'euro');
+  return '<div class="p2p-biglietto" id="p2pNuovoRileggi">'
+    + '<div class="p2p-big-testa"><small>Rileggi prima di pubblicare</small>'
+    + '<div class="p2p-big-cifra">' + esc(importo) + '</div>'
+    + '<div class="p2p-big-sotto">' + (compro ? 'Compri' : 'Vendi') + ' Bitcoin · '
+    + (compro ? 'invii' : 'ricevi') + ' in ' + esc(soldi) + '</div>'
+    + '<span class="p2p-big-rete" aria-hidden="true">' + (oc ? '₿' : '⚡') + '</span></div>'
+    + '<div class="p2p-big-strappo" aria-hidden="true"><i></i><i></i></div>'
+    + '<div class="p2p-big-righe">' + righe.map(r =>
+      '<div class="p2p-rileggi-riga"><span><i aria-hidden="true">' + r[0] + '</i>' + esc(r[1]) + '</span><b>'
+      + esc(r[2]) + '</b></div>').join('') + '</div></div>';
+}
+/* le regole del passo 3 nel biglietto, solo quelle che il foglio mostra:
+   [icona, nome, scelta] */
+function regoleRileggiP2P(){
+  const r = [];
+  const oc = typeof p2pNuovoOc !== 'undefined' && !!p2pNuovoOc;
+  if (typeof minutiPagareFoglioP2P === 'function' && typeof metodiVelociP2P === 'function') {
+    const min = minutiPagareFoglioP2P(p2pNuovoMinutiPagare, p2pLato, p2pNuovoMetodi, oc,
+                                      tempoPagareAttivoP2P(undefined, undefined, oc), metodiVelociP2P());
+    if (min) r.push(['⏱', 'Tempo per pagare', minutiPagareDetteP2P(min)]);
+  }
+  if (typeof cauzioneNuovoAttivaP2P === 'function' && cauzioneNuovoAttivaP2P())
+    r.push(['🔐', 'Cauzione', p2pNuovoCauzione ? 'Chiesta' : 'No']);
+  if (typeof paracaduteAttivoP2P === 'function' && paracaduteAttivoP2P()) {
+    const v = versiParacaduteP2P(p2pNuovoParacadute);
+    r.push(['🪂', 'Paracadute', haParacaduteP2P(v)
+      ? [v.su ? '▲' + v.su + '%' : '', v.giu ? '▼' + v.giu + '%' : ''].filter(Boolean).join(' ') : 'Nessuno']);
+  }
+  if (typeof ripubblicaPossibileP2P === 'function'
+      && ripubblicaPossibileP2P(false, typeof valutaFoglioP2P === 'function' ? valutaFoglioP2P() : 'EUR'))
+    r.push(['🔁', 'Ripubblica', p2pNuovoRipSi === true ? 'Sì' : 'No']);
+  return r;
 }
 /* si va a un passo: il foglio si ridisegna (i pezzi sono gli stessi) e
    si riparte dall'alto */
@@ -128442,7 +128773,9 @@ function rigaPremioTabP2P(euro, cambio, premio, fisso){
    chi pubblica — un premio positivo gli fa consegnare meno sats. */
 function premioTabP2P(){ return premioTabacchinoP2P(p2pNuovoPremioTab).n; }
 function premioTabModP2P(){
-  return '<button type="button" class="p2p-premio-mod" id="p2pTabPremioMod" ' +
+  /* come `premioModP2P` (11 dic 2026, p2p-scena): si vede solo «Fatto» */
+  return '<button type="button" class="p2p-premio-mod' + (p2pNuovoPremioTabMano ? ' fatto' : '')
+    + '" id="p2pTabPremioMod" ' +
     'onclick="scriviPremioTabP2P()">' +
     (p2pNuovoPremioTabMano ? 'Fatto' : 'Modifica') + '</button>';
 }
@@ -128522,6 +128855,9 @@ function cambiaPremioTabP2P(v, da){
       cur.style.setProperty('--a', f.a);
       cur.style.setProperty('--tinta', f.tinta);
     }
+    /* il fumetto segue il pallino (11 dic 2026, p2p-scena) */
+    const scena = el('p2pTabPremioScena');
+    if (scena) scena.setAttribute('style', stilePremioP2P(g.n, 'vendo'));
     const pil = el('p2pTabPremioPil');
     if (pil) {
       pil.classList.toggle('affare', f.giudizio === 'affare');
@@ -128548,6 +128884,13 @@ function cambiaPremioTabP2P(v, da){
   if (cur && da === cur && prima === g.storto) rigaVivaTabP2P();
   else aggiornaPercorsoTabP2P();
 }
+/* PURA: i quattro trattini della testata (11 dic 2026, p2p-scena): pieni
+   fino al passo in cui si sta, tutti pieni a passi fatti */
+function trattiniPercorsoTabP2P(passo){
+  let h = '';
+  for (let i = 1; i <= 4; i++) h += '<i' + (i <= passo ? ' class="on"' : '') + '></i>';
+  return h;
+}
 /* PURA: la testata del percorso, dal passo in cui si sta */
 function testataPercorsoTabP2P(passo){
   if (passo >= 5) return 'Tutti e quattro i passi sono fatti: rileggi e pubblica.';
@@ -128567,7 +128910,14 @@ function percorsoTabacchinoP2P(val){
       '<div class="p2p-sez-riga"><div class="p2p-sez-corpo">' + corpo + '</div></div>' +
       fraseTappaTabP2P(n, g) + (sotto || '') + '</div>';
   };
+  /* IN SCENA (11 dic 2026, cantiere p2p-scena, bozza approvata da
+     Andrea): la testata e il cappello stanno in un biglietto blu notte
+     coi quattro trattini dei passi sopra; la frase del passo e' la stessa
+     (`#p2pTabPasso`, riscritta in place), i trattini li riscrive
+     `aggiornaPercorsoTabP2P` con `trattiniPercorsoTabP2P` */
   return '<div class="p2p-percorso">' +
+    '<div class="p2p-bz-testa">' +
+    '<div class="p2p-bz-passi" id="p2pTabPassi" aria-hidden="true">' + trattiniPercorsoTabP2P(passo) + '</div>' +
     '<div class="p2p-percorso-testa" id="p2pTabPasso">' + esc(testataPercorsoTabP2P(passo)) + '</div>' +
     /* ⚠️ IL CAPPELLO DICE COS'E' BARATTOZON, non dove stanno i tre dati
        (24 set 2026, parole di Andrea): quelli li dice ogni tappa nella
@@ -128577,6 +128927,7 @@ function percorsoTabacchinoP2P(val){
        il codice e basta, e che alla cassa non gli chiedono un
        documento. */
     '<div class="hint">🧾 ' + esc(cappelloBzPubblicaP2P(typeof p2pNuovoOc !== 'undefined' && p2pNuovoOc)) + '</div>' +
+    '</div>' +
     /* (7 dic 2026, screenshot-paycode) il tasto dello screenshot, che
        riempie i passi 1, 2 e 3 */
     (typeof rigaScreenshotPayCodeP2P === 'function'
@@ -128632,19 +128983,23 @@ function percorsoTabacchinoP2P(val){
         : '<div class="hint">⏳ Amazon dà 72 ore dal checkout: copia la scadenza dalla mail. Deve stare fra un\'ora e 72 ore da adesso. Nel libro l\'ordine resta fino a <b>'
         + (typeof margineParoleP2P === 'function' ? margineParoleP2P() : 'due ore')
         + ' prima</b> di quella scadenza, per lasciare a chi paga il tempo di andare al tabacchino; poi esce da solo.</div>')) +
+    /* IN SCENA (11 dic 2026, p2p-scena): la stessa barra sottile del
+       premio P2P, col fumetto che segue il pallino; a sinistra «🏃 Lo
+       prendono prima», a destra «Guadagni 💰» (Andrea: «guadagni sta a
+       destra»). Id, gestori e conti sono quelli di prima. */
     tappa(4, P2P_TAPPE_TAB[3].t,
-      '<div class="p2p-premio">' +
+      '<div class="p2p-premio-scena" id="p2pTabPremioScena" style="' + stilePremioP2P(premioTabP2P(), 'vendo') + '">' +
         '<div class="p2p-premio-val" id="p2pTabPremioBox">' + premioTabValP2P() + '</div>' +
+        '<div class="p2p-sottile-et"><span class="r">🏃 Lo prendono prima</span><span class="g">Guadagni 💰</span></div>' +
+        '<div class="p2p-premio-pista"><span class="p2p-premio-zero" aria-hidden="true"></span>' +
         '<input type="range" id="p2pTabPremioCursore" min="-' + P2P_PREMIO_TAB_MAX + '" ' +
           'max="' + P2P_PREMIO_TAB_MAX + '" step="1" value="' + premioTabP2P() + '" ' +
           'style="' + stilePremioP2P(premioTabP2P(), 'vendo') + '" ' +
           'oninput="cambiaPremioTabP2P(this.value, this)" aria-label="Premio in percento">' +
-      '</div>' +
-      '<div class="p2p-premio-pie">' + premioTabModP2P() +
-        '<span class="p2p-premio-capi"><span style="color:' +
-        fasciaPremioP2P(-P2P_PREMIO_TAB_MAX, 'vendo').tinta + '">−' + P2P_PREMIO_TAB_MAX +
-        '%</span><span style="color:' + fasciaPremioP2P(P2P_PREMIO_TAB_MAX, 'vendo').tinta +
-        '">+' + P2P_PREMIO_TAB_MAX + '%</span></span></div>',
+        '</div>' +
+        '<div class="p2p-sottile-capi"><span>−' + P2P_PREMIO_TAB_MAX + '%</span><span class="z">0</span>'
+          + '<span>+' + P2P_PREMIO_TAB_MAX + '%</span></div>' +
+      '</div>' + premioTabModP2P(),
       '<div class="hint" id="p2pTabSatsRiga">' + esc(rigaPremioTabP2P(p2pNuovoEuro, campi.cambio, p2pNuovoPremioTab, campi.fisso)) + '</div>' +
       /* la coda dice QUANDO si fissa il cambio (30 set 2026): adesso a
          prezzo fisso, alla presa a mercato — segue la leva */
@@ -128722,6 +129077,8 @@ function aggiornaPercorsoTabP2P(){
   const passo = passoTabacchinoP2P(campi);
   const testa = el('p2pTabPasso');
   if (testa) testa.textContent = testataPercorsoTabP2P(passo);
+  const trattini = el('p2pTabPassi');
+  if (trattini) trattini.innerHTML = trattiniPercorsoTabP2P(passo);
   /* chi sta scrivendo: la ✕ aspetta solo sul campo col cursore */
   const dito = (document.activeElement && document.activeElement.id) || '';
   document.querySelectorAll('.p2p-tappa').forEach(t => {
@@ -130413,6 +130770,8 @@ function fasciaPremioP2P(premio, lato){
   return {
     da: bordoPremioP2P(Math.min(0.5, dove)),
     a: bordoPremioP2P(Math.max(0.5, dove)),
+    /* dove sta il pallino: il fumetto lo segue (11 dic 2026, p2p-scena) */
+    qui: bordoPremioP2P(dove),
     /* a zero la fascia e' larga zero, quindi la tinta non si vede: si
        tiene lo spento, che e' anche il colore del pallino fermo */
     tinta: affare === null ? 'var(--muted)' : affare ? 'var(--trust)' : 'var(--rosso-p2p)',
@@ -130423,7 +130782,7 @@ function fasciaPremioP2P(premio, lato){
    scrive (il render e ogni movimento) non deve ricordarsene i nomi */
 function stilePremioP2P(premio, lato){
   const f = fasciaPremioP2P(premio, lato);
-  return '--da:' + f.da + ';--a:' + f.a + ';--tinta:' + f.tinta;
+  return '--da:' + f.da + ';--a:' + f.a + ';--tinta:' + f.tinta + ';--qui:' + f.qui;
 }
 function cambiaPremioP2P(v, da){
   const n = Math.round(Number(v) || 0);
@@ -130466,6 +130825,9 @@ function cambiaPremioP2P(v, da){
     cur.style.setProperty('--a', f.a);
     cur.style.setProperty('--tinta', f.tinta);
   }
+  /* ...e il fumetto segue il pallino (11 dic 2026, p2p-scena) */
+  const scena = el('p2pNuovoPremioScena');
+  if (scena) scena.setAttribute('style', stilePremioP2P(p2pNuovoPremio, p2pLato));
   /* IL NUMERO CAMBIA COLORE COL GIUDIZIO, in pari con la barra: la
      classe sta sulla PILLOLA e il numero in un figlio suo, cosi'
      riscrivere la cifra non porta via la matita agganciata all'angolo. */
@@ -130673,7 +131035,10 @@ function svelaSecondoImportoP2P(){
    una parola che dice gia' tutto e' rumore, e su un fondo chiaro
    quella matita era la cosa piu' scura della sezione. */
 function premioModP2P(){
-  return '<button type="button" class="p2p-premio-mod" id="p2pNuovoPremioMod" onclick="scriviPremioP2P()">' +
+  /* con la barra sottile (11 dic 2026, p2p-scena) si vede solo «Fatto»,
+     col campo a mano aperto: «Modifica» lo dice la matita nel fumetto */
+  return '<button type="button" class="p2p-premio-mod' + (p2pNuovoPremioMano ? ' fatto' : '')
+    + '" id="p2pNuovoPremioMod" onclick="scriviPremioP2P()">' +
     (p2pNuovoPremioMano ? 'Fatto' : 'Modifica') + '</button>';
 }
 /* LA PILLOLA SI TOCCA (ritocco di Andrea): prima a scrivere il premio
