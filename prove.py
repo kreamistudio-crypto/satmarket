@@ -255553,6 +255553,165 @@ console.log(JSON.stringify(out));
           "offerte in euro e in USDe", 3, len((o3.get("inMoneta") or [[]])[0]))
 
 
+def prove_salvadanaio_tendina_rete():
+    """LA RETE DEL SALVADANAIO NEL FOGLIO DI CASA E «1 DA COMPLETARE» (11
+    dic 2026, cantiere tendina-reti; Andrea: «il sotto menù del salvadanaio
+    fammelo in stile Barattolo, non quello di default di sistema», e «se
+    attivo usdt con tron ma poi non configuro correttamente il wallet non
+    mostrarmi 1 attivo»; testo «1 da completare» arancio scelto da lui
+    sulla card). Si fanno GIRARE in node le vere: il campo «Rete» e' un
+    bottone che apre #pickerSheet (niente <select> di sistema), le voci con
+    la spunta sulla rete accesa, la scelta che cambia la rete; la pillola
+    del cassetto col giudice DEL SALVA (vuoto o storto = da completare,
+    l'avviso vince sul verde, la versione di Alan resta com'era) e il suo
+    riallineo mentre si scrive. Ogni regola ha la sua controprova."""
+    print("\n[la rete del salvadanaio nel foglio di casa]")
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+    TRON = "TComENRjpPvSAwHfo3TeQ7AXk8E4Ut6sC2"
+    ini = mini.index("/* ═══ GLI ORDINI IN USDT (1 nov 2026")
+    fine = mini.index("/* ---- IL PERCORSO BARATTOZON (23 set 2026")
+    iv = mini.index("const P2P_VALUTE = [")
+    banco = ("var cambioVivo = true, eurPerSat = 0.001, usdPerSat = 0.00108;\n"
+             "var myP2PUsdt = true, myP2PCoin = true, myP2PCoinNuove = true, myP2PCoinGxh = true;\n"
+             "var myViaEuroCrypto = true, TETTO = 250;\n"
+             "const P2P_VALUTA = 'EUR';\nconst P2P_METODI = ['SEPA', 'Revolut'];\n"
+             "const maxEuroP2P = () => TETTO;\n"
+             "const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\"/g, '&quot;');\n"
+             "const fmtEur = n => Number(n).toFixed(2).replace('.', ',');\n"
+             "const P2P_STELLE_EU = '<svg><path d=\"stelle\"/></svg>', P2P_TETHER_SEGNO = '<svg-t>';\n"
+             "var p2pTxidBozza = {};\nconst haptic = () => {};\n"
+             + mini[iv:mini.index("];", iv) + 2] + "\n" + mini[ini:fine] + "\n"
+             + pezzo_js(mini, "const P2P_FORME_RECAPITO = [", "\n];\n") + "\n];\n"
+             + _riga_js(mini, "const SD_STABLE = ")
+             + _riga_js(mini, "const SD_METODI_TITOLO_CRYPTO = ")
+             + _riga_js(mini, "const SD_METODI_TITOLO_CRYPTO_CHF = ")
+             + _riga_js(mini, "const SD_METODI_SPIEGA = ")
+             + _riga_js(mini, "const SD_EMO_METODO = ")
+             + _riga_js(mini, "const VIA_EURO_NOMI = ")
+             + "".join(_fn_js(mini, f) for f in (
+                 "function formaRecapito(metodo){", "function viaFormaP2P(fr, valore){",
+                 "function campoInViaP2P(c, via){", "function datiEuroRaccogli(fr, valori){",
+                 "function sdIndirizzoUsdt(testo){", "function sdCampiModulo(fr, via){",
+                 "function sdCampiDaTesto(m, testo){", "function sdRecapitiDaCampi(metodi, campi){",
+                 "function sdMonetaDi(m){", "function sdFamiglie(ammessi, chf){",
+                 "function sdReteNome(m){", "function sdConta(n){", "function sdDaCompletare(m){",
+                 "function sdPillola(accesi){", "function sdAccesiDi(k, f){",
+                 "function sdAggiornaPillole(){", "function sdCampiDi(m){",
+                 "function sdReteIco(c, m){", "function sdReteVoce(c, m){",
+                 "function sdApriRete(c){", "function sdScegliRete(c, m){", "function sdRete(c, m){",
+                 "function sdCassettiHTML(s, b){"))
+             + "const sdLogoMoneta = (c, w) => '<i-logo ' + c + '>';\n"
+             + "const viaEuroIcoValuta = c => '<i-val ' + c + '>';\n"
+             + "const sdCampiHTML = (m, i) => '<campi ' + m + '>';\n"
+             + "const viaEuroValuta = () => 'EUR';\n"
+             + "let disegni = 0; const renderSalvadanaio = () => { disegni++; };\n"
+             + "let chiuso = 0; const chiudiPicker = () => { chiuso++; };\n"
+             + "const NODI = {}; const el = id => NODI[id] || (NODI[id] = {id: id, textContent: '', innerHTML: '',\n"
+             + "  classList: {aperte: [], add(c){ this.aperte.push(c); }}, querySelector: () => null, firstElementChild: null});\n"
+             + "let pickerTrigger = null;\n"
+             + "let PILLOLE = []; var document = {querySelectorAll: () => PILLOLE};\n")
+    prova_js = r"""
+const out = {};
+const AM = ['SEPA Instant', 'Revolut', 'USDT (Tron)', 'USDT (Ethereum)', 'USDC (Base)', 'ETH (Ethereum)'];
+var sdStato = {metodi_ammessi: AM};
+var sdBozza = {metodi: ['USDT (Tron)'], campi: {}, aperti: {stab: true}};
+const f = sdFamiglie(AM, false);
+const pil = k => sdPillola(sdAccesiDi(k, f));
+out.vuoto = pil('stab');
+sdBozza.campi['USDT (Tron)'] = {indirizzo: 'T123'};
+out.storto = pil('stab');
+sdBozza.campi['USDT (Tron)'] = {indirizzo: ' ' + TRON + ' '};
+out.buono = pil('stab');
+out.nessuno = pil('alt');
+/* due accesi, uno a meta': vince l'avviso */
+sdBozza.metodi.push('SEPA Instant', 'Revolut');
+sdBozza.campi['SEPA Instant'] = {};
+sdBozza.campi['Revolut'] = {};
+out.euroDue = pil('euro');
+/* la versione di Alan: i recapiti vengono dal Profilo */
+sdStato.dall_ordine = true;
+out.alan = pil('euro');
+sdStato.dall_ordine = false;
+/* il cassetto disegnato: niente <select>, il bottone del foglio, la pillola giusta */
+const h = sdCassettiHTML(sdStato, sdBozza);
+out.html = [h.indexOf('<select') < 0, h.indexOf('class="campo-scelta" id="sdRete_USDTBtn"') >= 0,
+  h.indexOf("onclick=\"sdApriRete('USDT')\"") >= 0, h.indexOf('class="sd-cnt da" data-k="euro">2 da completare<') >= 0,
+  h.indexOf('class="sd-cnt on" data-k="stab">1 attivo<') >= 0, h.indexOf('Tron (TRC-20)') >= 0];
+/* il foglio: titolo «Rete», una voce per rete, la spunta sulla accesa */
+sdApriRete('USDT');
+const lista = el('pickerLista').innerHTML;
+out.foglio = [el('pickerTitolo').textContent, (lista.match(/class="picker-voce/g) || []).length,
+  (lista.match(/picker-voce sel/g) || []).length, /picker-voce sel" data-c="USDT" data-val="USDT \(Tron\)"/.test(lista),
+  lista.indexOf('Ethereum (ERC-20)') >= 0, el('pickerSheet').classList.aperte.indexOf('open') >= 0,
+  el('sheetBg').classList.aperte.indexOf('open') >= 0, lista.indexOf('p2p-rete-badge') >= 0];
+/* la scelta: chiude il foglio, una rete sola accesa, si ridisegna */
+sdScegliRete('USDT', 'USDT (Ethereum)');
+out.scelta = [chiuso, sdBozza.metodi.filter(m => m.indexOf('USDT') === 0), sdBozza.reteDi.USDT, disegni];
+/* una rete che non c'e' non passa */
+sdScegliRete('USDT', 'USDT (Marte)');
+out.marte = sdBozza.metodi.filter(m => m.indexOf('USDT') === 0);
+/* mentre si scrive: la pillola si riallinea senza ridisegno */
+const p = {dataset: {k: 'stab'}, className: 'sd-cnt on', textContent: '1 attivo'};
+PILLOLE = [p];
+sdAggiornaPillole();
+out.riallinea = [p.className, p.textContent];
+sdBozza.campi['USDT (Ethereum)'] = {indirizzo: '0x' + '1f'.repeat(20)};
+sdAggiornaPillole();
+out.riallinea.push(p.className, p.textContent);
+console.log(JSON.stringify(out));
+""".replace("TRON", '"' + TRON + '"')
+    out = _node_banco(banco + prova_js)
+    if out is None:
+        salta("la rete del salvadanaio nel foglio di casa", "node non c'e'")
+        return
+    prova("LA PILLOLA: USDT acceso senza indirizzo o con uno storto dice «1 da completare» "
+          "arancio; con l'indirizzo buono torna «1 attivo» verde; niente acceso «Nessuno»",
+          [{"cls": " da", "testo": "1 da completare"}, {"cls": " da", "testo": "1 da completare"},
+           {"cls": " on", "testo": "1 attivo"}, {"cls": "", "testo": "Nessuno"}],
+          [out.get("vuoto"), out.get("storto"), out.get("buono"), out.get("nessuno")])
+    prova("l'avviso vince: due euro accesi coi campi vuoti fanno «2 da completare»; nella "
+          "versione di Alan (recapiti dal Profilo) la pillola resta «2 attivi»",
+          [{"cls": " da", "testo": "2 da completare"}, {"cls": " on", "testo": "2 attivi"}],
+          [out.get("euroDue"), out.get("alan")])
+    prova("IL CASSETTO: nessuna <select>, il campo «Rete» e' il bottone del foglio di casa "
+          "con la rete scritta, le pillole col loro cassetto",
+          [True] * 6, out.get("html"))
+    prova("IL FOGLIO: titolo «Rete», una voce per rete col bollino, la spunta sulla rete "
+          "accesa, foglio e velo aperti",
+          ["Rete", 2, 1, True, True, True, True, True], out.get("foglio"))
+    prova("LA SCELTA chiude il foglio, lascia accesa la sola rete scelta, la ricorda e "
+          "ridisegna; una rete che non c'e' non passa",
+          [[1, ["USDT (Ethereum)"], "USDT (Ethereum)", 1], ["USDT (Ethereum)"]],
+          [out.get("scelta"), out.get("marte")])
+    prova("MENTRE SI SCRIVE la pillola si riallinea da sola: senza indirizzo arancio, "
+          "scritto bene verde",
+          ["sd-cnt da", "1 da completare", "sd-cnt on", "1 attivo"], out.get("riallinea"))
+    sdc = _fn_js(mini, "function sdCampo(inp){")
+    prova("sdCampo chiama il riallineo delle pillole; .sd-cnt.da e' arancio (sats-soft), "
+          "e il vecchio CSS della <select> della rete non c'e' piu'",
+          [True, True, False],
+          ["sdAggiornaPillole();" in sdc,
+           ".sd-cnt.da{background:var(--sats-soft);color:var(--sats-text)}" in mini,
+           ".sd-rete select{" in mini])
+    # controprove
+    rot = banco.replace("  if (da) return {cls: ' da', testo: da + ' da completare'};\n", "")
+    assert rot != banco
+    o2 = _node_banco(rot + prova_js) or {}
+    prova("controprova: senza l'avviso USDT senza indirizzo direbbe «1 attivo»",
+          {"cls": " on", "testo": "1 attivo"}, o2.get("vuoto"))
+    rot = banco.replace("  if (!sdBozza || (sdStato && sdStato.dall_ordine)) return false;\n",
+                        "  if (!sdBozza) return false;\n")
+    assert rot != banco
+    o3 = _node_banco(rot + prova_js) or {}
+    prova("controprova: senza il ramo di Alan la sua versione direbbe «da completare»",
+          {"cls": " da", "testo": "2 da completare"}, o3.get("alan"))
+    rot = banco.replace("  if (reti.indexOf(m) < 0) return;\n  if (!sdBozza.reteDi)", "  if (!sdBozza.reteDi)")
+    assert rot != banco
+    o4 = _node_banco(rot + prova_js) or {}
+    prova("controprova: senza il controllo della rete passerebbe anche «USDT (Marte)»",
+          True, "USDT (Marte)" in (o4.get("marte") or []))
+
+
 def prove_sbaratto_consiglio():
     """IL BOLLINO DELLA COMMISSIONE E IL CONSIGLIO DEL CARRELLO (9 dic 2026,
     cantiere carrello-commissione; bozze e testi approvati da Andrea). Si
@@ -256710,7 +256869,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio carrello_piu_negozi id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -259765,6 +259924,7 @@ def main():
               prove_nav_salvadanaio,
               prove_sbaratto_consiglio,
               prove_sbaratto_crypto,
+              prove_salvadanaio_tendina_rete,
               prove_carrello_piu_negozi,
               prove_id_nostr_arrotondato,
               prove_foto_doppia,

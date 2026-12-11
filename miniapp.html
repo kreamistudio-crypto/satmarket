@@ -13566,6 +13566,7 @@
   .sd-cas-t small,.sd-rg-t small{font-size:11.5px;color:var(--muted);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .sd-cnt{font-size:11.5px;font-weight:800;padding:3px 8px;border-radius:999px;background:var(--chip-bg);color:var(--muted);white-space:nowrap}
   .sd-cnt.on{background:var(--trust-soft);color:var(--trust)}
+  .sd-cnt.da{background:var(--sats-soft);color:var(--sats-text)}
   .sd-cas-h .fr{color:var(--sats);font-size:13px}
   .sd-ico{display:inline-flex;flex:none;border-radius:50%}.sd-ico svg{width:100%;height:100%;display:block}
   .sd-pila{display:inline-flex;align-items:center}
@@ -13581,7 +13582,7 @@
   .sd-rg-in{margin:0 12px 12px;padding:10px 12px 2px;background:var(--chip-bg);border-radius:10px}
   .sd-regole .sd-rg-in .field{margin:0 0 10px}
   .sd-rg-in .sd-campi{margin:0}
-  .sd-rete select{width:100%;font:inherit;font-weight:800}
+  .sd-rete .campo-scelta{font-weight:800}
   .sd-regole .sd-giudizio{color:var(--rosso-p2p-testo);margin-top:6px}
   .sd-regole .btn.orange{width:100%;margin:14px 0 0;min-height:48px;font-size:16px}
   .via-euro-cifra{font-size:40px;font-weight:900;text-align:center;margin:8px 0 2px;color:var(--ink)}
@@ -101160,6 +101161,45 @@ function sdFamiglie(ammessi, chf){
   return {fiat: fiat, stab: monete.stab, alt: monete.alt, reti: reti};
 }
 function sdConta(n){ return n === 1 ? '1 attivo' : n > 1 ? n + ' attivi' : 'Nessuno'; }
+/* ---- «1 DA COMPLETARE» (11 dic 2026, Andrea: «se attivo usdt con tron
+   ma poi non configuro correttamente il wallet non mostrarmi 1 attivo»;
+   testo scelto da lui sulla card, arancio) ----
+   Un metodo acceso senza recapito buono non vende: al Salva il giudice
+   lo lascia fuori (vuoto) o lo ferma (storto). La pillola del cassetto
+   lo dice prima, e l'avviso VINCE sul verde: con due accesi e uno a
+   meta' si legge «1 da completare». Il giudice e' QUELLO DEL SALVA
+   (`sdRecapitiDaCampi` su un metodo solo), non un secondo che un giorno
+   direbbe un'altra cosa. Nella versione di Alan (`dall_ordine`) i
+   recapiti vengono dal Profilo e la pillola resta com'era. */
+function sdDaCompletare(m){
+  if (!sdBozza || (sdStato && sdStato.dall_ordine)) return false;
+  const r = sdRecapitiDaCampi([m], {[m]: sdCampiDi(m)});
+  return !!r.errore || !(r.recapiti && r.recapiti[m]);
+}
+function sdPillola(accesi){
+  const da = accesi.filter(sdDaCompletare).length;
+  if (da) return {cls: ' da', testo: da + ' da completare'};
+  return {cls: accesi.length ? ' on' : '', testo: sdConta(accesi.length)};
+}
+/* i metodi accesi di un cassetto ('euro', 'stab', 'alt') */
+function sdAccesiDi(k, f){
+  const on = m => sdBozza.metodi.indexOf(m) >= 0;
+  if (k === 'euro') return f.fiat.filter(on);
+  return (k === 'stab' ? f.stab : f.alt).map(c => f.reti[c].find(on)).filter(Boolean);
+}
+/* mentre si scrive l'indirizzo la pagina non si ridisegna (la tastiera
+   resta aperta): le pillole si riallineano da sole */
+function sdAggiornaPillole(){
+  if (!sdBozza || typeof document === 'undefined') return;
+  const s = sdStato || {};
+  const chf = typeof chfVistoP2P === 'function' && chfVistoP2P() && viaEuroValuta() === 'CHF';
+  const f = sdFamiglie(s.metodi_ammessi || [], chf);
+  document.querySelectorAll('.sd-cnt[data-k]').forEach(p => {
+    const x = sdPillola(sdAccesiDi(p.dataset.k, f));
+    p.className = 'sd-cnt' + x.cls;
+    p.textContent = x.testo;
+  });
+}
 function sdCassettiHTML(s, b){
   const ammessi = s.metodi_ammessi || [];
   const chf = typeof chfVistoP2P === 'function' && chfVistoP2P() && viaEuroValuta() === 'CHF';
@@ -101177,9 +101217,10 @@ function sdCassettiHTML(s, b){
     + '<span class="sd-sw"><i></i></span></button>' + (acceso ? '<div class="sd-rg-in">' + dentro + '</div>' : '') + '</div>';
   const cass = (k, ico, nome, sotto, n, corpo) => {
     const ap = !!b.aperti[k];
+    const pil = sdPillola(sdAccesiDi(k, f));
     return '<div class="sd-cas' + (ap ? ' open' : '') + '"><button type="button" class="sd-cas-h" aria-expanded="' + ap
       + '" onclick="sdCassetto(\'' + k + '\')"><span class="sd-cas-em">' + ico + '</span><span class="sd-cas-t"><b>' + esc(nome)
-      + '</b><small>' + esc(sotto) + '</small></span><span class="sd-cnt' + (n ? ' on' : '') + '">' + sdConta(n)
+      + '</b><small>' + esc(sotto) + '</small></span><span class="sd-cnt' + pil.cls + '" data-k="' + k + '">' + pil.testo
       + '</span><span class="fr">' + (ap ? '▴' : '▾') + '</span></button>' + (ap ? '<div class="sd-cas-b">' + corpo + '</div>' : '') + '</div>';
   };
   const nomeFiat = m => VIA_EURO_NOMI[m] || m;
@@ -101192,9 +101233,10 @@ function sdCassettiHTML(s, b){
     let dentro = '';
     if (acceso) {
       if (f.reti[c].length > 1)
-        dentro += '<div class="field sd-rete"><label for="sdRete_' + esc(c) + '">Rete</label><select id="sdRete_' + esc(c)
-          + '" onchange="sdRete(\'' + esc(c) + '\', this.value)">' + f.reti[c].map(x => '<option value="' + esc(x) + '"'
-          + (x === m ? ' selected' : '') + '>' + esc(sdReteNome(x)) + '</option>').join('') + '</select></div>';
+        dentro += '<div class="field sd-rete"><label for="sdRete_' + esc(c) + 'Btn">Rete</label>'
+          + '<button type="button" class="campo-scelta" id="sdRete_' + esc(c) + 'Btn" aria-haspopup="dialog"'
+          + ' onclick="sdApriRete(\'' + esc(c) + '\')"><span class="cs-val">' + sdReteVoce(c, m)
+          + '</span><span class="cs-freccia" aria-hidden="true">▾</span></button></div>';
       dentro += sdCampiHTML(m, ammessi.indexOf(m));
       const rc = reteCoinDaMetodoP2P(m);
       if (rc) dentro += bloccoMemoP2P(rc, 'sd:' + m);
@@ -101234,6 +101276,51 @@ function sdMoneta(c, accendi){
     sdBozza.metodi.push(m);
   }
   renderSalvadanaio();
+}
+/* ---- LA RETE SI SCEGLIE NEL FOGLIO DI CASA (11 dic 2026, Andrea: «il
+   sotto menù del salvadanaio fammelo in stile Barattolo, non quello di
+   default di sistema») ----
+   Era una <select>, e sul telefono apriva il selettore del sistema: non
+   si veste e si vede che viene da fuori. Adesso la riga e' un
+   `.campo-scelta` che apre #pickerSheet, LO STESSO di Categoria, Taglia
+   e della Valuta di Pubblica — stesse voci `.picker-voce`, stessa
+   spunta, stessa chiusura (Annulla, Esc, tocco fuori), tema chiaro e
+   scuro gratis. Niente deposito nascosto: il valore vive gia' nella
+   bozza (`sdBozza.reteDi`, `sdBozza.metodi`), come fa la Valuta.
+   ⚠️ NON STA IN `PICKER`, per la stessa ragione della Valuta: il boot
+   percorre quella mappa intera molto prima che le reti esistano. */
+/* il logo della moneta col bollino della rete, come nella Valuta di Pubblica */
+function sdReteIco(c, m){
+  const bo = typeof badgeReteValutaP2P === 'function' ? badgeReteValutaP2P(c, [m]) : '';
+  return '<span class="p2p-band-rete">' + sdLogoMoneta(c, 24) + bo + '</span>';
+}
+function sdReteVoce(c, m){
+  return sdReteIco(c, m) + '<span>' + esc(sdReteNome(m)) + '</span>';
+}
+function sdApriRete(c){
+  if (!sdBozza) return;
+  const reti = sdFamiglie((sdStato || {}).metodi_ammessi).reti[c] || [];
+  if (!reti.length) return;
+  haptic();
+  const ora = reti.find(m => sdBozza.metodi.indexOf(m) >= 0) || '';
+  pickerTrigger = el('sdRete_' + c + 'Btn');
+  el('pickerTitolo').textContent = 'Rete';
+  el('pickerLista').innerHTML = reti.map(m => {
+    const mia = m === ora;
+    return '<button type="button" role="radio" aria-checked="' + (mia ? 'true' : 'false')
+      + '" class="picker-voce' + (mia ? ' sel' : '') + '" data-c="' + esc(c) + '" data-val="' + esc(m)
+      + '" onclick="sdScegliRete(this.dataset.c, this.dataset.val)"><span class="p-ico">' + sdReteIco(c, m)
+      + '</span><span><b>' + esc(sdReteNome(m)) + '</b></span>' + (mia ? '<span class="p-check">✓</span>' : '') + '</button>';
+  }).join('');
+  el('sheetBg').classList.add('open');
+  el('pickerSheet').classList.add('open');
+  const sel = el('pickerLista').querySelector('.sel') || el('pickerLista').firstElementChild;
+  if (sel) sel.focus();
+}
+function sdScegliRete(c, m){
+  haptic();
+  chiudiPicker();
+  sdRete(c, m);
 }
 function sdRete(c, m){
   if (!sdBozza) return;
@@ -101350,6 +101437,7 @@ function sdCampo(inp){
     allineaMemoIndirizzoP2P('sd:' + m);
     if (nomeMemoP2P(fr.coin) === 'tag' && typeof chiediReteXrpP2P === 'function') chiediReteXrpP2P('sd:' + m);
   }
+  sdAggiornaPillole();
 }
 function sdSceltaVia(b){
   if (!sdBozza || !b) return;
