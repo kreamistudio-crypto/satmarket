@@ -13510,19 +13510,54 @@
   .sd-premio-capi{display:flex;justify-content:space-between;margin:8px 0 10px 68px;font-size:11.5px;font-weight:800}
   .sd-piu{font:inherit;font-weight:800;font-size:14px;color:var(--sats-text);background:none;border:0;padding:2px 0 10px;cursor:pointer}
   /* IL PARACADUTE DEL SALVADANAIO (10 dic 2026, bozza approvata da Andrea:
-     «fammi l'icona del paracadute più grossa»): sotto il premio, due righe
-     di scelte come il P2P, niente linee in mezzo, solo spazio */
-  .sd-para{margin:18px 0 0}
-  .sd-para-t{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:17px;display:flex;align-items:center;gap:8px;margin:0 0 2px}
-  .sd-para-t .sd-para-ico{font-size:30px;line-height:1}
+     «fammi l'icona del paracadute più grossa»), RIFATTO A CIELO l'11 dic
+     2026 (Andrea: «fammela più ordinata / scenografica», scelta la bozza
+     A «Cielo»): un riquadro col cielo, due nuvole e il paracadute che
+     dondola piano; le scelte in due BINARI, la soglia scelta piena (verde
+     se sale, rossa se scende, inchiostro su «Nessuna»); la frase in una
+     nuvoletta bianca. Il riquadro sotto è sempre avorio anche di sera, e
+     cosi' i colori qui sono fissi */
+  .sd-para{position:relative;overflow:hidden;margin:18px 0 0;border-radius:18px;padding:16px 14px 14px;
+    background:linear-gradient(180deg,#CFE4F6 0%,#E4EFF4 45%,#F3F0E6 100%)}
+  .sd-para-cielo{position:absolute;inset:0;pointer-events:none}
+  .sd-para-nuv{position:absolute;background:#fff;border-radius:999px;opacity:.85}
+  .sd-para-nuv::before,.sd-para-nuv::after{content:'';position:absolute;background:#fff;border-radius:50%}
+  .sd-para-nuv.n1{width:70px;height:18px;top:22px;left:44%}
+  .sd-para-nuv.n1::before{width:30px;height:30px;top:-14px;left:12px}
+  .sd-para-nuv.n1::after{width:22px;height:22px;top:-9px;left:36px}
+  .sd-para-nuv.n2{width:50px;height:13px;top:58px;right:18px;opacity:.6}
+  .sd-para-nuv.n2::before{width:22px;height:22px;top:-10px;left:10px}
+  .sd-para-scia{position:absolute;right:62px;top:60px;width:70px;height:40px;border-left:2px dashed rgba(35,40,44,.15);
+    border-radius:50%;transform:rotate(30deg)}
+  .sd-para-ico{position:absolute;right:22px;top:6px;font-size:56px;line-height:1;transform:rotate(-10deg);
+    transform-origin:50% 10%;filter:drop-shadow(0 6px 6px rgba(35,40,44,.18))}
+  @media (prefers-reduced-motion: no-preference){
+    .sd-para-ico{animation:sdParaDondola 4.5s ease-in-out infinite}
+    @keyframes sdParaDondola{0%,100%{transform:rotate(-10deg) translateY(0)}50%{transform:rotate(-3deg) translateY(4px)}}
+    .sd-para-v.scelto{animation:sdParaScelto .28s ease-out}
+    @keyframes sdParaScelto{0%{transform:scale(.9)}60%{transform:scale(1.05)}100%{transform:scale(1)}}
+  }
+  .sd-para-t{position:relative;font-family:'Baloo 2',sans-serif;font-weight:800;font-size:19px;display:flex;align-items:center;gap:8px}
   .sd-para-i{width:22px;height:22px;border-radius:50%;border:1.5px solid var(--muted);background:none;color:var(--muted);
     font:italic 700 12px Georgia,serif;display:inline-flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
-  .sd-para-r{font-size:13px;font-weight:700;color:var(--ink-soft);margin:10px 0 6px}
-  .sd-para .p2p-accesso-scelte{gap:6px;flex-wrap:nowrap}
-  .sd-para .p2p-accesso-chip{flex:1 1 0;min-width:0;text-align:center;padding:8px 0;background:#fff;border:2px solid transparent;color:var(--ink)}
-  .sd-para .p2p-accesso-chip.on{border-color:var(--trust);color:var(--trust)}
-  .sd-para-esito{font-size:12.5px;font-weight:600;color:var(--ink-soft);line-height:1.45;margin:10px 0 0}
-  .sd-para-esito b{color:var(--ink)}
+  .sd-para-r{position:relative;display:flex;align-items:center;gap:8px;font-size:13.5px;font-weight:800;color:#3A3C42;margin:14px 0 7px}
+  .sd-para-fr{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;
+    color:#fff;font-size:11px;flex:none}
+  .sd-para-fr.su{background:#1B8B54}
+  .sd-para-fr.giu{background:#C2410C}
+  .sd-para-bin{position:relative;display:flex;gap:2px;background:rgba(255,255,255,.72);border-radius:999px;padding:4px;
+    box-shadow:inset 0 1px 2px rgba(35,40,44,.08)}
+  .sd-para-v{flex:1 1 0;min-width:0;font:inherit;font-weight:800;font-size:14px;text-align:center;padding:9px 0;min-height:40px;
+    border:0;border-radius:999px;background:none;color:#3A3C42;cursor:pointer;
+    transition:background-color .2s ease,color .2s ease,box-shadow .2s ease}
+  .sd-para-v.zero{flex-grow:1.35}   /* «Nessuna» e' la parola lunga: a 360 px toccava i bordi */
+  .sd-para-bin.su .sd-para-v.on{background:#1B8B54;color:#fff;box-shadow:0 3px 8px rgba(27,139,84,.35)}
+  .sd-para-bin.giu .sd-para-v.on{background:#C2410C;color:#fff;box-shadow:0 3px 8px rgba(194,65,12,.35)}
+  .sd-para-bin .sd-para-v.on.zero{background:#23282C;color:#fff;box-shadow:0 3px 8px rgba(35,40,44,.3)}
+  .sd-para-esito{position:relative;display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.8);
+    border-radius:14px;padding:10px 12px;margin:14px 0 0;font-size:12.5px;font-weight:600;color:#5B5648;line-height:1.45}
+  .sd-para-esito-ico{font-size:20px;line-height:1;flex:none}
+  .sd-para-esito b{color:#23282C}
   /* la pausa, sotto i sats in vendita: avorio come il riquadro sotto */
   .sd-pausa{background:#F7F3EA;color:#23282C;border-radius:18px;padding:14px;margin:12px 0 0}
   .sd-pausa-t{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:17px;display:flex;gap:8px;align-items:center}
@@ -18178,7 +18213,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = 'adb11e01b7';
+const LINGUA_VER = '056a975ecc';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -100260,30 +100295,50 @@ function sdParaFrase(v){
     : [p.su ? 'sale più del ' + p.su + '%' : '', p.giu ? 'scende più del ' + p.giu + '%' : ''].filter(Boolean).join(' o ');
   return 'Se BTC ' + versi + ' da adesso, <b>il salvadanaio si ferma</b>. Riparte da solo quando BTC torna dentro.';
 }
-/* il pezzo del cassetto, sotto la barra del premio; a leva spenta niente */
+/* il pezzo del cassetto, sotto la barra del premio; a leva spenta niente.
+   A CIELO dall'11 dic 2026 (bozza A scelta da Andrea): nuvole e paracadute
+   sono solo disegno (aria-hidden), le scelte due binari ▲ verde e ▼ rosso */
 function sdParaHTML(s, b){
   const pc = (s && s.paracadute) || {};
   if (!pc.attivo) return '';
   const scelta = sdParaVersi(b.para);
-  const voce = (verso, n, testo) => '<button type="button" class="p2p-accesso-chip' + (scelta[verso] === n ? ' on' : '')
-    + '" aria-pressed="' + (scelta[verso] === n ? 'true' : 'false') + '" onclick="sdParaScegli(\'' + verso + '\', ' + n + ')">' + testo + '</button>';
-  const riga = (verso, titolo) => '<div class="sd-para-r">' + titolo + '</div><div class="p2p-accesso-scelte">'
+  const voce = (verso, n, testo) => '<button type="button" class="sd-para-v' + (n ? '' : ' zero') + (scelta[verso] === n ? ' on' : '')
+    + '" data-soglia="' + n + '" aria-pressed="' + (scelta[verso] === n ? 'true' : 'false') + '" onclick="sdParaScegli(\'' + verso + '\', ' + n + ')">' + testo + '</button>';
+  const riga = (verso, freccia, titolo) => '<div class="sd-para-r"><span class="sd-para-fr ' + verso + '" aria-hidden="true">' + freccia + '</span>' + titolo + '</div>'
+    + '<div class="sd-para-bin ' + verso + '" role="group" aria-label="' + titolo + '">'
     + voce(verso, 0, 'Nessuna') + SD_PARA_SOGLIE.map(n => voce(verso, n, n + '%')).join('') + '</div>';
-  return '<div class="sd-para" id="sdPara"><div class="sd-para-t"><span class="sd-para-ico" aria-hidden="true">🪂</span>Paracadute'
+  return '<div class="sd-para" id="sdPara"><div class="sd-para-cielo" aria-hidden="true"><span class="sd-para-nuv n1"></span>'
+    + '<span class="sd-para-nuv n2"></span><span class="sd-para-scia"></span><span class="sd-para-ico">🪂</span></div>'
+    + '<div class="sd-para-t">Paracadute'
     + '<button type="button" class="sd-para-i" onclick="sdParaInfo()" aria-label="Come funziona il paracadute">i</button></div>'
-    + riga('su', '🟢 Se BTC sale') + riga('giu', '🔴 Se BTC scende')
-    + '<div class="sd-para-esito">' + sdParaFrase(scelta) + '</div></div>';
+    + riga('su', '▲', 'Se BTC sale') + riga('giu', '▼', 'Se BTC scende')
+    + '<div class="sd-para-esito"><span class="sd-para-esito-ico" aria-hidden="true">🪂</span><div id="sdParaFrase">'
+    + sdParaFrase(scelta) + '</div></div></div>';
 }
-/* LA SCELTA NON RIDISEGNA IL CASSETTO: si rifà solo il pezzo del
-   paracadute (un ridisegno intero toglierebbe i campi scritti a metà) */
+/* LA SCELTA NON RIDISEGNA IL CASSETTO, e dall'11 dic nemmeno il cielo:
+   si girano solo i tasti del binario e la frase, cosi' il paracadute non
+   ricomincia a dondolare da capo a ogni tocco (un ridisegno intero
+   toglierebbe anche i campi scritti a metà) */
 function sdParaScegli(verso, n){
   if (!sdBozza || (verso !== 'su' && verso !== 'giu')) return;
   haptic();
   const p = sdParaVersi(sdBozza.para);
   p[verso] = sdParaSoglia(n);
   sdBozza.para = p;
-  const box = el('sdPara');
-  if (box) box.outerHTML = sdParaHTML(sdStato, sdBozza);
+  const bin = document.querySelector('#sdPara .sd-para-bin.' + verso);
+  const frase = el('sdParaFrase');
+  if (!bin || !frase) {
+    const box = el('sdPara');
+    if (box) box.outerHTML = sdParaHTML(sdStato, sdBozza);
+    return;
+  }
+  bin.querySelectorAll('.sd-para-v').forEach(t => {
+    const si = Number(t.dataset.soglia) === p[verso];
+    t.classList.toggle('on', si);
+    t.classList.toggle('scelto', si);
+    t.setAttribute('aria-pressed', si ? 'true' : 'false');
+  });
+  frase.innerHTML = sdParaFrase(p);
 }
 function sdParaInfo(){
   chiediConferma({titolo: '🪂 Paracadute', corpo: SD_PARA_INFO, avviso: true, etichetta: 'Ho capito'});

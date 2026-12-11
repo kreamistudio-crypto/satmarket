@@ -240434,9 +240434,23 @@ def prove_salvadanaio_paracadute():
     prova("IL PEZZO DEL CASSETTO: a leva spenta niente; acceso le due righe, il 10% scelto "
           "in «Se BTC scende», l'icona grande e la «i»",
           ["", True, True, True, 2, True],
-          [out[4] if out else None, "🟢 Se BTC sale" in html, "🔴 Se BTC scende" in html,
+          [out[4] if out else None,
+           '<span class="sd-para-fr su" aria-hidden="true">▲</span>Se BTC sale' in html,
+           '<span class="sd-para-fr giu" aria-hidden="true">▼</span>Se BTC scende' in html,
            'aria-pressed="true" onclick="sdParaScegli(\'giu\', 10)"' in html,
            html.count('aria-pressed="true"'), 'class="sd-para-ico"' in html and "sdParaInfo()" in html])
+    # IL CIELO (11 dic 2026, bozza A di Andrea): nuvole e paracadute sono
+    # disegno muto; i due binari portano il verso nel nome; la soglia
+    # scelta in «sale» e' «Nessuna», piena d'inchiostro; la frase ha il suo
+    # posto, che il tocco riscrive senza ridisegnare il cielo
+    prova("IL CIELO: disegno muto, binari col verso, «Nessuna» scelta piena, la frase al suo posto",
+          [True, True, True, True, True],
+          ['<div class="sd-para-cielo" aria-hidden="true">' in html,
+           '<div class="sd-para-bin su" role="group" aria-label="Se BTC sale">' in html
+           and '<div class="sd-para-bin giu" role="group" aria-label="Se BTC scende">' in html,
+           'class="sd-para-v zero on" data-soglia="0" aria-pressed="true" onclick="sdParaScegli(\'su\', 0)"' in html,
+           '<div id="sdParaFrase">Se BTC scende più del 10% da adesso,' in html,
+           "frase.innerHTML = sdParaFrase(p);" in _fn_js(m, "function sdParaScegli(verso, n){")])
     pausa = out[7] if out else ""
     prova("LA PAUSA: niente senza pausa; in pausa titolo, scarto, frase approvata e tasto; "
           "niente a chi deve solo ritirare",
