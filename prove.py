@@ -233489,7 +233489,7 @@ def prove_non_hai_sats():
     else:
         prova("in cassa l'interruttore: in sats solo il «Paga» di sempre (col suo "
               "id), niente tasto nero", [True, True, True, False],
-              ["⚡ Paghi in sats" in r["sats"], "€ Paghi in euro" in r["sats"],
+              ["⚡ Paghi in sats" in r["sats"], "Non hai sats?" in r["sats"],
                '<button id="acqCompra">Paga</button>' in r["sats"],
                "btn-sbaratto" in r["sats"]])
         prova("...in euro il tasto nero col logo e la cifra vera accanto, i "
@@ -233499,9 +233499,9 @@ def prove_non_hai_sats():
                "Bonifico istantaneo o Revolut · chi vende riceve sats" in r["euro"],
                'class="on" onclick="viaEuroScegli(true)"' in r["euro"],
                "acqCompra" in r["euro"]])
-        prova("...in franchi «Paghi in franchi» e la cifra in CHF (mai «euro» a "
+        prova("...in franchi «Non hai sats?» (11 dic 2026) e la cifra in CHF (mai «euro» a "
               "Lugano); senza un match vero la cassa e' quella di ieri", [True, True, False, True, 1],
-              ["Paghi in franchi" in r["chf"], "11 CHF" in r["chf"], "euro" in r["chf"],
+              ["Non hai sats?" in r["chf"], "11 CHF" in r["chf"], "euro" in r["chf"],
                r["senza"] == '<button id="acqCompra">Paga</button>', r["libro"]])
     prova("...il libro nuovo ridisegna la cassa anche in euro (dove «Paga» non "
           "c'e'), la stellina sta ferma a effetti ridotti, il tasto e' nero coi "
@@ -239431,9 +239431,11 @@ def prove_sbaratto_usdt():
         + "".join(_fn_js(mini, f) + "\n" for f in (
             "function viaEuroFiat(o){", "function viaEuroSegno(o){", "function viaEuroLogo(){",
             "function viaEuroTasto(sats, dove){", "function viaEuroOfferta(sats){",
-            "function viaEuroScegliMoneta(v){", "function viaEuroAccanto(paga, sats){"))
+            "function viaEuroScegliMoneta(v){", "function viaEuroAccanto(paga, sats){",
+            "function viaEuroMonetaSpenta(valuta){", "function viaEuroFiatVuota(){"))
         + r"""
 const P = '<button id="acqCompra">Paga</button>';
+let avvisi = []; function toast(m){ avvisi.push(m); }
 const r = {};
 r.serie = [viaEuroMoneta, viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000)];
 viaEuroScegliMoneta('USDT');
@@ -239449,6 +239451,7 @@ viaEuroScegliMoneta('fiat');
 r.lugano.push(viaEuroAccanto(P, 50000));
 FI = null;
 r.soloUsdt = [viaEuroOfferta(50000).fiat, viaEuroAccanto(P, 50000)];
+viaEuroFiatVuota(); r.vuota = avvisi.slice();
 US = null;
 r.niente = viaEuroAccanto(P, 50000);
 FI = {euro: 61, fiat: 'EUR', metodi: ['SEPA Instant']};
@@ -239478,17 +239481,22 @@ console.log(JSON.stringify(r));
               "rete, la moneta accesa; la scelta vale per questo acquisto (non si salva)",
               ["USDT", True, True, True, True, None],
               [r["usdt"][0], '<span class="cifra-sb">66 USDT</span>' in us,
-               'fill="#26A17B"' in us.split("</div>")[0] and "Paghi in USDT" in us,
+               'Non hai sats?' in us.split("</div>")[0] and "Paghi in USDT" not in us,
                "USDT su Tron · chi vende riceve sats" in us,
                'class="sb-ling-moneta on" onclick="viaEuroScegliMoneta(\'USDT\')"' in us,
                r["usdt"][2]])
         prova("...in sats niente linguetta; toccare Euro paga in euro (e accende il "
               "tab euro)", [False, True, ["EUR", True, None]],
               ["sb-ling" in r["sats"], "acqCompra" in r["sats"], r["euro"]])
-        prova("...con una sola valuta niente linguetta: solo USDT paga in USDT, "
-              "senza offerte la cassa di ieri, senza USDT quella in euro",
-              ["USDT", False, True, False, True],
+        prova("...solo USDT paga in USDT con l'euro SPENTO a sinistra (11 dic 2026, "
+              "Andrea: «euro sempre a sinistra… se non c'è un'offerta il tasto è spento "
+              "e ti esce fuori il messaggio»), senza offerte la cassa di ieri, senza USDT "
+              "quella in euro senza linguetta",
+              ["USDT", True, True, ["Al momento non ci sono offerte in euro: riprova più tardi."], True, False, True],
               [r["soloUsdt"][0], "sb-ling" in r["soloUsdt"][1],
+               'class="sb-ling-moneta spenta" onclick="viaEuroFiatVuota()"><svg' in r["soloUsdt"][1]
+               and r["soloUsdt"][1].index("spenta") < r["soloUsdt"][1].index("<b>USDT</b>"),
+               r.get("vuota"),
                r["niente"] == '<button id="acqCompra">Paga</button>',
                "sb-ling" in r["senzaUsdt"], "cifra-sb" in r["senzaUsdt"]])
         lu = r.get("lugano") or ["", ""]
@@ -256215,7 +256223,7 @@ const esc = s => String(s);
 const P2P_STELLE_EU = '<svg><path d="stelle"/></svg>';
 let sbCryptoDove = 'cassa', viaEuroSats = 77000, OFF = {};
 const viaEuroOfferte = () => OFF;
-const viaEuroCryptoInOrdine = c => Object.keys(c || {});
+const viaEuroCryptoInOrdine = c => Object.keys(c || {}).sort((a, b) => (c[a].pct || 16) - (c[b].pct || 16));
 const viaEuroOfferta = () => OFF.fiat || OFF.crypto.USDT;
 const viaEuroFiat = o => o.fiat;
 const viaEuroIcoCrypto = c => '[' + c + ']';
@@ -256223,21 +256231,35 @@ const viaEuroNomeCrypto = c => c;
 const viaEuroRetiDette = () => 'Ethereum';
 const viaEuroCifra = o => String(o.euro);
 const viaEuroSegno = o => o.fiat;
-const sbarattoPctDi = () => ({pct: 16});
+const sbarattoPctDi = o => ({pct: o.pct || 16});
 const sbCryptoComm = p => 'commissione +' + p + '%';
+// i cambi della cassa: 1 sat = 0,001 €, 0,00108 USDT, 0,001/3400 ETH
+const viaEuroPerSat = v => ({EUR: 0.001, USDT: 0.00108, ETH: 0.001 / 3400}[v] || 0);
 const viaEuroValuta = () => 'EUR';
 const viaEuroMetodiDi = () => ['SEPA Instant', 'Satispay', 'Revolut'];
 """ + _riga_js(mini, "const P2P_CROCE_CH = ")
         + _riga_js(mini, "const VIA_EURO_NOMI = ")
         + _fn_js(mini, "function viaEuroIcoValuta(cod){")
         + _fn_js(mini, "function sbCryptoRigaVuota(valuta){")
+        + _fn_js(mini, "function sbCryptoRigaFiat(o, on, destra){")
+        + _fn_js(mini, "function sbCryptoControvalore(o, valuta){")
         + _fn_js(mini, "function renderSbCrypto(){")
         + r"""
 const out = {};
 OFF = {fiat: null, crypto: {USDT: {fiat: 'USDT', euro: 96}}};
 renderSbCrypto(); out.senza = [ELS.sbCryptoTit.textContent, ELS.sbCryptoCorpo.innerHTML];
-OFF = {fiat: {fiat: 'EUR', euro: 90}, crypto: {USDT: {fiat: 'USDT', euro: 96}}};
-renderSbCrypto(); out.con = [ELS.sbCryptoTit.textContent, ELS.sbCryptoCorpo.innerHTML.indexOf('nessuna offerta') >= 0];
+// con l'euro (al 20%) la tendina e' la stessa, e l'euro sta al suo posto:
+// dopo l'USDT al 16%, prima dell'ETH al 25%, e si tocca
+OFF = {fiat: {fiat: 'EUR', euro: 92, pct: 20, metodi: ['SEPA Instant', 'Satispay']},
+       crypto: {ETH: {fiat: 'ETH', euro: 99, pct: 25}, USDT: {fiat: 'USDT', euro: 96}}};
+renderSbCrypto(); const cc = ELS.sbCryptoCorpo.innerHTML;
+out.con = [ELS.sbCryptoTit.textContent, cc.indexOf('nessuna offerta') >= 0,
+           cc.indexOf('[USDT]') < cc.indexOf('<b>Euro</b>') && cc.indexOf('<b>Euro</b>') < cc.indexOf('[ETH]'),
+           cc.indexOf('onclick="sbCryptoScegli(\'fiat\')"') > 0,
+           cc.indexOf('<div class="sb-cry-sotto">Chi vende sats adesso per questa cifra. La più conveniente è in cima.</div>') === 0];
+// IL CONTROVALORE (11 dic 2026, Andrea): sotto ogni crypto «≈ N €», non sull'euro
+out.cv = [(cc.match(/96 USDT<\/b><small>([^<]*)</) || [])[1], (cc.match(/99 ETH<\/b><small>([^<]*)</) || [])[1],
+          (cc.match(/92 EUR<\/b><small>([^<]*)</) || [])[1]];
 console.log(JSON.stringify(out));
 """)
     ot = _node_banco(banco_t)
@@ -256247,22 +256269,61 @@ console.log(JSON.stringify(out));
         senza = (ot.get("senza") or ["", ""])
         prova("SENZA EURO la tendina e' «Con che moneta paghi?», le crypto in cima e in "
               "fondo, spenta e senza tocco, «Euro · Bonifico istantaneo, Satispay, Revolut · "
-              "nessuna offerta adesso»; con l'euro torna «Con che crypto paghi?» senza la riga",
-              ["Con che moneta paghi?", True, True, True, ["Con che crypto paghi?", False]],
+              "nessuna offerta adesso»; con l'euro (11 dic 2026, Andrea: «tutte le monete in "
+              "ordine di convenienza») lo stesso titolo e l'euro al suo posto, che si tocca",
+              ["Con che moneta paghi?", True, True, True, ["Con che moneta paghi?", False, True, True, True]],
               [senza[0], senza[1].index("[USDT]") < senza[1].index("sb-cry-riga vuota"),
                '<div class="sb-cry-riga vuota" aria-disabled="true">' in senza[1]
                and "onclick" not in senza[1].split("sb-cry-riga vuota")[1],
                "<b>Euro</b><small>Bonifico istantaneo, Satispay, Revolut</small></span>"
                '<span class="sb-cry-cif"><small>nessuna offerta adesso</small></span></div>' in senza[1],
                ot.get("con")])
+        prova("IL CONTROVALORE IN EURO (11 dic 2026, Andrea: «bisogna sempre far vedere il "
+              "controvalore in euro delle altre valute»): «≈ 89 € · commissione +16%» sotto "
+              "gli USDT, «≈ 336.600 €» sotto gli ETH, sull'euro solo la commissione",
+              ["≈ 89 € · commissione +16%", "≈ 336.600 € · commissione +25%", "commissione +20%"],
+              ot.get("cv"))
+        otc = _node_banco(banco_t.replace("    const cv = sbCryptoControvalore(o, viaEuroValuta());", "    const cv = '';"))
+        prova("controprova: senza il controvalore la riga direbbe solo la commissione",
+              "commissione +16%", ((otc or {}).get("cv") or [""])[0])
         ot2 = _node_banco(banco_t.replace("    + (x.fiat ? '' : sbCryptoRigaVuota(viaEuroValuta()));", ";"))
         prova("controprova: senza la riga spenta chi paga non saprebbe che in euro non c'e' niente",
               False, "nessuna offerta adesso" in ((ot2 or {}).get("senza") or ["", ""])[1])
+    # --- 5) SENZA EURO LA PIU' CONVENIENTE (11 dic 2026, Andrea: «la prima
+    # moneta a fianco a euro gli viene proposta quella più economica»): non
+    # piu' gli USDT per primi ----------------------------------------------
+    banco_o = (r"""
+let OFF = {}, VOLUTA = '';
+const viaEuroPerMe = () => true, viaEuroOfferte = () => OFF, viaEuroMonetaVoluta = () => VOLUTA;
+const sbarattoPctDi = o => ({pct: o.pct});
+""" + _fn_js(mini, "function viaEuroCryptoInOrdine(crypto, sats){")
+        + _fn_js(mini, "function viaEuroOfferta(sats){") + r"""
+const out = [];
+OFF = {fiat: null, crypto: {USDT: {fiat: 'USDT', pct: 16}, ETH: {fiat: 'ETH', pct: 6.5}, SOL: {fiat: 'SOL', pct: 9}}};
+out.push(viaEuroOfferta(77000).fiat);
+VOLUTA = 'USDT'; out.push(viaEuroOfferta(77000).fiat); VOLUTA = '';
+OFF.fiat = {fiat: 'EUR', pct: 20}; out.push(viaEuroOfferta(77000).fiat);
+console.log(JSON.stringify(out));
+""")
+    oo = _node_banco(banco_o)
+    if oo is None:
+        salta("la moneta proposta senza euro", "node non c'e'")
+    else:
+        prova("SENZA EURO la cassa propone la crypto piu' conveniente (ETH al 6,5%, non "
+              "l'USDT al 16%); la moneta del Profilo vince; con l'euro resta l'euro (Alan)",
+              ["ETH", "USDT", "EUR"], oo)
+        oo2 = _node_banco(banco_o.replace("  if (x.fiat) return x.fiat;\n",
+                                          "  if (x.fiat) return x.fiat;\n  if (cr.USDT) return cr.USDT;\n"))
+        prova("controprova: con la regola vecchia senza euro verrebbero gli USDT", "USDT",
+              (oo2 or [""])[0])
     acc = _fn_js(mini, "function viaEuroAccanto(paga, sats){")
     prova("...e la linguetta sopra il tasto c'e' sempre, anche con una crypto sola: "
-          "senza euro dice «USDT · altre monete ▾»", True,
-          "(x.fiat ? '' : ' · altre monete')" in acc
+          "senza euro l'euro spento a sinistra (11 dic 2026, Andrea), con l'euro a "
+          "destra la crypto piu' conveniente", True,
+          "' · altre monete'" not in acc
           and "    : (ncry\n      ? '<div class=\"sb-ling\"" in acc
+          and acc.count(": viaEuroMonetaSpenta(viaEuroValuta()))") == 2
+          and "const c1 = ncry ? viaEuroCryptoInOrdine(x.crypto, sats)[0] : '';" in acc
           and "ncry && (x.fiat || ncry > 1 || !cri)" not in acc)
 
 
@@ -256474,6 +256535,11 @@ function viaEuroECrypto(c){ return c === 'USDT'; }
 function viaEuroNomeCrypto(c){ return c; }
 let valuteChieste = [];
 let offertaFinta = null;
+// (11 dic 2026) le offerte di tutte le monete a questa cifra, per lo «subito»
+let offerteSubito = null, myViaEuroCrypto = true, aperte = [];
+function viaEuroOfferte(s){ return offerteSubito ? offerteSubito(s) : {fiat: null, crypto: {}}; }
+function sbCryptoApri(d){ aperte.push(d); }
+function viaEuroScegliMoneta(v){ aperte.push('moneta:' + v); }
 function viaEuroOffertaIn(sats, valuta){
   if (viaEuroCarrello && valuteChieste.indexOf(valuta) < 0) valuteChieste.push(valuta);
   if (offertaFinta) return offertaFinta(sats, valuta);
@@ -256583,6 +256649,41 @@ const oJ = viaEuroOffertaIn(77000, 'USDT');
 const cJ = sbarattoConsiglio(77000, oJ);
 out.J = cJ && [Math.round(cJ.ora), cJ.cifra, cJ.valuta, viaEuroSoloIntervallo];
 libroI = []; offertaFinta = null;
+// L) IL GRADINO NELLA TUA MONETA E L'ALTRA SOTTO (11 dic 2026, Andrea): 57 €
+//    in euro al 14%; in euro il 5% da 103 €, in USDT un intervallo al 2% da
+//    70 a 500 USDT (cioe' ~4% con meta' commissione e margine). Il filo dice
+//    il gradino in euro, il foglio sotto l'USDT, che costa meno e prima
+libroI = [{id: 'l', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Tron)'],
+           premium: 2, euro: 70, euroMax: 500}];
+offertaFinta = (sats, valuta) => {
+  const base = sats * PER;
+  if (valuta === 'EUR') { const pct = modello(base); return pct === null ? null : {euro: Math.ceil(base * (1 + pct / 100) - 1e-9), fiat: 'EUR'}; }
+  if (valuta !== 'USDT') return null;
+  const e = Math.ceil(base * 1.005 / (0.98 * 0.985) - 1e-9);
+  return e >= 70 && e <= 500 ? {euro: e, fiat: 'USDT'} : {euro: Math.ceil(base * 1.14 - 1e-9), fiat: 'USDT'};
+};
+const oL = viaEuroOffertaIn(57000, 'EUR');
+const cL = sbarattoConsiglio(57000, oL);
+const aL = (cL && cL.altre) || [];
+out.L = cL && [cL.cifra, cL.valuta, aL.map(x => [x.valuta, x.cifraU, sbarattoPctTesto(x.poi)])];
+if (cL) { sbarattoFilo(57000, oL, 'cassa'); apriSbarattoConsiglio(); out.Lcorpo = ELS.sbConsiglioCorpo.innerHTML; }
+libroI = []; offertaFinta = null;
+// K) SUBITO (11 dic 2026, Andrea): 77 € in euro al 16%, e l'USDT al 6%
+//    c'e' gia' a questa cifra: il filo dice «· in USDT», e lo swipe (o il
+//    tocco) apre la tendina invece del foglio del carrello; senza tendina
+//    passa agli USDT; nella pagina del carrello niente «subito»
+offertaFinta = (sats, valuta) => valuta === 'EUR' ? {euro: Math.ceil(sats * PER * 1.16 - 1e-9), fiat: 'EUR'}
+  : valuta === 'USDT' ? {euro: Math.ceil(sats * PER * 1.06 - 1e-9), fiat: 'USDT'} : null;
+offerteSubito = s => ({fiat: viaEuroOffertaIn(s, 'EUR'), crypto: {USDT: viaEuroOffertaIn(s, 'USDT')}});
+const oK = viaEuroOffertaIn(77000, 'EUR');
+const fK = sbarattoFilo(77000, oK, 'cassa');
+out.K = [(fK.match(/class="sb-filo-poi"[^>]*>([^<]*<em>[^<]*<\/em>)/) || [])[1] || '', /--sb-filo-p:50%/.test(fK)];
+ELS.sbConsiglioTit.innerHTML = '';
+apriSbarattoConsiglio();
+myViaEuroCrypto = false; apriSbarattoConsiglio(); myViaEuroCrypto = true;
+out.Kgesti = [aperte.slice(), ELS.sbConsiglioTit.innerHTML];
+out.Kpacco = sbarattoFilo(77000, oK, 'pacco');
+offertaFinta = null; offerteSubito = null;
 console.log(JSON.stringify(out));
 """.replace("__BLOCCO__", blocco)
     r = _node_banco(js)
@@ -256634,7 +256735,7 @@ console.log(JSON.stringify(out));
               "<p>Le offerte più convenienti partono da <b>470&nbsp;€</b>.</p>"
               "<p>Aggiungi altri <b>370&nbsp;€</b> di articoli dal negozio di Luca"
               " e la commissione scende al 6,5%.</p>"
-              "<p>Poi in cassa tocca «🪙 Crypto» e scegli <b>USDT</b>.</p>", r.get("Icorpo"))
+              "<p>Poi in cassa scegli <b>USDT</b> nella tendina sopra il tasto.</p>", r.get("Icorpo"))
         prova("...ma mai oltre il tetto in euro di $₿aratto", None, r.get("Itetto"))
         prova("il caso delle Nike (Andrea, 11 dic 2026): da 77 € in USDT al 16% "
               "il consiglio salta l'USDT a cifra fissa da 150 e propone quello «da "
@@ -256647,6 +256748,41 @@ console.log(JSON.stringify(out));
               "    if (typeof viaEuroSoloIntervallo !== 'undefined' && viaEuroSoloIntervallo && !(Number(o.euroMax) > 0)) continue;\n"
               in _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
               and "let viaEuroSoloIntervallo = false;" in mini)
+        prova("subito (11 dic 2026, Andrea): da 77 € in euro al 16%, con l'USDT al "
+              "6,5% gia' a questa cifra, il filo dice «6,5% · in USDT»",
+              ["6,5% <em>· in USDT</em>", True], r.get("K"))
+        prova("...lo swipe apre la tendina (senza tendina passa agli USDT), mai il "
+              "foglio del carrello; nella pagina del carrello niente «subito»",
+              [[["cassa", "moneta:USDT"], ""], ""], [r.get("Kgesti"), r.get("Kpacco")])
+        prova("il gradino nella tua moneta (11 dic 2026, Andrea: «ti deve essere indicato "
+              "il prossimo step più economico di quella valuta»): da 57 € in euro il 5,8% da "
+              "103 €, e sotto l'USDT che costa meno (5,6%, con l'arrotondamento all'intero) gia' "
+              "da 67 €", [103, "EUR", [["USDT", 67, "5,6%"]]], r.get("L"))
+        lc = r.get("Lcorpo") or ""
+        prova("...il foglio ordinato (Andrea: «mettimelo in maniera ordinata»): quanto "
+              "aggiungere, poi la tabella «Le offerte più convenienti» dalla spesa piu' "
+              "piccola (USDT 5,6% da 67 €, poi la tua, evidenziata, 5,8% da 103 €), e "
+              "dove sceglierle; niente «partono da»", [True, True, True, True, False],
+              [lc.startswith("<p>Aggiungi altri <b>46&nbsp;€</b> di articoli dal negozio di Luca"
+                             " e la commissione scende al 5,8%.</p><div class=\"sb-comm-tab\">"
+                             "<div class=\"sb-comm-tab-tit\">Le offerte più convenienti</div>"),
+               "<b>USDT</b></span><span class=\"sb-comm-g\">5,6%</span><span class=\"sb-comm-da\">"
+               "<span>da <b>67&nbsp;€</b></span></span></div>" in lc,
+               lc.find("<b>USDT</b>") < lc.find('<div class="sb-comm-riga tua">')
+               and "<span class=\"sb-comm-g\">5,8%</span><span class=\"sb-comm-da\"><span>da <b>103&nbsp;€</b>" in lc,
+               lc.endswith("<div class=\"sb-comm-tab-nota\">Le altre monete le scegli nella tendina "
+                           "sopra il tasto.</div></div>"),
+               "partono da" in lc])
+        rL = _node_banco(js.replace("    const meglio = migliore(punti.filter(q => q.v === valuta)) || migliore(punti);",
+                                    "    const meglio = migliore(punti);"))
+        prova("controprova: senza la tua moneta prima il filo salterebbe all'USDT", "USDT",
+              ((rL or {}).get("L") or [0, ""])[1])
+        rL2 = _node_banco(js.replace("      if (d && d.sats < c.sats) altre.push(d);", ""))
+        prova("controprova: senza le altre monete il foglio non direbbe l'USDT", [],
+              ((rL2 or {}).get("L") or [0, 0, None])[2])
+        rK = _node_banco(js.replace("  if (conSubito) {\n", "  if (false) {\n"))
+        prova("controprova: senza lo «subito» il filo non lo direbbe", True,
+              "in USDT" not in str((rK or {}).get("K")))
         rI = _node_banco(js.replace("    const tutte = prove.concat(sbarattoConsiglioCifre(sats, valuta))",
                                     "    const tutte = prove") )
         prova("controprova: senza le offerte delle altre monete il consiglio non "

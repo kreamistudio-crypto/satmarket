@@ -13368,6 +13368,18 @@
   .sb-comm-corpo p{font-size:14px;line-height:1.4;font-weight:600;margin:0 0 9px}
   .sb-comm-verde{color:#16A34A}
   html[data-tema="scuro"] .sb-comm-verde,.sb-comm-g{color:#22C55E}
+  .sb-comm-tab{margin:2px 0 14px;border:1px solid var(--line);border-radius:14px;padding:6px}
+  .sb-comm-tab-tit{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);padding:6px 8px 4px}
+  .sb-comm-riga{display:grid;grid-template-columns:1fr 56px 1.3fr;align-items:center;gap:8px;padding:10px 8px}
+  .sb-comm-riga + .sb-comm-riga{border-top:1px solid var(--line)}
+  .sb-comm-riga.tua{background:var(--sats-soft);border-top-color:transparent;border-radius:10px}
+  .sb-comm-riga.tua + .sb-comm-riga{border-top-color:transparent}
+  .sb-comm-mon{display:flex;align-items:center;gap:8px;min-width:0}
+  .sb-comm-mon .sb-ico{width:24px;height:24px;flex:none}
+  .sb-comm-riga > .sb-comm-g{font-weight:800;text-align:right}
+  .sb-comm-da{text-align:right;display:flex;flex-direction:column;align-items:flex-end}
+  .sb-comm-da small{font-size:12px;color:var(--muted)}
+  .sb-comm-tab-nota{font-size:13px;color:var(--muted);padding:6px 8px 2px}
   .sb-filo{display:flex;align-items:center;gap:8px;margin:12px 4px 2px;width:calc(100% - 8px);box-sizing:border-box}
   .sb-filo-ora,.sb-filo-poi{font-family:'Baloo 2',sans-serif;font-weight:800;font-size:14px;line-height:1;white-space:nowrap}
   .sb-filo-ora{color:#F7931A}
@@ -13410,6 +13422,7 @@
   .sb-cry-riga:first-of-type{border-top:0}
   .sb-cry-riga.on{background:var(--sats-soft);border-radius:12px}
   .sb-cry-riga.vuota{opacity:.55;cursor:default}
+  .sb-ling-moneta.spenta{opacity:.45}
   .sb-cry-riga .sb-ico{width:28px;height:28px}
   .sb-cry-nome{flex:1;min-width:0;display:flex;flex-direction:column}
   .sb-cry-nome b{font-size:15px}
@@ -98802,6 +98815,7 @@ function viaEuroPriorita(o){
    piu' piccola con la commissione piu' bassa — solo se scende di almeno
    tre punti. PURE sul libro letto (nessuna richiesta parte da qui). */
 const SBARATTO_CONSIGLIO_PUNTI = 3;   // la commissione scende almeno di tanto
+const SBARATTO_CONSIGLIO_ALTRE = 4;   // le righe delle altre monete nel foglio, al piu'
 const SBARATTO_CONSIGLIO_FINO = 2;    // si prova al piu' il doppio della spesa
 const SBARATTO_CONSIGLIO_PASSI = 40;  // i gradini della prova (2,5% l'uno)
 /* {pct, euro} di un'offerta `o` per una spesa di `sats`, o null */
@@ -98881,13 +98895,30 @@ function sbarattoConsiglioCifre(sats, valuta){
 /* IL CONSIGLIO: {ora, poi, sats, cifra, manca, segno, valuta, altra} o
    null. `ora` e' la commissione di adesso (quella del tasto), `poi` quella
    da `cifra` in su (la spesa, nella moneta dell'offerta), `manca` quanto
-   aggiungere; `altra` = quella moneta non e' quella di adesso */
-function sbarattoConsiglio(sats, o){
+   aggiungere; `altra` = quella moneta non e' quella di adesso.
+   SUBITO (11 dic 2026, Andrea: lo swipe al 6,5% apre la tendina quando il
+   6,5% c'e' gia' adesso): con `conSubito`, se un'altra moneta costa meno
+   GIA' a questa cifra, {subito: true, ora, poi, sats, valuta, altra: true}:
+   niente da aggiungere, basta cambiare moneta */
+function sbarattoConsiglio(sats, o, conSubito){
   if (!mySbarattoConsiglio || !(sats > 0) || !o) return null;
   const valuta = viaEuroFiat(o);
   const per = viaEuroPerSat(valuta);
   const ora = sbarattoPctDi(o, sats);
   if (!ora || !(per > 0)) return null;
+  if (conSubito) {
+    const x = viaEuroOfferte(sats);
+    const tutte = Object.assign({}, x.crypto || {});
+    if (x.fiat) tutte._fiat = x.fiat;
+    let su = null;
+    for (const k of Object.keys(tutte)) {
+      const v = viaEuroFiat(tutte[k]);
+      if (v === valuta) continue;
+      const c = sbarattoPctDi(tutte[k], sats);
+      if (c && c.pct <= ora.pct - SBARATTO_CONSIGLIO_PUNTI && (!su || c.pct < su.pct)) su = {pct: c.pct, v: v};
+    }
+    if (su) return {subito: true, ora: ora.pct, poi: su.pct, sats: sats, valuta: su.v, altra: true};
+  }
   const prima = viaEuroCarrello, primaI = viaEuroSoloIntervallo;
   viaEuroCarrello = true;
   viaEuroSoloIntervallo = true;
@@ -98900,37 +98931,78 @@ function sbarattoConsiglio(sats, o){
        punto vinca sempre quella */
     const tutte = prove.concat(sbarattoConsiglioCifre(sats, valuta)).sort((a, b) => a.s - b.s);
     const sotto = {};   // l'ultima spesa provata sotto, per moneta
-    let meglio = null;
+    const punti = [];
     for (const p of tutte) {
       const giu = sotto[p.v] || sats;
       sotto[p.v] = p.s;
       const c = sbarattoCostoPct(p.s, p.v);
       if (!c || c.pct > ora.pct - SBARATTO_CONSIGLIO_PUNTI) continue;
-      /* il piu' basso; a meno di mezzo punto vince la spesa piu' piccola */
-      if (!meglio || c.pct < meglio.pct - 0.5) meglio = {pct: c.pct, s: p.s, v: p.v, giu: giu};
+      punti.push({pct: c.pct, s: p.s, v: p.v, giu: giu});
     }
+    /* il piu' basso; a meno di mezzo punto vince la spesa piu' piccola */
+    const migliore = lista => { let m = null;
+      for (const q of lista) if (!m || q.pct < m.pct - 0.5) m = q;
+      return m; };
+    /* IL GRADINO NELLA TUA MONETA (11 dic 2026, Andrea: «ti deve essere
+       indicato il prossimo step più economico di quella valuta»): prima la
+       moneta di adesso; un'altra solo se nella tua non c'e' niente */
+    const meglio = migliore(punti.filter(q => q.v === valuta)) || migliore(punti);
     if (!meglio) return null;
-    const v = meglio.v;
     /* la spesa piu' piccola che ci arriva, fra la prova prima e questa */
-    let giu = meglio.giu, su = meglio.s;
-    const basta = c => c && c.pct <= meglio.pct + 0.5;
-    while (su - giu > Math.max(1, Math.floor(sats / 2000))) {
-      const mezzo = Math.floor((giu + su) / 2);
-      if (basta(sbarattoCostoPct(mezzo, v))) su = mezzo; else giu = mezzo;
+    const fai = (m, fino) => {
+      const v = m.v;
+      let giu = m.giu, su = m.s;
+      const basta = c => c && c.pct <= fino;
+      while (su - giu > Math.max(1, Math.floor(sats / 2000))) {
+        const mezzo = Math.floor((giu + su) / 2);
+        if (basta(sbarattoCostoPct(mezzo, v))) su = mezzo; else giu = mezzo;
+      }
+      const poi = sbarattoCostoPct(su, v) || m;
+      /* (10 dic 2026, sbaratto-crypto) in una moneta del P2P la spesa si dice
+         in euro: «1 ETH in piu'» all'insu' non avrebbe senso */
+      const perV = v === valuta ? per : viaEuroPerSat(v);
+      const inEuro = !!(typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(v) : null) && viaEuroPerSat('EUR') > 0;
+      const perD = inEuro ? viaEuroPerSat('EUR') : perV;
+      if (!(perD > 0)) return null;
+      /* (11 dic 2026, Andrea: «374 USDT, che corrisponde a… non lo so
+         quanto») la spesa anche in euro (franchi in Svizzera) */
+      const vu = typeof viaEuroValuta === 'function' && viaEuroValuta() === 'CHF' ? 'CHF' : 'EUR';
+      const perU = viaEuroPerSat(vu);
+      return {ora: ora.pct, poi: poi.pct, sats: su,
+              cifra: Math.ceil(su * perD - 1e-9),
+              manca: Math.max(1, Math.ceil((su - sats) * perD - 1e-9)),
+              segno: inEuro ? '€' : viaEuroSegno(v === valuta ? o : {fiat: v}),
+              valuta: v, altra: v !== valuta,
+              cifraU: perU > 0 ? Math.ceil(su * perU - 1e-9) : 0,
+              mancaU: perU > 0 ? Math.max(1, Math.ceil((su - sats) * perU - 1e-9)) : 0,
+              segnoU: vu === 'CHF' ? 'CHF' : '€'};
+    };
+    const c = fai(meglio, meglio.pct + 0.5);
+    if (!c) return null;
+    /* LE ALTRE MONETE PIU' CONVENIENTI PRIMA (11 dic 2026, Andrea: «deve
+       mostrare tutte le offerte più convenienti prima di arrivare a quella
+       cifra lì della stessa valuta. Per esempio in ETH c'è il 5% già da 200,
+       in Monero il 6% già da 300 €»): per ogni altra moneta che arriva almeno
+       allo stesso punto con una spesa piu' piccola, una riga, dalla spesa piu'
+       piccola; il foglio le dice sotto */
+    const altre = [];
+    for (const v of Object.keys(sotto)) {
+      if (v === c.valuta) continue;
+      const alt = migliore(punti.filter(q => q.v === v && q.s < c.sats && q.pct <= c.poi));
+      if (!alt) continue;
+      const d = fai(alt, Math.min(alt.pct + 0.5, c.poi));
+      if (d && d.sats < c.sats) altre.push(d);
     }
-    const poi = sbarattoCostoPct(su, v) || meglio;
-    /* (10 dic 2026, sbaratto-crypto) in una moneta del P2P la spesa si dice
-       in euro: «1 ETH in piu'» all'insu' non avrebbe senso */
-    const perV = v === valuta ? per : viaEuroPerSat(v);
-    const inEuro = !!(typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(v) : null) && viaEuroPerSat('EUR') > 0;
-    const perD = inEuro ? viaEuroPerSat('EUR') : perV;
-    if (!(perD > 0)) return null;
-    return {ora: ora.pct, poi: poi.pct, sats: su,
-            cifra: Math.ceil(su * perD - 1e-9),
-            manca: Math.max(1, Math.ceil((su - sats) * perD - 1e-9)),
-            segno: inEuro ? '€' : viaEuroSegno(v === valuta ? o : {fiat: v}),
-            valuta: v, altra: v !== valuta};
+    altre.sort((a, b) => a.sats - b.sats);
+    c.altre = altre.slice(0, SBARATTO_CONSIGLIO_ALTRE);
+    return c;
   } finally { viaEuroCarrello = prima; viaEuroSoloIntervallo = primaI; }
+}
+/* PURA: il nome corto di una moneta di $₿aratto («USDT», «ETH», «euro», «franchi») */
+function sbarattoNomeMoneta(v){
+  if (v === 'CHF') return 'franchi';
+  if (typeof viaEuroECrypto === 'function' && viaEuroECrypto(v)) return viaEuroNomeCrypto(v);
+  return v === 'USDT' ? 'USDT' : 'euro';
 }
 /* L'ultimo bollino e l'ultimo filo disegnati: li leggono i due fogli */
 let sbarattoCommVista = null;     // {pct}
@@ -98966,17 +99038,19 @@ function apriSbarattoCommissione(){
    con questo dentro), 'set' (la cassa del carrello: si torna al
    carrello), 'pacco' (la pagina del carrello: si resta) */
 function sbarattoFilo(sats, o, dove){
-  const c = sbarattoConsiglio(sats, o);
+  /* in cassa la moneta si cambia sopra il tasto: lo «subito» solo li' */
+  const c = sbarattoConsiglio(sats, o, dove !== 'pacco');
   if (!c) return '';
   sbarattoConsiglioVisto = Object.assign({dove: dove}, c);
-  const fatto = Math.max(6, Math.min(90, Math.round(100 * sats / c.sats)));
+  const fatto = c.subito ? 50 : Math.max(6, Math.min(90, Math.round(100 * sats / c.sats)));
   return '<div class="sb-filo" style="--sb-filo-p:' + fatto + '%">'
     + '<span class="sb-filo-ora">' + sbarattoPctTesto(c.ora) + '</span>'
     + '<div class="sb-filo-pista" onpointerdown="sbFiloGiu(event)" aria-hidden="true">'
     +   '<div class="sb-filo-linea"><i class="sb-filo-riemp"></i>'
     +   '<span class="sb-filo-punta"><span class="sb-filo-scia"></span></span></div></div>'
     + '<button type="button" class="sb-filo-poi" onclick="apriSbarattoConsiglio()">'
-    +   sbarattoPctTesto(c.poi) + ' <em>· ' + c.cifra + ' ' + esc(c.segno) + '</em></button>'
+    +   sbarattoPctTesto(c.poi) + ' <em>· ' + (c.subito ? 'in ' + esc(sbarattoNomeMoneta(c.valuta))
+          : c.cifra + ' ' + esc(c.segno)) + '</em></button>'
     + '</div>';
 }
 /* LO SCORRIMENTO: il pallino segue il dito; arrivato in fondo apre il
@@ -99008,9 +99082,16 @@ function sbFiloGiu(ev){
 }
 /* IL FOGLIO DEL FILO (testi approvati da Andrea il 9 dic 2026) */
 function apriSbarattoConsiglio(){
-  haptic();
   const c = sbarattoConsiglioVisto;
   if (!c) return;
+  /* SUBITO: il 6,5% c'e' gia' in un'altra moneta, si apre la tendina (con
+     la sola coppia euro|USDT, senza tendina, si passa a quella moneta) */
+  if (c.subito) {
+    if (typeof myViaEuroCrypto !== 'undefined' && myViaEuroCrypto) sbCryptoApri('cassa');
+    else viaEuroScegliMoneta(viaEuroECrypto(c.valuta) ? c.valuta : 'fiat');
+    return;
+  }
+  haptic();
   const l = currentListing;
   const chi = c.dove === 'cassa'
     ? (l && l.seller && l.seller !== '—' ? l.seller : '')
@@ -99018,14 +99099,44 @@ function apriSbarattoConsiglio(){
   const poi = sbarattoPctTesto(c.poi);
   el('sbConsiglioTit').innerHTML = 'Paghi il <span class="sb-comm-g">' + poi + '</span> invece del '
     + sbarattoPctTesto(c.ora);
+  /* «(≈ 345 €)» accanto a una cifra in un'altra moneta (11 dic 2026, Andrea) */
+  const quasi = n => c.segnoU && c.segno !== c.segnoU && n > 0 ? ' (≈&nbsp;' + n + '&nbsp;' + esc(c.segnoU) + ')' : '';
+  /* con altre monete piu' convenienti prima, la tabella ordinata (11 dic
+     2026, Andrea: «mettimelo in maniera ordinata») al posto di «partono da» */
+  const tab = c.altre && c.altre.length;
   el('sbConsiglioCorpo').innerHTML =
-      '<p>Le offerte più convenienti partono da <b>' + c.cifra + '&nbsp;' + esc(c.segno) + '</b>.</p>'
-    + '<p>Aggiungi altri <b>' + c.manca + '&nbsp;' + esc(c.segno) + '</b> di articoli dal negozio'
+      (tab ? '' : '<p>Le offerte più convenienti partono da <b>' + c.cifra + '&nbsp;' + esc(c.segno) + '</b>' + quasi(c.cifraU) + '.</p>')
+    + '<p>Aggiungi altri <b>' + c.manca + '&nbsp;' + esc(c.segno) + '</b>' + quasi(c.mancaU) + ' di articoli dal negozio'
     + (chi && chi !== 'un altro venditore' ? ' di ' + esc(chi) : '')
     + ' e la commissione scende al ' + poi + '.</p>'
-    + sbarattoConsiglioMoneta(c);
+    + (tab ? sbarattoConsiglioTabella(c) : sbarattoConsiglioMoneta(c));
   el('sheetBg').classList.add('open');
   el('sbConsiglioSheet').classList.add('open');
+}
+/* PURA: LA TABELLA DELLE OFFERTE (11 dic 2026, Andrea: «deve mostrare tutte
+   le offerte più convenienti prima di arrivare a quella cifra lì della
+   stessa valuta», poi «mettimelo in maniera ordinata»): una riga per
+   moneta — logo e nome, commissione, da quanto — dalla spesa piu' piccola;
+   le altre monete in euro (o franchi), la tua nella sua moneta con «≈ N €» */
+function sbarattoConsiglioTabella(c){
+  const righe = (c.altre || []).concat([c]).sort((a, b) => a.sats - b.sats);
+  const nome = v => { const n = sbarattoNomeMoneta(v);
+    return n === 'euro' ? 'Euro' : n === 'franchi' ? 'Franchi' : n; };
+  const ico = v => typeof viaEuroECrypto === 'function' && viaEuroECrypto(v)
+    ? (typeof viaEuroIcoCrypto === 'function' ? viaEuroIcoCrypto(v) : '')
+    : (typeof viaEuroIcoValuta === 'function' ? viaEuroIcoValuta(v === 'CHF' ? 'CHF' : 'EUR') : '');
+  return '<div class="sb-comm-tab"><div class="sb-comm-tab-tit">Le offerte più convenienti</div>'
+    + righe.map(x => {
+      const tua = x === c;
+      const da = tua || !x.cifraU ? x.cifra + '&nbsp;' + esc(x.segno) : x.cifraU + '&nbsp;' + esc(x.segnoU);
+      return '<div class="sb-comm-riga' + (tua ? ' tua' : '') + '">'
+        + '<span class="sb-comm-mon">' + ico(x.valuta) + '<b>' + esc(nome(x.valuta)) + '</b></span>'
+        + '<span class="sb-comm-g">' + sbarattoPctTesto(x.poi) + '</span>'
+        + '<span class="sb-comm-da"><span>da <b>' + da + '</b></span>'
+        + (tua && x.segnoU && x.segno !== x.segnoU && x.cifraU ? '<small>≈&nbsp;' + x.cifraU + '&nbsp;' + esc(x.segnoU) + '</small>' : '')
+        + '</span></div>';
+    }).join('')
+    + '<div class="sb-comm-tab-nota">Le altre monete le scegli nella tendina sopra il tasto.</div></div>';
 }
 /* (11 dic 2026, cantiere pillola-crypto) l'offerta piu' conveniente e' in
    un'altra moneta: la cassa resta in euro di serie, quindi il foglio dice
@@ -99035,7 +99146,7 @@ function sbarattoConsiglioMoneta(c){
   const cri = typeof viaEuroECrypto === 'function' && viaEuroECrypto(c.valuta);
   if (cri) {
     const nome = typeof viaEuroNomeCrypto === 'function' ? viaEuroNomeCrypto(c.valuta) : c.valuta;
-    return '<p>Poi in cassa tocca «🪙 Crypto» e scegli <b>' + esc(nome) + '</b>.</p>';
+    return '<p>Poi in cassa scegli <b>' + esc(nome) + '</b> nella tendina sopra il tasto.</p>';
   }
   return '<p>Poi in cassa tocca «' + (c.valuta === 'CHF' ? 'Franchi' : 'Euro') + '».</p>';
 }
@@ -99217,8 +99328,9 @@ let viaEuroMoneta = (() => {
      moneta che qualcuno vende ADESSO per quella cifra (logo, cifra,
      commissione), la piu' economica in cima. La moneta toccata vale per
      QUELL'acquisto; chi la vuole fissa la sceglie nel Profilo.
-   - SENZA EURO: la moneta del Profilo, se no gli USDT (la regola del 7
-     dic), se no la crypto piu' economica.
+   - SENZA EURO: la moneta del Profilo, se no la crypto piu' conveniente
+     (11 dic 2026, Andrea: «la prima moneta a fianco a euro gli viene
+     proposta quella più economica»; prima venivano gli USDT).
    - LA CIFRA nella moneta si fissa alla presa, come nel P2P: su Lightning
      sul filo va il controvalore in euro intero (`euroNodo`), che il nodo
      fa sats col premio; on-chain la cifra scelta (`moneta_scelta`).
@@ -99300,8 +99412,8 @@ function viaEuroCryptoInOrdine(crypto, sats){
   return Object.keys(crypto || {}).sort((a, b) => pct(a) - pct(b));
 }
 /* l'offerta di adesso per un ordine da `sats`, col libro che c'e': quella
-   della crypto voluta se c'e', sennò l'euro, sennò gli USDT, sennò la
-   crypto piu' economica */
+   della crypto voluta se c'e', sennò l'euro, sennò la crypto piu'
+   conveniente (11 dic 2026: non piu' gli USDT per primi) */
 function viaEuroOfferta(sats){
   if (!viaEuroPerMe() || !(sats > 0)) return null;
   const x = viaEuroOfferte(sats);
@@ -99309,7 +99421,6 @@ function viaEuroOfferta(sats){
   const v = typeof viaEuroMonetaVoluta === 'function' ? viaEuroMonetaVoluta() : (viaEuroMoneta === 'USDT' ? 'USDT' : '');
   if (v && cr[v]) return cr[v];
   if (x.fiat) return x.fiat;
-  if (cr.USDT) return cr.USDT;
   const prima = typeof viaEuroCryptoInOrdine === 'function' ? viaEuroCryptoInOrdine(cr, sats)[0] : Object.keys(cr)[0];
   return prima ? cr[prima] : null;
 }
@@ -99704,27 +99815,39 @@ function viaEuroAccanto(paga, sats){
   const cri = (typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(o)) : viaEuroFiat(o) === 'USDT');
   const conCrypto = typeof myViaEuroCrypto !== 'undefined' && !!myViaEuroCrypto;
   const ncry = Object.keys(x.crypto || {}).length;
-  /* SENZA EURO, «USDT · ALTRE MONETE ▾» (11 dic 2026, Andrea: «non si
-     capisce perché non posso pagare in euro», card C): la linguetta c'e'
-     sempre, anche con una crypto sola, e la tendina dice qual e' la piu'
-     conveniente e che in euro adesso non c'e' niente */
+  /* SENZA EURO (11 dic 2026, Andrea: «non si capisce perché non posso
+     pagare in euro», card C e poi le sue parole): la linguetta c'e' sempre,
+     anche con una crypto sola, con l'euro spento a sinistra; la tendina dice
+     qual e' la piu' conveniente e che in euro adesso non c'e' niente */
   const destra = cri
     ? '<button type="button" role="tab" aria-selected="true" class="sb-ling-moneta on" onclick="sbCryptoApri(\'cassa\')">'
-      + viaEuroIcoCrypto(viaEuroFiat(o)) + '<b>' + esc(viaEuroNomeCrypto(viaEuroFiat(o))) + (x.fiat ? '' : ' · altre monete')
+      + viaEuroIcoCrypto(viaEuroFiat(o)) + '<b>' + esc(viaEuroNomeCrypto(viaEuroFiat(o)))
       + '</b><span class="sb-ling-fr">▾</span></button>'
-    : '<button type="button" role="tab" aria-selected="false" class="sb-ling-moneta" onclick="sbCryptoApri(\'cassa\')">'
-      + '<span class="sb-ling-emo" aria-hidden="true">🪙</span><b>Crypto</b><span class="sb-ling-fr">▾</span></button>';
+    /* CON L'EURO, a destra la crypto piu' conveniente di adesso (11 dic
+       2026, Andrea: «la prima moneta a fianco a euro gli viene proposta
+       quella più economica»): logo e nome, la freccia apre la tendina */
+    : (() => { const c1 = ncry ? viaEuroCryptoInOrdine(x.crypto, sats)[0] : '';
+        return '<button type="button" role="tab" aria-selected="false" class="sb-ling-moneta" onclick="sbCryptoApri(\'cassa\')">'
+          + (c1 ? viaEuroIcoCrypto(c1) + '<b>' + esc(viaEuroNomeCrypto(c1)) + '</b>'
+             : '<span class="sb-ling-emo" aria-hidden="true">🪙</span><b>Crypto</b>')
+          + '<span class="sb-ling-fr">▾</span></button>'; })();
   const linguetta = !conCrypto
-    ? (x.fiat && x.usdt
+    ? (x.usdt
       ? '<div class="sb-ling" role="tablist" aria-label="Paghi in">'
         /* la prima moneta e' quella dell'offerta in euro o franchi, non di
-           quella scelta: a Lugano con USDT acceso resta «Franchi» */
-        + moneta(!usdt, 'fiat', x.fiat.fiat === 'CHF' ? '' : VIA_EURO_ICO_EUR, x.fiat.fiat === 'CHF' ? 'Franchi' : 'Euro')
+           quella scelta: a Lugano con USDT acceso resta «Franchi»; senza
+           offerta spenta (11 dic 2026) */
+        + (x.fiat ? moneta(!usdt, 'fiat', x.fiat.fiat === 'CHF' ? '' : VIA_EURO_ICO_EUR, x.fiat.fiat === 'CHF' ? 'Franchi' : 'Euro')
+           : viaEuroMonetaSpenta(viaEuroValuta()))
         + moneta(usdt, 'USDT', VIA_EURO_ICO_USDT, 'USDT') + '</div>'
       : '')
     : (ncry
       ? '<div class="sb-ling" role="tablist" aria-label="Paghi in">'
-        + (x.fiat ? moneta(!cri, 'fiat', x.fiat.fiat === 'CHF' ? '' : VIA_EURO_ICO_EUR, x.fiat.fiat === 'CHF' ? 'Franchi' : 'Euro') : '')
+        /* (11 dic 2026, Andrea: «euro o franchi sempre a sinistra,
+           indipendentemente se c'è un'offerta o meno. Se non c'è il tasto è
+           spento e ti esce fuori il messaggio») */
+        + (x.fiat ? moneta(!cri, 'fiat', x.fiat.fiat === 'CHF' ? '' : VIA_EURO_ICO_EUR, x.fiat.fiat === 'CHF' ? 'Franchi' : 'Euro')
+           : viaEuroMonetaSpenta(viaEuroValuta()))
         + destra + '</div>'
       : '');
   return (soloSb ? viaEuroSoloNegozi()
@@ -99732,9 +99855,11 @@ function viaEuroAccanto(paga, sats){
     + '<button type="button" role="tab" aria-selected="' + !euro + '" class="' + (euro ? '' : 'on')
     + '" onclick="viaEuroScegli(false)">⚡ Paghi in sats</button>'
     + '<button type="button" role="tab" aria-selected="' + euro + '" class="' + (euro ? 'on' : '')
-    + '" onclick="viaEuroScegli(true)">' + (usdt ? VIA_EURO_ICO_USDT + ' Paghi in USDT'
-      : coin ? viaEuroIcoCrypto(viaEuroFiat(o)) + ' Paghi in ' + esc(segno)
-      : chf ? 'Paghi in franchi' : '€ Paghi in euro') + etichetta + '</button></div>')
+    /* «NON HAI SATS?» (11 dic 2026, Andrea: «Paghi in USDT» non dice
+       perche' non l'euro; «forse è meglio scrivere non hai sats e poi sotto
+       euro... sempre a sinistra»): il tasto ha sempre lo stesso nome, la
+       moneta la dice la linguetta sopra il tasto nero */
+    + '" onclick="viaEuroScegli(true)">Non hai sats?' + etichetta + '</button></div>')
     + (euro && linguetta ? '<div class="sb-con-ling">' + linguetta : '')
     + (euro
       /* IL BOLLINO DELLA COMMISSIONE (9 dic 2026, cantiere
@@ -99748,6 +99873,18 @@ function viaEuroAccanto(paga, sats){
         + (typeof viaEuroFiloCassa === 'function' ? viaEuroFiloCassa(sats, o) : '')
         + (soloSb ? '<div class="sb-dopo-negozi">Dopo il pagamento trovi un ordine per negozio in Ordini.</div>' : '')
       : paga);
+}
+/* L'EURO SPENTO DELLA LINGUETTA (11 dic 2026, Andrea): sempre a sinistra,
+   anche senza offerte; il tocco dice perche' non si puo'. PURA */
+function viaEuroMonetaSpenta(valuta){
+  const chf = valuta === 'CHF';
+  return '<button type="button" role="tab" aria-selected="false" aria-disabled="true" class="sb-ling-moneta spenta"'
+    + ' onclick="viaEuroFiatVuota()">' + (chf ? '' : VIA_EURO_ICO_EUR) + '<b>' + (chf ? 'Franchi' : 'Euro') + '</b></button>';
+}
+function viaEuroFiatVuota(){
+  haptic();
+  const chf = typeof viaEuroValuta === 'function' && viaEuroValuta() === 'CHF';
+  toast('Al momento non ci sono offerte in ' + (chf ? 'franchi' : 'euro') + ': riprova più tardi.', 4000);
 }
 /* IL FILO DI LUCE NELLA CASSA (9 dic 2026): nella cassa del carrello
    sempre; nella cassa di un articolo solo se il negozio ha altri pezzi
@@ -99803,24 +99940,55 @@ function renderSbCrypto(){
     return true;
   }
   const x = viaEuroOfferte(viaEuroSats);
-  const ordine = viaEuroCryptoInOrdine(x.crypto, viaEuroSats);
+  /* TUTTE LE MONETE IN ORDINE DI CONVENIENZA (11 dic 2026, card C e poi
+     Andrea: «la tendina deve mostrare tutte le monete in ordine di
+     convenienza»): in cassa la tendina e' «Con che moneta paghi?», e l'euro
+     (o i franchi) sta al suo posto fra le crypto quando c'e' un'offerta; senza,
+     in fondo, spento, con «nessuna offerta adesso» */
+  const tutte = Object.assign({}, x.crypto || {});
+  const FIAT = '_fiat';
+  if (x.fiat) tutte[FIAT] = x.fiat;
+  const ordine = viaEuroCryptoInOrdine(tutte, viaEuroSats);
   if (!ordine.length) return false;
   const ora = viaEuroOfferta(viaEuroSats);
   const oraCod = ora ? viaEuroFiat(ora) : '';
-  /* (11 dic 2026, card C di Andrea) senza un'offerta in euro (o franchi)
-     la tendina e' «Con che moneta paghi?» e in fondo, spenta, la riga della
-     valuta: «nessuna offerta adesso» */
-  if (el('sbCryptoTit')) el('sbCryptoTit').textContent = x.fiat ? 'Con che crypto paghi?' : 'Con che moneta paghi?';
-  box.innerHTML = '<div class="sb-cry-sotto">Solo chi vende sats adesso per questa cifra. La più economica è in cima.</div>'
+  if (el('sbCryptoTit')) el('sbCryptoTit').textContent = 'Con che moneta paghi?';
+  /* IL CONTROVALORE IN EURO (11 dic 2026, Andrea: «quando si apre la
+     tendina bisogna sempre far vedere il controvalore in euro delle altre
+     valute»): «≈ 98 €» accanto alla commissione, in franchi a chi paga in
+     franchi; non sulla riga dell'euro stesso */
+  const destra = o => { const p = sbarattoPctDi(o, viaEuroSats);
+    const cv = sbCryptoControvalore(o, viaEuroValuta());
+    const sotto = [cv, p ? sbCryptoComm(p.pct) : ''].filter(Boolean).join(' · ');
+    return '<span class="sb-cry-cif"><b>' + esc(viaEuroCifra(o)) + ' ' + esc(viaEuroSegno(o)) + '</b>'
+      + (sotto ? '<small>' + sotto + '</small>' : '') + '</span>'; };
+  box.innerHTML = '<div class="sb-cry-sotto">Chi vende sats adesso per questa cifra. La più conveniente è in cima.</div>'
     + ordine.map(c => {
-      const o = x.crypto[c];
-      const p = sbarattoPctDi(o, viaEuroSats);
-      return riga(c, c === oraCod, viaEuroRetiDette(o.metodi),
-        '<span class="sb-cry-cif"><b>' + esc(viaEuroCifra(o)) + ' ' + esc(viaEuroSegno(o)) + '</b>'
-        + (p ? '<small>' + sbCryptoComm(p.pct) + '</small>' : '') + '</span>');
+      const o = tutte[c];
+      if (c === FIAT) return sbCryptoRigaFiat(o, viaEuroFiat(o) === oraCod, destra(o));
+      return riga(c, c === oraCod, viaEuroRetiDette(o.metodi), destra(o));
     }).join('')
     + (x.fiat ? '' : sbCryptoRigaVuota(viaEuroValuta()));
   return true;
+}
+/* PURA: «≈ 98 €» di un'offerta in un'altra moneta (la sua cifra fatta sats
+   e poi euro, coi cambi della cassa), '' sulla valuta stessa o senza cambio */
+function sbCryptoControvalore(o, valuta){
+  const v = valuta === 'CHF' ? 'CHF' : 'EUR';
+  if (!o || viaEuroFiat(o) === v) return '';
+  const pm = viaEuroPerSat(viaEuroFiat(o)), pv = viaEuroPerSat(v);
+  const x = Number(o.euro);
+  if (!(pm > 0) || !(pv > 0) || !(x > 0)) return '';
+  return '≈ ' + Math.round(x / pm * pv).toLocaleString('it-IT') + ' ' + (v === 'CHF' ? 'CHF' : '€');
+}
+/* la riga dell'euro (o dei franchi) CON un'offerta: si tocca come le crypto */
+function sbCryptoRigaFiat(o, on, destra){
+  const chf = viaEuroFiat(o) === 'CHF';
+  const metodi = (o.metodi || []).map(m => (typeof VIA_EURO_NOMI === 'object' && VIA_EURO_NOMI[m]) || m);
+  return '<button type="button" class="sb-cry-riga' + (on ? ' on' : '') + '" onclick="sbCryptoScegli(\'fiat\')">'
+    + (typeof viaEuroIcoValuta === 'function' ? viaEuroIcoValuta(chf ? 'CHF' : 'EUR') : '')
+    + '<span class="sb-cry-nome"><b>' + (chf ? 'Franchi' : 'Euro') + '</b><small>' + esc(metodi.join(', ')) + '</small></span>'
+    + destra + '</button>';
 }
 /* PURA: la riga spenta della valuta senza offerte (euro o franchi), coi
    suoi metodi veloci; non si tocca */
