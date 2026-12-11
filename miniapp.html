@@ -51829,9 +51829,12 @@ function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){
     /* (11 dic 2026) una riga del libro in moneta a cifra fissa la cassa non
        la prende (`viaEuroRigheCoin`: solo `coinMercato`); i salvadanai si' */
     if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;
-    /* (11 dic 2026, Andrea) solo gli ordini a intervallo: una cifra fissa
-       non si raggiunge mai con un acquisto (i salvadanai sono intervalli) */
-    if (!(Number(o.euroMax) > 0)) continue;
+    /* (11 dic 2026 sera, Andrea in produzione: «perché non vedo la
+       commissione di sbaratto sul tasto?») le cifre fisse CONTANO di nuovo:
+       la regola «solo a intervallo» e' del filo del carrello (non si
+       consiglia di riempirlo fino a una cifra esatta), non della pillola,
+       che dice la piu' bassa di tutte («Da»). Con la regola anche qui, un
+       libro di sole cifre fisse spegneva la pillola */
     if (!(o.metodi || []).some(m => ok.indexOf(m) >= 0 && no.indexOf(m) < 0)) continue;
     const quota = 1 - (Number(o.premium) || 0) / 100;
     if (!(quota > 0)) continue;
@@ -51844,11 +51847,20 @@ function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){
 function sbarattoCostoMin(valuta){
   if (!viaEuroPerMe()) return null;
   const sd = typeof viaEuroOrdiniSd === 'function' ? viaEuroOrdiniSd(sdOfferte, 1) : [];
-  if (!p2pLibro && !sd.length) return null;
+  /* ...E L'ON-CHAIN (11 dic 2026 sera): la cassa prende anche gli ordini
+     on-chain e i salvadanai on-chain (`viaEuroOffertaIn`), la pillola no:
+     con le offerte buone solo on-chain il tasto restava senza numero. In
+     euro, franchi e USDT (le monete on-chain hanno la loro strada) */
+  const coin = typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(valuta) : null;
+  const oc = !coin && typeof viaEuroOrdiniOc === 'function' ? viaEuroOrdiniOc() : [];
+  const so = [];
+  if (!coin && typeof viaEuroOrdiniSo === 'function' && typeof sdOcOfferte !== 'undefined' && Array.isArray(sdOcOfferte))
+    for (const x of sdOcOfferte) so.push(...viaEuroOrdiniSo([x], Math.max(1, Number(x && x.sats_min) || 1)));
+  if (!p2pLibro && !sd.length && !oc.length && !so.length) return null;
   let fee = commissioneVivaP2P();
-  if (fee === null && sd.length && sdFee > 0) fee = sdFee;
+  if (fee === null && (sd.length || so.length) && sdFee > 0) fee = sdFee;
   if (fee === null) return null;
-  return sbarattoCostoDi(viaEuroOrdiniPrendibili().concat(sd), fee, viaEuroMieiVivi(ordiniP2P()),
+  return sbarattoCostoDi(viaEuroOrdiniPrendibili().concat(sd, oc, so), fee, viaEuroMieiVivi(ordiniP2P()),
                          viaEuroNonHo, valuta, viaEuroMetodiDi(valuta));
 }
 /* il costo della home: nella moneta che la cassa userebbe (la scelta
@@ -99097,8 +99109,9 @@ function apriSbarattoConsiglio(){
     ? (l && l.seller && l.seller !== '—' ? l.seller : '')
     : nomeVenditoreCarrello();
   const poi = sbarattoPctTesto(c.poi);
-  el('sbConsiglioTit').innerHTML = 'Paghi il <span class="sb-comm-g">' + poi + '</span> invece del '
-    + sbarattoPctTesto(c.ora);
+  const ora = sbarattoPctTesto(c.ora);
+  el('sbConsiglioTit').innerHTML = 'Paghi ' + sbarattoPctArt(poi, 'il') + '<span class="sb-comm-g">' + poi
+    + '</span> invece ' + sbarattoPctArt(ora, 'del') + ora;
   /* «(≈ 345 €)» accanto a una cifra in un'altra moneta (11 dic 2026, Andrea) */
   const quasi = n => c.segnoU && c.segno !== c.segnoU && n > 0 ? ' (≈&nbsp;' + n + '&nbsp;' + esc(c.segnoU) + ')' : '';
   /* con altre monete piu' convenienti prima, la tabella ordinata (11 dic
@@ -99106,12 +99119,24 @@ function apriSbarattoConsiglio(){
   const tab = c.altre && c.altre.length;
   el('sbConsiglioCorpo').innerHTML =
       (tab ? '' : '<p>Le offerte più convenienti partono da <b>' + c.cifra + '&nbsp;' + esc(c.segno) + '</b>' + quasi(c.cifraU) + '.</p>')
-    + '<p>Aggiungi altri <b>' + c.manca + '&nbsp;' + esc(c.segno) + '</b>' + quasi(c.mancaU) + ' di articoli dal negozio'
-    + (chi && chi !== 'un altro venditore' ? ' di ' + esc(chi) : '')
-    + ' e la commissione scende al ' + poi + '.</p>'
+    + '<p>Aggiungi altri <b>' + c.manca + '&nbsp;' + esc(c.segno) + '</b>' + quasi(c.mancaU)
+    /* IL CARRELLO CON PIU' NEGOZI (11 dic 2026 sera, Andrea in produzione:
+       «perché qui dice aggiungi gli articoli dal negozio di Bobby? Non
+       avevamo detto che potevamo mettere articoli di diversi venditori nel
+       carrello?»): a chi ce l'ha, il foglio lo dice */
+    + (typeof myCarrelloPiuNegozi !== 'undefined' && myCarrelloPiuNegozi
+       ? ' di articoli, dal negozio' + (chi && chi !== 'un altro venditore' ? ' di ' + esc(chi) : '') + ' o da altri negozi,'
+       : ' di articoli dal negozio' + (chi && chi !== 'un altro venditore' ? ' di ' + esc(chi) : ''))
+    + ' e la commissione scende ' + sbarattoPctArt(poi, 'al') + poi + '.</p>'
     + (tab ? sbarattoConsiglioTabella(c) : sbarattoConsiglioMoneta(c));
   el('sheetBg').classList.add('open');
   el('sbConsiglioSheet').classList.add('open');
+}
+/* PURA: l'articolo davanti a una percentuale: «il 6,5%» ma «l'11%», «al 5%»
+   ma «all'8%», «del 16%» ma «dell'1%» (si legge «undici», «otto», «uno») */
+function sbarattoPctArt(t, art){
+  const voc = /^(8|11?(?=[,%]))/.test(String(t || ''));
+  return voc ? {il: "l'", al: "all'", del: "dell'"}[art] : art + ' ';
 }
 /* PURA: LA TABELLA DELLE OFFERTE (11 dic 2026, Andrea: «deve mostrare tutte
    le offerte più convenienti prima di arrivare a quella cifra lì della

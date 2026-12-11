@@ -235819,9 +235819,10 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
         prova("il costo di $₿aratto: il piu' economico fra gli ordini che la "
               "cassa prenderebbe (premio negativo = sconto); fuori chi compra, "
               "l'altra valuta, chi non e' in attesa, il prezzo fisso, le monete, "
-              "i miei, i metodi che non ho, la cifra fissa (11 dic 2026); niente ordini o niente commissione "
+              "i miei, i metodi che non ho; una cifra fissa CONTA (11 dic 2026 sera, Andrea: "
+              "la pillola spariva); niente ordini o niente commissione "
               "= niente costo; in franchi coi metodi dei franchi",
-              [_costo(1.2), _costo(-3.5), _costo(2), None, None, _costo(1)],
+              [_costo(1.2), _costo(-3.5), _costo(-9), None, None, _costo(1)],
               [None if x is None else round(x, 9) for x in cs])
         prova("...la pillola: «Da +3,3%» neutra (10 dic 2026, era «Oggi»), «Sconto 1,4%» verde, a un "
               "decimale; un decimale sotto zero e' gia' sconto; senza costo "
@@ -235994,8 +235995,15 @@ let LIBRO = [
   {id: 'u', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Ethereum)'], premium: 4, euro: 500, euroMax: 1085},
   {id: 'x', lato: 'sell', fiat: 'ETH', stato: 'pending', metodi: ['ETH (Ethereum)'], premium: 1, euroNodo: 50,
    euro: 0.01, euroMax: 0.05},
-  /* (11 dic 2026, Andrea) una cifra fissa in euro, la piu' economica: non conta */
+  /* (11 dic 2026 sera) una cifra fissa in euro, la piu' economica: conta (la
+     regola «solo a intervallo» e' del filo, non della pillola) */
   {id: 'f', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 0, euro: 150, euroMax: 0}];
+// (11 dic 2026 sera) l'on-chain: un ordine USDT e un salvadanaio on-chain in euro
+let OC = [], sdOcOfferte = [];
+function viaEuroMonetaCoin(v){ return v === 'ETH' ? {cod: 'ETH'} : null; }
+function viaEuroOrdiniOc(){ return OC; }
+function viaEuroOrdiniSo(xs, sats){ return xs.filter(x => sats >= (x.sats_min || 1)).map(x => ({id: x.id, lato: 'sell',
+  fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: x.premio, euro: 1, euroMax: 1e9, salvadanaio: true})); }
 """ + _riga_js(mini, "const VIA_EURO_MARGINE = ")
         + _riga_js(mini, "const VIA_EURO_METODI = ")
         + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){")
@@ -236007,6 +236015,12 @@ const out = {euro: r(sbarattoCostoHome())};
 viaEuroMoneta = 'USDT'; out.usdt = r(sbarattoCostoHome());
 monete = []; out.soloEuro = r(sbarattoCostoHome());
 monete = ['USDT', 'ETH']; LIBRO[2].coinMercato = true; out.ethMercato = r(sbarattoCostoHome());
+// L'ON-CHAIN (11 dic 2026 sera): libro Lightning vuoto, solo un USDT on-chain
+// al 4% e poi un salvadanaio on-chain al -1%
+LIBRO = []; p2pLibro = null;
+OC = [{id: 'oc1', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Ethereum)'], premium: 4, euro: 100, euroMax: 900}];
+out.oc = r(sbarattoCostoHome());
+sdOcOfferte = [{id: 'so1', premio: -1, sats_min: 20000}]; out.so = r(sbarattoCostoHome());
 console.log(JSON.stringify(out));
 """)
     rm_ = _node_banco(banco_m)
@@ -236015,17 +236029,25 @@ console.log(JSON.stringify(out));
     else:
         prova("la pillola della home e' la piu' bassa fra euro, USDT e crypto, con "
               "la cassa in euro o in USDT; la riga ETH a cifra fissa non conta, "
-              "a mercato si'; senza crypto resta l'euro; un ordine a cifra fissa mai",
-              {"euro": 6.3, "usdt": 6.3, "soloEuro": 21.5, "ethMercato": 3.1}, rm_)
-        rm2 = _node_banco(banco_m.replace("const c = sbarattoCostoMin(m);", "const c = null;"))
+              "a mercato si'; un ordine in euro a cifra fissa conta (+2,0%, 11 dic sera); "
+              "col libro Lightning vuoto contano l'on-chain (USDT al 4%: +6,3%) e il "
+              "salvadanaio on-chain (−1%: +1,0%)",
+              {"euro": 2.0, "usdt": 2.0, "soloEuro": 2.0, "ethMercato": 2.0, "oc": 6.3, "so": 1.0}, rm_)
+        bm_nf = banco_m.replace("premium: 0, euro: 150, euroMax: 0}];", "premium: 0, euro: 150, euroMax: 0, lato: 'buy'}];")
+        rm2 = _node_banco(bm_nf.replace("const c = sbarattoCostoMin(m);", "const c = null;"))
         prova("controprova: senza le crypto la pillola tornerebbe al +21,5% degli euro",
               21.5, (rm2 or {}).get("euro"))
-        rm3 = _node_banco(banco_m.replace("if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;", ""))
+        rm3 = _node_banco(bm_nf.replace("if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;", ""))
         prova("controprova: senza il filtro la riga ETH a cifra fissa abbasserebbe la pillola",
               3.1, (rm3 or {}).get("euro"))
-        rm4 = _node_banco(banco_m.replace("    if (!(Number(o.euroMax) > 0)) continue;\n", ""))
-        prova("controprova: senza «solo a intervallo» (Andrea, 11 dic 2026) la cifra "
-              "fissa da 150 € darebbe il suo +2,0%", 2.0, (rm4 or {}).get("euro"))
+        rm4 = _node_banco(banco_m.replace("    if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;\n",
+                                          "    if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;\n"
+                                          "    if (!(Number(o.euroMax) > 0)) continue;\n"))
+        prova("controprova: con «solo a intervallo» anche qui la cifra fissa da 150 € "
+              "non conterebbe (la pillola sparita dell'11 dic sera)", 6.3, (rm4 or {}).get("euro"))
+        rm5 = _node_banco(banco_m.replace(".concat(sd, oc, so)", ".concat(sd)"))
+        prova("controprova: senza l'on-chain col libro Lightning vuoto niente pillola",
+              [None, None], [(rm5 or {}).get("oc", 0), (rm5 or {}).get("so", 0)])
     # LA PILLOLA CHE NON ARRIVAVA (9 dic 2026 sera, Andrea in produzione:
     # «manca la percentuale»): il tasto si disegnava col libro di allora
     # (spesso la fotografia, senza la commissione) e non si ridisegnava
@@ -256611,6 +256633,15 @@ out.Gcorpo = ELS.sbConsiglioCorpo.innerHTML;
 sbarattoRiempi();
 sbarattoFilo(57000, o57, 'set'); apriSbarattoConsiglio();
 out.Gset = ELS.sbConsiglioCorpo.innerHTML.indexOf('dal negozio di Anna e') > 0;
+// IL CARRELLO CON PIU' NEGOZI (11 dic 2026 sera, Andrea: «non avevamo detto
+// che potevamo mettere articoli di diversi venditori nel carrello?»)
+var myCarrelloPiuNegozi = true;
+sbarattoFilo(57000, o57, 'cassa'); apriSbarattoConsiglio();
+out.Gpiu = ELS.sbConsiglioCorpo.innerHTML;
+myCarrelloPiuNegozi = false;
+sbarattoFilo(57000, o57, 'set');   // il filo di prima, per «Riempi il carrello» qui sotto
+// l'articolo: «l'11%», «all'8%», «dell'1%»
+out.art = ['6,5%', '11%', '8%', '1,5%', '16%', '80%'].map(t => sbarattoPctArt(t, 'il') + '|' + sbarattoPctArt(t, 'al') + '|' + sbarattoPctArt(t, 'del'));
 sbarattoRiempi();
 sbarattoFilo(57000, o57, 'pacco'); sbarattoRiempi();
 out.Ggesti = gesti.slice();
@@ -256724,6 +256755,16 @@ console.log(JSON.stringify(out));
                "<p>Aggiungi altri <b>46&nbsp;€</b> di articoli dal negozio di Luca"
                " e la commissione scende al 5,8%.</p>", True],
               [r.get("Gtit"), r.get("Gcorpo"), r.get("Gset")])
+        prova("...a chi ha il carrello con piu' negozi (11 dic 2026 sera, Andrea) il "
+              "foglio dice «dal negozio di Luca o da altri negozi»",
+              "<p>Aggiungi altri <b>46&nbsp;€</b> di articoli, dal negozio di Luca o da altri "
+              "negozi, e la commissione scende al 5,8%.</p>", (r.get("Gpiu") or "")[len("<p>Le offerte più convenienti partono da <b>103&nbsp;€</b>.</p>"):])
+        prova("...e l'articolo giusto: «il 6,5%» ma «l'11%», «all'8%», «dell'1,5%»",
+              ["il |al |del ", "l'|all'|dell'", "l'|all'|dell'", "l'|all'|dell'", "il |al |del ", "l'|all'|dell'"],
+              r.get("art"))
+        rPiu = _node_banco(js.replace("    + (typeof myCarrelloPiuNegozi !== 'undefined' && myCarrelloPiuNegozi\n", "    + (false\n"))
+        prova("controprova: senza la riga nuova il foglio direbbe solo il negozio di Luca", True,
+              "o da altri negozi" not in ((rPiu or {}).get("Gpiu") or "") and bool((rPiu or {}).get("Gpiu")))
         prova("...«Riempi il carrello»: dalla cassa di un articolo apre il "
               "carrello, da quella del carrello ci torna, nel carrello si resta",
               ["chiudi", "pacco", "chiudi", "indietro", "chiudi"], r.get("Ggesti"))
