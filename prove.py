@@ -78003,6 +78003,8 @@ console.log(JSON.stringify(out));
         "function avvisoPresaTabacchinoP2P(o, adesso){",
         "function notaTabacchinoDettP2P(o){",
         "function repRiquadroP2P(f, id){",
+        # (11 dic 2026) l'elenco vuoto di chi ha nascosto le recensioni
+        "function vuoteChiP2P(nFeedback){",
         # (20 nov 2026, card-chi-pubblica) i fatti corti e i marchi in riga
         "function scambiCortiP2P(n){",
         "function badgeVeloceP2P(si, inRiga, mio){",
@@ -78435,6 +78437,9 @@ out.repSenzaNegozio = repRiquadroP2P({nome: 'Dina', media: 5, voti: 2,
 /* (20 nov 2026, card-chi-pubblica) un voto solo, e i fatti con i marchi */
 out.repSenzaVotiNeg = repRiquadroP2P({nome: 'Ivo', media: 0, voti: 0, negozio: 'ab12cd34'}, 'ord-ivo');
 out.repUnVoto = repRiquadroP2P({nome: 'Fio', media: 5, voti: 1, negozio: 'ab12cd34'}, 'ord-fio');
+/* (11 dic 2026) l'elenco vuoto: nascoste se il conto e' sopra zero */
+out.vuoteNascoste = vuoteChiP2P(9);
+out.vuoteNessuna = [vuoteChiP2P(0), vuoteChiP2P(undefined), vuoteChiP2P('x')];
 out.repFatti = repRiquadroP2P({nome: 'Gea', media: 5, voti: 14, completati: 15, veloce: true,
                                mancati: 3, dispute: 1, negozio: 'ab12cd34'}, 'ord-gea');
 /* e un veleno nel nome del negozio non esce dall'attributo */
@@ -79454,6 +79459,16 @@ console.log(JSON.stringify(out));
     prova("...e chi non ha voti lo dice a parole, mai uno zero", True,
           "Ancora nessuna recensione" in o["repSenzaVoti"]
           and ">0<" not in o["repSenzaVoti"] and "recensioni" not in o["repSenzaVoti"])
+    # L'ELENCO VUOTO NON E' «NESSUNA» (11 dic 2026, Andrea in produzione:
+    # «5,0 · 9 recensioni» e sotto «Ancora nessuna recensione»): chi le ha
+    # nascoste ha il conto sopra zero e l'elenco vuoto
+    prova("...e chi ha nascosto le recensioni non diventa «nessuna recensione»", True,
+          "Ha scelto di non mostrare le sue recensioni." in o["vuoteNascoste"]
+          and "Ancora nessuna" not in o["vuoteNascoste"])
+    prova("...mentre a conto zero resta «Ancora nessuna recensione»", [True, True, True],
+          ["Ancora nessuna recensione" in t for t in o["vuoteNessuna"]])
+    prova("...e il tocco usa quel giudice, col conto del negozio", True,
+          "|| vuoteChiP2P(Number(v.n_feedback) || 0);" in mini)
     prova("...e una recensione sola si dice al singolare", True,
           "· 1 recensione<" in o["repUnVoto"])
     # i fatti con le parole corte della card del libro, i marchi in riga

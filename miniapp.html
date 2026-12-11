@@ -18435,7 +18435,7 @@ function barreDellApp(){
    LA VERSIONE e' l'inizio dello sha256 del dizionario (righe LF),
    come SWAP_TELEFONO_VER: la controlla `prove_lingua_inglese`, e un
    dizionario cambiato non resta nella cache di un giorno. */
-const LINGUA_VER = '26d6f6dd8c';
+const LINGUA_VER = 'e5faa0e2ad';
 function linguaApp(){
   const italiano = l => !l || String(l).toLowerCase().startsWith('it');
   let scelta = '';
@@ -58561,6 +58561,21 @@ async function caricaRecensioniRicevute(){
    patto delle recensioni del Profilo); senza `vista`, quindi non e' una
    visita al negozio. Un tocco DENTRO l'elenco (il «Mostra tutti», una foto)
    non chiude il riquadro. */
+/* L'ELENCO VUOTO NON VUOL DIRE «NESSUNA» (11 dic 2026, Andrea in
+   produzione: «5,0 · 9 recensioni» e sotto «Ancora nessuna recensione»).
+   Chi ha NASCOSTO le sue recensioni dal profilo pubblico (22 nov 2026,
+   recensioni-nascondibili) le ha ancora tutte: le stelle e il numero
+   restano veri, e' l'elenco ad arrivare vuoto. Il server non dice QUALI
+   ha nascosto (direbbe proprio quel che nasconde), ma qui non serve: un
+   conto sopra zero con un elenco vuoto basta a sapere che ci sono e non
+   si mostrano. E sono tutte da tre stelle in su: le negative non si
+   nascondono mai (`VOTO_SEMPRE_VISIBILE`). Pura: la gira il banco. */
+function vuoteChiP2P(nFeedback){
+  return Number(nFeedback) > 0
+    ? '<div class="hint">Ha scelto di non mostrare le sue recensioni. '
+      + 'Le stelle e il numero restano visibili.</div>'
+    : '<div class="hint">Ancora nessuna recensione</div>';
+}
 async function recensioniChiP2P(ev, box){
   if (ev && ev.target && ev.target.closest && ev.target.closest('.p2p-chi-recensioni')) return;
   const giu = box && box.querySelector('.p2p-chi-recensioni');
@@ -58580,7 +58595,7 @@ async function recensioniChiP2P(ev, box){
     const v = d.venditore || {};
     giu.innerHTML = feedbackNegozioHTML(d.feedback || [], Number(v.n_feedback) || 0,
                                         false, {id: 'fbAltriChi', senzaPorte: true})
-      || '<div class="hint">Ancora nessuna recensione</div>';
+      || vuoteChiP2P(Number(v.n_feedback) || 0);
     giu.dataset.pronte = '1';
   } catch (e) {
     giu.innerHTML = '<div class="hint">Non riesco a leggere le recensioni adesso: riprova tra poco.</div>';

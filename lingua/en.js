@@ -10210,5 +10210,6 @@
   "🫙 Raccogli i bitcoin di quest'era": "🫙 Collect this era's bitcoin",
   "🫙 Tappo (il bot del canale, su n8n)": "🫙 Tappo (the channel bot, on n8n)",
   "Inviato": "Sent",
+  "Ha scelto di non mostrare le sue recensioni. Le stelle e il numero restano visibili.": "They chose not to show their reviews. The stars and the count stay visible.",
 };
 if (typeof registraTraduzioni === 'function') registraTraduzioni('en');
