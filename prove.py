@@ -235970,12 +235970,54 @@ console.log(JSON.stringify(out));
           "mensola.classList.toggle('sb-sconto', sc);" in rh
           and "#evidenzaSez.sb-sconto .ev-strip{" in mini
           and "sb-sconto" not in mini[mini.index("#foglioMerc{margin-top:10px"):mini.index("#foglioMerc{margin-top:10px") + 400])
-    prova("...il costo della home nella moneta della cassa: la scelta della "
-          "linguetta, o l'altra se li' non c'e' niente", True,
-          "if (viaEuroMoneta === 'USDT') return usdt !== null ? usdt : fiat;\n" in _fn_js(mini, "function sbarattoCostoHome(){")
-          # (10 dic 2026, sbaratto-crypto) ...o la crypto fissata nel Profilo
-          and "return c !== null ? c : fiat !== null ? fiat : usdt;\n  }\n  return fiat !== null ? fiat : usdt;"
-          in _fn_js(mini, "function sbarattoCostoHome(){"))
+    # LA PIU' BASSA DI TUTTE (11 dic 2026, Andrea in produzione: «Da
+    # +21,5%» in home e offerte USDT al 4% nel libro; «dovrebbe citare
+    # l'offerta piu' bassa, che sia in euro, che sia in cripto»): la
+    # pillola e' il minimo fra la valuta, gli USDT e le crypto, qualunque
+    # sia la moneta della cassa; le righe in moneta a cifra fissa no
+    banco_m = ("""
+let viaEuroMoneta = 'fiat', monete = ['USDT', 'ETH'];
+function viaEuroPerMe(){ return true; }
+function viaEuroValuta(){ return 'EUR'; }
+function viaEuroMonete(){ return monete; }
+function viaEuroOrdiniPrendibili(){ return LIBRO; }
+function viaEuroMieiVivi(){ return {}; }
+function ordiniP2P(){ return {}; }
+function viaEuroMetodiDi(v){ return v === 'USDT' ? ['USDT (Ethereum)'] : v === 'ETH' ? ['ETH (Ethereum)'] : VIA_EURO_METODI; }
+let viaEuroNonHo = [], sdOfferte = [], sdFee = 0, p2pLibro = {};
+function viaEuroOrdiniSd(){ return []; }
+function commissioneVivaP2P(){ return 0.03; }
+let LIBRO = [
+  {id: 'e', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 16},
+  {id: 'u', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Ethereum)'], premium: 4},
+  {id: 'x', lato: 'sell', fiat: 'ETH', stato: 'pending', metodi: ['ETH (Ethereum)'], premium: 1, euroNodo: 50}];
+""" + _riga_js(mini, "const VIA_EURO_MARGINE = ")
+        + _riga_js(mini, "const VIA_EURO_METODI = ")
+        + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){")
+        + _fn_js(mini, "function sbarattoCostoMin(valuta){")
+        + _fn_js(mini, "function sbarattoCostoHome(){")
+        + """
+const r = x => x === null ? null : Math.round(x * 10) / 10;
+const out = {euro: r(sbarattoCostoHome())};
+viaEuroMoneta = 'USDT'; out.usdt = r(sbarattoCostoHome());
+monete = []; out.soloEuro = r(sbarattoCostoHome());
+monete = ['USDT', 'ETH']; LIBRO[2].coinMercato = true; out.ethMercato = r(sbarattoCostoHome());
+console.log(JSON.stringify(out));
+""")
+    rm_ = _node_banco(banco_m)
+    if rm_ is None:
+        salta("la pillola della home: la piu' bassa di tutte", "node non c'e'")
+    else:
+        prova("la pillola della home e' la piu' bassa fra euro, USDT e crypto, con "
+              "la cassa in euro o in USDT; la riga ETH a cifra fissa non conta, "
+              "a mercato si'; senza crypto resta l'euro",
+              {"euro": 6.3, "usdt": 6.3, "soloEuro": 21.5, "ethMercato": 3.1}, rm_)
+        rm2 = _node_banco(banco_m.replace("const c = sbarattoCostoMin(m);", "const c = null;"))
+        prova("controprova: senza le crypto la pillola tornerebbe al +21,5% degli euro",
+              21.5, (rm2 or {}).get("euro"))
+        rm3 = _node_banco(banco_m.replace("if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;", ""))
+        prova("controprova: senza il filtro la riga ETH a cifra fissa abbasserebbe la pillola",
+              3.1, (rm3 or {}).get("euro"))
     # LA PILLOLA CHE NON ARRIVAVA (9 dic 2026 sera, Andrea in produzione:
     # «manca la percentuale»): il tasto si disegnava col libro di allora
     # (spesso la fotografia, senza la commissione) e non si ridisegnava

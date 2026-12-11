@@ -51812,6 +51812,9 @@ function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){
     if (o.stato && o.stato !== 'pending') continue;
     if (o.sats > 0 || o.coin) continue;
     if (miei && miei[o.id]) continue;
+    /* (11 dic 2026) una riga del libro in moneta a cifra fissa la cassa non
+       la prende (`viaEuroRigheCoin`: solo `coinMercato`); i salvadanai si' */
+    if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;
     if (!(o.metodi || []).some(m => ok.indexOf(m) >= 0 && no.indexOf(m) < 0)) continue;
     const quota = 1 - (Number(o.premium) || 0) / 100;
     if (!(quota > 0)) continue;
@@ -51833,16 +51836,21 @@ function sbarattoCostoMin(valuta){
 }
 /* il costo della home: nella moneta che la cassa userebbe (la scelta
    della linguetta, o l'altra se in quella non c'e' niente) */
+/* LA PIU' BASSA DI TUTTE (11 dic 2026, Andrea in produzione: «Da +21,5%»
+   in home e nel libro offerte USDT al 4%; «dovrebbe citare l'offerta piu'
+   bassa, che sia in euro, che sia in cripto... dice a partire da»). Fino
+   a qui la pillola contava solo la moneta della cassa (l'euro di serie,
+   gli USDT o la crypto del Profilo), e sotto c'era scritto «Paga in euro
+   o crypto». Adesso il minimo fra la valuta (euro o franchi), gli USDT e
+   ogni crypto che qui si puo' usare (`viaEuroMonete`). */
 function sbarattoCostoHome(){
-  const fiat = sbarattoCostoMin(viaEuroValuta());
-  const usdt = (typeof myViaEuroUsdt !== 'undefined' && myViaEuroUsdt) ? sbarattoCostoMin('USDT') : null;
-  if (viaEuroMoneta === 'USDT') return usdt !== null ? usdt : fiat;
-  /* (10 dic 2026, sbaratto-crypto) la crypto fissata nel Profilo */
-  if (viaEuroMoneta && viaEuroMoneta !== 'fiat' && (typeof viaEuroMonetaCoin === 'function' ? viaEuroMonetaCoin(viaEuroMoneta) : null)) {
-    const c = sbarattoCostoMin(viaEuroMoneta);
-    return c !== null ? c : fiat !== null ? fiat : usdt;
+  let min = sbarattoCostoMin(viaEuroValuta());
+  const monete = typeof viaEuroMonete === 'function' ? viaEuroMonete() : [];
+  for (const m of monete) {
+    const c = sbarattoCostoMin(m);
+    if (c !== null && (min === null || c < min)) min = c;
   }
-  return fiat !== null ? fiat : usdt;
+  return min;
 }
 /* PURA: la pillola, a un decimale; '' senza costo. Un decimale sotto
    lo zero e' gia' «Sconto»; lo zero tondo resta «Da +0,0%».
