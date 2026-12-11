@@ -240495,6 +240495,12 @@ def prove_salvadanaio_paracadute():
            'class="sd-para-v zero on" data-soglia="0" aria-pressed="true" onclick="sdParaScegli(\'su\', 0)"' in html,
            '<div id="sdParaFrase">Se BTC scende più del 10% da adesso,' in html,
            "frase.innerHTML = sdParaFrase(p);" in _fn_js(m, "function sdParaScegli(verso, n){")])
+    # UN PARACADUTE SOLO (11 dic 2026, Andrea: «lì non mi mettere l'icona
+    # del paracadute perché c'è già in alto»): la nuvoletta della frase
+    # parte dalla frase, il 🪂 resta solo quello grande del cielo
+    prova("UN PARACADUTE SOLO: la nuvoletta della frase senza 🪂, il 🪂 solo nel cielo",
+          [True, 1],
+          ['<div class="sd-para-esito"><div id="sdParaFrase">' in html, html.count("🪂")])
     pausa = out[7] if out else ""
     prova("LA PAUSA: niente senza pausa; in pausa titolo, scarto, frase approvata e tasto; "
           "niente a chi deve solo ritirare",

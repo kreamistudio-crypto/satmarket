@@ -13587,7 +13587,6 @@
   .sd-para-bin .sd-para-v.on.zero{background:#23282C;color:#fff;box-shadow:0 3px 8px rgba(35,40,44,.3)}
   .sd-para-esito{position:relative;display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.8);
     border-radius:14px;padding:10px 12px;margin:14px 0 0;font-size:12.5px;font-weight:600;color:#5B5648;line-height:1.45}
-  .sd-para-esito-ico{font-size:20px;line-height:1;flex:none}
   .sd-para-esito b{color:#23282C}
   /* la pausa, sotto i sats in vendita: avorio come il riquadro sotto */
   .sd-pausa{background:#F7F3EA;color:#23282C;border-radius:18px;padding:14px;margin:12px 0 0}
@@ -100346,7 +100345,7 @@ function sdParaHTML(s, b){
     + '<div class="sd-para-t">Paracadute'
     + '<button type="button" class="sd-para-i" onclick="sdParaInfo()" aria-label="Come funziona il paracadute">i</button></div>'
     + riga('su', '▲', 'Se BTC sale') + riga('giu', '▼', 'Se BTC scende')
-    + '<div class="sd-para-esito"><span class="sd-para-esito-ico" aria-hidden="true">🪂</span><div id="sdParaFrase">'
+    + '<div class="sd-para-esito"><div id="sdParaFrase">'
     + sdParaFrase(scelta) + '</div></div></div>';
 }
 /* LA SCELTA NON RIDISEGNA IL CASSETTO, e dall'11 dic nemmeno il cielo:

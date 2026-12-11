@@ -100203,6 +100203,7 @@ IL TOCCO NON RIDISEGNA PIÙ IL RIQUADRO: `sdParaScegli` gira solo i tasti del bi
 SCARTATO: B (alta il doppio, quattro parole nuove), C (il grafico finto poteva sembrare il prezzo vero).
 PROVATO: `prove_salvadanaio_paracadute` con la riga «IL CIELO» nuova e la riga del pezzo aggiornata (▲/▼ al posto di 🟢/🔴): verdi; controprova rossa (freccia cambiata e `textContent` al posto di `innerHTML`: due rosse). `prove_lingua_inglese` verde. Foto vere della pagina in `vero-*.png` (390 px chiaro/scuro, vuoto, scelto, dopo un tocco) e a 360 px. Niente dal vivo sul telefono.
 DA GUARDARE: la nuvola grande passa dietro la «i» del titolo, come nella bozza scelta; il dondolio su telefoni lenti. Non toccata la sezione 2 «Come ricevi» (altro cantiere in corso).
+SEGUITO (11 dic pomeriggio, Andrea prima della promozione: «nella frase se BTC sale più del 10%… lì non mi mettere l'icona del paracadute perché c'è già in alto»): via lo 🪂 piccolo della nuvoletta bianca (`.sd-para-esito-ico`, span e regola CSS), resta solo quello grande del cielo. Prova «UN PARACADUTE SOLO» in `prove_salvadanaio_paracadute` (un solo 🪂 nel pezzo), controprova rossa rimettendo lo span. Tappo: la frase del riquadro bianco aggiornata.
 
 ## Le prove rosse di develop rimesse in pari (11 dic 2026, cantiere prove-rosse)
 LA RICHIESTA (Andrea, «Si curale»): sei sezioni di prove.py rosse su develop, da curare perche' la prossima promozione passi la CI, senza toccare l'app.
