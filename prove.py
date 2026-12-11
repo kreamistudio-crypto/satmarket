@@ -256206,6 +256206,65 @@ console.log(JSON.stringify(out));
     prova("controprova: senza il filtro della moneta alla cassa entrerebbero anche le "
           "offerte in euro e in USDe", 3, len((o3.get("inMoneta") or [[]])[0]))
 
+    # --- 4) SENZA EURO, LA TENDINA DI TUTTE LE MONETE (11 dic 2026, card C di
+    # Andrea: «non si capisce perché non posso pagare in euro») ---------------
+    banco_t = (r"""
+const ELS = {};
+function el(id){ return ELS[id] || (ELS[id] = {innerHTML: '', textContent: ''}); }
+const esc = s => String(s);
+const P2P_STELLE_EU = '<svg><path d="stelle"/></svg>';
+let sbCryptoDove = 'cassa', viaEuroSats = 77000, OFF = {};
+const viaEuroOfferte = () => OFF;
+const viaEuroCryptoInOrdine = c => Object.keys(c || {});
+const viaEuroOfferta = () => OFF.fiat || OFF.crypto.USDT;
+const viaEuroFiat = o => o.fiat;
+const viaEuroIcoCrypto = c => '[' + c + ']';
+const viaEuroNomeCrypto = c => c;
+const viaEuroRetiDette = () => 'Ethereum';
+const viaEuroCifra = o => String(o.euro);
+const viaEuroSegno = o => o.fiat;
+const sbarattoPctDi = () => ({pct: 16});
+const sbCryptoComm = p => 'commissione +' + p + '%';
+const viaEuroValuta = () => 'EUR';
+const viaEuroMetodiDi = () => ['SEPA Instant', 'Satispay', 'Revolut'];
+""" + _riga_js(mini, "const P2P_CROCE_CH = ")
+        + _riga_js(mini, "const VIA_EURO_NOMI = ")
+        + _fn_js(mini, "function viaEuroIcoValuta(cod){")
+        + _fn_js(mini, "function sbCryptoRigaVuota(valuta){")
+        + _fn_js(mini, "function renderSbCrypto(){")
+        + r"""
+const out = {};
+OFF = {fiat: null, crypto: {USDT: {fiat: 'USDT', euro: 96}}};
+renderSbCrypto(); out.senza = [ELS.sbCryptoTit.textContent, ELS.sbCryptoCorpo.innerHTML];
+OFF = {fiat: {fiat: 'EUR', euro: 90}, crypto: {USDT: {fiat: 'USDT', euro: 96}}};
+renderSbCrypto(); out.con = [ELS.sbCryptoTit.textContent, ELS.sbCryptoCorpo.innerHTML.indexOf('nessuna offerta') >= 0];
+console.log(JSON.stringify(out));
+""")
+    ot = _node_banco(banco_t)
+    if ot is None:
+        salta("la tendina senza euro", "node non c'e'")
+    else:
+        senza = (ot.get("senza") or ["", ""])
+        prova("SENZA EURO la tendina e' «Con che moneta paghi?», le crypto in cima e in "
+              "fondo, spenta e senza tocco, «Euro · Bonifico istantaneo, Satispay, Revolut · "
+              "nessuna offerta adesso»; con l'euro torna «Con che crypto paghi?» senza la riga",
+              ["Con che moneta paghi?", True, True, True, ["Con che crypto paghi?", False]],
+              [senza[0], senza[1].index("[USDT]") < senza[1].index("sb-cry-riga vuota"),
+               '<div class="sb-cry-riga vuota" aria-disabled="true">' in senza[1]
+               and "onclick" not in senza[1].split("sb-cry-riga vuota")[1],
+               "<b>Euro</b><small>Bonifico istantaneo, Satispay, Revolut</small></span>"
+               '<span class="sb-cry-cif"><small>nessuna offerta adesso</small></span></div>' in senza[1],
+               ot.get("con")])
+        ot2 = _node_banco(banco_t.replace("    + (x.fiat ? '' : sbCryptoRigaVuota(viaEuroValuta()));", ";"))
+        prova("controprova: senza la riga spenta chi paga non saprebbe che in euro non c'e' niente",
+              False, "nessuna offerta adesso" in ((ot2 or {}).get("senza") or ["", ""])[1])
+    acc = _fn_js(mini, "function viaEuroAccanto(paga, sats){")
+    prova("...e la linguetta sopra il tasto c'e' sempre, anche con una crypto sola: "
+          "senza euro dice «USDT · altre monete ▾»", True,
+          "(x.fiat ? '' : ' · altre monete')" in acc
+          and "    : (ncry\n      ? '<div class=\"sb-ling\"" in acc
+          and "ncry && (x.fiat || ncry > 1 || !cri)" not in acc)
+
 
 def prove_salvadanaio_tendina_rete():
     """LA RETE DEL SALVADANAIO NEL FOGLIO DI CASA E «1 DA COMPLETARE» (11
@@ -256585,7 +256644,7 @@ console.log(JSON.stringify(out));
               "fissi, come in produzione («partono da 141»)", 141, ((rJ or {}).get("J") or [0, 0])[1])
         prova("...e la cassa la regola la legge davvero: `viaEuroScelta` salta le "
               "cifre fisse solo mentre il consiglio prova", True,
-              "    if (viaEuroSoloIntervallo && !(Number(o.euroMax) > 0)) continue;\n"
+              "    if (typeof viaEuroSoloIntervallo !== 'undefined' && viaEuroSoloIntervallo && !(Number(o.euroMax) > 0)) continue;\n"
               in _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
               and "let viaEuroSoloIntervallo = false;" in mini)
         rI = _node_banco(js.replace("    const tutte = prove.concat(sbarattoConsiglioCifre(sats, valuta))",

@@ -13409,6 +13409,7 @@
     background:none;border:0;border-top:1px solid var(--line);padding:10px 6px;cursor:pointer}
   .sb-cry-riga:first-of-type{border-top:0}
   .sb-cry-riga.on{background:var(--sats-soft);border-radius:12px}
+  .sb-cry-riga.vuota{opacity:.55;cursor:default}
   .sb-cry-riga .sb-ico{width:28px;height:28px}
   .sb-cry-nome{flex:1;min-width:0;display:flex;flex-direction:column}
   .sb-cry-nome b{font-size:15px}
@@ -98680,7 +98681,7 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
     if (!o || o.lato !== 'sell' || o.fiat !== fiat) continue;
     if (o.stato && o.stato !== 'pending') continue;
     if (o.sats > 0 || o.coin) continue;
-    if (viaEuroSoloIntervallo && !(Number(o.euroMax) > 0)) continue;
+    if (typeof viaEuroSoloIntervallo !== 'undefined' && viaEuroSoloIntervallo && !(Number(o.euroMax) > 0)) continue;
     if (miei && miei[o.id]) continue;
     const metodi = (o.metodi || []).filter(m => ok.indexOf(m) >= 0 && no.indexOf(m) < 0);
     if (!metodi.length) continue;
@@ -99703,9 +99704,14 @@ function viaEuroAccanto(paga, sats){
   const cri = (typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(o)) : viaEuroFiat(o) === 'USDT');
   const conCrypto = typeof myViaEuroCrypto !== 'undefined' && !!myViaEuroCrypto;
   const ncry = Object.keys(x.crypto || {}).length;
+  /* SENZA EURO, «USDT · ALTRE MONETE ▾» (11 dic 2026, Andrea: «non si
+     capisce perché non posso pagare in euro», card C): la linguetta c'e'
+     sempre, anche con una crypto sola, e la tendina dice qual e' la piu'
+     conveniente e che in euro adesso non c'e' niente */
   const destra = cri
     ? '<button type="button" role="tab" aria-selected="true" class="sb-ling-moneta on" onclick="sbCryptoApri(\'cassa\')">'
-      + viaEuroIcoCrypto(viaEuroFiat(o)) + '<b>' + esc(viaEuroNomeCrypto(viaEuroFiat(o))) + '</b><span class="sb-ling-fr">▾</span></button>'
+      + viaEuroIcoCrypto(viaEuroFiat(o)) + '<b>' + esc(viaEuroNomeCrypto(viaEuroFiat(o))) + (x.fiat ? '' : ' · altre monete')
+      + '</b><span class="sb-ling-fr">▾</span></button>'
     : '<button type="button" role="tab" aria-selected="false" class="sb-ling-moneta" onclick="sbCryptoApri(\'cassa\')">'
       + '<span class="sb-ling-emo" aria-hidden="true">🪙</span><b>Crypto</b><span class="sb-ling-fr">▾</span></button>';
   const linguetta = !conCrypto
@@ -99716,7 +99722,7 @@ function viaEuroAccanto(paga, sats){
         + moneta(!usdt, 'fiat', x.fiat.fiat === 'CHF' ? '' : VIA_EURO_ICO_EUR, x.fiat.fiat === 'CHF' ? 'Franchi' : 'Euro')
         + moneta(usdt, 'USDT', VIA_EURO_ICO_USDT, 'USDT') + '</div>'
       : '')
-    : (ncry && (x.fiat || ncry > 1 || !cri)
+    : (ncry
       ? '<div class="sb-ling" role="tablist" aria-label="Paghi in">'
         + (x.fiat ? moneta(!cri, 'fiat', x.fiat.fiat === 'CHF' ? '' : VIA_EURO_ICO_EUR, x.fiat.fiat === 'CHF' ? 'Franchi' : 'Euro') : '')
         + destra + '</div>'
@@ -99790,6 +99796,7 @@ function renderSbCrypto(){
     + '<span class="sb-cry-nome"><b>' + esc(viaEuroNomeCrypto(cod)) + '</b><small>' + esc(sotto) + '</small></span>'
     + destra + '</button>';
   if (sbCryptoDove === 'profilo') {
+    if (el('sbCryptoTit')) el('sbCryptoTit').textContent = 'Con che crypto paghi?';
     const tutte = viaEuroMonete();
     if (!tutte.length) return false;
     box.innerHTML = tutte.map(c => riga(c, viaEuroMoneta === c, viaEuroRetiDette(viaEuroMetodiDi(c)), '')).join('');
@@ -99800,6 +99807,10 @@ function renderSbCrypto(){
   if (!ordine.length) return false;
   const ora = viaEuroOfferta(viaEuroSats);
   const oraCod = ora ? viaEuroFiat(ora) : '';
+  /* (11 dic 2026, card C di Andrea) senza un'offerta in euro (o franchi)
+     la tendina e' «Con che moneta paghi?» e in fondo, spenta, la riga della
+     valuta: «nessuna offerta adesso» */
+  if (el('sbCryptoTit')) el('sbCryptoTit').textContent = x.fiat ? 'Con che crypto paghi?' : 'Con che moneta paghi?';
   box.innerHTML = '<div class="sb-cry-sotto">Solo chi vende sats adesso per questa cifra. La più economica è in cima.</div>'
     + ordine.map(c => {
       const o = x.crypto[c];
@@ -99807,8 +99818,20 @@ function renderSbCrypto(){
       return riga(c, c === oraCod, viaEuroRetiDette(o.metodi),
         '<span class="sb-cry-cif"><b>' + esc(viaEuroCifra(o)) + ' ' + esc(viaEuroSegno(o)) + '</b>'
         + (p ? '<small>' + sbCryptoComm(p.pct) + '</small>' : '') + '</span>');
-    }).join('');
+    }).join('')
+    + (x.fiat ? '' : sbCryptoRigaVuota(viaEuroValuta()));
   return true;
+}
+/* PURA: la riga spenta della valuta senza offerte (euro o franchi), coi
+   suoi metodi veloci; non si tocca */
+function sbCryptoRigaVuota(valuta){
+  const chf = valuta === 'CHF';
+  const metodi = (typeof viaEuroMetodiDi === 'function' ? viaEuroMetodiDi(valuta) : [])
+    .map(m => (typeof VIA_EURO_NOMI === 'object' && VIA_EURO_NOMI[m]) || m);
+  return '<div class="sb-cry-riga vuota" aria-disabled="true">'
+    + (typeof viaEuroIcoValuta === 'function' ? viaEuroIcoValuta(valuta) : '')
+    + '<span class="sb-cry-nome"><b>' + (chf ? 'Franchi' : 'Euro') + '</b><small>' + esc(metodi.join(', ')) + '</small></span>'
+    + '<span class="sb-cry-cif"><small>nessuna offerta adesso</small></span></div>';
 }
 function sbCryptoScegli(cod){
   chiudiFoglioP2P('sbCryptoSheet');
