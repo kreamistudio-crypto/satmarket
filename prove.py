@@ -15098,7 +15098,7 @@ def prove_dettaglio_ordine():
     # La catena di ripiego (miniatura versionata → foto piena → 📦) e'
     # la parte delicata: una fabbrica SOLA, o le due copie divergono
     # al primo ritocco e una delle due mostra un'immagine rotta.
-    fo = pezzo_js(mini, "function fotoOrdine(o, grande){")
+    fo = pezzo_js(mini, "function fotoOrdine(o, grande, dentro){")
     # la catena degli ORDINI si riconosce dal 📦 finale: le miniature
     # delle altre liste hanno la loro, a due gradini e senza emoji
     prova("la catena di ripiego dell'ordine vive in un posto solo", 1,
@@ -15111,7 +15111,12 @@ def prove_dettaglio_ordine():
     prova("senza foto resta il 📦 (o l'emoji della DEMO)", True,
           "o.listing.emoji || '📦'" in fo)
     prova("il nome del file passa sempre da esc()", 2, fo.count("esc(foto"))
-    prova("la lista chiama la fabbrica", True, "${fotoOrdine(o)}" in mini)
+    # (11 dic 2026, carrello negli ordini) la card della lista passa da
+    # `fotoCardOrdine`, che mette il carrello ai set e il «×N» ai pezzi:
+    # per tutto il resto chiama la stessa fabbrica, col bollino dentro
+    prova("la lista chiama la fabbrica", True,
+          "${fotoCardOrdine(o)}" in mini
+          and "return fotoOrdine(o, false, " in _fn_js(mini, "function fotoCardOrdine(o){"))
     prova("...e il dettaglio pure, col quadratino grande", True,
           "${fotoOrdine(o, true)}" in det)
     prova("...al posto del 📦 accanto al titolo", False,
@@ -15380,11 +15385,17 @@ def prove_card_ordini():
     # ---- 1-7: QUEL CHE LA CARD DICE, E QUEL CHE NON DICE PIU' ----
     prova("la card c'e', e si apre con un tocco", True,
           bool(card) and 'onclick="openOrder(${o.id})"' in card)
+    # (11 dic 2026, carrello negli Ordini) foto e titolo passano da
+    # `fotoCardOrdine` e `titoloCardOrdine`: per l'ordine di un articolo
+    # solo sono la fabbrica e il titolo di sempre (il set ha il carrello)
+    _tco = _fn_js(mini, "function titoloCardOrdine(o){")
     prova("la foto porta sotto la data dell'ordine", True,
-          "${fotoOrdine(o)}" in card
+          "${fotoCardOrdine(o)}" in card
+          and "return fotoOrdine(o, false, " in _fn_js(mini, "function fotoCardOrdine(o){")
           and '<div class="ord-foto-data">${o.when}</div>' in card)
     prova("accanto alla foto c'e' il titolo...", True,
-          '<b class="ord-titolo">${esc(o.listing.title)}</b>' in testo)
+          "${titoloCardOrdine(o)}" in testo
+          and '<b class="ord-titolo">${esc(o.listing.title)}</b>' in _tco)
     # ⚠️ E SI FERMA A DUE RIGHE (23 set 2026, erano tre): da quando lo
     # stato sta in basso a destra, in riga col fondo della foto, il
     # testo deve starci dentro i 100px della foto. Tre righe, il verbo
@@ -42629,11 +42640,15 @@ def prove_posizione_vetrina():
           "vetrinaPos.n === el('grid').children.length" in giudice)
     # Dal 5 ott 2026 le liste sorelle passano dallo stesso giudice
     # (LISTE_RITORNO, provate in prove_liste_ritorno): restano fuori le
-    # pagine che si RIFANNO al ritorno, Ordini e Profilo.
-    prova("solo la vetrina e le liste sorelle hanno una posizione", True,
+    # pagine che si RIFANNO al ritorno, il Profilo. Gli Ordini (11 dic
+    # 2026, cantiere carrello negli ordini) entrano dalla loro porta:
+    # solo se il RITORNO l'ha chiesto (`ordiniRipristina`), e il render
+    # coi dati freschi la rimette (`ripristinaOrdiniPos`).
+    prova("solo la vetrina, le liste sorelle e gli Ordini al ritorno hanno una posizione", True,
           "'esplora'" in giudice and "LISTE_RITORNO[view]" in giudice
-          and not any(v in giudice for v in
-                      ("'affari'", "'profilo'", "'miei'")))
+          and "if (view === 'affari' && ordiniRipristina) return ordiniPos.y;" in giudice
+          and giudice.count("'affari'") == 1
+          and not any(v in giudice for v in ("'profilo'", "'miei'")))
 
     # --- 4) LA CINTURA DEL GIRO NUOVO ------------------------------
     # Il conto delle card da solo non basta: due vetrine diverse
@@ -42993,6 +43008,9 @@ def prove_liste_ritorno():
         + pezzo_js(mini, "const LISTE_RITORNO = {", "\n};\n") + "\n};\n"
         + "let listePos = {};\n"
         + "let striscaFerma = null;   /* salti-home: la striscia ferma, qui mai alzata */\n"
+        # (11 dic 2026) gli Ordini hanno la loro porta (ordiniPos, vedi
+        # prove_posizione_vetrina): qui il ritorno non la chiede mai
+        + "let ordiniPos = null, ordiniRipristina = false;\n"
         + "function salva(){\n" + blocco + "\n}\n"
         + pezzo_js(mini, "function posizioneDaRendere(view){", "\n}\n")
         + "\n}\n" + r"""
@@ -43038,7 +43056,7 @@ console.log(JSON.stringify(out));
     prova("classifica: dov'eri, e col filtro cambiato dalla cima", [1500, 0],
           [out.get("classifica"), out.get("altroFiltro")])
     prova("Consigliati: dov'eri", 300, out.get("consigliati"))
-    prova("Ordini e Profilo restano fuori (si rifanno al ritorno)", [0, 0],
+    prova("Ordini e Profilo restano fuori dalle liste sorelle (gli Ordini hanno la loro porta, ordiniRipristina)", [0, 0],
           [out.get("affari"), out.get("profilo")])
     prova("la vetrina risponde come prima", 1234, out.get("vetrina"))
 
@@ -85437,6 +85455,9 @@ def prove_p2p_motore():
             # suo «Copia», che resta sul solo IBAN.
             "function rigaDato(et, v, op){",
             "function bottoneCopia(v, aria){",
+            # (11 dic 2026, miei-scambi-conclusi) il numero dello scambio
+            # in fondo alla pagina si copia col 📋 piccolo della riga
+            "function bottoneCopiaPiccolo(v, aria, classe){",
             # (19 ott 2026, importo-copia) la cifra da pagare che si
             # tocca: il conto e il riquadro del PayCode la vestono, e
             # vive accanto a `copiaLink`, di la' dal confine
@@ -221231,7 +221252,12 @@ console.log(JSON.stringify(R));""")
            "ordiniScheda = s;\n  contattaSegna();" in _vai,
            "if (s === 'messaggi') contattaCarica(true);" in _vai))
     prova("...dalla barra si entra in «📦 Ordini», col gesto indietro (da una chat) si ritrova la scheda",
-          True, "if (!navApplicando) ordiniScheda = 'ordini';\n    contattaSegna();" in _go)
+          # (11 dic 2026) fra le due righe ora c'e' il ritorno al punto della
+          # lista degli Ordini (ordiniRipristina): conta l'ordine, non l'attacco
+          True, "if (!navApplicando) ordiniScheda = 'ordini';\n" in _go
+          and _go.index("if (!navApplicando) ordiniScheda = 'ordini';")
+              < _go.index("contattaSegna();", _go.index("if (!navApplicando) ordiniScheda = 'ordini';"))
+              < _go.index("if (view==='affari') {") + 600)
     prova("...la lista della scheda non tocca il filtro della pagina «💬 Messaggi da N persone»",
           (True, True, False),
           ("box.innerHTML = contattaListaHTML(null);" in _fn_js(mini, "function ordiniSchedaMostra(){"),
