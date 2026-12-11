@@ -235698,8 +235698,9 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
   out.riqUsdt.push(sbarattoHomeHTML(null));
   /* IL COSTO DI ADESSO (9 dic 2026, tasto-sbaratto-home): il piu'
      economico fra gli ordini che la cassa prenderebbe */
+  /* (11 dic 2026) ordini a intervallo, «da 10 a 500»: solo quelli contano */
   const O = (id, premium, extra) => Object.assign({id: id, lato: 'sell', fiat: 'EUR', stato: 'pending',
-    metodi: ['SEPA Instant'], premium: premium}, extra || {});
+    metodi: ['SEPA Instant'], premium: premium, euro: 10, euroMax: 500}, extra || {});
   out.costo = [
     sbarattoCostoDi([O('a', 1.2), O('b', 4)], 0.03, {}, [], 'EUR', ['SEPA Instant']),
     sbarattoCostoDi([O('a', -3.5), O('b', 1.2)], 0.03, {}, [], 'EUR', ['SEPA Instant']),
@@ -235708,7 +235709,8 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
        detto di non avere */
     sbarattoCostoDi([O('c', -9, {lato: 'buy'}), O('d', -9, {fiat: 'CHF'}), O('e', -9, {stato: 'in-progress'}),
                      O('f', -9, {sats: 5000}), O('g', -9, {coin: 'USDT'}), O('h', -9),
-                     O('i', -9, {metodi: ['Bizum']}), O('j', -9, {metodi: ['Revolut']}), O('k', 2)],
+                     O('i', -9, {metodi: ['Bizum']}), O('j', -9, {metodi: ['Revolut']}), O('k', 2),
+                     O('l', -9, {euro: 150, euroMax: 0})],
                     0.03, {h: {}}, ['Revolut'], 'EUR', ['SEPA Instant', 'Revolut']),
     sbarattoCostoDi([O('c', 2, {lato: 'buy'})], 0.03, {}, [], 'EUR', ['SEPA Instant']),
     sbarattoCostoDi([O('a', 1)], null, {}, [], 'EUR', ['SEPA Instant']),
@@ -235817,7 +235819,7 @@ const ko = () => Promise.resolve({ok: false, json: async () => ({detail: 'no'})}
         prova("il costo di $₿aratto: il piu' economico fra gli ordini che la "
               "cassa prenderebbe (premio negativo = sconto); fuori chi compra, "
               "l'altra valuta, chi non e' in attesa, il prezzo fisso, le monete, "
-              "i miei, i metodi che non ho; niente ordini o niente commissione "
+              "i miei, i metodi che non ho, la cifra fissa (11 dic 2026); niente ordini o niente commissione "
               "= niente costo; in franchi coi metodi dei franchi",
               [_costo(1.2), _costo(-3.5), _costo(2), None, None, _costo(1)],
               [None if x is None else round(x, 9) for x in cs])
@@ -235988,9 +235990,12 @@ let viaEuroNonHo = [], sdOfferte = [], sdFee = 0, p2pLibro = {};
 function viaEuroOrdiniSd(){ return []; }
 function commissioneVivaP2P(){ return 0.03; }
 let LIBRO = [
-  {id: 'e', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 16},
-  {id: 'u', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Ethereum)'], premium: 4},
-  {id: 'x', lato: 'sell', fiat: 'ETH', stato: 'pending', metodi: ['ETH (Ethereum)'], premium: 1, euroNodo: 50}];
+  {id: 'e', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 16, euro: 20, euroMax: 400},
+  {id: 'u', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Ethereum)'], premium: 4, euro: 500, euroMax: 1085},
+  {id: 'x', lato: 'sell', fiat: 'ETH', stato: 'pending', metodi: ['ETH (Ethereum)'], premium: 1, euroNodo: 50,
+   euro: 0.01, euroMax: 0.05},
+  /* (11 dic 2026, Andrea) una cifra fissa in euro, la piu' economica: non conta */
+  {id: 'f', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 0, euro: 150, euroMax: 0}];
 """ + _riga_js(mini, "const VIA_EURO_MARGINE = ")
         + _riga_js(mini, "const VIA_EURO_METODI = ")
         + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){")
@@ -236010,7 +236015,7 @@ console.log(JSON.stringify(out));
     else:
         prova("la pillola della home e' la piu' bassa fra euro, USDT e crypto, con "
               "la cassa in euro o in USDT; la riga ETH a cifra fissa non conta, "
-              "a mercato si'; senza crypto resta l'euro",
+              "a mercato si'; senza crypto resta l'euro; un ordine a cifra fissa mai",
               {"euro": 6.3, "usdt": 6.3, "soloEuro": 21.5, "ethMercato": 3.1}, rm_)
         rm2 = _node_banco(banco_m.replace("const c = sbarattoCostoMin(m);", "const c = null;"))
         prova("controprova: senza le crypto la pillola tornerebbe al +21,5% degli euro",
@@ -236018,6 +236023,9 @@ console.log(JSON.stringify(out));
         rm3 = _node_banco(banco_m.replace("if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;", ""))
         prova("controprova: senza il filtro la riga ETH a cifra fissa abbasserebbe la pillola",
               3.1, (rm3 or {}).get("euro"))
+        rm4 = _node_banco(banco_m.replace("    if (!(Number(o.euroMax) > 0)) continue;\n", ""))
+        prova("controprova: senza «solo a intervallo» (Andrea, 11 dic 2026) la cifra "
+              "fissa da 150 € darebbe il suo +2,0%", 2.0, (rm4 or {}).get("euro"))
     # LA PILLOLA CHE NON ARRIVAVA (9 dic 2026 sera, Andrea in produzione:
     # «manca la percentuale»): il tasto si disegnava col libro di allora
     # (spesso la fotografia, senza la commissione) e non si ridisegnava
@@ -236055,7 +236063,7 @@ function caricaLibroP2P(){ letture++; p2pLibro = libroNuovo; p2pInfo = {fee: 0.0
         + _fn_js(mini, "function renderSbarattoHome(){")
         + _fn_js(mini, "function sbarattoHomeRinfresca(){")
         + """
-const O = {id: 'a', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 1.2};
+const O = {id: 'a', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 1.2, euro: 10, euroMax: 500};
 const out = {};
 /* la fotografia: ordini si', commissione no */
 p2pLibro = {ordini: [O]}; libroNuovo = {ordini: [O]};
@@ -236088,7 +236096,7 @@ console.log(JSON.stringify(out));
     # server, una volta sola; con un libro gia' in pagina non chiede niente
     banco_a = banco_h.replace("function viaEuroLibro(){}", """function viaEuroLibro(){}
 let p2pFotoChiesta = false, foto = 0, copiaC = null;
-const FOTO = {ordini: [{id: 'f', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 1.2}]};
+const FOTO = {ordini: [{id: 'f', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 1.2, euro: 10, euroMax: 500}]};
 function leggiCopiaLibroP2P(){ return copiaC; }
 function libroDaCopiaP2P(eventi, quando, fonte){ p2pLibro = {ordini: eventi, quando: quando, copia: fonte};
   p2pInfo = {fee: 0.03}; sbarattoHomeRinfresca(); return p2pLibro; }
@@ -256397,7 +256405,7 @@ function viaEuroSegno(o){ return '€'; }
 // dell'offerta (euro o USDT)
 let modello = b => b < 103 ? 14 : b <= 300 ? 5 : null;
 // (11 dic 2026) il libro vero per le cifre delle offerte, vuoto fino alla prova I
-let libroI = [], myViaEuroMax = 0;
+let libroI = [], myViaEuroMax = 0, viaEuroSoloIntervallo = false;
 const VIA_EURO_MARGINE = 0.005;
 function viaEuroOrdiniPrendibili(){ return libroI; }
 function commissioneVivaP2P(){ return 0.03; }
@@ -256499,6 +256507,22 @@ out.I = cI && [Math.round(cI.ora), Math.round(cI.poi), cI.cifra, cI.manca, cI.va
 if (cI) { sbarattoFilo(100000, oI, 'cassa'); apriSbarattoConsiglio(); out.Icorpo = ELS.sbConsiglioCorpo.innerHTML; }
 // ...col tetto di $₿aratto a 300 € l'USDT da 500 non si consiglia
 myViaEuroMax = 300; out.Itetto = sbarattoConsiglio(100000, oI); myViaEuroMax = 0;
+// J) IL CASO DELLE NIKE (11 dic 2026, Andrea in produzione: 77 € pagati in
+//    USDT al 16%, e il filo diceva «6,6%, le offerte partono da 141»): nel
+//    libro anche un USDT a cifra fissa, 150 USDT al 4%, che la cassa prende
+//    solo se il conto ci cade sopra. Il consiglio non deve mai mirarci
+libroI.push({id: 'f', lato: 'sell', fiat: 'USDT', stato: 'pending', metodi: ['USDT (Ethereum)'],
+             premium: 4, euro: 150, euroMax: 0});
+offertaFinta = (sats, valuta) => {
+  if (valuta !== 'USDT') return null;
+  const e = Math.ceil(sats * PER * 1.005 / (0.96 * 0.985) - 1e-9);
+  if (e >= 500 && e <= 1085) return {euro: e, fiat: 'USDT'};
+  if (!viaEuroSoloIntervallo && e >= 150 && e <= 151) return {euro: 150, fiat: 'USDT'};
+  return {euro: Math.ceil(sats * PER * 1.16 - 1e-9), fiat: 'USDT'};
+};
+const oJ = viaEuroOffertaIn(77000, 'USDT');
+const cJ = sbarattoConsiglio(77000, oJ);
+out.J = cJ && [Math.round(cJ.ora), cJ.cifra, cJ.valuta, viaEuroSoloIntervallo];
 libroI = []; offertaFinta = null;
 console.log(JSON.stringify(out));
 """.replace("__BLOCCO__", blocco)
@@ -256553,6 +256577,17 @@ console.log(JSON.stringify(out));
               " e la commissione scende al 6,5%.</p>"
               "<p>Poi in cassa tocca «🪙 Crypto» e scegli <b>USDT</b>.</p>", r.get("Icorpo"))
         prova("...ma mai oltre il tetto in euro di $₿aratto", None, r.get("Itetto"))
+        prova("il caso delle Nike (Andrea, 11 dic 2026): da 77 € in USDT al 16% "
+              "il consiglio salta l'USDT a cifra fissa da 150 e propone quello «da "
+              "500 a 1085»; la regola si spegne all'uscita", [17, 470, "USDT", False], r.get("J"))
+        rJ = _node_banco(js.replace("  viaEuroSoloIntervallo = true;\n", ""))
+        prova("controprova: senza «solo a intervallo» il filo mirerebbe ai 150 USDT "
+              "fissi, come in produzione («partono da 141»)", 141, ((rJ or {}).get("J") or [0, 0])[1])
+        prova("...e la cassa la regola la legge davvero: `viaEuroScelta` salta le "
+              "cifre fisse solo mentre il consiglio prova", True,
+              "    if (viaEuroSoloIntervallo && !(Number(o.euroMax) > 0)) continue;\n"
+              in _fn_js(mini, "function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk, minutiDi, sconto, prioritaDi){")
+              and "let viaEuroSoloIntervallo = false;" in mini)
         rI = _node_banco(js.replace("    const tutte = prove.concat(sbarattoConsiglioCifre(sats, valuta))",
                                     "    const tutte = prove") )
         prova("controprova: senza le offerte delle altre monete il consiglio non "

@@ -51815,6 +51815,9 @@ function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){
     /* (11 dic 2026) una riga del libro in moneta a cifra fissa la cassa non
        la prende (`viaEuroRigheCoin`: solo `coinMercato`); i salvadanai si' */
     if (o.euroNodo !== undefined && !o.coinMercato && !o.salvadanaio) continue;
+    /* (11 dic 2026, Andrea) solo gli ordini a intervallo: una cifra fissa
+       non si raggiunge mai con un acquisto (i salvadanai sono intervalli) */
+    if (!(Number(o.euroMax) > 0)) continue;
     if (!(o.metodi || []).some(m => ok.indexOf(m) >= 0 && no.indexOf(m) < 0)) continue;
     const quota = 1 - (Number(o.premium) || 0) / 100;
     if (!(quota > 0)) continue;
@@ -98442,6 +98445,13 @@ let viaEuroLibroTentato = 0;
    sconto di chi vende (lo sconto e' di un articolo, il carrello ne ha
    tanti) — il server fa lo stesso conto. */
 let viaEuroCarrello = false;
+/* SOLO GLI ORDINI A INTERVALLO (11 dic 2026, Andrea: «sbaratto deve
+   considerare esclusivamente solo gli ordini ad intervallo... l'utente non
+   metterà mai nel carrello l'importo esatto della cifra»): acceso mentre il
+   consiglio del carrello prova le sue spese, `viaEuroScelta` salta gli
+   ordini a cifra fissa. La cassa di un acquisto vero no: li' una cifra fissa
+   che combacia col conto e' un'offerta buona */
+let viaEuroSoloIntervallo = false;
 function viaEuroNelCarrello(){
   return viaEuroCarrello || !!(acqDati && acqDati.tipo === 'set'
     && el('view-acquisto') && el('view-acquisto').classList.contains('active'));
@@ -98670,6 +98680,7 @@ function viaEuroScelta(ordini, sats, perSat, fee, miei, nonHo, valuta, metodiOk,
     if (!o || o.lato !== 'sell' || o.fiat !== fiat) continue;
     if (o.stato && o.stato !== 'pending') continue;
     if (o.sats > 0 || o.coin) continue;
+    if (viaEuroSoloIntervallo && !(Number(o.euroMax) > 0)) continue;
     if (miei && miei[o.id]) continue;
     const metodi = (o.metodi || []).filter(m => ok.indexOf(m) >= 0 && no.indexOf(m) < 0);
     if (!metodi.length) continue;
@@ -98846,6 +98857,8 @@ function sbarattoConsiglioCifre(sats, valuta){
   for (const o of libro) {
     if (!o || o.lato !== 'sell' || (o.stato && o.stato !== 'pending') || o.sats > 0) continue;
     if (valute.indexOf(o.fiat) < 0) continue;
+    /* solo gli ordini a intervallo (Andrea, 11 dic 2026) */
+    if (!(Number(o.euroMax) > 0)) continue;
     /* una riga in moneta: a cifra fissa la cassa non la prende; a mercato
        entra coi capi in euro del filo (`viaEuroRigheCoin`) */
     const coin = o.euroNodo !== undefined;
@@ -98874,8 +98887,9 @@ function sbarattoConsiglio(sats, o){
   const per = viaEuroPerSat(valuta);
   const ora = sbarattoPctDi(o, sats);
   if (!ora || !(per > 0)) return null;
-  const prima = viaEuroCarrello;
+  const prima = viaEuroCarrello, primaI = viaEuroSoloIntervallo;
   viaEuroCarrello = true;
+  viaEuroSoloIntervallo = true;
   try {
     const gradino = k => Math.ceil(sats * (1 + (SBARATTO_CONSIGLIO_FINO - 1) * k / SBARATTO_CONSIGLIO_PASSI));
     const prove = [];
@@ -98915,7 +98929,7 @@ function sbarattoConsiglio(sats, o){
             manca: Math.max(1, Math.ceil((su - sats) * perD - 1e-9)),
             segno: inEuro ? '€' : viaEuroSegno(v === valuta ? o : {fiat: v}),
             valuta: v, altra: v !== valuta};
-  } finally { viaEuroCarrello = prima; }
+  } finally { viaEuroCarrello = prima; viaEuroSoloIntervallo = primaI; }
 }
 /* L'ultimo bollino e l'ultimo filo disegnati: li leggono i due fogli */
 let sbarattoCommVista = null;     // {pct}
