@@ -63788,6 +63788,8 @@ LEVE_NEL_LIBRO = {
     "P2P_RESTO_INTERVALLO": "torna nel libro con l'intervallo intero",
     "P2P_FAI_OFFERTA": "«Fai un'offerta» nel P2P",
     "P2P_OFFERTA_ATTESA_ORE": "Dopo un «Rifiuta» di chi ha pubblicato",
+    # (11 dic 2026, cantiere blocco-p2p)
+    "P2P_BLOCCO_ATTIVO": "«🚫 Blocca» nel P2P (dall'11 dicembre 2026",
     "P2P_BLOCCO_AUTO": "«⚡ Blocco automatico» della garanzia dal wallet collegato",
     "P2P_INDIRIZZI_NON_PASSANO": "Wallet of Satoshi non passa la verifica",
     "P2P_ONCHAIN_RITORNO_DA_SOLO": "Barattolo firma da solo il rimborso verso l'indirizzo di ritorno",
@@ -95470,10 +95472,12 @@ def prove_p2p_server():
     # ...E IN DODICI (9 dic 2026, cantiere foto-doppia): l'ordine di chi copia
     # una foto, col premio oltre il tetto, esce dal libro degli ALTRI e resta
     # a chi l'ha scritto (`nascostoPerFotoDoppiaP2P`), come i codici.
+    # ...E IN TREDICI (11 dic 2026, cantiere blocco-p2p): l'ordine di chi mi
+    # ha bloccato esce dal mio libro, e il mio resta (`nascostoPerBloccoP2P`).
     prova("...e il giudice unico lo chiamano la card, la porta, la cintura, il "
           "dettaglio, la fila della home, il «Condividi», la pausa, la pausa tolta, "
-          "il salva della pausa, il paracadute, i codici al posto dei contanti e la "
-          "foto doppia", 12,
+          "il salva della pausa, il paracadute, i codici al posto dei contanti, la "
+          "foto doppia e il blocco", 13,
           solo_codice(mini).count("ordineTuoP2P(") - 1)
     # --- 15c) LA CINTURA PRIMA DI FIRMARE (14 set 2026) ------------
     # Lo strato sotto all'avviso: OTTO posti derivano la trade key dal
@@ -165903,6 +165907,7 @@ def prove_freni():
            "p2p_onchain_controlla": (300, 3600), "p2p_onchain_disputa": (5, 3600),
            # (3 dic 2026, fai-offerta-p2p) le offerte nel P2P e i loro gesti
            "p2p_offerta": (20, 3600), "p2p_offerta_gesto": (120, 3600),
+           "p2p_blocca": (30, 3600),
            # la cassetta che spedisce (20 ott 2026, nostr-da-telefono):
            # un login con la sua coda sta largo in 60 al minuto per IP
            "cassetta_spedisci": (60, 60),
@@ -199910,8 +199915,10 @@ def prove_canale_admin():
           # tocca «🙋 Mi interessa» sotto l'invito al salvadanaio
           # (11 dic 2026, digitale-sblocco) due nei riepiloghi: /digitale
           # che sblocca o richiude un venditore del digitale
+          # (11 dic 2026, blocco-p2p) uno nella moderazione: chi ha
+          # bloccato chi nel P2P, e da quante persone e' bloccato
           {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 51,
-           "liquidita": 10, "moderazione": 38, "riepiloghi": 37}, per_stanza)
+           "liquidita": 10, "moderazione": 39, "riepiloghi": 37}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
           [s for s in stanze_scritte if s not in NOMI])
@@ -199919,11 +199926,13 @@ def prove_canale_admin():
     # (23 nov 2026, profilo-mio) la terza tastiera: nome e foto scelti
     # (9 dic 2026, foto-doppia) la quarta: il bollino della foto doppia, con
     # la foto (senza il gruppo ripiega su notifica_admin, mai su ADMIN_IDS)
-    prova("la porta del gruppo ha otto ingressi e non uno di piu': "
-          "notifica_admin, le quattro tastiere, ponte, liquidita' e il P2P dei "
-          "moderatori",
+    # (11 dic 2026, blocco-p2p) il nono: il blocco nel P2P (senza il gruppo
+    # ripiega su notifica_admin, nella moderazione)
+    prova("la porta del gruppo ha nove ingressi e non uno di piu': "
+          "notifica_admin, le quattro tastiere, ponte, liquidita', il P2P dei "
+          "moderatori e il blocco nel P2P",
           sorted(["notifica_admin", "avvisa_revisione", "avvisa_banner",
-                  "avvisa_profilo_mio", "avvisa_foto_doppia",
+                  "avvisa_profilo_mio", "avvisa_foto_doppia", "avvisa_blocco_p2p",
                   "_avvisa_ponte", "_avvisa_liquidita", "_recapita_p2p"]),
           porta)
     cicli_p2p = sorted(f.name for f in funzioni for n in _ast.walk(f)
@@ -200004,7 +200013,7 @@ def prove_canale_admin():
           "riepilogo della pulizia dei bollini a stima; dal 10 dic la tasca "
           "del riacquisto che non basta; e chi vuole il salvadanaio "
           "dall'invito; dall'11 dic /digitale che sblocca o richiude un "
-          "venditore del digitale)", 160,
+          "venditore del digitale; e il blocco di una persona nel P2P)", 161,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -247560,6 +247569,169 @@ def prove_foto_doppia():
               (out2.get("r") or [None] * 3)[2])
 
 
+def prove_blocco_p2p():
+    """LE PERSONE BLOCCATE SUI PROPRI ORDINI P2P (11 dic 2026, cantiere
+    blocco-p2p; la richiesta di un utente, il sì e i testi di Andrea). Chi
+    pubblica blocca chi gli ha preso un ordine (o chi gli ha fatto
+    un'offerta), e quello non vede piu' i suoi ordini, non li prende, non
+    gli offre e non riceve la 🔔. Il banco gira il giudice e la memoria su
+    un database di cartone, l'elenco con «Sblocca», l'avviso ai
+    moderatori, i fili nei cancelli della presa e il client in node. Ogni
+    giudice ha la sua controprova."""
+    print("\n[il blocco sui propri ordini P2P: giudice, elenco, cancelli, client]")
+    import sqlite3, tempfile, html as _html, time as _time, asyncio
+    src = _SORGENTE
+    mini = open("miniapp.html", encoding="utf-8").read()
+    cartella = tempfile.mkdtemp()
+    percorso = os.path.join(cartella, "banco.db")
+
+    def apri():
+        c = sqlite3.connect(percorso)
+        c.row_factory = sqlite3.Row
+        return c
+    con = apri()
+    con.executescript("""
+        CREATE TABLE p2p_ordini(ordine TEXT PRIMARY KEY, tg_id INTEGER, preso_da INTEGER DEFAULT 0,
+                                maker INTEGER DEFAULT 1);
+        CREATE TABLE p2p_scambi(ordine TEXT PRIMARY KEY, compratore INTEGER DEFAULT 0,
+                                venditore INTEGER DEFAULT 0);
+        CREATE TABLE chiavi_p2p(pubkey TEXT PRIMARY KEY, tg_id INTEGER NOT NULL);
+        CREATE TABLE p2p_offerte(id INTEGER PRIMARY KEY, maker_id INTEGER, chi_id INTEGER,
+                                 stato TEXT, aggiornato INTEGER DEFAULT 0);
+        CREATE TABLE utenti(tg_id INTEGER PRIMARY KEY, nome TEXT, negozio TEXT);
+        INSERT INTO p2p_ordini VALUES('ordine-marco-1', 222, 111, 1);
+        INSERT INTO p2p_ordini VALUES('ordine-marco-2', 222, 0, 1);
+        INSERT INTO p2p_ordini VALUES('ordine-altrui-1', 333, 111, 1);
+        INSERT INTO p2p_scambi VALUES('ordine-marco-2', 444, 222);
+        INSERT INTO chiavi_p2p VALUES('""" + "a" * 64 + """', 555);
+        INSERT INTO p2p_offerte VALUES(7, 222, 666, 'aperta', 0);
+        INSERT INTO p2p_offerte VALUES(8, 333, 666, 'aperta', 0);
+        INSERT INTO utenti VALUES(222, 'Marco', 'marco'), (111, 'Gianni <b>', '');
+    """)
+    con.commit()
+    avvisi = []
+
+    async def gruppo(testo, argomento="", **k):
+        avvisi.append((argomento, testo))
+        return True
+    amb = {"os": os, "re": re, "time": _time, "html": _html, "sqlite3": sqlite3,
+           "db": apri, "P2P_BLOCCO_ATTIVO": True,
+           "FORMA_ORDINE_P2P": re.compile(r"^[0-9a-zA-Z-]{8,64}$"),
+           "P2P_ONCHAIN_PREFISSO": "bar-onchain-", "URL_PUBBLICO": "https://barattolo.store",
+           "_volti_persone": lambda con, ids, adesso: {i: {"nome": f"N{i}", "avatar": ""} for i in ids},
+           "_al_gruppo_admin": gruppo,
+           "notifica_admin": lambda *a, **k: None}
+    i = src.index("\ntry:\n    from config import P2P_BLOCCO_ATTIVO\n") + 1
+    blocco = src[i:src.index("\n\n\ndef _posso_prendere_p2p(", i)]
+    exec(blocco.replace("from config import P2P_BLOCCO_ATTIVO",
+                        "raise ImportError", 1), amb)
+    prova("la leva e' accesa di serie, e il tetto e' 50", (True, 50),
+          (amb["P2P_BLOCCO_ATTIVO"], amb["P2P_BLOCCATI_MAX"]))
+    B = lambda *a: amb["_blocca_p2p"](con, *a)
+    t = 1_765_000_000
+
+    # ---- 1) chi blocchi: mai una persona, sempre un mio ordine o un'offerta ----
+    prova("Marco blocca chi ha preso il suo ordine (la presa annotata)",
+          (True, True, 111), (lambda e: (e["ok"], e["_nuovo"], e["_altro"]))(B(222, "ordine-marco-1", None, t)))
+    prova("...di nuovo: nessuna riga nuova, nessun secondo avviso", (True, False),
+          (lambda e: (e["ok"], e["_nuovo"]))(B(222, "ordine-marco-1", None, t)))
+    prova("senza la presa annotata: l'altra parte detta dal coordinatore", 444,
+          B(222, "ordine-marco-2", None, t)["_altro"])
+    prova("con la chiave dello scambio: proprio chi era in quel giro", 555,
+          amb["_altra_parte_da_bloccare_p2p"](con, 222, "ordine-marco-2", None, "A" * 64))
+    prova("...ma solo su un mio ordine", 0,
+          amb["_altra_parte_da_bloccare_p2p"](con, 999, "ordine-marco-2", None, "a" * 64))
+    prova("l'ordine di un altro non si usa per bloccare", False,
+          B(999, "ordine-altrui-1", None, t)["ok"])
+    prova("un id storto non trova nessuno", False, B(222, "x';--", None, t)["ok"])
+    e = B(222, None, 7, t)
+    prova("dall'offerta ricevuta: chi l'ha fatta, e l'offerta si chiude", (True, 666, "rifiutata"),
+          (e["ok"], e["_altro"], con.execute("SELECT stato FROM p2p_offerte WHERE id=7").fetchone()[0]))
+    prova("...ma non l'offerta fatta a un altro", (False, "aperta"),
+          (B(222, None, 8, t)["ok"], con.execute("SELECT stato FROM p2p_offerte WHERE id=8").fetchone()[0]))
+
+    # ---- 2) il giudice e la memoria ----
+    g = amb["bloccato_da_p2p"]
+    prova("chi e' bloccato e' bloccato da Marco, e solo da lui", (True, False, False),
+          (g(222, 111), g(333, 111), g(111, 222)))
+    prova("Marco blocca tre persone (e nessuno sui propri)", ({111, 444, 666}, False),
+          (amb["bloccati_da_p2p"](222), g(222, 222)))
+    prova("gli ordini di Marco, fra questi, per chi e' bloccato", {"ordine-marco-1", "ordine-marco-2"},
+          amb["_bloccati_fra_ordini_p2p"](con, ["ordine-marco-1", "ordine-marco-2", "ordine-altrui-1"], 111))
+    prova("...e per chi non lo e', nessuno", set(),
+          amb["_bloccati_fra_ordini_p2p"](con, ["ordine-marco-1"], 333))
+    amb["P2P_BLOCCO_ATTIVO"] = False
+    prova("leva spenta: nessun blocco vale, e non se ne fanno", (False, False),
+          (g(222, 111), B(222, "ordine-marco-1", None, t)["ok"]))
+    amb["P2P_BLOCCO_ATTIVO"] = True
+
+    # ---- 3) l'elenco e Sblocca ----
+    el = amb["_bloccati_vista_p2p"](con, 222, t)
+    prova("l'elenco ha nome e faccia, mai il tg_id", (3, ["avatar", "id", "nome", "quando"]),
+          (len(el), sorted(el[0])))
+    riga = [r for r in el if r["nome"] == "N111"][0]["id"]
+    prova("Sblocca di un altro non tocca niente", False, amb["_sblocca_p2p"](con, 333, riga)["ok"])
+    prova("Sblocca di Marco toglie la riga, e il giudice lo sa subito", (True, False),
+          (amb["_sblocca_p2p"](con, 222, riga)["ok"], g(222, 111)))
+    amb["P2P_BLOCCATI_MAX"] = 2
+    prova("oltre il tetto non si blocca", False, B(222, "ordine-marco-1", None, t)["ok"])
+    prova("CONTROPROVA: col tetto piu' alto si", True,
+          (amb.__setitem__("P2P_BLOCCATI_MAX", 50), B(222, "ordine-marco-1", None, t)["ok"])[1])
+
+    # ---- 4) l'avviso ai moderatori ----
+    asyncio.run(amb["avvisa_blocco_p2p"](222, 111))
+    prova("i moderatori sanno chi ha bloccato chi, e da quanti e' bloccato",
+          ("moderazione", True, True, True),
+          (avvisi[-1][0], "Marco" in avvisi[-1][1], "Gianni &lt;b&gt;" in avvisi[-1][1],
+           "bloccato da <b>1</b> persona." in avvisi[-1][1]))
+    prova("la rotta e il tasto del bot avvisano solo un blocco nuovo", 2,
+          src.count("await avvisa_blocco_p2p("))
+
+    # ---- 5) i fili: ogni porta passa dal giudice ----
+    prova("la presa Lightning dice «bloccato» prima di ogni altro motivo", True,
+          'fuori[o] = {"ok": False, "motivo": "bloccato", "soglia": 0}' in src)
+    prova("la presa on-chain, la cauzione e le offerte on-chain", True,
+          "if _bl and _bl(o[\"maker_id\"], tg_id):\n        return MSG_P2P_NON_DISPONIBILE" in src)
+    prova("le offerte Lightning", True,
+          'if _bl and _bl(info["maker_id"], io):\n        return None, MSG_P2P_NON_DISPONIBILE' in src)
+    prova("il libro dice al client quali nascondere, e il libro on-chain li toglie", (True, True),
+          ('fuori["bloccati"] = sorted(' in src,
+           "if mi_bloccano and int(maker or 0) in mi_bloccano:" in src))
+    prova("la 🔔 dei nuovi ordini salta chi e' bloccato (Lightning e on-chain)", 2,
+          src.count("            if tg in fuori_blocco:\n                continue"))
+
+    # ---- 6) il client in node ----
+    prova("il libro passa la lista al client nei due posti dove arriva", 2,
+          mini.count("prendiBloccatiP2P(d && d.bloccati)"))
+    prova("e le tre file del libro la usano", 3,
+          mini.count("nascostoPerBloccoP2P === 'function' && nascostoPerBloccoP2P(o)"))
+    js = ("let p2pBloccatiDa = new Set();\n"
+          "function ordineTuoP2P(id){ return id === 'm'; }\n")
+    for firma in ("function prendiBloccatiP2P(lista){", "function nascostoPerBloccoP2P(o){"):
+        js += pezzo_js(mini, firma, "\n}\n") + "\n}\n"
+    js += ("prendiBloccatiP2P(['a', 'm']);\n"
+           "const r = [nascostoPerBloccoP2P({id: 'a'}), nascostoPerBloccoP2P({id: 'b'}),\n"
+           "  nascostoPerBloccoP2P({id: 'm'})];\n"
+           "prendiBloccatiP2P(undefined);\n"
+           "r.push(nascostoPerBloccoP2P({id: 'a'}));\n"
+           "console.log(JSON.stringify({r}));\n")
+    out = _node_banco(js)
+    if out is None:
+        salta("il client del blocco in node", "node non c'e'")
+    else:
+        prova("il client nasconde gli ordini di chi mi ha bloccato, mai i miei",
+              [True, False, False, False], out.get("r"))
+        rotto = js.replace("if (typeof ordineTuoP2P === 'function' && ordineTuoP2P(o.id, o)) return false;", "", 1)
+        prova("CONTROPROVA: senza il controllo dei miei, il mio sparirebbe", True,
+              ((_node_banco(rotto) or {}).get("r") or [None] * 3)[2])
+    prova("il «no» del server dice solo «non è disponibile»", True,
+          "if (v.motivo === 'bloccato')\n    return 'Quest\\'ordine non è disponibile';" in mini)
+    prova("i testi approvati: conferma uguale nell'app e nel bot", True,
+          "'Non vedrà più i tuoi ordini e non potrà farti offerte. Puoi sbloccarlo dal Profilo.'" in mini
+          and '"Non vedrà più i tuoi ordini e non potrà farti offerte. "\n                      "Puoi sbloccarlo dal Profilo."' in src)
+    con.close()
+
+
 def prove_nome_doppio():
     """IL NOME DOPPIO (9 dic 2026, cantiere nome-doppio): il gemello della
     foto doppia per chi ha lo stesso nome di uno dello staff o di un
@@ -257113,7 +257285,7 @@ console.log(JSON.stringify(fuori));
 
 CATEGORIE = {
     "p2p": """
-    foto_doppia nome_doppio niente_bitsa gruppo_influencer influencer_referral influencer_mai_rimetterci influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
+    foto_doppia nome_doppio blocco_p2p niente_bitsa gruppo_influencer influencer_referral influencer_mai_rimetterci influencer_pannello fuori_da_subito vetrina_pulita apri_ordine_notifica chiavi_ovunque chiavi_dal_conto
     timer_card_scambi timer_deposito_oc dettaglio_schede pubblica_passi
     controllo_fattura_p2p incasso_da_solo_p2p indirizzo_p2p dopo_gesto_p2p contanti_a_mano contante_per_posta posta_onchain
     luoghi_appuntamento contanti_pagina_leggera cauzione_p2p
@@ -260239,6 +260411,7 @@ def main():
               prove_id_nostr_arrotondato,
               prove_foto_doppia,
               prove_nome_doppio,
+              prove_blocco_p2p,
               prove_categorie_delle_prove)
     k_pezzo, n_pezzi, argomenti = _togli_pezzo(sys.argv[1:])
     sezioni, titolo = _scelta_da_riga_di_comando(

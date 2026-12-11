@@ -1792,3 +1792,9 @@ frase: In «I miei scambi» del P2P la scheda «Conclusi» mostra prima tutti gl
 dove: P2P → I miei scambi → Conclusi; dentro uno scambio, in fondo: «Numero dello scambio».
 leva: nessuna
 pubblico: no
+
+## 2026-12-11 · blocco-p2p
+frase: Qualcuno ti fa perdere tempo sui tuoi ordini P2P? Ora puoi bloccarlo con «🚫 Blocca»: non vedrà più i tuoi ordini, non potrà prenderli né farti offerte. Il blocco vale solo per te, e lo togli quando vuoi dal Profilo.
+dove: P2P → I miei scambi → lo scambio → sotto la card di chi ha preso il tuo ordine; sotto un'offerta ricevuta; Profilo → Impostazioni → «🚫 Persone bloccate».
+leva: P2P_BLOCCO_ATTIVO
+pubblico: sì

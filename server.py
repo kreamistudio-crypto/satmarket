@@ -3502,6 +3502,7 @@ FRENI = {
     "p2p_offerta": (20, 3600),
     "p2p_offerta_gesto": (120, 3600),
     "p2p_onchain_prendi": (10, 3600),    # una presa (nasce un 2-di-3), per persona
+    "p2p_blocca": (30, 3600),            # «🚫 Blocca» (11 dic 2026, blocco-p2p)
     # (7 dic 2026 sera, ton-xrp-hype) la domanda alla rete XRP sul tag
     "p2p_xrp_conto": (60, 3600),
     "p2p_onchain_cauzione": (10, 3600),  # una cauzione chiesta (nasce una hold su LND), per persona
@@ -51269,6 +51270,13 @@ def _leve_stato():
                          "moderatore: per gli altri è come spento",
                   spento="offre chiunque, su ogni ordine dei nostri a prezzo "
                          "di mercato (se la leva è accesa)"),
+            # LE PERSONE BLOCCATE (11 dic 2026, blocco-p2p)
+            _leva("🚫 Blocca nel P2P", "P2P_BLOCCO_ATTIVO", P2P_BLOCCO_ATTIVO,
+                  acceso="chi pubblica blocca chi gli ha preso un ordine o "
+                         "fatto un'offerta: quello non vede più i suoi "
+                         "ordini, non li prende e non gli offre",
+                  spento="nessun blocco vale e i tasti spariscono (le righe "
+                         "restano e tornano a riaccensione)"),
             # L'ATTESA DOPO UN NO (4 dic 2026, offerte-p2p-quiete)
             _leva("«Fai un'offerta»: ore di attesa dopo un no",
                   "P2P_OFFERTA_ATTESA_ORE", P2P_OFFERTA_ATTESA_ORE,
@@ -71474,6 +71482,8 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     profilo["foto_doppia"] = _foto_doppia
     profilo["foto_doppia_premio_max"] = globals().get("FOTO_DOPPIA_PREMIO_MAX", 3)
     profilo["admin"] = e_admin(user["id"])
+    # LE PERSONE BLOCCATE (11 dic 2026, blocco-p2p): i tasti solo a leva accesa
+    profilo["p2p_blocco"] = globals().get("P2P_BLOCCO_ATTIVO") is True
     # L'INDIRIZZO PER IL P2P (10 dic 2026): il campo c'e' solo a leva
     # accesa, e a leva spenta il telefono non lo vede nemmeno (resta nel DB)
     profilo["p2p_indirizzo_separato"] = bool(P2P_INDIRIZZO_SEPARATO)
@@ -88013,6 +88023,280 @@ def _oltre_foto_doppia_p2p(con, ordini, io=0) -> set:
                 _euro_massimo_libro_p2p(r["euro"]), cambio)}
 
 
+# LE PERSONE BLOCCATE SUI PROPRI ORDINI P2P (11 dic 2026, cantiere
+# blocco-p2p; un utente: «fanno solo perdere tempo, propongono cose
+# diverse... il blocco sarebbe solo sul mio account cosi' non puo'
+# prendere i miei ordini». Andrea: «facciamolo», testi approvati). NON E'
+# UN BAN — Andrea i ban non li vuole (7 e 9 dic) — ma una scelta di chi
+# pubblica, che vale solo sui SUOI ordini e per un verso solo: chi e'
+# bloccato non vede piu' i suoi ordini nel libro (Lightning e on-chain),
+# non li prende, non gli fa offerte e non riceve la 🔔 dei suoi ordini
+# nuovi; tutto il resto di Barattolo per lui resta com'e'. NESSUN AVVISO
+# a chi e' bloccato: da un link legge «Quest'ordine non è disponibile».
+# DOVE SI GIUDICA: la domanda «posso prenderlo?» che il telefono fa
+# prima di scrivere al coordinatore (`_posso_prendere_p2p`), i cancelli
+# della presa on-chain (`p2p_onchain_cancelli_presa`, che sono anche
+# quelli della cauzione e delle offerte on-chain) e il giudice delle
+# offerte (`_offribile_p2p`). IL LIMITE, detto ad Andrea: un'app Mostro
+# esterna parla col coordinatore senza passare di qui, e Mostro non si
+# tocca (lo stesso limite della foto doppia). Andrea ha detto NO
+# all'avviso «ha preso chi hai bloccato» (11 dic, 18:34).
+# I tg_id non escono mai: chi blocca indica un suo ordine o un'offerta
+# ricevuta, e il server trova da se' l'altra parte; l'elenco dei
+# bloccati porta nome e faccia con l'id della riga, non quello della
+# persona. La leva e' l'interruttore d'emergenza: spenta, nessun blocco
+# vale e i tasti spariscono (le righe restano, e tornano a riaccensione).
+try:
+    from config import P2P_BLOCCO_ATTIVO
+except ImportError:
+    P2P_BLOCCO_ATTIVO = True
+P2P_BLOCCATI_MAX = 50
+MSG_P2P_NON_DISPONIBILE = "Quest'ordine non è disponibile"
+# la memoria dei blocchi: `{bloccato: frozenset(chi l'ha bloccato)}`, per
+# il libro che per richiesta non apre il database. Si rilegge a ogni
+# blocco o sblocco e comunque dopo un minuto (un altro processo)
+P2P_BLOCCHI_MEMORIA_S = 60
+_P2P_BLOCCHI = {"quando": 0.0, "di": {}, "giro": 0}
+
+
+def _tabella_bloccati_p2p(con) -> None:
+    con.execute("CREATE TABLE IF NOT EXISTS p2p_bloccati("
+                " id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                " chi INTEGER NOT NULL, bloccato INTEGER NOT NULL,"
+                " creato INTEGER NOT NULL DEFAULT 0, UNIQUE(chi, bloccato))")
+    con.execute("CREATE INDEX IF NOT EXISTS idx_p2p_bloccati_bloccato "
+                "ON p2p_bloccati(bloccato)")
+
+
+def _blocchi_p2p() -> dict:
+    """`{bloccato: frozenset(chi)}` dalla memoria, riletta se vecchia. A
+    leva spenta vuota. Un database che non risponde vale «nessun blocco»:
+    il verso sicuro e' «come ieri»."""
+    if P2P_BLOCCO_ATTIVO is not True:
+        return {}
+    B = _P2P_BLOCCHI
+    if time.time() - B["quando"] > P2P_BLOCCHI_MEMORIA_S:
+        di = {}
+        try:
+            con = db()
+            try:
+                _tabella_bloccati_p2p(con)
+                for r in con.execute("SELECT chi, bloccato FROM p2p_bloccati"):
+                    di.setdefault(int(r[1]), set()).add(int(r[0]))
+            finally:
+                con.close()
+        except Exception:
+            di = dict(B["di"])
+        B["di"] = {k: frozenset(v) for k, v in di.items()}
+        B["quando"] = time.time()
+        B["giro"] += 1
+    return B["di"]
+
+
+def _blocchi_p2p_scaduti() -> None:
+    """Dopo un blocco o uno sblocco la memoria si rilegge alla prossima
+    domanda."""
+    _P2P_BLOCCHI["quando"] = 0.0
+
+
+def chi_mi_blocca_p2p(io) -> frozenset:
+    """Chi ha bloccato `io` sui suoi ordini (vuoto a leva spenta)."""
+    try:
+        return _blocchi_p2p().get(int(io or 0), frozenset())
+    except (TypeError, ValueError):
+        return frozenset()
+
+
+def bloccato_da_p2p(chi_pubblica, io) -> bool:
+    """IL GIUDICE UNICO: `io` e' bloccato da chi ha pubblicato? Mai sui
+    propri ordini, mai senza le due persone."""
+    try:
+        a, b = int(chi_pubblica or 0), int(io or 0)
+    except (TypeError, ValueError):
+        return False
+    return bool(a and b and a != b and a in chi_mi_blocca_p2p(b))
+
+
+def bloccati_da_p2p(chi) -> set:
+    """Le persone che `chi` ha bloccato (per gli avvisi dei suoi ordini)."""
+    try:
+        c = int(chi or 0)
+    except (TypeError, ValueError):
+        return set()
+    if not c:
+        return set()
+    return {b for b, chi_set in _blocchi_p2p().items() if c in chi_set}
+
+
+def _altra_parte_da_bloccare_p2p(con, io: int, ordine, offerta, peer="") -> int:
+    """Chi blocca dice COSA, mai CHI: un suo ordine (l'altra parte dello
+    scambio, anche annullato) o un'offerta ricevuta. Torna il tg_id
+    dell'altra parte, o 0. Pura sulla connessione.
+    `peer` e' la chiave di scambio dell'altra parte che il telefono ha
+    nella riga dello scambio: con quella si blocca proprio chi era IN
+    QUEL GIRO, anche se intanto l'ordine e' tornato nel libro e l'ha
+    preso un altro. Vale solo su un ordine mio, e solo se la chiave e'
+    di una persona di Barattolo (`chiavi_p2p`)."""
+    io = int(io or 0)
+    if offerta not in (None, ""):
+        try:
+            r = con.execute("SELECT chi_id FROM p2p_offerte WHERE id=? AND maker_id=?",
+                            (int(offerta), io)).fetchone()
+        except (sqlite3.OperationalError, TypeError, ValueError):
+            r = None
+        return int(r["chi_id"] or 0) if r else 0
+    oid = str(ordine or "").strip()
+    if not FORMA_ORDINE_P2P.fullmatch(oid):
+        return 0
+    if oid.startswith(P2P_ONCHAIN_PREFISSO):
+        oc = _p2p_onchain_db()
+        try:
+            r = oc.execute("SELECT taker_id FROM p2p_onchain_ordini WHERE ordine=? "
+                           "AND maker_id=?", (oid, io)).fetchone()
+        except sqlite3.OperationalError:
+            r = None
+        finally:
+            oc.close()
+        return int(r["taker_id"] or 0) if r else 0
+    peer = str(peer or "").strip().lower()
+    if peer and re.fullmatch(r"[0-9a-f]{64}", peer):
+        try:
+            mio = con.execute("SELECT 1 FROM p2p_ordini WHERE ordine=? AND tg_id=?",
+                              (oid, io)).fetchone()
+            k = con.execute("SELECT tg_id FROM chiavi_p2p WHERE pubkey=?",
+                            (peer,)).fetchone() if mio else None
+        except sqlite3.OperationalError:
+            k = None
+        return int(k["tg_id"] or 0) if k else 0
+    try:
+        r = con.execute(
+            "SELECT o.tg_id, o.preso_da, s.compratore, s.venditore FROM p2p_ordini o "
+            "LEFT JOIN p2p_scambi s ON s.ordine = o.ordine "
+            "WHERE o.ordine=? AND o.tg_id=?", (oid, io)).fetchone()
+    except sqlite3.OperationalError:
+        r = None
+    if not r:
+        return 0
+    if int(r["preso_da"] or 0) and int(r["preso_da"]) != io:
+        return int(r["preso_da"])
+    # la presa non annotata (o gia' tolta da un annullo): le due parti
+    # dette da mostrod per l'ultimo giro, se io sono una delle due
+    parti = {int(r["compratore"] or 0), int(r["venditore"] or 0)}
+    if io in parti:
+        altri = [p for p in parti if p and p != io]
+        return altri[0] if len(altri) == 1 else 0
+    return 0
+
+
+def _blocca_p2p(con, io, ordine, offerta, adesso: int, peer="") -> dict:
+    """«🚫 Blocca». COMMITTA. Un «no» esce come `ok: false` con la frase,
+    mai un errore che dica qualcosa dell'ordine. Le offerte ancora aperte
+    della persona sui miei ordini si chiudono come rifiutate."""
+    if P2P_BLOCCO_ATTIVO is not True:
+        return {"ok": False, "motivo": "Il blocco adesso non è attivo"}
+    io = int(io or 0)
+    altro = _altra_parte_da_bloccare_p2p(con, io, ordine, offerta, peer)
+    if not altro or altro == io:
+        return {"ok": False, "motivo": "Non trovo chi bloccare su quest'ordine"}
+    _tabella_bloccati_p2p(con)
+    gia = con.execute("SELECT 1 FROM p2p_bloccati WHERE chi=? AND bloccato=?",
+                      (io, altro)).fetchone()
+    if not gia:
+        n = int(con.execute("SELECT COUNT(*) FROM p2p_bloccati WHERE chi=?",
+                            (io,)).fetchone()[0] or 0)
+        if n >= P2P_BLOCCATI_MAX:
+            return {"ok": False, "motivo": f"Puoi bloccare al massimo "
+                                           f"{P2P_BLOCCATI_MAX} persone"}
+        con.execute("INSERT OR IGNORE INTO p2p_bloccati(chi, bloccato, creato) "
+                    "VALUES(?,?,?)", (io, altro, int(adesso)))
+    try:
+        con.execute("UPDATE p2p_offerte SET stato='rifiutata', aggiornato=? "
+                    "WHERE maker_id=? AND chi_id=? AND stato='aperta'",
+                    (int(adesso), io, altro))
+    except sqlite3.OperationalError:
+        pass
+    con.commit()
+    _blocchi_p2p_scaduti()
+    # `_nuovo` e `_altro` restano sul server: servono all'avviso ai
+    # moderatori, e la rotta li toglie prima di rispondere
+    return {"ok": True, "_nuovo": not gia, "_altro": altro}
+
+
+async def avvisa_blocco_p2p(chi: int, altro: int) -> None:
+    """L'AVVISO AI MODERATORI A OGNI BLOCCO NUOVO (11 dic 2026, Andrea:
+    «voglio che veniamo avvisati... se lo fa con tutti può disturbare
+    comunque la comunità e quindi noi potremmo bannarlo»): chi ha
+    bloccato chi, e da quante persone in tutto e' bloccato. Nel topic
+    «moderazione», come la foto doppia. Fail-open: mai un errore a chi
+    blocca."""
+    try:
+        con = db()
+        try:
+            _tabella_bloccati_p2p(con)
+            n = int(con.execute("SELECT COUNT(*) FROM p2p_bloccati WHERE bloccato=?",
+                                (int(altro),)).fetchone()[0] or 0)
+            righe = {int(r["tg_id"]): r for r in con.execute(
+                "SELECT tg_id, nome, negozio FROM utenti WHERE tg_id IN (?,?)",
+                (int(chi), int(altro)))}
+        finally:
+            con.close()
+
+        def chi_e(tg):
+            r = righe.get(int(tg))
+            nome = html.escape((r["nome"] if r else "") or "—")
+            neg = (r["negozio"] if r else "") or ""
+            return (f"{nome} (<code>{int(tg)}</code>)"
+                    + (f" {URL_PUBBLICO}/negozio/{neg}" if neg else ""))
+        testo = (f"🚫 <b>Blocco P2P:</b> {chi_e(chi)} ha bloccato {chi_e(altro)} "
+                 f"sui suoi ordini.\nOra è bloccato da <b>{n}</b> "
+                 f"{'persona' if n == 1 else 'persone'}.")
+        if await _al_gruppo_admin(testo, "moderazione"):
+            return
+        await notifica_admin(testo, argomento="moderazione")
+    except Exception as e:
+        print(f"⚠️ Blocco P2P: avviso ai moderatori saltato ({e})", flush=True)
+
+
+def _bloccati_vista_p2p(con, io, adesso: int) -> list:
+    """L'elenco «🚫 Persone bloccate»: id della riga, nome, faccia, quando."""
+    _tabella_bloccati_p2p(con)
+    righe = con.execute("SELECT id, bloccato, creato FROM p2p_bloccati WHERE chi=? "
+                        "ORDER BY creato DESC, id DESC", (int(io or 0),)).fetchall()
+    volti = _volti_persone(con, [int(r["bloccato"]) for r in righe], adesso) \
+        if righe else {}
+    fuori = []
+    for r in righe:
+        v = volti.get(int(r["bloccato"])) or {}
+        fuori.append({"id": int(r["id"]), "nome": v.get("nome") or "Utente",
+                      "avatar": v.get("avatar") or "", "quando": int(r["creato"] or 0)})
+    return fuori
+
+
+def _sblocca_p2p(con, io, riga) -> dict:
+    """«Sblocca»: la riga si cancella, solo se e' mia. COMMITTA."""
+    _tabella_bloccati_p2p(con)
+    try:
+        n = con.execute("DELETE FROM p2p_bloccati WHERE id=? AND chi=?",
+                        (int(riga), int(io or 0))).rowcount
+    except (TypeError, ValueError):
+        return {"ok": False}
+    con.commit()
+    _blocchi_p2p_scaduti()
+    return {"ok": bool(n)}
+
+
+def _bloccati_fra_ordini_p2p(con, ordini, io) -> set:
+    """Fra questi ordini Lightning, quelli pubblicati da chi ha bloccato
+    `io`. Una query sola, e solo se qualcuno l'ha bloccato."""
+    chi = chi_mi_blocca_p2p(io)
+    if not chi or not ordini:
+        return set()
+    segni = ",".join("?" * len(ordini))
+    return {r[0] for r in con.execute(
+        f"SELECT ordine, tg_id FROM p2p_ordini WHERE ordine IN ({segni})",
+        list(ordini)) if int(r[1] or 0) in chi}
+
+
 def _posso_prendere_p2p(con, io, ordini, adesso: int) -> dict:
     """LA DOMANDA DEL TELEFONO PRIMA DELLA PRESA: per ogni ordine chiesto
     `{ok, motivo, soglia}`, piu' i numeri di chi chiede — i completati,
@@ -88082,8 +88366,18 @@ def _posso_prendere_p2p(con, io, ordini, adesso: int) -> dict:
         oltre = _oltre_foto_doppia_p2p(con, pulite, io) if pulite else set()
     except Exception:
         oltre = set()
+    # LE PERSONE BLOCCATE (11 dic 2026, cantiere blocco-p2p): chi ha
+    # pubblicato mi ha bloccato, e il suo ordine da qui non si prende. Un
+    # conto che non riesce non chiude la porta a nessuno
+    try:
+        bloccati = _bloccati_fra_ordini_p2p(con, pulite, io) if pulite else set()
+    except Exception:
+        bloccati = set()
     fuori = {}
     for o in pulite:
+        if o in bloccati:
+            fuori[o] = {"ok": False, "motivo": "bloccato", "soglia": 0}
+            continue
         if o in oltre:
             fuori[o] = {"ok": False, "motivo": "foto_doppia",
                         "soglia": filtri.get(o, 0)}
@@ -88990,6 +89284,13 @@ def libro_fotografato_p2p(req: Request, x_tg_init_data: str = Header(""),
     if chi:
         fuori["miei"] = sorted(d for d, t in (F.get("autori") or {}).items()
                                if t == chi)
+        # ...e quelli di chi mi ha bloccato (11 dic 2026, blocco-p2p): il
+        # client li toglie dal libro. Dalla memoria dei blocchi, mai dal
+        # database a ogni lettura
+        _cmb = globals().get("chi_mi_blocca_p2p", lambda c: ())(chi)
+        if _cmb:
+            fuori["bloccati"] = sorted(d for d, t in (F.get("autori") or {}).items()
+                                       if t in _cmb)
     # IL LIBRO ON-CHAIN (30 ott 2026): gli scambi con la garanzia 2-di-3,
     # dalla SUA fotografia in memoria (`_P2P_ONCHAIN_FOTO`), mai dal
     # database a ogni lettura. A leva spenta la chiave non c'e'.
@@ -89001,7 +89302,9 @@ def libro_fotografato_p2p(req: Request, x_tg_init_data: str = Header(""),
     # momento della fotografia piu' chi guarda: a impronta uguale un 304
     # nudo, e il client tiene la copia che ha.
     etag = (f'W/"{fuori["quando"]}-{chi}-{len(fuori["eventi"])}'
-            f'-{(fuori.get("onchain") or {}).get("quando", 0)}"')
+            f'-{(fuori.get("onchain") or {}).get("quando", 0)}'
+            f'-{len(fuori.get("bloccati") or [])}'
+            f'-{globals().get("_P2P_BLOCCHI", {}).get("giro", 0)}"')
     testa = {"Cache-Control": "private, max-age=10",
              "Vary": "X-Tg-Init-Data, X-Barattolo-Conto, Cookie",
              "ETag": etag}
@@ -89349,6 +89652,49 @@ async def posso_prendere_p2p(req: Request, x_tg_init_data: str = Header(""),
     finally:
         con.close()
     return JSONResponse(fuori, headers={"Cache-Control": "no-store"})
+
+
+# 🚫 BLOCCA, l'elenco e SBLOCCA (11 dic 2026, cantiere blocco-p2p): il
+# giudice e' `bloccato_da_p2p`, il perche' sta sopra `P2P_BLOCCO_ATTIVO`.
+# LA SESSIONE SERVE; NIENTE ID NELL'URL (dei POST, come i volti); chi
+# blocca indica un SUO ordine o un'offerta RICEVUTA, mai una persona.
+@app.post("/api/p2p/blocca")
+async def blocca_p2p(req: Request, x_tg_init_data: str = Header(""),
+                     barattolo_sessione: str = Cookie("")):
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    _frena("p2p_blocca", user["id"])
+    d = await leggi_json(req) or {}
+    con = db()
+    try:
+        esito = _blocca_p2p(con, user["id"], d.get("ordine"), d.get("offerta"),
+                            int(time.time()), d.get("peer"))
+    finally:
+        con.close()
+    if esito.pop("_nuovo", False):
+        await avvisa_blocco_p2p(user["id"], esito.get("_altro"))
+    esito.pop("_altro", None)
+    return JSONResponse(esito, headers={"Cache-Control": "no-store"})
+
+
+@app.post("/api/p2p/bloccati")
+async def bloccati_p2p(req: Request, x_tg_init_data: str = Header(""),
+                       barattolo_sessione: str = Cookie("")):
+    """L'elenco «🚫 Persone bloccate» di chi chiede (con `sblocca`: prima
+    toglie quella riga, se e' sua)."""
+    user = verifica_utente(x_tg_init_data, barattolo_sessione)
+    d = await leggi_json(req) or {}
+    con = db()
+    try:
+        tolta = None
+        if d.get("sblocca") not in (None, ""):
+            tolta = _sblocca_p2p(con, user["id"], d.get("sblocca"))["ok"]
+        elenco = _bloccati_vista_p2p(con, user["id"], int(time.time()))
+    finally:
+        con.close()
+    return JSONResponse({"ok": True, "attivo": P2P_BLOCCO_ATTIVO is True,
+                         "bloccati": elenco, "tolta": tolta,
+                         "max": P2P_BLOCCATI_MAX},
+                        headers={"Cache-Control": "no-store"})
 
 
 @app.get("/api/p2p/pausa")
@@ -89748,6 +90094,10 @@ def _offribile_p2p(con, ordine, io, adesso: int, escludi: int = 0):
         return None, info
     if int(info["maker_id"]) == int(io or 0):
         return None, "È il tuo ordine"
+    # (11 dic 2026, blocco-p2p) chi ha pubblicato mi ha bloccato
+    _bl = globals().get("bloccato_da_p2p")
+    if _bl and _bl(info["maker_id"], io):
+        return None, MSG_P2P_NON_DISPONIBILE
     if not p2p_fai_offerta_per(info["maker_id"]):
         return None, "Su quest'ordine le offerte non sono ancora attive"
     try:
@@ -90203,6 +90553,10 @@ async def _avvisa_offerta_p2p(con, riga, eventi) -> None:
                           "zittita da chi ha pubblicato", flush=True)
                     continue
                 bottone = [b for b in (bottone, P2P_OFFERTA_TASTO_MUTO) if b]
+                # ...e «🚫 Blocca» chi ha offerto (11 dic 2026, blocco-p2p)
+                if globals().get("P2P_BLOCCO_ATTIVO") is True \
+                        and int(tg) == int(riga["maker_id"]):
+                    bottone.append(("🚫 Blocca", f"cb:op2p:blocca:{int(riga['id'])}"))
             elif not _avvisi_p2p_accesi(con, tg):
                 print(f"💰 Offerta P2P {int(riga['id'])} «{ev}» a {tg}: "
                       "avvisi P2P spenti", flush=True)
@@ -99858,6 +100212,9 @@ def _accoda_onchain_nuovo_p2p(o, cambio: float, adesso: int) -> int:
         metodi = coin["metodi"]
     metodi_txt = ", ".join(_metodi_libro(metodi))
     autore = int(o["maker_id"] or 0)
+    # (11 dic 2026, blocco-p2p) mai a chi l'autore ha bloccato
+    _bd = globals().get("bloccati_da_p2p")
+    fuori_blocco = _bd(autore) if (_bd and autore) else set()
     con = db()
     try:
         scritte = 0
@@ -99865,6 +100222,8 @@ def _accoda_onchain_nuovo_p2p(o, cambio: float, adesso: int) -> int:
             tg = int(p["tg_id"])
             if tg == autore:
                 continue                      # mai per i suoi
+            if tg in fuori_blocco:
+                continue
             if not p2p_onchain_ammesso(tg):
                 continue
             if usdt and not p2p_onchain_usdt_ammesso(tg):
@@ -100032,10 +100391,15 @@ def _accoda_nuovi_p2p(con, nuovi: list, cambio: float, adesso: int) -> int:
             if len(moneta) > 4 and moneta[3]:
                 euro_txt = f"da {moneta[4]} a {moneta[1]} {moneta[0]}"
             metodi_txt = ", ".join(_metodi_libro(moneta[2]))
+        # (11 dic 2026, blocco-p2p) mai a chi l'autore ha bloccato
+        _bd = globals().get("bloccati_da_p2p")
+        fuori_blocco = _bd(autore) if (_bd and autore) else set()
         for p in persone:
             tg = int(p["tg_id"])
             if autore and tg == autore:
                 continue                      # mai per i suoi
+            if tg in fuori_blocco:
+                continue
             if not _passa_avviso_nuovo_p2p(_pref_rete_vista_p2p(p), tipo, conv, "ln", valuta,
                                            _metodi_libro(o["metodi"]), str(o["lato"] or "")):
                 continue
@@ -132560,15 +132924,33 @@ async def callback_offerte_p2p(cb: dict, dati: str):
     solo nella chat del bot del suo account), toglie il tasto dal
     messaggio e lo dice. Si riaccende dal Profilo, in Avvisi."""
     chi = (cb.get("from") or {}).get("id") or 0
-    if dati != "muto" or not chi:
+    if dati.startswith("blocca:") and chi:
+        # «🚫 Blocca» chi ha fatto l'offerta (11 dic 2026, blocco-p2p): vale
+        # solo il tocco di chi ha pubblicato, sull'offerta ricevuta
+        sid = dati.partition(":")[2]
+        if not sid.isdigit():
+            return
+        con = db()
+        try:
+            esito = _blocca_p2p(con, int(chi), None, int(sid), int(time.time()))
+        finally:
+            con.close()
+        if not esito.get("ok"):
+            return
+        if esito.get("_nuovo"):
+            await avvisa_blocco_p2p(int(chi), esito.get("_altro"))
+        testo_fatto = "🚫 " + TESTO_P2P_BLOCCATO
+    elif dati == "muto" and chi:
+        con = db()
+        try:
+            con.execute("UPDATE utenti SET avvisi_offerte_p2p=0 WHERE tg_id=?",
+                        (int(chi),))
+            con.commit()
+        finally:
+            con.close()
+        testo_fatto = TESTO_OFFERTE_P2P_ZITTITE
+    else:
         return
-    con = db()
-    try:
-        con.execute("UPDATE utenti SET avvisi_offerte_p2p=0 WHERE tg_id=?",
-                    (int(chi),))
-        con.commit()
-    finally:
-        con.close()
     msg = cb.get("message") or {}
     chat = (msg.get("chat") or {}).get("id")
     if not chat:
@@ -132580,10 +132962,12 @@ async def callback_offerte_p2p(cb: dict, dati: str):
     await bot_api("editMessageReplyMarkup", {
         "chat_id": chat, "message_id": msg.get("message_id"),
         "reply_markup": {"inline_keyboard": tasti}})
-    await bot_api("sendMessage", {
-        "chat_id": chat, "text": TESTO_OFFERTE_P2P_ZITTITE})
+    await bot_api("sendMessage", {"chat_id": chat, "text": testo_fatto})
 
 
+# il testo approvato da Andrea col piano (11 dic 2026, blocco-p2p)
+TESTO_P2P_BLOCCATO = ("Non vedrà più i tuoi ordini e non potrà farti offerte. "
+                      "Puoi sbloccarlo dal Profilo.")
 # il testo approvato da Andrea col piano (4 dic 2026)
 TESTO_OFFERTE_P2P_ZITTITE = (
     "🔕 Fatto: non ti avviso più delle offerte nuove. Le trovi sempre nella "
@@ -144194,7 +144578,12 @@ def _p2p_onchain_libro(chi: int) -> dict:
     usdt_si = bool(chi) and p2p_onchain_usdt_ammesso(chi)
     chf_si = bool(chi) and p2p_chf_ammesso(chi)
     coin_si = bool(chi) and p2p_coin_ammesso(chi)
+    # (11 dic 2026, blocco-p2p) chi mi ha bloccato: i suoi non li vedo
+    _cmb = globals().get("chi_mi_blocca_p2p")
+    mi_bloccano = _cmb(chi) if (_cmb and chi) else frozenset()
     for o, maker, nome in F["righe"]:
+        if mi_bloccano and int(maker or 0) in mi_bloccano:
+            continue
         # gli scambi pagati in USDT solo a chi li puo' prendere (2 nov 2026)
         if p2p_onchain_usdt(o) and not usdt_si:
             continue
@@ -144787,6 +145176,11 @@ def p2p_onchain_cancelli_presa(o, tg_id: int) -> str:
     scambio che poi non si puo' prendere fermano sats e ordini per niente."""
     if not p2p_onchain_ammesso(o["maker_id"]):
         return "Chi ha pubblicato non può più scambiare on-chain adesso"
+    # (11 dic 2026, blocco-p2p) chi ha pubblicato ha bloccato chi prende:
+    # la presa, la cauzione e «Fai un'offerta» passano tutte di qui
+    _bl = globals().get("bloccato_da_p2p")
+    if _bl and _bl(o["maker_id"], tg_id):
+        return MSG_P2P_NON_DISPONIBILE
     usdt = p2p_onchain_usdt(o)
     if usdt and not p2p_onchain_usdt_ammesso(tg_id):
         return "Quest'ordine si paga in USDT, che per te non sono accesi"

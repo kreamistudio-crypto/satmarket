@@ -299,6 +299,10 @@ P2P_FAI_OFFERTA_SOLO_ADMIN = True
 # chi ha pubblicato tocca «Rifiuta», la stessa persona non rifa' un'offerta
 # su quell'ordine per queste ore (sugli altri si'). Accesa di serie; 0 = spenta.
 P2P_OFFERTA_ATTESA_ORE = 6
+# 🚫 Blocca (11 dic 2026, cantiere blocco-p2p): chi pubblica blocca chi gli ha
+# preso un ordine o fatto un'offerta; quello non vede piu' i suoi ordini P2P,
+# non li prende e non gli offre. Accesa di serie; False = nessun blocco vale.
+P2P_BLOCCO_ATTIVO = True
 # «⚡ Blocco automatico» (4 dic 2026, priorita' di $₿aratto): chi vende col
 # wallet collegato (NWC) lo accende nel Profilo, e quando gli prendono un
 # ordine la garanzia parte da sola dal wallet, fino al tetto in euro. Il

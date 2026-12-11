@@ -21686,6 +21686,13 @@ document.getElementById('cartello')?.remove();</script>
         <div class="acc-b"><div id="avvisiBlocco"></div></div>
       </div>
 
+      <!-- 🚫 PERSONE BLOCCATE (11 dic 2026, cantiere blocco-p2p): chi non
+           vede piu' i miei ordini P2P, con «Sblocca». Solo a leva accesa -->
+      <div class="acc" id="accBloccati" style="display:none">
+        <button class="acc-h" onclick="toggleAcc('accBloccati');caricaBloccatiP2P()"><span class="em">🚫</span>Persone bloccate <span class="conta" id="bloccatiConta"></span><span class="fr">▾</span></button>
+        <div class="acc-b"><div id="bloccatiBlocco"></div></div>
+      </div>
+
       <div class="acc" id="accAspetto">
         <button class="acc-h" onclick="toggleAcc('accAspetto')"><span class="em">🌗</span>Aspetto<span class="fr">▾</span></button>
         <div class="acc-b">
@@ -59418,6 +59425,54 @@ const rigaAvvisiOfferteP2P = () => (!myAvvisiP2P || !myP2POfferta) ? '' : `
       ${myAvvisiOfferteP2P ? 'Attivi' : 'Spenti'}</button>
   </div>`;
 
+/* «🚫 PERSONE BLOCCATE» (11 dic 2026, cantiere blocco-p2p): la leva, il
+   tasto «🚫 Blocca» e il cassetto del Profilo. Qui e non accanto al
+   giudice del libro (`nascostoPerBloccoP2P`): il motore non chiama il server. */
+let myP2PBlocco = false;          // la leva, da /api/me (`p2p_blocco`)
+/* «🚫 Blocca»: la conferma (testo approvato da Andrea) e la domanda al
+   server. `cosa` = {ordine, peer} o {offerta}: mai una persona. */
+const P2P_BLOCCO_CONFERMA = 'Non vedrà più i tuoi ordini e non potrà farti offerte. Puoi sbloccarlo dal Profilo.';
+function bloccaP2P(cosa){
+  if (DEMO) { toast('In demo non si blocca nessuno 🙂'); return; }
+  chiediConferma({titolo: '🚫 Blocca', etichetta: '🚫 Blocca', vestito: 'allarme',
+    corpo: P2P_BLOCCO_CONFERMA,
+    poi: async () => {
+      let d = {};
+      try {
+        const r = await fetch(`${API_BASE}/p2p/blocca`, {method: 'POST',
+          headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+          body: JSON.stringify(cosa || {})});
+        d = await r.json().catch(() => ({}));
+        if (!r.ok) { toast((d && d.detail) || 'Non ci sono riuscito, riprova', 6000); return; }
+      } catch (e) { toast('Rete assente: riprova'); return; }
+      if (!d.ok) { toast(d.motivo || 'Non ci sono riuscito, riprova', 6000); return; }
+      toast('🚫 ' + P2P_BLOCCO_CONFERMA, 6000);
+      if (typeof chiediOfferteP2P === 'function')
+        chiediOfferteP2P().then(c => { if (c && typeof ridisegnaOfferteP2P === 'function') ridisegnaOfferteP2P(); }).catch(() => {});
+    }});
+}
+/* Il cassetto «🚫 Persone bloccate»: l'elenco dal server, con «Sblocca».
+   `sblocca` = l'id della RIGA (mai quello della persona). */
+async function caricaBloccatiP2P(sblocca){
+  if (DEMO || VETRINA || !myTgId) return;
+  const posto = el('bloccatiBlocco');
+  let d = null;
+  try {
+    const r = await fetch(`${API_BASE}/p2p/bloccati`, {method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify(sblocca ? {sblocca: Number(sblocca)} : {})});
+    d = r.ok ? await r.json().catch(() => null) : null;
+  } catch (e) { d = null; }
+  if (!d || !posto) { if (sblocca) toast('Rete assente: riprova'); return; }
+  const lista = Array.isArray(d.bloccati) ? d.bloccati : [];
+  if (el('bloccatiConta')) el('bloccatiConta').textContent = lista.length ? String(lista.length) : '';
+  posto.innerHTML = lista.length ? lista.map(b => '<div style="display:flex;align-items:center;gap:10px;margin-top:10px">'
+      + (b.avatar ? '<img src="' + esc(b.avatar) + '" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;flex:none">'
+                  : '<span style="width:34px;height:34px;border-radius:50%;background:var(--line);flex:none"></span>')
+      + '<div style="min-width:0;flex:1;font-size:13.5px;font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">' + esc(b.nome || '') + '</div>'
+      + '<button type="button" class="btn ghost mini" style="flex:none;margin:0;width:auto" onclick="caricaBloccatiP2P(' + Number(b.id) + ')">Sblocca</button></div>').join('')
+    : '<div class="hint">Nessuna persona bloccata.</div>';
+}
 async function setAvvisiOfferteP2P(attivi){
   haptic();
   if (DEMO) { toast('In demo non ci sono avvisi veri 🙂'); return; }
@@ -98844,6 +98899,8 @@ function viaEuroOrdiniPrendibili(){
     if (typeof nascostoPerCodiciP2P === 'function' && nascostoPerCodiciP2P(o)) return false;
     /* (9 dic 2026, foto-doppia) mai quello di chi copia una foto, oltre il tetto */
     if (typeof nascostoPerFotoDoppiaP2P === 'function' && nascostoPerFotoDoppiaP2P(o)) return false;
+    /* (11 dic 2026, blocco-p2p) mai quello di chi mi ha bloccato */
+    if (typeof nascostoPerBloccoP2P === 'function' && nascostoPerBloccoP2P(o)) return false;
     const filtro = typeof filtroOrdineP2P === 'function' ? filtroOrdineP2P(o) : 0;
     return !(filtro > 0) || !!(v && v.ok === true);
   });
@@ -103805,6 +103862,8 @@ function passaFiltroP2P(o, f){
   /* ...e QUELLO DI CHI COPIA UNA FOTO col premio oltre il tetto (9 dic
      2026, foto-doppia), anche senza un filtro */
   if (typeof nascostoPerFotoDoppiaP2P === 'function' && nascostoPerFotoDoppiaP2P(o)) return false;
+  /* ...e QUELLO DI CHI MI HA BLOCCATO (11 dic 2026, blocco-p2p) */
+  if (typeof nascostoPerBloccoP2P === 'function' && nascostoPerBloccoP2P(o)) return false;
   if (!o || !f) return true;
   /* «No altcoin» e «No stablecoin» (18 nov 2026): fuori chi si paga solo in quelle */
   if (typeof fuoriPerMoneteP2P === 'function' && fuoriPerMoneteP2P(o, f)) return false;
@@ -118109,6 +118168,8 @@ function renderOrdineP2P(){
        niente da mostrare — e non si chiede niente al server. */
     '<!--scheda:chat-->' +
     (o.peer ? profiloControparteP2P(o) : '') +
+    /* «🚫 Blocca» chi ha preso il mio ordine (11 dic 2026, blocco-p2p) */
+    (o.peer && typeof tastoBloccaControparteP2P === 'function' ? tastoBloccaControparteP2P(o) : '') +
     /* LA CHAT NELLO SCAMBIO (12 ott 2026): sotto il profilo — quello
        dice CON CHI scambi, questa serve a PARLARSI — dalla presa alla
        fine. Vive nel suo blocco, che si ridisegna da solo */
@@ -122800,6 +122861,19 @@ function nascostoPerFotoDoppiaP2P(o){
   const p = typeof premioCardP2P === 'function' ? premioCardP2P(o) : (o.premium || 0);
   return p !== null && Math.abs(p) > (typeof myFotoDoppiaMax === 'number' ? myFotoDoppiaMax : 3);
 }
+/* LE PERSONE BLOCCATE (11 dic 2026, cantiere blocco-p2p; testi
+   approvati da Andrea): gli ordini di chi ha bloccato chi guarda, detti
+   dal server col libro (`bloccati`), non si vedono. Mai i propri. Il
+   giudice vero e' sul server, alla presa: questo e' solo il libro. */
+let p2pBloccatiDa = new Set();
+function prendiBloccatiP2P(lista){
+  p2pBloccatiDa = new Set(Array.isArray(lista) ? lista.map(String) : []);
+}
+function nascostoPerBloccoP2P(o){
+  if (!o || !o.id || !p2pBloccatiDa.size) return false;
+  if (typeof ordineTuoP2P === 'function' && ordineTuoP2P(o.id, o)) return false;
+  return p2pBloccatiDa.has(String(o.id));
+}
 /* ...e chi ha il bollino non pubblica oltre il tetto: la frase del
    server (MSG_FOTO_DOPPIA_PUBBLICA), '' = puo' partire. Lo stesso
    giudice della card, sulla riga che sta per partire */
@@ -123562,6 +123636,10 @@ function fraseVetoP2P(v, rep){
   /* LA FOTO DOPPIA (9 dic 2026, foto-doppia): chi l'ha pubblicato copia
      la foto di un altro, e il premio va oltre il tetto. Il libro lo
      nasconde gia': questa e' la frase di chi ci arriva lo stesso */
+  /* LE PERSONE BLOCCATE (11 dic 2026, blocco-p2p): niente «perche'», chi
+     e' bloccato non lo sa (testo approvato da Andrea) */
+  if (v.motivo === 'bloccato')
+    return 'Quest\'ordine non è disponibile';
   if (v.motivo === 'foto_doppia')
     return 'Premio oltre il ' + String(myFotoDoppiaMax).replace('.', ',') + '%: non si può prendere.';
   if (v.motivo === 'prese')
@@ -137126,6 +137204,8 @@ async function chiediFotoLibroP2P(){
      fila della home, che il libro prima ignorava — e cosi' un ordine
      pubblicato da un altro dispositivo qui sembrava di un altro */
   if (d && Array.isArray(d.miei)) p2pVetrinaMiei = new Set(d.miei.map(String));
+  /* ...e gli ordini di chi mi ha bloccato (11 dic 2026, blocco-p2p) */
+  if (typeof prendiBloccatiP2P === 'function') prendiBloccatiP2P(d && d.bloccati);
   const eventi = Array.isArray(d && d.eventi) ? d.eventi : [];
   const quando = (Number(d && d.quando) || 0) * 1000;
   if (p2pLibro || !eventi.length || !(quando > 0)
@@ -137739,6 +137819,8 @@ function ordiniVetrinaP2P(libro, adesso, mio){
     .filter(o => !(typeof nascostoPerCodiciP2P === 'function' && nascostoPerCodiciP2P(o)))
     /* ...e quelli di chi copia una foto, oltre il tetto (9 dic 2026, foto-doppia) */
     .filter(o => !(typeof nascostoPerFotoDoppiaP2P === 'function' && nascostoPerFotoDoppiaP2P(o)))
+    /* ...e quelli di chi mi ha bloccato (11 dic 2026, blocco-p2p) */
+    .filter(o => !(typeof nascostoPerBloccoP2P === 'function' && nascostoPerBloccoP2P(o)))
     /* ...e quelli in moneta col «₿ Bitcoin only» acceso (18 nov 2026),
        PRIMA del taglio: i posti vanno a chi resta */
     .filter(o => !(typeof nascostoBitcoinOnlyP2P === 'function' && nascostoBitcoinOnlyP2P(o)))
@@ -138215,6 +138297,8 @@ async function chiediFotoVetrinaP2P(){
   /* i miei secondo il server (27 set 2026): ogni risposta prende il
      posto della precedente, e senza sessione non ce ne sono */
   p2pVetrinaMiei = new Set(Array.isArray(d && d.miei) ? d.miei.map(String) : []);
+  /* ...e gli ordini di chi mi ha bloccato (11 dic 2026, blocco-p2p) */
+  if (typeof prendiBloccatiP2P === 'function') prendiBloccatiP2P(d && d.bloccati);
   const eventi = Array.isArray(d && d.eventi) ? d.eventi : [];
   const quando = (Number(d && d.quando) || 0) * 1000;
   /* leva spenta sul server, o una fotografia di piu' di un giorno: la
@@ -139448,6 +139532,16 @@ function profiloControparteP2P(o){
     porta: true,
     nota: parlarvi('<div class="hint">Non ha lasciato nessun canale pubblico: per '
           + 'parlarvi restano i recapiti qui sotto, cifrati fra voi due.</div>', conChat)});
+}
+/* «🚫 BLOCCA» CHI HA PRESO IL MIO ORDINE (11 dic 2026, cantiere
+   blocco-p2p; testi approvati da Andrea). Solo sui miei ordini, anche a
+   scambio annullato (la riga messa da parte ha `idVero`). Al server va
+   l'ordine e la chiave dell'altra parte (`peer`): blocca chi era IN QUEL
+   GIRO, anche se intanto l'ordine l'ha preso un altro. Mai un tg_id. */
+function tastoBloccaControparteP2P(o){
+  if (typeof myP2PBlocco === 'undefined' || !myP2PBlocco || !o || !o.mio || !o.peer) return '';
+  return '<button type="button" class="btn ghost" style="margin:8px 0 0" onclick="bloccaP2P({ordine: '
+    + esc(JSON.stringify(String(o.idVero || o.id))) + ', peer: ' + esc(JSON.stringify(String(o.peer))) + '})">🚫 Blocca</button>';
 }
 /* ============ fine delle parti che si vedono ============ */
 
@@ -140937,7 +141031,10 @@ function riquadroOfferteP2P(id, tuo){
   const tasti = f => '<div class="p2p-offerta-tasti">'
     + '<button type="button" class="btn orange mini" onclick="rispondiOffertaP2P(this,' + Number(f.id) + ',\'accetta\')">Accetta</button>'
     + '<button type="button" class="btn ghost mini" onclick="rispondiOffertaP2P(this,' + Number(f.id) + ',\'rifiuta\')">Rifiuta</button>'
-    + '<button type="button" class="btn ghost mini" onclick="controOffertaP2P(' + Number(f.id) + ')">Un\'altra cifra</button></div>';
+    + '<button type="button" class="btn ghost mini" onclick="controOffertaP2P(' + Number(f.id) + ')">Un\'altra cifra</button>'
+    /* (11 dic 2026, blocco-p2p) «🚫 Blocca» chi ha offerto */
+    + (typeof myP2PBlocco !== 'undefined' && myP2PBlocco ? '<button type="button" class="btn ghost mini" onclick="bloccaP2P({offerta: ' + Number(f.id) + '})">🚫 Blocca</button>' : '')
+    + '</div>';
   for (const f of offerteSuOrdineP2P(id)) {
     const nome = esc(f.nome || (tuo ? 'Chi ha offerto' : 'Chi ha pubblicato'));
     const p = '<b>' + pctOffertaP2P(f.premio) + '</b>';
@@ -147815,6 +147912,9 @@ async function avvia(){
     vestiSezSeg();
     myAbboCanale = !!me.abbonamento_canale;
     myFotoDoppia = me.foto_doppia === true;
+    /* (11 dic 2026, blocco-p2p) i tasti «🚫 Blocca» e il cassetto */
+    myP2PBlocco = me.p2p_blocco === true;
+    if (el('accBloccati')) el('accBloccati').style.display = myP2PBlocco ? '' : 'none';
     if (Number.isFinite(+me.foto_doppia_premio_max) && +me.foto_doppia_premio_max >= 0)
       myFotoDoppiaMax = +me.foto_doppia_premio_max;
     myOnchainRete = me.onchain_rete || '';

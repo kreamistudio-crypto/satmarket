@@ -41162,3 +41162,6 @@ le porte dei moderatori `utenti/{tg_id}/messaggio`, `banner/{tg_id}`,
 strade già a testo esatto: l'Assistenza (`idAssistenza`) e il cambio di
 account (`idConto`, `attivo_id`). Una rotta nuova con un id utente intero
 nel percorso senza il giudice fa rossa `prove_id_nostr_arrotondato`.
+
+## LE PERSONE BLOCCATE NEL P2P (11 dic 2026, cantiere blocco-p2p)
+Tabella `p2p_bloccati(id, chi, bloccato, creato, UNIQUE(chi, bloccato))` nel database principale, nata pigra (`_tabella_bloccati_p2p`). Il giudice unico e' `bloccato_da_p2p(chi_pubblica, io)`, dalla memoria `_P2P_BLOCCHI` (`chi_mi_blocca_p2p`, `bloccati_da_p2p`). Le porte: `_posso_prendere_p2p` (motivo `bloccato`), `_offribile_p2p`, `p2p_onchain_cancelli_presa` (presa, cauzione e offerte on-chain), il libro (`bloccati` nella busta di `/api/p2p/libro`, il libro on-chain li toglie), gli avvisi dei nuovi ordini. Rotte: `POST /api/p2p/blocca` `{ordine, peer}` o `{offerta}` (mai una persona; freno `p2p_blocca`) e `POST /api/p2p/bloccati` (l'elenco; `{sblocca: id della riga}`). Bot: `op2p:blocca:{offerta}`. Ogni blocco nuovo avvisa i moderatori (`avvisa_blocco_p2p`, topic «moderazione»). Leva `P2P_BLOCCO_ATTIVO`. Il limite: un'app Mostro esterna non passa di qui.
