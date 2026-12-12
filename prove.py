@@ -256801,6 +256801,36 @@ console.log(JSON.stringify(out));
     sz = _fn_js(mini, "async function sezioneAltriOggetti(l){")
     prova("la sezione chiama il tasto quando il negozio non ha altro", True,
           "if (!altri.length) { tastoCarrelloArticoloSolo(l); return; }" in sz)
+    # NESSUNO VENDE (12 dic 2026 sera, testo approvato da Andrea): solo a
+    # libro letto, sennò la riga sola
+    nn = _fn_js(mini, "function viaEuroNessunoNegozi(){")
+    js2 = r"""
+function viaEuroSoloNegozi(){ return 'SOLO'; }
+function viaEuroLogo(){ return 'LOGO'; }
+let p2pLibro = null, p2pLettura = null;
+__NN__
+const out = {};
+out.mai = viaEuroNessunoNegozi();
+p2pLibro = {ordini: [], quando: 1}; p2pLettura = Promise.resolve();
+out.inVolo = viaEuroNessunoNegozi();
+p2pLettura = null;
+const t = viaEuroNessunoNegozi();
+out.letto = [t.indexOf('SOLO') === 0, t.indexOf('class="btn-sbaratto spento" disabled') > 0,
+             t.indexOf('Adesso nessuno vende sats per questa cifra. Riprova più tardi.') > 0];
+console.log(JSON.stringify(out));
+""".replace("__NN__", nn)
+    r2 = _node_banco(js2)
+    if r2 is None:
+        salta("il banco di «nessuno vende»", "node non c'e'")
+    else:
+        prova("nessuno vende: a libro mai letto o in lettura la riga sola, a "
+              "libro letto tasto spento e «Adesso nessuno vende sats per questa "
+              "cifra. Riprova più tardi.»",
+              ["SOLO", "SOLO", [True, True, True]],
+              [r2.get("mai"), r2.get("inVolo"), r2.get("letto")])
+    acc = _fn_js(mini, "function viaEuroAccanto(paga, sats){")
+    prova("...e la cassa la chiama con piu' negozi, senza offerta e senza strada",
+          2, acc.count("soloSb ? viaEuroNessunoNegozi() : paga"))
     prova("il libro di Tappo racconta «＋ Altro negozio»", True,
           "«＋ Altro negozio»" in open("assistente/sapere.md", encoding="utf-8").read())
 
@@ -256901,7 +256931,7 @@ console.log(JSON.stringify(out));
     prova("...niente sats: «Con più negozi si paga solo con $₿aratto», il "
           "tasto nero e «Dopo il pagamento trovi un ordine per negozio in "
           "Ordini.»", True,
-          "return soloSb ? viaEuroSoloNegozi() : paga;" in acc
+          "return soloSb ? viaEuroNessunoNegozi() : paga;" in acc
           and "Dopo il pagamento trovi un ordine per negozio in Ordini." in acc
           and '<div class="sb-solo-negozi">Con più negozi si paga solo con $₿aratto</div>' in mini)
     prova("...la cintura sul tasto dei sats e niente on-chain (la porta, e il "
@@ -257625,6 +257655,7 @@ function viaEuroLibro(){ gesti.push('libro'); }
 function viaEuroDopoLibro(){}
 function viaEuroTasto(){ return ''; }
 function viaEuroSoloNegozi(){ return 'SOLO-NEGOZI'; }
+function viaEuroNessunoNegozi(){ return 'NESSUNO'; }
 let soloSb = false;
 function viaEuroSoloSbaratto(){ return soloSb; }
 let mySbarattoConsiglio = true, viaEuroCarrello = false, viaEuroSoloIntervallo = false;
