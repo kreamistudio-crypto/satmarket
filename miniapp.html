@@ -26179,6 +26179,14 @@ function mapOrder(o){
        riga non arriva: il server la toglie. */
     speseReseSats:o.spese_rese_sats||0,
     speseRigaId:o.spese_riga_id||0, speseRigaStato:o.spese_riga_stato||'',
+    /* LA SPEDIZIONE DELLA CONSEGNA A MANO (12 dic 2026): quanta ne e'
+       tornata a chi compra (0 = no, o non ancora: prima si mostra
+       l'anteprima di `spedAManoOrdine`) e, a chi compra, la sua riga da
+       incassare col suo stato. `incassoOnchain` serve all'anteprima:
+       l'on-chain non si divide. */
+    spedResaSats:o.spedizione_resa_sats||0,
+    manoRigaId:o.mano_riga_id||0, manoRigaStato:o.mano_riga_stato||'',
+    incassoOnchain:o.cassaforte==='onchain',
     /* IL RESO A SPESE DEL VENDITORE (18 nov 2026): quando e' stato
        deciso (0 = il reso di sempre) e quando chi compra ha avvisato i
        moderatori che l'etichetta non e' arrivata */
@@ -50272,7 +50280,23 @@ function toggleNascosti(){ ordiniMostraNascosti = !ordiniMostraNascosti; renderO
    si accendera' ci sara' UN posto solo da correggere invece di due.
    (Erano tre fino al 22 set 2026: la riga della lista non porta piu'
    nessuna cifra.) */
-function nettoVenditore(o){ return o.listing.price - (o.protSats||0); }
+/* LA CONSEGNA A MANO (12 dic 2026, dal caso di Luca): «Consegna a mano»
+   su un ordine con la spedizione pagata vuol dire che la spedizione non
+   c'e' stata, e torna a chi compra. PURA, gemella di `spedizione_a_mano`
+   del server: la cifra gia' divisa se c'e', sennò l'anteprima finche'
+   l'ordine e' aperto. 0 = niente da rendere. */
+function consegnatoAMano(o){
+  return o.consegnaScelta === 'spedizione' && o.corriere === 'Consegna a mano';
+}
+function spedAManoOrdine(o){
+  if (o.spedResaSats) return o.spedResaSats;
+  if (!consegnatoAMano(o) || o.incassoOnchain || o.speseReseSats) return 0;
+  if (!['locked','shipped','delivered'].includes(o.state)) return 0;
+  const sped = Number(o.spedSats) || 0;
+  const articoli = (Number(o.listing.price) || 0) - (o.protSats || 0) - sped;
+  return sped > 0 && articoli > 0 ? sped : 0;
+}
+function nettoVenditore(o){ return o.listing.price - (o.protSats||0) - spedAManoOrdine(o); }
 /* IL CONTROVALORE DI UN ORDINE E' QUELLO DEL SUO GIORNO (ago 2026):
    un affare di luglio dice quanto valeva a luglio, e non cambia piu'.
    Il cambio se lo porta l'ordine (`ordini.cambio_ordine`, congelato
@@ -50733,6 +50757,11 @@ function passiOrdineSemplici(o, s, vecchi){
                 : {t:fatto2 ? 'Hai consegnato il contenuto' : 'Consegni il contenuto', d:fatto2 ? v1.d : 'Qui nell\'ordine'})
     : c === 'ritiro'
       ? {t:'Vi incontrate', d:'L\'oggetto passa di mano'}
+    /* CONSEGNATO A MANO (12 dic 2026): chi vende ha scelto «Consegna a
+       mano» su un ordine a spedizione. Non e' un pacco partito */
+    : (fatto2 && consegnatoAMano(o))
+      ? {t:compro ? altro + ' ti ha consegnato a mano' : 'Hai consegnato a mano',
+         d:'Vi siete incontrati e l\'oggetto è passato di mano', ora:v1.ora || ''}
       : (compro ? {t:fatto2 ? altro + ' ha spedito' : altro + ' ti spedisce', d:fatto2 ? v1.d : (entro ? 'Spedisce entro ' + entro : 'Ti spedisce il pacco'), ora:fatto2 ? v1.ora : ''}
                 : {t:fatto2 ? 'Hai spedito' : 'Spedisci il pacco', d:fatto2 ? v1.d : (entro ? 'Entro ' + entro : 'E lo segni qui col tracciamento'), ora:fatto2 ? v1.ora : ''});
   const chiuso = ['confirmed','released'].includes(s) || inPagamento(o);
@@ -50788,6 +50817,17 @@ function riquadroOrdineSemplice(o, s, testa){
   if (compro && s === 'locked' && c !== 'servizio')
     return {cls:'ok', h3:'Pagato ✓', p:'Ora ' + esc(altro) + (c === 'digitale' ? ' ti consegna ' : ' ti spedisce ') + titolo
       + '. I sats restano fermi nel deposito finché non dici che è tutto ok.'};
+  /* CONSEGNATO A MANO (12 dic 2026): niente pacco in viaggio, e la
+     spedizione pagata torna a chi compra */
+  if (s === 'shipped' && consegnatoAMano(o)) {
+    const sped = spedAManoOrdine(o);
+    if (compro) return {cls:'vivo', h3:'Consegnato a mano', p:sped
+      ? 'Controlla l\'oggetto e conferma: gli articoli vanno ' + aLui + ', i ' + fmt(sped) + ' sats della spedizione tornano a te.'
+      : 'Controlla l\'oggetto e conferma: solo allora i sats vanno ' + aLui + '.'};
+    return {cls:'', h3:'Consegnato a mano', p:sped
+      ? 'Quando ' + esc(altro) + ' conferma ti arrivano ' + fmt(nettoVenditore(o)) + ' sats, la spedizione torna a lui.'
+      : 'Quando ' + esc(altro) + ' conferma, i sats arrivano a te.'};
+  }
   if (compro && s === 'shipped' && c !== 'digitale')
     return {cls:'vivo', h3:'Il pacco è in viaggio', p:'Quando arriva, controllalo e conferma: solo allora i sats vanno ' + aLui + '.'};
   if (!compro && s === 'locked' && !(o.asta && !c)) {
@@ -51085,6 +51125,9 @@ function openOrder(id){
             : (o.contenutoPresente?'Il venditore ha consegnato il contenuto in piattaforma':'Il venditore consegnerà il contenuto in piattaforma')}
         : ritiro
         ? {t:'Consegna a mano',     d:'Vi incontrate e l\'oggetto passa di mano'}
+        /* CONSEGNATO A MANO (12 dic 2026): non «ha consegnato al corriere» */
+        : (consegnatoAMano(o) && !['creato','locked'].includes(s))
+        ? {t:'Consegnato a mano',   d:'Vi siete incontrati e l\'oggetto è passato di mano', ora: rigaSpedito(o)}
         : {t:'Oggetto spedito',     d:o.tracking?rigaSpedizione()
             /* SENZA CODICE SI DICE (9 ott 2026, col tracciamento
                facoltativo): il corriere c'e' e si nomina, e chi compra
@@ -51400,6 +51443,7 @@ function openOrder(id){
         </div>`:''}
       ${isAdmin ? pannelloResoAdmin(o, s) + pannelloSpeseReseAdmin(o, s) + pannelloFotografiaAdmin(o, s) : ''}
       ${pannelloSpeseVenditore(o)}
+      ${pannelloSpedizioneAMano(o)}
       ${o.role==='buyer' && s==='refund' && !o.onchain ? refundPanel(o) : ''}
       ${s==='confirmed' && o.attesaLink ? rigaAttesaLink(o) : ''}
       ${o.role==='buyer' && s==='refunded' && o.speseReseSats ? `<div class="trust-note">↩️ <span>Disputa decisa: il <b>rimborso meno ${nomeQuotaVenditore(o)}</b> è stato inviato al tuo wallet.</span></div>`:''}
@@ -51520,13 +51564,16 @@ function openOrder(id){
                 'Altro' no, e li' il selettore resta com'era. */''}
           ${selettoreCorriere('shipCorriere',
               CORRIERI.includes(o.retePunto) ? o.retePunto : '',
-              "aggiornaAvvisoCorriere();aggiornaCampoTracking('ship')", true)}
+              "aggiornaAvvisoCorriere();aggiornaCampoTracking('ship');aggiornaNotaAMano()", true)}
           ${/* IL CORRIERE SBAGLIATO SI FERMA QUI (12 ott 2026, dal caso
                 dell'ordine 213): l'avviso nasce sotto il selettore
                 appena si sceglie un corriere che a quel punto non
                 consegna, con le due uscite. Vuoto finche' va bene. */''}
           <div id="shipCorriereAvviso">${htmlAvvisoCorriere(o,
               CORRIERI.includes(o.retePunto) ? o.retePunto : CORRIERI[0])}</div>
+          ${/* LA CONSEGNA A MANO (12 dic 2026): la spedizione pagata torna
+                a chi compra, e chi vende lo legge prima di scegliere */''}
+          <div id="shipManoNota"></div>
           ${/* LA POSTA SENZA TRACCIAMENTO (16 nov 2026): sceglierla
                 nasconde il campo del codice e i due cartelli, e al loro
                 posto resta una riga sola che dice il rischio — chi
@@ -65182,6 +65229,42 @@ function pannelloSpeseVenditore(o){
           <button class="btn orange" onclick="incassaSpese(this)">⚡ Incassa le spese</button>
         </div>`;
 }
+/* LA SPEDIZIONE DELLA CONSEGNA A MANO (12 dic 2026), nel SUO ordine di
+   chi compra: arriva da sola all'indirizzo Lightning; se non c'e', qui
+   si incolla la fattura. Stesso binario del pannello qui sopra. */
+function pannelloSpedizioneAMano(o){
+  if (o.role !== 'buyer' || !o.spedResaSats || !o.manoRigaId) return '';
+  const sats = fmt(o.spedResaSats);
+  if (o.manoRigaStato === 'riscosso')
+    return `<div class="trust-note">↩️ <span>La spedizione, <b>${sats} sats</b>, è stata inviata al tuo wallet: l'oggetto ti è stato consegnato a mano.</span></div>`;
+  return `
+        <div class="payout">
+          <h4>↩️ Ricevi la spedizione</h4>
+          <div class="hint">Per ricevere la spedizione (<b class="net">${sats}<span class="unit">sats</span></b>) imposta il tuo indirizzo Lightning, oppure incolla una fattura di esattamente quell'importo.</div>
+          <textarea id="manoInvoice" placeholder="lnbc… (fattura di ${sats} sats)"></textarea>
+          <button class="btn orange" onclick="incassaSpedizioneAMano(this)">⚡ Ricevi la spedizione</button>
+        </div>`;
+}
+async function incassaSpedizioneAMano(btn){
+  haptic();
+  const o = currentOrder;
+  const inv = pulisciFattura(el('manoInvoice').value);
+  if (!inv.toLowerCase().startsWith('ln')) { toast('Incolla una invoice Lightning valida (inizia con "ln…")'); return; }
+  if (DEMO) { toast('La spedizione si incassa col backend attivo'); return; }
+  const ripristina = bottoneInAttesa(btn, 'Invio sats in corso…');
+  const r = await fetch(`${API_BASE}/rimborsi/${o.manoRigaId}/invoice`, {
+    method:'POST',
+    headers:{'Content-Type':'application/json','X-Tg-Init-Data':authHdr()},
+    body: JSON.stringify({invoice: inv})});
+  const d = await r.json().catch(()=>({}));
+  ripristina();
+  if (!r.ok) { toast(d.detail || 'Invoice non accettata, riprova'); return; }
+  if (d.stato==='riscosso') { segnaOrdine(o, {manoRigaStato:'riscosso'}); toast('⚡ Spedizione in arrivo'); }
+  else if (d.non_chiesto) { toast('✓ Fattura ricevuta. Il pagamento non è potuto partire ora — il nostro nodo non risponde — e ci riproviamo da soli', 7000); }
+  else if (d.in_volo || d.incerto) { toast('⏳ Pagamento partito: lo stiamo verificando, non devi fare altro'); }
+  else { toast('Il pagamento non è riuscito: riprova con una invoice nuova', 7000); }
+  ridisegnaOrdine(o);
+}
 async function incassaSpese(btn){
   haptic();
   const o = currentOrder;
@@ -66591,6 +66674,17 @@ function htmlAvvisoCorriere(o, corriere){
 }
 /* ridisegna il solo avviso (il selettore non si tocca, o perderebbe
    la scelta): torna vero se l'avviso c'e', cioe' se si deve fermare */
+/* LA CONSEGNA A MANO (12 dic 2026): la riga sotto il selettore, solo se
+   la spedizione pagata e' da rendere (l'anteprima col corriere scelto) */
+function htmlNotaAMano(o, corriere){
+  if (!o || corriere !== 'Consegna a mano') return '';
+  const sped = spedAManoOrdine({...o, corriere, state:'shipped'});
+  return sped ? `<div class="hint">🤝 Con la consegna a mano la spedizione (${fmt(sped)} sats) torna a chi compra.</div>` : '';
+}
+function aggiornaNotaAMano(){
+  const box = el('shipManoNota');
+  if (box) box.innerHTML = htmlNotaAMano(currentOrder, el('shipCorriere')?.value || '');
+}
 function aggiornaAvvisoCorriere(){
   const box = el('shipCorriereAvviso');
   if (!box) return false;

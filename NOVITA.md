@@ -1816,3 +1816,9 @@ frase: Paghi in euro con $₿aratto e non sai cosa scrivere nella causale? Adess
 dove: Ordini → l'ordine pagato con $₿aratto → «Manda N € a questi dati», ultima riga; e nel messaggio del bot «💶 Manda N €».
 leva: nessuna
 pubblico: no
+
+## 2026-12-12 · consegna-a-mano
+frase: Se hai venduto un oggetto con la spedizione e poi lo consegni di persona, scegli «Consegna a mano» quando segni la consegna: l'ordine dice «Consegnato a mano», e quando chi compra conferma la spedizione torna a lui da sola. A te arrivano i sats degli articoli.
+dove: Ordini → l'ordine → «📦 Spedisci» → corriere «Consegna a mano».
+leva: nessuna
+pubblico: sì

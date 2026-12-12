@@ -14977,6 +14977,22 @@ def init_db():
                     "spese_rese_sats INTEGER DEFAULT 0")
     except sqlite3.OperationalError:
         pass
+    # LA SPEDIZIONE CHE TORNA CON LA CONSEGNA A MANO (12 dic 2026, dal
+    # caso di Luca, «Un tempo per te»): chi vende sceglie «Consegna a
+    # mano» su un ordine con la spedizione pagata, e la spedizione non
+    # c'e' stata. Lo specchio del «meno le spese», e nessuno STATO nuovo:
+    # · `ordini.spedizione_resa_sats` — la spedizione che torna a chi
+    #   compra, fotografata quando i sats escono verso chi vende (0 =
+    #   mai). E' lei a dire quanto va a chi vende (articoli, cioe' il
+    #   netto di sempre MENO questa) e quanto torna a chi compra;
+    # · la riga «da riscuotere» di chi compra, motivo 'spedizione_mano',
+    #   sul binario di sempre (fattura → Lightning address → sollecito);
+    # · l'indice UNIQUE parziale: UNA riga per ordine.
+    try:
+        con.execute("ALTER TABLE ordini ADD COLUMN "
+                    "spedizione_resa_sats INTEGER DEFAULT 0")
+    except sqlite3.OperationalError:
+        pass
     # IL RESO A SPESE DEL VENDITORE (18 nov 2026): il quinto esito del
     # moderatore, e nessuno STATO nuovo (la regola 4) — il reso fa la
     # strada di sempre, e questi due istanti dicono solo chi paga
@@ -15103,6 +15119,9 @@ def init_db():
     con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_rimborso_spese "
                 "ON rimborsi_asta(ordine_id) "
                 "WHERE motivo = 'spese_spedizione'")
+    con.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_rimborso_sped_mano "
+                "ON rimborsi_asta(ordine_id) "
+                "WHERE motivo = 'spedizione_mano'")
     # GLI SCREENSHOT ALL'ASSISTENZA (17 nov 2026): la colonna per i
     # database nati prima (quelli nuovi la trovano gia' nel CREATE)
     try:
@@ -20932,7 +20951,11 @@ def stadio_pagamento(o, passi=(), tentati=(), adesso: int = 0,
         "da": da, "lungo": lungo, "prossimo": int(prossimo or 0),
         "gesto_venditore": passo == PASSO_SERVE or chiesta,
         "sats": netto_venditore(int(_campo(o, "prezzo_sats", 0))
-                                - int(_campo(o, "protezione_sats", 0))),
+                                - int(_campo(o, "protezione_sats", 0))
+                                # la spedizione tornata a chi compra con
+                                # la consegna a mano (12 dic 2026)
+                                - int(_campo(o, "spedizione_resa_sats", 0)
+                                      or 0)),
         "linea": linea,
     }
 
@@ -44142,14 +44165,16 @@ def numeri_negozio(con, v, adesso: int | None = None) -> dict:
             (cod, _giorno_indietro(adesso, giorni - 1))).fetchone()["n"])
 
     righe = con.execute(
-        "SELECT o.prezzo_sats, o.protezione_sats, COALESCE((SELECT "
+        "SELECT o.prezzo_sats, o.protezione_sats, "
+        "COALESCE(o.spedizione_resa_sats,0) AS sr, COALESCE((SELECT "
         "MAX(p.quando) FROM payout_passi p WHERE p.tabella='ordini' "
         "AND p.riga_id=o.id AND p.passo=?), o.aggiornato, 0) AS chiuso "
         "FROM ordini o WHERE o.venditore_id=? AND o.stato='released'",
         (PASSO_ARRIVATO, v["tg_id"])).fetchall()
     dal30 = adesso - 30 * 86400
     netto = [(netto_venditore((r["prezzo_sats"] or 0)
-                              - (r["protezione_sats"] or 0)),
+                              - (r["protezione_sats"] or 0)
+                              - (r["sr"] or 0)),
               int(r["chiuso"] or 0)) for r in righe]
     # GLI ACQUISTI: stessa chiusura, ma il TOTALE PAGATO, intero
     pagato = [(int(r["prezzo_sats"] or 0), int(r["chiuso"] or 0))
@@ -46815,6 +46840,8 @@ def coda_pagamenti(x_tg_init_data: str = Header(""),
         "               WHERE x.id=r.ordine_id) > 0 "
         "      THEN 'codici confermati, ordine #' || r.ordine_id "
         "    ELSE 'spese di spedizione, ordine #' || r.ordine_id END "
+        "  WHEN r.motivo='spedizione_mano' THEN "
+        "    'spedizione resa (consegna a mano), ordine #' || r.ordine_id "
         "  WHEN r.motivo='cauzione_p2p' THEN 'metà di una cauzione P2P' "
         "  WHEN r.motivo='referral_influencer' THEN 'referral di un influencer' "
         "  ELSE COALESCE(a.titolo, '') END AS titolo "
@@ -47211,7 +47238,7 @@ async def _esamina_altra_cassaforte(ordine_id: int) -> dict:
     dove = _dove_tentati(con, "ordini", ordine_id)
     con.close()
     origine = _cassaforte_uscita(o)
-    netto = netto_venditore(o["prezzo_sats"] - o["protezione_sats"])
+    netto = netto_ordine(o)
     base = {"ok": False, "id": ordine_id, "origine": origine, "sats": netto,
             "destinazioni": [c for c in CASSAFORTI
                              if c != origine and _cassaforte_pronta(c)],
@@ -47604,7 +47631,7 @@ async def _esamina_morto(ordine_id: int) -> dict:
                 "perche": "Quest'ordine non esiste"}
     origine, verso = _cassaforte_uscita(o), (o["payout_verso"] or "")
     sats = (o["prezzo_sats"] if verso == "compratore"
-            else netto_venditore(o["prezzo_sats"] - o["protezione_sats"]))
+            else netto_ordine(o))
     base = {"ok": False, "id": ordine_id, "origine": origine, "verso": verso,
             "sats": sats, "destinazione": CASSAFORTE_NODO, "voci": []}
     fatto = _gesto_fatto(con, ordine_id, GESTO_MORTO)
@@ -47693,7 +47720,7 @@ def _esamina_sposta(con, o) -> dict:
     che l'ordine sia ancora aperto e nato sul SaaS."""
     base = {"ok": False, "id": o["id"], "origine": _cassaforte_uscita(o),
             "destinazione": CASSAFORTE_NODO, "sats": o["prezzo_sats"],
-            "netto": netto_venditore(o["prezzo_sats"] - o["protezione_sats"]),
+            "netto": netto_ordine(o),
             "stato": o["stato"], "voci": []}
     if o["stato"] in STATI_CHIUSI_ORDINE:
         return {**base, "codice": "chiuso",
@@ -48029,7 +48056,7 @@ def vista_cassaforte_saas(x_tg_init_data: str = Header(""),
               "netto_dal_saas": 0, "netto_sul_nodo": 0}
     for o in righe:
         uscita = _cassaforte_uscita(o)
-        netto = netto_venditore(o["prezzo_sats"] - o["protezione_sats"])
+        netto = netto_ordine(o)
         appesi = _appesi_sul_saas(con, o)
         try:
             gesti = [dict(g) for g in con.execute(
@@ -49208,9 +49235,12 @@ def _fonti_guadagni(con, adesso: int) -> tuple:
     manca (un server senza P2P, senza zap) vale una lista vuota."""
     mercatino = []
     for o in con.execute(
-            "SELECT creato, prezzo_sats, COALESCE(protezione_sats,0) AS pr "
+            "SELECT creato, prezzo_sats, COALESCE(protezione_sats,0) AS pr, "
+            # la spedizione tornata a chi compra con la consegna a mano
+            # (12 dic 2026): non e' un guadagno, e' uscita verso di lui
+            "COALESCE(spedizione_resa_sats,0) AS sr "
             "FROM ordini WHERE stato='released' AND COALESCE(prova,0)=0"):
-        prezzo = int(o["prezzo_sats"] or 0)
+        prezzo = int(o["prezzo_sats"] or 0) - int(o["sr"] or 0)
         nostro = max(0, prezzo - netto_venditore(prezzo - int(o["pr"])))
         mercatino.append((_giorno(o["creato"] or 0), prezzo, nostro))
     p2p = []
@@ -57500,6 +57530,9 @@ def mie_puntate(x_tg_init_data: str = Header(""),
         # «Le mie aste», non si elencano — chi vende le trova
         # nell'ordine
         "AND r.motivo NOT IN ('spese_spedizione', 'cauzione_p2p', 'referral_influencer') "
+        # ...e la spedizione della consegna a mano (12 dic 2026): chi
+        # compra la trova nel suo ordine
+        "AND r.motivo <> 'spedizione_mano' "
         "ORDER BY r.creato DESC", (user["id"],))]
     con.close()
     return {"puntate": righe, "da_riscuotere": rimborsi,
@@ -57561,6 +57594,10 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
         cauz = _campo(r, "motivo") == "cauzione_p2p"
         # IL REFERRAL DI UN INFLUENCER (30 nov 2026): stesso binario
         refer = _campo(r, "motivo") == "referral_influencer"
+        # LA SPEDIZIONE DELLA CONSEGNA A MANO (12 dic 2026): a chi compra,
+        # stesso binario. Il motivo a lettere, come la cauzione: i banchi
+        # montano questa funzione da sola
+        mano = _campo(r, "motivo") == "spedizione_mano"
         # I BIGLIETTI DI UN'ESTRAZIONE COL MINIMO (3 dic 2026): stesso binario
         estr = _campo(r, "motivo") == "estrazione_incasso"
         # IL PREMIO IN SATS DI UN'ESTRAZIONE (4 dic 2026): a chi vince, o
@@ -57569,6 +57606,9 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
         premio_reso = _campo(r, "motivo") == "estrazione_premio_reso"
         bolt11 = ""
         taccuino = {"etichetta": (
+            f"Spedizione resa a chi compra, consegna a mano, ordine "
+            f"#{oid_spese}"
+            if mano else
             f"Premio in sats di un'estrazione a chi vince (riga #{rimborso_id})"
             if premio else
             f"Premio in sats reso a chi regala (riga #{rimborso_id})"
@@ -57620,6 +57660,9 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
                 return {"ok": False, "stato": r["stato"], "in_volo": True}
             await _congela_pagamento(
                 con, "rimborsi_asta", rimborso_id, bolt11, "puntatore",
+                f"Spedizione resa a chi compra (consegna a mano) sull'ordine "
+                f"#{oid_spese}: <b>{_fmt_sats(importo)} sats</b>."
+                if mano else
                 f"Premio in sats dell'estrazione di «{titolo}» a chi vince "
                 f"(riga #{rimborso_id}): <b>{_fmt_sats(importo)} sats</b>."
                 if premio else
@@ -57661,6 +57704,11 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
                         (int(time.time()), rimborso_id))
             con.commit()
             con.close()
+            if mano:
+                # quale ordine lo dice il titolo in testa (notifica_ordine)
+                await notifica_ordine(r["tg_id"], oid_spese,
+                                      _msg_mano_compratore(importo, True))
+                return {"ok": True, "stato": "riscosso"}
             await notifica(r["tg_id"],
                            f"🎁 <b>Il premio che hai vinto:</b> "
                            f"{_fmt_sats(importo)} sats di «{titolo}» in "
@@ -57702,6 +57750,10 @@ async def _paga_rimborso(rimborso_id: int) -> dict:
                      int(time.time()), rimborso_id))
         con.commit()
         con.close()
+        if mano and not ritenta:
+            await notifica_ordine(r["tg_id"], oid_spese,
+                                  _msg_mano_compratore(importo, False))
+            return {"ok": False, "stato": "da_riscuotere", "ritenta": False}
         await notifica(
             r["tg_id"], _msg_ritentiamo(importo) if ritenta else
             f"🎁 <b>Hai {_fmt_sats(importo)} sats del premio che hai vinto "
@@ -57921,6 +57973,7 @@ async def deposita_invoice_rimborso(rimborso_id: int, req: Request,
                 if _quota_e_codici(con, int(_campo(r, "ordine_id", 0) or 0))
                 else "(le spese di spedizione)")
                if _campo(r, "motivo") == MOTIVO_SPESE_RESE
+               else "(la spedizione)" if _campo(r, "motivo") == "spedizione_mano"
                else "(la metà della cauzione)" if _campo(r, "motivo") == "cauzione_p2p"
                else "(rimborso integrale)"))
     no = rifiuto_scadenza(bolt11)   # qui si paga all'istante
@@ -67097,6 +67150,25 @@ async def segna_spedito(ordine_id: int, req: Request,
                        f"Se hai ritirato l'oggetto, confermalo nella Mini App "
                        f"per sbloccare i sats al venditore.")
         return {"ok": True}
+    _a_mano = globals().get("spedizione_a_mano")
+    if corriere == "Consegna a mano" and not o["via_punto"] and _a_mano:
+        # LA CONSEGNA A MANO NON E' UN VIAGGIO (12 dic 2026, dal caso di
+        # Luca): «Il tuo oggetto è in viaggio in consegna a mano!» a chi
+        # l'oggetto l'ha gia' in mano. E se la spedizione era pagata, si
+        # dice subito che torna a lui (`spedizione_a_mano` sulla riga
+        # col corriere appena scritto).
+        # (dai globali, e col nome a lettere: i banchi di prove.py
+        # montano questa rotta senza il resto, e li' l'avviso e' quello
+        # di ieri)
+        sped = _a_mano({**dict(o), "corriere": corriere})
+        await notifica_ordine(o["compratore_id"], ordine_id,
+            "🤝 <b>Il venditore ha segnato la consegna a mano.</b> "
+            + (f"Se hai l'oggetto, confermalo nella Mini App: gli articoli "
+               f"vanno al venditore e la spedizione, {_fmt_sats(sped)} "
+               f"sats, torna a te." if sped else
+               "Se hai l'oggetto, confermalo nella Mini App per sbloccare "
+               "i sats al venditore."))
+        return {"ok": True}
     if o["via_punto"]:
         if o["busta_il"]:
             # Il caso raro dei due momenti coincidenti (codice
@@ -72297,7 +72369,9 @@ async def mio_profilo(x_tg_init_data: str = Header(""),
     # (le spese di spedizione rese a chi vende, 13 ott 2026, stanno
     # nello stesso registro ma non sono «aste su cui agire»: fuori)
     da_riscuotere = con2.execute(
+        # (12 dic 2026) nemmeno la spedizione della consegna a mano
         "SELECT COUNT(*) AS n FROM rimborsi_asta WHERE tg_id=? AND "
+        "motivo <> 'spedizione_mano' AND "
         "stato='da_riscuotere' AND motivo NOT IN ('spese_spedizione', 'cauzione_p2p', 'referral_influencer')",
         (user["id"],)).fetchone()["n"]
     con2.close()
@@ -114816,7 +114890,7 @@ async def swap_preventivo(ordine_id: int, hash: str = "",
     if o["stato"] != "confirmed":
         raise HTTPException(409, "Lo swap si sceglie quando i sats "
                                  "sono da incassare")
-    dovuto = netto_venditore(o["prezzo_sats"] - o["protezione_sats"])
+    dovuto = netto_ordine(o)
     tariffa = await leggi_tariffa_swap(chi)
     if tariffa is None:
         return {"ok": False, "motivo": "non_risponde", "dovuto": dovuto,
@@ -115118,7 +115192,7 @@ async def swap_registra_pagamento(venditore_id: int, ordine_id: int,
     finally:
         con.close()
     rete = chi["rete"]
-    dovuto = netto_venditore(o["prezzo_sats"] - o["protezione_sats"])
+    dovuto = netto_ordine(o)
     # LA NOSTRA FEE: la porta dei pagamenti paga ESATTAMENTE quel che spetta
     # a chi vende, e con la fee accesa la fattura dello swap e' meno. Finche'
     # la fee e' spenta (lo e', e lo resta fino al parere legale) e' uguale.
@@ -116700,7 +116774,7 @@ async def swap_auto_incassa(venditore_id: int, ordine_id: int,
         else:
             return _swap_auto_no(ordine_id, "indirizzo",
                                  "nel Profilo non c'e' un indirizzo")
-        dovuto = netto_venditore(o["prezzo_sats"] - o["protezione_sats"])
+        dovuto = netto_ordine(o)
         tariffa = await leggi_tariffa_swap(chi)
         if tariffa is None:
             return _swap_auto_no(ordine_id, "non_risponde")
@@ -116937,7 +117011,7 @@ async def swap_auto_ordine_vedi(ordine_id: int,
     if o["stato"] != "confirmed" or (corso and corso["pagamento"] != SWAP_PAG_FALLITO):
         return d
     chi = swap_fornitore("satsrouting")
-    dovuto = netto_venditore(o["prezzo_sats"] - o["protezione_sats"])
+    dovuto = netto_ordine(o)
     tariffa = await leggi_tariffa_swap(chi)
     d["preventivo"] = ({"ok": False, "motivo": "non_risponde", "dovuto": dovuto}
                        if tariffa is None else
@@ -116992,7 +117066,7 @@ async def swap_auto_ordine_lightning(ordine_id: int,
     indirizzo = ((v["ln_address"] if v else "") or "").strip()
     if not indirizzo:
         raise HTTPException(400, "Non hai un Lightning address: incolla una fattura")
-    netto = netto_venditore(o["prezzo_sats"] - o["protezione_sats"])
+    netto = netto_ordine(o)
     bolt11 = await invoice_da_ln_address(indirizzo, netto)
     if not bolt11:
         raise HTTPException(502, "Il tuo Lightning address non ha risposto: "
@@ -117874,7 +117948,7 @@ async def deposita_invoice(ordine_id: int, req: Request,
         # L'incasso del venditore: il totale meno la protezione (che
         # resta alla piattaforma), cioe' articolo + spedizione.
         ruolo, atteso, colonna = "venditore", \
-            netto_venditore(o["prezzo_sats"] - o["protezione_sats"]), \
+            netto_ordine(o), \
             "invoice_venditore"
         spiegazione = f"{_fmt_sats(atteso)} sats (il tuo incasso)"
     elif o and o["compratore_id"] == user["id"] and o["stato"] == "refund":
@@ -118020,6 +118094,23 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
         if oc is False:
             con.close()
             return {"ok": False, "stato": o["stato"], "onchain": True}
+        # LA CONSEGNA A MANO (12 dic 2026, dal caso di Luca): su un
+        # ordine a spedizione consegnato di persona, il deposito si
+        # divide QUI, al primo giro e sotto il lucchetto — prima del
+        # netto, cosi' chi vende riceve gli articoli e la spedizione
+        # torna a chi compra dalla sua riga «da riscuotere». Dai
+        # globali: i banchi di prove.py montano questa funzione senza
+        # il resto, e li' l'ordine resta intero come ieri.
+        _mano = globals().get("_scrivi_spedizione_mano")
+        rid_mano = _mano(con, o) if (_mano and not oc) else 0
+        if rid_mano:
+            o = con.execute("SELECT * FROM ordini WHERE id=?",
+                            (ordine_id,)).fetchone()
+            _sped_m = int(_campo(o, "spedizione_resa_sats", 0) or 0)
+            asyncio.create_task(_paga_rimborso(rid_mano))
+            asyncio.create_task(notifica_ordine(
+                o["venditore_id"], ordine_id,
+                _msg_mano_venditore(netto_ordine(o), _sped_m)))
         # LE 72 ORE DEL LINK DI PAGAMENTO (29 nov 2026, cantiere
         # link-pagamento): l'ordine pagato in euro col giroconto di chi ha
         # meno di LINK_PAGAMENTO_VENDITE_FIDATE vendite concluse resta
@@ -118049,8 +118140,13 @@ async def _sblocca_sats(ordine_id: int, automatico: bool = False) -> dict:
                         (o["venditore_id"],)).fetchone()
         # Al venditore va articolo + spedizione: la protezione del
         # compratore resta in cassaforte, alla piattaforma. Sugli
-        # ordini di ieri la quota e' 0 e non cambia nulla.
-        netto = netto_venditore(o["prezzo_sats"] - o["protezione_sats"])
+        # ordini di ieri la quota e' 0 e non cambia nulla. CON LA
+        # CONSEGNA A MANO (12 dic 2026) la spedizione e' tornata a chi
+        # compra dalla sua riga, e qui si toglie: e' la colonna scritta
+        # qui sopra (`_campo`: i banchi hanno tabelle piu' strette).
+        netto = netto_venditore(o["prezzo_sats"] - o["protezione_sats"]
+                                - int(_campo(o, "spedizione_resa_sats", 0)
+                                      or 0))
         if oc:
             # on-chain al venditore e' andato il prezzo dell'ordine, quello
             # che la transazione firmata dice (`_onchain_psbt_giudica`)
@@ -118527,6 +118623,10 @@ def spese_trattenibili(o) -> int:
       scritta, e c'e' la prova."""
     if (_campo(o, "consegna_scelta") or "") != "spedizione":
         return 0
+    # (12 dic 2026) la spedizione gia' tornata a chi compra con la
+    # consegna a mano non si trattiene una seconda volta per chi vende
+    if int(_campo(o, "spedizione_resa_sats", 0) or 0) > 0:
+        return 0
     sped = int(_campo(o, "spedizione_sats", 0) or 0)
     totale = int(_campo(o, "prezzo_sats", 0) or 0)
     return sped if 0 < sped < totale else 0
@@ -118538,8 +118638,131 @@ def importo_rimborso(o) -> int:
     devono dire la stessa cifra — chi paga (`_rimborsa_compratore`),
     chi controlla la fattura incollata (`deposita_invoice`) e la
     pagina — o uno dei tre un giorno direbbe il totale."""
+    # ...e LA SPEDIZIONE DELLA CONSEGNA A MANO (12 dic 2026), che a chi
+    # compra torna gia' dalla sua riga: un rimborso integrale deciso
+    # dopo (un moderatore che riapre un incasso fermo) la pagherebbe due
+    # volte
     return (int(_campo(o, "prezzo_sats", 0) or 0)
-            - int(_campo(o, "spese_rese_sats", 0) or 0))
+            - int(_campo(o, "spese_rese_sats", 0) or 0)
+            - int(_campo(o, "spedizione_resa_sats", 0) or 0))
+
+
+# ------------- LA SPEDIZIONE CHE TORNA CON LA CONSEGNA A MANO -----------
+# (12 dic 2026, dal caso di Luca, «Un tempo per te»: quattro articoli
+# venduti con 13.300 sats di spedizione e consegnati di persona.) Chi
+# vende segna «Consegna a mano» su un ordine a spedizione: il pacco non
+# e' mai partito, e la spedizione che chi compra ha pagato non e' di
+# nessuno. Decisione di Andrea: torna a chi compra, e chi compra deve
+# comunque confermare di aver ricevuto. Quando i sats escono verso chi
+# vende (`_sblocca_sats`, cioe' una conferma, un timer o un moderatore)
+# il deposito si divide in due: gli articoli a chi vende, la spedizione
+# a chi compra. E' lo SPECCHIO del «meno le spese» (le spese a chi
+# vende, il resto a chi compra), e ne prende tutto: due uscite dallo
+# stesso deposito, la colonna sull'ordine e la riga «da riscuotere», il
+# timbro 'da_riprovare' e la ronda del libro mastro.
+MOTIVO_SPEDIZIONE_MANO = "spedizione_mano"
+CORRIERE_A_MANO = "Consegna a mano"
+
+
+def spedizione_a_mano(o) -> int:
+    """QUANTA SPEDIZIONE TORNA a chi compra se l'ordine chiude adesso, o
+    0. PURA: legge solo la riga. Zero, e il deposito resta intero, se:
+    · l'ordine non e' a spedizione (ritiro, digitale, servizio: li' la
+      spedizione e' gia' zero), o chi vende ha segnato un corriere vero;
+    · e' on-chain: lassu' esce una transazione firmata, con un'uscita
+      sola verso chi vende (resta com'e', per ora);
+    · un moderatore ha gia' deciso «meno le spese»: due divisioni dello
+      stesso deposito non stanno insieme;
+    · la spedizione era gratis o inclusa (0), o e' tutto il totale: a
+      chi vende non resterebbe niente, e non succede con un ordine sano
+      (la stessa cintura di `spese_trattenibili`)."""
+    if (_campo(o, "consegna_scelta") or "") != "spedizione":
+        return 0
+    if (_campo(o, "corriere") or "") != CORRIERE_A_MANO:
+        return 0
+    if (_campo(o, "cassaforte") or "") == "onchain":
+        return 0
+    if int(_campo(o, "spese_rese_sats", 0) or 0) > 0:
+        return 0
+    sped = int(_campo(o, "spedizione_sats", 0) or 0)
+    articoli = (int(_campo(o, "prezzo_sats", 0) or 0)
+                - int(_campo(o, "protezione_sats", 0) or 0) - sped)
+    return sped if sped > 0 and articoli > 0 else 0
+
+
+def netto_ordine(o) -> int:
+    """QUANTO VA A CHI VENDE da questo ordine: il netto di sempre
+    (totale meno protezione, meno la commissione) MENO la spedizione
+    tornata a chi compra con la consegna a mano. UN GIUDICE per chi
+    paga, chi controlla la fattura incollata e gli swap: se uno dei
+    posti dicesse il netto intero, uscirebbero piu' sats del deposito."""
+    return netto_venditore(int(_campo(o, "prezzo_sats", 0) or 0)
+                           - int(_campo(o, "protezione_sats", 0) or 0)
+                           - int(_campo(o, "spedizione_resa_sats", 0) or 0))
+
+
+def _msg_mano_venditore(netto: int, sped: int) -> str:
+    return (f"💸 <b>I tuoi {_fmt_sats(netto)} sats sono in arrivo.</b> "
+            f"La spedizione, {_fmt_sats(sped)} sats, torna a chi compra "
+            f"perché l'hai consegnato a mano.")
+
+
+def _msg_mano_compratore(sped: int, pagato: bool) -> str:
+    if pagato:
+        return (f"↩️ <b>La spedizione, {_fmt_sats(sped)} sats, è in arrivo "
+                f"nel tuo wallet:</b> l'oggetto ti è stato consegnato a "
+                f"mano. ⚡")
+    return (f"↩️ <b>Per ricevere la spedizione ({_fmt_sats(sped)} sats)</b> "
+            f"apri l'ordine e imposta il tuo indirizzo Lightning, oppure "
+            f"incolla una fattura di esattamente quell'importo.")
+
+
+def _scrivi_spedizione_mano(con, o) -> int:
+    """LA DIVISIONE DELLA CONSEGNA A MANO, scritta in UNA transazione:
+    la cifra sull'ordine e la riga «da riscuotere» di chi compra. Una
+    `def` e non una `async def` APPOSTA (il gemello `_scrivi_meno_spese`):
+    qui dentro non entra un await. La chiama `_sblocca_sats` sotto il
+    lucchetto dell'ordine, PRIMA di calcolare il netto. Torna l'id della
+    riga nata adesso, o 0 se non c'e' niente da dividere o era gia'
+    diviso (il CAS su `spedizione_resa_sats=0`: un secondo giro non
+    divide due volte).
+    SOLO AL PRIMO GIRO DEI PAGAMENTI: un ordine che ha gia' la sua linea
+    del tempo (`payout_passi`) e' stato deciso prima di questa regola, e
+    a chi vende abbiamo gia' detto la cifra intera — non si cambia a
+    meta' strada."""
+    sped = spedizione_a_mano(o)
+    if not sped or int(_campo(o, "spedizione_resa_sats", 0) or 0):
+        return 0
+    try:
+        if con.execute("SELECT 1 FROM payout_passi WHERE tabella='ordini' "
+                       "AND riga_id=? LIMIT 1", (o["id"],)).fetchone():
+            return 0
+    except sqlite3.Error:
+        return 0                 # senza la sua memoria, le regole di ieri
+    adesso = int(time.time())
+    cur = con.execute(
+        "UPDATE ordini SET spedizione_resa_sats=? WHERE id=? "
+        "AND COALESCE(spedizione_resa_sats,0)=0 "
+        "AND COALESCE(spese_rese_sats,0)=0 "
+        "AND corriere=? AND consegna_scelta='spedizione' "
+        "AND COALESCE(cassaforte,'')<>'onchain' "
+        "AND COALESCE(payout_stato,'') NOT IN ('incerto','in_volo','uscito')",
+        (sped, o["id"], CORRIERE_A_MANO))
+    if cur.rowcount != 1:
+        return 0                 # nessuna riga toccata: niente da disfare
+    con.execute(
+        "INSERT INTO rimborsi_asta(annuncio_id, tg_id, puntata_id, "
+        "importo_sats, motivo, stato, ordine_id, cassaforte, "
+        "payout_stato, payout_verso, creato, aggiornato) "
+        "VALUES(0, ?, 0, ?, ?, 'da_riscuotere', ?, ?, 'da_riprovare', "
+        "'puntatore', ?, ?)",
+        (o["compratore_id"], sped, MOTIVO_SPEDIZIONE_MANO, o["id"],
+         _cassaforte_uscita(o), adesso, adesso))
+    rid = con.execute("SELECT last_insert_rowid() AS i").fetchone()["i"]
+    con.commit()
+    print(f"🤝 Ordine #{o['id']}: consegna a mano, {_fmt_sats(sped)} sats "
+          f"di spedizione tornano a chi compra (riga #{rid})", flush=True)
+    return rid
 
 
 def _msg_meno_spese_compratore(importo: int, spese: int, pagato: bool) -> str:
@@ -119418,9 +119641,13 @@ async def correggi_tracking_venditore(ordine_id: int, req: Request,
         # stanno gia' leggendo un compratore che ha deciso o un
         # moderatore. «Consegna a mano» non sparisce: va in fila, come
         # un codice di prima.
+        # (12 dic 2026) e mai dopo che la spedizione e' tornata a chi
+        # compra: quella divisione e' gia' fatta, e un corriere vero
+        # adesso direbbe che la spedizione c'e' stata
         da_mano = (o["corriere"] == "Consegna a mano"
                    and o["consegna_scelta"] == "spedizione"
-                   and o["stato"] in ("shipped", "delivered"))
+                   and o["stato"] in ("shipped", "delivered")
+                   and not int(_campo(o, "spedizione_resa_sats", 0) or 0))
         if not da_mano and (o["corriere"] in CORRIERI_SENTINELLA
                             or o["consegna_scelta"] in ("ritiro",
                                                         "digitale")):
@@ -122204,6 +122431,13 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
          " AND x.motivo='spese_spedizione') AS spese_riga_id, "
          "(SELECT x.stato FROM rimborsi_asta x WHERE x.ordine_id=o.id "
          " AND x.motivo='spese_spedizione') AS spese_riga_stato, "
+         # LA SPEDIZIONE DELLA CONSEGNA A MANO (12 dic 2026): la riga di
+         # chi COMPRA, per il suo pannello (dove incolla la fattura, se
+         # non ha un indirizzo Lightning). A chi vende non esce.
+         "(SELECT x.id FROM rimborsi_asta x WHERE x.ordine_id=o.id "
+         " AND x.motivo='spedizione_mano') AS mano_riga_id, "
+         "(SELECT x.stato FROM rimborsi_asta x WHERE x.ordine_id=o.id "
+         " AND x.motivo='spedizione_mano') AS mano_riga_stato, "
          # la lista JSON dei nomi foto dell'annuncio: serve alla riga
          # della pagina Ordini, che ne mostra la PRIMA come miniatura
          # (lo strip in fondo la riduce a foto0 e butta il resto)
@@ -122528,6 +122762,10 @@ def miei_ordini(ordine: int = 0, x_tg_init_data: str = Header(""),
                 and not e_admin(user["id"])):
             r.pop("spese_riga_id", None)
             r.pop("spese_riga_stato", None)
+        if (user["id"] == r["venditore_id"]
+                and user["id"] != r["compratore_id"]
+                and not e_admin(user["id"])):
+            r.pop("mano_riga_id", None)
         mio_c = r.pop("nascosto_compratore", 0)
         mio_v = r.pop("nascosto_venditore", 0)
         r["nascosto"] = (mio_c if user["id"] == r["compratore_id"]
@@ -124942,7 +125180,7 @@ async def sollecita_conferme_ferme():
             else:
                 # Il tetto e' passato: N promemoria ignorati, tocca a un
                 # umano — e da qui in poi silenzio, il patto dei solleciti.
-                netto = netto_venditore(r["prezzo_sats"] - r["protezione_sats"])
+                netto = netto_ordine(r)
                 await notifica_admin(
                     f"🧊 <b>Conferma ferma:</b> ordine #{r['id']} "
                     f"(«{titolo}»), <b>{_fmt_sats(netto)} sats</b> in cassaforte. "
@@ -125705,6 +125943,26 @@ async def sollecita_rimborsi_puntate():
             except Exception as e:
                 print(f"⚠️ Sollecito spese saltato (#{r['id']}): {e}")
             continue
+        # LA SPEDIZIONE DELLA CONSEGNA A MANO (12 dic 2026): a chi compra,
+        # le parole del suo avviso; ai moderatori, di chi e' e perche'
+        if r["motivo"] == MOTIVO_SPEDIZIONE_MANO:
+            try:
+                if r["solleciti"] < SOLLECITO_INCASSO_MAX:
+                    await notifica_ordine(r["tg_id"], r["ordine_id"],
+                        _msg_mano_compratore(r["importo_sats"], False))
+                else:
+                    await notifica_admin(
+                        f"🧊 <b>Spedizione da rendere ferma:</b> ordine "
+                        f"#{r['ordine_id']}, "
+                        f"<b>{_fmt_sats(r['importo_sats'])} sats</b> da "
+                        f"rendere a chi compra (consegna a mano), in "
+                        f"cassaforte. Ha ignorato {SOLLECITO_INCASSO_MAX} "
+                        f"solleciti: serve un occhio umano.",
+                        argomento="errori")
+            except Exception as e:
+                print(f"⚠️ Sollecito spedizione a mano saltato "
+                      f"(#{r['id']}): {e}")
+            continue
         # IL REFERRAL DI UN INFLUENCER (30 nov 2026): parole sue
         if r["motivo"] == "referral_influencer":
             try:
@@ -126244,7 +126502,10 @@ async def sollecita_incassi():
     # non compare piu'.
     righe = con.execute(
         "SELECT o.id, o.annuncio_id, o.venditore_id, o.prezzo_sats, "
-        "o.protezione_sats, o.solleciti_incasso, a.titolo FROM ordini o "
+        "o.protezione_sats, o.solleciti_incasso, a.titolo, "
+        # (12 dic 2026) la spedizione tornata con la consegna a mano
+        "COALESCE(o.spedizione_resa_sats,0) AS spedizione_resa_sats "
+        "FROM ordini o "
         # LEFT: anche i SET (annuncio_id=0) meritano il promemoria
         "LEFT JOIN annunci a ON a.id = o.annuncio_id "
         "WHERE o.stato='confirmed' AND o.solleciti_incasso <= ? "
@@ -126274,7 +126535,7 @@ async def sollecita_incassi():
     con.commit()
     con.close()
     for r in righe:
-        netto = netto_venditore(r["prezzo_sats"] - r["protezione_sats"])
+        netto = netto_ordine(r)
         titolo = html.escape((r["titolo"] or "il tuo affare")[:60])
         try:
             if r["solleciti_incasso"] < SOLLECITO_INCASSO_MAX:
@@ -135281,6 +135542,35 @@ CONTROLLI_LIBRO_MASTRO = (
      "spese_rese_sats<0 OR spese_rese_sats>=prezzo_sats OR disputata=0 "
      "OR stato NOT IN ('dispute','return_pending','return_shipped',"
      "'refund','refunded'))"),
+    # --- la spedizione della consegna a mano (12 dic 2026) ----------
+    # Lo specchio del «meno le spese»: la cifra sull'ordine e la riga di
+    # chi COMPRA dicono lo stesso numero, e sommate al netto di chi vende
+    # non superano il deposito.
+    ("spedizione a mano senza la sua riga",
+     "un ordine con la spedizione resa a chi compra senza la riga da "
+     "riscuotere di chi compra, o con una cifra diversa: quei sats sono "
+     "fermi e invisibili, oppure ne esce un numero che non e' quello",
+     "SELECT o.id FROM ordini o WHERE COALESCE(o.spedizione_resa_sats,0)>0 "
+     "AND NOT EXISTS (SELECT 1 FROM rimborsi_asta x "
+     "WHERE x.ordine_id=o.id AND x.motivo='spedizione_mano' "
+     "AND x.importo_sats=o.spedizione_resa_sats "
+     "AND x.tg_id=o.compratore_id)"),
+    ("riga di spedizione a mano senza il suo ordine",
+     "una riga da riscuotere di spedizione a mano senza un ordine che "
+     "l'abbia scritta: pagherebbe sats che nessuno ha tolto a chi vende",
+     "SELECT x.id FROM rimborsi_asta x WHERE x.motivo='spedizione_mano' "
+     "AND NOT EXISTS (SELECT 1 FROM ordini o WHERE o.id=x.ordine_id "
+     "AND o.spedizione_resa_sats=x.importo_sats "
+     "AND o.compratore_id=x.tg_id)"),
+    ("spedizione a mano fuori scala",
+     "spedizione resa negativa, diversa da quella pagata, su un ordine "
+     "che non e' a spedizione o non ha «Consegna a mano», o insieme al "
+     "«meno le spese»: uscirebbe piu' del deposito",
+     "SELECT id FROM ordini WHERE COALESCE(spedizione_resa_sats,0)<>0 AND ("
+     "spedizione_resa_sats<0 OR spedizione_resa_sats<>spedizione_sats "
+     "OR spedizione_resa_sats>=prezzo_sats-COALESCE(protezione_sats,0) "
+     "OR consegna_scelta<>'spedizione' OR corriere<>'Consegna a mano' "
+     "OR COALESCE(spese_rese_sats,0)<>0)"),
     ("cinture d'idempotenza cadute",
      "mancano indici UNIQUE parziali di rimborsi_asta: il prossimo "
      "crash a meta' chiusura pagherebbe due volte",
@@ -135288,6 +135578,7 @@ CONTROLLI_LIBRO_MASTRO = (
      "UNION ALL SELECT 'idx_rimborso_tardivo' "
      "UNION ALL SELECT 'idx_rimborso_ecc_ritiro' "
      "UNION ALL SELECT 'idx_rimborso_spese' "
+     "UNION ALL SELECT 'idx_rimborso_sped_mano' "
      "UNION ALL SELECT 'idx_rimborso_eccedenza') "
      "WHERE nome NOT IN (SELECT name FROM sqlite_master WHERE type='index')"),
     # --- le due colonne che non devono mai stare insieme ------------

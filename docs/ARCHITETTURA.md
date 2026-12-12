@@ -23352,6 +23352,35 @@
   premessa del quarto esito del moderatore («rimborso meno le spese di
   spedizione»), qui sotto. Collaudo:
   `collaudo_indirizzo_confermato.py`, nella gabbia della CI.
+  LA SPEDIZIONE CHE TORNA CON LA CONSEGNA A MANO (12 dic 2026, dal
+  caso di Luca, ordine #350): chi vende sceglie «Consegna a mano» nel
+  foglio «Spedisci» di un ordine a spedizione. La spedizione pagata non
+  e' di nessuno, e quando i sats escono verso chi vende il deposito si
+  divide: gli articoli a chi vende, la spedizione a chi compra. Chi
+  compra conferma comunque (regola 5). E' lo SPECCHIO del «meno le
+  spese» qui sotto, coi suoi pezzi: il giudice `spedizione_a_mano(o)`
+  (spedizione pagata, corriere «Consegna a mano», Lightning, mai insieme
+  al «meno le spese», articoli > 0), la colonna
+  `ordini.spedizione_resa_sats` (0 = non diviso), la riga «da
+  riscuotere» di chi COMPRA (motivo `spedizione_mano`, cintura UNIQUE
+  `idx_rimborso_sped_mano`), scritte in UNA transazione da
+  `_scrivi_spedizione_mano`, che `_sblocca_sats` chiama sotto il
+  lucchetto PRIMA del netto, al primo giro (un ordine con la linea del
+  tempo `payout_passi` e' stato deciso prima della regola e resta
+  intero). IL NETTO E' UNO: `netto_ordine(o)` (totale − protezione −
+  spedizione resa, meno la commissione) per chi paga, chi controlla la
+  fattura incollata, gli swap e i solleciti; `importo_rimborso` toglie
+  anche lei (un rimborso integrale dopo non la ripaga);
+  `spese_trattenibili` vale 0 su un ordine gia' diviso. La correzione
+  «Consegna a mano → corriere vero» si chiude a divisione fatta. Tre
+  controlli del libro mastro (riga mancante o diversa, riga orfana,
+  fuori scala). On-chain resta com'e' (una transazione, un'uscita).
+  Nella pagina: «Consegnato a mano» nei passi e nel riquadro,
+  `spedAManoOrdine` gemello del giudice (anteprima finche' l'ordine e'
+  aperto), `nettoVenditore` che toglie la spedizione,
+  `pannelloSpedizioneAMano` per chi compra senza indirizzo Lightning.
+  Prove: `prove_consegna_a_mano`.
+
   IL RIMBORSO MENO LE SPESE DI SPEDIZIONE (13 ott 2026, cantiere
   «indirizzo-giusto», secondo push): la QUARTA decisione del
   moderatore, `esito='meno_spese'` di `risolvi_disputa`. Le spese di
