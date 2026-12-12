@@ -223818,8 +223818,10 @@ def prove_premi_fedelta():
     aggancia(con, 111, 555)
     secondo = ordine("locked", 1, v=555)
     aggancia(con, 111, 555)
-    prova("passati i 100.000: chips e aglio TUTTI E DUE nel primo pacco",
-          (["le chips", "l'aglio"], []),
+    # (12 dic 2026 sera) UN PREMIO PER ORDINE (Luca, Andrea: «Sì, uno
+    # per ordine»): le chips nel primo pacco, l'aglio nel secondo
+    prova("passati i 100.000: le chips nel primo pacco, l'aglio nel secondo",
+          (["le chips"], ["l'aglio"]),
           ([r[0] for r in con.execute(
               "SELECT premio FROM premi_fedelta_maturati WHERE ordine_id=? "
               "ORDER BY soglia_eur", (pacco,))],
@@ -223923,10 +223925,15 @@ def prove_premi_fedelta():
     prova("lista svuotata dal negozio: i premi liberi se ne vanno", 0,
           con.execute("SELECT COUNT(*) FROM premi_fedelta_maturati WHERE "
                       "venditore_id=777").fetchone()[0])
+    # un ordine di PRIMA del 12 dic sera, con due premi nello stesso
+    # pacco: la lista ordini li porta tutti e due, e resta cosi'
+    con.execute("UPDATE premi_fedelta_maturati SET ordine_id=? WHERE "
+                "ordine_id=?", (pacco, secondo))
     righe = [{"id": pacco, "compratore_id": 111, "venditore_id": 555,
               "stato": "locked"}]
     amb["premi_di_ordini"](con, righe, 555)
-    prova("la lista ordini li porta tutti, e il primo per i client vecchi",
+    prova("un ordine di prima con due premi: la lista li porta tutti, e il "
+          "primo per i client vecchi",
           (["le chips", "l'aglio"], "le chips"),
           ([x["premio"] for x in righe[0].get("premi_fedelta_ordine", [])],
            (righe[0].get("premio_fedelta") or {}).get("premio")))
@@ -224025,15 +224032,16 @@ def prove_premi_fedelta():
     _aio.run(amb["premia_fedelta_negozio"](111, 222))
     prova("due soglie insieme: UN messaggio per parte", [111, 222],
           [t for t, _ in detti])
-    prova("...con la cifra in sats e i due premi nello stesso pacco", True,
+    prova("...con la cifra in sats e i due premi detti tutti e due", True,
           all("2.500.000 sats" in t
               and "<b>la borsa</b> e <b>la candela</b>." in t
-              and "uno per ordine" not in t for _, t in detti))
+              for _, t in detti))
     # (12 dic 2026) il premio lo sceglie chi compra: a lui la casella, a
     # chi vende «te lo dico sull'ordine», a nessuno «nel prossimo pacco»
-    prova("...a chi compra: la casella in cassa, al plurale", True,
-          "hai dei premi da riscuotere" in detti[0][1]
-          and "spunta «🎀 Usa il premio» e li trovi nel pacco" in detti[0][1])
+    prova("...a chi compra: al plurale, uno per ordine, scelto in cassa",
+          True, "hai dei premi da riscuotere: <b>la borsa</b> e <b>la "
+          "candela</b>. Ne usi uno per ordine: alla cassa scegli quale."
+          in detti[0][1])
     prova("...a chi vende: «te lo dico sull'ordine in cui sceglie di usarlo»",
           True, "ha diritto a <b>la borsa</b> e <b>la candela</b>. Te lo dico "
           "sull'ordine in cui sceglie di usarlo." in detti[1][1]
@@ -224077,25 +224085,29 @@ def prove_premi_fedelta():
           ["il quaderno", "la borsa"],
           [x["premio"] for x in amb["premi_liberi"](con2, 333, 222)])
 
-    # --- il premio al momento del pagamento: TUTTI i liberi, in fila per
-    # soglia, nello stesso pacco (8 dic 2026) ---
+    # --- il premio al momento del pagamento: dal 12 dic 2026 sera UNO,
+    # il primo dei liberi (prima, dall'8 dic, tutti nello stesso pacco) ---
     pagato = con2.execute(
         "INSERT INTO ordini(compratore_id, venditore_id, prezzo_sats, stato) "
         "VALUES(333,222,1000,'locked')").lastrowid
     p = amb["premio_al_pagamento"](con2, {"id": pagato, "compratore_id": 333,
                                           "venditore_id": 222})
-    prova("pagato l'ordine, i premi si agganciano SUBITO, tutti",
-          ["il quaderno", "la borsa"], [x.get("premio") for x in p])
+    prova("pagato l'ordine, il premio si aggancia SUBITO, UNO solo",
+          ["il quaderno"], [x.get("premio") for x in p])
+    prova("...l'altro resta da riscuotere per l'ordine dopo", ["la borsa"],
+          [x["premio"] for x in amb["premi_liberi"](con2, 333, 222)])
+    # le righe degli avvisi sanno ancora dire due premi (ordini di prima)
+    due = p + amb["premi_liberi"](con2, 333, 222)
     prova("a chi vende: cosa mettere nel pacco, scappato, la soglia alta",
           True, "Nel pacco metti <b>il quaderno</b> e <b>la borsa</b>." in amb[
-              "riga_premio_pagato"](p, "venditore") and "1.500.000 sats" in amb[
-              "riga_premio_pagato"](p, "venditore"))
+              "riga_premio_pagato"](due, "venditore") and "1.500.000 sats" in amb[
+              "riga_premio_pagato"](due, "venditore"))
     prova("a chi compra: cosa trova", True,
           "trovi anche <b>il quaderno</b> e <b>la borsa</b>." in amb[
-              "riga_premio_pagato"](p, "compratore"))
+              "riga_premio_pagato"](due, "compratore"))
     prova("un premio solo: senza «e»", True,
           "trovi anche <b>la borsa</b>." in amb["riga_premio_pagato"](
-              p[1:], "compratore"))
+              due[1:], "compratore"))
     prova("il regalo con l'HTML dentro esce scappato", True,
           "&lt;b&gt;" in amb["riga_premio_pagato"](
               {"soglia": 10, "premio": "<b>", "valuta": "eur"}, "compratore"))
@@ -224240,8 +224252,18 @@ def prove_premi_fedelta():
     prova("...e l'aggancio pigro non glieli rimette", [], premi3(o3))
     o4 = ordine3("locked", 9_000)
     aggancia(con3, 666, 555)
-    prova("...li prende il primo ordine pagato dove restano spuntati",
-          ["le chips", "l'aglio"], premi3(o4))
+    prova("...li prende il primo ordine pagato dove restano spuntati, UNO "
+          "per ordine", ["le chips"], premi3(o4))
+    o5 = ordine3("locked", 9_000)
+    aggancia(con3, 666, 555, o5)
+    prova("...e l'aglio va all'ordine pagato dopo", ["l'aglio"], premi3(o5))
+    con3.execute("UPDATE premi_fedelta_maturati SET ordine_id=NULL")
+    o6 = ordine3("locked", 9_000, '[50000]')
+    con3.execute("UPDATE ordini SET stato='shipped' WHERE id IN (?,?,?)",
+                 (o3, o4, o5))
+    aggancia(con3, 666, 555, o6)
+    prova("scelto l'aglio in cassa (chips tenute): sull'ordine solo l'aglio",
+          ["l'aglio"], premi3(o6))
     prova("le porte che fanno nascere l'ordine scrivono le caselle tolte "
           "(mono, carrello, on-chain alla nascita)", (2, 2, True),
           (srv.count("rinviati = premi_rinviati_da_payload(con, d, "),
@@ -224265,6 +224287,7 @@ def prove_premi_fedelta():
     di_negozio = (pezzo_js(mini, "function premiDaRiscuotereDi(negozio){", "\n}\n") + "\n}\n"
                   + pezzo_js(mini, "function elencoPremi(premi, fa){", "\n}\n") + "\n}\n")
     omaggio = (pezzo_js(mini, "function premioChiave(p){", "}\n") + "}\n"
+               + pezzo_js(mini, "function premioScelto(negozio){", "\n}\n") + "\n}\n"
                + pezzo_js(mini, "function premioUsato(p){", "}\n") + "}\n"
                + pezzo_js(mini, "function rigaPremioOmaggio(negozio, casella){", "\n}\n") + "\n}\n"
                + pezzo_js(mini, "function premiRinviatiCassa(){", "\n}\n") + "\n}\n")
@@ -224298,17 +224321,21 @@ def prove_premi_fedelta():
           "omaggio: rigaPremioOmaggio('neg222'),"
           "casella: rigaPremioOmaggio('neg222', true),"
           "rinviatiSerie: premiRinviatiCassa(),"
-          "rinviatiTolta: (premiUsati['neg222:100'] = false, premiRinviatiCassa()),"
+          "rinviatiTolta: (premiUsati['neg222'] = '', premiRinviatiCassa()),"
           "casellaTolta: rigaPremioOmaggio('neg222', true),"
           "rinviatiAltroNegozio: (cassaNegozi = ['neg999'], premiRinviatiCassa()),"
-          "rinviatiRimessa: (cassaNegozi = ['neg222'], premiUsati['neg222:100'] = true, premiRinviatiCassa()),"
+          "rinviatiRimessa: (cassaNegozi = ['neg222'], premiUsati['neg222'] = 'neg222:100', premiRinviatiCassa()),"
           "omaggioAltrove: rigaPremioOmaggio('neg999'),"
           "omaggioSenza: rigaPremioOmaggio(undefined),"
           "prezziVivi, prezziMuti,"
           "niente: notaPremioFedelta({role:'buyer', premioFedelta:null}),"
           "dueVende: notaPremioFedelta({role:'seller', premiFedelta:[p, {soglia:200, premio:'la tazza'}]}),"
-          "dueScheda: (mieiPremiDaRiscuotere.push({negozio:'neg222', premio:'le chips'}), notaPremioScheda({negozio:'neg222'})),"
+          "dueScheda: (mieiPremiDaRiscuotere.push({negozio:'neg222', premio:'le chips', soglia:200}), notaPremioScheda({negozio:'neg222'})),"
           "dueOmaggio: rigaPremioOmaggio('neg222'),"
+          "dueCassa: (premiUsati = {}, rigaPremioOmaggio('neg222', true)),"
+          "dueRinviati: premiRinviatiCassa(),"
+          "dueSecondo: (premiUsati['neg222'] = 'neg222:200', [premiRinviatiCassa(), rigaPremioOmaggio('neg222', true)]),"
+          "dueNessuno: (premiUsati['neg222'] = '', premiRinviatiCassa()),"
           "treElenco: elencoPremi([{premio:'a'},{premio:'b'},{premio:'c'}])}));\n")
     r = _node_banco(js)
     if r is None:
@@ -224357,16 +224384,37 @@ def prove_premi_fedelta():
     prova("due premi sull'ordine: in fila, la soglia piu' alta", True,
           "Nel pacco metti <b>la &lt;borsa></b> e <b>la tazza</b>." in r.get("dueVende", "")
           and "200 €" in r.get("dueVende", ""))
-    prova("due premi da riscuotere: la scheda li dice tutti e due, e chi "
-          "sceglie", True,
-          "<b>la &lt;tazza></b> e <b>le chips</b>. Lo scegli tu alla cassa"
-          in r.get("dueScheda", ""))
+    prova("due premi da riscuotere: la scheda li dice tutti e due, uno per "
+          "ordine", True,
+          "<b>Hai dei premi da riscuotere</b> in questo negozio: <b>la "
+          "&lt;tazza></b> e <b>le chips</b>. Ne usi uno per ordine: lo "
+          "scegli tu alla cassa." in r.get("dueScheda", ""))
+    # (12 dic 2026 sera) UN PREMIO PER ORDINE: in cassa la scelta di uno
+    dc = r.get("dueCassa", "")
+    prova("la cassa con due premi: «Scegli il premio per questo ordine», "
+          "una scelta sola, il primo gia' scelto, e «Nessuno»", True,
+          "<b>Scegli il premio per questo ordine</b> (uno per ordine)" in dc
+          and dc.count('type="radio"') == 3 and "checkbox" not in dc
+          and dc.index("checked") < dc.index("le chips")
+          and dc.count("checked") == 1
+          and "Nessuno, lo tengo per dopo" in dc)
+    prova("...di serie viaggia come tenuto il secondo", {"premi_rinviati":
+          ["neg222:200"]}, r.get("dueRinviati"))
+    prova("...scelto il secondo, si tiene il primo e la spunta si sposta",
+          [{"premi_rinviati": ["neg222:100"]}, True],
+          [r.get("dueSecondo", [0, ""])[0],
+           (lambda h: h.index("checked") > h.index("la &lt;tazza>"))(
+               r.get("dueSecondo", [0, ""])[1])])
+    prova("...«Nessuno»: si tengono tutti e due", {"premi_rinviati":
+          ["neg222:100", "neg222:200"]}, r.get("dueNessuno"))
     prova("...e il carrello ha una riga «Premio da riscuotere» per ognuno", 2,
           r.get("dueOmaggio", "").count("Premio da riscuotere:"))
     prova("tre regali: «a, b e c»", "<b>a</b>, <b>b</b> e <b>c</b>",
           r.get("treElenco"))
     prova("la pagina del negozio: tutti in fila, niente «uno per ordine»", True,
           "${elencoPremi(daRisc, regalo)}. Lo scegli tu alla cassa" in mini
+          and "${elencoPremi(daRisc, regalo)}. Ne usi uno per ordine: lo "
+              "scegli tu alla cassa." in mini
           and "e poi un altro, al seguente" not in mini
           and "premiFedelta:(o.premi_fedelta_ordine||" in mini)
     prova("la riga sta nel carrello e nella cassa, fuori dal totale", True,

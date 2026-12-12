@@ -1830,7 +1830,7 @@ leva: CARRELLO_PIU_NEGOZI (accesa di serie)
 pubblico: no
 
 ## 2026-12-12 · premi-a-scelta
-frase: I premi fedeltà li scegli tu: quando hai un premio da riscuotere in un negozio, alla cassa trovi la casella «🎀 Usa il premio», già spuntata. Togli la spunta e il premio resta tuo per un ordine dopo. E chi vende, nella classifica «🏆 I tuoi clienti», vede quali premi sono già stati riscossi e quali sono ancora da riscuotere.
+frase: I premi fedeltà li scegli tu: alla cassa c'è la casella «🎀 Usa il premio», già spuntata; togli la spunta e il premio resta tuo per un ordine dopo. Se ne hai più di uno, ne usi uno per ordine e scegli quale. E chi vende, in «🏆 I tuoi clienti», vede i premi già riscossi e quelli ancora da riscuotere.
 dove: Cassa → «🎀 Usa il premio»; per chi vende: Profilo → Quando vendi → 🎀 Premi fedeltà → «🏆 I tuoi clienti».
 leva: PREMI_FEDELTA_ATTIVI (già accesa)
 pubblico: sì
