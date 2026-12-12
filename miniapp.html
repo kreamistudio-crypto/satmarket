@@ -13348,6 +13348,10 @@
   .btn-sbaratto .sb-pre{font-size:15px;font-weight:800;line-height:1;margin-right:7px;white-space:nowrap}
   .btn-sbaratto .sb-pre + .logo-sb{font-size:21px}
   .sb-nota{font-size:11.5px;font-weight:600;color:var(--muted);text-align:center;margin-top:6px}
+  /* l'acquisto diviso fra due salvadanai (12 dic 2026, bozza approvata) */
+  .sb-diviso{display:flex;gap:8px;align-items:flex-start;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px;font-size:13px;font-weight:700;line-height:1.35;text-align:left}
+  .sb-diviso .i{font-size:17px;line-height:1}
+  .sb-diviso small{display:block;color:var(--muted);font-weight:600;margin-top:2px}
   /* la cassa del carrello con piu' negozi (10 dic 2026): sopra il tasto
      «si paga solo con $₿aratto», sotto «un ordine per negozio» */
   .sb-solo-negozi{font-size:13px;font-weight:800;color:var(--ink);text-align:center;margin:0 0 12px}
@@ -15701,6 +15705,11 @@
   .pe-card p .p2p-aspetta-riga{display:block;margin:2px 0 4px}
   .pe-card p:last-child{margin-bottom:0}
   .pe-card .btn{margin-top:10px}
+  /* l'acquisto diviso (12 dic 2026): «Parte 1 di 2», la parte che aspetta, il perche' */
+  .pe-card .pe-parte{display:block;font-size:11.5px;font-weight:800;color:var(--sats);letter-spacing:.06em;text-transform:uppercase;margin-bottom:2px}
+  .pe-card.ok .pe-parte{color:var(--trust)}
+  .pe-card.spento{opacity:.55}
+  .pe-card.pe-spieg b{display:block;font-size:14px;margin-bottom:3px}
   .pe-info{display:flex;gap:8px;font-size:12.5px;font-weight:600;color:var(--ink-soft);line-height:1.4;margin:8px 2px 12px}
   .pe-dati{background:var(--bg);border-radius:12px;padding:4px 12px;margin:10px 0}
   .pe-dati .p2p-recapito-riga{border-top:0;border-bottom:1px dashed var(--line);padding:8px 0;gap:8px}
@@ -99516,10 +99525,14 @@ function viaEuroOffertaIn(sats, valuta){
   /* PRIMA LIGHTNING, POI ON-CHAIN (27 nov 2026, cantiere via-euro-onchain):
      un ordine Lightning salda il deposito subito, l'on-chain aspetta una
      conferma; se nel libro c'e' solo l'on-chain, va quello */
-  const o = (lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats, perSat, fee, viaEuroMieiVivi(ordiniP2P()), viaEuroNonHo,
+  let oLn = lnOk ? viaEuroScelta(viaEuroOrdiniPrendibili().concat(sd), sats, perSat, fee, viaEuroMieiVivi(ordiniP2P()), viaEuroNonHo,
                           valuta, viaEuroMetodiDi(valuta),
                           typeof minutiPagareOrdineP2P === 'function' ? minutiPagareOrdineP2P : null,
-                          carrello ? null : viaEuroSconto(), viaEuroPriorita) : null)
+                          carrello ? null : viaEuroSconto(), viaEuroPriorita) : null;
+  /* L'ACQUISTO DIVISO (12 dic 2026): nessun salvadanaio basta da solo, due
+     insieme si'. Per un oggetto solo: il carrello non si divide */
+  if (lnOk && !carrello && typeof viaEuroSdDiviso === 'function') oLn = viaEuroConDiviso(oLn, viaEuroSdDiviso(sdOfferte, sats, perSat, fee, valuta, viaEuroMetodiDi(valuta), false));
+  const o = oLn
     || (ocOk && (p2pLibro || so) ? viaEuroOffertaOc(sats, valuta, perSat, fee) : null);
   if (!o) return null;
   /* il tetto in euro vale per gli euro; in franchi non c'e' (Andrea) */
@@ -99811,7 +99824,10 @@ function viaEuroAccanto(paga, sats){
   const nomi = (o.metodi || []).map(m => esc(VIA_EURO_NOMI[m] || m));
   /* (7 dic 2026, cantiere sbaratto-usdt) in USDT la nota dice le reti:
      «USDT su Tron o Ethereum» */
-  const nota = usdt && typeof elencoRetiUsdtP2P === 'function'
+  /* (12 dic 2026) diviso: i metodi di ogni parte, «Bonifico istantaneo e Satispay» */
+  const nota = o.diviso && !usdt
+    ? o.parti.map(p => p.metodi.map(m => esc(VIA_EURO_NOMI[m] || m)).join(' o ')).join(' e ')
+    : usdt && typeof elencoRetiUsdtP2P === 'function'
     ? 'USDT su ' + esc(elencoRetiUsdtP2P(o.metodi))
     : coin ? esc(segno) + ' su ' + esc(viaEuroRetiDette(o.metodi)) : nomi.join(' o ');
   /* L'ETICHETTA DEL RISPARMIO (4 dic 2026, Andrea: «un'etichetta
@@ -99895,6 +99911,7 @@ function viaEuroAccanto(paga, sats){
         + '<span class="cifra-sb">' + esc((typeof viaEuroCifra === 'function' ? viaEuroCifra(o) : String(o.euro))) + ' ' + segno + '</span></button></div>'
         + (linguetta ? '</div>' : '')
         + '<div class="sb-nota">' + nota + ' · chi vende riceve sats</div>'
+        + (typeof viaEuroDivisoBox === 'function' ? viaEuroDivisoBox(o) : '')
         + (typeof viaEuroFiloCassa === 'function' ? viaEuroFiloCassa(sats, o) : '')
         + (soloSb ? '<div class="sb-dopo-negozi">Dopo il pagamento trovi un ordine per negozio in Ordini.</div>' : '')
       : paga);
@@ -100073,7 +100090,9 @@ async function apriViaEuro(dove){
      da 15 minuti lo sostituisce il server col deposito lungo) */
   if (dove === 'qr') closeSheet();
   viaEuroDove = dove === 'qr' ? 'qr' : 'cassa';
-  viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0], fiat: o.fiat, euroNodo: o.euroNodo};
+  viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0], fiat: o.fiat, euroNodo: o.euroNodo,
+      /* (12 dic 2026) di un acquisto diviso anche le parti, ognuna col suo metodo */
+      onchain: !!o.onchain, parti: o.diviso ? o.parti.map(p => Object.assign({}, p, {metodo: p.metodi[0]})) : null};
   /* LA DOMANDA SENZA SALVADANAIO (9 dic 2026, cantiere
      incentivi-salvadanaio): la cassa ha scelto un ordine del libro, non
      un salvadanaio. Il server rifa' il conto e, se davvero nessun
@@ -100103,8 +100122,12 @@ function renderViaEuro(){
   if (!box) return;
   if (!o || !viaEuroScelto) { chiudiFoglioP2P('viaEuroSheet'); return; }
   if (o.id !== viaEuroScelto.id || o.euro !== viaEuroScelto.euro)
-    viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0], fiat: o.fiat, euroNodo: o.euroNodo};
+    viaEuroScelto = {id: o.id, euro: o.euro, metodo: o.metodi[0], fiat: o.fiat, euroNodo: o.euroNodo,
+      /* (12 dic 2026) di un acquisto diviso anche le parti, ognuna col suo metodo */
+      onchain: !!o.onchain, parti: o.diviso ? o.parti.map(p => Object.assign({}, p, {metodo: p.metodi[0]})) : null};
   if (o.metodi.indexOf(viaEuroScelto.metodo) < 0) viaEuroScelto.metodo = o.metodi[0];
+  /* L'ACQUISTO DIVISO (12 dic 2026): il riquadro ✌️ e un metodo per parte */
+  if (o.diviso) return renderViaEuroDiviso(box, o);
   const prezzo = viaEuroSats * viaEuroPerSat(viaEuroFiat(o));
   const cambio = Math.max(0, o.euro - prezzo);
   const segno = viaEuroSegno(o);
@@ -100145,6 +100168,43 @@ function renderViaEuro(){
     + viaEuroRigaTempo(o)
     + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>';
 }
+/* il foglio di un acquisto diviso: la cifra, il prezzo e il cambio, il
+   riquadro ✌️ (le parole della cassa) e, per ogni parte che ha piu' di un
+   metodo, «Parte 1 di 2» coi suoi tasti */
+function renderViaEuroDiviso(box, o){
+  const prezzo = viaEuroSats * viaEuroPerSat(viaEuroFiat(o));
+  const cambio = Math.max(0, o.euro - prezzo);
+  const segno = viaEuroSegno(o);
+  const s = viaEuroScelto;
+  (s.parti || []).forEach((p, i) => { const q = o.parti[i];
+    if (!q || q.metodi.indexOf(p.metodo) < 0) p.metodo = q ? q.metodi[0] : p.metodo; });
+  const metodi = o.parti.map((q, i) => {
+    const scelto = s.parti && s.parti[i] ? s.parti[i].metodo : q.metodi[0];
+    return '<div class="via-euro-sotto"><b>Parte ' + (i + 1) + ' di ' + o.parti.length + '</b> · '
+      + esc(String(q.euro)) + ' ' + segno + '</div>'
+      + (q.metodi.length > 1
+        ? '<div class="via-euro-metodi">' + q.metodi.map(m =>
+            '<button type="button" class="btn ' + (m === scelto ? 'orange' : 'ghost')
+            + '" onclick="viaEuroMetodoParte(' + i + ', \'' + esc(m) + '\')">' + esc(VIA_EURO_NOMI[m] || m) + '</button>').join('')
+          + '</div>'
+        : '<div class="via-euro-sotto">' + esc(VIA_EURO_NOMI[q.metodi[0]] || q.metodi[0]) + '</div>');
+  }).join('');
+  box.innerHTML = '<div class="via-euro-cifra">' + esc(String(o.euro)) + ' ' + segno + '</div>'
+    + '<div class="via-euro-sotto">prezzo ' + centesimiTestoP2P(prezzo) + ' ' + segno + ' + '
+    + centesimiTestoP2P(cambio) + ' ' + segno + ' di cambio</div>'
+    + viaEuroDivisoBox(o)
+    + '<div class="via-euro-sotto">Se c\'è un rimborso, ti arriva tutto in sats, non in '
+    + (o.fiat === 'CHF' ? 'franchi' : o.fiat === 'USDT' ? 'USDT' : 'euro') + '.</div>'
+    + metodi
+    + viaEuroRigaTempo(o)
+    + '<button type="button" class="btn primary" onclick="viaEuroContinua()">Continua</button>';
+}
+function viaEuroMetodoParte(i, m){
+  if (!viaEuroScelto || !viaEuroScelto.parti || !viaEuroScelto.parti[i]) return;
+  haptic();
+  viaEuroScelto.parti[i].metodo = m;
+  renderViaEuro();
+}
 /* IL TEMPO PRIMA DI «CONTINUA» (27 nov 2026, card «Riquadro ⏱ + ordine con
    piu' tempo»): l'ordine scelto ha un tempo per pagare corto (sotto le 24
    ore), e chi paga in euro e' un principiante. Il riquadro e la frase sono
@@ -100178,6 +100238,8 @@ async function viaEuroContinua(){
   const l = currentListing;
   if (!s || !l) return;
   haptic();
+  /* l'acquisto diviso fra due salvadanai (12 dic 2026) */
+  if (s.parti) return s.onchain ? viaEuroContinuaSo(s) : viaEuroContinuaSd(s);
   if (viaEuroOcId(s.id)) return viaEuroContinuaOc(s);
   /* il salvadanaio on-chain (7 dic 2026): l'ordine on-chain e i sats bloccati */
   if (viaEuroSoId(s.id)) return viaEuroContinuaSo(s);
@@ -100733,6 +100795,19 @@ function viaEuroPaginaOrdine(o, p){
       : fino ? 'Hai tempo fino ' + (/^oggi alle /.test(fino) ? fino.replace(/^oggi /, '') : 'a ' + fino)
       : 'Tocca a te: i dati sono qui sotto'},
     {t: (chi ? esc(chi) : 'Il venditore') + ' ti consegna', d: consegna}];
+  /* L'ACQUISTO DIVISO (12 dic 2026, testi approvati): «Mandi 141 € in 2
+     parti», «1 inviata · manca la parte 2», e chi vende l'oggetto parte
+     «quando tutte e 2 le parti sono arrivate» */
+  if (p.parti && !caduto && passo !== 'fine') {
+    const n = p.parti.length;
+    const mancano = p.parti.map((q, i) => q.stato === 'attivo' ? i + 1 : 0).filter(Boolean);
+    const inviate = n - mancano.length;
+    steps[1] = {t: 'Mandi ' + esc(euro) + ' ' + viaEuroSegno(p) + ' in ' + n + ' parti',
+                d: passo === 'paga' && inviate > 0 && mancano.length
+                  ? inviate + (inviate === 1 ? ' inviata' : ' inviate') + ' · manca la parte ' + mancano.join(' e ')
+                  : steps[1].d};
+    steps[2] = {t: steps[2].t, d: 'quando tutte e ' + n + ' le parti sono arrivate'};
+  }
   if (caduto) return {steps, progress, testa: {ic: '💶',
     b: viaEuroDi(p, 'Il pagamento in euro non è partito'), d: 'Non hai pagato niente'}};
   const testa = {ic: '💶', b: 'Paghi ' + esc(euro) + ' ' + viaEuroSegno(p) + ' con ' + viaEuroLogo(),
@@ -100764,6 +100839,9 @@ function viaEuroPassoOrdine(p){
      e il gesto della sua strada (`viaEuroUsdtPaga`) */
   /* ...e in una moneta del P2P lo stesso, coi pezzi del P2P in moneta
      (10 dic 2026, cantiere sbaratto-crypto) */
+  /* L'ACQUISTO DIVISO (12 dic 2026): un riquadro per parte */
+  if (passo === 'paga' && p.parti)
+    return {orma: orma + ':' + p.parti.map(q => q.stato).join(','), html: viaEuroPassoDiviso(p)};
   if (passo === 'paga' && (typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(p)) : viaEuroFiat(p) === 'USDT'))
     return {orma, html: '<div class="pe-card vivo"><h3>' + esc(viaEuroUsdtTitolo(p)) + '</h3>'
       + viaEuroUsdtPaga(p) + '</div>'};
@@ -100788,6 +100866,44 @@ function viaEuroPassoOrdine(p){
     return {orma, html: '<div class="pe-card vivo"><h3>Stiamo controllando il pagamento</h3>'
       + '<p>Puoi chiudere l\'app, ti avvisiamo noi.</p></div>'};
   return {orma, html: '<button class="btn ghost" onclick="verificaDaOrdine(this)">🔄 Ho pagato — verifica</button>'};
+}
+/* IL PASSO «MANDA» DI UN ACQUISTO DIVISO (12 dic 2026, bozza e testi
+   approvati da Andrea): «✌️ Perché 2 pagamenti?» e un riquadro per parte,
+   «Parte 1 di 2» coi suoi dati e «Ho inviato la parte 1»; la parte mandata
+   diventa «Parte 1 di 2 · inviata» con l'attesa della conferma. Chi riceve
+   non si nomina (chi vende i sats mai). In USDT (o una moneta) il campo
+   dell'id ha un nome solo nella pagina: si apre una parte alla volta, le
+   altre aspettano spente. Il tasto e' il gesto di sempre della sua parte:
+   Lightning `viaEuroHoPagatoSd('sdo45p2')`, on-chain `viaEuroHoPagatoSo(n)` */
+function viaEuroPassoDiviso(p){
+  const n = p.parti.length;
+  let cryptoAperta = false;
+  const box = p.parti.map((q, i) => {
+    const tag = 'Parte ' + (i + 1) + ' di ' + n;
+    const segno = viaEuroSegno(q);
+    if (q.stato === 'annullato') return '';
+    if (q.stato !== 'attivo')
+      return '<div class="pe-card ok"><small class="pe-parte">' + tag + ' · inviata</small><h3>'
+        + esc(cifraEuroDetta(q.euro)) + ' ' + esc(segno) + '</h3>'
+        + '<p>⏳ Aspettiamo che chi li riceve confermi di averli ricevuti</p></div>';
+    const crypto = typeof viaEuroECrypto === 'function' ? viaEuroECrypto(viaEuroFiat(q)) : viaEuroFiat(q) === 'USDT';
+    if (crypto) {
+      const testa = '<small class="pe-parte">' + tag + '</small><h3>' + esc(viaEuroUsdtTitolo(q)) + '</h3>';
+      if (cryptoAperta) return '<div class="pe-card spento">' + testa + '</div>';
+      cryptoAperta = true;
+      return '<div class="pe-card vivo">' + testa + viaEuroUsdtPaga(q) + '</div>';
+    }
+    const gesto = q.so ? 'viaEuroHoPagatoSo(' + Number(q.so) + ')'
+      : 'viaEuroHoPagatoSd(\'' + esc(q.id) + '\')';
+    return '<div class="pe-card vivo"><small class="pe-parte">' + tag + '</small><h3>'
+      + esc(viaEuroDi(q, 'Manda ' + cifraEuroDetta(q.euro) + ' € a questi dati')) + '</h3>'
+      + viaEuroDatiOrdine(q)
+      + '<button type="button" class="btn primary" onclick="' + gesto + '">Ho inviato la parte ' + (i + 1) + '</button></div>';
+  }).join('');
+  return '<div class="pe-card pe-spieg"><b>✌️ Perché ' + n + ' pagamenti?</b>'
+    + '<p>Nessun salvadanaio da solo aveva tutti i sats per il tuo acquisto. Barattolo li ha presi da due: mandi una parte a ciascuno.</p></div>'
+    + box
+    + '<div class="pe-info">⏱<span>' + esc(viaEuroDi(p, 'Poi torna qui e tocca il tasto: se non lo tocchi, l\'acquisto salta.')) + '</span></div>';
 }
 /* ---- IL PASSO «MANDA» IN USDT (7 dic 2026, cantiere sbaratto-usdt) ----
    Testi della bozza approvata da Andrea: il titolo «Manda {cifra} USDT su
@@ -101042,6 +101158,7 @@ let mySalvadanaioOfferte = false;   // le offerte dentro $₿aratto, da /api/me
 let sdOfferte = [];                 // le offerte dei salvadanai, dal server
 let sdFee = 0;                      // la commissione con cui il server fa il conto
 let sdOfferteQuando = 0, sdOfferteInVolo = false;
+let sdDiviso = false, sdParteMin = 10;  // l'acquisto diviso (12 dic 2026), dal server
 let sdStato = null;                 // /api/salvadanaio: il mio salvadanaio
 let sdBozza = null;                 // le impostazioni che sto cambiando
 let sdPasso = '';                   // '' | 'versa' | 'ritira'
@@ -101230,7 +101347,8 @@ function viaEuroSdId(id){
 }
 /* PURA: l'ordine del mercatino di una riga finta ('sdo45' -> 45), 0 se altro */
 function viaEuroSdOrdine(id){
-  const m = /^sdo(\d+)$/.exec(String(id || ''));
+  /* (12 dic 2026) anche una parte di un acquisto diviso: 'sdo45p2' -> 45 */
+  const m = /^sdo(\d+)(?:p\d+)?$/.exec(String(id || ''));
   return m ? Number(m[1]) : 0;
 }
 /* le offerte si leggono in sottofondo, al piu' una volta ogni mezzo
@@ -101248,6 +101366,9 @@ function caricaSdOfferte(poi){
       sdOfferte = Array.isArray(d && d.offerte) ? d.offerte : [];
       sdOcOfferte = Array.isArray(d && d.offerte_oc) ? d.offerte_oc : [];
       sdFee = Math.max(0, Number(d && d.fee) || 0);
+      /* (12 dic 2026) l'acquisto diviso fra due salvadanai */
+      sdDiviso = !!(d && d.diviso);
+      sdParteMin = Math.max(1, Number(d && d.parte_min) || 10);
       if (typeof sbarattoHomeRinfresca === 'function') sbarattoHomeRinfresca();
       if (typeof poi === 'function') poi();
     });
@@ -101287,6 +101408,97 @@ function viaEuroOrdiniSd(offerte, sats){
   }
   return fuori;
 }
+/* L'ACQUISTO DIVISO FRA DUE SALVADANAI (12 dic 2026, Andrea: «Barattolo
+   prende 100.000 da una parte e 50 dall'altra in automatico»; «sicurezza,
+   non complichiamoci la vita»: al piu' due; «sia Lightning che on-chain,
+   altrimenti nessuno dei due»; foto e testi approvati alle 9:00). Solo se
+   NESSUN salvadanaio da solo copre l'acquisto; fra le coppie la piu'
+   economica in tutto (il premio piu' basso prende quel che puo', il resto
+   l'altro); ogni parte almeno `sdParteMin` nella sua moneta (on-chain anche
+   il minimo in sats del server); le due parti nella stessa moneta, mai una
+   crypto (contano in euro e si pagano in moneta) e mai la versione di Alan
+   (la cifra e' quella del suo ordine). Il server rifa' tutti i conti
+   (`salvadanaio_parti_giuste`, `salvadanaio_uno_basta`). PURA:
+   {id, diviso, euro, metodi, parti: [{id, conto, sats, euro, metodi}], ...}
+   o null. `oc` = i salvadanai on-chain. */
+function viaEuroSdDiviso(offerte, sats, perSat, fee, valuta, metodiOk, oc){
+  if (!sdDiviso || !(sats > 0) || !(perSat > 0) || !(fee >= 0) || fee >= 2) return null;
+  const fiat = valuta || 'EUR';
+  if (typeof viaEuroMonetaCoin === 'function' && viaEuroMonetaCoin(fiat)) return null;
+  const idDi = oc ? viaEuroSoId : viaEuroSdId;
+  const ok = Array.isArray(metodiOk) ? metodiOk : VIA_EURO_METODI;
+  const no = Array.isArray(viaEuroNonHo) ? viaEuroNonHo : [];
+  const cand = [];
+  for (const x of (Array.isArray(offerte) ? offerte : [])) {
+    if (!x || !idDi(x.id) || (x.fiat || 'EUR') !== fiat) continue;
+    const smax = Number(x.sats_max) || 0;
+    /* uno basta da solo: niente divisione (la stessa regola del server) */
+    if (smax >= sats) return null;
+    if (Number(x.euro_max) > 0 || !(smax > 0)) continue;
+    const metodi = (Array.isArray(x.metodi) ? x.metodi : []).filter(m => ok.indexOf(m) >= 0 && no.indexOf(m) < 0);
+    if (!metodi.length) continue;
+    cand.push({x: x, smax: smax, metodi: metodi, smin: oc ? Number(x.sats_min) || 0 : 0});
+  }
+  if (cand.length < 2) return null;
+  /* la cifra di una parte: la scelta di sempre su quel solo salvadanaio,
+     fasce comprese */
+  const euroDi = (c, s) => {
+    const riga = {id: String(c.x.id), lato: 'sell', fiat: fiat, stato: 'pending', euro: 1, euroMax: 1e9,
+                  metodi: c.metodi, premium: Number(c.x.premio) || 0, creato: 0,
+                  minuti: Number(c.x.minuti) || 0, salvadanaio: true};
+    const sc = viaEuroScelta(sdRigheFasce(riga, c.x), s, perSat, fee, null, no, fiat, ok, null, null, null);
+    return sc ? Number(sc.euro) || 0 : 0;
+  };
+  /* sotto questi sats una parte non arriva al minimo neanche col premio
+     piu' basso (-20%): si parte da qui e si controlla la cifra vera */
+  const sMin = Math.ceil(sdParteMin / perSat / 0.8);
+  let meglio = null;
+  for (const a of cand) for (const b of cand) {
+    if (a === b) continue;
+    const giu = Math.max(sMin, b.smin);
+    const s1 = Math.min(a.smax, sats - giu);
+    const s2 = sats - s1;
+    if (s1 < Math.max(sMin, a.smin) || s2 > b.smax) continue;
+    const e1 = euroDi(a, s1), e2 = euroDi(b, s2);
+    if (!(e1 >= sdParteMin) || !(e2 >= sdParteMin)) continue;
+    if (meglio && e1 + e2 >= meglio.euro) continue;
+    const m1 = Number(a.x.minuti) || 0, m2 = Number(b.x.minuti) || 0;
+    const min = Math.min(m1 || m2, m2 || m1);
+    meglio = {id: (oc ? 'sod' : 'sdd') + idDi(a.x.id) + 'x' + idDi(b.x.id), diviso: true, salvadanaio: true,
+              fiat: fiat, euro: e1 + e2, metodi: a.metodi.concat(b.metodi.filter(m => a.metodi.indexOf(m) < 0)),
+              premium: ((Number(a.x.premio) || 0) * s1 + (Number(b.x.premio) || 0) * s2) / sats,
+              creato: 0, intervallo: true, minuti: min, tempo: min > 0 ? min : VIA_EURO_MINUTI_SERIE,
+              scontoSats: 0, coperto: false, alTetto: false,
+              parti: [{id: String(a.x.id), conto: idDi(a.x.id), sats: s1, euro: e1, metodi: a.metodi},
+                      {id: String(b.x.id), conto: idDi(b.x.id), sats: s2, euro: e2, metodi: b.metodi}]};
+  }
+  return meglio;
+}
+/* PURA: fra la scelta di Lightning di sempre (`o`, un ordine del libro o un
+   salvadanaio) e quella divisa (`d`): un salvadanaio intero vince sempre (con
+   lui `d` non nasce nemmeno); contro il libro vince `d` se costa al piu' la
+   soglia dei salvadanai in piu' (`VIA_EURO_SOGLIA_SD`), come vince un
+   salvadanaio intero */
+function viaEuroConDiviso(o, d){
+  if (!d) return o || null;
+  if (!o) return d;
+  if (o.salvadanaio) return o;
+  const minimo = Math.min(o.euro, d.euro);
+  const soglia = Math.max(minimo * VIA_EURO_SOGLIA_SD[0] / 100, VIA_EURO_SOGLIA_SD[1]);
+  return d.euro <= minimo + soglia + 1e-9 ? d : o;
+}
+/* PURA: «93 € + 48 €», le cifre delle parti */
+function viaEuroPartiTesto(o){
+  const segno = viaEuroSegno(o);
+  return (o && Array.isArray(o.parti) ? o.parti : []).map(p => esc(String(p.euro)) + ' ' + segno).join(' + ');
+}
+/* il riquadro ✌️ della cassa e del foglio (testi approvati il 12 dic 2026) */
+function viaEuroDivisoBox(o){
+  if (!o || !o.diviso) return '';
+  return '<div class="sb-diviso"><span class="i" aria-hidden="true">✌️</span><div>Paghi in '
+    + o.parti.length + ' parti: ' + viaEuroPartiTesto(o)
+    + '<small>Nessun salvadanaio da solo copre il tuo acquisto: Barattolo ne ha uniti due.</small></div></div>';
+}
 /* PURA: le cifre di un acquisto dal salvadanaio per il server: gli euro
    interi; in una moneta del P2P (10 dic 2026, sbaratto-crypto) gli euro
    interi del conto (`euroNodo`) e la cifra nella moneta coi suoi decimali */
@@ -101319,7 +101531,14 @@ async function viaEuroContinuaSd(s){
                               corpoConsegna(),
                               accId ? {offerta_carrello_id: accId} : corpoCodiceSconto(),
                               {metodo: 'giroconto', sats_giroconto: viaEuroSats - (set ? 0 : sconto),
-                               salvadanaio: viaEuroSdId(s.id), metodo_euro: s.metodo}, viaEuroSdCifre(s));
+                               salvadanaio: viaEuroSdId(s.id), metodo_euro: s.metodo}, viaEuroSdCifre(s),
+                              /* L'ACQUISTO DIVISO (12 dic 2026): la prima parte al
+                                 posto della scelta, la seconda in `salvadanaio2`; il
+                                 server conta la prima come il totale meno la seconda */
+                              s.parti ? {salvadanaio: s.parti[0].conto, metodo_euro: s.parti[0].metodo,
+                                         euro: s.parti[0].euro,
+                                         salvadanaio2: {conto: s.parti[1].conto, sats: s.parti[1].sats,
+                                                        euro: s.parti[1].euro, metodo_euro: s.parti[1].metodo}} : {});
   chiudiFoglioP2P('viaEuroSheet');
   /* dal foglio del QR: la fattura da 15 minuti la sostituisce il server */
   if (viaEuroDove === 'qr' && pollTimer) { clearInterval(pollTimer); pollTimer = null; }
@@ -101350,25 +101569,60 @@ async function viaEuroContinuaSd(s){
 function viaEuroSdRigaDi(o){
   const s = o && o.salvadanaio;
   if (!s || o.role !== 'buyer') return null;
+  /* L'ACQUISTO DIVISO (12 dic 2026): una riga per parte ('sdo45p2', col suo
+     recapito e il suo stato) e la riga dell'ordine che le tiene insieme: la
+     somma, lo stato di tutte (`viaEuroStatoParti`), i dati «altrove» (nelle
+     parti) */
+  if (Array.isArray(s.parti) && s.parti.length > 1) {
+    const r = viaEuroSdRigaParte(o, Object.assign({}, s.parti[0], {
+      stato: viaEuroStatoParti(s.parti.map(x => x.stato)), quanto: '',
+      euro: s.parti.reduce((t, x) => t + (Number(x.euro) || 0), 0),
+      entro: Math.max.apply(null, s.parti.map(x => Number(x.entro) || 0))}), 'sdo' + o.id);
+    r.parti = s.parti.map(x => viaEuroSdRigaParte(o, x, 'sdo' + o.id + 'p' + (Number(x.parte) || 1)));
+    r.diviso = true;
+    r.recapitoAltrove = true;
+    return r;
+  }
+  return viaEuroSdRigaParte(o, s, 'sdo' + o.id);
+}
+function viaEuroSdRigaParte(o, s, id){
   const stato = s.stato === 'attesa' ? 'attivo'
     : (s.stato === 'inviato' || s.stato === 'disputa' || s.stato === 'confermato') ? 'euro_inviati'
     : s.stato === 'pagato' ? 'concluso' : 'annullato';
-  return {id: 'sdo' + o.id, lato: 'compro', stato: stato, euro: Number(s.quanto || s.euro) || 0,
+  return {id: id, lato: 'compro', stato: stato, euro: Number(s.quanto || s.euro) || 0,
           fiat: s.fiat || 'EUR', metodi: [s.metodo], metodoScelto: s.metodo,
           campiLoro: s.recapito ? {euro: {testo: String(s.recapito)}} : {},
           pagaEntro: Number(s.entro) || 0, salvadanaio: true,
           viaEuro: {ordine: o.id, deposito: true}};
+}
+/* PURA (12 dic 2026): lo stato di un acquisto diviso dagli stati del server
+   delle sue parti: 'pagato' tutte, 'liberato' tutte, 'attesa' se ne resta
+   una da mandare, sennò 'inviato' (stiamo controllando) */
+function viaEuroStatoParti(stati){
+  if (stati.every(s => s === 'pagato')) return 'pagato';
+  if (stati.every(s => s === 'liberato')) return 'liberato';
+  if (stati.some(s => s === 'attesa')) return 'attesa';
+  return 'inviato';
 }
 function viaEuroSdRiga(id){
   const n = Number(id) || 0;
   const o = n > 0 && Array.isArray(orders) ? orders.find(x => x.id === n) : null;
   return viaEuroSdRigaDi(o);
 }
+/* PURA: la parte di una riga finta ('sdo45p2' -> 2), 0 se e' l'ordine intero */
+function viaEuroSdParte(id){
+  const m = /^sdo\d+p(\d+)$/.exec(String(id || ''));
+  return m ? Number(m[1]) : 0;
+}
 /* «HO INVIATO GLI EURO» su un ordine del salvadanaio: la conferma di
-   sempre, poi il server avvisa chi vende i sats */
+   sempre, poi il server avvisa chi vende i sats. Di un acquisto diviso
+   (12 dic 2026) quella della parte toccata, `?parte=2` */
 function viaEuroHoPagatoSd(id){
   const n = viaEuroSdOrdine(id);
-  const p = viaEuroSdRiga(n);
+  const k = viaEuroSdParte(id);
+  const p0 = viaEuroSdRiga(n);
+  if (p0 && p0.parti && !k) return;
+  const p = k ? (p0 && p0.parti ? p0.parti.find(q => q.id === String(id)) : null) : p0;
   if (!p || p.stato !== 'attivo') return;
   /* in USDT l'id della transazione prima, col giudice della rete (7 dic 2026) */
   const tx = viaEuroUsdtTxid(p);
@@ -101381,7 +101635,7 @@ function viaEuroHoPagatoSd(id){
     etichetta: 'Sì, li ho inviati',
     poi: async () => {
       try {
-        const r = await fetch(`${API_BASE}/salvadanaio/inviato/${n}`, {method: 'POST',
+        const r = await fetch(`${API_BASE}/salvadanaio/inviato/${n}${k ? '?parte=' + k : ''}`, {method: 'POST',
           headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
           body: JSON.stringify(tx ? Object.assign({txid: tx}, viaEuroChiaveXmr ? {chiave: viaEuroChiaveXmr} : {}) : {})});
         const d = await r.json().catch(() => ({}));
@@ -102598,9 +102852,13 @@ function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){
   const s0 = sd.length ? viaEuroScelta(sd, chiesti, perSat, fee, null, viaEuroNonHo,
                           vc ? 'EUR' : valuta, viaEuroMetodiDi(valuta),
                           x => Number(x && x.minuti) || 0) : null;
+  /* (12 dic 2026) nessun salvadanaio on-chain basta da solo: due insieme,
+     con la stessa soglia contro il P2P on-chain. Un oggetto solo, mai in moneta */
+  const s1 = !s0 && !vc && !nelSet && conSo && typeof viaEuroSdDiviso === 'function'
+    ? viaEuroSdDiviso(sdOcOfferte, chiesti, perSat, fee, valuta, viaEuroMetodiDi(valuta), true) : null;
   /* in moneta il confronto si fa in euro, e la vincente si porta nella
      moneta coi capi della sua riga */
-  let meglio = viaEuroSoMeglio(s0, o);
+  let meglio = viaEuroSoMeglio(s0 || s1, o);
   if (vc && meglio) meglio = viaEuroCoinDaScelta(meglio, (meglio === s0 ? so.capi : rc.capi)[meglio.id], vc, eurPerValutaCoinP2P(vc.cod));
   if (meglio) { meglio.onchain = true; meglio.chiesti = chiesti; }
   return meglio;
@@ -102700,10 +102958,12 @@ function viaEuroOcComeLn(r){
     : passo === 'attesa' ? 'attesa_hold_venditore' : 'disputa';
   /* (7 dic 2026) la riga del salvadanaio on-chain: il suo numero e' quello
      dell'acquisto ('soi<n>'), e il tasto e' il suo */
+  /* (12 dic 2026) di un acquisto diviso anche le parti, vestite uguali */
   if (r && r.so) return {id: 'soi' + Number(r.so), oc: 0, so: Number(r.so), lato: 'compro', stato,
           euro: Number(r.euro) || 0, fiat: r.fiat || 'EUR', metodi: Array.isArray(r.metodi) ? r.metodi : [],
           metodoScelto: r.metodo_scelto || '', campiLoro: r.recapito ? {euro: {testo: String(r.recapito)}} : {},
-          pagaEntro: Number(r.paga_entro) || 0};
+          pagaEntro: Number(r.paga_entro) || 0,
+          parti: Array.isArray(r.parti) ? r.parti.map(viaEuroOcComeLn) : undefined};
   /* (10 dic 2026, sbaratto-crypto) in una moneta del P2P la riga si veste
      della sua moneta (`fiat` la moneta, `euro` la cifra da mandare) */
   const v = r && typeof vestiOcP2P === 'function' ? vestiOcP2P(Object.assign({}, r)) : r;
@@ -102911,12 +103171,36 @@ function viaEuroSoRigaDi(a){
           recapito: a.recapito || '', paga_entro: Number(a.entro) || 0,
           via_euro: {ordine: Number(a.oc_ordine) || 0}, salvadanaio: true};
 }
+/* PURA (12 dic 2026): gli acquisti di uno STESSO ordine on-chain come una
+   riga sola: quello di sempre com'era; le parti di un acquisto diviso con la
+   somma, lo stato di tutte e le righe delle parti (`parti`) */
+function viaEuroSoRigaDiParti(lista){
+  const ord = (lista || []).filter(Boolean).slice()
+    .sort((x, y) => (Number(x.parte) || 1) - (Number(y.parte) || 1));
+  if (!ord.length) return null;
+  if (ord.length < 2) return viaEuroSoRigaDi(ord[0]);
+  const r = viaEuroSoRigaDi(Object.assign({}, ord[0], {
+    stato: viaEuroStatoParti(ord.map(a => a.stato)), quanto: '',
+    euro: ord.reduce((t, a) => t + (Number(a.euro) || 0), 0),
+    recapito: (ord.find(a => a.recapito) || {}).recapito || '',
+    entro: Math.max.apply(null, ord.map(a => Number(a.entro) || 0))}));
+  r.parti = ord.map(viaEuroSoRigaDi);
+  r.diviso = true;
+  return r;
+}
+/* gli acquisti dal salvadanaio on-chain dell'ordine on-chain `n` */
+function viaEuroSoAcquistiDi(n){
+  return (Array.isArray(sdOcAcquisti) ? sdOcAcquisti : [])
+    .filter(x => x && Number(x.oc_ordine) === Number(n));
+}
 /* l'acquisto dal salvadanaio on-chain che paga l'ordine on-chain `n`, come
-   riga di scambio; mai uno caduto (i sats sono tornati a chi vende) */
+   riga di scambio; mai uno caduto (i sats sono tornati a chi vende). Di un
+   acquisto diviso tutte le parti insieme, cadute solo se tutte cadute */
 function viaEuroSoDiOrdine(n){
-  const a = (Array.isArray(sdOcAcquisti) ? sdOcAcquisti : [])
-    .find(x => x && Number(x.oc_ordine) === Number(n) && x.stato !== 'liberato');
-  return a ? viaEuroSoRigaDi(a) : null;
+  const tutti = viaEuroSoAcquistiDi(n);
+  if (!tutti.some(x => x.stato !== 'liberato')) return null;
+  return tutti.length > 1 ? viaEuroSoRigaDiParti(tutti)
+    : viaEuroSoRigaDi(tutti.find(x => x.stato !== 'liberato'));
 }
 /* «CONTINUA» SU UN SALVADANAIO ON-CHAIN: l'ordine on-chain dell'oggetto
    (dal foglio del QR prima si chiude la fattura Lightning, come per il P2P
@@ -102941,7 +103225,11 @@ async function viaEuroContinuaSo(s){
     ordine = x.o;
     const r = await fetch(`${API_BASE}/salvadanaio/onchain/compra`, {method: 'POST',
       headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
-      body: JSON.stringify(Object.assign({ordine: ordine.id, conto: viaEuroSoId(s.id), metodo: s.metodo}, viaEuroSdCifre(s)))});
+      body: JSON.stringify(Object.assign({ordine: ordine.id, conto: viaEuroSoId(s.id), metodo: s.metodo}, viaEuroSdCifre(s),
+        /* l'acquisto diviso (12 dic 2026): la prima parte e la seconda */
+        s.parti ? {conto: s.parti[0].conto, metodo: s.parti[0].metodo, euro: s.parti[0].euro,
+                   salvadanaio2: {conto: s.parti[1].conto, sats: s.parti[1].sats,
+                                  euro: s.parti[1].euro, metodo: s.parti[1].metodo}} : {}))});
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.impegno) throw new Error(d.detail || 'errore');
     sdOfferteQuando = 0;
@@ -102961,9 +103249,11 @@ function renderViaEuroPassoSo(){
   const box = el('viaEuroCorpo'), tit = el('viaEuroTit');
   const n = viaEuroSoImp(viaEuroSeguo);
   const a = (Array.isArray(sdOcAcquisti) ? sdOcAcquisti : []).find(x => Number(x.id) === n) || null;
-  const o = viaEuroSoRigaDi(a);
+  /* (12 dic 2026) di un acquisto diviso tutte le parti */
+  const o = a ? viaEuroSoRigaDiParti(viaEuroSoAcquistiDi(a.oc_ordine)) : null;
   const passo = viaEuroPassoOc(o);
-  const orma = 'so:' + passo + ':' + (o ? o.stato : '');
+  const orma = 'so:' + passo + ':' + (o ? o.stato : '')
+    + (o && o.parti ? ':' + o.parti.map(q => q.stato).join(',') : '');
   if (!box || orma === viaEuroOrma) return;
   viaEuroOrma = orma;
   if (passo === 'fine') {

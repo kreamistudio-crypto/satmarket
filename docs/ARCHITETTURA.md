@@ -40737,6 +40737,41 @@ il foglio `estrazioneSheet`).
   `salvadanaio_oc_firma_arrivata(chi='riserva', tg_id)` rifiuta la firma
   di chi ha deciso e di chi compra, e `salvadanaio_oc_riserva_vedi` non
   gliela elenca. Chi decide non firma.
+- L'ACQUISTO DIVISO FRA DUE SALVADANAI (12 dic 2026, cantiere
+  salvadanai-divisi; leva `SALVADANAIO_DIVISO`, accesa; costanti
+  `SALVADANAIO_PARTI_MAX` 2 e `SALVADANAIO_PARTE_MIN` 10 nella moneta di
+  chi paga). Quando nessun salvadanaio basta da solo, la cassa
+  (`viaEuroSdDiviso`, `viaEuroConDiviso`) ne unisce due, il premio piu'
+  basso con la parte grande; il corpo di `compra` (Lightning) e di
+  `salvadanaio_oc_compra` porta `salvadanaio2 {conto, sats, euro, metodo…}`.
+  IL SERVER NON SI FIDA: `salvadanaio_sats_seconda` (intero fra 1 e il
+  totale escluso), `salvadanaio_prepara`/`_oc_prepara` su ogni parte (euro
+  nella misura del server), `salvadanaio_parti_giuste` (due al piu', conti e
+  persone diverse, stessa moneta, mai crypto, minimo 10), `salvadanaio_uno_basta`
+  / `salvadanaio_oc_uno_basta` (se uno dei due basta da solo, 409), e il
+  blocco TUTTE O NESSUNA (`salvadanaio_blocca_tutte`, `_oc_blocca_tutte`) nel
+  tratto senza await. LE TABELLE: `salvadanaio_impegni` e
+  `salvadanaio_oc_impegni` hanno la colonna `parte` e l'unicita' (ordine,
+  parte); la tabella di prima si rifa' una volta all'avvio
+  (`_salvadanaio_parti_tabella`: stesse colonne, stessi id, contatore
+  AUTOINCREMENT tenuto). Il `rif` del registro: 'b:45' la prima parte,
+  'b:45:2' la seconda (`salvadanaio_rif`). LIGHTNING: il deposito e' UNO e
+  si paga UNA volta, dalla riga della PRIMA parte (la sua mano, il suo
+  diario) con la somma dei sats, quando `salvadanaio_stato_parti` dice
+  'pronte'; le altre righe chiamano lei. ON-CHAIN: ogni parte prepara e
+  firma il suo invio al «Ho ricevuto»; `_salvadanaio_oc_trattenuta` tiene
+  ferma (in `_salvadanaio_oc_trasmetti`) ogni uscita firmata finche' a
+  un'altra parte manca la firma, e il suo resto non si spende
+  (`SALVADANAIO_OC_RESTI_FERMI`); una trattenuta si puo' sciogliere
+  (`_salvadanaio_oc_sciogli(anche_firmata=…)`, le monete tornano 'buona' o
+  'vista'), una partita mai. GLI OROLOGI: una parte non mandata entro l'ora
+  con l'altra gia' mandata va ai moderatori (`_salvadanaio_altra_mandata`,
+  `_oc_altra_mandata`); una parte caduta porta l'altra, confermata, ai
+  moderatori; il giorno dei moderatori conta dall'ultima conferma
+  (`_salvadanaio_conferma_ultima`); chi compra e' avvisato una volta sola.
+  NIENTE sconto $₿aratto, carrello o negozi sull'acquisto diviso. La pagina
+  dell'ordine: `viaEuroPassoDiviso` (un riquadro per parte, «Ho inviato la
+  parte N» → `/inviato/{ordine}?parte=N`), `viaEuroStatoParti`.
 - LA CASSA NEL CRUSCOTTO «DI CHI SONO I SATS» (10 dic 2026, cantieri
   cassa-cruscotto e cassa-cruscotto-2): il totale è quel che resta da
   dividere, quindi la cassa comune ne sta FUORI. `_cassa_di_chi_sono` somma

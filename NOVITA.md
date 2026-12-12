@@ -1804,3 +1804,9 @@ frase: Più sicuri nel P2P: chi è stato bloccato da altre persone e i moderator
 dove: P2P → libro ordini e «Chi ha pubblicato quest'ordine»; il profilo del negozio. Per lo staff: Profilo → Amministrazione → «💬 Scrivi a un utente» e «⚠️ Segnalati».
 leva: SEGNALATI_ATTIVO
 pubblico: no
+
+## 2026-12-12 · salvadanai-divisi
+frase: Pagare in euro con $₿aratto ora funziona anche per gli oggetti più cari: se nessun Salvadanaio $₿aratto ha da solo abbastanza sats, Barattolo ne unisce due e tu paghi in 2 parti, una a ciascuno. I sats passano all'acquisto solo quando sono arrivate tutte e due.
+dove: Cassa → tasto $₿aratto («✌️ Paghi in 2 parti»); poi Ordini → l'ordine → «✌️ Perché 2 pagamenti?» e i due riquadri «Parte 1 di 2», «Parte 2 di 2».
+leva: SALVADANAIO_DIVISO (accesa di serie)
+pubblico: no
