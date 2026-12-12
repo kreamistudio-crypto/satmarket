@@ -200226,7 +200226,9 @@ def prove_canale_admin():
           # dei moderatori proposto, confermato e tolto
           # (12 dic 2026, consegna-a-mano) uno negli errori: la spedizione
           # da rendere a chi compra ferma dopo i solleciti
-          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 52,
+          # (12 dic 2026, swap-ritiro-perche) uno negli errori: lo swap
+          # Lightning → bitcoin fermo un'ora coi bitcoin pronti
+          {"assistenza": 1, "dispute": 11, "dm": 1, "errori": 53,
            "liquidita": 10, "moderazione": 42, "riepiloghi": 37}, per_stanza)
     prova("...e chi aggiunge domani un avviso da admin senza stanza, o "
           "con una stanza che non esiste, trova questa prova rossa", [],
@@ -200324,7 +200326,8 @@ def prove_canale_admin():
           "dall'invito; dall'11 dic /digitale che sblocca o richiude un "
           "venditore del digitale; e il blocco di una persona nel P2P; e il "
           "segno dei moderatori proposto, confermato e tolto; dal 12 dic "
-          "la spedizione della consegna a mano ferma)", 165,
+          "la spedizione della consegna a mano ferma; e lo swap Lightning "
+          "→ bitcoin fermo un'ora coi bitcoin pronti)", 166,
           totale)
     con_admin_ids = sorted({f.name for f in funzioni for n in _ast.walk(f)
                             if isinstance(n, _ast.Name) and n.id == "ADMIN_IDS"})
@@ -227446,6 +227449,227 @@ async function rotta(hexTx){
 """
 
 
+def _banco_cambio_fermo(amb, avvisi=None):
+    """(12 dic 2026, cantiere swap-ritiro-perche) i pezzi del ritiro fermo
+    che la ronda degli esiti chiama: il passo puro, il testo, le costanti,
+    e un `notifica_admin` di cartone che scrive in `avvisi`."""
+    import html as _html
+    src = _SORGENTE.replace("\r\n", "\n")
+    amb["html"] = _html
+    exec(src[src.index("CAMBIO_FERMO_AVVISO_S = "):].split("\n")[0], amb)
+    i = src.index("CAMBIO_INTOPPI_DETTI = {")
+    exec(src[i:src.index("\n}\n", i) + 2], amb)
+    exec(pezzo("_fmt_sats"), amb)
+    exec(pezzo("cambio_fermo_passo"), amb)
+    exec(pezzo("cambio_testo_fermo"), amb)
+    lista = avvisi if avvisi is not None else []
+
+    async def finto_avviso(testo, **kw):
+        lista.append((testo, kw.get("argomento")))
+    amb["notifica_admin"] = finto_avviso
+    return lista
+
+
+def prove_swap_ritiro_perche():
+    """IL RITIRO DELLO SWAP CHE SI FERMA (12 dic 2026, cantiere
+    swap-ritiro-perche, ok di Andrea). Il caso: uno swap Lightning →
+    bitcoin coi bitcoin bloccati e confermati, mai ritirati dal telefono,
+    finche' SATS Routing se li e' ripresi; la carta diceva «non ancora
+    riuscito: riprovo da solo» anche durante la normale attesa della
+    conferma, e da fuori non si sapeva perche' fosse fermo. Tre cure:
+    (1) l'attesa della conferma ha la sua frase e non e' un errore;
+    (2) un intoppo vero dice il suo motivo (parole, rete, scadenza);
+    (3) il telefono manda al server il SOLO tipo, e se il cambio resta
+    fermo un'ora coi bitcoin pronti i moderatori ricevono un avviso, una
+    volta sola. Ogni prova ha la sua controprova."""
+    print("\n[il ritiro dello swap che si ferma dice perche']")
+    import sqlite3 as _sq, tempfile as _tf, asyncio
+    src = _SORGENTE.replace("\r\n", "\n")
+    js = open(os.path.join("swap", "instradatore.js"), encoding="utf-8").read().replace("\r\n", "\n")
+    bz = open(os.path.join("swap", "boltz.js"), encoding="utf-8").read().replace("\r\n", "\n")
+    mini = open("miniapp.html", encoding="utf-8").read().replace("\r\n", "\n")
+
+    # --- il server: il passo puro
+    amb = {}
+    _banco_cambio_fermo(amb)
+    passo = amb["cambio_fermo_passo"]
+    r = {"direzione": "ln-btc", "pronto_dal": 0, "fermo_avvisato": 0}
+    t0 = 1_800_000_000
+    prova("la prima volta coi bitcoin confermati si timbra l'ora, senza avviso",
+          (t0, False), passo(r, "transaction.confirmed", t0))
+    r["pronto_dal"] = t0
+    prova("...un'ora meno un secondo dopo ancora niente, un'ora dopo l'avviso",
+          ((t0, False), (t0, True)),
+          (passo(r, "transaction.confirmed", t0 + 3599), passo(r, "transaction.confirmed", t0 + 3600)))
+    prova("...una volta sola: avvisato, non riparte",
+          (t0, False), passo(dict(r, fermo_avvisato=t0 + 3600), "transaction.confirmed", t0 + 9000))
+    prova("i bitcoin ancora in mempool, un fornitore muto, la strada rovesciata: "
+          "niente timbro e niente avviso",
+          ((0, False), (0, False), (0, False)),
+          (passo(dict(r, pronto_dal=0), "transaction.mempool", t0),
+           passo(dict(r, pronto_dal=0), None, t0),
+           passo(dict(r, pronto_dal=0, direzione="btc-ln"), "transaction.confirmed", t0)))
+    rotto = {}
+    _banco_cambio_fermo(rotto)
+    exec(pezzo("cambio_fermo_passo").replace(
+        "and adesso - pronto >= CAMBIO_FERMO_AVVISO_S", ""), rotto)
+    prova("controprova: senza l'ora d'attesa l'avviso partirebbe al primo sguardo "
+          "dopo il timbro (e la prova lo vede)", True,
+          rotto["cambio_fermo_passo"](r, "transaction.confirmed", t0 + 60)[1])
+
+    # --- il testo dell'avviso
+    testo = amb["cambio_testo_fermo"]({"id": 29, "sats": 390000, "swap_id": "HvKEYrLQS9Qb",
+                                       "intoppo": "parole", "tg_id": 123456789})
+    prova("l'avviso dice numero, cifra, motivo e swap, e mai chi e' la persona",
+          (True, True, True, True, False),
+          ("Swap #29 fermo" in testo, "390.000 sats" in testo,
+           "non trova le 12 parole" in testo, "HvKEYrLQS9Qb" in testo, "123456789" in testo))
+    prova("...senza motivo dal telefono lo dice (app chiusa o app di prima), "
+          "un motivo sconosciuto vale «altro»", (True, True),
+          ("l'app è chiusa" in amb["cambio_testo_fermo"]({"id": 1, "sats": 1, "swap_id": "x", "intoppo": ""}),
+           "non ha un nome" in amb["cambio_testo_fermo"]({"id": 1, "sats": 1, "swap_id": "x", "intoppo": "boh"})))
+
+    # --- la ronda su un database finto: un avviso solo, nell'argomento giusto
+    cartella = _tf.mkdtemp()
+    percorso = os.path.join(cartella, "cambi.db")
+
+    def apri():
+        con = _sq.connect(percorso)
+        con.row_factory = _sq.Row
+        amb["_cambi_prepara"](con)
+        return con
+    exec(pezzo("_cambi_prepara"), amb)
+    for k in ("CAMBIO_ESITO_OGNI_S", "CAMBIO_ESITO_GUARDA_S", "CAMBIO_ESITO_PER_GIRO"):
+        exec(src[src.index(f"{k} = "):].split("\n\n")[0], amb)
+    exec("\n".join(l for l in src[src.index("CAMBIO_ESITI_FATTI = {"):
+                                   src.index("def cambio_esito_di(")].splitlines()), amb)
+    exec(pezzo("cambio_esito_di"), amb)
+    exec("async " + pezzo("ronda_esiti_cambi"), amb)
+    avvisi = _banco_cambio_fermo(amb)
+    amb.update({"sqlite3": _sq, "time": time, "_cambi_db": apri})
+    con = apri()
+    con.execute("INSERT INTO cambi_liberi(tg_id,direzione,sats,fornitore,swap_id,stato,"
+                "creato,aggiornato,intoppo) VALUES(1,'ln-btc',390000,'satsrouting',"
+                "'HvKEYrLQS9Qb','nato',?,?,'rete')", (t0 - 600, t0 - 600))
+    con.commit(); con.close()
+    stato = {"s": "transaction.confirmed"}
+
+    async def finto_stato(f, sid):
+        return stato["s"]
+    amb["swap_stato_di"] = finto_stato
+    amb["swap_fornitore"] = lambda chi: {"id": chi, "api": "https://x.example"}
+    for dopo in (0, 601, 1202, 1803, 2404, 3005, 3606, 4207, 4808):
+        asyncio.run(amb["ronda_esiti_cambi"](t0 + dopo))
+    con = apri()
+    riga = dict(con.execute("SELECT pronto_dal, fermo_avvisato, esito FROM cambi_liberi").fetchone())
+    con.close()
+    prova("la ronda timbra al primo sguardo e avvisa UNA volta, un'ora dopo, "
+          "fra gli errori, col motivo del telefono",
+          (t0, t0 + 3606, 1, "errori", True, ""),
+          (riga["pronto_dal"], riga["fermo_avvisato"], len(avvisi),
+           avvisi[0][1] if avvisi else None,
+           bool(avvisi) and "non raggiunge la rete" in avvisi[0][0], riga["esito"]))
+    stato["s"] = "invoice.settled"
+    asyncio.run(amb["ronda_esiti_cambi"](t0 + 6000))
+    con = apri()
+    prova("...e quando poi il ritiro va, l'esito e' «fatto» come sempre", "fatto",
+          con.execute("SELECT esito FROM cambi_liberi").fetchone()[0])
+    con.close()
+    os.remove(percorso)
+
+    # --- la rotta del motivo: lista chiusa, solo il suo cambio nato
+    rotta = pezzo("cambio_intoppo")
+    prova("la rotta prende solo un tipo della lista chiusa, solo dal suo conto, "
+          "solo a cambio nato, e non tocca altro", (True, True, True, True, 1),
+          ('if motivo not in CAMBIO_INTOPPI:' in rotta,
+           'r = _cambio_mio(con, cid, user["id"])' in rotta,
+           'if r["stato"] != "nato":' in rotta,
+           'CAMBIO_INTOPPI = ("", "parole", "rete", "scadenza", "altro")' in src,
+           rotta.count("UPDATE cambi_liberi SET")))
+    prova("...e la pagina la chiama col solo tipo", True,
+          "body: JSON.stringify({motivo: String(motivo || '')})});" in
+          pezzo_js(mini, "async function intoppoCambioAlServer(id, motivo){", "\n}\n"))
+
+    # --- il telefono: il tipo dell'intoppo e la riga della carta, in node
+    banco = (
+        "const SWAP_FASI_RITIRO = new Set(['bloccato', 'confermato']);\n"
+        "const esc = s => String(s);\n"
+        "let fase = 'confermato';\n"
+        "const swapFase = () => fase;\n"
+        "const swapECambio = rec => Number(rec.ordine) === 0;\n"
+        + "const T = {" + js[js.index("    ritiroErrore: 'L\\'invio"):js.index("      scadenza: 'Manca troppo poco") ]
+        + js[js.index("      scadenza: 'Manca troppo poco"):].split("\n", 1)[0] + "\n};\n"
+        "const t3 = () => T;\n"
+        + pezzo_js(js, "function swapIntoppoDi(e){", "\n}\n") + "\n}\n"
+        + pezzo_js(js, "function swapRigaRitiro(rec){", "\n}\n") + "\n}\n"
+        + """
+const tipi = [
+  swapIntoppoDi(Object.assign(new Error('aspetto la prima conferma del blocco del fornitore'), {tipo: 'attesa'})),
+  swapIntoppoDi(Object.assign(new Error('parole assenti'), {tipo: 'parole'})),
+  swapIntoppoDi(new TypeError('Failed to fetch')),
+  swapIntoppoDi(new TypeError('Load failed')),
+  swapIntoppoDi(Object.assign(new Error('il lockup non si vede sulla rete'), {tipo: 'rete'})),
+  swapIntoppoDi(Object.assign(new Error('troppo vicino'), {tipo: 'scadenza'})),
+  swapIntoppoDi(new Error('il lockup porta meno di quanto promesso'))];
+const riga = r => swapRigaRitiro(r).replace(/<[^>]+>/g, '');
+const righe = [
+  riga({ordine: 0, attesa: true}),
+  riga({ordine: 0, errore: 'x', intoppo: 'parole'}),
+  riga({ordine: 0, errore: 'x', intoppo: 'rete'}),
+  riga({ordine: 0, errore: 'x', intoppo: 'scadenza'}),
+  riga({ordine: 7, errore: 'x', intoppo: 'scadenza'}),
+  riga({ordine: 0, errore: 'x', intoppo: 'altro'}),
+  riga({ordine: 0, errore: 'x', intoppo: 'parole', ritiro: {txid: 'ab'}}),
+  riga({ordine: 0, errore: 'x', spesoDa: 'cd'}),
+  riga({ordine: 0})];
+fase = 'fatto';
+righe.push(riga({ordine: 0, attesa: true}));
+console.log(JSON.stringify({tipi, righe}));
+""")
+    out = _node_banco(banco)
+    if out is None:
+        print("  (node assente: il banco del telefono si salta)")
+    else:
+        prova("il tipo dell'intoppo: attesa, parole, rete (anche una fetch che "
+              "non parte), scadenza, e il resto «altro»",
+              ["attesa", "parole", "rete", "rete", "rete", "scadenza", "altro"], out.get("tipi"))
+        r = out.get("righe") or [""] * 10
+        prova("la carta: l'attesa ha la sua frase, e ogni intoppo la sua",
+              (True, True, True, True),
+              (r[0].startswith("Aspetto la prima conferma della rete"),
+               r[1].startswith("Su questo telefono non trovo le 12 parole"),
+               r[2].startswith("Il telefono non riesce a leggere la rete bitcoin"),
+               r[3].startswith("Manca troppo poco alla scadenza")))
+        prova("...la scadenza ha la sua frase solo nel cambio libero; il resto, "
+              "il «riprovo» di sempre",
+              (True, True), (r[4].startswith("L'invio al tuo indirizzo non è ancora riuscito"),
+                             r[5].startswith("L'invio al tuo indirizzo non è ancora riuscito")))
+        prova("...niente riga a ritiro partito, a lockup speso da altri, senza "
+              "niente, o a swap finito", ["", "", "", ""], [r[6], r[7], r[8], r[9]])
+
+    # --- il ritiro: l'attesa non scrive l'errore, il motivo va al server
+    rit = pezzo_js(js, "async function swapRitira(rec){", "\n}\n")
+    prova("il ritiro: l'attesa non e' un errore, le parole assenti hanno il loro "
+          "tipo, il motivo si dice al server a ogni giro",
+          (True, True, True, True),
+          ("if (intoppo === 'attesa') {\n      rec.attesa = true;\n      delete rec.errore;" in rit,
+           "throw Object.assign(new Error('parole assenti'), {tipo: 'parole'});" in rit,
+           "swapDiciIntoppo(rec);" in rit,
+           "delete rec.attesa;\n    delete rec.intoppo;" in rit))
+    prova("...e il motore dice «rete» quando il lockup non si legge", 2,
+          bz.count("throw swapErroreRete("))
+    dici = pezzo_js(js, "function swapDiciIntoppo(rec){", "\n}\n")
+    prova("...al server va solo il tipo, solo del cambio libero, solo quando "
+          "cambia, e si riscrive il record di adesso", (True, True, True, True),
+          ("if (!rec || !(Number(rec.cambio) > 0)" in dici,
+           "if (motivo === String(rec.intoppoDetto || '')) return;" in dici,
+           "intoppoCambioAlServer(rec.cambio, motivo)" in dici,
+           "const ora = swapLista().find(x => x.id === id);" in dici))
+    prova("controprova: la riga di ieri («riprovo» a ogni errore, anche "
+          "nell'attesa) non c'e' piu'", False,
+          "${rec.errore && !rec.spesoDa ? `<div class=\"hint\">${esc(t.ritiroErrore)}</div>` : ''}" in js)
+
+
 def prove_volume_cambio():
     """IL VOLUME DEL CAMBIO NEL PANNELLO (11 nov 2026, cantiere
     volume-cambio). Andrea: «metti una sezione dove vediamo quanto volume
@@ -227498,6 +227722,7 @@ def prove_volume_cambio():
     for nome in ("_cambi_prepara", "dati_cambi_cruscotto"):
         exec(pezzo(nome), amb)
     exec("async " + pezzo("ronda_esiti_cambi"), amb)
+    _banco_cambio_fermo(amb)
     ora = 1_800_000_000
     giorno = 86400
     righe = [  # tg, direzione, sats, stato, swap_id, eta' in giorni, stato del fornitore
@@ -259560,7 +259785,7 @@ CATEGORIE = {
     """.split(),
     "swap": """
     swap_cella swap_preventivo swap_telefono swap_fornitori
-    swap_pagamento grafica_swap cartone_submarine cambio_libero cifra_copia nome_swap volume_cambio
+    swap_pagamento grafica_swap cartone_submarine cambio_libero cifra_copia nome_swap volume_cambio swap_ritiro_perche
     margine_cassaforte indirizzo_swap
     swap_auto swap_auto_scalini swap_auto_schermate swap_auto_tasto
     onchain_verso_lightning parole_uniche backup_obbligato
@@ -262552,7 +262777,7 @@ def main():
               prove_swap_auto_scalini,
               # prove_swap_auto_ritiro gira nei collaudi (collaudo_swap_auto_ritiro):
               # vuole httpx, che la CI installa solo DOPO le prove (2 nov 2026)
-              prove_grafica_swap, prove_cartone_submarine, prove_cambio_libero, prove_cifra_copia, prove_nome_swap, prove_volume_cambio, prove_cambio_p2p, prove_cambio_onchain_p2p, prove_deposito_ln_p2p, prove_presa_ln_p2p,
+              prove_grafica_swap, prove_cartone_submarine, prove_cambio_libero, prove_cifra_copia, prove_nome_swap, prove_volume_cambio, prove_swap_ritiro_perche, prove_cambio_p2p, prove_cambio_onchain_p2p, prove_deposito_ln_p2p, prove_presa_ln_p2p,
               prove_margine_cassaforte,
               prove_quantita_servizi,
               prove_sintassi_client,

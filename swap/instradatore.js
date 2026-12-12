@@ -50,7 +50,7 @@
    toast, currentOrder, preventiviSwap, scegliIncassoSwap,
    leggiPreventivoSwap, pannelloPreventivoSwap, ridisegnaIncassoSwap,
    linguaSwap, pagaSwapAlServer, statoPagamentoSwap, chiediBigliettoCambio,
-   natoCambioAlServer, liberaBigliettoCambio, disegnaQr, portaWallet,
+   natoCambioAlServer, intoppoCambioAlServer, liberaBigliettoCambio, disegnaQr, portaWallet,
    leggiBolt11, leggiPreventivoCambioP2P, chiediBigliettoCambioP2P,
    natoCambioP2PAlServer, liberaBigliettoCambioP2P, cifraSatsCopiabile,
    chiediFatturaCambioDaAddress. */
@@ -303,6 +303,14 @@ const SWAP_TESTI_T3 = {
     ritirato: id => `Partiti verso il tuo indirizzo: transazione ${id}.`,
     concluso: (sats, id) => `Concluso: ${sats} sats arrivati (transazione ${id}).`,
     ritiroErrore: 'L\'invio al tuo indirizzo non è ancora riuscito: riprovo da solo.',
+    /* (12 dic 2026, cantiere swap-ritiro-perche, frasi approvate da
+       Andrea) l'attesa della prima conferma non e' un errore, e quando il
+       ritiro si ferma davvero la carta dice perche' */
+    attesaConferma: 'Aspetto la prima conferma della rete, di solito 10-20 minuti. Tieni Barattolo aperto: i bitcoin partono da questo telefono.',
+    intoppi: {
+      parole: 'Su questo telefono non trovo le 12 parole del tuo wallet: apri Barattolo con lo stesso account con cui hai fatto lo swap.',
+      rete: 'Il telefono non riesce a leggere la rete bitcoin: togli VPN o blocca-pubblicità e riapri.',
+      scadenza: 'Manca troppo poco alla scadenza: l\'invio non parte e i sats tornano da soli nel tuo wallet.'},
     spesoAltri: n => `Quei bitcoin li ha spesi un'altra transazione, non il tuo invio: scrivi a ${n}.`,
     lista: 'I tuoi swap',
     ordine: n => `Ordine #${n}`,
@@ -436,6 +444,11 @@ const SWAP_TESTI_T3 = {
     ritirato: id => `On their way to your address: transaction ${id}.`,
     concluso: (sats, id) => `Done: ${sats} sats arrived (transaction ${id}).`,
     ritiroErrore: 'Sending to your address did not go through yet: retrying by itself.',
+    attesaConferma: 'Waiting for the first network confirmation, usually 10-20 minutes. Keep Barattolo open: the bitcoin leave from this phone.',
+    intoppi: {
+      parole: 'I cannot find the 12 words of your wallet on this phone: open Barattolo with the same account you made the swap with.',
+      rete: 'The phone cannot read the bitcoin network: turn off VPN or ad blockers and reopen.',
+      scadenza: 'Too close to the deadline: the sending does not start and the sats go back to your wallet by themselves.'},
     spesoAltri: n => `Those bitcoin were spent by another transaction, not by your sending: write to ${n}.`,
     lista: 'Your swaps',
     ordine: n => `Order #${n}`,
@@ -832,6 +845,25 @@ function bitcoinDaMandare(rec){
     </div>
   </div>`;
 }
+/* LA RIGA SOTTO LA CARTA MENTRE SI RITIRA (12 dic 2026, cantiere
+   swap-ritiro-perche, caso del 12 dic: chi aspettava la conferma leggeva
+   «non ancora riuscito» e pensava a un guasto, e chi era fermo davvero non
+   sapeva perche'). L'attesa della conferma ha la sua frase; un intoppo
+   vero dice il suo motivo; tutto il resto, il «riprovo» di sempre. La
+   scadenza ha la frase sua solo nel cambio libero: li' i sats tornano nel
+   wallet di chi ha pagato, negli incassi tornano all'incasso. */
+function swapRigaRitiro(rec){
+  const t = t3();
+  if (!rec || rec.spesoDa || (rec.ritiro && rec.ritiro.txid)) return '';
+  if (rec.errore) {
+    const k = rec.intoppo;
+    const frase = (k === 'scadenza' && !swapECambio(rec)) ? '' : (t.intoppi && t.intoppi[k]) || '';
+    return `<div class="hint">${esc(frase || t.ritiroErrore)}</div>`;
+  }
+  if (rec.attesa && SWAP_FASI_RITIRO.has(swapFase(rec)))
+    return `<div class="hint">${esc(t.attesaConferma)}</div>`;
+  return '';
+}
 function cartaSwap(rec){
   const t = t3();
   return `<div class="swap-prev swap-carta" data-swap-id="${esc(rec.id)}">
@@ -841,7 +873,7 @@ function cartaSwap(rec){
     ${fatturaCambio(rec)}
     ${bitcoinDaMandare(rec)}
     ${rec.ricevi && rec.indirizzo ? `<div class="hint">${esc(t.ricevi(fmt(rec.ricevi)))} <span class="mono">${esc(swapCorto(rec.indirizzo, 8))}</span></div>` : ''}
-    ${rec.errore && !rec.spesoDa ? `<div class="hint">${esc(t.ritiroErrore)}</div>` : ''}
+    ${swapRigaRitiro(rec)}
     <div class="swap-da">${esc(t.eseguitoDa(swapNomeFornitore(swapDiChi(rec))))}</div>
   </div>`;
 }
@@ -1629,22 +1661,70 @@ async function swapRitira(rec){
        Barattolo, o il cassetto del fornitore per i cambi di prima */
     const c = swapParoleDi(rec);
     if (!f) throw new Error('fornitore assente');
-    if (!c || !c.parole) throw new Error('parole assenti');
+    if (!c || !c.parole) throw Object.assign(new Error('parole assenti'), {tipo: 'parole'});
     const fatto = await f.ritira(rec, c.parole);
     rec.ritiro = {txid: fatto.txid, cooperativo: fatto.cooperativo, quando: Date.now()};
     if (fatto.concluso) Object.assign(rec.ritiro, {concluso: true, sats: Number(fatto.sats) || 0});
     delete rec.errore;
     delete rec.spesoDa;
+    delete rec.attesa;
+    delete rec.intoppo;
   } catch(e){
-    rec.errore = String((e && e.message) || e).slice(0, 120);
+    /* (swap-ritiro-perche) aspettare la prima conferma non e' un errore */
+    const intoppo = swapIntoppoDi(e);
+    if (intoppo === 'attesa') {
+      rec.attesa = true;
+      delete rec.errore;
+      delete rec.intoppo;
+    } else {
+      rec.errore = String((e && e.message) || e).slice(0, 120);
+      rec.intoppo = intoppo;
+      delete rec.attesa;
+    }
     /* (swap-spesa) speso da un altro: lo si dice chiaro, non «riprovo» */
     if (e && e.tipo === 'speso') rec.spesoDa = String(e.txid || '');
     else delete rec.spesoDa;
   } finally {
     swapRitirando.delete(rec.id);
+    swapDiciIntoppo(rec);
     swapSalvaRecord(rec);
     swapRidisegnaDove(rec);
   }
+}
+/* (12 dic 2026, cantiere swap-ritiro-perche) che tipo di intoppo e' un
+   errore del ritiro: 'attesa' (la prima conferma, o la rete che non dice
+   l'altezza: si aspetta e basta), 'parole' (il telefono non ha le 12
+   parole dello swap), 'rete' (il telefono non raggiunge la rete: il
+   lockup non si legge, o una `fetch` che non parte), 'scadenza' (troppo
+   vicino: il segreto non esce piu'), 'altro'. */
+function swapIntoppoDi(e){
+  const tipo = e && e.tipo;
+  if (tipo === 'attesa' || tipo === 'scadenza' || tipo === 'parole' || tipo === 'rete') return tipo;
+  const msg = String((e && e.message) || e || '');
+  if (/failed to fetch|load failed|networkerror|network request failed/i.test(msg)) return 'rete';
+  return 'altro';
+}
+/* IL MOTIVO ALLO STAFF (12 dic 2026, cantiere swap-ritiro-perche, ok di
+   Andrea): del cambio libero il server sa gia' il biglietto; il telefono
+   gli dice il SOLO tipo dell'intoppo (niente parole, niente indirizzi,
+   niente messaggi), e solo quando cambia: se il cambio resta fermo coi
+   bitcoin pronti, l'avviso ai moderatori dice perche'. Risolto (l'attesa,
+   o il ritiro partito), il motivo si toglie. Un server muto non ferma
+   niente: si riprova al giro dopo. */
+function swapDiciIntoppo(rec){
+  if (!rec || !(Number(rec.cambio) > 0) || typeof intoppoCambioAlServer !== 'function') return;
+  const motivo = rec.errore ? String(rec.intoppo || 'altro') : '';
+  if (motivo === String(rec.intoppoDetto || '')) return;
+  const id = rec.id;
+  Promise.resolve(intoppoCambioAlServer(rec.cambio, motivo)).then(j => {
+    if (!j || !j.ok) return;
+    /* si riscrive il record di ADESSO, non quello di allora: nel frattempo
+       un giro puo' averci messo il ritiro */
+    const ora = swapLista().find(x => x.id === id);
+    if (!ora) return;
+    if (motivo) ora.intoppoDetto = motivo; else delete ora.intoppoDetto;
+    swapSalvaRecord(ora);
+  }, () => {});
 }
 function swapRiprendi(){ if (swapAcceso()) swapSorveglia(); }
 function swapRidisegnaDove(rec){

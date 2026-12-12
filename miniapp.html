@@ -28216,7 +28216,7 @@ function apriSwapDopoEntra(){
    sempre. La versione e' l'inizio dello sha256 dei due file (righe LF):
    la controlla `prove_swap_telefono`, cosi' un file cambiato non resta
    nella cache vecchia di un giorno. */
-const SWAP_TELEFONO_VER = '30261470d4';
+const SWAP_TELEFONO_VER = '925e52f552';
 const swapTelefonoPronto = () => typeof pannelloSwapTelefono === 'function';
 const SWAP_TIPI_FILE = ['boltz'];   // la lista chiusa, come sul server
 let swapTelefonoPromessa = null;
@@ -29037,6 +29037,20 @@ async function natoCambioAlServer(id, rec){
       headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
       body: JSON.stringify({swap_id: rec.id, impronta: rec.impronta,
         indirizzo: rec.lockupAddress, onchain: rec.onchainAmount})});
+    const j = await r.json().catch(() => null);
+    return r.ok && j ? j : null;
+  } catch(e) { return null; }
+}
+/* (12 dic 2026, cantiere swap-ritiro-perche) il SOLO tipo dell'intoppo
+   del ritiro ('parole', 'rete', 'scadenza', 'altro'; '' = risolto): se il
+   cambio resta fermo coi bitcoin pronti, l'avviso ai moderatori dice
+   perche'. null = non si e' potuto dire (si riprova al giro dopo). */
+async function intoppoCambioAlServer(id, motivo){
+  try {
+    const r = await fetch(`${API_BASE}/swap/cambio/${Number(id)}/intoppo`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json', 'X-Tg-Init-Data': authHdr()},
+      body: JSON.stringify({motivo: String(motivo || '')})});
     const j = await r.json().catch(() => null);
     return r.ok && j ? j : null;
   } catch(e) { return null; }

@@ -113,6 +113,13 @@ def annulla(c, chi, cid):
     return r.status_code, (r.json() if r.content else {})
 
 
+def intoppo(c, chi, cid, motivo):
+    banco.come(chi, admin=(chi == 999))
+    r = c.post(f"/api/swap/cambio/{cid}/intoppo", json={"motivo": motivo},
+               headers=TESTE[chi])
+    return r.status_code, (r.json() if r.content else {})
+
+
 def giro(c):
     srv = banco.SRV
     semina()
@@ -257,6 +264,26 @@ def giro(c):
     _, a = annulla(c, 999, ids[0])
     prova("un biglietto nato non si annulla", (False, "nato"),
           (a.get("ok"), a.get("motivo")))
+
+    print("\n[il motivo del ritiro fermo (12 dic 2026, swap-ritiro-perche)]")
+    codice, n = intoppo(c, 999, ids[0], "parole")
+    con = srv.db()
+    riga = con.execute("SELECT intoppo FROM cambi_liberi WHERE id=?", (ids[0],)).fetchone()
+    con.close()
+    prova("il telefono dice il tipo dell'intoppo del suo cambio nato, e si scrive",
+          (200, True, "parole"), (codice, n.get("ok"), riga[0]))
+    prova("...un tipo fuori dalla lista: «forma», e niente si scrive",
+          (False, "forma"), (lambda x: (x.get("ok"), x.get("motivo")))(
+              intoppo(c, 999, ids[0], "<b>boh</b>")[1]))
+    prova("...un biglietto non nato: no; il cambio di un altro: 404",
+          ((False, "annullato"), 404),
+          ((lambda x: (x.get("ok"), x.get("motivo")))(intoppo(c, 999, ids[4], "rete")[1]),
+           intoppo(c, 222, ids[0], "rete")[0]))
+    _, n = intoppo(c, 999, ids[0], "")
+    con = srv.db()
+    riga = con.execute("SELECT intoppo FROM cambi_liberi WHERE id=?", (ids[0],)).fetchone()
+    con.close()
+    prova("...risolto, il motivo si toglie", (True, ""), (n.get("ok"), riga[0]))
 
     print("\n[il biglietto di un altro]")
     srv.CAMBIO_LIBERO_SOLO_MODERATORI = False
