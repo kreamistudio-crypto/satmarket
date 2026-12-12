@@ -22241,7 +22241,13 @@ def _testo_via_euro(momento: str, dettaglio: str, nome: str = "",
         return (f"💶 <b>Il pagamento è pronto.</b> Tra poco ti diciamo dove "
                 f"mandare {quanto}.")
     if momento in ("garanzia_pagata", "recapito"):
+        # (12 dic 2026) la causale: la stessa parola della riga «Causale»
+        # nell'ordine (`VIA_EURO_CAUSALE`, miniapp.html), una parola neutra
+        # e vera perche' «bitcoin» o «crypto» fanno fermare il bonifico alla
+        # banca. Mai il codice dello scambio (bocciato), mai un nome. In USDT
+        # e nelle monete i traduttori la tolgono (`P2P_USDT_FRASI`)
         return (f"💶 <b>Manda {quanto}:</b> i dati sono nell'ordine. "
+                "Come causale scrivi «Pagamento». "
                 "Poi tocca «Ho inviato gli euro»."
                 + (f"\n\n⏱ Hai {_durata_detta_p2p(int(minuti) * 60)}: "
                    + VIA_EURO_RISCHIO if minuti else ""))
@@ -84293,6 +84299,8 @@ def _p2p_leve() -> dict:
 # «euro», «€», «bonifico» e «conto» nel risultato: una frase nuova che
 # sfugge la fa diventare rossa.
 P2P_USDT_FRASI = (
+    # (12 dic 2026) la causale di $₿aratto e' dei soldi veri: in USDT non c'e'
+    (" Come causale scrivi «Pagamento».", ""),
     ("Se non li vedi ancora aspetta pure — un bonifico può metterci fino a "
      "un giorno lavorativo — e libera solo quando ci sono davvero.",
      "Controlla che siano arrivati sulla rete giusta, con l'id della "
@@ -84440,6 +84448,7 @@ P2P_COIN_MEMO = {"GRAM (TON)": "memo", "XRP (XRP Ledger)": "tag"}
 P2P_COIN_FRASI = (
     (P2P_USDT_FRASI[0][0], P2P_USDT_FRASI[0][1]),
     (P2P_USDT_FRASI[1][0], P2P_USDT_FRASI[1][1]),
+    (P2P_USDT_FRASI[2][0], P2P_USDT_FRASI[2][1]),
     ("sul tuo conto", "sul tuo wallet"),
     ("il tuo conto", "il tuo wallet"),
     ("Controlla il conto", "Controlla il tuo wallet"),
