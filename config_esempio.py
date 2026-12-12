@@ -1758,6 +1758,12 @@ SALVADANAIO_SCONTO_PERCENTO = 0.5
 # «Solo a chi vende»): Barattolo tiene la sola meta' di chi paga in euro,
 # come nello scambio P2P. False = le due meta' meno lo sconto qui sopra
 SALVADANAIO_VENDE_GRATIS = True
+# L'ACQUISTO DIVISO (12 dic 2026, Andrea: «max 2 salvadanai, sicurezza»):
+# quando nessun salvadanaio basta da solo, $₿aratto ne unisce DUE (Lightning
+# e on-chain) e chi compra manda una parte a ciascuno; i sats passano
+# all'acquisto solo quando tutte e due le parti sono confermate. False =
+# un salvadanaio vende solo se ha da solo tutti i sats
+SALVADANAIO_DIVISO = True
 # quanti ritiri al giorno puo' fare una persona (le commissioni di rete
 # dei ritiri le paga il portafoglio); 0 = nessun limite
 SALVADANAIO_RITIRI_AL_GIORNO = 5

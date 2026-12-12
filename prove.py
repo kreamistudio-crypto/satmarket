@@ -41027,7 +41027,8 @@ def prove_influencer_mai_rimetterci():
         return c
 
     amb = {"sqlite3": _sq, "time": time, "db": db}
-    for nome in ("conto_influencer", "_tabelle_salvadanaio", "_tabelle_salvadanaio_oc",
+    for nome in ("conto_influencer", "_salvadanaio_parti_tabella",
+                 "_tabelle_salvadanaio", "_tabelle_salvadanaio_oc",
                  "_colonna_txid_usdt", "_colonne_guadagno", "_tabelle_riacquisto",
                  "_colonne_salvadanaio_2di3"):
         exec(pezzo(nome), amb)
@@ -63716,6 +63717,8 @@ LEVE_NEL_LIBRO = {
     "SALVADANAIO_RICARICA": "LA RICARICA CON UN TOCCO",
     "SALVADANAIO_RICARICA_MIN": "LA RICARICA CON UN TOCCO",
     "SALVADANAIO_PARACADUTE": "IL PARACADUTE DEL SALVADANAIO",
+    # l'acquisto diviso fra due salvadanai (12 dic 2026)
+    "SALVADANAIO_DIVISO": "L'ACQUISTO DIVISO FRA DUE SALVADANAI",
     "AUTO_SBLOCCO_ATTIVO": "Oggi i sats non partono da soli",
     "CODICI_UNO_ALLA_VOLTA": "si aprono uno alla volta",
     # vendere
@@ -233692,7 +233695,7 @@ console.log(JSON.stringify(r));
           rv.index("+ viaEuroRigaTempo(o)") < rv.index("onclick=\"viaEuroContinua()\"")
           and "rigaTempoPagareScambioP2P({stato: 'attivo', lato: 'compro', pagaEntro: 0," in rt
           and "if (!min || typeof rigaTempoPagareScambioP2P !== 'function') return '';" in rt
-          and "minutiPagareOrdineP2P : null,\n                          carrello ? null : viaEuroSconto(), viaEuroPriorita) : null)" in mini
+          and "minutiPagareOrdineP2P : null,\n                          carrello ? null : viaEuroSconto(), viaEuroPriorita) : null;" in mini
           and "'Avrai <b>' + minutiPagareDetteP2P(min) + '</b> per inviare gli euro: il tempo parte quando chi vende ti dice dove mandarli.'" in mini)
 
     # --- i franchi: la valuta dal fuso, la scelta a mano, le parole ---------
@@ -233761,7 +233764,7 @@ console.log(JSON.stringify(r));
           and "valuta, viaEuroMetodiDi(valuta)," in off
           and "if (valuta === 'EUR' && myViaEuroMax > 0 && o.euro > myViaEuroMax) return null;" in off
           and "const lnOk = !(myViaEuroTettoSats > 0 && sats > myViaEuroTettoSats);" in off
-          and "(lnOk ? viaEuroScelta(" in off
+          and "let oLn = lnOk ? viaEuroScelta(" in off
           and "const VIA_EURO_METODI_CHF = ['TWINT', 'Revolut'];" in mini
           and 'profilo["via_euro_tetto_sats"] = int(GIROCONTO_TETTO_SATS or 0)' in srv
           and "myViaEuroTettoSats = Math.max(0, Math.floor(Number(me.via_euro_tetto_sats) || 0));" in mini)
@@ -234992,7 +234995,7 @@ console.log(JSON.stringify({casi, provaE, minimi}));
     prova("lo sconto passa solo da Lightning: l'on-chain dello Sbaratto non lo "
           "riceve", True,
           # (7 dic 2026, sbaratto-usdt) il corpo e' in `viaEuroOffertaIn`
-          "viaEuroSconto(), viaEuroPriorita) : null)" in _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
+          "viaEuroSconto(), viaEuroPriorita) : null;" in _fn_js(mini, "function viaEuroOffertaIn(sats, valuta){")
           and "viaEuroSconto" not in _fn_js(mini, "function viaEuroOffertaOc(sats, valuta, perSat, fee, vc){"))
     sp = _fn_js(mini, "function sbarattoPct(l){")
     prova("lo sconto solo a chi vede «Non hai sats?», mai sui miei annunci; il "
@@ -237367,6 +237370,8 @@ def prove_salvadanaio():
             # il banco fa tanti acquisti con la stessa persona (COMP): la
             # guardia di un acquisto vivo alla volta ha la sua prova a parte
             "SALVADANAIO_ACQUISTI_VIVI_MAX": 0,
+            # l'acquisto diviso (12 dic 2026): acceso come di serie
+            "SALVADANAIO_DIVISO": True, "SALVADANAIO_PARTI_MAX": 2, "SALVADANAIO_PARTE_MIN": 10,
             # il salvadanaio ON-CHAIN (7 dic 2026) ha le sue prove in
             # `prove_salvadanaio_onchain`: qui non c'e' (niente chiave)
             "salvadanaio_oc_per": lambda t: False, "salvadanaio_oc_attivo": lambda: False,
@@ -238162,9 +238167,10 @@ console.log(JSON.stringify(r));
           "stesso tratto senza await, e se il saldo non basta piu' l'ordine non nasce",
           True,
           cp.index("sd_prep = salvadanaio_prepara(") < cp.index("inv = await crea_invoice_escrow(")
-          < cp.index("if sd_prep and not salvadanaio_blocca(con, sd_prep, ordine_id, user[\"id\"]):")
-          and "await" not in cp[cp.index("if sd_prep and not salvadanaio_blocca("):
-                                cp.index("    con.commit()\n    con.close()\n    if sd_prep:")]
+          # (12 dic 2026) le due parti di un acquisto diviso: tutte o nessuna
+          < cp.index("if sd_prep and not salvadanaio_blocca_tutte(con, [sd_prep, sd_prep2],")
+          and "await" not in cp[cp.index("if sd_prep and not salvadanaio_blocca_tutte("):
+                                cp.index("    con.commit()\n    con.close()\n    for p_sd in (sd_prep, sd_prep2):")]
           and "            con.rollback()\n            con.close()\n"
               "            raise HTTPException(409, \"Questa offerta non c'è più: riprova\")" in cp)
     prova("compra: la fattura del deposito vive quanto serve, l'ordine rifatto "
@@ -238211,7 +238217,8 @@ console.log(JSON.stringify(r));
           "chiedono tutti e due", True,
           "\nSALVADANAIO_ACQUISTI_VIVI_MAX = 1\n" in srv
           and "if salvadanaio_troppi_vivi(con, compratore):" in pezzo("salvadanaio_prepara")
-          and "if salvadanaio_troppi_vivi(con, compratore):" in pezzo("salvadanaio_blocca"))
+          # (12 dic 2026) ...senza contare la prima parte dello stesso ordine
+          and "if salvadanaio_troppi_vivi(con, compratore, tranne=ordine_id):" in pezzo("salvadanaio_blocca"))
 
 
     # --- 11) LA PAGINA -------------------------------------------------------
@@ -238363,19 +238370,21 @@ console.log(JSON.stringify([r(), r({commissione_tua: 0.5}), r({acceso: true, sal
           # (9 dic 2026, sera) nel carrello senza lo sconto di chi vende
           and "{metodo: 'giroconto', sats_giroconto: viaEuroSats - (set ? 0 : sconto)," in cont
           # (10 dic 2026) in moneta gli euro interi e la cifra in moneta
-          and "salvadanaio: viaEuroSdId(s.id), metodo_euro: s.metodo}, viaEuroSdCifre(s));" in cont
+          and "salvadanaio: viaEuroSdId(s.id), metodo_euro: s.metodo}, viaEuroSdCifre(s)," in cont
           and "eseguiPresaP2P" not in cont and "openOrder(d.ordine_id)" in cont)
     prova("«Ho inviato gli euro» di un ordine del salvadanaio va al server, e "
           "mapOrder porta il campo", True,
           "if (typeof viaEuroSdOrdine === 'function' && viaEuroSdOrdine(id)) return viaEuroHoPagatoSd(id);"
           in _fn_js(mini, "function viaEuroHoPagato(){")
-          and "`${API_BASE}/salvadanaio/inviato/${n}`" in _fn_js(mini, "function viaEuroHoPagatoSd(id){")
+          # (12 dic 2026) ...di un acquisto diviso con la sua parte
+          and "`${API_BASE}/salvadanaio/inviato/${n}${k ? '?parte=' + k : ''}`" in _fn_js(mini, "function viaEuroHoPagatoSd(id){")
           and "    salvadanaio: o.salvadanaio || null,\n" in _fn_js(mini, "function mapOrder(o){"))
     pezzi = "\n".join(_fn_js(mini, f) for f in (
         "function viaEuroPriorita(o){", "function euroBloccoAutoP2P(o){",
         "function viaEuroSdId(id){", "function viaEuroSdOrdine(id){", "function sdRigheFasce(riga, x){",
         "function viaEuroOrdiniSd(offerte, sats){",
-        "function viaEuroSdRigaDi(o){", "function viaEuroSdRiga(id){",
+        "function viaEuroSdRigaDi(o){", "function viaEuroSdRigaParte(o, s, id){",
+        "function viaEuroStatoParti(stati){", "function viaEuroSdRiga(id){",
         "function viaEuroScambioDellOrdine(id){", "function viaEuroPagatoOrdine(id){",
         "function viaEuroCadutoDellOrdine(id){", "function viaEuroPasso(o){",
         "function recapitoEuroArrivatoP2P(o){",
@@ -239379,6 +239388,417 @@ console.log(JSON.stringify(r));
     # riquadro della pausa (la foto approvata da Andrea)
     prova("...e sta subito sotto i sats pronti, sopra le tasche", True,
           "const tasche = sdEroeHTML(s, lnSi, oc) + sdPausaHTML(s) + sdGuadagnoHTML(s) + (lnSi" in mini)
+
+    # --- 17) L'ACQUISTO DIVISO (12 dic 2026, Andrea: «max 2 salvadanai,
+    # sicurezza, non complichiamoci la vita»): nessun salvadanaio basta da
+    # solo, chi compra paga due recapiti, il deposito e' UNO e parte solo
+    # quando tutte e due le parti sono confermate ----------------------------
+    def diviso_banco(sorgente=blocco, sats=(60_000, 60_000)):
+        x = banco(sorgente)
+        x.imposta()
+        x.imposta(TERZO)
+        x.versa(sats[0])
+        x.versa(sats[1], tg=TERZO)
+        return x
+
+    def diviso(x, oid, s1=55_000, s2=45_000, conti=(1, 2), compratore=COMP, prima=None):
+        """Nasce un ordine pagato da DUE salvadanai, come fa `compra`:
+        prepara le due parti, guarda che nessuno basti da solo, blocca
+        tutte o nessuna. Torna gli id dei due impegni, o il no."""
+        a = x.amb
+        bolt = x.fattura(s1 + s2, f"lnbc-ordine-{oid}")
+        x.con.execute("INSERT INTO ordini(id, stato, payment_hash, invoice, cassaforte, "
+                      "compratore_id) VALUES(?,?,?,?,?,?)",
+                      (oid, "creato", x.fatture[bolt][0], bolt, "nodo", compratore))
+        try:
+            p = [a["salvadanaio_prepara"](x.con, c, compratore, s, a["salvadanaio_euro"](
+                s, x.fee[0], 2, x.cambio[0]), "SEPA Instant", x.fee[0], a["cambio_noto_ora"])
+                for c, s in zip(conti, (s1, s2))]
+        except _HTTPExc as e:
+            return (e.status_code, e.detail)
+        if a["salvadanaio_parti_giuste"](p) or a["salvadanaio_uno_basta"](x.con, p, s1 + s2,
+                                                                         x.fee[0]):
+            return "no"
+        if prima:
+            prima(x)
+        if not a["salvadanaio_blocca_tutte"](x.con, p, oid, compratore):
+            x.con.rollback()
+            return False
+        x.con.commit()
+        return [r[0] for r in x.con.execute("SELECT id FROM salvadanaio_impegni WHERE "
+                                            "ordine_id=? ORDER BY parte", (oid,))]
+
+    b = diviso_banco()
+    amb = b.amb
+    prova("il `rif` del registro: la prima parte come prima, la seconda col suo numero",
+          ["b:45", "b:45", "b:45:2", "b:45"],
+          [amb["salvadanaio_rif"]("b", 45, 1), amb["salvadanaio_rif"]("b", 45, None),
+           amb["salvadanaio_rif"]("b", 45, 2), amb["salvadanaio_rif"]("b", 45, "x")])
+
+    def parte(conto, vend, euro=40, fiat="EUR"):
+        return {"conto": {"id": conto}, "venditore": vend, "euro": euro, "fiat": fiat}
+    giuste = amb["salvadanaio_parti_giuste"]
+    prova("le parti stanno insieme: una sola o due giuste si'; tre, lo stesso conto, "
+          "la stessa persona, monete diverse, una crypto, una parte sotto i 10 € no",
+          ["", "", "troppe parti", "due parti dallo stesso salvadanaio",
+           "due parti dallo stesso salvadanaio", "parti in monete diverse",
+           "in crypto l'acquisto non si divide", "una parte sotto il minimo", ""],
+          [giuste([parte(1, VEND)]), giuste([parte(1, VEND), parte(2, TERZO)]),
+           giuste([parte(1, VEND), parte(2, TERZO), parte(3, ADMIN)]),
+           giuste([parte(1, VEND), parte(1, TERZO)]),
+           giuste([parte(1, VEND), parte(2, VEND)]),
+           giuste([parte(1, VEND), parte(2, TERZO, fiat="CHF")]),
+           giuste([parte(1, VEND, fiat="ETH"), parte(2, TERZO, fiat="ETH")],
+                  fiat_coin=lambda f: f == "ETH"),
+           giuste([parte(1, VEND), parte(2, TERZO, euro=9)]),
+           giuste([parte(1, VEND), parte(2, TERZO, euro=10)])])
+    amb["SALVADANAIO_DIVISO"] = False
+    prova("...a leva spenta due parti sono sempre un no", "l'acquisto diviso e' spento",
+          giuste([parte(1, VEND), parte(2, TERZO)]))
+    amb["SALVADANAIO_DIVISO"] = True
+    seconda = amb["salvadanaio_sats_seconda"]
+
+    def storta(v):
+        try:
+            seconda(v, 100_000)
+            return "passa"
+        except ValueError:
+            return "no"
+    prova("i sats della seconda parte dal telefono: un intero fra 1 e il totale escluso",
+          [0, 40_000, "no", "no", "no", "no", "no", "no"],
+          [seconda(None, 100_000), seconda({"sats": 40_000}, 100_000), storta([1]),
+           storta({"sats": True}), storta({"sats": 0}), storta({"sats": 100_000}),
+           storta({"sats": "4"}), storta({"sats": 4.5})])
+    stato_parti = amb["salvadanaio_stato_parti"]
+    prova("a che punto sono le parti: pronte, aspetta, caduta",
+          ["pronte", "pronte", "aspetta", "aspetta", "caduta", "caduta"],
+          [stato_parti([{"stato": "confermato"}, {"stato": "confermato"}]),
+           stato_parti([{"stato": "pagato"}, {"stato": "confermato"}]),
+           stato_parti([{"stato": "confermato"}, {"stato": "inviato"}]),
+           stato_parti([{"stato": "disputa"}, {"stato": "confermato"}]),
+           stato_parti([{"stato": "confermato"}, {"stato": "liberato"}]),
+           stato_parti([{"stato": "attesa"}, {"stato": "annullato"}])])
+
+    # chi basta da solo non si divide
+    b.versa(50_000)
+    prova("se un salvadanaio basta da solo l'acquisto NON si divide (il server "
+          "lo controlla, non il telefono)", "no", diviso(b, 70))
+    rotto = blocco.replace("    return any(salvadanaio_sats_max(salvadanaio_saldo(con, p[\"venditore\"]), fee)",
+                           "    return False and any(salvadanaio_sats_max(salvadanaio_saldo(con, p[\"venditore\"]), fee)", 1)
+    if rotto == blocco:
+        prova("controprova di «uno basta»: il pezzo da rompere c'e'", True, False)
+    else:
+        xr = diviso_banco(rotto)
+        xr.versa(50_000)
+        prova("controprova: senza il controllo del server, chi basta da solo verrebbe "
+              "diviso lo stesso", True, isinstance(diviso(xr, 70), list))
+    b = diviso_banco()
+    amb = b.amb
+    prova("...lo stesso salvadanaio due volte non si divide", "no",
+          diviso(b, 71, conti=(1, 1)))
+    prova("...e nessuno dei due no ha bloccato un sat", [60_000, 60_000, 0],
+          [b.saldo(), b.saldo(TERZO), b.bloccati()])
+    ids = diviso(b, 72)
+    prova("due salvadanai che da soli non bastano: nasce l'acquisto diviso, i sats "
+          "si bloccano su TUTTI E DUE (deposito + commissione di ognuno), il "
+          "registro con due `rif` diversi",
+          [2, [1, 2], ["attesa", "attesa"], 60_000 - 56_045, 60_000 - 45_855,
+           ["b:72", "b:72:2"]],
+          [len(ids), [b.imp(n)["parte"] for n in ids], [b.imp(n)["stato"] for n in ids],
+           b.saldo(), b.saldo(TERZO),
+           [r[0] for r in b.con.execute("SELECT rif FROM salvadanaio_movimenti WHERE "
+                                        "tipo='blocco' ORDER BY id")]])
+    righe = [{"id": 72, "compratore_id": COMP}]
+    amb["salvadanaio_di_ordini"](b.con, righe, COMP)
+    prova("...chi compra vede le due parti, coi due recapiti", [2, [1, 2], True],
+          [len(righe[0]["salvadanaio"]["parti"]),
+           [p["parte"] for p in righe[0]["salvadanaio"]["parti"]],
+           all(p["recapito"] for p in righe[0]["salvadanaio"]["parti"])])
+
+    # tutte o nessuna: la seconda non passa piu' (un ritiro nel frattempo)
+    def tutte_o_nessuna(sorgente=blocco):
+        x = diviso_banco(sorgente)
+        r = diviso(x, 73, prima=lambda y: y.amb["_salvadanaio_movimento"](
+            y.con, TERZO, -40_000, "ritiro", "r:prova"))
+        return [r, x.saldo(), x.con.execute("SELECT COUNT(*) FROM salvadanaio_impegni")
+                .fetchone()[0]]
+    prova("tutte o nessuna: se la seconda parte non si blocca piu', anche la prima "
+          "torna indietro (niente impegno, niente sats fermi)",
+          [False, 60_000, 0], tutte_o_nessuna())
+    rotto = blocco.replace("    return all(salvadanaio_blocca(con, p, ordine_id, compratore, "
+                           "parte=i + 1)\n               for i, p in enumerate(vere))",
+                           "    [salvadanaio_blocca(con, p, ordine_id, compratore, parte=i + 1)"
+                           "\n     for i, p in enumerate(vere)]\n    return True", 1)
+    prova("controprova: con un blocco che non guarda l'esito, la prima parte resta "
+          "bloccata da sola", True,
+          tutte_o_nessuna(rotto) != [False, 60_000, 0] if rotto != blocco
+          else "il pezzo da rompere non c'e' piu'")
+
+    # un acquisto vivo alla volta: la seconda parte dello stesso non conta
+    def vivi(sorgente=blocco):
+        x = diviso_banco(sorgente)
+        x.amb["SALVADANAIO_ACQUISTI_VIVI_MAX"] = 1
+        r = diviso(x, 74)
+        return [isinstance(r, list), x.amb["salvadanaio_troppi_vivi"](x.con, COMP, tranne=74),
+                x.amb["salvadanaio_troppi_vivi"](x.con, COMP)]
+    prova("a un acquisto vivo alla volta le due parti dello stesso ordine sono UN "
+          "acquisto: la seconda si blocca, un altro ordine resta un no",
+          [True, False, True], vivi())
+    rotto = blocco.replace("if salvadanaio_troppi_vivi(con, compratore, tranne=ordine_id):",
+                           "if salvadanaio_troppi_vivi(con, compratore):", 1)
+    prova("controprova: se la prima parte contasse come un altro acquisto, il "
+          "diviso non nascerebbe mai", False,
+          vivi(rotto)[0] if rotto != blocco else "il pezzo da rompere non c'e' piu'")
+
+    # la tabella di produzione si rifa' una volta: righe, id e contatore
+    def tabella_vecchia(con):
+        con.execute("CREATE TABLE salvadanaio_impegni(id INTEGER PRIMARY KEY AUTOINCREMENT,"
+                    " ordine_id INTEGER UNIQUE NOT NULL, venditore_tg INTEGER NOT NULL,"
+                    " stato TEXT)")
+        con.executemany("INSERT INTO salvadanaio_impegni(id, ordine_id, venditore_tg, stato) "
+                        "VALUES(?,?,?,?)", [(3, 40, VEND, "pagato"), (9, 41, TERZO, "attesa")])
+        con.execute("DELETE FROM salvadanaio_impegni WHERE id=9")
+        con.execute("INSERT INTO salvadanaio_impegni(id, ordine_id, venditore_tg, stato) "
+                    "VALUES(5, 42, ?, 'inviato')", (VEND,))
+        con.commit()
+    vc = _sq.connect(":memory:")
+    tabella_vecchia(vc)
+    amb["_salvadanaio_parti_tabella"](vc, "salvadanaio_impegni", "ordine_id")
+    amb["_salvadanaio_parti_tabella"](vc, "salvadanaio_impegni", "ordine_id")
+    vc.execute("INSERT INTO salvadanaio_impegni(ordine_id, parte, venditore_tg, stato) "
+               "VALUES(42, 2, TERZO_, 'attesa')".replace("TERZO_", str(TERZO)))
+    nuovo_id = vc.execute("SELECT MAX(id) FROM salvadanaio_impegni").fetchone()[0]
+    try:
+        vc.execute("INSERT INTO salvadanaio_impegni(ordine_id, parte, venditore_tg) "
+                   "VALUES(42, 2, 1)")
+        doppia = "passa"
+    except _sq.IntegrityError:
+        doppia = "no"
+    prova("la tabella di prima si rifa' una volta sola: le righe e gli id restano "
+          "(tutte parte 1), il contatore non ridà un id gia' dato (anche cancellato), "
+          "una seconda parte entra, la stessa parte due volte no",
+          [[(3, 40, 1, "pagato"), (5, 42, 1, "inviato")], 10, "no", False],
+          [[tuple(r) for r in vc.execute("SELECT id, ordine_id, parte, stato FROM "
+                                          "salvadanaio_impegni WHERE id<10 ORDER BY id")],
+           nuovo_id, doppia,
+           "UNIQUE NOT NULL" in vc.execute("SELECT sql FROM sqlite_master WHERE "
+                                           "name='salvadanaio_impegni'").fetchone()[0]])
+
+    # il giro felice: due «Ho inviato», due «Ho ricevuto», UN deposito
+    def felice(sorgente=blocco):
+        x = diviso_banco(sorgente)
+        a = x.amb
+        i1, i2 = diviso(x, 76)
+        r = {}
+        r["altro"] = x.come(TERZO, a["salvadanaio_inviato"], 76, {}, "", "", 2)
+        x.come(COMP, a["salvadanaio_inviato"], 76, {}, "", "", 2)
+        r["dopo_2"] = [x.imp(i1)["stato"], x.imp(i2)["stato"],
+                       [m[1]["chat_id"] for m in x.bot if m[0] == "sendMessage"]]
+        x.come(COMP, a["salvadanaio_inviato"], 76, {}, "", "")
+        x.tocco(TERZO, f"ok:{i1}")              # il tasto dell'altro: niente
+        x.tocco(VEND, f"ok:{i1}")
+        r["una_conferma"] = [x.imp(i1)["stato"], x.imp(i2)["stato"], len(x.uscite)]
+        x.giro()
+        r["giro_aspetta"] = len(x.uscite)
+        x.tocco(TERZO, f"ok:{i2}")
+        r["tutte"] = [len(x.uscite), x.uscite[0]["sats"] if x.uscite else 0,
+                      x.uscite[0]["riga"] if x.uscite else None,
+                      x.imp(i1)["stato"], x.imp(i2)["stato"], x.incassati, x.ord(76),
+                      [t for t in x.avvisi if t == (COMP, "via-euro:concluso")],
+                      x.saldo(), x.saldo(TERZO), x.bloccati(), x.bloccati(TERZO)]
+        x.tocco(TERZO, f"ok:{i2}")
+        x.tocco(VEND, f"ok:{i1}")
+        x.giro()
+        r["mai_due"] = len(x.uscite)
+        return r, i1
+    r, i1 = felice()
+    prova("«Ho inviato» della parte 2 di un altro non conta", 404, r["altro"][0])
+    prova("«Ho inviato la parte 2»: solo quella passa a 'inviato', e il messaggio "
+          "va a chi vende QUELLA parte", ["attesa", "inviato", [TERZO]], r["dopo_2"])
+    prova("la prima parte confermata da sola non paga niente (aspetta l'altra), "
+          "neanche col giro", [["confermato", "inviato", 0], 0],
+          [r["una_conferma"], r["giro_aspetta"]])
+    prova("tutte e due confermate: UN pagamento al deposito, con la SOMMA dei sats, "
+          "dalla riga della prima parte; tutte e due pagate, l'ordine incassato, "
+          "chi compra avvisato UNA volta, i saldi fermi e niente resta bloccato",
+          [1, 100_000, ("salvadanaio_impegni", i1, "salvadanaio"), "pagato", "pagato",
+           [76], "locked", [(COMP, "via-euro:concluso")], 60_000 - 56_045, 60_000 - 45_855,
+           0, 0], r["tutte"])
+    prova("...e tocchi in piu' o giri in piu' non pagano due volte", 1, r["mai_due"])
+    rotto = blocco.replace("            if come != \"pronte\":\n                return False\n",
+                           "", 1)
+    prova("controprova: senza l'attesa delle parti, la prima conferma paga da sola",
+          True, felice(rotto)[0]["una_conferma"][2] > 0 if rotto != blocco
+          else "il pezzo da rompere non c'e' piu'")
+
+    # la parte 2 non arriva entro l'ora, la 1 si': decidono i moderatori
+    def manca_la_seconda(sorgente=blocco):
+        x = diviso_banco(sorgente)
+        a = x.amb
+        i1, i2 = diviso(x, 77)
+        x.come(COMP, a["salvadanaio_inviato"], 77, {}, "", "")
+        x.tocco(VEND, f"ok:{i1}")
+        x.ora[0] += a["SALVADANAIO_INVIO_S"] + 5
+        x.giro()
+        return x, i1, i2
+    x, i1, i2 = manca_la_seconda()
+    prova("parte 1 mandata e confermata, parte 2 non mandata entro l'ora: la 2 va "
+          "ai moderatori (regola approvata da Andrea), l'ordine non si annulla, "
+          "niente si paga, i sats restano fermi",
+          ["confermato", "disputa", "creato", 0, 56_045, 45_855, True],
+          [x.imp(i1)["stato"], x.imp(i2)["stato"], x.ord(77), len(x.uscite),
+           x.bloccati(), x.bloccati(TERZO),
+           any("acquisto diviso" in t for t, _k in x.admin)])
+    rotto = blocco.replace("                if _salvadanaio_altra_mandata(i):",
+                           "                if False:", 1)
+    prova("controprova: senza la regola, la parte 2 si annullerebbe e con lei l'ordine "
+          "(gli euro della parte 1 gia' mandati)", "annullato",
+          manca_la_seconda(rotto)[0].ord(77) if rotto != blocco
+          else "il pezzo da rompere non c'e' piu'")
+    # ...i moderatori liberano la parte 2: la 1, confermata, non si chiude piu'
+    x.tocco(ADMIN, f"libera:{i2}")
+    x.giro()
+    prova("...i moderatori liberano la parte 2: i suoi sats tornano, e la parte 1 "
+          "confermata va ai moderatori (l'acquisto non si chiude), senza pagare",
+          ["liberato", 0, "disputa", 0, True],
+          [x.imp(i2)["stato"], x.bloccati(TERZO), x.imp(i1)["stato"], len(x.uscite),
+           any("è caduta" in t for t, _k in x.admin)])
+
+    # nessuna delle due mandata entro l'ora: si annulla tutto, un avviso solo
+    x = diviso_banco()
+    i1, i2 = diviso(x, 78)
+    x.ora[0] += x.amb["SALVADANAIO_INVIO_S"] + 5
+    x.giro()
+    prova("nessuna parte mandata entro l'ora: tutte e due liberate, l'ordine "
+          "annullato, chi compra avvisato UNA volta, i saldi tornano interi",
+          ["liberato", "liberato", "annullato", 1, 60_000, 60_000, 0],
+          [x.imp(i1)["stato"], x.imp(i2)["stato"], x.ord(78),
+           sum(1 for t in x.avvisi if t == (COMP, "via-euro:annullato")),
+           x.saldo(), x.saldo(TERZO), x.bloccati() + x.bloccati(TERZO)])
+
+    # il giorno dei moderatori conta dall'ULTIMA conferma
+    def giorno(sorgente=blocco):
+        x = diviso_banco(sorgente)
+        a = x.amb
+        i1, i2 = diviso(x, 79)
+        x.come(COMP, a["salvadanaio_inviato"], 79, {}, "", "")
+        x.come(COMP, a["salvadanaio_inviato"], 79, {}, "", "", 2)
+        x.tocco(VEND, f"ok:{i1}")
+        x.ora[0] += a["SALVADANAIO_MODERATORI_S"] - 60
+        x.esiti.append("muto")                   # il passaggio non parte subito
+        x.tocco(TERZO, f"ok:{i2}")
+        x.ora[0] += 400
+        x.giro()
+        return [x.imp(i1)["stato"], x.imp(i2)["stato"], len(x.uscite)]
+    prova("la prima confermata un giorno fa, la seconda adesso: il giorno dei "
+          "moderatori conta dall'ultima, e il giro riprova a pagare",
+          ["pagato", "pagato", 1], giorno())
+    rotto = blocco.replace(
+        "elif adesso - _salvadanaio_conferma_ultima(\n"
+        "                        i, \"salvadanaio_impegni\", \"ordine_id\", adesso) "
+        "> SALVADANAIO_MODERATORI_S:",
+        "elif adesso - int(i[\"confermato_il\"] or adesso) > SALVADANAIO_MODERATORI_S:", 1)
+    prova("controprova: contando dalla prima conferma, la prima parte andrebbe ai "
+          "moderatori senza pagare", True,
+          giorno(rotto) != ["pagato", "pagato", 1] if rotto != blocco
+          else "il pezzo da rompere non c'e' piu'")
+
+    # le sentinelle: la cassa lega la seconda parte e non da' lo sconto
+    compra_src = pezzo("compra")
+    prova("`compra`: la seconda parte solo col salvadanaio e a leva accesa, mai lo "
+          "sconto $₿aratto su un acquisto diviso, il server guarda che nessuno "
+          "basti da solo, blocco di tutte e due nello stesso colpo",
+          [True, True, True, True],
+          ['sd2 = d.get("salvadanaio2") if salvadanaio else None' in compra_src,
+           "if pct_sb and salvadanaio and sd2 is None" in compra_src,
+           "salvadanaio_uno_basta(" in compra_src,
+           "if sd_prep and not salvadanaio_blocca_tutte(con, [sd_prep, sd_prep2]," in compra_src])
+
+    # la cassa, in node: chi si unisce e come si sceglie
+    js = ("let sdDiviso = true, sdParteMin = 10;\nconst VIA_EURO_METODI = ['SEPA Instant', 'TWINT'];\n"
+          "let viaEuroNonHo = [];\nconst VIA_EURO_MINUTI_SERIE = 30;\n"
+          "const esc = x => String(x);\nconst viaEuroSegno = o => '€';\n"
+          "const viaEuroMonetaCoin = f => f === 'ETH' ? {decimali: 6} : null;\n"
+          "const sdRigheFasce = (riga, x) => [riga];\n"
+          "const viaEuroScelta = (righe, s, perSat, fee) => ({euro: Math.ceil(s * perSat * (1 + fee / 2 + righe[0].premium / 100))});\n"
+          + _riga_js(mini, "const VIA_EURO_SOGLIA_SD = ")
+          + _fn_js(mini, "function viaEuroSdId(id){") + _fn_js(mini, "function viaEuroSoId(id){")
+          + _fn_js(mini, "function viaEuroSdDiviso(offerte, sats, perSat, fee, valuta, metodiOk, oc){")
+          + _fn_js(mini, "function viaEuroConDiviso(o, d){")
+          + _fn_js(mini, "function viaEuroPartiTesto(o){")
+          + _fn_js(mini, "function viaEuroDivisoBox(o){")
+          + _fn_js(mini, "function viaEuroStatoParti(stati){") + r"""
+const P = 0.001;   // 1 sat = 0,001 €
+const off = (id, smax, premio, fiat, metodi) => ({id: id, sats_max: smax, premio: premio,
+  fiat: fiat || 'EUR', metodi: metodi || ['SEPA Instant']});
+const due = [off('sd1', 60000, 3), off('sd2', 50000, 1)];
+const r = {};
+const d = viaEuroSdDiviso(due, 100000, P, 0.02, 'EUR', null, false);
+r.base = d && [d.id, d.parti.map(p => [p.conto, p.sats, p.euro]), d.euro, Math.round(d.premium * 100) / 100];
+r.uno = viaEuroSdDiviso(due.concat([off('sd3', 100000, 9)]), 100000, P, 0.02, 'EUR', null, false);
+r.solo = viaEuroSdDiviso([off('sd1', 60000, 3)], 100000, P, 0.02, 'EUR', null, false);
+r.nonBastano = viaEuroSdDiviso([off('sd1', 30000, 3), off('sd2', 30000, 1)], 100000, P, 0.02, 'EUR', null, false);
+r.moneta = viaEuroSdDiviso(due, 100000, P, 0.02, 'CHF', null, false);
+r.crypto = viaEuroSdDiviso([off('sd1xeth', 60000, 3, 'ETH'), off('sd2xeth', 50000, 1, 'ETH')], 100000, P, 0.02, 'ETH', null, false);
+r.alan = viaEuroSdDiviso([Object.assign(off('sd1', 60000, 3), {euro_max: 50}), off('sd2', 50000, 1)], 100000, P, 0.02, 'EUR', null, false);
+r.metodo = viaEuroSdDiviso([off('sd1', 60000, 3, 'EUR', ['Satispay']), off('sd2', 50000, 1)], 100000, P, 0.02, 'EUR', null, false);
+r.minimo = viaEuroSdDiviso([off('sd1', 60000, 3), off('sd2', 50000, 1)], 61000, P, 0.02, 'EUR', null, false);
+r.piccolo = (x => x && x.parti.map(p => p.euro))(viaEuroSdDiviso([off('sd1', 9000, 3), off('sd2', 9000, 1)], 17000, P, 0.02, 'EUR', null, false));
+r.oc = (x => x && x.id)(viaEuroSdDiviso([off('so4', 60000, 3), off('so5', 50000, 1)], 100000, P, 0.02, 'EUR', null, true));
+sdDiviso = false;
+r.spento = viaEuroSdDiviso(due, 100000, P, 0.02, 'EUR', null, false);
+sdDiviso = true;
+const libro = {id: 'p9', euro: 90, salvadanaio: false};
+r.con = [viaEuroConDiviso({id: 'sd7', euro: 140, salvadanaio: true}, d).id,
+         viaEuroConDiviso(libro, d).id, viaEuroConDiviso({id: 'p9', euro: 110}, d).id,
+         viaEuroConDiviso(null, d).id, viaEuroConDiviso(libro, null).id];
+r.box = viaEuroDivisoBox(d).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+r.stati = [['pagato', 'pagato'], ['liberato', 'liberato'], ['inviato', 'attesa'],
+           ['confermato', 'inviato'], ['pagato', 'disputa']].map(viaEuroStatoParti);
+console.log(JSON.stringify(r));
+""")
+    out = _node_banco(js)
+    if out is None:
+        salta("la cassa dell'acquisto diviso", "node non c'e'")
+    else:
+        prova("la cassa unisce due salvadanai che da soli non bastano: il premio piu' "
+              "basso prende la parte grande, l'altro il resto, il bollino e' la media "
+              "pesata (Andrea: «la percentuale deve dire la somma dei due»)",
+              ["sdd2x1", [[2, 50000, 51], [1, 50000, 52]], 103, 2],
+              out.get("base"))
+        prova("...niente divisione se uno basta da solo, con un salvadanaio solo, se "
+              "anche in due non bastano, in un'altra moneta, in crypto, con la versione "
+              "di Alan, senza un metodo buono, a leva spenta",
+              [None, None, None, None, None, None, None, None],
+              [out.get("uno"), out.get("solo"), out.get("nonBastano"), out.get("moneta"),
+               out.get("crypto"), out.get("alan"), out.get("metodo"), out.get("spento")])
+        prova("...ogni parte almeno 10 €: la parte piccola sale al minimo, e sotto due "
+              "minimi non si divide; on-chain l'id e' suo",
+              [True, None, "sod5x4"],
+              [bool(out.get("minimo")) and all(p >= 10 for p in [
+                  out["minimo"]["euro"]]) , out.get("piccolo"), out.get("oc")])
+        prova("contro il libro: un salvadanaio intero vince sempre, il diviso vince "
+              "entro la soglia dei salvadanai (5%, minimo 2 €), oltre vince il libro",
+              ["sd7", "p9", "sdd2x1", "sdd2x1", "p9"], out.get("con"))
+        rotto_js = js.replace("    if (smax >= sats) return null;\n", "", 1)
+        o2 = _node_banco(rotto_js) if rotto_js != js else None
+        prova("controprova: senza «uno basta» la cassa dividerebbe anche quando un "
+              "salvadanaio copre da solo", True, bool(o2 and o2.get("uno")))
+        prova("il riquadro ✌️ coi testi approvati",
+              "✌️ Paghi in 2 parti: 51 € + 52 € Nessun salvadanaio da solo copre il "
+              "tuo acquisto: Barattolo ne ha uniti due.", out.get("box"))
+        prova("lo stato dell'acquisto diviso nella pagina dell'ordine",
+              ["pagato", "liberato", "attesa", "inviato", "inviato"], out.get("stati"))
+    prova("la pagina dell'ordine coi testi approvati da Andrea (12 dic 2026): perche' "
+          "due pagamenti, una parte per riquadro col suo tasto, lo stato delle parti; "
+          "chi vende i sats non ha mai nome", [True] * 6,
+          ["'<div class=\"pe-card pe-spieg\"><b>✌️ Perché ' + n + ' pagamenti?</b>'" in mini,
+           "<p>Nessun salvadanaio da solo aveva tutti i sats per il tuo acquisto. Barattolo "
+           "li ha presi da due: mandi una parte a ciascuno.</p>" in mini,
+           "'\">Ho inviato la parte ' + (i + 1) + '</button></div>'" in mini,
+           "' · manca la parte ' + mancano.join(' e ')" in mini,
+           "d: 'quando tutte e ' + n + ' le parti sono arrivate'" in mini,
+           "<p>⏳ Aspettiamo che chi li riceve confermi di averli ricevuti</p>" in mini])
     loop.close()
 
 
@@ -241352,6 +241772,8 @@ def prove_salvadanaio_onchain():
             # nate con lei; la 3b prova il cassetto (la versione di serie)
             "SALVADANAIO_DALL_ORDINE": True, "SALVADANAIO_TETTO_SATS": 300_000,
             "SALVADANAIO_ACQUISTI_VIVI_MAX": 0,
+            # l'acquisto diviso (12 dic 2026): acceso come di serie
+            "SALVADANAIO_DIVISO": True, "SALVADANAIO_PARTI_MAX": 2, "SALVADANAIO_PARTE_MIN": 10,
             "DB": os.path.join(cartella, "dati", "satmarket.db"),
             "EMBIT": True, "_embit_bip32": E32, "_EMBIT_RETI": ERETI,
             "_embit_checksum": _echeck, "_EmbitDescrittore": _EDesc,
@@ -242711,6 +243133,169 @@ console.log(JSON.stringify(fuori));
         o2 = telefono(rotto_js) or [{}] * len(casi)
         prova("controprova: se il telefono non guarda l'indirizzo scritto, firma un "
               "ritiro verso un indirizzo che non e' il suo", True, o2[2].get("ok"))
+
+    # --- 15) L'ACQUISTO DIVISO ON-CHAIN (12 dic 2026, Andrea: «sia
+    # Lightning che on-chain, altrimenti nessuno dei due»): due salvadanai,
+    # ognuno col suo invio e la sua firma, i due invii partono INSIEME ----
+    def due_salvadanai(sorgente=blocco):
+        x = banco(sorgente)
+        x.amb["SALVADANAIO_DALL_ORDINE"] = False
+        x.chiave()
+        x.wallet(TERZO)
+        x.pieno(60_000)
+        x.pieno(60_000, tg=TERZO)
+        c1 = x.conto(premio=1.0)
+        c2 = x.conto(TERZO, premio=1.0)
+        return x, c1, c2
+
+    def compra_diviso(x, oid, c1, c2, s1=55_000, s2=45_000, compratore=COMP):
+        a = x.amb
+        e = lambda s: a["salvadanaio_euro"](s, FEE, 1.0, CAMBIO)
+        return x.come(compratore, a["salvadanaio_oc_compra"],
+                      {"ordine": oid, "conto": c1, "euro": e(s1), "metodo": "SEPA Instant",
+                       "salvadanaio2": {"conto": c2, "sats": s2, "euro": e(s2),
+                                        "metodo": "SEPA Instant"}}, "", "")
+
+    def parti_di(x, oid):
+        return [r[0] for r in x.con.execute("SELECT id FROM salvadanaio_oc_impegni WHERE "
+                                            "oc_ordine=? ORDER BY parte", (oid,))]
+    x, c1, c2 = due_salvadanai()
+    a = x.amb
+    x.ordine_oc(30, 100_000)
+    x.ordine_oc(31, 40_000)
+    prova("on-chain: uno basta da solo = niente divisione; lo stesso conto due "
+          "volte no; la seconda parte storta no",
+          [(409, "Questa offerta non c'è più: riprova"),
+           (409, "Questa offerta non c'è più: riprova"), 400, 0],
+          [compra_diviso(x, 31, c1, c2, 20_000, 20_000),
+           compra_diviso(x, 30, c1, c1),
+           compra_diviso(x, 30, c1, c2, 55_000, 100_000)[0],
+           x.bloccati() + x.bloccati(TERZO)])
+    r = compra_diviso(x, 30, c1, c2)
+    i1, i2 = parti_di(x, 30)
+    dove = x.con.execute("SELECT i.indirizzo FROM onchain_ordini o JOIN onchain_indirizzi i "
+                         "ON i.id=o.indirizzo_id WHERE o.id=30").fetchone()[0]
+    prova("due salvadanai che da soli non bastano: due parti, bloccate su tutti e "
+          "due (deposito, commissione, rete di ognuno), l'ordine on-chain «vivo»",
+          [True, 2, [1, 2], True, True, "vivo"],
+          [r.get("ok"), r.get("parti"), [x.imp(n)["parte"] for n in (i1, i2)],
+           x.bloccati() > 55_000, x.bloccati(TERZO) > 45_000,
+           a["_via_euro_oc_esito"](x.con, 30)])
+    x.come(COMP, a["salvadanaio_oc_inviato"], i1, "", "")
+    x.come(COMP, a["salvadanaio_oc_inviato"], i2, "", "")
+    f1 = x.ricevuto(i1)
+    prova("la prima parte firmata: Barattolo la tiene, NIENTE va in rete (i due "
+          "invii partono insieme)", ["firmata", 0, "confermato"],
+          [x.uscita(i1).get("stato"), len(x.inviate), x.imp(i1)["stato"]])
+    x.giro()
+    prova("...neanche col giro", 0, len(x.inviate))
+    x.ricevuto(i2, tg=TERZO)
+    al_deposito = sorted(v for t in x.inviate for (d, v) in t["uscite"] if d == dove)
+    prova("la seconda firmata: partono TUTTI E DUE gli invii, la somma esatta al "
+          "deposito, tutte e due pagate, chi compra avvisato UNA volta",
+          [2, [45_000, 55_000], "pagato", "pagato", 1],
+          [len(x.inviate), al_deposito, x.imp(i1)["stato"], x.imp(i2)["stato"],
+           sum(1 for t in x.avvisi if t == (COMP, "via-euro:concluso"))])
+    prova("...i conti tornano al sat", 0, x.cassa_meno_dovuto())
+    x.giro()
+    prova("...e un giro dopo non rimanda niente", 2, len(x.inviate))
+
+    def subito(sorgente):
+        y, d1, d2 = due_salvadanai(sorgente)
+        y.ordine_oc(30, 100_000)
+        compra_diviso(y, 30, d1, d2)
+        j1, _j2 = parti_di(y, 30)
+        y.come(COMP, y.amb["salvadanaio_oc_inviato"], j1, "", "")
+        y.ricevuto(j1)
+        return len(y.inviate)
+    rotto = blocco.replace("    if trattenuta:\n        return \"firmata\"\n", "", 1)
+    prova("controprova: senza la porta, la prima parte firmata partirebbe da sola "
+          "(mezzo pagamento all'ordine)", 1,
+          subito(rotto) if rotto != blocco else "il pezzo da rompere non c'e' piu'")
+
+    # la parte 2 non arriva: la 1 e' firmata e trattenuta
+    y, d1, d2 = due_salvadanai()
+    ay = y.amb
+    y.ordine_oc(32, 100_000)
+    compra_diviso(y, 32, d1, d2)
+    j1, j2 = parti_di(y, 32)
+    y.come(COMP, ay["salvadanaio_oc_inviato"], j1, "", "")
+    y.ricevuto(j1)
+    y.ora[0] += ay["SALVADANAIO_INVIO_S"] + 5
+    y.giro()
+    prova("parte 1 firmata, parte 2 mai mandata entro l'ora: la 2 ai moderatori, "
+          "niente in rete, l'ordine resta", ["disputa", "confermato", 0, "vivo"],
+          [y.imp(j2)["stato"], y.imp(j1)["stato"], len(y.inviate),
+           ay["_via_euro_oc_esito"](y.con, 32)])
+    def resti_liberi(w, tg=VEND):
+        """Le monete che una nuova uscita di `tg` potrebbe spendere."""
+        return w.con.execute(
+            "SELECT COUNT(*) FROM salvadanaio_oc_monete m WHERE m.tg_id=? AND m.uscita_id=0 "
+            "AND (m.stato='buona' OR (m.stato='vista' AND m.nostra=1)) AND m.txid NOT IN "
+            + w.amb["SALVADANAIO_OC_RESTI_FERMI"], (tg,)).fetchone()[0]
+    prova("...e il RESTO del pagamento trattenuto non si spende (un ritiro sopra "
+          "una transazione mai partita non entrerebbe mai in rete)", 0, resti_liberi(y))
+
+    def resto_trattenuto(sorgente):
+        w, g1, g2 = due_salvadanai(sorgente)
+        w.ordine_oc(32, 100_000)
+        compra_diviso(w, 32, g1, g2)
+        k1, _k2 = parti_di(w, 32)
+        w.come(COMP, w.amb["salvadanaio_oc_inviato"], k1, "", "")
+        w.ricevuto(k1)
+        return resti_liberi(w)
+    rotto = blocco.replace("\"(SELECT txid FROM salvadanaio_oc_uscite WHERE stato='da_firmare' OR \"",
+                           "\"(SELECT txid FROM salvadanaio_oc_uscite WHERE stato='da_firmare' OR 0 AND \"", 1)
+    prova("controprova: senza i resti fermi, il resto della transazione trattenuta "
+          "sembra spendibile", 1,
+          resto_trattenuto(rotto) if rotto != blocco else "il pezzo da rompere non c'e' piu'")
+    y.tocco(ADMIN, f"libera:{j2}")
+    y.giro()
+    prova("...liberata la 2, la 1 (firmata ma mai partita) va ai moderatori", 
+          ["liberato", "disputa", 0], [y.imp(j2)["stato"], y.imp(j1)["stato"], len(y.inviate)])
+    prima = y.saldo()
+    y.tocco(ADMIN, f"libera:{j1}")
+    prova("...e liberata anche la 1, la sua uscita firmata e TRATTENUTA si scioglie "
+          "(mai partita), i sats tornano a chi vende, niente in rete; i conti tornano",
+          ["liberato", "sciolta", True, 0, 0],
+          [y.imp(j1)["stato"], y.con.execute(
+              "SELECT stato FROM salvadanaio_oc_uscite WHERE rif LIKE ?",
+              (f"p:{j1}%",)).fetchone()[0], y.saldo() > prima, len(y.inviate),
+           y.cassa_meno_dovuto()])
+
+    def sciolta_conti(sorgente):
+        w, g1, g2 = due_salvadanai(sorgente)
+        w.ordine_oc(32, 100_000)
+        compra_diviso(w, 32, g1, g2)
+        k1, k2 = parti_di(w, 32)
+        w.come(COMP, w.amb["salvadanaio_oc_inviato"], k1, "", "")
+        w.ricevuto(k1)
+        w.ora[0] += w.amb["SALVADANAIO_INVIO_S"] + 5
+        w.giro()
+        w.tocco(ADMIN, f"libera:{k2}")
+        w.giro()
+        w.tocco(ADMIN, f"libera:{k1}")
+        return w.cassa_meno_dovuto()
+    rotto = blocco.replace("    con.execute(\"UPDATE salvadanaio_oc_monete SET stato=CASE WHEN "
+                           "nostra=1 THEN 'vista' \"\n", "    0 and (\"\"\n", 1)
+    prova("controprova: se le monete di un'uscita firmata sciolta restassero «spese», "
+          "i conti non tornerebbero piu'", True,
+          sciolta_conti(rotto) != 0 if rotto != blocco else "il pezzo da rompere non c'e' piu'")
+
+    # la porta vale solo per l'acquisto diviso, e solo finche' manca una firma
+    z, e1, _e2 = due_salvadanai()
+    z.ordine_oc(33, 30_000)
+    jz = z.compra(33, e1, premio=1.0)["impegno"]
+    z.come(COMP, z.amb["salvadanaio_oc_inviato"], jz, "", "")
+    z.ricevuto(jz)
+    tr = z.amb["_salvadanaio_oc_trattenuta"]
+    uscita_di = lambda w, j: w.con.execute("SELECT * FROM salvadanaio_oc_uscite WHERE rif=?",
+                                           (f"p:{j}",)).fetchone()
+    prova("l'acquisto di sempre non e' mai trattenuto (parte subito), e quello "
+          "diviso non piu' quando le firme ci sono tutte",
+          [1, False, False, False],
+          [len(z.inviate), tr(z.con, uscita_di(z, jz)), tr(x.con, uscita_di(x, i1)),
+           tr(x.con, uscita_di(x, i2))])
 
 
 def prove_cassa_comune():

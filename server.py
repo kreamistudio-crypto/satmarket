@@ -21982,8 +21982,11 @@ def _pagato_in_euro(con, ordine_id) -> bool:
     except sqlite3.OperationalError:
         pass
     for sql in ("SELECT 1 FROM giroconti WHERE ordine_id=?",
-                "SELECT 1 FROM salvadanaio_impegni WHERE ordine_id=? "
-                "AND stato IN ('confermato','pagato')",
+                # (12 dic 2026) di un acquisto diviso TUTTE le parti
+                "SELECT 1 FROM salvadanaio_impegni a WHERE a.ordine_id=? "
+                "AND a.stato IN ('confermato','pagato') AND NOT EXISTS(SELECT 1 "
+                "FROM salvadanaio_impegni b WHERE b.ordine_id=a.ordine_id "
+                "AND b.stato NOT IN ('confermato','pagato'))",
                 # ...e la FATTURA LUNGA saldata dallo SCAMBIO (secondo e
                 # terzo giro della revisione): se il giroconto dice no (il
                 # tetto) il deposito lo paga lo scambio al rilascio, e la riga
@@ -22776,6 +22779,25 @@ except ImportError:
 # volta. Non e' una leva del config: e' la guardia. 0 = nessun limite
 # (solo i banchi delle prove che fanno piu' acquisti con la stessa persona)
 SALVADANAIO_ACQUISTI_VIVI_MAX = 1
+# L'ACQUISTO DIVISO FRA DUE SALVADANAI (12 dic 2026, cantiere
+# salvadanai-divisi; Andrea: «se ci sono due utenti che hanno il
+# salvadanaio [...] il primo mette 100.000 satoshi, il secondo altrettanti,
+# un terzo compra un articolo che costa 150.000 sats: prende 100.000 dal
+# primo e 50 dal secondo o si blocca tutto?»). Quando nessun salvadanaio
+# da solo copre la cifra, il telefono ne unisce DUE, mai di piu' (Andrea:
+# «sicurezza, che non ci complichiamo troppo la vita»): chi compra fa due
+# pagamenti, uno per ciascuno, nella stessa moneta, e l'ordine si paga
+# solo quando tutti e due hanno confermato. Lightning e on-chain («tutti e
+# due, altrimenti nessuno»). False = un salvadanaio solo, come prima.
+try:
+    from config import SALVADANAIO_DIVISO
+    SALVADANAIO_DIVISO = bool(SALVADANAIO_DIVISO)
+except ImportError:
+    SALVADANAIO_DIVISO = True   # leva nuova, accesa di serie (regola del 14 nov)
+SALVADANAIO_PARTI_MAX = 2
+# la parte piu' piccola, nella valuta di chi paga (euro, franchi o USDT
+# interi): niente pagamenti da pochi centesimi (bozza approvata il 12 dic)
+SALVADANAIO_PARTE_MIN = 10
 CASSAFORTE_SALVADANAIO = "salvadanaio"
 # GLI USDT (7 dic 2026, cantiere sbaratto-usdt, Andrea: «anche la pagina
 # del salvadanaio di vendita»): chi vende dal salvadanaio puo' ricevere
@@ -23254,6 +23276,115 @@ def _colonne_guadagno(con, tabella: str) -> None:
             con.execute(f"ALTER TABLE {tabella} ADD COLUMN {col} INTEGER")
 
 
+def _salvadanaio_parti_tabella(con, tabella: str, chiave: str) -> None:
+    """(12 dic 2026, salvadanai-divisi) Un acquisto puo' avere DUE impegni,
+    uno per salvadanaio: la colonna `parte` (1, 2) e l'unicita' che passa da
+    `chiave` sola (l'ordine) a `chiave` + `parte`. SQLite non toglie un
+    UNIQUE con ALTER: la tabella si rifa' una volta sola, con le stesse
+    colonne e le stesse righe (che diventano tutte parte 1), e si committa
+    subito. Gli `id` restano quelli: le uscite e i messaggi li nominano."""
+    gia = {r[1] for r in con.execute(f"PRAGMA table_info({tabella})")}
+    if "parte" in gia:
+        return
+    r = con.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?",
+                    (tabella,)).fetchone()
+    vecchio = f"{chiave} INTEGER UNIQUE NOT NULL"
+    if r and vecchio in (r[0] or ""):
+        nuovo = (r[0].replace(vecchio, f"{chiave} INTEGER NOT NULL", 1)
+                 .replace(tabella, tabella + "_parti", 1))
+        colonne = ", ".join(f'"{c}"' for c in
+                            [x[1] for x in con.execute(f"PRAGMA table_info({tabella})")])
+        # il contatore di AUTOINCREMENT: un id gia' dato non torna mai (le
+        # uscite on-chain portano «p:<id>» in un rif UNIQUE)
+        seq = con.execute("SELECT seq FROM sqlite_sequence WHERE name=?",
+                          (tabella,)).fetchone()
+        con.execute(f"DROP TABLE IF EXISTS {tabella}_parti")
+        con.execute(nuovo)
+        con.execute(f"INSERT INTO {tabella}_parti({colonne}) SELECT {colonne} FROM {tabella}")
+        con.execute(f"DROP TABLE {tabella}")
+        con.execute(f"ALTER TABLE {tabella}_parti RENAME TO {tabella}")
+        if seq and seq[0]:
+            if con.execute("UPDATE sqlite_sequence SET seq=MAX(seq, ?) WHERE name=?",
+                           (int(seq[0]), tabella)).rowcount == 0:
+                con.execute("INSERT INTO sqlite_sequence(name, seq) VALUES(?, ?)",
+                            (tabella, int(seq[0])))
+    con.execute(f"ALTER TABLE {tabella} ADD COLUMN parte INTEGER DEFAULT 1")
+    con.execute(f"CREATE UNIQUE INDEX IF NOT EXISTS idx_{tabella}_parte "
+                f"ON {tabella}({chiave}, parte)")
+    con.commit()
+
+
+def salvadanaio_rif(lettera: str, ordine: int, parte) -> str:
+    """PURA: il `rif` di una riga del registro per un acquisto: 'b:45' per
+    la prima parte (come prima), 'b:45:2' per la seconda (12 dic 2026): il
+    `rif` e' UNIQUE, e due parti dello stesso ordine si scontrerebbero."""
+    try:
+        n = int(parte or 1)
+    except (TypeError, ValueError):
+        n = 1
+    return f"{lettera}:{int(ordine)}" + (f":{n}" if n > 1 else "")
+
+
+def salvadanaio_parti_giuste(parti, fiat_coin=None) -> str:
+    """PURA: le parti di un acquisto diviso (i dict di `salvadanaio_prepara`
+    o di `salvadanaio_oc_prepara`) stanno insieme? '' = si', sennò il
+    perche' (per i log: a chi compra si dice «Questa offerta non c'e' piu'»).
+    Due al piu', conti e persone diverse, la stessa moneta (euro, franchi o
+    USDT: mai le crypto, che contano in euro ma si pagano in moneta), ogni
+    parte almeno SALVADANAIO_PARTE_MIN nella sua moneta."""
+    coin_di = fiat_coin or salvadanaio_coin_di
+    if len(parti) < 2:
+        return ""
+    if not SALVADANAIO_DIVISO:
+        return "l'acquisto diviso e' spento"
+    if len(parti) > SALVADANAIO_PARTI_MAX:
+        return "troppe parti"
+    if len({int(p["conto"]["id"]) for p in parti}) < len(parti) or len(
+            {int(p["venditore"]) for p in parti}) < len(parti):
+        return "due parti dallo stesso salvadanaio"
+    if len({str(p["fiat"]) for p in parti}) > 1:
+        return "parti in monete diverse"
+    if coin_di(parti[0]["fiat"]):
+        return "in crypto l'acquisto non si divide"
+    if any(int(p["euro"]) < SALVADANAIO_PARTE_MIN for p in parti):
+        return "una parte sotto il minimo"
+    return ""
+
+
+def salvadanaio_uno_basta(con, parti, totale: int, fee) -> bool:
+    """(12 dic 2026) Un salvadanaio delle parti avrebbe coperto da solo
+    l'acquisto intero? Allora non si divide: due recapiti a chi compra
+    solo quando servono davvero. Sola lettura."""
+    return any(salvadanaio_sats_max(salvadanaio_saldo(con, p["venditore"]), fee)
+               >= int(totale) for p in parti)
+
+
+def salvadanaio_stato_parti(parti) -> str:
+    """PURA (12 dic 2026): a che punto e' un acquisto diviso per chi deve
+    pagare il deposito. 'pronte' = tutte confermate (o gia' pagate);
+    'caduta' = una e' finita senza pagare (liberata): l'acquisto non si
+    chiude piu'; 'aspetta' = le altre sono ancora vive."""
+    stati = [str(p["stato"]) for p in parti]
+    if all(s in ("confermato", "pagato") for s in stati):
+        return "pronte"
+    if any(s not in SALVADANAIO_VIVI and s != "pagato" for s in stati):
+        return "caduta"
+    return "aspetta"
+
+
+def salvadanaio_sats_seconda(sd2, totale: int) -> int:
+    """PURA: i sats della seconda parte dal corpo (`salvadanaio2.sats`), 0 se
+    non c'e'. ValueError se storti: un intero, piu' di zero, meno del totale."""
+    if sd2 is None:
+        return 0
+    if not isinstance(sd2, dict):
+        raise ValueError("seconda parte storta")
+    s = sd2.get("sats")
+    if isinstance(s, bool) or not isinstance(s, int) or s <= 0 or s >= int(totale):
+        raise ValueError("seconda parte storta")
+    return s
+
+
 def salvadanaio_guadagno_vendita(sats: int, commissione: int, euro, fee,
                                  premio, cambio: float) -> tuple:
     """PURA: (premio_sats, risparmio_sats) di un acquisto dal salvadanaio.
@@ -23446,6 +23577,7 @@ def _tabelle_salvadanaio(con) -> None:
         + payout)
     _colonna_txid_usdt(con, "salvadanaio_impegni")
     _colonne_guadagno(con, "salvadanaio_impegni")
+    _salvadanaio_parti_tabella(con, "salvadanaio_impegni", "ordine_id")
     con.execute(
         "CREATE TABLE IF NOT EXISTS salvadanaio_ritiri("
         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -24448,7 +24580,9 @@ async def salvadanaio_offerte_rotta(x_tg_init_data: str = Header(""),
         # euro (il telefono usa la sua, e se non l'ha ancora questa)
         return {"offerte": salvadanaio_offerte(con, user["id"], fee) if ln else [],
                 "offerte_oc": salvadanaio_oc_offerte(con, user["id"], fee, tariffa) if oc else [],
-                "fee": fee, "sconto": SALVADANAIO_SCONTO_PERCENTO}
+                "fee": fee, "sconto": SALVADANAIO_SCONTO_PERCENTO,
+                # (12 dic 2026) l'acquisto diviso fra due salvadanai
+                "diviso": bool(SALVADANAIO_DIVISO), "parte_min": SALVADANAIO_PARTE_MIN}
     finally:
         con.close()
 
@@ -24599,48 +24733,67 @@ def _sd_quanto_moneta(compratore, metodo: str, euro, quanto) -> str:
         raise HTTPException(503 if "cambio" in motivo else 409, motivo)
 
 
-def salvadanaio_vivi_di_compratore(con, compratore) -> int:
+def salvadanaio_vivi_di_compratore(con, compratore, tranne: int = 0) -> int:
     """Quanti acquisti dal salvadanaio ha ancora vivi chi compra (gli
-    stati di SALVADANAIO_VIVI). Senza tabelle: 0."""
+    stati di SALVADANAIO_VIVI). Si contano gli ORDINI, non le parti (12 dic
+    2026: un acquisto diviso e' un acquisto solo), e `tranne` non conta
+    l'ordine che sta nascendo. Senza tabelle: 0."""
     try:
         segni = ",".join("?" * len(SALVADANAIO_VIVI))
         r = con.execute(
-            "SELECT COUNT(*) FROM salvadanaio_impegni WHERE compratore_tg=? "
-            f"AND stato IN ({segni})",
-            (int(compratore),) + SALVADANAIO_VIVI).fetchone()
+            "SELECT COUNT(DISTINCT ordine_id) FROM salvadanaio_impegni WHERE "
+            f"compratore_tg=? AND ordine_id<>? AND stato IN ({segni})",
+            (int(compratore), int(tranne or 0)) + SALVADANAIO_VIVI).fetchone()
     except sqlite3.OperationalError:
         return 0
     return int(r[0] or 0)
 
 
-def salvadanaio_troppi_vivi(con, compratore) -> bool:
+def salvadanaio_troppi_vivi(con, compratore, tranne: int = 0) -> bool:
     """Chi compra ha gia' tutti gli acquisti vivi che puo' avere?"""
     tetto = int(SALVADANAIO_ACQUISTI_VIVI_MAX or 0)
-    return tetto > 0 and salvadanaio_vivi_di_compratore(con, compratore) >= tetto
+    return tetto > 0 and salvadanaio_vivi_di_compratore(con, compratore, tranne) >= tetto
 
 
-def salvadanaio_blocca(con, p: dict, ordine_id: int, compratore: int) -> bool:
+def salvadanaio_blocca(con, p: dict, ordine_id: int, compratore: int,
+                       parte: int = 1) -> bool:
     """Dentro il tratto SENZA await di `compra`, sulla stessa connessione:
     il saldo si rilegge e i sats si bloccano (riga negativa) nello stesso
     colpo in cui nasce l'impegno. Falso = il saldo nel frattempo non basta
-    piu' (un altro acquisto, un ritiro): chi chiama annulla. Non committa."""
+    piu' (un altro acquisto, un ritiro): chi chiama annulla. Non committa.
+    `parte` (12 dic 2026): 2 per la seconda parte di un acquisto diviso."""
     tot = int(p["sats"]) + int(p["commissione"])
     if salvadanaio_saldo(con, p["venditore"]) < tot:
         return False
-    # ...e chi compra non ha gia' un altro acquisto vivo (audit del 4 dic)
-    if salvadanaio_troppi_vivi(con, compratore):
+    # ...e chi compra non ha gia' un altro acquisto vivo (audit del 4 dic);
+    # la prima parte dello STESSO ordine non conta
+    if salvadanaio_troppi_vivi(con, compratore, tranne=ordine_id):
         return False
-    con.execute(
-        "INSERT INTO salvadanaio_impegni(ordine_id, venditore_tg, compratore_tg, "
-        "sats, commissione, euro, fiat, metodo, recapito, stato, creato, "
-        "guad_premio_sats, guad_risparmio_sats, quanto) "
-        "VALUES(?,?,?,?,?,?,?,?,?,'attesa',?,?,?,?)",
-        (int(ordine_id), p["venditore"], int(compratore), int(p["sats"]),
-         int(p["commissione"]), int(p["euro"]), p["fiat"], p["metodo"],
-         p["recapito"], int(time.time())) + tuple(p.get("guadagno") or (0, 0))
-        + (str(p.get("quanto") or ""),))
+    try:
+        con.execute(
+            "INSERT INTO salvadanaio_impegni(ordine_id, parte, venditore_tg, compratore_tg, "
+            "sats, commissione, euro, fiat, metodo, recapito, stato, creato, "
+            "guad_premio_sats, guad_risparmio_sats, quanto) "
+            "VALUES(?,?,?,?,?,?,?,?,?,?,'attesa',?,?,?,?)",
+            (int(ordine_id), int(parte), p["venditore"], int(compratore), int(p["sats"]),
+             int(p["commissione"]), int(p["euro"]), p["fiat"], p["metodo"],
+             p["recapito"], int(time.time())) + tuple(p.get("guadagno") or (0, 0))
+            + (str(p.get("quanto") or ""),))
+    except sqlite3.IntegrityError:
+        return False
     return _salvadanaio_movimento(con, p["venditore"], -tot, "blocco",
-                                  f"b:{int(ordine_id)}")
+                                  salvadanaio_rif("b", ordine_id, parte))
+
+
+def salvadanaio_blocca_tutte(con, parti, ordine_id: int, compratore: int) -> bool:
+    """(12 dic 2026) Le parti di un acquisto si bloccano TUTTE o nessuna:
+    falso alla prima che non passa, e chi chiama fa rollback (le righe gia'
+    scritte non restano). Le parti `None` si saltano. Non committa."""
+    vere = [p for p in parti if p]
+    if len(vere) > 1 and salvadanaio_parti_giuste(vere):
+        return False
+    return all(salvadanaio_blocca(con, p, ordine_id, compratore, parte=i + 1)
+               for i, p in enumerate(vere))
 
 
 def _salvadanaio_libera(con, imp, adesso=None, solo_attesa: bool = False) -> bool:
@@ -24661,16 +24814,28 @@ def _salvadanaio_libera(con, imp, adesso=None, solo_attesa: bool = False) -> boo
         return False
     _salvadanaio_movimento(con, imp["venditore_tg"],
                            int(imp["sats"]) + int(imp["commissione"]),
-                           "sblocco", f"s:{int(imp['ordine_id'])}")
+                           "sblocco", salvadanaio_rif("s", imp["ordine_id"],
+                                                      _campo_riga(imp, "parte", 1)))
     return True
 
 
 def salvadanaio_dell_ordine(con, ordine_id: int):
+    """L'impegno di un ordine; di un acquisto diviso la PRIMA parte."""
     try:
-        return con.execute("SELECT * FROM salvadanaio_impegni WHERE ordine_id=?",
-                           (int(ordine_id),)).fetchone()
+        return con.execute("SELECT * FROM salvadanaio_impegni WHERE ordine_id=? "
+                           "ORDER BY parte, id LIMIT 1", (int(ordine_id),)).fetchone()
     except sqlite3.OperationalError:
         return None
+
+
+def salvadanaio_parti_ordine(con, ordine_id: int) -> list:
+    """Tutti gli impegni di un ordine, in ordine di parte (12 dic 2026):
+    uno per l'acquisto di sempre, due per quello diviso. Senza tabelle []."""
+    try:
+        return con.execute("SELECT * FROM salvadanaio_impegni WHERE ordine_id=? "
+                           "ORDER BY parte, id", (int(ordine_id),)).fetchall()
+    except sqlite3.OperationalError:
+        return []
 
 
 # le due frasi a chi compra quando gli euro sono gia' per strada
@@ -24685,8 +24850,10 @@ def salvadanaio_libera_ordine(con, ordine_id: int) -> bool:
     """L'ordine e' stato annullato da chi compra (o rifatto) PRIMA di «Ho
     inviato gli euro»: i sats bloccati tornano liberi subito, senza
     aspettare il giro. Non committa; senza tabelle non fa niente."""
-    imp = salvadanaio_dell_ordine(con, ordine_id)
-    return bool(imp and _salvadanaio_libera(con, imp, solo_attesa=True))
+    # (12 dic 2026) di un acquisto diviso, tutte le parti ancora in attesa
+    liberate = [_salvadanaio_libera(con, imp, solo_attesa=True)
+                for imp in salvadanaio_parti_ordine(con, ordine_id)]
+    return any(liberate)
 
 
 def salvadanaio_premio(con, conto_id, metodo: str = "", deposito: int = 0,
@@ -24725,8 +24892,9 @@ def salvadanaio_premio(con, conto_id, metodo: str = "", deposito: int = 0,
 def salvadanaio_ferma_annullo(con, ordine_id: int) -> bool:
     """Chi paga ha gia' detto «Ho inviato gli euro»: l'ordine non si
     annulla piu' da solo (gli euro sono per strada)."""
-    imp = salvadanaio_dell_ordine(con, ordine_id)
-    return bool(imp and imp["stato"] in ("inviato", "disputa", "confermato"))
+    # (12 dic 2026) di un acquisto diviso basta una parte mandata
+    return any(imp["stato"] in ("inviato", "disputa", "confermato")
+               for imp in salvadanaio_parti_ordine(con, ordine_id))
 
 
 def salvadanaio_di_ordini(con, righe, tg_id) -> None:
@@ -24742,14 +24910,23 @@ def salvadanaio_di_ordini(con, righe, tg_id) -> None:
             continue
         if not imp:
             continue
-        vivo = imp["stato"] in ("attesa", "inviato", "disputa")
-        r["salvadanaio"] = {
-            "id": int(imp["id"]), "euro": int(imp["euro"]), "fiat": imp["fiat"],
-            "quanto": _campo_riga(imp, "quanto", "") or "",
-            "metodo": imp["metodo"], "stato": imp["stato"],
-            "recapito": imp["recapito"] if vivo else "",
-            "entro": int(imp["creato"] or 0) + SALVADANAIO_INVIO_S
-                     if imp["stato"] == "attesa" else 0}
+
+        def vista(imp):
+            vivo = imp["stato"] in ("attesa", "inviato", "disputa")
+            return {
+                "id": int(imp["id"]), "euro": int(imp["euro"]), "fiat": imp["fiat"],
+                "quanto": _campo_riga(imp, "quanto", "") or "",
+                "metodo": imp["metodo"], "stato": imp["stato"],
+                "parte": int(_campo_riga(imp, "parte", 1) or 1),
+                "recapito": imp["recapito"] if vivo else "",
+                "entro": int(imp["creato"] or 0) + SALVADANAIO_INVIO_S
+                         if imp["stato"] == "attesa" else 0}
+        r["salvadanaio"] = vista(imp)
+        # L'ACQUISTO DIVISO (12 dic 2026): le due parti, ognuna coi suoi
+        # dati, per la pagina coi due riquadri. Mai chi vende i sats.
+        parti = salvadanaio_parti_ordine(con, r["id"])
+        if len(parti) > 1:
+            r["salvadanaio"]["parti"] = [vista(p) for p in parti]
 
 
 def salvadanaio_testo_arrivo(euro: int, metodo: str, fiat: str = "EUR",
@@ -24800,16 +24977,18 @@ async def _avvisa_arrivo_salvadanaio(imp_id: int) -> None:
 
 @app.post("/api/salvadanaio/inviato/{ordine_id}")
 async def salvadanaio_inviato(ordine_id: int, req: Request, x_tg_init_data: str = Header(""),
-                              barattolo_sessione: str = Cookie("")):
+                              barattolo_sessione: str = Cookie(""), parte: int = 1):
     """«Ho inviato gli euro» di chi compra: l'impegno passa a 'inviato' e
     chi vende i sats riceve il messaggio coi due tasti. In USDT (7 dic
-    2026, sbaratto-usdt) col corpo `{txid}`: l'id della transazione."""
+    2026, sbaratto-usdt) col corpo `{txid}`: l'id della transazione.
+    `?parte=2` (12 dic 2026): la seconda parte di un acquisto diviso."""
     user = verifica_utente(x_tg_init_data, barattolo_sessione)
     corpo = await _corpo_facoltativo(req)
     con = db()
     try:
         _colonna_txid_usdt(con, "salvadanaio_impegni")
-        imp = salvadanaio_dell_ordine(con, ordine_id)
+        imp = next((p for p in salvadanaio_parti_ordine(con, ordine_id)
+                    if int(_campo_riga(p, "parte", 1) or 1) == int(parte)), None)
         if not imp or int(imp["compratore_tg"]) != int(user["id"]):
             raise HTTPException(404, "Non trovato")
         if imp["stato"] != "attesa":
@@ -24836,18 +25015,55 @@ async def _salvadanaio_paga(imp_id: int) -> bool:
     (un giro di prima che non ha fatto in tempo a scriverlo: la riga porta
     il suo hash) va bene; da QUALCUN ALTRO (chi compra ha pagato anche la
     fattura dal wallet) no — i sats bloccati non sono usciti, e decide una
-    persona. Vero = deposito pagato dal salvadanaio e ordine incassato."""
+    persona. Vero = deposito pagato dal salvadanaio e ordine incassato.
+    L'ACQUISTO DIVISO (12 dic 2026): il deposito e' UNO e si paga UNA
+    volta, quando TUTTE le parti sono confermate, dalla riga della PRIMA
+    parte (la sua mano, il suo diario) con la somma dei sats; le altre
+    righe chiamano lei. Una parte caduta = decide una persona."""
+    con = db()
+    try:
+        r0 = con.execute("SELECT ordine_id FROM salvadanaio_impegni WHERE id=?",
+                         (imp_id,)).fetchone()
+        parti = salvadanaio_parti_ordine(con, r0["ordine_id"]) if r0 else []
+    finally:
+        con.close()
+    if len(parti) > 1 and int(parti[0]["id"]) != int(imp_id):
+        return await _salvadanaio_paga(int(parti[0]["id"]))
     async with _salvadanaio_mani[imp_id]:
         con = db()
         imp = con.execute("SELECT * FROM salvadanaio_impegni WHERE id=?",
                           (imp_id,)).fetchone()
         o = con.execute("SELECT * FROM ordini WHERE id=?",
                         (imp["ordine_id"],)).fetchone() if imp else None
+        parti = salvadanaio_parti_ordine(con, imp["ordine_id"]) if imp else []
         con.close()
-        if not imp or not o or imp["stato"] not in ("confermato", "pagato"):
+        if not imp or not o:
+            return False
+        diviso = len(parti) > 1
+        if diviso and imp["stato"] != "pagato":
+            come = salvadanaio_stato_parti(parti)
+            if come == "caduta":
+                await _salvadanaio_confermati_in_disputa(
+                    [int(p["id"]) for p in parti if p["stato"] == "confermato"],
+                    "l'altra parte di questo acquisto diviso è caduta: questa "
+                    "è confermata, ma l'acquisto non si chiude.")
+                return False
+            if come != "pronte":
+                return False
+        if imp["stato"] not in ("confermato", "pagato"):
             return False
         if imp["stato"] == "pagato":
+            if diviso:
+                # una parte rimasta indietro segue la prima (mai due depositi)
+                con = db()
+                con.execute("UPDATE salvadanaio_impegni SET stato='pagato', chiuso_il=? "
+                            "WHERE ordine_id=? AND stato='confermato'",
+                            (int(time.time()), int(imp["ordine_id"])))
+                con.commit()
+                con.close()
             return True
+        sats_deposito = (sum(int(p["sats"]) for p in parti) if diviso
+                         else int(imp["sats"]))
         perche = ""
         pagato = await invoice_pagata(o["payment_hash"], o["cassaforte"])
         if pagato:
@@ -24864,7 +25080,7 @@ async def _salvadanaio_paga(imp_id: int) -> bool:
             taccuino = {"etichetta": f"Salvadanaio per l'ordine #{o['id']}"}
             try:
                 esito = await paga_venditore(
-                    o["invoice"], int(imp["sats"]), taccuino,
+                    o["invoice"], sats_deposito, taccuino,
                     cassaforte=CASSAFORTE_SALVADANAIO,
                     riga=("salvadanaio_impegni", imp_id, "salvadanaio"))
             except LnbitsMuto as e:
@@ -24890,19 +25106,20 @@ async def _salvadanaio_paga(imp_id: int) -> bool:
             pagato = esito == PAGATO and await invoice_pagata(
                 o["payment_hash"], o["cassaforte"])
         if perche:
-            con = db()
-            cur = con.execute("UPDATE salvadanaio_impegni SET stato='disputa' "
-                              "WHERE id=? AND stato='confermato'", (imp_id,))
-            con.commit()
-            con.close()
-            if cur.rowcount:
-                await _salvadanaio_ai_moderatori(imp_id, perche)
+            await _salvadanaio_confermati_in_disputa(
+                [int(p["id"]) for p in parti if p["stato"] == "confermato"]
+                if diviso else [imp_id], perche)
             return False
         if not pagato:
             return False
         con = db()
-        cur = con.execute("UPDATE salvadanaio_impegni SET stato='pagato', chiuso_il=? "
-                          "WHERE id=? AND stato='confermato'", (int(time.time()), imp_id))
+        if diviso:
+            cur = con.execute("UPDATE salvadanaio_impegni SET stato='pagato', chiuso_il=? "
+                              "WHERE ordine_id=? AND stato='confermato'",
+                              (int(time.time()), int(imp["ordine_id"])))
+        else:
+            cur = con.execute("UPDATE salvadanaio_impegni SET stato='pagato', chiuso_il=? "
+                              "WHERE id=? AND stato='confermato'", (int(time.time()), imp_id))
         con.commit()
         con.close()
     await _incassa_ordine(int(imp["ordine_id"]))
@@ -24912,6 +25129,19 @@ async def _salvadanaio_paga(imp_id: int) -> bool:
                               _testo_via_euro("concluso", ""),
                               _bottone_via_euro(int(imp["ordine_id"])))
     return True
+
+
+async def _salvadanaio_confermati_in_disputa(ids, perche: str) -> None:
+    """Le righe ancora 'confermato' passano ai moderatori, una per una
+    (12 dic 2026: di un acquisto diviso ogni parte ha la sua decisione)."""
+    for i in ids:
+        con = db()
+        cur = con.execute("UPDATE salvadanaio_impegni SET stato='disputa' "
+                          "WHERE id=? AND stato='confermato'", (int(i),))
+        con.commit()
+        con.close()
+        if cur.rowcount:
+            await _salvadanaio_ai_moderatori(int(i), perche)
 
 
 def _salvadanaio_conferma(imp_id: int, chi: int, admin: bool = False) -> str:
@@ -24941,8 +25171,22 @@ async def _salvadanaio_ai_moderatori(imp_id: int, perche: str) -> None:
         return
     soldi = salvadanaio_soldi(_sd_cifra(imp), imp["fiat"])
     txid = _campo_riga(imp, "txid_usdt", "")
+    # (12 dic 2026) di un acquisto diviso, a che punto e' l'altra parte
+    con = db()
+    try:
+        parti = salvadanaio_parti_ordine(con, imp["ordine_id"])
+    finally:
+        con.close()
+    diviso = ""
+    if len(parti) > 1:
+        diviso = (f"\n✌️ Acquisto diviso: questa è la parte "
+                  f"{int(_campo_riga(imp, 'parte', 1) or 1)} di {len(parti)}. " + " ".join(
+                      f"Parte {int(_campo_riga(p, 'parte', 1) or 1)}: "
+                      f"{salvadanaio_soldi(_sd_cifra(p), p['fiat'])} a tg "
+                      f"{p['venditore_tg']}, {p['stato']}."
+                      for p in parti if int(p["id"]) != int(imp_id)))
     await notifica_admin(
-        f"🐷 <b>Salvadanaio, ordine #{imp['ordine_id']}</b>: {perche}\n"
+        f"🐷 <b>Salvadanaio, ordine #{imp['ordine_id']}</b>: {perche}{diviso}\n"
         f"{soldi} con {html.escape(SALVADANAIO_NOMI.get(imp['metodo'], imp['metodo']))} "
         f"da tg {imp['compratore_tg']} a tg {imp['venditore_tg']}. "
         + (f"Id della transazione: <code>{html.escape(txid)}</code>. " if txid else "") +
@@ -24975,12 +25219,15 @@ async def _salvadanaio_annulla(imp_id: int, avvisa_compratore: bool = True) -> b
         if not imp or not _salvadanaio_libera(con, imp):
             con.commit()
             return False
-        con.execute("UPDATE ordini SET stato='annullato', aggiornato=? WHERE id=? "
-                    "AND stato='creato'", (int(time.time()), imp["ordine_id"]))
+        cur = con.execute("UPDATE ordini SET stato='annullato', aggiornato=? WHERE id=? "
+                          "AND stato='creato'", (int(time.time()), imp["ordine_id"]))
+        # (12 dic 2026) di un acquisto diviso l'avviso parte una volta sola,
+        # con la parte che annulla l'ordine
+        diviso = len(salvadanaio_parti_ordine(con, imp["ordine_id"])) > 1
         con.commit()
     finally:
         con.close()
-    if avvisa_compratore:
+    if avvisa_compratore and (cur.rowcount or not diviso):
         await notifica_ordine(int(imp["compratore_tg"]), int(imp["ordine_id"]),
                               _testo_via_euro("annullato", ""))
     return True
@@ -25232,6 +25479,56 @@ async def _salvadanaio_quadratura() -> None:
             f"I ritiri sono FERMI finché non torna.", argomento="errori", urgente=True)
 
 
+def _salvadanaio_conferma_ultima(i, tabella: str, chiave: str, adesso: int) -> int:
+    """(12 dic 2026) Quando e' stata confermata l'ULTIMA parte dell'acquisto
+    di `i` (di quello di sempre, `i` stesso): il giorno dei moderatori conta
+    da li', perche' prima il pagamento aspettava le altre."""
+    con = db()
+    try:
+        r = con.execute(f"SELECT MAX(confermato_il) FROM {tabella} WHERE {chiave}=?",
+                        (int(i[chiave]),)).fetchone()
+    except sqlite3.OperationalError:
+        r = None
+    finally:
+        con.close()
+    return int((r and r[0]) or i["confermato_il"] or adesso)
+
+
+def _salvadanaio_parte_che_aspetta(i) -> str:
+    """(12 dic 2026) Una parte confermata di un acquisto diviso, per il giro.
+    'aspetta' = si lascia stare: le altre sono ancora vive e non tutte
+    confermate, oppure non e' la prima parte (paga lei, coi suoi tentativi
+    e col suo passo); 'segue' = la prima ha gia' pagato e questa e' rimasta
+    indietro: la chiude `_salvadanaio_paga`; '' = il giro di sempre (anche
+    con una parte caduta: `_salvadanaio_paga` la porta ai moderatori)."""
+    con = db()
+    try:
+        parti = salvadanaio_parti_ordine(con, i["ordine_id"])
+    finally:
+        con.close()
+    if len(parti) < 2:
+        return ""
+    come = salvadanaio_stato_parti(parti)
+    if come == "aspetta":
+        return "aspetta"
+    if come == "pronte" and int(parti[0]["id"]) != int(i["id"]):
+        return "segue" if parti[0]["stato"] == "pagato" else "aspetta"
+    return ""
+
+
+def _salvadanaio_altra_mandata(i) -> bool:
+    """(12 dic 2026) Di un acquisto diviso, un'altra parte e' gia' stata
+    mandata da chi compra (inviata, in disputa, confermata o pagata)?"""
+    con = db()
+    try:
+        parti = salvadanaio_parti_ordine(con, i["ordine_id"])
+    finally:
+        con.close()
+    return any(int(p["id"]) != int(i["id"])
+               and p["stato"] in ("inviato", "disputa", "confermato", "pagato")
+               for p in parti)
+
+
 async def giro_salvadanaio(adesso=None) -> None:
     """Il giro dell'orologio: versamenti arrivati, acquisti senza «Ho
     inviato» entro l'ora, promemoria a chi vende, i moderatori dopo un
@@ -25259,6 +25556,15 @@ async def giro_salvadanaio(adesso=None) -> None:
             break
     for i in imp:
         try:
+            # L'ACQUISTO DIVISO (12 dic 2026): le parti confermate aspettano
+            # le altre (che hanno i loro orologi), e i conti del passaggio li
+            # tiene la prima parte, che paga per tutte
+            if i["stato"] == "confermato":
+                come = _salvadanaio_parte_che_aspetta(i)
+                if come == "segue":
+                    await _salvadanaio_paga(i["id"])
+                if come:
+                    continue
             if i["stato"] == "confermato":
                 # il passaggio non riuscito si riprova col passo di sempre
                 # (BACKOFF_PAYOUT), e dopo MAX_TENTATIVI_PAYOUT decide una
@@ -25273,7 +25579,9 @@ async def giro_salvadanaio(adesso=None) -> None:
                         await _salvadanaio_ai_moderatori(
                             i["id"], "gli euro sono confermati, ma il passaggio "
                                      "dei sats al deposito non riesce.")
-                elif adesso - int(i["confermato_il"] or adesso) > SALVADANAIO_MODERATORI_S:
+                elif adesso - _salvadanaio_conferma_ultima(
+                        i, "salvadanaio_impegni", "ordine_id", adesso) > SALVADANAIO_MODERATORI_S:
+                    # (12 dic 2026: di un acquisto diviso dall'ultima parte)
                     # confermato da un giorno e il deposito ancora non
                     # risulta pagato (un passaggio rimasto appeso): una
                     # persona lo deve sapere
@@ -25306,7 +25614,14 @@ async def giro_salvadanaio(adesso=None) -> None:
                                                "detto di aver mandato gli euro.")
                 continue
             if i["stato"] == "attesa" and adesso - int(i["creato"]) > SALVADANAIO_INVIO_S:
-                await _salvadanaio_annulla(i["id"])
+                # (12 dic 2026, regola approvata da Andrea) di un acquisto
+                # diviso con l'altra parte gia' mandata: decidono i moderatori
+                if _salvadanaio_altra_mandata(i):
+                    await _salvadanaio_disputa(
+                        i["id"], "chi compra ha mandato l'altra parte di questo "
+                                 "acquisto diviso, ma questa no entro l'ora.")
+                else:
+                    await _salvadanaio_annulla(i["id"])
                 continue
             if i["stato"] == "inviato":
                 passati = adesso - int(i["inviato_il"] or adesso)
@@ -51242,6 +51557,11 @@ def _leve_stato():
                   acceso="Barattolo tiene solo la metà di chi paga in euro, "
                          "come nello scambio P2P",
                   spento="chi vende paga la commissione meno lo sconto qui sotto"),
+            _leva("Salvadanaio $₿aratto: acquisto diviso fra due salvadanai",
+                  "SALVADANAIO_DIVISO", SALVADANAIO_DIVISO,
+                  acceso="se nessun salvadanaio basta da solo, $₿aratto ne unisce due "
+                         "e chi compra paga in due parti",
+                  spento="un salvadanaio vende solo se ha da solo tutti i sats"),
             _leva("Salvadanaio di vendita: sconto sulla commissione (punti %)",
                   "SALVADANAIO_SCONTO_PERCENTO", SALVADANAIO_SCONTO_PERCENTO,
                   spento="conta solo se chi vende paga la commissione"),
@@ -62335,6 +62655,14 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     salvadanaio = sd_conto is not None
     if salvadanaio and not (salvadanaio_attivo() and via_euro_ammesso(user["id"])):
         raise HTTPException(400, "Giroconto non disponibile")
+    # L'ACQUISTO DIVISO (12 dic 2026): la seconda parte, da un ALTRO
+    # salvadanaio, quando nessuno da solo ha tutti i sats (`salvadanaio2` =
+    # {conto, sats, euro, metodo_euro[, quanto_moneta]}). Con la leva e per
+    # un oggetto solo: il carrello e i negozi non si dividono.
+    sd2 = d.get("salvadanaio2") if salvadanaio else None
+    if sd2 is not None and (not SALVADANAIO_DIVISO or not isinstance(sd2, dict)
+                            or not d.get("annuncio_id")):
+        raise HTTPException(400, "Giroconto non disponibile")
     # Il SET (lug 2026): col body a righe si passa dal ramo dedicato;
     # con annuncio_id tutto e' l'acquisto di sempre, byte per byte.
     if not d.get("annuncio_id") and isinstance(d.get("righe"), list):
@@ -63289,7 +63617,9 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                          if pct_sb and not salvadanaio else None)
             # col salvadanaio il premio e' quello del conto, non di un
             # ordine del libro
-            if pct_sb and salvadanaio:
+            # (12 dic 2026) l'acquisto diviso non ha lo sconto: premio
+            # None, sconto 0, 409 come per un conto che non c'e'
+            if pct_sb and salvadanaio and sd2 is None:
                 metodo_sb = str(d.get("metodo_euro") or "")
                 premio_sb = salvadanaio_premio(
                     con, sd_conto, metodo_sb, sats_giroconto, _fee_p2p_ora(),
@@ -63308,13 +63638,27 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     # IL SALVADANAIO: il conto, il metodo, la cifra in euro e il saldo si
     # guardano QUI (sole letture: il patto del ricontrollo resta), e i
     # sats si bloccano dopo, insieme all'ordine
-    sd_prep = None
+    sd_prep = sd_prep2 = None
     if salvadanaio:
         try:
+            # (12 dic 2026) diviso: la prima parte e' il totale meno la seconda
+            try:
+                sats2 = salvadanaio_sats_seconda(sd2, totale)
+            except ValueError:
+                raise HTTPException(400, "Giroconto non disponibile")
             sd_prep = salvadanaio_prepara(
-                con, sd_conto, user["id"], totale, d.get("euro"),
+                con, sd_conto, user["id"], totale - sats2, d.get("euro"),
                 str(d.get("metodo_euro") or ""), _fee_p2p_ora(), cambio_noto_ora,
                 quanto=d.get("quanto_moneta"))
+            if sats2:
+                sd_prep2 = salvadanaio_prepara(
+                    con, sd2.get("conto"), user["id"], sats2, sd2.get("euro"),
+                    str(sd2.get("metodo_euro") or ""), _fee_p2p_ora(), cambio_noto_ora,
+                    quanto=sd2.get("quanto_moneta"))
+                if (salvadanaio_parti_giuste([sd_prep, sd_prep2])
+                        or salvadanaio_uno_basta(con, [sd_prep, sd_prep2], totale,
+                                                 _fee_p2p_ora())):
+                    raise HTTPException(409, "Questa offerta non c'è più: riprova")
         except HTTPException:
             con.close()
             raise
@@ -63457,7 +63801,9 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         # l'ordine: il saldo si rilegge qui, senza await in mezzo. Se nel
         # frattempo non basta piu' (un altro acquisto, un ritiro) l'ordine
         # non nasce, e la fattura appena coniata muore da sola.
-        if sd_prep and not salvadanaio_blocca(con, sd_prep, ordine_id, user["id"]):
+        # (12 dic 2026) le due parti di un acquisto diviso: tutte o nessuna
+        if sd_prep and not salvadanaio_blocca_tutte(con, [sd_prep, sd_prep2],
+                                                    ordine_id, user["id"]):
             con.rollback()
             con.close()
             raise HTTPException(409, "Questa offerta non c'è più: riprova")
@@ -63482,18 +63828,20 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
                     (str(off["id"]), ordine_id))
     con.commit()
     con.close()
-    if sd_prep:
-        # due account aperti insieme (9 dic 2026, incentivi-salvadanaio):
-        # la vendita fra loro non da' credito di riacquisto ne' XP
-        annota_insieme(user["id"], sd_prep["venditore"], "acquisto dal salvadanaio",
-                       f"ordine #{ordine_id}")
+    for p_sd in (sd_prep, sd_prep2):
+        if p_sd:
+            # due account aperti insieme (9 dic 2026, incentivi-salvadanaio):
+            # la vendita fra loro non da' credito di riacquisto ne' XP
+            annota_insieme(user["id"], p_sd["venditore"], "acquisto dal salvadanaio",
+                           f"ordine #{ordine_id}")
     if sd_prep:
         # IL SALVADANAIO: il bot lo dice anche a chi paga, con le parole
         # gia' approvate del recapito arrivato e l'ora che ha: se chiude
-        # l'app, i dati li ritrova dall'avviso
+        # l'app, i dati li ritrova dall'avviso. Diviso: «93 € + 48 €»
         testo_sd = _testo_via_euro(
             "recapito", "",
-            cifra=salvadanaio_soldi(_sd_cifra(sd_prep), sd_prep["fiat"]),
+            cifra=" + ".join(salvadanaio_soldi(_sd_cifra(p_sd), p_sd["fiat"])
+                             for p_sd in (sd_prep, sd_prep2) if p_sd),
             minuti=SALVADANAIO_INVIO_S // 60)
         # (7 dic 2026, sbaratto-usdt) in USDT con le parole degli USDT
         # in USDT e (10 dic 2026) nelle monete con le parole loro
@@ -159882,6 +160230,8 @@ def _tabelle_salvadanaio_oc(con) -> None:
         " uscita_id INTEGER DEFAULT 0)")
     _colonna_txid_usdt(con, "salvadanaio_oc_impegni")
     _colonne_guadagno(con, "salvadanaio_oc_impegni")
+    # (12 dic 2026) l'acquisto diviso fra due salvadanai: due impegni per ordine
+    _salvadanaio_parti_tabella(con, "salvadanaio_oc_impegni", "oc_ordine")
     con.execute(
         "CREATE TABLE IF NOT EXISTS salvadanaio_oc_uscite("
         " id INTEGER PRIMARY KEY AUTOINCREMENT,"
@@ -160389,7 +160739,7 @@ def _salvadanaio_oc_prepara_uscita(con, tipo: str, rif: str, tg_id: int, verso: 
         "SELECT m.*, i.ind_id FROM salvadanaio_oc_monete m JOIN salvadanaio_oc_indirizzi i "
         "ON i.indirizzo=m.indirizzo WHERE i.ind_id>0 AND m.tg_id=? AND m.uscita_id=0 "
         "AND (m.stato='buona' OR (m.stato='vista' AND m.nostra=1)) AND m.txid NOT IN "
-        "(SELECT txid FROM salvadanaio_oc_uscite WHERE stato='da_firmare')", (int(tg_id),))]
+        + SALVADANAIO_OC_RESTI_FERMI, (int(tg_id),))]
     if con.execute("SELECT 1 FROM salvadanaio_oc_indirizzi WHERE indirizzo=?",
                    (verso,)).fetchone():
         raise ValueError("non si manda a un indirizzo del salvadanaio")
@@ -160526,17 +160876,66 @@ def _salvadanaio_oc_firmata(con, u, hex_tx: str) -> None:
                 (int(u["id"]),))
 
 
-def _salvadanaio_oc_sciogli(con, u) -> bool:
+# I RESTI CHE NON SI SPENDONO ANCORA: quello di un'uscita da firmare (non
+# e' mai nata) e (12 dic 2026, audit dell'acquisto diviso) quello di un
+# pagamento firmato di un acquisto DIVISO che non e' ancora partito: e'
+# trattenuto finche' le altre parti firmano e puo' sciogliersi; un figlio
+# che spende il suo resto non entrerebbe mai in rete
+SALVADANAIO_OC_RESTI_FERMI = (
+    "(SELECT txid FROM salvadanaio_oc_uscite WHERE stato='da_firmare' OR "
+    "(stato='firmata' AND tipo='pagamento' AND id IN (SELECT uscita_id FROM "
+    "salvadanaio_oc_impegni WHERE oc_ordine IN (SELECT oc_ordine FROM "
+    "salvadanaio_oc_impegni GROUP BY oc_ordine HAVING COUNT(*) > 1))))")
+
+
+def _salvadanaio_oc_trattenuta(con, u) -> bool:
+    """(12 dic 2026, l'acquisto diviso) Un pagamento firmato che aspetta la
+    firma delle altre parti dello stesso acquisto: NON si trasmette, perche'
+    i due invii partono insieme (o l'ordine riceverebbe mezzo pagamento).
+    La firma di Barattolo e' l'ultima, e l'uscita intera la ha solo il
+    server: finche' e' trattenuta nessuno l'ha mai mandata in rete. Ed e'
+    una porta a senso unico: un'uscita firmata non torna da firmare, e si
+    scioglie (`_salvadanaio_oc_sciogli`) SOLO mentre e' trattenuta, cioe'
+    mentre a un'altra parte manca la firma; quindi «tutte firmate» una volta
+    vero resta vero, e un'uscita partita non si scioglie mai."""
+    if u["tipo"] != "pagamento":
+        return False
+    imp = con.execute("SELECT oc_ordine FROM salvadanaio_oc_impegni WHERE uscita_id=?",
+                      (int(u["id"]),)).fetchone()
+    if not imp:
+        return False
+    parti = salvadanaio_oc_parti_ordine(con, imp["oc_ordine"])
+    if len(parti) < 2:
+        return False
+    for p in parti:
+        if not int(p["uscita_id"] or 0):
+            return True
+        s = con.execute("SELECT stato FROM salvadanaio_oc_uscite WHERE id=?",
+                        (int(p["uscita_id"]),)).fetchone()
+        if not s or s["stato"] in ("da_firmare", "sciolta"):
+            return True
+    return False
+
+
+def _salvadanaio_oc_sciogli(con, u, anche_firmata: bool = False) -> bool:
     """Un'uscita PREPARATA e mai firmata si scioglie: Barattolo non ha
     firmato niente, quindi nessuno puo' trasmetterla. Le monete tornano
     libere, il resto (mai nato in rete) se ne va, il `rif` si libera.
-    Falso se non era da firmare. Non committa."""
+    Falso se non era da firmare. Non committa. `anche_firmata` (12 dic
+    2026): anche una firmata, SOLO se trattenuta (`_salvadanaio_oc_trattenuta`:
+    mai partita, lo dice chi chiama sulla stessa connessione)."""
+    stati = "('da_firmare','firmata')" if anche_firmata else "('da_firmare')"
     cur = con.execute("UPDATE salvadanaio_oc_uscite SET stato='sciolta', rif=rif||':x'||id, "
-                      "aggiornato=? WHERE id=? AND stato='da_firmare'",
+                      f"aggiornato=? WHERE id=? AND stato IN {stati}",
                       (int(time.time()), int(u["id"])))
     if not cur.rowcount:
         return False
     con.execute("UPDATE salvadanaio_oc_uscite SET perso=0 WHERE id=?", (int(u["id"]),))
+    # (12 dic 2026) una firmata aveva segnato 'spesa' le sue monete: mai
+    # partita, tornano com'erano (le nostre in viaggio 'vista', le altre
+    # erano per forza confermate)
+    con.execute("UPDATE salvadanaio_oc_monete SET stato=CASE WHEN nostra=1 THEN 'vista' "
+                "ELSE 'buona' END WHERE uscita_id=? AND stato='spesa'", (int(u["id"]),))
     con.execute("UPDATE salvadanaio_oc_monete SET uscita_id=0 WHERE uscita_id=?",
                 (int(u["id"]),))
     con.execute("DELETE FROM salvadanaio_oc_monete WHERE txid=? AND nostra=1",
@@ -160550,11 +160949,17 @@ async def _salvadanaio_oc_trasmetti(uscita_id: int) -> str:
     SALVADANAIO_OC_TRASMISSIONI_MAX l'uscita si ferma e decide una
     persona. Torna lo stato."""
     con = db()
-    u = con.execute("SELECT * FROM salvadanaio_oc_uscite WHERE id=?",
-                    (int(uscita_id),)).fetchone()
-    con.close()
+    try:
+        u = con.execute("SELECT * FROM salvadanaio_oc_uscite WHERE id=?",
+                        (int(uscita_id),)).fetchone()
+        # (12 dic 2026) di un acquisto diviso i due invii partono insieme
+        trattenuta = bool(u and u["stato"] == "firmata" and _salvadanaio_oc_trattenuta(con, u))
+    finally:
+        con.close()
     if not u or u["stato"] not in ("firmata", "trasmessa"):
         return u["stato"] if u else ""
+    if trattenuta:
+        return "firmata"
     adesso = int(time.time())
     try:
         await onchain_mempool_invia(u["hex"])
@@ -160730,21 +161135,40 @@ def salvadanaio_oc_offerte(con, tg_id, fee, tariffa: float) -> list:
     return fuori
 
 
-def salvadanaio_oc_vivi_di_compratore(con, compratore) -> int:
+def salvadanaio_oc_vivi_di_compratore(con, compratore, tranne: int = 0) -> int:
+    """Gli acquisti vivi di chi compra: gli ORDINI, non le parti (12 dic
+    2026), e `tranne` non conta l'ordine che sta nascendo."""
     try:
         segni = ",".join("?" * len(SALVADANAIO_VIVI))
-        r = con.execute("SELECT COUNT(*) FROM salvadanaio_oc_impegni WHERE "
-                        f"compratore_tg=? AND stato IN ({segni})",
-                        (int(compratore),) + SALVADANAIO_VIVI).fetchone()
+        r = con.execute("SELECT COUNT(DISTINCT oc_ordine) FROM salvadanaio_oc_impegni WHERE "
+                        f"compratore_tg=? AND oc_ordine<>? AND stato IN ({segni})",
+                        (int(compratore), int(tranne or 0)) + SALVADANAIO_VIVI).fetchone()
     except sqlite3.OperationalError:
         return 0
     return int(r[0] or 0)
 
 
-def salvadanaio_oc_troppi_vivi(con, compratore) -> bool:
+def salvadanaio_oc_troppi_vivi(con, compratore, tranne: int = 0) -> bool:
     """Un acquisto vivo alla volta per chi compra (come in Lightning)."""
     tetto = int(SALVADANAIO_ACQUISTI_VIVI_MAX or 0)
-    return tetto > 0 and salvadanaio_oc_vivi_di_compratore(con, compratore) >= tetto
+    return tetto > 0 and salvadanaio_oc_vivi_di_compratore(con, compratore, tranne) >= tetto
+
+
+def salvadanaio_oc_parti_ordine(con, oc_ordine: int) -> list:
+    """(12 dic 2026) Gli impegni di un ordine on-chain, in ordine di parte:
+    uno per l'acquisto di sempre, due per quello diviso. Senza tabelle []."""
+    try:
+        return con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE oc_ordine=? "
+                           "ORDER BY parte, id", (int(oc_ordine),)).fetchall()
+    except sqlite3.OperationalError:
+        return []
+
+
+def salvadanaio_oc_uno_basta(con, parti, totale: int, fee, rete: int) -> bool:
+    """(12 dic 2026) Un salvadanaio delle parti avrebbe pagato da solo
+    l'acquisto intero (deposito, commissione e rete)? Allora non si divide."""
+    serve = int(totale) + salvadanaio_commissione(int(totale), fee) + int(rete)
+    return any(salvadanaio_oc_vendibili(con, p["venditore"]) >= serve for p in parti)
 
 
 def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
@@ -160831,29 +161255,41 @@ def salvadanaio_oc_prepara(con, conto_id, compratore, deposito: int, euro,
                                                      fee, premio_usato, cambio)}
 
 
-def salvadanaio_oc_blocca(con, p: dict, oc_ordine: int, compratore: int) -> bool:
+def salvadanaio_oc_blocca(con, p: dict, oc_ordine: int, compratore: int,
+                          parte: int = 1) -> bool:
     """Nello stesso tratto senza await della rotta: il saldo si rilegge e
     i sats si bloccano (riga negativa) nello stesso colpo in cui nasce
-    l'impegno. Falso = non basta piu'. Non committa."""
+    l'impegno. Falso = non basta piu'. Non committa. `parte` (12 dic
+    2026): 2 per la seconda parte di un acquisto diviso."""
     tot = int(p["sats"]) + int(p["commissione"]) + int(p["rete"])
     if salvadanaio_oc_vendibili(con, p["venditore"]) < tot:
         return False
-    if salvadanaio_oc_troppi_vivi(con, compratore):
+    if salvadanaio_oc_troppi_vivi(con, compratore, tranne=oc_ordine):
         return False
     try:
         con.execute(
-            "INSERT INTO salvadanaio_oc_impegni(oc_ordine, venditore_tg, compratore_tg, "
+            "INSERT INTO salvadanaio_oc_impegni(oc_ordine, parte, venditore_tg, compratore_tg, "
             "sats, commissione, rete, euro, fiat, metodo, recapito, stato, creato, "
             "guad_premio_sats, guad_risparmio_sats, quanto) "
-            "VALUES(?,?,?,?,?,?,?,?,?,?,'attesa',?,?,?,?)",
-            (int(oc_ordine), p["venditore"], int(compratore), int(p["sats"]),
+            "VALUES(?,?,?,?,?,?,?,?,?,?,?,'attesa',?,?,?,?)",
+            (int(oc_ordine), int(parte), p["venditore"], int(compratore), int(p["sats"]),
              int(p["commissione"]), int(p["rete"]), int(p["euro"]), p["fiat"],
              p["metodo"], p["recapito"], int(time.time()))
             + tuple(p.get("guadagno") or (0, 0)) + (str(p.get("quanto") or ""),))
     except sqlite3.IntegrityError:
         return False
     return _salvadanaio_oc_movimento(con, p["venditore"], -tot, "blocco",
-                                     f"b:{int(oc_ordine)}")
+                                     salvadanaio_rif("b", oc_ordine, parte))
+
+
+def salvadanaio_oc_blocca_tutte(con, parti, oc_ordine: int, compratore: int) -> bool:
+    """(12 dic 2026) Le parti on-chain di un acquisto: tutte o nessuna (chi
+    chiama fa rollback al primo falso). Le `None` si saltano. Non committa."""
+    vere = [p for p in parti if p]
+    if len(vere) > 1 and salvadanaio_parti_giuste(vere):
+        return False
+    return all(salvadanaio_oc_blocca(con, p, oc_ordine, compratore, parte=i + 1)
+               for i, p in enumerate(vere))
 
 
 def _salvadanaio_oc_libera(con, imp, adesso=None, solo_attesa: bool = False) -> bool:
@@ -160868,19 +161304,18 @@ def _salvadanaio_oc_libera(con, imp, adesso=None, solo_attesa: bool = False) -> 
         return False
     _salvadanaio_oc_movimento(con, imp["venditore_tg"],
                               int(imp["sats"]) + int(imp["commissione"]) + int(imp["rete"]),
-                              "sblocco", f"s:{int(imp['oc_ordine'])}")
+                              "sblocco", salvadanaio_rif("s", imp["oc_ordine"],
+                                                         _campo_riga(imp, "parte", 1)))
     return True
 
 
 def salvadanaio_oc_libera_ordine(con, oc_ordine: int) -> bool:
     """Chi compra annulla l'ordine on-chain PRIMA di «Ho inviato gli euro»:
-    i sats tornano liberi subito. Non committa; senza tabelle niente."""
-    try:
-        imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE oc_ordine=?",
-                          (int(oc_ordine),)).fetchone()
-    except sqlite3.OperationalError:
-        return False
-    return bool(imp and _salvadanaio_oc_libera(con, imp, solo_attesa=True))
+    i sats tornano liberi subito. Non committa; senza tabelle niente.
+    (12 dic 2026) Di un acquisto diviso, tutte le parti ancora in attesa."""
+    liberate = [_salvadanaio_oc_libera(con, imp, solo_attesa=True)
+                for imp in salvadanaio_oc_parti_ordine(con, oc_ordine)]
+    return any(liberate)
 
 
 def _tastiera_salvadanaio_oc(imp_id: int, fiat: str = "EUR") -> dict:
@@ -160944,8 +161379,23 @@ async def _salvadanaio_oc_ai_moderatori(imp_id: int, perche: str) -> None:
         return
     soldi = salvadanaio_soldi(_sd_cifra(imp), imp["fiat"])
     txid = _campo_riga(imp, "txid_usdt", "")
+    # (12 dic 2026) di un acquisto diviso, a che punto e' l'altra parte
+    con = db()
+    try:
+        parti = salvadanaio_oc_parti_ordine(con, imp["oc_ordine"])
+    finally:
+        con.close()
+    diviso = ""
+    if len(parti) > 1:
+        diviso = (f"\n✌️ Acquisto diviso: questa è la parte "
+                  f"{int(_campo_riga(imp, 'parte', 1) or 1)} di {len(parti)}. " + " ".join(
+                      f"Parte {int(_campo_riga(p, 'parte', 1) or 1)}: "
+                      f"{salvadanaio_soldi(_sd_cifra(p), p['fiat'])} a tg "
+                      f"{p['venditore_tg']}, {p['stato']}."
+                      for p in parti if int(p["id"]) != int(imp_id))
+                  + " I bitcoin delle parti partono solo insieme.")
     await notifica_admin(
-        f"🐷 <b>Salvadanaio on-chain, ordine on-chain #{imp['oc_ordine']}</b>: {perche}\n"
+        f"🐷 <b>Salvadanaio on-chain, ordine on-chain #{imp['oc_ordine']}</b>: {perche}{diviso}\n"
         f"{soldi} con {html.escape(SALVADANAIO_NOMI.get(imp['metodo'], imp['metodo']))} "
         f"da tg {imp['compratore_tg']} a tg {imp['venditore_tg']}. "
         + (f"Id della transazione: <code>{html.escape(txid)}</code>. " if txid else "") +
@@ -160983,7 +161433,10 @@ async def _salvadanaio_oc_annulla(imp_id: int, avvisa_compratore: bool = True) -
         if imp and int(imp["uscita_id"] or 0) and imp["stato"] in SALVADANAIO_VIVI:
             u = con.execute("SELECT * FROM salvadanaio_oc_uscite WHERE id=?",
                             (imp["uscita_id"],)).fetchone()
-            if u and _salvadanaio_oc_sciogli(con, u):
+            # (12 dic 2026) anche quella firmata e trattenuta di un
+            # acquisto diviso: non e' mai partita
+            if u and _salvadanaio_oc_sciogli(
+                    con, u, anche_firmata=_salvadanaio_oc_trattenuta(con, u)):
                 con.execute("UPDATE salvadanaio_oc_impegni SET uscita_id=0 WHERE id=?",
                             (imp_id,))
                 imp = con.execute("SELECT * FROM salvadanaio_oc_impegni WHERE id=?",
@@ -160992,13 +161445,15 @@ async def _salvadanaio_oc_annulla(imp_id: int, avvisa_compratore: bool = True) -
             con.commit()
             return False
         adesso = int(time.time())
-        con.execute("UPDATE onchain_ordini SET stato='annullato', chiuso_il=?, "
-                    "aggiornato=? WHERE id=? AND stato='attesa' AND visti_sats=0",
-                    (adesso, adesso, imp["oc_ordine"]))
+        cur = con.execute("UPDATE onchain_ordini SET stato='annullato', chiuso_il=?, "
+                          "aggiornato=? WHERE id=? AND stato='attesa' AND visti_sats=0",
+                          (adesso, adesso, imp["oc_ordine"]))
+        # (12 dic 2026) di un acquisto diviso l'avviso parte una volta sola
+        diviso = len(salvadanaio_oc_parti_ordine(con, imp["oc_ordine"])) > 1
         con.commit()
     finally:
         con.close()
-    if avvisa_compratore:
+    if avvisa_compratore and (cur.rowcount or not diviso):
         await notifica(int(imp["compratore_tg"]), _testo_via_euro("annullato", ""))
     return True
 
@@ -161028,6 +161483,21 @@ async def _salvadanaio_oc_paga(imp_id: int) -> bool:
             return False
         if imp["stato"] == "pagato":
             return True
+        # L'ACQUISTO DIVISO (12 dic 2026): ogni parte prepara e firma il suo
+        # invio appena confermata; si trasmettono insieme quando tutte sono
+        # firmate (`_salvadanaio_oc_trattenuta`). Con un'altra parte caduta
+        # (liberata) l'acquisto non si chiude: decide una persona
+        con = db()
+        try:
+            parti = salvadanaio_oc_parti_ordine(con, imp["oc_ordine"])
+        finally:
+            con.close()
+        diviso = len(parti) > 1
+        if diviso and salvadanaio_stato_parti(parti) == "caduta":
+            await _salvadanaio_oc_disputa(
+                imp_id, "l'altra parte di questo acquisto diviso è caduta: questa è "
+                        "confermata, ma i bitcoin non partono.", stati=("confermato",))
+            return False
         uscita = int(imp["uscita_id"] or 0)
         if not uscita:
             perche = ""
@@ -161086,10 +161556,21 @@ async def _salvadanaio_oc_paga(imp_id: int) -> bool:
             if cur.rowcount and avanzo > 0:
                 _salvadanaio_oc_movimento(con, imp["venditore_tg"], avanzo,
                                           "rete_avanzo", f"ra:{imp_id}")
+            # (12 dic 2026) di un acquisto diviso: le altre parti, e
+            # l'avviso a chi compra solo quando sono pagate tutte
+            altre = ([int(p["id"]) for p in salvadanaio_oc_parti_ordine(con, imp["oc_ordine"])
+                      if p["stato"] == "confermato" and int(p["id"]) != int(imp_id)]
+                     if diviso else [])
+            finite = not diviso or all(
+                p["stato"] == "pagato"
+                for p in salvadanaio_oc_parti_ordine(con, imp["oc_ordine"]))
             con.commit()
         finally:
             con.close()
-    if cur.rowcount:
+    # fuori dalla mano di questa parte: ognuna prende la sua
+    for a in altre:
+        await _salvadanaio_oc_paga(a)
+    if cur.rowcount and finite:
         await notifica(int(imp["compratore_tg"]), _testo_via_euro("concluso", ""))
     return True
 
@@ -161294,8 +161775,7 @@ async def salvadanaio_oc_ritira(req: Request, x_tg_init_data: str = Header(""),
                 "SELECT m.* FROM salvadanaio_oc_monete m JOIN salvadanaio_oc_indirizzi i "
                 "ON i.indirizzo=m.indirizzo WHERE i.ind_id>0 AND m.tg_id=? AND "
                 "m.uscita_id=0 AND (m.stato='buona' OR (m.stato='vista' AND m.nostra=1)) "
-                "AND m.txid NOT IN (SELECT txid FROM salvadanaio_oc_uscite WHERE "
-                "stato='da_firmare')", (uid,))]
+                "AND m.txid NOT IN " + SALVADANAIO_OC_RESTI_FERMI, (uid,))]
             try:
                 if tutto:
                     # (10 dic 2026, 2 di 3) TUTTO = tutte le sue monete, e la
@@ -161389,7 +161869,7 @@ async def salvadanaio_oc_acquisti(x_tg_init_data: str = Header(""),
         _tabelle_salvadanaio_oc(con)
         righe = [dict(r) for r in con.execute(
             "SELECT id, oc_ordine, euro, fiat, metodo, recapito, stato, creato, "
-            "COALESCE(quanto, '') AS quanto "
+            "COALESCE(quanto, '') AS quanto, COALESCE(parte, 1) AS parte "
             "FROM salvadanaio_oc_impegni WHERE compratore_tg=? ORDER BY id DESC "
             "LIMIT 30", (int(user["id"]),))]
     finally:
@@ -161435,21 +161915,44 @@ async def salvadanaio_oc_compra(req: Request, x_tg_init_data: str = Header(""),
             raise HTTPException(409, "L'ordine del mercatino non aspetta più il pagamento")
         if _via_euro_oc_esito(con, oc_id) == "vivo":
             raise HTTPException(409, "Questo ordine lo paga già un altro scambio")
-        p = salvadanaio_oc_prepara(con, d.get("conto"), uid, int(r["importo_sats"]),
+        # L'ACQUISTO DIVISO (12 dic 2026): `salvadanaio2` = {conto, sats,
+        # euro, metodo[, quanto_moneta]}, la seconda parte da un altro
+        # salvadanaio quando nessuno da solo ha tutti i bitcoin. Ogni parte
+        # ha il suo invio, la sua rete e la sua firma; i due invii partono
+        # insieme (`_salvadanaio_oc_trattenuta`)
+        sd2 = d.get("salvadanaio2")
+        if sd2 is not None and (not SALVADANAIO_DIVISO or not isinstance(sd2, dict)):
+            raise HTTPException(400, "Ordine non valido")
+        totale = int(r["importo_sats"])
+        try:
+            sats2 = salvadanaio_sats_seconda(sd2, totale)
+        except ValueError:
+            raise HTTPException(400, "Ordine non valido")
+        p = salvadanaio_oc_prepara(con, d.get("conto"), uid, totale - sats2,
                                    d.get("euro"), str(d.get("metodo") or ""), fee, rete,
                                    cambio_noto_ora, quanto=d.get("quanto_moneta"))
-        if not salvadanaio_oc_blocca(con, p, oc_id, uid):
+        p2 = None
+        if sats2:
+            p2 = salvadanaio_oc_prepara(con, sd2.get("conto"), uid, sats2, sd2.get("euro"),
+                                        str(sd2.get("metodo") or ""), fee, rete,
+                                        cambio_noto_ora, quanto=sd2.get("quanto_moneta"))
+            if (salvadanaio_parti_giuste([p, p2])
+                    or salvadanaio_oc_uno_basta(con, [p, p2], totale, fee, rete)):
+                raise HTTPException(409, "Questa offerta non c'è più: riprova")
+        if not salvadanaio_oc_blocca_tutte(con, [p, p2], oc_id, uid):
             con.rollback()
             raise HTTPException(409, "Questa offerta non c'è più: riprova")
-        imp = con.execute("SELECT id FROM salvadanaio_oc_impegni WHERE oc_ordine=?",
-                          (oc_id,)).fetchone()
+        imp = con.execute("SELECT id FROM salvadanaio_oc_impegni WHERE oc_ordine=? "
+                          "ORDER BY parte, id LIMIT 1", (oc_id,)).fetchone()
         con.commit()
     finally:
         con.close()
     # due account aperti insieme (9 dic 2026): niente credito ne' XP fra loro
-    annota_insieme(uid, p["venditore"], "acquisto dal salvadanaio on-chain",
-                   f"ordine on-chain #{oc_id}")
-    return {"ok": True, "impegno": int(imp["id"])}
+    for pp in (p, p2):
+        if pp:
+            annota_insieme(uid, pp["venditore"], "acquisto dal salvadanaio on-chain",
+                           f"ordine on-chain #{oc_id}")
+    return {"ok": True, "impegno": int(imp["id"]), "parti": 2 if p2 else 1}
 
 
 @app.post("/api/salvadanaio/onchain/inviato/{imp_id}")
@@ -161635,6 +162138,32 @@ async def _salvadanaio_oc_quadratura() -> None:
             "I ritiri sono FERMI finché non torna.", argomento="errori", urgente=True)
 
 
+def _salvadanaio_oc_parte_che_aspetta(i) -> bool:
+    """(12 dic 2026) Una parte on-chain confermata di un acquisto diviso le
+    cui compagne sono ancora vive e non tutte confermate: il giro le
+    riprova il passo (prepara il suo invio, lo tiene) ma non la porta ai
+    moderatori dopo un giorno: ci pensano gli orologi delle altre."""
+    con = db()
+    try:
+        parti = salvadanaio_oc_parti_ordine(con, i["oc_ordine"])
+    finally:
+        con.close()
+    return len(parti) > 1 and salvadanaio_stato_parti(parti) == "aspetta"
+
+
+def _salvadanaio_oc_altra_mandata(i) -> bool:
+    """(12 dic 2026) Di un acquisto diviso on-chain, un'altra parte e' gia'
+    stata mandata da chi compra?"""
+    con = db()
+    try:
+        parti = salvadanaio_oc_parti_ordine(con, i["oc_ordine"])
+    finally:
+        con.close()
+    return any(int(p["id"]) != int(i["id"])
+               and p["stato"] in ("inviato", "disputa", "confermato", "pagato")
+               for p in parti)
+
+
 async def giro_salvadanaio_oc(adesso=None) -> None:
     """Il giro: le monete nuove e confermate, le uscite da trasmettere e
     da vedere confermate, gli acquisti (l'ora di chi compra, i promemoria
@@ -161688,12 +162217,21 @@ async def giro_salvadanaio_oc(adesso=None) -> None:
             break
     for i in imp:
         try:
+            # (12 dic 2026) una parte confermata di un acquisto diviso che
+            # aspetta le altre (vive, con i loro orologi) non va in lite
+            if i["stato"] == "confermato" and _salvadanaio_oc_parte_che_aspetta(i):
+                await _salvadanaio_oc_paga(i["id"])
+                continue
             if i["stato"] == "confermato":
                 # confermato da un moderatore: aspetta la firma della
                 # riserva, non torna in lite ogni giorno
                 da_moderatore = int(i["deciso_da"] or 0) not in (0, int(i["venditore_tg"]))
+                # (12 dic 2026) di un acquisto diviso il giorno conta dall'ultima
+                # parte confermata: prima i bitcoin aspettavano lei
                 if (not da_moderatore
-                        and adesso - int(i["confermato_il"] or adesso) > SALVADANAIO_MODERATORI_S):
+                        and adesso - _salvadanaio_conferma_ultima(i, "salvadanaio_oc_impegni",
+                                                                  "oc_ordine", adesso)
+                        > SALVADANAIO_MODERATORI_S):
                     await _salvadanaio_oc_disputa(
                         i["id"], "gli euro sono confermati da un giorno, ma i bitcoin "
                                  "non sono ancora partiti verso il deposito.",
@@ -161715,7 +162253,14 @@ async def giro_salvadanaio_oc(adesso=None) -> None:
                                                   "detto di aver mandato gli euro.")
                 continue
             if i["stato"] == "attesa" and adesso - int(i["creato"]) > SALVADANAIO_INVIO_S:
-                await _salvadanaio_oc_annulla(i["id"])
+                # (12 dic 2026, regola approvata da Andrea) di un acquisto
+                # diviso con l'altra parte gia' mandata: i moderatori
+                if _salvadanaio_oc_altra_mandata(i):
+                    await _salvadanaio_oc_disputa(
+                        i["id"], "chi compra ha mandato l'altra parte di questo "
+                                 "acquisto diviso, ma questa no entro l'ora.")
+                else:
+                    await _salvadanaio_oc_annulla(i["id"])
                 continue
             if i["stato"] == "inviato":
                 passati = adesso - int(i["inviato_il"] or adesso)
