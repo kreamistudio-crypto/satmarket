@@ -236078,6 +236078,7 @@ function viaEuroOrdiniSd(){ return []; }
 function commissioneVivaP2P(){ return p2pInfo ? p2pInfo.fee : null; }
 function caricaLibroP2P(){ letture++; p2pLibro = libroNuovo; p2pInfo = {fee: 0.03};
   if (typeof sbarattoHomeRinfresca === 'function') sbarattoHomeRinfresca(); return Promise.resolve(); }
+const MEM = {}, localStorage = {getItem: k => (k in MEM ? MEM[k] : null), setItem: (k, v) => { MEM[k] = String(v); }};
 """ + _riga_js(mini, "const VIA_EURO_MARGINE = ")
         + _riga_js(mini, "const VIA_EURO_METODI = ")
         + _fn_js(mini, "function sbarattoCostoDi(ordini, fee, miei, nonHo, valuta, metodiOk){")
@@ -236087,6 +236088,9 @@ function caricaLibroP2P(){ letture++; p2pLibro = libroNuovo; p2pInfo = {fee: 0.0
         + _fn_js(mini, "function sbarattoHomeHTML(c){")
         + _fn_js(mini, "function renderSbarattoHome(){")
         + _fn_js(mini, "function sbarattoHomeRinfresca(){")
+        + _riga_js(mini, "const SB_HOME_COSTO_CHIAVE = ")
+        + _riga_js(mini, "const SB_HOME_COSTO_MAX_MS = ")
+        + _fn_js(mini, "function sbarattoCostoRicordato(c, adesso){")
         + """
 const O = {id: 'a', lato: 'sell', fiat: 'EUR', stato: 'pending', metodi: ['SEPA Instant'], premium: 1.2, euro: 10, euroMax: 500};
 const out = {};
@@ -236153,6 +236157,63 @@ console.log(JSON.stringify(out));
                                           "if (false) {"))
         prova("controprova: senza la cura all'apertura la pillola non compare",
               False, ((ra2 or {}).get("foto") or [0, True])[1])
+    # LA PILLOLA NON SPARISCE PIU' (12 dic 2026, Andrea in produzione, la
+    # quarta volta): (1) l'ultimo numero resta, fino a una settimana, quando
+    # il conto di adesso non ne da' uno (libro vuoto, commissione ignota);
+    # (2) il libro on-chain si chiede anche dalla home, se i relay hanno
+    # risposto prima. Ogni caso con la sua controprova
+    banco_s = banco_h.split("/* la fotografia: ordini si', commissione no */")[0] + """
+var myViaEuroOc = false, p2pFotoChiesta = false, foto = 0;
+var p2pOnchainLibro = {eventi: [], quando: 0};
+/* 1) un numero, poi il libro si svuota: resta il numero */
+p2pLibro = {ordini: [O]}; p2pInfo = {fee: 0.03}; viaEuroLibroTentato = Date.now();
+renderSbarattoHome(); out.primo = el('sbHome').innerHTML.indexOf('<small>Da</small>') >= 0;
+p2pLibro = {ordini: []}; sbarattoHomeFirma = ''; renderSbarattoHome();
+out.vuoto = el('sbHome').innerHTML.indexOf('<small>Da</small><b>+3,3%</b>') >= 0;
+/* 2) ...e anche senza commissione (la fotografia senza il 38385) */
+p2pLibro = {ordini: [O]}; p2pInfo = null; sbarattoHomeFirma = ''; renderSbarattoHome();
+out.senzaFee = el('sbHome').innerHTML.indexOf('<small>Da</small>') >= 0;
+/* 3) le regole del ricordo: una settimana, mai un numero rotto */
+const T = 1e12;
+MEM.barattolo_sb_home_costo = JSON.stringify({c: 4.5, quando: T});
+out.ricordo = [sbarattoCostoRicordato(null, T + 6 * 864e5), sbarattoCostoRicordato(null, T + 8 * 864e5),
+               sbarattoCostoRicordato(NaN, T), sbarattoCostoRicordato(3.1, T + 1), sbarattoCostoRicordato(null, T + 2)];
+delete MEM.barattolo_sb_home_costo; out.mai = sbarattoCostoRicordato(null, T);
+/* 4) IL LIBRO ON-CHAIN IN HOME: i relay hanno risposto (libro Lightning
+   vuoto, commissione nota), l'on-chain non e' mai arrivato: la home chiede
+   la fotografia una volta, e la pillola compare dalle offerte on-chain */
+delete MEM.barattolo_sb_home_costo;
+myViaEuroOc = true;
+function viaEuroOrdiniOc(){ return p2pOnchainLibro.quando > 0 ? [Object.assign({}, O, {id: 'oc1'})] : []; }
+function chiediFotoLibroP2P(){ foto++; p2pOnchainLibro = {eventi: [1], quando: 5}; return Promise.resolve(true); }
+p2pLibro = {ordini: []}; p2pInfo = {fee: 0.03}; sbarattoHomeFirma = '';
+renderSbarattoHome();
+setTimeout(() => {
+  out.oc = [foto, el('sbHome').innerHTML.indexOf('<small>Da</small>') >= 0];
+  sbarattoHomeFirma = ''; renderSbarattoHome(); out.ocUnaVolta = foto;
+  console.log(JSON.stringify(out));
+}, 0);
+"""
+    rs_ = _node_banco(banco_s)
+    if rs_ is None:
+        salta("la pillola che non sparisce", "node non c'e'")
+    else:
+        prova("LA PILLOLA NON SPARISCE (12 dic 2026, Andrea, la quarta volta): col libro "
+              "che si svuota resta l'ultimo numero, e anche senza commissione",
+              [True, True, True], [rs_.get("primo"), rs_.get("vuoto"), rs_.get("senzaFee")])
+        prova("...il ricordo vale una settimana (6 giorni si', 8 no), un numero rotto non "
+              "si scrive, uno buono si', e su un telefono nuovo non c'e'",
+              [[4.5, None, 4.5, 3.1, 3.1], None], [rs_.get("ricordo"), rs_.get("mai")])
+        prova("...il libro on-chain si chiede dalla home (una volta) e la pillola "
+              "compare dalle offerte on-chain", [[1, True], 1], [rs_.get("oc"), rs_.get("ocUnaVolta")])
+        rs2 = _node_banco(banco_s.replace("  const cv = si ? sbarattoCostoRicordato(c) : null;", "  const cv = c;"))
+        prova("controprova: senza il ricordo la pillola sparirebbe col libro vuoto e "
+              "senza commissione", [True, False, False],
+              [(rs2 or {}).get("primo"), (rs2 or {}).get("vuoto"), (rs2 or {}).get("senzaFee")])
+        rs3 = _node_banco(banco_s.replace("  if (c === null && typeof myViaEuroOc !== 'undefined' && myViaEuroOc && !p2pFotoChiesta",
+                                          "  if (false && typeof myViaEuroOc !== 'undefined' && myViaEuroOc && !p2pFotoChiesta"))
+        prova("controprova: senza la domanda dalla home l'on-chain non arriverebbe e "
+              "niente pillola", [0, False], (rs3 or {}).get("oc"))
     prova("...e ridisegnano il tasto il libro vero, la fotografia e le offerte "
           "dei salvadanai", 3, sum(
               "if (typeof sbarattoHomeRinfresca === 'function') sbarattoHomeRinfresca();" in _fn_js(mini, f)
