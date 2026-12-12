@@ -99986,6 +99986,21 @@ function carrelloNegoziOra(){
 function viaEuroSoloNegozi(){
   return '<div class="sb-solo-negozi">Con più negozi si paga solo con $₿aratto</div>';
 }
+/* NESSUNO VENDE, NEMMENO PIU' SU (12 dic 2026 sera; testo approvato da
+   Andrea, «si»): nel carrello con piu' negozi i sats non ci sono, e senza
+   offerte la riga sola era un vicolo cieco. Sotto la riga il tasto spento
+   e «Adesso nessuno vende sats per questa cifra. Riprova più tardi.» —
+   solo a libro LETTO: mentre si legge (o se non s'e' mai letto) resta la
+   riga sola, perche' «nessuno vende» sarebbe una bugia. */
+function viaEuroNessunoNegozi(){
+  const letto = typeof p2pLibro !== 'undefined' && !!p2pLibro
+    && !(typeof p2pLettura !== 'undefined' && p2pLettura);
+  if (!letto) return viaEuroSoloNegozi();
+  return viaEuroSoloNegozi()
+    + '<div class="sb-tasto"><button type="button" class="btn-sbaratto spento" disabled aria-label="$₿aratto non disponibile">'
+    + viaEuroLogo() + '</button></div>'
+    + '<div class="sb-sotto-min">Adesso nessuno vende sats per questa cifra. Riprova più tardi.</div>';
+}
 function viaEuroAccanto(paga, sats){
   const soloSb = typeof viaEuroSoloSbaratto === 'function' && viaEuroSoloSbaratto();
   const t = sats > 0 ? viaEuroTasto(sats, 'cassa') : '';
@@ -99999,10 +100014,10 @@ function viaEuroAccanto(paga, sats){
        riga «Con più negozi si paga solo con $₿aratto» */
     const sotto = typeof viaEuroSottoMinimo === 'function' ? viaEuroSottoMinimo(paga, sats, soloSb) : '';
     if (sotto) return sotto;
-    return soloSb ? viaEuroSoloNegozi() : paga;
+    return soloSb ? viaEuroNessunoNegozi() : paga;
   }
   const o = viaEuroOfferta(sats);
-  if (!o) return soloSb ? viaEuroSoloNegozi() : paga;
+  if (!o) return soloSb ? viaEuroNessunoNegozi() : paga;
   const chf = o.fiat === 'CHF';
   const usdt = o.fiat === 'USDT';
   /* (10 dic 2026, sbaratto-crypto) una moneta del P2P */
