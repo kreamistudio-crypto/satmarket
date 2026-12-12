@@ -257691,9 +257691,13 @@ out.Aset = viaEuroAccanto(PAGA, 5750).indexOf('Aggiungi altri <b>12 €</b>') > 
 viaEuroSottoRiempi();
 acqDati = {tipo: 'set', qta: 1, accordoId: 3};
 out.Aaccordo = viaEuroAccanto(PAGA, 5750) === PAGA;
-// il carrello con piu' negozi: la cassa di prima
+// il carrello con piu' negozi (12 dic 2026 sera, la foto di Andrea): la
+// riga sola al posto delle schede, poi tasto spento e strada; mai i sats
 acqDati = {tipo: 'set', qta: 1}; soloSb = true;
-out.AsoloSb = viaEuroAccanto(PAGA, 5750);
+const sb = viaEuroAccanto(PAGA, 5750);
+out.AsoloSb = [sb.indexOf('SOLO-NEGOZI') === 0, sb.indexOf('class="btn-sbaratto spento" disabled') > 0,
+               sb.indexOf('Aggiungi altri <b>12 €</b>') > 0, sb.indexOf('Paghi in sats') < 0,
+               sb.indexOf('acqCompra') < 0];
 soloSb = false;
 out.Agesti = gesti.slice();
 // B) un codice online: non entra nel carrello, si alzano i pezzi
@@ -257755,8 +257759,9 @@ console.log(JSON.stringify(out));
     prova("A nella cassa del carrello: lo stesso invito", True, r.get("Aset"))
     prova("A su un accordo: la cassa di prima (le righe sono pattuite)", True,
           r.get("Aaccordo"))
-    prova("A nel carrello con piu' negozi: la cassa di prima", "SOLO-NEGOZI",
-          r.get("AsoloSb"))
+    prova("A nel carrello con piu' negozi: la riga «solo con $₿aratto», il "
+          "tasto spento e la strada, niente «Paghi in sats» ne' «Paga»",
+          [True] * 5, r.get("AsoloSb"))
     prova("«Riempi il carrello»: dall'articolo apre il carrello, dal carrello "
           "ci torna", ["pacco", "indietro"],
           [g for g in (r.get("Agesti") or []) if g != "libro"])
