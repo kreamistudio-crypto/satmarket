@@ -39146,6 +39146,17 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   ordine) e `premi_liberi`: «🎀 N da riscuotere · ✓ N riscosso» sotto il
   nome. Gli avvisi della maturazione dicono la casella a chi compra e
   «te lo dico sull'ordine» a chi vende.
+  UN PREMIO PER ORDINE (12 dic 2026 sera, cantiere premio-uno; Luca:
+  «non dovrebbero essere cumulabili un po' come gli sconti», Andrea «Sì,
+  uno per ordine»; rovescia il «tutti nello stesso pacco» dell'8 dic):
+  `aggancia_premi_fedelta` mette su un ordine senza premi al massimo il
+  PRIMO dei liberi (maturato_il, soglia) non tenuto per dopo, e l'aggancio
+  pigro ne dà uno a ogni ordine pagato senza premi, dal più vecchio. In
+  cassa con 2+ premi la scelta di uno (`premioScelto`: `premiUsati[negozio]`
+  = chiave scelta, '' = nessuno, assente = il primo); viaggiano come tenuti
+  tutti gli altri. Il client di ieri non manda niente e riceve il primo.
+  `premi_fedelta_ordine` resta una lista: gli ordini dell'8-12 dic possono
+  averne più d'uno.
 
 
 ## I NOMI NIP-05 DEGLI UTENTI (17 nov 2026, cantiere nip05-utenti)

@@ -76353,7 +76353,9 @@ def premi_rinviati_dell_ordine(grezzo) -> set:
 
 def aggancia_premi_fedelta(con, compratore_id: int, venditore_id: int,
                            ordine_id: int = None) -> None:
-    """Stacca i premi dagli ordini morti e attacca TUTTI quelli liberi
+    """(Dal 12 dic 2026 sera UN premio per ordine: vedi «UN PREMIO SOLO
+    PER ORDINE» qui sotto; il racconto dell'8 dic resta per la storia.)
+    Stacca i premi dagli ordini morti e attacca TUTTI quelli liberi
     a un ordine pagato e non ancora spedito dei due (8 dic 2026: prima
     era un premio per ordine, e chi passava due soglie leggeva nel
     carrello solo il primo; Andrea: «è corretto che qualcuno abbia più
@@ -76393,24 +76395,37 @@ def aggancia_premi_fedelta(con, compratore_id: int, venditore_id: int,
     # entrano solo i premi che in cassa NON ha tenuto per dopo
     # (premi_rinviati_da_payload). Quelli tenuti restano liberi, e il
     # prossimo ordine pagato li porta, se li' la casella resta spuntata.
+    # UN PREMIO SOLO PER ORDINE (12 dic 2026 sera; Luca: «ad ogni ordine
+    # si possa decidere di inserire un solo premio [...] non dovrebbero
+    # essere cumulabili un po' come gli sconti»; Andrea: «Sì, uno per
+    # ordine»). Rovescia il «tutti nello stesso pacco» dell'8 dic: su un
+    # ordine al massimo UNO, il primo dei liberi (maturato prima, poi
+    # soglia) che chi compra non ha tenuto per dopo. La cassa ne lascia
+    # scegliere uno e manda gli altri come tenuti; il client di ieri, che
+    # non manda niente, riceve il primo. Gli altri aspettano gli ordini
+    # dopo: N soglie passate restano N premi, uno per pacco.
     ordini = []
     if ordine_id is not None:
         ordini = con.execute(
             f"SELECT o.id, o.premi_rinviati FROM ordini o WHERE o.id=? AND "
-            f"{stati}", (int(ordine_id),) + arg).fetchall()
+            f"{stati} AND NOT EXISTS (SELECT 1 FROM premi_fedelta_maturati "
+            "p WHERE p.ordine_id=o.id)", (int(ordine_id),) + arg).fetchall()
     if not ordini:
         ordini = con.execute(
             f"SELECT o.id, o.premi_rinviati FROM ordini o WHERE {stati} AND "
             "NOT EXISTS (SELECT 1 FROM premi_fedelta_maturati p WHERE "
             "p.ordine_id=o.id) ORDER BY o.id", arg).fetchall()
+    liberi = list(liberi)
     for ordine in ordini:
         tenuti = premi_rinviati_dell_ordine(ordine["premi_rinviati"])
         dentro = [p for p in liberi if int(p["soglia_eur"]) not in tenuti]
-        for premio in dentro:
-            con.execute("UPDATE premi_fedelta_maturati SET ordine_id=? "
-                        "WHERE id=? AND ordine_id IS NULL",
-                        (ordine["id"], premio["id"]))
-        if dentro:
+        if not dentro:
+            continue
+        con.execute("UPDATE premi_fedelta_maturati SET ordine_id=? "
+                    "WHERE id=? AND ordine_id IS NULL",
+                    (ordine["id"], dentro[0]["id"]))
+        liberi.remove(dentro[0])
+        if not liberi:
             return
 
 
@@ -76606,9 +76621,8 @@ async def _avvisa_premi_maturati(compratore_id: int, venditore_id: int,
                    + (f"hai un premio da riscuotere: {elenco}. Quando "
                       f"vuoi, alla cassa spunta «🎀 Usa il premio» e lo "
                       f"trovi nel pacco." if len(tutti or nuovi) < 2 else
-                      f"hai dei premi da riscuotere: {elenco}. Quando "
-                      f"vuoi, alla cassa spunta «🎀 Usa il premio» e li "
-                      f"trovi nel pacco."))
+                      f"hai dei premi da riscuotere: {elenco}. Ne usi uno "
+                      f"per ordine: alla cassa scegli quale."))
     if al_venditore:
         await notifica(venditore_id,
                        f"🎀 <b>Un tuo cliente ha superato {soglia} di "
