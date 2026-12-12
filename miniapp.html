@@ -10827,6 +10827,9 @@
     background:var(--card);color:var(--ink);font:inherit;font-weight:800;
     font-size:14px;white-space:nowrap;cursor:pointer}
   .pacco-negozio.on{background:var(--sats);border-color:var(--sats);color:#fff}
+  /* «＋ Altro negozio» (12 dic 2026): tratteggiata, e' una strada e non un negozio */
+  .pacco-negozio.altro{border-style:dashed;border-color:var(--sats);color:var(--sats);
+    background:transparent}
   .pacco-negozio i{font-style:normal;font-size:12px;font-weight:900;min-width:20px;
     height:20px;padding:0 5px;border-radius:999px;display:inline-flex;
     align-items:center;justify-content:center;background:var(--sats-soft);
@@ -40544,7 +40547,8 @@ async function sezioneAltriOggetti(l){
   /* anti-race: la fetch e' lenta e il dettaglio puo' essere gia' un
      altro (o la lampo puo' averlo ridisegnato: si ricontrolla anche
      che la striscia non ci sia gia') */
-  if (!currentListing || currentListing.id!==l.id || !altri.length) return;
+  if (!currentListing || currentListing.id!==l.id) return;
+  if (!altri.length) { tastoCarrelloArticoloSolo(l); return; }
   const corpo = document.querySelector('#detailContent .detail-body');
   if (!corpo || corpo.querySelector('.altri-sez')) return;
   /* Griglia, non piu' striscia (ago 2026): le stesse card della
@@ -40663,6 +40667,21 @@ async function sezioneAltriOggetti(l){
   if (posto && promoOk)
     posto.innerHTML = '<button type="button" class="btn ghost escrow-carrello" onclick="apriPacco()">🛒 Aggiungi al carrello</button>';
   armaViste();
+}
+/* IL NEGOZIO CON UN ARTICOLO SOLO (12 dic 2026, cantiere carrello-chiaro,
+   il difetto trovato guardando): la sezione qui sopra esce prima se il
+   negozio non ha altro, e con lei se ne andava «🛒 Aggiungi al
+   carrello» — che con un negozio solo non serve, ma col carrello di
+   piu' negozi si' (era la strada per mettere QUESTO negozio accanto
+   agli altri). Il tasto torna a chi puo' riempirlo con piu' negozi,
+   alle condizioni del carrello: niente asta, niente solo digitale,
+   niente ferie, e la spedizione (con piu' negozi si spedisce e basta). */
+function tastoCarrelloArticoloSolo(l){
+  if (VETRINA || DEMO || !myCarrelloPiuNegozi) return;
+  if (astaE(l) || inFerie(l) || !stradeFisiche(l).includes('spedizione')) return;
+  const posto = el('escrowCarrello');
+  if (posto && !posto.innerHTML)
+    posto.innerHTML = '<button type="button" class="btn ghost escrow-carrello" onclick="apriPacco()">🛒 Aggiungi al carrello</button>';
 }
 /* Il tocco sul cassetto «Altri articoli del negozio» (6 dic 2026): la
    pagina del carrello coi pezzi del negozio, senza mettere dentro
@@ -40834,6 +40853,14 @@ function pezziNegozio(){
   let n = 0;
   for (const [id, q] of setScelte) if (negozioDi(id) === paccoDati.sellerId) n += q;
   return n;
+}
+/* «＋ Altro negozio» (12 dic 2026, cantiere carrello-chiaro): niente
+   domande — il carrello e' gia' salvato a ogni tocco (salvaCarrello) —
+   si va in Esplora come col tab, e l'avviso dice il gesto da fare */
+function altroNegozioPacco(){
+  haptic();
+  vaiEsplora();
+  toast('Scegli un articolo e tocca «🛒 Aggiungi al carrello»');
 }
 /* la pillola di un negozio nel carrello: la griglia mostra il suo */
 function mostraNegozioPacco(v){
@@ -44765,18 +44792,31 @@ function renderPacco(){
   const mostra = negozi.slice();
   if (paccoDati && mostra.length && !mostra.includes(paccoDati.sellerId))
     mostra.push(paccoDati.sellerId);
+  /* IL CARRELLO CHE DICE DI ESSERE PIU' GRANDE (12 dic 2026, cantiere
+     carrello-chiaro; Andrea non trovava la strada verso un altro
+     negozio — testi approvati da lui): a chi puo' riempirlo con piu'
+     negozi il sottotitolo lo dice gia' col primo, e in testa alle
+     pillole sta «＋ Altro negozio», che esce senza domande (il
+     carrello e' gia' salvato a ogni tocco) e porta in Esplora. Al tetto
+     dei negozi la pillola sparisce; senza $₿aratto tutto come prima. */
+  const piuNeg = typeof myCarrelloPiuNegozi !== 'undefined' && myCarrelloPiuNegozi;
   el('paccoSub').textContent = negozi.length > 1
     ? `da ${negozi.length} negozi · si paga con $₿aratto`
+    : piuNeg ? `anche da altri negozi, fino a ${myCarrelloMaxNegozi}`
     : 'articoli dello stesso venditore';
+  const altroNeg = piuNeg && setScelte.size > 0 && negozi.length < myCarrelloMaxNegozi;
   const pn = el('paccoNegozi');
   if (pn) {
-    pn.innerHTML = mostra.length > 1 ? mostra.map(v => {
+    pn.innerHTML = (altroNeg
+      ? '<button type="button" class="pacco-negozio altro" onclick="altroNegozioPacco()">＋ Altro negozio</button>'
+      : '')
+      + ((mostra.length > 1 || altroNeg) ? mostra.map(v => {
       let n = 0;
       for (const [id, q] of setScelte) if (negozioDi(id) === v) n += q;
       const on = !!paccoDati && v === paccoDati.sellerId;
       return `<button type="button" class="pacco-negozio${on ? ' on' : ''}" aria-pressed="${on}"
         onclick="mostraNegozioPacco(${Number(v)})">🏪 ${esc(nomeNegozio(v))}${n ? `<i>${fmt(n)}</i>` : ''}</button>`;
-    }).join('') : '';
+    }).join('') : '');
     pn.style.display = pn.innerHTML ? '' : 'none';
   }
   /* il negozio lo dice un suo annuncio qualsiasi: il carrello e' di

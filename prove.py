@@ -256700,6 +256700,111 @@ def prove_id_nostr_arrotondato():
            "#${u.tg_id}" in cerca, "#${u.tg_id}" in scegli))
 
 
+def prove_carrello_chiaro():
+    """IL CARRELLO CON PIU' NEGOZI CHE SI FA TROVARE (12 dic 2026, cantiere
+    carrello-chiaro; testi approvati da Andrea, «Ok»): col primo negozio il
+    sottotitolo dice «anche da altri negozi, fino a N» e in testa alle
+    pillole c'e' «＋ Altro negozio» (esce in Esplora senza domande); e
+    «🛒 Aggiungi al carrello» c'e' anche nei negozi con un articolo solo.
+    Chi non ha il carrello con piu' negozi vede tutto come prima. Le due
+    funzioni GIRANO in node, coi loro vicini di cartone."""
+    import json
+    print("\n[il carrello con più negozi che si fa trovare]")
+    mini = open("miniapp.html", encoding="utf-8").read()
+    rp = _fn_js(mini, "function renderPacco(){")
+    ts = _fn_js(mini, "function tastoCarrelloArticoloSolo(l){")
+    an = _fn_js(mini, "function altroNegozioPacco(){")
+    js = r"""
+const nodi = {};
+function el(id){ return nodi[id] || (nodi[id] = {innerHTML: '', textContent: '', style: {}}); }
+function esc(s){ return String(s); }
+function fmt(n){ return String(n); }
+function haptic(){}
+function armaViste(){} function renderNoteCarrello(){} function aggiornaBarraPacco(){}
+function rigaPremioOmaggio(){ return ''; }
+function annunciPacco(){ return []; }
+function cellaPacco(){ return ''; }
+function astaE(x){ return !!x.asta; }
+function inFerie(x){ return !!x.ferie; }
+function stradeFisiche(x){
+  const s = [];
+  if (x.consegna==='spedizione' || x.consegna==='entrambe') s.push('spedizione');
+  if (x.consegna==='ritiro' || x.consegna==='entrambe') s.push('ritiro');
+  return s;
+}
+const NOMI = {10: 'Anna', 20: 'Bruno', 30: 'Carla'};
+const DI = {1: 10, 2: 20, 3: 30};
+function negozioDi(id){ return DI[id]; }
+function negoziCarrello(){ const f = []; for (const id of setScelte.keys()) if (!f.includes(DI[id])) f.push(DI[id]); return f; }
+function nomeNegozio(v){ return NOMI[v]; }
+let VETRINA = false, DEMO = false;
+let myCarrelloPiuNegozi = true, myCarrelloMaxNegozi = 3;
+let setScelte = new Map(), paccoDati = {sellerId: 10, origineId: 1};
+let usciti = [], avvisi = [];
+function vaiEsplora(){ usciti.push('esplora'); }
+function toast(t){ avvisi.push(t); }
+__RP__
+__TS__
+__AN__
+const out = {};
+function giro(){ renderPacco(); const pn = el('paccoNegozi').innerHTML;
+  return [el('paccoSub').textContent, pn.includes('＋ Altro negozio'),
+          pn.indexOf('＋ Altro negozio') === -1 ? -1 : (pn.indexOf('＋ Altro negozio') < pn.indexOf('🏪') ? 0 : 1),
+          (pn.match(/🏪/g) || []).length]; }
+setScelte = new Map([[1, 1]]);
+out.uno = giro();
+setScelte.set(2, 1);
+out.due = giro();
+setScelte.set(3, 1);
+out.tre = giro();
+setScelte = new Map();
+out.vuoto = giro();
+myCarrelloPiuNegozi = false;
+setScelte = new Map([[1, 1]]);
+out.senza = giro();
+// il tasto nei negozi con un articolo solo
+function tasto(l){ nodi.escrowCarrello = {innerHTML: ''}; tastoCarrelloArticoloSolo(l); return nodi.escrowCarrello.innerHTML.includes('🛒 Aggiungi al carrello'); }
+myCarrelloPiuNegozi = true;
+out.tasto = [tasto({consegna: 'spedizione'}), tasto({consegna: 'entrambe'}),
+             tasto({consegna: 'ritiro'}), tasto({consegna: 'digitale'}),
+             tasto({consegna: 'spedizione', asta: true}), tasto({consegna: 'spedizione', ferie: true})];
+VETRINA = true; out.vetrina = tasto({consegna: 'spedizione'}); VETRINA = false;
+myCarrelloPiuNegozi = false; out.senzaTasto = tasto({consegna: 'spedizione'});
+altroNegozioPacco();
+out.altro = [usciti, avvisi];
+console.log(JSON.stringify(out));
+""".replace("__RP__", rp).replace("__TS__", ts).replace("__AN__", an)
+    r = _node_banco(js)
+    if r is None:
+        salta("il banco del carrello chiaro", "node non c'e'")
+    else:
+        prova("un negozio: «anche da altri negozi, fino a 3», «＋ Altro "
+              "negozio» IN TESTA e la pillola del negozio",
+              ["anche da altri negozi, fino a 3", True, 0, 1], r.get("uno"))
+        prova("...due negozi: il sottotitolo di sempre e la pillola resta",
+              ["da 2 negozi · si paga con $₿aratto", True, 0, 2], r.get("due"))
+        prova("...al tetto la pillola sparisce",
+              ["da 3 negozi · si paga con $₿aratto", False, -1, 3], r.get("tre"))
+        prova("...a carrello vuoto niente pillole",
+              ["anche da altri negozi, fino a 3", False, -1, 0], r.get("vuoto"))
+        prova("senza il carrello con più negozi: tutto come prima",
+              ["articoli dello stesso venditore", False, -1, 0], r.get("senza"))
+        prova("il tasto nei negozi con un articolo solo: con la spedizione si', "
+              "ritiro, digitale, asta e ferie no",
+              [True, True, False, False, False, False], r.get("tasto"))
+        prova("...ne' dalla vetrina, ne' a chi non ha il carrello con più negozi",
+              [False, False], [r.get("vetrina"), r.get("senzaTasto")])
+        prova("«＋ Altro negozio» esce come il tab Esplora, con l'avviso del "
+              "gesto (testo approvato)",
+              [["esplora"], ["Scegli un articolo e tocca «🛒 Aggiungi al carrello»"]],
+              r.get("altro"))
+    sz = _fn_js(mini, "async function sezioneAltriOggetti(l){")
+    prova("la sezione chiama il tasto quando il negozio non ha altro", True,
+          "if (!altri.length) { tastoCarrelloArticoloSolo(l); return; }" in sz)
+    prova("il libro di Tappo racconta «＋ Altro negozio»", True,
+          "«＋ Altro negozio»" in open("assistente/sapere.md", encoding="utf-8").read())
+
+
 def prove_carrello_piu_negozi():
     """IL CARRELLO CON PIU' NEGOZI, PAGATO CON $₿ARATTO (10 dic 2026,
     cantiere carrello-piu-negozi; bozza e piano approvati da Andrea: «Ok,
@@ -259006,7 +259111,7 @@ CATEGORIE = {
     """.split(),
     "mercatino": """
     invito_sull_annuncio
-    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo carrello_piu_negozi id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
+    prezzi_chf prova_tor avvisi_dicono_ordine guida_wallet giroconto_interno non_hai_sats sconto_sbaratto sbaratto_articolo pagina_sbaratto tutorial_sbaratto nav_salvadanaio sbaratto_consiglio sbaratto_sotto_minimo carrello_piu_negozi carrello_chiaro id_nostr_arrotondato amazon_barattozon sbaratto_avvisi_venditore blocco_automatico pagina_a_passi_ovunque salvadanaio salvadanaio_onchain cassa_comune salvadanaio_ammessi incentivi_salvadanaio ricarica_salvadanaio salvadanaio_paracadute sbaratto_usdt sbaratto_crypto salvadanaio_tendina_rete link_pagamento non_hai_sats_onchain chiedi_al_venditore mappa_ritiro mappa_ritocchi feedback_modificabile recensioni_ricevute recensioni_nascondibili mancia_venditore raccolte richieste contatta in_palio premio_da_vendi cerco_canali canali_rich premi_fedelta app_negozio cassa_solo_negozio
     filtro_italiano testo_evento tag_commercio tag_client
     consegna_firmata anello categorie senza_condizione sottocategorie
     sottocategorie_vetrina vetrina_reti_punto
@@ -262335,6 +262440,7 @@ def main():
               prove_sbaratto_crypto,
               prove_salvadanaio_tendina_rete,
               prove_carrello_piu_negozi,
+              prove_carrello_chiaro,
               prove_id_nostr_arrotondato,
               prove_foto_doppia,
               prove_nome_doppio,
