@@ -213,8 +213,13 @@ def main():
     prova("l'avviso a tutti e due", [COMPRA, VENDE], [a[0] for a in AVVISI])
     prova("...a chi compra: cosa trova e dove", True,
           "la borsa" in AVVISI[0][1] and "Un tempo per te" in AVVISI[0][1])
-    prova("...a chi vende: cosa mettere nel pacco", True,
-          "metti <b>la borsa</b>" in AVVISI[1][1])
+    # (12 dic 2026) il premio lo sceglie chi compra, alla cassa: a chi
+    # vende si dice a cosa ha diritto, e che lo sapra' sull'ordine
+    prova("...a chi compra: la casella «Usa il premio» in cassa", True,
+          "spunta «🎀 Usa il premio»" in AVVISI[0][1])
+    prova("...a chi vende: a cosa ha diritto, e che lo sapra' sull'ordine",
+          True, "ha diritto a <b>la borsa</b>" in AVVISI[1][1]
+          and "sull'ordine in cui sceglie di usarlo" in AVVISI[1][1])
     AVVISI.clear()
     asyncio.run(SRV.premia_fedelta_negozio(COMPRA, VENDE))
     prova("una volta sola", [], AVVISI)
@@ -353,6 +358,16 @@ def main():
     prova("...coi premi maturati, il totale e la valuta del negozio",
           (2, 2, "sats"), (cl["clienti"][1]["premi"], cl["totale"],
                            cl["valuta"]))
+    # (12 dic 2026, Luca: «distinguere tra premi gia' riscossi e premi da
+    # riscuotere») riscosso = gia' su un ordine, il resto e' da riscuotere
+    con = sqlite3.connect(db)
+    usati = con.execute("SELECT COUNT(*) FROM premi_fedelta_maturati WHERE "
+                        "compratore_id=? AND venditore_id=? AND ordine_id "
+                        "IS NOT NULL", (COMPRA, VENDE)).fetchone()[0]
+    con.close()
+    prova("...divisi fra riscossi (su un ordine) e da riscuotere",
+          (usati, 2 - usati), (cl["clienti"][1]["premi_riscossi"],
+                               cl["clienti"][1]["premi_liberi"]))
     prova("chi non ha clienti vede una classifica vuota", ([], 0), (
         classifica(COMPRA)["clienti"], classifica(COMPRA)["totale"]))
     SRV.CLASSIFICA_CLIENTI_ATTIVA = False

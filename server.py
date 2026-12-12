@@ -14145,6 +14145,15 @@ def init_db():
             con.execute(f"ALTER TABLE {tab_col}")
         except sqlite3.OperationalError:
             pass
+    # IL PREMIO LO SCEGLIE CHI COMPRA (12 dic 2026): le soglie dei premi
+    # che chi compra ha tenuto per dopo togliendo la spunta in cassa, in
+    # JSON ('[100000]'). Vuoto = nessuno tenuto, cioe' il mondo di ieri:
+    # tutti i premi liberi nel pacco (vedi premi_rinviati_da_payload).
+    try:
+        con.execute("ALTER TABLE ordini ADD COLUMN premi_rinviati TEXT "
+                    "DEFAULT ''")
+    except sqlite3.OperationalError:
+        pass
     # GLI AVVISI DEL BARATTOLO (17 nov 2026): la prima migrazione su
     # `preferiti`. Additiva e senza backfill: il NULL delle righe di ieri
     # E' la regola (solo la lampo, come prima), e il default va ripetuto
@@ -60795,6 +60804,7 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
     # Lightning, e la porta ⛓️ non gli si apre. (compra() ha gia' guardato
     # la leva e l'on-chain di chi compra.)
     if d.get("metodo") == "onchain":
+        rinviati_oc = premi_rinviati_da_payload(con, d, venditore_id)
         con.close()
         if offerte or accordo_carrello or not CARRELLO_ONCHAIN:
             raise HTTPException(400, "Il pagamento on-chain non è disponibile")
@@ -60806,6 +60816,7 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
             "zona": zona if scelta == "spedizione" else "",
             "paese": paese if scelta == "spedizione" else "",
             "nota": nota, "indirizzo": ind,
+            "premi_rinviati": rinviati_oc,
             "articolo_sats": conto["netto"], "spedizione_sats": sped,
             "protezione_sats": prot,
             "domestico": _domestico(prima) if scelta == "spedizione" else "",
@@ -60967,6 +60978,11 @@ async def _compra_set(user: dict, d: dict, gruppo: dict | None = None) -> dict:
     if _indirizzo_confermato(d, ind):
         con.execute("UPDATE ordini SET indirizzo_confermato_il=? "
                     "WHERE id=?", (int(time.time()), ordine_id))
+    # i premi che chi compra tiene per dopo (12 dic 2026), come nel mono
+    rinviati = premi_rinviati_da_payload(con, d, venditore_id)
+    if rinviati:
+        con.execute("UPDATE ordini SET premi_rinviati=? WHERE id=?",
+                    (rinviati, ordine_id))
     # LA FATTURA LUNGA del giroconto e lo scambio che la salda, come nel
     # mono: stessa transazione, niente await
     if giroconto:
@@ -63598,6 +63614,7 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
         con.close()
         raise HTTPException(429, MSG_ORDINI_APERTI)
     if onchain:
+        rinviati_oc = premi_rinviati_da_payload(con, d, a["venditore_id"])
         con.close()
         # L'OFFERTA ACCETTATA E IL CODICE SCONTO ANCHE ON-CHAIN (9 dic
         # 2026, cantiere offerta-onchain; il caso di Michele: «vorrei
@@ -63617,6 +63634,7 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
             "zona": zona if scelta == "spedizione" else "",
             "paese": paese if scelta == "spedizione" else "",
             "nota": nota, "indirizzo": ind,
+            "premi_rinviati": rinviati_oc,
             # le risposte viaggiano GIA' cifrate, come l'indirizzo
             "risposte": risposte,
             "articolo_sats": conto["netto"], "spedizione_sats": sped,
@@ -63852,6 +63870,11 @@ async def compra(req: Request, x_tg_init_data: str = Header(""),
     if _indirizzo_confermato(d, ind):
         con.execute("UPDATE ordini SET indirizzo_confermato_il=? "
                     "WHERE id=?", (int(time.time()), ordine_id))
+    # i premi che chi compra tiene per dopo (12 dic 2026): stesso patto
+    rinviati = premi_rinviati_da_payload(con, d, a["venditore_id"])
+    if rinviati:
+        con.execute("UPDATE ordini SET premi_rinviati=? WHERE id=?",
+                    (rinviati, ordine_id))
     # LA FATTURA LUNGA del giroconto: stessa transazione, stesso patto
     if giroconto:
         con.execute("UPDATE ordini SET fattura_scade=? WHERE id=?",
@@ -76267,6 +76290,67 @@ def premi_liberi(con, compratore_id: int, venditore_id: int) -> list:
         (compratore_id, venditore_id))]
 
 
+PREMI_RINVIATI_MAX = 20
+
+
+def premi_rinviati_da_payload(con, d, venditore_id: int) -> str:
+    """IL PREMIO LO SCEGLIE CHI COMPRA (12 dic 2026; Luca di «Un tempo
+    per te», girato da Andrea: «dovrebbe essere l'utente a inserire il
+    premio nel suo ordine e non il venditore [...] magari un acquirente
+    vuole prendersi il premio in un ordine successivo»). In cassa ogni
+    premio da riscuotere ha la sua casella «🎀 Usa il premio», GIA'
+    SPUNTATA (scelta di Andrea: nessuno se lo dimentica). Chi la toglie
+    tiene quel premio per un ordine dopo: il client manda le sole
+    caselle TOLTE, come «<codice negozio>:<soglia>» (lo stesso ordine
+    del carrello con piu' negozi porta le caselle di tutti), e qui
+    restano le soglie di QUESTO venditore, in JSON per la colonna
+    `ordini.premi_rinviati`.
+    CHIAVE ASSENTE = NESSUNA CASELLA TOLTA: il client di ieri, il wallet
+    ⚡, l'asta, il set e l'on-chain senza la chiave fanno quel che
+    facevano (tutti i premi nel pacco), che e' anche la casella di
+    serie. Tutto cio' che non torna cade in silenzio: una casella
+    sporca non deve mai fermare un acquisto."""
+    grezze = d.get("premi_rinviati") if isinstance(d, dict) else None
+    if not isinstance(grezze, list) or not grezze:
+        return ""
+    r = con.execute("SELECT negozio FROM utenti WHERE tg_id=?",
+                    (venditore_id,)).fetchone()
+    negozio = str((r["negozio"] if r else "") or "")
+    if not negozio:
+        return ""
+    soglie = set()
+    for k in grezze[:PREMI_RINVIATI_MAX]:
+        chi, _, quanto = str(k or "").rpartition(":")
+        if chi != negozio:
+            continue
+        try:
+            n = int(quanto)
+        except ValueError:
+            continue
+        if n > 0:
+            soglie.add(n)
+    return json.dumps(sorted(soglie)) if soglie else ""
+
+
+def premi_rinviati_dell_ordine(grezzo) -> set:
+    """Le soglie che chi compra ha tenuto per dopo su un ordine (insieme
+    vuoto se nessuna, o se la colonna e' sporca: allora il premio va nel
+    pacco, la casella di serie)."""
+    try:
+        dati = json.loads(grezzo or "[]")
+    except (TypeError, ValueError):
+        return set()
+    if not isinstance(dati, list):
+        return set()
+    fuori = set()
+    for x in dati:
+        try:
+            fuori.add(int(x))
+        except (TypeError, ValueError):
+            continue
+    return fuori
+
+
 def aggancia_premi_fedelta(con, compratore_id: int, venditore_id: int,
                            ordine_id: int = None) -> None:
     """Stacca i premi dagli ordini morti e attacca TUTTI quelli liberi
@@ -76296,29 +76380,38 @@ def aggancia_premi_fedelta(con, compratore_id: int, venditore_id: int,
         return
     riallinea_premi_fedelta(con, compratore_id, venditore_id)
     liberi = con.execute(
-        "SELECT id FROM premi_fedelta_maturati WHERE compratore_id=? AND "
-        "venditore_id=? AND ordine_id IS NULL ORDER BY maturato_il, "
-        "soglia_eur, id", (compratore_id, venditore_id)).fetchall()
+        "SELECT id, soglia_eur FROM premi_fedelta_maturati WHERE "
+        "compratore_id=? AND venditore_id=? AND ordine_id IS NULL ORDER BY "
+        "maturato_il, soglia_eur, id",
+        (compratore_id, venditore_id)).fetchall()
     if not liberi:
         return
     stati = (f"o.compratore_id=? AND o.venditore_id=? AND o.stato IN "
              f"({','.join('?' * len(PREMI_STATI_AGGANCIO))})")
     arg = (compratore_id, venditore_id) + PREMI_STATI_AGGANCIO
-    ordine = None
+    # IL PREMIO LO SCEGLIE CHI COMPRA (12 dic 2026): su ogni ordine
+    # entrano solo i premi che in cassa NON ha tenuto per dopo
+    # (premi_rinviati_da_payload). Quelli tenuti restano liberi, e il
+    # prossimo ordine pagato li porta, se li' la casella resta spuntata.
+    ordini = []
     if ordine_id is not None:
-        ordine = con.execute(f"SELECT o.id FROM ordini o WHERE o.id=? AND "
-                             f"{stati}", (int(ordine_id),) + arg).fetchone()
-    if not ordine:
-        ordine = con.execute(
-            f"SELECT o.id FROM ordini o WHERE {stati} AND NOT EXISTS "
-            "(SELECT 1 FROM premi_fedelta_maturati p WHERE "
-            "p.ordine_id=o.id) ORDER BY o.id LIMIT 1", arg).fetchone()
-    if not ordine:
-        return
-    for premio in liberi:
-        con.execute("UPDATE premi_fedelta_maturati SET ordine_id=? "
-                    "WHERE id=? AND ordine_id IS NULL",
-                    (ordine["id"], premio["id"]))
+        ordini = con.execute(
+            f"SELECT o.id, o.premi_rinviati FROM ordini o WHERE o.id=? AND "
+            f"{stati}", (int(ordine_id),) + arg).fetchall()
+    if not ordini:
+        ordini = con.execute(
+            f"SELECT o.id, o.premi_rinviati FROM ordini o WHERE {stati} AND "
+            "NOT EXISTS (SELECT 1 FROM premi_fedelta_maturati p WHERE "
+            "p.ordine_id=o.id) ORDER BY o.id", arg).fetchall()
+    for ordine in ordini:
+        tenuti = premi_rinviati_dell_ordine(ordine["premi_rinviati"])
+        dentro = [p for p in liberi if int(p["soglia_eur"]) not in tenuti]
+        for premio in dentro:
+            con.execute("UPDATE premi_fedelta_maturati SET ordine_id=? "
+                        "WHERE id=? AND ordine_id IS NULL",
+                        (ordine["id"], premio["id"]))
+        if dentro:
+            return
 
 
 def _premio_da_riga(p) -> dict:
@@ -76505,17 +76598,22 @@ async def _avvisa_premi_maturati(compratore_id: int, venditore_id: int,
         return
     soglia = soglia_premio_testo(nuovi[-1]["soglia"], nuovi[-1].get("valuta"))
     elenco = elenco_premi(tutti or nuovi)
-    cosa_c = f"Nel pacco del tuo prossimo ordine lì trovi {elenco}."
-    cosa_v = f"nel pacco del suo prossimo ordine metti {elenco}."
+    # (12 dic 2026) il premio lo sceglie chi compra, con la casella in
+    # cassa: a lui si dice dove, a chi vende che lo sapra' sull'ordine
     await notifica(compratore_id,
                    f"🎀 <b>Premio fedeltà!</b> Hai superato {soglia} di "
-                   f"acquisti da <b>{html.escape(negozio)}</b>: hai un "
-                   f"premio da riscuotere. {cosa_c}")
+                   f"acquisti da <b>{html.escape(negozio)}</b>: "
+                   + (f"hai un premio da riscuotere: {elenco}. Quando "
+                      f"vuoi, alla cassa spunta «🎀 Usa il premio» e lo "
+                      f"trovi nel pacco." if len(tutti or nuovi) < 2 else
+                      f"hai dei premi da riscuotere: {elenco}. Quando "
+                      f"vuoi, alla cassa spunta «🎀 Usa il premio» e li "
+                      f"trovi nel pacco."))
     if al_venditore:
         await notifica(venditore_id,
                        f"🎀 <b>Un tuo cliente ha superato {soglia} di "
-                       f"acquisti:</b> {cosa_v} Te lo ricordo anche "
-                       f"sull'ordine.")
+                       f"acquisti:</b> ha diritto a {elenco}. Te lo dico "
+                       f"sull'ordine in cui sceglie di usarlo.")
 
 
 async def premia_fedelta_negozio(compratore_id: int,
@@ -76728,11 +76826,12 @@ def classifica_clienti_negozio(x_tg_init_data: str = Header(""),
         if righe:
             ids = [int(r["c"]) for r in righe]
             for p in con.execute(
-                    "SELECT compratore_id AS c, COUNT(*) AS n FROM "
+                    "SELECT compratore_id AS c, COUNT(*) AS n, "
+                    "SUM(ordine_id IS NOT NULL) AS r FROM "
                     "premi_fedelta_maturati WHERE venditore_id=? AND "
                     f"compratore_id IN ({','.join('?' * len(ids))}) "
                     "GROUP BY compratore_id", [user["id"]] + ids):
-                premi[int(p["c"])] = int(p["n"])
+                premi[int(p["c"])] = (int(p["n"]), int(p["r"] or 0))
         totale = con.execute(
             "SELECT COUNT(DISTINCT compratore_id) AS n FROM ordini "
             "WHERE venditore_id=? AND stato='released' "
@@ -76747,7 +76846,14 @@ def classifica_clienti_negozio(x_tg_init_data: str = Header(""),
             "sats": int(r["sats"] or 0),
             "eur": round(float(r["eur100m"] or 0) / 100_000_000, 2),
             "ordini": int(r["n"] or 0),
-            "premi": premi.get(int(r["c"]), 0),
+            # (12 dic 2026, Luca: «sarebbe da distinguere tra premi gia'
+            # riscossi e premi da riscuotere») riscosso = gia' su un
+            # ordine; libero = ancora da usare. `premi` resta il totale
+            # per i client in cache.
+            "premi": premi.get(int(r["c"]), (0, 0))[0],
+            "premi_riscossi": premi.get(int(r["c"]), (0, 0))[1],
+            "premi_liberi": (premi.get(int(r["c"]), (0, 0))[0]
+                             - premi.get(int(r["c"]), (0, 0))[1]),
         } for r in righe],
         "totale": int(totale or 0),
         "valuta": valuta,
@@ -140235,6 +140341,11 @@ def _onchain_nasce_ordine(con, o) -> int:
     if d.get("risposte"):
         con.execute("UPDATE ordini SET risposte=?, risposte_il=? "
                     "WHERE id=?", (d["risposte"], o["creato"], oid))
+    # i premi che chi compra ha tenuto per dopo in cassa (12 dic 2026):
+    # gia' filtrati sul venditore alla cassa, qui si copiano e basta
+    if d.get("premi_rinviati"):
+        con.execute("UPDATE ordini SET premi_rinviati=? WHERE id=?",
+                    (str(d["premi_rinviati"]), oid))
     con.execute("UPDATE onchain_ordini SET ordine_id=? WHERE id=?",
                 (oid, o["id"]))
     _timbra_giorni_spedizione(con, oid)   # 10 dic 2026, giorni-spedizione

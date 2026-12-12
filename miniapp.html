@@ -862,6 +862,11 @@
   .pacco-premio:empty{display:none}
   .pacco-premio .trust-note{margin-bottom:0}
   .trust-note.premio-omaggio b{overflow-wrap:anywhere}
+  /* la casella «🎀 Usa il premio» della cassa (12 dic 2026) */
+  .trust-note.premio-casella{cursor:pointer;align-items:flex-start}
+  .trust-note.premio-casella input{width:20px;height:20px;margin:1px 2px 0 0;
+    accent-color:var(--sats);flex:none}
+  .premio-casella-sotto{display:block;font-size:12px;color:var(--muted);margin-top:3px}
   /* in nav vive solo da desktop (come il tappo): su mobile la nav e'
      la tab bar in basso e la levetta sta gia' in testata */
   nav .tema-btn{display:none}
@@ -36648,7 +36653,7 @@ function renderNegozio(v, annunci, feedback=[], esauriti=[]){
     /* IL PREMIO DA RISCUOTERE, sopra a tutto: e' la notizia per chi guarda */
     const risc = daRisc.length
       ? `<div class="trust-note nota-promessa" style="margin-top:12px">🎁
-          <span><b>Hai un premio da riscuotere:</b> nel pacco del tuo prossimo ordine qui trovi ${elencoPremi(daRisc, regalo)}.</span></div>` : '';
+          <span><b>Hai un premio da riscuotere:</b> ${elencoPremi(daRisc, regalo)}. Lo scegli tu alla cassa, in questo ordine o in uno dopo.</span></div>` : '';
     return risc + (premi.length ? `<div class="trust-note nota-promessa" style="margin-top:12px">🎀
       <span>Premi fedeltà, nel pacco dopo: ${gradini}.${mio}</span></div>` : '');
   };
@@ -41206,6 +41211,8 @@ function ctrlChiediInfo(){
    dichiarata, la stima della DEMO. Le strade arrivano gia' coi
    totali, quindi cambiare pillola non rifa' la rete. */
 let acqDati = null;
+/* le caselle «🎀 Usa il premio» della cassa (12 dic 2026), vedi rigaPremioOmaggio */
+let premiUsati = {};
 /* {tipo:'mono'|'set', annuncioId, qta, offertaId,
     preventivo:null|risposta del server, via:'', punto:'',
     puntoAperto:false, errore:''} — puntoAperto e' lo stato del
@@ -41323,6 +41330,7 @@ function apriAcquisto(l, dopoComunita){
   if (typeof viaEuroScelgoEuro !== 'undefined') viaEuroScelgoEuro = null;
   /* ...e la crypto toccata nella linguetta vale solo per quella (10 dic 2026) */
   if (typeof viaEuroMonetaQui !== 'undefined') viaEuroMonetaQui = '';
+  premiUsati = {};   /* le caselle dei premi ripartono spuntate (12 dic 2026) */
   acqDati = {tipo:'mono', annuncioId:l.id, qta:qtaScelta,
              offertaId: offertaAccettataPer(l.id, true)?.id || 0,
              preventivo:null, via:'', punto:'', puntoBarattolo:'',
@@ -41413,6 +41421,7 @@ function apriAcquistoSet(){
     renderAcquisto();
     return;
   }
+  premiUsati = {};   /* le caselle dei premi ripartono spuntate (12 dic 2026) */
   acqDati = {tipo:'set', annuncioId:0, qta:pezziSet(), offertaId:0, firma:f,
              preventivo:null, via:'', punto:'', puntoBarattolo:'',
              puntoAperto:false, rete:'',
@@ -43254,7 +43263,7 @@ function renderAcquisto(){
      interpolato, le partenze riunite) vive nei ferri condivisi
      barreCattura/barreCorri, qui sopra */
   const barraDa = barreCattura(box);
-  box.innerHTML = `${articoli}${rigaPremioOmaggio(primo && primo.negozio)}${accQta}${cassettoScelteAcquisto(d)}${fila}${tornaCarrello}${vie}${note}${cassettoDomandeAcquisto(d)}${cassettoNota}${cassettoCodice}
+  box.innerHTML = `${articoli}${negoziDellaCassa().map(n => rigaPremioOmaggio(n, true)).join('')}${accQta}${cassettoScelteAcquisto(d)}${fila}${tornaCarrello}${vie}${note}${cassettoDomandeAcquisto(d)}${cassettoNota}${cassettoCodice}
     <div class="section-label conto-tit">Il conto${toggleValuta(sbLegato)}</div>
     <div class="ctrl-conto">${(viaOk && sbOk && !st.chiuso
       && typeof viaEuroContoEuro==='function'
@@ -43899,7 +43908,9 @@ function corpoConsegna(){
   /* le scelte «Qualsiasi» (19 nov 2026) appartengono all'ORDINE come la
      nota, e viaggiano con lei su tutte le uscite e i tre varchi */
   const extra = {...(nota ? {nota_compratore: nota} : {}),
-                 ...corpoScelte(acqDati)};
+                 ...corpoScelte(acqDati),
+                 /* i premi tenuti per dopo (12 dic 2026): dell'ORDINE */
+                 ...premiRinviatiCassa()};
   if (!v) return extra;
   /* il servizio esce di qui con le due vie che non hanno niente da
      aggiungere: nessun punto, nessun indirizzo, nessuna tariffa */
@@ -49355,6 +49366,7 @@ async function pagaOffertaCarrello(id){
     currentListing = primo;
     paccoDati = {sellerId: primo.sellerId, origineId: primo.id};
   }
+  premiUsati = {};
   acqDati = {tipo:'set', annuncioId:0, qta:pezziSet(), offertaId:0,
              accordoId:o.id,
              /* la firma INCLUDE l'accordo, o la cassa normale aperta
@@ -63345,10 +63357,10 @@ function renderClassificaClienti(){
       ${righe.map((c, i) => `
         <div style="display:flex;gap:8px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line);font-size:13.5px">
           <span style="width:26px;flex:none;font-weight:800;color:var(--muted)">${medaglia(i)}</span>
-          <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700">${esc(c.nome)}</span>
+          <span style="flex:1;min-width:0"><span style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:700">${esc(c.nome)}</span>${(c.premi_liberi || c.premi_riscossi) ? `<span style="display:block;font-size:11.5px;color:var(--muted);margin-top:2px;white-space:nowrap">${[c.premi_liberi ? `🎀 ${c.premi_liberi} da riscuotere` : '', c.premi_riscossi ? `✓ ${c.premi_riscossi} ${c.premi_riscossi === 1 ? 'riscosso' : 'riscossi'}` : ''].filter(Boolean).join(' · ')}</span>` : ''}</span>
           <span style="flex:none;text-align:right">
             <b>${inSats ? `${fmt(c.sats)} sats` : `${fmtEur(c.eur)} €`}</b>
-            <span style="display:block;font-size:11.5px;color:var(--muted)">${c.ordini === 1 ? '1 ordine' : `${fmt(c.ordini)} ordini`}${c.premi ? ` · 🎀 ${c.premi}` : ''}</span>
+            <span style="display:block;font-size:11.5px;color:var(--muted)">${c.ordini === 1 ? '1 ordine' : `${fmt(c.ordini)} ordini`}</span>
           </span>
         </div>`).join('')}
     </div>
@@ -70121,7 +70133,7 @@ function notaChiusoDalTimer(o, s){
 function notaPremioScheda(l){
   const premi = premiDaRiscuotereDi(l && l.negozio);
   if (!premi.length) return '';
-  return `<div class="trust-note nota-promessa">🎁 <span><b>Hai un premio da riscuotere</b> in questo negozio: nel pacco del tuo prossimo ordine trovi anche ${elencoPremi(premi)}.</span></div>`;
+  return `<div class="trust-note nota-promessa">🎁 <span><b>Hai un premio da riscuotere</b> in questo negozio: ${elencoPremi(premi)}. Lo scegli tu alla cassa, in questo ordine o in uno dopo.</span></div>`;
 }
 /* I premi che il PROSSIMO ordine in quel negozio si porta dietro (lista,
    vuota se nessuno): TUTTI, dall'8 dic 2026, perche' vanno tutti nello
@@ -70150,10 +70162,49 @@ function elencoPremi(premi, fa){
    nella cassa: non entra nel totale, non scala il magazzino, non
    viaggia nel corpo dell'ordine. «· 0 sats» e' il testo approvato da
    Andrea, e dice proprio questo: c'e', e non costa. */
-function rigaPremioOmaggio(negozio){
+/* IL PREMIO LO SCEGLIE CHI COMPRA (12 dic 2026; Luca di «Un tempo per
+   te»: «dovrebbe essere l'utente a inserire il premio nel suo ordine e
+   non il venditore»). Nel CARRELLO il premio si annuncia e basta; nella
+   CASSA ogni premio ha la sua casella «🎀 Usa il premio», GIA' SPUNTATA
+   (scelta di Andrea: nessuno se lo dimentica). Chi la toglie tiene quel
+   premio per un ordine dopo: viaggia solo la casella TOLTA
+   (premiRinviatiCassa, in corpoConsegna), e il server lascia quel
+   premio libero (premi_rinviati_da_payload). La scelta vive in
+   `premiUsati` per «<codice negozio>:<soglia>», e riparte da capo a ogni
+   cassa aperta (apriAcquisto, apriAcquistoSet); la variabile sta
+   accanto ad `acqDati`. */
+function premioChiave(p){ return `${p.negozio}:${p.soglia}`; }
+function premioUsato(p){ return premiUsati[premioChiave(p)] !== false; }
+function rigaPremioOmaggio(negozio, casella){
   /* una riga per premio (8 dic 2026): vanno tutti nello stesso pacco */
+  if (casella) return premiDaRiscuotereDi(negozio).map(p => `
+    <label class="trust-note nota-promessa premio-omaggio premio-casella">
+      <input type="checkbox" ${premioUsato(p) ? 'checked' : ''} data-k="${esc(premioChiave(p))}"
+        onchange="premiUsati[this.dataset.k]=this.checked;haptic()">
+      <span>🎀 <b>Usa il premio:</b> ${esc(p.premio)} · 0 sats
+        <span class="premio-casella-sotto">Se non lo usi adesso resta tuo: lo puoi usare in un prossimo ordine qui.</span></span></label>`).join('');
   return premiDaRiscuotereDi(negozio).map(p =>
-    `<div class="trust-note nota-promessa premio-omaggio">🎀 <span>Premio in omaggio: <b>${esc(p.premio)}</b> · 0 sats</span></div>`).join('');
+    `<div class="trust-note nota-promessa premio-omaggio">🎀 <span>Premio da riscuotere: <b>${esc(p.premio)}</b> · lo scegli alla cassa</span></div>`).join('');
+}
+/* I negozi della cassa aperta: quello dell'annuncio, o tutti quelli del
+   carrello (con piu' negozi, 10 dic 2026, ogni negozio ha i suoi premi) */
+function negoziDellaCassa(){
+  const d = acqDati;
+  if (!d) return [];
+  const righe = d.tipo === 'set'
+    ? listings.filter(x => setScelte.has(x.id))
+    : [listings.find(x => x.id === d.annuncioId)
+       || myListings.find(x => x.id === d.annuncioId)];
+  return [...new Set(righe.map(x => x && x.negozio).filter(Boolean))];
+}
+/* Le caselle TOLTE della cassa, per il corpo dell'ordine: chiave
+   assente se nessuna (il patto della nota) */
+function premiRinviatiCassa(){
+  const fuori = [];
+  negoziDellaCassa().forEach(n => premiDaRiscuotereDi(n).forEach(p => {
+    if (!premioUsato(p)) fuori.push(premioChiave(p));
+  }));
+  return fuori.length ? {premi_rinviati: fuori} : {};
 }
 function notaPremioFedelta(o){
   /* (8 dic 2026) piu' premi nello stesso pacco: tutti in fila, e la
