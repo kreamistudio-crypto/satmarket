@@ -39125,6 +39125,27 @@ E L'ORDINE DELLA LISTA SEGUE LA DATA (decisione di Andrea, subito
   valuta del negozio. Leva `CLASSIFICA_CLIENTI_ATTIVA` (accesa, stesso
   gruppo del pannello). Nel telefono: `renderClassificaClienti`,
   interruttore € / sats senza richiedere al server.
+  IL PREMIO LO SCEGLIE CHI COMPRA (12 dic 2026, cantiere premi-a-scelta;
+  Luca di «Un tempo per te» via Andrea, che rovescia il «tutti nel
+  prossimo pacco, da soli» dell'8 dic). In cassa ogni premio da
+  riscuotere dei negozi in cassa (`negoziDellaCassa`) ha la casella
+  «🎀 Usa il premio» (`rigaPremioOmaggio(negozio, true)`), GIÀ SPUNTATA
+  (scelta di Andrea). Viaggiano solo le caselle TOLTE, «codice
+  negozio:soglia», in `premi_rinviati` dentro `corpoConsegna`, cioè su
+  tutte le porte che POSTano a `/api/orders`; la scelta (`premiUsati`)
+  riparte da capo a ogni cassa. Il server, in `compra` e `_compra_set`
+  (e per l'on-chain nel JSON `dettagli`, copiato da
+  `_onchain_nasce_ordine`), tiene le soglie di QUEL venditore
+  (`premi_rinviati_da_payload`, fail-open, tetto `PREMI_RINVIATI_MAX`) in
+  `ordini.premi_rinviati` (JSON, '' = nessuna). `aggancia_premi_fedelta`
+  mette su ogni ordine solo i premi non tenuti per dopo
+  (`premi_rinviati_dell_ordine`); l'aggancio pigro scorre gli ordini
+  pagati senza premi dal più vecchio, finché uno ne prende. Chiave
+  assente = tutti nel pacco (client in cache, asta, wallet ⚡): è la
+  casella di serie. La classifica dà anche `premi_riscossi` (su un
+  ordine) e `premi_liberi`: «🎀 N da riscuotere · ✓ N riscosso» sotto il
+  nome. Gli avvisi della maturazione dicono la casella a chi compra e
+  «te lo dico sull'ordine» a chi vende.
 
 
 ## I NOMI NIP-05 DEGLI UTENTI (17 nov 2026, cantiere nip05-utenti)
