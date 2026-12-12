@@ -51915,18 +51915,26 @@ function renderSbarattoHome(){
   const si = !vistaBarattolo && sbarattoRiquadroVivo();
   const mensola = el('evidenzaSez');
   const c = si ? sbarattoCostoHome() : null;
-  const sc = si && sbarattoCostoChip(c).indexOf('sbh-chip sc') > 0;
+  /* LA PILLOLA NON SPARISCE PIU' (12 dic 2026, Andrea in produzione, la
+     quarta volta: «c'è di nuovo il difetto nel tasto di sbaratto, non vedo
+     la percentuale»): quando il conto di adesso non da' un numero (libro
+     non ancora letto, commissione del coordinatore non arrivata, offerte
+     sparite per un momento) resta l'ultimo numero visto su questo telefono,
+     fino a una settimana (`sbarattoCostoRicordato`). Il conto vivo `c`
+     resta quello delle letture qui sotto */
+  const cv = si ? sbarattoCostoRicordato(c) : null;
+  const sc = si && sbarattoCostoChip(cv).indexOf('sbh-chip sc') > 0;
   if (mensola) mensola.classList.toggle('sb-sconto', sc);
   box.style.display = si ? '' : 'none';
   if (!si) { sbarattoHomeFirma = ''; return; }
-  const html = sbarattoHomeHTML(c);
+  const html = sbarattoHomeHTML(cv);
   if (html !== sbarattoHomeFirma) {
     sbarattoHomeFirma = html;
     box.classList.toggle('sc', sc);
     box.innerHTML = html;
     /* per chi legge ad alta voce: le stesse parole, la pillola compresa */
     box.setAttribute('aria-label', '$₿aratto: non hai sats? ' + viaEuroPagaIn()
-      + (c === null ? '' : '. ' + sbarattoCostoChip(c).replace('</small>', ' ').replace(/<[^>]+>/g, '')));
+      + (cv === null ? '' : '. ' + sbarattoCostoChip(cv).replace('</small>', ' ').replace(/<[^>]+>/g, '')));
   }
   /* (le letture DOPO il disegno: una che torna subito ridisegna lei, e
      il disegno vecchio non le passa sopra) */
@@ -51962,6 +51970,33 @@ function renderSbarattoHome(){
       chiediFotoLibroP2P().catch(() => {});
     }
   }
+  /* IL LIBRO ON-CHAIN ANCHE IN HOME (12 dic 2026): arriva solo con la
+     fotografia del server, e se i relay rispondevano prima la home non lo
+     chiedeva mai: la pillola non vedeva le offerte on-chain. Una domanda
+     per sessione, poi il tasto si ridisegna */
+  if (c === null && typeof myViaEuroOc !== 'undefined' && myViaEuroOc && !p2pFotoChiesta
+      && typeof p2pOnchainLibro === 'object' && p2pOnchainLibro && !(p2pOnchainLibro.quando > 0)
+      && typeof chiediFotoLibroP2P === 'function') {
+    p2pFotoChiesta = true;
+    chiediFotoLibroP2P().then(() => sbarattoHomeRinfresca()).catch(() => {});
+  }
+}
+/* L'ULTIMO NUMERO DELLA PILLOLA (12 dic 2026): un numero buono si scrive
+   sul telefono; senza numero si rilegge quello, se ha al piu' una
+   settimana. PURA a parte il localStorage (che puo' mancare) */
+const SB_HOME_COSTO_CHIAVE = 'barattolo_sb_home_costo';
+const SB_HOME_COSTO_MAX_MS = 7 * 24 * 3600 * 1000;
+function sbarattoCostoRicordato(c, adesso){
+  const ora = adesso || Date.now();
+  if (c !== null && c !== undefined && isFinite(c)) {
+    try { localStorage.setItem(SB_HOME_COSTO_CHIAVE, JSON.stringify({c: c, quando: ora})); } catch(e) {}
+    return c;
+  }
+  let v = null;
+  try { v = JSON.parse(localStorage.getItem(SB_HOME_COSTO_CHIAVE) || 'null'); } catch(e) { return null; }
+  if (!v || typeof v !== 'object' || !isFinite(Number(v.c)) || v.c === null) return null;
+  const q = Number(v.quando) || 0;
+  return q > 0 && ora - q >= 0 && ora - q <= SB_HOME_COSTO_MAX_MS ? Number(v.c) : null;
 }
 /* chi porta un libro nuovo o le offerte dei salvadanai ridisegna il
    tasto, se c'e': senza, il costo restava quello del primo disegno */
